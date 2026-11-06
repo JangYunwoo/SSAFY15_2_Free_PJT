@@ -3,10 +3,11 @@ import { deleteDrawnVehicle, getDrawnVehicle, listDrawnVehicles, SAVE_ERROR } fr
 import { deleteVehicle } from '../api/vehicleApi.js';
 import { loadSavedModel } from '../vehicle/drawing3d/savedModel.js';
 import { GRADES } from '../game/vehicleModels.js';
-import { countByGrade, deleteConfirmText, filterByGrade, garageItems, gradeSummary, tierSpeed, toggleGradeFilter } from '../vehicle/ownership.js';
+import { countByGrade, filterByGrade, garageItems, gradeSummary, tierSpeed, toggleGradeFilter } from '../vehicle/ownership.js';
 import { market } from '../game/market.js';
 import { rewardVehicleName, rewardVehicleThumbnail } from '../game/racingF1.js';
 import RepairShop from './RepairShop.jsx';
+import { localizedErrorMessage, useI18n } from '../i18n.js';
 
 // ============================================================
 //  내 차 (1101 #18): 차(AI · F1 보상)와 그린 탈것을 한 목록으로. 등급 칩을 누르면 그 등급만
@@ -16,11 +17,15 @@ import RepairShop from './RepairShop.jsx';
 //  - 꾸미기 · 색 바꾸기는 뺐다. 저장된 꾸미기는 그대로 섬에 보인다 (서버 데이터는 건드리지 않음)
 // ============================================================
 const RECOVERED = {
-  regenerated: '저장된 몸통을 읽지 못해서 원본 그림으로 다시 만들었어요.',
-  fallback: '저장된 몸통과 원본 그림을 읽지 못해서 기본 3D 실루엣으로 불러왔어요.',
+  regenerated: 'vehicleRecoveredRegenerated',
+  fallback: 'vehicleRecoveredFallback',
 };
 
 export default function GarageVehicleList({ engine, cars, member, onCarsChanged, onDraw }) {
+  const { language, t } = useI18n();
+  const errorMessage = (error, fallback) => language === 'ko'
+    ? (SAVE_ERROR[error?.code] ?? error?.message ?? t(fallback))
+    : localizedErrorMessage(error, t, fallback);
   const [drawn, setDrawn] = useState(member ? null : []);
   const [counts, setCounts] = useState(null);
   const [busy, setBusy] = useState(null);
@@ -33,8 +38,8 @@ export default function GarageVehicleList({ engine, cars, member, onCarsChanged,
       const r = await listDrawnVehicles();
       setDrawn(r.items ?? []);
       setCounts(r.gradeCounts ?? null);
-    } catch { setDrawn([]); setNote({ kind: 'warn', text: '그린 탈것 목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.' }); }
-  }, [member]);
+    } catch { setDrawn([]); setNote({ kind: 'warn', text: t('vehicleDrawnListFailed') }); }
+  }, [member, t]);
   useEffect(() => { loadDrawn(); }, [loadDrawn]);
 
   const items = cars && drawn ? garageItems(cars, drawn) : null;
@@ -47,26 +52,26 @@ export default function GarageVehicleList({ engine, cars, member, onCarsChanged,
       if (it.kind === 'drawn') {
         const saved = await getDrawnVehicle(it.id);
         const { model, recovered } = await loadSavedModel(saved);
-        if (recovered) setNote({ kind: 'warn', text: RECOVERED[recovered] });
+        if (recovered) setNote({ kind: 'warn', text: t(RECOVERED[recovered]) });
         engine?.rideDrawnVehicle?.(model, { modelCode: saved.model.modelCode, physics: saved.model.physics }, saved.id);
       } else {
         await engine?.chooseMyCar?.(it.id);
         await onCarsChanged?.();
         engine?.closeGarage?.();
       }
-    } catch (e) { setNote({ kind: 'error', text: SAVE_ERROR[e?.code] ?? e?.message ?? '불러오지 못했어요.' }); }
+    } catch (e) { setNote({ kind: 'error', text: errorMessage(e, 'vehicleLoadFailed') }); }
     finally { setBusy(null); }
   }
 
   // 팔기: 차 소유권 거래소(자동차 매장의 주민 작품 · 내 작품)로 보낸다. 매장 밖에서는 안내만
   function sell() {
-    if (!engine?.canTrade?.('car')) { setNote({ kind: 'warn', text: '자동차 매장 직원에게 말을 건 뒤 팔 수 있어요.' }); return; }
+    if (!engine?.canTrade?.('car')) { setNote({ kind: 'warn', text: t('vehicleSellAtShowroom') }); return; }
     engine?.closeGarage?.();
     engine?.openMarket?.(undefined, 'mine');
   }
 
   async function remove(it, name) {
-    if (!window.confirm(deleteConfirmText(name))) return;
+    if (!window.confirm(t('vehicleDeleteConfirm', { name }))) return;
     setBusy(it.key); setNote(null);
     try {
       if (it.kind === 'drawn') {
@@ -76,35 +81,35 @@ export default function GarageVehicleList({ engine, cars, member, onCarsChanged,
         await deleteVehicle(it.id);
         await engine?.refreshMyCar?.();
       }
-      setNote({ kind: 'success', text: `'${name}'을(를) 지웠어요.` });
+      setNote({ kind: 'success', text: t('vehicleDeleted', { name }) });
       await Promise.all([loadDrawn(), onCarsChanged?.()]);
-    } catch (e) { setNote({ kind: 'error', text: SAVE_ERROR[e?.code] ?? e?.message ?? '지우지 못했어요.' }); }
+    } catch (e) { setNote({ kind: 'error', text: errorMessage(e, 'vehicleDeleteFailed') }); }
     finally { setBusy(null); }
   }
 
   return (
-    <section className="garage-mine" aria-label="내 차">
+    <section className="garage-mine" aria-label={t('vehicleMyCars')}>
       {member && (
-        <div className="garage-grades" role="group" aria-label="등급별 보유 대수 · 눌러서 그 등급만 보기">
+        <div className="garage-grades" role="group" aria-label={t('vehicleGradeFilterAria')}>
           {summary.map((g) => (
             <button key={g.code} type="button" aria-pressed={grade === g.code}
               className={`garage-grade${g.full ? ' full' : ''}${g.locked ? ' locked' : ''}${grade === g.code ? ' sel' : ''}`} style={{ '--grade': g.color }}
-              title={g.locked ? '레이싱 리그를 모두 끝내면 받아요' : undefined}
-              onClick={() => setGrade((cur) => toggleGradeFilter(cur, g.code))}>{g.locked && '🔒 '}{g.name} <b>{g.count}</b>/{g.limit}</button>
+              title={g.locked ? t('vehicleEliteLocked') : undefined}
+              onClick={() => setGrade((cur) => toggleGradeFilter(cur, g.code))}>{g.locked && '🔒 '}{t(`vehicleGrade${g.code[0]}${g.code.slice(1).toLowerCase()}`)} <b>{g.count}</b>/{g.limit}</button>
           ))}
         </div>
       )}
-      {member && <RepairShop nameOf={(id) => market.carName(id) || '내 차'} onRepaired={() => engine?.refreshMyCar?.()} />}
+      {member && <RepairShop nameOf={(id) => market.carName(id) || t('vehicleMyCar')} onRepaired={() => engine?.refreshMyCar?.()} />}
       {note && <p className={`vc-notice ${note.kind}`} role="status">{note.text}</p>}
-      {!items && <p className="garage-note">불러오는 중…</p>}
+      {!items && <p className="garage-note">{t('vehicleLoading')}</p>}
       {items?.length === 0 && (
-        <p className="garage-note">아직 내 차가 없어요. 자동차 매장에서 사거나 <button type="button" className="btn green" onClick={onDraw}>그리기</button></p>
+        <p className="garage-note">{t('vehicleGarageEmpty')} <button type="button" className="btn green" onClick={onDraw}>{t('vehicleDraw')}</button></p>
       )}
-      {items?.length > 0 && shown.length === 0 && <p className="garage-note">이 등급 차가 없어요.</p>}
+      {items?.length > 0 && shown.length === 0 && <p className="garage-note">{t('vehicleGradeEmpty')}</p>}
       <div className="garage-list">
         {shown?.map((it) => {
           const v = it.raw, grade = GRADES[it.grade];
-          const name = it.kind === 'drawn' ? v.name : (rewardVehicleName(v) || market.carName(v.assetId) || v.vehicleTemplate?.code || '내 차');
+          const name = it.kind === 'drawn' ? v.name : (rewardVehicleName(v) || market.carName(v.assetId) || v.vehicleTemplate?.code || t('vehicleMyCar'));
           const thumb = it.kind === 'drawn' ? v.sourceUrl : rewardVehicleThumbnail(v);
           const on = busy === it.key;
           return (
@@ -114,19 +119,19 @@ export default function GarageVehicleList({ engine, cars, member, onCarsChanged,
                   {thumb ? <img src={thumb} alt="" />
                     : it.kind === 'drawn' ? <span className="drawn-swatches" aria-hidden="true">{(v.colors ?? []).slice(0, 6).map((c, i) => <i key={i} style={{ background: c }} />)}</span>
                       : <span className="garage-noimg">🚗</span>}
-                  {it.kind === 'car' && v.sourceUrl && <img className="garage-source" src={v.sourceUrl} alt="이 차를 만든 그림" />}
+                  {it.kind === 'car' && v.sourceUrl && <img className="garage-source" src={v.sourceUrl} alt={t('vehicleSourceImage')} />}
                 </span>
                 <b>{name}</b>
                 <span className="garage-tier-row">
-                  <span className="garage-tier" style={{ '--grade': grade.color }}>{grade.name}</span>
-                  <span className="garage-speed" title="등급에서 정해지는 속도 (기본 카트 = 100)">⚡ 속도 {tierSpeed(it.grade)}</span>
+                  <span className="garage-tier" style={{ '--grade': grade.color }}>{t(`vehicleGrade${it.grade[0]}${it.grade.slice(1).toLowerCase()}`)}</span>
+                  <span className="garage-speed" title={t('vehicleTierSpeedHelp')}>{t('vehicleSpeedValue', { speed: tierSpeed(it.grade) })}</span>
                 </span>
-                {it.active && <em>타는 중</em>}
+                {it.active && <em>{t('vehicleRiding')}</em>}
               </div>
               <div className="vc-row">
-                <button type="button" className="btn green" disabled={on} onClick={() => ride(it)}>{on ? '불러오는 중…' : '타기'}</button>
-                {it.sellable && <button type="button" className="btn" disabled={on} onClick={sell}>팔기</button>}
-                {!it.sellable && it.deletable && <button type="button" className="btn" disabled={on} onClick={() => remove(it, name)}>지우기</button>}
+                <button type="button" className="btn green" disabled={on} onClick={() => ride(it)}>{t(on ? 'vehicleLoading' : 'vehicleRide')}</button>
+                {it.sellable && <button type="button" className="btn" disabled={on} onClick={sell}>{t('vehicleSell')}</button>}
+                {!it.sellable && it.deletable && <button type="button" className="btn" disabled={on} onClick={() => remove(it, name)}>{t('vehicleDelete')}</button>}
               </div>
             </div>
           );

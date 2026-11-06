@@ -11,6 +11,12 @@ const HANGUL = /[가-힣]/;
 const SCREENS = [
   'VehicleCreationEntry.jsx',
   'WheelChoicePanel.jsx',
+  'CarRidePanel.jsx',
+  'ChassisPreview.jsx',
+  'GarageVehicleList.jsx',
+  'ShowroomTutorial.jsx',
+  'VehiclePaintEditor.jsx',
+  'VehiclePreview.jsx',
   'vehicleCustomization/BodyDesignPanel.jsx',
   'vehicleCustomization/ColorPanel.jsx',
   'vehicleCustomization/DecalInspector.jsx',
@@ -25,7 +31,7 @@ const codeLines = (source) => source.split(/\r?\n/)
 
 test('vehicle translation keys stay paired and English contains no Hangul', () => {
   const keys = Object.keys(en).filter((key) => key.startsWith('vehicle'));
-  assert.ok(keys.length >= 80, `expected broad vehicle coverage, got ${keys.length} keys`);
+  assert.ok(keys.length >= 160, `expected broad vehicle coverage, got ${keys.length} keys`);
   for (const key of keys) {
     assert.equal(typeof ko[key], 'string', `missing Korean key: ${key}`);
     assert.doesNotMatch(en[key], HANGUL, `English key leaked Korean: ${key}`);
