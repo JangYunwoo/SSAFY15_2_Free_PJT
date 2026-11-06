@@ -96,6 +96,6 @@ test('the HUD shows the quest ! button instead of the old main story card', asyn
   const source = await readFile(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
   assert.match(source, /const questBang = !mapBig && !firstTutorial && !casino && <QuestBang engine=\{engine\} \/>;/);
   assert.doesNotMatch(source, /MainStoryCard|ContentPassport|passportOpen|StoryReunion|StoryRemiConversation|StoryRealtorConsultation|hudContentPassport|setInterval/);
-  assert.match(source, /<StoryReviewBar inside=\{inside\} mapBig=\{mapBig\} firstTutorial=\{firstTutorial\} \/>/, '관리자 스토리 검토 줄은 그대로');
+  assert.doesNotMatch(source, /<StoryReviewBar |<QuestTracker /, '검토 줄 · 받은 퀘스트 카드는 화면에서 숨김 (2026-11-06)');
 });
 

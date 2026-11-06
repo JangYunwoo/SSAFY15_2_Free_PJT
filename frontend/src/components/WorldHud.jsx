@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ui, useUi } from '../game/ui.js';
 import { riderShown, toggleRider } from '../game/riderVisibility.js';
 import { coffeeClock } from '../game/coffeeBuff.js';
@@ -15,7 +15,6 @@ import BagPanel from './BagPanel.jsx';
 import QuestLog from './QuestLog.jsx';
 import NpcNotebook from './NpcNotebook.jsx';
 import NpcLookPicker from './NpcLookPicker.jsx';
-import QuestTracker from './QuestTracker.jsx';
 import ShopPanel from './ShopPanel.jsx';
 import PropertyPanel from './PropertyPanel.jsx';
 import GaragePanel from './GaragePanel.jsx';
@@ -42,8 +41,7 @@ import { npcOnboarding } from '../game/npcOnboarding.js';
 import { placeDiscovery } from '../game/placeDiscovery.js';
 import { mainStory } from '../game/mainStory.js';
 import QuestBang from './QuestBang.jsx';
-import StoryReviewBar from './StoryReviewBar.jsx';
-import { storyReview, reviewBarVisible } from '../game/storyReview.js';
+import { storyReview } from '../game/storyReview.js';
 import LicenseTestHud from './LicenseTestHud.jsx';
 import '../styles/world-battle-entry.css';
 import { useI18n } from '../i18n.js';
@@ -179,10 +177,6 @@ export default function WorldHud({ engine, mapRef, canvasRef, visible, inside })
   const shop = useUi((s) => s.shop);
   const ride = useUi((s) => s.ride);
   const casino = useUi((s) => s.casino);
-  // 스토리 검토 모드: 검토 줄이 보이면 버그 신고 버튼을 지도 열 안(검토 줄 아래)으로 옮긴다
-  const review = useSyncExternalStore((fn) => storyReview.subscribe(fn), storyReview.get);
-  const storySnapshot = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
-  const reviewBar = reviewBarVisible(review, storySnapshot, { inside, mapBig, firstTutorial });
   const bugButton = <button type="button" className="beta-feedback-button" onClick={() => engine?.openPhone('feedback')}
     title={t('hudBugReportTitle')}>{t('hudBugReport')}</button>;
   // ❗ 편지 단추는 버그 신고 단추 바로 아래를 따라감 (검토 줄이 있으면 둘 다 지도 열 안 · 없으면 둘 다 오른쪽 가운데 고정)
@@ -357,14 +351,12 @@ export default function WorldHud({ engine, mapRef, canvasRef, visible, inside })
         <canvas ref={mapRef} title={t(mapBig ? 'hudMapBigHelp' : 'hudMapSmallHelp')} />
         {mapBig && <a className="map-attrib" href={OSM_COPYRIGHT_URL} target="_blank" rel="noreferrer">{t('hudRoads')} {OSM_ATTRIBUTION} · {OSM_LICENSE}</a>}
       </div>
-      {!inside && !mapBig && !firstTutorial && <QuestTracker engine={engine} />}
-      <StoryReviewBar inside={inside} mapBig={mapBig} firstTutorial={firstTutorial} />
-      {reviewBar && bugButton}
-      {reviewBar && questBang}
+      {/* 2026-11-06: 오른쪽 위 '받은 퀘스트' 카드(QuestTracker) · 관리자 스토리 검토 줄(StoryReviewBar)은 화면에서 숨김
+          (퀘스트 · 검토 코드는 그대로 · 다시 보이려면 여기에 두 줄을 되살림) */}
       </div>
-      {!reviewBar && bugButton}
+      {bugButton}
       {/* ❗ 새 퀘스트 1차: 오른쪽 가운데 · 버그 신고 단추 아래 (겹치지 않게) */}
-      {!reviewBar && questBang}
+      {questBang}
       {!inside && <NavigationHud engine={engine} />}
       <div id="pad">
         <Joystick engine={engine} />
