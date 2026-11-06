@@ -6,7 +6,7 @@
 // ============================================================
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { STAT_KEYS } from './personality.mjs';
+import { STAT_KEYS, withPersonality } from './personality.mjs';
 
 // 회원가입 규칙과 같다 (backend identity/auth/AuthService: 닉네임 1~8자)
 const NICKNAME_MAX = 8;
@@ -31,8 +31,8 @@ export function cardProblems(card) {
   if (!['m', 'f'].includes(card.gender)) p.push('gender 는 m 또는 f');
   for (const k of ['skin', 'hair', 'shirt', 'pants']) if (!COLOR.test(card.look?.[k] ?? '')) p.push(`look.${k} 는 #rrggbb`);
   if (!Number.isFinite(card.spot?.x) || !Number.isFinite(card.spot?.z)) p.push('spot 은 { x, z } 숫자');
-  for (const key of STAT_KEYS) {
-    if (!Number.isFinite(card.stats?.[key]) || card.stats[key] < 0 || card.stats[key] > 100) p.push(`stats.${key} 는 0~100 숫자`);
+  if (card.stats !== undefined) for (const key of STAT_KEYS) {
+    if (!Number.isFinite(card.stats[key]) || card.stats[key] < 0 || card.stats[key] > 100) p.push(`stats.${key} 는 0~100 숫자`);
   }
   return p;
 }
@@ -50,7 +50,7 @@ export function loadCards(dir) {
     }
   }
   if (bad.length) throw new Error(`카드 오류\n  ${bad.join('\n  ')}`);
-  return cards.map((c) => c.card);
+  return cards.map((c) => withPersonality(c.card));
 }
 
 /** 섬 · 프로필에 보낼 외모. 성별로 기본 머리 모양을 정한다 (남자 짧은 머리 · 여자 단발, character.js baseHair) */
