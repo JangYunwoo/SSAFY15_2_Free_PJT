@@ -18,6 +18,7 @@
 - **경험 학습** (`learning.mjs`): 활동별 성공률 · 시간 · 벌이, 미니게임별 벌이, 상대 선호만 범위 안에서 천천히 배운다. 한도 · 경제 규칙 · 권한 · 프롬프트는 배우지 않는다 ([docs/designs/agent-learning.md](../docs/designs/agent-learning.md))
 - **사회 · 경제** (`society.mjs`): 친구 · 단골 · 라이벌 · 팀 관계, 에이전트끼리 대화는 양쪽 기억 · 소식은 '상대 말'과 '소문'으로 구분, 같은 취미끼리 매일 같은 시간 모임, 하루 · 주간 수입과 지출 한도 ([docs/designs/agent-society.md](../docs/designs/agent-society.md))
 - **메인스토리** (`story-orchestrator.mjs`): 서버가 원장 증거로 판정한 다음 목표(장소 방문 · 주민 대화 · 부탁 · 면허 · 첫 집 · 사업 …)를 실제 행동으로 진행. 못 하는 단계는 막힘으로 보이고 다음 목표를 계속한다 ([docs/designs/agent-story.md](../docs/designs/agent-story.md))
+- **사람 패턴 · 생활 목표** (`population.mjs` · `lifestyle.mjs`): 20명 이상 익명 사람 집계를 보조 신호(0.75~1.3배)로, 개인 프로필(접속 시간 · 선호 · 반복 허용)로 행동을 고른다. 집은 프로필 가격대에서 취향대로 계약금 · 상환 가능성을 보고, 차는 최종 목표와 중간 차, 옷은 코디 세트로 갈아입는다 ([docs/designs/agent-population.md](../docs/designs/agent-population.md))
 - **관심 변화** (`interest.mjs`): 잘 되면 빠지고, 같은 걸 연달아 하면 질린다
 - **목표 관리자** (`planner.mjs`): 꿈 · 성향 → 장기(집 · 차 · 스토리) → 중기(돈 모으기 · 사기) → 단기(오늘 벌기) 목표 나무. 완료는 서버가 원장으로 판정하고, 실패하면 그 가지만 다른 길로 바꾼다 ([docs/designs/agent-goals.md](../docs/designs/agent-goals.md))
 - **기억** (`memory.mjs`): 큰 구매 · 최고 기록 · 같이 놀기 · 퀘스트 보상 · 나를 부른 말을 종류 · 출처(직접 · 상대 말 · 소문 · AI 요약)별로 남기고, 채팅 답장 때 서버가 관련 기억을 골라 쓴다. 민감한 말은 저장하지 않는다 ([docs/designs/agent-memory.md](../docs/designs/agent-memory.md))

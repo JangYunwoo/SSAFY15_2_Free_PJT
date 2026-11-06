@@ -1,10 +1,12 @@
+import { inActiveHours } from './population.mjs';
+
 export class Routine {
   /**
    * commute: 출퇴근 시간표 { minute, backMinutes }. 매시 minute 분이 지나면 (하던 일을 끝내고) 퇴근하고
    * backMinutes 분 뒤에 출근한다. 한 시간에 한 번. 없으면 랜덤 "집에 가기"만.
    */
-  constructor({ rng = Math.random, now = () => Date.now(), minuteMs = 60_000, commute = null } = {}) {
-    Object.assign(this, { rng, now, minuteMs, commute });
+  constructor({ rng = Math.random, now = () => Date.now(), minuteMs = 60_000, commute = null, profile = null } = {}) {
+    Object.assign(this, { rng, now, minuteMs, commute, profile }); // profile: 15단계 행동 프로필 (주 접속 시간대 · 세션 길이)
     this.homeUntil = 0;
     this.nextHomeAt = now() + this.minutes(45, 120);
     this.commutedHour = null;
@@ -42,8 +44,11 @@ export class Routine {
       this.why = 'commute';
       return this.homeUntil;
     }
-    this.homeUntil = at + this.minutes(20, 90);
-    this.nextHomeAt = this.homeUntil + this.minutes(45, 120);
+    // 15단계: 주 접속 시간대 밖이면 오래 쉬고, 한 번 들어오면 프로필 세션 길이만큼 논다
+    const off = this.profile?.activeHours && !inActiveHours(this.profile.activeHours, new Date(at).getHours());
+    this.homeUntil = at + this.minutes(20, 90) * (off ? 3 : 1);
+    const session = Number(this.profile?.sessionMinutes);
+    this.nextHomeAt = this.homeUntil + (Number.isFinite(session) && session > 0 ? this.minutes(session * 0.7, session * 1.3) : this.minutes(45, 120));
     this.why = 'rest';
     return this.homeUntil;
   }

@@ -264,6 +264,7 @@ export function CreateAgent({ onCreated, setError }) {
       regenerate = raw.split(',').map((x) => x.trim()).filter(Boolean);
     }
     if (mode === 'identity') { mode = 'partial'; regenerate = ['identity']; } // 15단계: 이름 · 언어권 · 한국어 수준 · 시간대를 함께
+    if (mode === 'profile') { mode = 'partial'; regenerate = ['profile']; } // 15단계: 접속 시간 · 선호 활동 · 집/차 목표 (사람 집단 분포에서)
     const body = { mode, count: 1 };
     if (mode !== 'all') body.base = card;
     if (regenerate) body.regenerate = regenerate;
@@ -292,7 +293,8 @@ export function CreateAgent({ onCreated, setError }) {
         <button type="button" onClick={() => generate('all')}>AI로 생성</button>
         <button type="button" className="ghost" onClick={() => generate('partial')}>일부만 다시 생성</button>
         <button type="button" className="ghost" onClick={() => generate('similar')}>비슷한 에이전트 생성</button>
-        <button type="button" className="ghost" onClick={() => generate('identity')}>이름 · 언어 다시 생성</button></div>
+        <button type="button" className="ghost" onClick={() => generate('identity')}>이름 · 언어 다시 생성</button>
+        <button type="button" className="ghost" onClick={() => generate('profile')}>행동 프로필 다시 생성</button></div>
       {draft && <p className="muted">초안 ({draft.by === 'ai' ? 'AI' : '규칙 생성기'}) · 생성 이유: {draft.reason} · 서버 예상: {Object.entries(draft.expected || {}).map(([k, v]) => `${k} ${v}%`).join(' · ')}{draft.issues.length ? ` · ${draft.issues.join(' / ')}` : ''} — 검토 · 수정 뒤 [추가]를 눌러야 저장됩니다.</p>}
       <fieldset><legend>기본 정보</legend><div className="row">
         <input aria-label="새 에이전트 닉네임" value={card.nickname} maxLength={8} placeholder="닉네임 1~8글자" onChange={(e) => set({ nickname: e.target.value })} />
