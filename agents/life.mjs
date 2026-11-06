@@ -113,6 +113,7 @@ export class Life {
       const likeBonus = candidate.id === 'fishing' && this.card.likes?.includes('fishing') ? 1.35 : 1;
       const hour = new Date(this.now()).getHours();
       return activityWeight(this.card, candidate.id) * likeBonus * (this.bias?.(candidate.id) ?? 1) * this.interest.multiplier(candidate.id)
+        * (this.learner?.activityMultiplier(candidate.id) ?? 1)
         * contextMultiplier(candidate.id, hour) * repetitionMultiplier(candidate.id, this.recent);
     }, this.rng)?.id ?? 'explore';
   }
@@ -249,6 +250,7 @@ export class Life {
   async tracked(activity, source, run, { dedupeKey = null } = {}) {
     const action = this.tracker?.begin(activity, { source, dedupeKey }) ?? null;
     this.action = action;
+    const startedAt = this.now();
     let result;
     try {
       if (action) this.tracker.start(action);
@@ -261,6 +263,7 @@ export class Life {
     const ok = !(result?.ok === false || result?.failure);
     if (action) this.tracker.settle(action, result);
     if (!result?.cancelled) this.interest.record(activity, ok);
+    this.learner?.record(activity, ok, result, this.now() - startedAt); // 9단계: 성공률 · 시간 · 벌이
     this.onAction(activity, action, result, ok);
     if (this.loops.record(activity, ok, ok ? null : result?.failure ?? 'FAILED')) {
       this.log(`${activity}: 같은 이유(${result?.failure})로 연달아 실패 → 30분 동안 다른 일`);

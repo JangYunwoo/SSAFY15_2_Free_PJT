@@ -11,6 +11,7 @@
 - **친구**: 운영자(`config.json` operators)는 바로, 다른 사람은 성격만큼 뜸 들여 수락
 - **돈 벌기** (`life.mjs`): 한강 물가에서 낚시 → 모이면 노량진 수산시장에 들어가 팔기. 할 일과 이유를 로그에 남김
 - **감정표현** (`social.mjs`): 가까이 온 사람에게 인사, 손 흔들면 받아 주기, 낚음 · 팔기에 반응
+- **경험 학습** (`learning.mjs`): 활동별 성공률 · 시간 · 벌이, 미니게임별 벌이, 상대 선호만 범위 안에서 천천히 배운다. 한도 · 경제 규칙 · 권한 · 프롬프트는 배우지 않는다 ([docs/designs/agent-learning.md](../docs/designs/agent-learning.md))
 - **사회 · 경제** (`society.mjs`): 친구 · 단골 · 라이벌 · 팀 관계, 에이전트끼리 대화는 양쪽 기억 · 소식은 '상대 말'과 '소문'으로 구분, 같은 취미끼리 매일 같은 시간 모임, 하루 · 주간 수입과 지출 한도 ([docs/designs/agent-society.md](../docs/designs/agent-society.md))
 - **메인스토리** (`story-orchestrator.mjs`): 서버가 원장 증거로 판정한 다음 목표(장소 방문 · 주민 대화 · 부탁 · 면허 · 첫 집 · 사업 …)를 실제 행동으로 진행. 못 하는 단계는 막힘으로 보이고 다음 목표를 계속한다 ([docs/designs/agent-story.md](../docs/designs/agent-story.md))
 - **관심 변화** (`interest.mjs`): 잘 되면 빠지고, 같은 걸 연달아 하면 질린다

@@ -43,6 +43,7 @@ import { MemoryClient, memoriesOfAction, memoryOfChat, memoryOfGoal } from './me
 import { Planner } from './planner.mjs';
 import { StoryOrchestrator } from './story-orchestrator.mjs';
 import { Budget, NewsBoard, Relations, clubsOf } from './society.mjs';
+import { Learner } from './learning.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -128,11 +129,14 @@ class Agent {
     this.budget = new Budget({ api: plainApi, log: (m) => log(this.who, m) });
     this.relations = new Relations({ api: plainApi, log: (m) => log(this.who, m) });
     this.news = news;
+    this.learner = new Learner({ api: plainApi, log: (m) => log(this.who, m) }); // 9단계: 제한된 경험 학습
     this.farm = new Farm({ card, api, wander: this.wander, log: (m) => log(this.who, m) });
     this.minigame = new Minigame({ card, api, wander: this.wander, log: (m) => log(this.who, m) });
     this.life = new Life({ wander: this.wander, card, log: (m) => log(this.who, m), api, farm: this.farm, minigame: this.minigame,
       tracker: this.tracker, locks: this.locks, available: () => this.online && !this.routine.atHome() });
     this.life.allows = (activity) => this.budget.allows(activity);
+    this.life.learner = this.learner;
+    this.minigame.learner = this.learner;
     this.lifeStarted = false;
     this.social = new Social({ card, agentNames, log: (m) => log(this.who, m),
       send: (msg) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)); } });
@@ -168,7 +172,12 @@ class Agent {
         this.chat.sentToday++;
       },
       invite: (plan) => this.life.forceTogether(plan),
-      met: (others, game) => { for (const other of others) this.relations.report(other, game ? 'compete' : 'together'); },
+      met: (others, game) => {
+        for (const other of others) {
+          this.relations.report(other, game ? 'compete' : 'together');
+          this.learner.observe('partner.name', 0.6, { partnerName: other }); // 같이 논 상대를 조금 더 좋아하게
+        }
+      },
     });
     rides?.register(this.who, {
       driving: () => this.online && this.wander.driving && this.ws?.readyState === WebSocket.OPEN,
@@ -179,7 +188,7 @@ class Agent {
     });
     // 목표 관리자 (6단계): 꿈 → 장기 · 중기 · 단기 목표, 서버가 원장으로 완료 판정
     this.planner = new Planner({ card, api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m) });
-    this.goals = new Goals({ card, planner: this.planner, budget: this.budget, context: () => ({ act: this.world.facts?.story?.act ?? null }), api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
+    this.goals = new Goals({ card, planner: this.planner, budget: this.budget, context: () => ({ act: this.world.facts?.story?.act ?? null, dailyIncome: this.learner.dailyIncomeEstimate() }), api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
       log: (m) => log(this.who, m), stopped: () => this.stopped, tracker: this.tracker, locks: this.locks });
     this.goalsStarted = false;
     this.questing = new Questing({ card, life: this.life,
@@ -482,6 +491,8 @@ class Agent {
           await this.events.flush();
           await this.memory.flush();
           await this.relations.flush();
+          await this.learner.flush();
+          await this.learner.refresh();
           await this.budget.refresh();
           this.beats++;
           if (this.beats % 2 === 0) await this.checkpoint.save(this.life.snapshot());
