@@ -222,10 +222,18 @@ export class WorldSeaFishing {
     this.hideHeldFish();
     if (!this.scene) return;
     this.heldFish = buildCaughtFish(caught);
+    this.heldCatch = caught;
     this.scene.add(this.heldFish);
+  }
+  /** 다른 화면에 보낼, 지금 들고 있는 물고기 겉모습 (없으면 null) */
+  heldFishLook() {
+    if (this.phase !== 'caught' || !this.holding || !this.heldCatch) return null;
+    const { speciesCode, shape, color, grade, lengthCm } = this.heldCatch;
+    return { speciesCode, shape, color, grade, lengthCm };
   }
   hideHeldFish() {
     this.showcase = null;
+    this.heldCatch = null;
     if (this.heldFish) disposeCaughtFish(this.heldFish);
     this.heldFish = null;
   }

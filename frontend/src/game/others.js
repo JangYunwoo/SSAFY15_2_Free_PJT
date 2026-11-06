@@ -21,6 +21,7 @@ import { createAvatarLodProxy } from './avatarLodProxy.js';
 import { makeTaxiBoat } from './watertaxi.js';
 import { fishingGear, WATER_Y } from './worldSeaFishing.js';
 import { remoteFishingPose } from './remoteFishingMotion.js';
+import { animateCaughtFish, buildCaughtFish, disposeCaughtFish } from './caughtFishMesh.js';
 import { ACTOR, PERSON } from './seoulMap.js';
 import { U } from './toon.js';
 import { ui } from './ui.js';
@@ -91,6 +92,7 @@ export class Others {
     const r = this.list.get(id);
     if (!r) return;
     this.dropRod(r);
+    this.dropCatch(r);
     r.av.lodProxy?.removeFromParent();
     r.av.dispose(); r.tag.el.remove(); r.car.dispose();
     if (r.boat) this.world.scene.remove(r.boat);
@@ -150,10 +152,18 @@ export class Others {
     const r = this.list.get(id);
     if (r && EMOTES[e]) r.emote = { id: e, at: performance.now() }; // 몸 동작 (character.js emotePose · 서 있을 때만)
   }
-  fishing(id, phase) {
+  fishing(id, phase, fish) {
     const r = this.list.get(id);
     if (!r || typeof phase !== 'string') return;
     if (r.fishPhase !== phase) { r.fishPhase = phase; r.fishPhaseAt = performance.now(); }
+    // 낚아 든 물고기: 같은 물고기면 그대로, 바뀌거나 내려놓으면 치움 (fishFor 가 만들어 매닮)
+    const look = phase === 'caught' && fish && typeof fish === 'object' ? fish : null;
+    const key = look ? JSON.stringify(look) : null;
+    if (key !== (r.catchKey ?? null)) { this.dropCatch(r); r.catchLook = look; r.catchKey = key; }
+  }
+  dropCatch(r) {
+    if (r.catchMesh) disposeCaughtFish(r.catchMesh);
+    r.catchMesh = null;
   }
   clear() {
     for (const id of [...this.list.keys()]) this.remove(id);
@@ -445,19 +455,31 @@ export class Others {
     if (!r.fish) { r.fish = fishingGear(); this.world.scene.add(r.fish.bobber, r.fish.line); }
     const g = r.fish, J = r.av.joints;
     if (g.rod.parent !== J.handR) { g.rod.position.set(0, -1.3 * r.av.s, 0); J.handR.add(g.rod); }
-    const pose = remoteFishingPose(r.fishPhase || 'wait', (now - (r.fishPhaseAt ?? now)) / 1000, t);
+    const holding = r.fishPhase === 'caught' && r.catchLook;
+    const pose = holding ? { arm: -2.1, distance: 0, lift: 0 } : remoteFishingPose(r.fishPhase || 'wait', (now - (r.fishPhaseAt ?? now)) / 1000, t);
     J.armR.rotation.x = pose.arm; J.armR.rotation.z = 0.05;
     g.bobber.visible = g.line.visible = true;
     r.av.root.updateMatrixWorld(true);
     g.tip.getWorldPosition(v3);
-    if (pose.distance === 0) g.bobber.position.set(v3.x, v3.y - 0.55, v3.z);
-    else g.bobber.position.set(s.x + Math.sin(s.yaw) * pose.distance, WATER_Y + pose.lift + Math.sin(t * 2.2) * 0.03, s.z + Math.cos(s.yaw) * pose.distance);
+    if (holding) {
+      // 낚아 든 물고기: 줄 끝(입)에 매달려 살랑살랑 (worldSeaFishing.js 와 같은 자리)
+      if (!r.catchMesh) { r.catchMesh = buildCaughtFish(r.catchLook, { lite: true }); this.world.scene.add(r.catchMesh); }
+      g.bobber.position.set(v3.x, v3.y - 0.7, v3.z);
+      g.bobber.visible = false;
+      r.catchMesh.position.set(v3.x, v3.y - 0.55, v3.z);
+      animateCaughtFish(r.catchMesh, t);
+    } else {
+      if (r.catchMesh) this.dropCatch(r);
+      if (pose.distance === 0) g.bobber.position.set(v3.x, v3.y - 0.55, v3.z);
+      else g.bobber.position.set(s.x + Math.sin(s.yaw) * pose.distance, WATER_Y + pose.lift + Math.sin(t * 2.2) * 0.03, s.z + Math.cos(s.yaw) * pose.distance);
+    }
     const pos = g.line.geometry.attributes.position;
     pos.setXYZ(0, v3.x, v3.y, v3.z);
     pos.setXYZ(1, g.bobber.position.x, g.bobber.position.y + 0.15, g.bobber.position.z);
     pos.needsUpdate = true;
   }
   dropRod(r) {
+    this.dropCatch(r);
     if (!r.fish) return;
     r.fish.rod.removeFromParent();
     r.fish.bobber.visible = r.fish.line.visible = false;
