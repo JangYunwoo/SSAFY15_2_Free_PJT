@@ -129,6 +129,9 @@ export function buildFarmCountryside(world) {
   (world.propClear ||= []).push(...clear);
   (world.flowerClear ||= []).push(...clear);
 
+  // 밤 불빛: 풍차 문 옆 랜턴 · 닭장 둥근 창
+  const W = FARM_WINDMILL, lz = W.z - wallR(0.9) - 0.18, cw = FARM_COOP.x - FARM_COOP.w / 2 - 0.06;
+  (world.glowSpots ||= []).push([W.x + 0.62, 1.7, lz, 1.6, '#ffb867', [W.x + 0.62, lz]], [cw, 1.55, FARM_COOP.z, 1.2, '#ffcf7a', [cw, FARM_COOP.z]]);
   orchardTrees(world);
   orchardFruit(world);
   fieldCrops(world);
@@ -425,7 +428,7 @@ function coop(M) {
   const fx = x - w / 2;
   M.box(0.05, 0.62, 0.52, '#3b2a1a', fx - 0.03, 0.62, z);
   M.box(0.06, 0.68, 0.06, WHITE, fx - 0.04, 0.62, z - 0.29); M.box(0.06, 0.68, 0.06, WHITE, fx - 0.04, 0.62, z + 0.29); M.box(0.06, 0.06, 0.64, WHITE, fx - 0.04, 0.96, z);
-  M.geom(cylH(), WHITE, fx - 0.03, 1.55, z, 0, 0.2, 0.05, 0.2, 0, Math.PI / 2); M.geom(cylH(), '#3b2a1a', fx - 0.05, 1.55, z, 0, 0.14, 0.04, 0.14, 0, Math.PI / 2);
+  M.geom(cylH(), WHITE, fx - 0.03, 1.55, z, 0, 0.2, 0.05, 0.2, 0, Math.PI / 2); M.geom(cylH(), '#ffe2a0', fx - 0.05, 1.55, z, 0, 0.14, 0.04, 0.14, 0, Math.PI / 2); M.box(0.02, 0.28, 0.03, WHITE, fx - 0.08, 1.55, z); M.box(0.02, 0.03, 0.28, WHITE, fx - 0.08, 1.55, z); // 불 켜진 둥근 창 + 창살
   // 경사로 (가로 발판 살)
   M.box(0.9, 0.04, 0.42, WOOD, fx - 0.45, 0.2, z, 0, 0, -0.35);
   for (let k = 0; k < 4; k++) M.box(0.03, 0.03, 0.42, WOOD_DK, fx - 0.15 - k * 0.2, 0.32 - k * 0.075, z);
