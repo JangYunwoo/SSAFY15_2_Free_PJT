@@ -9,12 +9,12 @@ import { i18n } from '../../i18n.js';
 const $ = (id) => document.getElementById(id);
 const COLS = 10, ROWS = 6, GOAL = 8, PENALTY = 3;
 const COLORS = [
-  { id: 'red', name: '빨간', c: '#e8413a', d: '#a8322d' }, { id: 'yellow', name: '노란', c: '#ffd23f', d: '#c99a1e' },
-  { id: 'pink', name: '분홍', c: '#ff8fbf', d: '#d0608f' }, { id: 'blue', name: '파란', c: '#3f8fe8', d: '#2a5fa8' },
-  { id: 'green', name: '초록', c: '#5fc04a', d: '#3a8a30' }, { id: 'purple', name: '보라', c: '#9b5de5', d: '#6a3aa8' },
+  { id: 'red', nameKey: 'miniLocksColorRed', c: '#e8413a', d: '#a8322d' }, { id: 'yellow', nameKey: 'miniLocksColorYellow', c: '#ffd23f', d: '#c99a1e' },
+  { id: 'pink', nameKey: 'miniLocksColorPink', c: '#ff8fbf', d: '#d0608f' }, { id: 'blue', nameKey: 'miniLocksColorBlue', c: '#3f8fe8', d: '#2a5fa8' },
+  { id: 'green', nameKey: 'miniLocksColorGreen', c: '#5fc04a', d: '#3a8a30' }, { id: 'purple', nameKey: 'miniLocksColorPurple', c: '#9b5de5', d: '#6a3aa8' },
 ];
-const SHAPES = [{ id: 'heart', name: '하트' }, { id: 'round', name: '동그라미' }, { id: 'square', name: '네모' }];
-const RINGS = [{ id: 'silver', name: '은색 고리', c: '#c9ced6' }, { id: 'gold', name: '금색 고리', c: '#f2b632' }];
+const SHAPES = [{ id: 'heart', nameKey: 'miniLocksShapeHeart' }, { id: 'round', nameKey: 'miniLocksShapeRound' }, { id: 'square', nameKey: 'miniLocksShapeSquare' }];
+const RINGS = [{ id: 'silver', nameKey: 'miniLocksRingSilver', c: '#c9ced6' }, { id: 'gold', nameKey: 'miniLocksRingGold', c: '#f2b632' }];
 const key = (l) => `${l.color.id}/${l.shape.id}/${l.ring.id}`;
 const randLock = () => ({ color: COLORS[(Math.random() * 6) | 0], shape: SHAPES[(Math.random() * 3) | 0], ring: RINGS[(Math.random() * 2) | 0] });
 
@@ -93,7 +93,7 @@ export class LockGame extends MiniGame {
     this.player.position.set(0, 0, 1.0);
     const card = document.createElement('div');
     card.className = 'panel small lock-card';
-    card.innerHTML = '<h3>찾을 자물쇠</h3><canvas width="40" height="40"></canvas><div class="desc"></div><div class="prog"></div>';
+    card.innerHTML = `<h3>${i18n.t('miniLocksCardTitle')}</h3><canvas width="40" height="40"></canvas><div class="desc"></div><div class="prog"></div>`;
     $('miniOverlay').appendChild(card);
     this.card = card;
     this.newRound();
@@ -128,8 +128,8 @@ export class LockGame extends MiniGame {
       this.scene.add(m); this.locks.push(m);
     }
     drawLock(this.card.querySelector('canvas'), target);
-    this.card.querySelector('.desc').textContent = `${target.color.name} ${target.shape.name} · ${target.ring.name}`;
-    this.card.querySelector('.prog').textContent = `${this.found} / ${GOAL}개 찾음`;
+    this.card.querySelector('.desc').textContent = i18n.t('miniLocksDesc', { color: i18n.t(target.color.nameKey), shape: i18n.t(target.shape.nameKey), ring: i18n.t(target.ring.nameKey) });
+    this.card.querySelector('.prog').textContent = i18n.t('miniLocksProgress', { found: this.found, goal: GOAL });
     this.roundT = 0;
   }
 
@@ -156,13 +156,13 @@ export class LockGame extends MiniGame {
       if (this.roundT < 4) { pts += 5; this.fast++; }
       this.score += pts;
       sfx.gold();
-      this.float(pos, this.roundT < 4 ? `찾았다! +${pts} 빨라요!` : `찾았다! +${pts}`, 'gold');
+      this.float(pos, i18n.t(this.roundT < 4 ? 'miniLocksFoundFast' : 'miniLocksFound', { pts }), 'gold');
       l.scale.setScalar(1.6); l.userData.win = true;
-      this.card.querySelector('.prog').textContent = `${this.found} / ${GOAL}개 찾음`;
+      this.card.querySelector('.prog').textContent = i18n.t('miniLocksProgress', { found: this.found, goal: GOAL });
       if (this.found >= GOAL) {
         this.bonus = Math.ceil(this.time) * 2;
         this.score += this.bonus;
-        this.float(this.player.position.clone().add(new THREE.Vector3(0, 2.2, 0)), `전부 찾았어요! 남은 시간 +${this.bonus}`, 'gold');
+        this.float(this.player.position.clone().add(new THREE.Vector3(0, 2.2, 0)), i18n.t('miniLocksAllFound', { bonus: this.bonus }), 'gold');
         this.done = true;
         this.next = 0.9;
       } else this.next = 0.7;
@@ -170,7 +170,7 @@ export class LockGame extends MiniGame {
       this.misses++;
       this.time = Math.max(0, this.time - PENALTY);
       sfx.miss();
-      this.float(pos, `이게 아니야! -${PENALTY}초`, 'bad');
+      this.float(pos, i18n.t('miniLocksWrong', { penalty: PENALTY }), 'bad');
       l.userData.shake = 0.4;
       const v = $('view'); v.classList.remove('shake'); void v.offsetWidth; v.classList.add('shake');
     }
@@ -206,10 +206,11 @@ export class LockGame extends MiniGame {
   quit() { document.body.style.cursor = ''; super.quit(); }
   start() { this.meta = this.constructor.meta; this.done = false; super.start(); }
 
-  extraText() { return `자물쇠 ${this.found}/${GOAL}`; }
+  extraText() { return i18n.t('miniLocksExtra', { found: this.found, goal: GOAL }); }
   resultRows() {
-    const rows = [['찾은 자물쇠', `${this.found}/${GOAL}개`], ['빨리 찾기 (4초 안)', `${this.fast}번`], ['틀린 클릭', `${this.misses}번`]];
-    if (this.bonus) rows.push(['남은 시간 보너스', `+${this.bonus}`]);
+    const times = (n) => i18n.t('miniLocksTimes', { count: n });
+    const rows = [[i18n.t('miniLocksRowFound'), i18n.t('miniLocksFoundValue', { found: this.found, goal: GOAL })], [i18n.t('miniLocksRowFast'), times(this.fast)], [i18n.t('miniLocksRowMisses'), times(this.misses)]];
+    if (this.bonus) rows.push([i18n.t('miniLocksRowTimeBonus'), `+${this.bonus}`]);
     return rows;
   }
 }

@@ -4,12 +4,13 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import { SoccerPhysics, BALL_RADIUS, PITCH } from '../src/game/minigames/soccerPhysics.js';
 import { SoccerSteering } from '../src/game/minigames/soccerAI.js';
+import { i18n } from '../src/i18n.js';
 
-// Load game logic without the browser-only rendering and asset imports.
+// Load game logic without the browser-only rendering and asset imports (i18n is real: float texts resolve through it).
 const source = readFileSync(new URL('../src/game/minigames/soccer.js', import.meta.url), 'utf8')
   .replace(/^import .*;\r?\n/gm, '').replace('export class SoccerGame', 'class SoccerGame');
-const SoccerGame = new Function('THREE', 'MiniGame', 'sfx', 'SoccerPhysics', 'BALL_RADIUS', 'PITCH', 'SoccerSteering', `${source}\nreturn SoccerGame;`)(
-  THREE, class {}, { click() {}, catch() {} }, SoccerPhysics, BALL_RADIUS, PITCH, SoccerSteering,
+const SoccerGame = new Function('THREE', 'MiniGame', 'sfx', 'SoccerPhysics', 'BALL_RADIUS', 'PITCH', 'SoccerSteering', 'i18n', `${source}\nreturn SoccerGame;`)(
+  THREE, class {}, { click() {}, catch() {} }, SoccerPhysics, BALL_RADIUS, PITCH, SoccerSteering, i18n,
 );
 function setup(distance = 1) {
   const player = (team, x) => ({ team, root: new THREE.Group(), vel: new THREE.Vector3(), yaw: Math.PI / 2, cd: 0 });

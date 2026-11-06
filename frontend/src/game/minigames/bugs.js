@@ -12,14 +12,15 @@ function keyTexture(k) {
 }
 import { sfx } from '../sfx.js';
 import { MiniGame, addFence } from './base.js';
+import { i18n } from '../../i18n.js';
 
 const KEYS = [['KeyQ', 'KeyW', 'KeyE'], ['KeyA', 'KeyS', 'KeyD'], ['KeyZ', 'KeyX', 'KeyC']];
 const NUMPAD = [['Numpad7', 'Numpad8', 'Numpad9'], ['Numpad4', 'Numpad5', 'Numpad6'], ['Numpad1', 'Numpad2', 'Numpad3']];
 const GAP = 2.3;
 const BUGS = {
-  worm: { pts: 1, w: 62, label: '+1' },
-  beetle: { pts: 3, w: 12, label: '+3 황금!' },
-  lady: { pts: -2, w: 26, label: '-2 익충이에요!' },
+  worm: { pts: 1, w: 62, labelKey: 'miniBugWormLabel' },
+  beetle: { pts: 3, w: 12, labelKey: 'miniBugBeetleLabel' },
+  lady: { pts: -2, w: 26, labelKey: 'miniBugLadyLabel' },
 };
 
 function makeBug(kind) {
@@ -180,17 +181,17 @@ export class BugGame extends MiniGame {
     let rt = 0; const anim = () => { rt += 0.05; ring.scale.setScalar(1 + rt * 3); ring.material.opacity = 0.9 - rt * 2; if (rt < 0.45) requestAnimationFrame(anim); else this.scene.remove(ring); }; anim();
     if (!b || b.hit || b.mesh.position.y < -0.5) { this.combo = 0; return; }
     b.hit = true; b.t = Math.max(b.t, 99);
-    const info = BUGS[b.kind];
+    const info = BUGS[b.kind], label = i18n.t(info.labelKey);
     const pos = b.mesh.position.clone().add(new THREE.Vector3(0, 1.2, 0));
     if (b.kind === 'lady') {
       this.score = Math.max(0, this.score + info.pts); this.combo = 0; this.ladyHits++;
-      sfx.hurt(); this.float(pos, info.label, 'bad');
+      sfx.hurt(); this.float(pos, label, 'bad');
     } else {
       this.combo++; this.maxCombo = Math.max(this.maxCombo, this.combo);
       const bonus = this.combo >= 5 ? 1 : 0;
       this.score += info.pts + bonus; this.hits++;
       if (b.kind === 'beetle') { this.golden++; sfx.gold(); } else sfx.catch(this.combo);
-      this.float(pos, bonus ? `${info.label} 콤보+1` : info.label, b.kind === 'beetle' ? 'gold' : '');
+      this.float(pos, bonus ? i18n.t('miniBugComboBonus', { label }) : label, b.kind === 'beetle' ? 'gold' : '');
     }
     b.mesh.scale.set(1.3, 0.35, 1.3); // 납작!
   }
@@ -212,9 +213,10 @@ export class BugGame extends MiniGame {
   }
 
   extraText() {
-    return this.combo >= 3 ? `${this.combo}콤보` : '';
+    return this.combo >= 3 ? i18n.t('miniBugCombo', { combo: this.combo }) : '';
   }
   resultRows() {
-    return [['잡은 벌레', `${this.hits}마리`], ['황금 딱정벌레', `${this.golden}마리`], ['실수로 때린 무당벌레', `${this.ladyHits}마리`], ['최대 콤보', this.maxCombo]];
+    const count = (n) => i18n.t('miniBugCount', { count: n });
+    return [[i18n.t('miniBugRowHits'), count(this.hits)], [i18n.t('miniBugRowGolden'), count(this.golden)], [i18n.t('miniBugRowLady'), count(this.ladyHits)], [i18n.t('miniBugRowMaxCombo'), this.maxCombo]];
   }
 }
