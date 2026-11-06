@@ -33,11 +33,11 @@ export function lifeHabits(card) {
 }
 
 export class Life {
-  constructor({ wander, card, api, log = () => {}, rng = Math.random, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), available = () => true, farm = null }) {
-    Object.assign(this, { wander, card, api, log, rng, sleep, now, available, farm });
+  constructor({ wander, card, api, log = () => {}, rng = Math.random, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), available = () => true, farm = null, minigame = null }) {
+    Object.assign(this, { wander, card, api, log, rng, sleep, now, available, farm, minigame });
     this.grid = wander.grid;
     this.habits = lifeHabits(card);
-    this.state = 'free';   // free · toFish · fishing · toMarket · market · farming
+    this.state = 'free';   // free · toFish · fishing · toMarket · market · farming · minigame
     this.phase = 'off';    // 낚시 단계 (다른 화면에 보낼 것)
     this.fish = 0;         // 들고 있는 물고기 수
     this.sellAt = this.randInt(...this.habits.sellAt);
@@ -85,6 +85,8 @@ export class Life {
     if (this.grid.fishSpots.length) out.push({ id: 'fishing', about: `한강에서 낚시하기 (현재 ${this.fish}마리)` });
     const farming = this.farm?.candidate();
     if (farming) out.push(farming);
+    const game = this.minigame?.candidate();
+    if (game) out.push(game);
     out.push({ id: 'explore', about: '명소나 집 주변을 산책하고 구경하기' });
     return out;
   }
@@ -147,7 +149,7 @@ export class Life {
   }
 
   remember(activity) { this.recent.push(activity); if (this.recent.length > 5) this.recent.shift(); }
-  force(activity) { if (['fishing', 'explore', 'farming'].includes(activity)) this.forcedNext = activity; }
+  force(activity) { if (['fishing', 'explore', 'farming', 'minigame'].includes(activity)) this.forcedNext = activity; }
 
   /** 다음 할 일 하나를 고르고 끝까지 한다 */
   async next() {
@@ -157,6 +159,7 @@ export class Life {
     if (choice.pick === 'sell') result = await this.sell();
     else if (choice.pick === 'fishing') result = await this.goFish();
     else if (choice.pick === 'farming') result = await this.goFarm();
+    else if (choice.pick === 'minigame') result = await this.goMinigame();
     else result = await this.explore();
     const summary = result?.summary ?? `${choice.pick} 끝`;
     await this.api('POST', '/api/v1/agent/journal', { kind: 'did', activity: choice.pick, coins: result?.coins ?? null, count: result?.count ?? 1, summary }).catch(() => null);
@@ -175,6 +178,13 @@ export class Life {
   async goFarm() {
     this.state = 'farming';
     try { return await this.farm.session({ travel: (target, why) => this.travelAndWait(target, why) }); }
+    finally { this.state = 'free'; this.wander.rest = this.rand(3, 12); }
+  }
+
+  // ---------- 미니게임 (minigame.mjs) ----------
+  async goMinigame() {
+    this.state = 'minigame';
+    try { return await this.minigame.session({ travel: (target, why) => this.travelAndWait(target, why) }); }
     finally { this.state = 'free'; this.wander.rest = this.rand(3, 12); }
   }
 
