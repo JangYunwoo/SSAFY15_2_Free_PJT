@@ -19,11 +19,11 @@ const walkable = ([ax, az], [bx, bz]) => {
   return null;
 };
 
-test('농장섬 소품 · 가로등은 모두 섬 땅 위 (모래 가장자리 안)', () => {
+test('농장섬 소품 · 가로등은 모두 섬 땅 위 (바닷가에서 떨어짐)', () => {
   const { x, z, rx, rz } = FARM_ISLAND;
   for (const p of [...FARM_DECOR_PROPS, ...FARM_DECOR_LAMPS]) {
     assert.ok(onFarmIsland(p.x, p.z), `${p.kind ?? 'lamp'} [${p.x}, ${p.z}] 섬 위`);
-    assert.ok(Math.hypot((p.x - x) / rx, (p.z - z) / rz) < 0.85, '모래 해변 안쪽');
+    assert.ok(Math.hypot((p.x - x) / rx, (p.z - z) / rz) < 0.85, '바닷가에서 떨어짐');
     assert.notEqual(m.tile[at(p.x, p.z)], T.WATER);
   }
 });
@@ -62,13 +62,19 @@ test('첫 튜토리얼 밭 · 카메라 자리와 농부 둘레는 비움', () =
   }
 });
 
-test('농장섬 보도블록은 흙 마당으로 그리고 섬 밖 바닥은 그대로', () => {
+test('농장섬은 모래 · 보도블록 · 흙길 없이 전부 잔디로 그리고 섬 밖 바닥은 그대로', () => {
   const ov = m.groundOverrides.find((o) => o.kind === farmGroundKind);
   assert.ok(ov, '농장섬 바닥 덮어 칠하기가 등록됨');
   const px = FARM_ISLAND.x, pz = (FARM_PLAZA.z0 + FARM_PLAZA.z1) / 2;
   assert.ok(px >= ov.x0 && px < ov.x1 && pz >= ov.z0 && pz < ov.z1);
   assert.equal(m.tile[at(px, pz)], T.PLAZA, '칸은 광장 그대로 (나무가 안 남)');
-  assert.equal(farmGroundKind(px, pz, 'plaza'), 'path');
+  assert.equal(farmGroundKind(px, pz, 'plaza'), 'grass');
+  assert.equal(farmGroundKind(px, FARM_ISLAND.z - FARM_ISLAND.rz + 3, 'path'), 'grass', '선착장 길');
+  assert.equal(farmGroundKind(px, pz, 'sand'), 'grass');
   assert.equal(farmGroundKind(px, pz, 'grass'), 'grass');
   assert.equal(farmGroundKind(FARM_ISLAND.x + FARM_ISLAND.rx + 0.5, FARM_ISLAND.z, 'plaza'), 'plaza', '섬 밖 (덮는 범위 가장자리)');
+  for (let a = 0; a < 6.28; a += 0.3) { // 바닷가 칸도 모래 없이 잔디
+    const ex = FARM_ISLAND.x + Math.cos(a) * (FARM_ISLAND.rx - 0.8), ez = FARM_ISLAND.z + Math.sin(a) * (FARM_ISLAND.rz - 0.8), t = m.tile[at(ex, ez)];
+    assert.notEqual(t, T.SAND, `[${ex.toFixed(1)}, ${ez.toFixed(1)}] 모래`);
+  }
 });

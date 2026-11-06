@@ -77,15 +77,24 @@ export function buildFarmIslandDecor(world) {
 
 // 흰 나무 울타리: 말뚝(끝이 뾰족한 판) + 가로대 두 줄
 function fence(M) {
-  const { xs, z0, z1 } = FARM_FENCE, n = Math.max(1, Math.round((z1 - z0) / 0.45));
-  for (const x of xs) {
-    for (let i = 0; i <= n; i++) {
-      const z = z0 + ((z1 - z0) * i) / n;
+  const { xs, z0, z1 } = FARM_FENCE;
+  for (const x of xs) picketLine(M, x, z0, x, z1);
+}
+
+// 흰 나무 울타리 한 줄 (x 또는 z 방향 직선) · 닭장 · 양 목장 둘레도 같은 모양 (farmIslandCountryside.js)
+export function picketLine(M, x0, z0, x1, z1) {
+  const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0), len = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(len / 0.45));
+  for (let i = 0; i <= n; i++) {
+    const x = x0 + ((x1 - x0) * i) / n, z = z0 + ((z1 - z0) * i) / n;
+    if (alongX) {
+      M.box(0.16, 0.62, 0.07, WHITE, x, 0.31, z);
+      M.box(0.11, 0.11, 0.07, WHITE, x, 0.63, z, 0, 0, Math.PI / 4); // 뾰족한 끝
+    } else {
       M.box(0.07, 0.62, 0.16, WHITE, x, 0.31, z);
-      M.box(0.07, 0.11, 0.11, WHITE, x, 0.63, z, 0, Math.PI / 4); // 뾰족한 끝
+      M.box(0.07, 0.11, 0.11, WHITE, x, 0.63, z, 0, Math.PI / 4);
     }
-    for (const y of [0.22, 0.48]) M.box(0.05, 0.07, z1 - z0, WHITE_DK, x, y, (z0 + z1) / 2);
   }
+  for (const y of [0.22, 0.48]) M.box(alongX ? len : 0.05, 0.07, alongX ? 0.05 : len, WHITE_DK, (x0 + x1) / 2, y, (z0 + z1) / 2);
 }
 
 // 나무 아치: 통나무 기둥 둘 · 위 가로대 · 꽃 덩굴 · '어서 오세요' 간판
