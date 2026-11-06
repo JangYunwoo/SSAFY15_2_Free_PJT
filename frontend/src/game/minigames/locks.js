@@ -4,6 +4,7 @@ import { box, makeTree } from '../world.js';
 import { rng } from '../textures.js';
 import { sfx } from '../sfx.js';
 import { MiniGame } from './base.js';
+import { i18n } from '../../i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const COLS = 10, ROWS = 6, GOAL = 8, PENALTY = 3;
@@ -53,7 +54,7 @@ function drawLock(cv, l) {
 // 남산 사랑의 자물쇠 찾기: 제한 시간 안에 카드와 똑같은 자물쇠 8개 찾기
 export class LockGame extends MiniGame {
   static meta = {
-    id: 'locks', title: '사랑의 자물쇠 찾기', duration: 60, resultTitle: '자물쇠 찾기 끝!', fov: 42, sky: '#a8dcf5',
+    id: 'locks', title: '사랑의 자물쇠 찾기', duration: 60, params: { penalty: PENALTY, goal: GOAL }, resultTitle: '자물쇠 찾기 끝!', fov: 42, sky: '#a8dcf5',
     hint: `왼쪽 카드와 색·모양·고리가 모두 같은 자물쇠를 클릭! 틀리면 ${PENALTY}초 줄어요 — ${GOAL}개를 다 찾으면 남은 시간 보너스`,
   };
 
@@ -201,7 +202,7 @@ export class LockGame extends MiniGame {
     }
   }
 
-  finish() { document.body.style.cursor = ''; this.meta = { ...this.meta, resultTitle: this.found >= GOAL ? '자물쇠 전부 찾기 성공!' : '시간 끝!' }; super.finish(); }
+  finish() { document.body.style.cursor = ''; this.meta = { ...this.meta, resultTitle: i18n.t(this.found >= GOAL ? 'miniResultLocksAll' : 'miniResultLocksTimeout') }; super.finish(); }
   quit() { document.body.style.cursor = ''; super.quit(); }
   start() { this.meta = this.constructor.meta; this.done = false; super.start(); }
 

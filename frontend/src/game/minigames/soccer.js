@@ -5,6 +5,7 @@ import { Avatar } from '../character.js';
 import { signTexture, rng } from '../textures.js';
 import { sfx } from '../sfx.js';
 import { MiniGame } from './base.js';
+import { i18n } from '../../i18n.js';
 import { npcSkin, HAIRS, TONES } from './npc.js';
 import { SoccerPhysics, BALL_RADIUS, PITCH } from './soccerPhysics.js';
 import { createSoccerBall } from './soccerBall.js';
@@ -455,7 +456,7 @@ export class SoccerGame extends MiniGame {
     this.result = B > R ? 'W' : B === R ? 'D' : 'L';
     this.bonus = this.result === 'W' ? 50 : this.result === 'D' ? 20 : 0;
     this.score += this.bonus;
-    this.meta = { ...this.meta, resultTitle: this.result === 'W' ? '승리!' : this.result === 'D' ? '무승부!' : '아쉬운 패배...' };
+    this.meta = { ...this.meta, resultTitle: i18n.t(this.result === 'W' ? 'miniResultSoccerWin' : this.result === 'D' ? 'miniResultSoccerDraw' : 'miniResultSoccerLose') };
   }
   finish() { this.endMatch(); super.finish(); }
 

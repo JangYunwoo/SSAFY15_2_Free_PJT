@@ -3,6 +3,7 @@ import { sfx } from '../sfx.js';
 import { miniHud } from '../ui.js';
 import { prefs } from '../prefs.js';
 import { cameraErrorText } from '../cameraGames.js';
+import { i18n } from '../../i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const hands = new HandInput(); // 카메라는 하나만 (게임끼리 같이 씀)
@@ -23,7 +24,7 @@ export class CamControl {
   }
   get hands() { return hands; }
   // 시작할 때 고르는 창에 쓰는 정보 (base.chooseControl)
-  get choice() { return { label: '✋ 손으로 하기', desc: '웹캠에 손만 비추면 돼요', how: this.hint.replace(/^✋+\s*/, ''), on: this.on, set: (on) => this.save(on) }; }
+  get choice() { return { label: i18n.t('miniHandLabel'), start: i18n.t('miniHandStart'), desc: i18n.t('miniHandDesc'), how: this.hint.replace(/^✋+\s*/, ''), on: this.on, set: (on) => this.save(on) }; }
 
   // base.start()가 오버레이를 비운 뒤 부름
   mount() {
@@ -31,8 +32,8 @@ export class CamControl {
     this.btn?.remove(); // live 전환으로 다시 붙일 때 예전 버튼은 뗌
     const btn = document.createElement('button'); btn.className = 'btn parade-cam-btn';
     this.btn = btn;
-    btn.textContent = this.on ? '⌨️ 키보드로 하기' : '✋ 손으로 하기';
-    btn.title = this.on ? '카메라를 끄고 키보드·마우스로 해요' : '웹캠에 손을 비춰서 조종해요 (영상은 내 컴퓨터 밖으로 나가지 않아요)';
+    btn.textContent = i18n.t(this.on ? 'miniHandSwitchKeyboard' : 'miniHandLabel');
+    btn.title = i18n.t(this.on ? 'miniHandTitleOff' : 'miniHandTitleOn');
     btn.onclick = () => { sfx.click(); btn.blur(); this.set(!this.on); };
     o.appendChild(btn);
     if (this.err) {

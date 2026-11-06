@@ -5,22 +5,26 @@
 //  - playedGames: 한 번이라도 끝까지 해 본 게임 (서버 GET /games/played · 다시 시작으로 닫힌 판은 빼고)
 // ============================================================
 
+import { i18n } from '../i18n.js';
+
 /** 카메라 게임: 손(camctl.js) — 과일 · 낚시 · 오리배 · 인형뽑기 · 홈런 · 지휘자 · 로봇 공장 · 물 주기, 몸 — 퍼레이드 · K-팝 */
 export const CAMERA_GAMES = new Set(['fruit', 'fish', 'duckboat', 'claw', 'homerun', 'conductor', 'kpop', 'parade', 'factory', 'garden']);
 export const CAMERA_BONUS = 4;
 export const HAND_BONUS_BADGE = `🖐️ 손 인식 보상 ×${CAMERA_BONUS}`;
+/** 손 인식 보상 배지를 현재 언어로 */
+export const handBonusBadge = () => i18n.t('miniHandBonus', { bonus: CAMERA_BONUS });
 
 export const isCameraGame = (id) => CAMERA_GAMES.has(id);
 
 /** 카메라를 못 켰을 때 안내 */
 export function cameraErrorText(e) {
-  return e?.name === 'NotAllowedError' ? '카메라를 허용하지 않아서 키보드로 할게요' : `카메라를 켜지 못했어요 (${e?.message || e})`;
+  return e?.name === 'NotAllowedError' ? i18n.t('miniCameraDenied') : i18n.t('miniCameraFailed', { reason: e?.message || e });
 }
 
 
 /** 입구 이름 ("강남 K-팝 포즈 챌린지 하기" → "강남 K-팝 포즈 챌린지") */
 export function minigameName(it) {
-  return (it?.title || it?.label || '').replace(/\s*(시작|하기|하러 가기)$/, '') || '미니게임';
+  return (it?.title || it?.label || '').replace(/\s*(시작|하기|하러 가기)$/, '') || i18n.t('miniDefaultName');
 }
 
 /** 해 본 미니게임 (회원 · 주인이 바뀌면 다시 받아 옴) */

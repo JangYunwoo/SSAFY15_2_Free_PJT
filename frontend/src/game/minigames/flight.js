@@ -60,7 +60,7 @@ function makeObstacle(kind) {
 // 김포공항 비행기 조종: 옆에서 보며 위아래로 장애물 피해 제주까지
 export class FlightGame extends MiniGame {
   static meta = {
-    id: 'flight', title: `${FLIGHT} 김포 → 제주`, duration: 50, hearts: 3, fov: 42, sky: '#8fd3f5',
+    id: 'flight', title: `${FLIGHT} 김포 → 제주`, params: { plane: FLIGHT }, duration: 50, hearts: 3, fov: 42, sky: '#8fd3f5',
     hint: '↑ · W · Space (누르고 있기) · 마우스 누르기 = 위로, ↓ · S = 아래로 — 새·먹구름·열기구·빌딩을 피해 제주까지!',
   };
 
