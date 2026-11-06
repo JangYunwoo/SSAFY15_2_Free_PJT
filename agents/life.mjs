@@ -13,6 +13,8 @@
 //  api(method, path, body, { idem }) → { ok, status, json }   idem: Idempotency-Key 를 새로 붙임
 // ============================================================
 
+import { activityWeight, weightedPick } from './personality.mjs';
+
 const MIN_CAST_GAP_MS = 3200;  // 서버: 던지기 사이 3초 (FISH_CAST_COOLDOWN)
 const MIN_REEL_MS = 3000;      // 서버: 입질 뒤 3초가 지나야 낚기 인정
 const MIND_TIMEOUT_MS = 20_000;
@@ -81,8 +83,10 @@ export class Life {
 
   rulePick(candidates) {
     if (candidates.some((c) => c.id === 'sell')) return 'sell';
-    if (candidates.some((c) => c.id === 'fishing') && this.rng() < this.habits.fishChance) return 'fishing';
-    return 'explore';
+    return weightedPick(candidates, (candidate) => {
+      const likeBonus = candidate.id === 'fishing' && this.card.likes?.includes('fishing') ? 1.35 : 1;
+      return activityWeight(this.card, candidate.id) * likeBonus;
+    }, this.rng)?.id ?? 'explore';
   }
 
   async mind(path, body) {
@@ -100,7 +104,8 @@ export class Life {
     for (let slot = 0; slot < 3; slot++) {
       const candidates = this.candidates();
       const rulePick = this.rulePick(candidates);
-      const ruleWhy = rulePick === 'sell' ? '팔 만큼 물고기가 모였다' : rulePick === 'fishing' ? '낚시 성향과 현재 물고기 수를 봤다' : '같은 일만 반복하지 않고 둘러본다';
+      const score = activityWeight(this.card, rulePick);
+      const ruleWhy = rulePick === 'sell' ? '팔 만큼 물고기가 모였다' : `${rulePick} 성향 ${score}/100을 반영했다`;
       const r = await this.mind('/api/v1/agent/decide', {
         candidates, rulePick, ruleWhy,
         state: { fish: this.fish, sellAt: this.sellAt, planSlot: slot + 1 },

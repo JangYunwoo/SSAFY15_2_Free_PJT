@@ -7,6 +7,7 @@
   "speech": "반말, ㅋㅋ 많음, 오타 가끔",
   "risk": 90,
   "saving": 20,
+  "stats": { "life": 40, "story": 30, "minigame": 45, "social": 60, "explore": 50 },
   "likes": ["casino", "fishing"],
   "casino": "often",
   "wish": "슈퍼카",
