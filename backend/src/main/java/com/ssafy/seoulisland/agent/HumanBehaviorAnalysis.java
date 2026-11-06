@@ -23,7 +23,9 @@ public class HumanBehaviorAnalysis {
 
     static final int MIN_SESSIONS = 2;
     static final int MIN_TOTAL_MINUTES = 10;
+    static final int HIGH_PLAY_WEIGHT = 3;
     private static final int MAX_DAYS = 90;
+    private static final List<String> STAT_KEYS = List.of("life", "story", "minigame", "social", "explore");
 
     private final JdbcClient db;
     private final AgentAccounts agents;
@@ -41,12 +43,14 @@ public class HumanBehaviorAnalysis {
     public Map<String, Object> analyze(int requestedDays) {
         int days = Math.max(1, Math.min(MAX_DAYS, requestedDays));
         Instant since = clock.instant().minus(Duration.ofDays(days));
-        String agentIds = uuidArray(agents.players().stream().map(x -> (UUID) x.get("playerId")).toList());
+        String excludedIds = uuidArray(excludedPlayers());
 
-        Map<UUID, Profile> profiles = loadSessions(since, agentIds);
-        loadPlaces(since, agentIds, profiles);
-        loadMinigames(since, agentIds, profiles);
-        loadChatCounts(since, agentIds, profiles);
+        Map<UUID, Profile> profiles = loadSessions(since, excludedIds);
+        loadPlaces(since, excludedIds, profiles);
+        loadMinigames(since, excludedIds, profiles);
+        loadChatCounts(since, excludedIds, profiles);
+        loadLifeActions(since, excludedIds, profiles);
+        loadStoryActions(since, excludedIds, profiles);
 
         List<Profile> eligible = profiles.values().stream().filter(Profile::eligible).toList();
         Map<String, Long> schedules = new TreeMap<>();
@@ -72,6 +76,10 @@ public class HumanBehaviorAnalysis {
         sample.put("observedMinutes", minutes);
         sample.put("minimumSessions", MIN_SESSIONS);
         sample.put("minimumMinutes", MIN_TOTAL_MINUTES);
+        long highPlayCutoff = highPlayCutoff(eligible);
+        sample.put("highPlayCutoffMinutes", highPlayCutoff);
+        sample.put("highPlayUsers", eligible.stream().filter(p -> p.totalSeconds / 60 >= highPlayCutoff).count());
+        sample.put("highPlayWeight", HIGH_PLAY_WEIGHT);
 
         Map<String, Object> session = new LinkedHashMap<>();
         session.put("averageSessionsPerUser", average(sessions, eligible.size()));
@@ -84,6 +92,7 @@ public class HumanBehaviorAnalysis {
         out.put("session", session);
         out.put("schedules", rows(schedules, eligible.size()));
         out.put("behaviorSignals", rows(signals, eligible.size()));
+        out.put("learnedStats", learnedStats(eligible, highPlayCutoff));
         out.put("favoritePlaces", top(places, "place", 12));
         out.put("minigames", top(games, "game", 12));
         out.put("transitions", transitions(since, uuidArray(eligible.stream().map(p -> p.id).toList())));
@@ -91,8 +100,24 @@ public class HumanBehaviorAnalysis {
                 "identifiersReturned", false,
                 "chatTextRead", false,
                 "agentAccountsExcluded", true,
+                "experimentAccountsExcluded", true,
+                "adminAccountsIncluded", true,
                 "retentionDays", MAX_DAYS));
         return out;
+    }
+
+    private List<UUID> excludedPlayers() {
+        var ids = new java.util.LinkedHashSet<UUID>();
+        agents.players().forEach(x -> ids.add((UUID) x.get("playerId")));
+        ids.addAll(db.sql("""
+                SELECT p.id FROM players p
+                 WHERE p.nickname ~* '^bot([rgsmb]?[0-9]+)?$' OR EXISTS (
+                   SELECT 1 FROM auth_identities ai WHERE ai.account_id=p.account_id AND ai.provider='LOCAL'
+                    AND (ai.provider_subject ~* '^bot([rgsmb]?[0-9]+)?$'
+                      OR ai.provider_subject ~* '^ec2[a-z]?[rgsmb][0-9]+$'
+                      OR ai.provider_subject ~* '^syn[0-9a-z]+[ab]$'))
+                """).query(UUID.class).list());
+        return List.copyOf(ids);
     }
 
     private Map<UUID, Profile> loadSessions(Instant since, String agentIds) {
@@ -163,6 +188,30 @@ public class HumanBehaviorAnalysis {
         }).list();
     }
 
+    private void loadLifeActions(Instant since, String excludedIds, Map<UUID, Profile> profiles) {
+        db.sql("""
+                SELECT player_id, count(*) AS actions FROM coin_transactions
+                 WHERE created_at >= ? AND NOT (player_id = ANY (?::uuid[]))
+                   AND reason_type IN ('FISH_SALE','FARM_CROP_SELL','FARM_SEED_BUY','FARM_EXPAND','FARM_FERTILIZER_BUY')
+                 GROUP BY player_id
+                """).params(Timestamp.from(since), excludedIds).query((rs, i) -> {
+            Profile p = profiles.get(rs.getObject("player_id", UUID.class));
+            if (p != null) p.lifeActions = rs.getLong("actions");
+            return 0;
+        }).list();
+    }
+
+    private void loadStoryActions(Instant since, String excludedIds, Map<UUID, Profile> profiles) {
+        db.sql("""
+                SELECT player_id, count(*) AS actions FROM main_story_step_completions
+                 WHERE completed_at >= ? AND NOT (player_id = ANY (?::uuid[])) GROUP BY player_id
+                """).params(Timestamp.from(since), excludedIds).query((rs, i) -> {
+            Profile p = profiles.get(rs.getObject("player_id", UUID.class));
+            if (p != null) p.storyActions = rs.getLong("actions");
+            return 0;
+        }).list();
+    }
+
     private List<Map<String, Object>> transitions(Instant since, String eligibleIds) {
         if ("{}".equals(eligibleIds)) return List.of();
         return db.sql("""
@@ -183,6 +232,44 @@ public class HumanBehaviorAnalysis {
         return counts.entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry::getKey))
                 .map(e -> Map.<String, Object>of("key", e.getKey(), "users", e.getValue(), "ratio", ratio(e.getValue(), total)))
                 .toList();
+    }
+
+    private static long highPlayCutoff(List<Profile> profiles) {
+        if (profiles.isEmpty()) return 0;
+        long[] minutes = profiles.stream().mapToLong(p -> p.totalSeconds / 60).sorted().toArray();
+        return minutes[Math.min(minutes.length - 1, (int) Math.floor(minutes.length * 0.8))];
+    }
+
+    private static List<Map<String, Object>> learnedStats(List<Profile> profiles, long highPlayCutoff) {
+        Map<String, Double> scale = new LinkedHashMap<>();
+        for (String key : STAT_KEYS) {
+            double[] values = profiles.stream().mapToDouble(p -> p.rawStat(key)).sorted().toArray();
+            scale.put(key, percentile(values, 0.9));
+        }
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (String key : STAT_KEYS) {
+            double weighted = 0;
+            long weights = 0;
+            for (Profile p : profiles) {
+                long weight = p.totalSeconds / 60 >= highPlayCutoff ? HIGH_PLAY_WEIGHT : 1;
+                double max = scale.get(key);
+                weighted += (max <= 0 ? 0 : Math.min(100, p.rawStat(key) * 100 / max)) * weight;
+                weights += weight;
+            }
+            int average = weights == 0 ? 0 : (int) Math.round(weighted / weights);
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("key", key);
+            row.put("average", average);
+            row.put("randomMin", Math.max(0, average - 25));
+            row.put("randomMax", Math.min(100, average + 25));
+            rows.add(row);
+        }
+        return rows;
+    }
+
+    private static double percentile(double[] values, double at) {
+        if (values.length == 0) return 0;
+        return values[Math.max(0, Math.min(values.length - 1, (int) Math.ceil(values.length * at) - 1))];
     }
 
     private static List<Map<String, Object>> top(Map<String, Aggregate> values, String keyName, int limit) {
@@ -220,6 +307,8 @@ public class HumanBehaviorAnalysis {
         final Map<String, Count> places = new LinkedHashMap<>();
         final Map<String, Count> games = new LinkedHashMap<>();
         long chats;
+        long lifeActions;
+        long storyActions;
 
         Profile(UUID id, long sessions, long totalSeconds) {
             this.id = id;
@@ -242,6 +331,16 @@ public class HumanBehaviorAnalysis {
             if (averageSessionMinutes() >= 30) out.add("long_session");
             if (out.isEmpty()) out.add("casual");
             return out;
+        }
+        double rawStat(String key) {
+            return switch (key) {
+                case "life" -> lifeActions;
+                case "story" -> storyActions;
+                case "minigame" -> games.values().stream().mapToLong(c -> c.count).sum();
+                case "social" -> chats;
+                case "explore" -> places.size();
+                default -> 0;
+            };
         }
     }
 
