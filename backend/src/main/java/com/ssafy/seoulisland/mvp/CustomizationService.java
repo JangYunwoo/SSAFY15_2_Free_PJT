@@ -4,7 +4,6 @@ import java.util.*;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.function.Function;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,10 +18,7 @@ public class CustomizationService {
     private final JsonMapper json;
     private final CustomizationCatalog catalog;
     private final com.ssafy.seoulisland.shop.ItemCatalog shapes; // 얼굴 부위 · 머리 모양 목록 (shared/items.json)
-    private final ApplicationEventPublisher events; // 가구 구매 → 메인 스토리 4단계 '집 꾸미기'
-    public CustomizationService(JdbcClient db, JsonMapper json, CustomizationCatalog catalog, com.ssafy.seoulisland.shop.ItemCatalog shapes,
-                                ApplicationEventPublisher events) {
-        this.events = events;
+    public CustomizationService(JdbcClient db, JsonMapper json, CustomizationCatalog catalog, com.ssafy.seoulisland.shop.ItemCatalog shapes) {
         this.db=db; this.json=json; this.catalog=catalog; this.shapes=shapes;
     }
     static final int MAX_OUTFITS=10;
@@ -286,7 +282,6 @@ public class CustomizationService {
             db.sql("INSERT INTO customization_stock(player_id,item_code,quantity) VALUES(?,?,?) ON CONFLICT(player_id,item_code) DO UPDATE SET quantity=customization_stock.quantity+EXCLUDED.quantity").params(p,id,count).update();
             db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id,leg_type) SELECT ?,id,?,coin_balance,'SHOP_PURCHASE',?,?,'PRIMARY' FROM players WHERE id=?")
                 .params(UUID.randomUUID(),-cost,operation,operation,p).update();
-            if(furniture && cost>0) events.publishEvent(new com.ssafy.seoulisland.story.HomeDecorBought(p,"furniture_purchase",operation));
             return view(p);
         });
     }

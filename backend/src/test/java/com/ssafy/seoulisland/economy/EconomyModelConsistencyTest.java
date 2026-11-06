@@ -31,7 +31,6 @@ import com.ssafy.seoulisland.loan.LoanProperties;
 import com.ssafy.seoulisland.mvp.CafeService;
 import com.ssafy.seoulisland.property.PropertyEconomyProperties;
 import com.ssafy.seoulisland.story.StoryPacingProperties;
-import com.ssafy.seoulisland.story.StoryProgressionService;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 import com.ssafy.seoulisland.vehicle.VehicleWear;
 
@@ -248,8 +247,7 @@ class EconomyModelConsistencyTest {
         assertThat(num("/property/storyFirstHomeRepayBps")).isEqualTo(pacing.firstHomeRepayBps());
         assertThat(model.at("/property/storyPremiumRequiresNoLoan").asBoolean()).isEqualTo(pacing.premiumRequiresNoLoan());
 
-        assertThat(num("/oneTime/SEOUL_ARRIVAL")).isEqualTo(((Number) staticField(StoryProgressionService.class, "SEOUL_ARRIVAL_BONUS")).longValue());
-        assertThat(num("/oneTime/FARM_STARTER")).isEqualTo(((Number) staticField(StoryProgressionService.class, "FARM_STARTER_FUND")).longValue());
+        // oneTime SEOUL_ARRIVAL · FARM_STARTER: 옛 메인 스토리 지원금. 2026-11-06 스토리 진행을 없애 코드 상수가 없다 (이미 보낸 메일만 민원실에서 받음)
         assertThat(num("/oneTime/FINALE")).isEqualTo(ymlDefault("STORY_FINALE_REWARD"));
         assertThat(num("/finale/activeDays")).isEqualTo(ymlDefault("STORY_FINALE_ACTIVE_DAYS"));
     }
