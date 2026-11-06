@@ -82,4 +82,37 @@ export const FISH_SPECIES = {
   HAIRTAIL: {},                                                                                              // 갈치
   BUKHANG_SHARK: { pattern: 'spots' },                                                                       // 상어 북항이: 검은 점
   GOBY: {},                                                                                                  // 망둑어
+  // ---- 도감 새 어종 32종 (fish_dex_new_species_art) ----
+  STRIPED_MARLIN: { pattern: 'bars', bars: 10, faint: true, pc: '#7fb4e8', tail: 'crescent', tl: 0.24, h: 0.24, nose: 0.95 }, // 청새치
+  OCEAN_SUNFISH: { pattern: 'speckle', faint: true, h: 0.7, w: 0.35, tail: 'square', tl: 0.08 }, // 개복치
+  SWORDFISH: { pattern: 'none', tail: 'crescent', tl: 0.24, h: 0.22, nose: 0.95, scales: false }, // 황새치
+  MOTTLED_SKATE: { eyeSide: 1, pattern: 'speckle', h: 0.62 }, // 홍어
+  AMUR_STURGEON: { pattern: 'dotLine', pc: '#d8d2c0' }, // 철갑상어
+  CHUM_SALMON: { pattern: 'none', h: 0.26, dorsal: [[0.44, 0.58, 0.08, 'soft'], ADIPOSE], tail: 'square' }, // 연어
+  JOHN_DORY: { pattern: 'shoulderSpot', h: 0.56, w: 0.35, mouth: 0.9 }, // 달고기
+  SILVER_POMFRET: { pattern: 'none', h: 0.6, w: 0.35, mouth: 0.2, tail: 'fork' }, // 병어
+  ANGLERFISH: { pattern: 'blotch', mouth: 1, h: 0.36, w: 0.8, scales: false }, // 아귀
+  ATKA_MACKEREL: { pattern: 'bars', bars: 5, faint: true, dorsal: [[0.16, 0.72, 0.06, 'soft']], tail: 'fork' }, // 임연수어
+  CHINESE_HERRING: { pattern: 'none', h: 0.34, w: 0.45, mouthC: 0.2, tail: 'fork', tl: 0.22 }, // 준치
+  SNAILFISH: { pattern: 'mottle', faint: true, scales: false }, // 꼼치(물메기)
+  SWEETFISH: { pattern: 'none', extra: ['goldLine'], pc: '#f2d36b', faint: true, dorsal: [[0.44, 0.58, 0.08, 'soft'], ADIPOSE], tail: 'fork' }, // 은어
+  KOREAN_SHINER: { pattern: 'stripe', pc: '#e89a3a', h: 0.18 }, // 쉬리
+  FILEFISH: { pattern: 'blotch', faint: true, h: 0.5, w: 0.35, mouth: 0.15, scales: false }, // 쥐치
+  MARBLED_ROCKFISH: { pattern: 'blotch', mouth: 0.9, eyeScale: 1.2 }, // 쏨뱅이
+  ALASKA_POLLOCK: { pattern: 'blotch', faint: true, h: 0.24, scales: false, dorsal: [[0.56, 0.7, 0.07, 'soft'], [0.36, 0.52, 0.07, 'soft'], [0.14, 0.32, 0.06, 'soft']], anal: [[0.36, 0.5, 0.05, 'soft'], [0.14, 0.32, 0.05, 'soft']], tail: 'square' }, // 명태
+  SANDFISH: { pattern: 'mottle', mouthC: 0.2, pec: 0.24, scales: false }, // 도루묵
+  JAPANESE_WHITING: { pattern: 'none', h: 0.18, nose: 0.7 }, // 보리멸
+  RAINBOW_TROUT: { pattern: 'pinkBand', pc: '#e48a92', extra: ['spots'], dorsal: [[0.44, 0.58, 0.08, 'soft'], ADIPOSE], tail: 'square' }, // 무지개송어
+  KOREAN_AUCHA_PERCH: { pattern: 'bars', bars: 6, mouth: 0.9 }, // 꺽지
+  LARGEMOUTH_BASS: { pattern: 'stripe', pc: '#3d4a2a', mouth: 1 }, // 배스
+  PEARL_CHROMIS: { pattern: 'none', h: 0.5, mouth: 0.2, tail: 'fork' }, // 자리돔
+  PACIFIC_HERRING: { pattern: 'none', h: 0.2 }, // 청어
+  HALFBEAK: { pattern: 'stripe', h: 0.12, nose: 0.95, tl: 0.13 }, // 학꽁치
+  SARDINE: { pattern: 'dotLine', pc: '#2a3440', h: 0.2 }, // 정어리
+  SAND_LANCE: { pattern: 'stripe', h: 0.11, nose: 0.8 }, // 까나리
+  BLUEGILL: { pattern: 'bars', bars: 6, faint: true, h: 0.52, mouth: 0.3 }, // 블루길
+  POND_SMELT: { pattern: 'stripe', faint: true, h: 0.16, dorsal: [[0.44, 0.56, 0.06, 'soft'], ADIPOSE] }, // 빙어
+  PALE_CHUB: { pattern: 'bars', bars: 9, faint: true, pc: '#7f9cc8', h: 0.22 }, // 피라미
+  CHINESE_MINNOW: { pattern: 'speckle', h: 0.2 }, // 버들치
+  POND_LOACH: { pattern: 'speckle' }, // 미꾸라지
 };
