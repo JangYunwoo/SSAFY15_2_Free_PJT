@@ -188,6 +188,28 @@ class AgentApiTest {
         }
         assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/control",
                 Map.of("activity", "invalid", "reason", "잘못된 행동 시험"), adminHeaders).status()).isEqualTo(400);
+
+        // 실행기 설정 (출퇴근 · 켜기/끄기): 저장하면 실행기가 control 로 받고, 지시는 건드리지 않는다
+        assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/control",
+                Map.of("activity", "fishing", "reason", "설정 시험 전 지시"), adminHeaders).status()).isEqualTo(200);
+        Res saved = api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/control",
+                Map.of("settings", Map.of("commute", Map.of("mode", "fixed", "minute", 30, "backMinutes", 5)), "reason", "출퇴근 시험"), adminHeaders);
+        assertThat(saved.status()).isEqualTo(200);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> got = (Map<String, Object>) api().send("GET", "/api/v1/agent/control", null, a).body();
+        assertThat(got).containsEntry("activity", "fishing");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> commute = (Map<String, Object>) ((Map<String, Object>) got.get("settings")).get("commute");
+        assertThat(commute).containsEntry("mode", "fixed").containsEntry("minute", 30).containsEntry("backMinutes", 5);
+        assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/control",
+                Map.of("settings", Map.of("enabled", false), "reason", "끄기 시험"), adminHeaders).status()).isEqualTo(200);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> merged = (Map<String, Object>) ((Map<String, Object>) api().send("GET", "/api/v1/agent/control", null, a).body()).get("settings");
+        assertThat(merged).containsEntry("enabled", false).containsKey("commute");
+        assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/control",
+                Map.of("settings", Map.of("commute", Map.of("mode", "fixed", "minute", 99)), "reason", "잘못된 설정"), adminHeaders).status()).isEqualTo(400);
+        assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/control",
+                Map.of("settings", Map.of("weird", 1), "reason", "모르는 설정"), adminHeaders).status()).isEqualTo(400);
     }
 
     @Test

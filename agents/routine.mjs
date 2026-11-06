@@ -9,6 +9,18 @@ export class Routine {
     this.nextHomeAt = now() + this.minutes(45, 120);
     this.commutedHour = null;
     this.why = null; // 마지막으로 집에 간 이유: 'commute' | 'rest'
+    this.never = false; // true 면 집에 안 감 (관리자 설정 commute.mode=off)
+  }
+
+  /** 관리자 설정 { mode: random|fixed|off, minute, backMinutes } 를 바로 적용 (실행기 재시작 없음) */
+  setCommute(c) {
+    if (!c || typeof c !== 'object') return false;
+    if (c.mode === 'fixed' && Number.isInteger(c.minute) && c.minute >= 0 && c.minute <= 59) {
+      this.commute = { minute: c.minute, backMinutes: Number(c.backMinutes) > 0 ? Number(c.backMinutes) : 1 }; this.never = false; return true;
+    }
+    if (c.mode === 'random') { this.commute = null; this.never = false; return true; }
+    if (c.mode === 'off') { this.commute = null; this.never = true; return true; }
+    return false;
   }
 
   minutes(min, max) { return (min + (max - min) * this.rng()) * this.minuteMs; }
@@ -20,6 +32,7 @@ export class Routine {
     return new Date(at).getMinutes() >= this.commute.minute && this.commutedHour !== this.hourOf(at);
   }
   shouldGoHome({ busy = false, walking = false } = {}, at = this.now()) {
+    if (this.never) return false;
     return !busy && !walking && !this.atHome(at) && (this.commuteDue(at) || at >= this.nextHomeAt);
   }
   goHome(at = this.now()) {
