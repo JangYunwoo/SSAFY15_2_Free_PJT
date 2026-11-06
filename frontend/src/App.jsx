@@ -21,6 +21,7 @@ import LanguageSelector from './components/LanguageSelector.jsx';
 import { localizedErrorMessage, useI18n } from './i18n.js';
 import FinaleEnding from './components/FinaleEnding.jsx';
 import ChromeGraphicsGuide from './components/ChromeGraphicsGuide.jsx';
+import LoadingScreen from './components/LoadingScreen.jsx';
 
 // 화면 구성: 캔버스(three.js) 위에 React로 그린 HUD·창들을 겹쳐 놓음
 export default function App() {
@@ -57,7 +58,7 @@ export default function App() {
       {/* 다른 주민 이름표 · 말풍선 (엔진이 직접 그림) */}
       <div id="nameTags" ref={tagRef} />
       <div id="fade" />
-      {(!engine || mode === 'loading') && <div id="loading">{error || t('loading')}</div>}
+      {(!engine || mode === 'loading') && <LoadingScreen error={error} />}
       {engine && mode === 'title' && <TitleScreen engine={engine} />}
       {engine && mode === 'make' && <MakeScreen engine={engine} />}
       <WorldHud engine={engine} mapRef={mapRef} canvasRef={canvasRef} visible={!!engine && (mode === 'world' || mode === 'interior')} inside={mode === 'interior'} />

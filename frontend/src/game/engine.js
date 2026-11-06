@@ -8,6 +8,7 @@ import {ConstructionSoloSession,needsLegacyConstructionWorkshop} from './constru
 import * as THREE from 'three';
 import { Avatar, defaultLook } from './character.js';
 import { World } from './world.js';
+import { startBootProgress } from './bootProgress.js';
 import { DayNight } from './daynight.js';
 import { buildSubway, STATIONS, LINE2 } from './subway.js';
 import { buildPiers, WaterTaxi, makeTaxiBoat } from './watertaxi.js';
@@ -203,6 +204,11 @@ function starPath(ctx, x, y, R, r) {
 }
 
 export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
+  const boot = startBootProgress(); // 처음 로딩 화면 진행률 (LoadingScreen.jsx)
+  try { return await bootEngine({ canvas, minimap: mm, floaters, tags }, boot); } finally { boot.stop(); }
+}
+
+async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const save = new Save();
   const S = save.data; // 미니게임이 ctx.save로 그대로 씀
   const tutorial = new Tutorial({
@@ -222,6 +228,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]);
   // 글꼴은 글자 범위별 조각(public/fonts/game-fonts.css): 캔버스(간판 · 이름판)에 그릴 게임 글자가 든 조각을 먼저 받음
   await Promise.all([document.fonts.load('20px Jua', JUA_TEXT), FALLBACK_TEXT && document.fonts.load('20px "Gothic A1"', FALLBACK_TEXT)]).catch(() => {});
+  boot.done('fonts'); boot.step('world');
   await new Promise((r) => setTimeout(r, 50));
   const world = new World();
   const distanceCullExemptMeshes = new WeakSet();
@@ -377,7 +384,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const npcMic = new NpcMic({ onTimeout: () => api.npcMic() }), npcSpeaker = new NpcSpeaker(), meetSpeaker = new NpcSpeaker();
   let nearbyVoiceSource = null;
   const questCoins = (balance) => save.setCoins(balance); // 퀘스트 보상 뒤 서버가 알려 준 냥 잔액
+  boot.done('world'); boot.step('assets');
   await realCars;
+  boot.done('assets');
   const car = new Car(world); // MVP 3 내 차 (V 로 부르기 · E 타기/내리기)
   const localCarFrame = { x: 0, z: 0, h: 0, y: 0, body: null, tpl: null }; // 동승자 렌더에 매 프레임 재사용
   // 🚦 운전면허 장내기능시험 (licenseTestRun.js): 출발선에 내 차를 세워 태우는 것만 여기서
@@ -470,7 +479,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   const lottery = new Lottery(); // 동글서울 은행 로또 (회원 · 회차와 당첨은 서버 기준)
   const loans = new Loans(); // 동글서울 은행 대출 (회원 · 이자·기한·압류는 서버 기준)
   world.finishTrees();
+  boot.step('save');
   const resumed = await save.resume();
+  boot.done('save');
   void refreshPropertyBuildings();
   void refreshHomeSites();
   market.refresh(save.member && save.authenticated ? { key: `p${S.playerId}` } : null);
@@ -4961,7 +4972,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
   rebuildPlayer();
   setMode('title');
+  boot.step('warm');
   await warmUp(world.scene, camera);
+  boot.finish();
   preloadIsland();
   raf = requestAnimationFrame(frame);
 
