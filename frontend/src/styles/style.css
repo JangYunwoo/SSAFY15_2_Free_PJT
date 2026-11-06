@@ -2985,3 +2985,33 @@ body:has(#garage) #phoneBtn { display: none; }
 #hud .language-trigger-pill { display: inline-flex; align-items: center; gap: 10px; }
 #hud .language-trigger-pill img { width: 26px; height: 17px; }
 #hud .language-selector.in-hud .language-picker { left: 0; right: auto; top: calc(100% + 8px); z-index: 8; }
+
+/* ❗ 새 퀘스트 1차: 오른쪽 가운데 느낌표 (버그 신고 단추 아래) · 새 부탁이면 번쩍 · 누르면 '도움이 필요해!' 목록 */
+.quest-bang { pointer-events: auto; position: fixed; right: 16px; top: calc(48% + 64px); z-index: 45; width: 52px; height: 52px; border: 3px solid #fff; border-radius: 50%;
+  background: #f2a73b; color: #fff; box-shadow: 0 4px 12px rgba(48, 30, 10, .25); cursor: pointer; display: grid; place-items: center; padding: 0; }
+.quest-bang b { font-family: var(--font); font-size: 30px; line-height: 1; text-shadow: 0 2px 0 rgba(0, 0, 0, .15); }
+.quest-bang.fresh { background: #e8413a; animation: quest-bang-blink 1s steps(2, jump-none) infinite; }
+.quest-bang-count { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: #fff; color: #e8413a;
+  font-size: 12px; line-height: 20px; box-shadow: 0 1px 3px rgba(0, 0, 0, .2); }
+/* 번쩍: 색만 바꿔 깜빡임 (크기 · 위치는 그대로 → 가벼움) */
+@keyframes quest-bang-blink { 0% { background: #e8413a; } 100% { background: #ffcf3f; } }
+@media (prefers-reduced-motion: reduce) { .quest-bang.fresh { animation: none; } }
+.quest-help { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 86; width: min(420px, calc(100vw - 32px)); max-height: min(520px, 72vh);
+  display: flex; flex-direction: column; background: var(--panel); border-radius: 22px; box-shadow: var(--shadow-lg); padding: 14px 16px 16px; pointer-events: auto; }
+.quest-help-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.quest-help-head h2 { flex: 1; margin: 0; font-size: 20px; color: #241b12; text-align: center; }
+.quest-help-close, .quest-help-back { flex: none; width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--chip); color: var(--ink); font: inherit; font-size: 16px; cursor: pointer; }
+.quest-help-list { list-style: none; margin: 0; padding: 0 4px 0 0; overflow-y: auto; display: grid; gap: 8px; }
+.quest-help-slot { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 2px solid #f0dcb4; border-radius: 999px; background: #fffaf0;
+  font: inherit; color: #241b12; text-align: left; cursor: pointer; }
+.quest-help-slot:hover, .quest-help-slot:focus-visible { border-color: #e0a243; outline: none; }
+.quest-face { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; background: #f6e7c8; font-size: 22px; }
+.quest-help-task { flex: 1; font-size: 16px; line-height: 1.3; word-break: keep-all; }
+.quest-help-new { flex: none; font-style: normal; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #e8413a; color: #fff; }
+.quest-help-empty { margin: 8px 0; text-align: center; font-size: 14px; color: #6e5337; word-break: keep-all; }
+.quest-help-letter { overflow-y: auto; padding: 14px 16px; border-radius: 12px; background: #fffaf0; border: 2px solid #e8d2a8; text-align: center; }
+.quest-help-from { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 10px; color: #8c4d12; }
+.quest-help-from .quest-face { width: 40px; height: 40px; }
+.quest-help-letter p { margin: 0 0 14px; font-size: 15px; line-height: 1.6; color: #6e5337; font-weight: 400; word-break: keep-all; }
+.quest-help-letter p.quest-help-reward { display: inline-flex; align-items: center; gap: 6px; margin: -4px 0 14px; padding: 4px 12px; border-radius: 999px; background: #fff1c9; color: #8a5a12; font-weight: 700; font-size: 14px; }
+.quest-help-reward .coin { width: 16px; height: 16px; }

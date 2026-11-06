@@ -167,6 +167,8 @@ import { mailApi } from '../api/mailApi.js';
 import { cityHallFundCard } from '../data/cityHallFunds.js';
 import { noticeApi } from '../api/noticeApi.js';
 import { tutorialApi } from '../api/tutorialApi.js';
+import { letterApi } from '../api/letterApi.js';
+import { createLetterQuest, mongsilIntroLines, runLetterAction, QUEST_INTRO_KEY } from './letterQuest.js';
 import { TutorialDirector, tutorialScript } from './firstTutorial.js';
 import { i18n } from '../i18n.js';
 import { advanceDialogChars, shouldPlayDialogTick } from './dialogTyping.js';
@@ -293,7 +295,10 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   }
   // 하루 생활 (설계 5-4): 서버 계획표 → 지금 자리 (모든 화면이 같은 자리 · 같은 행동). 혼잣말 · 지나가며 인사는 이 화면에서만 (5-6)
   const npcMember = () => save.member && save.authenticated;
-  const personalStoryNpc = (code) => code === 'rangi'
+  // 새 퀘스트 1차: 옛 김싸피 메인 스토리(경복궁 한 바퀴 …)를 화면에서 끔 — 김싸피는 따라오지도 먼저 말을 걸지도 않고,
+  //  말을 걸면 다른 주민처럼 대화만 함 · 첫 튜토리얼(김싸피 컷신)은 그대로 · 할 일은 몽실 사장 인사 뒤 주민 편지(❗)로
+  const MAIN_STORY_RETIRED = true;
+  const personalStoryNpc = (code) => !MAIN_STORY_RETIRED && code === 'rangi'
     && save.member && save.authenticated
     && (!mainStory.snapshot || (mainStory.snapshot.enabled
       && mainStory.snapshot.enrolled
@@ -657,6 +662,19 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
   let farmTower = null; // 들어와 있는 농장 빌딩 { floor, floors } (나오면 null)
   const marketAppearance = new MarketAppearance(() => ({ car, avatar, interior, owner: save.member && save.authenticated ? save.playerId : null }));
   let motion = { moving: false, run: false, air: false }; // 다른 주민에게 보낼 내 동작
+  let letterTickAt = performance.now(); // 편지 시계가 마지막으로 잰 실제 시각
+  // 💌 새 퀘스트 1차: 주민 편지 시계 (프레임마다 tick · 몽실 인트로 뒤 start) — 프레임 루프보다 먼저 만든다
+  const letterQuest = createLetterQuest({
+
+    api: letterApi,
+
+    // 끝낸 편지: 예전 퀘스트 완료 팝업(코인 날아가는 연출) + 보상 냥 · 잔액은 서버가 알려 준 값으로
+    onDone: (letter) => { sfx.gold(); questCompleted({ icon: '💌', kicker: 'LETTER', heading: '부탁 완료!', title: letter.task || letter.title, coins: letter.reward || 0 }); },
+    onCoins: (balance) => save.setCoins(balance),
+
+  });
+
+
   let myEmote = null, clockLocked = false; // myEmote: 내 감정 표현 { id, at } (emotes.js · 몸 동작은 서 있을 때만)
   let coffeeUntil = 0, coffeeShown = 0; // 남산 카페 커피 각성 (coffeeBuff.js): 끝나는 때 · 배지에 보인 남은 초
   let devDoze = false; // 개발 서버 전용: F8 로 내 캐릭터를 자리 비움 졸기로 (내 화면에서만 · 서버에 안 보냄)
@@ -798,7 +816,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           accept: ['FRIEND_ACCEPTED', '친구가 됐어요', `${who}님이 친구 신청을 받아 줬어요. 이제 메시지를 주고받을 수 있어요.`],
           flower: ['FLOWER_GIFT', '꽃다발이 왔어요', `${who}님이 꽃다발을 보냈어요. 가방에 넣어 두었어요.`],
           bestFriend: ['BEST_FRIEND', '베스트프렌드가 됐어요', `${who}님과 베스트프렌드가 됐어요! 💗`] }[m.kind];
-        if (pop) { sfx.gold(); mailPopup({ kind: pop[0], title: pop[1], body: pop[2], app: 'friends' }); }
+        if (pop && !firstTut) { sfx.gold(); mailPopup({ kind: pop[0], title: pop[1], body: pop[2], app: 'friends' }); }
         if (m.kind === 'flower') void refreshBouquets();
         socialEvent({ ...m, type: 'friend' });
         refreshSocial();
@@ -819,7 +837,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         // 친구 신청 · 수락 · 꽃다발 · 베프는 friend 소식이 이미 팝업을 띄웠으니 한 번만
         // 로또 당첨 메일은 checkLottoWins 축하 알림이 대신 알림
         const lottoWin = m.mail.kind === 'LOTTERY_RESULT' && m.mail.data?.prize > 0;
-        if (!lottoWin && !m.mail.kind?.startsWith('FRIEND_') && !['FLOWER_GIFT', 'BEST_FRIEND'].includes(m.mail.kind)) { sfx.gold(); mailPopup(m.mail); }
+        if (!firstTut && !lottoWin && !m.mail.kind?.startsWith('FRIEND_') && !['FLOWER_GIFT', 'BEST_FRIEND', 'NPC_LETTER'].includes(m.mail.kind)) { sfx.gold(); mailPopup(m.mail); } // 주민 편지는 오른쪽 ❗ 가 번쩍여 알림 (QuestBang)
         ui.merge('social', { mail: (ui.get().social?.mail || 0) + 1 });
         socialEvent({ ...m, type: 'mail' });
         // 판매 · 당첨금 · 압류 정산은 냥이 바뀜 → 잔액 다시
@@ -1744,7 +1762,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 내 화면 주민 별명 (설계 14-3): 제목은 별명 + 작은 원래 이름 (말 걸기 창 · 주민이 된 미니 놀이 주인의 입구 창)
     if (it.sub) dialog.sub = it.sub; // 이름 옆 작은 설명 (시험관 박문기: 전 무도 심판 · 현 운전면허 시험관)
     const lookCode = it.llm || (it.kind === 'minigame' && it.resident) || null;
-    const rangiMember = it.llm === 'rangi' && save.member && save.authenticated;
+    const rangiMember = !MAIN_STORY_RETIRED && it.llm === 'rangi' && save.member && save.authenticated;
     if (rangiMember) mainStory.setOwner(save.playerId);
     if (lookCode && npcNick(lookCode) && dialog.name === llmNpcs.get(lookCode)?.def.name) { dialog.sub = dialog.name; dialog.name = npcNick(lookCode); }
     dialog.lookCode = it.llm || null;
@@ -1760,7 +1778,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 게임 입구: 내 기록 · 숙련 레벨 · 경험치 · 다음 칭호 조건 (회원, 메인스토리.MD 게임별 경험치)
     if (it.kind === 'minigame' && save.member && save.authenticated) loadGameProgress(opened, it.game);
     dialog.talk?.begin(() => { if (dialog === opened) pushDialog(); });
-    if (it.llm === 'rangi' && save.member && save.authenticated) {
+    if (it.llm === 'rangi' && save.member && save.authenticated && !MAIN_STORY_RETIRED) {
       npcOnboarding.setOwner(save.playerId);
       mainStory.setPlayerName(S.name);
       void storyProfile.load(save.playerId).catch(() => {}); // 1장 대사의 {nick}
@@ -1780,12 +1798,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
           pushDialog();
         }
       }).catch(() => npcOnboarding.refresh().then(() => { if (dialog === opened) { opened.onboarding = npcOnboarding.presentation('rangi'); pushDialog(); } }));
-    } else if (lookCode === 'kpop' && save.member && save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'MEET_YUNA') {
+    } else if (!MAIN_STORY_RETIRED && lookCode === 'kpop' && save.member && save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'MEET_YUNA') {
       // 강남 유나: 어떻게 왔든 유나와 이야기하면 통과 (1101 #7 · 예전엔 강남역 장소 발견만 봐서 대화해도 안 넘어감)
       //  김싸피 안내(설명 카드 · 버튼 셋)는 유나 창에 붙이지 않음 — 놀이 고르기 버튼을 덮어 눌리지 않았음 (1102) · 다음 할 일은 김싸피에게
       void mainStory.yunaMet() // 완료는 미션 카드(미션 완료!)가 알려 줌
         .catch((e) => toast(e?.message || '유나와 만난 기록을 저장하지 못했어요. 잠시 후 다시 말해 주세요.'));
-    } else if (lookCode === 'karaoke' && save.member && save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'WALK_TO_HONGDAE') {
+    } else if (!MAIN_STORY_RETIRED && lookCode === 'karaoke' && save.member && save.authenticated && mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot.currentStep === 'WALK_TO_HONGDAE') {
       // 레미 창에도 김싸피 안내를 붙이지 않음 (놀이 고르기 버튼을 덮음 · 유나와 같은 이유)
       void mainStory.localNpcTalked()
         .catch((e) => toast(e?.message || '주민 대화 상태를 갱신하지 못했어요. 잠시 후 다시 말해 주세요.'));
@@ -3671,8 +3689,12 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     world.viewFog = 1; world.viewRange = 1;
     ui.set({ touring: false });
     snapCamera();
-    // 회원의 야경 보상은 서버 퀘스트(해치 안내원 '남산타워 야경')가 한 번만 지급. 손님 도장은 이번 판 메모리에만
-    if (save.member) toast(dayNight.sample(gameMinutes / 60).night > 0.5 ? '반짝반짝 동글서울 야경이에요 🌃' : '해가 진 뒤에 다시 오르면 반짝이는 야경을 볼 수 있어요! (해치 안내원의 \'남산타워 야경\' 퀘스트)');
+    // 💌 냥시장 편지 '서울 야경 보기': 전망대에서 '내려온 뒤' 서버에 알림 → 저녁 6~9시 · 남산타워 입구면 완료 팝업 + 100냥 (onDone)
+    //  손님 도장은 이번 판 메모리에만
+    if (save.member && letterQuest.get().letters.some((l) => l.code === 'NIGHT_VIEW' && !l.done)) {
+      const r = await letterQuest.nightView();
+      if (!r?.seen) toast(r?.reason === 'NOT_EVENING' ? '냥시장이 말한 야경은 섬 시계로 저녁 6시~9시에 봐야 해요. 그때 다시 올라와 볼까요?' : '반짝반짝 동글서울 야경이에요 🌃');
+    } else if (save.member) toast(dayNight.sample(gameMinutes / 60).night > 0.5 ? '반짝반짝 동글서울 야경이에요 🌃' : '해가 진 뒤에 다시 오르면 반짝이는 야경을 볼 수 있어요!');
     else if (dayNight.sample(gameMinutes / 60).night > 0.5) {
       const got = await save.stamp('nightView', 50);
       if (got) { sfx.gold(); toast(`🌃 동글서울 야경 도장을 받았어요! +${got}냥`); }
@@ -4062,6 +4084,9 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       target = world.interactables.find((it) => it.kind === 'minigame' && it.game === 'duckboat');
     } else if (kind === 'rubber_duck') {
       target = RUBBER_DUCK_SPOT;
+    } else if (kind === 'namsan') { // 💌 냥시장 편지 (서울 야경 보기): 남산타워 입구 = 서버 야경 체크포인트 자리
+      const n = LANDMARKS.find((l) => l.id === 'namsan');
+      target = n?.door ? { x: n.x + n.door[0], z: n.z + n.door[1] } : null;
     } else if (kind === 'gangnam') {
       const yuna = storyMinigameEntry(world.interactables)?.villager;
       target = yuna ? { x: yuna.x, z: yuna.z } : null;
@@ -4112,7 +4137,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       : kind === 'fishing' ? '노량진수산시장' : kind === 'fishing_spot' ? '가까운 바닷가 낚시터' : kind === 'casino' ? (target.shop === 'casino' ? '크림슨 카지노' : '강원 아일랜드 선착장')
         : kind === 'farming' ? (target.kind === 'farmNpc' ? target.label?.replace(/에게 말 걸기$/, '') || '농장섬 농부' : '농장섬 선착장') : '목적지';
     const destinationName = kind === 'market_booth' ? '농부의마켓 작물 매입 부스' : kind === 'duckboat' ? '한강 오리배 선착장' : kind === 'car_dealer' ? '부릉부릉 자동차 매장' : kind === 'furniture_shop' ? '논현 가구점' : STYLE_SHOPS[kind] ? STYLE_SHOPS[kind] : kind === 'kimssafy' ? '김싸피'
-      : kind === 'realtor' ? '광화문 복덕방 몽실 사장' : kind === 'realty' ? '성북 동글서울 부동산' : kind === 'bank' ? '동글서울 은행' : kind === 'rubber_duck' ? '석촌호수 러버덕 보는 자리'
+      : kind === 'realtor' ? '광화문 복덕방 몽실 사장' : kind === 'realty' ? '성북 동글서울 부동산' : kind === 'bank' ? '동글서울 은행' : kind === 'rubber_duck' ? '석촌호수 러버덕 보는 자리' : kind === 'namsan' ? '남산서울타워'
         : kind === 'subway' ? '시청역 2호선 입구' : kind === 'gangnam' ? '연습생 유나' : kind === 'hongdae' ? HONGDAE_WALK_NAME : kind === 'remi' ? '레미 · 홍대 코인노래방'
           : kind === 'subway_bori' ? (target.station ? `${target.station}역 2호선 입구` : '농부의마켓 청과상 보리') : name;
     const guided = startNavigationTo({ x: target.x, z: target.z, name: destinationName });
@@ -4123,7 +4148,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
         : kind === 'fishing_spot' ? '물가에서 E 키로 낚시를 시작하고, Space·마우스를 꾹 눌렀다 떼어 던지세요.'
         : kind === 'farming' ? '농부에게 말을 걸어 농사를 시작하세요.'
         : kind === 'subway_bori' && target.station ? '2호선을 타고 왕십리역에서 내리세요 · 다른 방법으로 가도 보리와 이야기하면 돼요'
-          : kind === 'casino' ? '네온 불빛의 카지노에 들어가 보세요.' : '';
+          : kind === 'casino' ? '네온 불빛의 카지노에 들어가 보세요.' : kind === 'namsan' ? '섬 시계로 저녁 6시~9시에 타워 입구에 오면 야경이 기록돼요' : '';
       const dealerExtra = kind === 'car_dealer' ? (mainStory.snapshot?.currentStep === 'RECEIVE_FIRST_VEHICLE'
         ? '매장 안 부릉 사장에게 말하면 첫 레이스 선물을 받을 수 있어요.'
         : '매장에 들어가 부릉 사장에게 말을 걸면 그림판이 열려요.')
@@ -4832,6 +4857,11 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     // 친구 차 동승자는 숨기고 운전자만 보인다. 내리기·모드 변경 시 바로 복원한다.
     avatar?.setRiderHidden(mode === 'world' && ride.riding);
     tickCoffee();
+    { // 💌 주민 편지 시계 (새 퀘스트 1차): 프레임 dt(최대 0.05초로 자름) 대신 실제 경과 시간 — 프레임이 낮아도 30~60초가 실제 30~60초
+      const nowT = performance.now();
+      letterQuest.tick(Math.min((nowT - letterTickAt) / 1000, 1), mode === 'world' && motion.moving);
+      letterTickAt = nowT;
+    }
     if (mode === 'title') {
       // 소개 장면이 바뀌면 그쪽으로 천천히 날아가며, 늘 조금씩 돌아봄
       const k = 1 - Math.exp(-dt * 1.1);
@@ -5014,7 +5044,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (!save.member || !save.authenticated || !save.playerId || !player || mode !== 'world') return;
     const snapshot = mainStory.snapshot;
     const rangi = llmNpcs.get('rangi');
-    const active = snapshot?.enabled && snapshot.enrolled && snapshot.status === 'ACTIVE' && snapshot.currentChapter <= 3;
+    const active = !MAIN_STORY_RETIRED && snapshot?.enabled && snapshot.enrolled && snapshot.status === 'ACTIVE' && snapshot.currentChapter <= 3;
     if (!active) {
       if (rangi?.npc.walker.followId === '__main_story_player__' || rangi?.npc.walker.mode === 'story') rangi.npc.walker.goHome();
       if (navigationDotsOwner === 'main-story-gyeongbok-lap' || navigationDotsOwner === 'main-story-hongdae') clearNavigationDots();
@@ -5097,7 +5127,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (fresh) tutorial.begin(); else tutorial.resume();
     if (tutorial.active) hideHint();
     setTimeout(() => toast(`${S.name}, ${fresh ? '동글서울에 온 걸 환영해요!' : '다시 온 걸 환영해요!'}${save.member ? '' : GUEST_NOTE}`), 500);
-    setTimeout(() => void startMainStoryIntro(true), 900);
+    setTimeout(() => void startMongsilIntro(), 900); // 새 퀘스트 1차: 옛 김싸피 메인 스토리 인사 대신 몽실 사장 (한 번) · 이미 봤으면 편지 시계만
   }
   function startFirstTutorial(step = 'ARRIVAL', { replay = false } = {}) {
     if (firstTut || mode !== 'world' || !player) return;
@@ -5105,6 +5135,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     keys.clear(); stick = null; hideHint(); stopNavigation();
     if (ui.get().mapBig) toggleMap();
     tutorial.stop(); // 첫 산책 안내 카드는 튜토리얼 동안 내림 (저장 단계는 그대로)
+    ui.set({ mailPopups: [] }); // 가입하자마자 온 메일 알림(생활 정착 지원금 …)이 [넘기기] 단추를 가리지 않게 · 메일은 폰에 그대로
     const r = llmNpcs.get('rangi');
     firstTut = {
       dir: new TutorialDirector({ world, camera, look: () => S.look, playerPos: () => player.position, capture: captureTutorialPhoto }),
@@ -5235,7 +5266,46 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     tutorialApi.finish(skipped).catch(() => { /* 다음 접속 때 다시 물어봄 */ });
     tutorial.finish(false); // 예전 첫 산책 안내는 끝낸 것으로 (메인 스토리 1장이 이어서 안내)
     toast(skipped ? '튜토리얼을 건너뛰었어요. 메뉴의 ‘튜토리얼 다시 보기’에서 언제든 다시 볼 수 있어요' : '서울섬 생활 시작! 즐거운 하루 보내요');
-    setTimeout(() => void startMainStoryIntro(true), 700);
+    setTimeout(() => void startMongsilIntro(), 700); // 새 퀘스트 1차: 튜토리얼이 끝나면 몽실 사장이 다가와 말을 걸고, 편지 시계 시작
+  }
+
+  // 💌 새 퀘스트 1차: 몽실 사장 인트로 → 주민 편지 시계
+  let mongsilIntroBusy = false;
+  function startLetters() {
+    if (!save.member || !save.authenticated) return;
+    letterQuest.start();
+  }
+  async function startMongsilIntro() {
+    if (!save.member || !save.authenticated || mongsilIntroBusy) return;
+    if (prefs.get(QUEST_INTRO_KEY)) { startLetters(); return; }
+    const m = llmNpcs.get('mongsil');
+    if (!m || !player || mode !== 'world') return;
+    mongsilIntroBusy = true;
+    // 따라올 대상은 '__main_story_player__' (= 내 캐릭터 · npcWhereIs). 없는 이름을 주면 바로 집으로 가 버린다
+    m.npc.walker.summon('__main_story_player__', { x: player.position.x + 2.5, z: player.position.z + 1.5 }, { snap: guideSnap });
+    let attempts = 0;
+    const approach = setInterval(() => {
+      attempts += 1;
+      if (mode !== 'world' || !player || dialog) { if (attempts >= 60) { clearInterval(approach); m.npc.walker.goHome(); mongsilIntroBusy = false; } return; }
+      const close = Math.hypot(m.npc.x - player.position.x, m.npc.z - player.position.z) <= 3.2;
+      if (!close && attempts < 40) return;
+      clearInterval(approach);
+      // 대화하는 동안 내 옆에 그대로 서 있게 (story = 이 화면에만 고정) · 대화가 끝나야 집으로
+      m.npc.walker.stage({ x: m.npc.x, z: m.npc.z });
+      m.npc.walker.heading = Math.atan2(player.position.x - m.npc.x, player.position.z - m.npc.z); // 나를 보고 말함
+      m.npc.command?.({ act: 'wave' });
+      let finished = false;
+      const leave = () => { clearInterval(watch); m.npc.walker.goHome(); mongsilIntroBusy = false; };
+      // llm 을 넘기지 않음: LLM 입력창이 붙으면 마지막 줄에서 after 가 불리지 않는다
+      openDialog({ name: m.def.name, tag: m.def.tag, lines: mongsilIntroLines(S.name), after: () => {
+        finished = true;
+        prefs.set(QUEST_INTRO_KEY, true);
+        leave();
+        startLetters();
+      } });
+      // 끝까지 안 보고 대화창이 닫히면(다른 화면으로 감 등) 몽실도 돌아감 · 인사는 다음 접속 때 다시
+      const watch = setInterval(() => { if (!finished && !dialog) leave(); }, 500);
+    }, 500);
   }
 
   // 재회 대화 창 (StoryReunion.jsx): story = 1장 REUNION_TALK 단계 · legacy = 1장 시작을 지난 옛 계정의 한 번짜리 모달
@@ -5438,6 +5508,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     showGyeongbokLapGuide,
     mainStoryWalkingChallenge,
     licenseTest: () => licenseRun.begin(),
+    letters: letterQuest,
+    runLetterAction: (action) => runLetterAction(api, action),
     licenseTestRetry: () => licenseRun.retry(),
     licenseTestQuit: () => licenseRun.quit(),
     async refreshWallet() {
