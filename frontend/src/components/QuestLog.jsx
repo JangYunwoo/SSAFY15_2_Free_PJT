@@ -191,10 +191,11 @@ function Giver({ code, engine, stage }) {
 }
 
 function LocationActions({ x, z, label, engine }) {
+  const { t } = useI18n();
   return <span className="quest-location-actions">
-    <button type="button" className="link-btn" onClick={() => { sfx.click(); engine.showOnMap(x, z, label); }}>지도</button>
-    <button type="button" className="link-btn" onClick={() => engine.guideQuestLocation(x, z, label)}>길 안내</button>
-    <button type="button" className="link-btn" onClick={() => engine.guideQuestLocation(x, z, label, true)}>자동이동</button>
+    <button type="button" className="link-btn" onClick={() => { sfx.click(); engine.showOnMap(x, z, label); }}>{t('questLogMap')}</button>
+    <button type="button" className="link-btn" onClick={() => engine.guideQuestLocation(x, z, label)}>{t('questLogGuide')}</button>
+    <button type="button" className="link-btn" onClick={() => engine.guideQuestLocation(x, z, label, true)}>{t('questLogAutoMove')}</button>
   </span>;
 }
 

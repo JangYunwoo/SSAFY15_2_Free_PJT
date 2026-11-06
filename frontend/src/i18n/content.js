@@ -11,7 +11,7 @@ const TITLE_OVERRIDES = Object.freeze({
 
 const PLACE_OVERRIDES = Object.freeze({
   '농부의마켓': 'Farmers Market', '홍대 놀이터': 'Hongdae Park', '홍대 코인노래방': 'Hongdae Coin Karaoke',
-  '서울시청': 'Seoul City Hall', '동대문디자인플라자': 'Dongdaemun Design Plaza', '남산서울타워': 'N Seoul Tower',
+  '서울시청': 'Seoul City Hall', '동대문디자인플라자': 'Dongdaemun Design Plaza', '남산서울타워': 'N Seoul Tower', '농장 빌딩': 'Farm Building',
   gyeongdong: 'Farmers Market', hongdaepark: 'Hongdae Park', karaoke: 'Hongdae Coin Karaoke',
   clawshop: 'Claw Machine Arcade', salon: 'Hongdae Hair Salon', boutique: 'Seongsu Clothing Store',
   ballpark: 'Jamsil Baseball Stadium', cityhall: 'Seoul City Hall', ddp: 'DDP', namsan: 'N Seoul Tower',
@@ -85,3 +85,30 @@ const BOOTH_THANKS = Object.freeze({
 });
 export const localizeBoothName = (name, booth, language) => englishContent(name, { language, code: booth, fallback: 'Market', overrides: BOOTH_NAMES });
 export const localizeBoothThanks = (line, booth, language) => englishContent(line, { language, code: booth, fallback: 'Thank you!', overrides: BOOTH_THANKS });
+
+// 서울시청 민원실 지원금 (data/cityHallFunds.js) 이름 · 설명
+const FUND_NAMES = Object.freeze({ SEOUL_ARRIVAL_BONUS: 'Seoul Settlement Grant', FARM_STARTER_FUND: 'Living Settlement Grant' });
+const FUND_NOTES = Object.freeze({ SEOUL_ARRIVAL_BONUS: 'For residents who finished their first day on Seoul Island', FARM_STARTER_FUND: 'For a farm plot and seeds' });
+export const localizeFundName = (name, code, language) => englishContent(name, { language, code, fallback: 'Settlement Grant', overrides: FUND_NAMES });
+export const localizeFundNote = (note, code, language) => englishContent(note, { language, code, fallback: '', overrides: FUND_NOTES });
+
+// 지하철 2호선 정류장 (data/tramStops.js) 이름 · 근처
+const STATION_NAMES = Object.freeze({
+  cityhall: 'City Hall', hongdae: 'Hongik Univ.', sindorim: 'Sindorim', sadang: 'Sadang', gangnam: 'Gangnam', jamsil: 'Jamsil', wangsimni: 'Wangsimni',
+});
+const STATION_NEAR = Object.freeze({
+  cityhall: 'Deoksugung · Gwanghwamun', hongdae: 'Hongdae street · Yeonnam-dong', sindorim: 'Guro · Yeongdeungpo', sadang: 'Sadang crossing · Gwanaksan entrance',
+  gangnam: 'Gangnam-daero · Teheran-ro', jamsil: 'Lotte World Tower · Seokchon Lake', wangsimni: 'Seongdong-gu Office · Seoul Forest',
+});
+export function localizeStation(stop, language) {
+  if (!stop || language !== 'en') return stop;
+  return {
+    ...stop,
+    name: englishContent(stop.name, { language, code: stop.id, fallback: 'Station', overrides: STATION_NAMES }),
+    near: englishContent(stop.near, { language, code: stop.id, fallback: '', overrides: STATION_NEAR }),
+  };
+}
+
+// 엘리베이터 층 메모 (farmTowerLayout.js · 주거 건물)
+const FLOOR_NOTES = Object.freeze({ '🌱 내 텃밭': '🌱 My plot', '입구': 'Entrance', '내 집': 'My home', '옥상': 'Rooftop' });
+export const localizeFloorNote = (note, language) => (language === 'en' && note && FLOOR_NOTES[note]) || englishContent(note, { language, fallback: '' });

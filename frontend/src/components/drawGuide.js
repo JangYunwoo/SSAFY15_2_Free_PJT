@@ -8,32 +8,40 @@
 //  - DOM 없이 돌아서 node --test 로 바로 검사할 수 있다
 // ============================================================
 
-export const GUIDE_TEXT = '앞이 왼쪽을 보게, 점선 영역을 채우도록 옆모습을 크게 그려 주세요.';
+// 문구는 모두 번역 키로 (ko 가 기본 언어라 아래 상수는 한국어 · 화면은 guideText 등으로 현재 언어 문구를 받는다)
+import { i18n } from '../i18n.js';
+
+export const GUIDE_TEXT = i18n.t('drawGuideSide');
 // 앞모습(2판): 정면 그림을 부풀려 3D 로. 얼굴이 달리는 쪽을 본다 (docs/designs/drawn-vehicle-front-view.md)
-export const FRONT_GUIDE_TEXT = '정면에서 본 모습을 점선 영역 가운데에 크게 그려 주세요. 얼굴이 달리는 쪽을 봐요.';
-export const VIEW_LABEL = { front: '😀 앞모습', side: '➡️ 옆모습', both: '🔄 앞+옆' };
-export const SLOT_LABEL = { front: '앞모습 판', side: '옆모습 판' };   // 앞+옆: 지금 그리는 판
-export const FRONT_LABEL = '◀ 앞';
-export const BACK_LABEL = '뒤 ▶';
+export const FRONT_GUIDE_TEXT = i18n.t('drawGuideFront');
+export const VIEW_LABEL_KEY = { front: 'drawViewFront', side: 'drawViewSide', both: 'drawViewBoth' };
+export const VIEW_LABEL = { front: i18n.t('drawViewFront'), side: i18n.t('drawViewSide'), both: i18n.t('drawViewBoth') };
+export const SLOT_LABEL_KEY = { front: 'drawSlotFront', side: 'drawSlotSide' };
+export const SLOT_LABEL = { front: i18n.t('drawSlotFront'), side: i18n.t('drawSlotSide') };   // 앞+옆: 지금 그리는 판
+export const FRONT_LABEL = i18n.t('drawFrontLabel');
+export const BACK_LABEL = i18n.t('drawBackLabel');
 // 그릴 대상 (1101 #18): 먼저 고르고 판 위 실루엣 · 안내 · 고를 수 있는 보는 방향이 대상에 따라 바뀐다
 //  자동차·탈것 모두 앞 · 옆 · 앞+옆. AI 자동차 생성은 옆 한 장 또는 앞+옆 두 장.
 export const TARGETS = ['car', 'ride'];
-export const TARGET_LABEL = { car: '🚗 자동차', ride: '🐴 탈것' };
-export const TARGET_HINT = { car: '자동차의 앞모습 · 옆모습을 그려요. 앞+옆을 고르면 두 그림을 합쳐요.', ride: '말 · 동물 · 캐릭터처럼 올라타는 탈것을 그려요.' };
+export const TARGET_LABEL_KEY = { car: 'drawTargetCar', ride: 'drawTargetRide' };
+export const TARGET_LABEL = { car: i18n.t('drawTargetCar'), ride: i18n.t('drawTargetRide') };
+export const TARGET_HINT_KEY = { car: 'drawTargetHintCar', ride: 'drawTargetHintRide' };
+export const TARGET_HINT = { car: i18n.t('drawTargetHintCar'), ride: i18n.t('drawTargetHintRide') };
 export const TARGET_VIEWS = { car: ['side', 'front', 'both'], ride: ['front', 'side', 'both'] };
-export const RIDE_GUIDE_TEXT = '머리가 왼쪽을 보게, 점선 영역을 채우도록 옆모습을 크게 그려 주세요.';
+export const RIDE_GUIDE_TEXT = i18n.t('drawGuideRide');
 export const normalizeTarget = (t) => (TARGETS.includes(t) ? t : 'car');
 /** 대상에 맞는 보는 방향: 고를 수 없는 방향이면 그 대상의 첫 방향 */
 export const viewFor = (target, view) => (TARGET_VIEWS[normalizeTarget(target)].includes(view) ? view : TARGET_VIEWS[normalizeTarget(target)][0]);
 /** 판 위 안내 글: 대상 · 보는 방향마다 */
-export function guideText(target, view) {
-  if (view === 'front') return FRONT_GUIDE_TEXT;
-  return normalizeTarget(target) === 'ride' ? RIDE_GUIDE_TEXT : GUIDE_TEXT;
+export function guideText(target, view, t = i18n.t) {
+  if (view === 'front') return t('drawGuideFront');
+  return t(normalizeTarget(target) === 'ride' ? 'drawGuideRide' : 'drawGuideSide');
 }
 // 처음 그리기 탭을 열 때 한 번만 보여 주는 짧은 안내 (한 단어씩 · 한 줄)
-export const DRAW_COACH = ['크게', '왼쪽이 앞', '만들기'];
+export const DRAW_COACH_KEYS = ['drawCoachBig', 'drawTipCar', 'drawCoachMake'];
+export const DRAW_COACH = DRAW_COACH_KEYS.map((key) => i18n.t(key));
 
-export const SMALL_TEXT = '그림이 너무 작아요. 자동차를 점선 영역에 맞춰 더 크게 그려 주세요.';
+export const SMALL_TEXT = i18n.t('drawSmallText');
 
 const GUIDE_W = 0.8, GUIDE_H = 0.55;     // 판 대비 가이드 크기
 const MIN_W = 0.65, MIN_H = 0.45;        // 가이드 대비 이보다 작으면 경고

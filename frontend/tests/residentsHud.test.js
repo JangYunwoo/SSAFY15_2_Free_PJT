@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
+import ko from '../src/i18n/locales/ko.js';
+import en from '../src/i18n/locales/en.js';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -21,7 +23,8 @@ test('resident count lives in the clock card next to the district, not in the co
 test('the resident list is a sheet under the card that closes on outside press or Escape', () => {
   const panel = read('../src/components/ResidentsPanel.jsx');
   assert.match(panel, /className=\{`residents-sheet\$\{shown \? '' : ' closing'\}`\}/, 'stays mounted while the closing animation runs');
-  assert.match(panel, /<h3>같은 섬 주민들<\/h3>/);
+  assert.match(panel, /<h3>\{t\('residentsSheetTitle'\)\}<\/h3>/, 'sheet title comes from the catalog');
+  assert.equal(ko.residentsSheetTitle, '같은 섬 주민들');
   assert.match(panel, /<ResidentsIcon \/>/, 'drawn icon instead of the 👥 emoji');
   assert.match(panel, /addEventListener\('pointerdown'/);
   assert.match(panel, /e\.key === 'Escape'/);
@@ -45,9 +48,13 @@ test('short chip labels fit on the card row', () => {
   const panel = read('../src/components/ResidentsPanel.jsx');
   const chip = panel.match(/const CHIP = \{([^}]+)\}/)[1];
   for (const s of ['off', 'connecting', 'offline', 'kicked', 'away']) {
-    const v = chip.match(new RegExp(`${s}: '([^']+)'`))?.[1];
-    assert.ok(v, s);
-    assert.ok([...v].length <= 8, `${s} "${v}" is short`);
+    const key = chip.match(new RegExp(`${s}: '([^']+)'`))?.[1];
+    assert.ok(key, s);
+    for (const [locale, messages] of [['ko', ko], ['en', en]]) {
+      const v = messages[key];
+      assert.equal(typeof v, 'string', `${locale} ${key}`);
+      assert.ok([...v].length <= 12, `${locale} ${s} "${v}" is short`);
+    }
   }
-  assert.match(panel, /주민 <b>\{net\.count\}<\/b>명/);
+  assert.match(panel, /tn\('residents', net\.count\)/, 'online count uses the plural catalog entry');
 });

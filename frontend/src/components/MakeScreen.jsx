@@ -100,7 +100,7 @@ export default function MakeScreen({ engine }) {
   const start = async () => {
     if (busy) return;
     setBusy(true);
-    try { await engine.enterWorld(name.trim() || '주민', baseLook(look)); }
+    try { await engine.enterWorld(name.trim() || t('makeDefaultName'), baseLook(look)); }
     catch (e) {
       if (e.code === 'ALREADY_CLAIMED') { setCheckedName(''); setStep(0); }
       setNameError(localizedErrorMessage(e, t)); setBusy(false);
