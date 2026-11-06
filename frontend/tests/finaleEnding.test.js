@@ -106,6 +106,8 @@ test('피날레 창은 서버 기록으로 열리고 6장만 끝낸 주민도 �
 // Value: protects=5s reel uses tutorial letterbox with skip from the start, shows the player's character and real montage, reduced-motion variant, summary keeps mode-specific message and replay; fails_when=no skip/fallback, missing avatar, or summary invents values; why_new=8단계 finale + 1101 #22; seam=SSR render; no_claim=timers/WebGL
 test('피날레 애니메이션은 처음부터 건너뛸 수 있고 내 캐릭터와 기록을 보여 주며 요약 카드에서 다시 본다', async () => {
   await withVite(async (vite) => {
+    const { i18n } = await vite.ssrLoadModule('/src/i18n.js');
+    i18n.set('ko');
     const ending = await vite.ssrLoadModule('/src/components/FinaleEnding.jsx');
     const { default: FinaleReel } = await vite.ssrLoadModule('/src/components/FinaleReel.jsx');
     const { buildFinaleRecap } = await vite.ssrLoadModule('/src/game/finaleReel.js');

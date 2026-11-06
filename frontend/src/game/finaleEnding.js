@@ -1,5 +1,6 @@
 import { storyApi } from '../api/storyApi.js';
 import { mainStory } from './mainStory.js';
+import ko from '../i18n/locales/ko.js';
 
 // 🎬 피날레 「서울에서 살아낸 나의 이야기」
 //  - 화면은 약 5초 애니메이션(FinaleReel · finaleReel.js) → 기록 요약 카드. 건너뛰기 · 다시 보기 가능.
@@ -11,7 +12,10 @@ import { mainStory } from './mainStory.js';
 export const FINALE_TITLE = '서울에서 살아낸 나의 이야기';
 export const ENDING_CLOSING = '서울에서 부자가 되었고, 사업을 운영했으며, 파란만장하고 휘황찬란한 삶을 살았다.';
 
-const n = (v) => Number(v || 0).toLocaleString();
+const defaultT = (key, values = {}) => String(ko[key] ?? key).replace(/\{([\w.-]+)\}/g, (match, key) => (
+  Object.hasOwn(values, key) ? String(values[key]) : match
+));
+const defaultNumber = (v) => Number(v || 0).toLocaleString('ko-KR');
 const has = (v) => v !== undefined && v !== null && v !== '' && v !== 0 && v !== false;
 const when = (iso) => {
   const d = iso ? new Date(iso) : null;
@@ -23,41 +27,44 @@ const join = (parts) => parts.filter(Boolean).join(' · ');
  * 스냅샷 → 기록 요약 줄 목록 { id, title, caption, badge } (애니메이션 뒤 요약 카드 · 불러오기 실패 대체 화면).
  * 기록이 없는 줄은 빠진다.
  */
-export function buildEndingScenes(snapshot = {}) {
+export function buildEndingScenes(snapshot = {}, { t = defaultT, formatNumber = defaultNumber, formatDate } = {}) {
   const s = snapshot || {};
-  const name = s.nickname || '나';
+  const name = s.nickname || t('finaleMe');
+  const n = (value) => formatNumber(value);
+  const arrived = when(s.arrivedAt);
+  const arrivedDate = arrived && formatDate ? formatDate(new Date(s.arrivedAt), { year: 'numeric', month: 'long', day: 'numeric' }) : arrived;
   const scenes = [];
   const add = (id, title, caption, badge) => { if (caption) scenes.push({ id, title, caption, badge }); };
 
-  add('arrival', '서울에 도착하다', `${when(s.arrivedAt) ? `${when(s.arrivedAt)}, ` : ''}${name}의 서울살이가 광화문에서 시작됐다.`, '🏙️');
+  add('arrival', t('finaleSceneArrival'), t('finaleSceneArrivalCaption', { date: arrivedDate ? `${arrivedDate}, ` : '', name }), '🏙️');
   const firstMoney = join([
-    has(s.deliveries) && `배달 ${n(s.deliveries)}번`, has(s.fishSold) && `물고기 ${n(s.fishSold)}번 판매`, has(s.cropsSold) && `작물 ${n(s.cropsSold)}번 판매`]);
-  add('firstMoney', '내 힘으로 번 첫 돈', firstMoney && `${firstMoney}. 땀으로 번 냥이 쌓여 갔다.`, '💰');
-  const homeCar = join([s.firstCar && `첫 차 「${s.firstCar}」`, has(s.vehicles) && `차 ${n(s.vehicles)}대`, has(s.homes) && `집 ${n(s.homes)}채`]);
-  add('homeCar', '내 집과 내 차', homeCar && `${homeCar}. 서울에 내 자리가 생겼다.`, '🚗');
+    has(s.deliveries) && t('finaleRecordDeliveries', { count: n(s.deliveries) }), has(s.fishSold) && t('finaleRecordFishSold', { count: n(s.fishSold) }), has(s.cropsSold) && t('finaleRecordCropsSold', { count: n(s.cropsSold) })]);
+  add('firstMoney', t('finaleSceneFirstMoney'), firstMoney && t('finaleSceneFirstMoneyCaption', { records: firstMoney }), '💰');
+  const homeCar = join([s.firstCar && t('finaleRecordFirstCar', { name: s.firstCar }), has(s.vehicles) && t('finaleRecordCars', { count: n(s.vehicles) }), has(s.homes) && t('finaleRecordHomes', { count: n(s.homes) })]);
+  add('homeCar', t('finaleSceneHomeCar'), homeCar && t('finaleSceneHomeCarCaption', { records: homeCar }), '🚗');
   const montage = join([
-    has(s.racesFinished) && `레이스 ${n(s.racesFinished)}번 완주${has(s.bestRaceRank) ? ` (최고 ${s.bestRaceRank}위)` : ''}`,
-    s.f1Driven && 'F1 트랙 질주',
-    has(s.battleMatches) && `배틀로얄 ${n(s.battleMatches)}판${has(s.bestBattlePlacement) ? ` (최고 ${s.bestBattlePlacement}위)` : ''}`,
-    has(s.duckboatMatches) && `오리배 · 축구 ${n(s.duckboatMatches)}판`,
-    has(s.coopMatches) && `협동 ${n(s.coopMatches)}판`,
-    s.casinoTried && '카지노 한 판의 두근거림']);
-  add('montage', '서울섬의 모든 삶', montage && `${montage}.`, '🏁');
-  add('business', '나만의 사업', s.businessName
-    ? join([`「${s.businessName}」 운영`, has(s.businessSettlements) && `주간 정산 ${n(s.businessSettlements)}번`,
-      has(s.businessNetProfit) && `누적 순이익 ${n(s.businessNetProfit)}냥`]) + '.' : null, '🏢');
-  add('penthouse', '서울의 야경', s.premiumApartment ? '프리미엄 아파트 창가에서 서울 야경을 바라봤다.' : null, '🌃');
+    has(s.racesFinished) && t('finaleRecordRaces', { count: n(s.racesFinished), best: has(s.bestRaceRank) ? t('finaleRecordBestRank', { rank: s.bestRaceRank }) : '' }),
+    s.f1Driven && t('finaleRecordF1'),
+    has(s.battleMatches) && t('finaleRecordBattle', { count: n(s.battleMatches), best: has(s.bestBattlePlacement) ? t('finaleRecordBestRank', { rank: s.bestBattlePlacement }) : '' }),
+    has(s.duckboatMatches) && t('finaleRecordDuckboat', { count: n(s.duckboatMatches) }),
+    has(s.coopMatches) && t('finaleRecordCoop', { count: n(s.coopMatches) }),
+    s.casinoTried && t('finaleRecordCasino')]);
+  add('montage', t('finaleSceneMontage'), montage && `${montage}.`, '🏁');
+  add('business', t('finaleSceneBusiness'), s.businessName
+    ? join([t('finaleRecordBusinessRun', { name: s.businessName }), has(s.businessSettlements) && t('finaleRecordWeeklySettlements', { count: n(s.businessSettlements) }),
+      has(s.businessNetProfit) && t('finaleRecordNetProfit', { count: n(s.businessNetProfit) })]) + '.' : null, '🏢');
+  add('penthouse', t('finaleSceneNight'), s.premiumApartment ? t('finaleSceneNightCaption') : null, '🌃');
   const records = join([
-    has(s.totalEarned) && `번 돈 ${n(s.totalEarned)}냥`, has(s.netWorth) && `순자산 ${n(s.netWorth)}냥`,
-    has(s.racingLevel) && `레이싱 Lv ${s.racingLevel}`, has(s.bestLapSeconds) && `최고 랩 ${Number(s.bestLapSeconds).toFixed(3)}초`,
-    has(s.activeDays) && `${n(s.activeDays)}일의 서울살이`, has(s.passportTotal) && `콘텐츠 스탬프 ${n(s.passportDone)}/${n(s.passportTotal)}`]);
-  add('records', '나의 기록', records, '📜');
-  scenes.push({ id: 'closing', title: FINALE_TITLE, caption: ENDING_CLOSING, badge: '✨' });
+    has(s.totalEarned) && t('finaleRecordEarned', { count: n(s.totalEarned) }), has(s.netWorth) && t('finaleRecordNetWorth', { count: n(s.netWorth) }),
+    has(s.racingLevel) && t('finaleRecordRacingLevel', { level: s.racingLevel }), has(s.bestLapSeconds) && t('finaleRecordBestLap', { seconds: Number(s.bestLapSeconds).toFixed(3) }),
+    has(s.activeDays) && t('finaleRecordActiveDays', { count: n(s.activeDays) }), has(s.passportTotal) && t('finaleRecordPassport', { done: n(s.passportDone), total: n(s.passportTotal) })]);
+  add('records', t('finaleSceneRecords'), records, '📜');
+  scenes.push({ id: 'closing', title: t('finaleTitle'), caption: t('finaleClosing'), badge: '✨' });
   return scenes;
 }
 
 /** 정적 요약 (애니메이션 뒤 · 불러오기 실패 대체 화면) */
-export const endingSummary = (snapshot) => buildEndingScenes(snapshot);
+export const endingSummary = (snapshot, options) => buildEndingScenes(snapshot, options);
 
 /**
  * 피날레 창이 떠 있는 동안 Esc 를 창이 먼저 받는다 (window capture → 섬 엔진의 keydown 보다 먼저).
