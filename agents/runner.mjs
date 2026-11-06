@@ -42,6 +42,7 @@ import { ResourceLocks } from './scheduler.mjs';
 import { MemoryClient, memoriesOfAction, memoryOfChat, memoryOfGoal } from './memory.mjs';
 import { Planner } from './planner.mjs';
 import { StoryOrchestrator } from './story-orchestrator.mjs';
+import { Budget, NewsBoard, Relations, clubsOf } from './society.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -91,7 +92,7 @@ class Jar {
 }
 
 class Agent {
-  constructor(card, base, password, grid, config = {}, agentNames = [], dialogues = null, meetups = null, rides = null) {
+  constructor(card, base, password, grid, config = {}, agentNames = [], dialogues = null, meetups = null, rides = null, news = null) {
     this.card = card; this.base = base; this.password = password;
     this.meetups = meetups;
     this.rides = rides;
@@ -123,10 +124,15 @@ class Agent {
     this.checkpoint = new Checkpoint({ api: plainApi, log: (m) => log(this.who, m) });
     this.memory = new MemoryClient({ api: plainApi, log: (m) => log(this.who, m) }); // 5단계: 사건 · 관계 · 대화 기억
     this.beats = 0;
+    // 사회 · 경제 (8단계): 경제 한도 · 관계 기록 · 같은 실행기 에이전트끼리 소식
+    this.budget = new Budget({ api: plainApi, log: (m) => log(this.who, m) });
+    this.relations = new Relations({ api: plainApi, log: (m) => log(this.who, m) });
+    this.news = news;
     this.farm = new Farm({ card, api, wander: this.wander, log: (m) => log(this.who, m) });
     this.minigame = new Minigame({ card, api, wander: this.wander, log: (m) => log(this.who, m) });
     this.life = new Life({ wander: this.wander, card, log: (m) => log(this.who, m), api, farm: this.farm, minigame: this.minigame,
       tracker: this.tracker, locks: this.locks, available: () => this.online && !this.routine.atHome() });
+    this.life.allows = (activity) => this.budget.allows(activity);
     this.lifeStarted = false;
     this.social = new Social({ card, agentNames, log: (m) => log(this.who, m),
       send: (msg) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)); } });
@@ -143,6 +149,13 @@ class Agent {
       },
       remember: (text) => this.chat.rememberOutgoing(text),
       recent: () => [...this.chat.recentReplies],
+      // 8단계: 에이전트끼리 한 대화는 양쪽 다 기억하고 관계(대화)로 남긴다
+      afterTalk: (partner, script) => {
+        this.memory.remember('conversation', { subject: 'chat.agent', content: `${partner}와 대화: ${script.map((l) => l.text).join(' / ')}`.slice(0, 280),
+          counterpartName: partner, importance: 3 });
+        this.relations.report(partner, 'chat');
+      },
+      hear: (memory) => this.memory.remember(...memory),
     });
     meetups?.register(this.who, {
       card,
@@ -155,6 +168,7 @@ class Agent {
         this.chat.sentToday++;
       },
       invite: (plan) => this.life.forceTogether(plan),
+      met: (others, game) => { for (const other of others) this.relations.report(other, game ? 'compete' : 'together'); },
     });
     rides?.register(this.who, {
       driving: () => this.online && this.wander.driving && this.ws?.readyState === WebSocket.OPEN,
@@ -165,7 +179,7 @@ class Agent {
     });
     // 목표 관리자 (6단계): 꿈 → 장기 · 중기 · 단기 목표, 서버가 원장으로 완료 판정
     this.planner = new Planner({ card, api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m) });
-    this.goals = new Goals({ card, planner: this.planner, context: () => ({ act: this.world.facts?.story?.act ?? null }), api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
+    this.goals = new Goals({ card, planner: this.planner, budget: this.budget, context: () => ({ act: this.world.facts?.story?.act ?? null }), api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
       log: (m) => log(this.who, m), stopped: () => this.stopped, tracker: this.tracker, locks: this.locks });
     this.goalsStarted = false;
     this.questing = new Questing({ card, life: this.life,
@@ -185,7 +199,12 @@ class Agent {
         correlationId: this.life.action?.key ?? null });
     };
     this.life.bias = (activity) => this.planner.activityBias(activity); // 오늘 벌 목표가 있으면 돈 버는 일을 더 고름
-    this.goals.onDone = (actionId, summary) => { const m = memoryOfGoal(actionId, summary); if (m) this.memory.remember(...m); };
+    this.goals.onDone = (actionId, summary) => {
+      const m = memoryOfGoal(actionId, summary);
+      if (m) this.memory.remember(...m);
+      const news = { buy_home: '집 샀어', buy_car: '새 차 뽑았어', decorate_home: '집에 가구 들였어', repay_loan: '대출 좀 갚았어' }[actionId];
+      if (news) this.news?.post(this.who, news);
+    };
     this.chat.onHeard = (speaker, text) => {
       if (this.agentNames.has(speaker)) return; // 에이전트끼리 대화는 8단계에서 양쪽 기억으로
       const m = memoryOfChat(speaker, text, this.card.nickname);
@@ -194,6 +213,7 @@ class Agent {
     this.life.onAction = (activity, action, result, ok) => {
       const names = (this.life.task?.args?.plan?.names ?? []).filter((n) => n !== this.who);
       for (const m of memoriesOfAction(activity, result, { names })) this.memory.remember(...m);
+      if (ok && activity === 'minigame' && result?.newBest) this.news?.post(this.who, '미니게임 최고 기록 냈어');
       this.events.emit(ok ? 'action.done' : 'action.failed', {
         payload: { activity, failure: ok ? null : result?.failure ?? 'FAILED', coins: Number.isFinite(result?.coins) ? result.coins : null },
         place: this.wander.place, result: ok ? 'ok' : 'failed', correlationId: action?.key ?? null,
@@ -461,6 +481,8 @@ class Agent {
           await this.tracker.flush(); // 서버가 잠깐 죽었던 동안 쌓인 행동 기록을 같은 키로 다시
           await this.events.flush();
           await this.memory.flush();
+          await this.relations.flush();
+          await this.budget.refresh();
           this.beats++;
           if (this.beats % 2 === 0) await this.checkpoint.save(this.life.snapshot());
           if (this.beats % 5 === 1) {
@@ -530,8 +552,9 @@ async function main() {
   console.log(`에이전트 ${cards.length}명 → ${base}`);
   const grid = WalkGrid.load(join(HERE, 'data', 'walkgrid.json'));
   const config = existsSync(join(HERE, 'config.json')) ? JSON.parse(readFileSync(join(HERE, 'config.json'), 'utf8')) : {};
-  const dialogues = new Dialogues({ log: (message) => log('대화', message) });
-  const meetups = new Meetups({ log: (message) => log('같이놀기', message) });
+  const news = new NewsBoard();
+  const dialogues = new Dialogues({ log: (message) => log('대화', message), news });
+  const meetups = new Meetups({ log: (message) => log('같이놀기', message), clubs: clubsOf(cards) });
   const rides = new Rides({ log: (message) => log('동승', message) });
   const agents = [];
   const byLogin = new Map();
@@ -539,7 +562,7 @@ async function main() {
     if (byLogin.has(card.loginId) || (only.length && !only.includes(card.loginId))) return;
     const names = [...byLogin.values()].map((a) => a.card.nickname).concat(card.nickname);
     for (const a of agents) { a.agentNames.add(card.nickname); a.social.agents.add(card.nickname); a.chat.agentNames.add(card.nickname); }
-    const agent = new Agent(card, base, password, grid, config, names, dialogues, meetups, rides);
+    const agent = new Agent(card, base, password, grid, config, names, dialogues, meetups, rides, news);
     agents.push(agent); byLogin.set(card.loginId, agent);
     sleep(delay).then(() => agent.run()).catch((e) => log(card.nickname, `실행 중단: ${e.message}`));
   };

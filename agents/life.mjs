@@ -103,7 +103,8 @@ export class Life {
     const game = this.minigame?.candidate();
     if (game) out.push(game);
     out.push({ id: 'explore', about: '명소나 집 주변을 산책하고 구경하기' });
-    return out.filter((c) => c.id === 'explore' || !this.loops.blocked(c.id));
+    // 8단계 경제 한도: 오늘 · 이번 주 벌 만큼 벌었으면 돈 버는 일은 쉬고 다른 생활을 한다
+    return out.filter((c) => c.id === 'explore' || (!this.loops.blocked(c.id) && (this.allows?.(c.id) ?? true)));
   }
 
   rulePick(candidates) {

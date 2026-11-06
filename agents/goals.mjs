@@ -6,8 +6,8 @@ import { WANTS_HOME } from './planner.mjs';
 const CHECK_MS = 15 * 60_000;
 
 export class Goals {
-  constructor({ card, api, log = () => {}, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), stopped = () => false, tracker = null, locks = null, planner = null, context = () => ({}) }) {
-    Object.assign(this, { card, api, log, sleep, stopped, tracker, locks, planner, context });
+  constructor({ card, api, log = () => {}, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), stopped = () => false, tracker = null, locks = null, planner = null, context = () => ({}), budget = null }) {
+    Object.assign(this, { card, api, log, sleep, stopped, tracker, locks, planner, context, budget });
   }
 
   async start() {
@@ -46,7 +46,7 @@ export class Goals {
       .sort((a, b) => Number(b.price) - Number(a.price));
     if (affordableCars.length && /차|레이싱|슈퍼카/.test(this.card.wish || '')) {
       const car = affordableCars[0];
-      out.push({ id: 'buy_car', dedupe: `buy_car:${car.modelCode}`, about: `${car.name ?? car.modelCode} 차종 ${car.price}냥에 사기`, run: () => this.write(`/api/v1/me/vehicle-models/${encodeURIComponent(car.modelCode)}/purchase`) });
+      out.push({ id: 'buy_car', price: Number(car.price), dedupe: `buy_car:${car.modelCode}`, about: `${car.name ?? car.modelCode} 차종 ${car.price}냥에 사기`, run: () => this.write(`/api/v1/me/vehicle-models/${encodeURIComponent(car.modelCode)}/purchase`) });
     }
     const homes = state.properties.filter((x) => x.status === 'AVAILABLE' && !((x.requirements?.blockers) || []).some((b) => b !== 'INSUFFICIENT_COIN'))
       .sort((a, b) => Number(a.price) - Number(b.price));
@@ -58,7 +58,7 @@ export class Goals {
         out.push({ id: 'mortgage_home', dedupe: `mortgage_home:${home.parcelId}`, about: `${home.name} 집을 위해 ${loanAmount}냥 대출받기`, run: () => this.write('/api/v1/loans/mortgage', { parcelId: home.parcelId, loanAmount }) });
       }
       if (Number(home.price) <= state.coin * 0.85) {
-        out.push({ id: 'buy_home', dedupe: `buy_home:${home.parcelId}`, about: `${home.name} 집 ${home.price}냥에 사기`, run: () => this.write(`/api/v1/property-parcels/${home.parcelId}/purchase`) });
+        out.push({ id: 'buy_home', price: Number(home.price), dedupe: `buy_home:${home.parcelId}`, about: `${home.name} 집 ${home.price}냥에 사기`, run: () => this.write(`/api/v1/property-parcels/${home.parcelId}/purchase`) });
       } else if (state.coin >= Number(home.price) * 0.2) {
         const loanAmount = Math.ceil(Number(home.price) - state.coin * 0.7);
         out.push({ id: 'mortgage_home', dedupe: `mortgage_home:${home.parcelId}`, about: `${home.name} 집을 위해 ${loanAmount}냥 대출받기`, run: () => this.write('/api/v1/loans/mortgage', { parcelId: home.parcelId, loanAmount }) });
@@ -70,7 +70,7 @@ export class Goals {
       && !inventory[item.id] && equipped[item.slot] !== item.id && Number(item.price) > 0 && Number(item.price) <= spendable * 0.15);
     if (wearables.length) {
       const item = wearables[Math.floor(((Number(this.card.talk) || 50) / 101) * wearables.length) % wearables.length];
-      out.push({ id: 'buy_style', dedupe: `buy_style:${item.id}`, about: `${item.name ?? item.id} 사서 입기`, run: async () => {
+      out.push({ id: 'buy_style', price: Number(item.price), dedupe: `buy_style:${item.id}`, about: `${item.name ?? item.id} 사서 입기`, run: async () => {
         const bought = await this.write('/api/v1/me/customization/purchases', { itemId: item.id, count: 1 });
         return bought?.ok ? this.write('/api/v1/me/customization/equipment', { slot: item.slot, itemId: item.id }, 'PUT') : bought;
       } });
@@ -95,13 +95,16 @@ export class Goals {
 
   async check() {
     const state = await this.read();
+    await this.budget?.refresh();
     if (this.planner) {
       const ctx = this.context() ?? {};
       const synced = await this.planner.sync({ coins: state.coin, homes: state.properties, models: state.vehicles, act: ctx.act ?? null,
         dailyIncome: ctx.dailyIncome ?? null }).catch(() => null);
       if (synced?.changed) this.log(`목표 다시 계획: ${synced.changed}개 가지 바뀜`);
     }
-    const actions = this.actions(state);
+    // 8단계 경제 한도: 오늘 쓸 수 있는 돈 · 큰 구매 횟수 안에서만
+    const actions = this.actions(state).filter((a) => !this.budget || (this.budget.canSpend(a.price ?? 0)
+      && (!['buy_home', 'buy_car', 'mortgage_home'].includes(a.id) || this.budget.canBigPurchase())));
     if (!actions.length) return null;
     const planned = this.planner?.preferredAction();
     const preferred = (planned && actions.find((x) => x.id === planned))
