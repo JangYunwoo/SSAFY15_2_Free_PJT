@@ -45,8 +45,10 @@ export default function QuestBang({ engine }) {
       {letter ? <article className="quest-help-letter">
         <div className="quest-help-from"><Face face={letter.face} size={40} /><b>{letter.sender}</b></div>
         <p>{letter.body}</p>
-        {letter.reward > 0 && <p className="quest-help-reward"><span className="coin" />보상 {letter.reward.toLocaleString()}냥</p>}
-        {letter.action && <button type="button" className="btn green" onClick={() => { close(); engine?.runLetterAction?.(letter.action); }}>📍 가 보기</button>}
+        {(letter.reward > 0 || letter.action) && <div className="quest-help-actions">
+          {letter.reward > 0 && <p className="quest-help-reward"><span className="coin" />보상 {letter.reward.toLocaleString()}냥</p>}
+          {letter.action && <button type="button" className="btn green quest-help-go" onClick={() => { close(); engine?.runLetterAction?.(letter.action); }}>길 안내</button>}
+        </div>}
       </article>
         : items.length ? <ul className="quest-help-list">{items.map((it) => <li key={it.code}>
           <button type="button" className="quest-help-slot" onClick={() => setPanel({ fresh: panel.fresh, letter: it })}>
