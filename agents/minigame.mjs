@@ -72,7 +72,12 @@ export class Minigame {
     const scored = list.map((g) => { const s = spots.find((x) => x.id === g.spot); return { g, d: Math.hypot(s.x - w.x, s.z - w.z) }; })
       .sort((a, b) => a.d - b.d);
     const pool = this.rng() < 0.7 ? scored.slice(0, Math.max(1, Math.ceil(scored.length / 2))) : scored;
-    return pool[Math.floor(this.rng() * pool.length)].g;
+    if (!this.learner) return pool[Math.floor(this.rng() * pool.length)].g;
+    // 9단계: 배운 벌이로 조금 더 고르되(0.6~1.6), 안 해 본 게임도 남긴다
+    const weights = pool.map((x) => this.learner.gameWeight(x.g.id));
+    let cursor = this.rng() * weights.reduce((s, w) => s + w, 0);
+    for (let i = 0; i < pool.length; i++) { cursor -= weights[i]; if (cursor < 0) return pool[i].g; }
+    return pool.at(-1).g;
   }
 
   /** 한 판: 명소까지 가서 → 시작 티켓 → 사람 시간만큼 하고 → 점수 내기 (skills/minigame.mjs). 돌려주는 값 { summary, coins, count } */

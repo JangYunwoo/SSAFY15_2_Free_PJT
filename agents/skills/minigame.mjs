@@ -66,7 +66,7 @@ export const minigameSkill = Object.freeze({
     const coins = Number(j.coins) || 0;
     if (j.capped) ctx.cappedUntil = ctx.now() + CAPPED_REST_MS;
     ctx.log(`${game.name} ${score}점 → +${coins}냥${j.newBest ? ' (최고 기록!)' : ''}${j.capped ? ' (오늘 한도)' : ''}`);
-    run.out = { summary: `${game.name} ${score}점으로 ${coins}냥${j.newBest ? ' · 최고 기록' : ''}`, coins, count: 1, newBest: !!j.newBest };
+    run.out = { summary: `${game.name} ${score}점으로 ${coins}냥${j.newBest ? ' · 최고 기록' : ''}`, coins, count: 1, newBest: !!j.newBest, gameId: game.id };
   },
 
   isComplete(ctx, run) { return run.done; },
