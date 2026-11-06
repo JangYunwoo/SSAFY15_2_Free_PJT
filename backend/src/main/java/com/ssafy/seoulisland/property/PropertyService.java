@@ -474,8 +474,8 @@ public class PropertyService {
     // --- 공통 ----------------------------------------------------------------
 
     private record Space(UUID id, UUID propertyId, UUID owner, String name, String propertyType, long version, JsonNode allowance, String exteriorStyle, int homeLevel, String wallpaper, String floor, Decor decor) {}
-    /** 무늬 벽지 · 바닥 · 입구 문 · 계단 모양 id (null 이면 기본 · HomeDecorService) */
-    private record Decor(String wallpaperPattern, String floorPattern, String door, String stairs) {}
+    /** 무늬 벽지 · 바닥 · 입구 문 · 계단 · 창문 모양 id (null 이면 기본 · HomeDecorService) */
+    private record Decor(String wallpaperPattern, String floorPattern, String door, String stairs, String window) {}
 
     private Space readableSpace(UUID p, UUID spaceId, boolean lock) {
         return findSpace(p,spaceId,false,lock);
@@ -489,7 +489,7 @@ public class PropertyService {
     private Space findSpace(UUID p, UUID spaceId, boolean ownerOnly, boolean lock) {
         // 공간/자산 잠금 뒤 권한 검사. 판매·철회와 입장이 서로 엇갈리지 않는다.
         Space s = db.sql("""
-            SELECT si.id, oa.id AS property_id, oa.owner_player_id AS owner, pp.name, pi.property_type, si.layout_version, pp.furniture_allowance::text AS allowance, pp.exterior_style, si.home_level, si.wallpaper_color, si.floor_color, si.wallpaper_pattern, si.floor_pattern, si.door_style, si.stairs_style
+            SELECT si.id, oa.id AS property_id, oa.owner_player_id AS owner, pp.name, pi.property_type, si.layout_version, pp.furniture_allowance::text AS allowance, pp.exterior_style, si.home_level, si.wallpaper_color, si.floor_color, si.wallpaper_pattern, si.floor_pattern, si.door_style, si.stairs_style, si.window_style
             FROM space_instances si
             JOIN owned_assets oa ON oa.id = si.property_asset_id
             JOIN property_instances pi ON pi.owned_asset_id = oa.id
@@ -499,7 +499,7 @@ public class PropertyService {
             """ + (lock ? (ownerOnly ? " FOR UPDATE OF si,oa" : " FOR SHARE OF si,oa") : "")).param(spaceId)
                 .query((rs, i) -> new Space(rs.getObject("id", UUID.class), rs.getObject("property_id", UUID.class), rs.getObject("owner", UUID.class), rs.getString("name"),
                         rs.getString("property_type"), rs.getLong("layout_version"), json.readTree(rs.getString("allowance")),rs.getString("exterior_style"), rs.getInt("home_level"), rs.getString("wallpaper_color"), rs.getString("floor_color"),
-                        new Decor(rs.getString("wallpaper_pattern"), rs.getString("floor_pattern"), rs.getString("door_style"), rs.getString("stairs_style"))))
+                        new Decor(rs.getString("wallpaper_pattern"), rs.getString("floor_pattern"), rs.getString("door_style"), rs.getString("stairs_style"), rs.getString("window_style"))))
                 .optional().orElseThrow(() -> new ApiProblem(404, "SPACE_NOT_FOUND", "공간을 찾을 수 없습니다."));
         if (!s.owner.equals(p) && (ownerOnly || !visits.allowed(p,spaceId)))
             throw new ApiProblem(404,"SPACE_NOT_FOUND","공간을 찾을 수 없습니다.");
@@ -576,6 +576,7 @@ public class PropertyService {
         body.put("floorPattern", s.decor.floorPattern);
         body.put("door", s.decor.door);
         body.put("stairs", s.decor.stairs);
+        body.put("window", s.decor.window);
         body.put("layoutVersion", s.version);
         body.put("furnitureAllowance", effectiveAllowance(s));
         body.put("items", new ArrayList<>(items));

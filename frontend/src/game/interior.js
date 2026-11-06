@@ -25,7 +25,7 @@ import { FRONTS } from './shopFront.js';
 import { fittingBooth, boothBackground } from './fittingBooth.js';
 import { homeLevel as levelOf, homeRoom, stairsRect } from './homeSites.js';
 import { pickStandSpot, seatAway, slideStep, PERSON_CLEAR } from './seatStand.js';
-import { decorMat, tileUv, TILE_M } from './homeDecor.js';
+import { decorMat, tileUv, TILE_M, windowArt } from './homeDecor.js';
 import { angledEditFit } from './editCamera.js';
 
 const _clickRay = new THREE.Raycaster(), _clickAt = new THREE.Vector2(), _floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), _clickHit = new THREE.Vector3();
@@ -34,6 +34,7 @@ export const HOME_HALF = { x: 4.6, z: 3.6 }; // 백엔드 ShopService 와 같게
 const HALF_X = 4.6, HALF_Z = 3.6;
 export const FLOOR2_X = 200; // 2층 방 가운데 x (1층은 0)
 const WALL_H = 3.4;
+const WIN_SILL = 1.3; // 논현 홈데코 창문: 창턱 아래 끝 높이 (m)
 const _camPos = new THREE.Vector3(), _camLook = new THREE.Vector3(), _fPos = new THREE.Vector3(), _fLook = new THREE.Vector3();
 
 // ---------- 성수 옷가게 전신 마네킹 (얼굴 없는 아이보리 몸 + 옷 한 벌 · 앞 = +z) ----------
@@ -199,7 +200,7 @@ export class Interior {
         ...(palette ? { floor:palette[0],wall:palette[1],accent:palette[2] } : {}),
         ...(wallpaper ? { wall: wallpaper } : {}), ...(floorColor ? { floor: floorColor } : {}) }; // 논현 홈데코에서 바른 벽지 · 바닥 (서버 space_instances.wallpaper_color · floor_color)
       this.customFloor = floorColor; // 2층도 같은 바닥
-      this.decor = decor || {}; // 논현 홈데코 무늬 { wallpaper, floor, door, stairs } (homeDecor.decorOf · 없으면 기본) — 2층도 같은 무늬
+      this.decor = decor || {}; // 논현 홈데코 무늬 { wallpaper, floor, door, stairs, window } (homeDecor.decorOf · 없으면 기본) — 2층도 같은 무늬
       if (this.decor.wallpaper) this.info.wall = this.decor.wallpaper.swatch; // 무늬 판 뒤 벽 상자 (윗면 테두리 · 바깥) 도 무늬 대표색
     }
     this.decor ||= {};
@@ -332,9 +333,22 @@ export class Interior {
     for (const sx of [-1, 1]) this.wallpaper(cx + sx * (hx + 0.199), 0, hz * 2 + 0.4, -sx * Math.PI / 2);
     box(hx * 2 + 0.6, 0.25, 0.32, accent, cx, 0.12, -hz - 0.32, S);
     for (const sx of [-1, 1]) box(0.32, 0.25, hz * 2 + 0.6, accent, cx + sx * (hx + 0.32), 0.12, 0, S);
-    // 뒷벽 창문 (넓은 방은 양끝에 하나씩 더 — 2층집은 오른쪽 끝이 계단이라 왼쪽만)
+    // 뒷벽 창문 (넓은 방은 양끝에 하나씩 더 — 2층집은 오른쪽 끝이 계단이라 왼쪽만) · 논현 홈데코 창문이면 그 그림으로 바꿔 끼움
     const wins = hx > HALF_X + 0.5 ? [-2.6, 2.6, -(hx - 1.3), ...(this.floors > 1 ? [] : [hx - 1.3])] : [-2.6, 2.6];
-    for (const sx of wins) { box(1.3, 1.0, 0.1, '#ffffff', cx + sx, 2.2, -hz - 0.18, S); box(1.12, 0.82, 0.08, '#bfe6f7', cx + sx, 2.2, -hz - 0.12, S); }
+    for (const sx of wins) {
+      if (this.decor.window) this.decorWindow(cx + sx, -hz - 0.17, 1);
+      else { box(1.3, 1.0, 0.1, '#ffffff', cx + sx, 2.2, -hz - 0.18, S); box(1.12, 0.82, 0.08, '#bfe6f7', cx + sx, 2.2, -hz - 0.12, S); }
+    }
+  }
+  // 논현 홈데코 창문 한 짝: 벽 바로 앞 그림 판 + 앞으로 조금 나온 창턱 (face: 방 쪽 z 방향 · 1 = 뒷벽 · -1 = 앞벽)
+  //  창턱 아래 끝이 바닥에서 WIN_SILL m — 기본 창(1.7 ~ 2.7 m)과 비슷한 높이에 유리가 오게
+  decorWindow(x, z, face) {
+    const p = this.decor.window, art = windowArt(p), S = this.scene;
+    this.windowMat ||= decorMat(p);
+    this.windowSillMat ||= decorMat(null, { color: p.sill || '#ffffff' });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(art.span, art.span), this.windowMat);
+    m.position.set(x, WIN_SILL + art.center, z); m.rotation.y = face > 0 ? 0 : Math.PI; S.add(m);
+    box(p.sillW || 1.3, 0.05, 0.14, this.windowSillMat, x, WIN_SILL + art.sillTop - 0.025, z + face * 0.07, S);
   }
   // ---------- 2층집 (4단계부터): 1층 뒷벽 오른쪽 계단 · 2층 방 (옆으로 FLOOR2_X) ----------
   buildUpstairs() {
@@ -369,7 +383,10 @@ export class Interior {
     box(hx * 2 + 0.6, WALL_H, 0.3, wall2, cx, WALL_H / 2, hz + 0.35, S);
     this.wallpaper(cx, hz + 0.199, hx * 2 + 0.4, Math.PI);
     box(hx * 2 + 0.6, 0.25, 0.32, this.baseboard, cx, 0.12, hz + 0.32, S);
-    for (const fx of [-2.2, 2.2]) { box(1.6, 1.1, 0.1, '#ffffff', cx + fx, 1.9, hz + 0.18, S); box(1.42, 0.92, 0.08, '#bfe6f7', cx + fx, 1.9, hz + 0.12, S); }
+    for (const fx of [-2.2, 2.2]) {
+      if (this.decor.window) this.decorWindow(cx + fx, hz + 0.17, -1);
+      else { box(1.6, 1.1, 0.1, '#ffffff', cx + fx, 1.9, hz + 0.18, S); box(1.42, 0.92, 0.08, '#bfe6f7', cx + fx, 1.9, hz + 0.12, S); }
+    }
     this.frontParts.push(...S.children.slice(frontFrom));
     const hole = new THREE.Mesh(new THREE.PlaneGeometry(st.x1 - st.x0, st.z1 - st.z0), toonMat('#7a5a3c'));
     hole.rotation.x = -Math.PI / 2; hole.position.set(cx + (st.x0 + st.x1) / 2, 0.01, (st.z0 + st.z1) / 2); S.add(hole);

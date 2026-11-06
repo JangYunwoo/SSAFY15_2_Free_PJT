@@ -14,6 +14,9 @@ test('bet boundary rejects invalid units, unsafe totals, targets and insufficien
   for(const args of [['sicbo',[bet('small',15)]],['roulette',[bet('number:37')]],['blackjack',[bet('hand',500)],400],['baccarat',[bet('tie',100.5)]]])assert.throws(()=>validateBets(...args));
   assert.deepEqual(validateBets('sicbo',[bet('small',10),bet('small',50)],60),[bet('small',60)]);
   assert.throws(()=>validateBets('sicbo',[bet('small',0)]));
+  assert.deepEqual(validateBets('blackjack',[bet('hand',1),bet('hand',10)],11),[bet('hand',11)],'blackjack takes single chips');
+  assert.throws(()=>validateBets('blackjack',[bet('hand',0)]));
+  for(const [game,target] of [['sicbo','small'],['roulette','red'],['baccarat','player']])assert.throws(()=>validateBets(game,[bet(target,1)]),/10칩 단위/);
   assert.deepEqual(validateBets('sicbo',[bet('small'),bet('small',200)],300),[bet('small',300)]);
   assert.deepEqual(validateBets('sicbo',[bet('small',2000),bet('small',3000)],5000),[bet('small',5000)]);
   assert.throws(()=>validateBets('sicbo',[bet('small',9007199254740900),bet('big',100)]));
