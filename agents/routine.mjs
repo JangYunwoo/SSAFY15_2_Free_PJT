@@ -1,18 +1,37 @@
 export class Routine {
-  constructor({ rng = Math.random, now = () => Date.now(), minuteMs = 60_000 } = {}) {
-    Object.assign(this, { rng, now, minuteMs });
+  /**
+   * commute: 출퇴근 시간표 { minute, backMinutes }. 매시 minute 분이 지나면 (하던 일을 끝내고) 퇴근하고
+   * backMinutes 분 뒤에 출근한다. 한 시간에 한 번. 없으면 랜덤 "집에 가기"만.
+   */
+  constructor({ rng = Math.random, now = () => Date.now(), minuteMs = 60_000, commute = null } = {}) {
+    Object.assign(this, { rng, now, minuteMs, commute });
     this.homeUntil = 0;
     this.nextHomeAt = now() + this.minutes(45, 120);
+    this.commutedHour = null;
+    this.why = null; // 마지막으로 집에 간 이유: 'commute' | 'rest'
   }
 
   minutes(min, max) { return (min + (max - min) * this.rng()) * this.minuteMs; }
   atHome(at = this.now()) { return at < this.homeUntil; }
+  hourOf(at) { return Math.floor(at / 3_600_000); }
+  /** 이번 시간의 퇴근 분이 지났고 아직 안 나갔으면 참 */
+  commuteDue(at = this.now()) {
+    if (!this.commute) return false;
+    return new Date(at).getMinutes() >= this.commute.minute && this.commutedHour !== this.hourOf(at);
+  }
   shouldGoHome({ busy = false, walking = false } = {}, at = this.now()) {
-    return !busy && !walking && !this.atHome(at) && at >= this.nextHomeAt;
+    return !busy && !walking && !this.atHome(at) && (this.commuteDue(at) || at >= this.nextHomeAt);
   }
   goHome(at = this.now()) {
+    if (this.commuteDue(at)) {
+      this.commutedHour = this.hourOf(at);
+      this.homeUntil = at + (this.commute.backMinutes ?? 1) * this.minuteMs;
+      this.why = 'commute';
+      return this.homeUntil;
+    }
     this.homeUntil = at + this.minutes(20, 90);
     this.nextHomeAt = this.homeUntil + this.minutes(45, 120);
+    this.why = 'rest';
     return this.homeUntil;
   }
 }

@@ -8,6 +8,7 @@
 //  2단계: 걷기(walk.mjs — 길 따라 돌아다니기) · 자리 비움 💤 · 친구 신청 수락 (성격 talk 따라 버릇이 다름)
 //  3단계: 돈 벌기 (life.mjs — 한강 낚시 · 노량진에서 팔기)
 //  5단계: 감정표현 (social.mjs — 가까이 온 사람에게 인사 · 손 흔들면 받아 주기 · 내 일에 반응)
+//  출퇴근: 카드 commute { minute, backMinutes } — 매시 그 분에 나갔다가 backMinutes 분 뒤 다시 들어온다 (routine.mjs)
 //  섬 프로토콜은 부하 테스트 봇(tools/perf/realtime.mjs) · 브라우저(frontend/src/game/net.js)와 같다.
 //
 //  실행:  node agents/runner.mjs
@@ -70,7 +71,7 @@ class Agent {
     this.who = card.nickname; this.jar = new Jar(); this.csrf = null;
     this.ws = null; this.stopped = false;
     this.wander = new Wanderer(grid, card);
-    this.routine = new Routine({ minuteMs: MIN });
+    this.routine = new Routine({ minuteMs: MIN, commute: card.commute ? { minute: card.commute.minute, backMinutes: card.commute.backMinutes ?? 1 } : null });
     this.online = false;
     this.habits = idleHabits(card);
     this.away = false; this.awayUntil = 0;
@@ -150,7 +151,8 @@ class Agent {
           const now = Date.now();
           if (this.routine.shouldGoHome({ busy: this.life.busy, walking: !!this.wander.path }, now)) {
             const until = this.routine.goHome(now);
-            log(this.who, `집으로 감 (${Math.round((until - now) / MIN)}분 뒤 섬에 돌아옴)`);
+            const mins = Math.round((until - now) / MIN);
+            log(this.who, this.routine.why === 'commute' ? `퇴근 (${mins}분 뒤 출근)` : `집으로 감 (${mins}분 뒤 섬에 돌아옴)`);
             ws.send(JSON.stringify({ t: 'bye' })); ws.close(); return;
           }
           if (!this.life.busy) this.awayTick(ws, now); // 낚시 · 장보기 중에는 자리 비움 안 함
@@ -289,7 +291,7 @@ class Agent {
         if (this.stopped) break;
         if (this.routine.atHome()) {
           await sleep(Math.max(0, this.routine.homeUntil - Date.now()));
-          log(this.who, '집에서 쉬고 섬에 다시 놀러 옴');
+          log(this.who, this.routine.why === 'commute' ? '출근' : '집에서 쉬고 섬에 다시 놀러 옴');
           continue;
         }
         if (Date.now() - started > STABLE_MS) backoff = 2000;

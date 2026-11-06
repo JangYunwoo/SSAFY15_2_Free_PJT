@@ -45,6 +45,7 @@ cd /srv/s15p31b206 && git fetch origin +master:refs/remotes/origin/master && git
 | `gender` | `m` / `f` — 기본 머리 모양이 정해짐 |
 | `look` | 피부 · 머리 · 윗옷 · 바지 색 (처음 한 번 랜덤으로 뽑아 고정) |
 | `spot` | 섬에서 머무는 자리 (x, z) |
+| `commute` | 출퇴근 `{ minute, backMinutes }` — 매시 `minute` 분이 지나면 하던 일을 끝내고 나갔다가 `backMinutes` 분 뒤 다시 들어온다 (없으면 랜덤 집에 가기만) |
 | 나머지 | 성격 · 말투 · 좋아하는 것 · 희망 (다음 단계에서 판단 · 채팅에 씀) |
 
 ## 테스트
