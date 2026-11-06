@@ -47,7 +47,7 @@ class StoryCoinRewardLockTest {
         while (h.find()) granted.merge(text(h.group(1), constants), number(h.group(2), constants), Long::sum);
 
         assertThat(granted).containsExactlyInAnyOrderEntriesOf(EXPECTED);
-        assertThat(granted.values().stream().mapToLong(Long::longValue).sum()).isEqualTo(3_170L);
+        assertThat(granted.values().stream().mapToLong(Long::longValue).sum()).isEqualTo(2_650L);
     }
 
     @Test
