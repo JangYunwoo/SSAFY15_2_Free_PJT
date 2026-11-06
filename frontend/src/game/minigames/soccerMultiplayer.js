@@ -5,7 +5,8 @@ import { Avatar, npcLook, validLook } from '../character.js';
 import { miniHud, countdown, toast } from '../ui.js';
 import { sfx } from '../sfx.js';
 import { BALL_RADIUS } from './soccerPhysics.js';
-import { BattleChat } from './battleChat.js';
+import { SoccerChat } from './soccerChat.js';
+import { soccerReadiness, soccerPlayerReadiness } from './soccerLobby.js';
 import '../../styles/battle-chat.css';
 import rules from '../../../../shared/soccer-multiplayer.json' with { type: 'json' };
 import '../../styles/soccerMultiplayer.css';
@@ -14,7 +15,7 @@ const node = (tag, text = '', className = '') => { const el = document.createEle
 const TEAM = { B: '블루', R: '레드' }, ROLE = { fw: '공격', df: '수비', gk: '골키퍼' };
 export class SoccerMultiplayerGame extends SoccerGame {
   static meta = { ...SoccerGame.meta, id: 'soccermulti', title: '3:3 멀티 축구', duration: 0, hint: 'WASD 이동 · Shift 달리기 · Space 슛 · E 패스 · Q 태클 · 90초 · 빈자리는 AI' };
-  build() { super.build(); this.remoteActors = new Map(); this.labels = node('div', '', 'soccer-player-labels'); this.chat = new BattleChat(text => this.client?.chat(text), { label: '멀티 축구 채팅', mode: (room, me) => soccerChatMode(room, me, this.status === 'online'), passKeyUp: true, onFocus: () => this.cancelInput() }); this.chat.root.classList.add('soccer-chat'); }
+  build() { super.build(); this.remoteActors = new Map(); this.labels = node('div', '', 'soccer-player-labels'); this.chat = new SoccerChat(text => this.client?.chat(text), { label: '멀티 축구 채팅', mode: (room, me) => soccerChatMode(room, me, this.status === 'online'), passKeyUp: true, onFocus: () => this.cancelInput(), onDone: () => document.getElementById('view')?.focus({ preventScroll: true }) }); this.chat.root.classList.add('soccer-chat'); }
   /** 채팅 입력 중이면 이동 · 슛 키를 경기에 보내지 않는다 */
   get typing() { return !!this.chat?.input && typeof document !== 'undefined' && document.activeElement === this.chat.input; }
   /** 채팅 창을 지금 화면(대기실 · 경기)에 붙이고 연결 상태를 반영 */
@@ -38,20 +39,28 @@ export class SoccerMultiplayerGame extends SoccerGame {
   paintLobby() {
     if (this.state !== 'lobby') return;
     const room = this.snapshot, signature = JSON.stringify([room?.id, room?.players, room?.host, this.status, this.busy, this.error, this.items]);if (signature === this.signature) return;this.signature = signature;
-    const panel = node('section', '', 'panel game-intro soccer-lobby');panel.setAttribute('aria-label', '멀티 축구 대기실');panel.append(node('h2', room?.name || '월드컵 경기장 · 멀티 축구'), node('p', '2~6명 · 90초 3:3 경기 · 빈자리는 AI가 맡아요.'), node('p', '블루는 오른쪽, 레드는 왼쪽 골대를 공격해요. 경기 보상은 없는 연습 경기예요.'));
+    const panel = node('section', '', 'panel game-intro soccer-lobby');panel.setAttribute('aria-label', '멀티 축구 대기실');panel.dataset.room = String(!!room);panel.append(node('h2', room?.name || '월드컵 경기장 · 멀티 축구'), node('p', '2~6명 · 90초 3:3 경기 · 빈자리는 AI가 맡아요.'), node('p', '블루는 오른쪽, 레드는 왼쪽 골대를 공격해요. 경기 보상은 없는 연습 경기예요.'));
     if (room) {
       const me = room.players.find(p => p.id === room.you), teams = node('div', '', 'soccer-lobby-teams');
+      const readiness = soccerReadiness(room), summary = node('div', '', 'soccer-ready-summary');
+      summary.dataset.ready = String(readiness.canStart); summary.setAttribute('role', 'status');
+      summary.append(node('strong', '준비 완료 ' + readiness.ready + '/' + readiness.total + '명'), node('span', readiness.hint)); panel.append(summary);
       for (const team of ['B', 'R']) {
         const col = node('div', '', `soccer-team ${team}`);col.append(node('h3', `${TEAM[team]} ${team === 'B' ? '→' : '←'}`));
         const members = room.players.filter(p => p.team === team);
-        for (const p of members) col.append(node('p', `${p.id === room.host ? '♛ ' : ''}${p.name}${p.id === room.you ? ' (나)' : ''} · ${ROLE[p.slot.split('-')[1]]} · ${p.connected ? p.ready ? '준비 완료' : '준비 중' : '연결 대기'}`));
+        for (const p of members) {
+          const state = soccerPlayerReadiness(p), row = node('div', '', 'soccer-player-card'), info = node('div');
+          row.dataset.ready = state.state;
+          info.append(node('strong', (p.id === room.host ? '♛ ' : '') + p.name + (p.id === room.you ? ' (나)' : '')), node('small', ROLE[p.slot.split('-')[1]]));
+          row.append(info, node('span', state.icon + ' ' + state.label, 'soccer-ready-badge')); col.append(row);
+        }
         for (let i = members.length; i < 3; i++) col.append(node('p', 'AI 선수', 'soccer-ai-slot'));
         const choose = node('button', me?.team === team ? '내 팀' : `${TEAM[team]}로 이동`, 'btn');choose.disabled = this.status !== 'online' || me?.team === team || members.length >= 3;choose.onclick = () => this.client.send({ t: 'team', team });col.append(choose);teams.append(col);
       }
-      panel.append(teams);
-      const ready = node('button', me?.ready ? '준비 취소' : '준비하기', 'btn green');ready.disabled = this.status !== 'online';ready.onclick = () => this.client.send({ t: 'ready', ready: !me?.ready });panel.append(ready);
-      if (room.host === room.you) { const start = node('button', '경기 시작', 'btn');start.disabled = room.players.length < 2 || !room.players.every(p => p.ready && p.connected);start.onclick = () => this.client.send({ t: 'start' });panel.append(start); }
-      const leave = node('button', '방 나가기', 'btn');leave.onclick = () => this.roomAction(async () => { await this.client.leave();this.snapshot = null;this.status = 'off';await this.refresh(); });panel.append(leave);
+      const actions = node('div', '', 'soccer-lobby-actions'); panel.append(teams, actions);
+      const ready = node('button', me?.ready ? '✓ 준비 완료 · 취소' : '준비하기', 'btn green soccer-ready-button');ready.setAttribute('aria-pressed', String(!!me?.ready));ready.disabled = this.status !== 'online';ready.onclick = () => this.client.send({ t: 'ready', ready: !me?.ready });actions.append(ready);
+      if (room.host === room.you) { const start = node('button', '경기 시작', 'btn');start.disabled = this.status !== 'online' || !readiness.canStart;start.onclick = () => this.client.send({ t: 'start' });actions.append(start); }
+      const leave = node('button', '방 나가기', 'btn');leave.onclick = () => this.roomAction(async () => { await this.client.leave();this.snapshot = null;this.status = 'off';await this.refresh(); });actions.append(leave);
       panel.append(node('p', this.status === 'online' ? '팀을 고르고 모두 준비한 뒤 방장이 시작해요.' : '서버 연결 중… 끊기면 최대 30초 동안 재접속해요.'));
     } else {
       const name = node('input');name.placeholder = '방 이름 (선택)';name.maxLength = 30;name.setAttribute('aria-label', '축구 게임방 이름');
@@ -102,7 +111,7 @@ export class SoccerMultiplayerGame extends SoccerGame {
     this.ball.position.lerp(new THREE.Vector3(room.ball.x, BALL_RADIUS + room.ball.height, room.ball.z), 1 - Math.exp(-dt * 30));this.ballMesh.rotation.z -= room.ball.vx * dt * 3;this.ballMesh.rotation.x += room.ball.vz * dt * 3;
     this.camera.position.x += (room.ball.x * .35 - this.camera.position.x) * Math.min(1, dt * 2);this.camera.lookAt(this.camera.position.x, 0, .6);
   }
-  keyDown(code) { if (code === 'Enter' && this.chat?.focus()) return;if (this.typing || this.state !== 'play' || this.status !== 'online' || this.snapshot?.phase !== 'playing' || this.snapshot.goalTeam) return;const action = { Space: 'shoot', KeyE: 'pass', KeyK: 'pass', KeyQ: 'tackle' }[code];if (action) this.client.input({ ...this.inputState, action }); }
+  keyDown(code, event) { if (code === 'Enter' && this.chat?.focus()) { event?.preventDefault(); return; }if (this.typing || this.state !== 'play' || this.status !== 'online' || this.snapshot?.phase !== 'playing' || this.snapshot.goalTeam) return;const action = { Space: 'shoot', KeyE: 'pass', KeyK: 'pass', KeyQ: 'tackle' }[code];if (action) this.client.input({ ...this.inputState, action }); }
   cancelInput() { this.inputState = { x: 0, z: 0, sprint: false };this.client?.input(this.inputState); }
   endRoom() { this.state = 'done';this.cancelInput();countdown(null);const r = this.snapshot, own = this.mine.team === 'B' ? r.blue : r.red, other = this.mine.team === 'B' ? r.red : r.blue;const panel = node('section', '', 'panel game-intro soccer-result');panel.append(node('h2', own > other ? '우리 팀 승리!' : own === other ? '무승부!' : '경기 종료'), node('p', `블루 ${r.blue} : ${r.red} 레드`), node('p', `내 골 ${this.mine.goals} · 태클 성공 ${this.mine.tackles}`), node('p', '멀티 축구는 연습 경기로 냥과 개인 기록을 지급하지 않아요.'));const back = node('button', '대기실로 돌아가기', 'btn green');back.onclick = () => this.openLobby();panel.append(back);document.getElementById('miniOverlay').append(panel);sfx.end(); }
   disposeRemote(item) { item.av.dispose();item.av.root.removeFromParent();item.label.remove(); }

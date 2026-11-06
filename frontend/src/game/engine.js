@@ -1607,7 +1607,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       const resultOpen = !!ui.get().result;
       if (e.code === 'Enter' && resultOpen) exitMini();
       else if (e.code === 'Escape' && !resultOpen && !e.repeat) { if (!mini.handleEscape?.()) quitMini(); }
-      else if (!e.repeat && !resultOpen && mini.state !== 'choose') mini.keyDown(e.code);
+      else if (!e.repeat && !resultOpen && mini.state !== 'choose') mini.keyDown(e.code, e);
     }
   }
   const onKeyUp = (e) => { keys.delete(e.code); if (ui.get().authExpired) return; if (mode === 'world' && seaFishing.active && e.code === 'Space') seaFishing.release(); if (mode === 'mini') mini.keyUp(e.code); if (e.code === 'KeyE') coop.release(true); };
