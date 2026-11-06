@@ -164,6 +164,7 @@ import { letterApi } from '../api/letterApi.js';
 import { createLetterQuest, mongsilIntroLines, runLetterAction, QUEST_INTRO_KEY } from './letterQuest.js';
 import { TutorialDirector, tutorialScript } from './firstTutorial.js';
 import { i18n } from '../i18n.js';
+import { enteringText, headingText, islandNameAt, irisCoverRadius } from './doorTransition.js';
 import { advanceDialogChars, shouldPlayDialogTick } from './dialogTyping.js';
 import { mergeNotices, noticeText, NOTICE_MS } from './gameNotices.js';
 import { trackDriveStarted } from '../api/analyticsApi.js';
@@ -1220,14 +1221,57 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
 
   // ---------- 화면 전환 ----------
   const fade = document.getElementById('fade');
+  const fadeText = fade?.querySelector('.fade-text');
   // fn 이 Promise 를 돌려주면(셰이더 미리 준비 등) 끝날 때까지 화면을 가려 둠
-  function transition(fn) {
+  //  iris: 건물 출입 — 하늘색 판이 캐릭터 쪽으로 동그랗게 닫혔다가(0.45초) 덮인 동안 text("○○에 들어가는 중…") · 다 되면 새 장면의 캐릭터 자리에서 열림
+  //  그 밖(처음 화면 · 지하철 · 택시 · 미니게임 · 층 이동)은 예전처럼 서서히 덮임 · 움직임 줄이기 설정이면 건물 출입도 서서히
+  const reduceMotion = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  function transition(fn, { iris = false, text = '' } = {}) {
+    if (iris && fade && !reduceMotion()) { void irisTransition(fn, text); return; }
+    if (fadeText) fadeText.textContent = text;
     fade?.classList.add('on');
     setTimeout(() => {
+      fadeText?.classList.toggle('on', !!text);
       Promise.resolve().then(fn).catch((e) => console.error(e))
-        .finally(() => setTimeout(() => fade?.classList.remove('on'), 60));
+        .finally(() => setTimeout(() => { fadeText?.classList.remove('on'); fade?.classList.remove('on'); }, 60));
     }, 380);
   }
+  // 원 가운데: 섬에서는 화면에 비친 캐릭터 (몸 가운데쯤) · 가게 안 · 화면 밖이면 아래 가운데
+  const irisVec = new THREE.Vector3();
+  function irisPoint() {
+    if (mode === 'world') {
+      irisVec.copy(player.position); irisVec.y += 0.9; irisVec.project(camera);
+      if (irisVec.z > -1 && irisVec.z < 1 && Math.abs(irisVec.x) < 1.1 && Math.abs(irisVec.y) < 1.1) return [(irisVec.x + 1) / 2 * innerWidth, (1 - irisVec.y) / 2 * innerHeight];
+    }
+    return [innerWidth / 2, innerHeight * 0.62];
+  }
+  const setIris = (k, v) => fade.style.setProperty(k, v);
+  function irisTween(from, to, ms, ease) {
+    return new Promise((done) => {
+      const t0 = performance.now();
+      const step = (now) => { const k = Math.min(1, (now - t0) / ms); setIris('--r', `${(from + (to - from) * ease(k)).toFixed(1)}px`); if (k < 1) requestAnimationFrame(step); else done(); };
+      requestAnimationFrame(step);
+    });
+  }
+  let irisRun = 0;
+  async function irisTransition(fn, text) {
+    const run = ++irisRun;
+    let [x, y] = irisPoint(), R = irisCoverRadius(x, y, innerWidth, innerHeight);
+    setIris('--x', `${x}px`); setIris('--y', `${y}px`); setIris('--r', `${R}px`);
+    fade.classList.add('iris');
+    await irisTween(R, 0, 450, (k) => k * k * k);                       // 닫힘
+    if (fadeText) { fadeText.textContent = text; fadeText.classList.toggle('on', !!text); }
+    const shown = performance.now();
+    try { await fn(); } catch (e) { console.error(e); }
+    if (text) await new Promise((r) => setTimeout(r, Math.max(0, 320 - (performance.now() - shown)))); // 글자가 번쩍하고 사라지지 않게 잠깐은 보여 줌
+    fadeText?.classList.remove('on');
+    await new Promise((r) => setTimeout(r, 120));
+    [x, y] = irisPoint(); R = irisCoverRadius(x, y, innerWidth, innerHeight);
+    setIris('--x', `${x}px`); setIris('--y', `${y}px`);
+    await irisTween(0, R, 450, (k) => 1 - (1 - k) ** 3);               // 열림
+    if (run === irisRun) { fade.classList.remove('iris'); fade.style.removeProperty('--r'); }
+  }
+  const doorEnter = (place) => ({ iris: true, text: enteringText(i18n.t, place) });
   // 장면의 셰이더를 미리 컴파일: 처음 들어간 장면을 첫 프레임에 한꺼번에 컴파일하느라 멈칫하지 않게
   //  (빛·그림자 구성이 섬과 달라 가게 안은 프로그램을 새로 만듦) · 실패해도 그냥 진행 (첫 프레임에 컴파일됨)
   function warmUp(scene, cam) {
@@ -1977,7 +2021,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       ui.set({ place: SHOP_INFO[door.shop].title, propertyActive: null, propertyEditing: false, marketCamera: interior.marketMode?.() ?? null });
       setTimeout(() => toast(door.shop === 'home' ? `${S.name}의 집이에요. 옷장에서 옷을 갈아입고, 🛋 가구 배치로 꾸며 보세요` : `${SHOP_INFO[door.shop].title}에 들어왔어요`), 400);
       if (door.shop === 'noryangjin') void guideFishSale(room);
-    });
+    }, doorEnter(SHOP_INFO[door.shop]?.title));
   }
   // 수산시장에 생선을 들고 들어오면 정면 매입 코너 매입상 쪽으로 안내
   async function guideFishSale(room) {
@@ -2003,17 +2047,19 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       catch { leaving = false; toast('나가는 기록을 저장하지 못했어요. 연결을 확인한 뒤 다시 나가 주세요'); return; }
       ui.set({ home: null });
     }
+    // 섬으로 나오면 원형 전환 + 돌아가는 섬 이름 ("동글서울로 가는 중…") · 처음 화면으로 가면 예전처럼 서서히
+    const ok = back && Number.isFinite(back.x) && world.canWalk(back.x, back.z, 0.4);
+    const x = ok ? back.x : shopDoor.ret[0], z = ok ? back.z : shopDoor.ret[1];
+    const toIsland = destination === 'world';
     transition(() => {
       if (interior?.kind === 'casino') stopFloorRoulette();
       if (interior?.kind === 'noryangjin') interior.dispose();
       interior = null;
-      const ok = back && Number.isFinite(back.x) && world.canWalk(back.x, back.z, 0.4);
-      const x = ok ? back.x : shopDoor.ret[0], z = ok ? back.z : shopDoor.ret[1];
       player.position.set(x, ok ? world.groundY(x, z) : 0, z); yaw = ok ? back.ry || 0 : shopDoor.retYaw || 0; player.rotation.y = yaw;
       if (destination === 'world') { setMode('world'); snapCamera(); }
       leaving = false;
       onExit?.();
-    });
+    }, { iris: toIsland, text: toIsland ? headingText(i18n.t, islandNameAt(x, z, { farm: onFarmIsland, gangwon: onGangwonIsland })) : '' });
   }
   // 섬에 '내 집' 건물이 없어서 폰으로 집에 갈 때는 지금 선 자리가 문 (나오면 여기로)
   const hereDoor = () => ({ kind: 'shop', shop: 'home', ret: [player.position.x, player.position.z], retYaw: yaw });
@@ -2036,7 +2082,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       marketAppearance.render();
       ui.set({ place: r.name, home: homeUi(r, room), propertyActive: r.propertyId, propertyEditing: false });
       setTimeout(() => toast(r.canEdit === false ? `${r.name}에 놀러 왔어요. 공간을 둘러보세요` : `${r.name}이에요. 가구를 배치해 나만의 공간으로 꾸며 보세요`), 400);
-    });
+    }, doorEnter(r.name));
     return true;
   }
   // 회원 집 방 (r: 들어가기 · 배치 응답) — homeLevel 만큼 넓은 방 · 4단계부터 2층
@@ -2202,7 +2248,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       setMode('interior');
       ui.set({ place, propertyActive: null, propertyEditing: false, home: null });
       if (msg) setTimeout(() => toast(msg), 400);
-    });
+    }, doorEnter(place));
   }
   function enterResidence(door) {
     const b = RESIDENCE_BY_CODE.get(door.code);
