@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SeoulMap, T } from '../src/game/seoulMap.js';
 import { FARM_ISLAND, FARM_PIER, FARM_PLAZA, FARM_TOWER_DOOR, FARM_SHOP_DOOR, FARM_SHOW_FIELD, FARM_SHOW_CAMERA, FARMER_SPOT, onFarmIsland, farmGroundKind } from '../src/game/farmIsland.js';
-import { FARM_DECOR_PROPS, FARM_DECOR_LAMPS, FARM_FENCE, FARM_ARCH, farmDecorColliders } from '../src/game/farmIslandDecor.js';
+import { readFileSync } from 'node:fs';
+import { FARM_DECOR_PROPS, FARM_DECOR_LAMPS, FARM_ARCH, FARM_STALL_X, farmDecorColliders, stallLantern } from '../src/game/farmIslandDecor.js';
+import { FARM_NIGHT_LAMPS } from '../src/game/farmIslandLights.js';
+import { FARM_SHOP, FARM_SHOP_YARD } from '../src/game/farmIsland.js';
 import { islandPierLayout } from '../src/game/islandPier.js';
 
 const m = new SeoulMap();
@@ -42,13 +45,33 @@ test('선착장 → 아치 → 광장 → 빌딩 문 · 상점 문 · 농부 보
   for (let z = land[1]; z <= FARM_TOWER_DOOR.retZ; z += 0.25) for (const dx of [-1, 0, 1]) assert.equal(blocked(FARM_ISLAND.x + dx, z), false, `길 [${FARM_ISLAND.x + dx}, ${z}]`);
 });
 
-test('울타리는 길 양옆에 · 아치 기둥은 울타리 줄 끝 · 선착장 표지판과 겹치지 않음', () => {
-  const [w, e] = FARM_FENCE.xs;
-  assert.ok(w < FARM_ISLAND.x - 1.5 && e > FARM_ISLAND.x + 1.5, '길 밖');
-  assert.ok(FARM_FENCE.z0 > FARM_PIER.shore + 2, '선착장 표지판(해안 + 1.5) 뒤부터');
-  assert.ok(FARM_FENCE.z1 <= FARM_PLAZA.z0, '광장 앞에서 끝남');
-  assert.equal(FARM_ARCH.z, FARM_FENCE.z1);
-  assert.deepEqual([FARM_ARCH.x - FARM_ARCH.half, FARM_ARCH.x + FARM_ARCH.half], [w, e]);
+test('입구 흙길: 흰 울타리 · 길가 가로등 · 농장섬 팻말 없음 · 아치는 광장 북쪽 끝', () => {
+  const src = readFileSync(new URL('../src/game/farmIslandDecor.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /fenceSegments|FARM_FENCE/, '입구 울타리 없음');
+  assert.equal(FARM_DECOR_LAMPS.length, 0, '입구 길가 가로등 없음');
+  const road = (l) => l.z < FARM_ARCH.z + 0.5 && Math.abs(l.x - FARM_ISLAND.x) < 4;
+  assert.deepEqual(FARM_NIGHT_LAMPS.filter(road).map((l) => l.id), [], '선착장 → 아치 길가 밤 가로등 없음');
+  assert.doesNotMatch(readFileSync(new URL('../src/game/farmIslandScene.js', import.meta.url), 'utf8'), /signTexture\('농장섬'/, '선착장 농장섬 팻말 없음');
+  assert.ok(FARM_ARCH.z <= FARM_PLAZA.z0 && FARM_ARCH.z > FARM_PIER.shore + 5);
+});
+
+test('과일 가판대 둘은 흙길 서쪽에 나란히 서서 길 건너 상점을 봄 · 랜턴이 입구를 밝힘', () => {
+  const stalls = FARM_DECOR_PROPS.filter((p) => p.kind === 'stall');
+  assert.equal(stalls.length, 2);
+  for (const s of stalls) {
+    assert.equal(s.x, FARM_STALL_X);
+    assert.ok(s.x + 1 < FARM_ISLAND.x - 1.5, '흙길 서쪽 (길 밖)');
+    assert.ok(Math.abs(s.ry - Math.PI / 2) < 1e-9, '앞이 동쪽 (+x · 상점 쪽)');
+    assert.ok(s.z > FARM_PIER.shore + 3 && s.z < FARM_ARCH.z - 1.5, '선착장과 아치 사이');
+    assert.ok(Math.abs(s.z - FARM_SHOP.z) < 2, '상점과 마주봄');
+    const [lx, ly, lz] = stallLantern(s);
+    assert.ok(lx > s.x && ly > 1.4 && ly < 2, '랜턴은 앞(길 쪽) 차양 밑');
+  }
+  const near = Math.min(...stalls.map((s) => { const [lx, , lz] = stallLantern(s); return Math.hypot(lx - FARM_ISLAND.x, lz - FARM_PIER.shore); }));
+  assert.ok(near < 6.5, `선착장에서 내리면 랜턴 불빛 안 (${near.toFixed(1)}칸)`);
+  const [a, b] = stalls.sort((p, q) => p.z - q.z);
+  assert.ok(b.z - a.z > 2.3 && b.z - a.z < 3.2, '나란히 (작은 틈)');
+  assert.ok(FARM_SHOP_YARD.x0 > FARM_ISLAND.x + 1.5, '상점은 길 건너 동쪽');
 });
 
 test('첫 튜토리얼 밭 · 카메라 자리와 농부 둘레는 비움', () => {
