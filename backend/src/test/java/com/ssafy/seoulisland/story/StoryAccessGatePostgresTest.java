@@ -17,7 +17,7 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 
 /**
  * 섬에는 잠긴 콘텐츠가 없다 (2026-11-05): 새 계정도 가입하자마자 모든 콘텐츠 코드 · 콘텐츠 등급 잠금 없음,
- * 생활 정착 지원금 520냥은 가입하자마자 서울시청 민원실 알림(메일).
+ * 생활 정착 지원금 520냥은 2026-11-06 부터 보내지 않는다.
  */
 @SpringBootTest(properties = "app.story.features.content-tier-gates=true")
 @ActiveProfiles("test")
@@ -57,14 +57,11 @@ class StoryAccessGatePostgresTest {
     }
 
     @Test
-    void theFarmStarterFundIsWaitingAtCityHallRightAfterSignUp() {
+    void noFarmStarterFundIsSentAnymore() {
         story.get(playerId);
-        story.get(playerId); // 두 번 불러도 한 통
+        story.get(playerId);
         Integer mails = jdbc.queryForObject("SELECT count(*) FROM player_mail WHERE player_id=? AND dedupe_key=?",
                 Integer.class, playerId, MailService.STARTER_FUND_KEY);
-        assertThat(mails).isEqualTo(1);
-        Long coins = jdbc.queryForObject("SELECT attachment_coins FROM player_mail WHERE player_id=? AND dedupe_key=?",
-                Long.class, playerId, MailService.STARTER_FUND_KEY);
-        assertThat(coins).isEqualTo(520L);
+        assertThat(mails).as("가입하자마자 주지 않음").isZero();
     }
 }

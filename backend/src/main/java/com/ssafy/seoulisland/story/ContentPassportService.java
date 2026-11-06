@@ -82,7 +82,7 @@ public class ContentPassportService {
             Map.entry("STYLE_HOME", new Guide("homedecor", "집에 가구를 하나 놓아도 인정돼요.")));
     /** 꾸미기 칸: 돈 주고 사는 치장 아이템 (보상 전용 · 공짜 제외). customization.json kind → 가게 (NewShopItemsNotice.outfitShop 와 같음) */
     static final Set<String> NOT_OUTFIT_KINDS = Set.of("hair", "face", "furniture");
-    static final List<String> HOME_DECOR_OPERATIONS = List.of("HOME_WALLPAPER", "HOME_FLOOR", "HOME_DOOR", "HOME_STAIRS");
+    static final List<String> HOME_DECOR_OPERATIONS = List.of("HOME_WALLPAPER", "HOME_FLOOR", "HOME_DOOR", "HOME_STAIRS", "HOME_WINDOW");
     private static final String C_GAMES_SQL = String.join(",", GameCatalog.all().values().stream()
             .filter(g -> g.solo() && g.tier() == ContentTier.C).map(g -> "'" + g.id() + "'").toList());
 

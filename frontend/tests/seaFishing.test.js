@@ -44,43 +44,6 @@ test('only accepted taps animate the fishing keycap while the mash card is open'
   assert.equal(animations, 2);
 });
 
-test('a saved story catch starts the market route once after the showcase', async () => {
-  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
-  const setup = engine.slice(engine.indexOf('  let pendingFishMarketGuide'), engine.indexOf('  let seaFishingView'));
-  const update = engine.slice(engine.indexOf('    seaFishing.update(dt, t);'), engine.indexOf('    const inCar =', engine.indexOf('    seaFishing.update(dt, t);')));
-  const snapshot = { status: 'ACTIVE', currentStep: 'TRY_FISHING' };
-  const calls = [], save = { playerId: 'player', member: true, authenticated: true, persist() {} };
-  const { fishing, tick } = runInNewContext(`${setup}
-    function endSeaFishing() { pendingFishMarketGuide = false; calls.push('stop'); }
-    ({ fishing: seaFishing, tick(dt, t) { ${update} } });`, {
-    FishShowcase, save, mainStory: { snapshot, noteFishCaught() {} }, calls, world: {}, floaters: {}, S: {},
-    fishingApi: { claim: async () => ({ name: '붕어', lengthCm: 12 }) },
-    guideMainStoryJob: (kind) => calls.push(kind),
-    WorldSeaFishing: class {
-      constructor(_scene, _hud, onCatch) { this.onCatch = onCatch; this.castToken = 1; }
-      update() {}
-    },
-  });
-  await fishing.onCatch({ castId: 'cast' }, {});
-  fishing.phase = 'caught';
-  fishing.showcase = {};
-  tick(0, 0);
-  assert.deepEqual(calls, []);
-  fishing.showcase = null;
-  tick(0, 0);
-  tick(0, 0);
-  assert.deepEqual(calls, ['stop', 'fishing']);
-  const stale = fishing.onCatch({ castId: 'stale' }, {});
-  fishing.castToken++;
-  await stale;
-  tick(0, 0);
-  await fishing.onCatch({ castId: 'next' }, {});
-  snapshot.currentStep = 'TRY_FARMING';
-  tick(0, 0);
-  await fishing.onCatch({ castId: 'ordinary' }, {});
-  tick(0, 0);
-  assert.deepEqual(calls, ['stop', 'fishing']);
-});
 
 test('another player sees the charge, cast and reel as distinct fishing motions', () => {
   const ready = remoteFishingPose('ready', 0, 0);
@@ -406,4 +369,26 @@ test('the bobber chem light glows fluorescent at night only', () => {
   const night = bobber.getObjectByName('chem').material.color.getHexString();
   assert.equal(day, 'e8413a');
   assert.equal(night, 'b6ff3c');
+});
+
+test('a landed owned fish is shared, but a stale cast or changed account never shares it', async () => {
+  const engine=readFileSync(new URL('../src/game/engine.js',import.meta.url),'utf8');
+  const setup=engine.slice(engine.indexOf('  const seaFishing = new WorldSeaFishing'),engine.indexOf('  let seaFishingView'));
+  const save={playerId:'owner',member:true,authenticated:true,persist(){}}, calls=[], S={};
+  const caught={id:'owned-fish',name:'붕어',lengthCm:12};
+  const fishingApi={claim:async()=>caught,showcase:async id=>calls.push(id)};
+  const fishing=runInNewContext(setup+';seaFishing',{
+    FishShowcase,save,S,fishingApi,world:{},floaters:{},
+    WorldSeaFishing:class{constructor(_scene,_hud,onCatch){this.onCatch=onCatch;this.castToken=1;}}
+  });
+  await fishing.onCatch({castId:'cast'},{});
+  assert.deepEqual(calls,['owned-fish']);assert.equal(S.dex['붕어'],12);
+  calls.length=0;
+  let finish;
+  fishingApi.claim=()=>new Promise(resolve=>{finish=resolve;});
+  let pending=fishing.onCatch({castId:'stale'},{});fishing.castToken++;finish(caught);await pending;
+  assert.deepEqual(calls,[]);
+  pending=fishing.onCatch({castId:'old-owner'},{});save.playerId='another-owner';finish(caught);await pending;
+  assert.deepEqual(calls,[]);
+  save.member=false;await fishing.onCatch(caught,{});assert.deepEqual(calls,[]);
 });

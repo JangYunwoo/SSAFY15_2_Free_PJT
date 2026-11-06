@@ -144,7 +144,6 @@ test('language selector opens a labelled picker and restores game focus after ch
   assert.match(selector, /<span>\{item.label\}<\/span>/);
   assert.match(selector, /<img src=\{item\.flag\} alt=""/);
   assert.match(selector, /chooseLanguageSelectorPosition/);
-  assert.match(selector, /\.main-story-card/);
   assert.match(selector, /\.mapWrap/);
   assert.match(selector, /new MutationObserver\(observeLayout\)/);
   assert.match(selector, /bounds\?\.width > 0 && bounds\?\.height > 0/);
@@ -157,13 +156,16 @@ test('language selector opens a labelled picker and restores game focus after ch
   assert.match(app, /const firstTutorialActive = useUi\(\(s\) => s\.mode === 'world' && !!s\.firstTutorial\)/);
   assert.match(app, /\{!firstTutorialActive && mode !== 'world' && mode !== 'interior' && <LanguageSelector mode=\{mode\} canvasRef=\{canvasRef\} \/>\}/, 'outside the island the selector floats');
   const hud = await readFile(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
-  assert.match(hud, /<LanguageSelector mode=\{inside \? 'interior' : 'world'\} canvasRef=\{canvasRef\} inHud \/>/, 'on the island it sits in the left column');
-  const order = ['id="bell"', '<MusicToggle engine={engine} />', 'canvasRef={canvasRef} inHud', '<HudMenu menuRef'].map((needle) => hud.indexOf(needle));
-  assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), `left column order: coins → music → language → menu (${order})`);
+  assert.match(hud, /<LanguageSelector mode=\{inside \? 'interior' : 'world'\} canvasRef=\{canvasRef\} inHud \/>/, 'on the island it sits in the ☰ menu');
+  const order = ['id="bell"', '<HudMenu menuRef', 'className="hud-menu-items"', '<MusicToggle engine={engine} />', 'canvasRef={canvasRef} inHud', '</nav>', '</HudMenu>'].map((needle) => hud.indexOf(needle));
+  assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), `left column: coins → menu, with music → language inside the menu (${order})`);
+  const music = await readFile(new URL('../src/components/MusicToggle.jsx', import.meta.url), 'utf8');
+  assert.match(music, /data-keep-menu/, 'toggling music keeps the menu open so the new state shows');
+  assert.match(hud, /!button\.hasAttribute\('data-keep-menu'\)/, 'the menu respects data-keep-menu');
   const css = await readFile(new URL('../src/styles/style.css', import.meta.url), 'utf8');
   assert.match(css, /#hud #bell, #hud \.music-toggle, #hud \.language-trigger-pill, #hud \.hud-menu-toggle \{ min-height: 36px;/, 'the four left pills share one height');
   assert.match(selector, /\$\{open \? ' open' : ''\}/, 'the open picker marks its root');
-  assert.match(css, /#hud \.language-selector\.in-hud\.open \{ z-index: 8; \}/, 'an open language picker stays above the menu pill below it (z 6)');
+  assert.match(css, /#hud \.language-selector\.in-hud \.language-picker \{ position: static;/, 'inside the scrolling menu the picker unfolds in place instead of floating');
   assert.match(css, /#bell \{ padding: 6px 16px; font-size: 16px; \}/, 'coins pill uses the same text size as the others');
   assert.match(css, /\.language-selector\.in-game \{[^}]*top: var\(--language-top, 26px\);[^}]*left:/);
   assert.doesNotMatch(css, /\.language-selector\.in-game \{[^}]*bottom:/);

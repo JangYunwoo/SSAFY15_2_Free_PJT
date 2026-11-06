@@ -3,6 +3,7 @@
 //   젖은 콘크리트 바닥 · 물웅덩이 · 가운데 문 앞 길은 비움
 //   줄무늬 파라솔 노점 둘 (서쪽: 얼음 위 생선 · 동쪽: 빨간 대야에 꽃게 · 조개) · 바깥 활어 수조 · 어상자 · 스티로폼 얼음 상자 더미
 //   차양 없는 생선 손수레 (gangwonFishCart.js drawFishCart) · 그물 걸이 · 주황 부표 · 밧줄 더미 · 갈매기
+//   골목 양옆 잔디에 주황 단풍나무 (서쪽: 은행 덤불 울타리 뒤 건물 사이 · 동쪽: 골목 옆 한 줄)
 //  자리는 수산시장 문(world.shopDoors.noryangjin) 기준 · 앞(+z) = 남쪽. Merger 한 덩어리 (gangwonBeach.js zone) · 충돌체만 따로
 // ============================================================
 import * as THREE from 'three';
@@ -23,6 +24,8 @@ export const NORYANGJIN_STREET = Object.freeze({
   net: Object.freeze({ x: -6.9, z: 1.6 }),
   odds: Object.freeze({ bucket: [-2.6, 3.4], boots: [2.55, 3.6], hose: [2.5, 0.9] }), // 양동이 · 장화 · 호스
   lamps: Object.freeze([[-2.2, 7.6], [2.2, 7.6]]),
+  //  주황 단풍나무 (city.js 'autumn') [x, z, 크기] — 서쪽 둘은 은행 건물과 수산시장 건물 사이 (골목 뒤 끝보다 북쪽) · 동쪽 셋은 골목 동쪽 잔디
+  maples: Object.freeze([[-8.2, -2.4, 0.9], [-8.8, -4.6, 0.85], [10.5, -0.4, 1.0], [11.1, 3.2, 0.9], [10.6, 6.7, 1.0]]),
 });
 
 const CONCRETE = '#a3afb8', CONCRETE_DK = '#8f9ba5', PUDDLE = '#8fc7e0', PUDDLE_LT = '#cfeaf6';
@@ -182,6 +185,10 @@ export function buildNoryangjinStreet(world) {
   rect(S.odds.bucket[0] - 0.2, S.odds.bucket[0] + 0.62, S.odds.bucket[1] - 0.2, S.odds.bucket[1] + 0.2);
   rect(S.cart.x + FISH_CART_FOOT.x0, S.cart.x + FISH_CART_FOOT.x1, S.cart.z - FISH_CART_FOOT.hw, S.cart.z + FISH_CART_FOOT.hw);
 
+  // 단풍나무: 섬 나무와 같은 모델 (world.treeList · city.js buildTrees) · 자리를 정해 심은 나무라 garden
+  const maples = S.maples.map(([x, z, s], i) => ({ x: ox + x, z: oz + z, kind: 'autumn', s, ry: i * 1.7, garden: true }));
+  for (const t of maples) { (world.treeList ||= []).push(t); world.addCollider({ type: 'c', x: t.x, z: t.z, r: 0.42 * t.s, decor: true }); }
+
   const lamps = S.lamps.map(([x, z]) => ({ x: ox + x, z: oz + z, kind: 'basic', ry: 0 }));
   (world.gardenLamps ||= []).push(...lamps);
 
@@ -190,5 +197,5 @@ export function buildNoryangjinStreet(world) {
     const c = { x: ox + x, z: oz + z, r: 1.0 };
     (world.propClear ||= []).push(c); (world.flowerClear ||= []).push(c); (world.viewClear ||= []).push(c);
   }
-  return { origin: [ox, oz], colliders: cols, lamps };
+  return { origin: [ox, oz], colliders: cols, lamps, maples };
 }

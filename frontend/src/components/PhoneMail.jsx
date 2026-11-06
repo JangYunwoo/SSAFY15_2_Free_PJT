@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 import { useUi, toast } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { mailApi } from '../api/mailApi.js';
-import { mainStory } from '../game/mainStory.js';
 import { i18n, localizedErrorMessage, useI18n } from '../i18n.js';
 
 // ✉️ 폰 메일함 (회원만, 서버 /api/v1/me/mail)
@@ -28,6 +27,7 @@ export const MAIL_KINDS = {
   FLOWER_GIFT: { icon: '💐', tone: 'pink' },
   BEST_FRIEND: { icon: '💗', tone: 'pink' },
   GUESTBOOK: { icon: '📮', tone: 'coral' },
+  NPC_LETTER: { icon: '💌', tone: 'pink' }, // 새 퀘스트 1차: 주민이 보낸 짧은 편지 (data.sender · data.action)
 };
 const KINDS = MAIL_KINDS;
 const COINS = ['MARKET_SOLD', 'VEHICLE_SOLD', 'LOTTERY_RESULT'];
@@ -38,6 +38,7 @@ const GO = {
   BEST_FRIEND: { label: (t) => t('mailGoFriends'), run: (e) => e.phoneApp('friends') },
   FRIEND_ACCEPTED: { label: (t) => <><span style={{ whiteSpace: 'nowrap' }}>{t('mailGoMessage')}</span><br />{t('mailGoMessageSend')}</>, run: (e, m) => e.openDm({ playerId: m.data.playerId, nickname: m.data.nickname }) },
   TICKET_REPLY: { label: (t) => t('mailGoReply'), run: (e) => e.phoneApp('feedback') },
+  NPC_LETTER: { label: (t) => t('mailGoLetter'), run: (e, m) => e.fromPhone(() => e.runLetterAction(m.data?.action)) },
   ...Object.fromEntries(COINS.map((k) => [k, { label: (t) => t('mailGoCoins'), run: (e) => e.fromPhone(() => e.openBag('coins')) }])),
 };
 const why = (e) => (e?.status === 401 ? i18n.t('mailLoginToView') : localizedErrorMessage(e, i18n.t, 'phoneLoadFailed'));
@@ -113,7 +114,6 @@ function Mailbox({ engine }) {
       setReading(patch);
       sfx.coin(); toast(t('mailClaimed', { amount: Number(r.coins).toLocaleString() }));
       void engine.refreshWallet?.()?.catch?.(() => {});
-      void mainStory.refresh().catch(() => {});
       engine.refreshSocial();
     } catch (e) {
       sfx.miss(); toast(why(e));

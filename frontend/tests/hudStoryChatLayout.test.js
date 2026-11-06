@@ -8,12 +8,13 @@ const css = readFileSync(new URL('../src/styles/style.css', import.meta.url), 'u
 test('chat stays outside the story sidebar · clock heads the top-left column', () => {
   const columnStart = hud.indexOf('<div className="hud-tl">');
   const columnEnd = hud.indexOf('<div className={`hud-map-column', columnStart);
-  const story = hud.indexOf('<MainStoryCard', columnStart);
+  const bang = hud.indexOf('&& questBang}', columnStart); // 새 퀘스트 1차: 옛 메인 미션 카드 대신 오른쪽(지도 열) ❗ (버그 신고 단추를 따라 지도 열 안 · 밖)
   const chat = hud.indexOf('<ChatBox', columnStart);
   const clock = hud.indexOf('<div id="clock" className={`hud-where', columnStart); // 주민 목록 시트가 열리면 residents-open 이 붙음
   const menu = hud.indexOf('<HudMenu ', columnStart);
 
-  assert.ok(columnStart >= 0 && story > columnStart && story < columnEnd);
+  assert.ok(columnStart >= 0 && bang > columnEnd, '편지 ❗ 는 왼쪽 열이 아니라 오른쪽 지도 열');
+  assert.doesNotMatch(hud, /MainStoryCard/, '옛 메인 미션 카드 · 콘텐츠 스탬프 창은 없음');
   assert.ok(chat > columnEnd, 'a tall story/menu must not clip the chat input');
   assert.ok(clock > columnStart && clock < menu, 'time · location card sits above the menu');
   assert.doesNotMatch(hud.slice(columnEnd), /id="clock"/, 'no second bottom-left clock');
@@ -21,7 +22,6 @@ test('chat stays outside the story sidebar · clock heads the top-left column', 
   assert.doesNotMatch(sidebarRule, /overflow:\s*hidden/);
   assert.match(css, /#chatBox\s*\{[^}]*position:\s*absolute;[^}]*bottom:\s*18px;/s);
   assert.match(css, /@media \(max-width:\s*760px\)\s*\{\s*#chatBox\s*\{\s*bottom:\s*12px;/);
-  assert.match(css, /\.main-story-card #main-story-card-content\s*\{[^}]*overflow-y:\s*auto;/s);
 });
 
 test('driving exit prompt sits above the speedometer on desktop and mobile', () => {

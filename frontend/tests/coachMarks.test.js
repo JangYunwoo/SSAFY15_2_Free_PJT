@@ -5,12 +5,11 @@ import { COACH_STEPS, coachReady, coachSeen, markCoachSeen, coachSeenKey, bubble
 
 const src = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-// Value: protects=첫 화면에서 미션 카드 → 미니맵 → 휴대폰을 차례로 짚고 대상 요소가 실제로 있음; fails_when=순서가 바뀌거나 data-coach 속성이 빠져 짚을 곳을 못 찾음; why_new=1103 첫 10분 이탈 개선; seam=script data + source contract; no_claim=실제 위치 계산 화면
-test('짚는 순서와 대상: 미션 카드 → 미니맵 → 휴대폰, 대상이 화면 소스에 있음', () => {
-  assert.deepEqual(COACH_STEPS.map((s) => s.id), ['mission', 'minimap', 'phone']);
+// Value: protects=첫 화면에서 미니맵 → 휴대폰을 차례로 짚고 대상 요소가 실제로 있음; fails_when=순서가 바뀌거나 data-coach 속성이 빠져 짚을 곳을 못 찾음; why_new=1103 첫 10분 이탈 개선; seam=script data + source contract; no_claim=실제 위치 계산 화면
+test('짚는 순서와 대상: 미니맵 → 휴대폰, 대상이 화면 소스에 있음', () => {
+  assert.deepEqual(COACH_STEPS.map((s) => s.id), ['minimap', 'phone']);
   for (const s of COACH_STEPS) assert.ok(s.line.length <= 60 && (s.touch || '').length <= 60, `${s.id} 한 줄`);
   for (const s of COACH_STEPS) assert.doesNotMatch(s.touch || '', /[MP] 키/, `${s.id} 터치 문구에 키보드 키 없음`);
-  assert.match(src('../src/components/MainStoryCard.jsx'), /data-coach="mission"/);
   assert.match(src('../src/components/WorldHud.jsx'), /data-coach="minimap"/);
   assert.match(src('../src/components/WorldHud.jsx'), /id="phoneBtn"/);
 });
@@ -22,16 +21,12 @@ test('화면 안내는 열 때 기록하고, 튜토리얼 다시 보기로 재�
   assert.match(src('../src/game/engine.js'), /if \(ft\.replay\) \{ tutorial\.resume\(\); return; \}/);
 });
 
-// Value: protects=튜토리얼 컷신 · 김싸피 대화 · 창이 열린 동안엔 띄우지 않음; fails_when=대화 중에 덮어 버림; why_new=1103; seam=pure function; no_claim=타이밍
-test('뜨는 때: 월드에서 아무 창도 없고, 김싸피와 첫 대화(1장 첫 두 단계)를 끝낸 뒤', () => {
+// Value: protects=튜토리얼 컷신 · 대화 · 창이 열린 동안엔 띄우지 않음; fails_when=대화 중에 덮어 버림; why_new=1103; seam=pure function; no_claim=타이밍
+test('뜨는 때: 월드에서 아무 창도 없을 때', () => {
   const base = { mode: 'world' };
-  const story = (currentStep) => ({ enabled: true, enrolled: true, status: 'ACTIVE', currentStep });
-  assert.equal(coachReady(base, story('TOUR_GWANGHWAMUN')), true);
-  assert.equal(coachReady(base, null), true, '스토리 없는 손님도 미니맵 · 휴대폰은 짚음');
-  assert.equal(coachReady(base, story('ARRIVE_GWANGHWAMUN')), false);
-  assert.equal(coachReady(base, story('REUNION_TALK')), false);
-  for (const k of ['firstTutorial', 'touring', 'dialog', 'reunion', 'mapBig', 'phone', 'chatOpen']) assert.equal(coachReady({ ...base, [k]: {} }, null), false, k);
-  assert.equal(coachReady({ mode: 'interior' }, null), false);
+  assert.equal(coachReady(base), true);
+  for (const k of ['firstTutorial', 'touring', 'dialog', 'mapBig', 'phone', 'chatOpen']) assert.equal(coachReady({ ...base, [k]: {} }), false, k);
+  assert.equal(coachReady({ mode: 'interior' }), false);
 });
 
 test('본 적 있음은 계정마다 · 저장소가 막혀도 오류 없음', () => {

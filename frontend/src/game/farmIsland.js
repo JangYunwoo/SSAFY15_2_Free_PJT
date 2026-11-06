@@ -59,11 +59,10 @@ const PATHS = [
 ];
 
 export function farmIslandTile(x, z) {
-  const { x: cx, z: cz, rx, rz } = FARM_ISLAND;
   if (inRect(FARM_PLAZA, x, z)) return { tile: T.PLAZA, zone: ZN.LANDMARK };
   if (inRect(FARM_TOWER_YARD, x, z) || inRect(FARM_SHOP_YARD, x, z)) return { tile: T.PLAZA, zone: ZN.LANDMARK };
   if (PATHS.some((r) => inRect(r, x, z))) return { tile: T.PATH, zone: ZN.NONE };
-  return { tile: Math.hypot((x - cx) / rx, (z - cz) / rz) > 0.85 ? T.SAND : T.GRASS, zone: ZN.NONE };
+  return { tile: T.GRASS, zone: ZN.NONE }; // 모래사장 없이 바닷가까지 잔디 (2026-11-06)
 }
 
 // SeoulMap 위에 섬을 칠한다. 외해 칸만 바꾸므로 서울 본토와 강원 아일랜드는 그대로다.
@@ -77,6 +76,14 @@ export function paintFarmIsland(m) {
     m.wk[k] = WK.NONE;
     m.gu[k] = -1;
   });
+  // 광장 · 마당 · 길은 칸(광장: 나무 안 남 · 길)은 그대로 두고 그림만 잔디 (world.buildGround groundOverrides · 섬 전체를 잔디 한 장으로)
+  (m.groundOverrides ||= []).push({ x0: x - rx - 1, x1: x + rx + 1, z0: z - rz - 1, z1: z + rz + 1, kind: farmGroundKind });
+}
+
+// 농장섬 바닥 그림 종류: 보도블록(plaza) · 흙길(path) · 모래(sand) → 잔디 · 섬 밖은 그대로
+const PAVED = new Set(['plaza', 'path', 'sand']);
+export function farmGroundKind(x, z, orig) {
+  return PAVED.has(orig) && onFarmIsland(x, z) ? 'grass' : orig;
 }
 
 // 농부 보리: 광장 북쪽(선착장에서 오는 길 옆), 선착장 쪽(−z)을 바라봄

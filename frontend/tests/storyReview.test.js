@@ -65,6 +65,13 @@ test('review bar sits under the quest card in the map column and the bug button 
   const columnEnd = hud.indexOf('</div>', bugInColumn);
   const bugOutside = hud.indexOf('{!reviewBar && bugButton}', column);
   assert.ok(column >= 0 && quest > column && bar > quest && bugInColumn > bar && bugOutside > columnEnd);
+  // ❗ 편지 단추도 버그 단추를 따라 지도 열 안 (바로 아래) · 검토 줄이 없으면 밖 (고정 자리)
+  const bangInColumn = hud.indexOf('{reviewBar && questBang}', column);
+  const bangOutside = hud.indexOf('{!reviewBar && questBang}', column);
+  assert.ok(bangInColumn > bugInColumn && bangInColumn < columnEnd && bangOutside > bugOutside, 'quest ! follows the bug button');
+  assert.equal(hud.match(/<QuestBang /g).length, 1, 'one QuestBang element, placed by reviewBar');
+  assert.match(css, /\.hud-map-column > \.quest-bang \{ position: relative; top: auto; right: auto; align-self: flex-end;/);
+  assert.match(css, /@media \(max-width: 760px\) \{[^}]*\}[^@]*\.hud-map-column > \.quest-bang \{ position: fixed;/);
   assert.match(css, /\.hud-map-column > \.beta-feedback-button \{ position: static;/);
   assert.match(css, /#hud:has\(\.story-review-bar\) \.quest-tracker \{ max-height: max\(64px, min\(200px, calc\(100vh - 470px\)\)\); \}/);
   assert.match(css, /@media \(max-width: 760px\) \{[^}]*\.hud-map-column > \.beta-feedback-button \{ position: fixed; right: calc\(/);

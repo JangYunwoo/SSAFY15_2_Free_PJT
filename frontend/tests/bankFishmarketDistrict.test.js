@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { buildBankPlaza, BANK_PLAZA } from '../src/game/bankPlaza.js';
+import { buildBankPlaza, BANK_PLAZA, bankHedgeSpots } from '../src/game/bankPlaza.js';
 import { buildNoryangjinStreet, NORYANGJIN_STREET } from '../src/game/noryangjinStreet.js';
 
 // 실제 문 자리 (shops.js: 은행 현관 앞 · 수산시장 registerDoor) — 로컬 서버에서 잰 값
-const DOORS = { bank: { x: -49, z: 92.52, r: 1.5 }, noryangjin: { x: -35, z: 91.5, r: 1.5 } };
+const DOORS = { bank: { x: -49, z: 92.52, r: 1.5 }, noryangjin: { x: -32, z: 91.5, r: 1.5 } };
 const fakeWorld = () => {
   const colliders = [];
   return { scene: new THREE.Scene(), colliders, interactables: [], glowSpots: [], shopDoors: { ...DOORS }, addCollider: (c) => colliders.push(c) };
@@ -19,7 +19,7 @@ test('bank plaza keeps the door and the walkway to the coin statue clear', () =>
   const world = fakeWorld();
   const out = buildBankPlaza(world);
   assert.ok(out, 'built once the bank door is registered');
-  assert.equal(world.scene.children.length, 1, 'all plaza props are one merged mesh');
+  assert.equal(world.scene.children.length, 2, 'all plaza props are one merged mesh (+ the hedge)');
   const [ox, oz] = out.origin;
   // 문 둘레 · 가운데 산책길 (문 → 엽전 조형물 앞)
   for (let z = -0.5; z < BANK_PLAZA.statue.z - BANK_PLAZA.statue.r - 0.3; z += 0.25) for (let x = -0.6; x <= 0.6; x += 0.3) {
@@ -59,6 +59,39 @@ test('the bank plaza and the fish market street sit side by side on one line', (
   const [bx, bz] = bank.origin, [fx, fz] = fish.origin;
   assert.ok(Math.abs((bz + B.z0) - (fz + F.z0)) < 0.15, 'front edges on one line');
   assert.ok(Math.abs((bz + B.z1) - (fz + F.z1)) < 0.15, 'back edges on one line');
-  const gap = (fx + F.x0) - (bx + B.x1);
-  assert.ok(gap > 0.3 && gap < 2, `a thin grass strip between the two (${gap.toFixed(2)})`);
+  assert.ok(Math.abs((B.x1 - B.x0) - (F.x1 - F.x0)) < 0.05, 'the bank plaza is as wide as the fish market street');
+  // 사이에 은행 덤불 울타리 + 얇은 잔디 띠
+  const hedgeEast = bx + B.x1 + BANK_PLAZA.hedge.out + 0.7;
+  const gap = (fx + F.x0) - hedgeEast;
+  assert.ok(gap > 0.3 && gap < 1.5, `a thin grass strip between the hedge and the fish market (${gap.toFixed(2)})`);
+});
+
+test('a hedge wraps the bank plaza except the south entrance, and the cash truck parks inside', () => {
+  const world = fakeWorld();
+  const out = buildBankPlaza(world);
+  const { x0, x1, z0, z1 } = BANK_PLAZA.pave, { out: o, gate } = BANK_PLAZA.hedge, [ox, oz] = out.origin;
+  assert.equal(world.scene.children.length, 2, 'plaza props + one merged hedge mesh');
+  const spots = bankHedgeSpots();
+  const near = (x, z) => spots.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 0.6);
+  for (let z = z0; z <= z1; z += 0.5) { assert.ok(near(x0 - o, z), `west edge covered at z ${z}`); assert.ok(near(x1 + o, z), `east edge covered at z ${z}`); }
+  for (let x = x0; x <= x1; x += 0.5) {
+    if (Math.abs(x) < gate - 0.6) assert.ok(!near(x, z1 + o), `entrance open at x ${x}`);
+    else if (Math.abs(x) > gate + 0.5) assert.ok(near(x, z1 + o), `south edge covered at x ${x}`);
+  }
+  // 입구에서 문까지 걸어 들어올 수 있음
+  for (let z = z1 + 1.5; z > BANK_PLAZA.statue.z + BANK_PLAZA.statue.r; z -= 0.25) for (const x of [-1.6, 1.6]) {
+    assert.ok(!out.colliders.some((c) => blocks(c, ox + x, oz + z, 0.25)), `entrance blocked at ${x},${z}`);
+  }
+  const T = BANK_PLAZA.truck;
+  assert.ok(T.x - 0.8 > x0 && T.x + 0.8 < x1 && T.z - 1.55 > z0 && T.z + 1.8 < z1, 'cash truck parks inside the plaza');
+});
+
+test('maple trees grow beside the fish market street', () => {
+  const world = { ...fakeWorld(), treeList: [] };
+  const out = buildNoryangjinStreet(world);
+  const [ox] = out.origin, F = NORYANGJIN_STREET.pave;
+  assert.ok(out.maples.length >= 4 && out.maples.every((t) => t.kind === 'autumn'));
+  assert.deepEqual(world.treeList, out.maples);
+  assert.ok(out.maples.some((t) => t.x < ox + F.x0) && out.maples.some((t) => t.x > ox + F.x1), 'on both sides of the street');
+  assert.ok(out.maples.every((t) => t.x < ox + F.x0 || t.x > ox + F.x1), 'never on the street');
 });

@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { LANGUAGES, useI18n } from '../i18n.js';
 import { chooseLanguageSelectorPosition } from './languageSelectorPosition.js';
 
-// inHud: 섬 · 건물 안 왼쪽 위 열(WorldHud)에 다른 알약 단추처럼 끼움 (냥 → 음악 → 언어 → 메뉴). 그 밖(타이틀 · 미니게임 등)은 화면에 띄워 시계 옆 빈 곳에 둠
+// inHud: 섬 · 건물 안 왼쪽 위 ☰ 메뉴(WorldHud) 안에 다른 메뉴 단추처럼 끼우고, 언어 목록은 메뉴 안에서 아래로 펼침. 그 밖(타이틀 · 미니게임 등)은 화면에 띄워 시계 옆 빈 곳에 둠
 export default function LanguageSelector({ mode, canvasRef, inHud = false }) {
   const { language, setLanguage, t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -29,11 +29,10 @@ export default function LanguageSelector({ mode, canvasRef, inHud = false }) {
     const placeBesideClock = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const leftHudItems = document.querySelectorAll('#hud .hud-tl > :not(.main-story-card)');
+        const leftHudItems = document.querySelectorAll('#hud .hud-tl > *');
         const leftHudBottom = [...leftHudItems].reduce((bottom, item) => Math.max(bottom, item.getBoundingClientRect().bottom), 0);
         setGamePosition(chooseLanguageSelectorPosition({
           clock: clock.getBoundingClientRect(),
-          mission: visibleRect('.main-story-card'),
           minimap: visibleRect('.mapWrap'),
           selectorWidth: root.current?.getBoundingClientRect().width,
           viewportWidth: window.innerWidth,
@@ -43,7 +42,7 @@ export default function LanguageSelector({ mode, canvasRef, inHud = false }) {
     };
     const observer = new ResizeObserver(placeBesideClock);
     const observeLayout = () => {
-      [clock, root.current, ...document.querySelectorAll('.main-story-card, .mapWrap, #hud .hud-tl > *')]
+      [clock, root.current, ...document.querySelectorAll('.mapWrap, #hud .hud-tl > *')]
         .filter(Boolean)
         .forEach((item) => {
           if (observed.has(item)) return;

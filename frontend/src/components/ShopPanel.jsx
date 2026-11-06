@@ -16,7 +16,6 @@ import FishMarket from './FishMarket.jsx';
 import CasinoExchange from './CasinoExchange.jsx';
 import MarketBooth from './MarketBooth.jsx';
 import HomeDecorShop from './HomeDecorShop.jsx';
-import { mainStory } from '../game/mainStory.js';
 import { MarketSession } from '../api/marketApi.js';
 import VehicleMarket from './VehicleMarket.jsx';
 import { i18n, localizedErrorMessage, useI18n } from '../i18n.js';
@@ -117,7 +116,6 @@ function LoanTab({ engine, player }) {
   if (state.loading) return <p className="shop-empty">{t('shopLoanLoading')}</p>;
   if (!state.data) return <p className="shop-empty">{state.error} <button type="button" className="btn" onClick={reload}>{t('shopReload')}</button></p>;
   const { rules, loans, collateral, overdue } = state.data, now = Date.now() + state.skew;
-  const storyStep = mainStory.snapshot?.status === 'ACTIVE' && mainStory.snapshot?.currentChapter === 4 ? mainStory.snapshot.currentStep : null;
   const act = async (fn) => { if (busy) return; setBusy(true); try { if ((await fn())?.ok) await reload(); } finally { setBusy(false); } };
   const pick = collateral.find((c) => c.propertyId === house) || collateral[0];
   const limit = pick?.cashLimit || 0, want = Math.max(0, Math.floor(Number(amount) || 0));
@@ -125,8 +123,6 @@ function LoanTab({ engine, player }) {
   return (
     <div className="loan">
       <p className="shop-desc">{t('shopLoanRules', { rate: rules.dailyRatePct, term: rules.termDays, grace: rules.graceDays, ltv: rules.ltvPct })}{rules.dayMinutes !== 1440 && t('shopLoanTestDay', { minutes: rules.dayMinutes })}</p>
-      {storyStep === 'BUY_FIRST_HOME' && <p className="loan-warn">{t('shopLoanStoryBorrow')}</p>}
-      {storyStep === 'REPAY_STORY_LOAN' && <p className="loan-warn">{t('shopLoanStoryRepay')}</p>}
       {overdue && <p className="loan-warn">{t('shopLoanOverdueWarn')}</p>}
       <div className="loan-list">
         {loans.length ? loans.map((l) => {
@@ -159,8 +155,8 @@ function LoanTab({ engine, player }) {
             <select value={pick.propertyId} onChange={(e) => setHouse(e.target.value)}>
               {collateral.map((c) => <option key={c.propertyId} value={c.propertyId}>{t('shopLoanCollateralOption', { name: c.name, debt: c.outstanding.toLocaleString(), limit: c.cashLimit.toLocaleString() })}</option>)}
             </select>
-            <input type="number" min={storyStep === 'BUY_FIRST_HOME' ? 100 : rules.minCash} max={limit} value={amount} onChange={(e) => setAmount(e.target.value)} />
-            <button type="button" className="btn green" disabled={busy || overdue || active.length >= rules.maxActive || want < (storyStep === 'BUY_FIRST_HOME' ? 100 : rules.minCash) || want > limit} onClick={() => act(() => engine.takeCashLoan(pick.propertyId, want))}>{t('shopLoanBorrow')}</button>
+            <input type="number" min={rules.minCash} max={limit} value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <button type="button" className="btn green" disabled={busy || overdue || active.length >= rules.maxActive || want < rules.minCash || want > limit} onClick={() => act(() => engine.takeCashLoan(pick.propertyId, want))}>{t('shopLoanBorrow')}</button>
           </div>
           <small className="loan-hint">{t('shopLoanHint', { min: rules.minCash, max: Math.min(rules.maxCash, limit).toLocaleString(), interest: Math.ceil((want * rules.dailyRatePct) / 100), maxActive: rules.maxActive, active: active.length })}</small>
         </>}

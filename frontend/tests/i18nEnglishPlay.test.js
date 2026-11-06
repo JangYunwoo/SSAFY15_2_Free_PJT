@@ -47,16 +47,15 @@ test('map search accepts established English place aliases', () => {
 });
 
 test('stage-three surfaces route shell copy and locale propagation through i18n', async () => {
-  const [map, residents, quests, passport, story, api, npcApi, npcVoice] = await Promise.all([
+  const [map, residents, quests, api, npcApi, npcVoice] = await Promise.all([
     'MapSearch.jsx', 'ResidentsPanel.jsx', 'QuestLog.jsx',
-    'ContentPassport.jsx', 'MainStoryCard.jsx',
   ].map((name) => readFile(new URL(`../src/components/${name}`, import.meta.url), 'utf8')).concat([
     readFile(new URL('../src/api/v1.js', import.meta.url), 'utf8'),
     readFile(new URL('../src/api/npcApi.js', import.meta.url), 'utf8'),
     readFile(new URL('../src/game/npcVoice.js', import.meta.url), 'utf8'),
   ]));
 
-  for (const source of [map, residents, quests, passport, story]) assert.match(source, /useI18n\(\)/);
+  for (const source of [map, residents, quests]) assert.match(source, /useI18n\(\)/);
   assert.match(api, /'Accept-Language': i18n\.get\(\)/);
   assert.doesNotMatch(npcApi, /language:/);
   assert.match(npcVoice, /const english = i18n\.get\(\) === 'en'/);

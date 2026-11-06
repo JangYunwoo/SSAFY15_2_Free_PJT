@@ -59,5 +59,15 @@
     "patterns": [
       { "id": "wood_light", "name": "원목 조명 계단", "price": 500, "png": "stairs-wood-light", "swatch": "#d8b890" }
     ]
+  },
+  "window": {
+    "_comment": "방에 원래 있는 창문(뒷벽 · 2층 앞벽)을 이 그림으로 바꿔 끼움 — 집마다 하나. png 는 textures/<png>.png (가구 창문 그림을 같이 씀). 그림 1024px 한 장 = span m · 창턱 아래 끝 y = sillY px · 창턱 두께 sillH px (없으면 2 m · 912 · 60) · sill = 앞으로 나온 창턱 판 색 · sillW = 그 폭 (m)",
+    "patterns": [
+      { "id": "sage_gingham", "name": "세이지 깅엄 커튼 원목 창문", "price": 600, "png": "furniture/window-sage-gingham", "swatch": "#b8c0ae", "sill": "#e6d2b0", "sillW": 1.3 },
+      { "id": "red_gingham", "name": "레드 깅엄 커튼 원목 창문", "price": 600, "png": "furniture/window-red-gingham", "swatch": "#c85a50", "sill": "#8a5a3a", "sillW": 1.3 },
+      { "id": "lace_cafe", "name": "레이스 카페 커튼 원목 창문", "price": 600, "png": "furniture/window-lace-cafe-curtain", "swatch": "#f2ece0", "sill": "#b8784a", "sillW": 0.95 },
+      { "id": "white_frame", "name": "화이트 프레임 창문", "price": 450, "png": "furniture/window-white-frame", "swatch": "#e6eef0", "sill": "#f6f4ee", "sillW": 0.75 },
+      { "id": "cream_curtain_rail", "name": "크림 커튼 원목 창문", "price": 600, "png": "furniture/window-cream-curtain-rail", "swatch": "#f2eada", "sill": "#966a40", "sillW": 0.68, "span": 3, "sillY": 700, "sillH": 40 }
+    ]
   }
 }

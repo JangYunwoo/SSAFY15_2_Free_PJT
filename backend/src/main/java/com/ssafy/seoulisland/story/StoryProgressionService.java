@@ -26,6 +26,7 @@ import com.ssafy.seoulisland.farm.FarmInventory;
 @org.springframework.boot.context.properties.EnableConfigurationProperties(StoryPacingProperties.class)
 public class StoryProgressionService {
     private static final String HASH = "0000000000000000000000000000000000000000000000000000000000000000";
+    /** 예전 생활 정착 지원금 액수 (2026-11-06 부터 안 보냄 · 경제 모델 표 oneTime/FARM_STARTER 와 맞춤) */
     private static final long FARM_STARTER_FUND = 520;
     /** 생활 정착 지원금 메일의 dedupe_key (서울시청 민원실에서 받기 전까지 지갑에 안 들어간다 · MailService.CITY_HALL_KEYS). */
     static final String FARM_STARTER_FUND_MAIL = MailService.STARTER_FUND_KEY;
@@ -588,8 +589,7 @@ public class StoryProgressionService {
         if (!features.mainStory()) return;
         Progress p = progress(playerId);
         if (p == null || !"ACTIVE".equals(p.status())) return;
-        // 2026-11-05: 섬에 잠긴 콘텐츠가 없어 가입하자마자 농사를 할 수 있다 → 생활 정착 지원금 520냥은 가입하자마자 시청 민원실 알림 (한 사람에게 한 번)
-        grantFarmStarterFund(playerId);
+        // 2026-11-06: 생활 정착 지원금 520냥을 더 보내지 않는다 (새 퀘스트는 주민 편지 · 이미 받은 메일은 민원실에서 그대로 받을 수 있음)
         // 2026-11-04: 보물 · 6장 단서 조합 단계를 없앴다. 그 단계에 머문 계정은 바로 러버덕 보기로.
         if (p.chapter() == 6 && "COMBINE_CLUES".equals(p.step())) {
             setStepIf(playerId, 6, "COMBINE_CLUES", "CLUE_JAMSIL");
@@ -828,13 +828,6 @@ public class StoryProgressionService {
         rewardCoins(playerId, "SIDE_CASINO_BONUS", 250);
     }
 
-    /** 새 주민이 텃밭 1칸(500)과 가장 싼 씨앗(20)을 마련할 수 있는 일회성 지원금 (가입하자마자 알림 · 서울시청 민원실에서 받음). */
-    private void grantFarmStarterFund(UUID playerId) {
-        cityHallCoins(playerId, "FARM_STARTER_FUND", FARM_STARTER_FUND, "🌱 생활 정착 지원금 520냥",
-                "서울섬에 온 걸 환영해요! 바로 농사를 시작할 수 있게 생활 정착 지원금을 준비했어요. 광화문광장 옆 서울시청 민원실에 가서 520냥을 받아 가세요. "
-                        + "받은 돈으로 부동산에서 농장 땅(텃밭)을 사고, 농장 상점에서 씨앗을 사서 첫 농사를 지어 보세요.");
-    }
-
     static final int STARTER_SEEDS_EACH = 3;
 
     /** 3단계 미니게임을 마친 보상: 작물마다 씨앗 3개씩 가방에 (한 사람에게 한 번 · 단계 완료 기록 STARTER_SEEDS 로 중복을 막음). */
@@ -998,7 +991,7 @@ public class StoryProgressionService {
         return db.sql("""
                 SELECT o.id FROM business_operations o
                  WHERE o.actor_player_id=? AND o.status='COMMITTED' AND o.created_at>=?
-                   AND o.operation_type IN ('HOME_WALLPAPER','HOME_FLOOR','HOME_DOOR','HOME_STAIRS')
+                   AND o.operation_type IN ('HOME_WALLPAPER','HOME_FLOOR','HOME_DOOR','HOME_STAIRS','HOME_WINDOW')
                    AND EXISTS (SELECT 1 FROM coin_transactions t WHERE t.business_operation_id=o.id AND t.amount<0)
                  ORDER BY o.created_at LIMIT 1
                 """).params(playerId, Timestamp.from(since)).query(UUID.class).optional().orElse(null);

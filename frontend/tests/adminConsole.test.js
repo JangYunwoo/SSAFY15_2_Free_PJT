@@ -273,4 +273,13 @@ test('NPC 운영 화면에서 AI 에이전트 판단과 일기를 본다', () =>
   assert.match(src, /최근 일기/);
   assert.match(src, /\/admin\/agents\/metrics\?hours=24/);
   assert.match(src, /사람다움/);
+  assert.match(src, /\/admin\/agents\/human-patterns\?days=30/);
+  assert.match(src, /실제 유저 행동패턴/);
+  assert.match(src, /닉네임\/ID\/채팅 원문 미사용/);
+  assert.match(src, /접속 시간:/);
+  assert.match(src, /행동 유형:/);
+  assert.match(src, /학습 스탯:/);
+  assert.match(src, /관리자 포함/);
+  assert.match(src, /에이전트\/실험 봇 제외/);
+  assert.match(src, /새 에이전트 랜덤 범위/);
 });
