@@ -130,7 +130,8 @@ export function buildPiers(world) {
     const pier = { ...P, x: ex - dx * 0.6, z: ez - dz * 0.6, dir: [dx, dz], rect: { x0, x1, z0, z1 }, moored,
       boatAt: [ex + dx * 1.4, ez + dz * 1.4], land: [x, z] };
     world.piers.push(pier);
-    world.interactables.push({ x: pier.x, z: pier.z, r: 1.4, label: `수상택시 타기 (${P.name} 선착장)`, kind: 'watertaxi', pier: P.id });
+    // 나무 데크 어디에 서든 배 타기 (area: 데크 사각형 안이면 바로 · 2026-11-06)
+    world.interactables.push({ x: pier.x, z: pier.z, r: 1.4, area: pier.rect, label: `수상택시 타기 (${P.name} 선착장)`, kind: 'watertaxi', pier: P.id });
   }
   // 새 섬은 어느 서울 구에도 속하지 않아 좌표를 명시한다.
   buildIslandPier(world, plank, GANGWON_PIER);
@@ -152,7 +153,7 @@ function buildIslandPier(world, plank, P) {
   world.walkRects.push(rect);
   const pier = { id: P.id, name: P.name, x: stand[0], z: stand[1], dir: [0, dir], rect, moored, boatAt, land };
   world.piers.push(pier);
-  world.interactables.push({ x: pier.x, z: pier.z, r: 1.4, label: `수상택시 타기 (${P.name})`, kind: 'watertaxi', pier: pier.id });
+  world.interactables.push({ x: pier.x, z: pier.z, r: 1.4, area: rect, label: `수상택시 타기 (${P.name})`, kind: 'watertaxi', pier: pier.id }); // 데크 어디서든
 }
 
 // 운전 중인 수상택시
