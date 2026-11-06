@@ -132,6 +132,7 @@ export class Goals {
       else this.tracker.fail(tracked, failureCodeOf(result), summary);
     }
     if (!result?.ok) await this.planner?.recordFailure(action.id, failureCodeOf(result), summary);
+    if (result?.ok && action.id === 'buy_style') this.onLook?.(tracked?.key ?? null); // 11단계: 재접속 없이 바로 보이게
     await this.api('POST', '/api/v1/agent/journal', { kind: 'did', activity: action.id, coins: result?.ok ? -Number(result.json?.price ?? result.json?.paid ?? 0) : 0, count: 1, summary }).catch(() => null);
     if (d?.json?.id) await this.api('POST', `/api/v1/agent/decisions/${d.json.id}/result`, { result: summary }).catch(() => null);
     this.log(`큰 결정: ${summary}`);

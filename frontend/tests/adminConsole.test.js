@@ -266,7 +266,8 @@ test('위험 쓰기 한 번만 (9번 2-c): callOnce 는 대화상자 키를 그�
 });
 
 test('에이전트 전용 화면에서 판단과 일기를 본다', () => {
-  const src = readFileSync(new URL('../admin/Agents.jsx', import.meta.url), 'utf8');
+  const src = readFileSync(new URL('../admin/Agents.jsx', import.meta.url), 'utf8')
+    + readFileSync(new URL('../admin/AgentConsole.jsx', import.meta.url), 'utf8');
   assert.match(src, /\/admin\/agents\?limit=20/);
   assert.match(src, /AI 에이전트 유저/);
   assert.match(src, /판단 AI/);
@@ -282,8 +283,12 @@ test('에이전트 전용 화면에서 판단과 일기를 본다', () => {
   assert.match(src, /관리자 포함/);
   assert.match(src, /에이전트\/실험 봇 제외/);
   assert.match(src, /새 에이전트 랜덤 범위/);
-  assert.match(src, /행동 지시:/);
-  assert.match(src, /'farming', 'minigame'/);
+  assert.match(src, /\/admin\/agents\/board/);
+  assert.match(src, /\/admin\/agents\/\$\{row\.playerId\}\/detail/);
+  for (const word of ['지금 한 번 실행', '당분간 우선', '강제 지시 해제', '완전 자율', '생활', '게임', '이동', '대화', '휴식', '자동 행동']) assert.match(src, new RegExp(word));
+  for (const word of ['행동 누락 감시', '원인 보기', '추천 조치', '한 번 실행', '성향 · 목표 수정', '7일 활동 분포', '관리자 개입 기록', '콘텐츠 참여']) assert.match(src, new RegExp(word));
+  assert.match(src, /\/admin\/agents\/command-mode/);
+  assert.doesNotMatch(src, />\{x\}<\/button>|>\{activity\}<\/button>/, '내부 활동 코드를 버튼 글자로 쓰지 않는다');
   assert.match(src, /꿈:/);
   assert.match(src, /출퇴근 바꾸기/);
   assert.match(src, /commute: mode === 'fixed'/);
@@ -291,7 +296,8 @@ test('에이전트 전용 화면에서 판단과 일기를 본다', () => {
   assert.match(src, /성향 조정/);
   assert.match(src, /\/admin\/agents\/\$\{agent\.playerId\}\/control/);
   assert.match(src, /에이전트 추가/);
-  assert.match(src, /call\('POST', '\/admin\/agents'/);
+  assert.match(src, /call\('POST', '\/admin\/agents\/full'/);
+  for (const word of ['생활형', '게임형', '사교형', '부자 지향형', '균형형', '예상 행동', '카지노 성향', '소비 우선순위']) assert.match(src, new RegExp(word));
   assert.match(src, /\/admin\/agents\/\$\{agent\.playerId\}\/chat-feedback/);
   assert.match(src, /좋아요/);
   assert.match(src, /싫어요/);

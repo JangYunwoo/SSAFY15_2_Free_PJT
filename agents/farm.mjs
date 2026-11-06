@@ -95,6 +95,8 @@ export class Farm {
         done.push('텃밭 분양');
       }
       w.teleportRaw(FARM.field.x, FARM.field.z, null);
+      w.anim = 'sit'; // 11단계: 밭 앞에 쪼그려 앉아 심고 · 물 주고 · 거두는 모습
+      this.onShown?.('farm');
       const farmId = this.farm.farmId;
       // 1) 다 자란 것 거두기
       const harvested = {};
@@ -146,8 +148,10 @@ export class Farm {
       if (watered) { done.push(`${watered}칸 물 줌`); count += watered; }
       // 4) 거둔 작물은 농장 가게에 판다
       const toSell = Object.entries(this.inventory).filter(([item, q]) => SELLABLE.includes(item) && Number(q) > 0);
+      w.anim = null;
       if (toSell.length) {
         w.teleportRaw(FARM.shop.x, FARM.shop.z, null);
+        w.place = 'shop:farmshop'; // 농장 상점 안 (다른 화면: "🛍️ 농장 상점 안")
         await this.sleep(this.rand(1500, 3000));
         for (const [item, q] of toSell) {
           const r = await this.api('POST', '/api/v1/me/farm-shop/crops/sell', { itemCode: item, quantity: Number(q) }, { idem: true });
@@ -166,6 +170,8 @@ export class Farm {
       await this.refresh(true).catch(() => {});
       this.log('수상택시 → 잠원');
       await this.sleep(this.rand(6000, 12_000));
+      w.anim = null;
+      if (w.place !== 'world') w.place = 'world';
       w.teleport(FARM.pier, 'taxi');
     }
     const summary = done.length ? `농장섬: ${done.join(' · ')}` : '농장섬에 갔지만 할 일이 없었음';

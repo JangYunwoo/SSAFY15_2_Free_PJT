@@ -57,6 +57,9 @@ export class Life {
     this.agenda = new Agenda({ now, log });
     this.locks = locks ?? new ResourceLocks();
     this.interest = new Interest({ now }); // 7단계: 빠졌다가 질리는 관심 변화
+    this.lastDone = {};   // 11단계 콘텐츠 참여: 활동 → 마지막으로 해낸 시각
+    this.prefer = null;   // 11단계 관리자 "당분간 우선" { activity, until }
+    this.casino = null;   // 11단계 카지노 (casino.mjs)
     this.task = null;      // 지금 하는 일
     this.deadline = Infinity; // 지금 하는 일의 시간 제한 (넘으면 이동 · 기술이 멈춘다)
     this.recent = [];
@@ -102,6 +105,8 @@ export class Life {
     if (farming) out.push(farming);
     const game = this.minigame?.candidate();
     if (game) out.push(game);
+    const casino = this.casino?.candidate();
+    if (casino) out.push(casino);
     out.push({ id: 'explore', about: '명소나 집 주변을 산책하고 구경하기' });
     // 8단계 경제 한도: 오늘 · 이번 주 벌 만큼 벌었으면 돈 버는 일은 쉬고 다른 생활을 한다
     return out.filter((c) => c.id === 'explore' || (!this.loops.blocked(c.id) && (this.allows?.(c.id) ?? true)));
@@ -113,7 +118,7 @@ export class Life {
       const likeBonus = candidate.id === 'fishing' && this.card.likes?.includes('fishing') ? 1.35 : 1;
       const hour = new Date(this.now()).getHours();
       return activityWeight(this.card, candidate.id) * likeBonus * (this.bias?.(candidate.id) ?? 1) * this.interest.multiplier(candidate.id)
-        * (this.learner?.activityMultiplier(candidate.id) ?? 1)
+        * (this.learner?.activityMultiplier(candidate.id) ?? 1) * this.participation(candidate.id)
         * contextMultiplier(candidate.id, hour) * repetitionMultiplier(candidate.id, this.recent);
     }, this.rng)?.id ?? 'explore';
   }
@@ -187,6 +192,7 @@ export class Life {
       action: this.action ? { key: this.action.key, activity: this.action.activity, source: this.action.source } : null,
       agenda: this.agenda.snapshot(),
       interest: this.interest.export(),
+      lastDone: this.lastDone,
     };
   }
 
@@ -203,6 +209,7 @@ export class Life {
     this.loops.import(saved.blocked);
     this.agenda.restore(saved.agenda);
     this.interest.import(saved.interest);
+    if (saved.lastDone && typeof saved.lastDone === 'object') this.lastDone = { ...saved.lastDone };
     if (saved.action?.key) this.tracker?.abandon(saved.action, 'RESTARTED');
     return `계획 ${this.plan.length}개 · 줄 ${this.agenda.size}개 · 최근 ${this.recent.length}개${saved.action ? ` · 하다 만 ${saved.action.activity} 취소` : ''}`;
   }
@@ -263,6 +270,7 @@ export class Life {
     const ok = !(result?.ok === false || result?.failure);
     if (action) this.tracker.settle(action, result);
     if (!result?.cancelled) this.interest.record(activity, ok);
+    if (ok && !result?.cancelled) this.lastDone[activity] = this.now();
     this.learner?.record(activity, ok, result, this.now() - startedAt); // 9단계: 성공률 · 시간 · 벌이
     this.onAction(activity, action, result, ok);
     if (this.loops.record(activity, ok, ok ? null : result?.failure ?? 'FAILED')) {
@@ -270,6 +278,27 @@ export class Life {
     }
     return result;
   }
+
+  /**
+   * 콘텐츠 참여 (11단계): 오늘 안 한 콘텐츠 ×1.4, 7일 동안 안 한 콘텐츠 ×2, 최근 10개 중 7개 이상이 같은 활동이면 ×0.5.
+   * 관리자 "당분간 우선"이면 ×3. 성향이 낮다고 구현된 콘텐츠를 영영 안 하는 일을 막는다.
+   */
+  participation(activity) {
+    const now = this.now();
+    const last = this.lastDone[activity];
+    let m = 1;
+    if (activity !== 'sell') {
+      if (!last || now - last > 7 * 24 * 60 * 60_000) m *= 2;
+      else if (now - last > 24 * 60 * 60_000) m *= 1.4;
+    }
+    const recent = this.recent.slice(-10);
+    if (recent.length >= 7 && recent.filter((x) => x === activity).length >= 7) m *= 0.5;
+    if (this.prefer?.activity === activity && now < Date.parse(this.prefer.until)) m *= 3;
+    return m;
+  }
+
+  /** 다른 유저 화면에 보였다는 기록 (평가기 '했지만 안 보임' 경고용) */
+  shown(how) { this.onShown?.(how, this.action?.key ?? null); }
 
   /** 진행 한 걸음 (하트비트 진행 카운터 · 멈춤 감지) */
   step() { if (this.action) this.tracker?.progress(this.action); }
@@ -335,6 +364,7 @@ export class Life {
       case 'fishing': return this.goFish(task.args.resume);
       case 'farming': return this.goFarm();
       case 'minigame': return this.goMinigame();
+      case 'casino': return this.casino ? this.casino.session(this) : this.explore();
       default: return this.explore();
     }
   }

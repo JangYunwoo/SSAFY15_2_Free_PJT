@@ -37,6 +37,7 @@ export const fishingSkill = Object.freeze({
     w.yaw = Math.atan2(target.dx, target.dz); // 물 쪽을 봄
     w.anim = 'fish';
     ctx.phase = 'ready';
+    ctx.shown?.('fish'); // 다른 화면에 낚시 자세 · 던지기 단계가 보인다
     await ctx.sleep(rand(ctx, 1500, 4000));
     const casts = castsLeft > 0 ? castsLeft : ctx.randInt(...ctx.habits.castsPerSession); // 중단됐던 낚시는 남은 만큼만
     return { spot: target, casts, k: 0, caught: 0, earned: 0, retries: 0 };
