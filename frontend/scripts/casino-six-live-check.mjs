@@ -181,7 +181,7 @@ async function hiddenCards(root) {
   return cards;
 }
 async function tableGeometry(root) {
-  const value=await evaluate(`(()=>{const p=document.querySelector(${JSON.stringify(root)}),content=p.querySelector('.poker-game-content,.blackjack-game-content'),own=p.querySelector('[data-seat="0"],[data-ring-seat="0"]'),arena=p.querySelector('.cardroom-arena,.blackjack-ring'),board=p.querySelector('.poker-board'),rect=e=>e.getBoundingClientRect().toJSON();return {content:rect(content),own:rect(own),arena:rect(arena),board:board?rect(board):null,viewportWidth:innerWidth,clientHeight:content.clientHeight,arenaHeight:arena.offsetHeight,scrollingSeatResults:[...p.querySelectorAll('.poker-seat-result,.blackjack-seat-result')].filter(e=>e.scrollHeight>e.clientHeight+1&&getComputedStyle(e).overflowY==='auto').length};})()`);
+  const value=await evaluate(`(()=>{const p=document.querySelector(${JSON.stringify(root)}),content=p.querySelector('.poker-game-content,.blackjack-game-content'),own=p.querySelector('[data-seat="0"],[data-ring-seat="0"]'),arena=p.querySelector('.cardroom-arena,.cardroom-ring'),board=p.querySelector('.poker-board'),rect=e=>e.getBoundingClientRect().toJSON();return {content:rect(content),own:rect(own),arena:rect(arena),board:board?rect(board):null,viewportWidth:innerWidth,clientHeight:content.clientHeight,arenaHeight:arena.offsetHeight,scrollingSeatResults:[...p.querySelectorAll('.poker-seat-result,.blackjack-seat-result')].filter(e=>e.scrollHeight>e.clientHeight+1&&getComputedStyle(e).overflowY==='auto').length};})()`);
   assert.ok(value.own.top>=value.content.top-1&&value.own.bottom<=value.content.bottom+1,'own seat remains inside visible game content '+JSON.stringify(value));
   if(value.board&&value.viewportWidth>650)assert.ok(value.board.bottom<=value.own.top,'shared cards remain above my seat '+JSON.stringify(value));
   assert.equal(value.scrollingSeatResults,0,'seat results remain readable without nested scrollbars');
@@ -374,7 +374,7 @@ try {
   if(poker) { await button('방 나가기','.poker-panel'); await waitFor(`document.querySelector('.poker-solo-start')`); }
   await screenshot('poker-lobby.png');
   pokerWalletBefore=(await snapshot()).wallet.balance;
-  await button('혼자 플레이','.poker-panel'); await waitFor(`document.querySelector('.cardroom-arena')`);
+  await button('혼자 플레이','.poker-panel'); await waitFor(`document.querySelector('.poker-panel .cardroom-ring')`);
   const pokerBuyIn=await snapshot();
   const pokerRoomAfterJoin=await serviceState('poker');assert.equal(pokerRoomAfterJoin.buyIn,1000);
   assert.equal(pokerBuyIn.wallet.balance,pokerWalletBefore-1000,'poker buy-in debits the shared casino wallet once');
@@ -394,7 +394,7 @@ try {
     if(clicked)pokerActions++; await sleep(300);
   }
   assert.equal(poker.phase,'showdown','real poker completes'); assert.ok(pokerActions>0,'poker uses actual check/call controls');
-  assert.equal(await evaluate(`document.querySelectorAll('.poker-panel [data-seat]').length`),6); await sleep(1000); await screenshot('poker-showdown.png');
+  assert.ok(await evaluate(`document.querySelectorAll('.poker-panel [data-ring-seat]').length`)>=2,'holdem seats only the players at the table'); await sleep(1000); await screenshot('poker-showdown.png');
   report.poker={phase:poker.phase,hand:poker.hand,actions:pokerActions,board:poker.board,awards:poker.awards,buyIn:1000,walletBefore:pokerWalletBefore,walletAfterBuyIn:pokerBuyIn.wallet.balance,tableStack:poker.players.find(p=>p.id===poker.me)?.chips};
   console.log(`Poker real showdown verified after ${pokerActions} UI check/call actions.`);
   await viewport(1280,800);await sleep(300);await screenshot('poker-desktop-1280.png');report.pokerShortDesktop=await geometry('.poker-panel');assertFits(report.pokerShortDesktop);report.pokerShortTable=await tableGeometry('.poker-panel');
@@ -410,7 +410,7 @@ try {
   await viewport(1440,1000); await click('game-blackjack-table'); report.selections.push('blackjack-table'); await waitFor(`document.querySelector('.blackjack-panel')`);
   let blackjack=await serviceState('blackjack');if(blackjack){await button('방 나가기','.blackjack-panel');await waitFor(`document.querySelector('.blackjack-intro')`);}
   await screenshot('blackjack-table-lobby.png');
-  await button('AI와 혼자 플레이','.blackjack-panel'); await waitFor(`document.querySelector('.blackjack-ring')`);
+  await button('AI와 혼자 플레이','.blackjack-panel'); await waitFor(`document.querySelector('.cardroom-ring')`);
   if(await evaluate(`!![...document.querySelectorAll('.blackjack-actions button')].find(b=>b.textContent==='게임 시작'&&!b.disabled)`))await button('게임 시작','.blackjack-panel');
   await waitFor(`document.querySelector('#blackjack-bet')`);
   const beforeBet=await serviceState('blackjack'); assert.equal(beforeBet.chipBalance,balance,'table blackjack sees the wallet left by poker'); await button('베팅','.blackjack-panel'); await waitFor(`document.querySelector('.blackjack-actions').textContent.includes('스탠드')||document.querySelector('.blackjack-table-heading').textContent.includes('판 종료')`,45000);

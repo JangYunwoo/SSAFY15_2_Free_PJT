@@ -13,7 +13,7 @@ import { ringSeats, leaveCardroom } from './cardroom/motion.js';
 import '../styles/casino-obsidian.css';
 import '../styles/cardroom.css';
 import '../styles/cardroom-premium.css';
-import '../styles/blackjack-ring.css';
+import '../styles/cardroom-ring.css';
 
 const STATUS = { WAITING: 'blackjackStatusWaiting', PLAYING: 'blackjackStatusPlaying', STAND: 'blackjackStand', BUST: 'blackjackStatusBust', BLACKJACK: 'blackjackStatusBlackjack', FORFEIT: 'blackjackStatusForfeit', NEXT: 'blackjackStatusNext' };
 
@@ -161,22 +161,22 @@ export default function BlackjackPanel({ engine, onBackToGames }) {
             <strong>{blackjackRoundMessage(room)}</strong>
             {(room.phase === 'BETTING' || room.phase === 'PLAYING') && <span>{room.phase === 'BETTING' ? t('blackjackBetDeadline') : mine ? t('blackjackChoosing', { name: mine.nickname }) : t('blackjackDealerTurn')} · {t('casinoSeconds', { count: remaining })}</span>}
           </div>
-        <div className="blackjack-ring" data-seats={room.members.length}>
-          <div className="blackjack-ring-felt" aria-hidden="true" />
-          <div className="blackjack-ring-dealer">
-            <div className="blackjack-ring-label"><small>{t('blackjackDealer')}</small><b>{room.dealerTotal ?? '—'}</b></div>
-            <CardroomHand className="blackjack-ring-hand" cards={room.dealerCards} count={room.dealerCardCount} roundId={roundId} label={t('blackjackDealerCards')} />
-            <span className="blackjack-ring-mark" aria-hidden="true">BLACKJACK <span>♠</span> PAYS 3 TO 2</span>
+        <div className="cardroom-ring" data-seats={room.members.length}>
+          <div className="cardroom-ring-felt" aria-hidden="true" />
+          <div className="cardroom-ring-center">
+            <div className="cardroom-ring-label"><small>{t('blackjackDealer')}</small><b>{room.dealerTotal ?? '—'}</b></div>
+            <CardroomHand className="cardroom-ring-hand" cards={room.dealerCards} count={room.dealerCardCount} roundId={roundId} label={t('blackjackDealerCards')} />
+            <span className="cardroom-ring-mark" aria-hidden="true">BLACKJACK <span>♠</span> PAYS 3 TO 2</span>
           </div>
           {ringSeats(room.members, room.me, 'playerId').map(({ player: seat, index, x, y }) => {
             const result = room.phase === 'COMPLETE' ? blackjackSeatResult(seat, unit) : null;
             const isMe = seat.playerId === room.me;
             return <div data-ring-seat={index} style={{ '--x': x, '--y': y, '--chip-x': `${-x * 110}px`, '--chip-y': `${-y * 90}px` }}
-              className={`blackjack-ring-seat${seat.playerId === room.turnPlayerId ? ' acting' : ''}${isMe ? ' is-me' : ''}${result ? ` result-${result.kind}` : ''}`} key={seat.playerId}>
-              <div className="blackjack-ring-label"><strong>{seat.nickname}{isMe ? t('casinoMeSuffix') : ''}</strong>{seat.host && <em>{t('casinoHost')}</em>}{seat.bot && <em>AI</em>}<b>{seat.total ?? '—'}</b></div>
-              {seat.cardCount > 0 ? <CardroomHand className="blackjack-ring-hand" cards={seat.cards} count={seat.cardCount} roundId={roundId} label={isMe ? t('casinoMyCards') : t('casinoPlayerCards', { name: seat.nickname })} />
-                : <div className="blackjack-ring-empty"><small>{seat.playing ? t('blackjackWaitingCards') : t('blackjackJoinsNext')}</small></div>}
-              <div className="blackjack-seat-result">{result ? <strong className={result.kind}>{result.kind === 'won' ? '♛ ' : ''}{result.label}</strong>
+              className={`cardroom-ring-seat${seat.playerId === room.turnPlayerId ? ' acting' : ''}${isMe ? ' is-me' : ''}${result ? ` result-${result.kind}` : ''}`} key={seat.playerId}>
+              <div className="cardroom-ring-label"><strong>{seat.nickname}{isMe ? t('casinoMeSuffix') : ''}</strong>{seat.host && <em>{t('casinoHost')}</em>}{seat.bot && <em>AI</em>}<b>{seat.total ?? '—'}</b></div>
+              {seat.cardCount > 0 ? <CardroomHand className="cardroom-ring-hand" cards={seat.cards} count={seat.cardCount} roundId={roundId} label={isMe ? t('casinoMyCards') : t('casinoPlayerCards', { name: seat.nickname })} />
+                : <div className="cardroom-ring-empty"><small>{seat.playing ? t('blackjackWaitingCards') : t('blackjackJoinsNext')}</small></div>}
+              <div className="blackjack-seat-result cardroom-ring-status">{result ? <strong className={result.kind}>{result.kind === 'won' ? '♛ ' : ''}{result.label}</strong>
                 : <strong>{room.phase === 'BETTING' && seat.playing ? (seat.wager != null ? t('casinoBetDone') : t('blackjackStatusWaiting')) : STATUS[seat.status] ? t(STATUS[seat.status]) : seat.status}</strong>}
                 {seat.wager != null && <small className="blackjack-seat-bet">● {Number(seat.wager).toLocaleString()}{unit}</small>}</div>
               <ChipTransfer amount={seat.wager} roundId={roundId} unit={unit} />
