@@ -24,6 +24,10 @@ const SCREENS = [
   'vehicleCustomization/DrivingLook.jsx',
   'vehicleCustomization/PresetBar.jsx',
   'vehicleCustomization/PreviewCanvas.jsx',
+  'vehicleCustomization/VehicleCustomizationPanel.jsx',
+  'vehicleCustomization/PhotoAnalysis.jsx',
+  'vehicleCustomization/DesignMarket.jsx',
+  'vehicleCustomization/WheelPanel.jsx',
 ];
 const codeLines = (source) => source.split(/\r?\n/)
   .map((line) => line.replace(/\/\*.*?\*\//g, '').replace(/(^|\s)\/\/.*$/, ''))
