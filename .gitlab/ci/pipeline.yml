@@ -368,7 +368,8 @@ checks:
     - if [ -f scripts/test-ci-workflow-rules.sh ]; then bash scripts/test-ci-workflow-rules.sh; fi
     - |
       if [ -f scripts/fps-master-guard.mjs ]; then
-        node --test scripts/test-fps-master-guard.mjs && node scripts/fps-master-guard.mjs
+        node --test scripts/test-fps-master-guard.mjs || exit 1
+          node scripts/fps-master-guard.mjs || exit 1
       elif [ "${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-}" = master ] && git cat-file -e HEAD:backend/src/main/java/com/ssafy/seoulisland/survival/BattleFpsBridge.java 2>/dev/null; then
         echo 'FPS master safety gate is missing from this branch.' >&2
         exit 1

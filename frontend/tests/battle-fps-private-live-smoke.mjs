@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {mkdirSync,writeFileSync,readFileSync,existsSync} from 'node:fs';
 const base=process.env.BATTLE_LIVE_URL,createAccounts=process.env.BATTLE_CREATE_QA_ACCOUNTS==='1',credentialFile=process.env.BATTLE_QA_CREDENTIAL_FILE;
 if(!base?.startsWith('https://'))throw Error('BATTLE_LIVE_URL must be HTTPS');
-if(createAccounts && (new URL(base).origin!=='https://161.33.196.255'||new URL(base).pathname!=='/'||!credentialFile))throw Error('QA signup requires the exact Oracle develop origin and a persistent BATTLE_QA_CREDENTIAL_FILE');
+if(createAccounts && (!['https://161.33.196.255','https://161.33.196.255/'].includes(base)||!credentialFile))throw Error('QA signup requires the exact Oracle develop origin and a persistent BATTLE_QA_CREDENTIAL_FILE');
 let credentials;
 if(createAccounts){
  if(existsSync(credentialFile))credentials=JSON.parse(readFileSync(credentialFile,'utf8'));
@@ -45,5 +45,9 @@ try{
  result.initialEquipment=true;assert.deepEqual(errors,[]);await a.screenshot({path:output+'/private-match.png'});console.log('PASS isolated private room, 2 authenticated players, ready, FPS admission, 5 selected barrier kits and 3 empty gun slots');
 }finally{
  for(const c of contexts){try{if(!roomId){result.cleanup.push('room ID unavailable');continue}const csrf=await c.request.get(base+'/api/v1/auth/csrf');const t=await csrf.json();const leave=await c.request.post(base+'/api/v1/survival/battle/rooms/'+encodeURIComponent(roomId)+'/leave',{data:{},headers:{[t.headerName]:t.token}});result.cleanup.push(leave.ok()?'left':'HTTP '+leave.status());}catch{result.cleanup.push('failed')}}
- await Promise.all(browsers.map(b=>b.close()));writeFileSync(output+'/summary.json',JSON.stringify(result,null,2));console.log('Room cleanup:',result.cleanup.join(', '));
+ await Promise.all(browsers.map(b=>b.close()));writeFileSync(output+'/summary.json',JSON.stringify(result,null,2));console.log('Room cleanup:',result.cleanup.join(', '));if(roomId&&result.cleanup.some(v=>v!=='left'))process.exitCode=1;
 }
+
+
+
+
