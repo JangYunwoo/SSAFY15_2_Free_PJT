@@ -5,6 +5,7 @@ import { signTexture } from '../textures.js';
 import { sfx } from '../sfx.js';
 import { MiniGame } from './base.js';
 import { CamControl } from './camctl.js';
+import { i18n } from '../../i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const SHELF_Y = 1.0;                 // 선반 윗면
@@ -21,11 +22,11 @@ const TILT_ON = 0.44;                // 손을 이만큼(라디안, 약 25°) �
 
 // 식물 종류: 필요한 물(초록 칸 lo~hi)이 다 달라요
 const PLANTS = [
-  { k: 'cactus', name: '선인장', lo: 0.14, hi: 0.32, flower: '#ff7aa8' },
-  { k: 'tulip', name: '튤립', lo: 0.36, hi: 0.54, flower: '#e8413a' },
-  { k: 'sunflower', name: '해바라기', lo: 0.42, hi: 0.62, flower: '#ffd23f' },
-  { k: 'hydrangea', name: '수국', lo: 0.64, hi: 0.84, flower: '#7f9cff' },
-  { k: 'lotus', name: '연꽃', lo: 0.7, hi: 0.9, flower: '#ffc4dc' },
+  { k: 'cactus', nameKey: 'miniGardenPlantCactus', lo: 0.14, hi: 0.32, flower: '#ff7aa8' },
+  { k: 'tulip', nameKey: 'miniGardenPlantTulip', lo: 0.36, hi: 0.54, flower: '#e8413a' },
+  { k: 'sunflower', nameKey: 'miniGardenPlantSunflower', lo: 0.42, hi: 0.62, flower: '#ffd23f' },
+  { k: 'hydrangea', nameKey: 'miniGardenPlantHydrangea', lo: 0.64, hi: 0.84, flower: '#7f9cff' },
+  { k: 'lotus', nameKey: 'miniGardenPlantLotus', lo: 0.7, hi: 0.9, flower: '#ffc4dc' },
 ];
 const pick = (a) => a[(Math.random() * a.length) | 0];
 
@@ -66,7 +67,7 @@ export class GardenGame extends MiniGame {
   };
 
   build() {
-    this.camCtl = new CamControl(this, { hint: '✋ 손을 좌우로 움직여 물뿌리개 옮기기 → 손을 옆으로 기울이면 물이 나와요 (초록 칸까지만!)' });
+    this.camCtl = new CamControl(this, { hint: i18n.t('miniGardenCamHint') });
     const s = this.scene;
     this.lights({ pos: [-4, 12, 9], size: 9 });
     // 온실 바닥 + 유리벽 (흰 창틀)
@@ -126,7 +127,7 @@ export class GardenGame extends MiniGame {
     p.level = level; p.state = 'grow'; p.waitT = 0; p.t = 0;
     p.band.scale.y = (p.kind.hi - p.kind.lo) * GH; p.band.position.y = SOIL_Y + ((p.kind.lo + p.kind.hi) / 2) * GH;
     p.label.material.map?.dispose();
-    p.label.material.map = signTexture(p.kind.name, { w: 78, h: 18, size: 14, bg: '#fff8e6' }); p.label.material.needsUpdate = true;
+    p.label.material.map = signTexture(i18n.t(p.kind.nameKey), { w: 78, h: 18, size: 14, bg: '#fff8e6' }); p.label.material.needsUpdate = true;
     this.drawGauge(p);
   }
   drawGauge(p) {
@@ -197,7 +198,7 @@ export class GardenGame extends MiniGame {
       const tilt = hs.reduce((a, h) => Math.max(a, this.handTilt(h)), 0);
       if (tilt > TILT_ON) { const k = THREE.MathUtils.clamp((tilt - TILT_ON) / 0.6, 0, 1); pourRate = POUR * (0.6 + 0.8 * k); wantTilt = 0.5 + 0.5 * k; }
       else if (hs.some((h) => h.shape === 'fist')) { pourRate = POUR; wantTilt = 0.7; }
-      cam.label = !hs.length ? '' : pourRate ? '💧 물 주는 중' : '손을 옆으로 기울이면 물이 나와요';
+      cam.label = !hs.length ? '' : pourRate ? i18n.t('miniGardenHandPouring') : i18n.t('miniGardenHandTilt');
     }
     this.tilt += (wantTilt - this.tilt) * Math.min(1, dt * 10);
     this.can.position.set(this.canX, CAN_Y + Math.sin(t * 2) * 0.03, 0.2);
@@ -243,16 +244,22 @@ export class GardenGame extends MiniGame {
     const pts = 10 + Math.min(this.combo, 5) * 2;
     this.score += pts;
     sfx.gold();
-    this.float(new THREE.Vector3(p.x, SOIL_Y + 1.3, 0), `${p.kind.name} 활짝! +${pts}`, 'gold');
+    this.float(new THREE.Vector3(p.x, SOIL_Y + 1.3, 0), i18n.t('miniGardenBloom', { name: i18n.t(p.kind.nameKey), pts }), 'gold');
   }
   wilt(p) {
     p.state = 'wilt'; p.t = 0; p.level = Math.min(1, p.level); this.drawGauge(p);
     p.plant.sprout.visible = false; p.plant.wilt.visible = true;
     this.wilts++; this.score = Math.max(0, this.score - 5);
-    this.hurt(new THREE.Vector3(p.x, SOIL_Y + 1.1, 0), `물이 넘쳐 ${p.kind.name}가 시들었어요`);
+    this.hurt(new THREE.Vector3(p.x, SOIL_Y + 1.1, 0), i18n.t('miniGardenWilt', { name: i18n.t(p.kind.nameKey) }));
   }
 
-  resultTitle() { return this.blooms >= 12 ? '초록 손가락!' : this.blooms >= 6 ? '꽃 피우기 성공!' : '식물원 물 주기 끝!'; }
-  extraText() { return `꽃 ${this.blooms || 0}송이 · 콤보 ${this.combo || 0}`; }
-  resultRows() { return [['꽃 피운 화분', `${this.blooms}개`], ['시든 화분', `${this.wilts}개`], ['최고 연속', `${this.maxCombo}번`]]; }
+  resultTitle() { return this.blooms >= 12 ? i18n.t('miniGardenResultGreen') : this.blooms >= 6 ? i18n.t('miniGardenResultBloom') : i18n.t('miniGardenResultDone'); }
+  extraText() { return i18n.t('miniGardenExtra', { blooms: this.blooms || 0, combo: this.combo || 0 }); }
+  resultRows() {
+    return [
+      [i18n.t('miniGardenRowBloomed'), i18n.t('miniGardenRowPots', { count: this.blooms })],
+      [i18n.t('miniGardenRowWilted'), i18n.t('miniGardenRowPots', { count: this.wilts })],
+      [i18n.t('miniGardenRowBestCombo'), i18n.t('miniGardenRowTimes', { count: this.maxCombo })],
+    ];
+  }
 }
