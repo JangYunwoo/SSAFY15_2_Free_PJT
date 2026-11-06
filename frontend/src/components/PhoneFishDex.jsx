@@ -3,6 +3,7 @@ import { useUi } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { fishingApi } from '../api/fishingApi.js';
 import { FISH_VIEWS, fishSilhouetteSvg, fishSvg } from '../fishdex/fishArt.js';
+import { fishPhotoUrl } from '../fishdex/fishPhoto.js';
 
 export { Fish3D } from './Fish3D.jsx'; // 관리자 낚시 화면이 여기서 가져다 쓴다 (도감은 쓰지 않음)
 import {
@@ -55,6 +56,14 @@ export function FishPicture({ species, size = 'card', view = 'side' }) {
   const label = !species.obtained ? t('fishDexSilhouette')
     : t(view === 'front' ? 'fishDexPictureFront' : 'fishDexPictureSide', { name: localizeItemName(species.name || t('fishDexFish'), species.code, language) });
   const html = language === 'en' ? art.replace(/aria-label="[^"]*"/, `aria-label="${String(label).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)}"`) : art;
+  // 낚은 물고기 옆모습은 손으로 칠한 그림 (fishPhoto.js). 못 불러오면 코드 그림으로
+  const [photoFailed, setPhotoFailed] = useState(false);
+  const photo = species.obtained && view === 'side' && !photoFailed ? fishPhotoUrl(species.code) : null;
+  if (photo) {
+    return <span className={`fishdex-pic ${size} ${view} photo`}>
+      <img src={photo} alt={label} loading="lazy" decoding="async" draggable="false" onError={() => setPhotoFailed(true)} />
+    </span>;
+  }
   return <span className={`fishdex-pic ${size} ${view}${species.obtained ? '' : ' unknown'}`} dangerouslySetInnerHTML={{ __html: html }} />;
 }
 

@@ -111,3 +111,27 @@ test('the catch message shows grade and a new collection entry', () => {
   assert.equal(catchText({ name: '참돔', lengthCm: 40, grade: 'S', salePrice: 70, collection: { newSpecies: true } }, 3),
     '[S] 참돔 40cm 낚았다! · 지금까지 3마리 · 판매가 70냥 · 📖 도감 새 등록!');
 });
+
+// Value: protects=도감 어종마다 손으로 칠한 그림이 있고, 낚은 물고기 옆모습만 그 그림을 쓰며 못 낚은 물고기는 그림 주소(어종 code)를 드러내지 않음; fails_when=카탈로그에 어종을 더하고 frontend/public/fish/<code>.webp 를 안 넣음 · 실루엣이 그림 주소를 보여 줌 · 앞모습이 그림으로 바뀜; why_new=도감 그림 83종; seam=fishPhotoUrl · FishPicture; no_claim=그림이 보기 좋음
+test('every catalog species has a painted picture used only for caught fish side views', async () => {
+  const { existsSync } = await import('node:fs');
+  const { fishPhotoUrl } = await import('../src/fishdex/fishPhoto.js');
+  for (const s of catalog.species) {
+    assert.ok(existsSync(new URL(`../public/fish/${s.code}.webp`, import.meta.url)), `${s.code} has a picture`);
+  }
+  assert.equal(fishPhotoUrl('SEA_BREAM'), '/fish/SEA_BREAM.webp');
+  assert.equal(fishPhotoUrl('../x'), null);
+  assert.equal(fishPhotoUrl(undefined), null);
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
+  try {
+    (await vite.ssrLoadModule('/src/i18n.js')).i18n.set('ko');
+    const mod = await vite.ssrLoadModule('/src/components/PhoneFishDex.jsx');
+    const fish = { code: 'SEA_BREAM', shape: 'deep', name: '참돔', color: '#d67768' };
+    const side = renderToStaticMarkup(React.createElement(mod.FishPicture, { species: { ...fish, obtained: true } }));
+    assert.match(side, /<img src="\/fish\/SEA_BREAM\.webp" alt="참돔 옆모습 그림"/);
+    const front = renderToStaticMarkup(React.createElement(mod.FishPicture, { species: { ...fish, obtained: true }, view: 'front' }));
+    assert.doesNotMatch(front, /<img/);
+    const unknown = renderToStaticMarkup(React.createElement(mod.FishPicture, { species: { ...fish, obtained: false } }));
+    assert.doesNotMatch(unknown, /SEA_BREAM|<img/);
+  } finally { await vite.close(); }
+});

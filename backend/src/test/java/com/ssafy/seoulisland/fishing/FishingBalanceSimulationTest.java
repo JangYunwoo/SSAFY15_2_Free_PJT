@@ -106,7 +106,7 @@ class FishingBalanceSimulationTest {
     @Test
     void catalog_has_50_species_with_existing_codes_and_valid_tables() {
         assertThat(rules.validate()).isEmpty();
-        assertThat(rules.species()).hasSize(51);
+        assertThat(rules.species()).hasSize(83);
         assertThat(rules.species()).extracting(FishingRules.Species::code)
                 .contains("MINNOW", "ANCHOVY", "JACK_MACKEREL", "MACKEREL", "ROCKFISH", "SEA_BREAM");
         // 비싼 순 = 순위 순, 등급끼리도 순서대로
