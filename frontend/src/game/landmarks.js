@@ -173,7 +173,8 @@ export function buildLandmarks(world, map) {
   // 지도 표시용 · a: 장소 라벨 자리 (랜드마크 가운데 꼭대기, 크기) · MAP_PIN_EMPHASIS: 지도 이름표를 짧게 · 먼저 (구 이름에 가리지 않게)
   world.landmarkPins = [...places].map(([id, p]) => {
     const m = L[id];
-    return { id, ...p, ...MAP_PIN_EMPHASIS[id], a: { x: m.x, z: m.z, y: Number.isFinite(tops[id]) ? tops[id] : 2, hw: m.hw, hd: m.hd } };
+    // major: 큰 랜드마크 (작은 미니맵에도 점으로 · 집 · 매물 · 다리 · 가게 핀은 확대했을 때만)
+    return { id, ...p, major: true, ...MAP_PIN_EMPHASIS[id], a: { x: m.x, z: m.z, y: Number.isFinite(tops[id]) ? tops[id] : 2, hw: m.hw, hd: m.hd } };
   });
   world.guLabels = GU.map((g) => ({ name: g.name, x: g.c[0], z: g.c[1] }));
 }

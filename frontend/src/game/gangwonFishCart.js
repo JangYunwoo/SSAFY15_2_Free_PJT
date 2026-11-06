@@ -182,5 +182,6 @@ export function buildGangwonFishCart(world, lights = { bulbs: [], flames: [] }) 
   const [sx, sz] = Z.at(0, BED.hw + 0.95);
   const spot = { kind: 'fish-buyer', x: sx, z: sz, r: 1.5, label: '🐟 생선 판매 카트에 생선 팔기', name: '생선 판매 카트', title: '🐟 카지노섬 생선 판매 카트' };
   world.interactables.push(spot);
+  world.landmarkPins?.push({ id: 'gangwon-fish-cart', name: '생선 판매 카트', x: sx, z: sz, a: { x, z, y: 2.4, hw: 1.2, hd: 1.2 } }); // 지도 · 검색 핀
   return spot;
 }
