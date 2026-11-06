@@ -70,6 +70,7 @@ export class Chat {
     else if (m.t === 'chat' && m.id && m.id !== this.me) {
       const speaker = this.people.get(m.id);
       if (speaker) this.rememberConversation(speaker, `상대: ${String(m.text || '').slice(0, 100)}`);
+      if (speaker) this.onHeard?.(speaker, String(m.text || ''));
       const isAgent = this.agentNames.has(speaker);
       if (!isAgent) this.dialogues?.interrupt();
       if (!isAgent || !this.dialogues?.active) this.maybeReply(m);
