@@ -4081,6 +4081,12 @@ export class Avatar {
         lean = 0.1; head(0.45, 0, Math.sin(a * 0.8) * 0.06);
         mix(J.legR, 'x', -0.12 - 0.12 * Math.max(0, Math.sin(a * 5))); if (J.kneeR) mix(J.kneeR, 'x', 0.5); break;
       }
+      case 'sobad': { // she's so bad (채팅 춤): 오른손은 주먹 쥐듯 가슴 앞 · 왼팔 · 다리는 그대로 · 가슴만 "둥 다다당" 펌핑 (1초에 한 마디 · 3번)
+        const bar = a % 1, kick = (h) => { const x = bar - h; return x < 0 ? 0 : x < 0.04 ? x / 0.04 : Math.exp(-(x - 0.04) * 16); };
+        const p = Math.max(kick(0), 0.75 * kick(0.5), 0.75 * kick(0.625), kick(0.75)); // 둥 · 다 · 다 · 당
+        mix(J.armR, 'x', -0.8); mix(J.armR, 'z', 0.15); if (H) { mix(J.elbowR, 'x', -1.9); mix(J.elbowR, 'z', -0.6); }
+        lean = 0.02 + p * 0.16; head(-p * 0.18, 0, 0); lift = p * 0.012; break; // 가슴을 앞으로 툭 · 고개는 앞을 봄
+      }
       case 'think': { // 갸웃: 오른손은 턱에 · 왼손은 배 앞으로 받침 · 고개 기울임
         arms(-0.5, 0.2, -1.1, -0.15); elbows(1.5, -0.5, 2.1, -0.35);
         head(-0.05, -0.15, 0.22 + Math.sin(a * 1.2) * 0.04); break;
