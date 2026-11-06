@@ -242,6 +242,7 @@ export default Object.freeze({
   chatEmote_hooray: '만세',
   chatEmote_sad: '시무룩',
   chatEmote_think: '갸웃',
+  chatEmote_sobad: "She's so bad",
   phoneLoginToUse: '로그인하면 쓸 수 있어요',
   phoneTryLater: '잠시 뒤에 다시 해 주세요',
   phoneFarmSoon: '곧',

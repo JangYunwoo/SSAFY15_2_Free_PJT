@@ -66,7 +66,7 @@ import { farmApi } from '../api/farmApi.js';
 import { onFarmIsland, FARM_SHOP_DOOR, FARM_TOWER_DOOR } from './farmIsland.js';
 import { planIslandRoute, arrivalPier, islandRouteNote, shouldPlanIslandRoute, seaDeparturePier } from './islandRoute.js';
 import { Others } from './others.js';
-import { EMOTES, emoteNow, chatDance } from './emotes.js';
+import { EMOTES, emoteNow } from './emotes.js';
 import { modePlace, RACING_PLACE } from './islandPresence.js';
 import { npcTalkLabel } from './npcTalkLabel.js';
 import { PlaceLabels } from './placeLabels.js';
@@ -715,11 +715,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
       // 다른 주민 차 색만 바뀜 (모델은 그대로). 내 차는 저장 응답으로 이미 바꿨으므로 여기서는 다른 주민만
       vehicleAppearance: (m) => others.appearance(m),
       denied: () => { sharedVehicle = null; }, // 서버가 내 차로 인정하지 않음 → 다른 주민에겐 기본 차로 보임
-      chat: (id, text) => {
-        others.chat(id, text); if (id !== net.me) sfx.talk();
-        const d = chatDance(text); // "she's so bad" → 춤 (나 · 다른 주민 모두 · 채팅을 받은 쪽마다 계산)
-        if (d) { if (id === net.me) myEmote = { id: d, at: performance.now() }; else others.dance(id, d); }
-      },
+      chat: (id, text) => { others.chat(id, text); if (id !== net.me) sfx.talk(); },
       emote: (id, e) => others.emote(id, e),
       fishing: (id, phase) => others.fishing(id, phase),
       // 서버가 정시 추첨을 마치면 섬 모두에게 알림 → 은행 창이 열려 있으면 새로 불러옴

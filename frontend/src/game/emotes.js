@@ -15,19 +15,13 @@ export const EMOTE_LIST = Object.freeze([
   { id: 'hooray', icon: '🎉', label: '만세', secs: 2.2 },
   { id: 'sad', icon: '😢', label: '시무룩', secs: 3.0 },
   { id: 'think', icon: '🤔', label: '갸웃', secs: 3.0 },
+  { id: 'sobad', icon: '😎', bubble: "she's so bad", label: "She's so bad", secs: 4.0 },
 ].map((e) => Object.freeze(e)));
 
-export const EMOTES = Object.freeze(Object.fromEntries(EMOTE_LIST.map((e) => [e.id, e.icon])));
+export const EMOTES = Object.freeze(Object.fromEntries(EMOTE_LIST.map((e) => [e.id, e.bubble ?? e.icon])));
 export const EMOTE_LABEL = Object.freeze(Object.fromEntries(EMOTE_LIST.map((e) => [e.id, e.label])));
-
-// 채팅 춤: 채팅에 이 말을 치면 (대소문자 무관 · 문장 안에 있어도) 말풍선은 그대로 · 몸만 춤춤
-//  서버를 거치지 않음 — 채팅을 받은 사람마다 같은 말을 보고 그 주민을 춤추게 함 (그래서 Island.EMOTES 에 넣지 않음)
-export const CHAT_DANCES = Object.freeze([
-  Object.freeze({ id: 'sobad', match: /she['’]?s\s+so\s+bad/i, secs: 3.0 }), // 오른손 가슴 앞 · 가슴만 둥다다당 펌핑
-]);
-export const chatDance = (text) => (typeof text === 'string' && CHAT_DANCES.find((d) => d.match.test(text))?.id) || null;
-
-export const emoteSecs = (id) => (EMOTE_LIST.find((e) => e.id === id) ?? CHAT_DANCES.find((d) => d.id === id))?.secs ?? 2.6;
+export const emoteSecs = (id) => EMOTE_LIST.find((e) => e.id === id)?.secs ?? 2.6;
+export const emoteBubbleIsEmoji = (id) => !EMOTE_LIST.find((e) => e.id === id)?.bubble;
 
 // 지금 하고 있는 감정 표현 { id, age(초) } · 끝났으면 null (내 캐릭터 · 다른 주민 같은 계산)
 export function emoteNow(e, nowMs) {

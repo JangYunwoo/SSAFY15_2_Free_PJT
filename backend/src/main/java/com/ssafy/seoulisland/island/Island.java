@@ -66,7 +66,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
 
     static final Set<String> ANIMS = Set.copyOf(IslandWire.ANIMS);
     /** 감정 표현 id (frontend emotes.js EMOTE_LIST 와 같게) */
-    static final Set<String> EMOTES = Set.of("wave", "heart", "laugh", "wow", "clap", "bow", "dance", "hooray", "sad", "think");
+    static final Set<String> EMOTES = Set.of("wave", "heart", "laugh", "wow", "clap", "bow", "dance", "hooray", "sad", "think", "sobad");
     // 가게 안 장소 · 층이 있는 건물은 층까지 (shop:farmtower:3 · shop:residence:SONGPA-APT1-2) — 같은 문자열끼리만 서로 보임 (IslandAoi)
     private static final Pattern PLACE = Pattern.compile("^(world|boat|train|tour|shop:[a-z]{1,16}(:[A-Za-z0-9_-]{1,32})?|mini:[a-zA-Z0-9_-]{1,24})$");
     private static final int CHAT_MAX = 80;
