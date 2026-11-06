@@ -104,6 +104,7 @@ export default function MainStoryCard({ engine, hideMission = false }) {
   const actionable = !paused && !!GUIDE_LABEL[snapshot.currentStep] && !(snapshot.currentStep === 'SETTLE_UPKEEP' && snapshot.stepProgress?.settled);
   const rawLabel = snapshot.currentStep === 'TRY_FISHING' && mainStory.fishCaught ? '노량진으로 길 안내'
     : snapshot.currentStep === 'PLACE_FIRST_FURNITURE' ? (atHome ? '가구 배치하기' : hasFurniture ? '우리 집 가기' : GUIDE_LABEL.PLACE_FIRST_FURNITURE) : GUIDE_LABEL[snapshot.currentStep];
+  const label = storyText(rawLabel, 'ACTION', t('storyGuideAction'));
   // 6장을 끝내면 메인 미션은 끝 (2026-11-05: 그 뒤 콘텐츠 스탬프 채우기 · 사업 · 최종 조건 퀘스트는 없앰)
   const guide = (kind) => { if (passportOpen) setPassportOpen(false); setCollapsed(true); void engine?.guideMainStoryJob?.(kind); };
   const sideSection = !paused && mission.sideMission && <section className={`main-story-side ${mission.sideMission.status.toLowerCase()}${sideExpanded ? ' expanded' : ''}`} aria-label="숨은 메인 미션">
