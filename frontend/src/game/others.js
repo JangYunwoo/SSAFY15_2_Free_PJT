@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import { Avatar } from './character.js';
 import { createAvatarLodProxy } from './avatarLodProxy.js';
 import { makeTaxiBoat } from './watertaxi.js';
-import { fishingGear, WATER_Y } from './worldSeaFishing.js';
+import { fishingGear, showcaseHeading, WATER_Y } from './worldSeaFishing.js';
 import { remoteFishingPose } from './remoteFishingMotion.js';
 import { animateCaughtFish, buildCaughtFish, disposeCaughtFish } from './caughtFishMesh.js';
 import { ACTOR, PERSON } from './seoulMap.js';
@@ -47,6 +47,8 @@ export { EMOTES } from './emotes.js'; // 감정 표현 목록 (ChatBox 버튼 ·
 const BENCH_SEAT_R = 0.3; // 받은 자리(0.02칸 단위)에서 이만큼 안의 벤치 자리에 앉은 것으로 봄
 
 const v3 = new THREE.Vector3();
+const headAt = new THREE.Vector3();
+const CATCH_AHEAD = 0.6; // 낚아 든 물고기: 얼굴 앞 (본인 화면 보여 주기 startShowcase 와 같은 자리)
 const disposeTree = (o) => o.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); });
 export class Others {
   // where(place, x, z): 주민 목록에 보여 줄 "어디에 있는지" 글자
@@ -462,12 +464,20 @@ export class Others {
     r.av.root.updateMatrixWorld(true);
     g.tip.getWorldPosition(v3);
     if (holding) {
-      // 낚아 든 물고기: 줄 끝(입)에 매달려 살랑살랑 (worldSeaFishing.js 와 같은 자리)
-      if (!r.catchMesh) { r.catchMesh = buildCaughtFish(r.catchLook, { lite: true }); this.world.scene.add(r.catchMesh); }
-      g.bobber.position.set(v3.x, v3.y - 0.7, v3.z);
-      g.bobber.visible = false;
-      r.catchMesh.position.set(v3.x, v3.y - 0.55, v3.z);
+      // 낚아 든 물고기: 얼굴 앞에 옆으로 눕혀 들고 있음 (본인 화면 보여 주기와 같은 자리 · 이름표 · 줄에 가리지 않게)
+      if (!r.catchMesh) {
+        r.catchMesh = buildCaughtFish(r.catchLook, { lite: true });
+        const inner = r.catchMesh.userData?.inner;
+        if (inner) { inner.rotation.z = 0; inner.position.y = 0; } // 매달린 자세(머리 위) → 옆으로 누운 자세
+        this.world.scene.add(r.catchMesh);
+      }
+      const dx = Math.sin(s.yaw), dz = Math.cos(s.yaw);
+      J.head.getWorldPosition(headAt);
+      r.catchMesh.position.set(headAt.x + dx * CATCH_AHEAD, headAt.y - 0.05, headAt.z + dz * CATCH_AHEAD);
       animateCaughtFish(r.catchMesh, t);
+      r.catchMesh.rotation.set(0, showcaseHeading(dx, dz), 0);
+      g.bobber.position.set(v3.x, v3.y - 0.7, v3.z);
+      g.bobber.visible = g.line.visible = false;
     } else {
       if (r.catchMesh) this.dropCatch(r);
       if (pose.distance === 0) g.bobber.position.set(v3.x, v3.y - 0.55, v3.z);
