@@ -39,10 +39,11 @@ test('새 NPC는 실제 유저 학습 범위 안에서 고정 랜덤 성향을 �
   assert.deepEqual(cardProblems({ ...good(), stats: undefined }), []);
 });
 
-test('저장소의 카드 3장이 모두 맞다', () => {
+test('저장소의 카드 4장이 모두 맞다', () => {
   const cards = loadCards(CARDS);
-  assert.deepEqual(cards.map((c) => c.nickname).sort(), ['돼산', '와카치카', '와칸다포에버'].sort());
+  assert.deepEqual(cards.map((c) => c.nickname).sort(), ['돼산', '소딴지', '와카치카', '와칸다포에버'].sort());
   assert.equal(cards.find((c) => c.nickname === '와칸다포에버').gender, 'f');
+  assert.equal(cards.find((c) => c.nickname === '소딴지').summary, '호기심 많은 장난꾸러기');
   assert.ok(cards.every((c) => c.commute === undefined), '기본 출퇴근은 고정 시간이 아닌 랜덤');
 });
 
