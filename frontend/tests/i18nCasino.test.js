@@ -18,7 +18,7 @@ const SCREENS = [
 // 카지노 · 미니게임 화면 글자만 만드는 작은 도움 파일
 const HELPERS = [
   '../src/components/casinoSafety.js', '../src/components/casinoExchangeQuantity.js', '../src/game/blackjackView.js',
-  '../src/game/blackjackSoloRoom.js', '../src/game/pokerSeatView.js', '../src/game/casinoTutorial.js', '../src/game/coopTutorial.js',
+  '../src/game/blackjackSoloRoom.js', '../src/game/pokerSeatView.js', '../src/game/pokerRankExamples.js', '../src/game/casinoTutorial.js', '../src/game/coopTutorial.js',
 ];
 const codeLines = (source) => source.split(/\r?\n/).map((line) => line.replace(/\/\*.*?\*\//g, '').replace(/(^|\s)\/\/.*$/, '')).filter((line) => !/^\s*(\*|\/\*\*|\{\/\*)/.test(line));
 
