@@ -145,6 +145,8 @@ export class Others {
   // 주민 차 외형만 바뀜 { residentId, vehicleAssetId, app }. 그 주민이 지금 그 차를 탈 때 · 더 새 리비전일 때만 (RemoteCar.setAppearance)
   appearance(m) { return this.list.get(m?.residentId)?.car.setAppearance(m.vehicleAssetId, m.app) ?? false; }
   chat(id, text) { this.bubble(id, text, BUBBLE_SECS, false); }
+  // 채팅 춤 (emotes.js CHAT_DANCES): 말풍선은 chat 이 띄우고 여기선 몸 동작만
+  dance(id, d) { const r = this.list.get(id); if (r && d) r.emote = { id: d, at: performance.now() }; }
   emote(id, e) {
     this.bubble(id, EMOTES[e] || '❗', emoteSecs(e), true);
     const r = this.list.get(id);
