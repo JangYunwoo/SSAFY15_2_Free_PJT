@@ -84,11 +84,27 @@ export function clubsOf(cards = []) {
     .map(([hobby, names]) => ({ hobby, members: names.sort(), hour: 10 + (hash(hobby) % 13) }));
 }
 
+/** 서버 관계 종류(friend · team · regular · rival) → 반응에 쓰는 한 단계 */
+export function stageOf(kinds = []) {
+  for (const k of ['friend', 'team', 'regular', 'rival']) if (kinds.includes(k)) return k;
+  return kinds.length ? 'acquaintance' : 'stranger';
+}
+
 export class Relations {
   constructor({ api, log = () => {} }) {
     Object.assign(this, { api, log });
     this.queue = [];
   }
+
+  /** 14단계: 서버 관계 목록을 읽어 이름 → 관계 단계로 둔다 (감정표현 반응 가중치) */
+  async refresh() {
+    const r = await this.api('GET', '/api/v1/agent/relations').catch(() => null);
+    if (!r?.ok) return false;
+    this.stages = new Map((r.json?.relations ?? []).filter((x) => x.nickname).map((x) => [x.nickname, stageOf(x.kinds ?? [])]));
+    return true;
+  }
+
+  stageOf(name) { return this.stages?.get(name) ?? 'stranger'; }
 
   report(otherName, kind, outcome = null) {
     if (!otherName) return;

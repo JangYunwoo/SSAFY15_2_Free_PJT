@@ -103,3 +103,12 @@ test('대부분 명소 앞으로 가고, 도착하면 건물 쪽을 봄', () => 
   assert.ok(spotTrips / trips >= 0.6, `명소로 간 비율 ${spotTrips}/${trips}`);
   assert.ok(faced >= 10);
 });
+
+test('14단계: 서 있을 때 아무 이유 없이 고개를 돌리지 않는다', () => {
+  const w = new Wanderer(grid, { spot: { x: 6, z: 4 } }, { rng: Math.random });
+  w.autopilot = false;
+  w.rest = Infinity;
+  const yaw = w.yaw;
+  for (let k = 0; k < 600; k++) w.step(0.1);
+  assert.equal(w.yaw, yaw);
+});

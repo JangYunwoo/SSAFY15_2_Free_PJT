@@ -89,13 +89,23 @@ public class AgentBoard {
         return out;
     }
 
+    /** 14단계: 서 있는 이유 (하트비트 waiting) — 목적 없이 멈춘 것과 기다리는 것을 구분해 보여 준다 */
+    static final Map<String, String> WAITING = Map.of("npc", "NPC 기다림", "friend", "친구 기다림", "game_entry", "게임 입장 대기",
+            "spot", "빈자리 기다림", "sightseeing", "구경하는 중", "plan", "약속 시간 기다림");
+
+    static String waitingLabel(String waiting) {
+        if (waiting == null || "null".equals(waiting)) return null;
+        return WAITING.getOrDefault(waiting.replaceAll(":.*", ""), "기다림");
+    }
+
     Map<String, Object> row(UUID id, String nickname, Instant now) {
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("playerId", id);
         r.put("nickname", nickname);
-        Map<String, Object> beat = db.sql("SELECT at, activity, state, place FROM agent_heartbeats WHERE player_id=? ORDER BY at DESC LIMIT 1")
+        Map<String, Object> beat = db.sql("SELECT at, activity, state, place, waiting FROM agent_heartbeats WHERE player_id=? ORDER BY at DESC LIMIT 1")
                 .param(id).query((rs, i) -> Map.<String, Object>of("at", rs.getTimestamp(1).toInstant(), "activity", rs.getString(2),
-                        "state", rs.getString(3), "place", String.valueOf(rs.getString(4)))).optional().orElse(null);
+                        "state", rs.getString(3), "place", String.valueOf(rs.getString(4)), "waiting", String.valueOf(rs.getString(5))))
+                .optional().orElse(null);
         Map<String, Object> control = db.sql("SELECT forced_activity, settings::text FROM agent_runtime_controls WHERE player_id=?").param(id)
                 .query((rs, i) -> {
                     Map<String, Object> m = new LinkedHashMap<>();
@@ -108,6 +118,7 @@ public class AgentBoard {
         r.put("status", disabled ? "꺼짐" : online ? ("away".equals(beat.get("state")) ? "자리 비움" : "접속 중") : "접속 안 함");
         r.put("place", beat == null ? "-" : beat.get("place"));
         r.put("doing", beat == null ? "-" : label((String) beat.get("activity")));
+        r.put("waiting", beat == null ? null : waitingLabel((String) beat.get("waiting")));
         r.put("lastSeenAt", beat == null ? null : beat.get("at"));
         Map<String, Object> g = safe(() -> goals.adminGoals(id));
         @SuppressWarnings("unchecked")

@@ -2124,7 +2124,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         send(r, msg);
     }
 
-    /** 감정 표현: { t:emote, e: EMOTES 중 하나 } */
+    static final Set<String> EMOTE_CAUSES = Set.of("spontaneous", "activity", "reaction");
+
+    /** 감정 표현: { t:emote, e: EMOTES 중 하나, cause?: spontaneous|activity|reaction } — cause 를 함께 알려 반응의 반응(연쇄)을 막는다 */
     private void emote(Resident r, JsonNode m) {
         long now = System.currentTimeMillis();
         String e = text(m, "e");
@@ -2132,7 +2134,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             return;
         }
         r.lastEmote = now;
-        broadcast(Map.of("t", "emote", "id", r.id, "e", e), null);
+        String cause = text(m, "cause");
+        broadcast(Map.of("t", "emote", "id", r.id, "e", e, "cause", cause != null && EMOTE_CAUSES.contains(cause) ? cause : "spontaneous"), null);
     }
 
     /** 바다 낚시 단계 변화: 자세(move)의 fish 상태와 함께 다른 화면의 던지기·릴 모션을 맞춘다. */

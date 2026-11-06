@@ -323,8 +323,7 @@ export class Wanderer {
 
   restStep(dt) {
     this.rest -= dt;
-    this.lookIn -= dt;
-    if (this.lookIn <= 0 && !this.anim) { this.yaw += this.rand(-1.2, 1.2); this.lookIn = this.rand(4, 15); } // 서서 가끔 둘러보기
+    // 14단계: 서서 아무 이유 없이 고개를 휙휙 돌리지 않는다. 구경은 도착할 때 볼거리를 향해 서서 머무는 것으로만
     if (this.rest <= 0 && this.autopilot) {
       if (!this.startWalk()) this.rest = this.rand(5, 15);
     }

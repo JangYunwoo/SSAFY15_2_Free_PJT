@@ -22,6 +22,7 @@ import { fishingSkill } from './skills/fishing.mjs';
 import { questSkill } from './skills/quest.mjs';
 import { Agenda, PRIORITY, ResourceLocks, TIMEOUT_MS } from './scheduler.mjs';
 import { Interest } from './interest.mjs';
+import { randomUUID } from 'node:crypto';
 
 const MIN_CAST_GAP_MS = 3200;  // 서버: 던지기 사이 3초 (FISH_CAST_COOLDOWN)
 const MIN_REEL_MS = 3000;      // 서버: 입질 뒤 3초가 지나야 낚기 인정
@@ -47,6 +48,10 @@ export class Life {
     this.habits = lifeHabits(card);
     this.state = 'free';   // free · toFish · fishing · toMarket · market · farming · minigame
     this.phase = 'off';    // 낚시 단계 (다른 화면에 보낼 것)
+    this.waiting = null;   // 14단계: 서 있는 이유 (npc · friend · game_entry · spot · sightseeing · plan) → 하트비트
+    this.occupants = () => []; // 주변 사람 · 에이전트 자리 [{x,z}] (runner 가 섬 소식으로 채움)
+    this.heldSpot = null;  // 지금 예약해 둔 활동 자리 id
+    this.plans = null;     // 14단계 서버 약속 (plans.mjs SocialPlans) — 없으면 예전처럼 실행기 안에서만 모인다
     this.fish = 0;         // 들고 있는 물고기 수
     this.sellAt = this.randInt(...this.habits.sellAt);
     this.stopped = false;
@@ -397,22 +402,42 @@ export class Life {
 
   async goTogether(plan) {
     this.state = 'together';
+    let outcome = null;
     try {
-      this.onEvent('meetup', { names: plan.names ?? [] });
+      const names = (plan.names ?? []).filter((n) => n !== this.card.nickname);
+      const spot = this.grid.spots.find((item) => item.id === plan.spot);
+      if (!spot) { outcome = 'FAILED'; return { summary: `${plan.spot} 장소가 사라짐`, count: 0, ok: false, failure: 'INVALID_TARGET' }; }
+      // 14단계: 서버 약속이 있으면 먼저 약속 장소에 가서 친구를 정해진 시간만 기다린다 (안 오면 포기)
+      if (plan.planId && this.plans) {
+        const arrived = await this.travelAndWait(spot, plan.spot, { look: { x: spot.lx, z: spot.lz } });
+        if (!arrived) { outcome = 'FAILED'; return { summary: `${plan.spot} 이동 실패`, count: 0, ok: false, failure: 'TRAVEL_FAILED' }; }
+        const met = await this.plans.meet(plan.planId, { sleep: this.sleep, now: this.now, stopped: () => this.shouldYield(),
+          onWait: (on) => { this.waiting = on ? 'friend' : null; } });
+        if (met === 'NO_SHOW' || met === 'CANCELLED' || met === 'FAILED') {
+          outcome = null; // 서버에 이미 남음
+          return { summary: `${plan.spot} 에서 ${names.join('·') || '친구'} 기다렸지만 안 옴`, count: 0, ok: false, failure: 'NO_SHOW' };
+        }
+        if (met === 'STOPPED') { outcome = 'CANCELLED'; return { summary: `${plan.spot} 약속 중 멈춤`, count: 0, cancelled: 'PREEMPTED' }; }
+      }
+      this.onEvent('meetup', { names });
       if (plan.gameId) {
         const result = await this.minigame.session({
           gameId: plan.gameId,
           travel: (target, why) => this.travelAndWait(target, why),
         });
+        outcome = result?.ok === false ? 'FAILED' : 'DONE';
         return { ...result, summary: `${(plan.names ?? []).join('·')}와 같이 ${result.summary}` };
       }
-      const spot = this.grid.spots.find((item) => item.id === plan.spot);
-      if (!spot) return { summary: `${plan.spot} 장소가 사라짐`, count: 0, ok: false, failure: 'INVALID_TARGET' };
-      const arrived = await this.travelAndWait(spot, plan.spot, { look: { x: spot.lx, z: spot.lz } });
-      if (!arrived) return { summary: `${plan.spot} 이동 실패`, count: 0, ok: false, failure: 'TRAVEL_FAILED' };
-      await this.sleep(this.rand(15, 45) * 1000);
+      if (!plan.planId || !this.plans) {
+        const arrived = await this.travelAndWait(spot, plan.spot, { look: { x: spot.lx, z: spot.lz } });
+        if (!arrived) return { summary: `${plan.spot} 이동 실패`, count: 0, ok: false, failure: 'TRAVEL_FAILED' };
+      }
+      this.waiting = 'sightseeing';
+      try { await this.sleep(this.rand(15, 45) * 1000); } finally { this.waiting = null; }
+      outcome = 'DONE';
       return { summary: `${(plan.names ?? []).join('·')}와 ${plan.spot} 구경`, count: 1 };
     } finally {
+      if (plan.planId && this.plans && outcome) this.plans.status(plan.planId, outcome).catch?.(() => null);
       this.state = 'free';
       this.wander.rest = this.rand(3, 10);
     }
@@ -465,6 +490,30 @@ export class Life {
   }
 
   // ---------- 낚시 ----------
+  /**
+   * 14단계: 서버에 활동 자리를 예약한다 (사람 · 에이전트와 최소 거리 밖, 이미 예약된 자리 제외).
+   * 돌려주는 값: { reserved:true, spotId, x, z, faceX, faceZ } · { reserved:false, reason } (모두 참) · { offline:true } (서버 안 됨 → 예전 방식)
+   */
+  async reserveSpot(activity, { exclude = [], leaseSeconds = 900 } = {}) {
+    const r = await this.api('POST', '/api/v1/agent/spots/reserve', {
+      activity, near: { x: this.wander.x, z: this.wander.z }, avoid: this.occupants().slice(0, 40), correlationId: randomUUID(), leaseSeconds, exclude,
+    }).catch(() => null);
+    if (!r?.ok || typeof r.json?.reserved !== 'boolean') return { offline: true }; // 옛 서버 · 꺼진 서버: 예전 방식
+    if (r.json.reserved) this.heldSpot = r.json.spotId;
+    return r.json;
+  }
+
+  releaseSpot() {
+    const id = this.heldSpot;
+    this.heldSpot = null;
+    if (id) this.api('DELETE', `/api/v1/agent/spots/${encodeURIComponent(id)}`).catch(() => null);
+  }
+
+  /** 도착해 보니 누가 이미 그 자리에 있나 (예약 뒤 사람이 먼저 와 선 경우) */
+  occupied(target, minDistance = 2) {
+    return this.occupants().some((p) => Math.hypot(p.x - target.x, p.z - target.z) < minDistance);
+  }
+
   pickFishSpot() {
     const { x, z } = this.wander;
     const near = [...this.grid.fishSpots].sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).slice(0, 5);

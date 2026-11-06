@@ -132,7 +132,7 @@ export function AgentConsole({ overview, onReload, error, setError, extra }) {
                 <td><b>{a.nickname}</b></td>
                 <td>{a.status}{a.forced ? ' · 지시 중' : ''}</td>
                 <td>{placeLabel(a.place)}</td>
-                <td>{a.doing}</td>
+                <td>{a.doing}{a.waiting ? <small className="muted"> · {a.waiting}</small> : null}</td>
                 <td>{a.longGoal || '-'}</td>
                 <td>{a.nextGoal || '-'}</td>
                 <td className={a.blocked ? 'error' : ''}>{a.blocked || '-'}</td>

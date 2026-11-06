@@ -193,3 +193,48 @@ test('퀘스트 기술: 위치 없는 체크포인트는 다시 하지 않고 IN
   assert.equal(r.ok, false);
   assert.equal(r.failure, 'INVALID_TARGET');
 });
+
+test('낚시 자리 예약 (14단계): 예약한 자리로 · 도착해 사람이 있으면 다른 자리 한 번 · 모두 차면 다른 일 · 서버가 안 되면 예전 방식', async () => {
+  const fs0 = grid.fishSpots[0], fs1 = grid.fishSpots[1];
+  const mk = (replies) => {
+    const calls = [];
+    const api = async (method, path, body) => {
+      calls.push({ method, path, body });
+      if (path === '/api/v1/agent/spots/reserve') return replies.shift() ?? { ok: true, json: { reserved: false, reason: '자리가 모두 찼음' } };
+      if (path === '/api/v1/fishing/casts') return { ok: true, json: { castId: 'c1', biteInMs: 4000 } };
+      if (path.endsWith('/claim')) return { ok: true, json: { salePrice: 80 } };
+      return { ok: true, json: {} };
+    };
+    const l = life(api);
+    l.habits = { ...l.habits, castsPerSession: [1, 1], missChance: 0 };
+    return { l, calls };
+  };
+  const spot = (s, id) => ({ ok: true, json: { reserved: true, spotId: id, x: s.x, z: s.z, faceX: s.x + s.dx * 10, faceZ: s.z + s.dz * 10 } });
+
+  const a = mk([spot(fs0, 'fish_0_0')]);
+  const ra = await a.l.runSkill(fishingSkill);
+  assert.equal(ra.count, 1);
+  assert.ok(Math.hypot(a.l.wander.x - fs0.x, a.l.wander.z - fs0.z) < 2, '예약한 자리에 섬');
+  assert.ok(a.calls.some((c) => c.method === 'DELETE' && c.path.endsWith('/fish_0_0')), '끝나면 자리 반납');
+
+  const b = mk([spot(fs0, 'fish_0_0'), spot(fs1, 'fish_1_0')]);
+  let first = true;
+  b.l.occupants = () => (first ? [{ x: fs0.x, z: fs0.z }] : []);
+  const occupied = b.l.occupied.bind(b.l);
+  b.l.occupied = (t) => { const o = occupied(t); first = false; return o; };
+  const rb = await b.l.runSkill(fishingSkill);
+  assert.equal(rb.count, 1);
+  const second = b.calls.filter((c) => c.path === '/api/v1/agent/spots/reserve')[1];
+  assert.deepEqual(second.body.exclude, ['fish_0_0'], '먼저 잡은 자리는 빼고 다시 예약');
+  assert.ok(b.calls.some((c) => c.method === 'DELETE' && c.path.endsWith('/fish_0_0')), '사람이 있던 자리는 반납');
+
+  const c = mk([{ ok: true, json: { reserved: false, reason: '자리가 모두 찼음' } }]);
+  const rc = await c.l.runSkill(fishingSkill);
+  assert.equal(rc.ok, false);
+  assert.equal(rc.failure, 'NOT_AVAILABLE', '모두 차면 억지로 겹치지 않고 다른 일로');
+  assert.ok(!c.calls.some((x) => x.path === '/api/v1/fishing/casts'));
+
+  const d = mk([{ ok: false, status: 503, json: null }]);
+  const rd = await d.l.runSkill(fishingSkill);
+  assert.equal(rd.count, 1, '서버 예약이 안 되면 예전처럼 가까운 물가에서');
+});

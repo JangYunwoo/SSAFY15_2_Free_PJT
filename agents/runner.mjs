@@ -32,6 +32,7 @@ import { Social } from './social.mjs';
 import { Chat } from './chat.mjs';
 import { Dialogues } from './dialogue.mjs';
 import { Meetups } from './together.mjs';
+import { SocialPlans } from './plans.mjs';
 import { Rides } from './ride.mjs';
 import { Questing } from './quest.mjs';
 import { Goals } from './goals.mjs';
@@ -132,6 +133,7 @@ class Agent {
     // 사회 · 경제 (8단계): 경제 한도 · 관계 기록 · 같은 실행기 에이전트끼리 소식
     this.budget = new Budget({ api: plainApi, log: (m) => log(this.who, m) });
     this.relations = new Relations({ api: plainApi, log: (m) => log(this.who, m) });
+    this.plans = new SocialPlans({ api: plainApi, log: (m) => log(this.who, m) });
     this.news = news;
     this.learner = new Learner({ api: plainApi, log: (m) => log(this.who, m) }); // 9단계: 제한된 경험 학습
     this.farm = new Farm({ card, api, wander: this.wander, log: (m) => log(this.who, m) });
@@ -139,6 +141,8 @@ class Agent {
     this.life = new Life({ wander: this.wander, card, log: (m) => log(this.who, m), api, farm: this.farm, minigame: this.minigame,
       tracker: this.tracker, locks: this.locks, available: () => this.online && !this.routine.atHome() });
     this.life.allows = (activity) => this.budget.allows(activity);
+    this.life.plans = this.plans;
+    this.life.occupants = () => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === 'world').map((o) => ({ x: o.x, z: o.z }));
     this.life.learner = this.learner;
     // 11단계: 카지노 참여 성향 · 다른 유저 화면에 보였다는 기록
     this.life.casino = new Casino({ card, api, log: (m) => log(this.who, m), coins: () => this.farm.coins, budget: this.budget });
@@ -149,6 +153,8 @@ class Agent {
     this.minigame.learner = this.learner;
     this.lifeStarted = false;
     this.social = new Social({ card, agentNames, log: (m) => log(this.who, m),
+      relationOf: (name) => this.relations.stageOf(name),
+      record: (type, payload, participants) => this.events.emit(type, { payload, participants, place: this.wander?.place ?? null }),
       send: (msg) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)); } });
     this.chat = new Chat({ card, agentNames, dialogues, api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m),
       context: () => ({ activity: this.tracker?.current?.activity ?? 'idle', place: this.wander?.place ?? null }),
@@ -174,6 +180,7 @@ class Agent {
     });
     meetups?.register(this.who, {
       card,
+      plans: this.plans,
       available: () => this.online && !this.away && !this.life.busy && this.wander.place === 'world'
         && this.ws?.readyState === WebSocket.OPEN,
       randomSpot: () => grid.spots[Math.floor(Math.random() * grid.spots.length)]?.id,
@@ -225,6 +232,7 @@ class Agent {
       this.events.emit('visibility.shown', { payload: { how: 'look' }, place: this.wander.place, correlationId: key });
     }; // 오늘 벌 목표가 있으면 돈 버는 일을 더 고름
     this.goals.onDone = (actionId, summary) => {
+      this.social.event('goal', { actionId });
       const m = memoryOfGoal(actionId, summary);
       if (m) this.memory.remember(...m);
       const news = { buy_home: '집 샀어', buy_car: '새 차 뽑았어', decorate_home: '집에 가구 들였어', repay_loan: '대출 좀 갚았어' }[actionId];
@@ -239,6 +247,7 @@ class Agent {
       const names = (this.life.task?.args?.plan?.names ?? []).filter((n) => n !== this.who);
       for (const m of memoriesOfAction(activity, result, { names })) this.memory.remember(...m);
       if (ok && activity === 'minigame' && result?.newBest) this.news?.post(this.who, '미니게임 최고 기록 냈어');
+      if (!ok && !result?.cancelled) this.social.event('failed'); // 14단계: 실패 직후에는 춤 · 만세 금지
       this.events.emit(ok ? 'action.done' : 'action.failed', {
         payload: { activity, failure: ok ? null : result?.failure ?? 'FAILED', coins: Number.isFinite(result?.coins) ? result.coins : null },
         place: this.wander.place, result: ok ? 'ok' : 'failed', correlationId: action?.key ?? null,
@@ -503,7 +512,7 @@ class Agent {
       try {
         if (this.csrf && this.online) {
           const body = heartbeatOf({ tracker: this.tracker, life: this.life, wander: this.wander, away: this.away,
-            online: this.online, forced: this.tracker.current?.source === 'admin', coins: this.farm.coins });
+            online: this.online, forced: this.tracker.current?.source === 'admin', coins: this.farm.coins, waiting: this.life.waiting });
           if (this.stall.observe({ state: body.state, progress: body.progress, x: body.x ?? 0, z: body.z ?? 0, waiting: body.waiting })) {
             log(this.who, `멈춤 감지: ${body.state} (${body.activity}) 진행 없음 → 멈춤 풀기`);
             this.life.recoverStall(`${body.state}:${body.activity}`);
@@ -514,6 +523,7 @@ class Agent {
           await this.events.flush();
           await this.memory.flush();
           await this.relations.flush();
+          await this.relations.refresh();
           await this.learner.flush();
           await this.learner.refresh();
           await this.budget.refresh();
@@ -536,6 +546,16 @@ class Agent {
       const what = this.life.restore(saved);
       if (what) log(this.who, `재시작 복원: ${what}`);
     } catch (err) { log(this.who, `복원 실패 (처음부터): ${err.message}`); }
+    // 14단계: 수락해 둔 약속을 다시 줄에 넣는다. 다시 못 가면 말없이 안 오지 않게 LEFT 로 알린다
+    try {
+      for (const p of (await this.plans.mine()) ?? []) {
+        const me = (p.members ?? []).find((m) => m.nickname === this.card.nickname);
+        if (!me || me.response !== 'ACCEPTED' || !['ACCEPTED', 'MEETING', 'ACTIVE'].includes(p.status)) continue;
+        const plan = { spot: p.place, gameId: p.game ?? null, names: (p.members ?? []).filter((m) => m.response === 'ACCEPTED').map((m) => m.nickname), planId: p.id };
+        if (this.life.forceTogether(plan)) log(this.who, `재시작 복원: 약속 ${p.place}`);
+        else await this.plans.respond(p.id, 'LEFT');
+      }
+    } catch (err) { log(this.who, `약속 복원 실패: ${err.message}`); }
   }
 
   async run() {
