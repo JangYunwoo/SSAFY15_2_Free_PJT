@@ -112,7 +112,7 @@ test('newlyDone only reports letters that were open before', () => {
 });
 
 test('wiring: tutorial end starts Mongsil, HUD shows the letter card, phone mail has a go button for letters', () => {
-  const finish = engineSource.slice(engineSource.indexOf('function finishFirstTutorial('), engineSource.indexOf('function reunionPending('));
+  const finish = engineSource.slice(engineSource.indexOf('function finishFirstTutorial('), engineSource.indexOf('// 💌 새 퀘스트 1차: 몽실 사장 인트로'));
   assert.match(finish, /startMongsilIntro\(\)/);
   assert.doesNotMatch(finish, /startMainStoryIntro\(true\)/);
   assert.match(engineSource, /letterQuest\.tick\(Math\.min\(\(nowT - letterTickAt\) \/ 1000, 1\), mode === 'world' && motion\.moving\)/, '실제 경과 시간으로 잼');
@@ -120,7 +120,7 @@ test('wiring: tutorial end starts Mongsil, HUD shows the letter card, phone mail
   assert.match(hudSource, /<QuestBang engine=\{engine\} \/>/);
   assert.doesNotMatch(hudSource, /LetterQuestCard|BankFlyer/);
   assert.match(engineSource, /'FLOWER_GIFT', 'BEST_FRIEND', 'NPC_LETTER'\]\.includes\(m\.mail\.kind\)/, '주민 편지는 오른쪽 위 메일 알림 대신 ❗');
-  assert.doesNotMatch(hudSource, /<MainStoryCard engine=\{engine\}(?! hideMission)/); // 옛 미션 카드는 없음 · 콘텐츠 스탬프 창만 hideMission 으로
+  assert.doesNotMatch(hudSource, /MainStoryCard/); // 옛 미션 카드 · 콘텐츠 스탬프 창은 없음
   assert.match(mailSource, /NPC_LETTER: \{ icon: '💌'/);
   assert.match(mailSource, /NPC_LETTER: \{ label: \(t\) => t\('mailGoLetter'\), run: \(e, m\) => e\.fromPhone\(\(\) => e\.runLetterAction\(m\.data\?\.action\)\) \}/);
 });
@@ -169,7 +169,7 @@ test('first tutorial: no mail popups while it runs', () => {
 
 // 몽실 사장: 내 옆에 서서 말하고, 대화가 끝나야 돌아감 (없는 따라가기 이름이면 바로 집으로 가 버려 대화가 꺼졌음)
 test('Mongsil stands beside the player for the whole intro and leaves only after it', () => {
-  const intro = engineSource.slice(engineSource.indexOf('async function startMongsilIntro('), engineSource.indexOf('// 재회 대화 창 (StoryReunion.jsx)'));
+  const intro = engineSource.slice(engineSource.indexOf('async function startMongsilIntro('), engineSource.indexOf('// ---------- React가 부르는 함수들'));
   assert.match(intro, /walker\.summon\('__main_story_player__'/);
   assert.doesNotMatch(intro, /__quest_intro__/);
   assert.match(engineSource, /id === '__main_story_player__' \? player\?\.position/, '따라갈 이름이 내 캐릭터로 풀림');
@@ -179,13 +179,10 @@ test('Mongsil stands beside the player for the whole intro and leaves only after
   assert.match(intro, /if \(!finished && !dialog\) leave\(\);/);
 });
 
-// 옛 김싸피 메인 스토리(경복궁 한 바퀴 …)는 화면에서 끔: 따라오지 않고, 말을 걸어도 스토리가 진행되지 않음
-test('old Kim-SSAFY main story is retired on screen: no following, no story talk', () => {
-  assert.match(engineSource, /const MAIN_STORY_RETIRED = true;/);
-  assert.match(engineSource, /const personalStoryNpc = \(code\) => !MAIN_STORY_RETIRED && code === 'rangi'/);
-  assert.match(engineSource, /const rangiMember = !MAIN_STORY_RETIRED && it\.llm === 'rangi'/);
-  assert.match(engineSource, /if \(it\.llm === 'rangi' && save\.member && save\.authenticated && !MAIN_STORY_RETIRED\) \{/);
-  assert.match(engineSource, /const active = !MAIN_STORY_RETIRED && snapshot\?\.enabled/, '동행 · 경복궁 안내 꺼짐 (따라오던 김싸피는 집으로)');
+// 옛 김싸피 메인 스토리(경복궁 한 바퀴 …)는 지움: 따라오지 않고, 말을 걸어도 다른 주민처럼 대화만 함
+test('old Kim-SSAFY main story is gone: no following, no story talk', () => {
+  assert.doesNotMatch(engineSource, /MAIN_STORY_RETIRED|personalStoryNpc|updateMainStoryJourney|startMainStoryIntro|mainStory\.presentation/);
+  assert.doesNotMatch(engineSource, /rangi[^\n]*walker\.(summon|keepFollowing)/, '김싸피는 따라오지 않음');
 });
 
 // 첫 편지 물고기(파도) · 야경 완료는 전망대에서 '내려온 뒤'

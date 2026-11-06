@@ -10,7 +10,6 @@ import VehiclePreview from './VehiclePreview.jsx';
 import { cancelJob, createJob, getJob, recoverJob, retryJob, saveJob, uploadImage, JOB_LABEL } from '../api/generationApi.js';
 import { sessionVersion } from '../api/v1.js';
 import { npcOnboarding } from '../game/npcOnboarding.js';
-import { mainStory } from '../game/mainStory.js';
 import { createGarageJob } from '../game/garageJob.js';
 import { myVehicles, saveAppearance, vehicleCreationOptions } from '../api/vehicleApi.js';
 import { firstGarageTab, garageTabs } from '../vehicle/ownership.js';
@@ -79,7 +78,6 @@ const savePick = (pick) => { try { localStorage.setItem(PICK_KEY, JSON.stringify
 
 export default function GaragePanel({ engine }) {
   const garage = useUi((s) => s.garage);
-  const story = useSyncExternalStore((fn) => mainStory.subscribe(fn), mainStory.get);
   const coins = useUi((s) => s.player?.coins ?? 0);
   const member = useUi((s) => !!s.account?.authenticated);
   const [tab, setTab] = useState('draw');
@@ -111,11 +109,6 @@ export default function GaragePanel({ engine }) {
   const note = hint || jobNote;
 
   const open = !!garage;
-  const starterRequired = story?.status === 'ACTIVE' && story.currentChapter === 2 && story.currentStep === 'CREATE_STARTER_VEHICLE';
-
-  useEffect(() => {
-    if (starterRequired && view !== 'both') setPick({ target: 'car', view: 'both' });
-  }, [starterRequired, view]);
 
   const loadMine = useCallback(async () => {
     try { const list = await myVehicles(); setMine(list); return list; } catch { setMine([]); return []; }
@@ -297,7 +290,6 @@ export default function GaragePanel({ engine }) {
       garageJob.markSaved(saved.chargedCoins > 0 ? `${saved.chargedCoins} 냥을 내고 내 차가 됐어요!` : '내 차가 됐어요! V 로 불러서 E 로 타 보세요.');
       engine?.coinsChanged?.(saved.coinBalance);
       void npcOnboarding.refresh();
-      void mainStory.refresh().catch(() => {}); // 1101 #11: 냥을 내고 저장한 차 = 메인 미션 첫 차
       await loadMine();
       await engine?.refreshMyCar?.();
       setTab('mine');
@@ -312,7 +304,7 @@ export default function GaragePanel({ engine }) {
   const drawFit = tab === 'draw' && !drawn && !jobOn;
   const cells = view === 'both' ? ['front', 'side'] : ['front'];
   const tabs = garageTabs();
-  const views = starterRequired ? ['both'] : TARGET_VIEWS[target];
+  const views = TARGET_VIEWS[target];
   const jobBanner = phase !== 'idle' && !jobOn && (
     <p className="garage-note garage-job-banner" role="status">
       {phase === 'ready' || phase === 'saved' ? '🎉 AI 로 만들던 차가 다 만들어졌어요.' : phase === 'error' || phase === 'cancelled' ? '만들던 AI 차를 끝내지 못했어요.' : '⏳ AI 로 만드는 차가 있어요. 창을 닫아도 계속 만들어져요.'}
@@ -342,7 +334,6 @@ export default function GaragePanel({ engine }) {
           <div className="garage-body">
             <DrawnVehicleBuild request={drawn} onBack={backFromDrawn} actions={(model) => (
               <DrawnRideActions model={model} blob={drawn.blob} sideBlob={drawn.sideBlob} member={member} onCoins={(b) => engine?.coinsChanged?.(b)}
-                onSaved={() => mainStory.refresh().catch(() => {})}
                 onRide={(perf, savedId) => { if (engine?.rideDrawnVehicle?.(model, perf, savedId)) setDrawn(null); }} />
             )} />
           </div>
@@ -391,7 +382,6 @@ export default function GaragePanel({ engine }) {
             )}
             {!jobOn && !aiAsk && (
               <div className="garage-draw-side">
-                {starterRequired && <p className="garage-note" role="status">2단계 첫 자동차는 정면과 측면을 모두 그리거나 이미지로 올려야 해요.</p>}
                 {views.length > 1 && (
                   <div className="vc-chips drawn-view" role="radiogroup" aria-label="어느 쪽에서 본 그림인가요">
                     <span className="drawn-view-q">어느 쪽에서 봤나요?</span>

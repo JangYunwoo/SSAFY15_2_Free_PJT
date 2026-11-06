@@ -29,11 +29,10 @@ export default function LanguageSelector({ mode, canvasRef, inHud = false }) {
     const placeBesideClock = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const leftHudItems = document.querySelectorAll('#hud .hud-tl > :not(.main-story-card)');
+        const leftHudItems = document.querySelectorAll('#hud .hud-tl > *');
         const leftHudBottom = [...leftHudItems].reduce((bottom, item) => Math.max(bottom, item.getBoundingClientRect().bottom), 0);
         setGamePosition(chooseLanguageSelectorPosition({
           clock: clock.getBoundingClientRect(),
-          mission: visibleRect('.main-story-card'),
           minimap: visibleRect('.mapWrap'),
           selectorWidth: root.current?.getBoundingClientRect().width,
           viewportWidth: window.innerWidth,
@@ -43,7 +42,7 @@ export default function LanguageSelector({ mode, canvasRef, inHud = false }) {
     };
     const observer = new ResizeObserver(placeBesideClock);
     const observeLayout = () => {
-      [clock, root.current, ...document.querySelectorAll('.main-story-card, .mapWrap, #hud .hud-tl > *')]
+      [clock, root.current, ...document.querySelectorAll('.mapWrap, #hud .hud-tl > *')]
         .filter(Boolean)
         .forEach((item) => {
           if (observed.has(item)) return;

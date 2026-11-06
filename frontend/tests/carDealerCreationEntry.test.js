@@ -6,15 +6,10 @@ const shop = readFileSync(new URL('../src/components/ShopPanel.jsx', import.meta
 const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
 const garage = readFileSync(new URL('../src/components/GaragePanel.jsx', import.meta.url), 'utf8');
 const garageList = readFileSync(new URL('../src/components/GarageVehicleList.jsx', import.meta.url), 'utf8');
-const storyCard = readFileSync(new URL('../src/components/MainStoryCard.jsx', import.meta.url), 'utf8');
-const story = readFileSync(new URL('../src/game/mainStory.js', import.meta.url), 'utf8');
 
 // Value: protects=drawing a car is optional (2번작업 3단계) while the dealership still opens the canvas on talk; fails_when=the story requires drawing again or the dealer door opens the canvas directly; why_new=story steps changed; seam=none; no_claim=live Three.js transition timing
 test('그림 자동차는 선택 콘텐츠이고 자동차 매장에서는 부릉 사장에게 말을 걸면 그림판을 연다', () => {
-  assert.doesNotMatch(storyCard, /CREATE_FIRST_VEHICLE|EQUIP_FIRST_VEHICLE/);
   assert.doesNotMatch(engine, /main_story_create_vehicle|main_story_equip_vehicle/);
-  // 1101 #11: 공짜 차 없음 — 첫 차는 차고 그리기로 만들어 냥을 내고 산다
-  assert.match(story, /RECEIVE_FIRST_VEHICLE: '[^']*공짜 차는 없어[^']*냥을 내고 저장하면 내 차가 돼/);
   assert.doesNotMatch(engine, /door\.shop === 'cardealer'\) openGarage\('draw', 'showroom'\)/);
   assert.match(engine, /interior\.info\.panel === 'cardealer'[\s\S]*openGarage\('draw', 'showroom'\)/);
   assert.match(engine, /const dealer = from === 'dealer' \|\| from === 'showroom'/);

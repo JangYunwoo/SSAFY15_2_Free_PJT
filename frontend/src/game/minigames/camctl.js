@@ -51,7 +51,7 @@ export class CamControl {
       if (this.left) hands.stop();
     }).catch((e) => {
       this.pending = false;
-      this.err = cameraErrorText(e, this.game.storyMission);
+      this.err = cameraErrorText(e);
       if (this.left) this.save(false); else this.set(false);
     });
   }
