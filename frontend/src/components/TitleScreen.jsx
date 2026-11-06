@@ -8,6 +8,7 @@ import Credits from './Credits.jsx';
 import { authEntryTarget, authenticatedAccount, refreshAuthenticatedAccount } from '../game/authShortcut.js';
 import { formatPlayTime } from '../game/playTime.js';
 import { useI18n } from '../i18n.js';
+import LanguageSelector from './LanguageSelector.jsx';
 
 // 시작 화면: 제목 · 이어하기/새로 시작 → (처음이면) 냥시장의 동글서울 소개 → 주민 만들기
 //  계정(MVP 2): 로그인·회원가입 화면, 로그인한 닉네임·로그아웃 (GET /api/v1/me 로 확인)
@@ -74,12 +75,15 @@ export default function TitleScreen({ engine }) {
   };
   const startIntro = () => { sfx.unlock(); sfx.open(); setView('intro'); };
 
-  if (view === 'intro') return <Intro engine={engine} onBack={() => { engine.titleShot('home'); setView('menu'); }} />;
-  if (view === 'credits') return <CreditsView onBack={() => { sfx.click(); setView('menu'); }} />;
-  if (['login', 'signup', 'find'].includes(view)) return <AuthScreen mode={view} onMode={setView} onBack={() => setView('menu')} onDone={afterAuth} />;
-  return <Menu engine={engine} saved={saved} online={online} account={account} gitlabEnabled={gitlabEnabled} t={t}
+  let screen;
+  if (view === 'intro') screen = <Intro engine={engine} onBack={() => { engine.titleShot('home'); setView('menu'); }} />;
+  else if (view === 'credits') screen = <CreditsView onBack={() => { sfx.click(); setView('menu'); }} />;
+  else if (['login', 'signup', 'find'].includes(view)) screen = <AuthScreen mode={view} onMode={setView} onBack={() => setView('menu')} onDone={afterAuth} />;
+  else screen = <Menu engine={engine} saved={saved} online={online} account={account} gitlabEnabled={gitlabEnabled} t={t}
     onAuth={(mode) => { sfx.unlock(); sfx.click(); setView(mode); }} onLogout={logout} onCredits={() => { sfx.click(); setView('credits'); }}
     onNew={startIntro} />;
+  // 로그인한 첫 화면에서는 언어 국기가 로그아웃 칩 옆(Menu)에 있음. 로그인 전 · 로그인 · 소개 · 크레딧 화면은 오른쪽 위에 띄움
+  return <>{!(view === 'menu' && account) && <LanguageSelector mode="title" />}{screen}</>;
 }
 
 // 누적 플레이 시간 앞 작은 시계 (글자색을 따라감)
@@ -144,7 +148,10 @@ function Menu({ engine, saved, online, account, gitlabEnabled, onAuth, onLogout,
           : t('loginNote')}</p>}
         <div className="title-account">
           {account ? (
-            <span className="pill who">{saved?.look ? <Portrait look={saved.look} size={26} /> : '👤'} <b>{account.nicknamePending ? t('nicknamePending') : account.nickname}</b>{account.nicknamePending ? '' : t('honorific')} <button type="button" className="link-btn" onClick={onLogout}>{t('logout')}</button></span>
+            <div className="title-who">
+              <span className="pill who"><button type="button" className="link-btn" onClick={onLogout}>{t('logout')}</button></span>
+              <LanguageSelector mode="title" inline />
+            </div>
           ) : (
             <><button type="button" className="btn" onClick={() => onAuth('login')}>{t('login')}</button>
               <button type="button" className="btn" onClick={() => onAuth('signup')}>{t('signup')}</button>

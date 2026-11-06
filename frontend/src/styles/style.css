@@ -1360,8 +1360,12 @@ button.lotto-ball:hover { opacity: 0.85; }
 .title-account .btn { box-sizing: border-box; width: 100%; min-width: 0; min-height: 48px; padding: 7px 12px; font-size: 15px; white-space: nowrap; }
 .title-account .btn.green { grid-column: 1 / -1; grid-row: 1; }
 .title-account .btn:not(.green) { grid-row: 2; }
-.title-account .who { grid-column: 1 / -1; justify-self: center; padding: 6px 16px; font-size: 15px; }
-.title-account .who b { font-weight: var(--weight); color: var(--accent); }
+/* 로그인한 뒤: 로그아웃 칩 + 바로 옆 언어 국기 (같은 높이) */
+.title-account .title-who { grid-column: 1 / -1; justify-self: center; display: flex; align-items: stretch; gap: 8px; max-width: 100%; }
+.title-account .who { padding: 6px 16px; font-size: 15px; }
+.title-account .who .link-btn { padding: 0; }
+.title-who .language-selector.inline { position: relative; z-index: 2; display: flex; }
+.title-who .language-trigger { height: auto; min-height: 34px; }
 @media (max-width: 560px) {
   .title-menu { width: min(380px, 100%); }
   .title-account .btn { padding-inline: 10px; font-size: 14px; }

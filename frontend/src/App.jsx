@@ -50,8 +50,8 @@ export default function App() {
 
   return (
     <>
-      {/* 섬 · 건물 안에서는 왼쪽 위 열(WorldHud)에 있음 */}
-      {!firstTutorialActive && mode !== 'world' && mode !== 'interior' && <LanguageSelector mode={mode} canvasRef={canvasRef} />}
+      {/* 섬 · 건물 안에서는 왼쪽 위 열(WorldHud), 시작 화면(엔진이 뜬 뒤)에서는 TitleScreen 이 직접 둠 */}
+      {!firstTutorialActive && mode !== 'world' && mode !== 'interior' && (!engine || mode !== 'title') && <LanguageSelector mode={mode} canvasRef={canvasRef} />}
       <ChromeGraphicsGuide />
       <canvas id="view" ref={canvasRef} tabIndex={0} aria-label={t('canvas')} />
       {/* 다른 주민 이름표 · 말풍선 (엔진이 직접 그림) */}

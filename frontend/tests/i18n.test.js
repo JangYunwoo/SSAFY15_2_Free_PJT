@@ -154,7 +154,12 @@ test('language selector opens a labelled picker and restores game focus after ch
   assert.match(selector, /focusTarget\?\.focus\(\{ preventScroll: true \}\)/);
   const app = await readFile(new URL('../src/App.jsx', import.meta.url), 'utf8');
   assert.match(app, /const firstTutorialActive = useUi\(\(s\) => s\.mode === 'world' && !!s\.firstTutorial\)/);
-  assert.match(app, /\{!firstTutorialActive && mode !== 'world' && mode !== 'interior' && <LanguageSelector mode=\{mode\} canvasRef=\{canvasRef\} \/>\}/, 'outside the island the selector floats');
+  assert.match(app, /\{!firstTutorialActive && mode !== 'world' && mode !== 'interior' && \(!engine \|\| mode !== 'title'\) && <LanguageSelector mode=\{mode\} canvasRef=\{canvasRef\} \/>\}/, 'outside the island and title the selector floats');
+  const title = await readFile(new URL('../src/components/TitleScreen.jsx', import.meta.url), 'utf8');
+  assert.match(title, /<span className="pill who"><button type="button" className="link-btn" onClick=\{onLogout\}>\{t\('logout'\)\}<\/button><\/span>\s*<LanguageSelector mode="title" inline \/>/, 'signed in, the title chip shows only logout with the flag right beside it');
+  assert.doesNotMatch(title, /t\('honorific'\)/, 'the title chip no longer shows the avatar and nickname');
+  assert.match(title, /\{!\(view === 'menu' && account\) && <LanguageSelector mode="title" \/>\}/, 'other title views keep the floating flag');
+  assert.match(selector, /inHud \? 'in-hud' : inline \? 'inline' : inGame/);
   const hud = await readFile(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
   assert.match(hud, /<LanguageSelector mode=\{inside \? 'interior' : 'world'\} canvasRef=\{canvasRef\} inHud \/>/, 'on the island it sits in the left column');
   const order = ['id="bell"', '<MusicToggle engine={engine} />', 'canvasRef={canvasRef} inHud', '<HudMenu menuRef'].map((needle) => hud.indexOf(needle));
