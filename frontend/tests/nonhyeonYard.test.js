@@ -18,12 +18,13 @@ const fakeCtx = () => {
 };
 const blocks = (c, x, z, pad) => (c.type === 'c' ? Math.hypot(c.x - x, c.z - z) < c.r + pad : x > c.x0 - pad && x < c.x1 + pad && z > c.z0 - pad && z < c.z1 + pad);
 
-for (const kind of ['furniture', 'homedecor']) {
+for (const kind of ['furniture', 'homedecor', 'salon']) {
   test(`${kind} yard keeps the entrance path clear and stays inside its yard`, () => {
     const ctx = fakeCtx(), Y = NONHYEON_YARD[kind];
     const out = buildNonhyeonYard(ctx, kind);
     assert.ok(out.bushes.length >= Y.bushes.length * 3, 'camellia bushes are drawn');
-    assert.ok(out.shrubs.length > 0, 'border shrubs are drawn');
+    if (kind === 'furniture') assert.equal(out.shrubs.length, 0, 'no border shrubs in front of the furniture shop');
+    else assert.ok(out.shrubs.length > 0, 'border shrubs are drawn');
     // 문 E 자리(z 2.6)부터 마당 앞 끝까지 입구 길 (|x| ≤ 0.4 · 아치 기둥 사이 1.28) 에 충돌체 없음
     for (let z = 2.2; z <= Y.area.z1; z += 0.2) for (const x of [-0.4, 0, 0.4]) {
       assert.ok(!out.colliders.some((c) => blocks(c, x, z, 0.2)), `${kind} entrance blocked at ${x},${z}`);
@@ -77,5 +78,23 @@ test('shops.js builds each Nonhyeon yard inside its own shop builder', () => {
   const shops = readFileSync(new URL('../src/game/shops.js', import.meta.url), 'utf8');
   assert.match(shops, /furniture\(ctx\) \{[\s\S]*?buildNonhyeonYard\(ctx, 'furniture'\);[\s\S]*?\n {2}\},/);
   assert.match(shops, /homedecor\(ctx\) \{[\s\S]*?buildNonhyeonYard\(ctx, 'homedecor'\);[\s\S]*?\n {2}\},/);
+  assert.match(shops, /salon\(ctx\) \{[\s\S]*?buildNonhyeonYard\(ctx, 'salon'\);[\s\S]*?\n {2}\},/, 'Hongdae salon gets the same yard');
   assert.doesNotMatch(shops, /M\.box\(0\.5, 0\.08, 0\.5, '#c99468', 2\.7/, 'old wooden chair replaced by the table set');
+});
+
+// Value: protects=홍대 미용실도 홈데코처럼 네모난 보도블록 · 양옆 보라 꽃 덤불 한 줄(5개) · 앞 풀숲 · 돌 징검다리 · 팬지 화분 넷 · 뒤 벚꽃나무; fails_when=미용실 마당 배치가 빠지거나 꽃 색이 바뀜; why_new=미용실 앞마당; seam=nonhyeonYard.js; no_claim=픽셀 배치
+test('Hongdae salon yard: square paving, violet flower rows, stepping stones, pansy planters', () => {
+  const Y = NONHYEON_YARD.salon, P = Y.pave;
+  assert.equal(Y.petals, 'violet');
+  for (const sx of [-1, 1]) {
+    const row = Y.bushes.filter((b) => Math.sign(b.x) === sx);
+    assert.equal(row.length, 5);
+    assert.ok(row.every((b) => b.x === row[0].x && Math.abs(b.x) > P.x1));
+  }
+  assert.equal(Y.planters.length, 4);
+  assert.ok(Y.planters.every(([x, z]) => z <= P.z1 && Math.abs(x) > Y.gate));
+  assert.ok(Y.stones.at(-1)[1] > Y.shrubZ + 0.4 && Y.stones.every(([x]) => Math.abs(x) < Y.gate - 0.4), 'stones run out through the gate');
+  const ctx = fakeCtx(); ctx.world.treeList = [];
+  const out = buildNonhyeonYard(ctx, 'salon');
+  assert.equal(out.trees.length, 1, 'cherry tree behind the salon');
 });

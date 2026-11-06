@@ -3,6 +3,7 @@
 //   젖은 콘크리트 바닥 · 물웅덩이 · 가운데 문 앞 길은 비움
 //   줄무늬 파라솔 노점 둘 (서쪽: 얼음 위 생선 · 동쪽: 빨간 대야에 꽃게 · 조개) · 바깥 활어 수조 · 어상자 · 스티로폼 얼음 상자 더미
 //   차양 없는 생선 손수레 (gangwonFishCart.js drawFishCart) · 그물 걸이 · 주황 부표 · 밧줄 더미 · 갈매기
+//   골목 서 · 앞 · 동쪽 가장자리 나무 장대 여덟 개 사이로 늘어진 전구 줄 (낮엔 하얀 유리알 · 밤엔 노랗게 · 강원 해변 전구와 같은 방식)
 //   생선은 수산시장 안과 같은 3D 생선 (seaFishModel.js · 수조는 'display' · 얼음 위는 비늘 없는 'pile') — 재질별로 한 덩어리로 구워 그림
 //   골목 양옆 잔디에 주황 단풍나무 (서쪽: 은행 덤불 울타리 뒤 건물 사이 · 동쪽: 골목 옆 한 줄)
 //  자리는 수산시장 문(world.shopDoors.noryangjin) 기준 · 앞(+z) = 남쪽. Merger 한 덩어리 (gangwonBeach.js zone) · 충돌체만 따로
@@ -13,7 +14,7 @@ import { iceBed, seeded } from './noryangjinDetails.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { drawFishCart, FISH_CART_FOOT, FISH_CART_BED } from './gangwonFishCart.js';
 import { makeSeaFishModel } from './seaFishModel.js';
-import { toonMat } from './toon.js';
+import { toonMat, basic, U } from './toon.js';
 
 // 문 기준 칸 (앞 = +z 남쪽 · 건물 앞면은 z ≈ -0.7)
 export const NORYANGJIN_STREET = Object.freeze({
@@ -28,6 +29,9 @@ export const NORYANGJIN_STREET = Object.freeze({
   net: Object.freeze({ x: -6.9, z: 1.6 }),
   odds: Object.freeze({ bucket: [-2.6, 3.4], boots: [2.55, 3.6], hose: [2.5, 0.9] }), // 양동이 · 장화 · 호스
   lamps: Object.freeze([[-2.2, 7.6], [2.2, 7.6]]),
+  //  전구 줄 나무 장대 (서쪽 줄 → 앞 줄 → 동쪽 줄 순서로 이어짐 · 바닥 가장자리 안쪽 · 소품을 비켜) · 장대 높이 · 줄이 늘어지는 깊이 · 전구 간격
+  stringPoles: Object.freeze([[-7.15, -0.25], [-7.15, 4.0], [-7.15, 8.15], [-3.0, 8.15], [3.0, 8.15], [8.25, 8.15], [8.25, 4.0], [8.25, -0.25]]),
+  stringLight: Object.freeze({ h: 2.7, sag: 0.32, step: 0.55 }),
   //  주황 단풍나무 (city.js 'autumn') [x, z, 크기] — 서쪽 둘은 은행 건물과 수산시장 건물 사이 (골목 뒤 끝보다 북쪽) · 동쪽 셋은 골목 동쪽 잔디
   maples: Object.freeze([[-8.2, -2.4, 0.9], [-8.8, -4.6, 0.85], [10.5, -0.4, 1.0], [11.1, 3.2, 0.9], [10.6, 6.7, 1.0]]),
 });
@@ -176,6 +180,33 @@ function odds(M) {
 }
 
 // 갈매기 (흰 몸 · 회색 날개 · 노란 부리 · 까만 눈)
+// 전구 줄: 나무 장대(밑 받침 · 꼭대기 쇠고리) + 이웃 장대 사이로 늘어진 검은 전선 · 전선에 매단 전구 자리 [x, y, z] 를 돌려줌
+export function stringLightBulbs() {
+  const { stringPoles: P, stringLight: { h, sag, step } } = NORYANGJIN_STREET, out = [];
+  for (let i = 0; i < P.length - 1; i++) {
+    const [ax, az] = P[i], [bx, bz] = P[i + 1], n = Math.max(2, Math.round(Math.hypot(bx - ax, bz - az) / step));
+    for (let k = 1; k < n; k++) { const t = k / n; out.push([ax + (bx - ax) * t, h - 0.12 - sag * 4 * t * (1 - t) - 0.1, az + (bz - az) * t]); }
+  }
+  return out;
+}
+function stringPoles(M) {
+  const { stringPoles: P, stringLight: { h, sag } } = NORYANGJIN_STREET;
+  for (const [x, z] of P) {
+    M.cyl(0.18, 0.22, 0.12, '#6f5a44', x, 0.06, z, 10);           // 밑 받침
+    M.cyl(0.055, 0.07, h, '#8a6040', x, h / 2, z, 8);              // 나무 장대
+    M.cyl(0.075, 0.075, 0.06, '#5a4a3a', x, h - 0.12, z, 8);        // 전선 거는 쇠고리
+    M.sphere(0.07, '#8a6040', x, h + 0.02, z);
+  }
+  for (let i = 0; i < P.length - 1; i++) { // 늘어진 전선 (짧은 토막 여러 개)
+    const [ax, az] = P[i], [bx, bz] = P[i + 1], n = 14, len = Math.hypot(bx - ax, bz - az), ry = Math.atan2(-(bz - az), bx - ax);
+    for (let k = 0; k < n; k++) {
+      const t0 = k / n, t1 = (k + 1) / n, y = (t) => h - 0.12 - sag * 4 * t * (1 - t);
+      M.box(len / n + 0.02, 0.015, 0.015, '#2b2b33', ax + (bx - ax) * (t0 + t1) / 2, (y(t0) + y(t1)) / 2, az + (bz - az) * (t0 + t1) / 2, ry, 0, Math.atan2(y(t1) - y(t0), len / n));
+    }
+  }
+  for (const [x, y, z] of stringLightBulbs()) M.box(0.01, 0.08, 0.01, '#2b2b33', x, y + 0.08, z); // 전구 꼭지
+}
+
 function seagull(M, x, y, z, ry) {
   const c = Math.cos(ry), s = Math.sin(ry);
   M.geom(new THREE.SphereGeometry(1, 10, 7), '#ffffff', x, y + 0.13, z, ry, 0.16, 0.11, 0.1);
@@ -202,7 +233,19 @@ export function buildNoryangjinStreet(world) {
   odds(M);
   seagull(M, 1.2, 0.04, 6.6, 2.4);
   seagull(M, -6.2, 0.66, 5.4, 1.2);
+  stringPoles(M);
   Z.done();
+  // 전구 (낮엔 하얀 유리알 · 밤엔 노랗게 빛남 · 몇 개마다 바닥에 은은한 불빛)
+  { const spots = stringLightBulbs(), bulbMat = basic({ color: '#f4efe2' }); bulbMat.defines = { NO_GRADE: '' };
+    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.075, 8, 6), bulbMat, spots.length), o = new THREE.Object3D();
+    spots.forEach(([x, y, z], i) => { o.position.set(ox + x, y, oz + z); o.updateMatrix(); bulbs.setMatrixAt(i, o.matrix); });
+    bulbs.name = 'noryangjin-string-lights'; world.scene.add(bulbs);
+    for (const [x, y, z] of spots.filter((_, i) => i % 4 === 2)) world.glowSpots?.push([ox + x, y, oz + z, 1.4, '#ffe2a0', [ox + x, oz + z]]);
+    const day = new THREE.Color('#f4efe2'), night = new THREE.Color('#ffd76a');
+    (world.landmarkTicks ||= []).push((dt, t, player) => {
+      if (player && Math.hypot(player.x - ox, player.z - oz) > 90) return;
+      bulbMat.color.copy(day).lerp(night, THREE.MathUtils.smoothstep(U.uDusk.value, 0.25, 0.75));
+    }); }
   // 생선 손수레 (차양 없이 · 손잡이는 북쪽 · 짐칸은 길 쪽)
   const cart = zone(world, ox + S.cart.x, oz + S.cart.z, 0, { bulbs: [], flames: [] });
   drawFishCart(cart.M, { awning: false, fish: false });
@@ -229,6 +272,7 @@ export function buildNoryangjinStreet(world) {
   rect(S.net.x - 0.15, S.net.x + 0.95, S.net.z - 0.9, S.net.z + 1.1);
   rect(S.foam.x - 0.72, S.foam.x + 0.72, S.foam.z - 0.55, S.foam.z + 0.58);
   rect(S.odds.bucket[0] - 0.2, S.odds.bucket[0] + 0.62, S.odds.bucket[1] - 0.2, S.odds.bucket[1] + 0.2);
+  for (const [x, z] of S.stringPoles) { const c = { type: 'c', x: ox + x, z: oz + z, r: 0.2 }; world.addCollider(c); cols.push(c); }
   rect(S.cart.x + FISH_CART_FOOT.x0, S.cart.x + FISH_CART_FOOT.x1, S.cart.z - FISH_CART_FOOT.hw, S.cart.z + FISH_CART_FOOT.hw);
 
   // 단풍나무: 섬 나무와 같은 모델 (world.treeList · city.js buildTrees) · 자리를 정해 심은 나무라 garden
