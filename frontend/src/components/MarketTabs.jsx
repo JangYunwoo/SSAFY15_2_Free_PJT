@@ -111,7 +111,7 @@ export function MyWorks({ engine, player, kind, onNew }) {
   return (
     <>
       <div className="work-new">
-        {onNew && <button type="button" className="btn green" onClick={onNew}>{t('marketDrawNew', { kind: kindName(kind) })}</button>}
+        <button type="button" className="btn green" onClick={onNew}>{t('marketDrawNew', { kind: kindName(kind) })}</button>
         <span className="shop-desc">{t('marketMyWorksDesc', { pct: COMMISSION * 100 })}</span>
       </div>
       <h3 className="work-h">{t('marketMadeTitle')}</h3>
