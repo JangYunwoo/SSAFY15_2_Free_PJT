@@ -4,6 +4,7 @@ import { sfx } from '../game/sfx.js';
 import { npcApi } from '../api/npcApi.js';
 import { NOTEBOOK_KEY, cardChips, notebookCards, sortCards } from '../game/npcNotebook.js';
 import Portrait from './Portrait.jsx';
+import { i18n, localizedErrorMessage, useI18n } from '../i18n.js';
 
 // 🗒️ 주민 수첩 (설계 npc-life-companion 14-2 10단계): J 키나 폰의 [주민] 으로 열고 Esc · J 로 닫음 · ui.npcBook = { code? }
 //  16명 카드 — 생김새 · 이름 · 지금 하는 일 · 있는 곳 · 친밀도 배지와 다음 단계까지 막대 · 경력 칩 · [길 안내] [자동이동] [지도] · 알게 된 것 ▾ · [편집] (내 화면만, 14-3)
@@ -101,6 +102,7 @@ function SharedStories({ stories, onChange }) {
 }
 
 function Card({ card, engine }) {
+  const { language, t } = useI18n();
   const [open, setOpen] = useState(false);
   const chips = cardChips(card.career, card.life, card.quest); // 레벨 · 어제 결과 · 장 · 집 · 인생 목표를 칩으로
   return (

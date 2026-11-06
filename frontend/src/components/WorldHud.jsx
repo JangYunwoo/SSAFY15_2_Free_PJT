@@ -330,7 +330,6 @@ export default function WorldHud({ engine, mapRef, canvasRef, visible, inside })
 
   return (
     <section id="hud" style={{ '--hud-scale': hudScale }} className={`${show ? '' : 'hidden'}${inside ? ' inside' : ''}`}>
-      {show && !firstTutorial && children}
       <div className="hud-tl">
         {/* 왼쪽 위 열: 시간·날짜와 현재 위치 · 같은 섬 주민 수 한 카드 → 냥 → 음악 → 언어 → 메뉴 (위치 카드에 장소가 있어 날짜 끝의 '· 동글서울'은 뺌)
             주민 수를 누르면 목록 시트가 카드 밑에 이어 붙음 (ResidentsPanel) */}
