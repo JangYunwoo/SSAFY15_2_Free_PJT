@@ -438,6 +438,150 @@ function earflapKnit(g, T, { base, shade, rib, light }) {
   g.fillStyle = rgba(shade, 0.6); g.fillRect(0, H - 10, W, 10);
 }
 
+// ---------- 크롭 수영복 원피스 공통 (frame cropdress: 위 = 크롭 상의 껍질 CROP_DRESS.hem ~ 목 · 아래 = 벌룬 미니스커트 ~ 허리 CROP_DRESS.waist · 맨 아래 띠 = 퍼프 소매) ----------
+//  배경 투명 = 맨살 (그린 곳만 옷) · 스커트 밑단은 물결 (스캘럽) 또는 일자 + 아래로 프릴 · 퍼프 소매는 가운데 볼록한 빛 + 소맷단
+const CROP_HEM = 2.25, CROP_WAIST = 0.3, SKIRT_HEM = -2.12;
+const lace = (g, T, y0, y1, c, cs) => { // 레이스 띠: 바탕 + 작은 구멍 무늬 + 아래 물결 가장자리
+  const { W, Y } = T, h = Y(y0) - Y(y1);
+  g.fillStyle = c; g.fillRect(0, Y(y1), W, h);
+  for (let x = 0; x < W; x += 22) {
+    g.fillStyle = cs; g.beginPath(); g.arc(x + 11, Y(y1) + h * 0.45, h * 0.16, 0, TAU); g.fill();
+    g.fillStyle = c; g.beginPath(); g.arc(x + 11, Y(y0), h * 0.28, 0, Math.PI); g.fill();
+  }
+  g.fillStyle = cs; g.fillRect(0, Y(y1), W, 2);
+};
+const skirtArea = (g, T, scallop, draw) => { // 스커트 무늬 영역 (허리 ~ 밑단 · scallop 이면 물결 밑단) 안에서만 draw
+  const { W, Y } = T, bot = SKIRT_HEM + 0.32;
+  g.save(); g.beginPath(); g.moveTo(0, Y(CROP_WAIST + 0.05)); g.lineTo(W, Y(CROP_WAIST + 0.05)); g.lineTo(W, Y(bot));
+  if (scallop) for (let x = W; x > 0; x -= W / 32) g.quadraticCurveTo(x - W / 64, Y(bot - 0.42), x - W / 32, Y(bot)); else g.lineTo(0, Y(bot));
+  g.closePath(); g.clip(); draw(); g.restore();
+};
+const frill = (g, T, c, cs) => { // 스커트 아래 프릴 (밑단까지 · 잔주름)
+  const { W, Y } = T;
+  g.fillStyle = c; g.fillRect(0, Y(SKIRT_HEM + 0.42), W, Y(SKIRT_HEM) - Y(SKIRT_HEM + 0.42));
+  for (let x = 0; x < W; x += 14) { g.fillStyle = rgba(cs, 0.8); g.fillRect(x, Y(SKIRT_HEM + 0.3), 4, Y(SKIRT_HEM) - Y(SKIRT_HEM + 0.3)); }
+  for (let x = 0; x < W; x += 28) { g.fillStyle = c; g.beginPath(); g.arc(x + 14, Y(SKIRT_HEM), 12, 0, Math.PI); g.fill(); }
+};
+const skirtShade = (g, T, sh) => { // 스커트 주름 그늘 (세로 결 · 허리 쪽)
+  const { W, XA, Y } = T;
+  for (let i = 0; i < 16; i++) {
+    const a = -Math.PI + (i / 16) * TAU, gr = g.createLinearGradient(XA(a), 0, XA(a + TAU / 16), 0);
+    gr.addColorStop(0, rgba(sh, 0.35)); gr.addColorStop(0.4, rgba(sh, 0)); gr.addColorStop(1, rgba(sh, 0.2));
+    g.fillStyle = gr; g.fillRect(XA(a), Y(CROP_WAIST + 0.1), XA(a + TAU / 16) - XA(a), Y(SKIRT_HEM) - Y(CROP_WAIST + 0.1));
+  }
+  const gr = g.createLinearGradient(0, Y(CROP_WAIST + 0.1), 0, Y(-0.6)); gr.addColorStop(0, rgba(sh, 0.5)); gr.addColorStop(1, rgba(sh, 0));
+  g.fillStyle = gr; g.fillRect(0, Y(CROP_WAIST + 0.1), W, Y(-0.6) - Y(CROP_WAIST + 0.1));
+};
+const puffSleeve = (g, T, c, sh, light, cuff, cuffShade) => { // 퍼프 소매 (아래 띠 · 왼쪽 절반 = 왼팔 · 오른쪽 절반 = 오른팔 · 아래 = 소맷단)
+  const { W, H } = T, sv0 = H * (1 - 0.14);
+  g.fillStyle = c; g.fillRect(0, sv0, W, H - sv0);
+  for (const cx of [W * 0.25, W * 0.75]) {
+    const gr = g.createRadialGradient(cx, sv0 + (H - sv0) * 0.45, 4, cx, sv0 + (H - sv0) * 0.45, W * 0.2); gr.addColorStop(0, rgba(light, 0.8)); gr.addColorStop(1, rgba(light, 0));
+    g.fillStyle = gr; g.fillRect(cx - W * 0.25, sv0, W * 0.5, H - sv0);
+  }
+  for (let i = 0; i < 20; i++) { const x = (i / 20) * W; g.strokeStyle = rgba(sh, 0.5); g.lineWidth = 5; g.beginPath(); g.moveTo(x, sv0 + 10); g.quadraticCurveTo(x + 12, sv0 + (H - sv0) * 0.5, x, H - 24); g.stroke(); } // 오므린 주름
+  g.fillStyle = cuff; g.fillRect(0, H - 22, W, 22); g.fillStyle = cuffShade; g.fillRect(0, H - 22, W, 3);
+};
+const topShade = (g, T, y0, y1, sh, light) => { // 상의 그늘 · 가슴 빛 · 등 쪽 그늘
+  const { W, Y } = T;
+  let gr = g.createLinearGradient(0, Y(y1), 0, Y(y0)); gr.addColorStop(0, rgba(light, 0.3)); gr.addColorStop(1, rgba(sh, 0.45));
+  g.fillStyle = gr; g.fillRect(0, Y(y1), W, Y(y0) - Y(y1));
+  for (const x0 of [0, W]) { gr = g.createLinearGradient(x0, 0, x0 ? x0 - W * 0.2 : W * 0.2, 0); gr.addColorStop(0, rgba(sh, 0.45)); gr.addColorStop(1, rgba(sh, 0)); g.fillStyle = gr; g.fillRect(x0 ? x0 - W * 0.2 : 0, Y(y1), W * 0.2, Y(y0) - Y(y1)); }
+};
+const bow = (g, T, d, y, c, sh, k = 1) => { // 작은 리본 (칸 단위)
+  const { X, Y, dx } = T;
+  g.save(); g.translate(X(d, y), Y(y)); g.scale(dx(1, y) * k, (Y(0) - Y(1)) * k);
+  for (const s of [-1, 1]) { g.fillStyle = c; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(s * 0.32, -0.22, s * 0.36, 0); g.quadraticCurveTo(s * 0.32, 0.22, 0, 0); g.fill(); g.strokeStyle = sh; g.lineWidth = 0.03; g.stroke(); }
+  g.fillStyle = sh; g.beginPath(); g.arc(0, 0, 0.07, 0, TAU); g.fill(); g.restore();
+};
+
+// ① 그린 깅엄 꼬리 원피스: 오프숄더 초록 크롭 탑 (가슴 가운데 진초록 리본 · 밑단 흰 레이스 · 등을 가로지르는 가는 끈 2줄) · 진초록 바탕 흰 깅엄 스커트 (물결 밑단 + 레이스 프릴) · 초록 퍼프 소매
+function cropGingham(g, T, { top, topShade: ts, topLight, ribbon, lace: lc, laceShade, skirt, check, skirtShade: ss }) {
+  const { W, XA, Y } = T, edge = 4.95;
+  g.fillStyle = top; g.fillRect(0, Y(edge), W, Y(CROP_HEM) - Y(edge)); topShade(g, T, CROP_HEM, edge, ts, topLight);
+  for (let x = 0; x < W; x += 10) { g.fillStyle = rgba(ts, 0.18); g.fillRect(x, Y(edge), 3, Y(CROP_HEM) - Y(edge)); } // 잔골 결
+  g.fillStyle = ts; g.fillRect(0, Y(edge) - 2, W, 6); // 윗단 (오프숄더)
+  lace(g, T, CROP_HEM, CROP_HEM + 0.32, lc, laceShade);
+  bow(g, T, 0, edge - 0.32, ribbon, hex(ribbon, -25), 1.1);
+  for (const o of [0, W]) for (const y of [5.55, 5.95]) { // 등 가는 끈 2줄 (등 가운데 = 그림 양 끝)
+    const x0 = o ? XA(Math.PI / 2 + 0.55) : XA(-Math.PI), x1 = o ? XA(Math.PI) : XA(-Math.PI / 2 - 0.55);
+    g.fillStyle = top; g.fillRect(x0, Y(y) - 7, x1 - x0, 14); g.fillStyle = ts; g.fillRect(x0, Y(y) + 4, x1 - x0, 3);
+  }
+  skirtArea(g, T, true, () => {
+    g.fillStyle = skirt; g.fillRect(0, 0, W, Y(SKIRT_HEM));
+    const n = 28, step = W / n;
+    g.globalAlpha = 0.5; g.fillStyle = check;
+    for (let i = 0; i < n; i++) g.fillRect(i * step, 0, step * 0.5, Y(SKIRT_HEM));
+    for (let y = CROP_WAIST; y > SKIRT_HEM; y -= 0.34) g.fillRect(0, Y(y), W, Y(y - 0.17) - Y(y));
+    g.globalAlpha = 1; skirtShade(g, T, ss);
+  });
+  frill(g, T, lc, laceShade);
+  puffSleeve(g, T, top, ts, topLight, lc, laceShade);
+}
+
+// ② 블랙 도트 토끼꼬리 원피스: 아이보리 퍼프 반팔 크롭 셔츠 (앞을 열어 안에 입은 회갈색 비키니 탑이 보임 · 비키니 가운데 분홍 리본) · 큼직한 흰 네모 도트 차콜 스커트 (아이보리 프릴)
+function cropDot(g, T, { shirt, shirtShade, bikini, bikiniShade, ribbon, skirt, dot, skirtShade: ss, frillC }) {
+  const { W, X, Y, dx } = T, open = (y) => 0.95 + 0.6 * Math.max(0, (5.0 - y) / 2.75); // 앞 열린 반폭 (칸 · 아래로 갈수록 벌어짐)
+  // 셔츠: 앞 가운데 열린 곳을 빼고 칠함 (목 ~ 밑단) · 열린 가장자리 접힌 단 그늘
+  g.save(); g.beginPath(); g.rect(0, Y(6.65), W, Y(CROP_HEM) - Y(6.65));
+  g.moveTo(X(-open(6.0), 6.0), Y(6.0)); for (let y = 6.0; y >= CROP_HEM; y -= 0.1) g.lineTo(X(-open(y), y), Y(y)); for (let y = CROP_HEM; y <= 6.0; y += 0.1) g.lineTo(X(open(y), y), Y(y)); g.closePath();
+  g.clip('evenodd'); g.fillStyle = shirt; g.fillRect(0, 0, W, Y(CROP_HEM)); topShade(g, T, CROP_HEM, 6.6, shirtShade, '#ffffff'); g.restore();
+  for (const sgn of [-1, 1]) { g.strokeStyle = shirtShade; g.lineWidth = 8; g.beginPath(); for (let y = 6.0; y >= CROP_HEM; y -= 0.1) g.lineTo(X(sgn * open(y), y), Y(y)); g.stroke(); }
+  g.fillStyle = shirtShade; g.fillRect(0, Y(CROP_HEM + 0.12), W, 6); // 셔츠 밑단 접단
+  // 비키니 탑 (열린 앞 사이 가슴): 둥근 컵 둘 + 밑띠 + 가운데 분홍 리본
+  for (const sgn of [-1, 1]) {
+    g.fillStyle = bikiniShade; g.beginPath(); g.ellipse(X(sgn * 0.62, 4.2), Y(4.2), dx(0.78, 4.2), (Y(0) - Y(1)) * 0.62, 0, 0, TAU); g.fill();
+    g.fillStyle = bikini; g.beginPath(); g.ellipse(X(sgn * 0.6, 4.23), Y(4.23), dx(0.72, 4.2), (Y(0) - Y(1)) * 0.56, 0, 0, TAU); g.fill();
+  }
+  g.fillStyle = bikini; g.fillRect(X(-1.4, 3.7), Y(3.82), X(1.4, 3.7) - X(-1.4, 3.7), Y(3.62) - Y(3.82));
+  bow(g, T, 0, 4.15, ribbon, hex(ribbon, -30), 1.25);
+  skirtArea(g, T, false, () => {
+    g.fillStyle = skirt; g.fillRect(0, 0, W, Y(SKIRT_HEM));
+    let row = 0;
+    for (let y = CROP_WAIST - 0.3; y > SKIRT_HEM + 0.3; y -= 0.55, row++) { const step = dx(1.0, y), sz = dx(0.32, y); for (let x = (row % 2) * step / 2; x < W + step; x += step) { g.fillStyle = dot; g.fillRect(x - sz / 2, Y(y) - sz * 0.75, sz, sz * 1.5); } }
+    skirtShade(g, T, ss);
+  });
+  frill(g, T, frillC, shirtShade);
+  puffSleeve(g, T, shirt, shirtShade, '#ffffff', shirt, shirtShade);
+}
+
+// ③ 블루 세일러 오리꼬리 원피스: 흰 퍼프 반팔 크롭 세일러 셔츠 (남색 세일러 칼라 · 흰 줄 · 가슴 흰 스카프 매듭 · 작은 남색 닻 · 등 위쪽 네모 칼라 · 등 한쪽 작은 별) · 흰 바탕 파란 물결 줄무늬 스커트 (흰 프릴)
+function cropSailor(g, T, { shirt, shirtShade, navy, stripe, scarf, scarfShade, skirt, wave, waveShade, frillC, star }) {
+  const { W, X, XA, Y, dx } = T;
+  g.fillStyle = shirt; g.fillRect(0, Y(6.65), W, Y(CROP_HEM) - Y(6.65)); topShade(g, T, CROP_HEM, 6.6, shirtShade, '#ffffff');
+  g.fillStyle = shirtShade; g.fillRect(0, Y(CROP_HEM + 0.14), W, 6);
+  // 앞 세일러 칼라: 어깨에서 가슴 가운데로 내려오는 V (남색 · 흰 줄 한 줄) · 목 앞 V 안쪽은 셔츠
+  const V = (k, c) => { g.fillStyle = c; g.beginPath(); g.moveTo(X(-1.75 * k, 6.3), Y(6.6)); g.lineTo(X(1.75 * k, 6.3), Y(6.6)); g.lineTo(X(0, 4.3 + (1 - k) * 0.6), Y(4.3 + (1 - k) * 0.6)); g.closePath(); g.fill(); };
+  V(1, navy); V(0.82, stripe); V(0.74, navy);
+  g.fillStyle = shirt; g.beginPath(); g.moveTo(X(-0.95, 6.3), Y(6.6)); g.lineTo(X(0.95, 6.3), Y(6.6)); g.lineTo(X(0, 5.05), Y(5.05)); g.closePath(); g.fill();
+  // 흰 스카프 매듭 (가슴 가운데) + 늘어진 끝 · 그 위 작은 남색 닻
+  g.save(); g.translate(X(0, 4.45), Y(4.45)); g.scale(dx(1.35, 4.45), (Y(0) - Y(1)) * 1.35);
+  g.fillStyle = scarfShade; g.beginPath(); g.ellipse(0.03, 0.04, 0.32, 0.24, 0, 0, TAU); g.fill();
+  g.fillStyle = scarf; g.beginPath(); g.ellipse(0, 0, 0.3, 0.22, 0, 0, TAU); g.fill();
+  for (const s of [-1, 1]) { g.fillStyle = scarf; g.beginPath(); g.moveTo(s * 0.1, 0.15); g.lineTo(s * 0.42, 0.95); g.lineTo(s * 0.12, 0.85); g.closePath(); g.fill(); g.strokeStyle = hex(scarfShade, -40); g.lineWidth = 0.05; g.stroke(); }
+  g.strokeStyle = hex(scarfShade, -40); g.lineWidth = 0.05; g.beginPath(); g.ellipse(0, 0, 0.3, 0.22, 0, 0, TAU); g.stroke();
+  g.strokeStyle = navy; g.lineWidth = 0.08; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, -0.95); g.lineTo(0, -0.42); g.moveTo(-0.16, -0.8); g.lineTo(0.16, -0.8); g.moveTo(-0.2, -0.55); g.quadraticCurveTo(0, -0.32, 0.2, -0.55); g.stroke();
+  g.beginPath(); g.arc(0, -1.0, 0.06, 0, TAU); g.stroke();
+  g.restore();
+  // 등 위쪽 네모 세일러 칼라 (남색 · 흰 줄 테두리 · 등 가운데 = 그림 양 끝) · 등 한쪽 작은 노란 별
+  for (const o of [0, W]) {
+    const x0 = o ? XA(Math.PI - 0.62) : XA(-Math.PI), x1 = o ? XA(Math.PI) : XA(-Math.PI + 0.62);
+    g.fillStyle = navy; g.fillRect(x0, Y(6.6), x1 - x0, Y(4.75) - Y(6.6));
+    g.fillStyle = stripe; g.fillRect(x0, Y(4.97), x1 - x0, 6); g.fillRect(o ? x0 + 10 : x1 - 16, Y(6.6), 6, Y(4.97) - Y(6.6));
+  }
+  g.save(); g.translate(XA(Math.PI - 1.0), Y(3.3)); g.fillStyle = star; g.beginPath(); for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5 - Math.PI / 2, r = i % 2 ? 7 : 16; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.closePath(); g.fill(); g.restore();
+  skirtArea(g, T, false, () => {
+    g.fillStyle = skirt; g.fillRect(0, 0, W, Y(SKIRT_HEM));
+    for (let k = 0; k < 5; k++) {
+      const y = CROP_WAIST - 0.35 - k * 0.42; g.lineWidth = 14;
+      for (const [c, off] of [[waveShade, 3], [wave, 0]]) { g.strokeStyle = c; g.beginPath(); for (let x = 0; x <= W; x += 8) g.lineTo(x, Y(y) + off + Math.sin((x / W) * TAU * 14) * 9); g.stroke(); }
+    }
+    skirtShade(g, T, waveShade);
+  });
+  frill(g, T, frillC, shirtShade);
+  puffSleeve(g, T, shirt, shirtShade, '#ffffff', shirt, shirtShade);
+}
+
 // ---------- 볼캡 (반구 uv: 가로 = 둘레 · 가운데 = 정면 · 세로 = 챙 쪽 테 0 → 꼭대기 1): 6쪽 패널 이음선 (박음질) · 아이렛 · 앞면 레터링 (opts.text · 크림색 · 살짝 둥글게) ----------
 function ballCap(g, T, { base, letter, text }) {
   const { W, H } = T, n = 6;
@@ -1216,6 +1360,9 @@ export const JOBS = [
   { file: 'face-bandage-both', frame: 'face', paint: bandageBoth, opts: {} },
   { file: 'face-mustache-marker', frame: 'faceLow', paint: markerMustache, opts: { ink: '#2a2a2e', bleed: '#4a4a50' } },
   { file: 'dress-stripe-lavender', frame: 'dress', paint: alineDress, opts: { base: '#ede6e1', stripe: '#b8adb8', motif: '#8f8490', white: '#f7f4f3', band: '#c4b8c2', lace: '#faf8f7', shade: '#9c919d' } },
+  { file: 'dress-gingham-tail-green', frame: 'cropdress', paint: cropGingham, opts: { top: '#3e8a3e', topShade: '#2c6a2e', topLight: '#5aa858', ribbon: '#2c6a2e', lace: '#fbf6e8', laceShade: '#e2dcc8', skirt: '#2e5a34', check: '#f2f0e2', skirtShade: '#1e4224' } },
+  { file: 'dress-dot-bunny-tail-black', frame: 'cropdress', paint: cropDot, opts: { shirt: '#fbf4e8', shirtShade: '#e2d6c4', bikini: '#3a3436', bikiniShade: '#262224', ribbon: '#f2a0b4', skirt: '#3e3a3e', dot: '#f6f2ea', skirtShade: '#2a262a', frillC: '#f6f0e4' } },
+  { file: 'dress-sailor-duck-tail-blue', frame: 'cropdress', paint: cropSailor, opts: { shirt: '#fbf8f2', shirtShade: '#dcd8d0', navy: '#2e4a8a', stripe: '#fbf8f2', scarf: '#fbf8f2', scarfShade: '#dcd8d0', skirt: '#f6f6f2', wave: '#2e5aa8', waveShade: '#1e3e7e', frillC: '#f6f6f2', star: '#f2d45a' } },
   { file: 'hat-hood-bear-gray', paint: bearHood, opts: { base: '#aaa6c6', shade: '#8985a8', light: '#cfcde4' } },
   { file: 'hat-hood-fish-blue', paint: fishHood, opts: { base: '#4e7398', shade: '#3a5878', light: '#6a8cb0', brow: '#7a4a2e', spot: '#34506e' } },
   { file: 'shoes-bootie-beige', paint: bootie, opts: { base: '#c4b48f', dark: '#8a7a58', stitch: '#e8dfc8' } },

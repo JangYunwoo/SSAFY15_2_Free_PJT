@@ -1982,6 +1982,60 @@
       "slot": "onepiece"
     },
     {
+      "id": "swim_gingham_tail_green",
+      "kind": "top",
+      "name": "그린 깅엄 꼬리 원피스",
+      "price": 2400,
+      "style": "cropdress",
+      "colors": [
+        "#3e8a3e",
+        "#2e5a34",
+        "#8a5a34",
+        "#6a4224",
+        "#d8b488"
+      ],
+      "tail": "fox",
+      "category": "swim",
+      "png": "dress-gingham-tail-green",
+      "slot": "onepiece"
+    },
+    {
+      "id": "swim_dot_bunny_tail_black",
+      "kind": "top",
+      "name": "블랙 도트 토끼꼬리 원피스",
+      "price": 2400,
+      "style": "cropdress",
+      "colors": [
+        "#fbf4e8",
+        "#3e3a3e",
+        "#f2a0b4",
+        "#d88098",
+        "#f8c8d4"
+      ],
+      "tail": "bunny",
+      "category": "swim",
+      "png": "dress-dot-bunny-tail-black",
+      "slot": "onepiece"
+    },
+    {
+      "id": "swim_sailor_duck_tail_blue",
+      "kind": "top",
+      "name": "블루 세일러 오리꼬리 원피스",
+      "price": 2400,
+      "style": "cropdress",
+      "colors": [
+        "#fbf8f2",
+        "#f6f6f2",
+        "#f6f6f2",
+        "#d8d8d4",
+        "#c8c4bc"
+      ],
+      "tail": "duck",
+      "category": "swim",
+      "png": "dress-sailor-duck-tail-blue",
+      "slot": "onepiece"
+    },
+    {
       "id": "zipup_hotpink_half",
       "kind": "top",
       "name": "핫핑크 후드집업",
