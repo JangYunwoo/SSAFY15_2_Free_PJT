@@ -4,6 +4,7 @@ import { rbox, toonMat } from './toon.js';
 import { signTexture } from './textures.js';
 import { Merger, vcMat } from './city.js';
 import { shopFront, FRONTS } from './shopFront.js';
+import { buildFarmIslandDecor } from './farmIslandDecor.js';
 import { FARM_PIER, FARM_PLAZA, FARM_TOWER, FARM_TOWER_DOOR, FARM_SHOP, FARM_SHOP_DOOR, FARM_SHOW_FIELD, FARM_SHOW_CAMERA } from './farmIsland.js';
 
 const WALL = '#f4efe2', TRIM = '#6E9E3A', GLASS = '#bfe6f7', FRAME = '#8a5a32';
@@ -29,6 +30,7 @@ export function buildFarmIsland(world) {
   const tower = new FarmTower(world);
   world.farmTower = tower;
   buildFarmShop(world);
+  buildFarmIslandDecor(world); // 울타리 · 아치 · 장터 가판대 · 우물 · 벤치 · 수레 (farmIslandDecor.js)
 
   // 지도 · 장소 라벨 · 검색용 핀 (광장 가운데)
   const px = (FARM_PLAZA.x0 + FARM_PLAZA.x1) / 2, pz = (FARM_PLAZA.z0 + FARM_PLAZA.z1) / 2;
