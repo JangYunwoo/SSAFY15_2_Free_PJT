@@ -358,6 +358,11 @@ body.dusk {
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--fg); font-family: var(--font); -webkit-user-select: none; user-select: none; touch-action: none; }
+/* 줄바꿈 규칙 (2026-11-06): 낱말(띄어쓰기) 단위로만 끊고 낱말 도중에 끊지 않음 · 한 칸에 안 들어가는 긴 낱말만 쪼갬
+   · 마지막 줄에 한두 글자만 남지 않게 (pretty). 버튼 · 입력칸은 상속이 안 되는 브라우저가 있어 따로 */
+html, body, button, input, textarea, select { word-break: keep-all; overflow-wrap: break-word; text-wrap: pretty; }
+/* 짧은 안내 (알림 · 튜토리얼 자막 · 대화 · 안내 카드): 줄 길이를 고르게 (balance) */
+#toast, .ft-caption span, #dialogText, .tutorial-card h2, .tutorial-card p, .tutorial-card li { text-wrap: balance; }
 button, input, textarea, select { font-family: inherit; color: inherit; } /* 입력칸도 게임 글꼴 (textarea · select 는 브라우저 기본이 monospace · 시스템 글꼴) */
 #view { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: grab; outline: none; }
 #view.grabbing { cursor: grabbing; }
@@ -713,7 +718,7 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 #dialogTalk .talk-icon:disabled { opacity: .5; cursor: default; }
 @keyframes talkPulse { 50% { transform: scale(1.12); } }
 @media (prefers-reduced-motion: reduce) { #dialogTalk .talk-icon.on { animation: none; } }
-#toast { position: fixed; left: 50%; top: 78px; transform: translateX(-50%); z-index: 40; background: var(--fg); color: var(--panel); border-radius: 999px; padding: 8px 22px; font-size: 18px; white-space: nowrap; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; }
+#toast { position: fixed; left: 50%; top: 78px; transform: translateX(-50%); z-index: 40; background: var(--fg); color: var(--panel); border-radius: 22px; padding: 8px 22px; font-size: 18px; line-height: 1.4; text-align: center; width: max-content; max-width: min(560px, calc(100vw - 32px)); box-sizing: border-box; } /* 긴 알림은 '…' 로 자르지 않고 낱말 단위로 줄바꿈 */
 .main-story-celebration { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 20px; background: rgba(24, 22, 39, .64); backdrop-filter: blur(5px); pointer-events: auto; }
 .learning-achievement-card { width: min(560px, calc(100vw - 40px)); max-height: calc(100dvh - 40px); overflow: auto; text-align: center; animation: ftIn .3s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .learning-achievement-card { animation: none; } }
