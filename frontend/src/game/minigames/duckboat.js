@@ -19,19 +19,21 @@ import { laneBuoys, riverBank, bankTrees, cullChunks, skyline, placeSkyline, spa
 
 const $ = (id) => document.getElementById(id);
 const BOATS = [
-  { name: '노랑', body: '#ffd23f', dark: '#e0a91e' }, { name: '하양', body: '#f6f3ea', dark: '#cfc8b8' },
-  { name: '분홍', body: '#ff9ec4', dark: '#e0709a' }, { name: '하늘', body: '#7fc8f0', dark: '#4f98c8' },
-  { name: '연두', body: '#a5e07f', dark: '#6fb04a' }, { name: '보라', body: '#c39bf0', dark: '#9367c8' },
+  { id: 'yellow', body: '#ffd23f', dark: '#e0a91e' }, { id: 'white', body: '#f6f3ea', dark: '#cfc8b8' },
+  { id: 'pink', body: '#ff9ec4', dark: '#e0709a' }, { id: 'sky', body: '#7fc8f0', dark: '#4f98c8' },
+  { id: 'lime', body: '#a5e07f', dark: '#6fb04a' }, { id: 'purple', body: '#c39bf0', dark: '#9367c8' },
 ];
-export const RIVALS = ['뚝섬오리', '성수번개', '응봉페달', '왕십리킥', '한강꽥꽥'];
+// 봇 이름 (번역 키) — i 는 아무 정수나 돼요 (음수도 돌려서 씀)
+export const RIVAL_KEYS = ['miniDuckboatRival1', 'miniDuckboatRival2', 'miniDuckboatRival3', 'miniDuckboatRival4', 'miniDuckboatRival5'];
+export const rivalName = (i) => i18n.t(RIVAL_KEYS[((i % RIVAL_KEYS.length) + RIVAL_KEYS.length) % RIVAL_KEYS.length]);
 // 둔치 물가 z: 출발선 바로 뒤 · 결승선 너머 (골인한 배가 미끄러져도 닿지 않을 만큼 — 최고 속도 / 결승 뒤 저항 ≈ 10m)
 const START_BANK = 5, FAR_BANK = -L - 12;
 // 아이템 이름표 (duckboatCourse.ITEM_NAMES 순서와 같은 이름으로)
 const ITEM_UI = {
-  cannon: ['💦', '물대포'], dive: ['🫧', '잠수 오리'], rocket: ['🚀', '로켓 오리발'], banana: ['🍌', '바나나 껍질'],
-  pigeon: ['🍞', '비둘기 빵가루'], giant: ['🦆', '대왕 고무오리'], curse: ['👻', '저주'],
+  cannon: ['💦', 'miniDuckboatItemCannon'], dive: ['🫧', 'miniDuckboatItemDive'], rocket: ['🚀', 'miniDuckboatItemRocket'], banana: ['🍌', 'miniDuckboatItemBanana'],
+  pigeon: ['🍞', 'miniDuckboatItemPigeon'], giant: ['🦆', 'miniDuckboatItemGiant'], curse: ['👻', 'miniDuckboatItemCurse'],
 };
-export const itemLabel = (code) => { const u = ITEM_UI[ITEM_NAMES[code - 1]]; return u ? `${u[0]} ${u[1]}` : ''; };
+export const itemLabel = (code) => { const u = ITEM_UI[ITEM_NAMES[code - 1]]; return u ? `${u[0]} ${i18n.t(u[1])}` : ''; };
 // 같은 말풍선이 너무 자주 뜨지 않게 (초)
 const SAY_GAP = { edge: 2.5, wake: 2, current: 1 };
 
@@ -64,7 +66,7 @@ export class DuckBoatGame extends MiniGame {
 
   build() {
     this.camCtl = new CamControl(this, {
-      hint: '✋✋ 두 손을 앞으로 내밀고 오리처럼 첨벙첨벙! 손을 아래로 휙 내릴 때마다 앞으로 · 두 손을 왼쪽/오른쪽으로 옮기면 방향 · 아이템은 화면 버튼',
+      hint: i18n.t('miniDuckboatCamHint'),
       onEvent: (type, h) => { if (type === 'stroke') this.paddle(h); },
     });
     this.splashes = [];
@@ -120,7 +122,7 @@ export class DuckBoatGame extends MiniGame {
     this.layout(this.n || 6);
     const pick = document.createElement('div');
     pick.className = 'panel duck-pick';
-    pick.innerHTML = `<h3>몇 척이서 겨룰까요?</h3><div class="btn-row">${[2, 3, 4, 5, 6].map((n) => `<button class="btn${n === (this.n || 6) ? ' green' : ''}" data-n="${n}">${n}척</button>`).join('')}</div><p>숫자키 2~6 으로도 고를 수 있어요 · 나 포함</p>`;
+    pick.innerHTML = `<h3>${i18n.t('miniDuckboatPickTitle')}</h3><div class="btn-row">${[2, 3, 4, 5, 6].map((n) => `<button class="btn${n === (this.n || 6) ? ' green' : ''}" data-n="${n}">${i18n.t('miniDuckboatPickBoats', { count: n })}</button>`).join('')}</div><p>${i18n.t('miniDuckboatPickHelp')}</p>`;
     pick.onclick = (e) => {
       const n = +e.target.dataset?.n; if (n) this.begin(n);
     };
@@ -132,7 +134,7 @@ export class DuckBoatGame extends MiniGame {
     const buttons = document.querySelector('#miniOverlay .gi-ctrl + .btn-row');
     if (!buttons || !this.ctx.duckboatMultiplayer || this.constructor !== DuckBoatGame) return;
     const multi = document.createElement('button'); multi.type = 'button'; multi.className = 'btn big';
-    multi.textContent = '같이 하기 · 최대 6명'; multi.onclick = () => this.ctx.duckboatMultiplayer(); buttons.append(multi);
+    multi.textContent = i18n.t('miniDuckboatPlayTogether'); multi.onclick = () => this.ctx.duckboatMultiplayer(); buttons.append(multi);
   }
   // 게임 중 조작을 바꾸면 인원 고르기는 건너뛰고 바로 다시 시작
   restart() { this.state = 'setup'; this.begin(this.n || 6); }
@@ -200,7 +202,7 @@ export class DuckBoatGame extends MiniGame {
       if (!b.user) {
         const av = new Avatar(npcSkin({ shirt: ['#3f7fe0', '#e04a3a', '#3fbf6a', '#f28c28', '#9b5de5'][i - 1], pants: '#3a3f4a', hair: HAIRS[i % HAIRS.length], skin: TONES[i % TONES.length] }), { height: 1.4 });
         g.add(av.root); seatRider(g, av);
-        b.av = av; b.name = RIVALS[i - 1];
+        b.av = av; b.name = rivalName(i - 1);
       }
       this.boats.push(b);
     }
@@ -247,7 +249,7 @@ export class DuckBoatGame extends MiniGame {
     // 물살 구간 띠 + 표지판 · 거슬러 오르는 구간 꼭대기엔 보(작은 둑)
     for (const c of this.race.currents) {
       const fx = currentZone(c, HW); this.scene.add(fx.m); this.deco.push(fx.m); this.currentFx.push(fx);
-      const sign = signSprite(fx.up ? '🐟 연어 구간! 잔잔한 쪽으로' : '🌊 순풍 물살! 센 쪽을 타요', fx.up ? '#2f7bd8' : '#1f9f7a');
+      const sign = signSprite(fx.up ? i18n.t('miniDuckboatSignSalmon') : i18n.t('miniDuckboatSignTailwind'), fx.up ? '#2f7bd8' : '#1f9f7a');
       sign.position.set(centerX(c.z0) + c.side * (HW + 3.2), 2.4, c.z0); this.scene.add(sign); this.deco.push(sign);
       if (fx.up) { const w = weir(c.z1, HW); this.scene.add(w); this.deco.push(w); }
     }
@@ -402,37 +404,37 @@ export class DuckBoatGame extends MiniGame {
     const shake = () => { const v = $('view'); if (v) { v.classList.remove('shake'); void v.offsetWidth; v.classList.add('shake'); } };
     if (e.type === 'pigeon') {
       const tg = e.target >= 0 ? this.racers[e.target] : null;
-      if (e.i === me) { sfx.click(); this.say(above(b), tg ? '🍞 빵가루 살포! 앞 배에 비둘기 떼 출동~' : '🍞 빵가루… 비둘기가 안 와요', 'gold'); }
-      else if (e.target === me && tg) { sfx.hurt(); this.say(above(tg), '🐦 구구구구! 비둘기가 빵 내놓으래요', 'bad'); shake(); }
+      if (e.i === me) { sfx.click(); this.say(above(b), tg ? i18n.t('miniDuckboatPigeonHit') : i18n.t('miniDuckboatPigeonMiss'), 'gold'); }
+      else if (e.target === me && tg) { sfx.hurt(); this.say(above(tg), i18n.t('miniDuckboatPigeonVictim'), 'bad'); shake(); }
       return;
     }
     if (e.type === 'squash') {
       const tg = this.racers[e.target];
-      if (e.i === me) { sfx.drum('kick'); this.say(above(b), '꽥! 비켜 비켜~', 'gold'); }
-      else if (e.target === me && tg) { sfx.hurt(); this.say(above(tg), '🦆 대왕 오리한테 깔렸어요…', 'bad'); shake(); }
+      if (e.i === me) { sfx.drum('kick'); this.say(above(b), i18n.t('miniDuckboatSquashQuack'), 'gold'); }
+      else if (e.target === me && tg) { sfx.hurt(); this.say(above(tg), i18n.t('miniDuckboatSquashed'), 'bad'); shake(); }
       return;
     }
     if (e.i !== me) return;
     const head = above(b, e.type === 'finish' ? 2.4 : 2);
     switch (e.type) {
-      case 'bump': sfx.hurt(); this.say(head, '쿵!', 'bad'); shake(); break;
-      case 'boost': sfx.catch(8); this.say(head, '물살 부스트!', 'gold'); break;
-      case 'rhythm': sfx.catch(10); this.say(head, '🎵 리듬 부스트!', 'gold'); this.fovKick = 4; break;
-      case 'whirl': sfx.hurt(); this.say(head, '소용돌이! 방향키로 빠져나와요', 'bad'); break;
-      case 'pickup': sfx.click(); this.say(head, `${itemLabel(e.item)} 획득! F`, 'gold'); break;
-      case 'curse': sfx.miss(); this.say(head, '👻 꽝! 저주의 꽥꽥이 — 방향이 반대로!', 'bad'); break;
-      case 'fake': sfx.hurt(); this.say(head, '📦 가짜 상자였다! 꽤애액!', 'bad'); shake(); break;
-      case 'dive': sfx.drum('kick'); this.say(head, '🫧 꼬르륵… 잠수 오리 출동!', 'gold'); break;
-      case 'rocket': sfx.catch(12); this.say(head, '🚀 오리발 터보 부와아앙!', 'gold'); this.fovKick = 6; break;
-      case 'banana': sfx.click(); this.say(head, '🍌 바나나 껍질 투척! 뒤에 오는 배 조심~', 'gold'); break;
-      case 'slip': sfx.hurt(); this.say(head, '🍌 미끄덩! 뱅글뱅글~', 'bad'); shake(); break;
-      case 'giant': sfx.gold(); this.say(head, '🦆 대왕 고무오리 변신! 다 비켜!', 'gold'); break;
-      case 'ship': sfx.hurt(); this.say(head, '🛳️ 유람선이랑 쾅! 죄송합니다~', 'bad'); shake(); break;
-      case 'wake': this.say(head, '🌊 유람선 물결에 출렁출렁', 'bad', 'wake'); break;
-      case 'current': sfx.tick(); this.say(head, e.up ? '🐟 연어 구간! 물살 거슬러 올라가요 — 잔잔한 쪽으로!' : '🌊 순풍 물살! 센 쪽을 타요', e.up ? 'bad' : 'gold', 'current'); break;
-      case 'edge': this.say(head, '밧줄에 쓸려요! 가운데로~', 'bad', 'edge'); break;
-      case 'tow': sfx.gold(); this.say(head, '🚤 한강 구조대가 끌어 줘요! 계속 밟아요', 'gold'); break;
-      case 'finish': this.myRank = e.rank; sfx.gold(); this.say(head, `${e.rank}위 골인!`, 'gold'); this.endT = 1.6; break;
+      case 'bump': sfx.hurt(); this.say(head, i18n.t('miniDuckboatBump'), 'bad'); shake(); break;
+      case 'boost': sfx.catch(8); this.say(head, i18n.t('miniDuckboatBoost'), 'gold'); break;
+      case 'rhythm': sfx.catch(10); this.say(head, i18n.t('miniDuckboatRhythmBoost'), 'gold'); this.fovKick = 4; break;
+      case 'whirl': sfx.hurt(); this.say(head, i18n.t('miniDuckboatWhirl'), 'bad'); break;
+      case 'pickup': sfx.click(); this.say(head, i18n.t('miniDuckboatPickup', { item: itemLabel(e.item) }), 'gold'); break;
+      case 'curse': sfx.miss(); this.say(head, i18n.t('miniDuckboatCursed'), 'bad'); break;
+      case 'fake': sfx.hurt(); this.say(head, i18n.t('miniDuckboatFakeBox'), 'bad'); shake(); break;
+      case 'dive': sfx.drum('kick'); this.say(head, i18n.t('miniDuckboatDive'), 'gold'); break;
+      case 'rocket': sfx.catch(12); this.say(head, i18n.t('miniDuckboatRocket'), 'gold'); this.fovKick = 6; break;
+      case 'banana': sfx.click(); this.say(head, i18n.t('miniDuckboatBananaThrow'), 'gold'); break;
+      case 'slip': sfx.hurt(); this.say(head, i18n.t('miniDuckboatSlip'), 'bad'); shake(); break;
+      case 'giant': sfx.gold(); this.say(head, i18n.t('miniDuckboatGiant'), 'gold'); break;
+      case 'ship': sfx.hurt(); this.say(head, i18n.t('miniDuckboatShipCrash'), 'bad'); shake(); break;
+      case 'wake': this.say(head, i18n.t('miniDuckboatWake'), 'bad', 'wake'); break;
+      case 'current': sfx.tick(); this.say(head, e.up ? i18n.t('miniDuckboatSalmonCurrent') : i18n.t('miniDuckboatSignTailwind'), e.up ? 'bad' : 'gold', 'current'); break;
+      case 'edge': this.say(head, i18n.t('miniDuckboatEdge'), 'bad', 'edge'); break;
+      case 'tow': sfx.gold(); this.say(head, i18n.t('miniDuckboatTow'), 'gold'); break;
+      case 'finish': this.myRank = e.rank; sfx.gold(); this.say(head, i18n.t('miniDuckboatFinishRank', { rank: e.rank }), 'gold'); this.endT = 1.6; break;
       default: break;
     }
   }
@@ -447,7 +449,7 @@ export class DuckBoatGame extends MiniGame {
     if (this.me.done) return;
     const head = () => this.me.g.position.clone().add(new THREE.Vector3(0, 2.4, 0));
     const final = this.me.z < -L * 0.85;
-    if (final && !this.finale) { this.finale = true; sfx.gold(); this.float(head(), '🏁 마지막 스퍼트!', 'gold'); }
+    if (final && !this.finale) { this.finale = true; sfx.gold(); this.float(head(), i18n.t('miniDuckboatFinalSpurt'), 'gold'); }
     const rank = this.liveRank();
     if (this.lastRank && t - this.rankCallAt > 0.8) {
       const call = rankCall(this.lastRank, rank, final);
@@ -460,9 +462,9 @@ export class DuckBoatGame extends MiniGame {
     const me = this.myBoat, shooter = this.racers[e.i], target = e.target >= 0 ? this.racers[e.target] : null;
     const above = (b) => b.g.position.clone().add(new THREE.Vector3(0, 2.2, 0));
     if (shooter) this.spray(shooter, target);
-    if (e.i === me && shooter) { sfx.drum('kick'); if (target) this.float(above(target), '💦 명중!', 'gold'); else this.float(above(shooter), '헛방…', 'bad'); }
+    if (e.i === me && shooter) { sfx.drum('kick'); if (target) this.float(above(target), i18n.t('miniDuckboatCannonHit'), 'gold'); else this.float(above(shooter), i18n.t('miniDuckboatCannonMiss'), 'bad'); }
     else if (e.target === me && target) {
-      sfx.hurt(); this.float(above(target), '💦 물벼락!', 'bad');
+      sfx.hurt(); this.float(above(target), i18n.t('miniDuckboatSoaked'), 'bad');
       const v = $('view'); if (v) { v.classList.remove('shake'); void v.offsetWidth; v.classList.add('shake'); }
     }
   }
@@ -477,12 +479,12 @@ export class DuckBoatGame extends MiniGame {
   update(dt, t, keys) { this.keysRef = keys; super.update(dt, t, keys); }
 
   liveRank() { return liveRanks(this.race)[this.myBoat]; }
-  extraText() { return this.state === 'setup' ? '' : `${this.liveRank()}위 / ${this.racers.length}척 · 남은 ${Math.max(0, Math.ceil((L + this.me.z) * 4))}m${this.boatExtras()}`; }
+  extraText() { return this.state === 'setup' ? '' : `${i18n.t('miniDuckboatExtra', { rank: this.liveRank(), boats: this.racers.length, meters: Math.max(0, Math.ceil((L + this.me.z) * 4)) })}${this.boatExtras()}`; }
   // 리듬 콤보 · 들고 있는 아이템 표시
   boatExtras() {
     const b = this.race?.boats[this.myBoat]; if (!b || b.done) return '';
     const combo = b.rhythm?.combo || 0;
-    return `${combo > 1 ? ` · 🎵 ${combo}/${RULES.rhythm.combo}` : ''}${b.item ? ` · ${itemLabel(b.item)}(F)` : ''}${b.curse > 0 ? ' · 👻 방향 반대!' : ''}`;
+    return `${combo > 1 ? ` · 🎵 ${combo}/${RULES.rhythm.combo}` : ''}${b.item ? ` · ${itemLabel(b.item)}(F)` : ''}${b.curse > 0 ? i18n.t('miniDuckboatExtraCursed') : ''}`;
   }
 
   finish() {
@@ -501,10 +503,10 @@ export class DuckBoatGame extends MiniGame {
     super.finish();
   }
   resultRows() {
-    const rows = [['순위', `${this.place}위 / ${this.racers.length}척${this.me.done ? '' : ' (미완주)'}`], ['순위 점수', `+${this.placePts}`]];
-    if (this.timeBonus) rows.push(['남은 시간 보너스', `+${this.timeBonus}`]);
-    if (this.me.done) rows.push(['기록', `${this.me.finishT.toFixed(1)}초${this.record?.isNew && this.record.prev != null ? ' 🎉 신기록!' : ''}`]);
-    if (this.record?.best != null) rows.push([`최고 기록 (${this.racers.length}척)`, `${this.record.best.toFixed(1)}초`]);
+    const rows = [[i18n.t('miniDuckboatRowRank'), `${i18n.t('miniDuckboatRowRankValue', { place: this.place, boats: this.racers.length })}${this.me.done ? '' : i18n.t('miniDuckboatRowDnf')}`], [i18n.t('miniDuckboatRowRankPts'), `+${this.placePts}`]];
+    if (this.timeBonus) rows.push([i18n.t('miniDuckboatRowTimeBonus'), `+${this.timeBonus}`]);
+    if (this.me.done) rows.push([i18n.t('miniDuckboatRowRecord'), `${i18n.t('miniDuckboatRowSeconds', { seconds: this.me.finishT.toFixed(1) })}${this.record?.isNew && this.record.prev != null ? i18n.t('miniDuckboatRowNewRecord') : ''}`]);
+    if (this.record?.best != null) rows.push([i18n.t('miniDuckboatRowBest', { boats: this.racers.length }), i18n.t('miniDuckboatRowSeconds', { seconds: this.record.best.toFixed(1) })]);
     return rows;
   }
 }
