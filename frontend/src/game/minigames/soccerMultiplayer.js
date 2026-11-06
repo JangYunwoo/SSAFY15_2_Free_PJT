@@ -52,7 +52,7 @@ export class SoccerMultiplayerGame extends SoccerGame {
           const state = soccerPlayerReadiness(p), row = node('div', '', 'soccer-player-card'), info = node('div');
           row.dataset.ready = state.state;
           info.append(node('strong', (p.id === room.host ? '♛ ' : '') + p.name + (p.id === room.you ? ' (나)' : '')), node('small', ROLE[p.slot.split('-')[1]]));
-          row.append(info, node('span', state.icon + ' ' + state.label, 'soccer-ready-badge')); col.append(row);
+          row.append(info, node('span', [state.icon, state.label].filter(Boolean).join(' '), 'soccer-ready-badge')); col.append(row);
         }
         for (let i = members.length; i < 3; i++) col.append(node('p', 'AI 선수', 'soccer-ai-slot'));
         const choose = node('button', me?.team === team ? '내 팀' : `${TEAM[team]}로 이동`, 'btn');choose.disabled = this.status !== 'online' || me?.team === team || members.length >= 3;choose.onclick = () => this.client.send({ t: 'team', team });col.append(choose);teams.append(col);

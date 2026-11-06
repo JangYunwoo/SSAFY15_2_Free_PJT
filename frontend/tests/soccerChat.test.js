@@ -33,6 +33,7 @@ test('readiness counts only connected, ready humans and requires two participant
   assert.deepEqual(soccerReadiness(room),{ready:1,total:2,canStart:false,hint:'팀을 고르고 준비하기를 눌러 주세요.'});
   assert.equal(soccerReadiness({players:[room.players[0]]}).canStart,false);
   assert.equal(soccerReadiness({players:[]}).canStart,false);
+  assert.deepEqual(soccerPlayerReadiness(room.players[1]),{state:'waiting',label:'준비 전...',icon:''});
   assert.equal(soccerReadiness({players:room.players.map(p=>({...p,ready:true}))}).canStart,true);
   assert.equal(soccerReadiness({players:room.players.map(p=>({...p,ready:true,connected:false}))}).ready,0);
   assert.deepEqual(['ready','waiting','offline'],[soccerPlayerReadiness(room.players[0]).state,soccerPlayerReadiness(room.players[1]).state,soccerPlayerReadiness({connected:false,ready:true}).state]);

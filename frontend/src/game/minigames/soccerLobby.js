@@ -2,7 +2,7 @@ export function soccerPlayerReadiness(player) {
   if (!player.connected) return { state: 'offline', label: '연결 대기', icon: '○' };
   return player.ready
     ? { state: 'ready', label: '준비 완료', icon: '✓' }
-    : { state: 'waiting', label: '준비 전', icon: '…' };
+    : { state: 'waiting', label: '준비 전...', icon: '' };
 }
 
 export function soccerReadiness(room) {
