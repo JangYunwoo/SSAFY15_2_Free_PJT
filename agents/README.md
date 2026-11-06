@@ -11,6 +11,7 @@
 - **친구**: 운영자(`config.json` operators)는 바로, 다른 사람은 성격만큼 뜸 들여 수락
 - **돈 벌기** (`life.mjs`): 한강 물가에서 낚시 → 모이면 노량진 수산시장에 들어가 팔기. 할 일과 이유를 로그에 남김
 - **감정표현** (`social.mjs`): 가까이 온 사람에게 인사, 손 흔들면 받아 주기, 낚음 · 팔기에 반응
+- **목표 관리자** (`planner.mjs`): 꿈 · 성향 → 장기(집 · 차 · 스토리) → 중기(돈 모으기 · 사기) → 단기(오늘 벌기) 목표 나무. 완료는 서버가 원장으로 판정하고, 실패하면 그 가지만 다른 길로 바꾼다 ([docs/designs/agent-goals.md](../docs/designs/agent-goals.md))
 - **기억** (`memory.mjs`): 큰 구매 · 최고 기록 · 같이 놀기 · 퀘스트 보상 · 나를 부른 말을 종류 · 출처(직접 · 상대 말 · 소문 · AI 요약)별로 남기고, 채팅 답장 때 서버가 관련 기억을 골라 쓴다. 민감한 말은 저장하지 않는다 ([docs/designs/agent-memory.md](../docs/designs/agent-memory.md))
 - **스케줄러** (`scheduler.mjs`): 멈춤 풀기 → 관리자 지시 → 약속 → 퀘스트 → 일상 → 산책 순으로 할 일을 고르고, 급한 일이 오면 낚시 · 산책을 잠깐 멈췄다가 이어서 한다. 실패는 백오프 뒤 다시, 여러 번 실패하면 다른 일로 바꾼다 ([docs/designs/agent-scheduler.md](../docs/designs/agent-scheduler.md))
 - **기술 계약** (`skills/`): 낚시 · 미니게임 · 퀘스트를 같은 Skill 모양(canStart · start · observe · isComplete · cancel · recover)으로 실행한다 ([docs/designs/agent-skills.md](../docs/designs/agent-skills.md))

@@ -1,12 +1,13 @@
 // AI 에이전트 큰 결정 (7단계): 집·차·대출/상환 후보를 AI가 고르고 기존 게임 API가 최종 검사한다.
 import { randomUUID } from 'node:crypto';
 import { failureCodeOf } from './telemetry.mjs';
+import { WANTS_HOME } from './planner.mjs';
 
 const CHECK_MS = 15 * 60_000;
 
 export class Goals {
-  constructor({ card, api, log = () => {}, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), stopped = () => false, tracker = null, locks = null }) {
-    Object.assign(this, { card, api, log, sleep, stopped, tracker, locks });
+  constructor({ card, api, log = () => {}, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), stopped = () => false, tracker = null, locks = null, planner = null, context = () => ({}) }) {
+    Object.assign(this, { card, api, log, sleep, stopped, tracker, locks, planner, context });
   }
 
   async start() {
@@ -31,6 +32,8 @@ export class Goals {
 
   actions(state) {
     const out = [];
+    // 목표끼리 돈 겹침 (6단계): 저축 목표가 묶은 돈은 옷 · 가구 같은 작은 소비에 쓰지 않는다
+    const spendable = this.planner ? this.planner.spendable(state.coin) : state.coin;
     const active = state.loans.find((x) => ['ACTIVE', 'OVERDUE'].includes(x.status) && Number(x.owed) > 0);
     if (active && state.coin >= 100) {
       const amount = Math.max(1, Math.min(Number(active.owed), Math.floor(state.coin * 0.25)));
@@ -44,7 +47,7 @@ export class Goals {
     }
     const homes = state.properties.filter((x) => x.status === 'AVAILABLE' && !((x.requirements?.blockers) || []).some((b) => b !== 'INSUFFICIENT_COIN'))
       .sort((a, b) => Number(a.price) - Number(b.price));
-    if (homes.length && /집/.test(this.card.wish || '')) {
+    if (homes.length && WANTS_HOME.test(this.card.wish || '')) {
       const home = homes[0];
       if (Number(home.price) <= state.coin * 0.85) {
         out.push({ id: 'buy_home', dedupe: `buy_home:${home.parcelId}`, about: `${home.name} 집 ${home.price}냥에 사기`, run: () => this.write(`/api/v1/property-parcels/${home.parcelId}/purchase`) });
@@ -56,7 +59,7 @@ export class Goals {
     const inventory = state.customization?.inventory ?? {};
     const equipped = state.customization?.equipped ?? {};
     const wearables = state.catalog.filter((item) => item.slot && item.kind !== 'furniture' && !item.reward
-      && !inventory[item.id] && equipped[item.slot] !== item.id && Number(item.price) > 0 && Number(item.price) <= state.coin * 0.15);
+      && !inventory[item.id] && equipped[item.slot] !== item.id && Number(item.price) > 0 && Number(item.price) <= spendable * 0.15);
     if (wearables.length) {
       const item = wearables[Math.floor(((Number(this.card.talk) || 50) / 101) * wearables.length) % wearables.length];
       out.push({ id: 'buy_style', dedupe: `buy_style:${item.id}`, about: `${item.name ?? item.id} 사서 입기`, run: async () => {
@@ -65,7 +68,7 @@ export class Goals {
       } });
     }
     const furniture = state.catalog.filter((item) => item.kind === 'furniture' && !item.reward
-      && Number(item.price) > 0 && Number(item.price) <= state.coin * 0.1);
+      && Number(item.price) > 0 && Number(item.price) <= spendable * 0.1);
     const house = Array.isArray(state.customization?.house) ? state.customization.house : [];
     if (furniture.length && house.length < 6) {
       const item = furniture[house.length % furniture.length];
@@ -84,9 +87,17 @@ export class Goals {
 
   async check() {
     const state = await this.read();
+    if (this.planner) {
+      const ctx = this.context() ?? {};
+      const synced = await this.planner.sync({ coins: state.coin, homes: state.properties, models: state.vehicles, act: ctx.act ?? null,
+        dailyIncome: ctx.dailyIncome ?? null }).catch(() => null);
+      if (synced?.changed) this.log(`목표 다시 계획: ${synced.changed}개 가지 바뀜`);
+    }
     const actions = this.actions(state);
     if (!actions.length) return null;
-    const preferred = /집/.test(this.card.wish || '') ? actions.find((x) => x.id.includes('home')) : actions.find((x) => x.id === 'buy_car');
+    const planned = this.planner?.preferredAction();
+    const preferred = (planned && actions.find((x) => x.id === planned))
+      ?? (WANTS_HOME.test(this.card.wish || '') ? actions.find((x) => x.id.includes('home')) : actions.find((x) => x.id === 'buy_car'));
     const rule = preferred ?? actions[0];
     const d = await this.api('POST', '/api/v1/agent/decide', {
       candidates: actions.map((x) => ({ id: x.id, about: x.about })), rulePick: rule.id, ruleWhy: `${this.card.wish} 목표와 현재 ${state.coin}냥을 고려`,
@@ -108,6 +119,7 @@ export class Goals {
       if (result?.ok) this.tracker.done(tracked, { detail: summary });
       else this.tracker.fail(tracked, failureCodeOf(result), summary);
     }
+    if (!result?.ok) await this.planner?.recordFailure(action.id, failureCodeOf(result), summary);
     await this.api('POST', '/api/v1/agent/journal', { kind: 'did', activity: action.id, coins: result?.ok ? -Number(result.json?.price ?? result.json?.paid ?? 0) : 0, count: 1, summary }).catch(() => null);
     if (d?.json?.id) await this.api('POST', `/api/v1/agent/decisions/${d.json.id}/result`, { result: summary }).catch(() => null);
     this.log(`큰 결정: ${summary}`);

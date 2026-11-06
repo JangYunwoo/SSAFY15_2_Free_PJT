@@ -40,6 +40,7 @@ import { ActionTracker, StallDetector, dedupeControl, heartbeatOf } from './tele
 import { Checkpoint, EventLog, LIFE_EVENT_TYPES, WorldModel } from './world.mjs';
 import { ResourceLocks } from './scheduler.mjs';
 import { MemoryClient, memoriesOfAction, memoryOfChat, memoryOfGoal } from './memory.mjs';
+import { Planner } from './planner.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -161,7 +162,9 @@ class Agent {
       residentId: (name) => [...this.chat.people].find(([, value]) => value === name)?.[0],
       ask: (to) => this.ws?.readyState === WebSocket.OPEN && this.ws.send(JSON.stringify({ t: 'ride.ask', to })),
     });
-    this.goals = new Goals({ card, api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
+    // 목표 관리자 (6단계): 꿈 → 장기 · 중기 · 단기 목표, 서버가 원장으로 완료 판정
+    this.planner = new Planner({ card, api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m) });
+    this.goals = new Goals({ card, planner: this.planner, context: () => ({ act: this.world.facts?.story?.act ?? null }), api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
       log: (m) => log(this.who, m), stopped: () => this.stopped, tracker: this.tracker, locks: this.locks });
     this.goalsStarted = false;
     this.questing = new Questing({ card, life: this.life,
@@ -174,6 +177,7 @@ class Agent {
       if (type) this.events.emit(type, { payload: compactInfo(info), participants: info?.names ?? [], place: this.wander.place,
         correlationId: this.life.action?.key ?? null });
     };
+    this.life.bias = (activity) => this.planner.activityBias(activity); // 오늘 벌 목표가 있으면 돈 버는 일을 더 고름
     this.goals.onDone = (actionId, summary) => { const m = memoryOfGoal(actionId, summary); if (m) this.memory.remember(...m); };
     this.chat.onHeard = (speaker, text) => {
       if (this.agentNames.has(speaker)) return; // 에이전트끼리 대화는 8단계에서 양쪽 기억으로
