@@ -33,11 +33,11 @@ export function lifeHabits(card) {
 }
 
 export class Life {
-  constructor({ wander, card, api, log = () => {}, rng = Math.random, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), available = () => true }) {
-    Object.assign(this, { wander, card, api, log, rng, sleep, now, available });
+  constructor({ wander, card, api, log = () => {}, rng = Math.random, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), available = () => true, farm = null }) {
+    Object.assign(this, { wander, card, api, log, rng, sleep, now, available, farm });
     this.grid = wander.grid;
     this.habits = lifeHabits(card);
-    this.state = 'free';   // free · toFish · fishing · toMarket · market
+    this.state = 'free';   // free · toFish · fishing · toMarket · market · farming
     this.phase = 'off';    // 낚시 단계 (다른 화면에 보낼 것)
     this.fish = 0;         // 들고 있는 물고기 수
     this.sellAt = this.randInt(...this.habits.sellAt);
@@ -59,6 +59,7 @@ export class Life {
     const r = await this.api('GET', '/api/v1/fishing/catches').catch(() => null);
     const list = Array.isArray(r?.json) ? r.json : r?.json?.items ?? r?.json?.catches ?? [];
     this.fish = list.length;
+    await this.farm?.refresh(true).catch(() => null);
     this.loop().catch((err) => this.log(`생활 오류: ${err.message}`));
   }
 
@@ -68,6 +69,7 @@ export class Life {
     while (!this.stopped) {
       // 걷는 중이거나 아직 쉬는 중이면 기다림
       if (!this.available() || this.wander.path || this.wander.rest > 0) { await this.sleep(500); continue; }
+      await this.farm?.refresh().catch(() => null); // 5분에 한 번 텃밭 · 지갑
       await this.next();
     }
   }
@@ -81,6 +83,8 @@ export class Life {
     const out = [];
     if (this.fish >= this.sellAt && this.grid.markets.length) out.push({ id: 'sell', about: `물고기 ${this.fish}마리를 노량진에서 팔기` });
     if (this.grid.fishSpots.length) out.push({ id: 'fishing', about: `한강에서 낚시하기 (현재 ${this.fish}마리)` });
+    const farming = this.farm?.candidate();
+    if (farming) out.push(farming);
     out.push({ id: 'explore', about: '명소나 집 주변을 산책하고 구경하기' });
     return out;
   }
@@ -143,7 +147,7 @@ export class Life {
   }
 
   remember(activity) { this.recent.push(activity); if (this.recent.length > 5) this.recent.shift(); }
-  force(activity) { if (['fishing', 'explore'].includes(activity)) this.forcedNext = activity; }
+  force(activity) { if (['fishing', 'explore', 'farming'].includes(activity)) this.forcedNext = activity; }
 
   /** 다음 할 일 하나를 고르고 끝까지 한다 */
   async next() {
@@ -152,6 +156,7 @@ export class Life {
     let result;
     if (choice.pick === 'sell') result = await this.sell();
     else if (choice.pick === 'fishing') result = await this.goFish();
+    else if (choice.pick === 'farming') result = await this.goFarm();
     else result = await this.explore();
     const summary = result?.summary ?? `${choice.pick} 끝`;
     await this.api('POST', '/api/v1/agent/journal', { kind: 'did', activity: choice.pick, coins: result?.coins ?? null, count: result?.count ?? 1, summary }).catch(() => null);
@@ -164,6 +169,13 @@ export class Life {
     while (!this.stopped && this.wander.path) await this.sleep(500);
     if (this.grid.spots.some((s) => s.id === why)) this.onEvent('arrived', { id: why });
     return { summary: `${why ?? '주변'} 구경`, count: 1 };
+  }
+
+  // ---------- 농사 (farm.mjs) ----------
+  async goFarm() {
+    this.state = 'farming';
+    try { return await this.farm.session({ travel: (target, why) => this.travelAndWait(target, why) }); }
+    finally { this.state = 'free'; this.wander.rest = this.rand(3, 12); }
   }
 
   // ---------- 낚시 ----------
