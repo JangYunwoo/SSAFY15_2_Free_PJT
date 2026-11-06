@@ -9,8 +9,9 @@ import { propertyApi } from '../api/propertyApi.js';
 import { homeSiteApi } from '../api/homeSiteApi.js';
 import { walletApi } from '../api/walletApi.js';
 import { newKey } from '../api/v1.js';
+import { i18n } from '../i18n.js';
 
-// 서버 오류 코드 → 화면 문구
+// 서버 오류 코드 → 화면 문구 (한국어 원문 · 화면에는 propertyMessage 로 현재 언어 문구를 쓴다 · 키 housingError_<코드>)
 export const PROPERTY_MESSAGES = {
   INSUFFICIENT_COIN: '냥이 모자라요',
   ALREADY_OWNED: '이미 가진 집이에요',
@@ -41,6 +42,8 @@ export const PROPERTY_MESSAGES = {
   PROPERTY_SUSPENDED: '지금은 쓸 수 없는 부동산이에요',
   ARITHMETIC_OVERFLOW: '금액이 너무 커서 처리할 수 없어요',
 };
+/** 오류 코드의 현재 언어 문구 (카탈로그에 없으면 표의 한국어) */
+export const propertyMessage = (code) => { if (!code || !PROPERTY_MESSAGES[code]) return undefined; const key = `housingError_${code}`; const text = i18n.t(key); return text === key ? PROPERTY_MESSAGES[code] : text; };
 
 // 판매 차단 사유 한 줄. 담보는 연체 여부를 구분해 보여 줌
 // 꾸밀 수 있는 내 집 (홈데코 벽지 · 바닥 · 가구점 놓아 보기 공통): 내 부동산 목록(/me/properties)에는 텃밭 · 짓는 중인 땅 · 파는 중인 매물도 섞여 있음
@@ -49,12 +52,12 @@ export const isDecoratableHome = (m) => !!m.spaceId && m.status === 'ACTIVE' && 
 export function blockerText(blocker) {
   if (!blocker) return '';
   if (blocker.code === 'PROPERTY_COLLATERALIZED' && blocker.details?.loanStatus === 'OVERDUE')
-    return '연체 중인 대출의 담보예요. 압류되기 전에 먼저 갚아 주세요';
-  return PROPERTY_MESSAGES[blocker.code] || blocker.message || blocker.code;
+    return i18n.t('housingErrorOverdue');
+  return propertyMessage(blocker.code) || blocker.message || blocker.code;
 }
 
 const failure = (e, fallback) => ({ ok: false, code: e.code, status: e.status, details: e.details,
-  message: PROPERTY_MESSAGES[e.code] || e.message || fallback, coinBalance: e.details?.coinBalance });
+  message: propertyMessage(e.code) || e.message || fallback, coinBalance: e.details?.coinBalance });
 
 const DEFAULT_SOURCES = { wallet: () => walletApi.wallet() };
 
@@ -153,7 +156,7 @@ export class Housing {
       return { ok: true, ...r, fresh: await this.refreshAll() };
     } catch (e) {
       if (e.status) this.pendingBuy = null; // 서버가 답한 거절은 다시 보내도 같음
-      const message = PROPERTY_MESSAGES[e.code] || e.message || '집을 사지 못했어요';
+      const message = propertyMessage(e.code) || e.message || i18n.t('housingBuyFailed');
       return { ok: false, code: e.code, message, coinBalance: e.details?.coinBalance };
     }
   }

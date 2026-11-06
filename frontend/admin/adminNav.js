@@ -37,6 +37,17 @@ export const MENU = [
   ] },
 ];
 
+/** 번역 키 (AdminApp 가 t 로 읽는다 · MENU 의 한국어 라벨은 기본 언어 원문) */
+export const NAV_KEYS = Object.freeze({ today: 'adminNavToday', users: 'adminNavUsers', content: 'adminNavContent', analytics: 'adminNavAnalytics', dev: 'adminNavDev' });
+export const TAB_KEYS = Object.freeze({
+  dashboard: 'adminTabDashboard', qa: 'adminTabQa', checklist: 'adminTabChecklist', reports: 'adminTabReports', players: 'adminTabPlayers', 'chat-history': 'adminTabChatHistory',
+  campaigns: 'adminTabCampaigns', notices: 'adminTabNotices', content: 'adminTabContent', generation: 'adminTabGeneration', fishing: 'adminTabFishing', seasons: 'adminTabSeasons',
+  battle: 'adminTabBattle', npc: 'adminTabNpc', ops: 'adminTabOps', switches: 'adminTabSwitches', retention: 'adminTabRetention', heatmap: 'adminTabHeatmap', story: 'adminTabStory',
+  economy: 'adminTabEconomy', queries: 'adminTabQueries', audit: 'adminTabAudit',
+});
+/** 탭 이름을 현재 언어로 (t 가 키를 모르면 한국어 라벨) */
+export function tabLabelIn(id, t) { const key = TAB_KEYS[id]; const text = key ? t(key) : key; return text && text !== key ? text : tabLabel(id); }
+
 export const TABS = MENU.flatMap((g) => g.tabs);
 export const DEFAULT_TAB = 'dashboard';
 const KNOWN = new Set(TABS.map(([id]) => id));

@@ -26,7 +26,8 @@ import ContentAdmin from './ContentAdmin.jsx';
 import Switches from './Switches.jsx';
 import { adminApi, gateFromError } from './adminApi.js';
 import { when } from './adminFormat.js';
-import { MENU, parseRoute, routeHash, tabLabel } from './adminNav.js';
+import { MENU, NAV_KEYS, parseRoute, routeHash, tabLabelIn } from './adminNav.js';
+import { LANGUAGES, useI18n } from '../src/i18n.js';
 import { FRESHNESS } from './adminWords.js';
 
 // ============================================================
@@ -53,6 +54,7 @@ function useRoute() {
 }
 
 export default function AdminApp() {
+  const { t, language, setLanguage } = useI18n();
   const [gate, setGate] = useState('checking'); // checking · login · denied · ok
   const [route, go] = useRoute();
   const { tab } = route;
@@ -67,7 +69,7 @@ export default function AdminApp() {
       .catch((e) => setGate(gateFromError(e)));
   }, [api]);
   useEffect(check, [check]);
-  useEffect(() => { document.title = `${tabLabel(tab)} · 동글서울 관리자`; }, [tab]);
+  useEffect(() => { document.title = `${tabLabelIn(tab, t)} · ${t('adminTitle')}`; }, [tab, t, language]);
 
   // 점검 중이면 모든 관리자 화면 위에 빨간 띠 (30초마다 확인)
   const [maint, setMaint] = useState(null);
@@ -79,36 +81,37 @@ export default function AdminApp() {
     return () => clearInterval(t);
   }, [gate, tab]);
 
-  if (gate === 'checking') return <main className="center">확인 중…</main>;
+  if (gate === 'checking') return <main className="center">{t('adminChecking')}</main>;
   // 게임에 일반 계정으로 로그인돼 있어도(403) 로그인 화면부터. 관리자로 로그인하면 세션이 바뀐다
   if (gate === 'login' || gate === 'denied') return <Login onDone={check} />;
 
   return (
     <div className="admin">
-      <nav className="side" aria-label="관리자 메뉴">
-        <h1>동글서울 관리자</h1>
+      <nav className="side" aria-label={t('adminMenuAria')}>
+        <h1>{t('adminTitle')}</h1>
         {MENU.map((group) => (
           <div key={group.id} className="side-group">
-            <h2>{group.label}</h2>
-            {group.tabs.map(([id, label]) => (
-              <a key={id} href={routeHash({ tab: id })} className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined}>{label}</a>
+            <h2>{NAV_KEYS[group.id] ? t(NAV_KEYS[group.id]) : group.label}</h2>
+            {group.tabs.map(([id]) => (
+              <a key={id} href={routeHash({ tab: id })} className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined}>{tabLabelIn(id, t)}</a>
             ))}
           </div>
         ))}
         <div className="side-foot">
-          <a href="../">← 게임으로</a>
+          <a href="../">{t('adminBackToGame')}</a>
           <Logout onDone={() => setGate('login')} />
+          <label className="side-lang">{t('adminLanguage')} <select value={language} onChange={(e) => setLanguage(e.target.value)}>{LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}</select></label>
         </div>
       </nav>
       <main>
         <header className="page-head">
-          <h1>{tabLabel(tab)}</h1>
+          <h1>{tabLabelIn(tab, t)}</h1>
           {FRESHNESS[tab] && <span className={`fresh ${FRESHNESS[tab][0]}`}>{FRESHNESS[tab][0] === 'live' ? '● ' : '◷ '}{FRESHNESS[tab][1]}</span>}
         </header>
         {maint && (
           <div className="maint-banner" role="alert">
-            🛠️ 지금 점검 중이에요 · {when(maint.startsAt)} ~ {when(maint.endsAt)} (예상) · 관리자 말고는 섬에 못 들어와요.
-            <button type="button" className="ghost" onClick={() => go('notices')}>점검 화면으로</button>
+            {t('adminMaintBanner', { from: when(maint.startsAt), to: when(maint.endsAt) })}
+            <button type="button" className="ghost" onClick={() => go('notices')}>{t('adminMaintToNotices')}</button>
           </div>
         )}
         {tab === 'dashboard' && <Dashboard api={api} onOpenTab={go} />}
