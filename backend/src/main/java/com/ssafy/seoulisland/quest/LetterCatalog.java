@@ -7,7 +7,7 @@ import java.util.random.RandomGenerator;
 /**
  * 새 퀘스트: 주민이 보내는 짧은 편지 목록.
  * starter 편지(물고기 · 야경 · 면허)는 몽실 사장 인사가 끝나면 한꺼번에 오고 (황금딸기는 밭을 살 돈이 있어야 해서 나중에), 나머지는 하나씩 직전과 다른 종류를 먼저 골라 보낸다 ({@link LetterService#next}).
- * 한 편지를 끝내고 {@link LetterService#NEXT_DELAY_SECONDS}초가 지나야 다음 편지가 온다.
+ * 열린 편지를 다 끝내면 {@link LetterService#REST_SECONDS}초 쉬었다가 다음 편지가 온다 (남아 있으면 {@link LetterService#STUCK_SECONDS}초 막혀야).
  *
  * <p>action: 화면이 편지의 [가 보기] 단추로 할 일 (engine.guideMainStoryJob 종류 · 'license' 는 면허 시험장 안내).
  * done: 편지가 온 뒤의 증거로 끝났는지 본다 ({@link LetterService#done}) · 끝내면 rewardMin~rewardMax 냥 중 하나 (난이도 · 걸리는 시간에 따라).

@@ -37,16 +37,18 @@ import tools.jackson.databind.JsonNode;
  *   <li>{@link #list}: 열린 편지마다 '편지가 온 뒤'의 증거를 보고 끝났으면 done_at 을 채우고
  *       편지마다 정한 범위(rewardMin~rewardMax) 안에서 무작위로 뽑은 냥을 준다 (편지를 읽었는지는 따지지 않음).</li>
  * </ul>
- * 언제 다음 편지를 부를지(끝내고 30~60초 · 오래 안 하면 하나 더)는 화면 쪽 편지 시계(letterQuest.js)가 정한다.
+ * 다음 편지까지 남은 시간(nextInSeconds)은 서버가 정하고, 화면 쪽 편지 시계(letterQuest.js)는 그걸 세다가 0 이면 부른다.
+ * 열린 편지를 다 끝내면 {@link #REST_SECONDS} 쉬었다가 한 통 (섬 구경하는 틈) · 열린 편지가 있으면 새 편지 없음,
+ * 다만 {@link #STUCK_SECONDS} 동안 아무 일도 없으면(막힘) 다른 종류로 한 통 더.
  */
 @Service
 public class LetterService {
     /** 한 번에 열려 있을 수 있는 편지 수 (starter 3통이 한꺼번에 와도 들어가게) */
     public static final int OPEN_MAX = 3;
-    /** 편지를 끝내고 다음 편지가 오기까지 기다리는 시간 (초) — 끝낸 직후에 바로 다음 편지를 주지 않는다 */
-    public static final int NEXT_DELAY_SECONDS = 180;
-    /** 열린 편지가 있는데 끝낸 게 없을 때, 마지막 편지 뒤 이만큼 지나면 하나 더 (초) */
-    public static final int IDLE_EXTRA_SECONDS = 600;
+    /** 열린 편지를 다 끝낸 뒤 다음 편지가 오기까지 쉬는 시간 (초) — 끝내자마자 오지 않고 섬을 좀 구경하게 */
+    public static final int REST_SECONDS = 300;
+    /** 열린 편지가 남아 있으면 새 편지는 안 옴 · 마지막으로 받거나 끝낸 뒤 이만큼 아무 일도 없으면(막힘) 하나 더 (초) */
+    public static final int STUCK_SECONDS = 1200;
     /** 야경 편지: 섬 시각 저녁 6시~9시 · 서버와 화면 시계 차이 여유 (시간) */
     static final double NIGHT_VIEW_FROM = 18, NIGHT_VIEW_TO = 21, HOUR_SLACK = 0.3;
     /** 야경 편지: 남산타워 입구(퀘스트 체크포인트 BUGAK_NIGHT 자리)에서 이만큼 더 떨어져도 인정 */
@@ -145,7 +147,7 @@ public class LetterService {
             return withSent(list(player), out);
         }
         if ((int) now.get("open") >= OPEN_MAX) return withSent(now, out);
-        // 끝낸 직후에 바로 다음 편지를 주지 않고 NEXT_DELAY_SECONDS 뒤에 (서버가 시계를 쥠 · 화면을 새로고침해도 그대로)
+        // 다 끝내면 REST_SECONDS 쉬었다가 · 열린 편지가 있으면 STUCK_SECONDS 막혀야 (서버가 시계를 쥠 · 화면을 새로고침해도 그대로)
         Long wait = (Long) now.get("nextInSeconds");
         if (wait != null && wait > 0) return withSent(now, out);
         Category last = LetterCatalog.find(sent.get(sent.size() - 1).code()).map(Letter::category).orElse(null);
@@ -372,9 +374,9 @@ public class LetterService {
 
     /**
      * 다음 편지까지 남은 초 (0 = 지금 보내도 됨 · null = 더 보낼 수 없음: 열린 편지가 가득이거나 다 보냄).
-     * 마지막으로 끝낸 편지가 마지막으로 보낸 편지보다 뒤면 그 뒤 {@link #NEXT_DELAY_SECONDS}초,
-     * 끝낸 게 없으면 (열린 편지가 하나도 없을 때) 마지막으로 보낸 뒤 같은 시간, 열린 편지가 있으면 {@link #IDLE_EXTRA_SECONDS}초.
-     * 이미 해 둬서 조용히 넘긴 편지(보상 0)는 끝낸 것으로 안 센다.
+     * 기준 시각 = 마지막으로 보내거나 끝낸 때 (이미 해 둬서 조용히 넘긴 편지(보상 0)는 끝낸 것으로 안 셈).
+     * 열린 편지가 없으면 그 뒤 {@link #REST_SECONDS}초 (다 끝내고 쉬는 시간),
+     * 열린 편지가 있으면 그 뒤 {@link #STUCK_SECONDS}초 (그동안 아무것도 못 끝내면 다른 편지 하나 더).
      */
     private static Long nextInSeconds(List<Row> rows, int open, Instant now) {
         if (rows.isEmpty()) return 0L;
@@ -382,8 +384,8 @@ public class LetterService {
         Instant lastSent = rows.stream().map(Row::sentAt).max(Instant::compareTo).orElseThrow();
         Instant lastDone = rows.stream().filter(r -> r.doneAt() != null && r.rewardCoins() != null && r.rewardCoins() > 0)
                 .map(Row::doneAt).max(Instant::compareTo).orElse(null);
-        Instant ready = lastDone != null && lastDone.isAfter(lastSent) ? lastDone.plusSeconds(NEXT_DELAY_SECONDS)
-                : lastSent.plusSeconds(open == 0 ? NEXT_DELAY_SECONDS : IDLE_EXTRA_SECONDS);
+        Instant last = lastDone != null && lastDone.isAfter(lastSent) ? lastDone : lastSent;
+        Instant ready = last.plusSeconds(open == 0 ? REST_SECONDS : STUCK_SECONDS);
         long wait = (long) Math.ceil(Duration.between(now, ready).toMillis() / 1000.0);
         return Math.max(0L, wait);
     }

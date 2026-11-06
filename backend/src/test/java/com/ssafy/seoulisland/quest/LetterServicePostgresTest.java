@@ -179,7 +179,7 @@ class LetterServicePostgresTest {
         assertThat(first.get("open")).isEqualTo(2);
         assertThat(coins()).as("넘긴 편지는 보상 없음").isZero();
 
-        assertThat(letters.next(playerId).get("sent")).as("끝낸 게 없어도 열린 편지가 있으면 한참(10분) 뒤에나 하나 더").isEqualTo(List.of());
+        assertThat(letters.next(playerId).get("sent")).as("끝낸 게 없어도 열린 편지가 있으면 한참(20분) 막혀야 하나 더").isEqualTo(List.of());
         ageLetters();
         var second = letters.next(playerId);
         assertThat(second.get("sent")).as("그다음은 하나씩").isEqualTo(List.of("GOLDEN_STRAWBERRY"));
@@ -189,21 +189,38 @@ class LetterServicePostgresTest {
     }
 
     @Test
-    void theNextLetterComesOnlyAfterTheDelayFollowingAFinishedLetter() {
+    void whileLettersAreStillOpenFinishingOneDoesNotBringANewOneSoon() {
         letters.next(playerId);
         jdbc.update("INSERT INTO driving_license_tests(id,player_id,status,finished_at) VALUES (?,?,'PASSED',now())", UUID.randomUUID(), playerId);
         var done = letters.list(playerId); // 면허 끝 → 열린 편지 2통 (자리는 있음)
         assertThat(done.get("open")).isEqualTo(2);
-        assertThat((Long) done.get("nextInSeconds")).as("끝낸 직후에는 기다림").isBetween(1L, (long) LetterService.NEXT_DELAY_SECONDS);
+        assertThat((Long) done.get("nextInSeconds")).as("열린 편지가 남아 있으면 쉬는 시간보다 훨씬 김 (막혔을 때만)")
+                .isGreaterThan((long) LetterService.REST_SECONDS).isLessThanOrEqualTo((long) LetterService.STUCK_SECONDS);
 
         var tooSoon = letters.next(playerId);
-        assertThat(tooSoon.get("sent")).as("끝낸 직후에는 다음 편지를 안 줌").isEqualTo(List.of());
+        assertThat(tooSoon.get("sent")).as("열린 편지가 있으면 다음 편지를 안 줌").isEqualTo(List.of());
         assertThat(mails()).isEqualTo(3);
 
-        ageLetters();
+        ageLetters(); // 한 시간 동안 아무것도 못 끝냄 → 막힘
         assertThat(letters.list(playerId).get("nextInSeconds")).as("시간이 지나면 바로 받을 수 있음").isEqualTo(0L);
         assertThat((List<?>) letters.next(playerId).get("sent")).as("시간이 지나면 다음 편지 하나").hasSize(1);
         assertThat(mails()).isEqualTo(4);
+    }
+
+    @Test
+    void afterEveryOpenLetterIsDoneTheNextOneWaitsForTheRestTime() {
+        letters.next(playerId); // starter 3통
+        jdbc.update("UPDATE npc_letters SET done_at=now(), reward_coins=50 WHERE player_id=?", playerId); // 셋 다 끝냄
+        var rest = letters.list(playerId);
+        assertThat(rest.get("open")).isEqualTo(0);
+        assertThat((Long) rest.get("nextInSeconds")).as("다 끝내자마자는 안 오고 쉬는 시간(5분) 뒤")
+                .isGreaterThan((long) LetterService.REST_SECONDS - 5).isLessThanOrEqualTo((long) LetterService.REST_SECONDS);
+        assertThat(letters.next(playerId).get("sent")).as("쉬는 동안엔 편지 없음").isEqualTo(List.of());
+
+        jdbc.update("UPDATE npc_letters SET sent_at=sent_at - interval '6 minutes', done_at=done_at - interval '6 minutes' WHERE player_id=?", playerId);
+        assertThat(letters.list(playerId).get("nextInSeconds")).as("쉬는 시간이 지나면 바로").isEqualTo(0L);
+        assertThat((List<?>) letters.next(playerId).get("sent")).as("한 통만").hasSize(1);
+        assertThat(letters.list(playerId).get("open")).isEqualTo(1);
     }
 
     @Test
