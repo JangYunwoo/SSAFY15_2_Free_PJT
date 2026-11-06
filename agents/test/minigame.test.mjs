@@ -63,6 +63,16 @@ test('한 판: 명소까지 가서 티켓 → 사람 시간만큼 → 상한 안
   assert.equal(mg.candidate() !== null, true, '한도 전엔 또 할 수 있음');
 });
 
+test('같이 놀 때 정한 게임을 그대로 한다', async () => {
+  const s = server();
+  const w = new Wanderer(grid, cards[0], { rng: () => 0.5 });
+  const mg = new Minigame({ card: cards[0], api: s.api, wander: w, ...quick });
+  const travelled = [];
+  await mg.session({ gameId: 'karaoke', travel: async (target, why) => { travelled.push(why); return true; } });
+  assert.deepEqual(travelled, ['karaoke']);
+  assert.ok(s.calls[0].path.includes('/karaoke/start'));
+});
+
 test('하루 한도에 걸리면 한참 쉰다 · 방금 한 게임은 다시 안 고른다', async () => {
   const s = server({ capAt: 10 });
   const w = new Wanderer(grid, cards[0], { rng: () => 0.5 });

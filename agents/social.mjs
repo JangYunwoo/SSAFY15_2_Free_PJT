@@ -97,9 +97,10 @@ export class Social {
       missed: () => 'sad',
       sold: () => (this.rng() < 0.6 ? 'hooray' : 'dance'),
       arrived: () => (this.rng() < 0.5 ? 'think' : 'wow'),
+      meetup: () => 'wave',
     }[kind];
     if (!pick) return;
-    const chance = kind === 'arrived' ? this.habits.eventChance * 0.3 : this.habits.eventChance;
+    const chance = kind === 'meetup' ? 1 : kind === 'arrived' ? this.habits.eventChance * 0.3 : this.habits.eventChance;
     if (this.rng() < chance) this.later(pick(), kind, 300, 1500);
   }
 

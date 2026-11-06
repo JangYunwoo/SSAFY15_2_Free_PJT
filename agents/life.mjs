@@ -46,6 +46,7 @@ export class Life {
     this.plan = [];
     this.forcedNext = null;
     this.forcedPlace = null;
+    this.forcedTogether = null;
     this.recent = [];
     this.planUntil = 0;
     this.onEvent = () => {}; // (kind, info) → 감정표현 (social.mjs): caught · missed · sold · arrived
@@ -163,9 +164,23 @@ export class Life {
   forcePlace(placeId) {
     if (this.grid.spots.some((spot) => spot.id === placeId)) this.forcedPlace = placeId;
   }
+  forceTogether(plan) {
+    if (this.forcedTogether || this.busy || !plan?.spot || !this.grid.spots.some((spot) => spot.id === plan.spot)) return false;
+    this.forcedTogether = plan;
+    return true;
+  }
 
   /** 다음 할 일 하나를 고르고 끝까지 한다 */
   async next() {
+    if (this.forcedTogether) {
+      const plan = this.forcedTogether;
+      this.forcedTogether = null;
+      const result = await this.goTogether(plan);
+      await this.api('POST', '/api/v1/agent/journal', {
+        kind: 'did', activity: 'together', coins: result.coins ?? null, count: result.count ?? 1, summary: result.summary,
+      }).catch(() => null);
+      return;
+    }
     if (this.forcedPlace) {
       const placeId = this.forcedPlace;
       this.forcedPlace = null;
@@ -199,6 +214,27 @@ export class Life {
     } finally {
       this.state = 'free';
       this.wander.rest = this.rand(3, 8);
+    }
+  }
+
+  async goTogether(plan) {
+    this.state = 'together';
+    try {
+      this.onEvent('meetup', { names: plan.names ?? [] });
+      if (plan.gameId) {
+        const result = await this.minigame.session({
+          gameId: plan.gameId,
+          travel: (target, why) => this.travelAndWait(target, why),
+        });
+        return { ...result, summary: `${(plan.names ?? []).join('·')}와 같이 ${result.summary}` };
+      }
+      const spot = this.grid.spots.find((item) => item.id === plan.spot);
+      const arrived = await this.travelAndWait(spot, plan.spot, { look: { x: spot.lx, z: spot.lz } });
+      if (arrived) await this.sleep(this.rand(15, 45) * 1000);
+      return { summary: `${(plan.names ?? []).join('·')}와 ${plan.spot} 구경`, count: arrived ? 1 : 0 };
+    } finally {
+      this.state = 'free';
+      this.wander.rest = this.rand(3, 10);
     }
   }
 

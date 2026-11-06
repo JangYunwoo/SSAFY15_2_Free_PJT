@@ -134,6 +134,17 @@ test('관리자 장소 지시를 받으면 해당 명소까지 이동하고 일�
   assert.equal(life.state, 'free');
 });
 
+test('같이 구경 약속을 받으면 같은 명소로 가고 together 일기를 남긴다', async () => {
+  const { life, wander, calls } = world(daesan, 29);
+  assert.equal(life.forceTogether({ spot: 'coex', names: ['돼산', '와카치카'] }), true);
+  await life.next();
+  const coex = grid.spots.find((spot) => spot.id === 'coex');
+  assert.ok(Math.hypot(wander.x - coex.x, wander.z - coex.z) < 2);
+  const journal = calls.find((call) => call.path === '/api/v1/agent/journal');
+  assert.ok(journal);
+  assert.equal(life.state, 'free');
+});
+
 test('성격: 낚시 좋아하면 낚시를 더 고르고 더 오래, 저축형은 더 모아서 팖', () => {
   const fisher = lifeHabits({ likes: ['fishing'], saving: 20 });
   const other = lifeHabits({ likes: ['farming'], saving: 85 });
