@@ -47,6 +47,7 @@ export class Life {
     this.forcedNext = null;
     this.forcedPlace = null;
     this.forcedTogether = null;
+    this.forcedQuest = null;
     this.recent = [];
     this.planUntil = 0;
     this.onEvent = () => {}; // (kind, info) → 감정표현 (social.mjs): caught · missed · sold · arrived
@@ -169,9 +170,23 @@ export class Life {
     this.forcedTogether = plan;
     return true;
   }
+  forceQuest(plan) {
+    if (this.forcedQuest || !plan?.runId || !plan?.checkpoints?.length) return false;
+    this.forcedQuest = plan;
+    return true;
+  }
 
   /** 다음 할 일 하나를 고르고 끝까지 한다 */
   async next() {
+    if (this.forcedQuest) {
+      const plan = this.forcedQuest;
+      this.forcedQuest = null;
+      const result = await this.goQuest(plan);
+      await this.api('POST', '/api/v1/agent/journal', {
+        kind: 'did', activity: 'story', coins: result.coins ?? null, count: result.count ?? 1, summary: result.summary,
+      }).catch(() => null);
+      return;
+    }
     if (this.forcedTogether) {
       const plan = this.forcedTogether;
       this.forcedTogether = null;
@@ -232,6 +247,31 @@ export class Life {
       const arrived = await this.travelAndWait(spot, plan.spot, { look: { x: spot.lx, z: spot.lz } });
       if (arrived) await this.sleep(this.rand(15, 45) * 1000);
       return { summary: `${(plan.names ?? []).join('·')}와 ${plan.spot} 구경`, count: arrived ? 1 : 0 };
+    } finally {
+      this.state = 'free';
+      this.wander.rest = this.rand(3, 10);
+    }
+  }
+
+  async goQuest(plan) {
+    this.state = 'story';
+    let reached = 0;
+    try {
+      for (const checkpoint of plan.checkpoints) {
+        const target = checkpoint.position;
+        if (!target || !(await this.travelAndWait(target, `quest:${checkpoint.code}`))) break;
+        const result = await this.api('POST', `/api/v1/quest-runs/${plan.runId}/checkpoints/${encodeURIComponent(checkpoint.code)}`,
+          { x: this.wander.x, z: this.wander.z }, { idem: true });
+        if (!result?.ok) break;
+        reached++;
+      }
+      const detail = await this.api('GET', `/api/v1/me/quest-runs/${plan.runId}`).catch(() => null);
+      let coins = 0;
+      if (detail?.json?.status === 'READY_TO_CLAIM') {
+        const claimed = await this.api('POST', `/api/v1/quest-runs/${plan.runId}/claim`, undefined, { idem: true });
+        if (claimed?.ok) coins = Number(claimed.json?.grantedCoins) || 0;
+      }
+      return { summary: `${plan.title ?? plan.questCode} ${reached}/${plan.checkpoints.length}곳 진행${coins ? ` · ${coins}냥` : ''}`, count: reached, coins };
     } finally {
       this.state = 'free';
       this.wander.rest = this.rand(3, 10);

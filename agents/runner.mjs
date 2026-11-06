@@ -33,6 +33,7 @@ import { Chat, replyCandidates } from './chat.mjs';
 import { Dialogues } from './dialogue.mjs';
 import { Meetups } from './together.mjs';
 import { Rides } from './ride.mjs';
+import { Questing } from './quest.mjs';
 import { Goals } from './goals.mjs';
 import { Routine } from './routine.mjs';
 
@@ -135,6 +136,10 @@ class Agent {
     this.goals = new Goals({ card, api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
       log: (m) => log(this.who, m), stopped: () => this.stopped });
     this.goalsStarted = false;
+    this.questing = new Questing({ card, life: this.life,
+      api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
+      log: (m) => log(this.who, m), stopped: () => this.stopped });
+    this.questingStarted = false;
     this.life.onEvent = (kind, info) => { this.social.event(kind, info); this.chat.event(kind, info); };
   }
 
@@ -251,6 +256,7 @@ class Agent {
           log(this.who, `섬 입장 (${this.wander.x.toFixed(0)}, ${this.wander.z.toFixed(0)})`);
           if (!this.lifeStarted) { this.lifeStarted = true; this.life.start(); }
           if (!this.goalsStarted) { this.goalsStarted = true; this.goals.start(); }
+          if (!this.questingStarted) { this.questingStarted = true; this.questing.start(); }
         }
         else if (m.t === 'reconnect') { waitHint = Number(m.in) || 1000; ws.close(); }
         else if (m.t === 'full') log(this.who, '섬이 꽉 참');

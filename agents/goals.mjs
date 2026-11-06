@@ -16,13 +16,16 @@ export class Goals {
   }
 
   async read() {
-    const [vehicles, properties, loans] = await Promise.all([
+    const [vehicles, properties, loans, customization, catalog] = await Promise.all([
       this.api('GET', '/api/v1/vehicle-models').catch(() => null),
       this.api('GET', '/api/v1/properties').catch(() => null),
       this.api('GET', '/api/v1/loans').catch(() => null),
+      this.api('GET', '/api/v1/me/customization').catch(() => null),
+      this.api('GET', '/api/v1/customization/items').catch(() => null),
     ]);
-    const coin = Number(vehicles?.json?.coinBalance ?? properties?.json?.items?.[0]?.requirements?.coinBalance) || 0;
-    return { coin, vehicles: vehicles?.json?.models ?? [], properties: properties?.json?.items ?? [], loans: loans?.json?.loans ?? [] };
+    const coin = Number(vehicles?.json?.coinBalance ?? customization?.json?.coins ?? properties?.json?.items?.[0]?.requirements?.coinBalance) || 0;
+    return { coin, vehicles: vehicles?.json?.models ?? [], properties: properties?.json?.items ?? [], loans: loans?.json?.loans ?? [],
+      customization: customization?.json ?? {}, catalog: Array.isArray(catalog?.json) ? catalog.json : [] };
   }
 
   actions(state) {
@@ -49,10 +52,34 @@ export class Goals {
         out.push({ id: 'mortgage_home', about: `${home.name} 집을 위해 ${loanAmount}냥 대출받기`, run: () => this.write('/api/v1/loans/mortgage', { parcelId: home.parcelId, loanAmount }) });
       }
     }
+    const inventory = state.customization?.inventory ?? {};
+    const equipped = state.customization?.equipped ?? {};
+    const wearables = state.catalog.filter((item) => item.slot && item.kind !== 'furniture' && !item.reward
+      && !inventory[item.id] && equipped[item.slot] !== item.id && Number(item.price) > 0 && Number(item.price) <= state.coin * 0.15);
+    if (wearables.length) {
+      const item = wearables[Math.floor(((Number(this.card.talk) || 50) / 101) * wearables.length) % wearables.length];
+      out.push({ id: 'buy_style', about: `${item.name ?? item.id} 사서 입기`, run: async () => {
+        const bought = await this.write('/api/v1/me/customization/purchases', { itemId: item.id, count: 1 });
+        return bought?.ok ? this.write('/api/v1/me/customization/equipment', { slot: item.slot, itemId: item.id }, 'PUT') : bought;
+      } });
+    }
+    const furniture = state.catalog.filter((item) => item.kind === 'furniture' && !item.reward
+      && Number(item.price) > 0 && Number(item.price) <= state.coin * 0.1);
+    const house = Array.isArray(state.customization?.house) ? state.customization.house : [];
+    if (furniture.length && house.length < 6) {
+      const item = furniture[house.length % furniture.length];
+      const positions = [[-2, -2], [0, -2], [2, -2], [-2, 1], [0, 1], [2, 1]];
+      out.push({ id: 'decorate_home', about: `${item.name ?? item.id} 가구 놓기`, run: async () => {
+        const bought = await this.write('/api/v1/me/customization/purchases', { itemId: item.id, count: 1 });
+        if (!bought?.ok) return bought;
+        const [x, z] = positions[house.length];
+        return this.write('/api/v1/me/customization/house', { items: [...house, { itemId: item.id, x, z, rot: 0 }], revision: state.customization.revision ?? 0 }, 'PUT');
+      } });
+    }
     return out;
   }
 
-  async write(path, body) { return this.api('POST', path, body, { idem: true, key: randomUUID() }); }
+  async write(path, body, method = 'POST') { return this.api(method, path, body, { idem: true, key: randomUUID() }); }
 
   async check() {
     const state = await this.read();
