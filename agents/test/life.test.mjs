@@ -145,6 +145,24 @@ test('같이 구경 약속을 받으면 같은 명소로 가고 together 일기�
   assert.equal(life.state, 'free');
 });
 
+test('이야기 퀘스트 체크포인트를 찾아가고 준비되면 보상을 받는다', async () => {
+  const { life, calls } = world(daesan, 31);
+  const coex = grid.spots.find((spot) => spot.id === 'coex');
+  const original = life.api;
+  life.api = async (method, path, body, opts) => {
+    if (path === '/api/v1/me/quest-runs/run-1') return { ok: true, json: { status: 'READY_TO_CLAIM' } };
+    if (path === '/api/v1/quest-runs/run-1/claim') return { ok: true, json: { grantedCoins: 100 } };
+    if (path.includes('/checkpoints/')) return { ok: true, json: {} };
+    return original(method, path, body, opts);
+  };
+  assert.equal(life.forceQuest({ runId: 'run-1', questCode: 'SEOUL', title: '서울 여행',
+    checkpoints: [{ code: 'COEX', position: { x: coex.x, z: coex.z } }] }), true);
+  await life.next();
+  assert.ok(Math.hypot(life.wander.x - coex.x, life.wander.z - coex.z) < 2);
+  assert.ok(calls.some((call) => call.path === '/api/v1/agent/journal'));
+  assert.equal(life.state, 'free');
+});
+
 test('성격: 낚시 좋아하면 낚시를 더 고르고 더 오래, 저축형은 더 모아서 팖', () => {
   const fisher = lifeHabits({ likes: ['fishing'], saving: 20 });
   const other = lifeHabits({ likes: ['farming'], saving: 85 });
