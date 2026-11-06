@@ -185,15 +185,13 @@ function AgentUsersLog() {
   const [metrics, setMetrics] = useState(null);
   const [patterns, setPatterns] = useState(null);
   const [error, setError] = useState('');
+  // 세 요청은 따로따로: 통계(30일 패턴 · 24시간 지표)가 느려도 에이전트 목록은 보이게. 기본 5초로는 운영 데이터에서 끊겨서 20초
   const load = useCallback(() => {
     setError('');
-    Promise.all([
-      call('GET', '/admin/agents?limit=20'),
-      call('GET', '/admin/agents/metrics?hours=24'),
-      call('GET', '/admin/agents/human-patterns?days=30'),
-    ]).then(([agents, measured, humanPatterns]) => {
-      setData(agents); setMetrics(measured); setPatterns(humanPatterns);
-    }).catch((e) => setError(why(e)));
+    const slow = 20_000;
+    call('GET', '/admin/agents?limit=20', null, null, slow).then(setData).catch((e) => setError(why(e)));
+    call('GET', '/admin/agents/metrics?hours=24', null, null, slow).then(setMetrics).catch((e) => setError((prev) => prev || `지표: ${why(e)}`));
+    call('GET', '/admin/agents/human-patterns?days=30', null, null, slow).then(setPatterns).catch((e) => setError((prev) => prev || `행동패턴: ${why(e)}`));
   }, []);
   useEffect(load, [load]);
   const force = async (agent, activity) => {
