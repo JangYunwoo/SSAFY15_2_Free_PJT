@@ -8,23 +8,15 @@ import { buildFarmIslandDecor } from './farmIslandDecor.js';
 import { buildFarmCountryside } from './farmIslandCountryside.js';
 import { buildFarmIslandLights } from './farmIslandLights.js';
 import { buildFarmRiver } from './farmIslandRiver.js';
-import { FARM_PIER, FARM_PLAZA, FARM_TOWER, FARM_TOWER_DOOR, FARM_SHOP, FARM_SHOP_DOOR, FARM_SHOW_FIELD, FARM_SHOW_CAMERA } from './farmIsland.js';
+import { FARM_PLAZA, FARM_TOWER, FARM_TOWER_DOOR, FARM_SHOP, FARM_SHOP_DOOR, FARM_SHOW_FIELD, FARM_SHOW_CAMERA } from './farmIsland.js';
 
 const WALL = '#f4efe2', TRIM = '#6E9E3A', GLASS = '#bfe6f7', FRAME = '#8a5a32';
 export const FARM_TOWER_MIN_FLOORS = 1; // 서버 층 수를 받기 전(손님 · 로그인 전)에 보이는 높이 (한 층 16칸)
 
-// 농장섬 겉모습: 선착장 환영 표지판 · 농장 빌딩 · 농장 상점 · 지도 핀. 농부 NPC · 빌딩 출입구 E 는 farm.js(FarmField)
+// 농장섬 겉모습: 농장 빌딩 · 농장 상점 · 지도 핀. 농부 NPC · 빌딩 출입구 E 는 farm.js(FarmField)
 //  빌딩은 텃밭 층 수만큼 높아진다 (setFloors). 출입구는 광장 쪽(−z) 정면 가운데.
 export function buildFarmIsland(world) {
   const s = world.scene;
-
-  // 선착장에서 내리면 바로 보이는 표지판 (길 오른쪽)
-  const sx = FARM_PIER.x + 2.2, sz = FARM_PIER.shore + 1.5;
-  const sign = new THREE.Mesh(rbox(1.8, 0.5, 0.08), toonMat({ map: signTexture('농장섬', { w: 112, h: 30, size: 15, bg: '#5c8a3a', fg: '#fff6dc' }) }));
-  sign.position.set(sx, 1.5, sz); sign.rotation.y = Math.PI; s.add(sign);
-  box(0.1, 1.5, 0.1, '#8a9096', sx, 0.75, sz, s);
-  world.addCollider({ type: 'c', x: sx, z: sz, r: 0.12 });
-  world.signSpots.push({ x: sx, z: sz });
 
   // 첫 튜토리얼 농장 장면: 밭 · 카메라 자리 · 그 사이 나무를 비움 (흩뿌린 나무가 카메라 앞을 가렸음)
   const F = FARM_SHOW_FIELD, C = FARM_SHOW_CAMERA;
