@@ -270,6 +270,8 @@ python-test:
 
 frontend-test:
   extends: .frontend-test
+  # The full frontend suite now covers FPS assets and physics as well as the island.
+  timeout: 35m
   rules:
     - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
       when: never
