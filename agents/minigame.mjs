@@ -7,6 +7,8 @@
 //  C급(처음부터 열림) 게임 중 걷기 지도에 명소가 있는 것만 한다.
 // ============================================================
 
+import { failureCodeOf } from './telemetry.mjs';
+
 export const GAMES = Object.freeze([
   { id: 'karaoke', name: '코인노래방', spot: 'karaoke', seconds: [60, 120], perSecond: 25, burst: 20 },
   { id: 'claw', name: '홍대 인형뽑기', spot: 'clawshop', seconds: [40, 90], perSecond: 10, burst: 400 },
@@ -66,15 +68,15 @@ export class Minigame {
   /** 한 판: 명소까지 가서 → 시작 티켓 → 사람 시간만큼 하고 → 점수 내기. 돌려주는 값 { summary, coins, count } */
   async session({ travel, gameId = null }) {
     const game = gameId ? this.available().find((item) => item.id === gameId) : this.pick();
-    if (!game) return { summary: '할 수 있는 미니게임이 없음', count: 0 };
+    if (!game) return { summary: '할 수 있는 미니게임이 없음', count: 0, ok: false, failure: 'NOT_AVAILABLE' };
     const spot = this.wander.grid.spots.find((s) => s.id === game.spot);
-    if (!(await travel(spot, game.spot))) return { summary: `${game.name} 이동 실패`, count: 0 };
+    if (!(await travel(spot, game.spot))) return { summary: `${game.name} 이동 실패`, count: 0, ok: false, failure: 'TRAVEL_FAILED' };
     this.lastGame = game.id;
     const t = await this.api('POST', `/api/v1/games/${game.id}/start`, {}, { idem: true });
     if (!t?.ok || !t.json?.ticketId) {
       this.log(`${game.name} 시작 실패 (${t?.json?.code ?? t?.status})`);
       if (t?.status === 403 || t?.status === 423) this.cappedUntil = this.now() + CAPPED_REST_MS; // 잠긴 게임: 한참 안 감
-      return { summary: `${game.name} 시작 실패`, count: 0 };
+      return { summary: `${game.name} 시작 실패`, count: 0, ok: false, failure: failureCodeOf(t) };
     }
     const startedAt = this.now();
     const seconds = this.rand(game.seconds[0], game.seconds[1]);
@@ -85,9 +87,9 @@ export class Minigame {
     const score = Math.max(1, Math.floor(maxScore(game, elapsed) * skillOf(this.card, this.rng)));
     const r = await this.api('POST', `/api/v1/games/${game.id}/results`, { ticketId: t.json.ticketId, score }, { idem: true });
     this.played++;
-    if (!r?.ok) { this.log(`${game.name} 결과 보내기 실패 (${r?.status})`); return { summary: `${game.name} 결과 실패`, count: 1 }; }
+    if (!r?.ok) { this.log(`${game.name} 결과 보내기 실패 (${r?.status})`); return { summary: `${game.name} 결과 실패`, count: 1, ok: false, failure: failureCodeOf(r) }; }
     const j = r.json ?? {};
-    if (j.accepted === false) { this.log(`${game.name} 점수 ${score} 거절 (${j.reason})`); return { summary: `${game.name} ${score}점 (거절: ${j.reason})`, count: 1, coins: 0 }; }
+    if (j.accepted === false) { this.log(`${game.name} 점수 ${score} 거절 (${j.reason})`); return { summary: `${game.name} ${score}점 (거절: ${j.reason})`, count: 1, coins: 0, ok: false, failure: 'SCORE_REJECTED' }; }
     const coins = Number(j.coins) || 0;
     if (j.capped) this.cappedUntil = this.now() + CAPPED_REST_MS;
     this.log(`${game.name} ${score}점 → +${coins}냥${j.newBest ? ' (최고 기록!)' : ''}${j.capped ? ' (오늘 한도)' : ''}`);

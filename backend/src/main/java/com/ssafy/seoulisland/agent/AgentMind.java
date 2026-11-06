@@ -50,14 +50,21 @@ public class AgentMind {
     private final AgentAccounts accounts;
     private final NpcThinkBridge brain;
     private final JsonMapper json;
+    private final AgentAiCalls aiCalls;
     private Clock clock = Clock.systemUTC();
 
     @Autowired
-    public AgentMind(JdbcClient db, AgentAccounts accounts, NpcThinkBridge brain, JsonMapper json) {
+    public AgentMind(JdbcClient db, AgentAccounts accounts, NpcThinkBridge brain, JsonMapper json, AgentAiCalls aiCalls) {
         this.db = db;
         this.accounts = accounts;
         this.brain = brain;
         this.json = json;
+        this.aiCalls = aiCalls;
+    }
+
+    /** AI 호출은 모두 여기를 지나 평가기에 남는다 (목적 · 성공 · 지연) */
+    private Optional<String> think(UUID playerId, String purpose, String system, String user) {
+        return aiCalls.timed(playerId, purpose, () -> brain.think(system, user));
     }
 
     void clock(Clock clock) {
@@ -148,7 +155,7 @@ public class AgentMind {
         Integer latency = null;
         if (brain.available()) {
             Instant t0 = clock.instant();
-            Optional<String> raw = brain.think(system(req.persona()), user(candidates, evidence));
+            Optional<String> raw = think(playerId, "decide", system(req.persona()), user(candidates, evidence));
             latency = (int) Duration.between(t0, clock.instant()).toMillis();
             String aiPick = raw.map(r -> field(r, "pick")).orElse(null);
             if (aiPick != null && ids.contains(aiPick)) {
@@ -231,7 +238,7 @@ public class AgentMind {
                 + "\n내가 최근에 한 답변(반복 금지):\n- " + String.join("\n- ", recent)
                 + "\n이 상대와 최근 대화:\n- " + String.join("\n- ", conversation)
                 + "\n지금 받은 말:\n" + clip(req.message(), 300);
-        String reply = brain.think(system, user).map(raw -> field(raw, "reply")).map(x -> clip(x, 80)).orElse(null);
+        String reply = think(playerId, "chat", system, user).map(raw -> field(raw, "reply")).map(x -> clip(x, 80)).orElse(null);
         if (reply != null && (reply.isBlank() || recent.contains(reply) || disliked.contains(reply)
                 || reply.matches(".*(언니|오빠|고쳐.{0,5}(게요|드릴게요)|수정.{0,5}(게요|드릴게요)).*"))) reply = null;
         out.put("reply", reply);
@@ -279,7 +286,7 @@ public class AgentMind {
                 """;
         String user = "A 성격: " + personaLine(req.self()) + "\nB 성격: " + personaLine(req.partner())
                 + "\n최근 대화 참고:\n- " + String.join("\n- ", safeLines(req.recent(), 8));
-        Optional<String> raw = brain.think(system, user);
+        Optional<String> raw = think(playerId, "dialogue", system, user);
         List<Map<String, String>> script = new ArrayList<>();
         addDialogueLine(script, "self", raw.map(x -> field(x, "a1")).orElse(null));
         addDialogueLine(script, "partner", raw.map(x -> field(x, "b1")).orElse(null));
@@ -390,7 +397,7 @@ public class AgentMind {
         if (req == null || req.text() == null || req.text().isBlank() || req.text().length() > 500)
             throw new ApiProblem(400, "INVALID_COMMAND", "명령은 1~500자로 입력해 주세요.");
         if (!brain.available()) throw new ApiProblem(503, "AI_OFFLINE", "판단 AI가 꺼져 있어 자연어 명령을 해석할 수 없습니다.");
-        Optional<String> raw = brain.think("""
+        Optional<String> raw = think(null, "command", """
                 관리자 명령을 에이전트 제어 JSON 하나로 바꿔라. 설명 없이 JSON만 답한다.
                 가능한 행동: fishing, explore, home, chat, farming, minigame, auto.
                 장소 이동이면 place에 다음 ID 중 하나만 쓴다: %s.

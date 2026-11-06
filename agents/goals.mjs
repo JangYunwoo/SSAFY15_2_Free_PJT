@@ -1,11 +1,12 @@
 // AI 에이전트 큰 결정 (7단계): 집·차·대출/상환 후보를 AI가 고르고 기존 게임 API가 최종 검사한다.
 import { randomUUID } from 'node:crypto';
+import { failureCodeOf } from './telemetry.mjs';
 
 const CHECK_MS = 15 * 60_000;
 
 export class Goals {
-  constructor({ card, api, log = () => {}, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), stopped = () => false }) {
-    Object.assign(this, { card, api, log, sleep, stopped });
+  constructor({ card, api, log = () => {}, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), stopped = () => false, tracker = null }) {
+    Object.assign(this, { card, api, log, sleep, stopped, tracker });
   }
 
   async start() {
@@ -39,17 +40,17 @@ export class Goals {
       .sort((a, b) => Number(b.price) - Number(a.price));
     if (affordableCars.length && /차|레이싱|슈퍼카/.test(this.card.wish || '')) {
       const car = affordableCars[0];
-      out.push({ id: 'buy_car', about: `${car.name ?? car.modelCode} 차종 ${car.price}냥에 사기`, run: () => this.write(`/api/v1/me/vehicle-models/${encodeURIComponent(car.modelCode)}/purchase`) });
+      out.push({ id: 'buy_car', dedupe: `buy_car:${car.modelCode}`, about: `${car.name ?? car.modelCode} 차종 ${car.price}냥에 사기`, run: () => this.write(`/api/v1/me/vehicle-models/${encodeURIComponent(car.modelCode)}/purchase`) });
     }
     const homes = state.properties.filter((x) => x.status === 'AVAILABLE' && !((x.requirements?.blockers) || []).some((b) => b !== 'INSUFFICIENT_COIN'))
       .sort((a, b) => Number(a.price) - Number(b.price));
     if (homes.length && /집/.test(this.card.wish || '')) {
       const home = homes[0];
       if (Number(home.price) <= state.coin * 0.85) {
-        out.push({ id: 'buy_home', about: `${home.name} 집 ${home.price}냥에 사기`, run: () => this.write(`/api/v1/property-parcels/${home.parcelId}/purchase`) });
+        out.push({ id: 'buy_home', dedupe: `buy_home:${home.parcelId}`, about: `${home.name} 집 ${home.price}냥에 사기`, run: () => this.write(`/api/v1/property-parcels/${home.parcelId}/purchase`) });
       } else if (state.coin >= Number(home.price) * 0.2) {
         const loanAmount = Math.ceil(Number(home.price) - state.coin * 0.7);
-        out.push({ id: 'mortgage_home', about: `${home.name} 집을 위해 ${loanAmount}냥 대출받기`, run: () => this.write('/api/v1/loans/mortgage', { parcelId: home.parcelId, loanAmount }) });
+        out.push({ id: 'mortgage_home', dedupe: `mortgage_home:${home.parcelId}`, about: `${home.name} 집을 위해 ${loanAmount}냥 대출받기`, run: () => this.write('/api/v1/loans/mortgage', { parcelId: home.parcelId, loanAmount }) });
       }
     }
     const inventory = state.customization?.inventory ?? {};
@@ -58,7 +59,7 @@ export class Goals {
       && !inventory[item.id] && equipped[item.slot] !== item.id && Number(item.price) > 0 && Number(item.price) <= state.coin * 0.15);
     if (wearables.length) {
       const item = wearables[Math.floor(((Number(this.card.talk) || 50) / 101) * wearables.length) % wearables.length];
-      out.push({ id: 'buy_style', about: `${item.name ?? item.id} 사서 입기`, run: async () => {
+      out.push({ id: 'buy_style', dedupe: `buy_style:${item.id}`, about: `${item.name ?? item.id} 사서 입기`, run: async () => {
         const bought = await this.write('/api/v1/me/customization/purchases', { itemId: item.id, count: 1 });
         return bought?.ok ? this.write('/api/v1/me/customization/equipment', { slot: item.slot, itemId: item.id }, 'PUT') : bought;
       } });
@@ -93,8 +94,14 @@ export class Goals {
       persona: { summary: this.card.summary, speech: this.card.speech, risk: this.card.risk, saving: this.card.saving, likes: this.card.likes, wish: this.card.wish },
     }).catch(() => null);
     const action = actions.find((x) => x.id === d?.json?.pick) ?? rule;
-    const result = await action.run();
+    const tracked = this.tracker?.begin(action.id, { source: 'goal', dedupeKey: action.dedupe ?? null, background: true }) ?? null;
+    if (tracked) this.tracker.start(tracked);
+    const result = await action.run().catch(() => null);
     const summary = result?.ok ? `${action.about} 성공` : `${action.about} 실패 (${result?.json?.code ?? result?.status ?? 'network'})`;
+    if (tracked) {
+      if (result?.ok) this.tracker.done(tracked, { detail: summary });
+      else this.tracker.fail(tracked, failureCodeOf(result), summary);
+    }
     await this.api('POST', '/api/v1/agent/journal', { kind: 'did', activity: action.id, coins: result?.ok ? -Number(result.json?.price ?? result.json?.paid ?? 0) : 0, count: 1, summary }).catch(() => null);
     if (d?.json?.id) await this.api('POST', `/api/v1/agent/decisions/${d.json.id}/result`, { result: summary }).catch(() => null);
     this.log(`큰 결정: ${summary}`);
