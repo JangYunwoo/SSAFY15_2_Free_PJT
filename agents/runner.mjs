@@ -8,6 +8,7 @@
 //  2단계: 걷기(walk.mjs — 길 따라 돌아다니기) · 자리 비움 💤 · 친구 신청 수락 (성격 talk 따라 버릇이 다름)
 //  3단계: 돈 벌기 (life.mjs — 한강 낚시 · 노량진에서 팔기)
 //  5단계: 감정표현 (social.mjs — 가까이 온 사람에게 인사 · 손 흔들면 받아 주기 · 내 일에 반응)
+//  이동 수단: 멀면 연습차(노란 경차) · 아주 멀면 지하철 (transport.mjs · walk.mjs)
 //  출퇴근: 카드 commute { minute, backMinutes } — 매시 그 분에 나갔다가 backMinutes 분 뒤 다시 들어온다 (routine.mjs)
 //  섬 프로토콜은 부하 테스트 봇(tools/perf/realtime.mjs) · 브라우저(frontend/src/game/net.js)와 같다.
 //
@@ -143,9 +144,9 @@ class Agent {
       ws.onopen = () => {
         this.online = true;
         const w = this.wander;
-        ws.send(JSON.stringify({ t: 'hello', name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z }));
+        ws.send(JSON.stringify({ t: 'hello', name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z, rental: w.driving || undefined }));
         if (this.away) ws.send(JSON.stringify({ t: 'away', on: true }));
-        let last = '', lastAt = 0, prevDest = null, sentPhase = 'off', phaseAt = 0;
+        let last = '', lastAt = 0, prevDest = null, sentPhase = 'off', phaseAt = 0, sentRental = !!w.driving;
         timer = setInterval(() => {
           if (ws.readyState !== WebSocket.OPEN) return;
           const now = Date.now();
@@ -157,8 +158,12 @@ class Agent {
           }
           if (!this.life.busy) this.awayTick(ws, now); // 낚시 · 장보기 중에는 자리 비움 안 함
           const pose = this.away ? w.step(0) : w.step(TICK_MS / 1000);
-          if (w.destination && w.destination !== prevDest) log(this.who, `걷기 → ${w.destination}`);
+          if (w.destination && w.destination !== prevDest) log(this.who, `${w.driving ? '운전' : '걷기'} → ${w.destination}`);
           prevDest = w.destination;
+          // 지하철로 옮겨 갔으면 먼저 알린다 (브라우저와 같음: 서버 이동 판정이 한 번 재지 않음)
+          if (w.pendingWarp) { ws.send(JSON.stringify({ t: 'warp', why: w.pendingWarp })); w.pendingWarp = null; }
+          // 연습차 타기 · 내리기 (보는 쪽은 노란 경차로 그림)
+          if (!!w.driving !== sentRental) { sentRental = !!w.driving; ws.send(JSON.stringify({ t: 'rental', on: sentRental })); log(this.who, sentRental ? '연습차 탐' : '연습차에서 내림'); }
           // 낚시 단계: 바뀌면 바로, 낚시 중이면 2초마다 다시 (브라우저 engine.js 와 같음)
           const phase = this.life.phase;
           if (phase !== sentPhase || (phase !== 'off' && now - phaseAt >= KEEPALIVE_MS)) {
