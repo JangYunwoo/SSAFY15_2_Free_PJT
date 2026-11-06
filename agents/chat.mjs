@@ -134,7 +134,7 @@ export class Chat {
     const candidates = choices.map((about, i) => ({ id: `reply_${i + 1}`, about }));
     const r = await this.api('POST', '/api/v1/agent/decide', {
       candidates, rulePick: 'reply_1', ruleWhy: `${isAgent ? 'NPC 친구' : '유저'}의 짧은 말에 자연스럽게 답한다`,
-      state: { speakerType: isAgent ? 'agent' : 'human', messageKind: 'simple' },
+      state: { speakerType: isAgent ? 'agent' : 'human', messageKind: 'simple' }, importance: 'low',
       persona: { summary: this.card.summary, speech: this.card.speech, risk: this.card.risk, saving: this.card.saving, likes: this.card.likes, wish: this.card.wish },
     }).catch(() => null);
     const answer = (candidates.find((x) => x.id === r?.json?.pick) ?? candidates[0]).about.slice(0, 80);
@@ -168,7 +168,7 @@ export class Chat {
       state: { nearbyPeople: [...this.people.values()].filter((x) => !this.agentNames.has(x)).length, activity: this.lastEvent },
       persona: { summary: this.card.summary, speech: this.card.speech, risk: this.card.risk, saving: this.card.saving, likes: this.card.likes, wish: this.card.wish },
     };
-    const r = await this.api('POST', '/api/v1/agent/decide', body).catch(() => null);
+    const r = await this.api('POST', '/api/v1/agent/decide', { ...body, importance: 'low' }).catch(() => null); // 혼잣말 고르기는 규칙 우선
     const picked = candidates.find((c) => c.id === r?.json?.pick) ?? candidates[fallback];
     this.send({ t: 'chat', text: picked.about.slice(0, 80) });
     this.sentToday++;

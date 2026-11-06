@@ -44,6 +44,7 @@ import { Planner } from './planner.mjs';
 import { StoryOrchestrator } from './story-orchestrator.mjs';
 import { Budget, NewsBoard, Relations, clubsOf } from './society.mjs';
 import { Learner } from './learning.mjs';
+import { supervise } from './supervisor.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -54,7 +55,9 @@ const TICK_MS = 100; // 걷는 동안 위치를 보내는 간격 (브라우저�
 const SPEEDUP = Math.max(1, Number(process.env.AGENT_SPEEDUP) || 1);
 const MIN = 60_000 / SPEEDUP;
 const rand = (a, b) => a + (b - a) * Math.random();
-const HTTP_TIMEOUT_MS = 30_000; // 응답이 안 오면 행동이 영원히 멈추지 않게 끊는다 (멈춤의 흔한 원인)
+const HTTP_TIMEOUT_MS = 30_000;
+// 10단계 대규모 실행: 실행기 하나가 맡을 최대 인원 · 한 에이전트가 계속 죽으면 그 에이전트만 쉬게
+const MAX_AGENTS = Math.max(1, Number(process.env.AGENT_MAX) || 200); // 응답이 안 오면 행동이 영원히 멈추지 않게 끊는다 (멈춤의 흔한 원인)
 const HEARTBEAT_MS = 60_000; // 평가기 상태 보고 (서버는 20초 안의 재전송을 버린다)
 
 /** 이벤트 payload 는 숫자 · 짧은 글자만 (원문 · 긴 글은 넣지 않는다) */
@@ -575,11 +578,14 @@ async function main() {
     for (const a of agents) { a.agentNames.add(card.nickname); a.social.agents.add(card.nickname); a.chat.agentNames.add(card.nickname); }
     const agent = new Agent(card, base, password, grid, config, names, dialogues, meetups, rides, news);
     agents.push(agent); byLogin.set(card.loginId, agent);
-    sleep(delay).then(() => agent.run()).catch((e) => log(card.nickname, `실행 중단: ${e.message}`));
+    supervise(agent, delay, { log });
   };
-  cards.forEach((card, i) => startCard(card, i * 3000));
+  cards.slice(0, MAX_AGENTS).forEach((card, i) => startCard(card, i * 3000));
+  if (cards.length > MAX_AGENTS) console.log(`AGENT_MAX ${MAX_AGENTS}: 나머지 ${cards.length - MAX_AGENTS}명은 다른 실행기에서`);
   const quit = () => { for (const a of agents) a.stop(); setTimeout(() => process.exit(0), 500); };
   process.on('SIGINT', quit); process.on('SIGTERM', quit);
+  // 어느 에이전트의 놓친 Promise 실패도 실행기 전체를 끄지 않는다
+  process.on('unhandledRejection', (reason) => log('실행기', `처리 안 된 실패: ${reason?.message ?? reason}`));
   // 로그인한 기존 에이전트가 서버 카드를 읽는다. 새 카드는 재시작 없이 15초 안에 실행한다.
   const syncCards = async () => {
     const source = agents.find((a) => a.csrf);

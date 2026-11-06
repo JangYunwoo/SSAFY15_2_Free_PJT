@@ -50,24 +50,36 @@ public class AgentMind {
     private final AgentAccounts accounts;
     private final NpcThinkBridge brain;
     private final JsonMapper json;
-    private final AgentAiCalls aiCalls;
+    private final AgentAiGate gate;
     private final AgentMemory memory;
     private Clock clock = Clock.systemUTC();
 
     @Autowired
-    public AgentMind(JdbcClient db, AgentAccounts accounts, NpcThinkBridge brain, JsonMapper json, AgentAiCalls aiCalls,
+    public AgentMind(JdbcClient db, AgentAccounts accounts, NpcThinkBridge brain, JsonMapper json, AgentAiGate gate,
             AgentMemory memory) {
         this.db = db;
         this.accounts = accounts;
         this.brain = brain;
         this.json = json;
-        this.aiCalls = aiCalls;
+        this.gate = gate;
         this.memory = memory;
     }
 
-    /** AI 호출은 모두 여기를 지나 평가기에 남는다 (목적 · 성공 · 지연) */
-    private Optional<String> think(UUID playerId, String purpose, String system, String user) {
-        return aiCalls.timed(playerId, purpose, () -> brain.think(system, user));
+    /** AI 호출은 모두 관문(10단계)을 지난다: 우선순위 · 동시 실행 상한 · 캐시 · 평가기 기록 (목적 · 성공 · 지연 · 대략의 비용) */
+    private Optional<String> think(UUID playerId, String purpose, AgentAiGate.Priority priority, Duration cacheTtl, String system, String user) {
+        return gate.think(playerId, purpose, priority, system, user, cacheTtl, () -> brain.think(system, user));
+    }
+
+    static final Duration DECIDE_CACHE = Duration.ofMinutes(5);
+
+    /** 판단 중요도: low 는 AI 를 부르지 않고 규칙으로 (대규모 실행에서 비용 · 지연 절약), high 는 줄을 서서라도 AI */
+    static AgentAiGate.Priority priorityOf(String importance) {
+        if (importance == null) return AgentAiGate.Priority.NORMAL;
+        return switch (importance) {
+            case "high" -> AgentAiGate.Priority.HIGH;
+            case "low" -> AgentAiGate.Priority.LOW;
+            default -> AgentAiGate.Priority.NORMAL;
+        };
     }
 
     void clock(Clock clock) {
@@ -81,7 +93,10 @@ public class AgentMind {
     }
 
     public record DecideRequest(List<Candidate> candidates, String rulePick, String ruleWhy, Map<String, Object> state,
-            Persona persona) {
+            Persona persona, String importance) {
+        public DecideRequest(List<Candidate> candidates, String rulePick, String ruleWhy, Map<String, Object> state, Persona persona) {
+            this(candidates, rulePick, ruleWhy, state, persona, null);
+        }
     }
 
     public record JournalRequest(String kind, String activity, Integer coins, Integer count, String summary) {
@@ -156,9 +171,13 @@ public class AgentMind {
         String why = clip(req.ruleWhy() == null || req.ruleWhy().isBlank() ? "규칙" : req.ruleWhy(), 300);
         String by = "rule";
         Integer latency = null;
-        if (brain.available()) {
+        AgentAiGate.Priority priority = priorityOf(req.importance());
+        if (priority == AgentAiGate.Priority.LOW) {
+            evidence.put("aiFailed", "low_importance_rule"); // 중요하지 않은 판단은 규칙 엔진이 처리
+        } else if (brain.available()) {
             Instant t0 = clock.instant();
-            Optional<String> raw = think(playerId, "decide", system(req.persona()), user(candidates, evidence));
+            Optional<String> raw = think(playerId, "decide", priority, priority == AgentAiGate.Priority.HIGH ? Duration.ZERO : DECIDE_CACHE,
+                    system(req.persona()), user(candidates, evidence));
             latency = (int) Duration.between(t0, clock.instant()).toMillis();
             String aiPick = raw.map(r -> field(r, "pick")).orElse(null);
             if (aiPick != null && ids.contains(aiPick)) {
@@ -244,7 +263,7 @@ public class AgentMind {
                 + "\n이 상대와 최근 대화:\n- " + String.join("\n- ", conversation)
                 + "\n내 기억 (출처대로만 믿기):\n- " + String.join("\n- ", remembered)
                 + "\n지금 받은 말:\n" + clip(req.message(), 300);
-        String reply = think(playerId, "chat", system, user).map(raw -> field(raw, "reply")).map(x -> clip(x, 80)).orElse(null);
+        String reply = think(playerId, "chat", AgentAiGate.Priority.NORMAL, Duration.ZERO, system, user).map(raw -> field(raw, "reply")).map(x -> clip(x, 80)).orElse(null);
         if (reply != null && (reply.isBlank() || recent.contains(reply) || disliked.contains(reply)
                 || reply.matches(".*(언니|오빠|고쳐.{0,5}(게요|드릴게요)|수정.{0,5}(게요|드릴게요)).*"))) reply = null;
         out.put("reply", reply);
@@ -292,7 +311,7 @@ public class AgentMind {
                 """;
         String user = "A 성격: " + personaLine(req.self()) + "\nB 성격: " + personaLine(req.partner())
                 + "\n최근 대화 참고:\n- " + String.join("\n- ", safeLines(req.recent(), 8));
-        Optional<String> raw = think(playerId, "dialogue", system, user);
+        Optional<String> raw = think(playerId, "dialogue", AgentAiGate.Priority.LOW, Duration.ZERO, system, user);
         List<Map<String, String>> script = new ArrayList<>();
         addDialogueLine(script, "self", raw.map(x -> field(x, "a1")).orElse(null));
         addDialogueLine(script, "partner", raw.map(x -> field(x, "b1")).orElse(null));
@@ -403,7 +422,7 @@ public class AgentMind {
         if (req == null || req.text() == null || req.text().isBlank() || req.text().length() > 500)
             throw new ApiProblem(400, "INVALID_COMMAND", "명령은 1~500자로 입력해 주세요.");
         if (!brain.available()) throw new ApiProblem(503, "AI_OFFLINE", "판단 AI가 꺼져 있어 자연어 명령을 해석할 수 없습니다.");
-        Optional<String> raw = think(null, "command", """
+        Optional<String> raw = think(null, "command", AgentAiGate.Priority.HIGH, Duration.ZERO, """
                 관리자 명령을 에이전트 제어 JSON 하나로 바꿔라. 설명 없이 JSON만 답한다.
                 가능한 행동: fishing, explore, home, chat, farming, minigame, auto.
                 장소 이동이면 place에 다음 ID 중 하나만 쓴다: %s.
