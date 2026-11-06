@@ -298,6 +298,9 @@ test('에이전트 전용 화면에서 판단과 일기를 본다', () => {
   assert.match(src, /에이전트 추가/);
   assert.match(src, /call\('POST', '\/admin\/agents\/full'/);
   for (const word of ['생활형', '게임형', '사교형', '부자 지향형', '균형형', '예상 행동', '카지노 성향', '소비 우선순위']) assert.match(src, new RegExp(word));
+  for (const word of ['AI로 생성', '일부만 다시 생성', '비슷한 에이전트 생성', '저장됩니다']) assert.match(src, new RegExp(word));
+  assert.match(src, /\/admin\/agents\/generate/);
+  assert.match(src, /\/alignment/);
   assert.match(src, /\/admin\/agents\/\$\{agent\.playerId\}\/chat-feedback/);
   assert.match(src, /좋아요/);
   assert.match(src, /싫어요/);

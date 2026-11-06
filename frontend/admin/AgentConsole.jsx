@@ -193,9 +193,11 @@ function CommandBar({ ids, names, onDone, onClear, setError }) {
 
 function DetailPanel({ row, overview, onClose, onChanged, setError, extra }) {
   const [d, setD] = useState(null);
+  const [align, setAlign] = useState(null);
   useEffect(() => {
-    setD(null);
+    setD(null); setAlign(null);
     call('GET', `/admin/agents/${row.playerId}/detail`, null, null, 20_000).then(setD).catch((e) => setError(why(e)));
+    call('GET', `/admin/agents/${row.playerId}/alignment`).then(setAlign).catch(() => {});
   }, [row.playerId, setError]);
   const runOnce = async (w) => {
     const reason = await askText(`${row.nickname}: "${w.label}" 추천 조치로 ${ACT_LABEL[w.run] || w.run} 한 번 실행하는 이유`);
@@ -225,7 +227,7 @@ function DetailPanel({ row, overview, onClose, onChanged, setError, extra }) {
       <p><b>콘텐츠 참여:</b> 오늘 {(row.coverage?.day || []).join(' · ') || '없음'} / 7일 {(row.coverage?.week || []).join(' · ') || '없음'} ({Math.round((row.coverage?.weekShare || 0) * 100)}%) · 한 번도 안 함: {(row.coverage?.never || []).join(' · ') || '없음'}</p>
       <p><b>자산:</b> {(row.assets?.coins ?? 0).toLocaleString('ko-KR')}냥 · 부채 {(row.assets?.debt ?? 0).toLocaleString('ko-KR')}냥 · 집 {row.assets?.homes ?? 0} · 차 {row.assets?.vehicles ?? 0} · 옷 {row.assets?.outfits ?? 0} · 가구 {row.assets?.furniture ?? 0} · 물고기 {row.assets?.fish ?? 0}</p>
       {!d ? <p className="muted">상세 불러오는 중…</p> : <>
-        <h4>7일 활동 분포</h4>
+        <h4>7일 활동 분포 <small className="muted">성향과 실제 행동 일치도 {align ? `${Math.round(align.score * 100)}%` : '-'}</small></h4>
         <div className="bars">{(d.week || []).map((x) => (
           <div key={x.activity} className="bar-row"><span>{x.activity}</span><span className="bar" style={{ width: `${Math.min(100, Number(x.done) * 6)}%` }} /><small>{x.done}번{x.failed ? ` · 실패 ${x.failed}` : ''}</small></div>
         ))}</div>
@@ -246,9 +248,28 @@ function DetailPanel({ row, overview, onClose, onChanged, setError, extra }) {
 }
 
 /** 에이전트 생성 화면 (프리셋 · 슬라이더 · 예상 행동 미리 보기) */
-export function CreateAgent({ onCreated, setError, aiGenerate = null }) {
+export function CreateAgent({ onCreated, setError }) {
   const blank = { nickname: '', gender: 'm', look: { skin: '#f6cba6', hair: '#3b2416', shirt: '#7bc8f6', pants: '#4a6fa5' }, firstGoal: '', ...PRESETS.균형형 };
   const [card, setCard] = useState(blank);
+  const [draft, setDraft] = useState(null); // 12단계 자동 생성 초안: { by, reason, expected, issues } — 저장은 검토 뒤 [추가]
+  /** AI로 생성: 초안만 받는다 (계정은 만들지 않음). mode all 전체 · partial 일부만 · similar 비슷한 에이전트 */
+  const generate = async (mode) => {
+    let regenerate;
+    if (mode === 'partial') {
+      const raw = await askText('다시 만들 칸 (쉼표로): nickname, summary, speech, stats, likes, wish, quirk …', 'nickname,summary');
+      if (!raw) return;
+      regenerate = raw.split(',').map((x) => x.trim()).filter(Boolean);
+    }
+    const body = { mode, count: 1 };
+    if (mode !== 'all') body.base = card;
+    if (regenerate) body.regenerate = regenerate;
+    call('POST', '/admin/agents/generate', body, null, 30_000).then((r) => {
+      const d = r?.drafts?.[0];
+      if (!d) return;
+      setCard({ ...blank, ...d.card, firstGoal: d.card.firstGoal || '' });
+      setDraft({ by: d.by, reason: d.reason, expected: d.expected, issues: d.issues || [] });
+    }).catch((e) => setError(why(e)));
+  };
   const set = (patch) => setCard((c) => ({ ...c, ...patch }));
   const setStat = (k, v) => setCard((c) => ({ ...c, stats: { ...c.stats, [k]: Math.max(0, Math.min(100, Number(v) || 0)) } }));
   const toggleList = (key, id) => setCard((c) => ({ ...c, [key]: c[key].includes(id) ? c[key].filter((x) => x !== id) : [...c[key], id] }));
@@ -258,13 +279,16 @@ export function CreateAgent({ onCreated, setError, aiGenerate = null }) {
     const reason = await askText(`${card.nickname.trim()} 에이전트를 추가하는 이유`);
     if (!reason || reason.trim().length < 2) return;
     call('POST', '/admin/agents/full', { card: { ...card, nickname: card.nickname.trim() }, reason: reason.trim() })
-      .then(() => { setCard(blank); onCreated?.(); }).catch((e) => setError(why(e)));
+      .then(() => { setCard(blank); setDraft(null); onCreated?.(); }).catch((e) => setError(why(e)));
   };
   return (
     <div className="card">
       <h3>에이전트 추가</h3>
       <div className="row">{Object.keys(PRESETS).map((p) => <button type="button" className="ghost" key={p} onClick={() => set(PRESETS[p])}>{p}</button>)}
-        {aiGenerate && <button type="button" onClick={() => aiGenerate(setCard)}>AI로 생성</button>}</div>
+        <button type="button" onClick={() => generate('all')}>AI로 생성</button>
+        <button type="button" className="ghost" onClick={() => generate('partial')}>일부만 다시 생성</button>
+        <button type="button" className="ghost" onClick={() => generate('similar')}>비슷한 에이전트 생성</button></div>
+      {draft && <p className="muted">초안 ({draft.by === 'ai' ? 'AI' : '규칙 생성기'}) · 생성 이유: {draft.reason} · 서버 예상: {Object.entries(draft.expected || {}).map(([k, v]) => `${k} ${v}%`).join(' · ')}{draft.issues.length ? ` · ${draft.issues.join(' / ')}` : ''} — 검토 · 수정 뒤 [추가]를 눌러야 저장됩니다.</p>}
       <fieldset><legend>기본 정보</legend><div className="row">
         <input aria-label="새 에이전트 닉네임" value={card.nickname} maxLength={8} placeholder="닉네임 1~8글자" onChange={(e) => set({ nickname: e.target.value })} />
         <select aria-label="성별" value={card.gender} onChange={(e) => set({ gender: e.target.value })}><option value="m">남자</option><option value="f">여자</option></select>
