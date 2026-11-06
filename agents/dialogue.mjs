@@ -10,8 +10,8 @@ const persona = (card) => ({
 });
 
 export class Dialogues {
-  constructor({ rng = Math.random, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), now = () => Date.now(), log = () => {} } = {}) {
-    Object.assign(this, { rng, sleep, now, log });
+  constructor({ rng = Math.random, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), now = () => Date.now(), log = () => {}, news = null } = {}) {
+    Object.assign(this, { rng, sleep, now, log, news });
     this.members = new Map();
     this.active = false;
     this.epoch = 0;
@@ -55,6 +55,16 @@ export class Dialogues {
         member.remember(text);
       }
       this.log(`${firstName} ↔ ${secondName} AI 대화 3마디`);
+      // 8단계: 양쪽이 같은 대화를 기억하고 (관계: 대화), 소식이 있으면 하나 전한다 (본인 일 = 상대가 한 말, 들은 일 = 소문)
+      first.afterTalk?.(secondName, script);
+      second.afterTalk?.(firstName, script);
+      const news = this.news?.share(firstName, secondName);
+      if (news && epoch === this.epoch && this.active && first.available()) {
+        await this.sleep(MIN_GAP_MS + this.rng() * (MAX_GAP_MS - MIN_GAP_MS));
+        first.send(news.line);
+        first.remember(news.line);
+        second.hear?.(news.memory);
+      }
       return true;
     } finally {
       if (epoch === this.epoch) {

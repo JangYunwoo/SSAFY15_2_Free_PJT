@@ -269,6 +269,9 @@ public class MinigameService {
                        ROW_NUMBER() OVER (ORDER BY b.score DESC, b.submitted_at ASC, b.player_id) AS rank
                   FROM best b JOIN players p ON p.id = b.player_id JOIN accounts a ON a.id = p.account_id
                  WHERE a.status = 'ACTIVE'
+                   -- AI 에이전트(agent_cards)는 공개 랭킹에서 뺀다 (에이전트 로드맵 8단계: 랭킹 왜곡 방지)
+                   AND NOT EXISTS (SELECT 1 FROM auth_identities ai JOIN agent_cards c ON c.login_id = ai.provider_subject
+                                    WHERE ai.account_id = a.id AND ai.provider = 'LOCAL' AND c.enabled)
             )
             """;
 
