@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-const { DECOR, PARTS, STAIRS_MIN_LEVEL, TILE_M, decorOf, decorPatch, patternKey, patternOf, patternsOf } = await import('../src/game/homeDecor.js');
+const { DECOR, PARTS, STAIRS_MIN_LEVEL, TILE_M, decorImage, decorOf, decorPatch, patternKey, patternOf, patternsOf, windowArt } = await import('../src/game/homeDecor.js');
 
-const png = (name) => new URL(`../public/textures/homedecor/${name}.png`, import.meta.url);
+const png = (name) => new URL(`../public/textures/${name.includes('/') ? '' : 'homedecor/'}${name}.png`, import.meta.url); // homeDecor.decorImage 와 같은 곳
 // PNG 머리에서 가로 · 세로 (IHDR)
 const size = (name) => { const b = readFileSync(png(name)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
 
 test('home-decor patterns: one item per part, sold alone, with a painted png of the agreed size', () => {
-  const sizes = { wallpaper: [512, 512], floor: [512, 512], door: [512, 768], stairs: [512, 256] };
+  const sizes = { wallpaper: [512, 512], floor: [512, 512], door: [512, 768], stairs: [512, 256], window: [1024, 1024] };
   for (const part of PARTS) {
     const list = patternsOf(part);
     assert.ok(list.length >= 1, part);
@@ -19,7 +19,7 @@ test('home-decor patterns: one item per part, sold alone, with a painted png of 
       assert.deepEqual(size(p.png), sizes[part], p.png);
     }
   }
-  assert.deepEqual(PARTS.map((part) => patternsOf(part)[0].name), ['핑크 타일 벽지', '라벤더 헤링본 바닥', '화이트 패널 문', '원목 조명 계단']);
+  assert.deepEqual(PARTS.map((part) => patternsOf(part)[0].name), ['핑크 타일 벽지', '라벤더 헤링본 바닥', '화이트 패널 문', '원목 조명 계단', '세이지 깅엄 커튼 원목 창문']);
   assert.equal(DECOR.wallpaper.patterns[0].baseboard, '#d98a90');
   assert.equal(STAIRS_MIN_LEVEL, 4); // 2층집 (home-sites.json levels: 4단계부터 floors 2)
   assert.ok(!('sets' in DECOR) && !('bundles' in DECOR)); // 세트 묶음 판매 없음
@@ -68,12 +68,27 @@ test('floral wallpapers carry a wood wainscot strip (sage a third, cream a quart
 });
 
 test('decorOf maps server ids to patterns and ignores unknown ids', () => {
-  const d = decorOf({ wallpaperPattern: 'pink_tile', floorPattern: 'nope', door: 'white_panel', stairs: null });
+  const d = decorOf({ wallpaperPattern: 'pink_tile', floorPattern: 'nope', door: 'white_panel', stairs: null, window: 'lace_cafe' });
   assert.equal(d.wallpaper.png, 'wall-pink-tile');
   assert.equal(d.floor, null);
   assert.equal(d.door.png, 'door-white-panel');
   assert.equal(d.stairs, null);
-  assert.deepEqual(decorOf({}), { wallpaper: null, floor: null, door: null, stairs: null });
+  assert.equal(d.window.png, 'furniture/window-lace-cafe-curtain');
+  assert.deepEqual(decorOf({}), { wallpaper: null, floor: null, door: null, stairs: null, window: null });
+});
+
+test('window styles swap the room windows using the furniture window art', () => {
+  // 창문 = 방에 원래 있는 창 모양 바꾸기 (가구처럼 더 거는 게 아님) — 그림은 가구 창문 PNG 를 같이 씀
+  assert.deepEqual(patternsOf('window').map((p) => p.id), ['sage_gingham', 'red_gingham', 'lace_cafe', 'white_frame', 'cream_curtain_rail']);
+  assert.match(decorImage('furniture/window-white-frame'), /\/textures\/furniture\/window-white-frame\.png$/);
+  assert.match(decorImage('wall-pink-tile'), /\/textures\/homedecor\/wall-pink-tile\.png$/);
+  for (const p of patternsOf('window')) assert.match(p.sill, /^#[0-9a-f]{6}$/, p.id);
+  // 그림 한 장 2 m · 창턱 아래 끝 912px — 크림 커튼은 커튼이 길어서 3 m · 700px (가구 창문 모형과 같은 자리)
+  const art = windowArt(patternOf('window', 'sage_gingham')), cream = windowArt(patternOf('window', 'cream_curtain_rail'));
+  assert.equal(art.span, 2);
+  assert.ok(Math.abs(art.center - 400 * 2 / 1024) < 1e-9);
+  assert.equal(cream.span, 3);
+  assert.ok(Math.abs(cream.sillTop - 40 * 3 / 1024) < 1e-9);
 });
 
 test('decorPatch keeps color and pattern of the painted part only (one of a kind)', () => {

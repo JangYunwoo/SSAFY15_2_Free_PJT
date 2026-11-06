@@ -991,7 +991,7 @@ public class StoryProgressionService {
         return db.sql("""
                 SELECT o.id FROM business_operations o
                  WHERE o.actor_player_id=? AND o.status='COMMITTED' AND o.created_at>=?
-                   AND o.operation_type IN ('HOME_WALLPAPER','HOME_FLOOR','HOME_DOOR','HOME_STAIRS')
+                   AND o.operation_type IN ('HOME_WALLPAPER','HOME_FLOOR','HOME_DOOR','HOME_STAIRS','HOME_WINDOW')
                    AND EXISTS (SELECT 1 FROM coin_transactions t WHERE t.business_operation_id=o.id AND t.amount<0)
                  ORDER BY o.created_at LIMIT 1
                 """).params(playerId, Timestamp.from(since)).query(UUID.class).optional().orElse(null);

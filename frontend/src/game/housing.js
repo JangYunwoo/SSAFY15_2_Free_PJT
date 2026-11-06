@@ -32,6 +32,7 @@ export const PROPERTY_MESSAGES = {
   INVALID_FLOOR: '고를 수 없는 바닥 색이에요',
   INVALID_DOOR: '고를 수 없는 문이에요',
   INVALID_STAIRS: '고를 수 없는 계단이에요',
+  INVALID_WINDOW: '고를 수 없는 창문이에요',
   NO_STAIRS: '계단은 2층집부터 꾸밀 수 있어요',
   SPACE_NOT_FOUND: '내 집을 찾을 수 없어요',
   PROPERTY_COLLATERALIZED: '대출 담보로 잡힌 집이에요. 동글서울 은행에서 먼저 갚아 주세요',
@@ -135,9 +136,9 @@ export class Housing {
   expandHome(propertyId, level) {
     return this.idempotent(`home-expand:${propertyId}:${level}`, (key) => homeSiteApi.expand(propertyId, level, key), '집을 넓히지 못했어요');
   }
-  // 논현 홈데코: 내 집 실내 벽지 · 바닥 색 · 무늬, 입구 문 · 계단 모양 (part: 'wallpaper' | 'floor' | 'door' | 'stairs' · 둘 다 null = 기본)
+  // 논현 홈데코: 내 집 실내 벽지 · 바닥 색 · 무늬, 입구 문 · 계단 · 창문 모양 (part: 'wallpaper' | 'floor' | 'door' | 'stairs' | 'window' · 둘 다 null = 기본)
   paint(spaceId, part, color, pattern = null) {
-    const fail = { floor: '바닥을', wallpaper: '벽지를', door: '문을', stairs: '계단을' }[part] + ' 바꾸지 못했어요';
+    const fail = { floor: '바닥을', wallpaper: '벽지를', door: '문을', stairs: '계단을', window: '창문을' }[part] + ' 바꾸지 못했어요';
     return this.idempotent(`${part}:${spaceId}:${color}:${pattern}`, (key) => this.api.paint(spaceId, part, { color, pattern }, key), fail);
   }
   placeHome(propertyId, spot) {
