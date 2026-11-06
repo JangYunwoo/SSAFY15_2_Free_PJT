@@ -173,7 +173,7 @@ const LAMP_DIM = new THREE.Color('#ffe7a8'), LAMP_LIT = new THREE.Color('#fff4d0
 //  광장 200 · 길 220 · 모래·흙 240 · 잔디·숲 255 · 선로 녹지 띠·연석 240 (셰이더 디테일 없이 매끈하게)
 //  시멘트 차도 245: 셰이더 디테일(보도블록·자갈·잔디) 없이 줄눈 무늬 그대로
 //  밝은 회색 벽돌 236: 길(0.84~0.92) · 무늬 없음(240) 사이 띠 → 셰이더가 벽돌 무늬 (groundDetail.brick · 반포한강공원)
-const KIND_ALPHA = { city: 200, plaza: 200, plazaDark: 200, path: 220, brickGray: 236, sand: 240, soil: 240, forest: 255, grass: 255, strip: 240 };
+const KIND_ALPHA = { city: 200, plaza: 200, plazaDark: 200, path: 220, brickGray: 236, sand: 240, soil: 240, dirt: 240, forest: 255, grass: 255, strip: 240 };
 const STRIP_GREEN = [0x68, 0xb9, 0x47], STRIP_CURB_RGB = [0xe3, 0xde, 0xd3]; // 녹지 띠 (잔디 바탕색) · 연석 (차도 연석과 같은 크림색)
 function groundDetailMat(m) {
   const D = groundDetail(), base = m.onBeforeCompile;
@@ -479,6 +479,7 @@ export class World {
       plazaDark: pattern(GROUND.plazaDark), // 같은 보도블록 · 조금 진하게 (운전면허시험장 앞마당 차로)
       brickGray: pattern(GROUND.brickGray), // 밝은 회색 벽돌 (반포한강공원 · 벽돌 무늬는 셰이더)
       city: pattern('#a9aba7'),
+      dirt: pattern(GROUND.dirt, (g) => { blobs(GROUND.dirtDk, 0.5, 6, 7, 4)(g); blobs(GROUND.dirtLt, 0.55, 9, 2, 1.5)(g); }), // 무늬 없는 흙 (농장섬 입구 흙길 · 돌 무늬는 셰이더가 안 그림)
       soil: pattern(GROUND.soil, (g) => { g.strokeStyle = GROUND.soilDk; g.lineWidth = 3; g.lineCap = 'round'; for (let y = 8; y < 64; y += 16) { g.beginPath(); g.moveTo(2, y); g.lineTo(62, y); g.stroke(); } }),
     };
     const order = [['soil', 0.5], ['city', 0.5], ['plaza', 0.5], ['path', 0.42], ['sand', 0.5], ['forest', 0.55]];

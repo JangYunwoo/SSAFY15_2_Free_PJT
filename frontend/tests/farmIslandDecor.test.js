@@ -35,7 +35,7 @@ test('선착장 → 아치 → 광장 → 빌딩 문 · 상점 문 · 농부 보
     [land, [FARM_ARCH.x, FARM_ARCH.z], '선착장 → 아치'],
     [[FARM_ARCH.x, FARM_ARCH.z], plaza, '아치 → 광장 가운데'],
     [plaza, [FARM_TOWER_DOOR.x, FARM_TOWER_DOOR.retZ], '광장 → 빌딩 문'],
-    [plaza, [FARM_SHOP_DOOR.retX, FARM_SHOP_DOOR.z], '광장 → 상점 문'],
+    [[FARM_ISLAND.x, FARM_SHOP_DOOR.z], [FARM_SHOP_DOOR.retX, FARM_SHOP_DOOR.z], '흙길 → 울타리 틈 → 상점 문'],
     [plaza, [FARMER_SPOT.x, FARMER_SPOT.z + 0.9], '광장 → 농부 앞'],
   ]) assert.equal(walkable(a, b), null, `${what} 길이 막힘`);
   // 길 가운데 3칸 폭(선착장 → 빌딩)은 통째로 비어 있음
@@ -62,14 +62,15 @@ test('첫 튜토리얼 밭 · 카메라 자리와 농부 둘레는 비움', () =
   }
 });
 
-test('농장섬은 모래 · 보도블록 · 흙길 없이 전부 잔디로 그리고 섬 밖 바닥은 그대로', () => {
+test('농장섬은 입구 흙길(선착장 → 아치)만 흙 · 나머지 모래 · 보도블록 · 길은 잔디 · 섬 밖 바닥은 그대로', () => {
   const ov = m.groundOverrides.find((o) => o.kind === farmGroundKind);
   assert.ok(ov, '농장섬 바닥 덮어 칠하기가 등록됨');
   const px = FARM_ISLAND.x, pz = (FARM_PLAZA.z0 + FARM_PLAZA.z1) / 2;
   assert.ok(px >= ov.x0 && px < ov.x1 && pz >= ov.z0 && pz < ov.z1);
   assert.equal(m.tile[at(px, pz)], T.PLAZA, '칸은 광장 그대로 (나무가 안 남)');
   assert.equal(farmGroundKind(px, pz, 'plaza'), 'grass');
-  assert.equal(farmGroundKind(px, FARM_ISLAND.z - FARM_ISLAND.rz + 3, 'path'), 'grass', '선착장 길');
+  assert.equal(farmGroundKind(px, FARM_ISLAND.z - FARM_ISLAND.rz + 3, 'path'), 'dirt', '선착장 → 아치 흙길 (돌 무늬 없는 흙)');
+  assert.equal(farmGroundKind(px, FARM_PLAZA.z1 + 2, 'path'), 'grass', '광장 → 빌딩 길은 잔디 (돌길)');
   assert.equal(farmGroundKind(px, pz, 'sand'), 'grass');
   assert.equal(farmGroundKind(px, pz, 'grass'), 'grass');
   assert.equal(farmGroundKind(FARM_ISLAND.x + FARM_ISLAND.rx + 0.5, FARM_ISLAND.z, 'plaza'), 'plaza', '섬 밖 (덮는 범위 가장자리)');

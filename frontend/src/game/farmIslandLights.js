@@ -1,6 +1,6 @@
 // ============================================================
 //  농장섬 밤 불빛 (2026-11-06): 섬이 밤에 너무 어두워서
-//   길 · 광장 모서리 · 빌딩 마당 모서리 · 과수원 · 벌통 · 풍차 · 연못 · 닭장 · 양 목장 · 장식 밭 옆 가로등
+//   길 · 광장 모서리 · 빌딩 마당 모서리 · 두 다리 끝 · 과수원 · 벌통 · 풍차 · 연못 · 닭장 · 양 목장 · 장식 밭 옆 가로등
 //   (world.buildLamps 가 그림 · 밤에 등이 켜지고 땅에 빛이 고임 — buildLampMap)
 //   광장 가판대 사이 꼬마전구 줄 (전구마다 작은 불빛)
 //  자리: 길 · 문 앞 · 첫 튜토리얼 밭과 카메라 자리는 비우고, 소품 · 울타리와 겹치지 않게 (tests/farmIslandLights.test.js)
@@ -17,11 +17,12 @@ export const FARM_NIGHT_LAMPS = Object.freeze([
   ['arch-w', CX - 2.4, CZ - 16.2, 'basic'], ['arch-e', CX + 2.4, CZ - 16.2, 'basic'],
   ['plaza-nw', CX - 6.4, CZ - 13.4, 'basic'], ['plaza-ne', CX + 7.2, CZ - 13.8, 'basic'], ['plaza-sw', CX - 6.6, CZ - 6.4, 'basic'],
   ['door-w', CX - 2.7, CZ - 2.2, 'basic'],
-  ['yard-nw', CX - 8.8, CZ - 1.4, 'basic'], ['yard-sw', CX - 8.8, CZ + 12.8, 'basic'], ['yard-se', CX + 8.8, CZ + 12.8, 'basic'],
-  ['orchard', CX - 9.4, CZ + 6.5, 'garden'], ['hives', CX - 16.6, CZ - 4.4, 'garden'],
-  ['windmill', CX - 7.6, CZ + 15.2, 'garden'], ['pond-w', CX - 2.6, CZ + 17.2, 'garden'], ['pond-e', CX + 6.6, CZ + 17.4, 'garden'],
+  ['yard-nw', CX - 7.3, CZ - 2.2, 'basic'], ['bridge-s', CX - 5.7, CZ + 14.9, 'basic'], ['yard-se', CX + 8.8, CZ + 12.8, 'basic'],
+  ['bridge-w', CX - 14.4, CZ - 11.6, 'basic'], ['orchard', CX - 14.2, CZ + 9.4, 'garden'],
+  ['river-mid', CX - 9.4, CZ + 6.5, 'garden'], ['hives', CX - 16.6, CZ - 4.4, 'garden'],
+  ['windmill', CX - 12.4, CZ + 17.4, 'garden'], ['pond-w', CX - 2.6, CZ + 17.2, 'garden'], ['pond-e', CX + 6.6, CZ + 17.4, 'garden'],
   ['coop', CX + 11.6, CZ + 1.2, 'garden'], ['pen', CX + 10.6, CZ + 10.6, 'garden'],
-  ['field-ne', CX + 21.2, CZ - 6.6, 'garden'], ['field-nw', CX + 13.4, CZ - 14.6, 'garden'], ['to-field', CX + 10.4, CZ - 12.4, 'basic'],
+  ['field-ne', CX + 21.2, CZ - 6.6, 'garden'], ['field-nw', CX + 14.6, CZ - 14.6, 'garden'], ['to-field', CX + 10.4, CZ - 12.4, 'basic'],
 ].map(([id, x, z, kind]) => Object.freeze({ id, x, z, kind })));
 export const LAMP_R = 0.14; // 가로등 충돌 원 (world.buildLamps 와 같음)
 

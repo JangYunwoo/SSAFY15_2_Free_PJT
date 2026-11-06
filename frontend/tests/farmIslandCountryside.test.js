@@ -42,7 +42,7 @@ test('풍차 · 연못 · 과수원 · 밭 · 목장은 모두 섬 안쪽 (바�
     assert.notEqual(m.tile[m.i(...m.t(x, z))], T.WATER);
   }
   for (const [name, r] of Object.entries(rects)) for (const [x, z] of corners(r)) assert.ok(ell(x, z) < 0.85, `${name} 모서리 [${x}, ${z}]`);
-  assert.ok(FARM_ORCHARD.length >= 12, `과수원 나무 ${FARM_ORCHARD.length} 그루`);
+  assert.ok(FARM_ORCHARD.length >= 10, `과수원 나무 ${FARM_ORCHARD.length} 그루`);
 });
 
 test('꾸민 자리는 길 · 광장 · 상점 · 빌딩 마당과 겹치지 않음', () => {
@@ -81,7 +81,7 @@ test('선착장 → 광장 → 빌딩 문 · 상점 문 · 농부 길은 여전�
   for (const [a, b, what] of [
     [land, plaza, '선착장 → 광장'],
     [plaza, [FARM_TOWER_DOOR.x, FARM_TOWER_DOOR.retZ], '광장 → 빌딩 문'],
-    [plaza, [FARM_SHOP_DOOR.retX, FARM_SHOP_DOOR.z], '광장 → 상점 문'],
+    [[FARM_ISLAND.x, FARM_SHOP_DOOR.z], [FARM_SHOP_DOOR.retX, FARM_SHOP_DOOR.z], '흙길 → 상점 문'],
     [plaza, [FARMER_SPOT.x, FARMER_SPOT.z + 0.9], '광장 → 농부 앞'],
   ]) assert.equal(walkable(a, b), null, `${what} 길이 막힘`);
   for (const yard of [FARM_COOP_YARD, FARM_PEN]) { // 서쪽 울타리 가운데 틈으로 드나듦

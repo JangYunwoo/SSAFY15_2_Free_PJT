@@ -12,13 +12,23 @@ import { rbox, toonMat } from './toon.js';
 import { signTexture } from './textures.js';
 import { benchSpot } from './props.js';
 import { bloom, flowerPot, leafTuft, rng } from './flowerKit.js';
-import { FARM_ISLAND, FARM_PIER, FARM_PLAZA } from './farmIsland.js';
+import { FARM_ISLAND, FARM_PIER, FARM_PLAZA, FARM_SHOP, FARM_DIRT_END, dirtHalf } from './farmIsland.js';
 
 const CX = FARM_ISLAND.x;
 const PATH_HALF = 1.5; // 선착장 → 빌딩 길 반폭 (farmIsland.js PATHS)
 
 // 흰 나무 울타리: 길 가장자리에서 0.35칸 밖, 선착장 표지판 뒤부터 아치 기둥까지
-export const FARM_FENCE = Object.freeze({ xs: [CX - PATH_HALF - 0.35, CX + PATH_HALF + 0.35], z0: FARM_PIER.shore + 3, z1: FARM_PLAZA.z0 - 0.3 });
+export const FARM_FENCE = Object.freeze({ xs: [CX - PATH_HALF - 0.35, CX + PATH_HALF + 0.35], z0: FARM_PIER.shore + 3, z1: FARM_PLAZA.z0 - 0.3,
+  gate: Object.freeze({ x: CX + PATH_HALF + 0.35, z0: FARM_SHOP.z - 0.8, z1: FARM_SHOP.z + 0.8 }) }); // 동쪽 울타리 상점 문 앞 틈
+// 울타리 토막 [x, z0, z1] (상점 문 앞은 틈)
+export function fenceSegments() {
+  const { xs, z0, z1, gate } = FARM_FENCE, out = [];
+  for (const x of xs) {
+    if (x === gate.x) out.push([x, z0, gate.z0], [x, gate.z1, z1]);
+    else out.push([x, z0, z1]);
+  }
+  return out;
+}
 // 나무 아치: 광장 북쪽 끝 · 기둥은 울타리 줄 위
 export const FARM_ARCH = Object.freeze({ x: CX, z: FARM_PLAZA.z0 - 0.3, half: PATH_HALF + 0.35, h: 3.1 });
 // 가로등 (world.buildLamps · 밤에 불빛): 울타리 바깥 · 길 가운데쯤
@@ -44,8 +54,7 @@ export const FARM_DECOR_PROPS = Object.freeze([
 // 울타리 · 아치 기둥 충돌 (테스트에서 길이 막히지 않았는지 같은 목록으로 봄)
 export function farmDecorColliders() {
   const out = [];
-  const { xs, z0, z1 } = FARM_FENCE;
-  for (const x of xs) out.push({ type: 'r', x0: x - 0.06, x1: x + 0.06, z0, z1, decor: true });
+  for (const [x, z0, z1] of fenceSegments()) out.push({ type: 'r', x0: x - 0.06, x1: x + 0.06, z0, z1, decor: true });
   for (const s of [-1, 1]) out.push({ type: 'c', x: FARM_ARCH.x + s * FARM_ARCH.half, z: FARM_ARCH.z, r: 0.2, decor: true });
   for (const p of FARM_DECOR_PROPS) out.push({ type: 'c', x: p.x, z: p.z, r: p.r * 0.8, decor: true });
   for (const l of FARM_DECOR_LAMPS) out.push({ type: 'c', x: l.x, z: l.z, r: 0.14, decor: true });
@@ -55,7 +64,7 @@ export function farmDecorColliders() {
 const WHITE = '#fbf8f1', WHITE_DK = '#e6dfd0';
 const WOOD = '#c08a56', WOOD_DK = '#9a6a3c', LOG = '#a8743f';
 const RED = '#e2574c', CREAM = '#fff4dc', LEAF = '#5fa845', STONE = '#b9b4aa', STONE_DK = '#9b968c';
-const POT = '#d0784a', WATER = '#5aa6d6', VINE = '#3f7f2c', IRON = '#3b3330';
+const POT = '#d0784a', WATER = '#5aa6d6', VINE = '#3f7f2c', IRON = '#3b3330', RUT = '#b98552';
 const WISTERIA = [['#a98be8', '#d9c8ff'], ['#f08cb8', '#ffd6e6'], ['#c9b8f5', '#f4f0ff']];
 const LEAVES = ['#4f9a3a', '#63b046', '#3f8530'];
 const ROSES = [['#ff7fa8', '#e8457a'], ['#ffb38a', '#ff8a5c'], ['#fff2ee', '#ffd6dc'], ['#ff6b7a', '#d93a52']]; // [바깥, 안쪽]
@@ -67,6 +76,7 @@ let wheelGeo;
 export function buildFarmIslandDecor(world) {
   const M = new Merger();
   fence(M);
+  dirtRoad(M);
   arch(world, M);
   for (const p of FARM_DECOR_PROPS) ({ stall, well, bench, cart, pot })[p.kind](world, M, p);
   for (const c of farmDecorColliders()) world.addCollider(c);
@@ -81,8 +91,28 @@ export function buildFarmIslandDecor(world) {
 
 // 흰 나무 울타리: 말뚝(끝이 뾰족한 판) + 가로대 두 줄
 function fence(M) {
-  const { xs, z0, z1 } = FARM_FENCE;
-  for (const x of xs) picketLine(M, x, z0, x, z1);
+  for (const [x, z0, z1] of fenceSegments()) picketLine(M, x, z0, x, z1);
+  const { gate } = FARM_FENCE; // 틈 양옆 굵은 문기둥
+  for (const z of [gate.z0, gate.z1]) { M.box(0.14, 0.85, 0.14, WHITE, gate.x, 0.42, z); M.sphere(0.09, WHITE_DK, gate.x, 0.9, z); }
+}
+
+// 입구 흙길 꾸밈: 수레바퀴 자국 두 줄 · 자갈 · 길가 풀포기 (흙 그림은 땅 · farmIsland.farmGroundKind)
+function dirtRoad(M) {
+  const z0 = FARM_PIER.shore + 1, z1 = FARM_DIRT_END - 0.4, r = rng(19);
+  for (let z = z0; z < z1; z += 0.5) {
+    const wob = 0.12 * Math.sin(z * 0.9);
+    for (const s of [-0.55, 0.55]) M.box(0.16, 0.012, 0.52, RUT, CX + s + wob, 0.012, z + 0.25);
+  }
+  for (let i = 0; i < 46; i++) { // 자갈
+    const z = z0 + r() * (z1 - z0), h = dirtHalf(z), x = CX + (r() * 2 - 1) * (h - 0.2);
+    M.sphere(0.04 + r() * 0.05, r() < 0.5 ? '#b8ab98' : '#d6ccbc', x, 0.015, z, 1.3, 0.45, 1);
+  }
+  for (let z = z0 + 0.3; z < z1; z += 0.7) for (const s of [-1, 1]) { // 흙길 가장자리 풀포기
+    if (r() < 0.25) continue;
+    const x = CX + s * (dirtHalf(z) + 0.05 + r() * 0.2);
+    leafTuft(M, x, 0.01, z, 1.3, r, 5);
+    if (r() < 0.25) M.sphere(0.04, ['#ffd166', '#ffffff', '#ff8fb1'][(r() * 3) | 0], x, 0.12, z);
+  }
 }
 
 // 흰 나무 울타리 한 줄 (x 또는 z 방향 직선) · 닭장 · 양 목장 둘레도 같은 모양 (farmIslandCountryside.js)
