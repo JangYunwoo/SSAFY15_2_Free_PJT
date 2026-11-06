@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cardProblems, loadCards, lookOf } from '../card.mjs';
-import { activityWeight, statsOf, weightedPick } from '../personality.mjs';
+import { activityWeight, generatedStats, LEARNED_RANGES, statsOf, weightedPick } from '../personality.mjs';
 
 const CARDS = join(dirname(fileURLToPath(import.meta.url)), '..', 'cards');
 const good = () => ({
@@ -26,6 +26,17 @@ test('5개 성향이 행동 가중치로 연결된다', () => {
 test('성향 누락과 범위 밖 값을 거부한다', () => {
   assert.ok(cardProblems({ ...good(), stats: { life: 1 } }).some((x) => x.includes('stats.story')));
   assert.ok(cardProblems({ ...good(), stats: { ...good().stats, social: 101 } }).some((x) => x.includes('stats.social')));
+});
+
+test('새 NPC는 실제 유저 학습 범위 안에서 고정 랜덤 성향을 받는다', () => {
+  const a = generatedStats('newagent01');
+  assert.deepEqual(a, generatedStats('newagent01'), '재시작해도 같은 성향');
+  assert.notDeepEqual(a, generatedStats('newagent02'), 'NPC마다 다른 성향');
+  for (const [key, value] of Object.entries(a)) {
+    const [min, max] = LEARNED_RANGES[key];
+    assert.ok(value >= min && value <= max, `${key}=${value}`);
+  }
+  assert.deepEqual(cardProblems({ ...good(), stats: undefined }), []);
 });
 
 test('저장소의 카드 3장이 모두 맞다', () => {
