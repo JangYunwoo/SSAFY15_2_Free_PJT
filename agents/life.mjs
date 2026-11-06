@@ -138,7 +138,7 @@ export class Life {
       const r = await this.mind('/api/v1/agent/decide', {
         candidates, rulePick, ruleWhy,
         state: { fish: this.fish, sellAt: this.sellAt, planSlot: slot + 1 },
-        persona: this.persona(),
+        persona: this.persona(), importance: 'normal', // 2~4시간 계획: AI 가 자리 있으면
       }).catch(() => null);
       const pick = r?.ok && candidates.some((c) => c.id === r.json?.pick) ? r.json.pick : rulePick;
       made.push({ pick, decisionId: r?.ok ? r.json?.id : null, why: r?.json?.why ?? ruleWhy, by: r?.json?.by ?? 'rule' });
@@ -161,7 +161,7 @@ export class Life {
       this.remember('sell');
       const why = '팔 만큼 물고기가 모였다';
       const r = await this.mind('/api/v1/agent/decide', { candidates, rulePick: 'sell', ruleWhy: why,
-        state: { fish: this.fish, sellAt: this.sellAt, mustSell: true }, persona: this.persona() }).catch(() => null);
+        state: { fish: this.fish, sellAt: this.sellAt, mustSell: true }, persona: this.persona(), importance: 'low' }).catch(() => null); // 기록만, AI 안 부름
       return { pick: 'sell', decisionId: r?.ok ? r.json?.id : null, why, by: 'rule' }; // 관리자 화면에 남기되 선택은 규칙
     }
     if (!this.plan.length || this.now() >= this.planUntil) await this.makePlan();

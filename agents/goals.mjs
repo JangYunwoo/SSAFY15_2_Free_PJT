@@ -114,6 +114,7 @@ export class Goals {
       candidates: actions.map((x) => ({ id: x.id, about: x.about })), rulePick: rule.id, ruleWhy: `${this.card.wish} 목표와 현재 ${state.coin}냥을 고려`,
       state: { coins: state.coin, activeLoans: state.loans.filter((x) => ['ACTIVE', 'OVERDUE'].includes(x.status)).length },
       persona: { summary: this.card.summary, speech: this.card.speech, risk: this.card.risk, saving: this.card.saving, likes: this.card.likes, wish: this.card.wish },
+      importance: 'high', // 집 · 차 · 대출: 줄을 서서라도 AI 판단
     }).catch(() => null);
     const action = actions.find((x) => x.id === d?.json?.pick) ?? rule;
     // 지갑을 생활 루프(농사 씨앗 · 분양)가 쓰는 중이면 이번엔 건너뛴다 (같은 돈을 두 곳에서 쓰지 않게)
