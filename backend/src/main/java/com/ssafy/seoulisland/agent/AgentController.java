@@ -65,6 +65,12 @@ public class AgentController {
         return mind.result(me.playerId(), id, req == null ? null : req.result());
     }
 
+    @PostMapping("/api/v1/agent/chat-reply")
+    public Map<String, Object> chatReply(@CurrentPlayer PlayerPrincipal me,
+            @RequestBody AgentMind.ChatReplyRequest req) {
+        return mind.chatReply(me.playerId(), req);
+    }
+
     @GetMapping("/api/v1/agent/control")
     public Map<String, Object> control(@CurrentPlayer PlayerPrincipal me) {
         return mind.consumeControl(me.playerId());
@@ -96,6 +102,36 @@ public class AgentController {
         Map<String, Object> result = mind.setControl(playerId, req);
         audit.record(me.playerId(), "AGENT_CONTROL", "PLAYER", playerId, reason, result);
         return result;
+    }
+
+    @AdminWrite("AGENT_BULK_CONTROL")
+    @PostMapping("/api/v1/admin/agents/control")
+    public Map<String, Object> bulkControl(@CurrentPlayer PlayerPrincipal me,
+            @RequestBody AgentMind.BulkControlRequest req) {
+        admins.require(me.accountId());
+        if (req == null) throw new com.ssafy.seoulisland.mvp.ApiProblem(400, "INVALID_REQUEST", "요청이 비어 있습니다.");
+        String reason = reason(req.reason());
+        Map<String, Object> result = mind.setControls(req.playerIds(), req.control());
+        audit.record(me.playerId(), "AGENT_BULK_CONTROL", "AGENT_GROUP", null, reason, result);
+        return result;
+    }
+
+    @AdminWrite("AGENT_NATURAL_COMMAND")
+    @PostMapping("/api/v1/admin/agents/command")
+    public Map<String, Object> command(@CurrentPlayer PlayerPrincipal me,
+            @RequestBody AgentMind.CommandRequest req) {
+        admins.require(me.accountId());
+        String reason = reason(req == null ? null : req.reason());
+        Map<String, Object> result = mind.command(req);
+        audit.record(me.playerId(), "AGENT_NATURAL_COMMAND", "AGENT_GROUP", null, reason, result);
+        return result;
+    }
+
+    private static String reason(String value) {
+        String reason = value == null ? "" : value.strip();
+        if (reason.length() < 2 || reason.length() > 500)
+            throw new com.ssafy.seoulisland.mvp.ApiProblem(400, "INVALID_REASON", "사유는 2~500자입니다.");
+        return reason;
     }
 
     @GetMapping("/api/v1/admin/agents")

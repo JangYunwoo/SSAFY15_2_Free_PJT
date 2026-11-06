@@ -13,7 +13,7 @@ export function replyDelayMs(isAgent, rng = Math.random) {
 export function replyCandidates(card, text, speaker = '친구') {
   const polite = /존댓말/.test(card.speech || '');
   const t = String(text || '').replace(/\s+/g, ' ').trim();
-  if (/안녕|ㅎㅇ|반가/.test(t)) return polite ? [`${speaker}님 안녕하세요 ㅎㅎ`, '안녕하세요! 반가워요.', '네, 여기 있어요 ㅎㅎ'] : [`${speaker} ㅎㅇ`, '오 반가워 ㅋㅋ', '나 여기 있음'];
+  if (/안녕|ㅎㅇ|반가/.test(t)) return polite ? ['안녕하세요 ㅎㅎ', '오 반가워요.', '저도 방금 왔어요.'] : ['ㅎㅇㅎㅇ', '오 반가워 ㅋㅋ', '나도 방금 옴'];
   if (/뭐 ?해|뭐하|하는 중/.test(t)) return polite ? ['지금 섬을 둘러보는 중이에요.', '잠깐 쉬다가 다시 돌아다니려고요.', '오늘 할 일을 고르고 있어요.'] : ['지금 섬 구경 중', '좀 쉬다가 돌아다니려고', '오늘 뭐 할지 보는 중 ㅋㅋ'];
   if (/어디|위치/.test(t)) return polite ? ['지금 섬에 있어요.', '근처를 걷고 있어요.', '조금 돌아다니는 중이에요.'] : ['지금 섬에 있어', '근처 걷는 중', '조금 돌아다니는 중이야'];
   if (/낚시/.test(t)) return polite ? ['낚시는 가끔 천천히 하고 있어요.', '오늘은 다른 것도 해 보려고요.', '물고기 모이면 노량진에 가요.'] : ['낚시도 가끔 하지', '오늘은 다른 것도 해 보려고', '잡히면 노량진 가야지 ㅋㅋ'];
@@ -47,6 +47,7 @@ export class Chat {
     this.me = null;
     this.recentReplies = [];
     this.replying = new Set();
+    this.lastReplyAt = new Map();
     this.nextAt = now() + this.interval();
   }
 
@@ -74,14 +75,33 @@ export class Chat {
     const text = String(m.text || '');
     const direct = text.includes(this.card.nickname || '');
     const simple = /안녕|ㅎㅇ|반가|뭐 ?해|뭐하|어디|위치|낚시/.test(text);
-    if (!direct && (!simple || this.rng() > 0.25)) return;
+    const last = this.lastReplyAt.get(m.id) ?? 0;
+    if (this.now() - last < 2 * 60_000) return;
+    const question = /\?|？|뭐|어디|왜|어떻게|해줘|해주세요/.test(text);
+    const talk = Math.max(0, Math.min(100, Number(this.card.talk) || 50));
+    const chance = direct ? (question ? 0.35 + talk * 0.003 : 0.12 + talk * 0.002) : (simple ? 0.12 : 0);
+    if (this.rng() > chance) return;
     this.replying.add(m.id);
+    this.lastReplyAt.set(m.id, this.now());
     const isAgent = this.agentNames.has(speaker);
     this.sleep(replyDelayMs(isAgent, this.rng)).then(() => this.reply(text, speaker, isAgent))
       .finally(() => this.replying.delete(m.id));
   }
 
   async reply(text, speaker, isAgent = false) {
+    const generated = await this.api('POST', '/api/v1/agent/chat-reply', {
+      message: text,
+      recentReplies: this.recentReplies,
+      persona: { summary: this.card.summary, speech: this.card.speech, risk: this.card.risk, saving: this.card.saving, likes: this.card.likes, wish: this.card.wish },
+    }).catch(() => null);
+    const natural = generated?.ok && typeof generated.json?.reply === 'string' ? generated.json.reply.trim().slice(0, 80) : '';
+    if (natural && !this.recentReplies.includes(natural)) {
+      this.send({ t: 'chat', text: natural });
+      this.recentReplies.push(natural); if (this.recentReplies.length > REPLY_LIMIT) this.recentReplies.shift();
+      this.sentToday++;
+      await this.api('POST', '/api/v1/agent/journal', { kind: 'chat', activity: 'island_reply', count: 1, summary: natural }).catch(() => null);
+      return natural;
+    }
     let choices = replyCandidates(this.card, text, speaker).filter((x) => !this.recentReplies.includes(x));
     if (!choices.length) choices = replyCandidates(this.card, text, speaker).slice(0, 1);
     choices = choices.slice(0, 3);

@@ -276,7 +276,8 @@ class Agent {
             if (stats && Object.keys(stats).length) this.card.stats = { ...this.card.stats, ...stats };
             this.applySettings(r.json?.settings);
             const action = r.json?.activity;
-            if (['fishing', 'explore', 'farming', 'minigame'].includes(action)) this.life.force(action);
+            if (action?.startsWith('place:')) this.life.forcePlace(action.slice('place:'.length));
+            else if (['fishing', 'explore', 'farming', 'minigame'].includes(action)) this.life.force(action);
             else if (action === 'chat') this.chat.say();
             else if (action === 'home' && this.ws?.readyState === WebSocket.OPEN && !this.life.busy) {
               this.routine.goHome(); this.ws.send(JSON.stringify({ t: 'bye' })); this.ws.close();

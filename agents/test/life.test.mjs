@@ -124,6 +124,16 @@ test('계획: 세 행동을 미리 고르고 AI가 꺼져도 저장한 계획을
   assert.ok(calls.some((c) => c.path === '/api/v1/agent/journal'));
 });
 
+test('관리자 장소 지시를 받으면 해당 명소까지 이동하고 일기를 남긴다', async () => {
+  const { life, wander, calls } = world(daesan, 23);
+  life.forcePlace('coex');
+  await life.next();
+  const coex = grid.spots.find((spot) => spot.id === 'coex');
+  assert.ok(Math.hypot(wander.x - coex.x, wander.z - coex.z) < 2);
+  assert.ok(calls.some((call) => call.path === '/api/v1/agent/journal'));
+  assert.equal(life.state, 'free');
+});
+
 test('성격: 낚시 좋아하면 낚시를 더 고르고 더 오래, 저축형은 더 모아서 팖', () => {
   const fisher = lifeHabits({ likes: ['fishing'], saving: 20 });
   const other = lifeHabits({ likes: ['farming'], saving: 85 });
