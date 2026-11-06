@@ -539,12 +539,21 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     const dex = (S.dex ||= {});
     dex[caught.name] = Math.max(dex[caught.name] || 0, caught.lengthCm);
     save.persist();
-    if (save.member && caught.id && save.playerId === owner && seaFishing.castToken === castToken) void fishingApi.showcase(caught.id).catch(() => {});
+    // 실제로 양손에 물고기를 든 시점에만 다른 주민에게 전송한다.
+    seaFishing.showcaseClaim = save.member && caught.id && save.playerId === owner && seaFishing.castToken === castToken
+      ? { id: caught.id, owner, castToken } : null;
     return caught;
   }, (spot) => {
     if (save.member && !save.authenticated) throw new Error('다시 로그인하면 생선을 보관할 수 있어요');
     return save.member ? fishingApi.cast(spot ? { x: spot.x, z: spot.z, water: spot.water || 'sea' } : null) : pickGuestSeaFish();
   }, world.map, () => world.piers);
+  seaFishing.onShowcase = caught => {
+    const claim = seaFishing.showcaseClaim;
+    seaFishing.showcaseClaim = null;
+    if (claim?.id === caught.id && save.playerId === claim.owner && seaFishing.castToken === claim.castToken) {
+      void fishingApi.showcase(caught.id).catch(() => {});
+    }
+  };
   const fishShowcase = new FishShowcase(world.scene);
   let fishShowRequest = 0;
   let seaFishingView = null;
@@ -1586,6 +1595,7 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
     if (ui.get().authExpired) return;
     if (e.target !== canvas) return;
     if (mode === 'world') {
+      if (seaFishing.showcase) return; // 획득 장면 중에는 휠로 카메라를 바꿀 수 없다.
       if (homePlacing?.preparing) return;
       const on = fpOn(); // 탈것에선 1인칭을 켜 둔 채라도 휠은 3인칭 확대·축소
       const v = wheelView({ fp: on, dist: cam.dist, push: cam.push }, e.deltaY, { min: 7 * PERSON, max: 28, step: 0.01 * PERSON });

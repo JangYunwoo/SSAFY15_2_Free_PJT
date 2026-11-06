@@ -4,6 +4,7 @@ import { fishingWaterAt, isSeaFishingWater, nearPier, PIER_NO_FISHING_MESSAGE } 
 import { armBite, bobberOffset, createBite, hookChallenge, hookProgress, hookResult, pressBite, tickBite } from './fishingBite.js';
 import { catchCardHtml } from '../fishdex/fishArt.js';
 import { animateCaughtFish, buildCaughtFish, disposeCaughtFish } from './caughtFishMesh.js';
+import { poseShowcaseFish } from './fishShowcase.js';
 
 // 필드 낚시 (1101 #9): 힘 모으기 → 던지기 → 찌가 둥실 · 가짜 입질 톡톡 → 진짜 입질에 찌가 쑥 + 머리 위 "!" → 연타로 낚기.
 // 별도 미니게임 화면 없이 월드 장면에서 진행한다. 어종 · 길이 · 보상은 서버가 정하고 연타 결과도 서버가 다시 검증한다.
@@ -205,6 +206,8 @@ export class WorldSeaFishing {
     const sc = this.showcase;
     if (!sc) return;
     this.showcase = null;
+    if (this.rod) this.rod.visible = true;
+    if (this.line) this.line.visible = true;
     const inner = this.heldFish?.userData?.inner;
     if (inner) { inner.rotation.z = Math.PI / 2; inner.position.y = -0.5 * this.heldFish.userData.length; }
     if (sc.fish) this.showCard(sc.fish);
@@ -226,6 +229,7 @@ export class WorldSeaFishing {
   }
   hideHeldFish() {
     this.showcase = null;
+    if (this.rod) this.rod.visible = true;
     if (this.heldFish) disposeCaughtFish(this.heldFish);
     this.heldFish = null;
   }
@@ -234,9 +238,12 @@ export class WorldSeaFishing {
     const inner = this.heldFish?.userData?.inner;
     if (!inner || !this.avatar?.joints?.head || !this.spot) { this.showCard(fish); return false; }
     inner.rotation.z = 0; inner.position.y = 0; // 매달린 자세(머리 위) → 옆으로 누운 자세
+    if (this.rod) this.rod.visible = false;
+    if (this.line) this.line.visible = false;
     this.showcase = { t: 0, fish, text, view: null, center: new THREE.Vector3() };
     this.dismissT = SHOWCASE_SECONDS + 1;
     this.message(`${text} · ${SHOWCASE_HINT}`);
+    this.onShowcase?.(fish);
     return true;
   }
 
@@ -502,14 +509,10 @@ export class WorldSeaFishing {
     this.tip.getWorldPosition(this.tmp);
     if (this.phase === 'ready' || this.phase === 'charge') b.position.set(this.tmp.x, this.tmp.y - 0.55, this.tmp.z);
     if (this.heldFish && this.showcase) {
-      // 보여 주기: 얼굴 앞에 옆으로 띄우고 꼬리만 퍼덕, 카메라는 반 바퀴
+      // 실제 관절로 양손에 물고기를 들고, 잡은 사람의 카메라만 그 주위를 반 바퀴 돈다.
       const sc = this.showcase, fish = this.heldFish;
       sc.t += dt;
-      this.avatar.joints.head.getWorldPosition(sc.center);
-      sc.center.x += this.spot.dx * 0.6; sc.center.z += this.spot.dz * 0.6; sc.center.y -= 0.05;
-      fish.position.copy(sc.center);
-      animateCaughtFish(fish, t);
-      fish.rotation.set(0, showcaseHeading(this.spot.dx, this.spot.dz), 0);
+      poseShowcaseFish(this.avatar, fish, t, sc.center);
       sc.view = showcaseOrbit(sc.center, this.spot.dx, this.spot.dz, fish.userData.length, sc.t / SHOWCASE_SECONDS);
       b.position.set(this.tmp.x, this.tmp.y - 0.7, this.tmp.z);
       if (sc.t >= SHOWCASE_SECONDS) this.endShowcase();
