@@ -2,6 +2,13 @@ import { useEffect, useState } from 'react';
 import DrawnVehiclePreview from './DrawnVehiclePreview.jsx';
 import DrawnVehicleCustomizer from './DrawnVehicleCustomizer.jsx';
 import { disposeModel, FALLBACK_TEXT, generateVehicle, STEPS } from '../vehicle/drawing3d/generate.js';
+import { useI18n } from '../i18n.js';
+
+const STEP_KEYS = Object.fromEntries(STEPS.map(({ id }) => [id, `drawnStep${id[0].toUpperCase()}${id.slice(1)}`]));
+const FALLBACK_KEYS = {
+  empty: 'drawnFallbackEmpty', 'no-background': 'drawnFallbackBackground', scribble: 'drawnFallbackScribble',
+  degenerate: 'drawnFallbackThin', 'mesh-error': 'drawnFallbackMesh', 'ai-failed': 'drawnFallbackAi',
+};
 
 // ============================================================
 //  그림 → 3D 탈것: 진행 단계 → (자동) 꾸미기 → 다 꾸민 모습
@@ -11,6 +18,7 @@ import { disposeModel, FALLBACK_TEXT, generateVehicle, STEPS } from '../vehicle/
 //  - actions(model) 으로 다 꾸민 뒤의 다음 단계 버튼(타 보기 · 저장)을 붙인다
 // ============================================================
 export default function DrawnVehicleBuild({ request, onBack, onModel, actions }) {
+  const { t } = useI18n();
   const [state, setState] = useState({ step: 0, model: null, stage: 'build' });
 
   useEffect(() => {
@@ -40,16 +48,16 @@ export default function DrawnVehicleBuild({ request, onBack, onModel, actions })
 
   const { step, model, stage } = state;
   const pct = Math.round((Math.min(step + (model ? 0 : 0.5), STEPS.length) / STEPS.length) * 100);
-  const notice = model?.notice ?? (model?.fallback ? FALLBACK_TEXT[model.reason] ?? FALLBACK_TEXT.empty : null);
+  const notice = model?.notice ? t(FALLBACK_KEYS[request.reason] ?? 'drawnFallbackEmpty') : (model?.fallback ? t(FALLBACK_KEYS[model.reason] ?? 'drawnFallbackEmpty') : null);
 
   if (!model) {
     return (
       <div className="garage-wait drawn-wait" aria-live="polite">
         <div className="garage-spin" aria-hidden="true" />
-        <b>{STEPS[Math.min(step, STEPS.length - 1)].label}…</b>
+        <b>{t(STEP_KEYS[STEPS[Math.min(step, STEPS.length - 1)].id])}…</b>
         <i className="garage-bar"><i style={{ width: `${Math.max(4, pct)}%` }} /></i>
         <ol className="drawn-steps">
-          {STEPS.map((s, i) => <li key={s.id} className={i < step ? 'done' : i === step ? 'now' : ''}>{s.label}</li>)}
+          {STEPS.map((s, i) => <li key={s.id} className={i < step ? 'done' : i === step ? 'now' : ''}>{t(STEP_KEYS[s.id])}</li>)}
         </ol>
       </div>
     );
@@ -60,7 +68,7 @@ export default function DrawnVehicleBuild({ request, onBack, onModel, actions })
       <div className="garage-done drawn-done">
         {notice && <p className="drawn-notice" role="status">{notice}</p>}
         <DrawnVehicleCustomizer key={request.id} model={model} onDone={() => setState((s) => ({ ...s, stage: 'done' }))}>
-          <button type="button" className="btn" onClick={onBack}>다시 그리기</button>
+          <button type="button" className="btn" onClick={onBack}>{t('drawnDrawAgain')}</button>
         </DrawnVehicleCustomizer>
       </div>
     );
@@ -70,12 +78,12 @@ export default function DrawnVehicleBuild({ request, onBack, onModel, actions })
     <div className="garage-done drawn-done">
       <DrawnVehiclePreview model={model} />
       <p className="garage-size">
-        {model.kind === 'inflate' ? '몸 ' : ''}길이 {model.size.length.toFixed(2)}m · 폭 {model.size.width.toFixed(2)}m · 높이 {model.size.height.toFixed(2)}m
-        {' · '}드래그로 돌리고, 휠·두 손가락으로 확대해요
+        {t('drawnDimensions', { body: model.kind === 'inflate' ? t('drawnBodyPrefix') : '', length: model.size.length.toFixed(2), width: model.size.width.toFixed(2), height: model.size.height.toFixed(2) })}
+        {' · '}{t('drawnPreviewHelp')}
       </p>
       <div className="garage-actions">
-        <button type="button" className="btn" onClick={onBack}>다시 그리기</button>
-        <button type="button" className="btn" onClick={() => setState((s) => ({ ...s, stage: 'customize' }))}>다시 꾸미기</button>
+        <button type="button" className="btn" onClick={onBack}>{t('drawnDrawAgain')}</button>
+        <button type="button" className="btn" onClick={() => setState((s) => ({ ...s, stage: 'customize' }))}>{t('drawnCustomizeAgain')}</button>
         {actions?.(model)}
       </div>
     </div>

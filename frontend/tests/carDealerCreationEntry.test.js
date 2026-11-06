@@ -23,7 +23,7 @@ test('매장 출처는 그림판을 먼저 보여 주고 안내는 필요할 때
   assert.match(garage, /const showroom = !!garage\?\.showroom/);
   assert.match(garage, /const first = garage\.directDraw \? 'draw' : firstGarageTab\(garage\.tab\)/);
   assert.match(garage, /!garage\?\.directDraw && shouldShowTutorial\(\{ showroom \}\)/);
-  assert.match(garage, /showroom &&[^\n]+❔ 매장 안내<\/button>/);
+  assert.match(garage, /showroom &&[^\n]+❔ \{t\('garageShowroomGuide'\)\}<\/button>/);
 });
 
 test('옷과 가구의 기존 작업실 진입점은 유지한다', () => {
