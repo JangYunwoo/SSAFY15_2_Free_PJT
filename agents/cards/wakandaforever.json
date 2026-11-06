@@ -11,6 +11,7 @@
   "likes": ["farming", "home"],
   "casino": "rarely",
   "wish": "2층 집",
+  "commute": { "minute": 55, "backMinutes": 1 },
   "spot": { "x": 12, "z": -6 },
   "look": { "skin": "#e8b48a", "hair": "#c98a46", "shirt": "#ff8fa3", "pants": "#ffffff" }
 }

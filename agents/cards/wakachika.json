@@ -11,6 +11,7 @@
   "likes": ["kart", "minigame"],
   "casino": "sometimes",
   "wish": "레이싱 1등",
+  "commute": { "minute": 45, "backMinutes": 1 },
   "spot": { "x": -8, "z": 10 },
   "look": { "skin": "#ffdcbf", "hair": "#1c1c21", "shirt": "#7bc8f6", "pants": "#7fcb98" }
 }

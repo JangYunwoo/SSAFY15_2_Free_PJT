@@ -34,6 +34,11 @@ export function cardProblems(card) {
   if (card.stats !== undefined) for (const key of STAT_KEYS) {
     if (!Number.isFinite(card.stats[key]) || card.stats[key] < 0 || card.stats[key] > 100) p.push(`stats.${key} 는 0~100 숫자`);
   }
+  if (card.commute !== undefined) {
+    const m = card.commute?.minute, b = card.commute?.backMinutes ?? 1;
+    if (!Number.isInteger(m) || m < 0 || m > 59) p.push('commute.minute 는 0~59 정수');
+    if (!Number.isFinite(b) || b <= 0 || b > 600) p.push('commute.backMinutes 는 0보다 큰 숫자 (최대 600)');
+  }
   return p;
 }
 
