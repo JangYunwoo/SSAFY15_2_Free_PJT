@@ -19,6 +19,8 @@ const PATH_HALF = 1.5; // 선착장 → 빌딩 길 반폭 (farmIsland.js PATHS)
 
 // 나무 아치: 광장 북쪽 끝 · 기둥은 흙길 양옆 (입구 울타리 · 가로등 · 팻말은 2026-11-06 뺌)
 export const FARM_ARCH = Object.freeze({ x: CX, z: FARM_PLAZA.z0 - 0.3, half: PATH_HALF + 0.35, h: 3.1 });
+// 아치 간판 글씨 · 보는 쪽 (−1 = 선착장 쪽 앞면, +1 = 섬 안쪽 뒷면)
+export const ARCH_SIGN_TEXTS = Object.freeze([['어서 오세요', -1], ['안녕히 가세요', 1]].map(Object.freeze));
 // 입구 길가 가로등: 2026-11-06 뺌 (밤 입구는 가판대 랜턴이 밝힘) · 다른 모듈 · 테스트가 같은 이름으로 읽으므로 빈 목록으로 둠
 export const FARM_DECOR_LAMPS = Object.freeze([]);
 
@@ -166,9 +168,12 @@ function arch(world, M) {
       M.box(0.012, 0.1, 0.012, VINE, x + lx, h - 0.33, cz);
     }
   }
-  const sign = new THREE.Mesh(rbox(2.2, 0.55, 0.08), toonMat({ map: signTexture('어서 오세요', { w: 132, h: 33, size: 17, bg: CREAM, fg: '#8a3f2a' }) }));
-  sign.position.set(x, h - 0.92, z); sign.rotation.y = Math.PI; sign.castShadow = true; // 글씨가 선착장(−z) 쪽
-  world.scene.add(sign);
+  // 간판 두 장을 등을 맞대 붙임: 선착장(−z)에서 들어올 땐 '어서 오세요' · 섬 안(+z)에서 나갈 땐 '안녕히 가세요'
+  for (const [text, side] of ARCH_SIGN_TEXTS) {
+    const sign = new THREE.Mesh(rbox(2.2, 0.55, 0.04), toonMat({ map: signTexture(text, { w: 132, h: 33, size: text.length > 5 ? 15 : 17, bg: CREAM, fg: '#8a3f2a' }) }));
+    sign.position.set(x, h - 0.92, z + side * 0.021); sign.rotation.y = side < 0 ? Math.PI : 0; sign.castShadow = true;
+    world.scene.add(sign);
+  }
   for (const s of [-1, 1]) M.box(0.04, 0.3, 0.04, WOOD_DK, x + s * 0.8, h - 0.62, z);  // 간판 거는 줄
   for (const s of [-1, 1]) { rose(M, x + s * 1.02, h - 0.68, z - 0.08, ROSES[s > 0 ? 0 : 2], 1.1); M.sphere(0.06, LEAVES[0], x + s * 1.12, h - 0.74, z - 0.06, 1.2, 0.7, 0.8); } // 간판 모서리 장미
 }
