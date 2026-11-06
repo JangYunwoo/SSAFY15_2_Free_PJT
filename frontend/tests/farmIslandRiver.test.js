@@ -117,10 +117,13 @@ test('물 위로 떠 보이는 것 없음: 둑 꾸밈 · 돌길 · 소품 · 가
   const { land, stream } = groundMasks(m);
   const ground = (x, z, r) => [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r * 0.7, r * 0.7], [-r * 0.7, r * 0.7], [r * 0.7, -r * 0.7], [-r * 0.7, -r * 0.7]].every(([dx, dz]) => visibleTerrain(m, land, stream, x + dx, z + dz));
   const deco = bankDecor();
-  assert.ok(deco.filter((d) => d.kind !== 'lily').length >= 30, '둑 꾸밈이 충분함');
+  const bank = deco.filter((d) => d.kind !== 'lily');
+  assert.ok(bank.length >= 10 && bank.length <= 40, `둑 꾸밈 ${bank.length} 무리 (너무 빽빽하지 않게)`);
+  const gaps = bank.map((d) => Math.min(...bank.filter((e) => e !== d).map((e) => Math.hypot(e.x - d.x, e.z - d.z))));
+  assert.ok(new Set(gaps.map((g) => g.toFixed(1))).size > bank.length / 3, '간격이 들쭉날쭉 (일정한 줄이 아님)');
   for (const d of deco) {
     if (d.kind === 'lily') assert.equal(visibleTerrain(m, land, stream, d.x, d.z), false, `연잎 [${d.x.toFixed(1)}, ${d.z.toFixed(1)}] 물 위`);
-    else assert.ok(ground(d.x, d.z, 0.35), `${d.kind} [${d.x.toFixed(1)}, ${d.z.toFixed(1)}] 가 물 위에 뜸`);
+    else assert.ok(ground(d.x, d.z, 0.45), `${d.kind} [${d.x.toFixed(1)}, ${d.z.toFixed(1)}] 가 물 위에 뜸`);
   }
   for (const p of FARM_STONE_PATHS) for (const [x, z] of stonesAlong(p.pts)) assert.ok(ground(x, z, 0.28), `${p.name} 돌 [${x.toFixed(1)}, ${z.toFixed(1)}] 물 위`);
   const spots = [
