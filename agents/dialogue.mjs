@@ -1,0 +1,66 @@
+// 에이전트끼리 한 번의 AI 요청으로 3마디를 만든 뒤, 사람처럼 간격을 두고 보낸다.
+// 사람이 말을 끼우면 남은 대본은 즉시 버린다.
+
+const MIN_GAP_MS = 2200;
+const MAX_GAP_MS = 5200;
+
+const persona = (card) => ({
+  summary: card.summary, speech: card.speech, risk: card.risk,
+  saving: card.saving, likes: card.likes, wish: card.wish,
+});
+
+export class Dialogues {
+  constructor({ rng = Math.random, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), now = () => Date.now(), log = () => {} } = {}) {
+    Object.assign(this, { rng, sleep, now, log });
+    this.members = new Map();
+    this.active = false;
+    this.epoch = 0;
+    this.nextAt = now() + this.interval();
+  }
+
+  interval() { return (12 + this.rng() * 18) * 60_000; }
+
+  register(name, member) { this.members.set(name, member); }
+
+  interrupt() {
+    if (this.active) this.log('사람이 끼어들어 에이전트 대본 중단');
+    this.epoch++;
+    this.active = false;
+    this.nextAt = this.now() + this.interval();
+  }
+
+  async tick(name) {
+    if (this.active || this.now() < this.nextAt) return false;
+    const ready = [...this.members.entries()].filter(([, member]) => member.available());
+    if (ready.length < 2 || ready[0][0] !== name) return false;
+    const [firstName, first] = ready[0];
+    const [secondName, second] = ready[1 + Math.floor(this.rng() * (ready.length - 1))];
+    this.active = true;
+    const epoch = ++this.epoch;
+    try {
+      const response = await first.api('POST', '/api/v1/agent/dialogue', {
+        self: persona(first.card), partner: persona(second.card),
+        recent: [...first.recent(), ...second.recent()].slice(-8),
+      }).catch(() => null);
+      const script = Array.isArray(response?.json?.script) ? response.json.script : [];
+      if (!response?.ok || script.length !== 3) return false;
+      for (const line of script) {
+        if (epoch !== this.epoch || !this.active) return false;
+        await this.sleep(MIN_GAP_MS + this.rng() * (MAX_GAP_MS - MIN_GAP_MS));
+        if (epoch !== this.epoch || !this.active) return false;
+        const member = line.who === 'partner' ? second : first;
+        const text = String(line.text || '').trim().slice(0, 60);
+        if (!text || !member.available()) return false;
+        member.send(text);
+        member.remember(text);
+      }
+      this.log(`${firstName} ↔ ${secondName} AI 대화 3마디`);
+      return true;
+    } finally {
+      if (epoch === this.epoch) {
+        this.active = false;
+        this.nextAt = this.now() + this.interval();
+      }
+    }
+  }
+}

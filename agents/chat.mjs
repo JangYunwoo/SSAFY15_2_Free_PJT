@@ -36,8 +36,8 @@ export function chatCandidates(card, context = {}) {
 }
 
 export class Chat {
-  constructor({ card, api, send, agentNames = [], rng = Math.random, now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => {} }) {
-    Object.assign(this, { card, api, send, rng, now, sleep, log });
+  constructor({ card, api, send, agentNames = [], dialogues = null, rng = Math.random, now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => {} }) {
+    Object.assign(this, { card, api, send, dialogues, rng, now, sleep, log });
     this.agentNames = new Set(agentNames);
     this.people = new Map();
     this.dayStarted = now();
@@ -48,6 +48,7 @@ export class Chat {
     this.recentReplies = [];
     this.replying = new Set();
     this.lastReplyAt = new Map();
+    this.conversations = new Map();
     this.nextAt = now() + this.interval();
   }
 
@@ -66,7 +67,28 @@ export class Chat {
       for (const p of m.players || []) if (p?.id && p?.name) this.people.set(p.id, p.name);
     } else if (m.t === 'join' && (m.p?.name || m.name)) this.people.set(m.p?.id ?? m.id, m.p?.name ?? m.name);
     else if (m.t === 'leave') this.people.delete(m.id);
-    else if (m.t === 'chat' && m.id && m.id !== this.me) this.maybeReply(m);
+    else if (m.t === 'chat' && m.id && m.id !== this.me) {
+      const speaker = this.people.get(m.id);
+      if (speaker) this.rememberConversation(speaker, `상대: ${String(m.text || '').slice(0, 100)}`);
+      const isAgent = this.agentNames.has(speaker);
+      if (!isAgent) this.dialogues?.interrupt();
+      if (!isAgent || !this.dialogues?.active) this.maybeReply(m);
+    }
+  }
+
+  rememberConversation(speaker, line) {
+    if (!speaker || !line) return;
+    const recent = this.conversations.get(speaker) ?? [];
+    recent.push(line);
+    if (recent.length > 12) recent.shift();
+    this.conversations.set(speaker, recent);
+  }
+
+  recentConversation(speaker) { return [...(this.conversations.get(speaker) ?? [])]; }
+
+  rememberOutgoing(text) {
+    this.recentReplies.push(text);
+    if (this.recentReplies.length > REPLY_LIMIT) this.recentReplies.shift();
   }
 
   maybeReply(m) {
@@ -91,13 +113,16 @@ export class Chat {
   async reply(text, speaker, isAgent = false) {
     const generated = await this.api('POST', '/api/v1/agent/chat-reply', {
       message: text,
+      speaker,
       recentReplies: this.recentReplies,
+      recentConversation: this.recentConversation(speaker),
       persona: { summary: this.card.summary, speech: this.card.speech, risk: this.card.risk, saving: this.card.saving, likes: this.card.likes, wish: this.card.wish },
     }).catch(() => null);
     const natural = generated?.ok && typeof generated.json?.reply === 'string' ? generated.json.reply.trim().slice(0, 80) : '';
     if (natural && !this.recentReplies.includes(natural)) {
       this.send({ t: 'chat', text: natural });
-      this.recentReplies.push(natural); if (this.recentReplies.length > REPLY_LIMIT) this.recentReplies.shift();
+      this.rememberOutgoing(natural);
+      this.rememberConversation(speaker, `나: ${natural}`);
       this.sentToday++;
       await this.api('POST', '/api/v1/agent/journal', { kind: 'chat', activity: 'island_reply', count: 1, summary: natural }).catch(() => null);
       return natural;
@@ -113,7 +138,8 @@ export class Chat {
     }).catch(() => null);
     const answer = (candidates.find((x) => x.id === r?.json?.pick) ?? candidates[0]).about.slice(0, 80);
     this.send({ t: 'chat', text: answer });
-    this.recentReplies.push(answer); if (this.recentReplies.length > REPLY_LIMIT) this.recentReplies.shift();
+    this.rememberOutgoing(answer);
+    this.rememberConversation(speaker, `나: ${answer}`);
     this.sentToday++;
     return answer;
   }
@@ -123,6 +149,7 @@ export class Chat {
   tick({ away = false, place = 'world' } = {}) {
     const now = this.now();
     if (now - this.dayStarted >= DAY_MS) { this.dayStarted = now; this.sentToday = 0; }
+    if (!away && place === 'world') this.dialogues?.tick(this.card.nickname);
     if (away || place !== 'world' || this.sending || this.sentToday >= MAX_PER_DAY || now < this.nextAt) return;
     this.sending = true;
     this.say().finally(() => {

@@ -88,15 +88,16 @@ test('호명돼도 매번 답하지 않고 같은 사람의 연속 호출은 넘
 });
 
 test('서버가 과거 채팅 말투로 만든 답변을 고정 후보보다 먼저 쓴다', async () => {
-  const sent = [], paths = [];
-  const c = new Chat({ card: cards.loud, send: (m) => sent.push(m), api: async (method, path) => {
-    paths.push(path);
+  const sent = [], calls = [];
+  const c = new Chat({ card: cards.loud, send: (m) => sent.push(m), api: async (method, path, body) => {
+    calls.push({ path, body });
     if (path.endsWith('/chat-reply')) return { ok: true, json: { reply: '아 그건 좀 웃기네 ㅋㅋ' } };
     return { ok: true, json: {} };
   } });
   await c.reply('이거 봤어?', '민수');
   assert.equal(sent[0].text, '아 그건 좀 웃기네 ㅋㅋ');
-  assert.ok(paths.some((x) => x.endsWith('/chat-reply')));
-  assert.ok(paths.some((x) => x.endsWith('/journal')));
-  assert.ok(!paths.some((x) => x.endsWith('/decide')));
+  const generated = calls.find((x) => x.path.endsWith('/chat-reply'));
+  assert.equal(generated.body.speaker, '민수');
+  assert.ok(calls.some((x) => x.path.endsWith('/journal')));
+  assert.ok(!calls.some((x) => x.path.endsWith('/decide')));
 });
