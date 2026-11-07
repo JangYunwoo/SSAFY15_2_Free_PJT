@@ -38,6 +38,7 @@ export class Dialogues {
     this.active = true;
     const epoch = ++this.epoch;
     try {
+      if (first.claimOpener && !(await first.claimOpener())) return false; // 60분 1회 · 섬 전체 예산 (서버)
       const response = await first.api('POST', '/api/v1/agent/dialogue', {
         self: persona(first.card), partner: persona(second.card),
         recent: [...first.recent(), ...second.recent()].slice(-8),
