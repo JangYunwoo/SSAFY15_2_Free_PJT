@@ -9,7 +9,7 @@ import java.util.Random;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 
 /**
- * 에이전트 목표 종류 (2026-11-07). 카드 {@code goalTypes} 에 1~3개를 섞어 담는다 (예: 물고기 도감 + 집 사기).
+ * 에이전트 목표 종류 (2026-11-07). 카드 {@code goalTypes} 에 1~3개를 섞어 담는다 (예: 수산생물 도감 + 집 사기).
  * 실행기 planner.mjs 가 종류마다 장기 목표를 만들고, life.mjs 가 종류마다 활동 가중치를 곱한다.
  * 완료는 서버가 원장으로만 판정한다 (AgentGoals DONE_KEYS).
  */
@@ -26,7 +26,7 @@ public final class AgentGoalTypes {
             new GoalType("FURNITURE", "가구 욕심", "집 꾸미기", List.of("home", "shopping")),
             new GoalType("GAME_ADDICT", "게임 중독", "미니게임 고수", List.of("minigame", "kart")),
             new GoalType("GAMBLER", "도박 중독", "카지노 대박", List.of("casino")),
-            new GoalType("FISH_DEX", "물고기 도감 채우기", "물고기 도감 채우기", List.of("fishing")),
+            new GoalType("FISH_DEX", "수산생물 도감 채우기", "수산생물 도감 200종 채우기", List.of("fishing")),
             new GoalType("HOME_OWNER", "집 사기", "내 집 마련", List.of("home")),
             new GoalType("CAR_LOVER", "차 사기", "내 차 갖기", List.of("kart")),
             new GoalType("STORY", "메인스토리 끝까지", "메인스토리 끝까지", List.of("story")),

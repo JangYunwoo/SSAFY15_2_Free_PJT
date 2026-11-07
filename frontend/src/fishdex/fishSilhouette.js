@@ -2,6 +2,8 @@
 //  어종 표의 shape(체형 묶음)마다 옆모습 · 앞모습 경로를 만든다. 색은 fishArt.js 가 입힌다.
 //  옆모습: viewBox 0 0 120 60, 머리 = 오른쪽(+X, 3D 규칙과 같음). 앞모습: viewBox 0 0 60 60, 머리가 보는 쪽 = 화면 밖.
 //  모르는 shape 는 stream(날렵한 보통 물고기)으로 그린다 — 새 어종이 늘어도 그림이 빠지지 않는다.
+//  새우 · 게 · 오징어 · 문어(갑각류 · 두족류)는 creatureSilhouette.js 가 그린다 (3D caughtCreatureMesh.js 와 같은 모양).
+import { CREATURE_2D, creatureFront, creatureSide } from './creatureSilhouette.js';
 
 // h: 몸 높이 비율 · len: 몸 길이(꼬리 제외) · tail: 꼬리 크기 · tailKind: fork | crescent | round | square | point
 // nose: 주둥이 뾰족함(0 둥금 ~ 1 뾰족) · peak: 가장 높은 곳(0 꼬리 ~ 1 머리) · belly: 배 처짐 · dorsal: 등지느러미 높이
@@ -22,6 +24,8 @@ const FAMILY = {
   shark: { h: 0.3, len: 86, tail: 18, tailKind: 'crescent', nose: 0.85, peak: 0.55, belly: 0.05, dorsal: 10, fin: 'sickle', pattern: 'spots', aspect: 0.85, mouth: 0.45 },
   goby: { h: 0.3, len: 76, tail: 11, tailKind: 'round', nose: 0.1, peak: 0.75, belly: 0.12, dorsal: 6, fin: 'double', pattern: 'freckles', eyes: 'top', aspect: 0.86, mouth: 0.5 },
 };
+// 갑각류 · 두족류: 체형 값은 앞모습 무늬 칸에만 쓴다 (모양은 creatureSilhouette.js)
+for (const shape of CREATURE_2D) FAMILY[shape] = { ...FAMILY.stream, pattern: 'none', creature: true };
 
 export const FISH_SHAPES = Object.keys(FAMILY);
 
@@ -78,6 +82,7 @@ export function fishSideOutline(shape, steps = 16) {
  * { body, back, belly, tail, fin(등지느러미 묶음), fins[], rays, pectoral, gill, mouth, shine, pattern, eyes[[x,y,r]], blush[[x,y,r]], whiskers, lips }
  */
 export function fishSilhouette(shape) {
+  if (FAMILY[shape]?.creature) return creatureSide(shape);
   const f = familyOf(shape);
   const half = f.h * 30;
   const cy = 31 - half * f.belly * 0.6;
@@ -225,6 +230,7 @@ export function fishSilhouette(shape) {
  * { body, tail, dorsal, ventral, pectoral, eyes[[x,y,r]], mirrorEyes, mouth{cx,cy,rx,ry}, blush, back, belly, shine, pattern, whiskers }
  */
 export function fishFront(shape) {
+  if (FAMILY[shape]?.creature) return creatureFront(shape);
   const f = familyOf(shape);
   const cx = 30;
   const ry = clamp(9 + f.h * 24, 10, 20), rx = ry * f.aspect;

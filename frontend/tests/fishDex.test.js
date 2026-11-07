@@ -22,13 +22,19 @@ test('every public catalog species has a 2D silhouette shape drawn in-repo', () 
   for (const s of catalog.species) {
     assert.ok(FISH_SHAPES.includes(s.shape), `${s.code} shape ${s.shape}`);
     const p = fishSilhouette(s.shape);
-    assert.match(p.body, /^M[\d.]+ [\d.]+ C/);
+    assert.match(p.body, /^M[\d.]+ [\d.]+ [CA]/);
     assert.ok(!/NaN/.test(p.body + p.tail + p.fin), `${s.code} path has no NaN`);
   }
   assert.equal(fishSilhouette('unknown-shape').body, fishSilhouette('stream').body);
 });
 
 test('filters by grade, zone, water and owned state', () => {
+  const sea = [...list, { code: 'E1', obtained: false, rank: 40, grade: 'A', water: 'FRESH', kind: 'CRUSTACEAN', zones: ['HAN_RIVER'] },
+    { code: 'F1', obtained: false, rank: 41, grade: 'B', water: 'SEA', kind: 'CEPHALOPOD', zones: ['EAST_COAST'] }];
+  assert.deepEqual(filterSpecies(sea, { kind: 'CRUSTACEAN' }).map((s) => s.code), ['E1'], 'freshwater crab is a crustacean');
+  assert.deepEqual(filterSpecies(sea, { kind: 'CEPHALOPOD', water: 'SEA' }).map((s) => s.code), ['F1']);
+  assert.deepEqual(filterSpecies(sea, { kind: 'FISH' }).map((s) => s.code), ['A1', 'B1', 'C1', 'D1'], 'old cards without kind are fish');
+  assert.deepEqual(filterSpecies(sea, { water: 'FRESH' }).map((s) => s.code), ['D1', 'E1']);
   assert.deepEqual(filterSpecies(list, { grade: 'S' }).map((s) => s.code), ['A1']);
   assert.deepEqual(filterSpecies(list, { zone: 'SOUTH_COAST' }).map((s) => s.code), ['A1', 'C1']);
   assert.deepEqual(filterSpecies(list, { water: 'FRESH' }).map((s) => s.code), ['D1']);
@@ -112,14 +118,22 @@ test('the catch message shows grade and a new collection entry', () => {
     '[S] 참돔 40cm 낚았다! · 지금까지 3마리 · 판매가 70냥 · 📖 도감 새 등록!');
 });
 
-// Value: protects=도감 어종마다 손으로 칠한 그림이 있고, 낚은 물고기 옆모습만 그 그림을 쓰며 못 낚은 물고기는 그림 주소(어종 code)를 드러내지 않음; fails_when=카탈로그에 어종을 더하고 frontend/public/fish/<code>.webp 를 안 넣음 · 실루엣이 그림 주소를 보여 줌 · 앞모습이 그림으로 바뀜; why_new=도감 그림 83종; seam=fishPhotoUrl · FishPicture; no_claim=그림이 보기 좋음
-test('every catalog species has a painted picture used only for caught fish side views', async () => {
-  const { existsSync } = await import('node:fs');
+// Value: protects=도감 200종마다 옆모습 그림 · 입체 앞모습 그림이 있고, 낚은 것만 그림을 쓰며 못 낚은 것은 그림 주소(어종 code)를 드러내지 않음; fails_when=카탈로그에 어종을 더하고 frontend/public/fish/<code>.webp · fish/front/<code>.webp 를 안 넣음 · 실루엣이 그림 주소를 보여 줌 · 앞모습이 납작한 코드 그림으로 돌아감; why_new=수산생물 200종 · 3D 모델로 찍은 앞모습; seam=fishPhotoUrl · FishPicture · scripts/render-fish-art.mjs; no_claim=그림이 보기 좋음
+test('every catalog species has a side picture and a 3D front picture used only once caught', async () => {
+  const { existsSync, readFileSync: read } = await import('node:fs');
   const { fishPhotoUrl } = await import('../src/fishdex/fishPhoto.js');
   for (const s of catalog.species) {
-    assert.ok(existsSync(new URL(`../public/fish/${s.code}.webp`, import.meta.url)), `${s.code} has a picture`);
+    assert.ok(existsSync(new URL(`../public/fish/${s.code}.webp`, import.meta.url)), `${s.code} has a side picture`);
+    const front = new URL(`../public/fish/front/${s.code}.webp`, import.meta.url);
+    assert.ok(existsSync(front), `${s.code} has a 3D front picture`);
+    assert.equal(read(front).toString('ascii', 8, 12), 'WEBP', `${s.code} front is a webp`);
   }
+  // 새 117종 옆모습은 3D 모델을 찍은 그림 (손그림 83종은 그대로)
+  const rendered = JSON.parse(read(new URL('../public/fish/rendered-side.json', import.meta.url), 'utf8'));
+  assert.equal(rendered.length, 117);
+  assert.ok(!rendered.includes('SEA_BREAM') && rendered.includes('SNOW_CRAB'));
   assert.equal(fishPhotoUrl('SEA_BREAM'), '/fish/SEA_BREAM.webp');
+  assert.equal(fishPhotoUrl('SEA_BREAM', 'front'), '/fish/front/SEA_BREAM.webp');
   assert.equal(fishPhotoUrl('../x'), null);
   assert.equal(fishPhotoUrl(undefined), null);
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
@@ -130,8 +144,34 @@ test('every catalog species has a painted picture used only for caught fish side
     const side = renderToStaticMarkup(React.createElement(mod.FishPicture, { species: { ...fish, obtained: true } }));
     assert.match(side, /<img src="\/fish\/SEA_BREAM\.webp" alt="참돔 옆모습 그림"/);
     const front = renderToStaticMarkup(React.createElement(mod.FishPicture, { species: { ...fish, obtained: true }, view: 'front' }));
-    assert.doesNotMatch(front, /<img/);
+    assert.match(front, /<img src="\/fish\/front\/SEA_BREAM\.webp" alt="참돔 앞모습 그림"/);
+    const unknownFront = renderToStaticMarkup(React.createElement(mod.FishPicture, { species: { ...fish, obtained: false }, view: 'front' }));
+    assert.doesNotMatch(unknownFront, /SEA_BREAM|<img/);
     const unknown = renderToStaticMarkup(React.createElement(mod.FishPicture, { species: { ...fish, obtained: false } }));
     assert.doesNotMatch(unknown, /SEA_BREAM|<img/);
+  } finally { await vite.close(); }
+});
+
+// Value: protects=새우 · 게 · 오징어 · 문어도 2D 코드 그림(가방 · 포획 카드 · 못 낚은 실루엣)이 물고기 아닌 제 모양으로 그려지고 도감 화면에 구분 필터가 있음; fails_when=갑각류 · 두족류가 물고기 모양으로 빠지거나 경로가 NaN · 구분 필터가 사라짐; why_new=수산생물 200종; seam=fishSilhouette(shape) · PhoneFishDex 필터; no_claim=그림이 보기 좋음
+test('crustaceans and cephalopods draw their own 2D bodies and the dex filters by group', async () => {
+  for (const shape of ['shrimp', 'crab', 'squid', 'octopus']) {
+    assert.ok(FISH_SHAPES.includes(shape));
+    const side = fishSilhouette(shape), front = fishFront(shape);
+    assert.notEqual(side.body, fishSilhouette('stream').body, `${shape} is not drawn as a fish`);
+    assert.ok(side.fins.length >= 4, `${shape} has legs or arms`);
+    assert.ok(!/NaN|undefined/.test(JSON.stringify(side) + JSON.stringify(front)), `${shape} paths are finite`);
+    assert.match(fishSilhouetteSvg(shape), /아직 낚지 않은 물고기 실루엣/);
+  }
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
+  try {
+    const { i18n } = await vite.ssrLoadModule('/src/i18n.js');
+    i18n.set('ko');
+    const dex = readFileSync(new URL('../src/components/PhoneFishDex.jsx', import.meta.url), 'utf8');
+    assert.match(dex, /aria-label=\{t\('fishDexKind'\)\}/);
+    assert.equal(i18n.t('fishDexKind_CRUSTACEAN'), '갑각류');
+    assert.equal(i18n.t('fishDexKind_CEPHALOPOD'), '두족류');
+    i18n.set('en');
+    assert.equal(i18n.t('fishDexKind_CEPHALOPOD'), 'Cephalopods');
+    i18n.set('ko');
   } finally { await vite.close(); }
 });
