@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.admin;
 
+import com.ssafy.seoulisland.agent.AgentAccounts;
 import com.ssafy.seoulisland.economy.CoinReasonType;
 import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.mail.MailService;
@@ -11,10 +12,13 @@ import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.springframework.beans.factory.ObjectProvider;
@@ -57,10 +61,13 @@ public class AdminPlayerService {
     private final JsonMapper json;
     private final ObjectProvider<Island> island;
     private final AdminMainStoryService mainStory;
+    private final AgentAccounts agents;
 
     public AdminPlayerService(JdbcClient db, BusinessOperations operations, AdminAuditLog audit, MailService mail,
-                              JsonMapper json, ObjectProvider<Island> island, AdminMainStoryService mainStory) {
+                              JsonMapper json, ObjectProvider<Island> island, AdminMainStoryService mainStory,
+                              AgentAccounts agents) {
         this.island = island;
+        this.agents = agents;
         this.db = db;
         this.operations = operations;
         this.audit = audit;
@@ -570,10 +577,32 @@ public class AdminPlayerService {
         }
     }
 
-    /** 지금 섬에 접속한 사람 (섬 메모리 기준 · 손님 포함). 섬이 없으면 빈 목록 */
+    /**
+     * 지금 섬에 접속한 사람 (섬 메모리 기준 · 손님 포함). 섬이 없으면 빈 목록.
+     * 같은 회원의 여러 연결은 한 명으로 묶고, 실제 사용자 · AI 에이전트 · 손님으로 나눈다 ({@link OnlineRoster}).
+     */
     public Map<String, Object> online() {
         Island live = island.getIfAvailable();
         List<Map<String, Object>> list = live == null ? List.of() : live.liveList();
-        return Map.of("count", list.size(), "max", live == null ? 0 : live.maxPlayers(), "players", list);
+        Set<UUID> memberIds = new HashSet<>();
+        for (Map<String, Object> r : list) {
+            if (r.get("playerId") instanceof UUID id) memberIds.add(id);
+        }
+        Set<UUID> agentIds = agents.agentIdsAmong(memberIds);
+        return OnlineRoster.summarize(list, agentIds, agentActivity(agentIds), live == null ? 0 : live.maxPlayers());
+    }
+
+    /** 에이전트가 3분 안에 보낸 마지막 상태의 하는 일 (실행기 1분 주기 보고). 없으면 빠진다 */
+    private Map<UUID, String> agentActivity(Set<UUID> agentIds) {
+        if (agentIds.isEmpty()) return Map.of();
+        Map<UUID, String> out = new HashMap<>();
+        db.sql("""
+                SELECT DISTINCT ON (player_id) player_id, activity FROM agent_heartbeats
+                WHERE player_id IN (:ids) AND at > now() - interval '3 minutes'
+                ORDER BY player_id, at DESC
+                """).param("ids", List.copyOf(agentIds))
+                .query((rs, i) -> Map.entry(rs.getObject("player_id", UUID.class), rs.getString("activity")))
+                .list().forEach(e -> out.put(e.getKey(), e.getValue()));
+        return out;
     }
 }

@@ -1,9 +1,12 @@
 package com.ssafy.seoulisland.agent;
 
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
@@ -50,6 +53,20 @@ public class AgentAccounts {
                 """).param("id", playerId).param("ids", safeConfiguredIds()).query(Boolean.class).single();
         if (found) positiveCache.put(playerId, true);
         return found;
+    }
+
+    /**
+     * 관리자 [접속 중] 구분용: 주어진 플레이어 중 에이전트 계정인 것. 꺼 둔 카드도 사람은 아니므로 에이전트로 센다
+     * (권한 판단 {@link #isAgent} 는 켜진 카드만 본다). 한 번의 쿼리로 묻는다.
+     */
+    public Set<UUID> agentIdsAmong(Collection<UUID> playerIds) {
+        if (playerIds == null || playerIds.isEmpty()) return Set.of();
+        return new HashSet<>(db.sql("""
+                SELECT p.id FROM players p JOIN auth_identities ai ON ai.account_id=p.account_id
+                WHERE p.id IN (:pids) AND ai.provider='LOCAL' AND (
+                  ai.provider_subject IN (:ids) OR EXISTS(SELECT 1 FROM agent_cards c WHERE c.login_id=ai.provider_subject)
+                )
+                """).param("pids", List.copyOf(playerIds)).param("ids", safeConfiguredIds()).query(UUID.class).list());
     }
 
     /** 에이전트 플레이어 (관리자 화면용). 아직 실행기가 가입하지 않은 카드는 제외된다. */
