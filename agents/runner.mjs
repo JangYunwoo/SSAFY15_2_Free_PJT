@@ -157,7 +157,10 @@ class Agent {
     this.life.occupants = () => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === 'world').map((o) => ({ x: o.x, z: o.z }));
     this.life.learner = this.learner;
     // 11단계: 카지노 참여 성향 · 다른 유저 화면에 보였다는 기록
-    this.life.casino = new Casino({ card, api, log: (m) => log(this.who, m), coins: () => this.farm.coins, budget: this.budget });
+    // 2026-11-07 생활 동선 4: 강원아일랜드 카지노까지 실제로 가고, 적극적 성향은 돈이 떨어지면 낚시 · 카트 판매로 모아서 돌아간다
+    //  최소 생활 자금 · 일일 손실 한도 · 재방문 대기 · 순환 낚시 횟수는 config.json "casino"
+    this.life.casino = new Casino({ card, api, log: (m) => log(this.who, m), coins: () => this.farm.coins, budget: this.budget,
+      setCoins: (n) => { this.farm.coins = n; }, settings: config.casino });
     // 2026-11-07 생활 동선 1: 가구는 가구점 안에 들어가서 산다 (큰 결정 루프는 가구를 몰래 사지 않음)
     this.life.shopping = new Shopping({ card, api, wander: this.wander, occupancy: SHOP_OCCUPANCY, log: (m) => log(this.who, m), budget: this.budget,
       spendable: (coin) => this.planner ? this.planner.spendable(coin) : coin,
