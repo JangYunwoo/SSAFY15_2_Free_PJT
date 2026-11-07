@@ -30,18 +30,18 @@ role_units() {
 # Main, role-labelled nodes, and containers mounting this app's release JARs only.
 # PostgreSQL and other applications have neither these names nor these JAR mounts.
 app_containers() {
-  local ids id name role mounts running info
+  local ids id name role mounts running infos
   ids="$(docker ps -aq)" || return 1
-  for id in $ids; do
-    info="$(docker inspect -f '{{.Name}}|{{index .Config.Labels "seoulisland.role"}}|{{range .Mounts}}{{.Source}} {{end}}|{{.State.Running}}' "$id")" || return 1
-    IFS='|' read -r name role mounts running <<< "$info"
+  [ -n "$ids" ] || return 0
+  infos="$(docker inspect -f '{{.Id}}|{{.Name}}|{{index .Config.Labels "seoulisland.role"}}|{{range .Mounts}}{{.Source}} {{end}}|{{.State.Running}}' $ids)" || return 1
+  while IFS='|' read -r id name role mounts running; do
     case "$running" in true|false) ;; *) return 1 ;; esac
     if [[ "$name" =~ ^/seoulisland-(backend|arena|racing)-(blue|green)$ ]] \
       || [[ "$role" =~ ^(main|arena|racing)$ ]] \
       || [[ " $mounts " == *" $RELEASES/backend/"*.jar" "* ]]; then
       printf '%s\n' "$id"
     fi
-  done
+  done <<< "$infos"
 }
 
 stop_writers() {
@@ -49,10 +49,10 @@ stop_writers() {
   units="$(role_units)" || return 1
   for unit in $units; do systemctl stop "$unit" || return 1; done
   ids="$(app_containers)" || return 1
-  for id in $ids; do
-    docker update --restart=no "$id" >/dev/null || return 1
-    docker stop -t 60 "$id" >/dev/null || return 1
-  done
+  if [ -n "$ids" ]; then
+    docker update --restart=no $ids >/dev/null || return 1
+    docker stop -t 60 $ids >/dev/null || return 1
+  fi
   ids="$(app_containers)" || return 1
   for id in $ids; do
     [ "$(docker inspect -f '{{.State.Running}} {{.State.Restarting}}' "$id")" = 'false false' ] || return 1

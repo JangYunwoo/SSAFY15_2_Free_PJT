@@ -35,14 +35,18 @@ else if(tool==='docker'){
  if(args[0]==='ps') console.log(Object.keys(state.containers).join('\n'));
  else if(args[0]==='inspect'){
   if(flag('FAIL_INSPECT')) process.exit(1);
-  const c=state.containers[args.at(-1)], format=args[2]; if(!c)process.exit(1);
-  if(format.includes('.Name'))console.log('/'+c.name+'|'+c.role+'|'+c.mount+' |'+c.running);
-  else if(format.includes('.Restarting'))console.log(c.running+' false');
-  else console.log(String(c.running));
+  const format=args[2], ids=args.slice(3);
+  for(const id of ids){
+   const c=state.containers[id]; if(!c)process.exit(1);
+   if(format.includes('.Id'))console.log(id+'|/'+c.name+'|'+c.role+'|'+c.mount+' |'+c.running);
+   else if(format.includes('.Name'))console.log('/'+c.name+'|'+c.role+'|'+c.mount+' |'+c.running);
+   else if(format.includes('.Restarting'))console.log(c.running+' false');
+   else console.log(String(c.running));
+  }
  } else if(args[0]==='update'){
-  const id=args.at(-1);state.containers[id].restart='no';log('disable:'+id);save();
+  for(const id of args.slice(1).filter(x=>state.containers[x])){state.containers[id].restart='no';log('disable:'+id);}save();
  } else if(args[0]==='stop'){
-  const id=args.at(-1);state.containers[id].running=false;log('stop:'+id);save();
+  for(const id of args.slice(1).filter(x=>state.containers[x])){state.containers[id].running=false;log('stop:'+id);}save();
  }
 }
 else if(tool==='systemctl'){
