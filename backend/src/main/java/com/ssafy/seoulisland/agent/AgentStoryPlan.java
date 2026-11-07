@@ -29,7 +29,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 막 · 단계를 기준으로 하고, 단계마다 이미 있는 서버 원장 증거로만 완료를 판정한다. 실행기는 완료를 신고할 수 없다
  * (자기 신고 API 없음). 행동 결과가 원장에 남으면 다음 조회에서 자동으로 다음 목표가 나온다.
  *
- * <p>실행기가 할 수 없는 단계(직접 그린 차 · 레이싱 물리 · 배틀로얄 등)는 {@code UNSUPPORTED_OBJECTIVE} 막힘으로 보이고,
+ * <p>실행기가 할 수 없는 단계(직접 그린 차 · 레이싱 물리 · 배틀로얄 등)는 {@code passedObjectives} 로 건너뛰고(완료 기록 없음),
  * 그 뒤의 할 수 있는 목표를 계속 내준다. 섬 콘텐츠는 스토리로 잠기지 않는다 (MainStoryService.ALL_CONTENT).
  */
 @Service
@@ -212,7 +212,8 @@ public class AgentStoryPlan {
 
     Map<String, Object> build(UUID playerId) {
         List<String> completed = new ArrayList<>(), skipped = new ArrayList<>();
-        List<Map<String, Object>> blockers = new ArrayList<>(), open = new ArrayList<>();
+        List<Map<String, Object>> blockers = new ArrayList<>(), open = new ArrayList<>(), passed = new ArrayList<>();
+        Map<String, Object> exec = execution(playerId);
         String act = null;
         for (Objective o : OBJECTIVES) {
             Boolean done = evidence(o, playerId);
@@ -224,17 +225,21 @@ public class AgentStoryPlan {
                 skipped.add(o.code());
                 continue;
             }
-            if (act == null) act = o.act();
-            if (done == null || UNSUPPORTED.contains(o.kind())) {
-                Map<String, Object> b = new LinkedHashMap<>();
-                b.put("code", done == null ? "EVIDENCE_UNAVAILABLE" : "UNSUPPORTED_OBJECTIVE");
-                b.put("act", o.act());
-                b.put("objective", o.code());
-                b.put("title", o.title());
-                b.put("kind", o.kind());
+            // 실행기가 못 하는 단계 · 여러 번 실패해 쉬는 단계는 건너뛰고(패스) 뒤 단계를 계속한다. 완료 기록은 만들지 않는다.
+            String pass = UNSUPPORTED.contains(o.kind()) ? "AGENT_UNSUPPORTED" : restingAfterFailures(exec, o.code()) ? "AGENT_FAILED_REPEATEDLY" : null;
+            if (pass != null) {
+                Map<String, Object> m = brief(o);
+                m.put("code", pass);
+                passed.add(m);
+                continue;
+            }
+            if (done == null) {
+                Map<String, Object> b = brief(o);
+                b.put("code", "EVIDENCE_UNAVAILABLE");
                 blockers.add(b);
                 continue;
             }
+            if (act == null) act = o.act();
             Map<String, Object> v = view(o);
             if ("NPC_REQUEST".equals(o.kind())) {
                 try {
@@ -245,19 +250,34 @@ public class AgentStoryPlan {
             }
             open.add(v);
         }
-        Map<String, Object> exec = execution(playerId);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("act", act == null ? "FREE_PLAY" : act);
-        out.put("status", act == null ? "COMPLETED" : open.isEmpty() ? "BLOCKED" : "ACTIVE");
+        out.put("status", !open.isEmpty() ? "ACTIVE" : blockers.isEmpty() ? "COMPLETED" : "BLOCKED");
         Map<String, Object> objective = open.isEmpty() ? null : new LinkedHashMap<>(open.get(0));
         if (objective != null) objective.put("retryAfterSeconds", retryAfter(exec, (String) objective.get("code")));
         out.put("objective", objective);
         out.put("alternatives", open.stream().skip(1).limit(2).toList());
         out.put("blockers", blockers);
+        out.put("passedObjectives", passed);
         out.put("completedObjectives", completed);
         out.put("skippedObjectives", skipped);
         out.put("execution", exec);
         return out;
+    }
+
+    private static Map<String, Object> brief(Objective o) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("act", o.act());
+        m.put("objective", o.code());
+        m.put("title", o.title());
+        m.put("kind", o.kind());
+        return m;
+    }
+
+    /** 실행기가 5번 실패해 막힘(BLOCKED)으로 저장했고 다시 할 시각이 아직이면, 그동안은 건너뛴다 */
+    private boolean restingAfterFailures(Map<String, Object> exec, String code) {
+        return exec != null && "BLOCKED".equals(exec.get("status")) && code.equals(exec.get("objectiveCode"))
+                && exec.get("nextRetryAt") instanceof Instant at && at.isAfter(clock.instant());
     }
 
     private Map<String, Object> view(Objective o) {
