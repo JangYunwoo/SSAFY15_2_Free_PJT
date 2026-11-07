@@ -96,6 +96,7 @@ public class AgentAccounts {
     public Map<String, Object> createCard(String nickname, String gender, String personality) {
         String nick = nickname == null ? "" : nickname.strip();
         if (!NICKNAME.matcher(nick).matches()) throw new ApiProblem(400, "INVALID_NICKNAME", "닉네임은 1~8글자입니다.");
+        requireAllowedNickname(nick);
         if (!List.of("m", "f").contains(gender)) throw new ApiProblem(400, "INVALID_GENDER", "성별은 m 또는 f 입니다.");
         String type = personality == null ? "steady" : personality;
         Map<String, Object> preset = preset(type);
@@ -121,6 +122,7 @@ public class AgentAccounts {
     /** 관리자 생성 화면(11단계) · 자동 생성기(12단계)의 전체 카드. 검사는 {@link AgentCardRules} */
     public Map<String, Object> createFullCard(Map<String, Object> input) {
         Map<String, Object> card = AgentCardRules.normalize(input);
+        requireAllowedNickname(String.valueOf(card.get("nickname")));
         String loginId = "agent" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         Map<String, Object> full = new LinkedHashMap<>();
         full.put("loginId", loginId);
@@ -132,6 +134,14 @@ public class AgentAccounts {
             throw new ApiProblem(409, "ALREADY_EXISTS", "이미 쓰고 있는 닉네임입니다.");
         }
         return Map.of("loginId", loginId, "nickname", card.get("nickname"), "card", full);
+    }
+
+    /** 욕설 · 관리자 사칭 · 같은/숫자만 다른/비슷한 닉네임은 저장 전에 막는다 ({@link AgentNicknames}) */
+    private void requireAllowedNickname(String nickname) {
+        List<String> existing = db.sql("SELECT nickname FROM players WHERE nickname IS NOT NULL UNION SELECT nickname FROM agent_cards")
+                .query(String.class).list();
+        AgentNicknames.Rejection r = AgentNicknames.rejection(nickname, existing);
+        if (r != null) throw new ApiProblem(r.status(), r.code(), r.message());
     }
 
     private Map<String, Object> preset(String type) {

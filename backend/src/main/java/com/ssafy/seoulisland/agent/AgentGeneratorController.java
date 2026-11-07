@@ -21,6 +21,7 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
  * <pre>
  * POST /api/v1/admin/agents/generate   { mode: all|partial|similar, count?, base?, regenerate?, seed?, useAi? } → { drafts:[{ card, by, reason, expected, issues }], saved:false }
  * GET  /api/v1/admin/agents/{playerId}/alignment   성향 비율과 최근 7일 행동 비율의 일치도
+ * GET  /api/v1/admin/agents/nickname-candidates?count=5   닉네임 후보 { candidates:[…] } (저장 안 함)
  * GET  /api/v1/admin/agent-options              카드 선택 목록 (목표 종류 …)
  * </pre>
  */
@@ -30,8 +31,10 @@ public class AgentGeneratorController {
     private final AgentGenerator generator;
     private final AdminGuard admins;
     private final AdminAuditLog audit;
+    private final AgentNicknames nicknames;
 
-    public AgentGeneratorController(AgentGenerator generator, AdminGuard admins, AdminAuditLog audit) {
+    public AgentGeneratorController(AgentGenerator generator, AdminGuard admins, AdminAuditLog audit, AgentNicknames nicknames) {
+        this.nicknames = nicknames;
         this.generator = generator;
         this.admins = admins;
         this.audit = audit;
@@ -45,6 +48,14 @@ public class AgentGeneratorController {
         audit.record(me.playerId(), "AGENT_GENERATE", "AGENT_DRAFT", null, "에이전트 초안 생성 (저장 안 함)",
                 Map.of("mode", req == null || req.mode() == null ? "all" : req.mode(), "count", ((java.util.List<?>) result.get("drafts")).size()));
         return result;
+    }
+
+    /** 닉네임 후보 (2026-11-07): 낱말 조합으로 만들고 욕설 · 사칭 · 같은/숫자만 다른/비슷한 이름은 뺀다. 저장하지 않는다 */
+    @GetMapping("/api/v1/admin/agents/nickname-candidates")
+    public Map<String, Object> nicknameCandidates(@CurrentPlayer PlayerPrincipal me,
+            @org.springframework.web.bind.annotation.RequestParam(defaultValue = "5") int count) {
+        admins.require(me.accountId());
+        return Map.of("candidates", nicknames.candidates(count, new java.util.Random()));
     }
 
     @GetMapping("/api/v1/admin/agent-options")

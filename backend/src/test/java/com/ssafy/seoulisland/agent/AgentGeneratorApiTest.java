@@ -125,4 +125,39 @@ class AgentGeneratorApiTest {
         assertThat(p.get("stats")).isEqualTo(base.get("stats"));
         assertThat(api().send("POST", "/api/v1/admin/agents/generate", Map.of("mode", "all"), api().newSession()).status()).isEqualTo(403);
     }
+
+    @Test
+    @DisplayName("닉네임 후보: 관리자만, 저장하지 않고, 기존 유저 이름과 같거나 숫자만 다른 이름은 빠진다")
+    @SuppressWarnings("unchecked")
+    void 닉네임_후보() {
+        Map<String, String> admin = admin();
+        long before = jdbc.queryForObject("SELECT count(*) FROM agent_cards", Long.class);
+        Res r = api().sendWithHeaders("GET", "/api/v1/admin/agents/nickname-candidates?count=6", null, admin);
+        assertThat(r.status()).isEqualTo(200);
+        List<String> c = (List<String>) r.body().get("candidates");
+        assertThat(c).hasSize(6).doesNotHaveDuplicates();
+        List<String> names = jdbc.queryForList("SELECT nickname FROM players UNION SELECT nickname FROM agent_cards", String.class);
+        for (String n : c) assertThat(AgentNicknames.problem(n, names)).as(n).isNull();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_cards", Long.class)).isEqualTo(before);
+        assertThat(api().send("GET", "/api/v1/admin/agents/nickname-candidates", null, api().newSession()).status()).isEqualTo(403);
+    }
+
+    @Test
+    @DisplayName("카드 저장: 욕설 · 관리자 사칭 · 숫자만 다른 · 한 글자만 다른 닉네임은 거절, 저장 안 됨")
+    void 닉네임_저장_검사() {
+        Map<String, String> admin = admin();
+        Map<String, Object> card = new java.util.HashMap<>(AgentCardRulesTest.valid());
+        card.put("nickname", "포근한판다");
+        assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/full", Map.of("card", card, "reason", "기준 카드"), admin).status())
+                .isEqualTo(200);
+        Map<String, String> expected = Map.of("운영자곰", "BANNED_NICKNAME", "씨발곰", "BANNED_NICKNAME", "포근한판다7", "SIMILAR_NICKNAME",
+                "포근한판다", "ALREADY_EXISTS", "포근한팬다", "SIMILAR_NICKNAME");
+        for (Map.Entry<String, String> e : expected.entrySet()) {
+            card.put("nickname", e.getKey());
+            Res res = api().sendWithHeaders("POST", "/api/v1/admin/agents/full", Map.of("card", card, "reason", "검사"), admin);
+            assertThat(res.code()).as(e.getKey()).isEqualTo(e.getValue());
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_cards WHERE nickname IN ('운영자곰','씨발곰','포근한판다7','포근한팬다')",
+                Long.class)).isZero();
+    }
 }

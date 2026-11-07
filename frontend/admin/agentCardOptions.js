@@ -83,6 +83,34 @@ export function applyGoals(card, codes) {
   return { ...card, goalTypes: list, wish: GOAL_TYPES.find((g) => g.code === list[0]).wish };
 }
 
+/** 이 목표가 지금 고른 것 · 성향과 부딪히는지 (서버 AgentGoalTypes.conflicts 와 같은 규칙) */
+export function goalConflicts(card, code, chosen) {
+  if (code === 'GAMBLER' && ((card.saving ?? 50) >= 80 || card.casino === 'never')) return true;
+  return (code === 'RICH' && chosen.includes('EFFICIENT')) || (code === 'EFFICIENT' && chosen.includes('RICH'));
+}
+
+/**
+ * 무작위 · 경제 성향 변경용: 부딪히는 목표를 지우지 않고 다른 목표로 다시 뽑는다 → 늘 1~3개 (2026-11-07).
+ * 고른 개수(1~3)는 그대로 두고, 비어 있으면 새로 뽑는다.
+ */
+export function resolveGoals(card, codes, rng = Math.random) {
+  const valid = (c) => GOAL_TYPES.some((g) => g.code === c);
+  const wanted = [...new Set(codes || [])].filter(valid);
+  const source = wanted.length ? wanted : randomGoalCodes(rng);
+  const size = Math.max(1, Math.min(3, source.length));
+  const out = [];
+  for (const c of source) {
+    if (out.length >= size) break;
+    if (!out.includes(c) && !goalConflicts(card, c, out)) out.push(c);
+  }
+  const pool = GOAL_TYPES.map((g) => g.code).filter((c) => !source.includes(c));
+  while (out.length < size && pool.length) {
+    const c = pool.splice(Math.floor(rng() * pool.length) % pool.length, 1)[0];
+    if (!goalConflicts(card, c, out)) out.push(c);
+  }
+  return { ...card, goalTypes: out, wish: GOAL_TYPES.find((g) => g.code === out[0])?.wish ?? card.wish };
+}
+
 /** 성향 5개를 따로따로 무작위로 (하나는 높게 · 하나는 낮게 섞어 서로 다르게) */
 export function randomStats(rng = Math.random, top = null) {
   const stats = {};
@@ -111,8 +139,9 @@ export function randomize(card, part = 'all', rng = Math.random) {
   if (part === 'personality' || part === 'all') c = applyPersonality({ ...c, likes: [] }, pickOne(rng, PERSONALITY_TYPES).code, rng);
   if (part === 'speech' || part === 'all') c = applySpeech(c, pickOne(rng, SPEECH_TYPES).code);
   if (part === 'stats' || part === 'all') c = { ...c, stats: randomStats(rng, PERSONALITY_TYPES.find((p) => p.code === c.personalityType)?.top) };
-  if (part === 'goals' || part === 'all') c = applyGoals(c, randomGoalCodes(rng));
+  if (part === 'goals' || part === 'all') c = resolveGoals(c, randomGoalCodes(rng), rng);
   if (part === 'economy' || part === 'all') c = applyEconomy(c, pickOne(rng, ECONOMY_TYPES).code, rng);
-  if (part === 'all' || part === 'economy') c = applyGoals(c, c.goalTypes || []); // 경제 성향과 맞지 않는 목표(도박) 정리
+  // 경제 성향과 부딪히는 목표(저축형 + 도박)는 지우지 않고 다시 뽑는다 → 목표는 늘 1~3개
+  if (part === 'all' || part === 'economy' || part === 'goals') c = resolveGoals(c, c.goalTypes || [], rng);
   return c;
 }
