@@ -94,7 +94,8 @@ export class Goals {
         run: () => this.write(`/api/v1/me/vehicle-models/${encodeURIComponent(car.modelCode)}/purchase`) });
     }
     // 15단계: 가장 싼 집을 바로 사지 않는다 — 프로필 종류 · 가격대에서 취향대로, 계약금 · 상환 가능성을 보고
-    const homePick = (story || WANTS_HOME.test(this.card.wish || '') || this.card.profile?.homeGoal) && cooled(this.lastBig.home, this.now())
+    // 2026-11-07 생활 동선 2: 직접 섬에 집을 세우는 에이전트(home.mjs)는 여기서 필지 집을 따로 사지 않는다 (메인스토리 첫 집 단계만 예외)
+    const homePick = (story || (!this.homesInPerson && (WANTS_HOME.test(this.card.wish || '') || this.card.profile?.homeGoal))) && cooled(this.lastBig.home, this.now())
       ? chooseHome({ homes: state.properties, card: this.card, coin: state.coin, dailyIncome, story }) : null;
     if (homePick?.mode === 'buy') {
       const home = homePick.home;

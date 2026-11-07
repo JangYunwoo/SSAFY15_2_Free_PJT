@@ -49,6 +49,7 @@ import { Learner } from './learning.mjs';
 import { supervise } from './supervisor.mjs';
 import { Casino } from './casino.mjs';
 import { ShopOccupancy, Shopping } from './shopping.mjs';
+import { Home } from './home.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -63,7 +64,9 @@ const HTTP_TIMEOUT_MS = 30_000;
 // 10단계 대규모 실행: 실행기 하나가 맡을 최대 인원 · 한 에이전트가 계속 죽으면 그 에이전트만 쉬게
 const MAX_AGENTS = Math.max(1, Number(process.env.AGENT_MAX) || 200); // 응답이 안 오면 행동이 영원히 멈추지 않게 끊는다 (멈춤의 흔한 원인)
 const HEARTBEAT_MS = 60_000; // 평가기 상태 보고 (서버는 20초 안의 재전송을 버린다)
-const SHOP_OCCUPANCY = new ShopOccupancy(); // 2026-11-07 같은 실행기 에이전트끼리 가게 수용 인원을 나눠 쓴다
+const SHOP_OCCUPANCY = new ShopOccupancy();
+const HOME_SPOTS_FILE = join(HERE, 'data', 'homespots.json'); // 2026-11-07 집 지을 자리 (tools/bake-homespots.mjs)
+const HOME_SPOTS = existsSync(HOME_SPOTS_FILE) ? JSON.parse(readFileSync(HOME_SPOTS_FILE, 'utf8')).spots ?? [] : []; // 2026-11-07 같은 실행기 에이전트끼리 가게 수용 인원을 나눠 쓴다
 
 /** 이벤트 payload 는 숫자 · 짧은 글자만 (원문 · 긴 글은 넣지 않는다) */
 function compactInfo(info) {
@@ -221,6 +224,9 @@ class Agent {
     this.goals = new Goals({ card, planner: this.planner, budget: this.budget, context: () => ({ act: this.world.facts?.story?.act ?? null, dailyIncome: this.learner.dailyIncomeEstimate() }), api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
       log: (m) => log(this.who, m), stopped: () => this.stopped, tracker: this.tracker, locks: this.locks });
     this.goals.shopsInPerson = true;
+    // 2026-11-07 생활 동선 2: 집은 섬에 직접 세우고(배치형 단독주택) 그 집에 들어가 생활한다
+    this.life.home = new Home({ card, api, wander: this.wander, spots: HOME_SPOTS, log: (m) => log(this.who, m), budget: this.budget, coins: () => this.farm.coins });
+    this.goals.homesInPerson = true;
     this.goalsStarted = false;
     this.questing = new Questing({ card, life: this.life,
       api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
