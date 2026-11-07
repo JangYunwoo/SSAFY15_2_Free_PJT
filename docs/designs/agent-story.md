@@ -33,7 +33,7 @@
 | FULFILL_NPC_COMMISSION | NPC_REQUEST | npc_requests done | 받기 → 전하기/가기/같이 놀기 → 결과 받기 (물건 필요하면 농사 준비) |
 | REGISTER_BUSINESS · WEEKLY_SETTLEMENTS | BUSINESS | business_profiles · settlements | 등록비 감당되는 업종 → 주간 정산 |
 | ACTIVE_DAYS | ACTIVE_DAYS | player_activity_days | 매일 지내면 쌓임 |
-| CREATE_STARTER_VEHICLE · COMPLETE_FIRST_RACE · RETURN_HOME · CONTENT_PASSPORT · PREMIUM_APARTMENT · 숙련 · BATTLE_ROYALE · CONFIRM_COMPLETION | 지금 실행기가 못 함 | — | `UNSUPPORTED_OBJECTIVE` 막힘, 뒤 목표 계속 |
+| CREATE_STARTER_VEHICLE · COMPLETE_FIRST_RACE · RETURN_HOME · CONTENT_PASSPORT · PREMIUM_APARTMENT · 숙련 · BATTLE_ROYALE · CONFIRM_COMPLETION | 지금 실행기가 못 함 | — | `passedObjectives`(`AGENT_UNSUPPORTED`)로 건너뜀(완료 기록 없음), 뒤 목표 계속 |
 
 섬 콘텐츠는 스토리로 잠기지 않으므로(`MainStoryService.ALL_CONTENT`) 못 하는 단계 뒤의 목표도 진행한다. `act` 는 아직 안 끝난 가장 앞 단계의 막이다.
 
@@ -58,7 +58,7 @@
 | RATE_LIMITED | 2분 | |
 | UNSUPPORTED_OBJECTIVE | 6시간, 바로 막힘 | |
 
-같은 목표 3번 실패하면 대안 목표를 고르고(재시도 간격 2배), 5번이면 막힘으로 남겨 관리자 주의 목록에 오른다.
+같은 목표 3번 실패하면 대안 목표를 고르고(재시도 간격 2배), 5번이면 `BLOCKED` 로 저장하고 건너뛴다(패스). 서버도 다시 할 시각(6시간 뒤)까지 그 단계를 `passedObjectives`(`AGENT_FAILED_REPEATEDLY`)로 빼고 다음 목표를 내준다.
 
 ## 관리자 `GET /api/v1/admin/agents/{id}/story`
 
@@ -72,4 +72,4 @@
 ## 한계 (완주를 막는 것)
 
 직접 그린 첫 자동차 · 레이싱 일반전 · 콘텐츠 스탬프(레이싱 · F1 · 서바이벌 · 배틀) · 숙련 Lv15 · 배틀로얄 · 피날레 자격은 화면 물리 · 그림 업로드가 필요해 지금 실행기가 할 수 없다.
-이 단계들은 막힘으로 보이고, 에이전트는 그 뒤의 할 수 있는 목표(2막 · 3막 부탁 · 4막 사업 · 활동일)를 계속 진행한다. 완주까지 가려면 이 콘텐츠용 기술을 따로 만들어야 한다.
+이 단계들은 건너뛰고(2026-11-07, 완료 기록 · 보상은 만들지 않음), 에이전트는 그 뒤의 할 수 있는 목표(2막 · 3막 부탁 · 4막 사업 · 활동일)를 계속 진행한다. 완주까지 가려면 이 콘텐츠용 기술을 따로 만들어야 한다.

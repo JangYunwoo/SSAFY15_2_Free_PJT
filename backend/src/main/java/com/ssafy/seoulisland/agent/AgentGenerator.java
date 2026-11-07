@@ -39,7 +39,7 @@ public class AgentGenerator {
     /** 이룰 수 있는 장기 목표 (실제 콘텐츠와 목표 관리자 6단계가 아는 것) */
     static final List<String> WISHES = List.of("포근한 집", "2층 집", "아파트 장만", "내 차 갖기", "슈퍼카", "레이싱 1등", "친구 많이 만들기",
             "서울섬 맛집 도장깨기", "여유 자금 모으기", "메인스토리 끝까지");
-    static final Pattern FEASIBLE = Pattern.compile(".*((?<!맛)집|아파트|차|슈퍼카|레이싱|1등|친구|맛집|도장|자금|저축|스토리).*");
+    static final Pattern FEASIBLE = Pattern.compile(".*((?<!맛)집|아파트|차|슈퍼카|레이싱|1등|친구|맛집|도장|자금|저축|스토리|돈|벌|옷|꾸미|미니게임|카지노|도감).*");
     static final List<String> BANNED = List.of("운영자", "관리자", "admin", "gm", "운영", "시발", "씨발", "병신", "개새", "섹스", "삼성", "애플",
             "nike", "kakao", "카카오", "네이버", "김싸피");
     static final List<String> SPEECH = List.of("짧은 반말", "밝은 반말", "부드러운 존댓말", "차분한 존댓말", "편한 반말, ㅋㅋ 가끔", "존댓말, 이모티콘 (ㅎㅎ)");
@@ -187,10 +187,32 @@ public class AgentGenerator {
             case "explore" -> "서울섬 맛집 도장깨기";
             default -> "메인스토리 끝까지";
         };
+        // 2026-11-07: 목표 종류 1~3개를 섞어 뽑고, 꿈 문장 · 취향 · 카지노를 그에 맞춘다
+        List<String> goalTypes = AgentGoalTypes.draw(rng);
+        if (goalTypes.contains("GAMBLER") && saving >= 70) goalTypes.remove("GAMBLER");
+        if (goalTypes.isEmpty()) goalTypes.add("RICH");
+        card.put("goalTypes", goalTypes);
+        wish = AgentGoalTypes.of(goalTypes.get(0)).wish();
+        List<String> goalLikes = new ArrayList<>((List<String>) card.get("likes"));
+        for (String g : goalTypes) goalLikes.addAll(AgentGoalTypes.of(g).likes());
+        if (goalTypes.contains("GAMBLER")) {
+            card.put("casino", rng.nextBoolean() ? "sometimes" : "often");
+            card.put("risk", Math.max(risk, 55));
+            dislikes.remove("casino");
+            card.put("dislikes", dislikes);
+        } else goalLikes.remove("casino");
+        goalLikes.removeAll(dislikes);
+        card.put("likes", goalLikes.stream().distinct().limit(5).toList());
         card.put("wish", wish);
         card.put("firstGoal", wish.contains("집") || wish.contains("아파트") ? "계약금 모으기" : wish.contains("차") ? "운전면허 따기" : "섬 구경하기");
-        card.put("summary", SUMMARY.get(rng.nextInt(SUMMARY.size())));
-        card.put("speech", SPEECH.get(rng.nextInt(SPEECH.size())));
+        // 2026-11-07: 성격 · 말투 · 경제 성향도 정해진 종류에서 무작위로
+        String personalityType = AgentOptions.personalityFor(top, rng);
+        String speechType = AgentOptions.SPEECH.get(rng.nextInt(AgentOptions.SPEECH.size()));
+        card.put("personalityType", personalityType);
+        card.put("speechType", speechType);
+        card.put("economyType", AgentOptions.economyOf(((Number) card.get("saving")).intValue(), ((Number) card.get("risk")).intValue()));
+        card.put("summary", AgentOptions.PERSONALITY_LABEL.get(personalityType));
+        card.put("speech", AgentOptions.SPEECH_TEXT.get(speechType));
         card.put("spending", saving >= 70 ? List.of("savings", wish.contains("차") ? "car" : "home") : List.of("style", wish.contains("차") ? "car" : "furniture"));
         card.put("quirk", QUIRK.get(rng.nextInt(QUIRK.size())));
         card.put("profile", AgentProfile.draw(card, populationNow(), rng)); // 15단계: 사람 집단 분포에서 뽑은 행동 프로필

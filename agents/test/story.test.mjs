@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Agenda, PRIORITY, ResourceLocks } from '../scheduler.mjs';
-import { RETRY_MINUTES, StoryOrchestrator, openingLine, storyFailure } from '../story-orchestrator.mjs';
+import { PASS_RETRY_MS, RETRY_MINUTES, StoryOrchestrator, openingLine, storyFailure } from '../story-orchestrator.mjs';
 import { Goals } from '../goals.mjs';
 
 function fakeLife() {
@@ -102,7 +102,7 @@ test('NPC 대화: 대화 가능 확인 → 자리 잡기 → 한 문장. AI 가 
   assert.equal(story.choose({ objective: chat, alternatives: [] }), null, '재시도 시각 전엔 다시 고르지 않는다');
 });
 
-test('같은 목표 3번 실패면 대안 목표를 고르고, 5번이면 막힘(관리자 주의)', async () => {
+test('같은 목표 3번 실패면 대안 목표를 고르고, 5번이면 건너뛰고(패스) 6시간 뒤 다시', async () => {
   const { life, clock } = fakeLife();
   const s = server([]);
   life.failTravel = true;
@@ -111,7 +111,12 @@ test('같은 목표 3번 실패면 대안 목표를 고르고, 5번이면 막힘
   for (let i = 0; i < 3; i++) { await story.perform({ args: { objective: visit, act: 'PROLOGUE' } }); clock.advance(60 * 60_000); }
   assert.equal(story.choose({ objective: visit, alternatives: [alt] }).code, 'WALK_TO_HONGDAE');
   for (let i = 0; i < 2; i++) { await story.perform({ args: { objective: visit, act: 'PROLOGUE' } }); clock.advance(60 * 60_000); }
-  assert.equal(s.calls.filter((c) => c.path === '/api/v1/agent/story/execution').at(-1).body.status, 'BLOCKED');
+  const last = s.calls.filter((c) => c.path === '/api/v1/agent/story/execution').at(-1).body;
+  assert.equal(last.status, 'BLOCKED');
+  assert.equal(Date.parse(last.nextRetryAt) - clock.now(), PASS_RETRY_MS - 60 * 60_000); // 마지막 실패 뒤 1시간 지남
+  clock.advance(60 * 60_000);
+  assert.equal(story.choose({ objective: visit, alternatives: [alt] }).code, 'WALK_TO_HONGDAE', '막힌 단계 대신 다음 단계');
+  assert.equal(story.choose({ objective: visit, alternatives: [] }), null, '건너뛴 단계는 6시간 동안 다시 안 고른다');
 });
 
 test('주민 부탁(전하기): 대상 주민에게 전하고 → 부탁한 주민에게 돌아가 결과를 받는다', async () => {

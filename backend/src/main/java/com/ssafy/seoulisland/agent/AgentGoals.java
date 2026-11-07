@@ -35,7 +35,7 @@ public class AgentGoals {
     static final Set<String> LEVELS = Set.of("long", "mid", "short");
     /** 서버가 원장으로 판정할 수 있는 조건만 받는다 */
     static final Set<String> DONE_KEYS = Set.of("coinsAtLeast", "homesAtLeast", "vehiclesAtLeast", "furnitureAtLeast",
-            "questsClaimedAtLeast", "storyActAtLeast", "loansAtMost", "friendsAtLeast", "minigamePlaysAtLeast");
+            "questsClaimedAtLeast", "storyActAtLeast", "loansAtMost", "friendsAtLeast", "minigamePlaysAtLeast", "fishSpeciesAtLeast", "outfitsAtLeast");
     static final Set<String> ABANDON_KEYS = Set.of("failuresAtLeast", "deadlineAt");
     static final List<String> ACTS = List.of("PROLOGUE", "ACT1", "ACT2", "ACT3", "ACT4", "ACT5", "FINALE", "FREE_PLAY");
     static final int MAX_GOALS = 40;
@@ -142,6 +142,8 @@ public class AgentGoals {
                 case "questsClaimedAtLeast" -> ratio(facts.get("questsClaimed"), e.getValue());
                 case "friendsAtLeast" -> ratio(facts.get("friends"), e.getValue());
                 case "minigamePlaysAtLeast" -> ratio(facts.get("minigamePlays"), e.getValue());
+                case "fishSpeciesAtLeast" -> ratio(facts.get("fishSpecies"), e.getValue());
+                case "outfitsAtLeast" -> ratio(facts.get("outfits"), e.getValue());
                 case "loansAtMost" -> num(facts.get("loans")) <= num(e.getValue()) ? 1 : 0;
                 case "storyActAtLeast" -> actRatio(String.valueOf(facts.get("act")), String.valueOf(e.getValue()));
                 default -> 0;
@@ -202,6 +204,14 @@ public class AgentGoals {
         return evaluate(playerId, false);
     }
 
+    private long countOrZero(String sql, UUID playerId) {
+        try {
+            return db.sql(sql).param(playerId).query(Long.class).single();
+        } catch (RuntimeException e) {
+            return 0;
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private Map<String, Object> evaluate(UUID playerId, boolean apply) {
         Instant now = clock.instant();
@@ -213,6 +223,9 @@ public class AgentGoals {
         if (games instanceof Map<?, ?> m && m.get("games") instanceof List<?> list) {
             facts.put("minigamePlays", list.stream().mapToLong(g -> (long) num(((Map<String, Object>) g).get("plays"))).sum());
         }
+        // 목표 종류(2026-11-07): 물고기 도감 · 코디 세트 수도 원장에서 센다
+        facts.put("fishSpecies", countOrZero("SELECT count(DISTINCT species_code) FROM sea_fish_catches WHERE player_id=? AND caught_at IS NOT NULL", playerId));
+        facts.put("outfits", countOrZero("SELECT count(*) FROM player_outfits WHERE player_id=?", playerId));
         List<Goal> goals = load(playerId);
         List<Map<String, Object>> out = new ArrayList<>();
         for (Goal g : goals) {

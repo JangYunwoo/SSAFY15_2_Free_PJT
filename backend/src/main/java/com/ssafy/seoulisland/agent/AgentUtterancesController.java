@@ -26,6 +26,7 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  * POST /api/v1/agent/dialogue/classify   { text, myName? } → { intent }                                    에이전트만
  * POST /api/v1/agent/dialogue/select     { messageId, text, speaker, activity, place?, goal?, speechStyle?, personaTags? }
  *                                        → { intent, reply|null, meaningGroup, needsAi, why, duplicate? }   에이전트만 (분류 · 선택 · 사용 기록 한 트랜잭션)
+ * POST /api/v1/agent/dialogue/small-talk { speechStyle, activity?, languages?, primaryLanguage?, koreanLevel? } → { text|null }  유저 채팅에서 배운 잡담 · 에이전트만
  * POST /api/v1/agent/dialogue/usage      { messageId, speaker, intent, text }  AI 즉석 문장도 기록     에이전트만
  * GET  /api/v1/admin/agent-utterances?intent=&style=&status=&q=
  * POST /api/v1/admin/agent-utterances                  직접 추가 (자동 검증 · 검토함)
@@ -76,6 +77,11 @@ public class AgentUtterancesController {
     @PostMapping("/api/v1/agent/dialogue/select")
     public Map<String, Object> select(@CurrentPlayer PlayerPrincipal me, @RequestBody AgentUtterances.SelectRequest req) {
         return utterances.select(me.playerId(), req);
+    }
+
+    @PostMapping("/api/v1/agent/dialogue/small-talk")
+    public Map<String, Object> smallTalk(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) AgentUtterances.SmallTalkRequest req) {
+        return utterances.smallTalk(me.playerId(), req);
     }
 
     @PostMapping("/api/v1/agent/dialogue/usage")

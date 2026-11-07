@@ -29,7 +29,7 @@ class AgentUtterancesTest {
         assertThat(AgentUtterances.classify("아까 졌어", "돼산")).isEqualTo("RECENT_EVENT");
         assertThat(AgentUtterances.classify("ㅋㅋㅋ", "돼산")).isEqualTo("ACKNOWLEDGE");
         assertThat(AgentUtterances.classify("양자역학의 해석", "돼산")).isEqualTo("UNKNOWN");
-        assertThat(AgentUtterances.INTENTS).hasSize(14);
+        assertThat(AgentUtterances.INTENTS).hasSize(15);
     }
 
     private static AgentUtterances.Candidate c(String group, String text) {

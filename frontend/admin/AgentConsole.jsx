@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { call } from '../src/api/v1.js';
 import { when, why } from './adminFormat.js';
 import { askText } from './adminDialog.js';
+import { ECONOMY_TYPES, GOAL_TYPES, PERSONALITY_TYPES, SPEECH_TYPES, applyEconomy, applyGoals, applyPersonality, applySpeech, randomize } from './agentCardOptions.js';
 
 // ============================================================
 //  AI 에이전트 운영 화면 (로드맵 11단계)
@@ -276,6 +277,8 @@ export function CreateAgent({ onCreated, setError }) {
     }).catch((e) => setError(why(e)));
   };
   const set = (patch) => setCard((c) => ({ ...c, ...patch }));
+  const dice = (part) => setCard((c) => randomize(c, part)); // 2026-11-07: 칸마다 무작위
+  const toggleGoal = (code) => setCard((c) => { const now = c.goalTypes || []; return applyGoals(c, now.includes(code) ? now.filter((x) => x !== code) : [...now, code].slice(-3)); });
   const setStat = (k, v) => setCard((c) => ({ ...c, stats: { ...c.stats, [k]: Math.max(0, Math.min(100, Number(v) || 0)) } }));
   const toggleList = (key, id) => setCard((c) => ({ ...c, [key]: c[key].includes(id) ? c[key].filter((x) => x !== id) : [...c[key], id] }));
   const preview = expectedBehavior(card);
@@ -289,7 +292,7 @@ export function CreateAgent({ onCreated, setError }) {
   return (
     <div className="card">
       <h3>에이전트 추가</h3>
-      <div className="row">{Object.keys(PRESETS).map((p) => <button type="button" className="ghost" key={p} onClick={() => set(PRESETS[p])}>{p}</button>)}
+      <div className="row"><button type="button" onClick={() => dice('all')}>🎲 전부 랜덤</button>{Object.keys(PRESETS).map((p) => <button type="button" className="ghost" key={p} onClick={() => set(PRESETS[p])}>{p}</button>)}
         <button type="button" onClick={() => generate('all')}>AI로 생성</button>
         <button type="button" className="ghost" onClick={() => generate('partial')}>일부만 다시 생성</button>
         <button type="button" className="ghost" onClick={() => generate('similar')}>비슷한 에이전트 생성</button>
@@ -305,7 +308,11 @@ export function CreateAgent({ onCreated, setError }) {
           {Object.entries(KOREAN_LEVEL_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}
         {['skin', 'hair', 'shirt', 'pants'].map((k) => <label key={k}>{({ skin: '피부', hair: '머리', shirt: '윗옷', pants: '바지' })[k]} <input type="color" value={card.look[k]} onChange={(e) => set({ look: { ...card.look, [k]: e.target.value } })} /></label>)}
       </div></fieldset>
-      <fieldset><legend>성격과 대화</legend><div className="row">
+      <fieldset><legend>성격과 대화 <button type="button" className="ghost" onClick={() => { dice('personality'); dice('speech'); }}>🎲</button></legend><div className="row">
+        <select aria-label="성격 종류" value={card.personalityType || ''} onChange={(e) => setCard((c) => applyPersonality(c, e.target.value))}>
+          <option value="">성격 고르기</option>{PERSONALITY_TYPES.map((p) => <option key={p.code} value={p.code}>{p.label}</option>)}</select>
+        <select aria-label="말투 종류" value={card.speechType || ''} onChange={(e) => setCard((c) => applySpeech(c, e.target.value))}>
+          <option value="">말투 고르기</option>{SPEECH_TYPES.map((p) => <option key={p.code} value={p.code}>{p.label}</option>)}</select>
         <input aria-label="성격 설명" value={card.summary} maxLength={60} onChange={(e) => set({ summary: e.target.value })} />
         <input aria-label="말투" value={card.speech} maxLength={40} onChange={(e) => set({ speech: e.target.value })} />
         <label>대화 빈도 <input type="range" min={0} max={100} value={card.talk} onChange={(e) => set({ talk: Number(e.target.value) })} /> {card.talk}</label>
@@ -313,12 +320,16 @@ export function CreateAgent({ onCreated, setError }) {
       <div className="row"><small className="muted">좋아하는 것</small>{Object.entries(CONTENT_LABEL).map(([id, l]) => <label key={id}><input type="checkbox" checked={card.likes.includes(id)} onChange={() => toggleList('likes', id)} />{l}</label>)}</div>
       <div className="row"><small className="muted">싫어하는 것</small>{Object.entries(CONTENT_LABEL).map(([id, l]) => <label key={id}><input type="checkbox" checked={card.dislikes.includes(id)} onChange={() => toggleList('dislikes', id)} />{l}</label>)}</div>
       </fieldset>
-      <fieldset><legend>5가지 성향</legend>{Object.entries(STAT_LABEL).map(([k, l]) => (
+      <fieldset><legend>5가지 성향 <button type="button" className="ghost" onClick={() => dice('stats')}>🎲 값마다 랜덤</button></legend>{Object.entries(STAT_LABEL).map(([k, l]) => (
         <div className="row" key={k}><span style={{ width: 48 }}>{l}</span>
           <input type="range" aria-label={`${l} 성향`} min={0} max={100} value={card.stats[k]} onChange={(e) => setStat(k, e.target.value)} />
           <input type="number" aria-label={`${l} 성향 숫자`} min={0} max={100} value={card.stats[k]} onChange={(e) => setStat(k, e.target.value)} style={{ width: 64 }} /></div>
       ))}</fieldset>
-      <fieldset><legend>목표와 경제</legend><div className="row">
+      <fieldset><legend>목표와 경제 <button type="button" className="ghost" onClick={() => { dice('goals'); dice('economy'); }}>🎲</button></legend>
+      <div className="row"><small className="muted">목표 종류 (최대 3개 섞기)</small>{GOAL_TYPES.map((g) => <label key={g.code}><input type="checkbox" checked={(card.goalTypes || []).includes(g.code)} onChange={() => toggleGoal(g.code)} />{g.label}</label>)}</div>
+      <div className="row">
+        <select aria-label="경제 성향" value={card.economyType || ''} onChange={(e) => setCard((c) => applyGoals(applyEconomy(c, e.target.value), c.goalTypes || []))}>
+          <option value="">경제 성향 고르기</option>{ECONOMY_TYPES.map((p) => <option key={p.code} value={p.code}>{p.label}</option>)}</select>
         <input aria-label="장기 목표" value={card.wish} maxLength={40} placeholder="장기 목표 (예: 포근한 집)" onChange={(e) => set({ wish: e.target.value })} />
         <input aria-label="첫 단기 목표" value={card.firstGoal} maxLength={40} placeholder="첫 단기 목표" onChange={(e) => set({ firstGoal: e.target.value })} />
         <label>저축 <input type="range" min={0} max={100} value={card.saving} onChange={(e) => set({ saving: Number(e.target.value) })} /> {card.saving}</label>

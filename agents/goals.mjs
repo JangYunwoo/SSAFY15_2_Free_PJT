@@ -108,7 +108,7 @@ export class Goals {
     const inventory = state.customization?.inventory ?? {};
     const equipped = state.customization?.equipped ?? {};
     const wearables = state.catalog.filter((item) => item.slot && item.kind !== 'furniture' && !item.reward
-      && !inventory[item.id] && equipped[item.slot] !== item.id && Number(item.price) > 0 && Number(item.price) <= spendable * 0.15);
+      && !inventory[item.id] && equipped[item.slot] !== item.id && Number(item.price) > 0 && Number(item.price) <= spendable * (this.hasType('FASHIONISTA') ? 0.35 : 0.15));
     if (wearables.length) {
       const item = wearables[Math.floor(((Number(this.card.talk) || 50) / 101) * wearables.length) % wearables.length];
       out.push({ id: 'buy_style', price: Number(item.price), dedupe: `buy_style:${item.id}`, about: `${item.name ?? item.id} 사서 입기`, run: async () => {
@@ -119,10 +119,10 @@ export class Goals {
       } });
     }
     const house = Array.isArray(state.customization?.house) ? state.customization.house : [];
-    const nextItem = house.length < 6 ? nextFurniture(state.catalog, house, this.card, spendable) : null; // 15단계: 취향 순서대로
+    const nextItem = house.length < (this.hasType('FURNITURE') ? 15 : 6) ? nextFurniture(state.catalog, house, this.card, spendable) : null; // 15단계: 취향 순서대로
     if (nextItem) {
       const item = nextItem;
-      const positions = [[-2, -2], [0, -2], [2, -2], [-2, 1], [0, 1], [2, 1]];
+      const positions = [[-2, -2], [0, -2], [2, -2], [-2, 1], [0, 1], [2, 1], [-3, 3], [-1, 3], [1, 3], [3, 3], [-3, -4], [-1, -4], [1, -4], [3, -4], [0, 4]];
       out.push({ id: 'decorate_home', about: `${item.name ?? item.id} 가구 놓기`, run: async () => {
         const bought = await this.write('/api/v1/me/customization/purchases', { itemId: item.id, count: 1 });
         if (!bought?.ok) return bought;
@@ -132,6 +132,8 @@ export class Goals {
     }
     return out;
   }
+
+  hasType(type) { return Array.isArray(this.card.goalTypes) && this.card.goalTypes.includes(type); }
 
   async write(path, body, method = 'POST') { return this.api(method, path, body, { idem: true, key: randomUUID() }); }
 
@@ -149,7 +151,9 @@ export class Goals {
       && (!['buy_home', 'buy_car', 'mortgage_home'].includes(a.id) || this.budget.canBigPurchase())));
     if (!actions.length) return null;
     const planned = this.planner?.preferredAction();
-    const preferred = (planned && actions.find((x) => x.id === planned))
+    // 2026-11-07 목표 종류: 패셔니스타는 옷, 가구 욕심은 가구를 먼저
+    const byType = (this.hasType('FASHIONISTA') && actions.find((x) => x.id === 'buy_style')) || (this.hasType('FURNITURE') && actions.find((x) => x.id === 'decorate_home')) || null;
+    const preferred = (planned && actions.find((x) => x.id === planned)) ?? byType
       ?? (WANTS_HOME.test(this.card.wish || '') ? actions.find((x) => x.id.includes('home')) : actions.find((x) => x.id === 'buy_car'));
     const rule = preferred ?? actions[0];
     const d = await this.api('POST', '/api/v1/agent/decide', {
