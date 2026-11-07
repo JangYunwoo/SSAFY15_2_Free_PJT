@@ -44,6 +44,9 @@ class AgentUtterancesApiTest {
     @Autowired
     private AgentUtterances utterances;
 
+    @Autowired
+    private AgentUserChatLearning learning;
+
     @MockitoBean
     private NpcThinkBridge brain;
 
@@ -199,5 +202,38 @@ class AgentUtterancesApiTest {
 
         Res old = api().send("POST", "/api/v1/agent/dialogue/select", select("ml-4", "안녕", null), ko);
         assertThat(old.body()).containsEntry("language", "ko"); // 언어 칸이 없는 옛 실행기는 한국어
+    }
+
+    private void said(UUID who, String text, int secondsAgo) {
+        jdbc.update("INSERT INTO island_chat_history(message_id,player_id,public_id,name,place,text,at) VALUES (?,?,?,?,?,?,now() - make_interval(secs => ?))",
+                UUID.randomUUID(), who, "p" + who.toString().substring(0, 8), "사람", "world", text, secondsAgo);
+    }
+
+    @Test
+    @DisplayName("유저 공개 채팅에서 배운 말로 먼저 말을 걸고, 에이전트가 한 말 · 숫자 든 말은 배우지 않으며, 같은 잡담을 바로 다시 쓰지 않는다")
+    void 유저_채팅에서_배우기() {
+        String a = agent("잡담하나");
+        UUID agentId = player(a);
+        UUID h1 = player(api().newSession()), h2 = player(api().newSession());
+        said(h1, "안녕하세요", 120);
+        said(h2, "하이하이 ㅋㅋ", 115);
+        said(h1, "오늘 바람 시원하다", 60);
+        said(h2, "물고기 안 잡히네", 30);
+        said(h1, "999냥 벌었다", 20);
+        said(agentId, "에이전트가 한 말", 10);
+        Map<String, Object> run = learning.learn();
+        assertThat(((Number) run.get("stored")).intValue()).isGreaterThanOrEqualTo(3);
+        List<String> learned = jdbc.queryForList("SELECT text FROM agent_utterance_templates WHERE source='user_chat'", String.class);
+        assertThat(learned).contains("하이하이 ㅋㅋ", "오늘 바람 시원하다", "물고기 안 잡히네").doesNotContain("999냥 벌었다", "에이전트가 한 말");
+        assertThat(jdbc.queryForObject("SELECT intent FROM agent_utterance_templates WHERE source='user_chat' AND text='하이하이 ㅋㅋ' AND intent='GREETING'",
+                String.class)).isEqualTo("GREETING");
+
+        Res first = api().send("POST", "/api/v1/agent/dialogue/small-talk", Map.of("speechStyle", "casual"), a);
+        assertThat(first.status()).isEqualTo(200);
+        String text = (String) first.body().get("text");
+        assertThat(text).isIn("오늘 바람 시원하다", "물고기 안 잡히네");
+        Res second = api().send("POST", "/api/v1/agent/dialogue/small-talk", Map.of("speechStyle", "casual"), a);
+        assertThat(second.body().get("text")).isNotEqualTo(text);
+        assertThat(api().send("POST", "/api/v1/agent/dialogue/small-talk", Map.of(), api().newSession()).status()).isEqualTo(403);
     }
 }

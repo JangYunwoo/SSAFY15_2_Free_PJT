@@ -1,5 +1,5 @@
-// AI 에이전트 채팅 (6단계): 안전한 성격별 문장 후보 중 AI가 하나를 고른다.
-// AI가 없거나 실패하면 규칙 후보를 쓰며, 하루 30개를 넘지 않는다.
+// AI 에이전트 채팅: 먼저 거는 말은 서버가 실제 유저 채팅에서 배운 잡담에서 고르고(고정 문장 없음),
+// 받은 말의 답은 대사 후보 DB(13단계)에서 고른다. 하루 30개를 넘지 않는다.
 
 const DAY_MS = 24 * 60 * 60_000;
 const MAX_PER_DAY = 30;
@@ -33,24 +33,15 @@ const OPENERS = {
   zh: { polite: ['今天天气真不错', '有人在钓鱼吗?'], casual: ['钓鱼还挺赚的', '有人一起玩吗', '这个岛好悠闲啊'] },
 };
 
-export function chatCandidates(card, context = {}) {
+/**
+ * 먼저 거는 말 후보. 한국어는 고정 문장이 없다 (2026-11-07) — 서버가 실제 유저 공개 채팅에서 배운 잡담(SMALL_TALK)을 고른다.
+ * 외국어권(한국어가 유창하지 않음)만 그 언어의 짧은 게임 채팅을 쓴다.
+ */
+export function chatCandidates(card) {
   const lang = languageOf(card);
-  if (lang.primary !== 'ko' && lang.koreanLevel !== 'fluent') {
-    const set = OPENERS[lang.primary];
-    return /polite|존댓말/.test(card.speech || '') ? set.polite : set.casual;
-  }
-  const wish = card.wish || '하고 싶은 일';
-  if (/존댓말/.test(card.speech || '')) return [
-    `오늘도 천천히 ${wish} 준비하고 있어요 ㅎㅎ`,
-    '낚시하고 노량진에 다녀오니 조금씩 모이네요.',
-    context.last === 'sold' ? '생선 팔고 왔어요. 저축해야겠어요 ㅎㅎ' : '오늘은 어디를 둘러볼까요?',
-  ];
-  if ((card.talk ?? 50) < 40) return ['낚시 ㄱㄱ', `${wish} 목표`, '좀 걷다 올게'];
-  return [
-    `낚시 은근 잘 벌리네 ㅋㅋ`,
-    `${wish}까지 언제 모으냐 ㅋㅋ 그래도 간다`,
-    context.last === 'sold' ? '노량진에서 팔고 옴 ㅋㅋ' : '오늘 뭐 재밌는 거 없나',
-  ];
+  if (lang.primary === 'ko' || lang.koreanLevel === 'fluent') return [];
+  const set = OPENERS[lang.primary];
+  return /polite|존댓말/.test(card.speech || '') ? set.polite : set.casual;
 }
 
 export class Chat {
@@ -181,7 +172,8 @@ export class Chat {
   }
 
   async say() {
-    const texts = chatCandidates(this.card, { last: this.lastEvent });
+    const texts = chatCandidates(this.card);
+    if (!texts.length) return this.sayLearned();
     const candidates = texts.map((text, i) => ({ id: `chat_${i + 1}`, about: text }));
     const fallback = Math.floor(this.rng() * candidates.length);
     const body = {
@@ -196,5 +188,22 @@ export class Chat {
     this.log(`채팅 (${r?.json?.by ?? 'rule'}): ${picked.about}`);
     await this.api('POST', '/api/v1/agent/journal', { kind: 'chat', activity: 'island_chat', count: 1, summary: picked.about }).catch(() => null);
     if (r?.json?.id) await this.api('POST', `/api/v1/agent/decisions/${r.json.id}/result`, { result: `채팅 전송: ${picked.about}` }).catch(() => null);
+  }
+
+  /** 한국어: 유저 채팅에서 배운 잡담을 서버가 반복 없이 골라 준다. 없으면 말하지 않는다 (고정 문장으로 때우지 않음) */
+  async sayLearned() {
+    const lang = languageOf(this.card);
+    const r = await this.api('POST', '/api/v1/agent/dialogue/small-talk', {
+      speechStyle: speechStyleOf(this.card), activity: this.context?.()?.activity ?? null,
+      languages: lang.languages, primaryLanguage: lang.primary, koreanLevel: lang.koreanLevel,
+    }).catch(() => null);
+    const text = r?.ok && typeof r.json?.text === 'string' ? r.json.text.trim().slice(0, 80) : '';
+    if (!text || this.recentReplies.includes(text)) return null;
+    this.send({ t: 'chat', text });
+    this.rememberOutgoing(text);
+    this.sentToday++;
+    this.log(`채팅 (유저 말투): ${text}`);
+    await this.api('POST', '/api/v1/agent/journal', { kind: 'chat', activity: 'island_chat', count: 1, summary: text }).catch(() => null);
+    return text;
   }
 }

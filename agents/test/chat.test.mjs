@@ -8,24 +8,42 @@ const cards = {
   polite: { summary: '성실한 저축러', talk: 50, speech: '존댓말, 이모티콘', wish: '2층 집' },
 };
 
-test('세 성격의 말투가 다르다', () => {
-  assert.ok(chatCandidates(cards.loud).some((x) => x.includes('ㅋㅋ')));
-  assert.ok(chatCandidates(cards.quiet).every((x) => x.length < 20));
-  assert.ok(chatCandidates(cards.polite).some((x) => x.includes('요')));
+test('한국어 에이전트는 고정 문장이 없다 (그래도 간다 같은 말 금지)', () => {
+  for (const card of Object.values(cards)) assert.deepEqual(chatCandidates(card), []);
 });
 
-test('AI가 후보 중 고른 문장을 보내고 일기·결과를 남긴다', async () => {
+test('먼저 거는 말은 서버가 유저 채팅에서 배운 잡담을 말투대로 받아 보낸다', async () => {
   const sent = [], calls = [];
+  const api = async (method, path, body) => {
+    calls.push({ method, path, body });
+    if (path.endsWith('/dialogue/small-talk')) return { ok: true, json: { text: '오늘 사람 많네' } };
+    return { ok: true, json: {} };
+  };
+  const c = new Chat({ card: cards.polite, api, send: (m) => sent.push(m), rng: () => 0 });
+  assert.equal(await c.say(), '오늘 사람 많네');
+  assert.equal(sent[0].text, '오늘 사람 많네');
+  assert.equal(calls.find((x) => x.path.endsWith('/small-talk')).body.speechStyle, 'polite');
+  assert.ok(calls.some((x) => x.path.endsWith('/journal')));
+});
+
+test('배운 잡담이 없으면 말하지 않는다', async () => {
+  const sent = [];
+  const c = new Chat({ card: cards.loud, api: async () => ({ ok: true, json: { text: null } }), send: (m) => sent.push(m), rng: () => 0 });
+  assert.equal(await c.say(), null);
+  assert.equal(sent.length, 0);
+});
+
+test('외국어권은 자기 언어 짧은 말 중 AI가 고른 문장을 보내고 결과를 남긴다', async () => {
+  const sent = [], calls = [];
+  const en = { ...cards.loud, primaryLanguage: 'en', chatLanguages: ['en'], koreanLevel: 'none' };
   const api = async (method, path, body) => {
     calls.push({ method, path, body });
     if (path.endsWith('/decide')) return { ok: true, json: { id: 7, pick: 'chat_2', by: 'ai' } };
     return { ok: true, json: {} };
   };
-  const c = new Chat({ card: cards.loud, api, send: (m) => sent.push(m), rng: () => 0 });
+  const c = new Chat({ card: en, api, send: (m) => sent.push(m), rng: () => 0 });
   await c.say();
-  assert.equal(sent[0].t, 'chat');
-  assert.equal(sent[0].text, chatCandidates(cards.loud)[1]);
-  assert.ok(calls.some((x) => x.path.endsWith('/journal')));
+  assert.equal(sent[0].text, chatCandidates(en)[1]);
   assert.ok(calls.some((x) => x.path.includes('/decisions/7/result')));
 });
 
@@ -122,7 +140,7 @@ test('15단계: 언어 프로필을 서버 대사 선택에 보내고, 외국어
   assert.deepEqual(languageOf(en), { primary: 'en', languages: ['en', 'ko'], koreanLevel: 'basic' });
   assert.deepEqual(languageOf({}), { primary: 'ko', languages: ['ko'], koreanLevel: 'fluent' });
   assert.ok(chatCandidates(en).every((t) => !/[가-힣]/.test(t)), '한국어 초급 외국어권은 자기 언어로 먼저 말한다');
-  assert.ok(chatCandidates({ ...en, koreanLevel: 'fluent' }).some((t) => /[가-힣]/.test(t)), '한국어가 유창하면 한국어로');
+  assert.deepEqual(chatCandidates({ ...en, koreanLevel: 'fluent' }), [], '한국어가 유창하면 유저 채팅에서 배운 한국어 잡담 (고정 문장 없음)');
   const calls = [];
   const c = new Chat({ card: en, send: () => {}, api: async (method, path, body) => { calls.push({ path, body }); return { ok: true, json: { reply: 'hey!' } }; } });
   await c.reply('hi', 'Mina', false, 'm1');
