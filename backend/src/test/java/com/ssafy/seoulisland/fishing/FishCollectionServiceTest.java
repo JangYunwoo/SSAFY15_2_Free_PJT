@@ -99,7 +99,7 @@ class FishCollectionServiceTest {
         fishing.claim(me, cast, "m-" + cast);
         Map<String, Object> mine = collection.mine(me.playerId());
         assertThat(mine.get("obtained")).isEqualTo(1);
-        assertThat(mine.get("total")).isEqualTo(83);
+        assertThat(mine.get("total")).isEqualTo(200);
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> species = (List<Map<String, Object>>) mine.get("species");
         Map<String, Object> minnow = species.stream().filter(s -> s.get("code").equals("MINNOW")).findFirst().orElseThrow();
@@ -107,6 +107,13 @@ class FishCollectionServiceTest {
         assertThat(minnow.get("name")).isEqualTo("송사리");
         assertThat(grouper).doesNotContainKeys("name", "sci", "traits", "basePrice", "color");
         assertThat(grouper.get("shape")).isNotNull();
+        // 수산생물 200종: 못 낚은 것도 구분(kind)은 보인다 (도감 필터) · 민물 갑각류 · 바다 두족류
+        Map<String, Map<String, Object>> byCode = species.stream().collect(java.util.stream.Collectors.toMap(s -> (String) s.get("code"), s -> s));
+        assertThat(minnow.get("kind")).isEqualTo("FISH");
+        assertThat(byCode.get("SNOW_CRAB")).containsEntry("kind", "CRUSTACEAN").containsEntry("shape", "crab").doesNotContainKey("name");
+        assertThat(byCode.get("MITTEN_CRAB")).containsEntry("kind", "CRUSTACEAN").containsEntry("water", "FRESH");
+        assertThat(byCode.get("FIREFLY_SQUID")).containsEntry("kind", "CEPHALOPOD").containsEntry("water", "SEA");
+        assertThat(byCode.get("GIANT_PACIFIC_OCTOPUS")).containsEntry("shape", "octopus");
         @SuppressWarnings("unchecked")
         Map<String, Map<String, Object>> zones = (Map<String, Map<String, Object>>) mine.get("zones");
         assertThat(zones.get("HAN_RIVER").get("obtained")).isEqualTo(1);
@@ -122,7 +129,7 @@ class FishCollectionServiceTest {
         try {
             rules.reload();
             Map<String, Object> mine = collection.mine(me.playerId());
-            assertThat(mine.get("total")).isEqualTo(82);
+            assertThat(mine.get("total")).isEqualTo(199);
             assertThatThrownBy(() -> collection.detail(me.playerId(), "GOBY")).isInstanceOf(ApiProblem.class);
         } finally {
             db.update("UPDATE fish_species SET visible=true WHERE code='GOBY'");
@@ -147,11 +154,11 @@ class FishCollectionServiceTest {
         assertThat(db.queryForObject("SELECT count(*) FROM fish_collection_rewards WHERE player_id=? AND reward_code LIKE 'dex2:%'",
                 Long.class, me.playerId())).isEqualTo(6L);
         assertThat(db.queryForObject("SELECT count(*) FROM fish_collection_rewards WHERE player_id=? AND reward_code LIKE 'first:%'",
-                Long.class, me.playerId())).isEqualTo(83L);
+                Long.class, me.playerId())).isEqualTo(200L);
         long expected = rules.current().species().stream()
                 .mapToLong(s -> Math.max(1, Math.round(s.price() * FishingRules.GRADE_INFO.get(s.grade()).firstRewardRate()))).sum() + 30;
         assertThat(coins(me)).isEqualTo(expected);
-        assertThat(expected).isBetween(12500L, 15000L); // 83종 (51종 + 도감 새 어종 32종) 첫 등록 보상 합계
+        assertThat(expected).isBetween(24000L, 28500L); // 수산생물 200종 (기존 83종 + 새 117종) 첫 등록 보상 합계 — 한 번씩만 받는다
     }
 
     // Value: protects=200종 기준 칭호 개편 · 예전 칭호 보존 · 한 번만 지급; fails_when=예전 칭호가 사라지거나 새 단계가 두 번 나가거나 내부 메모가 화면 DTO 에 남음; why_new=칭호 개편 (11-07 터미널 3)

@@ -6,6 +6,7 @@ import { AgentConsole, CreateAgent, CreateButtons, KOREAN_LEVEL_LABEL, LOCALE_LA
 import AgentUtterances from './AgentUtterances.jsx';
 import { fillResultText, populationStatusText } from './agentPopulationStatus.js';
 import { WORKFORCE_MODES, validClock, workforceStatus } from './agentAdminUx.js';
+import { OUTCOME, activityName, engineLabel, excludedRows, headline, motive, scoreRows } from './agentExplanations.js';
 
 // ============================================================
 //  에이전트 운영 (2026-11-07 터미널 2 §2): 왼쪽 메뉴 "에이전트 운영" 아래 화면들
@@ -44,6 +45,71 @@ export function AgentOverview({ onOpenTab, onCreate }) {
   }, []);
   useEffect(load, [load]);
   const w = workforceStatus(workforce);
+  const COMMUTE_MODE = { random: '랜덤 (가끔 집에 감)', fixed: '매시 정한 분에 나갔다 돌아옴', off: '안 나감' };
+  const saveSettings = async (agent, settings) => {
+    const reason = await askText(`${agent.nickname} 설정을 바꾸는 이유`);
+    if (!reason || reason.trim().length < 2) return;
+    call('POST', `/admin/agents/${agent.playerId}/control`, { settings, reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
+  };
+  const commute = async (agent) => {
+    const cur = agent.control?.settings?.commute || { mode: 'random' };
+    const raw = await askText(`출퇴근: random | fixed 분 복귀분 | off\n예) fixed 30 1 → 매시 30분에 나갔다 1분 뒤 복귀\n현재: ${cur.mode}${cur.mode === 'fixed' ? ` ${cur.minute} ${cur.backMinutes ?? 1}` : ''}`);
+    if (!raw) return;
+    const [mode, minute, back] = raw.trim().split(/\s+/);
+    if (!COMMUTE_MODE[mode]) { setError('random · fixed · off 중 하나로 적어 주세요.'); return; }
+    const settings = { commute: mode === 'fixed' ? { mode, minute: Number(minute), backMinutes: Number(back) || 1 } : { mode } };
+    if (mode === 'fixed' && !(Number.isInteger(settings.commute.minute) && settings.commute.minute >= 0 && settings.commute.minute <= 59)) { setError('분은 0~59 로 적어 주세요.'); return; }
+    saveSettings(agent, settings);
+  };
+  const tune = async (agent) => {
+    const defaults = Object.fromEntries((patterns?.learnedStats || []).map((x) => [x.key, x.average]));
+    const current = { ...defaults, ...(agent.control?.stats || {}) };
+    const raw = await askText(`성향을 쉼표로 입력하세요. 예: life=31,story=45,minigame=31,social=37,explore=47\n현재: ${Object.entries(current).map(([k, v]) => `${k}=${v}`).join(',')}`);
+    if (!raw) return;
+    const stats = Object.fromEntries(raw.split(',').map((x) => x.trim().split('=')).filter(([k, v]) => STAT_LABEL[k] && /^\d+$/.test(v)).map(([k, v]) => [k, Number(v)]));
+    if (Object.keys(stats).length !== 5 || Object.values(stats).some((v) => v < 0 || v > 100)) { setError('성향 5개를 0~100으로 입력해 주세요.'); return; }
+    const reason = await askText(`${agent.nickname}의 성향을 조정하는 이유`);
+    if (!reason || reason.trim().length < 2) return;
+    call('POST', `/admin/agents/${agent.playerId}/control`, { activity: 'auto', stats, reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
+  };
+  const rateChat = async (agent, text, positive) => {
+    const reason = await askText(`${agent.nickname}의 이 말을 ${positive ? '좋아요' : '싫어요'}로 평가하는 이유`);
+    if (!reason || reason.trim().length < 2) return;
+    call('POST', `/admin/agents/${agent.playerId}/chat-feedback`, { text, positive, reason: reason.trim() })
+      .then(load).catch((e) => setError(why(e)));
+  };
+  /** 상세 패널 아래: 꿈 · 지금 하는 일 · 출퇴근 · 켜기/끄기 · 성향 · 판단 · 최근 일기 · 말투 평가 · 메인스토리 */
+  const extras = (row) => {
+    const agent = data?.agents?.find((x) => x.playerId === row.playerId) || row;
+    return (
+      <div>
+        <p><b>꿈:</b> {agent.wish || '아직 모름'} · <b>지금 하는 일:</b> {nowDoing(agent)} · 사람다움 {metrics?.agents?.find((x) => x.playerId === agent.playerId)?.humanLikeScore ?? '-'}점</p>
+        <p><b>출퇴근:</b> {(() => { const c = agent.control?.settings?.commute; return !c || c.mode === 'random' ? '랜덤 (카드 기본값)' : c.mode === 'off' ? '안 나감' : `매시 ${c.minute}분 → ${c.backMinutes ?? 1}분 뒤 복귀`; })()}
+          {' '}<button type="button" className="ghost" onClick={() => commute(agent)}>출퇴근 바꾸기</button>
+          {' · '}<b>상태:</b> {agent.control?.settings?.enabled === false ? '꺼짐' : '켜짐'}
+          {' '}<button type="button" className="ghost" onClick={() => saveSettings(agent, { enabled: agent.control?.settings?.enabled === false })}>{agent.control?.settings?.enabled === false ? '켜기' : '끄기'}</button>
+        </p>
+        <p><b>성향:</b> {Object.entries(agent.control?.stats || {}).map(([k, v]) => `${STAT_LABEL[k] || k} ${v}`).join(' · ') || '카드 기본값'}
+          {' '}<button type="button" className="ghost" onClick={() => tune(agent)}>성향 조정</button></p>
+        <table>
+          <thead><tr><th>시각</th><th>고른 이유</th><th>누가</th><th>결과</th></tr></thead>
+          <tbody>{(agent.decisions || []).slice(0, 6).map((d) => (
+            <tr key={d.id}><td>{when(d.at)}</td><td>{d.reason}</td><td>{d.by === 'ai' ? 'AI' : '규칙'}</td><td>{d.result || '진행 중'}</td></tr>
+          ))}</tbody>
+        </table>
+        <p className="muted">최근 일기: {(agent.journal || []).slice(0, 5).map((j) => j.summary).join(' · ') || '없음'}</p>
+        {(agent.journal || []).filter((j) => j.kind === 'chat').slice(0, 5).map((j) => (
+          <div className="row" key={j.id}>
+            <span className="muted">{j.summary}</span>
+            <button type="button" className="ghost" aria-label={`${j.summary} 좋아요`} onClick={() => rateChat(agent, j.summary, true)}>👍</button>
+            <button type="button" className="ghost" aria-label={`${j.summary} 싫어요`} onClick={() => rateChat(agent, j.summary, false)}>👎</button>
+          </div>
+        ))}
+        <DecisionPanel agent={agent} onError={setError} />
+        <StoryPanel agent={agent} onError={setError} />
+      </div>
+    );
+  };
   return (
     <section>
       <h3>AI 에이전트 유저</h3>
@@ -224,6 +290,94 @@ function AiUsage({ data }) {
             <td>{Number(a.promptChars).toLocaleString('ko-KR')}</td><td>{a.avgLatencyMs}ms / {a.p95LatencyMs}ms</td></tr>
         ))}</tbody>
       </table>
+    </div>
+  );
+}
+
+/**
+ * 판단 설명 (2026-11-07): 지금 무엇을 왜 골랐나 — 목표 · 성격 · 후보별 점수 · 빠진 행동과 이유 · 규칙/LLM · 결과.
+ * 서버는 구조화된 값만 보낸다 (LLM 문장 · 프롬프트 · 채팅 없음). 7일 · 에이전트당 300개까지 보관, 20개씩 더 보기.
+ */
+function DecisionPanel({ agent, onError }) {
+  const [data, setData] = useState(null);
+  const [open, setOpen] = useState(null);
+  const load = (before = null) => call('GET', `/admin/agents/${agent.playerId}/explanations?limit=20${before ? `&before=${before}` : ''}`)
+    .then((r) => setData((prev) => (before && prev ? { ...r, items: [...prev.items, ...r.items] } : r))).catch((e) => onError(why(e)));
+  if (!data) return <div className="row"><button type="button" className="ghost" onClick={() => load()}>판단 이유 보기</button></div>;
+  const focus = open ?? data.current ?? data.items[0] ?? null;
+  const m = motive(focus);
+  return (
+    <div className="card decision-panel">
+      <h4>판단 이유 <small className="muted">{data.current ? '지금 하는 일' : '가장 최근 판단'} · 보관 {data.keepDays}일 · 최대 {data.keepPerAgent}개</small></h4>
+      <p><b>{headline(focus)}</b></p>
+      {focus?.kind === 'activity' && <>
+        <p><b>목표:</b> {m.goal}</p>
+        <p><b>성격:</b> {m.personality}</p>
+        <table aria-label="후보별 점수">
+          <thead><tr><th>후보</th><th>뽑힐 확률</th><th>점수</th><th>점수에 곱한 값 (1배 제외)</th></tr></thead>
+          <tbody>{scoreRows(focus).map((r) => (
+            <tr key={r.id} className={r.picked ? 'on' : ''}><td>{r.name}{r.picked ? ' ← 고름' : ''}</td>
+              <td>{r.percent == null ? '-' : <><span className="bar" style={{ width: `${Math.min(100, r.percent)}%` }} /> {r.percent}%</>}</td>
+              <td>{r.score ?? '-'}</td><td className="muted">{r.factors.join(' · ') || '-'}</td></tr>
+          ))}</tbody>
+        </table>
+        <p className="muted">빠진 행동: {excludedRows(focus, data.excludeReasons).join(' / ') || '없음'}</p>
+      </>}
+      <table aria-label="최근 판단">
+        <thead><tr><th>시각</th><th>고른 것</th><th>누가</th><th>결과</th></tr></thead>
+        <tbody>{data.items.map((x) => (
+          <tr key={x.id} className={`clickable${focus?.id === x.id ? ' on' : ''}`} onClick={() => setOpen(x)}>
+            <td>{when(x.at)}</td><td>{x.kind === 'chat' ? '대화 답장' : activityName(x.picked)}</td>
+            <td>{engineLabel(x.engine)}{x.llmStatus === 'silent_unavailable' ? ' · 침묵' : ''}</td>
+            <td>{x.outcome ? OUTCOME[x.outcome] : x.kind === 'chat' ? '-' : '진행 중'}</td></tr>
+        ))}</tbody>
+      </table>
+      <div className="row">
+        {data.next && <button type="button" className="ghost" onClick={() => load(data.next)}>더 보기</button>}
+        <button type="button" className="ghost" onClick={() => { setOpen(null); load(); }}>새로고침</button>
+      </div>
+    </div>
+  );
+}
+
+const STORY_KIND = {
+  VISIT_PLACE: '장소 방문', NPC_CHAT: '주민 대화', NPC_REQUEST: '주민 부탁', MINIGAME: '미니게임', EARN_INCOME: '수입 만들기',
+  DRIVING_LICENSE: '운전면허', BUY_HOME: '집 사기', REPAY_LOAN: '대출 상환', DECORATE_HOME: '집 꾸미기', BUSINESS: '사업',
+  ACTIVE_DAYS: '활동일', CREATE_VEHICLE: '차 그리기', RACE: '레이싱', BATTLE_ROYALE: '배틀로얄', PASSPORT: '콘텐츠 스탬프',
+  MASTERY: '숙련', RETURN_HOME: '집 들어가기', PREMIUM_HOME: '프리미엄 아파트', FINALE: '피날레',
+};
+
+/** 메인스토리 실행 (로드맵 7단계): 막 · 목표 · 만날 주민 · 막힌 조건 · 마지막 시도 · 다음 재시도. 스토리를 완료시키는 버튼은 없다 */
+function StoryPanel({ agent, onError }) {
+  const [story, setStory] = useState(null);
+  const load = () => call('GET', `/admin/agents/${agent.playerId}/story`).then(setStory).catch((e) => onError(why(e)));
+  const command = async (cmd, label) => {
+    const reason = await askText(`${agent.nickname} 스토리: ${label} 하는 이유`);
+    if (!reason || reason.trim().length < 2) return;
+    call('POST', `/admin/agents/${agent.playerId}/story/control`, { command: cmd, reason: reason.trim() }).then(setStory).catch((e) => onError(why(e)));
+  };
+  if (!story) return <div className="row"><button type="button" className="ghost" onClick={load}>메인스토리 보기</button></div>;
+  const o = story.objective, ex = story.execution;
+  return (
+    <div className="card">
+      <h4>메인스토리 <small className="muted">{story.act} · {story.status === 'COMPLETED' ? '완주' : story.status === 'BLOCKED' ? '막힘' : '진행 중'} · 완료 {(story.completedObjectives || []).length}개</small></h4>
+      <p><b>지금 목표:</b> {o ? `${o.title} (${STORY_KIND[o.kind] || o.kind})` : '없음'}{o?.npcCode ? ` · 만날 주민 ${o.npcCode}` : ''}{o?.place ? ` · 장소 ${o.place}` : ''}</p>
+      <p className="muted">완료 증거: {o?.evidence || '-'} · 대안: {(story.alternatives || []).map((x) => x.title).join(' · ') || '없음'}</p>
+      <p><b>실행:</b> {ex ? `${ex.status}${ex.paused ? ' (일시 정지)' : ''} · 시도 ${ex.attempts}번 · 막힌 이유 ${ex.blockerCode || '-'} · 마지막 시도 ${when(ex.lastActionAt)} · 다음 재시도 ${ex.nextRetryAt ? when(ex.nextRetryAt) : '-'}` : '아직 없음'}</p>
+      {(story.passedObjectives || []).length > 0 && <p className="muted">건너뛴 단계 (완료 아님): {story.passedObjectives.map((b) => `${b.title} (${STORY_KIND[b.kind] || b.kind} · ${b.code === 'AGENT_UNSUPPORTED' ? '실행기가 아직 못 함' : '여러 번 실패 · 6시간 뒤 다시'})`).join(' · ')}</p>}
+      {(story.blockers || []).length > 0 && <p className="error">막힌 단계: {story.blockers.map((b) => `${b.title} (${STORY_KIND[b.kind] || b.kind} · ${b.code === 'UNSUPPORTED_OBJECTIVE' ? '실행기가 아직 못 함' : '증거 확인 불가'})`).join(' · ')}</p>}
+      <table>
+        <thead><tr><th>시각</th><th>목표</th><th>단계</th><th>주민</th><th>결과</th></tr></thead>
+        <tbody>{(story.recentEvents || []).slice(0, 10).map((e, i) => (
+          <tr key={`${e.correlationId}-${e.type}-${i}`}><td>{when(e.at)}</td><td>{e.objective}</td><td>{e.type}</td><td>{e.npc || '-'}</td><td>{e.result}</td></tr>
+        ))}</tbody>
+      </table>
+      <div className="row">
+        <button type="button" className="ghost" onClick={() => command('retry_once', '한 번 재시도')}>한 번 재시도</button>
+        <button type="button" className="ghost" onClick={() => command(ex?.paused ? 'resume' : 'pause', ex?.paused ? '자동 진행 다시 켜기' : '자동 진행 일시 중지')}>{ex?.paused ? '자동 진행 다시 켜기' : '자동 진행 일시 중지'}</button>
+        <button type="button" className="ghost" onClick={() => command('recompute', '원인 다시 계산')}>원인 다시 계산</button>
+        <button type="button" className="ghost" onClick={load}>새로고침</button>
+      </div>
     </div>
   );
 }

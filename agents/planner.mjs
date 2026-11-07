@@ -22,6 +22,9 @@ const dayKey = (now) => new Date(now).toISOString().slice(0, 10);
  * 목표 종류(card.goalTypes, 2026-11-07) → 장기 목표. 여러 종류를 섞어 가질 수 있다 (예: 물고기 도감 + 집 사기).
  * 완료 조건은 서버가 원장으로 판정할 수 있는 것만 쓴다. 탐험은 원장 지표가 없어 행동 가중치로만 쓴다.
  */
+/** 수산생물 도감 전체 종 수 (backend fish-catalog.v2.json · 물고기 · 갑각류 · 두족류) — 도감 목표는 전체 수집 */
+export const FISH_DEX_TOTAL = 200;
+
 export const GOAL_TYPE_LONGS = Object.freeze({
   RICH: { key: 'long.rich', kind: 'savings', title: '돈 많이 벌기', doneWhen: { coinsAtLeast: 100000 }, priority: 85 },
   EFFICIENT: { key: 'long.efficient', kind: 'savings', title: '적당히 벌고 쉬기', doneWhen: { coinsAtLeast: 20000 }, priority: 50 },
@@ -29,7 +32,7 @@ export const GOAL_TYPE_LONGS = Object.freeze({
   FURNITURE: { key: 'long.furniture', kind: 'furniture', title: '집 꾸미기 (가구 15개)', doneWhen: { furnitureAtLeast: 15 }, priority: 75 },
   GAME_ADDICT: { key: 'long.games', kind: 'minigame_master', title: '미니게임 고수 (200판)', doneWhen: { minigamePlaysAtLeast: 200 }, priority: 80 },
   GAMBLER: { key: 'long.jackpot', kind: 'jackpot', title: '카지노 대박', doneWhen: { coinsAtLeast: 50000 }, priority: 70 },
-  FISH_DEX: { key: 'long.fishdex', kind: 'fish_dex', title: '물고기 도감 채우기 (40종)', doneWhen: { fishSpeciesAtLeast: 40 }, priority: 80 },
+  FISH_DEX: { key: 'long.fishdex', kind: 'fish_dex', title: `수산생물 도감 채우기 (전체 ${FISH_DEX_TOTAL}종)`, doneWhen: { fishSpeciesAtLeast: FISH_DEX_TOTAL }, priority: 80 },
   HOME_OWNER: { key: 'long.home', kind: 'own_home', title: '내 집 마련', doneWhen: { homesAtLeast: 1 }, priority: 90 },
   CAR_LOVER: { key: 'long.car', kind: 'own_car', title: '내 차 갖기', doneWhen: { vehiclesAtLeast: 1 }, priority: 90 },
   STORY: { key: 'long.story', kind: 'story_complete', title: '메인스토리 끝까지', doneWhen: { storyActAtLeast: 'FINALE' }, priority: 90 },

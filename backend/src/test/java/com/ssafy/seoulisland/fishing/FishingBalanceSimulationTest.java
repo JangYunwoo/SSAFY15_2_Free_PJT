@@ -78,8 +78,9 @@ class FishingBalanceSimulationTest {
         double[] wait = FishingRules.biteDelaySeconds(c.access());
         double seconds = 0, coins = 0;
         Map<String, Integer> byGrade = new HashMap<>(), bySize = new HashMap<>();
+        List<Entry> pool = rules.pool(c); // 200종이라 매번 풀을 다시 만들면 CI 시간 제한(2분)을 넘는다
         for (int i = 0; i < DRAWS; i++) {
-            FishingRules.Draw d = rules.draw(c, rnd);
+            FishingRules.Draw d = rules.draw(pool, rnd);
             byGrade.merge(d.species().grade(), 1, Integer::sum);
             bySize.merge(d.size().code(), 1, Integer::sum);
             seconds += uni(rnd, CHARGE) + FLY + uni(rnd, wait) + RETRIEVE + THINK;
@@ -100,13 +101,13 @@ class FishingBalanceSimulationTest {
             coins += d.salePrice();
         }
         double hours = seconds / 3600 / (1 - OVERHEAD.get(c.access()));
-        return new Result(coins / hours - BOAT_COST.get(c.access()), byGrade, bySize, rules.pool(c));
+        return new Result(coins / hours - BOAT_COST.get(c.access()), byGrade, bySize, pool);
     }
 
     @Test
     void catalog_has_50_species_with_existing_codes_and_valid_tables() {
         assertThat(rules.validate()).isEmpty();
-        assertThat(rules.species()).hasSize(83);
+        assertThat(rules.species()).hasSize(200);
         assertThat(rules.species()).extracting(FishingRules.Species::code)
                 .contains("MINNOW", "ANCHOVY", "JACK_MACKEREL", "MACKEREL", "ROCKFISH", "SEA_BREAM");
         // 비싼 순 = 순위 순, 등급끼리도 순서대로

@@ -42,7 +42,8 @@ import { ActionTracker, StallDetector, dedupeControl, heartbeatOf } from './tele
 import { LeaseClient } from './core/lease.mjs';
 import { IdempotencyKeys, idempotentApi } from './core/idempotency.mjs';
 import { Checkpoint, EventLog, LIFE_EVENT_TYPES, WorldModel } from './world.mjs';
-import { ResourceLocks } from './scheduler.mjs';
+import { PRIORITY, ResourceLocks } from './scheduler.mjs';
+import { requiredActivityTask } from './required-activities.mjs';
 import { MemoryClient, memoriesOfAction, memoryOfChat, memoryOfGoal } from './memory.mjs';
 import { Planner } from './planner.mjs';
 import { StoryOrchestrator } from './story-orchestrator.mjs';
@@ -66,7 +67,7 @@ const MIN = 60_000 / SPEEDUP;
 const rand = (a, b) => a + (b - a) * Math.random();
 const HTTP_TIMEOUT_MS = 30_000;
 // 10단계 대규모 실행: 실행기 하나가 맡을 최대 인원 · 한 에이전트가 계속 죽으면 그 에이전트만 쉬게
-const MAX_AGENTS = Math.max(1, Number(process.env.AGENT_MAX) || 200); // 응답이 안 오면 행동이 영원히 멈추지 않게 끊는다 (멈춤의 흔한 원인)
+const MAX_AGENTS = Math.max(1, Number(process.env.AGENT_MAX) || 500); // 기존 300+α 카드도 모두 띄워 300자리 안에서 교대시킨다
 const HEARTBEAT_MS = 60_000; // 평가기 상태 보고 (서버는 20초 안의 재전송을 버린다)
 const SHOP_OCCUPANCY = new ShopOccupancy();
 const HOME_SPOTS_FILE = join(HERE, 'data', 'homespots.json'); // 2026-11-07 집 지을 자리 (tools/bake-homespots.mjs)
@@ -672,6 +673,21 @@ class Agent {
     }
   }
 
+  /** 실제 서버 원장에 운전면허와 게임 플레이가 하나씩 남을 때까지 높은 우선순위로 다시 예약한다. */
+  async requiredActivitiesLoop() {
+    await sleep(rand(5, 20) * 1000 / SPEEDUP);
+    while (!this.stopped) {
+      try {
+        if (this.csrf && this.online) {
+          const response = await this.http('GET', '/api/v1/agent/required-activities');
+          const task = response.ok ? requiredActivityTask(response.json, PRIORITY.GOAL) : null;
+          if (task && this.life.agenda.submit(task)) log(this.who, `필수 활동 예약: ${task.kind}`);
+        }
+      } catch (err) { log(this.who, `필수 활동 확인 오류: ${err.message}`); }
+      await sleep(60_000 / SPEEDUP);
+    }
+  }
+
   /** 재시작 뒤 한 번: 서버에 남긴 마지막 확정 상태를 되살린다 (없거나 오래됐으면 처음부터) */
   async restore() {
     try {
@@ -697,6 +713,7 @@ class Agent {
     this.messagesLoop();
     this.controlLoop();
     this.heartbeatLoop();
+    this.requiredActivitiesLoop();
     let backoff = 2000;
     await this.checkDuty().catch(() => {}); // 재시작 직후 모두 출근 상태부터 읽고 들어간다
     while (!this.stopped) {

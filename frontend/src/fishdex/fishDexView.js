@@ -7,6 +7,10 @@ export const GRADE_COLOR = { 'S+': '#d99a00', S: '#b04ad1', A: '#2f7fd6', B: '#2
 export const ACCESS_LABEL = { SHORE: '물가', COASTAL_BOAT: '연안 낚싯배', OFFSHORE_BOAT: '먼바다 낚싯배' };
 export const SIZE_LABEL = { SMALL: '소형', NORMAL: '보통', LARGE: '대형', HUGE: '특대', RECORD: '기록급' };
 export const WATER_LABEL = { SEA: '바다', FRESH: '민물' };
+// 수산생물 구분 (서버 fish_species.kind) — 민물 · 바다(water)와 따로: 참게 · 징거미새우 · 가재는 민물 갑각류
+export const KINDS = ['FISH', 'CRUSTACEAN', 'CEPHALOPOD'];
+export const KIND_LABEL = { FISH: '물고기', CRUSTACEAN: '갑각류', CEPHALOPOD: '두족류' };
+export const kindOf = (s) => (KIND_LABEL[s?.kind] ? s.kind : 'FISH');
 
 export const SORTS = [
   { id: 'price', label: '비싼 순' },
@@ -15,11 +19,12 @@ export const SORTS = [
   { id: 'recent', label: '최근 획득 순' },
 ];
 
-/** 필터: grade · zone · water(SEA/FRESH) · owned('all' | 'yes' | 'no') — 빈 값은 전체 */
-export function filterSpecies(list, { grade = '', zone = '', water = '', owned = 'all' } = {}) {
+/** 필터: grade · zone · water(SEA/FRESH) · kind(FISH/CRUSTACEAN/CEPHALOPOD) · owned('all' | 'yes' | 'no') — 빈 값은 전체 */
+export function filterSpecies(list, { grade = '', zone = '', water = '', kind = '', owned = 'all' } = {}) {
   return (list || []).filter((s) => (!grade || s.grade === grade)
     && (!zone || (s.zones || []).includes(zone))
     && (!water || s.water === water)
+    && (!kind || kindOf(s) === kind)
     && (owned === 'all' || (owned === 'yes' ? s.obtained : !s.obtained)));
 }
 

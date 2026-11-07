@@ -25,7 +25,7 @@ test('경제 성향은 범위 안에서 저축 · 위험을 뽑고, 카지노 �
 test('목표 종류는 최대 3개, 첫 종류가 꿈 문장, 저축형이면 도박 중독은 빠진다', () => {
   const c = applyGoals(base, ['FISH_DEX', 'HOME_OWNER', 'RICH', 'SOCIAL']);
   assert.deepEqual(c.goalTypes, ['FISH_DEX', 'HOME_OWNER', 'RICH']);
-  assert.equal(c.wish, '물고기 도감 채우기');
+  assert.equal(c.wish, '수산생물 도감 200종 채우기');
   assert.deepEqual(applyGoals({ ...base, saving: 90 }, ['GAMBLER']).goalTypes, []);
 });
 

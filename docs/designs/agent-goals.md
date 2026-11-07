@@ -54,7 +54,7 @@
 | FURNITURE | 가구 욕심 | 가구 15개 (+ 집) | 가구 먼저, 15개까지 |
 | GAME_ADDICT | 게임 중독 | 미니게임 200판 | 미니게임 · 카트 2배 |
 | GAMBLER | 도박 중독 | 5만 냥 대박 | 카지노 2.5배 (경제 한도 · 카지노 성향 그대로) |
-| FISH_DEX | 물고기 도감 | 40종 (`fishSpeciesAtLeast`) | 낚시 2배 |
+| FISH_DEX | 수산생물 도감 | 전체 200종 (`fishSpeciesAtLeast`, 물고기 · 갑각류 · 두족류) | 낚시 2배 |
 | HOME_OWNER · CAR_LOVER | 집 · 차 | 집 1 · 차 1 | |
 | STORY · SOCIAL · EXPLORER | 스토리 · 친구 · 탐험 | 피날레 · 친구 8명 · (탐험은 행동만) | |
 
