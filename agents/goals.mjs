@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { failureCodeOf } from './telemetry.mjs';
 import { WANTS_HOME } from './planner.mjs';
-import { chooseCar, chooseHome, cooled, nextFurniture, OUTFIT_SETS, outfitFor } from './lifestyle.mjs';
+import { chooseCar, chooseHome, cooled, FURNITURE_SPOTS, furnitureLimit, nextFurniture, OUTFIT_SETS, outfitFor } from './lifestyle.mjs';
 
 const CHECK_MS = 15 * 60_000;
 
@@ -119,10 +119,11 @@ export class Goals {
       } });
     }
     const house = Array.isArray(state.customization?.house) ? state.customization.house : [];
-    const nextItem = house.length < (this.hasType('FURNITURE') ? 15 : 6) ? nextFurniture(state.catalog, house, this.card, spendable) : null; // 15단계: 취향 순서대로
+    // 2026-11-07 생활 동선: 가구는 가구점 안에 실제로 들어가서 산다 (shopping.mjs). shopsInPerson 이면 여기서 몰래 사지 않는다 (메인스토리 꾸미기 단계만 예외)
+    const nextItem = !(this.shopsInPerson && !story) && house.length < furnitureLimit(this.card) ? nextFurniture(state.catalog, house, this.card, spendable) : null; // 15단계: 취향 순서대로
     if (nextItem) {
       const item = nextItem;
-      const positions = [[-2, -2], [0, -2], [2, -2], [-2, 1], [0, 1], [2, 1], [-3, 3], [-1, 3], [1, 3], [3, 3], [-3, -4], [-1, -4], [1, -4], [3, -4], [0, 4]];
+      const positions = FURNITURE_SPOTS;
       out.push({ id: 'decorate_home', about: `${item.name ?? item.id} 가구 놓기`, run: async () => {
         const bought = await this.write('/api/v1/me/customization/purchases', { itemId: item.id, count: 1 });
         if (!bought?.ok) return bought;

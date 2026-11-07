@@ -109,6 +109,10 @@ export function chooseCar({ models = [], card = {}, coin = 0, dailyIncome = 0 })
 /** 큰 구매 직후 같은 종류는 쉬기 */
 export function cooled(lastAt, now) { return !Number.isFinite(lastAt) || now - lastAt >= BIG_COOLDOWN_MS; }
 
+/** 집에 가구를 놓는 자리 (방 좌표, 놓은 순서대로) · 가구 욕심(FURNITURE)이면 15개, 아니면 6개까지 */
+export const FURNITURE_SPOTS = Object.freeze([[-2, -2], [0, -2], [2, -2], [-2, 1], [0, 1], [2, 1], [-3, 3], [-1, 3], [1, 3], [3, 3], [-3, -4], [-1, -4], [1, -4], [3, -4], [0, 4]]);
+export function furnitureLimit(card = {}) { return Array.isArray(card.goalTypes) && card.goalTypes.includes('FURNITURE') ? 15 : 6; }
+
 /** 가구: 취향 순서대로 (모두 같은 순서로 같은 가구를 사지 않게), 이미 놓은 건 빼고 */
 export function nextFurniture(catalog = [], house = [], card = {}, spendable = 0) {
   const placed = new Set(house.map((x) => x.itemId));

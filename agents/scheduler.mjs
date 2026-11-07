@@ -25,7 +25,7 @@ export const FALLBACK = Object.freeze({
 /** 시간 제한 (넘으면 TIMEOUT) */
 export const TIMEOUT_MS = Object.freeze({
   fishing: 30 * 60_000, minigame: 20 * 60_000, story: 60 * 60_000, together: 30 * 60_000, place: 30 * 60_000,
-  explore: 20 * 60_000, sell: 30 * 60_000, farming: 30 * 60_000, unstick: 10 * 60_000, story_obj: 45 * 60_000,
+  explore: 20 * 60_000, sell: 30 * 60_000, shopping: 25 * 60_000, farming: 30 * 60_000, unstick: 10 * 60_000, story_obj: 45 * 60_000,
 });
 
 /** 중간에 다른 일에 자리를 내줄 수 있는 일 (미니게임은 티켓을 버리게 되고, 팔기 · 농사는 서버 거래 중이라 끊지 않는다) */
