@@ -41,7 +41,7 @@ class AgentRosterTest {
             samples++;
         }
         double avg = sum / samples;
-        assertThat(avg).isBetween(28.0, 40.0); // 목표 30 × 1.15 보정 ≈ 34.5 (출근해도 가끔 쉬는 시간을 메움)
+        assertThat(avg).isEqualTo(30.0);
         assertThat(everOn).hasSize(50);
     }
 
@@ -66,5 +66,20 @@ class AgentRosterTest {
         List<Member> four = fifty().subList(0, 4);
         Instant t = Instant.parse("2026-11-07T05:00:00Z");
         for (Member m : four) assertThat(AgentRoster.decide(m, four, new Settings("auto", 30, 3), t).onDuty()).isTrue();
+    }
+
+    @Test
+    @DisplayName("실제 사용자 수만큼 자동 교대의 AI 목표를 줄이고, 강제 모드는 줄이지 않는다")
+    void 실제_사용자_대체() {
+        Settings auto = new Settings("auto", 300, 3);
+        assertThat(AgentRoster.effective(auto, 0).targetOnline()).isEqualTo(300);
+        assertThat(AgentRoster.effective(auto, 37).targetOnline()).isEqualTo(263);
+        assertThat(AgentRoster.effective(auto, 999).targetOnline()).isZero();
+        assertThat(AgentRoster.effective(new Settings("all_in", 300, 3), 37).targetOnline()).isEqualTo(300);
+
+        List<Member> all = fifty();
+        Instant now = Instant.parse("2026-11-07T05:00:00Z");
+        Settings replaced = AgentRoster.effective(new Settings("auto", 30, 3), 7);
+        assertThat(all.stream().filter(m -> AgentRoster.decide(m, all, replaced, now).onDuty()).count()).isEqualTo(23);
     }
 }

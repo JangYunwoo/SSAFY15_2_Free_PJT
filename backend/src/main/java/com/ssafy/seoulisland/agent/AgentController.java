@@ -88,6 +88,11 @@ public class AgentController {
         return Map.of("cards", accounts.cards(me.playerId()));
     }
 
+    @GetMapping("/api/v1/agent/required-activities")
+    public Map<String, Object> requiredActivities(@CurrentPlayer PlayerPrincipal me) {
+        return accounts.requiredActivities(me.playerId());
+    }
+
     @AdminWrite("AGENT_CREATE")
     @PostMapping("/api/v1/admin/agents")
     public Map<String, Object> create(@CurrentPlayer PlayerPrincipal me, @RequestBody CreateAgentRequest req) {

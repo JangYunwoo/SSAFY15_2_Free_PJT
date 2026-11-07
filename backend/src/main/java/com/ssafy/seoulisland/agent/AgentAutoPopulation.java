@@ -25,9 +25,10 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
 /**
  * 에이전트 수 채우기 (2026-11-07).
  *
- * <p>관리자가 정한 에이전트 수(agent_workforce.population_target, 기본 50)보다 적으면 10분마다 최대 10명씩 만든다.
- * 카드는 규칙 생성기(성향 · 목표 종류 · 성격 · 말투 · 경제 성향 무작위)로, 닉네임은 실제 유저 닉네임에서 배운 한글 이름
- * ({@link AgentNicknameModel}). 모두 한국어권. 서버 카드 검사 · 생성기 검사(겹침 · 다양성)를 통과한 것만 저장하고,
+ * <p>관리자가 정한 에이전트 수(agent_workforce.population_target, 기본 300)보다 적으면 10분마다 최대 10명씩 만든다.
+ * 카드는 규칙 생성기(성향 · 목표 종류 · 성격 · 말투 · 경제 성향 무작위)로 만든다. 한국어권은 실제 유저 닉네임에서 배운
+ * 이름({@link AgentNicknameModel})도 섞고, 영어권 · 일본어권 · 중국어권은 카드의 locale과 이름 유형을 보존한다.
+ * 서버 카드 검사 · 생성기 검사(겹침 · 다양성)를 통과한 것만 저장하고,
  * 실행기가 15초 안에 카드를 읽어 가입 · 입장한다. 동시에 섬에 있는 수는 교대 출근({@link AgentRoster})이 맞춘다.
  *
  * <p>오류는 조용히 버리지 않는다 (2026-11-07 관측성). 닉네임이 막 겹친 경우만 새 초안으로 {@link #NICKNAME_RETRIES}번 다시 하고,
@@ -289,18 +290,13 @@ public class AgentAutoPopulation {
             Set<String> takenNames) {
         for (int attempt = 0; attempt < 30; attempt++) {
             Map<String, Object> card = new LinkedHashMap<>(generator.ruleDraft(rng));
-            String nick = model == null ? null : model.generate(rng, takenKeys);
-            if (nick == null) nick = AgentIdentity.nickname(rng.nextBoolean() ? "korean_name" : "korean_game", "ko-KR", rng);
+            String locale = String.valueOf(card.getOrDefault("locale", "ko-KR"));
+            String style = String.valueOf(card.getOrDefault("nicknameStyle", "korean_name"));
+            String nick = "ko-KR".equals(locale) && model != null && rng.nextBoolean() ? model.generate(rng, takenKeys) : null;
+            if (nick == null) nick = AgentIdentity.nickname(style, locale, rng);
             if (takenKeys.contains(AgentIdentity.key(nick))) continue;
             if (AgentNicknames.bannedWord(nick) != null) continue;
             card.put("nickname", nick);
-            // 한글 닉네임 · 한국어권 (사용자 요청: 한글 닉네임 50명)
-            card.put("locale", "ko-KR");
-            card.put("primaryLanguage", "ko");
-            card.put("chatLanguages", List.of("ko"));
-            card.put("koreanLevel", "fluent");
-            card.put("timezone", "Asia/Seoul");
-            card.remove("nicknameStyle");
             if (generator.check(card, existing, takenNames).isEmpty()) return card;
         }
         return null;
