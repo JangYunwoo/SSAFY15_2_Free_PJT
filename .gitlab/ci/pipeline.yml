@@ -450,6 +450,27 @@ deploy-ec2:
   script:
     - sudo bash "$CI_PROJECT_DIR/deploy/roles/ec2/casino-cutover.sh" "$CI_COMMIT_SHA"
 
+# AI 에이전트 실행기 (agents/): master 에 agents/ 가 바뀌어 들어오면 같은 EC2 러너가 바로 갱신한다.
+# agents/ops/install-ec2.sh 가 이 커밋의 agents/ 만 /srv/seoulisland-agents 에 두고 Docker 를 다시 켠다 (게임 서버는 안 건드림).
+deploy-agents:
+  stage: deploy
+  interruptible: false
+  tags:
+    - ec2-deploy
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "master" && $CI_PIPELINE_SOURCE == "push"'
+      changes:
+        - agents/**/*
+  resource_group: production-agents
+  variables:
+    GIT_STRATEGY: fetch
+    GIT_CLEAN_FLAGS: "-ffdx -e casino-preflight/"
+    AGENT_REPO: "$CI_PROJECT_DIR"
+    AGENT_REF: "$CI_COMMIT_SHA"
+  cache: []
+  script:
+    - bash "$CI_PROJECT_DIR/agents/ops/install-ec2.sh"
+
 # A successful production deployment is immediately merged back into develop.
 # The merged master commit owns the script so automation fixes take effect on the same deployment.
 master-develop-backmerge:

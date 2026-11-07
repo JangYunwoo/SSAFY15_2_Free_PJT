@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CUSTOM_ITEMS, slotItems, WEAR_SLOTS, BARE, CLINIC_PARTS, SLOT_ICON as icons, wearPatch } from '../data/customization.js';
+import { CUSTOM_ITEMS, slotItems, WEAR_SLOTS, SHOP_TABS, tabItems, tabSlot, BARE, CLINIC_PARTS, SLOT_ICON as icons, wearPatch } from '../data/customization.js';
 import FurniturePreview, { keepFurniturePanelSize } from './FurniturePreview.jsx';
 import ItemIcon from './ItemIcon.jsx';
 import { furnitureImage, inFurnitureCategory } from '../data/catalog.js';
@@ -13,7 +13,7 @@ import { localizeItemName } from '../i18n/content.js';
 
 // 부위 이름 번역 키 (data/customization.js EQUIPMENT 의 부위 + 가구): top → shopSlotTop
 const slotKey = (slot) => `shopSlot${slot[0].toUpperCase()}${slot.slice(1)}`;
-const WEAR = WEAR_SLOTS.map(([slot]) => slot);
+const WEAR = WEAR_SLOTS.map(([slot]) => slot), WEAR_TABS = SHOP_TABS.map(([tab]) => tab); // 칸: 부위 + 수영복 (shopSlotSwim)
 // 성형외과: 눈썹 · 눈 · 코 · 입 · 볼을 따로 사고 장착 (기본 눈썹 · 콩알 눈 · 작은 입 · 발그레 볼은 옷장에서 무료)
 const FACE_SLOTS = CLINIC_PARTS.map(([slot]) => slot);
 const FACE_PART = Object.fromEntries(CLINIC_PARTS.map(([slot, part]) => [slot, part])); // 카드 그림: 내 얼굴에 그 부위만 (민머리 · 크게)
@@ -76,11 +76,12 @@ function ItemShop({ engine, player, kind, onTry }) {
   const [category, setCategory] = useFurnitureCategory(); // 가구: 소파·의자 · 조명 … 카테고리 탭
   const busy = player.customBusy;
   const face = FACE_SLOTS.includes(slot);
-  const choices = FACE_SLOTS.includes(slot) ? FACE_SLOTS : ['furniture', 'hairItem'].includes(slot) ? [slot] : WEAR;
+  const choices = FACE_SLOTS.includes(slot) ? FACE_SLOTS : ['furniture', 'hairItem'].includes(slot) ? [slot] : WEAR_TABS;
+  const wearSlot = tabSlot(slot); // 수영복 칸은 한벌옷 부위로 입고 벗음
   const nameOf = (it) => localizeItemName(it.name, it.id, language);
   // 미용실: 자기 성별 기본 머리는 옷장에서 무료라 팔지 않음
   // 가구점: 다른 가게에서 파는 가구(창문 = 논현 홈데코)는 빼고 · 내 가구 배치(homeEdit)에는 산 것 모두
-  const list = slotItems(slot).filter((it) => (slot !== 'hairItem' || it.patch?.hairStyle !== baseHair(player.look?.gender)) && (kind !== 'furniture' || !it.shop));
+  const list = tabItems(slot).filter((it) => (slot !== 'hairItem' || it.patch?.hairStyle !== baseHair(player.look?.gender)) && (kind !== 'furniture' || !it.shop));
   // 장착하면 엔진이 미리보기를 지우므로 입어 보던 얼굴을 다시 씌움
   const action = async (fn, keep = trial) => {
     setMessage('');
@@ -101,7 +102,7 @@ function ItemShop({ engine, player, kind, onTry }) {
     return { ok: true };
   });
   if (!player.customReady) return <div><p>{t('shopItemNeedInfo')}</p><button className="btn" onClick={() => action(() => engine.refreshCustomization())}>{t('shopReload')}</button><p role="alert">{message}</p></div>;
-  const reset = BARE[slot] || 'none';
+  const reset = BARE[wearSlot] || 'none';
   const ownedOnly = kind === 'wardrobe' || kind === 'homeEdit';
   // 받기만 하는 보상 (레이싱 트로피 · 헬멧 …) 은 팔지 않음: 가진 것만 보여 줌 (옷은 장착용)
   const shown = list.filter((it) => player.inventory[it.id] || (!ownedOnly && !it.reward));
@@ -121,7 +122,7 @@ function ItemShop({ engine, player, kind, onTry }) {
           setSelected(item.id);
           if (face) tryOn({ ...trial, [slot]: item.id });
           else if (slot !== 'furniture') engine.previewLook(wearPatch(item.slot, item.id, player.look));
-        }}>{WEAR.includes(slot) || slot === 'hairItem' || (slot === 'furniture' && !furnitureImage(item)) ? <ItemIcon id={item.id} fallback={icons[slot]} /> : face ? <Portrait look={{ ...normalizeLook(player.look), ...item.patch, hat: 'none' }} size={56} part={FACE_PART[slot]} /> : <span className="item-icon">{furnitureImage(item) ? <img src={furnitureImage(item)} alt="" draggable={false} /> : icons[slot]}</span>}<b>{nameOf(item)}</b><span>{t('shopNyang', { amount: item.price })}</span><em>{wearing ? t('shopItemWearing') : count ? t('shopOwnedCount', { count }) : t('shopNotOwned')}</em></button>;
+        }}>{WEAR_TABS.includes(slot) || slot === 'hairItem' || (slot === 'furniture' && !furnitureImage(item)) ? <ItemIcon id={item.id} fallback={icons[slot]} /> : face ? <Portrait look={{ ...normalizeLook(player.look), ...item.patch, hat: 'none' }} size={56} part={FACE_PART[slot]} /> : <span className="item-icon">{furnitureImage(item) ? <img src={furnitureImage(item)} alt="" draggable={false} /> : icons[slot]}</span>}<b>{nameOf(item)}</b><span>{t('shopNyang', { amount: item.price })}</span><em>{wearing ? t('shopItemWearing') : count ? t('shopOwnedCount', { count }) : t('shopNotOwned')}</em></button>;
       })}</div>
       {ownedOnly && !list.some((it) => player.inventory[it.id]) && <p>{t('shopItemNoneOwned')}</p>}
       {slot === 'furniture' && selected && <FurniturePreview itemId={selected} />}
@@ -130,7 +131,7 @@ function ItemShop({ engine, player, kind, onTry }) {
         const placed = player.house.filter((h) => h.itemId === selected).length;
         return <div className="shop-foot"><b>{nameOf(item)}</b>
           {!ownedOnly && !item.reward && (slot === 'furniture' || !count) && <button className="btn green" disabled={player.coins < item.price} onClick={() => action(() => engine.buy(item.id))}>{player.coins < item.price ? t('shopNotEnough') : count ? t('shopItemBuyAnother') : t('shopItemBuy')} · {t('shopNyang', { amount: item.price })}</button>}
-          {count > 0 && slot !== 'furniture' && <button className="btn green" disabled={player.look[slot] === item.id} onClick={() => action(() => engine.changeLook({ [slot]: item.id }, 'wear'))}>{t('shopItemEquip')}</button>}
+          {count > 0 && slot !== 'furniture' && <button className="btn green" disabled={player.look[item.slot] === item.id} onClick={() => action(() => engine.changeLook({ [item.slot]: item.id }, 'wear'))}>{t('shopItemEquip')}</button>}
           {slot === 'furniture' && onTry && <button className="btn" onClick={() => onTry(item.id)}>{t('shopItemTryHome')}</button>}
           {kind === 'homeEdit' && <button className="btn green" disabled={count <= placed} onClick={() => engine.startPlacing(item.id)}>{t('shopItemPlaceLeft', { count: count - placed })}</button>}
         </div>;
@@ -150,7 +151,7 @@ function ItemShop({ engine, player, kind, onTry }) {
       : slot !== 'furniture' && <button className="btn" onClick={() => {
         const { [slot]: _, ...rest } = trial;
         if (face) { setSelected(null); tryOn(rest); }
-        action(() => engine.changeLook({ [slot]: reset }, 'wear'), rest);
+        action(() => engine.changeLook({ [wearSlot]: reset }, 'wear'), rest);
       }}>{t('shopItemUnequip', { name: RESET_NAME[slot] ? t(RESET_NAME[slot]) : t('shopItemDefaultLook') })}</button>}
       {kind === 'homeEdit' && player.house.length > 0 && <div><p>{t('shopHomeRecallTitle')}</p>{player.house.map((h, i) => <button className="btn" key={i} onClick={() => action(() => engine.recallFurniture(i))}>{t('shopHomeRecall', { name: CUSTOM_ITEMS[h.itemId] ? nameOf(CUSTOM_ITEMS[h.itemId]) : h.itemId })}</button>)}</div>}
     </fieldset>}

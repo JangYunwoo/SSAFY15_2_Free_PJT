@@ -14,26 +14,23 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.ssafy.seoulisland.business.BusinessSector;
 import com.ssafy.seoulisland.mvp.ApiProblem;
-import com.ssafy.seoulisland.mvp.BusinessOperations;
 
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 5막 '서울의 부자가 되다' 최종 자격과 피날레 (2번작업 8단계).
+ * 5막 '서울의 부자가 되다' 최종 자격과 피날레 보기 (2번작업 8단계).
  *
  * <ul>
- *   <li>자격: 서버 한 번의 판정으로 7개 조건을 모두 본다 — 프리미엄 아파트 · 레이싱 최고 숙련 · 모든 게임 최고 숙련
- *       · 사업(정산 3회 · 흑자 2회) · 콘텐츠 스탬프 · 배틀로얄 · 활동일. 목표 값은 {@link FinaleProperties} 한 곳.
- *       순자산 · 사업 누적 순이익은 금액 조건이 아니라 엔딩 기록(스냅샷)으로만 남는다.</li>
- *   <li>5막에서 모두 채우면 캠페인이 FINALE 로 바로 바뀐다 (최종 자격 즉시 갱신). 완료 확정은 FINALE → FREE_PLAY 한 번뿐이고,
- *       보상(main_story_reward_claims 'FINALE_ENDING') · 개인 기록 스냅샷 · 완료 행을 같은 거래에서 만든다.</li>
- *   <li>엔딩은 완료 뒤에 재생한다. 재생 · 건너뛰기 · 로딩 실패는 확인 상태만 남기고 완료 · 보상에 영향이 없다. 언제든 다시 볼 수 있다.</li>
+ *   <li>자격: 서버 한 번의 판정으로 6개 조건을 모두 본다 — 프리미엄 아파트 · 레이싱 최고 숙련 · 모든 게임 최고 숙련
+ *       · 사업(정산 3회 · 흑자 2회) · 배틀로얄 · 활동일. 목표 값은 {@link FinaleProperties} 한 곳.
+ *       콘텐츠 스탬프 조건은 스탬프와 함께 없앴다 (2026-11-06).</li>
+ *   <li>5막에서 모두 채우면 캠페인이 FINALE 로 바로 바뀐다. 본편 완료 확정 API(POST /finale/complete)는 화면이 더 부르지 않아 없앴다 (2026-11-06).
+ *       이미 완료한 계정의 엔딩 기록(main_story_finale)은 그대로 보고 다시 볼 수 있다.</li>
+ *   <li>엔딩 재생 · 건너뛰기 · 로딩 실패는 확인 상태만 남기고 완료 · 보상에 영향이 없다.</li>
  * </ul>
- * 잠금: players 행. 같은 Idempotency-Key 재전송은 저장된 응답 ({@link BusinessOperations}).
  */
 @Service
 public class FinaleService {
-    static final String REWARD_CODE = "FINALE_ENDING";
     private static final List<String> ENDING_STATUSES = List.of("WATCHED", "SKIPPED", "FALLBACK");
 
     /** 조건 하나: 지금 값 · 목표 · 못 채웠을 때 할 일 (채웠으면 blocker=null). */
@@ -49,19 +46,14 @@ public class FinaleService {
 
     private final JdbcClient db;
     private final LongGoalService longGoals;
-    private final ContentPassportService passport;
-    private final BusinessOperations operations;
     private final FinaleProperties props;
     private final JsonMapper json;
     private final StoryActGates gates;
 
-    public FinaleService(JdbcClient db, LongGoalService longGoals, ContentPassportService passport, BusinessOperations operations,
-            FinaleProperties props, JsonMapper json, StoryActGates gates) {
+    public FinaleService(JdbcClient db, LongGoalService longGoals, FinaleProperties props, JsonMapper json, StoryActGates gates) {
         this.gates = gates;
         this.db = db;
         this.longGoals = longGoals;
-        this.passport = passport;
-        this.operations = operations;
         this.props = props;
         this.json = json;
     }
@@ -73,9 +65,10 @@ public class FinaleService {
         return new View(gates.finaleCompletionEnabled(), q, ending != null, ending);
     }
 
-    /** 7개 조건을 한 번에 판정한다. 5막에서 모두 채우면 FINALE 로 넘긴다 (되돌리지 않음). */
+    /** 6개 조건을 한 번에 판정한다. 5막에서 모두 채우면 FINALE 로 넘긴다 (되돌리지 않음). */
     @Transactional
     public Qualification evaluate(UUID playerId) {
+        syncCampaign(playerId);
         syncActivityDays(playerId);
         var goals = longGoals.of(playerId);
         List<Condition> c = new ArrayList<>();
@@ -97,9 +90,6 @@ public class FinaleService {
         c.add(new Condition("BUSINESS", "사업 정산 3회 · 흑자 2회", biz.storyGoalMet(), biz.settlements(), 3, "회",
                 biz.storyGoalMet() ? null : "한 업종에서 주간 정산 3회(흑자 2회 이상)를 마쳐 주세요. 지금 " + biz.settlements()
                         + "회 · 흑자 " + biz.profitable() + "회."));
-        var pp = passport.get(playerId);
-        c.add(new Condition("PASSPORT", "콘텐츠 스탬프", pp.complete(), pp.requiredDone(), pp.requiredTotal(), "칸",
-                pp.complete() ? null : "콘텐츠 스탬프의 빈 칸을 채워 주세요."));
         var br = goals.battleRoyale();
         c.add(new Condition("BATTLE_ROYALE", "배틀로얄 정상 경기 · 상위권", br.met(), br.matches(), br.requiredMatches(), "판",
                 br.met() ? null : br.matches() < br.requiredMatches() ? "배틀로얄을 잠수 없이 " + br.requiredMatches() + "판 끝까지 해 주세요."
@@ -118,43 +108,6 @@ public class FinaleService {
         return new Qualification(act, eligibleAct, qualified, c, games.games());
     }
 
-    /** 본편 완료 확정: 자격을 서버가 다시 판정하고 보상 · 스냅샷을 한 번만 만든다. 이미 끝냈으면 그대로 돌려준다. */
-    @Transactional
-    public BusinessOperations.Result complete(UUID playerId, String key) {
-        lock(playerId);
-        return operations.execute(playerId, "MAIN_STORY_FINALE", key, "story:finale:v1", 200, operation -> {
-            Ending done = ending(playerId);
-            if (done != null) return body(playerId, done, false);
-            if (!gates.finaleCompletionEnabled())
-                throw new ApiProblem(409, "FINALE_DISABLED", "지금은 본편 완료를 잠시 멈췄어요. 진행 기록은 그대로 남아 있어요.");
-            Qualification q = evaluate(playerId);
-            if (!q.qualified())
-                throw new ApiProblem(409, "FINALE_NOT_QUALIFIED", "아직 최종 조건을 다 채우지 않았어요.",
-                        Map.of("blockers", q.conditions().stream().filter(x -> !x.met()).map(Condition::code).toList()));
-            boolean claimed = db.sql("SELECT EXISTS(SELECT 1 FROM main_story_reward_claims WHERE player_id=? AND reward_code=?)")
-                    .params(playerId, REWARD_CODE).query(Boolean.class).single();
-            long reward = claimed ? 0 : com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.apply(db, playerId,
-                    com.ssafy.seoulisland.economy.CoinReasonType.MAIN_STORY_REWARD, props.rewardCoins());
-            if (reward > 0) {
-                long after = db.sql("UPDATE players SET coin_balance=coin_balance+?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")
-                        .params(reward, playerId).query(Long.class).single();
-                db.sql("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id) VALUES(?,?,?,?,'MAIN_STORY_REWARD',?,?)")
-                        .params(UUID.randomUUID(), playerId, reward, after, operation, operation).update();
-            }
-            if (!claimed)
-                db.sql("INSERT INTO main_story_reward_claims(player_id,reward_code,reward_type,business_operation_id) VALUES(?,?,'COIN',?)")
-                        .params(playerId, REWARD_CODE, operation).update();
-            Map<String, Object> snapshot = snapshot(playerId);
-            db.sql("""
-                    INSERT INTO main_story_finale(player_id,reward_coins,snapshot,business_operation_id)
-                    VALUES(?,?,CAST(? AS jsonb),?)
-                    """).params(playerId, reward, write(snapshot), operation).update();
-            db.sql("UPDATE main_story_campaign SET act='FREE_PLAY',act_started_at=now(),updated_at=now() WHERE player_id=? AND act IN ('ACT5','FINALE')")
-                    .param(playerId).update();
-            return body(playerId, ending(playerId), true);
-        });
-    }
-
     /** 엔딩 확인 상태: WATCHED · SKIPPED · FALLBACK. 다 본 기록(WATCHED)은 건너뛰기로 덮지 않는다. 완료 · 보상과 무관. */
     @Transactional
     public Ending recordView(UUID playerId, String status) {
@@ -168,6 +121,22 @@ public class FinaleService {
                 """).params(status, playerId).update();
         if (n == 0) throw new ApiProblem(409, "FINALE_NOT_COMPLETED", "본편을 완료한 뒤에 엔딩을 볼 수 있어요.");
         return ending(playerId);
+    }
+
+    /**
+     * 6장을 끝낸 계정의 캠페인 행 (예전 ContentPassportService.reconcile 이 하던 일). 행이 없으면 3막으로 만들고,
+     * 콘텐츠 스탬프가 없어졌으니 3막은 바로 4막(사업)으로 넘긴다 (4막 신규 진입 스위치가 꺼져 있으면 머문다 · 되돌리지 않음).
+     */
+    void syncCampaign(UUID playerId) {
+        db.sql("""
+                INSERT INTO main_story_campaign(player_id,act,started_at,act_started_at)
+                SELECT player_id,'ACT3',COALESCE(completed_at,now()),COALESCE(completed_at,now())
+                  FROM main_story_progress WHERE player_id=? AND status='COMPLETED'
+                ON CONFLICT (player_id) DO NOTHING
+                """).param(playerId).update();
+        if (gates.allowsEntry("ACT4"))
+            db.sql("UPDATE main_story_campaign SET act='ACT4',act_started_at=now(),updated_at=now() WHERE player_id=? AND act='ACT3'")
+                    .param(playerId).update();
     }
 
     Ending ending(UUID playerId) {
@@ -279,9 +248,6 @@ public class FinaleService {
             put(s, "businessSettlements", biz.settlements());
             s.put("businessNetProfit", biz.cumulativeNetProfit());
         }
-        var pp = passport.get(playerId);
-        put(s, "passportDone", pp.requiredDone());
-        put(s, "passportTotal", pp.requiredTotal());
         s.put("netWorth", goals.netWorth().total());
         return s;
     }
@@ -294,26 +260,8 @@ public class FinaleService {
         s.put(key, value);
     }
 
-    private Map<String, Object> body(UUID playerId, Ending e, boolean newlyCompleted) {
-        Map<String, Object> out = new LinkedHashMap<>();
-        out.put("completed", true);
-        out.put("newlyCompleted", newlyCompleted);
-        out.put("ending", e);
-        out.put("coinBalance", db.sql("SELECT coin_balance FROM players WHERE id=?").param(playerId).query(Long.class).single());
-        return out;
-    }
-
     private String act(UUID playerId) {
         return db.sql("SELECT act FROM main_story_campaign WHERE player_id=?").param(playerId).query(String.class).optional().orElse(null);
-    }
-
-    private void lock(UUID playerId) {
-        db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(playerId).query(UUID.class).optional()
-                .orElseThrow(() -> new ApiProblem(401, "AUTH_REQUIRED", "플레이어를 찾을 수 없습니다."));
-    }
-
-    private String write(Map<String, Object> snapshot) {
-        return json.writeValueAsString(snapshot);
     }
 
     @SuppressWarnings("unchecked")

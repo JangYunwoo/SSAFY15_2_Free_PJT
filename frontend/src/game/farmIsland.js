@@ -52,6 +52,9 @@ export const FARM_SHOW_CAMERA = Object.freeze({ x: FARM_SHOW_FIELD.x + 3.2, z: F
 export const FARM_SHOP = Object.freeze({ x: FARM_ISLAND.x + 9, z: FARM_PLAZA.z0 - 4.5, w: 6, d: 5, h: 3 });
 export const FARM_SHOP_YARD = Object.freeze({ x0: FARM_SHOP.x - FARM_SHOP.w / 2 - 2.5, x1: FARM_SHOP.x + FARM_SHOP.w / 2 + 1, z0: FARM_SHOP.z - FARM_SHOP.d / 2 - 1.5, z1: FARM_SHOP.z + FARM_SHOP.d / 2 + 2 }); // 칸 경계에 맞춤
 export const FARM_SHOP_DOOR = Object.freeze({ x: FARM_SHOP.x - FARM_SHOP.w / 2 - 0.7, z: FARM_SHOP.z, retX: FARM_SHOP.x - FARM_SHOP.w / 2 - 1.9 });
+// 지도 · 검색 · 택시 핀: 문 앞 흙길 (광장 가운데 '농장섬' 핀과 떨어진 헛간) · 라벨은 지붕 위
+export const FARM_SHOP_PIN = Object.freeze({ id: 'farm-shop', name: '농장 상점', x: FARM_SHOP_DOOR.retX, z: FARM_SHOP_DOOR.z,
+  a: Object.freeze({ x: FARM_SHOP.x, z: FARM_SHOP.z, y: FARM_SHOP.h + 1, hw: FARM_SHOP.w / 2, hd: FARM_SHOP.d / 2 }) });
 
 // 하천 (2026-11-06): 섬 서쪽 1/3 을 북쪽 바다 → 남쪽 바다로 굽이쳐 흐름 · 칸은 지천 물(WK.STREAM)
 //  광장 · 빌딩 마당 · 선착장 길과는 1칸 넘게 떨어짐 · 아치 돌다리 · 나무다리로 건넘 (farmIslandRiver.js)

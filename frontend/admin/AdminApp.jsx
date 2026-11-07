@@ -20,6 +20,7 @@ import Notices from './Notices.jsx';
 import Audit from './Audit.jsx';
 import Ops from './Ops.jsx';
 import Npc from './Npc.jsx';
+import Agents from './Agents.jsx';
 import { Login, Logout } from './Login.jsx';
 import DialogHost from './DialogHost.jsx';
 import ContentAdmin from './ContentAdmin.jsx';
@@ -136,6 +137,7 @@ export default function AdminApp() {
         {tab === 'ops' && <Ops onOpenTab={go} />}
         {tab === 'battle' && <BattleOps />}
         {tab === 'npc' && <Npc />}
+        {tab === 'agents' && <Agents />}
       </main>
       <DialogHost />
     </div>

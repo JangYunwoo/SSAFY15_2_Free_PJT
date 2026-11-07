@@ -389,9 +389,10 @@ class DrawnVehicleApiTest {
         assertThat(count("SELECT count(*) FROM uploaded_files WHERE id IN (?::uuid, ?::uuid) AND expires_at IS NOT NULL", front, side)).isEqualTo(2);
     }
 
+    // Value: protects=accounts parked on the removed story step CREATE_STARTER_VEHICLE can save a front-only car (frontend no longer forces two views); fails_when=the old STORY_TWO_VIEW_REQUIRED gate returns or the save still moves the story; why_new=stage 2 bug fix; seam=HTTP; no_claim=two-view validation itself (앞_옆_원본)
     @Test
-    @DisplayName("2단계 첫 자동차: 한 면 저장은 거절하고 정면·측면 저장 성공 때 일반전 단계와 길안내를 연다")
-    void 스토리_첫_자동차는_두_면이_필수() {
+    @DisplayName("옛 2단계 첫 자동차 단계에 머문 계정도 정면 한 장으로 저장된다 (두 면 강제 · 스토리 진행 없음)")
+    void 옛_첫_자동차_단계여도_정면만_저장된다() {
         Player me = fx().newPlayer();
         jdbc.update("""
                 UPDATE main_story_progress
@@ -399,34 +400,17 @@ class DrawnVehicleApiTest {
                     current_chapter=2, max_reached_chapter=2, current_step='CREATE_STARTER_VEHICLE'
                 WHERE player_id=?::uuid
                 """, me.id());
-        // 2단계 순서: 면허 → 첫 자동차 (면허 기록이 없으면 진행 보정이 면허 단계로 되돌린다)
         jdbc.update("""
                 INSERT INTO main_story_step_completions(player_id,story_version,chapter,step_code,evidence_json)
                 VALUES (?::uuid,1,2,'GET_DRIVING_LICENSE','{}'::jsonb)
                 """, me.id());
 
         Res oneView = create(me, body(drawing(me), "open-common"), key());
-        assertThat(oneView.status()).isEqualTo(400);
-        assertThat(oneView.code()).isEqualTo("STORY_TWO_VIEW_REQUIRED");
-        assertThat(count("SELECT count(*) FROM drawn_vehicles WHERE owner_player_id=?::uuid", me.id())).isZero();
-
-        String front = drawing(me), side = drawing(me);
-        Map<String, Object> twoView = body(front, "open-common");
-        tools.jackson.databind.node.ObjectNode mesh = DrawnVehicleRulesTest.meshV2("inflate");
-        mesh.put("view", "both");
-        tools.jackson.databind.node.ObjectNode sideShape = JSON.createObjectNode();
-        sideShape.put("aspect", 1.8);
-        sideShape.set("parts", DrawnVehicleRulesTest.mesh().get("parts").deepCopy());
-        sideShape.set("paint", DrawnVehicleRulesTest.mesh().get("paint").deepCopy());
-        mesh.set("side", sideShape);
-        twoView.put("mesh", asMap(mesh));
-        twoView.put("sideSourceFileId", side);
-
-        Res made = create(me, twoView, key());
-        assertThat(made.status()).as(made.body().toString()).isEqualTo(201);
+        assertThat(oneView.status()).as(oneView.body().toString()).isEqualTo(201);
+        assertThat(count("SELECT count(*) FROM drawn_vehicles WHERE owner_player_id=?::uuid", me.id())).isEqualTo(1);
         assertThat(jdbc.queryForMap("SELECT current_chapter,current_step FROM main_story_progress WHERE player_id=?::uuid", me.id()))
-                .containsEntry("current_chapter", 2).containsEntry("current_step", "COMPLETE_FIRST_RACE");
-        assertThat(count("SELECT count(*) FROM main_story_step_completions WHERE player_id=?::uuid AND step_code='CREATE_STARTER_VEHICLE'", me.id())).isEqualTo(1);
+                .containsEntry("current_chapter", 2).containsEntry("current_step", "CREATE_STARTER_VEHICLE");
+        assertThat(count("SELECT count(*) FROM main_story_step_completions WHERE player_id=?::uuid AND step_code='CREATE_STARTER_VEHICLE'", me.id())).isZero();
     }
 
     @Test

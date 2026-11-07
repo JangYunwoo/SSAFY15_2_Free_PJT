@@ -6,8 +6,10 @@
 //    로그인 (없으면 회원가입) → 외모 저장 → 섬 WebSocket 접속 → 상주
 //  끊기면 다시 붙는다. 서버 입장에서는 보통 유저다.
 //  2단계: 걷기(walk.mjs — 길 따라 돌아다니기) · 자리 비움 💤 · 친구 신청 수락 (성격 talk 따라 버릇이 다름)
-//  3단계: 돈 벌기 (life.mjs — 한강 낚시 · 노량진에서 팔기)
+//  3단계: 돈 벌기 (life.mjs — 한강 낚시 · 노량진에서 팔기 · farm.mjs — 농장섬 텃밭 · minigame.mjs — 명소 앞 미니게임 한 판)
 //  5단계: 감정표현 (social.mjs — 가까이 온 사람에게 인사 · 손 흔들면 받아 주기 · 내 일에 반응)
+//  이동 수단: 멀면 연습차(노란 경차) · 아주 멀면 지하철 (transport.mjs · walk.mjs)
+//  출퇴근: 카드 commute { minute, backMinutes } — 매시 그 분에 나갔다가 backMinutes 분 뒤 다시 들어온다 (routine.mjs)
 //  섬 프로토콜은 부하 테스트 봇(tools/perf/realtime.mjs) · 브라우저(frontend/src/game/net.js)와 같다.
 //
 //  실행:  node agents/runner.mjs
@@ -21,12 +23,31 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadCards, lookOf } from './card.mjs';
+import { loadCards, lookOf, validateCards } from './card.mjs';
 import { WalkGrid, Wanderer, idleHabits } from './walk.mjs';
 import { Life } from './life.mjs';
+import { Farm } from './farm.mjs';
+import { Minigame } from './minigame.mjs';
 import { Social } from './social.mjs';
 import { Chat } from './chat.mjs';
+import { Dialogues } from './dialogue.mjs';
+import { Meetups } from './together.mjs';
+import { SocialPlans } from './plans.mjs';
+import { Population } from './population.mjs';
+import { Rides } from './ride.mjs';
+import { Questing } from './quest.mjs';
 import { Goals } from './goals.mjs';
+import { Routine } from './routine.mjs';
+import { ActionTracker, StallDetector, dedupeControl, heartbeatOf } from './telemetry.mjs';
+import { Checkpoint, EventLog, LIFE_EVENT_TYPES, WorldModel } from './world.mjs';
+import { ResourceLocks } from './scheduler.mjs';
+import { MemoryClient, memoriesOfAction, memoryOfChat, memoryOfGoal } from './memory.mjs';
+import { Planner } from './planner.mjs';
+import { StoryOrchestrator } from './story-orchestrator.mjs';
+import { Budget, NewsBoard, Relations, clubsOf } from './society.mjs';
+import { Learner } from './learning.mjs';
+import { supervise } from './supervisor.mjs';
+import { Casino } from './casino.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -37,6 +58,20 @@ const TICK_MS = 100; // 걷는 동안 위치를 보내는 간격 (브라우저�
 const SPEEDUP = Math.max(1, Number(process.env.AGENT_SPEEDUP) || 1);
 const MIN = 60_000 / SPEEDUP;
 const rand = (a, b) => a + (b - a) * Math.random();
+const HTTP_TIMEOUT_MS = 30_000;
+// 10단계 대규모 실행: 실행기 하나가 맡을 최대 인원 · 한 에이전트가 계속 죽으면 그 에이전트만 쉬게
+const MAX_AGENTS = Math.max(1, Number(process.env.AGENT_MAX) || 200); // 응답이 안 오면 행동이 영원히 멈추지 않게 끊는다 (멈춤의 흔한 원인)
+const HEARTBEAT_MS = 60_000; // 평가기 상태 보고 (서버는 20초 안의 재전송을 버린다)
+
+/** 이벤트 payload 는 숫자 · 짧은 글자만 (원문 · 긴 글은 넣지 않는다) */
+function compactInfo(info) {
+  const out = {};
+  for (const [k, v] of Object.entries(info ?? {})) {
+    if (typeof v === 'number' && Number.isFinite(v)) out[k] = v;
+    else if (typeof v === 'string' && v.length <= 40) out[k] = v;
+  }
+  return out;
+}
 
 function loadEnv() {
   const file = join(HERE, '.env');
@@ -64,34 +99,174 @@ class Jar {
 }
 
 class Agent {
-  constructor(card, base, password, grid, config = {}, agentNames = []) {
+  constructor(card, base, password, grid, config = {}, agentNames = [], dialogues = null, meetups = null, rides = null, news = null) {
     this.card = card; this.base = base; this.password = password;
+    this.meetups = meetups;
+    this.rides = rides;
+    this.agentNames = new Set(agentNames);
+    this.riding = false;
+    this.rideDriver = null;
     this.who = card.nickname; this.jar = new Jar(); this.csrf = null;
     this.ws = null; this.stopped = false;
     this.wander = new Wanderer(grid, card);
+    this.routine = new Routine({ minuteMs: MIN, commute: card.commute ? { minute: card.commute.minute, backMinutes: card.commute.backMinutes ?? 1 } : null, profile: card.profile ?? null });
+    this.online = false;
     this.habits = idleHabits(card);
     this.away = false; this.awayUntil = 0;
     this.nextAwayAt = Date.now() + rand(this.habits.awayEveryMin, this.habits.awayEveryMin * 2) * MIN;
     this.accepts = new Map(); // 친구 신청한 사람 playerId → 수락할 시각
+    this.agentFriendRequests = new Set();
+    this.dmSeen = new Map();
     this.operators = new Set(config.operators ?? []);
-    this.life = new Life({ wander: this.wander, card, log: (m) => log(this.who, m),
-      api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': randomUUID() } : {}) });
+    const api = (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': randomUUID() } : {});
+    // 평가기: 행동 수명 보고 (멱등 키) · 멈춤 감지
+    this.tracker = new ActionTracker({ api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m) });
+    this.stall = new StallDetector();
+    this.locks = new ResourceLocks(); // 생활 루프와 큰 결정 루프가 같은 지갑을 동시에 쓰지 않게
+    this.lastControlAt = null;
+    // 세계 상태 (2단계): 이벤트 기록 · 원장 사실로 기억 고치기 · 재시작 복원
+    const plainApi = (method, path, body) => this.http(method, path, body);
+    this.events = new EventLog({ api: plainApi, log: (m) => log(this.who, m) });
+    this.world = new WorldModel({ api: plainApi, log: (m) => log(this.who, m) });
+    this.checkpoint = new Checkpoint({ api: plainApi, log: (m) => log(this.who, m) });
+    this.memory = new MemoryClient({ api: plainApi, log: (m) => log(this.who, m) }); // 5단계: 사건 · 관계 · 대화 기억
+    this.beats = 0;
+    // 사회 · 경제 (8단계): 경제 한도 · 관계 기록 · 같은 실행기 에이전트끼리 소식
+    this.budget = new Budget({ api: plainApi, log: (m) => log(this.who, m) });
+    this.relations = new Relations({ api: plainApi, log: (m) => log(this.who, m) });
+    this.plans = new SocialPlans({ api: plainApi, log: (m) => log(this.who, m) });
+    this.news = news;
+    this.learner = new Learner({ api: plainApi, log: (m) => log(this.who, m) }); // 9단계: 제한된 경험 학습
+    this.farm = new Farm({ card, api, wander: this.wander, log: (m) => log(this.who, m) });
+    this.minigame = new Minigame({ card, api, wander: this.wander, log: (m) => log(this.who, m) });
+    this.life = new Life({ wander: this.wander, card, log: (m) => log(this.who, m), api, farm: this.farm, minigame: this.minigame,
+      tracker: this.tracker, locks: this.locks, available: () => this.online && !this.routine.atHome() });
+    this.life.allows = (activity) => this.budget.allows(activity);
+    this.life.plans = this.plans;
+    // 15단계: 사람 집단 패턴(보조 신호) · 내 차(산 차를 실제로 탄다)
+    this.population = new Population({ api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m) });
+    this.life.population = this.population;
+    this.ownVehicleId = null;
+    this.vehicleUsedDay = null;
+    this.life.occupants = () => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === 'world').map((o) => ({ x: o.x, z: o.z }));
+    this.life.learner = this.learner;
+    // 11단계: 카지노 참여 성향 · 다른 유저 화면에 보였다는 기록
+    this.life.casino = new Casino({ card, api, log: (m) => log(this.who, m), coins: () => this.farm.coins, budget: this.budget });
+    const shown = (how, key) => this.events.emit('visibility.shown', { payload: { how }, place: this.wander.place, correlationId: key ?? this.life.action?.key ?? null });
+    this.life.onShown = shown;
+    this.minigame.onShown = (how) => shown(how);
+    this.farm.onShown = (how) => shown(how);
+    this.minigame.learner = this.learner;
     this.lifeStarted = false;
     this.social = new Social({ card, agentNames, log: (m) => log(this.who, m),
+      relationOf: (name) => this.relations.stageOf(name),
+      record: (type, payload, participants) => this.events.emit(type, { payload, participants, place: this.wander?.place ?? null }),
       send: (msg) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)); } });
-    this.chat = new Chat({ card, agentNames, api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m),
+    this.chat = new Chat({ card, agentNames, dialogues, api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m),
+      context: () => ({ activity: this.tracker?.current?.activity ?? 'idle', place: this.wander?.place ?? null }),
       send: (msg) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)); } });
-    this.goals = new Goals({ card, api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
-      log: (m) => log(this.who, m), stopped: () => this.stopped });
+    dialogues?.register(this.who, {
+      card,
+      api: (method, path, body) => this.http(method, path, body),
+      available: () => this.online && !this.away && !this.life.busy && this.ws?.readyState === WebSocket.OPEN
+        && [...this.chat.people.values()].every((name) => this.chat.agentNames.has(name)),
+      send: (text) => {
+        if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'chat', text }));
+        this.chat.sentToday++;
+      },
+      remember: (text) => this.chat.rememberOutgoing(text),
+      recent: () => [...this.chat.recentReplies],
+      // 8단계: 에이전트끼리 한 대화는 양쪽 다 기억하고 관계(대화)로 남긴다
+      afterTalk: (partner, script) => {
+        this.memory.remember('conversation', { subject: 'chat.agent', content: `${partner}와 대화: ${script.map((l) => l.text).join(' / ')}`.slice(0, 280),
+          counterpartName: partner, importance: 3 });
+        this.relations.report(partner, 'chat');
+      },
+      hear: (memory) => this.memory.remember(...memory),
+    });
+    meetups?.register(this.who, {
+      card,
+      plans: this.plans,
+      available: () => this.online && !this.away && !this.life.busy && this.wander.place === 'world'
+        && this.ws?.readyState === WebSocket.OPEN,
+      randomSpot: () => grid.spots[Math.floor(Math.random() * grid.spots.length)]?.id,
+      say: (text) => {
+        if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'chat', text }));
+        this.chat.rememberOutgoing(text);
+        this.chat.sentToday++;
+      },
+      invite: (plan) => this.life.forceTogether(plan),
+      met: (others, game) => {
+        for (const other of others) {
+          this.relations.report(other, game ? 'compete' : 'together');
+          this.learner.observe('partner.name', 0.6, { partnerName: other }); // 같이 논 상대를 조금 더 좋아하게
+        }
+      },
+    });
+    rides?.register(this.who, {
+      driving: () => this.online && this.wander.driving && this.ws?.readyState === WebSocket.OPEN,
+      free: () => this.online && !this.riding && !this.life.busy && !this.wander.path && this.wander.place === 'world',
+      pos: () => ({ x: this.wander.x, z: this.wander.z }),
+      residentId: (name) => [...this.chat.people].find(([, value]) => value === name)?.[0],
+      ask: (to) => this.ws?.readyState === WebSocket.OPEN && this.ws.send(JSON.stringify({ t: 'ride.ask', to })),
+    });
+    // 목표 관리자 (6단계): 꿈 → 장기 · 중기 · 단기 목표, 서버가 원장으로 완료 판정
+    this.planner = new Planner({ card, api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m) });
+    this.goals = new Goals({ card, planner: this.planner, budget: this.budget, context: () => ({ act: this.world.facts?.story?.act ?? null, dailyIncome: this.learner.dailyIncomeEstimate() }), api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
+      log: (m) => log(this.who, m), stopped: () => this.stopped, tracker: this.tracker, locks: this.locks });
     this.goalsStarted = false;
-    this.life.onEvent = (kind, info) => { this.social.event(kind, info); this.chat.event(kind, info); };
+    this.questing = new Questing({ card, life: this.life,
+      api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
+      log: (m) => log(this.who, m), stopped: () => this.stopped, tracker: this.tracker });
+    this.questingStarted = false;
+    // 메인스토리 실행기 (7단계): 서버가 원장 증거로 판정한 다음 목표를 스케줄러 줄에 넣고 실제 행동으로 진행
+    this.story = new StoryOrchestrator({ card, life: this.life, goals: this.goals, questing: this.questing,
+      api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
+      log: (m) => log(this.who, m), stopped: () => this.stopped });
+    this.life.storyRunner = (task) => this.story.perform(task);
+    this.storyStarted = false;
+    this.life.onEvent = (kind, info) => {
+      this.social.event(kind, info); this.chat.event(kind, info);
+      const type = LIFE_EVENT_TYPES[kind];
+      if (type) this.events.emit(type, { payload: compactInfo(info), participants: info?.names ?? [], place: this.wander.place,
+        correlationId: this.life.action?.key ?? null });
+    };
+    this.life.bias = (activity) => this.planner.activityBias(activity);
+    // 옷을 사서 입으면 섬에 바로 새 외모를 알린다 (서버가 저장된 꾸미기로 다시 읽어 모두에게 보냄)
+    this.goals.onLook = (key) => {
+      if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'look', look: lookOf(this.card) }));
+      this.events.emit('visibility.shown', { payload: { how: 'look' }, place: this.wander.place, correlationId: key });
+    }; // 오늘 벌 목표가 있으면 돈 버는 일을 더 고름
+    this.goals.onDone = (actionId, summary) => {
+      this.social.event('goal', { actionId });
+      const m = memoryOfGoal(actionId, summary);
+      if (m) this.memory.remember(...m);
+      const news = { buy_home: '집 샀어', buy_car: '새 차 뽑았어', decorate_home: '집에 가구 들였어', repay_loan: '대출 좀 갚았어' }[actionId];
+      if (news) this.news?.post(this.who, news);
+    };
+    this.chat.onHeard = (speaker, text) => {
+      if (this.agentNames.has(speaker)) return; // 에이전트끼리 대화는 8단계에서 양쪽 기억으로
+      const m = memoryOfChat(speaker, text, this.card.nickname);
+      if (m) this.memory.remember(...m);
+    };
+    this.life.onAction = (activity, action, result, ok) => {
+      const names = (this.life.task?.args?.plan?.names ?? []).filter((n) => n !== this.who);
+      for (const m of memoriesOfAction(activity, result, { names })) this.memory.remember(...m);
+      if (ok && activity === 'minigame' && result?.newBest) this.news?.post(this.who, '미니게임 최고 기록 냈어');
+      if (!ok && !result?.cancelled) this.social.event('failed'); // 14단계: 실패 직후에는 춤 · 만세 금지
+      this.events.emit(ok ? 'action.done' : 'action.failed', {
+        payload: { activity, failure: ok ? null : result?.failure ?? 'FAILED', coins: Number.isFinite(result?.coins) ? result.coins : null },
+        place: this.wander.place, result: ok ? 'ok' : 'failed', correlationId: action?.key ?? null,
+      });
+    };
   }
 
   async http(method, path, body, extra = {}) {
     const headers = { Cookie: this.jar.header(), ...extra };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (method !== 'GET' && this.csrf) headers[this.csrf.headerName] = this.csrf.token;
-    const res = await fetch(this.base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    const res = await fetch(this.base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(HTTP_TIMEOUT_MS) });
     this.jar.take(res);
     const text = await res.text();
     let json = null; try { json = JSON.parse(text); } catch { /* 본문이 JSON 이 아님 */ }
@@ -135,17 +310,36 @@ class Agent {
       this.ws = ws;
       ws.binaryType = 'arraybuffer';
       ws.onopen = () => {
+        this.online = true;
         const w = this.wander;
-        ws.send(JSON.stringify({ t: 'hello', name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z }));
+        ws.send(JSON.stringify({ t: 'hello', name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z, rental: (w.driving && !this.ownVehicleId) || undefined }));
         if (this.away) ws.send(JSON.stringify({ t: 'away', on: true }));
-        let last = '', lastAt = 0, prevDest = null, sentPhase = 'off', phaseAt = 0;
+        let last = '', lastAt = 0, prevDest = null, sentPhase = 'off', phaseAt = 0, sentRental = !!w.driving;
         timer = setInterval(() => {
           if (ws.readyState !== WebSocket.OPEN) return;
           const now = Date.now();
+          // 교대 퇴근: 하던 일(낚시 · 장보기)을 끝내면 나간다
+          if (this.onDuty === false && !this.life.busy) {
+            ws.send(JSON.stringify({ t: 'bye' })); ws.close(); return;
+          }
+          if (this.routine.shouldGoHome({ busy: this.life.busy, walking: !!this.wander.path }, now)) {
+            const until = this.routine.goHome(now);
+            const mins = Math.round((until - now) / MIN);
+            log(this.who, this.routine.why === 'commute' ? `퇴근 (${mins}분 뒤 출근)` : `집으로 감 (${mins}분 뒤 섬에 돌아옴)`);
+            ws.send(JSON.stringify({ t: 'bye' })); ws.close(); return;
+          }
           if (!this.life.busy) this.awayTick(ws, now); // 낚시 · 장보기 중에는 자리 비움 안 함
           const pose = this.away ? w.step(0) : w.step(TICK_MS / 1000);
-          if (w.destination && w.destination !== prevDest) log(this.who, `걷기 → ${w.destination}`);
+          if (w.destination && w.destination !== prevDest) log(this.who, `${w.driving ? '운전' : '걷기'} → ${w.destination}`);
           prevDest = w.destination;
+          // 지하철로 옮겨 갔으면 먼저 알린다 (브라우저와 같음: 서버 이동 판정이 한 번 재지 않음)
+          if (w.pendingWarp) { ws.send(JSON.stringify({ t: 'warp', why: w.pendingWarp })); w.pendingWarp = null; }
+          // 연습차 타기 · 내리기 (보는 쪽은 노란 경차로 그림)
+          if (!!w.driving !== sentRental) {
+            sentRental = !!w.driving;
+            if (this.ownVehicleId) { if (sentRental) this.vehicleUsed(); log(this.who, sentRental ? '내 차 탐' : '내 차에서 내림'); } // 15단계: 산 차가 있으면 연습차 대신
+            else { ws.send(JSON.stringify({ t: 'rental', on: sentRental })); log(this.who, sentRental ? '연습차 탐' : '연습차에서 내림'); }
+          }
           // 낚시 단계: 바뀌면 바로, 낚시 중이면 2초마다 다시 (브라우저 engine.js 와 같음)
           const phase = this.life.phase;
           if (phase !== sentPhase || (phase !== 'off' && now - phaseAt >= KEEPALIVE_MS)) {
@@ -153,6 +347,8 @@ class Agent {
           }
           this.social.tick({ ...pose, pl: w.place }, { busy: this.life.busy, away: this.away });
           this.chat.tick({ busy: this.life.busy, away: this.away, place: w.place });
+          this.meetups?.tick(this.who).catch((error) => log(this.who, `같이놀기 오류: ${error.message}`));
+          this.rides?.tick(this.who);
           const msg = JSON.stringify({ t: 'move', ...pose, pl: w.place });
           // 브라우저 net.js 와 같음: 바뀌면 바로, 그대로면 2초마다 한 번
           if (msg === last && now - lastAt < KEEPALIVE_MS) return;
@@ -164,16 +360,38 @@ class Agent {
         let m; try { m = JSON.parse(e.data); } catch { return; }
         this.social.onMessage(m, { x: this.wander.x, z: this.wander.z });
         this.chat.onMessage(m);
+        if (m.t === 'ride.req' && m.kind === 'ride' && this.agentNames.has(m.name)) {
+          ws.send(JSON.stringify({ t: 'ride.answer', req: m.req, ok: true }));
+        } else if (m.t === 'ride') {
+          const me = this.chat.me;
+          const nowRiding = Array.isArray(m.riders) && m.riders.includes(me);
+          if (nowRiding) {
+            this.riding = true;
+            this.rideDriver = m.driver;
+            if (this.life.state === 'free') this.life.state = 'ride';
+          } else if (this.riding) {
+            const driver = this.social.others.get(this.rideDriver);
+            if (driver) {
+              this.wander.x = driver.x; this.wander.z = driver.z;
+              this.wander.path = null; this.wander.rest = this.wander.rand(2, 5);
+            }
+            this.riding = false; this.rideDriver = null;
+            if (this.life.state === 'ride') this.life.state = 'free';
+          }
+        }
         if (m.t === 'welcome') {
           log(this.who, `섬 입장 (${this.wander.x.toFixed(0)}, ${this.wander.z.toFixed(0)})`);
-          if (!this.lifeStarted) { this.lifeStarted = true; this.life.start(); }
+          if (this.ownVehicleId && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'vehicle', id: this.ownVehicleId })); // 섬에 내 차를 꺼내 둔다
+          if (!this.lifeStarted) { this.lifeStarted = true; this.restore().finally(() => this.life.start()); }
           if (!this.goalsStarted) { this.goalsStarted = true; this.goals.start(); }
+          if (!this.questingStarted) { this.questingStarted = true; this.questing.start(); }
+          if (!this.storyStarted) { this.storyStarted = true; this.story.start(); }
         }
         else if (m.t === 'reconnect') { waitHint = Number(m.in) || 1000; ws.close(); }
         else if (m.t === 'full') log(this.who, '섬이 꽉 참');
       };
       ws.onerror = () => { };
-      ws.onclose = (e) => { clearInterval(timer); this.ws = null; log(this.who, `연결 끊김 (${e.code})`); resolve(waitHint); };
+      ws.onclose = (e) => { clearInterval(timer); this.online = false; this.ws = null; log(this.who, `연결 끊김 (${e.code})`); resolve(waitHint); };
     });
   }
 
@@ -198,6 +416,11 @@ class Agent {
     while (!this.stopped) {
       try {
         if (this.csrf) {
+          for (const nickname of this.agentNames) {
+            if (nickname === this.who || this.agentFriendRequests.has(nickname)) continue;
+            const request = await this.http('POST', '/api/v1/me/friends/requests', { nickname });
+            if (request.ok || [404, 409].includes(request.status)) this.agentFriendRequests.add(nickname);
+          }
           const r = await this.http('GET', '/api/v1/me/friends');
           const now = Date.now();
           for (const f of r.json?.incoming ?? []) {
@@ -220,15 +443,195 @@ class Agent {
     }
   }
 
+  async messagesLoop() {
+    await sleep(rand(8, 20) * 1000 / SPEEDUP);
+    while (!this.stopped) {
+      try {
+        if (this.csrf) {
+          const r = await this.http('GET', '/api/v1/me/friends');
+          for (const friend of r.json?.friends ?? []) {
+            if (!(Number(friend.unread) > 0) || !friend.playerId) continue;
+            const thread = await this.http('GET', `/api/v1/me/messages/${friend.playerId}`);
+            const incoming = [...(thread.json?.items ?? [])].reverse().find((m) => !m.mine);
+            if (!incoming || this.dmSeen.get(friend.playerId) === incoming.id) continue;
+            this.dmSeen.set(friend.playerId, incoming.id);
+            const isAgent = this.social.agents.has(friend.nickname);
+            await sleep((isAgent ? rand(1, 4) : rand(3, 15)) * 1000 / SPEEDUP);
+            // 13단계: 쪽지도 대사 후보 DB 에서 (같은 쪽지는 messageId 로 한 번만). 후보가 없으면 답하지 않는다
+            const answer = await this.chat.answerFor(incoming.text, friend.nickname, `dm:${incoming.id}`);
+            if (!answer) continue;
+            await this.http('POST', `/api/v1/me/messages/${friend.playerId}`, { text: answer });
+            log(this.who, `메시지 답장: ${friend.nickname}`);
+          }
+        }
+      } catch (err) { log(this.who, `메시지 확인 오류: ${err.message}`); }
+      await sleep(rand(20, 40) * 1000 / SPEEDUP);
+    }
+  }
+
+  async controlLoop() {
+    while (!this.stopped) {
+      try {
+        if (this.csrf) {
+          const r = await this.http('GET', '/api/v1/agent/control');
+          if (r.ok) {
+            // 같은 지시가 두 번 전달돼도(응답 재전송 · 재시도) 한 번만 따른다: 서버의 updatedAt 이 같으면 이미 한 것
+            const fresh = dedupeControl(r.json, this.lastControlAt);
+            this.lastControlAt = fresh.lastAt;
+            const stats = r.json?.stats;
+            if (stats && Object.keys(stats).length) this.card.stats = { ...this.card.stats, ...stats };
+            this.applySettings(r.json?.settings);
+            await this.checkDuty();
+            const action = fresh.activity;
+            if (action?.startsWith('place:')) this.life.forcePlace(action.slice('place:'.length), r.json?.updatedAt ?? null);
+            else if (['fishing', 'explore', 'farming', 'minigame'].includes(action)) this.life.force(action);
+            else if (action === 'chat') this.chat.say();
+            else if (action === 'home' && this.ws?.readyState === WebSocket.OPEN && !this.life.busy) {
+              this.routine.goHome(); this.ws.send(JSON.stringify({ t: 'bye' })); this.ws.close();
+            }
+          }
+        }
+      } catch (err) { log(this.who, `관리자 지시 확인 오류: ${err.message}`); }
+      await sleep(15_000 / SPEEDUP);
+    }
+  }
+
+  /** 2026-11-07 교대 출근: 서버가 정한 출근 · 퇴근 (목표 동시 인원 · 교대 길이). 응답이 없으면 지금 상태 유지 */
+  async checkDuty() {
+    const r = await this.http('GET', '/api/v1/agent/duty').catch(() => null);
+    if (!r?.ok || typeof r.json?.onDuty !== 'boolean') return;
+    const was = this.onDuty !== false;
+    this.onDuty = r.json.onDuty;
+    this.dutyUntil = r.json.until ? Date.parse(r.json.until) : null;
+    if (was && !this.onDuty) log(this.who, `교대 퇴근 (${r.json.reason ?? ''})`);
+    if (!was && this.onDuty) log(this.who, `교대 출근 (${r.json.reason ?? ''})`);
+  }
+
+  /** 관리자 설정 (DB · 15초마다): 출퇴근 모드 · 켜기/끄기. 바뀐 것만 로그 */
+  applySettings(s) {
+    if (!s || typeof s !== 'object') return;
+    const key = JSON.stringify(s);
+    if (key === this.settingsKey) return;
+    this.settingsKey = key;
+    // 11단계 관리자 "당분간 우선" { activity, until } · 해제(null)
+    if ('priority' in s) {
+      this.life.prefer = s.priority && s.priority.activity ? s.priority : null;
+      log(this.who, this.life.prefer ? `설정: ${this.life.prefer.activity} 당분간 우선 (${this.life.prefer.until}까지)` : '설정: 우선 지시 해제');
+    }
+    if (s.commute && this.routine.setCommute(s.commute)) {
+      log(this.who, `설정: 출퇴근 ${s.commute.mode === 'fixed' ? `매시 ${s.commute.minute}분, ${s.commute.backMinutes ?? 1}분 뒤 복귀` : s.commute.mode === 'off' ? '안 감' : '랜덤'}`);
+    }
+    const enabled = s.enabled !== false;
+    if (!enabled && !this.paused) {
+      this.paused = true;
+      log(this.who, '설정: 관리자가 멈춤 (섬에서 나감)');
+      if (this.ws?.readyState === WebSocket.OPEN) { this.ws.send(JSON.stringify({ t: 'bye' })); this.ws.close(); }
+    } else if (enabled && this.paused) {
+      this.paused = false;
+      log(this.who, '설정: 관리자가 다시 켬');
+    }
+  }
+
+  /** 15단계: 섬에서 탈 내 차 · 코디 세트 (10분에 한 번) */
+  async lifestyle() {
+    if (Date.now() - (this.lifestyleAt ?? 0) < 10 * 60_000) return;
+    this.lifestyleAt = Date.now();
+    const r = await this.http('GET', '/api/v1/agent/lifestyle').catch(() => null);
+    const id = r?.ok ? r.json?.activeVehicleId ?? null : this.ownVehicleId;
+    if (id && id !== this.ownVehicleId && this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'vehicle', id }));
+    this.ownVehicleId = id;
+    if (this.goals.outfits === null) await this.goals.loadOutfits().catch(() => null);
+  }
+
+  /** 산 차를 실제로 탔다 (하루 한 번 서버에 기록 — 관리자 "산 차를 안 씀" 경고의 근거) */
+  vehicleUsed() {
+    const day = new Date().toDateString();
+    if (this.vehicleUsedDay === day) return;
+    this.vehicleUsedDay = day;
+    this.http('POST', '/api/v1/agent/lifestyle/vehicle-used').catch(() => null);
+  }
+
+  /** 평가기 하트비트: 1분마다 상태 · 진행 · 믿는 값(지갑 · 물고기). 멈춤이면 로그를 남긴다 */
+  async heartbeatLoop() {
+    await sleep(rand(10, 30) * 1000 / SPEEDUP);
+    while (!this.stopped) {
+      try {
+        if (this.csrf && this.online) {
+          const body = heartbeatOf({ tracker: this.tracker, life: this.life, wander: this.wander, away: this.away,
+            online: this.online, forced: this.tracker.current?.source === 'admin', coins: this.farm.coins, waiting: this.life.waiting });
+          if (this.stall.observe({ state: body.state, progress: body.progress, x: body.x ?? 0, z: body.z ?? 0, waiting: body.waiting })) {
+            log(this.who, `멈춤 감지: ${body.state} (${body.activity}) 진행 없음 → 멈춤 풀기`);
+            this.life.recoverStall(`${body.state}:${body.activity}`);
+            this.stall.reset();
+          }
+          await this.http('POST', '/api/v1/agent/heartbeat', body);
+          await this.tracker.flush(); // 서버가 잠깐 죽었던 동안 쌓인 행동 기록을 같은 키로 다시
+          await this.events.flush();
+          await this.memory.flush();
+          await this.relations.flush();
+          await this.relations.refresh();
+          await this.population.refresh();
+          await this.lifestyle();
+          await this.goals.dress(this.tracker.current?.activity ?? 'idle', this.wander.place).catch(() => null); // 활동에 맞는 코디로
+          await this.learner.flush();
+          await this.learner.refresh();
+          await this.budget.refresh();
+          this.beats++;
+          if (this.beats % 2 === 0) await this.checkpoint.save(this.life.snapshot());
+          if (this.beats % 5 === 1) {
+            const fixed = await this.world.refresh({ life: this.life, farm: this.farm });
+            if (fixed.length) log(this.who, `원장으로 기억 고침: ${fixed.join(' · ')}`);
+          }
+        }
+      } catch (err) { log(this.who, `상태 보고 오류: ${err.message}`); }
+      await sleep(HEARTBEAT_MS / SPEEDUP);
+    }
+  }
+
+  /** 재시작 뒤 한 번: 서버에 남긴 마지막 확정 상태를 되살린다 (없거나 오래됐으면 처음부터) */
+  async restore() {
+    try {
+      const saved = await this.checkpoint.load();
+      const what = this.life.restore(saved);
+      if (what) log(this.who, `재시작 복원: ${what}`);
+    } catch (err) { log(this.who, `복원 실패 (처음부터): ${err.message}`); }
+    // 14단계: 수락해 둔 약속을 다시 줄에 넣는다. 다시 못 가면 말없이 안 오지 않게 LEFT 로 알린다
+    try {
+      for (const p of (await this.plans.mine()) ?? []) {
+        const me = (p.members ?? []).find((m) => m.nickname === this.card.nickname);
+        if (!me || me.response !== 'ACCEPTED' || !['ACCEPTED', 'MEETING', 'ACTIVE'].includes(p.status)) continue;
+        const plan = { spot: p.place, gameId: p.game ?? null, names: (p.members ?? []).filter((m) => m.response === 'ACCEPTED').map((m) => m.nickname), planId: p.id };
+        if (this.life.forceTogether(plan)) log(this.who, `재시작 복원: 약속 ${p.place}`);
+        else await this.plans.respond(p.id, 'LEFT');
+      }
+    } catch (err) { log(this.who, `약속 복원 실패: ${err.message}`); }
+  }
+
   async run() {
     this.friendsLoop();
+    this.messagesLoop();
+    this.controlLoop();
+    this.heartbeatLoop();
     let backoff = 2000;
     while (!this.stopped) {
       try {
+        if (this.paused) { await sleep(5000); continue; } // 관리자가 끈 동안은 섬에 안 들어감 (지시 확인은 계속)
+        if (this.onDuty === false) { // 교대 쉼: 출근 차례가 올 때까지 (지시 · 교대 확인은 계속, 로그인이 풀리면 다시)
+          if (Date.now() - (this.sessionCheckedAt ?? 0) > 5 * 60_000) {
+            this.sessionCheckedAt = Date.now();
+            if (!(await this.loggedIn())) await this.login();
+          }
+          await sleep(15_000); continue;
+        }
         if (!(await this.loggedIn())) await this.login();
         const started = Date.now();
         const hint = await this.stay();
         if (this.stopped) break;
+        if (this.routine.atHome()) {
+          await sleep(Math.max(0, this.routine.homeUntil - Date.now()));
+          log(this.who, this.routine.why === 'commute' ? '출근' : '집에서 쉬고 섬에 다시 놀러 옴');
+          continue;
+        }
         if (Date.now() - started > STABLE_MS) backoff = 2000;
         const wait = hint ?? backoff;
         if (hint == null) backoff = Math.min(backoff * 2, 60_000);
@@ -259,12 +662,41 @@ async function main() {
   console.log(`에이전트 ${cards.length}명 → ${base}`);
   const grid = WalkGrid.load(join(HERE, 'data', 'walkgrid.json'));
   const config = existsSync(join(HERE, 'config.json')) ? JSON.parse(readFileSync(join(HERE, 'config.json'), 'utf8')) : {};
-  const names = cards.map((c) => c.nickname);
-  const agents = cards.map((c) => new Agent(c, base, password, grid, config, names));
+  const news = new NewsBoard();
+  const dialogues = new Dialogues({ log: (message) => log('대화', message), news });
+  const meetups = new Meetups({ log: (message) => log('같이놀기', message), clubs: clubsOf(cards) });
+  const rides = new Rides({ log: (message) => log('동승', message) });
+  const agents = [];
+  const byLogin = new Map();
+  const startCard = (card, delay = 0) => {
+    if (byLogin.has(card.loginId) || (only.length && !only.includes(card.loginId))) return;
+    const names = [...byLogin.values()].map((a) => a.card.nickname).concat(card.nickname);
+    for (const a of agents) { a.agentNames.add(card.nickname); a.social.agents.add(card.nickname); a.chat.agentNames.add(card.nickname); }
+    const agent = new Agent(card, base, password, grid, config, names, dialogues, meetups, rides, news);
+    agents.push(agent); byLogin.set(card.loginId, agent);
+    supervise(agent, delay, { log });
+  };
+  cards.slice(0, MAX_AGENTS).forEach((card, i) => startCard(card, i * 3000));
+  if (cards.length > MAX_AGENTS) console.log(`AGENT_MAX ${MAX_AGENTS}: 나머지 ${cards.length - MAX_AGENTS}명은 다른 실행기에서`);
   const quit = () => { for (const a of agents) a.stop(); setTimeout(() => process.exit(0), 500); };
   process.on('SIGINT', quit); process.on('SIGTERM', quit);
-  // 한꺼번에 몰리지 않게 몇 초씩 띄워서 들어간다
-  await Promise.all(agents.map((a, i) => sleep(i * 3000).then(() => a.run())));
+  // 어느 에이전트의 놓친 Promise 실패도 실행기 전체를 끄지 않는다
+  process.on('unhandledRejection', (reason) => log('실행기', `처리 안 된 실패: ${reason?.message ?? reason}`));
+  // 로그인한 기존 에이전트가 서버 카드를 읽는다. 새 카드는 재시작 없이 15초 안에 실행한다.
+  const syncCards = async () => {
+    const source = agents.find((a) => a.csrf);
+    if (!source) return;
+    const r = await source.http('GET', '/api/v1/agent/cards');
+    if (!r.ok || !Array.isArray(r.json?.cards)) return;
+    let fresh = 0;
+    for (const card of validateCards(r.json.cards)) {
+      if (byLogin.size >= MAX_AGENTS) break;
+      // 한꺼번에 여러 명이 생기면(자동 채우기) 가입 · 입장을 5초씩 어긋나게
+      if (!byLogin.has(card.loginId)) { log(card.nickname, '서버 카드 발견 · 실행 시작'); startCard(card, fresh++ * 5000); }
+    }
+  };
+  setInterval(() => syncCards().catch((e) => log('실행기', `카드 갱신 오류: ${e.message}`)), 15_000);
+  await new Promise(() => {});
 }
 
 main().catch((err) => { console.error(err.message); process.exit(1); });

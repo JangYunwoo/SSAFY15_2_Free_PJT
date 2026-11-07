@@ -153,8 +153,13 @@ test('language selector opens a labelled picker and restores game focus after ch
   assert.match(selector, /setLanguage\(item\.code\);\s*setOpen\(false\);\s*const focusTarget = inGame \? canvasRef\.current : trigger\.current;/);
   assert.match(selector, /focusTarget\?\.focus\(\{ preventScroll: true \}\)/);
   const app = await readFile(new URL('../src/App.jsx', import.meta.url), 'utf8');
-  assert.match(app, /const firstTutorialActive = useUi\(\(s\) => s\.mode === 'world' && !!s\.firstTutorial\)/);
-  assert.match(app, /\{!firstTutorialActive && mode !== 'world' && mode !== 'interior' && <LanguageSelector mode=\{mode\} canvasRef=\{canvasRef\} \/>\}/, 'outside the island the selector floats');
+  // 언어 단추는 시작 화면(TitleScreen) · 섬 ☰ 메뉴(WorldHud)에만 — App 이 로딩 · 주민 만들기 · 미니게임 화면에 따로 띄우지 않음
+  assert.doesNotMatch(app, /LanguageSelector/, 'no floating selector on loading, character making or minigames');
+  const title = await readFile(new URL('../src/components/TitleScreen.jsx', import.meta.url), 'utf8');
+  assert.match(title, /<span className="pill who"><button type="button" className="link-btn" onClick=\{onLogout\}>\{t\('logout'\)\}<\/button><\/span>\s*<LanguageSelector mode="title" inline \/>/, 'signed in, the title chip shows only logout with the flag right beside it');
+  assert.doesNotMatch(title, /t\('honorific'\)/, 'the title chip no longer shows the avatar and nickname');
+  assert.match(title, /\{!\(view === 'menu' && account\) && <LanguageSelector mode="title" \/>\}/, 'other title views keep the floating flag');
+  assert.match(selector, /inHud \? 'in-hud' : inline \? 'inline' : inGame/);
   const hud = await readFile(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
   assert.match(hud, /<LanguageSelector mode=\{inside \? 'interior' : 'world'\} canvasRef=\{canvasRef\} inHud \/>/, 'on the island it sits in the ☰ menu');
   const order = ['id="bell"', '<HudMenu menuRef', 'className="hud-menu-items"', '<MusicToggle engine={engine} />', 'canvasRef={canvasRef} inHud', '</nav>', '</HudMenu>'].map((needle) => hud.indexOf(needle));

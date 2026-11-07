@@ -14,12 +14,12 @@ import { englishContent, localizeItemName } from '../i18n/content.js';
 //  회원 옷 = 꾸미기 아이템(상의 · 하의 · 한벌옷 · 니트 · 아우터 · 모자 · 목/얼굴/등 소품, 겹쳐 입기) · 손님 옷 = 기본 상점 옷(상의 · 하의 · 모자 · 소품)
 
 const TABS = [['face', 'wardrobeTabFace'], ['skin', 'wardrobeTabSkin'], ['hair', 'wardrobeTabHair'], ['clothes', 'wardrobeTabClothes']];
-const CLOTHES = [['outfit', 'wardrobeSubOutfit'], ['all', 'wardrobeSubAll'], ['top', 'wardrobeSubTop'], ['bottom', 'wardrobeSubBottom'], ['onepiece', 'wardrobeSubOnepiece'], ['knit', 'wardrobeSubKnit'], ['outer', 'wardrobeSubOuter'], ['legwear', 'wardrobeSubLegwear'], ['shoe', 'wardrobeSubShoe'], ['etc', 'wardrobeSubEtc']];
+const CLOTHES = [['outfit', 'wardrobeSubOutfit'], ['all', 'wardrobeSubAll'], ['top', 'wardrobeSubTop'], ['bottom', 'wardrobeSubBottom'], ['onepiece', 'wardrobeSubOnepiece'], ['swim', 'wardrobeSubSwim'], ['knit', 'wardrobeSubKnit'], ['outer', 'wardrobeSubOuter'], ['legwear', 'wardrobeSubLegwear'], ['shoe', 'wardrobeSubShoe'], ['etc', 'wardrobeSubEtc']];
 // 부위 이름 번역 키 (CustomizationShop 과 같은 shopSlot*) · 아이템 · 얼굴 · 머리 모양 이름
 const slotKey = (slot) => `shopSlot${slot[0].toUpperCase()}${slot.slice(1)}`;
 const itemName = (it, language) => localizeItemName(it.name, it.id, language);
 const optionName = (o, language) => englishContent(o.name, { language, code: o.id, fallback: 'Style' });
-const CLOTH_CATS = ['top', 'bottom', 'onepiece', 'knit', 'outer', 'legwear', 'shoe'];
+const CLOTH_CATS = ['top', 'bottom', 'onepiece', 'swim', 'knit', 'outer', 'legwear', 'shoe'];
 // 꾸미기 부위 → 옷장 칸 (스타킹 · 양말 = 스타킹·양말 · 신발 = 신발 · 모자 · 소품 · 가방 = 소품)
 const catOf = (slot) => ({ stocking: 'legwear', socks: 'legwear', shoes: 'shoe' }[slot] || (CLOTH_CATS.includes(slot) ? slot : 'etc'));
 const MEMBER_WEAR = WEAR_SLOTS.map(([slot]) => slot);
@@ -32,7 +32,7 @@ function myClothes(player) {
   if (player.member) {
     return Object.values(CUSTOM_ITEMS)
       .filter((it) => MEMBER_WEAR.includes(it.slot) && inv[it.id] > 0)
-      .map((it) => ({ ...it, cat: catOf(it.slot), custom: true }));
+      .map((it) => ({ ...it, cat: it.category === 'swim' ? 'swim' : catOf(it.slot), custom: true })); // 수영복은 한벌옷 부위지만 수영복 칸
   }
   return Object.values(ITEMS)
     .filter((it) => ['top', 'bottom', 'hat', 'acc'].includes(it.kind) && !['tee', 'pants', 'none'].includes(it.id) && (isFree(it.id) || inv[it.id] > 0))

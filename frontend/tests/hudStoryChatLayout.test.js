@@ -8,7 +8,7 @@ const css = readFileSync(new URL('../src/styles/style.css', import.meta.url), 'u
 test('chat stays outside the story sidebar · clock heads the top-left column', () => {
   const columnStart = hud.indexOf('<div className="hud-tl">');
   const columnEnd = hud.indexOf('<div className={`hud-map-column', columnStart);
-  const bang = hud.indexOf('&& questBang}', columnStart); // 새 퀘스트 1차: 옛 메인 미션 카드 대신 오른쪽(지도 열) ❗ (버그 신고 단추를 따라 지도 열 안 · 밖)
+  const bang = hud.indexOf('{questBang}', columnStart); // 새 퀘스트 1차: 옛 메인 미션 카드 대신 오른쪽 ❗ (검토 줄을 숨긴 뒤 늘 버그 신고 단추 아래 고정 자리)
   const chat = hud.indexOf('<ChatBox', columnStart);
   const clock = hud.indexOf('<div id="clock" className={`hud-where', columnStart); // 주민 목록 시트가 열리면 residents-open 이 붙음
   const menu = hud.indexOf('<HudMenu ', columnStart);

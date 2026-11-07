@@ -4,10 +4,29 @@
 
 화면 없는 브라우저다. `cards/` 의 카드(에이전트 설정표)마다 보통 유저처럼 로그인해서 섬에 들어간다.
 지금 하는 일 (끊기면 다시 붙는다):
-- **걷기** (`walk.mjs`): 유저 자동 걷기와 같은 빠르기로 명소 앞 · 물가 · 시장을 오간다. 가끔 자리 비움 💤
+- **걷기** (`walk.mjs`): 유저처럼 늘 Shift 달리기로 명소 앞 · 물가 · 시장을 오간다 (코앞 3m 만 걷기). 가끔 자리 비움 💤
+- **농사** (`farm.mjs`): 잠원 선착장에서 수상택시로 농장섬에 가서 텃밭 분양(500냥) → 씨 심기 → 물 → 다 자라면 수확 → 농장 가게에 팔기. 작물은 모험심 · 지갑에 따라 상추 · 토마토 · 딸기
+- **미니게임** (`minigame.mjs`): 코인노래방 · 인형뽑기 · K-팝 포즈 · 무한의 계단 · 지휘자 · 로봇 공장 · 퍼레이드 · 자물쇠 중 가까운 곳에 가서 한 판. 점수는 서버 상한의 일부(성향 minigame)로 내고 냥은 서버가 정한다 (하루 한도에 걸리면 6시간 쉼)
+- **차 · 지하철** (`transport.mjs`): 멀면 면허 연습차(노란 경차)를 타고, 아주 멀고 역이 양쪽에 가까우면 2호선을 탄다 (역 자리 `data/tramstops.json`, 다시 굽기 `node agents/tools/bake-tramstops.mjs`)
 - **친구**: 운영자(`config.json` operators)는 바로, 다른 사람은 성격만큼 뜸 들여 수락
 - **돈 벌기** (`life.mjs`): 한강 물가에서 낚시 → 모이면 노량진 수산시장에 들어가 팔기. 할 일과 이유를 로그에 남김
-- **감정표현** (`social.mjs`): 가까이 온 사람에게 인사, 손 흔들면 받아 주기, 낚음 · 팔기에 반응
+- **감정표현 · 약속** (`social.mjs` · `plans.mjs` · `together.mjs`): 스스로 하는 표현은 45~75분에 한 번 의미 있는 일에만, 반응은 가까이서 본 것에만 (반응의 반응 없음 · 최근 5개 반복 금지 · 실패 뒤 춤 금지). 같이 놀기는 서버 약속으로 남기고 거절 · 겹침 · 안 옴을 처리, 낚시 자리는 서버에 예약해 겹쳐 서지 않는다 ([docs/designs/agent-social-plans.md](../docs/designs/agent-social-plans.md))
+- **정체성 · 언어** (`chat.mjs` `languageOf`): 카드의 언어권 · 쓸 수 있는 언어 · 한국어 수준으로 답할 언어를 서버가 고른다. 못 쓰는 언어는 기본 언어로 짧게 되묻고, 외국어권은 먼저 거는 말 · 모집도 자기 언어로 ([docs/designs/agent-identity.md](../docs/designs/agent-identity.md))
+- **대사 후보** (`chat.mjs`): 받은 말에 대한 답은 서버 대사 후보 DB 에서 고른다 (의도 분류 · 같은 문장/의미군 반복 금지 · 상위 5개 중 무작위 · messageId 로 한 번만). 후보가 없으면 AI 후속 답이나 무응답, 고정 문장은 없다 ([docs/designs/agent-utterances.md](../docs/designs/agent-utterances.md))
+- **보이게 하기 · 참여** (`casino.mjs` 외): 옷을 사면 섬에 바로 새 외모, 미니게임은 브라우저처럼 게임 안(`mini:`), 농사는 밭 앞에 앉아서. 오늘 · 7일 동안 안 한 콘텐츠를 더 고르고, 카지노는 성향대로 체험만 · 가끔 · 적극적 ([docs/designs/agent-admin-console.md](../docs/designs/agent-admin-console.md))
+- **대규모 실행** (`supervisor.mjs`): 에이전트마다 따로 돌리고 계속 죽는 에이전트만 쉬게 한다. 판단에 중요도(high · normal · low)를 붙여 가벼운 판단은 규칙으로, 서버 AI 관문이 우선순위 · 캐시 · 동시 실행 상한을 지킨다 ([docs/designs/agent-scale.md](../docs/designs/agent-scale.md))
+- **경험 학습** (`learning.mjs`): 활동별 성공률 · 시간 · 벌이, 미니게임별 벌이, 상대 선호만 범위 안에서 천천히 배운다. 한도 · 경제 규칙 · 권한 · 프롬프트는 배우지 않는다 ([docs/designs/agent-learning.md](../docs/designs/agent-learning.md))
+- **사회 · 경제** (`society.mjs`): 친구 · 단골 · 라이벌 · 팀 관계, 에이전트끼리 대화는 양쪽 기억 · 소식은 '상대 말'과 '소문'으로 구분, 같은 취미끼리 매일 같은 시간 모임, 하루 · 주간 수입과 지출 한도 ([docs/designs/agent-society.md](../docs/designs/agent-society.md))
+- **메인스토리** (`story-orchestrator.mjs`): 서버가 원장 증거로 판정한 다음 목표(장소 방문 · 주민 대화 · 부탁 · 면허 · 첫 집 · 사업 …)를 실제 행동으로 진행. 못 하는 단계는 막힘으로 보이고 다음 목표를 계속한다 ([docs/designs/agent-story.md](../docs/designs/agent-story.md))
+- **사람 패턴 · 생활 목표** (`population.mjs` · `lifestyle.mjs`): 20명 이상 익명 사람 집계를 보조 신호(0.75~1.3배)로, 개인 프로필(접속 시간 · 선호 · 반복 허용)로 행동을 고른다. 집은 프로필 가격대에서 취향대로 계약금 · 상환 가능성을 보고, 차는 최종 목표와 중간 차, 옷은 코디 세트로 갈아입는다 ([docs/designs/agent-population.md](../docs/designs/agent-population.md))
+- **관심 변화** (`interest.mjs`): 잘 되면 빠지고, 같은 걸 연달아 하면 질린다
+- **목표 관리자** (`planner.mjs`): 꿈 · 성향 → 장기(집 · 차 · 스토리) → 중기(돈 모으기 · 사기) → 단기(오늘 벌기) 목표 나무. 완료는 서버가 원장으로 판정하고, 실패하면 그 가지만 다른 길로 바꾼다 ([docs/designs/agent-goals.md](../docs/designs/agent-goals.md))
+- **기억** (`memory.mjs`): 큰 구매 · 최고 기록 · 같이 놀기 · 퀘스트 보상 · 나를 부른 말을 종류 · 출처(직접 · 상대 말 · 소문 · AI 요약)별로 남기고, 채팅 답장 때 서버가 관련 기억을 골라 쓴다. 민감한 말은 저장하지 않는다 ([docs/designs/agent-memory.md](../docs/designs/agent-memory.md))
+- **스케줄러** (`scheduler.mjs`): 멈춤 풀기 → 관리자 지시 → 약속 → 퀘스트 → 일상 → 산책 순으로 할 일을 고르고, 급한 일이 오면 낚시 · 산책을 잠깐 멈췄다가 이어서 한다. 실패는 백오프 뒤 다시, 여러 번 실패하면 다른 일로 바꾼다 ([docs/designs/agent-scheduler.md](../docs/designs/agent-scheduler.md))
+- **기술 계약** (`skills/`): 낚시 · 미니게임 · 퀘스트를 같은 Skill 모양(canStart · start · observe · isComplete · cancel · recover)으로 실행한다 ([docs/designs/agent-skills.md](../docs/designs/agent-skills.md))
+- **세계 상태** (`world.mjs`): 생활 사건 · 행동 결과를 이벤트(멱등 eventId)로 남기고, 5분마다 원장 사실로 물고기 · 지갑 기억을 고치고, 2분마다 마지막 상태를 저장해 재시작 때 되살린다 ([docs/designs/agent-world-state.md](../docs/designs/agent-world-state.md))
+- **교대 출근** (`runner.mjs` `checkDuty`): 15초마다 `GET /api/v1/agent/duty` 로 출근 차례인지 묻는다. 관리자 화면 맨 위에서 모두 출근 · 모두 퇴근 · 교대 자동(동시 접속 목표 기본 30명 · 교대 길이 기본 3시간)을 고른다. 교대 자동은 접속 시간대가 맞는 에이전트가 더 자주 나오고 출근 시각이 사람마다 어긋난다 (`AgentRoster`)
+- **평가기** (`telemetry.mjs`): 행동마다 고름 → 시작 → 끝/실패를 멱등 키로 서버에 남기고, 1분마다 상태를 보낸다. 같은 이유로 3번 연달아 실패한 활동은 30분 쉰다 (지표 정의 [docs/designs/agent-evaluation.md](../docs/designs/agent-evaluation.md))
 걷기 지도는 `data/walkgrid.json` (지도가 바뀌면 `node agents/tools/bake-walkgrid.mjs` 로 다시 굽기).
 
 ## 실행
@@ -32,7 +51,7 @@ AGENT_ONLY=daesan01 node agents/runner.mjs   # 한 명만 (loginId)
 cd /srv/s15p31b206 && git fetch origin +master:refs/remotes/origin/master && git show origin/master:agents/ops/install-ec2.sh > /tmp/install-agents.sh   && bash /tmp/install-agents.sh
 ```
 
-- Docker 안에서 돈다 (CPU 0.5 · 메모리 256MB). 서버가 다시 켜져도 저절로 켜진다.
+- Docker 안에서 돈다 (CPU 1.5 · 메모리 1GB — 에이전트 50명 기준). 서버가 다시 켜져도 저절로 켜진다.
 - 로그: `sudo docker logs --tail 50 seoulisland-agents`
 - 끄기: `sudo docker rm -f seoulisland-agents`
 
@@ -45,10 +64,11 @@ cd /srv/s15p31b206 && git fetch origin +master:refs/remotes/origin/master && git
 | `gender` | `m` / `f` — 기본 머리 모양이 정해짐 |
 | `look` | 피부 · 머리 · 윗옷 · 바지 색 (처음 한 번 랜덤으로 뽑아 고정) |
 | `spot` | 섬에서 머무는 자리 (x, z) |
+| `commute` | 출퇴근 `{ minute, backMinutes }` — 매시 `minute` 분이 지나면 하던 일을 끝내고 나갔다가 `backMinutes` 분 뒤 다시 들어온다 (없으면 랜덤 집에 가기만) |
 | 나머지 | 성격 · 말투 · 좋아하는 것 · 희망 (다음 단계에서 판단 · 채팅에 씀) |
 
 ## 테스트
 
 ```bash
-node --test agents/test/card.test.mjs agents/test/walk.test.mjs agents/test/life.test.mjs agents/test/social.test.mjs
+node --test agents/test/*.test.mjs
 ```

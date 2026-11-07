@@ -12,6 +12,7 @@ import { addBuildingAsset } from './seoulBuildingModels.js';
 import { shopFront, easel, wateringCan, planterBox, gumball, basket, cart, bunting, SEONGSU, brickCourses, FRONTS } from './shopFront.js';
 import { buildBankPlaza } from './bankPlaza.js';
 import { buildNoryangjinStreet } from './noryangjinStreet.js';
+import { buildNonhyeonYard } from './nonhyeonYard.js';
 
 const W = 4.4, D = 3.4;
 
@@ -214,6 +215,7 @@ export const SHOP_BUILDERS = {
     colC(bx, bz, 0.4);
     // 입구 앞 (부지 앞 끝에서 남쪽 철길 쪽으로 3칸): 섬을 짓는 동안 나무·길가 소품이 문과 간판을 가리지 않게 비움 (장식 충돌체 → 다 지은 뒤엔 사람이 지나감)
     world.addCollider({ type: 'r', x0: l.x - l.hw, x1: l.x + l.hw, z0: l.z + l.hd, z1: l.z + l.hd + 3, decor: true });
+    buildNonhyeonYard(ctx, 'salon'); // 앞마당: 네모난 보도블록 · 양옆 보라 꽃 덤불 · 앞 풀숲 · 돌 징검다리 · 팬지 화분 · 뒤 벚꽃나무 (홈데코와 같은 짜임)
     sign('홍대 미용실', '홍대 미용실 (마포구)', ['홍대 거리의 미용실이에요.\n머리 모양과 색을 바꿀 수 있어요. 동물 주민은 털색도!'], -2.9, D / 2 + 0.9);
   },
   // ── 강남구: 논현동 가구점 (노란 벽 · 파란 금속 지붕 · 아치 간판 · 깃발 줄 · 나무 데크 · 창 안에 소파) ──
@@ -226,13 +228,11 @@ export const SHOP_BUILDERS = {
     });
     // 창 안의 소파
     for (const sx of [-1.45, 1.45]) { M.box(0.75, 0.25, 0.3, '#7fcb98', sx, 0.95, D / 2 - 0.2); M.box(0.75, 0.32, 0.1, '#7fcb98', sx, 1.18, D / 2 - 0.32); for (const s of [-1, 1]) M.box(0.1, 0.32, 0.3, '#6bb886', sx + s * 0.38, 1.02, D / 2 - 0.2); }
-    // 문 앞: 칠판 · 물뿌리개 튤립 · 꽃 상자 · 내놓은 나무 의자
+    // 문 앞: 칠판 · 물뿌리개 튤립 · 꽃 상자 (내놓은 나무 의자는 앞마당 파라솔 테이블 세트로)
     easel(M, add, { x: 1.15, z: D / 2 + 0.5, text: '오늘의\n가구!' });
     wateringCan(M, { x: -1.05, z: D / 2 + 0.6, col: '#4f8f6a' });
     planterBox(M, { x: -2.55, z: D / 2 + 0.55, w: 0.8 }); colC(-2.55, D / 2 + 0.55, 0.3);
-    M.box(0.5, 0.08, 0.5, '#c99468', 2.7, 0.5, D / 2 + 0.6); M.box(0.5, 0.5, 0.08, '#c99468', 2.7, 0.75, D / 2 + 0.38);
-    for (const [dx, dz] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) M.box(0.06, 0.46, 0.06, '#a8743f', 2.7 + dx, 0.23, D / 2 + 0.6 + dz);
-    colC(2.7, D / 2 + 0.6, 0.3);
+    buildNonhyeonYard(ctx, 'furniture'); // 앞마당: 야외 가구 전시 (러그 위 소파 · 파라솔 테이블 세트) · 옆 팔레트 상자 · 화분 나무 · 동백 덤불 · 풀숲
     sign('논현 가구점', '논현 가구점 (강남구)', ['논현동 가구거리의 가구점이에요.\n가구를 사서 내 집(종로)을 꾸며 보세요.'], -2.9, D / 2 + 0.9);
   },
   // ── 강남구: 논현 홈데코 (가구점 서쪽 길 건너 · 민트 벽 · 테라코타 지붕 · 창 안에 벽지 견본 · 문 앞 페인트 통) ──
@@ -247,7 +247,7 @@ export const SHOP_BUILDERS = {
     });
     // 창 안의 벽지 견본 띠 (여러 색 세로 줄)
     ['#fde8ec', '#fff1b8', '#e3f6ec', '#e6f1fb', '#ece3fb'].forEach((c, i) => { for (const sx of [-1.45, 1.45]) M.box(0.14, 0.7, 0.04, c, sx - 0.3 + i * 0.15, 1.35, D / 2 - 0.25); });
-    // 문 앞: 칠판 · 페인트 통 셋 · 둥근 붓 · 바닥재 견본 판
+    // 문 앞: 칠판 · 페인트 통 셋 · 둥근 붓 (바닥재 견본은 앞마당 타일 견본 패치로)
     easel(M, add, { x: 1.15, z: D / 2 + 0.5, text: '오늘의\n벽지!' });
     [['#ff8fa3', -1.3], ['#7fb3d5', -0.95], ['#ffd166', -1.12]].forEach(([c, x], i) => {
       const z = D / 2 + 0.55 + (i === 2 ? 0.28 : 0);
@@ -255,8 +255,7 @@ export const SHOP_BUILDERS = {
     });
     M.box(0.05, 0.42, 0.05, '#c99468', -0.62, 0.38, D / 2 + 0.62, 0.35, 0, 0.25); M.box(0.12, 0.12, 0.08, '#3f7d6e', -0.55, 0.12, D / 2 + 0.62);
     planterBox(M, { x: -2.55, z: D / 2 + 0.55, w: 0.8, col: '#a9d9c6' }); colC(-2.55, D / 2 + 0.55, 0.3);
-    ['#e9c99a', '#cbd3d8', '#a9746e'].forEach((c, i) => M.box(0.6, 0.04 + i * 0.002, 0.3, c, 2.7, 0.1 + i * 0.05, D / 2 + 0.55 + (i - 1) * 0.06, 0, 0.15 * (i - 1), 0));
-    colC(2.7, D / 2 + 0.55, 0.3);
+    buildNonhyeonYard(ctx, 'homedecor'); // 앞마당: 장미 아치 + 징검다리 · 페인트 색 견본판 · 벽지 롤 바구니 · 타일 견본 · 동백 덤불 · 풀숲
     sign('논현 홈데코', '논현 홈데코 (강남구)', ['논현 가구점 옆 집 꾸미기 가게예요.\n내 단독주택 외관 · 집 안 벽지 · 바닥을 바꿀 수 있어요.'], -2.9, D / 2 + 0.9);
   },
   // ── 노원구: 부릉부릉 자동차 매장 (VOVOL 전시장 GLB · 전시 차량 포함) ──

@@ -135,7 +135,7 @@ const DRESSES = new Set(['dress', 'angeldress', ...STORY_STYLES]);
 // 퍼프 소매 원피스 (어깨에서 둥글게 부푼 짧은 소매 · 오므린 소맷단)
 const PUFF_DRESSES = new Set(['angeldress', ...STORY_STYLES]);
 // 몸통이 맨살인 윗옷 (윗옷은 맨살 위에 따로 입힘): 민소매들 + 배가 드러나는 크롭 티 · V넥 베이비돌 (팔은 소매)
-const SKIN_TORSO = new Set([...BARE_TOPS, 'croptee', 'babydoll']);
+const SKIN_TORSO = new Set([...BARE_TOPS, 'croptee', 'babydoll', 'cropdress']);
 // 배꼽 위 크롭 기장 (몸 관절 기준 밑단 높이): 그 아래 배 · 하의 허리 · 벨트가 보임
 const CROP_HEM = { croptee: 2.35, tubetop: 2.4 };
 // 베이비돌 블라우스 · 퍼프 원피스: 가슴 아래 절개선 높이 · 원피스 미니 기장 밑단
@@ -921,6 +921,18 @@ export function garmentPngReady(name) { return loadPng(name); }
 // 지금까지 받기 시작한 그림 PNG · 직접 그린 머리를 다 받을 때까지 (프로필 얼굴을 그림까지 다시 찍을 때)
 export function charTexturesSettled() { return Promise.all([...pngTex.values(), ...drawnHairCache.values()]).then(() => {}); }
 // 얼굴 꾸밈 그림 (투명 배경 PNG): 그림을 받기 전에는 안 보임 · 얼굴 그림 위에 겹침
+// 오려 낸 그림 PNG (크롭 원피스처럼 맨살 위 껍질에서 그린 곳만 남김): 투명한 곳은 비침 (캐릭터 재질은 셰이더를 같이 써서 alphaTest 대신 반투명)
+//  그림을 받기 전에는 안 보임 · side: 치마처럼 안쪽도 보이는 껍질은 양면
+const cutMats = new Map();
+function pngCutMat(name, side = THREE.FrontSide) {
+  const key = `${name}${side}`;
+  if (!cutMats.has(key)) {
+    const m = charMat({ color: '#ffffff', transparent: true, depthWrite: false, side, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    m.visible = false;
+    cutMats.set(key, withPng(name, m, (t) => { m.map = t; m.visible = true; m.needsUpdate = true; }));
+  }
+  return cutMats.get(key);
+}
 function pngDecalMat(name) {
   if (!decalMats.has(name)) {
     const m = charMat({ color: '#ffffff', transparent: true, alphaTest: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
@@ -938,6 +950,8 @@ export function pngFaceAt(x, y, W = PNG_SIZE, H = PNG_SIZE, low = false) {
 export const PNG_SIZE = 1024;
 // 노란 우비: 앞을 닫은 A라인 긴 껍질 · 반지름 배율 (높이 y): 엉덩이 아래로 갈수록 퍼짐 · 그림 PNG 높이 범위 (소매 아래 띠 v < 0.14 = y < -3.03)
 const RAIN_K = (y) => 1.1 + 0.18 * sstep(0.4, -2.3, y), RAIN_PNG_Y = [-4.6, 6.6];
+// 크롭 원피스 (수영복 · 한벌옷): 크롭 상의 껍질 (밑단 hem ~ 목) · 벌룬 미니스커트 (허리 waist 아래) · 그 사이 배는 맨살 · 상의 · 치마 반지름 배율
+export const CROP_DRESS = { hem: 2.25, waist: 0.3, topK: 1.022, skirtK: 1.05 };
 const PNG_FRAMES = {
   dress: { R: paintR, y0: DRESS_PNG_Y[0], y1: DRESS_PNG_Y[1] },
   shirt: { R: (y) => bodyR(y) * 1.1, y0: PAINT_Y0, y1: PAINT_Y1 },
@@ -949,6 +963,7 @@ const PNG_FRAMES = {
   pleatLow: { R: (y) => skirtR('pleatLow')(y) * 0.98, y0: PAINT_Y0, y1: PAINT_Y1 }, // 허리 낮은 미니 (데님 미니 · 0.98 배로 입힘)
   pleatLong: { R: (y) => skirtR('pleatLong')(y), y0: PAINT_Y0, y1: PAINT_Y1 },
   maxi: { R: (y) => skirtR('maxi')(y), y0: -4.8, y1: 1.2 },
+  cropdress: { R: (y) => (y >= CROP_DRESS.waist ? bodyR(y) * CROP_DRESS.topK : skirtR('balloon')(y) * CROP_DRESS.skirtK), y0: DRESS_PNG_Y[0], y1: DRESS_PNG_Y[1] }, // 크롭 원피스: 위 = 크롭 상의 · 아래 = 벌룬 미니스커트 · 맨 아래 띠 = 퍼프 소매
   raincoat: { R: (y) => bodyR(y) * RAIN_K(y), y0: RAIN_PNG_Y[0], y1: RAIN_PNG_Y[1] }, // 무릎 위 기장이라 높이 범위를 아래로 늘림 (아래 띠 소매와 안 겹치게)
 };
 export function pngFrame(kind, W = PNG_SIZE, H = PNG_SIZE) {
@@ -2083,7 +2098,7 @@ export class Avatar {
     const topCol = inner.colors[0], top2 = inner.colors[1] || '#ffffff';
     // 다리: 원피스 · 치마는 맨다리, 슈트 · 멜빵(하의)은 바지
     const costume = fitting.costume;
-    const legStyle = costume ? 'bare' : fitting.onepiece ? (DRESSES.has(inner.style) || inner.style === 'puffdress' ? 'bare' : 'pants') : ({ skirt: 'bare', hskirt: 'bare', flareskirt: 'bare', pleatskirt: 'bare', checkskirt: 'bare', maxiskirt: 'bare', slacks: 'pants', overalls: 'pants' }[bottom.style] || bottom.style);
+    const legStyle = costume ? 'bare' : fitting.onepiece ? (DRESSES.has(inner.style) || inner.style === 'puffdress' || inner.style === 'cropdress' ? 'bare' : 'pants') : ({ skirt: 'bare', hskirt: 'bare', flareskirt: 'bare', pleatskirt: 'bare', checkskirt: 'bare', maxiskirt: 'bare', slacks: 'pants', overalls: 'pants' }[bottom.style] || bottom.style);
     const racingSuit = inner.style === 'racesuit';
     const racingInk = inner.colors[2] || '#15171c';
     const legCol = fitting.onepiece ? (racingSuit ? racingInk : look.pants || look.fur) : bottom.colors[0];
@@ -2181,7 +2196,7 @@ export class Avatar {
     this.part = skinTorso ? 'body' : innerPart;
     if (inner.paint && DRESS_PAINTERS[inner.paint]) add(body, paintGeo('torso', torsoGeo(), Math.PI), dressPaintMat(inner), 0, 0, 0, 1);
     else if (inner.paint && GARMENT_PAINTERS[inner.paint]) add(body, paintGeo('torso', torsoGeo(), Math.PI), garmentMat(inner, bodyR), 0, 0, 0, 1);
-    else if (inner.png) add(body, paintGeo('torso', torsoGeo(), Math.PI, ...(STORY_DRESS[inner.style] ? DRESS_PNG_Y : [])), pngMat(inner.png, topCol), 0, 0, 0, 1);
+    else if (inner.png && !skinTorso) add(body, paintGeo('torso', torsoGeo(), Math.PI, ...(STORY_DRESS[inner.style] ? DRESS_PNG_Y : [])), pngMat(inner.png, topCol), 0, 0, 0, 1);
     else add(body, torsoGeo(), skinTorso ? fur : bodySkin, 0, 0, 0, 1);
     // 바지 입으면 셔츠 아랫단 속에서 다리 사이를 바지 색 허리로 덮음
     this.part = legPart;
@@ -2218,7 +2233,7 @@ export class Avatar {
     this.part = innerPart;
     // 라운드넥 목둘레 (나그랑 · 링거 티는 소매 · 테두리 색)
     const neckRib = { raglan: top2, ringer: inner.colors[2] }[inner.style] || (inner.style === 'tee' && inner.png && top2) || ((inner.paint || inner.png) && STORY_DRESS[inner.style]?.(inner.colors).neck) || bodyMat;
-    if (!HOODS.has(inner.style) && !bareTop && inner.style !== 'babydoll') add(body, torus(Math.PI * 2, 0.16), neckRib, 0, NECKLINE_Y, 0, 1.55, 1.52 * torsoDepth(NECKLINE_Y), 1.2).rotation.x = Math.PI / 2;
+    if (!HOODS.has(inner.style) && !bareTop && inner.style !== 'babydoll' && inner.style !== 'cropdress') add(body, torus(Math.PI * 2, 0.16), neckRib, 0, NECKLINE_Y, 0, 1.55, 1.52 * torsoDepth(NECKLINE_Y), 1.2).rotation.x = Math.PI / 2;
     // 목 소품 (상의 위 · 니트 · 아우터 아래) → 멜빵 가슴판 · 끈 → 니트 → 아우터
     if (fitting.neck && !CLOSED_NECK.has(outer?.style)) {
       this.part = 'neckAcc';
@@ -2278,7 +2293,11 @@ export class Avatar {
       } else {
         // 반팔 소매 · 민소매는 어깨를 맨살로 둥글게 덮음 · 직접 그린 앞판은 반팔 소매까지 이어 입힘
         this.part = innerPart;
-        if (sleeve === 'short' && PUFF_DRESSES.has(inner.style)) {
+        if (sleeve === 'short' && inner.style === 'cropdress') {
+          // 크롭 원피스 퍼프 소매: 그림 PNG 아래 띠 (왼팔 왼쪽 절반 · 오른팔 오른쪽 절반 · 아래 = 소맷단)
+          const u0 = name === 'armL' ? 0 : 0.5;
+          add(j, inner.png ? stripGeo(`cropPuff${u0}`, hlathe('puffSleeve', PUFF_SLEEVE, 20, 18), u0, u0 + 0.5, 0, 0.14) : hlathe('puffSleeve', PUFF_SLEEVE, 20, 18), inner.png ? pngMat(inner.png, topCol) : sleeveMat, 0, 0, 0, 1);
+        } else if (sleeve === 'short' && PUFF_DRESSES.has(inner.style)) {
           const sd = STORY_DRESS[inner.style]?.(inner.colors), pk = sd?.puff || 1;
           add(j, hlathe('puffSleeve', PUFF_SLEEVE, 20, 18), sleeveMat, 0, 0, 0, pk);
           add(j, torus(Math.PI * 2, 0.14), sd?.cuff || top2, 0, (PUFF_SLEEVE[0][1] + 0.06) * pk, 0, 0.86 * pk, 0.86 * pk, 0.86 * pk).rotation.x = Math.PI / 2; // 오므린 소맷단
@@ -2396,6 +2415,7 @@ export class Avatar {
   //  오버핏(this.topK > 1)은 몸판 겉껍질(buildTopShell) 위에 장식을 붙임
   buildTopHuman(body, fitG, top, c1, c2, skirtCol, skirtPart, mat = c1) {
     const add = this.add, c3 = top.colors[2] || '#17191d';
+    if (top.style === 'cropdress') { this.buildCropDress(body, top); return; }
     if (top.style === 'texttee') {
       // 글자 티셔츠 (흰 반팔 라운드넥): 가슴 가운데 글자 (미리 만든 그림 · 기기 글꼴과 상관없이 같은 모양 · teePrintMat)
       const ready = teePrintDone.get(top.print), m = add(body, torsoPatch('teePrint', 3.15, 5.55, () => [-0.68, 0.68], 1.016, 10, 16), ready || charMat(c1), 0, 0, 0, 1);
@@ -3136,6 +3156,42 @@ export class Avatar {
     const hook = add(g, torus(Math.PI, 0.32), wood, 0.75, -1.2, 0, 0.75, 0.75, 0.75); hook.rotation.z = Math.PI; // J자 고리
     add(g, sph(8, 6), woodShade, 1.5, -1.2, 0, 0.32);
     return g;
+  }
+
+  // 크롭 원피스 (수영복 · 한벌옷 · 몸 관절 기준 · 맨살 몸통 위): 크롭 상의 껍질 + 벌룬 미니스커트 (둘 다 그림 PNG 를 오려 입힘 · 투명한 곳은 맨살) + 스커트 뒤 꼬리 (입체)
+  //  tail: fox = 위로 말린 풍성한 꼬리 (끝 밝게) · bunny = 동그란 털 방울 · duck = 위로 솟은 깃털 뭉치 · colors [상의, 스커트, 꼬리, 꼬리 음영, 꼬리 끝]
+  buildCropDress(body, it) {
+    const add = this.add, { hem, waist, topK, skirtK } = CROP_DRESS, mat = it.png ? pngCutMat(it.png) : it.colors[0];
+    add(body, paintGeo('cropDressTop', wrapGeo('cropDressTop', { y0: hem, y1: NECKLINE_Y, k: () => topK, ny: 22, nu: 80 }), 0, ...DRESS_PNG_Y), mat, 0, 0, 0, 1);
+    const skirt = hlathe('cropDressSkirt', [...STORY_SKIRTS.balloon.slice(0, -1), [2.72, waist]], 48, 24);
+    add(body, paintGeo('cropDressSkirt', skirt, 0, ...DRESS_PNG_Y), it.png ? pngCutMat(it.png, THREE.DoubleSide) : it.colors[1], 0, 0, 0, skirtK, 1, skirtK * SKIRT_DEPTH);
+    this.buildDressTail(body, it);
+  }
+
+  // 크롭 원피스 꼬리 (스커트 뒤 가운데 · 몸 관절 기준): 앞에서는 몸 뒤로 가려지고 옆에서 살짝 보임
+  buildDressTail(body, it) {
+    const add = this.add, [, , c = '#8a5a34', dark = shade(c, -0.12), tip = shade(c, 0.2)] = it.colors, y = -0.7;
+    const z = -skirtR('balloon')(y) * CROP_DRESS.skirtK * SKIRT_DEPTH, g = new THREE.Group(); g.position.set(0, y * this.s, z * this.s); body.add(g);
+    if (it.tail === 'fox') {
+      // 위로 말린 풍성한 꼬리: 뿌리에서 뒤 위로 굵어졌다가 끝으로 가늘어지며 말림 · 끝은 밝은 베이지 · 아래쪽 그늘
+      [[0, 0, -0.5, 0.75, dark], [0, 0.55, -1.25, 1.05, c], [0, 1.45, -1.75, 1.2, c], [0, 2.45, -1.65, 1.05, c], [0, 3.15, -1.05, 0.85, tip], [0, 3.35, -0.45, 0.55, tip]]
+        .forEach(([x, yy, zz, r, col]) => add(g, sph(14, 10), col, x, yy, zz, r, r * 1.05, r * 0.9));
+      add(g, sph(12, 8), dark, 0, 1.2, -1.2, 0.9, 1.0, 0.7);
+    } else if (it.tail === 'bunny') {
+      // 동그란 토끼 꼬리: 털 방울 + 밝은 결 + 아래 그늘 + 삐져나온 작은 털 뭉치
+      add(g, sph(16, 12), dark, 0, -0.12, -0.55, 1.0, 0.95, 0.9);
+      add(g, sph(16, 12), c, 0, 0, -0.65, 1.0, 1.0, 0.95);
+      add(g, sph(10, 8), tip, -0.22, 0.32, -1.25, 0.45, 0.4, 0.3);
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; add(g, sph(8, 6), c, Math.cos(a) * 0.85, Math.sin(a) * 0.85, -0.62, 0.32, 0.32, 0.3); }
+    } else if (it.tail === 'duck') {
+      // 오리 꼬리 깃털: 위 뒤로 뾰족하게 솟은 깃털 셋 (가운데가 가장 큼) · 깃털 끝은 회백색 · 뿌리 그늘
+      add(g, sph(12, 8), dark, 0, 0, -0.45, 1.05, 0.85, 0.7);
+      for (const [x, rz, h] of [[0, 0, 2.9], [-0.6, 0.4, 2.2], [0.6, -0.4, 2.2]]) {
+        const f = new THREE.Group(); f.position.set(x * this.s, 0.2 * this.s, -0.6 * this.s); f.rotation.set(-0.6, 0, rz); g.add(f);
+        add(f, cone(10), c, 0, h / 2, 0, 0.6, h, 0.32);
+        add(f, cone(10), tip, 0, h - 0.25, 0, 0.17, 0.5, 0.1);
+      }
+    }
   }
 
   // 숄더백 (몸 관절 기준 · 상의 · 아우터 겉 K): 짧은 끈을 입은 사람 왼쪽(+x) 어깨에 메고, 가방은 팔 아래 옆구리에 붙음 (조금 뒤쪽이라 팔 뒤로)
@@ -4081,10 +4137,11 @@ export class Avatar {
         lean = 0.1; head(0.45, 0, Math.sin(a * 0.8) * 0.06);
         mix(J.legR, 'x', -0.12 - 0.12 * Math.max(0, Math.sin(a * 5))); if (J.kneeR) mix(J.kneeR, 'x', 0.5); break;
       }
-      case 'sobad': { // she's so bad (채팅 춤): 오른손은 주먹 쥐듯 가슴 앞 · 왼팔 · 다리는 그대로 · 가슴만 "둥 다다당" 펌핑 (1초에 한 마디 · 3번)
+      case 'sobad': { // She's so bad: 캐릭터의 오른팔(화면 왼쪽 · 모델 armL)만 가슴 앞에 접어 "둥 다다당" 3번
         const bar = a % 1, kick = (h) => { const x = bar - h; return x < 0 ? 0 : x < 0.04 ? x / 0.04 : Math.exp(-(x - 0.04) * 16); };
         const p = Math.max(kick(0), 0.75 * kick(0.5), 0.75 * kick(0.625), kick(0.75)); // 둥 · 다 · 다 · 당
-        mix(J.armR, 'x', -0.8); mix(J.armR, 'z', 0.15); if (H) { mix(J.elbowR, 'x', -1.9); mix(J.elbowR, 'z', -0.6); }
+        mix(J.armL, 'x', -0.75 - p * 0.2); mix(J.armL, 'z', -0.15 - p * 0.08);
+        if (H) { mix(J.elbowL, 'x', -1.9 - p * 0.3); mix(J.elbowL, 'z', 0.6 - p * 0.2); }
         lean = 0.02 + p * 0.16; head(-p * 0.18, 0, 0); lift = p * 0.012; break; // 가슴을 앞으로 툭 · 고개는 앞을 봄
       }
       case 'think': { // 갸웃: 오른손은 턱에 · 왼손은 배 앞으로 받침 · 고개 기울임

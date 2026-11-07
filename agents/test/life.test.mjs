@@ -79,6 +79,9 @@ test('낚시: 서버 규칙을 지키고(3초 간격 · 입질+3초), 유저처�
   const { life, wander, phases, calls } = world(daesan, 3);
   const spot = grid.fishSpots[0];
   wander.x = spot.x; wander.z = spot.z;
+  const anims = [];
+  let anim = null;
+  Object.defineProperty(wander, 'anim', { get: () => anim, set: (v) => { anim = v; anims.push(v); }, configurable: true });
   await life.fishSession(spot);
   const casts = calls.filter((c) => c.path === '/api/v1/fishing/casts');
   const claims = calls.filter((c) => c.path.endsWith('/claim'));
@@ -87,7 +90,8 @@ test('낚시: 서버 규칙을 지키고(3초 간격 · 입질+3초), 유저처�
   assert.ok(life.fish === claims.length, '낚은 수 = 들고 있는 물고기');
   assert.ok([...casts, ...claims].every((c) => c.idem), 'Idempotency-Key');
   for (const p of ['ready', 'charge', 'fly', 'wait', 'bite', 'reel', 'claim', 'caught']) assert.ok(phases.includes(p), `단계 ${p}`);
-  assert.equal(wander.anim, 'fish', '낚시 중 자세');
+  assert.equal(anims[0], 'fish', '낚시 중 자세');
+  assert.equal(wander.anim, null, '끝나면 자세를 정리한다 (기술 계약 cancel)');
   for (let i = 1; i < casts.length; i++) assert.ok(casts[i].t - casts[i - 1].t >= 3000, '던지기 3초 간격');
 });
 
@@ -122,6 +126,45 @@ test('계획: 세 행동을 미리 고르고 AI가 꺼져도 저장한 계획을
   assert.ok(life.planUntil > 0);
   assert.equal(calls.filter((c) => c.path === '/api/v1/agent/decide').length, 3);
   assert.ok(calls.some((c) => c.path === '/api/v1/agent/journal'));
+});
+
+test('관리자 장소 지시를 받으면 해당 명소까지 이동하고 일기를 남긴다', async () => {
+  const { life, wander, calls } = world(daesan, 23);
+  life.forcePlace('coex');
+  await life.next();
+  const coex = grid.spots.find((spot) => spot.id === 'coex');
+  assert.ok(Math.hypot(wander.x - coex.x, wander.z - coex.z) < 2);
+  assert.ok(calls.some((call) => call.path === '/api/v1/agent/journal'));
+  assert.equal(life.state, 'free');
+});
+
+test('같이 구경 약속을 받으면 같은 명소로 가고 together 일기를 남긴다', async () => {
+  const { life, wander, calls } = world(daesan, 29);
+  assert.equal(life.forceTogether({ spot: 'coex', names: ['돼산', '와카치카'] }), true);
+  await life.next();
+  const coex = grid.spots.find((spot) => spot.id === 'coex');
+  assert.ok(Math.hypot(wander.x - coex.x, wander.z - coex.z) < 2);
+  const journal = calls.find((call) => call.path === '/api/v1/agent/journal');
+  assert.ok(journal);
+  assert.equal(life.state, 'free');
+});
+
+test('이야기 퀘스트 체크포인트를 찾아가고 준비되면 보상을 받는다', async () => {
+  const { life, calls } = world(daesan, 31);
+  const coex = grid.spots.find((spot) => spot.id === 'coex');
+  const original = life.api;
+  life.api = async (method, path, body, opts) => {
+    if (path === '/api/v1/me/quest-runs/run-1') return { ok: true, json: { status: 'READY_TO_CLAIM' } };
+    if (path === '/api/v1/quest-runs/run-1/claim') return { ok: true, json: { grantedCoins: 100 } };
+    if (path.includes('/checkpoints/')) return { ok: true, json: {} };
+    return original(method, path, body, opts);
+  };
+  assert.equal(life.forceQuest({ runId: 'run-1', questCode: 'SEOUL', title: '서울 여행',
+    checkpoints: [{ code: 'COEX', position: { x: coex.x, z: coex.z } }] }), true);
+  await life.next();
+  assert.ok(Math.hypot(life.wander.x - coex.x, life.wander.z - coex.z) < 2);
+  assert.ok(calls.some((call) => call.path === '/api/v1/agent/journal'));
+  assert.equal(life.state, 'free');
 });
 
 test('성격: 낚시 좋아하면 낚시를 더 고르고 더 오래, 저축형은 더 모아서 팖', () => {

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { SeoulMap, T } from '../src/game/seoulMap.js';
 import { FARM_ISLAND, FARM_PIER, FARM_PLAZA, FARM_TOWER_DOOR, FARM_SHOP_DOOR, FARM_SHOW_FIELD, FARM_SHOW_CAMERA, FARMER_SPOT, onFarmIsland, farmGroundKind } from '../src/game/farmIsland.js';
 import { readFileSync } from 'node:fs';
-import { FARM_DECOR_PROPS, FARM_DECOR_LAMPS, FARM_ARCH, FARM_STALL_X, farmDecorColliders, stallLantern } from '../src/game/farmIslandDecor.js';
+import { FARM_DECOR_PROPS, FARM_DECOR_LAMPS, FARM_ARCH, FARM_STALL_X, ARCH_SIGN_TEXTS, farmDecorColliders, stallLantern } from '../src/game/farmIslandDecor.js';
 import { FARM_NIGHT_LAMPS } from '../src/game/farmIslandLights.js';
 import { FARM_SHOP, FARM_SHOP_YARD } from '../src/game/farmIsland.js';
 import { islandPierLayout } from '../src/game/islandPier.js';
@@ -53,6 +53,23 @@ test('입구 흙길: 흰 울타리 · 길가 가로등 · 농장섬 팻말 없�
   assert.deepEqual(FARM_NIGHT_LAMPS.filter(road).map((l) => l.id), [], '선착장 → 아치 길가 밤 가로등 없음');
   assert.doesNotMatch(readFileSync(new URL('../src/game/farmIslandScene.js', import.meta.url), 'utf8'), /signTexture\('농장섬'/, '선착장 농장섬 팻말 없음');
   assert.ok(FARM_ARCH.z <= FARM_PLAZA.z0 && FARM_ARCH.z > FARM_PIER.shore + 5);
+});
+
+// 2026-11-06: 들어올 때(선착장 쪽 −z)는 '어서 오세요' · 섬에서 나갈 때(+z)는 '안녕히 가세요'
+test('아치 간판: 선착장 쪽은 어서 오세요 · 섬 안쪽은 안녕히 가세요', () => {
+  assert.deepEqual(ARCH_SIGN_TEXTS.map(([text, side]) => [text, side]), [['어서 오세요', -1], ['안녕히 가세요', 1]]);
+  const src = readFileSync(new URL('../src/game/farmIslandDecor.js', import.meta.url), 'utf8');
+  assert.match(src, /for \(const \[text, side\] of ARCH_SIGN_TEXTS\)/, '간판 두 장 모두 그림');
+  assert.match(src, /sign\.rotation\.y = side < 0 \? Math\.PI : 0/, '앞면 간판은 선착장 쪽을 봄');
+});
+
+// 2026-11-06: 농장 빌딩은 밤에 창 · 유리문 · 온실 · 출입구 벽등이 켜짐
+test('농장 빌딩: 밤 불빛 (nightHooks) · 출입구 벽등 빛 번짐 · 창 디테일', () => {
+  const src = readFileSync(new URL('../src/game/farmIslandScene.js', import.meta.url), 'utf8');
+  assert.match(src, /\(world\.nightHooks \|\|= \[\]\)\.push\(\(k\) => this\.setNight\(k\)\)/, '밤 정도에 맞춰 불빛을 켬');
+  assert.match(src, /this\.litMat\.opacity = k \* 0\.92/);
+  assert.match(src, /FARM_TOWER_DOOR_LAMPS\) \(world\.glowSpots \|\|= \[\]\)\.push/, '벽등 자리에 빛 번짐');
+  assert.match(src, /function windowAt\(M, L,/, '창마다 창틀 · 덧창 · 꽃 상자 · 불빛');
 });
 
 test('과일 가판대 둘은 흙길 서쪽에 나란히 서서 길 건너 상점을 봄 · 랜턴이 입구를 밝힘', () => {

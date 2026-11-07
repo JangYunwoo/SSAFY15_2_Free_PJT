@@ -158,6 +158,22 @@ class IslandInterestTest {
         assertThat(angler.got).noneMatch(m -> "fishing".equals(m.path("t").stringValue()));
 
         watcher.got.clear();
+        island.receive(angler.sid, mapper.valueToTree(Map.of("t", "fishing", "phase", "caught",
+                "fish", Map.of("speciesCode", "MACKEREL", "shape", "tuna", "color", "#3366aa", "grade", "S", "lengthCm", 42, "evil", "<x>"))));
+        assertThat(watcher.got).anyMatch(m -> "caught".equals(m.path("phase").stringValue())
+                && "MACKEREL".equals(m.path("fish").path("speciesCode").stringValue())
+                && "tuna".equals(m.path("fish").path("shape").stringValue())
+                && m.path("fish").path("lengthCm").asInt() == 42
+                && m.path("fish").path("evil").isMissingNode());
+
+        watcher.got.clear();
+        island.receive(angler.sid, mapper.valueToTree(Map.of("t", "fishing", "phase", "wait",
+                "fish", Map.of("speciesCode", "MACKEREL"))));
+        island.receive(angler.sid, mapper.valueToTree(Map.of("t", "fishing", "phase", "caught",
+                "fish", Map.of("shape", "<script>", "color", "red", "lengthCm", 99999))));
+        assertThat(watcher.got).allMatch(m -> !"fishing".equals(m.path("t").stringValue()) || m.path("fish").isMissingNode());
+
+        watcher.got.clear();
         island.receive(angler.sid, mapper.valueToTree(Map.of("t", "fishing", "phase", "unknown")));
         angler.move(0, 0, "shop:cafe");
         island.receive(angler.sid, mapper.valueToTree(Map.of("t", "fishing", "phase", "reel")));

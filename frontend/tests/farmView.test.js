@@ -114,3 +114,17 @@ test('phone farm grid matches the farm tower plot as seen from the camera facing
   assert.deepEqual(plotCell(0, 'W'), [0, 0]);
   for (const f of ['N', 'E', 'S', 'W']) assert.equal(new Set(Array.from({ length: 16 }, (_, s) => plotCell(s, f).join())).size, 16);
 });
+
+// 2026-11-06: 심기 · 수확은 위(남색) 알림 없이 소리만 — 칸 아래 물주기 · 씨뿌리기 표시로 충분. 희귀 작물만 알림
+test('planting and a normal harvest show no top toast; only a rare harvest does', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const farm = await readFile(new URL('../src/game/farm.js', import.meta.url), 'utf8');
+  const plant = farm.slice(farm.indexOf('  plant(farm, plot) {'), farm.indexOf('  harvested(r, plot) {'));
+  const harvested = farm.slice(farm.indexOf('  harvested(r, plot) {'), farm.indexOf('  async act(call, done) {'));
+  assert.doesNotMatch(plant, /심었어요/);
+  assert.match(plant, /farmApi\.plant\(farm\.farmId, plot\.slot, crop\.code\), \(\) => sfx\.click\(\)\)/);
+  assert.equal((harvested.match(/toast\(/g) || []).length, 1, '희귀 작물 알림 하나만');
+  assert.match(harvested, /if \(r\.rare\) \{ sfx\.gold\(\); toast\(/);
+  const shop = await readFile(new URL('../src/components/FarmShop.jsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(shop, /shopFarmPlanted/);
+});
