@@ -80,7 +80,12 @@ export const FISH_SPECIES = {
   // ---- 한 종만 쓰는 체형 ----
   PUFFER: { pattern: 'spots', extra: ['whiteBelly'] },                                                       // 복어(자주복): 점, 흰 배
   HAIRTAIL: {},                                                                                              // 갈치
-  BUKHANG_SHARK: { pattern: 'spots' },                                                                       // 상어 북항이: 검은 점
+  // 부캉이 (까치상어 · S+): 둥근 주둥이 · 아래쪽 입 · 위가 긴 꼬리 · 매끈한 삼각 지느러미 · 옆으로 펼친 큰 가슴지느러미 · 검은 점 + 등 안장 무늬 · 흰 배
+  BUKHANG_SHARK: {
+    pattern: 'dots', extra: ['saddles', 'whiteBelly'], bars: 6, gillW: 0.006, h: 0.24, w: 0.95, peak: 0.62, nose: 0.3, ped: 0.07, belly: 0.02,
+    mouth: 0.7, mouthC: -0.55, eyeScale: 0.9, tail: 'hetero', tl: 0.27, pecShape: 'fin', pec: 0.14, solidFins: true,
+    dorsal: [[0.48, 0.62, 0.14, 'fin'], [0.2, 0.26, 0.06, 'fin']], anal: [[0.2, 0.25, 0.045, 'fin']],
+  },
   GOBY: {},                                                                                                  // 망둑어
   // ---- 도감 새 어종 32종 (fish_dex_new_species_art) ----
   STRIPED_MARLIN: { pattern: 'bars', bars: 10, faint: true, pc: '#7fb4e8', tail: 'crescent', tl: 0.24, h: 0.24, nose: 0.95 }, // 청새치
