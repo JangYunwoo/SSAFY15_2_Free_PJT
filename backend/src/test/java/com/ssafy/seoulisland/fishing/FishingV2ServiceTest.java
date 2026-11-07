@@ -56,8 +56,20 @@ class FishingV2ServiceTest {
         FishingRules db = store.reload();
         FishingRules file = FishingRules.fromCatalogResource();
         assertThat(db.validate()).isEmpty();
-        assertThat(db.species()).hasSize(83);
+        assertThat(db.species()).hasSize(200);
         assertThat(db.tableVersion()).isEqualTo(file.tableVersion());
+        // 수산생물 구분(kind)도 카탈로그 파일과 같다 (물고기 · 갑각류 · 두족류)
+        try (var in = getClass().getResourceAsStream("/fishing/fish-catalog.v2.json")) {
+            var json = tools.jackson.databind.json.JsonMapper.builder().build().readTree(in);
+            java.util.Map<String, String> kinds = new java.util.HashMap<>();
+            json.path("species").forEach(s -> kinds.put(s.path("code").asString(), s.path("kind").asString()));
+            java.util.Map<String, String> rows = new java.util.HashMap<>();
+            this.db.query("SELECT code,kind FROM fish_species", rs -> { rows.put(rs.getString(1), rs.getString(2)); });
+            assertThat(rows).containsAllEntriesOf(kinds);
+            assertThat(kinds.values()).contains("FISH", "CRUSTACEAN", "CEPHALOPOD");
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     @Test

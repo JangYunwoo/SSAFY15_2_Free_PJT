@@ -47,10 +47,8 @@ export default function QuestBang({ engine }) {
       {letter ? <article className="quest-help-letter">
         <div className="quest-help-from"><Face face={letter.face} size={40} /><b>{letter.sender}</b></div>
         <p>{letter.body}</p>
-        {(letter.reward > 0 || letter.rewardMax > 0 || letter.action) && <div className="quest-help-actions">
-          {letter.reward > 0
-            ? <p className="quest-help-reward"><span className="coin" />{t('questBangReward', { amount: letter.reward.toLocaleString() })}</p>
-            : letter.rewardMax > 0 && <p className="quest-help-reward"><span className="coin" />{t('questBangRewardRange', { min: letter.rewardMin.toLocaleString(), max: letter.rewardMax.toLocaleString() })}</p>}
+        {(letter.reward > 0 || letter.action) && <div className="quest-help-actions">
+          {letter.reward > 0 && <p className="quest-help-reward"><span className="coin" />{t('questBangReward', { amount: letter.reward.toLocaleString() })}</p>}
           {letter.action && <button type="button" className="btn green quest-help-go" onClick={() => { close(); engine?.runLetterAction?.(letter.action); }}>{t('questBangGo')}</button>}
         </div>}
       </article>

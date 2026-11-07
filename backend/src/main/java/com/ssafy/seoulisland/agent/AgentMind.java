@@ -55,6 +55,13 @@ public class AgentMind {
     private final AgentChatTurns turns;
     private final AgentUserChatLearning style;
     private Clock clock = Clock.systemUTC();
+    private AgentDecisionExplanations explanations;
+
+    /** 판단 설명 저장소 (없으면 설명 없이 판단만) */
+    @Autowired(required = false)
+    void explanations(AgentDecisionExplanations explanations) {
+        this.explanations = explanations;
+    }
 
     @Autowired
     public AgentMind(JdbcClient db, AgentAccounts accounts, NpcThinkBridge brain, JsonMapper json, AgentAiGate gate,
@@ -100,17 +107,27 @@ public class AgentMind {
      * 판단 요청. 뒤의 필드는 판단 기록 v2 (docs/agents/core-contract.md "판단 기록") — 모두 선택.
      * scores: 후보별 점수 · 허용 여부 · 거절 코드 (allowed=false 인 후보는 AI 가 골라도 받지 않는다).
      * policy: "admin" 이면 관리자 지시라 AI 를 부르지 않는다.
+     * explain: 판단 설명용 구조화된 값 { rule, goal{types,wish}, personality{type,stats,risk,saving}, scores[{id,score,share,factors}],
+     * excluded[{id,reason}] }. 서버가 정해진 키 · 범위만 남긴다 ({@link AgentDecisionExplanations}).
      */
     public record DecideRequest(List<Candidate> candidates, String rulePick, String ruleWhy, Map<String, Object> state,
             Persona persona, String importance, Long worldStateVersion, String goalKey, List<Score> scores, String reasonCode,
-            List<String> constraintsChecked, Integer expectedCost, Integer expectedDurationSec, String policy) {
+            List<String> constraintsChecked, Integer expectedCost, Integer expectedDurationSec, String policy,
+            Map<String, Object> explain) {
         public DecideRequest(List<Candidate> candidates, String rulePick, String ruleWhy, Map<String, Object> state, Persona persona) {
-            this(candidates, rulePick, ruleWhy, state, persona, null);
+            this(candidates, rulePick, ruleWhy, state, persona, null, null, null, null, null, null, null, null, null, null);
         }
 
         public DecideRequest(List<Candidate> candidates, String rulePick, String ruleWhy, Map<String, Object> state, Persona persona,
                 String importance) {
-            this(candidates, rulePick, ruleWhy, state, persona, importance, null, null, null, null, null, null, null, null);
+            this(candidates, rulePick, ruleWhy, state, persona, importance, null, null, null, null, null, null, null, null, null);
+        }
+
+        public DecideRequest(List<Candidate> candidates, String rulePick, String ruleWhy, Map<String, Object> state,
+                Persona persona, String importance, Long worldStateVersion, String goalKey, List<Score> scores, String reasonCode,
+                List<String> constraintsChecked, Integer expectedCost, Integer expectedDurationSec, String policy) {
+            this(candidates, rulePick, ruleWhy, state, persona, importance, worldStateVersion, goalKey, scores, reasonCode,
+                    constraintsChecked, expectedCost, expectedDurationSec, policy, null);
         }
     }
 
@@ -293,6 +310,10 @@ public class AgentMind {
                 req.constraintsChecked() == null ? null : json.writeValueAsString(req.constraintsChecked()),
                 req.expectedCost(), req.expectedDurationSec(), priority.name())
                 .query(Long.class).single();
+        if (explanations != null) {
+            explanations.recordDecision(playerId, id, ids, pick, by, evidence.get("aiFailed") instanceof String f ? f : null,
+                    req.explain(), req.persona());
+        }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", id);
         out.put("pick", pick);
@@ -306,6 +327,11 @@ public class AgentMind {
     }
 
     public Map<String, Object> result(UUID playerId, long decisionId, String result) {
+        return result(playerId, decisionId, result, null, null);
+    }
+
+    /** 결과 붙이기. outcome(success · failure · skipped) · failureCode 는 판단 설명에만 쓴다 */
+    public Map<String, Object> result(UUID playerId, long decisionId, String result, String outcome, String failureCode) {
         requireAgent(playerId);
         if (result == null || result.isBlank()) {
             throw new ApiProblem(400, "INVALID_REQUEST", "결과가 비어 있습니다.");
@@ -315,6 +341,7 @@ public class AgentMind {
         if (n == 0) {
             throw new ApiProblem(404, "NOT_FOUND", "판단 기록이 없습니다.");
         }
+        if (explanations != null) explanations.recordOutcome(playerId, decisionId, outcome, failureCode);
         return Map.of("id", decisionId);
     }
 
@@ -348,7 +375,10 @@ public class AgentMind {
         out.put("relation", rel.relation());
         out.put("tone", rel.tone());
         if ("none".equals(rel.tone())) return silent(out, "BLOCKED");
-        if (!brain.available()) return silent(out, "LLM_UNAVAILABLE");
+        if (!brain.available()) {
+            if (explanations != null) explanations.recordSilentChat(playerId); // LLM 꺼짐 → 침묵 (받은 말은 남기지 않음)
+            return silent(out, "LLM_UNAVAILABLE");
+        }
         List<String> recent = req.recentReplies() == null ? List.of() : req.recentReplies().stream()
                 .filter(x -> x != null && !x.isBlank()).map(x -> clip(x, 80)).limit(8).toList();
         List<String> liked = feedbackLines(playerId, true);

@@ -7,15 +7,16 @@ import { fishPhotoUrl } from '../fishdex/fishPhoto.js';
 
 export { Fish3D } from './Fish3D.jsx'; // 관리자 낚시 화면이 여기서 가져다 쓴다 (도감은 쓰지 않음)
 import {
-  ACCESS_LABEL, GRADES, GRADE_COLOR, GRADE_LABEL, SIZE_LABEL, SORTS, WATER_LABEL,
-  cardTitle, filterSpecies, hintText, rate, sortSpecies,
+  ACCESS_LABEL, GRADES, GRADE_COLOR, GRADE_LABEL, KINDS, KIND_LABEL, SIZE_LABEL, SORTS, WATER_LABEL,
+  cardTitle, filterSpecies, hintText, kindOf, rate, sortSpecies,
 } from '../fishdex/fishDexView.js';
 import { i18n, localizedErrorMessage, useI18n } from '../i18n.js';
 import { localizeItemName } from '../i18n/content.js';
 
 // 🐟 폰 물고기 도감 앱 (회원만, 서버 /api/v1/fishing/collection)
 //  직접 낚아 올린 물고기만 등록된다. 미획득은 실루엣 + 힌트 (이름 비노출).
-//  도감은 2D 그림만 (옆모습 · 앞모습, fishArt.js). 3D 는 낚아 올리는 순간 필드에서 본다 (caughtFishMesh.js).
+//  수산생물 200종 (물고기 · 갑각류 · 두족류). 낚은 것은 그림 (옆모습 · 앞모습, fishPhoto.js — 게임 3D 모델과 같은 생김새),
+//  앞모습은 납작한 정면이 아니라 3D 모델을 비스듬히 찍은 입체 그림. 그림을 못 불러오면 fishArt.js 코드 그림.
 
 const why = (e) => (e?.status === 401 ? i18n.t('phoneLoginToUse')
   : e?.code === 'FISH_COLLECTION_OFF' ? i18n.t('fishDexOff') : localizedErrorMessage(e, i18n.t, 'phoneTryLater'));
@@ -23,6 +24,7 @@ const why = (e) => (e?.status === 401 ? i18n.t('phoneLoginToUse')
 const lbl = (t, key, fallback) => { const text = t(key); return text === key ? fallback : text; };
 const grade = (t, g) => lbl(t, `fishDexGrade_${g}`, GRADE_LABEL[g]);
 const water = (t, w) => lbl(t, `fishDexWater_${w}`, WATER_LABEL[w]);
+const kind = (t, s) => lbl(t, `fishDexKind_${kindOf(s)}`, KIND_LABEL[kindOf(s)]);
 const access = (t, a) => (ACCESS_LABEL[a] ? lbl(t, `fishDexAccess_${a}`, ACCESS_LABEL[a]) : undefined);
 // hintText 와 같은 모양 · 고른 언어로
 const hint = (s, zones, t, language) => {
@@ -56,12 +58,12 @@ export function FishPicture({ species, size = 'card', view = 'side' }) {
   const label = !species.obtained ? t('fishDexSilhouette')
     : t(view === 'front' ? 'fishDexPictureFront' : 'fishDexPictureSide', { name: localizeItemName(species.name || t('fishDexFish'), species.code, language) });
   const html = language === 'en' ? art.replace(/aria-label="[^"]*"/, `aria-label="${String(label).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)}"`) : art;
-  // 낚은 물고기 옆모습은 손으로 칠한 그림 (fishPhoto.js). 못 불러오면 코드 그림으로
-  const [photoFailed, setPhotoFailed] = useState(false);
-  const photo = species.obtained && view === 'side' && !photoFailed ? fishPhotoUrl(species.code) : null;
+  // 낚은 수산생물은 그림 (fishPhoto.js: 옆모습 · 입체 앞모습). 못 불러오면 코드 그림으로
+  const [photoFailed, setPhotoFailed] = useState('');
+  const photo = species.obtained && photoFailed !== view ? fishPhotoUrl(species.code, view) : null;
   if (photo) {
     return <span className={`fishdex-pic ${size} ${view} photo`}>
-      <img src={photo} alt={label} loading="lazy" decoding="async" draggable="false" onError={() => setPhotoFailed(true)} />
+      <img src={photo} alt={label} loading="lazy" decoding="async" draggable="false" onError={() => setPhotoFailed(view)} />
     </span>;
   }
   return <span className={`fishdex-pic ${size} ${view}${species.obtained ? '' : ' unknown'}`} dangerouslySetInnerHTML={{ __html: html }} />;
@@ -99,7 +101,7 @@ function FishDex({ engine }) {
   const { language, t } = useI18n();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  const [filter, setFilter] = useState({ grade: '', zone: '', water: '', owned: 'all' });
+  const [filter, setFilter] = useState({ grade: '', zone: '', water: '', kind: '', owned: 'all' });
   const [sort, setSort] = useState('price');
   const [open, setOpen] = useState(null);
 
@@ -141,6 +143,10 @@ function FishDex({ engine }) {
           <option value="">{t('fishDexAllWaters')}</option>
           <option value="SEA">{water(t, 'SEA')}</option>
           <option value="FRESH">{water(t, 'FRESH')}</option>
+        </select>
+        <select aria-label={t('fishDexKind')} value={filter.kind} onChange={set('kind')}>
+          <option value="">{t('fishDexAllKinds')}</option>
+          {KINDS.map((k) => <option key={k} value={k}>{kind(t, { kind: k })}</option>)}
         </select>
         <select aria-label={t('fishDexOwned')} value={filter.owned} onChange={set('owned')}>
           <option value="all">{t('fishDexOwnedAll')}</option>
@@ -195,7 +201,7 @@ export function FishDetail({ code, zones, onBack }) {
         {back}
         <FishViews species={d} />
         <h3>???</h3>
-        <p>{d.grade} {grade(t, d.grade)} · {water(t, d.water)}</p>
+        <p>{d.grade} {grade(t, d.grade)} · {water(t, d.water)} · {kind(t, d)}</p>
         <p className="phone-hint">{t('fishDexHint', { hint: hint(d, zones, t, language) })}</p>
       </div>
     );
@@ -210,7 +216,7 @@ export function FishDetail({ code, zones, onBack }) {
       {d.traits && <p>{d.traits}</p>}
       {d.toxic && <p className="phone-hint">{t('fishDexToxic')}</p>}
       <dl className="fishdex-facts">
-        <dt>{t('fishDexHabitat')}</dt><dd>{(d.zones || []).map((z) => zones?.[z]?.name || z).join(' · ')} ({water(t, d.water)})</dd>
+        <dt>{t('fishDexHabitat')}</dt><dd>{(d.zones || []).map((z) => zones?.[z]?.name || z).join(' · ')} ({water(t, d.water)} · {kind(t, d)})</dd>
         <dt>{t('fishDexRecommended')}</dt><dd>{t('fishDexFrom', { access: access(t, d.minAccess) })}</dd>
         <dt>{t('fishDexSize')}</dt><dd>{d.cm?.[0]}~{d.cm?.[1]}cm</dd>
         <dt>{t('fishDexBasePrice')}</dt><dd>{t('phoneCoins', { amount: d.basePrice })}</dd>

@@ -4,7 +4,7 @@
 import { call } from './v1.js';
 
 export const letterApi = {
-  // GET /me/letters → { letters: [{ code, sender, face, category, task, title, body, action, sentAt, done, reward(받은 냥), rewardMin, rewardMax }],
+  // GET /me/letters → { letters: [{ code, sender, face, category, task, title, body, action, sentAt, done, reward(끝난 편지는 받은 냥 · 열린 편지는 끝내면 받을 고정 냥) }],
   //                     open, max, remaining, nextInSeconds(다음 편지까지 남은 초 · null = 더 못 받음) }
   //  열린 편지는 서버가 보낸 뒤의 증거(면허 합격 · 새로 그린 차 …)를 보고 done 으로 바꾼다
   list: () => call('GET', '/me/letters'),

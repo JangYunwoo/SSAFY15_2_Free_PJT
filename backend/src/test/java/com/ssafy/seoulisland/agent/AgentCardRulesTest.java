@@ -74,7 +74,7 @@ class AgentCardRulesTest {
         mixed.remove("wish");
         mixed.put("goalTypes", List.of("FISH_DEX", "HOME_OWNER"));
         Map<String, Object> card = AgentCardRules.normalize(mixed);
-        assertThat(card).containsEntry("goalTypes", List.of("FISH_DEX", "HOME_OWNER")).containsEntry("wish", "물고기 도감 채우기");
+        assertThat(card).containsEntry("goalTypes", List.of("FISH_DEX", "HOME_OWNER")).containsEntry("wish", "수산생물 도감 200종 채우기");
         Map<String, Object> unknown = valid();
         unknown.put("goalTypes", List.of("ASTRONAUT"));
         assertThatThrownBy(() -> AgentCardRules.normalize(unknown)).isInstanceOf(ApiProblem.class);

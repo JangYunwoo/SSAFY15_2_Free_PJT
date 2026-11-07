@@ -127,3 +127,16 @@ test('목표 종류(goalTypes)를 섞으면 종류마다 장기 목표가 생기
   assert.ok(effortOf({ goalTypes: ['EFFICIENT'] }) < 1);
   assert.ok(longGoals({ wish: '2층 집' }).some((g) => g.kind === 'own_home'), '목표 종류가 없으면 예전처럼 꿈 문장으로');
 });
+
+// Value: protects=수산생물 도감 목표가 도감 전체(200종: 물고기 · 갑각류 · 두족류)를 다 모아야 끝남; fails_when=도감이 늘었는데 목표가 40종 같은 옛 숫자에 머물러 일찍 끝나거나 카탈로그 종 수와 어긋남; why_new=수산생물 200종 확장; seam=GOAL_TYPE_LONGS.FISH_DEX → 서버 AgentGoals fishSpeciesAtLeast; no_claim=에이전트가 실제로 200종을 다 낚는 데 걸리는 시간
+test('수산생물 도감 목표는 카탈로그 전체 200종을 모아야 끝난다', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { FISH_DEX_TOTAL, GOAL_TYPE_LONGS } = await import('../planner.mjs');
+  const catalog = JSON.parse(readFileSync(new URL('../../backend/src/main/resources/fishing/fish-catalog.v2.json', import.meta.url), 'utf8'));
+  assert.equal(FISH_DEX_TOTAL, 200);
+  assert.equal(catalog.species.length, FISH_DEX_TOTAL, '도감 전체 종 수와 같다');
+  const goal = longGoals({ goalTypes: ['FISH_DEX'] }).find((g) => g.kind === 'fish_dex');
+  assert.deepEqual(goal.doneWhen, { fishSpeciesAtLeast: 200 });
+  assert.match(goal.title, /수산생물 도감.*200종/);
+  assert.equal(GOAL_TYPE_LONGS.FISH_DEX.key, 'long.fishdex', '서버 마이그레이션이 다시 여는 목표 키');
+});

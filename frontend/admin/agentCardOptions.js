@@ -38,7 +38,7 @@ export const GOAL_TYPES = [
   { code: 'FURNITURE', label: '가구 욕심', wish: '집 꾸미기' },
   { code: 'GAME_ADDICT', label: '게임 중독', wish: '미니게임 고수' },
   { code: 'GAMBLER', label: '도박 중독', wish: '카지노 대박' },
-  { code: 'FISH_DEX', label: '물고기 도감 채우기', wish: '물고기 도감 채우기' },
+  { code: 'FISH_DEX', label: '수산생물 도감 채우기', wish: '수산생물 도감 200종 채우기' },
   { code: 'HOME_OWNER', label: '집 사기', wish: '내 집 마련' },
   { code: 'CAR_LOVER', label: '차 사기', wish: '내 차 갖기' },
   { code: 'STORY', label: '메인스토리 끝까지', wish: '메인스토리 끝까지' },

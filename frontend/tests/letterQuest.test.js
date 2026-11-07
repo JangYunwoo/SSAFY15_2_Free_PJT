@@ -264,9 +264,9 @@ test('every new letter action has a guide target in the engine', () => {
 });
 
 // 보상은 범위로 보여 주고(열린 편지) 끝나면 받은 냥을 보여 준다
-test('quest help shows the reward range for open letters and the paid coins once done', () => {
+test('quest help shows one fixed reward amount, never a range', () => {
   const bang = readFileSync(new URL('../src/components/QuestBang.jsx', import.meta.url), 'utf8');
-  assert.match(bang, /t\('questBangRewardRange', \{ min: letter\.rewardMin\.toLocaleString\(\), max: letter\.rewardMax\.toLocaleString\(\) \}\)/);
-  assert.match(readFileSync(new URL('../src/i18n/locales/ko.js', import.meta.url), 'utf8'), /questBangRewardRange: '보상 \{min\}~\{max\}냥'/);
+  assert.match(bang, /t\('questBangReward', \{ amount: letter\.reward\.toLocaleString\(\) \}\)/);
   assert.match(bang, /letter\.reward > 0/);
+  assert.doesNotMatch(bang, /rewardMin|rewardMax/);
 });

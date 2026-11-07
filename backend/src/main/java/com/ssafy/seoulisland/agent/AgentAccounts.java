@@ -69,6 +69,22 @@ public class AgentAccounts {
                 """).param("pids", List.copyOf(playerIds)).param("ids", safeConfiguredIds()).query(UUID.class).list());
     }
 
+    /** 실행기가 모든 에이전트에게 실제 면허 원장과 게임 플레이 기록을 만들기 위한 체크리스트. */
+    public Map<String, Object> requiredActivities(UUID playerId) {
+        requireAgent(playerId);
+        boolean drivingLicense = db.sql("SELECT EXISTS(SELECT 1 FROM player_driving_licenses WHERE player_id=?)")
+                .param(playerId).query(Boolean.class).single();
+        boolean gamePlayed = db.sql("""
+                SELECT EXISTS(
+                  SELECT 1 FROM minigame_runs WHERE player_id=? AND status IN ('ACCEPTED','LEGACY')
+                  UNION ALL
+                  SELECT 1 FROM player_game_xp WHERE player_id=? AND plays > 0
+                )
+                """).params(playerId, playerId).query(Boolean.class).single();
+        return Map.of("drivingLicense", drivingLicense, "gamePlayed", gamePlayed,
+                "complete", drivingLicense && gamePlayed);
+    }
+
     /** 에이전트 플레이어 (관리자 화면용). 아직 실행기가 가입하지 않은 카드는 제외된다. */
     public List<Map<String, Object>> players() {
         return db.sql("""

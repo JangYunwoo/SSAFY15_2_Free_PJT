@@ -351,10 +351,11 @@ public class FishCollectionService {
 
     private Map<String, String> speciesMeta() {
         Map<String, String> meta = new LinkedHashMap<>();
-        db.sql("SELECT code,sci_name,traits,shape,sources,toxic FROM fish_species").query((rs, i) -> {
+        db.sql("SELECT code,sci_name,traits,shape,sources,toxic,kind FROM fish_species").query((rs, i) -> {
             meta.put(rs.getString("code") + ".sci", rs.getString("sci_name"));
             meta.put(rs.getString("code") + ".traits", rs.getString("traits"));
             meta.put(rs.getString("code") + ".shape", rs.getString("shape"));
+            meta.put(rs.getString("code") + ".kind", rs.getString("kind"));
             meta.put(rs.getString("code") + ".sources", rs.getString("sources"));
             meta.put(rs.getString("code") + ".toxic", String.valueOf(rs.getBoolean("toxic")));
             return null;
@@ -373,6 +374,7 @@ public class FishCollectionService {
         m.put("zones", List.copyOf(s.zones()));
         m.put("minAccess", s.minAccess().name());
         m.put("shape", meta.get(s.code() + ".shape"));
+        m.put("kind", meta.getOrDefault(s.code() + ".kind", "FISH")); // 물고기 · 갑각류 · 두족류 (미획득도 필터용으로 보임)
         if (have) {
             m.put("name", s.name());
             m.put("sci", meta.get(s.code() + ".sci"));

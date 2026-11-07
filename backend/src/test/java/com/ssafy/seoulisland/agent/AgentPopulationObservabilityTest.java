@@ -170,6 +170,35 @@ class AgentPopulationObservabilityTest {
     }
 
     @Test
+    @DisplayName("자동 채우기는 생성기가 뽑은 한국어 · 영어 · 일본어 · 중국어권과 서로 다른 성향을 보존한다")
+    void 자동_채우기_다양성() {
+        long before = cards();
+        target((int) before + 40);
+        try {
+            List<Map<String, Object>> captured = new java.util.ArrayList<>();
+            AgentAccounts accounts = mock(AgentAccounts.class);
+            when(accounts.players()).thenReturn(List.of());
+            when(accounts.agentIdsAmong(any())).thenReturn(java.util.Set.of());
+            doAnswer(inv -> {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> card = new java.util.LinkedHashMap<>((Map<String, Object>) inv.getArgument(0));
+                captured.add(card);
+                return Map.of("loginId", "agent" + captured.size(), "nickname", card.get("nickname"), "card", card);
+            }).when(accounts).createFullCard(any());
+
+            Map<String, Object> result = new AgentAutoPopulation(db, accounts, generator, island, true)
+                    .fill(40, new Random(17), "admin");
+
+            assertThat(result).containsEntry("created", 40);
+            assertThat(captured).extracting(c -> c.get("locale")).contains("ko-KR", "en-US", "ja-JP", "zh-CN");
+            assertThat(captured).extracting(c -> c.get("nicknameStyle")).doesNotContainNull();
+            assertThat(captured.stream().map(c -> c.get("stats")).distinct().count()).isGreaterThan(20);
+        } finally {
+            target(50);
+        }
+    }
+
+    @Test
     @DisplayName("관리자 상태 화면: 목표 · 카드 수 · 접속 수 · 최근 성공/실패 · 마지막 실패 이유, 관리자만")
     @SuppressWarnings("unchecked")
     void 상태() {

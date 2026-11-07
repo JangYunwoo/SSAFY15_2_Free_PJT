@@ -211,7 +211,11 @@ public final class FishingRules {
 
     /** 어종 · 크기 · 길이 · 판매가 추첨. rnd 는 [0,1) 균등 난수 (서버 SecureRandom, 테스트는 시드 고정). */
     public Draw draw(Conditions c, DoubleSupplier rnd) {
-        List<Entry> pool = pool(c);
+        return draw(pool(c), rnd);
+    }
+
+    /** 이미 만든 추첨 풀에서 뽑기 (같은 조건으로 여러 번 뽑을 때 풀을 한 번만 만든다). */
+    public Draw draw(List<Entry> pool, DoubleSupplier rnd) {
         if (pool.isEmpty()) return null;
         double roll = rnd.getAsDouble();
         Species picked = pool.getLast().species();
