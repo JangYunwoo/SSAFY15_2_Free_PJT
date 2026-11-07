@@ -99,4 +99,23 @@ class AgentRosterApiTest {
         assertThat(api().send("GET", "/api/v1/agent/duty", null, api().newSession()).status()).isEqualTo(403);
         api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("mode", "auto", "targetOnline", 30, "shiftHours", 3, "reason", "기본값으로"), admin);
     }
+
+    @Test
+    @DisplayName("에이전트 수 목표까지 지금 채우면 한글 닉네임 · 한국어권 · 목표 종류가 있는 카드가 그 수만큼 생긴다")
+    void 채우기() {
+        Map<String, String> admin = admin();
+        long before = jdbc.queryForObject("SELECT count(*) FROM agent_cards WHERE enabled", Long.class);
+        api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("populationTarget", (int) before + 3, "reason", "세 명 더"), admin);
+        Res filled = api().sendWithHeaders("POST", "/api/v1/admin/agents/population-fill", Map.of("reason", "시험"), admin);
+        assertThat(filled.status()).isEqualTo(200);
+        assertThat(filled.body()).containsEntry("created", 3);
+        List<Map<String, Object>> cards = jdbc.queryForList("SELECT nickname, card->>'locale' AS locale, card->'goalTypes' AS goals FROM agent_cards ORDER BY created_at DESC LIMIT 3");
+        assertThat(cards).allSatisfy(c -> {
+            assertThat((String) c.get("nickname")).matches("[가-힣]+[0-9]*");
+            assertThat(c.get("locale")).isEqualTo("ko-KR");
+            assertThat(c.get("goals")).isNotNull();
+        });
+        assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/population-fill", Map.of("reason", "더 없음"), admin).body()).containsEntry("created", 0);
+        api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("populationTarget", 50, "reason", "기본값으로"), admin);
+    }
 }

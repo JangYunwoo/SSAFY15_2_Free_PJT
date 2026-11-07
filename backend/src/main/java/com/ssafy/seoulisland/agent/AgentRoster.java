@@ -73,6 +73,10 @@ public class AgentRoster {
         if (!List.of("auto", "all_in", "all_out").contains(mode)) throw new ApiProblem(400, "INVALID_MODE", "mode 는 auto · all_in · all_out 입니다.");
         int target = intOf(in.get("targetOnline"), now.targetOnline(), 0, 500, "targetOnline 은 0~500 입니다.");
         int shift = intOf(in.get("shiftHours"), now.shiftHours(), 1, 24, "shiftHours 는 1~24 입니다.");
+        if (in.get("populationTarget") != null) {
+            int population = intOf(in.get("populationTarget"), 50, 0, 200, "populationTarget 은 0~200 입니다.");
+            db.sql("UPDATE agent_workforce SET population_target=? WHERE id=1").param(population).update();
+        }
         db.sql("""
                 INSERT INTO agent_workforce(id,mode,target_online,shift_hours,updated_by,updated_at) VALUES (1,?,?,?,?,now())
                 ON CONFLICT (id) DO UPDATE SET mode=EXCLUDED.mode,target_online=EXCLUDED.target_online,shift_hours=EXCLUDED.shift_hours,
@@ -164,6 +168,7 @@ public class AgentRoster {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("mode", s.mode());
         out.put("targetOnline", s.targetOnline());
+        out.put("populationTarget", db.sql("SELECT population_target FROM agent_workforce WHERE id=1").query(Integer.class).optional().orElse(0));
         out.put("shiftHours", s.shiftHours());
         out.put("agents", all.size());
         out.put("enabledAgents", all.stream().filter(Member::enabled).count());
