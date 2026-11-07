@@ -216,3 +216,30 @@ test('생활 루프: 쇼핑 후보가 들어가고, 고르면 가게 안 쇼핑�
   life.shopping = { candidate: () => null };
   assert.ok(!life.candidates().some((c) => c.id === 'shopping'), '살 게 없으면 후보 없음');
 });
+
+// Value: protects=다른 실행기 · 사람이 쓰는 계산대 · 진열대 앞에 겹쳐 서지 않고, 계산대가 계속 차 있으면 구매하지 않음; fails_when=자리 예약 없이 같은 계산대 좌표에서 결제; why_new=11-07 터미널 3 자리 lease; seam=Shopping useSpots · SpotLease; no_claim=실제 서버 lease 만료
+test('자리 예약: 계산대가 계속 차 있으면 기다리다 구경만 하고, 비어 있으면 예약하고 사고 반납한다', async () => {
+  for (const counterFree of [false, true]) {
+    const a = setup();
+    const held = new Set();
+    const base = a.s.api;
+    const api = async (method, path, body, opts) => {
+      if (path === '/api/v1/agent/spots/reserve') {
+        if (body.activity === 'shop_counter' && !counterFree) return { ok: true, json: { reserved: false } };
+        const id = `${body.activity}_${held.size + 1}`; held.add(id);
+        return { ok: true, json: { reserved: true, spotId: id, x: 0, z: -1.15, place: body.place } };
+      }
+      if (method === 'DELETE' && path.startsWith('/api/v1/agent/spots/')) { held.delete(decodeURIComponent(path.split('/').pop())); return { ok: true, json: {} }; }
+      return base(method, path, body, opts);
+    };
+    api.wander = a.wander;
+    a.shopping.api = api;
+    a.shopping.useSpots = true;
+    const r = await a.shopping.session({ travel: a.travel, spots: grid.spots });
+    const bought = a.s.calls.some((c) => c.path === '/api/v1/me/customization/purchases');
+    assert.equal(bought, counterFree, counterFree ? '계산대 예약 뒤 구매' : '계산대가 차 있으면 안 삼');
+    if (!counterFree) assert.match(r.summary, /구경만/);
+    assert.equal(held.size, 0, '모든 자리 반납');
+    assert.equal(a.wander.place, 'world');
+  }
+});

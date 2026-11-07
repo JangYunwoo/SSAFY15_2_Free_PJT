@@ -30,6 +30,7 @@
 - **세계 상태** (`world.mjs`): 생활 사건 · 행동 결과를 이벤트(멱등 eventId)로 남기고, 5분마다 원장 사실로 물고기 · 지갑 기억을 고치고, 2분마다 마지막 상태를 저장해 재시작 때 되살린다 ([docs/designs/agent-world-state.md](../docs/designs/agent-world-state.md))
 - **교대 출근** (`runner.mjs` `checkDuty`): 15초마다 `GET /api/v1/agent/duty` 로 출근 차례인지 묻는다. 관리자 화면 맨 위에서 모두 출근 · 모두 퇴근 · 교대 자동(동시 접속 목표 기본 30명 · 교대 길이 기본 3시간)을 고른다. 교대 자동은 접속 시간대가 맞는 에이전트가 더 자주 나오고 출근 시각이 사람마다 어긋난다 (`AgentRoster`)
 - **평가기** (`telemetry.mjs`): 행동마다 고름 → 시작 → 끝/실패를 멱등 키로 서버에 남기고, 1분마다 상태를 보낸다. 같은 이유로 3번 연달아 실패한 활동은 30분 쉰다 (지표 정의 [docs/designs/agent-evaluation.md](../docs/designs/agent-evaluation.md))
+- **장소 분산 · 자리 · 제작 차** (`places.mjs` · `carmarket.mjs`): 서버 장소 목록(사람 · 에이전트 수 · 수용 · 사람 몫)으로 비어 있는 매장 · 카지노 · 게임장을 더 고르고, 사람이 몰리면 먼저 나간다. 카지노 슬롯 · 계산대 · 진열대는 서버 자리 예약으로 한 명만, 사람이 오면 양보, 재시작 때 모두 반납. 차 목표가 있으면 사람이 만든 차를 거래소에서 사서 내 차로 탄다 (서버 정책 안에서) ([docs/designs/agent-visible-life.md](../docs/designs/agent-visible-life.md))
 걷기 지도는 `data/walkgrid.json` (지도가 바뀌면 `node agents/tools/bake-walkgrid.mjs` 로 다시 굽기).
 
 ## 실행

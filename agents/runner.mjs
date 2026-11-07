@@ -50,6 +50,8 @@ import { Learner } from './learning.mjs';
 import { supervise } from './supervisor.mjs';
 import { Casino } from './casino.mjs';
 import { ShopOccupancy, Shopping } from './shopping.mjs';
+import { PLACES, releaseAllSpots } from './places.mjs';
+import { CarMarket } from './carmarket.mjs';
 import { Home } from './home.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -160,11 +162,18 @@ class Agent {
     // 2026-11-07 생활 동선 4: 강원아일랜드 카지노까지 실제로 가고, 적극적 성향은 돈이 떨어지면 낚시 · 카트 판매로 모아서 돌아간다
     //  최소 생활 자금 · 일일 손실 한도 · 재방문 대기 · 순환 낚시 횟수는 config.json "casino"
     this.life.casino = new Casino({ card, api, log: (m) => log(this.who, m), coins: () => this.farm.coins, budget: this.budget,
-      setCoins: (n) => { this.farm.coins = n; }, settings: config.casino });
+      setCoins: (n) => { this.farm.coins = n; }, settings: config.casino, places: PLACES, useSpots: true });
     // 2026-11-07 생활 동선 1: 가구는 가구점 안에 들어가서 산다 (큰 결정 루프는 가구를 몰래 사지 않음)
     this.life.shopping = new Shopping({ card, api, wander: this.wander, occupancy: SHOP_OCCUPANCY, log: (m) => log(this.who, m), budget: this.budget,
       spendable: (coin) => this.planner ? this.planner.spendable(coin) : coin,
-      peopleIn: (place) => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === place && !this.agentNames.has(o.name)).length });
+      peopleIn: (place) => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === place && !this.agentNames.has(o.name)).length,
+      places: PLACES, useSpots: true });
+    this.minigame.places = PLACES; // 터미널 3: 게임장 인구밀도 (사람 몫 · 빈 게임장 우선)
+    // 실내 입장 직후 장소를 바로 섬 서버에 보내고(다음 틱을 기다리지 않음) 상태 보고도 바로 남긴다
+    this.life.onPlaceSync = () => this.syncPlace();
+    // 터미널 3: 사람이 만든 차를 거래소에서 사서 내 차로 탄다 (서버 AgentMarketGuard 정책 안에서)
+    this.carMarket = new CarMarket({ card, api, log: (m) => log(this.who, m), coins: () => this.farm.coins, budget: this.budget,
+      agentNames: this.agentNames, tracker: this.tracker, onEvent: (type, payload) => this.events.emit(type, { payload, place: this.wander.place }) });
     const shown = (how, key) => this.events.emit('visibility.shown', { payload: { how }, place: this.wander.place, correlationId: key ?? this.life.action?.key ?? null });
     this.life.onShown = shown;
     this.minigame.onShown = (how) => shown(how);
@@ -307,6 +316,9 @@ class Agent {
     }
     const c = await this.http('GET', '/api/v1/auth/csrf');
     if (c.json?.headerName && c.json?.token) this.csrf = c.json;
+    // 재시작 · 다시 로그인: 지난 실행에서 못 돌려준 자리 예약을 모두 반납 (자리가 lease 만료까지 묶이지 않게)
+    const released = await releaseAllSpots((method, path, body) => this.http(method, path, body));
+    if (released) log(this.who, `지난 자리 예약 ${released}개 반납`);
     // 섬은 회원 꾸미기 값(player_customization)을 쓴다 (Island.authoritativeLook).
     // 유저가 처음 캐릭터를 만들 때와 같은 API. 이미 만들었으면 서버가 그대로 둔다
     const l = lookOf(this.card);
@@ -371,6 +383,7 @@ class Agent {
           this.chat.tick({ busy: this.life.busy, away: this.away, place: w.place });
           this.meetups?.tick(this.who).catch((error) => log(this.who, `같이놀기 오류: ${error.message}`));
           this.rides?.tick(this.who);
+          if (w.place !== this.beatPlace) { this.beatPlace = w.place; this.placeBeat(); } // 장소가 바뀌면 상태 보고를 바로
           const msg = JSON.stringify({ t: 'move', ...pose, pl: w.place });
           // 브라우저 net.js 와 같음: 바뀌면 바로, 그대로면 2초마다 한 번
           if (msg === last && now - lastAt < KEEPALIVE_MS) return;
@@ -574,6 +587,28 @@ class Agent {
     if (id && id !== this.ownVehicleId && this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'vehicle', id }));
     this.ownVehicleId = id;
     if (this.goals.outfits === null) await this.goals.loadOutfits().catch(() => null);
+    // 제작 차 거래: 탈 차가 없으면 가끔 거래소를 보고 산다. 사면 바로 내 차로 바꿔 탄다
+    const bought = await this.carMarket.tick({ hasVehicle: !!this.ownVehicleId }).catch(() => null);
+    if (bought?.ok && bought.vehicleAssetId) {
+      this.ownVehicleId = bought.vehicleAssetId;
+      if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'vehicle', id: bought.vehicleAssetId }));
+    }
+  }
+
+  /** 실내 입장 직후: 지금 자세 · 장소를 바로 보내고 서버가 받을 시간(약 3틱)을 기다린다 */
+  async syncPlace() {
+    const w = this.wander;
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'move', ...w.step(0), pl: w.place }));
+    if (w.place !== this.beatPlace) { this.beatPlace = w.place; this.placeBeat(); }
+    await sleep(Math.max(300, 3 * TICK_MS));
+  }
+
+  /** 장소가 바뀐 상태 보고 (서버는 장소가 바뀐 보고는 20초 안이어도 남긴다) */
+  placeBeat() {
+    if (!this.csrf || !this.online) return;
+    const body = heartbeatOf({ tracker: this.tracker, life: this.life, wander: this.wander, away: this.away, online: this.online,
+      forced: this.tracker.current?.source === 'admin', coins: this.farm.coins, waiting: this.life.waiting });
+    this.http('POST', '/api/v1/agent/heartbeat', body).catch(() => null);
   }
 
   /** 산 차를 실제로 탔다 (하루 한 번 서버에 기록 — 관리자 "산 차를 안 씀" 경고의 근거) */
@@ -605,6 +640,7 @@ class Agent {
           await this.relations.refresh();
           await this.population.refresh();
           await this.lifestyle();
+          await PLACES.refresh((method, path, body) => this.http(method, path, body)); // 장소 인구밀도 (프로세스 공용 · 30초 캐시)
           await this.goals.dress(this.tracker.current?.activity ?? 'idle', this.wander.place).catch(() => null); // 활동에 맞는 코디로
           await this.learner.flush();
           await this.learner.refresh();
