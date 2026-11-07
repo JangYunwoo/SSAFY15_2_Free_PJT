@@ -75,7 +75,9 @@ test('the aquatic catalog keeps the 83 old species and adds 117 fish, crustacean
     for (const o of before.species) {
       const n = byCode.get(o.code);
       assert.ok(n, `${o.code} kept`);
-      for (const k of ['name', 'grade', 'water', 'basePrice', 'weight', 'shape', 'cm']) assert.deepEqual(n[k], o[k], `${o.code}.${k} unchanged`);
+      // 부캉이(BUKHANG_SHARK)는 200종 뒤에 이름 · 등급 · 기준가를 일부러 바꿈 (S+ 급, 아래에서 따로 확인)
+      const fixed = o.code === 'BUKHANG_SHARK' ? ['water', 'weight', 'shape', 'cm'] : ['name', 'grade', 'water', 'basePrice', 'weight', 'shape', 'cm'];
+      for (const k of fixed) assert.deepEqual(n[k], o[k], `${o.code}.${k} unchanged`);
       assert.equal(n.kind, 'FISH', `${o.code} is a fish`);
     }
   }
@@ -100,6 +102,8 @@ test('the aquatic catalog keeps the 83 old species and adds 117 fish, crustacean
     }
   }
   const shark = byCode.get('BUKHANG_SHARK');
-  assert.equal(shark.name, '상어 북항이');
+  assert.equal(shark.name, '부캉이');
+  assert.equal(shark.grade, 'S+');
+  assert.equal(shark.basePrice, 950);
   assert.equal(shark.weight, 20);
 });

@@ -276,6 +276,43 @@
     },
     {
       "rank": 4,
+      "code": "BUKHANG_SHARK",
+      "name": "부캉이",
+      "sci": "Triakis scyllium",
+      "grade": "S+",
+      "water": "SEA",
+      "kind": "FISH",
+      "zones": [
+        "WEST_TIDAL",
+        "SOUTH_COAST",
+        "EAST_COAST",
+        "JEJU_REEF",
+        "OFFSHORE"
+      ],
+      "minAccess": "SHORE",
+      "cm": [
+        60,
+        150
+      ],
+      "weight": 20,
+      "difficulty": 0.9,
+      "color": "#7d8a94",
+      "basePrice": 950,
+      "traits": "북항 방파제를 돌아다니는 장난꾸러기 까치상어, 회색 몸에 검은 점과 높은 등지느러미",
+      "shape": "shark",
+      "sources": [
+        "NIFS",
+        "NIBR"
+      ],
+      "modifiers": {
+        "night": 1.5,
+        "baits": [
+          "SQUID"
+        ]
+      }
+    },
+    {
+      "rank": 5,
       "code": "STRIPED_MARLIN",
       "name": "청새치",
       "sci": "Kajikia audax",
@@ -314,7 +351,7 @@
       }
     },
     {
-      "rank": 5,
+      "rank": 6,
       "code": "BLACK_MARLIN",
       "name": "흑새치",
       "sci": "Istiompax indica",
@@ -353,7 +390,7 @@
       }
     },
     {
-      "rank": 6,
+      "rank": 7,
       "code": "BLUEFIN_TUNA",
       "name": "참다랑어",
       "sci": "Thunnus orientalis",
@@ -389,7 +426,7 @@
       }
     },
     {
-      "rank": 7,
+      "rank": 8,
       "code": "SAILFISH",
       "name": "돛새치",
       "sci": "Istiophorus platypterus",
@@ -428,7 +465,7 @@
       }
     },
     {
-      "rank": 8,
+      "rank": 9,
       "code": "OCEAN_SUNFISH",
       "name": "개복치",
       "sci": "Mola mola",
@@ -464,7 +501,7 @@
       }
     },
     {
-      "rank": 9,
+      "rank": 10,
       "code": "BIGEYE_TUNA",
       "name": "눈다랑어",
       "sci": "Thunnus obesus",
@@ -501,7 +538,7 @@
       }
     },
     {
-      "rank": 10,
+      "rank": 11,
       "code": "ROCK_BREAM",
       "name": "돌돔",
       "sci": "Oplegnathus fasciatus",
@@ -537,7 +574,7 @@
       }
     },
     {
-      "rank": 11,
+      "rank": 12,
       "code": "BROWN_CROAKER",
       "name": "민어",
       "sci": "Miichthys miiuy",
@@ -573,7 +610,7 @@
       }
     },
     {
-      "rank": 12,
+      "rank": 13,
       "code": "SEVENBAND_GROUPER",
       "name": "능성어",
       "sci": "Hyporthodus septemfasciatus",
@@ -609,7 +646,7 @@
       }
     },
     {
-      "rank": 13,
+      "rank": 14,
       "code": "BLACKTHROAT_SEAPERCH",
       "name": "금태(눈볼대)",
       "sci": "Doederleinia berycoides",
@@ -645,7 +682,7 @@
       }
     },
     {
-      "rank": 14,
+      "rank": 15,
       "code": "SHORTFIN_MAKO",
       "name": "청상아리",
       "sci": "Isurus oxyrinchus",
@@ -684,7 +721,7 @@
       }
     },
     {
-      "rank": 15,
+      "rank": 16,
       "code": "SWORDFISH",
       "name": "황새치",
       "sci": "Xiphias gladius",
@@ -721,7 +758,7 @@
       }
     },
     {
-      "rank": 16,
+      "rank": 17,
       "code": "GIANT_PACIFIC_OCTOPUS",
       "name": "대문어",
       "sci": "Enteroctopus dofleini",
@@ -760,7 +797,7 @@
       }
     },
     {
-      "rank": 17,
+      "rank": 18,
       "code": "TILEFISH",
       "name": "옥돔",
       "sci": "Branchiostegus japonicus",
@@ -796,7 +833,7 @@
       }
     },
     {
-      "rank": 18,
+      "rank": 19,
       "code": "YELLOWFIN_TUNA",
       "name": "황다랑어",
       "sci": "Thunnus albacares",
@@ -835,7 +872,7 @@
       }
     },
     {
-      "rank": 19,
+      "rank": 20,
       "code": "JAPANESE_SPINY_LOBSTER",
       "name": "닭새우",
       "sci": "Panulirus japonicus",
@@ -872,7 +909,7 @@
       }
     },
     {
-      "rank": 20,
+      "rank": 21,
       "code": "ROUGHSCALE_SOLE",
       "name": "줄가자미",
       "sci": "Clidoderma asperrimum",
@@ -911,7 +948,7 @@
       }
     },
     {
-      "rank": 21,
+      "rank": 22,
       "code": "SNOW_CRAB",
       "name": "대게",
       "sci": "Chionoecetes opilio",
@@ -950,7 +987,7 @@
       }
     },
     {
-      "rank": 22,
+      "rank": 23,
       "code": "MOTTLED_SKATE",
       "name": "홍어",
       "sci": "Beringraja pulchra",
@@ -989,7 +1026,7 @@
       }
     },
     {
-      "rank": 23,
+      "rank": 24,
       "code": "SPOTTED_KNIFEJAW",
       "name": "강담돔",
       "sci": "Oplegnathus punctatus",
@@ -1025,7 +1062,7 @@
       }
     },
     {
-      "rank": 24,
+      "rank": 25,
       "code": "BLACK_SEA_BREAM",
       "name": "감성돔",
       "sci": "Acanthopagrus schlegelii",
@@ -1065,7 +1102,7 @@
       }
     },
     {
-      "rank": 25,
+      "rank": 26,
       "code": "SPOTTED_HALIBUT",
       "name": "범가자미",
       "sci": "Verasper variegatus",
@@ -1104,7 +1141,7 @@
       }
     },
     {
-      "rank": 26,
+      "rank": 27,
       "code": "GREATER_AMBERJACK",
       "name": "잿방어",
       "sci": "Seriola dumerili",
@@ -1143,7 +1180,7 @@
       }
     },
     {
-      "rank": 27,
+      "rank": 28,
       "code": "SEA_BREAM",
       "name": "참돔",
       "sci": "Pagrus major",
@@ -1180,7 +1217,7 @@
       }
     },
     {
-      "rank": 28,
+      "rank": 29,
       "code": "JAPANESE_EEL",
       "name": "뱀장어(민물장어)",
       "sci": "Anguilla japonica",
@@ -1213,7 +1250,7 @@
       }
     },
     {
-      "rank": 29,
+      "rank": 30,
       "code": "AMUR_STURGEON",
       "name": "철갑상어",
       "sci": "Acipenser schrenckii",
@@ -1246,7 +1283,7 @@
       }
     },
     {
-      "rank": 30,
+      "rank": 31,
       "code": "BULLHEAD_WRASSE",
       "name": "혹돔",
       "sci": "Semicossyphus reticulatus",
@@ -1282,7 +1319,7 @@
       }
     },
     {
-      "rank": 31,
+      "rank": 32,
       "code": "OBSCURE_PUFFER",
       "name": "황복",
       "sci": "Takifugu obscurus",
@@ -1318,7 +1355,7 @@
       "toxic": true
     },
     {
-      "rank": 32,
+      "rank": 33,
       "code": "YELLOWTAIL",
       "name": "대방어",
       "sci": "Seriola quinqueradiata",
@@ -1358,7 +1395,7 @@
       }
     },
     {
-      "rank": 33,
+      "rank": 34,
       "code": "RED_STINGRAY",
       "name": "노랑가오리",
       "sci": "Hemitrygon akajei",
@@ -1398,7 +1435,7 @@
       "toxic": true
     },
     {
-      "rank": 34,
+      "rank": 35,
       "code": "PUFFER",
       "name": "복어(자주복)",
       "sci": "Takifugu rubripes",
@@ -1432,7 +1469,7 @@
       "modifiers": {}
     },
     {
-      "rank": 35,
+      "rank": 36,
       "code": "HAIRTAIL",
       "name": "갈치",
       "sci": "Trichiurus japonicus",
@@ -1472,7 +1509,7 @@
       }
     },
     {
-      "rank": 36,
+      "rank": 37,
       "code": "YELLOWTAIL_AMBERJACK",
       "name": "부시리",
       "sci": "Seriola lalandi",
@@ -1511,7 +1548,7 @@
       }
     },
     {
-      "rank": 37,
+      "rank": 38,
       "code": "SEA_BASS",
       "name": "농어",
       "sci": "Lateolabrax japonicus",
@@ -1543,7 +1580,7 @@
       "modifiers": {}
     },
     {
-      "rank": 38,
+      "rank": 39,
       "code": "BOTAN_SHRIMP",
       "name": "도화새우",
       "sci": "Pandalus hypsinotus",
@@ -1582,7 +1619,7 @@
       }
     },
     {
-      "rank": 39,
+      "rank": 40,
       "code": "CHUM_SALMON",
       "name": "연어",
       "sci": "Oncorhynchus keta",
@@ -1618,7 +1655,7 @@
       }
     },
     {
-      "rank": 40,
+      "rank": 41,
       "code": "YELLOW_GROUPER",
       "name": "구문쟁이",
       "sci": "Epinephelus awoara",
@@ -1654,7 +1691,7 @@
       }
     },
     {
-      "rank": 41,
+      "rank": 42,
       "code": "HAIRY_CRAB",
       "name": "털게",
       "sci": "Erimacrus isenbeckii",
@@ -1693,7 +1730,7 @@
       }
     },
     {
-      "rank": 42,
+      "rank": 43,
       "code": "OLIVE_FLOUNDER",
       "name": "넙치(광어)",
       "sci": "Paralichthys olivaceus",
@@ -1729,7 +1766,7 @@
       }
     },
     {
-      "rank": 43,
+      "rank": 44,
       "code": "PACIFIC_COD",
       "name": "대구",
       "sci": "Gadus macrocephalus",
@@ -1766,7 +1803,7 @@
       }
     },
     {
-      "rank": 44,
+      "rank": 45,
       "code": "JOHN_DORY",
       "name": "달고기",
       "sci": "Zeus faber",
@@ -1798,7 +1835,7 @@
       "modifiers": {}
     },
     {
-      "rank": 45,
+      "rank": 46,
       "code": "SMALLSCALE_BLACKFISH",
       "name": "긴꼬리벵에돔",
       "sci": "Girella leonina",
@@ -1837,7 +1874,7 @@
       }
     },
     {
-      "rank": 46,
+      "rank": 47,
       "code": "BLACKTIP_GROUPER",
       "name": "홍바리",
       "sci": "Epinephelus fasciatus",
@@ -1873,7 +1910,7 @@
       }
     },
     {
-      "rank": 47,
+      "rank": 48,
       "code": "KURUMA_PRAWN",
       "name": "보리새우",
       "sci": "Penaeus japonicus",
@@ -1910,7 +1947,7 @@
       }
     },
     {
-      "rank": 48,
+      "rank": 49,
       "code": "COMMON_OCTOPUS",
       "name": "참문어",
       "sci": "Octopus sinensis",
@@ -1947,7 +1984,7 @@
       }
     },
     {
-      "rank": 49,
+      "rank": 50,
       "code": "BIGFIN_REEF_SQUID",
       "name": "흰오징어",
       "sci": "Sepioteuthis lessoniana",
@@ -1983,43 +2020,6 @@
         "night": 1.3,
         "baits": [
           "SHRIMP"
-        ]
-      }
-    },
-    {
-      "rank": 50,
-      "code": "BUKHANG_SHARK",
-      "name": "상어 북항이",
-      "sci": "Triakis scyllium",
-      "grade": "A",
-      "water": "SEA",
-      "kind": "FISH",
-      "zones": [
-        "WEST_TIDAL",
-        "SOUTH_COAST",
-        "EAST_COAST",
-        "JEJU_REEF",
-        "OFFSHORE"
-      ],
-      "minAccess": "SHORE",
-      "cm": [
-        60,
-        150
-      ],
-      "weight": 20,
-      "difficulty": 0.9,
-      "color": "#7d8a94",
-      "basePrice": 160,
-      "traits": "북항 방파제를 돌아다니는 장난꾸러기 까치상어, 회색 몸에 검은 점과 높은 등지느러미",
-      "shape": "shark",
-      "sources": [
-        "NIFS",
-        "NIBR"
-      ],
-      "modifiers": {
-        "night": 1.5,
-        "baits": [
-          "SQUID"
         ]
       }
     },
