@@ -201,3 +201,69 @@ test('실행기가 못 하는 목표(직접 그린 차)는 바로 막힘으로 �
   assert.equal(r.failure, 'UNSUPPORTED_OBJECTIVE');
   assert.equal(s.calls.filter((c) => c.path === '/api/v1/agent/story/execution').at(-1).body.status, 'BLOCKED');
 });
+
+test('재시작 뒤: 서버에 4번 실패가 저장돼 있으면 다음 실패는 5번째 막힘(BLOCKED)이 되고 6시간 건너뛴다', async () => {
+  const { life, clock } = fakeLife();
+  const exec = { objectiveCode: visit.code, status: 'WAITING', attempts: 4, nextRetryAt: new Date(clock.now() - 1000).toISOString() };
+  const s = server([[at('GET', '/api/v1/me/main-story/agent-plan'), () => plan(visit, { execution: exec })]]);
+  life.failTravel = true;
+  const story = new StoryOrchestrator({ api: s.api, life, card: { stats: { story: 100 } }, ...clock, rng: () => 0 }); // 새 실행기
+  assert.equal(await story.tick(), visit.code);
+  assert.equal(story.failures.get(visit.code), 4);
+  await story.perform({ args: { objective: visit, act: 'PROLOGUE' } });
+  const saved = s.calls.filter((c) => c.path === '/api/v1/agent/story/execution').map((c) => c.body);
+  assert.equal(saved[0].status, 'RUNNING');
+  assert.equal(saved[0].attempts, 4, 'RUNNING 저장이 서버 실패 수를 0으로 덮지 않는다');
+  assert.equal(saved.at(-1).status, 'BLOCKED');
+  assert.equal(saved.at(-1).attempts, 5);
+  assert.equal(Date.parse(saved.at(-1).nextRetryAt) - clock.now(), PASS_RETRY_MS);
+});
+
+test('재시작 뒤: 다시 할 시각이 미래면 바로 줄에 넣지 않고, 메모리 값이 더 크면 서버 값으로 줄이지 않는다', async () => {
+  const { life, clock } = fakeLife();
+  let exec = { objectiveCode: visit.code, status: 'BLOCKED', attempts: 2, nextRetryAt: new Date(clock.now() + 60 * 60_000).toISOString() };
+  const s = server([[at('GET', '/api/v1/me/main-story/agent-plan'), () => plan(visit, { execution: exec })]]);
+  const story = new StoryOrchestrator({ api: s.api, life, card: { stats: { story: 100 } }, ...clock, rng: () => 0 });
+  assert.equal(await story.tick(), null, '재시도 시각 전');
+  assert.equal(story.retryAt.get(visit.code), clock.now() + 60 * 60_000);
+  story.failures.set(visit.code, 3);
+  clock.advance(61 * 60_000);
+  assert.equal(await story.tick(), visit.code);
+  assert.equal(story.failures.get(visit.code), 3, '작은 서버 값으로 되돌리지 않는다');
+});
+
+test('재시작 뒤: 성공하면 되살린 실패 수 · 재시도 시각을 지우고, 다른 목표로 넘어가면 이전 목표 기록도 지운다', async () => {
+  const { life, clock } = fakeLife();
+  let current = visit;
+  let exec = { objectiveCode: visit.code, status: 'WAITING', attempts: 2, nextRetryAt: null };
+  const s = server([[at('GET', '/api/v1/me/main-story/agent-plan'), () => plan(current, { execution: exec })]]);
+  const story = new StoryOrchestrator({ api: s.api, life, card: { stats: { story: 100 } }, ...clock, rng: () => 0 });
+  await story.tick();
+  assert.equal(story.failures.get(visit.code), 2);
+  await story.perform(life.agenda.take());
+  assert.equal(story.failures.has(visit.code), false);
+  assert.equal(story.retryAt.has(visit.code), false);
+  const last = s.calls.filter((c) => c.path === '/api/v1/agent/story/execution').at(-1).body;
+  assert.equal(last.attempts, 0);
+
+  // 다른 목표로 넘어감: 이전 목표 기록 제거
+  const other = new StoryOrchestrator({ api: s.api, life: fakeLife().life, card: { stats: { story: 100 } }, ...clock, rng: () => 0 });
+  other.failures.set(visit.code, 2);
+  current = { ...visit, code: 'WALK_TO_HONGDAE', place: 'hongdaepark' };
+  exec = { objectiveCode: current.code, status: 'PLANNED', attempts: 0 };
+  await other.tick();
+  assert.equal(other.failures.has(visit.code), false);
+});
+
+test('재시작 뒤: 서버 실행 상태가 없거나 형식이 틀려도 죽지 않고 0으로 처리한다', async () => {
+  for (const execution of [null, {}, { objectiveCode: visit.code, status: 'WAITING', attempts: 'x', nextRetryAt: 'bad' },
+    { objectiveCode: visit.code, status: 'WAITING', attempts: -3 }, { objectiveCode: visit.code, status: 'WAITING', attempts: 2.5 },
+    { objectiveCode: visit.code, status: 'RUNNING', attempts: 4 }]) {
+    const { life, clock } = fakeLife();
+    const s = server([[at('GET', '/api/v1/me/main-story/agent-plan'), () => plan(visit, { execution })]]);
+    const story = new StoryOrchestrator({ api: s.api, life, card: { stats: { story: 100 } }, ...clock, rng: () => 0 });
+    assert.equal(await story.tick(), visit.code, JSON.stringify(execution));
+    assert.equal(story.failures.get(visit.code) ?? 0, 0, JSON.stringify(execution));
+    assert.equal(story.retryAt.has(visit.code), false);
+  }
+});

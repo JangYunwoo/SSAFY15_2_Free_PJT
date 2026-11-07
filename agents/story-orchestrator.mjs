@@ -6,7 +6,7 @@
 //  행동 결과가 원장에 남으면 다음 조회에서 다음 목표가 나온다.
 //
 //  act → objective → task → current action 구조를 유지하고, 실행 상태는 서버(PUT /agent/story/execution)에 둬서
-//  재시작 뒤 이어서 한다. 실패는 원인별로 다시 할 시각을 정하고, 같은 목표 3번 실패면 대안 목표, 5번이면 건너뛰고 6시간 뒤 다시.
+//  재시작 뒤 이어서 한다 (계획을 읽을 때 서버의 실패 횟수 · 다시 할 시각을 되살림). 실패는 원인별로 다시 할 시각을 정하고, 같은 목표 3번 실패면 대안 목표, 5번이면 건너뛰고 6시간 뒤 다시.
 //  실행기가 못 하는 단계(차 그리기 · 레이싱 · 배틀로얄 …)는 서버가 passedObjectives 로 빼 주므로 다음 단계를 바로 한다.
 //  NPC 대화는 대화 → 행동 → 결과 보고를 한 묶음(correlationId)으로 남기고, LLM 추론 원문은 남기지 않는다.
 // ============================================================
@@ -70,6 +70,7 @@ export class StoryOrchestrator {
     if (!r?.ok) return null;
     const plan = r.json;
     this.plan = plan;
+    this.restore(plan);
     const done = plan.completedObjectives?.length ?? 0;
     if (done > this.completedSeen) { this.completedSeen = done; this.lastEvidenceAt = this.now(); }
     if (plan.execution?.paused) { this.log('스토리: 관리자가 일시 정지함'); return null; }
@@ -83,6 +84,28 @@ export class StoryOrchestrator {
       args: { objective, act: plan.act }, source: 'story', interruptible: false, maxAttempts: 1, timeoutMs: 45 * 60_000,
       key: `story:${objective.code}:${Math.floor(this.now() / STORY_CHECK_MS)}`, why: `${plan.act} ${objective.title}` });
     return queued ? objective.code : null;
+  }
+
+  /**
+   * 재시작 뒤 이어 하기: 서버에 저장된 실패 횟수 · 다시 할 시각(plan.execution)을 메모리로 되살린다.
+   * WAITING · BLOCKED 일 때만, 메모리 값이 더 크면 그대로 둔다. 계획에서 사라진(지나간) 목표의 기록은 지운다.
+   */
+  restore(plan) {
+    const now = this.now();
+    const exec = plan?.execution;
+    const codes = new Set([plan?.objective, ...(plan?.alternatives ?? [])].filter(Boolean).map((o) => o.code));
+    if (exec?.objectiveCode) codes.add(exec.objectiveCode);
+    for (const code of new Set([...this.failures.keys(), ...this.retryAt.keys()])) {
+      if (codes.has(code) || (this.retryAt.get(code) ?? 0) > now) continue;
+      this.failures.delete(code);
+      this.retryAt.delete(code);
+    }
+    if (!exec?.objectiveCode || !['WAITING', 'BLOCKED'].includes(exec.status)) return;
+    const code = String(exec.objectiveCode);
+    const attempts = Number.isInteger(exec.attempts) && exec.attempts >= 0 ? exec.attempts : 0;
+    if (attempts > (this.failures.get(code) ?? 0)) this.failures.set(code, attempts);
+    const retry = typeof exec.nextRetryAt === 'string' || typeof exec.nextRetryAt === 'number' ? new Date(exec.nextRetryAt).getTime() : NaN;
+    if (Number.isFinite(retry) && retry > now && retry > (this.retryAt.get(code) ?? 0)) this.retryAt.set(code, retry);
   }
 
   /** 다시 할 시각이 안 된 목표는 건너뛰고, 3번 연속 실패한 목표는 대안이 있으면 대안, 5번 실패(막힘)는 6시간 동안 패스 */
