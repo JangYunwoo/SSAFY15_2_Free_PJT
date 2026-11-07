@@ -67,7 +67,7 @@ const MIN = 60_000 / SPEEDUP;
 const rand = (a, b) => a + (b - a) * Math.random();
 const HTTP_TIMEOUT_MS = 30_000;
 // 10단계 대규모 실행: 실행기 하나가 맡을 최대 인원 · 한 에이전트가 계속 죽으면 그 에이전트만 쉬게
-const MAX_AGENTS = Math.max(1, Number(process.env.AGENT_MAX) || 500); // 기존 300+α 카드도 모두 띄워 300자리 안에서 교대시킨다
+const MAX_AGENTS = Math.max(1, Number(process.env.AGENT_MAX) || 150); // 운영 안전 상한. 필요하면 AGENT_MAX 로 더 낮출 수 있다.
 const HEARTBEAT_MS = 60_000; // 평가기 상태 보고 (서버는 20초 안의 재전송을 버린다)
 const SHOP_OCCUPANCY = new ShopOccupancy();
 const HOME_SPOTS_FILE = join(HERE, 'data', 'homespots.json'); // 2026-11-07 집 지을 자리 (tools/bake-homespots.mjs)
