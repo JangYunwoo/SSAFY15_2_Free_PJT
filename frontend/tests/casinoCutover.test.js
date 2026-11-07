@@ -38,7 +38,7 @@ else if(tool==='docker'){
   const format=args[2], ids=args.slice(3);
   for(const id of ids){
    const c=state.containers[id]; if(!c)process.exit(1);
-   if(format.includes('.Id'))console.log(id+'|/'+c.name+'|'+c.role+'|'+c.mount+' |'+c.running);
+   if(format.includes('.Id'))console.log(id+'|/'+c.name+'|'+c.role+'|'+c.mount+' |'+c.running+'|false');
    else if(format.includes('.Name'))console.log('/'+c.name+'|'+c.role+'|'+c.mount+' |'+c.running);
    else if(format.includes('.Restarting'))console.log(c.running+' false');
    else console.log(String(c.running));

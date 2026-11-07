@@ -29,23 +29,24 @@ role_units() {
 
 # Main, role-labelled nodes, and containers mounting this app's release JARs only.
 # PostgreSQL and other applications have neither these names nor these JAR mounts.
-app_containers() {
-  local ids id name role mounts running infos
+app_container_info() {
+  local ids id name role mounts running restarting infos
   ids="$(docker ps -aq)" || return 1
   [ -n "$ids" ] || return 0
-  infos="$(docker inspect -f '{{.Id}}|{{.Name}}|{{index .Config.Labels "seoulisland.role"}}|{{range .Mounts}}{{.Source}} {{end}}|{{.State.Running}}' $ids)" || return 1
-  while IFS='|' read -r id name role mounts running; do
-    case "$running" in true|false) ;; *) return 1 ;; esac
+  infos="$(docker inspect -f '{{.Id}}|{{.Name}}|{{index .Config.Labels "seoulisland.role"}}|{{range .Mounts}}{{.Source}} {{end}}|{{.State.Running}}|{{.State.Restarting}}' $ids)" || return 1
+  while IFS='|' read -r id name role mounts running restarting; do
+    case "$running $restarting" in 'true true'|'true false'|'false true'|'false false') ;; *) return 1 ;; esac
     if [[ "$name" =~ ^/seoulisland-(backend|arena|racing)-(blue|green)$ ]] \
       || [[ "$role" =~ ^(main|arena|racing)$ ]] \
       || [[ " $mounts " == *" $RELEASES/backend/"*.jar" "* ]]; then
-      printf '%s\n' "$id"
+      printf '%s|%s|%s|%s|%s|%s\n' "$id" "$name" "$role" "$mounts" "$running" "$restarting"
     fi
   done <<< "$infos"
 }
+app_containers() { app_container_info | cut -d'|' -f1; }
 
 stop_writers() {
-  local units unit ids id
+  local units unit ids info id name role mounts running restarting
   units="$(role_units)" || return 1
   for unit in $units; do systemctl stop "$unit" || return 1; done
   ids="$(app_containers)" || return 1
@@ -53,10 +54,10 @@ stop_writers() {
     docker update --restart=no $ids >/dev/null || return 1
     docker stop -t 60 $ids >/dev/null || return 1
   fi
-  ids="$(app_containers)" || return 1
-  for id in $ids; do
-    [ "$(docker inspect -f '{{.State.Running}} {{.State.Restarting}}' "$id")" = 'false false' ] || return 1
-  done
+  info="$(app_container_info)" || return 1
+  while IFS='|' read -r id name role mounts running restarting; do
+    [ -z "$id" ] || [ "$running $restarting" = 'false false' ] || return 1
+  done <<< "$info"
 }
 
 fail_closed() {
@@ -148,18 +149,18 @@ done
 
 inspect_live_release() {
 main=no; arena=no; racing=no
-ids="$(app_containers)"
-for id in $ids; do
-  [ "$(docker inspect -f '{{.State.Running}}' "$id")" = true ] || continue
+infos="$(app_container_info)"
+while IFS='|' read -r id name role mounts running restarting; do
+  [ -n "$id" ] || continue
+  [ "$running" = true ] || continue
   if grep -qxF "$id" "$STATE/stopped-containers"; then echo "Old application writer restarted: $id" >&2; exit 1; fi
-  IFS='|' read -r name role mounts running < <(docker inspect -f '{{.Name}}|{{index .Config.Labels "seoulisland.role"}}|{{range .Mounts}}{{.Source}} {{end}}|{{.State.Running}}' "$id")
   case " $mounts " in *" $RELEASES/backend/$tag.jar "*) ;; *) echo "Unexpected live application JAR: $name" >&2; exit 1 ;; esac
   case "$name|$role" in
     /seoulisland-backend-*'|'*|*'|main') main=yes ;;
     /seoulisland-arena-*'|'*|*'|arena') arena=yes ;;
     /seoulisland-racing-*'|'*|*'|racing') racing=yes ;;
   esac
-done
+done <<< "$infos"
 }
 inspect_live_release
 
