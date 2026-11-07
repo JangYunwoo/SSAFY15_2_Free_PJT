@@ -55,6 +55,13 @@ public class AgentMind {
     private final AgentChatTurns turns;
     private final AgentUserChatLearning style;
     private Clock clock = Clock.systemUTC();
+    private AgentDecisionExplanations explanations;
+
+    /** 판단 설명 저장소 (없으면 설명 없이 판단만) */
+    @Autowired(required = false)
+    void explanations(AgentDecisionExplanations explanations) {
+        this.explanations = explanations;
+    }
 
     @Autowired
     public AgentMind(JdbcClient db, AgentAccounts accounts, NpcThinkBridge brain, JsonMapper json, AgentAiGate gate,
@@ -96,10 +103,19 @@ public class AgentMind {
     public record Persona(String summary, String speech, Integer risk, Integer saving, List<String> likes, String wish) {
     }
 
+    /**
+     * explain (2026-11-07): 판단 설명용 구조화된 값 { rule, goal{types,wish}, personality{type,stats,risk,saving}, scores[{id,score,share,factors}],
+     * excluded[{id,reason}] }. 서버가 정해진 키 · 범위만 남긴다 ({@link AgentDecisionExplanations}).
+     */
     public record DecideRequest(List<Candidate> candidates, String rulePick, String ruleWhy, Map<String, Object> state,
-            Persona persona, String importance) {
+            Persona persona, String importance, Map<String, Object> explain) {
         public DecideRequest(List<Candidate> candidates, String rulePick, String ruleWhy, Map<String, Object> state, Persona persona) {
-            this(candidates, rulePick, ruleWhy, state, persona, null);
+            this(candidates, rulePick, ruleWhy, state, persona, null, null);
+        }
+
+        public DecideRequest(List<Candidate> candidates, String rulePick, String ruleWhy, Map<String, Object> state, Persona persona,
+                String importance) {
+            this(candidates, rulePick, ruleWhy, state, persona, importance, null);
         }
     }
 
@@ -211,6 +227,10 @@ public class AgentMind {
                 VALUES (?, CAST(? AS jsonb), ?, ?, CAST(? AS jsonb), ?, ?) RETURNING id
                 """).params(playerId, json.writeValueAsString(candidates), pick, why, json.writeValueAsString(evidence), by, latency)
                 .query(Long.class).single();
+        if (explanations != null) {
+            explanations.recordDecision(playerId, id, ids, pick, by, evidence.get("aiFailed") instanceof String f ? f : null,
+                    req.explain(), req.persona());
+        }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", id);
         out.put("pick", pick);
@@ -220,6 +240,11 @@ public class AgentMind {
     }
 
     public Map<String, Object> result(UUID playerId, long decisionId, String result) {
+        return result(playerId, decisionId, result, null, null);
+    }
+
+    /** 결과 붙이기. outcome(success · failure · skipped) · failureCode 는 판단 설명에만 쓴다 */
+    public Map<String, Object> result(UUID playerId, long decisionId, String result, String outcome, String failureCode) {
         requireAgent(playerId);
         if (result == null || result.isBlank()) {
             throw new ApiProblem(400, "INVALID_REQUEST", "결과가 비어 있습니다.");
@@ -229,6 +254,7 @@ public class AgentMind {
         if (n == 0) {
             throw new ApiProblem(404, "NOT_FOUND", "판단 기록이 없습니다.");
         }
+        if (explanations != null) explanations.recordOutcome(playerId, decisionId, outcome, failureCode);
         return Map.of("id", decisionId);
     }
 
@@ -255,7 +281,10 @@ public class AgentMind {
         out.put("relation", rel.relation());
         out.put("tone", rel.tone());
         if ("none".equals(rel.tone())) return silent(out, "BLOCKED");
-        if (!brain.available()) return silent(out, "LLM_UNAVAILABLE");
+        if (!brain.available()) {
+            if (explanations != null) explanations.recordSilentChat(playerId); // LLM 꺼짐 → 침묵 (받은 말은 남기지 않음)
+            return silent(out, "LLM_UNAVAILABLE");
+        }
         List<String> recent = req.recentReplies() == null ? List.of() : req.recentReplies().stream()
                 .filter(x -> x != null && !x.isBlank()).map(x -> clip(x, 80)).limit(8).toList();
         List<String> liked = feedbackLines(playerId, true);

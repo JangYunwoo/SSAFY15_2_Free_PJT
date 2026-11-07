@@ -174,3 +174,42 @@ test('성격: 낚시 좋아하면 낚시를 더 고르고 더 오래, 저축형�
   assert.ok(fisher.castsPerSession[1] > other.castsPerSession[1]);
   assert.ok(other.sellAt[0] > fisher.sellAt[0]);
 });
+
+test('판단 설명: 후보별 점수 · 곱한 값 · 비율, 빠진 후보와 이유 코드, 목표 · 성격 — 문장 · 대화는 없다', async () => {
+  const card = { ...daesan, goalTypes: ['FISH_DEX', 'HOME_OWNER'], personalityType: 'CALM', wish: '물고기 도감 채우기' };
+  const { life } = world(card, 3);
+  life.fish = 0;
+  life.loops = { blocked: (id) => id === 'fishing' };
+  const candidates = life.candidates();
+  assert.ok(!candidates.some((c) => c.id === 'fishing'), '반복 실패로 쉬는 낚시는 후보에서 빠진다');
+  const e = life.explain(candidates);
+  assert.equal(e.rule, 'weighted');
+  assert.deepEqual(e.goal.types, ['FISH_DEX', 'HOME_OWNER']);
+  assert.equal(e.personality.type, 'CALM');
+  assert.deepEqual(e.excluded, [{ id: 'fishing', reason: 'loop_blocked' }]);
+  assert.deepEqual(e.scores.map((x) => x.id), candidates.map((c) => c.id));
+  const share = e.scores.reduce((a, x) => a + x.share, 0);
+  assert.ok(Math.abs(share - 1) < 0.01, `비율 합 ${share}`);
+  for (const s of e.scores) {
+    assert.ok(Number.isFinite(s.score) && s.score >= 0);
+    assert.deepEqual(Object.keys(s.factors).sort(), ['bias', 'context', 'goalType', 'interest', 'learned', 'like', 'participation', 'personality', 'population', 'profile', 'repetition']);
+    const product = Object.values(s.factors).reduce((a, b) => a * b, 1);
+    assert.ok(Math.abs(product - s.score) <= Math.max(0.01, s.score * 0.01), `${s.id} 점수 = 곱`);
+  }
+  assert.doesNotMatch(JSON.stringify(e), /about|summary|speech|prompt/, '후보 설명 문장 · 말투 · 프롬프트는 보내지 않는다');
+});
+
+test('판단 설명: 경제 한도로 빠진 후보는 economy_limit, 산책은 늘 남는다 · 결과는 성공/실패/건너뜀으로 보고', async () => {
+  const { life, calls } = world(daesan, 4);
+  life.allows = (id) => id !== 'fishing';
+  assert.deepEqual(life.explain(life.candidates()).excluded, [{ id: 'fishing', reason: 'economy_limit' }]);
+  assert.ok(life.candidates().some((c) => c.id === 'explore'));
+  life.allows = () => true;
+  const sent = [];
+  const orig = life.api;
+  life.api = async (m, p, b, o) => { if (p === '/api/v1/agent/decide') sent.push(b); return orig(m, p, b, o); };
+  await life.makePlan();
+  assert.equal(sent.length, 3);
+  assert.ok(sent.every((b) => b.explain && Array.isArray(b.explain.scores) && b.explain.scores.length >= 1), '판단 요청마다 설명');
+  assert.ok(calls.some((c) => c.path === '/api/v1/agent/decide'));
+});
