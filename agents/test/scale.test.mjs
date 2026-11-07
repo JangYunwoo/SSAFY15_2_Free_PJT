@@ -2,6 +2,7 @@
 // node --test agents/test/scale.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { supervise } from '../supervisor.mjs';
@@ -11,6 +12,11 @@ import { Life } from '../life.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const grid = WalkGrid.load(join(ROOT, 'data', 'walkgrid.json'));
+
+test('운영 실행기의 기본 동시 에이전트 상한은 150명이다', () => {
+  const runner = readFileSync(join(ROOT, 'runner.mjs'), 'utf8');
+  assert.match(runner, /Number\(process\.env\.AGENT_MAX\) \|\| 150/);
+});
 
 test('에이전트 하나가 죽으면 그 에이전트만 다시 시작하고, 계속 죽으면 쉬었다가 다시 한다', async () => {
   let t = 0, runs = 0;
