@@ -29,9 +29,9 @@ test('목표 종류는 최대 3개, 첫 종류가 꿈 문장, 저축형이면 �
   assert.deepEqual(applyGoals({ ...base, saving: 90 }, ['GAMBLER']).goalTypes, []);
 });
 
-test('성향 5개는 값마다 따로 무작위이고 서로 다르게 섞인다', () => {
-  for (let i = 0; i < 50; i++) {
-    const s = randomStats(Math.random);
+test('성향 5개는 값마다 따로 무작위이고 서로 다르게 섞인다 (가끔 실패하던 보정 수정: 높은 칸을 낮추지 않음)', () => {
+  for (let i = 0; i < 3000; i++) {
+    const s = randomStats(Math.random, i % 2 ? null : 'life');
     const v = Object.values(s);
     assert.equal(v.length, 5);
     assert.ok(v.every((x) => x >= 5 && x <= 95));
@@ -54,4 +54,11 @@ test('칸 하나만 랜덤: 다른 칸은 그대로', () => {
   const c = randomize({ ...base, summary: '그대로' }, 'stats', seq([0.1, 0.9, 0.5, 0.3, 0.7, 0.2]));
   assert.equal(c.summary, '그대로');
   assert.notDeepEqual(c.stats, base.stats);
+});
+
+test('성향이 모두 비슷하게 뽑혀도 보정 뒤 차이가 충분하다 (가장 높은 칸이 다시 낮아지지 않음)', () => {
+  const flat = () => 0.5; // between(10,90) = 50 다섯 개
+  const s = randomStats(flat);
+  const v = Object.values(s);
+  assert.ok(Math.max(...v) - Math.min(...v) >= 20, JSON.stringify(s));
 });

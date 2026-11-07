@@ -72,6 +72,33 @@ public final class AgentGoalTypes {
         return out;
     }
 
+    /** 이 목표가 지금 고른 것 · 성향과 부딪히는지: 도박 중독은 저축 savingLimit 이상 · 카지노 안 함과, 돈 많이 벌기 ↔ 효율적으로 벌기 */
+    static boolean conflicts(String code, List<String> chosen, int saving, String casino, int savingLimit) {
+        if ("GAMBLER".equals(code) && (saving >= savingLimit || "never".equals(casino))) return true;
+        return ("RICH".equals(code) && chosen.contains("EFFICIENT")) || ("EFFICIENT".equals(code) && chosen.contains("RICH"));
+    }
+
+    /**
+     * 부딪히는 목표를 지우지 않고 다른 목표로 다시 뽑는다 (2026-11-07). 결과는 늘 1~3개 · 중복 없음 · 서로 · 성향과 안 부딪힘.
+     * 입력이 비어 있으면 1~3개를 새로 뽑는다.
+     */
+    public static List<String> resolve(List<String> codes, int saving, String casino, int savingLimit, Random rng) {
+        List<String> wanted = codes == null || codes.isEmpty() ? draw(rng) : codes;
+        int size = Math.max(1, Math.min(3, wanted.size()));
+        List<String> out = new ArrayList<>();
+        for (String c : wanted) {
+            if (out.size() >= size) break;
+            if (CODES.contains(c) && !out.contains(c) && !conflicts(c, out, saving, casino, savingLimit)) out.add(c);
+        }
+        List<String> pool = new ArrayList<>(CODES);
+        java.util.Collections.shuffle(pool, rng);
+        for (String c : pool) {
+            if (out.size() >= size) break;
+            if (!out.contains(c) && !wanted.contains(c) && !conflicts(c, out, saving, casino, savingLimit)) out.add(c);
+        }
+        return out;
+    }
+
     /** 관리자 선택 화면용 목록 */
     public static List<Map<String, Object>> options() {
         return ALL.stream().map(g -> {

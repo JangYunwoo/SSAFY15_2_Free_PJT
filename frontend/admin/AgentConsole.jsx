@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { call } from '../src/api/v1.js';
 import { when, why } from './adminFormat.js';
 import { askText } from './adminDialog.js';
-import { ECONOMY_TYPES, GOAL_TYPES, PERSONALITY_TYPES, SPEECH_TYPES, applyEconomy, applyGoals, applyPersonality, applySpeech, randomize } from './agentCardOptions.js';
+import { ECONOMY_TYPES, GOAL_TYPES, PERSONALITY_TYPES, SPEECH_TYPES, applyEconomy, applyGoals, applyPersonality, applySpeech, randomize, resolveGoals } from './agentCardOptions.js';
+import { pickCandidate, toggleGoalKeepingOne } from './agentGeneratorUx.js';
 
 // ============================================================
 //  AI 에이전트 운영 화면 (로드맵 11단계)
@@ -256,6 +257,14 @@ export function CreateAgent({ onCreated, setError }) {
   const blank = { nickname: '', gender: 'm', look: { skin: '#f6cba6', hair: '#3b2416', shirt: '#7bc8f6', pants: '#4a6fa5' }, firstGoal: '', ...PRESETS.균형형 };
   const [card, setCard] = useState(blank);
   const [draft, setDraft] = useState(null); // 12단계 자동 생성 초안: { by, reason, expected, issues } — 저장은 검토 뒤 [추가]
+  const [candidates, setCandidates] = useState([]); // 닉네임 후보 (서버: 낱말 조합 · 욕설/사칭/비슷한 이름 제외)
+  /** 닉네임 후보 받기. fill 이면 첫 후보를 바로 칸에 넣는다 (저장은 아님) */
+  const loadNicknames = (fill) => call('GET', '/admin/agents/nickname-candidates?count=5', null, null, 15_000).then((r) => {
+    const list = r?.candidates || [];
+    setCandidates(list);
+    if (fill && list.length) setCard((c) => pickCandidate(c, list[0]));
+    if (!list.length) setError('닉네임 후보를 만들지 못했어요. 다시 눌러 주세요.');
+  }).catch((e) => setError(why(e)));
   /** AI로 생성: 초안만 받는다 (계정은 만들지 않음). mode all 전체 · partial 일부만 · similar 비슷한 에이전트 */
   const generate = async (mode) => {
     let regenerate;
@@ -278,7 +287,9 @@ export function CreateAgent({ onCreated, setError }) {
   };
   const set = (patch) => setCard((c) => ({ ...c, ...patch }));
   const dice = (part) => setCard((c) => randomize(c, part)); // 2026-11-07: 칸마다 무작위
-  const toggleGoal = (code) => setCard((c) => { const now = c.goalTypes || []; return applyGoals(c, now.includes(code) ? now.filter((x) => x !== code) : [...now, code].slice(-3)); });
+  /** 전부 랜덤: 미리보기만 채운다 (저장은 [추가]). 닉네임도 후보에서 */
+  const randomAll = () => { setDraft(null); dice('all'); loadNicknames(true); };
+  const toggleGoal = (code) => setCard((c) => toggleGoalKeepingOne(c, code, applyGoals));
   const setStat = (k, v) => setCard((c) => ({ ...c, stats: { ...c.stats, [k]: Math.max(0, Math.min(100, Number(v) || 0)) } }));
   const toggleList = (key, id) => setCard((c) => ({ ...c, [key]: c[key].includes(id) ? c[key].filter((x) => x !== id) : [...c[key], id] }));
   const preview = expectedBehavior(card);
@@ -292,8 +303,7 @@ export function CreateAgent({ onCreated, setError }) {
   return (
     <div className="card">
       <h3>에이전트 추가</h3>
-      <div className="row"><button type="button" onClick={() => dice('all')}>🎲 전부 랜덤</button>{Object.keys(PRESETS).map((p) => <button type="button" className="ghost" key={p} onClick={() => set(PRESETS[p])}>{p}</button>)}
-        <button type="button" onClick={() => generate('all')}>AI로 생성</button>
+      <div className="row">{Object.keys(PRESETS).map((p) => <button type="button" className="ghost" key={p} onClick={() => set(PRESETS[p])}>{p}</button>)}
         <button type="button" className="ghost" onClick={() => generate('partial')}>일부만 다시 생성</button>
         <button type="button" className="ghost" onClick={() => generate('similar')}>비슷한 에이전트 생성</button>
         <button type="button" className="ghost" onClick={() => generate('identity')}>이름 · 언어 다시 생성</button>
@@ -301,13 +311,17 @@ export function CreateAgent({ onCreated, setError }) {
       {draft && <p className="muted">초안 ({draft.by === 'ai' ? 'AI' : '규칙 생성기'}) · 생성 이유: {draft.reason} · 서버 예상: {Object.entries(draft.expected || {}).map(([k, v]) => `${k} ${v}%`).join(' · ')}{draft.issues.length ? ` · ${draft.issues.join(' / ')}` : ''} — 검토 · 수정 뒤 [추가]를 눌러야 저장됩니다.</p>}
       <fieldset><legend>기본 정보</legend><div className="row">
         <input aria-label="새 에이전트 닉네임" value={card.nickname} maxLength={8} placeholder="닉네임 1~8글자" onChange={(e) => set({ nickname: e.target.value })} />
+        <button type="button" className="ghost" onClick={() => loadNicknames(false)}>🎲 닉네임만 다시 뽑기</button>
         <select aria-label="성별" value={card.gender} onChange={(e) => set({ gender: e.target.value })}><option value="m">남자</option><option value="f">여자</option></select>
         <select aria-label="언어권" value={card.locale || 'ko-KR'} onChange={(e) => { const l = e.target.value; const p = l.slice(0, 2); set({ locale: l, primaryLanguage: p, chatLanguages: p === 'ko' ? ['ko'] : [p], koreanLevel: p === 'ko' ? 'fluent' : 'none', nicknameStyle: undefined, timezone: undefined }); }}>
           {Object.entries(LOCALE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
         {card.locale && card.locale !== 'ko-KR' && <select aria-label="한국어 수준" value={card.koreanLevel || 'none'} onChange={(e) => { const v = e.target.value; const p = card.primaryLanguage || card.locale.slice(0, 2); set({ koreanLevel: v, chatLanguages: v === 'none' ? [p] : [p, 'ko'] }); }}>
           {Object.entries(KOREAN_LEVEL_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}
         {['skin', 'hair', 'shirt', 'pants'].map((k) => <label key={k}>{({ skin: '피부', hair: '머리', shirt: '윗옷', pants: '바지' })[k]} <input type="color" value={card.look[k]} onChange={(e) => set({ look: { ...card.look, [k]: e.target.value } })} /></label>)}
-      </div></fieldset>
+      </div>
+      {candidates.length > 0 && <div className="row" role="group" aria-label="닉네임 후보"><small className="muted">후보 (눌러서 고르기)</small>
+        {candidates.map((n) => <button type="button" key={n} className={card.nickname === n ? '' : 'ghost'} aria-pressed={card.nickname === n} onClick={() => setCard((c) => pickCandidate(c, n))}>{n}</button>)}</div>}
+      </fieldset>
       <fieldset><legend>성격과 대화 <button type="button" className="ghost" onClick={() => { dice('personality'); dice('speech'); }}>🎲</button></legend><div className="row">
         <select aria-label="성격 종류" value={card.personalityType || ''} onChange={(e) => setCard((c) => applyPersonality(c, e.target.value))}>
           <option value="">성격 고르기</option>{PERSONALITY_TYPES.map((p) => <option key={p.code} value={p.code}>{p.label}</option>)}</select>
@@ -328,7 +342,7 @@ export function CreateAgent({ onCreated, setError }) {
       <fieldset><legend>목표와 경제 <button type="button" className="ghost" onClick={() => { dice('goals'); dice('economy'); }}>🎲</button></legend>
       <div className="row"><small className="muted">목표 종류 (최대 3개 섞기)</small>{GOAL_TYPES.map((g) => <label key={g.code}><input type="checkbox" checked={(card.goalTypes || []).includes(g.code)} onChange={() => toggleGoal(g.code)} />{g.label}</label>)}</div>
       <div className="row">
-        <select aria-label="경제 성향" value={card.economyType || ''} onChange={(e) => setCard((c) => applyGoals(applyEconomy(c, e.target.value), c.goalTypes || []))}>
+        <select aria-label="경제 성향" value={card.economyType || ''} onChange={(e) => setCard((c) => resolveGoals(applyEconomy(c, e.target.value), c.goalTypes || []))}>
           <option value="">경제 성향 고르기</option>{ECONOMY_TYPES.map((p) => <option key={p.code} value={p.code}>{p.label}</option>)}</select>
         <input aria-label="장기 목표" value={card.wish} maxLength={40} placeholder="장기 목표 (예: 포근한 집)" onChange={(e) => set({ wish: e.target.value })} />
         <input aria-label="첫 단기 목표" value={card.firstGoal} maxLength={40} placeholder="첫 단기 목표" onChange={(e) => set({ firstGoal: e.target.value })} />
@@ -339,8 +353,11 @@ export function CreateAgent({ onCreated, setError }) {
       <div className="row"><small className="muted">소비 우선순위</small>{Object.entries(SPENDING_LABEL).map(([id, l]) => <label key={id}><input type="checkbox" checked={card.spending.includes(id)} onChange={() => toggleList('spending', id)} />{l}</label>)}</div>
       </fieldset>
       <p><b>예상 행동:</b> {preview.share.map(([k, v]) => `${k} ${v}%`).join(' · ')} — {preview.notes.join(' · ')}</p>
-      <div className="row"><button type="button" onClick={submit} disabled={!card.nickname.trim()}>추가</button>
-        <span className="muted">추가하면 실행기가 15초 안에 카드를 읽고 같은 공통 비밀번호로 계정을 만든 뒤 입장합니다.</span></div>
+      <div className="row agent-create-actions">
+        <button type="button" className="ghost" onClick={randomAll}>🎲 전부 랜덤</button>
+        <button type="button" className="ghost" onClick={() => generate('all')}>AI로 생성</button>
+        <button type="button" onClick={submit} disabled={!card.nickname.trim()}>추가</button>
+        <span className="muted">랜덤 · AI 생성은 위 칸만 채웁니다 (저장 안 함). 확인 뒤 [추가]를 누르면 실행기가 15초 안에 카드를 읽고 같은 공통 비밀번호로 계정을 만든 뒤 입장합니다.</span></div>
     </div>
   );
 }

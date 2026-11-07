@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Chat, chatCandidates, replyDelayMs, speechStyleOf } from '../chat.mjs';
+import { CHAT_LIMITS, Chat, directedAt, normalizeLine, replyDelayMs, speechStyleOf } from '../chat.mjs';
+import { Dialogues } from '../dialogue.mjs';
 
 const cards = {
   loud: { summary: '시끄러운 단골', talk: 90, speech: '반말, ㅋㅋ 많음', wish: '슈퍼카', likes: ['fishing'] },
@@ -8,58 +9,157 @@ const cards = {
   polite: { summary: '성실한 저축러', talk: 50, speech: '존댓말, 이모티콘', wish: '2층 집' },
 };
 
-test('한국어 에이전트는 고정 문장이 없다 (그래도 간다 같은 말 금지)', () => {
-  for (const card of Object.values(cards)) assert.deepEqual(chatCandidates(card), []);
-});
-
-test('먼저 거는 말은 서버가 유저 채팅에서 배운 잡담을 말투대로 받아 보낸다', async () => {
-  const sent = [], calls = [];
-  const api = async (method, path, body) => {
-    calls.push({ method, path, body });
-    if (path.endsWith('/dialogue/small-talk')) return { ok: true, json: { text: '오늘 사람 많네' } };
+/** 가짜 서버: 답변권(한 메시지 한 명) · LLM 켜짐/꺼짐 */
+function fakeServer({ llm = true, replies = ['낚시 중이야 ㅋㅋ'] } = {}) {
+  const claims = new Set();
+  const calls = [];
+  let i = 0;
+  const api = (who) => async (method, path, body) => {
+    calls.push({ who, method, path, body });
+    if (path === '/api/v1/agent/chat/claim') {
+      if (body.kind === 'opener') return { ok: true, json: { granted: true } };
+      const key = body.messageId ?? `${body.speaker}|${body.text}`;
+      if (claims.has(key)) return { ok: true, json: { granted: false, reason: 'TAKEN' } };
+      claims.add(key);
+      return { ok: true, json: { granted: true, relation: 'friend', tone: 'casual' } };
+    }
+    if (path === '/api/v1/agent/chat-reply') {
+      if (!llm) return { ok: true, json: { reply: null, by: 'rule', reason: 'LLM_UNAVAILABLE' } };
+      return { ok: true, json: { reply: replies[i++ % replies.length], by: 'ai' } };
+    }
     return { ok: true, json: {} };
   };
-  const c = new Chat({ card: cards.polite, api, send: (m) => sent.push(m), rng: () => 0 });
-  assert.equal(await c.say(), '오늘 사람 많네');
-  assert.equal(sent[0].text, '오늘 사람 많네');
-  assert.equal(calls.find((x) => x.path.endsWith('/small-talk')).body.speechStyle, 'polite');
-  assert.ok(calls.some((x) => x.path.endsWith('/journal')));
+  return { api, calls };
+}
+
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+function agent(server, card, who, extra = {}) {
+  const sent = [], reasons = [];
+  const c = new Chat({ card: { ...card, nickname: who }, api: server.api(who), send: (m) => sent.push(m), rng: () => 0, sleep: async () => {},
+    report: (r) => reasons.push(r), ...extra });
+  c.onMessage({ t: 'welcome', you: `me-${who}`, players: [{ id: 'u', name: '민수' }] });
+  return { c, sent, reasons };
+}
+
+test('고정 문장이 없다: LLM 이 꺼져 있으면 먼저 말 걸기 · 답 · 쪽지 모두 침묵하고 이유만 남긴다', async () => {
+  const server = fakeServer({ llm: false });
+  for (const [n, card] of [cards.loud, cards.polite, { ...cards.loud, primaryLanguage: 'en', chatLanguages: ['en'], koreanLevel: 'none' }].entries()) {
+    const { c, sent, reasons } = agent(server, card, '돼산');
+    assert.equal(await c.say(), null);
+    assert.equal(await c.reply('돼산 뭐해?', '민수', false, `m-${n}`), null);
+    assert.equal(await c.answerFor('뭐해?', '민수', 'dm:1'), null);
+    assert.equal(sent.length, 0);
+    assert.deepEqual([...new Set(reasons)], ['LLM_UNAVAILABLE']);
+  }
+  assert.ok(!server.calls.some((x) => x.path.endsWith('/dialogue/small-talk') || x.path.endsWith('/dialogue/select')), '사람 문장 후보 · 고정 후보를 쓰지 않는다');
 });
 
-test('배운 잡담이 없으면 말하지 않는다', async () => {
-  const sent = [];
-  const c = new Chat({ card: cards.loud, api: async () => ({ ok: true, json: { text: null } }), send: (m) => sent.push(m), rng: () => 0 });
-  assert.equal(await c.say(), null);
+test('LLM 이 실패(네트워크 · 5xx)해도 침묵하고 예외를 내지 않는다', async () => {
+  const sent = [], reasons = [];
+  const c = new Chat({ card: { ...cards.loud, nickname: '돼산' }, send: (m) => sent.push(m), report: (r) => reasons.push(r), rng: () => 0,
+    api: async (method, path) => (path.endsWith('/claim') ? { ok: true, json: { granted: true } } : path.endsWith('/chat-reply') ? { ok: false, status: 502, json: {} } : { ok: true, json: {} }) });
+  assert.equal(await c.reply('돼산 뭐해?', '민수', false, 'm-1'), null);
+  const broken = new Chat({ card: cards.loud, send: (m) => sent.push(m), report: (r) => reasons.push(r), api: async () => { throw new Error('down'); } });
+  assert.equal(await broken.say(), null);
   assert.equal(sent.length, 0);
+  assert.deepEqual(reasons, ['LLM_FAILED', 'CLAIM_FAILED']);
 });
 
-test('외국어권은 자기 언어 짧은 말 중 AI가 고른 문장을 보내고 결과를 남긴다', async () => {
-  const sent = [], calls = [];
-  const en = { ...cards.loud, primaryLanguage: 'en', chatLanguages: ['en'], koreanLevel: 'none' };
-  const api = async (method, path, body) => {
-    calls.push({ method, path, body });
-    if (path.endsWith('/decide')) return { ok: true, json: { id: 7, pick: 'chat_2', by: 'ai' } };
-    return { ok: true, json: {} };
-  };
-  const c = new Chat({ card: en, api, send: (m) => sent.push(m), rng: () => 0 });
-  await c.say();
-  assert.equal(sent[0].text, chatCandidates(en)[1]);
-  assert.ok(calls.some((x) => x.path.includes('/decisions/7/result')));
+test('같은 사람 메시지에 에이전트 두 명이 동시에 답하지 않는다 (답변권은 먼저 얻은 한 명)', async () => {
+  const server = fakeServer();
+  const a = agent(server, cards.loud, '돼산');
+  const b = agent(server, cards.quiet, '산돼');
+  const msg = { t: 'chat', id: 'u', text: '돼산 산돼 뭐해?', messageId: 'msg-1' };
+  a.c.onMessage(msg);
+  b.c.onMessage(msg);
+  for (let k = 0; k < 6; k++) await flush();
+  assert.equal(a.sent.length + b.sent.length, 1);
+  assert.deepEqual([...a.reasons, ...b.reasons], ['TAKEN']);
 });
 
-test('사람이 없으면 시간당 1~2개, 하루 30개 제한', () => {
+test('부르지 않은 말에는 답하지 않고, 이름을 부르거나 방금 대화한 사람이 이어 물으면 답한다', async () => {
+  let now = 1_000_000;
+  const server = fakeServer({ replies: ['응 낚시 중', '노량진 근처야'] });
+  const { c, sent } = agent(server, cards.loud, '돼산', { now: () => now });
+  c.onMessage({ t: 'chat', id: 'u', text: '오늘 사람 많네', messageId: 'a' });
+  c.onMessage({ t: 'chat', id: 'u', text: '다들 뭐해?', messageId: 'b' });
+  await flush(); await flush();
+  assert.equal(sent.length, 0, '혼잣말 · 모두에게 한 질문에는 몰려 답하지 않는다');
+  c.onMessage({ t: 'chat', id: 'u', text: '돼산 뭐해?', messageId: 'c' });
+  for (let k = 0; k < 6; k++) await flush();
+  assert.equal(sent.length, 1);
+  now += 40_000;
+  c.onMessage({ t: 'chat', id: 'u', text: '어디야?', messageId: 'd' });
+  for (let k = 0; k < 6; k++) await flush();
+  assert.equal(sent.length, 2, '2분 안에 이어 묻는 말은 나에게 한 말');
+  assert.equal(directedAt('어디야?', '돼산', { lastReplyAt: 0, now }), false);
+});
+
+test('같은 호출자에게는 30초에 한 번만, 에이전트가 한 말에는 답하지 않는다', async () => {
+  let now = 1_000_000;
+  const server = fakeServer({ replies: ['응?', '왜 ㅋㅋ', '또 왜'] });
+  const { c, sent } = agent(server, cards.loud, '돼산', { now: () => now, agentNames: ['와카치카'] });
+  c.onMessage({ t: 'join', p: { id: 'w', name: '와카치카' } });
+  c.onMessage({ t: 'chat', id: 'u', text: '돼산', messageId: '1' });
+  for (let k = 0; k < 6; k++) await flush();
+  now += 10_000;
+  c.onMessage({ t: 'chat', id: 'u', text: '돼산 돼산', messageId: '2' });
+  for (let k = 0; k < 6; k++) await flush();
+  assert.equal(sent.length, 1);
+  now += CHAT_LIMITS.callerCooldownSec * 1000;
+  c.onMessage({ t: 'chat', id: 'u', text: '돼산 대답해', messageId: '3' });
+  for (let k = 0; k < 6; k++) await flush();
+  assert.equal(sent.length, 2);
+  c.onMessage({ t: 'chat', id: 'w', text: '돼산 뭐해?', messageId: '4' });
+  for (let k = 0; k < 6; k++) await flush();
+  assert.equal(sent.length, 2, '에이전트끼리 공개 답은 하지 않는다');
+});
+
+test('최근에 한 말과 같거나 정규화하면 같은 말은 다시 보내지 않는다', async () => {
+  const server = fakeServer({ replies: ['낚시 중 ㅋㅋ', '낚시 중ㅋㅋㅋ!'] });
+  const { c, sent, reasons } = agent(server, cards.loud, '돼산');
+  assert.equal(await c.reply('돼산 뭐해?', '민수', false, 'x1'), '낚시 중 ㅋㅋ');
+  assert.equal(await c.reply('돼산 뭐하냐고', '민수', false, 'x2'), null);
+  assert.equal(sent.length, 1);
+  assert.deepEqual(reasons, ['DUPLICATE']);
+  assert.equal(normalizeLine('낚시 중 ㅋㅋ'), normalizeLine('낚시 중ㅋㅋㅋ!'));
+});
+
+test('먼저 말 걸기는 60분 넘게 띄우고, LLM 한마디를 차례(opener)를 얻은 뒤에만 보낸다', async () => {
+  const server = fakeServer({ replies: ['오늘 바람 좋다'] });
   let now = 0;
-  const c = new Chat({ card: cards.loud, api: async (method, path) => (path.endsWith('/dialogue/select') ? { ok: true, json: { reply: '낚시 중 ㅋㅋ' } } : { ok: false }), send: () => {}, rng: () => 0, now: () => now });
-  assert.equal(c.nextAt, 30 * 60_000);
-  c.sentToday = 30; now = c.nextAt;
+  const { c, sent } = agent(server, cards.loud, '돼산', { now: () => now, context: () => ({ activity: 'fishing', place: 'world' }) });
+  assert.ok(c.nextAt >= 60 * 60_000);
+  for (const r of [0, 0.5, 0.99]) { c.rng = () => r; assert.ok(c.interval() >= CHAT_LIMITS.openerMinutes * 60_000); }
+  assert.equal(await c.say(), '오늘 바람 좋다');
+  const order = server.calls.filter((x) => x.who === '돼산').map((x) => x.path);
+  assert.ok(order.indexOf('/api/v1/agent/chat/claim') < order.indexOf('/api/v1/agent/chat-reply'));
+  const body = server.calls.find((x) => x.path === '/api/v1/agent/chat-reply').body;
+  assert.deepEqual([body.opener, body.activity, body.primaryLanguage], [true, 'fishing', 'ko']);
+  assert.equal(sent[0].text, '오늘 바람 좋다');
+  const denied = new Chat({ card: cards.loud, send: (m) => sent.push(m), api: async (m, p) => (p.endsWith('/claim') ? { ok: true, json: { granted: false, reason: 'OPENER_COOLDOWN' } } : { ok: true, json: { reply: '보내면 안 됨' } }) });
+  assert.equal(await denied.say(), null);
+  assert.equal(sent.length, 1);
+});
+
+test('하루 상한이 차면 먼저 말 걸지 않는다', () => {
+  let now = 0;
+  const c = new Chat({ card: cards.loud, api: async () => ({ ok: true, json: {} }), send: () => {}, rng: () => 0, now: () => now });
+  c.sentToday = CHAT_LIMITS.maxPerDay; now = c.nextAt;
   c.tick();
   assert.equal(c.sending, false);
 });
 
-test('다른 에이전트는 사람 수에서 제외한다', () => {
-  const c = new Chat({ card: cards.loud, api: async () => ({}), send: () => {}, agentNames: ['와카치카'], rng: () => 0 });
-  c.onMessage({ t: 'welcome', players: [{ id: 'a', name: '와카치카' }, { id: 'u', name: '민수' }] });
-  assert.equal([...c.people.values()].filter((x) => !c.agentNames.has(x)).length, 1);
+test('에이전트끼리 대본도 먼저 말 걸기 차례가 없으면 시작하지 않는다', async () => {
+  const sent = [];
+  const member = (granted) => ({ card: cards.loud, available: () => true, recent: () => [], send: (t) => sent.push(t), remember: () => {},
+    claimOpener: async () => granted, api: async () => ({ ok: true, json: { script: [{ who: 'self', text: 'a' }, { who: 'partner', text: 'b' }, { who: 'self', text: 'c' }] } }) });
+  const d = new Dialogues({ rng: () => 0, sleep: async () => {}, now: () => 1e12 });
+  d.register('돼산', member(false));
+  d.register('와카치카', member(true));
+  assert.equal(await d.tick('돼산'), false);
+  assert.equal(sent.length, 0);
 });
 
 test('NPC 친구끼리는 빠르고 유저에게는 천천히 답한다', () => {
@@ -75,75 +175,18 @@ test('카드 말투를 대사 후보 DB 말투(존댓말 · 짧은 반말 · 장
   assert.equal(speechStyleOf(cards.loud), 'playful');
 });
 
-test('호명된 질문에 답하고 최근 답변을 기억한다', async () => {
-  const sent = [];
-  const c = new Chat({ card: { ...cards.loud, nickname: '돼산' }, agentNames: ['와카치카'], api: async (method, path) => (path.endsWith('/dialogue/select') ? { ok: true, json: { reply: '낚시 중 ㅋㅋ' } } : { ok: false }),
-    send: (m) => sent.push(m), rng: () => 0, sleep: async () => {} });
-  c.onMessage({ t: 'welcome', you: 'me', players: [{ id: 'u', name: '민수' }] });
-  c.onMessage({ t: 'chat', id: 'u', text: '돼산 뭐해?' });
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(sent[0].t, 'chat');
-  assert.equal(c.recentReplies.length, 1);
+test('다른 에이전트는 사람 수에서 제외한다', () => {
+  const c = new Chat({ card: cards.loud, api: async () => ({}), send: () => {}, agentNames: ['와카치카'], rng: () => 0 });
+  c.onMessage({ t: 'welcome', players: [{ id: 'a', name: '와카치카' }, { id: 'u', name: '민수' }] });
+  assert.equal([...c.people.values()].filter((x) => !c.agentNames.has(x)).length, 1);
 });
 
-test('호명돼도 매번 답하지 않고 같은 사람의 연속 호출은 넘긴다', async () => {
-  const sent = [];
-  let now = 1_000_000;
-  const c = new Chat({ card: { ...cards.loud, nickname: '돼산' }, api: async (method, path) => (path.endsWith('/dialogue/select') ? { ok: true, json: { reply: '낚시 중 ㅋㅋ' } } : { ok: false }),
-    send: (m) => sent.push(m), rng: () => 0.99, now: () => now, sleep: async () => {} });
-  c.onMessage({ t: 'welcome', you: 'me', players: [{ id: 'u', name: '민수' }] });
-  c.onMessage({ t: 'chat', id: 'u', text: '돼산 뭐해?' });
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(sent.length, 0, '호명만으로 항상 답하지 않음');
-  c.rng = () => 0;
-  c.onMessage({ t: 'chat', id: 'u', text: '돼산 어디야?' });
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(sent.length, 1);
-  now += 1000;
-  c.onMessage({ t: 'chat', id: 'u', text: '돼산 또 답해봐' });
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.equal(sent.length, 1, '2분 안의 연속 호출은 넘김');
-});
-
-test('답은 서버 대사 후보 DB 에서 고르고(messageId 포함), AI 는 서버가 필요하다고 할 때만, 둘 다 없으면 답하지 않는다', async () => {
-  const run = async (select, aiReply = null) => {
-    const sent = [], calls = [];
-    const c = new Chat({ card: cards.loud, send: (m) => sent.push(m), context: () => ({ activity: 'fishing', place: 'world' }),
-      api: async (method, path, body) => {
-        calls.push({ path, body });
-        if (path.endsWith('/dialogue/select')) return { ok: true, json: select };
-        if (path.endsWith('/chat-reply')) return { ok: true, json: { reply: aiReply } };
-        return { ok: true, json: {} };
-      } });
-    const out = await c.reply('이거 봤어?', '민수', false, 'msg-1');
-    return { out, sent, calls };
-  };
-  const db = await run({ intent: 'UNKNOWN', reply: '오 뭔데 ㅋㅋ' });
-  assert.equal(db.sent[0].text, '오 뭔데 ㅋㅋ');
-  const sel = db.calls.find((x) => x.path.endsWith('/dialogue/select')).body;
-  assert.deepEqual([sel.messageId, sel.speaker, sel.activity, sel.speechStyle], ['msg-1', '민수', 'fishing', 'playful']);
-  assert.ok(!db.calls.some((x) => x.path.endsWith('/chat-reply')), '후보가 있으면 AI 를 부르지 않는다');
-  const ai = await run({ intent: 'FOLLOW_UP', reply: null, needsAi: true }, '아 그건 좀 웃기네 ㅋㅋ');
-  assert.equal(ai.sent[0].text, '아 그건 좀 웃기네 ㅋㅋ');
-  assert.equal(ai.calls.find((x) => x.path.endsWith('/dialogue/usage')).body.text, '아 그건 좀 웃기네 ㅋㅋ', 'AI 즉석 문장도 사용 이력에');
-  const silent = await run({ intent: 'ACKNOWLEDGE', reply: null, needsAi: false });
-  assert.equal(silent.out, null);
-  assert.equal(silent.sent.length, 0, '고정 문장으로 때우지 않는다');
-  const dup = await run({ duplicate: true, reply: '이미 한 말' });
-  assert.equal(dup.sent.length, 0, '같은 메시지에는 두 번 답하지 않는다');
-});
-
-
-test('15단계: 언어 프로필을 서버 대사 선택에 보내고, 외국어권은 그 언어로 먼저 말을 건다', async () => {
-  const { languageOf } = await import('../chat.mjs');
-  const en = { nickname: 'Lena', speech: '편한 반말', primaryLanguage: 'en', chatLanguages: ['en', 'ko'], koreanLevel: 'basic' };
-  assert.deepEqual(languageOf(en), { primary: 'en', languages: ['en', 'ko'], koreanLevel: 'basic' });
-  assert.deepEqual(languageOf({}), { primary: 'ko', languages: ['ko'], koreanLevel: 'fluent' });
-  assert.ok(chatCandidates(en).every((t) => !/[가-힣]/.test(t)), '한국어 초급 외국어권은 자기 언어로 먼저 말한다');
-  assert.deepEqual(chatCandidates({ ...en, koreanLevel: 'fluent' }), [], '한국어가 유창하면 유저 채팅에서 배운 한국어 잡담 (고정 문장 없음)');
-  const calls = [];
-  const c = new Chat({ card: en, send: () => {}, api: async (method, path, body) => { calls.push({ path, body }); return { ok: true, json: { reply: 'hey!' } }; } });
-  await c.reply('hi', 'Mina', false, 'm1');
-  const sel = calls.find((x) => x.path.endsWith('/dialogue/select')).body;
-  assert.deepEqual([sel.primaryLanguage, sel.languages, sel.koreanLevel], ['en', ['en', 'ko'], 'basic']);
+test('LLM 에는 이 상대와 최근 대화 4줄까지만 준다', async () => {
+  const server = fakeServer();
+  const { c } = agent(server, cards.loud, '돼산');
+  for (let k = 0; k < 8; k++) c.rememberConversation('민수', `상대: 말 ${k}`);
+  await c.reply('돼산 뭐해?', '민수', false, 'conv');
+  const body = server.calls.find((x) => x.path === '/api/v1/agent/chat-reply').body;
+  assert.deepEqual(body.recentConversation, ['상대: 말 4', '상대: 말 5', '상대: 말 6', '상대: 말 7']);
+  assert.equal(body.speaker, '민수');
 });

@@ -1,9 +1,12 @@
 package com.ssafy.seoulisland.agent;
 
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
@@ -52,6 +55,20 @@ public class AgentAccounts {
         return found;
     }
 
+    /**
+     * 관리자 [접속 중] 구분용: 주어진 플레이어 중 에이전트 계정인 것. 꺼 둔 카드도 사람은 아니므로 에이전트로 센다
+     * (권한 판단 {@link #isAgent} 는 켜진 카드만 본다). 한 번의 쿼리로 묻는다.
+     */
+    public Set<UUID> agentIdsAmong(Collection<UUID> playerIds) {
+        if (playerIds == null || playerIds.isEmpty()) return Set.of();
+        return new HashSet<>(db.sql("""
+                SELECT p.id FROM players p JOIN auth_identities ai ON ai.account_id=p.account_id
+                WHERE p.id IN (:pids) AND ai.provider='LOCAL' AND (
+                  ai.provider_subject IN (:ids) OR EXISTS(SELECT 1 FROM agent_cards c WHERE c.login_id=ai.provider_subject)
+                )
+                """).param("pids", List.copyOf(playerIds)).param("ids", safeConfiguredIds()).query(UUID.class).list());
+    }
+
     /** 에이전트 플레이어 (관리자 화면용). 아직 실행기가 가입하지 않은 카드는 제외된다. */
     public List<Map<String, Object>> players() {
         return db.sql("""
@@ -79,6 +96,7 @@ public class AgentAccounts {
     public Map<String, Object> createCard(String nickname, String gender, String personality) {
         String nick = nickname == null ? "" : nickname.strip();
         if (!NICKNAME.matcher(nick).matches()) throw new ApiProblem(400, "INVALID_NICKNAME", "닉네임은 1~8글자입니다.");
+        requireAllowedNickname(nick);
         if (!List.of("m", "f").contains(gender)) throw new ApiProblem(400, "INVALID_GENDER", "성별은 m 또는 f 입니다.");
         String type = personality == null ? "steady" : personality;
         Map<String, Object> preset = preset(type);
@@ -104,6 +122,7 @@ public class AgentAccounts {
     /** 관리자 생성 화면(11단계) · 자동 생성기(12단계)의 전체 카드. 검사는 {@link AgentCardRules} */
     public Map<String, Object> createFullCard(Map<String, Object> input) {
         Map<String, Object> card = AgentCardRules.normalize(input);
+        requireAllowedNickname(String.valueOf(card.get("nickname")));
         String loginId = "agent" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         Map<String, Object> full = new LinkedHashMap<>();
         full.put("loginId", loginId);
@@ -115,6 +134,14 @@ public class AgentAccounts {
             throw new ApiProblem(409, "ALREADY_EXISTS", "이미 쓰고 있는 닉네임입니다.");
         }
         return Map.of("loginId", loginId, "nickname", card.get("nickname"), "card", full);
+    }
+
+    /** 욕설 · 관리자 사칭 · 같은/숫자만 다른/비슷한 닉네임은 저장 전에 막는다 ({@link AgentNicknames}) */
+    private void requireAllowedNickname(String nickname) {
+        List<String> existing = db.sql("SELECT nickname FROM players WHERE nickname IS NOT NULL UNION SELECT nickname FROM agent_cards")
+                .query(String.class).list();
+        AgentNicknames.Rejection r = AgentNicknames.rejection(nickname, existing);
+        if (r != null) throw new ApiProblem(r.status(), r.code(), r.message());
     }
 
     private Map<String, Object> preset(String type) {

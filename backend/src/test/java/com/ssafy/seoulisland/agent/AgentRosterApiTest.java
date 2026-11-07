@@ -100,6 +100,37 @@ class AgentRosterApiTest {
         api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("mode", "auto", "targetOnline", 30, "shiftHours", 3, "reason", "기본값으로"), admin);
     }
 
+    @Autowired
+    private org.springframework.jdbc.core.simple.JdbcClient db;
+
+    @Autowired
+    private tools.jackson.databind.json.JsonMapper jsonMapper;
+
+    @Test
+    @DisplayName("모두 출근은 forcedOnDuty 로 실행기에 알리고, DB 에 저장돼 서버를 새로 띄워도 그대로 읽히며, 교대 자동 · 모두 퇴근이면 풀린다")
+    void 모두출근_유지() {
+        String a = agent("상주하나");
+        UUID id = player(a);
+        Map<String, String> admin = admin();
+        api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("mode", "all_in", "targetOnline", 0, "reason", "모두 출근 시험"), admin);
+        assertThat(api().send("GET", "/api/v1/agent/duty", null, a).body())
+                .containsEntry("onDuty", true).containsEntry("mode", "all_in").containsEntry("forcedOnDuty", true);
+        // 서버 재시작: 새 인스턴스가 DB 에서 다시 읽는다 (메모리 상태 없음)
+        AgentRoster restarted = new AgentRoster(db, jsonMapper);
+        assertThat(restarted.settings().mode()).isEqualTo("all_in");
+        assertThat(restarted.dutyOf(id).forced()).isTrue();
+        assertThat(restarted.dutyOf(id).onDuty()).isTrue();
+
+        // 교대 자동 (목표 0명): 강제 해제 → 이 에이전트는 퇴근 대상
+        api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("mode", "auto", "reason", "교대 자동"), admin);
+        assertThat(api().send("GET", "/api/v1/agent/duty", null, a).body())
+                .containsEntry("onDuty", false).containsEntry("mode", "auto").containsEntry("forcedOnDuty", false);
+        api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("mode", "all_out", "reason", "모두 퇴근"), admin);
+        assertThat(api().send("GET", "/api/v1/agent/duty", null, a).body())
+                .containsEntry("onDuty", false).containsEntry("forcedOnDuty", false);
+        api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("mode", "auto", "targetOnline", 30, "shiftHours", 3, "reason", "기본값으로"), admin);
+    }
+
     @Test
     @DisplayName("에이전트 수 목표까지 지금 채우면 한글 닉네임 · 한국어권 · 목표 종류가 있는 카드가 그 수만큼 생긴다")
     void 채우기() {
