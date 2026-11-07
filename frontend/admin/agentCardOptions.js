@@ -116,8 +116,13 @@ export function randomStats(rng = Math.random, top = null) {
   const stats = {};
   for (const k of STAT_KEYS) stats[k] = between(rng, [10, 90]);
   if (top && stats[top] < 70) stats[top] = between(rng, [70, 95]);
+  // 다 비슷하면(차이 30 미만) 가장 낮은 칸은 더 낮게, 가장 높은 칸은 높게 — 높은 칸을 낮춰 버리는 일이 없게 서로 다른 칸만 고친다
   const values = Object.values(stats);
-  if (Math.max(...values) - Math.min(...values) < 30) { stats[STAT_KEYS[Math.floor(rng() * 5) % 5]] = between(rng, [5, 25]); }
+  if (Math.max(...values) - Math.min(...values) < 30) {
+    const order = [...STAT_KEYS].sort((a, b) => stats[a] - stats[b]);
+    stats[order[0]] = between(rng, [5, 15]);
+    if (stats[order[4]] < 60) stats[order[4]] = between(rng, [60, 90]);
+  }
   return stats;
 }
 
