@@ -4,6 +4,7 @@ import { when, why } from './adminFormat.js';
 import { askText } from './adminDialog.js';
 import { AgentConsole, CreateAgent, KOREAN_LEVEL_LABEL, LOCALE_LABEL, STAT_LABEL } from './AgentConsole.jsx';
 import AgentUtterances from './AgentUtterances.jsx';
+import { fillResultText, populationStatusText } from './agentPopulationStatus.js';
 
 /** 지금 하는 일: 가장 최근 판단이 아직 끝나지 않았으면 그것, 끝났으면 쉬는 중 */
 function nowDoing(agent) {
@@ -325,9 +326,13 @@ export function WorkforceBar({ setError, onChanged }) {
   const [target, setTarget] = useState('');
   const [shift, setShift] = useState('');
   const [population, setPopulation] = useState('');
-  const load = useCallback(() => call('GET', '/admin/agents/workforce', null, null, 20_000).then((r) => {
-    setW(r); setTarget(String(r.targetOnline)); setShift(String(r.shiftHours)); setPopulation(String(r.populationTarget ?? ''));
-  }).catch((e) => setError(`출퇴근: ${why(e)}`)), [setError]);
+  const [status, setStatus] = useState(null); // 에이전트 수 채우기 상태 (목표 · 카드 · 접속 · 최근 성공/실패 · 마지막 실패)
+  const load = useCallback(() => {
+    call('GET', '/admin/agents/population-status', null, null, 20_000).then(setStatus).catch((e) => setStatus({ error: why(e) }));
+    return call('GET', '/admin/agents/workforce', null, null, 20_000).then((r) => {
+      setW(r); setTarget(String(r.targetOnline)); setShift(String(r.shiftHours)); setPopulation(String(r.populationTarget ?? ''));
+    }).catch((e) => setError(`출퇴근: ${why(e)}`));
+  }, [setError]);
   useEffect(() => { load(); }, [load]);
   const save = async (patch, label) => {
     const reason = await askText(`${label} 이유`);
@@ -353,11 +358,24 @@ export function WorkforceBar({ setError, onChanged }) {
           const reason = await askText(`에이전트를 ${w.populationTarget}명까지 지금 채우는 이유`);
           if (!reason || reason.trim().length < 2) return;
           call('POST', '/admin/agents/population-fill', { reason: reason.trim() }, null, 60_000)
-            .then((r) => { setError(r.created ? `새 에이전트 ${r.created}명: ${(r.nicknames || []).join(', ')}` : '더 만들 필요가 없어요.'); load(); onChanged?.(); })
+            .then((r) => { setError(fillResultText(r)); load(); onChanged?.(); })
             .catch((e) => setError(why(e)));
         }}>지금 채우기</button>
+        {status && <PopulationStatus status={status} />}
         <span className="muted">교대 자동: 접속 시간대가 맞는 에이전트가 더 자주 출근하고, 출근 시각은 사람마다 어긋나서 한꺼번에 들고 나지 않습니다. 에이전트 수가 모자라면 서버가 10분마다 10명씩 만듭니다 (유저 닉네임에서 배운 한글 이름).</span>
       </div>
+    </div>
+  );
+}
+
+/** 에이전트 수 채우기 상태 줄: 목표 · 카드 · 접속 · 최근 24시간 성공/실패 · 마지막 실패 이유 */
+function PopulationStatus({ status }) {
+  const t = populationStatusText(status);
+  return (
+    <div className="population-status" aria-live="polite">
+      <span>{t.summary}</span>
+      <span className={t.failedRecently ? 'error' : 'muted'}>{t.recent}</span>
+      {t.lastFailure && <span className="error">{t.lastFailure}</span>}
     </div>
   );
 }

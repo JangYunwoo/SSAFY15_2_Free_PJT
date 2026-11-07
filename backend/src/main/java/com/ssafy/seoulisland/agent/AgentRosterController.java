@@ -23,6 +23,7 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  * GET /api/v1/agent/duty                 → { onDuty, until, reason, mode, forcedOnDuty }  에이전트만 (실행기가 15초마다)
  * GET /api/v1/admin/agents/workforce     → { mode, targetOnline, shiftHours, agents, expectedOnDuty, onDutyNow, onDuty[] }
  * PUT /api/v1/admin/agents/workforce     { mode?: auto|all_in|all_out, targetOnline?, shiftHours?, populationTarget?, reason }
+ * GET  /api/v1/admin/agents/population-status → { target, cards, allCards, online, recent{runs,created,failed,retried}, lastRun, lastFailure }
  * POST /api/v1/admin/agents/population-fill { reason }  에이전트 수 목표까지 지금 채우기 (한 번에 최대 25명)
  * </pre>
  */
@@ -72,6 +73,13 @@ public class AgentRosterController {
                 Map.of("mode", s.mode(), "targetOnline", s.targetOnline(), "shiftHours", s.shiftHours(),
                         "populationTarget", in.getOrDefault("populationTarget", "unchanged")));
         return roster.view();
+    }
+
+    /** 에이전트 수 채우기 상태: 목표 · 카드 수 · 접속 수 · 최근 24시간 성공/실패 · 마지막 실패 이유 */
+    @GetMapping("/api/v1/admin/agents/population-status")
+    public Map<String, Object> populationStatus(@CurrentPlayer PlayerPrincipal me) {
+        admins.require(me.accountId());
+        return population.status();
     }
 
     @AdminWrite("AGENT_POPULATION_FILL")
