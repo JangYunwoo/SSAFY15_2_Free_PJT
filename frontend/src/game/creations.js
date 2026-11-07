@@ -6,7 +6,7 @@ import { creationApi } from '../api/creationApi.js';
 //  브라우저 저장소에는 두지 않음 — save.js · prefs.js 와 같은 원칙
 //  item 모양: { slot, name, data, updatedAt }  (최근 고친 순)
 // ============================================================
-const LIMITS = { drawing: 20, blaster: 1, 'kart-circuit': 1 };
+const LIMITS = { drawing: 20, 'kart-circuit': 1 };
 const guests = new Map(); // `${kind}` → [item] (손님 한 명 = 이 탭)
 
 const isMember = (player) => !!(player?.member && player?.id);
@@ -18,6 +18,7 @@ export const creations = {
     return (await creationApi.list(kind)).items || [];
   },
   async put(player, kind, slot, name, data) {
+    if (kind === 'blaster') throw new Error('총 그림은 더 이상 저장할 수 없습니다.');
     if (isMember(player)) return creationApi.put(kind, slot, name, data);
     const item = { slot, name, data, updatedAt: new Date().toISOString() };
     const list = [item, ...guestList(kind).filter((it) => it.slot !== slot)].slice(0, LIMITS[kind] || 1);

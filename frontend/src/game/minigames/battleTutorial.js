@@ -141,7 +141,7 @@ export class BattleTutorialTraining extends BattleTraining {
   const k=id=>'['+battleKeyLabel(bindings[id])+']',p=this.room.players[0];
   return ({look:'마우스 버튼을 누르지 말고 좌우로 움직여 주변을 둘러보세요.',
    move:`${k('forward')} 앞으로 · ${k('back')} 뒤로 · ${k('left')} 왼쪽 · ${k('right')} 오른쪽. 바닥의 금색 원 안으로 가세요.`,
-   loot:`바닥의 총 가까이에서 ${k('pickup')}를 누르세요. ${k('cycleLoot')}로 주울 총을 바꿀 수 있어요. 내 그림이 없으면 기본 총을 사용해요.`,
+   loot:`바닥의 총 가까이에서 ${k('pickup')}를 누르세요. ${k('cycleLoot')}로 주울 총을 바꿀 수 있어요.`,
    aim:`우클릭 또는 ${k('scope')}를 한 번 눌러 조준을 켜세요. 가운데 조준선을 연습 표적의 몸에 맞추고 왼쪽 클릭하세요.`,
    reload:`${k('reload')}로 장전하고 탄창 숫자가 늘어날 때까지 기다리세요.`,
    swap:p.guns.filter(Boolean).length===2?`두 총을 주웠어요. 숫자 [${p.slot===0?2:1}]을 눌러 다른 슬롯의 총을 드세요.`:`남은 총 가까이에서 ${k('pickup')}로 두 번째 총을 주우세요. 주우면 새 총을 바로 들어요.`,

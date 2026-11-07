@@ -21,6 +21,7 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
+      '/fps-api': `http://127.0.0.1:${process.env.FPS_PORT || '5280'}`,
       '/furniture-test': 'http://127.0.0.1:8091',
       '/api': `http://${backendHost}:${backendPort}`,
       '/ws': { target: `ws://${backendHost}:${backendPort}`, ws: true },
@@ -34,6 +35,6 @@ export default defineConfig({
     // gzip 크기 계산을 건너뛴다 (큰 청크가 많아 배포 빌드 시간을 꽤 먹는다 · 결과물은 같음)
     reportCompressedSize: false,
     // 관리자 콘솔은 게임과 따로 묶는다 (/admin/ · three.js 를 안 불러옴) · F1 그랑프리는 독립 페이지 (/f1/, 센터가 iframe 으로)
-    rollupOptions: { input: { main: 'index.html', casinoLounge: 'casino-lounge.html', admin: 'admin/index.html', f1: 'f1/index.html', battlePlay:'battle-play.html', battleReview:'battle-review.html', battleStudy:'battle-study.html' } },
+    rollupOptions: { input: { main: 'index.html', casinoLounge: 'casino-lounge.html', admin: 'admin/index.html', f1: 'f1/index.html', battlePlay:'battle-play.html', battleReview:'battle-review.html', battleStudy:'battle-study.html', fpsPrototype:'fps-prototype.html', fpsOnline:'fps-online.html' } },
   },
 });

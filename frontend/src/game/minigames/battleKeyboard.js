@@ -1,5 +1,6 @@
 /** The active battle owns its keys before island shortcuts or browser focus navigation. */
 export function handleBattleKeyDown(game,event,keys) {
+  if(game.fpsFrame)return;
   const target=event.target;
   if(event.defaultPrevented||/^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName)||target?.isContentEditable||target?.closest?.('dialog'))return;
   if(event.code==='Escape') {

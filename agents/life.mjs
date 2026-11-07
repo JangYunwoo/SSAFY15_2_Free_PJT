@@ -46,6 +46,7 @@ export class Life {
     Object.assign(this, { wander, card, api, log, rng, sleep, now, available, farm, minigame, tracker });
     this.loops = loops ?? new LoopDetector({ now }); // 같은 이유로 3번 연달아 실패한 활동은 30분 쉰다
     this.action = null;
+    this.worldVersion = () => null; // runner 가 세계 상태 버전을 넣는다 (행동 기록 공통 계약)
     this.grid = wander.grid;
     this.habits = lifeHabits(card);
     this.state = 'free';   // free · toFish · fishing · toMarket · market · farming · minigame
@@ -67,6 +68,8 @@ export class Life {
     this.lastDone = {};   // 11단계 콘텐츠 참여: 활동 → 마지막으로 해낸 시각
     this.prefer = null;   // 11단계 관리자 "당분간 우선" { activity, until }
     this.casino = null;   // 11단계 카지노 (casino.mjs)
+    this.shopping = null; // 2026-11-07 상점 안 쇼핑 (shopping.mjs)
+    this.home = null;     // 2026-11-07 자기 집 사기 · 집에서 생활 (home.mjs)
     this.task = null;      // 지금 하는 일
     this.deadline = Infinity; // 지금 하는 일의 시간 제한 (넘으면 이동 · 기술이 멈춘다)
     this.recent = [];
@@ -85,6 +88,8 @@ export class Life {
     const list = Array.isArray(r?.json) ? r.json : r?.json?.items ?? r?.json?.catches ?? [];
     this.fish = list.length;
     await this.farm?.refresh(true).catch(() => null);
+    await this.home?.recover().catch(() => null); // 집 안에서 꺼졌으면 먼저 나가기
+    await this.home?.refresh(true).catch(() => null);
     this.loop().catch((err) => this.log(`생활 오류: ${err.message}`));
   }
 
@@ -95,6 +100,8 @@ export class Life {
       // 걷는 중이거나 아직 쉬는 중이면 기다림
       if (!this.available() || this.wander.path || this.wander.rest > 0) { await this.sleep(500); continue; }
       await this.farm?.refresh().catch(() => null); // 5분에 한 번 텃밭 · 지갑
+      await this.shopping?.refresh().catch(() => null); // 10분에 한 번 가게 상품 · 집 가구
+      await this.home?.refresh().catch(() => null);     // 10분에 한 번 내 집 · 섬 위 집 목록
       await this.next();
     }
   }
@@ -113,8 +120,17 @@ export class Life {
     if (farming) out.push(farming);
     const game = this.minigame?.candidate();
     if (game) out.push(game);
+    // 2026-11-07 생활 동선 4: 강원아일랜드에서 카지노 자금 순환 중이면 그 일만 (본섬 일은 순환이 끝난 뒤)
+    if (this.casino?.fund && this.casino.isOnGangwon?.(this.wander)) {
+      const fund = this.casino.candidate();
+      if (fund) return [fund];
+    }
     const casino = this.casino?.candidate();
     if (casino) out.push(casino);
+    const shopping = this.shopping?.candidate();
+    if (shopping) out.push({ id: shopping.id, about: shopping.about });
+    const home = this.home?.candidate();
+    if (home) out.push(home);
     out.push({ id: 'explore', about: '명소나 집 주변을 산책하고 구경하기' });
     return out;
   }
@@ -194,7 +210,8 @@ export class Life {
       const score = activityWeight(this.card, rulePick);
       const ruleWhy = rulePick === 'sell' ? '팔 만큼 물고기가 모였다' : `${rulePick} 성향 ${score}/100을 반영했다`;
       const r = await this.mind('/api/v1/agent/decide', {
-        candidates, rulePick, ruleWhy, explain: this.explain(candidates, rulePick === 'sell' ? 'must_sell' : 'weighted'),
+        candidates: plain(candidates), rulePick, ruleWhy,
+        explain: this.explain(candidates, rulePick === 'sell' ? 'must_sell' : 'weighted'),
         state: { fish: this.fish, sellAt: this.sellAt, planSlot: slot + 1 },
         persona: this.persona(), importance: 'normal', // 2~4시간 계획: AI 가 자리 있으면
       }).catch(() => null);
@@ -218,7 +235,8 @@ export class Life {
     if (candidates.some((c) => c.id === 'sell')) {
       this.remember('sell');
       const why = '팔 만큼 물고기가 모였다';
-      const r = await this.mind('/api/v1/agent/decide', { candidates, rulePick: 'sell', ruleWhy: why, explain: this.explain(candidates, 'must_sell'),
+      const r = await this.mind('/api/v1/agent/decide', { candidates: plain(candidates), rulePick: 'sell', ruleWhy: why,
+        explain: this.explain(candidates, 'must_sell'),
         state: { fish: this.fish, sellAt: this.sellAt, mustSell: true }, persona: this.persona(), importance: 'low' }).catch(() => null); // 기록만, AI 안 부름
       return { pick: 'sell', decisionId: r?.ok ? r.json?.id : null, why, by: 'rule' }; // 관리자 화면에 남기되 선택은 규칙
     }
@@ -246,13 +264,14 @@ export class Life {
       agenda: this.agenda.snapshot(),
       interest: this.interest.export(),
       lastDone: this.lastDone,
+      casino: this.casino?.export?.() ?? null, // 카지노 손실 · 재방문 대기 · 자금 순환 (재시작 뒤 이어서)
     };
   }
 
   /** 재시작 뒤: 계획 · 최근 활동 · 쉬는 활동을 되살리고, 하다 만 행동은 취소로 닫는다. 돌려주는 값: 되살린 것 설명 */
   restore(saved) {
     if (!saved || typeof saved !== 'object') return null;
-    const ids = new Set(['sell', 'fishing', 'farming', 'minigame', 'explore']);
+    const ids = new Set(['sell', 'fishing', 'farming', 'minigame', 'explore', 'shopping', 'home_buy', 'home_life', 'casino', 'casino_fund']);
     if (Array.isArray(saved.plan) && Number(saved.planUntil) > this.now()) {
       this.plan = saved.plan.filter((item) => ids.has(item?.pick)).map((item) => ({ pick: item.pick, decisionId: item.decisionId ?? null, why: '재시작 전 계획', by: item.by ?? 'rule' }));
       this.planUntil = Number(saved.planUntil);
@@ -263,6 +282,7 @@ export class Life {
     this.agenda.restore(saved.agenda);
     this.interest.import(saved.interest);
     if (saved.lastDone && typeof saved.lastDone === 'object') this.lastDone = { ...saved.lastDone };
+    this.casino?.import?.(saved.casino);
     if (saved.action?.key) this.tracker?.abandon(saved.action, 'RESTARTED');
     return `계획 ${this.plan.length}개 · 줄 ${this.agenda.size}개 · 최근 ${this.recent.length}개${saved.action ? ` · 하다 만 ${saved.action.activity} 취소` : ''}`;
   }
@@ -307,8 +327,8 @@ export class Life {
   }
 
   /** 행동 하나를 평가기에 남기며 끝까지 한다 (telemetry.mjs). 결과 { ok?, failure?, coins, summary } */
-  async tracked(activity, source, run, { dedupeKey = null } = {}) {
-    const action = this.tracker?.begin(activity, { source, dedupeKey }) ?? null;
+  async tracked(activity, source, run, { dedupeKey = null, decisionId = null, recoveredFrom = null } = {}) {
+    const action = this.tracker?.begin(activity, { source, dedupeKey, decisionId, recoveredFrom, worldStateVersion: this.worldVersion?.() ?? null }) ?? null;
     this.action = action;
     const startedAt = this.now();
     let result;
@@ -322,6 +342,7 @@ export class Life {
     }
     const ok = !(result?.ok === false || result?.failure);
     if (action) this.tracker.settle(action, result);
+    if (action && result && typeof result === 'object' && !result.actionKey) result.actionKey = action.key;
     if (!result?.cancelled) this.interest.record(activity, ok);
     if (ok && !result?.cancelled) this.lastDone[activity] = this.now();
     this.learner?.record(activity, ok, result, this.now() - startedAt); // 9단계: 성공률 · 시간 · 벌이
@@ -352,6 +373,8 @@ export class Life {
 
   /** 다른 유저 화면에 보였다는 기록 (평가기 '했지만 안 보임' 경고용) */
   shown(how) { this.onShown?.(how, this.action?.key ?? null); }
+  /** 실내에 들어간 직후: 섬 서버에 지금 장소를 바로 보내고 받아들일 시간을 준다 (카지노 · 가게 API 는 서버 장소로 판정) */
+  async syncPlace() { await this.onPlaceSync?.(); }
 
   /** 진행 한 걸음 (하트비트 진행 카운터 · 멈춤 감지) */
   step() { if (this.action) this.tracker?.progress(this.action); }
@@ -364,7 +387,7 @@ export class Life {
       this.log(`할 일: ${choice.pick} (${choice.by}: ${choice.why})`);
       task = { kind: choice.pick, priority: choice.pick === 'explore' ? PRIORITY.FREE : PRIORITY.DAILY, args: {}, key: null,
         source: ['ai', 'admin'].includes(choice.by) ? choice.by : 'rule', attempts: 0, maxAttempts: 1,
-        interruptible: ['fishing', 'explore'].includes(choice.pick), resources: choice.pick === 'farming' ? ['body', 'wallet'] : ['body'],
+        interruptible: ['fishing', 'explore'].includes(choice.pick), resources: ['farming', 'shopping', 'home_buy', 'home_life', 'casino', 'casino_fund'].includes(choice.pick) ? ['body', 'wallet'] : ['body'],
         timeoutMs: TIMEOUT_MS[choice.pick] ?? 30 * 60_000, decisionId: choice.decisionId };
     } else {
       this.log(`할 일(줄): ${task.kind}${task.why ? ` — ${task.why}` : ''}${task.attempts ? ` · ${task.attempts + 1}번째` : ''}`);
@@ -385,7 +408,8 @@ export class Life {
     const activity = task.kind === 'place' ? 'place' : task.kind;
     let result;
     try {
-      result = await this.tracked(activity, task.source ?? 'rule', () => this.perform(task));
+      result = await this.tracked(activity, task.source ?? 'rule', () => this.perform(task),
+        { decisionId: task.decisionId ?? null, recoveredFrom: task.recoveredFrom ?? null });
     } finally {
       this.task = null;
       this.deadline = Infinity;
@@ -398,8 +422,8 @@ export class Life {
       if (task.key || task.priority <= PRIORITY.GOAL || result.resume) this.agenda.requeue(task, result.resume ?? null);
     } else {
       const ok = !(result?.ok === false || result?.failure);
-      const next = this.agenda.complete(task, ok, result?.failure ?? null);
-      if (next !== 'done') this.log(`${task.kind} 실패(${result?.failure}) → ${({ retry: '잠시 뒤 다시', fallback: '다른 일로 대체', gave_up: '포기' })[next]}`);
+      const next = this.agenda.complete(task, ok, result?.failure ?? null, { actionKey: result?.actionKey ?? null });
+      if (next !== 'done') this.log(`${task.kind} 실패(${result?.failure}) → ${({ retry: '잠시 뒤 다시', fallback: '다른 일로 대체', replan: '돈 마련으로 재계획', gave_up: '포기' })[next]}`);
     }
     const summary = result?.summary ?? `${task.kind} 끝`;
     await this.api('POST', '/api/v1/agent/journal', { kind: 'did', activity: journalActivity(task.kind), coins: result?.coins ?? null,
@@ -409,7 +433,9 @@ export class Life {
       outcome: preempted ? 'skipped' : succeeded ? 'success' : 'failure', failureCode: succeeded ? null : String(result?.failure ?? 'FAILED').toUpperCase().replace(/[^A-Z0-9_]/g, '_').slice(0, 40) }).catch(() => null);
   }
 
-  perform(task) {
+  async perform(task) {
+    // 강원아일랜드(걷기 지도 밖)에 남아 있는데 다른 일을 하게 되면 먼저 본섬으로 돌아온다
+    if (!String(task.kind).startsWith('casino') && this.casino?.isOnGangwon?.(this.wander)) await this.casino.leaveGangwon(this);
     switch (task.kind) {
       case 'story': return this.goQuest(task.args.plan);
       case 'together': return this.goTogether(task.args.plan);
@@ -421,6 +447,10 @@ export class Life {
       case 'farming': return this.goFarm();
       case 'minigame': return this.goMinigame();
       case 'casino': return this.casino ? this.casino.session(this) : this.explore();
+      case 'casino_fund': return this.casino ? this.goCasinoFund() : this.explore();
+      case 'shopping': return this.shopping ? this.goShopping() : this.explore();
+      case 'home_buy': return this.home ? this.goHome('buy') : this.explore();
+      case 'home_life': return this.home ? this.goHome('live') : this.explore();
       default: return this.explore();
     }
   }
@@ -528,6 +558,33 @@ export class Life {
     this.state = 'farming';
     try { return await this.farm.session({ travel: (target, why) => this.travelAndWait(target, why) }); }
     finally { this.state = 'free'; this.wander.rest = this.rand(3, 12); }
+  }
+
+  // ---------- 카지노 자금 순환 (casino.mjs): 강원아일랜드 낚시 → 카트 판매 → 카지노 복귀 ----------
+  async goCasinoFund() {
+    this.state = 'casino_fund';
+    try { return await this.casino.fundSession(this); }
+    finally { this.phase = 'off'; this.wander.anim = null; this.state = 'free'; this.wander.rest = this.rand(3, 8); }
+  }
+
+  // ---------- 상점 안 쇼핑 (shopping.mjs) ----------
+  async goShopping() {
+    this.state = 'shopping';
+    try {
+      return await this.shopping.session({ travel: (target, why, opts) => this.travelAndWait(target, why, opts), spots: this.grid.spots,
+        stop: () => this.shouldYield(), onShown: (how) => this.shown(how) });
+    } finally { this.state = 'free'; this.wander.rest = this.rand(3, 10); }
+  }
+
+  // ---------- 자기 집 (home.mjs) ----------
+  async goHome(what) {
+    this.state = 'home';
+    const opts = { travel: (target, why, o) => this.travelAndWait(target, why, o), stop: () => this.shouldYield(), onShown: (how) => this.shown(how) };
+    try {
+      const r = what === 'buy' ? await this.home.buy(opts) : await this.home.live(opts);
+      if (what === 'buy' && r?.home) this.onEvent('home', { x: r.home.placement?.x, z: r.home.placement?.z });
+      return r;
+    } finally { this.state = 'free'; this.wander.rest = this.rand(3, 10); }
   }
 
   // ---------- 미니게임 (minigame.mjs) ----------
@@ -646,3 +703,6 @@ export class Life {
 
 /** 일기 활동 이름 (예전 이름 유지: 퀘스트 = story, 장소 지시 = place) */
 function journalActivity(kind) { return kind; }
+
+/** 서버 AI 판단에 보내는 후보는 id · 설명만 (실행기 안 무게 등은 빼고) */
+function plain(candidates) { return candidates.map(({ id, about }) => ({ id, about })); }

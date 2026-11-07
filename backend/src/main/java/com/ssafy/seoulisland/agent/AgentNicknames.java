@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
  * 에이전트 닉네임 후보 만들기 · 검사 (2026-11-07).
  *
  * <p>실제 유저 닉네임을 배우거나 베끼지 않는다. 미리 정한 낱말(꾸밈말 · 사물 · 동물 · 놀이 말)만 이어 붙여
- * "졸린고등어" · "한강낚시꾼" · "말랑수달77" 같은 한국 게임식 이름을 만든다. 만든 이름(그리고 관리자가 직접 적은 이름)은 저장 전에
+ * "졸린고등어" · "한강낚시꾼" 같은 한국 게임식 이름을 만든다. 숫자 꼬리는 붙이지 않는다 (2026-11-07 터미널 2: 겹치면 다른 후보를 다시 뽑는다). 만든 이름(그리고 관리자가 직접 적은 이름)은 저장 전에
  * {@link #problem} 으로 검사한다:
  * <ul>
  *   <li>욕설 · 관리자/운영자 사칭 · 브랜드 · 유명인 ({@link AgentIdentity#banned} + 여기 추가 목록)</li>
@@ -47,7 +47,7 @@ public class AgentNicknames {
         this.db = db;
     }
 
-    /** 낱말 조합 하나 (검사 전). 1~8글자, 짧으면 가끔 두 자리 숫자 */
+    /** 낱말 조합 하나 (검사 전). 1~8글자, 숫자 꼬리 없음 */
     static String draw(Random rng) {
         String name = switch (rng.nextInt(4)) {
             case 0 -> pick(MOOD, rng) + pick(THING, rng);
@@ -56,7 +56,6 @@ public class AgentNicknames {
             default -> pick(MOOD, rng) + pick(ROLE, rng);
         };
         if (name.length() > 8) return null;
-        if (name.length() <= 5 && rng.nextInt(5) == 0) name = name + (rng.nextInt(90) + 10);
         return name;
     }
 
@@ -115,6 +114,11 @@ public class AgentNicknames {
     public static String problem(String nickname, Collection<String> existing) {
         Rejection r = rejection(nickname, existing);
         return r == null ? null : r.message();
+    }
+
+    /** 생성기가 만든 이름에 숫자 꼬리(바다11 · Moss42)가 붙었으면 true. 관리자가 직접 적은 이름은 막지 않는다 */
+    public static boolean digitTail(String nickname) {
+        return nickname != null && nickname.strip().matches(".*\\D[0-9０-９]+$");
     }
 
     /** 지금 쓰는 닉네임 원문 (유저 · 에이전트 카드) */

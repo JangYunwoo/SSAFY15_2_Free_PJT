@@ -90,8 +90,8 @@ export function FishDexMilestones({ milestones }) {
   const { t } = useI18n();
   return <ul className="fishdex-steps" aria-label={t('fishDexRewards')}>
     {(milestones || []).map((m) => (
-      <li key={m.count} className={m.reached ? 'done' : ''}>
-        {m.reached ? '✅' : '⬜'} {t('fishDexSpecies', { count: m.count })} {m.title ? `· 「${m.title}」` : ''}{m.coins ? ` · ${t('phoneCoins', { amount: m.coins })}` : ''}
+      <li key={`${m.legacy ? 'legacy' : 'tier'}-${m.count}`} className={m.reached ? 'done' : ''}>
+        {m.reached ? '✅' : '⬜'} {t('fishDexSpecies', { count: m.count })} {m.title ? `· 「${m.title}」` : ''}{m.coins ? ` · ${t('phoneCoins', { amount: m.coins })}` : ''}{m.legacy ? ` · ${t('fishDexLegacy')}` : ''}
       </li>
     ))}
   </ul>;
@@ -171,8 +171,8 @@ function FishDex({ engine }) {
       </div>
       <ul className="fishdex-steps" aria-label={t('fishDexRewards')}>
         {(data.milestones || []).map((m) => (
-          <li key={m.count} className={m.reached ? 'done' : ''}>
-            {m.reached ? '✅' : '⬜'} {t('fishDexSpecies', { count: m.count })} {m.title ? `· 「${m.title}」` : ''}{m.coins ? ` · ${t('phoneCoins', { amount: m.coins })}` : ''}{m.note ? ` (${m.note})` : ''}
+          <li key={`${m.legacy ? 'legacy' : 'tier'}-${m.count}`} className={m.reached ? 'done' : ''}>
+            {m.reached ? '✅' : '⬜'} {t('fishDexSpecies', { count: m.count })} {m.title ? `· 「${m.title}」` : ''}{m.coins ? ` · ${t('phoneCoins', { amount: m.coins })}` : ''}{m.legacy ? ` · ${t('fishDexLegacy')}` : ''}
           </li>
         ))}
       </ul>

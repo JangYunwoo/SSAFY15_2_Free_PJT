@@ -1,15 +1,17 @@
-.battle-chat { display:grid; gap:8px; min-width:0; padding:12px; border:1px solid var(--line,#d8ceb8); border-radius:16px; background:rgb(255 253 245 / 94%); color:var(--fg,#233b36); box-shadow:0 4px 16px #233b3626; pointer-events:auto; }
+@import './battle-ui.css';
+.battle-chat { display:grid; gap:8px; min-width:0; padding:12px; pointer-events:auto; }
+.battle-chat[hidden] { display:none; }
 .battle-chat header { display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
-.battle-chat header small { color:var(--sub,#6f756d); font-size:12px; text-align:right; }
+.battle-chat header small { color:var(--battle-muted); font-size:12px; text-align:right; }
 .battle-chat-messages { display:grid; align-content:end; gap:5px; min-height:76px; max-height:150px; margin:0; padding:0; overflow:auto; list-style:none; }
-.battle-chat-messages li { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:7px; font:14px/1.45 'Gowun Dodum',sans-serif; }
-.battle-chat-messages li strong { color:#486a57; }
+.battle-chat-messages li { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:7px; font:14px/1.45 var(--battle-font-body); }
+.battle-chat-messages li strong { color:var(--battle-success); }
 .battle-chat-messages li[data-scope='team'] strong::after { content:' · 팀'; font-size:11px; opacity:.7; }
 .battle-chat-messages li span { overflow-wrap:anywhere; }
 .battle-chat-form { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:7px; }
-.battle-chat-form input,.battle-chat-form button { min-height:38px; box-sizing:border-box; border:1px solid var(--line,#d8ceb8); border-radius:10px; font:14px var(--font); }
-.battle-chat-form input { min-width:0; padding:7px 9px; background:#fff; color:inherit; }
-.battle-chat-form button { padding:7px 11px; background:var(--green,#b4ce9f); color:inherit; cursor:pointer; }
+.battle-chat-form input,.battle-chat-form button { min-height:44px; box-sizing:border-box; font-size:14px; }
+.battle-chat-form input { min-width:0; padding:7px 9px; background:var(--battle-surface); color:inherit; border:1px solid var(--battle-line); border-radius:var(--battle-radius-control); font:1em/1.4 var(--battle-font-body); }
+.battle-chat-form button { padding:7px 11px; }
 .battle-chat-form :disabled { cursor:not-allowed; opacity:.58; }
 /* 1102: 가운데 → 왼쪽 아래. 왼쪽 아래 HUD(체력 · 전투 집중형은 도구) 바로 위에 쌓아 겹치지 않게 (--hud-chat-bottom) */
 .battle-hud { --hud-chat-bottom: calc(var(--hud-bottom, 18px) + 132px); }

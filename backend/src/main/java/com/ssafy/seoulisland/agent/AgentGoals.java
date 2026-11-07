@@ -86,6 +86,8 @@ public class AgentGoals {
             String done = json.writeValueAsString(g.doneWhen() == null ? Map.of() : g.doneWhen());
             String abandon = json.writeValueAsString(g.abandonWhen() == null ? Map.of() : g.abandonWhen());
             int priority = g.priority() == null ? 50 : g.priority();
+            String before = db.sql("SELECT title FROM agent_goals WHERE player_id=? AND goal_key=?").params(playerId, g.key())
+                    .query(String.class).optional().orElse(null);
             Integer changed = db.sql("""
                     INSERT INTO agent_goals(player_id,goal_key,parent_key,level,kind,title,params,done_when,abandon_when,priority,created_at,updated_at)
                     VALUES (?,?,?,?,?,?,CAST(? AS jsonb),CAST(? AS jsonb),CAST(? AS jsonb),?,?,?)
@@ -102,7 +104,11 @@ public class AgentGoals {
                     priority, now, now).query(Integer.class).optional().orElse(null);
             if (changed == null) kept++;
             else if (changed == 1) inserted++;
-            else updated++;
+            else {
+                updated++;
+                // 목표 변경은 이전 목표와 이유를 보존한다 (부분 재계획)
+                changed(playerId, g.key(), before, AgentMind.clip(g.title(), 80), "REPLANNED", now.toInstant());
+            }
         }
         return Map.of("inserted", inserted, "updated", updated, "kept", kept);
     }
@@ -299,6 +305,19 @@ public class AgentGoals {
                 json.writeValueAsString(Map.of("goal", g.key(), "kind", g.kind(), "title", g.title()))).update();
     }
 
+    /** 목표 상태 · 정의 변경을 서버 사실 이벤트로 남긴다 (이전 값 · 새 값 · 이유 코드) */
+    private void changed(UUID playerId, String goalKey, String from, String to, String reason, Instant now) {
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("goal", goalKey);
+        payload.put("from", from == null ? "" : from);
+        payload.put("to", to == null ? "" : to);
+        payload.put("reason", reason);
+        db.sql("""
+                INSERT INTO agent_events(event_id,player_id,type,occurred_at,source,trust,payload)
+                VALUES (?,?,'goal.changed',?,'server','fact',CAST(? AS jsonb)) ON CONFLICT (event_id) DO NOTHING
+                """).params(UUID.randomUUID(), playerId, Timestamp.from(now), json.writeValueAsString(payload)).update();
+    }
+
     // ---------- 실패 기록 ----------
 
     /** 원인 코드로 실패를 남긴다. 포기 조건을 넘으면 그 가지만 포기한다. 돈 부족 · 잠김은 막힘(BLOCKED)으로 표시한다. */
@@ -314,7 +333,9 @@ public class AgentGoals {
         db.sql("INSERT INTO agent_goal_failures(goal_id,code,detail,action,created_at) VALUES (?,?,?,?,?)")
                 .params(goalId, req.code(), AgentMind.clip(req.detail(), 200), AgentMind.clip(req.action(), 40), Timestamp.from(now)).update();
         int failures = g.failures() + 1;
-        boolean blocked = Set.of("INSUFFICIENT_COIN", "CONTENT_LOCKED", "PRECONDITION_FAILED", "MISSING_ITEM").contains(req.code());
+        AgentFailures.FailureClass cls = AgentFailures.classify(req.code());
+        boolean blocked = Set.of("INSUFFICIENT_COIN", "CONTENT_LOCKED", "PRECONDITION_FAILED", "MISSING_ITEM").contains(req.code())
+                || cls == AgentFailures.FailureClass.INSUFFICIENT_FUNDS || cls == AgentFailures.FailureClass.CONTENT_LOCKED;
         String status = abandoned(g.abandonWhen(), failures, now) ? "ABANDONED" : blocked ? "BLOCKED" : "ACTIVE";
         Map<String, Object> blocker = Map.of("code", req.code(), "detail", String.valueOf(AgentMind.clip(req.detail(), 200)), "at", now.toString());
         db.sql("""
@@ -324,15 +345,28 @@ public class AgentGoals {
         if ("ABANDONED".equals(status)) {
             fact(playerId, g, status, now);
             abandonChildren(playerId, g.key(), now);
+        } else if (!status.equals(g.status())) {
+            changed(playerId, g.key(), g.status(), status, req.code(), now);
         }
-        return Map.of("status", status, "failures", failures);
+        // 막힌 단계의 다음 계획: 돈 부족은 수입 확보, 잠김은 해금 조건 달성 (상위 목표는 버리지 않는다)
+        String replan = cls == AgentFailures.FailureClass.INSUFFICIENT_FUNDS ? "EARN_INCOME"
+                : cls == AgentFailures.FailureClass.CONTENT_LOCKED ? "UNLOCK_REQUIREMENT" : null;
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("status", status);
+        out.put("failures", failures);
+        out.put("failureClass", cls.name());
+        out.put("nextStep", replan);
+        return out;
     }
 
     /** 막힘 풀기: 실행기가 원인을 해결하는 하위 목표를 세웠거나 조건이 바뀌었을 때 */
     public Map<String, Object> unblock(UUID playerId, UUID goalId) {
         requireAgent(playerId);
+        String key = db.sql("SELECT goal_key FROM agent_goals WHERE id=? AND player_id=? AND status='BLOCKED'").params(goalId, playerId)
+                .query(String.class).optional().orElse(null);
         int n = db.sql("UPDATE agent_goals SET status='ACTIVE', blocker=NULL, updated_at=? WHERE id=? AND player_id=? AND status='BLOCKED'")
                 .params(Timestamp.from(clock.instant()), goalId, playerId).update();
+        if (n == 1) changed(playerId, key, "BLOCKED", "ACTIVE", "UNBLOCKED", clock.instant());
         return Map.of("changed", n == 1);
     }
 

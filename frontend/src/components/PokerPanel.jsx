@@ -7,12 +7,13 @@ import { casinoErrorText } from './casinoSafety.js';
 import { newKey } from '../api/v1.js';
 import { POKER_RANK_EXAMPLES, pokerRankCardsText } from '../game/pokerRankExamples.js';
 import '../styles/poker.css';
-import { BoardSlots, CardroomHand, ChipTransfer, VacantSeat, CardroomShowcase, CardroomChip } from './cardroom/LiveCards.jsx';
-import { cardroomSeats, leaveCardroom } from './cardroom/motion.js';
+import { BoardSlots, CardroomHand, ChipTransfer, CardroomShowcase, CardroomChip } from './cardroom/LiveCards.jsx';
+import { ringSeats, leaveCardroom } from './cardroom/motion.js';
 import PokerRoomChat from './PokerRoomChat.jsx';
 import '../styles/casino-obsidian.css';
 import '../styles/cardroom.css';
 import '../styles/cardroom-premium.css';
+import '../styles/cardroom-ring.css';
 
 const STREETS = { preflop: 'pokerPreflop', flop: 'pokerFlop', turn: 'pokerTurn', river: 'pokerRiver' };
 export default function PokerPanel({ engine, onBackToGames }) {
@@ -99,26 +100,28 @@ export default function PokerPanel({ engine, onBackToGames }) {
         {room.phase === 'playing' && <div className={`poker-turn${actions.own ? ' mine' : ''}`} role="status">{actions.own ? t('pokerMyTurn') : opponent?.bot ? t('blackjackBotThinking', { name: opponent.name }) : t('blackjackPlayerTurn', { name: opponent?.name || '' })} · {t('casinoSeconds', { count: room.seconds })}</div>}
         {room.phase === 'showdown' && <div className="poker-awards">{room.awards.map(a => <p key={a.id} className={a.winner ? 'won' : 'returned'}><strong>{a.winner ? '♛ ' : ''}{a.name} {a.winner ? t('pokerPlusChips', { amount: a.prize.toLocaleString() }) : a.winner === false ? t('pokerRefund', { amount: a.refund.toLocaleString() }) : t('pokerPlusChips', { amount: a.amount.toLocaleString() })}</strong><span>{a.winner ? a.pots.join(' · ') : a.winner === false ? t('pokerUncalledReturned') : a.hand}</span>{a.winner && <span>{a.hand}{a.refund > 0 ? t('pokerUncalledExtra', { amount: a.refund.toLocaleString() }) : ''}</span>}</p>)}</div>}
         </div>
-      <div className="cardroom-arena"><div className="poker-felt">
-        <span className="cardroom-table-brand" aria-hidden="true">CRIMSON CASINO <span>♠ TEXAS HOLD’EM ♠</span></span>
-        <div className="poker-pot"><CardroomChip amount={room.pot} label={t('pokerPot')} /></div>
-        <BoardSlots cards={room.board} roundId={roundId} bestCards={bestCards} />
-
-      </div>
-      <div className="poker-seats">{cardroomSeats(room.players, room.me).map(({ player: p, position }) => { if (!p) return <VacantSeat key={`empty-${position}`} position={position} />; const award = roundAwards.get(p.id), seat = pokerSeatView(p, room); return <div key={p.id} data-seat={position} className={`poker-seat${p.id === room.turn ? ' acting' : ''}${p.folded || p.left ? ' folded' : ''}${p.id === room.me ? ' me' : ''}${award?.winner ? ' winner' : ''}`}>
-        {award?.winner && <div className="poker-winner-badge">♛ {pokerSplitWin(award) ? t('pokerSplitWin') : t('pokerWin')}</div>}
-        <div className="poker-seat-name"><b>{p.name}{p.id === room.me ? t('casinoMeSuffix') : ''}</b>{p.bot && <em className="poker-ai-badge">AI</em>}{p.dealer && <span title={t('blackjackDealer')}>D</span>}</div>
-        {p.cards.length > 0 || p.inHand ? <CardroomHand className="poker-hole" cards={seat.showCards ? p.cards : []} count={seat.showCards ? p.cards.length : 2} roundId={roundId} bestCards={p.id === room.me ? bestCards : undefined} label={p.id === room.me ? t('casinoMyCards') : t('casinoPlayerCards', { name: p.name })} /> : <div className="poker-hidden-hand"><small>{t('pokerWaitNextHand')}</small></div>}
-        {!seat.showCards && <small className="cardroom-private-status">{seat.thinking ? p.bot ? t('pokerThinking') : t('pokerChoosing') : p.folded ? t('pokerFoldedRound') : t('pokerHidden')}</small>}
-        <ChipTransfer amount={p.bet} roundId={roundId} />
-        <div className="poker-seat-result">
-        {!p.showdownHand && <div className={`poker-seat-action ${seat.kind}`} title={t('pokerLastAction')} aria-label={t('pokerLastActionAria', { name: p.name, action: seat.label })}>{seat.label}</div>}
-        {p.showdownHand && <div className="poker-showdown-hand"><b>{p.showdownHand.name}</b><span>{p.showdownHand.detail}</span></div>}
-        {award?.winner && <div className="poker-seat-prize">{t('pokerPlusChips', { amount: award.prize.toLocaleString() })}</div>}
+      <div className="cardroom-ring poker-ring" data-seats={room.players.length}>
+        <div className="cardroom-ring-felt" aria-hidden="true" />
+        <div className="cardroom-ring-center poker-ring-center">
+          <div className="poker-pot"><CardroomChip amount={room.pot} label={t('pokerPot')} /></div>
+          <BoardSlots cards={room.board} roundId={roundId} bestCards={bestCards} />
+          <span className="cardroom-ring-mark" aria-hidden="true">♠ TEXAS HOLD’EM ♠</span>
         </div>
-        <CardroomChip amount={p.chips} label={t('pokerTableChips')} /><small className="poker-seat-bet">{p.bet > 0 ? t('pokerRoundBet', { amount: p.bet.toLocaleString() }) : '\u00a0'}</small>
-      </div>; })}</div>
-      </div></div>
+        {ringSeats(room.players, room.me).map(({ player: p, index, x, y }) => { const award = roundAwards.get(p.id), seat = pokerSeatView(p, room), isMe = p.id === room.me; return <div key={p.id} data-ring-seat={index} style={{ '--x': x, '--y': y, '--chip-x': `${-x * 110}px`, '--chip-y': `${-y * 90}px` }}
+          className={`cardroom-ring-seat poker-ring-seat${p.id === room.turn ? ' acting' : ''}${p.folded || p.left ? ' folded' : ''}${isMe ? ' is-me' : ''}${award?.winner ? ' result-won' : ''}`}>
+          <div className="cardroom-ring-label"><strong>{award?.winner ? '♛ ' : ''}{p.name}{isMe ? t('casinoMeSuffix') : ''}</strong>{p.bot && <em>AI</em>}{p.dealer && <em title={t('blackjackDealer')}>D</em>}<b title={t('pokerTableChips')}>{p.chips.toLocaleString()}</b></div>
+          {p.cards.length > 0 || p.inHand ? <CardroomHand className="cardroom-ring-hand" cards={seat.showCards ? p.cards : []} count={seat.showCards ? p.cards.length : 2} roundId={roundId} bestCards={isMe ? bestCards : undefined} label={isMe ? t('casinoMyCards') : t('casinoPlayerCards', { name: p.name })} />
+            : <div className="cardroom-ring-empty"><small>{t('pokerWaitNextHand')}</small></div>}
+          <div className="poker-seat-result cardroom-ring-status">
+            {p.showdownHand ? <strong className="poker-ring-showdown">{p.showdownHand.name}<span> · {p.showdownHand.detail}</span></strong>
+              : <span className={`poker-seat-action ${seat.kind}`} title={t('pokerLastAction')} aria-label={t('pokerLastActionAria', { name: p.name, action: seat.label })}>{seat.label}</span>}
+            {award?.winner && <strong className="won">{pokerSplitWin(award) ? `${t('pokerSplitWin')} ` : ''}{t('pokerPlusChips', { amount: award.prize.toLocaleString() })}</strong>}
+            {p.bet > 0 && <small className="poker-seat-bet">● {p.bet.toLocaleString()}</small>}
+          </div>
+          <ChipTransfer amount={p.bet} roundId={roundId} />
+        </div>; })}
+      </div>
+      </div>
       <div className="poker-actions">
         <CardroomChip amount={room.chipBalance} />
         {room.phase === 'playing' ? <>

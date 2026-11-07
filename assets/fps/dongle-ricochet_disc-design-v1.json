@@ -1,0 +1,2999 @@
+{
+  "schema": 1,
+  "id": "ricochet_disc",
+  "sourceGlb": "frontend/public/fps-assets/dongle-ricochet_disc-v3.glb",
+  "reference": "assets/fps/blueprints/ricochet_disc.png",
+  "referenceSha": "14b35e04ed7f81552a90a6b2ce6a21f75608fe6e42e556a51b763dc77d9204c4",
+  "blend": "assets/fps/dongle-ricochet_disc-design-v1.blend",
+  "glb": "frontend/public/fps-assets/dongle-ricochet_disc-design-v1.glb",
+  "primaryPanel": {
+    "view": "front",
+    "rectPx": [
+      244,
+      12,
+      610,
+      605
+    ]
+  },
+  "secondaryPanels": [
+    [
+      900,
+      18,
+      190,
+      595
+    ],
+    [
+      115,
+      655,
+      310,
+      310
+    ],
+    [
+      497,
+      745,
+      430,
+      140
+    ],
+    [
+      1000,
+      678,
+      458,
+      280
+    ]
+  ],
+  "registration": {
+    "originPx": [
+      550,
+      314
+    ],
+    "zAtOrigin": 0,
+    "yAtOrigin": -0.035,
+    "unitsPerPixel": [
+      0.000475,
+      0.000475
+    ],
+    "planeAxes": [
+      2,
+      1,
+      0
+    ],
+    "frameNode": "weapon",
+    "note": "Primary front view maps horizontal to original X and vertical to Y. Depth runs Z around frozen original disc plane Z=-.3. Face radius .140 and center lowered .035 preserve sight clearance. Exterior face relief points toward +Z, the default FPS camera side. Original disc center stays Z=-.3.",
+    "primaryDepthSide": 1
+  },
+  "materials": {
+    "willow": {
+      "color": [
+        0.47,
+        0.19,
+        0.055
+      ],
+      "roughness": 0.43
+    },
+    "honey": {
+      "color": [
+        0.83,
+        0.38,
+        0.065
+      ],
+      "roughness": 0.4
+    },
+    "grain": {
+      "color": [
+        0.35,
+        0.11,
+        0.025
+      ],
+      "roughness": 0.49
+    },
+    "grainLight": {
+      "color": [
+        0.66,
+        0.29,
+        0.065
+      ],
+      "roughness": 0.47
+    },
+    "jade": {
+      "color": [
+        0.11,
+        0.29,
+        0.145
+      ],
+      "roughness": 0.36
+    },
+    "jadeLight": {
+      "color": [
+        0.19,
+        0.37,
+        0.2
+      ],
+      "roughness": 0.38
+    },
+    "gold": {
+      "color": [
+        0.78,
+        0.43,
+        0.1
+      ],
+      "metallic": 0.62,
+      "roughness": 0.3
+    },
+    "cream": {
+      "color": [
+        0.89,
+        0.73,
+        0.44
+      ],
+      "roughness": 0.65
+    },
+    "ivory": {
+      "color": [
+        0.92,
+        0.82,
+        0.6
+      ],
+      "roughness": 0.4
+    },
+    "chestnut": {
+      "color": [
+        0.35,
+        0.075,
+        0.028
+      ],
+      "roughness": 0.42
+    },
+    "red": {
+      "color": [
+        0.41,
+        0.035,
+        0.035
+      ],
+      "roughness": 0.6
+    }
+  },
+  "partrecipes": {
+    "solid ivory disk": {
+      "kind": "contour",
+      "owner": "jade notched chakram",
+      "material": "ivory",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          839.0,
+          314.0
+        ],
+        [
+          838.3812288159564,
+          332.9669074767415
+        ],
+        [
+          836.5275649370312,
+          351.85259574381496
+        ],
+        [
+          833.4469460365335,
+          370.5761933846772
+        ],
+        [
+          829.1525637975408,
+          389.057523079731
+        ],
+        [
+          823.6628074240855,
+          407.21744493791687
+        ],
+        [
+          817.0011848957619,
+          424.978195385876
+        ],
+        [
+          809.1962223029469,
+          442.26372016351036
+        ],
+        [
+          800.2813416937028,
+          459.0
+        ],
+        [
+          790.2947179554355,
+          475.1153675756847
+        ],
+        [
+          779.2791153441669,
+          490.540814412529
+        ],
+        [
+          767.2817043614244,
+          505.21028637902
+        ],
+        [
+          754.3538597629122,
+          519.0609665440988
+        ],
+        [
+          740.5509405639199,
+          532.0335441689034
+        ],
+        [
+          725.9320529835203,
+          544.0724686844582
+        ],
+        [
+          710.5597973426651,
+          555.126187567738
+        ],
+        [
+          694.5,
+          565.1473670974872
+        ],
+        [
+          677.8214314732913,
+          574.0930950444797
+        ],
+        [
+          660.5955119535109,
+          581.9250644282731
+        ],
+        [
+          642.8960054726138,
+          588.6097375535805
+        ],
+        [
+          624.7987040346285,
+          594.1184896238299
+        ],
+        [
+          606.381103062661,
+          598.4277313169368
+        ],
+        [
+          587.7220695515949,
+          601.519009798405
+        ],
+        [
+          568.9015043475114,
+          603.379087739195
+        ],
+        [
+          550.0,
+          604.0
+        ],
+        [
+          531.0984956524886,
+          603.379087739195
+        ],
+        [
+          512.2779304484051,
+          601.519009798405
+        ],
+        [
+          493.61889693733895,
+          598.4277313169368
+        ],
+        [
+          475.2012959653715,
+          594.1184896238299
+        ],
+        [
+          457.1039945273863,
+          588.6097375535807
+        ],
+        [
+          439.4044880464891,
+          581.9250644282731
+        ],
+        [
+          422.17856852670866,
+          574.0930950444797
+        ],
+        [
+          405.50000000000006,
+          565.1473670974872
+        ],
+        [
+          389.4402026573349,
+          555.126187567738
+        ],
+        [
+          374.0679470164797,
+          544.0724686844582
+        ],
+        [
+          359.4490594360801,
+          532.0335441689034
+        ],
+        [
+          345.6461402370878,
+          519.0609665440988
+        ],
+        [
+          332.71829563857557,
+          505.21028637902
+        ],
+        [
+          320.72088465583306,
+          490.540814412529
+        ],
+        [
+          309.70528204456446,
+          475.11536757568473
+        ],
+        [
+          299.71865830629724,
+          459.0
+        ],
+        [
+          290.80377769705314,
+          442.26372016351047
+        ],
+        [
+          282.99881510423813,
+          424.97819538587606
+        ],
+        [
+          276.3371925759145,
+          407.2174449379169
+        ],
+        [
+          270.8474362024593,
+          389.0575230797311
+        ],
+        [
+          266.5530539634664,
+          370.57619338467714
+        ],
+        [
+          263.4724350629688,
+          351.8525957438151
+        ],
+        [
+          261.61877118404357,
+          332.9669074767415
+        ],
+        [
+          261.0,
+          314.00000000000006
+        ],
+        [
+          261.61877118404357,
+          295.0330925232586
+        ],
+        [
+          263.4724350629688,
+          276.147404256185
+        ],
+        [
+          266.55305396346637,
+          257.4238066153229
+        ],
+        [
+          270.8474362024593,
+          238.94247692026897
+        ],
+        [
+          276.33719257591446,
+          220.78255506208316
+        ],
+        [
+          282.9988151042381,
+          203.021804614124
+        ],
+        [
+          290.8037776970531,
+          185.7362798364896
+        ],
+        [
+          299.7186583062972,
+          169.00000000000009
+        ],
+        [
+          309.70528204456434,
+          152.88463242431544
+        ],
+        [
+          320.72088465583306,
+          137.459185587471
+        ],
+        [
+          332.71829563857557,
+          122.78971362098002
+        ],
+        [
+          345.64614023708765,
+          108.93903345590132
+        ],
+        [
+          359.44905943608,
+          95.9664558310966
+        ],
+        [
+          374.0679470164797,
+          83.92753131554187
+        ],
+        [
+          389.44020265733496,
+          72.87381243226187
+        ],
+        [
+          405.4999999999999,
+          62.85263290251285
+        ],
+        [
+          422.1785685267086,
+          53.90690495552042
+        ],
+        [
+          439.4044880464891,
+          46.074935571726826
+        ],
+        [
+          457.10399452738625,
+          39.3902624464194
+        ],
+        [
+          475.2012959653715,
+          33.88151037617018
+        ],
+        [
+          493.61889693733883,
+          29.572268683063214
+        ],
+        [
+          512.2779304484051,
+          26.480990201594977
+        ],
+        [
+          531.0984956524887,
+          24.62091226080497
+        ],
+        [
+          550.0,
+          24.0
+        ],
+        [
+          568.9015043475111,
+          24.62091226080497
+        ],
+        [
+          587.7220695515948,
+          26.480990201594977
+        ],
+        [
+          606.381103062661,
+          29.572268683063157
+        ],
+        [
+          624.7987040346284,
+          33.88151037617018
+        ],
+        [
+          642.8960054726136,
+          39.39026244641934
+        ],
+        [
+          660.5955119535108,
+          46.07493557172677
+        ],
+        [
+          677.8214314732913,
+          53.90690495552036
+        ],
+        [
+          694.5,
+          62.852632902512795
+        ],
+        [
+          710.559797342665,
+          72.87381243226181
+        ],
+        [
+          725.9320529835201,
+          83.92753131554164
+        ],
+        [
+          740.55094056392,
+          95.96645583109662
+        ],
+        [
+          754.3538597629122,
+          108.93903345590118
+        ],
+        [
+          767.2817043614245,
+          122.78971362098008
+        ],
+        [
+          779.2791153441669,
+          137.45918558747093
+        ],
+        [
+          790.2947179554354,
+          152.88463242431516
+        ],
+        [
+          800.2813416937026,
+          168.99999999999986
+        ],
+        [
+          809.1962223029469,
+          185.7362798364896
+        ],
+        [
+          817.001184895762,
+          203.02180461412402
+        ],
+        [
+          823.6628074240855,
+          220.78255506208308
+        ],
+        [
+          829.1525637975407,
+          238.94247692026875
+        ],
+        [
+          833.4469460365335,
+          257.4238066153227
+        ],
+        [
+          836.5275649370312,
+          276.14740425618504
+        ],
+        [
+          838.3812288159564,
+          295.0330925232586
+        ]
+      ],
+      "depth": 0.033,
+      "x": -0.3,
+      "bevel": 0.001,
+      "depthProfile": [
+        [
+          0,
+          0.96
+        ],
+        [
+          0.15,
+          1
+        ],
+        [
+          0.85,
+          1
+        ],
+        [
+          1,
+          0.96
+        ]
+      ],
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded continuous brass edge": {
+      "kind": "ring",
+      "owner": "brass outer edge",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        550,
+        314
+      ],
+      "radii": [
+        296,
+        297
+      ],
+      "innerRadii": [
+        270,
+        271
+      ],
+      "depth": 0.039,
+      "x": -0.3,
+      "bevel": 0.003,
+      "segments": 96,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "inner fine brass face rim": {
+      "kind": "ring",
+      "owner": "brass inner edge",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        550,
+        314
+      ],
+      "radii": [
+        271,
+        272
+      ],
+      "innerRadii": [
+        265,
+        266
+      ],
+      "depth": 0.005,
+      "x": -0.27699999999999997,
+      "bevel": 0.0007,
+      "segments": 96,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 7,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "brass inset arc rim 0": {
+      "kind": "contour",
+      "owner": "jade notched chakram",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          408,
+          107
+        ],
+        [
+          447,
+          84
+        ],
+        [
+          499,
+          70
+        ],
+        [
+          552,
+          65
+        ],
+        [
+          611,
+          72
+        ],
+        [
+          663,
+          90
+        ],
+        [
+          696,
+          113
+        ],
+        [
+          703,
+          135
+        ],
+        [
+          696,
+          155
+        ],
+        [
+          675,
+          170
+        ],
+        [
+          655,
+          171
+        ],
+        [
+          624,
+          156
+        ],
+        [
+          590,
+          144
+        ],
+        [
+          550,
+          138
+        ],
+        [
+          510,
+          142
+        ],
+        [
+          478,
+          154
+        ],
+        [
+          450,
+          172
+        ],
+        [
+          426,
+          175
+        ],
+        [
+          409,
+          166
+        ],
+        [
+          399,
+          148
+        ],
+        [
+          399,
+          125
+        ]
+      ],
+      "depth": 0.007,
+      "x": -0.28099999999999997,
+      "bevel": 0.001,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "jade inset arc 0": {
+      "kind": "contour",
+      "owner": "jade notched chakram",
+      "material": "jadeLight",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          416.2057142857143,
+          108.44285714285715
+        ],
+        [
+          452.86571428571426,
+          86.82285714285715
+        ],
+        [
+          501.7457142857143,
+          73.66285714285715
+        ],
+        [
+          551.5657142857143,
+          68.96285714285715
+        ],
+        [
+          607.0257142857142,
+          75.54285714285714
+        ],
+        [
+          655.9057142857143,
+          92.46285714285715
+        ],
+        [
+          686.9257142857143,
+          114.08285714285714
+        ],
+        [
+          693.5057142857142,
+          134.76285714285714
+        ],
+        [
+          686.9257142857143,
+          153.56285714285713
+        ],
+        [
+          667.1857142857143,
+          167.66285714285715
+        ],
+        [
+          648.3857142857142,
+          168.60285714285715
+        ],
+        [
+          619.2457142857143,
+          154.50285714285715
+        ],
+        [
+          587.2857142857143,
+          143.22285714285715
+        ],
+        [
+          549.6857142857143,
+          137.58285714285714
+        ],
+        [
+          512.0857142857143,
+          141.34285714285716
+        ],
+        [
+          482.0057142857143,
+          152.62285714285713
+        ],
+        [
+          455.6857142857143,
+          169.54285714285714
+        ],
+        [
+          433.1257142857143,
+          172.36285714285714
+        ],
+        [
+          417.1457142857143,
+          163.90285714285713
+        ],
+        [
+          407.74571428571426,
+          146.98285714285714
+        ],
+        [
+          407.74571428571426,
+          125.36285714285714
+        ]
+      ],
+      "depth": 0.009,
+      "x": -0.27699999999999997,
+      "bevel": 0.001,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "brass inset arc rim 1": {
+      "kind": "contour",
+      "owner": "jade notched chakram",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          341,
+          288
+        ],
+        [
+          359,
+          293
+        ],
+        [
+          374,
+          310
+        ],
+        [
+          380,
+          336
+        ],
+        [
+          385,
+          370
+        ],
+        [
+          399,
+          401
+        ],
+        [
+          425,
+          426
+        ],
+        [
+          451,
+          445
+        ],
+        [
+          467,
+          465
+        ],
+        [
+          469,
+          484
+        ],
+        [
+          457,
+          503
+        ],
+        [
+          437,
+          513
+        ],
+        [
+          418,
+          510
+        ],
+        [
+          387,
+          492
+        ],
+        [
+          360,
+          468
+        ],
+        [
+          337,
+          439
+        ],
+        [
+          322,
+          405
+        ],
+        [
+          313,
+          371
+        ],
+        [
+          310,
+          335
+        ],
+        [
+          312,
+          310
+        ],
+        [
+          323,
+          295
+        ]
+      ],
+      "depth": 0.007,
+      "x": -0.28099999999999997,
+      "bevel": 0.001,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "jade inset arc 1": {
+      "kind": "contour",
+      "owner": "jade notched chakram",
+      "material": "jadeLight",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          343.4714285714286,
+          294.8885714285714
+        ],
+        [
+          360.39142857142855,
+          299.5885714285714
+        ],
+        [
+          374.49142857142857,
+          315.56857142857143
+        ],
+        [
+          380.13142857142856,
+          340.00857142857143
+        ],
+        [
+          384.83142857142855,
+          371.9685714285714
+        ],
+        [
+          397.99142857142857,
+          401.10857142857145
+        ],
+        [
+          422.43142857142857,
+          424.60857142857145
+        ],
+        [
+          446.87142857142857,
+          442.4685714285714
+        ],
+        [
+          461.9114285714286,
+          461.2685714285714
+        ],
+        [
+          463.7914285714286,
+          479.12857142857143
+        ],
+        [
+          452.51142857142855,
+          496.9885714285714
+        ],
+        [
+          433.71142857142854,
+          506.3885714285714
+        ],
+        [
+          415.8514285714286,
+          503.56857142857143
+        ],
+        [
+          386.7114285714286,
+          486.6485714285714
+        ],
+        [
+          361.33142857142855,
+          464.0885714285714
+        ],
+        [
+          339.7114285714286,
+          436.8285714285714
+        ],
+        [
+          325.6114285714286,
+          404.86857142857144
+        ],
+        [
+          317.1514285714286,
+          372.9085714285714
+        ],
+        [
+          314.33142857142855,
+          339.06857142857143
+        ],
+        [
+          316.21142857142854,
+          315.56857142857143
+        ],
+        [
+          326.5514285714286,
+          301.4685714285714
+        ]
+      ],
+      "depth": 0.009,
+      "x": -0.27699999999999997,
+      "bevel": 0.001,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "brass inset arc rim 2": {
+      "kind": "contour",
+      "owner": "jade notched chakram",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          746,
+          290
+        ],
+        [
+          765,
+          289
+        ],
+        [
+          783,
+          302
+        ],
+        [
+          793,
+          324
+        ],
+        [
+          791,
+          357
+        ],
+        [
+          781,
+          395
+        ],
+        [
+          763,
+          431
+        ],
+        [
+          738,
+          463
+        ],
+        [
+          705,
+          490
+        ],
+        [
+          677,
+          507
+        ],
+        [
+          655,
+          508
+        ],
+        [
+          639,
+          494
+        ],
+        [
+          635,
+          474
+        ],
+        [
+          644,
+          454
+        ],
+        [
+          670,
+          436
+        ],
+        [
+          697,
+          411
+        ],
+        [
+          715,
+          384
+        ],
+        [
+          725,
+          350
+        ],
+        [
+          730,
+          319
+        ],
+        [
+          734,
+          302
+        ]
+      ],
+      "depth": 0.007,
+      "x": -0.28099999999999997,
+      "bevel": 0.001,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "jade inset arc 2": {
+      "kind": "contour",
+      "owner": "jade notched chakram",
+      "material": "jadeLight",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          744.398,
+          296.54
+        ],
+        [
+          762.258,
+          295.6
+        ],
+        [
+          779.178,
+          307.82
+        ],
+        [
+          788.578,
+          328.5
+        ],
+        [
+          786.698,
+          359.52
+        ],
+        [
+          777.298,
+          395.24
+        ],
+        [
+          760.378,
+          429.08
+        ],
+        [
+          736.878,
+          459.15999999999997
+        ],
+        [
+          705.858,
+          484.53999999999996
+        ],
+        [
+          679.538,
+          500.52
+        ],
+        [
+          658.858,
+          501.46
+        ],
+        [
+          643.818,
+          488.3
+        ],
+        [
+          640.058,
+          469.5
+        ],
+        [
+          648.518,
+          450.7
+        ],
+        [
+          672.958,
+          433.78
+        ],
+        [
+          698.338,
+          410.28
+        ],
+        [
+          715.258,
+          384.9
+        ],
+        [
+          724.658,
+          352.94
+        ],
+        [
+          729.358,
+          323.8
+        ],
+        [
+          733.118,
+          307.82
+        ]
+      ],
+      "depth": 0.009,
+      "x": -0.27699999999999997,
+      "bevel": 0.001,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "central clover brass rim": {
+      "kind": "contour",
+      "owner": "jade notched chakram",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          549,
+          207
+        ],
+        [
+          580,
+          213
+        ],
+        [
+          598,
+          234
+        ],
+        [
+          604,
+          253
+        ],
+        [
+          624,
+          259
+        ],
+        [
+          643,
+          277
+        ],
+        [
+          652,
+          309
+        ],
+        [
+          648,
+          337
+        ],
+        [
+          630,
+          357
+        ],
+        [
+          606,
+          365
+        ],
+        [
+          601,
+          386
+        ],
+        [
+          582,
+          403
+        ],
+        [
+          554,
+          413
+        ],
+        [
+          527,
+          408
+        ],
+        [
+          505,
+          393
+        ],
+        [
+          496,
+          368
+        ],
+        [
+          473,
+          361
+        ],
+        [
+          456,
+          342
+        ],
+        [
+          450,
+          314
+        ],
+        [
+          455,
+          285
+        ],
+        [
+          474,
+          264
+        ],
+        [
+          496,
+          256
+        ],
+        [
+          500,
+          234
+        ],
+        [
+          520,
+          214
+        ]
+      ],
+      "depth": 0.011,
+      "x": -0.27999999999999997,
+      "bevel": 0.001,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "central jade clover": {
+      "kind": "contour",
+      "owner": "jade notched chakram",
+      "material": "jadeLight",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          549.1,
+          217.3
+        ],
+        [
+          577.0,
+          222.7
+        ],
+        [
+          593.2,
+          241.6
+        ],
+        [
+          598.6,
+          258.7
+        ],
+        [
+          616.6,
+          264.1
+        ],
+        [
+          633.7,
+          280.3
+        ],
+        [
+          641.8,
+          309.1
+        ],
+        [
+          638.2,
+          334.3
+        ],
+        [
+          622.0,
+          352.3
+        ],
+        [
+          600.4,
+          359.5
+        ],
+        [
+          595.9,
+          378.4
+        ],
+        [
+          578.8,
+          393.7
+        ],
+        [
+          553.6,
+          402.7
+        ],
+        [
+          529.3,
+          398.2
+        ],
+        [
+          509.5,
+          384.7
+        ],
+        [
+          501.4,
+          362.2
+        ],
+        [
+          480.7,
+          355.9
+        ],
+        [
+          465.4,
+          338.8
+        ],
+        [
+          460.0,
+          313.6
+        ],
+        [
+          464.5,
+          287.5
+        ],
+        [
+          481.6,
+          268.6
+        ],
+        [
+          501.4,
+          261.4
+        ],
+        [
+          505.0,
+          241.6
+        ],
+        [
+          523.0,
+          223.6
+        ]
+      ],
+      "depth": 0.012,
+      "x": -0.27499999999999997,
+      "bevel": 0.001,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "domed gold central boss": {
+      "kind": "ellipsoid",
+      "owner": "jade notched chakram",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "center": [
+        550,
+        310
+      ],
+      "radii": [
+        56,
+        61
+      ],
+      "depth": 0.035,
+      "x": -0.26199999999999996,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cloud gold outline 0": {
+      "kind": "contour",
+      "owner": "jade notched chakram",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          338,
+          210
+        ],
+        [
+          344,
+          191
+        ],
+        [
+          359,
+          177
+        ],
+        [
+          383,
+          173
+        ],
+        [
+          405,
+          181
+        ],
+        [
+          418,
+          200
+        ],
+        [
+          436,
+          201
+        ],
+        [
+          454,
+          214
+        ],
+        [
+          462,
+          233
+        ],
+        [
+          457,
+          249
+        ],
+        [
+          443,
+          260
+        ],
+        [
+          423,
+          262
+        ],
+        [
+          409,
+          274
+        ],
+        [
+          384,
+          277
+        ],
+        [
+          361,
+          265
+        ],
+        [
+          337,
+          268
+        ],
+        [
+          318,
+          258
+        ],
+        [
+          306,
+          241
+        ],
+        [
+          310,
+          223
+        ],
+        [
+          323,
+          212
+        ]
+      ],
+      "depth": 0.006,
+      "x": -0.28099999999999997,
+      "bevel": 0.001,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "ivory cloud relief 0": {
+      "kind": "contour",
+      "owner": "jade notched chakram",
+      "material": "ivory",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          340.73,
+          211.107
+        ],
+        [
+          346.37,
+          193.247
+        ],
+        [
+          360.47,
+          180.087
+        ],
+        [
+          383.03,
+          176.327
+        ],
+        [
+          403.71,
+          183.847
+        ],
+        [
+          415.93,
+          201.707
+        ],
+        [
+          432.85,
+          202.647
+        ],
+        [
+          449.77,
+          214.867
+        ],
+        [
+          457.28999999999996,
+          232.727
+        ],
+        [
+          452.59,
+          247.767
+        ],
+        [
+          439.43,
+          258.10699999999997
+        ],
+        [
+          420.63,
+          259.987
+        ],
+        [
+          407.47,
+          271.267
+        ],
+        [
+          383.97,
+          274.087
+        ],
+        [
+          362.35,
+          262.807
+        ],
+        [
+          339.79,
+          265.627
+        ],
+        [
+          321.93,
+          256.227
+        ],
+        [
+          310.65,
+          240.24699999999999
+        ],
+        [
+          314.41,
+          223.327
+        ],
+        [
+          326.63,
+          212.987
+        ]
+      ],
+      "depth": 0.01,
+      "x": -0.27699999999999997,
+      "bevel": 0.001,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cloud gold outline 1": {
+      "kind": "contour",
+      "owner": "jade notched chakram",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          645,
+          218
+        ],
+        [
+          651,
+          205
+        ],
+        [
+          668,
+          198
+        ],
+        [
+          683,
+          201
+        ],
+        [
+          690,
+          185
+        ],
+        [
+          712,
+          175
+        ],
+        [
+          733,
+          175
+        ],
+        [
+          751,
+          186
+        ],
+        [
+          764,
+          211
+        ],
+        [
+          786,
+          215
+        ],
+        [
+          797,
+          233
+        ],
+        [
+          792,
+          253
+        ],
+        [
+          773,
+          262
+        ],
+        [
+          750,
+          262
+        ],
+        [
+          733,
+          274
+        ],
+        [
+          708,
+          274
+        ],
+        [
+          688,
+          261
+        ],
+        [
+          665,
+          262
+        ],
+        [
+          648,
+          251
+        ],
+        [
+          640,
+          234
+        ]
+      ],
+      "depth": 0.006,
+      "x": -0.28099999999999997,
+      "bevel": 0.001,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "ivory cloud relief 1": {
+      "kind": "contour",
+      "owner": "jade notched chakram",
+      "material": "ivory",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          649.131,
+          218.525
+        ],
+        [
+          654.771,
+          206.305
+        ],
+        [
+          670.751,
+          199.725
+        ],
+        [
+          684.851,
+          202.54500000000002
+        ],
+        [
+          691.431,
+          187.505
+        ],
+        [
+          712.111,
+          178.10500000000002
+        ],
+        [
+          731.851,
+          178.10500000000002
+        ],
+        [
+          748.771,
+          188.445
+        ],
+        [
+          760.991,
+          211.945
+        ],
+        [
+          781.671,
+          215.705
+        ],
+        [
+          792.011,
+          232.625
+        ],
+        [
+          787.311,
+          251.425
+        ],
+        [
+          769.451,
+          259.885
+        ],
+        [
+          747.831,
+          259.885
+        ],
+        [
+          731.851,
+          271.165
+        ],
+        [
+          708.351,
+          271.165
+        ],
+        [
+          689.551,
+          258.945
+        ],
+        [
+          667.931,
+          259.885
+        ],
+        [
+          651.951,
+          249.545
+        ],
+        [
+          644.431,
+          233.565
+        ]
+      ],
+      "depth": 0.01,
+      "x": -0.27699999999999997,
+      "bevel": 0.001,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cloud gold outline 2": {
+      "kind": "contour",
+      "owner": "jade notched chakram",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          487,
+          496
+        ],
+        [
+          502,
+          494
+        ],
+        [
+          507,
+          469
+        ],
+        [
+          521,
+          454
+        ],
+        [
+          548,
+          445
+        ],
+        [
+          573,
+          451
+        ],
+        [
+          591,
+          467
+        ],
+        [
+          605,
+          489
+        ],
+        [
+          621,
+          494
+        ],
+        [
+          634,
+          508
+        ],
+        [
+          635,
+          529
+        ],
+        [
+          621,
+          543
+        ],
+        [
+          599,
+          546
+        ],
+        [
+          583,
+          558
+        ],
+        [
+          562,
+          561
+        ],
+        [
+          539,
+          550
+        ],
+        [
+          519,
+          556
+        ],
+        [
+          497,
+          551
+        ],
+        [
+          479,
+          539
+        ],
+        [
+          469,
+          522
+        ],
+        [
+          474,
+          505
+        ]
+      ],
+      "depth": 0.006,
+      "x": -0.28099999999999997,
+      "bevel": 0.001,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "ivory cloud relief 2": {
+      "kind": "contour",
+      "owner": "jade notched chakram",
+      "material": "ivory",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          490.8257142857143,
+          496.8885714285714
+        ],
+        [
+          504.9257142857143,
+          495.00857142857143
+        ],
+        [
+          509.6257142857143,
+          471.50857142857143
+        ],
+        [
+          522.7857142857143,
+          457.4085714285714
+        ],
+        [
+          548.1657142857143,
+          448.9485714285714
+        ],
+        [
+          571.6657142857143,
+          454.5885714285714
+        ],
+        [
+          588.5857142857143,
+          469.62857142857143
+        ],
+        [
+          601.7457142857143,
+          490.30857142857144
+        ],
+        [
+          616.7857142857143,
+          495.00857142857143
+        ],
+        [
+          629.0057142857142,
+          508.16857142857145
+        ],
+        [
+          629.9457142857143,
+          527.9085714285715
+        ],
+        [
+          616.7857142857143,
+          541.0685714285714
+        ],
+        [
+          596.1057142857143,
+          543.8885714285714
+        ],
+        [
+          581.0657142857143,
+          555.1685714285715
+        ],
+        [
+          561.3257142857143,
+          557.9885714285714
+        ],
+        [
+          539.7057142857143,
+          547.6485714285715
+        ],
+        [
+          520.9057142857143,
+          553.2885714285715
+        ],
+        [
+          500.2257142857143,
+          548.5885714285714
+        ],
+        [
+          483.3057142857143,
+          537.3085714285714
+        ],
+        [
+          473.9057142857143,
+          521.3285714285714
+        ],
+        [
+          478.60571428571427,
+          505.3485714285714
+        ]
+      ],
+      "depth": 0.01,
+      "x": -0.27699999999999997,
+      "bevel": 0.001,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "four point brass star 0": {
+      "kind": "contour",
+      "owner": "jade notched chakram",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          555,
+          152
+        ],
+        [
+          562,
+          166
+        ],
+        [
+          576,
+          173
+        ],
+        [
+          562,
+          180
+        ],
+        [
+          555,
+          194
+        ],
+        [
+          548,
+          180
+        ],
+        [
+          534,
+          173
+        ],
+        [
+          548,
+          166
+        ]
+      ],
+      "depth": 0.007,
+      "x": -0.28099999999999997,
+      "bevel": 0.0007,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "four point brass star 1": {
+      "kind": "contour",
+      "owner": "jade notched chakram",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          421,
+          300
+        ],
+        [
+          428,
+          314
+        ],
+        [
+          442,
+          321
+        ],
+        [
+          428,
+          328
+        ],
+        [
+          421,
+          342
+        ],
+        [
+          414,
+          328
+        ],
+        [
+          400,
+          321
+        ],
+        [
+          414,
+          314
+        ]
+      ],
+      "depth": 0.007,
+      "x": -0.28099999999999997,
+      "bevel": 0.0007,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "four point brass star 2": {
+      "kind": "contour",
+      "owner": "jade notched chakram",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          688,
+          300
+        ],
+        [
+          695,
+          314
+        ],
+        [
+          709,
+          321
+        ],
+        [
+          695,
+          328
+        ],
+        [
+          688,
+          342
+        ],
+        [
+          681,
+          328
+        ],
+        [
+          667,
+          321
+        ],
+        [
+          681,
+          314
+        ]
+      ],
+      "depth": 0.007,
+      "x": -0.28099999999999997,
+      "bevel": 0.0007,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cloud curl line 0": {
+      "kind": "tube",
+      "owner": "jade notched chakram",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          382,
+          210
+        ],
+        [
+          384,
+          221
+        ],
+        [
+          394,
+          228
+        ],
+        [
+          404,
+          226
+        ],
+        [
+          414,
+          214
+        ],
+        [
+          414,
+          202
+        ]
+      ],
+      "radius": 0.0008,
+      "x": -0.27149999999999996,
+      "segments": 12,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cloud curl line 1": {
+      "kind": "tube",
+      "owner": "jade notched chakram",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          714,
+          223
+        ],
+        [
+          718,
+          215
+        ],
+        [
+          728,
+          216
+        ],
+        [
+          735,
+          226
+        ],
+        [
+          733,
+          237
+        ],
+        [
+          724,
+          245
+        ],
+        [
+          710,
+          247
+        ]
+      ],
+      "radius": 0.0008,
+      "x": -0.27149999999999996,
+      "segments": 12,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cloud curl line 2": {
+      "kind": "tube",
+      "owner": "jade notched chakram",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary",
+        "method": "manually measured exterior silhouette and color boundary from actual saved PNG"
+      },
+      "points": [
+        [
+          552,
+          501
+        ],
+        [
+          565,
+          494
+        ],
+        [
+          576,
+          500
+        ],
+        [
+          579,
+          514
+        ],
+        [
+          570,
+          525
+        ],
+        [
+          554,
+          524
+        ],
+        [
+          547,
+          512
+        ]
+      ],
+      "radius": 0.0008,
+      "x": -0.27149999999999996,
+      "segments": 12,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    }
+  },
+  "retainedNodes": [
+    "pouch body",
+    "pouch mouth interior",
+    "pouch rim",
+    "pouch rim side",
+    "pouch rim side.001",
+    "pouch rim.001",
+    "pouch flap cloth"
+  ],
+  "retentionReasons": {
+    "pouch body": "Original V3 pocket-reload geometry has no replacement on concept sheet. Retain original mouth/rim/flap fit, pouch_root and pouch_flap motion and runtime visibility gates.",
+    "pouch mouth interior": "Original V3 pocket-reload geometry has no replacement on concept sheet. Retain original mouth/rim/flap fit, pouch_root and pouch_flap motion and runtime visibility gates.",
+    "pouch rim": "Original V3 pocket-reload geometry has no replacement on concept sheet. Retain original mouth/rim/flap fit, pouch_root and pouch_flap motion and runtime visibility gates.",
+    "pouch rim side": "Original V3 pocket-reload geometry has no replacement on concept sheet. Retain original mouth/rim/flap fit, pouch_root and pouch_flap motion and runtime visibility gates.",
+    "pouch rim side.001": "Original V3 pocket-reload geometry has no replacement on concept sheet. Retain original mouth/rim/flap fit, pouch_root and pouch_flap motion and runtime visibility gates.",
+    "pouch rim.001": "Original V3 pocket-reload geometry has no replacement on concept sheet. Retain original mouth/rim/flap fit, pouch_root and pouch_flap motion and runtime visibility gates.",
+    "pouch flap cloth": "Original V3 pocket-reload geometry has no replacement on concept sheet. Retain original mouth/rim/flap fit, pouch_root and pouch_flap motion and runtime visibility gates."
+  },
+  "distinctFeatures": [
+    "Solid ivory disk with continuous gold rounded rim",
+    "Three jade inset curved arcs around raised central jade clover and domed boss",
+    "Three ivory cloud reliefs and three small brass stars"
+  ],
+  "masks": {
+    "representation": "Individual measured full-image pixel contours, fitted ellipse boundaries and paths. No image texture or plane.",
+    "primarySourceMask": ".audit/fps-blueprint-melee-throw-ricochet_disc-reference-mask.png"
+  },
+  "landmarks": {
+    "faceCenterPx": [
+      550,
+      314
+    ],
+    "outerTopPx": [
+      550,
+      18
+    ],
+    "outerLeftPx": [
+      253,
+      314
+    ],
+    "outerBottomPx": [
+      550,
+      611
+    ],
+    "arcCentersPx": [
+      [
+        550,
+        116
+      ],
+      [
+        388,
+        403
+      ],
+      [
+        713,
+        401
+      ]
+    ],
+    "bossCenterPx": [
+      550,
+      310
+    ]
+  },
+  "depthEvidence": {
+    "measuredPanel": "Side gold body spans x981-1079 for main face diameter about590px. Front boss projects to x911.",
+    "method": "Body .039 depth, .282 diameter, boss adds .032 front relief. Side ratio is inferred because panels differ in scale.",
+    "clearance": "Main face moved down .035 and radius .140 to keep highest edge below y=.12 frozen sight line."
+  },
+  "limitations": [
+    "Reverse face absent from sheet, reconstructed as undecorated ivory with the same brass perimeter.",
+    "V3 reload pouch geometry retained because reference shows the thrown prop only.",
+    "Image labels duplicate Front and Top. Largest face used for pixel tracing and Side used only for thickness inference.",
+    "Frozen original and replacement both intersect the pouch flap at Reload fraction .7. Fractions .6 and .8 are clear in both. Original animation and runtime hide gates remain unchanged."
+  ],
+  "renderCameras": {
+    "side": {
+      "orthographicScale": 1.9775762557983398,
+      "pixelProjectionBasis": [
+        [
+          290.2817487716675,
+          50.32525062561035
+        ],
+        [
+          290.4979348182678,
+          50.32525062561035
+        ],
+        [
+          290.2817487716675,
+          50.54143667221069
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "reverse": {
+      "orthographicScale": 1.9775763750076294,
+      "pixelProjectionBasis": [
+        [
+          609.7181975841522,
+          50.32517910003662
+        ],
+        [
+          609.5020115375519,
+          50.32517910003662
+        ],
+        [
+          609.7181975841522,
+          50.5413293838501
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "top": {
+      "orthographicScale": 0.7317072749137878,
+      "pixelProjectionBasis": [
+        [
+          18.331472016870975,
+          669.0000280737877
+        ],
+        [
+          18.915709108114243,
+          669.0000280737877
+        ],
+        [
+          18.331472016870975,
+          669.0000280737877
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "underside": {
+      "orthographicScale": 0.7317073941230774,
+      "pixelProjectionBasis": [
+        [
+          881.6687643527985,
+          669.0003633499146
+        ],
+        [
+          881.0845255851746,
+          669.0003633499146
+        ],
+        [
+          881.6687643527985,
+          669.0003633499146
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "front": {
+      "orthographicScale": 1.9775763750076294,
+      "pixelProjectionBasis": [
+        [
+          586.5307152271271,
+          50.32510757446289
+        ],
+        [
+          586.5307152271271,
+          50.32510757446289
+        ],
+        [
+          586.5307152271271,
+          50.54129362106323
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "three-quarter": {
+      "orthographicScale": 2.047501802444458,
+      "pixelProjectionBasis": [
+        [
+          442.96730160713196,
+          151.25620365142822
+        ],
+        [
+          443.1083858013153,
+          151.1991262435913
+        ],
+        [
+          442.96730160713196,
+          151.45010948181152
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    }
+  },
+  "buildReport": {
+    "id": "ricochet_disc",
+    "sourceSha": "fd9132587743e62455df29918f0db5097b0350dcf3ded395bc176de6d43bce72",
+    "outputSha": "d1d3c06a431f9159d8249461da0138f321de3ecfb315f5845b755b70f153b811",
+    "bytes": 2584228,
+    "originalBytesRetained": 401232,
+    "newTriangles": 25624,
+    "generatedSolidCount": 24,
+    "partTopology": [
+      {
+        "part": "solid ivory disk",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0019352191470621257
+      },
+      {
+        "part": "rounded continuous brass edge",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0003996240603479548
+      },
+      {
+        "part": "inner fine brass face rim",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.101836710188526e-05
+      },
+      {
+        "part": "brass inset arc rim 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.3937240785028035e-05
+      },
+      {
+        "part": "jade inset arc 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.854262437299864e-05
+      },
+      {
+        "part": "brass inset arc rim 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.613011046664074e-05
+      },
+      {
+        "part": "jade inset arc 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.967703324795976e-05
+      },
+      {
+        "part": "brass inset arc rim 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.3405329408040447e-05
+      },
+      {
+        "part": "jade inset arc 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.6581637866236557e-05
+      },
+      {
+        "part": "central clover brass rim",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.627424567524546e-05
+      },
+      {
+        "part": "central jade clover",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.856108381548002e-05
+      },
+      {
+        "part": "domed gold central boss",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.559618665056664e-05
+      },
+      {
+        "part": "cloud gold outline 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.3795429289229426e-05
+      },
+      {
+        "part": "ivory cloud relief 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.035421380060942e-05
+      },
+      {
+        "part": "cloud gold outline 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.3518215122151065e-05
+      },
+      {
+        "part": "ivory cloud relief 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.9902163404085104e-05
+      },
+      {
+        "part": "cloud gold outline 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.6367015483092928e-05
+      },
+      {
+        "part": "ivory cloud relief 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.4144089519419687e-05
+      },
+      {
+        "part": "four point brass star 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.795584113453345e-07
+      },
+      {
+        "part": "four point brass star 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.795582374724699e-07
+      },
+      {
+        "part": "four point brass star 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.79558464622942e-07
+      },
+      {
+        "part": "cloud curl line 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.282434064141778e-08
+      },
+      {
+        "part": "cloud curl line 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.818981173455144e-08
+      },
+      {
+        "part": "cloud curl line 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.120318299413372e-08
+      }
+    ],
+    "retiredCosmeticNodes": [],
+    "retainedNodes": [
+      "pouch body",
+      "pouch flap cloth",
+      "pouch mouth interior",
+      "pouch rim",
+      "pouch rim side",
+      "pouch rim side.001",
+      "pouch rim.001"
+    ],
+    "renderProof": {
+      "side": ".audit/fps-blueprint-pilot-ricochet_disc-side.png",
+      "cosmetic-side": ".audit/fps-blueprint-pilot-ricochet_disc-cosmetic-side.png",
+      "reverse": ".audit/fps-blueprint-pilot-ricochet_disc-reverse.png",
+      "top": ".audit/fps-blueprint-pilot-ricochet_disc-top.png",
+      "underside": ".audit/fps-blueprint-pilot-ricochet_disc-underside.png",
+      "front": ".audit/fps-blueprint-pilot-ricochet_disc-front.png",
+      "three-quarter": ".audit/fps-blueprint-pilot-ricochet_disc-three-quarter.png",
+      "Reload-0.5": ".audit/fps-blueprint-pilot-ricochet_disc-reload-0.5.png",
+      "Reload-1.0": ".audit/fps-blueprint-pilot-ricochet_disc-reload-1.0.png"
+    },
+    "nodeJsonExact": true,
+    "originalAccessorsExact": true,
+    "originalBinaryPrefixExact": true,
+    "sourceVisibleBounds": {
+      "min": [
+        -0.1599999964237213,
+        -0.9750000238418579,
+        -0.5
+      ],
+      "max": [
+        0.3199999928474426,
+        0.1599999964237213,
+        -0.10000000894069672
+      ],
+      "dimensions": [
+        0.47999998927116394,
+        1.1350000202655792,
+        0.3999999910593033
+      ]
+    },
+    "outputVisibleBounds": {
+      "min": [
+        -0.14059999585151672,
+        -0.9750000238418579,
+        -0.5
+      ],
+      "max": [
+        0.3199999928474426,
+        0.10607500374317169,
+        -0.10000000894069672
+      ],
+      "dimensions": [
+        0.46059998869895935,
+        1.0810750275850296,
+        0.3999999910593033
+      ]
+    },
+    "dimensionRatios": [
+      0.9595833312378574,
+      0.9524889940813114,
+      1.0
+    ],
+    "centralSightRayOccluders": [],
+    "provenance": {
+      "schema": 1,
+      "mode": "verified-existing",
+      "buildInputSha": "ed65a20c6c26da712e30e37ecefa4cc4d8dcb48869889c6fd1eb7b46ae7c573b",
+      "builderSha": "ac92f1a1d2fb48fc7b9a235a81a51178d72b7208f5b7cdcf2f7f2d9925587c90",
+      "canonicalizerSha": "ce3712a7b0deb083ee1ab9e7d31148e513ce345dcd20ea44e742f64fec085282",
+      "sourceSha": "fd9132587743e62455df29918f0db5097b0350dcf3ded395bc176de6d43bce72",
+      "outputSha": "d1d3c06a431f9159d8249461da0138f321de3ecfb315f5845b755b70f153b811",
+      "blend": {
+        "path": "assets/fps/dongle-ricochet_disc-design-v1.blend",
+        "sha256": "4b2320446a99148b34a5a2f922411e36efef719d91db06570b5bb305663e9d08"
+      },
+      "renderProof": {
+        "side": {
+          "path": ".audit/fps-blueprint-pilot-ricochet_disc-side.png",
+          "sha256": "05886589ae0495739b7a01e88a8199f8a0fa3b1564cf68a9ff623bcc678a9fac"
+        },
+        "cosmetic-side": {
+          "path": ".audit/fps-blueprint-pilot-ricochet_disc-cosmetic-side.png",
+          "sha256": "b33b60a48a69d7323042518ce93fbcb235f7f813358b7ad4b501213db6cd5b55"
+        },
+        "reverse": {
+          "path": ".audit/fps-blueprint-pilot-ricochet_disc-reverse.png",
+          "sha256": "d24a59d489aa4ab6f266085c5ebd32bac6ebd84a27e1a4f4571879fe0c86632d"
+        },
+        "top": {
+          "path": ".audit/fps-blueprint-pilot-ricochet_disc-top.png",
+          "sha256": "bb2d626b262f650d0827b03e11084c36f691db74600652d1c6724fe0ecef5a11"
+        },
+        "underside": {
+          "path": ".audit/fps-blueprint-pilot-ricochet_disc-underside.png",
+          "sha256": "cc5ba6ab6c36e74cfad3ed1badb01bc0ec24fa3c686d99bd39cefb83125ce936"
+        },
+        "front": {
+          "path": ".audit/fps-blueprint-pilot-ricochet_disc-front.png",
+          "sha256": "281c249095aa4c656302000b937e547b561bac36025b122433135551aa751317"
+        },
+        "three-quarter": {
+          "path": ".audit/fps-blueprint-pilot-ricochet_disc-three-quarter.png",
+          "sha256": "c8bcce9c0447ecb9d78199ebe48674e2eb500fac43e65d1aae9aaf2429ab51e3"
+        },
+        "Reload-0.5": {
+          "path": ".audit/fps-blueprint-pilot-ricochet_disc-reload-0.5.png",
+          "sha256": "ac73db8625ac1a60d8cc1ce4c291e4b65df420c820c93c6ad19a7eaf037b6ba6"
+        },
+        "Reload-1.0": {
+          "path": ".audit/fps-blueprint-pilot-ricochet_disc-reload-1.0.png",
+          "sha256": "08ccda8b64224d5d77804fb0fe894b2c2743efa2d0ea911d7ce891591fe1baeb"
+        }
+      }
+    }
+  },
+  "retiredNodes": [],
+  "fitReport": {
+    "id": "ricochet_disc",
+    "primaryCosmeticSilhouetteIoU": 0.9890125511406976,
+    "silhouetteLandmarkResidualPixels": {
+      "top rim": 0.9916976977420146,
+      "left rim": 1.035807974500783,
+      "bottom rim": 1.0545656671202077
+    },
+    "referenceMask": ".audit/fps-blueprint-melee-throw-ricochet_disc-reference-mask.png",
+    "method": "Independent HSV saturation >45/255 and value <254/255 inside measured primary panel; largest component, exterior hole fill. Source mask warped through actual orthographic projection. Pouch excluded only in proof render.",
+    "limitations": "Image-generated panels lack calibrated shared cameras. Only primary exterior is scored. Color regions, animation and depth require separate review. Pale highlights can alter segmentation."
+  }
+}

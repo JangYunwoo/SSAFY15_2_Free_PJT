@@ -16,6 +16,7 @@
 //    내 화면의 그 차 모습이 같은 값을 쓰게 한 프레임 안에서는 한 번 잰 값을 같이 씀. 다른 주민 화면은 예전 tick 길 그대로
 // ============================================================
 import * as THREE from 'three';
+import { FishShowcase } from './fishShowcase.js';
 import { Avatar } from './character.js';
 import { createAvatarLodProxy } from './avatarLodProxy.js';
 import { makeTaxiBoat } from './watertaxi.js';
@@ -95,6 +96,7 @@ export class Others {
     const r = this.list.get(id);
     if (!r) return;
     this.dropRod(r);
+    r.showcase?.clear();
     this.dropCatch(r);
     r.av.lodProxy?.removeFromParent();
     r.av.dispose(); r.tag.el.remove(); r.car.dispose();
@@ -154,6 +156,12 @@ export class Others {
     this.bubble(id, EMOTES[e] || '❗', emoteSecs(e), emoteBubbleIsEmoji(e));
     const r = this.list.get(id);
     if (r && EMOTES[e]) r.emote = { id: e, at: performance.now() }; // 몸 동작 (character.js emotePose · 서 있을 때만)
+  }
+  fishShowcase(message) {
+    const r = this.list.get(message?.id);
+    if (!r) return;
+    r.showcase ||= new FishShowcase(this.world.scene);
+    if (r.showcase.show(message.fish)) this.chat(r.id, message.fish.name + ' ' + message.fish.lengthCm + 'cm!');
   }
   fishing(id, phase, fish) {
     const r = this.list.get(id);
@@ -376,6 +384,7 @@ export class Others {
       }
       r.tag.zzz.hidden = !r.away;
       this.fishFor(r, root.visible && r.anim === 'fish', s, t, now);
+      r.showcase?.update(r.av, dt, t, root.visible && ['world', 'boat'].includes(r.place), !['world', 'boat'].includes(r.place));
       this.boatFor(r, root.visible && r.place === 'boat', s);
       this.carFor(r, show && !room, shownCar, me);
       const { text: title, style: racingTitle } = nameTagTitle(r.member); // 내 이름표와 같은 계산
@@ -481,7 +490,8 @@ export class Others {
     if (g.rod.parent !== J.handR) { g.rod.position.set(0, -1.3 * r.av.s, 0); J.handR.add(g.rod); }
     const pose = remoteFishingPose(r.fishPhase || 'wait', (now - (r.fishPhaseAt ?? now)) / 1000, t);
     J.armR.rotation.x = pose.arm; J.armR.rotation.z = 0.05;
-    g.bobber.visible = g.line.visible = true;
+    const showingCatch = !!r.showcase?.fish;
+    g.rod.visible = g.bobber.visible = g.line.visible = !showingCatch;
     r.av.root.updateMatrixWorld(true);
     g.tip.getWorldPosition(v3);
     if (pose.distance === 0) g.bobber.position.set(v3.x, v3.y - 0.55, v3.z);

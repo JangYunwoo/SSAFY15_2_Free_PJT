@@ -104,19 +104,76 @@ public class AgentMind {
     }
 
     /**
-     * explain (2026-11-07): 판단 설명용 구조화된 값 { rule, goal{types,wish}, personality{type,stats,risk,saving}, scores[{id,score,share,factors}],
+     * 판단 요청. 뒤의 필드는 판단 기록 v2 (docs/agents/core-contract.md "판단 기록") — 모두 선택.
+     * scores: 후보별 점수 · 허용 여부 · 거절 코드 (allowed=false 인 후보는 AI 가 골라도 받지 않는다).
+     * policy: "admin" 이면 관리자 지시라 AI 를 부르지 않는다.
+     * explain: 판단 설명용 구조화된 값 { rule, goal{types,wish}, personality{type,stats,risk,saving}, scores[{id,score,share,factors}],
      * excluded[{id,reason}] }. 서버가 정해진 키 · 범위만 남긴다 ({@link AgentDecisionExplanations}).
      */
     public record DecideRequest(List<Candidate> candidates, String rulePick, String ruleWhy, Map<String, Object> state,
-            Persona persona, String importance, Map<String, Object> explain) {
+            Persona persona, String importance, Long worldStateVersion, String goalKey, List<Score> scores, String reasonCode,
+            List<String> constraintsChecked, Integer expectedCost, Integer expectedDurationSec, String policy,
+            Map<String, Object> explain) {
         public DecideRequest(List<Candidate> candidates, String rulePick, String ruleWhy, Map<String, Object> state, Persona persona) {
-            this(candidates, rulePick, ruleWhy, state, persona, null, null);
+            this(candidates, rulePick, ruleWhy, state, persona, null, null, null, null, null, null, null, null, null, null);
         }
 
         public DecideRequest(List<Candidate> candidates, String rulePick, String ruleWhy, Map<String, Object> state, Persona persona,
                 String importance) {
-            this(candidates, rulePick, ruleWhy, state, persona, importance, null);
+            this(candidates, rulePick, ruleWhy, state, persona, importance, null, null, null, null, null, null, null, null, null);
         }
+
+        public DecideRequest(List<Candidate> candidates, String rulePick, String ruleWhy, Map<String, Object> state,
+                Persona persona, String importance, Long worldStateVersion, String goalKey, List<Score> scores, String reasonCode,
+                List<String> constraintsChecked, Integer expectedCost, Integer expectedDurationSec, String policy) {
+            this(candidates, rulePick, ruleWhy, state, persona, importance, worldStateVersion, goalKey, scores, reasonCode,
+                    constraintsChecked, expectedCost, expectedDurationSec, policy, null);
+        }
+    }
+
+    public record Score(String action, Double score, Boolean allowed, String rejectionCode) {
+    }
+
+    static final Pattern CODE = Pattern.compile("[A-Z][A-Z0-9_]{0,39}");
+    static final Pattern GOAL_KEY = Pattern.compile("[a-z][a-z0-9_.:-]{0,79}");
+    /** 운영 설명에 남기지 않을 것: 메일 · 전화 · 주소(URL) */
+    static final Pattern PII = Pattern.compile("[\\w.+-]+@[\\w-]+\\.[\\w.]+|\\+?\\d[\\d -]{7,}\\d|https?://\\S+");
+
+    /** 판단 이유 요약: 한 줄 · 120자 · 개인정보 모양은 가린다 (프롬프트 · 원문 대화는 애초에 받지 않는다) */
+    static String summary(String text) {
+        if (text == null) return null;
+        String t = PII.matcher(text).replaceAll("[가림]");
+        return clip(t, 120);
+    }
+
+    static AgentAiGate.Priority difficulty(DecideRequest req) {
+        return priorityOf(req.importance());
+    }
+
+    /** 판단 기록 v2 입력 검사 */
+    static void validateV2(DecideRequest req) {
+        if (req.reasonCode() != null && !CODE.matcher(req.reasonCode()).matches())
+            throw new ApiProblem(400, "INVALID_REQUEST", "reasonCode 는 대문자_밑줄 형식입니다.");
+        if (req.goalKey() != null && !GOAL_KEY.matcher(req.goalKey()).matches())
+            throw new ApiProblem(400, "INVALID_REQUEST", "goalKey 형식이 올바르지 않습니다.");
+        if (req.scores() != null) {
+            if (req.scores().size() > 12) throw new ApiProblem(400, "INVALID_REQUEST", "점수는 12개 이하입니다.");
+            for (Score sc : req.scores()) {
+                if (sc == null || sc.action() == null || !ID.matcher(sc.action()).matches()
+                        || (sc.rejectionCode() != null && !CODE.matcher(sc.rejectionCode()).matches()))
+                    throw new ApiProblem(400, "INVALID_REQUEST", "후보 점수 형식이 올바르지 않습니다.");
+            }
+        }
+        if (req.constraintsChecked() != null && (req.constraintsChecked().size() > 12
+                || req.constraintsChecked().stream().anyMatch(c -> c == null || !CODE.matcher(c).matches())))
+            throw new ApiProblem(400, "INVALID_REQUEST", "확인한 조건은 대문자_밑줄 코드 12개 이하입니다.");
+        if (req.policy() != null && !Set.of("rule", "ai", "admin").contains(req.policy()))
+            throw new ApiProblem(400, "INVALID_REQUEST", "policy 는 rule · ai · admin 입니다.");
+        if ((req.expectedCost() != null && (req.expectedCost() < 0 || req.expectedCost() > 100_000_000))
+                || (req.expectedDurationSec() != null && (req.expectedDurationSec() < 0 || req.expectedDurationSec() > 86_400)))
+            throw new ApiProblem(400, "INVALID_REQUEST", "예상 비용 · 시간이 범위를 넘습니다.");
+        if (req.worldStateVersion() != null && req.worldStateVersion() < 0)
+            throw new ApiProblem(400, "INVALID_REQUEST", "세계 상태 버전이 올바르지 않습니다.");
     }
 
     public record JournalRequest(String kind, String activity, Integer coins, Integer count, String summary) {
@@ -144,10 +201,17 @@ public class AgentMind {
      * 채팅 답 · 먼저 거는 말 (opener=true 면 message 없이 지금 활동 · 장소로 짧은 말 하나).
      * primaryLanguage: 먼저 거는 말의 언어 (ko · en · ja · zh)
      */
+    /** memory: 서버 대화 상태 요약 (직전 주제 · 답 못 한 질문 의도 · 약속) — 원문 아님. speakerId: 섬 공개 번호 또는 UUID */
     public record ChatReplyRequest(String message, String speaker, List<String> recentReplies,
-            List<String> recentConversation, Persona persona, Boolean opener, String activity, String place, String primaryLanguage) {
+            List<String> recentConversation, Persona persona, Boolean opener, String activity, String place, String primaryLanguage,
+            String speakerId, Map<String, Object> memory) {
+        public ChatReplyRequest(String message, String speaker, List<String> recentReplies,
+                List<String> recentConversation, Persona persona, Boolean opener, String activity, String place, String primaryLanguage) {
+            this(message, speaker, recentReplies, recentConversation, persona, opener, activity, place, primaryLanguage, null, null);
+        }
+
         public ChatReplyRequest(String message, String speaker, List<String> recentReplies, List<String> recentConversation, Persona persona) {
-            this(message, speaker, recentReplies, recentConversation, persona, null, null, null, null);
+            this(message, speaker, recentReplies, recentConversation, persona, null, null, null, null, null, null);
         }
     }
 
@@ -185,7 +249,13 @@ public class AgentMind {
     public Map<String, Object> decide(UUID playerId, DecideRequest req) {
         requireAgent(playerId);
         List<Candidate> candidates = validate(req);
-        List<String> ids = candidates.stream().map(Candidate::id).toList();
+        validateV2(req);
+        // 제약에 걸린 후보(allowed=false)는 AI 가 골라도 받지 않는다
+        Set<String> rejected = req.scores() == null ? Set.of() : req.scores().stream()
+                .filter(sc -> Boolean.FALSE.equals(sc.allowed())).map(Score::action).collect(java.util.stream.Collectors.toSet());
+        if (rejected.contains(req.rulePick()))
+            throw new ApiProblem(400, "INVALID_REQUEST", "규칙의 선택이 허용되지 않은 후보입니다.");
+        List<String> ids = candidates.stream().map(Candidate::id).filter(id -> !rejected.contains(id)).toList();
         Map<String, Object> evidence = evidence(playerId);
         if (req.state() != null && !req.state().isEmpty()) {
             evidence.put("state", req.state());
@@ -199,12 +269,15 @@ public class AgentMind {
         String by = "rule";
         Integer latency = null;
         AgentAiGate.Priority priority = priorityOf(req.importance());
-        if (priority == AgentAiGate.Priority.LOW) {
+        boolean admin = "admin".equals(req.policy());
+        if (admin) {
+            evidence.put("aiFailed", "admin_policy"); // 관리자 지시는 AI 가 바꾸지 않는다
+        } else if (priority == AgentAiGate.Priority.LOW) {
             evidence.put("aiFailed", "low_importance_rule"); // 중요하지 않은 판단은 규칙 엔진이 처리
         } else if (brain.available()) {
             Instant t0 = clock.instant();
             Optional<String> raw = think(playerId, "decide", priority, priority == AgentAiGate.Priority.HIGH ? Duration.ZERO : DECIDE_CACHE,
-                    system(req.persona()), user(candidates, evidence));
+                    system(req.persona()), user(candidates.stream().filter(c -> !rejected.contains(c.id())).toList(), evidence));
             latency = (int) Duration.between(t0, clock.instant()).toMillis();
             String aiPick = raw.map(r -> field(r, "pick")).orElse(null);
             if (aiPick != null && ids.contains(aiPick)) {
@@ -222,10 +295,20 @@ public class AgentMind {
         } else {
             evidence.put("aiFailed", "offline");
         }
+        why = clip(PII.matcher(why).replaceAll("[가림]"), 300);
+        String policy = admin ? "admin" : by;
+        String reasonCode = "ai".equals(by) ? "AI_SELECTED" : req.reasonCode() != null ? req.reasonCode() : admin ? "ADMIN_DIRECTED" : "RULE_SELECTED";
+        evidence.put("aiMode", gate.mode().name());
         long id = db.sql("""
-                INSERT INTO agent_decisions(player_id, candidates, picked, reason, evidence, decided_by, latency_ms)
-                VALUES (?, CAST(? AS jsonb), ?, ?, CAST(? AS jsonb), ?, ?) RETURNING id
-                """).params(playerId, json.writeValueAsString(candidates), pick, why, json.writeValueAsString(evidence), by, latency)
+                INSERT INTO agent_decisions(player_id, candidates, picked, reason, evidence, decided_by, latency_ms,
+                                            world_state_version, goal_key, policy_source, reason_code, reason_summary, scored,
+                                            constraints_checked, expected_cost, expected_duration_s, difficulty)
+                VALUES (?, CAST(? AS jsonb), ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), ?, ?, ?) RETURNING id
+                """).params(playerId, json.writeValueAsString(candidates), pick, why, json.writeValueAsString(evidence), by, latency,
+                req.worldStateVersion(), req.goalKey(), policy, reasonCode, summary(why),
+                req.scores() == null ? null : json.writeValueAsString(req.scores()),
+                req.constraintsChecked() == null ? null : json.writeValueAsString(req.constraintsChecked()),
+                req.expectedCost(), req.expectedDurationSec(), priority.name())
                 .query(Long.class).single();
         if (explanations != null) {
             explanations.recordDecision(playerId, id, ids, pick, by, evidence.get("aiFailed") instanceof String f ? f : null,
@@ -236,6 +319,10 @@ public class AgentMind {
         out.put("pick", pick);
         out.put("why", why);
         out.put("by", by);
+        out.put("policySource", policy);
+        out.put("reasonCode", reasonCode);
+        out.put("reasonSummary", summary(why));
+        out.put("aiMode", gate.mode().name());
         return out;
     }
 
@@ -258,6 +345,13 @@ public class AgentMind {
         return Map.of("id", decisionId);
     }
 
+    private AgentCounterparts counterparts;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void counterparts(AgentCounterparts counterparts) {
+        this.counterparts = counterparts;
+    }
+
     /** 상담원 · 시스템 · 설명조 말투 (사람 유저처럼 안 보임) */
     static final Pattern SERVICE_TONE = Pattern.compile(".*(언니|오빠|고쳐.{0,5}(게요|드릴게요)|수정.{0,5}(게요|드릴게요)|도와\\s*드릴|안내해|문의|궁금하신|말씀해\\s*주|확인해\\s*드|도움이\\s*필요|AI|인공지능|저는 에이전트|시스템).*");
 
@@ -273,7 +367,7 @@ public class AgentMind {
         if (req == null || (!opener && (req.message() == null || req.message().isBlank() || req.message().length() > 300)))
             throw new ApiProblem(400, "INVALID_REQUEST", "채팅은 1~300자로 입력해 주세요.");
         Map<String, Object> out = new LinkedHashMap<>();
-        UUID counterpart = opener ? null : turns.playerByName(req.speaker());
+        UUID counterpart = opener ? null : counterparts == null ? turns.playerByName(req.speaker()) : counterparts.idOf(req.speakerId(), req.speaker());
         List<String> conversation = opener ? List.of() : recentConversation(playerId, req.speaker(), req.recentConversation());
         List<String> theirs = conversation.stream().filter(l -> l.startsWith("상대:")).map(l -> l.substring(3).strip()).toList();
         boolean theyUseCasual = theirs.size() >= 2 && theirs.stream().noneMatch(AgentUserChatLearning::polite);
@@ -319,6 +413,7 @@ public class AgentMind {
                     + "\n내가 최근에 한 답변(반복 금지):\n- " + String.join("\n- ", recent)
                     + "\n이 상대와 최근 대화:\n- " + String.join("\n- ", conversation)
                     + "\n내 기억 (출처대로만 믿기):\n- " + String.join("\n- ", remembered)
+                    + "\n이 상대와 대화 상태 (서버 요약, 사실 아님): " + conversationMemory(req.memory())
                     + "\n지금 받은 말:\n" + clip(req.message(), 300);
         }
         Optional<String> raw = think(playerId, opener ? "chat_opener" : "chat", opener ? AgentAiGate.Priority.LOW : AgentAiGate.Priority.NORMAL,
@@ -331,6 +426,19 @@ public class AgentMind {
         out.put("by", "ai");
         out.put("reason", null);
         return out;
+    }
+
+    /** 대화 상태 요약 → 한 줄 (직전 주제 · 답 못 한 질문 · 약속). 알 수 없는 값은 버린다 */
+    static String conversationMemory(Map<String, Object> memory) {
+        if (memory == null || memory.isEmpty()) return "없음";
+        List<String> parts = new ArrayList<>();
+        Object topic = memory.get("lastTopic");
+        if (topic instanceof String t && t.matches("[a-z_:]{1,40}")) parts.add("직전 주제 " + t);
+        Object q = memory.get("unansweredIntent");
+        if (q instanceof String t && AgentUtterances.INTENTS.contains(t)) parts.add("아직 답 못 한 질문 종류 " + t + " (먼저 이어서 답하기)");
+        if (memory.get("promise") instanceof Map<?, ?> p && p.get("status") instanceof String st && st.matches("[a-z]{1,12}"))
+            parts.add("약속 " + clip(String.valueOf(p.get("activity")), 20) + " " + st + " (지킬 수 없으면 말로 새로 약속하지 않기)");
+        return parts.isEmpty() ? "없음" : String.join(" · ", parts);
     }
 
     /** LLM 이 만든 한 줄 검사. 문제가 없으면 null, 있으면 구조화된 이유 */

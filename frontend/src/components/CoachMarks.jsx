@@ -2,9 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useUi } from '../game/ui.js';
 import { COACH_STEPS, coachReady, coachSeen, markCoachSeen, bubblePlace } from '../game/coachMarksScript.js';
+import { useI18n } from '../i18n.js';
 
 // 첫 화면 HUD 를 하나씩 짚어 주는 스포트라이트 (coachMarksScript.js)
 export default function CoachMarks({ engine }) {
+  const { t } = useI18n();
   const accountId = useUi((s) => s.account?.id || null);
   const ready = useUi((s) => coachReady(s));
   const [open, setOpen] = useState(false);
@@ -81,14 +83,14 @@ export default function CoachMarks({ engine }) {
   const place = bubblePlace({ ...hole, bottom: hole.top + hole.height, right: hole.left + hole.width }, { w: innerWidth, h: innerHeight }, bubble);
   const last = i === COACH_STEPS.length - 1;
   return createPortal(
-    <div className="coach-marks" role="dialog" aria-modal="true" aria-label="화면 안내">
+    <div className="coach-marks" role="dialog" aria-modal="true" aria-label={t('coachAria')}>
       <div className={`coach-hole${step.round ? ' round' : ''}`} style={hole} aria-hidden="true" />
       <div ref={bubbleRef} className={`coach-bubble${place.below ? ' below' : ' above'}`} style={{ top: place.top, left: place.left }}>
-        <div className="coach-head"><b>{step.title}</b><span>{i + 1}/{COACH_STEPS.length}</span></div>
-        <p>{touchScreen() && step.touch ? step.touch : step.line}</p>
+        <div className="coach-head"><b>{t(step.title)}</b><span>{i + 1}/{COACH_STEPS.length}</span></div>
+        <p>{t(touchScreen() && step.touch ? step.touch : step.line)}</p>
         <div className="coach-actions">
-          <button type="button" className="coach-skip" onClick={close}>건너뛰기</button>
-          <button type="button" className="coach-next" autoFocus onClick={() => next()}>{last ? '알겠어!' : '다음'}</button>
+          <button type="button" className="coach-skip" onClick={close}>{t('coachSkip')}</button>
+          <button type="button" className="coach-next" autoFocus onClick={() => next()}>{t(last ? 'coachDone' : 'coachNext')}</button>
         </div>
       </div>
     </div>,

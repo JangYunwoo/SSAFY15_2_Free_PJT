@@ -1,6 +1,10 @@
 // AI 에이전트 채팅 (2026-11-07 관계형 채팅, docs/designs/agent-chat-relations.md)
 //
-// - 사람 문장을 그대로 따라 하지 않는다. 고정 문장도 없다. 말은 LLM 이 문맥 · 관계 · 말투 집계를 보고 만든다.
+// - 사람 문장을 그대로 따라 하지 않는다. 답은 하이브리드 (2026-11-07 터미널 2): 먼저 서버 대사 후보 DB(의도 · 관계 · 활동 필터 → 의미 검색 →
+//   반복 감점 → 가중 무작위)에서 고르고, 후보가 없거나 직전 문맥을 이어야 할 때만 LLM 이 대화 상태(주제 · 답 못 한 질문 · 약속)를 보고 만든다.
+//   서버가 일부러 침묵을 고르면(반복 호출 · 모르는 사람의 이름만 호출) 말하지 않는다.
+// - 상대는 닉네임이 아니라 섬 id(speakerId)로 서버에 알린다 → 대화 상태 · 약속이 플레이어 ID 로 남아 실행기 재시작 뒤에도 이어진다.
+// - 말로 같이 하자고 수락했으면(약속 accepted) 서버 사회 계획을 만들고 대화 상태에 계획 id 를 잇는다.
 // - 누가 부르거나(이름) 이어지는 대화에서 질문할 때만 답한다. 답하기 전에 서버에서 답변권을 얻는다 → 한 메시지에 한 명.
 // - 친한 친구(친구 원장)는 반말, 아니면 존댓말 또는 침묵, 신고한 사람에게는 답하지 않는다 (서버가 판단).
 // - GPU/LLM 이 꺼졌거나 실패하면 아무 말도 하지 않는다. 이유(LLM_UNAVAILABLE 등)만 남긴다.
@@ -39,18 +43,19 @@ export function normalizeLine(text) {
   return String(text ?? '').toLowerCase().replace(/[ㅋㅎ]{2,}/g, 'ㅋ').replace(/[\s.,!?~^…·]/g, '');
 }
 
-/** 이 메시지가 나에게 한 말인가: 이름을 불렀거나, 방금 답한 사람이 이어서 묻는 말 */
-export function directedAt(text, nickname, { lastReplyAt = 0, now = Date.now() } = {}) {
+/** 이 메시지가 나에게 한 말인가: 이름을 불렀거나, 방금 답한 사람이 이어서 묻는 말. 다른 에이전트 이름을 불렀으면 내 차례가 아니다 */
+export function directedAt(text, nickname, { lastReplyAt = 0, now = Date.now(), otherNames = [] } = {}) {
   const t = String(text ?? '');
   if (nickname && t.includes(nickname)) return true;
+  if (otherNames.some((n) => n && n !== nickname && t.includes(n))) return false;
   const question = /\?|？|뭐|어디|왜|어떻게|언제|어때/.test(t);
   return question && lastReplyAt > 0 && now - lastReplyAt <= FOLLOW_UP_MS;
 }
 
 export class Chat {
   constructor({ card, api, send, agentNames = [], dialogues = null, rng = Math.random, now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
-    log = () => {}, context = null, limits = {}, report = () => {} }) {
-    Object.assign(this, { card, api, send, dialogues, rng, now, sleep, log, context, report });
+    log = () => {}, context = null, limits = {}, report = () => {}, plans = null }) {
+    Object.assign(this, { card, api, send, dialogues, rng, now, sleep, log, context, report, plans });
     this.limits = { ...CHAT_LIMITS, ...limits };
     this.agentNames = new Set(agentNames);
     this.people = new Map();
@@ -118,13 +123,13 @@ export class Chat {
     if (!speaker || this.replying.has(m.id)) return false;
     if (m.private || m.to || m.whisper) return false; // 공개 채팅만
     const text = String(m.text || '');
-    if (!directedAt(text, this.card.nickname, { lastReplyAt: this.lastReplyAt.get(m.id) ?? 0, now: this.now() })) return false;
+    if (!directedAt(text, this.card.nickname, { lastReplyAt: this.lastReplyAt.get(m.id) ?? 0, now: this.now(), otherNames: [...this.agentNames] })) return false;
     const last = this.lastCalledAt.get(m.id) ?? 0;
     if (this.now() - last < this.limits.callerCooldownSec * 1000) return false; // 같은 호출자 30초 1회
     if (this.sentToday >= this.limits.maxPerDay) return false;
     this.replying.add(m.id);
     this.lastCalledAt.set(m.id, this.now());
-    this.sleep(replyDelayMs(false, this.rng)).then(() => this.reply(text, speaker, false, m.messageId ?? null))
+    this.sleep(replyDelayMs(false, this.rng)).then(() => this.reply(text, speaker, false, m.messageId ?? null, m.id))
       .then((answer) => { if (answer) this.lastReplyAt.set(m.id, this.now()); })
       .catch(() => null)
       .finally(() => this.replying.delete(m.id));
@@ -154,19 +159,57 @@ export class Chat {
     return answer;
   }
 
-  /** 공개 채팅 답: 답변권(한 메시지 한 명) → LLM → 보냄 */
-  async reply(text, speaker, isAgent = false, messageId = null) {
-    const claim = await this.api('POST', '/api/v1/agent/chat/claim', { kind: 'reply', messageId, speaker, text: text.slice(0, 300) }).catch(() => null);
+  /**
+   * 공개 채팅 답: 답변권(한 메시지 한 명) → 대사 후보 DB 선택 → (후보가 없거나 문맥을 이어야 하면) LLM → 보냄.
+   * 서버가 고른 후보는 서버가 사용 이력을 남기고, LLM 답만 실행기가 남긴다.
+   */
+  async reply(text, speaker, isAgent = false, messageId = null, speakerId = null) {
+    const claim = await this.api('POST', '/api/v1/agent/chat/claim', { kind: 'reply', messageId, speaker, speakerId, text: text.slice(0, 300) }).catch(() => null);
     if (!claim?.ok || !claim.json?.granted) return this.silent(claim?.json?.reason ?? 'CLAIM_FAILED');
-    const answer = await this.generate({ message: text, speaker, recentConversation: this.recentConversation(speaker) });
+    const picked = await this.select(text, speaker, messageId, speakerId);
+    let answer = picked?.reply ?? null;
+    let byAi = false;
+    if (!answer) {
+      if (picked && !picked.needsAi) return this.silent(`CANDIDATE_SILENCE: ${picked.why ?? ''}`.trim()); // 서버가 일부러 침묵 (반복 호출 등)
+      answer = await this.generate({ message: text, speaker, speakerId, recentConversation: this.recentConversation(speaker), memory: picked?.memory ?? null });
+      byAi = true;
+    } else {
+      const n = normalizeLine(answer);
+      if (this.recentReplies.some((x) => normalizeLine(x) === n)) return this.silent('DUPLICATE');
+    }
     if (!answer) return null;
     this.send({ t: 'chat', text: answer });
     this.rememberOutgoing(answer);
     this.rememberConversation(speaker, `나: ${answer}`);
     this.sentToday++;
-    await this.api('POST', '/api/v1/agent/dialogue/usage', { messageId, speaker, intent: 'FOLLOW_UP', text: answer }).catch(() => null);
+    if (byAi) await this.api('POST', '/api/v1/agent/dialogue/usage', { messageId, speaker, speakerId, intent: 'FOLLOW_UP', text: answer }).catch(() => null);
     await this.api('POST', '/api/v1/agent/journal', { kind: 'chat', activity: 'island_reply', count: 1, summary: answer }).catch(() => null);
+    await this.keepPromise(picked?.memory?.promise ?? null, speaker, speakerId);
     return answer;
+  }
+
+  /** 대사 후보 DB: 지금 하는 일 · 장소 · 말투 · 언어를 함께 보낸다. 서버가 꺼졌으면 null (LLM 로 넘어감) */
+  async select(text, speaker, messageId, speakerId) {
+    const ctx = this.context?.() ?? {};
+    const lang = languageOf(this.card);
+    const r = await this.api('POST', '/api/v1/agent/dialogue/select', {
+      messageId, text: text.slice(0, 300), speaker, speakerId, activity: ctx.activity ?? null, place: ctx.place ?? null,
+      speechStyle: speechStyleOf(this.card), languages: lang.languages, primaryLanguage: lang.primary, koreanLevel: lang.koreanLevel,
+    }).catch(() => null);
+    return r?.ok && typeof r.json?.intent === 'string' ? r.json : null; // 옛 서버 · 이상한 응답이면 LLM 으로
+  }
+
+  /** 말로 수락한 약속 → 서버 사회 계획 → 대화 상태에 계획 id. 이미 이어졌거나 계획을 못 만들면 그대로 둔다 */
+  async keepPromise(promise, speaker, speakerId) {
+    if (!promise || promise.status !== 'accepted' || promise.planId || !this.plans || !speaker) return null;
+    const ctx = this.context?.() ?? {};
+    const activity = ['fishing', 'farming', 'minigame', 'explore', 'casino'].includes(promise.activity) ? promise.activity : 'explore';
+    const made = await this.plans.propose({ activity, place: ctx.place ?? 'world', invitees: [speaker] }).catch(() => null);
+    const planId = made?.plan?.id ?? null;
+    if (!planId) return null;
+    await this.api('POST', '/api/v1/agent/dialogue/promise', { speaker, speakerId, planId, status: 'accepted' }).catch(() => null);
+    this.log(`말로 한 약속을 사회 계획으로: ${activity} (${planId})`);
+    return planId;
   }
 
   event(kind) { this.lastEvent = kind; }

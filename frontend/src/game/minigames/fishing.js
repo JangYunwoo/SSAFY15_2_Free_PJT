@@ -5,20 +5,21 @@ import { waterTexture, plankTexture, rng } from '../textures.js';
 import { sfx } from '../sfx.js';
 import { MiniGame } from './base.js';
 import { CamControl } from './camctl.js';
+import { i18n } from '../../i18n.js';
 
 // 물고기 도감: diff = 끌어올리기 난이도(0~1), w = 기본 출현 가중치, far = 멀리 던질수록 늘어나는 가중치
+// name 은 저장(도감) 키라 한국어 그대로 두고, 화면에는 nameKey 번역을 쓴다
 export const FISH = [
-  { name: '피라미', color: '#b8c8d0', value: 5, diff: 0.12, w: 30, far: -10, size: [8, 14] },
-  { name: '붕어', color: '#9a8a5a', value: 8, diff: 0.25, w: 28, far: -6, size: [12, 26] },
-  { name: '고등어', color: '#4a7aa8', value: 15, diff: 0.42, w: 16, far: 6, size: [22, 38] },
-  { name: '복어', color: '#e8c25a', value: 20, diff: 0.55, w: 9, far: 8, size: [10, 22], erratic: true },
-  { name: '연어', color: '#e8806a', value: 28, diff: 0.68, w: 6, far: 14, size: [45, 80] },
-  { name: '황금 잉어', color: '#ffd23f', value: 60, diff: 0.88, w: 1, far: 5, size: [30, 55], erratic: true },
+  { name: '피라미', nameKey: 'miniFishMinnow', color: '#b8c8d0', value: 5, diff: 0.12, w: 30, far: -10, size: [8, 14] },
+  { name: '붕어', nameKey: 'miniFishCrucianCarp', color: '#9a8a5a', value: 8, diff: 0.25, w: 28, far: -6, size: [12, 26] },
+  { name: '고등어', nameKey: 'miniFishMackerel', color: '#4a7aa8', value: 15, diff: 0.42, w: 16, far: 6, size: [22, 38] },
+  { name: '복어', nameKey: 'miniFishPufferfish', color: '#e8c25a', value: 20, diff: 0.55, w: 9, far: 8, size: [10, 22], erratic: true },
+  { name: '연어', nameKey: 'miniFishSalmon', color: '#e8806a', value: 28, diff: 0.68, w: 6, far: 14, size: [45, 80] },
+  { name: '황금 잉어', nameKey: 'miniFishGoldenCarp', color: '#ffd23f', value: 60, diff: 0.88, w: 1, far: 5, size: [30, 55], erratic: true },
 ];
 
 // 낚아 올린 물고기 · 카드는 Space · E · 클릭(주먹)으로 내려놓을 때까지 남는다 (들어 올리는 연출 동안은 무시)
 export const CATCH_LIFT_SECONDS = 0.8;
-export const CATCH_DISMISS_HINT = 'Space · E · 클릭으로 내려놓기';
 
 function makeFish(f) {
   const g = new THREE.Group();
@@ -38,7 +39,7 @@ export class FishingGame extends MiniGame {
 
   build() {
     this.camCtl = new CamControl(this, {
-      hint: '✊ 주먹을 꾹 쥐면 힘 모으기 → 손을 펴면 던지기 · 찌가 쏙 들어가면 바로 주먹! · 주먹을 쥐고 있으면 초록 막대가 올라가요',
+      hint: i18n.t('miniFishCamHint'),
       onEvent: (type) => { if (type === 'fist') this.press(); else if (type === 'open') this.release(); },
     });
     const s = this.scene;
@@ -91,7 +92,7 @@ export class FishingGame extends MiniGame {
 
   reset() {
     this.phase = 'ready'; this.power = 0; this.caughtList = []; this.newDex = 0;
-    this.mouseHeld = false; this.msg(this.how('Space(또는 마우스)를 꾹 눌러 힘을 모으세요', '✊ 주먹을 꾹 쥐어 힘을 모으세요'));
+    this.mouseHeld = false; this.msg(this.how(i18n.t('miniFishReadyKey'), i18n.t('miniFishReadyHand')));
     this.hideReel();
   }
 
@@ -104,7 +105,7 @@ export class FishingGame extends MiniGame {
   }
   powerBar(v) {
     let el = document.getElementById('powerBar');
-    if (!el) { el = document.createElement('div'); el.id = 'powerBar'; el.className = 'power-bar'; el.innerHTML = '<span>힘</span><div><i></i></div>'; this.overlay().appendChild(el); }
+    if (!el) { el = document.createElement('div'); el.id = 'powerBar'; el.className = 'power-bar'; el.innerHTML = `<span>${i18n.t('miniFishPowerLabel')}</span><div><i></i></div>`; this.overlay().appendChild(el); }
     el.classList.toggle('hidden', v === null);
     if (v !== null) el.querySelector('i').style.width = `${v * 100}%`;
   }
@@ -123,8 +124,8 @@ export class FishingGame extends MiniGame {
   card(f, size, isNew) {
     const el = document.createElement('div');
     el.className = 'catch-card';
-    el.innerHTML = `<b style="color:${f.color}">■</b> <strong>${f.name}</strong>를 낚았다! <span>${size}cm · +${f.value}</span>${isNew ? '<em>도감 NEW!</em>' : ''}`
-      + `<small class="catch-card-hint">${this.how(CATCH_DISMISS_HINT, '✊ 주먹을 쥐면 내려놓기')}</small>`;
+    el.innerHTML = `<b style="color:${f.color}">■</b> ${i18n.t('miniFishCaughtCard', { name: `<strong>${i18n.t(f.nameKey)}</strong>` })} <span>${size}cm · +${f.value}</span>${isNew ? `<em>${i18n.t('miniFishDexNew')}</em>` : ''}`
+      + `<small class="catch-card-hint">${this.how(i18n.t('miniFishDismissHint'), i18n.t('miniFishDismissHand'))}</small>`;
     this.overlay().appendChild(el);
     this.cardEl = el;
   }
@@ -137,7 +138,7 @@ export class FishingGame extends MiniGame {
       this.fishMesh = null;
     }
     this.phase = 'ready';
-    this.msg(this.how('Space를 꾹 눌러 다시 던지기', '✊ 주먹을 꾹 쥐어 다시 던지기'));
+    this.msg(this.how(i18n.t('miniFishRecastKey'), i18n.t('miniFishRecastHand')));
     return true;
   }
 
@@ -154,7 +155,7 @@ export class FishingGame extends MiniGame {
     if (this.state !== 'play') return;
     if (this.phase === 'caught') { this.dismissCatch(); return; } // 이 누름으로는 던지지 않음 (떼고 다시 눌러야 힘 모으기)
     if (this.phase === 'ready') { this.phase = 'charge'; this.chargeT = 0; this.msg(''); }
-    else if (this.phase === 'wait') { this.msg('너무 빨리 당겼어요!', 'bad'); sfx.miss(); this.retrieve(); }
+    else if (this.phase === 'wait') { this.msg(i18n.t('miniFishTooEarly'), 'bad'); sfx.miss(); this.retrieve(); }
     else if (this.phase === 'bite') this.startReel();
   }
   release() {
@@ -214,25 +215,25 @@ export class FishingGame extends MiniGame {
       const k = Math.min(1, this.flyT);
       b.position.lerpVectors(this.from, this.to, k);
       b.position.y = THREE.MathUtils.lerp(this.from.y, this.to.y, k) + Math.sin(k * Math.PI) * 2.2;
-      if (k >= 1) { this.phase = 'wait'; this.waitT = 1.3 + Math.random() * 3; this.ripple(b.position); sfx.miss(); this.msg('입질을 기다리는 중...'); this.armX = -1.0; }
+      if (k >= 1) { this.phase = 'wait'; this.waitT = 1.3 + Math.random() * 3; this.ripple(b.position); sfx.miss(); this.msg(i18n.t('miniFishWaiting')); this.armX = -1.0; }
     } else if (this.phase === 'wait') {
       this.waitT -= dt;
       b.position.y = 0.02 + Math.sin(t * 3) * 0.03 - (Math.sin(t * 7.3) > 0.97 ? 0.06 : 0); // 가끔 톡톡
       if (this.waitT <= 0) {
         this.phase = 'bite'; this.biteT = 0.85 - this.fish.diff * 0.3;
-        this.msg(this.how('!!! 지금 누르세요', '!!! 지금 주먹!'), 'bite'); sfx.tick(); this.ripple(b.position, true);
+        this.msg(this.how(i18n.t('miniFishBiteKey'), i18n.t('miniFishBiteHand')), 'bite'); sfx.tick(); this.ripple(b.position, true);
       }
     } else if (this.phase === 'bite') {
       this.biteT -= dt;
       b.position.y = -0.12 + Math.sin(t * 30) * 0.04;
-      if (this.biteT <= 0) { this.msg('놓쳤다... 다시 던져봐요', 'bad'); sfx.miss(); this.retrieve(); }
+      if (this.biteT <= 0) { this.msg(i18n.t('miniFishMissed'), 'bad'); sfx.miss(); this.retrieve(); }
     } else if (this.phase === 'reel') {
       this.reel(dt, t, keys);
     } else if (this.phase === 'retrieve') {
       this.retT += dt / 0.45;
       const k = Math.min(1, this.retT), tp = this.tipPos();
       b.position.lerpVectors(this.from, tp, k); b.position.y += Math.sin(k * Math.PI) * 0.6;
-      if (k >= 1) { this.phase = 'ready'; setTimeout(() => this.phase === 'ready' && this.state === 'play' && this.msg(this.how('Space를 꾹 눌러 다시 던지기', '✊ 주먹을 꾹 쥐어 다시 던지기')), 900); }
+      if (k >= 1) { this.phase = 'ready'; setTimeout(() => this.phase === 'ready' && this.state === 'play' && this.msg(this.how(i18n.t('miniFishRecastKey'), i18n.t('miniFishRecastHand'))), 900); }
     } else if (this.phase === 'caught') {
       this.caughtT += dt;
       const k = Math.min(1, this.caughtT / 0.8);
@@ -274,7 +275,7 @@ export class FishingGame extends MiniGame {
     this.armX = -1.2 + Math.sin(t * 20) * 0.08;
     if (inBar && Math.random() < dt * 4) this.ripple(b.position);
     if (this.progress >= 1) this.land();
-    else if (this.progress <= 0) { this.msg('도망갔다...', 'bad'); sfx.miss(); this.retrieve(); }
+    else if (this.progress <= 0) { this.msg(i18n.t('miniFishEscaped'), 'bad'); sfx.miss(); this.retrieve(); }
   }
 
   land() {
@@ -319,7 +320,7 @@ export class FishingGame extends MiniGame {
     }
   }
 
-  extraText() { return this.caughtList?.length ? `${this.caughtList.length}마리` : ''; }
+  extraText() { return this.caughtList?.length ? i18n.t('miniFishCount', { count: this.caughtList.length }) : ''; }
   finish() {
     if (this.state === 'done') return;
     this.dismissCatch(true);
@@ -333,9 +334,9 @@ export class FishingGame extends MiniGame {
     const best = this.caughtList.slice().sort((a, b) => b.f.value - a.f.value || b.size - a.size)[0];
     const dexCount = FISH.filter((f) => this.ctx.save.dex?.[f.name]).length;
     return [
-      ['낚은 물고기', `${this.caughtList.length}마리`],
-      ['최고의 한 마리', best ? `${best.f.name} ${best.size}cm` : '-'],
-      ['도감', `${dexCount}/${FISH.length}종${this.newDex ? ` (새로 ${this.newDex}종)` : ''}`],
+      [i18n.t('miniFishRowCaught'), i18n.t('miniFishCount', { count: this.caughtList.length })],
+      [i18n.t('miniFishRowBest'), best ? i18n.t('miniFishBestValue', { name: i18n.t(best.f.nameKey), size: best.size }) : '-'],
+      [i18n.t('miniFishRowDex'), `${i18n.t('miniFishDexValue', { count: dexCount, total: FISH.length })}${this.newDex ? i18n.t('miniFishDexNewCount', { count: this.newDex }) : ''}`],
     ];
   }
 }

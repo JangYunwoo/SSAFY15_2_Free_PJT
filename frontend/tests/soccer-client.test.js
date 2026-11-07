@@ -49,9 +49,11 @@ test('soccer room chat sends trimmed text, hands history and lines to the chat w
 test('soccer game mounts the room chat, opens it with Enter and stops moving while typing', () => {
   const game=readFileSync(new URL('../src/game/minigames/soccerMultiplayer.js',import.meta.url),'utf8');
   const chat=readFileSync(new URL('../src/game/minigames/battleChat.js',import.meta.url),'utf8');
-  assert.match(game,/new BattleChat\(text => this\.client\?\.chat\(text\)/);
+  assert.match(game,/new SoccerChat\(text => this\.client\?\.chat\(text\)/);
   assert.match(game,/passKeyUp: true/);
-  assert.match(game,/keyDown\(code\) \{ if \(code === 'Enter' && this\.chat\?\.focus\(\)\) return;if \(this\.typing/);
+  assert.match(game,/keyDown\(code, event\) \{ if \(code === 'Enter' && this\.chat\?\.focus\(\)\) \{ event\?\.preventDefault\(\); return; \}if \(this\.typing/);
+  const engine=readFileSync(new URL('../src/game/engine.js',import.meta.url),'utf8');
+  assert.match(engine,/mini\.keyDown\(e\.code, e\)/);
   assert.match(game,/&& !this\.typing \? \{/);
   assert.match(chat,/passKeyUp\?\['keydown','pointerdown'\]/);
 });

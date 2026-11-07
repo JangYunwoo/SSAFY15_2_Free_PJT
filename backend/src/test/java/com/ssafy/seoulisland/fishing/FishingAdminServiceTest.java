@@ -118,7 +118,10 @@ class FishingAdminServiceTest {
         assertThat(again.get("changed")).isEqualTo(false);
         assertThat(db.queryForObject("SELECT catch_count FROM fish_collection WHERE player_id=? AND species_code='MINNOW'", Integer.class, tester))
                 .isEqualTo(1);
-        assertThat(db.queryForObject("SELECT count(*) FROM player_titles WHERE player_id=? AND code LIKE 'fishdex:%'", Long.class, tester)).isEqualTo(1L);
+        // 2026-11-07 개편: 1종 단계(legacy dex:1)는 새로 주지 않는다. 첫 단계는 전체 공개 어종의 5%
+        long firstTier = (long) Math.ceil(rules.current().species().stream().filter(FishingRules.Species::visible).count() * 5 / 100.0);
+        assertThat(db.queryForObject("SELECT count(*) FROM player_titles WHERE player_id=? AND code LIKE 'fishdex:%'", Long.class, tester))
+                .isEqualTo(firstTier <= 1 ? 1L : 0L);
         Map<String, Object> reset = admin.resetCollection(me, tester, "QA 초기화");
         assertThat(reset.get("entries")).isEqualTo(1);
         assertThat(db.queryForObject("SELECT count(*) FROM fish_collection WHERE player_id=?", Long.class, tester)).isZero();

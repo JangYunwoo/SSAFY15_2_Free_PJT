@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, isAbsolute, join, resolve, sep } from 'node:path';
 import { changedFiles, declaredCoverage, junitTestCount, localDependencies, needsBuildOnly, relatedTests, run, testFiles } from '../scripts/run-tests.mjs';
 
 test('a fetched shallow MR base compares trees without requiring ancestor history',()=>{
@@ -65,7 +65,10 @@ test('dependency scanning includes source files referenced through relative URLs
 test('CI config alone selects no frontend test; the selector itself selects the full suite', () => {
   assert.deepEqual(relatedTests(['.gitlab-ci.yml'], 'all'), []);
   // Only tests that read the pipeline file itself follow it.
-  assert.deepEqual(relatedTests(['.gitlab/ci/pipeline.yml'], 'all').map((path) => basename(path)), ['casinoCutover.test.js']);
+  assert.deepEqual(
+    relatedTests(['.gitlab/ci/pipeline.yml'], 'all').map((path) => basename(path)),
+    ['casinoCutover.test.js', 'casinoCutoverRetry.test.js'],
+  );
   assert.equal(relatedTests(['frontend/scripts/run-tests.mjs', '.gitlab-ci.yml'], 'all').length, testFiles('all').length);
 });
 
@@ -76,8 +79,8 @@ test('build inputs (vite config, index.html) select the full requested suite', (
   assert.ok(relatedTests(['frontend/public/index.html'], 'core').length < testFiles('core').length);
 });
 
-test('a source file is covered by the global undeclared-name check and is not build-only', () => {
-  const changed = ['frontend/src/neverImported.js'];
+test('a source file with no direct importer still selects the source-wide safety test', () => {
+  const changed = ['frontend/src/unimportedSourceFixture.js'];
   const selected = relatedTests(changed, 'all');
   assert.deepEqual(selected.map((path) => basename(path)), ['undeclaredNames.test.js']);
   assert.equal(needsBuildOnly(changed, selected), false);
@@ -121,6 +124,13 @@ function fakeRun(junitXml, status = 0) {
   }
 }
 
+test('test execution uses shorter relative arguments without dropping selected files', () => {
+  const { calls } = fakeRun('<testsuites><testcase name="a"/></testsuites>');
+  const paths = calls[0].filter(arg => arg.endsWith('.test.js'));
+  assert.ok(paths.every(path => !isAbsolute(path) && path.startsWith(`tests${sep}`)));
+  assert.deepEqual(paths.map(path => basename(path)), testFiles('battle').map(path => basename(path)));
+});
+
 test('selected test files that execute 0 tests fail the run instead of passing', () => {
   const { exit, report, calls } = fakeRun('<testsuites></testsuites>');
   assert.equal(calls.length, 1);
@@ -150,5 +160,19 @@ test('JUnit count ignores unreadable files', () => {
     assert.equal(junitTestCount(join(dir, 'missing.xml')), null);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('dependency traversal handles cycles and reads new imports on the next selection',()=>{
+  const root=mkdtempSync(join(tmpdir(),'battle-selector-'));
+  try{
+    const a=join(root,'a.js'),b=join(root,'b.js'),c=join(root,'c.js');
+    writeFileSync(a,"import './b.js';\n");writeFileSync(b,"import './a.js';\n");
+    assert.deepEqual([...localDependencies(a)].sort(),[a,b].sort());
+    writeFileSync(b,"import './a.js'; import './c.js';\n");writeFileSync(c,'export const added = true;\n');
+    assert.deepEqual([...localDependencies(a)].sort(),[a,b,c].sort());
+  }finally{
+    assert.ok(resolve(root).startsWith(resolve(tmpdir())+sep)&&basename(root).startsWith('battle-selector-'));
+    rmSync(root,{recursive:true,force:true});
   }
 });

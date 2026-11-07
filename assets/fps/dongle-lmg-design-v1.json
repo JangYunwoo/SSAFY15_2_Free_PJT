@@ -1,0 +1,6076 @@
+{
+  "schema": 1,
+  "id": "lmg",
+  "sourceGlb": "frontend/public/fps-assets/dongle-lmg-v1.glb",
+  "reference": "assets/fps/blueprints/lmg.png",
+  "referenceSha": "f046897eb1a9713a0975f6879a5d6ed92240a081019ff0516570bd16bf0ed1a3",
+  "blend": "assets/fps/dongle-lmg-design-v1.blend",
+  "glb": "frontend/public/fps-assets/dongle-lmg-design-v1.glb",
+  "primaryPanel": {
+    "view": "side",
+    "rectPx": [
+      31,
+      40,
+      1486,
+      560
+    ]
+  },
+  "secondaryPanels": [
+    [
+      15,
+      700,
+      620,
+      230
+    ],
+    [
+      660,
+      688,
+      220,
+      270
+    ],
+    [
+      920,
+      670,
+      600,
+      300
+    ]
+  ],
+  "registration": {
+    "originPx": [
+      45,
+      224
+    ],
+    "zAtOrigin": -0.8,
+    "yAtOrigin": 0.025,
+    "unitsPerPixel": [
+      0.0008611111111111111,
+      0.00065
+    ],
+    "note": "Main side image fitted to frozen muzzle and original length. Height calibrated separately so the original central sight axis remains open."
+  },
+  "materials": {
+    "jade": {
+      "color": [
+        0.15,
+        0.33,
+        0.19
+      ],
+      "metallic": 0.15,
+      "roughness": 0.37
+    },
+    "jadeLight": {
+      "color": [
+        0.27,
+        0.43,
+        0.25
+      ],
+      "metallic": 0.12,
+      "roughness": 0.4
+    },
+    "brass": {
+      "color": [
+        0.82,
+        0.46,
+        0.12
+      ],
+      "metallic": 0.62,
+      "roughness": 0.32
+    },
+    "wood": {
+      "color": [
+        0.3,
+        0.09,
+        0.035
+      ],
+      "roughness": 0.45
+    },
+    "grain": {
+      "color": [
+        0.41,
+        0.15,
+        0.055
+      ],
+      "roughness": 0.47
+    },
+    "leather": {
+      "color": [
+        0.24,
+        0.105,
+        0.035
+      ],
+      "roughness": 0.68
+    },
+    "amber": {
+      "color": [
+        1,
+        0.52,
+        0.03
+      ],
+      "emission": [
+        1,
+        0.32,
+        0.01
+      ],
+      "roughness": 0.25
+    },
+    "cream": {
+      "color": [
+        0.8,
+        0.67,
+        0.43
+      ],
+      "roughness": 0.62
+    },
+    "canvas": {
+      "color": [
+        0.64,
+        0.48,
+        0.27
+      ],
+      "roughness": 0.85
+    },
+    "bamboo": {
+      "color": [
+        0.62,
+        0.39,
+        0.15
+      ],
+      "roughness": 0.52
+    },
+    "dark": {
+      "color": [
+        0.035,
+        0.065,
+        0.045
+      ],
+      "roughness": 0.46
+    }
+  },
+  "partrecipes": {
+    "broad jade housing": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          645,
+          157
+        ],
+        [
+          991,
+          158
+        ],
+        [
+          1063,
+          192
+        ],
+        [
+          1080,
+          284
+        ],
+        [
+          1030,
+          331
+        ],
+        [
+          905,
+          340
+        ],
+        [
+          823,
+          321
+        ],
+        [
+          699,
+          326
+        ],
+        [
+          632,
+          279
+        ]
+      ],
+      "depth": 0.112,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 25,
+      "originalMeshSlot": 21,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded ventilated fore end": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          191,
+          165
+        ],
+        [
+          644,
+          162
+        ],
+        [
+          661,
+          189
+        ],
+        [
+          658,
+          298
+        ],
+        [
+          626,
+          319
+        ],
+        [
+          200,
+          316
+        ],
+        [
+          155,
+          281
+        ],
+        [
+          153,
+          204
+        ]
+      ],
+      "depth": 0.1,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "short barrel bore housing": {
+      "kind": "tube",
+      "owner": "barrel",
+      "material": "dark",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          85,
+          224
+        ],
+        [
+          196,
+          224
+        ]
+      ],
+      "radius": 0.024,
+      "x": 0,
+      "segments": 12,
+      "originalNodeIndex": 0,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "brass muzzle opening": {
+      "kind": "ring",
+      "owner": "muzzle brake",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        89,
+        224
+      ],
+      "radii": [
+        66,
+        66
+      ],
+      "innerRadii": [
+        34,
+        34
+      ],
+      "depth": 0.065,
+      "x": 0,
+      "segments": 40,
+      "bevel": 0.001,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 21,
+      "originalMeshSlot": 17,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas stock neck": {
+      "kind": "contour",
+      "owner": "stock neck",
+      "material": "canvas",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1075,
+          210
+        ],
+        [
+          1140,
+          222
+        ],
+        [
+          1202,
+          205
+        ],
+        [
+          1259,
+          226
+        ],
+        [
+          1261,
+          352
+        ],
+        [
+          1189,
+          357
+        ],
+        [
+          1126,
+          317
+        ],
+        [
+          1073,
+          302
+        ]
+      ],
+      "depth": 0.098,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 29,
+      "originalMeshSlot": 23,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "broad canvas rear cushion": {
+      "kind": "contour",
+      "owner": "stock",
+      "material": "canvas",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1220,
+          210
+        ],
+        [
+          1320,
+          181
+        ],
+        [
+          1418,
+          202
+        ],
+        [
+          1480,
+          245
+        ],
+        [
+          1494,
+          328
+        ],
+        [
+          1464,
+          425
+        ],
+        [
+          1424,
+          447
+        ],
+        [
+          1325,
+          421
+        ],
+        [
+          1242,
+          366
+        ]
+      ],
+      "depth": 0.108,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 28,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "jade rear heel": {
+      "kind": "contour",
+      "owner": "stock",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1442,
+          215
+        ],
+        [
+          1480,
+          241
+        ],
+        [
+          1505,
+          315
+        ],
+        [
+          1485,
+          411
+        ],
+        [
+          1456,
+          452
+        ],
+        [
+          1434,
+          444
+        ],
+        [
+          1455,
+          376
+        ],
+        [
+          1457,
+          295
+        ]
+      ],
+      "depth": 0.115,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 28,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stitched rear strap": {
+      "kind": "contour",
+      "owner": "stock",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1284,
+          206
+        ],
+        [
+          1327,
+          194
+        ],
+        [
+          1342,
+          240
+        ],
+        [
+          1330,
+          316
+        ],
+        [
+          1326,
+          402
+        ],
+        [
+          1287,
+          386
+        ],
+        [
+          1284,
+          298
+        ]
+      ],
+      "depth": 0.115,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 28,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded lower grip": {
+      "kind": "contour",
+      "owner": "grip",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1008,
+          332
+        ],
+        [
+          1074,
+          326
+        ],
+        [
+          1090,
+          371
+        ],
+        [
+          1081,
+          457
+        ],
+        [
+          1047,
+          482
+        ],
+        [
+          985,
+          460
+        ],
+        [
+          965,
+          424
+        ],
+        [
+          990,
+          400
+        ]
+      ],
+      "depth": 0.075,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 17,
+      "originalMeshSlot": 15,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "open gold trigger guard": {
+      "kind": "ring",
+      "owner": "trigger guard",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        1012,
+        369
+      ],
+      "radii": [
+        60,
+        58
+      ],
+      "innerRadii": [
+        46,
+        43
+      ],
+      "depth": 0.025,
+      "x": 0,
+      "segments": 40,
+      "bevel": 0.001,
+      "originalNodeIndex": 30,
+      "originalMeshSlot": 24,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "short curved trigger": {
+      "kind": "tube",
+      "owner": "trigger guard rear",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1021,
+          330
+        ],
+        [
+          1029,
+          356
+        ],
+        [
+          1016,
+          375
+        ]
+      ],
+      "radius": 0.005,
+      "x": 0,
+      "segments": 12,
+      "originalNodeIndex": 32,
+      "originalMeshSlot": 26,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "round cart drum": {
+      "kind": "ellipsoid",
+      "owner": "side ammunition box",
+      "material": "jade",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        813,
+        458
+      ],
+      "radii": [
+        176,
+        183
+      ],
+      "depth": 0.16,
+      "x": 0.02,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "thick drum outer rim": {
+      "kind": "ring",
+      "owner": "side ammunition box",
+      "material": "brass",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        813,
+        458
+      ],
+      "radii": [
+        178,
+        183
+      ],
+      "innerRadii": [
+        155,
+        161
+      ],
+      "depth": 0.17,
+      "x": 0.02,
+      "segments": 40,
+      "bevel": 0.001,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas drum face -1": {
+      "kind": "ellipsoid",
+      "owner": "side ammunition box",
+      "material": "canvas",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        813,
+        458
+      ],
+      "radii": [
+        154,
+        159
+      ],
+      "depth": 0.008,
+      "x": -0.06899999999999999,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "drum inset ring -1": {
+      "kind": "ring",
+      "owner": "side ammunition box",
+      "material": "brass",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        813,
+        458
+      ],
+      "radii": [
+        141,
+        145
+      ],
+      "innerRadii": [
+        135,
+        139
+      ],
+      "depth": 0.009,
+      "x": -0.075,
+      "segments": 40,
+      "bevel": 0.001,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cart basket -1": {
+      "kind": "contour",
+      "owner": "side ammunition box",
+      "material": "wood",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          766,
+          482
+        ],
+        [
+          869,
+          483
+        ],
+        [
+          853,
+          530
+        ],
+        [
+          779,
+          529
+        ]
+      ],
+      "depth": 0.004,
+      "x": -0.08199999999999999,
+      "bevel": 0.002,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cart fruit -1 0": {
+      "kind": "ellipsoid",
+      "owner": "side ammunition box",
+      "material": "wood",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        783,
+        471
+      ],
+      "radii": [
+        18,
+        19
+      ],
+      "depth": 0.006,
+      "x": -0.08399999999999999,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cart fruit -1 1": {
+      "kind": "ellipsoid",
+      "owner": "side ammunition box",
+      "material": "wood",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        811,
+        471
+      ],
+      "radii": [
+        18,
+        19
+      ],
+      "depth": 0.006,
+      "x": -0.08399999999999999,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cart fruit -1 2": {
+      "kind": "ellipsoid",
+      "owner": "side ammunition box",
+      "material": "wood",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        842,
+        471
+      ],
+      "radii": [
+        18,
+        19
+      ],
+      "depth": 0.006,
+      "x": -0.08399999999999999,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cart wheel -1 0": {
+      "kind": "ring",
+      "owner": "side ammunition box",
+      "material": "wood",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        785,
+        550
+      ],
+      "radii": [
+        18,
+        18
+      ],
+      "innerRadii": [
+        9,
+        9
+      ],
+      "depth": 0.008,
+      "x": -0.08399999999999999,
+      "segments": 40,
+      "bevel": 0.001,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cart wheel -1 1": {
+      "kind": "ring",
+      "owner": "side ammunition box",
+      "material": "wood",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        848,
+        550
+      ],
+      "radii": [
+        18,
+        18
+      ],
+      "innerRadii": [
+        9,
+        9
+      ],
+      "depth": 0.008,
+      "x": -0.08399999999999999,
+      "segments": 40,
+      "bevel": 0.001,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cart handle -1": {
+      "kind": "tube",
+      "owner": "side ammunition box",
+      "material": "wood",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          852,
+          531
+        ],
+        [
+          875,
+          541
+        ],
+        [
+          890,
+          530
+        ]
+      ],
+      "radius": 0.0025,
+      "x": -0.08299999999999999,
+      "segments": 12,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "awning relief -1 0": {
+      "kind": "contour",
+      "owner": "side ammunition box",
+      "material": "jade",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          715,
+          327
+        ],
+        [
+          749,
+          327
+        ],
+        [
+          753,
+          355
+        ],
+        [
+          745,
+          371
+        ],
+        [
+          725,
+          372
+        ],
+        [
+          712,
+          359
+        ]
+      ],
+      "depth": 0.011,
+      "x": -0.078,
+      "bevel": 0.002,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "awning relief -1 1": {
+      "kind": "contour",
+      "owner": "side ammunition box",
+      "material": "jade",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          749,
+          327
+        ],
+        [
+          783,
+          327
+        ],
+        [
+          787,
+          355
+        ],
+        [
+          779,
+          371
+        ],
+        [
+          759,
+          372
+        ],
+        [
+          746,
+          359
+        ]
+      ],
+      "depth": 0.011,
+      "x": -0.078,
+      "bevel": 0.002,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "awning relief -1 2": {
+      "kind": "contour",
+      "owner": "side ammunition box",
+      "material": "jade",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          785,
+          327
+        ],
+        [
+          819,
+          327
+        ],
+        [
+          823,
+          355
+        ],
+        [
+          815,
+          371
+        ],
+        [
+          795,
+          372
+        ],
+        [
+          782,
+          359
+        ]
+      ],
+      "depth": 0.011,
+      "x": -0.078,
+      "bevel": 0.002,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "awning relief -1 3": {
+      "kind": "contour",
+      "owner": "side ammunition box",
+      "material": "jade",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          824,
+          327
+        ],
+        [
+          858,
+          327
+        ],
+        [
+          862,
+          355
+        ],
+        [
+          854,
+          371
+        ],
+        [
+          834,
+          372
+        ],
+        [
+          821,
+          359
+        ]
+      ],
+      "depth": 0.011,
+      "x": -0.078,
+      "bevel": 0.002,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "awning relief -1 4": {
+      "kind": "contour",
+      "owner": "side ammunition box",
+      "material": "jade",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          861,
+          327
+        ],
+        [
+          895,
+          327
+        ],
+        [
+          899,
+          355
+        ],
+        [
+          891,
+          371
+        ],
+        [
+          871,
+          372
+        ],
+        [
+          858,
+          359
+        ]
+      ],
+      "depth": 0.011,
+      "x": -0.078,
+      "bevel": 0.002,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vent shadow -1 0 0": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "dark",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          207,
+          185
+        ],
+        [
+          267,
+          185
+        ],
+        [
+          272,
+          191
+        ],
+        [
+          267,
+          197
+        ],
+        [
+          207,
+          197
+        ],
+        [
+          203,
+          191
+        ]
+      ],
+      "depth": 0.003,
+      "x": -0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vent shadow -1 0 1": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "dark",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          323,
+          185
+        ],
+        [
+          383,
+          185
+        ],
+        [
+          388,
+          191
+        ],
+        [
+          383,
+          197
+        ],
+        [
+          323,
+          197
+        ],
+        [
+          319,
+          191
+        ]
+      ],
+      "depth": 0.003,
+      "x": -0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vent shadow -1 0 2": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "dark",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          444,
+          185
+        ],
+        [
+          504,
+          185
+        ],
+        [
+          509,
+          191
+        ],
+        [
+          504,
+          197
+        ],
+        [
+          444,
+          197
+        ],
+        [
+          440,
+          191
+        ]
+      ],
+      "depth": 0.003,
+      "x": -0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vent shadow -1 0 3": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "dark",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          553,
+          185
+        ],
+        [
+          613,
+          185
+        ],
+        [
+          618,
+          191
+        ],
+        [
+          613,
+          197
+        ],
+        [
+          553,
+          197
+        ],
+        [
+          549,
+          191
+        ]
+      ],
+      "depth": 0.003,
+      "x": -0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vent shadow -1 1 0": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "dark",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          207,
+          236
+        ],
+        [
+          267,
+          236
+        ],
+        [
+          272,
+          242
+        ],
+        [
+          267,
+          248
+        ],
+        [
+          207,
+          248
+        ],
+        [
+          203,
+          242
+        ]
+      ],
+      "depth": 0.003,
+      "x": -0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vent shadow -1 1 1": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "dark",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          323,
+          236
+        ],
+        [
+          383,
+          236
+        ],
+        [
+          388,
+          242
+        ],
+        [
+          383,
+          248
+        ],
+        [
+          323,
+          248
+        ],
+        [
+          319,
+          242
+        ]
+      ],
+      "depth": 0.003,
+      "x": -0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vent shadow -1 1 2": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "dark",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          444,
+          236
+        ],
+        [
+          504,
+          236
+        ],
+        [
+          509,
+          242
+        ],
+        [
+          504,
+          248
+        ],
+        [
+          444,
+          248
+        ],
+        [
+          440,
+          242
+        ]
+      ],
+      "depth": 0.003,
+      "x": -0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vent shadow -1 1 3": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "dark",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          553,
+          236
+        ],
+        [
+          613,
+          236
+        ],
+        [
+          618,
+          242
+        ],
+        [
+          613,
+          248
+        ],
+        [
+          553,
+          248
+        ],
+        [
+          549,
+          242
+        ]
+      ],
+      "depth": 0.003,
+      "x": -0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vent shadow -1 2 0": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "dark",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          207,
+          279
+        ],
+        [
+          267,
+          279
+        ],
+        [
+          272,
+          285
+        ],
+        [
+          267,
+          291
+        ],
+        [
+          207,
+          291
+        ],
+        [
+          203,
+          285
+        ]
+      ],
+      "depth": 0.003,
+      "x": -0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vent shadow -1 2 1": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "dark",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          323,
+          279
+        ],
+        [
+          383,
+          279
+        ],
+        [
+          388,
+          285
+        ],
+        [
+          383,
+          291
+        ],
+        [
+          323,
+          291
+        ],
+        [
+          319,
+          285
+        ]
+      ],
+      "depth": 0.003,
+      "x": -0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vent shadow -1 2 2": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "dark",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          444,
+          279
+        ],
+        [
+          504,
+          279
+        ],
+        [
+          509,
+          285
+        ],
+        [
+          504,
+          291
+        ],
+        [
+          444,
+          291
+        ],
+        [
+          440,
+          285
+        ]
+      ],
+      "depth": 0.003,
+      "x": -0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vent shadow -1 2 3": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "dark",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          553,
+          279
+        ],
+        [
+          613,
+          279
+        ],
+        [
+          618,
+          285
+        ],
+        [
+          613,
+          291
+        ],
+        [
+          553,
+          291
+        ],
+        [
+          549,
+          285
+        ]
+      ],
+      "depth": 0.003,
+      "x": -0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "front canvas awning -1 0": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "canvas",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          190,
+          315
+        ],
+        [
+          270,
+          315
+        ],
+        [
+          266,
+          359
+        ],
+        [
+          249,
+          374
+        ],
+        [
+          215,
+          374
+        ],
+        [
+          195,
+          361
+        ]
+      ],
+      "depth": 0.005,
+      "x": -0.053,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "front canvas awning -1 1": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          270,
+          315
+        ],
+        [
+          350,
+          315
+        ],
+        [
+          346,
+          359
+        ],
+        [
+          329,
+          374
+        ],
+        [
+          295,
+          374
+        ],
+        [
+          275,
+          361
+        ]
+      ],
+      "depth": 0.005,
+      "x": -0.053,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "front canvas awning -1 2": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "canvas",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          350,
+          315
+        ],
+        [
+          430,
+          315
+        ],
+        [
+          426,
+          359
+        ],
+        [
+          409,
+          374
+        ],
+        [
+          375,
+          374
+        ],
+        [
+          355,
+          361
+        ]
+      ],
+      "depth": 0.005,
+      "x": -0.053,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "front canvas awning -1 3": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          430,
+          315
+        ],
+        [
+          510,
+          315
+        ],
+        [
+          506,
+          359
+        ],
+        [
+          489,
+          374
+        ],
+        [
+          455,
+          374
+        ],
+        [
+          435,
+          361
+        ]
+      ],
+      "depth": 0.005,
+      "x": -0.053,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "front canvas awning -1 4": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "canvas",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          510,
+          315
+        ],
+        [
+          590,
+          315
+        ],
+        [
+          586,
+          359
+        ],
+        [
+          569,
+          374
+        ],
+        [
+          535,
+          374
+        ],
+        [
+          515,
+          361
+        ]
+      ],
+      "depth": 0.005,
+      "x": -0.053,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "open carry arch -1": {
+      "kind": "tube",
+      "owner": "carry handle",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          725,
+          157
+        ],
+        [
+          725,
+          101
+        ],
+        [
+          750,
+          77
+        ],
+        [
+          892,
+          77
+        ],
+        [
+          926,
+          103
+        ],
+        [
+          927,
+          159
+        ]
+      ],
+      "radius": 0.013,
+      "x": -0.076,
+      "segments": 12,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "connected carry foot -1 0": {
+      "kind": "contour",
+      "owner": "carry handle foot",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          705,
+          149
+        ],
+        [
+          745,
+          149
+        ],
+        [
+          746,
+          181
+        ],
+        [
+          704,
+          181
+        ]
+      ],
+      "depth": 0.06,
+      "x": -0.058,
+      "bevel": 0.002,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "connected carry foot -1 1": {
+      "kind": "contour",
+      "owner": "carry handle foot.001",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          907,
+          149
+        ],
+        [
+          947,
+          149
+        ],
+        [
+          948,
+          181
+        ],
+        [
+          906,
+          181
+        ]
+      ],
+      "depth": 0.06,
+      "x": -0.058,
+      "bevel": 0.002,
+      "originalNodeIndex": 7,
+      "originalMeshSlot": 6,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "handle wrap -1": {
+      "kind": "tube",
+      "owner": "carry handle",
+      "material": "canvas",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          777,
+          77
+        ],
+        [
+          874,
+          77
+        ]
+      ],
+      "radius": 0.015,
+      "x": -0.076,
+      "segments": 12,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "handle stitch -1 0": {
+      "kind": "tube",
+      "owner": "carry handle",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          786,
+          66
+        ],
+        [
+          786,
+          88
+        ]
+      ],
+      "radius": 0.0014,
+      "x": -0.091,
+      "segments": 12,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "handle stitch -1 1": {
+      "kind": "tube",
+      "owner": "carry handle",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          798,
+          66
+        ],
+        [
+          798,
+          88
+        ]
+      ],
+      "radius": 0.0014,
+      "x": -0.091,
+      "segments": 12,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "handle stitch -1 2": {
+      "kind": "tube",
+      "owner": "carry handle",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          810,
+          66
+        ],
+        [
+          810,
+          88
+        ]
+      ],
+      "radius": 0.0014,
+      "x": -0.091,
+      "segments": 12,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "handle stitch -1 3": {
+      "kind": "tube",
+      "owner": "carry handle",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          822,
+          66
+        ],
+        [
+          822,
+          88
+        ]
+      ],
+      "radius": 0.0014,
+      "x": -0.091,
+      "segments": 12,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "handle stitch -1 4": {
+      "kind": "tube",
+      "owner": "carry handle",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          834,
+          66
+        ],
+        [
+          834,
+          88
+        ]
+      ],
+      "radius": 0.0014,
+      "x": -0.091,
+      "segments": 12,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "handle stitch -1 5": {
+      "kind": "tube",
+      "owner": "carry handle",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          846,
+          66
+        ],
+        [
+          846,
+          88
+        ]
+      ],
+      "radius": 0.0014,
+      "x": -0.091,
+      "segments": 12,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "handle stitch -1 6": {
+      "kind": "tube",
+      "owner": "carry handle",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          858,
+          66
+        ],
+        [
+          858,
+          88
+        ]
+      ],
+      "radius": 0.0014,
+      "x": -0.091,
+      "segments": 12,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear cushion stitch -1 0": {
+      "kind": "tube",
+      "owner": "stock",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1351,
+          226
+        ],
+        [
+          1359,
+          230
+        ]
+      ],
+      "radius": 0.0018,
+      "x": -0.058,
+      "segments": 12,
+      "originalNodeIndex": 28,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear cushion stitch -1 1": {
+      "kind": "tube",
+      "owner": "stock",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1376,
+          240
+        ],
+        [
+          1384,
+          244
+        ]
+      ],
+      "radius": 0.0018,
+      "x": -0.058,
+      "segments": 12,
+      "originalNodeIndex": 28,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear cushion stitch -1 2": {
+      "kind": "tube",
+      "owner": "stock",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1399,
+          257
+        ],
+        [
+          1407,
+          261
+        ]
+      ],
+      "radius": 0.0018,
+      "x": -0.058,
+      "segments": 12,
+      "originalNodeIndex": 28,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear cushion stitch -1 3": {
+      "kind": "tube",
+      "owner": "stock",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1429,
+          278
+        ],
+        [
+          1437,
+          282
+        ]
+      ],
+      "radius": 0.0018,
+      "x": -0.058,
+      "segments": 12,
+      "originalNodeIndex": 28,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear cushion stitch -1 4": {
+      "kind": "tube",
+      "owner": "stock",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1430,
+          328
+        ],
+        [
+          1438,
+          332
+        ]
+      ],
+      "radius": 0.0018,
+      "x": -0.058,
+      "segments": 12,
+      "originalNodeIndex": 28,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear cushion stitch -1 5": {
+      "kind": "tube",
+      "owner": "stock",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1414,
+          376
+        ],
+        [
+          1422,
+          380
+        ]
+      ],
+      "radius": 0.0018,
+      "x": -0.058,
+      "segments": 12,
+      "originalNodeIndex": 28,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear cushion stitch -1 6": {
+      "kind": "tube",
+      "owner": "stock",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1384,
+          403
+        ],
+        [
+          1392,
+          407
+        ]
+      ],
+      "radius": 0.0018,
+      "x": -0.058,
+      "segments": 12,
+      "originalNodeIndex": 28,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas drum face 1": {
+      "kind": "ellipsoid",
+      "owner": "side ammunition box",
+      "material": "canvas",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        813,
+        458
+      ],
+      "radii": [
+        154,
+        159
+      ],
+      "depth": 0.008,
+      "x": 0.109,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "drum inset ring 1": {
+      "kind": "ring",
+      "owner": "side ammunition box",
+      "material": "brass",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        813,
+        458
+      ],
+      "radii": [
+        141,
+        145
+      ],
+      "innerRadii": [
+        135,
+        139
+      ],
+      "depth": 0.009,
+      "x": 0.115,
+      "segments": 40,
+      "bevel": 0.001,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cart basket 1": {
+      "kind": "contour",
+      "owner": "side ammunition box",
+      "material": "wood",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          766,
+          482
+        ],
+        [
+          869,
+          483
+        ],
+        [
+          853,
+          530
+        ],
+        [
+          779,
+          529
+        ]
+      ],
+      "depth": 0.004,
+      "x": 0.122,
+      "bevel": 0.002,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cart fruit 1 0": {
+      "kind": "ellipsoid",
+      "owner": "side ammunition box",
+      "material": "wood",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        783,
+        471
+      ],
+      "radii": [
+        18,
+        19
+      ],
+      "depth": 0.006,
+      "x": 0.124,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cart fruit 1 1": {
+      "kind": "ellipsoid",
+      "owner": "side ammunition box",
+      "material": "wood",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        811,
+        471
+      ],
+      "radii": [
+        18,
+        19
+      ],
+      "depth": 0.006,
+      "x": 0.124,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cart fruit 1 2": {
+      "kind": "ellipsoid",
+      "owner": "side ammunition box",
+      "material": "wood",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        842,
+        471
+      ],
+      "radii": [
+        18,
+        19
+      ],
+      "depth": 0.006,
+      "x": 0.124,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cart wheel 1 0": {
+      "kind": "ring",
+      "owner": "side ammunition box",
+      "material": "wood",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        785,
+        550
+      ],
+      "radii": [
+        18,
+        18
+      ],
+      "innerRadii": [
+        9,
+        9
+      ],
+      "depth": 0.008,
+      "x": 0.124,
+      "segments": 40,
+      "bevel": 0.001,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cart wheel 1 1": {
+      "kind": "ring",
+      "owner": "side ammunition box",
+      "material": "wood",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        848,
+        550
+      ],
+      "radii": [
+        18,
+        18
+      ],
+      "innerRadii": [
+        9,
+        9
+      ],
+      "depth": 0.008,
+      "x": 0.124,
+      "segments": 40,
+      "bevel": 0.001,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cart handle 1": {
+      "kind": "tube",
+      "owner": "side ammunition box",
+      "material": "wood",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          852,
+          531
+        ],
+        [
+          875,
+          541
+        ],
+        [
+          890,
+          530
+        ]
+      ],
+      "radius": 0.0025,
+      "x": 0.123,
+      "segments": 12,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "awning relief 1 0": {
+      "kind": "contour",
+      "owner": "side ammunition box",
+      "material": "jade",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          715,
+          327
+        ],
+        [
+          749,
+          327
+        ],
+        [
+          753,
+          355
+        ],
+        [
+          745,
+          371
+        ],
+        [
+          725,
+          372
+        ],
+        [
+          712,
+          359
+        ]
+      ],
+      "depth": 0.011,
+      "x": 0.11800000000000001,
+      "bevel": 0.002,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "awning relief 1 1": {
+      "kind": "contour",
+      "owner": "side ammunition box",
+      "material": "jade",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          749,
+          327
+        ],
+        [
+          783,
+          327
+        ],
+        [
+          787,
+          355
+        ],
+        [
+          779,
+          371
+        ],
+        [
+          759,
+          372
+        ],
+        [
+          746,
+          359
+        ]
+      ],
+      "depth": 0.011,
+      "x": 0.11800000000000001,
+      "bevel": 0.002,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "awning relief 1 2": {
+      "kind": "contour",
+      "owner": "side ammunition box",
+      "material": "jade",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          785,
+          327
+        ],
+        [
+          819,
+          327
+        ],
+        [
+          823,
+          355
+        ],
+        [
+          815,
+          371
+        ],
+        [
+          795,
+          372
+        ],
+        [
+          782,
+          359
+        ]
+      ],
+      "depth": 0.011,
+      "x": 0.11800000000000001,
+      "bevel": 0.002,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "awning relief 1 3": {
+      "kind": "contour",
+      "owner": "side ammunition box",
+      "material": "jade",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          824,
+          327
+        ],
+        [
+          858,
+          327
+        ],
+        [
+          862,
+          355
+        ],
+        [
+          854,
+          371
+        ],
+        [
+          834,
+          372
+        ],
+        [
+          821,
+          359
+        ]
+      ],
+      "depth": 0.011,
+      "x": 0.11800000000000001,
+      "bevel": 0.002,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "awning relief 1 4": {
+      "kind": "contour",
+      "owner": "side ammunition box",
+      "material": "jade",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          861,
+          327
+        ],
+        [
+          895,
+          327
+        ],
+        [
+          899,
+          355
+        ],
+        [
+          891,
+          371
+        ],
+        [
+          871,
+          372
+        ],
+        [
+          858,
+          359
+        ]
+      ],
+      "depth": 0.011,
+      "x": 0.11800000000000001,
+      "bevel": 0.002,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vent shadow 1 0 0": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "dark",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          207,
+          185
+        ],
+        [
+          267,
+          185
+        ],
+        [
+          272,
+          191
+        ],
+        [
+          267,
+          197
+        ],
+        [
+          207,
+          197
+        ],
+        [
+          203,
+          191
+        ]
+      ],
+      "depth": 0.003,
+      "x": 0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vent shadow 1 0 1": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "dark",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          323,
+          185
+        ],
+        [
+          383,
+          185
+        ],
+        [
+          388,
+          191
+        ],
+        [
+          383,
+          197
+        ],
+        [
+          323,
+          197
+        ],
+        [
+          319,
+          191
+        ]
+      ],
+      "depth": 0.003,
+      "x": 0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vent shadow 1 0 2": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "dark",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          444,
+          185
+        ],
+        [
+          504,
+          185
+        ],
+        [
+          509,
+          191
+        ],
+        [
+          504,
+          197
+        ],
+        [
+          444,
+          197
+        ],
+        [
+          440,
+          191
+        ]
+      ],
+      "depth": 0.003,
+      "x": 0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vent shadow 1 0 3": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "dark",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          553,
+          185
+        ],
+        [
+          613,
+          185
+        ],
+        [
+          618,
+          191
+        ],
+        [
+          613,
+          197
+        ],
+        [
+          553,
+          197
+        ],
+        [
+          549,
+          191
+        ]
+      ],
+      "depth": 0.003,
+      "x": 0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vent shadow 1 1 0": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "dark",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          207,
+          236
+        ],
+        [
+          267,
+          236
+        ],
+        [
+          272,
+          242
+        ],
+        [
+          267,
+          248
+        ],
+        [
+          207,
+          248
+        ],
+        [
+          203,
+          242
+        ]
+      ],
+      "depth": 0.003,
+      "x": 0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vent shadow 1 1 1": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "dark",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          323,
+          236
+        ],
+        [
+          383,
+          236
+        ],
+        [
+          388,
+          242
+        ],
+        [
+          383,
+          248
+        ],
+        [
+          323,
+          248
+        ],
+        [
+          319,
+          242
+        ]
+      ],
+      "depth": 0.003,
+      "x": 0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vent shadow 1 1 2": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "dark",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          444,
+          236
+        ],
+        [
+          504,
+          236
+        ],
+        [
+          509,
+          242
+        ],
+        [
+          504,
+          248
+        ],
+        [
+          444,
+          248
+        ],
+        [
+          440,
+          242
+        ]
+      ],
+      "depth": 0.003,
+      "x": 0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vent shadow 1 1 3": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "dark",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          553,
+          236
+        ],
+        [
+          613,
+          236
+        ],
+        [
+          618,
+          242
+        ],
+        [
+          613,
+          248
+        ],
+        [
+          553,
+          248
+        ],
+        [
+          549,
+          242
+        ]
+      ],
+      "depth": 0.003,
+      "x": 0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vent shadow 1 2 0": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "dark",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          207,
+          279
+        ],
+        [
+          267,
+          279
+        ],
+        [
+          272,
+          285
+        ],
+        [
+          267,
+          291
+        ],
+        [
+          207,
+          291
+        ],
+        [
+          203,
+          285
+        ]
+      ],
+      "depth": 0.003,
+      "x": 0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vent shadow 1 2 1": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "dark",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          323,
+          279
+        ],
+        [
+          383,
+          279
+        ],
+        [
+          388,
+          285
+        ],
+        [
+          383,
+          291
+        ],
+        [
+          323,
+          291
+        ],
+        [
+          319,
+          285
+        ]
+      ],
+      "depth": 0.003,
+      "x": 0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vent shadow 1 2 2": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "dark",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          444,
+          279
+        ],
+        [
+          504,
+          279
+        ],
+        [
+          509,
+          285
+        ],
+        [
+          504,
+          291
+        ],
+        [
+          444,
+          291
+        ],
+        [
+          440,
+          285
+        ]
+      ],
+      "depth": 0.003,
+      "x": 0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vent shadow 1 2 3": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "dark",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          553,
+          279
+        ],
+        [
+          613,
+          279
+        ],
+        [
+          618,
+          285
+        ],
+        [
+          613,
+          291
+        ],
+        [
+          553,
+          291
+        ],
+        [
+          549,
+          285
+        ]
+      ],
+      "depth": 0.003,
+      "x": 0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "front canvas awning 1 0": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "canvas",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          190,
+          315
+        ],
+        [
+          270,
+          315
+        ],
+        [
+          266,
+          359
+        ],
+        [
+          249,
+          374
+        ],
+        [
+          215,
+          374
+        ],
+        [
+          195,
+          361
+        ]
+      ],
+      "depth": 0.005,
+      "x": 0.053,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "front canvas awning 1 1": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          270,
+          315
+        ],
+        [
+          350,
+          315
+        ],
+        [
+          346,
+          359
+        ],
+        [
+          329,
+          374
+        ],
+        [
+          295,
+          374
+        ],
+        [
+          275,
+          361
+        ]
+      ],
+      "depth": 0.005,
+      "x": 0.053,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "front canvas awning 1 2": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "canvas",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          350,
+          315
+        ],
+        [
+          430,
+          315
+        ],
+        [
+          426,
+          359
+        ],
+        [
+          409,
+          374
+        ],
+        [
+          375,
+          374
+        ],
+        [
+          355,
+          361
+        ]
+      ],
+      "depth": 0.005,
+      "x": 0.053,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "front canvas awning 1 3": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          430,
+          315
+        ],
+        [
+          510,
+          315
+        ],
+        [
+          506,
+          359
+        ],
+        [
+          489,
+          374
+        ],
+        [
+          455,
+          374
+        ],
+        [
+          435,
+          361
+        ]
+      ],
+      "depth": 0.005,
+      "x": 0.053,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "front canvas awning 1 4": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "canvas",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          510,
+          315
+        ],
+        [
+          590,
+          315
+        ],
+        [
+          586,
+          359
+        ],
+        [
+          569,
+          374
+        ],
+        [
+          535,
+          374
+        ],
+        [
+          515,
+          361
+        ]
+      ],
+      "depth": 0.005,
+      "x": 0.053,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "open carry arch 1": {
+      "kind": "tube",
+      "owner": "carry handle",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          725,
+          157
+        ],
+        [
+          725,
+          101
+        ],
+        [
+          750,
+          77
+        ],
+        [
+          892,
+          77
+        ],
+        [
+          926,
+          103
+        ],
+        [
+          927,
+          159
+        ]
+      ],
+      "radius": 0.013,
+      "x": 0.076,
+      "segments": 12,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "connected carry foot 1 0": {
+      "kind": "contour",
+      "owner": "carry handle foot",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          705,
+          149
+        ],
+        [
+          745,
+          149
+        ],
+        [
+          746,
+          181
+        ],
+        [
+          704,
+          181
+        ]
+      ],
+      "depth": 0.06,
+      "x": 0.058,
+      "bevel": 0.002,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "connected carry foot 1 1": {
+      "kind": "contour",
+      "owner": "carry handle foot.001",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          907,
+          149
+        ],
+        [
+          947,
+          149
+        ],
+        [
+          948,
+          181
+        ],
+        [
+          906,
+          181
+        ]
+      ],
+      "depth": 0.06,
+      "x": 0.058,
+      "bevel": 0.002,
+      "originalNodeIndex": 7,
+      "originalMeshSlot": 6,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "handle wrap 1": {
+      "kind": "tube",
+      "owner": "carry handle",
+      "material": "canvas",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          777,
+          77
+        ],
+        [
+          874,
+          77
+        ]
+      ],
+      "radius": 0.015,
+      "x": 0.076,
+      "segments": 12,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "handle stitch 1 0": {
+      "kind": "tube",
+      "owner": "carry handle",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          786,
+          66
+        ],
+        [
+          786,
+          88
+        ]
+      ],
+      "radius": 0.0014,
+      "x": 0.091,
+      "segments": 12,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "handle stitch 1 1": {
+      "kind": "tube",
+      "owner": "carry handle",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          798,
+          66
+        ],
+        [
+          798,
+          88
+        ]
+      ],
+      "radius": 0.0014,
+      "x": 0.091,
+      "segments": 12,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "handle stitch 1 2": {
+      "kind": "tube",
+      "owner": "carry handle",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          810,
+          66
+        ],
+        [
+          810,
+          88
+        ]
+      ],
+      "radius": 0.0014,
+      "x": 0.091,
+      "segments": 12,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "handle stitch 1 3": {
+      "kind": "tube",
+      "owner": "carry handle",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          822,
+          66
+        ],
+        [
+          822,
+          88
+        ]
+      ],
+      "radius": 0.0014,
+      "x": 0.091,
+      "segments": 12,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "handle stitch 1 4": {
+      "kind": "tube",
+      "owner": "carry handle",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          834,
+          66
+        ],
+        [
+          834,
+          88
+        ]
+      ],
+      "radius": 0.0014,
+      "x": 0.091,
+      "segments": 12,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "handle stitch 1 5": {
+      "kind": "tube",
+      "owner": "carry handle",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          846,
+          66
+        ],
+        [
+          846,
+          88
+        ]
+      ],
+      "radius": 0.0014,
+      "x": 0.091,
+      "segments": 12,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "handle stitch 1 6": {
+      "kind": "tube",
+      "owner": "carry handle",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          858,
+          66
+        ],
+        [
+          858,
+          88
+        ]
+      ],
+      "radius": 0.0014,
+      "x": 0.091,
+      "segments": 12,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear cushion stitch 1 0": {
+      "kind": "tube",
+      "owner": "stock",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1351,
+          226
+        ],
+        [
+          1359,
+          230
+        ]
+      ],
+      "radius": 0.0018,
+      "x": 0.058,
+      "segments": 12,
+      "originalNodeIndex": 28,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear cushion stitch 1 1": {
+      "kind": "tube",
+      "owner": "stock",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1376,
+          240
+        ],
+        [
+          1384,
+          244
+        ]
+      ],
+      "radius": 0.0018,
+      "x": 0.058,
+      "segments": 12,
+      "originalNodeIndex": 28,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear cushion stitch 1 2": {
+      "kind": "tube",
+      "owner": "stock",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1399,
+          257
+        ],
+        [
+          1407,
+          261
+        ]
+      ],
+      "radius": 0.0018,
+      "x": 0.058,
+      "segments": 12,
+      "originalNodeIndex": 28,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear cushion stitch 1 3": {
+      "kind": "tube",
+      "owner": "stock",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1429,
+          278
+        ],
+        [
+          1437,
+          282
+        ]
+      ],
+      "radius": 0.0018,
+      "x": 0.058,
+      "segments": 12,
+      "originalNodeIndex": 28,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear cushion stitch 1 4": {
+      "kind": "tube",
+      "owner": "stock",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1430,
+          328
+        ],
+        [
+          1438,
+          332
+        ]
+      ],
+      "radius": 0.0018,
+      "x": 0.058,
+      "segments": 12,
+      "originalNodeIndex": 28,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear cushion stitch 1 5": {
+      "kind": "tube",
+      "owner": "stock",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1414,
+          376
+        ],
+        [
+          1422,
+          380
+        ]
+      ],
+      "radius": 0.0018,
+      "x": 0.058,
+      "segments": 12,
+      "originalNodeIndex": 28,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear cushion stitch 1 6": {
+      "kind": "tube",
+      "owner": "stock",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1384,
+          403
+        ],
+        [
+          1392,
+          407
+        ]
+      ],
+      "radius": 0.0018,
+      "x": 0.058,
+      "segments": 12,
+      "originalNodeIndex": 28,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "moving feed cover": {
+      "kind": "contour",
+      "owner": "feed cover plate",
+      "material": "brass",
+      "animationOwner": "feed_cover",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          858,
+          160
+        ],
+        [
+          1024,
+          160
+        ],
+        [
+          1035,
+          180
+        ],
+        [
+          1010,
+          193
+        ],
+        [
+          854,
+          189
+        ]
+      ],
+      "depth": 0.082,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "feed_cover",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "moving bolt side plate": {
+      "kind": "contour",
+      "owner": "bolt plate",
+      "material": "brass",
+      "animationOwner": "bolt",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          893,
+          244
+        ],
+        [
+          1014,
+          242
+        ],
+        [
+          1033,
+          255
+        ],
+        [
+          1008,
+          271
+        ],
+        [
+          894,
+          271
+        ]
+      ],
+      "depth": 0.007,
+      "x": -0.059,
+      "bevel": 0.002,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 3,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bolt",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "drum fastening tongue": {
+      "kind": "contour",
+      "owner": "side ammunition box",
+      "material": "brass",
+      "animationOwner": "magazine",
+      "evidence": "Measured main lmg image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          763,
+          296
+        ],
+        [
+          830,
+          296
+        ],
+        [
+          841,
+          352
+        ],
+        [
+          827,
+          371
+        ],
+        [
+          780,
+          366
+        ]
+      ],
+      "depth": 0.175,
+      "x": 0.02,
+      "bevel": 0.002,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    }
+  },
+  "retainedNodes": [
+    "front sight post",
+    "front sight tower",
+    "rear sight ear",
+    "rear sight ear.001",
+    "rear sight riser"
+  ],
+  "retentionReasons": {
+    "front sight post": "Retained original small aligned sight; all surrounding cosmetic geometry comes from the new reference.",
+    "front sight tower": "Retained original small aligned sight; all surrounding cosmetic geometry comes from the new reference.",
+    "rear sight ear": "Retained original small aligned sight; all surrounding cosmetic geometry comes from the new reference.",
+    "rear sight ear.001": "Retained original small aligned sight; all surrounding cosmetic geometry comes from the new reference.",
+    "rear sight riser": "Retained original small aligned sight; all surrounding cosmetic geometry comes from the new reference."
+  },
+  "distinctFeatures": [
+    "Broad vented fore-end",
+    "Large lower market-cart drum",
+    "Bilateral open carry handle",
+    "Stitched canvas rear cushion",
+    "Scalloped awning relief under front"
+  ],
+  "masks": {},
+  "landmarks": {
+    "muzzle": [
+      45,
+      224
+    ],
+    "drumCenter": [
+      814,
+      460
+    ],
+    "handleCrown": [
+      842,
+      72
+    ],
+    "rearHeel": [
+      1494,
+      317
+    ]
+  },
+  "depthEvidence": [
+    "Top panel shows .12 chassis width and thicker .16 drum. Carry handle split laterally to preserve original y=.12 sight corridor. Cloth heel .105 wide."
+  ],
+  "limitations": [
+    "Secondary generated views disagree in perspective; the main side controls outline. Front/top cues guide depth, inferred reverse detail is mirrored.",
+    "Fine painted grain is represented by sculpted strokes rather than the source illustration texture. Original aim and motion anchors constrain the exterior fit.",
+    "Illustrated front vent holes are dark recessed relief on a closed fore-end; the muzzle and trigger opening are true holes. Lower drum keeps the existing side-box magazine animation pivot."
+  ],
+  "renderCameras": {
+    "side": {
+      "orthographicScale": 1.4384522438049316,
+      "pixelProjectionBasis": [
+        [
+          30.883514508605003,
+          159.3019723892212
+        ],
+        [
+          31.422249600291252,
+          159.3019723892212
+        ],
+        [
+          30.883514508605003,
+          159.70866680145264
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "reverse": {
+      "orthographicScale": 1.4384522438049316,
+      "pixelProjectionBasis": [
+        [
+          869.1165089607239,
+          159.3019723892212
+        ],
+        [
+          868.5777604579926,
+          159.3019723892212
+        ],
+        [
+          869.1165089607239,
+          159.70866680145264
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "top": {
+      "orthographicScale": 2.2892439365386963,
+      "pixelProjectionBasis": [
+        [
+          443.00206303596497,
+          36.64712905883789
+        ],
+        [
+          443.00206303596497,
+          36.985695362091064
+        ],
+        [
+          443.00206303596497,
+          36.64712905883789
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "underside": {
+      "orthographicScale": 2.2892439365386963,
+      "pixelProjectionBasis": [
+        [
+          456.9980978965759,
+          36.64727210998535
+        ],
+        [
+          456.9980978965759,
+          36.98580265045166
+        ],
+        [
+          456.9980978965759,
+          36.647236347198486
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "front": {
+      "orthographicScale": 0.7016159296035767,
+      "pixelProjectionBasis": [
+        [
+          472.83294796943665,
+          11.54111623764038
+        ],
+        [
+          472.83294796943665,
+          11.54111623764038
+        ],
+        [
+          472.83294796943665,
+          12.37492561340332
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "three-quarter": {
+      "orthographicScale": 1.0708214044570923,
+      "pixelProjectionBasis": [
+        [
+          80.59150278568268,
+          282.1221113204956
+        ],
+        [
+          81.0805968940258,
+          281.92427158355713
+        ],
+        [
+          80.59150278568268,
+          282.6294779777527
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    }
+  },
+  "buildReport": {
+    "id": "lmg",
+    "sourceSha": "a6f4dee5f476d122d52ecca2bb7cdb7980eab19d6a99ee0f13e652e6f22cbb7b",
+    "outputSha": "a972ca20964f8fa20157425126f89785f5e725a13d513944c60577ecea811ceb",
+    "bytes": 4196232,
+    "originalBytesRetained": 147152,
+    "newTriangles": 46864,
+    "generatedSolidCount": 114,
+    "partTopology": [
+      {
+        "part": "broad jade housing",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.004269713849823369
+      },
+      {
+        "part": "rounded ventilated fore end",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.004074901078068055
+      },
+      {
+        "part": "short barrel bore housing",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00016516797091834027
+      },
+      {
+        "part": "brass muzzle opening",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0003640131615336182
+      },
+      {
+        "part": "canvas stock neck",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0011871069334096727
+      },
+      {
+        "part": "broad canvas rear cushion",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.003169865183651232
+      },
+      {
+        "part": "jade rear heel",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0005292337132653469
+      },
+      {
+        "part": "stitched rear strap",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0005757010305909906
+      },
+      {
+        "part": "rounded lower grip",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0005464600844854211
+      },
+      {
+        "part": "open gold trigger guard",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.551231086285497e-05
+      },
+      {
+        "part": "short curved trigger",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.41814183626818e-06
+      },
+      {
+        "part": "round cart drum",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.005944675573817337
+      },
+      {
+        "part": "thick drum outer rim",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0022674073915174855
+      },
+      {
+        "part": "canvas drum face -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00022597073578096844
+      },
+      {
+        "part": "drum inset ring -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.581927057470663e-05
+      },
+      {
+        "part": "cart basket -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.79110739327454e-06
+      },
+      {
+        "part": "cart fruit -1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.3671280294016386e-06
+      },
+      {
+        "part": "cart fruit -1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.367127938462511e-06
+      },
+      {
+        "part": "cart fruit -1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.3671278400683085e-06
+      },
+      {
+        "part": "cart wheel -1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.340696208661052e-06
+      },
+      {
+        "part": "cart wheel -1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.3406959641048544e-06
+      },
+      {
+        "part": "cart handle -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.406601764009664e-07
+      },
+      {
+        "part": "awning relief -1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.203803623386704e-06
+      },
+      {
+        "part": "awning relief -1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.203803231911756e-06
+      },
+      {
+        "part": "awning relief -1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.20380152378455e-06
+      },
+      {
+        "part": "awning relief -1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.203801949735888e-06
+      },
+      {
+        "part": "awning relief -1 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.203802231594502e-06
+      },
+      {
+        "part": "vent shadow -1 0 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2408607741054315e-06
+      },
+      {
+        "part": "vent shadow -1 0 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2408609873947956e-06
+      },
+      {
+        "part": "vent shadow -1 0 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2408610317096985e-06
+      },
+      {
+        "part": "vent shadow -1 0 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2408611097120512e-06
+      },
+      {
+        "part": "vent shadow -1 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2408611325924185e-06
+      },
+      {
+        "part": "vent shadow -1 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2408611625879846e-06
+      },
+      {
+        "part": "vent shadow -1 1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2408611718368043e-06
+      },
+      {
+        "part": "vent shadow -1 1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2408612333095335e-06
+      },
+      {
+        "part": "vent shadow -1 2 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2408608190744514e-06
+      },
+      {
+        "part": "vent shadow -1 2 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2408608264254073e-06
+      },
+      {
+        "part": "vent shadow -1 2 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2408609131857495e-06
+      },
+      {
+        "part": "vent shadow -1 2 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2408609367432113e-06
+      },
+      {
+        "part": "front canvas awning -1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0825584823302203e-05
+      },
+      {
+        "part": "front canvas awning -1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.082558509838822e-05
+      },
+      {
+        "part": "front canvas awning -1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0825580843989248e-05
+      },
+      {
+        "part": "front canvas awning -1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0825587827116173e-05
+      },
+      {
+        "part": "front canvas awning -1 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0825588557891799e-05
+      },
+      {
+        "part": "open carry arch -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00012357247670475555
+      },
+      {
+        "part": "connected carry foot -1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.197734352592442e-05
+      },
+      {
+        "part": "connected carry foot -1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.19773425661517e-05
+      },
+      {
+        "part": "handle wrap -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.638123081869581e-05
+      },
+      {
+        "part": "handle stitch -1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.408362477624287e-08
+      },
+      {
+        "part": "handle stitch -1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.408362477624361e-08
+      },
+      {
+        "part": "handle stitch -1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.408362477624586e-08
+      },
+      {
+        "part": "handle stitch -1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.40836247762443e-08
+      },
+      {
+        "part": "handle stitch -1 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.408377393625471e-08
+      },
+      {
+        "part": "handle stitch -1 5",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.408377393625392e-08
+      },
+      {
+        "part": "handle stitch -1 6",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.408377393625333e-08
+      },
+      {
+        "part": "rear cushion stitch -1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.157046445841001e-08
+      },
+      {
+        "part": "rear cushion stitch -1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.157047425979485e-08
+      },
+      {
+        "part": "rear cushion stitch -1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.15704722007095e-08
+      },
+      {
+        "part": "rear cushion stitch -1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.157047364465917e-08
+      },
+      {
+        "part": "rear cushion stitch -1 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.157044406362755e-08
+      },
+      {
+        "part": "rear cushion stitch -1 5",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.157046175636186e-08
+      },
+      {
+        "part": "rear cushion stitch -1 6",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.157025147059812e-08
+      },
+      {
+        "part": "canvas drum face 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0002259707491988458
+      },
+      {
+        "part": "drum inset ring 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.5819270574706583e-05
+      },
+      {
+        "part": "cart basket 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.79110762971619e-06
+      },
+      {
+        "part": "cart fruit 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.367128635512508e-06
+      },
+      {
+        "part": "cart fruit 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.3671285445734616e-06
+      },
+      {
+        "part": "cart fruit 1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.3671284461799977e-06
+      },
+      {
+        "part": "cart wheel 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.3406940963541083e-06
+      },
+      {
+        "part": "cart wheel 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.3406938517996684e-06
+      },
+      {
+        "part": "cart handle 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.406599434490805e-07
+      },
+      {
+        "part": "awning relief 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.203804207437236e-06
+      },
+      {
+        "part": "awning relief 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.20380399696073e-06
+      },
+      {
+        "part": "awning relief 1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.203802248388736e-06
+      },
+      {
+        "part": "awning relief 1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.203803150438264e-06
+      },
+      {
+        "part": "awning relief 1 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.203802650251871e-06
+      },
+      {
+        "part": "vent shadow 1 0 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2408607281760356e-06
+      },
+      {
+        "part": "vent shadow 1 0 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2408609363594232e-06
+      },
+      {
+        "part": "vent shadow 1 0 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2408610506619565e-06
+      },
+      {
+        "part": "vent shadow 1 0 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2408611116003908e-06
+      },
+      {
+        "part": "vent shadow 1 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2408612370668438e-06
+      },
+      {
+        "part": "vent shadow 1 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2408612170282245e-06
+      },
+      {
+        "part": "vent shadow 1 1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2408612783476517e-06
+      },
+      {
+        "part": "vent shadow 1 1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2408612826735074e-06
+      },
+      {
+        "part": "vent shadow 1 2 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2408608051057185e-06
+      },
+      {
+        "part": "vent shadow 1 2 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2408608209359731e-06
+      },
+      {
+        "part": "vent shadow 1 2 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2408609371101942e-06
+      },
+      {
+        "part": "vent shadow 1 2 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.240860991187776e-06
+      },
+      {
+        "part": "front canvas awning 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0825585376548179e-05
+      },
+      {
+        "part": "front canvas awning 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.082558448195627e-05
+      },
+      {
+        "part": "front canvas awning 1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0825580401501703e-05
+      },
+      {
+        "part": "front canvas awning 1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.08255876090675e-05
+      },
+      {
+        "part": "front canvas awning 1 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0825588115999318e-05
+      },
+      {
+        "part": "open carry arch 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0001235724767047555
+      },
+      {
+        "part": "connected carry foot 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.1977343259072237e-05
+      },
+      {
+        "part": "connected carry foot 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.197734275546193e-05
+      },
+      {
+        "part": "handle wrap 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.638123081869589e-05
+      },
+      {
+        "part": "handle stitch 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.408362477624292e-08
+      },
+      {
+        "part": "handle stitch 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.408362477624271e-08
+      },
+      {
+        "part": "handle stitch 1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.408362477624403e-08
+      },
+      {
+        "part": "handle stitch 1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.408362477624276e-08
+      },
+      {
+        "part": "handle stitch 1 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.40837739362545e-08
+      },
+      {
+        "part": "handle stitch 1 5",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.408377393625365e-08
+      },
+      {
+        "part": "handle stitch 1 6",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.408377393625349e-08
+      },
+      {
+        "part": "rear cushion stitch 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.157046445841041e-08
+      },
+      {
+        "part": "rear cushion stitch 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.15704742597944e-08
+      },
+      {
+        "part": "rear cushion stitch 1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.157047220071046e-08
+      },
+      {
+        "part": "rear cushion stitch 1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.157047364466212e-08
+      },
+      {
+        "part": "rear cushion stitch 1 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.157044406362829e-08
+      },
+      {
+        "part": "rear cushion stitch 1 5",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.157046175635392e-08
+      },
+      {
+        "part": "rear cushion stitch 1 6",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.15702514705942e-08
+      },
+      {
+        "part": "moving feed cover",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0002345113456090118
+      },
+      {
+        "part": "moving bolt side plate",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.3493570943170306e-05
+      },
+      {
+        "part": "drum fastening tongue",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0004336750895016625
+      }
+    ],
+    "retiredCosmeticNodes": [
+      "bipod mounting bracket",
+      "bipod mounting bracket.001",
+      "carry handle riser",
+      "carry handle riser.001",
+      "folded bipod leg",
+      "folded bipod leg.001",
+      "trigger guard front",
+      "trigger guard.001"
+    ],
+    "retainedNodes": [
+      "front sight post",
+      "front sight tower",
+      "rear sight ear",
+      "rear sight ear.001",
+      "rear sight riser"
+    ],
+    "renderProof": {
+      "side": ".audit/fps-blueprint-pilot-lmg-side.png",
+      "cosmetic-side": ".audit/fps-blueprint-pilot-lmg-cosmetic-side.png",
+      "reverse": ".audit/fps-blueprint-pilot-lmg-reverse.png",
+      "top": ".audit/fps-blueprint-pilot-lmg-top.png",
+      "underside": ".audit/fps-blueprint-pilot-lmg-underside.png",
+      "front": ".audit/fps-blueprint-pilot-lmg-front.png",
+      "three-quarter": ".audit/fps-blueprint-pilot-lmg-three-quarter.png",
+      "Reload-0.5": ".audit/fps-blueprint-pilot-lmg-reload-0.5.png",
+      "Reload-1.0": ".audit/fps-blueprint-pilot-lmg-reload-1.0.png"
+    },
+    "nodeJsonExact": true,
+    "originalAccessorsExact": true,
+    "originalBinaryPrefixExact": true,
+    "sourceVisibleBounds": {
+      "min": [
+        -0.08100000023841858,
+        -0.19999998807907104,
+        -0.79749995470047
+      ],
+      "max": [
+        0.17000000178813934,
+        0.17100000381469727,
+        0.375
+      ],
+      "dimensions": [
+        0.2510000020265579,
+        0.3709999918937683,
+        1.17249995470047
+      ]
+    },
+    "outputVisibleBounds": {
+      "min": [
+        -0.09239999949932098,
+        -0.24605000019073486,
+        -0.7946112751960754
+      ],
+      "max": [
+        0.12799999117851257,
+        0.13750000298023224,
+        0.45684221386909485
+      ],
+      "dimensions": [
+        0.22039999067783356,
+        0.3835500031709671,
+        1.2514534890651703
+      ]
+    },
+    "dimensionRatios": [
+      0.878087605172662,
+      1.0338275243973385,
+      1.0673377717825754
+    ],
+    "centralSightRayOccluders": [],
+    "provenance": {
+      "schema": 1,
+      "mode": "verified-existing",
+      "buildInputSha": "ff500dcba3f6ff1e339c95fcc2131df4523d503cefecce88d79341c8e484b3d3",
+      "builderSha": "ac92f1a1d2fb48fc7b9a235a81a51178d72b7208f5b7cdcf2f7f2d9925587c90",
+      "canonicalizerSha": "ce3712a7b0deb083ee1ab9e7d31148e513ce345dcd20ea44e742f64fec085282",
+      "sourceSha": "a6f4dee5f476d122d52ecca2bb7cdb7980eab19d6a99ee0f13e652e6f22cbb7b",
+      "outputSha": "a972ca20964f8fa20157425126f89785f5e725a13d513944c60577ecea811ceb",
+      "blend": {
+        "path": "assets/fps/dongle-lmg-design-v1.blend",
+        "sha256": "bb14635a607862f5d5d939c93e2046d1063e9fec71cb00e2d9a8bb0dc5647fff"
+      },
+      "renderProof": {
+        "side": {
+          "path": ".audit/fps-blueprint-pilot-lmg-side.png",
+          "sha256": "5fd47dd49cf294fc2dfc322de9d6e4e822c07c452d401256252f7859e2deb347"
+        },
+        "cosmetic-side": {
+          "path": ".audit/fps-blueprint-pilot-lmg-cosmetic-side.png",
+          "sha256": "7a9ba6b4fa3bf7dd1e103e39339e80b03162cde41d5475a3313d5479bd1ea703"
+        },
+        "reverse": {
+          "path": ".audit/fps-blueprint-pilot-lmg-reverse.png",
+          "sha256": "c6be0cd8b0195e746527b9c0ce6951d2e3c95f2cf14b8984a8bcaa2aa2104b67"
+        },
+        "top": {
+          "path": ".audit/fps-blueprint-pilot-lmg-top.png",
+          "sha256": "76b7227a2345a6bfe8512b48775fe0112007308ff7332de33fe64bf371f91627"
+        },
+        "underside": {
+          "path": ".audit/fps-blueprint-pilot-lmg-underside.png",
+          "sha256": "759107979e92eb3a659aa2ad6709cdeef5c869026ef22aa3cc777a77d6d1066d"
+        },
+        "front": {
+          "path": ".audit/fps-blueprint-pilot-lmg-front.png",
+          "sha256": "68ee3257582ae62951313748d49339f127e22c0215dffe8ee9fa2c0f891a1c0c"
+        },
+        "three-quarter": {
+          "path": ".audit/fps-blueprint-pilot-lmg-three-quarter.png",
+          "sha256": "6a882b0ccff623f274a7007d95b21143995f9d035c60c29e9c3bcfbcf12dea0f"
+        },
+        "Reload-0.5": {
+          "path": ".audit/fps-blueprint-pilot-lmg-reload-0.5.png",
+          "sha256": "96946f3deaea8a3b7ee56b970a266fbf25fb1cf0e69bbe8d61ab3ee2a3b36a2b"
+        },
+        "Reload-1.0": {
+          "path": ".audit/fps-blueprint-pilot-lmg-reload-1.0.png",
+          "sha256": "b0f6a759e52dbc1f1686ebec77e1167da7bfa3a983310554e9a35bc465a82660"
+        }
+      }
+    }
+  },
+  "retiredNodes": [
+    {
+      "node": "bipod mounting bracket",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "broad jade housing",
+        "rounded ventilated fore end",
+        "short barrel bore housing",
+        "brass muzzle opening",
+        "canvas stock neck",
+        "broad canvas rear cushion",
+        "jade rear heel",
+        "stitched rear strap",
+        "rounded lower grip",
+        "open gold trigger guard",
+        "short curved trigger",
+        "vent shadow -1 0 0",
+        "vent shadow -1 0 1",
+        "vent shadow -1 0 2",
+        "vent shadow -1 0 3",
+        "vent shadow -1 1 0",
+        "vent shadow -1 1 1",
+        "vent shadow -1 1 2",
+        "vent shadow -1 1 3",
+        "vent shadow -1 2 0",
+        "vent shadow -1 2 1",
+        "vent shadow -1 2 2",
+        "vent shadow -1 2 3",
+        "front canvas awning -1 0",
+        "front canvas awning -1 1",
+        "front canvas awning -1 2",
+        "front canvas awning -1 3",
+        "front canvas awning -1 4",
+        "open carry arch -1",
+        "connected carry foot -1 0",
+        "connected carry foot -1 1",
+        "handle wrap -1",
+        "handle stitch -1 0",
+        "handle stitch -1 1",
+        "handle stitch -1 2",
+        "handle stitch -1 3",
+        "handle stitch -1 4",
+        "handle stitch -1 5",
+        "handle stitch -1 6",
+        "rear cushion stitch -1 0",
+        "rear cushion stitch -1 1",
+        "rear cushion stitch -1 2",
+        "rear cushion stitch -1 3",
+        "rear cushion stitch -1 4",
+        "rear cushion stitch -1 5",
+        "rear cushion stitch -1 6",
+        "vent shadow 1 0 0",
+        "vent shadow 1 0 1",
+        "vent shadow 1 0 2",
+        "vent shadow 1 0 3",
+        "vent shadow 1 1 0",
+        "vent shadow 1 1 1",
+        "vent shadow 1 1 2",
+        "vent shadow 1 1 3",
+        "vent shadow 1 2 0",
+        "vent shadow 1 2 1",
+        "vent shadow 1 2 2",
+        "vent shadow 1 2 3",
+        "front canvas awning 1 0",
+        "front canvas awning 1 1",
+        "front canvas awning 1 2",
+        "front canvas awning 1 3",
+        "front canvas awning 1 4",
+        "open carry arch 1",
+        "connected carry foot 1 0",
+        "connected carry foot 1 1",
+        "handle wrap 1",
+        "handle stitch 1 0",
+        "handle stitch 1 1",
+        "handle stitch 1 2",
+        "handle stitch 1 3",
+        "handle stitch 1 4",
+        "handle stitch 1 5",
+        "handle stitch 1 6",
+        "rear cushion stitch 1 0",
+        "rear cushion stitch 1 1",
+        "rear cushion stitch 1 2",
+        "rear cushion stitch 1 3",
+        "rear cushion stitch 1 4",
+        "rear cushion stitch 1 5",
+        "rear cushion stitch 1 6"
+      ]
+    },
+    {
+      "node": "bipod mounting bracket.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "broad jade housing",
+        "rounded ventilated fore end",
+        "short barrel bore housing",
+        "brass muzzle opening",
+        "canvas stock neck",
+        "broad canvas rear cushion",
+        "jade rear heel",
+        "stitched rear strap",
+        "rounded lower grip",
+        "open gold trigger guard",
+        "short curved trigger",
+        "vent shadow -1 0 0",
+        "vent shadow -1 0 1",
+        "vent shadow -1 0 2",
+        "vent shadow -1 0 3",
+        "vent shadow -1 1 0",
+        "vent shadow -1 1 1",
+        "vent shadow -1 1 2",
+        "vent shadow -1 1 3",
+        "vent shadow -1 2 0",
+        "vent shadow -1 2 1",
+        "vent shadow -1 2 2",
+        "vent shadow -1 2 3",
+        "front canvas awning -1 0",
+        "front canvas awning -1 1",
+        "front canvas awning -1 2",
+        "front canvas awning -1 3",
+        "front canvas awning -1 4",
+        "open carry arch -1",
+        "connected carry foot -1 0",
+        "connected carry foot -1 1",
+        "handle wrap -1",
+        "handle stitch -1 0",
+        "handle stitch -1 1",
+        "handle stitch -1 2",
+        "handle stitch -1 3",
+        "handle stitch -1 4",
+        "handle stitch -1 5",
+        "handle stitch -1 6",
+        "rear cushion stitch -1 0",
+        "rear cushion stitch -1 1",
+        "rear cushion stitch -1 2",
+        "rear cushion stitch -1 3",
+        "rear cushion stitch -1 4",
+        "rear cushion stitch -1 5",
+        "rear cushion stitch -1 6",
+        "vent shadow 1 0 0",
+        "vent shadow 1 0 1",
+        "vent shadow 1 0 2",
+        "vent shadow 1 0 3",
+        "vent shadow 1 1 0",
+        "vent shadow 1 1 1",
+        "vent shadow 1 1 2",
+        "vent shadow 1 1 3",
+        "vent shadow 1 2 0",
+        "vent shadow 1 2 1",
+        "vent shadow 1 2 2",
+        "vent shadow 1 2 3",
+        "front canvas awning 1 0",
+        "front canvas awning 1 1",
+        "front canvas awning 1 2",
+        "front canvas awning 1 3",
+        "front canvas awning 1 4",
+        "open carry arch 1",
+        "connected carry foot 1 0",
+        "connected carry foot 1 1",
+        "handle wrap 1",
+        "handle stitch 1 0",
+        "handle stitch 1 1",
+        "handle stitch 1 2",
+        "handle stitch 1 3",
+        "handle stitch 1 4",
+        "handle stitch 1 5",
+        "handle stitch 1 6",
+        "rear cushion stitch 1 0",
+        "rear cushion stitch 1 1",
+        "rear cushion stitch 1 2",
+        "rear cushion stitch 1 3",
+        "rear cushion stitch 1 4",
+        "rear cushion stitch 1 5",
+        "rear cushion stitch 1 6"
+      ]
+    },
+    {
+      "node": "carry handle riser",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "broad jade housing",
+        "rounded ventilated fore end",
+        "short barrel bore housing",
+        "brass muzzle opening",
+        "canvas stock neck",
+        "broad canvas rear cushion",
+        "jade rear heel",
+        "stitched rear strap",
+        "rounded lower grip",
+        "open gold trigger guard",
+        "short curved trigger",
+        "vent shadow -1 0 0",
+        "vent shadow -1 0 1",
+        "vent shadow -1 0 2",
+        "vent shadow -1 0 3",
+        "vent shadow -1 1 0",
+        "vent shadow -1 1 1",
+        "vent shadow -1 1 2",
+        "vent shadow -1 1 3",
+        "vent shadow -1 2 0",
+        "vent shadow -1 2 1",
+        "vent shadow -1 2 2",
+        "vent shadow -1 2 3",
+        "front canvas awning -1 0",
+        "front canvas awning -1 1",
+        "front canvas awning -1 2",
+        "front canvas awning -1 3",
+        "front canvas awning -1 4",
+        "open carry arch -1",
+        "connected carry foot -1 0",
+        "connected carry foot -1 1",
+        "handle wrap -1",
+        "handle stitch -1 0",
+        "handle stitch -1 1",
+        "handle stitch -1 2",
+        "handle stitch -1 3",
+        "handle stitch -1 4",
+        "handle stitch -1 5",
+        "handle stitch -1 6",
+        "rear cushion stitch -1 0",
+        "rear cushion stitch -1 1",
+        "rear cushion stitch -1 2",
+        "rear cushion stitch -1 3",
+        "rear cushion stitch -1 4",
+        "rear cushion stitch -1 5",
+        "rear cushion stitch -1 6",
+        "vent shadow 1 0 0",
+        "vent shadow 1 0 1",
+        "vent shadow 1 0 2",
+        "vent shadow 1 0 3",
+        "vent shadow 1 1 0",
+        "vent shadow 1 1 1",
+        "vent shadow 1 1 2",
+        "vent shadow 1 1 3",
+        "vent shadow 1 2 0",
+        "vent shadow 1 2 1",
+        "vent shadow 1 2 2",
+        "vent shadow 1 2 3",
+        "front canvas awning 1 0",
+        "front canvas awning 1 1",
+        "front canvas awning 1 2",
+        "front canvas awning 1 3",
+        "front canvas awning 1 4",
+        "open carry arch 1",
+        "connected carry foot 1 0",
+        "connected carry foot 1 1",
+        "handle wrap 1",
+        "handle stitch 1 0",
+        "handle stitch 1 1",
+        "handle stitch 1 2",
+        "handle stitch 1 3",
+        "handle stitch 1 4",
+        "handle stitch 1 5",
+        "handle stitch 1 6",
+        "rear cushion stitch 1 0",
+        "rear cushion stitch 1 1",
+        "rear cushion stitch 1 2",
+        "rear cushion stitch 1 3",
+        "rear cushion stitch 1 4",
+        "rear cushion stitch 1 5",
+        "rear cushion stitch 1 6"
+      ]
+    },
+    {
+      "node": "carry handle riser.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "broad jade housing",
+        "rounded ventilated fore end",
+        "short barrel bore housing",
+        "brass muzzle opening",
+        "canvas stock neck",
+        "broad canvas rear cushion",
+        "jade rear heel",
+        "stitched rear strap",
+        "rounded lower grip",
+        "open gold trigger guard",
+        "short curved trigger",
+        "vent shadow -1 0 0",
+        "vent shadow -1 0 1",
+        "vent shadow -1 0 2",
+        "vent shadow -1 0 3",
+        "vent shadow -1 1 0",
+        "vent shadow -1 1 1",
+        "vent shadow -1 1 2",
+        "vent shadow -1 1 3",
+        "vent shadow -1 2 0",
+        "vent shadow -1 2 1",
+        "vent shadow -1 2 2",
+        "vent shadow -1 2 3",
+        "front canvas awning -1 0",
+        "front canvas awning -1 1",
+        "front canvas awning -1 2",
+        "front canvas awning -1 3",
+        "front canvas awning -1 4",
+        "open carry arch -1",
+        "connected carry foot -1 0",
+        "connected carry foot -1 1",
+        "handle wrap -1",
+        "handle stitch -1 0",
+        "handle stitch -1 1",
+        "handle stitch -1 2",
+        "handle stitch -1 3",
+        "handle stitch -1 4",
+        "handle stitch -1 5",
+        "handle stitch -1 6",
+        "rear cushion stitch -1 0",
+        "rear cushion stitch -1 1",
+        "rear cushion stitch -1 2",
+        "rear cushion stitch -1 3",
+        "rear cushion stitch -1 4",
+        "rear cushion stitch -1 5",
+        "rear cushion stitch -1 6",
+        "vent shadow 1 0 0",
+        "vent shadow 1 0 1",
+        "vent shadow 1 0 2",
+        "vent shadow 1 0 3",
+        "vent shadow 1 1 0",
+        "vent shadow 1 1 1",
+        "vent shadow 1 1 2",
+        "vent shadow 1 1 3",
+        "vent shadow 1 2 0",
+        "vent shadow 1 2 1",
+        "vent shadow 1 2 2",
+        "vent shadow 1 2 3",
+        "front canvas awning 1 0",
+        "front canvas awning 1 1",
+        "front canvas awning 1 2",
+        "front canvas awning 1 3",
+        "front canvas awning 1 4",
+        "open carry arch 1",
+        "connected carry foot 1 0",
+        "connected carry foot 1 1",
+        "handle wrap 1",
+        "handle stitch 1 0",
+        "handle stitch 1 1",
+        "handle stitch 1 2",
+        "handle stitch 1 3",
+        "handle stitch 1 4",
+        "handle stitch 1 5",
+        "handle stitch 1 6",
+        "rear cushion stitch 1 0",
+        "rear cushion stitch 1 1",
+        "rear cushion stitch 1 2",
+        "rear cushion stitch 1 3",
+        "rear cushion stitch 1 4",
+        "rear cushion stitch 1 5",
+        "rear cushion stitch 1 6"
+      ]
+    },
+    {
+      "node": "folded bipod leg",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "broad jade housing",
+        "rounded ventilated fore end",
+        "short barrel bore housing",
+        "brass muzzle opening",
+        "canvas stock neck",
+        "broad canvas rear cushion",
+        "jade rear heel",
+        "stitched rear strap",
+        "rounded lower grip",
+        "open gold trigger guard",
+        "short curved trigger",
+        "vent shadow -1 0 0",
+        "vent shadow -1 0 1",
+        "vent shadow -1 0 2",
+        "vent shadow -1 0 3",
+        "vent shadow -1 1 0",
+        "vent shadow -1 1 1",
+        "vent shadow -1 1 2",
+        "vent shadow -1 1 3",
+        "vent shadow -1 2 0",
+        "vent shadow -1 2 1",
+        "vent shadow -1 2 2",
+        "vent shadow -1 2 3",
+        "front canvas awning -1 0",
+        "front canvas awning -1 1",
+        "front canvas awning -1 2",
+        "front canvas awning -1 3",
+        "front canvas awning -1 4",
+        "open carry arch -1",
+        "connected carry foot -1 0",
+        "connected carry foot -1 1",
+        "handle wrap -1",
+        "handle stitch -1 0",
+        "handle stitch -1 1",
+        "handle stitch -1 2",
+        "handle stitch -1 3",
+        "handle stitch -1 4",
+        "handle stitch -1 5",
+        "handle stitch -1 6",
+        "rear cushion stitch -1 0",
+        "rear cushion stitch -1 1",
+        "rear cushion stitch -1 2",
+        "rear cushion stitch -1 3",
+        "rear cushion stitch -1 4",
+        "rear cushion stitch -1 5",
+        "rear cushion stitch -1 6",
+        "vent shadow 1 0 0",
+        "vent shadow 1 0 1",
+        "vent shadow 1 0 2",
+        "vent shadow 1 0 3",
+        "vent shadow 1 1 0",
+        "vent shadow 1 1 1",
+        "vent shadow 1 1 2",
+        "vent shadow 1 1 3",
+        "vent shadow 1 2 0",
+        "vent shadow 1 2 1",
+        "vent shadow 1 2 2",
+        "vent shadow 1 2 3",
+        "front canvas awning 1 0",
+        "front canvas awning 1 1",
+        "front canvas awning 1 2",
+        "front canvas awning 1 3",
+        "front canvas awning 1 4",
+        "open carry arch 1",
+        "connected carry foot 1 0",
+        "connected carry foot 1 1",
+        "handle wrap 1",
+        "handle stitch 1 0",
+        "handle stitch 1 1",
+        "handle stitch 1 2",
+        "handle stitch 1 3",
+        "handle stitch 1 4",
+        "handle stitch 1 5",
+        "handle stitch 1 6",
+        "rear cushion stitch 1 0",
+        "rear cushion stitch 1 1",
+        "rear cushion stitch 1 2",
+        "rear cushion stitch 1 3",
+        "rear cushion stitch 1 4",
+        "rear cushion stitch 1 5",
+        "rear cushion stitch 1 6"
+      ]
+    },
+    {
+      "node": "folded bipod leg.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "broad jade housing",
+        "rounded ventilated fore end",
+        "short barrel bore housing",
+        "brass muzzle opening",
+        "canvas stock neck",
+        "broad canvas rear cushion",
+        "jade rear heel",
+        "stitched rear strap",
+        "rounded lower grip",
+        "open gold trigger guard",
+        "short curved trigger",
+        "vent shadow -1 0 0",
+        "vent shadow -1 0 1",
+        "vent shadow -1 0 2",
+        "vent shadow -1 0 3",
+        "vent shadow -1 1 0",
+        "vent shadow -1 1 1",
+        "vent shadow -1 1 2",
+        "vent shadow -1 1 3",
+        "vent shadow -1 2 0",
+        "vent shadow -1 2 1",
+        "vent shadow -1 2 2",
+        "vent shadow -1 2 3",
+        "front canvas awning -1 0",
+        "front canvas awning -1 1",
+        "front canvas awning -1 2",
+        "front canvas awning -1 3",
+        "front canvas awning -1 4",
+        "open carry arch -1",
+        "connected carry foot -1 0",
+        "connected carry foot -1 1",
+        "handle wrap -1",
+        "handle stitch -1 0",
+        "handle stitch -1 1",
+        "handle stitch -1 2",
+        "handle stitch -1 3",
+        "handle stitch -1 4",
+        "handle stitch -1 5",
+        "handle stitch -1 6",
+        "rear cushion stitch -1 0",
+        "rear cushion stitch -1 1",
+        "rear cushion stitch -1 2",
+        "rear cushion stitch -1 3",
+        "rear cushion stitch -1 4",
+        "rear cushion stitch -1 5",
+        "rear cushion stitch -1 6",
+        "vent shadow 1 0 0",
+        "vent shadow 1 0 1",
+        "vent shadow 1 0 2",
+        "vent shadow 1 0 3",
+        "vent shadow 1 1 0",
+        "vent shadow 1 1 1",
+        "vent shadow 1 1 2",
+        "vent shadow 1 1 3",
+        "vent shadow 1 2 0",
+        "vent shadow 1 2 1",
+        "vent shadow 1 2 2",
+        "vent shadow 1 2 3",
+        "front canvas awning 1 0",
+        "front canvas awning 1 1",
+        "front canvas awning 1 2",
+        "front canvas awning 1 3",
+        "front canvas awning 1 4",
+        "open carry arch 1",
+        "connected carry foot 1 0",
+        "connected carry foot 1 1",
+        "handle wrap 1",
+        "handle stitch 1 0",
+        "handle stitch 1 1",
+        "handle stitch 1 2",
+        "handle stitch 1 3",
+        "handle stitch 1 4",
+        "handle stitch 1 5",
+        "handle stitch 1 6",
+        "rear cushion stitch 1 0",
+        "rear cushion stitch 1 1",
+        "rear cushion stitch 1 2",
+        "rear cushion stitch 1 3",
+        "rear cushion stitch 1 4",
+        "rear cushion stitch 1 5",
+        "rear cushion stitch 1 6"
+      ]
+    },
+    {
+      "node": "trigger guard front",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "broad jade housing",
+        "rounded ventilated fore end",
+        "short barrel bore housing",
+        "brass muzzle opening",
+        "canvas stock neck",
+        "broad canvas rear cushion",
+        "jade rear heel",
+        "stitched rear strap",
+        "rounded lower grip",
+        "open gold trigger guard",
+        "short curved trigger",
+        "vent shadow -1 0 0",
+        "vent shadow -1 0 1",
+        "vent shadow -1 0 2",
+        "vent shadow -1 0 3",
+        "vent shadow -1 1 0",
+        "vent shadow -1 1 1",
+        "vent shadow -1 1 2",
+        "vent shadow -1 1 3",
+        "vent shadow -1 2 0",
+        "vent shadow -1 2 1",
+        "vent shadow -1 2 2",
+        "vent shadow -1 2 3",
+        "front canvas awning -1 0",
+        "front canvas awning -1 1",
+        "front canvas awning -1 2",
+        "front canvas awning -1 3",
+        "front canvas awning -1 4",
+        "open carry arch -1",
+        "connected carry foot -1 0",
+        "connected carry foot -1 1",
+        "handle wrap -1",
+        "handle stitch -1 0",
+        "handle stitch -1 1",
+        "handle stitch -1 2",
+        "handle stitch -1 3",
+        "handle stitch -1 4",
+        "handle stitch -1 5",
+        "handle stitch -1 6",
+        "rear cushion stitch -1 0",
+        "rear cushion stitch -1 1",
+        "rear cushion stitch -1 2",
+        "rear cushion stitch -1 3",
+        "rear cushion stitch -1 4",
+        "rear cushion stitch -1 5",
+        "rear cushion stitch -1 6",
+        "vent shadow 1 0 0",
+        "vent shadow 1 0 1",
+        "vent shadow 1 0 2",
+        "vent shadow 1 0 3",
+        "vent shadow 1 1 0",
+        "vent shadow 1 1 1",
+        "vent shadow 1 1 2",
+        "vent shadow 1 1 3",
+        "vent shadow 1 2 0",
+        "vent shadow 1 2 1",
+        "vent shadow 1 2 2",
+        "vent shadow 1 2 3",
+        "front canvas awning 1 0",
+        "front canvas awning 1 1",
+        "front canvas awning 1 2",
+        "front canvas awning 1 3",
+        "front canvas awning 1 4",
+        "open carry arch 1",
+        "connected carry foot 1 0",
+        "connected carry foot 1 1",
+        "handle wrap 1",
+        "handle stitch 1 0",
+        "handle stitch 1 1",
+        "handle stitch 1 2",
+        "handle stitch 1 3",
+        "handle stitch 1 4",
+        "handle stitch 1 5",
+        "handle stitch 1 6",
+        "rear cushion stitch 1 0",
+        "rear cushion stitch 1 1",
+        "rear cushion stitch 1 2",
+        "rear cushion stitch 1 3",
+        "rear cushion stitch 1 4",
+        "rear cushion stitch 1 5",
+        "rear cushion stitch 1 6"
+      ]
+    },
+    {
+      "node": "trigger guard.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "broad jade housing",
+        "rounded ventilated fore end",
+        "short barrel bore housing",
+        "brass muzzle opening",
+        "canvas stock neck",
+        "broad canvas rear cushion",
+        "jade rear heel",
+        "stitched rear strap",
+        "rounded lower grip",
+        "open gold trigger guard",
+        "short curved trigger",
+        "vent shadow -1 0 0",
+        "vent shadow -1 0 1",
+        "vent shadow -1 0 2",
+        "vent shadow -1 0 3",
+        "vent shadow -1 1 0",
+        "vent shadow -1 1 1",
+        "vent shadow -1 1 2",
+        "vent shadow -1 1 3",
+        "vent shadow -1 2 0",
+        "vent shadow -1 2 1",
+        "vent shadow -1 2 2",
+        "vent shadow -1 2 3",
+        "front canvas awning -1 0",
+        "front canvas awning -1 1",
+        "front canvas awning -1 2",
+        "front canvas awning -1 3",
+        "front canvas awning -1 4",
+        "open carry arch -1",
+        "connected carry foot -1 0",
+        "connected carry foot -1 1",
+        "handle wrap -1",
+        "handle stitch -1 0",
+        "handle stitch -1 1",
+        "handle stitch -1 2",
+        "handle stitch -1 3",
+        "handle stitch -1 4",
+        "handle stitch -1 5",
+        "handle stitch -1 6",
+        "rear cushion stitch -1 0",
+        "rear cushion stitch -1 1",
+        "rear cushion stitch -1 2",
+        "rear cushion stitch -1 3",
+        "rear cushion stitch -1 4",
+        "rear cushion stitch -1 5",
+        "rear cushion stitch -1 6",
+        "vent shadow 1 0 0",
+        "vent shadow 1 0 1",
+        "vent shadow 1 0 2",
+        "vent shadow 1 0 3",
+        "vent shadow 1 1 0",
+        "vent shadow 1 1 1",
+        "vent shadow 1 1 2",
+        "vent shadow 1 1 3",
+        "vent shadow 1 2 0",
+        "vent shadow 1 2 1",
+        "vent shadow 1 2 2",
+        "vent shadow 1 2 3",
+        "front canvas awning 1 0",
+        "front canvas awning 1 1",
+        "front canvas awning 1 2",
+        "front canvas awning 1 3",
+        "front canvas awning 1 4",
+        "open carry arch 1",
+        "connected carry foot 1 0",
+        "connected carry foot 1 1",
+        "handle wrap 1",
+        "handle stitch 1 0",
+        "handle stitch 1 1",
+        "handle stitch 1 2",
+        "handle stitch 1 3",
+        "handle stitch 1 4",
+        "handle stitch 1 5",
+        "handle stitch 1 6",
+        "rear cushion stitch 1 0",
+        "rear cushion stitch 1 1",
+        "rear cushion stitch 1 2",
+        "rear cushion stitch 1 3",
+        "rear cushion stitch 1 4",
+        "rear cushion stitch 1 5",
+        "rear cushion stitch 1 6"
+      ]
+    }
+  ]
+}

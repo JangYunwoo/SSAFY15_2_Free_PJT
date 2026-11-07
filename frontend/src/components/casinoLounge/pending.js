@@ -1,10 +1,12 @@
+import { i18n } from '../../i18n.js';
+
 export function pendingStorageKey(playerId) {
-  if (!playerId || typeof playerId !== 'string') throw new Error('로그인한 플레이어 확인이 필요해요.');
+  if (!playerId || typeof playerId !== 'string') throw new Error(i18n.t('casinoLoungeLoginRequired'));
   return `casino-lounge-pending:server:${playerId}`;
 }
 export function requireSamePlayer(expected, actual) {
   if (!actual || (expected && actual !== expected)) {
-    const error = new Error('로그인한 플레이어가 바뀌었어요. 라운지를 다시 열어 주세요.');
+    const error = new Error(i18n.t('casinoLoungePlayerChanged'));
     error.code = 'SESSION_CHANGED';
     throw error;
   }

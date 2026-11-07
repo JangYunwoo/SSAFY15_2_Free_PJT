@@ -1,0 +1,1366 @@
+{
+  "schema": 1,
+  "id": "flamethrower",
+  "sourceGlb": "frontend/public/fps-assets/dongle-flamethrower-v1.glb",
+  "reference": "assets/fps/blueprints/flamethrower.png",
+  "referenceSha": "9988b300cc5d40831c1f0d07166ed6fb3ef65051e8ee8e3978eba92d0c47ed80",
+  "blend": "assets/fps/dongle-flamethrower-design-v1.blend",
+  "glb": "frontend/public/fps-assets/dongle-flamethrower-design-v1.glb",
+  "primaryPanel": {
+    "view": "side",
+    "rectPx": [
+      195,
+      20,
+      1135,
+      540
+    ]
+  },
+  "secondaryPanels": [
+    [
+      20,
+      680,
+      560,
+      240
+    ],
+    [
+      625,
+      680,
+      270,
+      240
+    ],
+    [
+      970,
+      630,
+      550,
+      300
+    ]
+  ],
+  "registration": {
+    "originPx": [
+      200,
+      298
+    ],
+    "zAtOrigin": -0.7,
+    "yAtOrigin": 0,
+    "unitsPerPixel": [
+      0.0007,
+      0.00037
+    ],
+    "note": "Length fitted to source; upper handle offset laterally to preserve sight corridor."
+  },
+  "materials": {
+    "wood": {
+      "color": [
+        0.45,
+        0.16,
+        0.08
+      ],
+      "metallic": 0,
+      "roughness": 0.5
+    },
+    "gold": {
+      "color": [
+        0.72,
+        0.43,
+        0.12
+      ],
+      "metallic": 0.7,
+      "roughness": 0.3
+    },
+    "cream": {
+      "color": [
+        0.76,
+        0.62,
+        0.43
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    },
+    "jade": {
+      "color": [
+        0.2,
+        0.43,
+        0.3
+      ],
+      "metallic": 0.25,
+      "roughness": 0.35
+    }
+  },
+  "partrecipes": {
+    "wood central barrel": {
+      "kind": "contour",
+      "owner": "industrial receiver",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "traced silhouette or color boundary"
+      },
+      "points": [
+        [
+          468,
+          200
+        ],
+        [
+          1023,
+          200
+        ],
+        [
+          1044,
+          219
+        ],
+        [
+          1042,
+          342
+        ],
+        [
+          1018,
+          365
+        ],
+        [
+          534,
+          373
+        ],
+        [
+          481,
+          353
+        ]
+      ],
+      "depth": 0.1,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock": {
+      "kind": "contour",
+      "owner": "grip",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "traced silhouette or color boundary"
+      },
+      "points": [
+        [
+          1044,
+          218
+        ],
+        [
+          1101,
+          219
+        ],
+        [
+          1150,
+          204
+        ],
+        [
+          1205,
+          194
+        ],
+        [
+          1240,
+          198
+        ],
+        [
+          1269,
+          215
+        ],
+        [
+          1271,
+          351
+        ],
+        [
+          1257,
+          393
+        ],
+        [
+          1231,
+          400
+        ],
+        [
+          1195,
+          391
+        ],
+        [
+          1162,
+          367
+        ],
+        [
+          1123,
+          348
+        ],
+        [
+          1086,
+          340
+        ],
+        [
+          1042,
+          342
+        ]
+      ],
+      "depth": 0.095,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "fabric stock end": {
+      "kind": "contour",
+      "owner": "grip",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "traced silhouette or color boundary"
+      },
+      "points": [
+        [
+          1228,
+          190
+        ],
+        [
+          1295,
+          198
+        ],
+        [
+          1318,
+          219
+        ],
+        [
+          1325,
+          264
+        ],
+        [
+          1321,
+          341
+        ],
+        [
+          1303,
+          395
+        ],
+        [
+          1288,
+          407
+        ],
+        [
+          1228,
+          401
+        ],
+        [
+          1245,
+          372
+        ],
+        [
+          1253,
+          315
+        ],
+        [
+          1253,
+          244
+        ],
+        [
+          1245,
+          213
+        ]
+      ],
+      "depth": 0.105,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "barrel wrap": {
+      "kind": "contour",
+      "owner": "industrial receiver",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "traced silhouette or color boundary"
+      },
+      "points": [
+        [
+          635,
+          198
+        ],
+        [
+          846,
+          198
+        ],
+        [
+          855,
+          211
+        ],
+        [
+          855,
+          340
+        ],
+        [
+          842,
+          352
+        ],
+        [
+          634,
+          352
+        ]
+      ],
+      "depth": 0.108,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "gold barrel band": {
+      "kind": "contour",
+      "owner": "nozzle pipe",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "traced silhouette or color boundary"
+      },
+      "points": [
+        [
+          472,
+          201
+        ],
+        [
+          526,
+          201
+        ],
+        [
+          543,
+          214
+        ],
+        [
+          543,
+          375
+        ],
+        [
+          525,
+          394
+        ],
+        [
+          472,
+          394
+        ]
+      ],
+      "depth": 0.105,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 9,
+      "originalMeshSlot": 6,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear gold cuff": {
+      "kind": "contour",
+      "owner": "industrial receiver",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "traced silhouette or color boundary"
+      },
+      "points": [
+        [
+          1034,
+          198
+        ],
+        [
+          1084,
+          198
+        ],
+        [
+          1093,
+          216
+        ],
+        [
+          1093,
+          327
+        ],
+        [
+          1080,
+          343
+        ],
+        [
+          1033,
+          343
+        ]
+      ],
+      "depth": 0.109,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "fuel pot": {
+      "kind": "ellipsoid",
+      "owner": "fuel canister",
+      "material": "jade",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "side and front",
+        "method": "fitted round pot"
+      },
+      "center": [
+        820,
+        468
+      ],
+      "radii": [
+        155,
+        88
+      ],
+      "depth": 0.17,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "pot brass rim": {
+      "kind": "contour",
+      "owner": "canister rim",
+      "material": "gold",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "side",
+        "method": "traced silhouette or color boundary"
+      },
+      "points": [
+        [
+          745,
+          353
+        ],
+        [
+          902,
+          353
+        ],
+        [
+          924,
+          370
+        ],
+        [
+          921,
+          389
+        ],
+        [
+          710,
+          389
+        ],
+        [
+          716,
+          371
+        ]
+      ],
+      "depth": 0.13,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 4,
+      "originalMeshSlot": 3,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "pot foot": {
+      "kind": "contour",
+      "owner": "canister rim.001",
+      "material": "gold",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "side",
+        "method": "traced silhouette or color boundary"
+      },
+      "points": [
+        [
+          721,
+          535
+        ],
+        [
+          921,
+          535
+        ],
+        [
+          912,
+          551
+        ],
+        [
+          735,
+          551
+        ]
+      ],
+      "depth": 0.13,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "carry handle": {
+      "kind": "tube",
+      "owner": "industrial receiver",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "traced handle arc"
+      },
+      "points": [
+        [
+          718,
+          196
+        ],
+        [
+          721,
+          145
+        ],
+        [
+          739,
+          98
+        ],
+        [
+          776,
+          70
+        ],
+        [
+          831,
+          53
+        ],
+        [
+          911,
+          54
+        ],
+        [
+          964,
+          68
+        ],
+        [
+          1002,
+          99
+        ],
+        [
+          1020,
+          145
+        ],
+        [
+          1024,
+          194
+        ]
+      ],
+      "radius": 0.015,
+      "segments": 16,
+      "x": -0.038,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "carry handle opposite": {
+      "kind": "tube",
+      "owner": "industrial receiver",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "traced handle arc"
+      },
+      "points": [
+        [
+          718,
+          196
+        ],
+        [
+          721,
+          145
+        ],
+        [
+          739,
+          98
+        ],
+        [
+          776,
+          70
+        ],
+        [
+          831,
+          53
+        ],
+        [
+          911,
+          54
+        ],
+        [
+          964,
+          68
+        ],
+        [
+          1002,
+          99
+        ],
+        [
+          1020,
+          145
+        ],
+        [
+          1024,
+          194
+        ]
+      ],
+      "radius": 0.015,
+      "segments": 16,
+      "x": 0.038,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "flared horn section 0": {
+      "kind": "ring",
+      "owner": "wide nozzle",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side and front",
+        "method": "stepped inferred hollow flared bell"
+      },
+      "center": [
+        250,
+        298
+      ],
+      "radii": [
+        108.0,
+        180
+      ],
+      "innerRadii": [
+        86.39999999999999,
+        144.0
+      ],
+      "depth": 0.036,
+      "segments": 48,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "flared horn section 1": {
+      "kind": "ring",
+      "owner": "wide nozzle",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side and front",
+        "method": "stepped inferred hollow flared bell"
+      },
+      "center": [
+        290,
+        298
+      ],
+      "radii": [
+        96.0,
+        160
+      ],
+      "innerRadii": [
+        76.8,
+        128.0
+      ],
+      "depth": 0.036,
+      "segments": 48,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "flared horn section 2": {
+      "kind": "ring",
+      "owner": "wide nozzle",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side and front",
+        "method": "stepped inferred hollow flared bell"
+      },
+      "center": [
+        330,
+        298
+      ],
+      "radii": [
+        81.0,
+        135
+      ],
+      "innerRadii": [
+        64.8,
+        108.0
+      ],
+      "depth": 0.036,
+      "segments": 48,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "flared horn section 3": {
+      "kind": "ring",
+      "owner": "wide nozzle",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side and front",
+        "method": "stepped inferred hollow flared bell"
+      },
+      "center": [
+        370,
+        298
+      ],
+      "radii": [
+        66.0,
+        110
+      ],
+      "innerRadii": [
+        52.8,
+        88.0
+      ],
+      "depth": 0.036,
+      "segments": 48,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "flared horn section 4": {
+      "kind": "ring",
+      "owner": "wide nozzle",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side and front",
+        "method": "stepped inferred hollow flared bell"
+      },
+      "center": [
+        410,
+        298
+      ],
+      "radii": [
+        54.0,
+        90
+      ],
+      "innerRadii": [
+        43.199999999999996,
+        72.0
+      ],
+      "depth": 0.036,
+      "segments": 48,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "flared horn section 5": {
+      "kind": "ring",
+      "owner": "wide nozzle",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side and front",
+        "method": "stepped inferred hollow flared bell"
+      },
+      "center": [
+        450,
+        298
+      ],
+      "radii": [
+        42.0,
+        70
+      ],
+      "innerRadii": [
+        33.6,
+        56.0
+      ],
+      "depth": 0.036,
+      "segments": 48,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "animated valve ornament": {
+      "kind": "contour",
+      "owner": "valve slider",
+      "material": "gold",
+      "animationOwner": "bolt",
+      "evidence": {
+        "panel": "side",
+        "method": "fitted moving brass flower medallion"
+      },
+      "points": [
+        [
+          925,
+          247
+        ],
+        [
+          952,
+          229
+        ],
+        [
+          989,
+          230
+        ],
+        [
+          1022,
+          252
+        ],
+        [
+          1025,
+          291
+        ],
+        [
+          1001,
+          324
+        ],
+        [
+          958,
+          327
+        ],
+        [
+          929,
+          309
+        ],
+        [
+          914,
+          281
+        ]
+      ],
+      "depth": 0.012,
+      "x": -0.054,
+      "bevel": 0.003,
+      "originalNodeIndex": 0,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bolt",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    }
+  },
+  "retainedNodes": [],
+  "retentionReasons": {},
+  "distinctFeatures": [
+    "open flared horn",
+    "jade rounded fuel pot",
+    "arched brass handle",
+    "fabric wrap and wood barrel"
+  ],
+  "masks": {
+    "representation": "traced contours and fitted curved solids"
+  },
+  "landmarks": {
+    "muzzlePx": [
+      200,
+      298
+    ],
+    "stockEndPx": [
+      1325,
+      298
+    ],
+    "potBottomPx": [
+      820,
+      555
+    ]
+  },
+  "depthEvidence": {
+    "method": "Front horn and top panel inform cross-sections; opposite side and segmented flare inferred."
+  },
+  "limitations": [
+    "Horn taper uses stepped annular sections. Tassels and cloud graphics are simplified."
+  ],
+  "renderCameras": {
+    "side": {
+      "orthographicScale": 0.885632336139679,
+      "pixelProjectionBasis": [
+        [
+          -101.0469876229763,
+          193.11411380767822
+        ],
+        [
+          -100.33563897013664,
+          193.11411380767822
+        ],
+        [
+          -101.0469876229763,
+          193.4901237487793
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "reverse": {
+      "orthographicScale": 0.885632336139679,
+      "pixelProjectionBasis": [
+        [
+          1001.0469675064087,
+          193.11411380767822
+        ],
+        [
+          1000.3356456756592,
+          193.11411380767822
+        ],
+        [
+          1001.0469675064087,
+          193.4901237487793
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "top": {
+      "orthographicScale": 1.4094513654708862,
+      "pixelProjectionBasis": [
+        [
+          450.0,
+          -46.251654624938965
+        ],
+        [
+          450.0,
+          -45.804691314697266
+        ],
+        [
+          450.0,
+          -46.251654624938965
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "underside": {
+      "orthographicScale": 1.4094513654708862,
+      "pixelProjectionBasis": [
+        [
+          450.0002145767212,
+          -46.251511573791504
+        ],
+        [
+          450.0002145767212,
+          -45.804548263549805
+        ],
+        [
+          450.0002145767212,
+          -46.251511573791504
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "front": {
+      "orthographicScale": 0.3678305745124817,
+      "pixelProjectionBasis": [
+        [
+          449.99997317790985,
+          42.64909029006958
+        ],
+        [
+          449.99997317790985,
+          42.64909029006958
+        ],
+        [
+          449.99997317790985,
+          43.55438947677612
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "three-quarter": {
+      "orthographicScale": 0.7069831490516663,
+      "pixelProjectionBasis": [
+        [
+          -16.446886584162712,
+          364.34547901153564
+        ],
+        [
+          -15.8447977155447,
+          364.10189867019653
+        ],
+        [
+          -16.446886584162712,
+          364.78291153907776
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    }
+  },
+  "buildReport": {
+    "id": "flamethrower",
+    "sourceSha": "f5cee5db1eadfaeda8d7ffb03348040df142a1d2d4a55de7691b9c5d8344a94e",
+    "outputSha": "9d1cfeb7b416437bdd53e6a0a7ae6d719ad1689a1a70fe935c811827ffd697dc",
+    "bytes": 1288152,
+    "originalBytesRetained": 46376,
+    "newTriangles": 14488,
+    "generatedSolidCount": 18,
+    "partTopology": [
+      {
+        "part": "wood central barrel",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.002361542530308234
+      },
+      {
+        "part": "stock",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0008545320587439605
+      },
+      {
+        "part": "fabric stock end",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0003791516613575859
+      },
+      {
+        "part": "barrel wrap",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00090777918738276
+      },
+      {
+        "part": "gold barrel band",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.000349544416665601
+      },
+      {
+        "part": "rear gold cuff",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00022754107749991124
+      },
+      {
+        "part": "fuel pot",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.001237755697274593
+      },
+      {
+        "part": "pot brass rim",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00022669931070739795
+      },
+      {
+        "part": "pot foot",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.637355647956387e-05
+      },
+      {
+        "part": "carry handle",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00018290488866203378
+      },
+      {
+        "part": "carry handle opposite",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00018290488866203364
+      },
+      {
+        "part": "flared horn section 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.000202807951555385
+      },
+      {
+        "part": "flared horn section 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00016008477066958244
+      },
+      {
+        "part": "flared horn section 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00011377839284403301
+      },
+      {
+        "part": "flared horn section 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.535843533239628e-05
+      },
+      {
+        "part": "flared horn section 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.0300560913095115e-05
+      },
+      {
+        "part": "flared horn section 5",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.0290035519345636e-05
+      },
+      {
+        "part": "animated valve ornament",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.4995264167493876e-05
+      }
+    ],
+    "retiredCosmeticNodes": [
+      "pilot tip"
+    ],
+    "retainedNodes": [],
+    "renderProof": {
+      "side": ".audit/fps-blueprint-pilot-flamethrower-side.png",
+      "cosmetic-side": ".audit/fps-blueprint-pilot-flamethrower-cosmetic-side.png",
+      "reverse": ".audit/fps-blueprint-pilot-flamethrower-reverse.png",
+      "top": ".audit/fps-blueprint-pilot-flamethrower-top.png",
+      "underside": ".audit/fps-blueprint-pilot-flamethrower-underside.png",
+      "front": ".audit/fps-blueprint-pilot-flamethrower-front.png",
+      "three-quarter": ".audit/fps-blueprint-pilot-flamethrower-three-quarter.png",
+      "Reload-0.5": ".audit/fps-blueprint-pilot-flamethrower-reload-0.5.png",
+      "Reload-1.0": ".audit/fps-blueprint-pilot-flamethrower-reload-1.0.png"
+    },
+    "nodeJsonExact": true,
+    "originalAccessorsExact": true,
+    "originalBinaryPrefixExact": true,
+    "sourceVisibleBounds": {
+      "min": [
+        -0.0729999989271164,
+        -0.23999999463558197,
+        -0.699999988079071
+      ],
+      "max": [
+        0.0729999989271164,
+        0.07000001519918442,
+        0.0949999988079071
+      ],
+      "dimensions": [
+        0.1459999978542328,
+        0.3100000098347664,
+        0.7949999868869781
+      ]
+    },
+    "outputVisibleBounds": {
+      "min": [
+        -0.08500000089406967,
+        -0.09545999765396118,
+        -0.6830000877380371
+      ],
+      "max": [
+        0.08500000089406967,
+        0.10562065243721008,
+        0.08749999850988388
+      ],
+      "dimensions": [
+        0.17000000178813934,
+        0.20108065009117126,
+        0.770500086247921
+      ]
+    },
+    "dimensionRatios": [
+      1.1643835910043525,
+      0.648647237780249,
+      0.96918251441111
+    ],
+    "centralSightRayOccluders": [],
+    "provenance": {
+      "schema": 1,
+      "mode": "verified-existing",
+      "buildInputSha": "faab8a8e404c630027daa1d7aadfb505e24da0b2a8a251dd94500ade0c27fc27",
+      "builderSha": "ac92f1a1d2fb48fc7b9a235a81a51178d72b7208f5b7cdcf2f7f2d9925587c90",
+      "canonicalizerSha": "ce3712a7b0deb083ee1ab9e7d31148e513ce345dcd20ea44e742f64fec085282",
+      "sourceSha": "f5cee5db1eadfaeda8d7ffb03348040df142a1d2d4a55de7691b9c5d8344a94e",
+      "outputSha": "9d1cfeb7b416437bdd53e6a0a7ae6d719ad1689a1a70fe935c811827ffd697dc",
+      "blend": {
+        "path": "assets/fps/dongle-flamethrower-design-v1.blend",
+        "sha256": "b50918ad351718f1355f88fc9e5183043172b363716be6f2a52d525a609b194f"
+      },
+      "renderProof": {
+        "side": {
+          "path": ".audit/fps-blueprint-pilot-flamethrower-side.png",
+          "sha256": "55249b4f4de1f694fbf3effd28225b9af56457ab9ca641850e2a011f7b235b9d"
+        },
+        "cosmetic-side": {
+          "path": ".audit/fps-blueprint-pilot-flamethrower-cosmetic-side.png",
+          "sha256": "d754b45773afbb4cbede14dd977a05067bc9129b1d556a7f7a88a3eb5138aba4"
+        },
+        "reverse": {
+          "path": ".audit/fps-blueprint-pilot-flamethrower-reverse.png",
+          "sha256": "4baa2340b6ccb2546c9774d5aa9b3848c648566e15791eec344c5ca1a325b209"
+        },
+        "top": {
+          "path": ".audit/fps-blueprint-pilot-flamethrower-top.png",
+          "sha256": "0ecdab3ee1bd3305551de84bbe05db06fb9e3820f71c8421168e97ace4407382"
+        },
+        "underside": {
+          "path": ".audit/fps-blueprint-pilot-flamethrower-underside.png",
+          "sha256": "2364994a96c36570f9e3ec0dde4946a46031d0da39691253b03ffbabf3da590f"
+        },
+        "front": {
+          "path": ".audit/fps-blueprint-pilot-flamethrower-front.png",
+          "sha256": "add45e17baa9ba27ee8119ed65580fa3596141dc706a95222ef6958e44fe88af"
+        },
+        "three-quarter": {
+          "path": ".audit/fps-blueprint-pilot-flamethrower-three-quarter.png",
+          "sha256": "b97ce9d4d38739c139a83a6706a505aba37ad5f50ddf4846b28f91a9075f959b"
+        },
+        "Reload-0.5": {
+          "path": ".audit/fps-blueprint-pilot-flamethrower-reload-0.5.png",
+          "sha256": "51ff961227e36e7b6743b90a867703fcd159a1ab0d563d61493f30f7accbcbaa"
+        },
+        "Reload-1.0": {
+          "path": ".audit/fps-blueprint-pilot-flamethrower-reload-1.0.png",
+          "sha256": "6d2ce3f2ec38a40fa10b6ccb1f29d3d1b339d0397437641fd2872b5e2c076962"
+        }
+      }
+    }
+  },
+  "retiredNodes": [
+    {
+      "node": "pilot tip",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "wood central barrel",
+        "stock",
+        "fabric stock end",
+        "barrel wrap",
+        "gold barrel band",
+        "rear gold cuff",
+        "carry handle",
+        "carry handle opposite",
+        "flared horn section 0",
+        "flared horn section 1",
+        "flared horn section 2",
+        "flared horn section 3",
+        "flared horn section 4",
+        "flared horn section 5"
+      ]
+    }
+  ]
+}

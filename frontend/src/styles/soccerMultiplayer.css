@@ -5,9 +5,86 @@
 .soccer-multi-status { position: absolute; top: 140px; left: 50%; transform: translateX(-50%); color: #fff4cd; background: #173c36db; padding: 6px 13px; border-radius: 20px; font-size: 12px; white-space: nowrap; pointer-events: none; }
 .soccer-player-labels { position: absolute; inset: 0; pointer-events: none; }.soccer-name { position: absolute; transform: translate(-50%, -100%); padding: 3px 7px; background: #173b66e8; border: 1px solid #9dcafa; border-radius: 7px; color: #fff; font-size: 10px; white-space: nowrap; }.soccer-name.R { background: #773a30e8; border-color: #ffc4b3; }.soccer-result { width: min(480px, 92vw); }
 @media(max-width:600px) { .soccer-lobby-teams { gap: 7px; }.soccer-team { padding: 8px; }.soccer-multi-score { top: 84px; font-size: 16px; }.soccer-multi-status { top: 135px; font-size: 10px; max-width: 96vw; white-space: normal; text-align: center; }.soccer-name { padding: 2px 4px; font-size: 9px; } }
-/* 멀티 축구 방 채팅: 왼쪽 아래 (가운데 아래 조작 안내 줄 위) · 대기실 · 경기 · 결과 모두 */
-#miniOverlay>.battle-chat.soccer-chat { position: absolute; z-index: 6; left: 14px; bottom: 56px; width: clamp(240px, 24vw, 330px); box-sizing: border-box; padding: 10px; gap: 6px; }
-#miniOverlay>.battle-chat.soccer-chat .battle-chat-messages { min-height: 48px; max-height: 120px; }
-#miniOverlay>.battle-chat.soccer-chat[data-screen='play'] { background: rgb(255 253 245 / 82%); }
-@media(max-width:700px) { #miniOverlay>.battle-chat.soccer-chat { left: 8px; right: 8px; width: auto; bottom: 64px; } #miniOverlay>.battle-chat.soccer-chat header small { display: none; } #miniOverlay>.battle-chat.soccer-chat .battle-chat-messages { min-height: 0; max-height: 64px; } }
-@media(max-height:500px) and (min-width:701px) { #miniOverlay>.battle-chat.soccer-chat { width: min(240px, 28vw); bottom: 48px; } #miniOverlay>.battle-chat.soccer-chat .battle-chat-messages { min-height: 0; max-height: 44px; } }
+/* 준비 상태: 색과 문구를 함께 표시해 팀 색과 구분한다. */
+.soccer-ready-summary { display:grid; gap:5px; margin:16px 0 8px; padding:12px 16px; border:2px solid #dccb91; border-radius:14px; background:#fff7db; color:#584b2c; }
+.soccer-ready-summary strong { font-size:21px; }.soccer-ready-summary span { font-size:13px; }
+.soccer-ready-summary[data-ready='true'] { background:#e9f4dc; border-color:#83ad63; color:#345332; }
+.soccer-player-card { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:10px; margin:8px 0; border:1px solid #c4cbd0; border-radius:11px; background:#fffaf2; color:#36443f; }
+.soccer-player-card>div { display:grid; gap:3px; min-width:0; overflow-wrap:anywhere; }.soccer-player-card small { font-size:12px; color:#686d65; }
+.soccer-ready-badge { flex-shrink:0; padding:5px 9px; border-radius:20px; font-size:13px; background:#f3dfad; color:#69501e; }
+.soccer-player-card[data-ready='ready'] { border-color:#83ad63; }.soccer-player-card[data-ready='ready'] .soccer-ready-badge { background:#deefce; color:#31582b; }
+.soccer-player-card[data-ready='offline'] .soccer-ready-badge { background:#e7e7e3; color:#696c66; }
+.soccer-ready-button { min-width:180px; font-size:18px; }.soccer-ready-button[aria-pressed='true'] { background:#deefce; border-color:#83ad63; }
+/* 열지 않은 채팅은 배경 없이 최근 메시지만 왼쪽 아래에 표시한다. */
+#miniOverlay>.battle-chat.soccer-chat { position:absolute; inset:0; z-index:6; display:block; padding:0; border:0; border-radius:0; background:none; box-shadow:none; pointer-events:none; }
+.soccer-chat .soccer-chat-panel { position:absolute; left:max(14px,env(safe-area-inset-left)); bottom:64px; width:min(350px,calc(100vw - 28px)); box-sizing:border-box; }
+.soccer-chat .battle-chat-messages { min-height:0; max-height:130px; pointer-events:none; }
+.soccer-chat .battle-chat-messages li { display:block; padding:4px 8px; border-radius:7px; background:#17352bd6; color:#fffdf1; font-size:14px; line-height:1.45; overflow-wrap:anywhere; }
+.soccer-chat .battle-chat-messages li strong { color:#ffe29a; margin-right:8px; }
+.soccer-chat .soccer-chat-launcher { position:absolute; right:max(14px,env(safe-area-inset-right)); bottom:max(20px,env(safe-area-inset-bottom)); min-height:40px; padding:8px 14px; border:1px solid #d9cfad; border-radius:12px; background:#fff8e9eb; color:#374b3c; font:14px var(--font); cursor:pointer; pointer-events:auto; }
+.soccer-chat .soccer-chat-launcher:disabled { opacity:.6; cursor:default; }
+.soccer-chat[data-open='true'] .soccer-chat-panel { display:grid; gap:8px; padding:12px; border:1px solid #d9cfad; border-radius:14px; background:#fffaf0f5; box-shadow:0 4px 16px #17352b26; pointer-events:auto; }
+.soccer-chat[data-open='true'] .battle-chat-messages { max-height:160px; overflow:auto; pointer-events:auto; }
+.soccer-chat [hidden] { display:none !important; }
+.soccer-chat[data-open='false'] .battle-chat-messages { overflow:hidden; }
+.soccer-chat[data-open='false'] .battle-chat-messages:empty { display:none; }
+@media(max-width:600px) { .soccer-chat .soccer-chat-panel { left:8px; width:min(320px,calc(100vw - 16px)); bottom:70px; }.soccer-chat .soccer-chat-launcher { right:8px; bottom:14px; }.soccer-ready-summary strong { font-size:18px; } }
+@media(max-height:500px) { .soccer-chat .battle-chat-messages { max-height:90px; }.soccer-chat[data-open='true'] .battle-chat-messages { max-height:80px; } }
+/* 준비/시작 버튼은 대기실을 스크롤하더라도 항상 보인다. */
+.soccer-lobby-actions { position:sticky; bottom:-22px; z-index:1; display:flex; justify-content:center; flex-wrap:wrap; gap:6px; padding:10px 0; background:var(--panel,#fff9e9); border-top:1px solid #e0d4b2; }
+.soccer-lobby-actions .btn { margin:0; }
+.soccer-lobby>p { margin:8px 0; font-size:13px; }
+/* 참가 중인 방은 6명의 상태와 버튼이 한 화면에 들어오도록 압축한다. */
+.soccer-lobby[data-room='true'] { box-sizing:border-box; width:min(650px,calc(100vw - 24px)); padding:14px 18px; max-height:calc(100dvh - 110px); overflow-y:visible; }
+.soccer-lobby[data-room='true'] h2 { font-size:22px; margin-bottom:4px; }
+.soccer-lobby[data-room='true']>p { margin:5px 0; font-size:12px; line-height:1.4; }
+.soccer-lobby[data-room='true'] .soccer-ready-summary { margin:8px 0; padding:8px 12px; gap:3px; }
+.soccer-lobby[data-room='true'] .soccer-ready-summary strong { font-size:19px; }
+.soccer-lobby[data-room='true'] .soccer-ready-summary span { font-size:12px; }
+.soccer-lobby[data-room='true'] .soccer-lobby-teams { margin:8px 0; gap:10px; }
+.soccer-lobby[data-room='true'] .soccer-team { padding:8px; }
+.soccer-lobby[data-room='true'] .soccer-team h3 { font-size:16px; margin:0 0 6px; }
+.soccer-lobby[data-room='true'] .soccer-player-card { gap:5px; margin:5px 0; padding:6px 8px; font-size:14px; }
+.soccer-lobby[data-room='true'] .soccer-player-card>div { gap:0; }
+.soccer-lobby[data-room='true'] .soccer-player-card small { font-size:11px; }
+.soccer-lobby[data-room='true'] .soccer-ready-badge { padding:4px 7px; font-size:12px; }
+.soccer-lobby[data-room='true'] .soccer-ai-slot { margin:7px 0; }
+.soccer-lobby[data-room='true'] .soccer-team .btn { padding:6px 14px; font-size:14px; }
+.soccer-lobby[data-room='true'] .soccer-lobby-actions { position:static; padding:8px 0 4px; }
+.soccer-lobby[data-room='true'] .soccer-ready-button { font-size:16px; }
+@media(max-width:600px) {
+  .soccer-lobby[data-room='true'] { padding:12px; }
+  .soccer-lobby[data-room='true'] h2 { font-size:19px; }
+  .soccer-lobby[data-room='true'] .soccer-lobby-teams { gap:6px; }
+  .soccer-lobby[data-room='true'] .soccer-team { padding:6px; }
+  .soccer-lobby[data-room='true'] .soccer-player-card { padding:6px; font-size:12px; }
+  .soccer-lobby[data-room='true'] .soccer-ready-badge { font-size:11px; padding:3px 6px; }
+  .soccer-lobby[data-room='true'] .soccer-lobby-actions .btn { min-width:0; padding:8px 10px; font-size:14px; }
+}
+@media(max-height:600px) {
+  .soccer-lobby[data-room='true'] { max-height:calc(100dvh - 80px); padding:10px 14px; border-radius:18px; }
+  .soccer-lobby[data-room='true'] h2 { font-size:18px; }
+  .soccer-lobby[data-room='true']>p { margin:3px 0; font-size:11px; }
+  .soccer-lobby[data-room='true'] .soccer-ready-summary { margin:5px 0; padding:5px 8px; }
+  .soccer-lobby[data-room='true'] .soccer-ready-summary strong { font-size:16px; }
+  .soccer-lobby[data-room='true'] .soccer-ready-summary span { font-size:11px; }
+  .soccer-lobby[data-room='true'] .soccer-team h3 { font-size:14px; margin-bottom:3px; }
+  .soccer-lobby[data-room='true'] .soccer-player-card { margin:4px 0; padding:4px 6px; font-size:12px; }
+  .soccer-lobby[data-room='true'] .soccer-player-card small { display:none; }
+  .soccer-lobby[data-room='true'] .soccer-lobby-teams { margin:5px 0; }
+  .soccer-lobby[data-room='true'] .soccer-lobby-actions { padding:5px 0 3px; }
+  .soccer-lobby[data-room='true'] .soccer-lobby-actions .btn { padding:6px 12px; font-size:14px; }
+}
+@media(max-height:480px) and (min-width:700px) {
+  .soccer-lobby[data-room='true'] { display:grid; grid-template-columns:240px minmax(0,1fr); grid-template-rows:repeat(6,auto); column-gap:14px; row-gap:2px; width:min(920px,calc(100vw - 24px)); }
+  .soccer-lobby[data-room='true']>h2 { grid-column:1; grid-row:1; }
+  .soccer-lobby[data-room='true']>p:nth-child(2) { grid-column:1; grid-row:2; }
+  .soccer-lobby[data-room='true']>p:nth-child(3) { grid-column:1; grid-row:3; }
+  .soccer-lobby[data-room='true']>.soccer-ready-summary { grid-column:1; grid-row:4; }
+  .soccer-lobby[data-room='true']>.soccer-lobby-actions { grid-column:1; grid-row:5; }
+  .soccer-lobby[data-room='true']>p:last-child { grid-column:1; grid-row:6; }
+  .soccer-lobby[data-room='true']>.soccer-lobby-teams { grid-column:2; grid-row:1 / 7; align-self:center; }
+  .soccer-lobby[data-room='true'] .soccer-lobby-actions .btn { min-width:0; padding:6px 10px; font-size:13px; }
+}
+.soccer-lobby .soccer-lobby-actions .soccer-ready-button { background:#527b3b; color:#fffdf4; }
+.soccer-lobby .soccer-lobby-actions .soccer-ready-button[aria-pressed='true'] { background:#deefce; color:#31582b; box-shadow:inset 0 0 0 1px #83ad63; }

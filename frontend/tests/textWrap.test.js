@@ -22,7 +22,7 @@ test('long toasts wrap instead of being cut with an ellipsis', () => {
 });
 
 test('copy: eight Han bridges on the title slides · short bank lotto line in the first tutorial', async () => {
-  const title = await readFile(new URL('../src/components/TitleScreen.jsx', import.meta.url), 'utf8');
+  const title = await readFile(new URL('../src/i18n/locales/ko.js', import.meta.url), 'utf8'); // 타이틀 문구는 언어 파일 (titleIntro3)
   assert.match(title, /한강엔 다리가 여덟 개나 있어요\./);
   const { BRIDGES } = await import('../src/game/seoulMap.js');
   assert.equal(BRIDGES.length, 8, '다리 수가 바뀌면 타이틀 문구도 같이');

@@ -48,9 +48,10 @@ class BattleStoreTest {
     BattleMatch match(){
         BattleMatch r=new BattleMatch(0,new Random(1));for(int i=0;i<4;i++){UUID id=player();r.join(id,"p",mapper.readTree("{}"),null,0);r.attach(id,"s"+i,0);}r.start(0);return r;
     }
-    @Test void artworkRevisionRejectsLostUpdatesAndBankIsCompactCosmeticOnly(){
-        UUID id=player();store.saveArt(id,"rifle",art(),0);store.saveArt(id,"rifle",art(),1);
-        assertThatThrownBy(()->store.saveArt(id,"rifle",art(),1)).isInstanceOf(IllegalArgumentException.class);
+    @Test void archivedArtworkRemainsAccountScopedAndCompactCosmeticOnly(){
+        UUID id=player();
+        sql.update("INSERT INTO battle_artworks(player_id,category_id,revision,art_data) VALUES(?,?,?,?)",id,"rifle",2,art().toString());
+        assertThat(mapper.valueToTree(store.artworks(player())).isEmpty()).isTrue();
         JsonNode bank=store.bank(id);assertThat(bank.path("rifle").path("revision").asInt()).isEqualTo(2);
         assertThat(Base64.getDecoder().decode(bank.path("rifle").path("art").path("pixels64").asText())).hasSize(64*40*4);
         assertThat(bank.path("rifle").path("art").has("damage")).isFalse();
@@ -84,7 +85,7 @@ class BattleStoreTest {
             JsonNode original=art();
             JsonNode full=mapper.valueToTree(Map.of("pixels",original.path("pixels"),"grip",original.path("grip"),"muzzle",original.path("muzzle"),
                 "scope",Map.of("enabled",true,"integrated",integrated,"anchor",Map.of("x",.1,"y",.001),"pixels",reticle,"bodyPixels",original.path("pixels"),"zoom",999)));
-            UUID id=player();store.saveArt(id,"rifle",full,0);
+            UUID id=player();sql.update("INSERT INTO battle_artworks(player_id,category_id,art_data) VALUES(?,?,?)",id,"rifle",full.toString());
             JsonNode compact=store.bank(id).path("rifle").path("art"),scope=compact.path("scope");
             assertThat(scope.path("enabled").asBoolean()).isTrue();assertThat(scope.path("integrated").asBoolean()).isEqualTo(integrated);
             assertThat(scope.path("anchor")).isEqualTo(full.path("scope").path("anchor"));

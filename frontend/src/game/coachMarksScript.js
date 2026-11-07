@@ -2,11 +2,12 @@
 //  첫 화면 HUD 짚어 주기 (CoachMarks.jsx)
 //  - 첫 튜토리얼이 끝나고 월드 화면에 들어오면 미니맵 → 휴대폰을 하나씩 밝게 짚는다
 //  - 브라우저에서 계정마다 한 번만
+//  - title · line · touch 는 번역 키 (CoachMarks.jsx 가 t 로 읽음)
 // ============================================================
 
 export const COACH_STEPS = [
-  { id: 'minimap', target: '[data-coach="minimap"] canvas', round: true, title: '지도', line: '파란 화살표가 나야. 지도를 누르거나 M 키로 큰 지도를 열 수 있어.', touch: '파란 화살표가 나야. 지도를 누르면 큰 지도가 열려.' },
-  { id: 'phone', target: '#phoneBtn', title: '휴대폰', line: '택시 · 사진 · 친구 · 메일은 다 휴대폰에 있어. P 키로도 열려.', touch: '택시 · 사진 · 친구 · 메일은 다 휴대폰에 있어. 눌러서 열어 봐.' },
+  { id: 'minimap', target: '[data-coach="minimap"] canvas', round: true, title: 'coachMinimapTitle', line: 'coachMinimapLine', touch: 'coachMinimapTouch' },
+  { id: 'phone', target: '#phoneBtn', title: 'coachPhoneTitle', line: 'coachPhoneLine', touch: 'coachPhoneTouch' },
 ];
 
 export function coachReady(ui) {

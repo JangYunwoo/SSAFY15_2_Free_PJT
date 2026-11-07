@@ -4,10 +4,13 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,7 +35,10 @@ import tools.jackson.databind.json.JsonMapper;
  * 교대 길이(기본 3시간)마다 가중 무작위 순위를 다시 만들고, 교대 시작 시각을 에이전트마다 어긋나게 해서 한꺼번에 들고 나지 않는다.
  * 같은 교대 안에서는 결과가 같다 (해시로 정함 → 서버 재시작 · 여러 번 물어도 그대로).
  *
- * <p>mode: auto(위 규칙) · all_in(모두 출근) · all_out(모두 퇴근). 관리자가 끈 에이전트(settings.enabled=false)는 늘 퇴근.
+ * <p>mode: auto(위 규칙) · all_in(모두 출근) · all_out(모두 퇴근) · fixed(관리자 고정: 매일 KST fixedOn~fixedOff 에 모두 출근, 밖이면 모두 퇴근).
+ * fixed 는 자동 교대 · 개인 행동 프로필(접속 시간대)보다 우선하고, 새로 만든 에이전트도 그대로 따른다 (설정이 한 줄짜리 전역값).
+ * 해제(auto 로 되돌리기)할 때만 자동 교대로 돌아간다. 관리자가 끈 에이전트(settings.enabled=false)는 늘 퇴근.
+ * 설정을 바꿀 때마다 version 이 오르고, 실행기가 GET /agent/duty 로 읽은 version 을 agent_duty_acks 에 남겨 "실제로 전달됐는지"를 보여 준다.
  * mode 는 {@code agent_workforce} 에 저장돼 서버가 재시작해도 그대로다. all_in 이면 응답에 forcedOnDuty=true 를 실어
  * 실행기가 개인 귀가 · 쉬러 나가기까지 멈추게 한다 (agents/duty.mjs).
  */
@@ -41,8 +47,18 @@ public class AgentRoster {
 
     static final ZoneId KST = ZoneId.of("Asia/Seoul");
     static final double OFF_HOURS_WEIGHT = 0.35;
-    public record Settings(String mode, int targetOnline, int shiftHours) {
+    /** 출근해도 가끔 집에 다녀오는 시간(쉬는 시간)을 메우려고 목표보다 조금 더 출근시킨다 */
+    static final double REST_COMPENSATION = 1.15;
+
+    public record Settings(String mode, int targetOnline, int shiftHours, int fixedOnMinute, int fixedOffMinute, long version) {
+        public Settings(String mode, int targetOnline, int shiftHours) {
+            this(mode, targetOnline, shiftHours, 540, 1320, 1);
+        }
     }
+
+    static final List<String> MODES = List.of("auto", "all_in", "all_out", "fixed");
+    /** 실행기는 15초마다 묻는다. 이 시간 안에 읽지 않은 출근 대상은 "전달 안 됨"으로 센다 */
+    static final Duration ACK_GRACE = Duration.ofMinutes(2);
 
     record Member(UUID playerId, String nickname, List<Integer> activeHours, boolean enabled) {
     }
@@ -76,27 +92,68 @@ public class AgentRoster {
     }
 
     public Settings settings() {
-        return db.sql("SELECT mode,target_online,shift_hours FROM agent_workforce WHERE id=1")
-                .query((rs, i) -> new Settings(rs.getString(1), rs.getInt(2), rs.getInt(3))).optional()
+        return db.sql("SELECT mode,target_online,shift_hours,fixed_on_minute,fixed_off_minute,settings_version FROM agent_workforce WHERE id=1")
+                .query((rs, i) -> new Settings(rs.getString(1), rs.getInt(2), rs.getInt(3), rs.getInt(4), rs.getInt(5), rs.getLong(6))).optional()
                 .orElse(new Settings("auto", 30, 3));
     }
 
     public Settings update(UUID adminId, Map<String, Object> in) {
         Settings now = settings();
         String mode = in.get("mode") == null ? now.mode() : String.valueOf(in.get("mode"));
-        if (!List.of("auto", "all_in", "all_out").contains(mode)) throw new ApiProblem(400, "INVALID_MODE", "mode 는 auto · all_in · all_out 입니다.");
+        if (!MODES.contains(mode)) throw new ApiProblem(400, "INVALID_MODE", "mode 는 auto · all_in · all_out · fixed 입니다.");
         int target = intOf(in.get("targetOnline"), now.targetOnline(), 0, 500, "targetOnline 은 0~500 입니다.");
         int shift = intOf(in.get("shiftHours"), now.shiftHours(), 1, 24, "shiftHours 는 1~24 입니다.");
+        int on = minuteOf(in.get("fixedOn"), now.fixedOnMinute());
+        int off = minuteOf(in.get("fixedOff"), now.fixedOffMinute());
+        if (on == off) throw new ApiProblem(400, "INVALID_WORKFORCE", "출근 시각과 퇴근 시각이 같습니다.");
         if (in.get("populationTarget") != null) {
             int population = intOf(in.get("populationTarget"), 300, 0, 300, "populationTarget 은 0~300 입니다.");
             db.sql("UPDATE agent_workforce SET population_target=? WHERE id=1").param(population).update();
         }
+        boolean changed = !mode.equals(now.mode()) || target != now.targetOnline() || shift != now.shiftHours()
+                || on != now.fixedOnMinute() || off != now.fixedOffMinute();
         db.sql("""
-                INSERT INTO agent_workforce(id,mode,target_online,shift_hours,updated_by,updated_at) VALUES (1,?,?,?,?,now())
+                INSERT INTO agent_workforce(id,mode,target_online,shift_hours,fixed_on_minute,fixed_off_minute,settings_version,updated_by,updated_at)
+                VALUES (1,?,?,?,?,?,2,?,now())
                 ON CONFLICT (id) DO UPDATE SET mode=EXCLUDED.mode,target_online=EXCLUDED.target_online,shift_hours=EXCLUDED.shift_hours,
-                  updated_by=EXCLUDED.updated_by,updated_at=now()
-                """).params(mode, target, shift, adminId).update();
+                  fixed_on_minute=EXCLUDED.fixed_on_minute,fixed_off_minute=EXCLUDED.fixed_off_minute,
+                  settings_version=agent_workforce.settings_version + CASE WHEN ? THEN 1 ELSE 0 END,
+                  updated_by=EXCLUDED.updated_by,updated_at=CASE WHEN ? THEN now() ELSE agent_workforce.updated_at END
+                """).params(mode, target, shift, on, off, adminId, changed, changed).update();
         return settings();
+    }
+
+    /** "09:30" · 570(분) → 하루 중 분 (KST). 비면 fallback */
+    static int minuteOf(Object v, int fallback) {
+        if (v == null) return fallback;
+        if (v instanceof Number n) {
+            if (n.doubleValue() != Math.rint(n.doubleValue()) || n.intValue() < 0 || n.intValue() > 1439)
+                throw new ApiProblem(400, "INVALID_WORKFORCE", "시각은 00:00~23:59 입니다.");
+            return n.intValue();
+        }
+        String t = String.valueOf(v).strip();
+        if (!t.matches("([01]?\\d|2[0-3]):[0-5]\\d")) throw new ApiProblem(400, "INVALID_WORKFORCE", "시각은 HH:MM (00:00~23:59) 입니다.");
+        String[] p = t.split(":");
+        return Integer.parseInt(p[0]) * 60 + Integer.parseInt(p[1]);
+    }
+
+    static String clockText(int minute) {
+        return String.format("%02d:%02d", minute / 60, minute % 60);
+    }
+
+    /** KST 분이 [on, off) 안이면 출근 (자정을 넘기는 22:00~06:00 도 됨) */
+    static boolean inFixedWindow(int minute, int on, int off) {
+        return on < off ? minute >= on && minute < off : minute >= on || minute < off;
+    }
+
+    /** 다음 전환 시각 (지금 출근이면 퇴근 시각, 퇴근이면 출근 시각) */
+    static Instant nextFixedSwitch(Instant now, int on, int off) {
+        var local = now.atZone(KST);
+        int minute = local.getHour() * 60 + local.getMinute();
+        int target = inFixedWindow(minute, on, off) ? off : on;
+        var at = local.toLocalDate().atStartOfDay(KST).plusMinutes(target);
+        if (!at.toInstant().isAfter(now)) at = at.plusDays(1);
+        return at.toInstant();
     }
 
     private static int intOf(Object v, int fallback, int min, int max, String message) {
@@ -154,6 +211,13 @@ public class AgentRoster {
         if (!me.enabled()) return new Duty(false, null, "관리자가 끔", s.mode(), false);
         if ("all_in".equals(s.mode())) return new Duty(true, null, "모두 출근", "all_in", true);
         if ("all_out".equals(s.mode())) return new Duty(false, null, "모두 퇴근", "all_out", false);
+        if ("fixed".equals(s.mode())) {
+            var local = now.atZone(KST);
+            boolean on = inFixedWindow(local.getHour() * 60 + local.getMinute(), s.fixedOnMinute(), s.fixedOffMinute());
+            Instant next = nextFixedSwitch(now, s.fixedOnMinute(), s.fixedOffMinute());
+            // 고정 출근이면 forced: 개인 귀가 · 쉬러 나가기 없이 퇴근 시각까지 섬에 있는다
+            return on ? new Duty(true, next, "관리자 고정 출근", "fixed", true) : new Duty(false, next, "관리자 고정 퇴근", "fixed", false);
+        }
         int hour = now.atZone(KST).getHour();
         List<Member> enabled = all.stream().filter(Member::enabled).toList();
         int target = Math.min(s.targetOnline(), enabled.size());
@@ -178,6 +242,34 @@ public class AgentRoster {
         return in ? 1 : OFF_HOURS_WEIGHT;
     }
 
+    /**
+     * 실행기 전달 상태: 켜진 에이전트 중 지금 설정 버전을 읽은 수 · 아직 못 읽은 수 · 2분 넘게 못 읽은(실패) 수.
+     * 관리자 화면은 confirmed=true 일 때만 "반영됨"을 보여 준다 (명령이 실행기까지 갔는지와 성공 표시를 일치시킨다).
+     */
+    Map<String, Object> delivery(Settings s, List<Member> all, Instant now) {
+        Map<UUID, Long> acked = new HashMap<>();
+        db.sql("SELECT player_id, version FROM agent_duty_acks").query((rs, i) -> acked.put(rs.getObject(1, UUID.class), rs.getLong(2))).list();
+        Instant changedAt = db.sql("SELECT updated_at FROM agent_workforce WHERE id=1").query(Timestamp.class).optional()
+                .map(Timestamp::toInstant).orElse(now);
+        List<Member> enabled = all.stream().filter(Member::enabled).toList();
+        return deliveryOf(enabled, acked, s.version(), changedAt, now);
+    }
+
+    static Map<String, Object> deliveryOf(List<Member> enabled, Map<UUID, Long> acked, long version, Instant changedAt, Instant now) {
+        long done = enabled.stream().filter(m -> acked.getOrDefault(m.playerId(), 0L) >= version).count();
+        long waiting = enabled.size() - done;
+        boolean late = Duration.between(changedAt, now).compareTo(ACK_GRACE) > 0;
+        Map<String, Object> d = new LinkedHashMap<>();
+        d.put("acked", done);
+        d.put("waiting", late ? 0 : waiting);
+        d.put("failed", late ? waiting : 0);
+        d.put("targets", enabled.size());
+        d.put("confirmed", waiting == 0);
+        d.put("changedAt", changedAt);
+        d.put("notReached", enabled.stream().filter(m -> acked.getOrDefault(m.playerId(), 0L) < version).map(Member::nickname).limit(10).toList());
+        return d;
+    }
+
     static long hash(String s) {
         try {
             byte[] d = MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8));
@@ -191,7 +283,17 @@ public class AgentRoster {
         return (hash(s) >>> 11) / (double) (1L << 52);
     }
 
-    /** 관리자: 설정 · 예상 동시 인원 · 지금 출근 명단 */
+    /** 실행기가 읽은 설정 버전 · 출근 여부를 남긴다 (값이 바뀔 때 · 1분에 한 번만 쓴다) */
+    public void ack(UUID playerId, long version, boolean onDuty) {
+        db.sql("""
+                INSERT INTO agent_duty_acks(player_id,version,on_duty,seen_at) VALUES (?,?,?,?)
+                ON CONFLICT (player_id) DO UPDATE SET version=EXCLUDED.version, on_duty=EXCLUDED.on_duty, seen_at=EXCLUDED.seen_at
+                 WHERE agent_duty_acks.version <> EXCLUDED.version OR agent_duty_acks.on_duty <> EXCLUDED.on_duty
+                    OR agent_duty_acks.seen_at < EXCLUDED.seen_at - interval '1 minute'
+                """).params(playerId, version, onDuty, Timestamp.from(clock.instant())).update();
+    }
+
+    /** 관리자: 설정 · 예상 동시 인원 · 지금 출근 명단 · 실행기 전달 상태 */
     public Map<String, Object> view() {
         Settings s = settings();
         int humans = humanOnline();
@@ -212,6 +314,12 @@ public class AgentRoster {
         out.put("expectedOnDuty", onDuty.size());
         out.put("onDutyNow", onDuty.size());
         out.put("onDuty", onDuty);
+        out.put("version", s.version());
+        out.put("fixedOn", clockText(s.fixedOnMinute()));
+        out.put("fixedOff", clockText(s.fixedOffMinute()));
+        out.put("nextSwitchAt", "fixed".equals(s.mode()) ? nextFixedSwitch(now, s.fixedOnMinute(), s.fixedOffMinute()) : null);
+        out.put("disabled", all.stream().filter(m -> !m.enabled()).count());
+        out.put("delivery", delivery(s, all, now));
         return out;
     }
 }

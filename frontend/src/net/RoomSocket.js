@@ -42,9 +42,10 @@ export class RoomSocket {
    * @param {{ takeover?: string, ended?: (reason: string) => string, timeout?: string }} [o.messages]
    * @param {number} [o.reconnectMs] 끊긴 뒤 다시 붙어 볼 시간 (서버 다시 붙기 시간과 같게)
    * @param {number} [o.backoffMs] 첫 다시 붙기 간격 (2배씩, 최대 maxBackoffMs)
+   * @param {number} [o.stateTimeoutMs] 방 상태 수신 기한. 양수면 첫 상태 전에는 전송하지 않음
    */
   constructor({ url, onMessage, current = () => true, onStatus, onEnd, messages = {}, reconnectMs = 20_000, backoffMs = 400, maxBackoffMs = 3000,
-    Socket = globalThis.WebSocket, timers = globalThis, now = () => Date.now(), base = () => roomSocketBase() }) {
+    Socket = globalThis.WebSocket, timers = globalThis, now = () => Date.now(), base = () => roomSocketBase(), stateTimeoutMs = 0 }) {
     Object.assign(this, { url, base, onMessage, current, onStatus, onEnd, reconnectMs, backoffMs, maxBackoffMs, Socket, timers, now });
     this.messages = {
       takeover: messages.takeover ?? '다른 창에서 방에 접속했어요.',
@@ -52,6 +53,8 @@ export class RoomSocket {
       timeout: messages.timeout ?? '재접속 시간이 끝났어요.',
     };
     this.want = false; this.seq = 0; this.retry = 0; this.socket = null; this.roomId = null; this.path = null; this.disconnectedAt = null; this.retryTimer = null;
+    this.stateTimeoutMs = Number.isFinite(stateTimeoutMs) && stateTimeoutMs > 0 ? stateTimeoutMs : 0;
+    this.watch = null; this.deadlineTimer = null;
   }
 
   /**
@@ -60,7 +63,9 @@ export class RoomSocket {
    * @param {string} [path] 방 입장 응답의 ws 경로 (예: /ws/blue/soccer/{id}). 있으면 그대로, 없으면 url(roomId)
    */
   connect(roomId, path) {
-    this.roomId = roomId; this.path = isRoomSocketPath(path) ? path : null; this.want = true; this.disconnectedAt = null; this.retry = 0;
+    this.close();
+    this.roomId = roomId; this.path = isRoomSocketPath(path) ? path : null; this.want = true;
+    this.disconnectedAt = this.stateTimeoutMs ? this.now() : null; this.retry = 0;
     this.open();
   }
 
@@ -70,44 +75,97 @@ export class RoomSocket {
   }
 
   open() {
-    if (!this.want || !this.current()) return this.close();
+    if (!this.active()) return;
     const socket = new this.Socket(this.address()), seq = ++this.seq;
     this.socket = socket;
-    this.onStatus?.('connecting');
+    if (this.stateTimeoutMs) this.watch = { kind: 'awaiting', dueAt: this.now() + this.stateTimeoutMs };
     socket.onmessage = (event) => {
-      if (seq !== this.seq) return;
-      if (!this.current()) return this.close();
+      if (!this.active(seq)) return;
       let m; try { m = JSON.parse(String(event.data)); } catch { return; }
       this.onMessage?.(m);
     };
     socket.onclose = (event) => {
       if (seq !== this.seq || !this.want) return;
-      this.socket = null;
-      this.onStatus?.('offline');
-      if (ROOM_CLOSE_FINAL.includes(event.code)) {
-        this.want = false;
-        this.onEnd?.(event.code === ROOM_TAKEOVER ? this.messages.takeover : this.messages.ended(event.reason), event.code);
-        return;
-      }
-      this.disconnectedAt ??= this.now();
-      if (this.now() - this.disconnectedAt >= this.reconnectMs) {
-        this.want = false;
-        this.onEnd?.(this.messages.timeout, event.code);
-        return;
-      }
-      this.retryTimer = this.timers.setTimeout(() => this.open(), Math.min(this.maxBackoffMs, this.backoffMs * 2 ** this.retry++));
+      if (!this.current()) return this.close();
+      if (!ROOM_CLOSE_FINAL.includes(event.code) && !this.active(seq)) return;
+      this.lost(event.code, event.reason);
     };
-    socket.onerror = () => {};
+    socket.onopen = socket.onerror = () => { this.active(seq); };
+    this.scheduleDeadline();
+    this.onStatus?.('connecting');
+  }
+
+  active(seq = this.seq) {
+    if (!this.want || seq !== this.seq) return false;
+    if (!this.current()) { this.close(); return false; }
+    if (this.stateTimeoutMs) {
+      const now = this.now();
+      if (this.disconnectedAt != null && now >= this.disconnectedAt + this.reconnectMs) {
+        this.finish(this.messages.timeout, 1006); return false;
+      }
+      if (this.watch && now >= this.watch.dueAt) {
+        this.lost(1006, '', this.watch.dueAt); return false;
+      }
+    }
+    return true;
+  }
+
+  scheduleDeadline() {
+    if (this.deadlineTimer != null) this.timers.clearTimeout?.(this.deadlineTimer);
+    this.deadlineTimer = null;
+    if (!this.stateTimeoutMs || !this.want) return;
+    const dueAt = Math.min(this.watch?.dueAt ?? Infinity, this.disconnectedAt == null ? Infinity : this.disconnectedAt + this.reconnectMs);
+    if (!Number.isFinite(dueAt)) return;
+    const seq = this.seq, timer = this.timers.setTimeout(() => {
+      if (seq !== this.seq || this.deadlineTimer !== timer) return;
+      this.deadlineTimer = null;
+      if (this.active(seq)) this.scheduleDeadline();
+    }, Math.max(0, dueAt - this.now()));
+    this.deadlineTimer = timer;
+  }
+
+  lost(code = 1006, reason = '', at = this.now()) {
+    if (ROOM_CLOSE_FINAL.includes(code)) {
+      this.finish(code === ROOM_TAKEOVER ? this.messages.takeover : this.messages.ended(reason), code); return;
+    }
+    this.discardSocket();
+    this.disconnectedAt ??= at;
+    const seq = this.seq;
+    this.onStatus?.('offline');
+    if (!this.want || seq !== this.seq) return;
+    if (this.now() >= this.disconnectedAt + this.reconnectMs) {
+      this.finish(this.messages.timeout, code); return;
+    }
+    const timer = this.timers.setTimeout(() => {
+      if (seq !== this.seq || this.retryTimer !== timer) return;
+      this.retryTimer = null; this.open();
+    }, Math.min(this.maxBackoffMs, this.backoffMs * 2 ** this.retry++));
+    this.retryTimer = timer;
+    this.scheduleDeadline();
+  }
+
+  finish(message, code) {
+    const hadSocket = !!this.socket;
+    this.close();
+    if (hadSocket) this.onStatus?.('offline');
+    this.onEnd?.(message, code);
   }
 
   /** 방 상태를 받음 = 붙어 있음 (다시 붙기 횟수 · 시간 초기화) */
   online() {
+    if (!this.active() || !this.socket) return false;
+    if (this.stateTimeoutMs) {
+      if (this.socket.readyState !== 1) return false;
+      this.watch = { kind: 'confirmed', dueAt: this.now() + this.stateTimeoutMs };
+    }
     this.retry = 0; this.disconnectedAt = null;
+    this.scheduleDeadline();
     this.onStatus?.('online');
+    return true;
   }
 
   get connected() {
-    return this.want && this.current() && this.socket?.readyState === 1;
+    return this.active() && this.socket?.readyState === 1 && (!this.stateTimeoutMs || this.watch?.kind === 'confirmed');
   }
 
   send(message) {
@@ -116,10 +174,18 @@ export class RoomSocket {
 
   /** 그만 붙고 닫는다 (다시 붙기 취소) */
   close() {
-    this.want = false; this.seq++;
+    this.want = false;
     if (this.retryTimer != null) this.timers.clearTimeout?.(this.retryTimer);
     this.retryTimer = null;
+    this.disconnectedAt = null;
+    this.discardSocket();
+  }
+
+  discardSocket() {
+    this.seq++;
+    if (this.deadlineTimer != null) this.timers.clearTimeout?.(this.deadlineTimer);
+    this.deadlineTimer = null; this.watch = null;
     const s = this.socket; this.socket = null;
-    if (s) { s.onclose = null; s.close(); }
+    if (s) { s.onopen = s.onmessage = s.onclose = s.onerror = null; s.close(); }
   }
 }

@@ -76,9 +76,9 @@ public class AdminPlayerController {
     @GetMapping("/api/v1/admin/players")
     public Map<String, Object> search(@CurrentPlayer PlayerPrincipal me, @RequestParam(required = false) String q,
                                       @RequestParam(required = false) String filter, @RequestParam(required = false) String sort,
-                                      @RequestParam(defaultValue = "0") int offset) {
+                                      @RequestParam(defaultValue = "0") int offset, @RequestParam(required = false) String type) {
         admins.require(me.accountId());
-        return players.search(q, filter, sort, offset);
+        return players.search(q, type, filter, sort, offset);
     }
 
     @GetMapping("/api/v1/admin/online")

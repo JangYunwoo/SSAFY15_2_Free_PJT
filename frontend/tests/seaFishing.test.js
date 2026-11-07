@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import * as THREE from 'three';
 import { GANGWON_ISLAND, HX, HZ, NX, NZ, SeoulMap, T, WK, onGangwonIsland } from '../src/game/seoulMap.js';
 import { isSeaFishingShore, isSeaFishingWater, nearestSeaFishingShore, seaFishingSpot } from '../src/game/seaFishingShore.js';
 import { READY_TEXT, SHOWCASE_SECONDS, WorldSeaFishing, fishingGear, fishingTurnInput, setBobberGlow, showcaseHeading, showcaseOrbit, waitAfterServerBite } from '../src/game/worldSeaFishing.js';
 import { armBite, createBite } from '../src/game/fishingBite.js';
 import { remoteFishingPose } from '../src/game/remoteFishingMotion.js';
+import { FishShowcase } from '../src/game/fishShowcase.js';
 
 const map = new SeoulMap();
 
@@ -41,6 +43,7 @@ test('only accepted taps animate the fishing keycap while the mash card is open'
   fishing.tap();
   assert.equal(animations, 2);
 });
+
 
 test('another player sees the charge, cast and reel as distinct fishing motions', () => {
   const ready = remoteFishingPose('ready', 0, 0);
@@ -262,7 +265,9 @@ test('species and length stay hidden until the mash lands the fish, and the mash
   assert.equal(fishing.phase, 'retrieve');
   fishing.update(0.5, 0);
   assert.equal(fishing.phase, 'caught');
-  assert.match(messages.at(-1), /참돔 40cm 낚았다/);
+  // 2026-11-07: 결과는 칸별(등급·어종·크기 / 누적·판매가·도감)로 그린다 (catchParts)
+  assert.deepEqual(messages.at(-1).headline, ['참돔', '40cm']);
+  assert.deepEqual(messages.at(-1).stats, ['지금까지 1마리', '판매가 280냥']);
 });
 
 // Value: protects=낚은 물고기 · 카드가 저절로 사라지지 않고 Space · 클릭으로만 내려놓임; fails_when=카드가 시간이 지나면 닫히거나 내려놓는 누름으로 바로 던짐; why_new=내려놓기 신규; seam=engine 이 Space/클릭은 press, E 는 언제나 낚시 그만하기; no_claim=3D 물고기 모양
@@ -335,7 +340,13 @@ test('a landed fish gets a right-front-left showcase camera that Space skips bef
   fishing.scene = new THREE.Scene();
   fishing.cardEl = { hidden: true, innerHTML: '' };
   const head3 = new THREE.Object3D(); head3.position.set(0, 1.6, 0);
-  fishing.avatar.joints.head = head3;
+  const root = new THREE.Group(), armL = new THREE.Group(), armR = new THREE.Group();
+  const handL = new THREE.Object3D(), handR = new THREE.Object3D();
+  armL.position.set(-.3, 1.2, 0); armR.position.set(.3, 1.2, 0);
+  handL.position.y = handR.position.y = -.4;
+  armL.add(handL); armR.add(handR); root.add(armL, armR, head3);
+  fishing.avatar = { root, joints: { head: head3, armL, armR, handL, handR } };
+  fishing.rod = new THREE.Group();
   fishing.spot = { dx: 0, dz: 1 };
   fishing.update(1.05, 0);
   for (let i = 0; i < 3; i++) { fishing.update(0.1, 0); fishing.tap(); }
@@ -343,9 +354,12 @@ test('a landed fish gets a right-front-left showcase camera that Space skips bef
   fishing.update(0.5, 0);
   assert.equal(fishing.phase, 'caught');
   assert.ok(fishing.showcase, 'the showcase starts');
+  assert.equal(fishing.rod.visible, false, 'the rod is hidden while both hands hold the fish');
+  assert.equal(fishing.line.visible, false, 'the fishing line does not cross the held fish');
   assert.equal(fishing.cardEl.hidden, true, 'the card waits for the showcase');
   fishing.update(0.1, 0.1);
   const v1 = fishing.showcaseView();
+  assert.equal(armL.rotation.x, -1.25, 'the actual avatar pose holds the fish');
   fishing.update(0.5, 0.6);
   const v2 = fishing.showcaseView();
   assert.ok(v1 && v2 && Math.hypot(v1.pos.x - v2.pos.x, v1.pos.z - v2.pos.z) > 0.05, 'the camera moves around the fish');
@@ -354,6 +368,8 @@ test('a landed fish gets a right-front-left showcase camera that Space skips bef
   assert.equal(fishing.showcaseView(), null);
   assert.equal(fishing.phase, 'caught', 'skipping does not put the fish down');
   assert.equal(fishing.cardEl.hidden, false, 'the card appears after the showcase');
+  assert.equal(fishing.rod.visible, true, 'the rod returns after the showcase');
+  assert.equal(fishing.line.visible, true, 'the line returns when the fish hangs from the rod');
   assert.ok(SHOWCASE_SECONDS >= 2.5 && SHOWCASE_SECONDS <= 4);
 });
 
@@ -366,6 +382,32 @@ test('the bobber chem light glows fluorescent at night only', () => {
   const night = bobber.getObjectByName('chem').material.color.getHexString();
   assert.equal(day, 'e8413a');
   assert.equal(night, 'b6ff3c');
+});
+
+test('a landed owned fish is shared when the pose starts, but a stale cast or changed account never shares it', async () => {
+  const engine=readFileSync(new URL('../src/game/engine.js',import.meta.url),'utf8');
+  const setup=engine.slice(engine.indexOf('  const seaFishing = new WorldSeaFishing'),engine.indexOf('  let seaFishingView'));
+  const save={playerId:'owner',member:true,authenticated:true,persist(){}}, calls=[], S={};
+  const caught={id:'owned-fish',name:'붕어',lengthCm:12};
+  const fishingApi={claim:async()=>caught,showcase:async id=>calls.push(id)};
+  const fishing=runInNewContext(setup+';seaFishing',{
+    FishShowcase,save,S,fishingApi,world:{},floaters:{},
+    WorldSeaFishing:class{constructor(_scene,_hud,onCatch){this.onCatch=onCatch;this.castToken=1;}}
+  });
+  await fishing.onCatch({castId:'cast'},{});
+  assert.deepEqual(calls,[], 'claiming alone does not show a floating fish to others');
+  fishing.onShowcase(caught);
+  assert.deepEqual(calls,['owned-fish']);assert.equal(S.dex['붕어'],12);
+  calls.length=0;
+  let finish;
+  fishingApi.claim=()=>new Promise(resolve=>{finish=resolve;});
+  let pending=fishing.onCatch({castId:'stale'},{});fishing.castToken++;finish(caught);await pending;
+  fishing.onShowcase(caught);
+  assert.deepEqual(calls,[]);
+  pending=fishing.onCatch({castId:'old-owner'},{});save.playerId='another-owner';finish(caught);await pending;
+  fishing.onShowcase(caught);
+  assert.deepEqual(calls,[]);
+  save.member=false;await fishing.onCatch(caught,{});fishing.onShowcase(caught);assert.deepEqual(calls,[]);
 });
 
 test('the held catch look is shared only while the angler is holding the fish', () => {

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { tutorialSteps } from '../vehicle/showroomTutorial.js';
+import { useI18n } from '../i18n.js';
 
 export default function ShowroomTutorial({ onClose }) {
-  const steps = tutorialSteps();
+  const { t } = useI18n();
+  const steps = tutorialSteps(t);
   const [i, setI] = useState(0);
   const head = useRef(null);
   const step = steps[i];
@@ -19,18 +21,18 @@ export default function ShowroomTutorial({ onClose }) {
   return (
     <div className="vct-back">
       <section className="vct" role="dialog" aria-modal="true" aria-labelledby="showroom-tutorial-title" onKeyDown={key}>
-        <p className="vct-progress" aria-label={`${steps.length}장 중 ${i + 1}장`}>
-          자동차 매장 안내 <b>{i + 1}</b>/{steps.length}
+        <p className="vct-progress" aria-label={t('vehicleTutorialProgressAria', { current: i + 1, total: steps.length })}>
+          {t('vehicleTutorialGuide')} <b>{i + 1}</b>/{steps.length}
         </p>
         <h3 id="showroom-tutorial-title" ref={head} tabIndex={-1}><span aria-hidden="true">{step.icon}</span> {step.title}</h3>
         <ul>{step.lines.map((line) => <li key={line}>{line}</li>)}</ul>
         <div className="vct-dots" aria-hidden="true">{steps.map((s, k) => <i key={s.id} className={k === i ? 'on' : ''} />)}</div>
         <div className="vct-actions">
-          {!last && <button type="button" className="btn vct-skip" onClick={onClose}>건너뛰기</button>}
-          {i > 0 && <button type="button" className="btn" onClick={() => setI(i - 1)}>이전</button>}
+          {!last && <button type="button" className="btn vct-skip" onClick={onClose}>{t('vehicleTutorialSkip')}</button>}
+          {i > 0 && <button type="button" className="btn" onClick={() => setI(i - 1)}>{t('vehicleTutorialPrevious')}</button>}
           {last
-            ? <button type="button" className="btn green" onClick={onClose}>차고 보기</button>
-            : <button type="button" className="btn green" onClick={() => setI(i + 1)}>다음</button>}
+            ? <button type="button" className="btn green" onClick={onClose}>{t('vehicleTutorialOpenGarage')}</button>
+            : <button type="button" className="btn green" onClick={() => setI(i + 1)}>{t('vehicleTutorialNext')}</button>}
         </div>
       </section>
     </div>

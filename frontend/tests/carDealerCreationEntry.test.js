@@ -23,7 +23,7 @@ test('매장 출처는 그림판을 먼저 보여 주고 안내는 필요할 때
   assert.match(garage, /const showroom = !!garage\?\.showroom/);
   assert.match(garage, /const first = garage\.directDraw \? 'draw' : firstGarageTab\(garage\.tab\)/);
   assert.match(garage, /!garage\?\.directDraw && shouldShowTutorial\(\{ showroom \}\)/);
-  assert.match(garage, /showroom &&[^\n]+❔ 매장 안내<\/button>/);
+  assert.match(garage, /showroom &&[^\n]+❔ \{t\('garageShowroomGuide'\)\}<\/button>/);
 });
 
 test('옷과 가구의 기존 작업실 진입점은 유지한다', () => {
@@ -51,6 +51,6 @@ test('차고 그리기 탭은 그림판 먼저 · 대상 고르기 · AI 진행�
   assert.match(garage, /<GarageVehicleList /);
   const list = readFileSync(new URL('../src/components/GarageVehicleList.jsx', import.meta.url), 'utf8');
   assert.doesNotMatch(list, /꾸미기<\/button>/);
-  assert.match(list, />팔기<\/button>/);
-  assert.match(list, />지우기<\/button>/);
+  assert.match(list, /t\('vehicleSell'\)/);
+  assert.match(list, /t\('vehicleDelete'\)/);
 });

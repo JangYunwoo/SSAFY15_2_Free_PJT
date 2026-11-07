@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DuckBoatGame, RIVALS, seatRider } from './duckboat.js';
+import { DuckBoatGame, rivalName, seatRider } from './duckboat.js';
 import { DuckboatClient } from './duckboatClient.js';
 import { toBot } from './duckboatRace.js';
 import { RULES } from './duckboatPedal.js';
@@ -7,6 +7,7 @@ import { Avatar, validLook } from '../character.js';
 import { npcSkin, HAIRS, TONES } from './npc.js';
 import { miniHud, countdown } from '../ui.js';
 import { sfx } from '../sfx.js';
+import { i18n } from '../../i18n.js';
 import '../../styles/duckboatMulti.css';
 
 // ============================================================
@@ -59,33 +60,33 @@ export class DuckBoatMultiGame extends DuckBoatGame {
     const room = this.snapshot, wait = room?.fillIn == null ? null : Math.ceil(room.fillIn);
     const signature = JSON.stringify([room?.id, room?.players, room?.host, wait, this.status, this.error]);
     if (!force && signature === this.signature) return; this.signature = signature;
-    const panel = node('section', '', 'panel game-intro duck-lobby'); panel.setAttribute('aria-label', '오리배 같이 하기 대기실');
-    panel.append(node('h2', room?.name || '오리배 레이스 · 같이 하기'));
-    if (!room) panel.append(node('p', this.error ? '' : '같이 달릴 방을 찾고 있어요…'));
+    const panel = node('section', '', 'panel game-intro duck-lobby'); panel.setAttribute('aria-label', i18n.t('miniDuckboatLobbyAria'));
+    panel.append(node('h2', room?.name || i18n.t('miniTitle_duckboatmulti')));
+    if (!room) panel.append(node('p', this.error ? '' : i18n.t('miniDuckboatLobbySearching')));
     else {
       const people = room.players.filter((p) => !p.left), list = node('ol', '', 'duck-seats');
-      for (const p of people) list.append(node('li', `${p.id === room.host ? '♛ ' : ''}${p.name}${p.id === room.you ? ' (나)' : ''}${p.connected ? '' : ' · 연결 중'}`));
-      for (let i = people.length; i < room.capacity; i++) list.append(node('li', '빈자리 · 봇이 달려요', 'duck-seat-bot'));
+      for (const p of people) list.append(node('li', `${p.id === room.host ? '♛ ' : ''}${p.name}${p.id === room.you ? i18n.t('miniDuckboatMe') : ''}${p.connected ? '' : i18n.t('miniDuckboatConnecting')}`));
+      for (let i = people.length; i < room.capacity; i++) list.append(node('li', i18n.t('miniDuckboatEmptySeat'), 'duck-seat-bot'));
       panel.append(list);
-      panel.append(node('p', wait != null ? `${wait}초 뒤 출발해요` : '한 명 더 오면 30초 뒤 출발해요', 'duck-wait'));
+      panel.append(node('p', wait != null ? i18n.t('miniDuckboatStartIn', { seconds: wait }) : i18n.t('miniDuckboatStartWhenOneMore'), 'duck-wait'));
       if (room.host === room.you) {
-        const go = node('button', '지금 출발', 'btn green'); go.disabled = this.status !== 'online'; go.onclick = () => { sfx.click(); this.client.start(); };
+        const go = node('button', i18n.t('miniDuckboatStartNow'), 'btn green'); go.disabled = this.status !== 'online'; go.onclick = () => { sfx.click(); this.client.start(); };
         panel.append(go);
-        if (people.length < 2) panel.append(node('p', '혼자 출발하면 봇이랑만 달리고 보상은 없어요.', 'duck-note'));
+        if (people.length < 2) panel.append(node('p', i18n.t('miniDuckboatSoloWarning'), 'duck-note'));
       }
-      const leave = node('button', '방 나가기', 'btn'); leave.onclick = () => void this.leaveRoom(); panel.append(leave);
-      panel.append(node('p', this.status === 'online' ? '1~3등은 코인을 받아요 (사람이 2명 이상일 때). 손(웹캠)으로 하려면 출발한 뒤 오른쪽 위 버튼.' : '서버에 연결하는 중… 끊기면 다시 붙어요.', 'duck-note'));
+      const leave = node('button', i18n.t('miniDuckboatLeaveRoom'), 'btn'); leave.onclick = () => void this.leaveRoom(); panel.append(leave);
+      panel.append(node('p', this.status === 'online' ? i18n.t('miniDuckboatLobbyNote') : i18n.t('miniDuckboatConnectingServer'), 'duck-note'));
     }
-    if (this.error) { const e = node('p', this.error, 'duck-error'); e.setAttribute('role', 'alert'); panel.append(e); const again = node('button', '다시 찾기', 'btn'); again.onclick = () => void this.openLobby(); panel.append(again); }
+    if (this.error) { const e = node('p', this.error, 'duck-error'); e.setAttribute('role', 'alert'); panel.append(e); const again = node('button', i18n.t('miniDuckboatSearchAgain'), 'btn'); again.onclick = () => void this.openLobby(); panel.append(again); }
     document.getElementById('miniOverlay').replaceChildren(panel);
   }
   async leaveRoom() {
     const epoch = ++this.epoch; await this.client?.leave().catch(() => {}); if (epoch !== this.epoch) return;
     this.client = null; this.snapshot = null; this.state = 'lobby'; this.error = '';
     const panel = node('section', '', 'panel game-intro duck-lobby');
-    panel.append(node('h2', '오리배 방에서 나왔어요'));
-    const again = node('button', '다시 같이 하기', 'btn green'); again.onclick = () => void this.openLobby(); panel.append(again);
-    panel.append(node('p', '혼자 하려면 오른쪽 위 나가기 → 선착장에서 혼자 하기를 골라요.', 'duck-note'));
+    panel.append(node('h2', i18n.t('miniDuckboatLeftRoom')));
+    const again = node('button', i18n.t('miniDuckboatJoinAgain'), 'btn green'); again.onclick = () => void this.openLobby(); panel.append(again);
+    panel.append(node('p', i18n.t('miniDuckboatSoloHint'), 'duck-note'));
     document.getElementById('miniOverlay').replaceChildren(panel);
   }
 
@@ -99,12 +100,12 @@ export class DuckBoatMultiGame extends DuckBoatGame {
     this.readFeed(room);
     if (room.phase === 'countdown') { this.state = 'countdown'; countdown(Math.max(1, Math.ceil(room.countdown))); }
     else if (room.phase === 'playing') {
-      if (this.state !== 'play') { this.state = 'play'; countdown('출발!'); setTimeout(() => { if (this.state === 'play') countdown(null); }, 600); this.race.t = room.t; }
+      if (this.state !== 'play') { this.state = 'play'; countdown(i18n.t('miniDuckboatGo')); setTimeout(() => { if (this.state === 'play') countdown(null); }, 600); this.race.t = room.t; }
     } else if (room.phase === 'finished' && this.state !== 'done') { this.goal?.remove(); this.goal = null; this.endRace(room); return; }
     // 내가 먼저 들어오면: 다른 배가 다 들어올 때까지 (또는 시간 끝까지) 결과 대신 이 표시
     const mine = room.boats?.[this.myBoat];
     if (mine?.done && this.state === 'play' && !this.goal) {
-      this.goal = node('div', `${mine.rank}등으로 골인! 다른 배들이 들어오는 중…`, 'duck-goal');
+      this.goal = node('div', i18n.t('miniDuckboatGoalWaiting', { rank: mine.rank }), 'duck-goal');
       document.getElementById('miniOverlay').append(this.goal);
     }
   }
@@ -159,7 +160,7 @@ export class DuckBoatMultiGame extends DuckBoatGame {
     }
     this.names = this.boats.slice(0, this.n).map((b, i) => {
       const p = room.players.find((q) => q.boat === i);
-      const el = node('span', p ? `${p.name}${i === mine ? ' (나)' : ''}` : RIVALS[(i - this.humans + RIVALS.length) % RIVALS.length], `duck-name${p ? '' : ' bot'}${i === mine ? ' me' : ''}`);
+      const el = node('span', p ? `${p.name}${i === mine ? i18n.t('miniDuckboatMe') : ''}` : rivalName(i - this.humans), `duck-name${p ? '' : ' bot'}${i === mine ? ' me' : ''}`);
       this.labels.append(el); return el;
     });
   }
@@ -206,7 +207,7 @@ export class DuckBoatMultiGame extends DuckBoatGame {
     const me = room.boats[this.myBoat]; if (me.done) return me.rank;
     return 1 + room.boats.filter((b) => b.i !== me.i && (b.done || b.z < me.z)).length;
   }
-  extraText() { const room = this.snapshot; if (!room?.boats) return ''; const people = room.players.filter((p) => p.boat >= 0 && !p.left).length; return `${this.liveRank()}위 / ${room.boats.length}척 · 사람 ${people}명${this.boatExtras()}`; }
+  extraText() { const room = this.snapshot; if (!room?.boats) return ''; const people = room.players.filter((p) => p.boat >= 0 && !p.left).length; return `${i18n.t('miniDuckboatExtraMulti', { rank: this.liveRank(), boats: room.boats.length, people })}${this.boatExtras()}`; }
   placeNames() {
     if (!this.names) return;
     this.names.forEach((el, i) => {
@@ -222,18 +223,18 @@ export class DuckBoatMultiGame extends DuckBoatGame {
     this.cannonButton(false);
     const panel = node('section', '', 'panel game-intro duck-result');
     const mine = room.results?.find((r) => r.player === room.you);
-    panel.append(node('h2', mine?.finished ? (mine.rank === 1 ? '1등!' : `${mine.rank}등으로 골인!`) : '레이스 끝!'));
+    panel.append(node('h2', mine?.finished ? (mine.rank === 1 ? i18n.t('miniResultDuckboatFirst') : i18n.t('miniResultDuckboatPlace', { place: mine.rank })) : i18n.t('miniResult_duckboat')));
     const table = node('ol', '', 'duck-ranks');
     const rows = room.boats.map((b) => ({ b, p: room.players.find((q) => q.boat === b.i) })).sort((x, y) => this.rankOf(room, x.b) - this.rankOf(room, y.b));
     for (const { b, p } of rows) {
-      const name = p ? `${p.name}${p.id === room.you ? ' (나)' : ''}${p.bot ? ' · 봇이 이어 달림' : ''}` : RIVALS[(b.i - this.humans + RIVALS.length) % RIVALS.length];
-      const row = node('li', `${this.rankOf(room, b)}위 · ${name}${b.done ? '' : ' · 미완주'}`, p?.id === room.you ? 'me' : '');
+      const name = p ? `${p.name}${p.id === room.you ? i18n.t('miniDuckboatMe') : ''}${p.bot ? i18n.t('miniDuckboatBotTookOver') : ''}` : rivalName(b.i - this.humans);
+      const row = node('li', `${i18n.t('miniDuckboatRankRow', { rank: this.rankOf(room, b), name })}${b.done ? '' : i18n.t('miniDuckboatDnf')}`, p?.id === room.you ? 'me' : '');
       table.append(row);
     }
     panel.append(table);
-    if (mine?.coins) panel.append(node('p', `보상 ${mine.coins}코인`, 'duck-reward'));
-    else if (room.results?.length && room.players.filter((p) => p.boat >= 0).length < RULES.rewards.minHumans) panel.append(node('p', '혼자 달린 판이라 보상은 없어요.', 'duck-note'));
-    const again = node('button', '한 판 더', 'btn green'); again.onclick = () => void this.openLobby(); panel.append(again);
+    if (mine?.coins) panel.append(node('p', i18n.t('miniDuckboatReward', { coins: mine.coins }), 'duck-reward'));
+    else if (room.results?.length && room.players.filter((p) => p.boat >= 0).length < RULES.rewards.minHumans) panel.append(node('p', i18n.t('miniDuckboatNoRewardSolo'), 'duck-note'));
+    const again = node('button', i18n.t('miniDuckboatPlayAgain'), 'btn green'); again.onclick = () => void this.openLobby(); panel.append(again);
     document.getElementById('miniOverlay').append(panel);
   }
   rankOf(room, b) { const r = room.results?.find((x) => x.boat === b.i); if (r) return r.rank; if (b.done) return b.rank; return 1 + room.boats.filter((o) => o.i !== b.i && (o.done || o.z < b.z)).length; }

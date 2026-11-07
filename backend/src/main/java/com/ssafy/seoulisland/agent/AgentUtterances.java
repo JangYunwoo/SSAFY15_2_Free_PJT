@@ -75,15 +75,51 @@ public class AgentUtterances {
         this.clock = clock;
     }
 
+    /** speakerId: 섬 공개 번호 또는 플레이어 UUID (있으면 닉네임보다 먼저, {@link AgentCounterparts}) */
     public record SelectRequest(String messageId, String text, String speaker, String activity, String place, String goal, String speechStyle,
-            List<String> personaTags, Long seed, Boolean dryRun, List<String> languages, String primaryLanguage, String koreanLevel) {
+            List<String> personaTags, Long seed, Boolean dryRun, List<String> languages, String primaryLanguage, String koreanLevel, String speakerId) {
+        public SelectRequest(String messageId, String text, String speaker, String activity, String place, String goal, String speechStyle,
+                List<String> personaTags, Long seed, Boolean dryRun, List<String> languages, String primaryLanguage, String koreanLevel) {
+            this(messageId, text, speaker, activity, place, goal, speechStyle, personaTags, seed, dryRun, languages, primaryLanguage, koreanLevel, null);
+        }
+
         public SelectRequest(String messageId, String text, String speaker, String activity, String place, String goal, String speechStyle,
                 List<String> personaTags, Long seed, Boolean dryRun) {
-            this(messageId, text, speaker, activity, place, goal, speechStyle, personaTags, seed, dryRun, null, null, null);
+            this(messageId, text, speaker, activity, place, goal, speechStyle, personaTags, seed, dryRun, null, null, null, null);
         }
     }
 
-    public record UsageRequest(String messageId, String speaker, String intent, String text) {
+    public record UsageRequest(String messageId, String speaker, String intent, String text, String speakerId) {
+        public UsageRequest(String messageId, String speaker, String intent, String text) {
+            this(messageId, speaker, intent, text, null);
+        }
+    }
+
+    /** 말로 한 약속을 서버 사회 계획에 잇기: planId · status(accepted|declined|done|missed) */
+    public record PromiseRequest(String speakerId, String speaker, UUID planId, String status) {
+    }
+
+    /** 사람 말에서 활동 이름 (약속 기억용, 원문은 저장하지 않는다) */
+    static final Map<String, String> ACTIVITY_WORDS = Map.of("낚시", "fishing", "농사", "farming", "텃밭", "farming", "카지노", "casino",
+            "레이싱", "minigame", "미니게임", "minigame", "게임", "minigame", "구경", "explore", "산책", "explore", "쇼핑", "shopping");
+
+    static String activityIn(String text) {
+        if (text == null) return null;
+        for (Map.Entry<String, String> e : ACTIVITY_WORDS.entrySet()) if (text.contains(e.getKey())) return e.getValue();
+        return null;
+    }
+
+    private AgentCounterparts counterparts;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void counterparts(AgentCounterparts counterparts) {
+        this.counterparts = counterparts;
+    }
+
+    private UUID counterpartOf(String speakerId, String speaker) {
+        if (counterparts != null) return counterparts.idOf(speakerId, speaker);
+        return speaker == null ? null
+                : db.sql("SELECT id FROM players WHERE nickname=? LIMIT 1").param(speaker.strip()).query(UUID.class).optional().orElse(null);
     }
 
     // ---------- 의도 분류 (규칙) ----------
@@ -190,8 +226,7 @@ public class AgentUtterances {
         }
         Instant now = clock.instant();
         String myName = db.sql("SELECT nickname FROM players WHERE id=?").param(agentId).query(String.class).optional().orElse("");
-        UUID counterpart = req.speaker() == null ? null
-                : db.sql("SELECT id FROM players WHERE nickname=? LIMIT 1").param(req.speaker().strip()).query(UUID.class).optional().orElse(null);
+        UUID counterpart = counterpartOf(req.speakerId(), req.speaker());
         Map<String, Object> state = counterpart == null ? null : state(agentId, counterpart, now);
         // 15단계: 답할 언어 — 받은 말의 언어를 쓸 수 있으면 그 언어, 못 쓰는 언어면 기본 언어로 짧게 되묻는다 (아는 척하지 않음)
         Map<String, Object> lang = AgentIdentity.replyLanguage(req.text(), req.languages(), req.primaryLanguage());
@@ -200,8 +235,10 @@ public class AgentUtterances {
         boolean simpleKorean = "ko".equals(replyLang) && "basic".equals(req.koreanLevel());
         String intent = understood ? classify(req.text(), myName, (String) lang.get("detected")) : "UNKNOWN";
         boolean busy = req.activity() != null && !Set.of("idle", "explore", "free").contains(req.activity());
-        // 호명 상태 기계: 대화 중이면 직전 문맥을 이어서, 반복 호출이면 무응답 가능
-        if ("CALL_NAME".equals(intent) && state != null && state.get("unanswered") != null) intent = "FOLLOW_UP";
+        // 호명 상태 기계 (터미널 2 §11): 답 못 한 질문이 있거나 10분 안에 주제가 있던 대화면 "응?" 대신 직전 문맥을 이어서
+        boolean recentTalk = state != null && state.get("lastSpokeAt") instanceof Instant at && Duration.between(at, now).toMinutes() < 10;
+        if ("CALL_NAME".equals(intent) && state != null && (state.get("unansweredIntent") != null || (recentTalk && state.get("lastTopic") != null)))
+            intent = "FOLLOW_UP";
         long recentCalls = counterpart == null ? 0 : db.sql("""
                 SELECT count(*) FROM agent_utterance_usage WHERE agent_player_id=? AND counterpart_player_id=? AND intent='CALL_NAME' AND used_at > ?
                 """).params(agentId, counterpart, Timestamp.from(now.minus(Duration.ofMinutes(2)))).query(Long.class).single();
@@ -221,6 +258,11 @@ public class AgentUtterances {
         UUID templateId = null;
         if ("CALL_NAME".equals(intent) && recentCalls >= 2) {
             why = "2분 안에 여러 번 불러서 이번엔 답하지 않음";
+        } else if ("CALL_NAME".equals(intent) && busy && "stranger".equals(relation) && rng.nextDouble() < 0.3) {
+            why = "모르는 사람이 이름만 부름 · 하는 일이 있어 이번엔 답하지 않음";
+        } else if ("FOLLOW_UP".equals(intent)) {
+            out.put("needsAi", true); // 직전 문맥 · 답 못 한 질문을 이어서 (고정 "응?" 금지)
+            why = "이름 호출 · 직전 대화를 이어 감";
         } else if (!understood) {
             Pick p = pick(agentId, counterpart, "UNKNOWN", style, relation, req, state, now, rng, null, "LANG_CLARIFY", want);
             if (p == null && !"casual".equals(style)) p = pick(agentId, counterpart, "UNKNOWN", "casual", relation, req, state, now, rng, null, "LANG_CLARIFY", want);
@@ -255,9 +297,11 @@ public class AgentUtterances {
         out.put("meaningGroup", group);
         out.put("why", why);
         out.putIfAbsent("needsAi", false);
+        Map<String, Object> after = state;
         if (!dry) {
-            record(agentId, counterpart, templateId, intent, group, reply, messageId, state, now, req);
+            after = record(agentId, counterpart, templateId, intent, group, reply, messageId, state, now, req);
         }
+        out.put("memory", memoryView(after));
         return out;
     }
 
@@ -429,20 +473,31 @@ public class AgentUtterances {
 
     private Map<String, Object> state(UUID agentId, UUID counterpart, Instant now) {
         return db.sql("""
-                SELECT conversation_id, last_intent, last_topic, unanswered_question, turn_count FROM agent_conversation_state
+                SELECT conversation_id, last_intent, last_topic, unanswered_intent, turn_count, last_spoke_at, promise_activity, promise_status, promise_plan_id
+                FROM agent_conversation_state
                 WHERE agent_player_id=? AND counterpart_player_id=? AND expires_at > ?
                 """).params(agentId, counterpart, Timestamp.from(now)).query((rs, i) -> {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("conversationId", rs.getObject(1, UUID.class));
             m.put("lastIntent", rs.getString(2));
             m.put("lastTopic", rs.getString(3));
-            m.put("unanswered", rs.getString(4));
+            m.put("unansweredIntent", rs.getString(4));
             m.put("turns", rs.getLong(5));
+            m.put("lastSpokeAt", rs.getTimestamp(6).toInstant());
+            m.put("promiseActivity", rs.getString(7));
+            m.put("promiseStatus", rs.getString(8));
+            m.put("promisePlanId", rs.getObject(9, UUID.class));
             return m;
         }).optional().orElse(null);
     }
 
-    private void record(UUID agentId, UUID counterpart, UUID templateId, String intent, String group, String reply, String messageId,
+    private Map<String, Object> record(UUID agentId, UUID counterpart, UUID templateId, String intent, String group, String reply, String messageId,
+            Map<String, Object> state, Instant now, SelectRequest req) {
+        recordUsage(agentId, counterpart, templateId, intent, group, reply, messageId, state, now, req);
+        return counterpart == null ? null : state(agentId, counterpart, now);
+    }
+
+    private void recordUsage(UUID agentId, UUID counterpart, UUID templateId, String intent, String group, String reply, String messageId,
             Map<String, Object> state, Instant now, SelectRequest req) {
         UUID conversation = state == null ? UUID.randomUUID() : (UUID) state.get("conversationId");
         db.sql("""
@@ -452,17 +507,75 @@ public class AgentUtterances {
                 Timestamp.from(now)).update();
         if (counterpart == null) return;
         boolean question = req.text().contains("?") || req.text().matches(".*(뭐|어디|왜|언제|어때).*");
+        // 공개 채팅 원문은 저장하지 않는다 (터미널 2 §9): 답 못 한 질문은 의도 코드만, 약속은 활동 · 상태만
+        Promise promise = promiseOf(intent, reply, req.text(), state);
         db.sql("""
                 INSERT INTO agent_conversation_state(agent_player_id,counterpart_player_id,conversation_id,last_intent,last_meaning_group,last_topic,last_activity,
-                  unanswered_question,turn_count,last_spoke_at,expires_at)
-                VALUES (?,?,?,?,?,?,?,?,1,?,?)
+                  unanswered_question,unanswered_intent,promise_activity,promise_status,turn_count,last_spoke_at,expires_at)
+                VALUES (?,?,?,?,?,?,?,NULL,?,?,?,1,?,?)
                 ON CONFLICT (agent_player_id,counterpart_player_id) DO UPDATE SET conversation_id=EXCLUDED.conversation_id, last_intent=EXCLUDED.last_intent,
                   last_meaning_group=EXCLUDED.last_meaning_group, last_topic=COALESCE(EXCLUDED.last_topic, agent_conversation_state.last_topic),
-                  last_activity=EXCLUDED.last_activity, unanswered_question=EXCLUDED.unanswered_question,
+                  last_activity=EXCLUDED.last_activity, unanswered_question=NULL, unanswered_intent=EXCLUDED.unanswered_intent,
+                  promise_activity=COALESCE(EXCLUDED.promise_activity, agent_conversation_state.promise_activity),
+                  promise_status=COALESCE(EXCLUDED.promise_status, agent_conversation_state.promise_status),
+                  promise_plan_id=CASE WHEN EXCLUDED.promise_status IS NULL THEN agent_conversation_state.promise_plan_id ELSE NULL END,
                   turn_count=agent_conversation_state.turn_count+1, last_spoke_at=EXCLUDED.last_spoke_at, expires_at=EXCLUDED.expires_at
                 """).params(agentId, counterpart, conversation, intent, group, topicOf(intent, req.activity()), AgentMind.clip(req.activity(), 40),
-                reply == null && question ? AgentMind.clip(req.text(), 200) : null, Timestamp.from(now), Timestamp.from(now.plus(STATE_TTL))).update();
+                reply == null && question ? intent : null, promise == null ? null : promise.activity(), promise == null ? null : promise.status(),
+                Timestamp.from(now), Timestamp.from(now.plus(STATE_TTL))).update();
         db.sql("DELETE FROM agent_conversation_state WHERE agent_player_id=? AND expires_at < ?").params(agentId, Timestamp.from(now)).update();
+    }
+
+    record Promise(String activity, String status) {
+    }
+
+    /**
+     * 약속 상태 기계: 사람이 같이 하자고 하고(INVITE) 에이전트가 받아들이는 답을 했으면 accepted (활동은 사람 말에서 낱말만),
+     * 에이전트가 먼저 제안한 뒤(proposed) 사람이 좋다고 하면 accepted, 싫다고 하면 declined. 답하지 않았으면 바꾸지 않는다.
+     */
+    static Promise promiseOf(String intent, String reply, String text, Map<String, Object> state) {
+        String pending = state == null ? null : (String) state.get("promiseStatus");
+        String known = state == null ? null : (String) state.get("promiseActivity");
+        return switch (intent) {
+            case "INVITE" -> reply == null ? null : new Promise(activityIn(text) == null ? (known == null ? "together" : known) : activityIn(text), "accepted");
+            case "INVITE_ACCEPT" -> "proposed".equals(pending) ? new Promise(known, "accepted") : null;
+            case "INVITE_DECLINE" -> "proposed".equals(pending) || "accepted".equals(pending) ? new Promise(known, "declined") : null;
+            default -> null;
+        };
+    }
+
+    /** 실행기 · 관리자에게 줄 대화 기억 (원문 없음): 직전 주제 · 답 못 한 질문 의도 · 약속 */
+    static Map<String, Object> memoryView(Map<String, Object> state) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        if (state == null) return m;
+        m.put("lastTopic", state.get("lastTopic"));
+        m.put("lastIntent", state.get("lastIntent"));
+        m.put("unansweredIntent", state.get("unansweredIntent"));
+        m.put("turns", state.get("turns"));
+        if (state.get("promiseStatus") != null) {
+            Map<String, Object> p = new LinkedHashMap<>();
+            p.put("activity", state.get("promiseActivity"));
+            p.put("status", state.get("promiseStatus"));
+            p.put("planId", state.get("promisePlanId"));
+            m.put("promise", p);
+        }
+        return m;
+    }
+
+    /** 말로 한 약속을 서버 사회 계획 id 에 잇는다 (실제 행동은 사회 계획 원장이 증거) */
+    @Transactional
+    public Map<String, Object> linkPromise(UUID agentId, PromiseRequest req) {
+        requireAgent(agentId);
+        if (req == null) throw new ApiProblem(400, "INVALID_PROMISE", "약속 정보가 필요합니다.");
+        String status = req.status() == null ? "accepted" : req.status();
+        if (!List.of("accepted", "declined", "done", "missed").contains(status)) throw new ApiProblem(400, "INVALID_PROMISE", "상태는 accepted · declined · done · missed 입니다.");
+        UUID counterpart = counterpartOf(req.speakerId(), req.speaker());
+        if (counterpart == null) throw new ApiProblem(404, "NOT_FOUND", "대화 상대를 찾지 못했습니다.");
+        int n = db.sql("""
+                UPDATE agent_conversation_state SET promise_plan_id=COALESCE(?, promise_plan_id), promise_status=?
+                WHERE agent_player_id=? AND counterpart_player_id=? AND promise_status IS NOT NULL
+                """).params(req.planId(), status, agentId, counterpart).update();
+        return Map.of("linked", n == 1);
     }
 
     static String topicOf(String intent, String activity) {
@@ -482,8 +595,7 @@ public class AgentUtterances {
         if (req == null || req.text() == null || req.text().isBlank() || req.text().length() > 120)
             throw new ApiProblem(400, "INVALID_USAGE", "말은 1~120자입니다.");
         String intent = req.intent() != null && INTENTS.contains(req.intent()) ? req.intent() : "FOLLOW_UP";
-        UUID counterpart = req.speaker() == null ? null
-                : db.sql("SELECT id FROM players WHERE nickname=? LIMIT 1").param(req.speaker().strip()).query(UUID.class).optional().orElse(null);
+        UUID counterpart = counterpartOf(req.speakerId(), req.speaker());
         int n = db.sql("""
                 INSERT INTO agent_utterance_usage(agent_player_id,counterpart_player_id,template_id,intent,meaning_group,rendered_text,message_id,used_at)
                 VALUES (?,?,NULL,?,?,?,?,?) ON CONFLICT DO NOTHING

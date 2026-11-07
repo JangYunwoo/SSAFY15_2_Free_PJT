@@ -5,14 +5,13 @@ import { ui, miniHud, countdown, toast } from '../ui.js';
 import { sfx } from '../sfx.js';
 import { SurvivalModel, traceProjectile, survivalDifficulty } from './survivalModel.js';
 import { EYE_HEIGHT, lookFromMouse, movementFromView, viewDirection, threatDirection, rearEnemyThreats, survivalClock } from './survivalView.js';
-import { buildDrawnBlaster, validateBlaster } from './drawnBlaster.js';
-import { openBlasterEditor } from './blasterEditor.js';
+import { buildDrawnBlaster } from './drawnBlaster.js';
+import { SURVIVAL_RIFLE } from './survivalRifle.js';
 import { attachDrawnScope, scopeZoomCanvas } from './drawnScope.js';
 import { survivalExperience, createEnemyHealthResources, createEnemyHealthBar, updateEnemyHealthBar } from './survivalHud.js';
 import { rewardButton } from './survivalRewards.js';
 import { BOSS_PHASES, BOSS_RULES, bossProfile, specialDamage } from './survivalBoss.js';
 import {COMBAT,enemyBob} from './survivalCombat.js';
-import { creations } from '../creations.js';
 import { buildSurvivalArena } from './survivalArena.js';
 
 export class SurvivalGame extends MiniGame {
@@ -59,37 +58,14 @@ export class SurvivalGame extends MiniGame {
   }
   start() {
     this.firing = false;
-    if (!this.chosen && !this.coopMode && !this.selectedMode) { this.showModeSelector(); return; }
-    if (!this.chosen) {
-      this.firstPerson = false; this.viewRig.visible = false; this.releaseLook();
-      this.state = 'choose'; countdown(null); this.clearCombat(); this.setupHud();
-      miniHud({ showTimer: false, maxHearts: 0, score: 0, combo: '', hint: '총 그림이 오른쪽 캐릭터에 바로 반영됩니다' });
-      this.player?.position.set(0, 0, 0); if (this.player) this.player.visible = true; this.yaw = -0.5;
-      this.camera.fov = 46; this.camera.updateProjectionMatrix(); this.camera.position.set(2.8, 2.5, 4.8); this.camera.lookAt(-1.1, 0.9, 0);
-      // 총 그림: 회원은 서버(player_creations kind=blaster), 손님은 이번 판 메모리 (creations.js) · 늦게 오면 그때 편집기에 채움
-      const player = ui.get().player, ticket = this.artTicket = (this.artTicket || 0) + 1;
-      const saved = this.savedArt?.owner === (player?.id ?? null) ? this.savedArt.art : null;
-      this.editor?.dispose();
-      if (!saved) creations.list(player, 'blaster').then(([it]) => {
-        if (ticket !== this.artTicket || !it?.data) return;
-        this.savedArt = { owner: player?.id ?? null, art: it.data };
-        this.editor?.load?.(it.data);
-      }).catch(() => { /* 못 읽으면 새 그림으로 */ });
-      this.editor = openBlasterEditor(document.getElementById('miniOverlay'), {
-        saved, startLabel: this.meta.id === 'survival' && this.coopMode ? '혼자 생존 시작 →' : this.coopMode ? '멀티 게임방으로 →' : undefined, onPreview: (art) => this.applyArt(art),
-        onStart: (art) => {
-          if (validateBlaster(art)) return;
-          this.applyArt(art);
-          this.artTicket++; this.savedArt = { owner: player?.id ?? null, art };
-          creations.put(player, 'blaster', 'default', '', art).catch(() => toast('총 그림을 저장하지 못했어요. 이번 판에는 적용돼요.'));
-          this.editor?.dispose(); this.editor = null; this.chosen = true;
-          document.getElementById('view')?.focus(); this.start();
-        },
-      });
-      return;
-    }
+    if (!this.selectedMode) { this.showModeSelector(); return; }
+    this.equipStartingRifle();
     super.start();
     this.requestLook();
+  }
+  equipStartingRifle() {
+    this.applyArt(SURVIVAL_RIFLE);
+    this.chosen = true;
   }
   showModeSelector() {
     this.state = 'choose'; this.firstPerson = false; this.viewRig.visible = false;
@@ -98,7 +74,7 @@ export class SurvivalGame extends MiniGame {
     miniHud({ title: this.meta.title, hint: '싱글 또는 멀티를 선택해 주세요', showTimer: false, maxHearts: 0, score: 0, combo: '' });
     const panel = document.createElement('section');
     panel.className = 'panel game-intro survival-mode-panel'; panel.setAttribute('aria-label', '서바이벌 플레이 모드');
-    panel.innerHTML = '<h2>그림 총 서바이벌</h2><p>직접 그린 총으로 살아남으세요.</p><div class="survival-mode-actions"><button type="button" class="btn green big" data-mode="single">혼자 플레이<small>싱글 · 나만의 속도로 생존</small></button><button type="button" class="btn big" data-mode="multi">함께 플레이<small>멀티 · 2~6명 협동 생존</small></button></div><p>모드를 선택한 다음 총을 그릴 수 있어요.</p><small>Esc · 나가기</small>';
+    panel.innerHTML = '<h2>그림 총 서바이벌</h2><p>라이플로 로봇을 막고 최대한 오래 살아남으세요.</p><div class="survival-mode-actions"><button type="button" class="btn green big" data-mode="single">혼자 플레이<small>싱글 · 나만의 속도로 생존</small></button><button type="button" class="btn big" data-mode="multi">함께 플레이<small>멀티 · 2~6명 협동 생존</small></button></div><small>Esc · 나가기</small>';
     panel.querySelector('[data-mode="single"]').onclick = () => { this.selectedMode = 'single'; this.start(); };
     panel.querySelector('[data-mode="multi"]').onclick = () => this.ctx.survivalMultiplayer?.();
     const ranking = document.createElement('button'); ranking.type='button';ranking.className='btn';ranking.textContent='🏆 랭킹 · 보상 안내';ranking.onclick=()=>ui.set({survivalRanking:{mode:'solo',participants:2}});panel.append(ranking);
@@ -380,7 +356,7 @@ export class SurvivalGame extends MiniGame {
   resultRows() { return [['생존 시간', survivalClock(this.model.elapsed)], ['처치한 로봇', `${this.model.kills}마리`], ['보스 격파', `${this.model.bossKills || 0}회`], ['도달 레벨', `Lv.${this.model.level}`], ['최종 위험도', `${survivalDifficulty(this.model.elapsed).stage}`], ['내 총', `${this.model.burstCount === 1 ? '단발' : this.model.burstCount + '연사'} × ${this.model.pellets}발 · 공격 속도 ${this.model.fireRate.toFixed(2)}배`], ['특수 탄환', `관통 Lv.${this.model.pierce || 0} / 도탄 Lv.${this.model.ricochet || 0} / 폭발 Lv.${this.model.blast || 0}`]]; }
   coins() { return 0; }
   finish() { if (this.state === 'done') return; this.setScoped(false); document.getElementById('miniOverlay')?.replaceChildren(); super.finish(); this.releaseLook(); }
-  leave() { this.selectedMode = null; this.setScoped(false); this.firstPerson = false; this.releaseLook(); this.editor?.dispose(); this.editor = null; this.firing = false; document.getElementById('miniOverlay')?.replaceChildren(); this.clearCombat(); this.viewRig.visible = false; super.leave(); }
+  leave() { this.selectedMode = null; this.setScoped(false); this.firstPerson = false; this.releaseLook(); this.firing = false; document.getElementById('miniOverlay')?.replaceChildren(); this.clearCombat(); this.viewRig.visible = false; super.leave(); }
   dispose() {
     this.leave(); this.scopeModel?.dispose(); this.weapon?.dispose();
     document.removeEventListener('pointerlockchange', this.lockChanged);

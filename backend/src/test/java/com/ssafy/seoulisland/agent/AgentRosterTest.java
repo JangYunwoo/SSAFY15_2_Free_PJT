@@ -69,6 +69,48 @@ class AgentRosterTest {
     }
 
     @Test
+    @DisplayName("관리자 고정 출퇴근: 개인 접속 시간대와 상관없이 KST 고정 시간에 모두 출근(forced), 밖이면 모두 퇴근 · 자정 넘김 · 다음 전환 시각")
+    void 고정_출퇴근() {
+        List<Member> all = fifty();
+        Settings fixed = new Settings("fixed", 30, 3, 9 * 60, 22 * 60, 5);
+        Instant kst10 = Instant.parse("2026-11-07T01:00:00Z"); // KST 10:00
+        Instant kst23 = Instant.parse("2026-11-07T14:00:00Z"); // KST 23:00
+        for (Member m : all) {
+            AgentRoster.Duty on = AgentRoster.decide(m, all, fixed, kst10);
+            assertThat(on.onDuty()).isTrue();
+            assertThat(on.forced()).isTrue();
+            assertThat(on.mode()).isEqualTo("fixed");
+            assertThat(on.until()).isEqualTo(Instant.parse("2026-11-07T13:00:00Z")); // KST 22:00
+            assertThat(AgentRoster.decide(m, all, fixed, kst23).onDuty()).isFalse();
+        }
+        Member off = new Member(UUID.randomUUID(), "끈사람", null, false);
+        assertThat(AgentRoster.decide(off, all, fixed, kst10).onDuty()).as("관리자가 끈 에이전트는 고정이어도 퇴근").isFalse();
+        assertThat(AgentRoster.inFixedWindow(23 * 60, 22 * 60, 6 * 60)).isTrue();
+        assertThat(AgentRoster.inFixedWindow(5 * 60, 22 * 60, 6 * 60)).isTrue();
+        assertThat(AgentRoster.inFixedWindow(12 * 60, 22 * 60, 6 * 60)).isFalse();
+        assertThat(AgentRoster.nextFixedSwitch(kst23, 9 * 60, 22 * 60)).isEqualTo(Instant.parse("2026-11-08T00:00:00Z")); // 다음날 KST 09:00
+        assertThat(AgentRoster.minuteOf("09:30", 0)).isEqualTo(570);
+        assertThat(AgentRoster.minuteOf(null, 42)).isEqualTo(42);
+        assertThat(AgentRoster.clockText(570)).isEqualTo("09:30");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> AgentRoster.minuteOf("25:00", 0)).hasMessageContaining("HH:MM");
+    }
+
+    @Test
+    @DisplayName("전달 상태: 모두 지금 버전을 읽어야 confirmed, 2분 안이면 기다림 · 넘으면 실패로 센다")
+    void 전달_상태() {
+        List<Member> two = fifty().subList(0, 2);
+        Instant changed = Instant.parse("2026-11-07T00:00:00Z");
+        java.util.Map<UUID, Long> acked = new java.util.HashMap<>(java.util.Map.of(two.get(0).playerId(), 3L));
+        var waiting = AgentRoster.deliveryOf(two, acked, 3, changed, changed.plusSeconds(30));
+        assertThat(waiting).containsEntry("acked", 1L).containsEntry("waiting", 1L).containsEntry("failed", 0L).containsEntry("confirmed", false);
+        var late = AgentRoster.deliveryOf(two, acked, 3, changed, changed.plusSeconds(300));
+        assertThat(late).containsEntry("waiting", 0L).containsEntry("failed", 1L).containsEntry("confirmed", false);
+        acked.put(two.get(1).playerId(), 3L);
+        assertThat(AgentRoster.deliveryOf(two, acked, 3, changed, changed.plusSeconds(300))).containsEntry("confirmed", true).containsEntry("failed", 0L);
+        assertThat(AgentRoster.deliveryOf(List.of(), acked, 3, changed, changed)).containsEntry("confirmed", true).containsEntry("targets", 0);
+    }
+
+    @Test
     @DisplayName("실제 사용자 수만큼 자동 교대의 AI 목표를 줄이고, 강제 모드는 줄이지 않는다")
     void 실제_사용자_대체() {
         Settings auto = new Settings("auto", 300, 3);

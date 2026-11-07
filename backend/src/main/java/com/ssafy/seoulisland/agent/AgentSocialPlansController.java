@@ -26,6 +26,8 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
  * POST   /api/v1/agent/spots/reserve                 { activity, place?, near, avoid[], correlationId, leaseSeconds?, exclude[]? }
  * POST   /api/v1/agent/spots/{spotId}/renew          lease 연장
  * DELETE /api/v1/agent/spots/{spotId}                반납
+ * DELETE /api/v1/agent/spots                         내 예약 모두 반납 (실행기 재시작 · 퇴근)
+ * renew 응답 { renewed:false, yield:true }            사람이 그 자리에 들어옴 → 다른 자리로
  * GET    /api/v1/admin/agents/social-metrics?hours=24   관리자
  * </pre>
  */
@@ -68,6 +70,11 @@ public class AgentSocialPlansController {
     @PostMapping("/api/v1/agent/spots/{spotId}/renew")
     public Map<String, Object> renew(@CurrentPlayer PlayerPrincipal me, @PathVariable String spotId, @RequestParam(required = false) Integer leaseSeconds) {
         return plans.renew(me.playerId(), spotId, leaseSeconds);
+    }
+
+    @DeleteMapping("/api/v1/agent/spots")
+    public Map<String, Object> releaseAll(@CurrentPlayer PlayerPrincipal me) {
+        return plans.releaseAll(me.playerId());
     }
 
     @DeleteMapping("/api/v1/agent/spots/{spotId}")

@@ -15,15 +15,11 @@ try {
   await page.goto((process.env.BATTLE_PREVIEW_URL || 'http://127.0.0.1:5188') + '/tests/fixtures/battle-royale.html');
   await page.waitForFunction(() => window.fixtureReady);
   await screenshot('workshop');
-  await page.locator('.battle-class-card').nth(1).getByRole('button', { name: '그림 편집', exact: true }).click();
-  await page.getByRole('button', { name: '계정에 그림 저장', exact: true }).click();
-  await page.waitForSelector('.battle-workshop');
-  checks.artSaveRevision = await page.evaluate(() => battleFixture.storage.rifle.revision);
-  assert.equal(checks.artSaveRevision, 2);
+  assert.equal(await page.getByRole('button', { name: '그림 편집', exact: true }).count(), 0);
 
   await page.evaluate(() => battleFixture.select('empty'));
-  await page.waitForFunction(() => battleFixture.game.weapon.mesh.visible === false);
-  checks.emptyWeaponVisible = await page.evaluate(() => battleFixture.game.weapon.mesh.visible);
+  await page.waitForFunction(() => !battleFixture.game.weapon?.mesh.visible);
+  checks.emptyWeaponVisible = await page.evaluate(() => !!battleFixture.game.weapon?.mesh.visible);
   checks.initialFov = await page.evaluate(() => battleFixture.game.camera.fov);
   assert.equal(checks.initialFov, 72);
   checks.defaultView = await page.evaluate(() => battleFixture.game.cameraMode);
@@ -67,7 +63,8 @@ try {
   await screenshot('spectating');
 
   await page.evaluate(() => battleFixture.select('workshop'));
-  await page.locator('.battle-class-card').nth(1).getByRole('button', { name: '사격 연습 · 기록 없음', exact: true }).click();
+  await page.getByRole('combobox', { name: '연습할 총', exact: true }).selectOption('rifle');
+  await page.getByRole('button', { name: '사격 연습 시작', exact: true }).click();
   await page.waitForFunction(() => battleFixture.game.training && battleFixture.game.firstPerson);
   await page.evaluate(() => { battleFixture.game.yaw = 0; battleFixture.game.pitch = 0; battleFixture.game.firing = true; });
   await page.waitForFunction(() => battleFixture.game.training.hits > 0);

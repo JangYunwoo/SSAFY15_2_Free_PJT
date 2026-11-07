@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { failureCodeOf } from './telemetry.mjs';
 import { WANTS_HOME } from './planner.mjs';
-import { chooseCar, chooseHome, cooled, nextFurniture, OUTFIT_SETS, outfitFor } from './lifestyle.mjs';
+import { chooseCar, chooseHome, cooled, FURNITURE_SPOTS, furnitureLimit, nextFurniture, OUTFIT_SETS, outfitFor } from './lifestyle.mjs';
 
 const CHECK_MS = 15 * 60_000;
 
@@ -94,7 +94,8 @@ export class Goals {
         run: () => this.write(`/api/v1/me/vehicle-models/${encodeURIComponent(car.modelCode)}/purchase`) });
     }
     // 15단계: 가장 싼 집을 바로 사지 않는다 — 프로필 종류 · 가격대에서 취향대로, 계약금 · 상환 가능성을 보고
-    const homePick = (story || WANTS_HOME.test(this.card.wish || '') || this.card.profile?.homeGoal) && cooled(this.lastBig.home, this.now())
+    // 2026-11-07 생활 동선 2: 직접 섬에 집을 세우는 에이전트(home.mjs)는 여기서 필지 집을 따로 사지 않는다 (메인스토리 첫 집 단계만 예외)
+    const homePick = (story || (!this.homesInPerson && (WANTS_HOME.test(this.card.wish || '') || this.card.profile?.homeGoal))) && cooled(this.lastBig.home, this.now())
       ? chooseHome({ homes: state.properties, card: this.card, coin: state.coin, dailyIncome, story }) : null;
     if (homePick?.mode === 'buy') {
       const home = homePick.home;
@@ -119,10 +120,11 @@ export class Goals {
       } });
     }
     const house = Array.isArray(state.customization?.house) ? state.customization.house : [];
-    const nextItem = house.length < (this.hasType('FURNITURE') ? 15 : 6) ? nextFurniture(state.catalog, house, this.card, spendable) : null; // 15단계: 취향 순서대로
+    // 2026-11-07 생활 동선: 가구는 가구점 안에 실제로 들어가서 산다 (shopping.mjs). shopsInPerson 이면 여기서 몰래 사지 않는다 (메인스토리 꾸미기 단계만 예외)
+    const nextItem = !(this.shopsInPerson && !story) && house.length < furnitureLimit(this.card) ? nextFurniture(state.catalog, house, this.card, spendable) : null; // 15단계: 취향 순서대로
     if (nextItem) {
       const item = nextItem;
-      const positions = [[-2, -2], [0, -2], [2, -2], [-2, 1], [0, 1], [2, 1], [-3, 3], [-1, 3], [1, 3], [3, 3], [-3, -4], [-1, -4], [1, -4], [3, -4], [0, 4]];
+      const positions = FURNITURE_SPOTS;
       out.push({ id: 'decorate_home', about: `${item.name ?? item.id} 가구 놓기`, run: async () => {
         const bought = await this.write('/api/v1/me/customization/purchases', { itemId: item.id, count: 1 });
         if (!bought?.ok) return bought;

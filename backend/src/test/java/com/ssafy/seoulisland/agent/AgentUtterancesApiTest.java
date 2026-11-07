@@ -109,6 +109,49 @@ class AgentUtterancesApiTest {
     }
 
     @Test
+    @DisplayName("대화 기억: 상대는 플레이어 ID 로 잇고(닉네임이 바뀌어도), 질문 원문은 저장하지 않으며, 수락한 약속을 기억하고 사회 계획에 잇는다")
+    void 대화_기억_약속() {
+        String a = agent("약속기억");
+        UUID id = player(a);
+        String humanSession = api().newSession();
+        UUID human = player(humanSession);
+        Map<String, Object> ask = select("k-1", "같이 낚시할래?", "아무이름");
+        ask.put("speakerId", human.toString());
+        Res invite = api().send("POST", "/api/v1/agent/dialogue/select", ask, a);
+        assertThat(invite.status()).isEqualTo(200);
+        assertThat(invite.body()).containsEntry("intent", "INVITE");
+        assertThat(invite.body().get("reply")).isNotNull();
+        Map<?, ?> memory = (Map<?, ?>) invite.body().get("memory");
+        Map<?, ?> promise = (Map<?, ?>) memory.get("promise");
+        assertThat(promise.get("activity")).isEqualTo("fishing");
+        assertThat(promise.get("status")).isEqualTo("accepted");
+        assertThat(jdbc.queryForObject("SELECT counterpart_player_id FROM agent_conversation_state WHERE agent_player_id=?", UUID.class, id))
+                .as("닉네임이 아니라 플레이어 ID").isEqualTo(human);
+
+        // 이어지는 질문에 답하지 못해도 원문은 남지 않는다
+        when(brain.available()).thenReturn(false);
+        Map<String, Object> q = select("k-2", "근데 너 어제 몇 마리 잡았는데 진짜로?", null);
+        q.put("speakerId", human.toString());
+        api().send("POST", "/api/v1/agent/dialogue/select", q, a);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_conversation_state WHERE agent_player_id=? AND unanswered_question IS NOT NULL",
+                Long.class, id)).as("공개 채팅 원문 저장 금지").isZero();
+
+        // 사회 계획 id 에 잇기
+        UUID plan = UUID.randomUUID();
+        Res link = api().send("POST", "/api/v1/agent/dialogue/promise", Map.of("speakerId", human.toString(), "planId", plan.toString(), "status", "accepted"), a);
+        assertThat(link.body()).containsEntry("linked", true);
+        assertThat(jdbc.queryForObject("SELECT promise_plan_id FROM agent_conversation_state WHERE agent_player_id=?", UUID.class, id)).isEqualTo(plan);
+        assertThat(api().send("POST", "/api/v1/agent/dialogue/promise", Map.of("speakerId", human.toString(), "status", "nope"), a).status()).isEqualTo(400);
+
+        // 방금 대화하던 사람이 이름만 부르면 고정 "응?" 대신 직전 문맥을 이어 간다
+        Map<String, Object> call = select("k-3", "약속기억", null);
+        call.put("speakerId", human.toString());
+        Res called = api().send("POST", "/api/v1/agent/dialogue/select", call, a);
+        assertThat(called.body()).containsEntry("intent", "FOLLOW_UP").containsEntry("needsAi", true);
+        assertThat(called.body().get("reply")).isNull();
+    }
+
+    @Test
     @DisplayName("같은 입력 100번(기록 없이 재현)에도 상위 한 문장으로 쏠리지 않는다")
     void 쏠림없음() {
         String a = agent("대사둘");

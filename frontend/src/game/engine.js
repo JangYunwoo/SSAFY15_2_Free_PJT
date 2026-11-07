@@ -88,8 +88,9 @@ import { rouletteApi } from '../api/rouletteApi.js';
 import { rouletteWheelApi } from '../api/rouletteWheelApi.js';
 import { createRouletteWheelSession } from './rouletteWheelSession.js';
 import { interactionProximity } from './interactionZone.js';
-import { fishingWaterAt, nearestSeaFishingShore, seaFishingSpot } from './seaFishingShore.js';
-import { boatFishingDeck, boatFishingSpot } from './boatFishing.js';
+import { fishingWaterAt, nearestSeaFishingShore, seaFishingSpot, PIER_NO_FISHING_MESSAGE } from './seaFishingShore.js';
+import { boatFishingBlockedText, boatFishingDeck, boatFishingSpot } from './boatFishing.js';
+import { FishShowcase } from './fishShowcase.js';
 import { WorldSeaFishing, fishingTurnInput } from './worldSeaFishing.js';
 import { pickGuestSeaFish } from './seaFishCatalog.js';
 import { fishingApi } from '../api/fishingApi.js';
@@ -548,15 +549,28 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     return session;
   }
   const seaFishing = new WorldSeaFishing(world.scene, floaters, async (fish, hook) => {
+    const owner = save.playerId, castToken = seaFishing.castToken;
     const caught = save.member ? await fishingApi.claim(fish.castId, hook) : fish; // hook: "!" 연타 결과 (서버가 다시 검증)
     const dex = (S.dex ||= {});
     dex[caught.name] = Math.max(dex[caught.name] || 0, caught.lengthCm);
     save.persist();
+    // 실제로 양손에 물고기를 든 시점에만 다른 주민에게 전송한다.
+    seaFishing.showcaseClaim = save.member && caught.id && save.playerId === owner && seaFishing.castToken === castToken
+      ? { id: caught.id, owner, castToken } : null;
     return caught;
   }, (spot) => {
     if (save.member && !save.authenticated) throw new Error('다시 로그인하면 생선을 보관할 수 있어요');
     return save.member ? fishingApi.cast(spot ? { x: spot.x, z: spot.z, water: spot.water || 'sea' } : null) : pickGuestSeaFish();
   }, world.map, () => world.piers);
+  seaFishing.onShowcase = caught => {
+    const claim = seaFishing.showcaseClaim;
+    seaFishing.showcaseClaim = null;
+    if (claim?.id === caught.id && save.playerId === claim.owner && seaFishing.castToken === claim.castToken) {
+      void fishingApi.showcase(caught.id).catch(() => {});
+    }
+  };
+  const fishShowcase = new FishShowcase(world.scene);
+  let fishShowRequest = 0;
   let seaFishingView = null;
   let sentFishingPhase = 'off', sentFishingAt = 0;
   let roulettePoll = null, rouletteToken = 0, rouletteRequest = 0, roulettePollBusy = false, rouletteUnrevealedSpin = null;
@@ -732,6 +746,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       denied: () => { sharedVehicle = null; }, // 서버가 내 차로 인정하지 않음 → 다른 주민에겐 기본 차로 보임
       chat: (id, text) => { others.chat(id, text); if (id !== net.me) sfx.talk(); },
       emote: (id, e) => others.emote(id, e),
+      fishShowcase: message => others.fishShowcase(message),
       fishing: (id, phase, fish) => others.fishing(id, phase, fish),
       // 서버가 정시 추첨을 마치면 섬 모두에게 알림 → 은행 창이 열려 있으면 새로 불러옴
       // LLM NPC: 대사(say)는 섬 모두에게 → 근처 주민에게 말풍선 (말을 건 본인은 대화창으로 봄)
@@ -1624,7 +1639,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       const resultOpen = !!ui.get().result;
       if (e.code === 'Enter' && resultOpen) exitMini();
       else if (e.code === 'Escape' && !resultOpen && !e.repeat) { if (!mini.handleEscape?.()) quitMini(); }
-      else if (!e.repeat && !resultOpen && mini.state !== 'choose') mini.keyDown(e.code);
+      else if (!e.repeat && !resultOpen && mini.state !== 'choose') mini.keyDown(e.code, e);
     }
   }
   const onKeyUp = (e) => { keys.delete(e.code); if (ui.get().authExpired) return; if (mode === 'world' && seaFishing.active && e.code === 'Space') seaFishing.release(); if (mode === 'mini') mini.keyUp(e.code); if (e.code === 'KeyE') coop.release(true); };
@@ -1634,6 +1649,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (ui.get().authExpired) return;
     if (e.target !== canvas) return;
     if (mode === 'world') {
+      if (seaFishing.showcase) return; // 획득 장면 중에는 휠로 카메라를 바꿀 수 없다.
       if (homePlacing?.preparing) return;
       const on = fpOn(); // 탈것에선 1인칭을 켜 둔 채라도 휠은 3인칭 확대·축소
       const v = wheelView({ fp: on, dist: cam.dist, push: cam.push }, e.deltaY, { min: 7 * PERSON, max: 28, step: 0.01 * PERSON });
@@ -3515,6 +3531,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       others.me.away = devDoze;
     }
     player.position.y += avatar.emotePose(dt, t, em) * player.scale.x; // 감정 표현 (폴짝 뛰는 만큼 · 다음 프레임에 땅 높이로 돌아옴)
+    fishShowcase.update(avatar, dt, t, player.visible, moving || airborne || inCar || !!seated || seaFishing.active || taxi.riding);
     const homeFocus = homePlacing?.focus;
     world.update(dt, t, player.position, camera, homeFocus || player.position);
     pollDuckDock();
@@ -3643,8 +3660,15 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     ui.set({ dusk: h >= 17.5 || h < 5.5 });
   }
   {
-    const d = new Date();
-    ui.merge('hud', { date: `${d.getMonth() + 1}월 ${d.getDate()}일 · ${'일월화수목금토'[d.getDay()]}요일 · 동글서울` });
+    // 날짜 카드 · 폰 날짜 (언어를 바꾸면 그 언어로 다시 씀)
+    const refreshDate = () => {
+      const d = new Date();
+      const weekday = i18n.t(['hudWeekdaySun', 'hudWeekdayMon', 'hudWeekdayTue', 'hudWeekdayWed', 'hudWeekdayThu', 'hudWeekdayFri', 'hudWeekdaySat'][d.getDay()]);
+      const when = { month: d.getMonth() + 1, day: d.getDate(), weekday };
+      ui.merge('hud', { date: i18n.t('hudDateFull', when), dateShort: i18n.t('hudDate', when) });
+    };
+    refreshDate();
+    i18n.subscribe(refreshDate);
   }
 
   // ---------- 미니맵 (동그란 작은 지도 / M: 큰 지도) ----------
@@ -4851,6 +4875,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       sentFishingPhase = fishingPhase;
       sentFishingAt = fishNow;
     }
+    if (mode !== 'world') fishShowcase.clear();
     net.pump(); // 내 자세 보내기: 이번 프레임에 움직인 자리로, 0.1초마다 (보낸 시각 ts 는 그 순간)
     pumpNpcPoses(); // 내가 같이 다니는 동행 주민 자세 (S6)
   }
@@ -5585,6 +5610,18 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (mode !== 'world') { toast(`밖으로 나가면 지도에서 ${label} 자리를 볼 수 있어요`); return; }
       if (!ui.get().mapBig) toggleMap();
       mapFocus = { x, z, label }; mmv.big = Math.max(mmv.big, 2.5 * WORLD_SCALE); mmv.cx = x; mmv.cz = z; // 그 자리를 가운데에 크게
+    },
+    async showFish(id) {
+      const canShow = () => mode === 'world' && save.authenticated && !seaFishing.active && !car.driving && !taxi.riding && !ride.riding && !firstTut && !homePlacing;
+      if (!canShow()) { toast('섬에서 서 있는 상태로 물고기를 자랑해 주세요.'); return false; }
+      const request = ++fishShowRequest, owner = save.playerId;
+      try {
+        const fish = await fishingApi.showcase(id);
+        if (request !== fishShowRequest || save.playerId !== owner || !canShow()) return false;
+        stopNavigation(); keys.clear(); ui.set({ bag: null }); focusGame(canvas);
+        fishShowcase.show(fish); toast(fish.name + ' ' + fish.lengthCm + 'cm! 주변에 자랑하고 있어요.');
+        return true;
+      } catch (e) { if (request === fishShowRequest) toast(e.message || '물고기를 꺼내지 못했어요.'); return false; }
     },
     closeBag() { ui.set({ bag: null }); focusGame(canvas); },
     openSurvival() {
@@ -6443,6 +6480,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       stopFloorRoulette();
       bgm.play(null, null); // 배경음악 플레이어는 페이지에 남김 (다음 엔진이 이어서 씀) · 이 엔진의 곡만 내림
       workshop?.dispose();constructionSolo?.invalidate();
+      fishShowRequest++; fishShowcase.clear();
       seaFishing.dispose();
       marker.geometry.dispose(); marker.material.dispose();
       if (ui.get().casino?.kind === 'roulette') stopRoulette();

@@ -5,7 +5,7 @@ import { questApi, newKey } from '../api/questApi.js';
 import { questState, remaining } from '../game/storyQuest.js';
 import { QUEST_LOG_TABS } from '../game/questLogTabs.js';
 import { localizedErrorMessage, useI18n } from '../i18n.js';
-import { englishContent, localizeQuest } from '../i18n/content.js';
+import { englishContent, localizeQuest, localizeNpcName } from '../i18n/content.js';
 
 // 📖 퀘스트 수첩: 수락·진행·완료 장소 확인과 지도·길 안내·자동이동
 //  HUD 📖 퀘스트 버튼·진행 표시를 누르거나 Q 키로 열고 Esc·Q 로 닫음 · ui.questLog = { tab }
@@ -180,7 +180,7 @@ function Giver({ code, engine, stage }) {
   const { language, t } = useI18n();
   const g = engine.questGiver(code);
   if (!g) return null;
-  const giver = englishContent(g.giver, { language, code: g.code || g.giver, fallback: 'Quest giver' });
+  const giver = localizeNpcName(g.giver, language) === g.giver && language === 'en' ? englishContent(g.giver, { language, code: g.code || g.giver, fallback: 'Quest giver' }) : localizeNpcName(g.giver, language);
   const place = englishContent(g.place, { language, code: g.place, fallback: 'Quest location' });
   return (
     <p className="quest-giver">
@@ -191,10 +191,11 @@ function Giver({ code, engine, stage }) {
 }
 
 function LocationActions({ x, z, label, engine }) {
+  const { t } = useI18n();
   return <span className="quest-location-actions">
-    <button type="button" className="link-btn" onClick={() => { sfx.click(); engine.showOnMap(x, z, label); }}>지도</button>
-    <button type="button" className="link-btn" onClick={() => engine.guideQuestLocation(x, z, label)}>길 안내</button>
-    <button type="button" className="link-btn" onClick={() => engine.guideQuestLocation(x, z, label, true)}>자동이동</button>
+    <button type="button" className="link-btn" onClick={() => { sfx.click(); engine.showOnMap(x, z, label); }}>{t('questLogMap')}</button>
+    <button type="button" className="link-btn" onClick={() => engine.guideQuestLocation(x, z, label)}>{t('questLogGuide')}</button>
+    <button type="button" className="link-btn" onClick={() => engine.guideQuestLocation(x, z, label, true)}>{t('questLogAutoMove')}</button>
   </span>;
 }
 

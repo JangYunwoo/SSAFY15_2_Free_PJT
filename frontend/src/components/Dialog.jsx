@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MODE_DOT } from '../game/npcButtons.js';
 import { PLAY_CHOICES, choiceKey } from '../game/npcResidents.js';
 import { useI18n } from '../i18n.js';
-import { englishContent } from '../i18n/content.js';
+import { englishContent, localizeNpcName } from '../i18n/content.js';
 
 // 원래 동글서울 말풍선 + 이름표, 미니게임 주인은 마지막에 김싸피 대답 목록과 같은 판으로 [나도 해볼래! · 다음에 할래] (퀘스트 · 가게는 choices 로 문구를 바꿈)
 // LLM NPC(talk)는 마지막 줄에서 입력칸이 열려 아무 말이나 걸 수 있음 (Enter 보내기 · Esc 닫기)
@@ -20,7 +20,7 @@ export default function Dialog({ engine, dialog }) {
   const answers = dialog.onboarding && !dialog.onboarding.speech && dialog.onboarding.buttons?.length ? dialog.onboarding.buttons : null;
   return (
     <div id="dialog">
-      <span id="dialogName" style={{ background: dialog.tag }}>{dialog.name}
+      <span id="dialogName" style={{ background: dialog.tag }}>{localizeNpcName(dialog.name, language)}
         {dialog.sub && <small className="npc-orig"> ({dialog.sub})</small>}
         {dialog.npcMode && MODE_DOT[dialog.npcMode] && (
           <i className={`mode-dot ${dialog.npcMode}`} title={t(`dialogMode${dialog.npcMode === 'talk' ? 'Talk' : 'Rest'}Title`)}>{t(`dialogMode${dialog.npcMode === 'talk' ? 'Talk' : 'Rest'}`)}</i>

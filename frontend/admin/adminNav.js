@@ -15,6 +15,16 @@ export const MENU = [
     ['campaigns', '보상 캠페인'],
     ['notices', '공지 · 점검'],
   ] },
+  // 2026-11-07 터미널 2 §2: 에이전트 운영을 따로 묶는다 (생성 · 목록 · 출퇴근 · 경고 · 대화 품질 · 고급 후보)
+  { id: 'agents', label: '에이전트 운영', tabs: [
+    ['agents', '전체 현황'],
+    ['agent-list', '에이전트 목록'],
+    ['agent-new', '새 에이전트 만들기'],
+    ['agent-workforce', '출퇴근 · 인원'],
+    ['agent-alerts', '경고 · 실패'],
+    ['agent-dialogue', '대화 품질'],
+    ['agent-utterances', '고급 후보 관리'],
+  ] },
   { id: 'content', label: '콘텐츠 · 운영', tabs: [
     ['content', '콘텐츠 관리'],
     ['generation', 'AI 생성'],
@@ -22,7 +32,6 @@ export const MENU = [
     ['seasons', '레이스 시즌'],
     ['battle', '배틀 경기'],
     ['npc', '주민 (NPC)'],
-    ['agents', '에이전트'],
     ['ops', '운영 상태'],
     ['switches', '기능 스위치'],
   ] },
@@ -37,6 +46,19 @@ export const MENU = [
     ['audit', '감사 로그'],
   ] },
 ];
+
+/** 번역 키 (AdminApp 가 t 로 읽는다 · MENU 의 한국어 라벨은 기본 언어 원문) */
+export const NAV_KEYS = Object.freeze({ today: 'adminNavToday', users: 'adminNavUsers', agents: 'adminNavAgents', content: 'adminNavContent', analytics: 'adminNavAnalytics', dev: 'adminNavDev' });
+export const TAB_KEYS = Object.freeze({
+  dashboard: 'adminTabDashboard', qa: 'adminTabQa', checklist: 'adminTabChecklist', reports: 'adminTabReports', players: 'adminTabPlayers', 'chat-history': 'adminTabChatHistory',
+  campaigns: 'adminTabCampaigns', notices: 'adminTabNotices', content: 'adminTabContent', generation: 'adminTabGeneration', fishing: 'adminTabFishing', seasons: 'adminTabSeasons',
+  battle: 'adminTabBattle', npc: 'adminTabNpc', ops: 'adminTabOps', switches: 'adminTabSwitches', retention: 'adminTabRetention', heatmap: 'adminTabHeatmap', story: 'adminTabStory', agents: 'adminTabAgents',
+  'agent-list': 'adminTabAgentList', 'agent-new': 'adminTabAgentNew', 'agent-workforce': 'adminTabAgentWorkforce', 'agent-alerts': 'adminTabAgentAlerts',
+  'agent-dialogue': 'adminTabAgentDialogue', 'agent-utterances': 'adminTabAgentUtterances',
+  economy: 'adminTabEconomy', queries: 'adminTabQueries', audit: 'adminTabAudit',
+});
+/** 탭 이름을 현재 언어로 (t 가 키를 모르면 한국어 라벨) */
+export function tabLabelIn(id, t) { const key = TAB_KEYS[id]; const text = key ? t(key) : key; return text && text !== key ? text : tabLabel(id); }
 
 export const TABS = MENU.flatMap((g) => g.tabs);
 export const DEFAULT_TAB = 'dashboard';

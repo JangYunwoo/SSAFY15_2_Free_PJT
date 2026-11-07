@@ -48,7 +48,11 @@ check $'tests\ncom.ssafy.seoulisland.*Migration*Test\nmigration' backend/src/mai
 # 8. test helper: tests that reference it
 check $'tests\ncom.ssafy.seoulisland.kart.KartRaceApiTest\ncom.ssafy.seoulisland.kart.KartRacePostgresTest\ncom.ssafy.seoulisland.racing.RaceBoardApiTest\ncom.ssafy.seoulisland.racing.events.RaceEventApiTest' backend/src/test/java/com/ssafy/seoulisland/support/KartTickets.java
 # 9. shared catalogs (classes already inside a selected package are folded into it)
-check $'tests\ncom.ssafy.seoulisland.mvp.*\ncom.ssafy.seoulisland.notice.*\ncom.ssafy.seoulisland.npc.*' shared/customization.json
+# story 는 트리에 따라 다르다: develop 의 ContentPassportService 는 customization.json 을 읽지만 master 는 그 코드를 지웠다 (!1761).
+# MR 파이프라인은 develop 의 이 자가검사 사본을 대상 브랜치 트리에서 돌리므로, 기대값을 트리에서 읽는다.
+story_expect=""
+if grep -rqlF --include='*.java' 'customization.json' "$app/story" 2>/dev/null; then story_expect=$'\ncom.ssafy.seoulisland.story.*'; fi
+check $'tests\ncom.ssafy.seoulisland.mvp.*\ncom.ssafy.seoulisland.notice.*\ncom.ssafy.seoulisland.npc.*'"$story_expect" shared/customization.json
 check $'tests\ncom.ssafy.seoulisland.racing.*' shared/racing-tracks/example.json
 check none shared/frontend-only.json
 # 10. the selector itself: this self-test covers it

@@ -19,7 +19,6 @@
 //    AGENT_ONLY      이 loginId 들만 (쉼표로 구분, 선택)
 //    AGENT_SPEEDUP   시험용: 자리 비움 · 친구 수락 시간을 이 배수만큼 빨리 (운영에서는 쓰지 않음)
 // ============================================================
-import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,6 +39,8 @@ import { Goals } from './goals.mjs';
 import { Routine } from './routine.mjs';
 import { dutyFrom, homeWaitMs, leaveReason } from './duty.mjs';
 import { ActionTracker, StallDetector, dedupeControl, heartbeatOf } from './telemetry.mjs';
+import { LeaseClient } from './core/lease.mjs';
+import { IdempotencyKeys, idempotentApi } from './core/idempotency.mjs';
 import { Checkpoint, EventLog, LIFE_EVENT_TYPES, WorldModel } from './world.mjs';
 import { PRIORITY, ResourceLocks } from './scheduler.mjs';
 import { requiredActivityTask } from './required-activities.mjs';
@@ -50,6 +51,10 @@ import { Budget, NewsBoard, Relations, clubsOf } from './society.mjs';
 import { Learner } from './learning.mjs';
 import { supervise } from './supervisor.mjs';
 import { Casino } from './casino.mjs';
+import { ShopOccupancy, Shopping } from './shopping.mjs';
+import { PLACES, releaseAllSpots } from './places.mjs';
+import { CarMarket } from './carmarket.mjs';
+import { Home } from './home.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -64,6 +69,9 @@ const HTTP_TIMEOUT_MS = 30_000;
 // 10단계 대규모 실행: 실행기 하나가 맡을 최대 인원 · 한 에이전트가 계속 죽으면 그 에이전트만 쉬게
 const MAX_AGENTS = Math.max(1, Number(process.env.AGENT_MAX) || 150); // 운영 안전 상한. 필요하면 AGENT_MAX 로 더 낮출 수 있다.
 const HEARTBEAT_MS = 60_000; // 평가기 상태 보고 (서버는 20초 안의 재전송을 버린다)
+const SHOP_OCCUPANCY = new ShopOccupancy();
+const HOME_SPOTS_FILE = join(HERE, 'data', 'homespots.json'); // 2026-11-07 집 지을 자리 (tools/bake-homespots.mjs)
+const HOME_SPOTS = existsSync(HOME_SPOTS_FILE) ? JSON.parse(readFileSync(HOME_SPOTS_FILE, 'utf8')).spots ?? [] : []; // 2026-11-07 같은 실행기 에이전트끼리 가게 수용 인원을 나눠 쓴다
 
 /** 이벤트 payload 는 숫자 · 짧은 글자만 (원문 · 긴 글은 넣지 않는다) */
 function compactInfo(info) {
@@ -120,9 +128,16 @@ class Agent {
     this.agentFriendRequests = new Set();
     this.dmSeen = new Map();
     this.operators = new Set(config.operators ?? []);
-    const api = (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': randomUUID() } : {});
+    // 돈 · 보상 요청의 멱등 키: 같은 일은 같은 키(opts.key), 결과를 모르고 끝난 같은 요청은 그 키를 다시 쓴다 (core/idempotency.mjs)
+    this.idemKeys = new IdempotencyKeys();
+    const api = idempotentApi((method, path, body, headers) => this.http(method, path, body, headers), this.idemKeys);
+    // lease: 한 에이전트는 한 실행기만 움직인다. token 을 행동 기록 · 체크포인트에 실어 오래된 실행기를 막는다
+    this.lease = new LeaseClient({ api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m) });
+    this.leaseLost = false;
     // 평가기: 행동 수명 보고 (멱등 키) · 멈춤 감지
-    this.tracker = new ActionTracker({ api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m) });
+    this.tracker = new ActionTracker({ api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m),
+      fencingToken: () => this.lease.fencingToken(),
+      onAdvice: (a) => { if (a.attention) log(this.who, `주의: ${a.activity} 같은 원인(${a.failureClass}) ${a.streak}번 실패`); } });
     this.stall = new StallDetector();
     this.locks = new ResourceLocks(); // 생활 루프와 큰 결정 루프가 같은 지갑을 동시에 쓰지 않게
     this.lastControlAt = null;
@@ -130,7 +145,7 @@ class Agent {
     const plainApi = (method, path, body) => this.http(method, path, body);
     this.events = new EventLog({ api: plainApi, log: (m) => log(this.who, m) });
     this.world = new WorldModel({ api: plainApi, log: (m) => log(this.who, m) });
-    this.checkpoint = new Checkpoint({ api: plainApi, log: (m) => log(this.who, m) });
+    this.checkpoint = new Checkpoint({ api: plainApi, log: (m) => log(this.who, m), fencingToken: () => this.lease.fencingToken() });
     this.memory = new MemoryClient({ api: plainApi, log: (m) => log(this.who, m) }); // 5단계: 사건 · 관계 · 대화 기억
     this.beats = 0;
     // 사회 · 경제 (8단계): 경제 한도 · 관계 기록 · 같은 실행기 에이전트끼리 소식
@@ -139,10 +154,10 @@ class Agent {
     this.plans = new SocialPlans({ api: plainApi, log: (m) => log(this.who, m) });
     this.news = news;
     this.learner = new Learner({ api: plainApi, log: (m) => log(this.who, m) }); // 9단계: 제한된 경험 학습
-    this.farm = new Farm({ card, api, wander: this.wander, log: (m) => log(this.who, m) });
+    this.farm = new Farm({ card, api, wander: this.wander, log: (m) => log(this.who, m), occupancy: SHOP_OCCUPANCY }); // 농장 빌딩 층 수용 인원도 같은 장부
     this.minigame = new Minigame({ card, api, wander: this.wander, log: (m) => log(this.who, m) });
     this.life = new Life({ wander: this.wander, card, log: (m) => log(this.who, m), api, farm: this.farm, minigame: this.minigame,
-      tracker: this.tracker, locks: this.locks, available: () => this.online && !this.routine.atHome() });
+      tracker: this.tracker, locks: this.locks, available: () => this.online && !this.leaseLost && !this.routine.atHome() });
     this.life.allows = (activity) => this.budget.allows(activity);
     this.life.plans = this.plans;
     // 15단계: 사람 집단 패턴(보조 신호) · 내 차(산 차를 실제로 탄다)
@@ -153,7 +168,21 @@ class Agent {
     this.life.occupants = () => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === 'world').map((o) => ({ x: o.x, z: o.z }));
     this.life.learner = this.learner;
     // 11단계: 카지노 참여 성향 · 다른 유저 화면에 보였다는 기록
-    this.life.casino = new Casino({ card, api, log: (m) => log(this.who, m), coins: () => this.farm.coins, budget: this.budget });
+    // 2026-11-07 생활 동선 4: 강원아일랜드 카지노까지 실제로 가고, 적극적 성향은 돈이 떨어지면 낚시 · 카트 판매로 모아서 돌아간다
+    //  최소 생활 자금 · 일일 손실 한도 · 재방문 대기 · 순환 낚시 횟수는 config.json "casino"
+    this.life.casino = new Casino({ card, api, log: (m) => log(this.who, m), coins: () => this.farm.coins, budget: this.budget,
+      setCoins: (n) => { this.farm.coins = n; }, settings: config.casino, places: PLACES, useSpots: true });
+    // 2026-11-07 생활 동선 1: 가구는 가구점 안에 들어가서 산다 (큰 결정 루프는 가구를 몰래 사지 않음)
+    this.life.shopping = new Shopping({ card, api, wander: this.wander, occupancy: SHOP_OCCUPANCY, log: (m) => log(this.who, m), budget: this.budget,
+      spendable: (coin) => this.planner ? this.planner.spendable(coin) : coin,
+      peopleIn: (place) => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === place && !this.agentNames.has(o.name)).length,
+      places: PLACES, useSpots: true });
+    this.minigame.places = PLACES; // 터미널 3: 게임장 인구밀도 (사람 몫 · 빈 게임장 우선)
+    // 실내 입장 직후 장소를 바로 섬 서버에 보내고(다음 틱을 기다리지 않음) 상태 보고도 바로 남긴다
+    this.life.onPlaceSync = () => this.syncPlace();
+    // 터미널 3: 사람이 만든 차를 거래소에서 사서 내 차로 탄다 (서버 AgentMarketGuard 정책 안에서)
+    this.carMarket = new CarMarket({ card, api, log: (m) => log(this.who, m), coins: () => this.farm.coins, budget: this.budget,
+      agentNames: this.agentNames, tracker: this.tracker, onEvent: (type, payload) => this.events.emit(type, { payload, place: this.wander.place }) });
     const shown = (how, key) => this.events.emit('visibility.shown', { payload: { how }, place: this.wander.place, correlationId: key ?? this.life.action?.key ?? null });
     this.life.onShown = shown;
     this.minigame.onShown = (how) => shown(how);
@@ -164,7 +193,7 @@ class Agent {
       relationOf: (name) => this.relations.stageOf(name),
       record: (type, payload, participants) => this.events.emit(type, { payload, participants, place: this.wander?.place ?? null }),
       send: (msg) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)); } });
-    this.chat = new Chat({ card, agentNames, dialogues, api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m),
+    this.chat = new Chat({ card, agentNames, dialogues, plans: this.plans, api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m),
       limits: config.chat ?? {},
       // 관리자 설명 화면에는 원문 대신 침묵한 이유만 (LLM_UNAVAILABLE · TAKEN · BLOCKED …)
       report: (reason) => this.events.emit('chat.silent', { payload: { reason: String(reason).slice(0, 40) }, place: this.wander?.place ?? null }),
@@ -218,18 +247,23 @@ class Agent {
     });
     // 목표 관리자 (6단계): 꿈 → 장기 · 중기 · 단기 목표, 서버가 원장으로 완료 판정
     this.planner = new Planner({ card, api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m) });
-    this.goals = new Goals({ card, planner: this.planner, budget: this.budget, context: () => ({ act: this.world.facts?.story?.act ?? null, dailyIncome: this.learner.dailyIncomeEstimate() }), api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
+    this.goals = new Goals({ card, planner: this.planner, budget: this.budget, context: () => ({ act: this.world.facts?.story?.act ?? null, dailyIncome: this.learner.dailyIncomeEstimate() }), api,
       log: (m) => log(this.who, m), stopped: () => this.stopped, tracker: this.tracker, locks: this.locks });
+    this.goals.shopsInPerson = true;
+    // 2026-11-07 생활 동선 2: 집은 섬에 직접 세우고(배치형 단독주택) 그 집에 들어가 생활한다
+    this.life.home = new Home({ card, api, wander: this.wander, spots: HOME_SPOTS, log: (m) => log(this.who, m), budget: this.budget, coins: () => this.farm.coins });
+    this.goals.homesInPerson = true;
     this.goalsStarted = false;
     this.questing = new Questing({ card, life: this.life,
-      api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
+      api,
       log: (m) => log(this.who, m), stopped: () => this.stopped, tracker: this.tracker });
     this.questingStarted = false;
     // 메인스토리 실행기 (7단계): 서버가 원장 증거로 판정한 다음 목표를 스케줄러 줄에 넣고 실제 행동으로 진행
     this.story = new StoryOrchestrator({ card, life: this.life, goals: this.goals, questing: this.questing,
-      api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
+      api,
       log: (m) => log(this.who, m), stopped: () => this.stopped });
     this.life.storyRunner = (task) => this.story.perform(task);
+    this.life.worldVersion = () => this.world.version; // 행동 기록 공통 계약: 판단에 쓴 세계 상태 버전
     this.storyStarted = false;
     this.life.onEvent = (kind, info) => {
       this.social.event(kind, info); this.chat.event(kind, info);
@@ -292,6 +326,9 @@ class Agent {
     }
     const c = await this.http('GET', '/api/v1/auth/csrf');
     if (c.json?.headerName && c.json?.token) this.csrf = c.json;
+    // 재시작 · 다시 로그인: 지난 실행에서 못 돌려준 자리 예약을 모두 반납 (자리가 lease 만료까지 묶이지 않게)
+    const released = await releaseAllSpots((method, path, body) => this.http(method, path, body));
+    if (released) log(this.who, `지난 자리 예약 ${released}개 반납`);
     // 섬은 회원 꾸미기 값(player_customization)을 쓴다 (Island.authoritativeLook).
     // 유저가 처음 캐릭터를 만들 때와 같은 API. 이미 만들었으면 서버가 그대로 둔다
     const l = lookOf(this.card);
@@ -356,6 +393,7 @@ class Agent {
           this.chat.tick({ busy: this.life.busy, away: this.away, place: w.place });
           this.meetups?.tick(this.who).catch((error) => log(this.who, `같이놀기 오류: ${error.message}`));
           this.rides?.tick(this.who);
+          if (w.place !== this.beatPlace) { this.beatPlace = w.place; this.placeBeat(); } // 장소가 바뀌면 상태 보고를 바로
           const msg = JSON.stringify({ t: 'move', ...pose, pl: w.place });
           // 브라우저 net.js 와 같음: 바뀌면 바로, 그대로면 2초마다 한 번
           if (msg === last && now - lastAt < KEEPALIVE_MS) return;
@@ -559,6 +597,28 @@ class Agent {
     if (id && id !== this.ownVehicleId && this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'vehicle', id }));
     this.ownVehicleId = id;
     if (this.goals.outfits === null) await this.goals.loadOutfits().catch(() => null);
+    // 제작 차 거래: 탈 차가 없으면 가끔 거래소를 보고 산다. 사면 바로 내 차로 바꿔 탄다
+    const bought = await this.carMarket.tick({ hasVehicle: !!this.ownVehicleId }).catch(() => null);
+    if (bought?.ok && bought.vehicleAssetId) {
+      this.ownVehicleId = bought.vehicleAssetId;
+      if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'vehicle', id: bought.vehicleAssetId }));
+    }
+  }
+
+  /** 실내 입장 직후: 지금 자세 · 장소를 바로 보내고 서버가 받을 시간(약 3틱)을 기다린다 */
+  async syncPlace() {
+    const w = this.wander;
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'move', ...w.step(0), pl: w.place }));
+    if (w.place !== this.beatPlace) { this.beatPlace = w.place; this.placeBeat(); }
+    await sleep(Math.max(300, 3 * TICK_MS));
+  }
+
+  /** 장소가 바뀐 상태 보고 (서버는 장소가 바뀐 보고는 20초 안이어도 남긴다) */
+  placeBeat() {
+    if (!this.csrf || !this.online) return;
+    const body = heartbeatOf({ tracker: this.tracker, life: this.life, wander: this.wander, away: this.away, online: this.online,
+      forced: this.tracker.current?.source === 'admin', coins: this.farm.coins, waiting: this.life.waiting });
+    this.http('POST', '/api/v1/agent/heartbeat', body).catch(() => null);
   }
 
   /** 산 차를 실제로 탔다 (하루 한 번 서버에 기록 — 관리자 "산 차를 안 씀" 경고의 근거) */
@@ -575,6 +635,12 @@ class Agent {
     while (!this.stopped) {
       try {
         if (this.csrf && this.online) {
+          // lease 갱신: 다른 실행기에 넘어갔으면(인계) 이 실행기는 섬에서 나가 움직이지 않는다
+          if (!(await this.lease.renew()) && !this.leaseLost) {
+            this.leaseLost = true;
+            log(this.who, 'lease 없음: 다른 실행기가 움직이는 중 — 섬에서 나감');
+            if (this.ws?.readyState === WebSocket.OPEN) { this.ws.send(JSON.stringify({ t: 'bye' })); this.ws.close(); }
+          }
           const body = heartbeatOf({ tracker: this.tracker, life: this.life, wander: this.wander, away: this.away,
             online: this.online, forced: this.tracker.current?.source === 'admin', coins: this.farm.coins, waiting: this.life.waiting });
           if (this.stall.observe({ state: body.state, progress: body.progress, x: body.x ?? 0, z: body.z ?? 0, waiting: body.waiting })) {
@@ -590,12 +656,13 @@ class Agent {
           await this.relations.refresh();
           await this.population.refresh();
           await this.lifestyle();
+          await PLACES.refresh((method, path, body) => this.http(method, path, body)); // 장소 인구밀도 (프로세스 공용 · 30초 캐시)
           await this.goals.dress(this.tracker.current?.activity ?? 'idle', this.wander.place).catch(() => null); // 활동에 맞는 코디로
           await this.learner.flush();
           await this.learner.refresh();
           await this.budget.refresh();
           this.beats++;
-          if (this.beats % 2 === 0) await this.checkpoint.save(this.life.snapshot());
+          if (this.beats % 2 === 0) await this.checkpoint.save({ ...this.life.snapshot(), idem: this.idemKeys.export() });
           if (this.beats % 5 === 1) {
             const fixed = await this.world.refresh({ life: this.life, farm: this.farm });
             if (fixed.length) log(this.who, `원장으로 기억 고침: ${fixed.join(' · ')}`);
@@ -625,6 +692,7 @@ class Agent {
   async restore() {
     try {
       const saved = await this.checkpoint.load();
+      this.idemKeys.import(saved?.idem); // 결과를 모르고 끝난 돈 · 보상 요청은 재시작 뒤에도 같은 키로
       const what = this.life.restore(saved);
       if (what) log(this.who, `재시작 복원: ${what}`);
     } catch (err) { log(this.who, `복원 실패 (처음부터): ${err.message}`); }
@@ -659,6 +727,13 @@ class Agent {
           await sleep(15_000); continue;
         }
         if (!(await this.loggedIn())) await this.login();
+        // 한 에이전트는 한 실행기만: lease 를 못 얻으면(다른 실행기가 움직이는 중) 만료 · 인계될 때까지 기다린다
+        if (!(await this.lease.acquire())) {
+          if (!this.leaseLost) log(this.who, 'lease 대기: 다른 실행기가 움직이는 중');
+          this.leaseLost = true;
+          await sleep(30_000); continue;
+        }
+        if (this.leaseLost) { this.leaseLost = false; log(this.who, 'lease 다시 얻음 — 하던 생활 이어서'); } // 새 실행기는 섬에 들어갈 때 체크포인트로 복원
         const started = Date.now();
         const hint = await this.stay();
         if (this.stopped) break;
@@ -682,6 +757,7 @@ class Agent {
 
   stop() {
     this.stopped = true;
+    this.lease.release().catch(() => {});
     this.life.stop();
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'bye' }));
     this.ws?.close();

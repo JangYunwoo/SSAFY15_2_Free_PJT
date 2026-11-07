@@ -200,4 +200,17 @@ class FishingMarketServiceTest {
         assertThatThrownBy(() -> fishing.claim(quick, tooSoon, "soon-" + tooSoon))
                 .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_CAST_INVALID");
     }
+
+    @Test
+    void showcase_uses_owned_species_and_length_without_consuming_the_fish() {
+        PlayerPrincipal me = player(); UUID id = owned(me, 42);
+        var shown = fishing.showcase(me, id);
+        assertThat(shown).containsEntry("id", id).containsEntry("speciesCode", "MINNOW").containsEntry("lengthCm", 42);
+        org.mockito.Mockito.verify(island).showFish(me.playerId(), shown);
+        assertThat(db.queryForObject("SELECT status FROM sea_fish_catches WHERE id=?", String.class, id)).isEqualTo("OWNED");
+        assertThatThrownBy(() -> fishing.showcase(player(), id)).isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_NOT_OWNED");
+        db.update("UPDATE sea_fish_catches SET status='SOLD',sold_at=now(),sold_price=1 WHERE id=?", id);
+        assertThatThrownBy(() -> fishing.showcase(me, id)).isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_NOT_OWNED");
+    }
+
 }

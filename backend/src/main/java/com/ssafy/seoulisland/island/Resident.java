@@ -170,6 +170,7 @@ final class Resident {
     /** 도배 막기용 최근 채팅 (정규화 해시 · 시각만, 원문 없음) */
     final ChatSpamGuard.State chatSpam = new ChatSpamGuard.State();
     long lastEmote;
+    long lastFishShow;
     /** 손님 브라우저가 처음 만든 무작위 키 (통계용 · IP 와 무관). 회원이면 null */
     java.util.UUID guestKey;
     /** 섬에서 나간 이유 (통계): CLOSE · TIMEOUT · KICK */

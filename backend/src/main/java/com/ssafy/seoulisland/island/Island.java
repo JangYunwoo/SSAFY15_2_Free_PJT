@@ -2704,6 +2704,20 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 .toList();
     }
 
+    /**
+     * 장소별 인원 · 자리 판단용 (에이전트 장소 분산): 연결된 회원의 {playerId, place, x, z} 복사본.
+     * 실내(shop:* · mini:* · space:*) 좌표는 그 방 좌표다. 섬 상태를 바꾸지 않는다.
+     */
+    public synchronized List<PlaceSample> placeSamples() {
+        return residents.values().stream()
+                .filter(r -> r.joined && r.member != null && !r.detached())
+                .map(r -> new PlaceSample(r.member.playerId(), r.place, r.x, r.z))
+                .toList();
+    }
+
+    public record PlaceSample(UUID playerId, String place, double x, double z) {
+    }
+
     /** 공개 번호(m…) → 회원 playerId. 지금 섬에 있는 회원만 (번호에서 거꾸로는 못 구함). 없으면 null */
     public synchronized UUID playerIdByPublicId(String publicId) {
         for (Resident r : residents.values()) {
@@ -2870,6 +2884,22 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     /** 서버가 직접 알리는 소식 (예: 로또 추첨 결과 { t:lotto, ... }). 섬에 들어와 있는 모두에게. */
     public synchronized void announce(Map<String, Object> msg) {
         broadcast(msg, null);
+    }
+
+    /** DB에서 확인한 보유 물고기만 주변 주민에게 잠깐 보여 준다. 클라이언트 외형 값은 받지 않는다. */
+    public synchronized void showFish(UUID playerId, Map<String, Object> fish) {
+        Resident owner = residents.values().stream().filter(r -> r.joined && r.member != null
+                && playerId.equals(r.member.playerId()) && Set.of("world", "boat").contains(r.place)).findFirst()
+                .orElseThrow(() -> new com.ssafy.seoulisland.mvp.ApiProblem(409, "FISH_SHOW_LOCATION", "섬에서 물고기를 자랑해 주세요."));
+        long now = System.currentTimeMillis();
+        if (now - owner.lastFishShow < 1500) throw new com.ssafy.seoulisland.mvp.ApiProblem(429, "FISH_SHOW_BUSY", "잠시 뒤 다시 자랑해 주세요.");
+        owner.lastFishShow = now;
+        TextMessage message = new TextMessage(mapper.writeValueAsString(Map.of(
+                "t", "fish-showcase", "id", owner.id, "fish", fish, "durationMs", 8000)));
+        for (Resident viewer : List.copyOf(residents.values())) {
+            if (viewer != owner && viewer.joined && Set.of("world", "boat").contains(viewer.place)
+                    && Math.pow(viewer.x - owner.x, 2) + Math.pow(viewer.z - owner.z, 2) <= 70 * 70) send(viewer, message);
+        }
     }
 
     /**

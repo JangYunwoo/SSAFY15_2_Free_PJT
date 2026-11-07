@@ -45,6 +45,7 @@ import { storyReview } from '../game/storyReview.js';
 import LicenseTestHud from './LicenseTestHud.jsx';
 import '../styles/world-battle-entry.css';
 import { useI18n } from '../i18n.js';
+import { localizeShopTitle, localizeZone } from '../i18n/content.js';
 
 // 터치 화면 조작: 아날로그 조이스틱(걷기·차·수상택시 모두) + ⚡ 터보/배 가속
 function Joystick({ engine }) {
@@ -151,7 +152,7 @@ function ZonePin() {
 }
 
 export default function WorldHud({ engine, mapRef, canvasRef, visible, inside }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const hud = useUi((s) => s.hud);
   const hudScale = useUi((s) => s.hudScale);
   const coins = useUi((s) => s.player?.coins ?? 0);
@@ -302,8 +303,8 @@ export default function WorldHud({ engine, mapRef, canvasRef, visible, inside })
         {/* 왼쪽 위 열: 시간·날짜와 현재 위치 · 같은 섬 주민 수 한 카드 → 냥 → 메뉴 (음악 · 언어는 메뉴 안) (위치 카드에 장소가 있어 날짜 끝의 '· 동글서울'은 뺌)
             주민 수를 누르면 목록 시트가 카드 밑에 이어 붙음 (ResidentsPanel) */}
         <div id="clock" className={`hud-where${residentsOpen ? ' residents-open' : ''}`} aria-label={t('hudTimePlace')}>
-          <div className="hud-when"><b><em>{hud.time}</em><span>{hud.ampm}</span></b><small>{hud.date?.replace(/ · 동글서울$/, '')}</small></div>
-          <span id="zoneP"><ZonePin /><span className="zone-name">{inside ? place : hud.zone}</span><ResidentsPanel onOpenChange={setResidentsOpen} /></span>
+          <div className="hud-when"><b><em>{hud.time}</em><span>{hud.ampm}</span></b><small>{hud.dateShort || hud.date}</small></div>
+          <span id="zoneP"><ZonePin /><span className="zone-name">{inside ? localizeShopTitle(place, language) : localizeZone(hud.zone, language)}</span><ResidentsPanel onOpenChange={setResidentsOpen} /></span>
         </div>
         <div className="hud-status-row" aria-label={t('hudStatusAria')}>
           <button type="button" className="pill btn-pill" id="bell" title={t('hudOpenWallet')} onClick={() => engine?.openBag('coins')}><span className="coin" /><b>{coins.toLocaleString()}</b> {t('currency')}

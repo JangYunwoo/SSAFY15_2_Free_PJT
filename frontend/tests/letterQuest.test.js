@@ -222,8 +222,10 @@ test('night view finishes only after coming down from the tower; Pado sends the 
 test('letter reward and the green guide button share one row with the same size', () => {
   const bang = readFileSync(new URL('../src/components/QuestBang.jsx', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../src/styles/style.css', import.meta.url), 'utf8');
-  assert.match(bang, /<div className="quest-help-actions">[\s\S]*?className="quest-help-reward"[\s\S]*?className="btn green quest-help-go"[\s\S]*?>길 안내<\/button>/);
-  assert.doesNotMatch(bang, /📍|가 보기/);
+  assert.match(bang, /<div className="quest-help-actions">[\s\S]*?className="quest-help-reward"[\s\S]*?className="btn green quest-help-go"[\s\S]*?>\{t\('questBangGo'\)\}<\/button>/);
+  const ko = readFileSync(new URL('../src/i18n/locales/ko.js', import.meta.url), 'utf8');
+  assert.match(ko, /questBangGo: '길 안내'/, '단추 글씨는 언어 파일에서');
+  assert.doesNotMatch(bang + ko.match(/questBangGo: '[^']*'/)[0], /📍|가 보기/);
   assert.match(css, /\.quest-help-actions > \.quest-help-reward, \.quest-help-actions > \.quest-help-go \{[^}]*height: 44px; margin: 0;[^}]*font-size: 15px;/);
   assert.doesNotMatch(css, /\.quest-help-go[^{]*\{[^}]*min-width/, '초록 단추는 글자 길이만큼');
 });
@@ -264,6 +266,7 @@ test('every new letter action has a guide target in the engine', () => {
 // 보상은 범위로 보여 주고(열린 편지) 끝나면 받은 냥을 보여 준다
 test('quest help shows one fixed reward amount, never a range', () => {
   const bang = readFileSync(new URL('../src/components/QuestBang.jsx', import.meta.url), 'utf8');
-  assert.match(bang, /보상 \{letter\.reward\.toLocaleString\(\)\}냥/);
+  assert.match(bang, /t\('questBangReward', \{ amount: letter\.reward\.toLocaleString\(\) \}\)/);
+  assert.match(bang, /letter\.reward > 0/);
   assert.doesNotMatch(bang, /rewardMin|rewardMax/);
 });
