@@ -10,7 +10,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -35,7 +34,7 @@ import tools.jackson.databind.JsonNode;
  *       폰 메일(NPC_LETTER)로 보낸다. 직전에 보낸 편지와 다른 종류를 먼저 고른다 (산발적으로).
  *       이미 해 둔 일(면허가 이미 있음)의 편지는 보내지 않고 조용히 넘긴다.</li>
  *   <li>{@link #list}: 열린 편지마다 '편지가 온 뒤'의 증거를 보고 끝났으면 done_at 을 채우고
- *       편지마다 정한 범위(rewardMin~rewardMax) 안에서 무작위로 뽑은 냥을 준다 (편지를 읽었는지는 따지지 않음).</li>
+ *       편지마다 정한 냥(reward)을 준다 (편지를 읽었는지는 따지지 않음).</li>
  * </ul>
  * 다음 편지까지 남은 시간(nextInSeconds)은 서버가 정하고, 화면 쪽 편지 시계(letterQuest.js)는 그걸 세다가 0 이면 부른다.
  * 열린 편지를 다 끝내면 {@link #REST_SECONDS} 쉬었다가 한 통 (섬 구경하는 틈) · 열린 편지가 있으면 새 편지 없음,
@@ -100,7 +99,7 @@ public class LetterService {
             if (row.doneAt() != null) continue;
             Optional<Letter> letter = LetterCatalog.find(row.code()).filter(l -> done(player, l, row.sentAt()));
             if (letter.isEmpty()) continue;
-            int coins = letter.get().rollReward(ThreadLocalRandom.current());
+            int coins = letter.get().reward();
             int closed = db.sql("UPDATE npc_letters SET done_at=now(), reward_coins=? WHERE player_id=? AND code=? AND done_at IS NULL")
                     .params(coins, player, row.code()).update();
             if (closed == 1) balance = reward(player, row.code(), coins);
@@ -199,10 +198,8 @@ public class LetterService {
         m.put("title", l.title());
         m.put("body", l.body());
         m.put("action", l.action());
-        // reward: 받은 냥 (끝난 편지만) · rewardMin~rewardMax: 끝내면 받을 수 있는 냥 범위
-        m.put("reward", row.rewardCoins() == null ? 0 : row.rewardCoins());
-        m.put("rewardMin", l.rewardMin());
-        m.put("rewardMax", l.rewardMax());
+        // reward: 끝난 편지는 받은 냥 · 열린 편지는 끝내면 받을 냥 (편지마다 고정)
+        m.put("reward", row.rewardCoins() == null ? l.reward() : row.rewardCoins());
         m.put("sentAt", row.sentAt().toString());
         m.put("done", row.doneAt() != null);
         return m;
@@ -352,7 +349,7 @@ public class LetterService {
     /** 화면이 알려 준 일로 열린 편지를 끝냄 → 지급 뒤 냥 잔액 (이미 끝났거나 안 열렸으면 null) */
     private Long closeByEvent(UUID player, String code) {
         Letter letter = LetterCatalog.find(code).orElseThrow();
-        int coins = letter.rollReward(ThreadLocalRandom.current());
+        int coins = letter.reward();
         int closed = db.sql("UPDATE npc_letters SET done_at=now(), reward_coins=? WHERE player_id=? AND code=? AND done_at IS NULL")
                 .params(coins, player, code).update();
         return closed == 1 ? reward(player, code, coins) : null;
