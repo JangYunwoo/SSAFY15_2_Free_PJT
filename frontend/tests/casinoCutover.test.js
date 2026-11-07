@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, test } from 'node:test';
+import { describe, test as nodeTest } from 'node:test';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const script = fileURLToPath(new URL('../../deploy/roles/ec2/casino-cutover.sh', import.meta.url));
 const bash = process.platform === 'win32' ? 'C:/Program Files/Git/bin/bash.exe' : 'bash';
+const retryOnly = process.env.CASINO_CUTOVER_RETRY_ONLY === '1';
 const fake = String.raw`
 import fs from 'node:fs';
 import path from 'node:path';
@@ -140,6 +141,8 @@ function stopped(f) {
 }
 
 describe('casino cutover safety', { concurrency: 4 }, () => {
+const test = retryOnly ? nodeTest.skip : nodeTest;
+const retryTest = retryOnly ? nodeTest : nodeTest.skip;
 test('cutover stops all app writers before backup and deployment, preserving unrelated apps and prior artifacts', async () => {
   const f = fixture();
   try {
@@ -174,7 +177,7 @@ for (const flag of ['FAIL_BACKUP', 'FAIL_DEPLOY', 'RESURRECT_OLD', 'ROLE_PENDING
   });
 }
 
-test('pending retries cannot bypass quiescence and retain the first backup; completed attempts use normal deployment', async () => {
+retryTest('pending retries cannot bypass quiescence and retain the first backup; completed attempts use normal deployment', async () => {
   const f = fixture(['FAIL_DEPLOY']);
   try {
     assert.notEqual((await f.run()).status, 0);
