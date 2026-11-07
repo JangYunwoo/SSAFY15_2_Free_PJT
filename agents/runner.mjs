@@ -688,8 +688,11 @@ async function main() {
     if (!source) return;
     const r = await source.http('GET', '/api/v1/agent/cards');
     if (!r.ok || !Array.isArray(r.json?.cards)) return;
+    let fresh = 0;
     for (const card of validateCards(r.json.cards)) {
-      if (!byLogin.has(card.loginId)) { log(card.nickname, '서버 카드 발견 · 실행 시작'); startCard(card); }
+      if (byLogin.size >= MAX_AGENTS) break;
+      // 한꺼번에 여러 명이 생기면(자동 채우기) 가입 · 입장을 5초씩 어긋나게
+      if (!byLogin.has(card.loginId)) { log(card.nickname, '서버 카드 발견 · 실행 시작'); startCard(card, fresh++ * 5000); }
     }
   };
   setInterval(() => syncCards().catch((e) => log('실행기', `카드 갱신 오류: ${e.message}`)), 15_000);

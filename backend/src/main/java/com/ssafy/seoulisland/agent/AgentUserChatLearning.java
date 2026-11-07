@@ -60,7 +60,11 @@ public class AgentUserChatLearning {
     private final AgentAccounts accounts;
     private Clock clock = Clock.systemUTC();
 
-    public AgentUserChatLearning(JdbcClient db, AgentAccounts accounts) {
+    private final boolean enabled;
+
+    public AgentUserChatLearning(JdbcClient db, AgentAccounts accounts,
+            @org.springframework.beans.factory.annotation.Value("${app.agents.chat-learning.enabled:true}") boolean enabled) {
+        this.enabled = enabled;
         this.db = db;
         this.accounts = accounts;
     }
@@ -71,6 +75,7 @@ public class AgentUserChatLearning {
 
     @Scheduled(initialDelay = 240_000, fixedDelay = 3_600_000)
     public void tick() {
+        if (!enabled) return;
         try {
             learn();
         } catch (RuntimeException ignored) {

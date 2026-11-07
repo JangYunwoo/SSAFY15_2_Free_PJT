@@ -324,8 +324,9 @@ export function WorkforceBar({ setError, onChanged }) {
   const [w, setW] = useState(null);
   const [target, setTarget] = useState('');
   const [shift, setShift] = useState('');
+  const [population, setPopulation] = useState('');
   const load = useCallback(() => call('GET', '/admin/agents/workforce', null, null, 20_000).then((r) => {
-    setW(r); setTarget(String(r.targetOnline)); setShift(String(r.shiftHours));
+    setW(r); setTarget(String(r.targetOnline)); setShift(String(r.shiftHours)); setPopulation(String(r.populationTarget ?? ''));
   }).catch((e) => setError(`출퇴근: ${why(e)}`)), [setError]);
   useEffect(() => { load(); }, [load]);
   const save = async (patch, label) => {
@@ -346,8 +347,16 @@ export function WorkforceBar({ setError, onChanged }) {
       <div className="row">
         <label>동시 접속 목표 <input aria-label="동시 접속 목표" type="number" min={0} max={500} value={target} onChange={(e) => setTarget(e.target.value)} style={{ width: 72 }} />명</label>
         <label>교대 길이(출근 빈도) <input aria-label="교대 길이" type="number" min={1} max={24} value={shift} onChange={(e) => setShift(e.target.value)} style={{ width: 64 }} />시간마다 다시 뽑기</label>
-        <button type="button" className="ghost" onClick={() => save({ targetOnline: Number(target), shiftHours: Number(shift) }, '출퇴근 인원 · 교대 길이 변경')}>저장</button>
-        <span className="muted">교대 자동: 접속 시간대가 맞는 에이전트가 더 자주 출근하고, 출근 시각은 사람마다 어긋나서 한꺼번에 들고 나지 않습니다.</span>
+        <label>에이전트 수 <input aria-label="에이전트 수 목표" type="number" min={0} max={200} value={population} onChange={(e) => setPopulation(e.target.value)} style={{ width: 64 }} />명</label>
+        <button type="button" className="ghost" onClick={() => save({ targetOnline: Number(target), shiftHours: Number(shift), populationTarget: Number(population) }, '출퇴근 인원 · 교대 길이 · 에이전트 수 변경')}>저장</button>
+        <button type="button" className="ghost" onClick={async () => {
+          const reason = await askText(`에이전트를 ${w.populationTarget}명까지 지금 채우는 이유`);
+          if (!reason || reason.trim().length < 2) return;
+          call('POST', '/admin/agents/population-fill', { reason: reason.trim() }, null, 60_000)
+            .then((r) => { setError(r.created ? `새 에이전트 ${r.created}명: ${(r.nicknames || []).join(', ')}` : '더 만들 필요가 없어요.'); load(); onChanged?.(); })
+            .catch((e) => setError(why(e)));
+        }}>지금 채우기</button>
+        <span className="muted">교대 자동: 접속 시간대가 맞는 에이전트가 더 자주 출근하고, 출근 시각은 사람마다 어긋나서 한꺼번에 들고 나지 않습니다. 에이전트 수가 모자라면 서버가 10분마다 10명씩 만듭니다 (유저 닉네임에서 배운 한글 이름).</span>
       </div>
     </div>
   );

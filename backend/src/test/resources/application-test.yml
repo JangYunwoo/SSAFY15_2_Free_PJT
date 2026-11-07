@@ -29,6 +29,13 @@ spring:
         await-termination-period: 0s  # 1s 여도 테스트 끝 종료에서 스케줄러마다 1초씩 (CI 34초)
 
 app:
+  # 에이전트 수 자동 채우기(10분마다 카드 생성)는 다른 테스트의 에이전트 수를 바꾸므로 끈다. 채우기는 API 로 직접 시험한다
+  agents:
+    auto-population:
+      enabled: false
+    # 유저 채팅 배우기도 1시간마다 다른 테스트의 채팅을 후보로 넣으므로 끈다 (learn() 을 직접 시험)
+    chat-learning:
+      enabled: false
   # 무료 기본 차 지급은 운영에서 꺼져 있다. 예전 꾸미기 · 거래 테스트가 절차형 차 픽스처로 쓰므로 테스트에서만 켠다
   vehicle:
     base-grant-enabled: true

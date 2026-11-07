@@ -316,7 +316,7 @@ public class AgentGenerator {
     }
 
     @SuppressWarnings("unchecked")
-    private List<Map<String, Object>> existingCards() {
+    List<Map<String, Object>> existingCards() {
         List<Map<String, Object>> out = new ArrayList<>();
         for (String raw : db.sql("SELECT card::text FROM agent_cards WHERE enabled").query(String.class).list()) {
             try {
@@ -328,7 +328,7 @@ public class AgentGenerator {
         return out;
     }
 
-    private Set<String> takenNicknames() {
+    Set<String> takenNicknames() {
         Set<String> out = new HashSet<>();
         db.sql("SELECT nickname FROM players UNION SELECT nickname FROM agent_cards").query(String.class).list()
                 .forEach(n -> out.add(normalizeName(n)));
