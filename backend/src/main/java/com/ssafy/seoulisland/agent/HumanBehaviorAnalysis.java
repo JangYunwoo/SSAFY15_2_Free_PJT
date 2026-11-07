@@ -107,7 +107,7 @@ public class HumanBehaviorAnalysis {
                 "chatTextRead", false,
                 "agentAccountsExcluded", true,
                 "experimentAccountsExcluded", true,
-                "adminAccountsIncluded", true,
+                "adminAccountsIncluded", false,
                 "retentionDays", MAX_DAYS));
         return out;
     }
@@ -120,9 +120,9 @@ public class HumanBehaviorAnalysis {
     public Population populationPatterns(int requestedDays) {
         int days = Math.max(7, Math.min(MAX_DAYS, requestedDays));
         Instant since = clock.instant().minus(Duration.ofDays(days));
-        // 에이전트가 따라 할 표본에서는 관리자(운영 · 시험 플레이)도 뺀다 (관리자 화면의 분석은 그대로 포함)
+        // 에이전트 · 관리자 · 시험 계정은 excludedPlayers 가 이미 뺀다 (계정 유형)
         List<UUID> excluded = new ArrayList<>(excludedPlayers());
-        excluded.addAll(db.sql("SELECT p.id FROM players p JOIN accounts a ON a.id=p.account_id WHERE a.role='ADMIN'").query(UUID.class).list());
+        excluded.addAll(db.sql("SELECT p.id FROM players p JOIN accounts a ON a.id=p.account_id WHERE a.account_type <> 'REAL_USER'").query(UUID.class).list());
         String excludedIds = uuidArray(excluded);
         Map<UUID, Profile> profiles = loadSessions(since, excludedIds);
         loadPlaces(since, excludedIds, profiles);
@@ -222,14 +222,9 @@ public class HumanBehaviorAnalysis {
     private List<UUID> excludedPlayers() {
         var ids = new java.util.LinkedHashSet<UUID>();
         agents.players().forEach(x -> ids.add((UUID) x.get("playerId")));
-        ids.addAll(db.sql("""
-                SELECT p.id FROM players p
-                 WHERE p.nickname ~* '^bot([rgsmb]?[0-9]+)?$' OR EXISTS (
-                   SELECT 1 FROM auth_identities ai WHERE ai.account_id=p.account_id AND ai.provider='LOCAL'
-                    AND (ai.provider_subject ~* '^bot([rgsmb]?[0-9]+)?$'
-                      OR ai.provider_subject ~* '^ec2[a-z]?[rgsmb][0-9]+$'
-                      OR ai.provider_subject ~* '^syn[0-9a-z]+[ab]$'))
-                """).query(UUID.class).list());
+        // 계정 유형은 서버가 명시적으로 정한 값 (닉네임 모양으로 추정하지 않음): 실제 유저(REAL_USER)만 학습 표본
+        ids.addAll(db.sql("SELECT p.id FROM players p JOIN accounts a ON a.id=p.account_id WHERE a.account_type <> 'REAL_USER'")
+                .query(UUID.class).list());
         return List.copyOf(ids);
     }
 

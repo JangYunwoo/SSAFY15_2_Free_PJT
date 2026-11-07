@@ -105,7 +105,7 @@ public class AgentAutoPopulation {
         accounts.players().forEach(row -> agents.add((UUID) row.get("playerId")));
         return db.sql("""
                 SELECT p.id, p.nickname FROM players p JOIN accounts a ON a.id=p.account_id
-                 WHERE a.role <> 'ADMIN' AND p.nickname IS NOT NULL
+                 WHERE a.account_type = 'REAL_USER' AND p.nickname IS NOT NULL
                    AND NOT EXISTS (SELECT 1 FROM auth_identities ai JOIN agent_cards c ON c.login_id=ai.provider_subject
                                     WHERE ai.account_id=p.account_id AND ai.provider='LOCAL')
                 """).query((rs, i) -> Map.entry(rs.getObject(1, UUID.class), rs.getString(2))).list().stream()
