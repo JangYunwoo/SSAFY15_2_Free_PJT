@@ -104,7 +104,8 @@ export class Life {
     return { summary, speech, risk, saving, likes, wish };
   }
 
-  candidates() {
+  /** 지금 가능한 후보 전부 (경제 한도 · 반복 실패 쉼으로 거르기 전) */
+  rawCandidates() {
     const out = [];
     if (this.fish >= this.sellAt && this.grid.markets.length) out.push({ id: 'sell', about: `물고기 ${this.fish}마리를 노량진에서 팔기` });
     if (this.grid.fishSpots.length) out.push({ id: 'fishing', about: `한강에서 낚시하기 (현재 ${this.fish}마리)` });
@@ -115,22 +116,64 @@ export class Life {
     const casino = this.casino?.candidate();
     if (casino) out.push(casino);
     out.push({ id: 'explore', about: '명소나 집 주변을 산책하고 구경하기' });
+    return out;
+  }
+
+  /** 후보가 빠진 이유 코드 (빠지지 않으면 null). 서버 AgentDecisionExplanations.EXCLUDE_REASONS 와 같은 코드 */
+  excludedReason(id) {
+    if (id === 'explore') return null;
+    if (this.loops.blocked(id)) return 'loop_blocked'; // 같은 이유로 3번 연달아 실패 → 30분 쉼
+    if (!(this.allows?.(id) ?? true)) return 'economy_limit'; // 8단계 오늘 · 이번 주 벌 만큼 벌었음
+    return null;
+  }
+
+  candidates() {
     // 8단계 경제 한도: 오늘 · 이번 주 벌 만큼 벌었으면 돈 버는 일은 쉬고 다른 생활을 한다
-    return out.filter((c) => c.id === 'explore' || (!this.loops.blocked(c.id) && (this.allows?.(c.id) ?? true)));
+    return this.rawCandidates().filter((c) => !this.excludedReason(c.id));
+  }
+
+  /** 후보 하나의 점수와 곱한 값들 (rulePick 이 쓰는 그대로). 판단 설명에도 같은 값을 보낸다 */
+  scoreOf(id) {
+    const hour = new Date(this.now()).getHours();
+    const factors = {
+      personality: activityWeight(this.card, id),
+      like: id === 'fishing' && this.card.likes?.includes('fishing') ? 1.35 : 1,
+      bias: this.bias?.(id) ?? 1,
+      interest: this.interest.multiplier(id),
+      learned: this.learner?.activityMultiplier(id) ?? 1,
+      participation: this.participation(id),
+      context: contextMultiplier(id, hour),
+      repetition: repetitionMultiplier(id, this.recent),
+      // 15단계: 사람 집단 패턴(보조 신호, 0.75~1.3배) · 개인 프로필(선호 · 거의 안 함 · 반복 허용)
+      population: this.population?.multiplier(id, this.recent.at(-1)) ?? 1,
+      profile: profileMultiplier(this.card.profile, id, this.recent),
+      goalType: goalTypeMultiplier(this.card, id), // 2026-11-07 목표 종류 (돈벌이 · 게임 중독 · 도감 …)
+    };
+    const score = Object.values(factors).reduce((a, b) => a * (Number(b) || 0), 1);
+    return { score, factors };
+  }
+
+  /**
+   * 판단 설명 (2026-11-07): 목표 · 성격 · 후보별 점수 · 빠진 후보와 이유. 실제 선택에 쓴 숫자 · 코드만 — 문장 · 대화 · 프롬프트는 없다.
+   * rule 은 고른 방법: must_sell(팔 만큼 모임) · weighted(점수 비율로 뽑기)
+   */
+  explain(candidates, rule = 'weighted') {
+    const round = (v) => Math.round(Number(v) * 1000) / 1000;
+    const scored = candidates.filter((c) => c.id !== 'sell' || rule !== 'must_sell').map((c) => ({ id: c.id, ...this.scoreOf(c.id) }));
+    const total = scored.reduce((a, c) => a + Math.max(0, c.score), 0);
+    return {
+      rule,
+      goal: { types: [...(this.card.goalTypes || [])].slice(0, 3), wish: this.card.wish ?? null },
+      personality: { type: this.card.personalityType ?? null, stats: this.card.stats ?? null, risk: this.card.risk ?? null, saving: this.card.saving ?? null },
+      scores: scored.map((c) => ({ id: c.id, score: round(c.score), share: total > 0 ? round(Math.max(0, c.score) / total) : 0,
+        factors: Object.fromEntries(Object.entries(c.factors).map(([k, v]) => [k, round(v)])) })),
+      excluded: this.rawCandidates().map((c) => ({ id: c.id, reason: this.excludedReason(c.id) })).filter((x) => x.reason),
+    };
   }
 
   rulePick(candidates) {
     if (candidates.some((c) => c.id === 'sell')) return 'sell';
-    return weightedPick(candidates, (candidate) => {
-      const likeBonus = candidate.id === 'fishing' && this.card.likes?.includes('fishing') ? 1.35 : 1;
-      const hour = new Date(this.now()).getHours();
-      return activityWeight(this.card, candidate.id) * likeBonus * (this.bias?.(candidate.id) ?? 1) * this.interest.multiplier(candidate.id)
-        * (this.learner?.activityMultiplier(candidate.id) ?? 1) * this.participation(candidate.id)
-        * contextMultiplier(candidate.id, hour) * repetitionMultiplier(candidate.id, this.recent)
-        // 15단계: 사람 집단 패턴(보조 신호, 0.75~1.3배) · 개인 프로필(선호 · 거의 안 함 · 반복 허용)
-        * (this.population?.multiplier(candidate.id, this.recent.at(-1)) ?? 1) * profileMultiplier(this.card.profile, candidate.id, this.recent)
-        * goalTypeMultiplier(this.card, candidate.id); // 2026-11-07 목표 종류 (돈벌이 · 게임 중독 · 도감 …)
-    }, this.rng)?.id ?? 'explore';
+    return weightedPick(candidates, (candidate) => this.scoreOf(candidate.id).score, this.rng)?.id ?? 'explore';
   }
 
   async mind(path, body) {
@@ -151,7 +194,7 @@ export class Life {
       const score = activityWeight(this.card, rulePick);
       const ruleWhy = rulePick === 'sell' ? '팔 만큼 물고기가 모였다' : `${rulePick} 성향 ${score}/100을 반영했다`;
       const r = await this.mind('/api/v1/agent/decide', {
-        candidates, rulePick, ruleWhy,
+        candidates, rulePick, ruleWhy, explain: this.explain(candidates, rulePick === 'sell' ? 'must_sell' : 'weighted'),
         state: { fish: this.fish, sellAt: this.sellAt, planSlot: slot + 1 },
         persona: this.persona(), importance: 'normal', // 2~4시간 계획: AI 가 자리 있으면
       }).catch(() => null);
@@ -175,7 +218,7 @@ export class Life {
     if (candidates.some((c) => c.id === 'sell')) {
       this.remember('sell');
       const why = '팔 만큼 물고기가 모였다';
-      const r = await this.mind('/api/v1/agent/decide', { candidates, rulePick: 'sell', ruleWhy: why,
+      const r = await this.mind('/api/v1/agent/decide', { candidates, rulePick: 'sell', ruleWhy: why, explain: this.explain(candidates, 'must_sell'),
         state: { fish: this.fish, sellAt: this.sellAt, mustSell: true }, persona: this.persona(), importance: 'low' }).catch(() => null); // 기록만, AI 안 부름
       return { pick: 'sell', decisionId: r?.ok ? r.json?.id : null, why, by: 'rule' }; // 관리자 화면에 남기되 선택은 규칙
     }
@@ -183,7 +226,7 @@ export class Life {
     while (this.plan.length) {
       const item = this.plan.shift();
       if (this.candidates().some((c) => c.id === item.pick)) { this.remember(item.pick); return item; }
-      if (item.decisionId) await this.api('POST', `/api/v1/agent/decisions/${item.decisionId}/result`, { result: '조건이 바뀌어 건너뜀' }).catch(() => null);
+      if (item.decisionId) await this.api('POST', `/api/v1/agent/decisions/${item.decisionId}/result`, { result: '조건이 바뀌어 건너뜀', outcome: 'skipped' }).catch(() => null);
     }
     const pick = this.rulePick(this.candidates()); this.remember(pick);
     return { pick, decisionId: null, why: '계획 후보가 없어 규칙 사용', by: 'rule' };
@@ -349,6 +392,7 @@ export class Life {
       this.locks.releaseAll(owner);
     }
     const preempted = !!result?.cancelled && !this.stopped;
+    const succeeded = !(result?.ok === false || result?.failure);
     if (preempted) {
       this.log(`${task.kind}: 더 급한 일 때문에 잠깐 멈춤 (나중에 이어서)`);
       if (task.key || task.priority <= PRIORITY.GOAL || result.resume) this.agenda.requeue(task, result.resume ?? null);
@@ -360,7 +404,9 @@ export class Life {
     const summary = result?.summary ?? `${task.kind} 끝`;
     await this.api('POST', '/api/v1/agent/journal', { kind: 'did', activity: journalActivity(task.kind), coins: result?.coins ?? null,
       count: result?.count ?? 1, summary }).catch(() => null);
-    if (task.decisionId) await this.api('POST', `/api/v1/agent/decisions/${task.decisionId}/result`, { result: summary }).catch(() => null);
+    // 판단 설명의 결과: 성공 · 실패 · 멈춤(더 급한 일). 실패 코드는 정해진 코드만
+    if (task.decisionId) await this.api('POST', `/api/v1/agent/decisions/${task.decisionId}/result`, { result: summary,
+      outcome: preempted ? 'skipped' : succeeded ? 'success' : 'failure', failureCode: succeeded ? null : String(result?.failure ?? 'FAILED').toUpperCase().replace(/[^A-Z0-9_]/g, '_').slice(0, 40) }).catch(() => null);
   }
 
   perform(task) {

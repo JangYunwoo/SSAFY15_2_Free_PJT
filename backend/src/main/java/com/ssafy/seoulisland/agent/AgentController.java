@@ -44,7 +44,7 @@ public class AgentController {
         this.audit = audit;
     }
 
-    public record ResultRequest(String result) {
+    public record ResultRequest(String result, String outcome, String failureCode) {
     }
 
     public record CreateAgentRequest(String nickname, String gender, String personality, String reason) {
@@ -62,7 +62,8 @@ public class AgentController {
 
     @PostMapping("/api/v1/agent/decisions/{id}/result")
     public Map<String, Object> result(@CurrentPlayer PlayerPrincipal me, @PathVariable long id, @RequestBody ResultRequest req) {
-        return mind.result(me.playerId(), id, req == null ? null : req.result());
+        return mind.result(me.playerId(), id, req == null ? null : req.result(), req == null ? null : req.outcome(),
+                req == null ? null : req.failureCode());
     }
 
     @PostMapping("/api/v1/agent/chat-reply")

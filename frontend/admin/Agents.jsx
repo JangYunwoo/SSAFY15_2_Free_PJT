@@ -5,6 +5,7 @@ import { askText } from './adminDialog.js';
 import { AgentConsole, CreateAgent, KOREAN_LEVEL_LABEL, LOCALE_LABEL, STAT_LABEL } from './AgentConsole.jsx';
 import AgentUtterances from './AgentUtterances.jsx';
 import { fillResultText, populationStatusText } from './agentPopulationStatus.js';
+import { OUTCOME, activityName, engineLabel, excludedRows, headline, motive, scoreRows } from './agentExplanations.js';
 
 /** 지금 하는 일: 가장 최근 판단이 아직 끝나지 않았으면 그것, 끝났으면 쉬는 중 */
 function nowDoing(agent) {
@@ -98,6 +99,7 @@ function AgentUsersLog() {
             <button type="button" className="ghost" aria-label={`${j.summary} 싫어요`} onClick={() => rateChat(agent, j.summary, false)}>👎</button>
           </div>
         ))}
+        <DecisionPanel agent={agent} onError={setError} />
         <StoryPanel agent={agent} onError={setError} />
       </div>
     );
@@ -215,6 +217,52 @@ function AiUsage({ data }) {
             <td>{Number(a.promptChars).toLocaleString('ko-KR')}</td><td>{a.avgLatencyMs}ms / {a.p95LatencyMs}ms</td></tr>
         ))}</tbody>
       </table>
+    </div>
+  );
+}
+
+/**
+ * 판단 설명 (2026-11-07): 지금 무엇을 왜 골랐나 — 목표 · 성격 · 후보별 점수 · 빠진 행동과 이유 · 규칙/LLM · 결과.
+ * 서버는 구조화된 값만 보낸다 (LLM 문장 · 프롬프트 · 채팅 없음). 7일 · 에이전트당 300개까지 보관, 20개씩 더 보기.
+ */
+function DecisionPanel({ agent, onError }) {
+  const [data, setData] = useState(null);
+  const [open, setOpen] = useState(null);
+  const load = (before = null) => call('GET', `/admin/agents/${agent.playerId}/explanations?limit=20${before ? `&before=${before}` : ''}`)
+    .then((r) => setData((prev) => (before && prev ? { ...r, items: [...prev.items, ...r.items] } : r))).catch((e) => onError(why(e)));
+  if (!data) return <div className="row"><button type="button" className="ghost" onClick={() => load()}>판단 이유 보기</button></div>;
+  const focus = open ?? data.current ?? data.items[0] ?? null;
+  const m = motive(focus);
+  return (
+    <div className="card decision-panel">
+      <h4>판단 이유 <small className="muted">{data.current ? '지금 하는 일' : '가장 최근 판단'} · 보관 {data.keepDays}일 · 최대 {data.keepPerAgent}개</small></h4>
+      <p><b>{headline(focus)}</b></p>
+      {focus?.kind === 'activity' && <>
+        <p><b>목표:</b> {m.goal}</p>
+        <p><b>성격:</b> {m.personality}</p>
+        <table aria-label="후보별 점수">
+          <thead><tr><th>후보</th><th>뽑힐 확률</th><th>점수</th><th>점수에 곱한 값 (1배 제외)</th></tr></thead>
+          <tbody>{scoreRows(focus).map((r) => (
+            <tr key={r.id} className={r.picked ? 'on' : ''}><td>{r.name}{r.picked ? ' ← 고름' : ''}</td>
+              <td>{r.percent == null ? '-' : <><span className="bar" style={{ width: `${Math.min(100, r.percent)}%` }} /> {r.percent}%</>}</td>
+              <td>{r.score ?? '-'}</td><td className="muted">{r.factors.join(' · ') || '-'}</td></tr>
+          ))}</tbody>
+        </table>
+        <p className="muted">빠진 행동: {excludedRows(focus, data.excludeReasons).join(' / ') || '없음'}</p>
+      </>}
+      <table aria-label="최근 판단">
+        <thead><tr><th>시각</th><th>고른 것</th><th>누가</th><th>결과</th></tr></thead>
+        <tbody>{data.items.map((x) => (
+          <tr key={x.id} className={`clickable${focus?.id === x.id ? ' on' : ''}`} onClick={() => setOpen(x)}>
+            <td>{when(x.at)}</td><td>{x.kind === 'chat' ? '대화 답장' : activityName(x.picked)}</td>
+            <td>{engineLabel(x.engine)}{x.llmStatus === 'silent_unavailable' ? ' · 침묵' : ''}</td>
+            <td>{x.outcome ? OUTCOME[x.outcome] : x.kind === 'chat' ? '-' : '진행 중'}</td></tr>
+        ))}</tbody>
+      </table>
+      <div className="row">
+        {data.next && <button type="button" className="ghost" onClick={() => load(data.next)}>더 보기</button>}
+        <button type="button" className="ghost" onClick={() => { setOpen(null); load(); }}>새로고침</button>
+      </div>
     </div>
   );
 }
