@@ -262,6 +262,8 @@ function SummaryTab({ row, obs, onChanged, setError }) {
         <li><b>왜:</b> {obs.summary.why || '-'}</li>
         <li><b>다음에 할 일:</b> {obs.summary.next || '-'}</li>
       </ol>
+      {obs.degraded && <p className="muted" role="status">{obs.degraded} — 목표 · 기억 기록으로 대신 보여 줍니다.</p>}
+      {obs.aiMode && obs.aiMode !== 'AI' && <p className="muted">판단 AI 꺼짐 · {obs.aiMode === 'PROBE' ? '다시 켜는지 확인 중' : '규칙으로 동작'}</p>}
       {(row.warnings || []).length > 0 && <div className="card inner warn">
         <b>문제 {row.warnings.length}개</b>
         {row.warnings.map((w) => (
@@ -318,6 +320,7 @@ function ActionsTab({ obs, raw, align, row, setError }) {
           <table><tbody>{list.slice(0, 20).map((a, i) => <tr key={i}><td>{when(a.at)}</td><td>{a.activity}</td><td className="muted">{a.detail}</td></tr>)}</tbody></table>
         </details>
       ))}
+      {(obs.evidence || []).length > 0 && <p className="muted">완료 증거: {obs.evidence.map((e) => `${e.activity} ${({ both: '서버 + 화면', server: '서버만', world: '화면만', none: '없음' })[e.level] || e.level}`).join(' · ')}</p>}
       <h4>7일 활동 분포 <small className="muted">성향과 실제 행동 일치도 {align ? `${Math.round(align.score * 100)}%` : '-'}</small></h4>
       <div className="bars">{(raw?.week || []).map((x) => (
         <div key={x.activity} className="bar-row"><span>{x.activity}</span><span className="bar" style={{ width: `${Math.min(100, Number(x.done) * 6)}%` }} /><small>{x.done}번{x.failed ? ` · 실패 ${x.failed}` : ''}</small></div>

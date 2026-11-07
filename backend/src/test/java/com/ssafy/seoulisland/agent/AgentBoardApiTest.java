@@ -109,6 +109,29 @@ class AgentBoardApiTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    @DisplayName("목록 서버 페이지: 6칸 요약(접속 · 출근 · 목표 · 진행률 · 문제 수 · 심각도) · 이름 검색 · 문제 필터 · 쪽 크기 · 관리자만")
+    void 목록_페이지() {
+        String a = agent("쪽보드둘", "{\"stats\":{\"life\":80},\"wish\":\"맛집\"}");
+        for (int i = 0; i < 3; i++) api().send("POST", "/api/v1/agent/actions", report("fishing", "FAILED", "TRAVEL_FAILED"), a);
+        api().send("POST", "/api/v1/agent/heartbeat", Map.of("activity", "fishing", "state", "fishing", "place", "world", "progress", 1), a);
+        Map<String, String> admin = admin();
+        Res page = api().sendWithHeaders("GET", "/api/v1/admin/agents/board/page?q=" + "쪽보드" + "&size=5", null, admin);
+        assertThat(page.status()).isEqualTo(200);
+        assertThat(page.body()).containsKeys("agents", "page", "size", "total", "totalPages", "allAgents", "places");
+        assertThat(page.body()).containsEntry("size", 5).containsEntry("page", 1);
+        Map<String, Object> me = row(page, "쪽보드둘");
+        assertThat(me).containsKeys("status", "onDuty", "doing", "goalSummary", "goalProgress", "problems", "severity", "problemLabels");
+        assertThat(((Number) me.get("problems")).intValue()).isGreaterThan(0);
+        assertThat(me.get("severity")).isEqualTo("high");
+        Res none = api().sendWithHeaders("GET", "/api/v1/admin/agents/board/page?q=쪽보드&problem=none", null, admin);
+        assertThat((List<Object>) none.body().get("agents")).noneMatch(x -> "쪽보드둘".equals(((Map<String, Object>) x).get("nickname")));
+        Res empty = api().sendWithHeaders("GET", "/api/v1/admin/agents/board/page?q=없는이름없는이름", null, admin);
+        assertThat(empty.body()).containsEntry("total", 0);
+        assertThat(api().send("GET", "/api/v1/admin/agents/board/page", null, api().newSession()).status()).isEqualTo(403);
+    }
+
+    @Test
     @DisplayName("전체 카드로 만들기: 서버 검사를 통과해야 저장, 게임에 없는 콘텐츠는 거절")
     void 생성() {
         Map<String, String> admin = admin();

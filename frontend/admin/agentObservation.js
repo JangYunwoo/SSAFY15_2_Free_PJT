@@ -8,15 +8,19 @@
 //      actions: [{ at, activity, phase, detail }],        phase: selected | started | running | done | failed | cancelled
 //      evidence: [] }                                      터미널 3 장소 · 콘텐츠 증거 (있을 때만)
 //
-//  터미널 1 의 공통 관측 API(GET /admin/agents/{id}/observation)가 develop 에 들어오면 그 응답을 fromObservation 으로 읽고,
-//  아직 없으면(404 · 405) 지금 있는 /admin/agents/{id}/detail 을 fromLegacyDetail 로 같은 모양으로 바꾼다.
-//  서버 DTO 를 화면에서 새로 정하지 않는다 — 계약이 확정되면 fromObservation 만 맞추면 된다.
+//  터미널 1 공통 관측 API (docs/agents/core-contract.md §11, develop 병합됨):
+//    GET /admin/agents/{id}/observability → 현재 행동 · why(판단) · next · currentGoal · recentFailures · story
+//    GET /admin/agents/{id}/actions?size=50 → 행동 기록 (lifecycle · evidence · failureClass · outcome)
+//  목표 나무 · 기억 · 관계 · 7일 분포 · 관리자 개입은 아직 /admin/agents/{id}/detail 에만 있어서 함께 읽는다.
+//  관측 API 가 실패하면(옛 서버 404 · 시간 초과) 상세만으로 같은 모양을 만들고 degraded 에 이유를 남긴다.
+//  서버 DTO 를 화면에서 새로 정하지 않는다 — 계약이 바뀌면 fromObservation 만 맞춘다.
 //  민감 원문(채팅 원문 · 개인정보)은 이 모양에 넣지 않는다: 기억은 요약만, 길면 자른다.
 // ============================================================
 
-export const OBSERVATION_PATH = (id) => `/admin/agents/${id}/observation`;
-/** 터미널 1 관측 API 가 develop 에 병합되면 true 로 바꾼다 (그 전에는 없는 주소를 매번 부르지 않는다) */
-export const OBSERVATION_READY = false;
+export const OBSERVATION_PATH = (id) => `/admin/agents/${id}/observability`;
+export const ACTIONS_PATH = (id) => `/admin/agents/${id}/actions?size=50`;
+/** 터미널 1 관측 API 사용 (2026-11-07 develop 병합) */
+export const OBSERVATION_READY = true;
 export const LEGACY_DETAIL_PATH = (id) => `/admin/agents/${id}/detail`;
 
 const PHASE = { SELECTED: 'selected', STARTED: 'started', RUNNING: 'running', DONE: 'done', SUCCEEDED: 'done', FAILED: 'failed', CANCELLED: 'cancelled' };
@@ -24,6 +28,12 @@ export const PHASE_LABEL = { selected: '선택', started: '시작', running: '�
 const MEMORY_KIND = { episode: '겪은 일', relation: '관계', procedure: '방법', fact: '사실', preference: '취향', promise: '약속', chat: '대화' };
 const TRUST = { ledger: '서버 원장', verified: '확인됨', said: '상대가 한 말', ai: 'AI 요약', rumor: '소문' };
 const SUMMARY_MAX = 80;
+/** 내부 활동 코드 → 화면 이름 (코드를 그대로 보이지 않게) */
+const ACTIVITY = { fishing: '낚시', farming: '농사', minigame: '미니게임', explore: '구경', sell: '물고기 팔기', casino: '카지노', together: '같이 놀기',
+  story: '퀘스트', story_obj: '메인스토리', chat: '대화', home: '집에 가기', place: '장소 이동', buy_style: '옷 사기', buy_car: '차 사기', buy_home: '집 사기',
+  mortgage_home: '대출로 집', repay_loan: '대출 상환', decorate_home: '집 꾸미기', quest_claim: '퀘스트 보상', unstick: '멈춤 풀기', idle: '쉬는 중', shopping: '쇼핑' };
+const OUTCOME = { SUCCEEDED: '확인된 완료', DONE_UNVERIFIED: '완료 (증거 부족)', SELECTED: '고름', STARTED: '시작함', RUNNING: '진행 중', FAILED: '실패', CANCELLED: '취소' };
+export const activityLabel = (code) => (code == null ? '-' : ACTIVITY[code] ?? (String(code).startsWith('place:') ? '장소 이동' : String(code)));
 
 const clip = (s, n = SUMMARY_MAX) => {
   const t = String(s ?? '').replace(/\s+/g, ' ').trim();
@@ -76,41 +86,61 @@ export function fromLegacyDetail(d) {
   };
 }
 
-/** 터미널 1 공통 관측 응답 → 같은 모양 (계약 확정 전: 필드 이름이 같으면 그대로, 없으면 비움) */
-export function fromObservation(o) {
-  if (!o) return null;
-  const s = o.summary || {};
-  const g = o.goals || {};
+/**
+ * 터미널 1 관측 응답(observability · actions) + 예전 상세(목표 나무 · 기억) → 같은 모양.
+ * 지금 · 왜 · 다음은 관측 API(서버가 검증한 판단 · 행동 원장)가 우선, 없으면 예전 상세.
+ */
+export function fromObservation(o, actions = null, legacy = null) {
+  if (!o) return legacy ? fromLegacyDetail(legacy) : null;
+  const base = legacy ? fromLegacyDetail(legacy) : fromLegacyDetail({});
+  const cur = o.currentAction;
+  const why = o.why;
+  const goal = o.currentGoal;
+  const doing = cur ? `${activityLabel(cur.activity)} (${OUTCOME[cur.outcome] || OUTCOME[cur.status] || cur.status})` : base.summary.doing;
+  const reason = why ? (why.reasonSummary || why.reasonCode || '') : legacy ? base.summary.why : null;
+  const next = o.next ? (o.next.source === 'goal' ? String(o.next.activity) : activityLabel(o.next.activity)) : base.summary.next;
+  const failures = o.recentFailures || [];
   return {
+    ...base,
     source: 'observation',
-    summary: { doing: clip(s.doing ?? s.currentAction ?? '쉬는 중'), why: clip(s.why ?? s.reasonSummary ?? ''), next: clip(s.next ?? s.nextAction ?? '') },
+    summary: { doing: clip(doing), why: clip(reason || '기록된 판단 없음'), next: clip(next || '미정') },
     goals: {
-      long: g.long ?? g.longTerm?.title ?? null,
-      current: g.current ?? g.activeGoal?.title ?? null,
-      doneWhen: g.doneWhen ?? g.activeGoal?.doneWhen ?? null,
-      progress: Number.isFinite(Number(g.progress ?? g.activeGoal?.progress)) ? Number(g.progress ?? g.activeGoal?.progress) : null,
-      lastProgressAt: g.lastProgressAt ?? null,
-      blocked: g.blocked ?? (g.blockers?.[0] ? { title: g.blockers[0].title ?? '', reason: clip(g.blockers[0].reason ?? g.blockers[0].code ?? '') } : null),
-      steps: g.steps ?? [],
+      ...base.goals,
+      current: goal?.title ?? base.goals.current,
+      progress: Number.isFinite(Number(goal?.progress)) ? Number(goal.progress) : base.goals.progress,
+      lastProgressAt: goal?.lastProgressAt ?? base.goals.lastProgressAt,
+      blocked: base.goals.blocked ?? (failures[0] ? { title: activityLabel(failures[0].activity), reason: clip(failures[0].failureClass || failures[0].failureCode || '') } : null),
     },
-    memories: (o.memories || []).map((m) => ({ kind: MEMORY_KIND[m.kind] || m.kind, summary: clip(m.summary ?? m.content), counterpart: m.counterpart ?? null,
-      source: m.source ?? null, trust: TRUST[m.trust] || m.trust || null, lastUsedAt: m.lastUsedAt ?? null })),
-    actions: (o.actions || []).map((a) => ({ at: a.at, activity: a.activity ?? a.actionKey, phase: phaseOf(a.phase ?? a.status), detail: clip(a.detail ?? a.failureCode ?? '') })),
-    evidence: o.evidence || [],
+    actions: Array.isArray(actions?.items) ? actions.items.map((a) => ({
+      at: a.lifecycle?.selectedAt ?? a.at,
+      activity: activityLabel(a.activity),
+      phase: a.outcome === 'SUCCEEDED' || a.outcome === 'DONE_UNVERIFIED' ? 'done' : phaseOf(a.status),
+      detail: clip([a.outcome === 'DONE_UNVERIFIED' ? '증거 부족' : null, a.failureClass, a.recovery ? `복구 ${a.recovery}` : null,
+        a.lifecycle?.startLagSec != null ? `시작까지 ${a.lifecycle.startLagSec}초` : null].filter(Boolean).join(' · ')),
+    })) : base.actions,
+    evidence: Array.isArray(actions?.items) ? actions.items.filter((a) => a.evidence?.level).slice(0, 10)
+      .map((a) => ({ activity: activityLabel(a.activity), level: a.evidence.level })) : [],
+    aiMode: o.aiMode ?? null,
+    degraded: null,
   };
 }
 
-/** ready 이고 404 · 405 · 501 이면 아직 터미널 1 API 가 없는 것 → 예전 상세. 그 밖의 오류는 그대로 올린다 */
+/**
+ * 상세 불러오기: 예전 상세(목표 나무 · 기억 · 운영 명령용 원본)와 관측 API 두 개를 함께.
+ * 관측 API 가 실패하면 예전 상세만으로 보여 주고 degraded 에 이유를 남긴다. 예전 상세가 실패하면 오류를 그대로 올린다.
+ */
 export async function loadObservation(call, id, { timeoutMs = 20_000, ready = OBSERVATION_READY } = {}) {
-  if (ready) {
-    try {
-      return fromObservation(await call('GET', OBSERVATION_PATH(id), null, null, timeoutMs));
-    } catch (e) {
-      const status = e?.status ?? e?.response?.status;
-      if (![404, 405, 501].includes(status)) throw e;
-    }
+  const legacy = call('GET', LEGACY_DETAIL_PATH(id), null, null, timeoutMs);
+  if (!ready) return fromLegacyDetail(await legacy);
+  const [detail, obs, acts] = await Promise.allSettled([legacy, call('GET', OBSERVATION_PATH(id), null, null, timeoutMs), call('GET', ACTIONS_PATH(id), null, null, timeoutMs)]);
+  if (detail.status === 'rejected') throw detail.reason;
+  if (obs.status === 'rejected') {
+    const out = fromLegacyDetail(detail.value);
+    const status = obs.reason?.status;
+    out.degraded = [404, 405, 501].includes(status) ? '관측 API 없음 (옛 서버)' : `관측 API 실패: ${obs.reason?.message ?? '알 수 없음'}`;
+    return out;
   }
-  return fromLegacyDetail(await call('GET', LEGACY_DETAIL_PATH(id), null, null, timeoutMs));
+  return fromObservation(obs.value, acts.status === 'fulfilled' ? acts.value : null, detail.value);
 }
 
 /** 행동 기록을 단계별로 묶기 (선택 · 시작 · 진행 · 완료 · 실패 · 취소), 시간순 */

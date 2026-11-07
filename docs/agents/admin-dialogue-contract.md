@@ -18,11 +18,12 @@
 - `GET /api/v1/admin/agents/board/page?page&size&q&status&place&goal&problem&sort` → `{ agents[], page, size, total, totalPages, allAgents, places[] }`.
   줄마다 `goalSummary`("집 구매 38%") · `goalProgress` · `problems`(개수) · `severity`(high|medium|none) · `onDuty`. 줄은 20초 캐시.
 - 상세 패널은 `frontend/admin/agentObservation.js` 의 한 모양만 읽는다:
-  `{ summary{doing,why,next}, goals{long,current,doneWhen,progress,lastProgressAt,blocked,steps[]}, memories[], actions[], evidence[] }`.
-  - 지금은 `GET /api/v1/admin/agents/{id}/detail` 을 `fromLegacyDetail` 로 바꾼다.
-  - **터미널 1 공통 관측 API 연결**: `GET /api/v1/admin/agents/{id}/observation` 이 develop 에 들어오면
-    `OBSERVATION_READY = true` 로 바꾸고 `fromObservation` 의 필드 이름만 확정 DTO 에 맞춘다 (404 · 405 · 501 이면 예전 상세로 폴백).
-  - 터미널 3 장소 · 콘텐츠 증거는 `evidence[]` 로 받는다 (콘텐츠 원장을 화면에서 복제하지 않는다).
+  `{ summary{doing,why,next}, goals{long,current,doneWhen,progress,lastProgressAt,blocked,steps[]}, memories[], actions[], evidence[], aiMode, degraded }`.
+  - 터미널 1 관측 API(`docs/agents/core-contract.md` §11)에 연결됨: 지금 · 왜 · 다음 · 현재 목표는 `GET /admin/agents/{id}/observability`,
+    행동 기록 · 완료 증거는 `GET /admin/agents/{id}/actions?size=50`. 목표 나무 · 기억 · 관계 · 7일 분포는 `GET /admin/agents/{id}/detail`.
+  - 관측 API 가 실패하면 상세만으로 같은 모양을 만들고 `degraded` 에 이유를 보여 준다. 상세가 실패하면 오류 + 다시 시도.
+  - 목록의 심각도에는 터미널 1 `attention`(같은 원인 5번 이상 실패)을 더한다 — 실패 원장을 따로 만들지 않는다.
+  - 터미널 3 장소 · 콘텐츠 증거는 행동 기록의 `evidence.level` 로 받는다 (콘텐츠 원장을 화면에서 복제하지 않는다).
 
 ## 3. 출퇴근 고정
 

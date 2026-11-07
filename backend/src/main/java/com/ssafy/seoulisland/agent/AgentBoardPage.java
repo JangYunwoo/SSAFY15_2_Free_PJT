@@ -42,10 +42,13 @@ public class AgentBoardPage {
     private final AgentBoard board;
     private final AgentAccounts accounts;
     private final AgentRoster roster;
+    private final org.springframework.beans.factory.ObjectProvider<AgentObservability> observability;
     private final Map<UUID, Cached> cache = new ConcurrentHashMap<>();
     private Clock clock = Clock.systemUTC();
 
-    public AgentBoardPage(AgentBoard board, AgentAccounts accounts, AgentRoster roster) {
+    public AgentBoardPage(AgentBoard board, AgentAccounts accounts, AgentRoster roster,
+            org.springframework.beans.factory.ObjectProvider<AgentObservability> observability) {
+        this.observability = observability;
         this.board = board;
         this.accounts = accounts;
         this.roster = roster;
@@ -80,7 +83,34 @@ public class AgentBoardPage {
             rows.add(row);
         }
         cache.keySet().retainAll(alive);
+        markAttention(rows, now);
         return slice(rows, query, now);
+    }
+
+    /**
+     * 터미널 1 관측 원장(같은 원인 5번 이상 연속 실패 = attention)을 문제에 더한다 — 실패 원장을 따로 만들지 않는다.
+     * 관측 모듈이 없거나 실패하면 지금 줄 그대로.
+     */
+    @SuppressWarnings("unchecked")
+    void markAttention(List<Map<String, Object>> rows, Instant now) {
+        AgentObservability obs = observability == null ? null : observability.getIfAvailable();
+        if (obs == null || rows.isEmpty()) return;
+        Map<UUID, Map<String, Object>> sums;
+        try {
+            sums = obs.summaries(rows.stream().map(r -> (UUID) r.get("playerId")).toList(), now);
+        } catch (RuntimeException e) {
+            return;
+        }
+        for (Map<String, Object> r : rows) {
+            Map<String, Object> s = sums.get((UUID) r.get("playerId"));
+            if (s == null || !(s.get("problems") instanceof Map<?, ?> p) || !Boolean.TRUE.equals(p.get("attention"))) continue;
+            List<String> labels = new ArrayList<>((List<String>) r.getOrDefault("problemLabels", List.of()));
+            labels.add(0, "같은 원인 5번 이상 실패");
+            r.put("problemLabels", labels);
+            r.put("problems", ((Number) r.get("problems")).intValue() + 1);
+            r.put("severity", "high");
+            r.put("attention", true);
+        }
     }
 
     private Map<String, Object> safeView() {
