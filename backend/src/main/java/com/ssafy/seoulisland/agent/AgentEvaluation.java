@@ -55,20 +55,18 @@ public class AgentEvaluation {
     private final JdbcClient db;
     private final AgentAccounts accounts;
     private final JsonMapper json;
+    private final AgentLeases leases;
     private Clock clock = Clock.systemUTC();
 
-    public AgentEvaluation(JdbcClient db, AgentAccounts accounts, JsonMapper json) {
+    public AgentEvaluation(JdbcClient db, AgentAccounts accounts, JsonMapper json, AgentLeases leases) {
         this.db = db;
         this.accounts = accounts;
         this.json = json;
+        this.leases = leases;
     }
 
     void clock(Clock clock) {
         this.clock = clock;
-    }
-
-    public record ActionReport(UUID actionKey, String activity, String source, String status, Integer attempts,
-            String failureCode, String dedupeKey, String detail, Integer coins) {
     }
 
     public record HeartbeatReport(String activity, String state, String place, Double x, Double z, Long progress,
@@ -89,45 +87,157 @@ public class AgentEvaluation {
         };
     }
 
+    /**
+     * 행동 보고 (공통 계약 docs/agents/core-contract.md "행동 상태 기계").
+     * 새 필드는 모두 선택이다 (옛 실행기 호환). status 에 SUCCEEDED 를 보내려면 serverProof 와 worldProof 가 모두 있어야 하고 DONE 으로 저장된다.
+     */
+    public record ActionReport(UUID actionKey, String activity, String source, String status, Integer attempts,
+            String failureCode, String dedupeKey, String detail, Integer coins, UUID correlationId, Long decisionId,
+            Long worldStateVersion, Map<String, Object> serverProof, Map<String, Object> worldProof, UUID recoveredFrom,
+            Long fencingToken) {
+        public ActionReport(UUID actionKey, String activity, String source, String status, Integer attempts,
+                String failureCode, String dedupeKey, String detail, Integer coins) {
+            this(actionKey, activity, source, status, attempts, failureCode, dedupeKey, detail, coins, null, null, null, null, null,
+                    null, null);
+        }
+    }
+
+    static final int MAX_PROOF = 1000;
+
+    static String evidenceLevel(boolean server, boolean world) {
+        return server && world ? "both" : server ? "server" : world ? "world" : "none";
+    }
+
+    /** 같은 활동이 같은 실패 종류로 연달아 실패한 횟수 (이번 실패 포함). 성공 · 다른 종류 실패가 나오면 끊긴다. 취소는 건너뛴다. */
+    int failureStreak(UUID playerId, String activity, String failureClass, long excludeId) {
+        List<String[]> recent = db.sql("""
+                SELECT status, failure_class FROM agent_action_runs
+                WHERE player_id=? AND activity=? AND id<>? AND status IN ('DONE','FAILED')
+                ORDER BY COALESCE(finished_at, updated_at) DESC, id DESC LIMIT 20
+                """).params(playerId, activity, excludeId).query((rs, i) -> new String[] {rs.getString(1), rs.getString(2)}).list();
+        int streak = 1;
+        for (String[] r : recent) {
+            if (!"FAILED".equals(r[0]) || !failureClass.equals(r[1])) break;
+            streak++;
+        }
+        return streak;
+    }
+
     /** 같은 키는 한 행. 상태는 앞으로만 가고, 끝난 행에 다시 온 보고는 replays 만 센다. */
     @Transactional
     public Map<String, Object> reportAction(UUID playerId, ActionReport req) {
         requireAgent(playerId);
         validate(req);
-        String status = req.status();
+        if (leases != null) leases.check(playerId, req.fencingToken());
+        boolean succeeded = "SUCCEEDED".equals(req.status());
+        boolean hasServer = req.serverProof() != null && !req.serverProof().isEmpty();
+        boolean hasWorld = req.worldProof() != null && !req.worldProof().isEmpty();
+        if (succeeded && !(hasServer && hasWorld))
+            throw new ApiProblem(400, "EVIDENCE_REQUIRED", "SUCCEEDED 는 서버 원장 증거와 월드 증거가 모두 있어야 합니다.");
+        String status = succeeded ? "DONE" : req.status();
+        String serverProof = proof(req.serverProof());
+        String worldProof = proof(req.worldProof());
+        Long decisionId = ownedDecision(playerId, req.decisionId());
+        UUID recoveredFrom = ownedAction(playerId, req.recoveredFrom());
         int attempts = req.attempts() == null ? 1 : Math.max(1, Math.min(100, req.attempts()));
         Timestamp now = Timestamp.from(clock.instant());
         Long inserted = db.sql("""
                 INSERT INTO agent_action_runs(player_id,action_key,activity,source,status,attempts,failure_code,dedupe_key,detail,coins,
-                                              selected_at,started_at,finished_at,updated_at)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                                              selected_at,started_at,finished_at,updated_at,correlation_id,decision_id,world_state_version,
+                                              server_proof,world_proof,evidence_level,recovered_from,fencing_token)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,CAST(? AS jsonb),CAST(? AS jsonb),?,?,?)
                 ON CONFLICT (action_key) DO NOTHING RETURNING id
                 """).params(playerId, req.actionKey(), req.activity(), req.source(), status, attempts, req.failureCode(),
                 req.dedupeKey(), AgentMind.clip(req.detail(), 300), req.coins(), now,
-                rank(status) >= 1 ? now : null, TERMINAL.contains(status) ? now : null, now)
+                rank(status) >= 1 ? now : null, TERMINAL.contains(status) ? now : null, now,
+                req.correlationId() == null ? req.actionKey() : req.correlationId(), decisionId, req.worldStateVersion(),
+                serverProof, worldProof, evidenceLevel(hasServer, hasWorld), recoveredFrom, req.fencingToken())
                 .query(Long.class).optional().orElse(null);
-        if (inserted != null) return Map.of("id", inserted, "status", status, "changed", true);
-
-        Map<String, Object> row = db.sql("SELECT id, player_id, status FROM agent_action_runs WHERE action_key=? FOR UPDATE")
-                .param(req.actionKey()).query((rs, i) -> Map.<String, Object>of("id", rs.getLong(1),
-                        "playerId", rs.getObject(2, UUID.class), "status", rs.getString(3))).single();
-        if (!playerId.equals(row.get("playerId"))) throw new ApiProblem(409, "ACTION_KEY_CONFLICT", "다른 에이전트의 행동 키입니다.");
-        String current = (String) row.get("status");
-        long id = (Long) row.get("id");
-        boolean forward = rank(status) > rank(current) || ("RUNNING".equals(status) && "RUNNING".equals(current));
-        if (TERMINAL.contains(current) || !forward) {
-            db.sql("UPDATE agent_action_runs SET replays=replays+1 WHERE id=?").param(id).update();
-            return Map.of("id", id, "status", current, "changed", false);
+        long id;
+        if (inserted != null) {
+            id = inserted;
+        } else {
+            Map<String, Object> row = db.sql("SELECT id, player_id, status FROM agent_action_runs WHERE action_key=? FOR UPDATE")
+                    .param(req.actionKey()).query((rs, i) -> Map.<String, Object>of("id", rs.getLong(1),
+                            "playerId", rs.getObject(2, UUID.class), "status", rs.getString(3))).single();
+            if (!playerId.equals(row.get("playerId"))) throw new ApiProblem(409, "ACTION_KEY_CONFLICT", "다른 에이전트의 행동 키입니다.");
+            String current = (String) row.get("status");
+            id = (Long) row.get("id");
+            boolean forward = rank(status) > rank(current) || ("RUNNING".equals(status) && "RUNNING".equals(current));
+            if (TERMINAL.contains(current) || !forward) {
+                // 재전송: 기존 실행을 그대로 돌려준다 (구매 · 보상 · 베팅을 다시 하지 않는다)
+                db.sql("UPDATE agent_action_runs SET replays=replays+1 WHERE id=?").param(id).update();
+                Map<String, Object> same = new LinkedHashMap<>();
+                same.put("id", id);
+                same.put("status", current);
+                same.put("changed", false);
+                return same;
+            }
+            db.sql("""
+                    UPDATE agent_action_runs SET status=?, attempts=GREATEST(attempts, ?),
+                      failure_code=COALESCE(?, failure_code), detail=COALESCE(?, detail), coins=COALESCE(?, coins),
+                      dedupe_key=COALESCE(dedupe_key, ?),
+                      started_at=COALESCE(started_at, ?), finished_at=?, updated_at=?,
+                      decision_id=COALESCE(decision_id, ?), world_state_version=COALESCE(world_state_version, ?),
+                      server_proof=COALESCE(CAST(? AS jsonb), server_proof), world_proof=COALESCE(CAST(? AS jsonb), world_proof),
+                      recovered_from=COALESCE(recovered_from, ?), fencing_token=GREATEST(fencing_token, ?)
+                    WHERE id=?
+                    """).params(status, attempts, req.failureCode(), AgentMind.clip(req.detail(), 300), req.coins(), req.dedupeKey(),
+                    rank(status) >= 1 ? now : null, TERMINAL.contains(status) ? now : null, now,
+                    decisionId, req.worldStateVersion(), serverProof, worldProof, recoveredFrom, req.fencingToken(), id).update();
+            db.sql("""
+                    UPDATE agent_action_runs SET evidence_level = CASE
+                      WHEN server_proof IS NOT NULL AND world_proof IS NOT NULL THEN 'both'
+                      WHEN server_proof IS NOT NULL THEN 'server' WHEN world_proof IS NOT NULL THEN 'world' ELSE 'none' END
+                    WHERE id=?
+                    """).param(id).update();
         }
-        db.sql("""
-                UPDATE agent_action_runs SET status=?, attempts=GREATEST(attempts, ?),
-                  failure_code=COALESCE(?, failure_code), detail=COALESCE(?, detail), coins=COALESCE(?, coins),
-                  dedupe_key=COALESCE(dedupe_key, ?),
-                  started_at=COALESCE(started_at, ?), finished_at=?, updated_at=?
-                WHERE id=?
-                """).params(status, attempts, req.failureCode(), AgentMind.clip(req.detail(), 300), req.coins(), req.dedupeKey(),
-                rank(status) >= 1 ? now : null, TERMINAL.contains(status) ? now : null, now, id).update();
-        return Map.of("id", id, "status", status, "changed", true);
+        if (decisionId != null) {
+            db.sql("UPDATE agent_decisions SET action_key=? WHERE id=? AND player_id=? AND action_key IS NULL")
+                    .params(req.actionKey(), decisionId, playerId).update();
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", id);
+        out.put("status", status);
+        out.put("changed", true);
+        if ("FAILED".equals(status)) {
+            AgentFailures.FailureClass cls = AgentFailures.classify(req.failureCode());
+            int streak = failureStreak(playerId, req.activity(), cls.name(), id);
+            AgentFailures.Recovery recovery = AgentFailures.recover(cls, streak);
+            db.sql("UPDATE agent_action_runs SET failure_class=?, failure_version=?, recovery=? WHERE id=?")
+                    .params(cls.name(), AgentFailures.VERSION, recovery.name(), id).update();
+            out.put("failureClass", cls.name());
+            out.put("failureVersion", AgentFailures.VERSION);
+            out.put("recovery", recovery.name());
+            out.put("streak", streak);
+            out.put("attention", AgentFailures.needsAttention(streak));
+        }
+        return out;
+    }
+
+    private String proof(Map<String, Object> proof) {
+        if (proof == null || proof.isEmpty()) return null;
+        if (AgentWorldState.containsForbidden(proof)) throw new ApiProblem(400, "REASONING_NOT_STORED", "AI 추론 원문은 저장하지 않습니다.");
+        String raw = json.writeValueAsString(proof);
+        if (raw.length() > MAX_PROOF) throw new ApiProblem(400, "INVALID_ACTION", "증거가 너무 큽니다 (1000자 이하).");
+        return raw;
+    }
+
+    /** 이 에이전트의 판단이면 그대로, 아니면 400 (다른 에이전트 판단에 행동을 붙이지 못하게) */
+    private Long ownedDecision(UUID playerId, Long decisionId) {
+        if (decisionId == null) return null;
+        boolean mine = db.sql("SELECT count(*) FROM agent_decisions WHERE id=? AND player_id=?").params(decisionId, playerId)
+                .query(Long.class).single() > 0;
+        if (!mine) throw new ApiProblem(400, "INVALID_DECISION", "이 에이전트의 판단 기록이 아닙니다.");
+        return decisionId;
+    }
+
+    /** 복구 연결은 이 에이전트의 끝난(실패 · 취소) 행동만. 아니면 연결하지 않는다 */
+    private UUID ownedAction(UUID playerId, UUID actionKey) {
+        if (actionKey == null) return null;
+        long n = db.sql("SELECT count(*) FROM agent_action_runs WHERE action_key=? AND player_id=? AND status IN ('FAILED','CANCELLED')")
+                .params(actionKey, playerId).query(Long.class).single();
+        return n > 0 ? actionKey : null;
     }
 
     /** 마지막으로 남긴 장소와 다른가 (빈 값은 바뀐 것으로 보지 않는다) */
@@ -138,7 +248,7 @@ public class AgentEvaluation {
 
     static void validate(ActionReport req) {
         if (req == null || req.actionKey() == null || req.activity() == null || !AgentMind.ID.matcher(req.activity()).matches()
-                || req.status() == null || !STATUSES.contains(req.status())
+                || req.status() == null || !(STATUSES.contains(req.status()) || "SUCCEEDED".equals(req.status()))
                 || req.source() == null || !SOURCES.contains(req.source())) {
             throw new ApiProblem(400, "INVALID_ACTION", "행동 보고 형식이 올바르지 않습니다.");
         }
@@ -148,6 +258,8 @@ public class AgentEvaluation {
             throw new ApiProblem(400, "INVALID_ACTION", "중복 키 형식이 올바르지 않습니다.");
         if (req.coins() != null && Math.abs((long) req.coins()) > 100_000_000L)
             throw new ApiProblem(400, "INVALID_ACTION", "냥 값이 너무 큽니다.");
+        if (req.worldStateVersion() != null && req.worldStateVersion() < 0)
+            throw new ApiProblem(400, "INVALID_ACTION", "세계 상태 버전이 올바르지 않습니다.");
     }
 
     /** 20초 안에 다시 오면 저장하지 않는다. 원장 값(지갑 · 들고 있는 물고기)을 같이 남겨 기억 오류를 잰다. */
@@ -195,8 +307,20 @@ public class AgentEvaluation {
     }
 
     record Action(Instant at, String activity, String source, String status, int attempts, String failure, String dedupe,
-            int replays) {
+            int replays, String failureClass, String evidence, Instant startedAt) {
+        Action(Instant at, String activity, String source, String status, int attempts, String failure, String dedupe, int replays) {
+            this(at, activity, source, status, attempts, failure, dedupe, replays, null, "none", null);
+        }
+
+        /** 옛 행(분류 열이 비어 있음)도 같은 표로 분류한다 */
+        String failureKind() {
+            return failureClass != null ? failureClass : AgentFailures.classify(failure).name();
+        }
     }
+
+    /** 계산식 버전. 지표 정의(docs/agents/metrics-contract.md)를 바꾸면 올린다 */
+    public static final String FORMULA_VERSION = "eval-v2";
+    static final Duration START_SLA = Duration.ofSeconds(30);
 
     public Map<String, Object> evaluate(int hours) {
         int window = Math.max(1, Math.min(24 * 30, hours));
@@ -214,6 +338,8 @@ public class AgentEvaluation {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("windowHours", window);
         out.put("generatedAt", until);
+        out.put("formulaVersion", FORMULA_VERSION);
+        out.put("failureVersion", AgentFailures.VERSION);
         out.put("agents", rows);
         out.put("totals", totals(rows));
         return out;
@@ -222,10 +348,11 @@ public class AgentEvaluation {
     Map<String, Object> evaluateOne(UUID id, Instant since) {
         Timestamp from = Timestamp.from(since);
         List<Action> actions = db.sql("""
-                SELECT selected_at, activity, source, status, attempts, failure_code, dedupe_key, replays
+                SELECT selected_at, activity, source, status, attempts, failure_code, dedupe_key, replays, failure_class, evidence_level, started_at
                 FROM agent_action_runs WHERE player_id=? AND selected_at>=? ORDER BY selected_at, id
                 """).params(id, from).query((rs, i) -> new Action(rs.getTimestamp(1).toInstant(), rs.getString(2), rs.getString(3),
-                rs.getString(4), rs.getInt(5), rs.getString(6), rs.getString(7), rs.getInt(8))).list();
+                rs.getString(4), rs.getInt(5), rs.getString(6), rs.getString(7), rs.getInt(8), rs.getString(9), rs.getString(10),
+                rs.getTimestamp(11) == null ? null : rs.getTimestamp(11).toInstant())).list();
         List<Beat> beats = db.sql("""
                 SELECT at, activity, state, x, z, progress, waiting, forced, belief_coins, actual_coins, belief_fish, actual_fish
                 FROM agent_heartbeats WHERE player_id=? AND at>=? ORDER BY at, id
@@ -259,6 +386,7 @@ public class AgentEvaluation {
                 "failed", rs.getLong(3))).list());
 
         Map<String, Object> out = new LinkedHashMap<>(actionMetrics(actions));
+        out.put("startLag", startLag(actions, clock.instant()));
         List<Map<String, Object>> stalls = stalls(beats);
         out.put("stalls", stalls);
         out.put("loops", loops(actions));
@@ -309,7 +437,18 @@ public class AgentEvaluation {
         counts.put("cancelled", cancelled);
         counts.put("retries", retries);
         counts.put("replayedReports", replays);
+        // 성공 증거: 서버 원장 증거와 월드 증거가 모두 있는 끝만 "확인된 성공"
+        counts.put("verifiedDone", actions.stream().filter(a -> "DONE".equals(a.status()) && "both".equals(a.evidence())).count());
+        counts.put("unverifiedDone", actions.stream().filter(a -> "DONE".equals(a.status()) && !"both".equals(a.evidence())).count());
         m.put("actions", counts);
+        Map<String, Long> classes = new TreeMap<>();
+        actions.stream().filter(a -> "FAILED".equals(a.status())).forEach(a -> classes.merge(a.failureKind(), 1L, Long::sum));
+        m.put("failureClasses", classes);
+        Map<String, Long> cancels = new TreeMap<>();
+        actions.stream().filter(a -> "CANCELLED".equals(a.status()))
+                .forEach(a -> cancels.merge(a.failure() == null ? "CANCELLED" : a.failure(), 1L, Long::sum));
+        m.put("cancelReasons", cancels);
+        m.put("repeatedFailures", repeatedFailures(actions));
         m.put("goalSuccessRate", successRate(actions.stream().filter(a -> "goal".equals(a.source())).toList()));
         m.put("wrongChoiceRate", selected == 0 ? 0.0 : round((double) wrong / selected));
         m.put("duplicateRate", dedupeDone == 0 ? 0.0 : round((double) extra / dedupeDone));
@@ -339,6 +478,57 @@ public class AgentEvaluation {
         });
         m.put("content", new ArrayList<>(content.values()));
         return m;
+    }
+
+    /**
+     * 선택 후 30초 안에 시작하지 않은 비율. 분모: 고른 지 30초가 지난 행동 (아직 30초 안 된 것은 판단 보류라 뺀다).
+     * 시작 기록 없이 끝난 행동(시작 전 실패 · 취소)은 "시작 안 됨" 으로 센다.
+     */
+    static Map<String, Object> startLag(List<Action> actions, Instant now) {
+        long eligible = 0, late = 0;
+        for (Action a : actions) {
+            if (Duration.between(a.at(), now).compareTo(START_SLA) < 0) continue;
+            eligible++;
+            if (a.startedAt() == null || Duration.between(a.at(), a.startedAt()).compareTo(START_SLA) > 0) late++;
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("eligible", eligible);
+        m.put("notStartedWithin30s", late);
+        m.put("rate", eligible == 0 ? 0.0 : round((double) late / eligible));
+        return m;
+    }
+
+    /** 같은 활동이 같은 실패 종류로 3번 이상 연달아 실패한 활동 (실패 사이 취소는 건너뜀) */
+    static List<Map<String, Object>> repeatedFailures(List<Action> actions) {
+        Map<String, int[]> streak = new LinkedHashMap<>();
+        Map<String, String> cls = new LinkedHashMap<>();
+        Map<String, Integer> worst = new TreeMap<>();
+        Map<String, String> worstCls = new LinkedHashMap<>();
+        for (Action a : actions) {
+            if ("DONE".equals(a.status())) {
+                streak.remove(a.activity());
+            } else if ("FAILED".equals(a.status())) {
+                String k = a.failureKind();
+                int[] s = streak.computeIfAbsent(a.activity(), x -> new int[1]);
+                if (!k.equals(cls.get(a.activity()))) s[0] = 0;
+                cls.put(a.activity(), k);
+                s[0]++;
+                if (s[0] >= AgentFailures.REPLAN_STREAK && s[0] > worst.getOrDefault(a.activity(), 0)) {
+                    worst.put(a.activity(), s[0]);
+                    worstCls.put(a.activity(), k);
+                }
+            }
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        worst.forEach((activity, n) -> {
+            Map<String, Object> r = new LinkedHashMap<>();
+            r.put("activity", activity);
+            r.put("failureClass", worstCls.get(activity));
+            r.put("times", n);
+            r.put("attention", AgentFailures.needsAttention(n));
+            out.add(r);
+        });
+        return out;
     }
 
     static Double successRate(List<Action> actions) {
@@ -450,12 +640,21 @@ public class AgentEvaluation {
 
     @SuppressWarnings("unchecked")
     static Map<String, Object> totals(List<Map<String, Object>> rows) {
-        long selected = 0, done = 0, failed = 0, stalls = 0, loops = 0, autonomous = 0;
+        long selected = 0, done = 0, failed = 0, stalls = 0, loops = 0, autonomous = 0, verified = 0, cancelled = 0;
+        long repeatAgents = 0, attention = 0;
+        Map<String, Long> classes = new TreeMap<>();
         for (Map<String, Object> r : rows) {
             Map<String, Object> a = (Map<String, Object>) r.get("actions");
             selected += (Long) a.get("selected");
             done += (Long) a.get("done");
             failed += (Long) a.get("failed");
+            cancelled += a.get("cancelled") instanceof Long c ? c : 0;
+            verified += a.get("verifiedDone") instanceof Long v ? v : 0;
+            if (r.get("failureClasses") instanceof Map<?, ?> fc) fc.forEach((k, v) -> classes.merge(String.valueOf(k), ((Number) v).longValue(), Long::sum));
+            if (r.get("repeatedFailures") instanceof List<?> rf && !rf.isEmpty()) {
+                repeatAgents++;
+                if (rf.stream().anyMatch(x -> x instanceof Map<?, ?> mm && Boolean.TRUE.equals(mm.get("attention")))) attention++;
+            }
             stalls += ((List<?>) r.get("stalls")).size();
             loops += ((List<?>) r.get("loops")).size();
             autonomous += (Long) r.get("autonomousMinutes");
@@ -465,7 +664,13 @@ public class AgentEvaluation {
         t.put("selected", selected);
         t.put("done", done);
         t.put("failed", failed);
+        t.put("cancelled", cancelled);
+        t.put("verifiedDone", verified);
         t.put("successRate", done + failed == 0 ? null : round((double) done / (done + failed)));
+        t.put("verifiedSuccessRate", done + failed == 0 ? null : round((double) verified / (done + failed)));
+        t.put("failureClasses", classes);
+        t.put("agentsWithRepeatedFailures", repeatAgents);
+        t.put("agentsNeedingAttention", attention);
         t.put("stalls", stalls);
         t.put("loops", loops);
         t.put("autonomousMinutes", autonomous);

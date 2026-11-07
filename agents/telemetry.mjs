@@ -33,14 +33,25 @@ export function failureCodeOf(res, fallback = 'FAILED') {
 
 export function isRetryable(code) { return RETRYABLE.has(code); }
 
+/** 증거 객체: 평평한 짧은 값만 (서버 1000자 제한 · 추론 원문 금지 키는 서버가 거절) */
+export function proofOf(proof) {
+  if (!proof || typeof proof !== 'object' || Array.isArray(proof)) return null;
+  const out = {};
+  for (const [k, v] of Object.entries(proof).slice(0, 10)) {
+    if (v == null) continue;
+    if (['string', 'number', 'boolean'].includes(typeof v)) out[k] = typeof v === 'string' ? v.slice(0, 80) : v;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
 export function safeActivity(activity) {
   const a = String(activity ?? '').toLowerCase().replace(/[^a-z0-9_:-]/g, '_').slice(0, 40);
   return ID.test(a) ? a : 'unknown';
 }
 
 export class ActionTracker {
-  constructor({ api, log = () => {}, uuid = randomUUID, maxQueue = 200 } = {}) {
-    Object.assign(this, { api, log, uuid, maxQueue });
+  constructor({ api, log = () => {}, uuid = randomUUID, maxQueue = 200, fencingToken = () => null, onAdvice = () => {} } = {}) {
+    Object.assign(this, { api, log, uuid, maxQueue, fencingToken, onAdvice });
     this.queue = [];
     this.sending = null;
     this.current = null;
@@ -49,8 +60,16 @@ export class ActionTracker {
   }
 
   /** background: 생활 루프와 따로 도는 큰 결정 · 보상 받기 — 하트비트의 "지금 하는 일"을 덮지 않는다 */
-  begin(activity, { source = 'rule', dedupeKey = null, background = false } = {}) {
-    const action = { key: this.uuid(), activity: safeActivity(activity), source, dedupeKey, attempts: 1, status: 'SELECTED' };
+  /**
+   * 공통 계약(docs/agents/core-contract.md): 모든 실행은 actionKey(멱등 키) · correlationId · worldStateVersion 을 가진다.
+   * decisionId 로 판단 기록과, recoveredFrom 으로 실패한 이전 실행과 잇는다 (복구가 실패를 성공으로 덮지 않음).
+   */
+  begin(activity, { source = 'rule', dedupeKey = null, background = false, decisionId = null, worldStateVersion = null,
+    correlationId = null, recoveredFrom = null } = {}) {
+    const key = this.uuid();
+    const action = { key, activity: safeActivity(activity), source, dedupeKey, attempts: 1, status: 'SELECTED',
+      correlationId: correlationId ?? key, decisionId: Number.isFinite(decisionId) ? decisionId : null,
+      worldStateVersion: Number.isFinite(worldStateVersion) ? worldStateVersion : null, recoveredFrom };
     if (!background) this.current = action;
     this.progressCount++;
     this.push(action, 'SELECTED');
@@ -66,7 +85,10 @@ export class ActionTracker {
   }
   progress(action) { this.progressCount++; if (action.status !== 'RUNNING') this.move(action, 'RUNNING'); }
   retry(action) { action.attempts = Math.min(100, action.attempts + 1); this.progressCount++; }
-  done(action, { coins = null, detail = null } = {}) { this.finish(action, 'DONE', { coins, detail }); }
+  /** serverProof: 콘텐츠 서버가 돌려준 결과(주문 · 판 · 보상 id), worldProof: 실행기가 본 월드 결과(도착 · 손에 든 물고기 · 화면). 둘 다 있어야 확인된 성공 */
+  done(action, { coins = null, detail = null, serverProof = null, worldProof = null } = {}) {
+    this.finish(action, 'DONE', { coins, detail, serverProof, worldProof });
+  }
   fail(action, failureCode, detail = null) { this.finish(action, 'FAILED', { failureCode: failureCode || 'FAILED', detail }); }
   cancel(action, reason = 'CANCELLED', detail = null) { this.finish(action, 'CANCELLED', { failureCode: reason, detail }); }
 
@@ -75,7 +97,8 @@ export class ActionTracker {
     if (!result) return this.fail(action, 'NO_RESULT');
     if (result.cancelled) return this.cancel(action, result.cancelled, result.summary);
     if (result.ok === false || result.failure) return this.fail(action, result.failure || 'FAILED', result.summary);
-    return this.done(action, { coins: Number.isFinite(result.coins) ? result.coins : null, detail: result.summary ?? null });
+    return this.done(action, { coins: Number.isFinite(result.coins) ? result.coins : null, detail: result.summary ?? null,
+      serverProof: proofOf(result.serverProof), worldProof: proofOf(result.worldProof) });
   }
 
   move(action, status) {
@@ -99,6 +122,14 @@ export class ActionTracker {
     if (extra.failureCode) body.failureCode = extra.failureCode;
     if (extra.detail) body.detail = String(extra.detail).slice(0, 300);
     if (Number.isFinite(extra.coins)) body.coins = Math.round(extra.coins);
+    if (action.correlationId) body.correlationId = action.correlationId;
+    if (action.decisionId != null) body.decisionId = action.decisionId;
+    if (action.worldStateVersion != null) body.worldStateVersion = action.worldStateVersion;
+    if (action.recoveredFrom) body.recoveredFrom = action.recoveredFrom;
+    if (extra.serverProof) body.serverProof = extra.serverProof;
+    if (extra.worldProof) body.worldProof = extra.worldProof;
+    const token = this.fencingToken();
+    if (Number.isFinite(token)) body.fencingToken = token;
     this.queue.push(body);
     if (this.queue.length > this.maxQueue) { this.queue.shift(); this.dropped++; }
     this.flush().catch(() => {});
@@ -114,6 +145,7 @@ export class ActionTracker {
         if (!res || res.status === 429 || res.status >= 500) return false; // 서버가 돌아오면 같은 키로 다시
         this.queue.shift(); // 2xx 또는 고칠 수 없는 4xx
         if (!res.ok) this.log(`행동 기록 거절 ${res.status} ${res.json?.code ?? ''}`);
+        else if (res.json?.recovery) this.onAdvice({ activity: body.activity, actionKey: body.actionKey, ...res.json });
       }
       return true;
     })();

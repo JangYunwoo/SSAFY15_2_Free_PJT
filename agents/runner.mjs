@@ -19,7 +19,6 @@
 //    AGENT_ONLY      이 loginId 들만 (쉼표로 구분, 선택)
 //    AGENT_SPEEDUP   시험용: 자리 비움 · 친구 수락 시간을 이 배수만큼 빨리 (운영에서는 쓰지 않음)
 // ============================================================
-import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -40,6 +39,8 @@ import { Goals } from './goals.mjs';
 import { Routine } from './routine.mjs';
 import { dutyFrom, homeWaitMs, leaveReason } from './duty.mjs';
 import { ActionTracker, StallDetector, dedupeControl, heartbeatOf } from './telemetry.mjs';
+import { LeaseClient } from './core/lease.mjs';
+import { IdempotencyKeys, idempotentApi } from './core/idempotency.mjs';
 import { Checkpoint, EventLog, LIFE_EVENT_TYPES, WorldModel } from './world.mjs';
 import { ResourceLocks } from './scheduler.mjs';
 import { MemoryClient, memoriesOfAction, memoryOfChat, memoryOfGoal } from './memory.mjs';
@@ -126,9 +127,16 @@ class Agent {
     this.agentFriendRequests = new Set();
     this.dmSeen = new Map();
     this.operators = new Set(config.operators ?? []);
-    const api = (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}); // key: 같은 일은 같은 키 (예: 텃밭 칸 거두기)
+    // 돈 · 보상 요청의 멱등 키: 같은 일은 같은 키(opts.key), 결과를 모르고 끝난 같은 요청은 그 키를 다시 쓴다 (core/idempotency.mjs)
+    this.idemKeys = new IdempotencyKeys();
+    const api = idempotentApi((method, path, body, headers) => this.http(method, path, body, headers), this.idemKeys);
+    // lease: 한 에이전트는 한 실행기만 움직인다. token 을 행동 기록 · 체크포인트에 실어 오래된 실행기를 막는다
+    this.lease = new LeaseClient({ api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m) });
+    this.leaseLost = false;
     // 평가기: 행동 수명 보고 (멱등 키) · 멈춤 감지
-    this.tracker = new ActionTracker({ api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m) });
+    this.tracker = new ActionTracker({ api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m),
+      fencingToken: () => this.lease.fencingToken(),
+      onAdvice: (a) => { if (a.attention) log(this.who, `주의: ${a.activity} 같은 원인(${a.failureClass}) ${a.streak}번 실패`); } });
     this.stall = new StallDetector();
     this.locks = new ResourceLocks(); // 생활 루프와 큰 결정 루프가 같은 지갑을 동시에 쓰지 않게
     this.lastControlAt = null;
@@ -136,7 +144,7 @@ class Agent {
     const plainApi = (method, path, body) => this.http(method, path, body);
     this.events = new EventLog({ api: plainApi, log: (m) => log(this.who, m) });
     this.world = new WorldModel({ api: plainApi, log: (m) => log(this.who, m) });
-    this.checkpoint = new Checkpoint({ api: plainApi, log: (m) => log(this.who, m) });
+    this.checkpoint = new Checkpoint({ api: plainApi, log: (m) => log(this.who, m), fencingToken: () => this.lease.fencingToken() });
     this.memory = new MemoryClient({ api: plainApi, log: (m) => log(this.who, m) }); // 5단계: 사건 · 관계 · 대화 기억
     this.beats = 0;
     // 사회 · 경제 (8단계): 경제 한도 · 관계 기록 · 같은 실행기 에이전트끼리 소식
@@ -148,7 +156,7 @@ class Agent {
     this.farm = new Farm({ card, api, wander: this.wander, log: (m) => log(this.who, m), occupancy: SHOP_OCCUPANCY }); // 농장 빌딩 층 수용 인원도 같은 장부
     this.minigame = new Minigame({ card, api, wander: this.wander, log: (m) => log(this.who, m) });
     this.life = new Life({ wander: this.wander, card, log: (m) => log(this.who, m), api, farm: this.farm, minigame: this.minigame,
-      tracker: this.tracker, locks: this.locks, available: () => this.online && !this.routine.atHome() });
+      tracker: this.tracker, locks: this.locks, available: () => this.online && !this.leaseLost && !this.routine.atHome() });
     this.life.allows = (activity) => this.budget.allows(activity);
     this.life.plans = this.plans;
     // 15단계: 사람 집단 패턴(보조 신호) · 내 차(산 차를 실제로 탄다)
@@ -238,7 +246,7 @@ class Agent {
     });
     // 목표 관리자 (6단계): 꿈 → 장기 · 중기 · 단기 목표, 서버가 원장으로 완료 판정
     this.planner = new Planner({ card, api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m) });
-    this.goals = new Goals({ card, planner: this.planner, budget: this.budget, context: () => ({ act: this.world.facts?.story?.act ?? null, dailyIncome: this.learner.dailyIncomeEstimate() }), api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
+    this.goals = new Goals({ card, planner: this.planner, budget: this.budget, context: () => ({ act: this.world.facts?.story?.act ?? null, dailyIncome: this.learner.dailyIncomeEstimate() }), api,
       log: (m) => log(this.who, m), stopped: () => this.stopped, tracker: this.tracker, locks: this.locks });
     this.goals.shopsInPerson = true;
     // 2026-11-07 생활 동선 2: 집은 섬에 직접 세우고(배치형 단독주택) 그 집에 들어가 생활한다
@@ -246,14 +254,15 @@ class Agent {
     this.goals.homesInPerson = true;
     this.goalsStarted = false;
     this.questing = new Questing({ card, life: this.life,
-      api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
+      api,
       log: (m) => log(this.who, m), stopped: () => this.stopped, tracker: this.tracker });
     this.questingStarted = false;
     // 메인스토리 실행기 (7단계): 서버가 원장 증거로 판정한 다음 목표를 스케줄러 줄에 넣고 실제 행동으로 진행
     this.story = new StoryOrchestrator({ card, life: this.life, goals: this.goals, questing: this.questing,
-      api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
+      api,
       log: (m) => log(this.who, m), stopped: () => this.stopped });
     this.life.storyRunner = (task) => this.story.perform(task);
+    this.life.worldVersion = () => this.world.version; // 행동 기록 공통 계약: 판단에 쓴 세계 상태 버전
     this.storyStarted = false;
     this.life.onEvent = (kind, info) => {
       this.social.event(kind, info); this.chat.event(kind, info);
@@ -625,6 +634,12 @@ class Agent {
     while (!this.stopped) {
       try {
         if (this.csrf && this.online) {
+          // lease 갱신: 다른 실행기에 넘어갔으면(인계) 이 실행기는 섬에서 나가 움직이지 않는다
+          if (!(await this.lease.renew()) && !this.leaseLost) {
+            this.leaseLost = true;
+            log(this.who, 'lease 없음: 다른 실행기가 움직이는 중 — 섬에서 나감');
+            if (this.ws?.readyState === WebSocket.OPEN) { this.ws.send(JSON.stringify({ t: 'bye' })); this.ws.close(); }
+          }
           const body = heartbeatOf({ tracker: this.tracker, life: this.life, wander: this.wander, away: this.away,
             online: this.online, forced: this.tracker.current?.source === 'admin', coins: this.farm.coins, waiting: this.life.waiting });
           if (this.stall.observe({ state: body.state, progress: body.progress, x: body.x ?? 0, z: body.z ?? 0, waiting: body.waiting })) {
@@ -646,7 +661,7 @@ class Agent {
           await this.learner.refresh();
           await this.budget.refresh();
           this.beats++;
-          if (this.beats % 2 === 0) await this.checkpoint.save(this.life.snapshot());
+          if (this.beats % 2 === 0) await this.checkpoint.save({ ...this.life.snapshot(), idem: this.idemKeys.export() });
           if (this.beats % 5 === 1) {
             const fixed = await this.world.refresh({ life: this.life, farm: this.farm });
             if (fixed.length) log(this.who, `원장으로 기억 고침: ${fixed.join(' · ')}`);
@@ -661,6 +676,7 @@ class Agent {
   async restore() {
     try {
       const saved = await this.checkpoint.load();
+      this.idemKeys.import(saved?.idem); // 결과를 모르고 끝난 돈 · 보상 요청은 재시작 뒤에도 같은 키로
       const what = this.life.restore(saved);
       if (what) log(this.who, `재시작 복원: ${what}`);
     } catch (err) { log(this.who, `복원 실패 (처음부터): ${err.message}`); }
@@ -694,6 +710,13 @@ class Agent {
           await sleep(15_000); continue;
         }
         if (!(await this.loggedIn())) await this.login();
+        // 한 에이전트는 한 실행기만: lease 를 못 얻으면(다른 실행기가 움직이는 중) 만료 · 인계될 때까지 기다린다
+        if (!(await this.lease.acquire())) {
+          if (!this.leaseLost) log(this.who, 'lease 대기: 다른 실행기가 움직이는 중');
+          this.leaseLost = true;
+          await sleep(30_000); continue;
+        }
+        if (this.leaseLost) { this.leaseLost = false; log(this.who, 'lease 다시 얻음 — 하던 생활 이어서'); } // 새 실행기는 섬에 들어갈 때 체크포인트로 복원
         const started = Date.now();
         const hint = await this.stay();
         if (this.stopped) break;
@@ -717,6 +740,7 @@ class Agent {
 
   stop() {
     this.stopped = true;
+    this.lease.release().catch(() => {});
     this.life.stop();
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'bye' }));
     this.ws?.close();

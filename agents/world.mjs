@@ -65,6 +65,8 @@ export class WorldModel {
     Object.assign(this, { api, log, now });
     this.facts = null;
     this.readAt = 0;
+    this.version = null;       // 세계 상태 버전 (원장 · 실행기 상태가 바뀔 때마다 1씩) — 행동 기록 worldStateVersion
+    this.ledgerVersion = null; // 원장 요약 버전 — 실행 직전 검사(precheck)에 보낸다
   }
 
   /** 원장 사실을 읽고, 실행기가 믿고 있던 값과 다르면 고친다 (돌려주는 값: 고친 것 목록) */
@@ -73,6 +75,8 @@ export class WorldModel {
     if (!r?.ok || !r.json?.facts) return [];
     this.facts = r.json.facts;
     this.readAt = this.now();
+    if (Number.isFinite(r.json.version)) this.version = r.json.version;
+    if (Number.isFinite(r.json.ledgerVersion)) this.ledgerVersion = r.json.ledgerVersion;
     return reconcile(this.facts, { life, farm });
   }
 }
@@ -88,8 +92,8 @@ export function reconcile(facts, { life = null, farm = null } = {}) {
 }
 
 export class Checkpoint {
-  constructor({ api, now = () => Date.now(), log = () => {} } = {}) {
-    Object.assign(this, { api, now, log });
+  constructor({ api, now = () => Date.now(), log = () => {}, fencingToken = () => null } = {}) {
+    Object.assign(this, { api, now, log, fencingToken });
     this.version = 0;
     this.lastKey = null;
   }
@@ -99,7 +103,10 @@ export class Checkpoint {
     const key = JSON.stringify(state);
     if (key === this.lastKey) return false;
     this.version = Math.max(this.version + 1, this.now());
-    const r = await this.api('PUT', '/api/v1/agent/runtime-state', { version: this.version, state }).catch(() => null);
+    const body = { version: this.version, state };
+    const token = this.fencingToken();
+    if (Number.isFinite(token)) body.fencingToken = token; // 인계된 뒤의 오래된 실행기 저장은 서버가 막는다
+    const r = await this.api('PUT', '/api/v1/agent/runtime-state', body).catch(() => null);
     if (r?.ok) { this.lastKey = key; return true; }
     return false;
   }
