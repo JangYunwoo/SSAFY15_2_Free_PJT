@@ -128,10 +128,17 @@ public class AgentMind {
      * 채팅 답 · 먼저 거는 말 (opener=true 면 message 없이 지금 활동 · 장소로 짧은 말 하나).
      * primaryLanguage: 먼저 거는 말의 언어 (ko · en · ja · zh)
      */
+    /** memory: 서버 대화 상태 요약 (직전 주제 · 답 못 한 질문 의도 · 약속) — 원문 아님. speakerId: 섬 공개 번호 또는 UUID */
     public record ChatReplyRequest(String message, String speaker, List<String> recentReplies,
-            List<String> recentConversation, Persona persona, Boolean opener, String activity, String place, String primaryLanguage) {
+            List<String> recentConversation, Persona persona, Boolean opener, String activity, String place, String primaryLanguage,
+            String speakerId, Map<String, Object> memory) {
+        public ChatReplyRequest(String message, String speaker, List<String> recentReplies,
+                List<String> recentConversation, Persona persona, Boolean opener, String activity, String place, String primaryLanguage) {
+            this(message, speaker, recentReplies, recentConversation, persona, opener, activity, place, primaryLanguage, null, null);
+        }
+
         public ChatReplyRequest(String message, String speaker, List<String> recentReplies, List<String> recentConversation, Persona persona) {
-            this(message, speaker, recentReplies, recentConversation, persona, null, null, null, null);
+            this(message, speaker, recentReplies, recentConversation, persona, null, null, null, null, null, null);
         }
     }
 
@@ -232,6 +239,13 @@ public class AgentMind {
         return Map.of("id", decisionId);
     }
 
+    private AgentCounterparts counterparts;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void counterparts(AgentCounterparts counterparts) {
+        this.counterparts = counterparts;
+    }
+
     /** 상담원 · 시스템 · 설명조 말투 (사람 유저처럼 안 보임) */
     static final Pattern SERVICE_TONE = Pattern.compile(".*(언니|오빠|고쳐.{0,5}(게요|드릴게요)|수정.{0,5}(게요|드릴게요)|도와\\s*드릴|안내해|문의|궁금하신|말씀해\\s*주|확인해\\s*드|도움이\\s*필요|AI|인공지능|저는 에이전트|시스템).*");
 
@@ -247,7 +261,7 @@ public class AgentMind {
         if (req == null || (!opener && (req.message() == null || req.message().isBlank() || req.message().length() > 300)))
             throw new ApiProblem(400, "INVALID_REQUEST", "채팅은 1~300자로 입력해 주세요.");
         Map<String, Object> out = new LinkedHashMap<>();
-        UUID counterpart = opener ? null : turns.playerByName(req.speaker());
+        UUID counterpart = opener ? null : counterparts == null ? turns.playerByName(req.speaker()) : counterparts.idOf(req.speakerId(), req.speaker());
         List<String> conversation = opener ? List.of() : recentConversation(playerId, req.speaker(), req.recentConversation());
         List<String> theirs = conversation.stream().filter(l -> l.startsWith("상대:")).map(l -> l.substring(3).strip()).toList();
         boolean theyUseCasual = theirs.size() >= 2 && theirs.stream().noneMatch(AgentUserChatLearning::polite);
@@ -290,6 +304,7 @@ public class AgentMind {
                     + "\n내가 최근에 한 답변(반복 금지):\n- " + String.join("\n- ", recent)
                     + "\n이 상대와 최근 대화:\n- " + String.join("\n- ", conversation)
                     + "\n내 기억 (출처대로만 믿기):\n- " + String.join("\n- ", remembered)
+                    + "\n이 상대와 대화 상태 (서버 요약, 사실 아님): " + conversationMemory(req.memory())
                     + "\n지금 받은 말:\n" + clip(req.message(), 300);
         }
         Optional<String> raw = think(playerId, opener ? "chat_opener" : "chat", opener ? AgentAiGate.Priority.LOW : AgentAiGate.Priority.NORMAL,
@@ -302,6 +317,19 @@ public class AgentMind {
         out.put("by", "ai");
         out.put("reason", null);
         return out;
+    }
+
+    /** 대화 상태 요약 → 한 줄 (직전 주제 · 답 못 한 질문 · 약속). 알 수 없는 값은 버린다 */
+    static String conversationMemory(Map<String, Object> memory) {
+        if (memory == null || memory.isEmpty()) return "없음";
+        List<String> parts = new ArrayList<>();
+        Object topic = memory.get("lastTopic");
+        if (topic instanceof String t && t.matches("[a-z_:]{1,40}")) parts.add("직전 주제 " + t);
+        Object q = memory.get("unansweredIntent");
+        if (q instanceof String t && AgentUtterances.INTENTS.contains(t)) parts.add("아직 답 못 한 질문 종류 " + t + " (먼저 이어서 답하기)");
+        if (memory.get("promise") instanceof Map<?, ?> p && p.get("status") instanceof String st && st.matches("[a-z]{1,12}"))
+            parts.add("약속 " + clip(String.valueOf(p.get("activity")), 20) + " " + st + " (지킬 수 없으면 말로 새로 약속하지 않기)");
+        return parts.isEmpty() ? "없음" : String.join(" · ", parts);
     }
 
     /** LLM 이 만든 한 줄 검사. 문제가 없으면 null, 있으면 구조화된 이유 */

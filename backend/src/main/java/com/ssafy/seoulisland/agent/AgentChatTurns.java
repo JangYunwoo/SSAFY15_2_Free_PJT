@@ -41,7 +41,18 @@ public class AgentChatTurns {
     public record Relation(String relation, String tone) {
     }
 
-    public record ClaimRequest(String kind, String messageId, String speaker, String text, String target) {
+    /** speakerId · targetId: 섬 공개 번호 또는 플레이어 UUID (있으면 닉네임보다 먼저) */
+    public record ClaimRequest(String kind, String messageId, String speaker, String text, String target, String speakerId, String targetId) {
+        public ClaimRequest(String kind, String messageId, String speaker, String text, String target) {
+            this(kind, messageId, speaker, text, target, null, null);
+        }
+    }
+
+    private AgentCounterparts counterparts;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void counterparts(AgentCounterparts counterparts) {
+        this.counterparts = counterparts;
     }
 
     private final JdbcClient db;
@@ -101,7 +112,9 @@ public class AgentChatTurns {
         String kind = req == null || req.kind() == null ? "reply" : req.kind();
         if (!List.of("reply", "opener").contains(kind)) throw new ApiProblem(400, "INVALID_KIND", "kind 는 reply 또는 opener 입니다.");
         Instant now = clock.instant();
-        UUID counterpart = playerByName("reply".equals(kind) ? req.speaker() : req.target());
+        boolean reply = "reply".equals(kind);
+        UUID counterpart = counterparts != null ? counterparts.idOf(reply ? req.speakerId() : req.targetId(), reply ? req.speaker() : req.target())
+                : playerByName(reply ? req.speaker() : req.target());
         Relation rel = relation(agentId, counterpart, false);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("relation", rel.relation());

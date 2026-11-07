@@ -84,6 +84,12 @@ public class AgentUtterancesController {
         return utterances.smallTalk(me.playerId(), req);
     }
 
+    /** 말로 한 약속을 서버 사회 계획에 잇기 (터미널 2 §11) */
+    @PostMapping("/api/v1/agent/dialogue/promise")
+    public Map<String, Object> promise(@CurrentPlayer PlayerPrincipal me, @RequestBody AgentUtterances.PromiseRequest req) {
+        return utterances.linkPromise(me.playerId(), req);
+    }
+
     @PostMapping("/api/v1/agent/dialogue/usage")
     public Map<String, Object> usage(@CurrentPlayer PlayerPrincipal me, @RequestBody AgentUtterances.UsageRequest req) {
         return utterances.recordAiLine(me.playerId(), req);
