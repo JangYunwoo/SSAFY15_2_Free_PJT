@@ -13,6 +13,7 @@ import OnlinePlayers from './OnlinePlayers.jsx';
 import { DrawnVehicles, PlacedHomes } from './Content.jsx';
 import { askText, askConfirm } from './adminDialog.js';
 import { playerPageNumbers } from './playerPagination.js';
+import { ACCOUNT_TABS, accountBadge, accountTabCount } from './agentAdminUx.js';
 
 // 유저: 목록 (접속 중 거르기 포함) · 한 사람 화면 (이름표 · 메인 미션 · 냥 · 우편 · 제재)
 const { callOnce } = adminApi(call, newKey);
@@ -29,13 +30,15 @@ const TITLE_COLORS = [
 ];
 
 
-const PLAYER_FILTERS = [['', '활성 계정'], ['online', '지금 접속'], ['new', '최근 7일 가입'], ['beta', '베타 테스터'], ['admin', '관리자'], ['suspended', '정지']];
+const PLAYER_FILTERS = [['', '활성 계정'], ['online', '지금 접속'], ['new', '최근 7일 가입'], ['beta', '베타 테스터'], ['suspended', '정지']];
 const PLAYER_SORTS = [['recent', '최근 가입순'], ['seen', '최근 접속순'], ['coin', '잔액 많은순'], ['oldest', '오래된 가입순']];
 
-// 들어오면 활성 목록 (최근 가입순 50명). 삭제·더미는 별도 필터, 페이지를 바꿔서 본다.
+// 들어오면 실제 유저(REAL_USER)의 활성 목록 (최근 가입순 50명). AI · 관리자 · 시험 계정은 탭으로 따로 (서버가 정한 계정 유형, 닉네임으로 추정 안 함).
+// 삭제 계정은 따로, 페이지를 바꿔서 본다.
 export default function Players({ focus, initialFilter, api, onSelect }) {
   const [q, setQ] = useState('');
-  const [filter, setFilter] = useState(initialFilter || '');
+  const [type, setType] = useState(initialFilter === 'experiment' ? 'TEST' : initialFilter === 'admin' ? 'ADMIN' : 'REAL_USER');
+  const [filter, setFilter] = useState(['experiment', 'admin'].includes(initialFilter) ? '' : initialFilter || '');
   const [sort, setSort] = useState('recent');
   const [list, setList] = useState(null);
   const [pagination, setPagination] = useState({ page: 1, pageSize: 50, totalElements: 0, totalPages: 0 });
@@ -49,7 +52,7 @@ export default function Players({ focus, initialFilter, api, onSelect }) {
   const load = useCallback((page = 1, query = q) => {
     setError('');
     const offset = (Math.max(1, page) - 1) * pagination.pageSize;
-    const params = new URLSearchParams({ q: query, filter, sort, offset: String(offset) });
+    const params = new URLSearchParams({ q: query, type: filter === 'deleted' ? 'ALL' : type, filter, sort, offset: String(offset) });
     call('GET', `/admin/players?${params}`)
       .then((r) => {
         setList(r.players);
@@ -58,19 +61,18 @@ export default function Players({ focus, initialFilter, api, onSelect }) {
         setUpdatedAt(r.updatedAt);
       })
       .catch((err) => setError(why(err)));
-  }, [q, filter, sort, pagination.pageSize]);
-  // 거르기 · 순서가 바뀌면 바로 다시 (검색어는 [찾기]를 눌렀을 때만)
+  }, [q, type, filter, sort, pagination.pageSize]);
+  // 탭 · 거르기 · 순서가 바뀌면 바로 다시 (검색어는 [찾기]를 눌렀을 때만)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { load(1); }, [filter, sort]);
+  useEffect(() => { load(1); }, [type, filter, sort]);
   useEffect(() => {
     const timer = window.setInterval(() => { if (!document.hidden) load(pagination.page); }, 10_000);
     return () => window.clearInterval(timer);
   }, [load, pagination.page]);
   const search = (e) => { e?.preventDefault(); load(1); };
-  const online = (summary?.onlineUsers || 0) + (summary?.onlineAdmins || 0);
   const deletedView = filter === 'deleted';
-  const experimentView = filter === 'experiment';
-  const memberView = !deletedView && !experimentView;
+  const experimentView = !deletedView && type === 'TEST';
+  const pickTab = (t) => { setType(t); if (filter === 'deleted') setFilter(''); };
   return (
     <section className="split">
       <div>
@@ -78,17 +80,17 @@ export default function Players({ focus, initialFilter, api, onSelect }) {
           <div><h2>회원 현황</h2><small>{updatedAt ? `${new Date(updatedAt).toLocaleTimeString('ko-KR')} 기준 · 10초마다 갱신` : '불러오는 중'}</small></div>
           <button type="button" className="ghost refresh" onClick={() => load(pagination.page)}>새로고침</button>
         </div>
-        {/* 숫자 칸을 누르면 그 계정만 목록에 (관리자 → 관리자만 · 현재 접속 → 접속 중만) */}
+        {/* 숫자 칸 · 탭: 계정 유형별로 따로 센다 (한 계정은 한 유형에만, 삭제 계정은 따로) */}
         {summary && <div className="player-summary" aria-live="polite">
-          <button type="button" className={filter === '' ? 'on' : ''} aria-pressed={filter === ''} onClick={() => setFilter('')}><b>{summary.activeUsers}</b><span>일반 유저</span></button>
-          <button type="button" className={filter === 'admin' ? 'on' : ''} aria-pressed={filter === 'admin'} onClick={() => setFilter('admin')}><b>{summary.activeAdmins}</b><span>관리자</span></button>
-          <button type="button" className={filter === 'online' ? 'on' : ''} aria-pressed={filter === 'online'} onClick={() => setFilter('online')}><b>{online}</b><span>현재 접속 <small>일반 {summary.onlineUsers} · 관리자 {summary.onlineAdmins}</small></span></button>
-          <button type="button" className={experimentView ? 'on' : ''} aria-pressed={experimentView} onClick={() => setFilter('experiment')}><b>{summary.experimentAccounts}</b><span>실험계정 <small>bot · 부하 테스트</small></span></button>
+          {ACCOUNT_TABS.map((t) => <button key={t.type} type="button" className={!deletedView && type === t.type ? 'on' : ''} aria-pressed={!deletedView && type === t.type}
+            onClick={() => pickTab(t.type)}><b>{accountTabCount(summary, t.type)}</b><span>{t.label}</span></button>)}
+          <button type="button" className={type === 'REAL_USER' && filter === 'online' ? 'on' : ''} aria-pressed={type === 'REAL_USER' && filter === 'online'} onClick={() => { setType('REAL_USER'); setFilter('online'); }}>
+            <b>{summary.onlineUsers ?? 0}</b><span>지금 접속 <small>실제 유저 · AI {summary.onlineAgents ?? 0} · 관리자 {summary.onlineAdmins ?? 0} 따로</small></span></button>
           <button type="button" className={`excluded${deletedView ? ' on' : ''}`} aria-pressed={deletedView} onClick={() => setFilter('deleted')}><b>{summary.deletedAccounts}</b><span>삭제 계정 <small>전체 기록 {summary.totalAccounts}</small></span></button>
         </div>}
-        <div className="account-tabs" role="tablist" aria-label="계정 목록 구분">
-          <button type="button" role="tab" aria-selected={memberView} className={memberView ? 'on' : ''} onClick={() => setFilter('')}>사용 계정</button>
-          <button type="button" role="tab" aria-selected={experimentView} className={experimentView ? 'on' : ''} onClick={() => setFilter('experiment')}>실험계정 <span>{summary?.experimentAccounts ?? 0}</span></button>
+        <div className="account-tabs" role="tablist" aria-label="계정 유형">
+          {ACCOUNT_TABS.map((t) => <button key={t.type} type="button" role="tab" aria-selected={!deletedView && type === t.type} className={!deletedView && type === t.type ? 'on' : ''} onClick={() => pickTab(t.type)}>
+            {t.label} <span>{summary ? accountTabCount(summary, t.type) : 0}</span></button>)}
           <button type="button" role="tab" aria-selected={deletedView} className={deletedView ? 'on' : ''} onClick={() => setFilter('deleted')}>삭제된 계정 <span>{summary?.deletedAccounts ?? 0}</span></button>
         </div>
         <form className="row" onSubmit={search}>
@@ -97,26 +99,28 @@ export default function Players({ focus, initialFilter, api, onSelect }) {
           {q && <button type="button" className="ghost" onClick={() => { setQ(''); load(1, ''); }}>지우기</button>}
         </form>
         <div className="row">
-          {memberView && <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="사용 계정 필터">
+          {!deletedView && <select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="사용 계정 필터">
             {PLAYER_FILTERS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
           </select>}
-          {experimentView && <span className="muted deleted-note">bot 및 부하 테스트용 계정입니다. 계정과 기록은 유지됩니다.</span>}
+          {experimentView && <span className="muted deleted-note">부하 시험 봇 · 성능 시험 계정입니다. 계정과 기록은 유지됩니다.</span>}
+          {!deletedView && type === 'AI_AGENT' && <span className="muted deleted-note">AI 에이전트는 [에이전트 운영]에서 관리합니다. 실제 유저 통계 · 학습 표본에서 빠집니다.</span>}
           {deletedView && <span className="muted deleted-note">소프트 딜리트된 계정만 표시합니다.</span>}
           <select value={sort} onChange={(e) => setSort(e.target.value)}>
             {PLAYER_SORTS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
           </select>
         </div>
-        {filter === 'online' && <OnlinePlayers api={api} onOpenPlayer={pick} />}
+        {filter === 'online' && type === 'REAL_USER' && <OnlinePlayers api={api} onOpenPlayer={pick} />}
         {error && <p className="error">{error}</p>}
         {list === null && !error && <p className="muted">불러오는 중…</p>}
         {list && list.length === 0 && <p className="muted">조건에 맞는 유저가 없어요.</p>}
         {list && list.length > 0 && (
           <div className="scroll-x"><table className="player-table">
-            <thead><tr><th>닉네임</th><th>잔액</th><th>가입</th><th>최근 접속</th><th>상태</th><th>접속</th></tr></thead>
+            <thead><tr><th>닉네임</th><th>유형</th><th>잔액</th><th>가입</th><th>최근 접속</th><th>상태</th><th>접속</th></tr></thead>
             <tbody>
               {list.map((p) => (
                 <tr key={p.id} className={selected === p.id ? 'on' : ''} onClick={() => pick(p.id)}>
-                  <td>{p.nickname}{p.experimentAccount ? <span className="experiment-badge">실험계정</span> : null}{p.role === 'ADMIN' ? <span className="role-badge">관리자</span> : null}{p.betaTester ? ' 🧪' : ''}</td><td>{bell(p.coinBalance)}</td>
+                  <td>{p.nickname}{p.betaTester ? ' 🧪' : ''}</td>
+                  <td>{accountBadge(p.accountType) ? <span className={p.experimentAccount ? 'experiment-badge' : 'role-badge'}>{accountBadge(p.accountType)}</span> : <span className="muted">유저</span>}</td><td>{bell(p.coinBalance)}</td>
                   <td>{shortDate(p.createdAt)}</td><td>{shortDate(p.lastSeenAt)}</td><td>{statusLabel(p.status)}</td><td>{p.online ? '🟢' : ''}</td>
                 </tr>
               ))}
@@ -222,7 +226,7 @@ function PlayerDetail({ id, api }) {
   const a = p.assets;
   return (
     <div className="card">
-      <h2>{p.nickname} {p.experimentAccount ? <span className="experiment-badge">실험계정</span> : null} {live ? <small>🟢 접속 중</small> : p.online ? <small>🟡 방금까지 접속</small> : null}</h2>
+      <h2>{p.nickname} {accountBadge(p.accountType) ? <span className={p.experimentAccount ? "experiment-badge" : "role-badge"}>{accountBadge(p.accountType)}</span> : null} {live ? <small>🟢 접속 중</small> : p.online ? <small>🟡 방금까지 접속</small> : null}</h2>
       <form className="title-form" onSubmit={saveTitle}>
         <div className="title-form-head">
           <div><h3>이름표 꾸미기</h3><small>게임에서 보일 모습을 바로 확인하고 저장해요.</small></div>

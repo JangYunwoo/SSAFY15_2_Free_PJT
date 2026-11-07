@@ -20,7 +20,7 @@ import Notices from './Notices.jsx';
 import Audit from './Audit.jsx';
 import Ops from './Ops.jsx';
 import Npc from './Npc.jsx';
-import Agents from './Agents.jsx';
+import Agents, { AgentAlertsPage, AgentCandidatesPage, AgentCreatePage, AgentDialoguePage, AgentListPage, AgentWorkforcePage } from './Agents.jsx';
 import { Login, Logout } from './Login.jsx';
 import DialogHost from './DialogHost.jsx';
 import ContentAdmin from './ContentAdmin.jsx';
@@ -63,6 +63,10 @@ export default function AdminApp() {
   const [ticket, setTicket] = useState(null); // 체크리스트에서 누른 티켓을 QA 보드에서 열기
   const clearTicket = useCallback(() => setTicket(null), []);
   const openPlayer = useCallback((id) => go('players', id), [go]);
+  // 에이전트 생성 버튼(목록 위 · 전체 현황): 고른 방식으로 새 에이전트 화면에서 바로 초안을 만든다
+  const [agentIntent, setAgentIntent] = useState(null);
+  const createAgent = useCallback((mode) => { setAgentIntent(mode); go('agent-new'); }, [go]);
+  const clearAgentIntent = useCallback(() => setAgentIntent(null), []);
 
   const check = useCallback(() => {
     api.check()
@@ -137,7 +141,13 @@ export default function AdminApp() {
         {tab === 'ops' && <Ops onOpenTab={go} />}
         {tab === 'battle' && <BattleOps />}
         {tab === 'npc' && <Npc />}
-        {tab === 'agents' && <Agents />}
+        {tab === 'agents' && <Agents onOpenTab={go} onCreate={createAgent} />}
+        {tab === 'agent-list' && <AgentListPage onCreate={createAgent} />}
+        {tab === 'agent-new' && <AgentCreatePage intent={agentIntent} onIntentUsed={clearAgentIntent} onOpenTab={go} />}
+        {tab === 'agent-workforce' && <AgentWorkforcePage />}
+        {tab === 'agent-alerts' && <AgentAlertsPage />}
+        {tab === 'agent-dialogue' && <AgentDialoguePage />}
+        {tab === 'agent-utterances' && <AgentCandidatesPage />}
       </main>
       <DialogHost />
     </div>

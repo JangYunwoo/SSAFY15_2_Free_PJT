@@ -5,8 +5,11 @@ import { MENU, TABS, parseRoute, routeHash, tabLabel, groupOf } from '../admin/a
 
 // 관리자 왼쪽 메뉴 · 주소(#탭): 새로고침 · 뒤로가기에도 보던 화면 그대로
 
-test('메뉴: 다섯 묶음, 탭 이름이 겹치지 않고, 접속 중은 따로 탭이 아니다', () => {
-  assert.deepEqual(MENU.map((g) => g.label), ['오늘 할 일', '유저', '콘텐츠 · 운영', '분석', '개발용']);
+test('메뉴: 여섯 묶음(에이전트 운영 따로), 탭 이름이 겹치지 않고, 접속 중은 따로 탭이 아니다', () => {
+  assert.deepEqual(MENU.map((g) => g.label), ['오늘 할 일', '유저', '에이전트 운영', '콘텐츠 · 운영', '분석', '개발용']);
+  assert.deepEqual(MENU.find((g) => g.id === 'agents').tabs.map(([, l]) => l),
+    ['전체 현황', '에이전트 목록', '새 에이전트 만들기', '출퇴근 · 인원', '경고 · 실패', '대화 품질', '고급 후보 관리']);
+  assert.equal(groupOf('agents'), 'agents', '옛 #agents 주소는 전체 현황으로');
   const ids = TABS.map(([id]) => id);
   assert.equal(new Set(ids).size, ids.length);
   assert.ok(!ids.includes('online'));
@@ -42,5 +45,5 @@ test('화면 파일 나누기: AdminApp 은 메뉴 · 주소만, 큰 화면은 �
     assert.ok(readdirSync(new URL('../admin/', import.meta.url)).includes(f), f);
   }
   const players = readFileSync(new URL('../admin/Players.jsx', import.meta.url), 'utf8');
-  assert.match(players, /filter === 'online' && <OnlinePlayers/);
+  assert.match(players, /filter === 'online' && type === 'REAL_USER' && <OnlinePlayers/);
 });
