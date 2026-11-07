@@ -22,6 +22,7 @@ export const MENU = [
     ['seasons', '레이스 시즌'],
     ['battle', '배틀 경기'],
     ['npc', '주민 (NPC)'],
+    ['agents', '에이전트'],
     ['ops', '운영 상태'],
     ['switches', '기능 스위치'],
   ] },
@@ -42,7 +43,7 @@ export const NAV_KEYS = Object.freeze({ today: 'adminNavToday', users: 'adminNav
 export const TAB_KEYS = Object.freeze({
   dashboard: 'adminTabDashboard', qa: 'adminTabQa', checklist: 'adminTabChecklist', reports: 'adminTabReports', players: 'adminTabPlayers', 'chat-history': 'adminTabChatHistory',
   campaigns: 'adminTabCampaigns', notices: 'adminTabNotices', content: 'adminTabContent', generation: 'adminTabGeneration', fishing: 'adminTabFishing', seasons: 'adminTabSeasons',
-  battle: 'adminTabBattle', npc: 'adminTabNpc', ops: 'adminTabOps', switches: 'adminTabSwitches', retention: 'adminTabRetention', heatmap: 'adminTabHeatmap', story: 'adminTabStory',
+  battle: 'adminTabBattle', npc: 'adminTabNpc', ops: 'adminTabOps', switches: 'adminTabSwitches', retention: 'adminTabRetention', heatmap: 'adminTabHeatmap', story: 'adminTabStory', agents: 'adminTabAgents',
   economy: 'adminTabEconomy', queries: 'adminTabQueries', audit: 'adminTabAudit',
 });
 /** 탭 이름을 현재 언어로 (t 가 키를 모르면 한국어 라벨) */

@@ -1,0 +1,367 @@
+import { useCallback, useEffect, useState } from 'react';
+import { call } from '../src/api/v1.js';
+import { when, why } from './adminFormat.js';
+import { askText } from './adminDialog.js';
+import { AgentConsole, CreateAgent, KOREAN_LEVEL_LABEL, LOCALE_LABEL, STAT_LABEL } from './AgentConsole.jsx';
+import AgentUtterances from './AgentUtterances.jsx';
+
+/** 지금 하는 일: 가장 최근 판단이 아직 끝나지 않았으면 그것, 끝났으면 쉬는 중 */
+function nowDoing(agent) {
+  const d = (agent?.decisions || [])[0];
+  if (!d) return '아직 없음';
+  if (d.result) return '쉬는 중 (방금 일 하나 끝냄)';
+  return `${d.reason} (${when(d.at)}부터)`;
+}
+
+function AgentUsersLog() {
+  const [data, setData] = useState(null);
+  const [metrics, setMetrics] = useState(null);
+  const [patterns, setPatterns] = useState(null);
+  const [evaluation, setEvaluation] = useState(null);
+  const [usage, setUsage] = useState(null);
+  const [social, setSocial] = useState(null);
+  const [population, setPopulation] = useState(null);
+  const [homeCar, setHomeCar] = useState(null);
+  const [error, setError] = useState('');
+  // 요청은 따로따로: 통계(30일 패턴 · 24시간 지표)가 느려도 표는 보이게. 기본 5초로는 운영 데이터에서 끊겨서 20초
+  const load = useCallback(() => {
+    setError('');
+    const slow = 20_000;
+    call('GET', '/admin/agents?limit=20', null, null, slow).then(setData).catch((e) => setError(why(e)));
+    call('GET', '/admin/agents/metrics?hours=24', null, null, slow).then(setMetrics).catch((e) => setError((prev) => prev || `지표: ${why(e)}`));
+    call('GET', '/admin/agents/human-patterns?days=30', null, null, slow).then(setPatterns).catch((e) => setError((prev) => prev || `행동패턴: ${why(e)}`));
+    call('GET', '/admin/agents/evaluation?hours=24', null, null, slow).then(setEvaluation).catch((e) => setError((prev) => prev || `평가: ${why(e)}`));
+    call('GET', '/admin/agents/ai-usage?hours=24', null, null, slow).then(setUsage).catch(() => {});
+    call('GET', '/admin/agents/social-metrics?hours=24', null, null, slow).then(setSocial).catch(() => {});
+    call('GET', '/admin/agents/population', null, null, slow).then(setPopulation).catch(() => {});
+    call('GET', '/admin/agents/home-car', null, null, slow).then(setHomeCar).catch(() => {});
+  }, []);
+  useEffect(load, [load]);
+  const COMMUTE_MODE = { random: '랜덤 (가끔 집에 감)', fixed: '매시 정한 분에 나갔다 돌아옴', off: '안 나감' };
+  const saveSettings = async (agent, settings) => {
+    const reason = await askText(`${agent.nickname} 설정을 바꾸는 이유`);
+    if (!reason || reason.trim().length < 2) return;
+    call('POST', `/admin/agents/${agent.playerId}/control`, { settings, reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
+  };
+  const commute = async (agent) => {
+    const cur = agent.control?.settings?.commute || { mode: 'random' };
+    const raw = await askText(`출퇴근: random | fixed 분 복귀분 | off\n예) fixed 30 1 → 매시 30분에 나갔다 1분 뒤 복귀\n현재: ${cur.mode}${cur.mode === 'fixed' ? ` ${cur.minute} ${cur.backMinutes ?? 1}` : ''}`);
+    if (!raw) return;
+    const [mode, minute, back] = raw.trim().split(/\s+/);
+    if (!COMMUTE_MODE[mode]) { setError('random · fixed · off 중 하나로 적어 주세요.'); return; }
+    const settings = { commute: mode === 'fixed' ? { mode, minute: Number(minute), backMinutes: Number(back) || 1 } : { mode } };
+    if (mode === 'fixed' && !(Number.isInteger(settings.commute.minute) && settings.commute.minute >= 0 && settings.commute.minute <= 59)) { setError('분은 0~59 로 적어 주세요.'); return; }
+    saveSettings(agent, settings);
+  };
+  const tune = async (agent) => {
+    const defaults = Object.fromEntries((patterns?.learnedStats || []).map((x) => [x.key, x.average]));
+    const current = { ...defaults, ...(agent.control?.stats || {}) };
+    const raw = await askText(`성향을 쉼표로 입력하세요. 예: life=31,story=45,minigame=31,social=37,explore=47\n현재: ${Object.entries(current).map(([k, v]) => `${k}=${v}`).join(',')}`);
+    if (!raw) return;
+    const stats = Object.fromEntries(raw.split(',').map((x) => x.trim().split('=')).filter(([k, v]) => STAT_LABEL[k] && /^\d+$/.test(v)).map(([k, v]) => [k, Number(v)]));
+    if (Object.keys(stats).length !== 5 || Object.values(stats).some((v) => v < 0 || v > 100)) { setError('성향 5개를 0~100으로 입력해 주세요.'); return; }
+    const reason = await askText(`${agent.nickname}의 성향을 조정하는 이유`);
+    if (!reason || reason.trim().length < 2) return;
+    call('POST', `/admin/agents/${agent.playerId}/control`, { activity: 'auto', stats, reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
+  };
+  const rateChat = async (agent, text, positive) => {
+    const reason = await askText(`${agent.nickname}의 이 말을 ${positive ? '좋아요' : '싫어요'}로 평가하는 이유`);
+    if (!reason || reason.trim().length < 2) return;
+    call('POST', `/admin/agents/${agent.playerId}/chat-feedback`, { text, positive, reason: reason.trim() })
+      .then(load).catch((e) => setError(why(e)));
+  };
+  /** 상세 패널 아래: 꿈 · 지금 하는 일 · 출퇴근 · 켜기/끄기 · 성향 · 판단 · 최근 일기 · 말투 평가 · 메인스토리 */
+  const extras = (row) => {
+    const agent = data?.agents?.find((x) => x.playerId === row.playerId) || row;
+    return (
+      <div>
+        <p><b>꿈:</b> {agent.wish || '아직 모름'} · <b>지금 하는 일:</b> {nowDoing(agent)} · 사람다움 {metrics?.agents?.find((x) => x.playerId === agent.playerId)?.humanLikeScore ?? '-'}점</p>
+        <p><b>출퇴근:</b> {(() => { const c = agent.control?.settings?.commute; return !c || c.mode === 'random' ? '랜덤 (카드 기본값)' : c.mode === 'off' ? '안 나감' : `매시 ${c.minute}분 → ${c.backMinutes ?? 1}분 뒤 복귀`; })()}
+          {' '}<button type="button" className="ghost" onClick={() => commute(agent)}>출퇴근 바꾸기</button>
+          {' · '}<b>상태:</b> {agent.control?.settings?.enabled === false ? '꺼짐' : '켜짐'}
+          {' '}<button type="button" className="ghost" onClick={() => saveSettings(agent, { enabled: agent.control?.settings?.enabled === false })}>{agent.control?.settings?.enabled === false ? '켜기' : '끄기'}</button>
+        </p>
+        <p><b>성향:</b> {Object.entries(agent.control?.stats || {}).map(([k, v]) => `${STAT_LABEL[k] || k} ${v}`).join(' · ') || '카드 기본값'}
+          {' '}<button type="button" className="ghost" onClick={() => tune(agent)}>성향 조정</button></p>
+        <table>
+          <thead><tr><th>시각</th><th>고른 이유</th><th>누가</th><th>결과</th></tr></thead>
+          <tbody>{(agent.decisions || []).slice(0, 6).map((d) => (
+            <tr key={d.id}><td>{when(d.at)}</td><td>{d.reason}</td><td>{d.by === 'ai' ? 'AI' : '규칙'}</td><td>{d.result || '진행 중'}</td></tr>
+          ))}</tbody>
+        </table>
+        <p className="muted">최근 일기: {(agent.journal || []).slice(0, 5).map((j) => j.summary).join(' · ') || '없음'}</p>
+        {(agent.journal || []).filter((j) => j.kind === 'chat').slice(0, 5).map((j) => (
+          <div className="row" key={j.id}>
+            <span className="muted">{j.summary}</span>
+            <button type="button" className="ghost" aria-label={`${j.summary} 좋아요`} onClick={() => rateChat(agent, j.summary, true)}>👍</button>
+            <button type="button" className="ghost" aria-label={`${j.summary} 싫어요`} onClick={() => rateChat(agent, j.summary, false)}>👎</button>
+          </div>
+        ))}
+        <StoryPanel agent={agent} onError={setError} />
+      </div>
+    );
+  };
+  return (
+    <>
+      <h3>AI 에이전트 유저</h3>
+      <WorkforceBar setError={setError} onChanged={load} />
+      <div className="row">
+        {data && <span className="muted">판단 AI {data.aiOnline ? '켜짐' : '꺼짐 · 규칙으로 동작'}</span>}
+        {metrics && <span className="muted">최근 {metrics.windowHours}시간 · 일반 유저 {metrics.humanBaseline.activeUsers}명 평균 채팅 {Number(metrics.humanBaseline.avgChats).toFixed(1)}개 · 평균 길이 {Number(metrics.humanBaseline.avgLength).toFixed(1)}자</span>}
+      </div>
+      <AgentConsole overview={data} onReload={load} error={error} setError={setError} extra={{ render: extras, tune }} />
+      <CreateAgent onCreated={load} setError={setError} />
+      {evaluation && <Evaluation data={evaluation} onSnapshot={async () => {
+        const label = await askText('평가 스냅샷 이름 (예: 2단계 전 기준)');
+        if (!label) return;
+        const reason = await askText('스냅샷을 남기는 이유');
+        if (!reason || reason.trim().length < 2) return;
+        call('POST', '/admin/agents/evaluation/snapshots', { label: label.trim(), hours: 24, reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
+      }} />}
+      <AgentUtterances agents={data?.agents || []} setError={setError} />
+      {usage && <AiUsage data={usage} />}
+      {social && <SocialMetrics data={social} />}
+      {data?.identity && <IdentityMix data={data.identity} />}
+      {population && <PopulationPanel data={population} onRefresh={async () => {
+        const reason = await askText('사람 집단 패턴을 지금 다시 만드는 이유');
+        if (!reason || reason.trim().length < 2) return;
+        call('POST', '/admin/agents/population/refresh', { reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
+      }} />}
+      {homeCar && <HomeCarPanel data={homeCar} />}
+      {patterns && <HumanPatterns data={patterns} />}
+    </>
+  );
+}
+
+
+const STYLE_NAME = { korean_name: '한국어 이름형', korean_game: '한국어 게임형', latin_name: '라틴 이름형', latin_game: '라틴 게임형', mixed: '섞음' };
+const mix = (m, label = {}) => Object.entries(m || {}).map(([k, v]) => `${label[k] || k} ${v}`).join(' · ') || '-';
+
+const ACT_NAME = { fishing: '낚시', farming: '농사', minigame: '미니게임', chat: '대화', explore: '구경', story: '스토리', casino: '카지노', shopping: '쇼핑' };
+const share = (m) => Object.entries(m || {}).filter(([, v]) => Number(v) > 0).map(([k, v]) => `${ACT_NAME[k] || k} ${Math.round(Number(v) * 100)}%`).join(' · ') || '-';
+
+/** 사람 집단 vs 에이전트 (15단계): 활동 분포 비교 · 7일 콘텐츠 다양성 · 실제 유저와 지나치게 같은 프로필 경고. 개인 정보는 없음 */
+function PopulationPanel({ data, onRefresh }) {
+  const pop = data.population || {};
+  return (
+    <div className="card">
+      <h4>사람 집단 패턴과 비교 <small className="muted">{pop.usable ? `${pop.weekStart} 주 · 사람 ${pop.eligibleUsers}명 익명 집계` : pop.reason}</small>
+        <button type="button" className="ghost" onClick={onRefresh}>패턴 다시 만들기</button></h4>
+      <p>사람 활동 분포: {share(pop.activityMix)}</p>
+      <p>에이전트 활동 분포(7일): {share(data.agentMix)} {data.distance != null && <span className="muted">· 차이 {Math.round(data.distance * 100)}%</span>}</p>
+      <table><thead><tr><th>이름</th><th>7일 콘텐츠 다양성</th><th>한 활동 쏠림</th><th>경고</th></tr></thead>
+        <tbody>{(data.agents || []).map((a) => <tr key={a.playerId}><td>{a.nickname}</td><td>{a.diversity7d}가지</td><td>{a.topShare}%</td>
+          <td>{a.similarHumans > 0 ? <span className="error">실제 유저 {a.similarHumans}명과 지나치게 같은 행동</span> : a.topShare >= 70 ? <span className="error">한 활동에 쏠림</span> : ''}</td></tr>)}</tbody></table>
+    </div>
+  );
+}
+
+const TIER_NAME = { starter: '첫 집', mid: '중간', premium: '고급' };
+const CAR_NAME = { none: '없음', practical: '실용', sporty: '스포티', super: '슈퍼카' };
+
+/** 집 · 차 목표 (15단계): 목표 · 저축 · 예상 달성 · 막힌 이유 · 산 차를 안 쓰는 경고 */
+function HomeCarPanel({ data }) {
+  return (
+    <div className="card">
+      <h4>집 · 차 목표</h4>
+      <table><thead><tr><th>이름</th><th>집 목표</th><th>차 목표</th><th>지금 냥</th><th>하루 벌이</th><th>목표 가격</th><th>예상 달성</th><th>가진 것</th><th>경고</th></tr></thead>
+        <tbody>{(data.agents || []).map((a) => <tr key={a.playerId}><td>{a.nickname}</td>
+          <td>{a.homeGoal ? `${TIER_NAME[a.homeGoal.tier] || a.homeGoal.tier}` : '-'}</td>
+          <td>{a.carGoal ? `${CAR_NAME[a.carGoal.final] || a.carGoal.final}${a.carGoal.intermediate ? ' (중간 차 먼저)' : ''}` : '-'}</td>
+          <td>{Number(a.coins).toLocaleString('ko-KR')}</td><td>{a.dailyIncome}</td><td>{a.targetPrice ?? '-'}</td>
+          <td>{a.etaDays == null ? '알 수 없음' : a.etaDays === 0 ? '지금 가능' : `${a.etaDays}일`}</td>
+          <td>{[...(a.homes || []).map((h) => h.name), ...(a.cars || [])].join(' · ') || '-'}</td>
+          <td className="error">{(a.warnings || []).join(' / ')}</td></tr>)}</tbody></table>
+      <p className="muted">차종별 보유: {Object.entries(data.carCounts || {}).map(([k, v]) => `${k} ${v}`).join(' · ') || '없음'}</p>
+    </div>
+  );
+}
+
+/** 정체성 분포 (15단계): 언어권 · 닉네임 유형 · 접속 시간대 · 한국어 수준 */
+function IdentityMix({ data }) {
+  return (
+    <div className="card">
+      <h4>정체성 분포</h4>
+      <p>언어권: {mix(data.locales, LOCALE_LABEL)}</p>
+      <p>닉네임 유형: {mix(data.nicknameStyles, STYLE_NAME)}</p>
+      <p>접속 시간대: {mix(data.timezones)} · 한국어 수준: {mix(data.koreanLevels, KOREAN_LEVEL_LABEL)}</p>
+    </div>
+  );
+}
+
+/** 사회 행동 (14단계): 약속 수락 · 거절 · 실패 · 활동 전환 · 안 옴, 감정표현 빈도 · 반응률 · 연쇄 · 반복, 목적 없는 멈춤, 자리 사용 */
+function SocialMetrics({ data }) {
+  const p = data.plans || {}, e = data.emotes || {};
+  return (
+    <div className="card">
+      <h4>사회 행동 <small className="muted">최근 24시간</small></h4>
+      <p>약속 {p.proposals ?? 0}개 · 수락 {pct(p.acceptRate)} · 거절 {pct(p.declineRate)} · 실패 {pct(p.failRate)} · 실제 활동 전환 {pct(p.toActivityRate)} · 안 옴 {pct(p.noShowRate)}</p>
+      <p>스스로 한 감정표현 시간당 {e.spontaneousPerHour ?? 0}개(에이전트당) · 반응률 {pct(e.reactionRate)} · 같은 표현 반복 {pct(e.repeatRate)} · 연쇄 {e.chains ?? 0}번 · 목적 없는 멈춤 {data.idleMinutes ?? 0}분</p>
+      <p className="muted">자리 사용: {(data.spots || []).map((s) => `${s.activity} ${s.used}/${s.total}`).join(' · ') || '없음'}</p>
+    </div>
+  );
+}
+
+/** 대규모 실행 (10단계): 에이전트별 AI 비용 · 지연 · 캐시 · 건너뜀 */
+function AiUsage({ data }) {
+  return (
+    <div className="card">
+      <h4>AI 사용량 <small className="muted">최근 {data.windowHours}시간 · 지금 기다리는 요청 {data.waitingNow}</small></h4>
+      <table>
+        <thead><tr><th>이름</th><th>호출</th><th>캐시</th><th>건너뜀(규칙)</th><th>오류</th><th>글자 수(비용)</th><th>평균 / p95</th></tr></thead>
+        <tbody>{(data.agents || []).map((a) => (
+          <tr key={a.playerId ?? 'admin'}><td>{a.nickname}</td><td>{a.calls}</td><td>{a.cacheHits}</td><td>{a.skipped}</td><td>{a.errors}</td>
+            <td>{Number(a.promptChars).toLocaleString('ko-KR')}</td><td>{a.avgLatencyMs}ms / {a.p95LatencyMs}ms</td></tr>
+        ))}</tbody>
+      </table>
+    </div>
+  );
+}
+
+const STORY_KIND = {
+  VISIT_PLACE: '장소 방문', NPC_CHAT: '주민 대화', NPC_REQUEST: '주민 부탁', MINIGAME: '미니게임', EARN_INCOME: '수입 만들기',
+  DRIVING_LICENSE: '운전면허', BUY_HOME: '집 사기', REPAY_LOAN: '대출 상환', DECORATE_HOME: '집 꾸미기', BUSINESS: '사업',
+  ACTIVE_DAYS: '활동일', CREATE_VEHICLE: '차 그리기', RACE: '레이싱', BATTLE_ROYALE: '배틀로얄', PASSPORT: '콘텐츠 스탬프',
+  MASTERY: '숙련', RETURN_HOME: '집 들어가기', PREMIUM_HOME: '프리미엄 아파트', FINALE: '피날레',
+};
+
+/** 메인스토리 실행 (로드맵 7단계): 막 · 목표 · 만날 주민 · 막힌 조건 · 마지막 시도 · 다음 재시도. 스토리를 완료시키는 버튼은 없다 */
+function StoryPanel({ agent, onError }) {
+  const [story, setStory] = useState(null);
+  const load = () => call('GET', `/admin/agents/${agent.playerId}/story`).then(setStory).catch((e) => onError(why(e)));
+  const command = async (cmd, label) => {
+    const reason = await askText(`${agent.nickname} 스토리: ${label} 하는 이유`);
+    if (!reason || reason.trim().length < 2) return;
+    call('POST', `/admin/agents/${agent.playerId}/story/control`, { command: cmd, reason: reason.trim() }).then(setStory).catch((e) => onError(why(e)));
+  };
+  if (!story) return <div className="row"><button type="button" className="ghost" onClick={load}>메인스토리 보기</button></div>;
+  const o = story.objective, ex = story.execution;
+  return (
+    <div className="card">
+      <h4>메인스토리 <small className="muted">{story.act} · {story.status === 'COMPLETED' ? '완주' : story.status === 'BLOCKED' ? '막힘' : '진행 중'} · 완료 {(story.completedObjectives || []).length}개</small></h4>
+      <p><b>지금 목표:</b> {o ? `${o.title} (${STORY_KIND[o.kind] || o.kind})` : '없음'}{o?.npcCode ? ` · 만날 주민 ${o.npcCode}` : ''}{o?.place ? ` · 장소 ${o.place}` : ''}</p>
+      <p className="muted">완료 증거: {o?.evidence || '-'} · 대안: {(story.alternatives || []).map((x) => x.title).join(' · ') || '없음'}</p>
+      <p><b>실행:</b> {ex ? `${ex.status}${ex.paused ? ' (일시 정지)' : ''} · 시도 ${ex.attempts}번 · 막힌 이유 ${ex.blockerCode || '-'} · 마지막 시도 ${when(ex.lastActionAt)} · 다음 재시도 ${ex.nextRetryAt ? when(ex.nextRetryAt) : '-'}` : '아직 없음'}</p>
+      {(story.passedObjectives || []).length > 0 && <p className="muted">건너뛴 단계 (완료 아님): {story.passedObjectives.map((b) => `${b.title} (${STORY_KIND[b.kind] || b.kind} · ${b.code === 'AGENT_UNSUPPORTED' ? '실행기가 아직 못 함' : '여러 번 실패 · 6시간 뒤 다시'})`).join(' · ')}</p>}
+      {(story.blockers || []).length > 0 && <p className="error">막힌 단계: {story.blockers.map((b) => `${b.title} (${STORY_KIND[b.kind] || b.kind} · ${b.code === 'UNSUPPORTED_OBJECTIVE' ? '실행기가 아직 못 함' : '증거 확인 불가'})`).join(' · ')}</p>}
+      <table>
+        <thead><tr><th>시각</th><th>목표</th><th>단계</th><th>주민</th><th>결과</th></tr></thead>
+        <tbody>{(story.recentEvents || []).slice(0, 10).map((e, i) => (
+          <tr key={`${e.correlationId}-${e.type}-${i}`}><td>{when(e.at)}</td><td>{e.objective}</td><td>{e.type}</td><td>{e.npc || '-'}</td><td>{e.result}</td></tr>
+        ))}</tbody>
+      </table>
+      <div className="row">
+        <button type="button" className="ghost" onClick={() => command('retry_once', '한 번 재시도')}>한 번 재시도</button>
+        <button type="button" className="ghost" onClick={() => command(ex?.paused ? 'resume' : 'pause', ex?.paused ? '자동 진행 다시 켜기' : '자동 진행 일시 중지')}>{ex?.paused ? '자동 진행 다시 켜기' : '자동 진행 일시 중지'}</button>
+        <button type="button" className="ghost" onClick={() => command('recompute', '원인 다시 계산')}>원인 다시 계산</button>
+        <button type="button" className="ghost" onClick={load}>새로고침</button>
+      </div>
+    </div>
+  );
+}
+
+const pct = (v) => (v == null ? '-' : `${Math.round(Number(v) * 100)}%`);
+
+/** 평가기 (로드맵 1단계): 에이전트별 목표 달성 · 잘못 고름 · 중복 · 멈춤 · 반복 실패 · 정상 활동 · 기억 오류 · AI 호출 */
+function Evaluation({ data, onSnapshot }) {
+  return (
+    <div className="card">
+      <h4>에이전트 평가 <small className="muted">최근 {data.windowHours}시간 · 전체 성공률 {pct(data.totals?.successRate)} · 멈춤 {data.totals?.stalls ?? 0} · 반복 실패 {data.totals?.loops ?? 0}</small></h4>
+      <table>
+        <thead><tr><th>이름</th><th>행동 (끝/실패/취소)</th><th>목표 달성</th><th>잘못 고름</th><th>중복 실행</th><th>멈춤</th><th>반복 실패</th><th>스스로 활동</th><th>기억 오류</th><th>AI 호출 (실패)</th></tr></thead>
+        <tbody>{(data.agents || []).map((a) => (
+          <tr key={a.playerId}>
+            <td>{a.nickname}</td>
+            <td>{a.actions?.done ?? 0}/{a.actions?.failed ?? 0}/{a.actions?.cancelled ?? 0} · 재시도 {a.actions?.retries ?? 0}</td>
+            <td>{pct(a.goalSuccessRate)}</td>
+            <td>{pct(a.wrongChoiceRate)}</td>
+            <td>{pct(a.duplicateRate)}</td>
+            <td>{(a.stalls || []).length}</td>
+            <td>{(a.loops || []).map((l) => `${l.activity} ${l.times}번`).join(', ') || 0}</td>
+            <td>{a.autonomousMinutes ?? 0}분</td>
+            <td>{pct(a.memory?.errorRate)}</td>
+            <td>{a.ai?.calls ?? 0} ({pct(a.ai?.failureRate)}, 평균 {a.ai?.avgLatencyMs ?? 0}ms)</td>
+          </tr>
+        ))}</tbody>
+      </table>
+      <div className="row"><button type="button" className="ghost" onClick={onSnapshot}>지금 평가를 스냅샷으로 남기기</button><span className="muted">단계 변경 전후를 같은 평가기로 비교합니다.</span></div>
+    </div>
+  );
+}
+
+const PATTERN_LABEL = {
+  morning: '아침형', daytime: '낮형', evening: '저녁형', night: '밤형',
+  minigame: '미니게임형', social: '사교형', explorer: '탐험형', long_session: '장시간형', casual: '가벼운 접속',
+  life: '생활', story: '스토리', explore: '탐험·꾸미기',
+};
+
+function HumanPatterns({ data }) {
+  const sample = data.sample || {};
+  return (
+    <div className="card">
+      <h4>실제 유저 행동패턴 <small className="muted">최근 {data.windowDays}일</small></h4>
+      <p>
+        분석 가능 <b>{sample.eligibleUsers ?? 0}명</b> / 활동 유저 {sample.activeUsers ?? 0}명
+        {' · '}{sample.sessions ?? 0}회 접속 · {sample.observedMinutes ?? 0}분 관찰
+      </p>
+      <p className="muted">
+        기준: {sample.minimumSessions ?? 2}회 이상, 총 {sample.minimumMinutes ?? 10}분 이상 · 관리자 포함 · 에이전트/실험 봇 제외 · 닉네임/ID/채팅 원문 미사용
+      </p>
+      <p><b>학습 스탯:</b> {(data.learnedStats || []).map((x) => `${PATTERN_LABEL[x.key] || x.key} ${x.average} (${x.randomMin}~${x.randomMax})`).join(' · ') || '자료 없음'}</p>
+      <p className="muted">플레이 상위 {sample.highPlayUsers ?? 0}명(총 {sample.highPlayCutoffMinutes ?? 0}분 이상)은 {sample.highPlayWeight ?? 3}배 반영 · 괄호는 새 에이전트 랜덤 범위</p>
+      <p><b>접속 시간:</b> {(data.schedules || []).map((x) => `${PATTERN_LABEL[x.key] || x.key} ${x.users}명`).join(' · ') || '자료 없음'}</p>
+      <p><b>행동 유형:</b> {(data.behaviorSignals || []).map((x) => `${PATTERN_LABEL[x.key] || x.key} ${x.users}명`).join(' · ') || '자료 없음'}</p>
+      <p><b>자주 간 곳:</b> {(data.favoritePlaces || []).slice(0, 5).map((x) => `${x.place} ${x.users}명/${x.minutes}분`).join(' · ') || '자료 없음'}</p>
+      <p><b>미니게임:</b> {(data.minigames || []).slice(0, 5).map((x) => `${x.game} ${x.count}판`).join(' · ') || '자료 없음'}</p>
+    </div>
+  );
+}
+
+const WORKFORCE_MODE = { auto: '교대 자동', all_in: '모두 출근', all_out: '모두 퇴근' };
+
+/** 맨 위 출퇴근 막대 (2026-11-07): 모두 출근 · 모두 퇴근 · 교대 자동(목표 동시 인원 · 교대 길이) */
+export function WorkforceBar({ setError, onChanged }) {
+  const [w, setW] = useState(null);
+  const [target, setTarget] = useState('');
+  const [shift, setShift] = useState('');
+  const [population, setPopulation] = useState('');
+  const load = useCallback(() => call('GET', '/admin/agents/workforce', null, null, 20_000).then((r) => {
+    setW(r); setTarget(String(r.targetOnline)); setShift(String(r.shiftHours)); setPopulation(String(r.populationTarget ?? ''));
+  }).catch((e) => setError(`출퇴근: ${why(e)}`)), [setError]);
+  useEffect(() => { load(); }, [load]);
+  const save = async (patch, label) => {
+    const reason = await askText(`${label} 이유`);
+    if (!reason || reason.trim().length < 2) return;
+    call('PUT', '/admin/agents/workforce', { ...patch, reason: reason.trim() }).then((r) => { setW(r); onChanged?.(); }).catch((e) => setError(why(e)));
+  };
+  if (!w) return <div className="card"><span className="muted">출퇴근 불러오는 중…</span></div>;
+  return (
+    <div className="card workforce-bar">
+      <div className="row">
+        <b>출퇴근</b>
+        <span>지금: {WORKFORCE_MODE[w.mode] || w.mode} · 출근 {w.onDutyNow}명 / 전체 {w.agents}명{w.mode === 'auto' ? ` (목표 ${w.targetOnline}명 · 예상 ${w.expectedOnDuty}명)` : ''}</span>
+        <button type="button" onClick={() => save({ mode: 'all_in' }, '모두 출근')} disabled={w.mode === 'all_in'}>모두 출근</button>
+        <button type="button" className="ghost" onClick={() => save({ mode: 'all_out' }, '모두 퇴근')} disabled={w.mode === 'all_out'}>모두 퇴근</button>
+        <button type="button" className="ghost" onClick={() => save({ mode: 'auto' }, '교대 자동')} disabled={w.mode === 'auto'}>교대 자동</button>
+      </div>
+      <div className="row">
+        <label>동시 접속 목표 <input aria-label="동시 접속 목표" type="number" min={0} max={500} value={target} onChange={(e) => setTarget(e.target.value)} style={{ width: 72 }} />명</label>
+        <label>교대 길이(출근 빈도) <input aria-label="교대 길이" type="number" min={1} max={24} value={shift} onChange={(e) => setShift(e.target.value)} style={{ width: 64 }} />시간마다 다시 뽑기</label>
+        <label>에이전트 수 <input aria-label="에이전트 수 목표" type="number" min={0} max={200} value={population} onChange={(e) => setPopulation(e.target.value)} style={{ width: 64 }} />명</label>
+        <button type="button" className="ghost" onClick={() => save({ targetOnline: Number(target), shiftHours: Number(shift), populationTarget: Number(population) }, '출퇴근 인원 · 교대 길이 · 에이전트 수 변경')}>저장</button>
+        <button type="button" className="ghost" onClick={async () => {
+          const reason = await askText(`에이전트를 ${w.populationTarget}명까지 지금 채우는 이유`);
+          if (!reason || reason.trim().length < 2) return;
+          call('POST', '/admin/agents/population-fill', { reason: reason.trim() }, null, 60_000)
+            .then((r) => { setError(r.created ? `새 에이전트 ${r.created}명: ${(r.nicknames || []).join(', ')}` : '더 만들 필요가 없어요.'); load(); onChanged?.(); })
+            .catch((e) => setError(why(e)));
+        }}>지금 채우기</button>
+        <span className="muted">교대 자동: 접속 시간대가 맞는 에이전트가 더 자주 출근하고, 출근 시각은 사람마다 어긋나서 한꺼번에 들고 나지 않습니다. 에이전트 수가 모자라면 서버가 10분마다 10명씩 만듭니다 (유저 닉네임에서 배운 한글 이름).</span>
+      </div>
+    </div>
+  );
+}
+
+export default function Agents() {
+  return <section><AgentUsersLog /></section>;
+}

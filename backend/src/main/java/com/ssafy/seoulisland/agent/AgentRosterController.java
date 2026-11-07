@@ -1,0 +1,84 @@
+package com.ssafy.seoulisland.agent;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.ssafy.seoulisland.admin.AdminAuditLog;
+import com.ssafy.seoulisland.admin.AdminGuard;
+import com.ssafy.seoulisland.admin.AdminWrite;
+import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
+import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
+import com.ssafy.seoulisland.mvp.ApiProblem;
+
+/**
+ * 에이전트 교대 출근 API (2026-11-07).
+ *
+ * <pre>
+ * GET /api/v1/agent/duty                 → { onDuty, until, reason }        에이전트만 (실행기가 15초마다)
+ * GET /api/v1/admin/agents/workforce     → { mode, targetOnline, shiftHours, agents, expectedOnDuty, onDutyNow, onDuty[] }
+ * PUT /api/v1/admin/agents/workforce     { mode?: auto|all_in|all_out, targetOnline?, shiftHours?, populationTarget?, reason }
+ * POST /api/v1/admin/agents/population-fill { reason }  에이전트 수 목표까지 지금 채우기 (한 번에 최대 25명)
+ * </pre>
+ */
+@RestController
+public class AgentRosterController {
+
+    private final AgentRoster roster;
+    private final AgentAutoPopulation population;
+    private final AgentAccounts accounts;
+    private final AdminGuard admins;
+    private final AdminAuditLog audit;
+
+    public AgentRosterController(AgentRoster roster, AgentAutoPopulation population, AgentAccounts accounts, AdminGuard admins, AdminAuditLog audit) {
+        this.roster = roster;
+        this.population = population;
+        this.accounts = accounts;
+        this.admins = admins;
+        this.audit = audit;
+    }
+
+    @GetMapping("/api/v1/agent/duty")
+    public Map<String, Object> duty(@CurrentPlayer PlayerPrincipal me) {
+        if (!accounts.isAgent(me.playerId())) throw new ApiProblem(403, "NOT_AN_AGENT", "에이전트 계정만 쓸 수 있습니다.");
+        AgentRoster.Duty d = roster.dutyOf(me.playerId());
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("onDuty", d.onDuty());
+        out.put("until", d.until());
+        out.put("reason", d.reason());
+        return out;
+    }
+
+    @GetMapping("/api/v1/admin/agents/workforce")
+    public Map<String, Object> view(@CurrentPlayer PlayerPrincipal me) {
+        admins.require(me.accountId());
+        return roster.view();
+    }
+
+    @AdminWrite("AGENT_WORKFORCE")
+    @PutMapping("/api/v1/admin/agents/workforce")
+    public Map<String, Object> update(@CurrentPlayer PlayerPrincipal me, @RequestBody Map<String, Object> body) {
+        admins.require(me.accountId());
+        Map<String, Object> in = body == null ? Map.of() : body;
+        AgentRoster.Settings s = roster.update(me.playerId(), in);
+        audit.record(me.playerId(), "AGENT_WORKFORCE", "AGENT", null, String.valueOf(in.getOrDefault("reason", "교대 출근 설정")),
+                Map.of("mode", s.mode(), "targetOnline", s.targetOnline(), "shiftHours", s.shiftHours(),
+                        "populationTarget", in.getOrDefault("populationTarget", "unchanged")));
+        return roster.view();
+    }
+
+    @AdminWrite("AGENT_POPULATION_FILL")
+    @PostMapping("/api/v1/admin/agents/population-fill")
+    public Map<String, Object> fill(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) Map<String, Object> body) {
+        admins.require(me.accountId());
+        Map<String, Object> result = population.fill(25, new java.util.Random());
+        audit.record(me.playerId(), "AGENT_POPULATION_FILL", "AGENT", null,
+                String.valueOf(body == null ? "에이전트 수 채우기" : body.getOrDefault("reason", "에이전트 수 채우기")), result);
+        return result;
+    }
+}

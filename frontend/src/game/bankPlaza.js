@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { zone } from './gangwonBeach.js';
 import { leafBushGeometry, vcMat } from './city.js';
+import { bloom, leafTuft, rng } from './flowerKit.js';
 
 // 문 기준 칸 (앞 = +z 남쪽 · 건물 앞면은 z ≈ -1.8)
 export const BANK_PLAZA = Object.freeze({
@@ -45,7 +46,7 @@ export function bankHedgeSpots() {
 
 const STONE = '#efe4cc', STONE_DK = '#d8c9a8', STONE_LT = '#f8f1e1', CURB = '#cdbd9a';
 const GOLD = '#e9b949', GOLD_DK = '#c08d2a', GOLD_LT = '#f6d77c', NAVY = '#2c3e77', NAVY_DK = '#22305e';
-const HEDGE = '#5f9e55', HEDGE_DK = '#4c8545', SOIL = '#8a6346', FLOWERS = ['#ff8fa3', '#ffd166', '#ffffff', '#c3a6ff'];
+const HEDGE_DK = '#4c8545', SOIL = '#8a6346';
 const RED = '#d9483b', RED_DK = '#b23a30', METAL = '#7b828c', BLACK = '#2b2b33', GLASS = '#a9d7ef';
 
 const hash = (i, k) => { const v = Math.sin(i * 127.1 + k * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -61,20 +62,22 @@ function paving(M) {
   for (const sx of [-k, k]) M.box(0.06, 0.06, d - 0.22, STONE_DK, sx, 0.03, cz - 0.11);
 }
 
-// 대칭 화단 (2.0 × 1.8): 돌 턱 · 흙 · 낮은 생울타리 · 가운데 둥근 토피어리 · 둘레 꽃
+// 대칭 화단 (2.0 × 1.8): 돌 턱 · 흙 · 낮은 생울타리 · 가운데 작은 섬 나무(BED_TREE · world.treeList) · 둘레 꽃 (광화문광장 꽃밭과 같은 flowerKit 꽃)
+//  화단마다 꽃 두 종류를 번갈아 (튤립 · 장미 · 히아신스 · 아네모네) · 사이사이 잎 무더기
+export const BED_TREE = Object.freeze({ kind: 'pine', s: 0.3 });
+const BED_FLOWERS = [['tulip', 'hyacinth'], ['rose', 'anemone'], ['rose', 'anemone'], ['tulip', 'hyacinth']];
 function bed(M, x, z, i) {
-  const w = 2.0, d = 1.8;
+  const w = 2.0, d = 1.8, soil = 0.24;
   M.box(w, 0.2, d, CURB, x, 0.1, z);
   M.box(w - 0.2, 0.06, d - 0.2, SOIL, x, 0.21, z);
   for (const [bw, bd, bx, bz] of [[w - 0.22, 0.22, x, z - d / 2 + 0.22], [w - 0.22, 0.22, x, z + d / 2 - 0.22], [0.22, d - 0.66, x - w / 2 + 0.22, z], [0.22, d - 0.66, x + w / 2 - 0.22, z]]) {
     M.box(bw, 0.26, bd, HEDGE_DK, bx, 0.36, bz);
   }
-  M.cyl(0.08, 0.1, 0.3, '#8a6040', x, 0.38, z, 6);
-  M.sphere(0.46, HEDGE, x, 0.86, z, 1, 0.95, 1);
-  M.sphere(0.3, '#79b86a', x + 0.08, 1.12, z - 0.06);
+  const r = rng(31 + i * 7), kinds = BED_FLOWERS[i % BED_FLOWERS.length];
   for (let k = 0; k < 10; k++) {
-    const a = (k / 10) * Math.PI * 2 + i, rx = Math.cos(a) * 0.62, rz = Math.sin(a) * 0.5;
-    M.sphere(0.07, FLOWERS[(k + i) % FLOWERS.length], x + rx, 0.3, z + rz);
+    const a = (k / 10) * Math.PI * 2 + i * 0.4, rx = Math.cos(a) * 0.56, rz = Math.sin(a) * 0.43;
+    bloom(M, kinds[k % 2], x + rx, z + rz, 0.95 + r() * 0.15, r, soil, 0.7 + r() * 0.2);
+    leafTuft(M, x + Math.cos(a + 0.3) * 0.36, soil, z + Math.sin(a + 0.3) * 0.26, 1.1, r, 4);
   }
 }
 
@@ -167,6 +170,9 @@ export function buildBankPlaza(world) {
   const M = Z.M, B = BANK_PLAZA;
   paving(M);
   B.beds.forEach(([x, z], i) => bed(M, x, z, i));
+  // 화단 가운데 작은 섬 나무 (길가 나무와 같은 모델 · 자리를 정해 심어 garden: 광장 비움에 안 지워짐 · 충돌은 화단 상자가 막음)
+  const trees = B.beds.map(([x, z], i) => ({ x: ox + x, z: oz + z, kind: BED_TREE.kind, s: BED_TREE.s, ry: i * 1.3, garden: true }));
+  (world.treeList ||= []).push(...trees);
   coinStatue(M);
   for (const sx of [-1, 1]) flag(M, sx * 4.9, -1.15, sx);
   atm(M); mailbox(M);
@@ -213,5 +219,5 @@ export function buildBankPlaza(world) {
     const c = { x: ox + x, z: oz + z, r: 1.0 };
     (world.propClear ||= []).push(c); (world.flowerClear ||= []).push(c); (world.viewClear ||= []).push(c);
   }
-  return { origin: [ox, oz], colliders: cols, lamps, hedge };
+  return { origin: [ox, oz], colliders: cols, lamps, hedge, trees };
 }

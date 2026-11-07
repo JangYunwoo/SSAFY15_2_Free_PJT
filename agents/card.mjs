@@ -6,7 +6,7 @@
 // ============================================================
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { STAT_KEYS } from './personality.mjs';
+import { STAT_KEYS, withPersonality } from './personality.mjs';
 
 // 회원가입 규칙과 같다 (backend identity/auth/AuthService: 닉네임 1~8자)
 const NICKNAME_MAX = 8;
@@ -31,8 +31,20 @@ export function cardProblems(card) {
   if (!['m', 'f'].includes(card.gender)) p.push('gender 는 m 또는 f');
   for (const k of ['skin', 'hair', 'shirt', 'pants']) if (!COLOR.test(card.look?.[k] ?? '')) p.push(`look.${k} 는 #rrggbb`);
   if (!Number.isFinite(card.spot?.x) || !Number.isFinite(card.spot?.z)) p.push('spot 은 { x, z } 숫자');
-  for (const key of STAT_KEYS) {
-    if (!Number.isFinite(card.stats?.[key]) || card.stats[key] < 0 || card.stats[key] > 100) p.push(`stats.${key} 는 0~100 숫자`);
+  if (card.stats !== undefined) for (const key of STAT_KEYS) {
+    if (!Number.isFinite(card.stats[key]) || card.stats[key] < 0 || card.stats[key] > 100) p.push(`stats.${key} 는 0~100 숫자`);
+  }
+  // 15단계 언어 프로필 (없으면 한국어권)
+  const LANGS = ['ko', 'en', 'ja', 'zh'];
+  if (card.primaryLanguage !== undefined && !LANGS.includes(card.primaryLanguage)) p.push('primaryLanguage 는 ko · en · ja · zh');
+  if (card.chatLanguages !== undefined && (!Array.isArray(card.chatLanguages) || !card.chatLanguages.length || card.chatLanguages.some((l) => !LANGS.includes(l))))
+    p.push('chatLanguages 는 ko · en · ja · zh 목록');
+  else if (card.primaryLanguage && card.chatLanguages && !card.chatLanguages.includes(card.primaryLanguage)) p.push('기본 언어는 chatLanguages 안에');
+  if (card.koreanLevel !== undefined && !['none', 'basic', 'conversational', 'fluent'].includes(card.koreanLevel)) p.push('koreanLevel 은 none · basic · conversational · fluent');
+  if (card.commute !== undefined) {
+    const m = card.commute?.minute, b = card.commute?.backMinutes ?? 1;
+    if (!Number.isInteger(m) || m < 0 || m > 59) p.push('commute.minute 는 0~59 정수');
+    if (!Number.isFinite(b) || b <= 0 || b > 600) p.push('commute.backMinutes 는 0보다 큰 숫자 (최대 600)');
   }
   return p;
 }
@@ -41,6 +53,12 @@ export function cardProblems(card) {
 export function loadCards(dir) {
   const cards = readdirSync(dir).filter((f) => f.endsWith('.json')).sort()
     .map((f) => ({ file: f, card: JSON.parse(readFileSync(join(dir, f), 'utf8')) }));
+  return validateCards(cards);
+}
+
+/** 서버에서 받은 카드도 파일 카드와 같은 규칙으로 검사한다. */
+export function validateCards(items) {
+  const cards = items.map((item, i) => item?.card ? item : { file: `server-${i + 1}`, card: item });
   const bad = cards.flatMap(({ file, card }) => cardProblems(card).map((m) => `${file}: ${m}`));
   for (const key of ['loginId', 'nickname']) {
     const seen = new Set();
@@ -50,7 +68,7 @@ export function loadCards(dir) {
     }
   }
   if (bad.length) throw new Error(`카드 오류\n  ${bad.join('\n  ')}`);
-  return cards.map((c) => c.card);
+  return cards.map((c) => withPersonality(c.card));
 }
 
 /** 섬 · 프로필에 보낼 외모. 성별로 기본 머리 모양을 정한다 (남자 짧은 머리 · 여자 단발, character.js baseHair) */

@@ -20,8 +20,9 @@ import { FishShowcase } from './fishShowcase.js';
 import { Avatar } from './character.js';
 import { createAvatarLodProxy } from './avatarLodProxy.js';
 import { makeTaxiBoat } from './watertaxi.js';
-import { fishingGear, WATER_Y } from './worldSeaFishing.js';
+import { fishingGear, showcaseHeading, WATER_Y } from './worldSeaFishing.js';
 import { remoteFishingPose } from './remoteFishingMotion.js';
+import { animateCaughtFish, buildCaughtFish, disposeCaughtFish } from './caughtFishMesh.js';
 import { ACTOR, PERSON } from './seoulMap.js';
 import { U } from './toon.js';
 import { ui } from './ui.js';
@@ -38,7 +39,7 @@ import { friendNicknameSet, isMapFriend } from './friendMap.js';
 import { CAR_SCALE } from './car.js';
 import { BETTING_STATIONS } from './casinoRouletteInstallation.js';
 import { SEEN_ON_ISLAND } from './islandPresence.js';
-import { EMOTES, emoteSecs, emoteNow } from './emotes.js';
+import { EMOTES, emoteBubbleIsEmoji, emoteSecs, emoteNow } from './emotes.js';
 import { REMOTE_LOD, remoteAnimationInterval, remoteCrowdLod, remoteCrowdPlan, remoteLodAt, remoteTransformInterval } from './remoteLod.js';
 
 const NAME_FAR = 42, BUBBLE_FAR = 70, HIDE_FAR = 130;
@@ -47,6 +48,9 @@ export { EMOTES } from './emotes.js'; // 감정 표현 목록 (ChatBox 버튼 ·
 const BENCH_SEAT_R = 0.3; // 받은 자리(0.02칸 단위)에서 이만큼 안의 벤치 자리에 앉은 것으로 봄
 
 const v3 = new THREE.Vector3();
+const handL = new THREE.Vector3();
+// 낚아 든 물고기를 양손으로 앞에 들어 보이는 자세: 두 팔 앞으로(x) · 살짝 안쪽으로(z, 왼팔 + 오른팔 -) · 두 손 가운데서 조금 앞
+const HOLD_ARM_X = -1.3, HOLD_ARM_Z = 0.3, HOLD_AHEAD = 0.1;
 const disposeTree = (o) => o.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); });
 export class Others {
   // where(place, x, z): 주민 목록에 보여 줄 "어디에 있는지" 글자
@@ -93,6 +97,7 @@ export class Others {
     if (!r) return;
     this.dropRod(r);
     r.showcase?.clear();
+    this.dropCatch(r);
     r.av.lodProxy?.removeFromParent();
     r.av.dispose(); r.tag.el.remove(); r.car.dispose();
     if (r.boat) this.world.scene.remove(r.boat);
@@ -147,10 +152,8 @@ export class Others {
   // 주민 차 외형만 바뀜 { residentId, vehicleAssetId, app }. 그 주민이 지금 그 차를 탈 때 · 더 새 리비전일 때만 (RemoteCar.setAppearance)
   appearance(m) { return this.list.get(m?.residentId)?.car.setAppearance(m.vehicleAssetId, m.app) ?? false; }
   chat(id, text) { this.bubble(id, text, BUBBLE_SECS, false); }
-  // 채팅 춤 (emotes.js CHAT_DANCES): 말풍선은 chat 이 띄우고 여기선 몸 동작만
-  dance(id, d) { const r = this.list.get(id); if (r && d) r.emote = { id: d, at: performance.now() }; }
   emote(id, e) {
-    this.bubble(id, EMOTES[e] || '❗', emoteSecs(e), true);
+    this.bubble(id, EMOTES[e] || '❗', emoteSecs(e), emoteBubbleIsEmoji(e));
     const r = this.list.get(id);
     if (r && EMOTES[e]) r.emote = { id: e, at: performance.now() }; // 몸 동작 (character.js emotePose · 서 있을 때만)
   }
@@ -160,10 +163,18 @@ export class Others {
     r.showcase ||= new FishShowcase(this.world.scene);
     if (r.showcase.show(message.fish)) this.chat(r.id, message.fish.name + ' ' + message.fish.lengthCm + 'cm!');
   }
-  fishing(id, phase) {
+  fishing(id, phase, fish) {
     const r = this.list.get(id);
     if (!r || typeof phase !== 'string') return;
     if (r.fishPhase !== phase) { r.fishPhase = phase; r.fishPhaseAt = performance.now(); }
+    // 낚아 든 물고기: 같은 물고기면 그대로, 바뀌거나 내려놓으면 치움 (fishFor 가 만들어 매닮)
+    const look = phase === 'caught' && fish && typeof fish === 'object' ? fish : null;
+    const key = look ? JSON.stringify(look) : null;
+    if (key !== (r.catchKey ?? null)) { this.dropCatch(r); r.catchLook = look; r.catchKey = key; }
+  }
+  dropCatch(r) {
+    if (r.catchMesh) disposeCaughtFish(r.catchMesh);
+    r.catchMesh = null;
   }
   clear() {
     for (const id of [...this.list.keys()]) this.remove(id);
@@ -455,6 +466,27 @@ export class Others {
     if (!on) { this.dropRod(r); return; }
     if (!r.fish) { r.fish = fishingGear(); this.world.scene.add(r.fish.bobber, r.fish.line); }
     const g = r.fish, J = r.av.joints;
+    const holding = r.fishPhase === 'caught' && r.catchLook;
+    if (holding) {
+      // 낚아 든 물고기: 낚싯대는 잠깐 내려놓고 양손으로 앞에 들어 보임 (옆으로 눕혀 몸통이 다 보이게)
+      g.rod.removeFromParent();
+      g.bobber.visible = g.line.visible = false;
+      if (!r.catchMesh) {
+        r.catchMesh = buildCaughtFish(r.catchLook, { lite: true });
+        const inner = r.catchMesh.userData?.inner;
+        if (inner) { inner.rotation.z = 0; inner.position.y = 0; } // 매달린 자세(머리 위) → 옆으로 누운 자세
+        this.world.scene.add(r.catchMesh);
+      }
+      J.armL.rotation.x = J.armR.rotation.x = HOLD_ARM_X; J.armL.rotation.z = HOLD_ARM_Z; J.armR.rotation.z = -HOLD_ARM_Z;
+      r.av.root.updateMatrixWorld(true);
+      J.handL.getWorldPosition(handL); J.handR.getWorldPosition(v3);
+      const dx = Math.sin(s.yaw), dz = Math.cos(s.yaw);
+      r.catchMesh.position.set((handL.x + v3.x) / 2 + dx * HOLD_AHEAD, (handL.y + v3.y) / 2 + 0.05, (handL.z + v3.z) / 2 + dz * HOLD_AHEAD);
+      animateCaughtFish(r.catchMesh, t);
+      r.catchMesh.rotation.set(0, showcaseHeading(dx, dz), 0);
+      return;
+    }
+    if (r.catchMesh) this.dropCatch(r);
     if (g.rod.parent !== J.handR) { g.rod.position.set(0, -1.3 * r.av.s, 0); J.handR.add(g.rod); }
     const pose = remoteFishingPose(r.fishPhase || 'wait', (now - (r.fishPhaseAt ?? now)) / 1000, t);
     J.armR.rotation.x = pose.arm; J.armR.rotation.z = 0.05;
@@ -470,6 +502,7 @@ export class Others {
     pos.needsUpdate = true;
   }
   dropRod(r) {
+    this.dropCatch(r);
     if (!r.fish) return;
     r.fish.rod.removeFromParent();
     r.fish.bobber.visible = r.fish.line.visible = false;
@@ -557,7 +590,7 @@ export class Others {
   dots() {
     const out = [];
     for (const r of this.list.values()) if (r.av.root.visible || (SEEN_ON_ISLAND.has(r.place) && r.buf.length)) out.push({
-      x: r.av.root.position.x, z: r.av.root.position.z, name: r.name,
+      x: r.av.root.position.x, z: r.av.root.position.z, name: r.name, member: r.member,
       friend: isMapFriend(r.member, this.friends),
     });
     return out;

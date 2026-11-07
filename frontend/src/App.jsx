@@ -17,10 +17,10 @@ import ConstructionEntry from './components/ConstructionEntry.jsx';
 import ServerStatus from './components/ServerStatus.jsx';
 import MailPopups from './components/MailPopups.jsx';
 import FirstTutorial from './components/FirstTutorial.jsx';
-import LanguageSelector from './components/LanguageSelector.jsx';
 import { localizedErrorMessage, useI18n } from './i18n.js';
 import FinaleEnding from './components/FinaleEnding.jsx';
 import ChromeGraphicsGuide from './components/ChromeGraphicsGuide.jsx';
+import LoadingScreen from './components/LoadingScreen.jsx';
 
 // 화면 구성: 캔버스(three.js) 위에 React로 그린 HUD·창들을 겹쳐 놓음
 export default function App() {
@@ -28,7 +28,6 @@ export default function App() {
   const [engine, setEngine] = useState(null);
   const [error, setError] = useState('');
   const mode = useUi((s) => s.mode);
-  const firstTutorialActive = useUi((s) => s.mode === 'world' && !!s.firstTutorial);
   const dusk = useUi((s) => s.dusk);
   const { t } = useI18n();
 
@@ -50,14 +49,13 @@ export default function App() {
 
   return (
     <>
-      {/* 섬 · 건물 안에서는 왼쪽 위 열(WorldHud)에 있음 */}
-      {!firstTutorialActive && mode !== 'world' && mode !== 'interior' && <LanguageSelector mode={mode} canvasRef={canvasRef} />}
+      {/* 언어 단추는 처음 가입 · 로그인 시작 화면(TitleScreen)과 섬 · 건물 안 ☰ 메뉴(WorldHud)에만 · 로딩 · 주민 만들기 · 미니게임 화면엔 따로 띄우지 않음 */}
       <ChromeGraphicsGuide />
       <canvas id="view" ref={canvasRef} tabIndex={0} aria-label={t('canvas')} />
       {/* 다른 주민 이름표 · 말풍선 (엔진이 직접 그림) */}
       <div id="nameTags" ref={tagRef} />
-      <div id="fade" />
-      {(!engine || mode === 'loading') && <div id="loading">{error || t('loading')}</div>}
+      <div id="fade"><span className="fade-text" aria-live="polite" /></div>
+      {(!engine || mode === 'loading') && <LoadingScreen error={error} />}
       {engine && mode === 'title' && <TitleScreen engine={engine} />}
       {engine && mode === 'make' && <MakeScreen engine={engine} />}
       <WorldHud engine={engine} mapRef={mapRef} canvasRef={canvasRef} visible={!!engine && (mode === 'world' || mode === 'interior')} inside={mode === 'interior'} />

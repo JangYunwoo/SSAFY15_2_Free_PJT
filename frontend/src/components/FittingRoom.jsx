@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CUSTOM_ITEMS, slotItems, WEAR_SLOTS, SLOT_ICON as icons, fittingOutfit } from '../data/customization.js';
+import { CUSTOM_ITEMS, WEAR_SLOTS, SHOP_TABS, tabItems, tabSlot, SLOT_ICON as icons, fittingOutfit } from '../data/customization.js';
 import ItemIcon from './ItemIcon.jsx';
 import { i18n, useI18n } from '../i18n.js';
 import { localizeItemName } from '../i18n/content.js';
@@ -55,7 +55,7 @@ export default function FittingRoom({ engine, player }) {
         const it = CUSTOM_ITEMS[id], own = !!inv[id];
         return <li key={id} className={own ? 'own' : ''}>
           <ItemIcon id={id} fallback={icons[it.slot]} />
-          <span><b>{nameOf(it)}</b><small>{t(slotKey(it.slot))} · {own ? t('wardrobeFitOwned') : t('shopNyang', { amount: it.price })}</small></span>
+          <span><b>{nameOf(it)}</b><small>{t(slotKey(it.category === 'swim' ? 'swim' : it.slot))} · {own ? t('wardrobeFitOwned') : t('shopNyang', { amount: it.price })}</small></span>
           <button type="button" className="btn" aria-label={t('wardrobeFitTakeOffAria', { name: nameOf(it) })} disabled={busy} onClick={() => takeOff(id)}>{t('wardrobeFitTakeOff')}</button>
         </li>;
       })}</ul> : <p className="shop-hint">{t('wardrobeFitEmpty')}</p>}
@@ -68,12 +68,12 @@ export default function FittingRoom({ engine, player }) {
       {message && <p role="alert">{message}</p>}
     </section>
     <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0 }}>
-      <div className="shop-tabs">{WEAR.map((s) => <button key={s} type="button" className={`chip${slot === s ? ' on' : ''}`} onClick={() => setSlot(s)}>{t(slotKey(s))}</button>)}</div>
-      <div className="item-grid">{slotItems(slot).filter((it) => !it.reward || inv[it.id]).map((it) => {
-        const on = outfit[slot] === it.id, own = !!inv[it.id];
+      <div className="shop-tabs">{SHOP_TABS.map(([s]) => <button key={s} type="button" className={`chip${slot === s ? ' on' : ''}`} onClick={() => setSlot(s)}>{t(slotKey(s))}</button>)}</div>
+      <div className="item-grid">{tabItems(slot).filter((it) => !it.reward || inv[it.id]).map((it) => {
+        const on = outfit[tabSlot(slot)] === it.id, own = !!inv[it.id];
         return <button key={it.id} type="button" className={`item-card${on ? ' sel' : ''}`} aria-pressed={on} onClick={() => tryOn(it.id)}>
           <ItemIcon id={it.id} fallback={icons[slot]} /><b>{nameOf(it)}</b>
-          <span>{own ? t('wardrobeFitOwned') : t('shopNyang', { amount: it.price })}</span><em>{on ? t('wardrobeFitTrying') : player.look[slot] === it.id ? t('shopItemWearing') : ''}</em>
+          <span>{own ? t('wardrobeFitOwned') : t('shopNyang', { amount: it.price })}</span><em>{on ? t('wardrobeFitTrying') : player.look[it.slot] === it.id ? t('shopItemWearing') : ''}</em>
         </button>;
       })}</div>
     </fieldset>

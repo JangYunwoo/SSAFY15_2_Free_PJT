@@ -31,9 +31,9 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class MailService {
     static final int PAGE = 30;
-    /** 1장을 마친 신규 주민의 서울 정착 지원금 1,000냥 메일의 dedupe_key (StoryProgressionService 가 보냄) */
+    /** 1장을 마친 신규 주민의 서울 정착 지원금 1,000냥 메일의 dedupe_key (옛 메인 스토리가 보냈다 · 2026-11-06 부터 새로 안 보냄, 받은 메일은 민원실에서 그대로 받음) */
     public static final String ARRIVAL_BONUS_KEY = "story:SEOUL_ARRIVAL_BONUS";
-    /** 생활 정착 지원금 메일의 dedupe_key (StoryProgressionService 가 보냄) */
+    /** 생활 정착 지원금 메일의 dedupe_key (옛 메인 스토리가 보냈다 · 새로 안 보냄, 받은 메일은 민원실에서 그대로 받음) */
     public static final String STARTER_FUND_KEY = "story:FARM_STARTER_FUND";
     /** 첨부 냥을 메일함이 아니라 서울시청 민원실에 가서 받는 메일 (dedupe_key) — 이미 보낸 메일에도 그대로 적용된다 */
     static final Set<String> CITY_HALL_KEYS = Set.of(ARRIVAL_BONUS_KEY, STARTER_FUND_KEY);

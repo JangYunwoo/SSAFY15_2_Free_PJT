@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadCards } from '../card.mjs';
-import { PLAYER_RUN_SPEED, PLAYER_WALK_SPEED, WalkGrid, Wanderer, idleHabits, pathLength, walkHabits } from '../walk.mjs';
+import { CAR_SPEED, PLAYER_RUN_SPEED, PLAYER_WALK_SPEED, WalkGrid, Wanderer, idleHabits, pathLength, walkHabits } from '../walk.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const grid = WalkGrid.load(join(ROOT, 'data', 'walkgrid.json'));
@@ -46,8 +46,8 @@ for (const card of cards) {
       const p = w.step(0.1);
       assert.ok(grid.canWalk(p.x, p.z), `칸 밖 (${p.x}, ${p.z}) t=${t}`);
       const v = Math.hypot(p.x - prev.x, p.z - prev.z) / 0.1;
-      assert.ok(v <= (p.a === 'run' ? PLAYER_RUN_SPEED : PLAYER_WALK_SPEED) + 0.2, `${p.a} 인데 너무 빠름 ${v.toFixed(2)}`);
-      if (p.a === 'walk') { walkTicks++; if (!wasWalking) trips++; wasWalking = true; } else { idleTicks++; wasWalking = false; }
+      assert.ok(v <= (p.car ? CAR_SPEED : p.a === 'run' ? PLAYER_RUN_SPEED : PLAYER_WALK_SPEED) + 0.2, `${p.a} 인데 너무 빠름 ${v.toFixed(2)}`);
+      if (p.a === 'walk' || p.a === 'run' || p.car) { walkTicks++; if (!wasWalking) trips++; wasWalking = true; } else { idleTicks++; wasWalking = false; }
       assert.ok(Number.isFinite(p.y) && Number.isFinite(p.yaw));
       prev = p;
     }
@@ -102,4 +102,13 @@ test('대부분 명소 앞으로 가고, 도착하면 건물 쪽을 봄', () => 
   assert.ok(trips >= 30);
   assert.ok(spotTrips / trips >= 0.6, `명소로 간 비율 ${spotTrips}/${trips}`);
   assert.ok(faced >= 10);
+});
+
+test('14단계: 서 있을 때 아무 이유 없이 고개를 돌리지 않는다', () => {
+  const w = new Wanderer(grid, { spot: { x: 6, z: 4 } }, { rng: Math.random });
+  w.autopilot = false;
+  w.rest = Infinity;
+  const yaw = w.yaw;
+  for (let k = 0; k < 600; k++) w.step(0.1);
+  assert.equal(w.yaw, yaw);
 });

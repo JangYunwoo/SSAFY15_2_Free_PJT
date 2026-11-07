@@ -66,7 +66,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
 
     static final Set<String> ANIMS = Set.copyOf(IslandWire.ANIMS);
     /** 감정 표현 id (frontend emotes.js EMOTE_LIST 와 같게) */
-    static final Set<String> EMOTES = Set.of("wave", "heart", "laugh", "wow", "clap", "bow", "dance", "hooray", "sad", "think");
+    static final Set<String> EMOTES = Set.of("wave", "heart", "laugh", "wow", "clap", "bow", "dance", "hooray", "sad", "think", "sobad");
     // 가게 안 장소 · 층이 있는 건물은 층까지 (shop:farmtower:3 · shop:residence:SONGPA-APT1-2) — 같은 문자열끼리만 서로 보임 (IslandAoi)
     private static final Pattern PLACE = Pattern.compile("^(world|boat|train|tour|shop:[a-z]{1,16}(:[A-Za-z0-9_-]{1,32})?|mini:[a-zA-Z0-9_-]{1,24})$");
     private static final int CHAT_MAX = 80;
@@ -2124,7 +2124,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         send(r, msg);
     }
 
-    /** 감정 표현: { t:emote, e: EMOTES 중 하나 } */
+    static final Set<String> EMOTE_CAUSES = Set.of("spontaneous", "activity", "reaction");
+
+    /** 감정 표현: { t:emote, e: EMOTES 중 하나, cause?: spontaneous|activity|reaction } — cause 를 함께 알려 반응의 반응(연쇄)을 막는다 */
     private void emote(Resident r, JsonNode m) {
         long now = System.currentTimeMillis();
         String e = text(m, "e");
@@ -2132,7 +2134,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             return;
         }
         r.lastEmote = now;
-        broadcast(Map.of("t", "emote", "id", r.id, "e", e), null);
+        String cause = text(m, "cause");
+        broadcast(Map.of("t", "emote", "id", r.id, "e", e, "cause", cause != null && EMOTE_CAUSES.contains(cause) ? cause : "spontaneous"), null);
     }
 
     /** 바다 낚시 단계 변화: 자세(move)의 fish 상태와 함께 다른 화면의 던지기·릴 모션을 맞춘다. */
@@ -2140,7 +2143,35 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         if (!"world".equals(r.place)) return;
         String phase = text(m, "phase");
         if (!Set.of("off", "ready", "charge", "fly", "wait", "bite", "reel", "claim", "retrieve", "caught").contains(phase)) return;
-        broadcast(Map.of("t", "fishing", "id", r.id, "phase", phase), r);
+        Map<String, Object> msg = new LinkedHashMap<>();
+        msg.put("t", "fishing");
+        msg.put("id", r.id);
+        msg.put("phase", phase);
+        Map<String, Object> fish = "caught".equals(phase) ? caughtFishLook(m.path("fish")) : null;
+        if (fish != null) msg.put("fish", fish);
+        broadcast(msg, r);
+    }
+
+    private static final java.util.regex.Pattern FISH_CODE = java.util.regex.Pattern.compile("[A-Za-z0-9_-]{1,40}");
+    private static final java.util.regex.Pattern FISH_SHAPE = java.util.regex.Pattern.compile("[a-z]{1,16}");
+    private static final java.util.regex.Pattern FISH_COLOR = java.util.regex.Pattern.compile("#[0-9a-fA-F]{6}");
+    private static final Set<String> FISH_GRADES = Set.of("S+", "S", "A", "B", "C");
+
+    /** 낚아 든 물고기 겉모습만 (다른 화면에서 줄 끝에 매달아 보여 줄 값). 모양이 틀린 칸은 버리고, 남은 게 없으면 null */
+    static Map<String, Object> caughtFishLook(JsonNode f) {
+        if (f == null || !f.isObject()) return null;
+        Map<String, Object> out = new LinkedHashMap<>();
+        String code = text(f, "speciesCode");
+        if (FISH_CODE.matcher(code).matches()) out.put("speciesCode", code);
+        String shape = text(f, "shape");
+        if (FISH_SHAPE.matcher(shape).matches()) out.put("shape", shape);
+        String color = text(f, "color");
+        if (FISH_COLOR.matcher(color).matches()) out.put("color", color);
+        String grade = text(f, "grade");
+        if (FISH_GRADES.contains(grade)) out.put("grade", grade);
+        JsonNode len = f.path("lengthCm");
+        if (len.isIntegralNumber() && len.asInt() >= 1 && len.asInt() <= 1000) out.put("lengthCm", len.asInt());
+        return out.isEmpty() ? null : out;
     }
 
     /** 모습이 바뀜 (상점에서 옷·얼굴·머리) */

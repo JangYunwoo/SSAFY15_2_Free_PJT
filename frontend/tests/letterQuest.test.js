@@ -3,53 +3,59 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   itemToOpen, questItems, unseenItems,
-  IDLE_EXTRA_SECONDS, NEXT_WALK_SECONDS, createLetterQuest, letterDue, mongsilIntroLines, newlyDone, pickWalkSeconds, runLetterAction,
+  CHECK_SECONDS, RETRY_SECONDS, createLetterQuest, letterDue, mongsilIntroLines, newlyDone, runLetterAction,
 } from '../src/game/letterQuest.js';
 
 const engineSource = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
 const hudSource = readFileSync(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
 const mailSource = readFileSync(new URL('../src/components/PhoneMail.jsx', import.meta.url), 'utf8');
 
-// 새 퀘스트 1차: 편지는 한 번에 하나 · 끝내고 30~60초 돌아다니면 다음 · 오래 안 하면 하나 더(최대 2통)
-test('letter timing: walk 30-60s after the last letter is done, one extra after 10 idle minutes, never above the cap', () => {
-  assert.deepEqual(NEXT_WALK_SECONDS, [30, 60]);
-  assert.equal(pickWalkSeconds(() => 0), 30);
-  assert.equal(pickWalkSeconds(() => 1), 60);
-  const base = { open: 0, max: 2, remaining: 5, need: 40, idle: 0 };
-  assert.equal(letterDue({ ...base, moved: 39 }), false);
-  assert.equal(letterDue({ ...base, moved: 40 }), true);
-  assert.equal(letterDue({ ...base, open: 1, moved: 999, idle: IDLE_EXTRA_SECONDS - 1 }), false, '열린 편지가 있으면 걷기만으로는 안 옴');
-  assert.equal(letterDue({ ...base, open: 1, moved: 0, idle: IDLE_EXTRA_SECONDS }), true, '10분 동안 새 편지가 없으면 하나 더');
-  assert.equal(letterDue({ ...base, open: 2, moved: 999, idle: 99999 }), false, '최대 2통');
-  assert.equal(letterDue({ ...base, remaining: 0, moved: 999 }), false, '다 보냈으면 없음');
+// 새 퀘스트: 편지를 끝내면 바로 다음 편지가 오지 않고, 서버가 알려 준 남은 시간(nextInSeconds)이 지나야 온다
+test('letter timing: the next letter is due only when the server wait is over and there is room and something left', () => {
+  const base = { open: 0, max: 3, remaining: 5, wait: 0 };
+  assert.equal(letterDue({ ...base, wait: 1 }), false, '남은 시간이 있으면 아직');
+  assert.equal(letterDue(base), true);
+  assert.equal(letterDue({ ...base, open: 2, wait: 0 }), true, '열린 편지가 있어도 자리가 있고 시간이 지났으면');
+  assert.equal(letterDue({ ...base, open: 3 }), false, '열린 편지가 가득이면 아님');
+  assert.equal(letterDue({ ...base, remaining: 0 }), false, '다 보냈으면 없음');
+  assert.equal(letterDue({ ...base, wait: null }), false, '서버가 더 못 보낸다고 하면 없음');
+  assert.equal(CHECK_SECONDS, 8);
 });
 
-test('the letter clock asks the server for the next letter and pops a reward card when one is done', async () => {
+test('the letter clock waits the server delay after a letter is done, then asks for the next one (and backs off when nothing is sent)', async () => {
   const calls = [];
   const done = [];
-  let open = { letters: [{ code: 'LICENSE', title: '박문기의 편지', done: false }], open: 1, max: 2, remaining: 1 };
+  let open = { letters: [{ code: 'LICENSE', title: '박문기의 편지', done: false }], open: 1, max: 3, remaining: 1, nextInSeconds: null };
   const api = {
     list: async () => { calls.push('list'); return open; },
-    next: async () => { calls.push('next'); return { letters: [], open: 0, max: 2, remaining: 2, sent: null }; },
+    next: async () => { calls.push('next'); return { letters: [], open: 0, max: 3, remaining: 2, sent: [], nextInSeconds: 0 }; },
   };
-  const q = createLetterQuest({ api, random: () => 0, onDone: (l) => done.push(l.code) });
+  const q = createLetterQuest({ api, onDone: (l) => done.push(l.code) });
   q.tick(100, true);
   assert.deepEqual(calls, [], '시작 전에는 아무것도 안 함');
   q.start();
   await q.refresh();
   assert.equal(q.get().open, 1);
   q.tick(100, true);
-  assert.equal(calls.includes('next'), false, '열린 편지가 있으면 걸어도 안 부름');
-  open = { letters: [{ code: 'LICENSE', title: '박문기의 편지', done: true }], open: 0, max: 2, remaining: 1 };
+  assert.equal(calls.includes('next'), false, '열린 편지가 있고 서버가 시간을 안 줬으면 안 부름');
+  open = { letters: [{ code: 'LICENSE', title: '박문기의 편지', done: true, reward: 250 }], open: 0, max: 3, remaining: 1, nextInSeconds: 180 };
   await q.refresh();
   assert.deepEqual(done, ['LICENSE'], '끝난 편지는 한 번 보상 팝업');
   await q.refresh();
   assert.deepEqual(done, ['LICENSE'], '두 번 띄우지 않음');
-  q.tick(29, true);
-  assert.equal(calls.includes('next'), false);
+  assert.equal(q.get().wait, 180, '끝낸 직후에는 서버가 알려 준 시간만큼 기다림');
   q.tick(1, true);
+  assert.equal(calls.includes('next'), false, '끝낸 직후 바로 다음 편지를 주지 않음');
+  q.tick(178, true);
+  assert.equal(calls.includes('next'), false, '179초가 지나도 아직');
+  q.tick(1, false); // 걷지 않고 가만히 있어도 시간만 지나면 옴
   await new Promise((r) => setTimeout(r, 0));
-  assert.equal(calls.filter((c) => c === 'next').length, 1, '30초 돌아다니면 다음 편지');
+  assert.equal(calls.filter((c) => c === 'next').length, 1, '180초가 지나면 다음 편지');
+  q.tick(1, true);
+  assert.equal(calls.filter((c) => c === 'next').length, 1, '보낼 게 없어 그대로면 바로 다시 부르지 않음');
+  q.tick(RETRY_SECONDS, true);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(calls.filter((c) => c === 'next').length, 2, '쉬는 시간이 지나면 다시');
 });
 
 test('letter clock: a brand-new resident gets the first letters right away, open letters are checked every 8s and pay coins', async () => {
@@ -66,7 +72,7 @@ test('letter clock: a brand-new resident gets the first letters right away, open
     list: async () => { calls.push('list'); return server; },
     next: async () => { calls.push('next'); server = { letters: starters, open: 3, max: 3, remaining: 1, sent: starters.map((l) => l.code) }; return server; },
   };
-  const q = createLetterQuest({ api, random: () => 0, onDone: (l) => done.push(l), onCoins: (b) => coins.push(b) });
+  const q = createLetterQuest({ api, onDone: (l) => done.push(l), onCoins: (b) => coins.push(b) });
   q.start();
   await new Promise((r) => setTimeout(r, 0));
   await new Promise((r) => setTimeout(r, 0));
@@ -78,7 +84,7 @@ test('letter clock: a brand-new resident gets the first letters right away, open
   q.tick(1, false);
   await new Promise((r) => setTimeout(r, 0));
   assert.equal(calls.at(-1), 'list', '8초마다 끝났는지 확인 (가만히 있어도)');
-  assert.deepEqual(done.map((l) => [l.code, l.reward]), [['LICENSE', 100]], '끝낸 편지 → 100냥 팝업');
+  assert.deepEqual(done.map((l) => [l.code, l.reward]), [['LICENSE', 100]], '끝낸 편지 → 보상 팝업');
   assert.deepEqual(coins, [100], '서버가 알려 준 잔액으로');
 });
 
@@ -210,4 +216,57 @@ test('night view finishes only after coming down from the tower; Pado sends the 
   const senders = readFileSync(new URL('../src/game/letterSenders.js', import.meta.url), 'utf8');
   assert.match(senders, /pado: \(\) => PADO_LOOK/);
   assert.match(readFileSync(new URL('../src/api/letterApi.js', import.meta.url), 'utf8'), /\/me\/letters\/night-view/);
+});
+
+// Value: protects=편지 한 장의 보상 칸과 초록 길 안내 단추가 같은 높이 · 너비로 한 줄에 서고 단추엔 이모지 없이 '길 안내'; fails_when=단추 문구 · 이모지가 돌아오거나 두 칸 크기가 따로 놂; why_new=단추 크기 불일치 신고; seam=QuestBang.jsx/style.css; no_claim=픽셀 크기
+test('letter reward and the green guide button share one row with the same size', () => {
+  const bang = readFileSync(new URL('../src/components/QuestBang.jsx', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../src/styles/style.css', import.meta.url), 'utf8');
+  assert.match(bang, /<div className="quest-help-actions">[\s\S]*?className="quest-help-reward"[\s\S]*?className="btn green quest-help-go"[\s\S]*?>\{t\('questBangGo'\)\}<\/button>/);
+  const ko = readFileSync(new URL('../src/i18n/locales/ko.js', import.meta.url), 'utf8');
+  assert.match(ko, /questBangGo: '길 안내'/, '단추 글씨는 언어 파일에서');
+  assert.doesNotMatch(bang + ko.match(/questBangGo: '[^']*'/)[0], /📍|가 보기/);
+  assert.match(css, /\.quest-help-actions > \.quest-help-reward, \.quest-help-actions > \.quest-help-go \{[^}]*height: 44px; margin: 0;[^}]*font-size: 15px;/);
+  assert.doesNotMatch(css, /\.quest-help-go[^{]*\{[^}]*min-width/, '초록 단추는 글자 길이만큼');
+});
+
+// 순환열차 편지: 열차에서 내릴 때(편지가 열려 있을 때만) 서버에 알림 · 끝나면 보상 팝업
+test('subway ride finishes the train letter only when that letter is open', async () => {
+  assert.match(engineSource, /reportSubwayRide\(trainRide\.from, trainRide\.to\);/, '선로를 따라 도착');
+  assert.match(engineSource, /reportSubwayRide\(from, to\); \}\), 1700\)/, '순간이동 도착');
+  assert.match(engineSource, /l\.code === 'SUBWAY_RIDE' && !l\.done\)\) void letterQuest\.subwayRide\(from\.id, to\.id\)/);
+  assert.match(readFileSync(new URL('../src/api/letterApi.js', import.meta.url), 'utf8'), /\/me\/letters\/subway-ride/);
+  const calls = [];
+  const done = [];
+  const ride = { code: 'SUBWAY_RIDE', task: '순환열차 타기', reward: 0, done: false };
+  const q = createLetterQuest({
+    api: {
+      list: async () => ({ letters: [ride], open: 1, max: 3, remaining: 1, nextInSeconds: null }),
+      next: async () => null,
+      subwayRide: async (from, to) => { calls.push([from, to]); return { letters: [{ ...ride, done: true, reward: 55 }], open: 0, max: 3, remaining: 1, nextInSeconds: 180, ridden: true, coinBalance: 55 }; },
+    },
+    onDone: (l) => done.push([l.code, l.reward]),
+  });
+  q.start();
+  await new Promise((r) => setTimeout(r, 0));
+  const r = await q.subwayRide('cityhall', 'gangnam');
+  assert.equal(r.ridden, true);
+  assert.deepEqual(calls, [['cityhall', 'gangnam']]);
+  assert.deepEqual(done, [['SUBWAY_RIDE', 55]]);
+});
+
+// 편지 [길 안내]: 새 편지의 목적지가 engine 에 있다
+test('every new letter action has a guide target in the engine', () => {
+  for (const kind of ['cafe', 'boutique', 'salon']) assert.match(engineSource, new RegExp(`kind === '${kind}'`), `${kind} 길 안내`);
+  for (const face of ['boutique', 'salon', 'mongsil', 'bank']) {
+    assert.match(readFileSync(new URL('../src/game/letterSenders.js', import.meta.url), 'utf8'), new RegExp(`${face}: \\(\\) =>`), `${face} 얼굴`);
+  }
+});
+
+// 보상은 범위로 보여 주고(열린 편지) 끝나면 받은 냥을 보여 준다
+test('quest help shows the reward range for open letters and the paid coins once done', () => {
+  const bang = readFileSync(new URL('../src/components/QuestBang.jsx', import.meta.url), 'utf8');
+  assert.match(bang, /t\('questBangRewardRange', \{ min: letter\.rewardMin\.toLocaleString\(\), max: letter\.rewardMax\.toLocaleString\(\) \}\)/);
+  assert.match(readFileSync(new URL('../src/i18n/locales/ko.js', import.meta.url), 'utf8'), /questBangRewardRange: '보상 \{min\}~\{max\}냥'/);
+  assert.match(bang, /letter\.reward > 0/);
 });

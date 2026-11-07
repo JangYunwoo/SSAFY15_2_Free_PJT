@@ -23,9 +23,9 @@ import com.ssafy.seoulisland.game.xp.GameMastery;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
 /**
- * 2번작업 9단계: 6장을 끝낸 계정이 3막 → 4막 → 5막 → 피날레 → 자유 플레이까지 가는 길을 가짜 판정 없이 실제 서비스로 확인한다.
- * 장기 목표 · 여권 · 사업 · 최종 자격 서비스는 바꿔 끼우지 않고, 그 서비스들이 읽는 원장(수입 · 정산 · 유지비 · 배틀 · 숙련)만 심는다.
- * 여권 칸은 칸마다 원장이 달라 증빙 행을 직접 넣는다 (칸별 원장 판정은 ContentPassportPostgresTest 가 본다).
+ * 2번작업 9단계: 6장을 끝낸 계정이 4막 → 5막 → 피날레 자격까지 가는 길을 가짜 판정 없이 실제 서비스로 확인한다.
+ * 장기 목표 · 사업 · 최종 자격 서비스는 바꿔 끼우지 않고, 그 서비스들이 읽는 원장(수입 · 정산 · 유지비 · 배틀 · 숙련)만 심는다.
+ * 콘텐츠 스탬프(3막)와 본편 완료 확정 API 는 2026-11-06 에 없앴다 — 3막 계정은 다음 조회에서 바로 4막이다.
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -35,7 +35,6 @@ class StoryCampaignEndToEndPostgresTest {
     private static final Instant WEEK1 = Instant.parse("2026-10-05T03:00:00Z");
 
     @Autowired JdbcTemplate jdbc;
-    @Autowired ContentPassportService passport;
     @Autowired BusinessService business;
     @Autowired UpkeepService upkeep;
     @Autowired FinaleService finale;
@@ -46,11 +45,8 @@ class StoryCampaignEndToEndPostgresTest {
         UUID p = player(40_000);
         clearedChapterSix(p);
 
-        // 3막: 여권 필수 칸을 다 채우면 다음 조회에서 4막
-        tx.executeWithoutResult(s -> passport.get(p));
-        assertThat(act(p)).isEqualTo("ACT3");
-        fillPassport(p);
-        assertThat(tx.execute(s -> passport.get(p)).complete()).isTrue();
+        // 3막(콘텐츠 스탬프)은 없어졌다: 첫 판정에서 캠페인 행을 만들고 바로 4막
+        tx.executeWithoutResult(s -> finale.evaluate(p));
         assertThat(act(p)).isEqualTo("ACT4");
 
         // 4막: 수산 유통 3주 정산 (모두 흑자) → 5막. 판매는 주마다 5일에 나눠 활동일도 함께 쌓인다.
@@ -90,17 +86,14 @@ class StoryCampaignEndToEndPostgresTest {
         var q = tx.execute(s -> finale.evaluate(p));
         assertThat(blockers(q)).isEmpty();
         assertThat(q.qualified()).isTrue();
+        assertThat(q.conditions()).extracting(FinaleService.Condition::code).doesNotContain("PASSPORT");
         assertThat(act(p)).isEqualTo("FINALE");
 
-        long before = balance(p);
-        tx.executeWithoutResult(s -> finale.complete(p, "finale-" + p));
-        tx.executeWithoutResult(s -> finale.complete(p, "finale-again-" + p));
-        assertThat(act(p)).isEqualTo("FREE_PLAY");
-        assertThat(balance(p)).isEqualTo(before + 5_000);
         var view = tx.execute(s -> finale.view(p));
-        assertThat(view.completed()).isTrue();
-        assertThat(view.ending().snapshot()).containsEntry("businessName", "수산 유통").containsEntry("racingLevel", 50)
-                .containsEntry("premiumApartment", true);
+        assertThat(view.completed()).isFalse();
+        java.util.Map<String, Object> recap = tx.execute(s -> finale.recap(p));
+        assertThat(recap).containsEntry("businessName", "수산 유통").containsEntry("racingLevel", 50)
+                .containsEntry("premiumApartment", true).doesNotContainKeys("passportDone", "passportTotal");
     }
 
     private static List<String> blockers(FinaleService.Qualification q) {
@@ -119,14 +112,6 @@ class StoryCampaignEndToEndPostgresTest {
         jdbc.update("""
                 INSERT INTO main_story_progress(player_id,enrollment_type,status,current_chapter,max_reached_chapter,current_step,completed_at)
                 VALUES (?,'NEW_ACCOUNT','COMPLETED',6,6,'COMPLETED',now()-interval '30 days')
-                """, p);
-    }
-
-    private void fillPassport(UUID p) {
-        jdbc.update("""
-                INSERT INTO player_passport_entries(player_id,item_code,evidence_type,evidence_id)
-                SELECT ?,code,'E2E',code FROM content_passport_items WHERE required
-                ON CONFLICT DO NOTHING
                 """, p);
     }
 
@@ -162,7 +147,4 @@ class StoryCampaignEndToEndPostgresTest {
         return jdbc.queryForObject("SELECT act FROM main_story_campaign WHERE player_id=?", String.class, p);
     }
 
-    private long balance(UUID p) {
-        return jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, p);
-    }
 }

@@ -7,8 +7,12 @@ import { SeoulMap, T, onGangwonIsland } from '../src/game/seoulMap.js';
 import { GANGWON_LAKE, inGangwonLake } from '../src/game/gangwonFountainShow.js';
 import { buildGangwonBeach } from '../src/game/gangwonBeach.js';
 import { gangwonPalms } from '../src/game/gangwonCasino.js';
-import { buildGangwonFishCart, FISH_CART } from '../src/game/gangwonFishCart.js';
+import { buildGangwonFishCart, FISH_CART, FISH_CART_BULBS, FISH_CART_BANNER } from '../src/game/gangwonFishCart.js';
 import { interactionProximity } from '../src/game/interactionZone.js';
+
+// 배너 글씨 캔버스 흉내 (node 에는 DOM 이 없음)
+const ctx2d = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => ({ addColorStop() {}, width: 1 })), set: (o, k, v) => { o[k] = v; return true; } });
+globalThis.document ??= { createElement: () => ({ style: {}, width: 0, height: 0, getContext: () => ctx2d }) };
 
 const fakeWorld = () => {
   const colliders = [];
@@ -40,7 +44,7 @@ test('fish cart opens the same fish-buyer sale as Noryangjin and the prompt only
   assert.ok(Math.hypot(spot.x - CART.x, spot.z - CART.z) + spot.r <= CART.sellRadius);
   assert.ok(interactionProximity(spot, { x: spot.x, z: spot.z }) < Infinity);
   assert.ok(spot.x > CART.x, 'customer side faces east, toward the fountain');
-  assert.equal(world.scene.children.length, 1, 'one merged mesh like the other beach props');
+  assert.equal(world.scene.children.length, 3, 'one merged cart mesh + the banner cloth (front · back)');
 });
 
 test('fish cart does not overlap the lake, cabana, palms or block the walkway beside the fountain', () => {
@@ -70,5 +74,31 @@ test('the world interaction and the Noryangjin interior share one fish-buyer han
   assert.match(engine, /n\.kind === 'fish-buyer'\) openFishBuyer\(n\)/);
   assert.match(engine, /function openFishBuyer\(spot\)[\s\S]{0,300}openShopPanel\('fishmarket'/);
   const casino = readFileSync(new URL('../src/game/gangwonCasino.js', import.meta.url), 'utf8');
-  assert.match(casino, /buildGangwonFishCart\(world\)/);
+  assert.match(casino, /buildGangwonBeach\(world, \[buildGangwonPool, buildGangwonSpa, buildGangwonFishCart\]\)/, 'built with the beach so its bulbs share the beach lights');
+});
+
+// 2026-11-06: '생선 팔아요' 세로 배너 · 차양 앞 처마 전구 줄 (해변 전구 목록으로 노을부터 켜짐)
+test('fish cart has a "생선 팔아요" banner on a pole and warm bulbs under the front eave that the beach lights', () => {
+  const world = fakeWorld(), lights = { bulbs: [], flames: [] };
+  buildGangwonFishCart(world, lights);
+  assert.equal(lights.bulbs.length, FISH_CART_BULBS.length, 'bulbs go into the shared beach list (not a throwaway one)');
+  assert.ok(FISH_CART_BULBS.length >= 4);
+  for (const b of FISH_CART_BULBS) {
+    assert.ok(b.y > 1.8 && b.y < 2.15, 'under the awning eave, above the customer');
+    assert.ok(Math.abs(b.x) >= 0.5, 'clear of the hanging wooden sign in the middle');
+  }
+  for (const [, y] of lights.bulbs) assert.ok(y > 1.8, 'bulbs (and their glow) at bulb height, not on the ground');
+  assert.equal(FISH_CART_BANNER.text.replace(/\n/g, ''), '생선팔아요');
+  const cart = world.colliders[0];
+  assert.equal(cart.type, 'r', 'the cart rectangle stays the first collider');
+  const pole = world.colliders.find((c) => c.type === 'c');
+  assert.ok(pole, 'banner pole collider');
+  const spot = world.interactables[0];
+  assert.ok(Math.hypot(pole.x - spot.x, pole.z - spot.z) > 1.0, 'pole does not stand on the customer spot');
+});
+
+test('the whole beach build lights the fish cart bulbs too', () => {
+  const world = fakeWorld();
+  buildGangwonBeach(world, [buildGangwonFishCart]);
+  assert.ok(world.interactables.some((it) => it.kind === 'fish-buyer'));
 });

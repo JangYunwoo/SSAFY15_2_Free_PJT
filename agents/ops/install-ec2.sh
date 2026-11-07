@@ -52,7 +52,7 @@ fi
 echo "== 3/3 실행기 켜기 =="
 sudo docker rm -f "$NAME" >/dev/null 2>&1 || true
 sudo docker run -d --name "$NAME" --restart unless-stopped \
-  --cpus 0.5 --memory 256m --log-opt max-size=10m --log-opt max-file=3 \
+  --cpus 1.5 --memory 1g --log-opt max-size=10m --log-opt max-file=3 \
   -v "$DIR:/app:ro" -w /app "$IMAGE" node runner.mjs >/dev/null
 sleep 15
 sudo docker logs --tail 20 "$NAME"

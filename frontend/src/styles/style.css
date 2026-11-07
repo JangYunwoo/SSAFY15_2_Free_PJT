@@ -360,13 +360,45 @@ body.dusk {
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); color: var(--fg); font-family: var(--font); -webkit-user-select: none; user-select: none; touch-action: none; }
+/* 줄바꿈 규칙 (2026-11-06): 낱말(띄어쓰기) 단위로만 끊고 낱말 도중에 끊지 않음 · 한 칸에 안 들어가는 긴 낱말만 쪼갬
+   · 마지막 줄에 한두 글자만 남지 않게 (pretty). 버튼 · 입력칸은 상속이 안 되는 브라우저가 있어 따로 */
+html, body, button, input, textarea, select { word-break: keep-all; overflow-wrap: break-word; text-wrap: pretty; }
+/* 짧은 안내 (알림 · 튜토리얼 자막 · 대화 · 안내 카드): 줄 길이를 고르게 (balance) */
+#toast, .ft-caption span, #dialogText, .tutorial-card h2, .tutorial-card p, .tutorial-card li { text-wrap: balance; }
 button, input, textarea, select { font-family: inherit; color: inherit; } /* 입력칸도 게임 글꼴 (textarea · select 는 브라우저 기본이 monospace · 시스템 글꼴) */
 #view { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: grab; outline: none; }
 #view.grabbing { cursor: grabbing; }
 #fade { position: fixed; inset: 0; background: var(--bg); opacity: 0; pointer-events: none; transition: opacity .35s ease; z-index: 50; }
 #fade.on { opacity: 1; pointer-events: all; }
+/* 건물 출입 원형 전환 (engine.transition iris): 하늘색 판에 동그란 구멍 (--r · --x · --y) · 덮인 동안 가운데 "○○에 들어가는 중…" */
+#fade.iris { opacity: 1; transition: none; pointer-events: all;
+  -webkit-mask: radial-gradient(circle at var(--x, 50%) var(--y, 50%), transparent calc(var(--r, 0px) - 1px), #000 var(--r, 0px));
+          mask: radial-gradient(circle at var(--x, 50%) var(--y, 50%), transparent calc(var(--r, 0px) - 1px), #000 var(--r, 0px)); }
+#fade .fade-text { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.94); max-width: calc(100vw - 32px); color: var(--fg); font-size: clamp(18px, 2.6vw, 26px); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity .18s ease, transform .18s ease; }
+#fade .fade-text.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 .hidden { display: none !important; }
-#loading { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; font-size: 24px; background: var(--bg); }
+/* 처음 로딩 화면: 하늘색 바탕 · 새싹 (진행률만큼 자람 · game/bootSprout.js) · 노랑→주황 막대 · 단계 문구와 퍼센트 같은 크기 (LoadingScreen.jsx · 진행률은 game/bootProgress.js) */
+#loading { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 16px; box-sizing: border-box;
+  background: radial-gradient(ellipse at 50% 40%, rgba(255,250,234,.55) 0%, rgba(255,250,234,0) 60%), var(--bg); }
+#loading .boot-sprout { width: min(190px, 52vw); height: auto; overflow: visible; }
+#loading .boot-sway { transform-box: view-box; transform-origin: 80px 128px; animation: bootSway 3.2s ease-in-out infinite alternate; }
+#loading .boot-seed { transform-box: view-box; transform-origin: 80px 127px; }
+#loading .boot-leaf, #loading .boot-bloom { transform-box: fill-box; transition: transform .25s ease-out; }
+#loading .boot-leaf.l { transform-origin: right bottom; } #loading .boot-leaf.r { transform-origin: left bottom; } #loading .boot-bloom { transform-origin: center; }
+#loading .boot-spark { opacity: 0; transform-box: fill-box; transform-origin: center; }
+#loading .boot-sprout.done .boot-spark { animation: bootTwinkle 1.4s ease-in-out infinite; }
+#loading .boot-sprout.done .boot-spark:nth-of-type(2) { animation-delay: .45s; } #loading .boot-sprout.done .boot-spark:nth-of-type(3) { animation-delay: .9s; }
+#loading .boot-box { width: min(300px, 100%); display: grid; gap: 8px; }
+/* 섬을 짓는 동안 화면(메인 스레드)이 멈춰도 막대가 따라오게: width · left 대신 transform 으로 움직임 */
+#loading .boot-bar { position: relative; height: 16px; border-radius: 999px; background: rgba(255,255,255,.78); box-shadow: inset 0 1px 2px rgba(107,79,46,.15); overflow: hidden; }
+#loading .boot-bar i { position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(90deg, #ffd23f, var(--accent)); transform-origin: left center; transform: scaleX(var(--p, 0)); transition: transform .35s ease-out; }
+#loading .boot-info { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; color: var(--fg); font-size: 17px; line-height: 1.3; }
+#loading .boot-step, #loading .boot-pct { font-size: 17px; font-weight: var(--weight); color: var(--fg); }
+#loading .boot-pct { font-variant-numeric: tabular-nums; }
+#loading .boot-error-text { margin: 0; color: #b0302a; font-size: 17px; text-align: center; }
+@keyframes bootSway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+@keyframes bootTwinkle { 0%, 100% { opacity: 0; transform: scale(.4); } 50% { opacity: 1; transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { #loading .boot-sway, #loading .boot-sprout.done .boot-spark { animation: none; } #loading .boot-sprout.done .boot-spark { opacity: 1; } #loading .boot-bar i, #loading .boot-leaf, #loading .boot-bloom { transition: none; } }
 
 /* ---------- 공통 판 · 버튼 ---------- */
 .panel { background: var(--panel); border-radius: 28px; box-shadow: var(--shadow-lg); padding: 22px 26px; }
@@ -715,7 +747,7 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 #dialogTalk .talk-icon:disabled { opacity: .5; cursor: default; }
 @keyframes talkPulse { 50% { transform: scale(1.12); } }
 @media (prefers-reduced-motion: reduce) { #dialogTalk .talk-icon.on { animation: none; } }
-#toast { position: fixed; left: 50%; top: 78px; transform: translateX(-50%); z-index: 40; background: var(--fg); color: var(--panel); border-radius: 999px; padding: 8px 22px; font-size: 18px; white-space: nowrap; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; }
+#toast { position: fixed; left: 50%; top: 78px; transform: translateX(-50%); z-index: 40; background: var(--fg); color: var(--panel); border-radius: 22px; padding: 8px 22px; font-size: 18px; line-height: 1.4; text-align: center; width: max-content; max-width: min(560px, calc(100vw - 32px)); box-sizing: border-box; } /* 긴 알림은 '…' 로 자르지 않고 낱말 단위로 줄바꿈 */
 .main-story-celebration { position: fixed; inset: 0; z-index: 95; display: grid; place-items: center; padding: 20px; background: rgba(24, 22, 39, .64); backdrop-filter: blur(5px); pointer-events: auto; }
 .learning-achievement-card { width: min(560px, calc(100vw - 40px)); max-height: calc(100dvh - 40px); overflow: auto; text-align: center; animation: ftIn .3s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .learning-achievement-card { animation: none; } }
@@ -1319,8 +1351,15 @@ button.lotto-ball:hover { opacity: 0.85; }
 .emote-more { position: absolute; left: 0; bottom: calc(100% + 8px); display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; max-width: min(420px, calc(100vw - 32px)); pointer-events: auto; }
 .emote-pick { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 56px; padding: 6px 4px; border: 0; border-radius: 12px; background: transparent; cursor: pointer; font: inherit; color: inherit; }
 .emote-pick span { font-size: 22px; line-height: 1; }
-.emote-pick small { font-size: 11px; font-weight: var(--weight); }
+.emote-pick small { max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: var(--weight); }
 .emote-pick:hover, .emote-pick:focus-visible { background: rgba(0, 0, 0, .07); }
+.emote-more.arranging { outline: 3px solid var(--green); }
+.emote-arrange-head { flex: 1 0 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 4px 6px; font-size: 11px; font-weight: var(--weight); }
+.emote-arrange-head button { flex: none; border: 0; border-radius: 999px; padding: 4px 9px; background: var(--ink); color: #fff; font: inherit; cursor: pointer; }
+.emote-more.arranging .emote-pick { cursor: move; touch-action: manipulation; }
+.emote-more.arranging .emote-pick.picked { background: var(--green); color: #fff; transform: translateY(-2px); box-shadow: var(--shadow-sm); }
+.chat-bar.arranging > .emote { outline: 2px dashed var(--green); touch-action: manipulation; }
+.chat-bar.arranging > .emote.picked { background: var(--green); color: #fff; outline-style: solid; transform: translateY(-2px); }
 .btn-pill.muted { opacity: .75; cursor: default; }
 .btn-pill b { font-weight: var(--weight); color: var(--accent); }
 #residents { pointer-events: auto; width: min(300px, calc(100vw - 40px)); max-height: 40vh; overflow-y: auto; }
@@ -1372,8 +1411,12 @@ button.lotto-ball:hover { opacity: 0.85; }
 .title-account .btn { box-sizing: border-box; width: 100%; min-width: 0; min-height: 48px; padding: 7px 12px; font-size: 15px; white-space: nowrap; }
 .title-account .btn.green { grid-column: 1 / -1; grid-row: 1; }
 .title-account .btn:not(.green) { grid-row: 2; }
-.title-account .who { grid-column: 1 / -1; justify-self: center; padding: 6px 16px; font-size: 15px; }
-.title-account .who b { font-weight: var(--weight); color: var(--accent); }
+/* 로그인한 뒤: 로그아웃 칩 + 바로 옆 언어 국기 (같은 높이) */
+.title-account .title-who { grid-column: 1 / -1; justify-self: center; display: flex; align-items: stretch; gap: 8px; max-width: 100%; }
+.title-account .who { padding: 6px 16px; font-size: 15px; }
+.title-account .who .link-btn { padding: 0; }
+.title-who .language-selector.inline { position: relative; z-index: 2; display: flex; }
+.title-who .language-trigger { height: auto; min-height: 34px; }
 @media (max-width: 560px) {
   .title-menu { width: min(380px, 100%); }
   .title-account .btn { padding-inline: 10px; font-size: 14px; }
@@ -2877,5 +2920,9 @@ body:has(#garage) #phoneBtn { display: none; }
 .quest-help-from { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 10px; color: #8c4d12; }
 .quest-help-from .quest-face { width: 40px; height: 40px; }
 .quest-help-letter p { margin: 0 0 14px; font-size: 15px; line-height: 1.6; color: #6e5337; font-weight: 400; word-break: keep-all; }
-.quest-help-letter p.quest-help-reward { display: inline-flex; align-items: center; gap: 6px; margin: -4px 0 14px; padding: 4px 12px; border-radius: 999px; background: #fff1c9; color: #8a5a12; font-weight: 700; font-size: 14px; }
-.quest-help-reward .coin { width: 16px; height: 16px; }
+/* 보상 · 길 안내 한 줄: 두 칸 같은 높이 · 글자 크기 · 너비는 글자 길이만큼 */
+.quest-help-actions { display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: -4px; }
+.quest-help-actions > .quest-help-reward, .quest-help-actions > .quest-help-go { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 44px; margin: 0; padding: 0 18px; border-radius: 999px; font-size: 15px; font-weight: 700; line-height: 1; }
+.quest-help-letter p.quest-help-reward { background: #fff1c9; color: #8a5a12; }
+.quest-help-reward .coin { width: 18px; height: 18px; }

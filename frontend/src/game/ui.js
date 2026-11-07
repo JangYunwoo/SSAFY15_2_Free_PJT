@@ -8,6 +8,7 @@ import { loadHudScale, normalizeHudScale, saveHudScale } from './hudScale.js';
 
 const initial = {
   mode: 'loading',          // loading | title(시작 화면) | make(주민 만들기) | world | interior | mini
+  boot: { pct: 0, step: 'fonts', loaded: 0, total: 0 }, // 처음 로딩 진행률 (bootProgress.js → LoadingScreen.jsx)
   constructionSolo:null,
   hud: { area: '강북', zone: '광화문광장', coins: 0, time: '7:00', ampm: 'AM', date: '' },
   dusk: false,              // 해 질 녘~새벽: 노을 테마

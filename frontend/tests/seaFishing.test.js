@@ -407,3 +407,25 @@ test('a landed owned fish is shared when the pose starts, but a stale cast or ch
   assert.deepEqual(calls,[]);
   save.member=false;await fishing.onCatch(caught,{});fishing.onShowcase(caught);assert.deepEqual(calls,[]);
 });
+
+test('the held catch look is shared only while the angler is holding the fish', () => {
+  const fishing = Object.create(WorldSeaFishing.prototype);
+  fishing.phase = 'caught';
+  fishing.holding = true;
+  fishing.heldCatch = { name: '고등어', speciesCode: 'MACKEREL', shape: 'tuna', color: '#3366aa', grade: 'A', lengthCm: 31, price: 900 };
+  assert.deepEqual(fishing.heldFishLook(), { speciesCode: 'MACKEREL', shape: 'tuna', color: '#3366aa', grade: 'A', lengthCm: 31 });
+  fishing.holding = false;
+  assert.equal(fishing.heldFishLook(), null);
+  fishing.holding = true;
+  fishing.phase = 'ready';
+  assert.equal(fishing.heldFishLook(), null);
+});
+
+test('other residents see the caught fish hanging from the rod', () => {
+  const others = readFileSync(new URL('../src/game/others.js', import.meta.url), 'utf8');
+  assert.match(others, /buildCaughtFish\(r\.catchLook/);
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  assert.match(engine, /fish: caughtLook/);
+  const net = readFileSync(new URL('../src/game/net.js', import.meta.url), 'utf8');
+  assert.match(net, /this\.on\.fishing\?\.\(m\.id, m\.phase, m\.fish\)/);
+});

@@ -22,13 +22,12 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.story.MainStoryService;
-import com.ssafy.seoulisland.story.StoryProgressionService;
 import com.ssafy.seoulisland.support.FakeIslandPositions;
 import com.ssafy.seoulisland.story.MainStoryDtos;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
 /** 농부의마켓 부스: 부스마다 사들이는 품목만 · 서버 가격 · 광장 안에서만 · 같은 요청은 한 번만 */
-@SpringBootTest(properties = "app.story.act1-net-income=1500")
+@SpringBootTest
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = PostgresInitializer.class)
 @org.springframework.context.annotation.Import(FakeIslandPositions.Config.class)
@@ -37,7 +36,6 @@ class MarketBoothServiceTest {
     @Autowired DailyFishSaleCap fishCap;
     @Autowired JdbcTemplate db;
     @Autowired MainStoryService story;
-    @Autowired StoryProgressionService progression;
     @Autowired FakeIslandPositions positions;
     @MockitoBean Island island;
 
@@ -82,13 +80,6 @@ class MarketBoothServiceTest {
         return me;
     }
 
-    private void income(PlayerPrincipal me, String reason, long amount) {
-        long balance = db.queryForObject("UPDATE players SET coin_balance=coin_balance+? WHERE id=? RETURNING coin_balance",
-                Long.class, amount, me.playerId());
-        db.update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id) VALUES (?,?,?,?,?,?)",
-                UUID.randomUUID(), me.playerId(), amount, balance, reason, UUID.randomUUID());
-    }
-
     private void harvest(PlayerPrincipal me, String code) {
         UUID operation = UUID.randomUUID();
         db.update("""
@@ -101,13 +92,11 @@ class MarketBoothServiceTest {
                 """, me.playerId(), operation, operation, code);
     }
 
-    // 낚시 · 농사는 메인 스토리에서 뺐다 (3단계 먹고살기 = 보리 · 배달 · 유나 · 미니게임 · 첫 생활비).
-    // 농사 단계에 머물던 진행자는 첫 생활비로 넘어가고, 작물 판매는 수입으로만 센다.
+    // 옛 메인 스토리는 2026-11-06 에 진행을 멈췄다: 예전 농사 단계에 머문 계정도 작물을 팔면 그대로 냥을 받고, 스토리 단계는 바뀌지 않는다.
     @ParameterizedTest
     @CsvSource({"false", "true"})
-    void a_player_left_on_farm_harvest_moves_to_first_living_money_and_crop_sales_still_pay(boolean all) {
+    void a_player_left_on_legacy_farm_step_still_gets_paid_and_the_story_does_not_move(boolean all) {
         PlayerPrincipal me = farmingPlayer(3);
-        assertThat(story.get(me.playerId()).currentStep()).isEqualTo("EARN_ACT1_INCOME");
 
         give(me, "CROP_LETTUCE", "상추", 1);
         harvest(me, "CROP_LETTUCE");
@@ -118,27 +107,10 @@ class MarketBoothServiceTest {
 
         var next = story.get(me.playerId());
         assertThat(next.currentChapter()).isEqualTo(3);
-        assertThat(next.currentStep()).isEqualTo("EARN_ACT1_INCOME");
+        assertThat(next.currentStep()).isEqualTo("FARM_HARVEST");
         assertThat(next.completedSteps()).extracting(MainStoryDtos.StepCompletion::stepCode)
                 .doesNotContain("FARM_HARVEST", "SELL_AT_BOOTH");
-    }
-
-    @Test
-    void first_living_money_needs_two_income_sources_and_then_opens_chapter_four_once() {
-        PlayerPrincipal me = farmingPlayer(3);
-        db.update("DELETE FROM coin_transactions WHERE player_id=?", me.playerId());
-        db.update("UPDATE players SET coin_balance=0 WHERE id=?", me.playerId());
-
-        income(me, "QUEST_REWARD", 2_000);
-        assertThat(story.get(me.playerId()).currentStep()).as("수입 1종만으로는 끝나지 않는다").isEqualTo("EARN_ACT1_INCOME");
-
-        income(me, "GAME_REWARD", 100);
-        var done = story.get(me.playerId());
-        assertThat(done.currentChapter()).isEqualTo(4);
-        assertThat(done.currentStep()).isEqualTo("CONSULT_REALTOR");
-        story.get(me.playerId());
-        assertThat(db.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=? AND reward_code='ACT1_C_EXPERIENCE'",
-                Integer.class, me.playerId())).isEqualTo(1);
+        assertThat(db.queryForObject("SELECT count(*) FROM main_story_reward_claims WHERE player_id=?", Integer.class, me.playerId())).isZero();
     }
 
     @Test

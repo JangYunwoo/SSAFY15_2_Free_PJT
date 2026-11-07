@@ -4,12 +4,6 @@
 /** 화면에서 정박으로 보는 속도 (서버 기준 0.3 월드 단위/초보다 조금 낮게) */
 export const BOAT_ANCHOR_SPEED = 0.25;
 
-/** 낚시 안 되는 이유별 안내 (프롬프트 · E 를 눌렀을 때 토스트) */
-export function boatFishingBlockedText(blocked) {
-  if (blocked === 'moving') return { label: '배를 멈추면 낚시할 수 있어요', message: '배를 완전히 멈춘 뒤 낚시해 주세요' };
-  return { label: '여기서는 낚시할 수 없어요', message: '작은 하천 · 다리 밑에서는 낚시할 수 없어요. 한강이나 바다 넓은 물로 나가 주세요.' };
-}
-
 /**
  * 배 위 낚시 자리. 타고 있지 않거나 선착장 앞이면 null, 안 되면 { blocked: 이유 }.
  *  이유: 'moving'(배가 움직임) · 'noWater'(하천 · 다리 밑처럼 낚시 안 되는 물)

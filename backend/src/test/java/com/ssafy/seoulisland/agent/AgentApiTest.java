@@ -2,7 +2,10 @@ package com.ssafy.seoulisland.agent;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.verify;
 
 import java.util.List;
 import java.util.Map;
@@ -161,6 +164,7 @@ class AgentApiTest {
         List<Map<String, Object>> decisions = (List<Map<String, Object>>) mine.get("decisions");
         assertThat(decisions).isNotEmpty();
         assertThat(decisions.get(0)).containsKeys("picked", "reason", "evidence", "by", "result");
+        assertThat(mine.get("wish")).as("판단 때 남긴 꿈을 관리자 화면에 보여 준다").isEqualTo("슈퍼카");
 
         Res metrics = api().send("GET", "/api/v1/admin/agents/metrics?hours=24", null, admin);
         assertThat(metrics.status()).isEqualTo(200);
@@ -168,6 +172,132 @@ class AgentApiTest {
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> measured = (List<Map<String, Object>>) metrics.body().get("agents");
         assertThat(measured).anySatisfy(x -> assertThat(x).containsKeys("humanLikeScore", "chat", "decisions", "activity"));
+
+        UUID agentPlayer = player(a);
+        Res csrf = api().send("GET", "/api/v1/auth/csrf", null, admin);
+        Map<String, String> adminHeaders = Map.of("Cookie", admin,
+                (String) csrf.body().get("headerName"), (String) csrf.body().get("token"));
+        Res feedback = api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/chat-feedback",
+                Map.of("text", "그건 좀 웃기다 ㅋㅋ", "positive", true, "reason", "자연스러운 말투"), adminHeaders);
+        assertThat(feedback.status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT positive FROM agent_chat_feedback WHERE agent_player_id=? AND text=?",
+                Boolean.class, agentPlayer, "그건 좀 웃기다 ㅋㅋ")).isTrue();
+        assertThat(api().send("POST", "/api/v1/admin/agents/" + agentPlayer + "/chat-feedback",
+                Map.of("text", "몰라", "positive", false, "reason", "시험"), person).status()).isEqualTo(403);
+        Res created = api().sendWithHeaders("POST", "/api/v1/admin/agents",
+                Map.of("nickname", "새봇", "gender", "f", "personality", "lively", "reason", "새 생활 에이전트 시험"), adminHeaders);
+        assertThat(created.status()).isEqualTo(200);
+        assertThat(created.body().get("loginId").toString()).matches("agent[a-f0-9]{12}");
+        assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents",
+                Map.of("nickname", "새봇", "gender", "m", "personality", "steady", "reason", "중복 닉네임 시험"), adminHeaders).status()).isEqualTo(409);
+        Res cards = api().send("GET", "/api/v1/agent/cards", null, a);
+        assertThat(cards.status()).isEqualTo(200);
+        assertThat(cards.list("cards").toString()).contains("새봇", "활발한 수다쟁이");
+        assertThat(api().send("GET", "/api/v1/agent/cards", null, person).status()).isEqualTo(403);
+        Res set = api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/control",
+                Map.of("activity", "explore", "stats", Map.of("life", 25, "story", 50, "minigame", 30, "social", 40, "explore", 70),
+                        "reason", "자연스러운 행동 시험"), adminHeaders);
+        assertThat(set.status()).isEqualTo(200);
+        Res control = api().send("GET", "/api/v1/agent/control", null, a);
+        assertThat(control.body()).containsEntry("activity", "explore");
+        assertThat(api().send("GET", "/api/v1/agent/control", null, a).body().get("activity")).isNull();
+        for (String more : List.of("farming", "minigame")) {
+            assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/control",
+                    Map.of("activity", more, "reason", "새 활동 지시"), adminHeaders).status()).as(more).isEqualTo(200);
+            assertThat(api().send("GET", "/api/v1/agent/control", null, a).body()).containsEntry("activity", more);
+        }
+        assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/control",
+                Map.of("activity", "invalid", "reason", "잘못된 행동 시험"), adminHeaders).status()).isEqualTo(400);
+
+        Res place = api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/control",
+                Map.of("place", "coex", "reason", "장소 이동 시험"), adminHeaders);
+        assertThat(place.status()).isEqualTo(200);
+        assertThat(api().send("GET", "/api/v1/agent/control", null, a).body()).containsEntry("activity", "place:coex");
+        assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/control",
+                Map.of("place", "unknown", "reason", "잘못된 장소 시험"), adminHeaders).status()).isEqualTo(400);
+
+        Res bulk = api().sendWithHeaders("POST", "/api/v1/admin/agents/control",
+                Map.of("playerIds", List.of(agentPlayer), "activity", "fishing", "reason", "일괄 지시 시험"), adminHeaders);
+        assertThat(bulk.status()).isEqualTo(200);
+        assertThat(bulk.body()).containsEntry("count", 1);
+        assertThat(api().send("GET", "/api/v1/agent/control", null, a).body()).containsEntry("activity", "fishing");
+
+        assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/command",
+                Map.of("playerIds", List.of(agentPlayer), "text", "코엑스로 가", "reason", "자연어 시험"), adminHeaders).status()).isEqualTo(503);
+        when(brain.available()).thenReturn(true);
+        when(brain.think(anyString(), anyString())).thenReturn(Optional.of("{\"place\":\"coex\"}"));
+        Res command = api().sendWithHeaders("POST", "/api/v1/admin/agents/command",
+                Map.of("playerIds", List.of(agentPlayer), "text", "코엑스로 가", "reason", "자연어 시험"), adminHeaders);
+        assertThat(command.status()).isEqualTo(200);
+        assertThat(api().send("GET", "/api/v1/agent/control", null, a).body()).containsEntry("activity", "place:coex");
+
+        // 실행기 설정 (출퇴근 · 켜기/끄기): 저장하면 실행기가 control 로 받고, 지시는 건드리지 않는다
+        assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/control",
+                Map.of("activity", "fishing", "reason", "설정 시험 전 지시"), adminHeaders).status()).isEqualTo(200);
+        Res saved = api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/control",
+                Map.of("settings", Map.of("commute", Map.of("mode", "fixed", "minute", 30, "backMinutes", 5)), "reason", "출퇴근 시험"), adminHeaders);
+        assertThat(saved.status()).isEqualTo(200);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> got = (Map<String, Object>) api().send("GET", "/api/v1/agent/control", null, a).body();
+        assertThat(got).containsEntry("activity", "fishing");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> commute = (Map<String, Object>) ((Map<String, Object>) got.get("settings")).get("commute");
+        assertThat(commute).containsEntry("mode", "fixed").containsEntry("minute", 30).containsEntry("backMinutes", 5);
+        assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/control",
+                Map.of("settings", Map.of("enabled", false), "reason", "끄기 시험"), adminHeaders).status()).isEqualTo(200);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> merged = (Map<String, Object>) ((Map<String, Object>) api().send("GET", "/api/v1/agent/control", null, a).body()).get("settings");
+        assertThat(merged).containsEntry("enabled", false).containsKey("commute");
+        assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/control",
+                Map.of("settings", Map.of("commute", Map.of("mode", "fixed", "minute", 99)), "reason", "잘못된 설정"), adminHeaders).status()).isEqualTo(400);
+        assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/" + agentPlayer + "/control",
+                Map.of("settings", Map.of("weird", 1), "reason", "모르는 설정"), adminHeaders).status()).isEqualTo(400);
+    }
+
+    @Test
+    @DisplayName("에이전트 답변은 일반 유저의 최근 공개 채팅 말투를 참고하고 직원식 답변은 버린다")
+    void 공개채팅_말투_답변() {
+        String agent = login("agenttesta");
+        UUID agentPlayer = player(agent);
+        String human = api().newSession();
+        UUID humanPlayer = player(human);
+        jdbc.update("""
+                INSERT INTO island_chat_history(message_id,player_id,public_id,name,place,text,at)
+                VALUES (?,?,?,'일반유저','world','아 그건 좀 웃기네 ㅋㅋ',now())
+                """, UUID.randomUUID(), humanPlayer, "p" + UUID.randomUUID());
+        jdbc.update("INSERT INTO agent_chat_feedback(agent_player_id,text,positive,created_by) VALUES (?,?,?,?),(?,?,?,?)",
+                agentPlayer, "그건 좀 웃기다 ㅋㅋ", true, humanPlayer,
+                agentPlayer, "정해진 답만 할게", false, humanPlayer);
+        when(brain.available()).thenReturn(true);
+        when(brain.think(anyString(), anyString())).thenReturn(Optional.of("{\"reply\":\"그건 좀 웃기다 ㅋㅋ\"}"));
+        Res reply = api().send("POST", "/api/v1/agent/chat-reply",
+                Map.of("message", "이거 봤어?", "speaker", "일반유저", "recentReplies", List.of(),
+                        "persona", Map.of("summary", "시끄러운 단골", "speech", "짧은 반말")), agent);
+        assertThat(reply.status()).isEqualTo(200);
+        assertThat(reply.body()).containsEntry("reply", "그건 좀 웃기다 ㅋㅋ").containsEntry("by", "ai");
+        verify(brain, atLeastOnce()).think(anyString(), argThat(prompt -> prompt.contains("아 그건 좀 웃기네 ㅋㅋ")
+                && prompt.contains("사람이 좋아한") && prompt.contains("정해진 답만 할게")));
+
+        when(brain.think(anyString(), anyString())).thenReturn(Optional.of("{\"reply\":\"정해진 답만 할게\"}"));
+        Res disliked = api().send("POST", "/api/v1/agent/chat-reply",
+                Map.of("message", "대답해", "recentReplies", List.of()), agent);
+        assertThat(disliked.body()).containsEntry("by", "rule");
+        assertThat(disliked.body().get("reply")).isNull();
+
+        when(brain.think(anyString(), anyString())).thenReturn(Optional.of("{\"reply\":\"민수 언니 고쳐드릴게요\"}"));
+        Res blocked = api().send("POST", "/api/v1/agent/chat-reply",
+                Map.of("message", "고쳐줘", "recentReplies", List.of()), agent);
+        assertThat(blocked.body()).containsEntry("by", "rule");
+        assertThat(blocked.body().get("reply")).isNull();
+
+        when(brain.think(anyString(), anyString())).thenReturn(Optional.of(
+                "{\"a1\":\"오늘 뭐 하지\",\"b1\":\"코엑스나 갈까\",\"a2\":\"ㅇㅋ 가보자\"}"));
+        Res dialogue = api().send("POST", "/api/v1/agent/dialogue",
+                Map.of("self", Map.of("summary", "활발함", "speech", "반말"),
+                        "partner", Map.of("summary", "차분함", "speech", "반말"), "recent", List.of()), agent);
+        assertThat(dialogue.status()).isEqualTo(200);
+        assertThat(dialogue.body()).containsEntry("by", "ai");
+        assertThat(dialogue.list("script")).hasSize(3);
     }
 
     @Test
