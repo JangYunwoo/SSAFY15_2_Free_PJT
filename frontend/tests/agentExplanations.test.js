@@ -26,7 +26,7 @@ test('요약: 고른 행동 · 규칙/LLM · LLM 상태 · 결과', () => {
 
 test('목표 · 성격: 목표 종류 이름과 꿈, 성격 이름 · 성향 · 저축/위험', () => {
   const m = motive(item);
-  assert.equal(m.goal, '물고기 도감 채우기 + 집 사기 · 꿈 "물고기 도감 채우기"');
+  assert.equal(m.goal, '수산생물 도감 채우기 + 집 사기 · 꿈 "물고기 도감 채우기"');
   assert.equal(m.personality, '느긋한 생활인 · 생활 70 · 사교 20 · 저축 60 · 위험 30');
   assert.equal(motive({}).goal, '목표 종류 없음');
 });
