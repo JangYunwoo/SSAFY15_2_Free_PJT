@@ -21,6 +21,7 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
  * <pre>
  * POST /api/v1/admin/agents/generate   { mode: all|partial|similar, count?, base?, regenerate?, seed?, useAi? } → { drafts:[{ card, by, reason, expected, issues }], saved:false }
  * GET  /api/v1/admin/agents/{playerId}/alignment   성향 비율과 최근 7일 행동 비율의 일치도
+ * GET  /api/v1/admin/agent-options              카드 선택 목록 (목표 종류 …)
  * </pre>
  */
 @RestController
@@ -44,6 +45,12 @@ public class AgentGeneratorController {
         audit.record(me.playerId(), "AGENT_GENERATE", "AGENT_DRAFT", null, "에이전트 초안 생성 (저장 안 함)",
                 Map.of("mode", req == null || req.mode() == null ? "all" : req.mode(), "count", ((java.util.List<?>) result.get("drafts")).size()));
         return result;
+    }
+
+    @GetMapping("/api/v1/admin/agent-options")
+    public Map<String, Object> options(@CurrentPlayer PlayerPrincipal me) {
+        admins.require(me.accountId());
+        return AgentOptions.all();
     }
 
     @GetMapping("/api/v1/admin/agents/{playerId}/alignment")

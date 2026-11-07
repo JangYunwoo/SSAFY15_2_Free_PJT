@@ -18,7 +18,73 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dayKey = (now) => new Date(now).toISOString().slice(0, 10);
 
 /** 카드(꿈 · 성향)로 장기 목표를 정한다. 우선순위: 꿈 > 스토리 성향 > 사교 성향 */
+/**
+ * 목표 종류(card.goalTypes, 2026-11-07) → 장기 목표. 여러 종류를 섞어 가질 수 있다 (예: 물고기 도감 + 집 사기).
+ * 완료 조건은 서버가 원장으로 판정할 수 있는 것만 쓴다. 탐험은 원장 지표가 없어 행동 가중치로만 쓴다.
+ */
+export const GOAL_TYPE_LONGS = Object.freeze({
+  RICH: { key: 'long.rich', kind: 'savings', title: '돈 많이 벌기', doneWhen: { coinsAtLeast: 100000 }, priority: 85 },
+  EFFICIENT: { key: 'long.efficient', kind: 'savings', title: '적당히 벌고 쉬기', doneWhen: { coinsAtLeast: 20000 }, priority: 50 },
+  FASHIONISTA: { key: 'long.fashion', kind: 'fashion', title: '옷 모으기 (코디 8벌)', doneWhen: { outfitsAtLeast: 8 }, priority: 75 },
+  FURNITURE: { key: 'long.furniture', kind: 'furniture', title: '집 꾸미기 (가구 15개)', doneWhen: { furnitureAtLeast: 15 }, priority: 75 },
+  GAME_ADDICT: { key: 'long.games', kind: 'minigame_master', title: '미니게임 고수 (200판)', doneWhen: { minigamePlaysAtLeast: 200 }, priority: 80 },
+  GAMBLER: { key: 'long.jackpot', kind: 'jackpot', title: '카지노 대박', doneWhen: { coinsAtLeast: 50000 }, priority: 70 },
+  FISH_DEX: { key: 'long.fishdex', kind: 'fish_dex', title: '물고기 도감 채우기 (40종)', doneWhen: { fishSpeciesAtLeast: 40 }, priority: 80 },
+  HOME_OWNER: { key: 'long.home', kind: 'own_home', title: '내 집 마련', doneWhen: { homesAtLeast: 1 }, priority: 90 },
+  CAR_LOVER: { key: 'long.car', kind: 'own_car', title: '내 차 갖기', doneWhen: { vehiclesAtLeast: 1 }, priority: 90 },
+  STORY: { key: 'long.story', kind: 'story_complete', title: '메인스토리 끝까지', doneWhen: { storyActAtLeast: 'FINALE' }, priority: 90 },
+  SOCIAL: { key: 'long.friends', kind: 'make_friends', title: '친구 많이 사귀기', doneWhen: { friendsAtLeast: 8 }, priority: 75 },
+});
+
+/** 목표 종류 → 활동 가중치 (life.mjs 가 곱한다). 여러 종류면 곱하되 한 활동은 3배를 넘지 않는다 */
+export const GOAL_TYPE_WEIGHTS = Object.freeze({
+  RICH: { fishing: 1.5, farming: 1.4, minigame: 1.2, explore: 0.8 },
+  EFFICIENT: { fishing: 1.3, explore: 0.7, social: 0.9 },
+  FASHIONISTA: { shopping: 2, explore: 1.1 },
+  FURNITURE: { shopping: 1.6, home: 1.8 },
+  GAME_ADDICT: { minigame: 2.2, kart: 1.8, fishing: 0.8 },
+  GAMBLER: { casino: 2.5, minigame: 1.3 },
+  FISH_DEX: { fishing: 2.2 },
+  HOME_OWNER: { fishing: 1.2, farming: 1.2 },
+  CAR_LOVER: { minigame: 1.2, fishing: 1.1 },
+  STORY: { story: 1.6 },
+  SOCIAL: { social: 1.8, chat: 1.8 },
+  EXPLORER: { explore: 2, walk: 1.4 },
+});
+
+export function goalTypeMultiplier(card = {}, activity) {
+  const types = Array.isArray(card.goalTypes) ? card.goalTypes : [];
+  let m = 1;
+  for (const t of types) m *= GOAL_TYPE_WEIGHTS[t]?.[activity] ?? 1;
+  return clamp(m, 0.5, 3);
+}
+
+/** 효율형은 하루 벌 목표를 덜 잡고 일찍 쉰다 (life · 루틴이 참고) */
+export function effortOf(card = {}) {
+  const types = Array.isArray(card.goalTypes) ? card.goalTypes : [];
+  if (types.includes('EFFICIENT')) return 0.6;
+  if (types.includes('RICH')) return 1.3;
+  return 1;
+}
+
 export function longGoals(card = {}) {
+  const types = Array.isArray(card.goalTypes) ? card.goalTypes.filter((t) => GOAL_TYPE_LONGS[t] || t === 'EXPLORER') : [];
+  if (!types.length) return wishGoals(card);
+  const out = [];
+  for (const t of types) {
+    const g = GOAL_TYPE_LONGS[t];
+    if (g && !out.some((x) => x.key === g.key)) out.push({ ...g, level: 'long' });
+  }
+  // 가구는 집이 있어야 놓을 수 있다
+  if (types.includes('FURNITURE') && !out.some((g) => g.kind === 'own_home')) out.push({ ...GOAL_TYPE_LONGS.HOME_OWNER, level: 'long', priority: 70 });
+  if (!out.some((g) => g.kind === 'story_complete')) {
+    const stats = card.stats ?? {};
+    out.push({ key: 'long.story', level: 'long', kind: 'story_complete', title: '메인스토리 끝까지', doneWhen: { storyActAtLeast: 'FINALE' }, priority: clamp(30 + Math.round((Number(stats.story) || 50) / 3), 0, 70) });
+  }
+  return out;
+}
+
+function wishGoals(card = {}) {
   const wish = String(card.wish ?? '');
   const stats = card.stats ?? {};
   const out = [];
@@ -81,8 +147,8 @@ export function expand(long, state, card = {}) {
     const next = ACTS[Math.min(ACTS.length - 2, i + 1)];
     return [{ key: `mid.story.${next.toLowerCase()}`, parentKey: long.key, level: 'mid', kind: 'story_progress', title: `${next}까지 진행`, params: { from: state.act ?? 'PROLOGUE' }, doneWhen: { storyActAtLeast: next }, priority: long.priority }];
   }
-  if (long.kind === 'savings') {
-    return [{ key: 'mid.savings.step', parentKey: long.key, level: 'mid', kind: 'save_coins', title: '다음 5000냥 모으기', params: { target: coins + 5000 }, doneWhen: { coinsAtLeast: coins + 5000 }, priority: long.priority }];
+  if (long.kind === 'savings' || long.kind === 'jackpot') {
+    return [{ key: long.key === 'long.savings' ? 'mid.savings.step' : `mid.${long.key.slice(5)}.step`, parentKey: long.key, level: 'mid', kind: 'save_coins', title: '다음 5000냥 모으기', params: { target: coins + 5000 }, doneWhen: { coinsAtLeast: coins + 5000 }, priority: long.priority }];
   }
   return [];
 }

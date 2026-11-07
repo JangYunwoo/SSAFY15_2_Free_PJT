@@ -115,3 +115,15 @@ test('"맛집 도장깨기" 꿈은 집 사기 목표가 아니다 (예전 정규
   const actions = goals.actions({ coin: 50000, vehicles: [], loans: [], customization: {}, catalog: [], properties: homes });
   assert.ok(!actions.some((a) => a.id.includes('home')));
 });
+
+test('목표 종류(goalTypes)를 섞으면 종류마다 장기 목표가 생기고, 가구 욕심은 집 목표를 함께 갖는다', async () => {
+  const { longGoals, goalTypeMultiplier, effortOf } = await import('../planner.mjs');
+  const kinds = longGoals({ goalTypes: ['FISH_DEX', 'FURNITURE'] }).map((g) => g.kind);
+  assert.ok(kinds.includes('fish_dex') && kinds.includes('furniture') && kinds.includes('own_home') && kinds.includes('story_complete'));
+  assert.equal(longGoals({ goalTypes: ['GAMBLER'] }).find((g) => g.kind === 'jackpot').doneWhen.coinsAtLeast, 50000);
+  assert.ok(goalTypeMultiplier({ goalTypes: ['GAME_ADDICT'] }, 'minigame') > 2);
+  assert.equal(goalTypeMultiplier({ goalTypes: ['FISH_DEX', 'RICH'] }, 'fishing'), 3, '한 활동은 3배를 넘지 않는다');
+  assert.equal(goalTypeMultiplier({}, 'fishing'), 1);
+  assert.ok(effortOf({ goalTypes: ['EFFICIENT'] }) < 1);
+  assert.ok(longGoals({ wish: '2층 집' }).some((g) => g.kind === 'own_home'), '목표 종류가 없으면 예전처럼 꿈 문장으로');
+});
