@@ -1051,6 +1051,7 @@ export default Object.freeze({
   fishDexViews: 'Picture view',
   fishDexView_side: 'Side',
   fishDexView_front: 'Front',
+  fishDexLegacy: 'legacy title',
   fishDexRewards: 'Collection rewards',
   fishDexSpecies: '{count} species',
   fishDexTotalRate: 'Overall collection {pct}%',

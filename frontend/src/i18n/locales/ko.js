@@ -772,6 +772,7 @@ export default Object.freeze({
   fishDexViews: '그림 방향',
   fishDexView_side: '옆모습',
   fishDexView_front: '앞모습',
+  fishDexLegacy: '이전 칭호',
   fishDexRewards: '수집 보상',
   fishDexSpecies: '{count}종',
   fishDexTotalRate: '전체 수집률 {pct}%',

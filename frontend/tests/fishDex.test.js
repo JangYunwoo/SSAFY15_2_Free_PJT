@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 import { FISH_SHAPES, fishFront, fishSilhouette } from '../src/fishdex/fishSilhouette.js';
 import { fishArt, fishSilhouetteSvg, fishSvg } from '../src/fishdex/fishArt.js';
-import { catchText } from '../src/game/worldSeaFishing.js';
+import { catchParts, catchText, NEW_SPECIES_TEXT } from '../src/game/worldSeaFishing.js';
 import { cardTitle, filterSpecies, hintText, rate, sortSpecies } from '../src/fishdex/fishDexView.js';
 
 const catalog = JSON.parse(readFileSync(new URL('../../backend/src/main/resources/fishing/fish-catalog.v2.json', import.meta.url), 'utf8'));
@@ -110,6 +110,28 @@ test('the catch message shows grade and a new collection entry', () => {
   assert.equal(catchText({ name: '송사리', lengthCm: 4 }, 1), '송사리 4cm 낚았다! · 지금까지 1마리');
   assert.equal(catchText({ name: '참돔', lengthCm: 40, grade: 'S', salePrice: 70, collection: { newSpecies: true } }, 3),
     '[S] 참돔 40cm 낚았다! · 지금까지 3마리 · 판매가 70냥 · 📖 도감 새 등록!');
+});
+
+// Value: protects=새 어종 알림이 눈에 띄고 결과 안내가 공백이 아닌 칸(요소) · CSS gap 으로 나뉨, 담당자 메모가 도감에 안 보임; fails_when=새 어종 문구가 사라지거나 결과를 한 줄 문자열로 다시 합치거나 note 를 그림; why_new=11-07 터미널 3 낚시 결과 안내 개편; seam=catchParts · message · PhoneFishDex; no_claim=실제 화면 배치 픽셀
+test('catch result is split into fields with a visible new-species banner', () => {
+  const parts = catchParts({ name: '참돔', lengthCm: 40, grade: 'S', salePrice: 70, collection: { newSpecies: true } }, 3);
+  assert.equal(parts.newSpecies, true);
+  assert.deepEqual(parts.headline, ['[S]', '참돔', '40cm']);
+  assert.deepEqual(parts.stats, ['지금까지 3마리', '판매가 70냥', '📖 도감 새 등록']);
+  assert.equal(NEW_SPECIES_TEXT, '새로운 물고기예요! 도감에 등록됐어요.');
+  const plain = catchParts({ name: '송사리', lengthCm: 4 }, 1);
+  assert.equal(plain.newSpecies, false);
+  assert.deepEqual(plain.headline, ['송사리', '4cm']);
+  for (const item of [...parts.headline, ...parts.stats]) assert.doesNotMatch(item, /^\s|\s{2,}|\s$/, 'no whitespace padding');
+  const field = readFileSync(new URL('../src/game/worldSeaFishing.js', import.meta.url), 'utf8');
+  assert.match(field, /text: catchParts\(caught, this\.caught \+ 1\)/);
+  assert.match(field, /sea-fishing-new/);
+  const css = readFileSync(new URL('../src/styles/style.css', import.meta.url), 'utf8');
+  assert.match(css, /\.sea-fishing-result \{[^}]*gap:/);
+  assert.match(css, /\.sea-fishing-line \{[^}]*gap:/);
+  const dex = readFileSync(new URL('../src/components/PhoneFishDex.jsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(dex, /m\.note/, 'internal notes never render');
+  assert.match(dex, /fishDexLegacy/);
 });
 
 // Value: protects=도감 어종마다 손으로 칠한 그림이 있고, 낚은 물고기 옆모습만 그 그림을 쓰며 못 낚은 물고기는 그림 주소(어종 code)를 드러내지 않음; fails_when=카탈로그에 어종을 더하고 frontend/public/fish/<code>.webp 를 안 넣음 · 실루엣이 그림 주소를 보여 줌 · 앞모습이 그림으로 바뀜; why_new=도감 그림 83종; seam=fishPhotoUrl · FishPicture; no_claim=그림이 보기 좋음

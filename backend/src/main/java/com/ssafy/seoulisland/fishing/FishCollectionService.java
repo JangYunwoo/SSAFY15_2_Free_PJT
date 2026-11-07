@@ -26,7 +26,10 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  *   <li>fish_collection: 계정 + 어종 한 줄 (최초 획득 시각 · 장소, 누적 횟수, 최고 크기, 최근)</li>
  *   <li>최초 등록 보상: 냥 = max(1, round(기준가 × 등급 비율)) + 등급별 도감 경험치 (GameXpService, 게임 id fish).
  *       냥은 하루 생선 판매 한도 밖, 원장 사유 FISH_COLLECTION_REWARD.</li>
- *   <li>수집 단계 칭호: 1 · 5 · 15 · 25 · 35종, 구역 도감 100% 칭호. 전용 수족관 가구(35종)는 고나현 담당이라 협의 전 지급 없음.</li>
+ *   <li>수집 단계 칭호 (2026-11-07 개편, 보상 버전 dex2): 전체 종 수의 5 · 15 · 30 · 50 · 75 · 100% (200종이면 10 · 30 · 60 · 100 · 150 · 200종).
+ *       전체 종 수는 {@code seoulisland.fishing.dex-total-species} (0 = 지금 공개 어종 수). 구역 도감 100% 칭호는 그대로.</li>
+ *   <li>예전 단계(1 · 5 · 15 · 25 · 35종, 보상 코드 dex:N)는 legacy: 이미 받은 사람에게서 회수하지 않고 도감에 '이전 칭호'로 보이며 새로 주지 않는다.
+ *       예전 보유자도 새 기준에 닿으면 새 칭호를 추가로 받는다.</li>
  * </ul>
  * 모든 보상은 fish_collection_rewards (player_id, reward_code) 유일 키로 한 번만 준다 — 재전송 · 재정산 · 동시 요청에도 한 번.
  */
@@ -35,15 +38,42 @@ public class FishCollectionService {
     public static final String XP_SOURCE = "FISH_DEX";
     public static final String COIN_REASON = "FISH_COLLECTION_REWARD";
 
-    /** 수집 단계: 종 수 → (칭호 문구, 냥). 냥은 2장 가격 기준 소액 (5종 = 미끼 상자 대신 30냥 — 미끼는 무료라 상자 없음). */
-    record Milestone(int count, String code, String title, long coins, String note) {}
+    /** 예전 수집 단계 (legacy, 보상 코드 dex:N): 새로 주지 않는다. 받은 기록 · 칭호는 그대로 둔다. */
+    record Milestone(int count, String code, String title, long coins) {}
 
     static final List<Milestone> MILESTONES = List.of(
-            new Milestone(1, "dex:1", "초보 낚시꾼", 0, null),
-            new Milestone(5, "dex:5", null, 30, "미끼 상자 대신 소액 냥 (미끼 무료)"),
-            new Milestone(15, "dex:15", "한강 탐험가", 0, "낚싯대 외형은 치장 담당과 협의"),
-            new Milestone(25, "dex:25", "전국 어부", 0, null),
-            new Milestone(35, "dex:35", "한국 어류 박사", 0, "전용 수족관 가구는 고나현 협의"));
+            new Milestone(1, "dex:1", "초보 낚시꾼", 0),
+            new Milestone(5, "dex:5", null, 30),
+            new Milestone(15, "dex:15", "한강 탐험가", 0),
+            new Milestone(25, "dex:25", "전국 어부", 0),
+            new Milestone(35, "dex:35", "한국 어류 박사", 0));
+
+    /** 새 수집 단계 (보상 버전 dex2): 전체 종 수의 비율. 칭호 코드는 비율로 정해 전체 종 수가 바뀌어도 같은 칭호다. */
+    record Tier(int percent, String code, String titleCode, String title, long coins) {
+        int count(int total) {
+            return Math.max(1, (int) Math.ceil(total * percent / 100.0));
+        }
+    }
+
+    static final List<Tier> TIERS = List.of(
+            new Tier(5, "dex2:p5", "fishdex:v2:p5", "새싹 낚시꾼", 30),
+            new Tier(15, "dex2:p15", "fishdex:v2:p15", "물길 탐험가", 0),
+            new Tier(30, "dex2:p30", "fishdex:v2:p30", "바다 사냥꾼", 0),
+            new Tier(50, "dex2:p50", "fishdex:v2:p50", "어류 연구가", 0),
+            new Tier(75, "dex2:p75", "fishdex:v2:p75", "어류 박사", 0),
+            new Tier(100, "dex2:p100", "fishdex:v2:p100", "서울 어류 대도감", 0));
+
+    /** 관리자 도감 전체 열기가 표시해야 하는 모든 단계 보상 코드 (예전 + 새) */
+    public static List<String> milestoneCodes() {
+        List<String> out = new ArrayList<>();
+        MILESTONES.forEach(m -> out.add(m.code()));
+        TIERS.forEach(t -> out.add(t.code()));
+        return out;
+    }
+
+    /** 0 이면 지금 공개 어종 수. 도감이 200종으로 늘기 전에 기준을 고정하고 싶을 때 설정한다. */
+    @org.springframework.beans.factory.annotation.Value("${seoulisland.fishing.dex-total-species:0}")
+    private int dexTotalSpecies;
 
     private final JdbcClient db;
     private final FishingRuleStore rules;
@@ -104,15 +134,17 @@ public class FishCollectionService {
             }
         }
         int count = obtainedCount(player, table);
-        for (Milestone m : MILESTONES) {
-            if (count < m.count()) continue;
-            String titleCode = m.title() == null ? null : "fishdex:" + m.count();
+        int total = dexTotal(table);
+        for (Tier t : TIERS) {
+            int need = t.count(total);
+            if (count < need) continue;
             long coins = com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.apply(db, player,
-                    com.ssafy.seoulisland.economy.CoinReasonType.FISH_COLLECTION_REWARD, m.coins());
-            if (claimReward(player, m.code(), coins, 0, titleCode)) {
+                    com.ssafy.seoulisland.economy.CoinReasonType.FISH_COLLECTION_REWARD, t.coins());
+            // (player, reward_code) 유일 키: 재접속 · 동시 어획 · 재정산에서도 한 번만
+            if (claimReward(player, t.code(), coins, 0, t.titleCode())) {
                 if (coins > 0) credit(player, coins, reasonId);
-                if (titleCode != null) grantTitle(player, titleCode, m.title());
-                rewards.add(reward("milestone", m.count() + "종 등록", coins, 0, m.title()));
+                grantTitle(player, t.titleCode(), t.title());
+                rewards.add(reward("milestone", need + "종 등록", coins, 0, t.title()));
             }
         }
         for (FishingZones.Zone z : zones.zones()) {
@@ -163,6 +195,16 @@ public class FishCollectionService {
         m.put("xp", xpAmount);
         m.put("title", title);
         return m;
+    }
+
+    /** 단계 기준 전체 종 수: 설정값(>0) 또는 지금 공개 어종 수 */
+    int dexTotal(FishingRules table) {
+        if (dexTotalSpecies > 0) return dexTotalSpecies;
+        return (int) Math.max(1, table.species().stream().filter(FishingRules.Species::visible).count());
+    }
+
+    void dexTotalSpecies(int total) {
+        this.dexTotalSpecies = total;
     }
 
     private int obtainedCount(UUID player, FishingRules table) {
@@ -234,13 +276,28 @@ public class FishCollectionService {
             return m;
         }).list();
         List<Map<String, Object>> steps = new ArrayList<>();
+        int dexTotal = dexTotal(table);
+        for (Tier t : TIERS) {
+            Map<String, Object> step = new LinkedHashMap<>();
+            step.put("count", t.count(dexTotal));
+            step.put("percent", t.percent());
+            step.put("title", t.title());
+            step.put("coins", t.coins());
+            step.put("reached", obtained >= t.count(dexTotal));
+            step.put("legacy", false);
+            steps.add(step);
+        }
+        // 예전 단계는 받은 칭호만 '이전 칭호'로 보인다 (회수하지 않음)
+        Set<String> got = new java.util.HashSet<>();
+        rewards.forEach(r -> got.add((String) r.get("code")));
         for (Milestone m : MILESTONES) {
+            if (m.title() == null || !got.contains(m.code())) continue;
             Map<String, Object> step = new LinkedHashMap<>();
             step.put("count", m.count());
             step.put("title", m.title());
             step.put("coins", m.coins());
-            step.put("note", m.note());
-            step.put("reached", obtained >= m.count());
+            step.put("reached", true);
+            step.put("legacy", true);
             steps.add(step);
         }
         Map<String, Object> out = new LinkedHashMap<>();

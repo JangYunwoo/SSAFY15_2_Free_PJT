@@ -44,6 +44,16 @@ export function showcaseOrbit(center, dx, dz, length, k) {
 // 낚은 결과 한 줄: 이름 · 길이 · 등급 · 판매가 · 도감 새 등록
 export const catchText = (caught, total) => `${caught.grade ? `[${caught.grade}] ` : ''}${caught.name} ${caught.lengthCm}cm 낚았다! · 지금까지 ${total}마리`
   + `${caught.salePrice ? ` · 판매가 ${caught.salePrice}냥` : ''}${caught.collection?.newSpecies ? ' · 📖 도감 새 등록!' : ''}`;
+// 처음 낚은 어종: 결과 안내 맨 위에 눈에 띄게 (2026-11-07)
+export const NEW_SPECIES_TEXT = '새로운 물고기예요! 도감에 등록됐어요.';
+// 낚은 결과를 칸별로: 등급 · 어종 · 크기 / 누적 · 판매가 · 도감 / 조작 안내. 칸 사이는 공백 문자가 아니라 CSS gap 으로 띄운다
+export const catchParts = (caught, total) => ({
+  newSpecies: !!caught.collection?.newSpecies,
+  headline: [caught.grade ? `[${caught.grade}]` : null, caught.name, `${caught.lengthCm}cm`].filter(Boolean),
+  stats: [`지금까지 ${total}마리`, caught.salePrice ? `판매가 ${caught.salePrice}냥` : null, caught.collection?.newSpecies ? '📖 도감 새 등록' : null].filter(Boolean),
+  hint: null,
+});
+const withHint = (text, hint) => (text && typeof text === 'object' ? { ...text, hint } : `${text} · ${hint}`);
 // 서버가 정한 입질까지 남은 시간 (초). 응답을 기다린 시간만큼 뺀다
 export const waitAfterServerBite = (biteInMs, elapsed) => Math.max(0, biteInMs / 1000 - (elapsed || 0));
 export const fishingTurnInput = (keys) => Number(keys.has('KeyA')) - Number(keys.has('KeyD'));
@@ -180,7 +190,28 @@ export class WorldSeaFishing {
 
   get active() { return this.phase !== 'off'; }
 
-  message(text) { this.messageEl.textContent = text; }
+  // 글 한 줄이거나, 낚은 결과(catchParts)면 칸별 요소로 그린다 (서버 값은 textContent 로만 넣음)
+  message(text) {
+    if (!text || typeof text !== 'object') { this.messageEl.textContent = text ?? ''; return; }
+    const el = this.messageEl, doc = el.ownerDocument;
+    el.textContent = '';
+    const box = doc.createElement('div');
+    box.className = 'sea-fishing-result';
+    if (text.newSpecies) {
+      const banner = doc.createElement('strong');
+      banner.className = 'sea-fishing-new';
+      banner.textContent = NEW_SPECIES_TEXT;
+      box.append(banner);
+    }
+    for (const [cls, items] of [['sea-fishing-head', text.headline], ['sea-fishing-stats', text.stats], ['sea-fishing-hint', text.hint ? [text.hint] : []]]) {
+      if (!items?.length) continue;
+      const line = doc.createElement('div');
+      line.className = `sea-fishing-line ${cls}`;
+      for (const item of items) { const span = doc.createElement('span'); span.textContent = item; line.append(span); }
+      box.append(line);
+    }
+    el.append(box);
+  }
   meter(value) {
     this.meterEl.hidden = value == null;
     if (value != null) this.fillEl.style.width = `${Math.round(THREE.MathUtils.clamp(value, 0, 1) * 100)}%`;
@@ -250,7 +281,7 @@ export class WorldSeaFishing {
     if (this.line) this.line.visible = false;
     this.showcase = { t: 0, fish, text, view: null, center: new THREE.Vector3() };
     this.dismissT = SHOWCASE_SECONDS + 1;
-    this.message(`${text} · ${SHOWCASE_HINT}`);
+    this.message(withHint(text, SHOWCASE_HINT));
     this.onShowcase?.(fish);
     return true;
   }
@@ -399,7 +430,7 @@ export class WorldSeaFishing {
     Promise.resolve().then(() => this.onCatch?.(this.fish, result)).then((caught) => {
       if (token !== this.castToken || !this.active) return;
       if (!caught?.name || !Number.isInteger(caught.lengthCm)) throw new Error('어획 기록을 확인하지 못했어요');
-      this.pendingResult = { caught: true, text: catchText(caught, this.caught + 1), fish: caught };
+      this.pendingResult = { caught: true, text: catchParts(caught, this.caught + 1), fish: caught };
       this.retrieve();
     }).catch((error) => {
       if (token !== this.castToken || !this.active) return;
