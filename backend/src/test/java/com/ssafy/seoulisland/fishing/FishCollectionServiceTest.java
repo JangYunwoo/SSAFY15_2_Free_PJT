@@ -99,7 +99,7 @@ class FishCollectionServiceTest {
         fishing.claim(me, cast, "m-" + cast);
         Map<String, Object> mine = collection.mine(me.playerId());
         assertThat(mine.get("obtained")).isEqualTo(1);
-        assertThat(mine.get("total")).isEqualTo(51);
+        assertThat(mine.get("total")).isEqualTo(83);
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> species = (List<Map<String, Object>>) mine.get("species");
         Map<String, Object> minnow = species.stream().filter(s -> s.get("code").equals("MINNOW")).findFirst().orElseThrow();
@@ -122,7 +122,7 @@ class FishCollectionServiceTest {
         try {
             rules.reload();
             Map<String, Object> mine = collection.mine(me.playerId());
-            assertThat(mine.get("total")).isEqualTo(50);
+            assertThat(mine.get("total")).isEqualTo(82);
             assertThatThrownBy(() -> collection.detail(me.playerId(), "GOBY")).isInstanceOf(ApiProblem.class);
         } finally {
             db.update("UPDATE fish_species SET visible=true WHERE code='GOBY'");
@@ -142,11 +142,11 @@ class FishCollectionServiceTest {
         List<String> titles = db.queryForList("SELECT label FROM player_titles WHERE player_id=?", String.class, me.playerId());
         assertThat(titles).contains("초보 낚시꾼", "한강 탐험가", "전국 어부", "한국 어류 박사", "한강 · 하천 도감 완성", "제주 암초 도감 완성");
         assertThat(db.queryForObject("SELECT count(*) FROM fish_collection_rewards WHERE player_id=? AND reward_code LIKE 'first:%'",
-                Long.class, me.playerId())).isEqualTo(51L);
+                Long.class, me.playerId())).isEqualTo(83L);
         long expected = rules.current().species().stream()
                 .mapToLong(s -> Math.max(1, Math.round(s.price() * FishingRules.GRADE_INFO.get(s.grade()).firstRewardRate()))).sum() + 30;
         assertThat(coins(me)).isEqualTo(expected);
-        assertThat(expected).isBetween(9000L, 11000L); // 51종 가격을 모두 10배로 올린 합계
+        assertThat(expected).isBetween(12500L, 15000L); // 83종 (51종 + 도감 새 어종 32종) 첫 등록 보상 합계
     }
 
     @Test
