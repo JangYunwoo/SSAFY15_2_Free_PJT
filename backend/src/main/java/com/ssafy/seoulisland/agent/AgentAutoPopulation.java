@@ -119,6 +119,7 @@ public class AgentAutoPopulation {
             String nick = model == null ? null : model.generate(rng, takenKeys);
             if (nick == null) nick = AgentIdentity.nickname(rng.nextBoolean() ? "korean_name" : "korean_game", "ko-KR", rng);
             if (takenKeys.contains(AgentIdentity.key(nick))) continue;
+            if (AgentNicknames.bannedWord(nick) != null) continue;
             card.put("nickname", nick);
             // 한글 닉네임 · 한국어권 (사용자 요청: 한글 닉네임 50명)
             card.put("locale", "ko-KR");

@@ -255,12 +255,13 @@ class AgentApiTest {
     }
 
     @Test
-    @DisplayName("에이전트 답변은 일반 유저의 최근 공개 채팅 말투를 참고하고 직원식 답변은 버린다")
+    @DisplayName("에이전트 답변: 사람 원문 대신 말투 집계만 참고, 친구는 반말 · 낯선 사람은 존댓말 또는 침묵, 신고한 사람 · LLM 꺼짐 · 실패 · 중복이면 침묵")
     void 공개채팅_말투_답변() {
         String agent = login("agenttesta");
         UUID agentPlayer = player(agent);
         String human = api().newSession();
         UUID humanPlayer = player(human);
+        String humanName = (String) api().send("GET", "/api/v1/me", null, human).child("player").get("nickname");
         jdbc.update("""
                 INSERT INTO island_chat_history(message_id,player_id,public_id,name,place,text,at)
                 VALUES (?,?,?,'일반유저','world','아 그건 좀 웃기네 ㅋㅋ',now())
@@ -268,27 +269,58 @@ class AgentApiTest {
         jdbc.update("INSERT INTO agent_chat_feedback(agent_player_id,text,positive,created_by) VALUES (?,?,?,?),(?,?,?,?)",
                 agentPlayer, "그건 좀 웃기다 ㅋㅋ", true, humanPlayer,
                 agentPlayer, "정해진 답만 할게", false, humanPlayer);
+        jdbc.update("DELETE FROM agent_utterance_usage"); // 다른 시험이 남긴 최근 에이전트 말과 겹치지 않게
+
+        // LLM 꺼짐: 고정 문장 없이 침묵, 이유만
+        when(brain.available()).thenReturn(false);
+        Res off = api().send("POST", "/api/v1/agent/chat-reply", Map.of("message", "에이전트A 뭐해?", "speaker", humanName), agent);
+        assertThat(off.body()).containsEntry("reason", "LLM_UNAVAILABLE").containsEntry("by", "rule");
+        assertThat(off.body().get("reply")).isNull();
+
+        // 친구가 아님 (낯선 사람): 반말 답은 버리고, 존댓말 답만
         when(brain.available()).thenReturn(true);
         when(brain.think(anyString(), anyString())).thenReturn(Optional.of("{\"reply\":\"그건 좀 웃기다 ㅋㅋ\"}"));
-        Res reply = api().send("POST", "/api/v1/agent/chat-reply",
-                Map.of("message", "이거 봤어?", "speaker", "일반유저", "recentReplies", List.of(),
+        Res stranger = api().send("POST", "/api/v1/agent/chat-reply",
+                Map.of("message", "이거 봤어?", "speaker", humanName, "recentReplies", List.of(),
                         "persona", Map.of("summary", "시끄러운 단골", "speech", "짧은 반말")), agent);
-        assertThat(reply.status()).isEqualTo(200);
-        assertThat(reply.body()).containsEntry("reply", "그건 좀 웃기다 ㅋㅋ").containsEntry("by", "ai");
-        verify(brain, atLeastOnce()).think(anyString(), argThat(prompt -> prompt.contains("아 그건 좀 웃기네 ㅋㅋ")
-                && prompt.contains("사람이 좋아한") && prompt.contains("정해진 답만 할게")));
+        assertThat(stranger.body()).containsEntry("relation", "stranger").containsEntry("tone", "polite").containsEntry("reason", "TONE_MISMATCH");
+        verify(brain, atLeastOnce()).think(argThat(system -> system.contains("반드시 존댓말")), argThat(prompt -> prompt.contains("말투 집계")
+                && !prompt.contains("아 그건 좀 웃기네 ㅋㅋ") && prompt.contains("사람이 좋아한") && prompt.contains("정해진 답만 할게")));
+        when(brain.think(anyString(), anyString())).thenReturn(Optional.of("{\"reply\":\"그거 좀 웃기네요 ㅎㅎ\"}"));
+        assertThat(api().send("POST", "/api/v1/agent/chat-reply", Map.of("message", "이거 봤어?", "speaker", humanName), agent).body())
+                .containsEntry("reply", "그거 좀 웃기네요 ㅎㅎ").containsEntry("by", "ai");
 
+        // 친한 친구: 반말
+        jdbc.update("INSERT INTO friendships(requester_id,addressee_id,status,accepted_at) VALUES (?,?,'ACCEPTED',now())", agentPlayer, humanPlayer);
+        when(brain.think(anyString(), anyString())).thenReturn(Optional.of("{\"reply\":\"그건 좀 웃기다 ㅋㅋ\"}"));
+        Res friend = api().send("POST", "/api/v1/agent/chat-reply", Map.of("message", "이거 봤어?", "speaker", humanName), agent);
+        assertThat(friend.body()).containsEntry("relation", "friend").containsEntry("tone", "casual").containsEntry("reply", "그건 좀 웃기다 ㅋㅋ");
+
+        // 다른 에이전트가 최근 2시간 안에 한 말과 같으면 침묵
+        api().send("POST", "/api/v1/agent/dialogue/usage", Map.of("intent", "SMALL_TALK", "text", "오늘 물고기 잘 잡히네"), login("agenttestb"));
+        when(brain.think(anyString(), anyString())).thenReturn(Optional.of("{\"reply\":\"오늘 물고기 잘 잡히네 ㅋㅋ\"}"));
+        assertThat(api().send("POST", "/api/v1/agent/chat-reply", Map.of("message", "뭐해", "speaker", humanName), agent).body())
+                .containsEntry("reason", "DUPLICATE");
+
+        // 싫어한 말 · 직원 말투 · LLM 실패
         when(brain.think(anyString(), anyString())).thenReturn(Optional.of("{\"reply\":\"정해진 답만 할게\"}"));
-        Res disliked = api().send("POST", "/api/v1/agent/chat-reply",
-                Map.of("message", "대답해", "recentReplies", List.of()), agent);
-        assertThat(disliked.body()).containsEntry("by", "rule");
-        assertThat(disliked.body().get("reply")).isNull();
+        assertThat(api().send("POST", "/api/v1/agent/chat-reply", Map.of("message", "대답해", "speaker", humanName), agent).body().get("reply")).isNull();
+        when(brain.think(anyString(), anyString())).thenReturn(Optional.of("{\"reply\":\"궁금하신 점 있으면 말씀해 주세요\"}"));
+        assertThat(api().send("POST", "/api/v1/agent/chat-reply", Map.of("message", "고쳐줘", "speaker", humanName), agent).body())
+                .containsEntry("reason", "SERVICE_TONE");
+        when(brain.think(anyString(), anyString())).thenReturn(Optional.empty());
+        assertThat(api().send("POST", "/api/v1/agent/chat-reply", Map.of("message", "뭐해", "speaker", humanName), agent).body())
+                .containsEntry("reason", "LLM_FAILED");
 
-        when(brain.think(anyString(), anyString())).thenReturn(Optional.of("{\"reply\":\"민수 언니 고쳐드릴게요\"}"));
-        Res blocked = api().send("POST", "/api/v1/agent/chat-reply",
-                Map.of("message", "고쳐줘", "recentReplies", List.of()), agent);
-        assertThat(blocked.body()).containsEntry("by", "rule");
-        assertThat(blocked.body().get("reply")).isNull();
+        // 그 사람이 이 에이전트를 신고했으면 답하지 않는다
+        jdbc.update("INSERT INTO player_reports(reporter_player_id,target_player_id,type) VALUES (?,?,'CHAT')", humanPlayer, agentPlayer);
+        assertThat(api().send("POST", "/api/v1/agent/chat-reply", Map.of("message", "뭐해", "speaker", humanName), agent).body())
+                .containsEntry("relation", "blocked").containsEntry("reason", "BLOCKED");
+
+        // 먼저 거는 말: 메시지 없이 LLM 한마디
+        when(brain.think(anyString(), anyString())).thenReturn(Optional.of("{\"reply\":\"바람 좋다\"}"));
+        assertThat(api().send("POST", "/api/v1/agent/chat-reply", Map.of("opener", true, "activity", "fishing", "place", "world"), agent).body())
+                .containsEntry("reply", "바람 좋다");
 
         when(brain.think(anyString(), anyString())).thenReturn(Optional.of(
                 "{\"a1\":\"오늘 뭐 하지\",\"b1\":\"코엑스나 갈까\",\"a2\":\"ㅇㅋ 가보자\"}"));

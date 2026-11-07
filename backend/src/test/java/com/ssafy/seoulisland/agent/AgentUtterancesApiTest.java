@@ -210,30 +210,65 @@ class AgentUtterancesApiTest {
     }
 
     @Test
-    @DisplayName("유저 공개 채팅에서 배운 말로 먼저 말을 걸고, 에이전트가 한 말 · 숫자 든 말은 배우지 않으며, 같은 잡담을 바로 다시 쓰지 않는다")
-    void 유저_채팅에서_배우기() {
+    @DisplayName("유저 공개 채팅은 원문 대사로 저장하지 않고 말투 집계만 남기며, 에이전트 · 관리자 말 · 숫자 든 말은 집계에도 넣지 않는다")
+    void 유저_채팅에서_말투만_배우기() {
         String a = agent("잡담하나");
         UUID agentId = player(a);
         UUID h1 = player(api().newSession()), h2 = player(api().newSession());
+        String adminSession = api().newSession();
+        UUID adminId = player(adminSession);
+        jdbc.update("UPDATE accounts SET role = 'ADMIN' WHERE id = (SELECT account_id FROM players WHERE id = ?)", adminId);
+        jdbc.update("DELETE FROM island_chat_history");
         said(h1, "안녕하세요", 120);
         said(h2, "하이하이 ㅋㅋ", 115);
         said(h1, "오늘 바람 시원하다", 60);
         said(h2, "물고기 안 잡히네", 30);
+        said(h1, "다들 뭐하세요?", 25);
+        said(h2, "좋아요 ^^", 22);
         said(h1, "999냥 벌었다", 20);
         said(agentId, "에이전트가 한 말", 10);
+        said(adminId, "공지 확인해 주세요", 5);
+        long before = jdbc.queryForObject("SELECT count(*) FROM agent_utterance_templates", Long.class);
         Map<String, Object> run = learning.learn();
-        assertThat(((Number) run.get("stored")).intValue()).isGreaterThanOrEqualTo(3);
-        List<String> learned = jdbc.queryForList("SELECT text FROM agent_utterance_templates WHERE source='user_chat'", String.class);
-        assertThat(learned).contains("하이하이 ㅋㅋ", "오늘 바람 시원하다", "물고기 안 잡히네").doesNotContain("999냥 벌었다", "에이전트가 한 말");
-        assertThat(jdbc.queryForObject("SELECT intent FROM agent_utterance_templates WHERE source='user_chat' AND text='하이하이 ㅋㅋ' AND intent='GREETING'",
-                String.class)).isEqualTo("GREETING");
+        assertThat(run).containsEntry("usedLines", 6);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_utterance_templates", Long.class)).as("사람 원문을 대사로 저장하지 않는다").isEqualTo(before);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_utterance_templates WHERE source='user_chat'", Long.class)).isZero();
+        Map<String, Object> all = jdbc.queryForMap("SELECT * FROM agent_chat_style_profile WHERE scope='all'");
+        assertThat(all).containsEntry("samples", 6);
+        assertThat(((Number) all.get("polite_ratio")).doubleValue()).isEqualTo(0.5);
+        assertThat(all.values()).noneMatch(v -> v instanceof String t && (t.contains("바람") || t.contains("하이")));
+        assertThat(learning.summary("world")).contains("존댓말 50%").doesNotContain("바람", "하이하이");
+    }
 
-        Res first = api().send("POST", "/api/v1/agent/dialogue/small-talk", Map.of("speechStyle", "casual"), a);
-        assertThat(first.status()).isEqualTo(200);
-        String text = (String) first.body().get("text");
-        assertThat(text).isIn("오늘 바람 시원하다", "물고기 안 잡히네");
-        Res second = api().send("POST", "/api/v1/agent/dialogue/small-talk", Map.of("speechStyle", "casual"), a);
-        assertThat(second.body().get("text")).isNotEqualTo(text);
-        assertThat(api().send("POST", "/api/v1/agent/dialogue/small-talk", Map.of(), api().newSession()).status()).isEqualTo(403);
+    @Test
+    @DisplayName("한 사람 메시지에는 에이전트 한 명만 답변권을 얻고, 같은 호출자 30초 · 먼저 말 걸기 60분 · 같은 상대 6시간 · 섬 전체 예산을 지킨다")
+    void 답변권과_빈도() {
+        jdbc.update("DELETE FROM agent_chat_claims");
+        String a = agent("차례하나"), b = agent("차례둘");
+        String human = api().newSession();
+        String humanName = (String) api().send("GET", "/api/v1/me", null, human).child("player").get("nickname");
+        Res first = api().send("POST", "/api/v1/agent/chat/claim", Map.of("kind", "reply", "messageId", "isl-1", "speaker", humanName, "text", "다들 뭐해?"), a);
+        Res second = api().send("POST", "/api/v1/agent/chat/claim", Map.of("kind", "reply", "messageId", "isl-1", "speaker", humanName, "text", "다들 뭐해?"), b);
+        assertThat(first.body()).containsEntry("granted", true).containsEntry("relation", "stranger").containsEntry("tone", "polite");
+        assertThat(second.body()).containsEntry("granted", false).containsEntry("reason", "TAKEN");
+        assertThat(api().send("POST", "/api/v1/agent/chat/claim", Map.of("kind", "reply", "messageId", "isl-2", "speaker", humanName, "text", "또"), a).body())
+                .containsEntry("reason", "CALLER_COOLDOWN");
+        assertThat(api().send("POST", "/api/v1/agent/chat/claim", Map.of("kind", "reply", "messageId", "isl-2", "speaker", humanName, "text", "또"), b).body())
+                .containsEntry("granted", true);
+
+        assertThat(api().send("POST", "/api/v1/agent/chat/claim", Map.of("kind", "opener"), a).body()).containsEntry("granted", true);
+        assertThat(api().send("POST", "/api/v1/agent/chat/claim", Map.of("kind", "opener"), a).body()).containsEntry("reason", "OPENER_COOLDOWN");
+        jdbc.update("UPDATE agent_chat_claims SET claimed_at = now() - interval '61 minutes'");
+        assertThat(api().send("POST", "/api/v1/agent/chat/claim", Map.of("kind", "opener", "target", humanName), a).body()).containsEntry("granted", true);
+        jdbc.update("UPDATE agent_chat_claims SET claimed_at = now() - interval '61 minutes' WHERE kind='opener'");
+        assertThat(api().send("POST", "/api/v1/agent/chat/claim", Map.of("kind", "opener", "target", humanName), a).body())
+                .as("같은 사람에게 먼저 말 걸기는 6시간에 한 번").containsEntry("reason", "TARGET_COOLDOWN");
+
+        jdbc.update("DELETE FROM agent_chat_claims");
+        for (int i = 0; i < 4; i++)
+            jdbc.update("INSERT INTO agent_chat_claims(message_key,agent_player_id,kind) VALUES (?,?,'reply')", "g-" + i, player(b));
+        assertThat(api().send("POST", "/api/v1/agent/chat/claim", Map.of("kind", "reply", "messageId", "isl-3", "speaker", humanName, "text", "안녕"), a).body())
+                .containsEntry("reason", "GLOBAL_BUDGET");
+        assertThat(api().send("POST", "/api/v1/agent/chat/claim", Map.of("kind", "opener"), api().newSession()).status()).isEqualTo(403);
     }
 }

@@ -265,7 +265,7 @@ public class AgentUtterances {
     }
 
     /**
-     * 먼저 거는 잡담 (2026-11-07): 고정 문장 대신 유저 채팅에서 배운 SMALL_TALK 후보에서 반복 없이 무작위로 고른다.
+     * 먼저 거는 잡담: 검토된 SMALL_TALK 후보에서 반복 없이 무작위로 고른다 (사람 채팅 원문은 2026-11-07부터 후보로 넣지 않음, 실행기는 LLM 한마디를 씀).
      * 존댓말은 존댓말만, 나머지는 내 말투 → 반말 → 장난 → 짧은 말 순으로 찾고, 서버 전체에서 2시간 안에 다른 에이전트가 쓴 말은 피한다. 없으면 null (말하지 않음).
      */
     @Transactional
@@ -293,7 +293,7 @@ public class AgentUtterances {
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("text", p == null ? null : p.c().text());
-        out.put("why", p == null ? "배운 잡담 후보가 없거나 모두 최근에 씀 · 말하지 않음" : "유저 채팅에서 배운 말 · " + p.why());
+        out.put("why", p == null ? "배운 잡담 후보가 없거나 모두 최근에 씀 · 말하지 않음" : "잡담 후보 · " + p.why());
         if (p != null) record(agentId, null, p.c().id(), "SMALL_TALK", p.c().group(), p.c().text(), null, null, now, probe);
         return out;
     }
@@ -336,16 +336,37 @@ public class AgentUtterances {
             scored.add(Map.entry(c, score));
         }
         if (scored.isEmpty()) return null;
-        scored.sort((a, b) -> Double.compare(b.getValue(), a.getValue()));
-        List<Map.Entry<Candidate, Double>> top = scored.subList(0, Math.min(5, scored.size()));
-        double min = top.get(top.size() - 1).getValue();
+        return choose(scored, rng);
+    }
+
+    /**
+     * 두 단계 난수 (2026-11-07): 의미군을 먼저 점수 비례로 고르고(상위 5개 의미군), 그 안에서 문장을 다시 점수 비례로 고른다.
+     * 같은 뜻의 인사만 계속 나오거나 한 문장으로 쏠리지 않게.
+     */
+    static Pick choose(List<Map.Entry<Candidate, Double>> scored, Random rng) {
+        Map<String, List<Map.Entry<Candidate, Double>>> groups = new LinkedHashMap<>();
+        for (Map.Entry<Candidate, Double> e : scored) groups.computeIfAbsent(e.getKey().group(), k -> new ArrayList<>()).add(e);
+        List<Map.Entry<String, Double>> best = new ArrayList<>();
+        for (Map.Entry<String, List<Map.Entry<Candidate, Double>>> g : groups.entrySet())
+            best.add(Map.entry(g.getKey(), g.getValue().stream().mapToDouble(Map.Entry::getValue).max().orElse(0)));
+        best.sort((a, b) -> Double.compare(b.getValue(), a.getValue()));
+        String group = weighted(best.subList(0, Math.min(5, best.size())), rng).getKey();
+        List<Map.Entry<Candidate, Double>> inGroup = new ArrayList<>(groups.get(group));
+        inGroup.sort((a, b) -> Double.compare(b.getValue(), a.getValue()));
+        Map.Entry<Candidate, Double> e = weighted(inGroup.subList(0, Math.min(5, inGroup.size())), rng);
+        return new Pick(e.getKey(), "의미군 " + Math.min(5, best.size()) + "개 · 문장 " + Math.min(5, inGroup.size()) + "개 중 점수 비례 ("
+                + Math.round(e.getValue()) + "점)");
+    }
+
+    private static <T> Map.Entry<T, Double> weighted(List<Map.Entry<T, Double>> top, Random rng) {
+        double min = top.stream().mapToDouble(Map.Entry::getValue).min().orElse(0);
         double total = top.stream().mapToDouble(e -> e.getValue() - min + 5).sum();
         double cursor = rng.nextDouble() * total;
-        for (Map.Entry<Candidate, Double> e : top) {
+        for (Map.Entry<T, Double> e : top) {
             cursor -= e.getValue() - min + 5;
-            if (cursor <= 0) return new Pick(e.getKey(), "상위 " + top.size() + "개 중 점수 비례 (" + Math.round(e.getValue()) + "점)");
+            if (cursor <= 0) return e;
         }
-        return new Pick(top.get(top.size() - 1).getKey(), "상위 후보");
+        return top.get(top.size() - 1);
     }
 
     /**
@@ -384,6 +405,7 @@ public class AgentUtterances {
         long global = db.sql("SELECT count(*) FROM agent_utterance_usage WHERE template_id=? AND used_at > ?")
                 .params(c.id(), Timestamp.from(now.minus(Duration.ofHours(24)))).query(Long.class).single();
         s -= Math.min(20, global * 2);
+        s -= 3 * recent.stream().limit(30).filter(u -> c.group().equals(u.group())).count(); // 최근에 자주 쓴 의미군은 반복 감점
         return s;
     }
 
@@ -467,6 +489,15 @@ public class AgentUtterances {
                 VALUES (?,?,NULL,?,?,?,?,?) ON CONFLICT DO NOTHING
                 """).params(agentId, counterpart, intent, "AI_" + intent, req.text().strip(), req.messageId() == null ? null : AgentMind.clip("ai:" + req.messageId(), 80),
                 Timestamp.from(clock.instant())).update();
+        if (n == 1 && counterpart != null) { // AI 답도 대화 횟수에 넣는다 → 몇 번 주고받으면 지인
+            Instant now = clock.instant();
+            db.sql("""
+                    INSERT INTO agent_conversation_state(agent_player_id,counterpart_player_id,conversation_id,last_intent,turn_count,last_spoke_at,expires_at)
+                    VALUES (?,?,?,?,1,?,?)
+                    ON CONFLICT (agent_player_id,counterpart_player_id) DO UPDATE SET last_intent=EXCLUDED.last_intent,
+                      turn_count=agent_conversation_state.turn_count+1, last_spoke_at=EXCLUDED.last_spoke_at, expires_at=EXCLUDED.expires_at
+                    """).params(agentId, counterpart, UUID.randomUUID(), intent, Timestamp.from(now), Timestamp.from(now.plus(STATE_TTL))).update();
+        }
         return Map.of("recorded", n == 1);
     }
 

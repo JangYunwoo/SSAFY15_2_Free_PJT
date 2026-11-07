@@ -75,6 +75,7 @@ public class AgentGenerator {
         Random rng = new Random(req != null && req.seed() != null ? req.seed() : System.nanoTime());
         List<Map<String, Object>> existing = existingCards();
         Set<String> takenNames = takenNicknames();
+        List<String> existingNames = new ArrayList<>(existingNicknames());
         boolean ai = req == null || !Boolean.FALSE.equals(req.useAi());
         List<Map<String, Object>> drafts = new ArrayList<>();
         for (int i = 0; i < count; i++) {
@@ -84,7 +85,9 @@ public class AgentGenerator {
             if (ai && count <= 5 && brain.available()) {
                 Map<String, Object> fromAi = aiDraft(adminPlayerId, mode, req, existing);
                 if (fromAi != null) {
-                    List<String> problems = check(fromAi, existing, takenNames);
+                    List<String> problems = new ArrayList<>(check(fromAi, existing, takenNames));
+                    String nickProblem = AgentNicknames.problem(String.valueOf(fromAi.get("nickname")), existingNames);
+                    if (nickProblem != null) problems.add(nickProblem);
                     if (problems.isEmpty()) {
                         draft = fromAi;
                         by = "ai";
@@ -99,11 +102,13 @@ public class AgentGenerator {
                     case "similar" -> similar(req.base(), rng);
                     default -> ruleDraft(rng);
                 };
-                if (check(candidate, existing, takenNames).isEmpty()) draft = candidate;
+                if (check(candidate, existing, takenNames).isEmpty()
+                        && AgentNicknames.problem(String.valueOf(candidate.get("nickname")), existingNames) == null) draft = candidate;
             }
             if (draft == null) throw new ApiProblem(422, "GENERATION_FAILED", "제약을 만족하는 초안을 만들지 못했습니다.");
             Map<String, Object> card = AgentCardRules.normalize(draft);
             takenNames.add(normalizeName((String) card.get("nickname")));
+            existingNames.add((String) card.get("nickname"));
             existing.add(card);
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("card", card);
@@ -156,7 +161,7 @@ public class AgentGenerator {
         String top = keys.get(0);
         Map<String, Object> card = new LinkedHashMap<>();
         Map<String, Object> identity = AgentIdentity.draw(rng); // 15단계: 언어권 · 닉네임 유형 · 한국어 수준 · 시간대
-        card.put("nickname", AgentIdentity.nickname((String) identity.get("nicknameStyle"), (String) identity.get("locale"), rng));
+        card.put("nickname", nicknameFor((String) identity.get("nicknameStyle"), (String) identity.get("locale"), rng));
         card.putAll(identity);
         card.put("gender", rng.nextBoolean() ? "m" : "f");
         card.put("stats", stats);
@@ -188,9 +193,8 @@ public class AgentGenerator {
             default -> "메인스토리 끝까지";
         };
         // 2026-11-07: 목표 종류 1~3개를 섞어 뽑고, 꿈 문장 · 취향 · 카지노를 그에 맞춘다
-        List<String> goalTypes = AgentGoalTypes.draw(rng);
-        if (goalTypes.contains("GAMBLER") && saving >= 70) goalTypes.remove("GAMBLER");
-        if (goalTypes.isEmpty()) goalTypes.add("RICH");
+        // 부딪히는 목표(저축형 + 도박 중독 · 카지노 안 함 + 도박 중독)는 지우지 않고 다른 목표로 다시 뽑는다 → 늘 1~3개
+        List<String> goalTypes = new ArrayList<>(AgentGoalTypes.resolve(AgentGoalTypes.draw(rng), saving, casino, 70, rng));
         card.put("goalTypes", goalTypes);
         wish = AgentGoalTypes.of(goalTypes.get(0)).wish();
         List<String> goalLikes = new ArrayList<>((List<String>) card.get("likes"));
@@ -219,6 +223,17 @@ public class AgentGenerator {
         return card;
     }
 
+    /** 한국어 게임형은 낱말 조합 생성기(실제 유저 이름을 배우지 않음), 나머지 유형은 정체성 규칙 이름 */
+    static String nicknameFor(String style, String locale, Random rng) {
+        if ("korean_game".equals(style)) {
+            for (int i = 0; i < 5; i++) {
+                String n = AgentNicknames.draw(rng);
+                if (n != null) return n;
+            }
+        }
+        return AgentIdentity.nickname(style, locale, rng);
+    }
+
     private AgentPopulation population;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -244,7 +259,7 @@ public class AgentGenerator {
             } else if ("profile".equals(k) && base.get("stats") instanceof Map<?, ?>) { // 지금 카드 성향에 맞춰 다시 (사람 집단 분포에서)
                 out.put("profile", AgentProfile.draw(base, populationNow(), rng));
             } else if ("nickname".equals(k) && base.get("nicknameStyle") != null) {
-                out.put("nickname", AgentIdentity.nickname(String.valueOf(base.get("nicknameStyle")), String.valueOf(base.getOrDefault("locale", "ko-KR")), rng));
+                out.put("nickname", nicknameFor(String.valueOf(base.get("nicknameStyle")), String.valueOf(base.getOrDefault("locale", "ko-KR")), rng));
             } else if (fresh.containsKey(k)) out.put(k, fresh.get(k));
         }
         return out;
@@ -253,7 +268,7 @@ public class AgentGenerator {
     @SuppressWarnings("unchecked")
     Map<String, Object> similar(Map<String, Object> base, Random rng) {
         Map<String, Object> out = new LinkedHashMap<>(base);
-        out.put("nickname", AgentIdentity.nickname(String.valueOf(base.getOrDefault("nicknameStyle", "korean_name")),
+        out.put("nickname", nicknameFor(String.valueOf(base.getOrDefault("nicknameStyle", "korean_name")),
                 String.valueOf(base.getOrDefault("locale", "ko-KR")), rng));
         Map<String, Object> stats = new LinkedHashMap<>();
         Map<String, Object> b = base.get("stats") instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
@@ -326,6 +341,10 @@ public class AgentGenerator {
             }
         }
         return out;
+    }
+
+    List<String> existingNicknames() {
+        return db.sql("SELECT nickname FROM players WHERE nickname IS NOT NULL UNION SELECT nickname FROM agent_cards").query(String.class).list();
     }
 
     Set<String> takenNicknames() {
