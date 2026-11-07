@@ -20,9 +20,11 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  * 에이전트 교대 출근 API (2026-11-07).
  *
  * <pre>
- * GET /api/v1/agent/duty                 → { onDuty, until, reason, mode, forcedOnDuty }  에이전트만 (실행기가 15초마다)
- * GET /api/v1/admin/agents/workforce     → { mode, targetOnline, shiftHours, agents, expectedOnDuty, onDutyNow, onDuty[] }
- * PUT /api/v1/admin/agents/workforce     { mode?: auto|all_in|all_out, targetOnline?, shiftHours?, populationTarget?, reason }
+ * GET /api/v1/agent/duty                 → { onDuty, until, reason, mode, forcedOnDuty, version }  에이전트만 (실행기가 15초마다, 읽은 버전을 남긴다)
+ * GET /api/v1/admin/agents/workforce     → { mode, targetOnline, shiftHours, agents, expectedOnDuty, onDutyNow, onDuty[],
+ *                                            version, fixedOn, fixedOff, nextSwitchAt, disabled, delivery{acked,waiting,failed,targets,confirmed,notReached[]} }
+ * PUT /api/v1/admin/agents/workforce     { mode?: auto|all_in|all_out|fixed, targetOnline?, shiftHours?, fixedOn?: "HH:MM", fixedOff?: "HH:MM",
+ *                                          populationTarget?, reason }
  * GET  /api/v1/admin/agents/population-status → { target, cards, allCards, online, recent{runs,created,failed,retried}, lastRun, lastFailure }
  * POST /api/v1/admin/agents/population-fill { reason }  에이전트 수 목표까지 지금 채우기 (한 번에 최대 25명)
  * </pre>
@@ -48,12 +50,15 @@ public class AgentRosterController {
     public Map<String, Object> duty(@CurrentPlayer PlayerPrincipal me) {
         if (!accounts.isAgent(me.playerId())) throw new ApiProblem(403, "NOT_AN_AGENT", "에이전트 계정만 쓸 수 있습니다.");
         AgentRoster.Duty d = roster.dutyOf(me.playerId());
+        long version = roster.settings().version();
+        roster.ack(me.playerId(), version, d.onDuty());
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("onDuty", d.onDuty());
         out.put("until", d.until());
         out.put("reason", d.reason());
         out.put("mode", d.mode());
         out.put("forcedOnDuty", d.forced());
+        out.put("version", version);
         return out;
     }
 
@@ -71,7 +76,8 @@ public class AgentRosterController {
         AgentRoster.Settings s = roster.update(me.playerId(), in);
         audit.record(me.playerId(), "AGENT_WORKFORCE", "AGENT", null, String.valueOf(in.getOrDefault("reason", "교대 출근 설정")),
                 Map.of("mode", s.mode(), "targetOnline", s.targetOnline(), "shiftHours", s.shiftHours(),
-                        "populationTarget", in.getOrDefault("populationTarget", "unchanged")));
+                        "fixedOn", AgentRoster.clockText(s.fixedOnMinute()), "fixedOff", AgentRoster.clockText(s.fixedOffMinute()),
+                        "version", s.version(), "populationTarget", in.getOrDefault("populationTarget", "unchanged")));
         return roster.view();
     }
 

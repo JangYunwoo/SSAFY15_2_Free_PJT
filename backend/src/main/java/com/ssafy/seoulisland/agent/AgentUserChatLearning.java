@@ -83,7 +83,7 @@ public class AgentUserChatLearning {
         Instant since = now.minus(WINDOW);
         Set<UUID> excluded = new HashSet<>();
         accounts.players().forEach(row -> excluded.add((UUID) row.get("playerId")));
-        excluded.addAll(db.sql("SELECT p.id FROM players p JOIN accounts a ON a.id=p.account_id WHERE a.role='ADMIN'").query(UUID.class).list());
+        excluded.addAll(db.sql("SELECT p.id FROM players p JOIN accounts a ON a.id=p.account_id WHERE a.account_type <> 'REAL_USER'").query(UUID.class).list());
         List<Line> lines = db.sql("""
                 SELECT player_id, place, text, at FROM island_chat_history
                 WHERE at >= ? AND place NOT LIKE 'space:%' ORDER BY place, at, seq

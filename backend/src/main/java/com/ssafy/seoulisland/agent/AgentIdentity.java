@@ -84,6 +84,10 @@ public final class AgentIdentity {
         return b.toString().replace("rn", "m").replace("vv", "w");
     }
 
+    private static String cap(String w) {
+        return w.isEmpty() ? w : Character.toUpperCase(w.charAt(0)) + w.substring(1);
+    }
+
     /** 금칙 · 브랜드 · 운영자 · 유명인 이름이 들어 있으면 그 말 */
     public static String banned(String nickname) {
         String k = key(nickname);
@@ -115,13 +119,15 @@ public final class AgentIdentity {
                 String head = KO_GAME_HEAD[rng.nextInt(KO_GAME_HEAD.length)];
                 String tail = KO_GAME_TAIL[rng.nextInt(KO_GAME_TAIL.length)];
                 String n = head + tail;
-                yield n.length() > 8 ? n.substring(0, 8) : rng.nextInt(4) == 0 && n.length() <= 6 ? n + (rng.nextInt(90) + 10) : n;
+                yield n.length() > 8 ? n.substring(0, 8) : n; // 숫자 꼬리 없음 (겹치면 생성기가 다른 이름을 다시 뽑는다)
             }
             case "latin_name" -> LATIN_HEAD[rng.nextInt(LATIN_HEAD.length)] + LATIN_TAIL[rng.nextInt(LATIN_TAIL.length)];
             case "latin_game" -> {
                 String w = LATIN_WORD[rng.nextInt(LATIN_WORD.length)];
-                String n = rng.nextBoolean() ? w + (rng.nextInt(90) + 10) : w + "_" + LATIN_WORD[rng.nextInt(LATIN_WORD.length)].charAt(0);
-                yield n.length() > 8 ? n.substring(0, 8) : n;
+                String w2 = LATIN_WORD[rng.nextInt(LATIN_WORD.length)];
+                String two = cap(w) + cap(w2);
+                // 두 낱말(MossFox)이 8자를 넘으면 한 낱말 + 짧은 꼬리(_k), 숫자 꼬리는 쓰지 않는다
+                yield !w.equals(w2) && two.length() <= 8 ? two : (w + "_" + w2.charAt(0)).length() <= 8 ? w + "_" + w2.charAt(0) : w;
             }
             case "mixed" -> switch (locale == null ? "" : locale) {
                 case "ja-JP" -> JA_NAME[rng.nextInt(JA_NAME.length)];
