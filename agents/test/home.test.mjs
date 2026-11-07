@@ -112,6 +112,9 @@ test('후보: 집 없고 돈 · 목표가 맞으면 집 사기, 돈이 모자라
   const noWish = setup(ledger(), {}, { who: { ...card, wish: '세계 여행', likes: [] } });
   await noWish.home.refresh(true);
   assert.equal(noWish.home.candidate(), null, '집 목표가 없으면 사지 않음');
+  const owner = setup(ledger(), {}, { who: { ...card, wish: '세계 여행', likes: [], goalTypes: ['HOME_OWNER'] } });
+  await owner.home.refresh(true);
+  assert.equal(owner.home.candidate()?.id, 'home_buy', '목표 종류가 내 집 마련이면 산다');
 });
 
 test('집 구매: 자리까지 걸어가서 사고 세운다 → 섬 집 목록에 내 이름으로 보이고, 이어서 내 집에서 생활', async () => {

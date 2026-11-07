@@ -86,7 +86,8 @@ export class Home {
   }
 
   wantsToBuy() {
-    if (!wantsHome(this.card) && !this.card.profile?.homeGoal && !this.card.likes?.includes('home')) return false;
+    const types = Array.isArray(this.card.goalTypes) ? this.card.goalTypes : [];
+    if (!wantsHome(this.card) && !this.card.profile?.homeGoal && !this.card.likes?.includes('home') && !types.includes('HOME_OWNER')) return false;
     const coin = Number(this.coins());
     if (!(coin >= HOME_PRICE + HOME_RESERVE)) return false;
     if (this.limits?.maxProperties && this.limits.heldProperties >= this.limits.maxProperties) return false;
