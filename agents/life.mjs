@@ -139,7 +139,8 @@ export class Life {
         * contextMultiplier(candidate.id, hour) * repetitionMultiplier(candidate.id, this.recent)
         // 15단계: 사람 집단 패턴(보조 신호, 0.75~1.3배) · 개인 프로필(선호 · 거의 안 함 · 반복 허용)
         * (this.population?.multiplier(candidate.id, this.recent.at(-1)) ?? 1) * profileMultiplier(this.card.profile, candidate.id, this.recent)
-        * goalTypeMultiplier(this.card, candidate.id); // 2026-11-07 목표 종류 (돈벌이 · 게임 중독 · 도감 …)
+        * goalTypeMultiplier(this.card, candidate.id) // 2026-11-07 목표 종류 (돈벌이 · 게임 중독 · 도감 …)
+        * (Number(candidate.weight) > 0 ? Number(candidate.weight) : 1); // 후보가 직접 단 무게 (농사: 다 자란 작물 · 농사 성향이면 더)
     }, this.rng)?.id ?? 'explore';
   }
 
@@ -161,7 +162,7 @@ export class Life {
       const score = activityWeight(this.card, rulePick);
       const ruleWhy = rulePick === 'sell' ? '팔 만큼 물고기가 모였다' : `${rulePick} 성향 ${score}/100을 반영했다`;
       const r = await this.mind('/api/v1/agent/decide', {
-        candidates, rulePick, ruleWhy,
+        candidates: plain(candidates), rulePick, ruleWhy,
         state: { fish: this.fish, sellAt: this.sellAt, planSlot: slot + 1 },
         persona: this.persona(), importance: 'normal', // 2~4시간 계획: AI 가 자리 있으면
       }).catch(() => null);
@@ -185,7 +186,7 @@ export class Life {
     if (candidates.some((c) => c.id === 'sell')) {
       this.remember('sell');
       const why = '팔 만큼 물고기가 모였다';
-      const r = await this.mind('/api/v1/agent/decide', { candidates, rulePick: 'sell', ruleWhy: why,
+      const r = await this.mind('/api/v1/agent/decide', { candidates: plain(candidates), rulePick: 'sell', ruleWhy: why,
         state: { fish: this.fish, sellAt: this.sellAt, mustSell: true }, persona: this.persona(), importance: 'low' }).catch(() => null); // 기록만, AI 안 부름
       return { pick: 'sell', decisionId: r?.ok ? r.json?.id : null, why, by: 'rule' }; // 관리자 화면에 남기되 선택은 규칙
     }
@@ -633,3 +634,6 @@ export class Life {
 
 /** 일기 활동 이름 (예전 이름 유지: 퀘스트 = story, 장소 지시 = place) */
 function journalActivity(kind) { return kind; }
+
+/** 서버 AI 판단에 보내는 후보는 id · 설명만 (실행기 안 무게 등은 빼고) */
+function plain(candidates) { return candidates.map(({ id, about }) => ({ id, about })); }

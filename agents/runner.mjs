@@ -124,7 +124,7 @@ class Agent {
     this.agentFriendRequests = new Set();
     this.dmSeen = new Map();
     this.operators = new Set(config.operators ?? []);
-    const api = (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': randomUUID() } : {});
+    const api = (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}); // key: 같은 일은 같은 키 (예: 텃밭 칸 거두기)
     // 평가기: 행동 수명 보고 (멱등 키) · 멈춤 감지
     this.tracker = new ActionTracker({ api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m) });
     this.stall = new StallDetector();
@@ -143,7 +143,7 @@ class Agent {
     this.plans = new SocialPlans({ api: plainApi, log: (m) => log(this.who, m) });
     this.news = news;
     this.learner = new Learner({ api: plainApi, log: (m) => log(this.who, m) }); // 9단계: 제한된 경험 학습
-    this.farm = new Farm({ card, api, wander: this.wander, log: (m) => log(this.who, m) });
+    this.farm = new Farm({ card, api, wander: this.wander, log: (m) => log(this.who, m), occupancy: SHOP_OCCUPANCY }); // 농장 빌딩 층 수용 인원도 같은 장부
     this.minigame = new Minigame({ card, api, wander: this.wander, log: (m) => log(this.who, m) });
     this.life = new Life({ wander: this.wander, card, log: (m) => log(this.who, m), api, farm: this.farm, minigame: this.minigame,
       tracker: this.tracker, locks: this.locks, available: () => this.online && !this.routine.atHome() });
