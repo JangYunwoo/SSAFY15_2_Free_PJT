@@ -318,6 +318,10 @@ class Agent {
         timer = setInterval(() => {
           if (ws.readyState !== WebSocket.OPEN) return;
           const now = Date.now();
+          // 교대 퇴근: 하던 일(낚시 · 장보기)을 끝내면 나간다
+          if (this.onDuty === false && !this.life.busy) {
+            ws.send(JSON.stringify({ t: 'bye' })); ws.close(); return;
+          }
           if (this.routine.shouldGoHome({ busy: this.life.busy, walking: !!this.wander.path }, now)) {
             const until = this.routine.goHome(now);
             const mins = Math.round((until - now) / MIN);
@@ -477,6 +481,7 @@ class Agent {
             const stats = r.json?.stats;
             if (stats && Object.keys(stats).length) this.card.stats = { ...this.card.stats, ...stats };
             this.applySettings(r.json?.settings);
+            await this.checkDuty();
             const action = fresh.activity;
             if (action?.startsWith('place:')) this.life.forcePlace(action.slice('place:'.length), r.json?.updatedAt ?? null);
             else if (['fishing', 'explore', 'farming', 'minigame'].includes(action)) this.life.force(action);
@@ -489,6 +494,17 @@ class Agent {
       } catch (err) { log(this.who, `관리자 지시 확인 오류: ${err.message}`); }
       await sleep(15_000 / SPEEDUP);
     }
+  }
+
+  /** 2026-11-07 교대 출근: 서버가 정한 출근 · 퇴근 (목표 동시 인원 · 교대 길이). 응답이 없으면 지금 상태 유지 */
+  async checkDuty() {
+    const r = await this.http('GET', '/api/v1/agent/duty').catch(() => null);
+    if (!r?.ok || typeof r.json?.onDuty !== 'boolean') return;
+    const was = this.onDuty !== false;
+    this.onDuty = r.json.onDuty;
+    this.dutyUntil = r.json.until ? Date.parse(r.json.until) : null;
+    if (was && !this.onDuty) log(this.who, `교대 퇴근 (${r.json.reason ?? ''})`);
+    if (!was && this.onDuty) log(this.who, `교대 출근 (${r.json.reason ?? ''})`);
   }
 
   /** 관리자 설정 (DB · 15초마다): 출퇴근 모드 · 켜기/끄기. 바뀐 것만 로그 */
@@ -600,6 +616,13 @@ class Agent {
     while (!this.stopped) {
       try {
         if (this.paused) { await sleep(5000); continue; } // 관리자가 끈 동안은 섬에 안 들어감 (지시 확인은 계속)
+        if (this.onDuty === false) { // 교대 쉼: 출근 차례가 올 때까지 (지시 · 교대 확인은 계속, 로그인이 풀리면 다시)
+          if (Date.now() - (this.sessionCheckedAt ?? 0) > 5 * 60_000) {
+            this.sessionCheckedAt = Date.now();
+            if (!(await this.loggedIn())) await this.login();
+          }
+          await sleep(15_000); continue;
+        }
         if (!(await this.loggedIn())) await this.login();
         const started = Date.now();
         const hint = await this.stay();
