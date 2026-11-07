@@ -62,7 +62,7 @@ class AgentStoryPlanApiTest {
     }
 
     @Test
-    @DisplayName("원장 증거가 생기는 만큼만 다음 목표로 가고, 화면 전용 단계는 건너뛰고, 못 하는 단계는 막힘으로 보인다")
+    @DisplayName("원장 증거가 생기는 만큼만 다음 목표로 가고, 화면 전용 단계는 건너뛰고, 못 하는 단계 · 계속 실패한 단계는 건너뛴다")
     void 증거로만_진행() {
         String a = agent("이야기하나");
         UUID id = player(a);
@@ -84,9 +84,18 @@ class AgentStoryPlanApiTest {
         assertThat(third.body()).containsEntry("act", "ACT1").containsEntry("status", "ACTIVE");
         assertThat(objective(third)).containsEntry("code", "RIDE_TO_BORI").containsEntry("npcCode", "bori");
         @SuppressWarnings("unchecked")
-        List<Map<String, Object>> blockers = (List<Map<String, Object>>) third.body().get("blockers");
-        assertThat(blockers).extracting(b -> b.get("objective")).contains("CREATE_STARTER_VEHICLE", "COMPLETE_FIRST_RACE");
-        assertThat(blockers).allSatisfy(b -> assertThat(b.get("code")).isIn("UNSUPPORTED_OBJECTIVE", "EVIDENCE_UNAVAILABLE"));
+        List<Map<String, Object>> passed = (List<Map<String, Object>>) third.body().get("passedObjectives");
+        assertThat(passed).extracting(b -> b.get("objective")).contains("CREATE_STARTER_VEHICLE", "COMPLETE_FIRST_RACE", "BATTLE_ROYALE");
+        assertThat(passed).allSatisfy(b -> assertThat(b.get("code")).isEqualTo("AGENT_UNSUPPORTED"));
+        assertThat(third.list("completedObjectives")).doesNotContain("CREATE_STARTER_VEHICLE", "COMPLETE_FIRST_RACE");
+
+        // 실행기가 5번 실패해 막힘으로 저장한 단계는 다시 할 시각까지 건너뛰고 다음 단계가 나온다
+        api().sendWithHeaders("PUT", "/api/v1/agent/story/execution", Map.of("act", "ACT1", "objectiveCode", "RIDE_TO_BORI",
+                "taskKind", "NPC_CHAT", "status", "BLOCKED", "attempts", 5, "blockerCode", "NPC_BUSY",
+                "nextRetryAt", java.time.Instant.now().plusSeconds(3600).toString()), Map.of("Cookie", a));
+        Res fourth = api().send("GET", "/api/v1/me/main-story/agent-plan", null, a);
+        assertThat(objective(fourth)).containsEntry("code", "TRY_DELIVERY");
+        assertThat(fourth.body()).containsEntry("status", "ACTIVE");
         assertThat(api().send("GET", "/api/v1/me/main-story/agent-plan", null, api().newSession()).status()).isEqualTo(403);
     }
 

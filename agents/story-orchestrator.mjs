@@ -6,7 +6,8 @@
 //  행동 결과가 원장에 남으면 다음 조회에서 다음 목표가 나온다.
 //
 //  act → objective → task → current action 구조를 유지하고, 실행 상태는 서버(PUT /agent/story/execution)에 둬서
-//  재시작 뒤 이어서 한다. 실패는 원인별로 다시 할 시각을 정하고, 같은 목표 3번 실패면 대안 목표, 5번이면 막힘(관리자 주의).
+//  재시작 뒤 이어서 한다. 실패는 원인별로 다시 할 시각을 정하고, 같은 목표 3번 실패면 대안 목표, 5번이면 건너뛰고 6시간 뒤 다시.
+//  실행기가 못 하는 단계(차 그리기 · 레이싱 · 배틀로얄 …)는 서버가 passedObjectives 로 빼 주므로 다음 단계를 바로 한다.
 //  NPC 대화는 대화 → 행동 → 결과 보고를 한 묶음(correlationId)으로 남기고, LLM 추론 원문은 남기지 않는다.
 // ============================================================
 import { randomUUID } from 'node:crypto';
@@ -15,6 +16,7 @@ import { PRIORITY } from './scheduler.mjs';
 
 export const STORY_CHECK_MS = 5 * 60_000;
 const STAGNANT_MS = 24 * 60 * 60_000;
+export const PASS_RETRY_MS = 6 * 60 * 60_000; // 막혀서 건너뛴 단계를 다시 해 볼 때까지
 const LICENSE_YARD = { x0: 27, x1: 55.5, z0: -129.5, z1: -89 };
 const LICENSE_DRIVE_MS = 25_000; // 서버: 시작 뒤 15초 ~ 10분 사이에 합격 신고
 
@@ -83,13 +85,13 @@ export class StoryOrchestrator {
     return queued ? objective.code : null;
   }
 
-  /** 다시 할 시각이 안 된 목표는 건너뛰고, 3번 연속 실패한 목표는 대안이 있으면 대안 */
+  /** 다시 할 시각이 안 된 목표는 건너뛰고, 3번 연속 실패한 목표는 대안이 있으면 대안, 5번 실패(막힘)는 6시간 동안 패스 */
   choose(plan) {
     const now = this.now();
     const list = [plan.objective, ...(plan.alternatives ?? [])].filter(Boolean);
     const ready = list.filter((o) => (this.retryAt.get(o.code) ?? 0) <= now && !(o.retryAfterSeconds > 0));
     const fresh = ready.find((o) => (this.failures.get(o.code) ?? 0) < 3);
-    return fresh ?? ready[0] ?? null;
+    return fresh ?? ready.find((o) => (this.failures.get(o.code) ?? 0) < 5) ?? ready[0] ?? null;
   }
 
   // ---------- 실행 ----------
@@ -343,10 +345,11 @@ export class StoryOrchestrator {
     const n = (this.failures.get(objective.code) ?? 0) + 1;
     this.failures.set(objective.code, n);
     const minutes = RETRY_MINUTES[result.failure] ?? 15;
-    const retryAt = this.now() + minutes * 60_000 * (n >= 3 ? 2 : 1);
-    this.retryAt.set(objective.code, retryAt);
     const status = n >= 5 || result.failure === 'UNSUPPORTED_OBJECTIVE' ? 'BLOCKED' : 'WAITING';
-    if (status === 'BLOCKED') this.log(`스토리: ${objective.title} ${n}번 실패 (${result.failure}) → 관리자 주의 목록`);
+    // 막힌 단계는 건너뛰고(패스) 뒤 단계를 계속한다. 6시간 뒤에 한 번 더 해 본다
+    const retryAt = this.now() + (status === 'BLOCKED' ? PASS_RETRY_MS : minutes * 60_000 * (n >= 3 ? 2 : 1));
+    this.retryAt.set(objective.code, retryAt);
+    if (status === 'BLOCKED') this.log(`스토리: ${objective.title} ${n}번 실패 (${result.failure}) → 건너뛰고 다음 단계`);
     await this.saveExecution(act, objective, status, { blockerCode: result.failure, blockerDetail: { summary: String(result.summary ?? '').slice(0, 120) },
       nextRetryAt: new Date(retryAt).toISOString() });
     // 돈 부족 · 물건 부족이면 준비 행동(돈 벌기 · 농사)을 먼저 줄에 넣는다
