@@ -205,8 +205,14 @@ public class AgentGenerator {
         card.put("likes", goalLikes.stream().distinct().limit(5).toList());
         card.put("wish", wish);
         card.put("firstGoal", wish.contains("집") || wish.contains("아파트") ? "계약금 모으기" : wish.contains("차") ? "운전면허 따기" : "섬 구경하기");
-        card.put("summary", SUMMARY.get(rng.nextInt(SUMMARY.size())));
-        card.put("speech", SPEECH.get(rng.nextInt(SPEECH.size())));
+        // 2026-11-07: 성격 · 말투 · 경제 성향도 정해진 종류에서 무작위로
+        String personalityType = AgentOptions.personalityFor(top, rng);
+        String speechType = AgentOptions.SPEECH.get(rng.nextInt(AgentOptions.SPEECH.size()));
+        card.put("personalityType", personalityType);
+        card.put("speechType", speechType);
+        card.put("economyType", AgentOptions.economyOf(((Number) card.get("saving")).intValue(), ((Number) card.get("risk")).intValue()));
+        card.put("summary", AgentOptions.PERSONALITY_LABEL.get(personalityType));
+        card.put("speech", AgentOptions.SPEECH_TEXT.get(speechType));
         card.put("spending", saving >= 70 ? List.of("savings", wish.contains("차") ? "car" : "home") : List.of("style", wish.contains("차") ? "car" : "furniture"));
         card.put("quirk", QUIRK.get(rng.nextInt(QUIRK.size())));
         card.put("profile", AgentProfile.draw(card, populationNow(), rng)); // 15단계: 사람 집단 분포에서 뽑은 행동 프로필

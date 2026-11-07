@@ -112,6 +112,7 @@ public final class AgentCardRules {
         }
         card.put("wish", text(wishIn, "wish", 40, true));
         if (!goalTypes.isEmpty()) card.put("goalTypes", goalTypes);
+        AgentOptions.copyTypes(in, card); // 성격 · 말투 · 경제 성향 종류 (선택)
         card.put("firstGoal", text(in, "firstGoal", 40, false));
         card.put("spending", spending);
         if (in.get("quirk") != null) card.put("quirk", text(in, "quirk", 60, false));

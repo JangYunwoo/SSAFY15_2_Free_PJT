@@ -99,4 +99,22 @@ class AgentCardRulesTest {
         }
         assertThat(seen).containsExactlyInAnyOrderElementsOf(AgentGoalTypes.CODES);
     }
+
+    @Test
+    @DisplayName("성격 · 말투 · 경제 성향 종류는 목록 안에서만 받고 카드에 남긴다")
+    void 종류_칸() {
+        Map<String, Object> typed = valid();
+        typed.put("personalityType", "CALM");
+        typed.put("speechType", "SOFT_POLITE");
+        typed.put("economyType", "SAVER");
+        assertThat(AgentCardRules.normalize(typed)).containsEntry("personalityType", "CALM").containsEntry("economyType", "SAVER");
+        Map<String, Object> wrong = valid();
+        wrong.put("speechType", "SHOUTING");
+        assertThatThrownBy(() -> AgentCardRules.normalize(wrong)).isInstanceOf(ApiProblem.class);
+        Map<String, Object> none = valid();
+        none.put("goalTypes", List.of());
+        assertThat(AgentCardRules.normalize(none)).doesNotContainKey("goalTypes");
+        assertThat(AgentOptions.economyOf(90, 10)).isEqualTo("SAVER");
+        assertThat(AgentOptions.economyOf(20, 90)).isEqualTo("RISKY");
+    }
 }
