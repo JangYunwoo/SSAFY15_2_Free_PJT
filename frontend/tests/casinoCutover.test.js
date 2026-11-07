@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, test } from 'node:test';
+import { describe, test as nodeTest } from 'node:test';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const script = fileURLToPath(new URL('../../deploy/roles/ec2/casino-cutover.sh', import.meta.url));
 const bash = process.platform === 'win32' ? 'C:/Program Files/Git/bin/bash.exe' : 'bash';
+const retryOnly = process.env.CASINO_CUTOVER_RETRY_ONLY === '1';
 const fake = String.raw`
 import fs from 'node:fs';
 import path from 'node:path';
@@ -35,14 +36,18 @@ else if(tool==='docker'){
  if(args[0]==='ps') console.log(Object.keys(state.containers).join('\n'));
  else if(args[0]==='inspect'){
   if(flag('FAIL_INSPECT')) process.exit(1);
-  const c=state.containers[args.at(-1)], format=args[2]; if(!c)process.exit(1);
-  if(format.includes('.Name'))console.log('/'+c.name+'|'+c.role+'|'+c.mount+' |'+c.running);
-  else if(format.includes('.Restarting'))console.log(c.running+' false');
-  else console.log(String(c.running));
+  const format=args[2], ids=args.slice(3);
+  for(const id of ids){
+   const c=state.containers[id]; if(!c)process.exit(1);
+   if(format.includes('.Id'))console.log(id+'|/'+c.name+'|'+c.role+'|'+c.mount+' |'+c.running+'|false');
+   else if(format.includes('.Name'))console.log('/'+c.name+'|'+c.role+'|'+c.mount+' |'+c.running);
+   else if(format.includes('.Restarting'))console.log(c.running+' false');
+   else console.log(String(c.running));
+  }
  } else if(args[0]==='update'){
-  const id=args.at(-1);state.containers[id].restart='no';log('disable:'+id);save();
+  for(const id of args.slice(1).filter(x=>state.containers[x])){state.containers[id].restart='no';log('disable:'+id);}save();
  } else if(args[0]==='stop'){
-  const id=args.at(-1);state.containers[id].running=false;log('stop:'+id);save();
+  for(const id of args.slice(1).filter(x=>state.containers[x])){state.containers[id].running=false;log('stop:'+id);}save();
  }
 }
 else if(tool==='systemctl'){
@@ -136,6 +141,8 @@ function stopped(f) {
 }
 
 describe('casino cutover safety', { concurrency: 4 }, () => {
+const test = retryOnly ? nodeTest.skip : nodeTest;
+const retryTest = retryOnly ? nodeTest : nodeTest.skip;
 test('cutover stops all app writers before backup and deployment, preserving unrelated apps and prior artifacts', async () => {
   const f = fixture();
   try {
@@ -170,7 +177,7 @@ for (const flag of ['FAIL_BACKUP', 'FAIL_DEPLOY', 'RESURRECT_OLD', 'ROLE_PENDING
   });
 }
 
-test('pending retries cannot bypass quiescence and retain the first backup; completed attempts use normal deployment', async () => {
+retryTest('pending retries cannot bypass quiescence and retain the first backup; completed attempts use normal deployment', async () => {
   const f = fixture(['FAIL_DEPLOY']);
   try {
     assert.notEqual((await f.run()).status, 0);

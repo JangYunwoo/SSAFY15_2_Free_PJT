@@ -4,6 +4,7 @@ set -euo pipefail
 REPO=/srv/s15p31b206
 R=/srv/releases
 C=/srv/cache
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # 빌드는 0번 코어를 건드리지 않고, 1~3번에서도 서비스 중인 백엔드·DB(1024)에 밀린다
 BUILD_CPUS="${BUILD_CPUS:-1-3}"
 BUILD_LIMITS=(--cpuset-cpus "$BUILD_CPUS" --cpu-shares 512 --memory 4g)
@@ -102,6 +103,11 @@ if [ "$FRONT" = build ]; then
 else
   sudo cp -a "$R/frontend/$PREV/." "$R/frontend/$TAG/"
 fi
+
+# Start and health-check the authoritative FPS worker before any Java process
+# with BattleFpsBridge is activated. The activator also writes the shared
+# bridge secret into the backend runtime environment and validates public SSE.
+sudo "$SCRIPT_DIR/seoulisland-fps-activate.sh" "$TAG"
 
 if [ "$BACK" = reuse ]; then
   echo "== 4/5 DB 백업 생략 (백엔드 변경 없음) =="
