@@ -192,7 +192,7 @@ class Agent {
       relationOf: (name) => this.relations.stageOf(name),
       record: (type, payload, participants) => this.events.emit(type, { payload, participants, place: this.wander?.place ?? null }),
       send: (msg) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)); } });
-    this.chat = new Chat({ card, agentNames, dialogues, api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m),
+    this.chat = new Chat({ card, agentNames, dialogues, plans: this.plans, api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m),
       limits: config.chat ?? {},
       // 관리자 설명 화면에는 원문 대신 침묵한 이유만 (LLM_UNAVAILABLE · TAKEN · BLOCKED …)
       report: (reason) => this.events.emit('chat.silent', { payload: { reason: String(reason).slice(0, 40) }, place: this.wander?.place ?? null }),

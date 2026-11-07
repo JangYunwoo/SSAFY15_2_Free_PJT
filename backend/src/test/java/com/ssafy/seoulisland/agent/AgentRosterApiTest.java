@@ -132,6 +132,43 @@ class AgentRosterApiTest {
     }
 
     @Test
+    @DisplayName("관리자 고정 출퇴근: 저장 · 실행기가 읽은 버전 확인 · 서버 재시작 뒤 유지 · 새 에이전트도 상속 · 해제하면 자동 교대")
+    void 고정_출퇴근_저장_복원() {
+        String a = agent("고정하나");
+        UUID id = player(a);
+        Map<String, String> admin = admin();
+        Res saved = api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce",
+                Map.of("mode", "fixed", "fixedOn", "00:00", "fixedOff", "23:59", "reason", "행사 날 종일 출근"), admin);
+        assertThat(saved.status()).isEqualTo(200);
+        assertThat(saved.body()).containsEntry("mode", "fixed").containsEntry("fixedOn", "00:00").containsEntry("fixedOff", "23:59");
+        Map<?, ?> delivery = (Map<?, ?>) saved.body().get("delivery");
+        assertThat(delivery.get("confirmed")).as("실행기가 아직 안 읽었으면 반영됨이 아니다").isEqualTo(false);
+        long version = ((Number) saved.body().get("version")).longValue();
+        Res duty = api().send("GET", "/api/v1/agent/duty", null, a);
+        assertThat(duty.body()).containsEntry("mode", "fixed").containsEntry("forcedOnDuty", true);
+        assertThat(((Number) duty.body().get("version")).longValue()).isEqualTo(version);
+        assertThat(jdbc.queryForObject("SELECT version FROM agent_duty_acks WHERE player_id=?", Long.class, id)).isEqualTo(version);
+        // 같은 값으로 다시 저장하면 버전이 오르지 않는다
+        Res same = api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("mode", "fixed", "reason", "같은 값"), admin);
+        assertThat(((Number) same.body().get("version")).longValue()).isEqualTo(version);
+        // 서버 재시작 뒤에도 고정
+        AgentRoster restarted = new AgentRoster(db, jsonMapper);
+        assertThat(restarted.settings().mode()).isEqualTo("fixed");
+        assertThat(restarted.dutyOf(id).forced()).isTrue();
+        // 새로 만든 에이전트도 고정을 따른다
+        String b = agent("고정둘");
+        assertThat(api().send("GET", "/api/v1/agent/duty", null, b).body()).containsEntry("mode", "fixed").containsEntry("onDuty", true);
+        assertThat(api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("mode", "fixed", "fixedOn", "9시", "reason", "잘못"), admin).status())
+                .isEqualTo(400);
+        assertThat(api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("mode", "fixed", "fixedOn", "10:00", "fixedOff", "10:00", "reason", "같음"), admin).status())
+                .isEqualTo(400);
+        // 해제: 자동 교대
+        Res auto = api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("mode", "auto", "targetOnline", 30, "shiftHours", 3, "reason", "고정 해제"), admin);
+        assertThat(((Number) auto.body().get("version")).longValue()).isGreaterThan(version);
+        assertThat(api().send("GET", "/api/v1/agent/duty", null, a).body()).containsEntry("mode", "auto").containsEntry("forcedOnDuty", false);
+    }
+
+    @Test
     @DisplayName("에이전트 수 목표까지 지금 채우면 한글 닉네임 · 한국어권 · 목표 종류가 있는 카드가 그 수만큼 생긴다")
     void 채우기() {
         Map<String, String> admin = admin();

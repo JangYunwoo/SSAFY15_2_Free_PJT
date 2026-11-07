@@ -140,6 +140,10 @@ public class AgentBoard {
         List<Map<String, Object>> active = tree.stream().filter(x -> Set.of("ACTIVE", "BLOCKED").contains(x.get("status"))).toList();
         r.put("longGoal", active.stream().filter(x -> "long".equals(x.get("level"))).map(x -> x.get("title")).findFirst().orElse(null));
         r.put("nextGoal", active.stream().filter(x -> !"long".equals(x.get("level"))).map(x -> x.get("title")).findFirst().orElse(null));
+        Map<String, Object> current = active.stream().filter(x -> !"long".equals(x.get("level"))).findFirst()
+                .orElse(active.stream().findFirst().orElse(null));
+        r.put("goalProgress", current == null ? null : current.get("progress"));
+        r.put("goalSummary", current == null ? null : goalSummary(String.valueOf(current.get("title")), current.get("progress")));
         r.put("blocked", active.stream().filter(x -> "BLOCKED".equals(x.get("status")))
                 .map(x -> x.get("title") + " (" + String.valueOf(x.get("blocker")).replaceAll(".*code=([A-Z_]+).*", "$1") + ")").findFirst().orElse(null));
         r.put("assets", assets(id));
@@ -149,6 +153,14 @@ public class AgentBoard {
         r.put("forced", control.get("forced") != null);
         r.put("warnings", warnings(id, now, control, active));
         return r;
+    }
+
+    /** 표 한 칸: "집 구매 38%" (진행률이 없으면 제목만, 너무 길면 자른다) */
+    static String goalSummary(String title, Object progress) {
+        String t = title == null || "null".equals(title) ? "" : title.strip();
+        if (t.length() > 14) t = t.substring(0, 13) + "…";
+        if (!(progress instanceof Number n)) return t;
+        return t + " " + Math.round(Math.max(0, Math.min(1, n.doubleValue())) * 100) + "%";
     }
 
     private static <T> T safe(java.util.function.Supplier<T> s) {

@@ -60,15 +60,46 @@ class AgentGeneratorTest {
     }
 
     @Test
-    @DisplayName("비슷한 에이전트: 같은 목표 · 취향 근처지만 이름과 성향은 달라진다 · 일부만 다시: 지정한 칸만 바뀐다")
-    void 비슷하게_일부만() {
-        Map<String, Object> base = AgentCardRules.normalize(new java.util.HashMap<>(AgentCardRulesTest.valid()));
-        Map<String, Object> similar = generator.similar(base, new Random(1));
-        assertThat(similar.get("wish")).isEqualTo(base.get("wish"));
-        assertThat(similar.get("nickname")).isNotEqualTo(base.get("nickname"));
-        Map<String, Object> partial = generator.partial(base, List.of("speech"), new Random(2));
-        assertThat(partial.get("wish")).isEqualTo(base.get("wish"));
-        assertThat(partial.get("stats")).isEqualTo(base.get("stats"));
+    @DisplayName("생활형 · 게임형 랜덤 100개씩: 가장 높은 성향이 각각 생활 · 게임, 게임형은 미니게임 · 레이싱을, 생활형은 낚시 · 농사를 더 좋아한다")
+    void 생활형_게임형_분포() {
+        int lifeTop = 0, gameTop = 0, lifeLikesLife = 0, gameLikesGame = 0;
+        for (long seed = 0; seed < 100; seed++) {
+            Map<String, Object> life = AgentCardRules.normalize(generator.ruleDraft(new Random(seed), "life"));
+            Map<String, Object> game = AgentCardRules.normalize(generator.ruleDraft(new Random(seed + 1000), "game"));
+            if (top(life).equals("life")) lifeTop++;
+            if (top(game).equals("minigame")) gameTop++;
+            if (((List<?>) life.get("likes")).stream().anyMatch(x -> List.of("fishing", "farming").contains(x))) lifeLikesLife++;
+            if (((List<?>) game.get("likes")).stream().anyMatch(x -> List.of("minigame", "kart").contains(x))) gameLikesGame++;
+            assertThat(stat(life, "life")).isGreaterThan(stat(life, "minigame"));
+            assertThat(stat(game, "minigame")).isGreaterThan(stat(game, "life"));
+            assertThat(AgentNicknames.digitTail((String) life.get("nickname"))).isFalse();
+            assertThat(AgentNicknames.digitTail((String) game.get("nickname"))).isFalse();
+        }
+        assertThat(lifeTop).isEqualTo(100);
+        assertThat(gameTop).isEqualTo(100);
+        assertThat(lifeLikesLife).isGreaterThan(70);
+        assertThat(gameLikesGame).isGreaterThan(70);
+    }
+
+    @Test
+    @DisplayName("행동 프로필 비교: 같은 값이면 바뀐 칸이 없고, 다른 값만 전 · 후로 나온다")
+    void 프로필_차이() {
+        Map<String, Object> before = Map.of("activeHours", List.of(19, 23), "sessionMinutes", 40);
+        assertThat(AgentGenerator.profileChanges(before, Map.of("activeHours", List.of(19, 23), "sessionMinutes", 40))).isEmpty();
+        List<Map<String, Object>> changes = AgentGenerator.profileChanges(before, Map.of("activeHours", List.of(8, 12), "sessionMinutes", 40));
+        assertThat(changes).singleElement().satisfies(c -> {
+            assertThat(c).containsEntry("field", "activeHours").containsEntry("label", "접속 시간대");
+            assertThat(c.get("after")).isEqualTo(List.of(8, 12));
+        });
+    }
+
+    private static String top(Map<String, Object> card) {
+        return AgentCardRules.STATS.stream().max((a, b) -> Integer.compare(stat(card, a), stat(card, b))).orElseThrow();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static int stat(Map<String, Object> card, String key) {
+        return ((Number) ((Map<String, Object>) card.get("stats")).get(key)).intValue();
     }
 
     @Test

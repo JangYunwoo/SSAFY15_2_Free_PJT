@@ -117,4 +117,15 @@ class AgentCardRulesTest {
         assertThat(AgentOptions.economyOf(90, 10)).isEqualTo("SAVER");
         assertThat(AgentOptions.economyOf(20, 90)).isEqualTo("RISKY");
     }
+
+    @Test
+    @org.junit.jupiter.api.DisplayName("대출 허용은 true · false 만 저장하고, 없으면 칸을 만들지 않는다")
+    void 대출_허용() {
+        Map<String, Object> in = new HashMap<>(valid());
+        assertThat(AgentCardRules.normalize(in)).doesNotContainKey("loanOk");
+        in.put("loanOk", false);
+        assertThat(AgentCardRules.normalize(in)).containsEntry("loanOk", false);
+        in.put("loanOk", "yes");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> AgentCardRules.normalize(in)).hasMessageContaining("loanOk");
+    }
 }

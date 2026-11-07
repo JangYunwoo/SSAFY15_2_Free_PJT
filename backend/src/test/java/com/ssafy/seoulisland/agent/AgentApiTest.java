@@ -333,7 +333,7 @@ class AgentApiTest {
     }
 
     @Test
-    @DisplayName("관리자 행동은 포함하고 에이전트·실험 봇은 제외해 오래 플레이한 유저 가중 5개 스탯을 만든다")
+    @DisplayName("관리자 · 에이전트 · 실험 봇은 계정 유형으로 제외하고 오래 플레이한 실제 유저 가중 5개 스탯을 만든다")
     void 실제_유저_행동패턴() {
         String admin = api().newSession();
         UUID adminPlayer = player(admin);
@@ -355,11 +355,11 @@ class AgentApiTest {
         assertThat(response.status()).isEqualTo(200);
         assertThat(response.body()).containsKeys("windowDays", "sample", "session", "schedules", "behaviorSignals",
                 "learnedStats", "favoritePlaces", "minigames", "transitions", "privacy");
-        assertThat(number(response, "eligibleUsers")).isEqualTo(before + 2);
+        assertThat(number(response, "eligibleUsers")).isEqualTo(before + 1); // 관리자도 학습 표본에서 뺀다 (계정 유형 REAL_USER 만)
         assertThat(response.child("sample")).containsEntry("highPlayWeight", 3);
         assertThat(response.child("privacy")).containsEntry("identifiersReturned", false)
                 .containsEntry("chatTextRead", false).containsEntry("agentAccountsExcluded", true)
-                .containsEntry("experimentAccountsExcluded", true).containsEntry("adminAccountsIncluded", true);
+                .containsEntry("experimentAccountsExcluded", true).containsEntry("adminAccountsIncluded", false);
         assertThat(response.body().toString()).doesNotContain(human.toString()).doesNotContain(agent.toString()).doesNotContain(bot.toString());
         assertThat(response.list("learnedStats")).hasSize(5);
         assertThat(response.list("learnedStats").toString()).contains("life", "story", "minigame", "social", "explore", "randomMin", "randomMax");

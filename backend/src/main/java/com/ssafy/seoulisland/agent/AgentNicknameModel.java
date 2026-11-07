@@ -74,11 +74,16 @@ public final class AgentNicknameModel {
                     : heads.get(rng.nextInt(heads.size())) + tails.get(rng.nextInt(tails.size()));
             if (core == null || core.length() < 2) continue;
             String name = core;
-            if (rng.nextDouble() < digitRate && name.length() <= 5) name = name + (rng.nextInt(90) + 10);
+            // 숫자 꼬리는 붙이지 않는다 (2026-11-07 터미널 2): 사람 이름의 숫자 비율은 digitRate 로 집계만 한다
             if (name.length() > 8) continue;
             if (acceptable(name, taken)) return name;
         }
         return null;
+    }
+
+    /** 사람 닉네임 중 숫자를 붙인 비율 (집계만, 생성에는 쓰지 않는다) */
+    double digitRate() {
+        return digitRate;
     }
 
     private String walk(Random rng, int target) {

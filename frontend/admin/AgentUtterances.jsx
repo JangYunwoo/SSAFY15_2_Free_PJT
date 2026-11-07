@@ -4,9 +4,10 @@ import { when, why } from './adminFormat.js';
 import { askText } from './adminDialog.js';
 
 // ============================================================
-//  대사 후보 관리 (에이전트 로드맵 13단계)
-//  의도 · 말투별 승인 후보 수와 부족 경고 · 반복률 · 무관 답변률 · 무응답률 · AI 비율 · 자주 반복된 문장 ·
-//  생성 작업 상태와 거절 사유 · 후보 검색 · 직접 추가 · 수정 · 비활성 · 일괄 승인 · 에이전트 최근 50개 답 · 선택 재현
+//  대사 후보 관리 (에이전트 로드맵 13단계) — 2026-11-07 터미널 2: 화면 두 개로 나눔 (일반 생성 화면에는 없다)
+//  view="quality"   대화 품질: 반복률 · 무관 답변률 · 무응답률 · AI 비율 · 자주 반복된 문장 · 후보 부족 · 에이전트 최근 50개 답 · 선택 재현 · 말 평가
+//  view="candidates" 고급 후보 관리: 의도 · 말투별 승인 후보 수 · 벡터 미생성 비율 · 생성 작업(요청 · 승인 · 거절 · 오류) · 검토 · 승인 · 비활성 · 일괄 승인
+//  문제가 생긴 문장은 지우지 않고 비활성(enabled=false)으로 바로 막는다 — 감사 이력이 남는다.
 // ============================================================
 
 export const INTENT_LABEL = {
@@ -17,7 +18,20 @@ export const INTENT_LABEL = {
 export const STYLE_LABEL = { casual: '반말', polite: '존댓말', terse: '짧은 반말', playful: '장난스러운' };
 const pct = (v) => `${Math.round(Number(v || 0) * 100)}%`;
 
-export default function AgentUtterances({ agents = [], setError }) {
+/** 벡터가 없는 후보 비율 (승인 + 대기 중) */
+export function vectorMissingRate(coverage = []) {
+  const total = coverage.reduce((a, c) => a + Number(c.approved || 0) + Number(c.pending || 0), 0);
+  const missing = coverage.reduce((a, c) => a + Number(c.noVector || 0), 0);
+  return total === 0 ? 0 : missing / total;
+}
+
+/** 생성 작업 합계: 요청 · 승인 · 거절 · 오류 수 */
+export function batchTotals(batches = []) {
+  return batches.reduce((t, b) => ({ requests: t.requests + 1, accepted: t.accepted + Number(b.accepted || 0), rejected: t.rejected + Number(b.rejected || 0),
+    errors: t.errors + (b.status === 'failed' || b.error ? 1 : 0) }), { requests: 0, accepted: 0, rejected: 0, errors: 0 });
+}
+
+export default function AgentUtterances({ agents = [], setError, view = 'quality' }) {
   const [metrics, setMetrics] = useState(null);
   const [items, setItems] = useState([]);
   const [filter, setFilter] = useState({ intent: '', style: '', status: 'pending', q: '' });
@@ -26,9 +40,10 @@ export default function AgentUtterances({ agents = [], setError }) {
   const [checked, setChecked] = useState(() => new Set());
   const load = useCallback(() => {
     call('GET', '/admin/agent-utterances/metrics?hours=24').then(setMetrics).catch((e) => setError(why(e)));
+    if (view !== 'candidates') return;
     const q = new URLSearchParams(Object.entries(filter).filter(([, v]) => v)).toString();
     call('GET', `/admin/agent-utterances?${q}`).then((r) => setItems(r.items || [])).catch((e) => setError(why(e)));
-  }, [filter, setError]);
+  }, [filter, setError, view]);
   useEffect(() => { load(); }, [load]);
   const reasonFor = async (label) => { const r = await askText(label); return r && r.trim().length >= 2 ? r.trim() : null; };
   const review = async (item, approve) => {
@@ -77,17 +92,43 @@ export default function AgentUtterances({ agents = [], setError }) {
     call('POST', '/admin/agent-utterances/replay', { agentId: agent.playerId, text: text.trim(), speechStyle: 'casual', reason })
       .then((r) => setReplay({ agent: agent.nickname, text, ...r })).catch((e) => setError(why(e)));
   };
-  return (
+  const rate = async (reply, positive) => {
+    const reason = await reasonFor(`${replies.agent}의 "${reply.text}" 을(를) ${positive ? '좋아요' : '싫어요'}로 평가하는 이유`);
+    if (!reason) return;
+    call('POST', `/admin/agents/${replies.agentId}/chat-feedback`, { text: reply.text, positive, reason }).catch((e) => setError(why(e)));
+  };
+  if (view === 'quality') return (
     <div className="card">
-      <h3>대사 후보 관리</h3>
+      <h3>대화 품질</h3>
+      {!metrics && <p className="muted">불러오는 중…</p>}
       {metrics && <>
         <p>최근 24시간 답 {metrics.rates?.replies ?? 0}개 · 반복률 {pct(metrics.rates?.repeatRate)} · 무관 답변률 {pct(metrics.rates?.unrelatedRate)} · 무응답률 {pct(metrics.rates?.noReplyRate)} · AI 즉석 {pct(metrics.rates?.aiShare)}</p>
+        {(metrics.shortages || []).length > 0 && <p className="error">후보 부족: {metrics.shortages.map((s) => `${INTENT_LABEL[s.intent] || s.intent} · ${STYLE_LABEL[s.style] || s.style} ${s.approved}개`).join(' / ')} — [고급 후보 관리]에서 보충하세요.</p>}
+        <p className="muted">자주 반복된 문장: {(metrics.topRepeated || []).map((x) => `${x.text} (${x.times})`).join(' · ') || '없음'}</p>
+      </>}
+      <div className="row"><small className="muted">에이전트 최근 50개 답 · 선택 재현</small>
+        {agents.length === 0 && <span className="muted">에이전트가 없어요.</span>}
+        {agents.map((a) => <span key={a.playerId}>
+          <button type="button" className="ghost" onClick={() => call('GET', `/admin/agents/${a.playerId}/replies`).then((r) => setReplies({ agent: a.nickname, agentId: a.playerId, list: r.replies || [] })).catch((e) => setError(why(e)))}>{a.nickname} 최근 답</button>
+          <button type="button" className="ghost" onClick={() => runReplay(a)}>재현</button></span>)}
+      </div>
+      {replay && <p>재현 ({replay.agent}): "{replay.text}" → {INTENT_LABEL[replay.intent] || replay.intent} · {replay.reply ?? '답하지 않음'} — {replay.why}</p>}
+      {replies && <table><thead><tr><th>시각</th><th>상대</th><th>의도</th><th>의미군</th><th>말</th><th>출처</th><th>평가</th></tr></thead>
+        <tbody>{replies.list.map((r, i) => <tr key={i}><td>{when(r.at)}</td><td>{r.to || '-'}</td><td>{INTENT_LABEL[r.intent] || r.intent}</td><td className="muted">{r.meaningGroup || '-'}</td><td>{r.text ?? '(무응답)'}</td><td>{r.source}</td>
+          <td>{r.text && <><button type="button" className="ghost" aria-label={`${r.text} 좋아요`} onClick={() => rate(r, true)}>좋아요</button><button type="button" className="ghost" aria-label={`${r.text} 싫어요`} onClick={() => rate(r, false)}>싫어요</button></>}</td></tr>)}</tbody></table>}
+    </div>
+  );
+  const totals = batchTotals(metrics?.batches || []);
+  return (
+    <div className="card">
+      <h3>대사 후보 관리 (고급)</h3>
+      {metrics && <>
+        <p>벡터 미생성 {pct(vectorMissingRate(metrics.coverage || []))} · 생성 작업 {totals.requests}건 (승인 {totals.accepted} · 거절 {totals.rejected} · 오류 {totals.errors}){metrics.searchLatencyMs != null ? ` · 검색 지연 ${metrics.searchLatencyMs}ms` : ''}</p>
         {(metrics.shortages || []).length > 0 && <p className="error">후보 부족: {metrics.shortages.map((s) => `${INTENT_LABEL[s.intent] || s.intent} · ${STYLE_LABEL[s.style] || s.style} ${s.approved}개`).join(' / ')}</p>}
         <details><summary>의도 · 말투별 승인 후보 수</summary>
           <table><thead><tr><th>의도</th><th>말투</th><th>승인</th><th>검토 대기</th><th>벡터 없음</th></tr></thead>
             <tbody>{(metrics.coverage || []).map((c) => <tr key={`${c.intent}-${c.style}`}><td>{INTENT_LABEL[c.intent] || c.intent}</td><td>{STYLE_LABEL[c.style] || c.style}</td><td>{c.approved}</td><td>{c.pending}</td><td>{c.noVector}</td></tr>)}</tbody></table>
         </details>
-        <p className="muted">자주 반복된 문장: {(metrics.topRepeated || []).map((x) => `${x.text} (${x.times})`).join(' · ') || '없음'}</p>
         <details><summary>생성 작업</summary>
           <table><thead><tr><th>시각</th><th>의도</th><th>말투</th><th>상태</th><th>통과/거절</th><th>오류</th></tr></thead>
             <tbody>{(metrics.batches || []).map((b) => <tr key={b.id}><td>{when(b.at)}</td><td>{INTENT_LABEL[b.intent] || b.intent}</td><td>{STYLE_LABEL[b.style] || b.style}</td><td>{b.status}</td><td>{b.accepted}/{b.rejected}</td><td>{b.error || ''}</td></tr>)}</tbody></table>
@@ -112,14 +153,6 @@ export default function AgentUtterances({ agents = [], setError }) {
             <td><button type="button" className="ghost" onClick={() => review(it, true)}>승인</button><button type="button" className="ghost" onClick={() => edit(it)}>수정</button><button type="button" className="ghost" onClick={() => review(it, false)}>비활성</button></td>
           </tr>
         ))}</tbody></table>
-      <div className="row"><small className="muted">에이전트 최근 50개 답 · 선택 재현</small>
-        {agents.map((a) => <span key={a.playerId}>
-          <button type="button" className="ghost" onClick={() => call('GET', `/admin/agents/${a.playerId}/replies`).then((r) => setReplies({ agent: a.nickname, list: r.replies || [] })).catch((e) => setError(why(e)))}>{a.nickname} 최근 답</button>
-          <button type="button" className="ghost" onClick={() => runReplay(a)}>재현</button></span>)}
-      </div>
-      {replay && <p>재현 ({replay.agent}): "{replay.text}" → {INTENT_LABEL[replay.intent] || replay.intent} · {replay.reply ?? '답하지 않음'} — {replay.why}</p>}
-      {replies && <table><thead><tr><th>시각</th><th>상대</th><th>의도</th><th>의미군</th><th>말</th><th>출처</th></tr></thead>
-        <tbody>{replies.list.map((r, i) => <tr key={i}><td>{when(r.at)}</td><td>{r.to || '-'}</td><td>{INTENT_LABEL[r.intent] || r.intent}</td><td className="muted">{r.meaningGroup || '-'}</td><td>{r.text ?? '(무응답)'}</td><td>{r.source}</td></tr>)}</tbody></table>}
     </div>
   );
 }
