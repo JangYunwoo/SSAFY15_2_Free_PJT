@@ -48,6 +48,7 @@ import { Budget, NewsBoard, Relations, clubsOf } from './society.mjs';
 import { Learner } from './learning.mjs';
 import { supervise } from './supervisor.mjs';
 import { Casino } from './casino.mjs';
+import { ShopOccupancy, Shopping } from './shopping.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -62,6 +63,7 @@ const HTTP_TIMEOUT_MS = 30_000;
 // 10단계 대규모 실행: 실행기 하나가 맡을 최대 인원 · 한 에이전트가 계속 죽으면 그 에이전트만 쉬게
 const MAX_AGENTS = Math.max(1, Number(process.env.AGENT_MAX) || 200); // 응답이 안 오면 행동이 영원히 멈추지 않게 끊는다 (멈춤의 흔한 원인)
 const HEARTBEAT_MS = 60_000; // 평가기 상태 보고 (서버는 20초 안의 재전송을 버린다)
+const SHOP_OCCUPANCY = new ShopOccupancy(); // 2026-11-07 같은 실행기 에이전트끼리 가게 수용 인원을 나눠 쓴다
 
 /** 이벤트 payload 는 숫자 · 짧은 글자만 (원문 · 긴 글은 넣지 않는다) */
 function compactInfo(info) {
@@ -152,6 +154,10 @@ class Agent {
     this.life.learner = this.learner;
     // 11단계: 카지노 참여 성향 · 다른 유저 화면에 보였다는 기록
     this.life.casino = new Casino({ card, api, log: (m) => log(this.who, m), coins: () => this.farm.coins, budget: this.budget });
+    // 2026-11-07 생활 동선 1: 가구는 가구점 안에 들어가서 산다 (큰 결정 루프는 가구를 몰래 사지 않음)
+    this.life.shopping = new Shopping({ card, api, wander: this.wander, occupancy: SHOP_OCCUPANCY, log: (m) => log(this.who, m), budget: this.budget,
+      spendable: (coin) => this.planner ? this.planner.spendable(coin) : coin,
+      peopleIn: (place) => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === place && !this.agentNames.has(o.name)).length });
     const shown = (how, key) => this.events.emit('visibility.shown', { payload: { how }, place: this.wander.place, correlationId: key ?? this.life.action?.key ?? null });
     this.life.onShown = shown;
     this.minigame.onShown = (how) => shown(how);
@@ -214,6 +220,7 @@ class Agent {
     this.planner = new Planner({ card, api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m) });
     this.goals = new Goals({ card, planner: this.planner, budget: this.budget, context: () => ({ act: this.world.facts?.story?.act ?? null, dailyIncome: this.learner.dailyIncomeEstimate() }), api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),
       log: (m) => log(this.who, m), stopped: () => this.stopped, tracker: this.tracker, locks: this.locks });
+    this.goals.shopsInPerson = true;
     this.goalsStarted = false;
     this.questing = new Questing({ card, life: this.life,
       api: (method, path, body, opts) => this.http(method, path, body, opts?.idem ? { 'Idempotency-Key': opts.key ?? randomUUID() } : {}),

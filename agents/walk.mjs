@@ -263,6 +263,23 @@ export class Wanderer {
     return true;
   }
 
+  /**
+   * 가게 · 집 안(걷기 지도 밖 방 좌표)에서 한 점으로 걷기: 방 안은 막힌 칸이 없어서 곧장 간다.
+   * to: [x, z]. 실내가 아니면 false (섬 위 걸음은 walkTo 로)
+   */
+  walkInside([x, z]) {
+    if (!this.indoors || !Number.isFinite(x) || !Number.isFinite(z)) return false;
+    if (Math.hypot(x - this.x, z - this.z) < 0.05) { this.arrived = 'inside'; return true; }
+    this.path = [{ x: this.x, z: this.z }, { x, z }]; this.i = 1; this.destination = 'inside'; this.lookAt = null;
+    this.hesitate = null; this.walked = 0; this.length = pathLength(this.path);
+    this.driving = false; this.running = false; this.speed = PLAYER_WALK_SPEED; // 가게 안에서는 걷는다
+    this.arrived = null; this.rest = Infinity;
+    return true;
+  }
+
+  /** 가게 · 집 안 (방 좌표, 바닥 높이 0) */
+  get indoors() { return /^(shop|space):/.test(this.place); }
+
   rand(a, b) { return a + (b - a) * this.rng(); }
 
   pickDestination() {
@@ -314,7 +331,7 @@ export class Wanderer {
     // 도착한 바로 그 틱도 움직였으면 걷는 동작으로 (서 있는 자세로 미끄러지지 않게)
     const moved = Math.hypot(this.x - x0, this.z - z0) > 1e-6;
     const a = drove && this.driving ? 'sit' : this.path && !this.pausing ? (this.running ? 'run' : 'walk') : moved && moving ? moving : (this.anim || 'idle');
-    const pose = { x: +this.x.toFixed(2), y: this.grid.heightAt(this.x, this.z), z: +this.z.toFixed(2), yaw: +this.yaw.toFixed(2), a };
+    const pose = { x: +this.x.toFixed(2), y: this.indoors ? 0 : this.grid.heightAt(this.x, this.z), z: +this.z.toFixed(2), yaw: +this.yaw.toFixed(2), a };
     // 차를 타고 가는 동안: 브라우저처럼 move.car { x, z, h, d:true } (운전자는 차 자리에 앉음)
     if (drove && this.driving) pose.car = { x: pose.x, z: pose.z, h: pose.yaw, d: true };
     else if (this.carOff) { pose.car = null; this.carOff = false; } // 내렸다: 서버가 car 칸이 있을 때만 갱신하므로 한 번 null 을 보낸다
