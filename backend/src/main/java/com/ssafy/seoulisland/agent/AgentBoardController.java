@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.ssafy.seoulisland.admin.AdminAuditLog;
@@ -50,9 +51,11 @@ public class AgentBoardController {
     private final JsonMapper json;
     private final AdminGuard admins;
     private final AdminAuditLog audit;
+    private final AgentBoardPage pages;
 
     public AgentBoardController(AgentBoard board, AgentAccounts accounts, AgentMind mind, JdbcClient db, JsonMapper json, AdminGuard admins,
-            AdminAuditLog audit) {
+            AdminAuditLog audit, AgentBoardPage pages) {
+        this.pages = pages;
         this.board = board;
         this.accounts = accounts;
         this.mind = mind;
@@ -74,6 +77,19 @@ public class AgentBoardController {
         return board.board();
     }
 
+    /**
+     * 목록 서버 페이지네이션 (터미널 2 §4): page · size(5~100) · q 이름 · status(all|online|offline|disabled|duty) · place ·
+     * goal 목표 글자 · problem(all|any|high|none) · sort(problems|name|progress|recent)
+     */
+    @GetMapping("/api/v1/admin/agents/board/page")
+    public Map<String, Object> page(@CurrentPlayer PlayerPrincipal me, @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size, @RequestParam(required = false) String q, @RequestParam(required = false) String status,
+            @RequestParam(required = false) String place, @RequestParam(required = false) String goal,
+            @RequestParam(required = false) String problem, @RequestParam(required = false) String sort) {
+        admins.require(me.accountId());
+        return pages.page(new AgentBoardPage.Query(page, size, q, status, place, goal, problem, sort));
+    }
+
     @GetMapping("/api/v1/admin/agents/{playerId}/detail")
     public Map<String, Object> detail(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID playerId) {
         admins.require(me.accountId());
@@ -87,6 +103,7 @@ public class AgentBoardController {
         String reason = reason(req == null ? null : req.reason());
         Map<String, Object> result = accounts.createFullCard(req.card());
         audit.record(me.playerId(), "AGENT_CREATE", "AGENT_CARD", result.get("loginId"), reason, result);
+        pages.invalidate();
         return result;
     }
 
@@ -125,6 +142,7 @@ public class AgentBoardController {
             });
         }
         Map<String, Object> out = Map.of("mode", req.mode(), "count", results.size(), "results", results);
+        pages.invalidate();
         audit.record(me.playerId(), "AGENT_COMMAND_MODE", "AGENT_GROUP", null, reason, Map.of("mode", req.mode(), "count", results.size(),
                 "activity", String.valueOf(req.activity())));
         return out;

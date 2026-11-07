@@ -1,5 +1,6 @@
 // 교대 출근 상태 (2026-11-07). 서버 GET /api/v1/agent/duty 응답을 실행기 상태로 바꾸고, 섬에서 나갈지 정한다.
 //
+// - 관리자 고정 출퇴근(mode=fixed)은 출근 시간대면 forcedOnDuty=true(모두 출근과 같음), 밖이면 onDuty=false(퇴근).
 // - 관리자가 "모두 출근"(mode=all_in, forcedOnDuty=true)이면 교대 퇴근 · 개인 귀가(출퇴근 · 집에 가기) · 쉬러 나가기를 모두 멈추고 계속 섬에 있는다.
 //   네트워크 오류 · 서버 재시작으로 끊기면 다시 붙는 것은 그대로 한다 (나가는 게 아니라 재접속).
 // - "교대 자동"으로 돌아오면 출근 대상이 아닌 에이전트는 하던 중단 불가 행동(이동 · 낚시 …)을 끝내고 퇴근한다.
@@ -9,10 +10,11 @@
 /** 서버 응답 → { onDuty, forced, mode, until, reason }. 형식이 틀리면 null (지금 상태 유지) */
 export function dutyFrom(json) {
   if (!json || typeof json.onDuty !== 'boolean') return null;
-  const mode = ['auto', 'all_in', 'all_out'].includes(json.mode) ? json.mode : null;
+  const mode = ['auto', 'all_in', 'all_out', 'fixed'].includes(json.mode) ? json.mode : null;
   const forced = json.onDuty && (json.forcedOnDuty === true || mode === 'all_in');
   const until = json.until ? Date.parse(json.until) : null;
-  return { onDuty: json.onDuty, forced, mode, until: Number.isFinite(until) ? until : null, reason: json.reason ?? null };
+  const version = Number.isInteger(json.version) ? json.version : null;
+  return { onDuty: json.onDuty, forced, mode, until: Number.isFinite(until) ? until : null, reason: json.reason ?? null, version };
 }
 
 /**

@@ -50,3 +50,18 @@ test('서버 응답이 없거나 형식이 틀리면 null (지금 상태 유지)
   assert.equal(dutyFrom({ onDuty: true }).forced, false, '옛 서버(모드 없음)는 교대 자동처럼');
   assert.equal(dutyFrom({ onDuty: false, mode: 'all_in', forcedOnDuty: true }).forced, false, '관리자가 끈 에이전트는 모두 출근이어도 퇴근');
 });
+
+test('관리자 고정 출퇴근: 출근 시간대면 모두 출근처럼 남고, 밖이면 하던 일을 끝낸 뒤 퇴근 · 설정 버전을 읽는다', () => {
+  const fixedOn = dutyFrom({ onDuty: true, until: '2026-11-07T13:00:00Z', reason: '관리자 고정 출근', mode: 'fixed', forcedOnDuty: true, version: 7 });
+  const fixedOff = dutyFrom({ onDuty: false, until: '2026-11-08T00:00:00Z', reason: '관리자 고정 퇴근', mode: 'fixed', forcedOnDuty: false, version: 7 });
+  assert.equal(fixedOn.mode, 'fixed');
+  assert.equal(fixedOn.forced, true);
+  assert.equal(fixedOn.version, 7);
+  const now = 10 * H;
+  const routine = new Routine({ now: () => now, rng: () => 0 });
+  routine.nextHomeAt = now - 1; // 개인 귀가 시각이 지나도
+  assert.equal(leaveReason({ duty: fixedOn, routine, now }), null, '고정 출근은 개인 프로필보다 우선');
+  assert.equal(leaveReason({ duty: fixedOff, busy: true, routine, now }), null, '하던 일은 끝내고');
+  assert.equal(leaveReason({ duty: fixedOff, routine, now }), 'shift');
+  assert.equal(dutyFrom({ onDuty: true, mode: 'fixed', version: 'x' }).version, null, '버전 형식이 틀리면 null');
+});
