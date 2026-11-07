@@ -89,7 +89,14 @@ export function randomStats(rng = Math.random, top = null) {
   for (const k of STAT_KEYS) stats[k] = between(rng, [10, 90]);
   if (top && stats[top] < 70) stats[top] = between(rng, [70, 95]);
   const values = Object.values(stats);
-  if (Math.max(...values) - Math.min(...values) < 30) { stats[STAT_KEYS[Math.floor(rng() * 5) % 5]] = between(rng, [5, 25]); }
+  // 너무 고르면 한 값을 끝으로 민다 (평균이 높으면 가장 낮은 값을 낮게, 아니면 가장 높은 값을 높게 → 차이 25 이상)
+  if (Math.max(...values) - Math.min(...values) < 30) {
+    const mean = values.reduce((a, b) => a + b, 0) / values.length;
+    const keys = STAT_KEYS.filter((k) => k !== top); // 고른 대표 성향(top)은 그대로
+    const pick = (better) => keys.reduce((a, b) => (better(stats[b], stats[a]) ? b : a));
+    if (mean >= 50) stats[pick((x, y) => x < y)] = between(rng, [5, 25]);
+    else stats[pick((x, y) => x > y)] = between(rng, [75, 95]);
+  }
   return stats;
 }
 
