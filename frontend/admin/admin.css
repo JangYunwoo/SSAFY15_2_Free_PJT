@@ -64,6 +64,10 @@ main.center { display: flex; flex-direction: column; align-items: center; justif
 .role-badge { display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 600; }
 .experiment-badge { display: inline-block; margin-left: 6px; padding: 1px 5px; border-radius: 4px; background: var(--warn); color: var(--ink); font-size: 11px; font-weight: 700; }
 .player-table { min-width: 620px; }
+.kind-badge { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1px solid var(--line); }
+.kind-badge.kind-human { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.kind-badge.kind-agent { background: var(--warn); color: var(--ink); border-color: var(--warn-line, transparent); }
+.kind-badge.kind-guest { color: var(--muted); }
 .player-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; margin: 0 0 16px; }
 .player-pagination button { min-width: 34px; padding-inline: 8px; }
 .player-pagination button.on { background: var(--accent); color: var(--accent-ink); }
