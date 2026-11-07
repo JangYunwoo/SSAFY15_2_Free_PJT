@@ -163,6 +163,9 @@ class Agent {
       record: (type, payload, participants) => this.events.emit(type, { payload, participants, place: this.wander?.place ?? null }),
       send: (msg) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)); } });
     this.chat = new Chat({ card, agentNames, dialogues, api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m),
+      limits: config.chat ?? {},
+      // 관리자 설명 화면에는 원문 대신 침묵한 이유만 (LLM_UNAVAILABLE · TAKEN · BLOCKED …)
+      report: (reason) => this.events.emit('chat.silent', { payload: { reason: String(reason).slice(0, 40) }, place: this.wander?.place ?? null }),
       context: () => ({ activity: this.tracker?.current?.activity ?? 'idle', place: this.wander?.place ?? null }),
       send: (msg) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)); } });
     dialogues?.register(this.who, {
@@ -176,6 +179,7 @@ class Agent {
       },
       remember: (text) => this.chat.rememberOutgoing(text),
       recent: () => [...this.chat.recentReplies],
+      claimOpener: () => this.chat.claimOpener(), // 에이전트끼리 대본도 먼저 말 걸기 상한(60분 1회 · 섬 전체 예산)을 따른다
       // 8단계: 에이전트끼리 한 대화는 양쪽 다 기억하고 관계(대화)로 남긴다
       afterTalk: (partner, script) => {
         this.memory.remember('conversation', { subject: 'chat.agent', content: `${partner}와 대화: ${script.map((l) => l.text).join(' / ')}`.slice(0, 280),
@@ -457,7 +461,7 @@ class Agent {
             this.dmSeen.set(friend.playerId, incoming.id);
             const isAgent = this.social.agents.has(friend.nickname);
             await sleep((isAgent ? rand(1, 4) : rand(3, 15)) * 1000 / SPEEDUP);
-            // 13단계: 쪽지도 대사 후보 DB 에서 (같은 쪽지는 messageId 로 한 번만). 후보가 없으면 답하지 않는다
+            // 쪽지도 LLM 이 관계(친구=반말)대로 답한다. LLM 이 꺼졌거나 실패하면 답하지 않는다 (고정 문장 없음)
             const answer = await this.chat.answerFor(incoming.text, friend.nickname, `dm:${incoming.id}`);
             if (!answer) continue;
             await this.http('POST', `/api/v1/me/messages/${friend.playerId}`, { text: answer });
