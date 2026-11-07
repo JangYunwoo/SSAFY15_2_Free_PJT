@@ -83,6 +83,26 @@ class AgentApiTest {
         assertThat(api().send("POST", "/api/v1/agent/journal",
                 Map.of("kind", "did", "activity", "fishing", "summary", "x"), person).status()).isEqualTo(403);
         assertThat(api().send("POST", "/api/v1/agent/decide", decideBody(), person).status()).isEqualTo(403);
+        assertThat(api().send("GET", "/api/v1/agent/required-activities", null, person).status()).isEqualTo(403);
+    }
+
+    @Test
+    @DisplayName("모든 에이전트는 실제 면허 원장과 게임 플레이 기록이 생길 때까지 필수 활동으로 안내된다")
+    void 필수_면허와_게임() {
+        String agent = login("agenttesta");
+        UUID player = player(agent);
+        Res before = api().send("GET", "/api/v1/agent/required-activities", null, agent);
+        assertThat(before.status()).isEqualTo(200);
+        assertThat(before.body()).containsEntry("drivingLicense", false).containsEntry("gamePlayed", false).containsEntry("complete", false);
+
+        jdbc.update("INSERT INTO player_driving_licenses(player_id) VALUES (?)", player);
+        jdbc.update("""
+                INSERT INTO minigame_runs(id,player_id,game_id,seed,started_at,status,submitted_at,score)
+                VALUES (?,?, 'karaoke',1,now()-interval '2 minutes','ACCEPTED',now(),100)
+                """, UUID.randomUUID(), player);
+
+        assertThat(api().send("GET", "/api/v1/agent/required-activities", null, agent).body())
+                .containsEntry("drivingLicense", true).containsEntry("gamePlayed", true).containsEntry("complete", true);
     }
 
     @Test
