@@ -2704,6 +2704,20 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 .toList();
     }
 
+    /**
+     * 장소별 인원 · 자리 판단용 (에이전트 장소 분산): 연결된 회원의 {playerId, place, x, z} 복사본.
+     * 실내(shop:* · mini:* · space:*) 좌표는 그 방 좌표다. 섬 상태를 바꾸지 않는다.
+     */
+    public synchronized List<PlaceSample> placeSamples() {
+        return residents.values().stream()
+                .filter(r -> r.joined && r.member != null && !r.detached())
+                .map(r -> new PlaceSample(r.member.playerId(), r.place, r.x, r.z))
+                .toList();
+    }
+
+    public record PlaceSample(UUID playerId, String place, double x, double z) {
+    }
+
     /** 공개 번호(m…) → 회원 playerId. 지금 섬에 있는 회원만 (번호에서 거꾸로는 못 구함). 없으면 null */
     public synchronized UUID playerIdByPublicId(String publicId) {
         for (Resident r : residents.values()) {
