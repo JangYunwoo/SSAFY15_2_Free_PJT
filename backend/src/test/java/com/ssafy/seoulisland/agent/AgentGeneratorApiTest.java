@@ -102,28 +102,49 @@ class AgentGeneratorApiTest {
     }
 
     @Test
-    @DisplayName("비슷한 에이전트 · 일부만 다시 생성은 기준 카드가 필요하고, 일부만 다시 하면 나머지는 그대로")
-    void 비슷하게_일부만() {
+    @DisplayName("행동 프로필 다시: 기준 카드가 필요하고, 값이 실제로 바뀌면 바뀐 칸 전 · 후를 준다 · 일부만/비슷한 생성은 없앴다")
+    void 프로필_다시_생성() {
         Map<String, String> admin = admin();
         when(brain.available()).thenReturn(false);
         Map<String, Object> raw = new java.util.HashMap<>(AgentCardRulesTest.valid());
         raw.put("nickname", "기준카드");
-        raw.put("stats", Map.of("life", 12, "story", 88, "minigame", 33, "social", 71, "explore", 19)); // 다른 테스트 카드와 겹치지 않게
+        raw.put("stats", Map.of("life", 12, "story", 88, "minigame", 33, "social", 71, "explore", 19));
         raw.put("likes", List.of("chat", "story"));
         raw.put("wish", "메인스토리 끝까지");
         Map<String, Object> base = AgentCardRules.normalize(raw);
-        assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/generate", Map.of("mode", "similar"), admin).code()).isEqualTo("BASE_REQUIRED");
-        Res similar = api().sendWithHeaders("POST", "/api/v1/admin/agents/generate", Map.of("mode", "similar", "base", base), admin);
+        assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/generate", Map.of("mode", "profile"), admin).code()).isEqualTo("BASE_REQUIRED");
+        assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/generate", Map.of("mode", "similar", "base", base), admin).code()).isEqualTo("INVALID_MODE");
+        assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/generate", Map.of("mode", "partial", "base", base), admin).code()).isEqualTo("INVALID_MODE");
+        Res profile = api().sendWithHeaders("POST", "/api/v1/admin/agents/generate", Map.of("mode", "profile", "base", base, "seed", 3), admin);
+        assertThat(profile.status()).isEqualTo(200);
+        Map<String, Object> d = drafts(profile).get(0);
         @SuppressWarnings("unchecked")
-        Map<String, Object> s = (Map<String, Object>) drafts(similar).get(0).get("card");
-        assertThat(s.get("wish")).isEqualTo("메인스토리 끝까지");
-        assertThat(s.get("nickname")).isNotEqualTo("기준카드");
-        Res partial = api().sendWithHeaders("POST", "/api/v1/admin/agents/generate", Map.of("mode", "partial", "base", base, "regenerate", List.of("speech")), admin);
-        @SuppressWarnings("unchecked")
-        Map<String, Object> p = (Map<String, Object>) drafts(partial).get(0).get("card");
-        assertThat(p.get("nickname")).isEqualTo("기준카드");
-        assertThat(p.get("stats")).isEqualTo(base.get("stats"));
+        Map<String, Object> card = (Map<String, Object>) d.get("card");
+        assertThat(card.get("nickname")).isEqualTo("기준카드");
+        assertThat(card.get("stats")).isEqualTo(base.get("stats"));
+        assertThat((List<?>) d.get("changes")).isNotEmpty();
         assertThat(api().send("POST", "/api/v1/admin/agents/generate", Map.of("mode", "all"), api().newSession()).status()).isEqualTo(403);
+    }
+
+    @Test
+    @DisplayName("생활형 · 게임형 랜덤과 AI 장애: 저장 없이 초안 · 닉네임 후보 3~5개(숫자 꼬리 없음) · 검증 단계 · 규칙 생성기 출처를 준다")
+    void 생활형_게임형_AI장애() {
+        Map<String, String> admin = admin();
+        when(brain.available()).thenReturn(false);
+        long cards = jdbc.queryForObject("SELECT count(*) FROM agent_cards", Long.class);
+        for (String mode : List.of("life", "game", "ai")) {
+            Res r = api().sendWithHeaders("POST", "/api/v1/admin/agents/generate", Map.of("mode", mode, "seed", 11), admin);
+            assertThat(r.status()).as(mode).isEqualTo(200);
+            Map<String, Object> d = drafts(r).get(0);
+            assertThat(d.get("by")).isEqualTo("rule");
+            List<?> names = (List<?>) d.get("nicknameCandidates");
+            assertThat(names).hasSizeBetween(3, 5).doesNotHaveDuplicates();
+            names.forEach(n -> assertThat(AgentNicknames.digitTail(String.valueOf(n))).as(String.valueOf(n)).isFalse());
+            List<Object> steps = ((List<?>) d.get("validation")).stream().map(x -> ((Map<?, ?>) x).get("step")).map(Object.class::cast).toList();
+            assertThat(steps).containsExactly("schema", "content", "consistency", "duplicate", "nickname", "approval");
+            if ("ai".equals(mode)) assertThat(d.get("issues").toString()).contains("규칙 생성기");
+        }
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_cards", Long.class)).as("승인 전에는 카드가 생기지 않는다").isEqualTo(cards);
     }
 
     @Test

@@ -30,7 +30,10 @@ import tools.jackson.databind.json.JsonMapper;
  * <ul>
  *   <li>단순 난수가 아니라 제약 있는 생성: 성향 다양성 · 기존 에이전트와 겹침 · 성격/소비/취향/목표 모순 · 허용 콘텐츠 · 이룰 수 있는 목표</li>
  *   <li>AI 를 쓸 수 없거나 AI 초안이 검사를 못 넘으면 같은 제약 · 분포의 규칙 생성기로 대신한다</li>
- *   <li>전체 다시 생성 · 일부만 다시 생성(keep 칸은 그대로) · 비슷한 에이전트 생성(base 근처, 겹치지 않게)</li>
+ *   <li>모드 (2026-11-07 터미널 2): all(AI 가능하면 AI, 아니면 규칙) · life 생활형 랜덤 · game 게임형 랜덤 · ai AI로 생성 ·
+ *       profile 행동 프로필만 다시(값이 실제로 바뀌어야 성공, 바뀐 칸을 돌려준다). "일부만 다시" · "비슷한 에이전트"는 없앴다.</li>
+ *   <li>검증 6단계: 스키마 → 있는 콘텐츠 · 목표 → 성격 · 경제 · 목표 모순 → 기존 에이전트와 중복 → 닉네임 → 관리자 저장 승인.
+ *       초안마다 단계별 결과(validation)와 닉네임 후보 3~5개(nicknameCandidates)를 준다. 저장은 관리자가 고른 한 개만.</li>
  * </ul>
  */
 @Service
@@ -65,60 +68,163 @@ public class AgentGenerator {
     public record GenerateRequest(String mode, Integer count, Map<String, Object> base, List<String> regenerate, Long seed, Boolean useAi) {
     }
 
+    static final List<String> MODES = List.of("all", "life", "game", "ai", "profile");
+    static final int NICKNAME_CANDIDATES = 4;
+
     // ---------- 생성 ----------
 
     public Map<String, Object> generate(UUID adminPlayerId, GenerateRequest req) {
         String mode = req == null || req.mode() == null ? "all" : req.mode();
-        if (!List.of("all", "partial", "similar").contains(mode)) throw new ApiProblem(400, "INVALID_MODE", "all · partial · similar 중 하나입니다.");
-        if (!"all".equals(mode) && (req.base() == null || req.base().isEmpty())) throw new ApiProblem(400, "BASE_REQUIRED", "기준 카드가 필요합니다.");
-        int count = req == null || req.count() == null ? 1 : Math.max(1, Math.min(100, req.count()));
+        if (!MODES.contains(mode)) throw new ApiProblem(400, "INVALID_MODE", "all · life · game · ai · profile 중 하나입니다.");
         Random rng = new Random(req != null && req.seed() != null ? req.seed() : System.nanoTime());
+        if ("profile".equals(mode)) return regenerateProfile(req, rng);
+        int count = req == null || req.count() == null ? 1 : Math.max(1, Math.min(100, req.count()));
         List<Map<String, Object>> existing = existingCards();
         Set<String> takenNames = takenNicknames();
         List<String> existingNames = new ArrayList<>(existingNicknames());
-        boolean ai = req == null || !Boolean.FALSE.equals(req.useAi());
+        boolean wantAi = ("all".equals(mode) || "ai".equals(mode)) && (req == null || !Boolean.FALSE.equals(req.useAi()));
+        String archetype = "life".equals(mode) || "game".equals(mode) ? mode : null;
         List<Map<String, Object>> drafts = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             Map<String, Object> draft = null;
             String by = "rule";
             List<String> issues = new ArrayList<>();
-            if (ai && count <= 5 && brain.available()) {
-                Map<String, Object> fromAi = aiDraft(adminPlayerId, mode, req, existing);
-                if (fromAi != null) {
-                    List<String> problems = new ArrayList<>(check(fromAi, existing, takenNames));
-                    String nickProblem = AgentNicknames.problem(String.valueOf(fromAi.get("nickname")), existingNames);
-                    if (nickProblem != null) problems.add(nickProblem);
-                    if (problems.isEmpty()) {
-                        draft = fromAi;
-                        by = "ai";
-                    } else {
-                        issues.add("AI 초안 거절: " + String.join(", ", problems));
+            if (wantAi && count <= 5) {
+                if (!brain.available()) issues.add("AI 를 쓸 수 없어 같은 기준의 규칙 생성기로 만들었습니다.");
+                else {
+                    Map<String, Object> fromAi = aiDraft(adminPlayerId, mode, req, existing);
+                    if (fromAi == null) issues.add("AI 응답이 없거나 형식이 틀려 규칙 생성기로 만들었습니다.");
+                    else {
+                        List<String> problems = new ArrayList<>(check(fromAi, existing, takenNames));
+                        String nickProblem = AgentNicknames.problem(String.valueOf(fromAi.get("nickname")), existingNames);
+                        if (nickProblem != null) problems.add(nickProblem);
+                        if (problems.isEmpty()) {
+                            draft = fromAi;
+                            by = "ai";
+                        } else {
+                            issues.add("AI 초안 거절: " + String.join(", ", problems));
+                        }
                     }
                 }
             }
             for (int attempt = 0; draft == null && attempt < 50; attempt++) {
-                Map<String, Object> candidate = switch (mode) {
-                    case "partial" -> partial(req.base(), req.regenerate() == null ? List.of() : req.regenerate(), rng);
-                    case "similar" -> similar(req.base(), rng);
-                    default -> ruleDraft(rng);
-                };
+                Map<String, Object> candidate = ruleDraft(rng, archetype);
                 if (check(candidate, existing, takenNames).isEmpty()
                         && AgentNicknames.problem(String.valueOf(candidate.get("nickname")), existingNames) == null) draft = candidate;
             }
             if (draft == null) throw new ApiProblem(422, "GENERATION_FAILED", "제약을 만족하는 초안을 만들지 못했습니다.");
             Map<String, Object> card = AgentCardRules.normalize(draft);
+            List<String> names = new ArrayList<>(List.of(String.valueOf(card.get("nickname"))));
+            names.addAll(moreNicknames(card, existingNames, rng, NICKNAME_CANDIDATES - 1, names));
             takenNames.add(normalizeName((String) card.get("nickname")));
             existingNames.add((String) card.get("nickname"));
             existing.add(card);
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("card", card);
             out.put("by", by);
+            out.put("archetype", archetype);
             out.put("reason", reason(card));
             out.put("expected", expected(card));
             out.put("issues", issues);
+            out.put("nicknameCandidates", names);
+            out.put("validation", validation(card, existing.subList(0, existing.size() - 1), existingNames.subList(0, existingNames.size() - 1)));
             drafts.add(out);
         }
         return Map.of("drafts", drafts, "saved", false);
+    }
+
+    /** 같은 정체성(언어권 · 닉네임 유형)으로 검사를 통과한 다른 이름 want 개 (숫자 꼬리 없음, 서로 · 기존과 겹치지 않음) */
+    List<String> moreNicknames(Map<String, Object> card, List<String> existingNames, Random rng, int want, List<String> already) {
+        List<String> taken = new ArrayList<>(existingNames);
+        taken.addAll(already);
+        List<String> out = new ArrayList<>();
+        String style = String.valueOf(card.getOrDefault("nicknameStyle", "korean_game"));
+        String locale = String.valueOf(card.getOrDefault("locale", "ko-KR"));
+        for (int attempt = 0; out.size() < want && attempt < want * 60; attempt++) {
+            String n = nicknameFor(style, locale, rng);
+            if (n == null || AgentNicknames.digitTail(n) || AgentNicknames.problem(n, taken) != null) continue;
+            out.add(n);
+            taken.add(n);
+        }
+        return out;
+    }
+
+    /** 검증 단계별 결과: 스키마 · 콘텐츠 · 모순 · 중복 · 닉네임 · 관리자 승인(늘 대기 — 저장은 관리자가 누를 때만) */
+    @SuppressWarnings("unchecked")
+    List<Map<String, Object>> validation(Map<String, Object> card, List<Map<String, Object>> existing, List<String> existingNames) {
+        List<String> problems = check(card, existing, Set.of());
+        String nick = AgentNicknames.problem(String.valueOf(card.get("nickname")), existingNames);
+        List<Map<String, Object>> steps = new ArrayList<>();
+        steps.add(step("schema", "형식", List.of()));
+        steps.add(step("content", "있는 콘텐츠 · 이룰 수 있는 목표", problems.stream().filter(x -> x.contains("목표")).toList()));
+        steps.add(step("consistency", "성격 · 경제 · 목표 모순", problems.stream().filter(x -> x.contains("성향") || x.contains("좋아하는데")).toList()));
+        steps.add(step("duplicate", "기존 에이전트와 중복", problems.stream().filter(x -> x.contains("기존 에이전트") || x.contains("비슷한 이름")).toList()));
+        List<String> nickProblems = new ArrayList<>(problems.stream().filter(x -> x.contains("닉네임") || x.contains("금칙어")).toList());
+        if (nick != null) nickProblems.add(nick);
+        steps.add(step("nickname", "닉네임", nickProblems));
+        Map<String, Object> approval = new LinkedHashMap<>();
+        approval.put("step", "approval");
+        approval.put("label", "관리자 저장 승인");
+        approval.put("ok", null);
+        approval.put("problems", List.of());
+        steps.add(approval);
+        return steps;
+    }
+
+    private static Map<String, Object> step(String key, String label, List<String> problems) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("step", key);
+        m.put("label", label);
+        m.put("ok", problems.isEmpty());
+        m.put("problems", problems);
+        return m;
+    }
+
+    /** 행동 프로필 필드 (화면 비교용 이름) */
+    static final Map<String, String> PROFILE_FIELDS = Map.of("activeHours", "접속 시간대", "sessionMinutes", "세션 길이", "favorites", "자주 하는 활동",
+            "rare", "거의 안 하는 활동", "switchEvery", "활동 전환", "chatPerHour", "채팅 빈도", "placeMix", "장소 선호");
+
+    /**
+     * 행동 프로필만 다시 (지금 카드 성향 그대로). 값이 실제로 바뀐 초안만 성공 — 20번 뽑아도 같으면 422 PROFILE_UNCHANGED.
+     * 돌려주는 changes 는 바뀐 칸의 전 · 후.
+     */
+    @SuppressWarnings("unchecked")
+    Map<String, Object> regenerateProfile(GenerateRequest req, Random rng) {
+        if (req == null || req.base() == null || !(req.base().get("stats") instanceof Map<?, ?>))
+            throw new ApiProblem(400, "BASE_REQUIRED", "성향이 있는 기준 카드가 필요합니다.");
+        Map<String, Object> base = req.base();
+        Map<String, Object> before = base.get("profile") instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
+        for (int attempt = 0; attempt < 20; attempt++) {
+            Map<String, Object> after = AgentProfile.draw(base, populationNow(), rng);
+            List<Map<String, Object>> changes = profileChanges(before, after);
+            if (changes.isEmpty()) continue;
+            Map<String, Object> card = new LinkedHashMap<>(base);
+            card.put("profile", after);
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("card", card);
+            out.put("by", "rule");
+            out.put("changes", changes);
+            out.put("issues", List.of());
+            return Map.of("drafts", List.of(out), "saved", false);
+        }
+        throw new ApiProblem(422, "PROFILE_UNCHANGED", "행동 프로필이 바뀌지 않았습니다. 성향을 조금 바꾸거나 다시 눌러 주세요.");
+    }
+
+    static List<Map<String, Object>> profileChanges(Map<String, Object> before, Map<String, Object> after) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        java.util.Set<String> keys = new java.util.LinkedHashSet<>(after.keySet());
+        keys.addAll(before.keySet());
+        for (String k : keys) {
+            Object a = before.get(k), b = after.get(k);
+            if (java.util.Objects.equals(String.valueOf(a), String.valueOf(b))) continue;
+            Map<String, Object> c = new LinkedHashMap<>();
+            c.put("field", k);
+            c.put("label", PROFILE_FIELDS.getOrDefault(k, k));
+            c.put("before", a);
+            c.put("after", b);
+            out.add(c);
+        }
+        return out;
     }
 
     @SuppressWarnings("unchecked")
@@ -130,8 +236,7 @@ public class AgentGenerator {
                 wish(이룰 수 있는 목표: %s 중 하나와 비슷하게), firstGoal(40자), spending[] (허용: %s), quirk(약점 · 의외의 취향 한 줄).
                 성격 · 소비 · 취향 · 목표가 서로 모순되지 않게. 감정을 과장하거나 AI 같은 말투를 넣지 않는다.
                 """.formatted(String.join(",", AgentCardRules.CONTENT), String.join(",", WISHES), String.join(",", AgentCardRules.SPENDING));
-        String user = "모드: " + mode + "\n기준 카드(있으면): " + (req.base() == null ? "없음" : json.writeValueAsString(req.base()))
-                + "\n다시 만들 칸(있으면): " + (req.regenerate() == null ? "전체" : String.join(",", req.regenerate()))
+        String user = "모드: " + mode + "\n닉네임: 자연스러운 한국어 게임 닉네임 또는 그 언어권 이름, 숫자 꼬리 · 번역투 · 과한 감성 낱말 금지"
                 + "\n이미 있는 에이전트(겹치지 않게): " + existing.stream().limit(12).map(c -> c.get("nickname") + "/" + c.get("wish")).toList();
         Optional<String> raw = gate.think(adminId, "generate", AgentAiGate.Priority.NORMAL, system, user, Duration.ZERO, () -> brain.think(system, user));
         if (raw.isEmpty()) return null;
@@ -139,22 +244,25 @@ public class AgentGenerator {
             String text = raw.get();
             int a = text.indexOf('{'), b = text.lastIndexOf('}');
             if (a < 0 || b <= a) return null;
-            Map<String, Object> m = json.readValue(text.substring(a, b + 1), Map.class);
-            if ("partial".equals(mode) && req.base() != null) {
-                Map<String, Object> merged = new LinkedHashMap<>(req.base());
-                for (String k : req.regenerate() == null ? List.<String>of() : req.regenerate()) if (m.containsKey(k)) merged.put(k, m.get(k));
-                return merged;
-            }
-            return m;
+            return json.readValue(text.substring(a, b + 1), Map.class);
         } catch (RuntimeException e) {
             return null;
         }
     }
 
-    /** 규칙 생성기: 성향은 서로 다르게(한두 개 높고 한두 개 낮게), 취향 · 목표 · 소비 · 카지노를 성향에 맞춰 고른다 */
     Map<String, Object> ruleDraft(Random rng) {
+        return ruleDraft(rng, null);
+    }
+
+    /**
+     * 규칙 생성기: 성향은 서로 다르게(한두 개 높고 한두 개 낮게), 취향 · 목표 · 소비 · 카지노를 성향에 맞춰 고른다.
+     * archetype life = 생활 성향이 가장 높고 게임이 낮은 쪽(낚시 · 농사 · 집), game = 게임 성향이 가장 높고 생활이 낮은 쪽(미니게임 · 레이싱 · 차).
+     */
+    Map<String, Object> ruleDraft(Random rng, String archetype) {
         List<String> keys = new ArrayList<>(AgentCardRules.STATS);
         java.util.Collections.shuffle(keys, rng);
+        if ("life".equals(archetype)) arrange(keys, "life", "minigame", rng);
+        if ("game".equals(archetype)) arrange(keys, "minigame", "life", rng);
         Map<String, Object> stats = new LinkedHashMap<>();
         int[] pattern = { 70 + rng.nextInt(26), 50 + rng.nextInt(20), 35 + rng.nextInt(20), 20 + rng.nextInt(20), 5 + rng.nextInt(25) };
         for (int i = 0; i < keys.size(); i++) stats.put(keys.get(i), pattern[i]);
@@ -223,6 +331,14 @@ public class AgentGenerator {
         return card;
     }
 
+    /** top 을 맨 앞(가장 높은 성향), low 를 뒤 두 칸 중 하나(낮은 성향)로 옮긴다. 나머지 순서는 섞인 그대로 */
+    static void arrange(List<String> keys, String top, String low, Random rng) {
+        keys.remove(top);
+        keys.add(0, top);
+        keys.remove(low);
+        keys.add(keys.size() - rng.nextInt(2), low);
+    }
+
     /** 한국어 게임형은 낱말 조합 생성기(실제 유저 이름을 배우지 않음), 나머지 유형은 정체성 규칙 이름 */
     static String nicknameFor(String style, String locale, Random rng) {
         if ("korean_game".equals(style)) {
@@ -249,38 +365,6 @@ public class AgentGenerator {
         }
     }
 
-    @SuppressWarnings("unchecked")
-    Map<String, Object> partial(Map<String, Object> base, List<String> regenerate, Random rng) {
-        Map<String, Object> fresh = ruleDraft(rng);
-        Map<String, Object> out = new LinkedHashMap<>(base);
-        for (String k : regenerate.isEmpty() ? List.of("nickname") : regenerate) {
-            if ("identity".equals(k)) { // 이름 · 언어를 함께 다시 (언어권이 바뀌면 이름 유형도 맞춘다)
-                for (String f : List.of("nickname", "locale", "chatLanguages", "primaryLanguage", "koreanLevel", "nicknameStyle", "timezone")) out.put(f, fresh.get(f));
-            } else if ("profile".equals(k) && base.get("stats") instanceof Map<?, ?>) { // 지금 카드 성향에 맞춰 다시 (사람 집단 분포에서)
-                out.put("profile", AgentProfile.draw(base, populationNow(), rng));
-            } else if ("nickname".equals(k) && base.get("nicknameStyle") != null) {
-                out.put("nickname", nicknameFor(String.valueOf(base.get("nicknameStyle")), String.valueOf(base.getOrDefault("locale", "ko-KR")), rng));
-            } else if (fresh.containsKey(k)) out.put(k, fresh.get(k));
-        }
-        return out;
-    }
-
-    @SuppressWarnings("unchecked")
-    Map<String, Object> similar(Map<String, Object> base, Random rng) {
-        Map<String, Object> out = new LinkedHashMap<>(base);
-        out.put("nickname", nicknameFor(String.valueOf(base.getOrDefault("nicknameStyle", "korean_name")),
-                String.valueOf(base.getOrDefault("locale", "ko-KR")), rng));
-        Map<String, Object> stats = new LinkedHashMap<>();
-        Map<String, Object> b = base.get("stats") instanceof Map<?, ?> m ? (Map<String, Object>) m : Map.of();
-        for (String k : AgentCardRules.STATS) {
-            int v = ((Number) b.getOrDefault(k, 50)).intValue() + (rng.nextInt(31) - 15);
-            stats.put(k, Math.max(0, Math.min(100, v)));
-        }
-        out.put("stats", stats);
-        out.put("quirk", QUIRK.get(rng.nextInt(QUIRK.size())));
-        return out;
-    }
-
     // ---------- 검사 ----------
 
     /** 초안 문제 목록 (비면 통과) */
@@ -296,6 +380,7 @@ public class AgentGenerator {
         }
         String nick = (String) card.get("nickname");
         if (takenNames.contains(normalizeName(nick))) problems.add("이미 있는 닉네임");
+        if (AgentNicknames.digitTail(nick)) problems.add("닉네임 뒤 숫자 꼬리");
         String lower = nick.toLowerCase(Locale.ROOT);
         if (BANNED.stream().anyMatch(lower::contains) || AgentIdentity.banned(nick) != null) problems.add("금칙어 · 브랜드 · 운영자 이름");
         if (AgentIdentity.overused(nick, existing.stream().map(c -> String.valueOf(c.get("nickname"))).toList())) problems.add("비슷한 이름(같은 첫 글자 · 끝 글자)이 너무 많음");

@@ -97,4 +97,24 @@ class AgentNicknamesTest {
             if (((Number) card.get("saving")).intValue() >= 70) assertThat(goals).doesNotContain("GAMBLER");
         }
     }
+
+    @Test
+    @DisplayName("생성기 닉네임에는 숫자 꼬리가 없다 (한국어 · 외국어 모든 유형, 낱말 조합 후보)")
+    void 숫자_꼬리_없음() {
+        assertThat(AgentNicknames.digitTail("바다11")).isTrue();
+        assertThat(AgentNicknames.digitTail("Moss42")).isTrue();
+        assertThat(AgentNicknames.digitTail("바다")).isFalse();
+        assertThat(AgentNicknames.digitTail("1004")).isFalse(); // 숫자만은 다른 검사(INVALID_NICKNAME)
+        for (long seed = 0; seed < 300; seed++) {
+            Random rng = new Random(seed);
+            String drawn = AgentNicknames.draw(rng);
+            if (drawn != null) assertThat(AgentNicknames.digitTail(drawn)).as(drawn).isFalse();
+            for (String style : AgentIdentity.NICKNAME_STYLES) {
+                String n = AgentIdentity.nickname(style, "en-US", rng);
+                assertThat(AgentNicknames.digitTail(n)).as(style + " " + n).isFalse();
+                assertThat(n.length()).isBetween(1, 8);
+            }
+        }
+        assertThat(AgentNicknames.candidates(10, new Random(3), List.of())).noneMatch(AgentNicknames::digitTail);
+    }
 }

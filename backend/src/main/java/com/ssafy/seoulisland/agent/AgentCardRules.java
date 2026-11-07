@@ -115,6 +115,9 @@ public final class AgentCardRules {
         AgentOptions.copyTypes(in, card); // 성격 · 말투 · 경제 성향 종류 (선택)
         card.put("firstGoal", text(in, "firstGoal", 40, false));
         card.put("spending", spending);
+        // 대출 허용 (2026-11-07 터미널 2 경제 입력): 없으면 저장하지 않는다 (옛 카드는 위험 감수로 판단)
+        if (in.get("loanOk") instanceof Boolean loanOk) card.put("loanOk", loanOk);
+        else if (in.get("loanOk") != null) throw new ApiProblem(400, "INVALID_CARD", "loanOk 는 true · false 입니다.");
         if (in.get("quirk") != null) card.put("quirk", text(in, "quirk", 60, false));
         card.putAll(AgentIdentity.normalize(in, nickname)); // 15단계 언어 프로필
         Map<String, Object> profile = AgentProfile.normalize(in.get("profile"), dislikes, casino, saving, risk); // 15단계 행동 프로필
