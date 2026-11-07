@@ -46,6 +46,7 @@ export class Life {
     Object.assign(this, { wander, card, api, log, rng, sleep, now, available, farm, minigame, tracker });
     this.loops = loops ?? new LoopDetector({ now }); // 같은 이유로 3번 연달아 실패한 활동은 30분 쉰다
     this.action = null;
+    this.worldVersion = () => null; // runner 가 세계 상태 버전을 넣는다 (행동 기록 공통 계약)
     this.grid = wander.grid;
     this.habits = lifeHabits(card);
     this.state = 'free';   // free · toFish · fishing · toMarket · market · farming · minigame
@@ -282,8 +283,8 @@ export class Life {
   }
 
   /** 행동 하나를 평가기에 남기며 끝까지 한다 (telemetry.mjs). 결과 { ok?, failure?, coins, summary } */
-  async tracked(activity, source, run, { dedupeKey = null } = {}) {
-    const action = this.tracker?.begin(activity, { source, dedupeKey }) ?? null;
+  async tracked(activity, source, run, { dedupeKey = null, decisionId = null, recoveredFrom = null } = {}) {
+    const action = this.tracker?.begin(activity, { source, dedupeKey, decisionId, recoveredFrom, worldStateVersion: this.worldVersion?.() ?? null }) ?? null;
     this.action = action;
     const startedAt = this.now();
     let result;
@@ -297,6 +298,7 @@ export class Life {
     }
     const ok = !(result?.ok === false || result?.failure);
     if (action) this.tracker.settle(action, result);
+    if (action && result && typeof result === 'object' && !result.actionKey) result.actionKey = action.key;
     if (!result?.cancelled) this.interest.record(activity, ok);
     if (ok && !result?.cancelled) this.lastDone[activity] = this.now();
     this.learner?.record(activity, ok, result, this.now() - startedAt); // 9단계: 성공률 · 시간 · 벌이
@@ -360,7 +362,8 @@ export class Life {
     const activity = task.kind === 'place' ? 'place' : task.kind;
     let result;
     try {
-      result = await this.tracked(activity, task.source ?? 'rule', () => this.perform(task));
+      result = await this.tracked(activity, task.source ?? 'rule', () => this.perform(task),
+        { decisionId: task.decisionId ?? null, recoveredFrom: task.recoveredFrom ?? null });
     } finally {
       this.task = null;
       this.deadline = Infinity;
@@ -372,8 +375,8 @@ export class Life {
       if (task.key || task.priority <= PRIORITY.GOAL || result.resume) this.agenda.requeue(task, result.resume ?? null);
     } else {
       const ok = !(result?.ok === false || result?.failure);
-      const next = this.agenda.complete(task, ok, result?.failure ?? null);
-      if (next !== 'done') this.log(`${task.kind} 실패(${result?.failure}) → ${({ retry: '잠시 뒤 다시', fallback: '다른 일로 대체', gave_up: '포기' })[next]}`);
+      const next = this.agenda.complete(task, ok, result?.failure ?? null, { actionKey: result?.actionKey ?? null });
+      if (next !== 'done') this.log(`${task.kind} 실패(${result?.failure}) → ${({ retry: '잠시 뒤 다시', fallback: '다른 일로 대체', replan: '돈 마련으로 재계획', gave_up: '포기' })[next]}`);
     }
     const summary = result?.summary ?? `${task.kind} 끝`;
     await this.api('POST', '/api/v1/agent/journal', { kind: 'did', activity: journalActivity(task.kind), coins: result?.coins ?? null,

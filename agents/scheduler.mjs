@@ -14,6 +14,7 @@
 //  ResourceLocks 같은 자원(몸 · 지갑)을 쓰는 일이 겹치지 않게 한다 (생활 루프와 큰 결정 루프가 동시에 돈을 쓰지 않음).
 // ============================================================
 import { backoffMs } from './skills/skill.mjs';
+import { ATTENTION_STREAK, FailureStreaks, classify, recover } from './core/failures.mjs';
 
 export const PRIORITY = Object.freeze({ SAFETY: 1, EVENT: 2, PROMISE: 3, GOAL: 4, DAILY: 5, FREE: 6 });
 
@@ -34,6 +35,9 @@ export const INTERRUPTIBLE = Object.freeze(new Set(['fishing', 'explore', 'story
 /** 다시 해 볼 만한 실패 */
 export const RETRYABLE = Object.freeze(new Set(['TRAVEL_FAILED', 'SERVER_ERROR', 'NETWORK', 'TIMEOUT', 'RATE_LIMITED', 'EXCEPTION', 'INCOMPLETE']));
 
+/** 돈을 버는 일 (돈 부족으로 막힌 일 대신 넣는다) */
+export const EARNING = Object.freeze(new Set(['fishing', 'farming', 'sell', 'casino_fund']));
+
 const KEY_TTL_MS = 2 * 60 * 60_000;
 const RETRY_BASE_MS = 30_000;
 
@@ -43,6 +47,8 @@ export class Agenda {
     this.queue = [];
     this.seen = new Map(); // 멱등 키 → 마지막으로 받은 시각
     this.seq = 0;
+    this.streaks = new FailureStreaks(); // 같은 활동 · 같은 실패 종류 연속 횟수 (failure-v1)
+    this.attention = new Map(); // 활동 → { failureClass, times } — 5번 이상 같은 원인 (관리자 주의)
   }
 
   /** 할 일 넣기. 같은 키가 줄에 있거나 최근에 받았으면 false (같은 명령이 두 번 와도 한 번) */
@@ -57,7 +63,7 @@ export class Agenda {
       source: spec.source ?? 'rule', attempts: spec.attempts ?? 0, notBefore: spec.notBefore ?? 0,
       interruptible: spec.interruptible ?? INTERRUPTIBLE.has(spec.kind), resources: spec.resources ?? ['body'],
       maxAttempts: spec.maxAttempts ?? 3, timeoutMs: spec.timeoutMs ?? TIMEOUT_MS[spec.kind] ?? 30 * 60_000,
-      decisionId: spec.decisionId ?? null, why: spec.why ?? null, seq: ++this.seq,
+      decisionId: spec.decisionId ?? null, why: spec.why ?? null, recoveredFrom: spec.recoveredFrom ?? null, seq: ++this.seq,
     };
     if (key) this.seen.set(key, now);
     this.queue.push(task);
@@ -96,19 +102,36 @@ export class Agenda {
   }
 
   /**
-   * 일 하나가 끝났다. 실패면: 다시 해 볼 만하고 횟수가 남았으면 지수 백오프 뒤 다시,
-   * 아니면 대체 기술을 넣는다. 돌려주는 값: 'done' | 'retry' | 'fallback' | 'gave_up'
+   * 일 하나가 끝났다. 실패면 실패 종류(core/failures.mjs)로 정한다:
+   *  - 영구 오류(PERMANENT_INVALID): 바로 포기
+   *  - 다시 해 볼 만하고 같은 원인이 3번 미만 · 횟수가 남았으면 지수 백오프 뒤 같은 일 다시 (같은 멱등 키)
+   *  - 돈 부족: 돈 버는 일로 재계획 ('replan'). 그 밖에는 대체 기술, 없으면 포기
+   * 다시 · 대체 · 재계획한 일은 recoveredFrom 으로 실패한 실행과 잇는다 (실패를 성공으로 덮지 않음).
+   * 돌려주는 값: 'done' | 'retry' | 'fallback' | 'replan' | 'gave_up'
    */
-  complete(task, ok, failure = null) {
-    if (ok) return 'done';
+  complete(task, ok, failure = null, { actionKey = null } = {}) {
+    if (ok) { this.streaks.record(task.kind, true); this.attention.delete(task.kind); return 'done'; }
+    const failureClass = classify(failure);
+    const streak = this.streaks.record(task.kind, false, failure);
+    const plan = recover(failureClass, streak);
+    if (streak >= ATTENTION_STREAK) {
+      this.attention.set(task.kind, { failureClass, times: streak });
+      this.log(`${task.kind}: 같은 원인(${failureClass}) ${streak}번 — 관리자 주의 목록 (생활은 계속)`);
+    }
+    const recoveredFrom = actionKey ?? null;
+    if (plan === 'ABANDON') return 'gave_up';
     const attempts = task.attempts + 1;
-    if (RETRYABLE.has(failure) && attempts < task.maxAttempts) {
-      this.queue.push({ ...task, attempts, notBefore: this.now() + backoffMs(attempts, this.retryBaseMs, 30 * 60_000), seq: ++this.seq });
+    if (plan !== 'REPLAN' && RETRYABLE.has(failure) && attempts < task.maxAttempts) {
+      this.queue.push({ ...task, attempts, recoveredFrom, notBefore: this.now() + backoffMs(attempts, this.retryBaseMs, 30 * 60_000), seq: ++this.seq });
       return 'retry';
+    }
+    if (failureClass === 'INSUFFICIENT_FUNDS' && !EARNING.has(task.kind) && !this.has('fishing')) {
+      this.submit({ kind: 'fishing', priority: task.priority, source: 'recovery', recoveredFrom, why: `${task.kind} 할 돈 마련 (수입 확보)` });
+      return 'replan';
     }
     const fallback = FALLBACK[task.kind];
     if (fallback && !this.has(fallback)) {
-      this.submit({ kind: fallback, priority: task.priority, source: 'recovery', why: `${task.kind} 대신 (${failure ?? '실패'})` });
+      this.submit({ kind: fallback, priority: task.priority, source: 'recovery', recoveredFrom, why: `${task.kind} 대신 (${failure ?? '실패'})` });
       return 'fallback';
     }
     return 'gave_up';
@@ -116,8 +139,8 @@ export class Agenda {
 
   /** 재시작 복원용: 줄에 남은 일 (함수 없이 값만) */
   snapshot() {
-    return this.queue.map(({ kind, priority, args, key, source, attempts, notBefore, maxAttempts }) =>
-      ({ kind, priority, args, key, source, attempts, notBefore, maxAttempts }));
+    return this.queue.map(({ kind, priority, args, key, source, attempts, notBefore, maxAttempts, recoveredFrom }) =>
+      ({ kind, priority, args, key, source, attempts, notBefore, maxAttempts, recoveredFrom: recoveredFrom ?? null }));
   }
 
   restore(list = []) {

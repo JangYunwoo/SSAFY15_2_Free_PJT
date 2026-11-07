@@ -53,12 +53,16 @@ public class AgentWorldState {
     private final JdbcClient db;
     private final AgentAccounts accounts;
     private final JsonMapper json;
+    private final AgentAiGate gate;
+    private final AgentLeases leases;
     private Clock clock = Clock.systemUTC();
 
-    public AgentWorldState(JdbcClient db, AgentAccounts accounts, JsonMapper json) {
+    public AgentWorldState(JdbcClient db, AgentAccounts accounts, JsonMapper json, AgentAiGate gate, AgentLeases leases) {
         this.db = db;
         this.accounts = accounts;
         this.json = json;
+        this.gate = gate;
+        this.leases = leases;
     }
 
     void clock(Clock clock) {
@@ -72,7 +76,11 @@ public class AgentWorldState {
     public record EventBatch(List<Event> events) {
     }
 
-    public record RuntimeRequest(Long version, Map<String, Object> state) {
+    /** fencingToken: lease token (선택). 인계된 뒤의 오래된 실행기 저장은 409 STALE_LEASE */
+    public record RuntimeRequest(Long version, Map<String, Object> state, Long fencingToken) {
+        public RuntimeRequest(Long version, Map<String, Object> state) {
+            this(version, state, null);
+        }
     }
 
     // ---------- 이벤트 ----------
@@ -361,10 +369,13 @@ public class AgentWorldState {
                         json.writeValueAsString(Map.of("key", change.get("key"), "from", String.valueOf(change.get("from")),
                                 "to", String.valueOf(change.get("to"))))).update();
             }
-            db.sql("""
-                    INSERT INTO agent_runtime_state(player_id, ledger, updated_at) VALUES (?, CAST(? AS jsonb), ?)
-                    ON CONFLICT (player_id) DO UPDATE SET ledger=EXCLUDED.ledger
-                    """).params(playerId, json.writeValueAsString(summary), Timestamp.from(now)).update();
+            long beforeVersion = ((Number) runtime.getOrDefault("ledgerVersion", 0L)).longValue();
+            long ledgerVersion = refreshLedger(playerId, summary, now);
+            runtime.put("ledgerVersion", ledgerVersion);
+            if (ledgerVersion != beforeVersion) {
+                runtime.put("worldVersion", ((Number) runtime.getOrDefault("worldVersion", 0L)).longValue() + 1);
+                if (gate != null) gate.invalidate(playerId); // 돈 · 소유권이 바뀌었으니 옛 판단 캐시를 버린다
+            }
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("at", now);
@@ -372,6 +383,8 @@ public class AgentWorldState {
         out.put("runner", runtime.get("state"));        // 실행기가 마지막으로 확정한 상태 (본 것)
         out.put("runnerVersion", runtime.get("version"));
         out.put("runnerUpdatedAt", runtime.get("updatedAt"));
+        out.put("version", runtime.get("worldVersion"));         // 원장 · 실행기 상태가 바뀔 때마다 1씩 는다
+        out.put("ledgerVersion", runtime.get("ledgerVersion"));  // 원장 요약이 바뀔 때마다 1씩 는다
         out.put("recentEvents", recentEvents(playerId, 20));
         return out;
     }
@@ -379,13 +392,15 @@ public class AgentWorldState {
     // ---------- 실행기 상태 (재시작 복원) ----------
 
     public Map<String, Object> runtime(UUID playerId) {
-        return db.sql("SELECT version, state::text, ledger::text, updated_at FROM agent_runtime_state WHERE player_id=?").param(playerId)
-                .query((rs, i) -> {
+        return db.sql("SELECT version, state::text, ledger::text, updated_at, world_version, ledger_version FROM agent_runtime_state WHERE player_id=?")
+                .param(playerId).query((rs, i) -> {
                     Map<String, Object> m = new LinkedHashMap<>();
                     m.put("version", rs.getLong(1));
                     m.put("state", json.readValue(rs.getString(2), Map.class));
                     m.put("ledger", json.readValue(rs.getString(3), Map.class));
                     m.put("updatedAt", rs.getTimestamp(4).toInstant());
+                    m.put("worldVersion", rs.getLong(5));
+                    m.put("ledgerVersion", rs.getLong(6));
                     return m;
                 }).optional().orElseGet(() -> {
                     Map<String, Object> m = new LinkedHashMap<>();
@@ -393,8 +408,35 @@ public class AgentWorldState {
                     m.put("state", Map.of());
                     m.put("ledger", Map.of());
                     m.put("updatedAt", null);
+                    m.put("worldVersion", 0L);
+                    m.put("ledgerVersion", 0L);
                     return m;
                 });
+    }
+
+    /**
+     * 원장 요약을 저장하고, 바뀌었으면 ledger_version · world_version 을 1 올린다 (jsonb 비교라 숫자 형식 차이는 무시).
+     * @return 저장 뒤 ledger_version
+     */
+    long refreshLedger(UUID playerId, Map<String, Object> summary, Instant now) {
+        return db.sql("""
+                INSERT INTO agent_runtime_state(player_id, ledger, updated_at, ledger_version, world_version) VALUES (?, CAST(? AS jsonb), ?, 1, 1)
+                ON CONFLICT (player_id) DO UPDATE SET ledger=EXCLUDED.ledger,
+                  ledger_version = agent_runtime_state.ledger_version + CASE WHEN agent_runtime_state.ledger = EXCLUDED.ledger THEN 0 ELSE 1 END,
+                  world_version = agent_runtime_state.world_version + CASE WHEN agent_runtime_state.ledger = EXCLUDED.ledger THEN 0 ELSE 1 END
+                RETURNING ledger_version
+                """).params(playerId, json.writeValueAsString(summary), Timestamp.from(now)).query(Long.class).single();
+    }
+
+    /** 실행 직전 검사용: 원장을 지금 다시 읽는다. 바뀐 것은 세계 상태 읽기와 똑같이 사실 이벤트로 남기고 버전을 올린다 */
+    public Map<String, Object> freshLedger(UUID playerId) {
+        requireAgent(playerId);
+        Map<String, Object> ws = assemble(playerId, true);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ledger", ws.get("facts"));
+        out.put("ledgerVersion", ws.get("ledgerVersion"));
+        out.put("version", ws.get("version"));
+        return out;
     }
 
     public Map<String, Object> myRuntime(UUID playerId) {
@@ -411,12 +453,14 @@ public class AgentWorldState {
         if (req == null || req.version() == null || req.version() < 1 || req.state() == null)
             throw new ApiProblem(400, "INVALID_RUNTIME", "version(1 이상)과 state 가 필요합니다.");
         if (containsForbidden(req.state())) throw new ApiProblem(400, "REASONING_NOT_STORED", "AI 추론 원문은 저장하지 않습니다.");
+        if (leases != null) leases.check(playerId, req.fencingToken());
         String raw = json.writeValueAsString(req.state());
         if (raw.length() > MAX_STATE) throw new ApiProblem(400, "INVALID_RUNTIME", "상태가 너무 큽니다.");
         Timestamp now = Timestamp.from(clock.instant());
         int n = db.sql("""
-                INSERT INTO agent_runtime_state(player_id,version,state,updated_at) VALUES (?,?,CAST(? AS jsonb),?)
-                ON CONFLICT (player_id) DO UPDATE SET version=EXCLUDED.version, state=EXCLUDED.state, updated_at=EXCLUDED.updated_at
+                INSERT INTO agent_runtime_state(player_id,version,state,updated_at,world_version) VALUES (?,?,CAST(? AS jsonb),?,1)
+                ON CONFLICT (player_id) DO UPDATE SET version=EXCLUDED.version, state=EXCLUDED.state, updated_at=EXCLUDED.updated_at,
+                  world_version=agent_runtime_state.world_version + 1
                 WHERE agent_runtime_state.version < EXCLUDED.version
                 """).params(playerId, req.version(), raw, now).update();
         long current = db.sql("SELECT version FROM agent_runtime_state WHERE player_id=?").param(playerId).query(Long.class).single();
