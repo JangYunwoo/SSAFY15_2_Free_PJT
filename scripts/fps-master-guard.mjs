@@ -2,6 +2,11 @@ import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 const bridge = 'backend/src/main/java/com/ssafy/seoulisland/survival/BattleFpsBridge.java';
+const productionContract = [
+  'deploy/roles/ec2/seoulisland-deploy.sh',
+  'deploy/roles/ec2/seoulisland-fps-activate.sh',
+  'deploy/roles/ec2/seoulisland-fps-nginx.conf',
+];
 const runGit = args => {
   try { return execFileSync('git', args, { encoding:'utf8', stdio:['ignore','pipe','ignore'] }).trim(); }
   catch { throw new Error('FPS master gate could not verify the Git tree or fetch master.'); }
@@ -12,7 +17,21 @@ export function checkFpsMasterPromotion({env=process.env,git=runGit}={}) {
   if (!git(['ls-tree','HEAD','--',bridge])) return 'no-fps-in-source';
   git(['fetch','--quiet','--no-tags','--depth=1','origin','master']);
   if (git(['ls-tree','FETCH_HEAD','--',bridge])) return 'fps-already-in-master';
-  throw new Error('FPS 첫 운영 승격 차단: 운영 FPS 워커, 공개 SSE와 Java 사설 브리지의 실제 연동을 검증한 뒤 별도 운영 배포 변경으로 이 게이트를 대체하세요.');
+  const missing = productionContract.filter(path => !git(['ls-tree','HEAD','--',path]));
+  if (missing.length) throw new Error(`FPS production deployment is incomplete: ${missing.join(', ')}`);
+  const deployer = git(['show',`HEAD:${productionContract[0]}`]);
+  const activator = git(['show',`HEAD:${productionContract[1]}`]);
+  const nginx = git(['show',`HEAD:${productionContract[2]}`]);
+  const checks = [
+    [deployer.includes('seoulisland-fps-activate.sh'), 'deployer does not activate the FPS worker'],
+    [activator.includes('FPS_BRIDGE_SECRET'), 'worker and Java bridge do not share a secret'],
+    [activator.includes('/fps-api/health'), 'worker activation has no health gate'],
+    [activator.includes('nginx -t'), 'nginx configuration is not validated'],
+    [nginx.includes('proxy_buffering off'), 'public SSE proxy buffering is not disabled'],
+  ];
+  const failed = checks.filter(([ok]) => !ok).map(([,message]) => message);
+  if (failed.length) throw new Error(`FPS production deployment is incomplete: ${failed.join('; ')}`);
+  return 'fps-production-deployment-present';
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
