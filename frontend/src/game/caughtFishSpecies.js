@@ -115,4 +115,122 @@ export const FISH_SPECIES = {
   PALE_CHUB: { pattern: 'bars', bars: 9, faint: true, pc: '#7f9cc8', h: 0.22 }, // 피라미
   CHINESE_MINNOW: { pattern: 'speckle', h: 0.2 }, // 버들치
   POND_LOACH: { pattern: 'speckle' }, // 미꾸라지
+  // ---- 수산생물 200종 새 117종 (aquatic_catalog_200) ----
+  STRIPED_JEWFISH: { pattern: 'bars', bars: 5, faint: true, h: 0.38, mouth: 0.9 }, // 돗돔
+  BLACK_MARLIN: { pattern: 'none', tail: 'crescent', tl: 0.25, h: 0.25, nose: 0.95 }, // 흑새치
+  SAILFISH: { pattern: 'bars', bars: 12, faint: true, pc: '#8cc4ee', tail: 'crescent', tl: 0.24, h: 0.2, nose: 0.95, dorsal: [[0.18, 0.74, 0.28, 'band']] }, // 돛새치
+  BIGEYE_TUNA: { h: 0.36, eyeScale: 1.4, extra: ['bellyDots'], tl: 0.27 }, // 눈다랑어
+  SHORTFIN_MAKO: { pattern: 'whiteBelly', h: 0.27 }, // 청상아리
+  YELLOWFIN_TUNA: { pattern: 'goldLine', pc: '#f2c94c', h: 0.3, dorsal: [[0.52, 0.64, 0.12, 'sickle'], [0.3, 0.37, 0.2, 'sickle']], anal: [[0.3, 0.37, 0.18, 'sickle']] }, // 황다랑어
+  ROUGHSCALE_SOLE: { eyeSide: -1, pattern: 'blotch', h: 0.5 }, // 줄가자미
+  SPOTTED_KNIFEJAW: { pattern: 'spots', mouth: 0.25, h: 0.48 }, // 강담돔
+  SPOTTED_HALIBUT: { eyeSide: -1, pattern: 'spots', h: 0.5 }, // 범가자미
+  BULLHEAD_WRASSE: { pattern: 'none', h: 0.4, nose: 0.15, mouth: 0.5, tail: 'square' }, // 혹돔
+  RED_STINGRAY: { eyeSide: 1, pattern: 'none', h: 0.66, tail: 'point', tl: 0.3 }, // 노랑가오리
+  YELLOW_GROUPER: { pattern: 'bars', bars: 5, h: 0.4 }, // 구문쟁이
+  SMALLSCALE_BLACKFISH: { pattern: 'none', h: 0.42, nose: 0.3, mouth: 0.2, tail: 'fork', tl: 0.24 }, // 긴꼬리벵에돔
+  BLACKTIP_GROUPER: { pattern: 'bars', bars: 6, faint: true, pc: '#9a2f22', h: 0.38 }, // 홍바리
+  YELLOWFIN_PUFFER: { pattern: 'lines', extra: ['whiteBelly'] }, // 까치복
+  STONE_FLOUNDER: { eyeSide: -1, pattern: 'mottle', faint: true, h: 0.5 }, // 돌가자미
+  DAGGERTOOTH_PIKE_CONGER: { pattern: 'none', mouth: 0.9 }, // 갯장어
+  SPOTTED_SEA_BASS: { pattern: 'spots', h: 0.26, nose: 0.6, mouth: 0.8, dorsal: [[0.48, 0.66, 0.09, 'spiny'], [0.2, 0.44, 0.07, 'soft']], tail: 'fork' }, // 점농어
+  LARGE_YELLOW_CROAKER: { pattern: 'goldBelly', pc: '#f2c14e', h: 0.27, nose: 0.4, dorsal: [[0.52, 0.66, 0.07, 'spiny'], [0.16, 0.5, 0.05, 'soft']], tail: 'square' }, // 부세
+  RED_CUSK_EEL: { pattern: 'none', h: 0.18, barbel: true, tail: 'round' }, // 붉은메기
+  STRIPED_JACK: { pattern: 'goldLine', pc: '#e9cf63', extra: ['scutes'], h: 0.34 }, // 줄전갱이
+  YELLOWBACK_SEABREAM: { pattern: 'redspots', pc: '#f2c94c', h: 0.5 }, // 황돔
+  DEVIL_STINGER: { pattern: 'mottle', mouth: 0.9, scales: false, eyeScale: 1.2, wing: '#d98a5a', pec: 0.22 }, // 쑤기미
+  MAHI_MAHI: { pattern: 'spots', faint: true, h: 0.3, nose: 0.05, dorsal: [[0.12, 0.92, 0.07, 'band']], anal: [[0.12, 0.45, 0.05, 'band']], tail: 'fork', tl: 0.24 }, // 만새기
+  CRIMSON_SEABREAM: { pattern: 'speckle', h: 0.5 }, // 붉돔
+  THREELINE_GRUNT: { pattern: 'lines', h: 0.3, tail: 'fork' }, // 벤자리
+  KAWAKAWA: { pattern: 'wavy', extra: ['bellyDots'], h: 0.32 }, // 점다랑어
+  SPOTTED_GRUNT: { pattern: 'bars', bars: 3, h: 0.5 }, // 동갈돗돔
+  BARRED_GRUNT: { pattern: 'bars', bars: 4, slant: 0.8, h: 0.52 }, // 군평선이
+  STARSPOTTED_SMOOTHHOUND: { pattern: 'bellyDots', h: 0.22 }, // 별상어
+  RED_LIONFISH: { pattern: 'bars', bars: 9, pc: '#fff1e0', wing: '#f0b49a', pec: 0.3, h: 0.32 }, // 쏠배감펭
+  BLACK_ROCKFISH_KOREAN: { pattern: 'blotch', mouth: 0.8, eyeScale: 1.2 }, // 개볼락
+  MORAY_EEL: { pattern: 'mottle', mouth: 0.9 }, // 곰치
+  WHITE_CROAKER_YELLOW: { pattern: 'lines', faint: true, h: 0.27, tail: 'square' }, // 수조기
+  PANTHER_PUFFER: { pattern: 'blotch', extra: ['whiteBelly'] }, // 졸복
+  THREAD_SAIL_FILEFISH: { pattern: 'none', h: 0.42, w: 0.35, mouth: 0.15, scales: false }, // 말쥐치
+  MARBLED_SOLE: { eyeSide: -1, pattern: 'freckle', h: 0.5 }, // 문치가자미
+  BARTAIL_FLATHEAD: { pattern: 'freckle', h: 0.18, w: 1.4, nose: 0.2 }, // 양태
+  GOLDEN_THREADFIN_BREAM: { pattern: 'goldLine', pc: '#f2d36b', h: 0.38, tail: 'fork', tl: 0.26 }, // 실꼬리돔
+  RED_GOATFISH: { pattern: 'goldLine', pc: '#f2c94c', barbel: true, h: 0.26 }, // 노랑촉수
+  REDLIP_MULLET: { pattern: 'lines', h: 0.24, w: 0.9, nose: 0.3, bigScales: true, dorsal: [[0.5, 0.58, 0.07, 'spiny'], [0.24, 0.32, 0.06, 'soft']], anal: [[0.2, 0.3, 0.05, 'soft']], tail: 'fork' }, // 가숭어
+  RAVEN_SCULPIN: { pattern: 'mottle', mouth: 1, scales: false, h: 0.36 }, // 삼세기
+  INSHORE_HAGFISH: { pattern: 'none', eyeScale: 0.7, barbel: true }, // 먹장어
+  MOTTLED_SPINEFOOT: { pattern: 'speckle', h: 0.42 }, // 독가시치
+  WHITE_CROAKER: { pattern: 'shoulderSpot', h: 0.27, tail: 'square' }, // 보구치
+  SMOOTH_LUMPSUCKER: { pattern: 'none', scales: false }, // 도치
+  ROCK_SOLE_TONGUE: { eyeSide: 1, pattern: 'freckle', h: 0.32, tail: 'point', tl: 0.1 }, // 참서대
+  CLOUDY_CATSHARK: { pattern: 'bars', bars: 7, faint: true, h: 0.2 }, // 두툽상어
+  BEARDED_CLOWNFISH: { pattern: 'bars', bars: 2, pc: '#ffffff', h: 0.46, tail: 'round' }, // 흰동가리
+  STRIPEY: { pattern: 'bars', bars: 5, slant: 1, pc: '#2a2a2a', h: 0.56 }, // 범돔
+  SURFPERCH: { pattern: 'none', h: 0.5 }, // 망상어
+  SPOTTY_BELLY_GREENLING: { pattern: 'blotch', h: 0.26, dorsal: [[0.16, 0.72, 0.06, 'soft']], tail: 'round' }, // 노래미
+  BLACKFIN_FLOUNDER: { eyeSide: -1, pattern: 'none', h: 0.44 }, // 기름가자미
+  SPINYHEAD_CROAKER: { pattern: 'goldBelly', pc: '#f2c14e', h: 0.28 }, // 강달이
+  MULTICOLORFIN_WRASSE: { pattern: 'stripe', pc: '#e88a6a', h: 0.22 }, // 용치놀래기
+  STRIPED_EEL_CATFISH: { pattern: 'stripe', pc: '#f2d36b', whiskers: 4, h: 0.2, tail: 'point', anal: [[0.02, 0.4, 0.05, 'band']], dorsal: [[0.56, 0.64, 0.06, 'spiny'], [0.02, 0.4, 0.04, 'band']] }, // 쏠종개
+  JAVELIN_GOBY: { pattern: 'freckle', h: 0.22 }, // 풀망둑
+  MUDSKIPPER: { pattern: 'speckle', eyeScale: 1.3, h: 0.24 }, // 짱뚱어
+  SCALED_SARDINE: { pattern: 'none', h: 0.26, w: 0.45 }, // 밴댕이
+  REDFIN_VELVETFISH: { pattern: 'mottle', h: 0.3, dorsal: [[0.2, 0.92, 0.12, 'spiny']] }, // 미역치
+  OBSCURE_PUFFER: { pattern: 'goldBelly', pc: '#f2c94c', extra: ['spots'] }, // 황복
+  KOREAN_BULLHEAD: { pattern: 'mottle', whiskers: 4, dorsal: [[0.56, 0.64, 0.07, 'spiny'], ADIPOSE], h: 0.2 }, // 눈동자개
+  GRENADIER_ANCHOVY: { pattern: 'metal', h: 0.16, w: 0.4 }, // 웅어
+  BIGHEAD_CARP: { pattern: 'blotch', faint: true, whiskers: 0, h: 0.34, mouthC: 0.1, mouth: 0.7 }, // 대두어
+  GRASS_CARP: { whiskers: 0, h: 0.3, nose: 0.4 }, // 초어
+  SILVER_CARP: { whiskers: 0, h: 0.32, mouthC: 0.1, bigScales: false }, // 백련어
+  KOREAN_SLENDER_CATFISH: { whiskers: 2, h: 0.2, dorsal: [[0.58, 0.62, 0.03, 'soft']] }, // 미유기
+  LONGNOSE_BARBEL: { pattern: 'dotLine', pc: '#3a3a2a', whiskers: 1, h: 0.24, nose: 0.6, bigScales: false }, // 참마자
+  USSURI_BULLHEAD: { whiskers: 4, h: 0.18, dorsal: [[0.56, 0.64, 0.06, 'spiny'], ADIPOSE] }, // 대농갱이
+  KOREAN_DARK_SLEEPER: { pattern: 'mottle', h: 0.26 }, // 동사리
+  KOREAN_GUDGEON: { pattern: 'dotLine', pc: '#3a3a2a', barbel: true, h: 0.2, nose: 0.5 }, // 모래무지
+  KOREAN_TORRENT_CATFISH: { whiskers: 4, h: 0.2, tail: 'round', anal: [[0.06, 0.3, 0.04, 'band']] }, // 퉁가리
+  DARK_CHUB: { pattern: 'stripe', pc: '#2a3a2a', h: 0.24 }, // 참갈겨니
+  DEEPBODY_CRUCIAN: { h: 0.44, whiskers: 0 }, // 떡붕어
+  STRIPED_SHINER: { pattern: 'stripe', pc: '#2a2a20', h: 0.24 }, // 돌고기
+  ZACCO_CHUB: { pattern: 'stripe', pc: '#3a4a5a', eyeScale: 1.3, h: 0.24 }, // 갈겨니
+  SLENDER_BITTERLING: { pattern: 'stripe', pc: '#5a8ac8', h: 0.4, whiskers: 1 }, // 납자루
+  SHARPBELLY: { pattern: 'none', h: 0.24, w: 0.45, mouthC: 0.15 }, // 치리
+  KOREAN_SHARPBELLY: { pattern: 'none', h: 0.22, w: 0.45 }, // 살치
+  KOREAN_SPINED_LOACH: { pattern: 'bars', bars: 12, pc: '#5a4a2a', h: 0.15 }, // 참종개
+  KOREAN_ROSY_BITTERLING: { pattern: 'pinkBand', pc: '#e48a92', h: 0.42 }, // 각시붕어
+  KOREAN_SPINED_LOACH_SMALL: { pattern: 'dotLine', pc: '#5a4a2a', h: 0.15 }, // 기름종개
+  DARK_SLEEPER_GOBY: { pattern: 'freckle' }, // 민물검정망둑
+  COMMON_FRESHWATER_GOBY: { pattern: 'speckle' }, // 밀어
+  JAPANESE_SPINY_LOBSTER: { lobster: true, spines: true, antenna: 1.1, thick: 0.022, curl: 0.05, h: 0.2, w: 1.1, bands: 6, pc: '#e8c890', legLen: 0.22 }, // 닭새우
+  SNOW_CRAB: { legLen: 1.25, claw: 0.32, cw: 1, spiky: false }, // 대게
+  BOTAN_SHRIMP: { curl: 0.28, antenna: 1.4, spots: true, pc: '#fff1e8', h: 0.2 }, // 도화새우
+  HAIRY_CRAB: { legLen: 0.6, claw: 0.38, cw: 0.9, hairy: true }, // 털게
+  KURUMA_PRAWN: { curl: 0.22, antenna: 1.6, bands: 8, pc: '#4a3a3a', h: 0.19 }, // 보리새우
+  RED_SNOW_CRAB: { legLen: 1.15, claw: 0.3, cw: 0.95 }, // 홍게
+  SWIMMING_CRAB: { legLen: 0.75, claw: 0.42, cw: 1.45, paddle: true, spiky: true, spots: true }, // 꽃게
+  FLESHY_PRAWN: { curl: 0.2, antenna: 1.8, h: 0.18 }, // 대하
+  MANTIS_SHRIMP: { mantis: true, curl: 0, antenna: 0.4, h: 0.14, w: 1.5, bands: 7, pc: '#6a5a3a' }, // 갯가재
+  NORTHERN_PINK_SHRIMP: { curl: 0.3, antenna: 1.5, h: 0.19 }, // 북쪽분홍새우
+  STONE_CRAB: { legLen: 0.7, claw: 0.42, cw: 1.2, paddle: true, spiky: true }, // 민꽃게
+  SOUTHERN_ROUGH_SHRIMP: { curl: 0.28, antenna: 1.2, spots: true, pc: '#d0503a', h: 0.2 }, // 꽃새우
+  MUD_SHRIMP: { curl: 0.05, antenna: 0.5, h: 0.2, w: 1.15, claws: 0.12 }, // 쏙
+  SENTINEL_CRAB: { legLen: 0.55, claw: 0.28, cw: 1.5, eyeStalk: 0.12 }, // 칠게
+  ASIAN_SHORE_CRAB: { legLen: 0.6, claw: 0.36, cw: 1, hairy: true }, // 풀게
+  AKIAMI_PASTE_SHRIMP: { curl: 0.25, antenna: 1.6, h: 0.16 }, // 젓새우
+  ORIENTAL_RIVER_PRAWN: { curl: 0.18, antenna: 1.2, claws: 0.42, slim: true, h: 0.18 }, // 징거미새우
+  KOREAN_CRAYFISH: { lobster: true, claws: 0.36, antenna: 0.7, curl: 0.04, h: 0.2, w: 1.1 }, // 가재
+  MITTEN_CRAB: { legLen: 0.85, claw: 0.36, cw: 1, hairy: true }, // 참게
+  RIVER_SHRIMP: { curl: 0.22, antenna: 1.3, bands: 6, pc: '#8a6a4a', h: 0.17 }, // 줄새우
+  FRESHWATER_SHRIMP: { curl: 0.25, antenna: 0.9, h: 0.2 }, // 새뱅이
+  GIANT_PACIFIC_OCTOPUS: { armLen: 1.35, mantle: 0.36, pattern: 'mottle' }, // 대문어
+  COMMON_OCTOPUS: { armLen: 1.15, mantle: 0.34, pattern: 'mottle' }, // 참문어
+  BIGFIN_REEF_SQUID: { fin: 'skirt', h: 0.24, armLen: 0.3, tentacle: 0.5, pattern: 'speckle' }, // 흰오징어
+  SWORDTIP_SQUID: { fin: 'tip', finLen: 0.45, h: 0.16, armLen: 0.18, tentacle: 0.45 }, // 한치
+  LONGARM_OCTOPUS: { armLen: 1.7, mantle: 0.24, thin: true }, // 낙지
+  GOLDEN_CUTTLEFISH: { fin: 'skirt', h: 0.36, w: 1.25, armLen: 0.22, tentacle: 0.3, pattern: 'stripes' }, // 갑오징어
+  JAPANESE_FLYING_SQUID: { fin: 'tip', finLen: 0.3, h: 0.17, armLen: 0.28, tentacle: 0.5 }, // 살오징어
+  WEBFOOT_OCTOPUS: { armLen: 1, mantle: 0.4, ocelli: true }, // 주꾸미
+  SPEAR_SQUID: { fin: 'tip', finLen: 0.42, h: 0.13, armLen: 0.18, tentacle: 0.35 }, // 화살꼴뚜기
+  FIREFLY_SQUID: { fin: 'tip', finLen: 0.3, h: 0.2, armLen: 0.3, tentacle: 0.3, glow: true }, // 반딧불오징어
+  BEKA_SQUID: { fin: 'tip', finLen: 0.4, h: 0.2, armLen: 0.26, tentacle: 0.3 }, // 꼴뚜기
+  BOBTAIL_SQUID: { fin: 'round', h: 0.42, w: 1.1, armLen: 0.3, tentacle: 0.2 }, // 귀오징어
 };

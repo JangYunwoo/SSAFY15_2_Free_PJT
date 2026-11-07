@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fishArt } from '../fishdex/fishArt.js';
 import { basic, toonMat } from './toon.js';
 import { FISH_SPECIES } from './caughtFishSpecies.js';
+import { CREATURE_SHAPES, CREATURE_SPEC, buildCreatureParts } from './caughtCreatureMesh.js';
 
 // ============================================================
 //  낚아 올린 물고기 (필드 낚시): 줄 끝에 입이 걸려 매달린 모습. 머리 = +X 로 만들고 매달 때 세운다.
@@ -40,8 +41,9 @@ const SPEC = {
   shark: { h: 0.28, w: 0.85, peak: 0.55, nose: 0.85, ped: 0.09, belly: 0.04, tail: 'shark', tl: 0.28, dorsal: [[0.5, 0.64, 0.17, 'sickle'], [0.18, 0.24, 0.06, 'sickle']], anal: [[0.2, 0.26, 0.05, 'sickle']], pelvic: true, pec: 0.2, pattern: 'spots', gills: 5 },
   goby: { h: 0.26, w: 0.9, peak: 0.72, nose: 0.1, ped: 0.14, belly: 0.14, tail: 'round', tl: 0.14, dorsal: [[0.5, 0.64, 0.08, 'soft'], [0.28, 0.46, 0.07, 'soft']], anal: [[0.25, 0.42, 0.05, 'soft']], pelvic: true, pec: 0.13, scales: true, pattern: 'freckle', eye: 'top', mouth: 0.7 },
 };
-export const CAUGHT_FISH_BODIES = Object.keys(SPEC);
-export const bodyOf = (shape) => SPEC[shape] || SPEC.stream;
+// 물고기 체형 + 물고기가 아닌 수산생물 (새우 · 게 · 오징어 · 문어, caughtCreatureMesh.js)
+export const CAUGHT_FISH_BODIES = [...Object.keys(SPEC), ...CREATURE_SHAPES];
+export const bodyOf = (shape) => SPEC[shape] || CREATURE_SPEC[shape] || SPEC.stream;
 const RARE = new Set(['S', 'S+']);
 const GILL_U = 0.74; // 아가미 뚜껑 자리 (이 앞이 머리)
 const V = THREE.Vector3;
@@ -366,9 +368,10 @@ const merged = (parts) => mergeGeometries(parts.map((g) => {
  *  lite: 여러 마리를 한꺼번에 놓는 곳(수산시장 진열)용 — 몸통 해상도와 비늘 수를 줄임
  *   lite = 'pile': 수십 마리를 쌓아 두는 얼음 진열대용 — 비늘 없이 더 성기게 (한 마리 약 1천 삼각형) */
 export function buildCaughtFish(fish, { lite = false } = {}) {
-  const shape = SPEC[fish?.shape] ? fish.shape : 'stream';
+  const creature = !!CREATURE_SPEC[fish?.shape];
+  const shape = SPEC[fish?.shape] || creature ? fish.shape : 'stream';
   // 체형 위에 어종별 생김새를 덮어씀 (서버 어획은 speciesCode, 도감은 code)
-  const s = { ...SPEC[shape], ...(FISH_SPECIES[fish?.speciesCode ?? fish?.code] || {}) };
+  const s = { ...(creature ? CREATURE_SPEC[shape] : SPEC[shape]), ...(FISH_SPECIES[fish?.speciesCode ?? fish?.code] || {}) };
   s.patterns = [s.pattern, ...(s.extra || [])].filter((k) => k && k !== 'none');
   const art = fishArt(fish);
   const colors = {
@@ -381,6 +384,7 @@ export function buildCaughtFish(fish, { lite = false } = {}) {
   const group = new THREE.Group();
   const bodyMat = toonMat({ vertexColors: true });
   const finMat = toonMat({ vertexColors: true });
+  if (creature) return finishCreature(fish, shape, s, colors, pivot, group, { bodyMat, finMat, lite });
 
   const body = new THREE.Mesh(bodyGeometry(s, colors, lite), bodyMat);
   body.name = 'body';
@@ -468,12 +472,32 @@ export function buildCaughtFish(fish, { lite = false } = {}) {
   return pivot;
 }
 
-/** 매달린 채 천천히 돌며 꼬리 · 가슴지느러미를 살랑살랑, 귀한 물고기는 반짝 */
+// 갑각류 · 두족류: 몸 · 다리 · 팔은 caughtCreatureMesh.js, 매달기 · 크기 · 반짝이는 물고기와 같게
+function finishCreature(fish, shape, s, colors, pivot, group, { bodyMat, finMat, lite }) {
+  const beadMat = toonMat({ color: '#1f2226' });
+  const glintMat = basic({ color: '#ffffff' });
+  const beadGeo = lite === 'pile' ? new THREE.SphereGeometry(1, 8, 6) : new THREE.SphereGeometry(1, 12, 9), glintGeo = new THREE.SphereGeometry(1, 6, 4);
+  const { tail, wiggle } = buildCreatureParts(shape, s, colors, group, { bodyMat, finMat, beadMat, glintMat, beadGeo, glintGeo });
+  const sparkle = RARE.has(fish?.grade) ? sparkles({ h: 0.34, w: 1.2 }) : null;
+  if (sparkle) group.add(sparkle);
+  const length = caughtFishLength(fish?.lengthCm);
+  group.scale.setScalar(length);
+  group.rotation.z = Math.PI / 2;
+  group.position.y = -0.5 * length;
+  pivot.add(group);
+  pivot.userData = { length, shape, creature: true, inner: group, tail, pectorals: [], wiggle, sparkle };
+  return pivot;
+}
+
+/** 매달린 채 천천히 돌며 꼬리 · 가슴지느러미를 살랑살랑, 귀한 물고기는 반짝 (갑각류 · 두족류는 다리 · 팔이 꼼지락) */
 export function animateCaughtFish(pivot, t) {
-  const { inner, tail, pectorals, sparkle } = pivot.userData || {};
+  const { inner, tail, pectorals, sparkle, wiggle } = pivot.userData || {};
   pivot.rotation.y = Math.sin(t * 1.1) * 0.6;
   pivot.rotation.z = Math.sin(t * 2.3) * 0.06;
-  if (tail) tail.rotation.y = Math.sin(t * 5) * 0.3; // 살랑살랑 (파닥거림은 징그러워 보여 줄임)
+  const sway = tail?.userData?.sway;
+  if (sway) tail.rotation[sway.axis] = Math.sin(t * sway.speed) * sway.amp;
+  else if (tail) tail.rotation.y = Math.sin(t * 5) * 0.3; // 살랑살랑 (파닥거림은 징그러워 보여 줄임)
+  for (const w of wiggle || []) w.obj.rotation[w.axis] = Math.sin(t * w.speed + w.phase) * w.amp;
   if (inner) inner.rotation.x = Math.sin(t * 5 + 0.8) * 0.04; // 몸통도 꼬리를 따라 살짝
   for (const fin of pectorals || []) fin.rotation.y = fin.userData.side * (0.5 + Math.sin(t * 11) * 0.25);
   if (sparkle) {
