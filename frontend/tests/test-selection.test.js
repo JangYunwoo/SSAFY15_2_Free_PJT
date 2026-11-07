@@ -65,7 +65,10 @@ test('dependency scanning includes source files referenced through relative URLs
 test('CI config alone selects no frontend test; the selector itself selects the full suite', () => {
   assert.deepEqual(relatedTests(['.gitlab-ci.yml'], 'all'), []);
   // Only tests that read the pipeline file itself follow it.
-  assert.deepEqual(relatedTests(['.gitlab/ci/pipeline.yml'], 'all').map((path) => basename(path)), ['casinoCutover.test.js']);
+  assert.deepEqual(
+    relatedTests(['.gitlab/ci/pipeline.yml'], 'all').map((path) => basename(path)),
+    ['casinoCutover.test.js', 'casinoCutoverRetry.test.js'],
+  );
   assert.equal(relatedTests(['frontend/scripts/run-tests.mjs', '.gitlab-ci.yml'], 'all').length, testFiles('all').length);
 });
 
