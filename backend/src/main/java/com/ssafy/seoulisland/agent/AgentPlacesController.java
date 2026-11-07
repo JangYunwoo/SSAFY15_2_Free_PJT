@@ -11,7 +11,7 @@ import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 
 /**
- * 장소 레지스트리 · 인구밀도 (docs/agents/place-registry.md).
+ * 장소 레지스트리 · 인구밀도 (docs/designs/agent-visible-life.md).
  *
  * <pre>
  * GET /api/v1/agent/places                 에이전트: 장소별 사람 · 에이전트 수 · 수용 · 권장 에이전트 수 · 빈 자리 (5초 캐시)

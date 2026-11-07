@@ -1,5 +1,5 @@
 // ============================================================
-//  🗺️ 장소 레지스트리 · 인구밀도 · 자리 예약 (터미널 3, docs/agents/place-registry.md)
+//  🗺️ 장소 레지스트리 · 인구밀도 · 자리 예약 (터미널 3, docs/designs/agent-visible-life.md)
 //
 //  서버 GET /api/v1/agent/places 가 장소마다 지금 섬 서버에 있는 사람 · 에이전트 수, 수용 인원, 사람 몫,
 //  권장 에이전트 수(desiredAgents)와 상태(UNDER · OK · OVER · FULL)를 준다. 실행기 하나에 에이전트가 여럿이라

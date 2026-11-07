@@ -22,7 +22,7 @@ import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 
 /**
- * 장소 레지스트리 · 인구밀도 분산 (터미널 3, docs/agents/place-registry.md).
+ * 장소 레지스트리 · 인구밀도 분산 (터미널 3, docs/designs/agent-visible-life.md).
  *
  * <p>실제 장소 ID(섬 서버가 받는 {@code pl} 값)마다 종류 · 수용 인원 · 권장 인원 · 사람 몫을 둔다.
  * 지금 그 장소에 있는 사람 · 에이전트 수는 섬 서버의 연결된 회원에서 센다 (실행기 보고가 아니라 실제 서버 위치).
