@@ -13,10 +13,12 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 
 /**
@@ -40,11 +42,37 @@ public class AgentSocialPlans {
 
     private final JdbcClient db;
     private final AgentAccounts accounts;
+    private final ObjectProvider<Island> island;
     private Clock clock = Clock.systemUTC();
 
-    public AgentSocialPlans(JdbcClient db, AgentAccounts accounts) {
+    public AgentSocialPlans(JdbcClient db, AgentAccounts accounts, ObjectProvider<Island> island) {
         this.db = db;
         this.accounts = accounts;
+        this.island = island;
+    }
+
+    /**
+     * 사람 먼저 (터미널 3): 지금 섬에 연결된 사람(에이전트 아님)의 장소별 위치. 실행기가 보낸 avoid 와 별개로 서버가 직접 본다.
+     * 섬이 없으면(테스트 · 섬 꺼짐) 비어 있다.
+     */
+    /** 자리 목록의 장소(water · market · 명소 id …) → 섬 서버 장소. 실내(shop: · mini: · space:)만 그대로, 나머지는 바깥(world) */
+    static String islandPlace(String spotPlace) {
+        if (spotPlace == null) return "world";
+        return spotPlace.startsWith("shop:") || spotPlace.startsWith("mini:") || spotPlace.startsWith("space:") ? spotPlace : "world";
+    }
+
+    Map<String, List<Point>> humansByPlace() {
+        Island live = island == null ? null : island.getIfAvailable();
+        if (live == null) return Map.of();
+        List<Island.PlaceSample> samples = live.placeSamples();
+        if (samples.isEmpty()) return Map.of();
+        Set<UUID> agents = accounts.agentIdsAmong(samples.stream().map(Island.PlaceSample::playerId).toList());
+        Map<String, List<Point>> out = new java.util.HashMap<>();
+        for (Island.PlaceSample x : samples) {
+            if (agents.contains(x.playerId())) continue;
+            out.computeIfAbsent(x.place() == null ? "world" : x.place(), k -> new ArrayList<>()).add(new Point(x.x(), x.z()));
+        }
+        return out;
     }
 
     void clock(Clock clock) {
@@ -252,7 +280,9 @@ public class AgentSocialPlans {
                 (Double) (rs.getObject(6) == null ? null : rs.getDouble(6)), rs.getDouble(7))).list();
         List<Point> avoid = req.avoid() == null ? List.of() : req.avoid();
         Set<String> exclude = req.exclude() == null ? Set.of() : Set.copyOf(req.exclude());
-        List<Spot> ok = new ArrayList<>(spots.stream().filter(s -> !exclude.contains(s.id())).filter(s -> clear(s, avoid)).toList());
+        Map<String, List<Point>> humans = humansByPlace();
+        List<Spot> ok = new ArrayList<>(spots.stream().filter(s -> !exclude.contains(s.id())).filter(s -> clear(s, avoid))
+                .filter(s -> clear(s, humans.getOrDefault(islandPlace(s.place()), List.of()))).toList());
         double nx = req.near() == null || req.near().x() == null ? 0 : req.near().x(), nz = req.near() == null || req.near().z() == null ? 0 : req.near().z();
         ok.sort((a, b) -> Double.compare(Math.hypot(a.x() - nx, a.z() - nz), Math.hypot(b.x() - nx, b.z() - nz)));
         for (Spot s : ok) {
@@ -294,10 +324,27 @@ public class AgentSocialPlans {
 
     public Map<String, Object> renew(UUID me, String spotId, Integer leaseSeconds) {
         requireAgent(me);
+        // 사람이 내 자리에 들어왔으면 연장하지 않고 비켜 준다: 실행기는 yield 를 보고 다른 빈 자리로 옮긴다
+        Spot held = db.sql("""
+                SELECT s.id, s.place, s.x, s.z, s.min_distance FROM activity_spots s
+                JOIN world_spot_reservations r ON r.spot_id=s.id WHERE s.id=? AND r.player_id=?
+                """).params(spotId, me).query((rs, i) -> new Spot(rs.getString(1), rs.getString(2), rs.getDouble(3), rs.getDouble(4),
+                null, null, rs.getDouble(5))).optional().orElse(null);
+        if (held != null && !clear(held, humansByPlace().getOrDefault(islandPlace(held.place()), List.of()))) {
+            db.sql("DELETE FROM world_spot_reservations WHERE spot_id=? AND player_id=?").params(spotId, me).update();
+            return Map.of("renewed", false, "yield", true, "reason", "사람이 이 자리에 들어옴");
+        }
         Duration lease = Duration.ofSeconds(leaseSeconds == null ? 300 : Math.max(30, Math.min(MAX_LEASE.toSeconds(), leaseSeconds)));
         int n = db.sql("UPDATE world_spot_reservations SET lease_until=? WHERE spot_id=? AND player_id=?")
                 .params(Timestamp.from(clock.instant().plus(lease)), spotId, me).update();
         return Map.of("renewed", n == 1);
+    }
+
+    /** 실행기 재시작 · 퇴근: 내 자리 예약을 모두 반납 (끊긴 실행기의 자리가 lease 만료까지 묶이지 않게) */
+    public Map<String, Object> releaseAll(UUID me) {
+        requireAgent(me);
+        int n = db.sql("DELETE FROM world_spot_reservations WHERE player_id=?").param(me).update();
+        return Map.of("released", n);
     }
 
     public Map<String, Object> release(UUID me, String spotId) {

@@ -235,7 +235,7 @@ public class FishingAdminService {
         for (String code : added) markers += markClaimed(target, "first:" + code);
         // 단계 · 구역은 지금 닿았는지와 상관없이 모두 표시한다 — 숨긴 어종이 다시 공개돼 실제로 낚아도
         // 공짜로 채운 종 수 덕분에 단계 칭호 · 냥이 나가지 않게 (도감 초기화 뒤에는 다시 정상 지급)
-        for (FishCollectionService.Milestone m : FishCollectionService.MILESTONES) markers += markClaimed(target, m.code());
+        for (String code : FishCollectionService.milestoneCodes()) markers += markClaimed(target, code);
         for (String zone : table.species().stream().flatMap(s -> s.zones().stream())
                 .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new)))
             markers += markClaimed(target, "zone:" + zone);
@@ -288,7 +288,7 @@ public class FishingAdminService {
                     """).params(target, "first:" + code).update();
         markers += db.sql("""
                 DELETE FROM fish_collection_rewards
-                 WHERE player_id=? AND (reward_code LIKE 'dex:%' OR reward_code LIKE 'zone:%') AND coins=0 AND xp=0 AND title_code IS NULL
+                 WHERE player_id=? AND (reward_code LIKE 'dex:%' OR reward_code LIKE 'dex2:%' OR reward_code LIKE 'zone:%') AND coins=0 AND xp=0 AND title_code IS NULL
                 """).param(target).update();
         out.put("changed", true);
         audit.record(admin, "FISH_COLLECTION_LOCK_ALL", "PLAYER", target, why,

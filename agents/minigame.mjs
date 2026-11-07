@@ -66,15 +66,17 @@ export class Minigame {
 
   /** 가까운 쪽을 자주, 방금 한 건 피해서 고른다 */
   pick() {
-    const list = this.available().filter((g) => g.id !== this.lastGame);
+    // 장소 목록(서버): 사람 몫까지 찬 게임장은 빼고, 비어 있는 게임장은 더 자주 (places.mjs)
+    const open = (g) => !this.places || this.places.admits(`mini:${g.id}`);
+    const list = this.available().filter((g) => g.id !== this.lastGame && open(g));
     if (!list.length) return this.available()[0] ?? null;
     const w = this.wander, spots = w.grid.spots;
     const scored = list.map((g) => { const s = spots.find((x) => x.id === g.spot); return { g, d: Math.hypot(s.x - w.x, s.z - w.z) }; })
       .sort((a, b) => a.d - b.d);
     const pool = this.rng() < 0.7 ? scored.slice(0, Math.max(1, Math.ceil(scored.length / 2))) : scored;
-    if (!this.learner) return pool[Math.floor(this.rng() * pool.length)].g;
-    // 9단계: 배운 벌이로 조금 더 고르되(0.6~1.6), 안 해 본 게임도 남긴다
-    const weights = pool.map((x) => this.learner.gameWeight(x.g.id));
+    if (!this.learner && !this.places) return pool[Math.floor(this.rng() * pool.length)].g;
+    // 9단계: 배운 벌이로 조금 더 고르되(0.6~1.6), 안 해 본 게임도 남긴다 · 장소 인구밀도 배율(0.1~2.5)을 곱한다
+    const weights = pool.map((x) => (this.learner ? this.learner.gameWeight(x.g.id) : 1) * (this.places ? Math.max(0.05, this.places.weight(`mini:${x.g.id}`)) : 1));
     let cursor = this.rng() * weights.reduce((s, w) => s + w, 0);
     for (let i = 0; i < pool.length; i++) { cursor -= weights[i]; if (cursor < 0) return pool[i].g; }
     return pool.at(-1).g;

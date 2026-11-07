@@ -5,6 +5,11 @@
 body:has(.sea-fishing-hud:not([hidden])) #hud #prompt { bottom: calc((11vh + var(--sea-fishing-h, 60px)) / var(--hud-scale, 1) + 14px); }
 .sea-fishing-message { display: inline-block; max-width: 100%; padding: 9px 15px; background: var(--panel); border: var(--edge); border-radius: var(--r-md); box-shadow: var(--shadow-md); font-weight: var(--weight); }
 .sea-fishing-hud:has(.sea-fishing-mash:not([hidden])) .sea-fishing-message { padding: 11px 18px; font-size: 18px; }
+.sea-fishing-result { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.sea-fishing-new { display: block; padding: 5px 12px; border-radius: var(--r-md); background: #ffe27a; color: #6b3a00; font-size: 17px; animation: fishMashPop .18s ease-out; }
+.sea-fishing-line { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; }
+.sea-fishing-head { font-size: 17px; }
+.sea-fishing-stats, .sea-fishing-hint { font-size: 13px; opacity: .85; }
 .sea-fishing-meter { width: 220px; height: 14px; margin: 8px auto 0; background: #6b3a1a; border: var(--edge); border-radius: 999px; overflow: hidden; }
 .sea-fishing-meter i { display: block; height: 100%; background: linear-gradient(90deg, #7fd14f, #ffd23f 70%, #e8413a); }
 .sea-fishing-hud .sea-fishing-mash[hidden], .sea-fishing-hud .sea-fishing-card[hidden] { display: none; }

@@ -240,6 +240,12 @@ public class AgentEvaluation {
         return n > 0 ? actionKey : null;
     }
 
+    /** 마지막으로 남긴 장소와 다른가 (빈 값은 바뀐 것으로 보지 않는다) */
+    static boolean placeChanged(String lastPlace, String place) {
+        if (place == null || place.isBlank()) return false;
+        return !AgentMind.clip(place, 80).equals(lastPlace);
+    }
+
     static void validate(ActionReport req) {
         if (req == null || req.actionKey() == null || req.activity() == null || !AgentMind.ID.matcher(req.activity()).matches()
                 || req.status() == null || !(STATUSES.contains(req.status()) || "SUCCEEDED".equals(req.status()))
@@ -265,9 +271,17 @@ public class AgentEvaluation {
             throw new ApiProblem(400, "INVALID_HEARTBEAT", "상태 보고 형식이 올바르지 않습니다.");
         }
         Instant now = clock.instant();
-        Timestamp last = db.sql("SELECT max(at) FROM agent_heartbeats WHERE player_id=?").param(playerId)
-                .query(Timestamp.class).optional().orElse(null);
-        if (last != null && Duration.between(last.toInstant(), now).compareTo(HEARTBEAT_MIN_GAP) < 0) {
+        // 장소가 바뀐 보고(가게 · 카지노 · 미니게임 입장/퇴장)는 20초 안이어도 남긴다: 짧은 실내 체류가 표본에서 빠지면
+        // 최신 위치가 늘 world 로만 보인다 (2026-11-07 운영 결함). 같은 장소 반복은 그대로 20초 간격.
+        Map<String, Object> last = db.sql("SELECT at, place FROM agent_heartbeats WHERE player_id=? ORDER BY at DESC LIMIT 1").param(playerId)
+                .query((rs, i) -> {
+                    Map<String, Object> m = new java.util.HashMap<>();
+                    m.put("at", rs.getTimestamp(1));
+                    m.put("place", rs.getString(2));
+                    return m;
+                }).optional().orElse(null);
+        if (last != null && last.get("at") instanceof Timestamp at && !placeChanged((String) last.get("place"), req.place())
+                && Duration.between(at.toInstant(), now).compareTo(HEARTBEAT_MIN_GAP) < 0) {
             return Map.of("stored", false);
         }
         Long coins = db.sql("SELECT coin_balance FROM players WHERE id=?").param(playerId).query(Long.class).optional().orElse(null);

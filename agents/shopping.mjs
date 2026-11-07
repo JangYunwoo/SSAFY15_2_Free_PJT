@@ -13,6 +13,7 @@
 // ============================================================
 import { FURNITURE_SPOTS, furnitureLimit, nextFurniture } from './lifestyle.mjs';
 import { failureCodeOf } from './telemetry.mjs';
+import { SpotLease } from './places.mjs';
 
 const REFRESH_MS = 10 * 60_000;
 const RETRY_BASE_MS = 15 * 60_000;   // 첫 실패 뒤 쉼 (실패할 때마다 두 배, 최대 RETRY_MAX_MS)
@@ -60,8 +61,8 @@ export class ShopOccupancy {
 export class Shopping {
   constructor({ card, api, wander, occupancy = new ShopOccupancy(), shops = SHOPS, log = () => {}, rng = Math.random,
     sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), budget = null, spendable = (coin) => coin,
-    peopleIn = () => 0 }) {
-    Object.assign(this, { card, api, wander, occupancy, shops, log, rng, sleep, now, budget, spendable, peopleIn });
+    peopleIn = () => 0, places = null, useSpots = false }) {
+    Object.assign(this, { card, api, wander, occupancy, shops, log, rng, sleep, now, budget, spendable, peopleIn, places, useSpots });
     this.state = null;        // { coin, catalog, customization }
     this.refreshedAt = 0;
     this.blockedUntil = 0;    // 실패 백오프 · 방문 간격
@@ -99,7 +100,9 @@ export class Shopping {
   /** 열려 있고 자리가 남은 가게 중 살 물건이 있는 곳 */
   pickShop() {
     const open = Object.values(this.shops).filter((shop) => shopOpen(shop, this.now()) && this.wantAt(shop));
-    const roomy = open.filter((shop) => this.occupancy.count(shop.id) + this.peopleIn(shop.place) < shop.capacity);
+    // 같은 실행기 장부 + 서버 장소 목록(다른 실행기 · 사람 포함, 사람 몫은 비워 둠)
+    const roomy = open.filter((shop) => this.occupancy.count(shop.id) + this.peopleIn(shop.place) < shop.capacity
+      && (!this.places || this.places.admits(shop.place)));
     return roomy[Math.floor(this.rng() * roomy.length)] ?? null;
   }
 
@@ -162,17 +165,35 @@ export class Shopping {
       w.yaw = Math.PI;
       onShown('shop');
       this.log(`🛍️ ${shop.title} 들어감`);
-      // 둘러보기: 진열대 2~3곳
+      this.places?.bump(shop.place, 1);
+      // 둘러보기: 진열대 2~3곳. 서버 자리 예약을 쓰면 다른 사람 · 에이전트가 선 진열대 앞은 피한다
       const points = [...shop.browse].sort(() => this.rng() - 0.5).slice(0, 2 + Math.floor(this.rng() * 2));
       for (const p of points) {
-        if (stop()) break;
-        await this.walkInside(p, stop);
+        if (stop() || this.places?.shouldYield(shop.place)) break; // 사람이 몰려 들어오면 먼저 나간다
+        const lease = this.useSpots ? new SpotLease({ api: this.api, log: this.log }) : null;
+        const got = lease ? await lease.reserve({ activity: 'shop_browse', place: shop.place, near: { x: p[0], z: p[1] }, leaseSeconds: 60 }) : null;
+        if (lease && !got) { await this.sleep(this.rand(2000, 4000)); continue; } // 진열대가 다 찼으면 겹치지 않고 잠깐 기다림
+        await this.walkInside(got ?? p, stop);
         await this.sleep(this.rand(4000, 9000));
+        await lease?.release();
       }
       // 계산대: 원장을 다시 읽고 (그사이 돈 · 집이 바뀌었을 수 있음) 살 게 남았으면 산다
       await this.refresh(true);
       const item = !stop() && this.wantAt(shop);
-      if (item) {
+      let counter = null;
+      if (item && this.useSpots) {
+        // 계산대는 한 명씩: 줄이 길면 세 번까지 기다리고, 그래도 차 있으면 이번엔 안 산다
+        counter = new SpotLease({ api: this.api, log: this.log });
+        let got = null;
+        for (let i = 0; i < 3 && !got && !stop(); i++) {
+          got = await counter.reserve({ activity: 'shop_counter', place: shop.place, leaseSeconds: 90 });
+          if (!got) await this.sleep(this.rand(4000, 7000));
+        }
+        if (!got) counter = null;
+      }
+      if (item && this.useSpots && !counter) {
+        summary = `${shop.title} 계산대가 계속 차 있어 이번엔 구경만`;
+      } else if (item) {
         await this.walkInside(shop.counter, stop);
         await this.sleep(this.rand(1500, 3500));
         const r = await this.api('POST', '/api/v1/me/customization/purchases', { itemId: item.id, count: 1 }, { idem: true }).catch(() => null);
@@ -192,11 +213,13 @@ export class Shopping {
       } else {
         summary = `${shop.title} 구경만 함 (살 게 없어짐)`;
       }
+      await counter?.release();
       // 잠시 머문다 (가게마다 다른 체류 시간)
       if (!stop()) await this.sleep(this.rand(...shop.stayMs));
       await this.walkInside(shop.entry, stop);
     } finally {
       this.occupancy.leave(shop.id, this.card.nickname);
+      this.places?.bump(shop.place, -1);
       w.path = null;
       w.place = 'world';
       w.teleportRaw(outside.x, outside.z, null);
@@ -208,6 +231,8 @@ export class Shopping {
     this.failures = 0;
     this.blockedUntil = this.now() + VISIT_GAP_MS;
     this.lastVisit = { shop: shop.id, ok: true, item: bought?.id ?? null };
-    return { summary, coins: earned, count: bought ? 1 : 0 };
+    // 터미널 1 증거 계약: 구매 원장(아이템 · 값) + 월드(가게 안 계산대)
+    const proofs = bought ? { serverProof: { itemId: bought.id, price: -earned }, worldProof: { place: shop.place, at: 'counter' } } : {};
+    return { summary, coins: earned, count: bought ? 1 : 0, ...proofs };
   }
 }

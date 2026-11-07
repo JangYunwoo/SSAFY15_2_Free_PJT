@@ -329,6 +329,8 @@ export class Life {
 
   /** 다른 유저 화면에 보였다는 기록 (평가기 '했지만 안 보임' 경고용) */
   shown(how) { this.onShown?.(how, this.action?.key ?? null); }
+  /** 실내에 들어간 직후: 섬 서버에 지금 장소를 바로 보내고 받아들일 시간을 준다 (카지노 · 가게 API 는 서버 장소로 판정) */
+  async syncPlace() { await this.onPlaceSync?.(); }
 
   /** 진행 한 걸음 (하트비트 진행 카운터 · 멈춤 감지) */
   step() { if (this.action) this.tracker?.progress(this.action); }
