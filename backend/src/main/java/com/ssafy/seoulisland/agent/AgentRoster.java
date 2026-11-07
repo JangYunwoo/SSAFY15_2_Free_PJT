@@ -30,6 +30,8 @@ import tools.jackson.databind.json.JsonMapper;
  * 같은 교대 안에서는 결과가 같다 (해시로 정함 → 서버 재시작 · 여러 번 물어도 그대로).
  *
  * <p>mode: auto(위 규칙) · all_in(모두 출근) · all_out(모두 퇴근). 관리자가 끈 에이전트(settings.enabled=false)는 늘 퇴근.
+ * mode 는 {@code agent_workforce} 에 저장돼 서버가 재시작해도 그대로다. all_in 이면 응답에 forcedOnDuty=true 를 실어
+ * 실행기가 개인 귀가 · 쉬러 나가기까지 멈추게 한다 (agents/duty.mjs).
  */
 @Service
 public class AgentRoster {
@@ -45,7 +47,11 @@ public class AgentRoster {
     record Member(UUID playerId, String nickname, List<Integer> activeHours, boolean enabled) {
     }
 
-    public record Duty(boolean onDuty, Instant until, String reason) {
+    /** forced: 관리자 모두 출근 — 실행기는 교대 퇴근 · 개인 귀가 · 쉬러 나가기를 멈춘다 */
+    public record Duty(boolean onDuty, Instant until, String reason, String mode, boolean forced) {
+        public Duty(boolean onDuty, Instant until, String reason) {
+            this(onDuty, until, reason, "auto", false);
+        }
     }
 
     private final JdbcClient db;
@@ -115,7 +121,7 @@ public class AgentRoster {
         List<Member> all = members();
         Member me = all.stream().filter(m -> m.playerId().equals(playerId)).findFirst().orElse(null);
         Instant now = clock.instant();
-        if (me == null) return new Duty(true, null, "카드 없음 (교대 밖)");
+        if (me == null) return new Duty(true, null, "카드 없음 (교대 밖)", s.mode(), false);
         return decide(me, all, s, now);
     }
 
@@ -124,9 +130,9 @@ public class AgentRoster {
         long offset = Math.floorMod(hash(me.playerId().toString()), shiftSec);
         long slot = Math.floorDiv(now.getEpochSecond() + offset, shiftSec);
         Instant until = Instant.ofEpochSecond((slot + 1) * shiftSec - offset);
-        if (!me.enabled()) return new Duty(false, null, "관리자가 끔");
-        if ("all_in".equals(s.mode())) return new Duty(true, null, "모두 출근");
-        if ("all_out".equals(s.mode())) return new Duty(false, null, "모두 퇴근");
+        if (!me.enabled()) return new Duty(false, null, "관리자가 끔", s.mode(), false);
+        if ("all_in".equals(s.mode())) return new Duty(true, null, "모두 출근", "all_in", true);
+        if ("all_out".equals(s.mode())) return new Duty(false, null, "모두 퇴근", "all_out", false);
         int hour = now.atZone(KST).getHour();
         double total = all.stream().filter(Member::enabled).mapToDouble(m -> weight(m, hour)).sum();
         if (total <= 0) return new Duty(false, until, "출근할 사람 없음");

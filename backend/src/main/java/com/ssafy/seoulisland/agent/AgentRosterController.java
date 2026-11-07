@@ -20,7 +20,7 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  * 에이전트 교대 출근 API (2026-11-07).
  *
  * <pre>
- * GET /api/v1/agent/duty                 → { onDuty, until, reason }        에이전트만 (실행기가 15초마다)
+ * GET /api/v1/agent/duty                 → { onDuty, until, reason, mode, forcedOnDuty }  에이전트만 (실행기가 15초마다)
  * GET /api/v1/admin/agents/workforce     → { mode, targetOnline, shiftHours, agents, expectedOnDuty, onDutyNow, onDuty[] }
  * PUT /api/v1/admin/agents/workforce     { mode?: auto|all_in|all_out, targetOnline?, shiftHours?, populationTarget?, reason }
  * POST /api/v1/admin/agents/population-fill { reason }  에이전트 수 목표까지 지금 채우기 (한 번에 최대 25명)
@@ -51,6 +51,8 @@ public class AgentRosterController {
         out.put("onDuty", d.onDuty());
         out.put("until", d.until());
         out.put("reason", d.reason());
+        out.put("mode", d.mode());
+        out.put("forcedOnDuty", d.forced());
         return out;
     }
 

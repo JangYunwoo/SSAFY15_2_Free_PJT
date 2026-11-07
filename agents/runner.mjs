@@ -38,6 +38,7 @@ import { Rides } from './ride.mjs';
 import { Questing } from './quest.mjs';
 import { Goals } from './goals.mjs';
 import { Routine } from './routine.mjs';
+import { dutyFrom, homeWaitMs, leaveReason } from './duty.mjs';
 import { ActionTracker, StallDetector, dedupeControl, heartbeatOf } from './telemetry.mjs';
 import { Checkpoint, EventLog, LIFE_EVENT_TYPES, WorldModel } from './world.mjs';
 import { ResourceLocks } from './scheduler.mjs';
@@ -322,11 +323,12 @@ class Agent {
         timer = setInterval(() => {
           if (ws.readyState !== WebSocket.OPEN) return;
           const now = Date.now();
-          // 교대 퇴근: 하던 일(낚시 · 장보기)을 끝내면 나간다
-          if (this.onDuty === false && !this.life.busy) {
+          // 교대 퇴근 · 모두 퇴근: 하던 일(낚시 · 이동 …)을 끝내면 나간다. 모두 출근이면 어떤 자동 퇴장도 없다 (duty.mjs)
+          const leave = leaveReason({ duty: this.duty, busy: this.life.busy, walking: !!this.wander.path, routine: this.routine, now });
+          if (leave === 'shift') {
             ws.send(JSON.stringify({ t: 'bye' })); ws.close(); return;
           }
-          if (this.routine.shouldGoHome({ busy: this.life.busy, walking: !!this.wander.path }, now)) {
+          if (leave === 'home') {
             const until = this.routine.goHome(now);
             const mins = Math.round((until - now) / MIN);
             log(this.who, this.routine.why === 'commute' ? `퇴근 (${mins}분 뒤 출근)` : `집으로 감 (${mins}분 뒤 섬에 돌아옴)`);
@@ -500,10 +502,21 @@ class Agent {
     }
   }
 
-  /** 2026-11-07 교대 출근: 서버가 정한 출근 · 퇴근 (목표 동시 인원 · 교대 길이). 응답이 없으면 지금 상태 유지 */
+  /**
+   * 2026-11-07 교대 출근: 서버가 정한 출근 · 퇴근 (목표 동시 인원 · 교대 길이). 응답이 없으면 지금 상태 유지 (모두 출근도 그대로).
+   * 모두 출근(forcedOnDuty)이면 교대 퇴근 · 개인 귀가 · 쉬러 나가기를 멈춘다. 교대 자동으로 돌아오면 개인 귀가 시각을 새로 잡는다
+   * (밀린 귀가가 한꺼번에 일어나지 않게)
+   */
   async checkDuty() {
     const r = await this.http('GET', '/api/v1/agent/duty').catch(() => null);
-    if (!r?.ok || typeof r.json?.onDuty !== 'boolean') return;
+    const duty = r?.ok ? dutyFrom(r.json) : null;
+    if (!duty) return;
+    const wasForced = !!this.duty?.forced;
+    this.duty = duty;
+    if (wasForced !== duty.forced) {
+      log(this.who, duty.forced ? '모두 출근: 계속 섬에 있음' : `모두 출근 해제 (${duty.mode ?? 'auto'})`);
+      if (!duty.forced) this.routine.nextHomeAt = Date.now() + this.routine.minutes(45, 120);
+    }
     const was = this.onDuty !== false;
     this.onDuty = r.json.onDuty;
     this.dutyUntil = r.json.until ? Date.parse(r.json.until) : null;
@@ -617,6 +630,7 @@ class Agent {
     this.controlLoop();
     this.heartbeatLoop();
     let backoff = 2000;
+    await this.checkDuty().catch(() => {}); // 재시작 직후 모두 출근 상태부터 읽고 들어간다
     while (!this.stopped) {
       try {
         if (this.paused) { await sleep(5000); continue; } // 관리자가 끈 동안은 섬에 안 들어감 (지시 확인은 계속)
@@ -632,8 +646,9 @@ class Agent {
         const hint = await this.stay();
         if (this.stopped) break;
         if (this.routine.atHome()) {
-          await sleep(Math.max(0, this.routine.homeUntil - Date.now()));
-          log(this.who, this.routine.why === 'commute' ? '출근' : '집에서 쉬고 섬에 다시 놀러 옴');
+          // 집에서 쉬는 중에도 15초마다 확인: 모두 출근이 켜지면 바로 돌아온다
+          for (let wait = homeWaitMs(this.duty, this.routine); wait > 0 && !this.stopped; wait = homeWaitMs(this.duty, this.routine)) await sleep(Math.min(wait, 15_000));
+          log(this.who, this.duty?.forced ? '모두 출근: 섬으로 돌아옴' : this.routine.why === 'commute' ? '출근' : '집에서 쉬고 섬에 다시 놀러 옴');
           continue;
         }
         if (Date.now() - started > STABLE_MS) backoff = 2000;
