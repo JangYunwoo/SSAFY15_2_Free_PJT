@@ -96,11 +96,67 @@ public class AgentMind {
     public record Persona(String summary, String speech, Integer risk, Integer saving, List<String> likes, String wish) {
     }
 
+    /**
+     * 판단 요청. 뒤의 필드는 판단 기록 v2 (docs/agents/core-contract.md "판단 기록") — 모두 선택.
+     * scores: 후보별 점수 · 허용 여부 · 거절 코드 (allowed=false 인 후보는 AI 가 골라도 받지 않는다).
+     * policy: "admin" 이면 관리자 지시라 AI 를 부르지 않는다.
+     */
     public record DecideRequest(List<Candidate> candidates, String rulePick, String ruleWhy, Map<String, Object> state,
-            Persona persona, String importance) {
+            Persona persona, String importance, Long worldStateVersion, String goalKey, List<Score> scores, String reasonCode,
+            List<String> constraintsChecked, Integer expectedCost, Integer expectedDurationSec, String policy) {
         public DecideRequest(List<Candidate> candidates, String rulePick, String ruleWhy, Map<String, Object> state, Persona persona) {
             this(candidates, rulePick, ruleWhy, state, persona, null);
         }
+
+        public DecideRequest(List<Candidate> candidates, String rulePick, String ruleWhy, Map<String, Object> state, Persona persona,
+                String importance) {
+            this(candidates, rulePick, ruleWhy, state, persona, importance, null, null, null, null, null, null, null, null);
+        }
+    }
+
+    public record Score(String action, Double score, Boolean allowed, String rejectionCode) {
+    }
+
+    static final Pattern CODE = Pattern.compile("[A-Z][A-Z0-9_]{0,39}");
+    static final Pattern GOAL_KEY = Pattern.compile("[a-z][a-z0-9_.:-]{0,79}");
+    /** 운영 설명에 남기지 않을 것: 메일 · 전화 · 주소(URL) */
+    static final Pattern PII = Pattern.compile("[\\w.+-]+@[\\w-]+\\.[\\w.]+|\\+?\\d[\\d -]{7,}\\d|https?://\\S+");
+
+    /** 판단 이유 요약: 한 줄 · 120자 · 개인정보 모양은 가린다 (프롬프트 · 원문 대화는 애초에 받지 않는다) */
+    static String summary(String text) {
+        if (text == null) return null;
+        String t = PII.matcher(text).replaceAll("[가림]");
+        return clip(t, 120);
+    }
+
+    static AgentAiGate.Priority difficulty(DecideRequest req) {
+        return priorityOf(req.importance());
+    }
+
+    /** 판단 기록 v2 입력 검사 */
+    static void validateV2(DecideRequest req) {
+        if (req.reasonCode() != null && !CODE.matcher(req.reasonCode()).matches())
+            throw new ApiProblem(400, "INVALID_REQUEST", "reasonCode 는 대문자_밑줄 형식입니다.");
+        if (req.goalKey() != null && !GOAL_KEY.matcher(req.goalKey()).matches())
+            throw new ApiProblem(400, "INVALID_REQUEST", "goalKey 형식이 올바르지 않습니다.");
+        if (req.scores() != null) {
+            if (req.scores().size() > 12) throw new ApiProblem(400, "INVALID_REQUEST", "점수는 12개 이하입니다.");
+            for (Score sc : req.scores()) {
+                if (sc == null || sc.action() == null || !ID.matcher(sc.action()).matches()
+                        || (sc.rejectionCode() != null && !CODE.matcher(sc.rejectionCode()).matches()))
+                    throw new ApiProblem(400, "INVALID_REQUEST", "후보 점수 형식이 올바르지 않습니다.");
+            }
+        }
+        if (req.constraintsChecked() != null && (req.constraintsChecked().size() > 12
+                || req.constraintsChecked().stream().anyMatch(c -> c == null || !CODE.matcher(c).matches())))
+            throw new ApiProblem(400, "INVALID_REQUEST", "확인한 조건은 대문자_밑줄 코드 12개 이하입니다.");
+        if (req.policy() != null && !Set.of("rule", "ai", "admin").contains(req.policy()))
+            throw new ApiProblem(400, "INVALID_REQUEST", "policy 는 rule · ai · admin 입니다.");
+        if ((req.expectedCost() != null && (req.expectedCost() < 0 || req.expectedCost() > 100_000_000))
+                || (req.expectedDurationSec() != null && (req.expectedDurationSec() < 0 || req.expectedDurationSec() > 86_400)))
+            throw new ApiProblem(400, "INVALID_REQUEST", "예상 비용 · 시간이 범위를 넘습니다.");
+        if (req.worldStateVersion() != null && req.worldStateVersion() < 0)
+            throw new ApiProblem(400, "INVALID_REQUEST", "세계 상태 버전이 올바르지 않습니다.");
     }
 
     public record JournalRequest(String kind, String activity, Integer coins, Integer count, String summary) {
@@ -176,7 +232,13 @@ public class AgentMind {
     public Map<String, Object> decide(UUID playerId, DecideRequest req) {
         requireAgent(playerId);
         List<Candidate> candidates = validate(req);
-        List<String> ids = candidates.stream().map(Candidate::id).toList();
+        validateV2(req);
+        // 제약에 걸린 후보(allowed=false)는 AI 가 골라도 받지 않는다
+        Set<String> rejected = req.scores() == null ? Set.of() : req.scores().stream()
+                .filter(sc -> Boolean.FALSE.equals(sc.allowed())).map(Score::action).collect(java.util.stream.Collectors.toSet());
+        if (rejected.contains(req.rulePick()))
+            throw new ApiProblem(400, "INVALID_REQUEST", "규칙의 선택이 허용되지 않은 후보입니다.");
+        List<String> ids = candidates.stream().map(Candidate::id).filter(id -> !rejected.contains(id)).toList();
         Map<String, Object> evidence = evidence(playerId);
         if (req.state() != null && !req.state().isEmpty()) {
             evidence.put("state", req.state());
@@ -190,12 +252,15 @@ public class AgentMind {
         String by = "rule";
         Integer latency = null;
         AgentAiGate.Priority priority = priorityOf(req.importance());
-        if (priority == AgentAiGate.Priority.LOW) {
+        boolean admin = "admin".equals(req.policy());
+        if (admin) {
+            evidence.put("aiFailed", "admin_policy"); // 관리자 지시는 AI 가 바꾸지 않는다
+        } else if (priority == AgentAiGate.Priority.LOW) {
             evidence.put("aiFailed", "low_importance_rule"); // 중요하지 않은 판단은 규칙 엔진이 처리
         } else if (brain.available()) {
             Instant t0 = clock.instant();
             Optional<String> raw = think(playerId, "decide", priority, priority == AgentAiGate.Priority.HIGH ? Duration.ZERO : DECIDE_CACHE,
-                    system(req.persona()), user(candidates, evidence));
+                    system(req.persona()), user(candidates.stream().filter(c -> !rejected.contains(c.id())).toList(), evidence));
             latency = (int) Duration.between(t0, clock.instant()).toMillis();
             String aiPick = raw.map(r -> field(r, "pick")).orElse(null);
             if (aiPick != null && ids.contains(aiPick)) {
@@ -213,16 +278,30 @@ public class AgentMind {
         } else {
             evidence.put("aiFailed", "offline");
         }
+        why = clip(PII.matcher(why).replaceAll("[가림]"), 300);
+        String policy = admin ? "admin" : by;
+        String reasonCode = "ai".equals(by) ? "AI_SELECTED" : req.reasonCode() != null ? req.reasonCode() : admin ? "ADMIN_DIRECTED" : "RULE_SELECTED";
+        evidence.put("aiMode", gate.mode().name());
         long id = db.sql("""
-                INSERT INTO agent_decisions(player_id, candidates, picked, reason, evidence, decided_by, latency_ms)
-                VALUES (?, CAST(? AS jsonb), ?, ?, CAST(? AS jsonb), ?, ?) RETURNING id
-                """).params(playerId, json.writeValueAsString(candidates), pick, why, json.writeValueAsString(evidence), by, latency)
+                INSERT INTO agent_decisions(player_id, candidates, picked, reason, evidence, decided_by, latency_ms,
+                                            world_state_version, goal_key, policy_source, reason_code, reason_summary, scored,
+                                            constraints_checked, expected_cost, expected_duration_s, difficulty)
+                VALUES (?, CAST(? AS jsonb), ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), ?, ?, ?) RETURNING id
+                """).params(playerId, json.writeValueAsString(candidates), pick, why, json.writeValueAsString(evidence), by, latency,
+                req.worldStateVersion(), req.goalKey(), policy, reasonCode, summary(why),
+                req.scores() == null ? null : json.writeValueAsString(req.scores()),
+                req.constraintsChecked() == null ? null : json.writeValueAsString(req.constraintsChecked()),
+                req.expectedCost(), req.expectedDurationSec(), priority.name())
                 .query(Long.class).single();
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", id);
         out.put("pick", pick);
         out.put("why", why);
         out.put("by", by);
+        out.put("policySource", policy);
+        out.put("reasonCode", reasonCode);
+        out.put("reasonSummary", summary(why));
+        out.put("aiMode", gate.mode().name());
         return out;
     }
 
