@@ -265,7 +265,9 @@ test('species and length stay hidden until the mash lands the fish, and the mash
   assert.equal(fishing.phase, 'retrieve');
   fishing.update(0.5, 0);
   assert.equal(fishing.phase, 'caught');
-  assert.match(messages.at(-1), /참돔 40cm 낚았다/);
+  // 2026-11-07: 결과는 칸별(등급·어종·크기 / 누적·판매가·도감)로 그린다 (catchParts)
+  assert.deepEqual(messages.at(-1).headline, ['참돔', '40cm']);
+  assert.deepEqual(messages.at(-1).stats, ['지금까지 1마리', '판매가 280냥']);
 });
 
 // Value: protects=낚은 물고기 · 카드가 저절로 사라지지 않고 Space · 클릭으로만 내려놓임; fails_when=카드가 시간이 지나면 닫히거나 내려놓는 누름으로 바로 던짐; why_new=내려놓기 신규; seam=engine 이 Space/클릭은 press, E 는 언제나 낚시 그만하기; no_claim=3D 물고기 모양
