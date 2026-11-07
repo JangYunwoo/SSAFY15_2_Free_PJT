@@ -106,14 +106,14 @@ class LetterServicePostgresTest {
     }
 
     @Test
-    void finishingALetterPaysItsRangeOnceEvenWithoutReadingIt() {
+    void finishingALetterPaysItsFixedRewardOnceEvenWithoutReadingIt() {
         letters.next(playerId);
         jdbc.update("INSERT INTO driving_license_tests(id,player_id,status,finished_at) VALUES (?,?,'PASSED',now())", UUID.randomUUID(), playerId);
 
         var done = letters.list(playerId);
         assertThat(list(done)).filteredOn(m -> "LICENSE".equals(m.get("code"))).extracting(m -> m.get("done")).containsExactly(true);
         long paid = coins();
-        assertThat(paid).as("면허 편지 보상 범위").isBetween(200L, 350L);
+        assertThat(paid).as("면허 편지 고정 보상").isEqualTo(300L);
         assertThat(done.get("coinBalance")).isEqualTo(paid);
         assertThat(list(done)).filteredOn(m -> "LICENSE".equals(m.get("code"))).extracting(m -> m.get("reward")).containsExactly((int) paid);
 
@@ -221,13 +221,6 @@ class LetterServicePostgresTest {
         assertThat(letters.list(playerId).get("nextInSeconds")).as("쉬는 시간이 지나면 바로").isEqualTo(0L);
         assertThat((List<?>) letters.next(playerId).get("sent")).as("한 통만").hasSize(1);
         assertThat(letters.list(playerId).get("open")).isEqualTo(1);
-    }
-
-    @Test
-    void everyLetterPayYouInsideItsOwnRange() {
-        for (LetterCatalog.Letter l : LetterCatalog.LETTERS) {
-            for (int i = 0; i < 30; i++) assertThat(l.rollReward(java.util.concurrent.ThreadLocalRandom.current())).isBetween(l.rewardMin(), l.rewardMax());
-        }
     }
 
     @Test
