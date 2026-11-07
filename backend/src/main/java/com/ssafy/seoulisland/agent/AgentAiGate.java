@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -16,6 +17,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -28,12 +30,22 @@ import org.springframework.stereotype.Component;
  *       LOW 는 자리가 없으면 기다리지 않고 건너뛴다(규칙으로 처리). 줄이 길면 NORMAL 도 건너뛴다.</li>
  *   <li>동시 실행 상한(GPU 릴레이 보호) · 같은 질문은 짧게 캐시</li>
  *   <li>호출마다 우선순위 · 캐시 · 건너뜀 · 프롬프트 글자 수(대략의 비용) · 지연 · 실패를 {@code agent_ai_calls} 에 남긴다</li>
+ *   <li>장애 차단(docs/agents/core-contract.md "AI 장애"): 연달아 {@value #TRIP_FAILURES} 번 실패하면 규칙 모드(RULE)로 바꿔
+ *       AI 를 부르지 않는다. 쉬는 시간이 지나면 한 번만 시험 호출하고, 성공하면 재시작 없이 AI 모드로 돌아온다.</li>
+ *   <li>비용 상한: 에이전트별 · 전체 분당 호출 수. 넘으면 건너뛴다(규칙). 돈 · 소유권이 바뀌면 그 에이전트의 캐시를 지운다.</li>
  * </ul>
  */
 @Component
 public class AgentAiGate {
 
     public enum Priority { HIGH, NORMAL, LOW }
+
+    /** AI = 정상, RULE = 장애 차단 중(규칙으로), PROBE = 쉬는 시간이 끝나 시험 호출 하나가 나가 있는 중 */
+    public enum Mode { AI, RULE, PROBE }
+
+    static final int TRIP_FAILURES = 5;
+    static final Duration OPEN_MIN = Duration.ofSeconds(60);
+    static final Duration OPEN_MAX = Duration.ofMinutes(5);
 
     record Entry(String value, Instant expiresAt) {
     }
@@ -46,12 +58,50 @@ public class AgentAiGate {
     private final AtomicInteger waiting = new AtomicInteger();
     private final Map<String, Entry> cache = new ConcurrentHashMap<>();
     private Clock clock = Clock.systemUTC();
+    private final int perAgentPerMinute;
+    private final int globalPerMinute;
+    private final Map<UUID, Window> agentWindows = new ConcurrentHashMap<>();
+    private final Window globalWindow = new Window();
 
+    // 장애 차단 상태 (synchronized 로만 바꾼다)
+    private Mode mode = Mode.AI;
+    private int consecutiveFailures;
+    private Duration openFor = OPEN_MIN;
+    private Instant openUntil;
+    private Instant modeSince;
+    private String modeReason = "ok";
+    private boolean probing;
+
+    /** 1분 고정 창 호출 수 */
+    static final class Window {
+        long minute = -1;
+        int count;
+
+        synchronized boolean take(long nowMinute, int limit) {
+            if (nowMinute != minute) {
+                minute = nowMinute;
+                count = 0;
+            }
+            if (limit > 0 && count >= limit) return false;
+            count++;
+            return true;
+        }
+    }
+
+    public AgentAiGate(JdbcClient db, int maxConcurrent, int maxQueue) {
+        this(db, maxConcurrent, maxQueue, 0, 0);
+    }
+
+    @Autowired
     public AgentAiGate(JdbcClient db, @Value("${app.agents.ai.max-concurrent:2}") int maxConcurrent,
-            @Value("${app.agents.ai.max-queue:8}") int maxQueue) {
+            @Value("${app.agents.ai.max-queue:8}") int maxQueue,
+            @Value("${app.agents.ai.per-agent-per-minute:6}") int perAgentPerMinute,
+            @Value("${app.agents.ai.global-per-minute:120}") int globalPerMinute) {
         this.db = db;
         this.permits = new Semaphore(Math.max(1, maxConcurrent), true);
         this.maxQueue = Math.max(0, maxQueue);
+        this.perAgentPerMinute = Math.max(0, perAgentPerMinute);
+        this.globalPerMinute = Math.max(0, globalPerMinute);
     }
 
     void clock(Clock clock) {
@@ -99,6 +149,17 @@ public class AgentAiGate {
             record(playerId, purpose, priority, false, null, "shed", false, true, chars);
             return Optional.empty();
         }
+        if (!admit()) {
+            record(playerId, purpose, priority, false, null, "circuit_open", false, true, chars);
+            return Optional.empty();
+        }
+        long minute = now.getEpochSecond() / 60;
+        if ((playerId != null && !agentWindows.computeIfAbsent(playerId, k -> new Window()).take(minute, perAgentPerMinute))
+                || !globalWindow.take(minute, globalPerMinute)) {
+            releaseProbe();
+            record(playerId, purpose, priority, false, null, "budget", false, true, chars);
+            return Optional.empty();
+        }
         boolean acquired;
         waiting.incrementAndGet();
         try {
@@ -111,6 +172,7 @@ public class AgentAiGate {
             waiting.decrementAndGet();
         }
         if (!acquired) {
+            releaseProbe();
             record(playerId, purpose, priority, false, null, "busy", false, true, chars);
             return Optional.empty();
         }
@@ -119,17 +181,96 @@ public class AgentAiGate {
         try {
             out = call.get();
         } catch (RuntimeException e) {
+            outcome(false, "exception");
             record(playerId, purpose, priority, false, millis(t0), "exception", false, false, chars);
             return Optional.empty();
         } finally {
             permits.release();
         }
+        outcome(out.isPresent(), "no_answer");
         record(playerId, purpose, priority, out.isPresent(), millis(t0), out.isPresent() ? null : "no_answer", false, false, chars);
         if (key != null && out.isPresent()) {
             if (cache.size() >= MAX_CACHE) cache.entrySet().removeIf(e -> !e.getValue().expiresAt().isAfter(clock.instant()));
             if (cache.size() < MAX_CACHE) cache.put(key, new Entry(out.get(), clock.instant().plus(cacheTtl)));
         }
         return out;
+    }
+
+    // ---------- 장애 차단 ----------
+
+    /** 지금 AI 를 불러도 되나. RULE 이고 쉬는 시간이 끝났으면 시험 호출 하나만 들여보낸다 */
+    synchronized boolean admit() {
+        Instant now = clock.instant();
+        if (mode == Mode.AI) return true;
+        if (mode == Mode.RULE && openUntil != null && !now.isBefore(openUntil)) {
+            probing = true;
+            setMode(Mode.PROBE, "probe", now);
+            return true;
+        }
+        return false;
+    }
+
+    /** 시험 호출이 AI 까지 가지 못하고 줄 · 상한에서 멈췄다: 다시 RULE (다음 호출이 또 시험한다) */
+    private synchronized void releaseProbe() {
+        if (probing) {
+            probing = false;
+            setMode(Mode.RULE, "probe_skipped", clock.instant());
+        }
+    }
+
+    /** 실제 호출 결과로 상태를 바꾼다: 성공이면 AI 로 복귀, 연속 실패가 한도를 넘으면 RULE */
+    synchronized void outcome(boolean ok, String failure) {
+        Instant now = clock.instant();
+        if (ok) {
+            consecutiveFailures = 0;
+            openFor = OPEN_MIN;
+            openUntil = null;
+            probing = false;
+            if (mode != Mode.AI) setMode(Mode.AI, "recovered", now);
+            return;
+        }
+        consecutiveFailures++;
+        if (probing) {
+            probing = false;
+            Duration doubled = openFor.multipliedBy(2);
+            openFor = doubled.compareTo(OPEN_MAX) > 0 ? OPEN_MAX : doubled;
+            openUntil = now.plus(openFor);
+            setMode(Mode.RULE, failure, now);
+        } else if (mode == Mode.AI && consecutiveFailures >= TRIP_FAILURES) {
+            openUntil = now.plus(openFor);
+            setMode(Mode.RULE, failure, now);
+        }
+    }
+
+    private void setMode(Mode next, String reason, Instant now) {
+        if (next != mode) modeSince = now;
+        mode = next;
+        modeReason = reason;
+    }
+
+    public synchronized Mode mode() {
+        return mode;
+    }
+
+    /** 관측용: 모드 · 이유 · 연속 실패 · 다시 시험할 시각 · 줄 길이 · 분당 상한 */
+    public synchronized Map<String, Object> status() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("mode", mode.name());
+        m.put("reason", modeReason);
+        m.put("since", modeSince);
+        m.put("consecutiveFailures", consecutiveFailures);
+        m.put("retryAt", openUntil);
+        m.put("waiting", waiting.get());
+        m.put("perAgentPerMinute", perAgentPerMinute);
+        m.put("globalPerMinute", globalPerMinute);
+        return m;
+    }
+
+    /** 돈 · 소유권이 바뀌면 그 에이전트의 판단 캐시를 버린다 (옛 상태로 고른 답을 다시 쓰지 않게) */
+    public void invalidate(UUID playerId) {
+        if (playerId == null) return;
+        String prefix = playerId + ":";
+        cache.keySet().removeIf(k -> k.startsWith(prefix));
     }
 
     private int millis(Instant t0) {
@@ -140,7 +281,7 @@ public class AgentAiGate {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             md.update((playerId + "|" + purpose + "|" + system + "|" + user).getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(md.digest());
+            return playerId + ":" + HexFormat.of().formatHex(md.digest());
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
