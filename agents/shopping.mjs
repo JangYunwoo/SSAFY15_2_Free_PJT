@@ -231,6 +231,8 @@ export class Shopping {
     this.failures = 0;
     this.blockedUntil = this.now() + VISIT_GAP_MS;
     this.lastVisit = { shop: shop.id, ok: true, item: bought?.id ?? null };
-    return { summary, coins: earned, count: bought ? 1 : 0 };
+    // 터미널 1 증거 계약: 구매 원장(아이템 · 값) + 월드(가게 안 계산대)
+    const proofs = bought ? { serverProof: { itemId: bought.id, price: -earned }, worldProof: { place: shop.place, at: 'counter' } } : {};
+    return { summary, coins: earned, count: bought ? 1 : 0, ...proofs };
   }
 }

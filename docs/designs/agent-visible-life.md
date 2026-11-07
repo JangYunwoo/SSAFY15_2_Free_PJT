@@ -8,8 +8,8 @@
 | 결함 | 원인 | 수정 |
 |---|---|---|
 | 최신 위치가 모두 `world` | 상태 보고는 20초 안에 다시 오면 저장하지 않았다. 카지노·가게·미니게임 체류는 짧아 1분 보고 사이에 끝났다 | 서버는 **장소가 바뀐 보고는 20초 안이어도 저장**한다 (`AgentEvaluation.placeChanged`). 실행기는 장소가 바뀌는 틱에 바로 보고한다 (`runner.placeBeat`) |
-| 카지노 시도가 모두 `CONTENT_LOCKED` | 칩 환전 실패가 422가 아니면 모두 `CONTENT_LOCKED`로 적었다. 실제 거절은 서버가 아직 카지노 안으로 보지 않은 `NOT_AT_CASINO`(403)였다. 입장 직후 같은 틱에서 바로 API를 부를 수 있었다 | 입장하면 `life.syncPlace()`로 위치를 즉시 보내고 약 3틱을 기다린다. `NOT_AT_CASINO`이면 한 번만 다시 보낸 뒤 재시도한다. 실패 코드는 `NOT_AT_PLACE`(30분 쉼), `CONTENT_LOCKED`(운영 스위치 503, 6시간 쉼), `INSUFFICIENT_COIN`, `NETWORK`로 나눈다 (`casinoFailure`) |
-| 슬롯 자리가 실행기 안에서만 무작위로 정해짐 | 다른 실행기·사람과 같은 슬롯 좌표에 겹쳤다 | 서버 자리 예약 `casino_slot`·`casino_idle`을 쓴다. 자리가 없으면 로비에서 구경만 하고 `SLOT_BUSY`로 끝낸다 |
+| 카지노 시도가 모두 `CONTENT_LOCKED` | 칩 환전 실패가 422가 아니면 모두 `CONTENT_LOCKED`로 적었다. 실제 거절은 서버가 아직 카지노 안으로 보지 않은 `NOT_AT_CASINO`(403)였다. 입장 직후 같은 틱에서 바로 API를 부를 수 있었다 | 입장하면 `life.syncPlace()`로 위치를 즉시 보내고 약 3틱을 기다린다. `NOT_AT_CASINO`이면 한 번만 다시 보낸 뒤 재시도한다. 실패 코드는 `STALE_WORLD_STATE`(30분 쉼), `CONTENT_LOCKED`(운영 스위치 503, 6시간 쉼), `INSUFFICIENT_COIN`, `NETWORK`로 나눈다 (`casinoFailure`) |
+| 슬롯 자리가 실행기 안에서만 무작위로 정해짐 | 다른 실행기·사람과 같은 슬롯 좌표에 겹쳤다 | 서버 자리 예약 `casino_slot`·`casino_idle`을 쓴다. 자리가 없으면 로비에서 구경만 하고 `NO_SEAT`로 끝낸다 |
 | 사람이 들어와도 에이전트가 자리를 지킴 | 자리 예약은 실행기가 보낸 `avoid`만 봤다 | 서버가 섬 서버의 실제 사람 위치를 직접 확인한다. `renew`가 `yield`를 돌려주면 에이전트가 자리를 비운다 |
 | 끊긴 실행기의 자리가 lease 만료까지 묶임 | 재시작할 때 예약을 정리하지 않았다 | 로그인할 때 `DELETE /api/v1/agent/spots`로 남은 자리를 모두 반납한다 |
 | 에이전트가 사람이 만든 차를 살 수 없음 | `AgentMarketGuard`가 장터 POST를 전부 막았다 | 사람이 올린 차량 매물의 **구매만** 정책 안에서 허용한다 (§5) |
@@ -47,7 +47,7 @@ APPROACH_ENTRANCE(문까지 이동) → REQUEST_ENTRY(admits) → LOAD_INTERIOR(
 → RESERVE_SLOT(서버 lease) → PERFORM_ACTIVITY(공식 API) → RELEASE_SLOT → EXIT_INTERIOR(pl=world)
 ```
 
-- 문 앞까지 가지 못하면 `TRAVEL_FAILED`, 서버가 실내로 보지 않으면 `NOT_AT_PLACE`, 자리가 없으면 `SLOT_BUSY`/`SHOP_FULL`로 끝난다. 이런 경우 완료로 세지 않는다
+- 문 앞까지 가지 못하면 `TRAVEL_FAILED`, 서버가 실내로 보지 않으면 `STALE_WORLD_STATE`, 자리가 없으면 `NO_SEAT`/`SHOP_FULL`로 끝난다. 이런 경우 완료로 세지 않는다
 - `finally`에서 자리 반납, 장소 수 되돌리기, 바깥 좌표 복귀를 한다. 예외가 나거나 중단돼도 실행된다
 
 ## 4. 자리 예약 (기존 `activity_spots` · `world_spot_reservations` 재사용)
@@ -73,6 +73,16 @@ APPROACH_ENTRANCE(문까지 이동) → REQUEST_ENTRY(admits) → LOAD_INTERIOR(
 | 월드 | `agent_events type=visibility.shown` (`how=casino/shop/home/look/minigame …`, 같은 correlationId) + `agent_heartbeats.place` |
 | 서버 | 공식 API 원장: `coin_transactions`(`CASINO_CHIP_BUY/SELL` 등), `vehicle_trades`, `fish_collection_rewards`, 농장 원장 |
 | 결과 | 돈, 아이템, 도감, 칭호, 내 차 선택(`player_vehicle_selections`) |
+
+- 실행기 결과에는 터미널 1 계약(`docs/agents/core-contract.md`)의 `serverProof`·`worldProof`를 채운다. 둘 다 있어야 확인된 성공이다
+  - 카지노: `{spins, chipsBought, chipsSold, net}` + `{place:'shop:casino', seat}`
+  - 쇼핑: `{itemId, price}` + `{place, at:'counter'}`
+  - 제작 차: `{tradeId, listingId, price}` + `{activeVehicle, vehicleAssetId}`
+- 실패 코드는 터미널 1의 실패 표(`failure-v1`)에 있는 코드를 쓴다. 새 열거형은 만들지 않는다
+  - 서버가 실내로 보지 않음: `STALE_WORLD_STATE`
+  - 자리 없음: `NO_SEAT`
+  - 정책 거절: `FORBIDDEN`
+  - 먼저 팔림: `CONFLICT`
 
 - 선택 기록만 있으면 성공이 아니다. 10분 넘게 `SELECTED`로 남은 실행은 `selectedNotStarted` 경고가 된다
 - 서버 결과만 있고 화면 증거가 없으면 `doneButInvisible` 경고가 된다
@@ -134,7 +144,7 @@ APPROACH_ENTRANCE(문까지 이동) → REQUEST_ENTRY(admits) → LOAD_INTERIOR(
 - 실행기 `agents/test/places.test.mjs`
   - 장소 목록: 사람 몫, 쏠림 배율, 캐시, 장애 때 지난 목록 유지
   - 자리 예약: 한 명만, 사람에게 양보, 재시작 반납
-  - 카지노: 정상 손익, `NOT_AT_PLACE`는 한 번만 재시도, `CONTENT_LOCKED`는 6시간 쉼, `SLOT_BUSY`, 베팅 중 양보
+  - 카지노: 정상 손익, `STALE_WORLD_STATE`는 한 번만 재시도, `CONTENT_LOCKED`는 6시간 쉼, `NO_SEAT`, 베팅 중 양보
   - 제작 차: 거르기, 같은 키, 409 다음 매물, 정책 거절 시 하루 쉼
   - 10→30→50명 시뮬레이션
 - `agents/test/shopping.test.mjs`: 계산대 자리 예약, 구경만, 모든 자리 반납

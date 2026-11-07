@@ -107,16 +107,18 @@ export class CarMarket {
         this.onEvent('car_market.bought', { listingId: listing.id, price, drawn: !!listing.drawn, active: !!chose?.ok });
         const name = listing.name ? `「${listing.name}」` : '제작 차';
         return { ok: true, coins: -price, vehicleAssetId: asset,
+          serverProof: { tradeId: buy.json?.tradeId ?? null, listingId: listing.id, price },
+          worldProof: { activeVehicle: !!chose?.ok, vehicleAssetId: asset },
           summary: `${listing.sellerNickname ?? '유저'}님의 ${name}를 ${price}냥에 사서 ${chose?.ok ? '내 차로 고름' : '보관 (내 차 고르기 실패)'}` };
       }
       const code = buy?.json?.code ?? null;
       if (buy?.status === 409 || buy?.status === 404) { this.log(`매물 ${listing.id} 이미 팔림 · 바뀜 → 다른 매물`); continue; } // 동시 구매: 한 명만 성공
       if (buy?.status === 403 || buy?.status === 422) {
         this.restUntil = this.now() + POLICY_REST_MS;
-        return { ok: false, failure: buy.status === 422 ? 'INSUFFICIENT_COIN' : 'POLICY_BLOCKED', summary: `차 구매 거절 (${code ?? buy.status}) → 하루 쉼` };
+        return { ok: false, failure: buy.status === 422 ? 'INSUFFICIENT_COIN' : 'FORBIDDEN', summary: `차 구매 거절 (${code ?? buy.status}) → 하루 쉼` };
       }
       return { ok: false, failure: buy ? 'SERVER_ERROR' : 'NETWORK', summary: `차 구매 실패 (${code ?? buy?.status ?? 'network'})` };
     }
-    return { ok: false, failure: 'SOLD_OUT', summary: '고른 매물이 모두 먼저 팔림' };
+    return { ok: false, failure: 'CONFLICT', summary: '고른 매물이 모두 먼저 팔림' };
   }
 }

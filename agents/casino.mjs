@@ -49,11 +49,11 @@ export function casinoFailure(r) {
   if (!r) return 'NETWORK';
   const code = r.json?.code ?? null;
   if (r.status === 422) return 'INSUFFICIENT_COIN';
-  if (PLACE_CODES.has(code)) return 'NOT_AT_PLACE';
+  if (PLACE_CODES.has(code)) return 'STALE_WORLD_STATE';
   if (r.status === 503 || r.status === 423 || code === 'CASINO_DISABLED') return 'CONTENT_LOCKED';
   if (r.status === 429) return 'RATE_LIMITED';
   if (r.status >= 500) return 'SERVER_ERROR';
-  return 'CASINO_REJECTED';
+  return 'INVALID_REQUEST';
 }
 
 // ---------- 강원아일랜드 (frontend gangwonCasino.js · shared/fishCart.json · seaFishingShore 와 같은 자리 — 테스트가 비교) ----------
@@ -229,7 +229,7 @@ export class Casino {
           if (idle && room) await this.walkIn(w, [idle]);
           await this.sleep(15_000 + this.rng() * 20_000);
           this.blockedUntil = this.now() + 20 * 60_000;
-          return { ok: false, failure: 'SLOT_BUSY', summary: '카지노 슬롯 자리가 모두 차서 구경만 하고 나옴', count: 0 };
+          return { ok: false, failure: 'NO_SEAT', summary: '카지노 슬롯 자리가 모두 차서 구경만 하고 나옴', count: 0 };
         }
         seat = { x: got.x, z: got.z };
       }
@@ -237,7 +237,7 @@ export class Casino {
       if (room) w.yaw = -Math.PI / 2; // 슬롯머신(−x)을 본다
       const exchange = () => this.api('POST', '/api/v1/casino/chips/exchange', { direction: 'BUY', quantity: spins * WAGER }, { idem: true }).catch(() => null);
       let buy = await exchange();
-      if (!buy?.ok && casinoFailure(buy) === 'NOT_AT_PLACE' && life.syncPlace) {
+      if (!buy?.ok && casinoFailure(buy) === 'STALE_WORLD_STATE' && life.syncPlace) {
         // 서버가 아직 카지노 안으로 못 봤다: 위치를 다시 보내고 한 번만 더 (같은 실패를 무한 반복하지 않음)
         this.log('카지노 안 위치가 서버에 아직 없음 → 다시 보내고 한 번 더');
         await life.syncPlace();
@@ -247,7 +247,7 @@ export class Casino {
       if (!buy?.ok) {
         const failure = casinoFailure(buy);
         if (failure === 'CONTENT_LOCKED') this.blockedUntil = this.now() + LOCKED_REST_MS;
-        else if (failure === 'NOT_AT_PLACE') this.blockedUntil = this.now() + NOT_INSIDE_REST_MS;
+        else if (failure === 'STALE_WORLD_STATE') this.blockedUntil = this.now() + NOT_INSIDE_REST_MS;
         return { ok: false, failure, summary: `카지노 칩 사기 실패 (${buy?.json?.code ?? buy?.status ?? 'network'})`, count: 0 };
       }
       for (let i = 0; i < spins; i++) {
@@ -266,7 +266,11 @@ export class Casino {
       this.record(net);
       this.log(`🎰 카지노 ${played}판 · 당첨 칩 ${won} · 결과 ${net >= 0 ? '+' : ''}${net}냥 (오늘 ${this.loss.net >= 0 ? '+' : ''}${this.loss.net}냥)`);
       if (room) await this.walkIn(w, [CASINO_ROOM.aisle, CASINO_ROOM.doorway, CASINO_ROOM.entry]);
-      return { summary: `카지노 슬롯 ${played}판 (${net >= 0 ? '+' : ''}${net}냥)`, count: played, coins: net };
+      // 터미널 1 증거 계약: 서버 원장(칩 사고팔기 · 판 수) + 월드(카지노 안 · 슬롯 자리) 가 있어야 확인된 성공
+      const serverProof = played ? { spins: played, chipsBought: spins * WAGER, chipsSold: left, net } : null;
+      const worldProof = { place: 'shop:casino', seat: lease?.held?.spotId ?? 'casino_slot' };
+      if (!played) return { ok: false, failure: 'NO_RESULT', summary: '카지노 칩은 샀지만 슬롯을 한 판도 못 돌림', count: 0, coins: net };
+      return { summary: `카지노 슬롯 ${played}판 (${net >= 0 ? '+' : ''}${net}냥)`, count: played, coins: net, serverProof, worldProof };
     } finally {
       await lease?.release();
       this.places?.bump('shop:casino', -1);

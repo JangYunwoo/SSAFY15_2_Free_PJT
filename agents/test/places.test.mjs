@@ -108,13 +108,13 @@ test('자리 예약: 같은 자리는 한 명만 · 사람이 오면 비켜 줌 
   assert.equal(srv.held.size, 0);
 });
 
-test('카지노 실패 분류: 위치(NOT_AT_PLACE) · 잠김(CONTENT_LOCKED) · 돈 · 네트워크를 구분한다', () => {
-  assert.equal(casinoFailure({ status: 403, json: { code: 'NOT_AT_CASINO' } }), 'NOT_AT_PLACE');
-  assert.equal(casinoFailure({ status: 403, json: { code: 'CASINO_TOO_FAR' } }), 'NOT_AT_PLACE');
+test('카지노 실패 분류: 위치(STALE_WORLD_STATE) · 잠김(CONTENT_LOCKED) · 돈 · 네트워크를 구분한다', () => {
+  assert.equal(casinoFailure({ status: 403, json: { code: 'NOT_AT_CASINO' } }), 'STALE_WORLD_STATE');
+  assert.equal(casinoFailure({ status: 403, json: { code: 'CASINO_TOO_FAR' } }), 'STALE_WORLD_STATE');
   assert.equal(casinoFailure({ status: 503, json: { code: 'CASINO_DISABLED' } }), 'CONTENT_LOCKED');
   assert.equal(casinoFailure({ status: 422, json: { code: 'INSUFFICIENT_COIN' } }), 'INSUFFICIENT_COIN');
   assert.equal(casinoFailure(null), 'NETWORK');
-  assert.equal(casinoFailure({ status: 400, json: { code: 'X' } }), 'CASINO_REJECTED');
+  assert.equal(casinoFailure({ status: 400, json: { code: 'X' } }), 'INVALID_REQUEST');
 });
 
 /** 카지노 서버 흉내: 서버 장소는 syncPlace 가 보내야 바뀐다 (실행기 기억이 아니라 섬 서버 위치로 판정) */
@@ -153,15 +153,17 @@ test('카지노: 입장 → 서버 장소 동기화 → 슬롯 자리 예약 →
   assert.notEqual(r.ok, false, r.summary);
   assert.equal(k.st.spins, 2);
   assert.equal(r.coins, -2000, '두 판 다 잃음: 돈을 복구해 주지 않는다');
+  assert.deepEqual(r.serverProof, { spins: 2, chipsBought: 20, chipsSold: 0, net: -2000 }, '터미널 1 계약: 서버 증거');
+  assert.equal(r.worldProof.place, 'shop:casino', '월드 증거');
   assert.ok(k.calls.indexOf('POST /api/v1/agent/spots/reserve') < k.calls.indexOf('POST /api/v1/casino/chips/exchange'), '자리 먼저');
   assert.equal(k.spots.held.size, 0, '자리 반납');
   assert.equal(k.w.place, 'world');
 });
 
-test('카지노: 서버가 카지노 안으로 못 보면 한 번만 다시 보내고, 그래도 안 되면 잠금이 아니라 NOT_AT_PLACE 로 30분 쉼', async () => {
+test('카지노: 서버가 카지노 안으로 못 보면 한 번만 다시 보내고, 그래도 안 되면 잠금이 아니라 STALE_WORLD_STATE 로 30분 쉼', async () => {
   const k = casinoWorld({ syncWorks: false });
   const r = await k.casino.play(k.life);
-  assert.equal(r.failure, 'NOT_AT_PLACE');
+  assert.equal(r.failure, 'STALE_WORLD_STATE');
   assert.equal(k.calls.filter((c) => c === 'POST /api/v1/casino/chips/exchange').length, 2, '한 번만 재시도');
   assert.equal(k.casino.candidate(), null, '쉬는 동안 다시 안 고름');
   assert.equal(k.spots.held.size, 0);
@@ -174,13 +176,13 @@ test('카지노: 닫혀 있으면(CONTENT_LOCKED) 6시간 쉬어 같은 실패�
   assert.ok(k.casino.blockedUntil - k.casino.now() >= 6 * 60 * 60_000 - 10_000);
 });
 
-test('카지노: 슬롯 자리가 모두 차면 겹쳐 서지 않고 로비에서 구경만 (SLOT_BUSY)', async () => {
+test('카지노: 슬롯 자리가 모두 차면 겹쳐 서지 않고 로비에서 구경만 (NO_SEAT)', async () => {
   const k = casinoWorld();
   const other = new SpotLease({ api: k.spots.api('other') });
   await other.reserve({ activity: 'casino_slot' });
   await new SpotLease({ api: k.spots.api('other2') }).reserve({ activity: 'casino_slot' });
   const r = await k.casino.play(k.life);
-  assert.equal(r.failure, 'SLOT_BUSY');
+  assert.equal(r.failure, 'NO_SEAT');
   assert.equal(k.st.spins, 0, '베팅 안 함');
   assert.ok(!k.calls.includes('POST /api/v1/casino/chips/exchange'));
 });
@@ -193,7 +195,7 @@ test('카지노: 베팅 중 사람이 그 슬롯에 오면 남은 판을 접고 
   const r = await k.casino.play(k.life);
   assert.ok(k.st.spins < 2, '양보 뒤 더 안 돌림');
   assert.equal(k.st.chips, 0, '남은 칩은 되팜');
-  assert.notEqual(r.failure, 'NOT_AT_PLACE');
+  assert.notEqual(r.failure, 'STALE_WORLD_STATE');
 });
 
 const listing = (o = {}) => ({ id: o.id ?? 'l1', status: 'ACTIVE', price: 3000, sellerNickname: '유저', drawn: true, createdAt: '2026-11-07T00:00:00Z', vehicleAssetId: 'v1', ...o });
@@ -239,7 +241,7 @@ test('제작 차 거래: 먼저 팔린 매물(409)은 다음 매물 → 사면 �
   assert.equal(await m.tick({ hasVehicle: true }), null, '6시간 안에는 다시 안 봄');
   t += 7 * 60 * 60_000; policy = true;
   const blocked = await m.tick({ hasVehicle: false });
-  assert.equal(blocked.failure, 'POLICY_BLOCKED');
+  assert.equal(blocked.failure, 'FORBIDDEN');
   t += 7 * 60 * 60_000;
   assert.equal(await m.tick({ hasVehicle: false }), null, '정책 거절 뒤 하루 쉼');
 });
