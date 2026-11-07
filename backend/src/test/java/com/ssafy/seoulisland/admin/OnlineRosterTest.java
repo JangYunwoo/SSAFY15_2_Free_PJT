@@ -42,7 +42,7 @@ class OnlineRosterTest {
         assertThat(out).containsEntry("count", 3).containsEntry("connections", 3).containsEntry("max", 300)
                 .containsEntry("humans", 2).containsEntry("members", 1).containsEntry("guests", 1).containsEntry("agents", 1);
         List<?> players = (List<?>) out.get("players");
-        assertThat(players.stream().map(p -> ((Map<?, ?>) p).get("kind")).toList()).containsExactly("human", "agent", "guest");
+        assertThat(players.stream().map(p -> String.valueOf(((Map<?, ?>) p).get("kind"))).toList()).containsExactly("human", "agent", "guest");
         Map<?, ?> a = (Map<?, ?>) players.get(1);
         assertThat(a.get("state")).isEqualTo("away");
         assertThat(a.get("place")).isEqualTo("farm");
