@@ -107,6 +107,10 @@ function pattern(k, s, colors, u, c, sn, w, out) {
   // 옆줄 흰 점 (붕장어) · 모비늘 (전갱이: 꼬리 쪽 옆줄이 굵고 진함) · 눈 뒤 줄 (우럭)
   else if (k === 'dotLine' && Math.abs(c - 0.12) < 0.04 && frac(u * 44) < 0.4) out.lerp(colors.white, 0.75 * w);
   else if (k === 'scutes' && Math.abs(c - 0.02) < 0.06 && u > 0.06 && u < 0.4 && frac(u * 60) < 0.55) out.lerp(dark, 0.4 * w);
+  // 등 안장 무늬 (까치상어): 등에서 옆구리 중간까지 내려오는 짙은 띠, 등 쪽이 넓고 아래로 갈수록 좁아짐
+  else if (k === 'saddles' && u > 0.08 && u < 0.72 && c > 0.05 && frac((u - 0.08) / 0.64 * (s.bars || 6)) < 0.18 + 0.2 * c) out.lerp(SHADE, 0.5 * w);
+  // 촘촘한 검은 점 (까치상어): 배를 뺀 몸 전체
+  else if (k === 'dots' && c > -0.35 && u > 0.04 && Math.sin(u * 96 + c * 3) * Math.sin(c * 34 + sn * 11) > 0.86) out.lerp(SHADE, 0.75 * w);
   else if (k === 'eyeStreaks' && u > 0.76 && u < 0.92 && (Math.abs(c - 0.05 - (0.9 - u)) < 0.03 || Math.abs(c + 0.25 - (0.9 - u)) < 0.03)) out.lerp(dark, 0.5 * w);
 }
 
@@ -124,7 +128,7 @@ function bodyTint(s, colors, u, c, sn, out) {
   if (s.scales && Math.abs(c - 0.12 - 0.05 * Math.sin(u * 3)) < 0.022 && u > 0.08 && u < GILL_U) out.lerp(dark, 0.18 * w);
   // 아가미: 뚜껑 선 + 앞쪽 뺨은 조금 밝게 (상어는 아가미구멍 다섯 줄)
   if (s.gills) {
-    for (let i = 0; i < s.gills; i++) if (Math.abs(u - (0.69 + i * 0.018)) < 0.004 && c > -0.35 && c < 0.45) out.lerp(dark, 0.45 * w);
+    for (let i = 0; i < s.gills; i++) if (Math.abs(u - (0.69 + i * 0.018)) < (s.gillW || 0.004) && c > -0.35 && c < 0.45) out.lerp(dark, (s.gillW ? 0.7 : 0.45) * w);
   } else if (Math.abs(u - GILL_U - 0.02 * c * c) < 0.007 && Math.abs(c) < 0.86) out.lerp(dark, 0.34 * w);
   else if (u > GILL_U + 0.01 && u < 0.97) out.lerp(colors.belly, 0.08 * w);
   // 입: 주둥이 끝에서 뒤로 (입이 큰 물고기는 길게)
@@ -238,23 +242,25 @@ function membrane(base, tips, colors, { scallop = 0.18, light = colors.fin } = {
 
 // 등 · 뒷지느러미 하나: 몸 등줄기(sign 1) · 배줄기(sign -1) 의 u0 ~ u1 에 뿌리를 묻고 살을 세움
 function edgeFin(s, colors, [u0, u1, height, kind], sign) {
-  const n = kind === 'band' ? Math.max(6, Math.round((u1 - u0) * 70)) : kind === 'spiny' ? 11 : kind === 'sickle' ? 6 : 8;
-  const sweep = { soft: 0.55, spiny: 0.3, sickle: 1.15, band: 0.35 }[kind];
+  const n = kind === 'band' ? Math.max(6, Math.round((u1 - u0) * 70)) : kind === 'spiny' ? 11 : kind === 'sickle' ? 6 : kind === 'fin' ? 10 : 8;
+  const sweep = { soft: 0.55, spiny: 0.3, sickle: 1.15, band: 0.35, fin: 0.7 }[kind];
   const base = [], tips = [];
   for (let i = 0; i < n; i++) {
     const t = i / (n - 1), u = u1 - t * (u1 - u0);
     let hh;
     if (kind === 'spiny') hh = t < 0.62 ? 0.78 + 0.28 * Math.sin((t / 0.62) * Math.PI * 0.9) : 0.95 * Math.sin(Math.PI * (0.18 + 0.82 * (t - 0.62) / 0.38) * 0.95) + 0.08;
     else if (kind === 'sickle') hh = Math.pow(1 - t, 1.5) * 0.92 + 0.08;
+    // fin: 상어 지느러미 — 앞은 곧게 솟아 둥근 꼭짓점, 뒤 가장자리는 오목하게 떨어지는 매끈한 삼각형
+    else if (kind === 'fin') hh = t < 0.28 ? 0.6 + 0.4 * Math.sin((t / 0.28) * Math.PI / 2) : 0.06 + 0.94 * Math.pow(1 - (t - 0.28) / 0.72, 1.7);
     else if (kind === 'band') hh = 0.45 + 0.55 * Math.pow(Math.sin(Math.PI * t), 0.5);
     else hh = Math.pow(Math.sin(Math.PI * (0.12 + 0.8 * t)), 0.7);
-    hh *= height * (i === 0 || i === n - 1 ? (kind === 'sickle' && i === 0 ? 1 : 0.25) : 1);
+    hh *= height * (i === 0 || i === n - 1 ? ((kind === 'sickle' || kind === 'fin') && i === 0 ? 1 : 0.25) : 1);
     const b = surface(s, u, sign, 0);
     b.y -= sign * Math.min(0.012, radius(u, s) * s.h * 0.15); // 뿌리는 몸 안으로
     base.push(b);
     tips.push(new V(b.x - sweep * hh, b.y + sign * hh, 0.004 * Math.sin(i * 1.7)));
   }
-  return membrane(base, tips, colors, { scallop: kind === 'spiny' ? 0.42 : kind === 'band' ? 0.1 : 0.2 });
+  return membrane(base, tips, colors, { scallop: kind === 'spiny' ? 0.42 : kind === 'band' ? 0.1 : kind === 'fin' ? 0.02 : 0.2 });
 }
 
 // 부채 (꼬리 · 가슴 · 배지느러미): 짧은 뿌리 선 위에서 살이 퍼짐. dir(k) 방향 · len(k) 길이, k = -1 ~ 1
@@ -278,10 +284,12 @@ function tailFin(s, colors) {
     square: (k) => tl * (0.9 + 0.12 * Math.abs(k)),
     point: (k) => tl * (1 - 0.55 * Math.abs(k)),
     shark: (k) => tl * (k > 0 ? 0.45 + 0.75 * Math.pow(k, 1.4) : 0.4 + 0.3 * Math.pow(-k, 1.4)),
+    // hetero: 진짜 상어 꼬리 — 위 잎이 길게 뒤로 뻗고 아래 잎은 짧은 삼각형, 사이가 오목
+    hetero: (k) => tl * (k > 0 ? 0.3 + 0.95 * Math.pow(k, 0.9) : 0.22 + 0.42 * Math.pow(-k, 1.3)),
   }[kind] || (() => tl);
-  const tilt = kind === 'shark' ? 0.25 : 0;
+  const tilt = kind === 'shark' ? 0.25 : kind === 'hetero' ? 0.32 : 0;
   return fan(colors, {
-    n: kind === 'point' ? 6 : 11, baseFrom: new V(0.012, -bh, 0), baseTo: new V(0.012, bh, 0), scallop: kind === 'point' ? 0.05 : 0.14,
+    n: kind === 'point' ? 6 : 11, baseFrom: new V(0.012, -bh, 0), baseTo: new V(0.012, bh, 0), scallop: kind === 'point' ? 0.05 : kind === 'hetero' ? 0.03 : 0.14,
     dir: (k) => new V(-Math.cos(k * A + tilt), Math.sin(k * A + tilt), 0), len,
   });
 }
@@ -425,7 +433,12 @@ export function buildCaughtFish(fish, { lite = false } = {}) {
   // 가슴지느러미 (양옆 아가미 뒤): 몸 겉면에서 뒤로 퍼지는 작은 부채
   // 날개 지느러미 (날치 · 성대): 살이 많고 넓게 퍼지는 큰 부채, 끝은 날개 색
   const wing = s.wing ? new THREE.Color(s.wing) : null;
-  const pecGeo = fan(wing ? { ...colors, fin: wing } : colors, {
+  // pecShape 'fin': 상어 가슴지느러미 — 살 홈 없는 큰 삼각형, 아래 뒤로 비스듬히 뻗음
+  const sharkPec = s.pecShape === 'fin';
+  const pecGeo = sharkPec ? fan(colors, {
+    n: 7, baseFrom: new V(0.02, -s.pec * 0.16, 0), baseTo: new V(-0.02, s.pec * 0.16, 0), scallop: 0.02,
+    dir: (k) => new V(-Math.cos(-0.75 + k * 0.45), Math.sin(-0.75 + k * 0.45), 0), len: (k) => s.pec * (k < 0 ? 1 - 0.1 * k : 1 - 0.75 * k),
+  }) : fan(wing ? { ...colors, fin: wing } : colors, {
     n: wing ? 12 : 7, baseFrom: new V(0, -s.pec * (wing ? 0.06 : 0.12), 0), baseTo: new V(0, s.pec * (wing ? 0.06 : 0.12), 0), scallop: wing ? 0.08 : 0.12,
     dir: (k) => new V(-Math.cos(k * (wing ? 0.75 : 0.55) - 0.2), Math.sin(k * (wing ? 0.75 : 0.55) - 0.2), 0), len: (k) => s.pec * (0.75 + 0.25 * Math.cos(k * 1.2)),
   });
@@ -434,8 +447,9 @@ export function buildCaughtFish(fish, { lite = false } = {}) {
     const at = surface(s, GILL_U - 0.035, -0.25, side * 0.97);
     const fin = new THREE.Mesh(pecGeo, finMat);
     fin.position.copy(at).addScaledVector(new V(0, 0, side), -0.004);
-    fin.rotation.y = side * 0.5;
+    fin.rotation.y = side * (sharkPec ? 0.65 : 0.5);
     fin.userData.side = side;
+    fin.userData.open = sharkPec ? 0.65 : 0.5;
     fin.name = 'pectoral';
     pectorals.push(fin);
     group.add(fin);
@@ -499,7 +513,7 @@ export function animateCaughtFish(pivot, t) {
   else if (tail) tail.rotation.y = Math.sin(t * 5) * 0.3; // 살랑살랑 (파닥거림은 징그러워 보여 줄임)
   for (const w of wiggle || []) w.obj.rotation[w.axis] = Math.sin(t * w.speed + w.phase) * w.amp;
   if (inner) inner.rotation.x = Math.sin(t * 5 + 0.8) * 0.04; // 몸통도 꼬리를 따라 살짝
-  for (const fin of pectorals || []) fin.rotation.y = fin.userData.side * (0.5 + Math.sin(t * 11) * 0.25);
+  for (const fin of pectorals || []) fin.rotation.y = fin.userData.side * ((fin.userData.open ?? 0.5) + Math.sin(t * 11) * 0.25);
   if (sparkle) {
     sparkle.rotation.x = t * 1.4;
     sparkle.material.opacity = 0.55 + Math.abs(Math.sin(t * 5)) * 0.45;
