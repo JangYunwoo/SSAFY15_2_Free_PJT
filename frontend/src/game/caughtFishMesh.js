@@ -243,7 +243,7 @@ function membrane(base, tips, colors, { scallop = 0.18, light = colors.fin } = {
 // 등 · 뒷지느러미 하나: 몸 등줄기(sign 1) · 배줄기(sign -1) 의 u0 ~ u1 에 뿌리를 묻고 살을 세움
 function edgeFin(s, colors, [u0, u1, height, kind], sign) {
   const n = kind === 'band' ? Math.max(6, Math.round((u1 - u0) * 70)) : kind === 'spiny' ? 11 : kind === 'sickle' ? 6 : kind === 'fin' ? 10 : 8;
-  const sweep = { soft: 0.55, spiny: 0.3, sickle: 1.15, band: 0.35, fin: 0.7 }[kind];
+  const sweep = { soft: 0.55, spiny: 0.3, sickle: 1.15, band: 0.35, fin: 0.45 }[kind];
   const base = [], tips = [];
   for (let i = 0; i < n; i++) {
     const t = i / (n - 1), u = u1 - t * (u1 - u0);
@@ -260,7 +260,7 @@ function edgeFin(s, colors, [u0, u1, height, kind], sign) {
     base.push(b);
     tips.push(new V(b.x - sweep * hh, b.y + sign * hh, 0.004 * Math.sin(i * 1.7)));
   }
-  return membrane(base, tips, colors, { scallop: kind === 'spiny' ? 0.42 : kind === 'band' ? 0.1 : kind === 'fin' ? 0.02 : 0.2 });
+  return membrane(base, tips, colors, { scallop: kind === 'spiny' ? 0.42 : kind === 'band' ? 0.1 : kind === 'fin' ? 0 : 0.2 });
 }
 
 // 부채 (꼬리 · 가슴 · 배지느러미): 짧은 뿌리 선 위에서 살이 퍼짐. dir(k) 방향 · len(k) 길이, k = -1 ~ 1
@@ -289,7 +289,7 @@ function tailFin(s, colors) {
   }[kind] || (() => tl);
   const tilt = kind === 'shark' ? 0.25 : kind === 'hetero' ? 0.32 : 0;
   return fan(colors, {
-    n: kind === 'point' ? 6 : 11, baseFrom: new V(0.012, -bh, 0), baseTo: new V(0.012, bh, 0), scallop: kind === 'point' ? 0.05 : kind === 'hetero' ? 0.03 : 0.14,
+    n: kind === 'point' ? 6 : 11, baseFrom: new V(0.012, -bh, 0), baseTo: new V(0.012, bh, 0), scallop: kind === 'point' ? 0.05 : kind === 'hetero' ? 0 : 0.14,
     dir: (k) => new V(-Math.cos(k * A + tilt), Math.sin(k * A + tilt), 0), len,
   });
 }
@@ -388,6 +388,8 @@ export function buildCaughtFish(fish, { lite = false } = {}) {
   };
   colors.dark = colors.back.clone().lerp(SHADE, 0.35);
   colors.pc = s.pc ? new THREE.Color(s.pc) : colors.dark.clone().lerp(SHADE, 0.3);
+  // solidFins (상어): 지느러미를 몸 색 그대로 — 뿌리 짙고 끝 밝은 반투명 막처럼 보이지 않게
+  if (s.solidFins) colors.fin = colors.base.clone().lerp(colors.back, 0.45);
   const pivot = new THREE.Group();
   const group = new THREE.Group();
   const bodyMat = toonMat({ vertexColors: true });
@@ -436,8 +438,8 @@ export function buildCaughtFish(fish, { lite = false } = {}) {
   // pecShape 'fin': 상어 가슴지느러미 — 살 홈 없는 큰 삼각형, 아래 뒤로 비스듬히 뻗음
   const sharkPec = s.pecShape === 'fin';
   const pecGeo = sharkPec ? fan(colors, {
-    n: 7, baseFrom: new V(0.02, -s.pec * 0.16, 0), baseTo: new V(-0.02, s.pec * 0.16, 0), scallop: 0.02,
-    dir: (k) => new V(-Math.cos(-0.75 + k * 0.45), Math.sin(-0.75 + k * 0.45), 0), len: (k) => s.pec * (k < 0 ? 1 - 0.1 * k : 1 - 0.75 * k),
+    n: 5, baseFrom: new V(0.03, -s.pec * 0.3, 0), baseTo: new V(-0.03, s.pec * 0.3, 0), scallop: 0,
+    dir: (k) => new V(-Math.cos(-0.8 + k * 0.3), Math.sin(-0.8 + k * 0.3), 0), len: (k) => s.pec * (k < 0 ? 1 : 1 - 0.7 * k),
   }) : fan(wing ? { ...colors, fin: wing } : colors, {
     n: wing ? 12 : 7, baseFrom: new V(0, -s.pec * (wing ? 0.06 : 0.12), 0), baseTo: new V(0, s.pec * (wing ? 0.06 : 0.12), 0), scallop: wing ? 0.08 : 0.12,
     dir: (k) => new V(-Math.cos(k * (wing ? 0.75 : 0.55) - 0.2), Math.sin(k * (wing ? 0.75 : 0.55) - 0.2), 0), len: (k) => s.pec * (0.75 + 0.25 * Math.cos(k * 1.2)),
@@ -450,6 +452,7 @@ export function buildCaughtFish(fish, { lite = false } = {}) {
     fin.rotation.y = side * (sharkPec ? 0.65 : 0.5);
     fin.userData.side = side;
     fin.userData.open = sharkPec ? 0.65 : 0.5;
+    fin.userData.flap = sharkPec ? 0.05 : 0.25; // 상어 가슴지느러미는 거의 안 움직임
     fin.name = 'pectoral';
     pectorals.push(fin);
     group.add(fin);
@@ -513,7 +516,7 @@ export function animateCaughtFish(pivot, t) {
   else if (tail) tail.rotation.y = Math.sin(t * 5) * 0.3; // 살랑살랑 (파닥거림은 징그러워 보여 줄임)
   for (const w of wiggle || []) w.obj.rotation[w.axis] = Math.sin(t * w.speed + w.phase) * w.amp;
   if (inner) inner.rotation.x = Math.sin(t * 5 + 0.8) * 0.04; // 몸통도 꼬리를 따라 살짝
-  for (const fin of pectorals || []) fin.rotation.y = fin.userData.side * ((fin.userData.open ?? 0.5) + Math.sin(t * 11) * 0.25);
+  for (const fin of pectorals || []) fin.rotation.y = fin.userData.side * ((fin.userData.open ?? 0.5) + Math.sin(t * 11) * (fin.userData.flap ?? 0.25));
   if (sparkle) {
     sparkle.rotation.x = t * 1.4;
     sparkle.material.opacity = 0.55 + Math.abs(Math.sin(t * 5)) * 0.45;
