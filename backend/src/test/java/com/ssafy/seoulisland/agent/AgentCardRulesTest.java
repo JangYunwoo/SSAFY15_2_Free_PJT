@@ -66,4 +66,37 @@ class AgentCardRulesTest {
         nick.put("nickname", "아홉글자닉네임이다");
         assertThatThrownBy(() -> AgentCardRules.normalize(nick)).isInstanceOf(ApiProblem.class);
     }
+
+    @Test
+    @DisplayName("목표 종류: 1~3개를 섞을 수 있고, 꿈 문장이 없으면 첫 종류로 채우며, 없는 종류 · 저축형 도박 중독은 거절")
+    void 목표_종류() {
+        Map<String, Object> mixed = valid();
+        mixed.remove("wish");
+        mixed.put("goalTypes", List.of("FISH_DEX", "HOME_OWNER"));
+        Map<String, Object> card = AgentCardRules.normalize(mixed);
+        assertThat(card).containsEntry("goalTypes", List.of("FISH_DEX", "HOME_OWNER")).containsEntry("wish", "물고기 도감 채우기");
+        Map<String, Object> unknown = valid();
+        unknown.put("goalTypes", List.of("ASTRONAUT"));
+        assertThatThrownBy(() -> AgentCardRules.normalize(unknown)).isInstanceOf(ApiProblem.class);
+        Map<String, Object> many = valid();
+        many.put("goalTypes", List.of("RICH", "GAME_ADDICT", "FISH_DEX", "SOCIAL"));
+        assertThatThrownBy(() -> AgentCardRules.normalize(many)).isInstanceOf(ApiProblem.class);
+        Map<String, Object> saverGambler = valid(); // 저축 70 · 카지노 never
+        saverGambler.put("goalTypes", List.of("GAMBLER"));
+        assertThatThrownBy(() -> AgentCardRules.normalize(saverGambler)).isInstanceOf(ApiProblem.class);
+    }
+
+    @Test
+    @DisplayName("목표 종류 무작위 뽑기: 1~3개, 돈 많이 벌기와 효율적으로 벌기는 같이 안 나온다")
+    void 목표_종류_뽑기() {
+        java.util.Random rng = new java.util.Random(7);
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int i = 0; i < 300; i++) {
+            List<String> t = AgentGoalTypes.draw(rng);
+            assertThat(t).hasSizeBetween(1, 3).doesNotHaveDuplicates();
+            assertThat(t.contains("RICH") && t.contains("EFFICIENT")).isFalse();
+            seen.addAll(t);
+        }
+        assertThat(seen).containsExactlyInAnyOrderElementsOf(AgentGoalTypes.CODES);
+    }
 }

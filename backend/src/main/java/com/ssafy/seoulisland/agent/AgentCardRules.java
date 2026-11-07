@@ -104,7 +104,14 @@ public final class AgentCardRules {
         card.put("likes", likes);
         card.put("dislikes", dislikes);
         card.put("casino", casino);
-        card.put("wish", text(in, "wish", 40, true));
+        List<String> goalTypes = AgentGoalTypes.normalize(in.get("goalTypes"), saving, casino); // 2026-11-07 목표 종류
+        Map<String, Object> wishIn = in;
+        if (!goalTypes.isEmpty() && (in.get("wish") == null || String.valueOf(in.get("wish")).isBlank())) {
+            wishIn = new LinkedHashMap<>(in);
+            wishIn.put("wish", AgentGoalTypes.of(goalTypes.get(0)).wish());
+        }
+        card.put("wish", text(wishIn, "wish", 40, true));
+        if (!goalTypes.isEmpty()) card.put("goalTypes", goalTypes);
         card.put("firstGoal", text(in, "firstGoal", 40, false));
         card.put("spending", spending);
         if (in.get("quirk") != null) card.put("quirk", text(in, "quirk", 60, false));

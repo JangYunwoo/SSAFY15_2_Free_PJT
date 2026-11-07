@@ -23,6 +23,7 @@ import { questSkill } from './skills/quest.mjs';
 import { Agenda, PRIORITY, ResourceLocks, TIMEOUT_MS } from './scheduler.mjs';
 import { Interest } from './interest.mjs';
 import { profileMultiplier } from './population.mjs';
+import { goalTypeMultiplier } from './planner.mjs';
 import { randomUUID } from 'node:crypto';
 
 const MIN_CAST_GAP_MS = 3200;  // 서버: 던지기 사이 3초 (FISH_CAST_COOLDOWN)
@@ -127,7 +128,8 @@ export class Life {
         * (this.learner?.activityMultiplier(candidate.id) ?? 1) * this.participation(candidate.id)
         * contextMultiplier(candidate.id, hour) * repetitionMultiplier(candidate.id, this.recent)
         // 15단계: 사람 집단 패턴(보조 신호, 0.75~1.3배) · 개인 프로필(선호 · 거의 안 함 · 반복 허용)
-        * (this.population?.multiplier(candidate.id, this.recent.at(-1)) ?? 1) * profileMultiplier(this.card.profile, candidate.id, this.recent);
+        * (this.population?.multiplier(candidate.id, this.recent.at(-1)) ?? 1) * profileMultiplier(this.card.profile, candidate.id, this.recent)
+        * goalTypeMultiplier(this.card, candidate.id); // 2026-11-07 목표 종류 (돈벌이 · 게임 중독 · 도감 …)
     }, this.rng)?.id ?? 'explore';
   }
 
