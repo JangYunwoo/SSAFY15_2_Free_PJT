@@ -45,7 +45,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class AgentUtterances {
 
     public static final List<String> INTENTS = List.of("CALL_NAME", "GREETING", "WHAT_DOING", "WHERE_ARE_YOU", "WHY", "INVITE", "INVITE_ACCEPT",
-            "INVITE_DECLINE", "ACTIVITY_COMMENT", "GOAL_PROGRESS", "RECENT_EVENT", "FOLLOW_UP", "ACKNOWLEDGE", "UNKNOWN");
+            "INVITE_DECLINE", "ACTIVITY_COMMENT", "GOAL_PROGRESS", "RECENT_EVENT", "FOLLOW_UP", "ACKNOWLEDGE", "UNKNOWN", "SMALL_TALK");
     public static final List<String> STYLES = List.of("casual", "polite", "terse", "playful");
     static final List<String> RELATIONS = List.of("stranger", "acquaintance", "friend", "close");
     static final Set<String> GENERIC_ACK = Set.of("ACK_SHORT", "CALL_ACK_READY");
@@ -258,6 +258,43 @@ public class AgentUtterances {
         if (!dry) {
             record(agentId, counterpart, templateId, intent, group, reply, messageId, state, now, req);
         }
+        return out;
+    }
+
+    public record SmallTalkRequest(String speechStyle, String activity, List<String> languages, String primaryLanguage, String koreanLevel, Long seed) {
+    }
+
+    /**
+     * 먼저 거는 잡담 (2026-11-07): 고정 문장 대신 유저 채팅에서 배운 SMALL_TALK 후보에서 반복 없이 무작위로 고른다.
+     * 존댓말은 존댓말만, 나머지는 내 말투 → 반말 → 장난 → 짧은 말 순으로 찾고, 서버 전체에서 2시간 안에 다른 에이전트가 쓴 말은 피한다. 없으면 null (말하지 않음).
+     */
+    @Transactional
+    public Map<String, Object> smallTalk(UUID agentId, SmallTalkRequest req) {
+        requireAgent(agentId);
+        Instant now = clock.instant();
+        String style = req != null && req.speechStyle() != null && STYLES.contains(req.speechStyle()) ? req.speechStyle() : "casual";
+        String primary = req == null || req.primaryLanguage() == null ? "ko" : req.primaryLanguage();
+        boolean simple = "ko".equals(primary) && req != null && "basic".equals(req.koreanLevel());
+        Lang lang = new Lang(primary, simple);
+        SelectRequest probe = new SelectRequest(null, "-", null, req == null ? null : req.activity(), null, null, style, List.of(), null, true);
+        Random rng = new Random(req != null && req.seed() != null ? req.seed() : now.toEpochMilli() ^ agentId.hashCode());
+        Set<UUID> busy = new java.util.HashSet<>(db.sql("SELECT DISTINCT template_id FROM agent_utterance_usage WHERE template_id IS NOT NULL AND used_at > ? AND intent='SMALL_TALK'")
+                .param(Timestamp.from(now.minus(Duration.ofHours(2)))).query(UUID.class).list());
+        Pick p = null;
+        // 존댓말 에이전트는 존댓말만, 나머지는 내 말투 → 반말 → 장난 → 짧은 말
+        List<String> order = "polite".equals(style) ? List.of("polite") : new ArrayList<>(new java.util.LinkedHashSet<>(List.of(style, "casual", "playful", "terse")));
+        for (String s : order) {
+            for (int tries = 0; tries < 3 && p == null; tries++) {
+                Pick c = pick(agentId, null, "SMALL_TALK", s, "stranger", probe, null, now, rng, null, null, lang);
+                if (c != null && !busy.contains(c.c().id())) p = c;
+                else if (c == null) break;
+            }
+            if (p != null) break;
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("text", p == null ? null : p.c().text());
+        out.put("why", p == null ? "배운 잡담 후보가 없거나 모두 최근에 씀 · 말하지 않음" : "유저 채팅에서 배운 말 · " + p.why());
+        if (p != null) record(agentId, null, p.c().id(), "SMALL_TALK", p.c().group(), p.c().text(), null, null, now, probe);
         return out;
     }
 
