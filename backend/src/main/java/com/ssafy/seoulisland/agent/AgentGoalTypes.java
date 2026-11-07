@@ -44,8 +44,8 @@ public final class AgentGoalTypes {
 
     /** 카드 검사: 1~3개, 정해진 목록에서만, 저축 성향이 아주 높으면(80+) 도박 중독은 안 됨 */
     static List<String> normalize(Object raw, int saving, String casino) {
-        if (raw == null) return List.of();
-        if (!(raw instanceof List<?> list) || list.isEmpty() || list.size() > 3)
+        if (raw == null || (raw instanceof List<?> empty && empty.isEmpty())) return List.of();
+        if (!(raw instanceof List<?> list) || list.size() > 3)
             throw new ApiProblem(400, "INVALID_CARD", "목표 종류는 1~3개입니다.");
         List<String> out = new ArrayList<>();
         for (Object o : list) {
