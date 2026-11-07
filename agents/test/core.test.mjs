@@ -163,6 +163,13 @@ test('lease: 얻으면 token, 다른 실행기가 쥐면 멈추고, 옛 서버(4
   assert.equal(await net.acquire(), true);
   assert.equal(await net.renew(), true, '네트워크 오류여도 만료 전이면 계속');
 
+  const down = new LeaseClient({ api: async () => ({ status: 500, ok: false }) });
+  assert.equal(await down.acquire(), true, '서버 오류로는 멈추지 않는다 (확실한 409 만 멈춤)');
+  const pushed = new LeaseClient({ api: async () => (pushed.calls++ === 0 ? { status: 409, ok: false, json: { code: 'LEASE_HELD' } } : null) });
+  pushed.calls = 0;
+  assert.equal(await pushed.acquire(), false);
+  assert.equal(await pushed.acquire(), false, '밀려난 뒤 네트워크 오류여도 계속 멈춤');
+
   const old = new LeaseClient({ api: async () => ({ status: 404, ok: false }) });
   assert.equal(await old.acquire(), true);
   assert.equal(old.fencingToken(), null, '옛 서버에는 token 을 싣지 않는다');

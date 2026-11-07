@@ -253,7 +253,7 @@ public class AgentMind {
         } else if (brain.available()) {
             Instant t0 = clock.instant();
             Optional<String> raw = think(playerId, "decide", priority, priority == AgentAiGate.Priority.HIGH ? Duration.ZERO : DECIDE_CACHE,
-                    system(req.persona()), user(candidates, evidence));
+                    system(req.persona()), user(candidates.stream().filter(c -> !rejected.contains(c.id())).toList(), evidence));
             latency = (int) Duration.between(t0, clock.instant()).toMillis();
             String aiPick = raw.map(r -> field(r, "pick")).orElse(null);
             if (aiPick != null && ids.contains(aiPick)) {
