@@ -61,6 +61,18 @@ class AgentStoryPlanApiTest {
         return (Map<String, Object>) r.body().get("objective");
     }
 
+    private long rows(String sql, UUID playerId) {
+        Long n = jdbc.queryForObject(sql, Long.class, playerId);
+        return n == null ? 0 : n;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> passedCodes(Res r) {
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        for (Map<String, Object> b : (List<Map<String, Object>>) r.body().get("passedObjectives")) out.put((String) b.get("objective"), b.get("code"));
+        return out;
+    }
+
     @Test
     @DisplayName("원장 증거가 생기는 만큼만 다음 목표로 가고, 화면 전용 단계는 건너뛰고, 못 하는 단계 · 계속 실패한 단계는 건너뛴다")
     void 증거로만_진행() {
@@ -80,22 +92,38 @@ class AgentStoryPlanApiTest {
         assertThat(objective(second).get("allowedActions")).asList().contains("LICENSE_TEST");
 
         jdbc.update("INSERT INTO driving_license_tests(id,player_id,status,finished_at) VALUES (?,?, 'PASSED', now())", UUID.randomUUID(), id);
+        long coinsBefore = rows("SELECT count(*) FROM coin_transactions WHERE player_id=?", id);
         Res third = api().send("GET", "/api/v1/me/main-story/agent-plan", null, a);
-        assertThat(third.body()).containsEntry("act", "ACT1").containsEntry("status", "ACTIVE");
-        assertThat(objective(third)).containsEntry("code", "RIDE_TO_BORI").containsEntry("npcCode", "bori");
-        @SuppressWarnings("unchecked")
-        List<Map<String, Object>> passed = (List<Map<String, Object>>) third.body().get("passedObjectives");
-        assertThat(passed).extracting(b -> b.get("objective")).contains("CREATE_STARTER_VEHICLE", "COMPLETE_FIRST_RACE", "BATTLE_ROYALE");
-        assertThat(passed).allSatisfy(b -> assertThat(b.get("code")).isEqualTo("AGENT_UNSUPPORTED"));
-        assertThat(third.list("completedObjectives")).doesNotContain("CREATE_STARTER_VEHICLE", "COMPLETE_FIRST_RACE");
+        // ACT1 의 남은 단계(차 그리기 · 첫 레이스)는 실행기가 못 하므로 건너뛰고 실제 다음 막 ACT2 로 간다
+        assertThat(third.body()).containsEntry("act", "ACT2").containsEntry("status", "ACTIVE");
+        assertThat(objective(third)).containsEntry("code", "RIDE_TO_BORI").containsEntry("npcCode", "bori").containsEntry("act", "ACT2");
+        Map<String, Object> passed = passedCodes(third);
+        assertThat(passed).containsEntry("CREATE_STARTER_VEHICLE", "AGENT_UNSUPPORTED").containsEntry("COMPLETE_FIRST_RACE", "AGENT_UNSUPPORTED")
+                .containsEntry("BATTLE_ROYALE", "AGENT_UNSUPPORTED");
+        assertThat(passed.values()).allMatch("AGENT_UNSUPPORTED"::equals);
+        // 건너뛰기는 완료가 아니다: 완료 목록 · 완료 기록 · 보상이 생기지 않는다
+        assertThat(third.list("completedObjectives")).doesNotContain("CREATE_STARTER_VEHICLE", "COMPLETE_FIRST_RACE", "BATTLE_ROYALE");
+        assertThat(rows("SELECT count(*) FROM main_story_step_completions WHERE player_id=? AND step_code IN ('CREATE_STARTER_VEHICLE','COMPLETE_FIRST_RACE','BATTLE_ROYALE')", id)).isZero();
+        assertThat(rows("SELECT count(*) FROM drawn_vehicles WHERE owner_player_id=?", id)).isZero();
+        assertThat(rows("SELECT count(*) FROM racing_results WHERE player_id=?", id)).isZero();
+        assertThat(rows("SELECT count(*) FROM coin_transactions WHERE player_id=?", id)).as("건너뛰기 보상 없음").isEqualTo(coinsBefore);
 
-        // 실행기가 5번 실패해 막힘으로 저장한 단계는 다시 할 시각까지 건너뛰고 다음 단계가 나온다
-        api().sendWithHeaders("PUT", "/api/v1/agent/story/execution", Map.of("act", "ACT1", "objectiveCode", "RIDE_TO_BORI",
+        // 실행기가 5번 실패해 막힘으로 저장한 단계는 다시 할 시각까지 AGENT_FAILED_REPEATEDLY 로 건너뛰고 다음 단계가 나온다
+        api().sendWithHeaders("PUT", "/api/v1/agent/story/execution", Map.of("act", "ACT2", "objectiveCode", "RIDE_TO_BORI",
                 "taskKind", "NPC_CHAT", "status", "BLOCKED", "attempts", 5, "blockerCode", "NPC_BUSY",
                 "nextRetryAt", java.time.Instant.now().plusSeconds(3600).toString()), Map.of("Cookie", a));
         Res fourth = api().send("GET", "/api/v1/me/main-story/agent-plan", null, a);
         assertThat(objective(fourth)).containsEntry("code", "TRY_DELIVERY");
         assertThat(fourth.body()).containsEntry("status", "ACTIVE");
+        assertThat(passedCodes(fourth)).containsEntry("RIDE_TO_BORI", "AGENT_FAILED_REPEATEDLY").containsEntry("CREATE_STARTER_VEHICLE", "AGENT_UNSUPPORTED");
+        assertThat(fourth.list("completedObjectives")).doesNotContain("RIDE_TO_BORI");
+        assertThat(rows("SELECT count(*) FROM coin_transactions WHERE player_id=?", id)).isEqualTo(coinsBefore);
+
+        // 다시 할 시각이 지나면 그 단계가 다시 계획 대상이 된다
+        jdbc.update("UPDATE agent_story_execution SET next_retry_at = now() - interval '1 minute' WHERE player_id=?", id);
+        Res fifth = api().send("GET", "/api/v1/me/main-story/agent-plan", null, a);
+        assertThat(objective(fifth)).containsEntry("code", "RIDE_TO_BORI");
+        assertThat(passedCodes(fifth)).doesNotContainKey("RIDE_TO_BORI");
         assertThat(api().send("GET", "/api/v1/me/main-story/agent-plan", null, api().newSession()).status()).isEqualTo(403);
     }
 
