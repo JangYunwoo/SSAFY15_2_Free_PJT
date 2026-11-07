@@ -104,6 +104,7 @@ function AgentUsersLog() {
   return (
     <>
       <h3>AI 에이전트 유저</h3>
+      <WorkforceBar setError={setError} onChanged={load} />
       <div className="row">
         {data && <span className="muted">판단 AI {data.aiOnline ? '켜짐' : '꺼짐 · 규칙으로 동작'}</span>}
         {metrics && <span className="muted">최근 {metrics.windowHours}시간 · 일반 유저 {metrics.humanBaseline.activeUsers}명 평균 채팅 {Number(metrics.humanBaseline.avgChats).toFixed(1)}개 · 평균 길이 {Number(metrics.humanBaseline.avgLength).toFixed(1)}자</span>}
@@ -312,6 +313,42 @@ function HumanPatterns({ data }) {
       <p><b>행동 유형:</b> {(data.behaviorSignals || []).map((x) => `${PATTERN_LABEL[x.key] || x.key} ${x.users}명`).join(' · ') || '자료 없음'}</p>
       <p><b>자주 간 곳:</b> {(data.favoritePlaces || []).slice(0, 5).map((x) => `${x.place} ${x.users}명/${x.minutes}분`).join(' · ') || '자료 없음'}</p>
       <p><b>미니게임:</b> {(data.minigames || []).slice(0, 5).map((x) => `${x.game} ${x.count}판`).join(' · ') || '자료 없음'}</p>
+    </div>
+  );
+}
+
+const WORKFORCE_MODE = { auto: '교대 자동', all_in: '모두 출근', all_out: '모두 퇴근' };
+
+/** 맨 위 출퇴근 막대 (2026-11-07): 모두 출근 · 모두 퇴근 · 교대 자동(목표 동시 인원 · 교대 길이) */
+export function WorkforceBar({ setError, onChanged }) {
+  const [w, setW] = useState(null);
+  const [target, setTarget] = useState('');
+  const [shift, setShift] = useState('');
+  const load = useCallback(() => call('GET', '/admin/agents/workforce', null, null, 20_000).then((r) => {
+    setW(r); setTarget(String(r.targetOnline)); setShift(String(r.shiftHours));
+  }).catch((e) => setError(`출퇴근: ${why(e)}`)), [setError]);
+  useEffect(() => { load(); }, [load]);
+  const save = async (patch, label) => {
+    const reason = await askText(`${label} 이유`);
+    if (!reason || reason.trim().length < 2) return;
+    call('PUT', '/admin/agents/workforce', { ...patch, reason: reason.trim() }).then((r) => { setW(r); onChanged?.(); }).catch((e) => setError(why(e)));
+  };
+  if (!w) return <div className="card"><span className="muted">출퇴근 불러오는 중…</span></div>;
+  return (
+    <div className="card workforce-bar">
+      <div className="row">
+        <b>출퇴근</b>
+        <span>지금: {WORKFORCE_MODE[w.mode] || w.mode} · 출근 {w.onDutyNow}명 / 전체 {w.agents}명{w.mode === 'auto' ? ` (목표 ${w.targetOnline}명 · 예상 ${w.expectedOnDuty}명)` : ''}</span>
+        <button type="button" onClick={() => save({ mode: 'all_in' }, '모두 출근')} disabled={w.mode === 'all_in'}>모두 출근</button>
+        <button type="button" className="ghost" onClick={() => save({ mode: 'all_out' }, '모두 퇴근')} disabled={w.mode === 'all_out'}>모두 퇴근</button>
+        <button type="button" className="ghost" onClick={() => save({ mode: 'auto' }, '교대 자동')} disabled={w.mode === 'auto'}>교대 자동</button>
+      </div>
+      <div className="row">
+        <label>동시 접속 목표 <input aria-label="동시 접속 목표" type="number" min={0} max={500} value={target} onChange={(e) => setTarget(e.target.value)} style={{ width: 72 }} />명</label>
+        <label>교대 길이(출근 빈도) <input aria-label="교대 길이" type="number" min={1} max={24} value={shift} onChange={(e) => setShift(e.target.value)} style={{ width: 64 }} />시간마다 다시 뽑기</label>
+        <button type="button" className="ghost" onClick={() => save({ targetOnline: Number(target), shiftHours: Number(shift) }, '출퇴근 인원 · 교대 길이 변경')}>저장</button>
+        <span className="muted">교대 자동: 접속 시간대가 맞는 에이전트가 더 자주 출근하고, 출근 시각은 사람마다 어긋나서 한꺼번에 들고 나지 않습니다.</span>
+      </div>
     </div>
   );
 }
