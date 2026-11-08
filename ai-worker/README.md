@@ -115,7 +115,10 @@ ends in a car that is recognisably a car, in the player's design:
    `SILHOUETTE_MISMATCH` (side IoU vs the drawing < 0.70), `SILHOUETTE_LUMPY`
    (fills > 0.15 more than the drawing), `NO_WHEELS` (side view stands on one
    run), `ASYMMETRIC` (left/right symmetry error of the normalised body >
-   `MAX_ASYMMETRY` 0.06, `vehicle_views.symmetry_error`). A phone photo has no
+   `MAX_ASYMMETRY` 0.06, `vehicle_views.symmetry_error`), `OUT_OF_BOUNDS` (after
+   scaling to `TARGET_CAR_LENGTH_M` the width or height leaves the template's
+   `limitConfig.bounds` — a short tall city car would otherwise fail the job in
+   `glb_check` as `OUTPUT_BOUNDS_INVALID`). A phone photo has no
    white board, so its cut-out fills the whole frame; when the drawing fills
    ≥ 0.97 of its box the side comparison is skipped (`drawingIgnored`) and only
    the drawing-free checks run. Side checks need the

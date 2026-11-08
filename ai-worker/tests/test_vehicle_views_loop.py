@@ -54,6 +54,26 @@ class OneSidedProvider(CountingProvider):
         return GeneratedMesh(mesh=mesh, metadata={"provider": "one-sided"})
 
 
+class TallShortProvider(CountingProvider):
+    """A short, tall city car (h/l 0.67, inside the gate's 0.80): at 4.3 m long it is 2.89 m high."""
+
+    def generate(self, views, params) -> GeneratedMesh:
+        self.calls += 1
+        body = trimesh.creation.box(extents=(1.6, 1.45, 2.6))
+        body.apply_translation((0.0, 1.025, 0.0))
+        meshes = [body]
+        for z in (-0.85, 0.85):
+            for x in (-0.65, 0.65):
+                wheel = trimesh.creation.cylinder(radius=0.3, height=0.25, sections=24)
+                wheel.apply_transform(trimesh.transformations.rotation_matrix(1.5707963, (0, 1, 0)))
+                wheel.apply_translation((x, 0.3, z))
+                meshes.append(wheel)
+        mesh = trimesh.util.concatenate(meshes)
+        for _ in range(3):
+            mesh = mesh.subdivide()
+        return GeneratedMesh(mesh=mesh, metadata={"provider": "tall-short"})
+
+
 class TwoViewCase(LoopContractCase):
     def use_views(self, front: bytes, side: bytes) -> dict:
         self.front, self.side = front, side
@@ -168,6 +188,21 @@ class SymmetryThroughLoopTests(TwoViewCase):
         self.assertIn("ASYMMETRIC", metadata["qualityGate"]["failures"])
         self.assertGreater(metadata["qualityGate"]["metrics"]["symmetryError"], 0.06)
         self.assertLessEqual(metadata["symmetryError"], 0.06, "the shipped (template) body is symmetric")
+
+
+class BoundsThroughLoopTests(TwoViewCase):
+    def test_a_model_body_too_tall_for_the_template_bounds_falls_back_instead_of_failing(self):
+        # 1108 #3 현실 세트 c07(스마트 포투): heightM=2.828 > 2.8 로 OUTPUT_BOUNDS_INVALID 작업 실패였다
+        front = car_png(800, 600, (200, 200, 600, 440))
+        side = car_png(1000, 600, (100, 230, 900, 440))
+        self.state.jobs.append(self.use_views(front, side))
+        self.run_worker(provider=TallShortProvider(self.config()))
+        self.assertEqual(self.failures(), [], self.failures() and self.failures()[0].body)
+        metadata = self.completes()[0].body["metadata"]
+        self.assertEqual(metadata["bodySource"], "template")
+        self.assertIn("OUT_OF_BOUNDS", metadata["qualityGate"]["failures"])
+        self.assertGreater(metadata["qualityGate"]["metrics"]["heightM"], 2.8)
+        self.assertLessEqual(self.completes()[0].body["heightM"], 2.8)
 
 
 if __name__ == "__main__":

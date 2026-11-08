@@ -59,7 +59,7 @@ from .backend import (
 from .config import WorkerConfig, mask_secret
 from .drawing import Drawing, EmptyDrawing, read_drawing
 from .fish import DEFAULT_FISH_LENGTH_M, FishLimits, FishRejected, process_fish
-from .glb_check import RejectedOutput, inspect_glb
+from .glb_check import RejectedOutput, inspect_glb, resolve_limits
 from .inputs import prepare_image
 from .lease import Heartbeat, JobCancelled
 from .normalize import MeshError, assert_conventions, normalize_vehicle
@@ -684,14 +684,24 @@ class WorkerLoop:
         report = evaluate(generated.mesh, side, side_view=single_view)
         if report.passed:
             # 좌우 비대칭(한쪽만 있거나 찌그러진 몸통)도 모델 품질 실패다: 작업을 실패시키지 않고 템플릿 차로 대체한다
-            normalized, _ = normalize_vehicle(
+            normalized, size = normalize_vehicle(
                 generated.mesh, self._config.target_car_length_m, max_width_ratio=self._config.max_width_ratio)
             asymmetry = symmetry_error(normalized)
-            if asymmetry <= MAX_ASYMMETRY:
+            # 길이를 맞춘 뒤 템플릿 크기 한도(GLB 검사와 같은 값)를 넘는 몸통도 모델 품질 실패: 짧고 높은 차는
+            # 4.3 m 로 늘리면 2.8 m 를 넘어 OUTPUT_BOUNDS_INVALID 로 작업 전체가 실패했다
+            bounds = resolve_limits((job.vehicle_template or {}).get("limitConfig"))["bounds"]
+            out_of_bounds = [
+                label for label, value in (("widthM", size.width_m), ("heightM", size.height_m))
+                if not float((bounds.get(label) or {}).get("min", -np.inf)) <= value
+                <= float((bounds.get(label) or {}).get("max", np.inf))]
+            if asymmetry <= MAX_ASYMMETRY and not out_of_bounds:
                 return generated, {"bodySource": "model", "fallbackUsed": False, "qualityGate": report.as_metadata()}
+            failures = [*report.failures, *(["ASYMMETRIC"] if asymmetry > MAX_ASYMMETRY else []),
+                        *(["OUT_OF_BOUNDS"] if out_of_bounds else [])]
             report = dataclasses.replace(
-                report, passed=False, failures=[*report.failures, "ASYMMETRIC"],
-                checks=[*report.checks, "symmetry"], metrics={**report.metrics, "symmetryError": round(asymmetry, 4)})
+                report, passed=False, failures=failures, checks=[*report.checks, "symmetry", "bounds"],
+                metrics={**report.metrics, "symmetryError": round(asymmetry, 4),
+                         "widthM": round(size.width_m, 3), "heightM": round(size.height_m, 3)})
 
         # A model fault, not the player's: say so in the log and the metadata,
         # and give them a car that is unmistakably a car, in their design.
