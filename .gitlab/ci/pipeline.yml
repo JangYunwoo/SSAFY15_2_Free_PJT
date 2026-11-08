@@ -111,7 +111,8 @@ backend-test:
   # `compile` runs on shard 1 only.
   # Job instances are named "backend-test 1/2" and "backend-test 2/2".
   parallel: 2
-  timeout: 30m
+  # A large promotion diff can spend most of 30 minutes compiling when the shared runner is saturated.
+  timeout: 50m
   variables:
     PASS_INPUTS: "backend shared npc-relay ai-worker scripts/backend-test-plan.sh scripts/run-backend-tests.sh scripts/ci-test-count.sh scripts/backend-test-shard.sh scripts/ci-pass-cache.sh scripts/ci-diff-base.sh scripts/run-backend-postgres-tests.sh scripts/migration-upgrade-check.sh scripts/check-migration-immutable.sh scripts/test-check-migration-immutable.sh scripts/check-deploy-scripts.sh scripts/test-check-deploy-scripts.sh scripts/check-ci-report-secrets.sh scripts/test-check-ci-report-secrets.sh"
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
@@ -240,7 +241,8 @@ python-test:
   extends: .test
   image: python:3.11-slim@sha256:673719e071ecf27434fd2635bbd8d00f49f4fdd81f243143438a42ced8bedf60
   allow_failure: true
-  timeout: 15m
+  # Installing the AI worker stack and running its CPU-only image tests exceeded 15 minutes under runner load.
+  timeout: 30m
   variables:
     PIP_CACHE_DIR: "$CI_PROJECT_DIR/.pip"
     PIP_DISABLE_PIP_VERSION_CHECK: "1"
