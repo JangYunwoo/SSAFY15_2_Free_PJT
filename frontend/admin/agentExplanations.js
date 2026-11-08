@@ -9,7 +9,7 @@ export const ACTIVITY_NAME = {
 
 export const FACTOR_NAME = {
   personality: '성향', like: '좋아함', bias: '관리자 조정', interest: '관심 변화', learned: '경험 학습', participation: '안 해 본 콘텐츠',
-  context: '시간대', repetition: '반복', population: '사람 패턴', profile: '개인 프로필', goalType: '목표 종류', content: '콘텐츠 인원',
+  context: '시간대', repetition: '반복', population: '사람 패턴', profile: '개인 프로필', goalType: '목표 종류', content: '콘텐츠 인원', weight: '후보 무게',
 };
 
 export const LLM_STATUS = {
