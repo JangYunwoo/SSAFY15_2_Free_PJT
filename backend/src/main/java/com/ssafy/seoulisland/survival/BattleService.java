@@ -197,6 +197,35 @@ public class BattleService {
         r.join(me.playerId(),me.nickname(),store.bank(me.playerId()),SurvivalService.cleanLook(look),now);rooms.put(r.id,r);membership.put(me.playerId(),r.id);return addressed(r,r.view(me.playerId(),now,true));
     }
     private boolean hasCode(String code){return rooms.values().stream().anyMatch(r->code.equals(r.joinCode));}
+    public synchronized Object rematch(PlayerPrincipal me,UUID id){
+        BattleMatch previous=room(id);
+        synchronized(previous){
+            BattleMatch.require(previous.fps!=null&&!previous.practice&&previous.phase.equals("finished")&&
+                ("last_standing".equals(previous.endReason)||"time_limit".equals(previous.endReason)),"정상 종료된 대전에서 재경기를 시작해 주세요");
+            var player=previous.member(me.playerId());
+            UUID active=membership.get(me.playerId());
+            if(previous.rematchRoom!=null&&previous.rematchRoom.equals(active)){
+                BattleMatch next=room(active);
+                return addressed(next,next.view(me.playerId(),System.currentTimeMillis(),true));
+            }
+            BattleMatch.require(!player.left&&id.equals(active),"이 경기에 참가했던 플레이어만 재경기에 참가할 수 있어요");
+            if(previous.rematchRoom==null){
+                refuseIfDraining();requireRoomCapacity(1);
+                create(me,player.look,previous.roomName,previous.visibility,previous.gameMode,previous.fps.mapId);
+                previous.rematchRoom=membership.get(me.playerId());
+            }else{
+                BattleMatch next=room(previous.rematchRoom);
+                synchronized(next){
+                    BattleMatch.require(next.phase.equals("waiting"),"이미 시작한 재경기예요. 새 대기실을 만들어 주세요");
+                    refuseIfDraining();requireJoinCapacity(next);
+                    joinRoom(me,next,player.look);
+                }
+            }
+            BattleMatch next=room(previous.rematchRoom);
+            if(next.gameMode.equals("team"))next.member(me.playerId()).team=player.team;
+            return addressed(next,next.view(me.playerId(),System.currentTimeMillis(),true));
+        }
+    }
     public synchronized Object join(PlayerPrincipal me,UUID id,JsonNode look){BattleMatch r=room(id);BattleMatch.require(r.visibility.equals("public"),"비공개 방은 참가 코드로 입장해 주세요");return joinRoom(me,r,look);}
     public synchronized Object joinCode(PlayerPrincipal me,String code,JsonNode look){
         String cleaned=code==null?"":code.strip().toUpperCase(Locale.ROOT);BattleMatch.require(cleaned.matches("[A-HJ-NP-Z2-9]{6}"),"6자리 참가 코드를 입력해 주세요");
@@ -456,7 +485,7 @@ public class BattleService {
                 // A-3 6단계: 강제 종료 기록이 저장되면 60초 기다리지 않고 바로 정리
                 boolean adminSettled=r.adminEnd!=null&&state.adminAuditSaved.isDone();
                 boolean emptyPractice=r.practice&&(r.fps==null||!r.phase.equals("playing"))&&r.players.values().stream().noneMatch(p->!p.bot&&!p.left);
-                if(r.players.isEmpty()||emptyPractice||(r.phase.equals("finished")&&recorded.contains(r.id)&&now-r.finishedAt>60_000)||adminSettled||(aborted(r)&&state.allLeftRequested)||expiredWaiting(r,now)){
+                if(r.players.isEmpty()||emptyPractice||(r.phase.equals("finished")&&recorded.contains(r.id)&&now-r.finishedAt>(r.fps==null?60_000:300_000))||adminSettled||(aborted(r)&&state.allLeftRequested)||expiredWaiting(r,now)){
                     if(state.start!=null){state.start.cancelled=true;if(state.start.committed){state.abortRequired=true;submitAbort(r,state);}}
                     if(state.start!=null||state.inFlight!=null||state.abortRequired||r.phase.equals("finished")&&!recorded.contains(r.id)&&!aborted(r))continue;
                     if(r.adminEnd!=null&&!adminSettled)continue;

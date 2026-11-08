@@ -14,7 +14,7 @@ final class BattleMatch {
     static final int MAX_BULLETS=512,PREWARM_BULLETS=64;
     final ArrayDeque<Bullet> freeBullets=new ArrayDeque<>(MAX_BULLETS);
     final Random random;
-    UUID host;
+    UUID host,rematchRoom;
     String phase="waiting";
     long startsAt,finishedAt,lastStep,lastBroadcast;
     double elapsed,scale=1;
