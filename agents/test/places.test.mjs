@@ -338,3 +338,23 @@ test('줄 서기: 시간 안에 차례가 안 오면 줄에서 빠지고 null ·
   assert.equal(await refusing.waitInLine({ activity: 'x', place: 'p', sleep: async () => { slept++; } }), null);
   assert.equal(slept, 0);
 });
+
+test('1108 회귀: 차 구매는 판매 글 버전을 If-Match 로 보낸다 — 예전엔 서버가 428 IF_MATCH_REQUIRED 로 모든 에이전트 구매를 거절', async () => {
+  const calls = [];
+  const api = async (method, path, body, opts) => {
+    calls.push({ method, path, opts });
+    if (path.startsWith('/api/v1/market/vehicle-listings?')) return { ok: true, json: { items: [listing({ id: 'd9', price: 1000, vehicleAssetId: 'dv9', drawn: true, listingVersion: 3 })] } };
+    if (path.endsWith('/d9/purchase')) {
+      if (opts?.headers?.['If-Match'] !== '"3"') return { ok: false, status: 428, json: { code: 'IF_MATCH_REQUIRED' } };
+      return { ok: true, json: { vehicleAssetId: 'dv9', tradeId: 't9' } };
+    }
+    if (path === '/api/v1/me/drawn-vehicles/dv9/active') return { ok: true, json: {} };
+    return { ok: false, status: 404, json: {} };
+  };
+  const m = new CarMarket({ card: { loginId: 'car09', nickname: '버전차', wish: '슈퍼카 갖기' }, api, now: () => Date.now(), rng: () => 0.5, coins: () => 10000 });
+  const r = await m.shop();
+  assert.equal(r.ok, true, r.summary);
+  assert.equal(r.drawnVehicleId, 'dv9');
+  const buy = calls.find((c) => c.path.endsWith('/purchase'));
+  assert.equal(buy.opts.idem, true, '멱등 키도 그대로');
+});
