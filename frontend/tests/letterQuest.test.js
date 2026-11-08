@@ -271,7 +271,8 @@ test('quest help shows one fixed reward amount, never a range', () => {
   assert.doesNotMatch(bang, /rewardMin|rewardMax/);
 });
 
-test('편지 창 길 안내 단추는 그림자 없이 (보상 칸과 같은 납작한 모양)', () => {
+test('편지 창 길 안내 단추는 평소 그림자만 없음 · 누를 때 효과는 그대로', () => {
   const css = readFileSync(new URL('../src/styles/style.css', import.meta.url), 'utf8');
   assert.match(css, /\.quest-help-actions > \.quest-help-go \{ box-shadow: none; \}/);
+  assert.match(css, /\.quest-help-actions > \.quest-help-go:active \{ box-shadow: var\(--shadow-sm\); \}/, '누를 때 효과는 다른 단추와 같게');
 });
