@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { call } from '../src/api/v1.js';
 import { why } from './adminFormat.js';
-import { askText } from './adminDialog.js';
+import { askConfirm, askText } from './adminDialog.js';
 import { AgentConsole, CreateAgent, CreateButtons, KOREAN_LEVEL_LABEL, LOCALE_LABEL } from './AgentConsole.jsx';
 import AgentUtterances from './AgentUtterances.jsx';
 import { fillResultText, populationStatusText } from './agentPopulationStatus.js';
@@ -141,6 +141,7 @@ export function AgentOverview({ onOpenTab, onCreate }) {
       </details>
       <details><summary>정체성 · 사람 집단 · 집/차 · 실제 유저 행동패턴</summary>
         {data?.identity && <IdentityMix data={data.identity} />}
+        <IdentityTargets onError={setError} />
         {population && <PopulationPanel data={population} onRefresh={async () => {
           const reason = await askText('사람 집단 패턴을 지금 다시 만드는 이유');
           if (!reason || reason.trim().length < 2) return;
@@ -570,6 +571,40 @@ export function MovementPanel({ data }) {
         ))}</tbody>
       </table>}
       {crowded.length > 0 && <p className="muted">붐비는 곳 ({data.cellMeters}m 칸): {crowded.slice(0, 5).map((c) => `(${Math.round(c.x)}, ${Math.round(c.z)}) ${c.agents}명${c.stuck ? ` · 막힘 ${c.stuck}` : ''}`).join(' / ')}</p>}
+    </div>
+  );
+}
+
+/**
+ * 정체성 목표 (작업지시 5번): 외국인 비율 · 목표 30% · 다음 생성 확률, 숫자 꼬리 닉네임 정리 (미리보기 → 확인 → 적용).
+ * 적용은 닉네임만 바꾼다 (내부 id · 로그인 id 그대로) · 여러 명을 한꺼번에 바꾸므로 최종 확인만 받는다
+ */
+export function IdentityTargets({ onError }) {
+  const [id, setId] = useState(null);
+  const [plan, setPlan] = useState(null);
+  const [msg, setMsg] = useState('');
+  const load = useCallback(() => { call('GET', '/admin/agents/identity').then(setId).catch((e) => onError?.(why(e))); }, [onError]);
+  useEffect(load, [load]);
+  const preview = () => call('GET', '/admin/agents/nicknames/digit-tail').then(setPlan).catch((e) => onError?.(why(e)));
+  const apply = async () => {
+    const n = (plan?.items || []).filter((x) => x.proposed).length;
+    if (!n || !(await askConfirm(`숫자 꼬리 닉네임 ${n}명의 이름을 미리보기대로 바꿀까요? (로그인 아이디 · 기록은 그대로)`, { title: '닉네임 정리', danger: true }))) return;
+    call('POST', '/admin/agents/nicknames/digit-tail/apply', { seed: plan.seed }).then((r) => { setMsg(`${r.renamed}명 이름을 바꿨어요.`); setPlan(null); load(); })
+      .catch((e) => onError?.(why(e)));
+  };
+  if (!id) return null;
+  const pct = (x) => `${Math.round((Number(x) || 0) * 100)}%`;
+  const RULE = { strip: '숫자만 뗌', new: '새 이름', skip: '직접 정해 주세요' };
+  return (
+    <div className="card inner">
+      <p><b>외국인 비율</b> {pct(id.foreignShare)} ({id.foreign}/{id.cards}명) · 목표 {pct(id.foreignTarget)} (약 {id.foreignTargetCount}명) · 다음 생성 때 외국인 확률 {pct(id.nextForeignChance)}
+        <small className="muted"> — 있는 에이전트는 지우지 않고 새로 만드는 쪽으로 맞춰요</small></p>
+      <p><b>숫자 꼬리 닉네임</b> {id.digitTail}명 {id.digitTail > 0 && <button type="button" className="ghost" onClick={preview}>정리 미리보기</button>} {msg && <span className="muted">{msg}</span>}</p>
+      {plan && <>
+        <table><thead><tr><th>지금 이름</th><th>바뀔 이름</th><th>규칙</th></tr></thead>
+          <tbody>{plan.items.map((x) => <tr key={x.playerId}><td>{x.nickname}</td><td>{x.proposed || '-'}</td><td>{RULE[x.rule] || x.rule}</td></tr>)}</tbody></table>
+        <button type="button" onClick={apply} disabled={!plan.items.some((x) => x.proposed)}>미리보기대로 적용</button>
+      </>}
     </div>
   );
 }

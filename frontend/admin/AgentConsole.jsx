@@ -487,12 +487,18 @@ export function CreateAgent({ onCreated, setError, intent = null, onIntentUsed }
   };
   return (
     <div className="card agent-create">
-      <div className="row agent-create-top" role="group" aria-label="초안 만들기">
-        {CREATE_ACTIONS.map((a) => <button type="button" key={a.mode} className={a.mode === 'ai' ? '' : 'ghost'} disabled={!!busy} onClick={() => create(a.mode)}>{busy === a.mode ? '만드는 중…' : a.label}</button>)}
+      {/* 작업지시 5번: 저장 버튼은 늘 보이는 위쪽 막대에 (아래에도 보조 저장) · 예상 행동 요약도 위에 */}
+      <div className="agent-create-bar">
+        <div className="row agent-create-top" role="group" aria-label="초안 만들기">
+          {CREATE_ACTIONS.map((a) => <button type="button" key={a.mode} className={a.mode === 'ai' ? '' : 'ghost'} disabled={!!busy} onClick={() => create(a.mode)}>{busy === a.mode ? '만드는 중…' : a.label}</button>)}
+        </div>
+        <button type="button" className="agent-create-save" onClick={save} disabled={!card.nickname.trim()}>저장</button>
+        <small className="muted agent-create-summary">{card.nickname.trim() || '닉네임 없음'} · {LOCALE_LABEL[card.locale || 'ko-KR'] || card.locale} · 예상 {preview.share.slice(0, 3).map(([k, v]) => `${k} ${v}%`).join(' · ')}</small>
       </div>
       {draft && <p className="muted">초안 출처: {draft.by === 'ai' ? 'AI' : '규칙 생성기'} · {draft.reason}{draft.issues.length ? ` · ${draft.issues.join(' / ')}` : ''}</p>}
       {draft?.validation && <p className="muted">검증: {validationLine(draft.validation)}</p>}
       {notice && <p role="status">{notice}</p>}
+      <div className="agent-create-grid">
       <fieldset><legend>기본</legend><div className="row">
         <input aria-label="새 에이전트 닉네임" value={card.nickname} maxLength={8} placeholder="닉네임 1~8글자" onChange={(e) => set({ nickname: e.target.value })} />
         <button type="button" className="ghost" onClick={() => loadNicknames(false)}>다른 닉네임 후보 보기</button>
@@ -545,7 +551,8 @@ export function CreateAgent({ onCreated, setError, intent = null, onIntentUsed }
       <fieldset><legend>행동 프로필 <button type="button" className="ghost" disabled={busy === 'profile'} onClick={regenerateProfile}>행동 프로필 다시 만들기</button></legend>
         <p className="muted">{profileText(card.profile)}</p>
       </fieldset>
-      <p><b>예상 행동:</b> {preview.share.map(([k, v]) => `${k} ${v}%`).join(' · ')} — {preview.notes.join(' · ')}</p>
+      <fieldset><legend>예상 행동</legend><p className="muted">{preview.share.map(([k, v]) => `${k} ${v}%`).join(' · ')} — {preview.notes.join(' · ')}</p></fieldset>
+      </div>
       <div className="row agent-create-actions">
         <button type="button" onClick={save} disabled={!card.nickname.trim()}>저장</button>
         <span className="muted">초안은 저장되지 않습니다. 확인 뒤 [저장]을 누르면(관리자 승인) 실행기가 15초 안에 카드를 읽고 같은 공통 비밀번호로 계정을 만든 뒤 입장합니다.</span></div>
