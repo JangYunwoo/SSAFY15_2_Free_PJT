@@ -37,6 +37,11 @@
 //                    채팅 15~30초마다 ([부하테스트] 문구, --swear 0.15 는 욕설) · 이모트 10~20초마다 · 봇 10% 는 1~2분마다 가게에 20초 들어갔다 나옴
 //    --battle n      배틀로얄 연습방 n 개 (실제 사용자 1명 + 서버 AI 7명인 A 시나리오). 끝나면 다시 엶
 //    --battle-network n  방마다 고유 계정과 실제 WebSocket 8개를 쓰는 B 시나리오. --battle-visibility public|private
+//    --guard         150명 실험(문종빈/1108/4) 중단 기준: 오류율 5%·API p95 5초 2구간 연속, CPU 95% 5분, DB pool timeout,
+//                    서버 재시작 · 응답 없음 · heap 98% 면 그 자리에서 멈추고 summary.abort 에 이유 · 시각을 남김 (agent-society.mjs stopReason)
+//    --api-every s   섬 봇마다 s초(±50%)마다 입장 API 4개(me · wallet · worlds · island)를 다시 불러 정상 구간에도 API 응답시간이 쌓이게 함
+//  150명 실험 지표 (모든 시나리오): Hikari active · pending · timeout, 서버 uptime(재시작), heap 최대값,
+//    E 는 burst.onlineAllMs (N명 모두 welcome 까지) · burst.recoveryMs (모두 들어온 뒤 pending 0 · CPU 80% 미만이 15초 이어질 때까지)
 // ============================================================
 import { connect } from 'node:net';
 import { connect as tlsConnect } from 'node:tls';
@@ -44,6 +49,7 @@ import { randomBytes } from 'node:crypto';
 import { writeFileSync, appendFileSync, existsSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { encodeMove } from '../../frontend/src/game/netWire.js';
+import { stopReason } from './agent-society.mjs';
 import { BATTLE_NETWORK_DEFAULT_CLIENTS_PER_ROOM, createBattleNetworkStats, expandBattleNetworkMix, parseBattleNetworkMix, runBattleNetworkRoom, validateBattleNetworkOptions } from './battle-network.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -95,6 +101,8 @@ export async function runRealtime(args) {
   const BATTLE_NETWORK_ACCOUNTS = BATTLE_ROOM_SPECS.reduce((sum, shape) => sum + shape.players, 0);
   validateBattleNetworkOptions(BATTLE_NETWORK, BATTLE_VISIBILITY, BATTLE_PLAYERS_PER_ROOM, BATTLE_GAME_MODE, BATTLE_TEAM_ONE);
   const LOGIN_PER_MIN = Number(args['login-per-min'] ?? 0);
+  const GUARD = args.guard === 'true';
+  const API_EVERY_S = Number(args['api-every'] ?? 0);
   const METRICS_BASE = args['metrics-base'] && args['metrics-base'] !== 'true' ? String(args['metrics-base']) : null;
   // E 접속 폭주 (S12): --burst 초 안에 고르게 로그인 · 입장. --base2 가 있으면 --switch-at 초에 첫 서버를 정상 종료(/actuator/shutdown)
   //   → 첫 서버가 보낸 {t:reconnect,in} 대로 in ms 뒤 base2(같은 DB · 같은 ISLAND_RESUME_SECRET) 로 resume:true 다시 붙음 (배포 전환 흉내)
@@ -125,7 +133,7 @@ export async function runRealtime(args) {
     }),
     slow: { opened: 0, closed: 0, failed: 0 },
     // E: 입장(로그인 시작 → welcome) · 다시 붙기(reconnect 받음 → 새 서버 welcome) ms, 알림 있는 join(q 없음) · 조용한 join(q:true)
-    e: { enterMs: [], reconnectMsgs: 0, reconnectMs: [], movedWithoutMsg: 0, joinLoud: 0, joinQuiet: 0, leaveDuringSwitch: 0 },
+    e: { enterMs: [], welcomed: new Set(), onlineAllAt: null, reconnectMsgs: 0, reconnectMs: [], movedWithoutMsg: 0, joinLoud: 0, joinQuiet: 0, leaveDuringSwitch: 0 },
   };
   // 정상 봇(조용하지 않고 느리지 않은)이 5초마다 받은 state 수 → 섬 업데이트 빈도
   const windows = [];
@@ -261,6 +269,7 @@ export async function runRealtime(args) {
         if (m.t === 'welcome') {
           you = m.you; binary = m.v === 2; sentPl = null; if (binary) pc.welcomeV2++;
           if (u.enterAt) { c.e.enterMs.push(Date.now() - u.enterAt); u.enterAt = 0; }
+          if (SCEN === 'E' && !c.e.welcomed.has(u.i)) { c.e.welcomed.add(u.i); if (c.e.welcomed.size === USERS) c.e.onlineAllAt = Date.now(); }
           if (u.reconnAt) { c.e.reconnectMs.push(Date.now() - u.reconnAt); u.reconnAt = 0; }
         }
         else if (m.t === 'reconnect' && SCEN === 'E') { // 배포 전환: in ms 뒤 지금 소켓을 놓고 새 서버로
@@ -509,7 +518,14 @@ export async function runRealtime(args) {
       metric('jvm.memory.used', { area: 'heap' }).then((m) => { s.heap = m?.VALUE; }),
       metric('jvm.gc.live.data.size').then((m) => { s.live = m?.VALUE; }),
       metric('ws.connections', { endpoint: 'island' }).then((m) => { s.wsOpen = m?.VALUE; }),
+      metric('jvm.memory.max', { area: 'heap' }).then((m) => { s.heapMax = m?.VALUE; }),
+      metric('process.uptime').then((m) => { s.uptime = m?.VALUE; }),
+      metric('hikaricp.connections.active').then((m) => { s.hikariActive = m?.VALUE; }),
+      metric('hikaricp.connections.pending').then((m) => { s.hikariPending = m?.VALUE; }),
+      metric('hikaricp.connections.timeout').then((m) => { s.hikariTimeout = m?.COUNT; }),
+      metric('hikaricp.connections.max').then((m) => { s.hikariMax = m?.VALUE; }),
     ]);
+    s.unreachable = s.cpu == null && s.uptime == null;
     return s;
   }
   async function closedByReason() {
@@ -526,6 +542,7 @@ export async function runRealtime(args) {
       sendFailed: (await metric('ws.send.failed', { game: 'island' }))?.COUNT ?? 0,
       resumed: (await metric('island.resume', { game: 'island' }))?.COUNT ?? 0, // S1: 유예 안에 같은 번호로 다시 붙음
       gcPause: await metric('jvm.gc.pause'),
+      hikariTimeout: (await metric('hikaricp.connections.timeout'))?.COUNT ?? 0,
     };
   }
 
@@ -587,6 +604,8 @@ export async function runRealtime(args) {
   })() : Promise.resolve();
 
   const samples = [];
+  const guardHistory = [];
+  const guardSeen = {};
   let sampling = true;
   const sampler = (async () => {
     let lastWindowAt = Date.now(), chatSeen = 0, battleSeen = 0;
@@ -606,9 +625,36 @@ export async function runRealtime(args) {
       }
       if (STOP_FILE && existsSync(STOP_FILE) && running()) stopAt = Date.now(); // 정지 파일: 지금 정상 종료
       if (!NO_METRICS) samples.push(await sample());
+      if (GUARD && !c.abort && running()) {
+        // API 응답: 이번 5초 동안 새로 쌓인 것만 (구간 오류율 · p95)
+        const win = { n: 0, fail: 0, ms: [] };
+        for (const [k, v] of Object.entries(apiLat)) {
+          const seen = guardSeen[k] ?? { n: 0, fail: 0 };
+          win.ms.push(...v.ms.slice(seen.n)); win.fail += v.fail - seen.fail;
+          guardSeen[k] = { n: v.ms.length, fail: v.fail };
+        }
+        win.n = win.ms.length;
+        const last = samples.at(-1) ?? { at: now, unreachable: NO_METRICS ? false : true };
+        guardHistory.push({ ...last, at: now, win: { n: win.n, fail: win.fail, p95: pct(win.ms, 0.95) } });
+        const why = stopReason(guardHistory, { hikariTimeout: before.hikariTimeout });
+        if (why) {
+          c.abort = { reason: why, atMs: now - begin, at: new Date(now).toISOString() };
+          console.log(`[${LABEL}] 중단 기준 ${why} (${c.abort.atMs}ms) — 부하를 멈추고 결과를 남깁니다`);
+          stopAt = Date.now();
+        }
+      }
     }
   })();
 
+  // 정상 구간 API 부하: 섬 봇마다 흩어진 시각에 입장 API 를 다시 부름 (--api-every)
+  const apiPollers = API_EVERY_S > 0 ? Array.from({ length: SCEN === 'E' ? USERS : islandUsers.length }, (_, k) => (async () => {
+    await sleep(Math.random() * API_EVERY_S * 1000);
+    while (running()) {
+      const u = SCEN === 'E' ? islandUsers.find((x) => x.i === k) : islandUsers[k];
+      if (u && Date.now() >= measureFrom) await enterApis(u);
+      await sleep(API_EVERY_S * 1000 * (0.5 + Math.random()));
+    }
+  })()) : [];
   const battles = battleUsers.map((u, k) => sleep(k * 300).then(() => battleBot(u)));
   let battleNetworkUserOffset = 0;
   const networkBattles = BATTLE_ROOM_SPECS.map((shape, roomIndex) => {
@@ -627,7 +673,7 @@ export async function runRealtime(args) {
     }
     })();
   });
-  await Promise.all([...bots, ...slow, ...pairs, ...battles, ...networkBattles, switcher]);
+  await Promise.all([...bots, ...slow, ...pairs, ...battles, ...networkBattles, ...apiPollers, switcher]);
   sampling = false;
   await sampler;
   const after = await snapshotCounts();
@@ -688,7 +734,20 @@ export async function runRealtime(args) {
       sendLimit: after.sendLimit - before.sendLimit,
       sendFailed: after.sendFailed - before.sendFailed,
       resumed: after.resumed - before.resumed,
+      // 150명 실험 (1108/4): 폭주 구간까지 포함한 전체 표본 최대 · Hikari · 재시작
+      cpuPeakAllPct: samples.length ? +(Math.max(0, ...samples.map((x) => x.cpu ?? 0)) * 100).toFixed(1) : null,
+      heapPeakAllMB: samples.length ? +(Math.max(0, ...samples.map((x) => x.heap ?? 0)) / 1048576).toFixed(0) : null,
+      heapLimitMB: samples.find((x) => x.heapMax > 0) ? +(samples.find((x) => x.heapMax > 0).heapMax / 1048576).toFixed(0) : null,
+      hikari: {
+        max: samples.find((x) => x.hikariMax != null)?.hikariMax ?? null,
+        activeMax: samples.some((x) => x.hikariActive != null) ? Math.max(...samples.map((x) => x.hikariActive ?? 0)) : null,
+        pendingMax: samples.some((x) => x.hikariPending != null) ? Math.max(...samples.map((x) => x.hikariPending ?? 0)) : null,
+        timeouts: (after.hikariTimeout ?? 0) - (before.hikariTimeout ?? 0),
+      },
+      restarts: samples.reduce((n, x, i) => n + (i && x.uptime != null && samples[i - 1].uptime != null && x.uptime + 1 < samples[i - 1].uptime ? 1 : 0), 0),
+      unreachableSamples: samples.filter((x) => x.unreachable).length,
     },
+    abort: c.abort ?? null,
     clients: {
       wsOpened: c.wsOpened, wsFailed: c.wsFailed, signupFail: c.signupFail, closedByServer: c.closedByServer, closeCodes: c.closeCodes,
       reconnects: c.reconnects, byeReasons: c.byeReasons,
@@ -707,6 +766,8 @@ export async function runRealtime(args) {
     burst: SCEN === 'E' ? {
       burstS: BURST_S, base2: BASE2, switchAtS: BASE2 ? SWITCH_AT_S : null, shutdown: c.e.shutdown ?? null,
       entered: c.e.enterMs.length, enterMs: msStats(c.e.enterMs),
+      onlineAllMs: c.e.onlineAllAt ? c.e.onlineAllAt - begin : null,
+      recoveryMs: recoveryAfter(samples, c.e.onlineAllAt),
       // 폭주 ~ 종료 요청 전 첫 서버의 섬 tick · CPU (표본 최대)
       firstServer: (() => {
         const ss = samples.filter((x) => x.srv === 1);
@@ -754,6 +815,17 @@ export function clusterSpot(i) {
   if (spot.r === 0) return [+(rnd() * 300 - 150).toFixed(2), +(rnd() * 300 - 150).toFixed(2)];
   const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * spot.r;
   return [+(spot.x + Math.cos(a) * d).toFixed(2), +(spot.z + Math.sin(a) * d).toFixed(2)];
+}
+
+/** 모두 들어온 뒤 Hikari pending 0 · CPU 80% 미만이 표본 3개(15초) 이어진 첫 시각까지 ms. 못 돌아오면 null */
+export function recoveryAfter(samples, from) {
+  if (!from) return null;
+  const after = samples.filter((x) => x.at >= from);
+  for (let i = 0; i + 2 < after.length; i++) {
+    const ok = (x) => (x.hikariPending ?? 0) === 0 && x.cpu != null && x.cpu < 0.8;
+    if (ok(after[i]) && ok(after[i + 1]) && ok(after[i + 2])) return Math.max(0, after[i].at - from);
+  }
+  return null;
 }
 
 function msStats(a) {
