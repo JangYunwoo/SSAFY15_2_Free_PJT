@@ -270,3 +270,8 @@ test('quest help shows one fixed reward amount, never a range', () => {
   assert.match(bang, /letter\.reward > 0/);
   assert.doesNotMatch(bang, /rewardMin|rewardMax/);
 });
+
+test('편지 창 길 안내 단추는 그림자 없이 (보상 칸과 같은 납작한 모양)', () => {
+  const css = readFileSync(new URL('../src/styles/style.css', import.meta.url), 'utf8');
+  assert.match(css, /\.quest-help-actions > \.quest-help-go \{ box-shadow: none; \}/);
+});
