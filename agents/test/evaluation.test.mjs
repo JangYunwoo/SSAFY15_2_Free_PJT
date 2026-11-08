@@ -282,3 +282,19 @@ test('따로 도는 큰 결정 기록은 하트비트의 지금 하는 일을 �
   tracker.done(goal);
   assert.equal(tracker.current, fishing);
 });
+
+test('1108 회귀: 필수 활동(source required)도 서버가 받는 출처로 보낸다 — 예전엔 400 INVALID_ACTION 으로 기록이 통째로 버려졌다', async () => {
+  const SERVER_SOURCES = new Set(['rule', 'ai', 'plan', 'admin', 'goal', 'quest', 'together', 'story', 'social', 'recovery']); // AgentEvaluation.SOURCES · ck_agent_action_source
+  const server = fakeServer();
+  const t = new ActionTracker({ api: server.api, uuid });
+  const a = t.begin('story_obj', { source: 'required' });
+  t.fail(a, 'TRAVEL_FAILED');
+  const b = t.begin('fishing', { source: '이상한값' });
+  t.done(b);
+  t.abandon({ key: 'k-1', activity: 'minigame', source: 'required' });
+  await t.flush();
+  assert.ok(server.sent.length >= 5);
+  assert.ok(server.sent.every((x) => SERVER_SOURCES.has(x.source)), JSON.stringify(server.sent.map((x) => x.source)));
+  assert.equal(server.rows.get(a.key).source, 'plan', '필수 활동 = 서버 계획(plan)');
+  assert.equal(server.rows.get(b.key).source, 'rule', '모르는 출처는 rule');
+});
