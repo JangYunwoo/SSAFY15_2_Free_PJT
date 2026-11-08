@@ -21,14 +21,15 @@ import Audit from './Audit.jsx';
 import Ops from './Ops.jsx';
 import Npc from './Npc.jsx';
 import Agents, { AgentAlertsPage, AgentCandidatesPage, AgentCreatePage, AgentDialoguePage, AgentListPage, AgentWorkforcePage } from './Agents.jsx';
-import { Login, Logout } from './Login.jsx';
+import { Login } from './Login.jsx';
 import DialogHost from './DialogHost.jsx';
 import ContentAdmin from './ContentAdmin.jsx';
 import Switches from './Switches.jsx';
 import { adminApi, gateFromError } from './adminApi.js';
 import { when } from './adminFormat.js';
-import { MENU, NAV_KEYS, parseRoute, routeHash, tabLabelIn } from './adminNav.js';
-import { LANGUAGES, useI18n } from '../src/i18n.js';
+import { parseRoute, routeHash, tabLabelIn } from './adminNav.js';
+import AdminSideNav, { useNavPrefs } from './AdminSideNav.jsx';
+import { useI18n } from '../src/i18n.js';
 import { FRESHNESS } from './adminWords.js';
 
 // ============================================================
@@ -59,6 +60,7 @@ export default function AdminApp() {
   const [gate, setGate] = useState('checking'); // checking · login · denied · ok
   const [route, go] = useRoute();
   const { tab } = route;
+  const [prefs, updatePrefs, resetPrefs, saveState] = useNavPrefs(gate === 'ok');
   const api = useMemo(() => adminApi(call, newKey), []);
   const [ticket, setTicket] = useState(null); // 체크리스트에서 누른 티켓을 QA 보드에서 열기
   const clearTicket = useCallback(() => setTicket(null), []);
@@ -91,23 +93,8 @@ export default function AdminApp() {
   if (gate === 'login' || gate === 'denied') return <Login onDone={check} />;
 
   return (
-    <div className="admin">
-      <nav className="side" aria-label={t('adminMenuAria')}>
-        <h1>{t('adminTitle')}</h1>
-        {MENU.map((group) => (
-          <div key={group.id} className="side-group">
-            <h2>{NAV_KEYS[group.id] ? t(NAV_KEYS[group.id]) : group.label}</h2>
-            {group.tabs.map(([id]) => (
-              <a key={id} href={routeHash({ tab: id })} className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined}>{tabLabelIn(id, t)}</a>
-            ))}
-          </div>
-        ))}
-        <div className="side-foot">
-          <a href="../">{t('adminBackToGame')}</a>
-          <Logout onDone={() => setGate('login')} />
-          <label className="side-lang">{t('adminLanguage')} <select value={language} onChange={(e) => setLanguage(e.target.value)}>{LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}</select></label>
-        </div>
-      </nav>
+    <div className={`admin${prefs.side === 'right' ? ' nav-right' : ''}`}>
+      <AdminSideNav tab={tab} prefs={prefs} updatePrefs={updatePrefs} resetPrefs={resetPrefs} saveState={saveState} onLogout={() => setGate('login')} />
       <main>
         <header className="page-head">
           <h1>{tabLabelIn(tab, t)}</h1>
