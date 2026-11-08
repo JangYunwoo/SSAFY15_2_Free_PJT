@@ -149,6 +149,7 @@ test('시나리오: 이동 중 목적지가 사라지면 30분을 기다리지 �
   const spot = grid.spots[0];
   const far = grid.spots.find((s) => Math.hypot(s.x - spot.x, s.z - spot.z) > 40) ?? grid.spots.at(-1);
   wander.x = far.x; wander.z = far.z;
+  life.startJitterMs = 0; // 관리자 지시 출발 분산은 아래 시험에서 따로 본다 (여기선 걸음 수로 길을 지움)
   life.forcePlace(spot.id);
   let steps = 0;
   const origStep = wander.step.bind(wander);
@@ -160,6 +161,22 @@ test('시나리오: 이동 중 목적지가 사라지면 30분을 기다리지 �
   assert.equal(row.status, 'FAILED');
   assert.equal(row.failureCode, 'TRAVEL_FAILED');
   assert.equal(life.state, 'free');
+});
+
+test('관리자 지시는 받은 에이전트마다 0~20초 사이에 따로 출발한다 (한꺼번에 길찾기 · 입장이 몰리지 않게)', async () => {
+  const starts = [];
+  for (const r of [0.05, 0.5, 0.95]) {
+    const { life } = lifeWorld({ api: quietApi });
+    life.rng = () => r;
+    let slept = 0;
+    const realSleep = life.sleep;
+    life.sleep = async (ms) => { if (!slept) slept = ms; return realSleep(Math.min(ms, 1)); };
+    life.forcePlace(grid.spots[0].id);
+    await life.next();
+    starts.push(slept);
+  }
+  assert.ok(starts.every((ms) => ms >= 0 && ms <= 20_000), String(starts));
+  assert.ok(new Set(starts.map((ms) => Math.round(ms / 1000))).size === 3, `출발 시각이 서로 다름 ${starts}`);
 });
 
 test('시나리오: 돈이 부족해 구매가 거절되면 INSUFFICIENT_COIN 실패 · 중복 키(같은 물건)가 남는다', async () => {
