@@ -135,6 +135,8 @@ export class Life {
     if (shopping) out.push({ id: shopping.id, about: shopping.about });
     const home = this.home?.candidate();
     if (home) out.push(home);
+    const build = this.construction?.candidate();
+    if (build) out.push(build);
     out.push({ id: 'explore', about: '명소나 집 주변을 산책하고 구경하기' });
     return out;
   }
@@ -457,6 +459,7 @@ export class Life {
       case 'fishing': return this.goFish(task.args.resume);
       case 'farming': return this.goFarm();
       case 'minigame': return this.goMinigame();
+      case 'construction': return this.construction ? this.goConstruction() : this.explore();
       case 'casino': return this.casino ? this.casino.session(this) : this.explore();
       case 'casino_fund': return this.casino ? this.goCasinoFund() : this.explore();
       case 'shopping': return this.shopping ? this.goShopping() : this.explore();
@@ -599,6 +602,13 @@ export class Life {
   }
 
   // ---------- 미니게임 (minigame.mjs) ----------
+  /** 건설 알바 한 교대 (construction.mjs) */
+  async goConstruction() {
+    this.state = 'construction';
+    try { return await this.construction.session(this); }
+    finally { this.state = 'free'; this.wander.rest = this.rand(3, 12); }
+  }
+
   async goMinigame() {
     this.state = 'minigame';
     try {

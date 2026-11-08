@@ -59,7 +59,7 @@ from .backend import (
 from .config import WorkerConfig, mask_secret
 from .drawing import Drawing, EmptyDrawing, read_drawing
 from .fish import DEFAULT_FISH_LENGTH_M, FishLimits, FishRejected, process_fish
-from .glb_check import RejectedOutput, inspect_glb
+from .glb_check import RejectedOutput, inspect_glb, resolve_limits
 from .inputs import prepare_image
 from .lease import Heartbeat, JobCancelled
 from .normalize import MeshError, assert_conventions, normalize_vehicle
@@ -215,6 +215,8 @@ class WorkerLoop:
                 saliency=make_saliency(config.photo_segmenter),
             )
         self._analysis_rejected_logged = False
+        self._view_saliency: Any = None  # 앞 · 옆 판정용 분할기 (첫 두 장 작업에서 한 번 불러옴)
+        self._view_saliency_loaded = False
 
     # ------------------------------------------------------------------ boot
 
@@ -386,7 +388,7 @@ class WorkerLoop:
 
         # 정면 + 옆면: 같은 차인지 · 잘리거나 가려지지 않았는지 먼저 본다 (아니면 INPUT_VIEW_MISMATCH, GPU 를 쓰지 않음)
         trace.enter("VIEW_CHECK")
-        view_report = require_consistent(views)
+        view_report = require_consistent(views, self._saliency_for(views))
         # 같은 입력 + 같은 설정 = 같은 제작 id · 같은 seed (다시 불러와도 같은 몸통)
         params = GenerationParams.from_config(self._config)
         build, seed = build_id((item.checksum for item in job.inputs), job.profile_code, params.as_metadata(), VIEW_CHECK_VERSION)
@@ -427,7 +429,7 @@ class WorkerLoop:
         violations = assert_conventions(mesh, target_length_m=self._config.target_car_length_m)
         if violations:
             raise MeshRejected("; ".join(violations))
-        # 좌우 대칭: 한쪽만 있거나 찌그러진 몸통은 거래 · 주행에 쓰지 않는다 (재생성 대상)
+        # 좌우 대칭: 모델 몸통은 _choose_body 에서 이미 걸렀다. 여기는 내보낼 몸통의 마지막 안전장치
         asymmetry = symmetry_error(mesh)
         if asymmetry > MAX_ASYMMETRY:
             raise MeshRejected(f"body is not left/right symmetric (error {asymmetry:.3f} > {MAX_ASYMMETRY})")
@@ -657,6 +659,15 @@ class WorkerLoop:
             return None, {"drawingCutout": "unreadable"}
         return drawing, drawing.as_metadata()
 
+    def _saliency_for(self, views: dict[str, Any]) -> Any:
+        """U2Net (PHOTO_SEGMENTER) for a FRONT + side job; single images never need it."""
+        if not ("FRONT" in views and ("LEFT" in views or "RIGHT" in views)):
+            return None
+        if not self._view_saliency_loaded:
+            self._view_saliency_loaded = True
+            self._view_saliency = make_saliency(self._config.photo_segmenter)
+        return self._view_saliency
+
     def _choose_body(
         self, job: ClaimedJob, generated: GeneratedMesh, drawing: Drawing | None, *, single_view: bool
     ) -> tuple[GeneratedMesh, dict[str, Any]]:
@@ -672,7 +683,25 @@ class WorkerLoop:
             side = drawing.facing_left_as(generated.metadata.get("drawingFront"))
         report = evaluate(generated.mesh, side, side_view=single_view)
         if report.passed:
-            return generated, {"bodySource": "model", "fallbackUsed": False, "qualityGate": report.as_metadata()}
+            # 좌우 비대칭(한쪽만 있거나 찌그러진 몸통)도 모델 품질 실패다: 작업을 실패시키지 않고 템플릿 차로 대체한다
+            normalized, size = normalize_vehicle(
+                generated.mesh, self._config.target_car_length_m, max_width_ratio=self._config.max_width_ratio)
+            asymmetry = symmetry_error(normalized)
+            # 길이를 맞춘 뒤 템플릿 크기 한도(GLB 검사와 같은 값)를 넘는 몸통도 모델 품질 실패: 짧고 높은 차는
+            # 4.3 m 로 늘리면 2.8 m 를 넘어 OUTPUT_BOUNDS_INVALID 로 작업 전체가 실패했다
+            bounds = resolve_limits((job.vehicle_template or {}).get("limitConfig"))["bounds"]
+            out_of_bounds = [
+                label for label, value in (("widthM", size.width_m), ("heightM", size.height_m))
+                if not float((bounds.get(label) or {}).get("min", -np.inf)) <= value
+                <= float((bounds.get(label) or {}).get("max", np.inf))]
+            if asymmetry <= MAX_ASYMMETRY and not out_of_bounds:
+                return generated, {"bodySource": "model", "fallbackUsed": False, "qualityGate": report.as_metadata()}
+            failures = [*report.failures, *(["ASYMMETRIC"] if asymmetry > MAX_ASYMMETRY else []),
+                        *(["OUT_OF_BOUNDS"] if out_of_bounds else [])]
+            report = dataclasses.replace(
+                report, passed=False, failures=failures, checks=[*report.checks, "symmetry", "bounds"],
+                metrics={**report.metrics, "symmetryError": round(asymmetry, 4),
+                         "widthM": round(size.width_m, 3), "heightM": round(size.height_m, 3)})
 
         # A model fault, not the player's: say so in the log and the metadata,
         # and give them a car that is unmistakably a car, in their design.
