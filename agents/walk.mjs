@@ -38,6 +38,8 @@ export const GIVE_UP_S = 20;
 // 사람(에이전트 아님) · 이름 모르는 몸은 지나가지 않는다 (양보 · 비켜 걷기 · 5초 막힘 · 20초 포기 그대로)
 export const PASS_STILL_AGENT_S = 2;
 export const STILL_S = 1; // 이만큼 제자리면 '멈춘 몸'
+// 목적지가 걷기 칸 밖(건물 안 NPC · 면허시험장 마당 가운데)이면 이 안의 가장 가까운 걷기 칸까지 간다 (1108 검증: 스토리 이동이 길 없음으로 바로 실패)
+export const TARGET_SNAP_M = 16;
 export const SIDESTEP_M = 1.4;
 export const OVERLAP_M = 0.5;
 export const SEPARATE_M = 0.9;
@@ -433,11 +435,18 @@ export class Wanderer {
     this.pendingWarp = why; this.rest = this.rand(2, 5); this.lookIn = this.rand(2, 6);
   }
 
+  /** 목적지가 걷기 칸이면 그대로, 아니면 TARGET_SNAP_M 안의 가장 가까운 걷기 칸 (없으면 그대로 → 길 없음) */
+  walkableTarget(target) {
+    if (!Number.isFinite(target?.x) || !Number.isFinite(target?.z) || this.grid.canWalk(target.x, target.z)) return target;
+    const c = this.grid.nearest(target.x, target.z, TARGET_SNAP_M);
+    return c && Math.hypot(c.x - target.x, c.z - target.z) <= TARGET_SNAP_M ? c : target;
+  }
+
   /** 정해 준 곳으로 걷기 (유저가 지도에서 찍은 것처럼). 길이 없으면 false */
   walkTo(target, { why = 'goto', look = null, run = null, drive = null } = {}) {
     // 걷기 칸 밖(집 문 앞 잔디 등)에 서 있으면 가장 가까운 걷기 칸에서 출발한다 (첫 걸음은 그 칸으로 곧장)
     const from = this.grid.canWalk(this.x, this.z) ? { x: this.x, z: this.z } : this.grid.nearest(this.x, this.z, 6) ?? { x: this.x, z: this.z };
-    const path = this.grid.route(from, target);
+    const path = this.grid.route(from, this.walkableTarget(target));
     if (!path || path.length < 2) {
       if (path && path.length === 1) { this.arrived = why; return true; }
       this.lastStuck = { reason: 'no_path', at: Date.now(), dest: why }; // 길 없음: 관리자 '최근 실패'
