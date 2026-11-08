@@ -42,6 +42,7 @@ import { Routine } from './routine.mjs';
 import { dutyFrom, homeWaitMs, leaveReason } from './duty.mjs';
 import { ActionTracker, StallDetector, dedupeControl, heartbeatOf } from './telemetry.mjs';
 import { TramRider } from './tram.mjs';
+import { Construction } from './construction.mjs';
 import { LeaseClient } from './core/lease.mjs';
 import { IdempotencyKeys, idempotentApi } from './core/idempotency.mjs';
 import { Checkpoint, EventLog, LIFE_EVENT_TYPES, WorldModel } from './world.mjs';
@@ -178,6 +179,9 @@ class Agent {
     // 지하철 진짜로 타기 (tram.mjs): 서버 열차에 tram.wait → tram.board → (열차 칸 자리로 같이 감) → tram.alight
     this.tram = new TramRider({ send: (m) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); } });
     this.life.tram = this.tram;
+    // 건설 알바 (construction.mjs): 서버 협동 현장에서 혼자 한 교대 — coop.* 를 섬 소켓으로 주고받는다
+    this.life.construction = new Construction({ api, log: (m) => log(this.who, m),
+      send: (m) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); } });
     this.wander.carrier = () => this.tram.position();
     this.life.learner = this.learner;
     // 11단계: 카지노 참여 성향 · 다른 유저 화면에 보였다는 기록
@@ -426,6 +430,7 @@ class Agent {
         this.social.onMessage(m, { x: this.wander.x, z: this.wander.z });
         this.chat.onMessage(m);
         this.tram.onMessage(m);
+        this.life.construction?.onMessage(m);
         if (m.t === 'ride.req' && m.kind === 'ride' && this.agentNames.has(m.name)) {
           ws.send(JSON.stringify({ t: 'ride.answer', req: m.req, ok: true }));
         } else if (m.t === 'ride') {
