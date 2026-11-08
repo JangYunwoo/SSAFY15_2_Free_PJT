@@ -7,7 +7,7 @@ import { ECONOMY_TYPES, GOAL_TYPES, PERSONALITY_TYPES, SPEECH_TYPES, applyEconom
 import { pickCandidate, toggleGoalKeepingOne } from './agentGeneratorUx.js';
 import {
   CREATE_ACTIONS, LIST_DEFAULTS, LIST_PROBLEMS, LIST_SORTS, LIST_STATUS, PAGE_SIZES, TALK_LEVELS, boardQuery, goalText, levelWord, listState,
-  movementText, pageButtons, presenceText, problemText, profileChangeLines, progressText, readListPrefs, saveListPrefs, talkLevel, validationLine,
+  lastFailureText, locationText, movementText, pageButtons, presenceText, progressCell, waitText, problemText, profileChangeLines, progressText, readListPrefs, saveListPrefs, talkLevel, validationLine,
 } from './agentAdminUx.js';
 import { PHASE_LABEL, actionsByPhase, loadObservation } from './agentObservation.js';
 
@@ -141,7 +141,7 @@ export function AgentConsole({ setError, onCreate, fixed = null, title = null })
             <thead><tr>
               <th><input type="checkbox" aria-label="이 쪽 전체 선택" checked={rows.length > 0 && rows.every((a) => selected.has(a.playerId))}
                 onChange={(e) => setSelected(e.target.checked ? new Set(rows.map((a) => a.playerId)) : new Set())} /></th>
-              <th>이름</th><th>접속 · 출근</th><th>현재 행동</th><th>이동 · 목적지</th><th>현재 목표</th><th>진행률</th><th>문제</th>
+              <th>닉네임</th><th>유형</th><th>현재 행동</th><th>현재 위치</th><th>진행도</th><th>대기 이유</th><th>최근 실패</th><th>다음 행동</th><th>접속 상태</th>
             </tr></thead>
             <tbody>{rows.map((a) => {
               const p = problemText(a);
@@ -149,13 +149,16 @@ export function AgentConsole({ setError, onCreate, fixed = null, title = null })
                 <tr key={a.playerId} className={a.playerId === openId ? 'on' : ''} onClick={() => setOpenId(a.playerId)} tabIndex={0}
                   onKeyDown={(e) => { if (e.key === 'Enter') setOpenId(a.playerId); }}>
                   <td onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`${a.nickname} 선택`} checked={selected.has(a.playerId)} onChange={() => toggle(a.playerId)} /></td>
-                  <td><b>{a.nickname}</b>{a.forced ? <small className="muted"> · 지시 중</small> : null}</td>
+                  <td><b>{a.nickname}</b>{a.forced ? <small className="muted"> · 지시 중</small> : null}
+                    {p.severity !== 'none' && <> <span className={`warn-chip ${p.severity}`} title={(a.problemLabels || []).join(' · ')}>{p.text}</span></>}</td>
+                  <td>{a.type || '-'}</td>
+                  <td>{a.doing}</td>
+                  <td>{locationText(a, placeLabel)}</td>
+                  <td>{progressCell(a)}</td>
+                  <td className={a.stuck ? 'error' : undefined}>{waitText(a)}</td>
+                  <td>{lastFailureText(a)}</td>
+                  <td>{a.nextGoal || '-'}</td>
                   <td>{presenceText(a)}</td>
-                  <td>{a.doing}{a.waiting ? <small className="muted"> · {a.waiting}</small> : null}</td>
-                  <td className={a.stuck ? 'error' : undefined}>{movementText(a)}</td>
-                  <td>{goalText(a)}</td>
-                  <td>{progressText(a)}</td>
-                  <td>{p.severity === 'none' ? '-' : <span className={`warn-chip ${p.severity}`} title={(a.problemLabels || []).join(' · ')}>{p.text}</span>}</td>
                 </tr>
               );
             })}</tbody>
