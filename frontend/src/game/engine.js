@@ -740,6 +740,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       },
       vehicle: (id, v) => others.vehicle(id, v),
       drawn: (id, dv) => others.drawn(id, dv),
+      status: (id, s) => others.status(id, s), // 머리 위 상태 (운전면허 진행)
       rental: (id, on) => others.rental(id, on), // 🚕 면허시험 노란 연습차
       // 다른 주민 차 색만 바뀜 (모델은 그대로). 내 차는 저장 응답으로 이미 바꿨으므로 여기서는 다른 주민만
       vehicleAppearance: (m) => others.appearance(m),
