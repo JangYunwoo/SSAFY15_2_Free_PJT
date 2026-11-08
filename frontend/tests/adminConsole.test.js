@@ -281,7 +281,9 @@ test('에이전트 운영 화면: 현황 · 목록(서버 페이지) · 상세 4
   for (const word of ['접속 시간:', '행동 유형:', '학습 스탯:', '새 에이전트 랜덤 범위']) assert.match(src, new RegExp(word));
   assert.match(src, /관리자 · 에이전트 · 시험 봇 제외, 계정 유형 기준/);
   assert.match(src, /\/admin\/agents\/board\/page\?\$\{boardQuery\(query\)\}/, '목록은 서버 페이지네이션');
-  assert.match(src, /<th>이름<\/th><th>접속 · 출근<\/th><th>현재 행동<\/th><th>현재 목표<\/th><th>진행률<\/th><th>문제<\/th>/, '기본 6칸');
+  assert.match(src, /<th>이름<\/th><th>접속 · 출근<\/th><th>현재 행동<\/th><th>이동 · 목적지<\/th><th>현재 목표<\/th><th>진행률<\/th><th>문제<\/th>/, '기본 7칸 (이동 · 목적지 추가)');
+  assert.match(src, /\/admin\/agents\/movement/, '전체 현황에 이동 관측 요약');
+  for (const word of ['막힌 에이전트', '붐비는 곳', '10초 넘게 막힘']) assert.match(src, new RegExp(word));
   assert.doesNotMatch(src, /<th>장기 목표<\/th>|<th>자산<\/th>|<th>최근 활동<\/th>/, '긴 목표 · 자산 · 최근 활동은 기본 표에서 뺀다');
   for (const word of ['요약', '목표', '기억', '행동 기록', '지금 하는 일:', '왜:', '다음에 할 일:', '완료 조건', '마지막 진전', '막힌 이유', '신뢰도', '최근 사용']) assert.match(src, new RegExp(word));
   assert.match(src, /운영 명령 ▾/, '운영 명령은 상단 메뉴 하나');

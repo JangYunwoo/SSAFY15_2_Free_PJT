@@ -653,15 +653,22 @@ export class Life {
     const w = this.wander;
     const plan = planTrip(this.grid.stations, w, target, { rng: this.rng, habits: w.habits });
     if (plan.mode === 'subway') {
-      const got = await this.walkAndWait(plan.from.exit, `station:${plan.from.id}`);
-      if (got && !this.stopped) {
-        this.log(`지하철 ${plan.from.name} → ${plan.to.name}`);
-        await this.sleep(this.rand(4000, 9000)); // 승강장에서 열차 기다림
-        w.teleport(plan.to.exit, 'subway');
-        this.onEvent('subway', { from: plan.from.id, to: plan.to.id });
-        await this.sleep(this.rand(1500, 2500));
-      }
-      return this.walkAndWait(target, why, { ...opts, drive: false });
+      // 이동 관측: 역까지 → 타고 감 → 마지막 걸음 (heartbeat travelPhase 로 관리자에게 보임)
+      try {
+        w.tripPhase = 'to_station';
+        const got = await this.walkAndWait(plan.from.exit, `station:${plan.from.id}`);
+        if (got && !this.stopped) {
+          this.log(`지하철 ${plan.from.name} → ${plan.to.name}`);
+          w.tripPhase = 'riding';
+          w.trip = { why, x: target.x, z: target.z, startedAt: w.clock };
+          await this.sleep(this.rand(4000, 9000)); // 승강장에서 열차 기다림
+          w.teleport(plan.to.exit, 'subway');
+          this.onEvent('subway', { from: plan.from.id, to: plan.to.id });
+          await this.sleep(this.rand(1500, 2500));
+        }
+        w.tripPhase = 'final';
+        return await this.walkAndWait(target, why, { ...opts, drive: false });
+      } finally { w.tripPhase = null; }
     }
     if (plan.mode === 'car') this.log(`연습차 타고 → ${why}`);
     return this.walkAndWait(target, why, { ...opts, drive: plan.mode === 'car' });

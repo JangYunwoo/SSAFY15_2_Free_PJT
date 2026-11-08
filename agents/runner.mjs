@@ -170,7 +170,9 @@ class Agent {
     this.life.population = this.population;
     this.ownVehicleId = null;
     this.vehicleUsedDay = null;
+    this.beatStuck = null; // 마지막으로 보고한 막힘 이유 (바뀌면 바로 상태 보고)
     this.life.occupants = () => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === 'world').map((o) => ({ x: o.x, z: o.z }));
+    this.wander.bodies = this.life.occupants; // 몸끼리 비켜 가기 · 겹쳐 서지 않기 (walk.mjs blockStep · separate)
     this.life.learner = this.learner;
     // 11단계: 카지노 참여 성향 · 다른 유저 화면에 보였다는 기록
     // 2026-11-07 생활 동선 4: 강원아일랜드 카지노까지 실제로 가고, 적극적 성향은 돈이 떨어지면 낚시 · 카트 판매로 모아서 돌아간다
@@ -399,6 +401,12 @@ class Agent {
           this.meetups?.tick(this.who).catch((error) => log(this.who, `같이놀기 오류: ${error.message}`));
           this.rides?.tick(this.who);
           if (w.place !== this.beatPlace) { this.beatPlace = w.place; this.placeBeat(); } // 장소가 바뀌면 상태 보고를 바로
+          const stuckNow = w.stuck?.reason ?? null;
+          if (stuckNow !== this.beatStuck) { // 막힘이 생기거나 풀리면 상태 보고를 바로 (서버도 20초 간격 예외)
+            this.beatStuck = stuckNow;
+            if (stuckNow) log(this.who, `막힘: ${stuckNow} → ${w.trip?.why ?? '?'}`);
+            this.placeBeat();
+          }
           const msg = JSON.stringify({ t: 'move', ...pose, pl: w.place });
           // 브라우저 net.js 와 같음: 바뀌면 바로, 그대로면 2초마다 한 번
           if (msg === last && now - lastAt < KEEPALIVE_MS) return;

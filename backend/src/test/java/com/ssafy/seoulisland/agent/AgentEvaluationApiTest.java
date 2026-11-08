@@ -141,6 +141,46 @@ class AgentEvaluationApiTest {
     }
 
     @Test
+    @DisplayName("이동 관측: 수단 · 목적지 · 막힘을 남기고, 막힘이 생기거나 풀리면 20초 안이어도 남기며, 형식이 틀리면 400")
+    void 하트비트_이동() {
+        String a = agent("이동하나");
+        UUID id = player(a);
+        Map<String, Object> body = new HashMap<>(Map.of("activity", "explore", "state", "free", "place", "world", "x", 1.0, "z", 2.0,
+                "travelMode", "car", "destPlace", "coex", "destX", 120.5, "destZ", -40.0));
+        assertThat(api().send("POST", "/api/v1/agent/heartbeat", body, a).body()).containsEntry("stored", true);
+        Map<String, Object> row = jdbc.queryForMap("""
+                SELECT travel_mode, dest_place, dest_x, stuck_reason, stuck_seconds FROM agent_heartbeats WHERE player_id=? ORDER BY at DESC LIMIT 1""", id);
+        assertThat(row.get("travel_mode")).isEqualTo("car");
+        assertThat(row.get("dest_place")).isEqualTo("coex");
+        assertThat(((Number) row.get("dest_x")).doubleValue()).isEqualTo(120.5);
+        assertThat(row.get("stuck_reason")).isNull();
+        assertThat(((Number) row.get("stuck_seconds")).intValue()).isZero();
+
+        body.put("stuckReason", "blocked");
+        body.put("stuckSeconds", 6);
+        assertThat(api().send("POST", "/api/v1/agent/heartbeat", body, a).body()).as("막힘이 생김 → 바로 저장").containsEntry("stored", true);
+        assertThat(api().send("POST", "/api/v1/agent/heartbeat", body, a).body()).as("같은 막힘 반복 → 20초 간격").containsEntry("stored", false);
+        body.remove("stuckReason");
+        body.remove("stuckSeconds");
+        assertThat(api().send("POST", "/api/v1/agent/heartbeat", body, a).body()).as("막힘이 풀림 → 바로 저장").containsEntry("stored", true);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_heartbeats WHERE player_id=? AND stuck_reason='blocked' AND stuck_seconds=6",
+                Long.class, id)).isEqualTo(1L);
+
+        Map<String, Object> plain = Map.of("activity", "explore", "state", "free", "place", "shop:x");
+        assertThat(api().send("POST", "/api/v1/agent/heartbeat", plain, a).body()).as("옛 실행기 보고(이동 칸 없음)도 그대로").containsEntry("stored", true);
+
+        for (Map<String, Object> bad : List.<Map<String, Object>>of(
+                Map.of("activity", "explore", "state", "free", "travelMode", "fly"),
+                Map.of("activity", "explore", "state", "free", "travelPhase", "Riding Now"),
+                Map.of("activity", "explore", "state", "free", "stuckReason", "blocked", "stuckSeconds", -1),
+                Map.of("activity", "explore", "state", "free", "stuckReason", "blocked", "stuckSeconds", 90_000),
+                Map.of("activity", "explore", "state", "free", "destX", 1.0),
+                Map.of("activity", "explore", "state", "free", "destX", 1e9, "destZ", 0.0))) {
+            assertThat(api().send("POST", "/api/v1/agent/heartbeat", bad, a).status()).as(bad.toString()).isEqualTo(400);
+        }
+    }
+
+    @Test
     @DisplayName("의도적으로 만든 멈춤 · 중복 실행 · 무한 반복 · 기억 오류 · AI 호출을 평가에서 찾아내고 스냅샷으로 전후를 비교한다")
     void 평가와_스냅샷() {
         String a = agent("평가넷");
