@@ -271,7 +271,8 @@ python-test:
 frontend-test:
   extends: .frontend-test
   # The full frontend suite now covers FPS assets and physics as well as the island.
-  timeout: 35m
+  # 공용 ec2-test 러너가 붐비면 전체 스위트(629 파일)가 35분을 넘겨 MR 들이 시간 초과로 막혔다 (2026-11-09).
+  timeout: 50m
   rules:
     - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
       when: never
