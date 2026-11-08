@@ -185,6 +185,7 @@ class Agent {
       spendable: (coin) => this.planner ? this.planner.spendable(coin) : coin,
       peopleIn: (place) => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === place && !this.agentNames.has(o.name)).length,
       places: PLACES, useSpots: true });
+    this.life.shopping.onLook = (item) => this.goals.onLook?.(null, item); // 가게 안에서 입으면 섬에 새 외모를 바로 알림
     this.minigame.places = PLACES; // 터미널 3: 게임장 인구밀도 (사람 몫 · 빈 게임장 우선)
     // 실내 입장 직후 장소를 바로 섬 서버에 보내고(다음 틱을 기다리지 않음) 상태 보고도 바로 남긴다
     this.life.onPlaceSync = () => this.syncPlace();
