@@ -283,7 +283,7 @@ test('에이전트 운영 화면: 현황 · 목록(서버 페이지) · 상세 4
   assert.match(src, /\/admin\/agents\/board\/page\?\$\{boardQuery\(query\)\}/, '목록은 서버 페이지네이션');
   assert.match(src, /max=\{w\?\.populationMax \?\? 150\}/, '에이전트 수 입력 상한은 서버 상한(150)을 따른다');
   assert.doesNotMatch(src, /aria-label="에이전트 수 목표" type="number" min=\{0\} max=\{200\}/, '옛 200 상한 없음');
-  assert.match(src, /<th>이름<\/th><th>접속 · 출근<\/th><th>현재 행동<\/th><th>이동 · 목적지<\/th><th>현재 목표<\/th><th>진행률<\/th><th>문제<\/th>/, '기본 7칸 (이동 · 목적지 추가)');
+  assert.match(src, /<th>닉네임<\/th><th>유형<\/th><th>현재 행동<\/th><th>현재 위치<\/th><th>진행도<\/th><th>대기 이유<\/th><th>최근 실패<\/th><th>다음 행동<\/th><th>접속 상태<\/th>/, '작업지시 6번 목록 순서 9칸');
   assert.match(src, /\/admin\/agents\/movement/, '전체 현황에 이동 관측 요약');
   for (const word of ['막힌 에이전트', '붐비는 곳', '10초 넘게 막힘']) assert.match(src, new RegExp(word));
   assert.doesNotMatch(src, /<th>장기 목표<\/th>|<th>자산<\/th>|<th>최근 활동<\/th>/, '긴 목표 · 자산 · 최근 활동은 기본 표에서 뺀다');

@@ -168,6 +168,12 @@ public class AgentBoard {
         r.put("blocked", active.stream().filter(x -> "BLOCKED".equals(x.get("status")))
                 .map(x -> x.get("title") + " (" + String.valueOf(x.get("blocker")).replaceAll(".*code=([A-Z_]+).*", "$1") + ")").findFirst().orElse(null));
         r.put("assets", assets(id));
+        r.put("type", typeOf(cardJson(id)));
+        r.put("lastFailure", db.sql("""
+                SELECT selected_at, activity, failure_code FROM agent_action_runs WHERE player_id=? AND status='FAILED' AND selected_at >= ?
+                ORDER BY selected_at DESC LIMIT 1
+                """).params(id, Timestamp.from(now.minus(Duration.ofHours(24)))).query((rs, i) -> Map.<String, Object>of("at", rs.getTimestamp(1).toInstant(),
+                "activity", label(rs.getString(2)), "failure", String.valueOf(rs.getString(3)))).optional().orElse(null));
         r.put("lastActivityAt", db.sql("SELECT max(selected_at) FROM agent_action_runs WHERE player_id=?").param(id).query(Timestamp.class)
                 .optional().map(Timestamp::toInstant).orElse(null));
         r.put("coverage", coverage(id, now));
@@ -228,6 +234,23 @@ public class AgentBoard {
     private List<String> done(UUID id, Instant since) {
         return db.sql("SELECT DISTINCT activity FROM agent_action_runs WHERE player_id=? AND status='DONE' AND selected_at>=? ORDER BY 1")
                 .params(id, Timestamp.from(since)).query(String.class).list();
+    }
+
+    /**
+     * 목록 '유형' 칸 (작업지시 6번 목록 순서): 생활형 · 게임형 (성향 생활 ↔ 미니게임 중 높은 쪽) + 외국어권이면 언어권.
+     * 카드가 없거나 성향이 없으면 "-"
+     */
+    String typeOf(String cardJson) {
+        if (cardJson == null) return "-";
+        try {
+            var card = json.readTree(cardJson);
+            var stats = card.path("stats");
+            String kind = !stats.has("life") || !stats.has("minigame") ? "-" : stats.get("life").asInt() >= stats.get("minigame").asInt() ? "생활형" : "게임형";
+            String locale = card.path("locale").asString("ko-KR");
+            return "ko-KR".equals(locale) ? kind : kind + " · " + locale.substring(0, 2);
+        } catch (RuntimeException e) {
+            return "-";
+        }
     }
 
     // ---------- 행동 누락 감시 ----------
