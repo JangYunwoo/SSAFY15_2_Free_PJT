@@ -20,21 +20,45 @@ h2 { font-size: 17px; margin: 16px 0 8px; }
 h3 { font-size: 15px; margin: 14px 0 6px; }
 .admin { display: flex; min-height: 100vh; }
 /* 왼쪽 메뉴: 묶음 제목 + 탭 (주소 # 링크라 새 탭으로 열기 · 뒤로가기가 된다) */
-nav.side { width: 200px; flex-shrink: 0; padding: 16px 10px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; background: var(--card); position: sticky; top: 0; height: 100vh; overflow-y: auto; }
-nav.side h1 { font-size: 16px; margin: 0 6px 8px; }
+nav.side { --nav-w: 200px; width: var(--nav-w); flex-shrink: 0; padding: 12px 10px 16px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; background: var(--card); position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+.admin.nav-right { flex-direction: row-reverse; }
+.admin.nav-right nav.side { border-right: 0; border-left: 1px solid var(--line); }
+nav.side h1 { font-size: 16px; margin: 0 6px; flex: 1; }
+nav.side.collapsed { padding: 12px 6px; align-items: center; }
+.side-top { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
+.side-icon { min-width: 32px; min-height: 32px; padding: 2px 6px; }
+.side-drawer-open, .side-drawer-close, .side-scrim { display: none; }
 .side-group { display: flex; flex-direction: column; gap: 1px; margin-bottom: 8px; }
-.side-group h2 { margin: 6px 8px 2px; font-size: 11px; font-weight: 700; letter-spacing: .02em; color: var(--muted); }
-.side-group a { display: block; padding: 6px 10px; border-radius: 6px; color: var(--ink); text-decoration: none; font-size: 14px; }
+.side-group.pinned { padding-bottom: 6px; border-bottom: 1px dashed var(--line); }
+.side-group h2 { margin: 6px 8px 2px; font-size: 11px; font-weight: 700; letter-spacing: .02em; color: var(--muted); display: flex; align-items: center; gap: 4px; }
+.side-item { display: flex; align-items: center; gap: 2px; border-radius: 6px; }
+.side-item a { flex: 1; min-width: 0; }
+.side-item.dragging { opacity: .45; }
+nav.side.editing .side-item { cursor: grab; }
+.side-move { display: inline-flex; gap: 1px; margin-left: auto; }
+.side-move button { min-width: 22px; min-height: 22px; padding: 0 3px; font-size: 11px; line-height: 1; }
+.side-group a { display: block; padding: 6px 10px; border-radius: 6px; color: var(--ink); text-decoration: none; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-group a:hover { background: var(--bg); }
 .side-group a.on { background: var(--accent); color: #fff; font-weight: 600; }
 .side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
 .side-foot a { color: var(--muted); font-size: 13px; padding: 6px 10px; }
 .side-foot button { text-align: left; }
+.side-settings { display: flex; flex-direction: column; gap: 6px; padding: 6px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; }
+.side-settings input[type=range] { width: 100%; }
+.side-resize { position: absolute; top: 0; right: -3px; width: 6px; height: 100%; cursor: col-resize; touch-action: none; }
+.admin.nav-right .side-resize { right: auto; left: -3px; }
+.side-resize:hover, .side-resize:focus-visible { background: var(--accent-soft); outline: none; }
+/* 모바일: 서랍형 내비게이션 (☰ 로 열고 · 바깥 · ✕ · 탭 이동으로 닫힘). 접기 · 너비 · 좌우 끌기는 데스크톱에서만 */
 @media (max-width: 760px) {
-  .admin { flex-direction: column; }
-  nav.side { width: auto; height: auto; position: static; border-right: 0; border-bottom: 1px solid var(--line); }
-  .side-group { flex-direction: row; flex-wrap: wrap; align-items: center; }
-  .side-group h2 { width: 100%; }
+  .admin, .admin.nav-right { flex-direction: column; }
+  .side-drawer-open { display: block; position: sticky; top: 0; z-index: 20; margin: 0; width: 100%; text-align: left; padding: 10px 16px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: var(--card); color: var(--ink); }
+  nav.side, nav.side.collapsed { position: fixed; z-index: 40; top: 0; bottom: 0; left: 0; width: min(300px, 86vw); height: 100vh; padding: 12px 10px; align-items: stretch;
+    transform: translateX(-105%); transition: transform .18s ease; border-right: 1px solid var(--line); }
+  .admin.nav-right nav.side { left: auto; right: 0; transform: translateX(105%); }
+  nav.side.open { transform: none; }
+  .side-scrim { display: block; position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, .35); }
+  .side-drawer-close { display: inline-flex; }
+  .side-resize, .side-collapse { display: none; }
 }
 main { flex: 1; padding: 20px 24px 40px; min-width: 0; }
 main.center { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; }
