@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import io
 import unittest
+from unittest import mock
 
 import conftest  # noqa: F401  (puts the worker package on sys.path)
 import trimesh
@@ -92,6 +93,44 @@ class ViewMismatchThroughLoopTests(TwoViewCase):
         view = self.completes()[0].body["metadata"]["viewCheck"]
         self.assertIs(view["passed"], True)
         self.assertEqual(view["failures"], [])
+
+
+class SegmenterThroughLoopTests(TwoViewCase):
+    def test_outdoor_photo_pair_is_cut_out_by_the_segmenter_and_judged(self):
+        def outdoor(width, box):
+            img = Image.new("RGB", (width, 600), (90, 160, 60))
+            ImageDraw.Draw(img).rectangle(box, fill=(200, 40, 40))
+            buf = io.BytesIO()
+            img.save(buf, format="PNG")
+            return buf.getvalue()
+
+        boxes = {800: (200, 200, 600, 440), 1000: (100, 230, 900, 440)}
+
+        def saliency(rgb):
+            import numpy as np
+            mask = np.zeros(rgb.shape[:2], dtype=np.float32)
+            x0, y0, x1, y1 = boxes[rgb.shape[1]]
+            mask[y0:y1, x0:x1] = 1.0
+            return mask
+
+        loads = []
+        self.state.jobs.append(self.use_views(outdoor(800, boxes[800]), outdoor(1000, boxes[1000])))
+        with mock.patch("seoulisland_worker.loop.make_saliency", side_effect=lambda mode: loads.append(mode) or saliency):
+            config = self.config(photo_segmenter="auto")
+            self.run_worker(provider=CountingProvider(config), config=config)
+        self.assertEqual(loads, ["auto"])
+        self.assertEqual(self.failures(), [], self.failures() and self.failures()[0].body)
+        view = self.completes()[0].body["metadata"]["viewCheck"]
+        self.assertEqual(view["segmenter"], "saliency")
+        self.assertNotIn("skipped", view)
+
+    def test_a_single_image_job_never_loads_the_segmenter(self):
+        job = self.job_payload()
+        job["inputs"] = job["inputs"][:1]
+        self.state.jobs.append(job)
+        with mock.patch("seoulisland_worker.loop.make_saliency") as loader:
+            self.run_worker(provider=CountingProvider(self.config()))
+        loader.assert_not_called()
 
 
 class BuildIdThroughLoopTests(TwoViewCase):

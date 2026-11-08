@@ -18,14 +18,14 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass, field
-from typing import Any, Iterable
+from typing import Any, Callable, Iterable
 
 import numpy as np
 
 from .providers import ContentError
 
 #: Bump when the checks below change (part of the build id).
-VIEW_CHECK_VERSION = "views-2"  # views-2: 길이/폭 하한 1.0 -> 1.3, 배경 못 거른 사진은 판단 보류 (1108 #3)
+VIEW_CHECK_VERSION = "views-2"  # views-2: 길이/폭 하한 1.3, 실사진은 U2Net 분할 (없으면 배경 못 거른 사진 판단 보류) (1108 #3)
 
 # Plausible car silhouettes (bounding box of the cut-out, width or length / height).
 FRONT_ASPECT = (0.9, 3.2)    # front: width / height
@@ -63,12 +63,20 @@ def _rgba(image: Any) -> np.ndarray:
     return array
 
 
-def silhouette(image: Any) -> np.ndarray:
-    """Boolean car mask: alpha if the image is cut out, else "differs from the border colour"."""
+#: rgb uint8 (H, W, 3) -> salient-object mask in [0, 1] (vehicle_image.saliency, U2Net)
+Saliency = Callable[[np.ndarray], np.ndarray]
+
+
+def silhouette(image: Any, saliency: Saliency | None = None) -> np.ndarray:
+    """Boolean car mask: alpha if the image is cut out, else the segmenter, else "differs from the border colour"."""
     rgba = _rgba(image)
     alpha = rgba[..., 3]
     if float(alpha.min()) < 0.5:  # already cut out (transparent background)
         return alpha > 0.5
+    if saliency is not None:
+        mask = np.asarray(saliency(np.asarray(image.convert("RGB")))) > 0.5
+        if mask.any():
+            return mask
     rgb = rgba[..., :3]
     border = np.concatenate([rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]])
     background = np.median(border, axis=0)
@@ -93,8 +101,8 @@ def _body_color(image: Any, mask: np.ndarray) -> np.ndarray | None:
     return (body if len(body) else pixels).mean(axis=0)
 
 
-def _view_metrics(image: Any) -> dict[str, Any]:
-    mask = silhouette(image)
+def _view_metrics(image: Any, saliency: Saliency | None = None) -> dict[str, Any]:
+    mask = silhouette(image, saliency)
     box = _bbox(mask)
     h, w = mask.shape
     if box is None:
@@ -106,18 +114,23 @@ def _view_metrics(image: Any) -> dict[str, Any]:
     return {"aspect": round(bw / max(1, bh), 3), "fill": round(fill, 3), "edgeTouch": touches, "mask": mask, "box": box}
 
 
-def check_views(views: dict[str, Any]) -> ViewReport:
-    """Compare FRONT with LEFT/RIGHT. Only runs when both are present (single images keep the old path)."""
+def check_views(views: dict[str, Any], saliency: Saliency | None = None) -> ViewReport:
+    """Compare FRONT with LEFT/RIGHT. Only runs when both are present (single images keep the old path).
+
+    `saliency` (U2Net on the GPU box) cuts real photos out of grass · sky · road; without it the
+    border colour model is used, which cannot tell such a photo from a car filling the frame.
+    """
     front = views.get("FRONT")
     side = views.get("RIGHT") or views.get("LEFT")
     if front is None or side is None:
         return ViewReport(True, metrics={"skipped": "single-view"})
-    f, s = _view_metrics(front), _view_metrics(side)
+    f, s = _view_metrics(front, saliency), _view_metrics(side, saliency)
+    segmenter = "saliency" if saliency is not None else "border"
     failures: list[str] = []
     if f.get("empty") or s.get("empty"):
         # 배경과 구분되는 윤곽을 못 찾음 (단색 · 이미 잘린 그림 등): 판단할 수 없으니 막지 않는다 — 모양 검사는 생성 뒤 품질 검사가 한다
         return ViewReport(True, metrics={"skipped": "no-silhouette"})
-    if f["edgeTouch"] >= 4 or s["edgeTouch"] >= 4:
+    if segmenter == "border" and (f["edgeTouch"] >= 4 or s["edgeTouch"] >= 4):
         # 윤곽이 네 가장자리에 모두 닿음 = 배경을 못 걸러냄 (잔디 · 하늘 · 나무가 섞인 실사진). 판단할 수 없으니 막지 않는다.
         # 잘린 사진은 2~3 가장자리에서 잡는다. 실사진 쌍 판정은 배경 분리(cut-out) 뒤 검사로 보완해야 한다
         return ViewReport(True, metrics={"skipped": "background-not-separated",
@@ -143,6 +156,7 @@ def check_views(views: dict[str, Any]) -> ViewReport:
         "side": {"aspect": s["aspect"], "fill": s["fill"], "edgeTouch": s["edgeTouch"]},
         "lengthToWidth": round(ratio, 3),
         "colorDistance": round(color, 3),
+        "segmenter": segmenter,
     }
     return ViewReport(not failures, failures, metrics)
 
@@ -161,8 +175,8 @@ REASON_TEXT = {
 }
 
 
-def require_consistent(views: dict[str, Any]) -> ViewReport:
-    report = check_views(views)
+def require_consistent(views: dict[str, Any], saliency: Saliency | None = None) -> ViewReport:
+    report = check_views(views, saliency)
     if not report.passed:
         reasons = " · ".join(REASON_TEXT.get(code, code) for code in report.failures)
         raise ViewMismatch(f"같은 자동차의 정면 · 옆면 사진을 다시 올려 주세요: {reasons} [{','.join(report.failures)}]", report.failures)

@@ -106,6 +106,42 @@ class ViewConsistencyTests(unittest.TestCase):
         self.assertIn("SIDE_CROPPED", check_views({"FRONT": front, "RIGHT": cut_side}).failures)
 
 
+class SegmenterViewTests(unittest.TestCase):
+    """With a salient-object segmenter (U2Net on the GPU box) the views are cut out properly (1108 #3)."""
+
+    @staticmethod
+    def segmenter(box_by_size):
+        def saliency(rgb):
+            mask = np.zeros(rgb.shape[:2], dtype=np.float32)
+            x0, y0, x1, y1 = box_by_size[rgb.shape[1]]
+            mask[y0:y1, x0:x1] = 1.0
+            return mask
+        return saliency
+
+    def test_outdoor_photos_of_the_same_car_are_judged_and_pass(self):
+        front = Image.new("RGB", (800, 600), (90, 160, 60))
+        side = Image.new("RGB", (1000, 600), (90, 160, 60))
+        saliency = self.segmenter({800: (200, 200, 600, 440), 1000: (100, 230, 900, 440)})
+        report = check_views({"FRONT": front, "RIGHT": side}, saliency=saliency)
+        self.assertTrue(report.passed, report.failures)
+        self.assertNotIn("skipped", report.metrics)
+        self.assertEqual(report.metrics["segmenter"], "saliency")
+
+    def test_a_car_filling_the_frame_is_cropped_not_skipped(self):
+        # 경계 색 모델은 화면을 꽉 채운 차와 배경 섞인 사진을 구분 못 해 판단을 보류했다. 분할기가 있으면 잘림으로 잡는다
+        front = car(800, 600, (200, 200, 600, 440))
+        side = Image.new("RGB", (1000, 240), (200, 40, 40))
+        saliency = self.segmenter({800: (200, 200, 600, 440), 1000: (0, 0, 1000, 240)})
+        report = check_views({"FRONT": front, "RIGHT": side}, saliency=saliency)
+        self.assertIn("SIDE_CROPPED", report.failures)
+
+    def test_an_empty_segmenter_mask_falls_back_to_the_border_model(self):
+        front = car(800, 600, (200, 200, 600, 440))
+        side = car(1000, 600, (100, 230, 900, 440))
+        report = check_views({"FRONT": front, "RIGHT": side}, saliency=lambda rgb: np.zeros(rgb.shape[:2], dtype=np.float32))
+        self.assertTrue(report.passed, report.failures)
+
+
 class BuildIdTests(unittest.TestCase):
     def test_same_inputs_and_settings_give_the_same_id_and_seed(self):
         settings = {"steps": 5, "octreeResolution": 256}

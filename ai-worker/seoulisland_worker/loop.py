@@ -215,6 +215,8 @@ class WorkerLoop:
                 saliency=make_saliency(config.photo_segmenter),
             )
         self._analysis_rejected_logged = False
+        self._view_saliency: Any = None  # 앞 · 옆 판정용 분할기 (첫 두 장 작업에서 한 번 불러옴)
+        self._view_saliency_loaded = False
 
     # ------------------------------------------------------------------ boot
 
@@ -386,7 +388,7 @@ class WorkerLoop:
 
         # 정면 + 옆면: 같은 차인지 · 잘리거나 가려지지 않았는지 먼저 본다 (아니면 INPUT_VIEW_MISMATCH, GPU 를 쓰지 않음)
         trace.enter("VIEW_CHECK")
-        view_report = require_consistent(views)
+        view_report = require_consistent(views, self._saliency_for(views))
         # 같은 입력 + 같은 설정 = 같은 제작 id · 같은 seed (다시 불러와도 같은 몸통)
         params = GenerationParams.from_config(self._config)
         build, seed = build_id((item.checksum for item in job.inputs), job.profile_code, params.as_metadata(), VIEW_CHECK_VERSION)
@@ -656,6 +658,15 @@ class WorkerLoop:
                 raise DrawingRejected(f"no car found in the drawing: {error}") from error
             return None, {"drawingCutout": "unreadable"}
         return drawing, drawing.as_metadata()
+
+    def _saliency_for(self, views: dict[str, Any]) -> Any:
+        """U2Net (PHOTO_SEGMENTER) for a FRONT + side job; single images never need it."""
+        if not ("FRONT" in views and ("LEFT" in views or "RIGHT" in views)):
+            return None
+        if not self._view_saliency_loaded:
+            self._view_saliency_loaded = True
+            self._view_saliency = make_saliency(self._config.photo_segmenter)
+        return self._view_saliency
 
     def _choose_body(
         self, job: ClaimedJob, generated: GeneratedMesh, drawing: Drawing | None, *, single_view: bool
