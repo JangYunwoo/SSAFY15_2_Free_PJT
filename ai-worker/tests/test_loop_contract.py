@@ -387,7 +387,9 @@ class HappyPathTests(LoopContractCase):
         self.assertEqual(metadata["conventions"], "y-up;front=+z;floor=y0;units=m")
         self.assertEqual(metadata["vehicleTemplate"], {"code": "seoul-car", "version": 1})
         self.assertEqual(metadata["styleProfile"], {"code": "seoul-island", "version": 1})
-        self.assertEqual(metadata["seed"], 1234)
+        # 작업지시 4번: 같은 입력 · 설정이면 같은 seed (전역 SEED 1234 가 아니라 입력에서 정함)
+        self.assertIsInstance(metadata["seed"], int)
+        self.assertTrue(0 <= metadata["seed"] < 2**31)
         self.assertIn("normalizeScaleFactor", metadata)
         self.assertIn("generateSeconds", metadata)
 
