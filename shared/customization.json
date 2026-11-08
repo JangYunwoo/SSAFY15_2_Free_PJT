@@ -2904,6 +2904,57 @@
       "slot": "hat"
     },
     {
+      "id": "attend_cap_mint",
+      "kind": "hat",
+      "name": "출석 도장 캡",
+      "price": 0,
+      "style": "cap",
+      "colors": [
+        "#6fcfb8"
+      ],
+      "reward": true,
+      "slot": "hat"
+    },
+    {
+      "id": "attend_hoodie_mint",
+      "kind": "top",
+      "name": "일주일 출석 후드티",
+      "price": 0,
+      "style": "hoodie",
+      "colors": [
+        "#9fdcc9"
+      ],
+      "reward": true,
+      "slot": "top"
+    },
+    {
+      "id": "attend_bag_gold",
+      "kind": "bag",
+      "name": "단골 골드 숄더백",
+      "price": 0,
+      "style": "shoulderbag",
+      "colors": [
+        "#e6b443",
+        "#7a5a3a"
+      ],
+      "glossy": true,
+      "reward": true,
+      "slot": "bag"
+    },
+    {
+      "id": "attend_shoes_mint",
+      "kind": "shoes",
+      "name": "단골 민트 메리제인",
+      "price": 0,
+      "style": "maryjane",
+      "colors": [
+        "#6fcfb8",
+        "#e4dfd6"
+      ],
+      "reward": true,
+      "slot": "shoes"
+    },
+    {
       "id": "darkwood_wardrobe",
       "kind": "furniture",
       "name": "다크우드 옷장",

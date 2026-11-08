@@ -162,6 +162,8 @@ import { cityHallFundCard } from '../data/cityHallFunds.js';
 import { noticeApi } from '../api/noticeApi.js';
 import { tutorialApi } from '../api/tutorialApi.js';
 import { letterApi } from '../api/letterApi.js';
+import { attendanceApi } from '../api/attendanceApi.js';
+import { createAttendance, attendanceCard } from './attendance.js';
 import { createLetterQuest, mongsilIntroLines, runLetterAction, QUEST_INTRO_KEY, QUEST_SEEN_KEY } from './letterQuest.js';
 import { currentLetterGoal, minimapEdgeArrow } from './minimapMarkers.js';
 import { TutorialDirector, tutorialScript } from './firstTutorial.js';
@@ -673,6 +675,13 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     onDone: (letter) => { sfx.gold(); questCompleted({ icon: '💌', kicker: 'LETTER', heading: '부탁 완료!', title: letter.task || letter.title, coins: letter.reward || 0 }); },
     onCoins: (balance) => save.setCoins(balance),
 
+  });
+  // 📅 14일 연속 출석: 편지 시계와 같이 시작 (오늘 받을 게 있으면 달력이 열림) · 받으면 퀘스트 완료 카드 · 옷이 생기면 옷장 다시 읽기
+  const attendance = createAttendance({
+    api: attendanceApi,
+    onClaimed: (claimed) => { sfx.gold(); questCompleted(attendanceCard(claimed)); },
+    onCoins: (balance) => save.setCoins(balance),
+    onItems: () => { save.loadCustomization({ autoInit: false }).catch(() => {}); },
   });
 
 
@@ -5089,6 +5098,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   function startLetters() {
     if (!save.member || !save.authenticated) return;
     letterQuest.start();
+    void attendance.start();
   }
   async function startMongsilIntro() {
     if (!save.member || !save.authenticated || mongsilIntroBusy) return;
@@ -5178,6 +5188,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     licenseTest: () => licenseRun.begin(),
     zoomMinimap: (dir) => zoomMinimap(dir),
     letters: letterQuest,
+    attendance,
     runLetterAction: (action) => runLetterAction(api, action),
     licenseTestRetry: () => licenseRun.retry(),
     licenseTestQuit: () => licenseRun.quit(),
