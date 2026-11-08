@@ -173,7 +173,7 @@ class Agent {
     this.ownDrawnId = null; // 거래소에서 산 그린 차 (소환 선택은 서버 DB 기준 → 섬이 dv 로 모두에게 보여 줌. 따로 t:vehicle 을 보내지 않는다)
     this.vehicleUsedDay = null;
     this.beatStuck = null; // 마지막으로 보고한 막힘 이유 (바뀌면 바로 상태 보고)
-    this.life.occupants = () => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === 'world').map((o) => ({ x: o.x, z: o.z }));
+    this.life.occupants = () => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === 'world').map((o) => ({ x: o.x, z: o.z, name: o.name, agent: this.agentNames.has(o.name) }));
     this.wander.bodies = this.life.occupants; // 몸끼리 비켜 가기 · 겹쳐 서지 않기 (walk.mjs blockStep · separate)
     // 지하철 진짜로 타기 (tram.mjs): 서버 열차에 tram.wait → tram.board → (열차 칸 자리로 같이 감) → tram.alight
     this.tram = new TramRider({ send: (m) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); } });

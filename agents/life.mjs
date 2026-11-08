@@ -615,7 +615,7 @@ export class Life {
   async reserveSpot(activity, { exclude = [], leaseSeconds = 900 } = {}) {
     const reservationActivity = activity === 'fishing' && this.residentFishingWater === 'sea' ? 'sea_fishing' : activity;
     const r = await this.api('POST', '/api/v1/agent/spots/reserve', {
-      activity: reservationActivity, near: { x: this.wander.x, z: this.wander.z }, avoid: this.occupants().slice(0, 40), correlationId: randomUUID(), leaseSeconds, exclude,
+      activity: reservationActivity, near: { x: this.wander.x, z: this.wander.z }, avoid: this.occupants().slice(0, 40).map(({ x, z }) => ({ x, z })), correlationId: randomUUID(), leaseSeconds, exclude,
     }).catch(() => null);
     if (!r?.ok || typeof r.json?.reserved !== 'boolean') return { offline: true }; // 옛 서버 · 꺼진 서버: 예전 방식
     if (r.json.reserved) this.heldSpot = r.json.spotId;

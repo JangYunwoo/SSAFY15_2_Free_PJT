@@ -34,6 +34,10 @@ export const CAR_BLOCK_M = 2.2;
 export const YIELD_S = 1.0;
 export const STUCK_S = 5;
 export const GIVE_UP_S = 20;
+// 서로 양보하다 둘 다 멈추는 교착 (1108 검증: 14명 시뮬레이션에서 이동의 66% 가 포기): 막은 몸이 멈춰 선 에이전트면 이만큼 막힌 뒤 지나간다.
+// 사람(에이전트 아님) · 이름 모르는 몸은 지나가지 않는다 (양보 · 비켜 걷기 · 5초 막힘 · 20초 포기 그대로)
+export const PASS_STILL_AGENT_S = 2;
+export const STILL_S = 1; // 이만큼 제자리면 '멈춘 몸'
 export const SIDESTEP_M = 1.4;
 export const OVERLAP_M = 0.5;
 export const SEPARATE_M = 0.9;
@@ -279,6 +283,7 @@ export class Wanderer {
     this.clock = 0;          // 초: step 누적 (테스트에서도 실제 시계 없이 셈)
     this.bodyCheckIn = 0;
     this.nearBodies = [];
+    this.bodySeen = new Map(); // 이름 → { x, z, movedAt } 이웃이 마지막으로 움직인 때 (멈춘 몸 가리기)
   }
 
   /** 지금 이동 상태 (heartbeat). 서 있으면 mode=null */
@@ -320,18 +325,38 @@ export class Wanderer {
       let list = [];
       if (!this.indoors) { try { list = this.bodies() || []; } catch { list = []; } }
       this.nearBodies = list.filter((b) => Number.isFinite(b?.x) && Number.isFinite(b?.z) && Math.hypot(b.x - this.x, b.z - this.z) < 6);
+      const seen = new Map();
+      for (const b of this.nearBodies) {
+        if (!b.name) continue;
+        const prev = this.bodySeen.get(b.name);
+        seen.set(b.name, !prev || Math.hypot(b.x - prev.x, b.z - prev.z) > 0.05 ? { x: b.x, z: b.z, movedAt: this.clock } : prev);
+      }
+      this.bodySeen = seen;
     }
     return this.nearBodies;
   }
 
   /** 진행 방향 앞 반원 안에 누가 있나 (r 미터) */
   blockedAhead(dirX, dirZ, r) {
+    return this.blockersAhead(dirX, dirZ, r).length > 0;
+  }
+
+  /** 진행 방향 앞 반원 안의 몸들 (r 미터) */
+  blockersAhead(dirX, dirZ, r) {
+    const out = [];
     for (const b of this.nearBodies) {
       const bx = b.x - this.x, bz = b.z - this.z, d = Math.hypot(bx, bz);
       if (d < 1e-3) continue; // 완전히 겹친 건 서 있을 때 떼어 놓는다
-      if (d < r && bx * dirX + bz * dirZ > 0) return true;
+      if (d < r && bx * dirX + bz * dirZ > 0) out.push(b);
     }
-    return false;
+    return out;
+  }
+
+  /** 멈춰 선 에이전트인가 (STILL_S 동안 제자리). 사람 · 이름 모르는 몸은 false */
+  stillAgent(b) {
+    if (b?.agent !== true || !b.name) return false;
+    const seen = this.bodySeen.get(b.name);
+    return !!seen && this.clock - seen.movedAt >= STILL_S;
   }
 
   /** 오른쪽(없으면 왼쪽)으로 비켜 걷는 점을 길 앞에 끼워 넣는다. 끼우면 true */
@@ -606,7 +631,11 @@ Wanderer.prototype.blockStep = function blockStep(dt) {
   const dx = t.x - this.x, dz = t.z - this.z, d = Math.hypot(dx, dz);
   if (d < 1e-6) return false;
   const dirX = dx / d, dirZ = dz / d;
-  if (!this.blockedAhead(dirX, dirZ, this.driving ? CAR_BLOCK_M : BLOCK_M)) {
+  const ahead = this.blockersAhead(dirX, dirZ, this.driving ? CAR_BLOCK_M : BLOCK_M);
+  // 앞을 막은 게 모두 멈춰 선 에이전트(서로 양보 중 · 목적지에 서 있음)이고 비켜 걷기로도 안 풀렸으면 지나간다 — 게임 안에 몸 충돌은 없다
+  const passable = ahead.length > 0 && this.blockedFor >= PASS_STILL_AGENT_S && ahead.every((b) => this.stillAgent(b));
+  if (passable) return false; // 막힌 시간은 그대로 (지나가는 동안 반 속도로 끊기지 않게) · 지나가면 아래에서 줄어든다
+  if (!ahead.length) {
     if (this.blockedFor > 0) {
       this.blockedFor = Math.max(0, this.blockedFor - dt);
       if (this.blockedFor === 0) { this.stuck = null; this.sidesteps = 0; }
