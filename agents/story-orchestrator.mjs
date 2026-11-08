@@ -274,9 +274,14 @@ export class StoryOrchestrator {
       const until = this.now() + LICENSE_DRIVE_MS;
       for (let i = 0; this.now() < until && i < 8; i++) {
         const [x, z] = corners[i % corners.length];
-        await this.life.walkAndWait({ x, z }, `license:${i}`, { drive: true });
+        // 마당 안은 걷기 지도 밖(막힌 것 없는 시험장) → 길 찾기 없이 곧장 몬다 (1108: 예전엔 모서리마다 길 없음)
+        await this.life.walkAndWait({ x, z }, `license:${i}`, { drive: true, straightMax: 60 });
       }
       while (this.now() < until) await this.sleep(1000);
+      // 모서리에 닿을 때 차를 세우며 내린다 → 서버 채점(직접 운전 중)에 걸린다 (1108 실측: not_driving 13번).
+      // 다시 운전석에 앉아 섬에 알린 뒤 신고
+      w.driving = true;
+      await this.sleep(1500);
       for (let attempt = 0; attempt < 3; attempt++) {
         const pass = await this.api('POST', '/api/v1/me/main-story/license', { attemptId: start.json.attemptId }).catch(() => null);
         if (pass?.ok) { note('license.pass', 'ok'); return { summary: '운전면허 합격', count: 1 }; }
