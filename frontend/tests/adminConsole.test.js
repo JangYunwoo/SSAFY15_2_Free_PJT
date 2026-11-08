@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { call, invalidateSession } from '../src/api/v1.js';
 import { adminApi, adminReason, doneText, campaignBody, coinAdjustment, dashboardInsights, gateFromError, linePath, toCsv } from '../admin/adminApi.js';
 
@@ -126,7 +126,8 @@ test('유저 상세 메인 미션 관리 UI는 상태 · 미션 켜기 끄기 ·
   assert.doesNotMatch(source, /chapter > story\.maxReachedChapter/);
   assert.match(source, /메인 미션 끄기/);
   assert.match(source, /await askConfirm\(/);
-  assert.match(source, /작업 사유 \(감사 로그 기록 필수\)/);
+  assert.match(source, /메모 \(선택 · 비우면 작업 이름이 기록돼요\)/, '이유 입력 제거 (작업지시 6번): 메모는 선택');
+  assert.doesNotMatch(source, /작업 사유 \(감사 로그 기록 필수\)|사유 \(기록용, 필수\)/);
   assert.match(source, /<MainStoryManagement key=\{p\.id\}/, '플레이어 변경 시 입력·결과 상태를 초기화한다');
   assert.match(source, /return onDone\?\.\(\)/, '상세 새로고침이 끝날 때까지 재실행을 막는다');
 });
@@ -147,19 +148,20 @@ test('CSV: BOM · 쉼표 · 따옴표 · 줄바꿈 · 빈 값 · 객체', () => 
   assert.equal(csv.slice(1), 'id,note,n\r\na,"x,y",1\r\nb,"say ""hi""\nok",\r\nc,"{""k"":1}",0\r\n');
 });
 
-test('캠페인 입력: 제목 · 정수 금액 · 사유 필수, 최근 접속은 1~90일', () => {
+test('캠페인 입력: 제목 · 정수 금액 필수 · 사유는 선택(비우면 작업 이름), 최근 접속은 1~90일', () => {
   assert.equal(campaignBody({ title: '', amount: '10', reason: 'x' }).error, '제목을 써 주세요.');
   assert.ok(campaignBody({ title: 'a', amount: '1.5', reason: 'x' }).error);
-  assert.ok(campaignBody({ title: 'a', amount: '10', reason: ' ' }).error);
+  assert.equal(campaignBody({ title: 'a', amount: '10', reason: ' ' }).body.reason, '지급 캠페인: a');
   assert.ok(campaignBody({ title: 'a', amount: '10', reason: 'x', target: 'ACTIVE_SINCE', days: '0' }).error);
   assert.deepEqual(campaignBody({ title: ' 점검 보상 ', amount: '500', reason: '점검', target: 'ACTIVE_SINCE', days: '7', mailBody: '' }).body,
     { title: '점검 보상', mailBody: '', amount: 500, target: 'ACTIVE_SINCE', reason: '점검', days: 7 });
   assert.equal(campaignBody({ title: 'a', amount: '5', reason: 'x', target: 'PLAYER_LIST' }).body.target, 'ALL_MEMBERS');
 });
 
-test('단건 냥 조정: 지급·회수를 명시하고 양수 정수와 사유만 받는다', () => {
+test('단건 냥 조정: 지급·회수를 명시하고 양수 정수만 받는다 · 사유는 선택(비우면 지급/회수)', () => {
   assert.ok(coinAdjustment({ mode: 'GRANT', amount: '-10', reason: 'x' }).error);
-  assert.ok(coinAdjustment({ mode: 'GRANT', amount: '10', reason: ' ' }).error);
+  assert.equal(coinAdjustment({ mode: 'GRANT', amount: '10', reason: ' ' }).body.reason, '냥 지급');
+  assert.equal(coinAdjustment({ mode: 'RECLAIM', amount: '10' }).body.reason, '냥 회수');
   assert.deepEqual(coinAdjustment({ mode: 'GRANT', amount: '1000', reason: ' 점검 ', mail: true, publicReason: ' 보상 ' }).body,
     { amount: '1000', reason: '점검', mail: true, publicReason: '보상' });
   assert.equal(coinAdjustment({ mode: 'RECLAIM', amount: '500', reason: '오류', mail: false }).body.amount, '-500');
@@ -243,10 +245,10 @@ test('사유 입력칸 · 감사 탭 요청 ID 열이 화면에 있다', () => {
   assert.match(app, /announcements\/\$\{a\.id\}\/cancel`, \{ reason \}/);
   assert.match(app, /maintenance\/\$\{open\.id\}\/end`, \{ reason \}/);
   const seasons = readFileSync(new URL('../admin/Seasons.jsx', import.meta.url), 'utf8');
-  assert.match(seasons, /disabled=\{!reason\}/);
+  assert.match(seasons, /memoReason\(f\.reason, '시즌 만들기'\)/, '시즌 메모는 선택');
   const qa = readFileSync(new URL('../admin/QaBoard.jsx', import.meta.url), 'utf8');
   assert.match(qa, /instruction: text\.trim\(\), reason/);
-  assert.match(qa, /\|\| !reason\}/);
+  assert.match(qa, /memoReason\(reasonText, 'QA 티켓 맡기기'\)/, 'QA 맡기기 메모는 선택');
   const market = readFileSync(new URL('../src/api/marketApi.js', import.meta.url), 'utf8');
   assert.match(market, /\{ templateId: template, reason \}/);
 });
@@ -283,7 +285,7 @@ test('에이전트 운영 화면: 현황 · 목록(서버 페이지) · 상세 4
   assert.match(src, /\/admin\/agents\/board\/page\?\$\{boardQuery\(query\)\}/, '목록은 서버 페이지네이션');
   assert.match(src, /max=\{w\?\.populationMax \?\? 150\}/, '에이전트 수 입력 상한은 서버 상한(150)을 따른다');
   assert.doesNotMatch(src, /aria-label="에이전트 수 목표" type="number" min=\{0\} max=\{200\}/, '옛 200 상한 없음');
-  assert.match(src, /<th>이름<\/th><th>접속 · 출근<\/th><th>현재 행동<\/th><th>이동 · 목적지<\/th><th>현재 목표<\/th><th>진행률<\/th><th>문제<\/th>/, '기본 7칸 (이동 · 목적지 추가)');
+  assert.match(src, /<th>닉네임<\/th><th>유형<\/th><th>현재 행동<\/th><th>현재 위치<\/th><th>진행도<\/th><th>대기 이유<\/th><th>최근 실패<\/th><th>다음 행동<\/th><th>접속 상태<\/th>/, '작업지시 6번 목록 순서 9칸');
   assert.match(src, /\/admin\/agents\/movement/, '전체 현황에 이동 관측 요약');
   for (const word of ['막힌 에이전트', '붐비는 곳', '10초 넘게 막힘']) assert.match(src, new RegExp(word));
   assert.doesNotMatch(src, /<th>장기 목표<\/th>|<th>자산<\/th>|<th>최근 활동<\/th>/, '긴 목표 · 자산 · 최근 활동은 기본 표에서 뺀다');
@@ -322,4 +324,26 @@ test('에이전트 운영 화면: 현황 · 목록(서버 페이지) · 상세 4
   for (const path of ['/admin/agent-utterances/metrics', '/admin/agent-utterances/generate', '/admin/agent-utterances/replay', '/admin/agent-utterances/approve-bulk', '/chat-feedback']) assert.ok(utt.includes(path), path);
   const npc = readFileSync(new URL('../admin/Npc.jsx', import.meta.url), 'utf8');
   assert.doesNotMatch(npc, /AgentUsersLog|\/admin\/agents\?limit=20/);
+});
+
+test('이유 입력 제거 (작업지시 6번): 작업 이름이 감사 사유가 되고, 메모를 적으면 그 메모', async () => {
+  const { autoReason, memoReason } = await import('../admin/adminActions.js');
+  assert.equal(autoReason('돼산 설정을 바꾸는 이유'), '돼산 설정을 바꾸기');
+  assert.equal(autoReason('돼산의 성향을 조정하는 이유'), '돼산의 성향을 조정하기');
+  assert.equal(autoReason('돼산: 강제 지시 해제 이유'), '돼산: 강제 지시 해제');
+  assert.equal(autoReason('냥 회수 — 사유 (기록용, 꼭 써 주세요)'), '냥 회수');
+  assert.equal(autoReason(''), '관리자 작업');
+  assert.equal(autoReason('가'.repeat(600)).length, 500);
+  assert.equal(memoReason('  본인 요청 ', '닉네임 변경'), '본인 요청');
+  assert.equal(memoReason('', '닉네임 변경'), '닉네임 변경');
+  assert.equal(memoReason('ㅇ', '닉네임 변경'), '닉네임 변경');
+});
+
+test('관리자 화면에 서술형 이유를 묻는 창 · 필수 사유 칸이 남지 않는다', () => {
+  const dir = new URL('../admin/', import.meta.url);
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.jsx'))) {
+    const src = readFileSync(new URL(f, dir), 'utf8');
+    assert.doesNotMatch(src, /askText\([^)]*(이유|사유)/, `${f}: 이유를 묻는 창`);
+    assert.doesNotMatch(src, /사유를 (2|써|2~500)|사유 \(기록용|감사 로그 기록 필수/, `${f}: 필수 사유 칸`);
+  }
 });

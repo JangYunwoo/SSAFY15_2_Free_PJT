@@ -39,6 +39,7 @@ _SPECS = (
     FailureSpec("INPUT_TOO_LARGE", False, "그림 파일이 너무 커요. 줄여서 올려 주세요."),
     FailureSpec("INPUT_CHECKSUM_MISMATCH", False, "올린 그림이 전송 중에 바뀌었어요. 다시 올려 주세요."),
     FailureSpec("INPUT_DRAWING_EMPTY", False, "그림에서 자동차를 찾지 못했어요. 흰 판에 자동차 옆모습을 크게 그려 주세요."),
+    FailureSpec("INPUT_VIEW_MISMATCH", False, "정면과 옆면이 같은 자동차 같지 않거나 잘렸어요. 같은 차의 정면 · 옆면 사진을 다시 올려 주세요."),
     # --- output (never retryable) -----------------------------------------
     FailureSpec("MESH_INVALID", False, "차 모양을 만들지 못했어요. 다른 그림으로 다시 시도해 주세요."),
     FailureSpec("MESH_CONVENTION_VIOLATION", False, "차 모양을 바닥에 맞추지 못했어요. 다른 그림으로 다시 시도해 주세요."),

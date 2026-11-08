@@ -49,6 +49,14 @@ export function safeActivity(activity) {
   return ID.test(a) ? a : 'unknown';
 }
 
+/** 서버가 받는 행동 출처 (AgentEvaluation.SOURCES · ck_agent_action_source). 밖의 값은 400 으로 기록이 통째로 버려진다 */
+export const ACTION_SOURCES = Object.freeze(new Set(['rule', 'ai', 'plan', 'admin', 'goal', 'quest', 'together', 'story', 'social', 'recovery']));
+/** 스케줄러 출처 → 서버 출처. 필수 활동(required)은 서버가 정한 계획이라 plan, 모르는 값은 rule */
+export function safeSource(source) {
+  if (ACTION_SOURCES.has(source)) return source;
+  return source === 'required' ? 'plan' : 'rule';
+}
+
 export class ActionTracker {
   constructor({ api, log = () => {}, uuid = randomUUID, maxQueue = 200, fencingToken = () => null, onAdvice = () => {} } = {}) {
     Object.assign(this, { api, log, uuid, maxQueue, fencingToken, onAdvice });
@@ -67,7 +75,7 @@ export class ActionTracker {
   begin(activity, { source = 'rule', dedupeKey = null, background = false, decisionId = null, worldStateVersion = null,
     correlationId = null, recoveredFrom = null } = {}) {
     const key = this.uuid();
-    const action = { key, activity: safeActivity(activity), source, dedupeKey, attempts: 1, status: 'SELECTED',
+    const action = { key, activity: safeActivity(activity), source: safeSource(source), dedupeKey, attempts: 1, status: 'SELECTED',
       correlationId: correlationId ?? key, decisionId: Number.isFinite(decisionId) ? decisionId : null,
       worldStateVersion: Number.isFinite(worldStateVersion) ? worldStateVersion : null, recoveredFrom };
     if (!background) this.current = action;
@@ -81,7 +89,7 @@ export class ActionTracker {
   /** 재시작 전에 하던 행동(같은 키)을 취소로 닫는다 — 서버에 RUNNING 으로 영원히 남지 않게 */
   abandon({ key, activity, source = 'rule' }, reason = 'RESTARTED') {
     if (!key || !activity) return;
-    this.push({ key, activity: safeActivity(activity), source, attempts: 1, status: 'RUNNING' }, 'CANCELLED', { failureCode: reason });
+    this.push({ key, activity: safeActivity(activity), source: safeSource(source), attempts: 1, status: 'RUNNING' }, 'CANCELLED', { failureCode: reason });
   }
   progress(action) { this.progressCount++; if (action.status !== 'RUNNING') this.move(action, 'RUNNING'); }
   retry(action) { action.attempts = Math.min(100, action.attempts + 1); this.progressCount++; }

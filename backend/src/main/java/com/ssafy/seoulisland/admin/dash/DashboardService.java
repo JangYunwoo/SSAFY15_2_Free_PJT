@@ -49,10 +49,12 @@ public class DashboardService {
     private volatile double lastBytes = -1;
     private volatile long lastAt;
     private volatile Double bytesPerSec;
+    private final ObjectProvider<com.ssafy.seoulisland.agent.AgentDashboard> agentDashboard;
 
     public DashboardService(JdbcClient db, DailyMetricsService metrics, ObjectProvider<SessionRecorder> sessions,
                             ObjectProvider<MeterRegistry> meters, ObjectProvider<GenerationQueueInspector> queue,
-                            ObjectProvider<NpcChatService> npc) {
+                            ObjectProvider<NpcChatService> npc, ObjectProvider<com.ssafy.seoulisland.agent.AgentDashboard> agentDashboard) {
+        this.agentDashboard = agentDashboard;
         this.db = db;
         this.metrics = metrics;
         this.sessions = sessions;
@@ -81,6 +83,15 @@ public class DashboardService {
                 "contentReports", count("SELECT count(*) FROM content_reports WHERE status = 'OPEN'"),
                 "campaignsRunning", count("SELECT count(*) FROM reward_campaigns WHERE status = 'RUNNING'")));
         out.put("server", server());
+        // 작업지시 6번: 실제 사람 · 에이전트 · 손님 따로, 에이전트 한도 · 외국인 비율 · 숫자 닉네임 · 콘텐츠 인원 · 이동 · 진행 · 실패
+        com.ssafy.seoulisland.agent.AgentDashboard agents = agentDashboard.getIfAvailable();
+        if (agents != null) {
+            try {
+                out.put("agentOps", agents.summary(rec == null ? java.util.Set.of() : rec.livePlayerIds(), rec == null ? 0 : rec.liveSummary().guests()));
+            } catch (RuntimeException e) {
+                out.put("agentOps", null); // 에이전트 표가 아직 없거나 깨져도 대시보드는 그린다
+            }
+        }
         return out;
     }
 
@@ -161,6 +172,19 @@ public class DashboardService {
         lastAt = at;
     }
 
+    /** CPU 사용률 (0~1): 이 서버 프로세스 · 기계 전체. JVM 이 모르면 null */
+    static Map<String, Object> cpu() {
+        Map<String, Object> out = new LinkedHashMap<>();
+        java.lang.management.OperatingSystemMXBean os = java.lang.management.ManagementFactory.getOperatingSystemMXBean();
+        if (os instanceof com.sun.management.OperatingSystemMXBean sun) {
+            double process = sun.getProcessCpuLoad(), system = sun.getCpuLoad();
+            out.put("process", process < 0 ? null : Math.round(process * 1000) / 1000.0);
+            out.put("system", system < 0 ? null : Math.round(system * 1000) / 1000.0);
+        }
+        out.put("cores", os.getAvailableProcessors());
+        return out;
+    }
+
     Map<String, Object> server() {
         Map<String, Object> s = new LinkedHashMap<>();
         MeterRegistry m = meters.getIfAvailable();
@@ -168,7 +192,9 @@ public class DashboardService {
         Map<String, Object> closed = new TreeMap<>();
         Map<String, Object> rejected = new TreeMap<>();
         Map<String, Object> bytesByGame = new TreeMap<>();
+        long sendFailed = 0;
         if (m != null) {
+            for (Counter c : m.find(RealtimeMeters.WS_SEND_FAILED).counters()) sendFailed += (long) c.count();
             for (Timer t : m.find(RealtimeMeters.TICK_LAG).timers()) {
                 double p99 = 0;
                 for (ValueAtPercentile v : t.takeSnapshot().percentileValues()) {
@@ -191,6 +217,8 @@ public class DashboardService {
             }
         }
         s.put("tickLagP99Ms", lag);
+        s.put("wsSendFailed", sendFailed);
+        s.put("cpu", cpu());
         s.put("wsServerClosed", closed);
         s.put("bytesPerSec", bytesPerSec == null ? null : Math.round(bytesPerSec));
         s.put("sentBytesTotal", bytesByGame);

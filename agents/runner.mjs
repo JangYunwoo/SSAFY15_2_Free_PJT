@@ -41,6 +41,8 @@ import { Goals } from './goals.mjs';
 import { Routine } from './routine.mjs';
 import { dutyFrom, homeWaitMs, leaveReason } from './duty.mjs';
 import { ActionTracker, StallDetector, dedupeControl, heartbeatOf } from './telemetry.mjs';
+import { TramRider } from './tram.mjs';
+import { Construction } from './construction.mjs';
 import { LeaseClient } from './core/lease.mjs';
 import { IdempotencyKeys, idempotentApi } from './core/idempotency.mjs';
 import { Checkpoint, EventLog, LIFE_EVENT_TYPES, WorldModel } from './world.mjs';
@@ -172,8 +174,15 @@ class Agent {
     this.ownDrawnId = null; // 거래소에서 산 그린 차 (소환 선택은 서버 DB 기준 → 섬이 dv 로 모두에게 보여 줌. 따로 t:vehicle 을 보내지 않는다)
     this.vehicleUsedDay = null;
     this.beatStuck = null; // 마지막으로 보고한 막힘 이유 (바뀌면 바로 상태 보고)
-    this.life.occupants = () => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === 'world').map((o) => ({ x: o.x, z: o.z }));
+    this.life.occupants = () => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === 'world').map((o) => ({ x: o.x, z: o.z, name: o.name, agent: this.agentNames.has(o.name) }));
     this.wander.bodies = this.life.occupants; // 몸끼리 비켜 가기 · 겹쳐 서지 않기 (walk.mjs blockStep · separate)
+    // 지하철 진짜로 타기 (tram.mjs): 서버 열차에 tram.wait → tram.board → (열차 칸 자리로 같이 감) → tram.alight
+    this.tram = new TramRider({ send: (m) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); } });
+    this.life.tram = this.tram;
+    // 건설 알바 (construction.mjs): 서버 협동 현장에서 혼자 한 교대 — coop.* 를 섬 소켓으로 주고받는다
+    this.life.construction = new Construction({ api, log: (m) => log(this.who, m),
+      send: (m) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); } });
+    this.wander.carrier = () => this.tram.position();
     this.life.learner = this.learner;
     // 11단계: 카지노 참여 성향 · 다른 유저 화면에 보였다는 기록
     // 2026-11-07 생활 동선 4: 강원아일랜드 카지노까지 실제로 가고, 적극적 성향은 돈이 떨어지면 낚시 · 카트 판매로 모아서 돌아간다
@@ -371,6 +380,7 @@ class Agent {
         ws.send(JSON.stringify({ t: 'hello', name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z, rental: (w.driving && !this.hasOwnCar()) || undefined }));
         if (this.away) ws.send(JSON.stringify({ t: 'away', on: true }));
         if (this.statusNow) ws.send(JSON.stringify({ t: 'status', s: this.statusNow })); // 운전면허 진행 배지 다시 알림
+        this.tram.resync(); // 기다리던 · 타고 있던 열차를 서버에 다시 알림
         let last = '', lastAt = 0, prevDest = null, sentPhase = 'off', phaseAt = 0, sentRental = !!w.driving;
         timer = setInterval(() => {
           if (ws.readyState !== WebSocket.OPEN) return;
@@ -425,6 +435,8 @@ class Agent {
         let m; try { m = JSON.parse(e.data); } catch { return; }
         this.social.onMessage(m, { x: this.wander.x, z: this.wander.z });
         this.chat.onMessage(m);
+        this.tram.onMessage(m);
+        this.life.construction?.onMessage(m);
         if (m.t === 'ride.req' && m.kind === 'ride' && this.agentNames.has(m.name)) {
           ws.send(JSON.stringify({ t: 'ride.answer', req: m.req, ok: true }));
         } else if (m.t === 'ride') {

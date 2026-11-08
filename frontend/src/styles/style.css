@@ -2930,4 +2930,6 @@ body:has(#garage) #phoneBtn { display: none; }
 .quest-help-actions > .quest-help-reward, .quest-help-actions > .quest-help-go { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   height: 44px; margin: 0; padding: 0 18px; border-radius: 999px; font-size: 15px; font-weight: 700; line-height: 1; }
 .quest-help-letter p.quest-help-reward { background: #fff1c9; color: #8a5a12; }
+.quest-help-actions > .quest-help-go { box-shadow: none; } /* 길 안내: 평소 그림자만 없앰 (옆 보상 칸처럼) · 마우스 올림 · 누름 효과는 .btn 그대로 */
+.quest-help-actions > .quest-help-go:active { box-shadow: var(--shadow-sm); }
 .quest-help-reward .coin { width: 18px; height: 18px; }
