@@ -25,7 +25,7 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
 /**
  * 에이전트 수 채우기 (2026-11-07).
  *
- * <p>관리자가 정한 에이전트 수(agent_workforce.population_target, 기본 300)보다 적으면 10분마다 최대 10명씩 만든다.
+ * <p>관리자가 정한 에이전트 수(agent_workforce.population_target, 기본 · 상한 150)보다 적으면 10분마다 최대 10명씩 만든다.
  * 카드는 규칙 생성기(성향 · 목표 종류 · 성격 · 말투 · 경제 성향 무작위)로 만든다. 한국어권은 실제 유저 닉네임에서 배운
  * 이름({@link AgentNicknameModel})도 섞고, 영어권 · 일본어권 · 중국어권은 카드의 locale과 이름 유형을 보존한다.
  * 서버 카드 검사 · 생성기 검사(겹침 · 다양성)를 통과한 것만 저장하고,

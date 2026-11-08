@@ -169,6 +169,7 @@ class Agent {
     this.population = new Population({ api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m) });
     this.life.population = this.population;
     this.ownVehicleId = null;
+    this.ownDrawnId = null; // 거래소에서 산 그린 차 (소환 선택은 서버 DB 기준 → 섬이 dv 로 모두에게 보여 줌. 따로 t:vehicle 을 보내지 않는다)
     this.vehicleUsedDay = null;
     this.beatStuck = null; // 마지막으로 보고한 막힘 이유 (바뀌면 바로 상태 보고)
     this.life.occupants = () => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === 'world').map((o) => ({ x: o.x, z: o.z }));
@@ -362,7 +363,7 @@ class Agent {
       ws.onopen = () => {
         this.online = true;
         const w = this.wander;
-        ws.send(JSON.stringify({ t: 'hello', name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z, rental: (w.driving && !this.ownVehicleId) || undefined }));
+        ws.send(JSON.stringify({ t: 'hello', name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z, rental: (w.driving && !this.hasOwnCar()) || undefined }));
         if (this.away) ws.send(JSON.stringify({ t: 'away', on: true }));
         let last = '', lastAt = 0, prevDest = null, sentPhase = 'off', phaseAt = 0, sentRental = !!w.driving;
         timer = setInterval(() => {
@@ -388,7 +389,7 @@ class Agent {
           // 연습차 타기 · 내리기 (보는 쪽은 노란 경차로 그림)
           if (!!w.driving !== sentRental) {
             sentRental = !!w.driving;
-            if (this.ownVehicleId) { if (sentRental) this.vehicleUsed(); log(this.who, sentRental ? '내 차 탐' : '내 차에서 내림'); } // 15단계: 산 차가 있으면 연습차 대신
+            if (this.hasOwnCar()) { if (sentRental) this.vehicleUsed(); log(this.who, sentRental ? '내 차 탐' : '내 차에서 내림'); } // 15단계: 산 차(섬 차 · 그린 차)가 있으면 연습차 대신
             else { ws.send(JSON.stringify({ t: 'rental', on: sentRental })); log(this.who, sentRental ? '연습차 탐' : '연습차에서 내림'); }
           }
           // 낚시 단계: 바뀌면 바로, 낚시 중이면 2초마다 다시 (브라우저 engine.js 와 같음)
@@ -609,14 +610,20 @@ class Agent {
     const id = r?.ok ? r.json?.activeVehicleId ?? null : this.ownVehicleId;
     if (id && id !== this.ownVehicleId && this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'vehicle', id }));
     this.ownVehicleId = id;
+    if (r?.ok) this.ownDrawnId = r.json?.activeDrawnVehicleId ?? null;
     if (this.goals.outfits === null) await this.goals.loadOutfits().catch(() => null);
     // 제작 차 거래: 탈 차가 없으면 가끔 거래소를 보고 산다. 사면 바로 내 차로 바꿔 탄다
-    const bought = await this.carMarket.tick({ hasVehicle: !!this.ownVehicleId }).catch(() => null);
+    const bought = await this.carMarket.tick({ hasVehicle: this.hasOwnCar() }).catch(() => null);
     if (bought?.ok && bought.vehicleAssetId) {
       this.ownVehicleId = bought.vehicleAssetId;
       if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'vehicle', id: bought.vehicleAssetId }));
+    } else if (bought?.ok && bought.drawnVehicleId && bought.worldProof?.activeVehicle) {
+      this.ownDrawnId = bought.drawnVehicleId; // 서버가 소환 선택을 바꾸면 섬이 모두에게 새 dv 를 알린다
     }
   }
+
+  /** 탈 내 차가 있나 (섬 차 또는 소환한 그린 차) */
+  hasOwnCar() { return !!(this.ownVehicleId || this.ownDrawnId); }
 
   /** 실내 입장 직후: 지금 자세 · 장소를 바로 보내고 서버가 받을 시간(약 3틱)을 기다린다 */
   async syncPlace() {

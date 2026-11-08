@@ -224,7 +224,7 @@ test('제작 차 거래: 먼저 팔린 매물(409)은 다음 매물 → 사면 �
   let policy = false;
   const api = async (method, path, body, opts) => {
     calls.push({ method, path, key: opts?.key });
-    if (path.startsWith('/api/v1/market/vehicle-listings?')) return { ok: true, json: { items: [listing({ id: 'l1', price: 1000 }), listing({ id: 'l2', price: 2000, vehicleAssetId: 'v2' })] } };
+    if (path.startsWith('/api/v1/market/vehicle-listings?')) return { ok: true, json: { items: [listing({ id: 'l1', price: 1000 }), listing({ id: 'l2', price: 2000, vehicleAssetId: 'v2', drawn: false })] } };
     if (path.endsWith('/l1/purchase')) return { ok: false, status: 409, json: { code: 'LISTING_SOLD' } };
     if (path.endsWith('/l2/purchase')) return policy ? { ok: false, status: 403, json: { code: 'AGENT_VEHICLE_POLICY' } } : { ok: true, json: { vehicleAssetId: 'v2' } };
     if (path === '/api/v1/worlds') return { ok: true, json: [{ id: 'w1', code: 'seoul-island' }] };
@@ -244,6 +244,38 @@ test('제작 차 거래: 먼저 팔린 매물(409)은 다음 매물 → 사면 �
   assert.equal(blocked.failure, 'FORBIDDEN');
   t += 7 * 60 * 60_000;
   assert.equal(await m.tick({ hasVehicle: false }), null, '정책 거절 뒤 하루 쉼');
+});
+
+test('그린 차를 사면 섬 차 선택이 아니라 그린 탈것 소환 선택으로 내 차가 된다 (DRAWN_VEHICLE 은 active-vehicle 이 거절)', async () => {
+  const calls = [];
+  const api = async (method, path) => {
+    calls.push({ method, path });
+    if (path.startsWith('/api/v1/market/vehicle-listings?')) return { ok: true, json: { items: [listing({ id: 'd1', price: 1000, vehicleAssetId: 'dv1', drawn: true })] } };
+    if (path.endsWith('/d1/purchase')) return { ok: true, json: { vehicleAssetId: 'dv1', tradeId: 't1' } };
+    if (path === '/api/v1/me/drawn-vehicles/dv1/active') return { ok: true, json: { id: 'dv1' } };
+    return { ok: false, status: 404 };
+  };
+  const m = new CarMarket({ card: { loginId: 'car02', nickname: '그림차', wish: '슈퍼카 갖기' }, api, now: () => Date.now(), rng: () => 0.5, coins: () => 10000 });
+  const r = await m.tick({ hasVehicle: false });
+  assert.equal(r.ok, true, r.summary);
+  assert.equal(r.drawnVehicleId, 'dv1');
+  assert.equal(r.vehicleAssetId, undefined, '섬 차(t:vehicle)로 보내지 않음');
+  assert.equal(r.worldProof.activeVehicle, true);
+  assert.ok(calls.some((c) => c.method === 'PUT' && c.path === '/api/v1/me/drawn-vehicles/dv1/active'), '그린 차 소환 선택');
+  assert.ok(!calls.some((c) => c.path.includes('/active-vehicle')), '섬 차 선택은 안 부름');
+});
+
+test('그린 차 소환 선택이 실패하면 보관으로 남고 내 차로 치지 않는다', async () => {
+  const api = async (method, path) => {
+    if (path.startsWith('/api/v1/market/vehicle-listings?')) return { ok: true, json: { items: [listing({ id: 'd2', price: 1000, vehicleAssetId: 'dv2', drawn: true })] } };
+    if (path.endsWith('/d2/purchase')) return { ok: true, json: { vehicleAssetId: 'dv2' } };
+    return { ok: false, status: 404 };
+  };
+  const m = new CarMarket({ card: { loginId: 'car03', nickname: '그림둘', wish: '슈퍼카 갖기' }, api, now: () => Date.now(), rng: () => 0.5, coins: () => 10000 });
+  const r = await m.tick({ hasVehicle: false });
+  assert.equal(r.ok, true);
+  assert.equal(r.worldProof.activeVehicle, false);
+  assert.match(r.summary, /보관/);
 });
 
 test('제작 차 거래: 차 목표가 없는 성향은 거래소를 보지 않는다', async () => {

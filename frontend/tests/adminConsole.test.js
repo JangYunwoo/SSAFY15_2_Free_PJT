@@ -281,6 +281,8 @@ test('에이전트 운영 화면: 현황 · 목록(서버 페이지) · 상세 4
   for (const word of ['접속 시간:', '행동 유형:', '학습 스탯:', '새 에이전트 랜덤 범위']) assert.match(src, new RegExp(word));
   assert.match(src, /관리자 · 에이전트 · 시험 봇 제외, 계정 유형 기준/);
   assert.match(src, /\/admin\/agents\/board\/page\?\$\{boardQuery\(query\)\}/, '목록은 서버 페이지네이션');
+  assert.match(src, /max=\{w\?\.populationMax \?\? 150\}/, '에이전트 수 입력 상한은 서버 상한(150)을 따른다');
+  assert.doesNotMatch(src, /aria-label="에이전트 수 목표" type="number" min=\{0\} max=\{200\}/, '옛 200 상한 없음');
   assert.match(src, /<th>이름<\/th><th>접속 · 출근<\/th><th>현재 행동<\/th><th>이동 · 목적지<\/th><th>현재 목표<\/th><th>진행률<\/th><th>문제<\/th>/, '기본 7칸 (이동 · 목적지 추가)');
   assert.match(src, /\/admin\/agents\/movement/, '전체 현황에 이동 관측 요약');
   for (const word of ['막힌 에이전트', '붐비는 곳', '10초 넘게 막힘']) assert.match(src, new RegExp(word));
