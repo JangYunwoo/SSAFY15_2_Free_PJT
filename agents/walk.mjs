@@ -39,7 +39,10 @@ export const GIVE_UP_S = 20;
 export const PASS_STILL_AGENT_S = 2;
 export const STILL_S = 1; // 이만큼 제자리면 '멈춘 몸'
 // 목적지가 걷기 칸 밖(건물 안 NPC · 면허시험장 마당 가운데)이면 이 안의 가장 가까운 걷기 칸까지 간다 (1108 검증: 스토리 이동이 길 없음으로 바로 실패)
-export const TARGET_SNAP_M = 16;
+export const TARGET_SNAP_M = 24;
+// 그래도 목적지가 남아 있으면(퀘스트 체크포인트 반경 3~4m · 면허시험장 마당) 이 안이면 마지막을 곧장 간다 (사람도 그 자리까지 걸어감)
+export const FINAL_APPROACH_M = 24;
+export const ARRIVE_M = 1;
 export const SIDESTEP_M = 1.4;
 export const OVERLAP_M = 0.5;
 export const SEPARATE_M = 0.9;
@@ -473,18 +476,19 @@ export class Wanderer {
    * 섬 위에서 걷기 칸 밖 몇 걸음 (집 문 앞처럼 걷기 지도에 없는 잔디): maxDistance 안에서만 곧장 걷는다.
    * to: [x, z]. 멀거나 실내면 false
    */
-  walkNear([x, z], maxDistance = 6) {
+  walkNear([x, z], maxDistance = 6, { why = 'near', drive = false } = {}) {
     if (this.indoors || !(Math.hypot(x - this.x, z - this.z) <= maxDistance)) return false;
-    return this.straightTo(x, z, 'near');
+    return this.straightTo(x, z, why, { drive });
   }
 
-  straightTo(x, z, why) {
+  /** drive: 차를 탄 채로 곧장 (면허시험장 마당 안). 아니면 걷는다 */
+  straightTo(x, z, why, { drive = false } = {}) {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
     if (Math.hypot(x - this.x, z - this.z) < 0.05) { this.arrived = why; return true; }
     this.beginTrip(why, { x, z });
     this.path = [{ x: this.x, z: this.z }, { x, z }]; this.i = 1; this.destination = why; this.lookAt = null;
     this.hesitate = null; this.walked = 0; this.length = pathLength(this.path);
-    this.driving = false; this.running = false; this.speed = PLAYER_WALK_SPEED; // 가게 안 · 마지막 몇 걸음은 걷는다
+    this.driving = !!drive; this.running = false; this.speed = drive ? CAR_SPEED : PLAYER_WALK_SPEED; // 가게 안 · 마지막 몇 걸음은 걷는다
     this.arrived = null; this.rest = Infinity;
     return true;
   }

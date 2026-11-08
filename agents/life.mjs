@@ -14,6 +14,7 @@
 // ============================================================
 
 import { activityWeight, weightedPick } from './personality.mjs';
+import { ARRIVE_M, FINAL_APPROACH_M } from './walk.mjs';
 import { planTrip } from './transport.mjs';
 import { contextMultiplier, repetitionMultiplier } from './routine.mjs';
 import { failureCodeOf, LoopDetector } from './telemetry.mjs';
@@ -642,8 +643,30 @@ export class Life {
     return near[Math.floor(this.rng() * near.length)];
   }
 
+  /**
+   * 걷기 지도 길로 가고, 목적지가 걷기 칸 밖이라 아직 떨어져 있으면 마지막을 곧장 간다 (FINAL_APPROACH_M 안).
+   * opts.straightMax: 길 찾기 없이 이 거리 안을 곧장 (면허시험장 마당 안처럼 막힌 것 없는 곳)
+   */
   async walkAndWait(target, why, opts = {}) {
-    if (!this.wander.walkTo(target, { why, ...opts })) return false;
+    const { straightMax = null, ...walkOpts } = opts;
+    if (straightMax != null) return this.straightAndWait(target, why, straightMax, walkOpts);
+    if (!this.wander.walkTo(target, { why, ...walkOpts })) return this.straightAndWait(target, why, FINAL_APPROACH_M, walkOpts);
+    const arrived = await this.gridWalkAndWait(why);
+    if (!arrived) return false;
+    if (Math.hypot(target.x - this.wander.x, target.z - this.wander.z) <= ARRIVE_M) return true;
+    await this.straightAndWait(target, why, FINAL_APPROACH_M, walkOpts); // 못 가도 걷기 칸 끝까지는 왔다 (예전과 같음)
+    return true;
+  }
+
+  /** 곧장 걷기(차): 실내 · 너무 멀면 false. 끝나면 arrived = why */
+  async straightAndWait(target, why, maxDistance, { drive = false } = {}) {
+    const w = this.wander;
+    if (!Number.isFinite(target?.x) || !Number.isFinite(target?.z)) return false;
+    if (!w.walkNear([target.x, target.z], maxDistance, { why, drive: drive === true })) return false;
+    return this.gridWalkAndWait(why);
+  }
+
+  async gridWalkAndWait(why) {
     const deadline = Math.min(this.now() + 30 * 60_000, this.deadline);
     while (!this.stopped && this.wander.arrived !== why && this.now() < deadline) {
       await this.sleep(300);
