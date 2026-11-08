@@ -4,9 +4,10 @@ import { startFpsServer } from '../server/fps-server.mjs';
 import { FpsDuelClient } from '../src/game/fps/duel-client.js';
 import { GARDEN_ARENA } from '../src/game/fps/garden-map.js';
 
-const until=async condition=>{const end=Date.now()+5000;while(!condition()){if(Date.now()>end)throw new Error('Garden state timed out');await new Promise(resolve=>setTimeout(resolve,20));}};
+// Wall-clock waits must tolerate a heavily loaded CI runner (10x+ slower than a laptop); the per-test timeout still bounds a real hang.
+const until=async condition=>{const end=Date.now()+20000;while(!condition()){if(Date.now()>end)throw new Error('Garden state timed out');await new Promise(resolve=>setTimeout(resolve,20));}};
 
-test('room map selection reaches both clients and survives reconnect and a leave',async t=>{
+test('room map selection reaches both clients and survives reconnect and a leave',{timeout:120000},async t=>{
   const server=await startFpsServer(), maps=[];
   const first=new FpsDuelClient({baseUrl:server.url,onMap:arena=>maps.push(['first',arena.id])});
   const second=new FpsDuelClient({baseUrl:server.url,onMap:arena=>maps.push(['second',arena.id])});

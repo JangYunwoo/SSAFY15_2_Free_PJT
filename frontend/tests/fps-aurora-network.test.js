@@ -4,15 +4,16 @@ import { startFpsServer } from '../server/fps-server.mjs';
 import { FpsDuelClient } from '../src/game/fps/duel-client.js';
 import { AURORA_ARENA, AURORA_SMALL_ARENA } from '../src/game/fps/aurora-map.js';
 
+// Wall-clock waits must tolerate a heavily loaded CI runner (10x+ slower than a laptop); the per-test timeout still bounds a real hang.
 async function until(condition) {
-  const end = Date.now() + 5000;
+  const end = Date.now() + 20000;
   while (!condition()) {
     if (Date.now() > end) throw new Error('Aurora state timed out');
     await new Promise(resolve => setTimeout(resolve, 20));
   }
 }
 
-test('Aurora room selection reaches both clients and survives reconnect and leave', async t => {
+test('Aurora room selection reaches both clients and survives reconnect and leave', { timeout: 120000 }, async t => {
   const server = await startFpsServer(), maps = [];
   const first = new FpsDuelClient({ baseUrl: server.url, onMap: arena => maps.push(['first', arena.id]) });
   const second = new FpsDuelClient({ baseUrl: server.url, onMap: arena => maps.push(['second', arena.id]) });
