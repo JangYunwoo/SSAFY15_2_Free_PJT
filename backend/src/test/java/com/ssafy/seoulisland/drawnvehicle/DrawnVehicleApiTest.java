@@ -95,7 +95,7 @@ class DrawnVehicleApiTest {
     }
 
     @Test
-    void 일반_3D_차량_판매_구매_차고_반영과_재판매_차단() {
+    void 일반_3D_차량_판매_구매_차고_반영과_재판매() {
         Player seller = fx().newPlayer(), buyer = fx().newPlayer();
         Res made = create(seller, body(drawing(seller), "open-common"), key());
         assertThat(made.status()).isEqualTo(201);
@@ -120,8 +120,10 @@ class DrawnVehicleApiTest {
         assertThat(fx().get(seller, PATH + "/" + id).status()).isEqualTo(404);
         assertThat(fx().get(buyer, PATH).list("items")).anySatisfy(item -> assertThat(((Map<?, ?>) item).get("id")).isEqualTo(id));
         assertThat(fx().call(buyer, "PUT", PATH + "/" + id + "/active", null, null).status()).isEqualTo(200);
-        assertThat(fx().get(buyer, mine).list("items")).isEmpty();
-        assertThat(marketWrite(buyer, market, request, null).details().get("reason")).isEqualTo("NOT_CREATOR");
+        // 작업지시 4번 재판매: 산 사람도 지금 주인이면 다시 팔 수 있다 (만든 사람만이 아니라)
+        assertThat(fx().get(buyer, mine).list("items")).as("내 판매 목록에 산 차").isNotEmpty();
+        Res resale = marketWrite(buyer, market, request, null);
+        assertThat(resale.status()).as(String.valueOf(resale.body())).isEqualTo(201);
     }
 
     @Test

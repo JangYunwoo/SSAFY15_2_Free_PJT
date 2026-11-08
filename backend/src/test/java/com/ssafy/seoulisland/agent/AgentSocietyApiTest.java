@@ -94,12 +94,14 @@ class AgentSocietyApiTest {
     }
 
     @Test
-    @DisplayName("에이전트는 유저 장터에 올리거나 사지 못하고, 사람은 이 검사에 걸리지 않는다")
+    @DisplayName("에이전트는 디자인 장터에 못 올리고, 차량 거래소는 자기 차를 한 번에 한 대만 (작업지시 4번), 사람은 이 검사에 걸리지 않는다")
     void 장터금지() {
         String a = agent("사회넷");
-        Res blocked = api().sendWithHeaders("POST", "/api/v1/market/vehicle-listings", Map.of("price", 100), headers(a));
-        assertThat(blocked.status()).isEqualTo(403);
-        assertThat(blocked.code()).isEqualTo("AGENT_MARKET_FORBIDDEN");
+        Res design = api().sendWithHeaders("POST", "/api/v1/market/listings", Map.of("price", 100), headers(a));
+        assertThat(design.status()).isEqualTo(403);
+        assertThat(design.code()).isEqualTo("AGENT_MARKET_FORBIDDEN");
+        Res car = api().sendWithHeaders("POST", "/api/v1/market/vehicle-listings", Map.of("price", 100), headers(a));
+        assertThat(car.code()).as("차량 거래소 판매는 정책 통과 → 거래소 규칙으로 판단").isNotIn("AGENT_MARKET_FORBIDDEN", "AGENT_VEHICLE_POLICY");
         Res person = api().sendWithHeaders("POST", "/api/v1/market/vehicle-listings", Map.of("price", 100), headers(api().newSession()));
         assertThat(person.code()).isNotEqualTo("AGENT_MARKET_FORBIDDEN");
     }

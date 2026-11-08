@@ -303,3 +303,25 @@ test('부하 시뮬레이션 10 → 30 → 50명 (24시간 모의): 수용 초�
     assert.ok(r.maxShareOneType < 0.6, `${agents}명 한 종류 쏠림 ${r.maxShareOneType}`);
   }
 });
+
+test('차 팔기 (작업지시 4번): 안 타는 판매 가능 차를 시세(같은 티어 중간값 ±10%)로 한 대만 내놓는다', async () => {
+  const { askPrice } = await import('../carmarket.mjs');
+  assert.equal(askPrice([{ price: 1000 }, { price: 3000 }, { price: 2000 }], {}, () => 0.5), 2000);
+  assert.equal(askPrice([], {}, () => 0.5), 2000, '시세가 없으면 2000냥');
+  assert.equal(askPrice([{ price: 10, tier: { code: 'A' } }], { tier: { code: 'A' } }, () => 0), 100, '최소 100냥');
+  const calls = [];
+  const api = async (method, path, body) => {
+    calls.push({ method, path, body });
+    if (path === '/api/v1/me/market/vehicles') return { ok: true, json: { items: [{ vehicleAssetId: 'riding', sellable: true }, { vehicleAssetId: 'spare', sellable: true }] } };
+    if (path.startsWith('/api/v1/market/vehicle-listings?')) return { ok: true, json: { items: [{ price: 1500 }] } };
+    if (method === 'POST' && path === '/api/v1/market/vehicle-listings') return { ok: true, json: { id: 'L1' } };
+    return { ok: false, status: 404 };
+  };
+  const m = new CarMarket({ card: { loginId: 'seller1', nickname: '팔이', wish: '슈퍼카' }, api, rng: () => 0.5, coins: () => 10_000 });
+  const r = await m.sellSpare({ activeIds: ['riding'] });
+  assert.equal(r.ok, true);
+  assert.equal(r.vehicleAssetId, 'spare', '지금 타는 차는 안 팖');
+  assert.equal(calls.find((c) => c.method === 'POST').body.price, 1500);
+  const busy = new CarMarket({ card: { nickname: '팔이2' }, api: async (method, path) => (path === '/api/v1/me/market/vehicles' ? { ok: true, json: { items: [{ vehicleAssetId: 'x', sellable: true, listing: { id: 'L' } }] } } : { ok: false }), rng: () => 0.5 });
+  assert.equal(await busy.sellSpare(), null, '이미 하나 팔고 있으면 안 내놓음');
+});

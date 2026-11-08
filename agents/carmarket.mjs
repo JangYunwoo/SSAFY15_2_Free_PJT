@@ -98,6 +98,26 @@ export class CarMarket {
     return worldId ? this.api('PUT', `/api/v1/me/worlds/${worldId}/active-vehicle`, { vehicleAssetId: asset }).catch(() => null) : null;
   }
 
+  /**
+   * 차 팔기 (작업지시 4번 "만든 차 · 보유 차를 거래소에 판매"): 지금 타는 차가 아닌 판매 가능 차가 있고 열린 매물이 없으면
+   * 한 대를 시세(같은 티어 매물 중간값, 없으면 기본값)의 90~110% 로 내놓는다. 판매 · 정산 · 소유권 이전은 서버 거래소 원장.
+   */
+  async sellSpare({ activeIds = [] } = {}) {
+    const mine = await this.api('GET', '/api/v1/me/market/vehicles').catch(() => null);
+    if (!mine?.ok) return null;
+    const items = Array.isArray(mine.json?.items) ? mine.json.items : [];
+    if (items.some((v) => v.listing)) return null; // 이미 하나 팔고 있음
+    const spare = items.find((v) => v.sellable && !v.listing && !activeIds.includes(v.vehicleAssetId));
+    if (!spare) return null;
+    const market = await this.api('GET', '/api/v1/market/vehicle-listings?size=50').catch(() => null);
+    const price = askPrice(market?.json?.items, spare, this.rng);
+    const r = await this.api('POST', '/api/v1/market/vehicle-listings', { vehicleAssetId: spare.vehicleAssetId, price }, { idem: true }).catch(() => null);
+    const ok = !!r?.ok;
+    this.onEvent('car_market.listed', { vehicleAssetId: spare.vehicleAssetId, price, ok });
+    this.log(ok ? `🚗 안 타는 차를 ${price}냥에 거래소에 내놓음` : `차 내놓기 실패 (${r?.json?.code ?? r?.status ?? 'network'})`);
+    return ok ? { ok: true, price, vehicleAssetId: spare.vehicleAssetId, serverProof: { listingId: r.json?.id ?? null, price } } : { ok: false, failure: r?.json?.code ?? 'FAILED' };
+  }
+
   async shop() {
     const coins = Number(this.coins());
     if (!Number.isFinite(coins) || coins <= 0) return { skipped: true, summary: '지갑을 몰라 차 매물을 안 봄' };
@@ -130,4 +150,13 @@ export class CarMarket {
     }
     return { ok: false, failure: 'CONFLICT', summary: '고른 매물이 모두 먼저 팔림' };
   }
+}
+
+/** 내놓을 값: 같은 티어 매물 값의 중간값 × 0.9~1.1 (같은 티어가 없으면 전체 중간값, 그것도 없으면 2000냥) · 100~1,000,000 */
+export function askPrice(listings, vehicle, rng = Math.random) {
+  const rows = Array.isArray(listings) ? listings.filter((l) => Number(l?.price) > 0) : [];
+  const same = vehicle?.tier?.code ? rows.filter((l) => l.tier?.code === vehicle.tier.code) : [];
+  const pool = (same.length ? same : rows).map((l) => Number(l.price)).sort((a, b) => a - b);
+  const mid = pool.length ? pool[Math.floor(pool.length / 2)] : 2000;
+  return Math.max(100, Math.min(1_000_000, Math.round(mid * (0.9 + rng() * 0.2))));
 }

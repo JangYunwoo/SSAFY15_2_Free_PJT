@@ -614,6 +614,11 @@ class Agent {
     if (this.goals.outfits === null) await this.goals.loadOutfits().catch(() => null);
     // 제작 차 거래: 탈 차가 없으면 가끔 거래소를 보고 산다. 사면 바로 내 차로 바꿔 탄다
     const bought = await this.carMarket.tick({ hasVehicle: this.hasOwnCar() }).catch(() => null);
+    // 안 타는 차는 가끔 거래소에 내놓는다 (하루 한 번쯤 · 열린 매물은 한 대까지)
+    if (!bought?.ok && Date.now() - (this.sellCheckedAt ?? 0) > 24 * 60 * 60_000 * (0.5 + Math.random())) {
+      this.sellCheckedAt = Date.now();
+      await this.carMarket.sellSpare({ activeIds: [this.ownVehicleId, this.ownDrawnId].filter(Boolean) }).catch(() => null);
+    }
     if (bought?.ok && bought.vehicleAssetId) {
       this.ownVehicleId = bought.vehicleAssetId;
       if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'vehicle', id: bought.vehicleAssetId }));

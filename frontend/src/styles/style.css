@@ -2931,3 +2931,12 @@ body:has(#garage) #phoneBtn { display: none; }
   height: 44px; margin: 0; padding: 0 18px; border-radius: 999px; font-size: 15px; font-weight: 700; line-height: 1; }
 .quest-help-letter p.quest-help-reward { background: #fff1c9; color: #8a5a12; }
 .quest-help-reward .coin { width: 18px; height: 18px; }
+
+/* 자동차 거래소 전체 화면 (작업지시 4번): 작은 패널 대신 화면 가득 · 휴대폰도 가득 · 카드 여러 열 */
+#shopPanel.shop-exchange { position: fixed; inset: 12px; width: auto; max-width: none; height: auto; max-height: none; display: flex; flex-direction: column; overflow: hidden; z-index: 60; }
+#shopPanel.shop-exchange .shop-exchange-body { flex: 1; min-height: 0; overflow: auto; }
+#shopPanel.shop-exchange .market-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+#shopPanel.shop-exchange .market-tiers { margin: 4px 0 8px; }
+.market-tier { display: inline-block; padding: 0 6px; border: 2px solid currentColor; border-radius: 999px; font-size: 11px; font-weight: 700; }
+.market-stats { display: block; font-size: 11px; opacity: .8; }
+@media (max-width: 760px) { #shopPanel.shop-exchange { inset: 0; border-radius: 0; } }
