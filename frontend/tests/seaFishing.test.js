@@ -87,11 +87,14 @@ test('sea fishing points the character toward open water without entering a game
 
 // Value: protects=김싸피 낚시 길 안내가 실제 바다 낚시가 되는 해안 칸을 고름; fails_when=고른 자리에서 '바다 낚시하기'가 안 뜸; why_new=길 안내 대상 신규; seam=none; no_claim=걷는 경로
 test('nearest sea fishing shore from the city center is a spot where sea fishing actually starts', () => {
-  const t0 = performance.now();
+  // Measure work done by this process, not time spent descheduled by a busy CI
+  // runner while another test file is consuming the available CPU.
+  const cpu0 = process.cpuUsage();
   const spot = nearestSeaFishingShore(map, 0, 0);
   assert.ok(spot);
   assert.equal(isSeaFishingShore(map, spot.x, spot.z), true);
-  assert.ok(performance.now() - t0 < 500, 'shore search stays fast enough for a button press');
+  const cpu = process.cpuUsage(cpu0);
+  assert.ok((cpu.user + cpu.system) / 1000 < 500, 'shore search stays fast enough for a button press');
 });
 
 test('world fishing charges and casts toward the sea without switching scenes', () => {

@@ -111,7 +111,8 @@ backend-test:
   # `compile` runs on shard 1 only.
   # Job instances are named "backend-test 1/2" and "backend-test 2/2".
   parallel: 2
-  timeout: 30m
+  # A large promotion diff can spend most of 30 minutes compiling when the shared runner is saturated.
+  timeout: 50m
   variables:
     PASS_INPUTS: "backend shared npc-relay ai-worker scripts/backend-test-plan.sh scripts/run-backend-tests.sh scripts/ci-test-count.sh scripts/backend-test-shard.sh scripts/ci-pass-cache.sh scripts/ci-diff-base.sh scripts/run-backend-postgres-tests.sh scripts/migration-upgrade-check.sh scripts/check-migration-immutable.sh scripts/test-check-migration-immutable.sh scripts/check-deploy-scripts.sh scripts/test-check-deploy-scripts.sh scripts/check-ci-report-secrets.sh scripts/test-check-ci-report-secrets.sh"
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
@@ -240,7 +241,8 @@ python-test:
   extends: .test
   image: python:3.11-slim@sha256:673719e071ecf27434fd2635bbd8d00f49f4fdd81f243143438a42ced8bedf60
   allow_failure: true
-  timeout: 15m
+  # Installing the AI worker stack and running its CPU-only image tests exceeded 15 minutes under runner load.
+  timeout: 30m
   variables:
     PIP_CACHE_DIR: "$CI_PROJECT_DIR/.pip"
     PIP_DISABLE_PIP_VERSION_CHECK: "1"
@@ -271,7 +273,8 @@ python-test:
 frontend-test:
   extends: .frontend-test
   # The full frontend suite now covers FPS assets and physics as well as the island.
-  timeout: 35m
+  # 공용 ec2-test 러너가 붐비면 전체 스위트(629 파일)가 35분을 넘겨 MR 들이 시간 초과로 막혔다 (2026-11-09).
+  timeout: 50m
   rules:
     - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
       when: never
@@ -296,6 +299,8 @@ frontend-test:
         TEST_MODE: related
   variables:
     NODE_OPTIONS: "--max-old-space-size=3072"
+    # casinoCutover runs many real shell/Node subprocess trees and needs over five minutes on a saturated runner.
+    TEST_TIMEOUT_MS: "900000"
   script:
     # core and battle suites share one job: one runner slot and one npm ci per pipeline.
     - node scripts/run-tests.mjs "$TEST_MODE" all
