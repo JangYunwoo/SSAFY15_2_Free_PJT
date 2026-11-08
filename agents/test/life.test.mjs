@@ -192,7 +192,7 @@ test('판단 설명: 후보별 점수 · 곱한 값 · 비율, 빠진 후보와 
   assert.ok(Math.abs(share - 1) < 0.01, `비율 합 ${share}`);
   for (const s of e.scores) {
     assert.ok(Number.isFinite(s.score) && s.score >= 0);
-    assert.deepEqual(Object.keys(s.factors).sort(), ['bias', 'context', 'goalType', 'interest', 'learned', 'like', 'participation', 'personality', 'population', 'profile', 'repetition']);
+    assert.deepEqual(Object.keys(s.factors).sort(), ['bias', 'content', 'context', 'goalType', 'interest', 'learned', 'like', 'participation', 'personality', 'population', 'profile', 'repetition']);
     const product = Object.values(s.factors).reduce((a, b) => a * b, 1);
     assert.ok(Math.abs(product - s.score) <= Math.max(0.01, s.score * 0.01), `${s.id} 점수 = 곱`);
   }

@@ -70,6 +70,22 @@ public class AgentPlaces {
     private final ObjectProvider<Island> island;
     private Clock clock = Clock.systemUTC();
     private volatile Snapshot cached;
+    private volatile Map<String, Object> lastPlan = Map.of();
+
+    /** 기계 전체 CPU 사용률 (0~1, 모르면 null) — 콘텐츠 인구 계획의 부하 단계 */
+    static Double cpuLoad() {
+        if (java.lang.management.ManagementFactory.getOperatingSystemMXBean() instanceof com.sun.management.OperatingSystemMXBean os) {
+            double v = os.getCpuLoad();
+            return v < 0 ? null : Math.round(v * 1000) / 1000.0;
+        }
+        return null;
+    }
+
+    /** 마지막으로 계산한 콘텐츠 인구 계획 (places() 를 부른 뒤 최신) */
+    public Map<String, Object> plan() {
+        places();
+        return lastPlan;
+    }
 
     record Snapshot(Instant at, List<Map<String, Object>> places) {
     }
@@ -170,6 +186,12 @@ public class AgentPlaces {
             Place all = new Place("space:*", "home", "집 안 (전체)", 999, 0, 0, 0, List.of("home"));
             out.add(view(all, homes.get("space:*"), null, hour));
         }
+        // 콘텐츠 인구 계획: 부하 단계로 활성 콘텐츠 수를 정하고, 활성 콘텐츠는 에이전트 3명 이상 (AgentContentPlan)
+        Map<String, Object> stats = live == null ? Map.of() : live.tickStats();
+        Double p99 = stats.get("p99Ms") instanceof Number n ? n.doubleValue() : null;
+        lastPlan = AgentContentPlan.apply(out, AgentContentPlan.tier(p99, cpuLoad()), agents.size(), now);
+        lastPlan.put("tickP99Ms", p99);
+        lastPlan.put("cpu", cpuLoad());
         return List.copyOf(out);
     }
 
@@ -206,7 +228,8 @@ public class AgentPlaces {
     /** 실행기용: 에이전트 계정만 */
     public Map<String, Object> forAgent(UUID playerId) {
         if (!accounts.isAgent(playerId)) throw new ApiProblem(403, "AGENT_ONLY", "에이전트 계정만 사용할 수 있습니다.");
-        return Map.of("at", clock.instant().toString(), "places", places());
+        List<Map<String, Object>> list = places();
+        return Map.of("at", clock.instant().toString(), "places", list, "plan", lastPlan);
     }
 
     // ---------- 관리자 읽기 모델 (터미널 2 화면이 그대로 쓰는 DTO) ----------
@@ -224,6 +247,7 @@ public class AgentPlaces {
         out.put("at", now.toString());
         out.put("hours", h);
         out.put("places", places);
+        out.put("plan", lastPlan);
         out.put("content", content(since, now));
         out.put("casino", casino(since));
         out.put("ownership", ownership(since));

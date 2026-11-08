@@ -186,6 +186,7 @@ class Agent {
       peopleIn: (place) => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === place && !this.agentNames.has(o.name)).length,
       places: PLACES, useSpots: true });
     this.minigame.places = PLACES; // 터미널 3: 게임장 인구밀도 (사람 몫 · 빈 게임장 우선)
+    this.life.places = PLACES;     // 콘텐츠 인구 계획: 활동 고르기 배율 (모자란 활성 콘텐츠 쪽으로)
     // 실내 입장 직후 장소를 바로 섬 서버에 보내고(다음 틱을 기다리지 않음) 상태 보고도 바로 남긴다
     this.life.onPlaceSync = () => this.syncPlace();
     // 터미널 3: 사람이 만든 차를 거래소에서 사서 내 차로 탄다 (서버 AgentMarketGuard 정책 안에서)

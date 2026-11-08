@@ -303,3 +303,21 @@ test('부하 시뮬레이션 10 → 30 → 50명 (24시간 모의): 수용 초�
     assert.ok(r.maxShareOneType < 0.6, `${agents}명 한 종류 쏠림 ${r.maxShareOneType}`);
   }
 });
+
+test('콘텐츠 인구 계획 (작업지시 1번): 쉬는(PAUSED) 콘텐츠는 안 들어가고, 모자란 활성 콘텐츠의 활동을 더 고른다', () => {
+  const d = new PlaceDirectory();
+  d.load([
+    { placeId: 'mini:karaoke', capacity: 6, humanReserve: 1, humans: 0, agents: 0, need: 3, active: true, status: 'UNDER', activities: ['minigame'] },
+    { placeId: 'mini:claw', capacity: 6, humanReserve: 1, humans: 0, agents: 0, need: 3, active: true, status: 'UNDER', activities: ['minigame'] },
+    { placeId: 'mini:kpop', capacity: 6, humanReserve: 1, humans: 0, agents: 0, need: 0, active: false, status: 'PAUSED', activities: ['minigame'] },
+    { placeId: 'shop:casino', capacity: 16, humanReserve: 4, humans: 0, agents: 0, need: 0, active: false, status: 'PAUSED', activities: ['casino'] },
+    { placeId: 'shop:furniture', capacity: 4, humanReserve: 1, humans: 0, agents: 0, need: 1, status: 'UNDER', activities: ['shopping'] },
+  ]);
+  assert.equal(d.admits('mini:kpop'), false, '쉬는 콘텐츠');
+  assert.equal(d.admits('mini:karaoke'), true);
+  assert.deepEqual(d.contentNeed('minigame'), { need: 6, active: 2, paused: 1 });
+  assert.equal(d.activityWeight('minigame'), 2, '모자람 6명 → 2배');
+  assert.equal(d.activityWeight('casino'), 0.2, '카지노는 지금 쉼');
+  assert.equal(d.activityWeight('shopping'), 1, '가게는 계획 밖 (active 칸 없음)');
+  assert.equal(new PlaceDirectory().activityWeight('minigame'), 1, '목록을 못 받으면 1배');
+});
