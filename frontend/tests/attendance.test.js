@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import CATALOG from '../../shared/customization.json' with { type: 'json' };
 import { cellState, createAttendance, objectJosa, receivedLines } from '../src/game/attendance.js';
 
-const days = Array.from({ length: 14 }, (_, i) => ({ day: i + 1, coins: 100, items: [], hair: false, title: null, big: false }));
+const days = Array.from({ length: 7 }, (_, i) => ({ day: i + 1, coins: 100, items: [], hair: false, title: null, big: false }));
 const view = (patch) => ({ today: '2026-11-08', day: 3, claimedToday: false, stamped: 2, days, ...patch });
 
 test('출석 달력 칸: 도장 · 오늘 받을 칸 · 오늘 받은 칸 · 아직', () => {
@@ -57,12 +57,24 @@ test('이미 오늘 받았으면 달력을 자동으로 열지 않음 · 받기 
   assert.equal(b.get().error, '잠시 뒤 다시');
 });
 
-test('출석 보상표의 기존 아이템은 모두 카탈로그에 있음 · 새로 만든 한정 옷은 없음', () => {
+test('출석 보상표의 아이템 · 머리는 모두 카탈로그에 있는 기존 아이템 · 7일', () => {
   const rules = readFileSync(new URL('../../backend/src/main/java/com/ssafy/seoulisland/attendance/AttendanceRewards.java', import.meta.url), 'utf8');
-  const listed = [...rules.matchAll(/List\.of\(([^)]*)\)/g)].flatMap((m) => [...m[1].matchAll(/"([a-z0-9_]+)"/g)].map((x) => x[1]));
-  for (const id of listed) assert.ok(CATALOG.items.some((x) => x.id === id), `${id} in customization.json`);
-  assert.ok(!CATALOG.items.some((x) => x.id.startsWith('attend_')));
+  const table = rules.slice(rules.indexOf('REWARDS = List.of('), rules.indexOf('public static Reward of'));
+  const ids = [...table.matchAll(/"([a-z]+_[a-z0-9_]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(ids, ['hair_buzz', 'hair_twintail', 'eyes_cool', 'zipup_black_over']);
+  for (const id of ids) assert.ok(CATALOG.items.some((x) => x.id === id && !x.reward), `${id} 기존 상점 아이템`);
+  assert.match(rules, /DAYS = 7;/);
   assert.match(rules, /"attendance:3", "서울섬 단골"/);
+  assert.match(rules, /"attendance:7", "서울섬 원주민"/);
+});
+
+test('미용실에 머리 색 칸 (무료 · changeBase) · 옷장에서는 머리 색을 빼고 안내만', () => {
+  const shop = readFileSync(new URL('../src/components/CustomizationShop.jsx', import.meta.url), 'utf8');
+  assert.match(shop, /const SALON_TABS = \['hairItem', 'hairColor'\];/);
+  assert.match(shop, /engine\.changeBase\(\{ hair: c \}\)/);
+  const wardrobe = readFileSync(new URL('../src/components/Wardrobe.jsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(wardrobe, /onPick=\{\(c\) => engine\.changeBase\(\{ hair: c \}\)\}/);
+  assert.match(wardrobe, /wardrobeHairColorAtSalon/);
 });
 
 test('고등어 크로스백은 낚시 100마리 보상 (상점에 안 나옴) · 받으면 퀘스트 완료 카드', async () => {

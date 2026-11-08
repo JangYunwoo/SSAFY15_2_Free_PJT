@@ -17,7 +17,7 @@ import org.springframework.test.context.ContextConfiguration;
 
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
-/** 📅 14일 연속 출석: 하루 한 번 · 연속 +1 · 건너뛰면 1일째 · 14일 뒤 처음부터 · 칭호 · 미용실 머리 · 이미 가졌으면 냥 */
+/** 📅 7일 연속 출석: 하루 한 번 · 연속 +1 · 건너뛰면 1일째 · 7일 뒤 처음부터 · 성별 머리 · 눈 · 집업 · 칭호 · 이미 가졌으면 냥 */
 @SpringBootTest
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = PostgresInitializer.class)
@@ -37,13 +37,28 @@ class AttendanceServicePostgresTest {
                 playerId, accountId, "attend" + playerId.toString().substring(0, 6));
     }
 
+    /** 캐릭터 만들기 (player_customization.base_look 의 type · gender) */
+    private void look(String type, String gender) {
+        jdbc.update("INSERT INTO player_customization(player_id,base_look) VALUES (?, jsonb_build_object('type',?::text,'gender',?::text))"
+                + " ON CONFLICT (player_id) DO UPDATE SET base_look=EXCLUDED.base_look", playerId, type, gender);
+    }
+
     private long coins() {
         return jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId);
+    }
+
+    private boolean owns(String item) {
+        return jdbc.queryForObject("SELECT count(*) FROM customization_stock WHERE player_id=? AND item_code=?", Integer.class, playerId, item) == 1;
     }
 
     @SuppressWarnings("unchecked")
     private Map<String, Object> claimed(Map<String, Object> r) {
         return (Map<String, Object>) r.get("claimed");
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Object> itemIds(Map<String, Object> claimed) {
+        return ((List<Map<String, Object>>) claimed.get("items")).stream().map(m -> m.get("id")).toList();
     }
 
     /** from 부터 n일 동안 매일 받기 → 마지막 응답 */
@@ -59,12 +74,11 @@ class AttendanceServicePostgresTest {
         var r = attendance.claim(playerId, DAY1);
         assertThat(claimed(r)).containsEntry("day", 1).containsEntry("coins", 100);
         assertThat(r).containsEntry("coinBalance", 100L).containsEntry("claimedToday", true).containsEntry("stamped", 1);
-        assertThat(coins()).isEqualTo(100);
 
         var again = attendance.claim(playerId, DAY1);
         assertThat(again.get("claimed")).as("같은 날 두 번은 안 줌").isNull();
         assertThat(coins()).isEqualTo(100);
-        assertThat((List<?>) attendance.view(playerId, DAY1).get("days")).hasSize(14);
+        assertThat((List<?>) attendance.view(playerId, DAY1).get("days")).hasSize(7);
     }
 
     @Test
@@ -72,49 +86,50 @@ class AttendanceServicePostgresTest {
         claimDays(DAY1, 2);
         assertThat(attendance.view(playerId, DAY1.plusDays(2))).as("3일째 차례").containsEntry("day", 3).containsEntry("stamped", 2);
         assertThat(attendance.view(playerId, DAY1.plusDays(3))).as("하루 건너뜀 → 1일째").containsEntry("day", 1).containsEntry("stamped", 0);
-        var r = attendance.claim(playerId, DAY1.plusDays(3));
-        assertThat(claimed(r)).containsEntry("day", 1);
-        assertThat(coins()).isEqualTo(100 + 150 + 100);
+        assertThat(claimed(attendance.claim(playerId, DAY1.plusDays(3)))).containsEntry("day", 1);
     }
 
     @Test
-    void milestonesGiveTitlesAndASalonHairstyle() {
-        var day3 = claimDays(DAY1, 3);
-        assertThat(claimed(day3)).as("3일 연속 칭호").containsEntry("day", 3).containsEntry("title", "서울섬 단골");
-        assertThat(jdbc.queryForObject("SELECT label FROM player_titles WHERE player_id=? AND code='attendance:3'", String.class, playerId)).isEqualTo("서울섬 단골");
-
-        var day7 = claimDays(DAY1.plusDays(3), 4);
-        assertThat(claimed(day7)).containsEntry("day", 7).containsEntry("title", "일주일 주민");
-
-        var day10 = claimDays(DAY1.plusDays(7), 3);
-        assertThat(claimed(day10)).containsEntry("day", 10);
-        assertThat((List<?>) claimed(day10).get("items")).as("미용실 머리 하나").hasSize(1);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM customization_stock WHERE player_id=? AND item_code LIKE 'hair_%'", Integer.class, playerId)).isEqualTo(1);
-
-        var day14 = claimDays(DAY1.plusDays(10), 4);
-        assertThat(claimed(day14)).containsEntry("day", 14).containsEntry("coins", 1000).containsEntry("title", null);
-        assertThat(coins()).as("14일 냥 합계").isEqualTo(4200);
-
-        assertThat(claimed(attendance.claim(playerId, DAY1.plusDays(14)))).as("다음 날은 다시 1일째").containsEntry("day", 1);
+    void aWomanGetsTwinTailsEyesZipUpAndBothTitlesOverSevenDays() {
+        look("human", "f");
+        assertThat(itemIds(claimed(claimDays(DAY1, 2)))).containsExactly("hair_twintail");
+        assertThat(claimed(claimDays(DAY1.plusDays(2), 1))).containsEntry("title", "서울섬 단골");
+        claimDays(DAY1.plusDays(3), 1);
+        assertThat(itemIds(claimed(claimDays(DAY1.plusDays(4), 1)))).containsExactly("eyes_cool");
+        assertThat(itemIds(claimed(claimDays(DAY1.plusDays(5), 1)))).containsExactly("zipup_black_over");
+        assertThat(claimed(claimDays(DAY1.plusDays(6), 1))).containsEntry("day", 7).containsEntry("title", "서울섬 원주민");
+        assertThat(owns("hair_twintail") && owns("eyes_cool") && owns("zipup_black_over")).isTrue();
+        assertThat(coins()).as("100 + 200").isEqualTo(300);
+        assertThat(claimed(attendance.claim(playerId, DAY1.plusDays(7)))).as("다음 날은 다시 1일째").containsEntry("day", 1);
     }
 
     @Test
-    void secondRoundSwapsOwnedTitlesForCoins() {
-        claimDays(DAY1, 14);
+    @SuppressWarnings("unchecked")
+    void aManGetsTheBuzzCutAndTheCalendarShowsItForHim() {
+        look("human", "m");
+        var day2 = ((List<Map<String, Object>>) attendance.view(playerId, DAY1).get("days")).get(1);
+        assertThat(((List<Map<String, Object>>) day2.get("items")).stream().map(m -> m.get("id")).toList()).containsExactly("hair_buzz");
+        claimDays(DAY1, 2);
+        assertThat(owns("hair_buzz")).isTrue();
+        assertThat(owns("hair_twintail")).isFalse();
+    }
+
+    @Test
+    void animalResidentsAndOwnedThingsGetCoinsInstead() {
+        look("cat", "f");
+        assertThat(claimed(claimDays(DAY1, 2))).as("동물 주민은 머리 대신 냥").containsEntry("coins", AttendanceRewards.FALLBACK_COINS).containsEntry("swapped", 1);
+        assertThat(owns("hair_twintail")).isFalse();
+
+        jdbc.update("INSERT INTO customization_stock(player_id,item_code,quantity) VALUES (?, 'eyes_cool', 1)", playerId);
+        assertThat(claimed(claimDays(DAY1.plusDays(2), 3))).as("이미 가진 눈 → 냥").containsEntry("coins", AttendanceRewards.FALLBACK_COINS).containsEntry("swapped", 1);
+    }
+
+    @Test
+    void secondRoundSwapsOwnedHairAndTitlesForCoins() {
+        look("human", "m");
+        claimDays(DAY1, 7);
         long before = coins();
-        var day3 = claimDays(DAY1.plusDays(14), 3);
-        assertThat(claimed(day3)).as("이미 가진 칭호 → 냥").containsEntry("coins", AttendanceRewards.FALLBACK_COINS).containsEntry("swapped", 1).containsEntry("title", null);
-        var day7 = claimDays(DAY1.plusDays(17), 4);
-        assertThat(claimed(day7)).containsEntry("coins", AttendanceRewards.FALLBACK_COINS).containsEntry("title", null);
-        assertThat(coins() - before).isEqualTo(100 + 150 + 300 + 200 + 250 + 500 + 300);
-    }
-
-    @Test
-    void everyRewardItemIsInTheCatalogAndOwnedItemsBecomeCoins() {
-        // 보상표 아이템이 카탈로그에 없으면 AttendanceService 가 시작하지 못함 → 여기까지 왔으면 모두 있음
-        jdbc.update("INSERT INTO customization_stock(player_id,item_code,quantity) SELECT ?, id, 1 FROM (VALUES ('hair_short'),('hair_bob'),('hair_long'),('hair_ponytail'),('hair_buns'),"
-                + "('hair_curly'),('hair_buzz'),('hair_bubble'),('hair_wavy'),('hair_wavy_full'),('hair_long_straight'),('hair_rollcurl'),('hair_bowlcut'),('hair_twintail'),('hair_braid_twin')) h(id)", playerId);
-        var day10 = claimDays(DAY1, 10);
-        assertThat(claimed(day10)).as("머리를 다 가졌으면 냥").containsEntry("coins", AttendanceRewards.FALLBACK_COINS).containsEntry("swapped", 1);
+        assertThat(claimed(claimDays(DAY1.plusDays(7), 3))).as("이미 가진 칭호 → 냥").containsEntry("coins", AttendanceRewards.FALLBACK_COINS).containsEntry("title", null);
+        assertThat(coins() - before).as("1일 100 + 2일 머리(있음) 300 + 3일 칭호(있음) 300").isEqualTo(700);
     }
 }

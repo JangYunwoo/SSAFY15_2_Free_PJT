@@ -8,7 +8,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -23,7 +22,7 @@ import com.ssafy.seoulisland.game.title.PlayerTitleService;
 import com.ssafy.seoulisland.mvp.CustomizationCatalog;
 
 /**
- * 📅 14일 연속 출석 보상 (회원만). 규칙 · 보상표는 {@link AttendanceRewards}.
+ * 📅 7일 연속 출석 보상 (회원만). 규칙 · 보상표는 {@link AttendanceRewards}.
  *
  * <ul>
  *   <li>{@link #view}: 14칸 달력 (n일째 보상 · 도장 찍힌 칸 · 오늘 받을 수 있는지)</li>
@@ -45,11 +44,33 @@ public class AttendanceService {
         this.ledger = ledger;
         this.titles = titles;
         this.items = items;
-        // 보상표의 한정 옷이 카탈로그에 없으면 시작할 때 바로 실패 (없는 아이템이면 CustomizationCatalog 가 던짐)
-        AttendanceRewards.REWARDS.stream().flatMap(r -> r.items().stream()).forEach(items::item);
+        // 보상표 아이템 · 머리가 카탈로그에 없으면 시작할 때 바로 실패 (없는 아이템이면 CustomizationCatalog 가 던짐)
+        for (Reward r : AttendanceRewards.REWARDS) {
+            r.items().forEach(items::item);
+            if (r.hairMale() != null) items.item(r.hairMale());
+            if (r.hairFemale() != null) items.item(r.hairFemale());
+        }
     }
 
     private record State(int streak, LocalDate last) {}
+
+    /** 캐릭터 성별 · 사람인지 (base_look · 캐릭터를 아직 안 만들었으면 남자 사람) */
+    private record Look(String gender, boolean human) {}
+
+    private Look look(UUID player) {
+        return db.sql("SELECT base_look->>'gender', base_look->>'type' FROM player_customization WHERE player_id=?").param(player)
+                .query((rs, i) -> new Look("f".equals(rs.getString(1)) ? "f" : "m", rs.getString(2) == null || "human".equals(rs.getString(2))))
+                .optional().orElse(new Look("m", true));
+    }
+
+    /** 이 주민이 받는 아이템: 정해진 아이템 + 성별에 맞는 머리 */
+    private static List<String> itemsFor(Reward r, Look look) {
+        String hair = r.hairFor(look.gender());
+        if (hair == null) return r.items();
+        List<String> out = new ArrayList<>(r.items());
+        out.add(hair);
+        return out;
+    }
 
     private Optional<State> state(UUID player, boolean lock) {
         return db.sql("SELECT streak, last_date FROM player_attendance WHERE player_id=?" + (lock ? " FOR UPDATE" : ""))
@@ -60,9 +81,10 @@ public class AttendanceService {
         return view(player, LocalDate.now(KST));
     }
 
-    /** { today, day(오늘 받을 · 받은 칸), claimedToday, stamped(도장 찍힌 칸 수), days: [{ day, coins, items, hair, title, big }] } */
+    /** { today, day(오늘 받을 · 받은 칸), claimedToday, stamped(도장 찍힌 칸 수), days: [{ day, coins, items(성별 머리 포함), title, big }] } */
     Map<String, Object> view(UUID player, LocalDate today) {
         State s = state(player, false).orElse(new State(0, null));
+        Look look = look(player);
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("today", today.toString());
         m.put("day", AttendanceRewards.dayFor(s.streak(), s.last(), today));
@@ -73,8 +95,7 @@ public class AttendanceService {
             Map<String, Object> d = new LinkedHashMap<>();
             d.put("day", r.day());
             d.put("coins", r.coins());
-            d.put("items", r.items().stream().map(this::item).toList());
-            d.put("hair", r.hair());
+            d.put("items", itemsFor(r, look).stream().map(this::item).toList());
             d.put("title", r.titleLabel());
             d.put("big", r.big());
             days.add(d);
@@ -115,13 +136,14 @@ public class AttendanceService {
 
         int coins = r.coins(), swapped = 0;
         List<Map<String, Object>> got = new ArrayList<>();
+        Look look = look(player);
         for (String id : r.items()) {
             if (giveItem(player, id)) got.add(item(id));
             else { coins += AttendanceRewards.FALLBACK_COINS; swapped++; }
         }
-        if (r.hair()) {
-            Optional<String> hair = unownedHair(player);
-            if (hair.isPresent() && giveItem(player, hair.get())) got.add(item(hair.get()));
+        String hair = r.hairFor(look.gender());
+        if (hair != null) { // 동물 주민은 머리를 못 써서 냥으로
+            if (look.human() && giveItem(player, hair)) got.add(item(hair));
             else { coins += AttendanceRewards.FALLBACK_COINS; swapped++; }
         }
         String title = null;
@@ -150,13 +172,6 @@ public class AttendanceService {
     private boolean giveItem(UUID player, String id) {
         return db.sql("INSERT INTO customization_stock(player_id,item_code,quantity) VALUES(?,?,1) ON CONFLICT DO NOTHING")
                 .params(player, id).update() > 0;
-    }
-
-    /** 미용실 머리 중 아직 없는 첫 번째 (카탈로그 순서) */
-    private Optional<String> unownedHair(UUID player) {
-        Set<String> owned = Set.copyOf(db.sql("SELECT item_code FROM customization_stock WHERE player_id=?").param(player).query(String.class).list());
-        return items.all().stream().filter(it -> "hair".equals(it.path("kind").asString()))
-                .map(it -> it.path("id").asString()).filter(id -> !owned.contains(id)).findFirst();
     }
 
     private long pay(UUID player, int coins, LocalDate today) {
