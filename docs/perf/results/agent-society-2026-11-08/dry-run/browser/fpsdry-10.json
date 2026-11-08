@@ -1,0 +1,40 @@
+{
+  "label": "fpsdry-10",
+  "app": "http://localhost:5173",
+  "seconds": 30,
+  "settleS": 15,
+  "position": {
+    "x": 0,
+    "z": 0
+  },
+  "window": [
+    1600,
+    900
+  ],
+  "headed": false,
+  "chrome": "chrome.exe",
+  "frames": 646,
+  "avgFps": 21.5,
+  "low1Fps": 4.4,
+  "p50Ms": 41.6,
+  "p95Ms": 83.4,
+  "p99Ms": 175,
+  "maxMs": 416.8,
+  "over33Pct": 71.52,
+  "longTasks": 18,
+  "jsHeapMB": 1520.1,
+  "render": {
+    "calls": 1262,
+    "triangles": 4451940,
+    "geometries": 2822,
+    "textures": 263
+  },
+  "othersVisible": 10,
+  "webglRenderer": "ANGLE (Intel, Intel(R) Arc(TM) Graphics (0x00007D55) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "dpr": 1,
+  "viewport": [
+    1600,
+    900
+  ],
+  "at": "2026-11-08T14:09:45.751Z"
+}

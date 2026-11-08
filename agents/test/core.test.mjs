@@ -231,3 +231,13 @@ test('체크포인트: lease token 을 같이 보내 오래된 실행기의 저�
   await plain.save({ a: 2 });
   assert.equal('fencingToken' in bodies[1], false);
 });
+
+test('1108 회귀: 멱등 API 는 호출자가 준 머리글(If-Match 등)을 버리지 않는다', async () => {
+  const seen = [];
+  const api = idempotentApi(async (method, path, body, headers) => { seen.push(headers); return { ok: true, status: 200, json: {} }; }, new IdempotencyKeys());
+  await api('POST', '/x', undefined, { idem: true, key: 'k1', headers: { 'If-Match': '"2"' } });
+  await api('GET', '/y', undefined, { headers: { 'If-Match': '"5"' } });
+  assert.equal(seen[0]['If-Match'], '"2"');
+  assert.ok(seen[0]['Idempotency-Key']);
+  assert.equal(seen[1]['If-Match'], '"5"');
+});

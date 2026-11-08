@@ -135,14 +135,41 @@ export class SpotLease {
     this.held = null;
   }
 
-  async reserve({ activity, place = null, near = null, avoid = [], leaseSeconds = 300, exclude = [] }) {
+  async reserve({ activity, place = null, near = null, avoid = [], leaseSeconds = 300, exclude = [], queue = false }) {
     const body = { activity, correlationId: this.uuid(), leaseSeconds, avoid, exclude };
     if (place) body.place = place;
     if (near) body.near = near;
+    if (queue && place) body.queue = true;
     const r = await this.api('POST', '/api/v1/agent/spots/reserve', body).catch(() => null);
+    this.line = r?.ok && r.json?.queued ? { position: Number(r.json.position) || 1, standAt: r.json.standAt ?? null } : null;
     if (!r?.ok || !r.json?.reserved) return null;
     this.held = { spotId: r.json.spotId, x: Number(r.json.x), z: Number(r.json.z), faceX: r.json.faceX ?? null, faceZ: r.json.faceZ ?? null, place: r.json.place };
     return this.held;
+  }
+
+  /**
+   * 자리가 날 때까지 줄 서기 (작업지시 1번 대기열): 서버 줄에 서서 몇 번째인지 · 설 자리를 받고, 그 자리로 걸어가 기다리며 다시 묻는다.
+   * 빈자리는 줄 맨 앞부터만 (새치기 없음). maxMs 안에 못 받으면 줄에서 빠지고 null.
+   * walk(standAt) — 줄 자리로 걷기 · sleep(ms) · stop() — 그만둘지 · onLine(position) — 줄 위치가 바뀔 때
+   */
+  async waitInLine({ activity, place, near = null, leaseSeconds = 300, maxMs = 90_000, walk = async () => {}, sleep, stop = () => false, onLine = () => {}, now = Date.now, rng = Math.random }) {
+    const until = now() + maxMs;
+    let last = null;
+    while (!stop()) {
+      const got = await this.reserve({ activity, place, near, leaseSeconds, queue: true });
+      if (got) return got;
+      if (!this.line) return null; // 줄이 아닌 거절 (사람과 너무 가까움 · 서버 꺼짐): 기다리지 않는다
+      if (this.line.position !== last) {
+        last = this.line.position;
+        onLine(last);
+        if (this.line.standAt) await walk(this.line.standAt);
+      }
+      if (now() >= until) break;
+      await sleep(2500 + rng() * 1500);
+    }
+    await this.api('DELETE', `/api/v1/agent/spots/queue?place=${encodeURIComponent(place)}&activity=${encodeURIComponent(activity)}`).catch(() => null);
+    this.line = null;
+    return null;
   }
 
   /** lease 연장. 사람이 들어왔으면(yield) 자리를 잃고 false */

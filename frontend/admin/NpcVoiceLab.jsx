@@ -46,7 +46,7 @@ export default function NpcVoiceLab() {
 
   const patch = (code, update) => setRows((old) => ({ ...old, [code]: { ...old[code], ...update } }));
   const save = async (code, candidateId = null) => {
-    const row = rows[code], why = adminReason(reason);
+    const row = rows[code], why = adminReason(reason) ?? `${code} 목소리 저장`; // 메모 선택 (작업지시 6번)
     if (!why || row.busy || generating === code || row.conflict || (candidateId ? !row.candidates.some((c) => c?.id === candidateId) : !validSettings(row.draft) || !settingsChanged(row.saved.settings, row.draft))) return;
     patch(code, { busy: true, error: '' });
     try {
@@ -118,7 +118,7 @@ export default function NpcVoiceLab() {
     <h3>주민 목소리 설정</h3>
     <p className="muted">AI 주민 {Object.keys(NAMES).length}명의 음성을 설정할 수 있어요. 같은 대사로 후보를 비교하고 마음에 드는 목소리를 기준 음성으로 저장하세요.</p>
     <label>미리 들을 문장 <input value={text} maxLength={80} placeholder="비우면 주민 기본 문장" onChange={(e) => setText(e.target.value)} /></label>
-    <label>변경 사유 (2~500자) <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} /></label>
+    <label>메모 (선택) <input value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} /></label>
     {previewError && <p className="error" role="alert">{previewError}</p>}
     {loadError && <p className="error" role="alert">{loadError} <button type="button" onClick={load} disabled={loading}>다시 시도</button></p>}
     {loading && <p role="status">설정을 불러오는 중…</p>}
@@ -136,7 +136,7 @@ export default function NpcVoiceLab() {
             <label><input type="radio" name={`candidate-${code}`} checked={row.selected === candidate.id} onChange={() => patch(code, { selected: candidate.id })} /> 후보 {index + 1} 선택</label>
             <button type="button" onClick={() => listenCandidate(candidate)}>{preview === candidate.id ? '다시 듣기' : '후보 듣기'}</button>
           </div>)}
-          <button type="button" onClick={() => save(code, row.selected)} disabled={!row.selected || row.busy || generating === code || row.conflict || !adminReason(reason)}>선택한 후보 저장</button>
+          <button type="button" onClick={() => save(code, row.selected)} disabled={!row.selected || row.busy || generating === code || row.conflict}>선택한 후보 저장</button>
         </div>}
         {row.candidateError && <p className="error" role="alert">{row.candidateError}</p>}
         <p>직접 설정{row.saved.referenceSaved && dirty ? '을 저장하면 현재 참조 음성이 교체됩니다.' : ''}</p>
@@ -146,7 +146,7 @@ export default function NpcVoiceLab() {
         </fieldset>
         {row.error && <p className="error" role="alert">{row.error}</p>}
         <div className="row"><button type="button" onClick={() => listen(code)} disabled={!validSettings(row.draft) || row.busy || !!generating}>{preview === code ? '다시 듣기' : '직접 설정 미리 듣기'}</button>
-          <button type="button" onClick={() => save(code)} disabled={row.busy || generating === code || row.conflict || !dirty || !validSettings(row.draft) || !adminReason(reason)}>저장</button>
+          <button type="button" onClick={() => save(code)} disabled={row.busy || generating === code || row.conflict || !dirty || !validSettings(row.draft)}>저장</button>
           {row.conflict && <button type="button" onClick={() => reload(code)} disabled={row.busy || generating === code}>서버 설정 다시 불러오기</button>}</div>
       </section>;
     })}</div>}

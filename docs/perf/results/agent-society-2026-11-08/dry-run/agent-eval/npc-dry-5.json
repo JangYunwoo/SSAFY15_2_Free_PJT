@@ -1,0 +1,219 @@
+{
+  "label": "npc-5",
+  "agents": 5,
+  "warmupS": 90,
+  "durationS": 120,
+  "window": {
+    "from": "2026-11-08T13:11:04.152Z",
+    "to": "2026-11-08T13:13:04.508Z",
+    "evaluationHours": 1
+  },
+  "population": {
+    "target": 5,
+    "cards": 5,
+    "allCards": 5,
+    "online": 0,
+    "recent": {
+      "windowHours": 24,
+      "runs": 1,
+      "created": 1,
+      "failed": 0,
+      "retried": 0
+    },
+    "lastRun": {
+      "at": "2026-11-08T13:09:33.754254Z",
+      "trigger": "admin",
+      "failed": 0,
+      "created": 1
+    },
+    "lastFailure": null
+  },
+  "fills": [
+    {
+      "status": 200,
+      "created": 1,
+      "failed": 0,
+      "lastFailure": null
+    }
+  ],
+  "onlineEnd": 5,
+  "onlineMax": 5,
+  "online": [
+    {
+      "atS": 0,
+      "online": 0,
+      "cards": 5
+    },
+    {
+      "atS": 15,
+      "online": 4,
+      "cards": 5
+    },
+    {
+      "atS": 30,
+      "online": 5,
+      "cards": 5
+    },
+    {
+      "atS": 45,
+      "online": 5,
+      "cards": 5
+    },
+    {
+      "atS": 60,
+      "online": 5,
+      "cards": 5
+    },
+    {
+      "atS": 75,
+      "online": 5,
+      "cards": 5
+    },
+    {
+      "atS": 90,
+      "online": 5,
+      "cards": 5
+    },
+    {
+      "atS": 105,
+      "online": 5,
+      "cards": 5
+    },
+    {
+      "atS": 120,
+      "online": 5,
+      "cards": 5
+    },
+    {
+      "atS": 135,
+      "online": 5,
+      "cards": 5
+    },
+    {
+      "atS": 151,
+      "online": 5,
+      "cards": 5
+    },
+    {
+      "atS": 166,
+      "online": 5,
+      "cards": 5
+    },
+    {
+      "atS": 181,
+      "online": 5,
+      "cards": 5
+    },
+    {
+      "atS": 196,
+      "online": 5,
+      "cards": 5
+    }
+  ],
+  "runnerExit": {
+    "code": null,
+    "sig": "SIGTERM",
+    "atMs": 210894
+  },
+  "quality": {
+    "selected": 15,
+    "started": 15,
+    "done": 2,
+    "verifiedDone": 0,
+    "failed": 7,
+    "cancelled": 2,
+    "successRate": 0.292,
+    "verifiedSuccessRate": 0,
+    "startLagOver30sRate": 0,
+    "stuckHeartbeatRate": 0.2632,
+    "stalls": 0,
+    "loops": 0,
+    "agentsWithRepeatedFailures": 2,
+    "agentsNeedingAttention": 0,
+    "recoveryRate": 0.4286,
+    "goalSuccessRate": null,
+    "chatLines": 0,
+    "chatRepetitionRate": null,
+    "duplicateRate": null,
+    "aiCalls": null,
+    "aiFailureRate": null,
+    "aiAvgLatencyMs": null,
+    "aiP95LatencyMs": null,
+    "aiPromptChars": null,
+    "autonomousMinutes": 14
+  },
+  "sql": {
+    "b1": {
+      "selected": 15,
+      "started": 15,
+      "done": 2,
+      "verified_done": 0,
+      "failed": 7,
+      "cancelled": 2,
+      "not_started_30s": 0,
+      "start_eligible": 11
+    },
+    "b2": {
+      "done": 0,
+      "abandoned": 0
+    },
+    "b4": {
+      "lines": 0,
+      "repeated": 0
+    },
+    "b5": [],
+    "b7": [
+      {
+        "cls": "PATH_NOT_FOUND",
+        "n": 7
+      }
+    ],
+    "recovery": {
+      "failures": 7,
+      "recovered": 3
+    },
+    "stuck": {
+      "beats": 19,
+      "stuck": 5
+    }
+  },
+  "evaluationTotals": {
+    "agents": 5,
+    "selected": 36,
+    "done": 7,
+    "failed": 17,
+    "cancelled": 7,
+    "verifiedDone": 0,
+    "successRate": 0.292,
+    "verifiedSuccessRate": 0,
+    "failureClasses": {
+      "PATH_NOT_FOUND": 15,
+      "UNCLASSIFIED": 2
+    },
+    "agentsWithRepeatedFailures": 2,
+    "agentsNeedingAttention": 0,
+    "stalls": 0,
+    "loops": 0,
+    "autonomousMinutes": 14
+  },
+  "aiUsageTotals": null,
+  "snapshots": {
+    "before": 1,
+    "after": 2
+  },
+  "compareTotals": {
+    "done": 3,
+    "loops": 0,
+    "agents": 0,
+    "failed": 7,
+    "stalls": 0,
+    "selected": 15,
+    "cancelled": 3,
+    "successRate": 0.006,
+    "verifiedDone": 0,
+    "autonomousMinutes": 12,
+    "verifiedSuccessRate": 0,
+    "agentsNeedingAttention": 0,
+    "agentsWithRepeatedFailures": 2
+  }
+}

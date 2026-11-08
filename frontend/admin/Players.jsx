@@ -4,7 +4,7 @@ import { useOnceKey } from './useOnceKey.js';
 import { adminApi, coinAdjustment, doneText } from './adminApi.js';
 import { clearedChapters, chapterToggleTarget } from './storyChapters.js';
 import { when, bell, bellValue, why, shortDate, placeName, END_LABEL, minutesSince } from './adminFormat.js';
-import { useAction } from './adminActions.js';
+import { useAction, autoReason } from './adminActions.js';
 import { statusLabel, roleLabel, reasonTypeLabel, storyStep } from './adminWords.js';
 import StoryOps from './StoryOps.jsx';
 import StoryReviewMode from './StoryReviewMode.jsx';
@@ -170,8 +170,7 @@ function PlayerDetail({ id, api }) {
   const [actMsg, act] = useAction(load);
 
   const reveal = async () => {
-    const reason = await askText('로그인 아이디를 보는 이유 (비우면 "CS 조회")', '') ?? null;
-    if (reason === null) return;
+    const reason = 'CS 조회'; // 이유 입력 없음 (작업지시 6번) — 열람은 감사 기록에 남는다
     call('POST', `/admin/players/${id}/identity`, { reason }).then((r) => setIdentity(r.identities)).catch((e) => setError(why(e)));
   };
   const kick = async () => {
@@ -196,20 +195,18 @@ function PlayerDetail({ id, api }) {
   const saveTitle = (e) => {
     e.preventDefault(); setError('');
     const nameOnly = titleForm.mode === 'NAME_ONLY';
-    api.setPlayerTitle(id, { title: nameOnly ? '' : titleForm.title.trim(), color: titleForm.color, colorTarget: nameOnly ? 'NAME' : titleForm.colorTarget, effect: titleForm.effect, reason: titleForm.reason.trim() })
+    api.setPlayerTitle(id, { title: nameOnly ? '' : titleForm.title.trim(), color: titleForm.color, colorTarget: nameOnly ? 'NAME' : titleForm.colorTarget, effect: titleForm.effect, reason: titleForm.reason.trim() || autoReason(nameOnly ? '이름 색 지정' : '칭호 지정') })
       .then(() => { setTitleForm((f) => ({ ...f, reason: '' })); load(); })
       .catch((err) => setError(why(err)));
   };
   const removeTitle = async () => {
-    const reason = await askText('칭호 해제 사유 (기록용, 꼭 써 주세요)', '');
-    if (reason === null) return;
-    api.removePlayerTitle(id, reason.trim()).then(load).catch((err) => setError(why(err)));
+    const reason = autoReason('칭호 해제');
+    api.removePlayerTitle(id, reason).then(load).catch((err) => setError(why(err)));
   };
   const renameNickname = async (e) => {
     e.preventDefault();
-    const nickname = nicknameForm.nickname.trim(), reason = nicknameForm.reason.trim();
+    const nickname = nicknameForm.nickname.trim(), reason = nicknameForm.reason.trim() || autoReason('닉네임 변경');
     if (!nickname || nickname.length > 8) { setNicknameMsg('닉네임은 1~8글자로 써 주세요.'); return; }
-    if (!reason) { setNicknameMsg('변경 사유를 써 주세요.'); return; }
     if (nickname === p.nickname) { setNicknameMsg('현재 닉네임과 같아요.'); return; }
     if (!(await askConfirm(`${p.nickname} 님의 닉네임을 ${nickname}(으)로 바꿀까요? 유저는 다시 로그인해야 해요.`))) return;
     setNicknameBusy(true); setNicknameMsg('');
@@ -264,7 +261,7 @@ function PlayerDetail({ id, api }) {
           <label><input type="radio" name="titleEffect" checked={titleForm.effect === 'SHINE'} onChange={() => setTitleForm({ ...titleForm, effect: 'SHINE' })} /> F1 보상처럼 반짝임</label>
         </fieldset>
         <label>변경 사유
-          <input value={titleForm.reason} required onChange={(e) => setTitleForm({ ...titleForm, reason: e.target.value })} placeholder="예: 이벤트 우승" />
+          <input value={titleForm.reason} onChange={(e) => setTitleForm({ ...titleForm, reason: e.target.value })} placeholder="메모 (선택)" />
         </label>
         <div className="title-actions">
           <button type="submit">{p.customTitle ? '꾸미기 저장' : '꾸미기 적용'}</button>
@@ -302,8 +299,8 @@ function PlayerDetail({ id, api }) {
           <input value={nicknameForm.nickname} maxLength={8} required disabled={nicknameBusy}
             onChange={(e) => { setNicknameForm({ ...nicknameForm, nickname: e.target.value }); setNicknameMsg(''); }} />
         </label>
-        <label>변경 사유 (기록용, 필수)
-          <input value={nicknameForm.reason} required disabled={nicknameBusy} placeholder="예: 본인 요청"
+        <label>메모 (선택)
+          <input value={nicknameForm.reason} disabled={nicknameBusy} placeholder="메모 (선택)"
             onChange={(e) => { setNicknameForm({ ...nicknameForm, reason: e.target.value }); setNicknameMsg(''); }} />
         </label>
         <label>유저에게 보일 사유 (선택)
@@ -383,8 +380,7 @@ function MainStoryManagement({ player, api, onDone }) {
 
   const cleared = clearedChapters(story);
   const toggleChapter = async (chapter) => {
-    const reasonText = reason.trim();
-    if (!reasonText) { setMsg('기록용 작업 사유를 입력해 주세요.'); return; }
+    const reasonText = reason.trim() || autoReason(`메인 미션 ${chapter}차 ${chapter > cleared ? '켜기' : '끄기'}`);
     const on = chapter > cleared;
     const target = chapterToggleTarget(cleared, chapter);
     const what = on ? `1~${chapter}차를 깬 상태(ON)로 켤까요?\n${target === 7 ? '메인 스토리 전체 완료' : `${target}차 처음`}으로 이동해요.`
@@ -404,8 +400,7 @@ function MainStoryManagement({ player, api, onDone }) {
 
   const paused = story.status === 'PAUSED';
   const toggle = () => {
-    const reasonText = reason.trim();
-    if (!reasonText) { setMsg('기록용 작업 사유를 입력해 주세요.'); return; }
+    const reasonText = reason.trim() || autoReason(paused ? '메인 미션 켜기' : '메인 미션 끄기');
     setBusy(true); setMsg('');
     api.setMainStoryActive(player.id, paused, reasonText)
       .then(() => { setReason(''); setMsg(paused ? '메인 미션을 켰습니다.' : '메인 미션을 껐습니다.'); return onDone?.(); })
@@ -425,8 +420,8 @@ function MainStoryManagement({ player, api, onDone }) {
       {story.status !== 'COMPLETED' && <button type="button" className={paused ? 'primary' : 'ghost'} disabled={busy} onClick={toggle}>
         {paused ? '메인 미션 켜기 (진행 재개)' : '메인 미션 끄기 (일시 정지)'}
       </button>}
-      <label>작업 사유 (감사 로그 기록 필수)
-        <input value={reason} maxLength={500} disabled={busy} placeholder="예: 3차 자동차 흐름 QA 재검증"
+      <label>메모 (선택 · 비우면 작업 이름이 기록돼요)
+        <input value={reason} maxLength={500} disabled={busy} placeholder="메모 (선택)"
           onChange={(e) => { setReason(e.target.value); setMsg(''); }} />
       </label>
       <p className="story-cleared-now">지금: <b>{cleared === 6 ? '1~6차 모두 깸 (완료)' : cleared === 0 ? '깬 차수 없음 · 1차 진행 중' : `1~${cleared}차 깸 · ${cleared + 1}차 진행 중`}</b></p>
@@ -484,7 +479,7 @@ function CoinForm({ playerId, playerName, balance, onDone }) {
       </div>
       <div className="row">
         <label>금액<input type="text" inputMode="numeric" pattern="[0-9]+" placeholder="1인 냥" value={amount} onChange={(e) => setAmount(e.target.value)} /></label>
-        <input placeholder="사유 (기록용, 필수)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+        <input placeholder="메모 (선택)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
       </div>
       <div className="preset-row" aria-label="금액 빠른 선택">
         {COIN_PRESETS.map((value) => <button type="button" className="ghost preset" key={value} onClick={() => setAmount(String(value))}>{bell(value)}</button>)}
@@ -521,13 +516,13 @@ function MailForm({ playerId, balance, onDone }) {
   const coinValid = coin === '' || /^[0-9]+$/.test(coin);
   const n = coinValid && coin !== '' ? bellValue(coin) : 0n;
   const next = bellValue(balance) + n;
-  const valid = title.trim() && body.trim() && reason.trim() && coinValid && n <= 9223372036854775807n && next <= 9223372036854775807n;
+  const valid = title.trim() && body.trim() && coinValid && n <= 9223372036854775807n && next <= 9223372036854775807n;
   const submit = async (e) => {
     e.preventDefault();
     if (!valid || busy) return;
     if (!(await askConfirm(`우편을 보낼까요?${n > 0n ? ` 🎁 +${bell(n)} (잔액 ${bell(balance)} → ${bell(next)})` : ''}`))) return;
     setBusy(true); setMsg('');
-    callOnce('POST', `/admin/players/${playerId}/mail`, { title, body, coin: n > 0n ? n.toString() : null, reason }, onceKey)
+    callOnce('POST', `/admin/players/${playerId}/mail`, { title, body, coin: n > 0n ? n.toString() : null, reason: reason.trim() || autoReason('편지 보내기') }, onceKey)
       .then(() => { setMsg('보냈어요'); setTitle(''); setBody(''); setCoin(''); setReason(''); nextKey(); onDone(); })
       .catch((err) => { if (err?.code === 'IDEMPOTENCY_KEY_REUSED') nextKey(); setMsg(why(err)); })
       .finally(() => setBusy(false));
@@ -542,7 +537,7 @@ function MailForm({ playerId, balance, onDone }) {
       <textarea placeholder="내용 (300자)" value={body} onChange={(e) => setBody(e.target.value)} maxLength={300} rows={3} />
       {n > 0n && <p className="muted">잔액 {bell(balance)} → <b>{bell(next)}</b></p>}
       <div className="row">
-        <input placeholder="사유 (기록용, 필수)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+        <input placeholder="메모 (선택)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
         <button type="submit" disabled={!valid || busy}>{busy ? '보내는 중…' : '보내기'}</button>
       </div>
       {msg && <p className="muted">{msg}</p>}
@@ -567,16 +562,15 @@ function Sanctions({ playerId }) {
   useEffect(load, [load]);
   const submit = async (e) => {
     e.preventDefault();
-    if (!reason.trim()) return;
     const span = type === 'WARNING' ? '' : ` (${DURATIONS.find(([v]) => v === minutes)?.[1]})`;
     if (!(await askConfirm(`${SANCTION_LABEL[type]}${span} 할까요?${type === 'GAME_BAN' ? ' 바로 접속이 끊겨요.' : ''}`, { danger: true, twice: true, confirmText: '제재 적용' }))) return;
-    callOnce('POST', `/admin/players/${playerId}/sanctions`, { type, durationMinutes: type === 'WARNING' || !minutes ? null : Number(minutes), reason, publicReason: publicReason || null }, onceKey)
+    callOnce('POST', `/admin/players/${playerId}/sanctions`, { type, durationMinutes: type === 'WARNING' || !minutes ? null : Number(minutes), reason: reason.trim() || autoReason(`${SANCTION_LABEL[type]} 제재`), publicReason: publicReason || null }, onceKey)
       .then(() => { setMsg('적용했어요'); setReason(''); setPublicReason(''); nextKey(); load(); })
       .catch((err) => { if (err?.code === 'IDEMPOTENCY_KEY_REUSED') nextKey(); setMsg(err?.code === 'SANCTION_ALREADY_ACTIVE' ? '같은 종류의 제재가 이미 걸려 있어요 (더 길게 걸 때만 새로 발급).' : why(err)); });
   };
   const revoke = async (s) => {
-    const why_ = await askText('해제 사유', '');
-    if (!why_) return;
+    if (!(await askConfirm('이 제재를 해제할까요?', { title: '제재 해제', danger: true }))) return;
+    const why_ = autoReason('제재 해제');
     call('POST', `/admin/sanctions/${s.id}/revoke`, { reason: why_ }).then((r) => { setMsg(doneText(r, '해제했어요')); load(); }).catch((err) => setMsg(why(err)));
   };
   return (
@@ -592,11 +586,11 @@ function Sanctions({ playerId }) {
       <div className="row">
         <select value={type} onChange={(e) => setType(e.target.value)}>{Object.entries(SANCTION_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         {type !== 'WARNING' && <select value={minutes} onChange={(e) => setMinutes(e.target.value)}>{DURATIONS.map(([v, l]) => <option key={l} value={v}>{l}</option>)}</select>}
-        <input placeholder="사유 (기록용, 필수)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+        <input placeholder="메모 (선택)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
       </div>
       <div className="row">
         <input placeholder="유저에게 보일 사유 (선택)" value={publicReason} onChange={(e) => setPublicReason(e.target.value)} maxLength={200} />
-        <button type="submit" disabled={!reason.trim()}>적용</button>
+        <button type="submit">적용</button>
       </div>
       {msg && <p className="muted">{msg}</p>}
       <table>

@@ -25,7 +25,7 @@ export default function StoryReviewMode({ player, api }) {
       : `${player.nickname} 님의 스토리 검토 모드를 켤까요?\n게임 우상단 ◀ 이전 · 다음 ▶ 으로 메인 스토리를 넘길 수 있어요 (보상 없음 · 넘길 때마다 감사 로그).`;
     if (!(await askConfirm(ask))) return;
     setBusy(true); setMsg('');
-    api.setStoryReviewMode(player.id, !enabled, reason.trim())
+    api.setStoryReviewMode(player.id, !enabled, reason.trim() || `스토리 검토 모드 ${enabled ? '끄기' : '켜기'}`)
       .then((r) => { setState(r); setReason(''); setMsg(r.enabled ? '검토 모드를 켰어요.' : '검토 모드를 껐어요.'); })
       .catch((e) => setMsg(why(e)))
       .finally(() => setBusy(false));
@@ -35,7 +35,7 @@ export default function StoryReviewMode({ player, api }) {
     <h3>스토리 검토 모드 {enabled ? <span className="role-badge">켜짐</span> : null}</h3>
     <p className="muted" role="status">{reviewModeSummary(state)}</p>
     <div className="row">
-      <input value={reason} maxLength={500} disabled={busy || (!enabled && !state.allowed)} placeholder="사유 (기록용, 1~500자)"
+      <input value={reason} maxLength={500} disabled={busy || (!enabled && !state.allowed)} placeholder="메모 (선택)"
         aria-label="검토 모드 사유" onChange={(e) => { setReason(e.target.value); setMsg(''); }} />
       <button type="button" onClick={toggle} disabled={busy || (!enabled && !state.allowed)} aria-pressed={enabled}>
         {enabled ? '🧭 검토 모드 끄기' : '🧭 검토 모드 켜기'}

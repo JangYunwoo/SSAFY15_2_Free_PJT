@@ -14,6 +14,7 @@
 // ============================================================
 
 import { activityWeight, weightedPick } from './personality.mjs';
+import { ARRIVE_M, FINAL_APPROACH_M } from './walk.mjs';
 import { planTrip } from './transport.mjs';
 import { contextMultiplier, repetitionMultiplier } from './routine.mjs';
 import { failureCodeOf, LoopDetector } from './telemetry.mjs';
@@ -64,6 +65,7 @@ export class Life {
     this.lastCastAt = 0;
     this.plan = [];
     this.forcedNext = null;
+    this.startJitterMs = 20_000; // 관리자 일괄 지시를 받은 에이전트들이 0~20초 사이에 따로 출발
     this.residentFishingWater = null; // 지정된 물 종류에서 실제 낚시·판매를 반복하는 상주 인원
     // 스케줄러 (4단계): 관리자 지시 · 약속 · 퀘스트 · 멈춤 풀기를 우선순위 줄로 받는다
     this.agenda = new Agenda({ now, log });
@@ -81,6 +83,7 @@ export class Life {
     this.onEvent = () => {}; // (kind, info) → 감정표현 (social.mjs): caught · missed · sold · arrived
     this.onAction = () => {}; // (activity, action, result, ok) → 이벤트 기록 (world.mjs)
     wander.autopilot = false; // 걸음은 여기서 정한다
+    wander.isIdle = () => this.state === 'free' && !wander.anim; // 할 일 없이 쉬는 중일 때만 차도에서 인도로 비켜 선다 (낚시 · 가게 앞 대기는 그대로)
   }
 
   rand(a, b) { return a + (b - a) * this.rng(); }
@@ -135,6 +138,8 @@ export class Life {
     if (shopping) out.push({ id: shopping.id, about: shopping.about });
     const home = this.home?.candidate();
     if (home) out.push(home);
+    const build = this.construction?.candidate();
+    if (build) out.push(build);
     out.push({ id: 'explore', about: '명소나 집 주변을 산책하고 구경하기' });
     return out;
   }
@@ -402,6 +407,9 @@ export class Life {
     } else {
       this.log(`할 일(줄): ${task.kind}${task.why ? ` — ${task.why}` : ''}${task.attempts ? ` · ${task.attempts + 1}번째` : ''}`);
     }
+    // 시작 분산 (작업지시 1번 "출근과 콘텐츠 시작 시점을 분산"): 관리자 일괄 지시 · 출근 직후처럼 여럿이 같은 순간에
+    // 같은 일을 받으면 한꺼번에 길찾기 · 입장 · 구매가 몰린다 → 첫 시도만 0~START_JITTER_MS 사이 따로따로 늦게 출발
+    if (task.source === 'admin' && !task.attempts && this.startJitterMs > 0) await this.sleep(this.rand(0, this.startJitterMs));
     await this.execute(task);
   }
 
@@ -456,6 +464,7 @@ export class Life {
       case 'fishing': return this.goFish(task.args.resume);
       case 'farming': return this.goFarm();
       case 'minigame': return this.goMinigame();
+      case 'construction': return this.construction ? this.goConstruction() : this.explore();
       case 'casino': return this.casino ? this.casino.session(this) : this.explore();
       case 'casino_fund': return this.casino ? this.goCasinoFund() : this.explore();
       case 'shopping': return this.shopping ? this.goShopping() : this.explore();
@@ -598,6 +607,13 @@ export class Life {
   }
 
   // ---------- 미니게임 (minigame.mjs) ----------
+  /** 건설 알바 한 교대 (construction.mjs) */
+  async goConstruction() {
+    this.state = 'construction';
+    try { return await this.construction.session(this); }
+    finally { this.state = 'free'; this.wander.rest = this.rand(3, 12); }
+  }
+
   async goMinigame() {
     this.state = 'minigame';
     try {
@@ -615,7 +631,7 @@ export class Life {
   async reserveSpot(activity, { exclude = [], leaseSeconds = 900 } = {}) {
     const reservationActivity = activity === 'fishing' && this.residentFishingWater === 'sea' ? 'sea_fishing' : activity;
     const r = await this.api('POST', '/api/v1/agent/spots/reserve', {
-      activity: reservationActivity, near: { x: this.wander.x, z: this.wander.z }, avoid: this.occupants().slice(0, 40), correlationId: randomUUID(), leaseSeconds, exclude,
+      activity: reservationActivity, near: { x: this.wander.x, z: this.wander.z }, avoid: this.occupants().slice(0, 40).map(({ x, z }) => ({ x, z })), correlationId: randomUUID(), leaseSeconds, exclude,
     }).catch(() => null);
     if (!r?.ok || typeof r.json?.reserved !== 'boolean') return { offline: true }; // 옛 서버 · 꺼진 서버: 예전 방식
     if (r.json.reserved) this.heldSpot = r.json.spotId;
@@ -642,8 +658,30 @@ export class Life {
     return near[Math.floor(this.rng() * near.length)];
   }
 
+  /**
+   * 걷기 지도 길로 가고, 목적지가 걷기 칸 밖이라 아직 떨어져 있으면 마지막을 곧장 간다 (FINAL_APPROACH_M 안).
+   * opts.straightMax: 길 찾기 없이 이 거리 안을 곧장 (면허시험장 마당 안처럼 막힌 것 없는 곳)
+   */
   async walkAndWait(target, why, opts = {}) {
-    if (!this.wander.walkTo(target, { why, ...opts })) return false;
+    const { straightMax = null, ...walkOpts } = opts;
+    if (straightMax != null) return this.straightAndWait(target, why, straightMax, walkOpts);
+    if (!this.wander.walkTo(target, { why, ...walkOpts })) return this.straightAndWait(target, why, FINAL_APPROACH_M, walkOpts);
+    const arrived = await this.gridWalkAndWait(why);
+    if (!arrived) return false;
+    if (Math.hypot(target.x - this.wander.x, target.z - this.wander.z) <= ARRIVE_M) return true;
+    await this.straightAndWait(target, why, FINAL_APPROACH_M, walkOpts); // 못 가도 걷기 칸 끝까지는 왔다 (예전과 같음)
+    return true;
+  }
+
+  /** 곧장 걷기(차): 실내 · 너무 멀면 false. 끝나면 arrived = why */
+  async straightAndWait(target, why, maxDistance, { drive = false } = {}) {
+    const w = this.wander;
+    if (!Number.isFinite(target?.x) || !Number.isFinite(target?.z)) return false;
+    if (!w.walkNear([target.x, target.z], maxDistance, { why, drive: drive === true })) return false;
+    return this.gridWalkAndWait(why);
+  }
+
+  async gridWalkAndWait(why) {
     const deadline = Math.min(this.now() + 30 * 60_000, this.deadline);
     while (!this.stopped && this.wander.arrived !== why && this.now() < deadline) {
       await this.sleep(300);
@@ -664,12 +702,24 @@ export class Life {
         const got = await this.walkAndWait(plan.from.exit, `station:${plan.from.id}`);
         if (got && !this.stopped) {
           this.log(`지하철 ${plan.from.name} → ${plan.to.name}`);
-          w.tripPhase = 'riding';
           w.trip = { why, x: target.x, z: target.z, startedAt: w.clock };
-          await this.sleep(this.rand(4000, 9000)); // 승강장에서 열차 기다림
-          w.teleport(plan.to.exit, 'subway');
-          this.onEvent('subway', { from: plan.from.id, to: plan.to.id });
-          await this.sleep(this.rand(1500, 2500));
+          // 진짜 열차 (서버 IslandTram): 승강장에서 기다림 → 탐 → 열차와 같이 감 → 목적지 역에서 내림 → 출구
+          const ride = this.tram?.track
+            ? await this.tram.go({ from: plan.from.id, to: plan.to.id, sleep: (ms) => this.sleep(ms), stop: () => this.stopped,
+              onPhase: (p) => { w.tripPhase = p === 'waiting' ? 'waiting' : p === 'riding' ? 'riding' : w.tripPhase; } })
+            : { ok: false, reason: 'no_track' };
+          if (ride.ok) {
+            w.teleport(plan.to.exit, 'subway'); // 내린 칸 → 출구 (서버가 알린 순간이동 한 번으로 받음)
+            this.onEvent('subway', { from: plan.from.id, to: plan.to.id, mode: 'train', waitedMs: ride.waitedMs, rideMs: ride.rideMs });
+          } else {
+            // 열차가 안 옴 (옛 서버 · 끊김): 예전처럼 옮겨 가되 기록에 남긴다 (관리자: 지하철 실패 이유)
+            this.log(`지하철 열차 못 탐 (${ride.reason}) → 역 사이 이동으로 대신`);
+            w.tripPhase = 'riding';
+            await this.sleep(this.rand(1500, 3000));
+            w.teleport(plan.to.exit, 'subway');
+            this.onEvent('subway', { from: plan.from.id, to: plan.to.id, mode: 'fallback', reason: ride.reason });
+          }
+          await this.sleep(this.rand(800, 1600));
         }
         w.tripPhase = 'final';
         return await this.walkAndWait(target, why, { ...opts, drive: false });

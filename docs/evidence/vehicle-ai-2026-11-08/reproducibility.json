@@ -1,0 +1,32 @@
+{
+  "note": "같은 워커 코드끼리만 비교 (run-1/2: 6a9b835e9 · run-3/4·realworld-2/3: 품질 검사 v2, run-4·realworld-3 은 OUT_OF_BOUNDS 추가 — A·B 의 해당 샘플에는 영향 없음, c07 은 run-2 실패라 비교 제외)",
+  "pairs": [
+    {
+      "pair": "regression-run-1.json vs regression-run-2.json",
+      "n": 10,
+      "buildId": 10,
+      "seed": 10,
+      "glb": 10,
+      "body": 10,
+      "glbDiff": []
+    },
+    {
+      "pair": "regression-run-3.json vs regression-run-4.json",
+      "n": 10,
+      "buildId": 10,
+      "seed": 10,
+      "glb": 10,
+      "body": 10,
+      "glbDiff": []
+    },
+    {
+      "pair": "realworld-run-2.json vs realworld-run-3.json",
+      "n": 9,
+      "buildId": 9,
+      "seed": 9,
+      "glb": 9,
+      "body": 9,
+      "glbDiff": []
+    }
+  ]
+}
