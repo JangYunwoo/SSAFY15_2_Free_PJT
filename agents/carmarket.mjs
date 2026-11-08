@@ -98,6 +98,14 @@ export class CarMarket {
     return worldId ? this.api('PUT', `/api/v1/me/worlds/${worldId}/active-vehicle`, { vehicleAssetId: asset }).catch(() => null) : null;
   }
 
+  async listingVersion(listing) {
+    const v = Number(listing?.listingVersion);
+    if (Number.isSafeInteger(v) && v > 0) return v;
+    const d = await this.api('GET', `/api/v1/market/vehicle-listings/${encodeURIComponent(listing.id)}`).catch(() => null);
+    const w = Number(d?.json?.listingVersion);
+    return Number.isSafeInteger(w) && w > 0 ? w : null;
+  }
+
   async shop() {
     const coins = Number(this.coins());
     if (!Number.isFinite(coins) || coins <= 0) return { skipped: true, summary: '지갑을 몰라 차 매물을 안 봄' };
@@ -108,8 +116,10 @@ export class CarMarket {
     for (const listing of ranked.slice(0, 3)) {
       const price = Number(listing.price);
       if (this.budget && !this.budget.canSpend(price)) return { skipped: true, summary: `이번 주 지출 한도로 ${price}냥 차는 다음에` };
+      // 서버는 판매 글 버전(ETag)을 If-Match 로 받아야 판다 (428 IF_MATCH_REQUIRED). 목록에 버전이 없으면 상세를 읽는다
+      const version = await this.listingVersion(listing);
       const buy = await this.api('POST', `/api/v1/market/vehicle-listings/${encodeURIComponent(listing.id)}/purchase`, undefined,
-        { idem: true, key: purchaseKey(this.card.loginId ?? this.card.nickname, listing.id) }).catch(() => null);
+        { idem: true, key: purchaseKey(this.card.loginId ?? this.card.nickname, listing.id), headers: version ? { 'If-Match': `"${version}"` } : {} }).catch(() => null);
       if (buy?.ok) {
         const asset = buy.json?.vehicleAssetId ?? listing.vehicleAssetId;
         const chose = await this.equip(asset, !!listing.drawn);

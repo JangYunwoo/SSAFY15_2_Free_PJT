@@ -28,11 +28,11 @@ test('admin shell keys stay paired and mirror the Korean menu labels', () => {
 
 // Value: protects=AdminApp · Login 에 고정 한국어가 남지 않고 언어 선택이 있음; fails_when=t() 없이 문구를 넣음; why_new=관리자 셸 영문화; seam=소스; no_claim=각 탭 화면
 test('admin app shell and login route fixed copy through i18n and offer a language switch', async () => {
-  for (const name of ['AdminApp.jsx', 'Login.jsx']) {
+  for (const name of ['AdminApp.jsx', 'AdminSideNav.jsx', 'Login.jsx']) {
     const source = await readFile(new URL(`../admin/${name}`, import.meta.url), 'utf8');
     assert.match(source, /useI18n\(\)/, `${name} uses useI18n`);
     assert.deepEqual(codeLines(source).filter((line) => HANGUL.test(line)), [], `${name} still has Korean outside comments`);
   }
-  const app = await readFile(new URL('../admin/AdminApp.jsx', import.meta.url), 'utf8');
+  const app = await readFile(new URL('../admin/AdminSideNav.jsx', import.meta.url), 'utf8'); // 메뉴 · 언어 선택은 AdminSideNav (작업지시 6번 메뉴 개인화)
   assert.match(app, /<select value=\{language\} onChange=\{\(e\) => setLanguage\(e\.target\.value\)\}>/);
 });

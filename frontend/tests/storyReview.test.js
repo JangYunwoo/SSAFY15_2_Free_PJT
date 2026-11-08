@@ -67,7 +67,7 @@ test('quest card and review bar are hidden; the bug button and quest ! stay at t
 });
 
 test('admin review mode text and reason check', () => {
-  assert.equal(reviewReasonError(' '), '기록용 사유를 입력해 주세요.');
+  assert.equal(reviewReasonError(' '), null, '이유 입력 제거 (작업지시 6번): 비워도 됨');
   assert.equal(reviewReasonError('x'.repeat(501)), '사유는 500자 이내로 써 주세요.');
   assert.equal(reviewReasonError('대사 검토'), null);
   assert.match(reviewModeSummary({ enabled: true, enabledAt: '2026-10-31T00:00:00Z', reason: '대사 검토' }), /^켜짐 · .* · 사유: 대사 검토$/);

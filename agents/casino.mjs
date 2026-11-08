@@ -239,14 +239,17 @@ export class Casino {
         if (!sat) { this.log('룰렛 자리가 다 차서 슬롯으로'); game = 'slots'; }
       }
       if (lease && game === 'slots') {
-        const got = await lease.reserve({ activity: 'casino_slot', place: 'shop:casino', near: { x: seat.x, z: seat.z }, leaseSeconds: 300 });
+        // 슬롯이 모두 차면 서버 줄에 서서 (최대 2분) 차례를 기다린다. 사람은 줄과 상관없이 먼저 (yield)
+        const got = await lease.waitInLine({ activity: 'casino_slot', place: 'shop:casino', near: { x: seat.x, z: seat.z }, leaseSeconds: 300, maxMs: 120_000,
+          walk: async (p) => { if (room) await this.walkIn(w, [p]); }, sleep: (ms) => this.sleep(ms), now: () => this.now(), rng: this.rng,
+          stop: () => !!this.places?.shouldYield('shop:casino'), onLine: (n) => this.log(`🎰 슬롯 줄 ${n}번째`) });
         if (!got) {
           // 슬롯 자리가 모두 참 (사람 · 다른 에이전트): 겹쳐 서지 않고 로비 빈자리에서 잠깐 구경만 하고 나온다
           const idle = await lease.reserve({ activity: 'casino_idle', place: 'shop:casino', leaseSeconds: 120 });
           if (idle && room) await this.walkIn(w, [idle]);
           await this.sleep(15_000 + this.rng() * 20_000);
           this.blockedUntil = this.now() + 20 * 60_000;
-          return { ok: false, failure: 'NO_SEAT', summary: '카지노 슬롯 자리가 모두 차서 구경만 하고 나옴', count: 0 };
+          return { ok: false, failure: 'NO_SEAT', summary: '카지노 슬롯 줄을 2분 기다려도 차례가 안 와 구경만 하고 나옴', count: 0 };
         }
         seat = { x: got.x, z: got.z };
       }
