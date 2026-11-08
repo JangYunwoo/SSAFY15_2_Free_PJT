@@ -37,6 +37,8 @@ so an operator can tell *where* a job died, not just that it did.
 
 from __future__ import annotations
 
+import dataclasses
+
 import logging
 import signal
 import threading
@@ -78,6 +80,7 @@ from .vehicle_image.contract import load_contract
 from .vehicle_image.runner import AnalysisRunner
 from .vehicle_image.saliency import make_saliency
 from .vehicle_quality import evaluate
+from .vehicle_views import MAX_ASYMMETRY, VIEW_CHECK_VERSION, build_id, require_consistent, symmetry_error
 from .vehicle_template import build_template_car
 from .wheel_mask import wheel_zone
 
@@ -381,11 +384,20 @@ class WorkerLoop:
         timings["downloadSeconds"] = round(self._clock() - started, 3)
         self._check_deadline(deadline, heartbeat)
 
+        # 정면 + 옆면: 같은 차인지 · 잘리거나 가려지지 않았는지 먼저 본다 (아니면 INPUT_VIEW_MISMATCH, GPU 를 쓰지 않음)
+        trace.enter("VIEW_CHECK")
+        view_report = require_consistent(views)
+        # 같은 입력 + 같은 설정 = 같은 제작 id · 같은 seed (다시 불러와도 같은 몸통)
+        params = GenerationParams.from_config(self._config)
+        build, seed = build_id((item.checksum for item in job.inputs), job.profile_code, params.as_metadata(), VIEW_CHECK_VERSION)
+        if self._config.seed_per_input:
+            params = dataclasses.replace(params, seed=seed)
+
         heartbeat.beat("GENERATING")
         trace.enter("GENERATE")
         started = self._clock()
         with gpu_share.busy():  # the NPC relay on this PC steps aside while the GPU is ours
-            generated = self._provider.generate(views, GenerationParams.from_config(self._config))
+            generated = self._provider.generate(views, params)
         timings["generateSeconds"] = round(self._clock() - started, 3)
         heartbeat.check()
         self._check_deadline(deadline, heartbeat)
@@ -415,6 +427,14 @@ class WorkerLoop:
         violations = assert_conventions(mesh, target_length_m=self._config.target_car_length_m)
         if violations:
             raise MeshRejected("; ".join(violations))
+        # 좌우 대칭: 한쪽만 있거나 찌그러진 몸통은 거래 · 주행에 쓰지 않는다 (재생성 대상)
+        asymmetry = symmetry_error(mesh)
+        if asymmetry > MAX_ASYMMETRY:
+            raise MeshRejected(f"body is not left/right symmetric (error {asymmetry:.3f} > {MAX_ASYMMETRY})")
+        body_info["symmetryError"] = round(asymmetry, 4)
+        body_info["viewCheck"] = view_report.as_metadata()
+        body_info["buildId"] = build
+        body_info["seed"] = params.seed
 
         trace.enter("COLOR")
         colors, color_info = self._final_colors(job, generated, drawing)
