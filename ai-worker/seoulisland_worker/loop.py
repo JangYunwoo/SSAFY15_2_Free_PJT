@@ -427,7 +427,7 @@ class WorkerLoop:
         violations = assert_conventions(mesh, target_length_m=self._config.target_car_length_m)
         if violations:
             raise MeshRejected("; ".join(violations))
-        # 좌우 대칭: 한쪽만 있거나 찌그러진 몸통은 거래 · 주행에 쓰지 않는다 (재생성 대상)
+        # 좌우 대칭: 모델 몸통은 _choose_body 에서 이미 걸렀다. 여기는 내보낼 몸통의 마지막 안전장치
         asymmetry = symmetry_error(mesh)
         if asymmetry > MAX_ASYMMETRY:
             raise MeshRejected(f"body is not left/right symmetric (error {asymmetry:.3f} > {MAX_ASYMMETRY})")
@@ -672,7 +672,15 @@ class WorkerLoop:
             side = drawing.facing_left_as(generated.metadata.get("drawingFront"))
         report = evaluate(generated.mesh, side, side_view=single_view)
         if report.passed:
-            return generated, {"bodySource": "model", "fallbackUsed": False, "qualityGate": report.as_metadata()}
+            # 좌우 비대칭(한쪽만 있거나 찌그러진 몸통)도 모델 품질 실패다: 작업을 실패시키지 않고 템플릿 차로 대체한다
+            normalized, _ = normalize_vehicle(
+                generated.mesh, self._config.target_car_length_m, max_width_ratio=self._config.max_width_ratio)
+            asymmetry = symmetry_error(normalized)
+            if asymmetry <= MAX_ASYMMETRY:
+                return generated, {"bodySource": "model", "fallbackUsed": False, "qualityGate": report.as_metadata()}
+            report = dataclasses.replace(
+                report, passed=False, failures=[*report.failures, "ASYMMETRIC"],
+                checks=[*report.checks, "symmetry"], metrics={**report.metrics, "symmetryError": round(asymmetry, 4)})
 
         # A model fault, not the player's: say so in the log and the metadata,
         # and give them a car that is unmistakably a car, in their design.

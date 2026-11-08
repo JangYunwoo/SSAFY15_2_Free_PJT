@@ -114,8 +114,10 @@ ends in a car that is recognisably a car, in the player's design:
    (width/length outside 0.15–0.95), `FRAGMENTED` (voxel components),
    `SILHOUETTE_MISMATCH` (side IoU vs the drawing < 0.70), `SILHOUETTE_LUMPY`
    (fills > 0.15 more than the drawing), `NO_WHEELS` (side view stands on one
-   run). Side checks need the drawing's frame, so multi-view photo jobs run
-   only the frame-free ones. All metrics land in `metadata.qualityGate`.
+   run), `ASYMMETRIC` (left/right symmetry error of the normalised body >
+   `MAX_ASYMMETRY` 0.06, `vehicle_views.symmetry_error`). Side checks need the
+   drawing's frame, so multi-view photo jobs run only the frame-free ones. All
+   metrics land in `metadata.qualityGate`.
 3. **Fallback**: a failed gate is a model fault, not the player's. The job
    still succeeds with the **template car** (`vehicle_template`) painted with
    the same drawing; metadata says `fallbackUsed=true`,
