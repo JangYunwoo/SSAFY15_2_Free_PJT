@@ -80,6 +80,22 @@ class AgentPlacesApiTest {
     }
 
     @Test
+    @DisplayName("바다 상주 낚시는 전용 6자리만 예약하고 일반 낚시 자리와 섞이지 않는다")
+    void 바다_상주_낚시_자리() {
+        jdbc.update("DELETE FROM world_spot_reservations WHERE spot_id LIKE 'fish_0_%' OR spot_id LIKE 'fish_1_%'");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM activity_spots WHERE activity='sea_fishing'", Integer.class)).isEqualTo(6);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM activity_spots WHERE activity='fishing' AND (id LIKE 'fish_0_%' OR id LIKE 'fish_1_%')", Integer.class)).isZero();
+
+        String resident = agent("바다낚시" + suffix());
+        Map<String, Object> request = Map.of("activity", "sea_fishing", "near", Map.of("x", -97.5, "z", -13.5),
+                "correlationId", UUID.randomUUID().toString(), "leaseSeconds", 120);
+        Res reserved = api().send("POST", "/api/v1/agent/spots/reserve", request, resident);
+        assertThat(reserved.status()).isEqualTo(200);
+        assertThat(reserved.body()).containsEntry("reserved", true);
+        assertThat(String.valueOf(reserved.body().get("spotId"))).matches("fish_[01]_[0-2]");
+    }
+
+    @Test
     @DisplayName("장소 목록: 에이전트만 · 카지노 수용/권장/자리 · 등록 장소가 모두 보인다")
     void 장소목록() {
         String a = agent("장소가" + suffix());

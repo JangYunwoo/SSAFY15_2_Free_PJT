@@ -213,3 +213,31 @@ test('판단 설명: 경제 한도로 빠진 후보는 economy_limit, 산책은 
   assert.ok(sent.every((b) => b.explain && Array.isArray(b.explain.scores) && b.explain.scores.length >= 1), '판단 요청마다 설명');
   assert.ok(calls.some((c) => c.path === '/api/v1/agent/decide'));
 });
+
+test('바다 상주 인원은 바다 자리만 예약하고, 물고기가 차면 판매를 먼저 한다', async () => {
+  const { life } = world(daesan, 41);
+  life.residentFishingWater = 'sea';
+  life.plan = [{ pick: 'explore', decisionId: null, why: '기존 계획', by: 'rule' }];
+
+  const fishing = await life.choose();
+  assert.equal(fishing.pick, 'fishing');
+  assert.match(fishing.why, /바다 상주/);
+  for (let i = 0; i < 10; i++) assert.equal(life.pickFishSpot().water, 'sea');
+
+  let requested = null;
+  const original = life.api;
+  life.api = async (method, path, body, opts) => {
+    if (path === '/api/v1/agent/spots/reserve') {
+      requested = body;
+      return { ok: true, json: { reserved: false, reason: '시험' } };
+    }
+    return original(method, path, body, opts);
+  };
+  await life.reserveSpot('fishing');
+  assert.equal(requested.activity, 'sea_fishing');
+
+  life.fish = 20;
+  life.sellAt = 5;
+  const sell = await life.choose();
+  assert.equal(sell.pick, 'sell');
+});

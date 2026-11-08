@@ -61,6 +61,7 @@ export class Life {
     this.lastCastAt = 0;
     this.plan = [];
     this.forcedNext = null;
+    this.residentFishingWater = null; // 지정된 물 종류에서 실제 낚시·판매를 반복하는 상주 인원
     // 스케줄러 (4단계): 관리자 지시 · 약속 · 퀘스트 · 멈춤 풀기를 우선순위 줄로 받는다
     this.agenda = new Agenda({ now, log });
     this.locks = locks ?? new ResourceLocks();
@@ -239,6 +240,10 @@ export class Life {
         explain: this.explain(candidates, 'must_sell'),
         state: { fish: this.fish, sellAt: this.sellAt, mustSell: true }, persona: this.persona(), importance: 'low' }).catch(() => null); // 기록만, AI 안 부름
       return { pick: 'sell', decisionId: r?.ok ? r.json?.id : null, why, by: 'rule' }; // 관리자 화면에 남기되 선택은 규칙
+    }
+    if (this.residentFishingWater && candidates.some((c) => c.id === 'fishing')) {
+      this.remember('fishing');
+      return { pick: 'fishing', decisionId: null, why: `${this.residentFishingWater === 'sea' ? '바다' : '한강'} 상주 낚시 인원`, by: 'rule' };
     }
     if (!this.plan.length || this.now() >= this.planUntil) await this.makePlan();
     while (this.plan.length) {
@@ -603,8 +608,9 @@ export class Life {
    * 돌려주는 값: { reserved:true, spotId, x, z, faceX, faceZ } · { reserved:false, reason } (모두 참) · { offline:true } (서버 안 됨 → 예전 방식)
    */
   async reserveSpot(activity, { exclude = [], leaseSeconds = 900 } = {}) {
+    const reservationActivity = activity === 'fishing' && this.residentFishingWater === 'sea' ? 'sea_fishing' : activity;
     const r = await this.api('POST', '/api/v1/agent/spots/reserve', {
-      activity, near: { x: this.wander.x, z: this.wander.z }, avoid: this.occupants().slice(0, 40), correlationId: randomUUID(), leaseSeconds, exclude,
+      activity: reservationActivity, near: { x: this.wander.x, z: this.wander.z }, avoid: this.occupants().slice(0, 40), correlationId: randomUUID(), leaseSeconds, exclude,
     }).catch(() => null);
     if (!r?.ok || typeof r.json?.reserved !== 'boolean') return { offline: true }; // 옛 서버 · 꺼진 서버: 예전 방식
     if (r.json.reserved) this.heldSpot = r.json.spotId;
@@ -624,7 +630,10 @@ export class Life {
 
   pickFishSpot() {
     const { x, z } = this.wander;
-    const near = [...this.grid.fishSpots].sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).slice(0, 5);
+    const matching = this.residentFishingWater
+      ? this.grid.fishSpots.filter((spot) => spot.water === this.residentFishingWater)
+      : this.grid.fishSpots;
+    const near = [...matching].sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).slice(0, 5);
     return near[Math.floor(this.rng() * near.length)];
   }
 

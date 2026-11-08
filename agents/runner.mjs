@@ -17,6 +17,7 @@
 //    AGENT_BASE      서버 주소 (기본 http://localhost:8080)
 //    AGENT_PASSWORD  에이전트 계정 비밀번호 (필수, 8자 이상)
 //    AGENT_ONLY      이 loginId 들만 (쉼표로 구분, 선택)
+//    AGENT_SEA_FISHING_RESIDENTS  바다에서 상주 낚시할 인원 (기본 3, 0~6)
 //    AGENT_SPEEDUP   시험용: 자리 비움 · 친구 수락 시간을 이 배수만큼 빨리 (운영에서는 쓰지 않음)
 // ============================================================
 import { existsSync, readFileSync } from 'node:fs';
@@ -33,6 +34,7 @@ import { Dialogues } from './dialogue.mjs';
 import { Meetups } from './together.mjs';
 import { SocialPlans } from './plans.mjs';
 import { Population } from './population.mjs';
+import { seaFishingDuty, seaFishingResidentCount, seaFishingResidentLogins } from './sea-fishing-residents.mjs';
 import { Rides } from './ride.mjs';
 import { Questing } from './quest.mjs';
 import { Goals } from './goals.mjs';
@@ -109,7 +111,7 @@ class Jar {
 }
 
 class Agent {
-  constructor(card, base, password, grid, config = {}, agentNames = [], dialogues = null, meetups = null, rides = null, news = null) {
+  constructor(card, base, password, grid, config = {}, agentNames = [], dialogues = null, meetups = null, rides = null, news = null, seaFishingResident = false) {
     this.card = card; this.base = base; this.password = password;
     this.meetups = meetups;
     this.rides = rides;
@@ -120,6 +122,8 @@ class Agent {
     this.ws = null; this.stopped = false;
     this.wander = new Wanderer(grid, card);
     this.routine = new Routine({ minuteMs: MIN, commute: card.commute ? { minute: card.commute.minute, backMinutes: card.commute.backMinutes ?? 1 } : null, profile: card.profile ?? null });
+    this.seaFishingResident = seaFishingResident;
+    if (seaFishingResident) this.routine.never = true;
     this.online = false;
     this.habits = idleHabits(card);
     this.away = false; this.awayUntil = 0;
@@ -158,6 +162,7 @@ class Agent {
     this.minigame = new Minigame({ card, api, wander: this.wander, log: (m) => log(this.who, m) });
     this.life = new Life({ wander: this.wander, card, log: (m) => log(this.who, m), api, farm: this.farm, minigame: this.minigame,
       tracker: this.tracker, locks: this.locks, available: () => this.online && !this.leaseLost && !this.routine.atHome() });
+    if (seaFishingResident) this.life.residentFishingWater = 'sea';
     this.life.allows = (activity) => this.budget.allows(activity);
     this.life.plans = this.plans;
     // 15단계: 사람 집단 패턴(보조 신호) · 내 차(산 차를 실제로 탄다)
@@ -551,13 +556,13 @@ class Agent {
     const duty = r?.ok ? dutyFrom(r.json) : null;
     if (!duty) return;
     const wasForced = !!this.duty?.forced;
-    this.duty = duty;
-    if (wasForced !== duty.forced) {
-      log(this.who, duty.forced ? '모두 출근: 계속 섬에 있음' : `모두 출근 해제 (${duty.mode ?? 'auto'})`);
-      if (!duty.forced) this.routine.nextHomeAt = Date.now() + this.routine.minutes(45, 120);
+    this.duty = seaFishingDuty(duty, this.seaFishingResident);
+    if (wasForced !== this.duty.forced) {
+      log(this.who, this.duty.forced ? '계속 섬에 있음' : `상주 해제 (${this.duty.mode ?? 'auto'})`);
+      if (!this.duty.forced) this.routine.nextHomeAt = Date.now() + this.routine.minutes(45, 120);
     }
     const was = this.onDuty !== false;
-    this.onDuty = r.json.onDuty;
+    this.onDuty = this.duty.onDuty;
     this.dutyUntil = r.json.until ? Date.parse(r.json.until) : null;
     if (was && !this.onDuty) log(this.who, `교대 퇴근 (${r.json.reason ?? ''})`);
     if (!was && this.onDuty) log(this.who, `교대 출근 (${r.json.reason ?? ''})`);
@@ -770,10 +775,13 @@ async function main() {
   const password = process.env.AGENT_PASSWORD;
   if (!password || password.length < 8) throw new Error('AGENT_PASSWORD (8자 이상) 를 환경변수나 agents/.env 에 넣어 주세요');
   const only = (process.env.AGENT_ONLY || '').split(',').map((s) => s.trim()).filter(Boolean);
-  const cards = loadCards(join(HERE, 'cards')).filter((c) => !only.length || only.includes(c.loginId));
+  const config = existsSync(join(HERE, 'config.json')) ? JSON.parse(readFileSync(join(HERE, 'config.json'), 'utf8')) : {};
+  const allCards = loadCards(join(HERE, 'cards'));
+  const cards = allCards.filter((c) => !only.length || only.includes(c.loginId));
+  const residentCount = seaFishingResidentCount(config, process.env.AGENT_SEA_FISHING_RESIDENTS);
+  const seaFishingResidents = seaFishingResidentLogins(cards, residentCount);
   console.log(`에이전트 ${cards.length}명 → ${base}`);
   const grid = WalkGrid.load(join(HERE, 'data', 'walkgrid.json'));
-  const config = existsSync(join(HERE, 'config.json')) ? JSON.parse(readFileSync(join(HERE, 'config.json'), 'utf8')) : {};
   const news = new NewsBoard();
   const dialogues = new Dialogues({ log: (message) => log('대화', message), news });
   const meetups = new Meetups({ log: (message) => log('같이놀기', message), clubs: clubsOf(cards) });
@@ -784,8 +792,10 @@ async function main() {
     if (byLogin.has(card.loginId) || (only.length && !only.includes(card.loginId))) return;
     const names = [...byLogin.values()].map((a) => a.card.nickname).concat(card.nickname);
     for (const a of agents) { a.agentNames.add(card.nickname); a.social.agents.add(card.nickname); a.chat.agentNames.add(card.nickname); }
-    const agent = new Agent(card, base, password, grid, config, names, dialogues, meetups, rides, news);
+    const seaFishingResident = seaFishingResidents.has(card.loginId);
+    const agent = new Agent(card, base, password, grid, config, names, dialogues, meetups, rides, news, seaFishingResident);
     agents.push(agent); byLogin.set(card.loginId, agent);
+    if (seaFishingResident) log(card.nickname, '바다 상주 낚시 인원으로 배치');
     supervise(agent, delay, { log });
   };
   cards.slice(0, MAX_AGENTS).forEach((card, i) => startCard(card, i * 3000));
