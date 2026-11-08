@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { call } from '../src/api/v1.js';
 import { why } from './adminFormat.js';
 import { askConfirm, askText } from './adminDialog.js';
+import { autoReason } from './adminActions.js';
 import { AgentConsole, CreateAgent, CreateButtons, KOREAN_LEVEL_LABEL, LOCALE_LABEL } from './AgentConsole.jsx';
 import AgentUtterances from './AgentUtterances.jsx';
 import { fillResultText, populationStatusText } from './agentPopulationStatus.js';
@@ -49,8 +50,7 @@ export function AgentOverview({ onOpenTab, onCreate }) {
   const w = workforceStatus(workforce);
   const COMMUTE_MODE = { random: '랜덤 (가끔 집에 감)', fixed: '매시 정한 분에 나갔다 돌아옴', off: '안 나감' };
   const saveSettings = async (agent, settings) => {
-    const reason = await askText(`${agent.nickname} 설정을 바꾸는 이유`);
-    if (!reason || reason.trim().length < 2) return;
+    const reason = autoReason(`${agent.nickname} 설정을 바꾸는 이유`); // 이유 입력 없음 (작업지시 6번): 작업 이름이 감사 기록에 남는다
     call('POST', `/admin/agents/${agent.playerId}/control`, { settings, reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
   };
   const commute = async (agent) => {
@@ -70,13 +70,11 @@ export function AgentOverview({ onOpenTab, onCreate }) {
     if (!raw) return;
     const stats = Object.fromEntries(raw.split(',').map((x) => x.trim().split('=')).filter(([k, v]) => STAT_LABEL[k] && /^\d+$/.test(v)).map(([k, v]) => [k, Number(v)]));
     if (Object.keys(stats).length !== 5 || Object.values(stats).some((v) => v < 0 || v > 100)) { setError('성향 5개를 0~100으로 입력해 주세요.'); return; }
-    const reason = await askText(`${agent.nickname}의 성향을 조정하는 이유`);
-    if (!reason || reason.trim().length < 2) return;
+    const reason = autoReason(`${agent.nickname}의 성향을 조정하는 이유`); // 이유 입력 없음 (작업지시 6번): 작업 이름이 감사 기록에 남는다
     call('POST', `/admin/agents/${agent.playerId}/control`, { activity: 'auto', stats, reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
   };
   const rateChat = async (agent, text, positive) => {
-    const reason = await askText(`${agent.nickname}의 이 말을 ${positive ? '좋아요' : '싫어요'}로 평가하는 이유`);
-    if (!reason || reason.trim().length < 2) return;
+    const reason = autoReason(`${agent.nickname}의 이 말을 ${positive ? '좋아요' : '싫어요'}로 평가하는 이유`); // 이유 입력 없음 (작업지시 6번): 작업 이름이 감사 기록에 남는다
     call('POST', `/admin/agents/${agent.playerId}/chat-feedback`, { text, positive, reason: reason.trim() })
       .then(load).catch((e) => setError(why(e)));
   };
@@ -132,8 +130,7 @@ export function AgentOverview({ onOpenTab, onCreate }) {
         {evaluation && <Evaluation data={evaluation} onSnapshot={async () => {
           const label = await askText('평가 스냅샷 이름 (예: 2단계 전 기준)');
           if (!label) return;
-          const reason = await askText('스냅샷을 남기는 이유');
-          if (!reason || reason.trim().length < 2) return;
+          const reason = autoReason('스냅샷을 남기는 이유'); // 이유 입력 없음 (작업지시 6번): 작업 이름이 감사 기록에 남는다
           call('POST', '/admin/agents/evaluation/snapshots', { label: label.trim(), hours: 24, reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
         }} />}
         {usage && <AiUsage data={usage} />}
@@ -143,8 +140,7 @@ export function AgentOverview({ onOpenTab, onCreate }) {
         {data?.identity && <IdentityMix data={data.identity} />}
         <IdentityTargets onError={setError} />
         {population && <PopulationPanel data={population} onRefresh={async () => {
-          const reason = await askText('사람 집단 패턴을 지금 다시 만드는 이유');
-          if (!reason || reason.trim().length < 2) return;
+          const reason = autoReason('사람 집단 패턴을 지금 다시 만드는 이유'); // 이유 입력 없음 (작업지시 6번): 작업 이름이 감사 기록에 남는다
           call('POST', '/admin/agents/population/refresh', { reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
         }} />}
         {homeCar && <HomeCarPanel data={homeCar} />}
@@ -357,8 +353,7 @@ function StoryPanel({ agent, onError }) {
   const [story, setStory] = useState(null);
   const load = () => call('GET', `/admin/agents/${agent.playerId}/story`).then(setStory).catch((e) => onError(why(e)));
   const command = async (cmd, label) => {
-    const reason = await askText(`${agent.nickname} 스토리: ${label} 하는 이유`);
-    if (!reason || reason.trim().length < 2) return;
+    const reason = autoReason(`${agent.nickname} 스토리: ${label} 하는 이유`); // 이유 입력 없음 (작업지시 6번): 작업 이름이 감사 기록에 남는다
     call('POST', `/admin/agents/${agent.playerId}/story/control`, { command: cmd, reason: reason.trim() }).then(setStory).catch((e) => onError(why(e)));
   };
   if (!story) return <div className="row"><button type="button" className="ghost" onClick={load}>메인스토리 보기</button></div>;
@@ -483,8 +478,7 @@ export function WorkforceBar({ setError, onChanged }) {
     return () => clearInterval(timer);
   }, [pending, load]);
   const save = async (patch, label) => {
-    const reason = await askText(`${label} 이유`);
-    if (!reason || reason.trim().length < 2) return;
+    const reason = autoReason(`${label} 이유`); // 이유 입력 없음 (작업지시 6번): 작업 이름이 감사 기록에 남는다
     setNotice('');
     call('PUT', '/admin/agents/workforce', { ...patch, reason: reason.trim() }).then((r) => {
       setW(r); onChanged?.();
@@ -526,8 +520,7 @@ export function WorkforceBar({ setError, onChanged }) {
         <label>에이전트 수 <input aria-label="에이전트 수 목표" type="number" min={0} max={w?.populationMax ?? 150} value={population} onChange={(e) => setPopulation(e.target.value)} style={{ width: 64 }} />명</label>
         <button type="button" className="ghost" onClick={() => save({ targetOnline: Number(target), shiftHours: Number(shift), populationTarget: Number(population) }, '출퇴근 인원 · 교대 길이 · 에이전트 수 변경')}>저장</button>
         <button type="button" className="ghost" onClick={async () => {
-          const reason = await askText(`에이전트를 ${w.populationTarget}명까지 지금 채우는 이유`);
-          if (!reason || reason.trim().length < 2) return;
+          const reason = autoReason(`에이전트를 ${w.populationTarget}명까지 지금 채우는 이유`); // 이유 입력 없음 (작업지시 6번): 작업 이름이 감사 기록에 남는다
           call('POST', '/admin/agents/population-fill', { reason: reason.trim() }, null, 60_000)
             .then((r) => { setError(fillResultText(r)); load(); onChanged?.(); })
             .catch((e) => setError(why(e)));

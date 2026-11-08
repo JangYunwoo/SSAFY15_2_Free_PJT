@@ -5,6 +5,7 @@ import NpcVoiceLab from './NpcVoiceLab.jsx';
 import { CONTROL_LABEL } from './Switches.jsx';
 import Term from './Term.jsx';
 import { askText } from './adminDialog.js';
+import { autoReason } from './adminActions.js';
 
 // ---------- 주민 (NPC): 운영 화면 (docs/qa/npc-eval/stage6-*.md · 설계 14-2 11단계) ----------
 //  경고 → 운영 모드(LLM · 노트만 · 대화 끔, 사유 필수 · 감사 기록) → 숫자(거르기) → 주민별 → 릴레이 PC → 대사 신고(처리)
@@ -38,8 +39,7 @@ export default function Npc() {
   useEffect(load, [load]);
 
   const resolve = async (id, resolution) => {
-    const reason = await askText(`'${RESOLUTION_LABEL[resolution]}' 로 처리해요. 메모를 적어 주세요 (감사 기록)`);
-    if (!reason || reason.trim().length < 2) return;
+    const reason = autoReason(`'${RESOLUTION_LABEL[resolution]}' 로 처리해요. 메모를 적어 주세요 (감사 기록)`); // 이유 입력 없음 (작업지시 6번): 작업 이름이 감사 기록에 남는다
     call('POST', `/admin/npc/reports/${id}/resolve`, { resolution, reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
   };
 
@@ -183,8 +183,7 @@ function NpcBrainLog() {
   useEffect(load, [load]);
   const toggle = async () => {
     const next = !brain?.enabled;
-    const reason = await askText(`주민 생각을 ${next ? '켜요' : '꺼요 (알고리즘 계획표만)'}. 사유를 적어 주세요 (감사 기록)`);
-    if (!reason || reason.trim().length < 2) return;
+    const reason = autoReason(`주민 생각을 ${next ? '켜요' : '꺼요 (알고리즘 계획표만)'}. 사유를 적어 주세요 (감사 기록)`); // 이유 입력 없음 (작업지시 6번): 작업 이름이 감사 기록에 남는다
     call('POST', '/admin/npc/brain', { enabled: next, reason: reason.trim() }).then(setBrain).catch((e) => setError(why(e)));
   };
   return (

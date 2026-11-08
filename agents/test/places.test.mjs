@@ -303,3 +303,58 @@ test('부하 시뮬레이션 10 → 30 → 50명 (24시간 모의): 수용 초�
     assert.ok(r.maxShareOneType < 0.6, `${agents}명 한 종류 쏠림 ${r.maxShareOneType}`);
   }
 });
+
+test('줄 서기 (작업지시 1번 대기열): 차 있으면 서버가 준 줄 자리로 가서 기다리고, 앞이 빠지면 앞으로, 차례가 오면 자리를 받는다', async () => {
+  const answers = [
+    { reserved: false, queued: true, position: 2, standAt: { x: 0, z: 2 } },
+    { reserved: false, queued: true, position: 2, standAt: { x: 0, z: 2 } },
+    { reserved: false, queued: true, position: 1, standAt: { x: 0, z: 1 } },
+    { reserved: true, spotId: 'counter', x: 0, z: 0 },
+  ];
+  const bodies = [], walked = [], lines = [];
+  const api = async (method, path, body) => { if (path === '/api/v1/agent/spots/reserve') { bodies.push(body); return { ok: true, json: answers.shift() }; } return { ok: true, json: {} }; };
+  const lease = new SpotLease({ api, uuid: () => 'u' });
+  const got = await lease.waitInLine({ activity: 'shop_counter', place: 'shop:furniture', sleep: async () => {}, walk: async (p) => walked.push(p), onLine: (n) => lines.push(n), rng: () => 0 });
+  assert.equal(got.spotId, 'counter');
+  assert.ok(bodies.every((b) => b.queue === true && b.place === 'shop:furniture'), '줄 서기 요청');
+  assert.deepEqual(lines, [2, 1], '줄 위치가 바뀔 때만 알림');
+  assert.deepEqual(walked, [{ x: 0, z: 2 }, { x: 0, z: 1 }], '앞사람이 빠지면 한 칸 앞으로');
+});
+
+test('줄 서기: 시간 안에 차례가 안 오면 줄에서 빠지고 null · 줄이 아닌 거절은 기다리지 않음', async () => {
+  let t = 0;
+  const calls = [];
+  const api = async (method, path) => {
+    calls.push(`${method} ${path}`);
+    return path === '/api/v1/agent/spots/reserve' ? { ok: true, json: { reserved: false, queued: true, position: 3 } } : { ok: true, json: {} };
+  };
+  const lease = new SpotLease({ api, uuid: () => 'u' });
+  const got = await lease.waitInLine({ activity: 'casino_slot', place: 'shop:casino', maxMs: 10_000, now: () => t, sleep: async (ms) => { t += ms; }, rng: () => 0 });
+  assert.equal(got, null);
+  assert.ok(calls.some((c) => c.startsWith('DELETE /api/v1/agent/spots/queue?place=shop%3Acasino&activity=casino_slot')), '줄에서 빠짐');
+
+  const refusing = new SpotLease({ api: async () => ({ ok: true, json: { reserved: false, reason: '사람과 너무 가까움' } }), uuid: () => 'u' });
+  let slept = 0;
+  assert.equal(await refusing.waitInLine({ activity: 'x', place: 'p', sleep: async () => { slept++; } }), null);
+  assert.equal(slept, 0);
+});
+
+test('1108 회귀: 차 구매는 판매 글 버전을 If-Match 로 보낸다 — 예전엔 서버가 428 IF_MATCH_REQUIRED 로 모든 에이전트 구매를 거절', async () => {
+  const calls = [];
+  const api = async (method, path, body, opts) => {
+    calls.push({ method, path, opts });
+    if (path.startsWith('/api/v1/market/vehicle-listings?')) return { ok: true, json: { items: [listing({ id: 'd9', price: 1000, vehicleAssetId: 'dv9', drawn: true, listingVersion: 3 })] } };
+    if (path.endsWith('/d9/purchase')) {
+      if (opts?.headers?.['If-Match'] !== '"3"') return { ok: false, status: 428, json: { code: 'IF_MATCH_REQUIRED' } };
+      return { ok: true, json: { vehicleAssetId: 'dv9', tradeId: 't9' } };
+    }
+    if (path === '/api/v1/me/drawn-vehicles/dv9/active') return { ok: true, json: {} };
+    return { ok: false, status: 404, json: {} };
+  };
+  const m = new CarMarket({ card: { loginId: 'car09', nickname: '버전차', wish: '슈퍼카 갖기' }, api, now: () => Date.now(), rng: () => 0.5, coins: () => 10000 });
+  const r = await m.shop();
+  assert.equal(r.ok, true, r.summary);
+  assert.equal(r.drawnVehicleId, 'dv9');
+  const buy = calls.find((c) => c.path.endsWith('/purchase'));
+  assert.equal(buy.opts.idem, true, '멱등 키도 그대로');
+});

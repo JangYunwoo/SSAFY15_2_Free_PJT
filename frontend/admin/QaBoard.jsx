@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { call } from '../src/api/v1.js';
+import { memoReason } from './adminActions.js';
 import CHECKLIST from '../../docs/qa/checklist.json' with { type: 'json' };
 import { CATEGORY_LABEL, gitlabIssueText } from './gitlabIssue.js';
 import { ticketDetailNeedsCloseConfirmation } from './qaBoardUx.js';
-import { adminReason } from './adminApi.js';
 import { useOnceKey } from './useOnceKey.js';
 import { askText, askConfirm, tell } from './adminDialog.js';
 
@@ -142,7 +142,7 @@ function AutoFix({ id, t, onDone, onDraftChange }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState(AUTOFIX_TEMPLATE);
   const [reasonText, setReasonText] = useState('');
-  const reason = adminReason(reasonText);
+  const reason = memoReason(reasonText, 'QA 티켓 맡기기');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const dirty = open && text !== AUTOFIX_TEMPLATE;
@@ -172,10 +172,10 @@ function AutoFix({ id, t, onDone, onDraftChange }) {
       <h3>🤖 자동 작업 지시</h3>
       <p className="muted">어떻게 고칠지 써 주세요. 일꾼은 이 지시만 따르고, 신고 내용은 참고 설명으로만 봐요.</p>
       <textarea rows={6} value={text} onChange={(e) => setText(e.target.value)} />
-      <input placeholder="맡기는 사유 (감사 기록, 2자 이상)" value={reasonText} onChange={(e) => setReasonText(e.target.value)} maxLength={500} />
+      <input placeholder="메모 (선택)" value={reasonText} onChange={(e) => setReasonText(e.target.value)} maxLength={500} />
       {error && <p className="error">{error}</p>}
       <div className="row">
-        <button type="submit" disabled={busy || text.trim().length < 10 || !reason}>확인 · 맡기기</button>
+        <button type="submit" disabled={busy || text.trim().length < 10}>확인 · 맡기기</button>
         <button type="button" className="ghost" onClick={() => setOpen(false)}>취소</button>
       </div>
     </form>

@@ -23,7 +23,7 @@ export function withPersonality(card) {
 export function activityWeight(card, activity) {
   const stats = statsOf(card);
   const key = ({
-    fishing: 'life', sell: 'life', farming: 'life',
+    fishing: 'life', sell: 'life', farming: 'life', construction: 'life',
     story: 'story', minigame: 'minigame', chat: 'social', social: 'social', together: 'social', invite: 'social', explore: 'explore',
   })[activity] || 'explore';
   return Math.max(1, stats[key]);

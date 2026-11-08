@@ -23,7 +23,7 @@ import org.springframework.stereotype.Service;
 public class AgentMovement {
 
     static final Map<String, String> MODE_LABEL = Map.of("walk", "걷기", "run", "달리기", "car", "차", "subway", "지하철");
-    static final Map<String, String> PHASE_LABEL = Map.of("to_station", "역으로", "riding", "타는 중", "final", "내려서 걷기");
+    static final Map<String, String> PHASE_LABEL = Map.of("to_station", "역으로", "waiting", "열차 기다림", "riding", "타는 중", "final", "내려서 걷기");
     static final Map<String, String> STUCK_LABEL = Map.of("blocked", "길이 막힘", "no_path", "길 없음");
     /** 이만큼 넘게 막혀 있으면 관리자 경고 (실행기는 5초에 막힘 보고, 20초에 포기) */
     static final int STUCK_WARN_SECONDS = 10;

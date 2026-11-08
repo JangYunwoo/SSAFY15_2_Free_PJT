@@ -1,0 +1,37 @@
+{
+  "createdAt": "2026-11-08T12:49:15.255Z",
+  "git": {
+    "commit": "34780d75fbc103c698f1c3fe660c69380ea9f16d",
+    "branch": "feat/agent-scale-evidence-1108",
+    "dirty": true
+  },
+  "machine": {
+    "platform": "win32",
+    "release": "10.0.26200",
+    "cpu": "Intel(R) Core(TM) Ultra 7 155H",
+    "cores": 22,
+    "ramGB": 31.5
+  },
+  "runtime": {
+    "node": "v24.18.1",
+    "java": null
+  },
+  "settings": {
+    "phases": "dry start",
+    "repeats": "1",
+    "steps": "s1:10:600 s2:30:900 s3:75:1200 s4:150:1800",
+    "startUsers": "10",
+    "burstS": "5",
+    "staggerS": "30",
+    "startDurationS": "120",
+    "warmupS": "60",
+    "extra": "--spread clusters --moving 0.5 --api-every 30",
+    "jvm": "-Xmx1g ",
+    "dbPoolMax": "20 (기본)",
+    "islandMax": "200",
+    "rateLimit": "1000",
+    "jarSha256": "57f5f367ac859e62",
+    "server": "localhost:18080 (같은 PC)",
+    "db": "docker seoulisland-postgres / seoulisland_perf (판마다 새로)"
+  }
+}

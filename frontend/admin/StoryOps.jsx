@@ -27,9 +27,8 @@ export default function StoryOps({ player, api, onDone }) {
 
   const move = async () => {
     const body = moveTarget(target);
-    const reasonText = reason.trim();
+    const reasonText = reason.trim() || `메인 스토리 ${target} 로 옮기기`;
     if (!body) { setMsg('옮길 단계를 골라 주세요.'); return; }
-    if (!reasonText) { setMsg('기록용 작업 사유를 입력해 주세요.'); return; }
     if (!(await askConfirm(`${player.nickname} 님을 ${target} 로 옮길까요?\n고른 단계와 그 뒤 단계 완료 기록만 지우고, 보상은 주지도 회수하지도 않아요.`))) return;
     setBusy(true); setMsg('');
     api.moveMainStory(player.id, body, reasonText)
@@ -74,7 +73,7 @@ export default function StoryOps({ player, api, onDone }) {
           <option value="">옮길 단계 고르기</option>
           {moveOptions(data.moveTargets).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
-        <input value={reason} maxLength={500} disabled={busy} placeholder="작업 사유 (감사 로그 기록 필수)"
+        <input value={reason} maxLength={500} disabled={busy} placeholder="메모 (선택)"
           onChange={(e) => { setReason(e.target.value); setMsg(''); }} />
         <button type="button" className="primary" disabled={busy} onClick={move}>옮기기</button>
       </div>

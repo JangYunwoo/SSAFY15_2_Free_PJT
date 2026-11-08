@@ -182,13 +182,11 @@ export class Shopping {
       const item = !stop() && this.wantAt(shop);
       let counter = null;
       if (item && this.useSpots) {
-        // 계산대는 한 명씩: 줄이 길면 세 번까지 기다리고, 그래도 차 있으면 이번엔 안 산다
+        // 계산대는 한 명씩: 차 있으면 서버 줄에 서서 내 차례까지 (최대 90초) 계산대 뒤에 한 줄로 기다린다
         counter = new SpotLease({ api: this.api, log: this.log });
-        let got = null;
-        for (let i = 0; i < 3 && !got && !stop(); i++) {
-          got = await counter.reserve({ activity: 'shop_counter', place: shop.place, leaseSeconds: 90 });
-          if (!got) await this.sleep(this.rand(4000, 7000));
-        }
+        const got = await counter.waitInLine({ activity: 'shop_counter', place: shop.place, leaseSeconds: 90, maxMs: 90_000, stop,
+          walk: (p) => this.walkInside([p.x, p.z], stop), sleep: (ms) => this.sleep(ms), now: () => this.now(), rng: this.rng,
+          onLine: (n) => this.log(`🧾 ${shop.title} 계산대 줄 ${n}번째`) });
         if (!got) counter = null;
       }
       if (item && this.useSpots && !counter) {
