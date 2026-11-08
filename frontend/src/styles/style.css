@@ -2959,3 +2959,17 @@ body:has(#garage) #phoneBtn { display: none; }
 .attend-claim { margin-top: 12px; align-self: center; min-width: 200px; }
 .attend-next { margin: 12px 0 0; text-align: center; font-size: 14px; color: #8a5a12; }
 .attend-error { margin: 8px 0 0; text-align: center; font-size: 13px; color: #c0392b; }
+/* 받은 것 팝업: 그림 + 'OOO을 받았어요' 한 줄씩 · 달력보다 위 */
+.attend-got { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 87; width: min(360px, calc(100vw - 32px));
+  display: flex; flex-direction: column; align-items: stretch; gap: 12px; background: var(--panel); border-radius: 22px; box-shadow: var(--shadow-lg); padding: 18px 18px 16px; pointer-events: auto; text-align: center; }
+.attend-got h2 { margin: 0; font-size: 20px; color: #241b12; }
+.attend-got ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.attend-got li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: #fffaf0; border: 2px solid #f0dcb4; text-align: left; }
+.attend-got-pic { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 12px; background: #fff4d6; font-size: 34px; line-height: 1; }
+.attend-got-pic .coin { width: 36px; height: 36px; }
+.attend-got-pic .item-icon, .attend-got-pic img { width: 46px; height: 46px; }
+.attend-got li b { font-size: 16px; color: #3f2d16; word-break: keep-all; }
+.attend-got-note { margin: 0; font-size: 13px; color: #8a5a12; }
+.attend-got .attend-claim { margin-top: 2px; }
+@media (prefers-reduced-motion: no-preference) { .attend-got { animation: attend-got-pop .28s ease-out; } }
+@keyframes attend-got-pop { from { transform: translate(-50%, -50%) scale(.9); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }

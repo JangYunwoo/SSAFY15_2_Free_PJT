@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from 'react';
-import { cellState } from '../game/attendance.js';
+import { cellState, objectJosa, receivedLines } from '../game/attendance.js';
 import ItemIcon from './ItemIcon.jsx';
 import { useI18n } from '../i18n.js';
 
-// 📅 14일 연속 출석: ❗ 편지 단추 아래 작은 달력 단추 (오늘 받을 게 있으면 점) · 누르면 14칸 달력 + [받기]
+// 📅 14일 연속 출석: ❗ 편지 단추 아래 작은 달력 단추 (오늘 받을 게 있으면 점) · 누르면 14칸 달력 + [보상 받기]
+//  받으면 가운데 팝업: 받은 것마다 그림(옷 · 얼굴 · 머리 아이콘 · 동전 · 메달) + 'OOO을 받았어요'
 const NOOP_STORE = { get: () => null, subscribe: () => () => {} };
 
 function Reward({ d, t }) {
@@ -20,12 +21,25 @@ function Reward({ d, t }) {
   </span>;
 }
 
+function Received({ claimed, onClose, t }) {
+  const lines = receivedLines(claimed);
+  return <div className="attend-got" role="dialog" aria-label={t('attendGotHead', { day: claimed.day })}>
+    <h2>{t('attendGotHead', { day: claimed.day })}</h2>
+    <ul>{lines.map((l, i) => <li key={i}>
+      <span className="attend-got-pic" aria-hidden="true">{l.kind === 'item' ? <ItemIcon id={l.id} fallback="🎁" /> : l.kind === 'coins' ? <span className="coin" /> : '🏅'}</span>
+      <b>{t('attendGotLine', { name: l.label, josa: objectJosa(l.label) })}</b>
+    </li>)}</ul>
+    {claimed.swapped > 0 && <p className="attend-got-note">{t('attendGotSwapped')}</p>}
+    <button type="button" className="btn green attend-claim" onClick={onClose} autoFocus>{t('attendGotOk')}</button>
+  </div>;
+}
+
 export default function AttendanceBang({ engine }) {
   const { t } = useI18n();
   const store = engine?.attendance || NOOP_STORE;
   const state = useSyncExternalStore((fn) => store.subscribe(fn), store.get);
   if (!state || !store.started) return null;
-  const { view, open, busy, error } = state;
+  const { view, open, busy, error, received } = state;
   const ready = view && !view.claimedToday;
   const next = view?.days?.find((d) => d.day === (view.claimedToday ? (view.day % 14) + 1 : view.day));
   return <>
@@ -50,9 +64,10 @@ export default function AttendanceBang({ engine }) {
           </li>;
         })}</ol>
         {error && <p className="attend-error">{error}</p>}
-        {ready ? <button type="button" className="btn green attend-claim" disabled={busy} onClick={() => void store.claim()}>{t('attendClaim', { day: view.day })}</button>
+        {ready ? <button type="button" className="btn green attend-claim" disabled={busy} onClick={() => void store.claim()}>{t('attendClaim')}</button>
           : next && <p className="attend-next">{t('attendTomorrow', { day: next.day })}</p>}
       </>}
     </div>}
+    {received && <Received claimed={received} onClose={() => store.dismiss()} t={t} />}
   </>;
 }

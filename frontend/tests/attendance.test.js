@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import CATALOG from '../../shared/customization.json' with { type: 'json' };
-import { attendanceCard, cellState, createAttendance } from '../src/game/attendance.js';
+import { cellState, createAttendance, objectJosa, receivedLines } from '../src/game/attendance.js';
 
 const days = Array.from({ length: 14 }, (_, i) => ({ day: i + 1, coins: 100, items: [], hair: false, title: null, big: false }));
 const view = (patch) => ({ today: '2026-11-08', day: 3, claimedToday: false, stamped: 2, days, ...patch });
@@ -15,12 +15,13 @@ test('출석 달력 칸: 도장 · 오늘 받을 칸 · 오늘 받은 칸 · 아
   assert.equal(cellState(null, 1), 'later');
 });
 
-test('받은 보상은 퀘스트 완료 카드로 (옷 · 칭호는 note, 14일째는 완주 문구)', () => {
-  assert.deepEqual(attendanceCard({ day: 1, coins: 100, items: [], title: null }),
-    { icon: '📅', kicker: 'ATTENDANCE', heading: '1일째 출석!', title: '오늘의 출석 보상', coins: 100, note: null });
-  const day7 = attendanceCard({ day: 7, coins: 0, items: [{ id: 'attend_hoodie_mint', name: '일주일 출석 후드티' }], title: '일주일 주민' });
-  assert.equal(day7.note, "일주일 출석 후드티 · 칭호 '일주일 주민'");
-  assert.equal(attendanceCard({ day: 14, coins: 1000, items: [] }).title, '14일 연속 출석 완주!');
+test('받은 것 팝업 줄: 아이템 · 냥 · 칭호 순 · 을/를 은 받침에 맞게', () => {
+  assert.deepEqual(receivedLines({ day: 3, coins: 300, items: [{ id: 'cap_red', name: '빨간 모자' }], title: '서울섬 단골' }), [
+    { kind: 'item', id: 'cap_red', label: '빨간 모자' }, { kind: 'coins', label: '300냥' }, { kind: 'title', label: "칭호 '서울섬 단골'" }]);
+  assert.deepEqual(receivedLines({ day: 3, coins: 0, items: [], title: null }), []);
+  assert.deepEqual(['빨간 모자', '300냥', "칭호 '서울섬 단골'", '고등어 크로스백', '하트 눈', '1,000냥'].map(objectJosa), ['를', '을', '을', '을', '을', '을']);
+  assert.equal(objectJosa('블랙 메리제인'), '을');
+  assert.equal(objectJosa('곱슬머리'), '를');
 });
 
 test('시작하면 읽고 오늘 받을 게 있으면 달력을 열고, 받으면 카드 · 잔액 · 옷장 다시 읽기 · 같은 날 두 번 안 누름', async () => {
@@ -36,6 +37,9 @@ test('시작하면 읽고 오늘 받을 게 있으면 달력을 열고, 받으�
   assert.deepEqual(calls, ['view'], '한 번만 시작');
   const claimed = await a.claim();
   assert.equal(claimed.day, 3);
+  assert.equal(a.get().received.day, 3, '받은 것 팝업');
+  a.dismiss();
+  assert.equal(a.get().received, null);
   assert.deepEqual(got, [['coins', 250], ['card', 3], ['items', 1]]);
   assert.equal(a.get().open, false);
   assert.equal(a.get().view.claimedToday, true);
@@ -69,11 +73,14 @@ test('고등어 크로스백은 낚시 100마리 보상 (상점에 안 나옴) �
   assert.match(engine, /if \(caught\.giftItem\) \{ sfx\.gold\(\); questCompleted\(fishingGiftCard\(caught\.giftItem\)\)/);
 });
 
-test('engine: 편지 시계와 같이 출석 시작 · 받으면 퀘스트 완료 카드 · HUD 에 📅 단추', () => {
+test('engine: 편지 시계와 같이 출석 시작 · 받으면 효과음 + 받은 것 팝업 · HUD 에 📅 단추 · [보상 받기] 한 마디', () => {
   const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
   assert.match(engine, /letterQuest\.start\(\);\s*void attendance\.start\(\);/);
-  assert.match(engine, /questCompleted\(attendanceCard\(claimed\)\)/);
+  assert.match(engine, /onClaimed: \(\) => sfx\.gold\(\)/);
   assert.match(engine, /\n\s+attendance,\n/);
   const hud = readFileSync(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
   assert.match(hud, /<AttendanceBang engine=\{engine\} \/>/);
+  const bang = readFileSync(new URL('../src/components/AttendanceBang.jsx', import.meta.url), 'utf8');
+  assert.match(bang, /\{t\('attendClaim'\)\}/);
+  assert.match(bang, /<Received claimed=\{received\}/);
 });
