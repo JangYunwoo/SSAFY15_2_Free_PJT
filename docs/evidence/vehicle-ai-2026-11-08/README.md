@@ -3,6 +3,9 @@
 작업 지시: `문종빈/1108/3_AI자동차_품질_구현검증_Claude프롬프트.md` · 브랜치 `feat/1108-vehicle-ai-quality-verify` (기준 `origin/develop` `34780d75f`)
 숫자 요약: [summary.md](summary.md) · 표: [summary.csv](summary.csv)
 
+> 문서의 커밋 번호는 실험 때(develop 에 rebase 전) 번호다. MR 의 커밋과 대응:
+> `defe1feda`→`db1591546` · `8152b7d9c`→`417012710` · `6a9b835e9`→`a26e753f0` · `9980f57c2`→`fcf3d56bf` · `746a3e520`→`0322ea3c7` · `9816cb560`→`b30dce425` (코드 같음)
+
 ## 환경
 
 - PC: Windows 11 · **RTX 4050 Laptop 6GB** (NPC 용 Ollama 8B 와 GPU 공유 — 생성 중 `gpu_share` 가 Ollama 를 내림) · torch 2.6.0+cu124
