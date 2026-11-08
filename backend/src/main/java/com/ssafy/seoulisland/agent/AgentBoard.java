@@ -40,7 +40,7 @@ public class AgentBoard {
             Map.entry("place", "장소 이동"), Map.entry("chat", "대화"), Map.entry("home", "집에 가기"), Map.entry("casino", "카지노"),
             Map.entry("buy_style", "옷 사기"), Map.entry("buy_car", "차 사기"), Map.entry("buy_home", "집 사기"), Map.entry("mortgage_home", "대출로 집"),
             Map.entry("repay_loan", "대출 상환"), Map.entry("decorate_home", "집 꾸미기"), Map.entry("quest_claim", "퀘스트 보상"),
-            Map.entry("unstick", "멈춤 풀기"), Map.entry("idle", "쉬는 중"));
+            Map.entry("unstick", "멈춤 풀기"), Map.entry("idle", "쉬는 중"), Map.entry("battle", "배틀로얄 상주"));
     /** 참여를 보는 주요 콘텐츠 (7일 동안 70% 이상 경험이 운영 목표) */
     static final List<String> MAIN_CONTENT = List.of("fishing", "farming", "minigame", "explore", "together", "buy_style", "story_obj", "casino");
     static final Set<String> VISIBLE = Set.of("fishing", "farming", "minigame", "buy_style", "casino");

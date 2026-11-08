@@ -59,7 +59,8 @@ public class AgentStoryPlan {
             Map.entry("CLIENT_ONLY", List.of()));
 
     /** 실행기가 지금 할 수 없는 종류 (막힘으로 보이고 뒤 목표를 계속한다) */
-    static final Set<String> UNSUPPORTED = Set.of("PREMIUM_HOME", "CREATE_VEHICLE", "RACE", "BATTLE_ROYALE", "PASSPORT", "MASTERY", "RETURN_HOME", "FINALE");
+    // BATTLE_ROYALE: 배틀 상주(작업지시 3번)로 에이전트가 실제 정상 경기를 하므로 지원 (사람이 와야 판이 열려 느리게 쌓인다)
+    static final Set<String> UNSUPPORTED = Set.of("PREMIUM_HOME", "CREATE_VEHICLE", "RACE", "PASSPORT", "MASTERY", "RETURN_HOME", "FINALE");
     static final Set<String> INCOME_REASONS = Set.of("QUEST_REWARD", "GAME_REWARD", "FISH_SALE", "FARM_CROP_SELL", "MARKET_SELL", "PROPERTY_INCOME");
     static final Pattern CODE = Pattern.compile("[A-Z][A-Z0-9_]{0,59}");
     static final Pattern TYPE = Pattern.compile("[a-z][a-z0-9_.]{0,39}");

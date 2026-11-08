@@ -42,6 +42,7 @@ import { Routine } from './routine.mjs';
 import { dutyFrom, homeWaitMs, leaveReason } from './duty.mjs';
 import { ActionTracker, StallDetector, dedupeControl, heartbeatOf } from './telemetry.mjs';
 import { TramRider } from './tram.mjs';
+import { BattleResident } from './battle.mjs';
 import { LeaseClient } from './core/lease.mjs';
 import { IdempotencyKeys, idempotentApi } from './core/idempotency.mjs';
 import { Checkpoint, EventLog, LIFE_EVENT_TYPES, WorldModel } from './world.mjs';
@@ -191,6 +192,7 @@ class Agent {
       peopleIn: (place) => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === place && !this.agentNames.has(o.name)).length,
       places: PLACES, useSpots: true });
     this.minigame.places = PLACES; // 터미널 3: 게임장 인구밀도 (사람 몫 · 빈 게임장 우선)
+    this.life.battle = new BattleResident({ card, api, log: (m) => log(this.who, m) }); // 배틀로얄 상주 · 실력 성장 (작업지시 3번)
     // 실내 입장 직후 장소를 바로 섬 서버에 보내고(다음 틱을 기다리지 않음) 상태 보고도 바로 남긴다
     this.life.onPlaceSync = () => this.syncPlace();
     // 터미널 3: 사람이 만든 차를 거래소에서 사서 내 차로 탄다 (서버 AgentMarketGuard 정책 안에서)

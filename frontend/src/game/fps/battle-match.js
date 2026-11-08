@@ -225,10 +225,12 @@ export async function createFpsBattle({ code, arena, roster, gameMode, zones, di
       return walk(p,point,p.goal);
     }
     const dist=distance(target,point), actor=world.player(p.id);
-    const jitter=profile.aimError * .5 * Math.sin(tick*.08+p.id.charCodeAt(0));
-    const ms=(played-p.acquired)*FIXED_DT*1000-profile.reactionMs;
+    // 상주 에이전트 자리는 그 에이전트의 숙련도(반응 · 조준 오차 · 사격 리듬)로, 연습봇은 방 난이도로 (작업지시 3번 실력 성장)
+    const skill=botSkill(p, profile);
+    const jitter=skill.aimError * .5 * Math.sin(tick*.08+p.id.charCodeAt(0));
+    const ms=(played-p.acquired)*FIXED_DT*1000-skill.reactionMs;
     return {yaw:Math.atan2(point.x-target.x,point.z-target.z)+jitter,pitch:Math.atan2(target.y-point.y-.35,dist),
-      moveZ:dist>35?1:0,aimHeld:true,fireHeld:ms>=0&&ms%profile.burstPeriodMs<profile.burstMs,reloadPressed:actor.rifle.magazine===0};
+      moveZ:dist>35?1:0,aimHeld:true,fireHeld:ms>=0&&ms%skill.burstPeriodMs<skill.burstMs,reloadPressed:actor.rifle.magazine===0};
   }
   function walk(p,from,to) {
     const heading=Math.atan2(from.x-to.x,from.z-to.z);
@@ -341,4 +343,17 @@ export async function createFpsBattle({ code, arena, roster, gameMode, zones, di
     return new Map(viewers.map(id=>[id,snapshot(id,state)]));
   }
   return {step,snapshot,snapshots,report,action,setConnected,submitInput,leaveMany,leave:id=>leaveMany([id]),dispose:world.dispose};
+}
+
+/** 봇 한 자리의 실력: 상주 에이전트면 서버가 준 skill (범위 안으로), 아니면 방 난이도 */
+export function botSkill(seat, profile) {
+  const s = seat?.skill;
+  if (!s || typeof s !== 'object') return profile;
+  const clamp = (v, lo, hi, d) => (Number.isFinite(Number(v)) ? Math.max(lo, Math.min(hi, Number(v))) : d);
+  return {
+    reactionMs: clamp(s.reactionMs, 300, 2500, profile.reactionMs),
+    aimError: clamp(s.aimError, 0.02, 0.4, profile.aimError),
+    burstMs: clamp(s.burstMs, 150, 1200, profile.burstMs),
+    burstPeriodMs: clamp(s.burstPeriodMs, 800, 5000, profile.burstPeriodMs),
+  };
 }
