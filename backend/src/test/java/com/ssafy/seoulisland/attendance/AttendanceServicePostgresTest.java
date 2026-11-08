@@ -17,7 +17,7 @@ import org.springframework.test.context.ContextConfiguration;
 
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
-/** 📅 14일 연속 출석: 하루 한 번 · 연속 +1 · 건너뛰면 1일째 · 14일 뒤 처음부터 · 옷 · 머리 · 칭호 · 이미 가졌으면 냥 */
+/** 📅 14일 연속 출석: 하루 한 번 · 연속 +1 · 건너뛰면 1일째 · 14일 뒤 처음부터 · 칭호 · 미용실 머리 · 이미 가졌으면 냥 */
 @SpringBootTest
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = PostgresInitializer.class)
@@ -39,10 +39,6 @@ class AttendanceServicePostgresTest {
 
     private long coins() {
         return jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, playerId);
-    }
-
-    private boolean owns(String item) {
-        return jdbc.queryForObject("SELECT count(*) FROM customization_stock WHERE player_id=? AND item_code=?", Integer.class, playerId, item) == 1;
     }
 
     @SuppressWarnings("unchecked")
@@ -82,38 +78,43 @@ class AttendanceServicePostgresTest {
     }
 
     @Test
-    void milestonesGiveLimitedClothesHairAndTitles() {
+    void milestonesGiveTitlesAndASalonHairstyle() {
         var day3 = claimDays(DAY1, 3);
-        assertThat(claimed(day3)).containsEntry("day", 3).containsEntry("coins", 0);
-        assertThat(owns("attend_cap_mint")).isTrue();
+        assertThat(claimed(day3)).as("3일 연속 칭호").containsEntry("day", 3).containsEntry("title", "서울섬 단골");
+        assertThat(jdbc.queryForObject("SELECT label FROM player_titles WHERE player_id=? AND code='attendance:3'", String.class, playerId)).isEqualTo("서울섬 단골");
 
         var day7 = claimDays(DAY1.plusDays(3), 4);
         assertThat(claimed(day7)).containsEntry("day", 7).containsEntry("title", "일주일 주민");
-        assertThat(owns("attend_hoodie_mint")).isTrue();
-        assertThat(jdbc.queryForObject("SELECT label FROM player_titles WHERE player_id=? AND code='attendance:7'", String.class, playerId)).isEqualTo("일주일 주민");
 
         var day10 = claimDays(DAY1.plusDays(7), 3);
         assertThat(claimed(day10)).containsEntry("day", 10);
         assertThat((List<?>) claimed(day10).get("items")).as("미용실 머리 하나").hasSize(1);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM customization_stock WHERE player_id=? AND item_code LIKE 'hair\\_%'", Integer.class, playerId)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM customization_stock WHERE player_id=? AND item_code LIKE 'hair_%'", Integer.class, playerId)).isEqualTo(1);
 
         var day14 = claimDays(DAY1.plusDays(10), 4);
-        assertThat(claimed(day14)).containsEntry("day", 14).containsEntry("coins", 1000).containsEntry("title", "서울섬 단골");
-        assertThat(owns("attend_bag_gold")).isTrue();
-        assertThat(owns("attend_shoes_mint")).isTrue();
+        assertThat(claimed(day14)).containsEntry("day", 14).containsEntry("coins", 1000).containsEntry("title", null);
         assertThat(coins()).as("14일 냥 합계").isEqualTo(4200);
 
         assertThat(claimed(attendance.claim(playerId, DAY1.plusDays(14)))).as("다음 날은 다시 1일째").containsEntry("day", 1);
     }
 
     @Test
-    void secondRoundSwapsOwnedClothesAndTitlesForCoins() {
+    void secondRoundSwapsOwnedTitlesForCoins() {
         claimDays(DAY1, 14);
         long before = coins();
         var day3 = claimDays(DAY1.plusDays(14), 3);
-        assertThat(claimed(day3)).as("이미 가진 모자 → 냥").containsEntry("coins", AttendanceRewards.FALLBACK_COINS).containsEntry("swapped", 1);
+        assertThat(claimed(day3)).as("이미 가진 칭호 → 냥").containsEntry("coins", AttendanceRewards.FALLBACK_COINS).containsEntry("swapped", 1).containsEntry("title", null);
         var day7 = claimDays(DAY1.plusDays(17), 4);
-        assertThat(claimed(day7)).as("후드 · 칭호 모두 있음").containsEntry("coins", 2 * AttendanceRewards.FALLBACK_COINS).containsEntry("title", null);
-        assertThat(coins() - before).isEqualTo(100 + 150 + 300 + 200 + 250 + 500 + 600);
+        assertThat(claimed(day7)).containsEntry("coins", AttendanceRewards.FALLBACK_COINS).containsEntry("title", null);
+        assertThat(coins() - before).isEqualTo(100 + 150 + 300 + 200 + 250 + 500 + 300);
+    }
+
+    @Test
+    void everyRewardItemIsInTheCatalogAndOwnedItemsBecomeCoins() {
+        // 보상표 아이템이 카탈로그에 없으면 AttendanceService 가 시작하지 못함 → 여기까지 왔으면 모두 있음
+        jdbc.update("INSERT INTO customization_stock(player_id,item_code,quantity) SELECT ?, id, 1 FROM (VALUES ('hair_short'),('hair_bob'),('hair_long'),('hair_ponytail'),('hair_buns'),"
+                + "('hair_curly'),('hair_buzz'),('hair_bubble'),('hair_wavy'),('hair_wavy_full'),('hair_long_straight'),('hair_rollcurl'),('hair_bowlcut'),('hair_twintail'),('hair_braid_twin')) h(id)", playerId);
+        var day10 = claimDays(DAY1, 10);
+        assertThat(claimed(day10)).as("머리를 다 가졌으면 냥").containsEntry("coins", AttendanceRewards.FALLBACK_COINS).containsEntry("swapped", 1);
     }
 }

@@ -7,11 +7,15 @@ import { useI18n } from '../i18n.js';
 const NOOP_STORE = { get: () => null, subscribe: () => () => {} };
 
 function Reward({ d, t }) {
+  // 그림: 아이템 > 미용실 머리 > 냥 > 칭호 메달 · 글: 아이템 이름 · 머리 · 냥(0 이면 안 씀) · 칭호
+  const icon = d.items.length > 0 ? d.items.map((it) => <ItemIcon key={it.id} id={it.id} fallback="🎁" />)
+    : d.hair ? <span className="attend-emoji" aria-hidden="true">💇</span>
+    : d.coins > 0 ? <span className="coin" aria-hidden="true" />
+    : <span className="attend-emoji" aria-hidden="true">🏅</span>;
+  const words = [...d.items.map((it) => it.name), ...(d.hair ? [t('attendHair')] : []), ...(d.coins > 0 ? [t('attendCoins', { amount: d.coins.toLocaleString() })] : [])];
   return <span className="attend-reward">
-    {d.items.length > 0 ? d.items.map((it) => <ItemIcon key={it.id} id={it.id} fallback="🎁" />)
-      : d.hair ? <span className="attend-emoji" aria-hidden="true">💇</span>
-      : <span className="coin" aria-hidden="true" />}
-    <small>{d.items.length ? d.items.map((it) => it.name).join(' · ') : d.hair ? t('attendHair') : t('attendCoins', { amount: d.coins.toLocaleString() })}</small>
+    {icon}
+    {words.length > 0 && <small>{words.join(' · ')}</small>}
     {d.title && <em>{t('attendTitle', { title: d.title })}</em>}
   </span>;
 }

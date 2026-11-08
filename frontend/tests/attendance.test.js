@@ -53,16 +53,20 @@ test('이미 오늘 받았으면 달력을 자동으로 열지 않음 · 받기 
   assert.equal(b.get().error, '잠시 뒤 다시');
 });
 
-test('한정 출석 옷 4벌은 상점에 안 나오는 보상 아이템 (서버 AttendanceRewards 와 같은 id)', () => {
-  const ids = ['attend_cap_mint', 'attend_hoodie_mint', 'attend_bag_gold', 'attend_shoes_mint'];
-  for (const id of ids) {
-    const it = CATALOG.items.find((x) => x.id === id);
-    assert.ok(it, id);
-    assert.equal(it.reward, true, `${id} reward`);
-    assert.equal(it.price, 0, `${id} price`);
-  }
+test('출석 보상표의 기존 아이템은 모두 카탈로그에 있음 · 새로 만든 한정 옷은 없음', () => {
   const rules = readFileSync(new URL('../../backend/src/main/java/com/ssafy/seoulisland/attendance/AttendanceRewards.java', import.meta.url), 'utf8');
-  for (const id of ids) assert.match(rules, new RegExp(`"${id}"`), `${id} in AttendanceRewards`);
+  const listed = [...rules.matchAll(/List\.of\(([^)]*)\)/g)].flatMap((m) => [...m[1].matchAll(/"([a-z0-9_]+)"/g)].map((x) => x[1]));
+  for (const id of listed) assert.ok(CATALOG.items.some((x) => x.id === id), `${id} in customization.json`);
+  assert.ok(!CATALOG.items.some((x) => x.id.startsWith('attend_')));
+  assert.match(rules, /"attendance:3", "서울섬 단골"/);
+});
+
+test('고등어 크로스백은 낚시 100마리 보상 (상점에 안 나옴) · 받으면 퀘스트 완료 카드', async () => {
+  const bag = CATALOG.items.find((x) => x.id === 'bag_mackerel');
+  assert.equal(bag.reward, true);
+  assert.equal(bag.price, 0);
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  assert.match(engine, /if \(caught\.giftItem\) \{ sfx\.gold\(\); questCompleted\(fishingGiftCard\(caught\.giftItem\)\)/);
 });
 
 test('engine: 편지 시계와 같이 출석 시작 · 받으면 퀘스트 완료 카드 · HUD 에 📅 단추', () => {

@@ -223,7 +223,7 @@ test('성수 옷가게 새 아이템 22개 · 부위 · 가격 · 청멜빵은 �
     sweat_henley_ivory: ['top', 1500], shirt_gingham_blue: ['top', 1500], knit_white_over: ['knit', 800], jacket_beige_shirt: ['outer', 1000],
     zipup_black_over: ['outer', 800], shirt_flannel_check: ['outer', 420], bermuda_cargo_navy: ['bottom', 1700], bermuda_cargo_khaki: ['bottom', 1700],
     wide_jeans_light: ['bottom', 1700], wide_jeans_black: ['bottom', 1700], wide_pants_brown: ['bottom', 1600], wide_pinstripe_navy: ['bottom', 1800],
-    tie_red: ['neckAcc', 250], shoes_hightop_yellow: ['shoes', 420], shoes_sneaker_white: ['shoes', 380], sunglasses_star: ['faceAcc', 300], bag_mackerel: ['bag', 1000],
+    tie_red: ['neckAcc', 250], shoes_hightop_yellow: ['shoes', 420], shoes_sneaker_white: ['shoes', 380], sunglasses_star: ['faceAcc', 300], bag_mackerel: ['bag', 0],
   };
   assert.equal(Object.keys(added).length, 22);
   for (const [id, [s, price]] of Object.entries(added)) assert.deepEqual([CUSTOM_ITEMS[id]?.slot, CUSTOM_ITEMS[id]?.price], [s, price], id);

@@ -28,7 +28,7 @@ import com.ssafy.seoulisland.mvp.CustomizationCatalog;
  * <ul>
  *   <li>{@link #view}: 14칸 달력 (n일째 보상 · 도장 찍힌 칸 · 오늘 받을 수 있는지)</li>
  *   <li>{@link #claim}: 오늘 칸 받기. attendance_claims (player_id, claim_date) 기본 키가 같은 날 두 번 받기를 막는다.
- *       냥은 원장(QUEST_REWARD) · 옷은 customization_stock · 칭호는 player_titles. 이미 가진 옷 · 칭호는 냥으로 바꿔 준다.</li>
+ *       냥은 원장(QUEST_REWARD) · 옷 · 얼굴 · 머리는 customization_stock · 칭호는 player_titles. 이미 가진 것은 냥으로 바꿔 준다.</li>
  * </ul>
  */
 @Service
@@ -46,8 +46,7 @@ public class AttendanceService {
         this.titles = titles;
         this.items = items;
         // 보상표의 한정 옷이 카탈로그에 없으면 시작할 때 바로 실패 (없는 아이템이면 CustomizationCatalog 가 던짐)
-        AttendanceRewards.REWARDS.stream().map(Reward::item).filter(id -> id != null).forEach(items::item);
-        items.item(AttendanceRewards.DAY14_EXTRA_ITEM);
+        AttendanceRewards.REWARDS.stream().flatMap(r -> r.items().stream()).forEach(items::item);
     }
 
     private record State(int streak, LocalDate last) {}
@@ -74,7 +73,7 @@ public class AttendanceService {
             Map<String, Object> d = new LinkedHashMap<>();
             d.put("day", r.day());
             d.put("coins", r.coins());
-            d.put("items", rewardItems(r).stream().map(this::item).toList());
+            d.put("items", r.items().stream().map(this::item).toList());
             d.put("hair", r.hair());
             d.put("title", r.titleLabel());
             d.put("big", r.big());
@@ -82,11 +81,6 @@ public class AttendanceService {
         }
         m.put("days", days);
         return m;
-    }
-
-    private static List<String> rewardItems(Reward r) {
-        if (r.item() == null) return List.of();
-        return r.day() == AttendanceRewards.DAYS ? List.of(r.item(), AttendanceRewards.DAY14_EXTRA_ITEM) : List.of(r.item());
     }
 
     private Map<String, Object> item(String id) {
@@ -121,7 +115,7 @@ public class AttendanceService {
 
         int coins = r.coins(), swapped = 0;
         List<Map<String, Object>> got = new ArrayList<>();
-        for (String id : rewardItems(r)) {
+        for (String id : r.items()) {
             if (giveItem(player, id)) got.add(item(id));
             else { coins += AttendanceRewards.FALLBACK_COINS; swapped++; }
         }

@@ -91,7 +91,7 @@ import { interactionProximity } from './interactionZone.js';
 import { fishingWaterAt, nearestSeaFishingShore, seaFishingSpot, PIER_NO_FISHING_MESSAGE } from './seaFishingShore.js';
 import { boatFishingBlockedText, boatFishingDeck, boatFishingSpot } from './boatFishing.js';
 import { FishShowcase } from './fishShowcase.js';
-import { WorldSeaFishing, fishingTurnInput } from './worldSeaFishing.js';
+import { WorldSeaFishing, fishingTurnInput, fishingGiftCard } from './worldSeaFishing.js';
 import { pickGuestSeaFish } from './seaFishCatalog.js';
 import { fishingApi } from '../api/fishingApi.js';
 import { cabPlaces, cabPlacesForProperties } from './cabDestinations.js';
@@ -559,6 +559,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     // 실제로 양손에 물고기를 든 시점에만 다른 주민에게 전송한다.
     seaFishing.showcaseClaim = save.member && caught.id && save.playerId === owner && seaFishing.castToken === castToken
       ? { id: caught.id, owner, castToken } : null;
+    // 🐟 100마리째: 고등어 크로스백 선물 카드 (낚시 연출이 끝나 화면이 비면 뜸) · 옷장 다시 읽기
+    if (caught.giftItem) { sfx.gold(); questCompleted(fishingGiftCard(caught.giftItem)); save.loadCustomization({ autoInit: false }).catch(() => {}); }
     return caught;
   }, (spot) => {
     if (save.member && !save.authenticated) throw new Error('다시 로그인하면 생선을 보관할 수 있어요');

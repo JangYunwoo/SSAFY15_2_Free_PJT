@@ -7,38 +7,38 @@ import java.util.List;
  * 📅 14일 연속 출석 보상표 · 연속 계산 (DB 없이 · {@link AttendanceService} 가 씀).
  *
  * <p>하루 = 한국 시간 날짜. 어제 받았으면 +1, 하루라도 건너뛰면 1일째, 14일째를 받은 다음 날은 다시 1일째.
- * 한정 옷 (shared/customization.json 의 reward 아이템) · 칭호를 이미 가졌으면 {@link #FALLBACK_COINS} 냥으로 바꿔 준다.
- * hair: 미용실 머리 중 아직 없는 것 하나 (다 있으면 냥).
+ * items: 기존 상점 옷 · 소품 · 성형외과 얼굴 · 미용실 머리 id (shared/customization.json). hair: 미용실 머리 중 아직 없는 것 하나.
+ * 이미 가진 아이템 · 칭호는 {@link #FALLBACK_COINS} 냥으로 바꿔 준다. big: 달력에서 크게 보이는 날.
  */
 public final class AttendanceRewards {
     private AttendanceRewards() {}
 
     public static final int DAYS = 14;
-    /** 이미 가진 옷 · 머리 · 칭호 대신 주는 냥 */
+    /** 이미 가진 옷 · 얼굴 · 머리 · 칭호 대신 주는 냥 */
     public static final int FALLBACK_COINS = 300;
 
-    /** n일째 보상: coins 냥 + item 한정 옷(없으면 null) + hair 미용실 머리 하나 + title 칭호(code · label, 없으면 null) */
-    public record Reward(int day, int coins, String item, boolean hair, String titleCode, String titleLabel) {
-        boolean big() { return item != null || hair || titleCode != null; }
+    public record Reward(int day, int coins, List<String> items, boolean hair, String titleCode, String titleLabel, boolean big) {}
+
+    private static Reward coins(int day, int coins) {
+        return new Reward(day, coins, List.of(), false, null, null, false);
     }
 
+    // 3 · 7 · 10 · 14일째 기존 아이템은 사용자가 정해 주면 items 에 넣는다
     public static final List<Reward> REWARDS = List.of(
-            new Reward(1, 100, null, false, null, null),
-            new Reward(2, 150, null, false, null, null),
-            new Reward(3, 0, "attend_cap_mint", false, null, null),
-            new Reward(4, 200, null, false, null, null),
-            new Reward(5, 250, null, false, null, null),
-            new Reward(6, 500, null, false, null, null),
-            new Reward(7, 0, "attend_hoodie_mint", false, "attendance:7", "일주일 주민"),
-            new Reward(8, 300, null, false, null, null),
-            new Reward(9, 350, null, false, null, null),
-            new Reward(10, 0, null, true, null, null),
-            new Reward(11, 400, null, false, null, null),
-            new Reward(12, 450, null, false, null, null),
-            new Reward(13, 500, null, false, null, null),
-            new Reward(14, 1000, "attend_bag_gold", false, "attendance:14", "서울섬 단골"));
-    /** 14일째는 가방과 함께 신발도 */
-    public static final String DAY14_EXTRA_ITEM = "attend_shoes_mint";
+            coins(1, 100),
+            coins(2, 150),
+            new Reward(3, 0, List.of(), false, "attendance:3", "서울섬 단골", true),
+            coins(4, 200),
+            coins(5, 250),
+            coins(6, 500),
+            new Reward(7, 0, List.of(), false, "attendance:7", "일주일 주민", true),
+            coins(8, 300),
+            coins(9, 350),
+            new Reward(10, 0, List.of(), true, null, null, true),
+            coins(11, 400),
+            coins(12, 450),
+            coins(13, 500),
+            new Reward(14, 1000, List.of(), false, null, null, true));
 
     public static Reward of(int day) {
         return REWARDS.get(day - 1);

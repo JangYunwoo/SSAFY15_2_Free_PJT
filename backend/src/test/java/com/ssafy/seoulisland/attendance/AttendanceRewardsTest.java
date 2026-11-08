@@ -15,8 +15,9 @@ class AttendanceRewardsTest {
         assertThat(AttendanceRewards.REWARDS).hasSize(14);
         for (int i = 0; i < 14; i++) assertThat(AttendanceRewards.REWARDS.get(i).day()).isEqualTo(i + 1);
         assertThat(AttendanceRewards.REWARDS.stream().filter(AttendanceRewards.Reward::big).map(AttendanceRewards.Reward::day)).containsExactly(3, 7, 10, 14);
-        assertThat(AttendanceRewards.of(3).item()).isEqualTo("attend_cap_mint");
+        assertThat(AttendanceRewards.of(3).titleLabel()).as("3일 연속 칭호").isEqualTo("서울섬 단골");
         assertThat(AttendanceRewards.of(7).titleLabel()).isEqualTo("일주일 주민");
+        assertThat(AttendanceRewards.of(14).titleCode()).as("14일째 칭호 없음").isNull();
         assertThat(AttendanceRewards.of(10).hair()).isTrue();
         assertThat(AttendanceRewards.of(14).coins()).isEqualTo(1000);
         assertThat(AttendanceRewards.REWARDS.stream().mapToInt(AttendanceRewards.Reward::coins).sum()).as("냥 합계").isEqualTo(4200);
