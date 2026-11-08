@@ -299,6 +299,8 @@ frontend-test:
         TEST_MODE: related
   variables:
     NODE_OPTIONS: "--max-old-space-size=3072"
+    # casinoCutover runs many real shell/Node subprocess trees and needs over five minutes on a saturated runner.
+    TEST_TIMEOUT_MS: "900000"
   script:
     # core and battle suites share one job: one runner slot and one npm ci per pipeline.
     - node scripts/run-tests.mjs "$TEST_MODE" all
