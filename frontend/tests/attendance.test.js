@@ -89,7 +89,7 @@ test('engine: 편지 시계와 같이 출석 시작 · 받으면 효과음 + 받
   const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
   assert.match(engine, /letterQuest\.start\(\);\s*void attendance\.start\(\);/);
   assert.match(engine, /onClaimed: \(\) => sfx\.gold\(\)/);
-  assert.match(engine, /\n\s+attendance,\n/);
+  assert.match(engine, /\r?\n\s+attendance,\r?\n/);
   const hud = readFileSync(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
   assert.match(hud, /<AttendanceBang engine=\{engine\} \/>/);
   const bang = readFileSync(new URL('../src/components/AttendanceBang.jsx', import.meta.url), 'utf8');
