@@ -522,7 +522,7 @@ export function WorkforceBar({ setError, onChanged }) {
       <div className="row">
         <label>동시 접속 목표 <input aria-label="동시 접속 목표" type="number" min={0} max={500} value={target} onChange={(e) => setTarget(e.target.value)} style={{ width: 72 }} />명</label>
         <label>교대 길이 <input aria-label="교대 길이" type="number" min={1} max={24} value={shift} onChange={(e) => setShift(e.target.value)} style={{ width: 64 }} />시간마다 다시 뽑기</label>
-        <label>에이전트 수 <input aria-label="에이전트 수 목표" type="number" min={0} max={200} value={population} onChange={(e) => setPopulation(e.target.value)} style={{ width: 64 }} />명</label>
+        <label>에이전트 수 <input aria-label="에이전트 수 목표" type="number" min={0} max={w?.populationMax ?? 150} value={population} onChange={(e) => setPopulation(e.target.value)} style={{ width: 64 }} />명</label>
         <button type="button" className="ghost" onClick={() => save({ targetOnline: Number(target), shiftHours: Number(shift), populationTarget: Number(population) }, '출퇴근 인원 · 교대 길이 · 에이전트 수 변경')}>저장</button>
         <button type="button" className="ghost" onClick={async () => {
           const reason = await askText(`에이전트를 ${w.populationTarget}명까지 지금 채우는 이유`);
