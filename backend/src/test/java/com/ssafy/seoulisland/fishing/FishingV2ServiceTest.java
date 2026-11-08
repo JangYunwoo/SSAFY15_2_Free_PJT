@@ -32,6 +32,7 @@ class FishingV2ServiceTest {
     @Autowired FishingFlags flags;
     @Autowired FishingRuleStore store;
     @Autowired JdbcTemplate db;
+    @Autowired com.ssafy.seoulisland.mvp.CustomizationCatalog items;
     @MockitoBean Island island;
 
     @AfterEach
@@ -220,15 +221,10 @@ class FishingV2ServiceTest {
     }
 
     @Test
-    void mackerel_bag_is_reward_only_and_not_sold_in_the_shop() throws Exception {
-        try (var in = getClass().getResourceAsStream("/customization.json")) {
-            tools.jackson.databind.JsonNode item = null;
-            for (var it : tools.jackson.databind.json.JsonMapper.builder().build().readTree(in).path("items"))
-                if ("bag_mackerel".equals(it.path("id").asString())) item = it;
-            assertThat(item).isNotNull();
-            assertThat(item.path("reward").asBoolean()).isTrue();
-            assertThat(item.path("price").asInt()).isZero();
-        }
+    void mackerel_bag_is_reward_only_and_not_sold_in_the_shop() {
+        var item = items.item(FishingMarketService.MACKEREL_BAG);
+        assertThat(item.path("reward").asBoolean()).isTrue();
+        assertThat(item.path("price").asInt()).isZero();
     }
 
     /** 사람이 낼 수 있는 연타 시간 — 1초, S · S+ 처럼 횟수가 많으면 가장 빠른 연타 시간 (어떤 등급이 나와도 같은 테스트) */

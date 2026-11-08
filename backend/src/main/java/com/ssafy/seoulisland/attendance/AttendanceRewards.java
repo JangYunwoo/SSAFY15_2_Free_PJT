@@ -7,7 +7,7 @@ import java.util.List;
  * 📅 7일 출석 보상표 · 몇 일째인지 계산 (DB 없이 · {@link AttendanceService} 가 씀).
  *
  * <p>하루 = 한국 시간 날짜. 받은 다음 날부터 다음 칸 (며칠 쉬어도 끊기지 않고 이어서), 7일째를 받은 다음엔 다시 1일째.
- * items: 기존 상점 옷 · 성형외과 얼굴 id (shared/customization.json).
+ * items: 기존 상점 옷 · 성형외과 얼굴 id ({@link com.ssafy.seoulisland.mvp.CustomizationCatalog} 에 있는 것).
  * hairMale · hairFemale: 미용실 머리 — 캐릭터 성별(base_look.gender)에 맞춰 하나 (동물 주민은 머리를 못 써서 냥).
  * 이미 가진 아이템 · 칭호는 {@link #FALLBACK_COINS} 냥으로 바꿔 준다.
  */
