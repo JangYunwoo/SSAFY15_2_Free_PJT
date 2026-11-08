@@ -83,6 +83,22 @@ export function saveListPrefs(storage, { size, sort }) {
   }
 }
 
+/**
+ * 이동 칸 (작업지시 1번 · 이동 관측): "차 → coex" · "막힘 15초 · 길이 막힘" · 서 있으면 "-".
+ * 서버 row.travel(수단 이름) · destination(목적지 코드) · stuck({reason, seconds}) 을 그대로 쓴다.
+ */
+export function movementText(row = {}) {
+  if (row.stuck) return `막힘 ${Number(row.stuck.seconds) || 0}초 · ${row.stuck.reason || '막힘'}`;
+  if (!row.travel) return '-';
+  return row.destination ? `${row.travel} → ${row.destination}` : row.travel;
+}
+
+/** 전체 현황 숫자 칸: "이동 12 · 막힘 2" (요약이 아직 없으면 …) */
+export function movementSummaryText(m) {
+  if (!m) return '…';
+  return `이동 ${m.moving ?? 0} · 막힘 ${m.stuckCount ?? 0}`;
+}
+
 /** 칸 2: 접속 · 출근 한 줄 */
 export function presenceText(row = {}) {
   const status = row.status || '접속 안 함';

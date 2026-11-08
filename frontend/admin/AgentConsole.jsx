@@ -6,7 +6,7 @@ import { ECONOMY_TYPES, GOAL_TYPES, PERSONALITY_TYPES, SPEECH_TYPES, applyEconom
 import { pickCandidate, toggleGoalKeepingOne } from './agentGeneratorUx.js';
 import {
   CREATE_ACTIONS, LIST_DEFAULTS, LIST_PROBLEMS, LIST_SORTS, LIST_STATUS, PAGE_SIZES, TALK_LEVELS, boardQuery, goalText, levelWord, listState,
-  pageButtons, presenceText, problemText, profileChangeLines, progressText, readListPrefs, saveListPrefs, talkLevel, validationLine,
+  movementText, pageButtons, presenceText, problemText, profileChangeLines, progressText, readListPrefs, saveListPrefs, talkLevel, validationLine,
 } from './agentAdminUx.js';
 import { PHASE_LABEL, actionsByPhase, loadObservation } from './agentObservation.js';
 
@@ -140,7 +140,7 @@ export function AgentConsole({ setError, onCreate, fixed = null, title = null })
             <thead><tr>
               <th><input type="checkbox" aria-label="이 쪽 전체 선택" checked={rows.length > 0 && rows.every((a) => selected.has(a.playerId))}
                 onChange={(e) => setSelected(e.target.checked ? new Set(rows.map((a) => a.playerId)) : new Set())} /></th>
-              <th>이름</th><th>접속 · 출근</th><th>현재 행동</th><th>현재 목표</th><th>진행률</th><th>문제</th>
+              <th>이름</th><th>접속 · 출근</th><th>현재 행동</th><th>이동 · 목적지</th><th>현재 목표</th><th>진행률</th><th>문제</th>
             </tr></thead>
             <tbody>{rows.map((a) => {
               const p = problemText(a);
@@ -151,6 +151,7 @@ export function AgentConsole({ setError, onCreate, fixed = null, title = null })
                   <td><b>{a.nickname}</b>{a.forced ? <small className="muted"> · 지시 중</small> : null}</td>
                   <td>{presenceText(a)}</td>
                   <td>{a.doing}{a.waiting ? <small className="muted"> · {a.waiting}</small> : null}</td>
+                  <td className={a.stuck ? 'error' : undefined}>{movementText(a)}</td>
                   <td>{goalText(a)}</td>
                   <td>{progressText(a)}</td>
                   <td>{p.severity === 'none' ? '-' : <span className={`warn-chip ${p.severity}`} title={(a.problemLabels || []).join(' · ')}>{p.text}</span>}</td>

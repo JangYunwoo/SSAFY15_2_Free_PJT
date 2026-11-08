@@ -219,6 +219,28 @@ export class LoopDetector {
   }
 }
 
+const TRAVEL_MODES = new Set(['walk', 'run', 'car', 'subway']);
+const TRAVEL_ID = /^[a-z][a-z0-9_]{0,19}$/;
+
+/**
+ * 이동 관측 칸 (서버 agent_heartbeats.travel_* · dest_* · stuck_*). 형식에 안 맞는 값은 빼고 보낸다.
+ * wander.travelState() 가 없으면(옛 걷기 · 시험용 가짜) 빈 객체
+ */
+export function travelOf(wander) {
+  const t = typeof wander?.travelState === 'function' ? wander.travelState() : null;
+  if (!t) return {};
+  const out = {};
+  if (TRAVEL_MODES.has(t.mode)) out.travelMode = t.mode;
+  if (t.phase && TRAVEL_ID.test(t.phase)) out.travelPhase = t.phase;
+  if (t.dest) out.destPlace = String(t.dest).slice(0, 80);
+  if (Number.isFinite(t.destX) && Number.isFinite(t.destZ)) { out.destX = t.destX; out.destZ = t.destZ; }
+  if (t.stuckReason && TRAVEL_ID.test(t.stuckReason)) {
+    out.stuckReason = t.stuckReason;
+    out.stuckSeconds = Math.max(0, Math.min(86_400, Math.round(Number(t.stuckSeconds) || 0)));
+  }
+  return out;
+}
+
 /** 서버에 보내는 1분 상태. 상태 글자는 서버 형식([a-zA-Z][a-zA-Z0-9_]{0,19})에 맞춘다 */
 export function heartbeatOf({ tracker, life, wander, away = false, online = true, forced = false, waiting = null, coins = null }) {
   const state = !online ? 'offline' : away ? 'away' : String(life?.state ?? 'free').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 20) || 'free';
@@ -232,6 +254,7 @@ export function heartbeatOf({ tracker, life, wander, away = false, online = true
     forced: !!forced,
   };
   if (waiting && ID.test(waiting)) body.waiting = waiting;
+  Object.assign(body, travelOf(wander));
   if (Number.isFinite(coins)) body.beliefCoins = coins;
   if (Number.isFinite(life?.fish)) body.beliefFish = life.fish;
   return body;

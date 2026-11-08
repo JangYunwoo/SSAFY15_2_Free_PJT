@@ -47,6 +47,10 @@ public class AgentEvaluation {
     static final Duration STALL = Duration.ofMinutes(10);
     static final Duration HEARTBEAT_MIN_GAP = Duration.ofSeconds(20);
     static final Duration HEARTBEAT_KEEP = Duration.ofDays(14);
+    /** 이동 관측 (작업지시 1번): 수단 · 단계 · 막힘 이유 */
+    static final Set<String> TRAVEL_MODES = Set.of("walk", "run", "car", "subway");
+    static final Pattern TRAVEL_ID = Pattern.compile("[a-z][a-z0-9_]{0,19}");
+    static final double MAX_COORD = 100_000;
     static final Duration MAX_COUNTED_GAP = Duration.ofMinutes(3);
     static final int LOOP_REPEATS = 3;
     /** 멈춤이 아니라 정상적으로 가만히 있는 상태 */
@@ -70,7 +74,9 @@ public class AgentEvaluation {
     }
 
     public record HeartbeatReport(String activity, String state, String place, Double x, Double z, Long progress,
-            String waiting, Boolean forced, Long beliefCoins, Integer beliefFish) {
+            String waiting, Boolean forced, Long beliefCoins, Integer beliefFish,
+            String travelMode, String travelPhase, String destPlace, Double destX, Double destZ, String stuckReason, Integer stuckSeconds) {
+        // 옛 실행기는 이동 칸(travel* · dest* · stuck*)을 보내지 않는다 → 모두 null 로 받아 그대로 저장
     }
 
     public record SnapshotRequest(String label, Integer hours, String reason) {
@@ -241,6 +247,22 @@ public class AgentEvaluation {
     }
 
     /** 마지막으로 남긴 장소와 다른가 (빈 값은 바뀐 것으로 보지 않는다) */
+    /** 막힘이 생기거나 풀린 보고는 20초 안이어도 남긴다 (관리자 막힘 목록이 1분 늦지 않게) */
+    static boolean stuckChanged(String lastStuck, String stuck) {
+        return !java.util.Objects.equals(lastStuck, stuck);
+    }
+
+    static boolean validTravel(HeartbeatReport req) {
+        if (req.travelMode() != null && !TRAVEL_MODES.contains(req.travelMode())) return false;
+        if (req.travelPhase() != null && !TRAVEL_ID.matcher(req.travelPhase()).matches()) return false;
+        if (req.stuckReason() != null && !TRAVEL_ID.matcher(req.stuckReason()).matches()) return false;
+        if (req.stuckSeconds() != null && (req.stuckSeconds() < 0 || req.stuckSeconds() > 86_400)) return false;
+        if ((req.destX() == null) != (req.destZ() == null)) return false;
+        for (Double v : new Double[] { req.destX(), req.destZ() })
+            if (v != null && (!Double.isFinite(v) || Math.abs(v) > MAX_COORD)) return false;
+        return true;
+    }
+
     static boolean placeChanged(String lastPlace, String place) {
         if (place == null || place.isBlank()) return false;
         return !AgentMind.clip(place, 80).equals(lastPlace);
@@ -267,20 +289,22 @@ public class AgentEvaluation {
         requireAgent(playerId);
         if (req == null || req.activity() == null || !AgentMind.ID.matcher(req.activity()).matches()
                 || req.state() == null || !STATE.matcher(req.state()).matches()
-                || (req.waiting() != null && !AgentMind.ID.matcher(req.waiting()).matches())) {
+                || (req.waiting() != null && !AgentMind.ID.matcher(req.waiting()).matches()) || !validTravel(req)) {
             throw new ApiProblem(400, "INVALID_HEARTBEAT", "상태 보고 형식이 올바르지 않습니다.");
         }
         Instant now = clock.instant();
         // 장소가 바뀐 보고(가게 · 카지노 · 미니게임 입장/퇴장)는 20초 안이어도 남긴다: 짧은 실내 체류가 표본에서 빠지면
         // 최신 위치가 늘 world 로만 보인다 (2026-11-07 운영 결함). 같은 장소 반복은 그대로 20초 간격.
-        Map<String, Object> last = db.sql("SELECT at, place FROM agent_heartbeats WHERE player_id=? ORDER BY at DESC LIMIT 1").param(playerId)
+        Map<String, Object> last = db.sql("SELECT at, place, stuck_reason FROM agent_heartbeats WHERE player_id=? ORDER BY at DESC LIMIT 1").param(playerId)
                 .query((rs, i) -> {
                     Map<String, Object> m = new java.util.HashMap<>();
                     m.put("at", rs.getTimestamp(1));
                     m.put("place", rs.getString(2));
+                    m.put("stuck", rs.getString(3));
                     return m;
                 }).optional().orElse(null);
         if (last != null && last.get("at") instanceof Timestamp at && !placeChanged((String) last.get("place"), req.place())
+                && !stuckChanged((String) last.get("stuck"), req.stuckReason())
                 && Duration.between(at.toInstant(), now).compareTo(HEARTBEAT_MIN_GAP) < 0) {
             return Map.of("stored", false);
         }
@@ -289,12 +313,16 @@ public class AgentEvaluation {
                 .query(Integer.class).single();
         db.sql("""
                 INSERT INTO agent_heartbeats(player_id,at,activity,state,place,x,z,progress,waiting,forced,
-                                             belief_coins,actual_coins,belief_fish,actual_fish)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                                             belief_coins,actual_coins,belief_fish,actual_fish,
+                                             travel_mode,travel_phase,dest_place,dest_x,dest_z,stuck_reason,stuck_seconds)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 """).params(playerId, Timestamp.from(now), req.activity(), req.state(), AgentMind.clip(req.place(), 80),
                 req.x() == null ? null : req.x().floatValue(), req.z() == null ? null : req.z().floatValue(),
                 req.progress() == null ? 0L : req.progress(), req.waiting(), Boolean.TRUE.equals(req.forced()),
-                req.beliefCoins(), coins, req.beliefFish(), fish).update();
+                req.beliefCoins(), coins, req.beliefFish(), fish,
+                req.travelMode(), req.travelPhase(), AgentMind.clip(req.destPlace(), 80),
+                req.destX() == null ? null : req.destX().floatValue(), req.destZ() == null ? null : req.destZ().floatValue(),
+                req.stuckReason(), req.stuckReason() == null || req.stuckSeconds() == null ? 0 : req.stuckSeconds()).update();
         db.sql("DELETE FROM agent_heartbeats WHERE player_id=? AND at < ?")
                 .params(playerId, Timestamp.from(now.minus(HEARTBEAT_KEEP))).update();
         return Map.of("stored", true);

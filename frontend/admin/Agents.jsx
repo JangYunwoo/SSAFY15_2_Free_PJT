@@ -5,7 +5,7 @@ import { askText } from './adminDialog.js';
 import { AgentConsole, CreateAgent, CreateButtons, KOREAN_LEVEL_LABEL, LOCALE_LABEL } from './AgentConsole.jsx';
 import AgentUtterances from './AgentUtterances.jsx';
 import { fillResultText, populationStatusText } from './agentPopulationStatus.js';
-import { WORKFORCE_MODES, validClock, workforceStatus } from './agentAdminUx.js';
+import { WORKFORCE_MODES, movementSummaryText, validClock, workforceStatus } from './agentAdminUx.js';
 import { OUTCOME, activityName, engineLabel, excludedRows, headline, motive, scoreRows } from './agentExplanations.js';
 
 // ============================================================
@@ -28,6 +28,7 @@ export function AgentOverview({ onOpenTab, onCreate }) {
   const [social, setSocial] = useState(null);
   const [population, setPopulation] = useState(null);
   const [homeCar, setHomeCar] = useState(null);
+  const [movement, setMovement] = useState(null);
   // 요청은 따로따로: 통계(30일 패턴 · 24시간 지표)가 느려도 숫자 칸은 보이게. 기본 5초로는 운영 데이터에서 끊겨서 20초
   const load = useCallback(() => {
     setError('');
@@ -42,6 +43,7 @@ export function AgentOverview({ onOpenTab, onCreate }) {
     call('GET', '/admin/agents/social-metrics?hours=24', null, null, slow).then(setSocial).catch(() => {});
     call('GET', '/admin/agents/population', null, null, slow).then(setPopulation).catch(() => {});
     call('GET', '/admin/agents/home-car', null, null, slow).then(setHomeCar).catch(() => {});
+    call('GET', '/admin/agents/movement', null, null, slow).then(setMovement).catch(() => {});
   }, []);
   useEffect(load, [load]);
   const w = workforceStatus(workforce);
@@ -118,11 +120,13 @@ export function AgentOverview({ onOpenTab, onCreate }) {
         <button type="button" onClick={() => onOpenTab?.('agent-workforce')}><b>{workforce ? `${workforce.onDutyNow}/${workforce.agents}` : '…'}</b><span>출근 / 전체</span></button>
         <button type="button" onClick={() => onOpenTab?.('agent-alerts')}><b>{page ? page.total : '…'}</b><span>문제 있는 에이전트</span></button>
         <button type="button" onClick={() => onOpenTab?.('agent-list')}><b>{page ? page.allAgents : '…'}</b><span>에이전트 목록</span></button>
+        <div><b>{movementSummaryText(movement)}</b><span>접속 {movement?.online ?? '…'}명 중 (10초 넘게 막힘 {movement?.stuckLong ?? '…'})</span></div>
         <div><b>{data ? (data.aiOnline ? '켜짐' : '꺼짐') : '…'}</b><span>판단 AI {data && !data.aiOnline ? '· 규칙으로 동작' : ''}</span></div>
       </div>
       {w && <p>출퇴근: {w.applied} · {w.counts} · <span className={w.delivery.kind === 'error' ? 'error' : 'muted'}>{w.delivery.text}</span></p>}
       <CreateButtons onCreate={onCreate} />
       {page?.agents?.length > 0 && <p>바로 볼 문제: {page.agents.map((a) => `${a.nickname} (${(a.problemLabels || []).slice(0, 2).join(' · ')})`).join(' / ')}</p>}
+      {movement && <MovementPanel data={movement} />}
       {metrics && <p className="muted">최근 {metrics.windowHours}시간 · 일반 유저 {metrics.humanBaseline.activeUsers}명 평균 채팅 {Number(metrics.humanBaseline.avgChats).toFixed(1)}개 · 평균 길이 {Number(metrics.humanBaseline.avgLength).toFixed(1)}자</p>}
       <details><summary>평가 · AI 사용량 · 사회 행동</summary>
         {evaluation && <Evaluation data={evaluation} onSnapshot={async () => {
@@ -548,4 +552,24 @@ function PopulationStatus({ status }) {
 
 export default function Agents({ onOpenTab, onCreate }) {
   return <AgentOverview onOpenTab={onOpenTab} onCreate={onCreate} />;
+}
+
+/** 이동 관측 (작업지시 1번): 수단별 수 · 막힌 에이전트(오래된 순) · 붐비는 10m 칸. 막힘이 없으면 한 줄만 */
+export function MovementPanel({ data }) {
+  const modes = Object.entries(data.byMode || {}).map(([k, v]) => `${k} ${v}`).join(' · ') || '없음';
+  const stuck = data.stuck || [];
+  const crowded = data.crowded || [];
+  return (
+    <div className="card">
+      <p><b>이동:</b> {modes} · 서 있음 {data.resting ?? 0}명 {stuck.length === 0 ? <span className="muted">· 막힌 에이전트 없음</span> : null}</p>
+      {stuck.length > 0 && <table>
+        <thead><tr><th>막힌 에이전트</th><th>이유</th><th>시간</th><th>목적지</th><th>자리</th></tr></thead>
+        <tbody>{stuck.slice(0, 10).map((s) => (
+          <tr key={s.playerId}><td>{s.nickname}</td><td>{s.reason}</td><td>{s.seconds}초</td><td>{s.destination || '-'}</td>
+            <td>{s.x != null ? `${Math.round(s.x)}, ${Math.round(s.z)}` : '-'}</td></tr>
+        ))}</tbody>
+      </table>}
+      {crowded.length > 0 && <p className="muted">붐비는 곳 ({data.cellMeters}m 칸): {crowded.slice(0, 5).map((c) => `(${Math.round(c.x)}, ${Math.round(c.z)}) ${c.agents}명${c.stuck ? ` · 막힘 ${c.stuck}` : ''}`).join(' / ')}</p>}
+    </div>
+  );
 }
