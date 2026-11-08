@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { call } from '../src/api/v1.js';
-import { askText } from './adminDialog.js';
+import { askText, askConfirm } from './adminDialog.js';
+import { autoReason } from './adminActions.js';
 
 // ============================================================
 //  디자인 심사 · 콘텐츠 신고 (F-7)
@@ -27,11 +28,9 @@ function Preview({ id, className, alt }) {
 function useReasonAction(onDone) {
   const [msg, setMsg] = useState('');
   const act = async (label, fn) => {
-    const reason = await askText(`${label} — 사유 (기록용, 꼭 써 주세요)`, '');
-    if (reason === null) return;
-    if (!reason.trim()) { setMsg('사유를 써야 해요.'); return; }
+    const reason = autoReason(label); // 이유 입력 없음 (작업지시 6번)
     setMsg('');
-    fn(reason.trim()).then(() => { setMsg(`${label} 했어요.`); onDone?.(); }).catch((e) => setMsg(why(e)));
+    fn(reason).then(() => { setMsg(`${label} 했어요.`); onDone?.(); }).catch((e) => setMsg(why(e)));
   };
   return [msg, act];
 }
@@ -162,24 +161,21 @@ export function PlacedHomes({ api, playerId, compact = false }) {
   }, [api, playerId, q]);
   useEffect(() => { load(); }, [playerId]); // eslint-disable-line react-hooks/exhaustive-deps
   const remove = async (h) => {
-    const reason = await askText(`'${h.name}' (${h.owner}) 철거 — 사유 (기록용, 꼭 써 주세요)`, '', { danger: true, minLength: 2 });
-    if (reason === null) return;
-    if (!reason.trim()) { setMsg('사유를 써야 해요.'); return; }
+    if (!(await askConfirm(`'${h.name}' (${h.owner}) 을(를) 섬에서 철거할까요?`, { title: '집 철거', danger: true, twice: true }))) return;
+    const reason = autoReason(`'${h.name}' (${h.owner}) 철거`);
     const message = await askText('주인에게 보일 말 (100자, 비워도 돼요)', '') ?? '';
     const hours = await askText('집 새로 놓기 금지 시간 (0 = 막지 않음, 최대 720)', '0');
     if (hours === null) return;
     const banHours = Number(hours);
     if (!Number.isInteger(banHours) || banHours < 0 || banHours > 720) { setMsg('금지 시간은 0~720 사이 정수예요.'); return; }
     setMsg('');
-    api.removeHomeSite(h.propertyId, reason.trim(), message.trim(), banHours)
+    api.removeHomeSite(h.propertyId, reason, message.trim(), banHours)
       .then(() => { setMsg(`'${h.name}'을(를) 섬에서 내렸어요${banHours ? ` · ${banHours}시간 놓기 금지` : ''}.`); load(); })
       .catch((e) => setMsg(why(e)));
   };
   const lift = async (h) => {
-    const reason = await askText(`${h.owner} 놓기 금지 풀기 — 사유`, '');
-    if (reason === null) return;
-    if (!reason.trim()) { setMsg('사유를 써야 해요.'); return; }
-    api.liftHomeBan(h.ownerId, reason.trim()).then(() => { setMsg('놓기 금지를 풀었어요.'); load(); }).catch((e) => setMsg(why(e)));
+    const reason = autoReason(`${h.owner} 놓기 금지 풀기`);
+    api.liftHomeBan(h.ownerId, reason).then(() => { setMsg('놓기 금지를 풀었어요.'); load(); }).catch((e) => setMsg(why(e)));
   };
   return (
     <div className={compact ? '' : 'card inner'}>

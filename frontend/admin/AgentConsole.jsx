@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { call } from '../src/api/v1.js';
 import { when, why } from './adminFormat.js';
-import { askText } from './adminDialog.js';
+import { askText, askConfirm } from './adminDialog.js';
+import { autoReason } from './adminActions.js';
 import { ECONOMY_TYPES, GOAL_TYPES, PERSONALITY_TYPES, SPEECH_TYPES, applyEconomy, applyGoals, applyPersonality, applySpeech, randomize, resolveGoals } from './agentCardOptions.js';
 import { pickCandidate, toggleGoalKeepingOne } from './agentGeneratorUx.js';
 import {
@@ -184,8 +185,11 @@ function CommandBar({ ids, names, onDone, onClear, setError }) {
     let place = null;
     if (activity === 'place') { place = await askText('이동할 장소 ID (예: coex, noryangjin, gyeongbok)'); if (!place) return; }
     const label = MODES.find(([m]) => m === mode)[1];
-    const reason = await askText(`${names.join(', ')}에게 "${label}${activity ? ` · ${ACT_LABEL[activity] || '장소 이동'}` : ''}" 지시하는 이유`);
-    if (!reason || reason.trim().length < 2) return;
+    const what = `${names.length}명에게 "${label}${activity ? ` · ${ACT_LABEL[activity] || '장소 이동'}` : ''}" 지시`;
+    // 여러 명 한꺼번에 = 대량 변경: 이유는 묻지 않고 최종 확인만 (작업지시 6번)
+    if (ids.length > 1 && !(await askConfirm(`${what} — 진행할까요?
+${names.join(', ')}`, { title: '일괄 지시', danger: true }))) return;
+    const reason = autoReason(what);
     const body = { playerIds: ids, mode, reason: reason.trim() };
     if (activity === 'place') body.place = place.trim(); else if (activity) body.activity = activity;
     if (mode === 'prefer') body.hours = Number(hours) || 2;
@@ -194,8 +198,7 @@ function CommandBar({ ids, names, onDone, onClear, setError }) {
   const natural = async () => {
     const text = await askText('자연어로 지시하세요. 예: 모두 코엑스로 가서 구경해');
     if (!text) return;
-    const reason = await askText('이 명령을 내리는 이유');
-    if (!reason || reason.trim().length < 2) return;
+    const reason = autoReason('이 명령을 내리는 이유'); // 이유 입력 없음 (작업지시 6번): 작업 이름이 감사 기록에 남는다
     call('POST', '/admin/agents/command', { playerIds: ids, text: text.trim(), reason: reason.trim() }).then(onDone).catch((e) => setError(why(e)));
   };
   return (
@@ -251,8 +254,7 @@ function DetailPanel({ row, onClose, onChanged, setError }) {
 
 function SummaryTab({ row, obs, onChanged, setError }) {
   const runOnce = async (w) => {
-    const reason = await askText(`${row.nickname}: "${w.label}" 추천 조치로 ${ACT_LABEL[w.run] || w.run} 한 번 실행하는 이유`);
-    if (!reason || reason.trim().length < 2) return;
+    const reason = autoReason(`${row.nickname}: "${w.label}" 추천 조치로 ${ACT_LABEL[w.run] || w.run} 한 번 실행하는 이유`); // 이유 입력 없음 (작업지시 6번): 작업 이름이 감사 기록에 남는다
     call('POST', '/admin/agents/command-mode', { playerIds: [row.playerId], mode: 'once', activity: w.run, reason: reason.trim() })
       .then(onChanged).catch((e) => setError(why(e)));
   };
@@ -345,8 +347,7 @@ function StoryPanel({ agent, onError }) {
   const [story, setStory] = useState(null);
   const load = () => call('GET', `/admin/agents/${agent.playerId}/story`).then(setStory).catch((e) => onError(why(e)));
   const command = async (cmd, label) => {
-    const reason = await askText(`${agent.nickname} 스토리: ${label} 하는 이유`);
-    if (!reason || reason.trim().length < 2) return;
+    const reason = autoReason(`${agent.nickname} 스토리: ${label} 하는 이유`); // 이유 입력 없음 (작업지시 6번): 작업 이름이 감사 기록에 남는다
     call('POST', `/admin/agents/${agent.playerId}/story/control`, { command: cmd, reason: reason.trim() }).then(setStory).catch((e) => onError(why(e)));
   };
   if (!story) return <div className="row"><button type="button" className="ghost" onClick={load}>메인스토리 보기</button></div>;
@@ -370,21 +371,18 @@ function StoryPanel({ agent, onError }) {
 /** 상세 맨 위 운영 명령 메뉴 하나: 한 번 실행 · 강제 지시 해제 · 켜기/끄기 · 성향 조정 · 개인 출퇴근 */
 function OpsMenu({ row, raw, onChanged, setError }) {
   const control = async (body, label) => {
-    const reason = await askText(`${row.nickname}: ${label} 이유`);
-    if (!reason || reason.trim().length < 2) return;
+    const reason = autoReason(`${row.nickname}: ${label} 이유`); // 이유 입력 없음 (작업지시 6번): 작업 이름이 감사 기록에 남는다
     call('POST', `/admin/agents/${row.playerId}/control`, { ...body, reason: reason.trim() }).then(onChanged).catch((e) => setError(why(e)));
   };
   const once = async () => {
     const pick = await askText(`한 번 실행할 행동: ${[...ONCE_OK].map((k) => ACT_LABEL[k] || '장소 이동').join(' · ')}`);
     const code = Object.entries(ACT_LABEL).find(([, l]) => l === pick?.trim())?.[0];
     if (!code || !ONCE_OK.has(code)) { if (pick) setError('목록에 있는 행동 이름으로 적어 주세요.'); return; }
-    const reason = await askText(`${row.nickname}: ${pick} 한 번 실행하는 이유`);
-    if (!reason || reason.trim().length < 2) return;
+    const reason = autoReason(`${row.nickname}: ${pick} 한 번 실행하는 이유`); // 이유 입력 없음 (작업지시 6번): 작업 이름이 감사 기록에 남는다
     call('POST', '/admin/agents/command-mode', { playerIds: [row.playerId], mode: 'once', activity: code, reason: reason.trim() }).then(onChanged).catch((e) => setError(why(e)));
   };
   const clear = async () => {
-    const reason = await askText(`${row.nickname}: 강제 지시 해제 이유`);
-    if (!reason || reason.trim().length < 2) return;
+    const reason = autoReason(`${row.nickname}: 강제 지시 해제 이유`); // 이유 입력 없음 (작업지시 6번): 작업 이름이 감사 기록에 남는다
     call('POST', '/admin/agents/command-mode', { playerIds: [row.playerId], mode: 'clear', reason: reason.trim() }).then(onChanged).catch((e) => setError(why(e)));
   };
   const tune = async () => {
@@ -479,8 +477,7 @@ export function CreateAgent({ onCreated, setError, intent = null, onIntentUsed }
   const save = async () => {
     if (!card.nickname.trim() || [...card.nickname.trim()].length > 8) { setError('닉네임은 1~8글자입니다.'); return; }
     if (!card.personalityType || !card.speechType) { setError('성격과 말투를 골라 주세요.'); return; }
-    const reason = await askText(`${card.nickname.trim()} 에이전트를 저장하는 이유`);
-    if (!reason || reason.trim().length < 2) return;
+    const reason = autoReason(`${card.nickname.trim()} 에이전트를 저장하는 이유`); // 이유 입력 없음 (작업지시 6번): 작업 이름이 감사 기록에 남는다
     call('POST', '/admin/agents/full', { card: { ...card, nickname: card.nickname.trim() }, reason: reason.trim() })
       .then(() => { setCard(BLANK); setDraft(null); setCandidates([]); setNotice('저장했어요. 실행기가 15초 안에 카드를 읽고 입장합니다.'); onCreated?.(); })
       .catch((e) => setError(why(e)));

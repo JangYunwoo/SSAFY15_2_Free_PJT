@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { call, newKey } from '../src/api/v1.js';
+import { memoReason } from './adminActions.js';
 import { FishPicture, Fish3D } from '../src/components/PhoneFishDex.jsx';
 import FishModelReview from './FishModelReview.jsx';
 import { ACCESSES, GRADES, dexRows, fishingAdminApi, mixSum, mixValid } from './fishingAdmin.js';
@@ -41,7 +42,6 @@ export default function FishingAdmin() {
   useEffect(load, [load]);
 
   const run = async (fn, done) => {
-    if (reason.trim().length < 2) { setNotice('사유를 2자 이상 적어 주세요'); return; }
     try { const r = await fn(); setNotice(done(r)); load(); } catch (e) { setNotice(why(e)); }
   };
   const edit = (code, k, v) => setEdits((all) => ({ ...all, [code]: { ...all[code], [k]: v } }));
@@ -52,7 +52,7 @@ export default function FishingAdmin() {
     <section>
       <div className="player-heading">
         <div><h2>낚시 · 도감</h2><small>{data.ruleVersion} · 표 {data.tableVersion}</small></div>
-        <label>사유 <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="바꾸는 이유 (감사 로그)" /></label>
+        <label>사유 <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="메모 (선택)" /></label>
         <button type="button" className="ghost refresh" onClick={load}>새로고침</button>
       </div>
       {notice && <p className="muted" role="status">{notice}</p>}
@@ -71,7 +71,7 @@ export default function FishingAdmin() {
               onChange={(e) => setMix((m) => ({ ...m, [a]: { ...m[a], [g]: e.target.value } }))} /></td>)}
             <td className={mixValid(mix[a]) ? '' : 'error'}>{mixSum(mix[a])}</td>
             <td><button type="button" disabled={!mixValid(mix[a])}
-              onClick={() => run(() => api.updateMix(a, mix[a], reason), () => `${label} 확률 저장`)}>저장</button></td>
+              onClick={() => run(() => api.updateMix(a, mix[a], memoReason(reason, `${label} 확률 저장`)), () => `${label} 확률 저장`)}>저장</button></td>
           </tr>
         ))}</tbody>
       </table></div>
@@ -95,7 +95,7 @@ export default function FishingAdmin() {
               <td><input type="checkbox" checked={e.visible ?? s.visible} onChange={(ev) => edit(s.code, 'visible', ev.target.checked)} /></td>
               <td>{s.collectors} · {s.caught}</td>
               <td><button type="button" disabled={!changed}
-                onClick={() => run(() => api.updateSpecies(s.code, { ...e, reason }), (r) => `${s.code} 저장${r.warnings?.length ? ` · ⚠️ ${r.warnings.length}건` : ''}`)}>저장</button></td>
+                onClick={() => run(() => api.updateSpecies(s.code, { ...e, reason: memoReason(reason, `${s.code} 어종 저장`) }), (r) => `${s.code} 저장${r.warnings?.length ? ` · ⚠️ ${r.warnings.length}건` : ''}`)}>저장</button></td>
             </tr>
           );
         })}</tbody>
@@ -128,16 +128,16 @@ export default function FishingAdmin() {
         <input placeholder="플레이어 id (UUID)" value={tester.playerId} onChange={(e) => setTester((t) => ({ ...t, playerId: e.target.value.trim() }))} />
         <button type="button" className="ghost" disabled={!tester.playerId} onClick={() => viewDex(tester.playerId)}>도감 보기</button>
         <button type="button" disabled={!tester.playerId}
-          onClick={() => run(() => api.unlockAll(tester.playerId, reason), (r) => (r.added ? `도감 모두 켜기 · ${r.added}종 추가 (보상 없음)` : '이미 모든 공개 어종이 켜져 있어요'))}>도감 모두 켜기</button>
+          onClick={() => run(() => api.unlockAll(tester.playerId, memoReason(reason, '도감 모두 켜기')), (r) => (r.added ? `도감 모두 켜기 · ${r.added}종 추가 (보상 없음)` : '이미 모든 공개 어종이 켜져 있어요'))}>도감 모두 켜기</button>
         <button type="button" className="danger" disabled={!tester.playerId}
-          onClick={() => run(() => api.resetCollection(tester.playerId, reason), (r) => `초기화 · 기록 ${r.entries} · 보상 ${r.rewards} · 칭호 ${r.titles}`)}>도감 초기화</button>
+          onClick={() => run(() => api.resetCollection(tester.playerId, memoReason(reason, '도감 초기화')), (r) => `초기화 · 기록 ${r.entries} · 보상 ${r.rewards} · 칭호 ${r.titles}`)}>도감 초기화</button>
       </div>
       <div className="row">
         <select value={tester.code} onChange={(e) => setTester((t) => ({ ...t, code: e.target.value }))}>
           {data.species.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
         </select>
         <button type="button" disabled={!tester.playerId}
-          onClick={() => run(() => api.forceRegister(tester.playerId, tester.code, reason), (r) => (r.newSpecies ? '강제 등록 · 보상 지급' : '이미 등록된 어종'))}>강제 등록 (관리자 역할 계정만 · 보상 지급)</button>
+          onClick={() => run(() => api.forceRegister(tester.playerId, tester.code, memoReason(reason, '도감 강제 등록')), (r) => (r.newSpecies ? '강제 등록 · 보상 지급' : '이미 등록된 어종'))}>강제 등록 (관리자 역할 계정만 · 보상 지급)</button>
       </div>
       {dex && <AccountDex dex={dex} onRefresh={() => viewDex(dex.playerId)} onClose={() => setDex(null)} />}
       <FishModelReview />
