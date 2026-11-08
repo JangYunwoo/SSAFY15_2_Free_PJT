@@ -114,7 +114,7 @@ test('양보 중에는 걷는 동작이 아니라 서 있는 동작', () => {
 
 test('길이 없으면 최근 실패에 no_path 로 남는다', () => {
   const p = walker(grid.spots[0], 6);
-  assert.equal(p.walkTo({ x: 0.5, z: 0.5 }, { why: 'river' }), false); // 한강 한가운데
+  assert.equal(p.walkTo({ x: 98, z: -113 }, { why: 'river' }), false); // 걷기 칸에서 30m 떨어진 곳 (24m 안이면 가까운 칸까지 감)
   assert.equal(p.lastStuck.reason, 'no_path');
   assert.equal(p.lastStuck.dest, 'river');
 });
@@ -237,18 +237,18 @@ test('1108: 걷고 있는 에이전트 뒤를 따라갈 때는 앞질러 뚫지 
   assert.equal(p.lastStuck, null);
 });
 
-test('1108 회귀: 목적지가 걷기 칸 밖(건물 안 NPC · 면허시험장 마당 가운데)이면 16m 안의 가장 가까운 걷기 칸까지 간다 — 예전엔 길 없음으로 바로 실패', () => {
+test('1108 회귀: 목적지가 걷기 칸 밖(건물 안 NPC · 면허시험장 마당 가운데)이면 24m 안의 가장 가까운 걷기 칸까지 간다 — 예전엔 길 없음으로 바로 실패', () => {
   const p = walker(grid.nearest(-1.3, -19), 21);
   const yard = { x: 41.25, z: -109.25 }; // 면허시험장 마당 가운데 (story-orchestrator LICENSE_YARD)
   assert.equal(grid.canWalk(yard.x, yard.z), false, '전제: 마당 가운데는 걷기 칸이 아님');
   assert.ok(p.walkTo(yard, { why: 'story:license', run: false }), '길을 찾음');
   for (let t = 0; t < 400 && p.arrived !== 'story:license'; t += 0.1) p.step(0.1);
   assert.equal(p.arrived, 'story:license');
-  assert.ok(Math.hypot(p.x - yard.x, p.z - yard.z) <= 16, `가까이 도착 (${Math.hypot(p.x - yard.x, p.z - yard.z).toFixed(1)}m)`);
+  assert.ok(Math.hypot(p.x - yard.x, p.z - yard.z) <= 24, `가까이 도착 (${Math.hypot(p.x - yard.x, p.z - yard.z).toFixed(1)}m)`);
   assert.ok(p.x >= 27 && p.x <= 55.5 && p.z >= -129.5 && p.z <= -89, '서버 면허 마당 안');
 });
 
-test('1108: 걷기 칸에서 16m 넘게 떨어진 목적지는 그대로 길 없음 (엉뚱한 곳으로 가지 않음)', () => {
+test('1108: 걷기 칸에서 24m 넘게 떨어진 목적지는 그대로 길 없음 (엉뚱한 곳으로 가지 않음)', () => {
   const p = walker(grid.nearest(-1.3, -19), 22);
   assert.equal(p.walkTo({ x: 5000, z: 5000 }, { why: 'nowhere' }), false);
   assert.equal(p.lastStuck.reason, 'no_path');
