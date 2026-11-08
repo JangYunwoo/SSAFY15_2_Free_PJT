@@ -25,12 +25,14 @@ import numpy as np
 from .providers import ContentError
 
 #: Bump when the checks below change (part of the build id).
-VIEW_CHECK_VERSION = "views-1"
+VIEW_CHECK_VERSION = "views-2"  # views-2: 길이/폭 하한 1.0 -> 1.3, 배경 못 거른 사진은 판단 보류 (1108 #3)
 
 # Plausible car silhouettes (bounding box of the cut-out, width or length / height).
 FRONT_ASPECT = (0.9, 3.2)    # front: width / height
 SIDE_ASPECT = (1.3, 5.5)     # side: length / height
-LENGTH_TO_WIDTH = (1.0, 4.2)  # side aspect / front aspect
+# side aspect / front aspect = length / width. 실제 차는 초소형차도 1.4 안팎 (정면 사진은 거울까지 넓게 잡힘).
+# 1.0 이면 같은 정면 사진 두 장(1.0) · 넓은 차 정면 + 짧은 차 옆면(1.19)이 통과했다 (docs/evidence/vehicle-ai-2026-11-08)
+LENGTH_TO_WIDTH = (1.3, 4.2)
 MIN_FILL = 0.30              # silhouette pixels / bounding box (lower = mostly hidden or broken)
 MAX_EDGE_TOUCH = 1           # a car touching 2+ image edges is cropped
 COLOR_DISTANCE = 0.30        # mean body colour distance (0..sqrt(3)) between views
@@ -115,6 +117,11 @@ def check_views(views: dict[str, Any]) -> ViewReport:
     if f.get("empty") or s.get("empty"):
         # 배경과 구분되는 윤곽을 못 찾음 (단색 · 이미 잘린 그림 등): 판단할 수 없으니 막지 않는다 — 모양 검사는 생성 뒤 품질 검사가 한다
         return ViewReport(True, metrics={"skipped": "no-silhouette"})
+    if f["edgeTouch"] >= 4 or s["edgeTouch"] >= 4:
+        # 윤곽이 네 가장자리에 모두 닿음 = 배경을 못 걸러냄 (잔디 · 하늘 · 나무가 섞인 실사진). 판단할 수 없으니 막지 않는다.
+        # 잘린 사진은 2~3 가장자리에서 잡는다. 실사진 쌍 판정은 배경 분리(cut-out) 뒤 검사로 보완해야 한다
+        return ViewReport(True, metrics={"skipped": "background-not-separated",
+                                         "front": {"edgeTouch": f["edgeTouch"]}, "side": {"edgeTouch": s["edgeTouch"]}})
     for name, m in (("FRONT", f), ("SIDE", s)):
         if m["edgeTouch"] > MAX_EDGE_TOUCH:
             failures.append(f"{name}_CROPPED")

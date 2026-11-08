@@ -63,6 +63,49 @@ class ViewConsistencyTests(unittest.TestCase):
         self.assertIn("다시 올려", str(caught.exception))
 
 
+    def test_front_photo_in_both_slots_is_rejected(self):
+        # 1108 #3 세트 C: 같은 정면 사진을 옆면 칸에도 넣으면 길이/폭 = 1.0 이라 통과했다
+        front = car(800, 600, (200, 200, 600, 440))
+        report = check_views({"FRONT": front, "RIGHT": front})
+        self.assertFalse(report.passed)
+        self.assertIn("PROPORTION_MISMATCH", report.failures)
+
+    def test_side_too_short_for_the_front_is_a_different_car(self):
+        # 넓은 차 정면(2.0) + 짧은 차 옆면(2.36) = 길이/폭 1.18: 그런 차는 없다 (초소형차도 1.4 안팎)
+        wide_front = car(800, 600, (150, 220, 650, 470))   # 500 x 250 -> 2.0
+        short_side = car(1000, 600, (200, 200, 790, 450))  # 590 x 250 -> 2.36
+        self.assertIn("PROPORTION_MISMATCH", check_views({"FRONT": wide_front, "RIGHT": short_side}).failures)
+
+    def test_a_tiny_city_car_still_passes(self):
+        # 2인승 초소형차 사진: 정면(거울 포함) 1.2 · 옆면 1.75 -> 길이/폭 1.46
+        front = car(800, 600, (220, 150, 580, 450))        # 360 x 300 -> 1.2
+        side = car(1000, 600, (240, 150, 765, 450))  # 525 x 300 -> 1.75
+        report = check_views({"FRONT": front, "RIGHT": side})
+        self.assertTrue(report.passed, report.failures)
+
+
+    def test_photo_whose_background_is_not_separated_is_not_judged(self):
+        # 1108 #3 실사진 쌍: 잔디 · 하늘 배경이면 테두리 색 모델이 화면 전체를 차로 본다 (네 가장자리 모두 닿음)
+        # -> 실제 같은 차 사진 4쌍이 전부 FRONT_CROPPED · SIDE_CROPPED 로 거절됐다. 판단할 수 없으면 막지 않는다
+        def outdoor(box, colour):
+            img = Image.new("RGB", (800, 600), (90, 160, 60))           # grass
+            d = ImageDraw.Draw(img)
+            d.rectangle((0, 0, 800, 220), fill=(140, 190, 240))         # sky
+            d.rectangle((0, 0, 260, 600), fill=(40, 90, 40))            # trees on the left edge
+            d.rectangle(box, fill=colour)
+            return img
+        front = outdoor((300, 250, 560, 420), (200, 40, 40))
+        side = outdoor((150, 280, 700, 420), (200, 40, 40))
+        report = check_views({"FRONT": front, "RIGHT": side})
+        self.assertTrue(report.passed, report.failures)
+        self.assertEqual(report.metrics["skipped"], "background-not-separated")
+
+    def test_a_car_cut_on_three_edges_is_still_cropped(self):
+        front = car(800, 600, (200, 200, 600, 440))
+        cut_side = car(1000, 600, (0, 0, 800, 600))  # left, top, bottom
+        self.assertIn("SIDE_CROPPED", check_views({"FRONT": front, "RIGHT": cut_side}).failures)
+
+
 class BuildIdTests(unittest.TestCase):
     def test_same_inputs_and_settings_give_the_same_id_and_seed(self):
         settings = {"steps": 5, "octreeResolution": 256}
