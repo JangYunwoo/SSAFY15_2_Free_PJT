@@ -17,7 +17,7 @@ import org.springframework.test.context.ContextConfiguration;
 
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
-/** 📅 7일 연속 출석: 하루 한 번 · 연속 +1 · 건너뛰면 1일째 · 7일 뒤 처음부터 · 성별 머리 · 눈 · 집업 · 칭호 · 이미 가졌으면 냥 */
+/** 📅 7일 출석: 하루 한 번 · 다음 날 다음 칸 · 쉬어도 이어서 · 7일 뒤 처음부터 · 성별 머리 · 눈 · 집업 · 칭호 · 이미 가졌으면 냥 */
 @SpringBootTest
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = PostgresInitializer.class)
@@ -82,23 +82,23 @@ class AttendanceServicePostgresTest {
     }
 
     @Test
-    void consecutiveDaysCountUpAndAGapStartsOver() {
+    void missedDaysDoNotResetTheNextBoxContinues() {
         claimDays(DAY1, 2);
         assertThat(attendance.view(playerId, DAY1.plusDays(2))).as("3일째 차례").containsEntry("day", 3).containsEntry("stamped", 2);
-        assertThat(attendance.view(playerId, DAY1.plusDays(3))).as("하루 건너뜀 → 1일째").containsEntry("day", 1).containsEntry("stamped", 0);
-        assertThat(claimed(attendance.claim(playerId, DAY1.plusDays(3)))).containsEntry("day", 1);
+        assertThat(attendance.view(playerId, DAY1.plusDays(5))).as("사흘 쉬어도 3일째 · 도장 그대로").containsEntry("day", 3).containsEntry("stamped", 2);
+        assertThat(claimed(attendance.claim(playerId, DAY1.plusDays(5)))).containsEntry("day", 3).containsEntry("title", "서울섬 단골");
     }
 
     @Test
     void aWomanGetsTwinTailsEyesZipUpAndBothTitlesOverSevenDays() {
         look("human", "f");
-        assertThat(itemIds(claimed(claimDays(DAY1, 2)))).containsExactly("hair_twintail");
+        assertThat(itemIds(claimed(claimDays(DAY1, 2)))).containsExactly("hair_braid_twin");
         assertThat(claimed(claimDays(DAY1.plusDays(2), 1))).containsEntry("title", "서울섬 단골");
         claimDays(DAY1.plusDays(3), 1);
         assertThat(itemIds(claimed(claimDays(DAY1.plusDays(4), 1)))).containsExactly("eyes_cool");
         assertThat(itemIds(claimed(claimDays(DAY1.plusDays(5), 1)))).containsExactly("zipup_black_over");
         assertThat(claimed(claimDays(DAY1.plusDays(6), 1))).containsEntry("day", 7).containsEntry("title", "서울섬 원주민");
-        assertThat(owns("hair_twintail") && owns("eyes_cool") && owns("zipup_black_over")).isTrue();
+        assertThat(owns("hair_braid_twin") && owns("eyes_cool") && owns("zipup_black_over")).isTrue();
         assertThat(coins()).as("100 + 200").isEqualTo(300);
         assertThat(claimed(attendance.claim(playerId, DAY1.plusDays(7)))).as("다음 날은 다시 1일째").containsEntry("day", 1);
     }
@@ -111,14 +111,14 @@ class AttendanceServicePostgresTest {
         assertThat(((List<Map<String, Object>>) day2.get("items")).stream().map(m -> m.get("id")).toList()).containsExactly("hair_buzz");
         claimDays(DAY1, 2);
         assertThat(owns("hair_buzz")).isTrue();
-        assertThat(owns("hair_twintail")).isFalse();
+        assertThat(owns("hair_braid_twin")).isFalse();
     }
 
     @Test
     void animalResidentsAndOwnedThingsGetCoinsInstead() {
         look("cat", "f");
         assertThat(claimed(claimDays(DAY1, 2))).as("동물 주민은 머리 대신 냥").containsEntry("coins", AttendanceRewards.FALLBACK_COINS).containsEntry("swapped", 1);
-        assertThat(owns("hair_twintail")).isFalse();
+        assertThat(owns("hair_braid_twin")).isFalse();
 
         jdbc.update("INSERT INTO customization_stock(player_id,item_code,quantity) VALUES (?, 'eyes_cool', 1)", playerId);
         assertThat(claimed(claimDays(DAY1.plusDays(2), 3))).as("이미 가진 눈 → 냥").containsEntry("coins", AttendanceRewards.FALLBACK_COINS).containsEntry("swapped", 1);

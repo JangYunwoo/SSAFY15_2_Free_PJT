@@ -1,7 +1,7 @@
 -- attendance_rewards
--- 📅 7일 연속 출석 보상 (attendance 패키지 · AttendanceService)
+-- 📅 7일 출석 보상 (attendance 패키지 · AttendanceService)
 --  하루 = 한국 시간 날짜. 하루에 한 번 [보상 받기] → 연속 n일째 보상 (냥 · 미용실 머리 · 성형외과 눈 · 옷 · 칭호)
---  어제 받았으면 +1, 하루라도 건너뛰면 1일째, 7일째를 받은 다음 날은 다시 1일째
+--  받은 다음 날부터 다음 칸 (며칠 쉬어도 이어서), 7일째를 받은 다음엔 다시 1일째
 --  attendance_claims 의 (player_id, claim_date) 기본 키가 같은 날 두 번 받기를 막는다
 CREATE TABLE player_attendance (
     player_id  UUID        PRIMARY KEY REFERENCES players (id) ON DELETE CASCADE,

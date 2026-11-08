@@ -6,7 +6,7 @@ import { CUSTOM_ITEMS, CLINIC_PARTS } from '../data/customization.js';
 import { defaultLook } from '../game/character.js';
 import { useI18n } from '../i18n.js';
 
-// 📅 7일 연속 출석: ❗ 편지 단추 아래 작은 달력 단추 (오늘 받을 게 있으면 점) · 누르면 14칸 달력 + [보상 받기]
+// 📅 7일 출석: ❗ 편지 단추 아래 작은 달력 단추 (오늘 받을 게 있으면 점) · 누르면 14칸 달력 + [보상 받기]
 //  받으면 가운데 팝업: 받은 것마다 그림(옷 · 얼굴 · 머리 아이콘 · 동전 · 메달) + 'OOO을 받았어요'
 const NOOP_STORE = { get: () => null, subscribe: () => () => {} };
 const FACE_PART = Object.fromEntries(CLINIC_PARTS.map(([slot, part]) => [slot, part]));
@@ -19,15 +19,14 @@ function ItemPic({ id, size = 40 }) {
 }
 
 function Reward({ d, t }) {
-  // 그림: 아이템(성별에 맞는 머리 포함) > 냥 > 칭호 메달 · 글: 아이템 이름 · 냥(0 이면 안 씀) · 칭호
+  // 그림: 아이템(성별에 맞는 머리 포함) > 냥 > 칭호 메달 · 글: 아이템 이름 · 냥(0 이면 안 씀) · 칭호 (모두 같은 글씨 · 따로 꾸미지 않음)
   const icon = d.items.length > 0 ? d.items.map((it) => <ItemPic key={it.id} id={it.id} size={30} />)
     : d.coins > 0 ? <span className="coin" aria-hidden="true" />
     : <span className="attend-emoji" aria-hidden="true">🏅</span>;
-  const words = [...d.items.map((it) => it.name), ...(d.coins > 0 ? [t('attendCoins', { amount: d.coins.toLocaleString() })] : [])];
+  const words = [...d.items.map((it) => it.name), ...(d.coins > 0 ? [t('attendCoins', { amount: d.coins.toLocaleString() })] : []), ...(d.title ? [t('attendTitle', { title: d.title })] : [])];
   return <span className="attend-reward">
     {icon}
     {words.length > 0 && <small>{words.join(' · ')}</small>}
-    {d.title && <em>{t('attendTitle', { title: d.title })}</em>}
   </span>;
 }
 
@@ -67,7 +66,7 @@ export default function AttendanceBang({ engine }) {
         <p className="attend-sub">{view.claimedToday ? t('attendDoneToday', { day: view.day }) : t('attendStreak', { day: view.day })}</p>
         <ol className="attend-grid">{view.days.map((d) => {
           const s = cellState(view, d.day);
-          return <li key={d.day} className={`attend-cell ${s}${d.big ? ' big' : ''}`}>
+          return <li key={d.day} className={`attend-cell ${s}`}>
             <b>{t('attendDay', { day: d.day })}</b>
             <Reward d={d} t={t} />
             {(s === 'done' || s === 'todayDone') && <span className="attend-stamp" aria-label={t('attendStamped')}>✓</span>}

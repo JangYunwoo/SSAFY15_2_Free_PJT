@@ -259,7 +259,7 @@ export default Object.freeze({
   attendOpenAria: 'Attendance calendar',
   attendClose: 'Close',
   attendLoading: 'Loading the attendance calendar',
-  attendStreak: 'Day {day} in a row! Miss a day and it starts over from day 1.',
+  attendStreak: "Day {day}! Miss a day and you'll still pick up where you left off.",
   attendDoneToday: 'Day {day} checked in! Come back tomorrow.',
   attendDay: 'Day {day}',
   attendCoins: '{amount} nyang',

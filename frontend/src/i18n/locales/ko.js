@@ -259,7 +259,7 @@ export default Object.freeze({
   attendOpenAria: '출석 달력',
   attendClose: '닫기',
   attendLoading: '출석 달력을 불러오는 중이에요',
-  attendStreak: '오늘은 연속 {day}일째! 하루라도 빠지면 1일째부터 다시 시작해요.',
+  attendStreak: '오늘은 {day}일째 출석! 하루 빠져도 이어서 받을 수 있어요.',
   attendDoneToday: '오늘 {day}일째 출석 완료! 내일 또 와 주세요.',
   attendDay: '{day}일째',
   attendCoins: '{amount}냥',

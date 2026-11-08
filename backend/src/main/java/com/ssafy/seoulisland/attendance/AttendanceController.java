@@ -11,10 +11,10 @@ import org.springframework.web.bind.annotation.RestController;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 
 /**
- * 📅 7일 연속 출석 보상 (회원만).
+ * 📅 7일 출석 보상 (회원만).
  *
  * <pre>
- * GET  /api/v1/me/attendance        → { today, day, claimedToday, stamped, days: [{ day, coins, items: [{ id, name }](성별 머리 포함), title, big }] }
+ * GET  /api/v1/me/attendance        → { today, day, claimedToday, stamped, days: [{ day, coins, items: [{ id, name }](성별 머리 포함), title }] }
  * POST /api/v1/me/attendance/claim  → 위와 같고 + claimed { day, coins, items, title, swapped } (오늘 이미 받았으면 null) + coinBalance
  * </pre>
  */

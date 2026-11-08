@@ -61,7 +61,7 @@ test('출석 보상표의 아이템 · 머리는 모두 카탈로그에 있는 �
   const rules = readFileSync(new URL('../../backend/src/main/java/com/ssafy/seoulisland/attendance/AttendanceRewards.java', import.meta.url), 'utf8');
   const table = rules.slice(rules.indexOf('REWARDS = List.of('), rules.indexOf('public static Reward of'));
   const ids = [...table.matchAll(/"([a-z]+_[a-z0-9_]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(ids, ['hair_buzz', 'hair_twintail', 'eyes_cool', 'zipup_black_over']);
+  assert.deepEqual(ids, ['hair_buzz', 'hair_braid_twin', 'eyes_cool', 'zipup_black_over']);
   for (const id of ids) assert.ok(CATALOG.items.some((x) => x.id === id && !x.reward), `${id} 기존 상점 아이템`);
   assert.match(rules, /DAYS = 7;/);
   assert.match(rules, /"attendance:3", "서울섬 단골"/);
@@ -95,4 +95,5 @@ test('engine: 편지 시계와 같이 출석 시작 · 받으면 효과음 + 받
   const bang = readFileSync(new URL('../src/components/AttendanceBang.jsx', import.meta.url), 'utf8');
   assert.match(bang, /\{t\('attendClaim'\)\}/);
   assert.match(bang, /<Received claimed=\{received\}/);
+  assert.doesNotMatch(bang, /d\.big|<em>/, '칭호 · 마지막 날도 다른 칸과 같은 모양');
 });

@@ -22,7 +22,7 @@ import com.ssafy.seoulisland.game.title.PlayerTitleService;
 import com.ssafy.seoulisland.mvp.CustomizationCatalog;
 
 /**
- * 📅 7일 연속 출석 보상 (회원만). 규칙 · 보상표는 {@link AttendanceRewards}.
+ * 📅 7일 출석 보상 (회원만). 규칙 · 보상표는 {@link AttendanceRewards}.
  *
  * <ul>
  *   <li>{@link #view}: 14칸 달력 (n일째 보상 · 도장 찍힌 칸 · 오늘 받을 수 있는지)</li>
@@ -81,7 +81,7 @@ public class AttendanceService {
         return view(player, LocalDate.now(KST));
     }
 
-    /** { today, day(오늘 받을 · 받은 칸), claimedToday, stamped(도장 찍힌 칸 수), days: [{ day, coins, items(성별 머리 포함), title, big }] } */
+    /** { today, day(오늘 받을 · 받은 칸), claimedToday, stamped(도장 찍힌 칸 수), days: [{ day, coins, items(성별 머리 포함), title }] } */
     Map<String, Object> view(UUID player, LocalDate today) {
         State s = state(player, false).orElse(new State(0, null));
         Look look = look(player);
@@ -97,7 +97,6 @@ public class AttendanceService {
             d.put("coins", r.coins());
             d.put("items", itemsFor(r, look).stream().map(this::item).toList());
             d.put("title", r.titleLabel());
-            d.put("big", r.big());
             days.add(d);
         }
         m.put("days", days);
