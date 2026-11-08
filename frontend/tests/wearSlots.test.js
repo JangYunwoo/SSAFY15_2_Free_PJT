@@ -378,3 +378,22 @@ test('숄더백: 가방 부위 · 끈(검정은 손잡이 둘)을 입은 사람 
     assert.ok(coat.max.x > b.max.x, `${bag}: 아우터 위로 메면 더 바깥`);
   }
 });
+
+test('피팅룸 속옷 차림: 여자 브라탑 + 반바지 · 남자 반바지만 · 입던 옷은 비우고 입어 본 옷만 위에', async () => {
+  const { underwearBase, underwearPreview, UNDERWEAR, fittingOutfit } = await import('../src/data/customization.js');
+  for (const id of Object.keys(UNDERWEAR)) assert.equal(CUSTOM_ITEMS[id], undefined, `${id} 는 상점에 없음`);
+  assert.deepEqual([underwearBase('f').top, underwearBase('f').bottom], ['underwear_bratop', 'underwear_shorts']);
+  assert.deepEqual([underwearBase('m').top, underwearBase('m').bottom], ['underwear_bare', 'underwear_shorts']);
+  for (const slot of ['outer', 'knit', 'onepiece', 'hat', 'shoes', 'bag']) assert.equal(underwearBase('m')[slot], 'none', slot);
+  // 상의만 입어 보면 하의는 속옷 반바지 · 한벌옷을 벗기며 생긴 기본 티 · 청바지 자리도 속옷
+  assert.deepEqual([underwearPreview(fittingOutfit(['tank_white']), 'f').top, underwearPreview(fittingOutfit(['tank_white']), 'f').bottom], ['tank_white', 'underwear_shorts']);
+  const afterDress = underwearPreview(fittingOutfit(['dress_pink', 'tank_white']), 'm');
+  assert.deepEqual([afterDress.top, afterDress.bottom, afterDress.onepiece], ['tank_white', 'underwear_shorts', 'none']);
+  // 그리기: 브라탑은 상의 메시가 있고 몸통은 맨살 · 남자 맨 상체는 상의 메시 없음 · 반바지는 하의
+  const parts = (av) => new Set(av.meshes.map((m) => m.userData.part));
+  const her = new Avatar(look({ gender: 'f', ...underwearBase('f') })), him = new Avatar(look({ gender: 'm', ...underwearBase('m') }));
+  assert.equal(outfitOf(look({ gender: 'f', ...underwearBase('f') })).top.style, 'bratop');
+  assert.ok(parts(her).has('top'), '브라탑');
+  assert.ok(!parts(him).has('top'), '남자는 상의 없음');
+  for (const av of [her, him]) assert.ok(parts(av).has('bottom'), '반바지');
+});
