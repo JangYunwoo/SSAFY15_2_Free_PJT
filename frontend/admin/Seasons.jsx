@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { adminReason } from './adminApi.js';
 import { useOnceKey } from './useOnceKey.js';
 import { askText } from './adminDialog.js';
+import { autoReason, memoReason } from './adminActions.js';
 
 // ============================================================
 //  레이스 시즌 (F-7): 목록 · 만들기 · 켜기 · 끝내기 (기존 /admin/race-seasons API, 감사 로그는 서버가)
@@ -16,12 +16,9 @@ export default function Seasons({ api }) {
   const [msg, setMsg] = useState('');
   const load = useCallback(() => { api.seasons().then(setData).catch((e) => setMsg(why(e))); }, [api]);
   useEffect(load, [load]);
-  // 켜기 · 끝내기는 사유(2자 이상, 감사 기록)를 받아야 보낸다
+  // 켜기 · 끝내기: 이유 입력 없이 작업 이름이 감사 기록에 남는다 (작업지시 6번)
   const act = async (label, p) => {
-    const raw = await askText(`${label} — 사유 (기록용, 2자 이상)`, '');
-    if (raw === null) return;
-    const reason = adminReason(raw);
-    if (!reason) { setMsg('사유를 2~500자로 써 주세요.'); return; }
+    const reason = autoReason(label); // 이유 입력 없음 (작업지시 6번)
     p(reason).then(() => { setMsg(`${label} 했어요.`); load(); }).catch((e) => setMsg(why(e)));
   };
   if (!data) return <p className="muted">{msg || '불러오는 중…'}</p>;
@@ -51,7 +48,7 @@ export default function Seasons({ api }) {
 
 function SeasonForm({ api, tracks, onDone }) {
   const [f, setF] = useState({ code: '', name: '', tracks: [], badgeCode: '', badgeLabel: '', badgeEmoji: '🏁', rewardTop: '10', reason: '' });
-  const reason = adminReason(f.reason);
+  const reason = memoReason(f.reason, '시즌 만들기');
   const [msg, setMsg] = useState('');
   const [onceKey, nextKey] = useOnceKey();
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
@@ -77,8 +74,8 @@ function SeasonForm({ api, tracks, onDone }) {
         <input type="number" min="1" placeholder="보상 상위" value={f.rewardTop} onChange={set('rewardTop')} />
       </div>
       <div className="row">{tracks.map((t) => <label key={t.id} className="check"><input type="checkbox" checked={f.tracks.includes(t.id)} onChange={() => toggle(t.id)} /> {t.name}</label>)}</div>
-      <input placeholder="사유 (기록용, 2자 이상)" value={f.reason} onChange={set('reason')} maxLength={500} />
-      <button type="submit" disabled={!reason}>만들기</button>
+      <input placeholder="메모 (선택)" value={f.reason} onChange={set('reason')} maxLength={500} />
+      <button type="submit">만들기</button>
       {msg && <p className="muted">{msg}</p>}
     </form>
   );
