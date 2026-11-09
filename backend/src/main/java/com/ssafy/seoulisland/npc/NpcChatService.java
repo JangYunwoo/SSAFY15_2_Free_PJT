@@ -544,7 +544,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             r.put("secret", level >= 2);
             NpcRequestStore.Row ask = asks.get(code);
             NpcRequests.Request req = ask == null ? null : NpcRequests.find(code, ask.requestId());
-            r.put("request", req == null ? null : Map.of("label", NpcRequests.label(req), "state", ask.state()));
+            r.put("request", req == null ? null : Map.of("id", ask.id(), "label", NpcRequests.label(req), "state", ask.state()));
             // 머리 위 부탁 표시 (1103): new 아직 안 받음 · open 받음 · ready 했음(알리면 끝) · done 오늘 끝냄 · gift (부탁이 없는 주민은 null)
             Map<String, Object> askState = NpcRequests.of(code) == null ? null : requestStatus(me.playerId(), code, now);
             r.put("requestState", askState == null ? null : askState.get("state"));

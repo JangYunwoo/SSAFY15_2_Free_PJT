@@ -210,6 +210,13 @@ public class NpcController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(reply.withSpeechId(speechId));
     }
 
+    /** 받은 부탁 포기. 소유자는 세션에서만 결정하며 중복 요청도 안전하다. */
+    @DeleteMapping("/requests/{requestId}")
+    public ResponseEntity<Void> abandonRequest(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID requestId) {
+        chat.requests().abandon(me.playerId(), requestId);
+        return ResponseEntity.noContent().build();
+    }
+
     /** 대사 신고 (설계 14-2 11단계 R8): 대화창 주민 대답의 [신고] → 저장 · 관리자 목록 */
     @PostMapping("/{code}/report")
     public ResponseEntity<Map<String, Object>> report(@CurrentPlayer PlayerPrincipal me, @PathVariable String code,
