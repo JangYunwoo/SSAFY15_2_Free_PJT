@@ -24,6 +24,8 @@ export function seaFishingResidentLogins(cards, count = DEFAULT_RESIDENTS) {
 
 /** 교대 스케줄보다 상주 역할을 우선하되, 관리자 enabled=false 정지는 runner가 별도로 존중한다. */
 export function seaFishingDuty(duty, resident) {
-  if (!resident || !duty) return duty;
+  // 상주 역할은 자동 교대에서만 우선한다. 관리자가 모두 퇴근시키거나
+  // 고정 출퇴근 시간 밖이면 다른 에이전트와 똑같이 퇴근한다.
+  if (!resident || !duty || duty.mode !== 'auto') return duty;
   return { ...duty, onDuty: true, forced: true, reason: 'sea_fishing_resident' };
 }

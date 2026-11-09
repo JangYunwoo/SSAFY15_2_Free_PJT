@@ -29,6 +29,11 @@ IMAGE=node:22-bookworm-slim
 CPUS=${AGENT_CPUS:-0.5}
 MEMORY=${AGENT_MEMORY:-1g}
 CPU_SHARES=${AGENT_CPU_SHARES:-128}
+MAX_AGENTS=${AGENT_MAX:-10}
+SEA_FISHING_RESIDENTS=${AGENT_SEA_FISHING_RESIDENTS:-0}
+
+[[ "$MAX_AGENTS" =~ ^[1-9][0-9]*$ ]] || { echo "!! AGENT_MAX 는 1 이상의 정수여야 합니다"; exit 1; }
+[[ "$SEA_FISHING_RESIDENTS" =~ ^[0-6]$ ]] || { echo "!! AGENT_SEA_FISHING_RESIDENTS 는 0~6 정수여야 합니다"; exit 1; }
 
 echo "== 1/3 실행기 파일 받기 ($REF) =="
 # 운영 저장소는 원격 이름표(origin/*)를 따로 두지 않는다 (배포는 git pull origin master). 이름을 붙여서 받는다
@@ -58,9 +63,11 @@ sudo docker run -d --name "$NAME" --restart unless-stopped \
   --cpus "$CPUS" --cpu-shares "$CPU_SHARES" \
   --memory "$MEMORY" --memory-swap "$MEMORY" --pids-limit 256 \
   --log-opt max-size=10m --log-opt max-file=3 \
+  -e AGENT_MAX="$MAX_AGENTS" -e AGENT_SEA_FISHING_RESIDENTS="$SEA_FISHING_RESIDENTS" \
   -v "$DIR:/app:ro" -w /app "$IMAGE" node runner.mjs >/dev/null
 sleep 15
 sudo docker logs --tail 20 "$NAME"
 echo
 echo "끝. 자원 상한: CPU $CPUS · 메모리 $MEMORY · CPU shares $CPU_SHARES"
+echo "실행 상한: 에이전트 $MAX_AGENTS 명 · 바다 상주 $SEA_FISHING_RESIDENTS 명"
 echo "위에 '섬 입장' 로그가 보이면 성공입니다."
