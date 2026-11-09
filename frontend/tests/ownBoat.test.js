@@ -158,7 +158,8 @@ test('내 보트는 수상택시와 같은 운전 코드에 모습만 바꿈 (�
 // ---------- 서버 물 지도 ----------
 
 test('서버 물 지도(shared/water-mask.json)는 지금 클라이언트 지도와 같다 (다르면 node scripts/bake-water-mask.mjs)', () => {
-  assert.equal(readFileSync(OUT, 'utf8'), serialize(bakeWaterMask()));
+  const crlf = new RegExp('\r\n', 'g'); // 윈도 체크아웃 줄바꿈(CRLF)은 같은 것으로
+  assert.equal(readFileSync(OUT, 'utf8').replace(crlf, '\n'), serialize(bakeWaterMask()));
 });
 
 test('물 지도: 바다 · 한강 칸이 맞고, 선착장은 수상택시 선착장과 섬 선착장 전부', () => {
