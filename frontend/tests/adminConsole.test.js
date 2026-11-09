@@ -326,6 +326,21 @@ test('에이전트 운영 화면: 현황 · 목록(서버 페이지) · 상세 4
   assert.doesNotMatch(npc, /AgentUsersLog|\/admin\/agents\?limit=20/);
 });
 
+test('새 에이전트 만들기 (작업지시 5번): 저장은 위쪽 고정 막대 + 아래 보조 · 여러 열 · 모바일 한 열 · 정체성 목표 패널', () => {
+  const src = readFileSync(new URL('../admin/AgentConsole.jsx', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../admin/admin.css', import.meta.url), 'utf8');
+  const agents = readFileSync(new URL('../admin/Agents.jsx', import.meta.url), 'utf8');
+  assert.match(src, /className="agent-create-bar"[\s\S]*className="agent-create-save" onClick=\{save\}/, '위쪽 저장');
+  assert.equal((src.match(/onClick=\{save\}/g) || []).length, 2, '위 · 아래 저장 두 개');
+  assert.match(src, /className="agent-create-grid"/);
+  assert.match(css, /\.agent-create-bar \{ position: sticky;/);
+  assert.match(css, /\.agent-create-grid \{ display: grid; grid-template-columns: repeat\(auto-fit, minmax\(340px, 1fr\)\)/);
+  assert.match(css, /@media \(max-width: 760px\) \{\s*\.agent-create-grid \{ grid-template-columns: 1fr; \}/);
+  assert.match(agents, /\/admin\/agents\/identity/);
+  assert.match(agents, /\/admin\/agents\/nicknames\/digit-tail\/apply/);
+  assert.match(agents, /askConfirm\(`숫자 꼬리 닉네임/, '여러 명을 바꾸므로 최종 확인');
+});
+
 test('이유 입력 제거 (작업지시 6번): 작업 이름이 감사 사유가 되고, 메모를 적으면 그 메모', async () => {
   const { autoReason, memoReason } = await import('../admin/adminActions.js');
   assert.equal(autoReason('돼산 설정을 바꾸는 이유'), '돼산 설정을 바꾸기');

@@ -35,7 +35,7 @@ let inputMode = 'mouse', fireHeld = false, firePressed = false, aimHeld = false,
 let accumulator = 0, previous, disposed = false, lastPad = {}, rearm = true, wantedWeaponId = 'rifle';
 const preview = { tick:0,time:0,player:{...arena.spawn,pitch:0,vx:0,vy:0,vz:0,eyeHeight:PLAYER_RULES.standingEye,alive:true},rifle:{magazine:RIFLE_RULES.magazineSize,reserve:RIFLE_RULES.reserve,phase:'ready',reloadProgress:0},targets:[],stats:{shots:0,hits:0,kills:0},events:[] };
 const Interface=battleId?FpsBattleInterface:FpsDuelInterface;
-const ui = new Interface(document.getElementById('fps-ui'), { mapId:arena.id, selectMap(id) { const url=new URL(location.href); url.searchParams.set('map',id); location.assign(url); }, create:(name,code,mapId) => joinRoom(() => client.create(name,mapId)), join:(name,code) => joinRoom(() => client.join(code,name)), enter, rematch:() => client.rematch().catch(error => ui.error(error.message)), leave, selectWeapon,
+const ui = new Interface(document.getElementById('fps-ui'), { mapId:arena.id, selectMap(id) { const url=new URL(location.href); url.searchParams.set('map',id); location.assign(url); }, create:(name,code,mapId) => joinRoom(() => client.create(name,mapId)), join:(name,code) => joinRoom(() => client.join(code,name)), enter, rematch:rematch, leave, selectWeapon,
   retry:joinBattle,previous:()=>observe(-1),next:()=>observe(1),observed,observerCount:()=>battleSpectators(room,me()).length,choosePickup });
 let kitHeld = false, kitPreview = false;
 function selectWeapon(id) { if (WEAPON_IDS.includes(id)&&(!battleId||me()?.weaponIds?.includes(id))) { if(pickupOffer())choosePickup(false);kitHeld = kitPreview = false; wantedWeaponId = id; ui.setWeaponChoice(id); } }
@@ -171,6 +171,17 @@ async function leave() {
   }
   room = null; identity = ''; eventCursor = undefined; inputMode = 'mouse'; yaw = arena.spawn.yaw; pitch = 0;
   sessionStorage.removeItem(SESSION_KEY); presentation?.reset(); presentation?.syncDuelPlayers([], '', 0); ui.stack = []; ui.setBusy(false); ui.error(leaveFailed ? '방 나가기를 완료하지 못했어요. 서버 연결을 확인해 주세요.' : ''); paint();
+}
+async function rematch(){
+  if(!battleId)return client.rematch().catch(error=>ui.error(error.message));
+  if(room?.phase!=='finished'||actionPending)return;
+  actionPending=true;ui.setBusy(true);clearInput();lock.release();
+  try{
+    const next=await call('POST',`/survival/battle/rooms/${encodeURIComponent(battleId)}/rematch`,{});
+    if(window.parent!==window)window.parent.postMessage({type:'battle-fps-rematch',room:next},location.origin);
+    else location.assign('/battle-play.html');
+  }catch(error){ui.error(error.message);}
+  finally{actionPending=false;ui.setBusy(false);}
 }
 function keyDown(event) {
   if(pickupOffer()){

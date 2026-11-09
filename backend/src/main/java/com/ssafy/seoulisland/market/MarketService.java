@@ -244,6 +244,8 @@ public class MarketService {
             var v=version(input.designVersionId(),true);
             if(!actor.equals(v.get("creator_player_id"))) throw new ApiProblem(403,"NOT_CREATOR","제작자만 판매할 수 있습니다.");
             approved(v);
+            if(exists("SELECT EXISTS(SELECT 1 FROM design_versions original JOIN retired_design_custody c ON c.resource_kind='DESIGN' AND c.resource_id=original.design_id WHERE original.checksum=? AND c.custodian_player_id<>?)",v.get("checksum"),actor))
+                throw new ApiProblem(409,"DESIGN_NOT_SELLABLE","서버가 보관 중인 다른 주민의 디자인은 다시 판매할 수 없어요.");
             if(exists("SELECT EXISTS(SELECT 1 FROM market_listings WHERE design_version_id=? AND status='ACTIVE')",input.designVersionId()))
                 throw new ApiProblem(409,"ALREADY_LISTED","이미 판매 중인 디자인 버전입니다.");
             UUID id=UUID.randomUUID();
@@ -273,6 +275,8 @@ public class MarketService {
         // 잔액 변경은 직렬화하되 검수 메일의 외래 키 확인은 막지 않는다.
         rows("SELECT id FROM players WHERE id IN (?,?) ORDER BY id FOR NO KEY UPDATE",actor,seller);
         return operations.execute(actor,"MARKET_BUY",key,id+":"+expected,201,op->{
+                com.ssafy.seoulisland.loan.LoanPurchaseGuard.requireRepaid(db, actor);
+                if (!seller.equals(row("SELECT seller_player_id FROM market_listings WHERE id=?",id).get("seller_player_id"))) throw new com.ssafy.seoulisland.mvp.ApiProblem(409,"LISTING_CHANGED","판매자가 변경됐어요. 판매 글을 다시 열어 주세요.");
             requireTrade();
             var v=version((UUID)original.get("design_version_id"),true);
             var l=row("SELECT * FROM market_listings WHERE id=? FOR UPDATE",id); current(l,expected); approved(v);

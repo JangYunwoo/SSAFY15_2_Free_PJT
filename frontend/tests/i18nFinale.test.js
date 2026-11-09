@@ -14,7 +14,11 @@ const codeLines = (source) => source.split(/\r?\n/)
 
 test('finale translation keys stay paired and English contains no Hangul', () => {
   const keys = Object.keys(en).filter((key) => key.startsWith('finale'));
-  assert.ok(keys.length >= 60, `expected broad finale coverage, got ${keys.length} keys`);
+  assert.deepEqual([...keys].sort(), Object.keys(ko).filter(key => key.startsWith('finale')).sort());
+  for (const key of ['finaleTitle', 'finaleClosing', 'finaleSceneRecords', 'finaleChipChapters']) {
+    assert.ok(keys.includes(key), `missing active finale copy: ${key}`);
+  }
+  assert.equal(keys.some(key => /Business/.test(key)), false);
   for (const key of keys) {
     assert.equal(typeof ko[key], 'string', `missing Korean key: ${key}`);
     assert.doesNotMatch(en[key], HANGUL, `English key leaked Korean: ${key}`);

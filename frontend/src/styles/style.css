@@ -2663,44 +2663,6 @@ body:has(#garage) #phoneBtn { display: none; }
 .construction-entry>button:focus-visible{outline:3px solid #527b4c;outline-offset:3px}
 .construction-entry span{font-size:14px}
 
-/* 콘텐츠 스탬프 (메인 스토리 3막) */
-.business-panel { display: grid; gap: 6px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #fff; border: 1px solid #d9dfeb; }
-.business-panel.locked { color: #56607a; }
-.business-panel.locked p { margin: 0; font-size: 12px; }
-.business-panel header { display: grid; gap: 2px; }
-.business-panel header small { color: #3f6fd8; font-size: 11px; font-weight: 900; }
-.business-goal { color: #6b3d10; font-size: 12px; font-weight: 800; }
-.business-loop, .business-next { margin: 0; color: #3b3326; font-size: 12px; line-height: 1.45; }
-.business-next { font-weight: 800; }
-.business-week { display: grid; gap: 6px; }
-.business-primary { justify-self: stretch; font-size: 14px; }
-.business-loss { display: grid; gap: 4px; padding: 6px 8px; border-radius: 8px; background: #fff3f1; }
-.business-loss small { color: #a12635; font-size: 11px; font-weight: 700; }
-.business-settle-loss { justify-self: start; padding: 4px 10px; font-size: 11px; background: #f3eeee; color: #6b5a5a; box-shadow: none; }
-.business-details summary, .business-sectors summary { cursor: pointer; color: #3f6fd8; font-size: 12px; font-weight: 800; }
-.business-details dl { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 2px 12px; margin: 4px 0; font-size: 12px; }
-.business-details dd { margin: 0; text-align: right; }
-.business-sector-list { display: grid; gap: 4px; margin: 6px 0 4px; padding: 0; list-style: none; }
-.business-sector-list li { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 6px; border-radius: 8px; background: #f6f8fc; }
-.business-sector-list li > span { display: grid; min-width: 0; font-size: 12px; }
-.business-sector-list small { color: #56607a; font-size: 10px; }
-.business-sector-list .btn { flex: none; padding: 4px 10px; font-size: 11px; }
-.business-week p { margin: 0; font-size: 12px; }
-.business-week dl { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 2px 12px; margin: 4px 0; font-size: 12px; }
-.business-week dd { margin: 0; text-align: right; }
-.business-panel .profit { color: #1f8a4c; }
-.business-panel .loss { color: #c0392b; }
-.business-ops { display: grid; gap: 4px; padding-top: 6px; border-top: 1px dashed #d9dfeb; font-size: 12px; }
-.business-ops p, .business-ops small { margin: 0; }
-.business-missions { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
-.business-missions li.done { color: #1f8a4c; }
-.business-customer, .business-deliver { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.business-customer small { flex-basis: 100%; }
-.business-sectors { display: grid; gap: 4px; border-top: 1px dashed #d9dfeb; padding-top: 6px; }
-.business-sectors small, .business-week small { color: #56607a; font-size: 11px; }
-.business-history { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 11px; }
-.business-history li { display: flex; justify-content: space-between; gap: 6px; }
-
 /* 🎬 피날레 5초 애니메이션 (1101 #22): 첫 튜토리얼 컷신(.first-tut · .ft-*) 띠 안에서 몽타주 → 주인공 */
 .first-tut.finale-ending { z-index: 60; background: #0d0b14; cursor: default; }
 .finale-reel { position: absolute; inset: 0; overflow: hidden; display: grid; place-items: center; color: #fff; }
@@ -2925,6 +2887,7 @@ body:has(#garage) #phoneBtn { display: none; }
 .quest-help-from { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 10px; color: #8c4d12; }
 .quest-help-from .quest-face { width: 40px; height: 40px; }
 .quest-help-letter p { margin: 0 0 14px; font-size: 15px; line-height: 1.6; color: #6e5337; font-weight: 400; word-break: keep-all; }
+
 /* 보상 · 길 안내 한 줄: 두 칸 같은 높이 · 글자 크기 · 너비는 글자 길이만큼 */
 .quest-help-actions { display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: -4px; }
 .quest-help-actions > .quest-help-reward, .quest-help-actions > .quest-help-go { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -2933,6 +2896,16 @@ body:has(#garage) #phoneBtn { display: none; }
 .quest-help-actions > .quest-help-go { box-shadow: none; } /* 길 안내: 평소 그림자만 없앰 (옆 보상 칸처럼) · 마우스 올림 · 누름 효과는 .btn 그대로 */
 .quest-help-actions > .quest-help-go:active { box-shadow: var(--shadow-sm); }
 .quest-help-reward .coin { width: 18px; height: 18px; }
+.quest-abandon-action { display: flex; justify-content: flex-end; margin-top: 10px; }
+.quest-abandon-link { padding: 7px 3px; border: 0; background: transparent; color: #a3675f; font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.quest-abandon-link:disabled { opacity: .5; cursor: default; }
+dialog.quest-abandon-dialog { color: var(--fg); border: 2px solid var(--chip); position: fixed; inset: 0; width: min(400px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 24px; overflow-y: auto; }
+.quest-abandon-dialog::backdrop { background: rgba(35, 28, 46, .55); }
+.quest-abandon-dialog h2 { margin: 0 0 16px; font-size: 21px; }
+.quest-abandon-dialog p { line-height: 1.6; overflow-wrap: anywhere; }
+.quest-abandon-name { padding: 12px; border-radius: 12px; background: var(--chip); }
+.quest-abandon-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.quest-abandon-buttons .btn { flex: 1; min-width: 110px; }
 /* 📅 7일 연속 출석: ❗ 아래 작은 달력 단추 (오늘 받을 게 있으면 빨간 점) · 누르면 7칸 달력 */
 .attend-bang { pointer-events: auto; position: fixed; right: 19px; top: calc(48% + 124px); z-index: 45; width: 46px; height: 46px; border: 3px solid #fff; border-radius: 50%;
   background: #8fb873; box-shadow: 0 4px 12px rgba(48, 30, 10, .25); cursor: pointer; display: grid; place-items: center; padding: 0; font-size: 22px; line-height: 1; }
@@ -2980,3 +2953,17 @@ body:has(#garage) #phoneBtn { display: none; }
 .attend-got .attend-claim { margin-top: 2px; }
 @media (prefers-reduced-motion: no-preference) { .attend-got { animation: attend-got-pop .28s ease-out; } }
 @keyframes attend-got-pop { from { transform: translate(-50%, -50%) scale(.9); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+
+.account-withdrawal { margin-top: 18px; padding-top: 12px; border-top: 1px solid #d9cebc; }
+.account-withdrawal summary { cursor: pointer; color: #973f3f; font-weight: 700; }
+.account-withdrawal p { font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.account-withdrawal label { display: grid; gap: 6px; font-size: 13px; }
+.account-withdrawal button { color: #8d3434; }
+/* 자동차 거래소 전체 화면 (작업지시 4번): 작은 패널 대신 화면 가득 · 휴대폰도 가득 · 카드 여러 열 */
+#shopPanel.shop-exchange { position: fixed; inset: 12px; width: auto; max-width: none; height: auto; max-height: none; display: flex; flex-direction: column; overflow: hidden; z-index: 60; }
+#shopPanel.shop-exchange .shop-exchange-body { flex: 1; min-height: 0; overflow: auto; }
+#shopPanel.shop-exchange .market-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+#shopPanel.shop-exchange .market-tiers { margin: 4px 0 8px; }
+.market-tier { display: inline-block; padding: 0 6px; border: 2px solid currentColor; border-radius: 999px; font-size: 11px; font-weight: 700; }
+.market-stats { display: block; font-size: 11px; opacity: .8; }
+@media (max-width: 760px) { #shopPanel.shop-exchange { inset: 0; border-radius: 0; } }

@@ -19,6 +19,7 @@ import { finaleEnding } from '../game/finaleEnding.js';
 import { storyApi } from '../api/storyApi.js';
 import { mainStory } from '../game/mainStory.js';
 import Portrait from './Portrait.jsx';
+import AccountWithdrawal from './AccountWithdrawal.jsx';
 import { storyProfile, profileRows, charCount, tidy } from '../game/storyReunion.js';
 import { i18n, localizedErrorMessage, useI18n } from '../i18n.js';
 import { LIMITS } from '../api/authApi.js';
@@ -202,6 +203,7 @@ function ProfileApp({ engine }) {
       {message && <p className="phone-hint" role="status">{message}</p>}
       <PasswordSection />
       <GameTitlesSection />
+      <AccountWithdrawal engine={engine} />
     </div>
   );
 }

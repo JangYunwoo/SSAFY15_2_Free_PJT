@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useUi } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
-import { walletApi, itemInfo } from '../api/walletApi.js';
+import { walletApi, itemInfo, reasonLabel } from '../api/walletApi.js';
 import { fishingApi } from '../api/fishingApi.js';
 import { fishSvg } from '../fishdex/fishArt.js';
 import { fishPhotoUrl } from '../fishdex/fishPhoto.js';
@@ -136,12 +136,6 @@ const when = (iso) => {
   if (Number.isNaN(d.getTime())) return '';
   const p = (n) => String(n).padStart(2, '0');
   return `${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
-};
-
-const reasonLabel = (reasonType, t) => {
-  const key = `bagReason${String(reasonType || '').toLowerCase().replace(/(^|_)([a-z])/g, (_, __, letter) => letter.toUpperCase())}`;
-  const label = t(key);
-  return label === key ? reasonType : label;
 };
 
 export function Coins({ coins, onMore, t }) {

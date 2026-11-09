@@ -38,14 +38,12 @@ export default function StoryOps({ player, api, onDone }) {
   };
 
   const ev = data.evidence || {};
-  const biz = data.business || {};
   return (
     <section className="story-admin">
       <h3>메인 스토리 운영</h3>
       <dl>
         <dt>지금 막</dt><dd><b>{data.actTitle}</b> <code>{data.act}</code>{data.epilogueChallenge && ' · 에필로그 도전'}</dd>
         <dt>장 · 단계</dt><dd>{data.chapter}장 · {storyStep(data.step)} <small className="muted"><code>{data.step}</code></small> ({statusLabel(data.status)})</dd>
-        <dt>사업</dt><dd>{biz.sector ? `${biz.sector} · 정산 ${biz.settlements}회 · 흑자 ${biz.profitable}회 · 순이익 ${biz.cumulativeNetProfit}냥` : '없음'}</dd>
         <dt>예상 다음 행동</dt><dd>{data.nextAction}</dd>
       </dl>
       <h4>막힌 이유</h4>

@@ -267,3 +267,30 @@ test('재시작 뒤: 서버 실행 상태가 없거나 형식이 틀려도 죽�
     assert.equal(story.retryAt.has(visit.code), false);
   }
 });
+
+test('운전면허 진행이 머리 위 상태로 보인다 (작업지시 4번): 첫 시도는 연습 → 시험 → 합격, 떨어진 뒤엔 재도전 → 불합격', async () => {
+  const { StoryOrchestrator } = await import('../story-orchestrator.mjs');
+  const make = (passOk) => {
+    const statuses = [];
+    const api = async (method, path) => {
+      if (path === '/api/v1/me/main-story/license/test') return { ok: true, json: { attemptId: 'a1' } };
+      if (path === '/api/v1/me/main-story/license') return passOk ? { ok: true, json: {} } : { ok: false, status: 409, json: { message: '너무 빨리 끝냄' } };
+      return { ok: true, json: {} };
+    };
+    let t = 0;
+    const wander = { driving: false };
+    const life = { wander, walkAndWait: async () => true, travelAndWait: async () => true };
+    const o = new StoryOrchestrator({ api, life, card: { nickname: '면허' }, now: () => t, sleep: async (ms) => { t += ms; } });
+    o.travel = async () => true;
+    o.status = (s) => statuses.push(s);
+    return { o, statuses };
+  };
+  const pass = make(true);
+  const r = await pass.o.license({}, () => {});
+  assert.equal(r.summary, '운전면허 합격');
+  assert.deepEqual(pass.statuses.slice(0, 3), ['license_training', 'license_testing', 'license_done']);
+  const fail = make(false);
+  await fail.o.license({}, () => {});
+  await fail.o.license({}, () => {});
+  assert.deepEqual(fail.statuses, ['license_training', 'license_testing', 'license_failed', 'license_retry', 'license_testing', 'license_failed']);
+});

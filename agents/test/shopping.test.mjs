@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SHOPS, ShopOccupancy, Shopping, shopOpen } from '../shopping.mjs';
+import { SHOPS, ShopOccupancy, Shopping, shopOpen, wearableFor } from '../shopping.mjs';
 import { WalkGrid, Wanderer } from '../walk.mjs';
 import { Goals } from '../goals.mjs';
 
@@ -43,7 +43,7 @@ function server({ coins = 20_000, house = [], buy = null } = {}) {
 }
 
 /** 가상 시계: sleep 하면 걸음도 같이 진행 */
-function setup(opts = {}, { now0 = Date.parse('2026-11-07T12:00:00+09:00'), travelOk = true, shops = SHOPS, occupancy = new ShopOccupancy(), peopleIn = () => 0, who = card } = {}) {
+function setup(opts = {}, { now0 = Date.parse('2026-11-07T12:00:00+09:00'), travelOk = true, shops = { furniture: SHOPS.furniture }, occupancy = new ShopOccupancy(), peopleIn = () => 0, who = card } = {}) {
   let t = now0;
   const wander = new Wanderer(grid, who, { rng: () => 0.5 });
   wander.autopilot = false;
@@ -176,8 +176,62 @@ test('살 게 사라짐: 둘러보는 사이 돈이 없어지면 구경만 하�
   assert.ok(a.s.calls.every((c) => c.path !== '/api/v1/me/customization/purchases'));
 });
 
-test('가게 문 자리가 걷기 지도에 있다 (가구점)', () => {
-  for (const shop of Object.values(SHOPS)) assert.ok(grid.spots.some((s) => s.id === shop.spot), shop.id);
+test('가게 문 자리: 걷기 지도 명소에 있거나, 문 좌표 16칸 안에 걷기 칸이 있다 (가구점 · 옷가게 · 성형외과 · 미용실)', () => {
+  const shopping = new Shopping({ card, api: async () => ({ ok: false }), wander: new Wanderer(grid, card, { rng: () => 0.5 }) });
+  for (const shop of Object.values(SHOPS)) {
+    const spot = grid.spots.find((s) => s.id === shop.spot) ?? shopping.doorOf(shop);
+    assert.ok(spot && grid.canWalk(spot.x, spot.z), shop.id);
+  }
+});
+
+test('옷 · 얼굴 · 머리 고르기: 그 가게가 파는 칸 · 안 가진 것 · 안 입은 것 · 쓸 수 있는 냥의 15% 안', () => {
+  const cat = [
+    { id: 'tee', slot: 'top', kind: 'top', price: 200 }, { id: 'cap', slot: 'hat', kind: 'hat', price: 300 },
+    { id: 'eyes', slot: 'eyeItem', kind: 'eyeItem', price: 300 }, { id: 'bob', slot: 'hairItem', kind: 'hairItem', price: 250 },
+    { id: 'gift', slot: 'top', kind: 'top', price: 0, reward: true }, { id: 'chair', kind: 'furniture', price: 100 },
+  ];
+  const state = (inventory = {}, equipped = {}) => ({ coin: 10_000, catalog: cat, customization: { inventory, equipped } });
+  assert.equal(wearableFor(SHOPS.boutique, state(), card, 10_000).slot === 'top' || wearableFor(SHOPS.boutique, state(), card, 10_000).slot === 'hat', true);
+  assert.equal(wearableFor(SHOPS.clinic, state(), card, 10_000).id, 'eyes');
+  assert.equal(wearableFor(SHOPS.salon, state(), card, 10_000).id, 'bob');
+  assert.equal(wearableFor(SHOPS.salon, state({ bob: 1 }), card, 10_000), null, '이미 가짐');
+  assert.equal(wearableFor(SHOPS.clinic, state({}, { eyeItem: 'eyes' }), card, 10_000), null, '이미 그 얼굴');
+  assert.equal(wearableFor(SHOPS.salon, state(), card, 1000), null, '1000냥의 15% = 150냥 < 250냥');
+});
+
+test('미용실: 문 앞 → 가게 안 → 의자에 앉아 → 머리 사서 바로 바꾸고(원장 · 장비) 섬에 새 외모를 알린 뒤 나온다', async () => {
+  const cat = [{ id: 'bob', slot: 'hairItem', kind: 'hairItem', name: '단발', price: 250 }];
+  let t = Date.parse('2026-11-07T12:00:00+09:00');
+  const wander = new Wanderer(grid, card, { rng: () => 0.5 });
+  wander.autopilot = false;
+  const st = { coins: 10_000, inventory: {}, equipped: {} };
+  const calls = [];
+  const api = async (method, path, body) => {
+    calls.push({ method, path, body, place: wander.place });
+    const ok = (json) => ({ ok: true, status: 200, json });
+    if (path === '/api/v1/customization/items') return ok(cat);
+    if (path === '/api/v1/me/customization') return ok({ coins: st.coins, house: [], inventory: { ...st.inventory }, equipped: { ...st.equipped } });
+    if (path === '/api/v1/me/customization/purchases') { st.coins -= 250; st.inventory.bob = 1; return ok({ itemId: 'bob', price: 250 }); }
+    if (path === '/api/v1/me/customization/equipment') { st.equipped[body.slot] = body.itemId; return ok({ equipped: st.equipped }); }
+    return { ok: false, status: 404, json: {} };
+  };
+  const sleep = async (ms) => { for (let left = ms; left > 0; left -= 100) { t += Math.min(100, left); wander.step(Math.min(100, left) / 1000); } await Promise.resolve(); };
+  const looks = [];
+  const shopping = new Shopping({ card, api, wander, shops: { salon: SHOPS.salon }, rng: () => 0.5, sleep, now: () => t });
+  shopping.onLook = (item) => looks.push({ item: item.id, place: wander.place });
+  const trips = [];
+  const r = await shopping.session({ travel: async (target, why) => { trips.push(why); wander.x = target.x; wander.z = target.z; return true; }, spots: grid.spots });
+  assert.equal(r.count, 1, r.summary);
+  assert.deepEqual(trips, ['shop:salon'], '가게 문 앞까지 걸어감 (명소 목록에 없으면 문 좌표 근처 걷기 칸)');
+  const buy = calls.find((c) => c.path === '/api/v1/me/customization/purchases');
+  const wear = calls.find((c) => c.path === '/api/v1/me/customization/equipment');
+  assert.equal(buy.place, 'shop:salon', '가게 안에서 삼');
+  assert.deepEqual(wear.body, { slot: 'hairItem', itemId: 'bob' });
+  assert.equal(wear.place, 'shop:salon', '가게 안에서 바꿈');
+  assert.deepEqual(looks, [{ item: 'bob', place: 'shop:salon' }], '섬에 새 외모 알림');
+  assert.equal(st.equipped.hairItem, 'bob', '원장에 남음 (재접속해도 그대로)');
+  assert.equal(wander.place, 'world', '나옴');
+  assert.equal(shopping.candidate(), null, '바로 또 가지 않음 (방문 간격 · 외모 바꾼 간격)');
 });
 
 test('Wanderer.walkInside: 실내에서만, 높이 0 으로 곧장 걷는다', () => {

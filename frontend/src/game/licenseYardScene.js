@@ -12,6 +12,7 @@ import { signTexture, canvasTexture, FONT } from './textures.js';
 import { COURSE, ROAD_W, S_W, STOP_SIGN, CROSS, PARKING, LINES, SPEED_LIMIT_KMH, ISLAND, CROSSWALKS, onCourse, courseNearest, pointWidth } from './licenseYard.js';
 import { onPaved } from './licenseHill.js';
 import { buildLicenseExaminer } from './licenseExaminer.js';
+import { licenseCurbTiles, curbTilePositions } from './licenseCurbTiles.js';
 
 const ASPHALT = '#4f5459', ASPHALT_DK = '#43474c', LINE = '#f4f2ea', YEL = '#ffd23f', CURB_DK = '#2a2c31', CONE = '#f28c28', POLE = '#3a3f46';
 const Y0 = 0.035; // 아스팔트 높이 (잔디 위로 살짝)
@@ -68,15 +69,19 @@ export function buildLicenseYard(world) {
     F.box(0.08, 0.012, PARKING.w, LINE, PARKING.x0 + 0.04, Y0 + 0.01, z);
   }
 
-  // 2) 노랑/검정 둥근 연석 (코스 둘레 · 0.45칸마다 색 바뀜) · 입구 양옆
+  // 2) 실제 바깥쪽 길이를 따라 이어지는 연석 — 굽이에서도 타일이 벌어지거나 서로 겹치지 않는다.
+  const curbPositions = [[], []];
   for (const side of [-1, 1]) {
-    for (let i = 0; i < N; i++) {
-      const [x, z, s, tag] = COURSE[i];
-      if (i % 2 || sideGap(i, side)) continue;
-      const [dx, dz] = dir(i), o = side * (pointWidth(i) / 2 + 0.1), px = x + dz * o, pz = z - dx * o;
-      M.box(0.18, 0.08, 0.5, Math.floor(s / 0.45) % 2 ? CURB_DK : YEL, px, 0.04, pz, Math.atan2(dx, dz));
+    for (const { index, corners } of licenseCurbTiles(COURSE, { side, widthAt: pointWidth, skip: sideGap })) {
+      curbPositions[index % 2].push(...curbTilePositions(corners));
     }
   }
+  curbPositions.forEach((positions, i) => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.computeVertexNormals();
+    M.add(geometry, i ? CURB_DK : YEL, I);
+  });
   for (const s of [-1, 1]) for (let x = CROSS.x + ROAD_W / 2 + 0.4, j = 0; x < CROSS.entryX - 0.6; x += 0.45, j++) M.box(0.45, 0.08, 0.18, j % 2 ? CURB_DK : YEL, x, 0.04, CROSS.z + s * (ROAD_W / 2 + 0.1));
   for (const z of PARKING.zs) M.box(0.18, 0.08, PARKING.w, j2(z) ? CURB_DK : YEL, PARKING.x0 - 0.1, 0.04, z);
 

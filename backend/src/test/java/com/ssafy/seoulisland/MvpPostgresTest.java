@@ -488,4 +488,64 @@ class MvpPostgresTest {
         db.sql("DELETE FROM quest_runs WHERE player_id=? AND attempt_no=5").param(u.player).update();
         u.write("/quests/"+QUEST+"/accept","fifth",null,201);
     }
+    @Test void abandonPreservesBagAndCannotProgressOrClaimOldRun() throws Exception {
+        User me=new User(), other=new User();
+        UUID run=me.accept(); me.collect(run,1);
+        long coins=me.balance();
+        int bag=db.sql("SELECT quantity FROM inventory_stacks WHERE player_id=? AND item_definition_id=(SELECT id FROM item_definitions WHERE code='FRUIT')").param(me.player).query(Integer.class).single();
+        other.write("/quest-runs/"+run+"/abandon","foreign-abandon",null,404);
+        String key="abandon:"+run;
+        var first=me.write("/quest-runs/"+run+"/abandon",key,null,200);
+        assertThat(first.path("status").asText()).isEqualTo("ABANDONED");
+        assertThat(me.write("/quest-runs/"+run+"/abandon",key,null,200)).isEqualTo(first);
+        me.write("/quest-runs/"+run+"/abandon","retry:"+run,null,200);
+        me.write("/quest-runs/"+run+"/claim","claim-abandoned",null,422);
+        me.write("/collectibles/"+spawn(2)+"/collect","collect-abandoned",Map.of("questRunId",run),409);
+        assertThat(me.balance()).isEqualTo(coins);
+        assertThat(db.sql("SELECT quantity FROM inventory_stacks WHERE player_id=? AND item_definition_id=(SELECT id FROM item_definitions WHERE code='FRUIT')").param(me.player).query(Integer.class).single()).isEqualTo(bag);
+        UUID fresh=me.accept(); assertThat(fresh).isNotEqualTo(run);
+        assertThat(me.call("GET","/me/quest-runs/"+fresh,null,null,200).path("currentCount").asInt()).isEqualTo(bag);
+        me.login();
+        assertThat(me.call("GET","/me/quest-runs/"+run,null,null,200).path("status").asText()).isEqualTo("ABANDONED");
+    }
+
+    @Test void abandonedDailyAndOnceQuestsCanBeAcceptedAgainWithoutBonusOrReward() throws Exception {
+        User me=new User();
+        var daily=quests.quests().stream().filter(q -> "DAILY".equals(q.get("repeatType")) && Boolean.TRUE.equals(q.get("dailyAvailable"))).findFirst().orElseThrow();
+        String once=db.sql("SELECT code FROM quest_definitions WHERE repeat_type='ONCE' AND prerequisite_quest_id IS NULL AND status='ACTIVE' LIMIT 1").query(String.class).single();
+        for (String code:List.of((String)daily.get("code"),once)) {
+            String run=me.write("/quests/"+code+"/accept",UUID.randomUUID().toString(),null,201).path("questRunId").asText();
+            me.write("/quest-runs/"+run+"/abandon",UUID.randomUUID().toString(),null,200);
+            var fresh=me.write("/quests/"+code+"/accept",UUID.randomUUID().toString(),null,201);
+            assertThat(fresh.path("currentCount").asInt()).isZero();
+            assertThat(fresh.path("questRunId").asText()).isNotEqualTo(run);
+        }
+        assertThat(me.call("GET","/me/daily-quest-bonus",null,null,200).path("completed").asInt()).isZero();
+        assertThat(db.sql("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='QUEST_REWARD'").param(me.player).query(Long.class).single()).isZero();
+    }
+
+    @Test void abandonRejectsClaimedExpiredAndUnknownRunsAndIgnoresClientFields() throws Exception {
+        User me=new User(); UUID run=me.accept();
+        me.write("/quest-runs/"+run+"/abandon","body-abandon",Map.of("rewardCoins",10000),400);
+        for (String state:List.of("CLAIMED","EXPIRED")) {
+            db.sql("UPDATE quest_runs SET status=? WHERE id=?").params(state,run).update();
+            me.write("/quest-runs/"+run+"/abandon",UUID.randomUUID().toString(),null,409);
+        }
+        me.write("/quest-runs/"+UUID.randomUUID()+"/abandon","missing-abandon",null,404);
+    }
+
+    @Test void reacceptWithEnoughCollectedItemsIsReadyWithoutDuplicatingInventory() throws Exception {
+        User me=new User(); UUID old=me.accept();
+        int target=db.sql("SELECT target_count FROM quest_runs WHERE id=?").param(old).query(Integer.class).single();
+        db.sql("UPDATE inventory_stacks SET quantity=?,reserved_quantity=2 WHERE player_id=? AND item_definition_id=(SELECT id FROM item_definitions WHERE code='FRUIT')").params(target+2,me.player).update();
+        me.write("/quest-runs/"+old+"/abandon","abandon-stock:"+old,null,200);
+        UUID fresh=me.accept();
+        var detail=me.call("GET","/me/quest-runs/"+fresh,null,null,200);
+        assertThat(detail.path("status").asText()).isEqualTo("READY_TO_CLAIM");
+        assertThat(detail.path("currentCount").asInt()).isEqualTo(target);
+        assertThat(db.sql("SELECT quantity FROM inventory_stacks WHERE player_id=? AND item_definition_id=(SELECT id FROM item_definitions WHERE code='FRUIT')").param(me.player).query(Integer.class).single()).isEqualTo(target+2);
+        me.write("/quest-runs/"+fresh+"/claim","claim-stock:"+fresh,null,201);
+        assertThat(db.sql("SELECT quantity FROM inventory_stacks WHERE player_id=? AND item_definition_id=(SELECT id FROM item_definitions WHERE code='FRUIT')").param(me.player).query(Integer.class).single()).isEqualTo(2);
+    }
+
 }

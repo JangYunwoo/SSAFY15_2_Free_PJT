@@ -120,8 +120,9 @@ export class FpsBattleInterface extends FpsDuelInterface {
     this.root.querySelector('[data-countdown]').hidden=true;this.root.querySelector('[data-result]').hidden=mode!=='result';
     this.controls.enter.hidden=!['ready','pause'].includes(mode);
     this.controls.enter.textContent=mode==='pause'?'계속하기':'경기 들어가기';
-    this.controls.retry.hidden=mode!=='failed';this.controls.rematch.hidden=true;
+    this.controls.retry.hidden=mode!=='failed';this.controls.rematch.hidden=mode!=='result';
+    this.controls.rematch.textContent='같은 참가자와 재경기';
     this.controls.leave.hidden=false;
-    if(changed){const target=[this.controls.enter,this.controls.retry,this.controls.leave].find(button=>!button.hidden);target?.focus();}
+    if(changed){const target=[this.controls.enter,this.controls.retry,this.controls.rematch,this.controls.leave].find(button=>!button.hidden);target?.focus();}
   }
 }

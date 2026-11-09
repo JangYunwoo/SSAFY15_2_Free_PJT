@@ -151,4 +151,35 @@ class NpcRequestsDbTest {
         assertThat(stats.body()).containsKeys("turns", "mode", "fallback", "refusals", "conversations", "latency", "npcs");
         assertThat((Map<String, Object>) stats.body().get("latency")).containsKey("request");
     }
+    @Test void abandonOnlyOwnOpenRequestAndNeverPaysOrConsumes() {
+        ApiClient api=new ApiClient(port); AdminFixtures fixtures=new AdminFixtures(api,jdbc);
+        var me=fixtures.member(); var other=fixtures.member();
+        openRequest(me.playerId(),"mongsil","mongsil.deliver_lettuce","deliver","CROP_LETTUCE");
+        UUID id=jdbc.queryForObject("SELECT id FROM npc_requests WHERE player_id=?",UUID.class,me.playerId());
+        long before=coins(me.playerId());
+        String path="/api/v1/npcs/requests/"+id;
+        assertThat(api.send("DELETE",path,null,null).status()).isEqualTo(401);
+        assertThat(api.send("DELETE",path,null,other.cookie()).status()).isEqualTo(204);
+        assertThat(rows.openOf(me.playerId(),Instant.now().minusSeconds(60))).hasSize(1);
+        assertThat(api.send("DELETE",path,null,me.cookie()).status()).isEqualTo(204);
+        assertThat(api.send("DELETE",path,null,me.cookie()).status()).isEqualTo(204);
+        assertThat(rows.openOf(me.playerId(),Instant.now().minusSeconds(60))).isEmpty();
+        assertThat(coins(me.playerId())).isEqualTo(before);
+        assertThat(rows.open(me.playerId(),"mongsil",NpcState.day(Instant.now()),new NpcRequests.Request("test", "deliver", null, "CROP_LETTUCE", null, null, 10, "happy", "ask", "thanks"),Instant.now())).isTrue();
+    }
+
+    @Test void abandoningReadyRequestBlocksStaleFinishAndDoneRequestIsPreserved() {
+        ApiClient api=new ApiClient(port); var me=new AdminFixtures(api,jdbc).member();
+        openRequest(me.playerId(),"rangi","rangi.tell_mongsil","tell","mongsil");
+        rows.progress(me.playerId(),"tell","mongsil",null,Instant.EPOCH);
+        var stale=rows.openOf(me.playerId(),Instant.EPOCH).getFirst();
+        rows.abandon(me.playerId(),stale.id());
+        assertThat(rows.finish(me.playerId(),stale,100,500,Instant.EPOCH,Instant.now())).isNull();
+        openRequest(me.playerId(),"rangi","rangi.tell_mongsil","tell","mongsil");
+        jdbc.update("UPDATE npc_requests SET state='done' WHERE player_id=?",me.playerId());
+        UUID done=jdbc.queryForObject("SELECT id FROM npc_requests WHERE player_id=?",UUID.class,me.playerId());
+        rows.abandon(me.playerId(),done);
+        assertThat(jdbc.queryForObject("SELECT state FROM npc_requests WHERE id=?",String.class,done)).isEqualTo("done");
+    }
+
 }

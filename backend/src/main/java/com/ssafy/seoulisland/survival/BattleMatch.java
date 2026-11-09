@@ -14,7 +14,7 @@ final class BattleMatch {
     static final int MAX_BULLETS=512,PREWARM_BULLETS=64;
     final ArrayDeque<Bullet> freeBullets=new ArrayDeque<>(MAX_BULLETS);
     final Random random;
-    UUID host;
+    UUID host,rematchRoom;
     String phase="waiting";
     long startsAt,finishedAt,lastStep,lastBroadcast;
     double elapsed,scale=1;
@@ -22,6 +22,9 @@ final class BattleMatch {
     final Set<Integer> supplies=new HashSet<>();
     final List<double[]> zoneCenters=new ArrayList<>();
     boolean practice,manualStart;
+    /** 상주 에이전트 방 (작업지시 3번): 에이전트가 실제 자리 · 준비 상태로 기다리다 사람이 들어오면 함께 시작 */
+    boolean resident;
+    long firstHumanAt;
     String lobbyMode="queue",roomName="그림 총 배틀로얄",visibility="public",joinCode,gameMode="solo";
     String difficulty="normal";
     BattleFpsBridge.Match fps;
@@ -81,6 +84,9 @@ final class BattleMatch {
         final Map<String,Integer> ammo=new LinkedHashMap<>(Map.of("pistol",0,"rifle",0,"shotgun",0));
         double x,z,yaw,pitch,hp=100,damage,survived,ix,iz,fireAt,footAt;
         boolean alive=true,left,fire,bot,crouched,prone,sprintWanted,aim,autoAmmo,ready;
+        /** 상주 에이전트 자리: 실제 에이전트 계정 · 경기 중에는 FPS 워커 두뇌가 이 에이전트의 숙련도(skill)로 움직인다 */
+        boolean agent;
+        Map<String,Object> skill;
         FireAim fireIntent;
         double lift,vaultReady;
         BattleLocomotion.Vault vault;
@@ -120,11 +126,31 @@ final class BattleMatch {
     }
     void clearBullets(){for(Bullet b:bullets)recycleBullet(b);bullets.clear();}
     synchronized void join(UUID id,String name,JsonNode art,JsonNode look,long now){
+        // 사람 먼저: 꽉 찬 상주 방이면 에이전트 한 명이 자리를 비켜 준다
+        if(phase.equals("waiting")&&players.size()>=8&&!players.containsKey(id))yieldAgent();
         require(phase.equals("waiting")&&players.size()<8,"참가할 수 없는 방이에요");
         if(players.containsKey(id))return;
         Fighter fighter=new Fighter(id,name,art,look,now);if(gameMode.equals("team")){long one=players.values().stream().filter(p->!p.left&&p.team==1).count(),two=players.values().stream().filter(p->!p.left&&p.team==2).count();fighter.team=one<=two?1:2;}players.put(id,fighter);if(host==null)host=id;rosterVersion++;
     }
     synchronized void addPracticeBots(long now){addPracticeBots(now,null);}
+    /** 상주 에이전트 앉히기: 실제 계정 id · 이름, 연결된 것으로 · 준비 완료. 경기 중 입력은 FPS 워커 두뇌(skill) */
+    synchronized void seatAgent(UUID id,String name,Map<String,Object> skill,long now){
+        require(phase.equals("waiting")&&players.size()<8,"참가할 수 없는 방이에요");
+        if(players.containsKey(id)){Fighter p=players.get(id);if(!p.left)return;players.remove(id);}
+        Fighter fighter=new Fighter(id,name,null,null,now);fighter.bot=true;fighter.agent=true;fighter.ready=true;fighter.skill=skill;
+        if(gameMode.equals("team")){long one=players.values().stream().filter(p->!p.left&&p.team==1).count(),two=players.values().stream().filter(p->!p.left&&p.team==2).count();fighter.team=one<=two?1:2;}
+        players.put(id,fighter);if(host==null)host=id;rosterVersion++;
+    }
+    long humans(){return players.values().stream().filter(p->!p.bot&&!p.left).count();}
+    long agentSeats(){return players.values().stream().filter(p->p.agent&&!p.left).count();}
+    java.util.Set<UUID> agentIds(){java.util.Set<UUID> out=new java.util.HashSet<>();for(Fighter p:players.values())if(p.agent)out.add(p.id);return out;}
+    /** 대기실에서 에이전트 한 명 내보내기 (사람에게 자리 양보). 비켜 준 id (없으면 null) */
+    synchronized UUID yieldAgent(){
+        if(!phase.equals("waiting"))return null;
+        Fighter out=players.values().stream().filter(p->p.agent&&!p.left).findFirst().orElse(null);
+        if(out==null)return null;
+        players.remove(out.id);if(Objects.equals(host,out.id))host=nextHost();rosterVersion++;return out.id;
+    }
     /** 같이 하는 섬 주민 (npc-play-friends 3): 첫 봇이 그 주민 이름을 쓴다. 두뇌는 다른 봇과 같고, 혼자 하는 연습방이라 내 화면에만 보인다 */
     static String companionName(String name){
         if(name==null)return null;String n=name.strip();

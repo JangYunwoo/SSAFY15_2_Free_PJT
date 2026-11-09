@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { useUi, questCompleted } from '../game/ui.js';
+import { ui, useUi, questCompleted } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { questApi, newKey } from '../api/questApi.js';
 import { questState, remaining } from '../game/storyQuest.js';
 import { QUEST_LOG_TABS } from '../game/questLogTabs.js';
 import { localizedErrorMessage, useI18n } from '../i18n.js';
 import { englishContent, localizeQuest, localizeNpcName } from '../i18n/content.js';
+import { npcApi } from '../api/npcApi.js';
+import QuestAbandonDialog from './QuestAbandonDialog.jsx';
 
 // 📖 퀘스트 수첩: 수락·진행·완료 장소 확인과 지도·길 안내·자동이동
 //  HUD 📖 퀘스트 버튼·진행 표시를 누르거나 Q 키로 열고 Esc·Q 로 닫음 · ui.questLog = { tab }
@@ -28,6 +30,8 @@ function Log({ engine, tab, code }) {
   const alive = useRef(true);
   const keys = useRef(new Map());
   const [busy, setBusy] = useState(false), [message, setMessage] = useState('');
+  const [abandonTarget, setAbandonTarget] = useState(null);
+  const abandoning = useRef(false);
   const requests = useUi((s) => s.npcRequests || []); // 받은 주민 부탁 (engine 이 주민 수첩으로 채움)
   useEffect(() => {
     if (!code || data.state !== 'ok') return;
@@ -37,7 +41,7 @@ function Log({ engine, tab, code }) {
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
   useEffect(() => {
-    const onKey = (e) => { if ((e.key === 'Escape' || e.code === 'KeyQ') && e.target.tagName !== 'INPUT') { e.preventDefault(); sfx.click(); engine.closeQuestLog(); } };
+    const onKey = (e) => { if (e.defaultPrevented || e.target.closest?.('dialog')) return; if ((e.key === 'Escape' || e.code === 'KeyQ') && e.target.tagName !== 'INPUT') { e.preventDefault(); sfx.click(); engine.closeQuestLog(); } };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
   }, [engine]);
@@ -75,6 +79,30 @@ function Log({ engine, tab, code }) {
     } finally { if (alive.current) setBusy(false); }
   };
 
+  const abandon = async () => {
+    if (!abandonTarget || abandoning.current || busy) return;
+    const target = abandonTarget;
+    const action = `abandon:${target.requestId || target.run.questRunId}`;
+    if (!keys.current.has(action)) keys.current.set(action, newKey());
+    abandoning.current = true; setBusy(true); setMessage('');
+    try {
+      if (target.requestId) await npcApi.abandonRequest(target.requestId);
+      else await questApi.abandon(target.run.questRunId, keys.current.get(action));
+      if (!alive.current) return;
+      keys.current.delete(action);
+      setAbandonTarget(null);
+      // 서버에서 포기 성공 후에만 수첩/HUD의 활성 항목을 제거한다.
+      if (target.requestId) ui.set({ npcRequests: (ui.get().npcRequests || []).filter((q) => q.requestId !== target.requestId) });
+      else setData((old) => ({ ...old, runs: old.runs.map((r) => r.questRunId === target.run.questRunId ? { ...r, status: 'ABANDONED' } : r) }));
+      setMessage(t('questLogAbandoned'));
+      await engine.refreshQuests();
+    } catch (error) {
+      if (!alive.current) return;
+      if (error.status && error.status < 500) keys.current.delete(action);
+      setMessage(why(error, t));
+    } finally { abandoning.current = false; if (alive.current) setBusy(false); }
+  };
+
   const claimBonus = async () => {
     if (busy || !data.bonus?.eligible) return;
     const action = `daily-bonus:${data.bonus.periodStart}`;
@@ -107,8 +135,8 @@ function Log({ engine, tab, code }) {
     const states = data.quests.map((q) => ({ quest: q, ...questState(q, data.runs) }));
     const order = { open: 0, locked: 1 };
     const lists = {
-      active: [...requests.map((q) => <NpcRequest key={q.code} quest={q} />),
-        ...active.map((r) => <Active key={r.questRunId} run={r} quest={byCode[r.questCode]} engine={engine} />)],
+      active: [...requests.map((q) => <NpcRequest key={q.code} quest={q} busy={busy} onAbandon={setAbandonTarget} />),
+        ...active.map((r) => <Active key={r.questRunId} run={r} quest={byCode[r.questCode]} engine={engine} busy={busy} onAbandon={setAbandonTarget} />)],
       open: states.filter((s) => s.state in order).sort((a, b) => order[a.state] - order[b.state])
         .map((s) => <Open key={s.quest.code} quest={s.quest} locked={s.state === 'locked' ? byCode[s.prerequisite] || { title: s.prerequisite } : null} engine={engine} />),
       done: data.runs.filter((r) => r.status === 'CLAIMED').sort((a, b) => String(b.claimedAt).localeCompare(String(a.claimedAt)))
@@ -124,7 +152,7 @@ function Log({ engine, tab, code }) {
           <span><b>{t('questLogDailyBonus', { amount: data.bonus.rewardCoins })}</b><small>{t('questLogDailyProgress', { current: data.bonus.completed, total: data.bonus.total })}</small></span>
           <button type="button" className="btn green" disabled={busy || !data.bonus.eligible} onClick={claimBonus}>{t(data.bonus.claimed ? 'questLogDailyBonusDone' : 'questLogDailyBonusClaim')}</button>
         </div>}
-        <ul className="quest-list">{quests.map((q) => <Routine key={q.code} quest={q} runs={data.runs} engine={engine} busy={busy} act={act} />)}</ul></>;
+        <ul className="quest-list">{quests.map((q) => <Routine key={q.code} quest={q} runs={data.runs} engine={engine} busy={busy} act={act} onAbandon={setAbandonTarget} />)}</ul></>;
     } else body = lists[tab]?.length ? <ul className="quest-list">{lists[tab]}</ul> : <p className="bag-empty">{empty[tab]}</p>;
   }
 
@@ -139,16 +167,17 @@ function Log({ engine, tab, code }) {
       </div>
       {message && <p className="quest-state" role="status">{message}</p>}
       {body}
+      {abandonTarget && <QuestAbandonDialog title={abandonTarget.title} busy={busy} onCancel={() => setAbandonTarget(null)} onConfirm={abandon} error={message} />}
     </div>
   );
 }
 
-function Routine({ quest, runs, engine, busy, act }) {
+function Routine({ quest, runs, engine, busy, act, onAbandon }) {
   const { t } = useI18n();
   const [now, setNow] = useState(Date.now);
   const state = questState(quest, runs), run = state.run;
   const daily = quest.repeatType === 'DAILY', config = quest.objectiveConfig || {};
-  const used = runs.filter((r) => r.questCode === quest.code && (!quest.periodStart || Date.parse(r.acceptedAt) >= Date.parse(quest.periodStart) || Date.parse(r.claimedAt) >= Date.parse(quest.periodStart))).length;
+  const used = runs.filter((r) => r.status !== 'ABANDONED' && r.questCode === quest.code && (!quest.periodStart || Date.parse(r.acceptedAt) >= Date.parse(quest.periodStart) || Date.parse(r.claimedAt) >= Date.parse(quest.periodStart))).length;
   const latestClaim = runs.filter((r) => r.questCode === quest.code && r.claimedAt).map((r) => Date.parse(r.claimedAt)).sort((a,b) => b-a)[0];
   const waiting = config.cooldownSeconds && latestClaim && now < latestClaim + config.cooldownSeconds * 1000;
   useEffect(() => {
@@ -167,6 +196,7 @@ function Routine({ quest, runs, engine, busy, act }) {
       {visit(quest) && state.state !== 'done' && state.state !== 'ready' && <Checkpoints quest={quest} run={run} engine={engine} />}
       {!visit(quest) && state.state === 'active' && <CollectionLocations code={quest.code} engine={engine} />}
     </details>
+    {run && <AbandonButton busy={busy} onClick={() => onAbandon({ title: quest.title, run })} />}
     {state.state === 'ready' ? <button className="btn green" disabled={busy} onClick={() => act(quest, run)}>{t('questClaimReward')}</button>
       : state.state === 'active' ? null
       : state.state === 'done' ? null
@@ -231,7 +261,7 @@ function Checkpoints({ quest, run, engine }) {
   );
 }
 
-function Active({ run, quest, engine }) {
+function Active({ run, quest, engine, busy, onAbandon }) {
   const { language, t } = useI18n();
   const ready = run.status === 'READY_TO_CLAIM', pct = Math.min(100, (run.currentCount / run.targetCount) * 100);
   const rawGiver = engine.questGiver(run.questCode)?.giver;
@@ -247,12 +277,13 @@ function Active({ run, quest, engine }) {
       {visit(quest) && !ready ? <Checkpoints quest={quest} run={run} engine={engine} /> : null}
       {!visit(quest) && !ready && <CollectionLocations code={run.questCode} engine={engine} />}
       <Giver code={run.questCode} engine={engine} stage={t(ready ? 'questLogRewardLocation' : 'questLogQuestLocation')} />
+      <AbandonButton busy={busy} onClick={() => onAbandon({ title: quest?.title || run.questCode, run })} />
     </li>
   );
 }
 
 // 받은 주민 부탁 한 줄 (수락한 [🙋 부탁 있어?]): 했으면 그 주민에게 다시 말 걸어 알리면 끝 (냥은 서버가 정함)
-function NpcRequest({ quest }) {
+function NpcRequest({ quest, busy, onAbandon }) {
   const { language, t } = useI18n();
   const ready = quest.status === 'READY_TO_CLAIM';
   return (
@@ -260,9 +291,15 @@ function NpcRequest({ quest }) {
       <span className="quest-kind daily">{t('questKindRequest')}</span>
       <div className="quest-row"><b>{quest.icon} {englishContent(quest.title, { language, code: quest.code, fallback: 'Resident request' })}</b></div>
       <div className="quest-progress"><i style={{ width: `${ready ? 100 : 0}%` }} /></div>
+      {quest.requestId && <AbandonButton busy={busy} onClick={() => onAbandon({ title: quest.title, requestId: quest.requestId })} />}
       <p className="quest-state">{englishContent(quest.next, { language, code: `${quest.code}_NEXT`, fallback: ready ? 'Return to the resident.' : 'Complete the resident’s request.' , overrides: { [`${quest.code}_NEXT`]: ready ? 'Return to the resident.' : 'Complete the resident’s request.' } })}</p>
     </li>
   );
+}
+
+function AbandonButton({ busy, onClick }) {
+  const { t } = useI18n();
+  return <div className="quest-abandon-action"><button type="button" className="quest-abandon-link" disabled={busy} onClick={onClick}>{t('questLogAbandon')}</button></div>;
 }
 
 function CollectionLocations({ code, engine }) {

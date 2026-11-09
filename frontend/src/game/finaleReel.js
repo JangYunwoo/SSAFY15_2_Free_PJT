@@ -26,7 +26,6 @@ const CHIPS = [
   ['cars', '🚗', (s, t, fmt) => (num(s.vehicles) || num(s.drawnRides)) && [num(s.vehicles) && t('finaleChipCars', { count: fmt(s.vehicles) }), num(s.drawnRides) && t('finaleChipDrawnRides', { count: fmt(s.drawnRides) })].filter(Boolean).join(' · ')],
   ['races', '🏁', (s, t, fmt) => num(s.racesFinished) && t('finaleChipRaces', { count: fmt(s.racesFinished), first: num(s.bestRaceRank) === 1 ? t('finaleChipFirstPlace') : '' })],
   ['fish', '🎣', (s, t, fmt) => (num(s.fishCaught) || num(s.fishSold)) && (num(s.fishCaught) ? t('finaleChipFishCaught', { count: fmt(s.fishCaught) }) : t('finaleChipFishSold', { count: fmt(s.fishSold) }))],
-  ['business', '🏢', (s, t, fmt) => s.businessName && (num(s.businessSettlements) ? t('finaleChipBusinessSettled', { name: s.businessName, count: fmt(s.businessSettlements) }) : t('finaleChipBusinessRun', { name: s.businessName }))],
   ['homes', '🏠', (s, t, fmt) => (s.premiumApartment ? t('finaleChipPremiumHome') : num(s.homes) && t('finaleChipHomes', { count: fmt(s.homes) }))],
   ['deliveries', '🛵', (s, t, fmt) => num(s.deliveries) && t('finaleChipDeliveries', { count: fmt(s.deliveries) })],
   ['crops', '🥕', (s, t, fmt) => num(s.cropsSold) && t('finaleChipCrops', { count: fmt(s.cropsSold) })],
@@ -51,7 +50,7 @@ export function buildFinaleRecap(stats = {}, { nickname, t = defaultT, formatNum
   if (!chips.length) chips.push({ id: 'arrival', icon: '🏙️', text: t('finaleChipArrival') });
   const home = s.premiumApartment ? '🏙️' : num(s.homes) ? '🏠' : null;
   const car = num(s.vehicles) || s.firstCar ? '🚗' : num(s.drawnRides) ? '🎨' : null;
-  const subtitle = s.premiumApartment || s.businessName ? t('finaleSubtitleRich', { name })
+  const subtitle = s.premiumApartment ? t('finaleSubtitleRich', { name })
     : home || car ? t('finaleSubtitlePlace', { name }) : t('finaleSubtitleResident', { name });
   return { name, chips, home, car, title: t('finaleTitle'), subtitle };
 }

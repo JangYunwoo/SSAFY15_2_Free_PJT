@@ -20,7 +20,7 @@ export function npcRequestQuests(residents) {
       const label = String(r.request.label);
       const title = label.replace(/^\P{L}+/u, '') || label;
       const icon = label.slice(0, label.length - title.length).trim() || '🙋';
-      return { code: npcRequestQuestCode(r.code), npc: r.code, title: `${r.name} · ${title}`, icon, repeatType: 'DAILY',
+      return { code: npcRequestQuestCode(r.code), npc: r.code, requestId: r.request.id, title: `${r.name} · ${title}`, icon, repeatType: 'DAILY',
         current: ready ? 1 : 0, target: 1, status: ready ? 'READY_TO_CLAIM' : 'IN_PROGRESS',
         next: ready ? `${r.name}에게 돌아가 알려 주기` : `다 하면 ${r.name}에게 다시 말 걸기` };
     });

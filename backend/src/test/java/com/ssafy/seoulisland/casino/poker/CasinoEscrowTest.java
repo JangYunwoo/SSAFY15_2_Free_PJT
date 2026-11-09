@@ -30,7 +30,7 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = PostgresInitializer.class)
 class CasinoEscrowTest {
-    static final long BUY_IN = 1000;
+    static final long BUY_IN = 100;
 
     @Autowired JdbcTemplate jdbc;
     @Autowired CasinoEscrow escrow;
@@ -68,8 +68,8 @@ class CasinoEscrowTest {
         PokerTable t = s.rooms.values().iterator().next();
         s.join(b, t.id);
         s.join(b, t.id); // 다시 눌러도 한 번만
-        assertThat(coins(a)).isEqualTo(4000);
-        assertThat(coins(b)).isEqualTo(4000);
+        assertThat(coins(a)).isEqualTo(4900);
+        assertThat(coins(b)).isEqualTo(4900);
         assertThat(status(b)).isEqualTo("OPEN");
 
         // 한 판: 먼저 차례인 사람이 폴드 → 블라인드만 오감. 판이 끝나면 확정 칩이 원장에
@@ -82,10 +82,10 @@ class CasinoEscrowTest {
         assertThat(jdbc.queryForObject("SELECT confirmed_chips FROM casino_escrows WHERE player_id=?", Integer.class, a.playerId())).isEqualTo(chipsA);
 
         s.leave(b, t.id);
-        assertThat(coins(b)).isEqualTo(4000 + chipsB);
+        assertThat(coins(b)).isEqualTo(4900 + chipsB);
         assertThat(status(b)).isEqualTo("SETTLED");
         s.leave(a, t.id); // 마지막 사람 → 테이블 닫힘
-        assertThat(coins(a)).isEqualTo(4000 + chipsA);
+        assertThat(coins(a)).isEqualTo(4900 + chipsA);
         assertThat(coins(a) + coins(b)).isEqualTo(10_000); // 냥 합은 그대로
         assertThat(escrow.settle(CasinoEscrow.key(t.id, a.playerId(), UUID.randomUUID()), 999)).isZero(); // 없는 줄
     }
@@ -125,8 +125,8 @@ class CasinoEscrowTest {
         // 새 프로세스 기동 (메모리 테이블은 사라짐)
         int refunded = escrow.refundOpen();
         assertThat(refunded).isGreaterThanOrEqualTo(2);
-        assertThat(coins(a)).isEqualTo(4000 + chipsA);
-        assertThat(coins(b)).isEqualTo(4000 + chipsB);
+        assertThat(coins(a)).isEqualTo(4900 + chipsA);
+        assertThat(coins(b)).isEqualTo(4900 + chipsB);
         assertThat(status(a)).isEqualTo("REFUNDED");
 
         escrow.refundOpen(); // 두 번 기동해도 그대로
@@ -135,8 +135,8 @@ class CasinoEscrowTest {
                 assertThat(escrow.settle(seat.escrow, seat.chips)).isZero(); // 죽은 줄 알았던 프로세스가 늦게 정산해도 한 번만
             }
         }
-        assertThat(coins(a)).isEqualTo(4000 + chipsA);
-        assertThat(coins(b)).isEqualTo(4000 + chipsB);
+        assertThat(coins(a)).isEqualTo(4900 + chipsA);
+        assertThat(coins(b)).isEqualTo(4900 + chipsB);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='CASINO_PRIZE'", Long.class, a.playerId())).isEqualTo(1);
     }
 
@@ -160,17 +160,17 @@ class CasinoEscrowTest {
         PokerService s=service();s.lounge(lounge);
         var player=player(0);
         lounge.enter(player,"seed-entry-"+player.playerId());
-        jdbc.update("UPDATE casino_lounge_wallets SET balance=10000 WHERE player_id=?",player.playerId());
+        jdbc.update("UPDATE casino_lounge_wallets SET balance=100 WHERE player_id=?",player.playerId());
         var roomState=(java.util.Map<String,Object>)s.create(player,"",true);
         PokerTable table=s.rooms.values().iterator().next();
-        assertThat(roomState.get("chipBalance")).isEqualTo(9000L);
-        assertThat(roomState.get("buyIn")).isEqualTo(1000);
+        assertThat(roomState.get("chipBalance")).isEqualTo(0L);
+        assertThat(roomState.get("buyIn")).isEqualTo(100);
         assertThat(coins(player)).isZero();
-        assertThat(jdbc.queryForObject("SELECT balance FROM casino_lounge_wallets WHERE player_id=?",Long.class,player.playerId())).isEqualTo(9000L);
+        assertThat(jdbc.queryForObject("SELECT balance FROM casino_lounge_wallets WHERE player_id=?",Long.class,player.playerId())).isEqualTo(0L);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM casino_lounge_ledger WHERE player_id=? AND reason='POKER_BUYIN'",Long.class,player.playerId())).isEqualTo(1L);
         s.leave(player,table.id);
         s.leave(player,table.id);
-        assertThat(jdbc.queryForObject("SELECT balance FROM casino_lounge_wallets WHERE player_id=?",Long.class,player.playerId())).isEqualTo(10000L);
+        assertThat(jdbc.queryForObject("SELECT balance FROM casino_lounge_wallets WHERE player_id=?",Long.class,player.playerId())).isEqualTo(100L);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM casino_lounge_ledger WHERE player_id=? AND reason='POKER_SETTLEMENT'",Long.class,player.playerId())).isEqualTo(1L);
         assertThat(coins(player)).isZero();
     }
@@ -180,14 +180,39 @@ class CasinoEscrowTest {
         PokerService s=service();s.lounge(lounge);
         var player=player(5000);
         lounge.enter(player,"poker-init-"+player.playerId());
-        jdbc.update("UPDATE casino_lounge_wallets SET balance=500 WHERE player_id=?",player.playerId());
+        jdbc.update("UPDATE casino_lounge_wallets SET balance=99 WHERE player_id=?",player.playerId());
         assertThatThrownBy(() -> s.create(player,"칩 부족",true))
             .isInstanceOf(ApiProblem.class).hasMessageContaining("카지노 칩이 부족");
         assertThat(s.rooms).isEmpty();
         assertThat(s.membership).isEmpty();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM casino_escrows WHERE player_id=?",Long.class,player.playerId())).isZero();
-        assertThat(jdbc.queryForObject("SELECT balance FROM casino_lounge_wallets WHERE player_id=?",Long.class,player.playerId())).isEqualTo(500L);
+        assertThat(jdbc.queryForObject("SELECT balance FROM casino_lounge_wallets WHERE player_id=?",Long.class,player.playerId())).isEqualTo(99L);
         assertThat(coins(player)).isEqualTo(5000L);
+    }
+
+    @Test
+    void 멀티_포커는_100칩으로_방을_만들고_참가하며_99칩은_거절한다() {
+        PokerService s=service();s.lounge(lounge);
+        var host=player(0);var guest=player(0);
+        for(var player:java.util.List.of(host,guest)){
+            lounge.enter(player,"poker-init-"+player.playerId());
+            jdbc.update("UPDATE casino_lounge_wallets SET balance=100 WHERE player_id=?",player.playerId());
+        }
+        var state=(java.util.Map<String,Object>)s.create(host,"100칩 포커");
+        PokerTable table=s.rooms.values().iterator().next();
+        assertThat(state.get("buyIn")).isEqualTo(100);
+        assertThat(state.get("chipBalance")).isEqualTo(0L);
+        jdbc.update("UPDATE casino_lounge_wallets SET balance=99 WHERE player_id=?",guest.playerId());
+        assertThatThrownBy(()->s.join(guest,table.id)).isInstanceOf(ApiProblem.class).hasMessageContaining("카지노 칩이 부족");
+        assertThat(s.membership).doesNotContainKey(guest.playerId());
+        assertThat(escrow.loungeBalance(guest.playerId())).isEqualTo(99L);
+        jdbc.update("UPDATE casino_lounge_wallets SET balance=100 WHERE player_id=?",guest.playerId());
+        s.join(guest,table.id);
+        assertThat(escrow.loungeBalance(guest.playerId())).isZero();
+        assertThat(table.seats.stream().filter(p->!p.left)).hasSize(2).allMatch(p->p.chips==100);
+        s.leave(guest,table.id);s.leave(host,table.id);
+        assertThat(escrow.loungeBalance(host.playerId())).isEqualTo(100L);
+        assertThat(escrow.loungeBalance(guest.playerId())).isEqualTo(100L);
     }
 
     @Test

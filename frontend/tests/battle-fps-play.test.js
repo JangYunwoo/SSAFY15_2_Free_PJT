@@ -84,6 +84,15 @@ test('remote loadouts materialize only the weapons an actor equips and release t
   view.dispose();assert.deepEqual(released,['rifle','bow']);
 });
 
+test('battle results expose rematch while active combat and observation do not',()=>{
+  const nodes=new Map(),root={dataset:{},querySelector(key){if(!nodes.has(key))nodes.set(key,{hidden:false,textContent:'',classList:{toggle(){}}});return nodes.get(key)}};
+  const controls=Object.fromEntries(['enter','retry','rematch','leave'].map(key=>[key,{hidden:true,focus(){}}]));
+  const ui=Object.assign(Object.create(FpsBattleInterface.prototype),{root,controls,screen:{hidden:false},lobby:{},battleUiReady:true,stack:['result']});
+  ui.show();assert.equal(controls.rematch.hidden,false);assert.equal(controls.rematch.textContent,'같은 참가자와 재경기');
+  for(const mode of ['playing','spectating']){ui.stack=[mode];ui.show();assert.equal(ui.screen.hidden,true);}
+  for(const mode of ['ready','failed']){ui.stack=[mode];ui.show();assert.equal(controls.rematch.hidden,true);}
+});
+
 test('motion changes reach existing weapon views and weapons loaded on a later switch',()=>{
   const modes=new Map();
   const asset=id=>({create(options){modes.set(id,options.reducedMotion);return {root:new THREE.Group(),flash:{},setReducedMotion(value){modes.set(id,value);},update(){},cancelPreparedAnimation(){},dispose(){}};}});

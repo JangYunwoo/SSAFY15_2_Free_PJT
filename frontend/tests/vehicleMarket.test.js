@@ -63,6 +63,22 @@ test('server refusal codes become player-facing messages', () => {
   assert.ok(validPrice('100')); assert.ok(!validPrice(0)); assert.ok(!validPrice(1.5)); assert.ok(!validPrice(1000000001));
 });
 
+test('거래소 (작업지시 4번): 티어는 매물에 있는 것만 · 성능 한 줄 · 전체 화면 · 탭 기본 차량 | 주민 작품 | 내 판매 목록', async () => {
+  const { tiersOf, statsLine } = await import('../src/api/vehicleMarketApi.js');
+  const rows = [{ tier: { code: 'PREMIUM', label: '고급' } }, { tier: { code: 'COMMON', label: '기본' } }, { tier: { code: 'PREMIUM', label: '고급' } }, {}];
+  assert.deepEqual(tiersOf(rows).map((x) => x.code), ['PREMIUM', 'COMMON']);
+  assert.deepEqual(tiersOf(null), []);
+  const t = (k, v) => `${k}:${v.speed}/${v.accel}/${v.steer}`;
+  assert.equal(statsLine({ speed: 120, accel: 95, steer: 110 }, t), 'marketStatsLine:120/95/110');
+  assert.equal(statsLine(null, t), '');
+  const { readFileSync } = await import('node:fs');
+  const shop = readFileSync(new URL('../src/components/ShopPanel.jsx', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../src/styles/style.css', import.meta.url), 'utf8');
+  assert.match(shop, /EXCHANGE_TABS = \[\['models', 'shopTabModels'\], \['market', 'shopTabMarket'\], \['mine', 'shopTabMySales'\]\]/);
+  assert.match(shop, /tab === 'models' \? <VehicleModelShop/);
+  assert.match(css, /#shopPanel\.shop-exchange \{ position: fixed; inset: 12px;/);
+});
+
 test('copy sale copy explains original retention and hides purchase actions after buying', () => {
   const ui = readFileSync(new URL('../src/components/VehicleMarket.jsx', import.meta.url), 'utf8');
   assert.match(ui, /selected\.purchased \? <span>\{t\('marketVehicleAlreadyPurchased'\)\}/);

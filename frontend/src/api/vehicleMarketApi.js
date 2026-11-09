@@ -49,3 +49,16 @@ export function vehicleMarket(client) {
     buy: (listing, etag) => client.write('POST', `/market/vehicle-listings/${id(listing)}/purchase`, null, etag, { 'If-Match': etag }),
   };
 }
+
+/** 매물에 실제로 있는 티어 (서버 vehicle_grades) — 고정 목록이 아니라 데이터 기준 */
+export function tiersOf(rows) {
+  const seen = new Map();
+  for (const r of rows || []) if (r?.tier?.code && !seen.has(r.tier.code)) seen.set(r.tier.code, r.tier);
+  return [...seen.values()];
+}
+
+/** 성능 한 줄: 속도 · 가속 · 조향 (OPEN 일반 = 100) */
+export function statsLine(stats, t) {
+  return stats ? t('marketStatsLine', { speed: stats.speed ?? '-', accel: stats.accel ?? '-', steer: stats.steer ?? '-' }) : '';
+}
+
