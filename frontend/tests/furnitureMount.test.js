@@ -97,9 +97,9 @@ test('앉는 자리: 크림 소파 두 자리는 rot 만큼 같이 돌아감', (
   assert.equal(seatsOf(ITEMS.cream_round_l_sofa, 0, 0, 0).length, 4); // L자 소파: 긴 쪽 셋 + 꺾인 쪽 하나
 });
 
-test('가구 목록: 가구점 188종 (1차 25 · 2차 40 · 3차 29 · 4차 23 · 러그 4종 · 5차 33 · 6차 23 · 통나무 침대 이불 무늬 11) · 창문 5종은 홈데코 · 예전 가구 없음 · 바닥에 깔리는(flat) 건 흩어진 종이 · 가죽 슬리퍼 · 털 슬리퍼', () => {
+test('가구 목록: 가구점 191종 (수족관 3 · 1차 25 · 2차 40 · 3차 29 · 4차 23 · 러그 4종 · 5차 33 · 6차 23 · 통나무 침대 이불 무늬 11) · 창문 5종은 홈데코 · 예전 가구 없음 · 바닥에 깔리는(flat) 건 흩어진 종이 · 가죽 슬리퍼 · 털 슬리퍼', () => {
   const ids = DEMO_FURNITURE.map((f) => f.id);
-  assert.equal(ids.length, 188);
+  assert.equal(ids.length, 191);
   // 창문은 논현 홈데코에서 팖: 가구점 목록에는 없고 벽걸이 가구 그대로 (보관함 · 배치는 다른 가구와 같음)
   assert.deepEqual(soldAt('homedecor').map((f) => f.id), ['sage_gingham_window', 'red_gingham_window', 'lace_cafe_window', 'white_frame_window', 'cream_curtain_rail_window']);
   for (const f of soldAt('homedecor')) { assert.ok(!ids.includes(f.id), f.id); assert.equal(f.kind, 'furniture'); assert.equal(f.mount, 'wall'); }
@@ -107,7 +107,7 @@ test('가구 목록: 가구점 188종 (1차 25 · 2차 40 · 3차 29 · 4차 23 
   for (const id of OLD) { assert.ok(!ids.includes(id), id); assert.equal(ITEMS[id], undefined, id); }
   assert.deepEqual(shopItemsOf('furniture').filter((f) => f.flat).map((f) => f.id), ['scattered_papers', 'leather_slippers', 'white_fur_slippers']);
   const twoByOne = shopItemsOf('furniture').filter((f) => f.size[0] === 2 && f.size[1] === 1).map((f) => f.id).sort();
-  assert.deepEqual(twoByOne, ['antique_chest', 'beige_fabric_sofa_2', 'bonsai_display_table', 'cream_sofa', 'darkwood_wardrobe', 'dried_flower_clip_garland', 'iron_wood_bench',
+  assert.deepEqual(twoByOne, ['antique_chest', 'aquarium_medium', 'beige_fabric_sofa_2', 'bonsai_display_table', 'cream_sofa', 'darkwood_wardrobe', 'dried_flower_clip_garland', 'iron_wood_bench',
     'log_wall_shelf', 'pink_brick_fireplace', 'pink_gas_range', 'pink_kitchen_island', 'pink_panel_dining_table', 'side_by_side_fridge', 'star_garland',
     'white_cloth_tv_stand', 'white_coffee_table', 'white_dining_table', 'white_office_desk', 'white_pink_kitchen_cabinet', 'white_range_hood',
     'white_system_kitchen', 'whitewash_oval_table', 'wood_iron_low_table', 'wood_iron_tv_stand', 'wood_oval_low_table', 'wood_sunbed', 'wood_wall_hutch',

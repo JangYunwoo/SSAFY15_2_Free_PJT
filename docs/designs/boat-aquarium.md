@@ -40,3 +40,27 @@
 
 ### 물고기 상태
 `OWNED → AQUARIUM → OWNED`. 넣기/꺼내기는 `WHERE status = ...` 조건부 한 줄 UPDATE 라 두 번 눌러도 한 번만 바뀐다.
+
+## 3. API 요약
+
+| 동작 | API |
+|---|---|
+| 보트 저장 · 고치기 · 지우기 | `POST/PUT/DELETE /api/v1/me/drawn-vehicles` (`vehicleType: "BOAT"`) |
+| 내 보트 · 고른 보트 · 꺼낸 보트 · 선착장 | `GET /api/v1/me/boats` |
+| 탈 보트 고르기 | `PUT /api/v1/me/boats/{id}/selected` |
+| 꺼내기 (Idempotency-Key) | `POST /api/v1/me/boats/launch {pierId}` |
+| 타기 · 내리기 · 회수 | `POST /api/v1/me/boats/board` · `/disembark` · `/recall` |
+| 수족관 보기 | `GET /api/v1/spaces/{spaceId}/aquarium` |
+| 넣기 · 꺼내기 (Idempotency-Key) | `POST /api/v1/spaces/{spaceId}/aquarium/fish {catchId}` · `.../fish/{catchId}/take` |
+| 관리자 관측 | `GET /api/v1/admin/fishing/boat-aquarium` (관리자 낚시 탭 아래) |
+
+## 4. 물 지도
+
+`shared/water-mask.json` 은 `frontend/scripts/bake-water-mask.mjs` 로 굽는다. 지도를 바꾸면 다시 굽는다
+(`frontend/tests/ownBoat.test.js` 가 다르면 실패시킨다).
+
+## 5. 남은 것 (이번에 안 한 것)
+
+- 다른 주민 화면에서는 남의 보트가 수상택시 모양으로 보인다 (내 화면에서만 그린 모양). 섬 소켓에 "탄 보트 id" 를 실어야 함.
+- 새 화면 문구(수족관 창 · 선착장 메뉴 · 차고 보트 탭)는 한국어만 있다. 영어 i18n 키는 후속.
+- 서버는 보트가 땅 위로 갔는지 이동마다 보지는 않는다 (클라이언트 sailStep 이 막고, 서버는 낚시 · 꺼내기 · 내리기 때 물 지도로 확인).
