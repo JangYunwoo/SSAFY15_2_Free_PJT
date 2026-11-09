@@ -40,6 +40,7 @@ export function npcQuality(evaluation, sql = {}) {
     agentsNeedingAttention: t.agentsNeedingAttention ?? null,
     recoveryRate: rate(sql.recovery?.recovered, sql.recovery?.failures),
     goalSuccessRate: rate(sql.b2?.done, (sql.b2?.done ?? 0) + (sql.b2?.abandoned ?? 0)),
+    goalStagnation: Array.isArray(sql.b3) ? sql.b3 : null,
     chatLines: sql.b4?.lines ?? null,
     chatRepetitionRate: rate(sql.b4?.repeated, sql.b4?.lines),
     duplicateRate: t.duplicateRate ?? null,
@@ -48,11 +49,22 @@ export function npcQuality(evaluation, sql = {}) {
     aiAvgLatencyMs: ai.avgLatencyMs ?? null,
     aiP95LatencyMs: ai.p95LatencyMs ?? null,
     aiPromptChars: (sql.b5 ?? []).reduce((n, r) => n + Number(r.chars ?? 0), 0) || null,
+    appointments: sql.b6 ? {
+      plans: sql.b6.plans ?? null,
+      invited: sql.b6.invited ?? null,
+      accepted: sql.b6.accepted ?? null,
+      arrived: sql.b6.arrived ?? null,
+      done: sql.b6.done ?? null,
+      finished: sql.b6.finished ?? null,
+      acceptanceRate: rate(sql.b6.accepted, sql.b6.invited),
+      arrivalRate: rate(sql.b6.arrived, sql.b6.accepted_all),
+      completionRate: rate(sql.b6.done, sql.b6.finished),
+    } : null,
     autonomousMinutes: t.autonomousMinutes ?? null,
   };
 }
 
-/** 같은 창(:from ~ :to) 기준선 SQL. metrics-contract.md B1 · B2 · B4 · B5 + 실패 뒤 회복 · stuck 하트비트 */
+/** 같은 창(:from ~ :to) 기준선 SQL. metrics-contract.md B1~B7 + 실패 뒤 복구 · stuck 하트비트 */
 export function baselineSql(from, to) {
   const f = `'${from}'::timestamptz`, t = `'${to}'::timestamptz`;
   return {
@@ -63,11 +75,22 @@ export function baselineSql(from, to) {
          count(*) FILTER (WHERE selected_at <= ${t} - interval '30 seconds') AS start_eligible
          FROM agent_action_runs WHERE selected_at >= ${f} AND selected_at < ${t}`,
     b2: `SELECT count(*) FILTER (WHERE status='DONE') AS done, count(*) FILTER (WHERE status='ABANDONED') AS abandoned FROM agent_goals WHERE finished_at >= ${f} AND finished_at < ${t}`,
+    b3: `SELECT kind, count(*) AS goals, avg(extract(epoch FROM (${t} - updated_at)) / 60) AS avg_stuck_min
+         FROM agent_goals WHERE status IN ('ACTIVE','BLOCKED') GROUP BY kind ORDER BY avg_stuck_min DESC`,
     b4: `WITH a AS (SELECT p.id FROM players p JOIN auth_identities ai ON ai.account_id=p.account_id JOIN agent_cards c ON c.login_id=ai.provider_subject WHERE ai.provider='LOCAL'),
          c AS (SELECT h.player_id, h.text FROM island_chat_history h JOIN a ON a.id=h.player_id WHERE h.at >= ${f} AND h.at < ${t})
          SELECT count(*) AS lines, count(*) - count(DISTINCT (player_id, text)) AS repeated FROM c`,
     b5: `SELECT purpose, count(*) AS calls, count(*) FILTER (WHERE ok) AS ok, count(*) FILTER (WHERE skipped) AS skipped, round(avg(latency_ms)) AS avg_ms,
          percentile_cont(0.95) WITHIN GROUP (ORDER BY latency_ms) AS p95_ms, sum(prompt_chars) AS chars FROM agent_ai_calls WHERE created_at >= ${f} AND created_at < ${t} GROUP BY purpose`,
+    b6: `SELECT count(DISTINCT p.id) AS plans,
+         count(*) FILTER (WHERE m.role='guest') AS invited,
+         count(*) FILTER (WHERE m.role='guest' AND m.response='ACCEPTED') AS accepted,
+         count(*) FILTER (WHERE m.response='ACCEPTED' AND m.arrived_at IS NOT NULL) AS arrived,
+         count(*) FILTER (WHERE m.response='ACCEPTED') AS accepted_all,
+         count(DISTINCT p.id) FILTER (WHERE p.status='DONE') AS done,
+         count(DISTINCT p.id) FILTER (WHERE p.status IN ('DONE','FAILED','CANCELLED','DECLINED')) AS finished
+         FROM agent_social_plans p JOIN agent_social_plan_members m ON m.plan_id=p.id
+         WHERE p.created_at >= ${f} AND p.created_at < ${t}`,
     b7: `SELECT coalesce(failure_class, 'UNCLASSIFIED(legacy:' || coalesce(failure_code,'-') || ')') AS cls, count(*) AS n FROM agent_action_runs
          WHERE status='FAILED' AND selected_at >= ${f} AND selected_at < ${t} GROUP BY 1 ORDER BY 2 DESC`,
     recovery: `WITH f AS (SELECT player_id, selected_at FROM agent_action_runs WHERE status='FAILED' AND selected_at >= ${f} AND selected_at < ${t})
@@ -177,7 +200,7 @@ async function main() {
   const q = baselineSql(fromIso, toIso);
   const sql = {};
   for (const [k, s] of Object.entries(q)) {
-    try { const rows = await psqlRows(s); sql[k] = ['b5', 'b7'].includes(k) ? rows : rows[0] ?? {}; } catch (e) { sql[k] = { error: String(e.message).slice(0, 200) }; }
+    try { const rows = await psqlRows(s); sql[k] = ['b3', 'b5', 'b7'].includes(k) ? rows : rows[0] ?? {}; } catch (e) { sql[k] = { error: String(e.message).slice(0, 200) }; }
   }
   const lastOnline = online.filter((o) => o.online != null).at(-1)?.online ?? null;
   const result = {

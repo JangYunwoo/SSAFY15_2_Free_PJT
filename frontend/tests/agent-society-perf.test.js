@@ -99,6 +99,8 @@ test('npc quality prefers the exact SQL window and keeps unknown rates null', ()
   const q = npcQuality({ totals: { stalls: 2, ai: { calls: 0, avgLatencyMs: null } } }, {
     b1: { selected: 50, started: 48, done: 40, verified_done: 36, failed: 5, cancelled: 5, not_started_30s: 2, start_eligible: 50 },
     recovery: { failures: 5, recovered: 4 }, stuck: { beats: 100, stuck: 1 }, b4: { lines: 0, repeated: 0 },
+    b3: [{ kind: 'LIFE', goals: 2, avg_stuck_min: 3.5 }],
+    b6: { plans: 2, invited: 4, accepted: 3, arrived: 2, accepted_all: 3, done: 1, finished: 2 },
   });
   assert.equal(q.verifiedSuccessRate, 0.8);
   assert.equal(q.startLagOver30sRate, 0.04);
@@ -106,8 +108,14 @@ test('npc quality prefers the exact SQL window and keeps unknown rates null', ()
   assert.equal(q.stuckHeartbeatRate, 0.01);
   assert.equal(q.chatRepetitionRate, null, 'no chat lines means unknown');
   assert.equal(q.stalls, 2);
+  assert.deepEqual(q.goalStagnation, [{ kind: 'LIFE', goals: 2, avg_stuck_min: 3.5 }]);
+  assert.equal(q.appointments.acceptanceRate, 0.75);
+  assert.equal(q.appointments.arrivalRate, 0.6667);
+  assert.equal(q.appointments.completionRate, 0.5);
   assert.equal(npcQuality(null, {}).verifiedSuccessRate, null);
   const sql = baselineSql('2026-11-08T00:00:00Z', '2026-11-08T01:00:00Z');
   assert.match(sql.b1, /evidence_level='both'/);
+  assert.match(sql.b3, /status IN \('ACTIVE','BLOCKED'\)/);
+  assert.match(sql.b6, /agent_social_plan_members/);
   assert.match(sql.recovery, /n.status='DONE'/);
 });
