@@ -111,8 +111,8 @@ backend-test:
   # `compile` runs on shard 1 only.
   # Job instances are named "backend-test 1/2" and "backend-test 2/2".
   parallel: 2
-  # A large promotion diff can spend most of 30 minutes compiling when the shared runner is saturated.
-  timeout: 50m
+  # A large promotion diff spent 41 minutes compiling and exceeded 50 minutes once tests began on the saturated runner.
+  timeout: 75m
   variables:
     PASS_INPUTS: "backend shared npc-relay ai-worker scripts/backend-test-plan.sh scripts/run-backend-tests.sh scripts/ci-test-count.sh scripts/backend-test-shard.sh scripts/ci-pass-cache.sh scripts/ci-diff-base.sh scripts/run-backend-postgres-tests.sh scripts/migration-upgrade-check.sh scripts/check-migration-immutable.sh scripts/test-check-migration-immutable.sh scripts/check-deploy-scripts.sh scripts/test-check-deploy-scripts.sh scripts/check-ci-report-secrets.sh scripts/test-check-ci-report-secrets.sh"
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
