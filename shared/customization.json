@@ -1854,7 +1854,7 @@
       "id": "bag_mackerel",
       "kind": "bag",
       "name": "고등어 크로스백",
-      "price": 1000,
+      "price": 0,
       "style": "mackerelbag",
       "colors": [
         "#2f5487",
@@ -1862,6 +1862,7 @@
         "#ffd23f",
         "#ff8a3c"
       ],
+      "reward": true,
       "slot": "bag"
     },
     {

@@ -193,10 +193,8 @@ function HairTab({ engine, look, player }) {
   const items = player.member ? Object.values(CUSTOM_ITEMS).filter((it) => it.slot === 'hairItem' && it.patch?.hairStyle !== baseHair(look.gender) && (player.inventory || {})[it.id] > 0) : [];
   return (
     <>
-      <section className="wd-section">
-        <h3>{t('wardrobeHairColor')}</h3>
-        <Swatches label={t('wardrobeHairColor')} list={CATALOG.hairColors} value={look.hair} onPick={(c) => engine.changeBase({ hair: c })} />
-      </section>
+      {/* 머리 색은 미용실(머리 색 칸)에서 바꿈 — 옷장에서는 안내만 */}
+      <p className="wd-hint">{t('wardrobeHairColorAtSalon')}</p>
       <section className="wd-section">
         <h3>{t('wardrobeHairStyle')}</h3>
         <div className="wd-grid faces">

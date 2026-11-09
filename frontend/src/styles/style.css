@@ -2933,3 +2933,50 @@ body:has(#garage) #phoneBtn { display: none; }
 .quest-help-actions > .quest-help-go { box-shadow: none; } /* 길 안내: 평소 그림자만 없앰 (옆 보상 칸처럼) · 마우스 올림 · 누름 효과는 .btn 그대로 */
 .quest-help-actions > .quest-help-go:active { box-shadow: var(--shadow-sm); }
 .quest-help-reward .coin { width: 18px; height: 18px; }
+/* 📅 7일 연속 출석: ❗ 아래 작은 달력 단추 (오늘 받을 게 있으면 빨간 점) · 누르면 7칸 달력 */
+.attend-bang { pointer-events: auto; position: fixed; right: 19px; top: calc(48% + 124px); z-index: 45; width: 46px; height: 46px; border: 3px solid #fff; border-radius: 50%;
+  background: #8fb873; box-shadow: 0 4px 12px rgba(48, 30, 10, .25); cursor: pointer; display: grid; place-items: center; padding: 0; font-size: 22px; line-height: 1; }
+.attend-bang.ready { background: #f2a73b; }
+.attend-dot { position: absolute; top: -3px; right: -3px; width: 14px; height: 14px; border-radius: 50%; background: #e8413a; border: 2px solid #fff; }
+@media (max-width: 760px) { .attend-bang { right: 78px; top: calc(48% + 67px); } } /* 휴대폰: 아래쪽 단추 · 조이스틱과 겹치지 않게 ❗ 왼쪽 */
+.attend-panel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 86; width: min(620px, calc(100vw - 32px)); max-height: min(640px, 86vh);
+  display: flex; flex-direction: column; background: var(--panel); border-radius: 22px; box-shadow: var(--shadow-lg); padding: 14px 16px 16px; pointer-events: auto; }
+.attend-sub { margin: -4px 0 10px; text-align: center; font-size: 14px; color: #6e5337; word-break: keep-all; }
+.attend-grid { list-style: none; margin: 0; padding: 0 2px 2px 0; overflow-y: auto; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+@media (max-width: 520px) { .attend-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.attend-cell { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 112px; padding: 6px 4px; border-radius: 12px;
+  background: #fffaf0; border: 2px solid #f0dcb4; text-align: center; color: #6e5337; }
+.attend-cell b { font-size: 12px; color: #8c4d12; }
+.attend-cell.today { border-color: #f2a73b; box-shadow: 0 0 0 3px rgba(242, 167, 59, .35); }
+.attend-cell.done, .attend-cell.todayDone { opacity: .72; }
+.attend-reward { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.attend-reward .coin { width: 22px; height: 22px; }
+.attend-reward .item-icon, .attend-reward img { width: 38px; height: 38px; display: grid; place-items: center; overflow: hidden; border-radius: 8px; }
+.attend-emoji { font-size: 22px; line-height: 1; }
+.attend-reward small { font-size: 11px; line-height: 1.25; word-break: keep-all; overflow-wrap: anywhere; }
+.attend-stamp { position: absolute; inset: 0; display: grid; place-items: center; font-size: 34px; color: #e8413a; font-weight: 700; text-shadow: 0 1px 0 #fff;
+  transform: rotate(-12deg); pointer-events: none; }
+.attend-claim { margin-top: 12px; align-self: center; min-width: 200px; }
+.attend-next { margin: 12px 0 0; text-align: center; font-size: 14px; color: #8a5a12; }
+.attend-error { margin: 8px 0 0; text-align: center; font-size: 13px; color: #c0392b; }
+/* ✂️ 미용실 머리 색 칸 (무료 · 누르면 바로 바뀜) */
+.salon-colors { display: grid; gap: 10px; margin: 6px 0 10px; }
+.salon-color-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 520px) { .salon-color-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.salon-color { aspect-ratio: 1; max-width: 100%; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px #e8d2a8, 0 3px 8px rgba(48, 30, 10, .18); cursor: pointer; padding: 0; }
+.salon-color.on { box-shadow: 0 0 0 3px #f2a73b, 0 3px 8px rgba(48, 30, 10, .25); transform: scale(1.06); }
+.salon-color:focus-visible { outline: 3px solid #8fb873; outline-offset: 2px; }
+/* 받은 것 팝업: 그림 + 'OOO을 받았어요' 한 줄씩 · 달력보다 위 */
+.attend-got { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 87; width: min(360px, calc(100vw - 32px));
+  display: flex; flex-direction: column; align-items: stretch; gap: 12px; background: var(--panel); border-radius: 22px; box-shadow: var(--shadow-lg); padding: 18px 18px 16px; pointer-events: auto; text-align: center; }
+.attend-got h2 { margin: 0; font-size: 20px; color: #241b12; }
+.attend-got ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.attend-got li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: #fffaf0; border: 2px solid #f0dcb4; text-align: left; }
+.attend-got-pic { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 12px; background: #fff4d6; font-size: 34px; line-height: 1; }
+.attend-got-pic .coin { width: 36px; height: 36px; }
+.attend-got-pic .item-icon, .attend-got-pic img { width: 46px; height: 46px; }
+.attend-got li b { font-size: 16px; color: #3f2d16; word-break: keep-all; }
+.attend-got-note { margin: 0; font-size: 13px; color: #8a5a12; }
+.attend-got .attend-claim { margin-top: 2px; }
+@media (prefers-reduced-motion: no-preference) { .attend-got { animation: attend-got-pop .28s ease-out; } }
+@keyframes attend-got-pop { from { transform: translate(-50%, -50%) scale(.9); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }

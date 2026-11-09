@@ -81,7 +81,8 @@ class FishCollectionServiceTest {
                 Long.class, me.playerId())).isEqualTo(1L);
         assertThat(db.queryForList("SELECT xp FROM game_xp_grants WHERE player_id=? AND source_type='FISH_DEX'", Integer.class, me.playerId()))
                 .containsExactly(150);
-        assertThat(db.queryForList("SELECT label FROM player_titles WHERE player_id=?", String.class, me.playerId())).contains("초보 낚시꾼");
+        // 2026-11-07 칭호 개편: 예전 1종 칭호(초보 낚시꾼)는 새로 주지 않음 · 첫 비율 단계(5%)는 여러 종이 필요
+        assertThat(db.queryForList("SELECT label FROM player_titles WHERE player_id=?", String.class, me.playerId())).doesNotContain("초보 낚시꾼");
 
         UUID again = readyCast(me, "SEA_BREAM", 55);
         var second = fishing.claim(me, again, "dex2-" + again);
