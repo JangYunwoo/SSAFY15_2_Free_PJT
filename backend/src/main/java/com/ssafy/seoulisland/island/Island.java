@@ -650,6 +650,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 leave(r, false);
             }
             case "away" -> away(r, m.path("on").asBoolean(false));
+            case "status" -> status(r, m.path("s").asString("")); // 머리 위 상태 표시 (작업지시 4번 운전면허 진행)
             case "rider.visibility" -> riderVisibility(r, m);
             case "move" -> move(r, m, authorization);
             case "warp" -> warp(r, m); // 정상 순간이동 알림 (택시 · 지하철 · 다시 태어남 · 실내, 14번 T4)
@@ -1602,6 +1603,22 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
     }
 
+    /** 머리 위 상태 표시로 쓸 수 있는 값 (그 밖은 무시). 빈 값 = 지움 */
+    static final java.util.Set<String> STATUSES = java.util.Set.of("license_training", "license_testing", "license_failed", "license_retry", "license_done");
+
+    /** { t:status, s } → 모두에게 { t:status, id, s|null }. 회원만 · 아는 값만 · 같으면 보내지 않음 */
+    private void status(Resident r, String s) {
+        if (r.member == null) return;
+        String next = s == null || s.isBlank() ? null : STATUSES.contains(s) ? s : r.status;
+        if (Objects.equals(next, r.status)) return;
+        r.status = next;
+        Map<String, Object> msg = new LinkedHashMap<>();
+        msg.put("t", "status");
+        msg.put("id", r.id);
+        msg.put("s", next);
+        broadcast(msg, r);
+    }
+
     /** 면허시험 노란 연습차 타기 · 반납: { t:rental, on } → 모두에게 { t:rental, id, on } (보는 쪽은 노란 경차로 그림) */
     private void rental(Resident r, boolean on) {
         if (r.rental == on) {
@@ -1623,6 +1640,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         p.put("dv", drawnView(r.drawn));
         if (r.rental) {
             p.put("rt", true); // 면허시험 노란 연습차
+        }
+        if (r.status != null) {
+            p.put("st", r.status); // 머리 위 상태 (면허 교육 · 시험 …)
         }
         return p;
     }
@@ -2884,6 +2904,19 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     /** 서버가 직접 알리는 소식 (예: 로또 추첨 결과 { t:lotto, ... }). 섬에 들어와 있는 모두에게. */
     public synchronized void announce(Map<String, Object> msg) {
         broadcast(msg, null);
+    }
+
+    /** 그 플레이어의 접속에만 보낸다 (예: 낚시 입질 신호 { t:fish-bite }). 섬에 접속해 있지 않으면 false. */
+    public synchronized boolean sendToPlayer(UUID playerId, Map<String, Object> msg) {
+        TextMessage text = null;
+        boolean sent = false;
+        for (Resident r : List.copyOf(residents.values())) {
+            if (!r.joined || r.member == null || !playerId.equals(r.member.playerId())) continue;
+            if (text == null) text = new TextMessage(mapper.writeValueAsString(msg));
+            send(r, text);
+            sent = true;
+        }
+        return sent;
     }
 
     /** DB에서 확인한 보유 물고기만 주변 주민에게 잠깐 보여 준다. 클라이언트 외형 값은 받지 않는다. */

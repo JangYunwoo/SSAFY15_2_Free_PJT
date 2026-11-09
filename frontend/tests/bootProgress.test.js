@@ -52,3 +52,28 @@ test('엔진이 부팅 단계마다 진행률을 알리고 App 이 로딩 화면
   const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
   assert.match(app, /<LoadingScreen error=\{error\} \/>/);
 });
+
+test('오래 걸리는 단계는 한 만큼(progress) 막대를 채움 · 줄어들지 않음', () => {
+  const four = new Set(['fonts', 'world', 'assets', 'save']);
+  assert.equal(bootPercent(four), 85);
+  assert.equal(bootPercent(four, 0, 0, { warm: 0.5 }), 92);
+  assert.equal(bootPercent(four, 0, 0, { warm: 1 }), 99); // 100 은 finish 때만
+  const seen = [];
+  const boot = startBootProgress(fakeManager(), (b) => seen.push(b));
+  for (const s of four) { boot.step(s); boot.done(s); }
+  boot.step('warm');
+  boot.progress('warm', 0.2);
+  const low = seen.at(-1).pct;
+  boot.progress('warm', 0.8);
+  assert.ok(seen.at(-1).pct > low);
+  boot.progress('warm', 0.1);
+  assert.ok(seen.at(-1).pct > low, '되돌아가지 않음');
+});
+
+test('섬 GPU 올리기는 로딩 화면 동안 나눠서 · 끝난 뒤 타이틀을 띄움 (타이틀이 멈추지 않게) · 숨은 탭은 한꺼번에', () => {
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  assert.match(engine, /await preloadIslandSlowly\(\(k\) => boot\.progress\('warm', k\)\);[^\n]*\r?\n\s*boot\.finish\(\);/);
+  assert.doesNotMatch(engine, /boot\.finish\(\);\s*preloadIsland\(\);/, '로딩이 끝난 직후 한꺼번에 올리지 않음');
+  assert.match(engine, /document\.hidden \? parts\.length : size/);
+  assert.match(engine, /if \(prev === 'title' \|\| prev === 'make'\) preloadIsland\(\);/, '섬에 들어갈 때 남은 것 · 늦게 붙은 GLB');
+});

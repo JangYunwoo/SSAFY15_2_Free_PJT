@@ -21,13 +21,15 @@ test('엔딩 요약 줄은 실제 기록만으로 만들고 기록이 없는 줄
   await withVite(async (vite) => {
     const mod = await vite.ssrLoadModule('/src/game/finaleEnding.js');
     const scenes = mod.buildEndingScenes(full);
-    assert.deepEqual(scenes.map((s) => s.id), ['arrival', 'firstMoney', 'homeCar', 'montage', 'business', 'penthouse', 'records', 'closing']);
+    assert.deepEqual(scenes.map((s) => s.id), ['arrival', 'firstMoney', 'homeCar', 'montage', 'penthouse', 'records', 'closing']);
     const text = scenes.map((s) => s.caption).join('\n');
-    for (const want of ['쭈니', '모닝', '수산 유통', '48,000냥', 'Lv 50', '41.237초', '배틀로얄 7판', 'F1', '카지노']) assert.match(text, new RegExp(want));
+    for (const want of ['쭈니', '모닝', '48,000냥', 'Lv 50', '41.237초', '배틀로얄 7판', 'F1', '카지노']) assert.match(text, new RegExp(want));
+    assert.doesNotMatch(text, /수산 유통|사업/);
     assert.equal(scenes.at(-1).caption, mod.ENDING_CLOSING);
 
     const sparse = mod.buildEndingScenes({ nickname: '새내기', businessName: '농산 유통', totalEarned: 0 });
-    assert.deepEqual(sparse.map((s) => s.id), ['arrival', 'business', 'closing']);
+    assert.deepEqual(sparse.map((s) => s.id), ['arrival', 'closing']);
+    assert.doesNotMatch(JSON.stringify(sparse), /농산 유통|사업/);
     assert.doesNotMatch(sparse.map((s) => s.caption).join('\n'), /undefined|null|NaN| 0냥|0번/);
   });
 });
@@ -57,6 +59,9 @@ test('피날레 몽타주는 서버 기록으로 최대 6칸을 만들고 빈 �
     const none = reel.buildFinaleRecap(null);
     assert.equal(none.chips.length, 1);
     assert.match(none.subtitle, /나, 서울섬의 주민이 되다/);
+    const legacy = reel.buildFinaleRecap({ businessName: '옛 사업', businessSettlements: 3 });
+    assert.deepEqual(legacy.chips.map(c => c.id), ['arrival']);
+    assert.doesNotMatch(JSON.stringify(legacy), /옛 사업|사업|부자가/);
 
     // 시간표: 칩은 몽타주 구간 안에 차례로, 주인공은 그 뒤, 전체 약 5초 · 줄인 움직임이면 모두 처음부터
     const delays = reel.reelChipDelays(6);

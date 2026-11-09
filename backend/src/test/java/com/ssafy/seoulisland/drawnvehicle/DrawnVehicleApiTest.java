@@ -95,7 +95,7 @@ class DrawnVehicleApiTest {
     }
 
     @Test
-    void 일반_3D_차량_판매_구매_차고_반영과_재판매_차단() {
+    void 일반_3D_차량_판매_구매_차고_반영과_재판매() {
         Player seller = fx().newPlayer(), buyer = fx().newPlayer();
         Res made = create(seller, body(drawing(seller), "open-common"), key());
         assertThat(made.status()).isEqualTo(201);

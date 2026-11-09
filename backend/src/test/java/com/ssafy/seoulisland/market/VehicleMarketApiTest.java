@@ -56,6 +56,45 @@ class VehicleMarketApiTest {
         return api;
     }
 
+    @Test
+    void outstanding_principal_and_interest_block_new_purchases_but_not_replays() {
+        Player seller = newPlayer(0), buyer = newPlayer(1000);
+        String asset = savedVehicle(seller);
+        String listing = (String) listVehicle(seller, asset, 100, key()).body().get("id");
+        var db = org.springframework.jdbc.core.simple.JdbcClient.create(jdbc);
+        UUID loan = com.ssafy.seoulisland.support.LoanFixtures.active(db, UUID.fromString(buyer.id()), 0, 10);
+        String k = key();
+        Res blocked = buy(buyer, listing, "\"1\"", k);
+        assertThat(blocked.status()).isEqualTo(409);
+        assertThat(blocked.code()).isEqualTo("OUTSTANDING_LOAN");
+        assertThat(balance(buyer)).isEqualTo(1000);
+        assertThat(balance(seller)).isZero();
+        assertThat(owner(asset)).isEqualTo(seller.id());
+        assertThat(count("SELECT count(*) FROM vehicle_trades WHERE listing_id=?::uuid",listing)).isZero();
+        assertThat(write(buyer,"POST","/api/v1/loans/"+loan+"/repayments",Map.of("amount",10),key(),null).status()).isEqualTo(201);
+        Res bought = buy(buyer, listing, "\"1\"", k);
+        assertThat(bought.status()).as(bought.body().toString()).isEqualTo(201);
+        com.ssafy.seoulisland.support.LoanFixtures.active(db, UUID.fromString(buyer.id()), 10, 0);
+        assertThat(buy(buyer,listing,"\"1\"",k).body()).isEqualTo(bought.body());
+        assertThat(balance(buyer)).isEqualTo(890);
+    }
+
+    @Autowired com.ssafy.seoulisland.identity.auth.AccountWithdrawalService withdrawals;
+    @Test
+    void withdrawing_seller_cancels_vehicle_sale_without_changing_trade_history() {
+        Player seller=newPlayer(0),buyer=newPlayer(1000);
+        String asset=savedVehicle(seller);
+        String listing=(String)listVehicle(seller,asset,100,key()).body().get("id");
+        UUID player=UUID.fromString(seller.id());
+        UUID account=jdbc.queryForObject("SELECT account_id FROM players WHERE id=?",UUID.class,player);
+        withdrawals.withdraw(new com.ssafy.seoulisland.identity.auth.PlayerPrincipal(account,player,"test"),"DELETE","testpassword1");
+        assertThat(jdbc.queryForObject("SELECT status FROM vehicle_listings WHERE id=?::uuid",String.class,listing)).isEqualTo("CANCELLED");
+        assertThat(buy(buyer,listing,"\"2\"",key()).status()).isEqualTo(409);
+        assertThat(balance(buyer)).isEqualTo(1000);
+        assertThat(count("SELECT count(*) FROM vehicle_trades WHERE listing_id=?::uuid",listing)).isZero();
+        assertThat(get(seller,"/api/v1/me").status()).isEqualTo(401);
+    }
+
     // --- 정상 흐름 ------------------------------------------------------------
 
     @Test

@@ -359,6 +359,14 @@ export class BattleRoyaleGame extends SurvivalGame {
     frame.src='/fps-online.html?'+query;
     this.fpsFrame=frame;
     this.fpsMessage=event=>{
+      if(event.origin===location.origin&&event.source===frame.contentWindow&&event.data?.type==='battle-fps-rematch'){
+        const next=event.data.room;
+        if(!next?.id||next.combatEngine!=='fps')return;
+        this.pendingRematch=room.id;this.closeFpsMatch();this.snapshot=next;
+        this.state='lobby';this.resultKey=null;this.lobbyChat=[];this.error='';
+        this.client.close();this.client=this.makeClient(++this.epoch);this.client.connect(next);this.paintLobby(true);
+        return;
+      }
       if(event.origin===location.origin&&event.source===frame.contentWindow&&event.data?.type==='battle-fps-leave'){
         this.closeFpsMatch();void this.leaveMultiplayer();
       }

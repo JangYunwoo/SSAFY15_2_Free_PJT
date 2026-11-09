@@ -18,6 +18,14 @@ test('운영 실행기의 기본 동시 에이전트 상한은 150명이다', ()
   assert.match(runner, /Number\(process\.env\.AGENT_MAX\) \|\| 150/);
 });
 
+test('운영 설치는 항상 켜 두어도 안전하도록 10명·바다 상주 0명을 기본으로 제한한다', () => {
+  const install = readFileSync(join(ROOT, 'ops', 'install-ec2.sh'), 'utf8');
+  assert.match(install, /MAX_AGENTS=\$\{AGENT_MAX:-10\}/);
+  assert.match(install, /SEA_FISHING_RESIDENTS=\$\{AGENT_SEA_FISHING_RESIDENTS:-0\}/);
+  assert.match(install, /-e AGENT_MAX="\$MAX_AGENTS"/);
+  assert.match(install, /-e AGENT_SEA_FISHING_RESIDENTS="\$SEA_FISHING_RESIDENTS"/);
+});
+
 test('에이전트 하나가 죽으면 그 에이전트만 다시 시작하고, 계속 죽으면 쉬었다가 다시 한다', async () => {
   let t = 0, runs = 0;
   const waits = [];

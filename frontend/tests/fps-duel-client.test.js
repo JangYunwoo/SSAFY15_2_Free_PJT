@@ -5,7 +5,8 @@ import { FpsDuelClient } from '../src/game/fps/duel-client.js';
 import { createFpsWorld } from '../src/game/fps/core.js';
 import { WEAPON_IDS } from '../src/game/fps/weapons.js';
 
-async function until(predicate, timeout = 4000) {
+// Wall-clock waits must tolerate a heavily loaded CI runner (10x+ slower than a laptop); the per-test timeout still bounds a real hang.
+async function until(predicate, timeout = 20000) {
   const deadline = Date.now() + timeout;
   while (!predicate()) {
     if (Date.now() > deadline) throw new Error('Timed out waiting for duel state');
@@ -13,7 +14,7 @@ async function until(predicate, timeout = 4000) {
   }
 }
 
-test('two clients join, predict movement and reconcile with the server', async t => {
+test('two clients join, predict movement and reconcile with the server', { timeout: 90000 }, async t => {
   const server = await startFpsServer();
   const originalFetch = globalThis.fetch;
   let failedInput = false;

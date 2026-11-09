@@ -23,11 +23,15 @@ test('낚시 선호자를 먼저 고르고 재시작해도 loginId 기준으로 
   assert.deepEqual([...seaFishingResidentLogins([...cards].reverse(), 3)], ['alpha', 'bravo', 'charlie']);
 });
 
-test('상주 인원은 교대 퇴근 대신 계속 출근하고 일반 인원은 원래 교대를 따른다', () => {
+test('상주 인원은 자동 교대만 우선하고 관리자 모두 퇴근·고정 퇴근은 따른다', () => {
   const offDuty = { onDuty: false, forced: false, mode: 'auto', reason: 'shift' };
   assert.deepEqual(seaFishingDuty(offDuty, false), offDuty);
   assert.deepEqual(seaFishingDuty(offDuty, true), {
     onDuty: true, forced: true, mode: 'auto', reason: 'sea_fishing_resident',
   });
+  const allOut = { onDuty: false, forced: false, mode: 'all_out', reason: '모두 퇴근' };
+  const fixedOff = { onDuty: false, forced: false, mode: 'fixed', reason: '관리자 고정 퇴근' };
+  assert.deepEqual(seaFishingDuty(allOut, true), allOut);
+  assert.deepEqual(seaFishingDuty(fixedOff, true), fixedOff);
   assert.equal(seaFishingDuty(null, true), null);
 });

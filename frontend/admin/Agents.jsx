@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { call } from '../src/api/v1.js';
 import { why } from './adminFormat.js';
-import { askText } from './adminDialog.js';
+import { askConfirm, askText } from './adminDialog.js';
 import { autoReason } from './adminActions.js';
 import { AgentConsole, CreateAgent, CreateButtons, KOREAN_LEVEL_LABEL, LOCALE_LABEL } from './AgentConsole.jsx';
 import AgentUtterances from './AgentUtterances.jsx';
@@ -29,6 +29,8 @@ export function AgentOverview({ onOpenTab, onCreate }) {
   const [social, setSocial] = useState(null);
   const [population, setPopulation] = useState(null);
   const [homeCar, setHomeCar] = useState(null);
+  const [licenses, setLicenses] = useState(null);
+  const [arena, setArena] = useState(null);
   const [movement, setMovement] = useState(null);
   // 요청은 따로따로: 통계(30일 패턴 · 24시간 지표)가 느려도 숫자 칸은 보이게. 기본 5초로는 운영 데이터에서 끊겨서 20초
   const load = useCallback(() => {
@@ -44,6 +46,8 @@ export function AgentOverview({ onOpenTab, onCreate }) {
     call('GET', '/admin/agents/social-metrics?hours=24', null, null, slow).then(setSocial).catch(() => {});
     call('GET', '/admin/agents/population', null, null, slow).then(setPopulation).catch(() => {});
     call('GET', '/admin/agents/home-car', null, null, slow).then(setHomeCar).catch(() => {});
+    call('GET', '/admin/agents/licenses', null, null, slow).then(setLicenses).catch(() => {});
+    call('GET', '/survival/battle/agent/admin', null, null, slow).then(setArena).catch(() => setArena(null)); // 배틀 서버(ARENA)가 없으면 없음
     call('GET', '/admin/agents/movement', null, null, slow).then(setMovement).catch(() => {});
   }, []);
   useEffect(load, [load]);
@@ -136,8 +140,11 @@ export function AgentOverview({ onOpenTab, onCreate }) {
         {usage && <AiUsage data={usage} />}
         {social && <SocialMetrics data={social} />}
       </details>
+      {licenses && <LicensePanel data={licenses} />}
+      {arena && <ArenaPanel data={arena} />}
       <details><summary>정체성 · 사람 집단 · 집/차 · 실제 유저 행동패턴</summary>
         {data?.identity && <IdentityMix data={data.identity} />}
+        <IdentityTargets onError={setError} />
         {population && <PopulationPanel data={population} onRefresh={async () => {
           const reason = autoReason('사람 집단 패턴을 지금 다시 만드는 이유'); // 이유 입력 없음 (작업지시 6번): 작업 이름이 감사 기록에 남는다
           call('POST', '/admin/agents/population/refresh', { reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
@@ -564,5 +571,77 @@ export function MovementPanel({ data }) {
       </table>}
       {crowded.length > 0 && <p className="muted">붐비는 곳 ({data.cellMeters}m 칸): {crowded.slice(0, 5).map((c) => `(${Math.round(c.x)}, ${Math.round(c.z)}) ${c.agents}명${c.stuck ? ` · 막힘 ${c.stuck}` : ''}`).join(' / ')}</p>}
     </div>
+  );
+}
+
+/** 운전면허 진행 (작업지시 4번): 단계별 수 · 진행 중 · 불합격 사유 · 재시도 수 · 합격 */
+export function LicensePanel({ data }) {
+  const label = { DONE: '합격', TESTING: '시험 중', RETRY: '재도전 중', FAILED: '불합격', TRAINING: '교육 · 이동 중', NONE: '아직' };
+  const rows = (data.agents || []).filter((a) => a.stage !== 'DONE' && a.stage !== 'NONE').slice(0, 12);
+  return (
+    <details open={rows.length > 0}><summary>운전면허 진행 · {Object.entries(data.byStage || {}).map(([k, n]) => `${label[k] || k} ${n}`).join(' · ') || '없음'}</summary>
+      {rows.length === 0 ? <p className="muted">지금 면허를 진행 중이거나 떨어진 에이전트가 없어요.</p> : <table>
+        <thead><tr><th>에이전트</th><th>단계</th><th>시도</th><th>재시도</th><th>불합격 사유</th><th>마지막 시도</th></tr></thead>
+        <tbody>{rows.map((a) => (
+          <tr key={a.playerId}><td>{a.nickname}</td><td>{a.stageLabel || label[a.stage] || a.stage}</td><td>{a.attempts}</td><td>{a.retries}</td>
+            <td>{a.lastFailure || '-'}</td><td>{a.lastAttemptAt ? new Date(a.lastAttemptAt).toLocaleString('ko-KR') : '-'}</td></tr>
+        ))}</tbody>
+      </table>}
+    </details>
+  );
+}
+
+/**
+ * 정체성 목표 (작업지시 5번): 외국인 비율 · 목표 30% · 다음 생성 확률, 숫자 꼬리 닉네임 정리 (미리보기 → 확인 → 적용).
+ * 적용은 닉네임만 바꾼다 (내부 id · 로그인 id 그대로) · 여러 명을 한꺼번에 바꾸므로 최종 확인만 받는다
+ */
+export function IdentityTargets({ onError }) {
+  const [id, setId] = useState(null);
+  const [plan, setPlan] = useState(null);
+  const [msg, setMsg] = useState('');
+  const load = useCallback(() => { call('GET', '/admin/agents/identity').then(setId).catch((e) => onError?.(why(e))); }, [onError]);
+  useEffect(load, [load]);
+  const preview = () => call('GET', '/admin/agents/nicknames/digit-tail').then(setPlan).catch((e) => onError?.(why(e)));
+  const apply = async () => {
+    const n = (plan?.items || []).filter((x) => x.proposed).length;
+    if (!n || !(await askConfirm(`숫자 꼬리 닉네임 ${n}명의 이름을 미리보기대로 바꿀까요? (로그인 아이디 · 기록은 그대로)`, { title: '닉네임 정리', danger: true }))) return;
+    call('POST', '/admin/agents/nicknames/digit-tail/apply', { seed: plan.seed }).then((r) => { setMsg(`${r.renamed}명 이름을 바꿨어요.`); setPlan(null); load(); })
+      .catch((e) => onError?.(why(e)));
+  };
+  if (!id) return null;
+  const pct = (x) => `${Math.round((Number(x) || 0) * 100)}%`;
+  const RULE = { strip: '숫자만 뗌', new: '새 이름', skip: '직접 정해 주세요' };
+  return (
+    <div className="card inner">
+      <p><b>외국인 비율</b> {pct(id.foreignShare)} ({id.foreign}/{id.cards}명) · 목표 {pct(id.foreignTarget)} (약 {id.foreignTargetCount}명) · 다음 생성 때 외국인 확률 {pct(id.nextForeignChance)}
+        <small className="muted"> — 있는 에이전트는 지우지 않고 새로 만드는 쪽으로 맞춰요</small></p>
+      <p><b>숫자 꼬리 닉네임</b> {id.digitTail}명 {id.digitTail > 0 && <button type="button" className="ghost" onClick={preview}>정리 미리보기</button>} {msg && <span className="muted">{msg}</span>}</p>
+      {plan && <>
+        <table><thead><tr><th>지금 이름</th><th>바뀔 이름</th><th>규칙</th></tr></thead>
+          <tbody>{plan.items.map((x) => <tr key={x.playerId}><td>{x.nickname}</td><td>{x.proposed || '-'}</td><td>{RULE[x.rule] || x.rule}</td></tr>)}</tbody></table>
+        <button type="button" onClick={apply} disabled={!plan.items.some((x) => x.proposed)}>미리보기대로 적용</button>
+      </>}
+    </div>
+  );
+}
+
+/** 배틀로얄 상주 · 실력 (작업지시 3번): 상주 방 단계 · 사람/에이전트 수, 에이전트 숙련도 · 구간 · 최근 성장 (무시한 판과 이유) */
+export function ArenaPanel({ data }) {
+  const PHASE = { waiting: '대기 중', countdown: '매칭 · 곧 시작', playing: '경기 중', finished: '끝' };
+  const TIER = { beginner: '초급', intermediate: '중급', advanced: '고급' };
+  const IGN = { LEFT_EARLY: '일찍 나감', NO_ENGAGEMENT: '교전 없음 (잠수 의심)', DAY_CAP: '하루 성장 상한' };
+  const rooms = data.rooms || [], skill = data.skill || {};
+  return (
+    <details open={rooms.length > 0}><summary>배틀로얄 상주 방 {rooms.length}개 · 실력 기록 {(skill.agents || []).length}명</summary>
+      {rooms.length === 0 ? <p className="muted">지금 상주 방이 없어요.</p> : <table>
+        <thead><tr><th>방</th><th>단계</th><th>사람</th><th>에이전트</th><th>앉은 에이전트</th></tr></thead>
+        <tbody>{rooms.map((r) => <tr key={r.roomId}><td>{String(r.roomId).slice(0, 8)}</td><td>{PHASE[r.phase] || r.phase}</td><td>{r.humans}</td><td>{r.agents}</td><td>{(r.agentNames || []).join(', ')}</td></tr>)}</tbody>
+      </table>}
+      {(skill.agents || []).length > 0 && <table>
+        <thead><tr><th>에이전트</th><th>구간</th><th>실력</th><th>상한</th><th>판 수</th></tr></thead>
+        <tbody>{skill.agents.slice(0, 15).map((a) => <tr key={a.playerId}><td>{a.nickname}</td><td>{TIER[a.tier] || a.tier}</td><td>{a.level}</td><td>{a.cap}</td><td>{a.samples}</td></tr>)}</tbody>
+      </table>}
+      {(skill.recent || []).length > 0 && <p className="muted">최근 성장: {skill.recent.slice(0, 8).map((h) => `${h.nickname} ${h.before}→${h.after}${h.ignored ? ` (${IGN[h.ignored] || h.ignored})` : ` · ${h.metrics?.placement}등`}`).join(' / ')}</p>}
+    </details>
   );
 }

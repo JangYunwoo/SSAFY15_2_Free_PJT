@@ -43,6 +43,7 @@ import { dutyFrom, homeWaitMs, leaveReason } from './duty.mjs';
 import { ActionTracker, StallDetector, dedupeControl, heartbeatOf } from './telemetry.mjs';
 import { TramRider } from './tram.mjs';
 import { Construction } from './construction.mjs';
+import { BattleResident } from './battle.mjs';
 import { LeaseClient } from './core/lease.mjs';
 import { IdempotencyKeys, idempotentApi } from './core/idempotency.mjs';
 import { Checkpoint, EventLog, LIFE_EVENT_TYPES, WorldModel } from './world.mjs';
@@ -194,8 +195,10 @@ class Agent {
       spendable: (coin) => this.planner ? this.planner.spendable(coin) : coin,
       peopleIn: (place) => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === place && !this.agentNames.has(o.name)).length,
       places: PLACES, useSpots: true });
+    this.life.shopping.onLook = (item) => this.goals.onLook?.(null, item); // 가게 안에서 입으면 섬에 새 외모를 바로 알림
     this.minigame.places = PLACES; // 터미널 3: 게임장 인구밀도 (사람 몫 · 빈 게임장 우선)
     this.life.places = PLACES;     // 콘텐츠 인구 계획: 활동 고르기 배율 (모자란 활성 콘텐츠 쪽으로)
+    this.life.battle = new BattleResident({ card, api, log: (m) => log(this.who, m) }); // 배틀로얄 상주 · 실력 성장 (작업지시 3번)
     // 실내 입장 직후 장소를 바로 섬 서버에 보내고(다음 틱을 기다리지 않음) 상태 보고도 바로 남긴다
     this.life.onPlaceSync = () => this.syncPlace();
     // 터미널 3: 사람이 만든 차를 거래소에서 사서 내 차로 탄다 (서버 AgentMarketGuard 정책 안에서)
@@ -277,9 +280,14 @@ class Agent {
       log: (m) => log(this.who, m), stopped: () => this.stopped, tracker: this.tracker });
     this.questingStarted = false;
     // 메인스토리 실행기 (7단계): 서버가 원장 증거로 판정한 다음 목표를 스케줄러 줄에 넣고 실제 행동으로 진행
+    this.statusNow = ''; // 머리 위 상태 (다시 접속하면 다시 알림)
     this.story = new StoryOrchestrator({ card, life: this.life, goals: this.goals, questing: this.questing,
       api,
       log: (m) => log(this.who, m), stopped: () => this.stopped });
+    this.story.status = (code) => { // 운전면허 진행 배지 (작업지시 4번)
+      this.statusNow = code || '';
+      if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'status', s: this.statusNow }));
+    };
     this.life.storyRunner = (task) => this.story.perform(task);
     this.life.worldVersion = () => this.world.version; // 행동 기록 공통 계약: 판단에 쓴 세계 상태 버전
     this.storyStarted = false;
@@ -375,6 +383,7 @@ class Agent {
         const w = this.wander;
         ws.send(JSON.stringify({ t: 'hello', name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z, rental: (w.driving && !this.hasOwnCar()) || undefined }));
         if (this.away) ws.send(JSON.stringify({ t: 'away', on: true }));
+        if (this.statusNow) ws.send(JSON.stringify({ t: 'status', s: this.statusNow })); // 운전면허 진행 배지 다시 알림
         this.tram.resync(); // 기다리던 · 타고 있던 열차를 서버에 다시 알림
         let last = '', lastAt = 0, prevDest = null, sentPhase = 'off', phaseAt = 0, sentRental = !!w.driving;
         timer = setInterval(() => {
@@ -627,6 +636,11 @@ class Agent {
     if (this.goals.outfits === null) await this.goals.loadOutfits().catch(() => null);
     // 제작 차 거래: 탈 차가 없으면 가끔 거래소를 보고 산다. 사면 바로 내 차로 바꿔 탄다
     const bought = await this.carMarket.tick({ hasVehicle: this.hasOwnCar() }).catch(() => null);
+    // 안 타는 차는 가끔 거래소에 내놓는다 (하루 한 번쯤 · 열린 매물은 한 대까지)
+    if (!bought?.ok && Date.now() - (this.sellCheckedAt ?? 0) > 24 * 60 * 60_000 * (0.5 + Math.random())) {
+      this.sellCheckedAt = Date.now();
+      await this.carMarket.sellSpare({ activeIds: [this.ownVehicleId, this.ownDrawnId].filter(Boolean) }).catch(() => null);
+    }
     if (bought?.ok && bought.vehicleAssetId) {
       this.ownVehicleId = bought.vehicleAssetId;
       if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'vehicle', id: bought.vehicleAssetId }));

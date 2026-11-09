@@ -68,6 +68,10 @@ export const i18n = createI18n();
 const ERROR_KEYS = Object.freeze({
   NETWORK: 'errorNetwork',
   INVALID_RESPONSE: 'errorInvalidResponse',
+  OUTSTANDING_LOAN: 'errorOutstandingLoan',
+  INVALID_CURRENT_PASSWORD: 'errorCurrentPassword',
+  INVALID_CONFIRMATION: 'errorWithdrawalConfirmation',
+  ACCOUNT_WITHDRAWAL_NOT_ALLOWED: 'errorWithdrawalNotAllowed',
   SESSION_CHANGED: 'errorSessionChanged',
   DUPLICATE_TAB: 'errorDuplicateTab',
   SERVER_ROOMS_FULL: 'errorServerRoomsFull',

@@ -414,6 +414,7 @@ export class World {
   }
   markShadows(root = this.scene) {
     root.traverse((o) => {
+      if (o.userData.blobShadow) { o.visible = this.sun.castShadow; return; }
       if (o.isInstancedMesh) o.material = vcMatFor(o); // 공유 정점색 재질 → 인스턴싱용 복사본 (city.js vcMatFor)
       if (!o.isMesh || o.userData.shadowSet) return;
       o.userData.shadowSet = true;

@@ -290,7 +290,7 @@ class AdminMainStoryApiTest {
         // 콘텐츠 스탬프는 2026-11-06 에 없앴다: 응답에 여권 칸 · 증빙이 없다 (admin/StoryOps.jsx 도 읽지 않음)
         assertThat(inspect.body()).doesNotContainKey("passport");
         assertThat(evidence).doesNotContainKey("passportEntries");
-        assertThat((Map<String, Object>) inspect.body().get("flags")).containsEntry("ACT4", true).containsEntry("FINALE_COMPLETION", true);
+        assertThat((Map<String, Object>) inspect.body().get("flags")).containsEntry("ACT5", true).containsEntry("FINALE_COMPLETION", true);
         assertThat(api().send("GET", "/api/v1/admin/main-story/flags", null, admin.cookie()).body()).containsEntry("PROLOGUE", true);
 
         long coins = jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, id);
@@ -318,11 +318,11 @@ class AdminMainStoryApiTest {
         // 잘못된 요청 · 6장 전 막 이동 · 본편 완료 계정
         assertThat(fx().call(admin, "POST", movePath, Map.of("chapter", 2, "step", "DECORATE_FIRST_HOME", "reason", "이동 QA")).code()).isEqualTo("INVALID_STORY_STEP");
         assertThat(fx().call(admin, "POST", movePath, Map.of("chapter", 2, "step", "TRY_DELIVERY")).code()).isEqualTo("INVALID_REQUEST");
-        assertThat(fx().call(admin, "POST", movePath, Map.of("act", "ACT4", "reason", "이동 QA")).code()).isEqualTo("MAIN_STORY_NOT_CLEARED");
+        assertThat(fx().call(admin, "POST", movePath, Map.of("act", "ACT5", "reason", "이동 QA")).code()).isEqualTo("MAIN_STORY_NOT_CLEARED");
         jdbc.update("UPDATE main_story_progress SET status='COMPLETED',current_chapter=6,current_step='COMPLETED',completed_at=now() WHERE player_id=?", id);
-        Res toAct = fx().call(admin, "POST", movePath, Map.of("act", "ACT4", "reason", "사업 QA"));
-        assertThat(toAct.body()).containsEntry("campaignAct", "ACT4").containsEntry("changed", true);
-        assertThat(api().send("GET", inspectPath, null, admin.cookie()).body()).containsEntry("act", "ACT4");
+        Res toAct = fx().call(admin, "POST", movePath, Map.of("act", "ACT5", "reason", "최종 자격 QA"));
+        assertThat(toAct.body()).containsEntry("campaignAct", "ACT5").containsEntry("changed", true);
+        assertThat(api().send("GET", inspectPath, null, admin.cookie()).body()).containsEntry("act", "ACT5");
         UUID op = UUID.randomUUID();
         jdbc.update("INSERT INTO business_operations(id,actor_player_id,operation_type,idempotency_key,request_hash,status) VALUES (?,?,'MAIN_STORY_FINALE',?,?,'COMMITTED')",
                 op, id, op.toString(), "0".repeat(64));

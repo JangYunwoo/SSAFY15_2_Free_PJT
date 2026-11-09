@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { GANGWON_ISLAND, HX, HZ, NX, NZ, SeoulMap, T, WK, onGangwonIsland } from '../src/game/seoulMap.js';
 import { isSeaFishingShore, isSeaFishingWater, nearestSeaFishingShore, seaFishingSpot } from '../src/game/seaFishingShore.js';
 import { READY_TEXT, SHOWCASE_SECONDS, WorldSeaFishing, fishingGear, fishingTurnInput, setBobberGlow, showcaseHeading, showcaseOrbit, waitAfterServerBite } from '../src/game/worldSeaFishing.js';
-import { armBite, createBite } from '../src/game/fishingBite.js';
+import { armBite, createBite, tickBite } from '../src/game/fishingBite.js';
 import { remoteFishingPose } from '../src/game/remoteFishingMotion.js';
 import { FishShowcase } from '../src/game/fishShowcase.js';
 
@@ -433,4 +433,73 @@ test('other residents see the caught fish hanging from the rod', () => {
   assert.match(engine, /fish: caughtLook/);
   const net = readFileSync(new URL('../src/game/net.js', import.meta.url), 'utf8');
   assert.match(net, /this\.on\.fishing\?\.\(m\.id, m\.phase, m\.fish\)/);
+});
+
+// 실시간 입질: 서버 신호(내 castId 만)로 입질 · 처음 당기기를 서버에 한 번 기록 · 일찍 당겨도 서버에 알림
+function liveFishing() {
+  const fishing = Object.create(WorldSeaFishing.prototype);
+  fishing.phase = 'wait'; fishing.castToken = 7; fishing.message = () => {}; fishing.mash = () => {}; fishing.showMark = () => {}; fishing.meter = () => {};
+  fishing.run = createBite();
+  fishing.fish = { castId: 'c1', liveBite: true, hook: { presses: 2, windowMs: 1000 } };
+  fishing.armFromFish(fishing.fish);
+  return fishing;
+}
+
+test('live bite: only my cast signal triggers the bite, and the first pull is recorded once on the server', async () => {
+  const fishing = liveFishing();
+  assert.equal(fishing.run.live, true);
+  assert.equal(fishing.run.biteAt, null, 'no bite time from the cast response');
+  fishing.liveSignal({ t: 'fish-bite', castId: 'other', kind: 'bite' });
+  assert.equal(fishing.run.biteAt, null, "someone else's signal is ignored");
+  fishing.liveSignal({ t: 'fish-bite', castId: 'c1', kind: 'nibble' });
+  assert.equal(fishing.run.lastNibbleAt, fishing.run.t);
+  fishing.liveSignal({ t: 'fish-bite', castId: 'c1', kind: 'bite' });
+  assert.equal(tickBite(fishing.run, 0.016), 'bite');
+  fishing.phase = 'bite';
+  const hooks = [];
+  fishing.onHook = (fish) => { hooks.push(fish.castId); return { hooked: true }; };
+  fishing.tap();
+  fishing.run.hookMs += 200;
+  let landed = 0;
+  fishing.land = () => { landed++; };
+  fishing.tap();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(hooks, ['c1'], 'one hook request per cast');
+  assert.equal(landed, 1);
+});
+
+test('live bite: pulling during the wait is early and still tells the server', async () => {
+  const fishing = liveFishing();
+  const hooks = [];
+  fishing.onHook = (fish) => { hooks.push(fish.castId); return Promise.reject(new Error('너무 일찍')); };
+  let retrieved = 0;
+  fishing.retrieve = () => { retrieved++; };
+  fishing.tap();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(hooks, ['c1']);
+  assert.equal(retrieved, 1);
+  assert.match(fishing.pendingResult.text, /너무 일찍/);
+});
+
+test('live bite: when the realtime signal is missed, polling finds the bite', async () => {
+  const fishing = liveFishing();
+  let polls = 0;
+  fishing.onPoll = () => { polls++; return { bite: polls >= 2, nibbles: 1 }; };
+  fishing.pollSignal(2.1);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(fishing.run.biteAt, null);
+  assert.equal(fishing.run.lastNibbleAt, fishing.run.t, 'missed nibble is shown');
+  fishing.pollSignal(1.6);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(polls, 2);
+  assert.notEqual(fishing.run.biteAt, null);
+});
+
+test('engine wires the live bite signal, hook and poll to the fishing api', () => {
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  const net = readFileSync(new URL('../src/game/net.js', import.meta.url), 'utf8');
+  assert.match(net, /case 'fish-bite': this\.on\.fishBite\?\.\(m\)/);
+  assert.match(engine, /fishBite: message => seaFishing\.liveSignal\(message\)/);
+  assert.match(engine, /fishingApi\.hook\(fish\.castId\)/);
+  assert.match(engine, /fishingApi\.signal\(fish\.castId\)/);
 });

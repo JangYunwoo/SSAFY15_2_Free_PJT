@@ -220,7 +220,7 @@ public class QuestService {
     @Transactional
     public List<Map<String,Object>> runs(UUID account,String status) {
         UUID p=player(account,true); expireDailies(p);
-        if (status!=null && !Set.of("ACCEPTED","IN_PROGRESS","READY_TO_CLAIM","CLAIMED","FAILED","EXPIRED").contains(status))
+        if (status!=null && !Set.of("ACCEPTED","IN_PROGRESS","READY_TO_CLAIM","CLAIMED","FAILED","EXPIRED","ABANDONED").contains(status))
             throw new ApiProblem(400,"INVALID_REQUEST","올바른 퀘스트 상태를 입력해 주세요.");
         var query=db.sql("SELECT * FROM quest_runs WHERE player_id=?" + (status==null?"":" AND status=?") + " ORDER BY accepted_at DESC,id DESC").param(p);
         if (status!=null) query.param(status);
@@ -241,13 +241,14 @@ public class QuestService {
             if (active) throw new ApiProblem(409,"QUEST_ALREADY_ACTIVE","이미 진행 중인 퀘스트입니다.");
             int attempt=db.sql("SELECT COALESCE(MAX(attempt_no),0)+1 FROM quest_runs WHERE player_id=? AND quest_definition_id=?")
                 .params(p,q.get("id")).query(Integer.class).single();
-            if (attempt>1 && "ONCE".equals(q.get("repeat_type")))
+            if ("ONCE".equals(q.get("repeat_type")) && db.sql("SELECT EXISTS(SELECT 1 FROM quest_runs WHERE player_id=? AND quest_definition_id=? AND status<>'ABANDONED')")
+                    .params(p,q.get("id")).query(Boolean.class).single())
                 throw new ApiProblem(409,"QUEST_ALREADY_COMPLETED","이미 완료한 퀘스트입니다.");
             JsonNode policy=json.readTree(q.get("objective_config").toString());
             int dailyLimit="DAILY".equals(q.get("repeat_type"))?1:policy.path("dailyLimit").asInt(0);
             if(dailyLimit>0) {
                 var start=java.sql.Timestamp.from(periodStart(clock.instant()));
-                int today=db.sql("SELECT count(*) FROM quest_runs WHERE player_id=? AND quest_definition_id=? AND (accepted_at>=? OR claimed_at>=?)")
+                int today=db.sql("SELECT count(*) FROM quest_runs WHERE player_id=? AND quest_definition_id=? AND status<>'ABANDONED' AND (accepted_at>=? OR claimed_at>=?)")
                     .params(p,q.get("id"),start,start).query(Integer.class).single();
                 if(today>=dailyLimit) throw new ApiProblem(409,"QUEST_DAILY_LIMIT","오늘 받을 수 있는 횟수를 모두 사용했어요. 오전 5시에 초기화됩니다.");
             }
@@ -269,10 +270,31 @@ public class QuestService {
                 ? db.sql("SELECT count(*) FROM quest_checkpoints WHERE quest_definition_id=? AND active").param(q.get("id")).query(Integer.class).single()
                 : config.path("targetCount").asInt();
             if (target<1) throw new ApiProblem(409,"QUEST_NOT_AVAILABLE","지금은 받을 수 없는 퀘스트입니다.");
+            int initialCount=0;
+            if ("COLLECT_AND_DELIVER".equals(config.path("type").asText())) {
+                int available=db.sql("SELECT COALESCE((SELECT GREATEST(s.quantity-s.reserved_quantity,0) FROM inventory_stacks s JOIN item_definitions i ON i.id=s.item_definition_id WHERE s.player_id=? AND i.code=?),0)")
+                    .params(p,config.path("itemCode").asText()).query(Integer.class).single();
+                initialCount=Math.min(target,available);
+            }
+            String initialStatus=initialCount>=target?"READY_TO_CLAIM":initialCount>0?"IN_PROGRESS":"ACCEPTED";
             UUID id=UUID.randomUUID();
-            db.sql("INSERT INTO quest_runs(id,player_id,quest_definition_id,attempt_no,status,target_count,reward_coins_snapshot,content_version_id,accepted_at) VALUES(?,?,?,?,'ACCEPTED',?,?,?,?)")
-                .params(id,p,q.get("id"),attempt,target,q.get("reward_coins"),q.get("content_version_id"),java.sql.Timestamp.from(clock.instant())).update();
+            db.sql("INSERT INTO quest_runs(id,player_id,quest_definition_id,attempt_no,status,current_count,target_count,reward_coins_snapshot,content_version_id,accepted_at) VALUES(?,?,?,?,?,?,?,?,?,?)")
+                .params(id,p,q.get("id"),attempt,initialStatus,initialCount,target,q.get("reward_coins"),q.get("content_version_id"),java.sql.Timestamp.from(clock.instant())).update();
             return runView(run(p,id,false));
+        });
+    }
+
+    /** 포기는 지급·소비 없이 실행만 닫는다. 플레이어 잠금으로 보상/진행 요청과 직렬화한다. */
+    @Transactional
+    public Result abandon(UUID account,UUID runId,String key) {
+        UUID p=player(account,true);
+        expireDailies(p);
+        return operation(p,"QUEST_ABANDON",key,"abandon:"+runId,200,op -> {
+            var r=run(p,runId,true);
+            if (!Set.of("ACCEPTED","IN_PROGRESS","READY_TO_CLAIM","ABANDONED").contains(r.get("status")))
+                throw new ApiProblem(409,"QUEST_NOT_ABANDONABLE","이미 완료되었거나 만료된 퀘스트는 포기할 수 없어요.");
+            db.sql("UPDATE quest_runs SET status='ABANDONED' WHERE id=? AND player_id=?").params(runId,p).update();
+            return runView(run(p,runId,false));
         });
     }
 

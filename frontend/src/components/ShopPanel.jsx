@@ -18,6 +18,7 @@ import MarketBooth from './MarketBooth.jsx';
 import HomeDecorShop from './HomeDecorShop.jsx';
 import { MarketSession } from '../api/marketApi.js';
 import VehicleMarket from './VehicleMarket.jsx';
+import VehicleModelShop from './VehicleModelShop.jsx';
 import { i18n, localizedErrorMessage, useI18n } from '../i18n.js';
 import { localizeItemName } from '../i18n/content.js';
 
@@ -65,19 +66,25 @@ function MemberMarket({ engine, player, kind, openStudio, startTab }) {
     <MarketTab tab={tab} engine={engine} player={player} kind={itemKind} onNew={() => openStudio(itemKind)} /></>;
 }
 
+/** 자동차 거래소 (작업지시 4번): 전체 화면 · 탭 기본 차량 | 주민 작품 | 내 판매 목록 · 티어 거르기 · 성능 · 판매자 · 상태 */
+const EXCHANGE_TABS = [['models', 'shopTabModels'], ['market', 'shopTabMarket'], ['mine', 'shopTabMySales']];
+
 function DealershipMarket({ engine, player, startTab, onClose }) {
   const { t } = useI18n();
   const [tab, setTab] = useState(startTab || 'market');
   const client = useMemo(() => new MarketSession(player.id, () => engine.canTrade('car')), [engine, player.id]);
   const title = t('shopDealerTitle');
   return (
-    <div id="shopPanel" className="panel shop-cardealer" role="dialog" aria-label={title}
+    <div id="shopPanel" className="panel shop-cardealer shop-exchange" role="dialog" aria-label={title} aria-modal="true"
       onKeyDownCapture={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); } }}>
       <Header title={title} coins={player.coins} onClose={onClose} />
       <nav className="shop-tabs" aria-label={t('shopDealerMenu')}>
-        {MARKET_TABS.slice(0, 2).map(([id, label]) => <button key={id} type="button" className={`chip${tab === id ? ' on' : ''}`} aria-pressed={tab === id} onClick={() => setTab(id)}>{t(label)}</button>)}
+        {EXCHANGE_TABS.map(([id, label]) => <button key={id} type="button" className={`chip${tab === id ? ' on' : ''}`} aria-pressed={tab === id} onClick={() => setTab(id)}>{t(label)}</button>)}
       </nav>
-      <VehicleMarket key={tab} client={client} tab={tab} player={player} onWallet={(coins) => engine.marketWallet(coins, player.id)} />
+      <div className="shop-exchange-body">
+        {tab === 'models' ? <VehicleModelShop engine={engine} coins={player.coins} />
+          : <VehicleMarket key={tab} client={client} tab={tab} player={player} onWallet={(coins) => engine.marketWallet(coins, player.id)} />}
+      </div>
     </div>
   );
 }
@@ -338,7 +345,7 @@ function HomeEdit({ engine, player }) {
   );
 }
 
-const TITLES = { boutique: 'shopTitleBoutique', wardrobe: 'shopTitleWardrobe', clinic: 'shopTitleClinic', salon: 'shopTitleSalon', furniture: 'shopTitleFurniture', homedecor: 'shopTitleHomeDecor', homeEdit: 'shopTitleHomeEdit', realty: 'shopTitleRealty', bank: 'shopTitleBank', fishmarket: 'shopTitleFishMarket', casinochips: 'shopTitleCasinoChips', cityhall: 'shopTitleCityHall' };
+const TITLES = { boutique: 'shopTitleBoutique', wardrobe: 'shopTitleWardrobe', clinic: 'shopTitleClinic', salon: 'shopTitleSalon', furniture: 'shopTitleFurniture', homedecor: 'shopTitleHomeDecor', homeEdit: 'shopTitleHomeEdit', realty: 'shopTitleRealty', bank: 'shopTitleBank', fishmarket: 'shopTitleFishMarket', swimshop: 'shopTitleSwimShop', casinochips: 'shopTitleCasinoChips', cityhall: 'shopTitleCityHall' };
 
 export default function ShopPanel({ engine }) {
   const { t } = useI18n();
@@ -380,7 +387,7 @@ export default function ShopPanel({ engine }) {
         <Header title={title} coins={player.coins} onClose={close} />
         {account && ['boutique', 'furniture', 'salon'].includes(shop.kind) && <nav className="shop-tabs" aria-label={t('shopKindsAria')}><button className={`chip${section === 'custom' ? ' on' : ''}`} onClick={() => setSection('custom')}>{t('shopBasicItems')}</button><button className={`chip${section === 'market' ? ' on' : ''}`} onClick={() => setSection('market')}>{t('shopResidentMarket')}</button></nav>}
         {['boutique', 'salon', 'furniture', 'homeEdit'].includes(shop.kind) && <button className="btn" onClick={() => setDrawing(shop.kind === 'boutique' ? 'top' : shop.kind === 'salon' ? 'hair' : 'furniture')}>{t('shopDrawOwn')}</button>}
-        {player.member && section === 'market' && ['boutique', 'furniture', 'salon'].includes(shop.kind) ? <MemberMarket key={`${player.id}:${shop.kind}:${again}`} engine={engine} player={player} kind={shop.kind} openStudio={(kind) => (kind === 'hair' ? setDrawing('hair') : setStudio(kind))} startTab={again ? 'mine' : undefined} /> : ['boutique', 'clinic', 'salon', 'furniture'].includes(shop.kind) ? <CustomizationShop key={shop.kind} engine={engine} player={player} kind={shop.kind} /> : P ? <P key={`${player.id}:${shop.kind}`} engine={engine} player={player} /> : null}
+        {player.member && section === 'market' && ['boutique', 'furniture', 'salon'].includes(shop.kind) ? <MemberMarket key={`${player.id}:${shop.kind}:${again}`} engine={engine} player={player} kind={shop.kind} openStudio={(kind) => (kind === 'hair' ? setDrawing('hair') : setStudio(kind))} startTab={again ? 'mine' : undefined} /> : ['boutique', 'clinic', 'salon', 'furniture', 'swimshop'].includes(shop.kind) ? <CustomizationShop key={shop.kind} engine={engine} player={player} kind={shop.kind} /> : P ? <P key={`${player.id}:${shop.kind}`} engine={engine} player={player} /> : null}
       </div>
       {studio && <CreatorStudio kind={studio} player={player} engine={engine} onClose={() => setStudio(null)} onDone={() => { setStudio(null); setAgain((n) => n + 1); }} />}
       {drawing && <DrawingStudio key={`${player.id || player.nickname}:${drawing}`} kind={drawing} player={player} engine={engine} onClose={() => setDrawing(null)} />}

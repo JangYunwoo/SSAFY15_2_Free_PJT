@@ -218,3 +218,27 @@ test('logout accepts an already expired session but preserves network failure', 
   oldLogout.resolve(response({ code: 'UNAUTHENTICATED' }, 401));
   await assert.rejects(pending, { code: 'SESSION_CHANGED' });
 });
+
+
+test('withdrawal requires CSRF, failed password preserves session, success ends it', async () => {
+  const { authApi } = await import('../src/api/authApi.js');
+  const requests=[];
+  globalThis.fetch=async (url,options)=> {
+    requests.push({url,...options});
+    if(url.endsWith('/auth/csrf')) return response({headerName:'X-CSRF-TOKEN',token:'withdrawal-csrf'});
+    if(url.endsWith('/auth/login')) return response({player:{id:'test'}});
+    if(url.endsWith('/me/account')) return response({code:'INVALID_CURRENT_PASSWORD',message:'wrong password'},400);
+    return response({ok:true});
+  };
+  await authApi.login({loginId:'test',password:'testpassword1'});
+  await assert.rejects(authApi.withdraw({confirmation:'DELETE',currentPassword:'wrong'}),e=>e.code==='INVALID_CURRENT_PASSWORD');
+  const sent=requests.find(r=>r.url.endsWith('/me/account'));
+  assert.equal(sent.method,'DELETE');
+  assert.equal(sent.headers['X-CSRF-TOKEN'],'withdrawal-csrf');
+  assert.equal(sent.credentials,'include');
+  assert.deepEqual(JSON.parse(sent.body),{confirmation:'DELETE',currentPassword:'wrong'});
+  await authApi.me();
+  globalThis.fetch=async (url)=>url.endsWith('/auth/csrf') ? response({headerName:'X-CSRF-TOKEN',token:'withdrawal-csrf'}) : response({});
+  await authApi.withdraw({confirmation:'DELETE',currentPassword:'testpassword1'});
+  await assert.rejects(authApi.me(),e=>e.code==='SESSION_CHANGED');
+});

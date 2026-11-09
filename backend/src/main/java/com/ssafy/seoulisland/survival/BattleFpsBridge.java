@@ -54,7 +54,10 @@ final class BattleFpsBridge {
     private CompletableFuture<JsonNode> provision(BattleMatch r) {
         synchronized(r) {
             if(r.fps.provision==null||r.fps.provision.isCompletedExceptionally()){
-                var roster=r.players.values().stream().map(p->Map.of("id",p.id,"name",p.name,"team",p.team,"bot",p.bot)).toList();
+                var roster=r.players.values().stream().map(p->{
+                    Map<String,Object> m=new java.util.LinkedHashMap<>();m.put("id",p.id);m.put("name",p.name);m.put("team",p.team);m.put("bot",p.bot);
+                    if(p.skill!=null)m.put("skill",p.skill); // 상주 에이전트: 이 에이전트의 숙련도로 두뇌가 움직임
+                    return (Object)m;}).toList();
                 r.fps.provision=post(r,"",Map.of("mapId",r.fps.mapId,"gameMode",r.gameMode,"practice",r.practice,
                     "difficulty",r.difficulty,"roster",roster,"zones",BattleRules.DATA.path("zone")));
             }

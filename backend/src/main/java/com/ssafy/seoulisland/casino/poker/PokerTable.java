@@ -4,7 +4,7 @@ import java.util.*;
 
 /** In-memory, server-owned no-limit hold'em table. 칩은 CasinoEscrow 원장에 앉을 때 잡히고 일어날 때 정산 (S8, 바이인 0 이면 냥은 안 움직임). */
 final class PokerTable {
-    static final int STACK=1000, SMALL=10, BIG=20;
+    static final int STACK=100, SMALL=1, BIG=2;
     static final long TURN_MS=30_000;
     final UUID id=UUID.randomUUID();
     final String name;
@@ -81,7 +81,7 @@ final class PokerTable {
         pay(seats.get(sb),SMALL);pay(seats.get(bb),BIG);currentBet=BIG;minRaise=BIG;
         seats.get(sb).lastAction="smallblind";seats.get(sb).actionAmount=seats.get(sb).bet;
         seats.get(bb).lastAction="bigblind";seats.get(bb).actionAmount=seats.get(bb).bet;
-        phase="playing";street="preflop";hand++;message="새 판이 시작됐어요 · 블라인드 10 / 20";
+        phase="playing";street="preflop";hand++;message="새 판이 시작됐어요 · 블라인드 "+SMALL+" / "+BIG;
         for(Seat p:seats)if(actionable(p))pending.add(p.id);
         turn=bb;advance(now);touch(now);
     }

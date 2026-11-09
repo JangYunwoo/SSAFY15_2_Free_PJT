@@ -110,7 +110,8 @@ export class Goals {
     const equipped = state.customization?.equipped ?? {};
     const wearables = state.catalog.filter((item) => item.slot && item.kind !== 'furniture' && !item.reward
       && !inventory[item.id] && equipped[item.slot] !== item.id && Number(item.price) > 0 && Number(item.price) <= spendable * (this.hasType('FASHIONISTA') ? 0.35 : 0.15));
-    if (wearables.length) {
+    // 작업지시 2번: 옷 · 얼굴 · 머리도 가게에 들어가서 산다 (shopping.mjs boutique · clinic · salon). shopsInPerson 이면 원격 구매 안 함 (메인스토리 단계만 예외)
+    if (wearables.length && !(this.shopsInPerson && !story)) {
       const item = wearables[Math.floor(((Number(this.card.talk) || 50) / 101) * wearables.length) % wearables.length];
       out.push({ id: 'buy_style', price: Number(item.price), dedupe: `buy_style:${item.id}`, about: `${item.name ?? item.id} 사서 입기`, run: async () => {
         const bought = await this.write('/api/v1/me/customization/purchases', { itemId: item.id, count: 1 });

@@ -5048,6 +5048,292 @@
       "slot": "furniture"
     },
     {
+      "id": "log_bed_stripe_sage",
+      "kind": "furniture",
+      "name": "원목 통나무 침대 (세이지 스트라이프)",
+      "category": "bed",
+      "price": 2400,
+      "style": "log_bed_stripe",
+      "colors": [
+        "#e8d6b4",
+        "#cdb48e",
+        "#d8c29c",
+        "#f2e4c8",
+        "#eef0e4",
+        "#c8ccbc",
+        "#8e9a8e",
+        "#6e7e68",
+        "#6e7e68",
+        "#f6f2ea"
+      ],
+      "size": [
+        2.0,
+        3.0
+      ],
+      "png": "furn-log-bed-stripe-sage",
+      "slot": "furniture"
+    },
+    {
+      "id": "log_bed_stripe_blue",
+      "kind": "furniture",
+      "name": "원목 통나무 침대 (블루 스트라이프)",
+      "category": "bed",
+      "price": 2400,
+      "style": "log_bed_stripe",
+      "colors": [
+        "#e8d6b4",
+        "#cdb48e",
+        "#d8c29c",
+        "#f2e4c8",
+        "#f4f1e8",
+        "#d4cfc0",
+        "#86a0bf",
+        "#56708f",
+        "#56708f",
+        "#f6f2ea"
+      ],
+      "size": [
+        2.0,
+        3.0
+      ],
+      "png": "furn-log-bed-stripe-blue",
+      "slot": "furniture"
+    },
+    {
+      "id": "log_bed_pinstripe_pink",
+      "kind": "furniture",
+      "name": "원목 통나무 침대 (핑크 핀스트라이프)",
+      "category": "bed",
+      "price": 2400,
+      "style": "log_bed_pinstripe",
+      "colors": [
+        "#e8d6b4",
+        "#cdb48e",
+        "#d8c29c",
+        "#f2e4c8",
+        "#f6e6e2",
+        "#dcc4be",
+        "#dca8a4",
+        "#b87878",
+        "#b87878",
+        "#f6f2ea"
+      ],
+      "size": [
+        2.0,
+        3.0
+      ],
+      "png": "furn-log-bed-pinstripe-pink",
+      "slot": "furniture"
+    },
+    {
+      "id": "log_bed_dot_butter",
+      "kind": "furniture",
+      "name": "원목 통나무 침대 (버터 도트)",
+      "category": "bed",
+      "price": 2400,
+      "style": "log_bed_dot",
+      "colors": [
+        "#e8d6b4",
+        "#cdb48e",
+        "#d8c29c",
+        "#f2e4c8",
+        "#f0d890",
+        "#d4bc70",
+        "#fbf6e8",
+        "#e2c674",
+        "#e2c674",
+        "#f6f2ea"
+      ],
+      "size": [
+        2.0,
+        3.0
+      ],
+      "png": "furn-log-bed-dot-butter",
+      "slot": "furniture"
+    },
+    {
+      "id": "log_bed_dot_navy",
+      "kind": "furniture",
+      "name": "원목 통나무 침대 (네이비 도트)",
+      "category": "bed",
+      "price": 2400,
+      "style": "log_bed_dot",
+      "colors": [
+        "#e8d6b4",
+        "#cdb48e",
+        "#d8c29c",
+        "#f2e4c8",
+        "#56688a",
+        "#44546f",
+        "#f4efe4",
+        "#8fa4bc",
+        "#8fa4bc",
+        "#f6f2ea"
+      ],
+      "size": [
+        2.0,
+        3.0
+      ],
+      "png": "furn-log-bed-dot-navy",
+      "slot": "furniture"
+    },
+    {
+      "id": "log_bed_dot_mint",
+      "kind": "furniture",
+      "name": "원목 통나무 침대 (민트 도트)",
+      "category": "bed",
+      "price": 2400,
+      "style": "log_bed_dot",
+      "colors": [
+        "#e8d6b4",
+        "#cdb48e",
+        "#d8c29c",
+        "#f2e4c8",
+        "#cfe4d8",
+        "#a8c4b4",
+        "#ffffff",
+        "#8fb8a2",
+        "#8fb8a2",
+        "#f6f2ea"
+      ],
+      "size": [
+        2.0,
+        3.0
+      ],
+      "png": "furn-log-bed-dot-mint",
+      "slot": "furniture"
+    },
+    {
+      "id": "log_bed_gingham_red",
+      "kind": "furniture",
+      "name": "원목 통나무 침대 (레드 깅엄)",
+      "category": "bed",
+      "price": 2400,
+      "style": "log_bed_gingham",
+      "colors": [
+        "#e8d6b4",
+        "#cdb48e",
+        "#d8c29c",
+        "#f2e4c8",
+        "#f8f2ea",
+        "#d8cfc2",
+        "#e0948a",
+        "#c0605a",
+        "#c0605a",
+        "#f6f2ea"
+      ],
+      "size": [
+        2.0,
+        3.0
+      ],
+      "png": "furn-log-bed-gingham-red",
+      "slot": "furniture"
+    },
+    {
+      "id": "log_bed_gingham_sage",
+      "kind": "furniture",
+      "name": "원목 통나무 침대 (세이지 깅엄)",
+      "category": "bed",
+      "price": 2400,
+      "style": "log_bed_gingham",
+      "colors": [
+        "#e8d6b4",
+        "#cdb48e",
+        "#d8c29c",
+        "#f2e4c8",
+        "#f4f2e8",
+        "#d0d2c4",
+        "#adbaa6",
+        "#7f8e7a",
+        "#7f8e7a",
+        "#f6f2ea"
+      ],
+      "size": [
+        2.0,
+        3.0
+      ],
+      "png": "furn-log-bed-gingham-sage",
+      "slot": "furniture"
+    },
+    {
+      "id": "log_bed_solid_terracotta",
+      "kind": "furniture",
+      "name": "원목 통나무 침대 (테라코타)",
+      "category": "bed",
+      "price": 2400,
+      "style": "log_bed_solid",
+      "colors": [
+        "#e8d6b4",
+        "#cdb48e",
+        "#d8c29c",
+        "#f2e4c8",
+        "#d49a7a",
+        "#a8704f",
+        "#d49a7a",
+        "#a8704f",
+        "#a8704f",
+        "#f6f2ea"
+      ],
+      "size": [
+        2.0,
+        3.0
+      ],
+      "png": "furn-log-bed-solid-terracotta",
+      "slot": "furniture"
+    },
+    {
+      "id": "log_bed_solid_ivory",
+      "kind": "furniture",
+      "name": "원목 통나무 침대 (아이보리)",
+      "category": "bed",
+      "price": 2400,
+      "style": "log_bed_solid",
+      "colors": [
+        "#e8d6b4",
+        "#cdb48e",
+        "#d8c29c",
+        "#f2e4c8",
+        "#efe4cc",
+        "#c4ad84",
+        "#efe4cc",
+        "#c4ad84",
+        "#c4ad84",
+        "#f6f2ea"
+      ],
+      "size": [
+        2.0,
+        3.0
+      ],
+      "png": "furn-log-bed-solid-ivory",
+      "slot": "furniture"
+    },
+    {
+      "id": "log_bed_solid_lavender",
+      "kind": "furniture",
+      "name": "원목 통나무 침대 (라벤더)",
+      "category": "bed",
+      "price": 2400,
+      "style": "log_bed_solid",
+      "colors": [
+        "#e8d6b4",
+        "#cdb48e",
+        "#d8c29c",
+        "#f2e4c8",
+        "#b8aed0",
+        "#8a80a8",
+        "#b8aed0",
+        "#8a80a8",
+        "#8a80a8",
+        "#f6f2ea"
+      ],
+      "size": [
+        2.0,
+        3.0
+      ],
+      "png": "furn-log-bed-solid-lavender",
+      "slot": "furniture"
+    },
+    {
       "id": "wood_wall_hutch",
       "kind": "furniture",
       "name": "원목 벽 선반장",

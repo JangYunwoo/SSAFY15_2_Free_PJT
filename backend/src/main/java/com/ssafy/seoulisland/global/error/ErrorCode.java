@@ -10,6 +10,11 @@ import org.springframework.http.HttpStatus;
  */
 public enum ErrorCode {
 
+    OUTSTANDING_LOAN(HttpStatus.CONFLICT, "남은 대출을 모두 갚은 뒤 다른 주민의 차량이나 디자인을 구매할 수 있어요."),
+    ACCOUNT_WITHDRAWAL_NOT_ALLOWED(HttpStatus.CONFLICT, "이 계정은 일반 탈퇴를 사용할 수 없어요."),
+    INVALID_CONFIRMATION(HttpStatus.BAD_REQUEST, "확인란에 DELETE를 입력해 주세요."),
+    INVALID_CURRENT_PASSWORD(HttpStatus.BAD_REQUEST, "지금 비밀번호가 올바르지 않아요."),
+
     /* 400 — 형식·범위·입력 방향·파일 오류 */
     INVALID_REQUEST(HttpStatus.BAD_REQUEST, "요청 값이 올바르지 않습니다."),
     INVALID_VIEW_SET(HttpStatus.BAD_REQUEST, "FRONT 사진 1장이 필요하고 같은 방향을 두 번 넣을 수 없습니다."),

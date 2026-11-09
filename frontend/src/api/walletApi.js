@@ -51,6 +51,25 @@ export const itemInfo = (it) => {
 
 // 냥이 늘고 준 까닭 (coin_transactions.reason_type, docs/mvp.md)
 export const REASONS = {
+  MIGRATION_OPENING_BALANCE: '기존 잔액 이관',
+  VEHICLE_GENERATION: 'AI 차량 생성',
+  VEHICLE_MODEL_PURCHASE: '차량 모델 구매',
+  FARM_FERTILIZER_BUY: '비료 구매',
+  DESIGN_LICENSE_BUY: '차량 디자인 사용권 구매',
+  DESIGN_LICENSE_SELL: '차량 디자인 사용권 판매',
+  QA_REWARD: '오류 신고 보상',
+  DRAWN_VEHICLE_SAVE: '직접 그린 차량 저장',
+  DRAWN_CAR_SAVED: '직접 그린 차량 저장',
+  MAIN_STORY_REWARD: '메인 스토리 보상',
+  NICKNAME_CHANGE: '닉네임 변경',
+  BUSINESS_REGISTRATION: '사업자 등록',
+  BUSINESS_SETTLEMENT: '사업 정산',
+  FISH_COLLECTION_REWARD: '물고기 도감 보상',
+  FISHING_BOAT_FEE: '낚싯배 이용료',
+  SEASON_REWARD: '시즌·이벤트 보상',
+  BUSINESS_INVESTMENT: '사업 설비 투자',
+  DEVELOPMENT_INCOME_BONUS: '개발 칭호 추가 수입',
+
   QUEST_REWARD: '퀘스트 보상',
   GAME_REWARD: '미니게임 보상',
   SHOP_PURCHASE: '상점에서 삼',
@@ -84,3 +103,11 @@ export const REASONS = {
   VEHICLE_REGISTRATION: '차 등록세 (2대째부터)',
   BUSINESS_PROMOTION: '사업 홍보 전단 인쇄',
 };
+
+// 거래 사유 코드는 내부용. 번역이 없거나 이전 버전의 알 수 없는 코드도 화면에 직접 표시하지 않는다.
+export function reasonLabel(reasonType, t) {
+  const code = typeof reasonType === 'string' ? reasonType.trim().toUpperCase() : '';
+  const key = `bagReason${code.toLowerCase().replace(/(^|_)([a-z])/g, (_, __, letter) => letter.toUpperCase())}`;
+  const label = code ? t(key) : null;
+  return label && label !== key ? label : t('bagReasonOther');
+}

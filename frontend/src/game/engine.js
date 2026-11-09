@@ -8,8 +8,10 @@ import {ConstructionSoloSession,needsLegacyConstructionWorkshop} from './constru
 import * as THREE from 'three';
 import { Avatar, defaultLook } from './character.js';
 import { World } from './world.js';
-import { startBootProgress } from './bootProgress.js';
+import { bootMeasure, startBootProgress } from './bootProgress.js';
 import { DayNight } from './daynight.js';
+import { SnowField } from './snowField.js';
+import { snowWeatherAt } from './snowWeather.js';
 import { buildSubway, STATIONS, LINE2 } from './subway.js';
 import { buildPiers, WaterTaxi, makeTaxiBoat } from './watertaxi.js';
 import { canFollow, followStep, followStopReason, pickNearest, screenOf } from './adminFollow.js';
@@ -23,7 +25,7 @@ import { sampleWorldResolution } from './worldResolution.js';
 import { getBgm, bgmTrackFor, bgmPlaceFor } from './bgm.js';
 import { Tour, VIEW as TOUR_VIEW } from './tour.js';
 import { U, WORLD_CURVE, basic, distanceCullExemptMaterial } from './toon.js';
-import { WORLD_RENDER_DISTANCE, beyondDistance, usesWorldHorizon } from './worldHorizon.js';
+import { WORLD_RENDER_DISTANCE, beyondDistance, isWorldSkyObject, usesWorldHorizon } from './worldHorizon.js';
 import { shownOnlyWhenBent, worldBoundingSphere } from './bentCulling.js';
 import { createClickMovementMarker, placeClickMovementMarker } from './clickMovement.js';
 import { FP_CURVE, FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
@@ -229,7 +231,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
   renderer.shadowMap.enabled = true; // 월드: 내 주변(SHADOW_R)만 해 그림자 · 미니게임 무대도 그림자
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 400);
+  // 월드에 고정된 구름 하늘층(반지름 650)이 맵 반대편에서도 잘리지 않도록 한다.
+  const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 1100);
 
   const realCars = preloadRealCars(); // 실제 차 모델 차체(스포츠카): 글꼴 기다리는 동안 같이 받음 · 차를 만들기 전에 끝냄
   await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]);
@@ -237,7 +240,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   await Promise.all([document.fonts.load('20px Jua', JUA_TEXT), FALLBACK_TEXT && document.fonts.load('20px "Gothic A1"', FALLBACK_TEXT)]).catch(() => {});
   boot.done('fonts'); boot.step('world');
   await new Promise((r) => setTimeout(r, 50));
+  const worldAt = performance.now();
   const world = new World();
+  bootMeasure('new-world', worldAt);
   const distanceCullExemptMeshes = new WeakSet();
   {
     const exemptMaterials = new Map();
@@ -268,6 +273,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     finally { homeSitesPending = false; }
   };
   const dayNight = new DayNight(world);
+  const snow = new SnowField(world.scene, { groundY: (x, z) => world.groundY(x, z), curveUniform: U.uCurve });
+  distanceCullExemptMeshes.add(snow.points);
+  let snowIntensity = 0;
   buildSubway(world); // 역·선로는 교통 계획(map.transport) 그대로 · 계획이 깨지면 SeoulMap 이 오류를 던짐
   world.railway = buildRailway(world);
   buildPiers(world);
@@ -485,7 +493,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   };
   const lottery = new Lottery(); // 동글서울 은행 로또 (회원 · 회차와 당첨은 서버 기준)
   const loans = new Loans(); // 동글서울 은행 대출 (회원 · 이자·기한·압류는 서버 기준)
+  const treesAt = performance.now();
   world.finishTrees();
+  bootMeasure('finish-trees', treesAt);
   boot.step('save');
   const resumed = await save.resume();
   boot.done('save');
@@ -552,7 +562,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   }
   const seaFishing = new WorldSeaFishing(world.scene, floaters, async (fish, hook) => {
     const owner = save.playerId, castToken = seaFishing.castToken;
-    const caught = save.member ? await fishingApi.claim(fish.castId, hook) : fish; // hook: "!" 연타 결과 (서버가 다시 검증)
+    const caught = save.member ? await fishingApi.claim(fish.castId, hook, fish.challenge) : fish; // hook: "!" 연타 결과 (서버가 다시 검증)
+    if (caught.pace?.message) toast(caught.pace.message); // 낚시 속도 경고 · 쉬어가기 안내 (FishingPaceGuard)
     const dex = (S.dex ||= {});
     dex[caught.name] = Math.max(dex[caught.name] || 0, caught.lengthCm);
     save.persist();
@@ -566,6 +577,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (save.member && !save.authenticated) throw new Error('다시 로그인하면 생선을 보관할 수 있어요');
     return save.member ? fishingApi.cast(spot ? { x: spot.x, z: spot.z, water: spot.water || 'sea' } : null) : pickGuestSeaFish();
   }, world.map, () => world.piers);
+  // 실시간 입질: 처음 당기기 기록 · 신호를 놓쳤을 때 확인 (회원만 — 손님 체험은 화면 안에서 끝남)
+  seaFishing.onHook = fish => (save.member && fish?.liveBite ? fishingApi.hook(fish.castId) : null);
+  seaFishing.onPoll = fish => (save.member && fish?.liveBite ? fishingApi.signal(fish.castId) : null);
   seaFishing.onShowcase = caught => {
     const claim = seaFishing.showcaseClaim;
     seaFishing.showcaseClaim = null;
@@ -751,6 +765,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       },
       vehicle: (id, v) => others.vehicle(id, v),
       drawn: (id, dv) => others.drawn(id, dv),
+      status: (id, s) => others.status(id, s), // 머리 위 상태 (운전면허 진행)
       rental: (id, on) => others.rental(id, on), // 🚕 면허시험 노란 연습차
       // 다른 주민 차 색만 바뀜 (모델은 그대로). 내 차는 저장 응답으로 이미 바꿨으므로 여기서는 다른 주민만
       vehicleAppearance: (m) => others.appearance(m),
@@ -758,6 +773,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       chat: (id, text) => { others.chat(id, text); if (id !== net.me) sfx.talk(); },
       emote: (id, e) => others.emote(id, e),
       fishShowcase: message => others.fishShowcase(message),
+      fishBite: message => seaFishing.liveSignal(message), // 실시간 입질 (가짜 · 진짜) — 내 찌에만 옴
       fishing: (id, phase, fish) => others.fishing(id, phase, fish),
       // 서버가 정시 추첨을 마치면 섬 모두에게 알림 → 은행 창이 열려 있으면 새로 불러옴
       // LLM NPC: 대사(say)는 섬 모두에게 → 근처 주민에게 말풍선 (말을 건 본인은 대화창으로 봄)
@@ -1126,8 +1142,13 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     standSlide = null;
     if (navigation?.automatic) { navigation.automatic = false; if (ui.get().navigation) ui.set({ navigation: { ...ui.get().navigation, automatic: false } }); }
     const front = it.fronts?.[i] ?? null; // fronts: 자리마다 일어서는 곳 (앞이 막힌 벤치) → 바깥 방향도 그쪽
-    seated = { x: sx, z: sz, yaw: it.ry, seatH: it.seatH, front, away: seatAway([sx, sz], it.ry, it.table, front), saved, lie: !!it.lie }; // lie: 선베드 (하늘 보고 눕기)
+    seated = { x: sx, z: sz, yaw: it.ry, seatH: it.seatH, front, away: seatAway([sx, sz], it.ry, it.table, front), saved, lie: !!it.lie, water: !!it.water }; // lie: 선베드 (하늘 보고 눕기) · water: 수영장 · 온탕에 담금
     sfx.click();
+  }
+  // 수영장 · 온탕 들어가기 (물가에서 E): 수영복 (한벌옷 category 'swim') 을 입었으면 물속 자리에 몸을 담금 (벤치 앉기와 같음 · 움직이거나 E 로 나옴)
+  function enterWater(it) {
+    if (CUSTOM_ITEMS[S.look?.onepiece]?.category !== 'swim' || !it.water) { sfx.click(); toast(POOL_MESSAGE); return; }
+    sitOnBench({ ...it.water, water: true });
   }
   // 다른 주민이 (x, z) 가까이 서 있나 (일어설 자리 고르기)
   function personNear(x, z) {
@@ -1310,21 +1331,24 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   //  처음 보이는 프레임에 올리고 컴파일하느라 수십~수백 ms 멈칫함 → 숨긴 것 · 카메라 밖까지 1×1 칸에 그림자와 같이 한 번 그림
   //  섬에 들어갈 때(화면이 어두운 동안) 한 번 더: 그 사이 늦게 붙은 GLB(카지노 · 건물)만 그림 (이미 올린 덩어리는 잠깐 숨김 · 빛은 그대로)
   const preloaded = new WeakSet();
-  function preloadIsland() {
-    const hidden = [], culled = [], skipped = [], vp = renderer.getViewport(new THREE.Vector4()), auto = renderer.shadowMap.autoUpdate;
-    let any = false;
+  // 아직 GPU 에 안 올린 지오메트리가 든 섬 장면 덩어리 (장면의 자식 하나 = 덩어리 하나)
+  const freshIslandParts = () => world.scene.children.filter((kid) => {
+    let fresh = false;
+    kid.traverse((o) => { if (o.geometry && !preloaded.has(o.geometry)) fresh = true; });
+    return fresh;
+  });
+  // parts 만 보이게(숨긴 것 · 카메라 밖까지) 해서 1×1 칸에 해 그림자와 같이 한 번 그림 · 나머지 덩어리는 잠깐 숨김 · 빛은 그대로
+  function preloadParts(parts) {
+    if (!parts.length) return;
+    const only = new Set(parts), hidden = [], culled = [], skipped = [], vp = renderer.getViewport(new THREE.Vector4()), auto = renderer.shadowMap.autoUpdate;
     for (const kid of world.scene.children) {
-      let fresh = false;
-      kid.traverse((o) => { if (o.geometry && !preloaded.has(o.geometry)) fresh = true; });
-      if (!fresh) { if (kid.visible && !kid.isLight) { skipped.push(kid); kid.visible = false; } continue; }
-      any = true;
+      if (!only.has(kid)) { if (kid.visible && !kid.isLight) { skipped.push(kid); kid.visible = false; } continue; }
       kid.traverse((o) => {
         if (o.geometry) preloaded.add(o.geometry);
         if (!o.visible) { hidden.push(o); o.visible = true; }
         if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; }
       });
     }
-    if (!any) { for (const o of skipped) o.visible = true; return; }
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
     renderer.setViewport(0, 0, 1, 1);
@@ -1337,6 +1361,27 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       for (const o of culled) o.frustumCulled = true;
       shadowKey = NaN; // 그림자 지도를 엉뚱한 것까지 그렸으니 다음 프레임에 다시
     }
+  }
+  // 남은 덩어리를 한꺼번에 (섬에 들어가는 어두운 화면 동안 · 타이틀에서 덜 올린 것 + 늦게 붙은 GLB)
+  function preloadIsland() { preloadParts(freshIslandParts()); }
+  // 로딩 화면 동안 덩어리를 몇 개씩 나눠 올림: 한 번에 budget ms 쯤만 그리고 화면을 한 프레임 그린 뒤 이어서
+  //  예전엔 로딩이 끝난 직후 한꺼번에 그려(섬 장면 덩어리 1,300여 개 · 정점 1,600만) 타이틀이 3초 넘게 멈췄음
+  //  묶음 크기는 직전 묶음이 걸린 시간으로 맞춤 · onProgress(0~1) 로 로딩 막대를 채움
+  async function preloadIslandSlowly(onProgress, budget = 60) {
+    const began = performance.now();
+    // 다음 화면 한 프레임 뒤 · 탭이 숨어 있으면 프레임이 안 오므로 기다리지 않고 남은 걸 한꺼번에 (예전처럼)
+    const nextFrame = () => new Promise((r) => { const t = setTimeout(r, 100); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r, 0); }); });
+    const parts = freshIslandParts(), total = parts.length;
+    let size = 8;
+    while (parts.length) {
+      const t0 = performance.now();
+      preloadParts(parts.splice(0, document.hidden ? parts.length : size).filter((kid) => kid.parent === world.scene));
+      const took = performance.now() - t0;
+      size = Math.max(1, Math.min(200, Math.round(size * Math.min(2, budget / Math.max(1, took)))));
+      onProgress?.(1 - parts.length / total);
+      await nextFrame();
+    }
+    bootMeasure('preload', began);
   }
 
   function rebuildPlayer(look = S.look) {
@@ -2019,7 +2064,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (nearest.kind === 'leaveTaxi') { leaveTaxiAt(nearest.pier); toast(`${nearest.pier.name} 선착장에 내렸어요`); }
     if (nearest.kind === 'tour') startTour();
     if (nearest.kind === 'cityhallFund') { void openCityHallDesk(); return; }
-    if (nearest.kind === 'pool') { sfx.click(); toast(POOL_MESSAGE); return; } // 강원 아일랜드 수영장: 수영복 · 물 안 이동은 다음 작업
+    if (nearest.kind === 'pool') { enterWater(nearest); return; } // 강원 아일랜드 수영장 · 온탕: 수영복을 입었으면 물에 담금
+    if (nearest.kind === 'swim-cart') { openShopPanel('swimshop', { title: nearest.title }); return; } // 👙 수영장 옆 수영복 상점 (손수레 노점 · gangwonSwimCart.js)
     if (nearest.kind === 'seaFishing') { startSeaFishing(nearest.spot); return; }
     if (nearest.kind === 'minigame') {
       if (nearest.host) { sfx.click(); openDialog(nearest); return; }
@@ -3565,7 +3611,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (seaFishing.active) {
       nearest = { x: player.position.x, z: player.position.z, label: '낚시 그만하기', kind: 'leaveSeaFishing' };
     } else if (seated) {
-      nearest = { x: player.position.x, z: player.position.z, label: '일어나기', kind: 'leaveBench' };
+      nearest = { x: player.position.x, z: player.position.z, label: seated.water ? '물에서 나오기' : '일어나기', kind: 'leaveBench' };
     } else if (ride.riding) {
       nearest = { x: player.position.x, z: player.position.z, label: `${ride.driverName}님 차에서 내리기`, kind: 'leaveRide' };
     } else if (taxi.riding) {
@@ -3668,7 +3714,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     ui.merge('hud', { time, ampm });
     ui.set({ miniTime: `${time} ${ampm}` });
     const h = gameMinutes / 60;
-    ui.set({ dusk: h >= 17.5 || h < 5.5 });
+    ui.set({ dusk: h >= 16.8 || h < 8 });
   }
   {
     // 날짜 카드 · 폰 날짜 (언어를 바꾸면 그 언어로 다시 씀)
@@ -4702,7 +4748,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     world.scene.updateMatrixWorld(true);
     world.scene.traverse((object) => {
       if (!object.isMesh && !object.isLine && !object.isPoints) return;
-      if (distanceCullExemptMeshes.has(object)) return;
+      if (distanceCullExemptMeshes.has(object) || isWorldSkyObject(object)) return;
       const sphere = object.isInstancedMesh
         ? (object.boundingSphere || (object.computeBoundingSphere(), object.boundingSphere))
         : (object.geometry.boundingSphere || (object.geometry.computeBoundingSphere(), object.geometry.boundingSphere));
@@ -4788,6 +4834,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   }
   // 한 박자: draw=false 면 섬을 그리지 않음 (숨은 탭 자동이동, hiddenStep)
   function stepFrame(dt, t, draw) {
+    snowIntensity = snowWeatherAt(serverNow());
+    snow.setIntensity(snowIntensity);
+    snow.setEnabled(snowIntensity > 0 && mode === 'world');
     if(mode==='world' && coop.session && !workshop)syncWorkshop(coop.session);
     // 친구 차 동승자는 숨기고 운전자만 보인다. 내리기·모드 변경 시 바로 복원한다.
     avatar?.setRiderHidden(mode === 'world' && ride.riding);
@@ -4808,7 +4857,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       titleFocus.set(tcam.x, 0, tcam.z);
       world.update(dt, t, null, null, titleFocus); // 보는 곳 둘레만 나무 · 나무 그림자 (안 넘기면 섬 전체를 그림)
       tickClock(dt);
-      dayNight.update(gameMinutes / 60, t, camera.position);
+      dayNight.update(gameMinutes / 60, t, camera);
       world.followSun(titleFocus);
       renderIsland();
     } else if (mode === 'make') {
@@ -4841,8 +4890,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (firstTut) hideSharedGuide();
       syncOthers(dt, t, !tour && !firstTut); // 첫 튜토리얼: 다른 주민 · 이름표 · 말풍선 숨김 (나도 남에게 안 보임 · myPlace)
       tickBgm();
-      dayNight.update(gameMinutes / 60, t, camera.position);
+      dayNight.update(gameMinutes / 60, t, camera, snowIntensity);
       world.followSun(tour ? tour.focus : firstTut?.phase === 'cutscene' ? firstTut.dir.focus : homePlacing?.focus || player.position);
+      if (draw) snow.update(dt, camera.position);
       if (draw) renderWorldFrame();
     } else if(mode==='construction' && workshop) {
       const blocked=ui.get().coopExitPrompt;
@@ -5138,9 +5188,11 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   rebuildPlayer();
   setMode('title');
   boot.step('warm');
+  const warmAt = performance.now();
   await warmUp(world.scene, camera);
+  bootMeasure('warm', warmAt);
+  await preloadIslandSlowly((k) => boot.progress('warm', k)); // 섬을 GPU 에 나눠 올림 (타이틀이 멈추지 않게 · 막대가 같이 참)
   boot.finish();
-  preloadIsland();
   raf = requestAnimationFrame(frame);
 
   // ---------- React가 부르는 함수들 ----------
@@ -6495,6 +6547,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       workshop?.dispose();constructionSolo?.invalidate();
       fishShowRequest++; fishShowcase.clear();
       seaFishing.dispose();
+      dayNight.dispose();
+      snow.dispose();
       marker.geometry.dispose(); marker.material.dispose();
       if (ui.get().casino?.kind === 'roulette') stopRoulette();
       if (interior?.kind === 'noryangjin') interior.dispose();

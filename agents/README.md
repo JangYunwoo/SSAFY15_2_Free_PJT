@@ -55,7 +55,8 @@ AGENT_ONLY=daesan01 node agents/runner.mjs   # 한 명만 (loginId)
 cd /srv/s15p31b206 && git fetch origin +master:refs/remotes/origin/master && git show origin/master:agents/ops/install-ec2.sh > /tmp/install-agents.sh   && bash /tmp/install-agents.sh
 ```
 
-- Docker 안에서 돈다 (CPU 1.5 · 메모리 1GB — 에이전트 50명 기준). 서버가 다시 켜져도 저절로 켜진다.
+- Docker 안에서 돈다. 기본 안전 설정은 CPU 0.5 · 메모리 1GB · 실행기 최대 10명 · 바다 상주 0명이다. 서버가 다시 켜져도 저절로 켜진다.
+- 단계별 부하 실험에서 확인한 뒤에만 `AGENT_MAX`와 `AGENT_CPUS`를 올린다.
 - 로그: `sudo docker logs --tail 50 seoulisland-agents`
 - 끄기: `sudo docker rm -f seoulisland-agents`
 
