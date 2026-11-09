@@ -8,7 +8,7 @@ import {ConstructionSoloSession,needsLegacyConstructionWorkshop} from './constru
 import * as THREE from 'three';
 import { Avatar, defaultLook } from './character.js';
 import { World } from './world.js';
-import { startBootProgress } from './bootProgress.js';
+import { bootMeasure, startBootProgress } from './bootProgress.js';
 import { DayNight } from './daynight.js';
 import { buildSubway, STATIONS, LINE2 } from './subway.js';
 import { buildPiers, WaterTaxi, makeTaxiBoat } from './watertaxi.js';
@@ -237,7 +237,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   await Promise.all([document.fonts.load('20px Jua', JUA_TEXT), FALLBACK_TEXT && document.fonts.load('20px "Gothic A1"', FALLBACK_TEXT)]).catch(() => {});
   boot.done('fonts'); boot.step('world');
   await new Promise((r) => setTimeout(r, 50));
+  const worldAt = performance.now();
   const world = new World();
+  bootMeasure('new-world', worldAt);
   const distanceCullExemptMeshes = new WeakSet();
   {
     const exemptMaterials = new Map();
@@ -485,7 +487,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   };
   const lottery = new Lottery(); // 동글서울 은행 로또 (회원 · 회차와 당첨은 서버 기준)
   const loans = new Loans(); // 동글서울 은행 대출 (회원 · 이자·기한·압류는 서버 기준)
+  const treesAt = performance.now();
   world.finishTrees();
+  bootMeasure('finish-trees', treesAt);
   boot.step('save');
   const resumed = await save.resume();
   boot.done('save');
@@ -1310,21 +1314,24 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   //  처음 보이는 프레임에 올리고 컴파일하느라 수십~수백 ms 멈칫함 → 숨긴 것 · 카메라 밖까지 1×1 칸에 그림자와 같이 한 번 그림
   //  섬에 들어갈 때(화면이 어두운 동안) 한 번 더: 그 사이 늦게 붙은 GLB(카지노 · 건물)만 그림 (이미 올린 덩어리는 잠깐 숨김 · 빛은 그대로)
   const preloaded = new WeakSet();
-  function preloadIsland() {
-    const hidden = [], culled = [], skipped = [], vp = renderer.getViewport(new THREE.Vector4()), auto = renderer.shadowMap.autoUpdate;
-    let any = false;
+  // 아직 GPU 에 안 올린 지오메트리가 든 섬 장면 덩어리 (장면의 자식 하나 = 덩어리 하나)
+  const freshIslandParts = () => world.scene.children.filter((kid) => {
+    let fresh = false;
+    kid.traverse((o) => { if (o.geometry && !preloaded.has(o.geometry)) fresh = true; });
+    return fresh;
+  });
+  // parts 만 보이게(숨긴 것 · 카메라 밖까지) 해서 1×1 칸에 해 그림자와 같이 한 번 그림 · 나머지 덩어리는 잠깐 숨김 · 빛은 그대로
+  function preloadParts(parts) {
+    if (!parts.length) return;
+    const only = new Set(parts), hidden = [], culled = [], skipped = [], vp = renderer.getViewport(new THREE.Vector4()), auto = renderer.shadowMap.autoUpdate;
     for (const kid of world.scene.children) {
-      let fresh = false;
-      kid.traverse((o) => { if (o.geometry && !preloaded.has(o.geometry)) fresh = true; });
-      if (!fresh) { if (kid.visible && !kid.isLight) { skipped.push(kid); kid.visible = false; } continue; }
-      any = true;
+      if (!only.has(kid)) { if (kid.visible && !kid.isLight) { skipped.push(kid); kid.visible = false; } continue; }
       kid.traverse((o) => {
         if (o.geometry) preloaded.add(o.geometry);
         if (!o.visible) { hidden.push(o); o.visible = true; }
         if (o.frustumCulled) { culled.push(o); o.frustumCulled = false; }
       });
     }
-    if (!any) { for (const o of skipped) o.visible = true; return; }
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.needsUpdate = true;
     renderer.setViewport(0, 0, 1, 1);
@@ -1337,6 +1344,27 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       for (const o of culled) o.frustumCulled = true;
       shadowKey = NaN; // 그림자 지도를 엉뚱한 것까지 그렸으니 다음 프레임에 다시
     }
+  }
+  // 남은 덩어리를 한꺼번에 (섬에 들어가는 어두운 화면 동안 · 타이틀에서 덜 올린 것 + 늦게 붙은 GLB)
+  function preloadIsland() { preloadParts(freshIslandParts()); }
+  // 로딩 화면 동안 덩어리를 몇 개씩 나눠 올림: 한 번에 budget ms 쯤만 그리고 화면을 한 프레임 그린 뒤 이어서
+  //  예전엔 로딩이 끝난 직후 한꺼번에 그려(섬 장면 덩어리 1,300여 개 · 정점 1,600만) 타이틀이 3초 넘게 멈췄음
+  //  묶음 크기는 직전 묶음이 걸린 시간으로 맞춤 · onProgress(0~1) 로 로딩 막대를 채움
+  async function preloadIslandSlowly(onProgress, budget = 60) {
+    const began = performance.now();
+    // 다음 화면 한 프레임 뒤 · 탭이 숨어 있으면 프레임이 안 오므로 기다리지 않고 남은 걸 한꺼번에 (예전처럼)
+    const nextFrame = () => new Promise((r) => { const t = setTimeout(r, 100); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r, 0); }); });
+    const parts = freshIslandParts(), total = parts.length;
+    let size = 8;
+    while (parts.length) {
+      const t0 = performance.now();
+      preloadParts(parts.splice(0, document.hidden ? parts.length : size).filter((kid) => kid.parent === world.scene));
+      const took = performance.now() - t0;
+      size = Math.max(1, Math.min(200, Math.round(size * Math.min(2, budget / Math.max(1, took)))));
+      onProgress?.(1 - parts.length / total);
+      await nextFrame();
+    }
+    bootMeasure('preload', began);
   }
 
   function rebuildPlayer(look = S.look) {
@@ -5138,9 +5166,11 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   rebuildPlayer();
   setMode('title');
   boot.step('warm');
+  const warmAt = performance.now();
   await warmUp(world.scene, camera);
+  bootMeasure('warm', warmAt);
+  await preloadIslandSlowly((k) => boot.progress('warm', k)); // 섬을 GPU 에 나눠 올림 (타이틀이 멈추지 않게 · 막대가 같이 참)
   boot.finish();
-  preloadIsland();
   raf = requestAnimationFrame(frame);
 
   // ---------- React가 부르는 함수들 ----------
