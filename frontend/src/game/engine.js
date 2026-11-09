@@ -2025,6 +2025,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (nearest.kind === 'tour') startTour();
     if (nearest.kind === 'cityhallFund') { void openCityHallDesk(); return; }
     if (nearest.kind === 'pool') { enterWater(nearest); return; } // 강원 아일랜드 수영장 · 온탕: 수영복을 입었으면 물에 담금
+    if (nearest.kind === 'swim-cart') { openShopPanel('swimshop', { title: nearest.title }); return; } // 👙 수영장 옆 수영복 상점 (손수레 노점 · gangwonSwimCart.js)
     if (nearest.kind === 'seaFishing') { startSeaFishing(nearest.spot); return; }
     if (nearest.kind === 'minigame') {
       if (nearest.host) { sfx.click(); openDialog(nearest); return; }
