@@ -347,6 +347,7 @@ export class IslandNet {
       case 'denied': this.on.denied?.(m); break;
       case 'emote': this.on.emote?.(m.id, m.e); break;
       case 'fish-showcase': this.on.fishShowcase?.(m); break;
+      case 'fish-bite': this.on.fishBite?.(m); break; // 내 찌의 실시간 입질 신호 (서버 FishingLiveBite)
       case 'fishing': this.on.fishing?.(m.id, m.phase, m.fish); break;
       case 'lotto': this.on.lotto?.(m); break;
       case 'notice': this.on.notice?.(m); break; // 📢 게임 공지 (로또 추첨 · 상점 새 물건)

@@ -8,6 +8,9 @@ export const fishingApi = {
   // challenge = 던질 때 서버가 준 1회용 값 (그대로 돌려보냄). 응답의 pace = 속도 경고 · 쉬어가기 안내 { stage, message, cooldownUntil }
   claim: (castId, hook = null, challenge = null) => call('POST', `/fishing/casts/${encodeURIComponent(castId)}/claim`,
     challenge ? { ...(hook || {}), challenge } : hook, newKey()),
+  // 실시간 입질 (서버가 입질 순간에 알림): 처음 당기기 기록 · 신호를 놓쳤을 때 지금까지 일어난 일 확인
+  hook: (castId) => call('POST', `/fishing/casts/${encodeURIComponent(castId)}/hook`),
+  signal: (castId) => call('GET', `/fishing/casts/${encodeURIComponent(castId)}/signal`),
   showcase: id => call('POST', `/fishing/catches/${encodeURIComponent(id)}/showcase`),
   inventory: () => call('GET', '/fishing/catches'),
   collection: () => call('GET', '/fishing/collection'),
