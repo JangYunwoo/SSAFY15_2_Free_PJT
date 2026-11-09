@@ -25,7 +25,7 @@ export function expireSession(reason = 'expired') {
 export const newKey = () => randomId(); // IP 로 접속한 http 에서도 됨 (secureCrypto)
 const AUTH_PATHS = ['/auth/login', '/auth/signup', '/auth/logout', '/auth/csrf', '/auth/session', '/me'];
 const needsCsrf = (method, path) => !['GET', 'HEAD'].includes(method)
-  && /^\/(market(?:\/|$)|designs(?:\/|$)|casino(?:\/|$)|fishing(?:\/|$)|survival(?:\/|$)|soccer(?:\/|$)|duckboat(?:\/|$)|racing\/|games\/|reports(?:\?|$)|me\/nickname(?:\?|$)|me\/onboarding(?:\/|$)|me\/main-story(?:\/|$)|me\/place-discoveries(?:\/|$)|me\/learning(?:\/|$)|me\/design-applications(?:\/|$)|admin\/|property-visits(?:\/|$)|spaces\/[^/]+\/invitations(?:\/|$)|me\/properties\/[^/]+\/(?:build|home-placement)(?:\/|$)|me\/spaces\/[^/]+\/(?:wallpaper|floor|door|stairs|window)(?:\/|$)|home-sites\/purchase(?:\/|$)|home-sites\/[^/]+\/guestbook(?:\/|$))/.test(path);
+  && /^\/(market(?:\/|$)|designs(?:\/|$)|casino(?:\/|$)|fishing(?:\/|$)|survival(?:\/|$)|soccer(?:\/|$)|duckboat(?:\/|$)|racing\/|games\/|reports(?:\?|$)|me\/account(?:\?|$)|me\/nickname(?:\?|$)|me\/onboarding(?:\/|$)|me\/main-story(?:\/|$)|me\/place-discoveries(?:\/|$)|me\/learning(?:\/|$)|me\/design-applications(?:\/|$)|admin\/|property-visits(?:\/|$)|spaces\/[^/]+\/invitations(?:\/|$)|me\/properties\/[^/]+\/(?:build|home-placement)(?:\/|$)|me\/spaces\/[^/]+\/(?:wallpaper|floor|door|stairs|window)(?:\/|$)|home-sites\/purchase(?:\/|$)|home-sites\/[^/]+\/guestbook(?:\/|$))/.test(path);
 
 // 서버 오류 코드 → 화면 안내 (서버 메시지보다 우선). SERVER_ROOMS_FULL: 서버(arena · racing) 합계 방 한도 (1번 추가할 일 1)
 export const FRIENDLY = Object.freeze({ SERVER_ROOMS_FULL: '지금 방이 꽉 찼어요. 잠시 뒤 다시 시도해 주세요' });
@@ -89,7 +89,7 @@ export async function call(method, path, body, key, timeout = 5000, options = {}
   // 화면 정리가 끝나기 전에 남은 effect가 실행돼도 종료된 세션으로 회원 API를 부르지 않는다.
   if (signedOut && (path === '/me' || path.startsWith('/me/')))
     throw new V1Error(0, 'SESSION_CHANGED', '로그인 상태가 바뀌었어요.');
-  const logout = path === '/auth/logout';
+  const logout = path === '/auth/logout' || path === '/me/account';
   const wasSignedOut = signedOut;
   let logoutCompleted = false;
   if (logout) {
@@ -106,7 +106,7 @@ export async function call(method, path, body, key, timeout = 5000, options = {}
         if (owner !== epoch) throw new V1Error(0, 'SESSION_CHANGED', '로그인 상태가 바뀌었어요.');
         const data = await request(method, path, body, key, timeout, token, options);
         if (owner !== epoch) throw new V1Error(0, 'SESSION_CHANGED', '로그인 상태가 바뀌었어요.');
-        if (['/auth/login', '/auth/logout'].includes(path)) {
+        if (['/auth/login', '/auth/logout', '/me/account'].includes(path)) {
           if (path === '/auth/login') { superseded = false; signedOut = false; }
           else { signedOut = true; logoutCompleted = true; }
           invalidateSession(); if (!consoleHeaders) authChannel?.postMessage(path === '/auth/login' ? 'login' : 'logout');

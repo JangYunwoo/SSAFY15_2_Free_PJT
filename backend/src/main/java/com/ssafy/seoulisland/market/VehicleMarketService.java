@@ -325,6 +325,8 @@ public class VehicleMarketService {
         rows("SELECT id FROM players WHERE id IN (?,?) ORDER BY id FOR UPDATE",actor,seller);
         try {
             return operations.execute(actor,"MARKET_VEHICLE_BUY",key,id+":"+expected,201,op->{
+                com.ssafy.seoulisland.loan.LoanPurchaseGuard.requireRepaid(db, actor);
+                if (!seller.equals(row("SELECT seller_player_id FROM vehicle_listings WHERE id=?",id).get("seller_player_id"))) throw new com.ssafy.seoulisland.mvp.ApiProblem(409,"LISTING_CHANGED","판매자가 변경됐어요. 판매 글을 다시 열어 주세요.");
                 requireTrade();
                 var vehicle=row("SELECT owner_player_id FROM owned_assets WHERE id=? FOR UPDATE",asset);
                 active(row("SELECT * FROM vehicle_listings WHERE id=? FOR UPDATE",id),expected);

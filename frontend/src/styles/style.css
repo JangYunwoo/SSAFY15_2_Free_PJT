@@ -2954,6 +2954,11 @@ dialog.quest-abandon-dialog { color: var(--fg); border: 2px solid var(--chip); p
 @media (prefers-reduced-motion: no-preference) { .attend-got { animation: attend-got-pop .28s ease-out; } }
 @keyframes attend-got-pop { from { transform: translate(-50%, -50%) scale(.9); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
 
+.account-withdrawal { margin-top: 18px; padding-top: 12px; border-top: 1px solid #d9cebc; }
+.account-withdrawal summary { cursor: pointer; color: #973f3f; font-weight: 700; }
+.account-withdrawal p { font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.account-withdrawal label { display: grid; gap: 6px; font-size: 13px; }
+.account-withdrawal button { color: #8d3434; }
 /* 자동차 거래소 전체 화면 (작업지시 4번): 작은 패널 대신 화면 가득 · 휴대폰도 가득 · 카드 여러 열 */
 #shopPanel.shop-exchange { position: fixed; inset: 12px; width: auto; max-width: none; height: auto; max-height: none; display: flex; flex-direction: column; overflow: hidden; z-index: 60; }
 #shopPanel.shop-exchange .shop-exchange-body { flex: 1; min-height: 0; overflow: auto; }
