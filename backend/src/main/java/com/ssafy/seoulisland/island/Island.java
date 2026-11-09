@@ -2906,6 +2906,19 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         broadcast(msg, null);
     }
 
+    /** 그 플레이어의 접속에만 보낸다 (예: 낚시 입질 신호 { t:fish-bite }). 섬에 접속해 있지 않으면 false. */
+    public synchronized boolean sendToPlayer(UUID playerId, Map<String, Object> msg) {
+        TextMessage text = null;
+        boolean sent = false;
+        for (Resident r : List.copyOf(residents.values())) {
+            if (!r.joined || r.member == null || !playerId.equals(r.member.playerId())) continue;
+            if (text == null) text = new TextMessage(mapper.writeValueAsString(msg));
+            send(r, text);
+            sent = true;
+        }
+        return sent;
+    }
+
     /** DB에서 확인한 보유 물고기만 주변 주민에게 잠깐 보여 준다. 클라이언트 외형 값은 받지 않는다. */
     public synchronized void showFish(UUID playerId, Map<String, Object> fish) {
         Resident owner = residents.values().stream().filter(r -> r.joined && r.member != null

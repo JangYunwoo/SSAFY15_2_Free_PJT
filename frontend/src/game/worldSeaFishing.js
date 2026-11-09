@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { SEA_FISH } from './seaFishCatalog.js';
 import { fishingWaterAt, isSeaFishingWater, nearPier, PIER_NO_FISHING_MESSAGE } from './seaFishingShore.js';
-import { armBite, bobberOffset, createBite, hookChallenge, hookProgress, hookResult, pressBite, tickBite } from './fishingBite.js';
+import { armBite, armLive, biteNow, bobberOffset, createBite, hookChallenge, hookProgress, hookResult, nibbleNow, pressBite, tickBite } from './fishingBite.js';
 import { catchCardHtml } from '../fishdex/fishArt.js';
 import { animateCaughtFish, buildCaughtFish, disposeCaughtFish } from './caughtFishMesh.js';
 import { poseShowcaseFish } from './fishShowcase.js';
@@ -312,6 +312,7 @@ export class WorldSeaFishing {
     this.fish = null;
     this.run = null;
     this.pendingResult = null;
+    this.hookPromise = null;
     this.held = false;
     this.holding = false;
     this.caught = 0;
@@ -371,9 +372,11 @@ export class WorldSeaFishing {
   tap() {
     if (this.phase !== 'wait' && this.phase !== 'bite') return;
     if (!this.run) this.run = createBite();
-    // 서버가 입질 시각을 아직 안 알려 줬으면 벌주지 않는다 (응답 대기)
-    if (this.phase === 'wait' && this.run.biteAt == null) { this.message('입질 정보를 확인하는 중…'); return; }
+    // 서버가 입질 시각을 아직 안 알려 줬으면 벌주지 않는다 (응답 대기). 실시간 입질은 신호가 오기 전 누름 = 일찍 당김
+    if (this.phase === 'wait' && this.run.biteAt == null && !this.run.live) { this.message('입질 정보를 확인하는 중…'); return; }
     const r = pressBite(this.run);
+    // 실시간 입질: 처음 당기기를 서버 시계로 기록 (일찍이면 서버도 달아난 것으로 남김)
+    if ((r === 'early' || r === 'press' || r === 'hooked') && this.run.live && !this.hookPromise) this.sendHook(r !== 'early');
     if (r === 'early') {
       this.pendingResult = { caught: false, text: '너무 일찍 당겼어요! 물고기가 놀라서 달아났어요' };
       this.message('앗, 너무 일찍 당겼어요!');
@@ -396,6 +399,8 @@ export class WorldSeaFishing {
     this.fish = null;
     this.run = null;
     this.pendingResult = null;
+    this.hookPromise = null;
+    this.pollT = 0; this.pollBusy = false; this.seenNibbles = 0;
     this.meter(null);
     this.from.copy(this.tip.getWorldPosition(this.tmp));
     const distance = (2.2 + this.power * 4) * 3;
@@ -417,9 +422,47 @@ export class WorldSeaFishing {
   // 찌가 물에 닿은 뒤 서버(또는 손님 체험) 응답으로 진짜 입질 시각 · 연타 조건을 정한다
   armFromFish(fish) {
     if (!this.run || this.run.phase !== 'wait') return;
+    // 실시간 입질: 입질 시각을 모른다 — 서버 신호(liveSignal) · 확인 요청(onPoll)으로만 온다
+    if (fish?.liveBite) { armLive(this.run, hookChallenge(fish)); return; }
     const seconds = Number.isFinite(fish?.biteInMs) ? waitAfterServerBite(fish.biteInMs, this.run.t)
       : Math.max(0.8, (this.clientWait ?? 2) - this.run.t);
     armBite(this.run, seconds, hookChallenge(fish));
+  }
+
+  /** 실시간 입질 신호 { t:fish-bite, castId, kind: nibble | bite } — 지금 던진 찌의 것만 */
+  liveSignal(message) {
+    if (!message || !this.run?.live || this.phase !== 'wait' || message.castId !== this.fish?.castId) return;
+    if (message.kind === 'nibble') { nibbleNow(this.run); this.seenNibbles = (this.seenNibbles || 0) + 1; }
+    else if (message.kind === 'bite') biteNow(this.run);
+  }
+
+  /** 실시간 접속이 끊겼을 때를 위해 가끔 서버에 "지금까지 일어난 일"을 물어본다 (2초 뒤부터 1.5초마다) */
+  pollSignal(dt) {
+    this.pollT = (this.pollT || 0) + dt;
+    if (this.pollBusy || this.pollT < 2 || !this.onPoll || !this.fish?.castId) return;
+    this.pollT = 0.5;
+    this.pollBusy = true;
+    const token = this.castToken, run = this.run;
+    Promise.resolve().then(() => this.onPoll(this.fish)).then((signal) => {
+      if (token !== this.castToken || run !== this.run || this.phase !== 'wait') return;
+      if (signal?.bite) biteNow(run);
+      else if (Number.isInteger(signal?.nibbles) && signal.nibbles > (this.seenNibbles || 0)) { this.seenNibbles = signal.nibbles; nibbleNow(run); }
+    }).catch(() => {}).finally(() => { if (token === this.castToken) this.pollBusy = false; });
+  }
+
+  /** 처음 당기기를 서버에 기록 (실시간 입질). 거절되면(일찍 · 늦게 · 달아남) 서버 안내로 끝낸다 */
+  sendHook(expectOk) {
+    const token = this.castToken;
+    const sent = Promise.resolve().then(() => this.onHook?.(this.fish));
+    this.hookPromise = sent;
+    sent.catch((error) => {
+      if (!expectOk || token !== this.castToken || !this.active || !['bite', 'claim'].includes(this.phase)) return;
+      if (this.phase === 'claim') return; // land() 가 같은 오류를 받아 안내한다
+      this.pendingResult = { caught: false, text: error?.message || '물고기가 달아났어요. 다시 던져 보세요' };
+      this.message(this.pendingResult.text);
+      this.retrieve();
+    });
+    if (!expectOk) sent.catch(() => {});
   }
 
   // 연타를 다 채움 → 서버에 연타 결과를 보내 끌어올리기
@@ -431,7 +474,7 @@ export class WorldSeaFishing {
     this.message('끌어올리는 중…');
     const token = this.castToken;
     const result = hookResult(this.run);
-    Promise.resolve().then(() => this.onCatch?.(this.fish, result)).then((caught) => {
+    Promise.resolve(this.hookPromise).then(() => this.onCatch?.(this.fish, result)).then((caught) => {
       if (token !== this.castToken || !this.active) return;
       if (!caught?.name || !Number.isInteger(caught.lengthCm)) throw new Error('어획 기록을 확인하지 못했어요');
       this.pendingResult = { caught: true, text: catchParts(caught, this.caught + 1), fish: caught };
@@ -486,6 +529,7 @@ export class WorldSeaFishing {
       }
     } else if (this.phase === 'wait') {
       if (!this.run) this.run = createBite();
+      if (this.run.live) this.pollSignal(dt);
       const ev = tickBite(this.run, dt);
       b.position.y = WATER_Y + bobberOffset(this.run, t);
       this.armX = ev === 'nibble' ? -1.08 : -1;

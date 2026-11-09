@@ -573,6 +573,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (save.member && !save.authenticated) throw new Error('다시 로그인하면 생선을 보관할 수 있어요');
     return save.member ? fishingApi.cast(spot ? { x: spot.x, z: spot.z, water: spot.water || 'sea' } : null) : pickGuestSeaFish();
   }, world.map, () => world.piers);
+  // 실시간 입질: 처음 당기기 기록 · 신호를 놓쳤을 때 확인 (회원만 — 손님 체험은 화면 안에서 끝남)
+  seaFishing.onHook = fish => (save.member && fish?.liveBite ? fishingApi.hook(fish.castId) : null);
+  seaFishing.onPoll = fish => (save.member && fish?.liveBite ? fishingApi.signal(fish.castId) : null);
   seaFishing.onShowcase = caught => {
     const claim = seaFishing.showcaseClaim;
     seaFishing.showcaseClaim = null;
@@ -766,6 +769,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       chat: (id, text) => { others.chat(id, text); if (id !== net.me) sfx.talk(); },
       emote: (id, e) => others.emote(id, e),
       fishShowcase: message => others.fishShowcase(message),
+      fishBite: message => seaFishing.liveSignal(message), // 실시간 입질 (가짜 · 진짜) — 내 찌에만 옴
       fishing: (id, phase, fish) => others.fishing(id, phase, fish),
       // 서버가 정시 추첨을 마치면 섬 모두에게 알림 → 은행 창이 열려 있으면 새로 불러옴
       // LLM NPC: 대사(say)는 섬 모두에게 → 근처 주민에게 말풍선 (말을 건 본인은 대화창으로 봄)
