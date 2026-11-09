@@ -33,7 +33,43 @@ export const SHOPS = Object.freeze({
     // 양옆 벽 진열 가구 앞 · 가운데 진열 둘 사이 (interior.js build_furniture 진열 자리를 피해서)
     browse: [[-2.3, -1.2], [-2.3, 0.6], [2.3, -1.2], [2.3, 0.6], [-0.6, 0.3], [0.6, 0.3]],
   }),
+  // 작업지시 2번: 옷 · 얼굴 · 머리는 원격 구매가 아니라 가게에 실제로 들어가 사고 그 자리에서 입는다 → 나오면 다른 사람 화면에 새 외모.
+  //  door: 걷기 지도 명소에 없는 가게(옷가게 · 미용실)는 지도 명소 문 좌표에서 가장 가까운 걷기 칸으로 간다 (seoulMap LANDMARKS door).
+  //  방 좌표는 interior.js build_boutique · build_clinic · build_salon 의 비어 있는 통로.
+  boutique: Object.freeze({
+    id: 'boutique', spot: 'boutique', door: { x: 55.5, z: 14.1 }, place: 'shop:boutique', title: '성수 옷가게', kind: 'wear',
+    slots: ['top', 'bottom', 'outer', 'onepiece', 'hat', 'faceAcc', 'backAcc', 'neckAcc', 'stocking', 'socks', 'shoes', 'bag', 'knit', 'belt', 'handAcc'],
+    capacity: 3, stayMs: [30_000, 90_000], hours: null,
+    entry: { x: 0, z: 2.6 }, counter: { x: 0, z: -1.15 },
+    browse: [[-2.6, 0.3], [2.6, 0.3], [-1.2, -0.4], [1.2, -0.4]],
+  }),
+  clinic: Object.freeze({
+    id: 'clinic', spot: 'clinic', door: { x: 44, z: 56.1 }, place: 'shop:clinic', title: '뷰티 성형외과', kind: 'face',
+    slots: ['eyeItem', 'noseItem', 'mouthItem', 'browItem', 'cheekItem', 'faceDeco'],
+    capacity: 2, stayMs: [40_000, 100_000], hours: null,
+    entry: { x: 0, z: 2.6 }, counter: { x: 0, z: -1.15 },
+    browse: [[-1.6, 0.6], [1.6, 0.6]], chairs: [[-2.9, 0.2], [2.9, 0.2]],
+  }),
+  salon: Object.freeze({
+    id: 'salon', spot: 'salon', door: { x: -31.8, z: 4.8 }, place: 'shop:salon', title: '홍대 미용실', kind: 'hair',
+    slots: ['hairItem'],
+    capacity: 2, stayMs: [40_000, 100_000], hours: null,
+    entry: { x: 0, z: 2.6 }, counter: { x: 0, z: -1.15 },
+    browse: [[-1.5, 0.8], [1.5, 0.8]], chairs: [[-3.0, -0.2], [3.0, -0.2]],
+  }),
 });
+
+/** 몸에 걸치는 물건 (가구 · 보상 · 무료 제외) 중 그 가게가 파는 칸 · 안 가진 것 · 안 입은 것 · 쓸 수 있는 냥 안에서 하나 */
+export function wearableFor(shop, state, card, spendable) {
+  if (!state || !Array.isArray(shop?.slots)) return null;
+  const inventory = state.customization?.inventory ?? {};
+  const equipped = state.customization?.equipped ?? {};
+  const share = (card?.types ?? card?.goalTypes ?? []).includes?.('FASHIONISTA') ? 0.35 : 0.15;
+  const pool = state.catalog.filter((item) => shop.slots.includes(item.slot) && item.kind !== 'furniture' && !item.reward
+    && !inventory[item.id] && equipped[item.slot] !== item.id && Number(item.price) > 0 && Number(item.price) <= spendable * share);
+  if (!pool.length) return null;
+  return pool[Math.floor(((Number(card?.talk) || 50) / 101) * pool.length) % pool.length];
+}
 
 /** 여는 시간인가. hours 가 [9, 22] 면 9시 ~ 21:59 */
 export function shopOpen(shop, now) {
@@ -88,13 +124,25 @@ export class Shopping {
 
   /** 지금 이 가게에서 살 만한 물건 (없으면 null) */
   wantAt(shop, state = this.state) {
-    if (!state || shop.kind !== 'furniture') return null;
+    if (!state) return null;
+    if (shop.kind !== 'furniture') {
+      const spendable = Math.min(state.coin, Number(this.spendable(state.coin)) || 0);
+      const item = wearableFor(shop, state, this.card, spendable);
+      return item && (!this.budget || this.budget.canSpend(Number(item.price))) && this.wantsLook(shop) ? item : null;
+    }
     const house = Array.isArray(state.customization?.house) ? state.customization.house : [];
     if (house.length >= furnitureLimit(this.card)) return null;
     const spendable = Math.min(state.coin, Number(this.spendable(state.coin)) || 0);
     const item = nextFurniture(state.catalog, house, this.card, spendable);
     if (!item || (this.budget && !this.budget.canSpend(Number(item.price)))) return null;
     return item;
+  }
+
+  /** 옷 · 얼굴 · 머리를 바꿀 때인가: 마지막으로 바꾼 지 오래됐거나(7일) 멋 내기 성향이면 더 자주 (하루) */
+  wantsLook(shop) {
+    const last = this.lastLook?.[shop.kind] ?? 0;
+    const gap = (this.card?.types ?? this.card?.goalTypes ?? []).includes?.('FASHIONISTA') ? 24 * 60 * 60_000 : 3 * 24 * 60 * 60_000;
+    return this.now() - last >= gap;
   }
 
   /** 열려 있고 자리가 남은 가게 중 살 물건이 있는 곳 */
@@ -128,6 +176,15 @@ export class Shopping {
     return { ok: false, failure, summary, count: 0 };
   }
 
+  /** 걷기 지도 명소에 없는 가게: 문 좌표에서 가장 가까운 걷기 칸 (16칸 안) · 바라볼 곳은 문 */
+  doorOf(shop) {
+    const grid = this.wander?.grid;
+    if (!shop.door || !grid?.nearest) return null;
+    const p = grid.nearest(shop.door.x, shop.door.z, 16);
+    if (!p || Math.hypot(p.x - shop.door.x, p.z - shop.door.z) > 16) return null;
+    return { id: shop.spot, x: p.x, z: p.z, lx: shop.door.x, lz: shop.door.z - 2.6 };
+  }
+
   /** 가게 안에서 방 좌표로 걷고 기다린다 (Wanderer.walkInside) */
   async walkInside(point, stop) {
     const w = this.wander;
@@ -149,7 +206,7 @@ export class Shopping {
       if (any) return this.fail('SHOP_FULL', `${any.title} 안이 꽉 참`, any);
       return this.fail('NOTHING_TO_BUY', '살 물건이 없음');
     }
-    const door = spots.find((s) => s.id === shop.spot);
+    const door = spots.find((s) => s.id === shop.spot) ?? this.doorOf(shop);
     if (!door) return this.fail('INVALID_TARGET', `${shop.title} 문을 지도에서 못 찾음`, shop);
     if (!(await travel(door, `shop:${shop.id}`, { look: { x: door.lx, z: door.lz } }))) return this.fail('TRAVEL_FAILED', `${shop.title} 이동 실패`, shop);
     if (!shopOpen(shop, this.now())) return this.fail('SHOP_CLOSED', `${shop.title} 도착했지만 문 닫음`, shop);
@@ -195,7 +252,20 @@ export class Shopping {
         await this.walkInside(shop.counter, stop);
         await this.sleep(this.rand(1500, 3500));
         const r = await this.api('POST', '/api/v1/me/customization/purchases', { itemId: item.id, count: 1 }, { idem: true }).catch(() => null);
-        if (r?.ok) {
+        if (r?.ok && shop.kind !== 'furniture') {
+          // 옷 · 얼굴 · 머리: 그 자리에서 입고(의자에 앉아 시술), 섬에 새 외모를 알린다 → 나갈 때 다른 사람 화면에 바뀐 모습
+          bought = item;
+          earned -= Number(r.json?.price ?? item.price) || 0;
+          if (shop.chairs) { const [cx, cz] = shop.chairs[Math.floor(this.rng() * shop.chairs.length)]; await this.walkInside({ x: cx, z: cz }, stop); await this.sleep(this.rand(6000, 12000)); }
+          const worn = await this.api('PUT', '/api/v1/me/customization/equipment', { slot: item.slot, itemId: item.id }, { idem: true }).catch(() => null);
+          if (worn?.ok) {
+            this.lastLook = { ...(this.lastLook ?? {}), [shop.kind]: this.now() };
+            this.onLook?.(item);
+            summary = `${shop.title}에서 ${item.name ?? item.id} ${Number(r.json?.price ?? item.price) || 0}냥에 사서 ${shop.kind === 'wear' ? '입음' : '바꿈'}`;
+          } else {
+            summary = `${shop.title}에서 ${item.name ?? item.id} 샀지만 입기 실패 (${worn?.json?.code ?? worn?.status ?? 'network'})`;
+          }
+        } else if (r?.ok) {
           bought = item;
           earned -= Number(r.json?.price ?? item.price) || 0;
           const house = Array.isArray(this.state?.customization?.house) ? this.state.customization.house : [];

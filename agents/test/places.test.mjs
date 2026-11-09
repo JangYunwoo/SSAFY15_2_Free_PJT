@@ -153,7 +153,7 @@ test('카지노: 입장 → 서버 장소 동기화 → 슬롯 자리 예약 →
   assert.notEqual(r.ok, false, r.summary);
   assert.equal(k.st.spins, 2);
   assert.equal(r.coins, -2000, '두 판 다 잃음: 돈을 복구해 주지 않는다');
-  assert.deepEqual(r.serverProof, { spins: 2, chipsBought: 20, chipsSold: 0, net: -2000 }, '터미널 1 계약: 서버 증거');
+  assert.deepEqual(r.serverProof, { game: 'slots', spins: 2, chipsBought: 20, chipsSold: 0, net: -2000 }, '터미널 1 계약: 서버 증거');
   assert.equal(r.worldProof.place, 'shop:casino', '월드 증거');
   assert.ok(k.calls.indexOf('POST /api/v1/agent/spots/reserve') < k.calls.indexOf('POST /api/v1/casino/chips/exchange'), '자리 먼저');
   assert.equal(k.spots.held.size, 0, '자리 반납');
