@@ -19,7 +19,7 @@ const STREETS = { preflop: 'pokerPreflop', flop: 'pokerFlop', turn: 'pokerTurn',
 export default function PokerPanel({ engine, onBackToGames }) {
   const { t } = useI18n();
   const [room, setRoom] = useState(null), [rooms, setRooms] = useState([]);
-  const [name, setName] = useState(''), [amount, setAmount] = useState('40');
+  const [name, setName] = useState(''), [amount, setAmount] = useState('4');
   const [busy, setBusy] = useState(false), [loading, setLoading] = useState(true), [error, setError] = useState('');
   const [helpOpen, setHelpOpen] = useState(false);
   const helpButton = useRef(null), helpClose = useRef(null);
