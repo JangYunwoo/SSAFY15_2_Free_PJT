@@ -24,10 +24,12 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 public class FishingAdminController {
     private final FishingAdminService admin;
     private final AdminGuard guard;
+    private final FishingPaceGuard pace;
 
-    public FishingAdminController(FishingAdminService admin, AdminGuard guard) {
+    public FishingAdminController(FishingAdminService admin, AdminGuard guard, FishingPaceGuard pace) {
         this.admin = admin;
         this.guard = guard;
+        this.pace = pace;
     }
 
     public record ReasonBody(String reason) {}
@@ -36,6 +38,13 @@ public class FishingAdminController {
     public Map<String, Object> overview(@CurrentPlayer PlayerPrincipal me) {
         guard.require(me.accountId());
         return admin.overview();
+    }
+
+    /** 낚시 매크로 방어 관측 — 기준값 · 지금 쉬는 플레이어 · 최근 경고/쉬어가기 기록 · 24시간 횟수 (읽기 전용) */
+    @GetMapping("/pace")
+    public Map<String, Object> pace(@CurrentPlayer PlayerPrincipal me, @RequestParam(defaultValue = "100") int limit) {
+        guard.require(me.accountId());
+        return pace.overview(limit);
     }
 
     @AdminWrite("FISH_SPECIES_UPDATE")

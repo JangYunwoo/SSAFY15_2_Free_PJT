@@ -377,6 +377,27 @@ app:
   fishing:
     daily-sale-cap: ${FISH_SALE_DAILY_CAP:2000}
     daily-sale-cap-enabled: ${FISH_SALE_DAILY_CAP_ENABLED:false}
+    # 🎣 낚시 매크로 방어 (FishingPaceGuard · docs/fishing/macro-defense.md). 확정 한도는 바로 쉬어가기, warn/의심 신호는 경고 → 계속되면 쉬어가기
+    guard:
+      enabled: ${FISH_GUARD_ENABLED:true}
+      require-challenge: ${FISH_GUARD_REQUIRE_CHALLENGE:true}
+      # 실시간 입질 (FishingLiveBite): 입질 시각을 미리 알려 주지 않고 그 순간 실시간 접속으로 알림 · 서버 가짜 입질 · 처음 당기기 기록
+      live-bite: ${FISH_GUARD_LIVE_BITE:true}
+      max-10m: ${FISH_GUARD_MAX_10M:60}
+      max-60m: ${FISH_GUARD_MAX_60M:320}
+      max-6h: ${FISH_GUARD_MAX_6H:900}
+      warn-60m: ${FISH_GUARD_WARN_60M:160}
+      session-gap-minutes: ${FISH_GUARD_SESSION_GAP_MINUTES:10}
+      continuous-warn-minutes: ${FISH_GUARD_CONTINUOUS_WARN_MINUTES:120}
+      continuous-max-minutes: ${FISH_GUARD_CONTINUOUS_MAX_MINUTES:240}
+      success-sample: ${FISH_GUARD_SUCCESS_SAMPLE:40}
+      success-warn-rate: ${FISH_GUARD_SUCCESS_WARN_RATE:0.98}
+      timing-sample: ${FISH_GUARD_TIMING_SAMPLE:20}
+      timing-warn-stddev-ms: ${FISH_GUARD_TIMING_WARN_STDDEV_MS:60}
+      hook-warn-stddev-ms: ${FISH_GUARD_HOOK_WARN_STDDEV_MS:25}
+      warning-memory-minutes: ${FISH_GUARD_WARNING_MEMORY_MINUTES:30}
+      cooldown-base-minutes: ${FISH_GUARD_COOLDOWN_BASE_MINUTES:10}
+      cooldown-max-minutes: ${FISH_GUARD_COOLDOWN_MAX_MINUTES:120}
   # 🎮 섬 미니게임 판 티켓 (S9). 티켓 없이 내는 옛 클라이언트는 이 날(한국 시간)까지 코인 0 · 점수만 기록, 그 뒤 거절
   games:
     legacy-submit-until: ${GAMES_LEGACY_SUBMIT_UNTIL:2026-11-01}

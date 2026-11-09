@@ -44,6 +44,12 @@ app:
     tick-db-guard: fail
   casino:
     wheel-tick-ms: 3600000
+  # 낚시 1회용 challenge: 예전 낚시 테스트는 castId 만으로 끌어올린다. challenge 검사는 FishingPaceGuardTest 가 켜서 시험한다
+  fishing:
+    guard:
+      require-challenge: false
+      # 실시간 입질도 예전 낚시 테스트는 biteInMs 로 시험한다. FishingLiveBiteTest 가 켜서 시험한다
+      live-bite: false
   # QA GitLab 동기화 · qatodo 정기 작업은 테스트가 직접 부른다
   qa:
     gitlab:
