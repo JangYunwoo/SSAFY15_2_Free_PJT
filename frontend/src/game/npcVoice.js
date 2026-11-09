@@ -13,6 +13,9 @@ export const VOICE_WAIT_MS = 2500;
 // 브라우저 목소리가 이만큼 지나도 시작(onstart)을 알리지 않으면 글자를 먼저 보여 준다 (onstart 를 안 부르는 브라우저 · 목소리 없음)
 export const BROWSER_START_MS = 1500;
 const PREF = 'seoulisland.npcVoice';
+const voiceListeners = new Set();
+let voiceFallback = true;
+let voiceOverride = null;
 const MIN_SENTENCE = 8;
 
 // 대사를 문장으로 나눈다. 서버(NpcVoiceService.sentences)와 같은 규칙이라 n 번째 문장 목소리와 짝이 맞는다
@@ -43,10 +46,19 @@ const SPOKEN_CPS = 7;
 
 // 목소리 켬/끔 (이 브라우저에만 기억)
 export function voiceOn() {
-  try { return localStorage.getItem(PREF) !== 'off'; } catch { return true; }
+  if (voiceOverride !== null) return voiceOverride;
+  try { return localStorage.getItem(PREF) !== 'off'; } catch { return voiceFallback; }
 }
 export function setVoiceOn(on) {
-  try { localStorage.setItem(PREF, on ? 'on' : 'off'); } catch { /* 저장 못 해도 이번엔 적용 */ }
+  const before = voiceOn();
+  voiceFallback = !!on;
+  try { localStorage.setItem(PREF, on ? 'on' : 'off'); voiceOverride = null; }
+  catch { voiceOverride = voiceFallback; } // 저장이 막혀도 현재 세션에는 적용
+  if (before !== voiceOn()) for (const listener of voiceListeners) listener();
+}
+export function subscribeVoice(listener) {
+  voiceListeners.add(listener);
+  return () => voiceListeners.delete(listener);
 }
 
 export function micSupported() {

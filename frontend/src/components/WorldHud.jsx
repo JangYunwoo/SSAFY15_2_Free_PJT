@@ -20,6 +20,7 @@ import PropertyPanel from './PropertyPanel.jsx';
 import GaragePanel from './GaragePanel.jsx';
 import ResidentsPanel from './ResidentsPanel.jsx';
 import MusicToggle from './MusicToggle.jsx';
+import NpcVoiceToggle from './NpcVoiceToggle.jsx';
 import LanguageSelector from './LanguageSelector.jsx';
 import MapSearch from './MapSearch.jsx';
 import { OSM_ATTRIBUTION, OSM_LICENSE, OSM_COPYRIGHT_URL } from '../data/mapAttribution.js';
@@ -327,6 +328,7 @@ export default function WorldHud({ engine, mapRef, canvasRef, visible, inside })
             </div>}
             {/* 설정: 음악 켜기 · 끄기는 메뉴를 열어 둔 채 바뀐 상태를 보여 주고, 언어는 고르면 메뉴가 닫힘 */}
             <MusicToggle engine={engine} />
+            <NpcVoiceToggle engine={engine} />
             {!firstTutorial && <LanguageSelector mode={inside ? 'interior' : 'world'} canvasRef={canvasRef} inHud />}
           </nav>
         </HudMenu>
