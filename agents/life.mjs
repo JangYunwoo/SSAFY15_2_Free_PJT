@@ -42,6 +42,9 @@ export function lifeHabits(card) {
   };
 }
 
+/** 활동 id → 장소 목록의 콘텐츠 활동 이름 (AgentPlaces.REGISTRY activities) */
+const CONTENT_ACTIVITY = { minigame: 'minigame', casino: 'casino', farming: 'farming' };
+
 export class Life {
   constructor({ wander, card, api, log = () => {}, rng = Math.random, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), available = () => true, farm = null, minigame = null, tracker = null, loops = null, locks = null }) {
     Object.assign(this, { wander, card, api, log, rng, sleep, now, available, farm, minigame, tracker });
@@ -155,7 +158,7 @@ export class Life {
   }
 
   /** 후보 하나의 점수와 곱한 값들 (rulePick 이 쓰는 그대로). 판단 설명에도 같은 값을 보낸다 */
-  scoreOf(id) {
+  scoreOf(id, candidate = null) {
     const hour = new Date(this.now()).getHours();
     const factors = {
       personality: activityWeight(this.card, id),
@@ -170,6 +173,10 @@ export class Life {
       population: this.population?.multiplier(id, this.recent.at(-1)) ?? 1,
       profile: profileMultiplier(this.card.profile, id, this.recent),
       goalType: goalTypeMultiplier(this.card, id), // 2026-11-07 목표 종류 (돈벌이 · 게임 중독 · 도감 …)
+      // 콘텐츠 인구 계획 (작업지시 1번): 활성 콘텐츠에 에이전트가 모자라면 그 활동을 더, 모두 쉬면 덜
+      content: CONTENT_ACTIVITY[id] ? (this.places?.activityWeight(CONTENT_ACTIVITY[id]) ?? 1) : 1,
+      // 후보가 직접 단 무게 (농사: 다 자란 작물 · 물 줄 칸이면 더). 판단 설명 리팩터링 때 빠졌던 것을 되살림
+      weight: Number(candidate?.weight) > 0 ? Number(candidate.weight) : 1,
     };
     const score = Object.values(factors).reduce((a, b) => a * (Number(b) || 0), 1);
     return { score, factors };
@@ -181,7 +188,7 @@ export class Life {
    */
   explain(candidates, rule = 'weighted') {
     const round = (v) => Math.round(Number(v) * 1000) / 1000;
-    const scored = candidates.filter((c) => c.id !== 'sell' || rule !== 'must_sell').map((c) => ({ id: c.id, ...this.scoreOf(c.id) }));
+    const scored = candidates.filter((c) => c.id !== 'sell' || rule !== 'must_sell').map((c) => ({ id: c.id, ...this.scoreOf(c.id, c) }));
     const total = scored.reduce((a, c) => a + Math.max(0, c.score), 0);
     return {
       rule,
@@ -195,7 +202,7 @@ export class Life {
 
   rulePick(candidates) {
     if (candidates.some((c) => c.id === 'sell')) return 'sell';
-    return weightedPick(candidates, (candidate) => this.scoreOf(candidate.id).score, this.rng)?.id ?? 'explore';
+    return weightedPick(candidates, (candidate) => this.scoreOf(candidate.id, candidate).score, this.rng)?.id ?? 'explore';
   }
 
   async mind(path, body) {

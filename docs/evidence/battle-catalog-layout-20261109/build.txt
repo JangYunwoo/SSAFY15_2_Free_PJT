@@ -1,0 +1,4 @@
+dist/assets/main-Bc8EVjZJ.js                        2,353.45 kB
+dist/assets/ez-tree.es-DS_r1a65.js                  3,998.30 kB
+dist/assets/rapier-OnF19VgH.js                      4,334.40 kB
+✓ built in 49.83s

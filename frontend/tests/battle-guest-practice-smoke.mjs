@@ -18,14 +18,16 @@ try{
   assert.equal(await page.locator('.battle-multi-entry-content select[name=mapId]').count(),0);
   assert.equal(await page.getByRole('button',{name:/그림 편집|총 제작/}).count(),0);
   const lobbyUrl=page.url(),documentId=await page.evaluate(()=>performance.timeOrigin);
-  for(const [mapId,weapon,tab] of [['classic','shotgun','연습'],['aurora','bow','무기'],['garden','pistol','연습']]){
-    await page.getByRole('button',{name:tab,exact:true}).click();
+  for(const [mapId,weapon] of [['classic','shotgun'],['aurora','bow'],['garden','pistol']]){
+    await page.getByRole('button',{name:'무기',exact:true}).click();
     const map=page.locator('select[name=practiceMap]');
     if(mapId==='classic')assert.equal(await map.inputValue(),'classic');
     else await map.selectOption(mapId);
-    if(tab==='무기')await page.locator('[data-weapon='+weapon+']').click();
-    else await page.locator('[name=practiceWeapon]').selectOption(weapon);
-    await page.getByRole('button',{name:tab==='무기'?'이 무기로 연습하기':'사격 연습 시작',exact:true}).click();
+    await page.locator('.battle-catalog-list [data-weapon='+weapon+']').click();
+    const firstSlot=page.locator('.battle-practice-slot[data-practice-slot="0"]');
+    if(await firstSlot.getAttribute('data-weapon'))await firstSlot.click();
+    await firstSlot.click();
+    await page.getByRole('button',{name:'이 무기로 연습하기',exact:true}).click();
     await page.waitForFunction(()=>window.fpsPrototype?.locked && fpsPrototype.mode==='playing',null,{timeout:120000});
     assert.equal(await page.evaluate(()=>fpsPrototype.map().id),mapId);
     assert.equal(await page.evaluate(()=>fpsPrototype.snapshot().weaponId),weapon);

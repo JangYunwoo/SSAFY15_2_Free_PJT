@@ -6,10 +6,10 @@
 <link rel="stylesheet" href="/src/styles/fps-battle-hud.css">
 <style>body{margin:0;background:#788b79;font:16px sans-serif}.fps-battle-ui{position:fixed;inset:0}header{position:fixed;top:10px;left:220px;z-index:1}button{font:inherit}</style>
 <header><button id="cooldown">쿨타임 5초</button><button id="ready">사용 가능</button><button id="wall">벽 선택</button></header>
-<div class="fps-battle-ui"><div class="fps-hud"><footer class="fps-bottom"><div class="fps-battle-vitals"><div>체력 <strong data-battle-hp></strong></div><div class="fps-battle-health-track"><i></i></div><span data-battle-supplies></span></div><div class="fps-weapon"><small><span>DS-01 라이플</span><span>자동</span></small><div><strong>30</strong> / 150</div><small>탄창 용량 30</small><div class="fps-battle-slots" data-battle-slots></div></div></footer></div></div>
+<div class="fps-battle-ui"><div class="fps-hud"><footer class="fps-bottom"><div class="fps-weapon"><small><span data-weapon-name>DS-01 라이플</span><span data-weapon-mode>자동</span></small><div><strong data-ammo>30</strong><span class="fps-ammo-divider">/</span><span data-reserve>150</span></div><small data-capacity>탄창 용량 30</small><small data-weapon-state></small><div class="fps-battle-slots" data-battle-slots></div></div></footer></div></div>
 <script type="module">
-import {updateBattleHud} from '/src/game/fps/battle-hud.js';
-const root=document.querySelector('.fps-battle-ui');
+import {updateBattleHud,mountBattleVitals} from '/src/game/fps/battle-hud.js';
+const root=document.querySelector('.fps-battle-ui');mountBattleVitals(root);
 const state={hp:100,weaponIds:['rifle','smg','bat'],active:'rifle',wallKits:3,wallCooldown:0};
 const update=()=>updateBattleHud(root,state);
 document.querySelector('#cooldown').onclick=()=>{state.wallCooldown=4.2;update();};

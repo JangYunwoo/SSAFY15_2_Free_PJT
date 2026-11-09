@@ -63,14 +63,14 @@ try {
   await screenshot('spectating');
 
   await page.evaluate(() => battleFixture.select('workshop'));
-  await page.getByRole('combobox', { name: '연습할 총', exact: true }).selectOption('rifle');
-  await page.getByRole('button', { name: '사격 연습 시작', exact: true }).click();
-  await page.waitForFunction(() => battleFixture.game.training && battleFixture.game.firstPerson);
-  await page.evaluate(() => { battleFixture.game.yaw = 0; battleFixture.game.pitch = 0; battleFixture.game.firing = true; });
-  await page.waitForFunction(() => battleFixture.game.training.hits > 0);
+  await page.getByRole('button', { name: '에임 테스트 시작', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: '에임 테스트 시작', exact: true }).click();
+  await page.waitForFunction(() => battleFixture.game.training?.isAimCoach && battleFixture.game.firstPerson);
+  await page.evaluate(() => { const g=battleFixture.game;g.yaw=g.training.coach.target.yaw;g.pitch=g.training.coach.target.pitch;g.firing=true; });
+  await page.waitForFunction(() => battleFixture.game.training.coach.index > 0);
   await page.evaluate(() => { battleFixture.game.firing = false; });
-  checks.trainingHits = await page.evaluate(() => battleFixture.game.training.hits);
-  assert.ok(checks.trainingHits > 0);
+  checks.aimTargets = await page.evaluate(() => battleFixture.game.training.coach.index);
+  assert.ok(checks.aimTargets > 0);
   await screenshot('training');
   await page.evaluate(() => battleFixture.select('workshop'));
   await page.getByRole('button', { name: '봇 7명과 한 판 시작', exact:true }).click();

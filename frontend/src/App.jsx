@@ -21,27 +21,32 @@ import { localizedErrorMessage, useI18n } from './i18n.js';
 import FinaleEnding from './components/FinaleEnding.jsx';
 import ChromeGraphicsGuide from './components/ChromeGraphicsGuide.jsx';
 import LoadingScreen from './components/LoadingScreen.jsx';
+import {resumeBattleWorld} from './game/minigames/battleMenuNavigation.js';
 
 // 화면 구성: 캔버스(three.js) 위에 React로 그린 HUD·창들을 겹쳐 놓음
 export default function App() {
   const canvasRef = useRef(null), mapRef = useRef(null), floatRef = useRef(null), tagRef = useRef(null);
   const [engine, setEngine] = useState(null);
   const [error, setError] = useState('');
+  const [returningToWorld,setReturningToWorld]=useState(()=>new URL(location.href).searchParams.get('returnFrom')==='battle');
   const mode = useUi((s) => s.mode);
+  const authExpired=useUi((s)=>s.authExpired);
   const dusk = useUi((s) => s.dusk);
   const { t } = useI18n();
 
   useEffect(() => {
     let alive = true, eng = null;
     createEngine({ canvas: canvasRef.current, minimap: mapRef.current, floaters: floatRef.current, tags: tagRef.current })
-      .then((e) => { if (alive) { eng = e; setEngine(e); } else e.dispose(); })
+      .then(async(e) => { if(!alive){e.dispose();return;}eng=e;try{if(!await resumeBattleWorld(e,new URL(location.href),history))setReturningToWorld(false);}finally{if(alive)setEngine(e);} })
       .catch((err) => {
-        console.error(err);
+        console.error(err);setReturningToWorld(false);
         const message = localizedErrorMessage(err, t);
         setError(err?.message?.includes('WebGL') ? t('appWebglError') : t('appLoadError', { message }));
       });
     return () => { alive = false; eng?.dispose(); };
   }, []);
+
+  useEffect(()=>{if(mode!=='title'||authExpired)setReturningToWorld(false);},[mode,authExpired]);
 
 
   // 해 질 녘~새벽엔 원래 동글서울 노을 테마 (body.dusk → CSS 변수가 바뀜)
@@ -56,7 +61,7 @@ export default function App() {
       <div id="nameTags" ref={tagRef} />
       <div id="fade"><span className="fade-text" aria-live="polite" /></div>
       {(!engine || mode === 'loading') && <LoadingScreen error={error} />}
-      {engine && mode === 'title' && <TitleScreen engine={engine} />}
+      {engine && mode === 'title' && !returningToWorld && <TitleScreen engine={engine} />}
       {engine && mode === 'make' && <MakeScreen engine={engine} />}
       <WorldHud engine={engine} mapRef={mapRef} canvasRef={canvasRef} visible={!!engine && (mode === 'world' || mode === 'interior')} inside={mode === 'interior'} />
       {engine && mode === 'world' && <FirstTutorial engine={engine} />}

@@ -31,6 +31,7 @@ export function createRifleMotion({ reducedMotion = false } = {}) {
   reset();
   return {
     reset,
+    setReducedMotion(value) { reducedMotion = value; if (value) recoil = bounce = lookX = lookY = 0; },
     consume(events) { pending.push(...events); },
     update({ player, rifle, input, active = true }, dt) {
       if (!active) { pending = []; previous = null; return pose; }

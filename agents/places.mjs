@@ -51,11 +51,11 @@ export class PlaceDirectory {
 
   get(placeId) { return this.places.get(placeId) ?? null; }
 
-  /** 들어가도 되나: 모르는 장소는 막지 않는다. 꽉 참 · 사람 몫까지 찬 곳은 안 된다 */
+  /** 들어가도 되나: 모르는 장소는 막지 않는다. 꽉 참 · 사람 몫까지 찬 곳 · 부하 때문에 쉬는(PAUSED) 콘텐츠는 안 된다 */
   admits(placeId) {
     const p = this.get(placeId);
     if (!p) return true;
-    if (p.status === 'FULL') return false;
+    if (p.status === 'FULL' || p.status === 'PAUSED') return false;
     const room = Number(p.capacity) - Math.max(Number(p.humans) || 0, Number(p.humanReserve) || 0);
     return (Number(p.agents) || 0) < room;
   }
@@ -69,6 +69,29 @@ export class PlaceDirectory {
     if (need > 0) return 1 + Math.min(3, need) * 0.5;
     if (need === 0) return 0.6;
     return (Number(p.humans) || 0) > 0 ? 0.1 : 0.25;
+  }
+
+  /**
+   * 콘텐츠 인구 계획 (서버 AgentContentPlan): 이 활동을 하는 활성 콘텐츠들에 모자란 에이전트 수 합.
+   * 활동을 고를 때 배율로 쓴다 — 모자라면 그 활동을 더 고르고, 그 활동의 콘텐츠가 모두 쉬는 중이면 덜 고른다.
+   * 돌려주는 값 { need, active, paused } (목록이 없으면 null → 배율 1)
+   */
+  contentNeed(activity) {
+    if (!this.places.size) return null;
+    let need = 0, active = 0, paused = 0;
+    for (const p of this.places.values()) {
+      if (!Array.isArray(p.activities) || !p.activities.includes(activity) || p.active === undefined) continue;
+      if (p.active) { active++; need += Math.max(0, Number(p.need) || 0); } else paused++;
+    }
+    return active + paused ? { need, active, paused } : null;
+  }
+
+  /** 활동 고르기 배율: 모자람 3명마다 +0.5 (최대 2배 더) · 콘텐츠가 모두 쉬면 0.2 */
+  activityWeight(activity) {
+    const c = this.contentNeed(activity);
+    if (!c) return 1;
+    if (!c.active) return 0.2;
+    return 1 + Math.min(2, c.need / 6);
   }
 
   /** 사람이 들어와 이 장소가 사람 몫을 침범하면 true: 에이전트가 먼저 나간다 (사람 먼저) */

@@ -117,6 +117,9 @@ body:has(.battle-launcher) #miniOverlay>.battle-ui:is(.battle-multiplayer-entry,
   background:var(--battle-surface); box-shadow:none;
 }
 #miniOverlay>.battle-ui:is(.battle-multiplayer-entry,.battle-workbench,.battle-history-r1,.battle-art-editor)>header h2 { margin:4px 0 0; font-size:1.8em; line-height:1.3; letter-spacing:0; }
+#miniOverlay>.battle-ui:is(.battle-multiplayer-entry,.battle-workbench,.battle-history-r1)>header>nav[aria-label="게임 설정과 나가기"]>button {
+  font:1em/1.4 var(--battle-font-title); min-height:44px; padding:12px 18px; gap:8px;
+}
 #miniOverlay>.battle-ui:is(.battle-multiplayer-entry,.battle-workbench,.battle-history-r1,.battle-art-editor)>header :is(.battle-multi-eyebrow,.battle-round-eyebrow,.blaster-eyebrow) { display:block; margin:0; font:14px/20px var(--battle-font-body); }
 #miniOverlay>.battle-ui:is(.battle-multiplayer-entry,.battle-workbench,.battle-history-r1,.battle-art-editor)>:is(.battle-multi-entry-navigation,.battle-menu-navigation) {
   grid-column:1; grid-row:2/4; display:flex; flex-direction:column; align-items:stretch;

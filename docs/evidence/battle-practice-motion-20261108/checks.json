@@ -1,0 +1,16 @@
+{
+  "checks": [
+    "guest lobby loads with OS reduced motion",
+    "loadout accepts an empty first gun and independent gun/melee choices",
+    "practice starts without the welcome screen and motion defaults on despite OS preference",
+    "holding W and selecting the barrier preserves movement",
+    "an empty slot equips empty hands and cannot fire",
+    "wheel cycles only slots 1-4, including empty hands and the barrier",
+    "motion toggle saves and applies during the active practice",
+    "practice loadout survives returning through the lobby",
+    "room creation defaults to solo and still allows team mode",
+    "motion preference survives reopening settings",
+    "motion turns back on and the bow gauge is centered, transparent and cleared after release"
+  ],
+  "errors": []
+}
