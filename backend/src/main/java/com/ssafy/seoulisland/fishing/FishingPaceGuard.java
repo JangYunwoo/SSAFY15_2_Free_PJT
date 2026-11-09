@@ -205,8 +205,9 @@ public class FishingPaceGuard {
                     SELECT status FROM sea_fish_catches WHERE player_id=? ORDER BY cast_at DESC LIMIT ?) t
                 """).params(player, s.successSample()).query((rs, i) -> new int[] { rs.getInt(1), rs.getInt(2) }).single();
         double[] timing = db.sql("""
-                SELECT count(claim_delay_ms), COALESCE(stddev_samp(claim_delay_ms), 0), count(hook_ms), COALESCE(stddev_samp(hook_ms), 0) FROM (
-                    SELECT claim_delay_ms, hook_ms FROM sea_fish_catches WHERE player_id=? AND claim_delay_ms IS NOT NULL
+                SELECT count(d), COALESCE(stddev_samp(d), 0), count(hook_ms), COALESCE(stddev_samp(hook_ms), 0) FROM (
+                    -- 실시간 입질이면 서버가 잰 반응 시간(입질 → 처음 당기기), 아니면 입질 → 끌어올리기
+                    SELECT COALESCE(hook_delay_ms, claim_delay_ms) AS d, hook_ms FROM sea_fish_catches WHERE player_id=? AND claim_delay_ms IS NOT NULL
                     ORDER BY caught_at DESC LIMIT ?) t
                 """).params(player, s.timingSample())
                 .query((rs, i) -> new double[] { rs.getInt(1), rs.getDouble(2), rs.getInt(3), rs.getDouble(4) }).single();

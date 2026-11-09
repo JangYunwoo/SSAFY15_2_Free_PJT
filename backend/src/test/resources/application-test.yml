@@ -48,6 +48,8 @@ app:
   fishing:
     guard:
       require-challenge: false
+      # 실시간 입질도 예전 낚시 테스트는 biteInMs 로 시험한다. FishingLiveBiteTest 가 켜서 시험한다
+      live-bite: false
   # QA GitLab 동기화 · qatodo 정기 작업은 테스트가 직접 부른다
   qa:
     gitlab:

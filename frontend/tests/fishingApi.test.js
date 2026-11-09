@@ -61,3 +61,22 @@ test('claim sends the one-time cast challenge with the mash result, and works wi
     assert.deepEqual(JSON.parse(calls.at(-1).options.body), { presses: 4, hookMs: 500 }, 'old cast without a challenge');
   } finally { globalThis.fetch = oldFetch; invalidateSession(); }
 });
+
+test('live bite hook posts with CSRF and signal only reads', async () => {
+  invalidateSession();
+  const oldFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, options });
+    return response(url.endsWith('/auth/csrf') ? { headerName: 'X-CSRF-TOKEN', token: 't' } : { hooked: true });
+  };
+  try {
+    await fishingApi.hook('cast 1');
+    assert.ok(calls.at(-1).url.endsWith('/fishing/casts/cast%201/hook'));
+    assert.equal(calls.at(-1).options.method, 'POST');
+    assert.equal(calls.at(-1).options.headers['X-CSRF-TOKEN'], 't');
+    await fishingApi.signal('cast-2');
+    assert.ok(calls.at(-1).url.endsWith('/fishing/casts/cast-2/signal'));
+    assert.equal(calls.at(-1).options.method, 'GET');
+  } finally { globalThis.fetch = oldFetch; invalidateSession(); }
+});

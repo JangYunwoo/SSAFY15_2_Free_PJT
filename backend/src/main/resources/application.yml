@@ -381,6 +381,8 @@ app:
     guard:
       enabled: ${FISH_GUARD_ENABLED:true}
       require-challenge: ${FISH_GUARD_REQUIRE_CHALLENGE:true}
+      # 실시간 입질 (FishingLiveBite): 입질 시각을 미리 알려 주지 않고 그 순간 실시간 접속으로 알림 · 서버 가짜 입질 · 처음 당기기 기록
+      live-bite: ${FISH_GUARD_LIVE_BITE:true}
       max-10m: ${FISH_GUARD_MAX_10M:60}
       max-60m: ${FISH_GUARD_MAX_60M:320}
       max-6h: ${FISH_GUARD_MAX_6H:900}

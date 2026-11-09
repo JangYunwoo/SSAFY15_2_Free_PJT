@@ -64,6 +64,32 @@ export function armBite(run, biteInSeconds, challenge, random = Math.random) {
   return run;
 }
 
+/**
+ * 실시간 입질 (서버 FishingLiveBite): 입질 시각을 모른 채 기다린다. 가짜 입질 · 진짜 입질은 서버 신호로만 온다
+ * (nibbleNow · biteNow). 이 동안 누르면 진짜 입질 전이므로 도망.
+ */
+export function armLive(run, challenge) {
+  if (run.phase !== 'wait') return run;
+  run.live = true;
+  run.biteAt = null;
+  run.challenge = challenge;
+  run.nibbles = [];
+  run.nextNibble = 0;
+  return run;
+}
+
+/** 서버 신호: 가짜 입질 (찌가 살짝 톡) */
+export function nibbleNow(run) {
+  if (run?.phase === 'wait' && run.live) run.lastNibbleAt = run.t;
+  return run;
+}
+
+/** 서버 신호: 진짜 입질 — 다음 tickBite 에서 'bite' */
+export function biteNow(run) {
+  if (run?.phase === 'wait' && run.live && run.biteAt == null) run.biteAt = run.t;
+  return run;
+}
+
 /** 시간 흐름. 돌려주는 사건: 'nibble'(가짜 입질) · 'bite'(진짜 입질, "!") · 'escape'(시간 초과) · null */
 export function tickBite(run, dt) {
   if (run.phase === 'wait') {
