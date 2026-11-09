@@ -9,7 +9,7 @@
 #    2. 비밀번호 파일(.env)이 없으면 한 번 묻고 만든다 (화면에 안 보임, 권한 600)
 #    3. Docker 로 실행기를 켠다. 서버가 다시 켜지거나 실행기가 죽어도 Docker 가 다시 켠다
 #       Node 는 서버에 설치하지 않는다 (배포 스크립트가 이미 쓰는 node 이미지)
-#       CPU 0.5 · 메모리 256MB 로 묶어 게임 서버에 영향이 없게 한다
+#       기본 CPU 0.5 · 메모리 1GB 로 묶고 CPU 우선순위를 낮춰 게임 서버와 배포 빌드에 영향이 없게 한다
 #
 #  사용 (ubuntu 사용자):
 #    cd /srv/s15p31b206 && git fetch origin +master:refs/remotes/origin/master \
@@ -26,6 +26,9 @@ REF=${AGENT_REF:-origin/master}
 BASE=${AGENT_BASE:-https://k15b206.p.ssafy.io}
 NAME=seoulisland-agents
 IMAGE=node:22-bookworm-slim
+CPUS=${AGENT_CPUS:-0.5}
+MEMORY=${AGENT_MEMORY:-1g}
+CPU_SHARES=${AGENT_CPU_SHARES:-128}
 
 echo "== 1/3 실행기 파일 받기 ($REF) =="
 # 운영 저장소는 원격 이름표(origin/*)를 따로 두지 않는다 (배포는 git pull origin master). 이름을 붙여서 받는다
@@ -52,9 +55,12 @@ fi
 echo "== 3/3 실행기 켜기 =="
 sudo docker rm -f "$NAME" >/dev/null 2>&1 || true
 sudo docker run -d --name "$NAME" --restart unless-stopped \
-  --cpus 1.5 --memory 1g --log-opt max-size=10m --log-opt max-file=3 \
+  --cpus "$CPUS" --cpu-shares "$CPU_SHARES" \
+  --memory "$MEMORY" --memory-swap "$MEMORY" --pids-limit 256 \
+  --log-opt max-size=10m --log-opt max-file=3 \
   -v "$DIR:/app:ro" -w /app "$IMAGE" node runner.mjs >/dev/null
 sleep 15
 sudo docker logs --tail 20 "$NAME"
 echo
-echo "끝. 위에 '섬 입장' 이 3줄 보이면 성공입니다."
+echo "끝. 자원 상한: CPU $CPUS · 메모리 $MEMORY · CPU shares $CPU_SHARES"
+echo "위에 '섬 입장' 로그가 보이면 성공입니다."
