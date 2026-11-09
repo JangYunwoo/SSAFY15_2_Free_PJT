@@ -23,7 +23,7 @@ import { sampleWorldResolution } from './worldResolution.js';
 import { getBgm, bgmTrackFor, bgmPlaceFor } from './bgm.js';
 import { Tour, VIEW as TOUR_VIEW } from './tour.js';
 import { U, WORLD_CURVE, basic, distanceCullExemptMaterial } from './toon.js';
-import { WORLD_RENDER_DISTANCE, beyondDistance, usesWorldHorizon } from './worldHorizon.js';
+import { WORLD_RENDER_DISTANCE, beyondDistance, isWorldSkyObject, usesWorldHorizon } from './worldHorizon.js';
 import { shownOnlyWhenBent, worldBoundingSphere } from './bentCulling.js';
 import { createClickMovementMarker, placeClickMovementMarker } from './clickMovement.js';
 import { FP_CURVE, FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
@@ -229,7 +229,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
   renderer.shadowMap.enabled = true; // 월드: 내 주변(SHADOW_R)만 해 그림자 · 미니게임 무대도 그림자
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 400);
+  // 월드에 고정된 구름 하늘층(반지름 650)이 맵 반대편에서도 잘리지 않도록 한다.
+  const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 1100);
 
   const realCars = preloadRealCars(); // 실제 차 모델 차체(스포츠카): 글꼴 기다리는 동안 같이 받음 · 차를 만들기 전에 끝냄
   await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]);
@@ -501,7 +502,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const getGame = (id) => {
     const key = id === 'survival' && save.member && save.authenticated ? 'survival-verified' : id;
     const Game = key === 'survival-verified' ? SurvivalSoloGame : GAMES[id];
-    if (!games[key]) { games[key] = new Game({ onEnd: showResult, onFloat: floatText, onStart: (gameId, inputMode) => save.startGame(gameId, inputMode), ctx: { save: S, persist: () => save.persist(), companion: () => miniEntry?.companion || null, world, renderer, soccerMultiplayer: () => api.openSoccerMultiplayer(), duckboatMultiplayer: () => api.openDuckboatMultiplayer(), survivalMultiplayer: () => api.openSurvivalCoop() } }); games[key].resize(innerWidth / innerHeight); }
+    if (!games[key]) { games[key] = new Game({ onEnd: showResult, onFloat: floatText, onStart: (gameId, inputMode) => save.startGame(gameId, inputMode), ctx: { save: S, persist: () => save.persist(), companion: () => miniEntry?.companion || null, world, renderer, returnToWorld: quitMini, soccerMultiplayer: () => api.openSoccerMultiplayer(), duckboatMultiplayer: () => api.openDuckboatMultiplayer(), survivalMultiplayer: () => api.openSurvivalCoop() } }); games[key].resize(innerWidth / innerHeight); }
     return games[key];
   };
   const openBattlePage = () => enterDedicatedBattle({
@@ -751,6 +752,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       },
       vehicle: (id, v) => others.vehicle(id, v),
       drawn: (id, dv) => others.drawn(id, dv),
+      status: (id, s) => others.status(id, s), // 머리 위 상태 (운전면허 진행)
       rental: (id, on) => others.rental(id, on), // 🚕 면허시험 노란 연습차
       // 다른 주민 차 색만 바뀜 (모델은 그대로). 내 차는 저장 응답으로 이미 바꿨으므로 여기서는 다른 주민만
       vehicleAppearance: (m) => others.appearance(m),
@@ -3668,7 +3670,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     ui.merge('hud', { time, ampm });
     ui.set({ miniTime: `${time} ${ampm}` });
     const h = gameMinutes / 60;
-    ui.set({ dusk: h >= 17.5 || h < 5.5 });
+    ui.set({ dusk: h >= 16.8 || h < 8 });
   }
   {
     // 날짜 카드 · 폰 날짜 (언어를 바꾸면 그 언어로 다시 씀)
@@ -4702,7 +4704,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     world.scene.updateMatrixWorld(true);
     world.scene.traverse((object) => {
       if (!object.isMesh && !object.isLine && !object.isPoints) return;
-      if (distanceCullExemptMeshes.has(object)) return;
+      if (distanceCullExemptMeshes.has(object) || isWorldSkyObject(object)) return;
       const sphere = object.isInstancedMesh
         ? (object.boundingSphere || (object.computeBoundingSphere(), object.boundingSphere))
         : (object.geometry.boundingSphere || (object.geometry.computeBoundingSphere(), object.geometry.boundingSphere));
@@ -4808,7 +4810,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       titleFocus.set(tcam.x, 0, tcam.z);
       world.update(dt, t, null, null, titleFocus); // 보는 곳 둘레만 나무 · 나무 그림자 (안 넘기면 섬 전체를 그림)
       tickClock(dt);
-      dayNight.update(gameMinutes / 60, t, camera.position);
+      dayNight.update(gameMinutes / 60, t, camera);
       world.followSun(titleFocus);
       renderIsland();
     } else if (mode === 'make') {
@@ -4841,7 +4843,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (firstTut) hideSharedGuide();
       syncOthers(dt, t, !tour && !firstTut); // 첫 튜토리얼: 다른 주민 · 이름표 · 말풍선 숨김 (나도 남에게 안 보임 · myPlace)
       tickBgm();
-      dayNight.update(gameMinutes / 60, t, camera.position);
+      dayNight.update(gameMinutes / 60, t, camera);
       world.followSun(tour ? tour.focus : firstTut?.phase === 'cutscene' ? firstTut.dir.focus : homePlacing?.focus || player.position);
       if (draw) renderWorldFrame();
     } else if(mode==='construction' && workshop) {
@@ -6495,6 +6497,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       workshop?.dispose();constructionSolo?.invalidate();
       fishShowRequest++; fishShowcase.clear();
       seaFishing.dispose();
+      dayNight.dispose();
       marker.geometry.dispose(); marker.material.dispose();
       if (ui.get().casino?.kind === 'roulette') stopRoulette();
       if (interior?.kind === 'noryangjin') interior.dispose();

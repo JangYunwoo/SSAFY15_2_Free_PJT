@@ -153,7 +153,7 @@ test('카지노: 입장 → 서버 장소 동기화 → 슬롯 자리 예약 →
   assert.notEqual(r.ok, false, r.summary);
   assert.equal(k.st.spins, 2);
   assert.equal(r.coins, -2000, '두 판 다 잃음: 돈을 복구해 주지 않는다');
-  assert.deepEqual(r.serverProof, { spins: 2, chipsBought: 20, chipsSold: 0, net: -2000 }, '터미널 1 계약: 서버 증거');
+  assert.deepEqual(r.serverProof, { game: 'slots', spins: 2, chipsBought: 20, chipsSold: 0, net: -2000 }, '터미널 1 계약: 서버 증거');
   assert.equal(r.worldProof.place, 'shop:casino', '월드 증거');
   assert.ok(k.calls.indexOf('POST /api/v1/agent/spots/reserve') < k.calls.indexOf('POST /api/v1/casino/chips/exchange'), '자리 먼저');
   assert.equal(k.spots.held.size, 0, '자리 반납');
@@ -320,6 +320,28 @@ test('콘텐츠 인구 계획 (작업지시 1번): 쉬는(PAUSED) 콘텐츠는 �
   assert.equal(d.activityWeight('casino'), 0.2, '카지노는 지금 쉼');
   assert.equal(d.activityWeight('shopping'), 1, '가게는 계획 밖 (active 칸 없음)');
   assert.equal(new PlaceDirectory().activityWeight('minigame'), 1, '목록을 못 받으면 1배');
+});
+
+test('차 팔기 (작업지시 4번): 안 타는 판매 가능 차를 시세(같은 티어 중간값 ±10%)로 한 대만 내놓는다', async () => {
+  const { askPrice } = await import('../carmarket.mjs');
+  assert.equal(askPrice([{ price: 1000 }, { price: 3000 }, { price: 2000 }], {}, () => 0.5), 2000);
+  assert.equal(askPrice([], {}, () => 0.5), 2000, '시세가 없으면 2000냥');
+  assert.equal(askPrice([{ price: 10, tier: { code: 'A' } }], { tier: { code: 'A' } }, () => 0), 100, '최소 100냥');
+  const calls = [];
+  const api = async (method, path, body) => {
+    calls.push({ method, path, body });
+    if (path === '/api/v1/me/market/vehicles') return { ok: true, json: { items: [{ vehicleAssetId: 'riding', sellable: true }, { vehicleAssetId: 'spare', sellable: true }] } };
+    if (path.startsWith('/api/v1/market/vehicle-listings?')) return { ok: true, json: { items: [{ price: 1500 }] } };
+    if (method === 'POST' && path === '/api/v1/market/vehicle-listings') return { ok: true, json: { id: 'L1' } };
+    return { ok: false, status: 404 };
+  };
+  const m = new CarMarket({ card: { loginId: 'seller1', nickname: '팔이', wish: '슈퍼카' }, api, rng: () => 0.5, coins: () => 10_000 });
+  const r = await m.sellSpare({ activeIds: ['riding'] });
+  assert.equal(r.ok, true);
+  assert.equal(r.vehicleAssetId, 'spare', '지금 타는 차는 안 팖');
+  assert.equal(calls.find((c) => c.method === 'POST').body.price, 1500);
+  const busy = new CarMarket({ card: { nickname: '팔이2' }, api: async (method, path) => (path === '/api/v1/me/market/vehicles' ? { ok: true, json: { items: [{ vehicleAssetId: 'x', sellable: true, listing: { id: 'L' } }] } } : { ok: false }), rng: () => 0.5 });
+  assert.equal(await busy.sellSpare(), null, '이미 하나 팔고 있으면 안 내놓음');
 });
 
 test('줄 서기 (작업지시 1번 대기열): 차 있으면 서버가 준 줄 자리로 가서 기다리고, 앞이 빠지면 앞으로, 차례가 오면 자리를 받는다', async () => {

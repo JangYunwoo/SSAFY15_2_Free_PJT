@@ -28,12 +28,14 @@ test('bow fires beyond its former supply and ignores reload while charging', asy
 for (const id of ['ricochet_disc', 'lob_bomb']) test(`${id} pocket follows reload and resets independently`, async () => {
  const data = await readFile(new URL(`../public${WEAPONS[id].assetUrl}`, import.meta.url));
  const gltf = await new GLTFLoader().parseAsync(data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength), '');
- const asset = createRifleAsset(gltf); const model = asset.create({ weaponId: id }); const other = asset.create({ weaponId: id, world: true, reducedMotion: true });
+ const asset = createRifleAsset(gltf); const model = asset.create({ weaponId: id }); const other = asset.create({ weaponId: id, world: true });
+ const quiet=asset.create({weaponId:id,world:true,reducedMotion:true});
  const actor = new THREE.Group(); const placement = new THREE.Group(); placement.position.set(.23, 1.05, -.28); actor.add(placement); placement.add(other.root);
  const frame = (progress, magazine = 1, phase = 'reloading', alive = true) => ({ player: { alive, vx: 0, vz: 0, yaw: 0, pitch: 0, grounded: true }, rifle: { weaponId: id, phase, reloadProgress: progress, magazine } });
  for (const [progress, magazine, visible, item] of [[.1,1,false,true],[.2,1,true,true],[.3,1,true,false],[.57,0,true,false],[.58,0,true,true],[.93,1,false,true],[.01,0,false,false]]) {
   model.update(frame(progress, magazine)); const pocket = model.inspect().pocket;
   assert.equal(pocket.visible, visible); assert.equal(pocket.weaponVisible, item); assert.equal(pocket.reloadProgress, progress);
+  quiet.update(frame(progress,magazine));assert.equal(quiet.inspect().pocket.visible,false);assert.equal(quiet.inspect().pocket.weaponVisible,true);assert.deepEqual(quiet.root.position.toArray(),[0,0,0]);
  }
  other.update(frame(.58, 0)); model.update(frame(.4)); assert.equal(other.inspect().pocket.weaponVisible, true);
  actor.updateMatrixWorld(true);
@@ -51,7 +53,7 @@ for (const id of ['ricochet_disc', 'lob_bomb']) test(`${id} pocket follows reloa
  other.update(frame(.4));
  model.update(frame(.4, 1, 'ready')); assert.equal(model.inspect().pocket.visible, false); assert.equal(model.inspect().pocket.weaponVisible, true);
  model.update(frame(.4, 1, 'reloading', false)); assert.equal(model.inspect().pocket.visible, false);
- other.reset(); assert.equal(other.inspect().pocket.visible, false); assert.deepEqual(other.root.position.toArray(), [0, 0, 0]); model.dispose(); other.dispose();
+ other.reset(); assert.equal(other.inspect().pocket.visible, false); assert.deepEqual(other.root.position.toArray(), [0, 0, 0]); model.dispose(); other.dispose();quiet.dispose();
 });
 
 test('world models without a pouch keep their position during reload', async () => {

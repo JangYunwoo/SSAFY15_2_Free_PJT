@@ -2,12 +2,30 @@ import * as THREE from 'three';
 import { createHealPack } from './heal-pack.js';
 
 function supplyCrate(type) {
-  const root=new THREE.Group(),gun=type==='gun';
-  const base=new THREE.Mesh(new THREE.BoxGeometry(gun ? .92 : .4,.22,.38),new THREE.MeshStandardMaterial({color:gun?'#795f3d':'#405e6a'}));
+  if(type==='gun')return createTreasureChest();
+  const root=new THREE.Group();
+  const base=new THREE.Mesh(new THREE.BoxGeometry(.4,.22,.38),new THREE.MeshStandardMaterial({color:'#405e6a'}));
   base.position.y=.12;root.add(base);
-  const stripe=new THREE.Mesh(new THREE.BoxGeometry(.1,.23,.39),new THREE.MeshStandardMaterial({color:gun?'#efbd64':'#89dce2'}));
-  stripe.position.set(gun ? .24 : .08,.12,0);root.add(stripe);
+  const stripe=new THREE.Mesh(new THREE.BoxGeometry(.1,.23,.39),new THREE.MeshStandardMaterial({color:'#89dce2'}));
+  stripe.position.set(.08,.12,0);root.add(stripe);
   return root;
+}
+
+export function createTreasureChest(){
+  const chest=new THREE.Group();chest.name='battle-treasure-chest';
+  const wood=new THREE.MeshStandardMaterial({color:'#885d37',roughness:.8}),gold=new THREE.MeshStandardMaterial({color:'#c7a45f',metalness:.55,roughness:.4});
+  const part=(geometry,material,x,y,z,rotate=0)=>{const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);mesh.rotation.z=rotate;mesh.castShadow=mesh.receiveShadow=true;chest.add(mesh);};
+  part(new THREE.BoxGeometry(.98,.42,.62),wood,0,.23,0);
+  // Flat direct children keep the existing instanced loot renderer and disposal path.
+  part(new THREE.CylinderGeometry(.31,.31,.98,12,1,false,0,Math.PI),wood,0,.44,0,Math.PI/2);
+  for(const x of [-.34,.34]){
+    part(new THREE.BoxGeometry(.065,.43,.64),gold,x,.23,0);
+    part(new THREE.TorusGeometry(.315,.033,5,12,Math.PI),gold,x,.44,0,Math.PI/2);
+    chest.children.at(-1).rotation.y=Math.PI/2;
+  }
+  part(new THREE.BoxGeometry(.15,.21,.045),gold,0,.43,.335);
+  part(new THREE.BoxGeometry(.035,.065,.05),new THREE.MeshStandardMaterial({color:'#423625'}),0,.43,.36);
+  return chest;
 }
 
 export function createCoverKit() {

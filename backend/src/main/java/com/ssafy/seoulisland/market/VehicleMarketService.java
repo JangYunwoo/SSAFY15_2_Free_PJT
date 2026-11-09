@@ -48,7 +48,7 @@ public class VehicleMarketService {
     private static final String LISTING_SELECT="""
         SELECT l.id,l.vehicle_asset_id,l.seller_player_id,l.price,l.listing_version,l.status,l.created_at,l.sold_at,l.cancelled_at,
                sp.nickname AS seller_nickname,cp.nickname AS creator_nickname,vt.code AS template_code,vt.version AS template_version,
-               a.asset_type, d.name AS drawn_name,
+               a.asset_type, d.name AS drawn_name, COALESCE(vi.model_code, d.model_code) AS model_code,
                COALESCE(du.storage_key, (SELECT u.storage_key FROM asset_files f JOIN uploaded_files u ON u.id=f.uploaded_file_id
                  WHERE f.asset_id=l.vehicle_asset_id AND f.file_role='THUMBNAIL')) AS thumbnail_key
         FROM vehicle_listings l JOIN owned_assets a ON a.id=l.vehicle_asset_id
@@ -89,7 +89,9 @@ public class VehicleMarketService {
                                 CustomizationTransfer customizations,com.ssafy.seoulisland.mail.MailService mail,
                                 @Value("${app.market.fee-bps:500}") int feeBps,
                                 com.ssafy.seoulisland.vehiclemodel.VehicleGradeLimits gradeLimits, JsonMapper json,
-                                com.ssafy.seoulisland.economy.CoinLedger ledger) {
+                                com.ssafy.seoulisland.economy.CoinLedger ledger,
+                                org.springframework.beans.factory.ObjectProvider<com.ssafy.seoulisland.vehiclemodel.VehicleModelService> models) {
+        this.models=models;
         this.gradeLimits=gradeLimits;
         this.json=json;
         this.ledger=ledger;
@@ -97,6 +99,7 @@ public class VehicleMarketService {
         this.db=db; this.operations=operations; this.storage=storage; this.storageProperties=storageProperties; this.customizations=customizations; this.mail=mail; this.feeBps=feeBps;
     }
     private final com.ssafy.seoulisland.mail.MailService mail;
+    private final org.springframework.beans.factory.ObjectProvider<com.ssafy.seoulisland.vehiclemodel.VehicleModelService> models;
     private final com.ssafy.seoulisland.vehiclemodel.VehicleGradeLimits gradeLimits;
 
     private Map<String,Object> row(String sql,Object... args) {
@@ -140,9 +143,12 @@ public class VehicleMarketService {
         if(!Boolean.TRUE.equals(e.get("tradable"))) return "NOT_TRADABLE";
         return null;
     }
+    /**
+     * 판매 자격. 작업지시 4번 "구매 · 장착 · 재판매": 만든 사람만이 아니라 지금 주인이면 다시 팔 수 있다
+     * (소유 · 활성 · 생성 검증 · 거래 가능 규칙은 그대로, 거래 원장 · 소유권 이전도 같은 트랜잭션).
+     */
     private static String listingBlockReason(Map<String,Object> e,UUID actor) {
-        String reason=blockReason(e,actor);
-        return reason==null && !actor.equals(e.get("creator_player_id")) ? "NOT_CREATOR" : reason;
+        return blockReason(e,actor);
     }
     private void sellable(Map<String,Object> e,UUID actor) {
         String reason=listingBlockReason(e,actor);
@@ -163,6 +169,13 @@ public class VehicleMarketService {
         v.put("price",r.get("price")); v.put("listingVersion",r.get("listing_version")); v.put("status",r.get("status"));
         v.put("vehicleTemplate",r.get("template_code")==null?null:Map.of("code",r.get("template_code"),"version",r.get("template_version")));
         v.put("thumbnailUrl",signed(r.get("thumbnail_key")));
+        // 거래소 카드: 티어 · 주요 성능 (차에 입힌 성능 모델 기준, 서버 계산)
+        v.put("modelCode",r.get("model_code"));
+        var model=models==null||r.get("model_code")==null?java.util.Optional.<com.ssafy.seoulisland.vehiclemodel.VehicleModelService.Model>empty()
+                :models.getIfAvailable()==null?java.util.Optional.<com.ssafy.seoulisland.vehiclemodel.VehicleModelService.Model>empty()
+                :models.getIfAvailable().find((String)r.get("model_code"));
+        v.put("tier",model.map(m->Map.of("code",m.gradeCode(),"label",m.gradeName(),"color",String.valueOf(m.gradeColor()))).orElse(null));
+        v.put("stats",model.map(m->(Object)com.ssafy.seoulisland.vehiclemodel.VehicleModelRules.stats(models.getIfAvailable().physicsOf(m))).orElse(null));
         v.put("createdAt",time(r.get("created_at"))); v.put("soldAt",time(r.get("sold_at"))); v.put("cancelledAt",time(r.get("cancelled_at")));
         return v;
     }
@@ -247,7 +260,7 @@ public class VehicleMarketService {
             LEFT JOIN owned_assets a ON a.id=d.id AND a.asset_type='DRAWN_VEHICLE'
             LEFT JOIN uploaded_files u ON u.id=d.source_file_id AND u.purged_at IS NULL
             WHERE d.owner_player_id=? AND d.deleted_at IS NULL AND d.hidden_at IS NULL
-              AND (a.id IS NULL OR (a.creator_player_id=d.owner_player_id AND a.owner_player_id=d.owner_player_id AND a.tradable AND a.lifecycle_status='ACTIVE'))
+              AND (a.id IS NULL OR (a.owner_player_id=d.owner_player_id AND a.tradable AND a.lifecycle_status='ACTIVE')) -- 재판매: 산 그린 차도 지금 주인이면 판다
             ORDER BY d.created_at DESC,d.id
             """,actor)) {
             var listed=rows(LISTING_SELECT+" WHERE l.vehicle_asset_id=? AND l.seller_player_id=? AND l.status='ACTIVE'",d.get("id"),actor);

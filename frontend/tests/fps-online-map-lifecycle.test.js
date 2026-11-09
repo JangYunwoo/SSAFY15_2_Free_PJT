@@ -10,7 +10,7 @@ const settle = () => new Promise(resolve => setImmediate(resolve));
 async function onlinePage() {
   const frames = [], preparations = [], maps = [], instances = [];
   let client, activeRenderer = null, disposePage;
-  const canvas = { addEventListener() {}, removeEventListener() {} };
+  const canvas = { dataset:{},addEventListener() {}, removeEventListener() {} };
   const context = {
     URL, URLSearchParams, getFpsMap, FIXED_DT: 1 / 120, RIFLE_RULES: { magazineSize: 30, reserve: 150 }, PLAYER_RULES: { standingEye: 1.6 },
     location: { href: 'http://localhost/fps-online.html', search: '' }, history: { replaceState() {} },
@@ -25,7 +25,7 @@ async function onlinePage() {
       close() {}
     },
     FpsDuelInterface: class {
-      constructor() { this.mode = 'lobby'; }
+      constructor(root) { this.root=root;this.mode = 'lobby'; }
       ready() {} prefill() {} setAim() {} dispose() {} error(message) { throw new Error(message); }
       setMap(id) { maps.push(id); }
     },
@@ -52,8 +52,19 @@ async function onlinePage() {
   await settle();
   preparations[0].finish();
   await settle();
-  return { frames, preparations, maps, instances, changeMap: client.options.onMap, dispose: () => disposePage() };
+  return { frames, preparations, maps, instances, changeMap: client.options.onMap, evaluate:script=>runInNewContext(script,context),dispose: () => disposePage() };
 }
+
+test('online barrier selection cancels attacks without clearing held movement or rearming the gamepad',async()=>{
+  const page=await onlinePage();
+  page.evaluate("keys.add('KeyW');rearm=false;fireHeld=firePressed=aimHeld=reloadPressed=true;holdBarrier();");
+  assert.equal(page.evaluate("keys.has('KeyW')"),true);
+  assert.equal(page.evaluate('rearm'),false);
+  assert.equal(page.evaluate('kitHeld'),true);
+  assert.equal(page.evaluate('fireHeld||firePressed||aimHeld||reloadPressed'),false);
+  page.evaluate('clearInput()');assert.equal(page.evaluate('keys.size'),0);assert.equal(page.evaluate('rearm'),true);
+  page.dispose();
+});
 
 test('rendering survives delayed map creation and stale changes cannot replace the active map', async () => {
   const page = await onlinePage();

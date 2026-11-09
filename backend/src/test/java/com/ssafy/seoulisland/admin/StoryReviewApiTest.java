@@ -27,6 +27,14 @@ class StoryReviewApiTest {
     private static final String STEP = "/api/v1/me/main-story/review-step";
     private static final String MINE = "/api/v1/me/main-story/review-mode";
 
+    @Test
+    void legacyBusinessActUsesTheFinalQualificationCursor() {
+        var p = new AdminStoryOpsService.Progress("COMPLETED", 6, "COMPLETED");
+        var cursor = StoryReviewService.cursor(p, "ACT4");
+        assertThat(cursor.key()).isEqualTo("ACT5");
+        assertThat(cursor.exact()).isTrue();
+    }
+
     @Value("${local.server.port}") int port;
     @Autowired JdbcTemplate jdbc;
 
@@ -125,7 +133,7 @@ class StoryReviewApiTest {
         assertThat(stale.body()).containsEntry("changed", false).containsEntry("position", "FINALE");
 
         // 막 경계 → 6장으로 되돌리기
-        for (String expected : List.of("ACT5", "ACT4", "ACT3", "6:RETURN_HOME", "6:PLAY_HOMERUN_DERBY", "6:CLUE_JAMSIL", "5:FULFILL_NPC_COMMISSION")) {
+        for (String expected : List.of("ACT5", "ACT3", "6:RETURN_HOME", "6:PLAY_HOMERUN_DERBY", "6:CLUE_JAMSIL", "5:FULFILL_NPC_COMMISSION")) {
             Res r = fx().call(reviewer, "POST", STEP, Map.of("direction", "prev"));
             assertThat(r.body()).containsEntry("position", expected);
             moves++;

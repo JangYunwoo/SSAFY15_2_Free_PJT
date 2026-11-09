@@ -1,0 +1,6 @@
+{
+  "checks": [
+    "controlled HTTP/SSE battle hides chest identities; empty pickup, occupied swap, right cancel and left confirm do not leak attacks"
+  ],
+  "errors": []
+}

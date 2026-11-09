@@ -15,6 +15,21 @@ const frame = (progress = 0, phase = 'reloading') => ({
   player: { vx: 0, vz: 0, yaw: 0, pitch: 0, grounded: true },
   rifle: { phase, reloadProgress: progress, magazine: 29, reserve: 150 },
 });
+
+test('a loaded weapon switches between animated and static reload poses immediately',async()=>{
+  const view=createRifleAsset(await source()).create();
+  try{
+    const state=frame(.4);
+    view.update(state,{},.01);
+    const animated=view.inspect().parts.reload_pivot;
+    view.setReducedMotion(true);view.update(state,{},.01);
+    const still=view.inspect().parts.reload_pivot;
+    assert.notDeepEqual(animated,still);
+    view.setReducedMotion(false);view.update(state,{},.01);
+    const restored=view.inspect().parts.reload_pivot;
+    assert.deepEqual(restored.position,animated.position);assert.deepEqual(restored.quaternion,animated.quaternion);
+  }finally{view.dispose();}
+});
 function samePose(actual, expected, tolerance = 1e-8) {
   for (const name of Object.keys(expected)) for (const field of Object.keys(expected[name])) {
     actual[name][field].forEach((value, index) => assert.ok(Math.abs(value - expected[name][field][index]) < tolerance));
@@ -157,7 +172,8 @@ test('switch clips stay independent across world and reduced-motion clones', asy
     a.reset();assert.equal(a.inspect().motionPhase,'ready');
     snapshot.rifle.phase='attacking';snapshot.rifle.transition=null;snapshot.rifle.attackProgress=.2;a.update(snapshot,{},0);
     assert.equal(a.inspect().motionPhase,'attacking');
-    assert.notDeepEqual(a.inspect().parts.reload_pivot.quaternion,b.inspect().parts.reload_pivot.quaternion);
+    if(options.reducedMotion)assert.deepEqual(a.inspect().parts.reload_pivot.quaternion,b.inspect().parts.reload_pivot.quaternion);
+    else assert.notDeepEqual(a.inspect().parts.reload_pivot.quaternion,b.inspect().parts.reload_pivot.quaternion);
     a.dispose();b.dispose();
   }
 });

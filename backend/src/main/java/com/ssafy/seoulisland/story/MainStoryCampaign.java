@@ -6,7 +6,7 @@ import java.util.List;
  * 2번작업 메인 스토리 막 구조 (프롤로그 · 1막~5막 · 피날레). DB 를 읽지 않는 순수 규칙.
  *
  * <p>1~6장 진행(main_story_progress)을 막으로 묶는다. 2026-11-06 부터 단계는 더 넘어가지 않는다 (관리자 이동 · 검토 모드만 자리를 바꾼다).
- * 6장을 끝낸 뒤의 장기 본편은 {@code main_story_campaign.act} 가 정한다 (ACT3 → ACT4 → ACT5 → FINALE → FREE_PLAY).
+ * 6장을 끝낸 뒤의 장기 본편은 {@code main_story_campaign.act} 가 정한다 (ACT3 → ACT5 → FINALE → FREE_PLAY).
  * 각 단계의 {@code evidence} 는 그 단계를 증명하는 서버 원장이다 — 버튼 · 방문만으로는 넘어가지 않는다.
  * {@code planned=true} 는 아직 구현하지 않은 막이다 (지금은 없음).
  */
@@ -42,14 +42,10 @@ public final class MainStoryCampaign {
                     new Step("PLAY_HOMERUN_DERBY", "잠실야구장 홈런 더비 한 판", "minigame_runs:homerun"),
                     new Step("RETURN_HOME", "내 집으로 돌아가기", "player_space_presence:own_home"),
                     new Step("CONTENT_PASSPORT", "콘텐츠 스탬프 완성", "player_passport_entries"))),
-            new Act("ACT4", "4막 · 나만의 사업을 운영하다", "한 업종에서 주간 정산 3회 (2회 이상 흑자)", List.of(), "ACT3", false, List.of(
-                    new Step("REGISTER_BUSINESS", "업종 선택과 사업자 등록", "business_profiles+coin_transactions:BUSINESS_REGISTRATION"),
-                    new Step("WEEKLY_SETTLEMENTS", "한 업종에서 주간 정산 3회 · 흑자 2회", "business_settlements"))),
-            new Act("ACT5", "5막 · 서울의 부자가 되다", "자산 · 숙련 · 사업 · 콘텐츠 경험을 한 번에 확인한다 (FinaleService)", List.of(), "ACT4", false, List.of(
+            new Act("ACT5", "5막 · 서울의 부자가 되다", "자산 · 숙련 · 콘텐츠 경험을 한 번에 확인한다 (FinaleService)", List.of(), "ACT3", false, List.of(
                     new Step("PREMIUM_APARTMENT", "프리미엄 아파트 보유 · 연체 없음 · 유지비 정산", "property_parcels:APARTMENT+PENTHOUSE+upkeep_settlements"),
                     new Step("RACING_MASTERY", "레이싱 숙련 (kart Lv 15)", "player_game_xp:kart"),
                     new Step("GAME_MASTERY", "모든 게임 숙련 (Lv 15)", "player_game_xp"),
-                    new Step("BUSINESS", "사업 정산 3회 · 흑자 2회", "business_settlements"),
                     new Step("PASSPORT", "콘텐츠 스탬프 필수 칸 전부", "player_passport_entries"),
                     new Step("BATTLE_ROYALE", "배틀로얄 정상 경기 5회 · 상위권 1회", "battle_results|battle_practice_results"),
                     new Step("ACTIVE_DAYS", "서로 다른 활동일 14일", "player_activity_days"))),
@@ -65,7 +61,7 @@ public final class MainStoryCampaign {
      * PAUSED 도 진행 위치 기준이다.
      */
     public static String actOf(int chapter, String status, String campaignAct) {
-        if ("COMPLETED".equals(status)) return campaignAct == null ? "ACT3" : campaignAct;
+        if ("COMPLETED".equals(status)) return campaignAct == null ? "ACT3" : "ACT4".equals(campaignAct) ? "ACT5" : campaignAct;
         for (Act act : ACTS) if (act.chapters().contains(chapter)) return act.code();
         return "PROLOGUE";
     }

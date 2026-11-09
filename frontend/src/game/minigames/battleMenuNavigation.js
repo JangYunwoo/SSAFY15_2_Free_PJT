@@ -1,5 +1,17 @@
 import {battleUiIcon} from './battleUiIcons.js';
 
+export function leaveBattleToWorld(game, navigate=url=>location.assign(url)) {
+  if(game.ctx?.returnToWorld)return game.ctx.returnToWorld();
+  navigate('/?returnFrom=battle');
+}
+
+export async function resumeBattleWorld(engine, url, history) {
+  if(url.searchParams.get('returnFrom')!=='battle')return false;
+  url.searchParams.delete('returnFrom');history.replaceState(null,'',url);
+  if(!engine.saved())return false;
+  await engine.continueGame();return true;
+}
+
 export function battleMenuNavigation(game, current, beforeNavigate=()=>true) {
   const nav=document.createElement('nav');nav.className='battle-menu-navigation';nav.setAttribute('aria-label','게임 화면');
   const destinations=[['play','플레이','play',()=>game.openMultiplayer()],['catalog','무기','workshop',()=>game.openWeaponCatalog()],['practice','연습','practice',()=>game.paintWorkshop('practice')],['history','경기 기록','history',()=>game.showHistory()]];

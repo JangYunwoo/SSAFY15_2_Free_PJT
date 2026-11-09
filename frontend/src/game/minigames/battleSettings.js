@@ -96,7 +96,7 @@ export function openBattleSettings(game,onClose=()=>{},initialSection='screen') 
     input.oninput=()=>{game.controls[key]=Number(input.value);update();commit();};label.append(titleNode,output,input,detail);(key==='crosshair'?screen:['sensitivity','ads'].includes(key)?controls:comfort).append(label);if(key==='sensitivity')sensitivityRows.push([label,false]);
   }
   updateMode();
-  for(const [key,title] of [['invertY','마우스 Y축 반전'],['rawInput','마우스 가속 없는 입력 요청'],['audioCaptions','방향 소리 자막'],['autoAmmo','소지한 총의 탄약 자동 줍기'],['sprintToggle','달리기를 누를 때마다 켜기·끄기']]) {
+  for(const [key,title] of [['invertY','마우스 Y축 반전'],['rawInput','마우스 가속 없는 입력 요청'],['motionEnabled','모션 재생'],['audioCaptions','방향 소리 자막'],['autoAmmo','소지한 총의 탄약 자동 줍기'],['sprintToggle','달리기를 누를 때마다 켜기·끄기']]) {
     const label=document.createElement('label');label.className='battle-setting-check';const input=document.createElement('input');input.type='checkbox';input.checked=game.controls[key];
     input.onchange=()=>{game.controls[key]=input.checked;commit();};label.append(input,document.createTextNode(title));(['invertY','rawInput'].includes(key)?controls:comfort).append(label);
   }

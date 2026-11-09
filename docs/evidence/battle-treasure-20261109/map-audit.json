@@ -1,0 +1,990 @@
+{
+  "evidence": "production layout with real Rapier collision queries; fixed seed report supplements the 20-seed test matrix",
+  "maps": [
+    {
+      "id": "classic",
+      "configurations": [
+        {
+          "players": 4,
+          "seed": 42,
+          "guns": 25,
+          "heals": 12,
+          "boundsViolations": 0,
+          "minimumSeparation": 2.000223028043509,
+          "spawnAccess": [
+            {
+              "spawn": 0,
+              "gunMeters": 9.0000884165711,
+              "healMeters": 10.003674188705919
+            },
+            {
+              "spawn": 2,
+              "gunMeters": 6.022787075715064,
+              "healMeters": 10.035869720457438
+            },
+            {
+              "spawn": 4,
+              "gunMeters": 3.0061869949385485,
+              "healMeters": 10.016915017714743
+            },
+            {
+              "spawn": 6,
+              "gunMeters": 11.003268334616452,
+              "healMeters": 11.00139157242692
+            }
+          ],
+          "sectors": [
+            {
+              "cell": 0,
+              "reachable": true,
+              "guns": 3,
+              "heals": 1
+            },
+            {
+              "cell": 1,
+              "reachable": true,
+              "guns": 3,
+              "heals": 1
+            },
+            {
+              "cell": 2,
+              "reachable": true,
+              "guns": 2,
+              "heals": 1
+            },
+            {
+              "cell": 3,
+              "reachable": true,
+              "guns": 2,
+              "heals": 1
+            },
+            {
+              "cell": 4,
+              "reachable": true,
+              "guns": 3,
+              "heals": 3
+            },
+            {
+              "cell": 5,
+              "reachable": true,
+              "guns": 3,
+              "heals": 1
+            },
+            {
+              "cell": 6,
+              "reachable": true,
+              "guns": 3,
+              "heals": 1
+            },
+            {
+              "cell": 7,
+              "reachable": true,
+              "guns": 2,
+              "heals": 1
+            },
+            {
+              "cell": 8,
+              "reachable": true,
+              "guns": 4,
+              "heals": 2
+            }
+          ]
+        },
+        {
+          "players": 8,
+          "seed": 42,
+          "guns": 29,
+          "heals": 16,
+          "boundsViolations": 0,
+          "minimumSeparation": 2.000000968633451,
+          "spawnAccess": [
+            {
+              "spawn": 0,
+              "gunMeters": 9.0000884165711,
+              "healMeters": 10.003674188705919
+            },
+            {
+              "spawn": 1,
+              "gunMeters": 1.6101730552670355,
+              "healMeters": 3.6101749925325297
+            },
+            {
+              "spawn": 2,
+              "gunMeters": 11.025270460301355,
+              "healMeters": 9.007683403168146
+            },
+            {
+              "spawn": 3,
+              "gunMeters": 9.617181842623046,
+              "healMeters": 7.614353441419378
+            },
+            {
+              "spawn": 4,
+              "gunMeters": 8.001093100984113,
+              "healMeters": 11.003015510460664
+            },
+            {
+              "spawn": 5,
+              "gunMeters": 5.610320354969493,
+              "healMeters": 10.709390960555716
+            },
+            {
+              "spawn": 6,
+              "gunMeters": 6.000261009546299,
+              "healMeters": 11.001638982596095
+            },
+            {
+              "spawn": 7,
+              "gunMeters": 7.611387904690204,
+              "healMeters": 9.611446610614365
+            }
+          ],
+          "sectors": [
+            {
+              "cell": 0,
+              "reachable": true,
+              "guns": 3,
+              "heals": 2
+            },
+            {
+              "cell": 1,
+              "reachable": true,
+              "guns": 3,
+              "heals": 1
+            },
+            {
+              "cell": 2,
+              "reachable": true,
+              "guns": 2,
+              "heals": 2
+            },
+            {
+              "cell": 3,
+              "reachable": true,
+              "guns": 2,
+              "heals": 1
+            },
+            {
+              "cell": 4,
+              "reachable": true,
+              "guns": 5,
+              "heals": 2
+            },
+            {
+              "cell": 5,
+              "reachable": true,
+              "guns": 3,
+              "heals": 2
+            },
+            {
+              "cell": 6,
+              "reachable": true,
+              "guns": 4,
+              "heals": 2
+            },
+            {
+              "cell": 7,
+              "reachable": true,
+              "guns": 2,
+              "heals": 2
+            },
+            {
+              "cell": 8,
+              "reachable": true,
+              "guns": 5,
+              "heals": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "garden",
+      "configurations": [
+        {
+          "players": 4,
+          "seed": 42,
+          "guns": 25,
+          "heals": 12,
+          "boundsViolations": 0,
+          "minimumSeparation": 3.1622776601683795,
+          "spawnAccess": [
+            {
+              "spawn": 0,
+              "gunMeters": 9.707106781186548,
+              "healMeters": 10.707106781186548
+            },
+            {
+              "spawn": 2,
+              "gunMeters": 3.7071067811865475,
+              "healMeters": 6.707106781186548
+            },
+            {
+              "spawn": 4,
+              "gunMeters": 11.707106781186548,
+              "healMeters": 9.707106781186548
+            },
+            {
+              "spawn": 6,
+              "gunMeters": 9.707106781186548,
+              "healMeters": 7.707106781186548
+            }
+          ],
+          "sectors": [
+            {
+              "cell": 0,
+              "reachable": true,
+              "guns": 4,
+              "heals": 1
+            },
+            {
+              "cell": 1,
+              "reachable": true,
+              "guns": 2,
+              "heals": 1
+            },
+            {
+              "cell": 2,
+              "reachable": true,
+              "guns": 2,
+              "heals": 1
+            },
+            {
+              "cell": 3,
+              "reachable": true,
+              "guns": 3,
+              "heals": 3
+            },
+            {
+              "cell": 4,
+              "reachable": true,
+              "guns": 2,
+              "heals": 1
+            },
+            {
+              "cell": 5,
+              "reachable": true,
+              "guns": 4,
+              "heals": 1
+            },
+            {
+              "cell": 6,
+              "reachable": true,
+              "guns": 3,
+              "heals": 2
+            },
+            {
+              "cell": 7,
+              "reachable": true,
+              "guns": 3,
+              "heals": 1
+            },
+            {
+              "cell": 8,
+              "reachable": true,
+              "guns": 2,
+              "heals": 1
+            }
+          ]
+        },
+        {
+          "players": 8,
+          "seed": 42,
+          "guns": 29,
+          "heals": 16,
+          "boundsViolations": 0,
+          "minimumSeparation": 2.23606797749979,
+          "spawnAccess": [
+            {
+              "spawn": 0,
+              "gunMeters": 9.707106781186548,
+              "healMeters": 7.707106781186548
+            },
+            {
+              "spawn": 1,
+              "gunMeters": 3.7071067811865475,
+              "healMeters": 6.707106781186548
+            },
+            {
+              "spawn": 2,
+              "gunMeters": 11.707106781186548,
+              "healMeters": 9.707106781186548
+            },
+            {
+              "spawn": 3,
+              "gunMeters": 9.707106781186548,
+              "healMeters": 7.707106781186548
+            },
+            {
+              "spawn": 4,
+              "gunMeters": 9.707106781186548,
+              "healMeters": 11.707106781186548
+            },
+            {
+              "spawn": 5,
+              "gunMeters": 9.707106781186548,
+              "healMeters": 0.7071067811865476
+            },
+            {
+              "spawn": 6,
+              "gunMeters": 6.707106781186548,
+              "healMeters": 11.707106781186548
+            },
+            {
+              "spawn": 7,
+              "gunMeters": 8.707106781186548,
+              "healMeters": 7.707106781186548
+            }
+          ],
+          "sectors": [
+            {
+              "cell": 0,
+              "reachable": true,
+              "guns": 4,
+              "heals": 2
+            },
+            {
+              "cell": 1,
+              "reachable": true,
+              "guns": 2,
+              "heals": 2
+            },
+            {
+              "cell": 2,
+              "reachable": true,
+              "guns": 2,
+              "heals": 1
+            },
+            {
+              "cell": 3,
+              "reachable": true,
+              "guns": 5,
+              "heals": 1
+            },
+            {
+              "cell": 4,
+              "reachable": true,
+              "guns": 2,
+              "heals": 1
+            },
+            {
+              "cell": 5,
+              "reachable": true,
+              "guns": 3,
+              "heals": 3
+            },
+            {
+              "cell": 6,
+              "reachable": true,
+              "guns": 4,
+              "heals": 3
+            },
+            {
+              "cell": 7,
+              "reachable": true,
+              "guns": 3,
+              "heals": 1
+            },
+            {
+              "cell": 8,
+              "reachable": true,
+              "guns": 4,
+              "heals": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "aurora",
+      "configurations": [
+        {
+          "players": 4,
+          "seed": 42,
+          "guns": 25,
+          "heals": 12,
+          "boundsViolations": 0,
+          "minimumSeparation": 2,
+          "spawnAccess": [
+            {
+              "spawn": 0,
+              "gunMeters": 9.707106781186548,
+              "healMeters": 10.707106781186548
+            },
+            {
+              "spawn": 2,
+              "gunMeters": 1.7071067811865475,
+              "healMeters": 6.707106781186548
+            },
+            {
+              "spawn": 4,
+              "gunMeters": 11.707106781186548,
+              "healMeters": 9.707106781186548
+            },
+            {
+              "spawn": 6,
+              "gunMeters": 9.707106781186548,
+              "healMeters": 7.707106781186548
+            }
+          ],
+          "sectors": [
+            {
+              "cell": 0,
+              "reachable": true,
+              "guns": 2,
+              "heals": 2
+            },
+            {
+              "cell": 1,
+              "reachable": true,
+              "guns": 2,
+              "heals": 1
+            },
+            {
+              "cell": 2,
+              "reachable": true,
+              "guns": 4,
+              "heals": 1
+            },
+            {
+              "cell": 3,
+              "reachable": true,
+              "guns": 4,
+              "heals": 1
+            },
+            {
+              "cell": 4,
+              "reachable": true,
+              "guns": 2,
+              "heals": 2
+            },
+            {
+              "cell": 5,
+              "reachable": true,
+              "guns": 2,
+              "heals": 1
+            },
+            {
+              "cell": 6,
+              "reachable": true,
+              "guns": 3,
+              "heals": 2
+            },
+            {
+              "cell": 7,
+              "reachable": true,
+              "guns": 3,
+              "heals": 1
+            },
+            {
+              "cell": 8,
+              "reachable": true,
+              "guns": 3,
+              "heals": 1
+            }
+          ]
+        },
+        {
+          "players": 8,
+          "seed": 42,
+          "guns": 29,
+          "heals": 16,
+          "boundsViolations": 0,
+          "minimumSeparation": 2,
+          "spawnAccess": [
+            {
+              "spawn": 0,
+              "gunMeters": 9.707106781186548,
+              "healMeters": 10.707106781186548
+            },
+            {
+              "spawn": 1,
+              "gunMeters": 3.7071067811865475,
+              "healMeters": 6.707106781186548
+            },
+            {
+              "spawn": 2,
+              "gunMeters": 10.707106781186548,
+              "healMeters": 9.707106781186548
+            },
+            {
+              "spawn": 3,
+              "gunMeters": 9.707106781186548,
+              "healMeters": 7.707106781186548
+            },
+            {
+              "spawn": 4,
+              "gunMeters": 9.707106781186548,
+              "healMeters": 11.707106781186548
+            },
+            {
+              "spawn": 5,
+              "gunMeters": 9.707106781186548,
+              "healMeters": 0.7071067811865476
+            },
+            {
+              "spawn": 6,
+              "gunMeters": 6.707106781186548,
+              "healMeters": 11.707106781186548
+            },
+            {
+              "spawn": 7,
+              "gunMeters": 4.707106781186548,
+              "healMeters": 10.707106781186548
+            }
+          ],
+          "sectors": [
+            {
+              "cell": 0,
+              "reachable": true,
+              "guns": 2,
+              "heals": 4
+            },
+            {
+              "cell": 1,
+              "reachable": true,
+              "guns": 2,
+              "heals": 1
+            },
+            {
+              "cell": 2,
+              "reachable": true,
+              "guns": 2,
+              "heals": 2
+            },
+            {
+              "cell": 3,
+              "reachable": true,
+              "guns": 4,
+              "heals": 1
+            },
+            {
+              "cell": 4,
+              "reachable": true,
+              "guns": 4,
+              "heals": 2
+            },
+            {
+              "cell": 5,
+              "reachable": true,
+              "guns": 2,
+              "heals": 1
+            },
+            {
+              "cell": 6,
+              "reachable": true,
+              "guns": 3,
+              "heals": 2
+            },
+            {
+              "cell": 7,
+              "reachable": true,
+              "guns": 6,
+              "heals": 1
+            },
+            {
+              "cell": 8,
+              "reachable": true,
+              "guns": 4,
+              "heals": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "garden-small",
+      "configurations": [
+        {
+          "players": 4,
+          "seed": 42,
+          "guns": 25,
+          "heals": 12,
+          "boundsViolations": 0,
+          "minimumSeparation": 4.47213595499958,
+          "spawnAccess": [
+            {
+              "spawn": 0,
+              "gunMeters": 8,
+              "healMeters": 10
+            },
+            {
+              "spawn": 1,
+              "gunMeters": 1,
+              "healMeters": 7
+            },
+            {
+              "spawn": 2,
+              "gunMeters": 4,
+              "healMeters": 11
+            },
+            {
+              "spawn": 3,
+              "gunMeters": 1,
+              "healMeters": 12
+            }
+          ],
+          "sectors": [
+            {
+              "cell": 0,
+              "reachable": true,
+              "guns": 2,
+              "heals": 1
+            },
+            {
+              "cell": 1,
+              "reachable": true,
+              "guns": 2,
+              "heals": 1
+            },
+            {
+              "cell": 2,
+              "reachable": true,
+              "guns": 4,
+              "heals": 1
+            },
+            {
+              "cell": 3,
+              "reachable": true,
+              "guns": 2,
+              "heals": 2
+            },
+            {
+              "cell": 4,
+              "reachable": true,
+              "guns": 3,
+              "heals": 2
+            },
+            {
+              "cell": 5,
+              "reachable": true,
+              "guns": 3,
+              "heals": 1
+            },
+            {
+              "cell": 6,
+              "reachable": true,
+              "guns": 3,
+              "heals": 1
+            },
+            {
+              "cell": 7,
+              "reachable": true,
+              "guns": 2,
+              "heals": 1
+            },
+            {
+              "cell": 8,
+              "reachable": true,
+              "guns": 4,
+              "heals": 2
+            }
+          ]
+        },
+        {
+          "players": 8,
+          "seed": 42,
+          "guns": 29,
+          "heals": 16,
+          "boundsViolations": 0,
+          "minimumSeparation": 2,
+          "spawnAccess": [
+            {
+              "spawn": 0,
+              "gunMeters": 3,
+              "healMeters": 10
+            },
+            {
+              "spawn": 0,
+              "gunMeters": 3,
+              "healMeters": 10
+            },
+            {
+              "spawn": 1,
+              "gunMeters": 8,
+              "healMeters": 11
+            },
+            {
+              "spawn": 1,
+              "gunMeters": 8,
+              "healMeters": 11
+            },
+            {
+              "spawn": 2,
+              "gunMeters": 5,
+              "healMeters": 1
+            },
+            {
+              "spawn": 2,
+              "gunMeters": 5,
+              "healMeters": 1
+            },
+            {
+              "spawn": 3,
+              "gunMeters": 11,
+              "healMeters": 6
+            },
+            {
+              "spawn": 3,
+              "gunMeters": 11,
+              "healMeters": 6
+            }
+          ],
+          "sectors": [
+            {
+              "cell": 0,
+              "reachable": true,
+              "guns": 2,
+              "heals": 3
+            },
+            {
+              "cell": 1,
+              "reachable": true,
+              "guns": 2,
+              "heals": 1
+            },
+            {
+              "cell": 2,
+              "reachable": true,
+              "guns": 2,
+              "heals": 3
+            },
+            {
+              "cell": 3,
+              "reachable": true,
+              "guns": 3,
+              "heals": 1
+            },
+            {
+              "cell": 4,
+              "reachable": true,
+              "guns": 5,
+              "heals": 1
+            },
+            {
+              "cell": 5,
+              "reachable": true,
+              "guns": 2,
+              "heals": 2
+            },
+            {
+              "cell": 6,
+              "reachable": true,
+              "guns": 3,
+              "heals": 2
+            },
+            {
+              "cell": 7,
+              "reachable": true,
+              "guns": 4,
+              "heals": 1
+            },
+            {
+              "cell": 8,
+              "reachable": true,
+              "guns": 6,
+              "heals": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "aurora-small",
+      "configurations": [
+        {
+          "players": 4,
+          "seed": 42,
+          "guns": 25,
+          "heals": 12,
+          "boundsViolations": 0,
+          "minimumSeparation": 2,
+          "spawnAccess": [
+            {
+              "spawn": 0,
+              "gunMeters": 10,
+              "healMeters": 10
+            },
+            {
+              "spawn": 1,
+              "gunMeters": 2,
+              "healMeters": 9
+            },
+            {
+              "spawn": 2,
+              "gunMeters": 10,
+              "healMeters": 10
+            },
+            {
+              "spawn": 3,
+              "gunMeters": 2,
+              "healMeters": 6
+            }
+          ],
+          "sectors": [
+            {
+              "cell": 0,
+              "reachable": true,
+              "guns": 2,
+              "heals": 1
+            },
+            {
+              "cell": 1,
+              "reachable": true,
+              "guns": 2,
+              "heals": 1
+            },
+            {
+              "cell": 2,
+              "reachable": true,
+              "guns": 4,
+              "heals": 1
+            },
+            {
+              "cell": 3,
+              "reachable": true,
+              "guns": 2,
+              "heals": 1
+            },
+            {
+              "cell": 4,
+              "reachable": true,
+              "guns": 4,
+              "heals": 2
+            },
+            {
+              "cell": 5,
+              "reachable": true,
+              "guns": 2,
+              "heals": 2
+            },
+            {
+              "cell": 6,
+              "reachable": true,
+              "guns": 2,
+              "heals": 2
+            },
+            {
+              "cell": 7,
+              "reachable": true,
+              "guns": 4,
+              "heals": 1
+            },
+            {
+              "cell": 8,
+              "reachable": true,
+              "guns": 3,
+              "heals": 1
+            }
+          ]
+        },
+        {
+          "players": 8,
+          "seed": 42,
+          "guns": 29,
+          "heals": 16,
+          "boundsViolations": 0,
+          "minimumSeparation": 2,
+          "spawnAccess": [
+            {
+              "spawn": 0,
+              "gunMeters": 10,
+              "healMeters": 5
+            },
+            {
+              "spawn": 0,
+              "gunMeters": 10,
+              "healMeters": 5
+            },
+            {
+              "spawn": 1,
+              "gunMeters": 2,
+              "healMeters": 9
+            },
+            {
+              "spawn": 1,
+              "gunMeters": 2,
+              "healMeters": 9
+            },
+            {
+              "spawn": 2,
+              "gunMeters": 9,
+              "healMeters": 4
+            },
+            {
+              "spawn": 2,
+              "gunMeters": 9,
+              "healMeters": 4
+            },
+            {
+              "spawn": 3,
+              "gunMeters": 9,
+              "healMeters": 4
+            },
+            {
+              "spawn": 3,
+              "gunMeters": 9,
+              "healMeters": 4
+            }
+          ],
+          "sectors": [
+            {
+              "cell": 0,
+              "reachable": true,
+              "guns": 2,
+              "heals": 3
+            },
+            {
+              "cell": 1,
+              "reachable": true,
+              "guns": 2,
+              "heals": 1
+            },
+            {
+              "cell": 2,
+              "reachable": true,
+              "guns": 2,
+              "heals": 3
+            },
+            {
+              "cell": 3,
+              "reachable": true,
+              "guns": 3,
+              "heals": 2
+            },
+            {
+              "cell": 4,
+              "reachable": true,
+              "guns": 4,
+              "heals": 1
+            },
+            {
+              "cell": 5,
+              "reachable": true,
+              "guns": 3,
+              "heals": 1
+            },
+            {
+              "cell": 6,
+              "reachable": true,
+              "guns": 5,
+              "heals": 2
+            },
+            {
+              "cell": 7,
+              "reachable": true,
+              "guns": 3,
+              "heals": 1
+            },
+            {
+              "cell": 8,
+              "reachable": true,
+              "guns": 5,
+              "heals": 2
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

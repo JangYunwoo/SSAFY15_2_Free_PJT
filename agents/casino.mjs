@@ -78,7 +78,17 @@ export const CASINO_ROOM = Object.freeze({
   doorway: Object.freeze({ x: -6.5, z: 10 }),       // 슬롯 구역 벽 문
   aisle: Object.freeze({ x: -14.6, z: -3 }),        // 룰렛 옆 통로
   slots: Object.freeze([{ x: -15.6, z: -6.58 }, { x: -15.6, z: -8.5 }, { x: -15.6, z: -10.42 }]), // 슬롯머신 앞 (머신은 −x 쪽)
+  roulette: Object.freeze({ x: -15.6, z: 0 }),       // 크림슨 룰렛 앞 (casinoInterior.js CASINO_ROULETTE_INTERACTION)
 });
+
+/**
+ * 오늘 할 게임 (작업지시 2번 "슬롯 외에 룰렛 등 실제 카지노 콘텐츠"): 서버가 판을 돌리는 크림슨 룰렛(사람과 같은 판 · 좌석 1~9)과 슬롯.
+ * 적극적 성향 · GAMBLER 는 룰렛을 더 고른다. 룰렛 자리가 다 찼으면 슬롯으로.
+ */
+export function pickCasinoGame(card, rng) {
+  const loves = card?.casino === 'often' || (Array.isArray(card?.goalTypes) && card.goalTypes.includes('GAMBLER'));
+  return rng() < (loves ? 0.55 : 0.35) ? 'roulette' : 'slots';
+}
 
 export class Casino {
   constructor({ card, api, now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), rng = Math.random, log = () => {},
@@ -123,7 +133,7 @@ export class Casino {
     if (this.budget && !this.budget.canSpend(this.playCost)) return null;
     if (this.loves) {
       if (this.today.day === this.dayOf() && this.today.n >= this.tier.perDay * 2) return null; // 적극적이어도 하루 횟수 끝은 있다
-      if (coins >= this.needed) return { id: 'casino', about: `강원아일랜드 카지노 슬롯 ${this.spins}판 (${this.playCost}냥까지만)` };
+      if (coins >= this.needed) return { id: 'casino', about: `강원아일랜드 카지노 슬롯 · 룰렛 ${this.spins}판 (${this.playCost}냥까지만)` };
       if (Number.isFinite(coins)) return { id: 'casino_fund', about: `카지노 갈 돈(${this.needed}냥)을 강원아일랜드 낚시로 모으기` };
       return null;
     }
@@ -131,7 +141,7 @@ export class Casino {
     if (this.today.day === day && this.today.n >= this.tier.perDay) return null;
     if (now - this.lastAt < this.tier.everyMs) return null;
     if (!(coins >= RICH_ENOUGH)) return null;
-    return { id: 'casino', about: `카지노 슬롯 ${this.spins}판 (${this.playCost}냥까지만)` };
+    return { id: 'casino', about: `카지노 슬롯 · 룰렛 ${this.spins}판 (${this.playCost}냥까지만)` };
   }
 
   // ---------- 이동 ----------
@@ -219,9 +229,16 @@ export class Casino {
     await life.syncPlace?.();
     life.shown?.('casino');
     let won = 0, played = 0;
+    let game = pickCasinoGame(this.card, this.rng);
     try {
       let seat = CASINO_ROOM.slots[Math.floor(this.rng() * CASINO_ROOM.slots.length)];
-      if (lease) {
+      if (game === 'roulette') {
+        await this.walkIn(w, [CASINO_ROOM.doorway, CASINO_ROOM.aisle, CASINO_ROOM.roulette]);
+        if (room) w.yaw = -Math.PI / 2; // 룰렛(−x)을 본다
+        const sat = await this.sitRoulette();
+        if (!sat) { this.log('룰렛 자리가 다 차서 슬롯으로'); game = 'slots'; }
+      }
+      if (lease && game === 'slots') {
         // 슬롯이 모두 차면 서버 줄에 서서 (최대 2분) 차례를 기다린다. 사람은 줄과 상관없이 먼저 (yield)
         const got = await lease.waitInLine({ activity: 'casino_slot', place: 'shop:casino', near: { x: seat.x, z: seat.z }, leaseSeconds: 300, maxMs: 120_000,
           walk: async (p) => { if (room) await this.walkIn(w, [p]); }, sleep: (ms) => this.sleep(ms), now: () => this.now(), rng: this.rng,
@@ -236,8 +253,10 @@ export class Casino {
         }
         seat = { x: got.x, z: got.z };
       }
-      await this.walkIn(w, [CASINO_ROOM.doorway, CASINO_ROOM.aisle, seat]);
-      if (room) w.yaw = -Math.PI / 2; // 슬롯머신(−x)을 본다
+      if (game === 'slots') {
+        await this.walkIn(w, [CASINO_ROOM.doorway, CASINO_ROOM.aisle, seat]);
+        if (room) w.yaw = -Math.PI / 2; // 슬롯머신(−x)을 본다
+      }
       const exchange = () => this.api('POST', '/api/v1/casino/chips/exchange', { direction: 'BUY', quantity: spins * WAGER }, { idem: true }).catch(() => null);
       let buy = await exchange();
       if (!buy?.ok && casinoFailure(buy) === 'STALE_WORLD_STATE' && life.syncPlace) {
@@ -253,7 +272,11 @@ export class Casino {
         else if (failure === 'STALE_WORLD_STATE') this.blockedUntil = this.now() + NOT_INSIDE_REST_MS;
         return { ok: false, failure, summary: `카지노 칩 사기 실패 (${buy?.json?.code ?? buy?.status ?? 'network'})`, count: 0 };
       }
-      for (let i = 0; i < spins; i++) {
+      if (game === 'roulette') {
+        const r = await this.playRoulette(spins);
+        played = r.played; won = r.won;
+      }
+      for (let i = 0; game === 'slots' && i < spins; i++) {
         await this.sleep(3000 + this.rng() * 4000);
         if (lease && !(await lease.renew(300))) { this.log('사람이 슬롯 자리에 와서 양보'); break; }
         if (this.places?.shouldYield('shop:casino')) { this.log('카지노에 사람이 몰려 먼저 나감'); break; }
@@ -270,17 +293,60 @@ export class Casino {
       this.log(`🎰 카지노 ${played}판 · 당첨 칩 ${won} · 결과 ${net >= 0 ? '+' : ''}${net}냥 (오늘 ${this.loss.net >= 0 ? '+' : ''}${this.loss.net}냥)`);
       if (room) await this.walkIn(w, [CASINO_ROOM.aisle, CASINO_ROOM.doorway, CASINO_ROOM.entry]);
       // 터미널 1 증거 계약: 서버 원장(칩 사고팔기 · 판 수) + 월드(카지노 안 · 슬롯 자리) 가 있어야 확인된 성공
-      const serverProof = played ? { spins: played, chipsBought: spins * WAGER, chipsSold: left, net } : null;
-      const worldProof = { place: 'shop:casino', seat: lease?.held?.spotId ?? 'casino_slot' };
-      if (!played) return { ok: false, failure: 'NO_RESULT', summary: '카지노 칩은 샀지만 슬롯을 한 판도 못 돌림', count: 0, coins: net };
-      return { summary: `카지노 슬롯 ${played}판 (${net >= 0 ? '+' : ''}${net}냥)`, count: played, coins: net, serverProof, worldProof };
+      const serverProof = played ? { game, spins: played, chipsBought: spins * WAGER, chipsSold: left, net } : null;
+      const worldProof = { place: 'shop:casino', seat: game === 'roulette' ? `roulette:${this.rouletteSeat ?? '?'}` : lease?.held?.spotId ?? 'casino_slot' };
+      const name = game === 'roulette' ? '룰렛' : '슬롯';
+      if (!played) return { ok: false, failure: 'NO_RESULT', summary: `카지노 칩은 샀지만 ${name}을 한 판도 못 함`, count: 0, coins: net };
+      return { summary: `카지노 ${name} ${played}판 (${net >= 0 ? '+' : ''}${net}냥)`, count: played, coins: net, serverProof, worldProof };
     } finally {
+      if (game === 'roulette') await this.api('POST', '/api/v1/casino/roulette/wheel/leave').catch(() => null);
       await lease?.release();
       this.places?.bump('shop:casino', -1);
       w.path = null;
       w.place = prevPlace === 'shop:casino' ? 'world' : prevPlace;
       if (room) w.teleportRaw(outside.x, outside.z, null);
     }
+  }
+
+  /** 룰렛 테이블에 앉기: 자리 표시(presence) → 빈 좌석 1~9 중 하나 (사람 · 다른 에이전트가 앉은 자리는 409) */
+  async sitRoulette() {
+    const here = await this.api('POST', '/api/v1/casino/roulette/wheel/presence').catch(() => null);
+    if (!here?.ok || typeof here.json?.phase !== 'string') return false; // 룰렛이 없는 서버 · 꺼진 카지노
+    const taken = new Set((here.json?.members ?? []).map((m) => m.seatNo).filter((n) => n != null));
+    const seats = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((n) => !taken.has(n)).sort(() => this.rng() - 0.5);
+    for (const n of seats) {
+      const r = await this.api('POST', '/api/v1/casino/roulette/wheel/seat', { seatNo: n }).catch(() => null);
+      if (r?.ok) { this.rouletteSeat = n; return true; }
+    }
+    return false;
+  }
+
+  /**
+   * 서버가 돌리는 룰렛 판에 rounds 번 건다 (사람과 같은 판). 베팅 시간 → 돌기 → 결과를 서버 상태로 따라간다.
+   * 자리 표시는 15초면 끝나므로 기다리는 동안 계속 다시 보낸다. 돌려주는 값 { played, won }
+   */
+  async playRoulette(rounds, { maxMs = 6 * 60_000 } = {}) {
+    let played = 0, won = 0, betRound = null;
+    const until = this.now() + maxMs;
+    for (let polls = 0; played < rounds && this.now() < until && polls < rounds * 60; polls++) { // 판당 최대 60번 묻기 (시계가 안 가도 끝남)
+      if (this.places?.shouldYield('shop:casino')) { this.log('카지노에 사람이 몰려 먼저 나감'); break; }
+      const st = await this.api('POST', '/api/v1/casino/roulette/wheel/presence').catch(() => null);
+      if (!st?.ok) break;
+      const v = st.json ?? {};
+      if (typeof v.phase !== 'string') break;
+      if (betRound && v.roundId === betRound && v.phase === 'RESULT' && v.payout != null) {
+        played++; won += Number(v.payout) || 0; betRound = null;
+        this.log(`🎡 룰렛 ${v.roundNo}판 결과 ×${v.multiplier ?? '?'} · 받은 칩 ${v.payout}`);
+      } else if (!betRound && v.phase === 'BETTING' && v.wager == null && v.roundId) {
+        const bet = await this.api('POST', '/api/v1/casino/roulette/wheel/bets', { roundId: v.roundId, amount: WAGER }, { idem: true }).catch(() => null);
+        if (bet?.ok) betRound = v.roundId;
+        else if (bet?.json?.code === 'SEAT_REQUIRED' && !(await this.sitRoulette())) break;
+      } else if (betRound && v.roundId !== betRound) {
+        betRound = null; // 결과를 놓침 (판이 넘어감): 칩은 서버 원장에 그대로, 다음 판에 다시
+      }
+      await this.sleep(2500 + this.rng() * 1500);
+    }
+    return { played, won };
   }
 
   /** 카지노에 다녀온다 (강원아일랜드까지 실제 이동). 돈이 떨어진 적극적 성향은 섬에 남아 자금 순환을 시작한다 */

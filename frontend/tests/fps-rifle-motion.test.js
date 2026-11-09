@@ -65,6 +65,15 @@ test('reload labels describe ammunition and reload stages', () => {
   rifle.reloadProgress = .75; assert.equal(reloadLabel(rifle), '장전을 마무리하고 있어요');
 });
 
+test('motion can turn off and back on without recreating the active weapon',()=>{
+  const motion=createRifleMotion(),state=frame();
+  motion.consume([{type:'shot',weaponId:'rifle'}]);assert.ok(motion.update(state,.01).bolt>0);
+  motion.setReducedMotion(true);motion.consume([{type:'shot',weaponId:'rifle'}]);
+  assert.equal(motion.update(state,.01).bolt,0);
+  motion.setReducedMotion(false);motion.consume([{type:'shot',weaponId:'rifle'}]);
+  assert.ok(motion.update(state,.01).bolt>0);
+});
+
 test('switching suppresses ADS and describes both switch stages before restoring aim', () => {
   const motion=createRifleMotion(),state=frame();state.input.aimHeld=true;
   assert.equal(advance(motion,state,1).ads,1);

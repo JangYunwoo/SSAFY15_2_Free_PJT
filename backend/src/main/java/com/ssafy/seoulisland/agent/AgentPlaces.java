@@ -46,6 +46,8 @@ public class AgentPlaces {
             new Place("shop:casino", "casino", "강원 카지노", 16, 4, 4, 1, List.of("casino")),
             new Place("shop:furniture", "shop", "논현 가구점", 4, 1, 1, 1, List.of("shopping")),
             new Place("shop:boutique", "shop", "성수 옷가게", 4, 1, 1, 0, List.of("shopping", "buy_style")),
+            new Place("shop:clinic", "shop", "뷰티 성형외과", 3, 1, 1, 0, List.of("shopping", "buy_style")),
+            new Place("shop:salon", "shop", "홍대 미용실", 3, 1, 1, 0, List.of("shopping", "buy_style")),
             new Place("shop:noryangjin", "market", "노량진 수산시장", 8, 2, 2, 0, List.of("fishing")),
             new Place("shop:farmshop", "shop", "농장 상점", 4, 1, 1, 0, List.of("farming")),
             new Place("shop:farmtower:1", "farm", "농장 빌딩 1층", 8, 2, 2, 0, List.of("farming")),

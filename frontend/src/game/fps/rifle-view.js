@@ -64,6 +64,11 @@ export function createWeaponViews(assets) {
       for(const id of options.loadoutOnly?[selected]:WEAPON_IDS)equipModel(id);
       return {
         root,
+        setReducedMotion(value) {
+          options.reducedMotion=value;
+          motion.setReducedMotion(value);
+          for(const model of Object.values(models))model.setReducedMotion(value);
+        },
         get flash() { return models[selected].flash; },
         handPose() { return models[selected].handPose(); },
         emissionPose(weaponId = selected) { return weaponId === selected ? models[selected].emissionPose(weaponId) : null; },
@@ -153,21 +158,21 @@ export function createRifleAsset(gltf, onReleased = () => {}) {
       function cancelPreparedAnimation() { projectilePose.reset(); bowRelease = null; drawProgress = 0; swingTrail?.clear(); if (world && nodes.pouch_root) root.position.set(0, 0, 0); }
       function sample(rifle) {
         const progress = attacking ? rifle.attackProgress : rifle.reloadProgress;
-        action.time = rifle.phase === (attacking ? 'attacking' : 'reloading') ? Math.max(0, Math.min(1, progress || 0)) * animation.duration : 0;
+        action.time = !reducedMotion && rifle.phase === (attacking ? 'attacking' : 'reloading') ? Math.max(0, Math.min(1, progress || 0)) * animation.duration : 0;
         const drawing = drawAction && rifle.phase === 'charging';
         const throwing = throwAction && ['preparing', 'throwing'].includes(rifle.phase);
         const recovering = bowReleaseAction && bowRelease;
-        drawProgress = drawing ? Math.max(0, Math.min(1, rifle.chargeProgress || 0)) : recovering ? bowRelease.drawProgress * (1 - bowRelease.elapsed / BOW_RECOVERY_SECONDS) : 0;
+        drawProgress = reducedMotion ? 0 : drawing ? Math.max(0, Math.min(1, rifle.chargeProgress || 0)) : recovering ? bowRelease.drawProgress * (1 - bowRelease.elapsed / BOW_RECOVERY_SECONDS) : 0;
         if (drawAction) { drawAction.time = drawProgress * drawClip.duration; drawAction.setEffectiveWeight(drawing || recovering ? 1 : 0); }
         if (bowReleaseAction) {
-          bowReleaseAction.time = recovering ? bowRelease.elapsed / BOW_RECOVERY_SECONDS * bowReleaseClip.duration : 0;
+          bowReleaseAction.time = recovering && !reducedMotion ? bowRelease.elapsed / BOW_RECOVERY_SECONDS * bowReleaseClip.duration : 0;
           bowReleaseAction.setEffectiveWeight(recovering ? reducedMotion ? .2 : 1 : 0);
         }
         if (throwAction) {
-          throwAction.time = throwing ? Math.max(0, Math.min(1, rifle.throwProgress || 0)) * throwClip.duration : 0;
+          throwAction.time = throwing && !reducedMotion ? Math.max(0, Math.min(1, rifle.throwProgress || 0)) * throwClip.duration : 0;
           throwAction.setEffectiveWeight(throwing ? reducedMotion ? .2 : 1 : 0);
         }
-        const pocketReload = Boolean(nodes.pouch_root && rifle.phase === 'reloading');
+        const pocketReload = !reducedMotion && Boolean(nodes.pouch_root && rifle.phase === 'reloading');
         const reloadProgress = Math.max(0, Math.min(1, rifle.reloadProgress || 0));
         if (nodes.pouch_root) nodes.pouch_root.visible = pocketReload && reloadProgress >= .12 && reloadProgress <= .92;
         nodes.weapon.visible = pocketReload ? reloadProgress >= .58 || (rifle.magazine !== 0 && reloadProgress < .30) : !throwing || !rifle.throwReleased || rifle.throwProgress >= .72;
@@ -194,6 +199,7 @@ export function createRifleAsset(gltf, onReleased = () => {}) {
       sample({ phase: 'ready', reloadProgress: 0 });
       return {
         root, flash,
+        setReducedMotion(value) { reducedMotion=value; motion.setReducedMotion(value); if(swingTrail){swingTrail.reducedMotion=value;swingTrail.clear();} },
         consume(events, includeMotion = true) {
           if (includeMotion) motion.consume(events);
           if (!bowReleaseAction) return;

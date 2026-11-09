@@ -341,7 +341,8 @@ export class IslandNet {
       case 'titles': titlesChanged(m.list); break; // 누군가의 칭호가 바뀜 (서버가 커밋 뒤 모두에게) → 이름표 칭호 목록 다시
       case 'vehicle': this.on.vehicle?.(m.id, m.v); break;
       case 'rental': this.on.rental?.(m.id, !!m.on); break; // 🚕 면허시험 노란 연습차
-      case 'drawn': this.on.drawn?.(m.id, m.dv); break; // 그린 탈것 소환 · 내림 · 꾸밈 (서버가 소환 선택으로 확인)
+      case 'drawn': this.on.drawn?.(m.id, m.dv); break;
+      case 'status': this.on.status?.(m.id, m.s ?? null); break; // 머리 위 상태 (운전면허 교육 · 시험 · 불합격 · 재도전 · 합격) // 그린 탈것 소환 · 내림 · 꾸밈 (서버가 소환 선택으로 확인)
       case 'vehicle-appearance': this.on.vehicleAppearance?.(m); break;
       case 'denied': this.on.denied?.(m); break;
       case 'emote': this.on.emote?.(m.id, m.e); break;

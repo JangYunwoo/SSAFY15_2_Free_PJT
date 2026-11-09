@@ -522,6 +522,38 @@ class IslandSocketTest {
     }
 
     @Test
+    void 머리_위_상태는_회원만_아는_값만_모두에게_가고_새로_온_사람도_보며_빈_값이면_지워진다() throws Exception {
+        // 작업지시 4번: 운전면허 진행 (교육 · 시험 · 불합격 · 재도전 · 합격) 을 월드에서 본다
+        ApiClient api = new ApiClient(port);
+        Client a = new Client().open(api.newSession());
+        a.send(Map.of("t", "hello", "look", Map.of("type", "cat"), "x", 1.0, "z", 1.0));
+        String aid = a.await("welcome").path("you").stringValue();
+        Client b = guest("구경");
+        b.await("welcome");
+        a.send(Map.of("t", "status", "s", "license_testing"));
+        JsonNode st = b.await("status");
+        assertThat(st.path("id").stringValue()).isEqualTo(aid);
+        assertThat(st.path("s").stringValue()).isEqualTo("license_testing");
+
+        a.send(Map.of("t", "status", "s", "hacked<b>"));
+        assertNone(b, 400, "status"); // 모르는 값은 무시 (지난 상태 그대로)
+
+        Client late = guest("늦게봄");
+        JsonNode seen = null;
+        for (JsonNode p : late.await("welcome").path("players")) if (p.path("id").stringValue().equals(aid)) seen = p;
+        assertThat(seen).isNotNull();
+        assertThat(seen.path("st").stringValue()).isEqualTo("license_testing");
+
+        a.send(Map.of("t", "status", "s", ""));
+        assertThat(b.await("status").path("s").isNull()).isTrue();
+
+        Client g = guest("손님상태");
+        g.await("welcome");
+        g.send(Map.of("t", "status", "s", "license_done"));
+        assertNone(b, 400, "status"); // 손님은 못 씀
+    }
+
+    @Test
     void 이_서버에_없던_주민이_resume_으로_들어오면_조용한_입장이다() throws Exception {
         Client watcher = guest("새서버");
         watcher.await("welcome");

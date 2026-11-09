@@ -157,14 +157,13 @@ class VehicleMarketApiTest {
         assertThat(selectVehicle(seller, asset).status()).isEqualTo(404);
         assertThat(listVehicle(seller, asset, 100, key()).code()).isEqualTo("NOT_VEHICLE_OWNER");
 
-        // 판매 완료 차량은 다시 살 수 없고, 구매자도 다른 주민이 만든 차량을 다시 올릴 수 없다.
+        // 판매 완료 차량은 다시 살 수 없다. 구매자는 지금 주인이므로 다시 팔 수 있다 (작업지시 4번 재판매).
         Player late = newPlayer(1000);
         Res again = buy(late, listing, "\"2\"", key());
         assertThat(again.status()).isEqualTo(409);
         assertThat(again.code()).isEqualTo("LISTING_SOLD");
         assertThat(balance(late)).isEqualTo(1000);
-        assertThat(item(get(buyer, "/api/v1/me/market/vehicles"), asset).get("sellable")).isEqualTo(false);
-        assertNotSellable(buyer, asset, "NOT_CREATOR");
+        assertThat(item(get(buyer, "/api/v1/me/market/vehicles"), asset).get("sellable")).isEqualTo(true);
 
         Player admin = newPlayer(0);
         jdbc.update("UPDATE accounts SET role='ADMIN' WHERE id=(SELECT account_id FROM players WHERE id=?::uuid)", admin.id());
