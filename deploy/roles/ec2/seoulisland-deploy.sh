@@ -11,7 +11,32 @@ BUILD_LIMITS=(--cpuset-cpus "$BUILD_CPUS" --cpu-shares 512 --memory 4g)
 KEEP=5
 LOG_F=/tmp/seoulisland-build-frontend.log
 LOG_B=/tmp/seoulisland-build-backend.log
+AGENT_CONTAINER=seoulisland-agents
+AGENTS_PAUSED_BY_DEPLOY=no
 cd "$REPO"
+
+# 에이전트 실행기는 웹 빌드와 같은 EC2 CPU를 쓴다. 빌드 중에만 멈춰 배포 시간을 안정시키고,
+# 실패·중단으로 스크립트가 끝나도 EXIT trap에서 반드시 다시 움직이게 한다.
+resume_agents() {
+  if [ "$AGENTS_PAUSED_BY_DEPLOY" = yes ]; then
+    if ! sudo docker unpause "$AGENT_CONTAINER" >/dev/null; then
+      echo "!! AI 에이전트 실행기 재개 실패 — 수동 실행: sudo docker unpause $AGENT_CONTAINER" >&2
+      return 1
+    fi
+    AGENTS_PAUSED_BY_DEPLOY=no
+    echo "AI 에이전트 실행기 재개"
+  fi
+}
+
+pause_agents_for_build() {
+  local state
+  state="$(sudo docker inspect -f '{{.State.Running}} {{.State.Paused}}' "$AGENT_CONTAINER" 2>/dev/null || true)"
+  if [ "$state" = "true false" ] && sudo docker pause "$AGENT_CONTAINER" >/dev/null; then
+    AGENTS_PAUSED_BY_DEPLOY=yes
+    trap resume_agents EXIT
+    echo "AI 에이전트 실행기 일시정지 (웹 빌드 CPU 보호)"
+  fi
+}
 
 echo "== 1/5 최신 master 받기 =="
 git pull --ff-only origin master
@@ -66,6 +91,7 @@ if [ "$FRONT" = reuse ] && [ "$BACK" = reuse ]; then
 fi
 
 echo "== 2/5 빌드: $TAG =="
+pause_agents_for_build
 P_FRONT=""
 P_BACK=""
 if [ "$FRONT" = build ]; then
@@ -88,6 +114,8 @@ fi
 if [ -n "$P_BACK" ] && ! wait "$P_BACK"; then
   echo "!! 백엔드 빌드 실패"; tail -n 40 "$LOG_B"; exit 1
 fi
+resume_agents
+trap - EXIT
 echo "빌드 완료"
 
 echo "== 3/5 릴리스 보관 =="
