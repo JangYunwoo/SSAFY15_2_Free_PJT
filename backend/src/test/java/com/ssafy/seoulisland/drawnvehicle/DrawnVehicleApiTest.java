@@ -116,14 +116,17 @@ class DrawnVehicleApiTest {
         jdbc.update("UPDATE players SET coin_balance = 1000 WHERE id = ?::uuid", buyer.id());
         Res bought = marketWrite(buyer, detailPath + "/purchase", null, "\"1\"");
         assertThat(bought.status()).as(bought.body().toString()).isEqualTo(201);
-        assertThat(fx().get(seller, PATH + "/active").status()).isEqualTo(204);
-        assertThat(fx().get(seller, PATH + "/" + id).status()).isEqualTo(404);
-        assertThat(fx().get(buyer, PATH).list("items")).anySatisfy(item -> assertThat(((Map<?, ?>) item).get("id")).isEqualTo(id));
-        assertThat(fx().call(buyer, "PUT", PATH + "/" + id + "/active", null, null).status()).isEqualTo(200);
-        // 작업지시 4번 재판매: 산 사람도 지금 주인이면 다시 팔 수 있다 (만든 사람만이 아니라)
-        assertThat(fx().get(buyer, mine).list("items")).as("내 판매 목록에 산 차").isNotEmpty();
-        Res resale = marketWrite(buyer, market, request, null);
-        assertThat(resale.status()).as(String.valueOf(resale.body())).isEqualTo(201);
+        String copied=(String)bought.body().get("vehicleAssetId");
+        assertThat(copied).isNotEqualTo(id);
+        assertThat(fx().get(seller, PATH + "/active").status()).isEqualTo(200);
+        assertThat(fx().get(seller, PATH + "/" + id).status()).isEqualTo(200);
+        assertThat(fx().get(buyer, PATH).list("items")).anySatisfy(item -> assertThat(((Map<?, ?>) item).get("id")).isEqualTo(copied));
+        assertThat(fx().call(buyer, "PUT", PATH + "/" + copied + "/active", null, null).status()).isEqualTo(200);
+        assertThat(fx().get(buyer, mine).list("items")).isEmpty();
+        assertThat(marketWrite(buyer, detailPath + "/purchase", null, "\"1\"").code()).isEqualTo("VEHICLE_ALREADY_PURCHASED");
+        assertThat(count("SELECT count(*) FROM drawn_vehicles WHERE id IN (?::uuid,?::uuid)",id,copied)).isEqualTo(2);
+        assertThat(fx().get(buyer, PATH + "/" + copied).body().get("mesh")).isEqualTo(made.body().get("mesh"));
+        assertThat(marketWrite(buyer, market, Map.of("vehicleAssetId",copied,"price",100), null).details().get("reason")).isEqualTo("NOT_TRADABLE");
     }
 
     @Test

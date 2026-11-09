@@ -58,6 +58,7 @@ test('server refusal codes become player-facing messages', () => {
   assert.equal(vehicleMarketMessage(new V1Error(409, 'VEHICLE_NOT_SELLABLE', 'x', { reason: 'NOT_VALIDATED' })), '검사를 통과하지 못했어요');
   assert.equal(vehicleMarketMessage(new V1Error(409, 'VEHICLE_NOT_SELLABLE', 'x', { reason: 'NOT_CREATOR' })), '직접 만든 차만 판매할 수 있어요');
   assert.equal(vehicleMarketMessage(new V1Error(409, 'LISTING_SOLD', 'x')), '이미 다른 주민이 산 차예요.');
+  assert.equal(vehicleMarketMessage(new V1Error(409, 'VEHICLE_ALREADY_PURCHASED', 'x')), ko.marketVehicleAlreadyPurchased);
   assert.equal(vehicleMarketMessage(new V1Error(409, 'UNKNOWN', '서버 문구')), '서버 문구');
   assert.ok(validPrice('100')); assert.ok(!validPrice(0)); assert.ok(!validPrice(1.5)); assert.ok(!validPrice(1000000001));
 });
@@ -76,4 +77,11 @@ test('거래소 (작업지시 4번): 티어는 매물에 있는 것만 · 성능
   assert.match(shop, /EXCHANGE_TABS = \[\['models', 'shopTabModels'\], \['market', 'shopTabMarket'\], \['mine', 'shopTabMySales'\]\]/);
   assert.match(shop, /tab === 'models' \? <VehicleModelShop/);
   assert.match(css, /#shopPanel\.shop-exchange \{ position: fixed; inset: 12px;/);
+});
+
+test('copy sale copy explains original retention and hides purchase actions after buying', () => {
+  const ui = readFileSync(new URL('../src/components/VehicleMarket.jsx', import.meta.url), 'utf8');
+  assert.match(ui, /selected\.purchased \? <span>\{t\('marketVehicleAlreadyPurchased'\)\}/);
+  assert.match(ko.marketVehicleSellDesc, /원본은 유지/);
+  assert.match(ko.marketVehicleBuyDesc, /복제/);
 });

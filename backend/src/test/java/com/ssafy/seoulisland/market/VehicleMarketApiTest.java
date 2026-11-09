@@ -1,6 +1,7 @@
 package com.ssafy.seoulisland.market;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -97,7 +98,7 @@ class VehicleMarketApiTest {
     // --- 정상 흐름 ------------------------------------------------------------
 
     @Test
-    @DisplayName("생성·저장한 차를 올리고 다른 주민이 사면 소유권·정산·활성 차량이 함께 옮겨진다")
+    @DisplayName("생성·저장한 차를 올리고 다른 주민이 사면 복제 차량·정산을 받고 원본·활성 차량은 유지된다")
     void 정상_등록_구매_소유권_이전() {
         Player seller = newPlayer(0), buyer = newPlayer(1000);
         String asset = savedVehicle(seller);
@@ -130,40 +131,45 @@ class VehicleMarketApiTest {
         assertThat(num(bought.body().get("platformFee"))).isEqualTo(5);
         assertThat(num(bought.body().get("coinBalance"))).isEqualTo(900);
 
+        String purchased=(String)bought.body().get("vehicleAssetId");
+        assertThat(purchased).isNotEqualTo(asset);
+        assertThat(owner(purchased)).isEqualTo(buyer.id());
         assertThat(balance(buyer)).isEqualTo(900);
         assertThat(balance(seller)).isEqualTo(95);
-        assertThat(owner(asset)).isEqualTo(buyer.id());
-        assertThat(count("SELECT count(*) FROM asset_transfers WHERE asset_id=?::uuid AND transfer_type='PURCHASE'"
-                + " AND from_player_id=?::uuid AND to_player_id=?::uuid", asset, seller.id(), buyer.id())).isEqualTo(1);
+        assertThat(owner(asset)).isEqualTo(seller.id());
+        assertThat(count("SELECT count(*) FROM asset_transfers WHERE asset_id=?::uuid AND transfer_type='CREATE'"
+                + " AND from_player_id IS NULL AND to_player_id=?::uuid", purchased, buyer.id())).isEqualTo(1);
         assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=?::uuid AND leg_type='SELLER_CREDIT' AND amount=95",
                 seller.id())).isEqualTo(1);
         assertThat(count("SELECT count(*) FROM player_mail WHERE player_id=?::uuid AND kind='VEHICLE_SOLD' AND data->>'earnings'='95'",
                 seller.id())).isEqualTo(1); // 📱 판 사람 메일함
         Res sold = get(buyer, "/api/v1/market/vehicle-listings/" + listing);
-        assertThat(sold.body().get("status")).isEqualTo("SOLD");
-        assertThat(sold.body().get("previewUrl")).isNull();
+        assertThat(sold.body().get("status")).isEqualTo("ACTIVE");
+        assertThat(sold.body().get("previewUrl")).isNotNull();
+        assertThat(sold.body().get("purchased")).isEqualTo(true);
 
         // 구매자: 내 차 목록에 보이고, 골라 타면 GLB 와 성능을 받는다.
-        assertThat(assetIds(buyer)).contains(asset);
-        assertThat(selectVehicle(buyer, asset).status()).isEqualTo(200);
+        assertThat(assetIds(buyer)).contains(purchased);
+        assertThat(selectVehicle(buyer, purchased).status()).isEqualTo(200);
         Res driving = get(buyer, "/api/v1/me/worlds/" + worldId() + "/active-vehicle");
-        assertThat(driving.body().get("vehicleAssetId")).isEqualTo(asset);
+        assertThat(driving.body().get("vehicleAssetId")).isEqualTo(purchased);
         assertThat(driving.body().get("glbUrl")).isNotNull();
         assertThat(driving.child("vehicleTemplate").get("code")).isEqualTo("seoul-car");
 
-        // 판매자: 목록에서 빠지고, 타던 차에서 내려졌고, 다시 고를 수도 없다.
-        assertThat(assetIds(seller)).doesNotContain(asset);
-        assertThat(get(seller, "/api/v1/me/worlds/" + worldId() + "/active-vehicle").body().get("vehicleAssetId")).isNull();
-        assertThat(selectVehicle(seller, asset).status()).isEqualTo(404);
-        assertThat(listVehicle(seller, asset, 100, key()).code()).isEqualTo("NOT_VEHICLE_OWNER");
+        // 판매자 원본·차고·탑승은 그대로 유지한다.
+        assertThat(assetIds(seller)).contains(asset);
+        assertThat(get(seller, "/api/v1/me/worlds/" + worldId() + "/active-vehicle").body().get("vehicleAssetId")).isEqualTo(asset);
+        assertThat(selectVehicle(seller, asset).status()).isEqualTo(200);
+        assertThat(listVehicle(seller, asset, 100, key()).code()).isEqualTo("ALREADY_LISTED");
 
-        // 판매 완료 차량은 다시 살 수 없다. 구매자는 지금 주인이므로 다시 팔 수 있다 (작업지시 4번 재판매).
+        // 다른 구매자는 별도 복제 차량을 받으며, 복제 차량은 재판매하지 못한다.
         Player late = newPlayer(1000);
-        Res again = buy(late, listing, "\"2\"", key());
-        assertThat(again.status()).isEqualTo(409);
-        assertThat(again.code()).isEqualTo("LISTING_SOLD");
-        assertThat(balance(late)).isEqualTo(1000);
-        assertThat(item(get(buyer, "/api/v1/me/market/vehicles"), asset).get("sellable")).isEqualTo(true);
+        Res again = buy(late, listing, "\"1\"", key());
+        assertThat(again.status()).isEqualTo(201);
+        assertThat(again.body().get("vehicleAssetId")).isNotEqualTo(purchased);
+        assertThat(balance(late)).isEqualTo(900);
+        assertThat(item(get(buyer, "/api/v1/me/market/vehicles"), purchased).get("sellable")).isEqualTo(false);
+        assertNotSellable(buyer, purchased, "NOT_GENERATED");
 
         Player admin = newPlayer(0);
         jdbc.update("UPDATE accounts SET role='ADMIN' WHERE id=(SELECT account_id FROM players WHERE id=?::uuid)", admin.id());
@@ -330,7 +336,7 @@ class VehicleMarketApiTest {
     }
 
     @Test
-    @DisplayName("여러 주민이 동시에 사도 한 명만 성공하고 돈은 한 번만 움직인다")
+    @DisplayName("여러 주민이 동시에 사면 각자 다른 복제 차량을 받고 원본은 유지된다")
     void 동시_구매() throws Exception {
         Player seller = newPlayer(0);
         String asset = savedVehicle(seller);
@@ -342,18 +348,18 @@ class VehicleMarketApiTest {
 
         List<Res> results = race(buyers.size(), i -> buy(buyers.get(i), listing, "\"1\"", key()));
 
-        assertThat(results.stream().filter(r -> r.status() == 201).count()).isEqualTo(1);
-        assertThat(results).allSatisfy(r -> assertThat(r.status()).isIn(201, 409, 412));
-        String winner = buyers.get(indexOf(results, 201)).id();
-        assertThat(owner(asset)).isEqualTo(winner);
-        assertThat(balance(seller)).isEqualTo(95);
-        assertThat(buyers.stream().mapToLong(this::balance).sum()).isEqualTo(8 * 1000 - 100);
-        assertThat(count("SELECT count(*) FROM vehicle_trades WHERE listing_id=?::uuid", listing)).isEqualTo(1);
-        assertThat(count("SELECT count(*) FROM asset_transfers WHERE asset_id=?::uuid AND transfer_type='PURCHASE'", asset)).isEqualTo(1);
+        assertThat(results).allSatisfy(r -> assertThat(r.status()).as(r.body().toString()).isEqualTo(201));
+        assertThat(results.stream().map(r -> r.body().get("vehicleAssetId")).distinct()).hasSize(8);
+        assertThat(owner(asset)).isEqualTo(seller.id());
+        for (int i=0;i<buyers.size();i++) assertThat(owner((String)results.get(i).body().get("vehicleAssetId"))).isEqualTo(buyers.get(i).id());
+        assertThat(balance(seller)).isEqualTo(8 * 95);
+        assertThat(buyers.stream().mapToLong(this::balance).sum()).isEqualTo(8 * 900);
+        assertThat(count("SELECT count(*) FROM vehicle_trades WHERE listing_id=?::uuid", listing)).isEqualTo(8);
+
     }
 
     @Test
-    @DisplayName("같은 키 재시도는 첫 응답을 돌려주고, 다른 키 중복 요청은 판매 완료로 막힌다")
+    @DisplayName("같은 키 재시도는 첫 응답을 돌려주고, 다른 키 중복 요청은 이미 구매한 것으로 막힌다")
     void 중복_요청() throws Exception {
         Player seller = newPlayer(0), buyer = newPlayer(1000);
         String asset = savedVehicle(seller);
@@ -372,7 +378,7 @@ class VehicleMarketApiTest {
         assertThat(sameKey.stream().map(r -> r.body().get("tradeId")).distinct()).hasSize(1);
 
         Res otherKey = buy(buyer, listing, "\"1\"", key());
-        assertThat(otherKey.code()).isEqualTo("LISTING_SOLD");
+        assertThat(otherKey.code()).isEqualTo("VEHICLE_ALREADY_PURCHASED");
         assertThat(buy(buyer, listing, "\"2\"", same).code()).as("같은 키를 다른 요청에 재사용").isEqualTo("IDEMPOTENCY_KEY_REUSED");
 
         assertThat(balance(buyer)).isEqualTo(900);
@@ -380,6 +386,43 @@ class VehicleMarketApiTest {
         assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=?::uuid AND reason_type='MARKET_BUY'", buyer.id()))
                 .isEqualTo(1);
 
+    }
+
+    @Test
+    void concurrentDifferentKeysForOneBuyerCreateOnlyOneCopy() throws Exception {
+        Player seller = newPlayer(0), buyer = newPlayer(1000);
+        String asset = savedVehicle(seller);
+        String listing = (String)listVehicle(seller,asset,100,key()).body().get("id");
+        var responses = race(6, i -> buy(buyer,listing,"\"1\"",key()));
+        assertThat(responses.stream().filter(r -> r.status()==201).count()).isEqualTo(1);
+        assertThat(responses).allSatisfy(r -> assertThat(r.status()).isIn(201,409));
+        assertThat(balance(buyer)).isEqualTo(900);
+        assertThat(balance(seller)).isEqualTo(95);
+        assertThat(owner(asset)).isEqualTo(seller.id());
+        assertThat(count("SELECT count(*) FROM vehicle_trades WHERE listing_id=?::uuid",listing)).isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM owned_assets WHERE owner_player_id=?::uuid",buyer.id())).isEqualTo(1);
+    }
+
+    @Test
+    void legacySoldTradesRemainConsistentAndClosed() {
+        Player seller = newPlayer(0), buyer = newPlayer(1000), admin = newPlayer(0);
+        String original = savedVehicle(seller);
+        String listing = (String)listVehicle(seller,original,100,key()).body().get("id");
+        Res purchased = buy(buyer,listing,"\"1\"",key());
+        assertThat(purchased.status()).isEqualTo(201);
+        String copy = (String)purchased.body().get("vehicleAssetId");
+        assertThatThrownBy(() -> jdbc.update("UPDATE vehicle_trades SET purchased_vehicle_asset_id=vehicle_asset_id WHERE listing_id=?::uuid",listing))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        // Build the pre-hotfix receipt shape while retaining the actual debit/credit ledger from the fixture.
+        jdbc.update("UPDATE vehicle_trades SET purchased_vehicle_asset_id=NULL WHERE listing_id=?::uuid",listing);
+        jdbc.update("UPDATE vehicle_listings SET status='SOLD',sold_at=now() WHERE id=?::uuid",listing);
+        jdbc.update("UPDATE owned_assets SET owner_player_id=?::uuid WHERE id=?::uuid",buyer.id(),original);
+        jdbc.update("UPDATE asset_transfers SET asset_id=?::uuid,from_player_id=?::uuid,transfer_type='PURCHASE' WHERE asset_id=?::uuid",
+                original,seller.id(),copy);
+        jdbc.update("UPDATE accounts SET role='ADMIN' WHERE id=(SELECT account_id FROM players WHERE id=?::uuid)",admin.id());
+        assertThat(num(get(admin,"/api/v1/admin/market/vehicle-metrics").body().get("inconsistentTrades"))).isZero();
+        assertThat(get(buyer,"/api/v1/market/vehicle-listings/"+listing).body().get("status")).isEqualTo("SOLD");
+        assertThat(buy(buyer,listing,"\"1\"",key()).code()).isEqualTo("LISTING_SOLD");
     }
 
     @Test
@@ -391,7 +434,7 @@ class VehicleMarketApiTest {
         String listing = (String) listVehicle(seller, asset, 100, key()).body().get("id");
         String constraint = "vehicle_market_test_" + UUID.randomUUID().toString().replace("-", "");
         String retry = key();
-        // 결제·정산·판매 완료·소유자 변경 뒤의 이력 INSERT 만 실패시킨다.
+        // 결제·정산·복제 뒤의 생성 이력 INSERT 만 실패시킨다.
         jdbc.execute("ALTER TABLE asset_transfers ADD CONSTRAINT " + constraint
                 + " CHECK (to_player_id <> '" + buyer.id() + "') NOT VALID");
         try {
@@ -402,6 +445,7 @@ class VehicleMarketApiTest {
             assertThat(owner(asset)).isEqualTo(seller.id());
             assertThat(get(seller, "/api/v1/market/vehicle-listings/" + listing).body().get("status")).isEqualTo("ACTIVE");
             assertThat(count("SELECT count(*) FROM vehicle_trades WHERE listing_id=?::uuid", listing)).isZero();
+            assertThat(count("SELECT count(*) FROM owned_assets WHERE owner_player_id=?::uuid", buyer.id())).isZero();
             assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=?::uuid", buyer.id())).isZero();
             assertThat(count("SELECT count(*) FROM business_operations WHERE actor_player_id=?::uuid AND operation_type='MARKET_VEHICLE_BUY'",
                     buyer.id())).isZero();
@@ -411,7 +455,7 @@ class VehicleMarketApiTest {
             jdbc.execute("ALTER TABLE asset_transfers DROP CONSTRAINT " + constraint);
         }
         assertThat(buy(buyer, listing, "\"1\"", retry).status()).as("같은 키로 다시 시도하면 성공").isEqualTo(201);
-        assertThat(owner(asset)).isEqualTo(buyer.id());
+        assertThat(owner(asset)).isEqualTo(seller.id());
         assertThat(balance(buyer)).isEqualTo(900);
     }
 
@@ -424,7 +468,7 @@ class VehicleMarketApiTest {
         String listing = (String) listVehicle(seller, asset, 100, key()).body().get("id");
 
         assertThat(buy(buyer, listing, "\"1\"", key()).status()).isEqualTo(201);
-        assertThat(owner(asset)).isEqualTo(buyer.id());
+        assertThat(owner(asset)).isEqualTo(seller.id());
     }
 
     @Test
@@ -450,7 +494,7 @@ class VehicleMarketApiTest {
 
         jdbc.update("UPDATE drawn_vehicles SET deleted_at = now() WHERE id = (SELECT id FROM drawn_vehicles WHERE owner_player_id = ?::uuid AND deleted_at IS NULL LIMIT 1)", buyer.id());
         assertThat(buy(buyer, listing, "\"1\"", key()).status()).isEqualTo(201);
-        assertThat(owner(asset)).isEqualTo(buyer.id());
+        assertThat(owner(asset)).isEqualTo(seller.id());
     }
 
     @Test
