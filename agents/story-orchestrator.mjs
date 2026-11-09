@@ -153,6 +153,7 @@ export class StoryOrchestrator {
       case 'REPAY_LOAN': return this.bigDecision(['repay_loan'], note);
       case 'DECORATE_HOME': return this.bigDecision(['decorate_home'], note);
       case 'BUSINESS': return this.business(objective, note);
+      case 'BATTLE_ROYALE': return this.life.battle ? this.life.battle.session(this.life) : { ok: false, failure: 'UNSUPPORTED_OBJECTIVE', summary: '배틀 상주 실행기 없음' }; // 실제 정상 경기 (사람이 와야 열림)
       case 'ACTIVE_DAYS': return { ok: false, failure: 'NOT_DUE', summary: '활동일은 매일 섬에서 지내면 쌓인다' };
       default: return { ok: false, failure: 'UNSUPPORTED_OBJECTIVE', summary: `${objective.kind} 은 아직 실행기가 못 함` };
     }

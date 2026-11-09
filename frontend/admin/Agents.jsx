@@ -30,6 +30,7 @@ export function AgentOverview({ onOpenTab, onCreate }) {
   const [population, setPopulation] = useState(null);
   const [homeCar, setHomeCar] = useState(null);
   const [licenses, setLicenses] = useState(null);
+  const [arena, setArena] = useState(null);
   const [movement, setMovement] = useState(null);
   // 요청은 따로따로: 통계(30일 패턴 · 24시간 지표)가 느려도 숫자 칸은 보이게. 기본 5초로는 운영 데이터에서 끊겨서 20초
   const load = useCallback(() => {
@@ -46,6 +47,7 @@ export function AgentOverview({ onOpenTab, onCreate }) {
     call('GET', '/admin/agents/population', null, null, slow).then(setPopulation).catch(() => {});
     call('GET', '/admin/agents/home-car', null, null, slow).then(setHomeCar).catch(() => {});
     call('GET', '/admin/agents/licenses', null, null, slow).then(setLicenses).catch(() => {});
+    call('GET', '/survival/battle/agent/admin', null, null, slow).then(setArena).catch(() => setArena(null)); // 배틀 서버(ARENA)가 없으면 없음
     call('GET', '/admin/agents/movement', null, null, slow).then(setMovement).catch(() => {});
   }, []);
   useEffect(load, [load]);
@@ -139,6 +141,7 @@ export function AgentOverview({ onOpenTab, onCreate }) {
         {social && <SocialMetrics data={social} />}
       </details>
       {licenses && <LicensePanel data={licenses} />}
+      {arena && <ArenaPanel data={arena} />}
       <details><summary>정체성 · 사람 집단 · 집/차 · 실제 유저 행동패턴</summary>
         {data?.identity && <IdentityMix data={data.identity} />}
         <IdentityTargets onError={setError} />
@@ -619,5 +622,26 @@ export function IdentityTargets({ onError }) {
         <button type="button" onClick={apply} disabled={!plan.items.some((x) => x.proposed)}>미리보기대로 적용</button>
       </>}
     </div>
+  );
+}
+
+/** 배틀로얄 상주 · 실력 (작업지시 3번): 상주 방 단계 · 사람/에이전트 수, 에이전트 숙련도 · 구간 · 최근 성장 (무시한 판과 이유) */
+export function ArenaPanel({ data }) {
+  const PHASE = { waiting: '대기 중', countdown: '매칭 · 곧 시작', playing: '경기 중', finished: '끝' };
+  const TIER = { beginner: '초급', intermediate: '중급', advanced: '고급' };
+  const IGN = { LEFT_EARLY: '일찍 나감', NO_ENGAGEMENT: '교전 없음 (잠수 의심)', DAY_CAP: '하루 성장 상한' };
+  const rooms = data.rooms || [], skill = data.skill || {};
+  return (
+    <details open={rooms.length > 0}><summary>배틀로얄 상주 방 {rooms.length}개 · 실력 기록 {(skill.agents || []).length}명</summary>
+      {rooms.length === 0 ? <p className="muted">지금 상주 방이 없어요.</p> : <table>
+        <thead><tr><th>방</th><th>단계</th><th>사람</th><th>에이전트</th><th>앉은 에이전트</th></tr></thead>
+        <tbody>{rooms.map((r) => <tr key={r.roomId}><td>{String(r.roomId).slice(0, 8)}</td><td>{PHASE[r.phase] || r.phase}</td><td>{r.humans}</td><td>{r.agents}</td><td>{(r.agentNames || []).join(', ')}</td></tr>)}</tbody>
+      </table>}
+      {(skill.agents || []).length > 0 && <table>
+        <thead><tr><th>에이전트</th><th>구간</th><th>실력</th><th>상한</th><th>판 수</th></tr></thead>
+        <tbody>{skill.agents.slice(0, 15).map((a) => <tr key={a.playerId}><td>{a.nickname}</td><td>{TIER[a.tier] || a.tier}</td><td>{a.level}</td><td>{a.cap}</td><td>{a.samples}</td></tr>)}</tbody>
+      </table>}
+      {(skill.recent || []).length > 0 && <p className="muted">최근 성장: {skill.recent.slice(0, 8).map((h) => `${h.nickname} ${h.before}→${h.after}${h.ignored ? ` (${IGN[h.ignored] || h.ignored})` : ` · ${h.metrics?.placement}등`}`).join(' / ')}</p>}
+    </details>
   );
 }

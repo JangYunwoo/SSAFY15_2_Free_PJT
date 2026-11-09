@@ -258,3 +258,15 @@ test('cover walls cannot be used after all five are spent', async t => {
   assert.equal(match.action('0',{kind:'placeWall',aim:{yaw:-Math.PI/4,pitch,x:Math.SQRT2*2,y:.925,z:-Math.SQRT2*2}}),false);
   assert.equal(match.snapshot('0').loot.some(item=>item.type==='wallKit'),false);
 });
+
+test('상주 에이전트 봇은 서버가 준 숙련도로 쏘고 (범위 안으로), 연습봇은 방 난이도 그대로 (작업지시 3번)', async () => {
+  const { botSkill } = await import('../src/game/fps/battle-match.js');
+  const normal = { reactionMs: 800, aimError: 0.1, burstMs: 650, burstPeriodMs: 2400 };
+  assert.deepEqual(botSkill({}, normal), normal);
+  assert.deepEqual(botSkill({ skill: { reactionMs: 600, aimError: 0.07, burstMs: 700, burstPeriodMs: 2300 } }, normal),
+    { reactionMs: 600, aimError: 0.07, burstMs: 700, burstPeriodMs: 2300 });
+  const wild = botSkill({ skill: { reactionMs: 1, aimError: 9, burstMs: 'x' } }, normal);
+  assert.equal(wild.reactionMs, 300);
+  assert.equal(wild.aimError, 0.4);
+  assert.equal(wild.burstMs, 650);
+});

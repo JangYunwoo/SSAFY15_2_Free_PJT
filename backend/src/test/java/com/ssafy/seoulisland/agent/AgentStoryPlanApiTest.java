@@ -99,7 +99,7 @@ class AgentStoryPlanApiTest {
         assertThat(objective(third)).containsEntry("code", "RIDE_TO_BORI").containsEntry("npcCode", "bori").containsEntry("act", "ACT2");
         Map<String, Object> passed = passedCodes(third);
         assertThat(passed).containsEntry("CREATE_STARTER_VEHICLE", "AGENT_UNSUPPORTED").containsEntry("COMPLETE_FIRST_RACE", "AGENT_UNSUPPORTED")
-                .containsEntry("BATTLE_ROYALE", "AGENT_UNSUPPORTED");
+                .doesNotContainKey("BATTLE_ROYALE"); // 배틀 상주로 실제 경기를 하므로 건너뛰지 않음 (작업지시 3번)
         assertThat(passed.values()).allMatch("AGENT_UNSUPPORTED"::equals);
         // 건너뛰기는 완료가 아니다: 완료 목록 · 완료 기록 · 보상이 생기지 않는다
         assertThat(third.list("completedObjectives")).doesNotContain("CREATE_STARTER_VEHICLE", "COMPLETE_FIRST_RACE", "BATTLE_ROYALE");
