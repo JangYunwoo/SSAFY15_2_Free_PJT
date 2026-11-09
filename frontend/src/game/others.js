@@ -28,7 +28,7 @@ import { U } from './toon.js';
 import { ui } from './ui.js';
 import { ModelCache, RemoteCar } from './remoteCars.js';
 import { pushPose, samplePose, markFar, pushFastCar, sampleFastCar } from './remoteMotion.js';
-import { nameTagTitle } from './titleSync.js';
+import { nameTagTitle, withStatus } from './titleSync.js';
 import { bindReport } from './reportTarget.js';
 import { passengerSeat, seatOf } from './rideAlong.js';
 import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
@@ -86,6 +86,7 @@ export class Others {
     r.car = new RemoteCar(this.world.scene, this.models);
     r.car.setVehicle(p.v ?? null);
     r.car.setDrawn(p.dv ?? null);
+    r.status = p.st ?? null;
     r.car.setRental(!!p.rt);
     this.list.set(p.id, r);
     this.crowdPlanAt = 0;
@@ -147,6 +148,8 @@ export class Others {
   vehicle(id, v) { this.list.get(id)?.car.setVehicle(v ?? null); }
   // 주민이 그린 탈것을 소환 · 내림 · 꾸밈 (dv: { id, r } 또는 null). 모르는 주민이면 무시
   drawn(id, dv) { this.list.get(id)?.car.setDrawn(dv ?? null); }
+  // 머리 위 상태 (운전면허 진행 등). 모르는 주민이면 무시
+  status(id, s) { const r = this.list.get(id); if (r) r.status = s ?? null; }
   // 주민이 면허시험 노란 연습차를 타거나 반납함. 모르는 주민이면 무시
   rental(id, on) { this.list.get(id)?.car.setRental(on); }
   // 주민 차 외형만 바뀜 { residentId, vehicleAssetId, app }. 그 주민이 지금 그 차를 탈 때 · 더 새 리비전일 때만 (RemoteCar.setAppearance)
@@ -387,7 +390,8 @@ export class Others {
       r.showcase?.update(r.av, dt, t, root.visible && ['world', 'boat'].includes(r.place), !['world', 'boat'].includes(r.place));
       this.boatFor(r, root.visible && r.place === 'boat', s);
       this.carFor(r, show && !room, shownCar, me);
-      const { text: title, style: racingTitle } = nameTagTitle(r.member); // 내 이름표와 같은 계산
+      const { text: baseTitle, style: racingTitle } = nameTagTitle(r.member); // 내 이름표와 같은 계산
+      const title = withStatus(baseTitle, r.status); // 운전면허 교육 · 시험 · 불합격 · 재도전 · 합격 배지
       const heart = isMapFriend(r.member, this.bestFriends) ? '💗 ' : '';
       // 이름: 회원은 서버가 준 전체 닉네임(m) — 공개 이름(name)은 8자로 잘려 와서 내 화면의 내 이름표와 달라 보였다
       const fullName = r.member || r.name;

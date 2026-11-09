@@ -65,6 +65,16 @@ public class AgentGenerator {
         this.json = json;
     }
 
+    /** 지금 켜진 카드 중 외국어권 비율 (카드가 없거나 DB 를 못 읽으면 null) */
+    Double foreignShare() {
+        try {
+            return db.sql("SELECT CASE WHEN count(*)=0 THEN NULL ELSE (count(*) FILTER (WHERE coalesce(card->>'locale','ko-KR') <> 'ko-KR'))::float / count(*) END FROM agent_cards WHERE enabled")
+                    .query(Double.class).optional().orElse(null);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     public record GenerateRequest(String mode, Integer count, Map<String, Object> base, List<String> regenerate, Long seed, Boolean useAi) {
     }
 
@@ -268,7 +278,7 @@ public class AgentGenerator {
         for (int i = 0; i < keys.size(); i++) stats.put(keys.get(i), pattern[i]);
         String top = keys.get(0);
         Map<String, Object> card = new LinkedHashMap<>();
-        Map<String, Object> identity = AgentIdentity.draw(rng); // 15단계: 언어권 · 닉네임 유형 · 한국어 수준 · 시간대
+        Map<String, Object> identity = AgentIdentity.draw(rng, AgentIdentity.foreignChance(foreignShare())); // 언어권 (외국인 목표 30%) · 닉네임 유형 · 한국어 수준 · 시간대
         card.put("nickname", nicknameFor((String) identity.get("nicknameStyle"), (String) identity.get("locale"), rng));
         card.putAll(identity);
         card.put("gender", rng.nextBoolean() ? "m" : "f");

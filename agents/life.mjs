@@ -140,6 +140,8 @@ export class Life {
     if (home) out.push(home);
     const build = this.construction?.candidate();
     if (build) out.push(build);
+    const battle = this.battle?.candidate(); // 배틀로얄 상주 (작업지시 3번)
+    if (battle) out.push(battle);
     out.push({ id: 'explore', about: '명소나 집 주변을 산책하고 구경하기' });
     return out;
   }
@@ -288,7 +290,7 @@ export class Life {
   /** 재시작 뒤: 계획 · 최근 활동 · 쉬는 활동을 되살리고, 하다 만 행동은 취소로 닫는다. 돌려주는 값: 되살린 것 설명 */
   restore(saved) {
     if (!saved || typeof saved !== 'object') return null;
-    const ids = new Set(['sell', 'fishing', 'farming', 'minigame', 'explore', 'shopping', 'home_buy', 'home_life', 'casino', 'casino_fund']);
+    const ids = new Set(['sell', 'fishing', 'farming', 'minigame', 'explore', 'shopping', 'home_buy', 'home_life', 'casino', 'casino_fund', 'battle']);
     if (Array.isArray(saved.plan) && Number(saved.planUntil) > this.now()) {
       this.plan = saved.plan.filter((item) => ids.has(item?.pick)).map((item) => ({ pick: item.pick, decisionId: item.decisionId ?? null, why: '재시작 전 계획', by: item.by ?? 'rule' }));
       this.planUntil = Number(saved.planUntil);
@@ -472,6 +474,7 @@ export class Life {
       case 'shopping': return this.shopping ? this.goShopping() : this.explore();
       case 'home_buy': return this.home ? this.goHome('buy') : this.explore();
       case 'home_life': return this.home ? this.goHome('live') : this.explore();
+      case 'battle': return this.battle ? this.battle.session(this) : this.explore();
       default: return this.explore();
     }
   }
