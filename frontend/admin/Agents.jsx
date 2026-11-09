@@ -29,6 +29,7 @@ export function AgentOverview({ onOpenTab, onCreate }) {
   const [social, setSocial] = useState(null);
   const [population, setPopulation] = useState(null);
   const [homeCar, setHomeCar] = useState(null);
+  const [licenses, setLicenses] = useState(null);
   const [movement, setMovement] = useState(null);
   // 요청은 따로따로: 통계(30일 패턴 · 24시간 지표)가 느려도 숫자 칸은 보이게. 기본 5초로는 운영 데이터에서 끊겨서 20초
   const load = useCallback(() => {
@@ -44,6 +45,7 @@ export function AgentOverview({ onOpenTab, onCreate }) {
     call('GET', '/admin/agents/social-metrics?hours=24', null, null, slow).then(setSocial).catch(() => {});
     call('GET', '/admin/agents/population', null, null, slow).then(setPopulation).catch(() => {});
     call('GET', '/admin/agents/home-car', null, null, slow).then(setHomeCar).catch(() => {});
+    call('GET', '/admin/agents/licenses', null, null, slow).then(setLicenses).catch(() => {});
     call('GET', '/admin/agents/movement', null, null, slow).then(setMovement).catch(() => {});
   }, []);
   useEffect(load, [load]);
@@ -136,6 +138,7 @@ export function AgentOverview({ onOpenTab, onCreate }) {
         {usage && <AiUsage data={usage} />}
         {social && <SocialMetrics data={social} />}
       </details>
+      {licenses && <LicensePanel data={licenses} />}
       <details><summary>정체성 · 사람 집단 · 집/차 · 실제 유저 행동패턴</summary>
         {data?.identity && <IdentityMix data={data.identity} />}
         {population && <PopulationPanel data={population} onRefresh={async () => {
@@ -564,5 +567,22 @@ export function MovementPanel({ data }) {
       </table>}
       {crowded.length > 0 && <p className="muted">붐비는 곳 ({data.cellMeters}m 칸): {crowded.slice(0, 5).map((c) => `(${Math.round(c.x)}, ${Math.round(c.z)}) ${c.agents}명${c.stuck ? ` · 막힘 ${c.stuck}` : ''}`).join(' / ')}</p>}
     </div>
+  );
+}
+
+/** 운전면허 진행 (작업지시 4번): 단계별 수 · 진행 중 · 불합격 사유 · 재시도 수 · 합격 */
+export function LicensePanel({ data }) {
+  const label = { DONE: '합격', TESTING: '시험 중', RETRY: '재도전 중', FAILED: '불합격', TRAINING: '교육 · 이동 중', NONE: '아직' };
+  const rows = (data.agents || []).filter((a) => a.stage !== 'DONE' && a.stage !== 'NONE').slice(0, 12);
+  return (
+    <details open={rows.length > 0}><summary>운전면허 진행 · {Object.entries(data.byStage || {}).map(([k, n]) => `${label[k] || k} ${n}`).join(' · ') || '없음'}</summary>
+      {rows.length === 0 ? <p className="muted">지금 면허를 진행 중이거나 떨어진 에이전트가 없어요.</p> : <table>
+        <thead><tr><th>에이전트</th><th>단계</th><th>시도</th><th>재시도</th><th>불합격 사유</th><th>마지막 시도</th></tr></thead>
+        <tbody>{rows.map((a) => (
+          <tr key={a.playerId}><td>{a.nickname}</td><td>{a.stageLabel || label[a.stage] || a.stage}</td><td>{a.attempts}</td><td>{a.retries}</td>
+            <td>{a.lastFailure || '-'}</td><td>{a.lastAttemptAt ? new Date(a.lastAttemptAt).toLocaleString('ko-KR') : '-'}</td></tr>
+        ))}</tbody>
+      </table>}
+    </details>
   );
 }

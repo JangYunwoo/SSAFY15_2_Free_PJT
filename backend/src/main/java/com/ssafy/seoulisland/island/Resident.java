@@ -28,6 +28,8 @@ final class Resident {
     boolean away;
     /** 면허시험 노란 연습차를 타는 중 (다른 주민 화면도 노란 경차로) */
     boolean rental;
+    /** 머리 위 상태 표시 (면허 교육 · 시험 · 불합격 · 재도전 · 합격). Island.STATUSES 안의 값만 · 없으면 null */
+    String status;
     /** 차에 탄 내 캐릭터를 숨길지 (차량과 이름표는 계속 보임) */
     boolean riderHidden;
     long awaySince;

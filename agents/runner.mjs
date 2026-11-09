@@ -278,9 +278,14 @@ class Agent {
       log: (m) => log(this.who, m), stopped: () => this.stopped, tracker: this.tracker });
     this.questingStarted = false;
     // 메인스토리 실행기 (7단계): 서버가 원장 증거로 판정한 다음 목표를 스케줄러 줄에 넣고 실제 행동으로 진행
+    this.statusNow = ''; // 머리 위 상태 (다시 접속하면 다시 알림)
     this.story = new StoryOrchestrator({ card, life: this.life, goals: this.goals, questing: this.questing,
       api,
       log: (m) => log(this.who, m), stopped: () => this.stopped });
+    this.story.status = (code) => { // 운전면허 진행 배지 (작업지시 4번)
+      this.statusNow = code || '';
+      if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'status', s: this.statusNow }));
+    };
     this.life.storyRunner = (task) => this.story.perform(task);
     this.life.worldVersion = () => this.world.version; // 행동 기록 공통 계약: 판단에 쓴 세계 상태 버전
     this.storyStarted = false;
@@ -376,6 +381,7 @@ class Agent {
         const w = this.wander;
         ws.send(JSON.stringify({ t: 'hello', name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z, rental: (w.driving && !this.hasOwnCar()) || undefined }));
         if (this.away) ws.send(JSON.stringify({ t: 'away', on: true }));
+        if (this.statusNow) ws.send(JSON.stringify({ t: 'status', s: this.statusNow })); // 운전면허 진행 배지 다시 알림
         this.tram.resync(); // 기다리던 · 타고 있던 열차를 서버에 다시 알림
         let last = '', lastAt = 0, prevDest = null, sentPhase = 'off', phaseAt = 0, sentRental = !!w.driving;
         timer = setInterval(() => {
