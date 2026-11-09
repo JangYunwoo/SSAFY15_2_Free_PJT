@@ -43,7 +43,7 @@ public class AgentDecisionExplanations {
     static final Pattern CODE = Pattern.compile("[A-Z][A-Z0-9_]{0,39}");
     /** 점수에 곱하는 값 이름 (실행기 life.mjs scoreOf 와 같다). 이 밖의 키는 버린다 */
     static final Set<String> FACTORS = Set.of("personality", "like", "bias", "interest", "learned", "participation", "context",
-            "repetition", "population", "profile", "goalType", "weight");
+            "repetition", "population", "profile", "goalType", "content", "weight");
     /** 후보가 빠진 이유 코드 */
     static final Map<String, String> EXCLUDE_REASONS = Map.of(
             "loop_blocked", "같은 이유로 3번 연달아 실패해 30분 쉬는 중",
