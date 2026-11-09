@@ -103,8 +103,9 @@ export class FpsDuelClient {
             if (data) { this.accept(JSON.parse(data)); if (current() && !this.connected) { this.connected = true; this.onStatus('connected'); } }
           }
         }
-      } catch (error) { if (current() && error.name !== 'AbortError') this.onError(error); }
+      } catch (error) { if (current() && error.name !== 'AbortError' && !(this.state?.mode==='battle'&&this.state.phase==='finished')) this.onError(error); }
       if (!current()) break;
+      if(this.state?.mode==='battle'&&this.state.phase==='finished')break;
       this.connected = false; this.history = []; this.pending = [];
       this.world?.stopBeams();
       this.world?.cancelPreparedAttacks();
