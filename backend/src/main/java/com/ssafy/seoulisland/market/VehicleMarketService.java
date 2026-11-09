@@ -1,6 +1,5 @@
 package com.ssafy.seoulisland.market;
 
-import com.ssafy.seoulisland.customization.CustomizationTransfer;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
 import com.ssafy.seoulisland.mvp.BusinessOperations.Result;
@@ -20,11 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 생성 AI 차량 소유권 거래 (6/12, Beta v2).
- *
- * <p>창작 거래소({@link MarketService})는 디자인 버전의 사용권을 여러 번 판다. 여기서는 실제 차 한 대
- * ({@code owned_assets})의 소유권을 한 번 판다. 결제·판매자 정산·수수료·소유권 이전·판매 완료 표시·
- * 이전 소유자의 활성 차량 해제가 한 DB 트랜잭션이다. 어느 단계가 실패해도 전부 롤백된다.
+ * 차량 복제 판매. 구매자는 별도 ID의 외형 스냅샷을 받고, 판매자는 원본과 탑승 상태를 유지한다.
+ * 판매 글은 계속 열려 있으며 구매자별 한 번만 결제한다. 결제·복제·정산은 한 트랜잭션이다.
  *
  * <p><b>잠금 순서: 참여 player UUID 오름차순 → 차량(owned_assets) → 판매 글.</b>
  * (차 보유 대수 제한 · 주차는 없다 — 차고 칸 제도 폐지.) 등록·가격 변경·취소도
@@ -40,7 +36,6 @@ public class VehicleMarketService {
     private final BusinessOperations operations;
     private final ObjectStorage storage;
     private final StorageProperties storageProperties;
-    private final CustomizationTransfer customizations;
     private final JsonMapper json;
     private final int feeBps;
     private final com.ssafy.seoulisland.economy.CoinLedger ledger;
@@ -77,16 +72,12 @@ public class VehicleMarketService {
     private com.ssafy.seoulisland.admin.ops.FeatureSwitches switches;
     @org.springframework.beans.factory.annotation.Autowired(required=false)
     void switches(com.ssafy.seoulisland.admin.ops.FeatureSwitches switches) { this.switches=switches; }
-    /** 판매 커밋 뒤 섬이 그 차를 띄운 주민을 다시 확인 (판 차가 섬에 남지 않게 · 운전을 넘겨받아 몰던 친구는 자기 차로, car-ride-along.md E8) */
-    private org.springframework.context.ApplicationEventPublisher events;
-    @org.springframework.beans.factory.annotation.Autowired(required=false)
-    void events(org.springframework.context.ApplicationEventPublisher events) { this.events=events; }
     private void requireTrade() {
         if (switches!=null) switches.require(com.ssafy.seoulisland.admin.ops.FeatureSwitch.MARKET_TRADE);
     }
 
     public VehicleMarketService(JdbcClient db,BusinessOperations operations,ObjectStorage storage,StorageProperties storageProperties,
-                                CustomizationTransfer customizations,com.ssafy.seoulisland.mail.MailService mail,
+                                VehiclePurchaseCopies copies,com.ssafy.seoulisland.mail.MailService mail,
                                 @Value("${app.market.fee-bps:500}") int feeBps,
                                 com.ssafy.seoulisland.vehiclemodel.VehicleGradeLimits gradeLimits, JsonMapper json,
                                 com.ssafy.seoulisland.economy.CoinLedger ledger) {
@@ -94,8 +85,9 @@ public class VehicleMarketService {
         this.json=json;
         this.ledger=ledger;
         if (feeBps<0 || feeBps>10000) throw new IllegalArgumentException("market fee-bps must be 0..10000");
-        this.db=db; this.operations=operations; this.storage=storage; this.storageProperties=storageProperties; this.customizations=customizations; this.mail=mail; this.feeBps=feeBps;
+        this.db=db; this.operations=operations; this.storage=storage; this.storageProperties=storageProperties; this.copies=copies; this.mail=mail; this.feeBps=feeBps;
     }
+    private final VehiclePurchaseCopies copies;
     private final com.ssafy.seoulisland.mail.MailService mail;
     private final com.ssafy.seoulisland.vehiclemodel.VehicleGradeLimits gradeLimits;
 
@@ -200,6 +192,7 @@ public class VehicleMarketService {
     /** 판매 중이면 로그인한 누구나 본다. 끝난 글은 판매자와 구매자만 본다. */
     public Map<String,Object> listingDetail(UUID account,UUID id) {
         UUID actor=player(account,false); var l=listing(id);
+        l.put("purchased", db.sql("SELECT EXISTS(SELECT 1 FROM vehicle_trades WHERE listing_id=? AND buyer_player_id=? AND purchased_vehicle_asset_id IS NOT NULL)").params(id,actor).query(Boolean.class).single());
         if(!"ACTIVE".equals(l.get("status")) && !actor.equals(l.get("sellerPlayerId"))
                 && !db.sql("SELECT EXISTS(SELECT 1 FROM vehicle_trades WHERE listing_id=? AND buyer_player_id=?)").params(id,actor).query(Boolean.class).single())
             throw new ApiProblem(404,"NOT_FOUND","판매 글을 찾을 수 없습니다.");
@@ -295,6 +288,8 @@ public class VehicleMarketService {
                 if(!actor.equals(original.get("seller_player_id"))) throw new ApiProblem(403,"NOT_VEHICLE_OWNER","내 판매 글만 바꿀 수 있습니다.");
                 row("SELECT id FROM owned_assets WHERE id=? FOR UPDATE",original.get("vehicle_asset_id"));
                 active(row("SELECT * FROM vehicle_listings WHERE id=? FOR UPDATE",id),expected);
+                if(db.sql("SELECT EXISTS(SELECT 1 FROM vehicle_trades WHERE listing_id=? AND buyer_player_id=? AND purchased_vehicle_asset_id IS NOT NULL)").params(id,actor).query(Boolean.class).single())
+                    throw new ApiProblem(409,"VEHICLE_ALREADY_PURCHASED","이미 구매한 차량이에요. 차고에서 확인해 주세요.");
                 if(price==null) update("UPDATE vehicle_listings SET status='CANCELLED',cancelled_at=now(),listing_version=listing_version+1 WHERE id=?",id);
                 else update("UPDATE vehicle_listings SET price=?,listing_version=listing_version+1 WHERE id=?",price,id);
                 log.info("vehicle_listing_{} listingId={} seller={} price={}",price==null?"cancelled":"repriced",id,actor,price);
@@ -315,6 +310,8 @@ public class VehicleMarketService {
                 requireTrade();
                 var vehicle=row("SELECT owner_player_id FROM owned_assets WHERE id=? FOR UPDATE",asset);
                 active(row("SELECT * FROM vehicle_listings WHERE id=? FOR UPDATE",id),expected);
+                if(db.sql("SELECT EXISTS(SELECT 1 FROM vehicle_trades WHERE listing_id=? AND buyer_player_id=? AND purchased_vehicle_asset_id IS NOT NULL)").params(id,actor).query(Boolean.class).single())
+                    throw new ApiProblem(409,"VEHICLE_ALREADY_PURCHASED","이미 구매한 차량이에요. 차고에서 확인해 주세요.");
                 if(actor.equals(seller)) throw new ApiProblem(409,"OWN_VEHICLE","자신의 차량은 구매할 수 없습니다.");
                 // 등록 뒤 소유·상태가 바뀌었으면(운영 정지 등) 판매 글을 믿지 않는다.
                 var eligibility=row(ELIGIBILITY_SELECT,asset);
@@ -333,11 +330,12 @@ public class VehicleMarketService {
                 long sellerBalance=db.sql("SELECT coin_balance FROM players WHERE id=?").param(seller).query(Long.class).single();
                 long sellerReceives=com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.apply(db,seller,com.ssafy.seoulisland.economy.CoinReasonType.MARKET_SELL,earnings);
                 if(sellerBalance>Long.MAX_VALUE-sellerReceives) throw new ApiProblem(409,"WALLET_LIMIT","판매자 지갑의 잔액 한도를 초과합니다.");
+                UUID purchasedAsset=copies.create(asset,actor,op,drawn);
                 UUID trade=UUID.randomUUID();
                 update("""
                     INSERT INTO vehicle_trades(id,listing_id,vehicle_asset_id,buyer_player_id,seller_player_id,listing_version,
-                        price,seller_earnings,platform_fee,fee_bps,business_operation_id) VALUES(?,?,?,?,?,?,?,?,?,?,?)
-                    """,trade,id,asset,actor,seller,expected,price,earnings,fee,feeBps,op);
+                        price,seller_earnings,platform_fee,fee_bps,business_operation_id,purchased_vehicle_asset_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+                    """,trade,id,asset,actor,seller,expected,price,earnings,fee,feeBps,op,purchasedAsset);
                 moveCoins(actor,-price,balance-price,"MARKET_BUY","BUYER_DEBIT",trade,op);
                 if(earnings>0) moveCoins(seller,earnings,sellerBalance+earnings,"MARKET_SELL","SELLER_CREDIT",trade,op);
                 long developmentBonus=ledger.creditDevelopmentBonus(seller,earnings,com.ssafy.seoulisland.economy.CoinReasonType.MARKET_SELL,trade,op);
@@ -347,23 +345,11 @@ public class VehicleMarketService {
                 mail.send(seller,com.ssafy.seoulisland.mail.MailService.Kind.VEHICLE_SOLD,"내 차가 팔렸어요",
                     buyer+"님이 내 차를 "+price+"냥에 샀어요. 수수료와 칭호 혜택을 반영해 "+paidEarnings+"냥이 들어왔어요.",
                     Map.of("buyer",buyer,"price",price,"earnings",paidEarnings,"developmentBonusCoins",developmentBonus),"vehicle-sale:"+trade);
-                update("UPDATE vehicle_listings SET status='SOLD',sold_at=now(),listing_version=listing_version+1 WHERE id=?",id);
-                update("UPDATE owned_assets SET owner_player_id=?,row_version=row_version+1,updated_at=now() WHERE id=?",actor,asset);
-                update("INSERT INTO asset_transfers(id,asset_id,from_player_id,to_player_id,transfer_type,business_operation_id) VALUES(?,?,?,?,'PURCHASE',?)",
-                    UUID.randomUUID(),asset,seller,actor,op);
-                // 이전 소유자가 이 차를 타고 있었다면 내린다. 새 소유자는 차고에서 골라 탄다.
-                if(drawn) {
-                    update("DELETE FROM player_drawn_vehicle_selections WHERE drawn_vehicle_id=?",asset);
-                    update("UPDATE drawn_vehicles SET owner_player_id=?, revision=revision+1, updated_at=now() WHERE id=?",actor,asset);
-                    if(events!=null) events.publishEvent(new com.ssafy.seoulisland.drawnvehicle.DrawnVehicleService.SelectionChanged(seller));
-                } else {
-                    update("DELETE FROM player_vehicle_selections WHERE vehicle_asset_id=?",asset);
-                    customizations.ownershipTransferred(asset,actor);
-                    if(events!=null) events.publishEvent(new com.ssafy.seoulisland.vehicle.VehicleOwnershipChanged(asset));
-                }
-                log.info("vehicle_sold tradeId={} listingId={} assetId={} seller={} buyer={} price={} fee={}",trade,id,asset,seller,actor,price,fee);
+                update("INSERT INTO asset_transfers(id,asset_id,to_player_id,transfer_type,business_operation_id) VALUES (?,?,?,'CREATE',?)",
+                    UUID.randomUUID(),purchasedAsset,actor,op);
+                log.info("vehicle_copy_sold tradeId={} listingId={} sourceAssetId={} purchasedAssetId={} seller={} buyer={} price={} fee={}",trade,id,asset,purchasedAsset,seller,actor,price,fee);
                 Map<String,Object> result=new LinkedHashMap<>();
-                result.put("tradeId",trade); result.put("listingId",id); result.put("vehicleAssetId",asset);
+                result.put("tradeId",trade); result.put("listingId",id); result.put("vehicleAssetId",purchasedAsset); result.put("sourceVehicleAssetId",asset);
                 result.put("paidCoins",price); result.put("sellerEarnings",paidEarnings); result.put("platformFee",fee);
                 result.put("developmentBonusCoins",developmentBonus);
                 result.put("coinBalance",balance-price);
@@ -376,16 +362,22 @@ public class VehicleMarketService {
         update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type,reason_id,business_operation_id,leg_type) VALUES(?,?,?,?,?,?,?,?)",
             UUID.randomUUID(),player,delta,balance,reason,trade,op,leg);
     }
-    /** 관리자용 정합성 점검. 거래마다 판매 완료·소유권 이력·구매자 차감·판매자 입금이 맞아야 한다. */
+    /** 관리자용 정합성 점검. 기존 이전 거래와 새 복제 거래의 이력·구매자 차감·판매자 입금을 각각 검증한다. */
     @Transactional(readOnly=true,isolation=org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
     public Object metrics(UUID account) {
         var r=row("""
             SELECT (SELECT count(*) FROM vehicle_listings WHERE status='ACTIVE') AS active_listings,
                    count(*) AS trades,COALESCE(sum(t.price),0) AS spent_coins,COALESCE(sum(t.seller_earnings),0) AS seller_earnings,
                    COALESCE(sum(t.platform_fee),0) AS platform_fees,
-                   count(*) FILTER (WHERE l.status<>'SOLD'
-                     OR NOT EXISTS(SELECT 1 FROM asset_transfers a WHERE a.business_operation_id=t.business_operation_id AND a.asset_id=t.vehicle_asset_id
-                                    AND a.from_player_id=t.seller_player_id AND a.to_player_id=t.buyer_player_id AND a.transfer_type='PURCHASE')
+                   count(*) FILTER (WHERE
+                     (t.purchased_vehicle_asset_id IS NULL AND (l.status<>'SOLD'
+                       OR NOT EXISTS(SELECT 1 FROM asset_transfers a WHERE a.business_operation_id=t.business_operation_id AND a.asset_id=t.vehicle_asset_id
+                         AND a.from_player_id=t.seller_player_id AND a.to_player_id=t.buyer_player_id AND a.transfer_type='PURCHASE')))
+                     OR (t.purchased_vehicle_asset_id IS NOT NULL AND (
+                       t.purchased_vehicle_asset_id=t.vehicle_asset_id
+                       OR NOT EXISTS(SELECT 1 FROM owned_assets a WHERE a.id=t.purchased_vehicle_asset_id AND a.owner_player_id=t.buyer_player_id)
+                       OR NOT EXISTS(SELECT 1 FROM asset_transfers a WHERE a.business_operation_id=t.business_operation_id AND a.asset_id=t.purchased_vehicle_asset_id
+                         AND a.from_player_id IS NULL AND a.to_player_id=t.buyer_player_id AND a.transfer_type='CREATE')))
                      OR COALESCE((SELECT sum(c.amount) FROM coin_transactions c WHERE c.reason_id=t.id AND c.player_id=t.buyer_player_id AND c.reason_type='MARKET_BUY'),0)<>-t.price
                      OR COALESCE((SELECT sum(c.amount) FROM coin_transactions c WHERE c.reason_id=t.id AND c.player_id=t.seller_player_id AND c.reason_type='MARKET_SELL'),0)<>t.seller_earnings
                    ) AS inconsistent_trades
