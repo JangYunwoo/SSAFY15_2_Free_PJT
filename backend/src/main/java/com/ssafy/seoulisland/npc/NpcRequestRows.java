@@ -108,6 +108,15 @@ class NpcRequestRows implements NpcRequestStore {
     }
 
     @Override
+    @Transactional
+    public void abandon(UUID player, UUID requestId) {
+        // 완료와 같은 잠금 순서: 포기와 보상 지급 중 한 쪽만 먼저 실행된다.
+        db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(player).query(UUID.class).single();
+        db.sql("DELETE FROM npc_requests WHERE id=? AND player_id=? AND state IN ('open','ready')")
+                .params(requestId,player).update();
+    }
+
+    @Override
     public long duplicateRewards(Instant since) {
         return db.sql("""
                 SELECT count(*) FROM (

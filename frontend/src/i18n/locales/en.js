@@ -894,6 +894,7 @@ export default Object.freeze({
   residentMuteAria: 'Mute {name}',
   residentUnmute: 'Hear this resident again',
   residentMute: 'Mute this resident',
+  questLogAbandon: 'Abandon quest', questLogAbandonTitle: 'Abandon this quest?', questLogAbandonWarning: 'You will not receive this quest’s reward. Collected items stay in your bag and count toward the quest when you accept it again.', questLogAbandonKeep: 'Keep quest', questLogAbandonConfirm: 'Abandon quest', questLogAbandonBusy: 'Abandoning…', questLogAbandoned: 'Quest abandoned.',
   questLogLoginRequired: 'Sign in from the start screen to view quests.',
   questLogLoadFailed: 'Could not load quests.',
   questLogClaimed: 'Complete! You received {amount} Nyang.',
