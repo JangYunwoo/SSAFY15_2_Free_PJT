@@ -40,10 +40,10 @@ export function accountTabCount(summary, type) {
 
 // ---------- 목록 ----------
 
-export const LIST_DEFAULTS = Object.freeze({ page: 1, size: 20, q: '', status: 'all', place: '', goal: '', problem: 'all', sort: 'problems' });
+export const LIST_DEFAULTS = Object.freeze({ page: 1, size: 20, q: '', status: 'all', place: '', goal: '', problem: 'all', sort: 'name' });
 export const PAGE_SIZES = [10, 20, 50, 100];
 export const LIST_SORTS = [['problems', '문제 심각한 순'], ['name', '이름순'], ['progress', '진행률 높은 순'], ['recent', '최근 활동순']];
-export const LIST_STATUS = [['all', '전체'], ['online', '접속 중'], ['duty', '출근 중'], ['offline', '접속 안 함'], ['disabled', '꺼짐']];
+export const LIST_STATUS = [['all', '전체'], ['active', '활동 중'], ['online', '접속 중'], ['duty', '출근 중'], ['offduty', '퇴근'], ['offline', '접속 안 함'], ['disabled', '꺼짐']];
 export const LIST_PROBLEMS = [['all', '문제 전체'], ['any', '문제 있음'], ['high', '바로 봐야 함'], ['none', '문제 없음']];
 const PREFS_KEY = 'admin.agentList.v1';
 

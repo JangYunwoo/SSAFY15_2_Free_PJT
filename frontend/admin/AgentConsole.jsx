@@ -87,7 +87,7 @@ export function CreateButtons({ onCreate }) {
 }
 
 /** 에이전트 목록 (서버 페이지네이션). fixed 는 고정 필터 (경고 · 실패 화면은 problem=any) */
-export function AgentConsole({ setError, onCreate, fixed = null, title = null }) {
+export function AgentConsole({ setError, onCreate, fixed = null, title = null, refreshMs = 0 }) {
   const [prefs] = useState(() => readListPrefs(browserStorage()));
   const [query, setQuery] = useState(() => ({ ...LIST_DEFAULTS, ...prefs, ...(fixed || {}) }));
   const [text, setText] = useState('');
@@ -95,6 +95,7 @@ export function AgentConsole({ setError, onCreate, fixed = null, title = null })
   const [loading, setLoading] = useState(false);
   const [slow, setSlow] = useState(false);
   const [error, setLocalError] = useState('');
+  const [notice, setNotice] = useState('');
   const [selected, setSelected] = useState(() => new Set());
   const [openId, setOpenId] = useState(null);
   const seq = useRef(0);
@@ -108,6 +109,11 @@ export function AgentConsole({ setError, onCreate, fixed = null, title = null })
       .finally(() => { clearTimeout(timer); if (seq.current === mine) setLoading(false); });
   }, [query]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!refreshMs) return undefined;
+    const timer = window.setInterval(() => { if (!document.hidden) load(); }, refreshMs);
+    return () => window.clearInterval(timer);
+  }, [load, refreshMs]);
   const set = (patch) => setQuery((q) => {
     const next = { ...q, ...patch, page: patch.page ?? 1 };
     if (patch.size || patch.sort) saveListPrefs(browserStorage(), { size: next.size, sort: next.sort });
@@ -117,14 +123,43 @@ export function AgentConsole({ setError, onCreate, fixed = null, title = null })
   const state = listState({ loading, error, data, slow });
   const toggle = (id) => setSelected((before) => { const next = new Set(before); if (next.has(id)) next.delete(id); else next.add(id); return next; });
   const open = rows.find((a) => a.playerId === openId) || null;
+  const changeDuty = (agent, onDuty) => {
+    const label = onDuty ? '출근' : '퇴근';
+    setNotice(`${agent.nickname} ${label} 요청 중…`);
+    call('POST', '/admin/agents/duty', { playerIds: [agent.playerId], onDuty, reason: autoReason(`${agent.nickname} ${label}`) })
+      .then(() => { setNotice(`${agent.nickname} ${label} 요청 완료 · 실행기가 최대 15초 안에 반영합니다.`); load(); })
+      .catch((e) => { setNotice(''); setError(why(e)); });
+  };
+  const rename = async (agent) => {
+    const nickname = (await askText('새 닉네임 (1~8글자)', agent.nickname))?.trim();
+    if (!nickname || nickname === agent.nickname) return;
+    call('PATCH', `/admin/agents/${agent.playerId}`, { nickname, reason: autoReason(`${agent.nickname} 이름 변경`) })
+      .then(() => { setNotice(`${agent.nickname}의 이름을 ${nickname}(으)로 바꿨어요.`); load(); })
+      .catch((e) => setError(why(e)));
+  };
+  const remove = async (agent) => {
+    if (!(await askConfirm(`${agent.nickname} 에이전트를 삭제할까요? 계정과 카드는 비활성화하고 활동 기록은 보존합니다.`, { title: '에이전트 삭제', danger: true }))) return;
+    call('DELETE', `/admin/agents/${agent.playerId}`, { reason: autoReason(`${agent.nickname} 에이전트 삭제`) })
+      .then(() => { setNotice(`${agent.nickname} 에이전트를 삭제했어요.`); setSelected((s) => { const n = new Set(s); n.delete(agent.playerId); return n; }); setOpenId(null); load(); })
+      .catch((e) => setError(why(e)));
+  };
+  const statusCounts = data?.statusCounts || {};
   return (
     <div className="agent-console">
       {title && <h3>{title}</h3>}
       {onCreate && <CreateButtons onCreate={onCreate} />}
+      {!fixed?.status && <div className="agent-status-shortcuts" role="group" aria-label="빠른 상태 필터">
+        {[['all', '전체'], ['active', '활동 중'], ['online', '접속 중'], ['duty', '출근 중'], ['offduty', '퇴근']].map(([id, label]) => (
+          <button type="button" key={id} className={query.status === id ? 'on' : 'ghost'} aria-pressed={query.status === id} onClick={() => set({ status: id })}>
+            {label}{statusCounts[id] != null ? ` ${statusCounts[id]}명` : ''}
+          </button>
+        ))}
+        {data?.at && <small className="muted">마지막 갱신 {new Date(data.at).toLocaleTimeString('ko-KR')}</small>}
+      </div>}
       <form className="row" onSubmit={(e) => { e.preventDefault(); set({ q: text.trim() }); }}>
         <input aria-label="에이전트 검색" placeholder="이름 검색" value={text} onChange={(e) => setText(e.target.value)} />
         <button type="submit" className="ghost">찾기</button>
-        <select aria-label="상태" value={query.status} onChange={(e) => set({ status: e.target.value })}>{LIST_STATUS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+        {!fixed?.status && <select aria-label="상태" value={query.status} onChange={(e) => set({ status: e.target.value })}>{LIST_STATUS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>}
         <select aria-label="장소" value={query.place} onChange={(e) => set({ place: e.target.value })}>
           <option value="">모든 장소</option>{(data?.places || []).map((p) => <option key={p} value={p}>{placeLabel(p)}</option>)}</select>
         <input aria-label="목표 검색" placeholder="목표 (예: 집)" value={query.goal} onChange={(e) => set({ goal: e.target.value })} style={{ width: 110 }} />
@@ -135,13 +170,14 @@ export function AgentConsole({ setError, onCreate, fixed = null, title = null })
       </form>
       {state.kind !== 'ok' && <p className={state.kind === 'error' ? 'error' : 'muted'} role={state.kind === 'error' ? 'alert' : 'status'}>
         {state.text} {state.retry && <button type="button" className="ghost" onClick={load}>다시 시도</button>}</p>}
+      {notice && <p role="status" className="agent-notice">{notice}</p>}
       <div className="agent-layout">
         <div className="agent-table-wrap">
           <table className="agent-table">
             <thead><tr>
               <th><input type="checkbox" aria-label="이 쪽 전체 선택" checked={rows.length > 0 && rows.every((a) => selected.has(a.playerId))}
                 onChange={(e) => setSelected(e.target.checked ? new Set(rows.map((a) => a.playerId)) : new Set())} /></th>
-              <th>닉네임</th><th>유형</th><th>현재 행동</th><th>현재 위치</th><th>진행도</th><th>대기 이유</th><th>최근 실패</th><th>다음 행동</th><th>접속 상태</th>
+              <th>닉네임</th><th>유형</th><th>현재 행동</th><th>현재 위치</th><th>진행도</th><th>대기 이유</th><th>최근 실패</th><th>다음 행동</th><th>최근 활동</th><th>접속 상태</th><th>빠른 작업</th>
             </tr></thead>
             <tbody>{rows.map((a) => {
               const p = problemText(a);
@@ -158,7 +194,13 @@ export function AgentConsole({ setError, onCreate, fixed = null, title = null })
                   <td className={a.stuck ? 'error' : undefined}>{waitText(a)}</td>
                   <td>{lastFailureText(a)}</td>
                   <td>{a.nextGoal || '-'}</td>
+                  <td>{a.lastActivityAt || a.lastSeenAt ? when(a.lastActivityAt || a.lastSeenAt) : '-'}</td>
                   <td>{presenceText(a)}</td>
+                  <td className="agent-quick-actions" onClick={(e) => e.stopPropagation()}>
+                    <button type="button" onClick={() => changeDuty(a, !a.onDuty)}>{a.onDuty ? '퇴근' : '출근'}</button>
+                    <button type="button" className="ghost" onClick={() => rename(a)}>이름</button>
+                    <button type="button" className="ghost danger" onClick={() => remove(a)}>삭제</button>
+                  </td>
                 </tr>
               );
             })}</tbody>
@@ -172,31 +214,40 @@ export function AgentConsole({ setError, onCreate, fixed = null, title = null })
         </div>
         {open && <DetailPanel row={open} onClose={() => setOpenId(null)} onChanged={load} setError={setError} />}
       </div>
-      {selected.size > 0 && <CommandBar ids={[...selected]} names={rows.filter((a) => selected.has(a.playerId)).map((a) => a.nickname)}
+      {selected.size > 0 && <CommandBar ids={[...selected]} agents={rows.filter((a) => selected.has(a.playerId))}
         onDone={load} onClear={() => setSelected(new Set())} setError={setError} />}
     </div>
   );
 }
 
 /** 여러 명 선택 시 화면 아래 고정 명령창 */
-function CommandBar({ ids, names, onDone, onClear, setError }) {
+function CommandBar({ ids, agents, onDone, onClear, setError }) {
   const [mode, setMode] = useState('once');
   const [hours, setHours] = useState(2);
+  const [notice, setNotice] = useState('');
+  const offDuty = agents.filter((a) => !a.onDuty).length;
   const send = async (activity) => {
     if (mode === 'once' && activity && !ONCE_OK.has(activity)) { setError('이 행동은 "당분간 우선"으로 지시해 주세요.'); return; }
     if (mode === 'prefer' && activity && !PREFER_OK.has(activity)) { setError('이 행동은 "지금 한 번 실행"으로 지시해 주세요.'); return; }
     let place = null;
     if (activity === 'place') { place = await askText('이동할 장소 ID (예: coex, noryangjin, gyeongbok)'); if (!place) return; }
     const label = MODES.find(([m]) => m === mode)[1];
-    const what = `${names.length}명에게 "${label}${activity ? ` · ${ACT_LABEL[activity] || '장소 이동'}` : ''}" 지시`;
-    // 여러 명 한꺼번에 = 대량 변경: 이유는 묻지 않고 최종 확인만 (작업지시 6번)
-    if (ids.length > 1 && !(await askConfirm(`${what} — 진행할까요?
-${names.join(', ')}`, { title: '일괄 지시', danger: true }))) return;
+    const what = `${ids.length}명에게 "${label}${activity ? ` · ${ACT_LABEL[activity] || '장소 이동'}` : ''}" 지시`;
     const reason = autoReason(what);
     const body = { playerIds: ids, mode, reason: reason.trim() };
     if (activity === 'place') body.place = place.trim(); else if (activity) body.activity = activity;
     if (mode === 'prefer') body.hours = Number(hours) || 2;
-    call('POST', '/admin/agents/command-mode', body).then(onDone).catch((e) => setError(why(e)));
+    setNotice('명령 요청 중…');
+    call('POST', '/admin/agents/command-mode', body).then((r) => {
+      setNotice(`${r.clockedIn ? `${r.clockedIn}명 출근 후 ` : ''}${r.count}명에게 바로 지시했어요.`); onDone();
+    }).catch((e) => { setNotice(''); setError(why(e)); });
+  };
+  const duty = (onDuty) => {
+    const label = onDuty == null ? '자동 교대 복귀' : onDuty ? '선택 출근' : '선택 퇴근';
+    setNotice(`${label} 요청 중…`);
+    call('POST', '/admin/agents/duty', { playerIds: ids, onDuty, reason: autoReason(label) })
+      .then((r) => { setNotice(`${r.changed}명 ${label} 요청 완료 · 최대 15초 안에 반영합니다.`); onDone(); })
+      .catch((e) => { setNotice(''); setError(why(e)); });
   };
   const natural = async () => {
     const text = await askText('자연어로 지시하세요. 예: 모두 코엑스로 가서 구경해');
@@ -207,6 +258,10 @@ ${names.join(', ')}`, { title: '일괄 지시', danger: true }))) return;
   return (
     <div className="command-bar" role="region" aria-label="일괄 명령">
       <b>{ids.length}명</b>
+      <button type="button" onClick={() => duty(true)}>선택 출근</button>
+      <button type="button" className="ghost" onClick={() => duty(false)}>선택 퇴근</button>
+      <button type="button" className="ghost" onClick={() => duty(null)}>자동 교대 복귀</button>
+      {offDuty > 0 && <small className="command-duty-hint">퇴근 {offDuty}명은 행동을 누르면 자동 출근</small>}
       <select aria-label="명령 모드" value={mode} onChange={(e) => setMode(e.target.value)}>{MODES.map(([m, l]) => <option key={m} value={m}>{l}</option>)}</select>
       {mode === 'prefer' && <label>시간 <input type="number" min={1} max={24} value={hours} onChange={(e) => setHours(e.target.value)} style={{ width: 56 }} /></label>}
       {['once', 'prefer'].includes(mode) ? COMMAND_GROUPS.map((g) => (
@@ -215,6 +270,7 @@ ${names.join(', ')}`, { title: '일괄 지시', danger: true }))) return;
       )) : <button type="button" onClick={() => send(null)}>{MODES.find(([m]) => m === mode)[1]}</button>}
       <button type="button" className="ghost" onClick={natural}>자연어 지시</button>
       <button type="button" className="ghost" onClick={onClear}>선택 해제</button>
+      {notice && <span role="status" className="command-result">{notice}</span>}
     </div>
   );
 }

@@ -61,6 +61,21 @@ class AgentRosterTest {
     }
 
     @Test
+    @DisplayName("개별 출퇴근은 전역 교대보다 우선하고, 관리자가 끈 에이전트는 개별 출근도 막는다")
+    void 개별_출퇴근() {
+        Instant now = Instant.parse("2026-11-07T05:00:00Z");
+        Member on = new Member(UUID.randomUUID(), "개별출근", null, true, true);
+        Member out = new Member(UUID.randomUUID(), "개별퇴근", null, true, false);
+        Member disabled = new Member(UUID.randomUUID(), "꺼짐", null, false, true);
+        List<Member> all = List.of(on, out, disabled);
+        assertThat(AgentRoster.decide(on, all, new Settings("all_out", 0, 3), now))
+                .extracting(AgentRoster.Duty::onDuty, AgentRoster.Duty::forced, AgentRoster.Duty::mode)
+                .containsExactly(true, true, "individual");
+        assertThat(AgentRoster.decide(out, all, new Settings("all_in", 3, 3), now).onDuty()).isFalse();
+        assertThat(AgentRoster.decide(disabled, all, new Settings("all_in", 3, 3), now).onDuty()).isFalse();
+    }
+
+    @Test
     @DisplayName("에이전트가 목표보다 적으면 모두 출근한다")
     void 적을_때() {
         List<Member> four = fifty().subList(0, 4);

@@ -15,8 +15,27 @@ if (!process.env.VITE_BUILD_VERSION) {
 const backendPort = process.env.BACKEND_PORT || '8080';
 const backendHost = process.env.BACKEND_HOST || 'localhost';
 
+// 땅 그림 바닥 종류를 배포 빌드 때 구움 (scripts/bake-ground.mjs · src/game/groundKinds.js)
+//  import groundBakeUrl from 'virtual:ground-bake' → 빌드: 해시 붙은 파일 주소 · 개발 서버: null (그 자리에서 계산)
+function groundBakePlugin() {
+  const ID = 'virtual:ground-bake', RID = '\0' + ID;
+  let build = false;
+  return {
+    name: 'ground-bake',
+    configResolved(c) { build = c.command === 'build'; },
+    resolveId(id) { return id === ID ? RID : null; },
+    async load(id) {
+      if (id !== RID) return null;
+      if (!build) return 'export default null;';
+      const { bakeGround } = await import('./scripts/bake-ground.mjs');
+      const ref = this.emitFile({ type: 'asset', name: 'ground-kinds.bin', source: await bakeGround() });
+      return `export default import.meta.ROLLUP_FILE_URL_${ref};`;
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), groundBakePlugin()],
   base: './',
   server: {
     port: 5173,

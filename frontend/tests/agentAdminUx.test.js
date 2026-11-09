@@ -33,22 +33,22 @@ test('탭 숫자: 유형별로 따로 세고 시험 탭은 봇 + 시험 계정(�
 test('목록 질의: 쪽 · 크기는 늘 보내고, 기본값과 같은 필터는 뺀다', () => {
   assert.equal(boardQuery({}), 'page=1&size=20');
   assert.equal(boardQuery({ page: 3, size: 50, q: '수달', status: 'online', place: 'coex', goal: '집', problem: 'high', sort: 'name' }),
-    'page=3&size=50&q=%EC%88%98%EB%8B%AC&status=online&place=coex&goal=%EC%A7%91&problem=high&sort=name');
+    'page=3&size=50&q=%EC%88%98%EB%8B%AC&status=online&place=coex&goal=%EC%A7%91&problem=high');
   assert.equal(boardQuery({ ...LIST_DEFAULTS, q: '' }), 'page=1&size=20');
 });
 
 test('운영자 설정: 페이지 크기 · 정렬만 기억하고, 이상한 값 · 막힌 저장소면 기본값', () => {
   const store = new Map();
   const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
-  assert.deepEqual(readListPrefs(storage), { size: 20, sort: 'problems' });
+  assert.deepEqual(readListPrefs(storage), { size: 20, sort: 'name' });
   assert.equal(saveListPrefs(storage, { size: 50, sort: 'progress' }), true);
   assert.deepEqual(readListPrefs(storage), { size: 50, sort: 'progress' });
   store.set('admin.agentList.v1', JSON.stringify({ size: 9999, sort: 'drop table' }));
-  assert.deepEqual(readListPrefs(storage), { size: 20, sort: 'problems' });
+  assert.deepEqual(readListPrefs(storage), { size: 20, sort: 'name' });
   const blocked = { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('denied'); } };
-  assert.deepEqual(readListPrefs(blocked), { size: 20, sort: 'problems' });
+  assert.deepEqual(readListPrefs(blocked), { size: 20, sort: 'name' });
   assert.equal(saveListPrefs(blocked, { size: 10, sort: 'name' }), false);
-  assert.deepEqual(readListPrefs(null), { size: 20, sort: 'problems' });
+  assert.deepEqual(readListPrefs(null), { size: 20, sort: 'name' });
 });
 
 test('6칸 요약: 접속 · 출근 한 줄, 목표 · 진행률, 경고 여러 개는 "문제 n개" 하나', () => {

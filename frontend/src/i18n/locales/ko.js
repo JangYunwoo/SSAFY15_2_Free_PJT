@@ -74,6 +74,7 @@ export default Object.freeze({
   adminTabChecklist: 'QA 체크리스트',
   adminTabReports: '신고함',
   adminTabPlayers: '유저',
+  adminTabActiveAccounts: '활동 중 계정',
   adminTabChatHistory: '채팅 내역',
   adminTabCampaigns: '보상 캠페인',
   adminTabNotices: '공지 · 점검',

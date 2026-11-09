@@ -118,7 +118,7 @@ class AgentBoardApiTest {
         Map<String, String> admin = admin();
         Res page = api().sendWithHeaders("GET", "/api/v1/admin/agents/board/page?q=" + "쪽보드" + "&size=5", null, admin);
         assertThat(page.status()).isEqualTo(200);
-        assertThat(page.body()).containsKeys("agents", "page", "size", "total", "totalPages", "allAgents", "places");
+        assertThat(page.body()).containsKeys("agents", "page", "size", "total", "totalPages", "allAgents", "places", "statusCounts", "fast");
         assertThat(page.body()).containsEntry("size", 5).containsEntry("page", 1);
         Map<String, Object> me = row(page, "쪽보드둘");
         assertThat(me).containsKeys("status", "onDuty", "doing", "goalSummary", "goalProgress", "problems", "severity", "problemLabels");
@@ -128,6 +128,8 @@ class AgentBoardApiTest {
         assertThat((List<Object>) none.body().get("agents")).noneMatch(x -> "쪽보드둘".equals(((Map<String, Object>) x).get("nickname")));
         Res empty = api().sendWithHeaders("GET", "/api/v1/admin/agents/board/page?q=없는이름없는이름", null, admin);
         assertThat(empty.body()).containsEntry("total", 0);
+        Res active = api().sendWithHeaders("GET", "/api/v1/admin/agents/board/page?q=쪽보드&status=active&sort=name", null, admin);
+        assertThat(row(active, "쪽보드둘")).containsEntry("status", "접속 중");
         assertThat(api().send("GET", "/api/v1/admin/agents/board/page", null, api().newSession()).status()).isEqualTo(403);
     }
 
@@ -197,7 +199,10 @@ class AgentBoardApiTest {
         String a = agent("보드명령", "{}");
         UUID id = player(a);
         Map<String, String> admin = admin();
-        api().sendWithHeaders("POST", "/api/v1/admin/agents/command-mode", Map.of("playerIds", List.of(id), "mode", "once", "activity", "fishing", "reason", "시험"), admin);
+        api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("mode", "all_out", "reason", "자동 출근 시험 준비"), admin);
+        Res once = api().sendWithHeaders("POST", "/api/v1/admin/agents/command-mode", Map.of("playerIds", List.of(id), "mode", "once", "activity", "fishing", "reason", "시험"), admin);
+        assertThat(once.body()).containsEntry("clockedIn", 1);
+        assertThat(jdbc.queryForObject("SELECT settings->>'forceDuty' FROM agent_runtime_controls WHERE player_id=?", String.class, id)).isEqualTo("true");
         assertThat(jdbc.queryForObject("SELECT forced_activity FROM agent_runtime_controls WHERE player_id=?", String.class, id)).isEqualTo("fishing");
         Res prefer = api().sendWithHeaders("POST", "/api/v1/admin/agents/command-mode",
                 Map.of("playerIds", List.of(id), "mode", "prefer", "activity", "farming", "hours", 3, "reason", "농사 우선"), admin);
@@ -212,5 +217,25 @@ class AgentBoardApiTest {
         assertThat(jdbc.queryForObject("SELECT stats::text FROM agent_runtime_controls WHERE player_id=?", String.class, id)).isEqualTo("{}");
         assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/command-mode",
                 Map.of("playerIds", List.of(id), "mode", "prefer", "activity", "hacking", "reason", "x"), admin).status()).isEqualTo(400);
+        api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("mode", "auto", "targetOnline", 30, "reason", "기본값으로"), admin);
+    }
+
+    @Test
+    @DisplayName("에이전트 목록에서 이름을 함께 바꾸고 소프트 삭제한다")
+    void 이름변경_삭제() {
+        String a = agent("바꾸기전", "{}");
+        UUID id = player(a);
+        Map<String, String> admin = admin();
+        Res renamed = api().sendWithHeaders("PATCH", "/api/v1/admin/agents/" + id,
+                Map.of("nickname", "바꾼이름", "reason", "운영 정리"), admin);
+        assertThat(renamed.status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT nickname FROM players WHERE id=?", String.class, id)).isEqualTo("바꾼이름");
+        assertThat(jdbc.queryForObject("SELECT card->>'nickname' FROM agent_cards WHERE login_id=(SELECT provider_subject FROM auth_identities ai JOIN players p ON p.account_id=ai.account_id WHERE p.id=? AND ai.provider='LOCAL')", String.class, id)).isEqualTo("바꾼이름");
+        Res deleted = api().sendWithHeaders("DELETE", "/api/v1/admin/agents/" + id, Map.of("reason", "운영 삭제"), admin);
+        assertThat(deleted.body()).containsEntry("deleted", true);
+        assertThat(jdbc.queryForObject("SELECT status FROM accounts a JOIN players p ON p.account_id=a.id WHERE p.id=?", String.class, id)).isEqualTo("DELETED");
+        assertThat(jdbc.queryForObject("SELECT enabled FROM agent_cards WHERE nickname='바꾼이름'", Boolean.class)).isFalse();
+        assertThat(api().sendWithHeaders("GET", "/api/v1/admin/agents/board/page?q=바꾼이름", null, admin).body())
+                .containsEntry("total", 0);
     }
 }

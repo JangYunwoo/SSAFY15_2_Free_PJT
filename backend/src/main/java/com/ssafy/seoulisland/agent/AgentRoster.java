@@ -60,7 +60,10 @@ public class AgentRoster {
     /** 실행기는 15초마다 묻는다. 이 시간 안에 읽지 않은 출근 대상은 "전달 안 됨"으로 센다 */
     static final Duration ACK_GRACE = Duration.ofMinutes(2);
 
-    record Member(UUID playerId, String nickname, List<Integer> activeHours, boolean enabled) {
+    record Member(UUID playerId, String nickname, List<Integer> activeHours, boolean enabled, Boolean forcedDuty) {
+        Member(UUID playerId, String nickname, List<Integer> activeHours, boolean enabled) {
+            this(playerId, nickname, activeHours, enabled, null);
+        }
     }
 
     /** forced: 관리자 모두 출근 — 실행기는 교대 퇴근 · 개인 귀가 · 쉬러 나가기를 멈춘다 */
@@ -120,7 +123,32 @@ public class AgentRoster {
                   settings_version=agent_workforce.settings_version + CASE WHEN ? THEN 1 ELSE 0 END,
                   updated_by=EXCLUDED.updated_by,updated_at=CASE WHEN ? THEN now() ELSE agent_workforce.updated_at END
                 """).params(mode, target, shift, on, off, adminId, changed, changed).update();
+        if (in.get("mode") != null) {
+            db.sql("UPDATE agent_runtime_controls SET settings=settings-'forceDuty',updated_at=now() WHERE settings->'forceDuty' IS NOT NULL").update();
+        }
         return settings();
+    }
+
+    /** 관리자 목록에서 고른 에이전트를 즉시 출근/퇴근시키거나(null) 자동 교대로 돌린다. */
+    public int setDuty(UUID adminId, List<UUID> playerIds, Boolean onDuty) {
+        List<UUID> ids = playerIds == null ? List.of() : playerIds.stream().distinct().toList();
+        if (ids.isEmpty() || ids.size() > 100 || ids.stream().anyMatch(id -> !accounts.isAgent(id)))
+            throw new ApiProblem(400, "INVALID_PLAYERS", "에이전트를 1~100명 선택해 주세요.");
+        for (UUID id : ids) {
+            if (onDuty == null) {
+                db.sql("""
+                        INSERT INTO agent_runtime_controls(player_id,settings,updated_at) VALUES (?,'{}'::jsonb,now())
+                        ON CONFLICT (player_id) DO UPDATE SET settings=agent_runtime_controls.settings-'forceDuty',updated_at=now()
+                        """).param(id).update();
+            } else {
+                db.sql("""
+                        INSERT INTO agent_runtime_controls(player_id,settings,updated_at) VALUES (?,jsonb_build_object('forceDuty',?),now())
+                        ON CONFLICT (player_id) DO UPDATE SET settings=agent_runtime_controls.settings || EXCLUDED.settings,updated_at=now()
+                        """).params(id, onDuty).update();
+            }
+        }
+        db.sql("UPDATE agent_workforce SET settings_version=settings_version+1,updated_by=?,updated_at=now() WHERE id=1").param(adminId).update();
+        return ids.size();
     }
 
     /** "09:30" · 570(분) → 하루 중 분 (KST). 비면 fallback */
@@ -181,8 +209,10 @@ public class AgentRoster {
             JsonNode card = json.readTree(rs.getString(3));
             JsonNode hours = card.path("profile").path("activeHours");
             List<Integer> active = hours.isArray() && hours.size() == 2 ? List.of(hours.get(0).asInt(), hours.get(1).asInt()) : null;
-            boolean enabled = !json.readTree(rs.getString(4)).path("enabled").isBoolean() || json.readTree(rs.getString(4)).path("enabled").asBoolean();
-            return new Member(rs.getObject(1, UUID.class), rs.getString(2), active, enabled);
+            JsonNode settings = json.readTree(rs.getString(4));
+            boolean enabled = !settings.path("enabled").isBoolean() || settings.path("enabled").asBoolean();
+            Boolean forcedDuty = settings.path("forceDuty").isBoolean() ? settings.path("forceDuty").asBoolean() : null;
+            return new Member(rs.getObject(1, UUID.class), rs.getString(2), active, enabled, forcedDuty);
         }).list();
     }
 
@@ -194,6 +224,17 @@ public class AgentRoster {
         Instant now = clock.instant();
         if (me == null) return new Duty(true, null, "카드 없음 (교대 밖)", s.mode(), false);
         return decide(me, all, effective(s, humanOnline()), now);
+    }
+
+    /** 한 번 계산한 현재 출근 상태. 관리자 목록과 출근자 화면이 닉네임이 아니라 ID로 정확히 연결한다. */
+    public Map<UUID, Duty> dutySnapshot() {
+        Settings s = settings();
+        List<Member> all = members();
+        Settings effective = effective(s, humanOnline());
+        Instant now = clock.instant();
+        Map<UUID, Duty> out = new LinkedHashMap<>();
+        for (Member member : all) out.put(member.playerId(), decide(member, all, effective, now));
+        return out;
     }
 
     static Settings effective(Settings settings, int humanOnline) {
@@ -215,6 +256,9 @@ public class AgentRoster {
         long slot = Math.floorDiv(now.getEpochSecond() + offset, shiftSec);
         Instant until = Instant.ofEpochSecond((slot + 1) * shiftSec - offset);
         if (!me.enabled()) return new Duty(false, null, "관리자가 끔", s.mode(), false);
+        if (me.forcedDuty() != null) return me.forcedDuty()
+                ? new Duty(true, null, "관리자 개별 출근", "individual", true)
+                : new Duty(false, null, "관리자 개별 퇴근", "individual", false);
         if ("all_in".equals(s.mode())) return new Duty(true, null, "모두 출근", "all_in", true);
         if ("all_out".equals(s.mode())) return new Duty(false, null, "모두 퇴근", "all_out", false);
         if ("fixed".equals(s.mode())) {
@@ -307,7 +351,11 @@ public class AgentRoster {
         List<Member> all = members();
         Instant now = clock.instant();
         List<String> onDuty = new ArrayList<>();
-        for (Member m : all) if (decide(m, all, effective, now).onDuty()) onDuty.add(m.nickname());
+        List<UUID> onDutyIds = new ArrayList<>();
+        for (Member m : all) if (decide(m, all, effective, now).onDuty()) {
+            onDuty.add(m.nickname());
+            onDutyIds.add(m.playerId());
+        }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("mode", s.mode());
         out.put("targetOnline", s.targetOnline());
@@ -321,6 +369,7 @@ public class AgentRoster {
         out.put("expectedOnDuty", onDuty.size());
         out.put("onDutyNow", onDuty.size());
         out.put("onDuty", onDuty);
+        out.put("onDutyIds", onDutyIds);
         out.put("version", s.version());
         out.put("fixedOn", clockText(s.fixedOnMinute()));
         out.put("fixedOff", clockText(s.fixedOffMinute()));

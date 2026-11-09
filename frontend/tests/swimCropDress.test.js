@@ -17,7 +17,7 @@ const boxOf = (av, pred) => { av.root.updateMatrixWorld(true); const b = new THR
 test('크롭 수영복 원피스 3벌: 한벌옷 부위 · 수영복 카테고리 · 개별 판매 (세트 · 희귀도 없음) · 그림 PNG 1024×1024 RGBA', () => {
   for (const [id, tail] of Object.entries(DRESSES)) {
     const it = CUSTOM_ITEMS[id];
-    assert.deepEqual([it?.slot, it?.category, it?.style, it?.tail, it?.price], ['onepiece', 'swim', 'cropdress', tail, 2400], id);
+    assert.deepEqual([it?.slot, it?.category, it?.style, it?.tail, it?.price, it?.gender], ['onepiece', 'swim', 'cropdress', tail, 2400, 'f'], `${id} (여자 캐릭터만)`);
     assert.ok(it.png && !it.reward && !('rarity' in it) && !('set' in it), id);
     const file = new URL(`../public/textures/${it.png}.png`, import.meta.url);
     assert.ok(existsSync(file), it.png);
@@ -27,13 +27,13 @@ test('크롭 수영복 원피스 3벌: 한벌옷 부위 · 수영복 카테고�
   assert.deepEqual(wearPatch('bottom', 'skirt_h_black'), { bottom: 'skirt_h_black', onepiece: 'none' }, '하의를 입으면 원피스를 벗음');
 });
 
-test('수영복 칸: 상점 · 피팅룸 칸에 한벌옷 바로 다음 · 수영복만 모이고 한벌옷 칸에서는 빠짐 · 입고 벗는 부위는 한벌옷', () => {
+test('수영복 칸: 상점 · 피팅룸 칸에 한벌옷 바로 다음 · 수영복만 모이고 한벌옷 칸에서는 빠짐 · 여자가 입고 벗는 부위는 한벌옷', () => {
   const tabs = SHOP_TABS.map(([t]) => t);
   assert.equal(tabs[tabs.indexOf('onepiece') + 1], SWIM_TAB);
   assert.equal(Object.fromEntries(SHOP_TABS)[SWIM_TAB], '수영복');
-  assert.deepEqual(tabItems(SWIM_TAB).map((it) => it.id).sort(), Object.keys(DRESSES).sort());
+  assert.deepEqual(tabItems(SWIM_TAB, 'f').map((it) => it.id).sort(), Object.keys(DRESSES).sort());
   assert.ok(!tabItems('onepiece').some((it) => it.category === 'swim') && tabItems('onepiece').some((it) => it.id === 'dress_pink'));
-  assert.equal(tabSlot(SWIM_TAB), 'onepiece');
+  assert.equal(tabSlot(SWIM_TAB, 'f'), 'onepiece');
   assert.equal(tabSlot('top'), 'top');
 });
 

@@ -1998,7 +1998,8 @@
       "tail": "fox",
       "category": "swim",
       "png": "dress-gingham-tail-green",
-      "slot": "onepiece"
+      "slot": "onepiece",
+      "gender": "f"
     },
     {
       "id": "swim_dot_bunny_tail_black",
@@ -2016,7 +2017,8 @@
       "tail": "bunny",
       "category": "swim",
       "png": "dress-dot-bunny-tail-black",
-      "slot": "onepiece"
+      "slot": "onepiece",
+      "gender": "f"
     },
     {
       "id": "swim_sailor_duck_tail_blue",
@@ -2034,7 +2036,128 @@
       "tail": "duck",
       "category": "swim",
       "png": "dress-sailor-duck-tail-blue",
-      "slot": "onepiece"
+      "slot": "onepiece",
+      "gender": "f"
+    },
+    {
+      "id": "swim_trunks_stripe_navy",
+      "kind": "bottom",
+      "name": "네이비 마린 스트라이프 수영 반바지",
+      "price": 2000,
+      "style": "swimtrunks",
+      "colors": [
+        "#28406e",
+        "#ffffff"
+      ],
+      "category": "swim",
+      "png": "swim-trunks-stripe-navy",
+      "slot": "bottom",
+      "gender": "m"
+    },
+    {
+      "id": "swim_trunks_palm_teal",
+      "kind": "bottom",
+      "name": "틸 야자수 수영 반바지",
+      "price": 2000,
+      "style": "swimtrunks",
+      "colors": [
+        "#2f9c9a",
+        "#f2e6c8"
+      ],
+      "category": "swim",
+      "png": "swim-trunks-palm-teal",
+      "slot": "bottom",
+      "gender": "m"
+    },
+    {
+      "id": "swim_trunks_hibiscus_coral",
+      "kind": "bottom",
+      "name": "코랄 히비스커스 수영 반바지",
+      "price": 2000,
+      "style": "swimtrunks",
+      "colors": [
+        "#ef7d6a",
+        "#fff4e8"
+      ],
+      "category": "swim",
+      "png": "swim-trunks-hibiscus-coral",
+      "slot": "bottom",
+      "gender": "m"
+    },
+    {
+      "id": "swim_trunks_sideline_red",
+      "kind": "bottom",
+      "name": "레드 사이드라인 수영 반바지",
+      "price": 2000,
+      "style": "swimtrunks",
+      "colors": [
+        "#d8423c",
+        "#ffffff"
+      ],
+      "category": "swim",
+      "png": "swim-trunks-sideline-red",
+      "slot": "bottom",
+      "gender": "m"
+    },
+    {
+      "id": "swim_trunks_gingham_mint",
+      "kind": "bottom",
+      "name": "민트 깅엄 수영 반바지",
+      "price": 2000,
+      "style": "swimtrunks",
+      "colors": [
+        "#9fd6bd",
+        "#ffffff"
+      ],
+      "category": "swim",
+      "png": "swim-trunks-gingham-mint",
+      "slot": "bottom",
+      "gender": "m"
+    },
+    {
+      "id": "swim_trunks_duck_yellow",
+      "kind": "bottom",
+      "name": "옐로 오리 수영 반바지",
+      "price": 2000,
+      "style": "swimtrunks",
+      "colors": [
+        "#f6d36a",
+        "#5ab0e0"
+      ],
+      "category": "swim",
+      "png": "swim-trunks-duck-yellow",
+      "slot": "bottom",
+      "gender": "m"
+    },
+    {
+      "id": "swim_trunks_wave_blue",
+      "kind": "bottom",
+      "name": "블루 웨이브 수영 반바지",
+      "price": 2000,
+      "style": "swimtrunks",
+      "colors": [
+        "#1f4f8f",
+        "#ffffff"
+      ],
+      "category": "swim",
+      "png": "swim-trunks-wave-blue",
+      "slot": "bottom",
+      "gender": "m"
+    },
+    {
+      "id": "swim_trunks_sunset",
+      "kind": "bottom",
+      "name": "선셋 야자수 수영 반바지",
+      "price": 2000,
+      "style": "swimtrunks",
+      "colors": [
+        "#f07a6a",
+        "#3a2440"
+      ],
+      "category": "swim",
+      "png": "swim-trunks-sunset",
+      "slot": "bottom",
+      "gender": "m"
     },
     {
       "id": "zipup_hotpink_half",
