@@ -45,7 +45,8 @@ test('테두리 판정 · 시작점이 물이면 빈 지도', () => {
 
 test('땅 그림 plaza 층 · 미니맵이 plazaFloor 를 씀', () => {
   const src = readFileSync(new URL('../src/game/world.js', import.meta.url), 'utf8');
-  assert.match(src, /plaza: this\.field\(\(k\) => m\.tile\[k\] === T\.PLAZA \|\| !!m\.plazaFloor\?\.\[k\]\)/);
+  const kinds = readFileSync(new URL('../src/game/groundKinds.js', import.meta.url), 'utf8'); // 땅 그림 바닥 값 (world.buildGround → groundFields)
+  assert.match(kinds, /plaza: field\(\(k\) => m\.tile\[k\] === T\.PLAZA \|\| !!m\.plazaFloor\?\.\[k\]\)/);
   assert.match(src, /m\.plazaFloor\?\.\[k\] && t !== T\.ROAD\) cc = col\[T\.PLAZA\]/);
 });
 
@@ -62,9 +63,11 @@ test('샛강 서쪽 하구가 한강까지 열려 여의도 서쪽 끝이 본토
 
 test('여의도 보도블록은 반포한강공원과 같은 밝은 회색 벽돌 · 선로 밑 녹지 띠 없음 · 꽃 · 화분 없음', () => {
   const world = readFileSync(new URL('../src/game/world.js', import.meta.url), 'utf8');
-  assert.match(world, /if \(kind === 'plaza' && m\.plazaFloor && inYeouidoOutline\(fx - HX, fz - HZ\)\) \{ kind = 'brickGray'; pt = PT\.brickGray; \}/);
-  // 녹지 띠는 city · plaza 바닥에만 → 회색 벽돌로 바꾼 여의도엔 안 그림 (바꾸는 줄이 띠 그리기보다 앞)
-  assert.ok(world.indexOf("kind = 'brickGray'; pt = PT.brickGray;") < world.indexOf("if ((kind === 'city' || kind === 'plaza') && track.d[i] < 255)"));
+  const kinds = readFileSync(new URL('../src/game/groundKinds.js', import.meta.url), 'utf8'); // 픽셀 바닥 종류 판정 (빌드 때 구움)
+  assert.match(kinds, /if \(kind === 'plaza' && m\.plazaFloor && inYeouidoOutline\(fx - HX, fz - HZ\)\) kind = 'brickGray';/);
+  // 녹지 띠는 city · plaza 바닥에만 → 회색 벽돌로 바꾼 여의도엔 안 그림 (판정이 끝난 종류로 띠를 그림)
+  assert.ok(world.indexOf('const kind = GROUND_KINDS[code - 1]') > 0);
+  assert.ok(world.indexOf('const kind = GROUND_KINDS[code - 1]') < world.indexOf("if ((kind === 'city' || kind === 'plaza') && track.d[i] < 255)"));
   assert.match(world, /bareHanPark\(m, k\) \|\| m\.plazaFloor\?\.\[k\]\) continue; \/\/ 여의도 보도블록 위엔 꽃 없음/);
   const props = readFileSync(new URL('../src/game/props.js', import.meta.url), 'utf8');
   assert.match(props, /r\(\) < 0\.5 && !m\.plazaFloor\?\.\[m\.i\(tx \+ dir\[0\], tz \+ dir\[1\]\)\]\)/, '화분 난수는 그대로 쓰고 여의도만 뺌');

@@ -1,7 +1,9 @@
 package com.ssafy.seoulisland.agent;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -27,10 +29,14 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  *                                          populationTarget?, reason }
  * GET  /api/v1/admin/agents/population-status → { target, cards, allCards, online, recent{runs,created,failed,retried}, lastRun, lastFailure }
  * POST /api/v1/admin/agents/population-fill { reason }  에이전트 수 목표까지 지금 채우기 (한 번에 최대 25명)
+ * POST /api/v1/admin/agents/duty            { playerIds, onDuty: true|false|null, reason } 개별 즉시 출퇴근 · 자동 복귀
  * </pre>
  */
 @RestController
 public class AgentRosterController {
+
+    public record DutyChange(List<UUID> playerIds, Boolean onDuty, String reason) {
+    }
 
     private final AgentRoster roster;
     private final AgentAutoPopulation population;
@@ -79,6 +85,21 @@ public class AgentRosterController {
                         "fixedOn", AgentRoster.clockText(s.fixedOnMinute()), "fixedOff", AgentRoster.clockText(s.fixedOffMinute()),
                         "version", s.version(), "populationTarget", in.getOrDefault("populationTarget", "unchanged")));
         return roster.view();
+    }
+
+    @AdminWrite("AGENT_DUTY_CHANGE")
+    @PostMapping("/api/v1/admin/agents/duty")
+    public Map<String, Object> dutyChange(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) DutyChange body) {
+        admins.require(me.accountId());
+        if (body == null) throw new ApiProblem(400, "INVALID_PLAYERS", "에이전트를 선택해 주세요.");
+        int changed = roster.setDuty(me.playerId(), body.playerIds(), body.onDuty());
+        String mode = body.onDuty() == null ? "auto" : body.onDuty() ? "in" : "out";
+        audit.record(me.playerId(), "AGENT_DUTY_CHANGE", "AGENT_GROUP", null,
+                body.reason() == null ? "에이전트 출퇴근 변경" : body.reason(), Map.of("mode", mode, "count", changed));
+        Map<String, Object> out = new LinkedHashMap<>(roster.view());
+        out.put("changed", changed);
+        out.put("dutyMode", mode);
+        return out;
     }
 
     /** 에이전트 수 채우기 상태: 목표 · 카드 수 · 접속 수 · 최근 24시간 성공/실패 · 마지막 실패 이유 */

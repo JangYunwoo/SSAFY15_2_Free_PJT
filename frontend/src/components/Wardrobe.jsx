@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import CATALOG, { ITEMS, isFree, FACES, HAIR_STYLES, ITEM_ICON } from '../data/catalog.js';
-import { CUSTOM_ITEMS, WEAR_SLOTS, BARE, CLINIC_PARTS, SLOT_ICON, clinicItem } from '../data/customization.js';
+import { CUSTOM_ITEMS, WEAR_SLOTS, BARE, CLINIC_PARTS, SLOT_ICON, clinicItem, wearableBy } from '../data/customization.js';
 import ItemIcon from './ItemIcon.jsx';
 import { normalizeLook, baseHair, SKIN_TONES } from '../game/character.js';
 import { toast } from '../game/ui.js';
@@ -31,8 +31,8 @@ function myClothes(player) {
   const inv = player.inventory || {};
   if (player.member) {
     return Object.values(CUSTOM_ITEMS)
-      .filter((it) => MEMBER_WEAR.includes(it.slot) && inv[it.id] > 0)
-      .map((it) => ({ ...it, cat: it.category === 'swim' ? 'swim' : catOf(it.slot), custom: true })); // 수영복은 한벌옷 부위지만 수영복 칸
+      .filter((it) => MEMBER_WEAR.includes(it.slot) && inv[it.id] > 0 && wearableBy(it, player.look?.gender)) // 성별 옷은 그 성별일 때만
+      .map((it) => ({ ...it, cat: it.category === 'swim' ? 'swim' : catOf(it.slot), custom: true })); // 수영복(크롭 원피스 · 수영 반바지)은 수영복 칸
   }
   return Object.values(ITEMS)
     .filter((it) => ['top', 'bottom', 'hat', 'acc'].includes(it.kind) && !['tee', 'pants', 'none'].includes(it.id) && (isFree(it.id) || inv[it.id] > 0))

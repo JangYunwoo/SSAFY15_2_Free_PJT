@@ -11,6 +11,7 @@ export const MENU = [
   ] },
   { id: 'users', label: '유저', tabs: [
     ['players', '유저'],
+    ['active-accounts', '활동 중 계정'],
     ['chat-history', '채팅 내역'],
     ['campaigns', '보상 캠페인'],
     ['notices', '공지 · 점검'],
@@ -50,7 +51,7 @@ export const MENU = [
 /** 번역 키 (AdminApp 가 t 로 읽는다 · MENU 의 한국어 라벨은 기본 언어 원문) */
 export const NAV_KEYS = Object.freeze({ today: 'adminNavToday', users: 'adminNavUsers', agents: 'adminNavAgents', content: 'adminNavContent', analytics: 'adminNavAnalytics', dev: 'adminNavDev' });
 export const TAB_KEYS = Object.freeze({
-  dashboard: 'adminTabDashboard', qa: 'adminTabQa', checklist: 'adminTabChecklist', reports: 'adminTabReports', players: 'adminTabPlayers', 'chat-history': 'adminTabChatHistory',
+  dashboard: 'adminTabDashboard', qa: 'adminTabQa', checklist: 'adminTabChecklist', reports: 'adminTabReports', players: 'adminTabPlayers', 'active-accounts': 'adminTabActiveAccounts', 'chat-history': 'adminTabChatHistory',
   campaigns: 'adminTabCampaigns', notices: 'adminTabNotices', content: 'adminTabContent', generation: 'adminTabGeneration', fishing: 'adminTabFishing', seasons: 'adminTabSeasons',
   battle: 'adminTabBattle', npc: 'adminTabNpc', ops: 'adminTabOps', switches: 'adminTabSwitches', retention: 'adminTabRetention', heatmap: 'adminTabHeatmap', story: 'adminTabStory', agents: 'adminTabAgents',
   'agent-list': 'adminTabAgentList', 'agent-new': 'adminTabAgentNew', 'agent-workforce': 'adminTabAgentWorkforce', 'agent-alerts': 'adminTabAgentAlerts',

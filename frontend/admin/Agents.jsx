@@ -215,7 +215,15 @@ function useAgentNames(setError) {
 /** 출퇴근 · 인원 */
 export function AgentWorkforcePage() {
   const [error, setError] = useState('');
-  return <section>{error && <p className="error" role="alert">{error}</p>}<WorkforceBar setError={setError} /></section>;
+  return <section>
+    {error && <p className="error" role="alert">{error}</p>}
+    <WorkforceBar setError={setError} />
+    <div className="card duty-roster-heading">
+      <h2>현재 출근 중인 AI</h2>
+      <p className="muted">누가 출근했는지 5초마다 갱신합니다. 행에서 바로 퇴근시키거나, 여러 명을 골라 행동을 지시할 수 있습니다.</p>
+    </div>
+    <AgentConsole setError={setError} fixed={{ status: 'duty', sort: 'name' }} refreshMs={5_000} />
+  </section>;
 }
 
 

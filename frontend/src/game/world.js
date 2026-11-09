@@ -37,7 +37,7 @@ import { clearOfResidences, RESIDENCE_LAMPS } from '../data/residences.js';
 import { clearOfLots } from '../data/propertyLots.js';
 import { trackNear, TRACK_PROP_CLEAR } from './tramPlan.js';
 import { bakeTrackDistance, STRIP_HW, STRIP_OUTER } from './railStrip.js';
-import { inYeouidoOutline } from './yeouidoFloor.js';
+import { classifyGround, groundFields, takeGroundBake, GROUND_KINDS, GROUND_BLOCK } from './groundKinds.js';
 import { buildYeouidoRestSpots } from './yeouidoRestSpot.js';
 import { buildRoadSurface } from './roadSurface.js';
 import { smoothRoads, bakeRoads, junctions, trimTEnds, bridgeTapers, roadApronTiles } from './roadNetwork.js';
@@ -443,21 +443,9 @@ export class World {
 
   buildGround() {
     const m = this.map, P = 8, W = NX * P, H = NZ * P;
-    const land = (k) => m.tile[k] !== T.WATER && m.tile[k] !== T.BRIDGE;
-    // 지천(중랑천·안양천·청계천…)·석촌호수: 1~2칸이라 둥글게 다듬으면 땅에 묻혀 버려서, 다듬지 않은 값으로 따로 파냄
-    // 가운데에 무게를 둔 이웃 평균(1:2:1)으로 계단 모양만 다듬음 → 물이 실제 물 칸과 딱 맞게
-    const masks = groundMasks(m), STREAM = masks.stream;
+    // 부드러운 바닥 값 (groundKinds.groundFields · 지천은 다듬지 않은 값으로 따로 파냄)
+    const { F, stream: STREAM } = groundFields(m);
     this.streamField = STREAM;
-    const F = {
-      land: masks.land,
-      forest: this.field((k) => land(k) && m.zone[k] === ZN.FOREST && m.tile[k] === T.GRASS, 2),
-      sand: this.field((k) => m.tile[k] === T.SAND),
-      // 황토 보행로(T.PATH)와 시멘트 차도(T.ROAD, 강변도로 제외)는 따로 그림
-      path: this.field((k) => m.tile[k] === T.PATH),
-      plaza: this.field((k) => m.tile[k] === T.PLAZA || !!m.plazaFloor?.[k]), // 여의도: 칸은 잔디 · 그림만 보도블록 (yeouidoFloor.js)
-      city: this.field((k) => !!(m.downtown?.[k] || m.downtownFloor?.[k])), // 강남 도심 블록 바닥 (gangnamCity.js · 회색 보도블록 · 블록 안 랜드마크 앞마당도)
-      soil: this.field((k) => m.tile[k] === T.SOIL),
-    };
     this.landField = F.land;
     // 무늬 (64px 반복)
     const r = rng(42);
@@ -483,7 +471,6 @@ export class World {
       dirt: pattern(GROUND.dirt, (g) => { blobs(GROUND.dirtDk, 0.5, 6, 7, 4)(g); blobs(GROUND.dirtLt, 0.55, 9, 2, 1.5)(g); }), // 무늬 없는 흙 (농장섬 입구 흙길 · 돌 무늬는 셰이더가 안 그림)
       soil: pattern(GROUND.soil, (g) => { g.strokeStyle = GROUND.soilDk; g.lineWidth = 3; g.lineCap = 'round'; for (let y = 8; y < 64; y += 16) { g.beginPath(); g.moveTo(2, y); g.lineTo(62, y); g.stroke(); } }),
     };
-    const order = [['soil', 0.5], ['city', 0.5], ['plaza', 0.5], ['path', 0.42], ['sand', 0.5], ['forest', 0.55]];
     const c = document.createElement('canvas'); c.width = W; c.height = H;
     const ctx = c.getContext('2d'), img = ctx.createImageData(W, H), d = img.data;
     // 시멘트 차도: 땅 그림에는 칠하지 않고 (밑은 그 아래 바닥 종류), roads.json 중심선으로 구운 거리장으로 위에 따로 그림
@@ -509,29 +496,24 @@ export class World {
     // 막는 픽셀: 땅이 안 보이는 곳(물·다리 상판) — 땅 그림과 같은 판정이라 경계가 맞물림
     //  예전 강변도로 띠(m.express)는 칸 데이터로만 남고 땅에는 그리지 않음 (아래 바닥 그대로)
     const block = new Uint8Array(W * H);
-    // 바닥 종류 덮어 칠하기 (곧은 테두리로 까는 앞마당 · map.groundOverride / groundOverrides: 섬 좌표 범위 + kind(x, z, 원래 종류))
-    //  groundOverrides: 여러 곳 (한강공원 pave 강변 띠처럼 1칸 폭이라 부드럽게 섞으면 묻히는 바닥)
-    const ovs = [m.groundOverride, ...(m.groundOverrides || [])].filter(Boolean).map((o) => ({ kind: o.kind, x0: (o.x0 + HX) * P, x1: (o.x1 + HX) * P, z0: (o.z0 + HZ) * P, z1: (o.z1 + HZ) * P }));
-    // 차도용 작은 다리 상판 위 (roadBridges · 차도 곡선을 따라 칸 밖 물 위까지) → 차도 겉면이 끊기지 않고 이어짐
-    const roadDeck = (fx, fz) => this.roadBridges.deckAt(fx - HX, fz - HZ);
+    // 픽셀마다 바닥 종류 (groundKinds.js): 배포 빌드가 구워 둔 값 · 없으면(개발 서버 · 지도가 바뀜) 그 자리에서 계산
+    //  바닥 덮어 칠하기(map.groundOverride/s) · 여의도 보도블록 · 막는 픽셀(물 · 다리 상판 · 한강공원 고가 밑)까지 들어 있음
+    //  차도용 작은 다리 상판 위 (roadBridges · 차도 곡선을 따라 칸 밖 물 위까지) → 차도 겉면이 끊기지 않고 이어짐
+    const t1 = performance.now();
+    const bakedKinds = takeGroundBake(m);
+    const kinds = bakedKinds || classifyGround(m, F, STREAM, (x, z) => this.roadBridges.deckAt(x, z));
+    this.groundBaked = !!bakedKinds;
+    this.groundKindsMs = performance.now() - t1;
+    try { performance.measure(this.groundBaked ? 'boot:ground-kinds:baked' : 'boot:ground-kinds', { start: t1, end: t1 + this.groundKindsMs }); } catch { /* measure 를 못 쓰는 브라우저 */ }
+    const PTS = [null, ...GROUND_KINDS.map((k) => PT[k])];
     for (let py = 0; py < H; py++) {
       const fz = (py + 0.5) / P;
       for (let px = 0; px < W; px++) {
         const fx = (px + 0.5) / P, o = (py * W + px) * 4;
-        const i = py * W + px;
-        // 땅이 안 보이는 곳(물·다리 상판)은 차도 겉면도 막음 — 차도용 작은 다리(지천을 건너는 차도 칸)는 차도가 그대로 이어지게 안 막음 (상판은 city.js)
-        if (!visibleTerrain(m, F.land, STREAM, fx - HX, fz - HZ)) { d[o + 3] = 0; if (!roadDeck(fx, fz)) block[i] = 1; continue; }
-        if (m.viaduct?.[Math.floor(fz) * NX + Math.floor(fx)]) block[i] = 1; // 한강공원 고가 밑: 다리 도로를 땅에 그리지 않음 (상판은 city.js · 밑은 공원)
-        let pt = PT.grass, kind = 'grass';
-        for (const [name, thr] of order) {
-          const v = World.sample(F[name], fx, fz);
-          if (v <= thr) continue;
-          kind = name; pt = PT[kind];
-          break;
-        }
-        for (const ov of ovs) if (px >= ov.x0 && px < ov.x1 && py >= ov.z0 && py < ov.z1) { kind = ov.kind(fx - HX, fz - HZ, kind); pt = PT[kind]; }
-        // 여의도 섬 보도블록 (yeouidoFloor.js · 국회의사당 · 63빌딩 앞마당 포함): 반포한강공원과 같은 밝은 회색 벽돌 · 선로 밑 녹지 띠 없이 끝까지
-        if (kind === 'plaza' && m.plazaFloor && inYeouidoOutline(fx - HX, fz - HZ)) { kind = 'brickGray'; pt = PT.brickGray; }
+        const i = py * W + px, v = kinds[i], code = v & 15;
+        if (v & GROUND_BLOCK) block[i] = 1;
+        if (!code) { d[o + 3] = 0; continue; }
+        const kind = GROUND_KINDS[code - 1], pt = PTS[code];
         const q = ((py & 63) * 64 + (px & 63)) * 4;
         d[o] = pt[q]; d[o + 1] = pt[q + 1]; d[o + 2] = pt[q + 2]; d[o + 3] = KIND_ALPHA[kind];
         if ((kind === 'city' || kind === 'plaza') && track.d[i] < 255) {
