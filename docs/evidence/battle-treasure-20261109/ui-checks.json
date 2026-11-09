@@ -1,0 +1,6 @@
+{
+  "checks": [
+    "real treasure model and transparent swap choices render on desktop/mobile; confirm/cancel/device labels and disposal work"
+  ],
+  "errors": []
+}

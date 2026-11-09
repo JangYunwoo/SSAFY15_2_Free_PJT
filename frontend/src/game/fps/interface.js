@@ -41,7 +41,7 @@ export function updateWeapon(root, rifle) {
   const chargeHud = root.querySelector('[data-charge-hud]');
   if (chargeHud) {
     const charging = rifle.phase === 'charging', full = charging && rifle.chargeProgress >= 1;
-    chargeHud.hidden = weapon.id !== 'bow';
+    chargeHud.hidden = weapon.id !== 'bow' || !charging || root.fpsUnarmed === true;
     chargeHud.classList.toggle('is-full', full);
     root.querySelector('[data-charge]').value = charging ? rifle.chargeProgress || 0 : 0;
     root.querySelector('[data-charge-label]').textContent = full ? '완충 · 놓아서 발사' : charging ? `${Math.round((rifle.chargeProgress || 0) * 100)}%` : '준비';
@@ -70,7 +70,7 @@ export class FpsInterface {
     this.root = root;
     this.actions = actions;
     root.fpsAllowedWeapons = actions.allowedWeaponIds || WEAPON_IDS;
-    this.stack = ['welcome'];
+    this.stack = [actions.skipWelcome ? 'playing' : 'welcome'];
     root.innerHTML = `
       <div class="fps-scope" aria-hidden="true"><div class="fps-scope-lens"><i></i><b></b><span>스코프</span></div></div><div class="fps-hud" aria-label="훈련 정보">
         <header class="fps-top"><div class="fps-brand"><span class="fps-seal">동</span><div>동글스울<small>골목 사격장</small></div></div><span class="fps-session">자유 훈련 <i></i> LOCAL</span></header>
@@ -83,6 +83,7 @@ export class FpsInterface {
       <div class="fps-screen" role="dialog" aria-modal="true" aria-labelledby="fps-title"><div class="fps-menu"><span class="fps-eyebrow">DONGLE SEOUL · FIELD NOTES 01</span><h1 id="fps-title"></h1><p class="fps-intro"></p><div class="fps-menu-rule"></div><div class="fps-lessons"><p><span>01</span> 마우스로 둘러보고, 오른쪽 클릭으로 조준해요.</p><p><span>02</span> 왼쪽 클릭으로 공격해요.</p><p><span>03</span> 상자를 뛰어넘고, C를 눌러 엄폐해요.</p></div><div class="fps-weapon-choices" role="group" aria-label="무기 선택">${weaponChoices(actions.allowedWeaponIds)}</div><div class="fps-menu-actions"><button type="button" data-action="play" disabled>사격장 준비 중…</button><button type="button" data-action="reset">처음부터 연습</button></div><p class="fps-menu-note">혼자 연습하는 프로토타입 · 대전 기록과 보상 없음</p><a class="fps-return" href="/battle-play.html">배틀로얄로 돌아가기 ↗</a><p class="fps-error" role="alert"></p></div></div>`;
     this.screen = root.querySelector('.fps-screen');
     this.menu = root.querySelector('.fps-menu');
+    root.querySelector('.fps-hud').append(root.querySelector('[data-charge-hud]'));
     if (actions.battleHud) {
       mountBattleHud(root,getFpsMap(actions.mapId));
       this.battleKitHint=document.createElement('span');this.battleKitHint.className='fps-kit-hint';this.battleKitHint.hidden=true;root.querySelector('.fps-hud').append(this.battleKitHint);
@@ -90,7 +91,7 @@ export class FpsInterface {
     if (actions.onSettings) {
       this.battlePause = document.createElement('section');
       this.battlePause.className = 'fps-battle-pause';
-      this.battlePause.innerHTML = '<span>동글스울 · 함께 노는 경기장</span><h2>게임 메뉴</h2><p class="fps-battle-pause-notice">사격 연습 · 감도를 맞춘 뒤 바로 쏴보세요.</p><button type="button" data-action="battle-resume" class="fps-battle-pause-primary">계속하기</button><button type="button" data-action="battle-settings">조작 · 감도 설정</button><button type="button" data-action="battle-leave">멀티플레이 메인으로</button><button type="button" data-action="battle-guide"></button><p class="fps-battle-pause-help">이동 W / A / S / D · 왼쪽 클릭 발사 · 우클릭 조준 · 무기 교체</p>';
+      this.battlePause.innerHTML = '<span>동글스울 · 함께 노는 경기장</span><h2>게임 메뉴</h2><p class="fps-battle-pause-notice">사격 연습 · 감도를 맞춘 뒤 바로 쏴보세요.</p><button type="button" data-action="battle-resume" class="fps-battle-pause-primary">계속하기</button><button type="button" data-action="battle-settings">플레이 설정</button><button type="button" data-action="battle-leave">멀티플레이 메인으로</button><button type="button" data-action="battle-guide"></button><p class="fps-battle-pause-help">이동 W / A / S / D · 왼쪽 클릭 발사 · 우클릭 조준 · 무기 교체</p><p class="fps-error" role="alert"></p>';
       this.screen.append(this.battlePause);
     }
     this.menu.querySelector('.fps-menu-rule').insertAdjacentHTML('afterend', mapChoices(actions.mapId));
@@ -168,7 +169,7 @@ export class FpsInterface {
   start() { this.stack = ['playing']; this.show(); }
   pause() { if (this.mode === 'playing') { this.stack.push('pause'); this.show(); } }
   resume() { if (this.mode === 'pause') this.stack.pop(); else this.stack = ['playing']; this.show(); }
-  error(message) { this.root.querySelector('.fps-error').textContent = message; }
+  error(message) { this.root.querySelectorAll('.fps-error').forEach(node=>{node.textContent=message;}); }
   setWeaponChoice(id) {
     if (!getWeapon(id) || (this.actions.allowedWeaponIds && !this.actions.allowedWeaponIds.includes(id))) return;
     this.desiredWeaponId = id;
@@ -181,8 +182,12 @@ export class FpsInterface {
     if(held)this.battleKitHint.textContent=cooldown>0?`엄폐벽 재사용 ${Math.ceil(cooldown)}초`:preview?(valid?'좌클릭 설치 · 우클릭 취소':'설치할 바닥과 공간을 확인하세요 · 우클릭 취소'):'좌클릭 설치 · 우클릭 미리보기';
   }
   update(snapshot) {
+    const selectedSlot=this.actions.battleSlot?.(),slotIds=this.actions.battleSlots?.();
+    const unarmed=!!slotIds && (selectedSlot===3 || !slotIds[selectedSlot]);
+    this.root.fpsUnarmed=unarmed;
     updateWeapon(this.root, snapshot.rifle);
-    if (this.actions.battleHud) updateBattleHud(this.root,{hp:100,weaponIds:this.actions.battleWeapons(),active:snapshot.weaponId,pose:snapshot.player,wallKits:this.battleKit?.count||0,wallCooldown:this.battleKit?.cooldown||0,kitHeld:this.battleKit?.held||false});
+    if(unarmed){this.setAim(false);this.root.querySelector('[data-weapon-name]').textContent=selectedSlot===3?'베리어':'빈손';for(const selector of ['[data-ammo]','[data-reserve]','[data-weapon-mode]','[data-weapon-state]'])this.root.querySelector(selector).textContent='';this.root.querySelector('[data-capacity]').hidden=true;this.root.querySelector('.fps-ammo-divider').hidden=true;}
+    if (this.actions.battleHud) updateBattleHud(this.root,{hp:100,weaponIds:this.actions.battleWeapons(),active:snapshot.weaponId,pose:snapshot.player,wallKits:this.battleKit?.count||0,wallCooldown:this.battleKit?.cooldown||0,kitHeld:selectedSlot===3 || this.battleKit?.held||false,slotIds,selectedSlot});
     this.root.querySelector('[data-score]').innerHTML = `${snapshot.stats.hits} <span>/ ${snapshot.stats.shots}</span>`;
     this.root.querySelector('[data-kills]').textContent = snapshot.stats.kills;
   }
@@ -198,7 +203,7 @@ export class FpsInterface {
         this.root.classList.add('has-hit');
         this.feedback.textContent = event.killed ? '표적 완료!' : '명중';
         clearTimeout(this.feedbackTimer);
-        this.feedbackTimer = setTimeout(() => { this.feedback.textContent = ''; }, 850);
+        this.feedbackTimer = setTimeout(() => { this.feedback.textContent = '';this.root.classList.remove('has-hit'); }, 850);
       }
     }
   }

@@ -2,6 +2,11 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {WEAPONS} from '../fps/weapons.js';
 
+export function rotateWeaponPreview(model,yaw,pitch){
+  model.rotation.y=Math.atan2(Math.sin(model.rotation.y+yaw),Math.cos(model.rotation.y+yaw));
+  model.rotation.x=THREE.MathUtils.clamp(model.rotation.x+pitch,-1.45,1.45);
+}
+
 export function releaseWeaponPreview(root){
   const resources=new Set();
   root.traverse(o=>{

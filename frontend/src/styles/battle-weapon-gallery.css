@@ -24,7 +24,6 @@
 .battle-gallery-arrow:active{filter:brightness(.92);transform:scale(.92);transition-duration:0s}
 .battle-gallery-arrow:focus-visible{outline:3px solid var(--battle-focus);outline-offset:3px}
 @media(hover:hover){.battle-gallery-arrow:hover{filter:brightness(1.08)}}
-@media(prefers-reduced-motion:reduce){.battle-gallery-arrow{transition:none}.battle-gallery-arrow:active{transform:none}}
 .battle-weapon-gallery h4{font:1.15em var(--battle-font-title);margin:0}
 .battle-weapon-gallery footer p{font-size:.7em;margin:2px 0}
 @media(max-width:1000px){
@@ -40,3 +39,4 @@
  .battle-gallery-arrow[data-gallery-prev]{left:0}
  .battle-gallery-arrow[data-gallery-next]{right:0}
 }
+.battle-weapon-gallery[data-motion=off] .battle-gallery-arrow{transition:none}.battle-weapon-gallery[data-motion=off] .battle-gallery-arrow:active{transform:none}

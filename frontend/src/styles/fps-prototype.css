@@ -6,7 +6,7 @@
 @media(max-width:850px){:root{--safe-x:max(14px,env(safe-area-inset-left),env(safe-area-inset-right));--safe-y:max(14px,env(safe-area-inset-top),env(safe-area-inset-bottom))}.fps-controls{max-width:220px;gap:7px;font-size:.67em}.fps-weapon{min-width:180px}.fps-score{min-width:120px}.fps-bottom{gap:12px}.fps-location{top:80px}}
 @media(max-width:600px){.fps-controls{display:none}.fps-brand{font-size:1em}.fps-seal{width:36px;height:39px}.fps-location{font-size:.78em}.fps-score,.fps-weapon{padding:12px;min-width:110px}.fps-weapon{min-width:176px}.fps-session{font-size:.6em}.fps-menu-actions{flex-direction:column}.fps-menu h1{margin-top:15px}.fps-lessons{font-size:13px}.fps-menu{padding:24px}.fps-weapon strong{font-size:2.5em}}
 @media(max-height:550px){.fps-location{display:none}.fps-menu{padding:20px 28px}.fps-menu h1{font-size:32px;margin:12px 0 4px}.fps-menu-rule{margin:12px 0}.fps-lessons p{margin:6px 0}.fps-menu-actions{margin-top:14px}.fps-menu-note{margin:12px 0 0}.fps-score,.fps-weapon{padding:10px 14px}.fps-weapon strong{font-size:2.2em}.fps-seal{height:36px}}
-@media(prefers-reduced-motion:reduce){.fps-hit{animation-duration:.1s!important}.fps-screen{backdrop-filter:none}.fps-reticle{transition:none}}
+[data-motion=off] .fps-reticle{transition:none}[data-motion=off].has-hit .fps-hit{animation:none;opacity:1}
 
 .fps-bottom-left{display:flex;align-items:flex-end;gap:10px}.fps-weapon-slots{display:flex;flex-direction:column;gap:5px;align-items:flex-start}.fps-weapon-slots span{background:#fffaf0d9;border:1px solid #fff8;border-radius:8px;padding:5px 9px;font-size:.7em;white-space:nowrap;opacity:.7}.fps-weapon-slots span.is-active{background:#315b49;color:#fffaf0;opacity:1}.fps-weapon-slots b{margin-right:4px}.fps-weapon-choices{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}.fps-weapon-choices button{border:1px solid #aebca5;border-radius:10px;background:#f4eddd;color:var(--ink);padding:9px 12px}.fps-weapon-choices button[aria-pressed=true]{background:#315b49;border-color:#315b49;color:#fffaf0}@media(max-width:600px){.fps-bottom-left{gap:5px}.fps-weapon-slots span{font-size:.6em;padding:4px 5px}.fps-score{min-width:88px}.fps-weapon{min-width:150px}.fps-bottom{gap:5px}}
 .fps-weapon-choices button{min-height:44px}
@@ -32,14 +32,14 @@
 .fps-weapon-hint{font-size:14px;line-height:1.7;color:#50695b;margin:0 0 10px}
 @media(max-width:1000px){.fps-controls{display:none}.fps-bottom-left{flex:1;min-width:0;flex-direction:column;align-items:flex-start}.fps-weapon-slots{grid-template-columns:repeat(3,minmax(0,1fr));width:100%;max-width:380px}.fps-weapon-slots span{min-width:0;overflow:hidden;text-overflow:ellipsis}.fps-weapon-slots span:first-child,.fps-weapon-slots span:last-child{display:none}}
 
-.fps-weapon > div.fps-charge { display: block; width: 15rem; margin: .6rem 0 .3rem; text-align: left; }
-.fps-weapon > div.fps-charge[hidden] { display: none; }
-.fps-charge label { display: flex; justify-content: space-between; font-size: .8rem; color: #365744; }
+.fps-hud > .fps-charge { position:absolute;top:calc(50% + 38px);left:50%;transform:translateX(-50%);display:block;width:min(15rem,80vw);margin:0;padding:0;border:0;background:transparent;text-align:left;color:#fffaf0;text-shadow:0 1px 3px #172e23;pointer-events:none; }
+.fps-hud > .fps-charge[hidden], [data-screen]:not([data-screen=playing]) .fps-charge { display:none; }
+.fps-charge label { display: flex; justify-content: space-between; font-size: .8rem; color: inherit; }
 .fps-charge progress { display: block; width: 100%; height: .5rem; margin: .35rem 0; border: 0; border-radius: 1rem; overflow: hidden; background: #3b5449; accent-color: #d9c193; }
 .fps-charge progress::-webkit-progress-bar { background: #3b5449; }
 .fps-charge progress::-webkit-progress-value { background: #d9c193; }
 .fps-charge.is-full progress::-webkit-progress-value { background: #baf98c; }
-.fps-charge.is-full label { color: #3d6d28; }
+.fps-charge.is-full label { color: #baf98c; }
 .fps-charge small { font-size: .72rem; opacity: .85; }
 .fps-map-choice { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: .8rem 0; font-size: .9rem; color: #365744; }
 .fps-map-choice select { max-width: 78%; padding: .65rem .8rem; border: 1px solid #afbaa3; border-radius: .45rem; background: #fff9e9; color: #344c44; font: inherit; }

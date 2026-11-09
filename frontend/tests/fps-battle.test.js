@@ -21,21 +21,26 @@ async function fixture(t, points, options={}) {
 }
 const player=(match,id)=>match.snapshot(id).players.find(p=>p.id===id);
 const input=(match,id,seq,data)=>match.submitInput(id,{epoch:1,lifeId:1,seq,moveX:0,moveZ:0,yaw:0,pitch:0,...data});
-const pickup=(match,id,item)=>match.action(id,{kind:'pickup',id:item.id});
+const pickup=(match,id,item)=>{
+  const slots=battleWeaponSlots(player(match,id).weaponIds),slot=!slots[0]?0:!slots[1]?1:undefined;
+  if(!match.action(id,{kind:'pickup',id:item.id,slot}))return false;
+  const offer=player(match,id).pickupOffer;
+  return offer?match.action(id,{kind:'confirmPickup',id:offer.id}):true;
+};
 
 test('melee has a separate slot from two guns and replaces only another melee weapon', async t => {
-  const m=await fixture(t,[[0,0],[0,-12]]), loot=m.snapshot('0').loot;
+  const m=await fixture(t,[[0,0],[0,-12]]), loot=m.snapshot().loot;
   for(const id of ['lmg','bow','bat']) assert.ok(pickup(m,'0',loot.find(item=>item.weaponId===id)),id);
   assert.deepEqual(battleWeaponSlots(player(m,'0').weaponIds),['lmg','bow','bat']);
   assert.ok(pickup(m,'0',loot.find(item=>item.weaponId==='whip')));
   assert.deepEqual(battleWeaponSlots(player(m,'0').weaponIds),['lmg','bow','whip']);
-  assert.ok(m.snapshot('0').loot.some(item=>item.weaponId==='bat'));
+  assert.ok(m.snapshot().loot.some(item=>item.weaponId==='bat'));
 });
 
 test('empty hands, world loot and input replay protection use authoritative positions and a two-gun inventory',async t=>{
   const m=await fixture(t,[[0,0],[0,-12]]);
   assert.deepEqual(player(m,'0').weaponIds,[]);
-  const loot=m.snapshot('0').loot;
+  const loot=m.snapshot().loot;
   const droppedWeapons = new Set(loot.filter(item => item.type === 'gun').map(item => item.weaponId));
   for (const id of WEAPON_IDS) assert.equal(droppedWeapons.has(id), WEAPONS[id].ammoKind !== 'energycell', id);
   assert.equal(pickup(m,'0',loot.find(l=>l.id===3)),false);
@@ -59,7 +64,7 @@ test('empty hands, world loot and input replay protection use authoritative posi
 test('a looted launcher creates a shared projectile and machine gun impacts open shared cover',async t=>{
   const panel={id:'panel',kind:'wall',x:0,y:1.65,z:-3,width:4.4,height:3.3,depth:.5,destructible:true};
   const m=await fixture(t,[[0,0],[6,2]],{solids:[panel]});
-  const loot=m.snapshot('0').loot;
+  const loot=m.snapshot().loot;
   assert.ok(pickup(m,'0',loot.find(l=>l.weaponId==='lmg')));
   for(let i=0;i<155;i++){input(m,'0',i,{aimHeld:true,fireHeld:true});m.step();}
   assert.ok(m.snapshot('1').destruction.solids.some(s=>s.solidId==='panel' && s.cells.some(([,d])=>d>=100)));
@@ -72,8 +77,8 @@ test('a looted launcher creates a shared projectile and machine gun impacts open
 
 test('healing requires a medkit, missing HP and three uninterrupted seconds',async t=>{
   const m=await fixture(t,[[0,0],[0,-12,Math.PI]]);
-  assert.ok(pickup(m,'0',m.snapshot('0').loot.find(l=>l.id===2)));
-  assert.ok(pickup(m,'1',m.snapshot('1').loot.find(l=>l.id===3)));
+  assert.ok(pickup(m,'0',m.snapshot().loot.find(l=>l.id===2)));
+  assert.ok(pickup(m,'1',m.snapshot().loot.find(l=>l.id===3)));
   for(let i=0;i<61;i++)m.step();
   input(m,'1',1,{yaw:Math.PI,pitch:-.045,fireHeld:true,aimHeld:true});m.step();
   const damaged=player(m,'0').hp;
@@ -100,7 +105,7 @@ test('shrinking zone damage and the time limit settle the final ranking on the w
 
 test('hits kill opponents, spare teammates and award one winning team without respawns',async t=>{
   const m=await fixture(t,[[0,0],[0,-12],[12,0]],{roster:roster(3,true),gameMode:'team'});
-  const gun=m.snapshot('0').loot.find(l=>l.id===1);
+  const gun=m.snapshot().loot.find(l=>l.id===1);
   assert.ok(pickup(m,'0',gun));
   for(let i=0;i<120;i++){input(m,'0',i,{yaw:-Math.PI/2,fireHeld:true});m.step();}
   assert.equal(player(m,'2').hp,100);
@@ -121,7 +126,7 @@ for (const meters of [95,105]) for (const covered of [false,true]) {
     const m=await fixture(t,[[0,0],[0,-meters]],{solids:covered?[wall]:[]});
     assert.equal(Boolean(m.snapshot('0').players[1].actor),!covered);
     assert.equal(Boolean(m.snapshot('1').players[0].actor),!covered);
-    assert.ok(pickup(m,'0',m.snapshot('0').loot.find(i=>i.weaponId==='sniper')));
+    assert.ok(pickup(m,'0',m.snapshot().loot.find(i=>i.weaponId==='sniper')));
     for(let seq=0;seq<125;seq++){
       input(m,'0',seq,{pitch:-.005,aimHeld:true,fireHeld:seq===90});m.step();
     }
@@ -147,7 +152,7 @@ test('personalized snapshots conceal opponents behind cover and spectator switch
 test('a connected eliminated player can switch between surviving teammates only',async t=>{
   const teamRoster=roster(5,true);
   const m=await fixture(t,[[0,-12],[0,0],[10,-12],[10,0],[22,-12]],{roster:teamRoster,gameMode:'team'});
-  const sniper=m.snapshot('1').loot.find(item=>item.weaponId==='sniper');
+  const sniper=m.snapshot().loot.find(item=>item.weaponId==='sniper');
   assert.ok(pickup(m,'1',sniper));
   for(let i=0;i<62;i++)m.step();
   input(m,'1',0,{fireHeld:true,aimHeld:true});m.step();
@@ -218,7 +223,7 @@ test('each player starts with five cover walls and successful placements have a 
   const place = aim => match.action('0',{kind:'placeWall',aim});
   assert.equal(player(match,'0').wallKits,5);
   assert.equal(player(match,'1').wallKits,5);
-  assert.equal(match.snapshot('0').loot.some(item=>item.type==='wallKit'),false);
+  assert.equal(match.snapshot().loot.some(item=>item.type==='wallKit'),false);
   assert.equal(match.action('0',{kind:'dropKit'}),false);
   assert.equal(place({...aim,pitch:.2}), false);
   assert.equal(place({...aim,z:-50}), false);
@@ -241,7 +246,7 @@ test('each player starts with five cover walls and successful placements have a 
   assert.equal(player(match,'1').wallCooldown,0);
   const [wall] = match.snapshot('1').walls;
   assert.deepEqual(match.snapshot('0').walls,match.snapshot('1').walls);
-  assert.ok(pickup(match,'0',match.snapshot('0').loot.find(item => item.weaponId === 'lmg')));
+  assert.ok(pickup(match,'0',match.snapshot().loot.find(item => item.weaponId === 'lmg')));
   for(let seq=0;seq<160;seq++){input(match,'0',seq,{aimHeld:true,fireHeld:true});match.step();}
   assert.ok(match.snapshot('1').destruction.solids.some(s => s.solidId === wall.id && s.cells.some(([,hp])=>hp>=112)));
 });
@@ -256,5 +261,5 @@ test('cover walls cannot be used after all five are spent', async t => {
   }
   assert.equal(player(match,'0').wallKits,0);
   assert.equal(match.action('0',{kind:'placeWall',aim:{yaw:-Math.PI/4,pitch,x:Math.SQRT2*2,y:.925,z:-Math.SQRT2*2}}),false);
-  assert.equal(match.snapshot('0').loot.some(item=>item.type==='wallKit'),false);
+  assert.equal(match.snapshot().loot.some(item=>item.type==='wallKit'),false);
 });
