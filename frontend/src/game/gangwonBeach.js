@@ -21,6 +21,7 @@ export const BEACH_ZONES = {
   cabana: { x: IX - 24, z: IZ + 17, r: 11 },  // B 카바나 라운지 (남서)
   bonfire: { x: IX, z: IZ - 25, r: 10 },      // C 모닥불 라운지 (북쪽)
   spa: { x: IX + 20, z: IZ - 19, r: 6.5 },     // 온탕 둘 (클럽과 모닥불 사이 북동쪽 · gangwonSpa.js)
+  swimCart: { x: IX - 26, z: IZ - 17.1, r: 3.2 }, // 수영장 데크 북쪽 끝 수영복 상점 손수레 (gangwonSwimCart.js SWIM_CART)
 };
 export const inBeachZone = (x, z, m = 0) => Object.values(BEACH_ZONES).some((b) => Math.hypot(x - b.x, z - b.z) < b.r + m);
 

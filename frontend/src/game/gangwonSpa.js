@@ -2,7 +2,7 @@
 //  강원 아일랜드 바닷가 온탕 둘 (클럽과 모닥불 라운지 사이 북동쪽 물가 · 참고: 보랏빛 스파)
 //  - 강낭콩 모양 탕: 짙은 회색 돌 타일 테두리 · 연보라 · 분홍빛 물 (낮에도 은은하게 · 밤엔 환하게 빛남) · 바닥 물빛 · 거품
 //  - 검은 손잡이 사다리 · 옆에 회색 돌 화분 상자 (덤불) · 분홍 열대꽃 · 흰 레이스 깔개 · 흰 소파
-//  - 물에는 아직 못 들어감 (수영장과 같은 안내 · kind 'pool')
+//  - 수영복을 입고 E (수영장과 같은 kind 'pool'): 탕 안 자리 둘에 몸을 담금 · 아니면 수영복 안내
 // ============================================================
 import * as THREE from 'three';
 import { basic, toonMat, U } from './toon.js';
@@ -74,7 +74,9 @@ export function buildGangwonSpa(world, lights) {
       M.geom(new THREE.TubeGeometry(curve, 12, 0.03, 6, false).toNonIndexed(), '#2b2a33');
     }
     Z.col(0, 0, 1.2 * K); Z.col(-0.9 * K, 0, 0.75 * K); Z.col(0.9 * K, 0, 0.75 * K);
-    world.interactables.push({ x: S.x, z: S.z + 1.3 * K, r: 1.5 * K, label: '🛁 온탕 들어가기', kind: 'pool' });
+    // 탕 안 자리 (수면 SPA_Y 가 가슴께 · 들어가는 쪽(+z)을 봄)
+    const inWater = { seats: [[S.x - 0.4 * K, S.z - 0.05 * K], [S.x + 0.45 * K, S.z]], seatH: SPA_Y - 0.28, ry: 0 };
+    world.interactables.push({ x: S.x, z: S.z + 1.3 * K, r: 1.5 * K, label: '🛁 온탕 들어가기', kind: 'pool', water: inWater });
     // 옆 소품
     planterBox(M, 3.0, -0.2, 0.7); Z.col(3.0, -0.2, 0.45);
     tropicalFlower(M, -2.7, 1.3); tropicalFlower(M, 2.3, 1.6);
