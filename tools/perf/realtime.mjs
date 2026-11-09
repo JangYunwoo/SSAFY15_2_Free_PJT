@@ -55,11 +55,23 @@ import { BATTLE_NETWORK_DEFAULT_CLIENTS_PER_ROOM, createBattleNetworkStats, expa
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const pct = (a, q) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * q))]; };
 
+export function seededRandom(seed) {
+  let a = Number(seed) >>> 0;
+  return () => {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
 export async function runRealtime(args) {
   const BASE = args.base ?? 'http://localhost:18080';
   const SCEN = String(args.scenario).toUpperCase();
   if (!['A', 'C', 'D', 'E', 'F'].includes(SCEN)) throw new Error(`--scenario 는 A|C|D|E|F (받은 값 ${SCEN})`);
   const USERS = Number(args.users ?? 25);
+  const SEED = Number(args.seed ?? 20261109);
+  const rng = seededRandom(SEED);
   const DURATION_S = Number(args.duration ?? 150);
   const WARMUP_S = Number(args.warmup ?? 15);
   const MOVING = Number(args.moving ?? 1);
@@ -199,8 +211,8 @@ export async function runRealtime(args) {
     let [x, z] = crowd ? [Math.cos(u.i * 2.39996) * 30 * Math.sqrt(((u.i * 0.37) % 1)), Math.sin(u.i * 2.39996) * 30 * Math.sqrt(((u.i * 0.37) % 1))]
       : SPREAD === 'clusters' ? clusterSpot(u.i) : [(u.i % 10) * 3, Math.floor(u.i / 10) * 3];
     const shopper = EVENT && u.i % 10 === 3; // 10% 는 가게를 들락날락
-    let place = 'world', placeUntil = 0, nextPlace = Date.now() + 60_000 + Math.random() * 60_000;
-    let nextChat = Date.now() + 5_000 + Math.random() * 25_000, nextEmote = Date.now() + Math.random() * 20_000, chatAt = 0, chatSeq = 0;
+    let place = 'world', placeUntil = 0, nextPlace = Date.now() + 60_000 + rng() * 60_000;
+    let nextChat = Date.now() + 5_000 + rng() * 25_000, nextEmote = Date.now() + rng() * 20_000, chatAt = 0, chatSeq = 0;
     let step = 0;
     let you = null;
     const loop = () => new Promise((resolve) => {
@@ -230,18 +242,18 @@ export async function runRealtime(args) {
       const eventTick = () => {
         const now = Date.now();
         if (CHAT && !chatAt && now >= nextChat) {
-          const swear = Math.random() < SWEAR;
+          const swear = rng() < SWEAR;
           ws.send(JSON.stringify({ t: 'chat', text: `[부하테스트] ${swear ? '시발 ' : ''}${u.name} ${++chatSeq}` }));
           c.chat.sent++; if (swear) c.chat.swear++;
-          chatAt = now; nextChat = now + 15_000 + Math.random() * 15_000;
+          chatAt = now; nextChat = now + 15_000 + rng() * 15_000;
         }
         if (chatAt && now - chatAt > 30_000) chatAt = 0; // 30초 넘게 안 오면 포기
         if (now >= nextEmote) {
-          ws.send(JSON.stringify({ t: 'emote', e: ['wave', 'heart', 'laugh', 'wow'][Math.floor(Math.random() * 4)] }));
-          c.chat.emotes++; nextEmote = now + 10_000 + Math.random() * 10_000;
+          ws.send(JSON.stringify({ t: 'emote', e: ['wave', 'heart', 'laugh', 'wow'][Math.floor(rng() * 4)] }));
+          c.chat.emotes++; nextEmote = now + 10_000 + rng() * 10_000;
         }
         if (shopper && place === 'world' && now >= nextPlace) { place = 'shop:cafe'; placeUntil = now + 20_000; c.chat.places++; }
-        else if (place !== 'world' && now >= placeUntil) { place = 'world'; nextPlace = now + 60_000 + Math.random() * 60_000; c.chat.places++; }
+        else if (place !== 'world' && now >= placeUntil) { place = 'world'; nextPlace = now + 60_000 + rng() * 60_000; c.chat.places++; }
       };
       ws.onmessage = (e) => {
         if (typeof e.data !== 'string') { // 바이너리 v2 state
@@ -648,11 +660,11 @@ export async function runRealtime(args) {
 
   // 정상 구간 API 부하: 섬 봇마다 흩어진 시각에 입장 API 를 다시 부름 (--api-every)
   const apiPollers = API_EVERY_S > 0 ? Array.from({ length: SCEN === 'E' ? USERS : islandUsers.length }, (_, k) => (async () => {
-    await sleep(Math.random() * API_EVERY_S * 1000);
+    await sleep(rng() * API_EVERY_S * 1000);
     while (running()) {
       const u = SCEN === 'E' ? islandUsers.find((x) => x.i === k) : islandUsers[k];
       if (u && Date.now() >= measureFrom) await enterApis(u);
-      await sleep(API_EVERY_S * 1000 * (0.5 + Math.random()));
+      await sleep(API_EVERY_S * 1000 * (0.5 + rng()));
     }
   })()) : [];
   const battles = battleUsers.map((u, k) => sleep(k * 300).then(() => battleBot(u)));
@@ -704,7 +716,7 @@ export async function runRealtime(args) {
   const diff = (a, b) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => [k, (b[k] ?? 0) - (a[k] ?? 0)]).filter(([, v]) => v));
   const steadyWindows = windows.filter((w) => w.at >= measureFrom + 5000 && w.at <= stopAt);
   const summary = {
-    label: LABEL, scenario: SCEN, local: true, cpuCores: cpus().length, users: USERS, loggedIn: islandUsers.length, moving: MOVING, spread: SPREAD, proto: PROTO,
+    label: LABEL, scenario: SCEN, seed: SEED, local: true, cpuCores: cpus().length, users: USERS, loggedIn: islandUsers.length, moving: MOVING, spread: SPREAD, proto: PROTO,
     event: EVENT ? { crowd: CROWD, swearRatio: SWEAR, ...c.chat, ms: undefined, msP50: pct(c.chat.ms, 0.5), msP95: pct(c.chat.ms, 0.95), msMax: c.chat.ms.length ? Math.max(...c.chat.ms) : null } : undefined,
     battle: BATTLE ? { rooms: BATTLE, ...c.battle } : undefined,
     battleNetwork: BATTLE_NETWORK ? {

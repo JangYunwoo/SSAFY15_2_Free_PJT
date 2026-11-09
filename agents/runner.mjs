@@ -66,6 +66,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const KEEPALIVE_MS = 2000; // 브라우저와 같음: 위치가 그대로면 2초마다 한 번
 const STABLE_MS = 60_000; // 이만큼 붙어 있었으면 다시 붙기 대기를 처음부터
 const TICK_MS = 100; // 걷는 동안 위치를 보내는 간격 (브라우저와 같음)
+function seededRandom(seed) {
+  let a = Number(seed) >>> 0;
+  return () => {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+if (process.env.AGENT_SEED) Math.random = seededRandom(process.env.AGENT_SEED);
 // AGENT_SPEEDUP: 시험용. 분 단위 버릇(자리 비움 · 친구 수락 · 친구 확인 간격)을 이만큼 빨리 (기본 1)
 const SPEEDUP = Math.max(1, Number(process.env.AGENT_SPEEDUP) || 1);
 const MIN = 60_000 / SPEEDUP;

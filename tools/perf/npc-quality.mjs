@@ -88,6 +88,7 @@ async function main() {
   const BASE = (args.base ?? 'http://localhost:18080').replace(/\/$/, '');
   if (!/^http:\/\/(localhost|127\.0\.0\.1):/.test(BASE)) throw new Error('측정 서버(localhost) 전용입니다. 운영 서버에는 쓰지 않습니다');
   const AGENTS = Number(args.agents ?? 10);
+  const SEED = Number(args.seed ?? 20261109);
   const WARMUP_S = Number(args.warmup ?? 300);
   const DURATION_S = Number(args.duration ?? 600);
   const OUT = args.out;
@@ -126,14 +127,14 @@ async function main() {
   csrf = c.json?.headerName ? c.json : null;
 
   // ---------- 에이전트 카드 채우기 (관리자 기능 그대로, 한 번에 최대 25명) ----------
-  const reason = `150명 측정 실험 NPC ${AGENTS}명`;
+  const reason = `용량 측정 실험 NPC ${AGENTS}명 seed=${SEED}`;
   const wf = await api('PUT', '/api/v1/admin/agents/workforce', { mode: 'all_in', populationTarget: AGENTS, reason });
   if (!wf.ok) throw new Error(`workforce 설정 실패 ${wf.status} ${wf.text}`);
   const fills = [];
   for (let k = 0; k < 12; k++) {
     const st = await api('GET', '/api/v1/admin/agents/population-status');
     if ((st.json?.cards ?? 0) >= AGENTS) break;
-    const r = await api('POST', '/api/v1/admin/agents/population-fill', { reason });
+    const r = await api('POST', '/api/v1/admin/agents/population-fill', { reason, seed: SEED + k });
     fills.push({ status: r.status, created: r.json?.created, failed: r.json?.failed, lastFailure: r.json?.lastFailure });
     if (!r.ok || !r.json?.created) break;
   }
@@ -143,7 +144,7 @@ async function main() {
   const begin = Date.now();
   const logFd = RUNNER_LOG ? (mkdirSync(dirname(RUNNER_LOG), { recursive: true }), openSync(RUNNER_LOG, 'w')) : 'ignore';
   const runner = spawn(process.execPath, [join(HERE, '../../agents/runner.mjs')], {
-    env: { ...process.env, AGENT_BASE: BASE, AGENT_PASSWORD: randomBytes(12).toString('hex'), AGENT_MAX: String(AGENTS) },
+    env: { ...process.env, AGENT_BASE: BASE, AGENT_PASSWORD: randomBytes(12).toString('hex'), AGENT_MAX: String(AGENTS), AGENT_SEED: String(SEED) },
     stdio: ['ignore', logFd, logFd],
   });
   let runnerExit = null;
@@ -180,7 +181,7 @@ async function main() {
   }
   const lastOnline = online.filter((o) => o.online != null).at(-1)?.online ?? null;
   const result = {
-    label: `npc-${AGENTS}`, agents: AGENTS, warmupS: WARMUP_S, durationS: DURATION_S, window: { from: fromIso, to: toIso, evaluationHours: hours },
+    label: `npc-${AGENTS}`, agents: AGENTS, seed: SEED, warmupS: WARMUP_S, durationS: DURATION_S, window: { from: fromIso, to: toIso, evaluationHours: hours },
     population, fills, onlineEnd: lastOnline, onlineMax: Math.max(0, ...online.map((o) => o.online ?? 0)), online,
     runnerExit, quality: npcQuality(evaluation, sql), sql,
     evaluationTotals: evaluation?.totals ?? null, aiUsageTotals: aiUsage?.totals ?? aiUsage?.summary ?? null,

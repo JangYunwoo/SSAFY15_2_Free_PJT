@@ -174,7 +174,7 @@ class AgentRosterApiTest {
         Map<String, String> admin = admin();
         long before = jdbc.queryForObject("SELECT count(*) FROM agent_cards WHERE enabled", Long.class);
         api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("populationTarget", (int) before + 3, "reason", "세 명 더"), admin);
-        Res filled = api().sendWithHeaders("POST", "/api/v1/admin/agents/population-fill", Map.of("reason", "시험"), admin);
+        Res filled = api().sendWithHeaders("POST", "/api/v1/admin/agents/population-fill", Map.of("reason", "시험", "seed", 20261109), admin);
         assertThat(filled.status()).isEqualTo(200);
         assertThat(filled.body()).containsEntry("created", 3);
         List<Map<String, Object>> cards = jdbc.queryForList("SELECT nickname, card->>'locale' AS locale, card->'goalTypes' AS goals FROM agent_cards ORDER BY created_at DESC LIMIT 3");
@@ -184,6 +184,7 @@ class AgentRosterApiTest {
             assertThat(c.get("goals")).isNotNull();
         });
         assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/population-fill", Map.of("reason", "더 없음"), admin).body()).containsEntry("created", 0);
+        assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/population-fill", Map.of("seed", "not-an-integer"), admin).status()).isEqualTo(400);
         api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("populationTarget", 50, "reason", "기본값으로"), admin);
     }
 

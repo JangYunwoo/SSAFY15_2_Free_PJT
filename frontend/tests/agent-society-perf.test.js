@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { STOP_LIMITS, aggregate, conditionOf, median, runRow, stopReason, toCsv, toMarkdown } from '../../tools/perf/agent-society.mjs';
-import { recoveryAfter } from '../../tools/perf/realtime.mjs';
+import { recoveryAfter, seededRandom } from '../../tools/perf/realtime.mjs';
 import { frameStats } from '../../tools/perf/browser-fps.mjs';
 import { baselineSql, npcQuality } from '../../tools/perf/npc-quality.mjs';
 
@@ -11,6 +11,12 @@ test('stop guard stays quiet on a healthy run', () => {
   const h = Array.from({ length: 10 }, (_, i) => ok(i * 5000 + 100_000));
   assert.equal(stopReason(h, { hikariTimeout: 0 }), null);
   assert.equal(stopReason([], {}), null);
+});
+
+test('fixed seed produces a repeatable random stream', () => {
+  const a = seededRandom(20261109), b = seededRandom(20261109), c = seededRandom(7);
+  assert.deepEqual([a(), a(), a()], [b(), b(), b()]);
+  assert.notEqual(a(), c());
 });
 
 test('stop guard needs two consecutive bad windows for error rate and p95', () => {

@@ -26,6 +26,7 @@ BURST_S=${SOCIETY_BURST_S:-5}
 STAGGER_S=${SOCIETY_STAGGER_S:-150}
 START_DURATION=${SOCIETY_START_DURATION:-600}
 WARMUP=${SOCIETY_WARMUP:-60}
+SEED=${SOCIETY_SEED:-20261109}
 EXTRA=${SOCIETY_EXTRA:-"--spread clusters --moving 0.5 --api-every 30"}
 LOG_DIR=${SOCIETY_LOG_DIR:-${TMPDIR:-/tmp}/agent-society-logs}
 
@@ -33,7 +34,7 @@ mkdir -p "$DIR/runs" "$DIR/system" "$LOG_DIR"
 [ -f "$DIR/STOPPED.txt" ] && { echo "이전 실험이 중단됐습니다: $(cat "$DIR/STOPPED.txt") — 원인을 확인하고 파일을 지운 뒤 다시 실행하세요"; exit 1; }
 
 node "$ROOT/tools/perf/agent-society.mjs" config "$DIR" \
-  phases="$PHASES" repeats="$REPEATS" steps="$STEPS" startUsers="$START_USERS" burstS="$BURST_S" staggerS="$STAGGER_S" \
+  seed="$SEED" phases="$PHASES" repeats="$REPEATS" steps="$STEPS" startUsers="$START_USERS" burstS="$BURST_S" staggerS="$STAGGER_S" \
   startDurationS="$START_DURATION" warmupS="$WARMUP" extra="$EXTRA" jvm="-Xmx1g ${PERF_JAVA_OPTS:-}" \
   dbPoolMax="${DB_POOL_MAX:-20 (기본)}" islandMax="${PERF_ISLAND_MAX:-200}" rateLimit="${PERF_RATE_LIMIT:-1000}" \
   jarSha256="$(sha256sum "$JAR" | cut -c1-16)" server="localhost:18080 (같은 PC)" db="docker seoulisland-postgres / seoulisland_perf (판마다 새로)" >/dev/null
@@ -46,7 +47,7 @@ one() {
   local load_before; load_before=$(powershell -NoProfile -c "(Get-CimInstance Win32_Processor).LoadPercentage" 2>/dev/null | tr -d '\r' || echo '?')
   local rc=0
   # shellcheck disable=SC2086
-  bash "$ROOT/tools/perf/run-realtime.sh" "$JAR" "$label" "$scen" "$users" "$dur" "$DIR/runs" --guard --warmup "$WARMUP" $EXTRA "$@" || rc=$?
+  bash "$ROOT/tools/perf/run-realtime.sh" "$JAR" "$label" "$scen" "$users" "$dur" "$DIR/runs" --guard --warmup "$WARMUP" --seed "$SEED" $EXTRA "$@" || rc=$?
   local log="$DIR/runs/$label.server.log"
   if [ -f "$log" ]; then
     { echo "pc_load_before_pct=$load_before"; echo "log_lines=$(wc -l <"$log")";

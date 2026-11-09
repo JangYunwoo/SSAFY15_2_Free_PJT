@@ -26,7 +26,7 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  * PUT /api/v1/admin/agents/workforce     { mode?: auto|all_in|all_out|fixed, targetOnline?, shiftHours?, fixedOn?: "HH:MM", fixedOff?: "HH:MM",
  *                                          populationTarget?, reason }
  * GET  /api/v1/admin/agents/population-status → { target, cards, allCards, online, recent{runs,created,failed,retried}, lastRun, lastFailure }
- * POST /api/v1/admin/agents/population-fill { reason }  에이전트 수 목표까지 지금 채우기 (한 번에 최대 25명)
+ * POST /api/v1/admin/agents/population-fill { reason, seed? }  에이전트 수 목표까지 지금 채우기 (한 번에 최대 25명)
  * </pre>
  */
 @RestController
@@ -92,7 +92,15 @@ public class AgentRosterController {
     @PostMapping("/api/v1/admin/agents/population-fill")
     public Map<String, Object> fill(@CurrentPlayer PlayerPrincipal me, @RequestBody(required = false) Map<String, Object> body) {
         admins.require(me.accountId());
-        Map<String, Object> result = population.fill(25, new java.util.Random());
+        Object rawSeed = body == null ? null : body.get("seed");
+        java.util.Random rng;
+        try {
+            rng = rawSeed == null ? new java.util.Random()
+                    : new java.util.Random(rawSeed instanceof Number n ? n.longValue() : Long.parseLong(String.valueOf(rawSeed)));
+        } catch (NumberFormatException e) {
+            throw new ApiProblem(400, "INVALID_SEED", "seed는 정수여야 합니다.");
+        }
+        Map<String, Object> result = population.fill(25, rng);
         audit.record(me.playerId(), "AGENT_POPULATION_FILL", "AGENT", null,
                 String.valueOf(body == null ? "에이전트 수 채우기" : body.getOrDefault("reason", "에이전트 수 채우기")), result);
         return result;

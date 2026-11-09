@@ -10,6 +10,7 @@ set -euo pipefail
 
 JAR=$1; LABEL=$2; AGENTS=$3; WARMUP=$4; DURATION=$5; OUT_DIR=$6
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+SEED=${SOCIETY_SEED:-20261109}
 PORT=${PERF_PORT:-18080}
 PG=${PERF_PG_CONTAINER:-seoulisland-postgres}
 PERF_DB=seoulisland_perf
@@ -45,5 +46,5 @@ for _ in $(seq 1 120); do
 done
 curl -sf "http://localhost:$PORT/actuator/health" >/dev/null || { echo "백엔드가 뜨지 않았습니다: $LOG"; exit 1; }
 
-node "$ROOT/tools/perf/npc-quality.mjs" --base "http://localhost:$PORT" --agents "$AGENTS" --warmup "$WARMUP" --duration "$DURATION" \
+node "$ROOT/tools/perf/npc-quality.mjs" --base "http://localhost:$PORT" --agents "$AGENTS" --seed "$SEED" --warmup "$WARMUP" --duration "$DURATION" \
   --out "$OUT_DIR/$LABEL.json" --runner-log "${SOCIETY_LOG_DIR:-$OUT_DIR}/$LABEL.runner.log" | tail -n 40

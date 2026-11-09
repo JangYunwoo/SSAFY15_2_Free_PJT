@@ -69,6 +69,7 @@ export function runRow(s, file = '') {
   return {
     run: s.label ?? basename(file, '.json'),
     scenario: s.scenario ?? null,
+    seed: s.seed ?? null,
     users: s.users ?? null,
     loggedIn: s.loggedIn ?? null,
     durationS: s.durationS ?? null,
