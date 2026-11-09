@@ -357,3 +357,7 @@ dialog.admin-dialog .dialog-actions { justify-content: flex-end; margin-top: 14p
   .agent-create-grid { grid-template-columns: 1fr; }
   .agent-create-save { margin-left: 0; }
 }
+
+/* 에이전트 이름 목록 (2026-11-09): 이름만, 여러 칸으로 */
+.agent-name-list { list-style: none; padding: 0; margin: 8px 0; columns: 4 160px; column-gap: 16px; }
+.agent-name-list li { padding: 3px 0; break-inside: avoid; }
