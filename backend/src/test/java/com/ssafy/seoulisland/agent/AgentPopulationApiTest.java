@@ -129,4 +129,22 @@ class AgentPopulationApiTest {
         assertThat(hc.body()).containsKey("carCounts");
         assertThat(api().send("GET", "/api/v1/agent/lifestyle", null, api().newSession()).status()).isEqualTo(403);
     }
+
+    @Test
+    @DisplayName("생활: 거래소에서 산 그린 차를 소환해 두면 내 차로 읽힌다 · 숨겨지거나 남의 차가 되면 빠진다")
+    void 그린차() {
+        String a = agent("그린봇" + UUID.randomUUID().toString().substring(0, 3));
+        UUID me = player(a);
+        assertThat(api().send("GET", "/api/v1/agent/lifestyle", null, a).body()).containsEntry("activeDrawnVehicleId", null);
+        UUID op = UUID.randomUUID();
+        jdbc.update("INSERT INTO business_operations(id, actor_player_id, operation_type, idempotency_key, request_hash, status) VALUES (?, ?, 'SEED', ?, ?, 'COMMITTED')",
+                op, me, "seed-" + op, "0".repeat(64));
+        UUID drawn = UUID.randomUUID();
+        jdbc.update("INSERT INTO drawn_vehicles(id, owner_player_id, name, generator_version, mesh_json, look_json, model_code, business_operation_id) VALUES (?, ?, '산 차', 1, '{}', '{}', 'open-common', ?)",
+                drawn, me, op);
+        assertThat(api().send("PUT", "/api/v1/me/drawn-vehicles/" + drawn + "/active", null, a).status()).as("에이전트가 쓰는 소환 선택 API").isEqualTo(200);
+        assertThat(api().send("GET", "/api/v1/agent/lifestyle", null, a).body()).containsEntry("activeDrawnVehicleId", drawn.toString());
+        jdbc.update("UPDATE drawn_vehicles SET hidden_at = now() WHERE id = ?", drawn);
+        assertThat(api().send("GET", "/api/v1/agent/lifestyle", null, a).body()).as("관리자가 숨긴 차는 탈 수 없음").containsEntry("activeDrawnVehicleId", null);
+    }
 }

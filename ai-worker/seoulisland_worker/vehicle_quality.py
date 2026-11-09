@@ -41,7 +41,7 @@ from .drawing import Drawing, filled_mask
 from .frame import _fit, _iou, left_view_silhouette
 from .vehicle_template import wheel_columns
 
-GATE_VERSION = "vehicle-quality-v1"
+GATE_VERSION = "vehicle-quality-v2"
 
 MIN_FACES = 500
 HEIGHT_RATIO = (0.18, 0.80)
@@ -49,6 +49,9 @@ WIDTH_RATIO = (0.15, 0.95)
 MIN_SILHOUETTE_IOU = 0.70
 MAX_FILL_EXCESS = 0.15
 MAX_FILL_WITHOUT_DRAWING = 0.95
+# 그림 윤곽이 상자를 거의 다 채움 = 흰 판이 없어 배경을 못 걸러낸 사진 (실제 차 옆모습은 0.6~0.85).
+# 이 기준(직사각형)과 비교하면 멀쩡한 차도 IoU = 차 채움(~0.69) 이라 늘 SILHOUETTE_MISMATCH 였다 (1108 #3 현실 세트 9/9)
+DEGENERATE_DRAWING_FILL = 0.97
 MIN_LARGEST_SHARE = 0.80
 MAX_SIGNIFICANT_COMPONENTS = 3
 SIGNIFICANT_SHARE = 0.02
@@ -165,8 +168,11 @@ def evaluate(mesh: trimesh.Trimesh, drawing: Drawing | None, *, side_view: bool)
         metrics["meshWheelRuns"] = mesh_wheels
         if mesh_wheels < 2:
             report.failures.append("NO_WHEELS")
+        reference = _fit(filled_mask(drawing)) if drawing is not None else None
+        if reference is not None and float(reference.mean()) >= DEGENERATE_DRAWING_FILL:
+            metrics["drawingIgnored"] = "background-not-separated"
+            drawing = None  # 비교할 윤곽이 없다: 그림 없는 경우처럼 덩어리 검사만
         if drawing is not None:
-            reference = _fit(filled_mask(drawing))
             iou = 0.0 if seen is None or reference is None else _iou(seen, reference)
             drawn_fill = 0.0 if reference is None else float(reference.mean())
             metrics["silhouetteIoU"] = round(iou, 4)

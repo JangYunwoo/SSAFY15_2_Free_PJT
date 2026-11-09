@@ -62,6 +62,13 @@ public class AgentSocialPlansController {
         return plans.mine(me.playerId());
     }
 
+    /** 줄에서 나가기 (자리를 포기하고 다른 일로) */
+    @DeleteMapping("/api/v1/agent/spots/queue")
+    public Map<String, Object> leaveQueue(@CurrentPlayer PlayerPrincipal me, @RequestParam String place,
+            @RequestParam String activity) {
+        return plans.leaveQueue(me.playerId(), place, activity);
+    }
+
     @PostMapping("/api/v1/agent/spots/reserve")
     public Map<String, Object> reserve(@CurrentPlayer PlayerPrincipal me, @RequestBody AgentSocialPlans.ReserveRequest req) {
         return plans.reserve(me.playerId(), req);

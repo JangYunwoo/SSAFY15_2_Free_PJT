@@ -49,6 +49,14 @@ export function safeActivity(activity) {
   return ID.test(a) ? a : 'unknown';
 }
 
+/** 서버가 받는 행동 출처 (AgentEvaluation.SOURCES · ck_agent_action_source). 밖의 값은 400 으로 기록이 통째로 버려진다 */
+export const ACTION_SOURCES = Object.freeze(new Set(['rule', 'ai', 'plan', 'admin', 'goal', 'quest', 'together', 'story', 'social', 'recovery']));
+/** 스케줄러 출처 → 서버 출처. 필수 활동(required)은 서버가 정한 계획이라 plan, 모르는 값은 rule */
+export function safeSource(source) {
+  if (ACTION_SOURCES.has(source)) return source;
+  return source === 'required' ? 'plan' : 'rule';
+}
+
 export class ActionTracker {
   constructor({ api, log = () => {}, uuid = randomUUID, maxQueue = 200, fencingToken = () => null, onAdvice = () => {} } = {}) {
     Object.assign(this, { api, log, uuid, maxQueue, fencingToken, onAdvice });
@@ -67,7 +75,7 @@ export class ActionTracker {
   begin(activity, { source = 'rule', dedupeKey = null, background = false, decisionId = null, worldStateVersion = null,
     correlationId = null, recoveredFrom = null } = {}) {
     const key = this.uuid();
-    const action = { key, activity: safeActivity(activity), source, dedupeKey, attempts: 1, status: 'SELECTED',
+    const action = { key, activity: safeActivity(activity), source: safeSource(source), dedupeKey, attempts: 1, status: 'SELECTED',
       correlationId: correlationId ?? key, decisionId: Number.isFinite(decisionId) ? decisionId : null,
       worldStateVersion: Number.isFinite(worldStateVersion) ? worldStateVersion : null, recoveredFrom };
     if (!background) this.current = action;
@@ -81,7 +89,7 @@ export class ActionTracker {
   /** 재시작 전에 하던 행동(같은 키)을 취소로 닫는다 — 서버에 RUNNING 으로 영원히 남지 않게 */
   abandon({ key, activity, source = 'rule' }, reason = 'RESTARTED') {
     if (!key || !activity) return;
-    this.push({ key, activity: safeActivity(activity), source, attempts: 1, status: 'RUNNING' }, 'CANCELLED', { failureCode: reason });
+    this.push({ key, activity: safeActivity(activity), source: safeSource(source), attempts: 1, status: 'RUNNING' }, 'CANCELLED', { failureCode: reason });
   }
   progress(action) { this.progressCount++; if (action.status !== 'RUNNING') this.move(action, 'RUNNING'); }
   retry(action) { action.attempts = Math.min(100, action.attempts + 1); this.progressCount++; }
@@ -219,6 +227,28 @@ export class LoopDetector {
   }
 }
 
+const TRAVEL_MODES = new Set(['walk', 'run', 'car', 'subway']);
+const TRAVEL_ID = /^[a-z][a-z0-9_]{0,19}$/;
+
+/**
+ * 이동 관측 칸 (서버 agent_heartbeats.travel_* · dest_* · stuck_*). 형식에 안 맞는 값은 빼고 보낸다.
+ * wander.travelState() 가 없으면(옛 걷기 · 시험용 가짜) 빈 객체
+ */
+export function travelOf(wander) {
+  const t = typeof wander?.travelState === 'function' ? wander.travelState() : null;
+  if (!t) return {};
+  const out = {};
+  if (TRAVEL_MODES.has(t.mode)) out.travelMode = t.mode;
+  if (t.phase && TRAVEL_ID.test(t.phase)) out.travelPhase = t.phase;
+  if (t.dest) out.destPlace = String(t.dest).slice(0, 80);
+  if (Number.isFinite(t.destX) && Number.isFinite(t.destZ)) { out.destX = t.destX; out.destZ = t.destZ; }
+  if (t.stuckReason && TRAVEL_ID.test(t.stuckReason)) {
+    out.stuckReason = t.stuckReason;
+    out.stuckSeconds = Math.max(0, Math.min(86_400, Math.round(Number(t.stuckSeconds) || 0)));
+  }
+  return out;
+}
+
 /** 서버에 보내는 1분 상태. 상태 글자는 서버 형식([a-zA-Z][a-zA-Z0-9_]{0,19})에 맞춘다 */
 export function heartbeatOf({ tracker, life, wander, away = false, online = true, forced = false, waiting = null, coins = null }) {
   const state = !online ? 'offline' : away ? 'away' : String(life?.state ?? 'free').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 20) || 'free';
@@ -232,6 +262,7 @@ export function heartbeatOf({ tracker, life, wander, away = false, online = true
     forced: !!forced,
   };
   if (waiting && ID.test(waiting)) body.waiting = waiting;
+  Object.assign(body, travelOf(wander));
   if (Number.isFinite(coins)) body.beliefCoins = coins;
   if (Number.isFinite(life?.fish)) body.beliefFish = life.fish;
   return body;

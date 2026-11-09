@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ACCOUNT_TABS, CREATE_ACTIONS, LIST_DEFAULTS, TALK_LEVELS, accountBadge, accountTabCount, accountTypeLabel, boardQuery, goalText, listState, pageButtons,
+  ACCOUNT_TABS, CREATE_ACTIONS, LIST_DEFAULTS, TALK_LEVELS, accountBadge, accountTabCount, accountTypeLabel, boardQuery, goalText, lastFailureText, listState, locationText, progressCell, waitText, movementSummaryText, movementText, pageButtons,
   presenceText, problemText, profileChangeLines, progressText, readListPrefs, saveListPrefs, talkLevel, validClock, validationLine, workforceStatus,
 } from '../admin/agentAdminUx.js';
 
@@ -125,4 +125,33 @@ test('출퇴근: 실행기가 새 버전을 읽어야 "반영됨", 아직이면 
   assert.equal(validClock('09:30'), true);
   assert.equal(validClock('9:30'), false);
   assert.equal(validClock('24:00'), false);
+});
+
+test('이동 칸: 막힘이 먼저 · 수단 → 목적지 · 서 있으면 - (작업지시 1번 이동 관측)', () => {
+  assert.equal(movementText({}), '-');
+  assert.equal(movementText({ travel: '차', destination: 'coex' }), '차 → coex');
+  assert.equal(movementText({ travel: '지하철 (타는 중)' }), '지하철 (타는 중)');
+  assert.equal(movementText({ travel: '걷기', destination: 'coex', stuck: { reason: '길이 막힘', seconds: 15 } }), '막힘 15초 · 길이 막힘');
+  assert.equal(movementText({ stuck: { seconds: 'x' } }), '막힘 0초 · 막힘');
+});
+
+test('이동 요약 숫자 칸: 아직 없으면 … · 있으면 이동 · 막힘 수', () => {
+  assert.equal(movementSummaryText(null), '…');
+  assert.equal(movementSummaryText({ moving: 12, stuckCount: 2 }), '이동 12 · 막힘 2');
+  assert.equal(movementSummaryText({}), '이동 0 · 막힘 0');
+});
+
+test('목록 칸 (작업지시 6번 순서): 현재 위치 · 대기 이유 · 최근 실패 · 진행도', () => {
+  const label = (p) => (p === 'world' ? '섬' : p);
+  assert.equal(locationText({ place: 'world' }, label), '섬');
+  assert.equal(locationText({ place: 'world', travel: '차', destination: 'coex' }, label), '섬 · 차 → coex');
+  assert.equal(locationText({}, label), '-');
+  assert.equal(waitText({ waiting: '빈자리 기다림' }), '빈자리 기다림');
+  assert.equal(waitText({ waiting: '빈자리 기다림', stuck: { reason: '길이 막힘', seconds: 12 } }), '막힘 12초 · 길이 막힘');
+  assert.equal(waitText({}), '-');
+  assert.equal(lastFailureText({}), '-');
+  assert.equal(lastFailureText({ lastFailure: { activity: '농사', failure: 'TRAVEL_FAILED' } }), '농사 · TRAVEL_FAILED');
+  assert.equal(progressCell({ goalSummary: '집 구매 38%', goalProgress: 0.38 }), '집 구매 38%');
+  assert.equal(progressCell({ goalProgress: 0.5 }), '50%');
+  assert.equal(progressCell({}), '-');
 });

@@ -83,6 +83,49 @@ export function saveListPrefs(storage, { size, sort }) {
   }
 }
 
+/**
+ * 이동 칸 (작업지시 1번 · 이동 관측): "차 → coex" · "막힘 15초 · 길이 막힘" · 서 있으면 "-".
+ * 서버 row.travel(수단 이름) · destination(목적지 코드) · stuck({reason, seconds}) 을 그대로 쓴다.
+ */
+export function movementText(row = {}) {
+  if (row.stuck) return `막힘 ${Number(row.stuck.seconds) || 0}초 · ${row.stuck.reason || '막힘'}`;
+  if (!row.travel) return '-';
+  return row.destination ? `${row.travel} → ${row.destination}` : row.travel;
+}
+
+/** 전체 현황 숫자 칸: "이동 12 · 막힘 2" (요약이 아직 없으면 …) */
+export function movementSummaryText(m) {
+  if (!m) return '…';
+  return `이동 ${m.moving ?? 0} · 막힘 ${m.stuckCount ?? 0}`;
+}
+
+/**
+ * 목록 칸 (작업지시 6번 순서: 닉네임 | 유형 | 현재 행동 | 현재 위치 | 진행도 | 대기 이유 | 최근 실패 | 다음 행동 | 접속 상태)
+ * 현재 위치: 장소 + (움직이면) 수단 → 목적지 · 대기 이유: 막힘이 먼저, 그다음 기다림 · 최근 실패: 24시간 안 마지막 실패
+ */
+export function locationText(row = {}, placeLabel = (p) => p) {
+  const here = !row.place || row.place === '-' ? '-' : placeLabel(row.place);
+  const move = movementText({ travel: row.travel, destination: row.destination });
+  return move === '-' ? here : `${here} · ${move}`;
+}
+
+export function waitText(row = {}) {
+  if (row.stuck) return `막힘 ${Number(row.stuck.seconds) || 0}초 · ${row.stuck.reason || '막힘'}`;
+  return row.waiting || '-';
+}
+
+export function lastFailureText(row = {}) {
+  const f = row.lastFailure;
+  if (!f) return '-';
+  return `${f.activity || '?'} · ${f.failure || '?'}`;
+}
+
+export function progressCell(row = {}) {
+  const g = goalText(row), p = progressText(row);
+  if (g === '-') return p;
+  return p === '-' ? g : `${g} ${p}`;
+}
+
 /** 칸 2: 접속 · 출근 한 줄 */
 export function presenceText(row = {}) {
   const status = row.status || '접속 안 함';

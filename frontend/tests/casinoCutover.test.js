@@ -140,7 +140,9 @@ function stopped(f) {
   for (const status of Object.values(state.units)) assert.equal(status, 'inactive');
 }
 
-describe('casino cutover safety', { concurrency: 4 }, () => {
+// Each case starts a tree of shell and Node subprocesses. Running four trees at once
+// starves the shared CI runner and can hit the subprocess timeout before assertions run.
+describe('casino cutover safety', { concurrency: 1 }, () => {
 const test = retryOnly ? nodeTest.skip : nodeTest;
 const retryTest = retryOnly ? nodeTest : nodeTest.skip;
 test('cutover stops all app writers before backup and deployment, preserving unrelated apps and prior artifacts', async () => {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { call } from '../src/api/v1.js';
 import { contentLabel, failureText, generationAdminApi } from './generationAdmin.js';
 import { askText } from './adminDialog.js';
+import { autoReason } from './adminActions.js';
 
 // 물고기 3D 미리 만들기 — 2D · 3D 나란히 보고 승인 · 반려 · 끄기 (낚시 · 도감 탭 안). 모두 사유 필수 · 감사 로그.
 const when = (iso) => (iso ? new Date(iso).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '-');
@@ -10,11 +11,9 @@ const why = (e) => e?.message || '요청에 실패했어요';
 function useReason(onDone) {
   const [msg, setMsg] = useState('');
   const act = async (label, fn) => {
-    const reason = await askText(`${label} — 사유 (기록용, 꼭 써 주세요)`, '');
-    if (reason === null) return;
-    if (!reason.trim()) { setMsg('사유를 써야 해요.'); return; }
+    const reason = autoReason(label); // 이유 입력 없음 (작업지시 6번)
     setMsg('');
-    fn(reason.trim()).then(() => { setMsg(`${label} 했어요.`); onDone?.(); }).catch((e) => setMsg(why(e)));
+    fn(reason).then(() => { setMsg(`${label} 했어요.`); onDone?.(); }).catch((e) => setMsg(why(e)));
   };
   return [msg, act];
 }

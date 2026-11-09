@@ -52,10 +52,12 @@ public class AgentBoardController {
     private final AdminGuard admins;
     private final AdminAuditLog audit;
     private final AgentBoardPage pages;
+    private final AgentMovement movement;
 
     public AgentBoardController(AgentBoard board, AgentAccounts accounts, AgentMind mind, JdbcClient db, JsonMapper json, AdminGuard admins,
-            AdminAuditLog audit, AgentBoardPage pages) {
+            AdminAuditLog audit, AgentBoardPage pages, AgentMovement movement) {
         this.pages = pages;
+        this.movement = movement;
         this.board = board;
         this.accounts = accounts;
         this.mind = mind;
@@ -88,6 +90,13 @@ public class AgentBoardController {
             @RequestParam(required = false) String problem, @RequestParam(required = false) String sort) {
         admins.require(me.accountId());
         return pages.page(new AgentBoardPage.Query(page, size, q, status, place, goal, problem, sort));
+    }
+
+    /** 이동 관측 (작업지시 1번): 이동 중 · 서 있음 · 수단별 수 · 막힌 에이전트(오래된 순) · 붐비는 10m 칸 */
+    @GetMapping("/api/v1/admin/agents/movement")
+    public Map<String, Object> movement(@CurrentPlayer PlayerPrincipal me) {
+        admins.require(me.accountId());
+        return movement.summary();
     }
 
     @GetMapping("/api/v1/admin/agents/{playerId}/detail")
