@@ -1,6 +1,11 @@
 // 월드에서 플레이어를 중심으로 그릴 최대 수평 거리 (게임 단위).
 export const WORLD_RENDER_DISTANCE = 80;
 
+// 하늘의 구름은 지형 거리 숨김 밖에 있어도 그려야 한다.
+export function isWorldSkyObject(object) {
+  return object.userData?.skyLayer === true;
+}
+
 // The first tutorial moves the camera away from the player. Player-centred
 // horizon culling would remove the very location the cutscene is showing.
 // 남산서울타워 전망대(tour.js)도 카메라가 주인공에서 멀리 떨어진 곳을 보므로 끈다
