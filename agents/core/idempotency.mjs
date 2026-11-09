@@ -68,11 +68,12 @@ export class IdempotencyKeys {
  */
 export function idempotentApi(http, keys) {
   return async (method, path, body, opts) => {
-    if (!opts?.idem) return http(method, path, body, {});
+    const extra = opts?.headers ?? {}; // If-Match 같은 호출자 머리글은 그대로 (1108: 차 구매 428)
+    if (!opts?.idem) return http(method, path, body, { ...extra });
     const { key, fp } = keys.keyFor(method, path, body, opts.key ?? null);
     let res;
     try {
-      res = await http(method, path, body, { 'Idempotency-Key': key });
+      res = await http(method, path, body, { ...extra, 'Idempotency-Key': key });
     } catch (err) {
       keys.settle(fp, key, null);
       throw err;

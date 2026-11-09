@@ -31,7 +31,7 @@ public class AgentBoardPage {
     static final int CACHE_SECONDS = 20;
     static final int MAX_SIZE = 100;
     /** 바로 봐야 하는 문제 (나머지는 medium) */
-    static final Set<String> HIGH = Set.of("NO_ACTIVITY_24H", "REPEATED_FAILURE", "SELECTED_NOT_STARTED", "GOAL_BLOCKED", "GOAL_STALLED");
+    static final Set<String> HIGH = Set.of("NO_ACTIVITY_24H", "REPEATED_FAILURE", "SELECTED_NOT_STARTED", "GOAL_BLOCKED", "GOAL_STALLED", "STUCK_NOW");
 
     public record Query(Integer page, Integer size, String q, String status, String place, String goal, String problem, String sort) {
     }

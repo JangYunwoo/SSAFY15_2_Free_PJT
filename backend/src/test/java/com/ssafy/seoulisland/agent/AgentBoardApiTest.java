@@ -132,6 +132,51 @@ class AgentBoardApiTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    @DisplayName("이동 관측: 표에 수단 · 목적지 · 막힘, 10초 넘게 막히면 '이동 막힘' 경고, 이동 요약에 막힌 순 · 붐비는 칸 · 관리자만")
+    void 이동_관측() {
+        String moving = agent("이동보드가", "{}");
+        String stuck = agent("이동보드나", "{}");
+        String gone = agent("이동보드다", "{}");
+        api().send("POST", "/api/v1/agent/heartbeat", Map.of("activity", "explore", "state", "free", "place", "world", "x", 3.0, "z", 3.0,
+                "travelMode", "subway", "travelPhase", "riding", "destPlace", "coex", "destX", 50.0, "destZ", 60.0), moving);
+        api().send("POST", "/api/v1/agent/heartbeat", Map.of("activity", "fishing", "state", "fishing", "place", "world", "x", 4.0, "z", 4.0,
+                "travelMode", "walk", "destPlace", "fish:hangang", "stuckReason", "blocked", "stuckSeconds", 15), stuck);
+        api().send("POST", "/api/v1/agent/heartbeat", Map.of("activity", "explore", "state", "free", "place", "world",
+                "travelMode", "walk", "stuckReason", "blocked", "stuckSeconds", 30), gone);
+        jdbc.update("UPDATE agent_heartbeats SET at = now() - interval '10 minutes' WHERE player_id=?", player(gone));
+
+        Map<String, String> admin = admin();
+        Res board = api().sendWithHeaders("GET", "/api/v1/admin/agents/board", null, admin);
+        Map<String, Object> m = row(board, "이동보드가");
+        assertThat(m.get("travel")).isEqualTo("지하철 (타는 중)");
+        assertThat(m.get("destination")).isEqualTo("coex");
+        assertThat(m.get("stuck")).isNull();
+        Map<String, Object> s = row(board, "이동보드나");
+        assertThat((Map<String, Object>) s.get("stuck")).containsEntry("reason", "길이 막힘");
+        assertThat(((Number) ((Map<String, Object>) s.get("stuck")).get("seconds")).longValue()).isGreaterThanOrEqualTo(15L);
+        assertThat((List<Map<String, Object>>) s.get("warnings")).extracting(w -> w.get("code")).contains("STUCK_NOW");
+        assertThat((List<Map<String, Object>>) m.get("warnings")).extracting(w -> w.get("code")).doesNotContain("STUCK_NOW");
+        Map<String, Object> g = row(board, "이동보드다");
+        assertThat(g.get("stuck")).as("접속이 끊긴 에이전트의 옛 막힘은 지금 상태가 아님").isNull();
+        assertThat((List<Map<String, Object>>) g.get("warnings")).extracting(w -> w.get("code")).doesNotContain("STUCK_NOW");
+
+        Res page = api().sendWithHeaders("GET", "/api/v1/admin/agents/board/page?q=이동보드나", null, admin);
+        assertThat(row(page, "이동보드나")).containsEntry("severity", "high");
+
+        Res mv = api().sendWithHeaders("GET", "/api/v1/admin/agents/movement", null, admin);
+        assertThat(mv.status()).isEqualTo(200);
+        assertThat(mv.body()).containsKeys("online", "moving", "resting", "byMode", "stuckCount", "stuckLong", "stuck", "crowded");
+        List<Map<String, Object>> stuckList = (List<Map<String, Object>>) mv.body().get("stuck");
+        assertThat(stuckList).extracting(x -> x.get("nickname")).contains("이동보드나").doesNotContain("이동보드다", "이동보드가");
+        Map<String, Object> one = stuckList.stream().filter(x -> "이동보드나".equals(x.get("nickname"))).findFirst().orElseThrow();
+        assertThat(one).containsEntry("destination", "fish:hangang").containsEntry("reason", "길이 막힘");
+        assertThat((Map<String, Object>) mv.body().get("byMode")).containsKeys("지하철", "걷기");
+        assertThat((List<Map<String, Object>>) mv.body().get("crowded")).anySatisfy(c -> assertThat(((Number) c.get("stuck")).intValue()).isPositive());
+        assertThat(api().send("GET", "/api/v1/admin/agents/movement", null, api().newSession()).status()).isEqualTo(403);
+    }
+
+    @Test
     @DisplayName("전체 카드로 만들기: 서버 검사를 통과해야 저장, 게임에 없는 콘텐츠는 거절")
     void 생성() {
         Map<String, String> admin = admin();

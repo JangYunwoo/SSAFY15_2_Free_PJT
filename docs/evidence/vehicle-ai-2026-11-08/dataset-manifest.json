@@ -1,0 +1,749 @@
+{
+ "createdAt": "2026-11-08",
+ "imagesInGit": false,
+ "privacy": "개인 사진 없음. B·C 실사진은 Wikimedia Commons 공개 라이선스(CC0/CC BY-SA). 사람이 크게 보이는 후보(c01,c03,c12)는 뺐다. 연작 정면 사진의 번호판은 360px 축소본이라 읽기 어렵지만 원본 이미지는 Git 에 넣지 않는다.",
+ "sets": {
+  "A": "회귀 10 (합성)",
+  "B": "현실 10 (실사진 7 + 손그림 3)",
+  "C": "앞·옆 쌍 19 (승인 차량 렌더 12 + 실사진 7)"
+ },
+ "samples": {
+  "A": [
+   {
+    "sampleId": "A-drawing-colourful-right",
+    "set": "A",
+    "source": "synthetic-drawing (assets/test/hunyuan-10)",
+    "views": {
+     "FRONT": "drawing-colourful-right.png"
+    },
+    "sha256": {
+     "FRONT": "a3f670efe4c6d0c03553bf4611a37c5d355eeafcb46ba146c3eca0d0d2df080f"
+    },
+    "expect": "pass",
+    "usable": true
+   },
+   {
+    "sampleId": "A-drawing-colourful",
+    "set": "A",
+    "source": "synthetic-drawing (assets/test/hunyuan-10)",
+    "views": {
+     "FRONT": "drawing-colourful.png"
+    },
+    "sha256": {
+     "FRONT": "3056ed8994743c0a64d023110a34ac1782c691fa120007a766246f12f6f556d1"
+    },
+    "expect": "pass",
+    "usable": true
+   },
+   {
+    "sampleId": "A-drawing-outline",
+    "set": "A",
+    "source": "synthetic-drawing (assets/test/hunyuan-10)",
+    "views": {
+     "FRONT": "drawing-outline.png"
+    },
+    "sha256": {
+     "FRONT": "8fc88975eea5df841acf0db46736b2aa254a74d6538675be6aab81f55d87e589"
+    },
+    "expect": "pass",
+    "usable": true
+   },
+   {
+    "sampleId": "A-drawing-solid-red-right",
+    "set": "A",
+    "source": "synthetic-drawing (assets/test/hunyuan-10)",
+    "views": {
+     "FRONT": "drawing-solid-red-right.png"
+    },
+    "sha256": {
+     "FRONT": "b9b4e23ace4f6bfc10dfed0cebcaf028f5f2c859e7c7c6aa1a0af3fd41a14451"
+    },
+    "expect": "pass",
+    "usable": true
+   },
+   {
+    "sampleId": "A-drawing-solid-red",
+    "set": "A",
+    "source": "synthetic-drawing (assets/test/hunyuan-10)",
+    "views": {
+     "FRONT": "drawing-solid-red.png"
+    },
+    "sha256": {
+     "FRONT": "b54b87fae077752851d11f5554d67c34a7b05b90739e50994deb4e0016e4be16"
+    },
+    "expect": "pass",
+    "usable": true
+   },
+   {
+    "sampleId": "A-photo-blue-highlight-shadow",
+    "set": "A",
+    "source": "synthetic-photo (assets/test/hunyuan-10)",
+    "views": {
+     "FRONT": "photo-blue-highlight-shadow.jpg"
+    },
+    "sha256": {
+     "FRONT": "07f01ce19005f903b10681c101276c59e82658af9b96597c6385b5ba004f6f86"
+    },
+    "expect": "pass",
+    "usable": true
+   },
+   {
+    "sampleId": "A-photo-green-on-orange",
+    "set": "A",
+    "source": "synthetic-photo (assets/test/hunyuan-10)",
+    "views": {
+     "FRONT": "photo-green-on-orange.jpg"
+    },
+    "sha256": {
+     "FRONT": "62d1c5979e874324393273c3263f334d7a5e0c5508eba276060a197e3ee45d46"
+    },
+    "expect": "pass",
+    "usable": true
+   },
+   {
+    "sampleId": "A-photo-red-car",
+    "set": "A",
+    "source": "synthetic-photo (assets/test/hunyuan-10)",
+    "views": {
+     "FRONT": "photo-red-car.jpg"
+    },
+    "sha256": {
+     "FRONT": "7e388a11794bb2aa17da23d90d903dc233710ae74f1d5cdf4c7b3d9aeea4b5ad"
+    },
+    "expect": "pass",
+    "usable": true
+   },
+   {
+    "sampleId": "A-photo-small-car",
+    "set": "A",
+    "source": "synthetic-photo (assets/test/hunyuan-10)",
+    "views": {
+     "FRONT": "photo-small-car.jpg"
+    },
+    "sha256": {
+     "FRONT": "f211f17c7db0afe5a50a83067ac99ced236a4f4948f104fb7bf5ca769b351c98"
+    },
+    "expect": "pass",
+    "usable": true
+   },
+   {
+    "sampleId": "A-photo-yellow-stripe",
+    "set": "A",
+    "source": "synthetic-photo (assets/test/hunyuan-10)",
+    "views": {
+     "FRONT": "photo-yellow-stripe.png"
+    },
+    "sha256": {
+     "FRONT": "ec287fb497e993a7fe7e8fada998b3cc2ddb58b5cc87ee0386843263293ccaf3"
+    },
+    "expect": "pass",
+    "usable": true
+   }
+  ],
+  "B": [
+   {
+    "sampleId": "B-real-c02",
+    "set": "B",
+    "source": "real-photo (Wikimedia Commons)",
+    "origin": {
+     "title": "File:1951 Hudson Hornet sedan at 2015 Shenandoah AACA meet 4of7.jpg",
+     "license": "CC BY-SA 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:1951_Hudson_Hornet_sedan_at_2015_Shenandoah_AACA_meet_4of7.jpg"
+    },
+    "views": {
+     "FRONT": "real-c02.jpg"
+    },
+    "sha256": {
+     "FRONT": "b9a8bdb9c9404e83e9fe3d2df041f4be74ee38e9e9a7d158275fe6eb3e0b8af3"
+    },
+    "expect": "pass",
+    "usable": true
+   },
+   {
+    "sampleId": "B-real-c04",
+    "set": "B",
+    "source": "real-photo (Wikimedia Commons)",
+    "origin": {
+     "title": "File:1962 Rambler American 400 2-door sedan gold-white at 2021 AMO meet 05of15.jpg",
+     "license": "CC BY-SA 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:1962_Rambler_American_400_2-door_sedan_gold-white_at_2021_AMO_meet_05of15.jpg"
+    },
+    "views": {
+     "FRONT": "real-c04.jpg"
+    },
+    "sha256": {
+     "FRONT": "a49e10a939b3e1d8a5a04eac0b21fb0528fec6e084dedac04a48245debc86489"
+    },
+    "expect": "pass",
+    "usable": true
+   },
+   {
+    "sampleId": "B-real-c05",
+    "set": "B",
+    "source": "real-photo (Wikimedia Commons)",
+    "origin": {
+     "title": "File:1954 Hudson Jet two-door sedan in blue and white at 2021 Doc's meet Virginia 3of5.jpg",
+     "license": "CC0",
+     "page": "https://commons.wikimedia.org/wiki/File:1954_Hudson_Jet_two-door_sedan_in_blue_and_white_at_2021_Doc%27s_meet_Virginia_3of5.jpg"
+    },
+    "views": {
+     "FRONT": "real-c05.jpg"
+    },
+    "sha256": {
+     "FRONT": "568d4330c7ecaed77930499141db2f21c235ef30f173c824e97604e6b0eaf638"
+    },
+    "expect": "pass",
+    "usable": true
+   },
+   {
+    "sampleId": "B-real-c06",
+    "set": "B",
+    "source": "real-photo (Wikimedia Commons)",
+    "origin": {
+     "title": "File:1949 Nash 600 four-door sedan in green and black at 2017 Rockville Maryland show 08of16.jpg",
+     "license": "CC0",
+     "page": "https://commons.wikimedia.org/wiki/File:1949_Nash_600_four-door_sedan_in_green_and_black_at_2017_Rockville_Maryland_show_08of16.jpg"
+    },
+    "views": {
+     "FRONT": "real-c06.jpg"
+    },
+    "sha256": {
+     "FRONT": "b1433dc58435ec32170ae12d2fe1c1711aa21827e718a51389c87ac98f3c0d66"
+    },
+    "expect": "pass",
+    "usable": true
+   },
+   {
+    "sampleId": "B-real-c07",
+    "set": "B",
+    "source": "real-photo (Wikimedia Commons)",
+    "origin": {
+     "title": "File:Smart Fortwo Coupé (1st gen) dumped Broadwater Farm Tottenham 2024 1 Jan.jpg",
+     "license": "CC BY-SA 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Smart_Fortwo_Coup%C3%A9_(1st_gen)_dumped_Broadwater_Farm_Tottenham_2024_1_Jan.jpg"
+    },
+    "views": {
+     "FRONT": "real-c07.jpg"
+    },
+    "sha256": {
+     "FRONT": "54190f1cd397b574075aa238df054a384a2eb9a6193bb13880fb28aba72515ca"
+    },
+    "expect": "pass",
+    "usable": true
+   },
+   {
+    "sampleId": "B-real-c08",
+    "set": "B",
+    "source": "real-photo (Wikimedia Commons)",
+    "origin": {
+     "title": "File:1953 Nash Rambler Custom station wagon at 2025 AMO show 03of32.jpg",
+     "license": "CC BY-SA 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:1953_Nash_Rambler_Custom_station_wagon_at_2025_AMO_show_03of32.jpg"
+    },
+    "views": {
+     "FRONT": "real-c08.jpg"
+    },
+    "sha256": {
+     "FRONT": "b7d77bba9bb100b552a731a087234cbe2a723459596dcb3bf977763a745c0616"
+    },
+    "expect": "pass",
+    "usable": true
+   },
+   {
+    "sampleId": "B-pair-s6-04",
+    "set": "B",
+    "source": "real-photo (Wikimedia Commons)",
+    "origin": {
+     "title": "File:1953 Husdon Hornet four-door sedan two-tone at 2021 Doc's meet Virginia 05of10.jpg",
+     "license": "CC BY-SA 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File%3A1953_Husdon_Hornet_four-door_sedan_two-tone_at_2021_Doc's_meet_Virginia_05of10.jpg"
+    },
+    "views": {
+     "FRONT": "pair-s6-04.jpg"
+    },
+    "sha256": {
+     "FRONT": "7218b987837d35c19ec8be47d6981b35b0779ce508ea7e08a42dce4d3995374d"
+    },
+    "expect": "pass",
+    "usable": true
+   },
+   {
+    "sampleId": "B-real-c09",
+    "set": "B",
+    "source": "real-hand-drawing (Wikimedia Commons)",
+    "origin": {
+     "title": "File:Day 02 - Khan Estes's old drawing car.jpg",
+     "license": "CC BY-SA 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Day_02_-_Khan_Estes%27s_old_drawing_car.jpg"
+    },
+    "views": {
+     "FRONT": "real-c09.jpg"
+    },
+    "sha256": {
+     "FRONT": "ed33543eda8aa1b94ff8a56a15114f3726152ef7c8ce784f776556f8352d0a08"
+    },
+    "expect": "pass",
+    "usable": true
+   },
+   {
+    "sampleId": "B-real-c10",
+    "set": "B",
+    "source": "real-hand-drawing (Wikimedia Commons)",
+    "origin": {
+     "title": "File:Day 03 - Khan Estes's old drawing car.jpg",
+     "license": "CC BY-SA 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Day_03_-_Khan_Estes%27s_old_drawing_car.jpg"
+    },
+    "views": {
+     "FRONT": "real-c10.jpg"
+    },
+    "sha256": {
+     "FRONT": "968aabd74afa41f26b3f44144791f33e92008a774226906057eb7b34dbde1833"
+    },
+    "expect": "pass",
+    "usable": true,
+    "note": "정면/뒷모습 그림 (옆모습 아님)"
+   },
+   {
+    "sampleId": "B-real-c11",
+    "set": "B",
+    "source": "real-hand-drawing (Wikimedia Commons)",
+    "origin": {
+     "title": "File:Day 04 - A car - Old drawings by Khan Estes.jpg",
+     "license": "CC BY-SA 4.0",
+     "page": "https://commons.wikimedia.org/wiki/File:Day_04_-_A_car_-_Old_drawings_by_Khan_Estes.jpg"
+    },
+    "views": {
+     "FRONT": "real-c11.jpg"
+    },
+    "sha256": {
+     "FRONT": "e1a55bc3090bb5d95f178e8b6acc444e2acd1f6d7dfafb686c6c894c703ce6c5"
+    },
+    "expect": "pass",
+    "usable": true,
+    "note": "정면/뒷모습 그림 (옆모습 아님)"
+   }
+  ],
+  "C": [
+   {
+    "sampleId": "C-ok-gt3-boxer",
+    "set": "C",
+    "source": "synthetic-render-of-approved-catalog-glb",
+    "kind": "same-car",
+    "views": {
+     "FRONT": "gt3-boxer-front.png",
+     "RIGHT": "gt3-boxer-side.png"
+    },
+    "sha256": {
+     "FRONT": "397d4d7cc0f00f10a27568fa5b0cfb56edb33498603566e98767fb032857b169",
+     "RIGHT": "face5b02886ba4a52d7a7e551f3bd4d0b60a476a66fbf04d51abf8d956117ce5"
+    },
+    "expect": "pass",
+    "usable": true,
+    "note": "같은 차 정면 + 옆면",
+    "origin": null
+   },
+   {
+    "sampleId": "C-ok-gt3-centro",
+    "set": "C",
+    "source": "synthetic-render-of-approved-catalog-glb",
+    "kind": "same-car",
+    "views": {
+     "FRONT": "gt3-centro-front.png",
+     "RIGHT": "gt3-centro-side.png"
+    },
+    "sha256": {
+     "FRONT": "ea0a2fe533884716710913a16ea75ffd9d40250c90bbca7a0d72f4fa9aa51ca5",
+     "RIGHT": "e4f824c3691518cf4085850859155b815acb29456bb3285436db67b6847a5117"
+    },
+    "expect": "pass",
+    "usable": true,
+    "note": "같은 차 정면 + 옆면",
+    "origin": null
+   },
+   {
+    "sampleId": "C-ok-gt4-gran",
+    "set": "C",
+    "source": "synthetic-render-of-approved-catalog-glb",
+    "kind": "same-car",
+    "views": {
+     "FRONT": "gt4-gran-front.png",
+     "RIGHT": "gt4-gran-side.png"
+    },
+    "sha256": {
+     "FRONT": "8e0dd15df25e06411227d3b4672d4e26b1ac4360f6385eedc95edcfc5cde85fc",
+     "RIGHT": "d9b274ed12be7c47c407921d8fe49b81a62b10625b50ff9c2774bd1c392b4020"
+    },
+    "expect": "pass",
+    "usable": true,
+    "note": "같은 차 정면 + 옆면",
+    "origin": null
+   },
+   {
+    "sampleId": "C-ok-gt4-media",
+    "set": "C",
+    "source": "synthetic-render-of-approved-catalog-glb",
+    "kind": "same-car",
+    "views": {
+     "FRONT": "gt4-media-front.png",
+     "RIGHT": "gt4-media-side.png"
+    },
+    "sha256": {
+     "FRONT": "f54213f83a676467a665fd8a2d166fa7fc4c9a93a1d21aaeb65e614f1470a4aa",
+     "RIGHT": "c16d1f6773c2f448738935cbd46e92fe0fe228f78878129877fc645edd869f0f"
+    },
+    "expect": "pass",
+    "usable": true,
+    "note": "같은 차 정면 + 옆면",
+    "origin": null
+   },
+   {
+    "sampleId": "C-ok-gt4-strada",
+    "set": "C",
+    "source": "synthetic-render-of-approved-catalog-glb",
+    "kind": "same-car",
+    "views": {
+     "FRONT": "gt4-strada-front.png",
+     "RIGHT": "gt4-strada-side.png"
+    },
+    "sha256": {
+     "FRONT": "a862e4e79b17cd593cd080e9e6c382505c541b90c261f4dd1d652901ee04ce38",
+     "RIGHT": "ed7b3830ecfbb7976c7d13247d58638bfa2e5d762f51b0f2896ed56ba2ab86a5"
+    },
+    "expect": "pass",
+    "usable": true,
+    "note": "같은 차 정면 + 옆면",
+    "origin": null
+   },
+   {
+    "sampleId": "C-ok-compact-hatchback",
+    "set": "C",
+    "source": "synthetic-render-of-approved-catalog-glb",
+    "kind": "same-car",
+    "views": {
+     "FRONT": "compact-hatchback-front.png",
+     "RIGHT": "compact-hatchback-side.png"
+    },
+    "sha256": {
+     "FRONT": "05cc12fb47c35cbfd578a3ba240fb5bbe1840aae9b4b5ac6df8157a8ffd3b5da",
+     "RIGHT": "d933f3f407aa3dbcdf4ef1bbf43ac13cf53f228e65affe85efa0456ea35dee0d"
+    },
+    "expect": "pass",
+    "usable": true,
+    "note": "같은 차 정면 + 옆면",
+    "origin": null
+   },
+   {
+    "sampleId": "C-bad-diffcar-1",
+    "set": "C",
+    "source": "synthetic-render-of-approved-catalog-glb",
+    "kind": "different-car",
+    "views": {
+     "FRONT": "gt3-boxer-front.png",
+     "RIGHT": "compact-hatchback-side.png"
+    },
+    "sha256": {
+     "FRONT": "397d4d7cc0f00f10a27568fa5b0cfb56edb33498603566e98767fb032857b169",
+     "RIGHT": "d933f3f407aa3dbcdf4ef1bbf43ac13cf53f228e65affe85efa0456ea35dee0d"
+    },
+    "expect": "reject",
+    "usable": true,
+    "note": "다른 차 (GT3 정면 + 소형 해치백 옆면)",
+    "origin": null
+   },
+   {
+    "sampleId": "C-bad-diffcar-2",
+    "set": "C",
+    "source": "synthetic-render-of-approved-catalog-glb",
+    "kind": "different-car",
+    "views": {
+     "FRONT": "compact-hatchback-front.png",
+     "RIGHT": "gt4-strada-side.png"
+    },
+    "sha256": {
+     "FRONT": "05cc12fb47c35cbfd578a3ba240fb5bbe1840aae9b4b5ac6df8157a8ffd3b5da",
+     "RIGHT": "ed7b3830ecfbb7976c7d13247d58638bfa2e5d762f51b0f2896ed56ba2ab86a5"
+    },
+    "expect": "reject",
+    "usable": true,
+    "note": "다른 차 (해치백 정면 + GT4 옆면)",
+    "origin": null
+   },
+   {
+    "sampleId": "C-bad-front-front",
+    "set": "C",
+    "source": "synthetic-render-of-approved-catalog-glb",
+    "kind": "front-front",
+    "views": {
+     "FRONT": "gt4-media-front.png",
+     "RIGHT": "gt4-media-front.png"
+    },
+    "sha256": {
+     "FRONT": "f54213f83a676467a665fd8a2d166fa7fc4c9a93a1d21aaeb65e614f1470a4aa",
+     "RIGHT": "f54213f83a676467a665fd8a2d166fa7fc4c9a93a1d21aaeb65e614f1470a4aa"
+    },
+    "expect": "reject",
+    "usable": true,
+    "note": "정면 + 정면 (옆면 칸에 정면 사진)",
+    "origin": null
+   },
+   {
+    "sampleId": "C-bad-side-side",
+    "set": "C",
+    "source": "synthetic-render-of-approved-catalog-glb",
+    "kind": "side-side",
+    "views": {
+     "FRONT": "gt4-media-side.png",
+     "RIGHT": "gt4-media-side.png"
+    },
+    "sha256": {
+     "FRONT": "c16d1f6773c2f448738935cbd46e92fe0fe228f78878129877fc645edd869f0f",
+     "RIGHT": "c16d1f6773c2f448738935cbd46e92fe0fe228f78878129877fc645edd869f0f"
+    },
+    "expect": "reject",
+    "usable": true,
+    "note": "옆면 + 옆면 (정면 칸에 옆면 사진)",
+    "origin": null
+   },
+   {
+    "sampleId": "C-bad-cropped",
+    "set": "C",
+    "source": "synthetic-render-of-approved-catalog-glb",
+    "kind": "cropped",
+    "views": {
+     "FRONT": "gt4-gran-front.png",
+     "RIGHT": "gt4-gran-side-cropped.png"
+    },
+    "sha256": {
+     "FRONT": "8e0dd15df25e06411227d3b4672d4e26b1ac4360f6385eedc95edcfc5cde85fc",
+     "RIGHT": "d144d47353bc39209c90f731655562ebec0c453caea9d8dbe638e549faa9f7cd"
+    },
+    "expect": "reject",
+    "usable": true,
+    "note": "옆면이 심하게 잘림 (왼쪽 · 위 · 아래 가장자리에 닿음)",
+    "origin": null
+   },
+   {
+    "sampleId": "C-bad-front-front-2",
+    "set": "C",
+    "source": "synthetic-render-of-approved-catalog-glb",
+    "kind": "front-front",
+    "views": {
+     "FRONT": "gt3-centro-front.png",
+     "RIGHT": "gt3-corsa-front.png"
+    },
+    "sha256": {
+     "FRONT": "ea0a2fe533884716710913a16ea75ffd9d40250c90bbca7a0d72f4fa9aa51ca5",
+     "RIGHT": "811e3d07cb6a75caa047669d63e30ad8c2f24e779fd1c02f0dedb199b17b3a7a"
+    },
+    "expect": "reject",
+    "usable": true,
+    "note": "정면 + 정면 (다른 두 GT3)",
+    "origin": null
+   },
+   {
+    "sampleId": "C-real-ok-nash600",
+    "set": "C",
+    "source": "real-photo-pair (Wikimedia Commons, 같은 촬영자 같은 차 연작)",
+    "kind": "same-car",
+    "origin": {
+     "FRONT": {
+      "title": "File:1949 Nash 600 four-door sedan in green and black at 2017 Rockville Maryland show 04of16.jpg",
+      "license": "CC0",
+      "page": "https://commons.wikimedia.org/wiki/File%3A1949_Nash_600_four-door_sedan_in_green_and_black_at_2017_Rockville_Maryland_show_04of16.jpg"
+     },
+     "RIGHT": {
+      "title": "File:1949 Nash 600 four-door sedan in green and black at 2017 Rockville Maryland show 08of16.jpg",
+      "license": "CC0",
+      "page": "https://commons.wikimedia.org/wiki/File%3A1949_Nash_600_four-door_sedan_in_green_and_black_at_2017_Rockville_Maryland_show_08of16.jpg"
+     }
+    },
+    "views": {
+     "FRONT": "pair-s2-03.jpg",
+     "RIGHT": "pair-s2-07.jpg"
+    },
+    "sha256": {
+     "FRONT": "b303f0247bbcb58164464374fdaca04984050e2cfe383769fea213b7119378e0",
+     "RIGHT": "351577cf9ae23dc86d7130d63fd34661063ee67b258a1571204387044141a4bc"
+    },
+    "expect": "pass",
+    "usable": true,
+    "note": "1949 Nash 600 정면 + 옆면"
+   },
+   {
+    "sampleId": "C-real-ok-rambler",
+    "set": "C",
+    "source": "real-photo-pair (Wikimedia Commons, 같은 촬영자 같은 차 연작)",
+    "kind": "same-car",
+    "origin": {
+     "FRONT": {
+      "title": "File:1962 Rambler American 400 2-door sedan gold-white at 2021 AMO meet 03of15.jpg",
+      "license": "CC BY-SA 4.0",
+      "page": "https://commons.wikimedia.org/wiki/File%3A1962_Rambler_American_400_2-door_sedan_gold-white_at_2021_AMO_meet_03of15.jpg"
+     },
+     "RIGHT": {
+      "title": "File:1962 Rambler American 400 2-door sedan gold-white at 2021 AMO meet 04of15.jpg",
+      "license": "CC BY-SA 4.0",
+      "page": "https://commons.wikimedia.org/wiki/File%3A1962_Rambler_American_400_2-door_sedan_gold-white_at_2021_AMO_meet_04of15.jpg"
+     }
+    },
+    "views": {
+     "FRONT": "pair-s4-02.jpg",
+     "RIGHT": "pair-s4-03.jpg"
+    },
+    "sha256": {
+     "FRONT": "63db663eb359dd3959917c991f71c465ea87e783dc31654e1a09588f1cc79703",
+     "RIGHT": "98440d81c6a21f1bcc8cc6092acef9250ad3b45e5c1625a77afe91e82db5a6c8"
+    },
+    "expect": "pass",
+    "usable": true,
+    "note": "1962 Rambler American 정면 + 옆면"
+   },
+   {
+    "sampleId": "C-real-ok-wagon",
+    "set": "C",
+    "source": "real-photo-pair (Wikimedia Commons, 같은 촬영자 같은 차 연작)",
+    "kind": "same-car",
+    "origin": {
+     "FRONT": {
+      "title": "File:1953 Nash Rambler Custom station wagon at 2025 AMO show 15of32.jpg",
+      "license": "CC BY-SA 4.0",
+      "page": "https://commons.wikimedia.org/wiki/File%3A1953_Nash_Rambler_Custom_station_wagon_at_2025_AMO_show_15of32.jpg"
+     },
+     "RIGHT": {
+      "title": "File:1953 Nash Rambler Custom station wagon at 2025 AMO show 03of32.jpg",
+      "license": "CC BY-SA 4.0",
+      "page": "https://commons.wikimedia.org/wiki/File%3A1953_Nash_Rambler_Custom_station_wagon_at_2025_AMO_show_03of32.jpg"
+     }
+    },
+    "views": {
+     "FRONT": "pair-s3-14.jpg",
+     "RIGHT": "pair-s3-02.jpg"
+    },
+    "sha256": {
+     "FRONT": "7edbcdd835486a100fcf60820112d86b9f89e96b855eedc584924844199cec48",
+     "RIGHT": "e9c3773423166bac8c5fd79276851e1de43670c0646702b235c9c1d9d98c5ff9"
+    },
+    "expect": "pass",
+    "usable": true,
+    "note": "1953 Nash Rambler wagon 정면 + 옆면"
+   },
+   {
+    "sampleId": "C-real-ok-hudson",
+    "set": "C",
+    "source": "real-photo-pair (Wikimedia Commons, 같은 촬영자 같은 차 연작)",
+    "kind": "same-car",
+    "origin": {
+     "FRONT": {
+      "title": "File:1953 Husdon Hornet four-door sedan two-tone at 2021 Doc's meet Virginia 03of10.jpg",
+      "license": "CC BY-SA 4.0",
+      "page": "https://commons.wikimedia.org/wiki/File%3A1953_Husdon_Hornet_four-door_sedan_two-tone_at_2021_Doc's_meet_Virginia_03of10.jpg"
+     },
+     "RIGHT": {
+      "title": "File:1953 Husdon Hornet four-door sedan two-tone at 2021 Doc's meet Virginia 05of10.jpg",
+      "license": "CC BY-SA 4.0",
+      "page": "https://commons.wikimedia.org/wiki/File%3A1953_Husdon_Hornet_four-door_sedan_two-tone_at_2021_Doc's_meet_Virginia_05of10.jpg"
+     }
+    },
+    "views": {
+     "FRONT": "pair-s6-02.jpg",
+     "RIGHT": "pair-s6-04.jpg"
+    },
+    "sha256": {
+     "FRONT": "a455fdebec824dee68157969b04a63a9a0bef781d389bd190c29de5f61225a04",
+     "RIGHT": "7218b987837d35c19ec8be47d6981b35b0779ce508ea7e08a42dce4d3995374d"
+    },
+    "expect": "pass",
+    "usable": true,
+    "note": "1953 Hudson Hornet 정면 + 옆면"
+   },
+   {
+    "sampleId": "C-real-bad-diffcar-1",
+    "set": "C",
+    "source": "real-photo-pair (Wikimedia Commons, 같은 촬영자 같은 차 연작)",
+    "kind": "different-car",
+    "origin": {
+     "FRONT": {
+      "title": "File:1949 Nash 600 four-door sedan in green and black at 2017 Rockville Maryland show 04of16.jpg",
+      "license": "CC0",
+      "page": "https://commons.wikimedia.org/wiki/File%3A1949_Nash_600_four-door_sedan_in_green_and_black_at_2017_Rockville_Maryland_show_04of16.jpg"
+     },
+     "RIGHT": {
+      "title": "File:1962 Rambler American 400 2-door sedan gold-white at 2021 AMO meet 04of15.jpg",
+      "license": "CC BY-SA 4.0",
+      "page": "https://commons.wikimedia.org/wiki/File%3A1962_Rambler_American_400_2-door_sedan_gold-white_at_2021_AMO_meet_04of15.jpg"
+     }
+    },
+    "views": {
+     "FRONT": "pair-s2-03.jpg",
+     "RIGHT": "pair-s4-03.jpg"
+    },
+    "sha256": {
+     "FRONT": "b303f0247bbcb58164464374fdaca04984050e2cfe383769fea213b7119378e0",
+     "RIGHT": "98440d81c6a21f1bcc8cc6092acef9250ad3b45e5c1625a77afe91e82db5a6c8"
+    },
+    "expect": "reject",
+    "usable": true,
+    "note": "Nash 600 정면 + Rambler 옆면"
+   },
+   {
+    "sampleId": "C-real-bad-diffcar-2",
+    "set": "C",
+    "source": "real-photo-pair (Wikimedia Commons, 같은 촬영자 같은 차 연작)",
+    "kind": "different-car",
+    "origin": {
+     "FRONT": {
+      "title": "File:1953 Husdon Hornet four-door sedan two-tone at 2021 Doc's meet Virginia 03of10.jpg",
+      "license": "CC BY-SA 4.0",
+      "page": "https://commons.wikimedia.org/wiki/File%3A1953_Husdon_Hornet_four-door_sedan_two-tone_at_2021_Doc's_meet_Virginia_03of10.jpg"
+     },
+     "RIGHT": {
+      "title": "File:1953 Nash Rambler Custom station wagon at 2025 AMO show 03of32.jpg",
+      "license": "CC BY-SA 4.0",
+      "page": "https://commons.wikimedia.org/wiki/File%3A1953_Nash_Rambler_Custom_station_wagon_at_2025_AMO_show_03of32.jpg"
+     }
+    },
+    "views": {
+     "FRONT": "pair-s6-02.jpg",
+     "RIGHT": "pair-s3-02.jpg"
+    },
+    "sha256": {
+     "FRONT": "a455fdebec824dee68157969b04a63a9a0bef781d389bd190c29de5f61225a04",
+     "RIGHT": "e9c3773423166bac8c5fd79276851e1de43670c0646702b235c9c1d9d98c5ff9"
+    },
+    "expect": "reject",
+    "usable": true,
+    "note": "Hudson 정면 + Nash wagon 옆면"
+   },
+   {
+    "sampleId": "C-real-bad-front-front",
+    "set": "C",
+    "source": "real-photo-pair (Wikimedia Commons, 같은 촬영자 같은 차 연작)",
+    "kind": "front-front",
+    "origin": {
+     "FRONT": {
+      "title": "File:1962 Rambler American 400 2-door sedan gold-white at 2021 AMO meet 03of15.jpg",
+      "license": "CC BY-SA 4.0",
+      "page": "https://commons.wikimedia.org/wiki/File%3A1962_Rambler_American_400_2-door_sedan_gold-white_at_2021_AMO_meet_03of15.jpg"
+     },
+     "RIGHT": {
+      "title": "File:1962 Rambler American 400 2-door sedan gold-white at 2021 AMO meet 03of15.jpg",
+      "license": "CC BY-SA 4.0",
+      "page": "https://commons.wikimedia.org/wiki/File%3A1962_Rambler_American_400_2-door_sedan_gold-white_at_2021_AMO_meet_03of15.jpg"
+     }
+    },
+    "views": {
+     "FRONT": "pair-s4-02.jpg",
+     "RIGHT": "pair-s4-02.jpg"
+    },
+    "sha256": {
+     "FRONT": "63db663eb359dd3959917c991f71c465ea87e783dc31654e1a09588f1cc79703",
+     "RIGHT": "63db663eb359dd3959917c991f71c465ea87e783dc31654e1a09588f1cc79703"
+    },
+    "expect": "reject",
+    "usable": true,
+    "note": "Rambler 정면 두 장"
+   }
+  ]
+ }
+}

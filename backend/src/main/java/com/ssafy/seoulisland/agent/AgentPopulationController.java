@@ -76,6 +76,11 @@ public class AgentPopulationController {
                 SELECT s.vehicle_asset_id FROM player_vehicle_selections s JOIN worlds w ON w.id=s.world_id JOIN owned_assets a ON a.id=s.vehicle_asset_id
                 WHERE s.player_id=? AND w.code='seoul-island' AND a.owner_player_id=? AND a.lifecycle_status='ACTIVE' LIMIT 1
                 """).params(id, id).query(UUID.class).optional().orElse(null));
+        // 거래소에서 산 그린 차는 owned_assets 유형이 DRAWN_VEHICLE 이라 위 선택에 없다 → 그린 차 소환 선택을 따로 본다
+        out.put("activeDrawnVehicleId", db.sql("""
+                SELECT s.drawn_vehicle_id FROM player_drawn_vehicle_selections s JOIN drawn_vehicles d ON d.id=s.drawn_vehicle_id
+                WHERE s.player_id=? AND d.owner_player_id=? AND d.deleted_at IS NULL AND d.hidden_at IS NULL LIMIT 1
+                """).params(id, id).query(UUID.class).optional().orElse(null));
         out.put("models", db.sql("""
                 SELECT m.model_code, m.price_paid, v.grade_code FROM player_vehicle_models m JOIN vehicle_models v ON v.model_code=m.model_code
                 WHERE m.player_id=? ORDER BY m.purchased_at
@@ -116,6 +121,17 @@ public class AgentPopulationController {
         return result;
     }
 
+    /**
+     * 목표까지 예상 일수: 목표 없음 · 7일 벌이 없음이면 null, 이미 모았으면 0.
+     * (삼항 연산자에 0 과 null 을 섞으면 null 이 long 으로 풀려 NPE — 벌이가 없는 에이전트가 하나만 있어도 화면 전체가 500 이었다)
+     */
+    static Long etaDays(Long target, long coins, long earnedWeek) {
+        if (target == null) return null;
+        if (coins >= target) return 0L;
+        if (earnedWeek <= 0) return null;
+        return (long) Math.ceil((target - coins) / (earnedWeek / 7.0));
+    }
+
     /** 집 · 차 목표 진행: 프로필 목표 · 지금 냥 · 산 것 · 하루 평균 벌이(7일) · 예상 달성 일수 · 막힌 이유 · 경고 */
     @SuppressWarnings("unchecked")
     @GetMapping("/api/v1/admin/agents/home-car")
@@ -146,11 +162,11 @@ public class AgentPopulationController {
             r.put("cars", models.stream().map(m -> m.get("code")).toList());
             Long target = targetPrice(profile, homes.isEmpty(), models.isEmpty());
             r.put("targetPrice", target);
-            r.put("etaDays", target == null ? null : coins >= target ? 0 : earned <= 0 ? null : (long) Math.ceil((target - coins) / (earned / 7.0)));
+            r.put("etaDays", etaDays(target, coins, earned));
             List<String> warnings = new ArrayList<>();
             boolean usedCar = db.sql("SELECT EXISTS(SELECT 1 FROM agent_events WHERE player_id=? AND type='vehicle.used' AND occurred_at>=?)")
                     .params(id, Timestamp.from(weekAgo)).query(Boolean.class).single();
-            if (!models.isEmpty() && life.get("activeVehicleId") == null) warnings.add("차종을 샀지만 탈 수 있는 내 차(그린 차)가 없어 연습차로 다님");
+            if (!models.isEmpty() && life.get("activeVehicleId") == null && life.get("activeDrawnVehicleId") == null) warnings.add("차종을 샀지만 탈 수 있는 내 차(그린 차)가 없어 연습차로 다님");
             else if (!models.isEmpty() && !usedCar) warnings.add("산 차를 7일 동안 타지 않음");
             if (target != null && earned <= 0) warnings.add("최근 7일 수입이 없어 목표에 못 다가감");
             r.put("warnings", warnings);
