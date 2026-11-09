@@ -7,7 +7,7 @@ export function galleryPose(offset,inspect=false){
   return {x:inspect?0:offset*3.25,y:inspect?0:-.36*offset*offset,z:inspect?0:-.7*Math.abs(offset),rotation:inspect?0:-offset*.13};
 }
 
-export function createWeaponGallery(root){
+export function createWeaponGallery(root,{motionEnabled=()=>true}={}){
   root.className='battle-weapon-gallery';root.setAttribute('role','region');root.setAttribute('aria-label','무기 3D 갤러리');
   root.innerHTML='<div class="battle-gallery-stage"><canvas tabindex="0" role="img" aria-label="라이플 3D 모델"></canvas><p class="battle-gallery-status" role="status">무기 불러오는 중…</p><button class="battle-gallery-arrow" type="button" data-gallery-prev aria-label="이전 무기"><img src="/battle-assets/ui/buttons/ranger-gallery-arrow-v1.png" alt="" draggable="false"></button><button class="battle-gallery-arrow" type="button" data-gallery-next aria-label="다음 무기"><img src="/battle-assets/ui/buttons/ranger-gallery-arrow-v1.png" alt="" draggable="false"></button></div><footer><div aria-live="polite"><h4></h4><p></p></div></footer>';
   const canvas=root.querySelector('canvas'),stage=canvas.parentElement,status=root.querySelector('[role=status]');
@@ -40,7 +40,8 @@ export function createWeaponGallery(root){
   }
   function render(){
     raf=0;if(disposed||!visible||document.hidden||!renderer)return;
-    if(!drag||inspect)position+= (active-position)*(matchMedia('(prefers-reduced-motion: reduce)').matches?1:.14);
+    const animate=motionEnabled();root.dataset.motion=animate?'on':'off';
+    if(!drag||inspect)position+= (active-position)*(animate? .14:1);
     if(Math.abs(active-position)<.001)position=active;
     for(const [id,model] of models){
       let delta=ids.indexOf(id)-wrap(active);

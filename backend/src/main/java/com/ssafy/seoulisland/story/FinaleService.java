@@ -12,7 +12,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.ssafy.seoulisland.business.BusinessSector;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -21,8 +20,8 @@ import tools.jackson.databind.json.JsonMapper;
  * 5막 '서울의 부자가 되다' 최종 자격과 피날레 보기 (2번작업 8단계).
  *
  * <ul>
- *   <li>자격: 서버 한 번의 판정으로 6개 조건을 모두 본다 — 프리미엄 아파트 · 레이싱 최고 숙련 · 모든 게임 최고 숙련
- *       · 사업(정산 3회 · 흑자 2회) · 배틀로얄 · 활동일. 목표 값은 {@link FinaleProperties} 한 곳.
+ *   <li>자격: 서버 한 번의 판정으로 5개 조건을 모두 본다 — 프리미엄 아파트 · 레이싱 최고 숙련 · 모든 게임 최고 숙련
+ *       · 배틀로얄 · 활동일. 목표 값은 {@link FinaleProperties} 한 곳.
  *       콘텐츠 스탬프 조건은 스탬프와 함께 없앴다 (2026-11-06).</li>
  *   <li>5막에서 모두 채우면 캠페인이 FINALE 로 바로 바뀐다. 본편 완료 확정 API(POST /finale/complete)는 화면이 더 부르지 않아 없앴다 (2026-11-06).
  *       이미 완료한 계정의 엔딩 기록(main_story_finale)은 그대로 보고 다시 볼 수 있다.</li>
@@ -65,7 +64,7 @@ public class FinaleService {
         return new View(gates.finaleCompletionEnabled(), q, ending != null, ending);
     }
 
-    /** 6개 조건을 한 번에 판정한다. 5막에서 모두 채우면 FINALE 로 넘긴다 (되돌리지 않음). */
+    /** 5개 조건을 한 번에 판정한다. 5막에서 모두 채우면 FINALE 로 넘긴다 (되돌리지 않음). */
     @Transactional
     public Qualification evaluate(UUID playerId) {
         syncCampaign(playerId);
@@ -86,10 +85,6 @@ public class FinaleService {
         c.add(new Condition("GAME_MASTERY", "모든 게임 숙련", games.met(), games.maxed(), games.total(), "개",
                 games.met() ? null : "게임마다 숙련을 Lv " + games.targetLevel() + "까지 올려 주세요. 다음: " + nextGame
                         + " (" + games.maxed() + "/" + games.total() + ")"));
-        var biz = goals.business();
-        c.add(new Condition("BUSINESS", "사업 정산 3회 · 흑자 2회", biz.storyGoalMet(), biz.settlements(), 3, "회",
-                biz.storyGoalMet() ? null : "한 업종에서 주간 정산 3회(흑자 2회 이상)를 마쳐 주세요. 지금 " + biz.settlements()
-                        + "회 · 흑자 " + biz.profitable() + "회."));
         var br = goals.battleRoyale();
         c.add(new Condition("BATTLE_ROYALE", "배틀로얄 정상 경기 · 상위권", br.met(), br.matches(), br.requiredMatches(), "판",
                 br.met() ? null : br.matches() < br.requiredMatches() ? "배틀로얄을 잠수 없이 " + br.requiredMatches() + "판 끝까지 해 주세요."
@@ -125,7 +120,7 @@ public class FinaleService {
 
     /**
      * 6장을 끝낸 계정의 캠페인 행 (예전 ContentPassportService.reconcile 이 하던 일). 행이 없으면 3막으로 만들고,
-     * 콘텐츠 스탬프가 없어졌으니 3막은 바로 4막(사업)으로 넘긴다 (4막 신규 진입 스위치가 꺼져 있으면 머문다 · 되돌리지 않음).
+     * 사업 단계를 폐지했으므로 3막과 예전 4막은 최종 자격 단계로 옮긴다. 5막 진입 스위치는 유지한다.
      */
     void syncCampaign(UUID playerId) {
         db.sql("""
@@ -134,8 +129,8 @@ public class FinaleService {
                   FROM main_story_progress WHERE player_id=? AND status='COMPLETED'
                 ON CONFLICT (player_id) DO NOTHING
                 """).param(playerId).update();
-        if (gates.allowsEntry("ACT4"))
-            db.sql("UPDATE main_story_campaign SET act='ACT4',act_started_at=now(),updated_at=now() WHERE player_id=? AND act='ACT3'")
+        if (gates.allowsEntry("ACT5"))
+            db.sql("UPDATE main_story_campaign SET act='ACT5',act_started_at=now(),updated_at=now() WHERE player_id=? AND act IN ('ACT3','ACT4')")
                     .param(playerId).update();
     }
 
@@ -242,12 +237,6 @@ public class FinaleService {
                 .param(playerId).query(Boolean.class).single()) s.put("casinoTried", true);
         put(s, "battleMatches", goals.battleRoyale().matches());
         put(s, "bestBattlePlacement", goals.battleRoyale().bestPlacement());
-        var biz = goals.business();
-        if (biz.sector() != null) {
-            s.put("businessName", BusinessSector.valueOf(biz.sector()).label);
-            put(s, "businessSettlements", biz.settlements());
-            s.put("businessNetProfit", biz.cumulativeNetProfit());
-        }
         s.put("netWorth", goals.netWorth().total());
         return s;
     }

@@ -1,0 +1,15 @@
+{
+  "checks": [
+    "slots clear before assigning, enforce roles, keep barrier fixed and allow all-empty practice with the selected map",
+    "dragging and keyboard arrows visibly rotate the 3D model without extra controls",
+    "virtual gamepad rotates, moves focus, clears/equips slots and changes the map",
+    "1600x1100 keeps shared frame and puts equipment/start below both panels without horizontal overflow",
+    "1280x720 keeps shared frame and puts equipment/start below both panels without horizontal overflow",
+    "390x844 keeps shared frame and puts equipment/start below both panels without horizontal overflow",
+    "200% text keeps the practice action reachable",
+    "a late model request cannot replace the latest weapon selection",
+    "failed 3D loading leaves slots and practice usable",
+    "actual guest game shows the configured loadout and practice action on desktop and mobile"
+  ],
+  "errors": []
+}

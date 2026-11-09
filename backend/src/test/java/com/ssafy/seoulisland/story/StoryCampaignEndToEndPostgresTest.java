@@ -16,16 +16,15 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.ssafy.seoulisland.business.BusinessService;
 import com.ssafy.seoulisland.economy.UpkeepService;
 import com.ssafy.seoulisland.game.GameCatalog;
 import com.ssafy.seoulisland.game.xp.GameMastery;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
 /**
- * 2번작업 9단계: 6장을 끝낸 계정이 4막 → 5막 → 피날레 자격까지 가는 길을 가짜 판정 없이 실제 서비스로 확인한다.
- * 장기 목표 · 사업 · 최종 자격 서비스는 바꿔 끼우지 않고, 그 서비스들이 읽는 원장(수입 · 정산 · 유지비 · 배틀 · 숙련)만 심는다.
- * 콘텐츠 스탬프(3막)와 본편 완료 확정 API 는 2026-11-06 에 없앴다 — 3막 계정은 다음 조회에서 바로 4막이다.
+ * 2번작업 9단계: 6장을 끝낸 계정이 5막 → 피날레 자격까지 가는 길을 가짜 판정 없이 실제 서비스로 확인한다.
+ * 장기 목표 · 최종 자격 서비스는 바꿔 끼우지 않고, 그 서비스들이 읽는 원장(수입 · 정산 · 유지비 · 배틀 · 숙련)만 심는다.
+ * 콘텐츠 스탬프(3막)와 본편 완료 확정 API 는 2026-11-06 에 없앴다 — 3막 계정은 다음 조회에서 바로 5막이다.
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -35,7 +34,6 @@ class StoryCampaignEndToEndPostgresTest {
     private static final Instant WEEK1 = Instant.parse("2026-10-05T03:00:00Z");
 
     @Autowired JdbcTemplate jdbc;
-    @Autowired BusinessService business;
     @Autowired UpkeepService upkeep;
     @Autowired FinaleService finale;
     @Autowired TransactionTemplate tx;
@@ -45,19 +43,15 @@ class StoryCampaignEndToEndPostgresTest {
         UUID p = player(40_000);
         clearedChapterSix(p);
 
-        // 3막(콘텐츠 스탬프)은 없어졌다: 첫 판정에서 캠페인 행을 만들고 바로 4막
+        // 3막(콘텐츠 스탬프)은 없어졌다: 첫 판정에서 캠페인 행을 만들고 바로 5막
         tx.executeWithoutResult(s -> finale.evaluate(p));
-        assertThat(act(p)).isEqualTo("ACT4");
+        assertThat(act(p)).isEqualTo("ACT5");
 
-        // 4막: 수산 유통 3주 정산 (모두 흑자) → 5막. 판매는 주마다 5일에 나눠 활동일도 함께 쌓인다.
-        tx.executeWithoutResult(s -> business.register(p, "FISHERY", "reg-" + p, WEEK1));
+        // 사업 등록 없이 판매를 서로 다른 날에 나눠 활동일을 쌓는다.
         for (int week = 0; week < 3; week++) {
             Instant start = WEEK1.plus(Duration.ofDays(7L * week));
             for (int i = 0; i < 12; i++) sale(p, 500, start.plus(Duration.ofDays(i % 5)).plusSeconds(i));
-            int w = week;
-            tx.executeWithoutResult(s -> business.settle(p, "settle-" + w + "-" + p, start.plus(Duration.ofDays(6))));
         }
-        assertThat(business.summary(p).storyGoalMet()).isTrue();
         assertThat(act(p)).isEqualTo("ACT5");
 
         // 5막: 아직 아파트 · 숙련 · 배틀이 없다
@@ -92,7 +86,7 @@ class StoryCampaignEndToEndPostgresTest {
         var view = tx.execute(s -> finale.view(p));
         assertThat(view.completed()).isFalse();
         java.util.Map<String, Object> recap = tx.execute(s -> finale.recap(p));
-        assertThat(recap).containsEntry("businessName", "수산 유통").containsEntry("racingLevel", 50)
+        assertThat(recap).doesNotContainKeys("businessName", "businessSettlements", "businessNetProfit").containsEntry("racingLevel", 50)
                 .containsEntry("premiumApartment", true).doesNotContainKeys("passportDone", "passportTotal");
     }
 

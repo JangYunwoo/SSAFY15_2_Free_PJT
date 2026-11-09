@@ -24,15 +24,14 @@ export class BattleGardenFlight {
     createGardenView(this.scene,GARDEN_ARENA);
     this.camera = new THREE.PerspectiveCamera(52,1,.5,430);
     this.target = new THREE.Vector3();
-    this.motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     this.elapsed = 0;
   }
-  render(renderer, aspect, now) {
+  render(renderer, aspect, now, motionEnabled=true) {
     if (document.hidden) { this.previous = undefined; return; }
     const dt = this.previous === undefined ? 0 : Math.min(.1,(now-this.previous)/1000);
     this.previous = now;
-    if (!this.motion.matches) this.elapsed += dt;
-    const phase = this.motion.matches ? 0 : this.elapsed / 100 % 1;
+    if (motionEnabled) this.elapsed += dt;
+    const phase = this.elapsed / 100 % 1;
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
     flight.getPointAt(phase,this.camera.position);

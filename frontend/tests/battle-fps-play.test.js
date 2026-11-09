@@ -84,6 +84,19 @@ test('remote loadouts materialize only the weapons an actor equips and release t
   view.dispose();assert.deepEqual(released,['rifle','bow']);
 });
 
+test('motion changes reach existing weapon views and weapons loaded on a later switch',()=>{
+  const modes=new Map();
+  const asset=id=>({create(options){modes.set(id,options.reducedMotion);return {root:new THREE.Group(),flash:{},setReducedMotion(value){modes.set(id,value);},update(){},cancelPreparedAnimation(){},dispose(){}};}});
+  const view=createWeaponViews({rifle:asset('rifle'),bow:asset('bow')}).create({world:true,loadoutOnly:true,reducedMotion:false});
+  view.setReducedMotion(true);
+  assert.equal(modes.get('rifle'),true);
+  view.update({rifle:{weaponId:'bow',phase:'ready'}});
+  assert.equal(modes.get('bow'),true);
+  view.setReducedMotion(false);
+  assert.deepEqual([...modes.values()],[false,false]);
+  view.dispose();
+});
+
 test('wall preview follows the candidate and cancellation keeps the held kit', async () => {
   const { FpsPresentation } = await import('../src/game/fps/presentation.js');
   const view = {scene:new THREE.Scene(), weaponCamera:new THREE.PerspectiveCamera()};

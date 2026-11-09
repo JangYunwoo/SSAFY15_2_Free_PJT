@@ -16,8 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 2번작업 추가 1장 — 스토리 검토 모드.
  *
  * <p>관리자가 어떤 활성 계정에든 켜 두면 (QA 를 일반 계정으로도 하려고), 그 계정은 게임 안에서 메인 스토리를 한 칸씩 앞 · 뒤로 넘길 수 있다.
- * 순서는 1~6장의 단계({@link AdminStoryOpsService#CHAPTER_STEPS}) → 캠페인 막(ACT3 → ACT4 → ACT5 → FINALE). 막 안의 여권 칸 ·
- * 사업 정산은 원장 데이터라 한 칸씩 만들지 않고 막 단위로만 넘긴다 (관리자 단계 이동과 같은 단위).
+ * 순서는 1~6장의 단계({@link AdminStoryOpsService#CHAPTER_STEPS}) → 캠페인 막(ACT3 → ACT5 → FINALE). 막 안의 세부 목표는 원장 데이터라 한 칸씩 만들지 않고 막 단위로만 넘긴다 (관리자 단계 이동과 같은 단위).
  *
  * <ul>
  *   <li>이동은 {@link AdminStoryOpsService#relocate} 를 그대로 쓴다: 고른 단계와 그 뒤 완료 기록만 지우고 보상 기록 · 원장은 그대로.</li>
@@ -187,6 +186,7 @@ public class StoryReviewService {
 
     static Cursor cursor(AdminStoryOpsService.Progress p, String campaignAct) {
         if ("COMPLETED".equals(p.status())) {
+            campaignAct = "ACT4".equals(campaignAct) ? "ACT5" : campaignAct;
             String act = campaignAct == null || !AdminStoryOpsService.CAMPAIGN_ACTS.contains(campaignAct) ? "ACT3" : campaignAct;
             Pos pos = new Pos(null, null, act);
             return new Cursor(pos, SEQUENCE.indexOf(pos), true);

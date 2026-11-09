@@ -84,12 +84,12 @@ test('charge HUD has an accessible progress meter and distinguishes ready, charg
  assert.match(chargeMarkup, /<progress[^>]*data-charge[^>]*max="1"[^>]*aria-label="활 당기는 힘"/);
  assert.ok(weaponChoices().indexOf('활 · 투척') < weaponChoices().indexOf('소총'));
  const ui = root(), frame = { weaponId: 'bow', phase: 'ready', magazine: 6, reserve: 24, chargeProgress: 0 };
- updateWeapon(ui, frame); assert.equal(ui.querySelector('[data-charge-hud]').hidden, false); assert.equal(ui.querySelector('[data-charge-label]').textContent, '준비');
- updateWeapon(ui, { ...frame, phase: 'charging', chargeProgress: .5 }); assert.equal(ui.querySelector('[data-charge]').value, .5); assert.equal(ui.querySelector('[data-charge-label]').textContent, '50%');
+ updateWeapon(ui, frame); assert.equal(ui.querySelector('[data-charge-hud]').hidden, true); assert.equal(ui.querySelector('[data-charge-label]').textContent, '준비');
+ updateWeapon(ui, { ...frame, phase: 'charging', chargeProgress: .5 }); assert.equal(ui.querySelector('[data-charge-hud]').hidden,false); assert.equal(ui.querySelector('[data-charge]').value, .5); assert.equal(ui.querySelector('[data-charge-label]').textContent, '50%');
  updateWeapon(ui, { ...frame, phase: 'charging', chargeProgress: 1 }); assert.equal(ui.querySelector('[data-charge-hud]').flags.has('is-full'), true); assert.match(ui.querySelector('[data-charge-label]').textContent, /완충/);
  for (const [weaponId, label] of [['bow', '화살'], ['ricochet_disc', '원반'], ['lob_bomb', '폭탄']]) {
   updateWeapon(ui, { ...frame, weaponId }); assert.match(ui.querySelector('[data-capacity-label]').textContent, new RegExp(label)); assert.match(ui.querySelector('[data-reload-action]').textContent, new RegExp(label));
-  assert.equal(ui.querySelector('[data-charge-hud]').hidden, weaponId !== 'bow');
+  assert.equal(ui.querySelector('[data-charge-hud]').hidden, true);
  }
  updateWeapon(ui, { ...frame, weaponId: 'rifle' }); assert.equal(ui.querySelector('[data-charge-hud]').hidden, true);
 });

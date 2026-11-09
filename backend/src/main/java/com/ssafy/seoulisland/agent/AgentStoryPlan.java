@@ -46,7 +46,6 @@ public class AgentStoryPlan {
             Map.entry("BUY_HOME", List.of("LOAN", "BUY_HOME")),
             Map.entry("REPAY_LOAN", List.of("REPAY")),
             Map.entry("DECORATE_HOME", List.of("BUY_FURNITURE", "PLACE_FURNITURE")),
-            Map.entry("BUSINESS", List.of("BUSINESS_REGISTER", "BUSINESS_SETTLE")),
             Map.entry("ACTIVE_DAYS", List.of("PLAY")),
             Map.entry("CREATE_VEHICLE", List.of()),
             Map.entry("RACE", List.of()),
@@ -59,7 +58,8 @@ public class AgentStoryPlan {
             Map.entry("CLIENT_ONLY", List.of()));
 
     /** 실행기가 지금 할 수 없는 종류 (막힘으로 보이고 뒤 목표를 계속한다) */
-    static final Set<String> UNSUPPORTED = Set.of("PREMIUM_HOME", "CREATE_VEHICLE", "RACE", "BATTLE_ROYALE", "PASSPORT", "MASTERY", "RETURN_HOME", "FINALE");
+    // BATTLE_ROYALE: 배틀 상주(작업지시 3번)로 에이전트가 실제 정상 경기를 하므로 지원 (사람이 와야 판이 열려 느리게 쌓인다)
+    static final Set<String> UNSUPPORTED = Set.of("PREMIUM_HOME", "CREATE_VEHICLE", "RACE", "PASSPORT", "MASTERY", "RETURN_HOME", "FINALE");
     static final Set<String> INCOME_REASONS = Set.of("QUEST_REWARD", "GAME_REWARD", "FISH_SALE", "FARM_CROP_SELL", "MARKET_SELL", "PROPERTY_INCOME");
     static final Pattern CODE = Pattern.compile("[A-Z][A-Z0-9_]{0,59}");
     static final Pattern TYPE = Pattern.compile("[a-z][a-z0-9_.]{0,39}");
@@ -147,11 +147,6 @@ public class AgentStoryPlan {
             o("ACT3", "CONTENT_PASSPORT", "콘텐츠 스탬프 완성", "PASSPORT", null, null, null, "player_passport_entries",
                     (db, p) -> count(db, "SELECT count(*) FROM content_passport_items i WHERE i.required AND NOT EXISTS("
                             + "SELECT 1 FROM player_passport_entries e WHERE e.player_id=? AND e.item_code=i.code)", p) == 0),
-            o("ACT4", "REGISTER_BUSINESS", "업종 선택과 사업자 등록", "BUSINESS", null, null, null, "business_profiles",
-                    (db, p) -> exists(db, "SELECT 1 FROM business_profiles WHERE player_id=?", p)),
-            o("ACT4", "WEEKLY_SETTLEMENTS", "주간 정산 3회 · 흑자 2회", "BUSINESS", null, null, null, "business_settlements",
-                    (db, p) -> count(db, "SELECT count(*) FROM business_settlements WHERE player_id=?", p) >= 3
-                            && count(db, "SELECT count(*) FROM business_settlements WHERE player_id=? AND net_profit > 0", p) >= 2),
             o("ACT5", "PREMIUM_APARTMENT", "프리미엄 아파트 보유", "PREMIUM_HOME", null, null, null, "property_parcels:PENTHOUSE",
                     (db, p) -> exists(db, "SELECT 1 FROM owned_assets a JOIN property_instances pi ON pi.owned_asset_id=a.id "
                             + "WHERE a.owner_player_id=? AND a.lifecycle_status='ACTIVE' AND pi.property_type IN ('DELUXE','PENTHOUSE')", p)),

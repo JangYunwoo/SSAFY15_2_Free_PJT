@@ -300,3 +300,35 @@ test('생활 루프: 강원에서 순환 중이면 그 일만 고르고, 다른 
   life2.restore(saved);
   assert.ok(life2.casino.fund, '재시작 뒤 순환 이어서');
 });
+
+test('룰렛 (작업지시 2번 슬롯 외 카지노 콘텐츠): 빈 좌석에 앉아 서버 판의 베팅 시간에 걸고 결과를 받아 판 수 · 칩을 센다', async () => {
+  const { pickCasinoGame } = await import('../casino.mjs');
+  assert.equal(pickCasinoGame({ casino: 'often' }, () => 0.5), 'roulette', '적극적이면 룰렛을 더');
+  assert.equal(pickCasinoGame({ casino: 'rarely' }, () => 0.5), 'slots');
+  let t = 0, phaseAt = 0, round = 1;
+  const bets = [], seats = [];
+  const view = () => {
+    const p = ['BETTING', 'SPINNING', 'RESULT'][phaseAt % 3];
+    const mine = bets.find((b) => b.roundId === `r${round}`);
+    return { phase: p, roundId: `r${round}`, roundNo: round, members: [{ seatNo: 1 }, { seatNo: 2 }], wager: mine ? 10 : null,
+      payout: p === 'RESULT' && mine ? 20 : null, multiplier: 2 };
+  };
+  const api = async (method, path, body) => {
+    if (path.endsWith('/wheel/presence')) { const v = view(); phaseAt++; if (phaseAt % 3 === 0) round++; return { ok: true, json: v }; }
+    if (path.endsWith('/wheel/seat')) { seats.push(body.seatNo); return body.seatNo <= 2 ? { ok: false, status: 409, json: { code: 'SEAT_TAKEN' } } : { ok: true, json: {} }; }
+    if (path.endsWith('/wheel/bets')) { bets.push(body); return { ok: true, json: { roundId: body.roundId, wager: body.amount } }; }
+    return { ok: true, json: {} };
+  };
+  const casino = new Casino({ card: gambler, api, now: () => t, sleep: async (ms) => { t += ms; }, rng: () => 0.3 });
+  assert.equal(await casino.sitRoulette(), true);
+  assert.ok(!seats.includes(1) && !seats.includes(2), '남이 앉은 좌석(1 · 2)은 고르지 않음');
+  const r = await casino.playRoulette(2);
+  assert.equal(r.played, 2, '두 판 결과까지 따라감');
+  assert.equal(r.won, 40);
+  assert.ok(bets.every((b) => b.amount === 10 && /^r\d+$/.test(b.roundId)), '서버가 준 판 번호로 칩 10개씩');
+});
+
+test('룰렛이 없는 서버(옛 서버 · 꺼짐)면 앉지 않고 슬롯으로 넘어간다', async () => {
+  const casino = new Casino({ card: gambler, api: async () => ({ ok: true, json: {} }), rng: () => 0.3 });
+  assert.equal(await casino.sitRoulette(), false);
+});

@@ -132,6 +132,24 @@ export async function createFpsWorld(arena = FPS_ARENA, { canDamagePlayer = () =
     return { x, y: 100 - hit.timeOfImpact, z };
   }
 
+  const lootCapsule = new RAPIER.Capsule(.55, .34);
+  const staticSolid = collider => solidsByHandle.has(collider.handle);
+  function lootWalkable(from,to) {
+    if(Math.abs(from.y-to.y)>.6)return false;
+    return !physics.castShape({x:from.x,y:from.y+.96,z:from.z},{x:0,y:0,z:0,w:1},
+      {x:to.x-from.x,y:to.y-from.y,z:to.z-from.z},lootCapsule,.01,1,true,
+      RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,undefined,undefined,undefined,staticSolid);
+  }
+  function lootPosition(x,z){
+    const point=lootGround(x,z);if(!point)return null;
+    for(const dx of [-.5,.5])for(const dz of [-.5,.5]){
+      const corner=lootGround(x+dx,z+dz);if(!corner||Math.abs(corner.y-point.y)>.35)return null;
+    }
+    if(physics.intersectionWithShape({x,y:point.y+.96,z},{x:0,y:0,z:0,w:1},lootCapsule,
+      RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,undefined,undefined,undefined,staticSolid))return null;
+    return point;
+  }
+
   function equipLoot(id, weaponId, ammo) {
     const actor = actors.get(id);
     const old = actor.arsenal;
@@ -894,7 +912,7 @@ export async function createFpsWorld(arena = FPS_ARENA, { canDamagePlayer = () =
   }
 
   physics.step();
-  return { addCoverWall, removeCoverWall, coverPlacement, addPlayer, removePlayer, step, player, feet, visibleFrom, lootGround, equipLoot, resupply, checkpoint, restore, syncDestruction, resetPlayer, setAlive, reset, snapshot, previewBeam, previewTrajectory, setQueryPlayers, stopBeams, cancelPreparedAttacks, clearProjectiles, clearBurns, dispose() { queryPlayers.clear(); projectiles.clear(); physics.free(); } };
+  return { addCoverWall, removeCoverWall, coverPlacement, addPlayer, removePlayer, step, player, feet, visibleFrom, lootGround, lootPosition, lootWalkable, equipLoot, resupply, checkpoint, restore, syncDestruction, resetPlayer, setAlive, reset, snapshot, previewBeam, previewTrajectory, setQueryPlayers, stopBeams, cancelPreparedAttacks, clearProjectiles, clearBurns, dispose() { queryPlayers.clear(); projectiles.clear(); physics.free(); } };
 }
 
 export async function createFpsSimulation(arena = FPS_ARENA, { battlePractice = false } = {}) {

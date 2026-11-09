@@ -15,6 +15,19 @@ export function nameTagTitle(nickname) {
   return { text: picked ? assigned.text : development || assigned?.text || '', style: development ? null : assigned };
 }
 
+/** 머리 위 상태 배지 (섬 서버 { t:status } · profile st). 모르는 값은 표시하지 않는다 */
+export const STATUS_BADGES = Object.freeze({
+  license_training: '🚗 면허 연습 중', license_testing: '🚦 면허 시험 중', license_failed: '❌ 면허 불합격',
+  license_retry: '🔁 면허 재도전', license_done: '🪪 면허 합격',
+});
+
+/** 칭호 앞에 상태 배지를 붙인다 (칭호가 없으면 배지만) */
+export function withStatus(title, status) {
+  const badge = STATUS_BADGES[status];
+  if (!badge) return title || '';
+  return title ? `${badge} · ${title}` : badge;
+}
+
 export const TITLE_SPREAD_MS = 1500;
 const INVALIDATE = { racing: invalidateRacingTitles, development: invalidateDevelopmentTitles };
 const pending = new Set();

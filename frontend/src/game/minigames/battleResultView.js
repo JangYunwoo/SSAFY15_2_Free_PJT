@@ -4,7 +4,7 @@ import {battleAdminEnded,battleRoundPresentation,battleWinnerPresentation,result
 import {damageRecapText} from './battleExperience.js';
 import {battleMetricLines} from './battlePlayLog.js';
 import {survivalClock} from './survivalView.js';
-import {battleMenuNavigation} from './battleMenuNavigation.js';
+import {battleWorkbenchHeader} from './battleWorkshopView.js';
 
 const node=(tag,text,className)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(className)el.className=className;return el;};
 const button=(text,run,primary=false)=>{const el=node('button',text,'btn'+(primary?' battle-round-primary':''));el.type='button';el.onclick=run;el.classList.add('battle-ui-button');el.dataset.uiAction=primary?'primary':'secondary';return el;};
@@ -70,10 +70,9 @@ export function createBattleResultPanel(game){
 /** R-1: history only renders fields from confirmed server results, never current-round artwork. */
 export function createBattleHistoryPanel(game){
   const panel=node('section',null,'battle-ui battle-ui-panel panel battle-workshop battle-history-r1');panel.setAttribute('aria-label','최근 경기 기록');
-  const header=node('header',null,'battle-round-header'),copy=node('div'),heading=node('h2','최근 경기 기록','battle-ui-title');heading.tabIndex=-1;
-  copy.append(node('span','동글스울 · 나의 지난 경기','battle-round-eyebrow battle-ui-note'),heading,node('p','서버에 확정된 최근 20판 · BOT 연습은 포함하지 않아요.'));header.append(copy);
+  battleWorkbenchHeader(game,panel,'최근 경기 기록','history');panel.querySelector('h2').tabIndex=-1;
   const body=node('div',null,'battle-round-content');body.setAttribute('aria-busy','true');body.append(node('p','경기 기록을 불러오고 있어요.','battle-history-notice battle-ui-panel'));body.firstChild.setAttribute('role','status');
-  const footer=node('footer',null,'battle-round-footer');footer.append(button('대전으로',()=>game.openMultiplayer(),true),button('연습 선택으로',()=>game.paintWorkshop()));panel.append(header,battleMenuNavigation(game,'history'),body,footer);return panel;
+  const footer=node('footer',null,'battle-round-footer');footer.append(button('대전으로',()=>game.openMultiplayer(),true),button('연습 선택으로',()=>game.paintWorkshop()));panel.append(body,footer);return panel;
 }
 
 export function updateBattleHistory(panel,{items=[],error,onRetry}){

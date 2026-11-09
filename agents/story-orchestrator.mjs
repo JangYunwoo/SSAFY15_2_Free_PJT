@@ -51,6 +51,8 @@ export class StoryOrchestrator {
     Object.assign(this, { api, life, goals, questing, card, log, now, sleep, rng, uuid, stopped });
     this.plan = null;
     this.failures = new Map();  // objective code → 연속 실패 수
+    this.status = () => {};     // 머리 위 상태 (runner 가 섬에 { t:status } 로 보냄): 면허 연습 · 시험 · 불합격 · 재도전 · 합격
+    this.licenseTries = 0;
     this.retryAt = new Map();   // objective code → 다시 할 시각
     this.lastEvidenceAt = now();
     this.completedSeen = 0;
@@ -151,6 +153,7 @@ export class StoryOrchestrator {
       case 'REPAY_LOAN': return this.bigDecision(['repay_loan'], note);
       case 'DECORATE_HOME': return this.bigDecision(['decorate_home'], note);
       case 'BUSINESS': return this.business(objective, note);
+      case 'BATTLE_ROYALE': return this.life.battle ? this.life.battle.session(this.life) : { ok: false, failure: 'UNSUPPORTED_OBJECTIVE', summary: '배틀 상주 실행기 없음' }; // 실제 정상 경기 (사람이 와야 열림)
       case 'ACTIVE_DAYS': return { ok: false, failure: 'NOT_DUE', summary: '활동일은 매일 섬에서 지내면 쌓인다' };
       default: return { ok: false, failure: 'UNSUPPORTED_OBJECTIVE', summary: `${objective.kind} 은 아직 실행기가 못 함` };
     }
@@ -265,11 +268,16 @@ export class StoryOrchestrator {
     if (!(await this.travel(yard, 'story:license'))) return { ok: false, failure: 'TRAVEL_FAILED', summary: '면허시험장 이동 실패' };
     const w = this.life.wander;
     w.driving = true; // 섬에 연습차 탐을 알린다 (runner 가 rental on 을 보냄)
+    let passed = false;
+    // 작업지시 4번: 면허 진행이 월드에서 보인다 — 처음은 연습(교육) → 시험, 떨어진 뒤 다시 오면 재도전
+    this.status(this.licenseTries > 0 ? 'license_retry' : 'license_training');
+    this.licenseTries++;
     try {
       await this.sleep(2500);
       const start = await this.api('POST', '/api/v1/me/main-story/license/test').catch(() => null);
       note('license.start', start?.ok ? 'ok' : 'failed');
       if (!start?.ok || !start.json?.attemptId) return { ok: false, failure: storyFailure(start), summary: '면허 시험 시작 실패' };
+      this.status('license_testing');
       const corners = [[LICENSE_YARD.x0 + 4, LICENSE_YARD.z0 + 4], [LICENSE_YARD.x1 - 4, LICENSE_YARD.z0 + 4], [LICENSE_YARD.x1 - 4, LICENSE_YARD.z1 - 4], [LICENSE_YARD.x0 + 4, LICENSE_YARD.z1 - 4]];
       const until = this.now() + LICENSE_DRIVE_MS;
       for (let i = 0; this.now() < until && i < 8; i++) {
@@ -284,7 +292,7 @@ export class StoryOrchestrator {
       await this.sleep(1500);
       for (let attempt = 0; attempt < 3; attempt++) {
         const pass = await this.api('POST', '/api/v1/me/main-story/license', { attemptId: start.json.attemptId }).catch(() => null);
-        if (pass?.ok) { note('license.pass', 'ok'); return { summary: '운전면허 합격', count: 1 }; }
+        if (pass?.ok) { note('license.pass', 'ok'); passed = true; return { summary: '운전면허 합격', count: 1 }; }
         if (pass?.json?.details?.retry === 'island_position') { await this.sleep(5000); continue; }
         note('license.pass', 'failed', { detail: { status: pass?.status ?? null } });
         return { ok: false, failure: 'GAME_FAILED', summary: `면허 시험 불합격 (${pass?.json?.message ?? pass?.status})` };
@@ -292,6 +300,9 @@ export class StoryOrchestrator {
       return { ok: false, failure: 'EVIDENCE_NOT_CREATED', summary: '면허 채점 대기' };
     } finally {
       w.driving = false;
+      // 합격은 잠깐 보여 주고 지움 · 떨어지면 다시 올 때까지 '불합격'
+      this.status(passed ? 'license_done' : 'license_failed');
+      if (passed) setTimeout(() => this.status(''), 60_000).unref?.();
     }
   }
 

@@ -10,7 +10,7 @@ import { FpsDuelClient } from './game/fps/duel-client.js';
 import { BattlePointerLock } from './game/minigames/battlePointerLock.js';
 import { WEAPON_IDS, getWeapon, weaponIdForKey, cycleWeaponId } from './game/fps/weapons.js';
 import { fpsMouseLook } from './game/fps/mouse-look.js';
-import { loadBattleControls } from './game/minigames/battleControls.js';
+import { loadBattleControls, CONTROL_KEY } from './game/minigames/battleControls.js';
 import { takeFreshEvents } from './game/fps/event-cursor.js';
 import { FpsBattleInterface } from './game/fps/battle-interface.js';
 import { battleSpectators, cycleBattleChoice, closestBattleLoot, battleWeaponSlots } from './game/fps/battle-play-state.js';
@@ -19,7 +19,13 @@ import { listenBattleUiSound } from './game/minigames/battleUiSound.js';
 
 const canvas = document.getElementById('fps-canvas'), keys = new Set();
 const params=new URLSearchParams(location.search), battleId=params.get('battle');
-const lookControls = battleId ? loadBattleControls(globalThis.localStorage) : null;
+let lookControls = battleId ? loadBattleControls(globalThis.localStorage) : null;
+function controlsChanged(event) {
+  if(!battleId || event.key!==CONTROL_KEY && event.key!==null)return;
+  lookControls=loadBattleControls(globalThis.localStorage);
+  presentation?.setMotionEnabled(lookControls.motionEnabled);
+  ui.root.dataset.motion=lookControls.motionEnabled?'on':'off';
+}
 const stopUiSound=battleId?listenBattleUiSound(document):null;
 let arena = getFpsMap(params.get('map')) || getFpsMap();
 const SESSION_KEY = 'dongle-fps-duel-v1';
@@ -30,9 +36,9 @@ let accumulator = 0, previous, disposed = false, lastPad = {}, rearm = true, wan
 const preview = { tick:0,time:0,player:{...arena.spawn,pitch:0,vx:0,vy:0,vz:0,eyeHeight:PLAYER_RULES.standingEye,alive:true},rifle:{magazine:RIFLE_RULES.magazineSize,reserve:RIFLE_RULES.reserve,phase:'ready',reloadProgress:0},targets:[],stats:{shots:0,hits:0,kills:0},events:[] };
 const Interface=battleId?FpsBattleInterface:FpsDuelInterface;
 const ui = new Interface(document.getElementById('fps-ui'), { mapId:arena.id, selectMap(id) { const url=new URL(location.href); url.searchParams.set('map',id); location.assign(url); }, create:(name,code,mapId) => joinRoom(() => client.create(name,mapId)), join:(name,code) => joinRoom(() => client.join(code,name)), enter, rematch:() => client.rematch().catch(error => ui.error(error.message)), leave, selectWeapon,
-  retry:joinBattle,previous:()=>observe(-1),next:()=>observe(1),observed,observerCount:()=>battleSpectators(room,me()).length });
+  retry:joinBattle,previous:()=>observe(-1),next:()=>observe(1),observed,observerCount:()=>battleSpectators(room,me()).length,choosePickup });
 let kitHeld = false, kitPreview = false;
-function selectWeapon(id) { if (WEAPON_IDS.includes(id)&&(!battleId||me()?.weaponIds?.includes(id))) { kitHeld = kitPreview = false; wantedWeaponId = id; ui.setWeaponChoice(id); } }
+function selectWeapon(id) { if (WEAPON_IDS.includes(id)&&(!battleId||me()?.weaponIds?.includes(id))) { if(pickupOffer())choosePickup(false);kitHeld = kitPreview = false; wantedWeaponId = id; ui.setWeaponChoice(id); } }
 function cycleWeapon(delta) { selectWeapon(battleId?cycleBattleChoice(me()?.weaponIds||[],wantedWeaponId,delta):cycleWeaponId(wantedWeaponId, delta)); }
 const client = new FpsDuelClient({ onState:accept, onMap(map, current) {
   mapChange = mapChange.catch(() => {}).then(async () => {
@@ -58,9 +64,17 @@ const lock = new BattlePointerLock(canvas, {
 });
 const captured = () => inputMode === 'gamepad' || lock.locked;
 const me = () => room?.players.find(player => player.id === client.session?.playerId);
-function clearInput() { kitPreview = false; keys.clear(); fireHeld = firePressed = aimHeld = jumpPressed = reloadPressed = false; rearm = true; ui.setAim(false); }
+function clearInput() { if(pickupOffer())choosePickup(false);kitPreview = false; keys.clear(); fireHeld = firePressed = aimHeld = jumpPressed = reloadPressed = false; rearm = true; ui.setAim(false); }
+function holdBarrier() { kitPreview=false;fireHeld=firePressed=aimHeld=reloadPressed=false;ui.setAim(false);kitHeld=true; }
 function paint() { ui.accept(room, client.session?.playerId, captured(), status); }
-let joiningBattle=false,actionPending=false;
+let joiningBattle=false,actionPending=false,dismissedOffer=0,cancelAfterAction=null;
+const pickupOffer=()=>battleId?ui.pickupPrompt?.offer:null;
+function choosePickup(confirm){
+  const offer=pickupOffer();if(!offer||confirm&&actionPending)return;
+  dismissedOffer=offer.id;ui.setPickupOffer(null);fireHeld=firePressed=aimHeld=reloadPressed=false;kitPreview=false;ui.setAim(false);rearm=true;
+  if(!confirm&&actionPending)cancelAfterAction=offer.id;
+  else void battleAction(confirm?'confirmPickup':'cancelPickup',offer.id);
+}
 async function joinBattle(){
   if(joiningBattle)return;
   joiningBattle=true;ui.failed=false;ui.error('');paint();
@@ -76,12 +90,12 @@ function observed(){
   if(!battleId||me()?.hp>0)return null;
   return room?.players.find(p=>p.id===room.observerId&&p.id!==me()?.id&&p.actor&&p.hp>0);
 }
-async function battleAction(kind,id,aim){
+async function battleAction(kind,id,aim,extra={}){
   if(actionPending||!client.session||status!=='online')return;
   actionPending=true;
-  try{await client.request(`/rooms/${client.session.roomCode}/action`,{kind,id,aim});}
+  try{await client.request(`/rooms/${client.session.roomCode}/action`,{kind,id,aim,...extra});}
   catch{if(!disposed)ui.message('지금은 이 동작을 할 수 없어요.');}
-  finally{actionPending=false;}
+  finally{actionPending=false;if(cancelAfterAction!==null){const id=cancelAfterAction;cancelAfterAction=null;void battleAction('cancelPickup',id);}}
 }
 function observe(direction){
   const candidates=battleSpectators(room,me()).map(player=>player.id);
@@ -90,7 +104,7 @@ function observe(direction){
 }
 function pickup(){
   const item=closestBattleLoot(room?.loot,me()?.actor?.player);
-  if(item)void battleAction('pickup',item.id);
+  if(item&&!pickupOffer())void battleAction('pickup',item.id,undefined,{slot:kitHeld?3:battleWeaponSlots(me()?.weaponIds).indexOf(wantedWeaponId)});
 }
 async function joinRoom(connect) {
   ui.setBusy(true); ui.error('');
@@ -103,6 +117,13 @@ function accept(state) {
   const previousWeapons=me()?.weaponIds;
   room = state;
   const own = me();
+  if(battleId){
+    const offer=own?.pickupOffer;
+    if(offer&&offer.id!==dismissedOffer&&own.hp>0&&status==='online'&&room.phase==='playing'&&!room.pausedForReconnect){
+      if(pickupOffer()?.id!==offer.id){fireHeld=firePressed=aimHeld=reloadPressed=false;kitPreview=false;ui.setAim(false);rearm=true;}
+      ui.setPickupOffer(offer,inputMode);
+    }else ui.setPickupOffer(null);
+  }
   if (!own?.wallKits || !own.hp) kitHeld = kitPreview = false;
   if (own) {
     const nextIdentity = `${room.epoch}:${own.lifeId}`;
@@ -152,6 +173,13 @@ async function leave() {
   sessionStorage.removeItem(SESSION_KEY); presentation?.reset(); presentation?.syncDuelPlayers([], '', 0); ui.stack = []; ui.setBusy(false); ui.error(leaveFailed ? '방 나가기를 완료하지 못했어요. 서버 연결을 확인해 주세요.' : ''); paint();
 }
 function keyDown(event) {
+  if(pickupOffer()){
+    const button=event.target.closest?.('.fps-battle-pickup-confirm button');
+    if(button&&['Enter','Space'].includes(event.code)){event.preventDefault();if(!event.repeat)button.click();return;}
+    if(['Escape','Enter'].includes(event.code)){event.preventDefault();if(!event.repeat)choosePickup(event.code==='Enter');return;}
+    if(/^(Digit[1234]|Key[QE])$/.test(event.code))choosePickup(false);
+    else if(['KeyF','KeyG','KeyH','KeyR','Space'].includes(event.code)){event.preventDefault();return;}
+  }
   if(battleId&&ui.mode==='spectating'&&['ArrowLeft','ArrowRight'].includes(event.code)){
     event.preventDefault();if(!event.repeat)observe(event.code==='ArrowLeft'?-1:1);return;
   }
@@ -167,7 +195,7 @@ function keyDown(event) {
   }
   if (battleId && event.code === 'Digit4' && me().wallKits) {
     event.preventDefault();
-    if (!event.repeat) { clearInput(); kitHeld = true; }
+    if (!event.repeat) holdBarrier();
     return;
   }
   const direct = battleId?(/^Digit[123]$/.test(event.code)?battleWeaponSlots(me().weaponIds)[Number(event.code.slice(-1))-1]:undefined):weaponIdForKey(event.code);
@@ -195,6 +223,7 @@ function placeBattleWall() {
   else if (!wall) ui.message('설치할 바닥과 공간을 확인하세요.');
 }
 function mouseDown(event) {
+  if(pickupOffer()){event.preventDefault();if(event.button===0||event.button===2)choosePickup(event.button===0);return;}
   if (kitHeld && lock.locked && ui.mode === 'playing') {
     if (event.button === 2) kitPreview = !kitPreview;
     if (event.button === 0) placeBattleWall();
@@ -222,11 +251,16 @@ function gamepad(dt) {
   if (ui.mode!=='playing') { ui.navigateGamepad(edge(13)?1:edge(12)?-1:0,!!edge(0)); lastPad=buttons; return {}; }
   if (inputMode!=='gamepad') { lastPad=buttons; return {}; }
   const deadzone = value => Math.abs(value||0)>.18?value:0;
+  if(pickupOffer()){
+    if(rearm){lastPad=buttons;if(!buttons[0]&&!buttons[1])rearm=false;return {moveX:deadzone(pad.axes[0]),moveZ:-deadzone(pad.axes[1])};}
+    if(edge(0)||edge(1))choosePickup(!!edge(0));
+    lastPad=buttons;return {moveX:deadzone(pad.axes[0]),moveZ:-deadzone(pad.axes[1])};
+  }
   const idle = !buttons[0]&&!buttons[2]&&!buttons[6]&&!buttons[7]&&pad.axes.every(value=>Math.abs(value)<.18);
   if (rearm&&!idle) { lastPad=buttons; return {}; } rearm=false;
   if (edge(4)) cycleWeapon(-1);
   if (edge(5)) cycleWeapon(1);
-  if(battleId){if(edge(3))pickup();if(edge(12))void battleAction('heal');if(edge(13)&&!kitHeld)void battleAction('drop');if(edge(15)&&me()?.wallKits){clearInput();kitHeld=true;}}
+  if(battleId){if(edge(3))pickup();if(edge(12))void battleAction('heal');if(edge(13)&&!kitHeld)void battleAction('drop');if(edge(15)&&me()?.wallKits)holdBarrier();}
   if(kitHeld&&edge(6))kitPreview=!kitPreview;
   if(kitHeld&&edge(7))placeBattleWall();
   yaw -= deadzone(pad.axes[2])*dt*2.4; pitch=Math.max(-1.48,Math.min(1.48,pitch-deadzone(pad.axes[3])*dt*1.8));
@@ -240,6 +274,7 @@ function frame(now) {
   const pad=gamepad(dt), own=me(), active=ui.mode==='playing'&&captured()&&own?.hp>0&&status==='online'&&!room.pausedForReconnect;
   const input={kitHeld:active && kitHeld,fireCancelled:!active,moveX:active?Number(keys.has('KeyD'))-Number(keys.has('KeyA'))+(pad.moveX||0):0,moveZ:active?Number(keys.has('KeyW'))-Number(keys.has('KeyS'))+(pad.moveZ||0):0,yaw,pitch,fireHeld:active&&(fireHeld||pad.fireHeld),aimHeld:active&&(aimHeld||pad.aimHeld),crouchHeld:active&&(keys.has('KeyC')||keys.has('ControlLeft')||pad.crouchHeld),sprintHeld:active&&(keys.has('ShiftLeft')||pad.sprintHeld),jumpPressed:active&&(jumpPressed||pad.jumpPressed),reloadPressed:active&&(reloadPressed||pad.reloadPressed)};
   if (kitHeld) { input.fireCancelled = true; input.aimHeld = input.fireHeld = input.reloadPressed = false; }
+  if(pickupOffer()){input.fireCancelled=true;input.aimHeld=input.fireHeld=input.reloadPressed=false;}
   if (room && status==='online') {
     input.weaponId = active ? wantedWeaponId : (own?.actor.rifle.transition?.toId || own?.actor.rifle.weaponId || 'rifle');
     accumulator+=dt;
@@ -257,6 +292,7 @@ function frame(now) {
     ui.showWallKit(active && kitHeld, kitPreview, Boolean(previewWall), own?.wallKits || 0, own?.wallCooldown || 0);
   }
   const localBeam = active ? client.previewBeam(input, presentation.queryPlayers()) : null;
+  ui.root.dataset.motion=presentation.motionEnabled?'on':'off';
   presentation.render(view,dt,input,{active,localBeam,remoteBeams:client.remoteBeams(),selfId:eyeId,effectsActive:status==='online'&&room?.phase==='playing'&&!room.pausedForReconnect}); ui.setAim(!!input.aimHeld&&view.armed&&!['reloading','switching'].includes(actor.rifle.phase));
   requestAnimationFrame(frame);
 }
@@ -282,7 +318,7 @@ function dispose() {
   for(const [type,handler] of listeners)removeEventListener(type,handler);
   document.removeEventListener('visibilitychange',visibility); canvas.removeEventListener('mousedown',mouseDown); canvas.removeEventListener('contextmenu',context);
 }
-const listeners=[['wheel',wheel],['keydown',keyDown],['keyup',keyUp],['mousemove',mouseMove],['mouseup',mouseUp],['blur',pause],['resize',resize],['pagehide',dispose]];
+const listeners=[['wheel',wheel],['keydown',keyDown],['keyup',keyUp],['mousemove',mouseMove],['mouseup',mouseUp],['blur',pause],['resize',resize],['storage',controlsChanged],['pagehide',dispose]];
 for(const [type,handler]of listeners)addEventListener(type,handler,type==='wheel'?{passive:false}:undefined);
 document.addEventListener('visibilitychange',visibility); canvas.addEventListener('mousedown',mouseDown); canvas.addEventListener('contextmenu',context);
 if(import.meta.hot)import.meta.hot.dispose(dispose);

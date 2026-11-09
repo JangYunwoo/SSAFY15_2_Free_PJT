@@ -80,6 +80,12 @@ public class AgentMarketGuard implements HandlerInterceptor, WebMvcConfigurer {
             if (blocked == null) return true;
             return deny(response, "AGENT_VEHICLE_POLICY", blocked);
         }
+        // 작업지시 4번: 에이전트도 자기 차(만든 차 · 산 차)를 차량 거래소에 판다 — 열린 매물은 한 번에 하나까지 (가격은 거래소 규칙 그대로)
+        if ("/api/v1/market/vehicle-listings".equals(request.getRequestURI())) {
+            String blocked = vehicleListBlock(me.playerId());
+            if (blocked == null) return true;
+            return deny(response, "AGENT_VEHICLE_POLICY", blocked);
+        }
         return deny(response, "AGENT_MARKET_FORBIDDEN", "에이전트는 유저 장터에서 사고팔지 않습니다.");
     }
 
@@ -104,6 +110,12 @@ public class AgentMarketGuard implements HandlerInterceptor, WebMvcConfigurer {
         if (f.boughtToday() >= 1) return "에이전트는 하루에 차 한 대만 삽니다.";
         if (f.sellerAgentSales() >= 3) return "한 판매자에게서 너무 많이 샀습니다.";
         return null;
+    }
+
+    /** 에이전트 차 판매: 열린 매물이 이미 있으면 막는다 (한 번에 한 대) */
+    String vehicleListBlock(UUID seller) {
+        long open = db.sql("SELECT count(*) FROM vehicle_listings WHERE seller_player_id=? AND status='ACTIVE'").param(seller).query(Long.class).single();
+        return open >= 1 ? "에이전트는 차를 한 번에 한 대만 내놓습니다." : null;
     }
 
     String vehicleBuyBlock(UUID buyer, UUID listing) {

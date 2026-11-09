@@ -2663,44 +2663,6 @@ body:has(#garage) #phoneBtn { display: none; }
 .construction-entry>button:focus-visible{outline:3px solid #527b4c;outline-offset:3px}
 .construction-entry span{font-size:14px}
 
-/* 콘텐츠 스탬프 (메인 스토리 3막) */
-.business-panel { display: grid; gap: 6px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #fff; border: 1px solid #d9dfeb; }
-.business-panel.locked { color: #56607a; }
-.business-panel.locked p { margin: 0; font-size: 12px; }
-.business-panel header { display: grid; gap: 2px; }
-.business-panel header small { color: #3f6fd8; font-size: 11px; font-weight: 900; }
-.business-goal { color: #6b3d10; font-size: 12px; font-weight: 800; }
-.business-loop, .business-next { margin: 0; color: #3b3326; font-size: 12px; line-height: 1.45; }
-.business-next { font-weight: 800; }
-.business-week { display: grid; gap: 6px; }
-.business-primary { justify-self: stretch; font-size: 14px; }
-.business-loss { display: grid; gap: 4px; padding: 6px 8px; border-radius: 8px; background: #fff3f1; }
-.business-loss small { color: #a12635; font-size: 11px; font-weight: 700; }
-.business-settle-loss { justify-self: start; padding: 4px 10px; font-size: 11px; background: #f3eeee; color: #6b5a5a; box-shadow: none; }
-.business-details summary, .business-sectors summary { cursor: pointer; color: #3f6fd8; font-size: 12px; font-weight: 800; }
-.business-details dl { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 2px 12px; margin: 4px 0; font-size: 12px; }
-.business-details dd { margin: 0; text-align: right; }
-.business-sector-list { display: grid; gap: 4px; margin: 6px 0 4px; padding: 0; list-style: none; }
-.business-sector-list li { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 6px; border-radius: 8px; background: #f6f8fc; }
-.business-sector-list li > span { display: grid; min-width: 0; font-size: 12px; }
-.business-sector-list small { color: #56607a; font-size: 10px; }
-.business-sector-list .btn { flex: none; padding: 4px 10px; font-size: 11px; }
-.business-week p { margin: 0; font-size: 12px; }
-.business-week dl { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 2px 12px; margin: 4px 0; font-size: 12px; }
-.business-week dd { margin: 0; text-align: right; }
-.business-panel .profit { color: #1f8a4c; }
-.business-panel .loss { color: #c0392b; }
-.business-ops { display: grid; gap: 4px; padding-top: 6px; border-top: 1px dashed #d9dfeb; font-size: 12px; }
-.business-ops p, .business-ops small { margin: 0; }
-.business-missions { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
-.business-missions li.done { color: #1f8a4c; }
-.business-customer, .business-deliver { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.business-customer small { flex-basis: 100%; }
-.business-sectors { display: grid; gap: 4px; border-top: 1px dashed #d9dfeb; padding-top: 6px; }
-.business-sectors small, .business-week small { color: #56607a; font-size: 11px; }
-.business-history { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 11px; }
-.business-history li { display: flex; justify-content: space-between; gap: 6px; }
-
 /* 🎬 피날레 5초 애니메이션 (1101 #22): 첫 튜토리얼 컷신(.first-tut · .ft-*) 띠 안에서 몽타주 → 주인공 */
 .first-tut.finale-ending { z-index: 60; background: #0d0b14; cursor: default; }
 .finale-reel { position: absolute; inset: 0; overflow: hidden; display: grid; place-items: center; color: #fff; }
@@ -2944,3 +2906,59 @@ dialog.quest-abandon-dialog { color: var(--fg); border: 2px solid var(--chip); p
 .quest-abandon-name { padding: 12px; border-radius: 12px; background: var(--chip); }
 .quest-abandon-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
 .quest-abandon-buttons .btn { flex: 1; min-width: 110px; }
+/* 📅 7일 연속 출석: ❗ 아래 작은 달력 단추 (오늘 받을 게 있으면 빨간 점) · 누르면 7칸 달력 */
+.attend-bang { pointer-events: auto; position: fixed; right: 19px; top: calc(48% + 124px); z-index: 45; width: 46px; height: 46px; border: 3px solid #fff; border-radius: 50%;
+  background: #8fb873; box-shadow: 0 4px 12px rgba(48, 30, 10, .25); cursor: pointer; display: grid; place-items: center; padding: 0; font-size: 22px; line-height: 1; }
+.attend-bang.ready { background: #f2a73b; }
+.attend-dot { position: absolute; top: -3px; right: -3px; width: 14px; height: 14px; border-radius: 50%; background: #e8413a; border: 2px solid #fff; }
+@media (max-width: 760px) { .attend-bang { right: 78px; top: calc(48% + 67px); } } /* 휴대폰: 아래쪽 단추 · 조이스틱과 겹치지 않게 ❗ 왼쪽 */
+.attend-panel { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 86; width: min(620px, calc(100vw - 32px)); max-height: min(640px, 86vh);
+  display: flex; flex-direction: column; background: var(--panel); border-radius: 22px; box-shadow: var(--shadow-lg); padding: 14px 16px 16px; pointer-events: auto; }
+.attend-sub { margin: -4px 0 10px; text-align: center; font-size: 14px; color: #6e5337; word-break: keep-all; }
+.attend-grid { list-style: none; margin: 0; padding: 0 2px 2px 0; overflow-y: auto; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+@media (max-width: 520px) { .attend-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.attend-cell { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 112px; padding: 6px 4px; border-radius: 12px;
+  background: #fffaf0; border: 2px solid #f0dcb4; text-align: center; color: #6e5337; }
+.attend-cell b { font-size: 12px; color: #8c4d12; }
+.attend-cell.today { border-color: #f2a73b; box-shadow: 0 0 0 3px rgba(242, 167, 59, .35); }
+.attend-cell.done, .attend-cell.todayDone { opacity: .72; }
+.attend-reward { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.attend-reward .coin { width: 22px; height: 22px; }
+.attend-reward .item-icon, .attend-reward img { width: 38px; height: 38px; display: grid; place-items: center; overflow: hidden; border-radius: 8px; }
+.attend-emoji { font-size: 22px; line-height: 1; }
+.attend-reward small { font-size: 11px; line-height: 1.25; word-break: keep-all; overflow-wrap: anywhere; }
+.attend-stamp { position: absolute; inset: 0; display: grid; place-items: center; font-size: 34px; color: #e8413a; font-weight: 700; text-shadow: 0 1px 0 #fff;
+  transform: rotate(-12deg); pointer-events: none; }
+.attend-claim { margin-top: 12px; align-self: center; min-width: 200px; }
+.attend-next { margin: 12px 0 0; text-align: center; font-size: 14px; color: #8a5a12; }
+.attend-error { margin: 8px 0 0; text-align: center; font-size: 13px; color: #c0392b; }
+/* ✂️ 미용실 머리 색 칸 (무료 · 누르면 바로 바뀜) */
+.salon-colors { display: grid; gap: 10px; margin: 6px 0 10px; }
+.salon-color-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 520px) { .salon-color-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.salon-color { aspect-ratio: 1; max-width: 100%; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px #e8d2a8, 0 3px 8px rgba(48, 30, 10, .18); cursor: pointer; padding: 0; }
+.salon-color.on { box-shadow: 0 0 0 3px #f2a73b, 0 3px 8px rgba(48, 30, 10, .25); transform: scale(1.06); }
+.salon-color:focus-visible { outline: 3px solid #8fb873; outline-offset: 2px; }
+/* 받은 것 팝업: 그림 + 'OOO을 받았어요' 한 줄씩 · 달력보다 위 */
+.attend-got { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 87; width: min(360px, calc(100vw - 32px));
+  display: flex; flex-direction: column; align-items: stretch; gap: 12px; background: var(--panel); border-radius: 22px; box-shadow: var(--shadow-lg); padding: 18px 18px 16px; pointer-events: auto; text-align: center; }
+.attend-got h2 { margin: 0; font-size: 20px; color: #241b12; }
+.attend-got ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.attend-got li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: #fffaf0; border: 2px solid #f0dcb4; text-align: left; }
+.attend-got-pic { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 12px; background: #fff4d6; font-size: 34px; line-height: 1; }
+.attend-got-pic .coin { width: 36px; height: 36px; }
+.attend-got-pic .item-icon, .attend-got-pic img { width: 46px; height: 46px; }
+.attend-got li b { font-size: 16px; color: #3f2d16; word-break: keep-all; }
+.attend-got-note { margin: 0; font-size: 13px; color: #8a5a12; }
+.attend-got .attend-claim { margin-top: 2px; }
+@media (prefers-reduced-motion: no-preference) { .attend-got { animation: attend-got-pop .28s ease-out; } }
+@keyframes attend-got-pop { from { transform: translate(-50%, -50%) scale(.9); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+
+/* 자동차 거래소 전체 화면 (작업지시 4번): 작은 패널 대신 화면 가득 · 휴대폰도 가득 · 카드 여러 열 */
+#shopPanel.shop-exchange { position: fixed; inset: 12px; width: auto; max-width: none; height: auto; max-height: none; display: flex; flex-direction: column; overflow: hidden; z-index: 60; }
+#shopPanel.shop-exchange .shop-exchange-body { flex: 1; min-height: 0; overflow: auto; }
+#shopPanel.shop-exchange .market-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+#shopPanel.shop-exchange .market-tiers { margin: 4px 0 8px; }
+.market-tier { display: inline-block; padding: 0 6px; border: 2px solid currentColor; border-radius: 999px; font-size: 11px; font-weight: 700; }
+.market-stats { display: block; font-size: 11px; opacity: .8; }
+@media (max-width: 760px) { #shopPanel.shop-exchange { inset: 0; border-radius: 0; } }

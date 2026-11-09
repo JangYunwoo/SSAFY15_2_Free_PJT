@@ -23,8 +23,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 
-import com.ssafy.seoulisland.business.BusinessSector;
-import com.ssafy.seoulisland.business.BusinessService;
 import com.ssafy.seoulisland.farm.DailyCropSaleCap;
 import com.ssafy.seoulisland.fishing.DailyFishSaleCap;
 import com.ssafy.seoulisland.loan.LoanProperties;
@@ -170,59 +168,6 @@ class EconomyModelConsistencyTest {
     }
 
     @Test
-    void businessSectorsMatchEnum() throws Exception {
-        JsonNode b = model.at("/business");
-        for (BusinessSector s : BusinessSector.values()) {
-            JsonNode j = b.path("sectors").path(s.name());
-            assertThat(j.isObject()).as("업종 " + s).isTrue();
-            assertThat(j.path("registrationFee").asLong()).as(s + " registrationFee").isEqualTo(s.registrationFee);
-            assertThat(j.path("weeklyOperatingCost").asLong()).as(s + " weeklyOperatingCost").isEqualTo(s.weeklyOperatingCost);
-            assertThat(j.path("contractTarget").asInt()).as(s + " contractTarget").isEqualTo(s.contractTarget);
-            assertThat(JSON.convertValue(j.path("contents"), String[].class)).as(s + " contents").containsExactlyElementsOf(s.contentKeys());
-        }
-        assertThat(b.path("sectors").size()).isEqualTo(BusinessSector.values().length);
-        for (String[] f : new String[][] { { "bonusBps", "BONUS_BPS" }, { "bonusCap", "BONUS_CAP" }, { "rentBps", "RENT_BPS" },
-                { "rentCap", "RENT_CAP" }, { "penalty", "PENALTY" }, { "taxBps", "TAX_BPS" } })
-            assertThat(b.path(f[0]).asLong()).as("BusinessSector." + f[1]).isEqualTo(((Number) staticField(BusinessSector.class, f[1])).longValue());
-        // 정산 식도 같은지: JSON 숫자로 시뮬과 같은 사례. 예전 식 (13번 1-4: 주 매출 1,500 → 지갑 −600) · v2 (4-1: −500, 순이익 = 지갑)
-        assertThat(BusinessSector.FISHERY.settle(1_500, true, 0, false).coinDelta()).isEqualTo(-600);
-        assertThat(BusinessSector.FISHERY.settle(1_500, true, 0, true).coinDelta()).isEqualTo(-500);
-        assertThat(BusinessSector.FISHERY.settle(10_000, true, 0, true).netProfit()).isEqualTo(1_080);
-        // 세금 기준 플래그: JSON taxV2 = application.yml BUSINESS_TAX_V2 기본 = BusinessService @Value 기본
-        Matcher taxV2 = Pattern.compile("\\$\\{BUSINESS_TAX_V2:(true|false)}").matcher(applicationYml);
-        assertThat(taxV2.find()).as("application.yml 에 ${BUSINESS_TAX_V2:…}").isTrue();
-        assertThat(b.path("taxV2").isBoolean()).as("business.taxV2").isTrue();
-        assertThat(b.path("taxV2").asBoolean()).isEqualTo(Boolean.parseBoolean(taxV2.group(1)));
-        boolean valueDefault = java.util.Arrays.stream(BusinessService.class.getDeclaredConstructors())
-                .flatMap(c -> java.util.Arrays.stream(c.getParameters())).map(p -> p.getAnnotation(Value.class))
-                .filter(v -> v != null && v.value().startsWith("${app.story.business.tax-v2:")).map(v -> v.value().endsWith(":true}"))
-                .findFirst().orElseThrow(() -> new AssertionError("BusinessService 에 @Value(${app.story.business.tax-v2:…}) 가 없습니다"));
-        assertThat(valueDefault).isEqualTo(b.path("taxV2").asBoolean());
-        // 사업 v2 (13번 #8): JSON business.v2 = BusinessV2Rules 상수, enabled = application.yml BUSINESS_V2_ENABLED 기본 = @Value 기본
-        JsonNode v2 = b.path("v2");
-        for (String[] f : new String[][] { { "baseSales", "BASE_SALES" }, { "markupBps", "MARKUP_BPS" }, { "packagingPerUnit", "PACKAGING_PER_UNIT" },
-                { "sponsorSlotFee", "SPONSOR_SLOT_FEE" }, { "stallBps", "STALL_BPS" }, { "missionsMissedBps", "MISSIONS_MISSED_BPS" },
-                { "startReputation", "START_REPUTATION" }, { "repMissionsDone", "REP_MISSIONS_DONE" }, { "repContractMet", "REP_CONTRACT_MET" },
-                { "repPenalty", "REP_PENALTY" }, { "repOverflowUnit", "REP_OVERFLOW_UNIT" }, { "repOverflowMax", "REP_OVERFLOW_MAX" } })
-            assertThat(v2.path(f[0]).asLong()).as("BusinessV2Rules." + f[1])
-                    .isEqualTo(((Number) staticField(com.ssafy.seoulisland.business.BusinessV2Rules.class, f[1])).longValue());
-        assertThat(JSON.convertValue(v2.path("equipmentPrice"), long[].class))
-                .isEqualTo((long[]) staticField(com.ssafy.seoulisland.business.BusinessV2Rules.class, "EQUIPMENT_PRICE"));
-        assertThat(JSON.convertValue(v2.path("profitCap"), long[].class))
-                .isEqualTo((long[]) staticField(com.ssafy.seoulisland.business.BusinessV2Rules.class, "PROFIT_CAP"));
-        Matcher v2Flag = Pattern.compile("\\$\\{BUSINESS_V2_ENABLED:(true|false)}").matcher(applicationYml);
-        assertThat(v2Flag.find()).as("application.yml 에 ${BUSINESS_V2_ENABLED:…}").isTrue();
-        assertThat(v2.path("enabled").asBoolean()).isEqualTo(Boolean.parseBoolean(v2Flag.group(1)));
-        boolean v2Default = java.util.Arrays.stream(BusinessService.class.getDeclaredConstructors())
-                .flatMap(c -> java.util.Arrays.stream(c.getParameters())).map(p -> p.getAnnotation(Value.class))
-                .filter(v -> v != null && v.value().startsWith("${app.story.business.v2:")).map(v -> v.value().endsWith(":true}"))
-                .findFirst().orElseThrow(() -> new AssertionError("BusinessService 에 @Value(${app.story.business.v2:…}) 가 없습니다"));
-        assertThat(v2Default).isEqualTo(v2.path("enabled").asBoolean());
-        assertThat(num("/finale/settlements")).isEqualTo(((Number) staticField(BusinessService.class, "STORY_SETTLEMENTS")).longValue());
-        assertThat(num("/finale/profitableSettlements")).isEqualTo(((Number) staticField(BusinessService.class, "STORY_PROFITABLE")).longValue());
-    }
-
-    @Test
     void sinksLoanPropertyAndStoryMatchConfigDefaults() throws Exception {
         assertThat(num("/sinks/cafePerDay")).isEqualTo(CafeService.MENU.get("americano"));
         UpkeepProperties upkeep = UpkeepProperties.defaults();
@@ -289,10 +234,6 @@ class EconomyModelConsistencyTest {
         // 시뮬과 같은 식 (test-economy-sim.mjs 와 같은 사례)
         assertThat(VehicleWear.repairCost(4_800, 50)).isEqualTo(240);
         assertThat(VehicleWear.repairCost(1_001, 90)).isEqualTo(11);
-        // 홍보 전단 (사업 v2, 같은 10장 #9)
-        assertThat(num("/business/v2/flyer/price")).isEqualTo(com.ssafy.seoulisland.business.BusinessV2Rules.FLYER_PRINT_PRICE);
-        assertThat(num("/business/v2/flyer/reputation")).isEqualTo(com.ssafy.seoulisland.business.BusinessV2Rules.FLYER_PRINT_REPUTATION);
-        assertThat(num("/business/v2/flyer/perWeek")).isEqualTo(com.ssafy.seoulisland.business.BusinessV2Rules.FLYER_PRINTS_PER_WEEK);
     }
 
     @Test

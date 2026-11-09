@@ -57,7 +57,7 @@ test('카지노 성향: 절대 안 함 · 체험만(7일 1판) · 가끔(하루 
     if (path === '/api/v1/casino/chips') return { ok: true, json: { balance: 20 } };
     return { ok: true, json: {} };
   };
-  const c = new Casino({ card: { casino: 'rarely' }, api, coins: () => 99999, now: () => t, sleep: async () => {} });
+  const c = new Casino({ card: { casino: 'rarely' }, api, coins: () => 99999, now: () => t, sleep: async () => {}, rng: () => 0.9 }); // 0.9: 룰렛이 아니라 슬롯 (pickCasinoGame)
   assert.match(c.candidate().about, /1판/);
   const w = { place: 'world' };
   const r = await c.session({ wander: w, shown: () => {} });

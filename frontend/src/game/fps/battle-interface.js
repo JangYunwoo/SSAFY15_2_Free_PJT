@@ -1,12 +1,12 @@
 import { FpsDuelInterface } from './duel-interface.js';
 import { updateWeapon } from './interface.js';
 import { getFpsMap } from './maps.js';
-import { getWeapon } from './weapons.js';
 import { closestBattleLoot } from './battle-play-state.js';
-import { renderBattleMap, updateBattleHud } from './battle-hud.js';
+import { renderBattleMap, updateBattleHud, mountBattleVitals } from './battle-hud.js';
+import {BattlePickupPrompt} from './battle-pickup-prompt.js';
 
 const teamName = team => team === 1 ? '블루팀' : team === 2 ? '레드팀' : '';
-const lootName = item => item.type === 'wallKit' ? '엄폐벽 키트' : item.type === 'gun' ? getWeapon(item.weaponId)?.shortLabel || '무기' : item.type === 'heal' ? '구급상자' : '탄약';
+const lootName = item => item.type === 'wallKit' ? '엄폐벽 키트' : item.type === 'gun' ? '보물상자' : item.type === 'heal' ? '구급상자' : '탄약';
 const copy = {
   connecting: ['경기장으로 이동 중', '대기실 참가 정보를 확인하고 있어요.'],
   failed: ['경기에 연결할 수 없어요', '같은 대기실에서 다시 연결할 수 있어요.'],
@@ -27,7 +27,7 @@ export class FpsBattleInterface extends FpsDuelInterface {
     this.root.querySelector('.fps-duel-score').setAttribute('aria-label','생존 인원과 내 팀');
     this.root.querySelector('.fps-location > span').remove();
     this.root.querySelector('.fps-controls').innerHTML = '<span><kbd>F</kbd> 줍기</span><span><kbd>H</kbd> 회복</span><span><kbd>1 · 2 · 3 · 4</kbd> 장비</span><span><kbd>G</kbd> 버리기</span><span data-reload-control><kbd>R</kbd> <span data-reload-action>장전</span></span><span><kbd>Esc</kbd> 메뉴</span>';
-    this.root.querySelector('.fps-bottom').insertAdjacentHTML('afterbegin','<div class="fps-battle-vitals"><div>체력 <strong data-battle-hp></strong></div><div class="fps-battle-health-track"><i></i></div><span data-battle-supplies></span></div>');
+    mountBattleVitals(this.root);
     this.root.querySelector('.fps-weapon').insertAdjacentHTML('beforeend','<div class="fps-battle-slots" data-battle-slots></div>');
     this.root.querySelector('.fps-hud').insertAdjacentHTML('beforeend','<div class="fps-battle-pickup" hidden></div><nav class="fps-battle-observer" aria-label="관전 대상" hidden><button type="button" data-action="previous" aria-label="이전 관전 대상">‹</button><strong data-observed aria-live="polite"></strong><button type="button" data-action="next" aria-label="다음 관전 대상">›</button><button type="button" data-action="leave">나가기</button></nav>');
     this.controls.retry = document.createElement('button');
@@ -47,6 +47,7 @@ export class FpsBattleInterface extends FpsDuelInterface {
     this.root.querySelector('.fps-hud').append(this.kitHint);
     this.kitHint.hidden = true;
     this.battleUiReady = true;
+    this.pickupPrompt=new BattlePickupPrompt(this.root.querySelector('.fps-hud'),value=>this.actions.choosePickup?.(value));
     this.stack=['connecting'];this.show();
   }
   showWallKit(held, preview, valid, count, cooldown=0) {
@@ -83,12 +84,12 @@ export class FpsBattleInterface extends FpsDuelInterface {
         this.root.querySelector('[data-round]').textContent=outside>0?`안전지대까지 ${Math.ceil(outside)} m`:`안전지대 안 · 반경 ${Math.ceil(zone.radius)} m`;
       }
       const held=subject.weaponIds||[];
-      updateBattleHud(this.root,{hp:subject.hp,heals:subject.heals,healIn:subject.healIn,weaponIds:held,active:subject.actor.weaponId||subject.actor.rifle?.weaponId,kitHeld:subject.kitHeld,wallKits:subject.wallKits,wallCooldown:subject.wallCooldown,pose,zone});
       this.root.querySelector('.fps-weapon').hidden=!this.kitPanel.hidden;
       if(held.length)updateWeapon(this.root,subject.actor.rifle);
       else {this.root.querySelector('[data-weapon-name]').textContent='빈손';this.root.querySelector('[data-ammo]').textContent='—';this.root.querySelector('[data-reserve]').textContent='';}
+      updateBattleHud(this.root,{hp:subject.hp,heals:subject.heals,healIn:subject.healIn,weaponIds:held,active:subject.actor.weaponId||subject.actor.rifle?.weaponId,kitHeld:subject.kitHeld,wallKits:subject.wallKits,wallCooldown:subject.wallCooldown,pose,zone});
       const item=closestBattleLoot(room.loot,pose),prompt=this.root.querySelector('.fps-battle-pickup');
-      prompt.hidden=mode!=='playing'||!item;
+      prompt.hidden=mode!=='playing'||!item||!!subject.pickupOffer;
       if(!prompt.hidden)prompt.textContent=`F　${lootName(item)} 줍기`;
       const observer=this.root.querySelector('.fps-battle-observer');
       observer.hidden=mode!=='spectating';
@@ -104,6 +105,8 @@ export class FpsBattleInterface extends FpsDuelInterface {
     this.show();
   }
   joinFailure(message) { this.failed=true;this.stack=['failed'];this.show();this.error(message); }
+  setPickupOffer(offer,mode){this.pickupPrompt.show(offer,mode);}
+  dispose(){this.pickupPrompt?.dispose();super.dispose();}
   pause() { if(this.mode==='playing'||this.mode==='ready'){this.stack=['pause'];this.show();} }
   show() {
     if(!this.battleUiReady)return;

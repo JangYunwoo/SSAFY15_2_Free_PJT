@@ -18,6 +18,7 @@ import MarketBooth from './MarketBooth.jsx';
 import HomeDecorShop from './HomeDecorShop.jsx';
 import { MarketSession } from '../api/marketApi.js';
 import VehicleMarket from './VehicleMarket.jsx';
+import VehicleModelShop from './VehicleModelShop.jsx';
 import { i18n, localizedErrorMessage, useI18n } from '../i18n.js';
 import { localizeItemName } from '../i18n/content.js';
 
@@ -65,19 +66,25 @@ function MemberMarket({ engine, player, kind, openStudio, startTab }) {
     <MarketTab tab={tab} engine={engine} player={player} kind={itemKind} onNew={() => openStudio(itemKind)} /></>;
 }
 
+/** 자동차 거래소 (작업지시 4번): 전체 화면 · 탭 기본 차량 | 주민 작품 | 내 판매 목록 · 티어 거르기 · 성능 · 판매자 · 상태 */
+const EXCHANGE_TABS = [['models', 'shopTabModels'], ['market', 'shopTabMarket'], ['mine', 'shopTabMySales']];
+
 function DealershipMarket({ engine, player, startTab, onClose }) {
   const { t } = useI18n();
   const [tab, setTab] = useState(startTab || 'market');
   const client = useMemo(() => new MarketSession(player.id, () => engine.canTrade('car')), [engine, player.id]);
   const title = t('shopDealerTitle');
   return (
-    <div id="shopPanel" className="panel shop-cardealer" role="dialog" aria-label={title}
+    <div id="shopPanel" className="panel shop-cardealer shop-exchange" role="dialog" aria-label={title} aria-modal="true"
       onKeyDownCapture={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); } }}>
       <Header title={title} coins={player.coins} onClose={onClose} />
       <nav className="shop-tabs" aria-label={t('shopDealerMenu')}>
-        {MARKET_TABS.slice(0, 2).map(([id, label]) => <button key={id} type="button" className={`chip${tab === id ? ' on' : ''}`} aria-pressed={tab === id} onClick={() => setTab(id)}>{t(label)}</button>)}
+        {EXCHANGE_TABS.map(([id, label]) => <button key={id} type="button" className={`chip${tab === id ? ' on' : ''}`} aria-pressed={tab === id} onClick={() => setTab(id)}>{t(label)}</button>)}
       </nav>
-      <VehicleMarket key={tab} client={client} tab={tab} player={player} onWallet={(coins) => engine.marketWallet(coins, player.id)} />
+      <div className="shop-exchange-body">
+        {tab === 'models' ? <VehicleModelShop engine={engine} coins={player.coins} />
+          : <VehicleMarket key={tab} client={client} tab={tab} player={player} onWallet={(coins) => engine.marketWallet(coins, player.id)} />}
+      </div>
     </div>
   );
 }

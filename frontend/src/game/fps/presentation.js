@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadBattleControls } from '../minigames/battleControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { loadWeaponAssets } from './rifle-view.js';
 import { GreenHitEffects } from './blood-effects.js';
@@ -34,8 +35,8 @@ export function projectContactToGeometry(mesh, matrix, contact, incoming) {
 }
 
 export class FpsPresentation {
-  static async create(canvas, arena, {yardWorld}={}) {
-    const view=new FpsPresentation(canvas, arena, await loadWeaponAssets());
+  static async create(canvas, arena, {yardWorld,motionEnabled=loadBattleControls(globalThis.localStorage).motionEnabled}={}) {
+    const view=new FpsPresentation(canvas, arena, await loadWeaponAssets(),motionEnabled);
     if(arena.theme==='yard'){
       try {
         const world=yardWorld || await (await import('../../review/world.js')).createWorld(view.renderer,undefined,{populateLoot:false,sceneryOnly:true});
@@ -45,7 +46,7 @@ export class FpsPresentation {
     }
     return view;
   }
-  constructor(canvas, arena, rifleAsset) {
+  constructor(canvas, arena, rifleAsset, motionEnabled=true) {
     const outdoor = arena.size > 100;
     const aurora = arena.theme === 'aurora';
     this.rifleAsset = rifleAsset;
@@ -79,7 +80,8 @@ export class FpsPresentation {
     this.recoil = 0;
     this.ads = 0;
     this.eye = null;
-    this.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.motionEnabled = motionEnabled !== false;
+    this.reducedMotion = !this.motionEnabled;
     this.blood = new GreenHitEffects(this.scene, { reducedMotion: this.reducedMotion });
     this.flames = new FlameEffects(this.scene, { reducedMotion: this.reducedMotion });
     this.burning = new BurningEffects(this.scene, { reducedMotion: this.reducedMotion });
@@ -91,6 +93,15 @@ export class FpsPresentation {
     this.buildArena(arena);
     this.buildRifle();
     this.resize();
+  }
+  setMotionEnabled(enabled) {
+    const reduced = enabled === false;
+    if (reduced === this.reducedMotion) return;
+    this.motionEnabled = !reduced;
+    this.reducedMotion = reduced;
+    for (const effect of [this.blood,this.flames,this.burning,this.shots,this.penetrations,this.projectiles,this.destruction?.debris]) if (effect) {effect.reducedMotion = reduced;if(reduced)effect.clear();}
+    this.rifleView?.setReducedMotion(reduced);
+    for (const model of this.duelActors.values()) model.rifleView.setReducedMotion(reduced);
   }
   box(parent, size, position, color, radius = .04) {
     const geometry = radius ? new RoundedBoxGeometry(...size, 2, Math.min(radius, ...size.map(v => v / 4))) : new THREE.BoxGeometry(...size);

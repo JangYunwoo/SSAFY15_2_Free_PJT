@@ -32,6 +32,7 @@ class FishingV2ServiceTest {
     @Autowired FishingFlags flags;
     @Autowired FishingRuleStore store;
     @Autowired JdbcTemplate db;
+    @Autowired com.ssafy.seoulisland.mvp.CustomizationCatalog items;
     @MockitoBean Island island;
 
     @AfterEach
@@ -196,6 +197,34 @@ class FishingV2ServiceTest {
         db.update("UPDATE sea_fish_catches SET bite_at=now() - interval '40 seconds', cast_at=now() - interval '50 seconds' WHERE id=?", id);
         assertThatThrownBy(() -> fishing.claim(me, id, "late-" + id, new HookResult(presses, ok(presses))))
                 .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_CAST_INVALID");
+    }
+
+    /** 🐟 낚은 수 100 이상이면 고등어 크로스백 한 번 (99 → 없음 · 100 → 선물 · 다음엔 다시 안 줌 · 이미 가졌으면 없음) */
+    @Test
+    void hundredth_catch_gifts_the_mackerel_bag_once() {
+        PlayerPrincipal me = player();
+        String code = db.queryForObject("SELECT code FROM fish_species ORDER BY rank_order LIMIT 1", String.class);
+        for (int i = 0; i < FishingMarketService.MACKEREL_BAG_CATCHES - 1; i++)
+            db.update("INSERT INTO sea_fish_catches(player_id,species_code,length_cm,status,caught_at) VALUES (?,?,10,'OWNED',now())", me.playerId(), code);
+        var out = new java.util.LinkedHashMap<String, Object>();
+        fishing.catchCountGift(me.playerId(), out);
+        assertThat(out).as("99마리").doesNotContainKey("giftItem");
+
+        db.update("INSERT INTO sea_fish_catches(player_id,species_code,length_cm,status,caught_at,sold_at,sold_price) VALUES (?,?,10,'SOLD',now(),now(),5)", me.playerId(), code);
+        fishing.catchCountGift(me.playerId(), out);
+        assertThat(out.get("giftItem")).as("100마리 (판 것도 셈)").isEqualTo(java.util.Map.of("id", "bag_mackerel", "name", "고등어 크로스백", "catches", 100));
+        assertThat(db.queryForObject("SELECT count(*) FROM customization_stock WHERE player_id=? AND item_code='bag_mackerel'", Integer.class, me.playerId())).isEqualTo(1);
+
+        var again = new java.util.LinkedHashMap<String, Object>();
+        fishing.catchCountGift(me.playerId(), again);
+        assertThat(again).as("두 번 안 줌").doesNotContainKey("giftItem");
+    }
+
+    @Test
+    void mackerel_bag_is_reward_only_and_not_sold_in_the_shop() {
+        var item = items.item(FishingMarketService.MACKEREL_BAG);
+        assertThat(item.path("reward").asBoolean()).isTrue();
+        assertThat(item.path("price").asInt()).isZero();
     }
 
     /** 사람이 낼 수 있는 연타 시간 — 1초, S · S+ 처럼 횟수가 많으면 가장 빠른 연타 시간 (어떤 등급이 나와도 같은 테스트) */

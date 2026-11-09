@@ -3,7 +3,7 @@ import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometr
 import { batchStaticAvatarMeshes } from './avatarMeshBatch.js';
 import { charMat, basic, blobShadow } from './toon.js';
 import CATALOG, { ITEMS } from '../data/catalog.js';
-import { CUSTOM_ITEMS } from '../data/customization.js';
+import { CUSTOM_ITEMS, UNDERWEAR } from '../data/customization.js';
 import { DRESS_PAINTERS, PAINT_Y0, PAINT_Y1 } from './dressPaint.js';
 import { GARMENT_PAINTERS, paintBeret } from './garmentPaint.js';
 
@@ -86,7 +86,8 @@ export function npcLook({ shirt = '#f7f3ea', pants = '#3a3f4a', hair = '#3b2416'
 }
 
 // 옷 · 소품 아이템: 꾸미기 상점(shared/customization.json) → 없으면 기본 상점(shared/items.json)
-const wearItem = (id) => CUSTOM_ITEMS[id] || ITEMS[id];
+//  피팅룸 속옷 차림 (UNDERWEAR · 미리보기 전용 · 상점에 없음)
+const wearItem = (id) => CUSTOM_ITEMS[id] || UNDERWEAR[id] || ITEMS[id];
 // 아이템 id → { style, colors } · 레이싱 NPC (racing/center/islandNpcs): 같은 옷 · 모자에 사람마다 색만 바꿈 (look.topColors · hatColors, 없으면 원래 색)
 function wear(slot, id, look) {
   const it = id && id !== 'none' ? wearItem(id) : null;
@@ -127,7 +128,7 @@ const DESK_ARM = -1.0, DESK_ARM_IN = 0.1, DESK_ELBOW = 0.5, DESK_ELBOW_IN = 0.15
 // 자리 비움 졸기 (dozePose): 바닥에 앉은 다리 [관절, 축, 각도] · 몸통 앞으로 숙임 (dozeDrop 이 이 자세로 앉을 높이를 잼)
 const DOZE_LEGS = (J) => [[J.legL, 'x', -1.6], [J.legR, 'x', -1.6], [J.legL, 'z', -0.12], [J.legR, 'z', 0.12], ...(J.kneeL ? [[J.kneeL, 'x', 0.06], [J.kneeR, 'x', 0.02]] : [])];
 const DOZE_LEAN = 0.16;
-const BARE_TOPS = new Set(['tank', 'halterzip', 'halterstripe', 'cami', 'shrimp', 'tubetop', 'stripecami']);
+const BARE_TOPS = new Set(['tank', 'halterzip', 'halterstripe', 'cami', 'shrimp', 'tubetop', 'stripecami', 'bratop', 'bare']);
 // 치마 원피스 (다리는 맨다리 · 그 밖의 한벌옷은 바지 다리): 기본 원피스 · 엔젤 러플 원피스
 // 동화풍 원피스는 STORY_DRESS 의 모양 이름 전부 (치마 · 퍼프 소매)
 const STORY_STYLES = ['princessdress', 'dirndl', 'pinafore', 'snowdress', 'dotdress', 'stripedress', 'alinedress'];
@@ -137,7 +138,8 @@ const PUFF_DRESSES = new Set(['angeldress', ...STORY_STYLES]);
 // 몸통이 맨살인 윗옷 (윗옷은 맨살 위에 따로 입힘): 민소매들 + 배가 드러나는 크롭 티 · V넥 베이비돌 (팔은 소매)
 const SKIN_TORSO = new Set([...BARE_TOPS, 'croptee', 'babydoll', 'cropdress']);
 // 배꼽 위 크롭 기장 (몸 관절 기준 밑단 높이): 그 아래 배 · 하의 허리 · 벨트가 보임
-const CROP_HEM = { croptee: 2.35, tubetop: 2.4 };
+//  피팅룸 속옷 차림: 브라탑은 가슴 아래까지 · 맨 상체(bare)는 윗옷이 없어 하의 허리 밴드만 보임
+const CROP_HEM = { croptee: 2.35, tubetop: 2.4, bratop: 3.05, bare: 6 };
 // 베이비돌 블라우스 · 퍼프 원피스: 가슴 아래 절개선 높이 · 원피스 미니 기장 밑단
 const BABYDOLL_SEAM = 3.35, PUFF_HEM = -1.35;
 // 하의 허리 윗선 (몸 관절 기준): 크롭 상의 아래로 보이는 허리 밴드 · 벨트 자리 (로우라이즈는 골반에 걸침)
@@ -2473,6 +2475,16 @@ export class Avatar {
       for (let i = 0; i < 3; i++) {
         const y = 3.7 + i * 0.36, w = 0.66 - i * 0.06;
         add(body, surfRibbon(`tubeFold${i}`, [[-w, y + 0.28], [-w * 0.5, y + 0.08], [0, y], [w * 0.5, y + 0.08], [w, y + 0.28]], 0.1, 1.026), shade(c1, 0.018), 0, 0, 0, 1);
+      }
+    } else if (top.style === 'bratop') {
+      // 피팅룸 속옷 브라탑 (여자): 가슴만 덮는 스포츠 브라 · 넓은 어깨끈 · 밑단 고무 밴드 (배는 맨살)
+      const hem = CROP_HEM.bratop, edge = (a) => camiEdge(a) + 0.08;
+      add(body, wrapGeo('bra', { y0: hem, y1: edge, k: () => 1.016, ny: 12, nu: 80 }), c1, 0, 0, 0, 1);
+      add(body, wrapGeo('braIn', { y0: hem, y1: edge, k: () => 1.01, ny: 12, nu: 80 }), tankInside(c1), 0, 0, 0, 1);
+      add(body, wrapGeo('braBand', { y0: hem, y1: hem + 0.3, k: () => 1.026, ny: 1, nu: 80 }), c2, 0, 0, 0, 1);
+      for (const sx of [-1, 1]) for (const back of [0, 1]) {
+        const a = back ? Math.PI - 0.5 : 0.5;
+        add(body, torsoPatch(`braStrap${sx}${back}`, edge(sx * a) - 0.05, NECKLINE_Y - 0.02, () => (sx > 0 ? [a - 0.1, a + 0.1] : [-a - 0.1, -a + 0.1]), 1.022, 8, 3), c1, 0, 0, 0, 1);
       }
     } else if (top.style === 'stripecami') {
       // 잔스트라이프 나시: 연보라 · 흰 가는 가로 줄무늬 캐미솔 · 얇은 어깨끈 · 몸통 길이 (윗단 흰 테)
