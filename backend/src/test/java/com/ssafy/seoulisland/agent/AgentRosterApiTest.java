@@ -100,6 +100,27 @@ class AgentRosterApiTest {
         api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("mode", "auto", "targetOnline", 30, "shiftHours", 3, "reason", "기본값으로"), admin);
     }
 
+    @Test
+    @DisplayName("목록에서 고른 에이전트를 즉시 출근·퇴근시키고 자동 교대로 되돌린다")
+    void 개별_출퇴근_API() {
+        String a = agent("개별교대");
+        UUID id = player(a);
+        Map<String, String> admin = admin();
+        api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("mode", "all_out", "reason", "개별 시험 준비"), admin);
+        Res in = api().sendWithHeaders("POST", "/api/v1/admin/agents/duty", Map.of("playerIds", List.of(id), "onDuty", true, "reason", "지금 출근"), admin);
+        assertThat(in.status()).isEqualTo(200);
+        assertThat(in.body()).containsEntry("changed", 1).containsEntry("dutyMode", "in");
+        assertThat(api().send("GET", "/api/v1/agent/duty", null, a).body())
+                .containsEntry("onDuty", true).containsEntry("mode", "individual").containsEntry("forcedOnDuty", true);
+        api().sendWithHeaders("POST", "/api/v1/admin/agents/duty", Map.of("playerIds", List.of(id), "onDuty", false, "reason", "지금 퇴근"), admin);
+        assertThat(api().send("GET", "/api/v1/agent/duty", null, a).body()).containsEntry("onDuty", false).containsEntry("mode", "individual");
+        Map<String, Object> autoBody = new HashMap<>();
+        autoBody.put("playerIds", List.of(id)); autoBody.put("onDuty", null); autoBody.put("reason", "자동 복귀");
+        api().sendWithHeaders("POST", "/api/v1/admin/agents/duty", autoBody, admin);
+        assertThat(api().send("GET", "/api/v1/agent/duty", null, a).body()).containsEntry("onDuty", false).containsEntry("mode", "all_out");
+        api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("mode", "auto", "targetOnline", 30, "reason", "기본값으로"), admin);
+    }
+
     @Autowired
     private org.springframework.jdbc.core.simple.JdbcClient db;
 
