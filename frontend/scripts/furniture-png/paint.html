@@ -6,9 +6,11 @@
 import CATALOG from '../../../shared/items.json' with { type: 'json' };
 import { PAINTERS } from './index.js';
 import { S } from './kit.js';
-window.renderAll = (only) => Object.fromEntries(CATALOG.items.filter((it) => it.png && PAINTERS[it.id] && (!only || only.includes(it.id))).map((it) => {
+// 그림은 id 로 찾고 없으면 style 로 (같은 모형에 색 · 무늬만 다른 가구: 통나무 침대 log_bed_<무늬>)
+const painterOf = (it) => PAINTERS[it.id] || PAINTERS[it.style];
+window.renderAll = (only) => Object.fromEntries(CATALOG.items.filter((it) => it.png && painterOf(it) && (!only || only.includes(it.id))).map((it) => {
   const c = document.createElement('canvas'); c.width = c.height = S;
-  PAINTERS[it.id](c.getContext('2d'), S, it);
+  painterOf(it)(c.getContext('2d'), S, it);
   return [it.png, c.toDataURL('image/png')];
 }));
 window.paintReady = true;
