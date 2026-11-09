@@ -43,6 +43,22 @@ export function wearPatch(slot, id, look = null) {
 //  (목록에서 하나를 빼고 다시 계산하면 그 옷 때문에 벗겨졌던 부위가 되돌아옴 · 서버 checkout 에 그대로 보냄)
 //  base: 들어오기 전 착장 (입고 있던 코스튬을 다른 옷으로 벗길 때)
 export const fittingOutfit = (tried, base = {}) => tried.reduce((fit, id) => ({ ...fit, ...wearPatch(CUSTOM_ITEMS[id].slot, id, { ...base, ...fit }) }), {});
+// 👗 피팅룸 속옷 차림 (미리보기 전용 · 상점 · 서버에 없음): 입던 옷에 가려 새 옷이 안 보이지 않게 바탕을 속옷으로
+//  여자 = 브라탑 + 짧은 반바지 · 남자 = 짧은 반바지만 (맨 상체) · 머리 · 얼굴은 그대로, 나머지 옷 부위는 비움
+export const UNDERWEAR = {
+  underwear_bratop: { id: 'underwear_bratop', kind: 'top', slot: 'top', style: 'bratop', colors: ['#3b3f4c', '#2a2d37'] },
+  underwear_bare: { id: 'underwear_bare', kind: 'top', slot: 'top', style: 'bare', colors: ['#ffffff'] },
+  underwear_shorts: { id: 'underwear_shorts', kind: 'bottom', slot: 'bottom', style: 'shorts', colors: ['#3b3f4c'] },
+};
+export const underwearBase = (gender) => ({ ...Object.fromEntries(WEAR_SLOTS.map(([slot]) => [slot, 'none'])),
+  top: gender === 'f' ? 'underwear_bratop' : 'underwear_bare', bottom: 'underwear_shorts' });
+//  미리보기 착장: 속옷 바탕 위에 입어 본 옷 · 한벌옷을 벗기며 생긴 기본 티 · 청바지 자리도 속옷으로 (기본 옷은 상점에서 못 입어 봄)
+export const underwearPreview = (outfit, gender) => {
+  const base = underwearBase(gender), look = { ...base, ...outfit };
+  if (look.top === BARE.top) look.top = base.top;
+  if (look.bottom === BARE.bottom) look.bottom = base.bottom;
+  return look;
+};
 // 성형외과 부위 (상점 · 옷장 얼굴 칸 순서): [장착 부위, 생김새 키, 이름] · 아이템 patch 가 생김새 키 하나를 덮음
 export const CLINIC_PARTS = [['browItem', 'brows', '눈썹'], ['eyeItem', 'eyes', '눈'], ['noseItem', 'nose', '코'], ['mouthItem', 'mouth', '입'], ['cheekItem', 'cheek', '볼']];
 export const clinicItem = (key, value) => catalog.items.find((item) => item.kind === 'face' && item.patch?.[key] === value);
