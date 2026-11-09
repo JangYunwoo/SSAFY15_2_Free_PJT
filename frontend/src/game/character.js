@@ -114,6 +114,8 @@ export function outfitOf(look) {
   }
   if (L.onepiece) L.top = L.bottom = null;
   else {
+    // 수영 반바지에 기본 티 (= 상의 안 입음) 면 맨 상체 (수영복 차림)
+    if (L.bottom?.style === 'swimtrunks' && (!L.top || look.top === 'tee')) L.top = UNDERWEAR.underwear_bare;
     L.top ||= { style: 'tee', colors: [look.shirt] };
     L.bottom ||= { style: 'pants', colors: [look.pants || look.fur] };
   }
@@ -2172,6 +2174,11 @@ export class Avatar {
           add(p, box(), shade(legCol, 0.045), 0, (y0 + y1) / 2, (r0 + r1) / 2 + 0.01, 0.05, len, 0.03).rotation.x = Math.atan2(r1 - r0, y1 - y0);
         }
       } else if (legStyle === 'shorts') add(j, hlathe('shorts', SHORTS), legCol, 0, 0, 0, 1);
+      else if (legStyle === 'swimtrunks') {
+        // 남자 수영 반바지: 반바지 껍질에 그림 PNG (가운데 = 다리 앞 · 0.25 = 바깥쪽) · 밑단 띠
+        add(j, legGeo('trunks', hlathe('shorts', SHORTS), [SHORTS[0][1], SHORTS.at(-1)[1]], 0, 1, sx > 0), bottom.png ? pngMat(bottom.png, legCol) : legCol, 0, 0, 0, 1);
+        add(j, hlathe('shorts', SHORTS), hairInside(legCol), 0, 0, 0, 1);
+      }
       else if (legStyle === 'denimshorts') this.buildShortsLeg(j, bottom, sx);
       else if (legStyle === 'bermuda' || legStyle === 'wide') this.buildPantsLeg(j, knee, bottom, sx);
       this.part = 'body';
@@ -2202,7 +2209,8 @@ export class Avatar {
     else add(body, torsoGeo(), skinTorso ? fur : bodySkin, 0, 0, 0, 1);
     // 바지 입으면 셔츠 아랫단 속에서 다리 사이를 바지 색 허리로 덮음
     this.part = legPart;
-    if (['pants', 'shorts', 'bermuda', 'wide', 'denimshorts'].includes(legStyle)) add(body, hlathe('hips', HIPS, 20, 12), legCol, 0, 0, 0, 1, 1, BODY_DEPTH);
+    if (legStyle === 'swimtrunks' && bottom.png) add(body, legGeo('trunksHips', hlathe('hips', HIPS, 20, 12), [HIPS[0][1], HIPS.at(-1)[1]], 0.72, 1, false), pngMat(bottom.png, legCol), 0, 0, 0, 1, 1, BODY_DEPTH); // 수영 반바지 엉덩이도 무늬
+    else if (['pants', 'shorts', 'swimtrunks', 'bermuda', 'wide', 'denimshorts'].includes(legStyle)) add(body, hlathe('hips', HIPS, 20, 12), legCol, 0, 0, 0, 1, 1, BODY_DEPTH);
     // 크롭 상의: 밑단 아래로 맨살 배 → 하의 허리 (몸통 아랫단부터 허리 윗선까지 하의 색으로 감쌈 · 로우라이즈는 골반께)
     const cropHem = !fitting.onepiece ? CROP_HEM[inner.style] ?? null : null, rise = riseOf(bottom);
     if (cropHem !== null && !tucked) {
@@ -2210,6 +2218,10 @@ export class Avatar {
       add(body, wrapGeo(`waist${rise}`, { y0: -0.14, y1: rise, k: () => 1.022, ny: 4 }), wm, 0, 0, 0, 1);
       add(body, wrapGeo(`waistTop${rise}`, { y0: rise - 0.02, y1: rise + 0.03, k: (v) => 1.022 - 0.03 * v, ny: 1 }), shade(wc, -0.08), 0, 0, 0, 1); // 허리 윗단 (살 쪽으로 접혀 들어감)
       if (bottom.style === 'denimshorts') this.buildShortsWaist(body, bottom, rise);
+      if (bottom.style === 'swimtrunks') for (const dx of [-0.13, 0.13]) { // 수영 반바지 앞 조임끈
+        const p = torsoPoint(dx, rise - 0.06, 1.05); add(body, cyl(1, 1, 6), bottom.colors[1] || '#ffffff', p.x, p.y - 0.28, p.z, 0.05, 0.56, 0.05).rotation.z = dx;
+        add(body, sph(8, 6), bottom.colors[1] || '#ffffff', p.x + dx * 0.3, p.y - 0.58, p.z, 0.09);
+      }
     }
     if (['hskirt', 'flareskirt', 'pleatskirt', 'checkskirt', 'maxiskirt'].includes(bottom?.style)) this.buildBottomHuman(body, bottom);
     // 벨트: 하의 허리 윗선에 (상의 밑단 속) · 상의가 허리를 덮으면 그 속이라 그리지 않음 (크롭 상의 아래로만 보임)

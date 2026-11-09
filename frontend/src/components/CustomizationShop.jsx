@@ -100,11 +100,11 @@ function ItemShop({ engine, player, kind, onTry }) {
   const busy = player.customBusy;
   const face = FACE_SLOTS.includes(slot);
   const choices = FACE_SLOTS.includes(slot) ? FACE_SLOTS : SALON_TABS.includes(slot) ? SALON_TABS : slot === 'furniture' ? [slot] : kind === 'swimshop' ? [SWIM_TAB] : WEAR_TABS; // 수영장 옆 수영복 상점: 수영복 칸만
-  const wearSlot = tabSlot(slot); // 수영복 칸은 한벌옷 부위로 입고 벗음
+  const wearSlot = tabSlot(slot, player.look?.gender); // 수영복 칸: 여자는 한벌옷 · 남자는 하의 부위로 입고 벗음
   const nameOf = (it) => localizeItemName(it.name, it.id, language);
   // 미용실: 자기 성별 기본 머리는 옷장에서 무료라 팔지 않음
   // 가구점: 다른 가게에서 파는 가구(창문 = 논현 홈데코)는 빼고 · 내 가구 배치(homeEdit)에는 산 것 모두
-  const list = tabItems(slot).filter((it) => (slot !== 'hairItem' || it.patch?.hairStyle !== baseHair(player.look?.gender)) && (kind !== 'furniture' || !it.shop));
+  const list = tabItems(slot, player.look?.gender).filter((it) => (slot !== 'hairItem' || it.patch?.hairStyle !== baseHair(player.look?.gender)) && (kind !== 'furniture' || !it.shop));
   // 장착하면 엔진이 미리보기를 지우므로 입어 보던 얼굴을 다시 씌움
   const action = async (fn, keep = trial) => {
     setMessage('');
