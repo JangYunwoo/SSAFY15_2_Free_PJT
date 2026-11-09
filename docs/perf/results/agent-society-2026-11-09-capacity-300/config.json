@@ -1,0 +1,36 @@
+{
+  "createdAt": "2026-11-09T16:56:27.573Z",
+  "git": {
+    "commit": "ae7394d73525e53ae383c8e20e254f99080417cf",
+    "branch": "perf/agent-society-capacity-300-20261109",
+    "dirty": true
+  },
+  "machine": {
+    "platform": "win32",
+    "release": "10.0.26200",
+    "cpu": "AMD Ryzen 5 5600 6-Core Processor              ",
+    "cores": 12,
+    "ramGB": 15.9
+  },
+  "runtime": {
+    "node": "v24.18.0",
+    "java": "openjdk version \"21.0.11\" 2026-04-21 LTS"
+  },
+  "settings": {
+    "seed": "20261109",
+    "scenario": "A",
+    "steps": "10,30,75,150,225,300",
+    "warmupS": "120",
+    "durationS": "600",
+    "moving": "0.5",
+    "aiMode": "virtual+RULE; real-AI-unverified",
+    "jvm": "-Xmx1g",
+    "dbPoolMax": "20",
+    "islandMax": "300",
+    "agentRunnerMax": "150",
+    "backendPort": "18080",
+    "frontendPort": "5173",
+    "testDb": "seoulisland_perf",
+    "success": "error<5%,apiP95<5000ms,no-db-timeout,no-restart,heap<98%"
+  }
+}

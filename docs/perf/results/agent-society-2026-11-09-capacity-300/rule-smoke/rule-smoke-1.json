@@ -1,0 +1,244 @@
+{
+  "label": "npc-1",
+  "agents": 1,
+  "seed": 20261109,
+  "warmupS": 30,
+  "durationS": 60,
+  "window": {
+    "from": "2026-11-09T16:14:04.421Z",
+    "to": "2026-11-09T16:15:04.832Z",
+    "evaluationHours": 1
+  },
+  "population": {
+    "target": 1,
+    "cards": 4,
+    "allCards": 4,
+    "online": 0,
+    "recent": {
+      "windowHours": 24,
+      "runs": 0,
+      "created": 0,
+      "failed": 0,
+      "retried": 0
+    },
+    "lastRun": null,
+    "lastFailure": null
+  },
+  "fills": [],
+  "onlineEnd": 1,
+  "onlineMax": 1,
+  "online": [
+    {
+      "atS": 0,
+      "online": 0,
+      "cards": 4
+    },
+    {
+      "atS": 15,
+      "online": 1,
+      "cards": 4
+    },
+    {
+      "atS": 30,
+      "online": 1,
+      "cards": 4
+    },
+    {
+      "atS": 45,
+      "online": 1,
+      "cards": 4
+    },
+    {
+      "atS": 60,
+      "online": 1,
+      "cards": 4
+    },
+    {
+      "atS": 76,
+      "online": 1,
+      "cards": 4
+    }
+  ],
+  "runnerExit": {
+    "code": null,
+    "sig": "SIGTERM",
+    "atMs": 90946
+  },
+  "quality": {
+    "selected": 2,
+    "started": 2,
+    "done": 1,
+    "verifiedDone": 0,
+    "failed": 0,
+    "cancelled": 0,
+    "successRate": 1,
+    "verifiedSuccessRate": 0,
+    "startLagOver30sRate": 0,
+    "stuckHeartbeatRate": 0,
+    "stalls": 0,
+    "loops": 0,
+    "agentsWithRepeatedFailures": 0,
+    "agentsNeedingAttention": 0,
+    "recoveryRate": null,
+    "goalSuccessRate": null,
+    "goalStagnation": [
+      {
+        "kind": "earn_today",
+        "goals": 1,
+        "avg_stuck_min": 1.4759877166666666
+      },
+      {
+        "kind": "make_friends",
+        "goals": 1,
+        "avg_stuck_min": 1.4759877166666666
+      },
+      {
+        "kind": "own_car",
+        "goals": 1,
+        "avg_stuck_min": 1.4759877166666666
+      },
+      {
+        "kind": "save_coins",
+        "goals": 1,
+        "avg_stuck_min": 1.4759877166666666
+      },
+      {
+        "kind": "story_complete",
+        "goals": 1,
+        "avg_stuck_min": 1.4759877166666666
+      },
+      {
+        "kind": "story_progress",
+        "goals": 1,
+        "avg_stuck_min": 1.4759877166666666
+      }
+    ],
+    "chatLines": 0,
+    "chatRepetitionRate": null,
+    "duplicateRate": null,
+    "aiCalls": null,
+    "aiFailureRate": null,
+    "aiAvgLatencyMs": null,
+    "aiP95LatencyMs": null,
+    "aiPromptChars": null,
+    "appointments": {
+      "plans": 0,
+      "invited": 0,
+      "accepted": 0,
+      "arrived": 0,
+      "done": 0,
+      "finished": 0,
+      "acceptanceRate": null,
+      "arrivalRate": null,
+      "completionRate": null
+    },
+    "autonomousMinutes": 1
+  },
+  "sql": {
+    "b1": {
+      "selected": 2,
+      "started": 2,
+      "done": 1,
+      "verified_done": 0,
+      "failed": 0,
+      "cancelled": 0,
+      "not_started_30s": 0,
+      "start_eligible": 1
+    },
+    "b2": {
+      "done": 0,
+      "abandoned": 0
+    },
+    "b3": [
+      {
+        "kind": "earn_today",
+        "goals": 1,
+        "avg_stuck_min": 1.4759877166666666
+      },
+      {
+        "kind": "make_friends",
+        "goals": 1,
+        "avg_stuck_min": 1.4759877166666666
+      },
+      {
+        "kind": "own_car",
+        "goals": 1,
+        "avg_stuck_min": 1.4759877166666666
+      },
+      {
+        "kind": "save_coins",
+        "goals": 1,
+        "avg_stuck_min": 1.4759877166666666
+      },
+      {
+        "kind": "story_complete",
+        "goals": 1,
+        "avg_stuck_min": 1.4759877166666666
+      },
+      {
+        "kind": "story_progress",
+        "goals": 1,
+        "avg_stuck_min": 1.4759877166666666
+      }
+    ],
+    "b4": {
+      "lines": 0,
+      "repeated": 0
+    },
+    "b5": [],
+    "b6": {
+      "plans": 0,
+      "invited": 0,
+      "accepted": 0,
+      "arrived": 0,
+      "accepted_all": 0,
+      "done": 0,
+      "finished": 0
+    },
+    "b7": [],
+    "recovery": {
+      "failures": 0,
+      "recovered": 0
+    },
+    "stuck": {
+      "beats": 1,
+      "stuck": 0
+    }
+  },
+  "evaluationTotals": {
+    "agents": 1,
+    "selected": 4,
+    "done": 2,
+    "failed": 0,
+    "cancelled": 1,
+    "verifiedDone": 0,
+    "successRate": 1,
+    "verifiedSuccessRate": 0,
+    "failureClasses": {},
+    "agentsWithRepeatedFailures": 0,
+    "agentsNeedingAttention": 0,
+    "stalls": 0,
+    "loops": 0,
+    "autonomousMinutes": 1
+  },
+  "aiUsageTotals": null,
+  "snapshots": {
+    "before": 1,
+    "after": 2
+  },
+  "compareTotals": {
+    "done": 1,
+    "loops": 0,
+    "agents": 0,
+    "failed": 0,
+    "stalls": 0,
+    "selected": 2,
+    "cancelled": 0,
+    "successRate": 0,
+    "verifiedDone": 0,
+    "autonomousMinutes": 1,
+    "verifiedSuccessRate": 0,
+    "agentsNeedingAttention": 0,
+    "agentsWithRepeatedFailures": 0
+  }
+}

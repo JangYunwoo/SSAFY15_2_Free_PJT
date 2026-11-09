@@ -1,0 +1,291 @@
+[fps-bots-10] scenario=A base=http://localhost:18080 users=10 duration=420s moving=0.5 spread=clusters proto=v1 rooms=[] slow=0 silent=0s
+[fps-bots-10] live 01:22:21 state/s=3.75 closed=0
+[fps-bots-10] live 01:22:26 state/s=4.29 closed=0
+[fps-bots-10] live 01:22:32 state/s=4.02 closed=0
+[fps-bots-10] live 01:22:38 state/s=4.09 closed=0
+[fps-bots-10] live 01:22:43 state/s=4.15 closed=0
+[fps-bots-10] live 01:22:49 state/s=4.13 closed=0
+[fps-bots-10] live 01:22:55 state/s=4.23 closed=0
+[fps-bots-10] live 01:23:00 state/s=4.14 closed=0
+[fps-bots-10] live 01:23:06 state/s=4.24 closed=0
+[fps-bots-10] live 01:23:11 state/s=4 closed=0
+[fps-bots-10] live 01:23:17 state/s=4.19 closed=0
+[fps-bots-10] live 01:23:23 state/s=4.2 closed=0
+[fps-bots-10] live 01:23:29 state/s=4.22 closed=0
+[fps-bots-10] live 01:23:34 state/s=4.21 closed=0
+[fps-bots-10] live 01:23:40 state/s=4.24 closed=0
+[fps-bots-10] live 01:23:46 state/s=4.06 closed=0
+[fps-bots-10] live 01:23:51 state/s=4.27 closed=0
+[fps-bots-10] live 01:23:57 state/s=4.12 closed=0
+[fps-bots-10] live 01:24:02 state/s=4.26 closed=0
+[fps-bots-10] live 01:24:08 state/s=4.27 closed=0
+[fps-bots-10] live 01:24:14 state/s=4.18 closed=0
+[fps-bots-10] live 01:24:19 state/s=4.03 closed=0
+[fps-bots-10] live 01:24:25 state/s=4.19 closed=0
+[fps-bots-10] live 01:24:31 state/s=4.2 closed=0
+[fps-bots-10] live 01:24:36 state/s=4.26 closed=0
+[fps-bots-10] live 01:24:42 state/s=4.24 closed=0
+[fps-bots-10] live 01:24:47 state/s=4.2 closed=0
+[fps-bots-10] live 01:24:53 state/s=4.2 closed=0
+[fps-bots-10] live 01:24:59 state/s=4.24 closed=0
+[fps-bots-10] live 01:25:05 state/s=4.08 closed=0
+[fps-bots-10] live 01:25:11 state/s=4.19 closed=0
+[fps-bots-10] live 01:25:16 state/s=4.21 closed=0
+[fps-bots-10] live 01:25:22 state/s=4.13 closed=0
+[fps-bots-10] live 01:25:28 state/s=4.18 closed=0
+[fps-bots-10] live 01:25:34 state/s=4.19 closed=0
+[fps-bots-10] live 01:25:40 state/s=4.26 closed=0
+[fps-bots-10] live 01:25:46 state/s=3.97 closed=0
+[fps-bots-10] live 01:25:53 state/s=4.32 closed=0
+[fps-bots-10] live 01:25:58 state/s=4.22 closed=0
+[fps-bots-10] live 01:26:04 state/s=4.17 closed=0
+[fps-bots-10] live 01:26:10 state/s=4.11 closed=0
+[fps-bots-10] live 01:26:16 state/s=4.17 closed=0
+[fps-bots-10] live 01:26:22 state/s=4.27 closed=0
+[fps-bots-10] live 01:26:27 state/s=4.24 closed=0
+[fps-bots-10] live 01:26:33 state/s=4.19 closed=0
+[fps-bots-10] live 01:26:39 state/s=4.21 closed=0
+[fps-bots-10] live 01:26:45 state/s=4.21 closed=0
+[fps-bots-10] live 01:26:51 state/s=4.21 closed=0
+[fps-bots-10] live 01:26:57 state/s=4.26 closed=0
+[fps-bots-10] live 01:27:02 state/s=4.16 closed=0
+[fps-bots-10] live 01:27:08 state/s=4.17 closed=0
+[fps-bots-10] live 01:27:14 state/s=4.15 closed=0
+[fps-bots-10] live 01:27:20 state/s=4.25 closed=0
+[fps-bots-10] live 01:27:26 state/s=4.27 closed=0
+[fps-bots-10] live 01:27:32 state/s=4.17 closed=0
+[fps-bots-10] live 01:27:37 state/s=4.2 closed=0
+[fps-bots-10] live 01:27:43 state/s=4.14 closed=0
+[fps-bots-10] live 01:27:49 state/s=4.22 closed=0
+[fps-bots-10] live 01:27:55 state/s=4 closed=0
+[fps-bots-10] live 01:28:00 state/s=4.2 closed=0
+[fps-bots-10] live 01:28:06 state/s=4.03 closed=0
+[fps-bots-10] live 01:28:12 state/s=4.19 closed=0
+[fps-bots-10] live 01:28:17 state/s=4.09 closed=0
+[fps-bots-10] live 01:28:23 state/s=4.19 closed=0
+[fps-bots-10] live 01:28:29 state/s=4.05 closed=0
+[fps-bots-10] live 01:28:35 state/s=4.25 closed=0
+[fps-bots-10] live 01:28:40 state/s=4.2 closed=0
+[fps-bots-10] live 01:28:46 state/s=4.15 closed=0
+[fps-bots-10] live 01:28:52 state/s=4.15 closed=0
+[fps-bots-10] live 01:28:58 state/s=4.27 closed=0
+[fps-bots-10] live 01:29:03 state/s=4.17 closed=0
+[fps-bots-10] live 01:29:09 state/s=4.17 closed=0
+[fps-bots-10] live 01:29:15 state/s=4.19 closed=0
+[fps-bots-10] live 01:29:20 state/s=0.8 closed=0
+[fps-bots-10] live 01:29:26 state/s=0 closed=0
+[fps-bots-10] live 01:29:32 state/s=0 closed=0
+[fps-bots-10] live 01:29:37 state/s=0 closed=0
+{
+  "label": "fps-bots-10",
+  "scenario": "A",
+  "seed": 20261109,
+  "local": true,
+  "cpuCores": 12,
+  "users": 10,
+  "loggedIn": 10,
+  "moving": 0.5,
+  "spread": "clusters",
+  "proto": "v1",
+  "rooms": [],
+  "slow": 0,
+  "silentS": 0,
+  "durationS": 420,
+  "elapsedS": 447.2,
+  "steadyWindowS": 357.4,
+  "tick": {
+    "island": {
+      "lagP99EndMs": 0,
+      "lagP99MaxMs": 1.5,
+      "timeP99EndMs": 0.4,
+      "timeP99MaxMs": 1.4
+    }
+  },
+  "allTicks": {
+    "island": {
+      "count": 4500,
+      "lagMaxMs": 0,
+      "timeMeanMs": 0.44,
+      "timeMaxMs": 3.3
+    },
+    "soccer": {
+      "count": 7208,
+      "lagMaxMs": 15.9,
+      "timeMeanMs": 0,
+      "timeMaxMs": 0.1
+    },
+    "survival": {
+      "count": 7209,
+      "lagMaxMs": 15.9,
+      "timeMeanMs": 0,
+      "timeMaxMs": 0.1
+    },
+    "kart": {
+      "count": 4108,
+      "lagMaxMs": 15,
+      "timeMeanMs": 0,
+      "timeMaxMs": 0
+    },
+    "duckboat": {
+      "count": 7212,
+      "lagMaxMs": 19.8,
+      "timeMeanMs": 0,
+      "timeMaxMs": 0.1
+    },
+    "racing": {
+      "count": 7214,
+      "lagMaxMs": 19.8,
+      "timeMeanMs": 0,
+      "timeMaxMs": 0.1
+    },
+    "coop": {
+      "count": 4506,
+      "lagMaxMs": 0,
+      "timeMeanMs": 0,
+      "timeMaxMs": 0
+    },
+    "poker": {
+      "count": 446,
+      "lagMaxMs": 15.9,
+      "timeMeanMs": 0.02,
+      "timeMaxMs": 0
+    },
+    "roulette": {
+      "count": 445,
+      "lagMaxMs": 14.7,
+      "timeMeanMs": 3.18,
+      "timeMaxMs": 3.3
+    }
+  },
+  "server": {
+    "islandSentKBps": 11.6,
+    "islandSentMsgsPerSec": 94,
+    "cpuAvgPct": 0.8,
+    "cpuMaxPct": 4,
+    "systemCpuAvgPct": 15.8,
+    "heapMaxMB": 155,
+    "liveDataAfterGcMB": 91,
+    "gcPauseCount": 25,
+    "gcPauseMaxMs": 3,
+    "wsOpenIslandMax": 11,
+    "serverClosed": {},
+    "sendLimit": 0,
+    "sendFailed": 0,
+    "resumed": 0,
+    "cpuPeakAllPct": 10.1,
+    "heapPeakAllMB": 155,
+    "heapLimitMB": 1024,
+    "hikari": {
+      "max": 20,
+      "activeMax": 17,
+      "pendingMax": 0,
+      "timeouts": 0
+    },
+    "restarts": 0,
+    "unreachableSamples": 0
+  },
+  "abort": null,
+  "clients": {
+    "wsOpened": 10,
+    "wsFailed": 0,
+    "signupFail": 0,
+    "closedByServer": 0,
+    "closeCodes": {},
+    "reconnects": 0,
+    "byeReasons": {},
+    "recvKBPerClientPerSec": 1.08,
+    "byProto": {
+      "v1": {
+        "bots": 10,
+        "recvKBPerClientPerSec": 1.08,
+        "binaryFrames": 0,
+        "welcomeV2": 0
+      }
+    },
+    "statePerBotPerSecAvg": 4.18,
+    "statePerBotPerSecMin": 3.97,
+    "rosterPerBotPerMin": 11.27,
+    "leaveSeen": 10,
+    "leaveUniqueIds": 1,
+    "joinSeenAfterStart": 10,
+    "slow": {
+      "opened": 0,
+      "closed": 0,
+      "failed": 0
+    },
+    "rooms": {
+      "created": 0,
+      "failed": 0,
+      "failures": {},
+      "started": 0,
+      "finished": 0,
+      "bytes": 0,
+      "msgs": 0,
+      "denied": 0
+    }
+  },
+  "api": {
+    "POST /auth/signup": {
+      "n": 10,
+      "fail": 0,
+      "p50": 284.5,
+      "p95": 288.3,
+      "p99": 288.3,
+      "max": 288.3
+    },
+    "POST /auth/login": {
+      "n": 10,
+      "fail": 0,
+      "p50": 250.5,
+      "p95": 268.4,
+      "p99": 268.4,
+      "max": 268.4
+    },
+    "GET /me": {
+      "n": 117,
+      "fail": 0,
+      "p50": 63.4,
+      "p95": 97.8,
+      "p99": 112.1,
+      "max": 161.2
+    },
+    "GET /me/wallet": {
+      "n": 117,
+      "fail": 0,
+      "p50": 61.8,
+      "p95": 94.7,
+      "p99": 140,
+      "max": 247.5
+    },
+    "GET /worlds": {
+      "n": 117,
+      "fail": 0,
+      "p50": 62,
+      "p95": 103.7,
+      "p99": 264.9,
+      "max": 464.6
+    },
+    "GET /api/island": {
+      "n": 117,
+      "fail": 0,
+      "p50": 52.2,
+      "p95": 100.3,
+      "p99": 398.6,
+      "max": 450.3
+    },
+    "(전체)": {
+      "n": 488,
+      "fail": 0,
+      "p50": 62.3,
+      "p95": 244.9,
+      "p99": 288.3,
+      "max": 464.6
+    }
+  },
+  "windows": "77개 (파일에)",
+  "samples": "77개 (파일에)"
+}
+
+| 판 | 시나리오 | 섬 인원 | 섬 tick 지연 p99 (ms) | 섬 tick 처리 p99 (ms) | 섬 송신 KB/s | 봇당 state/s (평균·최소) | 서버가 닫음 | 보내기 한도 넘음 | F: 본 leave · join | 게임방 tick 지연 p99 (ms) | CPU 평균·최대 % | heap 최대 · GC 뒤 MB |
+|---|---|---:|---:|---:|---:|---|---|---:|---|---|---|---|
+| fps-bots-10 | A | 10 | 1.5 | 1.4 | 11.6 | 4.18 · 3.97 | 0 | 0 | - | - | 0.8 · 4 | 155 · 91 |

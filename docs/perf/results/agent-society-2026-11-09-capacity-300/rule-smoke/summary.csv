@@ -1,0 +1,3 @@
+"label","agents","onlineMax","selected","started","done","verifiedDone","failed","cancelled","verifiedSuccessRate","recoveryRate","stuckHeartbeatRate","goalSuccessRate","chatRepetitionRate","duplicateRate","aiCalls","appointmentPlans"
+"npc-1","1","1","2","2","1","0","0","0","0",,"0",,,,,"0"
+"npc-10","10","10","19","19","5","0","2","4","0","0","0.1538",,,,,"0"

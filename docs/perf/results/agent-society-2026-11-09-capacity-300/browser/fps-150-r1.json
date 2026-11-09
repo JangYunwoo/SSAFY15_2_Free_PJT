@@ -1,0 +1,40 @@
+{
+  "label": "fps-150-r1",
+  "app": "http://127.0.0.1:5173",
+  "seconds": 60,
+  "settleS": 15,
+  "position": {
+    "x": 0,
+    "z": 0
+  },
+  "window": [
+    1600,
+    900
+  ],
+  "headed": false,
+  "chrome": "chrome.exe",
+  "frames": 2885,
+  "avgFps": 48.1,
+  "low1Fps": 11.5,
+  "p50Ms": 22.1,
+  "p95Ms": 29.2,
+  "p99Ms": 30.3,
+  "maxMs": 1491.1,
+  "over33Pct": 0.17,
+  "longTasks": 3,
+  "jsHeapMB": 1384.2,
+  "render": {
+    "calls": 1333,
+    "triangles": 4582080,
+    "geometries": 2857,
+    "textures": 293
+  },
+  "othersVisible": 150,
+  "webglRenderer": "ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "dpr": 1,
+  "viewport": [
+    1600,
+    900
+  ],
+  "at": "2026-11-09T16:44:05.980Z"
+}

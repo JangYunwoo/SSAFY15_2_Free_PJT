@@ -1,0 +1,1 @@
+boundary-300-r1: 중단 기준 — {"run":"boundary-300-r1","stop":"API_P95_5S","errorRatePct":0,"apiP95":17320.6,"hikariTimeouts":0,"cpuMaxPct":13.2}

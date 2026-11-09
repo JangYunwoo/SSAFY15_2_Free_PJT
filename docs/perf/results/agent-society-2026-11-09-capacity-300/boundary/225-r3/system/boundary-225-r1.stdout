@@ -1,0 +1,214 @@
+[boundary-225-r1] scenario=A base=http://localhost:18080 users=225 duration=600s moving=0.5 spread=clusters proto=v1 rooms=[] slow=0 silent=0s
+{
+  "label": "boundary-225-r1",
+  "scenario": "A",
+  "seed": 20261109,
+  "local": true,
+  "cpuCores": 12,
+  "users": 225,
+  "loggedIn": 225,
+  "moving": 0.5,
+  "spread": "clusters",
+  "proto": "v1",
+  "rooms": [],
+  "slow": 0,
+  "silentS": 0,
+  "durationS": 600,
+  "elapsedS": 643.3,
+  "steadyWindowS": 474.8,
+  "tick": {
+    "island": {
+      "lagP99EndMs": 0,
+      "lagP99MaxMs": 0,
+      "timeP99EndMs": 12.3,
+      "timeP99MaxMs": 12.8
+    }
+  },
+  "allTicks": {
+    "island": {
+      "count": 6555,
+      "lagMaxMs": 55.9,
+      "timeMeanMs": 7.95,
+      "timeMaxMs": 16.2
+    },
+    "soccer": {
+      "count": 11006,
+      "lagMaxMs": 16,
+      "timeMeanMs": 0,
+      "timeMaxMs": 0.1
+    },
+    "survival": {
+      "count": 11008,
+      "lagMaxMs": 16,
+      "timeMeanMs": 0,
+      "timeMaxMs": 0.1
+    },
+    "kart": {
+      "count": 6085,
+      "lagMaxMs": 16,
+      "timeMeanMs": 0,
+      "timeMaxMs": 0.1
+    },
+    "duckboat": {
+      "count": 11010,
+      "lagMaxMs": 16,
+      "timeMeanMs": 0,
+      "timeMaxMs": 0.3
+    },
+    "racing": {
+      "count": 11011,
+      "lagMaxMs": 16,
+      "timeMeanMs": 0,
+      "timeMaxMs": 0.1
+    },
+    "coop": {
+      "count": 6559,
+      "lagMaxMs": 0.2,
+      "timeMeanMs": 0,
+      "timeMaxMs": 0.3
+    },
+    "poker": {
+      "count": 651,
+      "lagMaxMs": 15.7,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 0.1
+    },
+    "roulette": {
+      "count": 631,
+      "lagMaxMs": 3294.6,
+      "timeMeanMs": 24.45,
+      "timeMaxMs": 3225
+    }
+  },
+  "server": {
+    "islandSentKBps": 6199.7,
+    "islandSentMsgsPerSec": 3418.1,
+    "cpuAvgPct": 5.9,
+    "cpuMaxPct": 11.1,
+    "systemCpuAvgPct": 15.3,
+    "heapMaxMB": 326,
+    "liveDataAfterGcMB": 121,
+    "gcPauseCount": 344,
+    "gcPauseMaxMs": 3,
+    "wsOpenIslandMax": 225,
+    "serverClosed": {},
+    "sendLimit": 0,
+    "sendFailed": 0,
+    "resumed": 0,
+    "cpuPeakAllPct": 16.2,
+    "heapPeakAllMB": 326,
+    "heapLimitMB": 1024,
+    "hikari": {
+      "max": 20,
+      "activeMax": 20,
+      "pendingMax": 31,
+      "timeouts": 0
+    },
+    "restarts": 0,
+    "unreachableSamples": 0
+  },
+  "abort": null,
+  "clients": {
+    "wsOpened": 225,
+    "wsFailed": 0,
+    "signupFail": 0,
+    "closedByServer": 0,
+    "closeCodes": {},
+    "reconnects": 0,
+    "byeReasons": {},
+    "recvKBPerClientPerSec": 25.17,
+    "byProto": {
+      "v1": {
+        "bots": 225,
+        "recvKBPerClientPerSec": 25.17,
+        "binaryFrames": 0,
+        "welcomeV2": 0
+      }
+    },
+    "statePerBotPerSecAvg": 9.99,
+    "statePerBotPerSecMin": 9.83,
+    "rosterPerBotPerMin": 11.19,
+    "leaveSeen": 0,
+    "leaveUniqueIds": 0,
+    "joinSeenAfterStart": 0,
+    "slow": {
+      "opened": 0,
+      "closed": 0,
+      "failed": 0
+    },
+    "rooms": {
+      "created": 0,
+      "failed": 0,
+      "failures": {},
+      "started": 0,
+      "finished": 0,
+      "bytes": 0,
+      "msgs": 0,
+      "denied": 0
+    }
+  },
+  "api": {
+    "POST /auth/signup": {
+      "n": 225,
+      "fail": 0,
+      "p50": 152.6,
+      "p95": 189.3,
+      "p99": 287.7,
+      "max": 288.2
+    },
+    "POST /auth/login": {
+      "n": 225,
+      "fail": 0,
+      "p50": 197.8,
+      "p95": 608.9,
+      "p99": 1274.7,
+      "max": 1275.9
+    },
+    "GET /me": {
+      "n": 3521,
+      "fail": 0,
+      "p50": 68.2,
+      "p95": 1381.1,
+      "p99": 5222.3,
+      "max": 9061.3
+    },
+    "GET /me/wallet": {
+      "n": 3521,
+      "fail": 0,
+      "p50": 65.1,
+      "p95": 361.7,
+      "p99": 3596.1,
+      "max": 7606.7
+    },
+    "GET /worlds": {
+      "n": 3521,
+      "fail": 0,
+      "p50": 66.2,
+      "p95": 280,
+      "p99": 612.5,
+      "max": 7685.5
+    },
+    "GET /api/island": {
+      "n": 3521,
+      "fail": 0,
+      "p50": 63.7,
+      "p95": 196.5,
+      "p99": 378.5,
+      "max": 5138
+    },
+    "(전체)": {
+      "n": 14534,
+      "fail": 0,
+      "p50": 66,
+      "p95": 324.4,
+      "p99": 3424.4,
+      "max": 9061.3
+    }
+  },
+  "windows": "104개 (파일에)",
+  "samples": "104개 (파일에)"
+}
+
+| 판 | 시나리오 | 섬 인원 | 섬 tick 지연 p99 (ms) | 섬 tick 처리 p99 (ms) | 섬 송신 KB/s | 봇당 state/s (평균·최소) | 서버가 닫음 | 보내기 한도 넘음 | F: 본 leave · join | 게임방 tick 지연 p99 (ms) | CPU 평균·최대 % | heap 최대 · GC 뒤 MB |
+|---|---|---:|---:|---:|---:|---|---|---:|---|---|---|---|
+| boundary-225-r1 | A | 225 | 0 | 12.8 | 6199.7 | 9.99 · 9.83 | 0 | 0 | - | - | 5.9 · 11.1 | 326 · 121 |

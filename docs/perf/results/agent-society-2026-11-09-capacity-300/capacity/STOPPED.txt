@@ -1,0 +1,1 @@
+s6-300-r1: 중단 기준 — {"run":"s6-300-r1","stop":"DB_POOL_TIMEOUT","errorRatePct":0.014,"apiP95":1090,"hikariTimeouts":2,"cpuMaxPct":11.8}

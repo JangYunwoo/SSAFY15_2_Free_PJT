@@ -1,0 +1,38 @@
+{
+  "createdAt": "2026-11-09T14:57:12.123Z",
+  "git": {
+    "commit": "ae7394d73525e53ae383c8e20e254f99080417cf",
+    "branch": "perf/agent-society-capacity-300-20261109",
+    "dirty": true
+  },
+  "machine": {
+    "platform": "win32",
+    "release": "10.0.26200",
+    "cpu": "AMD Ryzen 5 5600 6-Core Processor              ",
+    "cores": 12,
+    "ramGB": 15.9
+  },
+  "runtime": {
+    "node": "v24.18.0",
+    "java": "openjdk version \"21.0.11\" 2026-04-21 LTS"
+  },
+  "settings": {
+    "seed": "20261109",
+    "phases": "normal",
+    "repeats": "1",
+    "steps": "boundary:225:600",
+    "startUsers": "150",
+    "burstS": "5",
+    "staggerS": "150",
+    "startDurationS": "600",
+    "warmupS": "120",
+    "extra": "--spread clusters --moving 0.5 --api-every 30",
+    "jvm": "-Xmx1g ",
+    "dbPoolMax": "20 (기본)",
+    "islandMax": "300",
+    "rateLimit": "1000",
+    "jarSha256": "143b14cd002336b1",
+    "server": "localhost:18080 (같은 PC)",
+    "db": "docker seoulisland-postgres / seoulisland_perf (판마다 새로)"
+  }
+}

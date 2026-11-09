@@ -1,0 +1,1 @@
+burst-150-r1: 중단 기준 — {"run":"burst-150-r1","stop":"API_P95_5S","errorRatePct":0,"apiP95":510.4,"hikariTimeouts":0,"cpuMaxPct":8.9}

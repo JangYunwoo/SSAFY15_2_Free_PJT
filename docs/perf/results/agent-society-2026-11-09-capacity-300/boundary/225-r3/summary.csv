@@ -1,0 +1,2 @@
+run,scenario,seed,users,loggedIn,durationS,elapsedS,aborted,apiRequests,errorRatePct,signupFail,wsFailed,apiP50,apiP95,apiP99,apiMax,wsClosedByServer,wsServerClosedTotal,wsReconnects,statePerBotAvg,statePerBotMin,tickLagP99MaxMs,cpuAvgPct,cpuMaxPct,cpuPeakAllPct,heapMaxMB,gcPauseMaxMs,hikariActiveMax,hikariPendingMax,hikariTimeouts,restarts,onlineAllMs,onlineCount,enterP95Ms,recoveryMs,burstS
+boundary-225-r1,A,20261109,225,225,600,643.3,,14534,0,0,0,66,324.4,3424.4,9061.3,0,0,0,9.99,9.83,0,5.9,11.1,16.2,326,3,20,31,0,0,,,,,

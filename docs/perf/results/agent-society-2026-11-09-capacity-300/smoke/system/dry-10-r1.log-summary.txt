@@ -1,0 +1,7 @@
+pc_load_before_pct=90
+log_lines=397
+errors=0
+warns=0
+hikari_timeout_lines=0
+oom_lines=0
+--- 처음 ERROR 20줄 ---

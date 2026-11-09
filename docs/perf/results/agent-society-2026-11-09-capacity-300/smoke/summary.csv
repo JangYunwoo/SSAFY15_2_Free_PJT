@@ -1,0 +1,3 @@
+run,scenario,seed,users,loggedIn,durationS,elapsedS,aborted,apiRequests,errorRatePct,signupFail,wsFailed,apiP50,apiP95,apiP99,apiMax,wsClosedByServer,wsServerClosedTotal,wsReconnects,statePerBotAvg,statePerBotMin,tickLagP99MaxMs,cpuAvgPct,cpuMaxPct,cpuPeakAllPct,heapMaxMB,gcPauseMaxMs,hikariActiveMax,hikariPendingMax,hikariTimeouts,restarts,onlineAllMs,onlineCount,enterP95Ms,recoveryMs,burstS
+dry-1-r1,A,20261109,1,1,60,84.1,,10,0,0,0,168.5,325.8,325.8,325.8,0,0,0,0,0,92.3,1.4,2.6,7.5,143,4,14,0,0,0,,,,,
+dry-10-r1,A,20261109,10,10,300,321.8,,316,0,0,0,140.7,1130.9,1930.4,5457.3,0,0,0,4.17,4.05,0.3,0.8,3.8,18.4,149,3,14,0,0,0,,,,,

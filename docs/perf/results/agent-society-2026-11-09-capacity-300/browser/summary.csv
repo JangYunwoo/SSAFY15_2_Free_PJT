@@ -1,0 +1,5 @@
+"label","seconds","usersVisible","avgFps","low1Fps","p50Ms","p95Ms","p99Ms","maxMs","over33Pct","longTasks","jsHeapMB","drawCalls","triangles","webglRenderer"
+"fps-10-r1","60","10","84","19.4","14.3","16.1","20.4","1388.1","0.06","2","1329.6","1330","4581524","ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+"fps-75-r1","60","75","66.6","37.5","15.1","22.5","23.4","52.8","0.08","0","1353.5","1329","4581524","ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+"fps-150-r1","60","150","48.1","11.5","22.1","29.2","30.3","1491.1","0.17","3","1384.2","1333","4582080","ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)"
+"fps-225-r1","60","225","39.9","9.2","22.7","30.7","37.4","1610.7","2.38","2","1443.4","1331","4582068","ANGLE (NVIDIA, NVIDIA GeForce RTX 4060 (0x00002882) Direct3D11 vs_5_0 ps_5_0, D3D11)"

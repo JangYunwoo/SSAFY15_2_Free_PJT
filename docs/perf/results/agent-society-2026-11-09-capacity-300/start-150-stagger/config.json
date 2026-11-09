@@ -1,0 +1,26 @@
+{
+  "createdAt": "2026-11-09T16:10:59.932Z",
+  "git": {
+    "commit": "ae7394d73525e53ae383c8e20e254f99080417cf",
+    "branch": "perf/agent-society-capacity-300-20261109",
+    "dirty": true
+  },
+  "machine": {
+    "platform": "win32",
+    "release": "10.0.26200",
+    "cpu": "AMD Ryzen 5 5600 6-Core Processor              ",
+    "cores": 12,
+    "ramGB": 15.9
+  },
+  "runtime": {
+    "node": "v24.18.0",
+    "java": "openjdk version \"21.0.11\" 2026-04-21 LTS"
+  },
+  "settings": {
+    "seed": "20261109",
+    "users": "150",
+    "burstS": "150",
+    "durationS": "600",
+    "warmupS": "120"
+  }
+}
