@@ -2663,44 +2663,6 @@ body:has(#garage) #phoneBtn { display: none; }
 .construction-entry>button:focus-visible{outline:3px solid #527b4c;outline-offset:3px}
 .construction-entry span{font-size:14px}
 
-/* 콘텐츠 스탬프 (메인 스토리 3막) */
-.business-panel { display: grid; gap: 6px; margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #fff; border: 1px solid #d9dfeb; }
-.business-panel.locked { color: #56607a; }
-.business-panel.locked p { margin: 0; font-size: 12px; }
-.business-panel header { display: grid; gap: 2px; }
-.business-panel header small { color: #3f6fd8; font-size: 11px; font-weight: 900; }
-.business-goal { color: #6b3d10; font-size: 12px; font-weight: 800; }
-.business-loop, .business-next { margin: 0; color: #3b3326; font-size: 12px; line-height: 1.45; }
-.business-next { font-weight: 800; }
-.business-week { display: grid; gap: 6px; }
-.business-primary { justify-self: stretch; font-size: 14px; }
-.business-loss { display: grid; gap: 4px; padding: 6px 8px; border-radius: 8px; background: #fff3f1; }
-.business-loss small { color: #a12635; font-size: 11px; font-weight: 700; }
-.business-settle-loss { justify-self: start; padding: 4px 10px; font-size: 11px; background: #f3eeee; color: #6b5a5a; box-shadow: none; }
-.business-details summary, .business-sectors summary { cursor: pointer; color: #3f6fd8; font-size: 12px; font-weight: 800; }
-.business-details dl { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 2px 12px; margin: 4px 0; font-size: 12px; }
-.business-details dd { margin: 0; text-align: right; }
-.business-sector-list { display: grid; gap: 4px; margin: 6px 0 4px; padding: 0; list-style: none; }
-.business-sector-list li { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 6px; border-radius: 8px; background: #f6f8fc; }
-.business-sector-list li > span { display: grid; min-width: 0; font-size: 12px; }
-.business-sector-list small { color: #56607a; font-size: 10px; }
-.business-sector-list .btn { flex: none; padding: 4px 10px; font-size: 11px; }
-.business-week p { margin: 0; font-size: 12px; }
-.business-week dl { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 2px 12px; margin: 4px 0; font-size: 12px; }
-.business-week dd { margin: 0; text-align: right; }
-.business-panel .profit { color: #1f8a4c; }
-.business-panel .loss { color: #c0392b; }
-.business-ops { display: grid; gap: 4px; padding-top: 6px; border-top: 1px dashed #d9dfeb; font-size: 12px; }
-.business-ops p, .business-ops small { margin: 0; }
-.business-missions { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
-.business-missions li.done { color: #1f8a4c; }
-.business-customer, .business-deliver { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.business-customer small { flex-basis: 100%; }
-.business-sectors { display: grid; gap: 4px; border-top: 1px dashed #d9dfeb; padding-top: 6px; }
-.business-sectors small, .business-week small { color: #56607a; font-size: 11px; }
-.business-history { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 11px; }
-.business-history li { display: flex; justify-content: space-between; gap: 6px; }
-
 /* 🎬 피날레 5초 애니메이션 (1101 #22): 첫 튜토리얼 컷신(.first-tut · .ft-*) 띠 안에서 몽타주 → 주인공 */
 .first-tut.finale-ending { z-index: 60; background: #0d0b14; cursor: default; }
 .finale-reel { position: absolute; inset: 0; overflow: hidden; display: grid; place-items: center; color: #fff; }
