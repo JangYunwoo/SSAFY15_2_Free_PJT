@@ -1,4 +1,4 @@
-// @covers frontend/src/
+// @covers frontend/src/ .js .jsx .mjs
 // 선언 안 된 이름 검사: 빌드(vite)도 다른 테스트도 못 잡는 "import · const 가 빠진 이름" 을 소스 전체에서 찾는다.
 //  2026-11-06 master 를 develop 에 역머지하며 충돌을 한쪽으로 고르다 WorldHud 의 children · i18n import · MainStoryCard 의 label 이 빠져
 //  로그인하자마자 React 가 통째로 죽고 배경(하늘색)만 남았다. 빌드와 테스트는 모두 통과했다.

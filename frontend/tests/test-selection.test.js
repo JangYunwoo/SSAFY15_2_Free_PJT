@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, isAbsolute, join, resolve, sep } from 'node:path';
-import { changedFiles, declaredCoverage, junitTestCount, localDependencies, needsBuildOnly, relatedTests, run, testFiles } from '../scripts/run-tests.mjs';
+import { changedFiles, declaredCoverage, describeChange, junitTestCount, localDependencies, localeGuard, nameParts, needsBuildOnly, parseModule, relatedTests, run, shapesOf, testFiles } from '../scripts/run-tests.mjs';
 
 test('a fetched shallow MR base compares trees without requiring ancestor history',()=>{
   const calls=[];
@@ -175,4 +175,124 @@ test('dependency traversal handles cycles and reads new imports on the next sele
     assert.ok(resolve(root).startsWith(resolve(tmpdir())+sep)&&basename(root).startsWith('battle-selector-'));
     rmSync(root,{recursive:true,force:true});
   }
+});
+
+// ---- Name-level refinement (2026-11-09): CI bottleneck — locale keys and API endpoints no longer select ~210 files.
+const readRepo = (path) => readFileSync(resolve(import.meta.dirname, '..', '..', path), 'utf8').replace(/\r\n/g, '\n');
+const withHead = (path, edit) => ({ readBase: (p) => readRepo(p), readHead: (p) => (p === path ? edit(readRepo(p)) : readRepo(p)) });
+const names = (list) => list.map((path) => basename(path));
+
+test('describeChange: added or changed object properties are named; anything else is not refined', () => {
+  const base = "import { call } from './v1.js';\nexport const api = Object.freeze({\n  a: () => call('GET', '/a'),\n});\nfunction helper() { return 1; }\n";
+  const added = describeChange('x.js', base, base.replace('  a: () =>', "  b: () => call('GET', '/b'),\n  a: () =>"));
+  assert.deepEqual([...added.tokens], ['b']);
+  assert.deepEqual([...added.owners.get('api').exports], ['api']);
+  assert.deepEqual([...describeChange('x.js', base, base.replace('return 1', 'return 2')).moduleNames.keys()], ['helper']);
+  // Comments between statements change nothing.
+  assert.equal(describeChange('x.js', base, `// note\n${base}`).tokens.size, 0);
+  // A new import, a side-effect statement, a spread, an object that escapes its module, or broken code: whole graph.
+  assert.equal(describeChange('x.js', base, `import './y.js';\n${base}`), null);
+  assert.equal(describeChange('x.js', base, `${base}console.log(1);\n`), null);
+  assert.equal(describeChange('x.js', base, base.replace('  a:', '  ...extra,\n  a:')), null);
+  assert.equal(describeChange('x.js', base, `${base.replace('  a:', '  b: 1,\n  a:')}export const keys = Object.keys(api);\n`), null);
+  assert.equal(describeChange('x.js', base, `${base}export const loaded = load();\n`), null);
+  assert.equal(describeChange('x.js', 'export const a = {', 'export const a = {}'), null);
+});
+
+test('name pieces split on camelCase, snake_case and digits; shapes need static text', () => {
+  assert.deepEqual([...nameParts('questLogAbandon')].sort(), ['abandon', 'logabandon', 'quest', 'questlog', 'questlogabandon']);
+  assert.ok(nameParts('casinoRule3').has('casinorule'));
+  assert.ok(nameParts('OUTSTANDING_LOAN').has('outstanding'));
+  assert.ok(!nameParts('withdraw').has('draw'));
+  const shapes = shapesOf(parseModule('const a = `casinoLounge${k}Name`; const b = `${x}${y}`; const c = `w${t}`; const d = "quest" + n; const e = [p, "Title"].join("");'));
+  const matches = (token) => shapes.patterns.some((pattern) => pattern.test(token));
+  assert.ok(matches('casinoLoungeSlotName'));
+  assert.ok(matches('questLogAbandon'));
+  assert.ok(matches('shopTitle'));
+  assert.ok(!matches('withdraw'), 'a 1-character shape is not evidence');
+  assert.ok(!matches('anything'), 'a shape without static text is not evidence');
+});
+
+test('the locale catalogs are still consumed only by key lookups (guard), and a changed guard disables refinement', () => {
+  assert.equal(localeGuard(), true);
+  const catalog = readRepo('frontend/src/i18n/catalog.js');
+  const runtime = readRepo('frontend/src/i18n.js');
+  const read = (catalogCode, runtimeCode) => (path) => (path.endsWith('catalog.js') ? catalogCode : runtimeCode);
+  assert.equal(localeGuard(read(`${catalog}\nexport const KO_KEYS = Object.keys(ko);\n`, runtime)), false);
+  assert.equal(localeGuard(read(catalog, `${runtime}\nexport const all = () => Object.keys(LOCALES.ko.messages);\n`)), false);
+});
+
+test('a new locale key selects catalog readers, not every module that translates', () => {
+  const path = 'frontend/src/i18n/locales/ko.js';
+  const graph = relatedTests([path], 'all');
+  const selected = relatedTests([path], 'all', withHead(path, (code) => code.replace('Object.freeze({', "Object.freeze({\n  ciSelectorProbeOnly: '확인',")));
+  assert.ok(selected.length < graph.length / 2, `${selected.length} of ${graph.length}`);
+  // Tests that enumerate catalogs (LOCALES / auditCatalogs) stay selected; a test that only reads `ko.someKey`
+  // cannot see a new key (blackjack.test.js) and is dropped — changing a key it reads keeps it (next test).
+  for (const test of graph) {
+    if (/\b(?:LOCALES|auditCatalogs)\b/.test(readFileSync(test, 'utf8'))) assert.ok(selected.includes(test), basename(test));
+  }
+  assert.ok(!names(selected).includes('blackjack.test.js'));
+  const blackjack = relatedTests([path], 'all', withHead(path, (code) => code.replace(/(\bblackjackPlaySolo: ')/, '$1변경 ')));
+  assert.ok(names(blackjack).includes('blackjack.test.js'));
+});
+
+test('changing an existing locale value keeps the tests that look that key up', () => {
+  const path = 'frontend/src/i18n/locales/ko.js';
+  const code = readRepo(path);
+  const graph = relatedTests([path], 'all');
+  const keys = [...code.matchAll(/^\s+([A-Za-z][A-Za-z0-9]{5,}): '/gm)].map((match) => match[1]);
+  let found = null;
+  for (const test of graph) {
+    const source = readFileSync(test, 'utf8');
+    const key = keys.find((candidate) => source.includes(`'${candidate}'`));
+    if (key) { found = { test, key }; break; }
+  }
+  assert.ok(found, 'some test names a catalog key');
+  const selected = relatedTests([path], 'all', withHead(path, (text) => text.replace(new RegExp(`(\\b${found.key}: ')`), '$1변경 ')));
+  assert.ok(selected.includes(found.test), `${basename(found.test)} looks up ${found.key}`);
+});
+
+test('a new API endpoint selects its callers and tests that expose the API object, not every API user', () => {
+  const path = 'frontend/src/api/questApi.js';
+  const graph = relatedTests([path], 'all');
+  const added = relatedTests([path], 'all', withHead(path, (code) => code.replace('export const questApi = {', "export const questApi = {\n  ciProbeOnly: () => call('GET', '/ci-probe'),")));
+  assert.ok(added.length < graph.length, `${added.length} of ${graph.length}`);
+  // Changing an existing endpoint keeps every test that names it.
+  const changed = relatedTests([path], 'all', withHead(path, (code) => code.replace(/(\n\s+claim: \(runId, key\) =>)/, '$1 /* changed */')));
+  for (const test of graph) {
+    if (/\bclaim\b/.test(readFileSync(test, 'utf8'))) assert.ok(changed.includes(test), basename(test));
+  }
+});
+
+test('changes the analysis cannot bound select the whole import graph', () => {
+  const path = 'frontend/src/api/questApi.js';
+  const graph = names(relatedTests([path], 'all'));
+  assert.deepEqual(names(relatedTests([path], 'all', withHead(path, (code) => `import './v1.js';\n${code}`))), graph);
+  assert.deepEqual(names(relatedTests([path], 'all', withHead(path, (code) => `${code}\nquestApi.ready = true;\n`))), graph);
+  assert.deepEqual(names(relatedTests([path], 'all', withHead(path, (code) => `${code}\n{`))), graph, 'unparseable');
+  assert.deepEqual(names(relatedTests([path], 'all', { readBase: () => { throw Error('new file'); } })), graph);
+});
+
+test('stylesheets: an import statement is not a dependency under node; reading the file is', () => {
+  const root = mkdtempSync(join(tmpdir(), 'css-selector-'));
+  try {
+    const imports = join(root, 'imports.js');
+    const reads = join(root, 'reads.js');
+    const css = join(root, 'x.css');
+    writeFileSync(css, '.a{}\n');
+    writeFileSync(imports, "import './x.css';\nexport const a = 1;\n");
+    writeFileSync(reads, "import { readFileSync } from 'node:fs';\nexport const text = readFileSync(new URL('./x.css', import.meta.url), 'utf8');\n");
+    assert.ok(![...localDependencies(imports)].includes(css));
+    assert.ok([...localDependencies(reads)].includes(css));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  // style.css selects the style tests, not the source-wide JS name check (@covers frontend/src/ .js .jsx .mjs).
+  const selected = names(relatedTests(['frontend/src/styles/style.css'], 'all'));
+  assert.ok(selected.length > 0);
+  assert.ok(!selected.includes('undeclaredNames.test.js'));
+  assert.ok(names(relatedTests(['frontend/src/components/Phone.jsx'], 'all')).includes('undeclaredNames.test.js'));
+  const undeclared = testFiles('all').find((path) => basename(path) === 'undeclaredNames.test.js');
+  assert.deepEqual(declaredCoverage(undeclared), ['frontend/src/**/*.js', 'frontend/src/**/*.jsx', 'frontend/src/**/*.mjs']);
 });
