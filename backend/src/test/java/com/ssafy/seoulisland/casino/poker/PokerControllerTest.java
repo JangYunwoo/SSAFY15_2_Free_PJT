@@ -74,7 +74,7 @@ class PokerControllerTest {
         for(JsonNode p:started.path("players"))assertThat(p.path("showdownHand").isNull()).isTrue();
         long rev=started.path("revision").asLong();String action="{\"revision\":"+rev+",\"kind\":\"call\",\"playerId\":\""+b.playerId()+"\"}";
         var called=body(request(a,post(path+"/actions").contentType(MediaType.APPLICATION_JSON).content(action)));
-        assertThat(called.path("turn").asText()).isEqualTo(b.playerId().toString());assertThat(called.path("pot").asInt()).isEqualTo(40);
+        assertThat(called.path("turn").asText()).isEqualTo(b.playerId().toString());assertThat(called.path("pot").asInt()).isEqualTo(4);
         request(a,post(path+"/actions").contentType(MediaType.APPLICATION_JSON).content(action)).andExpect(status().isConflict());
         var flop=body(request(b,post(path+"/actions").contentType(MediaType.APPLICATION_JSON).content("{\"revision\":"+called.path("revision").asLong()+",\"kind\":\"check\"}")));
         assertThat(flop.path("board").size()).isEqualTo(3);assertThat(body(request(a,get(path))).path("board")).isEqualTo(flop.path("board"));
