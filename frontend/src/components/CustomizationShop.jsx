@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CUSTOM_ITEMS, slotItems, WEAR_SLOTS, SHOP_TABS, tabItems, tabSlot, BARE, CLINIC_PARTS, SLOT_ICON as icons, wearPatch } from '../data/customization.js';
+import { CUSTOM_ITEMS, slotItems, WEAR_SLOTS, SHOP_TABS, SWIM_TAB, tabItems, tabSlot, BARE, CLINIC_PARTS, SLOT_ICON as icons, wearPatch } from '../data/customization.js';
 import FurniturePreview, { keepFurniturePanelSize } from './FurniturePreview.jsx';
 import ItemIcon from './ItemIcon.jsx';
 import CATALOG, { furnitureImage, inFurnitureCategory } from '../data/catalog.js';
@@ -92,14 +92,14 @@ function BoothScene({ engine }) {
 
 function ItemShop({ engine, player, kind, onTry }) {
   const { language, t } = useI18n();
-  const [slot, setSlot] = useState(kind === 'salon' ? 'hairItem' : kind === 'clinic' ? FACE_SLOTS[0] : kind === 'furniture' || kind === 'homeEdit' ? 'furniture' : 'top');
+  const [slot, setSlot] = useState(kind === 'salon' ? 'hairItem' : kind === 'clinic' ? FACE_SLOTS[0] : kind === 'furniture' || kind === 'homeEdit' ? 'furniture' : kind === 'swimshop' ? SWIM_TAB : 'top');
   const [message, setMessage] = useState('');
   const [selected, setSelected] = useState(null);
   const [trial, setTrial] = useState({});
   const [category, setCategory] = useFurnitureCategory(); // 가구: 소파·의자 · 조명 … 카테고리 탭
   const busy = player.customBusy;
   const face = FACE_SLOTS.includes(slot);
-  const choices = FACE_SLOTS.includes(slot) ? FACE_SLOTS : SALON_TABS.includes(slot) ? SALON_TABS : slot === 'furniture' ? [slot] : WEAR_TABS;
+  const choices = FACE_SLOTS.includes(slot) ? FACE_SLOTS : SALON_TABS.includes(slot) ? SALON_TABS : slot === 'furniture' ? [slot] : kind === 'swimshop' ? [SWIM_TAB] : WEAR_TABS; // 수영장 옆 수영복 상점: 수영복 칸만
   const wearSlot = tabSlot(slot); // 수영복 칸은 한벌옷 부위로 입고 벗음
   const nameOf = (it) => localizeItemName(it.name, it.id, language);
   // 미용실: 자기 성별 기본 머리는 옷장에서 무료라 팔지 않음

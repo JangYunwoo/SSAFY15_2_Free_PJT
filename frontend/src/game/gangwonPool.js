@@ -5,8 +5,8 @@
 //  - 뒤(카지노 쪽) 줄: 흰 기둥에 덩굴 · 노란 꽃이 얹힌 퍼걸러 둘 아래 줄무늬 선베드 넷 + 등나무 협탁 (과일 · 음료)
 //  - 앞(바다 쪽) 줄: 선베드 둘 + 통나무 협탁 (코코넛 · 칵테일) · 비치볼 · 낮은 흰 울타리 (가운데 트임)
 //  - 물엔 플라밍고 튜브 · 분홍 튜브 · 물에 뜬 플루메리아 꽃이 둥둥
-//  - 지금은 물에 못 들어감 (물 둘레 충돌) · 물가에서 E → "수영복이 필요해요" (engine.js kind 'pool')
-//    수영복 · 물 안 이동은 다음 작업: GANGWON_POOL 물 범위 · POOL_WATER_Y · pool 충돌 하나를 그대로 씀
+//  - 물가에서 E (engine.js kind 'pool'): 수영복 (한벌옷 category 'swim') 을 입었으면 물속 자리에 몸을 담금 (벤치 앉기와 같은 방식 · water.seats)
+//    아니면 "수영복이 필요해요" · 물 둘레 충돌은 그대로 (걸어 들어가지는 못하고 E 로만 들어감 · 움직이거나 E 로 나옴)
 // ============================================================
 import * as THREE from 'three';
 import { toonMat, U } from './toon.js';
@@ -17,7 +17,9 @@ const { x: IX, z: IZ } = GANGWON_ISLAND;
 // 데크 가운데 · 크기 / 물 (데크 안 · 그룹 좌표 기준 반폭)
 export const GANGWON_POOL = { x: IX - 26, z: IZ - 5, deckW: 19, deckD: 14, water: { hw: 6.5, hd: 3.2, dz: 0.8 } };
 export const POOL_WATER_Y = 0.2;      // 수면 높이 (테두리 윗면 0.28 바로 아래)
-export const POOL_MESSAGE = '수영복을 입어야 들어갈 수 있어요 (수영장은 곧 열려요)';
+export const POOL_MESSAGE = '수영복을 입어야 들어갈 수 있어요 · 수영장 옆 수영복 상점에서 팔아요';
+// 물에 담근 몸: 엉덩이 높이 (땅 기준 · 수면 POOL_WATER_Y 가 가슴께에 오게)
+export const POOL_SEAT_H = POOL_WATER_Y - 0.28;
 // 수영장은 앞(+z)이 서쪽 바다를 보게 돌려 놓음 (POOL_RY) → 물의 긴 변(hw)이 남북 · 짧은 변(hd)이 동서
 export const POOL_RY = -Math.PI / 2;
 export const inPoolWater = (x, z) => {
@@ -112,9 +114,13 @@ export function buildGangwonPool(world, lights) {
   for (const lx of [-4.5, -1.5, 1.5, 4.5]) { const [x, z] = Z.at(lx, wz); world.glowSpots?.push([x, 0.25, z, 2.4, '#7fe3ff', [x, z]]); }
   // 물에 못 들어가게 (물 + 테두리 안쪽 절반) — 수영 작업에서 이 충돌만 풀면 됨
   { const [x, z] = Z.at(0, wz); world.addCollider({ type: 'r', x0: x - W.hd - 0.2, x1: x + W.hd + 0.2, z0: z - W.hw - 0.2, z1: z + W.hw + 0.2, pool: true }); }
+  // 물속 자리 (수영복을 입고 E → 가장 가까운 자리에 몸을 담금 · 바다 쪽을 봄)
+  const seats = [];
+  for (const lx of [-4.5, -1.5, 1.5, 4.5]) for (const lz of [-1.4, 1.4]) seats.push(Z.at(lx, wz + lz));
+  const inWater = { seats, seatH: POOL_SEAT_H, ry: POOL_RY }; // 그룹 앞(+z) = 바다 쪽을 봄
   for (const [lx, lz] of [[0, wz - W.hd - 0.8], [0, wz + W.hd + 0.8], [-W.hw - 0.8, wz], [W.hw + 0.8, wz]]) {
     const [x, z] = Z.at(lx, lz);
-    world.interactables.push({ x, z, r: 1.6, label: '🏊 수영장 들어가기', kind: 'pool' });
+    world.interactables.push({ x, z, r: 1.6, label: '🏊 수영장 들어가기', kind: 'pool', water: inWater });
   }
   // 뒤(카지노 쪽) 줄: 퍼걸러 둘 아래 줄무늬 선베드 넷 (수영장을 봄) + 등나무 협탁
   const BZ = -4.9;

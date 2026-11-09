@@ -1130,8 +1130,13 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     standSlide = null;
     if (navigation?.automatic) { navigation.automatic = false; if (ui.get().navigation) ui.set({ navigation: { ...ui.get().navigation, automatic: false } }); }
     const front = it.fronts?.[i] ?? null; // fronts: 자리마다 일어서는 곳 (앞이 막힌 벤치) → 바깥 방향도 그쪽
-    seated = { x: sx, z: sz, yaw: it.ry, seatH: it.seatH, front, away: seatAway([sx, sz], it.ry, it.table, front), saved, lie: !!it.lie }; // lie: 선베드 (하늘 보고 눕기)
+    seated = { x: sx, z: sz, yaw: it.ry, seatH: it.seatH, front, away: seatAway([sx, sz], it.ry, it.table, front), saved, lie: !!it.lie, water: !!it.water }; // lie: 선베드 (하늘 보고 눕기) · water: 수영장 · 온탕에 담금
     sfx.click();
+  }
+  // 수영장 · 온탕 들어가기 (물가에서 E): 수영복 (한벌옷 category 'swim') 을 입었으면 물속 자리에 몸을 담금 (벤치 앉기와 같음 · 움직이거나 E 로 나옴)
+  function enterWater(it) {
+    if (CUSTOM_ITEMS[S.look?.onepiece]?.category !== 'swim' || !it.water) { sfx.click(); toast(POOL_MESSAGE); return; }
+    sitOnBench({ ...it.water, water: true });
   }
   // 다른 주민이 (x, z) 가까이 서 있나 (일어설 자리 고르기)
   function personNear(x, z) {
@@ -2047,7 +2052,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (nearest.kind === 'leaveTaxi') { leaveTaxiAt(nearest.pier); toast(`${nearest.pier.name} 선착장에 내렸어요`); }
     if (nearest.kind === 'tour') startTour();
     if (nearest.kind === 'cityhallFund') { void openCityHallDesk(); return; }
-    if (nearest.kind === 'pool') { sfx.click(); toast(POOL_MESSAGE); return; } // 강원 아일랜드 수영장: 수영복 · 물 안 이동은 다음 작업
+    if (nearest.kind === 'pool') { enterWater(nearest); return; } // 강원 아일랜드 수영장 · 온탕: 수영복을 입었으면 물에 담금
+    if (nearest.kind === 'swim-cart') { openShopPanel('swimshop', { title: nearest.title }); return; } // 👙 수영장 옆 수영복 상점 (손수레 노점 · gangwonSwimCart.js)
     if (nearest.kind === 'seaFishing') { startSeaFishing(nearest.spot); return; }
     if (nearest.kind === 'minigame') {
       if (nearest.host) { sfx.click(); openDialog(nearest); return; }
@@ -3593,7 +3599,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (seaFishing.active) {
       nearest = { x: player.position.x, z: player.position.z, label: '낚시 그만하기', kind: 'leaveSeaFishing' };
     } else if (seated) {
-      nearest = { x: player.position.x, z: player.position.z, label: '일어나기', kind: 'leaveBench' };
+      nearest = { x: player.position.x, z: player.position.z, label: seated.water ? '물에서 나오기' : '일어나기', kind: 'leaveBench' };
     } else if (ride.riding) {
       nearest = { x: player.position.x, z: player.position.z, label: `${ride.driverName}님 차에서 내리기`, kind: 'leaveRide' };
     } else if (taxi.riding) {
