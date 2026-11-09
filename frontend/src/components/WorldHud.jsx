@@ -41,6 +41,7 @@ import { npcOnboarding } from '../game/npcOnboarding.js';
 import { placeDiscovery } from '../game/placeDiscovery.js';
 import { mainStory } from '../game/mainStory.js';
 import QuestBang from './QuestBang.jsx';
+import AttendanceBang from './AttendanceBang.jsx';
 import { storyReview } from '../game/storyReview.js';
 import LicenseTestHud from './LicenseTestHud.jsx';
 import '../styles/world-battle-entry.css';
@@ -182,6 +183,8 @@ export default function WorldHud({ engine, mapRef, canvasRef, visible, inside })
     title={t('hudBugReportTitle')}>{t('hudBugReport')}</button>;
   // ❗ 편지 단추는 버그 신고 단추 바로 아래를 따라감 (검토 줄이 있으면 둘 다 지도 열 안 · 없으면 둘 다 오른쪽 가운데 고정)
   const questBang = !mapBig && !firstTutorial && !casino && <QuestBang engine={engine} />;
+  // 📅 14일 출석 달력 단추: ❗ 바로 아래 (같은 때만 보임)
+  const attendBang = !mapBig && !firstTutorial && !casino && <AttendanceBang engine={engine} />;
   const casinoChips = useUi((s) => s.casinoChips);
   const gameChipBalance = useUi((s) => s.casino?.chipBalance);
   const inCasino = inside && place === '크림슨 카지노';
@@ -359,6 +362,7 @@ export default function WorldHud({ engine, mapRef, canvasRef, visible, inside })
       {bugButton}
       {/* ❗ 새 퀘스트 1차: 오른쪽 가운데 · 버그 신고 단추 아래 (겹치지 않게) */}
       {questBang}
+      {attendBang}
       {!inside && <NavigationHud engine={engine} />}
       <div id="pad">
         <Joystick engine={engine} />
