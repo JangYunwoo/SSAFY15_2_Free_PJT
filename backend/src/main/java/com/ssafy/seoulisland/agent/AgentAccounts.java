@@ -209,8 +209,13 @@ public class AgentAccounts {
 
     /** 욕설 · 관리자 사칭 · 같은/숫자만 다른/비슷한 닉네임은 저장 전에 막는다 ({@link AgentNicknames}) */
     private void requireAllowedNickname(String nickname) {
+        requireAllowedNickname(nickname, null);
+    }
+
+    /** 카드 수정: 자기 지금 이름(except)과 비슷한 건 괜찮다 */
+    void requireAllowedNickname(String nickname, String except) {
         List<String> existing = db.sql("SELECT nickname FROM players WHERE nickname IS NOT NULL UNION SELECT nickname FROM agent_cards")
-                .query(String.class).list();
+                .query(String.class).list().stream().filter(n -> except == null || !n.equals(except)).toList();
         AgentNicknames.Rejection r = AgentNicknames.rejection(nickname, existing);
         if (r != null) throw new ApiProblem(r.status(), r.code(), r.message());
     }
@@ -228,6 +233,11 @@ public class AgentAccounts {
                     "likes", List.of("farming", "home"), "casino", "rarely", "wish", "포근한 집");
             default -> throw new ApiProblem(400, "INVALID_PERSONALITY", "성격은 lively · racer · steady 중 하나입니다.");
         };
+    }
+
+    /** 카드를 지운 뒤: 에이전트 권한 캐시에서 뺀다 */
+    void forget(UUID playerId) {
+        if (playerId != null) positiveCache.remove(playerId);
     }
 
     private void requireAgent(UUID playerId) {

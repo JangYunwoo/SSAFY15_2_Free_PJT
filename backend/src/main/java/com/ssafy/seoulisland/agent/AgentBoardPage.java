@@ -90,6 +90,22 @@ public class AgentBoardPage {
         return slice(rows, query, now);
     }
 
+    /** 상세 화면 한 명 줄 (2026-11-09): 목록 전체를 계산하지 않고 이 에이전트만 (같은 캐시 사용) */
+    public Map<String, Object> one(UUID id, String nickname) {
+        Instant now = clock.instant();
+        Cached c = cache.get(id);
+        if (c == null || Duration.between(c.at(), now).getSeconds() >= CACHE_SECONDS) {
+            c = new Cached(now, summarize(board.row(id, nickname, now)));
+            cache.put(id, c);
+        }
+        Map<String, Object> row = new LinkedHashMap<>(c.row());
+        Object names = safeView().get("onDuty");
+        row.put("onDuty", names instanceof List<?> l && l.stream().anyMatch(n -> String.valueOf(n).equals(nickname)));
+        List<Map<String, Object>> rows = new ArrayList<>(List.of(row));
+        markAttention(rows, now);
+        return rows.get(0);
+    }
+
     /** 이름·접속·출근 필터는 비싼 목표/자산 질의를 전체 242명에게 하지 않고, 화면에 보일 한 쪽만 계산한다. */
     private Map<String, Object> fastPage(List<Map<String, Object>> agents, Map<UUID, AgentRoster.Duty> duties, Query raw, Instant now) {
         Query q = raw == null ? new Query(null, null, null, null, null, null, null, null) : raw;

@@ -278,7 +278,7 @@ function CommandBar({ ids, agents, onDone, onClear, setError }) {
 const DETAIL_TABS = [['summary', '요약'], ['goals', '목표'], ['memory', '기억'], ['actions', '행동 기록']];
 
 /** 오른쪽 상세: 요약 · 목표 · 기억 · 행동 기록. 데이터는 관측 어댑터(agentObservation.js) 한 모양만 읽는다 */
-function DetailPanel({ row, onClose, onChanged, setError }) {
+export function DetailPanel({ row, onClose, onChanged, setError }) {
   const [obs, setObs] = useState(null);
   const [raw, setRaw] = useState(null);
   const [failed, setFailed] = useState('');
