@@ -1397,6 +1397,7 @@ export default Object.freeze({
   shopTitleHomeEdit: '🛋️ 가구 배치',
   shopTitleRealty: '🏘️ 동글서울 부동산',
   shopTitleBank: '🏦 동글서울 은행',
+  shopTitleSwimShop: '👙 수영복 상점',
   shopTitleFishMarket: '🐟 오늘의 조과 · 생선 매입',
   shopTitleCasinoChips: '🎰 카지노 칩 환전',
   shopTitleCityHall: '🏛️ 서울시청 민원실',

@@ -1676,6 +1676,7 @@ export default Object.freeze({
   shopTitleHomeEdit: '🛋️ Arrange Furniture',
   shopTitleRealty: '🏘️ Donggle Seoul Realty',
   shopTitleBank: '🏦 Donggle Seoul Bank',
+  shopTitleSwimShop: '👙 Swimwear Shop',
   shopTitleFishMarket: '🐟 Today\'s Catch · Fish Buyer',
   shopTitleCasinoChips: '🎰 Casino Chip Exchange',
   shopTitleCityHall: '🏛️ Seoul City Hall Service Desk',

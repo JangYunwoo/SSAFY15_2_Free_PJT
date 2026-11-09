@@ -84,8 +84,9 @@ export function drawFish(M, i, x, y, z, len, ry, rz) {
 export const FISH_CART_BED = Object.freeze({ ...BED });
 
 /** 카트 모양만 (그룹 안 좌표) — 테스트 · 미리보기용으로 따로 씀 · awning: false 면 차양 · 간판 없이 손수레만 (노량진 골목)
- *  fish: false 면 짐칸 위 둥근 생선 더미를 그리지 않음 (노량진 골목은 3D 생선을 따로 올림) */
-export function drawFishCart(M, { awning = true, fish = true } = {}) {
+ *  fish: false 면 짐칸 위 둥근 생선 더미를 그리지 않음 (노량진 골목은 3D 생선을 따로 올림)
+ *  ice · sign: false 면 얼음 · 처마 생선 간판도 빼고 손수레 · 차양만 (수영장 옆 수영복 상점 · gangwonSwimCart.js) */
+export function drawFishCart(M, { awning = true, fish = true, ice = true, sign = true } = {}) {
   const { x0, x1, hw, y0 } = BED, len = x1 - x0, mid = (x0 + x1) / 2;
   // 짐칸 바닥 · 판자 옆면 4개 · 모서리 쇠 덧판
   M.box(len, 0.08, hw * 2, WOOD_DK, mid, y0, 0);
@@ -103,8 +104,8 @@ export function drawFishCart(M, { awning = true, fish = true } = {}) {
   for (const sz of [-0.42, 0.42]) M.box(HANDLE + 0.3, 0.07, 0.07, WOOD_DK, x0 - HANDLE / 2 + 0.15, hy, sz, 0, 0, -0.08);
   M.geom(new THREE.CylinderGeometry(0.045, 0.045, 0.9, 8), WOOD_LT, x0 - HANDLE + 0.02, hy + 0.04, 0, 0, 1, 1, 1, Math.PI / 2);
   // 짐칸을 채운 얼음 (둥근 덩어리) + 수북한 생선 (가운데가 높은 둔덕)
-  M.box(len - 0.1, 0.12, hw * 2 - 0.1, ICE_DK, mid, BED.y1 - 0.06, 0);
-  for (let i = 0; i < 16; i++) M.sphere(0.13 + hash(i, 1) * 0.06, i % 2 ? ICE : ICE_DK, x0 + 0.15 + hash(i, 2) * (len - 0.3), BED.y1 + 0.01, (hash(i, 3) - 0.5) * (hw * 2 - 0.3), 1, 0.55, 1);
+  if (ice) M.box(len - 0.1, 0.12, hw * 2 - 0.1, ICE_DK, mid, BED.y1 - 0.06, 0);
+  if (ice) for (let i = 0; i < 16; i++) M.sphere(0.13 + hash(i, 1) * 0.06, i % 2 ? ICE : ICE_DK, x0 + 0.15 + hash(i, 2) * (len - 0.3), BED.y1 + 0.01, (hash(i, 3) - 0.5) * (hw * 2 - 0.3), 1, 0.55, 1);
   let n = 0;
   if (fish) for (const [layer, count, spread] of [[0, 18, 1], [1, 14, 0.8], [2, 9, 0.6], [3, 5, 0.38], [4, 2, 0.16]]) {
     for (let k = 0; k < count; k++, n++) {
@@ -129,6 +130,7 @@ export function drawFishCart(M, { awning = true, fish = true } = {}) {
   M.box(ax * 2 + 0.06, 0.05, 0.05, WOOD_DK, mid, top - 0.02, az0); // 뒤 처마 나무대
   M.box(ax * 2 + 0.06, 0.05, 0.05, WOOD_DK, mid, top - 0.15, az1);
   // 앞 처마에 매단 나무 간판 (주황 생선 그림)
+  if (!sign) return;
   M.box(0.7, 0.32, 0.05, WOOD_LT, mid, top - 0.42, az1 + 0.02);
   M.box(0.74, 0.04, 0.06, WOOD_DK, mid, top - 0.25, az1 + 0.02);
   M.geom(new THREE.SphereGeometry(1, 10, 6), FISH[2][0], mid + 0.03, top - 0.42, az1 + 0.055, 0, 0.2, 0.08, 0.02);

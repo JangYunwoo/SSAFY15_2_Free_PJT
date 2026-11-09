@@ -97,9 +97,9 @@ test('앉는 자리: 크림 소파 두 자리는 rot 만큼 같이 돌아감', (
   assert.equal(seatsOf(ITEMS.cream_round_l_sofa, 0, 0, 0).length, 4); // L자 소파: 긴 쪽 셋 + 꺾인 쪽 하나
 });
 
-test('가구 목록: 가구점 177종 (1차 25 · 2차 40 · 3차 29 · 4차 23 · 러그 4종 · 5차 33 · 6차 23) · 창문 5종은 홈데코 · 예전 가구 없음 · 바닥에 깔리는(flat) 건 흩어진 종이 · 가죽 슬리퍼 · 털 슬리퍼', () => {
+test('가구 목록: 가구점 188종 (1차 25 · 2차 40 · 3차 29 · 4차 23 · 러그 4종 · 5차 33 · 6차 23 · 통나무 침대 이불 무늬 11) · 창문 5종은 홈데코 · 예전 가구 없음 · 바닥에 깔리는(flat) 건 흩어진 종이 · 가죽 슬리퍼 · 털 슬리퍼', () => {
   const ids = DEMO_FURNITURE.map((f) => f.id);
-  assert.equal(ids.length, 177);
+  assert.equal(ids.length, 188);
   // 창문은 논현 홈데코에서 팖: 가구점 목록에는 없고 벽걸이 가구 그대로 (보관함 · 배치는 다른 가구와 같음)
   assert.deepEqual(soldAt('homedecor').map((f) => f.id), ['sage_gingham_window', 'red_gingham_window', 'lace_cafe_window', 'white_frame_window', 'cream_curtain_rail_window']);
   for (const f of soldAt('homedecor')) { assert.ok(!ids.includes(f.id), f.id); assert.equal(f.kind, 'furniture'); assert.equal(f.mount, 'wall'); }
@@ -233,4 +233,24 @@ test('올려놓기: WASD 로 받침 위로 올라가고 받침 밖으로 내려�
   assert.ok(walk(2.5, -0.06, 12) <= 1.0 + 1e-9, '바닥 → 콘솔 위');
   assert.ok(walk(0, 0.06, 20) >= 1.95 - 1e-9, '콘솔 위 → 바닥');
   assert.ok(walk(2.5, -0.06, 30, 'oak_barrel') >= 1.95 - 1e-9, '소품이 아니면 그대로 막힘');
+});
+
+// 통나무 침대 이불 무늬 11종: 같은 모형 (bedroom.js 가 QUILT_PATTERNS 마다 log_bed_<무늬> 를 등록) · 크기 · 값 · 나무색 · 시트색 · 무늬 (log_bed_<무늬>) 와 이불 색만 다름
+test('통나무 침대 무늬 시안 11종: 스트라이프 · 핀스트라이프 · 도트 · 깅엄 · 단색', async () => {
+  const { QUILT_PATTERNS } = await import('../src/game/furnitureModels/quiltPatterns.js');
+  const base = ITEMS.log_bed_sage_floral;
+  const beds = shopItemsOf('furniture').filter((f) => f.id.startsWith('log_bed_') && f.id !== base.id);
+  assert.equal(beds.length, 11);
+  const styles = new Set();
+  for (const f of beds) {
+    const pattern = f.style.slice('log_bed_'.length);
+    assert.ok(QUILT_PATTERNS.includes(pattern), f.id);
+    assert.ok(f.id.startsWith(`${f.style}_`), f.id);
+    assert.equal(f.category, 'bed'); assert.equal(f.price, base.price); assert.deepEqual(f.size, base.size);
+    assert.deepEqual(f.colors.slice(0, 4), base.colors.slice(0, 4), `${f.id} 나무색`);
+    assert.equal(f.colors[9], base.colors[9], `${f.id} 시트색`);
+    assert.notDeepEqual(f.colors.slice(4, 9), base.colors.slice(4, 9), `${f.id} 이불색`);
+    styles.add(f.style);
+  }
+  assert.deepEqual([...styles].sort(), QUILT_PATTERNS.map((p) => `log_bed_${p}`).sort());
 });

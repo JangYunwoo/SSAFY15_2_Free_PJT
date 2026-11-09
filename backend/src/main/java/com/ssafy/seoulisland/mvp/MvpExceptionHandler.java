@@ -17,7 +17,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.bind.MissingRequestHeaderException;
 
 @Order(Ordered.HIGHEST_PRECEDENCE)
-@RestControllerAdvice(basePackages = {"com.ssafy.seoulisland.mvp", "com.ssafy.seoulisland.market", "com.ssafy.seoulisland.property", "com.ssafy.seoulisland.lottery", "com.ssafy.seoulisland.loan", "com.ssafy.seoulisland.social", "com.ssafy.seoulisland.mail", "com.ssafy.seoulisland.coop", "com.ssafy.seoulisland.vehiclemodel", "com.ssafy.seoulisland.drawnvehicle", "com.ssafy.seoulisland.casino", "com.ssafy.seoulisland.farm", "com.ssafy.seoulisland.npc", "com.ssafy.seoulisland.booth", "com.ssafy.seoulisland.notice"})
+@RestControllerAdvice(basePackages = {"com.ssafy.seoulisland.mvp", "com.ssafy.seoulisland.market", "com.ssafy.seoulisland.property", "com.ssafy.seoulisland.lottery", "com.ssafy.seoulisland.loan", "com.ssafy.seoulisland.social", "com.ssafy.seoulisland.mail", "com.ssafy.seoulisland.coop", "com.ssafy.seoulisland.vehiclemodel", "com.ssafy.seoulisland.drawnvehicle", "com.ssafy.seoulisland.casino", "com.ssafy.seoulisland.farm", "com.ssafy.seoulisland.npc", "com.ssafy.seoulisland.booth", "com.ssafy.seoulisland.notice", "com.ssafy.seoulisland.business", "com.ssafy.seoulisland.fishing"})
 public class MvpExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(MvpExceptionHandler.class);
 

@@ -2,6 +2,7 @@
 //  정면에서 살짝 위 · 오른쪽에서 본 비스듬한 투영 (윗면 + 오른쪽 옆면) · 3D 모형과 같은 치수(m) · 조각 묶음마다 바깥 윤곽 (outlined)
 //  넷 모두 옅은 원목 한 벌: 같은 결 (grain) · 같은 윤곽 색 (woodLine · OUTLINE)
 import { S, TAU, BASE_Y, hex, rgba, mix, poly, vgrad, hgrad, OUTLINE, shine, ellipse } from './kit.js';
+import { QUILT_PATTERNS, drawQuiltPattern } from '../../src/game/furnitureModels/quiltPatterns.js';
 
 // ---------- 투영 · 면 도구 (livingRoom.js 와 같은 방식) ----------
 // 투영: 뒤(-z)로 갈수록 위 · 오른쪽 (앞 아래 모서리가 BASE_Y) · k = 1m 의 픽셀 · wx = 가로 가운데 맞춤 (m)
@@ -155,12 +156,18 @@ function quiltBox(g, P, k, ox, oy, [x0, x1], [y0, y1], [z0, z1], pat, shade, r, 
   line(g, rgba('#ffffff', 0.18), 14, () => { g.moveTo(a[0] + 18, a[1] + 2); g.lineTo(b[0] - 12, b[1] + 2); g.lineTo(c[0] - 8, c[1] + 10); });
   g.restore();
 }
-function logBedSageFloral(g, item) {
+// 장미 말고 다른 이불 무늬 한 장 → createPattern
+function quiltPattern(g, pattern, base, shade, a, b) {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  drawQuiltPattern(c.getContext('2d'), pattern, base, shade, a, b);
+  return g.createPattern(c, 'repeat');
+}
+function logBedSageFloral(g, item, pattern = 'rose') {
   const [log, logS, grainC, cut, quilt, quiltS, rose, roseS, leaf, sheet] = item.colors;
   const ox = 0.18, oy = 0.42, k = 336, P = view(k, 3, { ox, oy, zf: 1.5 });
   const ln = woodLine(log), L = tone(log, ln), LS = tone(logS, ln), OL = OUTLINE(log), QL = mix(hex(quiltS, -34), '#5a4a38', 0.3);
   const PX = 0.88, ZH = -1.38, ZF = 1.38, PR = 0.1;
-  const pat = rosePattern(g, quilt, quiltS, rose, roseS, leaf);
+  const pat = QUILT_PATTERNS.includes(pattern) ? quiltPattern(g, pattern, quilt, quiltS, rose, roseS) : rosePattern(g, quilt, quiltS, rose, roseS, leaf);
   // 머리 쪽: 머리판 통나무 3 단 → 기둥 2
   outlined(g, OL, 6, (gg) => {
     for (const [y, r] of [[0.52, 0.075], [0.67, 0.072], [0.82, 0.07]]) lyingLog(gg, P(-PX, y, ZH), P(PX, y, ZH), r * k, L, grainC);
@@ -372,6 +379,7 @@ function woodWritingDesk(g, item) {
 
 export const BEDROOM_PAINTERS = {
   log_bed_sage_floral: (g, S_, item) => logBedSageFloral(g, item),
+  ...Object.fromEntries(QUILT_PATTERNS.map((p) => [`log_bed_${p}`, (g, S_, item) => logBedSageFloral(g, item, p)])),
   wood_wall_hutch: (g, S_, item) => woodWallHutch(g, item),
   antique_chest: (g, S_, item) => antiqueChest(g, item),
   wood_writing_desk: (g, S_, item) => woodWritingDesk(g, item),

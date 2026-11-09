@@ -74,7 +74,7 @@ test('the world interaction and the Noryangjin interior share one fish-buyer han
   assert.match(engine, /n\.kind === 'fish-buyer'\) openFishBuyer\(n\)/);
   assert.match(engine, /function openFishBuyer\(spot\)[\s\S]{0,300}openShopPanel\('fishmarket'/);
   const casino = readFileSync(new URL('../src/game/gangwonCasino.js', import.meta.url), 'utf8');
-  assert.match(casino, /buildGangwonBeach\(world, \[buildGangwonPool, buildGangwonSpa, buildGangwonFishCart\]\)/, 'built with the beach so its bulbs share the beach lights');
+  assert.match(casino, /buildGangwonBeach\(world, \[buildGangwonPool, buildGangwonSpa, buildGangwonFishCart[,\]]/, 'built with the beach so its bulbs share the beach lights (뒤에 수영복 상점도 같이)');
 });
 
 // 2026-11-06: '생선 팔아요' 세로 배너 · 차양 앞 처마 전구 줄 (해변 전구 목록으로 노을부터 켜짐)
