@@ -6,11 +6,12 @@ import { loadSavedModel } from '../vehicle/drawing3d/savedModel.js';
 import { disposeModel } from '../vehicle/drawing3d/generate.js';
 import { i18n, localizedErrorMessage, useI18n } from '../i18n.js';
 
-// 생성 AI 차량 소유권 거래 (6/12, Beta v2). 자동차 매장의 '주민 작품'·'내 작품' 탭 아래에 붙는다.
-// 사용권(외형) 거래와 달리 차 한 대가 통째로 넘어가고, 팔린 차는 다시 살 수 없다.
+// 생성 AI 차량 복제 판매 (6/12, Beta v2). 자동차 매장의 '주민 작품'·'내 작품' 탭 아래에 붙는다.
+// 원본은 판매자에게 남고 각 구매자는 별도 차량을 받는다. 같은 판매 글은 구매자별 한 번만 산다.
 const coins = (n) => Number(n || 0).toLocaleString();
 // 서버 거절 문구 (api/vehicleMarketApi.js 는 한국어 표) — 영어는 공통 오류 문구로
-const marketError = (e) => (i18n.get() === 'ko' ? vehicleMarketMessage(e) : localizedErrorMessage(e, i18n.t, 'marketErrorGeneric'));
+const marketError = (e) => e?.code === 'VEHICLE_ALREADY_PURCHASED' ? i18n.t('marketVehicleAlreadyPurchased')
+  : (i18n.get() === 'ko' ? vehicleMarketMessage(e) : localizedErrorMessage(e, i18n.t, 'marketErrorGeneric'));
 
 function Thumb({ url, drawn }) {
   const { t } = useI18n();
@@ -104,6 +105,7 @@ export default function VehicleMarket({ client, tab, player, onWallet }) {
         </div> : selected.status === 'ACTIVE' && <p>{t('marketVehicleNoPreview')}</p>}
         <span>{selected.status === 'ACTIVE' ? t('shopNyang', { amount: coins(selected.price) }) : selected.status === 'SOLD' ? t('marketVehicleSold') : t('marketStopSale')}</span>
         {selected.sellerPlayerId === player.id ? <span>{t('marketVehicleMine')}</span>
+          : selected.purchased ? <span>{t('marketVehicleAlreadyPurchased')}</span>
           : selected.status !== 'ACTIVE' ? null
           : !confirm ? <button type="button" className="btn green" disabled={blocked || !detail.etag || player.coins < selected.price} onClick={() => setConfirm(true)}>{player.coins < selected.price ? t('shopShort') : t('marketBoothBuyFor', { amount: coins(selected.price) })}</button>
           : <><span>{t('marketVehicleConfirm', { price: coins(selected.price), balance: coins(player.coins) })}</span><button type="button" className="btn green" disabled={blocked} onClick={purchase}>{busy ? t('marketPurchasing') : t('marketVehiclePay')}</button><button type="button" className="btn" disabled={busy} onClick={() => setConfirm(false)}>{t('shopCancel')}</button></>}
