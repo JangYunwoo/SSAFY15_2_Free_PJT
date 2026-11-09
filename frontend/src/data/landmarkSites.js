@@ -62,6 +62,7 @@ export const LANDMARK_SITES = Object.freeze({
   // 게임 전용 · 이름에 동네가 없는 곳: 가까운 랜드마크 옆 (지금 상대 위치)
   coopsite: { name: '서울아레나 건설 현장', lon: 127.074, lat: 37.654, scale: 1.0, dx: -5.33, dz: -6.53, size: [7, 6], door: [0, 3.2], fixed: true, footOnly: true }, // (83, -111) · 남쪽 입구, 서쪽 도로는 보행로로 연결
   bank: { name: '동글서울 은행', anchor: 'b63', dx: -6.5, dz: 16 }, // 샛강 남쪽 · 2026-11-06: 노량진수산시장과 앞면 · 앞마당을 한 줄로 나란히 (bankPlaza.js · noryangjinStreet.js) · 남서쪽 아파트와 떨어지게 둘 다 북쪽 2칸 · 동쪽 3칸
-  cardealer: { name: '부릉부릉 자동차 매장', anchor: 'license', dx: -3, dz: 10 },
+  // 위치·모델 배율은 유지하고, 실제 전시장 크기에 맞춰 과하게 넓던 마당만 제한한다.
+  cardealer: { name: '부릉부릉 자동차 매장', anchor: 'license', dx: -3, dz: 10, size: [4, 3.5] },
   homedecor: { name: '논현 홈데코', anchor: 'furniture', scale: 1.0, size: [3, 3.5], dx: -11, dz: 4 }, // 논현 가구점 바로 서쪽 길 건너 빈 잔디 (가구점과 같은 크기 · 문도 남쪽 · 도심 빌딩 블록 밖) · 집 외관 · 벽지 · 바닥 꾸미기
 });
