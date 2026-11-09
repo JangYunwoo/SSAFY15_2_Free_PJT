@@ -300,3 +300,52 @@ test('해와 달은 화면 비율과 무관한 정사각형 스프라이트이�
     globalThis.document = originalDocument;
   }
 });
+
+test('눈이 내리면 낮의 햇빛과 태양 원판이 3%까지 흐려지고 하늘이 어두워진다', () => {
+  const originalDocument = globalThis.document;
+  globalThis.document = { createElement: () => mockCanvas() };
+  let dayNight;
+  try {
+    const world = mockWorld();
+    const camera = new THREE.PerspectiveCamera();
+    camera.position.set(0, 2, 0);
+    dayNight = new DayNight(world);
+    dayNight.update(12, 0, camera, 0);
+    const clearSun = world.sun.intensity;
+    const clearFog = world.scene.fog.color.clone();
+    const clearSky = dayNight.lastKey;
+    assert.equal(dayNight.sunDisc.material.opacity, 1);
+
+    dayNight.update(12, 0, camera, 0.5);
+    assert.ok(Math.abs(world.sun.intensity / clearSun - 0.515) < 1e-8);
+    assert.ok(Math.abs(dayNight.sunDisc.material.opacity - 0.515) < 1e-8);
+    assert.notEqual(dayNight.lastKey, clearSky);
+
+    dayNight.update(12, 0, camera, 1);
+    assert.ok(Math.abs(world.sun.intensity / clearSun - 0.03) < 1e-8);
+    assert.ok(Math.abs(dayNight.sunDisc.material.opacity - 0.03) < 1e-8);
+    assert.ok(world.scene.fog.color.r < clearFog.r);
+
+    dayNight.update(12, 0, camera, 0);
+    assert.equal(world.sun.intensity, clearSun);
+    assert.ok(world.scene.fog.color.equals(clearFog));
+    assert.equal(dayNight.lastKey, clearSky);
+
+    dayNight.update(23, 0, camera, 1);
+    assert.ok(Math.abs(world.sun.intensity / dayNight.sample(23).li - 0.03) < 1e-8,
+      '눈이 계속 내리면 야간 방향광도 갑자기 원래 밝기로 돌아오지 않는다');
+    assert.equal(dayNight.moonDisc.material.opacity, 1);
+
+    for (const hour of [SUNSET - 0.001, SUNSET, SUNSET + 0.001]) {
+      dayNight.update(hour, 0, camera, 1);
+      assert.ok(Math.abs(world.sun.intensity / dayNight.sample(hour).li - 0.03) < 1e-8,
+        `일몰 경계 ${hour}시에서 눈의 광량 배율이 유지된다`);
+    }
+    dayNight.update(SUNSET + 0.001, 0, camera, 0);
+    assert.equal(world.sun.intensity, dayNight.sample(SUNSET + 0.001).li,
+      '눈이 그치면 시간대에 맞는 기존 광량으로 복원된다');
+  } finally {
+    dayNight?.dispose();
+    globalThis.document = originalDocument;
+  }
+});

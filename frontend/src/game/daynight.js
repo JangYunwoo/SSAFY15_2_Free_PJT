@@ -38,6 +38,8 @@ export function sunDirection(hour, _dusk, _night, out = new THREE.Vector3()) {
   return out.set(Math.cos(angle), Math.max(0.35, height * 0.8), height * 0.45).normalize();
 }
 const _sun = new THREE.Vector3();
+const SNOW_SUNLIGHT_REMAINING = 0.03;
+const SNOW_SKY_DARKEN = 0.1;
 
 // 맵의 동쪽은 +X, 남쪽은 +Z. 해와 달은 동쪽에서 떠 남쪽 하늘을 지나 서쪽으로 진다.
 // 하늘 오브젝트는 카메라를 중심으로 놓되 방향은 월드 좌표에 고정한다.
@@ -334,14 +336,19 @@ export class DayNight {
     return o;
   }
 
-  drawSky(dusk, night) {
-    const key = `${dusk.toFixed(2)},${night.toFixed(2)}`;
+  drawSky(dusk, night, snow = 0) {
+    const key = `${dusk.toFixed(2)},${night.toFixed(2)},${snow.toFixed(2)}`;
     if (key === this.lastKey) return;
     this.lastKey = key;
     const g = this.sky.getContext('2d');
     g.globalAlpha = 1; g.drawImage(this.layers.day, 0, 0);
     if (dusk > 0) { g.globalAlpha = dusk; g.drawImage(this.layers.dusk, 0, 0); }
     if (night > 0) { g.globalAlpha = night; g.drawImage(this.layers.night, 0, 0); }
+    if (snow > 0) {
+      g.globalAlpha = snow * SNOW_SKY_DARKEN;
+      g.fillStyle = '#000000';
+      g.fillRect(0, 0, SW, SH);
+    }
     g.globalAlpha = 1;
     this.skyTex.needsUpdate = true;
   }
@@ -379,19 +386,23 @@ export class DayNight {
     if (g._dn.fog) sc.fog.color.copy(g._dn.fog).lerp(sky, mix);
   }
 
-  update(hour, t, camera) {
+  update(hour, t, camera, snowIntensity = 0) {
     const w = this.world, s = this.sample(hour);
-    w.scene.fog.color.copy(s.hor);
+    const snow = Number.isFinite(snowIntensity) ? THREE.MathUtils.clamp(snowIntensity, 0, 1) : 0;
+    const sunlight = 1 - (1 - SNOW_SUNLIGHT_REMAINING) * snow;
+    w.scene.fog.color.copy(s.hor).multiplyScalar(1 - SNOW_SKY_DARKEN * snow);
     const vf = w.viewFog || 1; // 남산 전망대에서 보는 동안 안개를 멀리 (tour.js VIEW)
     w.scene.fog.near = (75 - 15 * s.dusk) * vf; w.scene.fog.far = (165 - 15 * s.dusk) * vf;
     w.hemi.color.copy(s.hs); w.hemi.groundColor.copy(s.hg); w.hemi.intensity = s.hi;
-    w.sun.color.copy(s.lc); w.sun.intensity = s.li;
+    // 야간에도 같은 방향광을 쓰므로 일몰 시각에 배율을 해제하면 갑자기 밝아진다.
+    // 눈이 그칠 때에만 원래 밝기로 되돌린다.
+    w.sun.color.copy(s.lc); w.sun.intensity = s.li * sunlight;
     w.amb.color.copy(s.ac); w.amb.intensity = s.ai;
     U.night.value = s.night;
     U.uDusk.value = s.dusk;
     U.uNight.value = s.night;
     w.setLamps?.(Math.max(s.dusk * 0.9, s.night));
-    this.drawSky(s.dusk, s.night);
+    this.drawSky(s.dusk, s.night, snow);
     this.skyDome.position.copy(camera.position);
     this.starDome.rotation.y = t * CLOUD_SPEED / CW * Math.PI * 2 * 0.1;
     for (const points of this.starDome.children) points.material.opacity = s.night; // 별은 낮에도 같은 자리에 있지만 밝은 하늘에 가려 보이지 않는다.
@@ -422,8 +433,8 @@ export class DayNight {
       const visible = !!direction && horizonUv < 0.5 + 23 / 128;
       if (disc.visible !== visible) {
         disc.visible = visible;
-        disc.material.opacity = visible ? 1 : 0;
       }
+      disc.material.opacity = visible ? (kind === 'sun' ? sunlight : 1) : 0;
       if (visible) {
         disc.userData.horizon.value = horizonUv;
         disc.position.copy(camera.position).addScaledVector(lowerToSeaHorizon(direction, horizonDip), SKY_BODY_DISTANCE);
