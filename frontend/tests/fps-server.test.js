@@ -87,7 +87,8 @@ test('real HTTP inputs equip every registered ID in authoritative stream snapsho
     return JSON.parse(block.split('\n').find(line => line.startsWith('data: ')).slice(6));
   };
   await nextState();
-  const deadline = setTimeout(() => controller.abort(), (WEAPON_IDS.length + 1) * WEAPON_SWITCH_SECONDS * 1000 + 5000);
+  // Transition duration is checked in ticks below; the HTTP/SSE loop also needs scheduling time on shared CI.
+  const deadline = setTimeout(() => controller.abort(), (WEAPON_IDS.length + 1) * WEAPON_SWITCH_SECONDS * 1000 + 60000);
   t.after(() => clearTimeout(deadline));
   for (const [index, weaponId] of [...WEAPON_IDS, 'rifle'].entries()) {
     const frame = { epoch: 1, lifeId: 1, seq: index + 1, weaponId, moveX: 0, moveZ: 0, yaw: 0, pitch: 0, jumpPressed: false, crouchHeld: false, sprintHeld: false, aimHeld: false, fireHeld: false, reloadPressed: false };
