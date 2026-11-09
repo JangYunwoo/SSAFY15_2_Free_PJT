@@ -51,7 +51,8 @@ stages:
     # 10: postgres · 업그레이드 DB 검사를 MR 에서 뺌 (스케줄에서만).
     # 11: MR 은 가벼운 테스트만 (LIGHT_TESTS, run-backend-tests.sh).
     # 12: 테스트 선택 스크립트는 develop 사본 (오래된 브랜치도 새 규칙).
-    PASS_CACHE_VERSION: "13"
+    # 14: MR 백엔드 영향 테스트는 한 잡(컴파일 한 번), 프론트 선택기도 develop 사본 + 속성 단위 선택 (2026-11-09).
+    PASS_CACHE_VERSION: "14"
     # develop 의 pipeline 정의가 바뀌면 통과 기록을 다시 쓰지 않는다. 읽지 못하면 캐시를 쓰지 않는다.
     PASS_CACHE_PIPELINE_REF: develop
     # 기록된 커밋에서 같은 잡이 실제로 성공했는지 GitLab API(CI_JOB_TOKEN)로 확인한다. 확인 못 하면 테스트를 돌린다.
@@ -102,20 +103,92 @@ stages:
     - cd frontend
     - npm ci --prefer-offline --no-audit --no-fund
 
-backend-test:
+# 백엔드 테스트 공통. MR 영향 테스트는 `backend-test` 한 잡, 전체 테스트(스케줄 · `full-tests` 라벨)는 `backend-test-full` 두 칸.
+# 2026-11-09: MR 영향 테스트도 두 칸으로 나눴더니 두 칸이 같은 3코어 러너에서 백엔드 전체를 따로 컴파일했다
+# (compileJava 15분 + compileTestJava 16분 × 2, frontend-test 와 겹쳐 Gradle 데몬이 죽음 — !1938 파이프라인 280485).
+# 고른 테스트는 몇 개뿐이라 나눠서 버는 시간보다 컴파일 한 번 더 하는 비용이 훨씬 크다 → MR 은 한 잡에서 한 번만 컴파일한다.
+.backend-test:
   extends: .test
   # Same Temurin 21 JDK plus git, so the affected-test selector never waits on apt mirrors. Pinned by digest.
   image: gradle:9.1.0-jdk21-noble@sha256:db12d4789367d4676ef3d8aa672685e0e451705776b53f7d81c953fba3b1d55b
-  # The full suite and the affected-test plan are both split in two shards (scripts/backend-test-shard.sh,
-  # scripts/run-backend-tests.sh --shard): test classes are dealt round-robin so a big MR uses both slots.
-  # `compile` runs on shard 1 only.
-  # Job instances are named "backend-test 1/2" and "backend-test 2/2".
-  parallel: 2
   # A large promotion diff spent 41 minutes compiling and exceeded 50 minutes once tests began on the saturated runner.
   timeout: 75m
   variables:
     PASS_INPUTS: "backend shared npc-relay ai-worker scripts/backend-test-plan.sh scripts/run-backend-tests.sh scripts/ci-test-count.sh scripts/backend-test-shard.sh scripts/ci-pass-cache.sh scripts/ci-diff-base.sh scripts/run-backend-postgres-tests.sh scripts/migration-upgrade-check.sh scripts/check-migration-immutable.sh scripts/test-check-migration-immutable.sh scripts/check-deploy-scripts.sh scripts/test-check-deploy-scripts.sh scripts/check-ci-report-secrets.sh scripts/test-check-ci-report-secrets.sh"
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
+  script:
+    # 한 잡(backend-test)에는 CI_NODE_INDEX 가 없다: 1/1 로 본다. 통과 기록 이름은 잡 이름에서 만든다.
+    - node_index="${CI_NODE_INDEX:-1}"; node_total="${CI_NODE_TOTAL:-1}"
+    - PASS_JOB="$(printf '%s' "$CI_JOB_NAME" | tr -c 'A-Za-z0-9' '-')"
+    - shard_args=""; if [ "$node_total" -gt 1 ]; then shard_args="--shard $node_index/$node_total"; fi
+    - export PASS_CACHE_EXTRA="bash scripts/run-backend-tests.sh $TEST_MODE $shard_args"
+    - if [ -f scripts/ci-pass-cache.sh ] && bash scripts/ci-pass-cache.sh check "$PASS_JOB" $PASS_INPUTS; then exit 0; fi
+    # 테스트를 고르는 스크립트는 develop 최신 사본을 쓴다 (2026-11-02): 오래된 브랜치가 자기 옛 선택 규칙(공통 패키지 → 전체)으로
+    # 돌지 않게. 이 스크립트들을 직접 고치는 MR(CI 작업)만 자기 사본으로 돌아 변경을 검증한다.
+    - |
+      sel="scripts/backend-test-plan.sh scripts/run-backend-tests.sh scripts/backend-test-shard.sh scripts/ci-test-count.sh scripts/run-backend-postgres-tests.sh"
+      if git fetch -q --no-tags --depth=1 origin develop 2>/dev/null; then
+        mine="$(if [ -n "${TEST_BASE_SHA:-}" ]; then git diff --name-only "$TEST_BASE_SHA" HEAD -- $sel scripts/test-backend-test-plan.sh scripts/test-ci-test-count.sh scripts/selection-audit.sh scripts/test-selection-audit.sh; fi)"
+        if [ -z "$mine" ]; then
+          for f in $sel scripts/test-backend-test-plan.sh scripts/test-ci-test-count.sh scripts/selection-audit.sh scripts/test-selection-audit.sh; do git show "FETCH_HEAD:$f" > "$f" 2>/dev/null || true; done
+          rm -f scripts/backend-test-hubs.txt
+          echo "Using develop's test selector ($(git rev-parse --short FETCH_HEAD))."
+        else
+          echo "This MR changes the test selector; using its own copy."
+        fi
+      fi
+    - chmod +x backend/gradlew scripts/backend-test-plan.sh scripts/run-backend-tests.sh scripts/test-backend-test-plan.sh
+    # Selector and CI-script self-tests run once per pipeline (the single MR job, or shard 1 of the full run).
+    - if [ "$node_index" = 1 ]; then bash scripts/test-backend-test-plan.sh; fi
+    - if [ "$node_index" = 1 ] && [ -f scripts/test-ci-diff-base.sh ]; then bash scripts/test-ci-diff-base.sh; fi
+    - if [ "$node_index" = 1 ] && [ -f scripts/test-ci-pass-cache.sh ]; then bash scripts/test-ci-pass-cache.sh; fi
+    - if [ "$node_index" = 1 ] && [ -f scripts/test-ci-test-count.sh ]; then bash scripts/test-ci-test-count.sh; fi
+    - if [ "$node_index" = 1 ] && [ -f scripts/test-selection-audit.sh ]; then bash scripts/test-selection-audit.sh; fi
+    - if [ "$node_index" = 1 ] && [ -f scripts/test-check-migration-immutable.sh ]; then bash scripts/test-check-migration-immutable.sh; fi
+    - if [ "$node_index" = 1 ] && [ -f scripts/test-check-deploy-scripts.sh ]; then bash scripts/test-check-deploy-scripts.sh; fi
+    - if [ "$node_index" = 1 ] && [ -f scripts/test-check-ci-report-secrets.sh ]; then bash scripts/test-check-ci-report-secrets.sh; fi
+    # MR 보고(ci-report 잡)에 선택 이유 줄(어느 규칙 · 어느 파일)을 남긴다. 몇 초.
+    - if [ "$node_index" = 1 ] && [ "$TEST_MODE" = related ]; then mkdir -p ci-report; timeout 120 bash scripts/backend-test-plan.sh > /dev/null 2> ci-report/backend-plan.txt || true; fi
+    # 한 잡이면 계획 전부를 Gradle 한 번(컴파일 한 번)으로. 두 칸(전체)은 테스트 클래스를 번갈아 나눈다.
+    # Older branches have no --shard: shard 1 runs their whole plan and shard 2 has nothing to do.
+    - |
+      if [ -z "$shard_args" ]; then
+        bash scripts/run-backend-tests.sh "$TEST_MODE"
+      elif grep -q -- '--shard' scripts/run-backend-tests.sh; then
+        bash scripts/run-backend-tests.sh "$TEST_MODE" $shard_args
+      elif [ "$node_index" = 1 ]; then
+        bash scripts/run-backend-tests.sh "$TEST_MODE"
+      else
+        echo "This branch's run-backend-tests.sh has no --shard; shard 1 runs its plan."
+      fi
+    # 2/2 칸, 하루 한 번 스케줄 전체 테스트에서만: PostgreSQL 태그 테스트 전부. 경고 단계 — 실패해도 잡은 통과, 로그에 ⚠️.
+    # MR 에서는 돌리지 않는다 (경고만 하면서 칸을 10분 넘게 잡았음, 2026-11-02). 업그레이드 DB 검사
+    # (scripts/migration-upgrade-check.sh)도 같은 이유로 MR 에서 뺐다 — 필요하면 로컬에서 직접 돌린다.
+    # 마이그레이션 파일 규칙(수정 · 삭제 · 이름) 검사는 checks 잡에서 그대로 몇 초 만에 돈다.
+    - |
+      if [ "$node_index" = 2 ] && [ "$CI_PIPELINE_SOURCE" = schedule ] && [ -f scripts/run-backend-postgres-tests.sh ]; then
+        bash scripts/run-backend-postgres-tests.sh full || echo "⚠️ backend-postgres-test 실패 (경고 단계)"
+      fi
+    - if [ -f scripts/ci-pass-cache.sh ]; then bash scripts/ci-pass-cache.sh mark "$PASS_JOB" $PASS_INPUTS; fi
+  artifacts:
+    when: always
+    expire_in: 1 week
+    reports:
+      junit:
+        - backend/build/test-results/test/TEST-*.xml
+        - backend/build/test-results/postgresTest/TEST-*.xml
+        - backend/build/test-results/migrationUpgradeTest/TEST-*.xml
+    paths:
+      - backend/build/reports/tests/test
+      - backend/build/reports/tests/postgresTest
+      - backend/build/reports/tests/migrationUpgradeTest
+      - ci-report/
+
+# MR 영향 테스트: 한 잡. 백엔드 Gradle MR 잡은 러너 전체에서 한 번에 하나만 돈다 (resource_group: 다른 MR 의 잡은
+# 러너 칸을 잡지 않고 "waiting for resource" 로 기다린다). 3코어 러너에서 Gradle 여럿이 겹쳐 각자 30분 넘게 컴파일하던 것을 막는다.
+backend-test:
+  extends: .backend-test
+  resource_group: ec2-test-backend
   cache:
     - key:
         files:
@@ -127,8 +200,7 @@ backend-test:
       paths:
         - .gradle/wrapper
         - .gradle/caches
-    # Cache keys cannot hold "/", so the shard index replaces the job instance name.
-    - key: passed-backend-test-$CI_NODE_INDEX-mr$CI_MERGE_REQUEST_IID
+    - key: passed-backend-test-mr$CI_MERGE_REQUEST_IID
       when: on_success
       paths:
         - .ci-passed
@@ -137,12 +209,11 @@ backend-test:
       when: never
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $NIGHTLY_MASTER_PROMOTION == "true"'
       when: never
+    # 전체 테스트(스케줄 · full-tests 라벨)는 backend-test-full 이 맡는다.
     - if: $CI_PIPELINE_SOURCE == "schedule"
-      variables:
-        TEST_MODE: full
+      when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_LABELS =~ /(^|,)full-tests(,|$)/'
-      variables:
-        TEST_MODE: full
+      when: never
     # MR 은 가벼운 테스트만 (서버 · DB 를 띄우는 테스트는 하루 한 번 스케줄에서, 앱 기동 확인 1개는 MR 에서도). 2026-11-02.
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       variables:
@@ -173,67 +244,39 @@ backend-test:
         - scripts/test-check-ci-report-secrets.sh
         - .gitlab-ci.yml
         - .gitlab/ci/**/*
-  script:
-    - PASS_JOB="backend-test-$CI_NODE_INDEX"
-    - export PASS_CACHE_EXTRA="bash scripts/run-backend-tests.sh $TEST_MODE --shard $CI_NODE_INDEX/$CI_NODE_TOTAL"
-    - if [ -f scripts/ci-pass-cache.sh ] && bash scripts/ci-pass-cache.sh check "$PASS_JOB" $PASS_INPUTS; then exit 0; fi
-    # 테스트를 고르는 스크립트는 develop 최신 사본을 쓴다 (2026-11-02): 오래된 브랜치가 자기 옛 선택 규칙(공통 패키지 → 전체)으로
-    # 돌지 않게. 이 스크립트들을 직접 고치는 MR(CI 작업)만 자기 사본으로 돌아 변경을 검증한다.
-    - |
-      sel="scripts/backend-test-plan.sh scripts/run-backend-tests.sh scripts/backend-test-shard.sh scripts/ci-test-count.sh scripts/run-backend-postgres-tests.sh"
-      if git fetch -q --no-tags --depth=1 origin develop 2>/dev/null; then
-        mine="$(if [ -n "${TEST_BASE_SHA:-}" ]; then git diff --name-only "$TEST_BASE_SHA" HEAD -- $sel scripts/test-backend-test-plan.sh scripts/test-ci-test-count.sh scripts/selection-audit.sh scripts/test-selection-audit.sh; fi)"
-        if [ -z "$mine" ]; then
-          for f in $sel scripts/test-backend-test-plan.sh scripts/test-ci-test-count.sh scripts/selection-audit.sh scripts/test-selection-audit.sh; do git show "FETCH_HEAD:$f" > "$f" 2>/dev/null || true; done
-          rm -f scripts/backend-test-hubs.txt
-          echo "Using develop's test selector ($(git rev-parse --short FETCH_HEAD))."
-        else
-          echo "This MR changes the test selector; using its own copy."
-        fi
-      fi
-    - chmod +x backend/gradlew scripts/backend-test-plan.sh scripts/run-backend-tests.sh scripts/test-backend-test-plan.sh
-    # Selector and CI-script self-tests run once, on shard 1.
-    - if [ "$CI_NODE_INDEX" = 1 ]; then bash scripts/test-backend-test-plan.sh; fi
-    - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-ci-diff-base.sh ]; then bash scripts/test-ci-diff-base.sh; fi
-    - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-ci-pass-cache.sh ]; then bash scripts/test-ci-pass-cache.sh; fi
-    - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-ci-test-count.sh ]; then bash scripts/test-ci-test-count.sh; fi
-    - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-selection-audit.sh ]; then bash scripts/test-selection-audit.sh; fi
-    - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-check-migration-immutable.sh ]; then bash scripts/test-check-migration-immutable.sh; fi
-    - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-check-deploy-scripts.sh ]; then bash scripts/test-check-deploy-scripts.sh; fi
-    - if [ "$CI_NODE_INDEX" = 1 ] && [ -f scripts/test-check-ci-report-secrets.sh ]; then bash scripts/test-check-ci-report-secrets.sh; fi
-    # MR 보고(ci-report 잡)에 선택 이유 줄(어느 규칙 · 어느 파일)을 남긴다. 몇 초.
-    - if [ "$CI_NODE_INDEX" = 1 ] && [ "$TEST_MODE" = related ]; then mkdir -p ci-report; timeout 120 bash scripts/backend-test-plan.sh > /dev/null 2> ci-report/backend-plan.txt || true; fi
-    # Older branches have no --shard: shard 1 runs their whole plan and shard 2 has nothing to do.
-    - |
-      if grep -q -- '--shard' scripts/run-backend-tests.sh; then
-        bash scripts/run-backend-tests.sh "$TEST_MODE" --shard "$CI_NODE_INDEX/$CI_NODE_TOTAL"
-      elif [ "$CI_NODE_INDEX" = 1 ]; then
-        bash scripts/run-backend-tests.sh "$TEST_MODE"
-      else
-        echo "This branch's run-backend-tests.sh has no --shard; shard 1 runs its plan."
-      fi
-    # 2/2 칸, 하루 한 번 스케줄 전체 테스트에서만: PostgreSQL 태그 테스트 전부. 경고 단계 — 실패해도 잡은 통과, 로그에 ⚠️.
-    # MR 에서는 돌리지 않는다 (경고만 하면서 칸을 10분 넘게 잡았음, 2026-11-02). 업그레이드 DB 검사
-    # (scripts/migration-upgrade-check.sh)도 같은 이유로 MR 에서 뺐다 — 필요하면 로컬에서 직접 돌린다.
-    # 마이그레이션 파일 규칙(수정 · 삭제 · 이름) 검사는 checks 잡에서 그대로 몇 초 만에 돈다.
-    - |
-      if [ "$CI_NODE_INDEX" = 2 ] && [ "$CI_PIPELINE_SOURCE" = schedule ] && [ -f scripts/run-backend-postgres-tests.sh ]; then
-        bash scripts/run-backend-postgres-tests.sh full || echo "⚠️ backend-postgres-test 실패 (경고 단계)"
-      fi
-    - if [ -f scripts/ci-pass-cache.sh ]; then bash scripts/ci-pass-cache.sh mark "$PASS_JOB" $PASS_INPUTS; fi
-  artifacts:
-    when: always
-    expire_in: 1 week
-    reports:
-      junit:
-        - backend/build/test-results/test/TEST-*.xml
-        - backend/build/test-results/postgresTest/TEST-*.xml
-        - backend/build/test-results/migrationUpgradeTest/TEST-*.xml
-    paths:
-      - backend/build/reports/tests/test
-      - backend/build/reports/tests/postgresTest
-      - backend/build/reports/tests/migrationUpgradeTest
-      - ci-report/
+
+# 전체 테스트(하루 한 번 스케줄 · `full-tests` 라벨): 테스트 클래스를 두 칸에 번갈아 나눠 병렬로 (scripts/backend-test-shard.sh).
+# Job instances are named "backend-test-full 1/2" and "backend-test-full 2/2".
+backend-test-full:
+  extends: .backend-test
+  parallel: 2
+  cache:
+    - key:
+        files:
+          - backend/gradle/wrapper/gradle-wrapper.properties
+          - backend/build.gradle
+        prefix: gradle-v1-db12d4789367
+      when: always
+      policy: pull-push
+      paths:
+        - .gradle/wrapper
+        - .gradle/caches
+    # Cache keys cannot hold "/", so the shard index replaces the job instance name.
+    - key: passed-backend-test-full-$CI_NODE_INDEX-mr$CI_MERGE_REQUEST_IID
+      when: on_success
+      paths:
+        - .ci-passed
+  rules:
+    - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $NIGHTLY_MASTER_PROMOTION == "true"'
+      when: never
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      variables:
+        TEST_MODE: full
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_LABELS =~ /(^|,)full-tests(,|$)/'
+      variables:
+        TEST_MODE: full
 
 # 10번 A-5: npc-relay · ai-worker 파이썬 테스트. GPU 없이 도는 테스트만 (requirements.txt, GPU 의존은 마커 gpu 로 제외).
 # 경고 단계(allow_failure)로 1주 관찰 후 막는 잡으로.
@@ -275,6 +318,8 @@ frontend-test:
   # The full frontend suite now covers FPS assets and physics as well as the island.
   # 공용 ec2-test 러너가 붐비면 전체 스위트(629 파일)가 35분을 넘겨 MR 들이 시간 초과로 막혔다 (2026-11-09).
   timeout: 50m
+  # 프론트 테스트 잡도 러너 전체에서 한 번에 하나 (backend-test 와 같은 이유). 다른 MR 의 잡은 칸을 잡지 않고 기다린다.
+  resource_group: ec2-test-frontend
   rules:
     - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
       when: never
@@ -302,6 +347,17 @@ frontend-test:
     # casinoCutover runs many real shell/Node subprocess trees and needs over five minutes on a saturated runner.
     TEST_TIMEOUT_MS: "900000"
   script:
+    # 프론트 테스트 선택기도 develop 최신 사본을 쓴다 (2026-11-09, 백엔드와 같은 방식): 오래된 브랜치도 새 선택 규칙으로.
+    # 선택기(frontend/scripts/run-tests.mjs)를 직접 고치는 MR 만 자기 사본으로 돈다 (그때는 선택기 규칙대로 전체 스위트).
+    - |
+      if [ "$TEST_MODE" = related ] && [ -n "${TEST_BASE_SHA:-}" ] && git fetch -q --no-tags --depth=1 origin develop 2>/dev/null; then
+        if [ -n "$(git diff --name-only "$TEST_BASE_SHA" HEAD -- scripts/run-tests.mjs)" ]; then
+          echo "This MR changes the frontend test selector; using its own copy."
+        elif git show FETCH_HEAD:frontend/scripts/run-tests.mjs > /tmp/run-tests.mjs 2>/dev/null && [ -s /tmp/run-tests.mjs ]; then
+          cp /tmp/run-tests.mjs scripts/run-tests.mjs
+          echo "Using develop's frontend test selector ($(git rev-parse --short FETCH_HEAD))."
+        fi
+      fi
     # core and battle suites share one job: one runner slot and one npm ci per pipeline.
     - node scripts/run-tests.mjs "$TEST_MODE" all
     - if [ -f ../scripts/test-ci-report.mjs ]; then node --test ../scripts/test-ci-report.mjs; fi
