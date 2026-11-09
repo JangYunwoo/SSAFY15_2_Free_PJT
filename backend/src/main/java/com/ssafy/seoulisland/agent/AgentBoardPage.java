@@ -14,6 +14,7 @@ import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 /**
@@ -39,19 +40,26 @@ public class AgentBoardPage {
     record Cached(Instant at, Map<String, Object> row) {
     }
 
+    record Quick(String status, String place, String activity, Instant lastSeenAt) {
+        boolean online() { return "접속 중".equals(status) || "자리 비움".equals(status); }
+        boolean active() { return "접속 중".equals(status) && activity != null && !"idle".equals(activity); }
+    }
+
     private final AgentBoard board;
     private final AgentAccounts accounts;
     private final AgentRoster roster;
+    private final JdbcClient db;
     private final org.springframework.beans.factory.ObjectProvider<AgentObservability> observability;
     private final Map<UUID, Cached> cache = new ConcurrentHashMap<>();
     private Clock clock = Clock.systemUTC();
 
-    public AgentBoardPage(AgentBoard board, AgentAccounts accounts, AgentRoster roster,
+    public AgentBoardPage(AgentBoard board, AgentAccounts accounts, AgentRoster roster, JdbcClient db,
             org.springframework.beans.factory.ObjectProvider<AgentObservability> observability) {
         this.observability = observability;
         this.board = board;
         this.accounts = accounts;
         this.roster = roster;
+        this.db = db;
     }
 
     void clock(Clock clock) {
@@ -65,26 +73,113 @@ public class AgentBoardPage {
 
     public Map<String, Object> page(Query query) {
         Instant now = clock.instant();
-        Set<String> onDuty = new java.util.HashSet<>();
-        Object names = safeView().get("onDuty");
-        if (names instanceof List<?> l) l.forEach(n -> onDuty.add(String.valueOf(n)));
+        List<Map<String, Object>> agents = accounts.players();
+        Map<UUID, AgentRoster.Duty> duties = safeDuties();
+        if (fast(query)) return fastPage(agents, duties, query, now);
         List<Map<String, Object>> rows = new ArrayList<>();
         Set<UUID> alive = new java.util.HashSet<>();
-        for (Map<String, Object> a : accounts.players()) {
+        for (Map<String, Object> a : agents) {
             UUID id = (UUID) a.get("playerId");
             alive.add(id);
-            Cached c = cache.get(id);
-            if (c == null || Duration.between(c.at(), now).getSeconds() >= CACHE_SECONDS) {
-                c = new Cached(now, summarize(board.row(id, (String) a.get("nickname"), now)));
-                cache.put(id, c);
-            }
-            Map<String, Object> row = new LinkedHashMap<>(c.row());
-            row.put("onDuty", onDuty.contains(String.valueOf(row.get("nickname"))));
+            Map<String, Object> row = row(a, now);
+            row.put("onDuty", duties.getOrDefault(id, new AgentRoster.Duty(false, null, "상태 없음")).onDuty());
             rows.add(row);
         }
         cache.keySet().retainAll(alive);
         markAttention(rows, now);
         return slice(rows, query, now);
+    }
+
+    /** 이름·접속·출근 필터는 비싼 목표/자산 질의를 전체 242명에게 하지 않고, 화면에 보일 한 쪽만 계산한다. */
+    private Map<String, Object> fastPage(List<Map<String, Object>> agents, Map<UUID, AgentRoster.Duty> duties, Query raw, Instant now) {
+        Query q = raw == null ? new Query(null, null, null, null, null, null, null, null) : raw;
+        int size = q.size() == null ? 20 : Math.max(5, Math.min(MAX_SIZE, q.size()));
+        String text = q.q() == null ? "" : q.q().strip().toLowerCase(Locale.ROOT);
+        String status = q.status() == null ? "all" : q.status();
+        Map<UUID, Quick> quick = quick(agents, now);
+        List<Map<String, Object>> filtered = agents.stream()
+                .filter(a -> text.isEmpty() || String.valueOf(a.get("nickname")).toLowerCase(Locale.ROOT).contains(text))
+                .filter(a -> matches(status, quick.get((UUID) a.get("playerId")), duties.get((UUID) a.get("playerId"))))
+                .filter(a -> q.place() == null || q.place().isBlank() || q.place().equals(quick.get((UUID) a.get("playerId")).place()))
+                .toList();
+        int pages = Math.max(1, (filtered.size() + size - 1) / size);
+        int page = q.page() == null ? 1 : Math.max(1, Math.min(pages, q.page()));
+        int from = Math.min(filtered.size(), (page - 1) * size), to = Math.min(filtered.size(), page * size);
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (Map<String, Object> agent : filtered.subList(from, to)) {
+            UUID id = (UUID) agent.get("playerId");
+            Map<String, Object> row = row(agent, now);
+            row.put("onDuty", duties.getOrDefault(id, new AgentRoster.Duty(false, null, "상태 없음")).onDuty());
+            rows.add(row);
+        }
+        markAttention(rows, now);
+        Map<String, Long> counts = new LinkedHashMap<>();
+        counts.put("all", (long) agents.size());
+        counts.put("duty", agents.stream().filter(a -> duties.getOrDefault((UUID) a.get("playerId"), new AgentRoster.Duty(false, null, "")).onDuty()).count());
+        counts.put("online", quick.values().stream().filter(Quick::online).count());
+        counts.put("active", quick.values().stream().filter(Quick::active).count());
+        counts.put("offduty", agents.size() - counts.get("duty"));
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("at", now); out.put("agents", rows); out.put("page", page); out.put("size", size);
+        out.put("total", (long) filtered.size()); out.put("totalPages", pages); out.put("allAgents", agents.size());
+        out.put("places", quick.values().stream().map(Quick::place).filter(p -> p != null && !"-".equals(p)).distinct().sorted().toList());
+        out.put("statusCounts", counts); out.put("fast", true);
+        return out;
+    }
+
+    private Map<String, Object> row(Map<String, Object> agent, Instant now) {
+        UUID id = (UUID) agent.get("playerId");
+        Cached cached = cache.get(id);
+        if (cached == null || Duration.between(cached.at(), now).getSeconds() >= CACHE_SECONDS) {
+            cached = new Cached(now, summarize(board.row(id, (String) agent.get("nickname"), now)));
+            cache.put(id, cached);
+        }
+        return new LinkedHashMap<>(cached.row());
+    }
+
+    private Map<UUID, Quick> quick(List<Map<String, Object>> agents, Instant now) {
+        Map<UUID, Quick> out = new java.util.HashMap<>();
+        for (Map<String, Object> a : agents) out.put((UUID) a.get("playerId"), new Quick("접속 안 함", "-", null, null));
+        if (agents.isEmpty()) return out;
+        db.sql("""
+                SELECT p.id,h.at,h.activity,h.state,coalesce(h.place,'-'),coalesce((rc.settings->>'enabled')::boolean,true)
+                FROM players p
+                LEFT JOIN agent_runtime_controls rc ON rc.player_id=p.id
+                LEFT JOIN LATERAL (SELECT at,activity,state,place FROM agent_heartbeats WHERE player_id=p.id ORDER BY at DESC LIMIT 1) h ON true
+                WHERE p.id IN (:ids)
+                """).param("ids", agents.stream().map(a -> (UUID) a.get("playerId")).toList()).query((rs, i) -> {
+                    UUID id = rs.getObject(1, UUID.class);
+                    Instant at = rs.getTimestamp(2) == null ? null : rs.getTimestamp(2).toInstant();
+                    boolean online = at != null && Duration.between(at, now).compareTo(AgentBoard.ONLINE) <= 0;
+                    String status = !rs.getBoolean(6) ? "꺼짐" : online ? ("away".equals(rs.getString(4)) ? "자리 비움" : "접속 중") : "접속 안 함";
+                    out.put(id, new Quick(status, rs.getString(5), rs.getString(3), at));
+                    return id;
+                }).list();
+        return out;
+    }
+
+    private static boolean matches(String status, Quick q, AgentRoster.Duty duty) {
+        if (q == null) return "all".equals(status);
+        return switch (status) {
+            case "online" -> q.online();
+            case "active" -> q.active();
+            case "offline" -> "접속 안 함".equals(q.status());
+            case "disabled" -> "꺼짐".equals(q.status());
+            case "duty" -> duty != null && duty.onDuty();
+            case "offduty" -> duty == null || !duty.onDuty();
+            default -> true;
+        };
+    }
+
+    private static boolean fast(Query q) {
+        if (q == null) return true;
+        String sort = q.sort() == null ? "name" : q.sort();
+        String problem = q.problem() == null ? "all" : q.problem();
+        return "name".equals(sort) && "all".equals(problem) && (q.goal() == null || q.goal().isBlank());
+    }
+
+    private Map<UUID, AgentRoster.Duty> safeDuties() {
+        try { return roster.dutySnapshot(); } catch (RuntimeException e) { return Map.of(); }
     }
 
     /**

@@ -329,7 +329,7 @@ dialog.admin-dialog .dialog-actions { justify-content: flex-end; margin-top: 14p
 /* AI 에이전트 운영 화면 (에이전트 로드맵 11단계) */
 .agent-layout { display: flex; gap: 12px; align-items: flex-start; }
 .agent-table-wrap { flex: 1; min-width: 0; overflow-x: auto; }
-.agent-table { min-width: 980px; }
+.agent-table { min-width: 1380px; }
 .agent-table tbody tr { cursor: pointer; }
 .agent-table tbody tr.on { background: var(--accent-soft); }
 .agent-detail { width: 420px; flex-shrink: 0; position: sticky; top: 8px; max-height: calc(100vh - 80px); overflow-y: auto; }
@@ -337,6 +337,15 @@ dialog.admin-dialog .dialog-actions { justify-content: flex-end; margin-top: 14p
 .command-bar { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px;
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); margin-top: 8px; }
 .command-bar .cmd-group { display: inline-flex; gap: 2px; align-items: center; padding: 0 6px; border-left: 1px solid var(--line); }
+.agent-status-shortcuts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.agent-status-shortcuts small { margin-left: auto; }
+.agent-quick-actions { display: flex; gap: 3px; white-space: nowrap; }
+.agent-quick-actions button { min-height: 28px; padding: 3px 7px; }
+.agent-notice { margin: 4px 0; padding: 6px 9px; border-radius: 6px; background: var(--accent-soft); }
+.command-duty-hint { color: var(--accent); font-weight: 700; }
+.command-result { flex-basis: 100%; color: var(--good); }
+.duty-roster-heading { margin-top: 12px; }
+.duty-roster-heading h2, .duty-roster-heading p { margin: 2px 0; }
 .bars .bar-row { display: grid; grid-template-columns: 90px 1fr 90px; gap: 6px; align-items: center; font-size: 13px; }
 .bars .bar { height: 8px; border-radius: 4px; background: var(--accent); display: block; }
 @media (max-width: 1100px) { .agent-layout { flex-direction: column; } .agent-detail { width: 100%; position: static; max-height: none; } }

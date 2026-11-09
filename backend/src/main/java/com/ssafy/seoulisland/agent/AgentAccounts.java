@@ -15,6 +15,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.ssafy.seoulisland.mvp.ApiProblem;
 
@@ -23,6 +24,9 @@ import tools.jackson.databind.json.JsonMapper;
 /** DB 카드와 기존 설정 목록을 함께 보는 AI 에이전트 계정 저장소. */
 @Component
 public class AgentAccounts {
+
+    public record AgentChange(UUID playerId, UUID accountId, String loginId, String nickname) {
+    }
 
     private static final Pattern NICKNAME = Pattern.compile("^[^\\p{Cc}\\p{Cf}]{1,8}$");
     private final JdbcClient db;
@@ -43,8 +47,9 @@ public class AgentAccounts {
         if (Boolean.TRUE.equals(positiveCache.get(playerId))) return true;
         boolean found = db.sql("""
                 SELECT EXISTS(
-                  SELECT 1 FROM players p JOIN auth_identities ai ON ai.account_id=p.account_id
-                  WHERE p.id=:id AND ai.provider='LOCAL' AND (
+                  SELECT 1 FROM players p JOIN accounts a ON a.id=p.account_id
+                  JOIN auth_identities ai ON ai.account_id=p.account_id
+                  WHERE p.id=:id AND a.status='ACTIVE' AND ai.provider='LOCAL' AND (
                     ai.provider_subject IN (:ids) OR EXISTS(
                       SELECT 1 FROM agent_cards c WHERE c.login_id=ai.provider_subject AND c.enabled
                     )
@@ -62,8 +67,9 @@ public class AgentAccounts {
     public Set<UUID> agentIdsAmong(Collection<UUID> playerIds) {
         if (playerIds == null || playerIds.isEmpty()) return Set.of();
         return new HashSet<>(db.sql("""
-                SELECT p.id FROM players p JOIN auth_identities ai ON ai.account_id=p.account_id
-                WHERE p.id IN (:pids) AND ai.provider='LOCAL' AND (
+                SELECT p.id FROM players p JOIN accounts a ON a.id=p.account_id
+                JOIN auth_identities ai ON ai.account_id=p.account_id
+                WHERE p.id IN (:pids) AND a.status='ACTIVE' AND ai.provider='LOCAL' AND (
                   ai.provider_subject IN (:ids) OR EXISTS(SELECT 1 FROM agent_cards c WHERE c.login_id=ai.provider_subject)
                 )
                 """).param("pids", List.copyOf(playerIds)).param("ids", safeConfiguredIds()).query(UUID.class).list());
@@ -89,8 +95,9 @@ public class AgentAccounts {
     public List<Map<String, Object>> players() {
         return db.sql("""
                 SELECT p.id,p.nickname,p.coin_balance FROM players p
+                JOIN accounts a ON a.id=p.account_id
                 JOIN auth_identities ai ON ai.account_id=p.account_id
-                WHERE ai.provider='LOCAL' AND (
+                WHERE a.status='ACTIVE' AND ai.provider='LOCAL' AND (
                   ai.provider_subject IN (:ids) OR EXISTS(
                     SELECT 1 FROM agent_cards c WHERE c.login_id=ai.provider_subject AND c.enabled
                   )
@@ -99,6 +106,54 @@ public class AgentAccounts {
                 "playerId", rs.getObject("id", UUID.class),
                 "nickname", rs.getString("nickname"),
                 "coins", rs.getLong("coin_balance"))).list();
+    }
+
+    /** 관리자 에이전트 목록의 빠른 이름 변경. 플레이어 이름과 실행기 카드 이름을 한 트랜잭션에서 맞춘다. */
+    @Transactional
+    public AgentChange rename(UUID playerId, String value) {
+        AgentChange agent = editable(playerId);
+        String nickname = value == null ? "" : value.strip();
+        if (!NICKNAME.matcher(nickname).matches()) throw new ApiProblem(400, "INVALID_NICKNAME", "닉네임은 1~8글자입니다.");
+        List<String> existing = db.sql("""
+                SELECT nickname FROM players WHERE nickname IS NOT NULL AND id<>?
+                UNION SELECT nickname FROM agent_cards WHERE login_id<>?
+                """).params(playerId, agent.loginId()).query(String.class).list();
+        AgentNicknames.Rejection rejection = AgentNicknames.rejection(nickname, existing);
+        if (rejection != null) throw new ApiProblem(rejection.status(), rejection.code(), rejection.message());
+        try {
+            db.sql("UPDATE players SET nickname=? WHERE id=?").params(nickname, playerId).update();
+            db.sql("UPDATE agent_cards SET nickname=?,card=jsonb_set(card,'{nickname}',to_jsonb(CAST(? AS text)),true) WHERE login_id=?")
+                    .params(nickname, nickname, agent.loginId()).update();
+        } catch (DataIntegrityViolationException e) {
+            throw new ApiProblem(409, "ALREADY_EXISTS", "이미 쓰고 있는 닉네임입니다.");
+        }
+        return new AgentChange(playerId, agent.accountId(), agent.loginId(), nickname);
+    }
+
+    /** 기록과 외래키는 남기고 카드와 계정을 비활성화하는 관리자 소프트 삭제. */
+    @Transactional
+    public AgentChange retire(UUID playerId) {
+        AgentChange agent = editable(playerId);
+        db.sql("UPDATE agent_cards SET enabled=false WHERE login_id=?").param(agent.loginId()).update();
+        db.sql("UPDATE accounts SET status='DELETED',updated_at=now() WHERE id=?").param(agent.accountId()).update();
+        db.sql("""
+                INSERT INTO agent_runtime_controls(player_id,settings,updated_at) VALUES (?,jsonb_build_object('enabled',false),now())
+                ON CONFLICT (player_id) DO UPDATE SET settings=agent_runtime_controls.settings || EXCLUDED.settings,updated_at=now()
+                """).param(playerId).update();
+        positiveCache.remove(playerId);
+        return agent;
+    }
+
+    private AgentChange editable(UUID playerId) {
+        return db.sql("""
+                SELECT p.id,p.account_id,ai.provider_subject,p.nickname
+                FROM players p JOIN accounts a ON a.id=p.account_id AND a.status='ACTIVE'
+                JOIN auth_identities ai ON ai.account_id=p.account_id AND ai.provider='LOCAL'
+                JOIN agent_cards c ON c.login_id=ai.provider_subject
+                WHERE p.id=? AND c.enabled
+                """).param(playerId).query((rs, i) -> new AgentChange(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                        rs.getString(3), rs.getString(4))).optional()
+                .orElseThrow(() -> new ApiProblem(404, "AGENT_NOT_FOUND", "관리할 수 있는 에이전트를 찾지 못했습니다."));
     }
 
     /** 실행기가 읽을 활성 카드. 비밀번호나 세션 정보는 들어 있지 않다. */

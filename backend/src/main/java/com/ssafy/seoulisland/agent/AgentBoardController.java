@@ -12,7 +12,9 @@ import java.util.UUID;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -53,9 +55,10 @@ public class AgentBoardController {
     private final AdminAuditLog audit;
     private final AgentBoardPage pages;
     private final AgentMovement movement;
+    private final AgentRoster roster;
 
     public AgentBoardController(AgentBoard board, AgentAccounts accounts, AgentMind mind, JdbcClient db, JsonMapper json, AdminGuard admins,
-            AdminAuditLog audit, AgentBoardPage pages, AgentMovement movement) {
+            AdminAuditLog audit, AgentBoardPage pages, AgentMovement movement, AgentRoster roster) {
         this.pages = pages;
         this.movement = movement;
         this.board = board;
@@ -65,12 +68,19 @@ public class AgentBoardController {
         this.json = json;
         this.admins = admins;
         this.audit = audit;
+        this.roster = roster;
     }
 
     public record FullCreate(Map<String, Object> card, String reason) {
     }
 
     public record CommandMode(List<UUID> playerIds, String mode, String activity, String place, Integer hours, String reason) {
+    }
+
+    public record AgentRename(String nickname, String reason) {
+    }
+
+    public record AgentRemove(String reason) {
     }
 
     @GetMapping("/api/v1/admin/agents/board")
@@ -90,6 +100,31 @@ public class AgentBoardController {
             @RequestParam(required = false) String problem, @RequestParam(required = false) String sort) {
         admins.require(me.accountId());
         return pages.page(new AgentBoardPage.Query(page, size, q, status, place, goal, problem, sort));
+    }
+
+    @AdminWrite("AGENT_RENAME")
+    @PatchMapping("/api/v1/admin/agents/{playerId}")
+    public Map<String, Object> rename(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID playerId,
+            @RequestBody(required = false) AgentRename req) {
+        admins.require(me.accountId());
+        if (req == null) throw new ApiProblem(400, "INVALID_NICKNAME", "새 닉네임이 필요합니다.");
+        AgentAccounts.AgentChange changed = accounts.rename(playerId, req.nickname());
+        pages.invalidate();
+        audit.record(me.playerId(), "AGENT_RENAME", "PLAYER", playerId, reason(req.reason()),
+                Map.of("nickname", changed.nickname()));
+        return Map.of("playerId", playerId, "nickname", changed.nickname(), "changed", true);
+    }
+
+    @AdminWrite("AGENT_DELETE")
+    @DeleteMapping("/api/v1/admin/agents/{playerId}")
+    public Map<String, Object> remove(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID playerId,
+            @RequestBody(required = false) AgentRemove req) {
+        admins.require(me.accountId());
+        AgentAccounts.AgentChange changed = accounts.retire(playerId);
+        pages.invalidate();
+        audit.record(me.playerId(), "AGENT_DELETE", "PLAYER", playerId, reason(req == null ? null : req.reason()),
+                Map.of("nickname", changed.nickname(), "softDelete", true));
+        return Map.of("playerId", playerId, "nickname", changed.nickname(), "deleted", true);
     }
 
     /** 이동 관측 (작업지시 1번): 이동 중 · 서 있음 · 수단별 수 · 막힌 에이전트(오래된 순) · 붐비는 10m 칸 */
@@ -130,6 +165,12 @@ public class AgentBoardController {
         List<UUID> ids = req.playerIds() == null ? List.of() : new ArrayList<>(new LinkedHashSet<>(req.playerIds()));
         if (ids.isEmpty() || ids.size() > 100 || ids.stream().anyMatch(id -> !accounts.isAgent(id)))
             throw new ApiProblem(400, "INVALID_PLAYERS", "에이전트를 1~100명 선택해 주세요.");
+        List<UUID> clockedIn = List.of();
+        if (Set.of("once", "prefer").contains(req.mode())) {
+            Map<UUID, AgentRoster.Duty> duty = roster.dutySnapshot();
+            clockedIn = ids.stream().filter(id -> !duty.getOrDefault(id, new AgentRoster.Duty(false, null, "상태 없음")).onDuty()).toList();
+            if (!clockedIn.isEmpty()) roster.setDuty(me.playerId(), clockedIn, true);
+        }
         List<Map<String, Object>> results = new ArrayList<>();
         for (UUID id : ids) {
             results.add(switch (req.mode()) {
@@ -150,7 +191,8 @@ public class AgentBoardController {
                 default -> throw new ApiProblem(400, "INVALID_MODE", "once · prefer · clear · autonomous 중 하나입니다.");
             });
         }
-        Map<String, Object> out = Map.of("mode", req.mode(), "count", results.size(), "results", results);
+        Map<String, Object> out = Map.of("mode", req.mode(), "count", results.size(), "results", results,
+                "clockedIn", clockedIn.size());
         pages.invalidate();
         audit.record(me.playerId(), "AGENT_COMMAND_MODE", "AGENT_GROUP", null, reason, Map.of("mode", req.mode(), "count", results.size(),
                 "activity", String.valueOf(req.activity())));

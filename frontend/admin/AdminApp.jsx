@@ -16,6 +16,7 @@ import BattleOps from './BattleOps.jsx';
 import IslandHeatmap from './IslandHeatmap.jsx';
 import Retention from './Retention.jsx';
 import Players from './Players.jsx';
+import OnlinePlayers from './OnlinePlayers.jsx';
 import Notices from './Notices.jsx';
 import Audit from './Audit.jsx';
 import Ops from './Ops.jsx';
@@ -108,6 +109,7 @@ export default function AdminApp() {
         )}
         {tab === 'dashboard' && <Dashboard api={api} onOpenTab={go} />}
         {tab === 'players' && <Players focus={route.player} initialFilter={route.filter} api={api} onSelect={openPlayer} />}
+        {tab === 'active-accounts' && <OnlinePlayers api={api} onOpenPlayer={openPlayer} />}
         {tab === 'story' && <MainStoryFunnel api={api} />}
         {tab === 'economy' && <><EconomyMetrics api={api} /><IncomeBalance api={api} /></>}
         {tab === 'heatmap' && <IslandHeatmap />}
