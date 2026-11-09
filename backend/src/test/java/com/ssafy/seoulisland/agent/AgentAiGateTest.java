@@ -26,6 +26,29 @@ class AgentAiGateTest {
     }
 
     @Test
+    void perAgentAndGlobalBudgetsRejectCallsUntilTheNextMinute() {
+        var g = new AgentAiGate(mock(JdbcClient.class, RETURNS_DEEP_STUBS), 2, 8, 2, 3);
+        var now = java.time.Instant.parse("2026-11-09T00:00:00Z");
+        g.clock(java.time.Clock.fixed(now, java.time.ZoneOffset.UTC));
+        UUID player = UUID.randomUUID();
+        AtomicInteger calls = new AtomicInteger();
+        java.util.function.Supplier<Optional<String>> answer = () -> {
+            calls.incrementAndGet();
+            return Optional.of("ok");
+        };
+        for (int i = 0; i < 2; i++)
+            assertThat(g.think(player, "chat", AgentAiGate.Priority.NORMAL, "s", "u", Duration.ZERO, answer)).contains("ok");
+        assertThat(g.think(player, "chat", AgentAiGate.Priority.NORMAL, "s", "u", Duration.ZERO, answer)).isEmpty();
+        assertThat(calls).hasValue(2);
+        assertThat(g.think(UUID.randomUUID(), "chat", AgentAiGate.Priority.NORMAL, "s", "u", Duration.ZERO, answer)).contains("ok");
+        assertThat(g.think(UUID.randomUUID(), "chat", AgentAiGate.Priority.NORMAL, "s", "u", Duration.ZERO, answer)).isEmpty();
+        assertThat(calls).hasValue(3);
+        g.clock(java.time.Clock.fixed(now.plusSeconds(60), java.time.ZoneOffset.UTC));
+        assertThat(g.think(player, "chat", AgentAiGate.Priority.NORMAL, "s", "u", Duration.ZERO, answer)).contains("ok");
+        assertThat(calls).hasValue(4);
+    }
+
+    @Test
     @DisplayName("줄 상태로 미리 건너뛰기: HIGH 는 절대 안 건너뛰고, NORMAL 은 줄이 차면, LOW 는 누가 기다리기만 해도")
     void 건너뛰기규칙() {
         assertThat(AgentAiGate.shed(AgentAiGate.Priority.HIGH, 100, 8)).isFalse();

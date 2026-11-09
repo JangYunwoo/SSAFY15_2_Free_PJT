@@ -48,8 +48,12 @@ class AgentSocialPlansApiTest {
     private String agent(String nickname) {
         String loginId = "sp" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         jdbc.update("INSERT INTO agent_cards(login_id,nickname,card) VALUES (?,?,CAST(? AS jsonb))", loginId, nickname, "{}");
-        api().send("POST", "/api/v1/auth/signup", Map.of("loginId", loginId, "password", "testpassword1", "nickname", nickname), null);
-        return api().send("POST", "/api/v1/auth/login", Map.of("loginId", loginId, "password", "testpassword1"), null).cookie();
+        Res signup = api().send("POST", "/api/v1/auth/signup", Map.of("loginId", loginId, "password", "testpassword1", "nickname", nickname), null);
+        assertThat(signup.status()).as("signup %s", signup.body()).isEqualTo(201);
+        Res login = api().send("POST", "/api/v1/auth/login", Map.of("loginId", loginId, "password", "testpassword1"), null);
+        assertThat(login.status()).as("login %s", login.body()).isEqualTo(200);
+        assertThat(login.cookie()).isNotNull();
+        return login.cookie();
     }
 
     private UUID player(String session) {
@@ -57,7 +61,7 @@ class AgentSocialPlansApiTest {
     }
 
     private static String suffix() {
-        return UUID.randomUUID().toString().substring(0, 6);
+        return UUID.randomUUID().toString().substring(0, 5);
     }
 
     private Map<String, Object> propose(UUID correlationId, String place, List<String> invitees) {
