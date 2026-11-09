@@ -1,4 +1,17 @@
 export default Object.freeze({
+  errorOutstandingLoan: "Repay your outstanding loans before buying another resident’s vehicle or design.",
+  errorCurrentPassword: "Your current password is incorrect.",
+  errorWithdrawalConfirmation: "Type DELETE to confirm.",
+  errorWithdrawalNotAllowed: "This account cannot use self-service deletion.",
+
+  accountWithdrawalTitle: "Delete account",
+  accountWithdrawalWarning: "Your homes and furniture will be reclaimed and outstanding loans forgiven. Vehicle listings will be cancelled. Your original designs and design listings will be held by the server, which will receive future sales proceeds. Existing buyer licenses and transaction history remain. This cannot be undone. Your login ID and nickname cannot be reused.",
+  accountWithdrawalPassword: "Current password (leave blank for GitLab-only accounts)",
+  accountWithdrawalConfirmation: "Type DELETE to confirm",
+  accountWithdrawalSubmit: "Permanently delete account",
+  accountWithdrawalBusy: "Deleting account…",
+  accountWithdrawalFailed: "Could not delete your account. Please try again.",
+
   // Admin console shell (side menu · login · maintenance banner · language)
   adminTitle: 'Donggle Seoul Admin',
   adminChecking: 'Checking…',

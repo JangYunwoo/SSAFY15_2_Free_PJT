@@ -5,6 +5,7 @@
 import { call, invalidateSession } from './v1.js';
 
 export const authApi = {
+  withdraw: (body) => call('DELETE', '/me/account', body),
   // POST /api/v1/auth/signup → 201 { player: { id, nickname, coinBalance } }
   signup: ({ loginId, password, email }) => call('POST', '/auth/signup', { loginId, password, email }),
   // POST /api/v1/auth/password-reset → 200 { temporaryPassword }

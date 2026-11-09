@@ -1,4 +1,17 @@
 export default Object.freeze({
+  errorOutstandingLoan: "남은 대출을 모두 갚은 뒤 다른 주민의 차량이나 디자인을 구매할 수 있어요.",
+  errorCurrentPassword: "지금 비밀번호가 올바르지 않아요.",
+  errorWithdrawalConfirmation: "확인란에 DELETE를 입력해 주세요.",
+  errorWithdrawalNotAllowed: "이 계정은 일반 탈퇴를 사용할 수 없어요.",
+
+  accountWithdrawalTitle: "계정 탈퇴",
+  accountWithdrawalWarning: "탈퇴하면 집과 가구가 회수되고 남은 대출은 면제되어 종료됩니다. 차량 판매 글은 중단되고, 직접 만든 디자인과 디자인 판매 글은 서버가 보관하며 이후 판매대금은 서버에 귀속됩니다. 기존 구매자의 사용권과 거래 기록은 유지됩니다. 계정은 복구할 수 없으며 사용한 아이디·닉네임은 다시 사용할 수 없습니다.",
+  accountWithdrawalPassword: "현재 비밀번호 (GitLab 전용 계정은 비워 두세요)",
+  accountWithdrawalConfirmation: "탈퇴하려면 DELETE를 입력해 주세요",
+  accountWithdrawalSubmit: "계정 영구 탈퇴",
+  accountWithdrawalBusy: "탈퇴 처리 중…",
+  accountWithdrawalFailed: "탈퇴하지 못했어요. 다시 시도해 주세요.",
+
   // 관리자 콘솔 셸 (왼쪽 메뉴 · 로그인 · 점검 띠 · 언어)
   adminTitle: '동글서울 관리자',
   adminChecking: '확인 중…',
