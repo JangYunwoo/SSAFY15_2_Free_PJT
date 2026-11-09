@@ -40,6 +40,27 @@ grep -Fq 'node scripts/nightly-master-promotion.mjs' <<<"$promotion" || { echo "
   exit 1
 }
 
+# 2026-11-09: MR affected backend tests run in ONE job (one compile), serialized across pipelines on the shared runner;
+# only full runs (schedule, `full-tests` label) split into two shards.
+job_block() { tr -d '\r' < "$pipeline" | awk -v job="$1:" '$0 == job {on=1; print; next} on && /^[A-Za-z0-9_.-]+:/ {exit} on {print}'; }
+backend_mr="$(job_block backend-test)"
+backend_full="$(job_block backend-test-full)"
+frontend="$(job_block frontend-test)"
+[[ -n "$backend_mr" && -n "$backend_full" ]] || { echo "backend-test and backend-test-full jobs are required" >&2; exit 1; }
+if grep -Eq '^  parallel:' <<<"$backend_mr"; then echo "MR backend-test must be a single job (no parallel)" >&2; exit 1; fi
+grep -Fqx '  resource_group: ec2-test-backend' <<<"$backend_mr" || { echo "backend-test needs resource_group ec2-test-backend" >&2; exit 1; }
+grep -Fqx '  resource_group: ec2-test-frontend' <<<"$frontend" || { echo "frontend-test needs resource_group ec2-test-frontend" >&2; exit 1; }
+grep -Fqx '  parallel: 2' <<<"$backend_full" || { echo "backend-test-full keeps the 2-shard full run" >&2; exit 1; }
+for rule in '    - if: $CI_PIPELINE_SOURCE == "schedule"' "    - if: '\$CI_PIPELINE_SOURCE == \"merge_request_event\" && \$CI_MERGE_REQUEST_LABELS =~ /(^|,)full-tests(,|\$)/'"; do
+  grep -Fqx -- "$rule" <<<"$backend_full" || { echo "backend-test-full must run for: $rule" >&2; exit 1; }
+  # The MR job stands down for full runs so a full pipeline never compiles three times.
+  grep -A1 -Fx -- "$rule" <<<"$backend_mr" | grep -Fqx '      when: never' || { echo "backend-test must not run for: $rule" >&2; exit 1; }
+done
+grep -Fq 'TEST_MODE: full' <<<"$backend_full" || { echo "backend-test-full must use TEST_MODE full" >&2; exit 1; }
+grep -Fq 'TEST_MODE: related' <<<"$backend_mr" || { echo "backend-test must use TEST_MODE related" >&2; exit 1; }
+grep -Fq 'bash scripts/run-backend-tests.sh "$TEST_MODE"' "$pipeline" || { echo "single-job backend run missing" >&2; exit 1; }
+grep -Fq "git show FETCH_HEAD:frontend/scripts/run-tests.mjs" <<<"$frontend" || { echo "frontend-test must use develop's selector" >&2; exit 1; }
+
 # A successful master deployment is followed by a guarded master -> develop backmerge.
 deploy_stage_line="$(grep -n '^  - deploy$' "$pipeline" | cut -d: -f1)"
 sync_stage_line="$(grep -n '^  - sync$' "$pipeline" | cut -d: -f1)"
