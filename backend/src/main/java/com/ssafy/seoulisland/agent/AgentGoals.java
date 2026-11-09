@@ -243,9 +243,11 @@ public class AgentGoals {
                         : abandoned(g.abandonWhen(), g.failures(), now) ? "ABANDONED" : status;
                 if (apply) {
                     db.sql("""
-                            UPDATE agent_goals SET status=?, progress=?, updated_at=?, finished_at=CASE WHEN ? IN ('DONE','ABANDONED') THEN CAST(? AS timestamptz) ELSE NULL END
+                            UPDATE agent_goals SET status=?, progress=?, updated_at=?, finished_at=?
                             WHERE id=?
-                            """).params(next, (float) progress, Timestamp.from(now), next, Timestamp.from(now), g.id()).update();
+                            """).params(next, (float) progress, Timestamp.from(now),
+                            // PostgreSQL 은 CASE 안의 ? 를 text 로 읽어 timestamptz 칸에 넣지 못한다. 값을 자바에서 정한다
+                            Set.of("DONE", "ABANDONED").contains(next) ? Timestamp.from(now) : null, g.id()).update();
                     if (!next.equals(status)) {
                         fact(playerId, g, next, now);
                         if ("ABANDONED".equals(next)) abandonChildren(playerId, g.key(), now);
@@ -340,8 +342,9 @@ public class AgentGoals {
         Map<String, Object> blocker = Map.of("code", req.code(), "detail", String.valueOf(AgentMind.clip(req.detail(), 200)), "at", now.toString());
         db.sql("""
                 UPDATE agent_goals SET failures=?, status=?, blocker=CAST(? AS jsonb), updated_at=?,
-                  finished_at=CASE WHEN ?='ABANDONED' THEN CAST(? AS timestamptz) ELSE NULL END WHERE id=?
-                """).params(failures, status, json.writeValueAsString(blocker), Timestamp.from(now), status, Timestamp.from(now), goalId).update();
+                  finished_at=? WHERE id=?
+                """).params(failures, status, json.writeValueAsString(blocker), Timestamp.from(now),
+                "ABANDONED".equals(status) ? Timestamp.from(now) : null, goalId).update();
         if ("ABANDONED".equals(status)) {
             fact(playerId, g, status, now);
             abandonChildren(playerId, g.key(), now);
