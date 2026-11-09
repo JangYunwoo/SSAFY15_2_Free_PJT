@@ -4,11 +4,11 @@ import { FpsPresentation } from './game/fps/presentation.js';
 import { FpsInterface } from './game/fps/interface.js';
 import { BattlePointerLock } from './game/minigames/battlePointerLock.js';
 import { getWeapon, weaponIdForKey } from './game/fps/weapons.js';
-import { practiceWeapons, cyclePracticeWeapon, equipPracticeWeapon, selectPracticeSlot } from './game/fps/practice-weapons.js';
+import { practiceWeapons, cyclePracticeWeapon, equipPracticeWeapon, practiceLoadout, cyclePracticeSlot } from './game/fps/practice-weapons.js';
 import { openBattleSettings } from './game/minigames/battleSettings.js';
 import { fpsMouseLook } from './game/fps/mouse-look.js';
 
-export function mountPractice({canvas,root,params,onLeave,yardWorld,battleGame}) {
+export function mountPractice({canvas,root,params,onLeave,yardWorld,battleGame,loadout}) {
 const {battle:battleEntry,allowed:allowedWeapons,initial:initialWeapon} = practiceWeapons(params);
 const arena = getFpsMap(params.get('map')) || getFpsMap();
 const keys = new Set();
@@ -17,29 +17,37 @@ let fireHeld = false, firePressed = false, aimHeld = false, jumpPressed = false,
 let kitHeld=false, kitPreview=false;
 let lastPad = {}, lastInput = {}, rearm = false;
 let inputMode = 'mouse';
-let wantedWeaponId = initialWeapon;
-let practiceGuns=getWeapon(initialWeapon).attackType==='melee'?[]:[initialWeapon];
-let practiceMelee=getWeapon(initialWeapon).attackType==='melee'?initialWeapon:null;
+let bootFailed=false;
+const slots=practiceLoadout(loadout,initialWeapon);
+let selectedSlot=Math.max(0,slots.includes(initialWeapon)?slots.indexOf(initialWeapon):slots.findIndex(Boolean));
+let wantedWeaponId = battleEntry ? slots[selectedSlot]||initialWeapon : initialWeapon;
+const armed=()=>!battleEntry || selectedSlot<3 && !!slots[selectedSlot];
 const ui = new FpsInterface(root, { onLeave,play, reset: restart, selectWeapon, allowedWeaponIds:allowedWeapons, mapId:arena.id,battleHud:battleEntry,
-  battleWeapons:()=>[...practiceGuns,...(practiceMelee?[practiceMelee]:[])],
+  battleWeapons:()=>slots.filter(Boolean),battleSlots:()=>slots,battleSlot:()=>selectedSlot,skipWelcome:battleEntry,
   onSettings:battleGame?()=>openBattleSettings(battleGame,()=>root.querySelector('[data-action=battle-settings]')?.focus(),'controls'):undefined,
   getGuide:battleGame?()=>battleGame.onboarding.enabled:undefined,
   toggleGuide:battleGame?()=>battleGame.onboarding.setEnabled(!battleGame.onboarding.enabled):undefined,
   selectMap(id) { const url = new URL(location.href); url.searchParams.set('map', id); location.assign(url); } });
 function selectWeapon(id) {
   if (!allowedWeapons.includes(id)) return;
-  kitHeld=kitPreview=false;
   if(battleEntry){
-    const slots=selectPracticeSlot(practiceGuns,practiceMelee,wantedWeaponId,id);practiceGuns=slots.guns;practiceMelee=slots.melee;
+    const index=slots.indexOf(id);if(index>=0)selectSlot(index);return;
   }
   wantedWeaponId = id; ui.setWeaponChoice(id);
 }
-function cycleWeapon(delta) { selectWeapon(cyclePracticeWeapon(allowedWeapons,wantedWeaponId,delta)); }
+function selectSlot(index) {
+  simulation?.stopBeams();simulation?.cancelPreparedAttacks();
+  fireHeld=firePressed=aimHeld=reloadPressed=false;
+  lastInput={...lastInput,fireHeld:false,aimHeld:false,reloadPressed:false,fireCancelled:true};ui.setAim(false);
+  selectedSlot=index;kitHeld=index===3;kitPreview=false;
+  if(slots[index]){wantedWeaponId=slots[index];ui.setWeaponChoice(wantedWeaponId);}
+}
+function cycleWeapon(delta) { if(battleEntry)selectSlot(cyclePracticeSlot(selectedSlot,delta));else selectWeapon(cyclePracticeWeapon(allowedWeapons,wantedWeaponId,delta)); }
 const lock = new BattlePointerLock(canvas, {
   allowed: () => (!!simulation || !!onLeave) && !disposed,
   onChange(locked) {
     clearInput(); accumulator = 0; previous = undefined;
-    if (locked && simulation) { ui.resume(); canvas.focus(); ui.error(''); }
+    if (locked) { if(simulation){ui.resume(); canvas.focus(); ui.error('');} }
     else if (inputMode === 'mouse') ui.pause();
   },
   onFailure() { ui.pause(); ui.error('마우스 잠금을 시작하지 못했어요. 계속 연습하기를 다시 눌러 주세요.'); },
@@ -53,7 +61,7 @@ function clearInput() {
   lastInput = {}; rearm = true; ui.setAim(false);
 }
 function play(mode = 'mouse') {
-  if (!simulation) return;
+  if (!simulation) { if(bootFailed){bootFailed=false;lock.request(true);void boot();}return; }
   inputMode = mode;
   presentation.enableAudio();
   if (mode === 'gamepad') {
@@ -62,9 +70,10 @@ function play(mode = 'mouse') {
   } else lock.request(true);
 }
 function restart(mode = 'mouse') {
+  if(!simulation){void boot();return;}
   const oldWalls=snapshot?.walls||[];
   simulation.reset(); if (battleEntry) equipInitialWeapon(); snapshot = simulation.snapshot();
-  selectWeapon(snapshot.rifle.weaponId);
+  if(!battleEntry)selectWeapon(snapshot.rifle.weaponId);
   yaw = arena.spawn.yaw; pitch = 0;
   presentation.reset();
   presentation.removeBattleWalls(oldWalls);
@@ -78,8 +87,8 @@ function pause() {
 function keyDown(event) {
   if (event.code === 'Escape') { if (battleGame?.settingsDialog?.open) return; if (ui.mode === 'playing') pause(); else if (battleGame && ui.mode === 'pause') play(inputMode); return; }
   if (ui.mode !== 'playing' || !lock.locked) return;
-  if (battleEntry && event.code==='Digit4') {event.preventDefault();if(!event.repeat && snapshot?.wallKits){clearInput();kitHeld=true;}return;}
-  const direct = battleEntry ? ({Digit1:practiceGuns[0],Digit2:practiceGuns[1],Digit3:practiceMelee})[event.code] : weaponIdForKey(event.code);
+  if (battleEntry && /^Digit[1-4]$/.test(event.code)) {event.preventDefault();if(!event.repeat)selectSlot(Number(event.code.slice(-1))-1);return;}
+  const direct = battleEntry ? undefined : weaponIdForKey(event.code);
   if (direct) { event.preventDefault(); if (!event.repeat) selectWeapon(direct); return; }
   if (event.code === 'KeyQ' || event.code === 'KeyE') { event.preventDefault(); if (!event.repeat) cycleWeapon(event.code === 'KeyQ' ? -1 : 1); return; }
   if (['Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyC', 'ControlLeft', 'KeyR', 'Tab'].includes(event.code)) event.preventDefault();
@@ -101,6 +110,7 @@ function mouseDown(event) {
     if(event.button===0)placeWall();
     return;
   }
+  if(!armed())return;
   if (event.button === 0) { fireHeld = true; firePressed = true; }
   if (event.button === 2) { aimHeld = battleGame?.controls.aimMode === 'toggle' ? !aimHeld : true; ui.setAim(aimHeld); }
 }
@@ -111,7 +121,6 @@ function mouseUp(event) {
 function placeWall() {
   if(simulation.placeWall(yaw,pitch)){
     kitPreview=false;snapshot=simulation.snapshot();presentation.syncBattleField({walls:snapshot.walls});
-    if(!snapshot.wallKits)kitHeld=false;
   }
 }
 function contextMenu(event) { event.preventDefault(); }
@@ -135,12 +144,12 @@ function gamepad(dt) {
   rearm = false;
   if (edge(4)) cycleWeapon(-1);
   if (edge(5)) cycleWeapon(1);
-  if (battleEntry && edge(15) && snapshot?.wallKits) { clearInput();kitHeld=true; }
+  if (battleEntry && edge(15)) selectSlot(3);
   if (kitHeld && edge(7)) placeWall();
   if (kitHeld && edge(6)) kitPreview=!kitPreview;
   yaw -= deadzone(pad.axes[2]) * dt * 2.4;
   pitch = Math.max(-1.48, Math.min(1.48, pitch - deadzone(pad.axes[3]) * dt * 1.8));
-  const input = { moveX: deadzone(pad.axes[0]), moveZ: -deadzone(pad.axes[1]), fireHeld: !kitHeld&&buttons[7], aimHeld: !kitHeld&&buttons[6], crouchHeld: buttons[1], sprintHeld: buttons[10], jumpPressed: edge(0), reloadPressed: edge(2) };
+  const input = { moveX: deadzone(pad.axes[0]), moveZ: -deadzone(pad.axes[1]), fireHeld: armed()&&buttons[7], aimHeld: armed()&&buttons[6], crouchHeld: buttons[1], sprintHeld: buttons[10], jumpPressed: edge(0), reloadPressed: armed()&&edge(2) };
   lastPad = buttons;
   return input;
 }
@@ -150,7 +159,7 @@ function frame(now) {
   previous = now;
   const pad = gamepad(dt);
   if (simulation && ui.mode === 'playing' && (inputMode === 'gamepad' || lock.locked)) {
-    const input = { moveX: (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0) + (pad.moveX || 0), moveZ: (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0) + (pad.moveZ || 0), yaw, pitch, fireHeld: !kitHeld&&(fireHeld || pad.fireHeld), aimHeld: !kitHeld&&(aimHeld || pad.aimHeld), crouchHeld: keys.has('KeyC') || keys.has('ControlLeft') || pad.crouchHeld, sprintHeld: keys.has('ShiftLeft') || pad.sprintHeld, jumpPressed: jumpPressed || pad.jumpPressed, reloadPressed: !kitHeld&&(reloadPressed || pad.reloadPressed) };
+    const input = { moveX: (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0) + (pad.moveX || 0), moveZ: (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0) + (pad.moveZ || 0), yaw, pitch, fireHeld: armed()&&(fireHeld || pad.fireHeld), fireCancelled:!armed(), aimHeld: armed()&&(aimHeld || pad.aimHeld), crouchHeld: keys.has('KeyC') || keys.has('ControlLeft') || pad.crouchHeld, sprintHeld: keys.has('ShiftLeft') || pad.sprintHeld, jumpPressed: jumpPressed || pad.jumpPressed, reloadPressed: armed()&&(reloadPressed || pad.reloadPressed) };
     input.weaponId = wantedWeaponId;
     jumpPressed = input.jumpPressed; reloadPressed = input.reloadPressed;
     accumulator += dt;
@@ -171,25 +180,27 @@ function frame(now) {
     ui.setAim(!!input.aimHeld && !['reloading','switching'].includes(snapshot.rifle.phase));
   }
   if (snapshot) {
-    if(battleEntry){const wall=kitHeld&&kitPreview?simulation.previewWall(yaw,pitch):null;presentation.showWallKit(kitHeld,wall);ui.updateBattleKit({count:snapshot.wallKits,cooldown:snapshot.wallCooldown,held:kitHeld,preview:kitPreview,valid:!!wall});}
-    const renderInput = ui.mode === 'playing' ? { ...lastInput, yaw, pitch, weaponId: wantedWeaponId, fireHeld: fireHeld || pad.fireHeld } : { fireCancelled: true };
-    presentation.render({ ...snapshot, armed:!kitHeld, player: { ...snapshot.player, yaw, pitch } }, dt, renderInput, { active: ui.mode === 'playing', effectsActive: ui.mode === 'playing', localBeam: ui.mode === 'playing' && !kitHeld ? simulation.previewBeam(renderInput) : null });
+    if(battleEntry){const wall=kitHeld&&kitPreview?simulation.previewWall(yaw,pitch):null;presentation.showWallKit(kitHeld&&snapshot.wallKits>0,wall);ui.updateBattleKit({count:snapshot.wallKits,cooldown:snapshot.wallCooldown,held:kitHeld,preview:kitPreview,valid:!!wall});}
+    presentation.setMotionEnabled(battleGame?.controls.motionEnabled!==false);
+    root.dataset.motion=presentation.motionEnabled?'on':'off';
+    const renderInput = ui.mode === 'playing' ? { ...lastInput, yaw, pitch, weaponId: wantedWeaponId, fireHeld: armed()&&(fireHeld || pad.fireHeld),fireCancelled:!armed() } : { fireCancelled: true };
+    presentation.render({ ...snapshot, armed:armed(), player: { ...snapshot.player, yaw, pitch } }, dt, renderInput, { active: ui.mode === 'playing', effectsActive: ui.mode === 'playing', localBeam: ui.mode === 'playing' && armed() ? simulation.previewBeam(renderInput) : null });
   }
   requestAnimationFrame(frame);
 }
-function equipInitialWeapon() { equipPracticeWeapon(simulation,initialWeapon); }
+function equipInitialWeapon() { equipPracticeWeapon(simulation,wantedWeaponId); }
 async function boot() {
   try {
     await document.fonts.ready;
-    presentation = await FpsPresentation.create(canvas, arena, {yardWorld});
+    presentation = await FpsPresentation.create(canvas, arena, {yardWorld,motionEnabled:battleGame?.controls.motionEnabled!==false});
     if (disposed) { presentation.dispose(); return; }
     simulation = await createFpsSimulation(arena,{battlePractice:battleEntry});
     if (disposed) { simulation.dispose(); return; }
     if (battleEntry) equipInitialWeapon(); snapshot = simulation.snapshot(); if(battleEntry)ui.updateBattleKit({count:snapshot.wallKits,cooldown:snapshot.wallCooldown,held:false,preview:false,valid:false}); ui.setWeaponChoice(initialWeapon); ui.update(snapshot); ui.ready();
-    if(onLeave && lock.locked){ui.resume();canvas.focus();presentation.enableAudio();}
+    if(onLeave && lock.locked){ui.resume();canvas.focus();presentation.enableAudio();}else if(battleEntry)ui.pause();
     if (import.meta.env.DEV) window.fpsPrototype = { map: () => arena, teleport(pose) { const state = simulation.checkpoint(); Object.assign(state.player, pose, { vx:0, vy:0, vz:0 }); state.position = { x:state.player.x, y:state.player.y + (state.player.stance === 'crouched' ? .575 : .9), z:state.player.z }; simulation.restore(state); snapshot=simulation.snapshot(); yaw=state.player.yaw; pitch=state.player.pitch; presentation.reset(); }, weapon:()=>presentation.weaponSnapshot(), snapshot: () => simulation.snapshot(), view: () => ({ yaw: presentation.camera.rotation.y, pitch: presentation.camera.rotation.x, inputMode, pointerMode: lock.mode }), get mode() { return ui.mode; }, get locked() { return lock.locked; } };
     requestAnimationFrame(frame);
-  } catch (error) { if (!disposed) {lock.release();ui.error(`사격장을 준비하지 못했어요. ${error.message}`); } }
+  } catch (error) { if (!disposed) {bootFailed=true;simulation?.dispose();simulation=undefined;snapshot=undefined;presentation?.dispose();presentation=undefined;lock.release();ui.pause();ui.error(`사격장을 준비하지 못했어요. ${error.message}`); } }
 }
 function dispose() {
   if (disposed) return;

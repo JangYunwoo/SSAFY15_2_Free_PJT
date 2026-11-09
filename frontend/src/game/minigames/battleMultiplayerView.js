@@ -97,7 +97,7 @@ export class BattleMultiplayerView{
       const gallery=el('section');content.append(gallery);
       const galleryRoot=this.root;gallery.textContent='무기 컬렉션 준비 중…';
       void import('./battleWeaponGallery.js').then(({createWeaponGallery})=>{
-        if(!this.disposed&&this.root===galleryRoot&&this.screen==='entry')this.galleryDispose=createWeaponGallery(gallery);
+        if(!this.disposed&&this.root===galleryRoot&&this.screen==='entry')this.galleryDispose=createWeaponGallery(gallery,{motionEnabled:()=>this.callbacks.getMotionEnabled?.()!==false});
       }).catch(()=>{if(gallery.isConnected)gallery.textContent='무기 컬렉션을 불러오지 못했어요. 무기 탭에서 다시 확인해 주세요.';});
       this.errorNode=el('p',null,'battle-multi-error');this.errorNode.setAttribute('role','alert');content.append(this.errorNode);
       this.focusFirst();
@@ -224,7 +224,7 @@ export class BattleMultiplayerView{
   handleEscape(){if(!this.dialogs.length)return false;this.closeDialog();return true;}
   openCreate(){
     if(this.pending.size||this.externalBusy)return;const d=this.openDialog(COPY.create,'방장이 모두의 준비를 확인하고 시작합니다.'),nameLabel=el('label','방 이름'),name=el('input');name.name='roomName';name.maxLength=32;name.value='동글서울 한 판';name.autocomplete='off';nameLabel.append(name);
-    const modeLabel=el('label','경기 방식'),mode=el('select');for(const [value,label]of [['team','2팀전 · 같은 팀 공격 없음'],['solo','개인전 · 마지막 한 명']]){const option=el('option',label);option.value=value;mode.append(option);}modeLabel.append(mode);
+    const modeLabel=el('label','경기 방식'),mode=el('select');for(const [value,label]of [['solo','개인전 · 마지막 한 명'],['team','2팀전 · 같은 팀 공격 없음']]){const option=el('option',label);option.value=value;mode.append(option);}modeLabel.append(mode);
     const privacy=el('label',null,'battle-multi-check'),privateInput=el('input');privateInput.type='checkbox';privacy.append(privateInput,el('span','초대 코드로만 참가'));d.body.append(nameLabel,modeLabel,privacy);
     const picker=this.callbacks.onMap&&this.mapPicker('경기장');
     if(picker)d.body.insertBefore(picker,privacy);

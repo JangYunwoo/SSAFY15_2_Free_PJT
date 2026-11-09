@@ -15,12 +15,12 @@ test('the same garden background stays visible across the four menu tabs',()=>{
   assert.equal(showGardenFlight({...game,presentation:{ready:false}}),false);
 });
 
-test('garden flight moves above the map, pauses while hidden and frames the opening for reduced motion',t=>{
+test('garden flight moves by default, pauses while hidden and freezes until game motion is enabled again',t=>{
   const original = globalThis.document;
   globalThis.document = { hidden:false };
   t.after(()=>{if(original)globalThis.document=original;else delete globalThis.document;});
   const flight = Object.assign(Object.create(BattleGardenFlight.prototype),{
-    camera:new PerspectiveCamera(), target:new Vector3(), elapsed:0, motion:{matches:false}
+    camera:new PerspectiveCamera(), target:new Vector3(), elapsed:0
   });
   let frames=0;
   const renderer={render(){frames++;}};
@@ -35,9 +35,12 @@ test('garden flight moves above the map, pauses while hidden and frames the open
   globalThis.document.hidden=false;
   flight.render(renderer,2,20000);
   assert.equal(before,flight.elapsed);
-  flight.motion.matches=true;
-  flight.render(renderer,1,20050);
-  assert.ok(flight.camera.position.equals(opening));
+  const frozen=flight.camera.position.clone();
+  flight.render(renderer,1,20050,false);
+  flight.render(renderer,1,20100,false);
+  assert.ok(flight.camera.position.equals(frozen));
+  flight.render(renderer,1,20150,true);
+  assert.ok(flight.camera.position.distanceTo(frozen)>0);
   assert.equal(flight.camera.aspect,1);
 });
 

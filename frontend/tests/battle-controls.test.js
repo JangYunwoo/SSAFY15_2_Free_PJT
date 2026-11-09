@@ -86,3 +86,15 @@ test('quality recovery has hysteresis and quickly backs off when a higher tier o
   for(let i=0;i<150;i++)budget.update(now+=25,true);assert.equal(budget.tier,0);
   for(let i=0;i<1000;i++)budget.update(now+=8,true);assert.equal(budget.tier,0,'Do not bounce resolution back during a brief recovery');
 });
+test('game motion defaults on independently of OS preferences and persists an explicit off choice',()=>{
+  assert.equal(normalizeBattleControls().motionEnabled,true);
+  assert.equal(normalizeBattleControls({sensitivity:.5}).motionEnabled,true);
+  assert.equal(normalizeBattleControls({motionEnabled:'false'}).motionEnabled,true);
+  const values=new Map(),storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value)};
+  for(const motionEnabled of [false,true]){
+    assert.equal(saveBattleControls(storage,{motionEnabled}),true);
+    assert.equal(loadBattleControls(storage).motionEnabled,motionEnabled);
+  }
+  assert.equal(loadBattleControls({getItem(){throw Error('denied');}}).motionEnabled,true);
+  assert.equal(saveBattleControls({setItem(){throw Error('full');}},{motionEnabled:false}),false);
+});

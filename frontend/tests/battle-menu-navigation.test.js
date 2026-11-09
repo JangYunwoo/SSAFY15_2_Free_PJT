@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {battleMenuNavigation} from '../src/game/minigames/battleMenuNavigation.js';
+import {battleMenuNavigation,leaveBattleToWorld,resumeBattleWorld} from '../src/game/minigames/battleMenuNavigation.js';
 
 test('navigation marks the current page and routes each destination', t=>{
   const previous=globalThis.document, calls=[];
@@ -15,4 +15,18 @@ test('navigation marks the current page and routes each destination', t=>{
   assert.deepEqual(calls,['play','catalog','practice','history']);
   const guarded=battleMenuNavigation(game,'catalog',()=>false);guarded.children[0].onclick();
   assert.deepEqual(calls,['play','catalog','practice','history']);
+});
+
+test('returning from the island uses its existing game exit while standalone requests a world resume',async()=>{
+  const calls=[];
+  leaveBattleToWorld({ctx:{returnToWorld:()=>calls.push('island')}},url=>calls.push(url));
+  leaveBattleToWorld({ctx:{}},url=>calls.push(url));
+  assert.deepEqual(calls,['island','/?returnFrom=battle']);
+  const history={replaceState(_state,_title,url){calls.push(url.pathname+url.search);}};
+  const engine={saved:()=>({name:'주민'}),async continueGame(){calls.push('continue');}};
+  assert.equal(await resumeBattleWorld(engine,new URL('https://example.test/?returnFrom=battle&keep=1'),history),true);
+  assert.deepEqual(calls.slice(-2),['/?keep=1','continue']);
+  assert.equal(await resumeBattleWorld(engine,new URL('https://example.test/'),history),false);
+  assert.equal(await resumeBattleWorld({...engine,saved:()=>null},new URL('https://example.test/?returnFrom=battle'),history),false);
+  assert.equal(calls.filter(value=>value==='continue').length,1);
 });

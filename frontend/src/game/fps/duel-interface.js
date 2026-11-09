@@ -35,6 +35,7 @@ export class FpsDuelInterface {
       </div></div>`;
     this.screen = root.querySelector('.fps-screen');
     this.menu = root.querySelector('.fps-menu');
+    root.querySelector('.fps-hud').append(root.querySelector('[data-charge-hud]'));
     this.controls = Object.fromEntries([...root.querySelectorAll('[data-action]')].map(node => [node.dataset.action, node]));
     this.lobby = root.querySelector('[data-lobby]');
     this.lobby.insertAdjacentHTML('afterbegin', mapChoices(actions.mapId));
@@ -93,7 +94,7 @@ export class FpsDuelInterface {
   message(message) {
     this.root.querySelector('.fps-feedback').textContent = message;
     clearTimeout(this.messageTimer);
-    this.messageTimer = setTimeout(() => { this.root.querySelector('.fps-feedback').textContent = ''; }, 1000);
+    this.messageTimer = setTimeout(() => { this.root.querySelector('.fps-feedback').textContent = '';this.root.classList.remove('has-hit'); }, 1000);
   }
   setWeaponChoice(id) {
     if (!getWeapon(id)) return;
