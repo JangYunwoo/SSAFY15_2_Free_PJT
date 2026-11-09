@@ -11,6 +11,7 @@ import { World } from './world.js';
 import { preloadGroundBake } from './groundKinds.js';
 import { bootMeasure, startBootProgress } from './bootProgress.js';
 import { DayNight } from './daynight.js';
+import { precompileOtherSunShadow } from './worldShadow.js';
 import { SnowField } from './snowField.js';
 import { snowWeatherAt } from './snowWeather.js';
 import { buildSubway, STATIONS, LINE2 } from './subway.js';
@@ -1386,6 +1387,24 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       await nextFrame();
     }
     bootMeasure('preload', began);
+  }
+
+  // 반대쪽(해 그림자 켬/끔) 셰이더를 섬 장면 덩어리 몇 개씩 미리 컴파일 (타이틀 · 섬에서 해가 뜨고 질 때 셰이더를 통째로 새로 만들며 멈추지 않게)
+  //  한꺼번에 하면 프로그램 100여 개를 만들고(0.25초) GPU 가 번역하는 동안 다음 프레임이 기다려 0.8초 멈춤
+  //  → 한 프레임에 새 프로그램 3개 · 6ms 까지만 · 다 준비될 때까지 기다린 뒤 다음 묶음
+  async function precompileOtherSunShadowSlowly(budget = 6, perStep = 3) {
+    const began = performance.now(), kids = [...world.scene.children];
+    const nextFrame = () => new Promise((r) => { const t = setTimeout(r, 100); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r, 0); }); });
+    while (kids.length) {
+      const t0 = performance.now(), made = renderer.info.programs?.length ?? 0, waits = [];
+      while (kids.length && performance.now() - t0 < budget && (renderer.info.programs?.length ?? 0) - made < perStep) {
+        const kid = kids.shift();
+        if (kid.parent === world.scene && !kid.isLight) waits.push(precompileOtherSunShadow(renderer, kid, world.scene, world.sun, camera));
+      }
+      await Promise.all(waits);
+      await nextFrame();
+    }
+    bootMeasure('other-sun-shadow', began);
   }
 
   function rebuildPlayer(look = S.look) {
@@ -5191,6 +5210,10 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
 
   rebuildPlayer();
   setMode('title');
+  // 지금 섬 시각의 낮밤(밤이면 해 그림자 끔)을 먼저 맞춤 → 미리 컴파일 · GPU 올리기가 타이틀에서 실제로 쓸 셰이더를 만듦
+  //  (안 맞추면 그림자 켠 셰이더만 만들어 두고, 밤인 타이틀 첫 프레임에 재질 셰이더 50여 개를 새로 만드느라 처음 쓰는 브라우저에서 3초 멈춤)
+  tickClock(0);
+  dayNight.update(gameMinutes / 60, 0, camera);
   boot.step('warm');
   const warmAt = performance.now();
   await warmUp(world.scene, camera);
@@ -5198,6 +5221,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   await preloadIslandSlowly((k) => boot.progress('warm', k)); // 섬을 GPU 에 나눠 올림 (타이틀이 멈추지 않게 · 막대가 같이 참)
   boot.finish();
   raf = requestAnimationFrame(frame);
+  // 타이틀이 뜬 뒤 반대쪽(해 그림자 켬/끔) 셰이더도 뒤에서 조금씩 컴파일 → 해가 뜨고 질 때 멈추지 않게
+  setTimeout(() => { precompileOtherSunShadowSlowly(); }, 1500);
 
   // ---------- React가 부르는 함수들 ----------
   const api = {
