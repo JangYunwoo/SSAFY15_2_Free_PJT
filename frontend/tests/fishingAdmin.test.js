@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dexRows, fishingAdminApi, mixSum, mixValid } from '../admin/fishingAdmin.js';
+import { dexRows, fishingAdminApi, mixSum, mixValid, paceSummary } from '../admin/fishingAdmin.js';
 
 test('grade mix is saveable only with five grades in range summing to 100', () => {
   const ok = { 'S+': 0, S: 0.5, A: 5.5, B: 22, C: 72 };
@@ -67,4 +67,18 @@ test('dex rows sort by rank and name unobtained species from speciesName', () =>
   assert.equal(rows[1].count, 0);
   assert.equal(rows[1].bestCm, null);
   assert.deepEqual(dexRows(null), []);
+});
+
+test('fishing pace panel reads the read-only pace endpoint and summarises the last 24 hours', async () => {
+  const calls = [];
+  const api = fishingAdminApi(async (...args) => { calls.push(args); return {}; }, () => 'k1');
+  await api.pace();
+  await api.pace(20);
+  assert.deepEqual(calls[0], ['GET', '/admin/fishing/pace?limit=100']);
+  assert.deepEqual(calls[1], ['GET', '/admin/fishing/pace?limit=20']);
+  assert.equal(paceSummary([]), '최근 24시간 기록 없음');
+  assert.equal(paceSummary(null), '최근 24시간 기록 없음');
+  assert.equal(paceSummary([{ kind: 'COOLDOWN', count: 1, players: 1 }, { kind: 'WARN', count: 3, players: 2 }]),
+    '쉬어가기 1회 (1명) · 경고 3회 (2명)');
+  assert.equal(paceSummary([{ kind: 'OTHER', count: 9, players: 9 }]), '최근 24시간 기록 없음');
 });
