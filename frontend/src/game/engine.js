@@ -8,6 +8,7 @@ import {ConstructionSoloSession,needsLegacyConstructionWorkshop} from './constru
 import * as THREE from 'three';
 import { Avatar, defaultLook } from './character.js';
 import { World } from './world.js';
+import { preloadGroundBake } from './groundKinds.js';
 import { bootMeasure, startBootProgress } from './bootProgress.js';
 import { DayNight } from './daynight.js';
 import { SnowField } from './snowField.js';
@@ -235,11 +236,14 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 1100);
 
   const realCars = preloadRealCars(); // 실제 차 모델 차체(스포츠카): 글꼴 기다리는 동안 같이 받음 · 차를 만들기 전에 끝냄
+  // 땅 그림 바닥 종류 (배포 빌드가 구워 둔 52KB · groundKinds.js): 글꼴 기다리는 동안 같이 받음 · 못 받으면 섬 짓기가 그 자리에서 계산
+  const groundBake = import('virtual:ground-bake').then((mod) => preloadGroundBake(mod.default)).catch(() => false);
   await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]);
   // 글꼴은 글자 범위별 조각(public/fonts/game-fonts.css): 캔버스(간판 · 이름판)에 그릴 게임 글자가 든 조각을 먼저 받음
   await Promise.all([document.fonts.load('20px Jua', JUA_TEXT), FALLBACK_TEXT && document.fonts.load('20px "Gothic A1"', FALLBACK_TEXT)]).catch(() => {});
   boot.done('fonts'); boot.step('world');
   await new Promise((r) => setTimeout(r, 50));
+  await groundBake;
   const worldAt = performance.now();
   const world = new World();
   bootMeasure('new-world', worldAt);
