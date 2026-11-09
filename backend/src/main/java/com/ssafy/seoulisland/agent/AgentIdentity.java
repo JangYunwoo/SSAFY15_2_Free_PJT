@@ -144,8 +144,28 @@ public final class AgentIdentity {
      * 닉네임 유형은 언어권에 맞추되 한국어권도 라틴 게임형 이름을 쓰기도 한다 (사람들처럼)
      */
     public static Map<String, Object> draw(Random rng) {
+        return draw(rng, FOREIGN_TARGET);
+    }
+
+    /** 작업지시 5번: 외국인(외국어권) 에이전트 목표 비율 — 150명 기준 약 45명 */
+    public static final double FOREIGN_TARGET = 0.30;
+
+    /**
+     * 지금 비율이 목표보다 낮으면 외국어권을 더, 높으면 덜 뽑는다 (기존 에이전트는 지우지 않고 새로 만드는 쪽으로 맞춤).
+     * share: 지금 켜진 카드 중 외국어권 비율 (모르면 목표 그대로)
+     */
+    public static double foreignChance(Double share) {
+        if (share == null) return FOREIGN_TARGET;
+        if (share < FOREIGN_TARGET - 0.02) return Math.min(0.8, FOREIGN_TARGET + (FOREIGN_TARGET - share) * 3);
+        if (share > FOREIGN_TARGET + 0.05) return 0.1;
+        return FOREIGN_TARGET;
+    }
+
+    /** foreign: 외국어권을 뽑을 확률. 외국어권 안에서는 영어 40% · 일본어 33% · 중국어 27% (예전 12 : 10 : 8) */
+    public static Map<String, Object> draw(Random rng, double foreign) {
         double r = rng.nextDouble();
-        String locale = r < 0.70 ? "ko-KR" : r < 0.82 ? "en-US" : r < 0.92 ? "ja-JP" : "zh-CN";
+        double f = rng.nextDouble();
+        String locale = r >= foreign ? "ko-KR" : f < 0.4 ? "en-US" : f < 0.733 ? "ja-JP" : "zh-CN";
         String primary = locale.substring(0, 2);
         String level;
         List<String> languages = new ArrayList<>();
