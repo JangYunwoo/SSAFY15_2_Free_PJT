@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { vehicleMarket, vehicleMarketMessage, validPrice } from '../api/vehicleMarketApi.js';
+import { statsLine, tiersOf, vehicleMarket, vehicleMarketMessage, validPrice } from '../api/vehicleMarketApi.js';
 import VehiclePreview from './VehiclePreview.jsx';
 import DrawnVehiclePreview from './DrawnVehiclePreview.jsx';
 import { loadSavedModel } from '../vehicle/drawing3d/savedModel.js';
@@ -38,6 +38,7 @@ export default function VehicleMarket({ client, tab, player, onWallet }) {
   const { t } = useI18n();
   const api = useMemo(() => vehicleMarket(client), [client]);
   const [rows, setRows] = useState([]), [mine, setMine] = useState([]), [detail, setDetail] = useState(null);
+  const [tier, setTier] = useState(''); // 티어 거르기 ('' = 전체) — 매물에 실제로 있는 티어만 칩으로
   const [prices, setPrices] = useState({}), [confirm, setConfirm] = useState(false);
   const [error, setError] = useState(''), [notice, setNotice] = useState(''), [loading, setLoading] = useState(true), [busy, setBusy] = useState(false);
   const run = useRef(0), selection = useRef(0), lock = useRef(false), mounted = useRef(true);
@@ -90,8 +91,11 @@ export default function VehicleMarket({ client, tab, player, onWallet }) {
     {loading && <p role="status">{t('marketVehicleLoading')}</p>}
 
     {tab === 'market' && <>
-      <div className="market-cards">{rows.map((l) => <button key={l.id} type="button" disabled={blocked} aria-pressed={selected?.id === l.id} className={`market-work${selected?.id === l.id ? ' selected' : ''}`} onClick={() => choose(l)}>
-        <Thumb url={l.thumbnailUrl} drawn={l.drawn} /><span className="market-work-text"><b>{l.name || t('marketVehicleMadeBy', { name: l.creatorNickname || l.sellerNickname })}</b><small>{t('marketVehicleSoldBy', { name: l.sellerNickname })}</small><strong>{coins(l.price)}<span> {t('currency')}</span></strong></span></button>)}</div>
+      {tiersOf(rows).length > 0 && <div className="shop-tabs market-tiers" role="group" aria-label={t('marketTierFilterAria')}>
+        {[['', t('marketTierAll')], ...tiersOf(rows).map((x) => [x.code, x.label])].map(([code, label]) => <button key={code || 'all'} type="button" className={`chip${tier === code ? ' on' : ''}`} aria-pressed={tier === code} onClick={() => setTier(code)}>{label}</button>)}
+      </div>}
+      <div className="market-cards">{rows.filter((l) => !tier || l.tier?.code === tier).map((l) => <button key={l.id} type="button" disabled={blocked} aria-pressed={selected?.id === l.id} className={`market-work${selected?.id === l.id ? ' selected' : ''}`} onClick={() => choose(l)}>
+        <Thumb url={l.thumbnailUrl} drawn={l.drawn} /><span className="market-work-text"><b>{l.name || t('marketVehicleMadeBy', { name: l.creatorNickname || l.sellerNickname })}</b><small>{t('marketVehicleSoldBy', { name: l.sellerNickname })}</small>{l.tier && <small className="market-tier" style={{ borderColor: l.tier.color }}>{l.tier.label}</small>}{l.stats && <small className="market-stats">{statsLine(l.stats, t)}</small>}<strong>{coins(l.price)}<span> {t('currency')}</span></strong></span></button>)}</div>
       {!rows.length && !loading && <p className="shop-empty">{t('marketVehicleNone')}</p>}
       {selected && <div className="market-detail">
         <b>{t('marketVehicleMadeBy', { name: selected.creatorNickname })} · {selected.vehicleTemplate?.code || t('marketKindCar')}</b>
@@ -102,6 +106,8 @@ export default function VehicleMarket({ client, tab, player, onWallet }) {
           <p>{t('marketVehicleDragButtonsHint')}</p>
           <VehiclePreview key={selected.id} url={selected.previewUrl} height={240} views />
         </div> : selected.status === 'ACTIVE' && <p>{t('marketVehicleNoPreview')}</p>}
+        {selected.tier && <span className="market-tier" style={{ borderColor: selected.tier.color }}>{selected.tier.label}</span>}
+        {selected.stats && <span className="market-stats">{statsLine(selected.stats, t)}</span>}
         <span>{selected.status === 'ACTIVE' ? t('shopNyang', { amount: coins(selected.price) }) : selected.status === 'SOLD' ? t('marketVehicleSold') : t('marketStopSale')}</span>
         {selected.sellerPlayerId === player.id ? <span>{t('marketVehicleMine')}</span>
           : selected.status !== 'ACTIVE' ? null
