@@ -74,6 +74,30 @@ public class FishingMarketService {
                     com.ssafy.seoulisland.economy.IncomeFatigue.FULL_BPS, now);
     }
 
+    /** 옷 · 소품 목록 (낚시 100마리 선물 이름, 없으면 기본 이름) */
+    private com.ssafy.seoulisland.mvp.CustomizationCatalog items;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void customizationCatalog(com.ssafy.seoulisland.mvp.CustomizationCatalog items) {
+        this.items = items;
+    }
+
+    /** 🐟 낚시 이만큼 잡으면 고등어 크로스백 한 번 (상점에서는 안 팖 · reward 아이템) */
+    static final int MACKEREL_BAG_CATCHES = 100;
+    static final String MACKEREL_BAG = "bag_mackerel";
+
+    /** 낚은 수(가진 것 · 판 것 · 장사에 쓴 것)가 100 이상이고 아직 가방이 없으면 옷장에 넣고 claim 응답에 giftItem */
+    void catchCountGift(UUID player, Map<String, Object> out) {
+        int caught = db.sql("SELECT count(*) FROM sea_fish_catches WHERE player_id=? AND status IN ('OWNED','SOLD','BUSINESS')")
+                .param(player).query(Integer.class).single();
+        if (caught < MACKEREL_BAG_CATCHES) return;
+        boolean gifted = db.sql("INSERT INTO customization_stock(player_id,item_code,quantity) VALUES(?,?,1) ON CONFLICT DO NOTHING")
+                .params(player, MACKEREL_BAG).update() > 0;
+        if (!gifted) return;
+        String name = items == null ? "고등어 크로스백" : items.item(MACKEREL_BAG).path("name").asString();
+        out.put("giftItem", Map.of("id", MACKEREL_BAG, "name", name, "catches", MACKEREL_BAG_CATCHES));
+    }
+
     /** 강원 아일랜드 생선 판매 카트 (없으면 노량진 매입상에서만 판매) */
     private FishCartSpot cart;
 
@@ -241,6 +265,7 @@ public class FishingMarketService {
                 out.put("sizeClass", fish.sizeClass());
             }
             afterCatch(player, castId, fish, out);
+            catchCountGift(player, out);
             return out;
         });
     }

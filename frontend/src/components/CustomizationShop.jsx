@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { CUSTOM_ITEMS, slotItems, WEAR_SLOTS, SHOP_TABS, tabItems, tabSlot, BARE, CLINIC_PARTS, SLOT_ICON as icons, wearPatch } from '../data/customization.js';
 import FurniturePreview, { keepFurniturePanelSize } from './FurniturePreview.jsx';
 import ItemIcon from './ItemIcon.jsx';
-import { furnitureImage, inFurnitureCategory } from '../data/catalog.js';
+import CATALOG, { furnitureImage, inFurnitureCategory } from '../data/catalog.js';
 import FurnitureCategoryTabs, { useFurnitureCategory } from './FurnitureCategoryTabs.jsx';
 import Portrait from './Portrait.jsx';
 import { normalizeLook, baseHair } from '../game/character.js';
@@ -61,6 +61,29 @@ export default function CustomizationShop({ engine, player, kind }) {
 }
 
 const PRIVATE = { salon: 'shopItemPrivateRoom', clinic: 'shopItemConsultRoom' };
+// 미용실 칸: 헤어(사기) · 머리 색(무료 · 누르면 바로 바뀜 · 예전에는 옷장에 있었음)
+const SALON_TABS = ['hairItem', 'hairColor'];
+const sameColor = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
+
+function HairColors({ engine, player }) {
+  const { t } = useI18n();
+  const [message, setMessage] = useState('');
+  const pick = async (c) => {
+    setMessage('');
+    try { const r = await engine.changeBase({ hair: c }); if (r?.ok === false) setMessage(r.message); }
+    catch (e) { setMessage(e.message); }
+  };
+  return <section className="salon-colors">
+    <div className="salon-color-grid" role="radiogroup" aria-label={t('shopSlotHairColor')}>
+      {CATALOG.hairColors.map((c) => {
+        const on = sameColor(player.look?.hair, c);
+        return <button key={c} type="button" role="radio" aria-checked={on} aria-label={c} className={`salon-color${on ? ' on' : ''}`} style={{ background: c }}
+          onClick={() => !on && pick(c)} />;
+      })}
+    </div>
+    {message && <p role="alert">{message}</p>}
+  </section>;
+}
 // 켜져 있는 동안 게임 화면을 따로 된 방으로 (가게 · 다른 주민 숨김 · interior.setFitting) · 상점 탭이나 가게를 나가면 되돌림
 function BoothScene({ engine }) {
   useEffect(() => { engine.fittingRoom?.(true); return () => engine.fittingRoom?.(false); }, [engine]);
@@ -76,7 +99,7 @@ function ItemShop({ engine, player, kind, onTry }) {
   const [category, setCategory] = useFurnitureCategory(); // 가구: 소파·의자 · 조명 … 카테고리 탭
   const busy = player.customBusy;
   const face = FACE_SLOTS.includes(slot);
-  const choices = FACE_SLOTS.includes(slot) ? FACE_SLOTS : ['furniture', 'hairItem'].includes(slot) ? [slot] : WEAR_TABS;
+  const choices = FACE_SLOTS.includes(slot) ? FACE_SLOTS : SALON_TABS.includes(slot) ? SALON_TABS : slot === 'furniture' ? [slot] : WEAR_TABS;
   const wearSlot = tabSlot(slot); // 수영복 칸은 한벌옷 부위로 입고 벗음
   const nameOf = (it) => localizeItemName(it.name, it.id, language);
   // 미용실: 자기 성별 기본 머리는 옷장에서 무료라 팔지 않음
@@ -109,11 +132,13 @@ function ItemShop({ engine, player, kind, onTry }) {
   return <>
     <p className="shop-desc">{slot === 'furniture' ? (onTry ? t('shopItemDescFurnitureTry') : t('shopItemDescFurniture'))
       : slot === 'hairItem' ? t('shopItemDescHair')
+      : slot === 'hairColor' ? t('shopItemDescHairColor')
       : FACE_SLOTS.includes(slot) ? t('shopItemDescFace')
       : t('shopItemDescWear')}</p>
-    {slot === 'hairItem' && player.look.type !== 'human' ? <p>{t('shopItemHairHumanOnly')}</p> : <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0 }}>
+    {SALON_TABS.includes(slot) && player.look.type !== 'human' ? <p>{t('shopItemHairHumanOnly')}</p> : <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0 }}>
       {slot === 'furniture' ? <FurnitureCategoryTabs items={shown} value={category} onChange={setCategory} />
       : <div className="shop-tabs">{choices.map((id) => <button key={id} className={`chip${slot === id ? ' on' : ''}`} onClick={() => { setSlot(id); if (face) setSelected(trial[id] || null); else { setSelected(null); engine.previewLook({}); } }}>{t(slotKey(id))}</button>)}</div>}
+      {slot === 'hairColor' ? <HairColors engine={engine} player={player} /> : <>
       <div className="item-grid">{shown.filter(slot === 'furniture' ? inFurnitureCategory(category) : Boolean).map((item) => {
         const count = player.inventory[item.id] || 0, wearing = player.look[item.slot] === item.id;
         // 카드 그림: 가구는 그린 PNG (논현 가구점) · 그림이 없는 가구(트로피 등)는 3D 모형을 찍은 아이콘
@@ -154,6 +179,7 @@ function ItemShop({ engine, player, kind, onTry }) {
         action(() => engine.changeLook({ [wearSlot]: reset }, 'wear'), rest);
       }}>{t('shopItemUnequip', { name: RESET_NAME[slot] ? t(RESET_NAME[slot]) : t('shopItemDefaultLook') })}</button>}
       {kind === 'homeEdit' && player.house.length > 0 && <div><p>{t('shopHomeRecallTitle')}</p>{player.house.map((h, i) => <button className="btn" key={i} onClick={() => action(() => engine.recallFurniture(i))}>{t('shopHomeRecall', { name: CUSTOM_ITEMS[h.itemId] ? nameOf(CUSTOM_ITEMS[h.itemId]) : h.itemId })}</button>)}</div>}
+      </>}
     </fieldset>}
     <p aria-live="polite">{busy ? t('shopSaving') : t('shopItemSavedNote')}</p>
     {message && <p role="alert">{message}</p>}

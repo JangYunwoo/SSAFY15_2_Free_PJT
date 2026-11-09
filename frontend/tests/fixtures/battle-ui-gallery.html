@@ -38,6 +38,7 @@ const game={workshopCategory:'pistol',workshopLoading:false,presentation:{ready:
 for(const name of ['openMultiplayer','showHistory','startTraining','showTutorialIntro','enterQueue','showAimCoachIntro','showPlayReport','enableBattleGuide','restart','openWorkshop'])game[name]=(...args)=>record(name,...args);
 game.paintWorkshop=()=>show('practice');
 game.openWeaponCatalog=()=>show('catalog');
+game.startFpsPractice=()=>record('연습 시작',game.practiceLoadout,game.fpsMap||'garden');
 callbacks.onWeaponCatalog=game.openWeaponCatalog;
 const me={id:'a',name:'나',alive:false,placement:3,kills:2,damage:180,survived:180};
 game.me=me;game.snapshot={phase:'finished',players:[me,{id:'b',name:'친구 하나',alive:true,placement:1}],resultSaved:true,telemetry:{at:180,loadout:[{category:'pistol'},{category:'rifle'}],categories:[]}};

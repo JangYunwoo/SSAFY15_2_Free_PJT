@@ -122,7 +122,7 @@ class EconomyMetricsApiTest {
         Res flows = fx().call(admin, "GET", "/api/v1/admin/economy/flows?days=7&source=FISH_SALE", null);
         assertThat(flows.body()).containsKeys("series", "reasons", "sources", "from", "to");
         assertThat(fx().call(admin, "GET", "/api/v1/admin/economy/distribution", null).body()).containsKeys("balance", "netWorth", "supply");
-        assertThat(fx().call(admin, "GET", "/api/v1/admin/economy/purchase-times", null).list("milestones")).hasSize(4);
+        assertThat(fx().call(admin, "GET", "/api/v1/admin/economy/purchase-times", null).list("milestones")).hasSize(3);
 
         Who member = fx().member();
         for (String path : GETS) {

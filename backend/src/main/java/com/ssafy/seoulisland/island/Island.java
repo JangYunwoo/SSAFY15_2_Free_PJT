@@ -650,6 +650,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 leave(r, false);
             }
             case "away" -> away(r, m.path("on").asBoolean(false));
+            case "status" -> status(r, m.path("s").asString("")); // 머리 위 상태 표시 (작업지시 4번 운전면허 진행)
             case "rider.visibility" -> riderVisibility(r, m);
             case "move" -> move(r, m, authorization);
             case "warp" -> warp(r, m); // 정상 순간이동 알림 (택시 · 지하철 · 다시 태어남 · 실내, 14번 T4)
@@ -1602,6 +1603,22 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
     }
 
+    /** 머리 위 상태 표시로 쓸 수 있는 값 (그 밖은 무시). 빈 값 = 지움 */
+    static final java.util.Set<String> STATUSES = java.util.Set.of("license_training", "license_testing", "license_failed", "license_retry", "license_done");
+
+    /** { t:status, s } → 모두에게 { t:status, id, s|null }. 회원만 · 아는 값만 · 같으면 보내지 않음 */
+    private void status(Resident r, String s) {
+        if (r.member == null) return;
+        String next = s == null || s.isBlank() ? null : STATUSES.contains(s) ? s : r.status;
+        if (Objects.equals(next, r.status)) return;
+        r.status = next;
+        Map<String, Object> msg = new LinkedHashMap<>();
+        msg.put("t", "status");
+        msg.put("id", r.id);
+        msg.put("s", next);
+        broadcast(msg, r);
+    }
+
     /** 면허시험 노란 연습차 타기 · 반납: { t:rental, on } → 모두에게 { t:rental, id, on } (보는 쪽은 노란 경차로 그림) */
     private void rental(Resident r, boolean on) {
         if (r.rental == on) {
@@ -1623,6 +1640,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         p.put("dv", drawnView(r.drawn));
         if (r.rental) {
             p.put("rt", true); // 면허시험 노란 연습차
+        }
+        if (r.status != null) {
+            p.put("st", r.status); // 머리 위 상태 (면허 교육 · 시험 …)
         }
         return p;
     }

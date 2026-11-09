@@ -90,6 +90,10 @@ class AgentGoalsApiTest {
         jdbc.update("UPDATE players SET coin_balance=1500 WHERE id=?", id);
         g = api().send("GET", "/api/v1/agent/goals", null, a);
         assertThat(goal(g, "mid.home.save.cash")).as("원장 지갑이 목표를 넘으면 서버가 완료").containsEntry("status", "DONE");
+        assertThat(jdbc.queryForObject("SELECT finished_at FROM agent_goals WHERE player_id=? AND goal_key='mid.home.save.cash'",
+                java.sql.Timestamp.class, id)).isNotNull();
+        assertThat(jdbc.queryForObject("SELECT finished_at FROM agent_goals WHERE player_id=? AND goal_key='long.home'",
+                java.sql.Timestamp.class, id)).isNull();
         assertThat(goal(g, "long.home")).containsEntry("status", "ACTIVE");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_events WHERE player_id=? AND type='goal.done' AND trust='fact'", Long.class, id))
                 .isEqualTo(1L);
@@ -110,6 +114,7 @@ class AgentGoalsApiTest {
         assertThat(f1.body()).containsEntry("status", "BLOCKED").containsEntry("failures", 1);
         Res f2 = api().send("POST", "/api/v1/agent/goals/" + buy + "/failures", Map.of("code", "SERVER_ERROR"), a);
         assertThat(f2.body()).containsEntry("status", "ABANDONED");
+        assertThat(jdbc.queryForObject("SELECT finished_at FROM agent_goals WHERE id=?", java.sql.Timestamp.class, UUID.fromString(buy))).isNotNull();
         g = api().send("GET", "/api/v1/agent/goals", null, a);
         assertThat(goal(g, "short.earn.today")).as("하위 목표도 포기").containsEntry("status", "ABANDONED");
         assertThat(goal(g, "long.home")).as("장기 목표는 그대로 (다른 길로 다시 계획)").containsEntry("status", "ACTIVE");

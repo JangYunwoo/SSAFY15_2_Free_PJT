@@ -7,7 +7,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.ssafy.seoulisland.business.BusinessService;
 import com.ssafy.seoulisland.economy.NetWorthService;
 import com.ssafy.seoulisland.economy.UpkeepService;
 import com.ssafy.seoulisland.game.GameCatalog;
@@ -27,7 +26,6 @@ import com.ssafy.seoulisland.game.xp.GameXpService;
  *   <li>배틀로얄 (6단계): 정상 경기 {@value #BATTLE_MATCHES_REQUIRED}회 + 상위권 1회. 정상 경기 기준은
  *       {@link #NORMAL_BATTLES_SQL} (잠수 · 이탈 제외, 혼자면 봇 연습 경기 보통 이상 · 예전 콘텐츠 스탬프에서 옮김).
  *       방이 최대 8명이라 문서의 '상위 10위'는 그대로 두면 모든 판이 되므로, 참가자의 상위 절반(최대 10위)으로 본다. 1위는 요구하지 않는다</li>
- *   <li>사업 (7단계): 지금 사업의 정산 수 · 흑자 수 · 누적 순이익 ({@link BusinessService#summary}). 누적 순이익은 기록으로만 쓴다</li>
  * </ul>
  */
 @Service
@@ -47,7 +45,7 @@ public class LongGoalService {
     public record GameMasteries(int maxed, int total, int targetLevel, List<GameLevel> games, boolean met) {}
 
     public record LongGoals(PremiumApartment premiumApartment, RacingMastery racingMastery, NetWorthService.NetWorth netWorth,
-            BattleRoyale battleRoyale, BusinessService.Summary business, GameMasteries gameMasteries) {}
+            BattleRoyale battleRoyale, GameMasteries gameMasteries) {}
 
     static final int BATTLE_MATCHES_REQUIRED = 5;
     /** 배틀로얄 잠수 판정 (engaged 열이 생기기 전 결과만): 이보다 짧게 살아남은 판은 정상 참가로 보지 않는다 (초). */
@@ -70,11 +68,10 @@ public class LongGoalService {
     private final UpkeepService upkeep;
     private final GameXpService gameXp;
     private final NetWorthService netWorth;
-    private final BusinessService business;
     private final FinaleProperties finale;
     private final StoryPacingProperties pacing;
 
-    public LongGoalService(JdbcClient db, UpkeepService upkeep, GameXpService gameXp, NetWorthService netWorth, BusinessService business,
+    public LongGoalService(JdbcClient db, UpkeepService upkeep, GameXpService gameXp, NetWorthService netWorth,
             FinaleProperties finale, StoryPacingProperties pacing) {
         this.finale = finale;
         this.pacing = pacing;
@@ -82,13 +79,12 @@ public class LongGoalService {
         this.upkeep = upkeep;
         this.gameXp = gameXp;
         this.netWorth = netWorth;
-        this.business = business;
     }
 
     @Transactional(readOnly = true)
     public LongGoals of(UUID playerId) {
         return new LongGoals(premiumApartment(playerId), racingMastery(playerId), netWorth.of(playerId), battleRoyale(playerId),
-                business.summary(playerId), gameMasteries(playerId));
+                gameMasteries(playerId));
     }
 
     /** 최고 숙련을 요구하는 게임 (설정 순서 · 비우면 GameCatalog 순서에서 kart · f1 제외 — 레이싱은 따로). 모르는 id 는 건너뛴다. */

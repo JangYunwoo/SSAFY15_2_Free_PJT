@@ -341,3 +341,19 @@ dialog.admin-dialog .dialog-actions { justify-content: flex-end; margin-top: 14p
 .bars .bar { height: 8px; border-radius: 4px; background: var(--accent); display: block; }
 @media (max-width: 1100px) { .agent-layout { flex-direction: column; } .agent-detail { width: 100%; position: static; max-height: none; } }
 .population-status { display: flex; flex-wrap: wrap; gap: 4px 12px; width: 100%; font-size: 13px; }
+
+/* 새 에이전트 만들기 (작업지시 5번): 저장은 위쪽 고정 막대 · 설정은 여러 열 · 모바일은 한 열로 스크롤 */
+.agent-create { gap: 6px; }
+.agent-create-bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 0; background: var(--card); border-bottom: 1px solid var(--line); }
+.agent-create-bar .agent-create-top { margin: 0; }
+.agent-create-save { margin-left: auto; min-width: 88px; font-weight: 700; }
+.agent-create-summary { flex-basis: 100%; }
+.agent-create-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 6px 10px; align-items: start; }
+.agent-create-grid fieldset { margin: 0; padding: 6px 10px 8px; min-width: 0; }
+.agent-create-grid fieldset legend { font-size: 13px; }
+.agent-create-grid .row { gap: 4px 8px; margin: 2px 0; }
+.agent-create-grid p { margin: 2px 0; }
+@media (max-width: 760px) {
+  .agent-create-grid { grid-template-columns: 1fr; }
+  .agent-create-save { margin-left: 0; }
+}

@@ -86,7 +86,7 @@ test('throw samples the authoritative marker and shows its replacement during th
    const snapshot = frame(id, 'throwing', { throwProgress: progress, throwReleased: progress >= .4 });
    for (const view of [local, remote, reduced]) {
     view.update(snapshot, {}, 0); const inspection = view.inspect();
-    assert.ok(Math.abs(inspection.animation.throwTime - progress) < 1e-7);
+    assert.ok(Math.abs(inspection.animation.throwTime - (view===reduced?0:progress)) < 1e-7);
     assert.equal(inspection.animation.weaponVisible, progress < .4 || progress >= .72);
    }
    for (const field of ['position', 'quaternion', 'scale']) assert.deepEqual(local.inspect().parts.action_pivot[field], remote.inspect().parts.action_pivot[field]);

@@ -10,7 +10,7 @@ import ko from '../i18n/locales/ko.js';
 //  - 기록이 없는 칸은 생략한다 (빈 값 · 가짜 기록을 보여 주지 않는다). AI 생성 없음.
 
 export const FINALE_TITLE = '서울에서 살아낸 나의 이야기';
-export const ENDING_CLOSING = '서울에서 부자가 되었고, 사업을 운영했으며, 파란만장하고 휘황찬란한 삶을 살았다.';
+export const ENDING_CLOSING = '서울에서 이웃을 만나고, 나만의 삶과 이야기를 만들어 갔다.';
 
 const defaultT = (key, values = {}) => String(ko[key] ?? key).replace(/\{([\w.-]+)\}/g, (match, key) => (
   Object.hasOwn(values, key) ? String(values[key]) : match
@@ -50,9 +50,6 @@ export function buildEndingScenes(snapshot = {}, { t = defaultT, formatNumber = 
     has(s.coopMatches) && t('finaleRecordCoop', { count: n(s.coopMatches) }),
     s.casinoTried && t('finaleRecordCasino')]);
   add('montage', t('finaleSceneMontage'), montage && `${montage}.`, '🏁');
-  add('business', t('finaleSceneBusiness'), s.businessName
-    ? join([t('finaleRecordBusinessRun', { name: s.businessName }), has(s.businessSettlements) && t('finaleRecordWeeklySettlements', { count: n(s.businessSettlements) }),
-      has(s.businessNetProfit) && t('finaleRecordNetProfit', { count: n(s.businessNetProfit) })]) + '.' : null, '🏢');
   add('penthouse', t('finaleSceneNight'), s.premiumApartment ? t('finaleSceneNightCaption') : null, '🌃');
   const records = join([
     has(s.totalEarned) && t('finaleRecordEarned', { count: n(s.totalEarned) }), has(s.netWorth) && t('finaleRecordNetWorth', { count: n(s.netWorth) }),

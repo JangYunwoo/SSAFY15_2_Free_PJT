@@ -44,6 +44,10 @@ export function showcaseOrbit(center, dx, dz, length, k) {
 // 낚은 결과 한 줄: 이름 · 길이 · 등급 · 판매가 · 도감 새 등록
 export const catchText = (caught, total) => `${caught.grade ? `[${caught.grade}] ` : ''}${caught.name} ${caught.lengthCm}cm 낚았다! · 지금까지 ${total}마리`
   + `${caught.salePrice ? ` · 판매가 ${caught.salePrice}냥` : ''}${caught.collection?.newSpecies ? ' · 📖 도감 새 등록!' : ''}`;
+// 🐟 낚시 100마리 선물 (서버 giftItem · 고등어 크로스백): 퀘스트 완료 카드 (ui.questCompleted)
+export const fishingGiftCard = (gift) => ({
+  icon: '🐟', kicker: 'FISHING', heading: `${gift?.catches || 100}마리 달성!`, title: gift?.name || '고등어 크로스백', coins: 0, note: '옷장에서 메어 보세요',
+});
 // 처음 낚은 어종: 결과 안내 맨 위에 눈에 띄게 (2026-11-07)
 export const NEW_SPECIES_TEXT = '새로운 물고기예요! 도감에 등록됐어요.';
 // 낚은 결과를 칸별로: 등급 · 어종 · 크기 / 누적 · 판매가 · 도감 / 조작 안내. 칸 사이는 공백 문자가 아니라 CSS gap 으로 띄운다
