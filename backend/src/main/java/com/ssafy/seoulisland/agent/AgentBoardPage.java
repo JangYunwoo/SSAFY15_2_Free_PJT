@@ -87,6 +87,22 @@ public class AgentBoardPage {
         return slice(rows, query, now);
     }
 
+    /** 상세 화면 한 명 줄 (2026-11-09): 목록 전체를 계산하지 않고 이 에이전트만 (같은 캐시 사용) */
+    public Map<String, Object> one(UUID id, String nickname) {
+        Instant now = clock.instant();
+        Cached c = cache.get(id);
+        if (c == null || Duration.between(c.at(), now).getSeconds() >= CACHE_SECONDS) {
+            c = new Cached(now, summarize(board.row(id, nickname, now)));
+            cache.put(id, c);
+        }
+        Map<String, Object> row = new LinkedHashMap<>(c.row());
+        Object names = safeView().get("onDuty");
+        row.put("onDuty", names instanceof List<?> l && l.stream().anyMatch(n -> String.valueOf(n).equals(nickname)));
+        List<Map<String, Object>> rows = new ArrayList<>(List.of(row));
+        markAttention(rows, now);
+        return rows.get(0);
+    }
+
     /**
      * 터미널 1 관측 원장(같은 원인 5번 이상 연속 실패 = attention)을 문제에 더한다 — 실패 원장을 따로 만들지 않는다.
      * 관측 모듈이 없거나 실패하면 지금 줄 그대로.
