@@ -2,10 +2,32 @@ import catalog from '../../../shared/customization.json' with { type: 'json' };
 export const CUSTOM_ITEMS = Object.fromEntries(catalog.items.map((item) => [item.id, item]));
 export const customItems = (kind) => catalog.items.filter((item) => item.kind === kind);
 export const slotItems = (slot) => catalog.items.filter((item) => item.slot === slot);
-// 상점 · 피팅룸 · 옷장 칸: 부위 칸 + 수영복 칸 (수영복은 한벌옷 부위로 입지만 · category 'swim' · 한벌옷 칸에서는 빼고 따로 보여 줌)
+// 성별 옷 (gender: 'm' | 'f'): 그 성별 캐릭터만 사고 입음 (서버 CustomizationService 와 같은 규칙) · 없으면 누구나
+export const wearableBy = (item, gender) => !item?.gender || item.gender === gender;
+// 상점 · 피팅룸 · 옷장 칸: 부위 칸 + 수영복 칸 (category 'swim' · 원래 부위 칸에서는 빼고 따로 보여 줌)
+//  여자 수영복 = 크롭 원피스 (한벌옷 부위) · 남자 수영복 = 수영 반바지 (하의 부위) → 수영복 칸에서 벗기는 내 성별 수영복 부위
 export const SWIM_TAB = 'swim';
-export const tabSlot = (tab) => (tab === SWIM_TAB ? 'onepiece' : tab);
-export const tabItems = (tab) => (tab === SWIM_TAB ? catalog.items.filter((item) => item.category === 'swim') : slotItems(tab).filter((item) => item.category !== 'swim'));
+export const isSwim = (id) => CUSTOM_ITEMS[id]?.category === 'swim';
+export const tabSlot = (tab, gender) => (tab === SWIM_TAB ? (gender === 'f' ? 'onepiece' : 'bottom') : tab);
+export const tabItems = (tab, gender) => (tab === SWIM_TAB ? catalog.items.filter((item) => item.category === 'swim') : slotItems(tab).filter((item) => item.category !== 'swim'))
+  .filter((item) => gender === undefined || wearableBy(item, gender));
+// 🏊 수영장: 수영복(한벌옷 크롭 수영복 · 수영 반바지)을 입고 있어야 물에 들어감 · 수영복은 평소에도 입고 다님
+export const swimReady = (look) => isSwim(look?.onepiece) || (isSwim(look?.bottom) && !(look?.onepiece && look.onepiece !== 'none'));
+// 갈아입을 수영복 고르기: 고른 수영복(마지막에 사거나 입은 것)을 가졌고 내 성별이면 그것 · 아니면 가진 수영복 중 목록 뒤쪽(새로 나온 것)
+export function pickSwimsuit(inventory, gender, preferred) {
+  const own = (id) => (inventory?.[id] || 0) > 0 && wearableBy(CUSTOM_ITEMS[id], gender) && isSwim(id);
+  if (preferred && own(preferred)) return preferred;
+  return [...catalog.items].reverse().find((item) => own(item.id))?.id || null;
+}
+// 수영복으로 갈아입기 전 옷 (나중에 되돌릴 부위만): 크롭 수영복 = 상의 · 하의 · 한벌옷 / 수영 반바지 = 하의 · 한벌옷
+export const swimBackOf = (look, swimId) => {
+  const slots = CUSTOM_ITEMS[swimId]?.slot === 'onepiece' ? ['top', 'bottom', 'onepiece'] : ['bottom', 'onepiece'];
+  return Object.fromEntries(slots.map((slot) => [slot, look?.[slot] || BARE[slot]]));
+};
+// 되돌리는 순서 (서버에 한 부위씩 입힘): 한벌옷이 있었으면 한벌옷 하나 · 아니면 상의 → 하의 (수영복을 벗기며 생긴 기본 옷 자리까지)
+export const swimRestoreSteps = (back) => (back.onepiece && back.onepiece !== BARE.onepiece
+  ? [['onepiece', back.onepiece]]
+  : ['top', 'bottom'].filter((slot) => slot in back).map((slot) => [slot, back[slot]]));
 // 옷 부위 (상점 · 옷장 탭 순서) · 다른 부위끼리는 같이 입고 같은 부위는 갈아입음
 //  겹치는 순서 (안 → 밖): 몸 → 하의 → 벨트 → 상의 → 목 소품 → 멜빵 가슴판 · 끈 → 니트/스웨터 → 아우터 → 등 소품 · 가방 / 다리: 몸 → 스타킹 → 양말 → 하의 → 신발
 //  니트 속 셔츠는 깃 · 소맷단 · 밑단이 니트 밖으로, 넥타이는 니트 속 (V넥 사이로 매듭만) · 상의가 아우터보다 길면 밑단이 아우터 아래로

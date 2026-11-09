@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CUSTOM_ITEMS, WEAR_SLOTS, SHOP_TABS, tabItems, tabSlot, SLOT_ICON as icons, fittingOutfit, underwearPreview } from '../data/customization.js';
+import { CUSTOM_ITEMS, WEAR_SLOTS, SHOP_TABS, tabItems, SLOT_ICON as icons, fittingOutfit, underwearPreview } from '../data/customization.js';
 import ItemIcon from './ItemIcon.jsx';
 import { i18n, useI18n } from '../i18n.js';
 import { localizeItemName } from '../i18n/content.js';
@@ -76,8 +76,8 @@ export default function FittingRoom({ engine, player }) {
     </section>
     <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0 }}>
       <div className="shop-tabs">{SHOP_TABS.map(([s]) => <button key={s} type="button" className={`chip${slot === s ? ' on' : ''}`} onClick={() => setSlot(s)}>{t(slotKey(s))}</button>)}</div>
-      <div className="item-grid">{tabItems(slot).filter((it) => !it.reward || inv[it.id]).map((it) => {
-        const on = outfit[tabSlot(slot)] === it.id, own = !!inv[it.id];
+      <div className="item-grid">{tabItems(slot, player.look.gender).filter((it) => !it.reward || inv[it.id]).map((it) => {
+        const on = outfit[it.slot] === it.id, own = !!inv[it.id];
         return <button key={it.id} type="button" className={`item-card${on ? ' sel' : ''}`} aria-pressed={on} onClick={() => tryOn(it.id)}>
           <ItemIcon id={it.id} fallback={icons[slot]} /><b>{nameOf(it)}</b>
           <span>{own ? t('wardrobeFitOwned') : t('shopNyang', { amount: it.price })}</span><em>{on ? t('wardrobeFitTrying') : player.look[it.slot] === it.id ? t('shopItemWearing') : ''}</em>

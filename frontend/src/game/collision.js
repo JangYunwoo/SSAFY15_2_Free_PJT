@@ -8,7 +8,8 @@
 import { surfacePassable } from './terrainSurface.js';
 
 // 건물·가로등 같은 충돌체만 본다 (땅/물 판정은 surfacePassable) · withDecor 면 장식도 막음 · vehicle 이면 차만 막는 충돌체도
-export function clearOfColliders(cgrid, x, z, rad = 0.3, withDecor = false, vehicle = false) {
+//  swimmer: 수영복을 입은 내 캐릭터 (수영장 물 둘레 충돌 pool: true 를 지나감)
+export function clearOfColliders(cgrid, x, z, rad = 0.3, withDecor = false, vehicle = false, swimmer = false) {
   const seen = new Set();
   for (const [qx, qz] of [[x - rad, z - rad], [x + rad, z - rad], [x - rad, z + rad], [x + rad, z + rad]]) {
     const key = Math.floor(qx / 4) * 1000 + Math.floor(qz / 4);
@@ -17,7 +18,7 @@ export function clearOfColliders(cgrid, x, z, rad = 0.3, withDecor = false, vehi
     const cell = cgrid.get(key);
     if (!cell) continue;
     for (const c of cell) {
-      if ((c.decor && !withDecor) || (c.vehicle && !vehicle)) continue;
+      if ((c.decor && !withDecor) || (c.vehicle && !vehicle) || (c.pool && swimmer && !vehicle)) continue;
       if (c.type === 'c') { if (Math.hypot(x - c.x, z - c.z) < c.r + rad) return false; }
       else if (x > c.x0 - rad && x < c.x1 + rad && z > c.z0 - rad && z < c.z1 + rad) return false;
     }
@@ -25,10 +26,10 @@ export function clearOfColliders(cgrid, x, z, rad = 0.3, withDecor = false, vehi
   return true;
 }
 
-// w: { map, landField, streamField, walkRects, cgrid, placing }
+// w: { map, landField, streamField, walkRects, cgrid, placing, swimmer }
 export function passableAt(w, x, z, rad, vehicle) {
   return surfacePassable(w.map, w.landField, w.streamField, x, z, rad, vehicle || !w.placing, w.walkRects)
-    && clearOfColliders(w.cgrid, x, z, rad, !!w.placing, vehicle);
+    && clearOfColliders(w.cgrid, x, z, rad, !!w.placing, vehicle, !!w.swimmer);
 }
 
 // 길 안내용: 나무 · 덤불 · 벤치 · 화분 같은 장식 "물체"(원 충돌체) 가까이인지 (사각 장식 구역 = 소품 안 심는 자리는 제외)

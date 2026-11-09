@@ -5,8 +5,9 @@
 //  - 뒤(카지노 쪽) 줄: 흰 기둥에 덩굴 · 노란 꽃이 얹힌 퍼걸러 둘 아래 줄무늬 선베드 넷 + 등나무 협탁 (과일 · 음료)
 //  - 앞(바다 쪽) 줄: 선베드 둘 + 통나무 협탁 (코코넛 · 칵테일) · 비치볼 · 낮은 흰 울타리 (가운데 트임)
 //  - 물엔 플라밍고 튜브 · 분홍 튜브 · 물에 뜬 플루메리아 꽃이 둥둥
-//  - 지금은 물에 못 들어감 (물 둘레 충돌) · 물가에서 E → "수영복이 필요해요" (engine.js kind 'pool')
-//    수영복 · 물 안 이동은 다음 작업: GANGWON_POOL 물 범위 · POOL_WATER_Y · pool 충돌 하나를 그대로 씀
+//  - 물 둘레 충돌(pool: true)은 수영복을 입은 내 캐릭터만 지나감 (engine.js) · 물가에서 E → 수영복이면 물속으로
+//    수영복이 있는데 안 입었으면 자동으로 갈아입고 들어감 (수영장 데크를 벗어나면 원래 옷) · 없으면 "수영복이 필요해요"
+//  - 물속에선 허리까지 잠김 (poolSink · 보내는 높이라 다른 주민 화면도 같음) · 천천히 걸음
 // ============================================================
 import * as THREE from 'three';
 import { toonMat, U } from './toon.js';
@@ -17,13 +18,34 @@ const { x: IX, z: IZ } = GANGWON_ISLAND;
 // 데크 가운데 · 크기 / 물 (데크 안 · 그룹 좌표 기준 반폭)
 export const GANGWON_POOL = { x: IX - 26, z: IZ - 5, deckW: 19, deckD: 14, water: { hw: 6.5, hd: 3.2, dz: 0.8 } };
 export const POOL_WATER_Y = 0.2;      // 수면 높이 (테두리 윗면 0.28 바로 아래)
-export const POOL_MESSAGE = '수영복을 입어야 들어갈 수 있어요 (수영장은 곧 열려요)';
+export const POOL_NEED_SWIMSUIT = '수영복이 필요해요. 성수 옷가게 수영복 칸에서 살 수 있어요';
+export const POOL_DEPTH = 0.25;        // 물 한가운데서 잠기는 깊이 (다리 · 엉덩이가 물속 · 배부터 위는 물 위 · 머리가 큰 캐릭터라 얕게)
+export const POOL_SWIM_SPEED = 0.6;   // 물속 걷기 빠르기
+export const POOL_AREA_R = 13;        // 수영장 데크 (이 밖으로 나가면 자동으로 입은 수영복을 되돌림)
 // 수영장은 앞(+z)이 서쪽 바다를 보게 돌려 놓음 (POOL_RY) → 물의 긴 변(hw)이 남북 · 짧은 변(hd)이 동서
 export const POOL_RY = -Math.PI / 2;
 export const inPoolWater = (x, z) => {
   const { x: cx, z: cz, water: w } = GANGWON_POOL;
   return Math.abs(z - cz) < w.hw && Math.abs(x - (cx - w.dz)) < w.hd;
 };
+// 물 안쪽으로 들어온 거리 (물 밖 = 0 이하) → 잠기는 높이: 가장자리 0.8 동안 서서히 · 그 안은 POOL_DEPTH
+export function poolSink(x, z) {
+  const { x: cx, z: cz, water: w } = GANGWON_POOL;
+  const d = Math.min(w.hw - Math.abs(z - cz), w.hd - Math.abs(x - (cx - w.dz)));
+  return d <= 0 ? 0 : -POOL_DEPTH * Math.min(1, d / 0.8);
+}
+// 물 + 테두리 안쪽 (pool 충돌 범위와 같음): 여기 서 있으면 수영복을 벗었어도 걸어 나갈 수 있게
+export const inPoolEdge = (x, z) => {
+  const { x: cx, z: cz, water: w } = GANGWON_POOL;
+  return Math.abs(z - cz) < w.hw + 0.2 && Math.abs(x - (cx - w.dz)) < w.hd + 0.2;
+};
+export const nearPool = (x, z) => Math.hypot(x - GANGWON_POOL.x, z - GANGWON_POOL.z) < POOL_AREA_R;
+// 물가 (x, z) 에서 들어갈 자리: 물 안쪽으로 1.2 들어온 가장 가까운 점
+export function poolEntrySpot(x, z) {
+  const { x: cx, z: cz, water: w } = GANGWON_POOL, mx = cx - w.dz;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  return { x: clamp(x, mx - w.hd + 1.2, mx + w.hd - 1.2), z: clamp(z, cz - w.hw + 1.2, cz + w.hw - 1.2) };
+}
 
 const DECK = ['#e9c995', '#e2bf88', '#edd1a2', '#dcb67e'], TILE = '#efe0bf', TILE_DK = '#e2cfa8', PILLAR = '#f6f1e6';
 const RNG = (i, k = 0) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
@@ -93,6 +115,7 @@ function picket(Z, x0, x1, z) {
 export function buildGangwonPool(world, lights) {
   const P = GANGWON_POOL, W = P.water, Z = zone(world, P.x, P.z, POOL_RY, lights), M = Z.M;
   Z.world = world;
+  world.swimSink = poolSink; // 걷는 높이에 더함 (engine.js · 물속이면 허리까지 잠김)
   woodDeck(M, P.deckW, P.deckD);
   // 수영장: 베이지 사각 타일 테두리 (두 줄) + 안쪽 벽
   const wz = W.dz, T = 0.5;
@@ -110,7 +133,7 @@ export function buildGangwonPool(world, lights) {
   const water = new THREE.Mesh(new THREE.PlaneGeometry(2 * W.hw, 2 * W.hd, 26, 13).rotateX(-Math.PI / 2), waterMat);
   { const [x, z] = Z.at(0, wz); water.position.set(x, POOL_WATER_Y, z); } water.rotation.y = POOL_RY; water.receiveShadow = true; world.scene.add(water);
   for (const lx of [-4.5, -1.5, 1.5, 4.5]) { const [x, z] = Z.at(lx, wz); world.glowSpots?.push([x, 0.25, z, 2.4, '#7fe3ff', [x, z]]); }
-  // 물에 못 들어가게 (물 + 테두리 안쪽 절반) — 수영 작업에서 이 충돌만 풀면 됨
+  // 물에 못 들어가게 (물 + 테두리 안쪽 절반) — 수영복을 입은 내 캐릭터만 지나감 (collision.js swimmer)
   { const [x, z] = Z.at(0, wz); world.addCollider({ type: 'r', x0: x - W.hd - 0.2, x1: x + W.hd + 0.2, z0: z - W.hw - 0.2, z1: z + W.hw + 0.2, pool: true }); }
   for (const [lx, lz] of [[0, wz - W.hd - 0.8], [0, wz + W.hd + 0.8], [-W.hw - 0.8, wz], [W.hw + 0.8, wz]]) {
     const [x, z] = Z.at(lx, lz);

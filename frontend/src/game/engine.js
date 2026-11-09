@@ -55,7 +55,8 @@ import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
 import { PERSON_CLEAR, pickStandSpot, seatAway, slideStep } from './seatStand.js';
 import { applyLie, lieTransform } from './lieSeat.js';
 import { inClubZone } from './gangwonClub.js';
-import { POOL_MESSAGE } from './gangwonPool.js';
+import { POOL_NEED_SWIMSUIT, POOL_SWIM_SPEED, inPoolWater, inPoolEdge, nearPool, poolEntrySpot } from './gangwonPool.js';
+import { loadSwimMemo, saveSwimMemo, swimPlan } from './swimWear.js';
 import { CoopSites } from './coop.js';
 import { CoopWorkshop } from './coopWorkshop.js';
 import { FarmField } from './farm.js';
@@ -134,7 +135,7 @@ import { LookBook, lookName, bodyKey, lookError } from './npcLooks.js';
 import { NpcBodies, characterBody } from './npcLookBody.js';
 import { loadSavedModel } from '../vehicle/drawing3d/savedModel.js';
 import { STARTER as STARTER_MODEL } from './vehicleModels.js';
-import { CUSTOM_ITEMS } from '../data/customization.js';
+import { CUSTOM_ITEMS, BARE, isSwim, swimReady } from '../data/customization.js';
 import { prefs } from './prefs.js';
 import { riderShown } from './riderVisibility.js';
 import { marketApi, MarketSession } from '../api/marketApi.js';
@@ -1359,6 +1360,53 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (mode === 'world') rebuildPlayer(look);
   }
 
+  // 🏊 수영복 갈아입기 (swimWear.js): 수영장 물가 · 카바나 탈의실 · 수영장을 벗어나면 자동으로 입은 수영복을 되돌림
+  let swimBusy = false, swimMemoOf = null, swimCheckT = 0;
+  const swimMemo = () => (swimMemoOf?.id === save.playerId ? swimMemoOf.memo : (swimMemoOf = { id: save.playerId, memo: loadSwimMemo(save.playerId) }).memo);
+  const editSwimMemo = (patch) => { const memo = { ...swimMemo(), ...patch }; swimMemoOf = { id: save.playerId, memo }; saveSwimMemo(save.playerId, memo); };
+  const swimIcon = (id) => (CUSTOM_ITEMS[id]?.slot === 'bottom' ? '🩳' : '👙');
+  // 산 수영복 · 입은 수영복을 다음에 갈아입을 수영복으로
+  const rememberSwimsuit = (id) => { if (isSwim(id)) editSwimMemo({ preferred: id }); };
+  async function changeSwim(intent, { auto = false } = {}) {
+    if (swimBusy) return null;
+    const plan = swimPlan(S.look, S.inventory, swimMemo(), intent);
+    if (plan.action === 'need') { sfx.miss(); toast(POOL_NEED_SWIMSUIT); return plan; }
+    if (plan.action === 'unknown') { sfx.click(); toast('갈아입기 전 옷을 몰라요. 옷장에서 골라 입어 주세요'); openShopPanel('wardrobe'); return plan; }
+    if (plan.action === 'none') return plan;
+    swimBusy = true;
+    try {
+      for (const [slot, id] of plan.steps) {
+        if ((S.look[slot] || BARE[slot]) === id) continue;
+        const r = await save.changeLook({ [slot]: id }, 'wear');
+        if (!r.ok) { sfx.miss(); toast(r.message); return { ...plan, action: 'fail' }; }
+      }
+      showLook(); marketAppearance.render(); net.lookChanged(S.look); sfx.gold();
+      if (plan.action === 'wear') {
+        editSwimMemo({ preferred: plan.swimId, back: plan.back, auto });
+        toast(`${swimIcon(plan.swimId)} ${CUSTOM_ITEMS[plan.swimId].name}(으)로 갈아입었어요${auto ? ' · 수영장을 나가면 원래 옷으로 돌아가요' : ''}`);
+      } else { editSwimMemo({ back: null, auto: false }); toast('👕 평소 옷으로 갈아입었어요'); }
+      return plan;
+    } finally { swimBusy = false; }
+  }
+  // 물가 E: 수영복이면 (없으면 자동으로 갈아입고) 물 안쪽으로 들어감
+  async function enterPool() {
+    if (!swimReady(S.look)) {
+      const plan = await changeSwim('swim', { auto: true });
+      if (!plan || !swimReady(S.look)) return;
+    } else toast('🏊 수영장에 들어왔어요');
+    const p = player.position, to = poolEntrySpot(p.x, p.z);
+    p.x = to.x; p.z = to.z; sfx.click();
+  }
+  // 수영장에서 자동으로 갈아입은 채 데크를 벗어나면 원래 옷으로 (탈의실에서 입었거나 직접 입은 건 그대로)
+  function checkSwimAutoBack(dt) {
+    if ((swimCheckT -= dt) > 0 || swimBusy || mode !== 'world' || !save.member) return;
+    swimCheckT = 0.5;
+    const memo = swimMemo();
+    if (!memo.auto) return;
+    if (!swimReady(S.look)) { editSwimMemo({ auto: false, back: null }); return; } // 그사이 직접 갈아입음
+    if (!nearPool(player.position.x, player.position.z)) void changeSwim('back');
+  }
+
   function setMode(m) {
     if (ui.get().casino?.kind === 'slot') closeSlotSession();
     if (m !== 'interior' || interior !== floorRouletteRoom) stopFloorRoulette();
@@ -2019,7 +2067,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (nearest.kind === 'leaveTaxi') { leaveTaxiAt(nearest.pier); toast(`${nearest.pier.name} 선착장에 내렸어요`); }
     if (nearest.kind === 'tour') startTour();
     if (nearest.kind === 'cityhallFund') { void openCityHallDesk(); return; }
-    if (nearest.kind === 'pool') { sfx.click(); toast(POOL_MESSAGE); return; } // 강원 아일랜드 수영장: 수영복 · 물 안 이동은 다음 작업
+    if (nearest.kind === 'pool') { void enterPool(); return; } // 강원 아일랜드 수영장: 수영복이면 물속으로 (swimWear.js)
+    if (nearest.kind === 'spa') { sfx.click(); toast('온탕은 아직 준비 중이에요'); return; }
+    if (nearest.kind === 'changing') { void changeSwim(swimReady(S.look) ? 'back' : 'swim'); return; } // 카바나 탈의실
     if (nearest.kind === 'seaFishing') { startSeaFishing(nearest.spot); return; }
     if (nearest.kind === 'minigame') {
       if (nearest.host) { sfx.click(); openDialog(nearest); return; }
@@ -3477,12 +3527,15 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (!autoStep) mv.normalize().multiplyScalar(walkSpeed(keys, accountRole, save.playerId) * coffeeSpeed(coffeeUntil, performance.now()) * ACTOR * dt * (stick ? Math.max(0.35, Math.min(1, Math.hypot(stick.x, stick.y))) : 1)); // 조이스틱은 조금 밀면 천천히
       const p = player.position, ox = p.x, oz = p.z;
       { const l = mv.length(), ax = p.x + (mv.x / l) * 0.4, az = p.z + (mv.z / l) * 0.4; const ly = (x, z) => (world.levelY ? world.levelY(x, z, p.y) : world.groundY(x, z)); mv.multiplyScalar(walkSlopeFactor((ly(ax, az) - ly(p.x, p.z)) / 0.4)); } // 언덕: 오르막은 느리게 · 내리막은 조금 빠르게
+      if (mode === 'world' && inPoolWater(p.x, p.z)) mv.multiplyScalar(POOL_SWIM_SPEED); // 물속은 천천히
       const steps = movementSteps(mv.length()), dx = mv.x / steps, dz = mv.z / steps;
       const stepOk = (nx, nz) => world.canWalk(nx, nz) && (!world.walkStepOk || world.walkStepOk(p.x, p.z, nx, nz, p.y)); // 고가 승강장: 가장자리·계단 옆면
+      world.swimmer = mode === 'world' && (swimReady(S.look) || inPoolEdge(p.x, p.z)); // 수영복이면 수영장 물로 (물속에서 벗었으면 걸어 나올 수만)
       for (let i = 0; i < steps; i++) {
         if (stepOk(p.x + dx, p.z)) p.x += dx;
         if (stepOk(p.x, p.z + dz)) p.z += dz;
       }
+      world.swimmer = false;
       if (autoStep && navigation) {
         navigation.stuckT = Math.hypot(p.x - ox, p.z - oz) < mv.length() * 0.25 ? navigation.stuckT + dt : 0;
         if (navigation.stuckT > 1.5) { stopNavigation(); toast('이동 경로가 막혀 자동 이동을 멈췄어요. 목적지를 다시 선택해 주세요'); }
@@ -3493,7 +3546,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     }
     if (!taxi.goal) marker.visible = false; else marker.material.opacity = 0.75 + Math.sin(t * 8) * 0.15;
     if (!taxi.riding && !car.driving) {
-      const gy = world.walkY ? world.walkY(player.position.x, player.position.z, player.position.y) : world.groundY(player.position.x, player.position.z); // 고가 승강장·계단 위면 그 높이
+      const gy = (world.walkY ? world.walkY(player.position.x, player.position.z, player.position.y) : world.groundY(player.position.x, player.position.z)) // 고가 승강장·계단 위면 그 높이
+        + (world.swimSink?.(player.position.x, player.position.z) ?? 0); // 수영장 물속: 허리까지 잠김 (gangwonPool.js · 보내는 높이라 다른 주민 화면도 같음)
       if (airborne) {
         const previousY = player.position.y;
         vy -= 26 * PERSON * dt; player.position.y += vy * dt;
@@ -3504,6 +3558,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       player.visible = true;
     }
     const dressing = ui.get().shop?.kind === 'wardrobe';
+    if (!taxi.riding && !car.driving) checkSwimAutoBack(dt); // 수영장에서 자동으로 입은 수영복: 데크를 벗어나면 원래 옷
     if (fm?.boat) player.position.y = fm.y; // 따라가며 배: 땅 높이가 아니라 그 사람 배 높이
     else if (fm && others.list.get(follow?.id)?.anim === 'air') player.position.y = Math.max(player.position.y, others.list.get(follow.id).av.root.position.y);
     if (dressing) yaw = cam.yaw; // 옷장: 카메라 쪽으로 돌아섬
@@ -6288,7 +6343,15 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       interior?.setLook(S.look); if (mode === 'world') rebuildPlayer(); net.lookChanged(S.look);
       toast('그린 상의를 적용했어요.'); return result;
     },
-    async buy(itemId) { const r = await save.buy(itemId); r.ok ? (sfx.coin(), toast(`${(CUSTOM_ITEMS[itemId] || ITEMS[itemId]).name}을(를) 샀어요!`)) : (sfx.miss(), toast(r.message)); return r; },
+    async buy(itemId) {
+      const r = await save.buy(itemId), name = (CUSTOM_ITEMS[itemId] || ITEMS[itemId]).name;
+      if (!r.ok) { sfx.miss(); toast(r.message); return r; }
+      sfx.coin();
+      // 수영복: 수영장에 들어갈 때 이 수영복으로 자동으로 갈아입음
+      if (isSwim(itemId)) { rememberSwimsuit(itemId); toast(`${name}을(를) 샀어요! 수영장에 들어갈 때 이 수영복으로 자동으로 갈아입어요`); }
+      else toast(`${name}을(를) 샀어요!`);
+      return r;
+    },
     async refreshCustomization() { await save.loadCustomization(); return { ok: true }; },
     async recallFurniture(index) {
       if (interior?.draft) { // 회원 집 배치 중: 방에서만 빼 두고 배치 확정 때 함께 저장
@@ -6421,13 +6484,15 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     },
     // 👗 피팅룸: 입어 본 착장을 한 번에 사고 입기
     async checkout(outfit) {
-      const r = await save.checkout(outfit);
-      if (r.ok) { sfx.gold(); showLook(); marketAppearance.render(); net.lookChanged(S.look); toast('입어 본 옷을 그대로 입었어요!'); }
+      const r = await save.checkout(outfit), swim = Object.values(outfit).find(isSwim);
+      if (r.ok && swim) rememberSwimsuit(swim);
+      if (r.ok) { sfx.gold(); showLook(); marketAppearance.render(); net.lookChanged(S.look); toast(swim ? '입어 본 옷을 그대로 입었어요! 수영장에 들어갈 때 이 수영복으로 자동으로 갈아입어요' : '입어 본 옷을 그대로 입었어요!'); }
       else { sfx.miss(); toast(r.message); }
       return r;
     },
     async changeLook(patch, service) {
       const r = await save.changeLook(patch, service);
+      if (r.ok) Object.values(patch).forEach(rememberSwimsuit);
       if (r.ok) { sfx.gold(); showLook(); marketAppearance.render(); net.lookChanged(S.look); toast('갈아입었어요!'); }
       else { sfx.miss(); toast(r.message); }
       return r;

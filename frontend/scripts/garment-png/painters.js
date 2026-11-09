@@ -7,6 +7,7 @@
 // ============================================================
 import { HOOD, HOOD_EDGE, TEDDY_UV as U, FISH, BACKPACK, BANDANA, SPORT_SHADES, sportShadesPath, LEG_PNG } from '../../src/game/character.js';
 
+import { SWIM_TRUNK_JOBS } from './swimTrunks.js';
 const TAU = Math.PI * 2;
 const hex = (h, d) => { const n = parseInt(h.slice(1), 16), c = (v) => Math.max(0, Math.min(255, v + d)); return `#${[(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => c(v).toString(16).padStart(2, '0')).join('')}`; };
 const rgba = (h, a) => { const n = parseInt(h.slice(1), 16); return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`; };
@@ -1377,4 +1378,6 @@ export const JOBS = [
   { file: 'top-tee-heullyeodo-white', frame: 'tee', paint: sauceTee, opts: { base: '#f7f7f5', fold: '#dedede', deep: '#c8c8ca', ink: '#17171a', sauce: '#e8742a', sauceDark: '#c4521a', stitch: '#d2d2d4', text: '흘려도 티\n안나는 티', hem: -0.85 } },
   { file: 'hat-bandana-charcoal', paint: bandana, opts: { base: '#5e5e62', shade: '#45454a', light: '#78787c' } },
   { file: 'glasses-sport-orange-mirror', paint: sportShades, opts: { frame: '#e8452a', frameShade: '#b8301c', dark: '#d9601e', mid: '#ff8a2a', bright: '#ffc24a', glint: '#ffe6a8' } },
+  // 남자 수영 반바지 8종 (swimTrunks.js)
+  ...SWIM_TRUNK_JOBS,
 ];

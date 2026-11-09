@@ -293,7 +293,7 @@ function beachBar(world, lights) {
   stringLights(Z, -6.0, -4.9, 6.0, -4.9, 3.4, 12);
   Z.done();
 }
-// B 카바나 라운지 (참고: 해변 카바나): 판자 데크 위 흰 탈의실 카바나 (둥근 짚 지붕 · 흰 기둥 · 주름 잡힌 흰 커튼 · 커튼 봉과 고리)
+// B 카바나 라운지 (참고: 해변 카바나): 판자 데크 위 흰 탈의실 카바나 (둥근 짚 지붕 · 흰 기둥 · 주름 잡힌 흰 커튼 · 커튼 봉과 고리) · 커튼 앞 E 로 수영복 갈아입기
 //  뒤로 나무 격자 담 · 등나무 공작 의자 둘과 코코넛 테이블 · 바닥 랜턴 · 나무 화분 상자 · 기둥 사이 전구 줄
 //  앞 모래에 흰 선베드 둘 + 사이 나무 협탁 (코코넛 음료 · 꽃)
 const LANTERN = (M, x, z) => { M.box(0.26, 0.04, 0.26, '#3b3b3b', x, 0.02, z); M.box(0.22, 0.3, 0.22, '#fff3cf', x, 0.19, z); for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) M.box(0.03, 0.32, 0.03, '#3b3b3b', x + dx * 0.11, 0.19, z + dz * 0.11); M.geom(new THREE.ConeGeometry(0.2, 0.14, 4).rotateY(Math.PI / 4).toNonIndexed(), '#3b3b3b', x, 0.41, z); };
@@ -326,6 +326,8 @@ function cabana(world, lights) {
   for (const lx of [-4.2, -3.3, -2.4]) M.geom(new THREE.CapsuleGeometry(0.12, 0.4, 4, 8).toNonIndexed(), '#e9e2d4', lx, 0.6, -4.1, 0, 1, 1, 1, 0, Math.PI / 2); // 쿠션
   Z.col(-3.3, -3.0, 1.6);
   Z.seat(-3.3, -3.2, 0, 0.49, [-0.7, 0.7], { label: '카바나에 앉기' });
+  // 탈의실: 커튼 앞에서 E → 수영복 ↔ 평소 옷 (engine.js kind 'changing' · 갈아입은 채로 돌아다님)
+  { const [wx, wz] = Z.at(-3.3, -0.55); world.interactables.push({ x: wx, z: wz, r: 1.3, label: '👙 탈의실에서 갈아입기', kind: 'changing' }); }
   // 등나무 의자 둘 + 코코넛 테이블 · 랜턴 · 화분 상자
   peacock(M, 1.6, -2.6, 0); peacock(M, 4.2, -2.6, 0);
   M.cyl(0.36, 0.36, 0.05, '#7a5a3a', 2.9, 0.62, -2.4, 14); for (const [dx, dz] of [[-0.22, -0.22], [0.22, -0.22], [-0.22, 0.22], [0.22, 0.22]]) M.box(0.05, 0.6, 0.05, '#6a4a2e', 2.9 + dx, 0.3, -2.4 + dz); M.box(0.5, 0.04, 0.5, '#7a5a3a', 2.9, 0.22, -2.4); coconutDrink(M, 2.9, 0.64, -2.4);
