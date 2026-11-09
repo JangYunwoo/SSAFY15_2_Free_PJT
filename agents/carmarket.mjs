@@ -88,6 +88,24 @@ export class CarMarket {
     return result;
   }
 
+  /**
+   * 산 차를 내 차로 고른다. 그린 차(DRAWN_VEHICLE)는 섬 차 선택(active-vehicle · VEHICLE 만 받음)이 아니라
+   * 그린 탈것 소환 선택(PUT /me/drawn-vehicles/{id}/active)으로 — 사람 화면의 차고와 같은 길
+   */
+  async equip(asset, drawn) {
+    if (drawn) return this.api('PUT', `/api/v1/me/drawn-vehicles/${encodeURIComponent(asset)}/active`).catch(() => null);
+    const worldId = await this.seoulWorldId();
+    return worldId ? this.api('PUT', `/api/v1/me/worlds/${worldId}/active-vehicle`, { vehicleAssetId: asset }).catch(() => null) : null;
+  }
+
+  async listingVersion(listing) {
+    const v = Number(listing?.listingVersion);
+    if (Number.isSafeInteger(v) && v > 0) return v;
+    const d = await this.api('GET', `/api/v1/market/vehicle-listings/${encodeURIComponent(listing.id)}`).catch(() => null);
+    const w = Number(d?.json?.listingVersion);
+    return Number.isSafeInteger(w) && w > 0 ? w : null;
+  }
+
   async shop() {
     const coins = Number(this.coins());
     if (!Number.isFinite(coins) || coins <= 0) return { skipped: true, summary: '지갑을 몰라 차 매물을 안 봄' };
@@ -98,15 +116,16 @@ export class CarMarket {
     for (const listing of ranked.slice(0, 3)) {
       const price = Number(listing.price);
       if (this.budget && !this.budget.canSpend(price)) return { skipped: true, summary: `이번 주 지출 한도로 ${price}냥 차는 다음에` };
+      // 서버는 판매 글 버전(ETag)을 If-Match 로 받아야 판다 (428 IF_MATCH_REQUIRED). 목록에 버전이 없으면 상세를 읽는다
+      const version = await this.listingVersion(listing);
       const buy = await this.api('POST', `/api/v1/market/vehicle-listings/${encodeURIComponent(listing.id)}/purchase`, undefined,
-        { idem: true, key: purchaseKey(this.card.loginId ?? this.card.nickname, listing.id) }).catch(() => null);
+        { idem: true, key: purchaseKey(this.card.loginId ?? this.card.nickname, listing.id), headers: version ? { 'If-Match': `"${version}"` } : {} }).catch(() => null);
       if (buy?.ok) {
         const asset = buy.json?.vehicleAssetId ?? listing.vehicleAssetId;
-        const worldId = await this.seoulWorldId();
-        const chose = worldId ? await this.api('PUT', `/api/v1/me/worlds/${worldId}/active-vehicle`, { vehicleAssetId: asset }).catch(() => null) : null;
+        const chose = await this.equip(asset, !!listing.drawn);
         this.onEvent('car_market.bought', { listingId: listing.id, price, drawn: !!listing.drawn, active: !!chose?.ok });
         const name = listing.name ? `「${listing.name}」` : '제작 차';
-        return { ok: true, coins: -price, vehicleAssetId: asset,
+        return { ok: true, coins: -price, ...(listing.drawn ? { drawnVehicleId: asset } : { vehicleAssetId: asset }),
           serverProof: { tradeId: buy.json?.tradeId ?? null, listingId: listing.id, price },
           worldProof: { activeVehicle: !!chose?.ok, vehicleAssetId: asset },
           summary: `${listing.sellerNickname ?? '유저'}님의 ${name}를 ${price}냥에 사서 ${chose?.ok ? '내 차로 고름' : '보관 (내 차 고르기 실패)'}` };

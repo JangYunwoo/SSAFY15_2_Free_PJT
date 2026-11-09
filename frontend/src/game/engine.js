@@ -89,7 +89,7 @@ import { rouletteWheelApi } from '../api/rouletteWheelApi.js';
 import { createRouletteWheelSession } from './rouletteWheelSession.js';
 import { interactionProximity } from './interactionZone.js';
 import { fishingWaterAt, nearestSeaFishingShore, seaFishingSpot, PIER_NO_FISHING_MESSAGE } from './seaFishingShore.js';
-import { boatFishingBlockedText, boatFishingDeck, boatFishingSpot } from './boatFishing.js';
+import { boatFishingDeck, boatFishingSpot } from './boatFishing.js';
 import { FishShowcase } from './fishShowcase.js';
 import { WorldSeaFishing, fishingTurnInput, fishingGiftCard } from './worldSeaFishing.js';
 import { pickGuestSeaFish } from './seaFishCatalog.js';

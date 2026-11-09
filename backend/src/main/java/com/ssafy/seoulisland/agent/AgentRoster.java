@@ -107,7 +107,7 @@ public class AgentRoster {
         int off = minuteOf(in.get("fixedOff"), now.fixedOffMinute());
         if (on == off) throw new ApiProblem(400, "INVALID_WORKFORCE", "출근 시각과 퇴근 시각이 같습니다.");
         if (in.get("populationTarget") != null) {
-            int population = intOf(in.get("populationTarget"), 300, 0, 300, "populationTarget 은 0~300 입니다.");
+            int population = intOf(in.get("populationTarget"), POPULATION_MAX, 0, POPULATION_MAX, "populationTarget 은 0~" + POPULATION_MAX + " 입니다.");
             db.sql("UPDATE agent_workforce SET population_target=? WHERE id=1").param(population).update();
         }
         boolean changed = !mode.equals(now.mode()) || target != now.targetOnline() || shift != now.shiftHours()
@@ -155,6 +155,12 @@ public class AgentRoster {
         if (!at.toInstant().isAfter(now)) at = at.plusDays(1);
         return at.toInstant();
     }
+
+    /**
+     * 에이전트 총원 상한 (운영 안정화 2026-11-07: DB 기본값 · 실행기 AGENT_MAX 와 같은 150).
+     * 300 확대는 별도 부하 시험 뒤에만 (작업지시 '운영 부하 기준'). 관리자 화면은 view 의 populationMax 를 입력 상한으로 쓴다.
+     */
+    static final int POPULATION_MAX = 150;
 
     private static int intOf(Object v, int fallback, int min, int max, String message) {
         if (v == null) return fallback;
@@ -308,6 +314,7 @@ public class AgentRoster {
         out.put("humanOnline", humans);
         out.put("effectiveAgentTarget", effective.targetOnline());
         out.put("populationTarget", db.sql("SELECT population_target FROM agent_workforce WHERE id=1").query(Integer.class).optional().orElse(0));
+        out.put("populationMax", POPULATION_MAX);
         out.put("shiftHours", s.shiftHours());
         out.put("agents", all.size());
         out.put("enabledAgents", all.stream().filter(Member::enabled).count());

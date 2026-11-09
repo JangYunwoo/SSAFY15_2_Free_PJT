@@ -41,6 +41,8 @@ import { Goals } from './goals.mjs';
 import { Routine } from './routine.mjs';
 import { dutyFrom, homeWaitMs, leaveReason } from './duty.mjs';
 import { ActionTracker, StallDetector, dedupeControl, heartbeatOf } from './telemetry.mjs';
+import { TramRider } from './tram.mjs';
+import { Construction } from './construction.mjs';
 import { LeaseClient } from './core/lease.mjs';
 import { IdempotencyKeys, idempotentApi } from './core/idempotency.mjs';
 import { Checkpoint, EventLog, LIFE_EVENT_TYPES, WorldModel } from './world.mjs';
@@ -169,8 +171,18 @@ class Agent {
     this.population = new Population({ api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m) });
     this.life.population = this.population;
     this.ownVehicleId = null;
+    this.ownDrawnId = null; // 거래소에서 산 그린 차 (소환 선택은 서버 DB 기준 → 섬이 dv 로 모두에게 보여 줌. 따로 t:vehicle 을 보내지 않는다)
     this.vehicleUsedDay = null;
-    this.life.occupants = () => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === 'world').map((o) => ({ x: o.x, z: o.z }));
+    this.beatStuck = null; // 마지막으로 보고한 막힘 이유 (바뀌면 바로 상태 보고)
+    this.life.occupants = () => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === 'world').map((o) => ({ x: o.x, z: o.z, name: o.name, agent: this.agentNames.has(o.name) }));
+    this.wander.bodies = this.life.occupants; // 몸끼리 비켜 가기 · 겹쳐 서지 않기 (walk.mjs blockStep · separate)
+    // 지하철 진짜로 타기 (tram.mjs): 서버 열차에 tram.wait → tram.board → (열차 칸 자리로 같이 감) → tram.alight
+    this.tram = new TramRider({ send: (m) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); } });
+    this.life.tram = this.tram;
+    // 건설 알바 (construction.mjs): 서버 협동 현장에서 혼자 한 교대 — coop.* 를 섬 소켓으로 주고받는다
+    this.life.construction = new Construction({ api, log: (m) => log(this.who, m),
+      send: (m) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); } });
+    this.wander.carrier = () => this.tram.position();
     this.life.learner = this.learner;
     // 11단계: 카지노 참여 성향 · 다른 유저 화면에 보였다는 기록
     // 2026-11-07 생활 동선 4: 강원아일랜드 카지노까지 실제로 가고, 적극적 성향은 돈이 떨어지면 낚시 · 카트 판매로 모아서 돌아간다
@@ -360,8 +372,9 @@ class Agent {
       ws.onopen = () => {
         this.online = true;
         const w = this.wander;
-        ws.send(JSON.stringify({ t: 'hello', name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z, rental: (w.driving && !this.ownVehicleId) || undefined }));
+        ws.send(JSON.stringify({ t: 'hello', name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z, rental: (w.driving && !this.hasOwnCar()) || undefined }));
         if (this.away) ws.send(JSON.stringify({ t: 'away', on: true }));
+        this.tram.resync(); // 기다리던 · 타고 있던 열차를 서버에 다시 알림
         let last = '', lastAt = 0, prevDest = null, sentPhase = 'off', phaseAt = 0, sentRental = !!w.driving;
         timer = setInterval(() => {
           if (ws.readyState !== WebSocket.OPEN) return;
@@ -386,7 +399,7 @@ class Agent {
           // 연습차 타기 · 내리기 (보는 쪽은 노란 경차로 그림)
           if (!!w.driving !== sentRental) {
             sentRental = !!w.driving;
-            if (this.ownVehicleId) { if (sentRental) this.vehicleUsed(); log(this.who, sentRental ? '내 차 탐' : '내 차에서 내림'); } // 15단계: 산 차가 있으면 연습차 대신
+            if (this.hasOwnCar()) { if (sentRental) this.vehicleUsed(); log(this.who, sentRental ? '내 차 탐' : '내 차에서 내림'); } // 15단계: 산 차(섬 차 · 그린 차)가 있으면 연습차 대신
             else { ws.send(JSON.stringify({ t: 'rental', on: sentRental })); log(this.who, sentRental ? '연습차 탐' : '연습차에서 내림'); }
           }
           // 낚시 단계: 바뀌면 바로, 낚시 중이면 2초마다 다시 (브라우저 engine.js 와 같음)
@@ -399,6 +412,12 @@ class Agent {
           this.meetups?.tick(this.who).catch((error) => log(this.who, `같이놀기 오류: ${error.message}`));
           this.rides?.tick(this.who);
           if (w.place !== this.beatPlace) { this.beatPlace = w.place; this.placeBeat(); } // 장소가 바뀌면 상태 보고를 바로
+          const stuckNow = w.stuck?.reason ?? null;
+          if (stuckNow !== this.beatStuck) { // 막힘이 생기거나 풀리면 상태 보고를 바로 (서버도 20초 간격 예외)
+            this.beatStuck = stuckNow;
+            if (stuckNow) log(this.who, `막힘: ${stuckNow} → ${w.trip?.why ?? '?'}`);
+            this.placeBeat();
+          }
           const msg = JSON.stringify({ t: 'move', ...pose, pl: w.place });
           // 브라우저 net.js 와 같음: 바뀌면 바로, 그대로면 2초마다 한 번
           if (msg === last && now - lastAt < KEEPALIVE_MS) return;
@@ -410,6 +429,8 @@ class Agent {
         let m; try { m = JSON.parse(e.data); } catch { return; }
         this.social.onMessage(m, { x: this.wander.x, z: this.wander.z });
         this.chat.onMessage(m);
+        this.tram.onMessage(m);
+        this.life.construction?.onMessage(m);
         if (m.t === 'ride.req' && m.kind === 'ride' && this.agentNames.has(m.name)) {
           ws.send(JSON.stringify({ t: 'ride.answer', req: m.req, ok: true }));
         } else if (m.t === 'ride') {
@@ -601,14 +622,20 @@ class Agent {
     const id = r?.ok ? r.json?.activeVehicleId ?? null : this.ownVehicleId;
     if (id && id !== this.ownVehicleId && this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'vehicle', id }));
     this.ownVehicleId = id;
+    if (r?.ok) this.ownDrawnId = r.json?.activeDrawnVehicleId ?? null;
     if (this.goals.outfits === null) await this.goals.loadOutfits().catch(() => null);
     // 제작 차 거래: 탈 차가 없으면 가끔 거래소를 보고 산다. 사면 바로 내 차로 바꿔 탄다
-    const bought = await this.carMarket.tick({ hasVehicle: !!this.ownVehicleId }).catch(() => null);
+    const bought = await this.carMarket.tick({ hasVehicle: this.hasOwnCar() }).catch(() => null);
     if (bought?.ok && bought.vehicleAssetId) {
       this.ownVehicleId = bought.vehicleAssetId;
       if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'vehicle', id: bought.vehicleAssetId }));
+    } else if (bought?.ok && bought.drawnVehicleId && bought.worldProof?.activeVehicle) {
+      this.ownDrawnId = bought.drawnVehicleId; // 서버가 소환 선택을 바꾸면 섬이 모두에게 새 dv 를 알린다
     }
   }
+
+  /** 탈 내 차가 있나 (섬 차 또는 소환한 그린 차) */
+  hasOwnCar() { return !!(this.ownVehicleId || this.ownDrawnId); }
 
   /** 실내 입장 직후: 지금 자세 · 장소를 바로 보내고 서버가 받을 시간(약 3틱)을 기다린다 */
   async syncPlace() {

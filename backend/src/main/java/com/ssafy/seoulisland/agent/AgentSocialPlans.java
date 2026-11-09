@@ -92,9 +92,14 @@ public class AgentSocialPlans {
     public record Point(Double x, Double z) {
     }
 
+    /** queue=true: 자리가 모두 차면 (place, activity) 줄에 선다 (place 필수). 빈자리는 줄 맨 앞부터 */
     public record ReserveRequest(String activity, String place, Point near, List<Point> avoid, UUID correlationId, Integer leaseSeconds,
-            List<String> exclude) {
+            List<String> exclude, Boolean queue) {
     }
+
+    /** 줄 자리 유지 시간 (실행기는 몇 초마다 다시 물어 연장한다) · 줄 사이 간격(m) */
+    static final Duration QUEUE_LEASE = Duration.ofSeconds(90);
+    static final double QUEUE_GAP_M = 1.0;
 
     // ---------- 약속 ----------
 
@@ -285,6 +290,12 @@ public class AgentSocialPlans {
                 .filter(s -> clear(s, humans.getOrDefault(islandPlace(s.place()), List.of()))).toList());
         double nx = req.near() == null || req.near().x() == null ? 0 : req.near().x(), nz = req.near() == null || req.near().z() == null ? 0 : req.near().z();
         ok.sort((a, b) -> Double.compare(Math.hypot(a.x() - nx, a.z() - nz), Math.hypot(b.x() - nx, b.z() - nz)));
+        boolean queued = Boolean.TRUE.equals(req.queue()) && req.place() != null;
+        if (queued) {
+            db.sql("DELETE FROM agent_spot_queue WHERE place=? AND activity=? AND lease_until <= ?").params(req.place(), req.activity(), Timestamp.from(now)).update();
+            // 새치기 없음: 내 앞에 선 사람이 있으면 빈자리가 있어도 받지 않는다
+            if (!ok.isEmpty() && queueAhead(me, req.place(), req.activity()) > 0) return joinQueue(me, req.place(), req.activity(), now);
+        }
         for (Spot s : ok) {
             int n = db.sql("""
                     INSERT INTO world_spot_reservations(spot_id,player_id,activity,lease_until,correlation_id,created_at) VALUES (?,?,?,?,?,?)
@@ -292,9 +303,65 @@ public class AgentSocialPlans {
                       correlation_id=EXCLUDED.correlation_id, created_at=EXCLUDED.created_at
                     WHERE world_spot_reservations.lease_until <= ?
                     """).params(s.id(), me, req.activity(), Timestamp.from(now.plus(lease)), req.correlationId(), Timestamp.from(now), Timestamp.from(now)).update();
-            if (n == 1) return spotView(s.id(), now.plus(lease), false);
+            if (n == 1) {
+                if (queued) db.sql("DELETE FROM agent_spot_queue WHERE place=? AND activity=? AND player_id=?").params(req.place(), req.activity(), me).update();
+                return spotView(s.id(), now.plus(lease), false);
+            }
         }
+        if (queued) return joinQueue(me, req.place(), req.activity(), now);
         return Map.of("reserved", false, "reason", spots.isEmpty() ? "자리가 모두 찼음" : "빈자리가 사람과 너무 가까움");
+    }
+
+    /** 내 앞에 줄 선 (lease 가 살아 있는) 수. 줄에 없으면 줄 전체 길이 */
+    int queueAhead(UUID me, String place, String activity) {
+        Instant now = clock.instant();
+        Timestamp mine = db.sql("SELECT joined_at FROM agent_spot_queue WHERE place=? AND activity=? AND player_id=? AND lease_until > ?")
+                .params(place, activity, me, Timestamp.from(now)).query(Timestamp.class).optional().orElse(null);
+        return db.sql("""
+                SELECT count(*)::int FROM agent_spot_queue WHERE place=? AND activity=? AND player_id<>? AND lease_until > ?
+                  AND (CAST(? AS timestamptz) IS NULL OR joined_at < CAST(? AS timestamptz))
+                """).params(place, activity, me, Timestamp.from(now), mine, mine).query(Integer.class).single();
+    }
+
+    /** 줄에 서거나(처음) 줄 자리를 연장(다시 물음)하고, 몇 번째인지 · 설 자리를 알려 준다 */
+    Map<String, Object> joinQueue(UUID me, String place, String activity, Instant now) {
+        db.sql("""
+                INSERT INTO agent_spot_queue(place, activity, player_id, joined_at, lease_until) VALUES (?,?,?,?,?)
+                ON CONFLICT (place, activity, player_id) DO UPDATE SET lease_until=EXCLUDED.lease_until
+                """).params(place, activity, me, Timestamp.from(now), Timestamp.from(now.plus(QUEUE_LEASE))).update();
+        int ahead = queueAhead(me, place, activity);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("reserved", false);
+        out.put("queued", true);
+        out.put("position", ahead + 1);
+        out.put("ahead", ahead);
+        out.put("reason", "자리가 모두 차서 줄에 섬");
+        Map<String, Object> stand = queueStand(place, activity, ahead + 1);
+        if (stand != null) out.put("standAt", stand);
+        return out;
+    }
+
+    /** 줄에 설 자리: 그 활동 첫 자리에서 바라보는 쪽의 반대로 position 칸 뒤 (바라보는 쪽이 없으면 +z) */
+    Map<String, Object> queueStand(String place, String activity, int position) {
+        return db.sql("""
+                SELECT x, z, face_x, face_z FROM activity_spots WHERE enabled AND place=? AND activity=? ORDER BY id LIMIT 1
+                """).params(place, activity).query((rs, i) -> {
+                    double x = rs.getDouble(1), z = rs.getDouble(2);
+                    double dx = 0, dz = 1;
+                    if (rs.getObject(3) != null && rs.getObject(4) != null) {
+                        double fx = x - rs.getDouble(3), fz = z - rs.getDouble(4), len = Math.hypot(fx, fz);
+                        if (len > 1e-6) { dx = fx / len; dz = fz / len; }
+                    }
+                    return Map.<String, Object>of("x", Math.round((x + dx * QUEUE_GAP_M * position) * 100) / 100.0,
+                            "z", Math.round((z + dz * QUEUE_GAP_M * position) * 100) / 100.0, "faceX", x, "faceZ", z);
+                }).optional().orElse(null);
+    }
+
+    /** 줄에서 나가기 (포기 · 다른 일) */
+    public Map<String, Object> leaveQueue(UUID me, String place, String activity) {
+        requireAgent(me);
+        int n = db.sql("DELETE FROM agent_spot_queue WHERE place=? AND activity=? AND player_id=?").params(place, activity, me).update();
+        return Map.of("left", n == 1);
     }
 
     static boolean clear(Spot s, List<Point> avoid) {
@@ -344,6 +411,7 @@ public class AgentSocialPlans {
     public Map<String, Object> releaseAll(UUID me) {
         requireAgent(me);
         int n = db.sql("DELETE FROM world_spot_reservations WHERE player_id=?").param(me).update();
+        db.sql("DELETE FROM agent_spot_queue WHERE player_id=?").param(me).update(); // 줄에서도 빠진다
         return Map.of("released", n);
     }
 

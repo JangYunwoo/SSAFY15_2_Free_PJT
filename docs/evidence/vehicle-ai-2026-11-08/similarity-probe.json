@@ -1,0 +1,646 @@
+{
+  "descriptor": "side/top/front silhouette IoU 32x64, flip-invariant",
+  "pairs": 90,
+  "duplicatePairs": 7,
+  "differentPairs": 83,
+  "duplicateMin": 0.6876,
+  "differentMax": 0.9436,
+  "separable": false,
+  "thresholdCandidate": null,
+  "descriptorMs": {
+    "p50": 31.2,
+    "p95": 142.7
+  },
+  "rows": [
+    {
+      "a": "S-hue-drawing-colourful",
+      "b": "A-drawing-colourful",
+      "label": "duplicate",
+      "why": "같은 그림 색만 25° 바꿈",
+      "similarity": 0.7506
+    },
+    {
+      "a": "S-hue-drawing-solid-red",
+      "b": "A-drawing-solid-red",
+      "label": "duplicate",
+      "why": "같은 그림 색만 25° 바꿈",
+      "similarity": 0.7103
+    },
+    {
+      "a": "S-hue-photo-blue-highlight-shadow",
+      "b": "A-photo-blue-highlight-shadow",
+      "label": "duplicate",
+      "why": "같은 그림 색만 25° 바꿈",
+      "similarity": 0.957
+    },
+    {
+      "a": "S-hue-photo-red-car",
+      "b": "A-photo-red-car",
+      "label": "duplicate",
+      "why": "같은 그림 색만 25° 바꿈",
+      "similarity": 0.9559
+    },
+    {
+      "a": "S-hue-photo-yellow-stripe",
+      "b": "A-photo-yellow-stripe",
+      "label": "duplicate",
+      "why": "같은 그림 색만 25° 바꿈",
+      "similarity": 0.8918
+    },
+    {
+      "a": "A-drawing-solid-red",
+      "b": "A-drawing-solid-red-right",
+      "label": "duplicate",
+      "why": "같은 그림 좌우 반전",
+      "similarity": 0.6876
+    },
+    {
+      "a": "A-drawing-colourful",
+      "b": "A-drawing-colourful-right",
+      "label": "duplicate",
+      "why": "같은 그림 좌우 반전",
+      "similarity": 0.884
+    },
+    {
+      "a": "A-drawing-colourful",
+      "b": "A-drawing-outline",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.8624
+    },
+    {
+      "a": "A-drawing-colourful",
+      "b": "A-drawing-solid-red",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.7677
+    },
+    {
+      "a": "A-drawing-colourful",
+      "b": "A-drawing-solid-red-right",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.8317
+    },
+    {
+      "a": "A-drawing-colourful",
+      "b": "A-photo-blue-highlight-shadow",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.7073
+    },
+    {
+      "a": "A-drawing-colourful",
+      "b": "A-photo-green-on-orange",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.6626
+    },
+    {
+      "a": "A-drawing-colourful",
+      "b": "A-photo-red-car",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.7035
+    },
+    {
+      "a": "A-drawing-colourful",
+      "b": "A-photo-small-car",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.7898
+    },
+    {
+      "a": "A-drawing-colourful",
+      "b": "A-photo-yellow-stripe",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.7294
+    },
+    {
+      "a": "A-drawing-colourful-right",
+      "b": "A-drawing-outline",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.8164
+    },
+    {
+      "a": "A-drawing-colourful-right",
+      "b": "A-drawing-solid-red",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.698
+    },
+    {
+      "a": "A-drawing-colourful-right",
+      "b": "A-drawing-solid-red-right",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.9024
+    },
+    {
+      "a": "A-drawing-colourful-right",
+      "b": "A-photo-blue-highlight-shadow",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.7406
+    },
+    {
+      "a": "A-drawing-colourful-right",
+      "b": "A-photo-green-on-orange",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.72
+    },
+    {
+      "a": "A-drawing-colourful-right",
+      "b": "A-photo-red-car",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.7267
+    },
+    {
+      "a": "A-drawing-colourful-right",
+      "b": "A-photo-small-car",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.7461
+    },
+    {
+      "a": "A-drawing-colourful-right",
+      "b": "A-photo-yellow-stripe",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.6535
+    },
+    {
+      "a": "A-drawing-outline",
+      "b": "A-drawing-solid-red",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.7093
+    },
+    {
+      "a": "A-drawing-outline",
+      "b": "A-drawing-solid-red-right",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.7842
+    },
+    {
+      "a": "A-drawing-outline",
+      "b": "A-photo-blue-highlight-shadow",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.6722
+    },
+    {
+      "a": "A-drawing-outline",
+      "b": "A-photo-green-on-orange",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.6264
+    },
+    {
+      "a": "A-drawing-outline",
+      "b": "A-photo-red-car",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.6701
+    },
+    {
+      "a": "A-drawing-outline",
+      "b": "A-photo-small-car",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.8077
+    },
+    {
+      "a": "A-drawing-outline",
+      "b": "A-photo-yellow-stripe",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.6945
+    },
+    {
+      "a": "A-drawing-solid-red",
+      "b": "A-photo-blue-highlight-shadow",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.5462
+    },
+    {
+      "a": "A-drawing-solid-red",
+      "b": "A-photo-green-on-orange",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.5139
+    },
+    {
+      "a": "A-drawing-solid-red",
+      "b": "A-photo-red-car",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.5442
+    },
+    {
+      "a": "A-drawing-solid-red",
+      "b": "A-photo-small-car",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.6357
+    },
+    {
+      "a": "A-drawing-solid-red",
+      "b": "A-photo-yellow-stripe",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.6485
+    },
+    {
+      "a": "A-drawing-solid-red-right",
+      "b": "A-photo-blue-highlight-shadow",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.7198
+    },
+    {
+      "a": "A-drawing-solid-red-right",
+      "b": "A-photo-green-on-orange",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.723
+    },
+    {
+      "a": "A-drawing-solid-red-right",
+      "b": "A-photo-red-car",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.7178
+    },
+    {
+      "a": "A-drawing-solid-red-right",
+      "b": "A-photo-small-car",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.7566
+    },
+    {
+      "a": "A-drawing-solid-red-right",
+      "b": "A-photo-yellow-stripe",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.6718
+    },
+    {
+      "a": "A-photo-blue-highlight-shadow",
+      "b": "A-photo-green-on-orange",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.9039
+    },
+    {
+      "a": "A-photo-blue-highlight-shadow",
+      "b": "A-photo-red-car",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.9436
+    },
+    {
+      "a": "A-photo-blue-highlight-shadow",
+      "b": "A-photo-small-car",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.8243
+    },
+    {
+      "a": "A-photo-blue-highlight-shadow",
+      "b": "A-photo-yellow-stripe",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.8172
+    },
+    {
+      "a": "A-photo-green-on-orange",
+      "b": "A-photo-red-car",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.9168
+    },
+    {
+      "a": "A-photo-green-on-orange",
+      "b": "A-photo-small-car",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.775
+    },
+    {
+      "a": "A-photo-green-on-orange",
+      "b": "A-photo-yellow-stripe",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.7726
+    },
+    {
+      "a": "A-photo-red-car",
+      "b": "A-photo-small-car",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.8131
+    },
+    {
+      "a": "A-photo-red-car",
+      "b": "A-photo-yellow-stripe",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.8019
+    },
+    {
+      "a": "A-photo-small-car",
+      "b": "A-photo-yellow-stripe",
+      "label": "different",
+      "why": "다른 입력",
+      "similarity": 0.8096
+    },
+    {
+      "a": "A-drawing-colourful",
+      "b": "catalog:gt3-boxer",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.5958
+    },
+    {
+      "a": "A-drawing-colourful",
+      "b": "catalog:gt4-gran",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.6612
+    },
+    {
+      "a": "A-drawing-colourful",
+      "b": "catalog:compact-hatchback",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.8033
+    },
+    {
+      "a": "A-drawing-colourful",
+      "b": "catalog:italia",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.5319
+    },
+    {
+      "a": "A-drawing-colourful-right",
+      "b": "catalog:gt3-boxer",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.6418
+    },
+    {
+      "a": "A-drawing-colourful-right",
+      "b": "catalog:gt4-gran",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.6199
+    },
+    {
+      "a": "A-drawing-colourful-right",
+      "b": "catalog:compact-hatchback",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.8351
+    },
+    {
+      "a": "A-drawing-colourful-right",
+      "b": "catalog:italia",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.6043
+    },
+    {
+      "a": "A-drawing-outline",
+      "b": "catalog:gt3-boxer",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.6875
+    },
+    {
+      "a": "A-drawing-outline",
+      "b": "catalog:gt4-gran",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.7581
+    },
+    {
+      "a": "A-drawing-outline",
+      "b": "catalog:compact-hatchback",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.8006
+    },
+    {
+      "a": "A-drawing-outline",
+      "b": "catalog:italia",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.6221
+    },
+    {
+      "a": "A-drawing-solid-red",
+      "b": "catalog:gt3-boxer",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.4915
+    },
+    {
+      "a": "A-drawing-solid-red",
+      "b": "catalog:gt4-gran",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.5654
+    },
+    {
+      "a": "A-drawing-solid-red",
+      "b": "catalog:compact-hatchback",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.6489
+    },
+    {
+      "a": "A-drawing-solid-red",
+      "b": "catalog:italia",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.4361
+    },
+    {
+      "a": "A-drawing-solid-red-right",
+      "b": "catalog:gt3-boxer",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.6187
+    },
+    {
+      "a": "A-drawing-solid-red-right",
+      "b": "catalog:gt4-gran",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.6084
+    },
+    {
+      "a": "A-drawing-solid-red-right",
+      "b": "catalog:compact-hatchback",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.7968
+    },
+    {
+      "a": "A-drawing-solid-red-right",
+      "b": "catalog:italia",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.6047
+    },
+    {
+      "a": "A-photo-blue-highlight-shadow",
+      "b": "catalog:gt3-boxer",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.5492
+    },
+    {
+      "a": "A-photo-blue-highlight-shadow",
+      "b": "catalog:gt4-gran",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.5339
+    },
+    {
+      "a": "A-photo-blue-highlight-shadow",
+      "b": "catalog:compact-hatchback",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.8079
+    },
+    {
+      "a": "A-photo-blue-highlight-shadow",
+      "b": "catalog:italia",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.4955
+    },
+    {
+      "a": "A-photo-green-on-orange",
+      "b": "catalog:gt3-boxer",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.5048
+    },
+    {
+      "a": "A-photo-green-on-orange",
+      "b": "catalog:gt4-gran",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.4953
+    },
+    {
+      "a": "A-photo-green-on-orange",
+      "b": "catalog:compact-hatchback",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.7513
+    },
+    {
+      "a": "A-photo-green-on-orange",
+      "b": "catalog:italia",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.4976
+    },
+    {
+      "a": "A-photo-red-car",
+      "b": "catalog:gt3-boxer",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.5395
+    },
+    {
+      "a": "A-photo-red-car",
+      "b": "catalog:gt4-gran",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.534
+    },
+    {
+      "a": "A-photo-red-car",
+      "b": "catalog:compact-hatchback",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.7897
+    },
+    {
+      "a": "A-photo-red-car",
+      "b": "catalog:italia",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.4823
+    },
+    {
+      "a": "A-photo-small-car",
+      "b": "catalog:gt3-boxer",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.5913
+    },
+    {
+      "a": "A-photo-small-car",
+      "b": "catalog:gt4-gran",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.6426
+    },
+    {
+      "a": "A-photo-small-car",
+      "b": "catalog:compact-hatchback",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.8601
+    },
+    {
+      "a": "A-photo-small-car",
+      "b": "catalog:italia",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.5331
+    },
+    {
+      "a": "A-photo-yellow-stripe",
+      "b": "catalog:gt3-boxer",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.5072
+    },
+    {
+      "a": "A-photo-yellow-stripe",
+      "b": "catalog:gt4-gran",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.5723
+    },
+    {
+      "a": "A-photo-yellow-stripe",
+      "b": "catalog:compact-hatchback",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.7191
+    },
+    {
+      "a": "A-photo-yellow-stripe",
+      "b": "catalog:italia",
+      "label": "different",
+      "why": "생성 차 vs 승인 카탈로그",
+      "similarity": 0.4573
+    }
+  ]
+}

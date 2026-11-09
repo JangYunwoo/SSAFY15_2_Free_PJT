@@ -186,4 +186,17 @@ class AgentRosterApiTest {
         assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/population-fill", Map.of("reason", "더 없음"), admin).body()).containsEntry("created", 0);
         api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("populationTarget", 50, "reason", "기본값으로"), admin);
     }
+
+    @Test
+    @DisplayName("에이전트 수 상한은 DB · 실행기와 같은 150: 151 은 400, 150 은 저장되고 화면 상한(populationMax)도 150")
+    void 상한() {
+        Map<String, String> admin = admin();
+        Res over = api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("populationTarget", 151, "reason", "상한 넘기기"), admin);
+        assertThat(over.status()).isEqualTo(400);
+        Res ok = api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("populationTarget", 150, "reason", "상한까지"), admin);
+        assertThat(ok.status()).isEqualTo(200);
+        Res view = api().sendWithHeaders("GET", "/api/v1/admin/agents/workforce", null, admin);
+        assertThat(view.body()).containsEntry("populationTarget", 150).containsEntry("populationMax", 150);
+        api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("populationTarget", 50, "reason", "기본값으로"), admin);
+    }
 }

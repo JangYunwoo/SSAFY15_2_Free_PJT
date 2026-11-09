@@ -116,10 +116,23 @@ public class AgentBoard {
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("playerId", id);
         r.put("nickname", nickname);
-        Map<String, Object> beat = db.sql("SELECT at, activity, state, place, waiting FROM agent_heartbeats WHERE player_id=? ORDER BY at DESC LIMIT 1")
-                .param(id).query((rs, i) -> Map.<String, Object>of("at", rs.getTimestamp(1).toInstant(), "activity", rs.getString(2),
-                        "state", rs.getString(3), "place", String.valueOf(rs.getString(4)), "waiting", String.valueOf(rs.getString(5))))
-                .optional().orElse(null);
+        Map<String, Object> beat = db.sql("""
+                SELECT at, activity, state, place, waiting, travel_mode, travel_phase, dest_place, stuck_reason, stuck_seconds
+                FROM agent_heartbeats WHERE player_id=? ORDER BY at DESC LIMIT 1
+                """).param(id).query((rs, i) -> {
+                    Map<String, Object> m = new java.util.HashMap<>();
+                    m.put("at", rs.getTimestamp(1).toInstant());
+                    m.put("activity", rs.getString(2));
+                    m.put("state", rs.getString(3));
+                    m.put("place", String.valueOf(rs.getString(4)));
+                    m.put("waiting", String.valueOf(rs.getString(5)));
+                    m.put("mode", rs.getString(6));
+                    m.put("phase", rs.getString(7));
+                    m.put("dest", rs.getString(8));
+                    m.put("stuck", rs.getString(9));
+                    m.put("stuckSeconds", rs.getInt(10));
+                    return m;
+                }).optional().orElse(null);
         Map<String, Object> control = db.sql("SELECT forced_activity, settings::text FROM agent_runtime_controls WHERE player_id=?").param(id)
                 .query((rs, i) -> {
                     Map<String, Object> m = new LinkedHashMap<>();
@@ -134,6 +147,14 @@ public class AgentBoard {
         r.put("doing", beat == null ? "-" : label((String) beat.get("activity")));
         r.put("waiting", beat == null ? null : waitingLabel((String) beat.get("waiting")));
         r.put("lastSeenAt", beat == null ? null : beat.get("at"));
+        // 이동 관측 (작업지시 1번): 접속 중일 때만 — 끊긴 에이전트의 옛 이동 · 막힘은 지금 상태가 아니다
+        boolean live = online && !"away".equals(beat.get("state"));
+        r.put("travel", live ? AgentMovement.modeLabel((String) beat.get("mode"), (String) beat.get("phase")) : null);
+        r.put("destination", live ? beat.get("dest") : null);
+        long stuckFor = !live || beat.get("stuck") == null ? 0
+                : (Integer) beat.get("stuckSeconds") + Math.max(0, Duration.between((Instant) beat.get("at"), now).getSeconds());
+        r.put("stuck", stuckFor > 0 || (live && beat.get("stuck") != null)
+                ? Map.of("reason", AgentMovement.stuckLabel((String) beat.get("stuck")), "seconds", stuckFor) : null);
         Map<String, Object> g = safe(() -> goals.adminGoals(id));
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> tree = g == null ? List.of() : (List<Map<String, Object>>) g.getOrDefault("goals", List.of());
@@ -147,11 +168,21 @@ public class AgentBoard {
         r.put("blocked", active.stream().filter(x -> "BLOCKED".equals(x.get("status")))
                 .map(x -> x.get("title") + " (" + String.valueOf(x.get("blocker")).replaceAll(".*code=([A-Z_]+).*", "$1") + ")").findFirst().orElse(null));
         r.put("assets", assets(id));
+        r.put("type", typeOf(cardJson(id)));
+        r.put("lastFailure", db.sql("""
+                SELECT selected_at, activity, failure_code FROM agent_action_runs WHERE player_id=? AND status='FAILED' AND selected_at >= ?
+                ORDER BY selected_at DESC LIMIT 1
+                """).params(id, Timestamp.from(now.minus(Duration.ofHours(24)))).query((rs, i) -> Map.<String, Object>of("at", rs.getTimestamp(1).toInstant(),
+                "activity", label(rs.getString(2)), "failure", String.valueOf(rs.getString(3)))).optional().orElse(null));
         r.put("lastActivityAt", db.sql("SELECT max(selected_at) FROM agent_action_runs WHERE player_id=?").param(id).query(Timestamp.class)
                 .optional().map(Timestamp::toInstant).orElse(null));
         r.put("coverage", coverage(id, now));
         r.put("forced", control.get("forced") != null);
-        r.put("warnings", warnings(id, now, control, active));
+        List<Map<String, Object>> warns = new ArrayList<>(warnings(id, now, control, active));
+        if (stuckFor >= AgentMovement.STUCK_WARN_SECONDS)
+            warns.add(0, new Warn("STUCK_NOW", "이동 막힘", AgentMovement.stuckLabel((String) beat.get("stuck")) + " · " + stuckFor + "초째 · 목적지 "
+                    + (beat.get("dest") == null ? "-" : beat.get("dest")), "주변 혼잡 · 길 지도(walkgrid) 확인 · 다른 곳으로 한 번 보내기", "explore").view());
+        r.put("warnings", warns);
         return r;
     }
 
@@ -203,6 +234,23 @@ public class AgentBoard {
     private List<String> done(UUID id, Instant since) {
         return db.sql("SELECT DISTINCT activity FROM agent_action_runs WHERE player_id=? AND status='DONE' AND selected_at>=? ORDER BY 1")
                 .params(id, Timestamp.from(since)).query(String.class).list();
+    }
+
+    /**
+     * 목록 '유형' 칸 (작업지시 6번 목록 순서): 생활형 · 게임형 (성향 생활 ↔ 미니게임 중 높은 쪽) + 외국어권이면 언어권.
+     * 카드가 없거나 성향이 없으면 "-"
+     */
+    String typeOf(String cardJson) {
+        if (cardJson == null) return "-";
+        try {
+            var card = json.readTree(cardJson);
+            var stats = card.path("stats");
+            String kind = !stats.has("life") || !stats.has("minigame") ? "-" : stats.get("life").asInt() >= stats.get("minigame").asInt() ? "생활형" : "게임형";
+            String locale = card.path("locale").asString("ko-KR");
+            return "ko-KR".equals(locale) ? kind : kind + " · " + locale.substring(0, 2);
+        } catch (RuntimeException e) {
+            return "-";
+        }
     }
 
     // ---------- 행동 누락 감시 ----------
