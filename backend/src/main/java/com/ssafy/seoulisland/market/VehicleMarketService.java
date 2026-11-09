@@ -275,7 +275,7 @@ public class VehicleMarketService {
                 update("""
                     INSERT INTO owned_assets(id,asset_type,creator_player_id,owner_player_id,lifecycle_status,tradable)
                     SELECT id,'DRAWN_VEHICLE',owner_player_id,owner_player_id,'ACTIVE',true FROM drawn_vehicles
-                    WHERE id=? AND owner_player_id=? AND deleted_at IS NULL AND hidden_at IS NULL
+                    WHERE id=? AND owner_player_id=? AND deleted_at IS NULL AND hidden_at IS NULL AND vehicle_type='CAR'
                     ON CONFLICT (id) DO NOTHING
                     """,asset,actor);
                 db.sql("SELECT id FROM owned_assets WHERE id=? FOR UPDATE").param(asset).query(UUID.class).optional()

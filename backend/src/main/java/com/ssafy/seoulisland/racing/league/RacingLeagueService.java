@@ -138,7 +138,7 @@ public class RacingLeagueService {
         } catch (IllegalArgumentException e) {
             return false;
         }
-        return db.sql("SELECT count(*) FROM drawn_vehicles WHERE id = ? AND owner_player_id = ? AND deleted_at IS NULL AND hidden_at IS NULL")
+        return db.sql("SELECT count(*) FROM drawn_vehicles WHERE id = ? AND owner_player_id = ? AND deleted_at IS NULL AND hidden_at IS NULL AND vehicle_type = 'CAR'")
                 .params(id, playerId).query(Long.class).single() > 0;
     }
 

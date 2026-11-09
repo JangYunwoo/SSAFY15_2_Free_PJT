@@ -90,7 +90,7 @@ public class FishingMarketService {
 
     /** 낚은 수(가진 것 · 판 것 · 장사에 쓴 것)가 100 이상이고 아직 가방이 없으면 옷장에 넣고 claim 응답에 giftItem */
     void catchCountGift(UUID player, Map<String, Object> out) {
-        int caught = db.sql("SELECT count(*) FROM sea_fish_catches WHERE player_id=? AND status IN ('OWNED','SOLD','BUSINESS')")
+        int caught = db.sql("SELECT count(*) FROM sea_fish_catches WHERE player_id=? AND status IN ('OWNED','SOLD','BUSINESS','AQUARIUM')")
                 .param(player).query(Integer.class).single();
         if (caught < MACKEREL_BAG_CATCHES) return;
         boolean gifted = db.sql("INSERT INTO customization_stock(player_id,item_code,quantity) VALUES(?,?,1) ON CONFLICT DO NOTHING")
