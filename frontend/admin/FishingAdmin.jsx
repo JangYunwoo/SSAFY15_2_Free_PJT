@@ -3,7 +3,7 @@ import { call, newKey } from '../src/api/v1.js';
 import { memoReason } from './adminActions.js';
 import { FishPicture, Fish3D } from '../src/components/PhoneFishDex.jsx';
 import FishModelReview from './FishModelReview.jsx';
-import { ACCESSES, GRADES, dexRows, fishingAdminApi, mixSum, mixValid } from './fishingAdmin.js';
+import { ACCESSES, GRADES, PACE_KIND_LABEL, dexRows, fishingAdminApi, mixSum, mixValid, paceSummary } from './fishingAdmin.js';
 import { ACCESS_LABEL, SIZE_LABEL, rate } from '../src/fishdex/fishDexView.js';
 
 // 낚시 · 도감 관리 (7번 작업 9장): 기능 플래그 · 등급 확률(합 100 검사) · 어종 수정/비공개 · 2D·3D 나란히 보기 ·
@@ -60,6 +60,8 @@ export default function FishingAdmin() {
       {data.warnings?.length > 0 && <p className="muted">⚠️ {data.warnings.join(' · ')}</p>}
 
       <p className="muted">낚시 기능 켜기 · 끄기는 '기능 스위치' 탭에 있어요.</p>
+
+      <FishingPacePanel api={api} />
 
       <h3>등급 확률 (%, 접근 방식마다 합 100)</h3>
       <div className="scroll-x"><table className="player-table">
@@ -181,6 +183,44 @@ function AccountDex({ dex, onRefresh, onClose }) {
           </tr>
         ))}</tbody>
       </table></div>
+    </div>
+  );
+}
+
+// 낚시 매크로 방어 (FishingPaceGuard): 지금 쉬는 플레이어 · 최근 경고/쉬어가기와 사유 · 24시간 횟수. 읽기 전용 (해제는 시간이 지나면 저절로)
+function FishingPacePanel({ api }) {
+  const [pace, setPace] = useState(null);
+  const [error, setError] = useState('');
+  const load = useCallback(() => { api.pace().then((p) => { setPace(p); setError(''); }).catch((e) => setError(why(e))); }, [api]);
+  useEffect(load, [load]);
+  const when = (iso) => (iso ? new Date(iso).toLocaleString('ko-KR') : '');
+  return (
+    <div className="fish-admin-pace">
+      <h3>낚시 속도 감시 <button type="button" className="ghost" onClick={load}>새로고침</button></h3>
+      {error && <p className="error">{error}</p>}
+      {pace && <>
+        <p className="muted">{paceSummary(pace.last24h)} · 쉬는 중 던지기 거절 {pace.blockedCastsSinceStart}회 (이 서버 시작 뒤)
+          {pace.settings && ` · 기준: 10분 ${pace.settings.max10m} · 1시간 ${pace.settings.max60m} (경고 ${pace.settings.warn60m}) · 6시간 ${pace.settings.max6h}마리 · 연속 ${pace.settings.continuousMaxMinutes}분`}</p>
+        <p><b>지금 쉬는 중 ({pace.active.length})</b></p>
+        {pace.active.length > 0 && <div className="scroll-x"><table className="player-table">
+          <thead><tr><th>플레이어</th><th>풀리는 시각</th><th>사유</th><th>24시간 횟수</th></tr></thead>
+          <tbody>{pace.active.map((a) => (
+            <tr key={a.playerId}><td>{a.nickname} <small className="muted">{a.playerId}</small></td><td>{when(a.cooldownUntil)}</td>
+              <td>{a.reasonText.join(' · ')}</td><td>{a.cooldownCount24h}</td></tr>
+          ))}</tbody>
+        </table></div>}
+        <p><b>최근 기록</b></p>
+        {pace.events.length === 0 ? <p className="muted">기록 없음</p> : <div className="scroll-x"><table className="player-table">
+          <thead><tr><th>시각</th><th>플레이어</th><th>단계</th><th>사유</th><th>숫자</th><th>풀리는 시각</th></tr></thead>
+          <tbody>{pace.events.map((e) => (
+            <tr key={e.id}><td>{when(e.createdAt)}</td><td>{e.nickname}</td><td>{PACE_KIND_LABEL[e.kind] || e.kind}</td>
+              <td>{e.reasonText.join(' · ')}</td>
+              <td><small>10분 {e.metrics?.catches10m} · 1시간 {e.metrics?.catches60m} · 6시간 {e.metrics?.catches6h} · 연속 {e.metrics?.continuousMinutes}분
+                · 성공 {e.metrics?.successCount}/{e.metrics?.successSample} · 박자 편차 {e.metrics?.timingStddevMs}ms</small></td>
+              <td>{when(e.cooldownUntil)}</td></tr>
+          ))}</tbody>
+        </table></div>}
+      </>}
     </div>
   );
 }

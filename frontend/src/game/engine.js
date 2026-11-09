@@ -552,7 +552,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   }
   const seaFishing = new WorldSeaFishing(world.scene, floaters, async (fish, hook) => {
     const owner = save.playerId, castToken = seaFishing.castToken;
-    const caught = save.member ? await fishingApi.claim(fish.castId, hook) : fish; // hook: "!" 연타 결과 (서버가 다시 검증)
+    const caught = save.member ? await fishingApi.claim(fish.castId, hook, fish.challenge) : fish; // hook: "!" 연타 결과 (서버가 다시 검증)
+    if (caught.pace?.message) toast(caught.pace.message); // 낚시 속도 경고 · 쉬어가기 안내 (FishingPaceGuard)
     const dex = (S.dex ||= {});
     dex[caught.name] = Math.max(dex[caught.name] || 0, caught.lengthCm);
     save.persist();
