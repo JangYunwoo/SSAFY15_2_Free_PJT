@@ -1,6 +1,5 @@
 package com.ssafy.seoulisland.admin;
 
-import com.ssafy.seoulisland.business.BusinessService;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.story.FinaleService;
 import com.ssafy.seoulisland.story.MainStoryCampaign;
@@ -19,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 2번작업 9단계 — 관리자 메인 스토리 운영.
  *
  * <ul>
- *   <li>{@link #inspect}: 지금 막 · 단계, 막힌 이유(사업 · 최종 자격), 증빙 원장 id, 예상 다음 행동, 막별 스위치</li>
+ *   <li>{@link #inspect}: 지금 막 · 단계, 막힌 이유(최종 자격), 증빙 원장 id, 예상 다음 행동, 막별 스위치</li>
  *   <li>{@link #move}: 특정 단계 재시작 · 단계 이동. 보상은 주지도 회수하지도 않는다 (받은 보상 기록은 남겨 다시 받지 않게 한다).
  *       이미 그 자리면 아무것도 바꾸지 않고 감사 로그도 남기지 않는다 (멱등).</li>
  * </ul>
@@ -40,22 +39,20 @@ public class AdminStoryOpsService {
             6, List.of("CLUE_JAMSIL", "PLAY_HOMERUN_DERBY", "RETURN_HOME"));
 
     /** 6장을 끝낸 뒤 옮길 수 있는 캠페인 막. */
-    static final List<String> CAMPAIGN_ACTS = List.of("ACT3", "ACT4", "ACT5", "FINALE");
+    static final List<String> CAMPAIGN_ACTS = List.of("ACT3", "ACT5", "FINALE");
 
     public record MoveRequest(Integer chapter, String step, String act, String reason) {}
 
     private final JdbcClient db;
     private final AdminAuditLog audit;
     private final FinaleService finale;
-    private final BusinessService business;
     private final StoryActGates gates;
 
     public AdminStoryOpsService(JdbcClient db, AdminAuditLog audit, FinaleService finale,
-            BusinessService business, StoryActGates gates) {
+            StoryActGates gates) {
         this.db = db;
         this.audit = audit;
         this.finale = finale;
-        this.business = business;
         this.gates = gates;
     }
 
@@ -67,20 +64,14 @@ public class AdminStoryOpsService {
     public Map<String, Object> inspect(UUID playerId) {
         Progress p = progress(playerId, false);
         if (p == null) throw new ApiProblem(404, "MAIN_STORY_NOT_FOUND", "메인 스토리 진행 기록이 없습니다.");
-        var q = finale.evaluate(playerId); // 6장 완료 계정의 캠페인 행 · 3막 → 4막 · 5막 → 피날레는 evaluate 가 넘긴다
+        var q = finale.evaluate(playerId); // 6장 완료 계정의 캠페인 행 · 3막 → 5막 · 5막 → 피날레는 evaluate 가 넘긴다
         String act = MainStoryCampaign.actOf(p.chapter(), p.status(), campaignAct(playerId));
-        var biz = business.summary(playerId);
 
         List<Map<String, Object>> blockers = new ArrayList<>();
         if ("PAUSED".equals(p.status())) blockers.add(blocker("PAUSED", "관리자가 메인 미션을 꺼 두었어요."));
         String nextAct = nextAct(act);
         if (nextAct != null && !gates.allowsEntry(nextAct))
             blockers.add(blocker("ACT_FLAG_OFF", nextAct + " 신규 진입 스위치가 꺼져 있어 지금 막에 머뭅니다."));
-        if ("ACT4".equals(act)) {
-            if (biz.sector() == null) blockers.add(blocker("BUSINESS_NOT_REGISTERED", "사업을 아직 등록하지 않았어요."));
-            else if (!biz.storyGoalMet())
-                blockers.add(blocker("BUSINESS_SETTLEMENTS", "정산 " + biz.settlements() + "/3 · 흑자 " + biz.profitable() + "/2"));
-        }
         if ("ACT5".equals(act) || "FINALE".equals(act)) {
             q.conditions().stream().filter(c -> !c.met()).forEach(c -> blockers.add(blocker("FINALE:" + c.code(), c.blocker())));
         }
@@ -93,10 +84,9 @@ public class AdminStoryOpsService {
         out.put("act", act);
         out.put("actTitle", "FREE_PLAY".equals(act) ? "자유 플레이" : MainStoryCampaign.act(act).title());
         out.put("epilogueChallenge", epilogueChallenge(playerId));
-        out.put("business", biz);
         out.put("finale", Map.of("eligibleAct", q.eligibleAct(), "qualified", q.qualified(), "conditions", q.conditions()));
         out.put("blockers", blockers);
-        out.put("nextAction", nextAction(p, act, biz, q));
+        out.put("nextAction", nextAction(p, act, q));
         out.put("evidence", evidence(playerId));
         out.put("flags", gates.describe());
         out.put("moveTargets", Map.of("chapters", CHAPTER_STEPS, "acts", CAMPAIGN_ACTS));
@@ -152,7 +142,7 @@ public class AdminStoryOpsService {
         if (toAct) {
             String act = actInput.strip();
             if (!CAMPAIGN_ACTS.contains(act))
-                throw new ApiProblem(400, "INVALID_STORY_ACT", "막은 ACT3 · ACT4 · ACT5 · FINALE 중에서 골라 주세요.");
+                throw new ApiProblem(400, "INVALID_STORY_ACT", "막은 ACT3 · ACT5 · FINALE 중에서 골라 주세요.");
             if (!"COMPLETED".equals(before.status()))
                 throw new ApiProblem(409, "MAIN_STORY_NOT_CLEARED", "6장까지 끝낸 계정만 막을 옮길 수 있어요. 장+단계로 옮겨 주세요.");
             changed = !act.equals(campaignBefore);
@@ -226,12 +216,11 @@ public class AdminStoryOpsService {
         return m;
     }
 
-    private static String nextAction(Progress p, String act, BusinessService.Summary biz, FinaleService.Qualification q) {
+    private static String nextAction(Progress p, String act, FinaleService.Qualification q) {
         if ("PAUSED".equals(p.status())) return "관리자가 메인 미션을 다시 켜야 진행할 수 있어요.";
         if (!"COMPLETED".equals(p.status())) return p.chapter() + "장 " + p.step() + " 단계를 서버 기록으로 채우기";
         return switch (act) {
-            case "ACT3" -> "4막 신규 진입 스위치를 켜면 다음 조회 때 4막으로 (콘텐츠 스탬프는 없어짐)";
-            case "ACT4" -> biz.sector() == null ? "업종을 골라 사업 등록하기" : "이번 주 계약을 채우고 주간 정산하기";
+            case "ACT3" -> "5막 신규 진입 스위치를 켜면 최종 자격을 확인할 수 있어요.";
             case "ACT5" -> q.conditions().stream().filter(c -> !c.met()).findFirst()
                     .map(c -> c.title() + ": " + c.blocker()).orElse("최종 자격 다시 판정하기");
             case "FINALE" -> "본편 완료 확정하고 엔딩 보기";
@@ -244,8 +233,7 @@ public class AdminStoryOpsService {
             case "PROLOGUE" -> "ACT1";
             case "ACT1" -> "ACT2";
             case "ACT2" -> "ACT3";
-            case "ACT3" -> "ACT4";
-            case "ACT4" -> "ACT5";
+            case "ACT3" -> "ACT5";
             case "ACT5" -> "FINALE";
             default -> null;
         };

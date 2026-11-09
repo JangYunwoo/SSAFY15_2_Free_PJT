@@ -22,7 +22,6 @@ import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import com.ssafy.seoulisland.business.BusinessService;
 import com.ssafy.seoulisland.economy.NetWorthService;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.support.PostgresInitializer;
@@ -42,14 +41,13 @@ class FinalePostgresTest {
     @Autowired TransactionTemplate tx;
     @MockitoBean LongGoalService longGoals;
 
-    private boolean apartment, racing, games, businessGoal, battle;
-    private long businessProfit, worth;
+    private boolean apartment, racing, games, battle;
+    private long worth;
 
     @BeforeEach
     void allMet() {
-        apartment = racing = games = businessGoal = battle = true;
-        // 순자산 · 사업 순이익은 금액 조건이 아니다 — 적자 · 마이너스여도 다른 조건을 채우면 자격이 된다
-        businessProfit = -500;
+        apartment = racing = games = battle = true;
+        // 순자산은 금액 조건이 아니다 — 마이너스여도 다른 조건을 채우면 자격이 된다
         worth = -1_000;
         when(longGoals.of(any())).thenAnswer(inv -> goals());
     }
@@ -62,18 +60,17 @@ class FinalePostgresTest {
         var q = tx.execute(s -> finale.evaluate(p));
         assertThat(q.qualified()).isFalse();
         assertThat(blockers(q)).containsExactly("ACTIVE_DAYS");
-        assertThat(q.conditions()).hasSize(6);
+        assertThat(q.conditions()).hasSize(5);
         assertThat(q.conditions()).extracting(FinaleService.Condition::code).doesNotContain("PASSPORT");
 
         days(p, 14);
         assertThat(q.conditions()).extracting(FinaleService.Condition::code).doesNotContain("NET_WORTH");
-        for (String code : List.of("PREMIUM_APARTMENT", "RACING_MASTERY", "GAME_MASTERY", "BUSINESS", "BATTLE_ROYALE")) {
+        for (String code : List.of("PREMIUM_APARTMENT", "RACING_MASTERY", "GAME_MASTERY", "BATTLE_ROYALE")) {
             allMet();
             switch (code) {
                 case "PREMIUM_APARTMENT" -> apartment = false;
                 case "RACING_MASTERY" -> racing = false;
                 case "GAME_MASTERY" -> games = false;
-                case "BUSINESS" -> businessGoal = false; // 정산 3회 · 흑자 2회 미달
                 case "BATTLE_ROYALE" -> battle = false;
                 default -> { }
             }
@@ -88,7 +85,7 @@ class FinalePostgresTest {
     @Test
     void qualificationNeedsAct5AndMovesToFinaleImmediately() {
         UUID early = player(0);
-        campaign(early, "ACT4");
+        // 6장 완료 전에는 캠페인 행이 없어 최종 자격 단계에 진입하지 않는다.
         days(early, 20);
         var q = tx.execute(s -> finale.evaluate(early));
         assertThat(q.eligibleAct()).isFalse();
@@ -99,6 +96,19 @@ class FinalePostgresTest {
         days(p, 14);
         assertThat(tx.execute(s -> finale.evaluate(p)).qualified()).isTrue();
         assertThat(act(p)).isEqualTo("FINALE");
+    }
+
+    @Test
+    void retiredBusinessActAdvancesWithoutRegisteringOrSettling() {
+        UUID p = player(1_000);
+        campaign(p, "ACT4");
+        days(p, 14);
+        var q = tx.execute(s -> finale.evaluate(p));
+        assertThat(q.qualified()).isTrue();
+        assertThat(q.conditions()).extracting(FinaleService.Condition::code).doesNotContain("BUSINESS");
+        assertThat(act(p)).isEqualTo("FINALE");
+        assertThat(balance(p)).isEqualTo(1_000);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM business_profiles WHERE player_id=?", Integer.class, p)).isZero();
     }
 
     // Value: protects=accounts that completed the finale before 2026-11-06 keep their frozen ending; fails_when=view loses the ending or re-evaluates it after conditions break; why_new=finale completion API removed; seam=FinaleService.view; no_claim=new completions
@@ -193,7 +203,6 @@ class FinalePostgresTest {
                 new LongGoalService.RacingMastery(racing ? 50 : 30, 50, 0, null, 0, racing),
                 new NetWorthService.NetWorth(worth, 0, 0, Map.of(), 0, worth),
                 new LongGoalService.BattleRoyale(battle ? 5 : 3, 5, battle ? 2 : 6, battle, battle),
-                new BusinessService.Summary("FISHERY", businessGoal ? 3 : 2, 2, businessProfit, businessGoal),
                 new LongGoalService.GameMasteries(games ? 2 : 1, 2, 50, List.of(
                         new LongGoalService.GameLevel("fruit", "과일 받기", 50, 6_860, 6_860, true),
                         new LongGoalService.GameLevel("stairs", "63빌딩 무한의 계단", games ? 50 : 49, 0, 6_860, games)), games));

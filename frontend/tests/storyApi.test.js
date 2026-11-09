@@ -29,23 +29,6 @@ test('license test start posts with session CSRF', async () => {
   }
 });
 
-test('홍보 전단 인쇄 (13번 5장): 본문 없이 Idempotency-Key 만 — 가격 · 평판은 서버 값', async () => {
-  invalidateSession();
-  const oldFetch = globalThis.fetch;
-  const calls = [];
-  globalThis.fetch = async (url, options) => {
-    calls.push({ url, options });
-    return response(url.endsWith('/auth/csrf') ? { headerName: 'X-CSRF-TOKEN', token: 't' } : { price: 100, reputation: 32, printsLeft: 2 });
-  };
-  try {
-    const result = await storyApi.printBusinessFlyer('flyer-key');
-    const request = calls.find((entry) => entry.url.endsWith('/me/business/flyer'));
-    assert.equal(result.printsLeft, 2);
-    assert.equal(request.options.method, 'POST');
-    assert.equal(request.options.body, undefined);
-    assert.equal(request.options.headers['Idempotency-Key'], 'flyer-key');
-  } finally {
-    globalThis.fetch = oldFetch;
-    invalidateSession();
-  }
+test('retired business endpoints are no longer exposed by the client', () => {
+  assert.equal(Object.keys(storyApi).some(key => /business/i.test(key)), false);
 });

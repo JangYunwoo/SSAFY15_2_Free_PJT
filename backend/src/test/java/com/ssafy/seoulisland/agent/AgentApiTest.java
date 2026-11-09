@@ -33,9 +33,11 @@ import com.ssafy.seoulisland.support.S3MockInitializer;
  * LLM 은 가짜({@link NpcThinkBridge} 목)로 바꿔 AI 선택 · 후보 밖 대답 · 꺼짐을 확인한다.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "app.agents.login-ids=agenttesta,agenttestb")
+        properties = {"app.agents.login-ids=agenttesta,agenttestb",
+                "app.agents.ai.per-agent-per-minute=0"})
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = {PostgresInitializer.class, S3MockInitializer.class})
+// Functional reply checks exceed the production per-minute budget; AgentAiGateTest covers the budget separately.
 class AgentApiTest {
 
     @Value("${local.server.port}")

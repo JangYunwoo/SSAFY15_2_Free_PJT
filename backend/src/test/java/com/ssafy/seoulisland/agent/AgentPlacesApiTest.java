@@ -55,8 +55,12 @@ class AgentPlacesApiTest {
     private String agent(String nickname) {
         String loginId = "pl" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         jdbc.update("INSERT INTO agent_cards(login_id,nickname,card) VALUES (?,?,CAST(? AS jsonb))", loginId, nickname, "{}");
-        api().send("POST", "/api/v1/auth/signup", Map.of("loginId", loginId, "password", "testpassword1", "nickname", nickname), null);
-        return api().send("POST", "/api/v1/auth/login", Map.of("loginId", loginId, "password", "testpassword1"), null).cookie();
+        Res signup = api().send("POST", "/api/v1/auth/signup", Map.of("loginId", loginId, "password", "testpassword1", "nickname", nickname), null);
+        assertThat(signup.status()).as("signup %s", signup.body()).isEqualTo(201);
+        Res login = api().send("POST", "/api/v1/auth/login", Map.of("loginId", loginId, "password", "testpassword1"), null);
+        assertThat(login.status()).as("login %s", login.body()).isEqualTo(200);
+        assertThat(login.cookie()).isNotNull();
+        return login.cookie();
     }
 
     private UUID player(String session) {
@@ -71,7 +75,7 @@ class AgentPlacesApiTest {
     }
 
     private static String suffix() {
-        return UUID.randomUUID().toString().substring(0, 5);
+        return UUID.randomUUID().toString().substring(0, 4);
     }
 
     private Map<String, Object> slotRequest() {
@@ -82,9 +86,9 @@ class AgentPlacesApiTest {
     @Test
     @DisplayName("바다 상주 낚시는 전용 6자리만 예약하고 일반 낚시 자리와 섞이지 않는다")
     void 바다_상주_낚시_자리() {
-        jdbc.update("DELETE FROM world_spot_reservations WHERE spot_id LIKE 'fish_0_%' OR spot_id LIKE 'fish_1_%'");
+        jdbc.update("DELETE FROM world_spot_reservations WHERE spot_id ~ '^fish_[01]_[0-2]$'");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM activity_spots WHERE activity='sea_fishing'", Integer.class)).isEqualTo(6);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM activity_spots WHERE activity='fishing' AND (id LIKE 'fish_0_%' OR id LIKE 'fish_1_%')", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM activity_spots WHERE activity='fishing' AND id ~ '^fish_[01]_[0-2]$'", Integer.class)).isZero();
 
         String resident = agent("바다낚시" + suffix());
         Map<String, Object> request = Map.of("activity", "sea_fishing", "near", Map.of("x", -97.5, "z", -13.5),

@@ -17,10 +17,11 @@ class AgentStoryPlanTest {
     void 단계순서() {
         List<String> campaign = MainStoryCampaign.ACTS.stream()
                 .flatMap(a -> a.steps().stream().map(s -> a.code() + ":" + s.code()))
-                .filter(s -> !s.equals("FINALE:ENDING_VIDEO") && !s.equals("ACT5:BUSINESS") && !s.equals("ACT5:PASSPORT"))
+                .filter(s -> !s.equals("FINALE:ENDING_VIDEO") && !s.equals("ACT5:PASSPORT"))
                 .toList();
         List<String> objectives = AgentStoryPlan.OBJECTIVES.stream().map(o -> o.act() + ":" + o.code()).toList();
         assertThat(objectives).containsExactlyElementsOf(campaign);
+        assertThat(AgentStoryPlan.ACTIONS).doesNotContainKey("BUSINESS");
     }
 
     @Test

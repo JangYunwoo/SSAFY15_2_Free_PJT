@@ -135,23 +135,13 @@ app:
     first-home-min-loan: ${STORY_FIRST_HOME_MIN_LOAN:100}
     #  프리미엄 아파트 장기 목표에 "그 펜트하우스가 담보인 ACTIVE 대출 없음"을 요구
     premium-requires-no-loan: ${STORY_PREMIUM_REQUIRES_NO_LOAN:false}
-    # 4막 사업 신규 등록. false 면 새 등록만 막는다 (기존 사업 · 정산은 그대로 · 롤백용)
-    business:
-      enabled: ${STORY_BUSINESS_ENABLED:true}
-      # 사업 정산 세금 기준 (13번 4-1). true = 사업이 새로 만든 돈(보너스 − 운영비 − 위약금)에만 10%, 장부 순이익도 같은 식.
-      # false = 예전 식 (이미 받은 매출까지 포함한 세전 이익에 10%). 이미 정산된 행은 어느 쪽이든 바꾸지 않는다 (롤백용)
-      # 사업 v2(아래)와 함께 켠다 — v2 를 끄면 이것도 꺼야 일반 사용자가 흑자 2회(5막)를 채운다 (13번 sim-results 2026-11-01-business-v2)
-      tax-v2: ${BUSINESS_TAX_V2:true}
-      # 사업 운영 v2 (13번 4-2 · 4-3): 사업장 · 설비 · 납품 재고 · 주간 판매 · 미션 · 평판 · 주간 수익 상한.
-      # false = 예전 정산 규칙 그대로 (새 v2 API 는 409). 이미 정산된 행은 바꾸지 않는다 (롤백용 — 끌 때 BUSINESS_TAX_V2=false 도 같이)
-      v2: ${BUSINESS_V2_ENABLED:true}
     # 5막 최종 자격 · 피날레 (FinaleProperties). 목표 값은 운영 데이터를 보고 여기서만 조정한다.
     finale:
-      # 4막 → 5막 신규 진입. false 면 4막 목표를 채워도 4막에 머문다 (이미 5막인 계정은 그대로 · 롤백용)
+      # 6장 완료 후 최종 자격 단계 신규 진입. false 면 기존 위치에 머문다 (이미 5막인 계정은 그대로)
       act5-enabled: ${STORY_ACT5_ENABLED:true}
       # 본편 완료 확정 · 엔딩. false 면 자격 판정만 보이고 완료 · 보상은 막힌다 (롤백용)
       enabled: ${STORY_FINALE_ENABLED:true}
-      # 최고 숙련을 요구하는 게임 id (쉼표). 비우면 레이싱(kart)을 뺀 모든 게임. 순자산 · 사업 순이익은 금액 조건 없이 기록만 남긴다
+      # 최고 숙련을 요구하는 게임 id (쉼표). 비우면 레이싱(kart)을 뺀 모든 게임. 순자산은 금액 조건 없이 기록만 남긴다
       mastery-games: ${STORY_FINALE_MASTERY_GAMES:}
       # 게임마다 요구하는 숙련 레벨 (최고 50)
       mastery-level: ${STORY_FINALE_MASTERY_LEVEL:15}
@@ -163,7 +153,6 @@ app:
       act1: ${STORY_ACT1_ENABLED:true}
       act2: ${STORY_ACT2_ENABLED:true}
       act3: ${STORY_ACT3_ENABLED:true}
-      act4: ${STORY_ACT4_ENABLED:true}
       act5: ${STORY_ACT5_ENTRY_ENABLED:true}
       finale: ${STORY_ACT_FINALE_ENABLED:true}
     features:
