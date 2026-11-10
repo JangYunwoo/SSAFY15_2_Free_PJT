@@ -68,7 +68,7 @@ export default Object.freeze({
   adminTabAgentNew: 'New agent',
   adminTabAgentWorkforce: 'Shifts · headcount',
   adminTabAgentAlerts: 'Alerts · failures',
-  adminTabAgentDialogue: 'Dialogue quality',
+  adminTabAgentDialogue: 'Dialogue',
   adminTabAgentStats: 'Agent stats',
   adminTabAgentUtterances: 'Advanced candidates',
   adminTabDashboard: 'Dashboard',

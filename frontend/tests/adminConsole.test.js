@@ -330,7 +330,7 @@ test('에이전트 운영 화면: 현황 · 목록(서버 페이지) · 상세 4
   assert.match(src, /mode: 'fixed', fixedOn, fixedOff/);
   assert.match(src, /if \(s\.canToast\) setNotice/, '실행기에 반영됐을 때만 성공 표시');
   const utt = readFileSync(new URL('../admin/AgentUtterances.jsx', import.meta.url), 'utf8');
-  for (const word of ['대화 품질', '대사 후보 관리 \\(고급\\)', '후보 부족', '반복률', '무관 답변률', '무응답률', '자주 반복된 문장', '생성 작업', '직접 추가', '일괄 승인', '비활성', '최근 답', '재현', '벡터 미생성', '좋아요', '싫어요']) assert.match(utt, new RegExp(word));
+  for (const word of ['대화 관리', '문장 창고', '검토 대기', '후보 부족', '반복률', '무관 답변률', '무응답률', '자주 반복된 문장', '생성 작업', '직접 추가', '일괄 승인', '비활성', '최근 답', '재현', '벡터 미생성', '좋아요', '싫어요']) assert.match(utt, new RegExp(word));
   for (const path of ['/admin/agent-utterances/metrics', '/admin/agent-utterances/generate', '/admin/agent-utterances/replay', '/admin/agent-utterances/approve-bulk', '/chat-feedback']) assert.ok(utt.includes(path), path);
   const npc = readFileSync(new URL('../admin/Npc.jsx', import.meta.url), 'utf8');
   assert.doesNotMatch(npc, /AgentUsersLog|\/admin\/agents\?limit=20/);
