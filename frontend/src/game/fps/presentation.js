@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {animateFpsAvatar} from './avatar-pose.js';
 import { loadBattleControls } from '../minigames/battleControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { loadWeaponAssets } from './rifle-view.js';
@@ -38,6 +39,7 @@ export function projectContactToGeometry(mesh, matrix, contact, incoming) {
 export class FpsPresentation {
   static async create(canvas, arena, {yardWorld,battle=false,motionEnabled=loadBattleControls(globalThis.localStorage).motionEnabled}={}) {
     const view=new FpsPresentation(canvas, arena, await loadWeaponAssets(battle?BATTLE_WEAPON_IDS:undefined),motionEnabled);
+    if(battle){const chars=await import('../character.js');view.AvatarCtor=chars.Avatar;view.charTexturesSettled=chars.charTexturesSettled;}
     if(arena.theme==='yard'){
       try {
         const world=yardWorld || await (await import('../../review/world.js')).createWorld(view.renderer,undefined,{populateLoot:false,sceneryOnly:true});
@@ -48,7 +50,14 @@ export class FpsPresentation {
     return view;
   }
   async prepare() {
+    await this.charTexturesSettled?.();
     const {renderer}=this;
+    // Empty hands hide the rig during play; every loaded weapon still needs its first GPU upload.
+    const variants=[this.rig,...(this.rig?.children||[]),this.localAvatar?.joints.head].filter(Boolean);
+    const visible=variants.map(node=>node.visible),culled=[];
+    for(const node of variants)node.visible=true;
+    this.rig?.traverse(node=>{if(node.isMesh){culled.push([node,node.frustumCulled]);node.frustumCulled=false;}});
+    try{
     await renderer.compileAsync(this.scene,this.camera);
     await renderer.compileAsync(this.weaponScene,this.weaponCamera);
     renderer.render(this.scene,this.camera);renderer.autoClear=false;renderer.clearDepth();renderer.render(this.weaponScene,this.weaponCamera);renderer.autoClear=true;
@@ -60,6 +69,13 @@ export class FpsPresentation {
         if(result===gl.WAIT_FAILED||gl.isContextLost()||performance.now()>deadline)throw new Error('그래픽 준비 시간이 초과됐어요.');
         await new Promise(resolve=>requestAnimationFrame(resolve));}
     }finally{gl.deleteSync(sync);}
+    }finally{variants.forEach((node,i)=>{node.visible=visible[i];});for(const [node,value]of culled)node.frustumCulled=value;}
+  }
+  setAvatarLook(look) {
+    if(!this.AvatarCtor)return;
+    const key=JSON.stringify(look||{});if(key===this.avatarLookKey)return;
+    this.localAvatar?.dispose();this.avatarLookKey=key;
+    this.localAvatar=new this.AvatarCtor(look,{height:1.8});this.localAvatar.setFirstPerson(true);this.scene.add(this.localAvatar.root);
   }
   constructor(canvas, arena, rifleAsset, motionEnabled=true) {
     this.spawn=arena.spawn;
@@ -380,7 +396,7 @@ export class FpsPresentation {
       if (player.id === selfId) continue;
       present.add(player.id);
       let model = this.duelActors.get(player.id);
-      if(!player.actor){if(model)model.root.visible=false;continue;}
+      if(!player.actor){if(model){model.root.visible=false;model.life=null;}continue;}
       if (!model) {
         const root = new THREE.Group();
         const torso = this.box(root, [.6, .7, .36], [0, .95, 0], '#c89172', .12);
@@ -399,8 +415,10 @@ export class FpsPresentation {
         weapon.position.set(.23, 1.05, -.28);
         root.add(weapon); this.scene.add(root);
         model = { root, torso, head, hat, legs, hands, weapon, rifleView, resources, life: null, flashUntil: 0, target: new THREE.Vector3() };
+        if(battle&&this.AvatarCtor){for(const part of [torso,head,hat,...legs,...hands])part.visible=false;model.avatar=new this.AvatarCtor(player.look,{height:1.8});model.lookKey=JSON.stringify(player.look||{});root.add(model.avatar.root);}
         this.duelActors.set(player.id, model);
       }
+      if(model.avatar&&model.lookKey!==JSON.stringify(player.look||{})){for(const rim of model.outline||[])rim.removeFromParent();model.outline=null;model.avatar.dispose();model.avatar=new this.AvatarCtor(player.look,{height:1.8});model.lookKey=JSON.stringify(player.look||{});model.root.add(model.avatar.root);}
       const pose = player.actor.player;
       model.root.visible = player.hp > 0 && player.connected !== false;
       if (battle) {
@@ -413,11 +431,18 @@ export class FpsPresentation {
             fragmentShader:'uniform vec3 tint; varying vec3 n; varying vec3 eye; void main(){float edge=1.-smoothstep(.14,.48,abs(dot(normalize(n),normalize(eye))));if(edge<.08)discard;gl_FragColor=vec4(tint,edge);}',
           });
           model.resources.add(material);
-          model.outline=[model.torso,model.head,...model.legs,...model.hands].map(part=>{
+          model.outline=(model.avatar?model.avatar.meshes:[model.torso,model.head,...model.legs,...model.hands]).map(part=>{
             const rim=new THREE.Mesh(part.geometry,material);rim.renderOrder=50;part.add(rim);return rim;
           });
         }
-        if(model.outline)for(const rim of model.outline)rim.visible=allied;
+        if(model.outline)for(const rim of model.outline){rim.visible=allied;rim.frustumCulled=false;}
+        if(allied&&!model.nameTag&&typeof document!=='undefined'){
+          const canvas=document.createElement('canvas');canvas.width=512;canvas.height=72;
+          const ctx=canvas.getContext('2d');ctx.font='bold 32px sans-serif';ctx.textAlign='center';ctx.lineWidth=7;ctx.strokeStyle='#182925';ctx.strokeText(player.name||'팀원',256,46,490);ctx.fillStyle='#fff';ctx.fillText(player.name||'팀원',256,46,490);
+          const map=new THREE.CanvasTexture(canvas),material=new THREE.SpriteMaterial({map,depthTest:false,depthWrite:false,transparent:true});
+          model.nameTag=new THREE.Sprite(material);model.nameTag.scale.set(2.8,.4,1);model.nameTag.position.y=2;model.nameTag.renderOrder=60;model.nameTag.frustumCulled=false;model.root.add(model.nameTag);model.resources.add(map);model.resources.add(material);
+        }
+        if(model.nameTag){model.nameTag.visible=allied;model.nameTag.position.y=pose.stance==='prone'?.9:pose.stance==='crouched'?1.4:2;}
         if (player.kitHeld && !model.coverKit) {
           model.coverKit = createCoverKit();
           model.coverKit.position.set(.13,.89,-.32);
@@ -436,15 +461,17 @@ export class FpsPresentation {
       model.pitch = pose.pitch;
       const target = model.target.set(pose.x, pose.y, pose.z);
       if (model.life !== player.lifeId) { model.root.position.copy(target); model.root.rotation.y = pose.yaw; model.life = player.lifeId; model.rifleView.reset(); }
-      else model.root.position.lerp(target, 1 - Math.exp(-18 * dt));
+      else if(battle)model.root.position.copy(target);else model.root.position.lerp(target, 1 - Math.exp(-18 * dt));
       const delta = Math.atan2(Math.sin(pose.yaw - model.root.rotation.y), Math.cos(pose.yaw - model.root.rotation.y));
       model.root.rotation.y += delta * (1 - Math.exp(-20 * dt));
+      if(model.avatar){animateFpsAvatar(model.avatar,{...pose,yaw:0},dt,performance.now()/1000,this.motionEnabled);model.avatar.root.rotation.y=Math.PI;}
       const crouched = pose.stance === 'crouched';
       model.torso.position.y = anchorHeight(pose.stance, 'torso');
       model.head.position.y = anchorHeight(pose.stance, 'head');
       model.hat.position.y = crouched ? 1.07 : 1.72;
       for (const leg of model.legs) { leg.position.y = crouched ? .18 : .32; leg.scale.y = crouched ? .6 : 1; }
-      model.weapon.position.y = crouched ? .7 : 1.05;
+      model.weapon.position.y = pose.stance==='prone'?.38:crouched ? .7 : 1.05;
+      if(model.avatar?.joints.handR){model.root.updateWorldMatrix(true,true);model.avatar.joints.handR.getWorldPosition(model.weapon.position);model.root.worldToLocal(model.weapon.position);model.weapon.position.z-=.12;}
       model.weapon.rotation.x = pose.pitch;
       model.rifleView.update(player.actor, { fireCancelled: player.connected === false }, dt, player.hp > 0 && player.connected !== false);
       const handPose = model.rifleView.handPose?.();
@@ -456,7 +483,7 @@ export class FpsPresentation {
       model.rifleView.flash.visible = performance.now() < model.flashUntil && !this.reducedMotion && (attackType === 'ray' || attackType === 'pellets') && getFirearmAppearance(player.actor.rifle.weaponId)?.kind !== 'pulse-beam';
     }
     for (const [id, model] of this.duelActors) if (!present.has(id)) {
-      model.rifleView.dispose();
+      model.rifleView.dispose();model.avatar?.dispose();
       model.root.removeFromParent();
       for (const resource of model.resources) resource.dispose();
       this.duelActors.delete(id);
@@ -479,6 +506,7 @@ export class FpsPresentation {
     this.destruction.update(effectsActive ? dt : 0);
     this.penetrations.removeOpenMarks(this.destruction);
     const now = performance.now(), p = snapshot.player;
+    if(this.localAvatar){this.localAvatar.root.visible=p.alive!==false;this.localAvatar.root.position.set(p.x,p.y,p.z);animateFpsAvatar(this.localAvatar,p,dt,now/1000,this.motionEnabled);}
     this.ads = this.rifleView.update(snapshot, input, dt, active);
     const weapon = getWeapon(snapshot.rifle.weaponId);
     this.rig.visible = p.alive !== false && snapshot.armed !== false && !(weapon?.aimMode === 'scope' && this.ads > .95);
@@ -574,7 +602,7 @@ export class FpsPresentation {
     this.trajectory.update(null);
   }
   dispose() {
-    this.disposed=true;
+    this.disposed=true;this.localAvatar?.dispose();this.localAvatar=null;
     this.reset();
     this.battleField?.dispose();
     this.syncDuelPlayers([], '', 0);

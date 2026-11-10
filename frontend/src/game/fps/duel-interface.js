@@ -184,7 +184,7 @@ export class FpsDuelInterface {
     if (direction && controls.length) controls[(controls.indexOf(document.activeElement) + direction + controls.length) % controls.length].focus();
     if (confirm) {
       const action = document.activeElement?.dataset.action;
-      if (action === 'enter') this.act('enter', 'gamepad');
+      if (action === 'enter' || action === 'battle-resume') this.act(action, 'gamepad');
       else document.activeElement?.click();
     }
   }

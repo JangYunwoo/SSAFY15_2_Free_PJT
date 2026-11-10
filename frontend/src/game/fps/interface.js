@@ -10,6 +10,11 @@ export const weaponChoices = (allowed = WEAPON_IDS) => `<p class="fps-weapon-hin
 const nearbyAllowed = (id, allowed) => { const index=allowed.indexOf(id),size=Math.min(5,allowed.length); return index < 0 ? [] : Array.from({length:size},(_,i)=>allowed[(index+i-Math.floor(size/2)+allowed.length)%allowed.length]); };
 const slotMarkup = id => `<span data-weapon-slot="${id}" class="${id === 'rifle' ? 'is-active' : ''}"><b>${shortcut(id)}</b> ${WEAPONS[id].shortLabel}</span>`;
 export const weaponSlots = () => `<div class="fps-weapon-slots" data-weapon-slots aria-label="장착 무기">${nearbyWeaponIds('rifle').map(slotMarkup).join('')}</div><span class="fps-weapon-pending" data-weapon-pending hidden></span>`;
+export function mountBattlePauseMenu(screen) {
+  const panel=document.createElement('section');panel.className='fps-battle-pause';panel.hidden=true;
+  panel.innerHTML='<span>동글스울 · 함께 노는 경기장</span><h2>게임 메뉴</h2><p class="fps-battle-pause-notice">사격 연습 · 감도를 맞춘 뒤 바로 쏴보세요.</p><button type="button" data-action="battle-resume" class="fps-battle-pause-primary">계속하기</button><button type="button" data-action="battle-settings">플레이 설정</button><button type="button" data-action="battle-leave">멀티플레이 메인으로</button><button type="button" data-action="battle-guide"></button><p class="fps-battle-pause-help">이동 W / A / S / D · 왼쪽 클릭 발사 · 우클릭 조준 · 무기 교체</p><p class="fps-error" role="alert"></p>';
+  screen.append(panel);return panel;
+}
 export function setWeaponAim(root, aim) {
   root.fpsAim = aim;
   const aiming = Boolean(aim && root.fpsAimMode !== 'none' && !root.fpsSwitching);
@@ -89,10 +94,7 @@ export class FpsInterface {
       this.battleKitHint=document.createElement('span');this.battleKitHint.className='fps-kit-hint';this.battleKitHint.hidden=true;root.querySelector('.fps-hud').append(this.battleKitHint);
     }
     if (actions.onSettings) {
-      this.battlePause = document.createElement('section');
-      this.battlePause.className = 'fps-battle-pause';
-      this.battlePause.innerHTML = '<span>동글스울 · 함께 노는 경기장</span><h2>게임 메뉴</h2><p class="fps-battle-pause-notice">사격 연습 · 감도를 맞춘 뒤 바로 쏴보세요.</p><button type="button" data-action="battle-resume" class="fps-battle-pause-primary">계속하기</button><button type="button" data-action="battle-settings">플레이 설정</button><button type="button" data-action="battle-leave">멀티플레이 메인으로</button><button type="button" data-action="battle-guide"></button><p class="fps-battle-pause-help">이동 W / A / S / D · 왼쪽 클릭 발사 · 우클릭 조준 · 무기 교체</p><p class="fps-error" role="alert"></p>';
-      this.screen.append(this.battlePause);
+      this.battlePause = mountBattlePauseMenu(this.screen);
     }
     this.menu.querySelector('.fps-menu-rule').insertAdjacentHTML('afterend', mapChoices(actions.mapId));
     this.mapSelect = root.querySelector('[data-map-choice]');

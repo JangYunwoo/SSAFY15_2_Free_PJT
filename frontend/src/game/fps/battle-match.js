@@ -4,7 +4,7 @@ import { BATTLE_WEAPON_IDS, getWeapon } from './weapons.js';
 import { BATTLE_COVER_COUNT, BATTLE_COVER_COOLDOWN } from './battle-cover.js';
 import playerRules from '../../../../shared/battle-player-rules.json' with {type:'json'};
 import {createBattleLootLayout,battleLootGraph} from './battle-loot-layout.js';
-import {battleWeaponSlots} from './battle-play-state.js';
+import {battlePickupTarget} from './battle-play-state.js';
 
 const ticks = seconds => Math.ceil(seconds / FIXED_DT);
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -53,7 +53,7 @@ export async function createFpsBattle({ code, arena, roster, gameMode, zones, di
   }
   for (const [i, member] of roster.entries()) {
     const spawn = arena.spawns[Math.floor(i * arena.spawns.length / roster.length)];
-    world.addPlayer(member.id, spawn);
+    world.addPlayer(member.id, spawn);world.setBattleSlot(member.id,0,null);
     seats.set(member.id, { ...member, hp: 100, kills: 0, damage: 0, placement: 0, survived: 0, left: false,
       connected: member.bot, awaySince: 0, queue: [], ack: -1, acceptedSeq: -1,
       heals: 0, healEnd: 0, wallKits: BATTLE_COVER_COUNT, wallReadyAt: 0, weaponIds: [], engaged: false, botInput: {} });
@@ -76,14 +76,14 @@ export async function createFpsBattle({ code, arena, roster, gameMode, zones, di
     catch(error){world.dispose();throw error;}
   }else{
     for (const id of BATTLE_WEAPON_IDS) place('gun', randomGround(120), id);
-    for (let i = 0; i < 24; i++) place(i % 3 === 0 ? 'heal' : 'ammo', randomGround(110));
+    for (let i = 0; i < 24; i++) place('heal', randomGround(110));
   }
 
   const reachable=(p,item)=>!!item&&distance(world.feet(p.id),item)<=2.6&&world.visibleFrom(p.id,{...item,y:item.y+.4});
   function offerValid(p){
     const offer=p.pickupOffer;
     return !!offer&&p.connected&&!p.left&&p.hp>0&&phase==='playing'&&!assembling&&reachable(p,loot.get(offer.itemId))&&
-      battleWeaponSlots(p.weaponIds)[offer.slot]===offer.old&&world.player(p.id).weaponId===offer.equipped&&!!p.kitHeld===offer.kitHeld;
+      world.player(p.id).weaponSlots[offer.slot]===offer.old&&world.player(p.id).selectedSlot===offer.selectedSlot&&world.player(p.id).weaponId===offer.equipped;
   }
 
   const walls = [];
@@ -102,10 +102,10 @@ export async function createFpsBattle({ code, arena, roster, gameMode, zones, di
       const offer=p.pickupOffer;if(offer?.id!==itemId)return false;
       const valid=offerValid(p);p.pickupOffer=null;
       if(!valid)return false;
-      return takeGun(p,loot.get(offer.itemId),offer.old);
+      return takeGun(p,loot.get(offer.itemId),offer.slot);
     }
     if (kind === 'placeWall') {
-      if (!p.wallKits || played < p.wallReadyAt || !aim) return false;
+      if (world.player(id).selectedSlot!==3 || !p.wallKits || played < p.wallReadyAt || !aim) return false;
       const wall = world.coverPlacement(id, aim.yaw, aim.pitch, aim);
       if (!wall || !(distance(wall, aim) < .025) || walls.some(other =>
         Math.abs(other.x-wall.x) < (other.width+wall.width)/2 &&
@@ -120,14 +120,10 @@ export async function createFpsBattle({ code, arena, roster, gameMode, zones, di
     }
     if (kind === 'drop') {
       p.pickupOffer=null;
-      if (!p.weaponIds.length) return false;
-      const actor = world.player(id);
-      const active = actor.weaponId;
-      const {magazine,reserve} = actor.inventory[active];
-      place('gun',world.feet(id),active,{magazine,reserve});
-      p.weaponIds.splice(p.weaponIds.indexOf(active),1);
-      const equipped = p.weaponIds[0] || 'rifle';
-      world.equipLoot(id,equipped,actor.inventory[equipped]);
+      const actor=world.player(id),entry=actor.slotAmmo[actor.selectedSlot];
+      if(!entry)return false;
+      place('gun',world.feet(id),entry.id,{magazine:entry.magazine,reserve:entry.reserve});
+      world.setBattleSlot(id,actor.selectedSlot,null);p.weaponIds=world.player(id).weaponSlots.filter(Boolean);
       return true;
     }
     if (kind === 'heal') {
@@ -142,37 +138,32 @@ export async function createFpsBattle({ code, arena, roster, gameMode, zones, di
       if (p.heals >= 2) return false;
       p.heals++;
     } else if (item.type === 'ammo') {
-      if (!p.weaponIds.length || !world.resupply(id, world.player(id).weaponId)) return false;
+      return false;
     } else {
-      const actor=world.player(id),slots=battleWeaponSlots(p.weaponIds),melee=getWeapon(item.weaponId).attackType==='melee';
-      const active=slots.indexOf(actor.weaponId),requested=Number.isInteger(slot)&&slot>=0&&slot<=3?slot:p.kitHeld?3:active;
-      let target=melee?2:requested===0||requested===1?requested:!slots[0]?0:!slots[1]?1:0;
-      if(p.weaponIds.includes(item.weaponId))target=slots.indexOf(item.weaponId);
-      const old=slots[target];
-      if(old){p.pickupOffer={id:++offerSerial,itemId:item.id,slot:target,old,equipped:actor.weaponId,kitHeld:!!p.kitHeld};return true;}
-      return takeGun(p,item,null);
+      if(Number.isInteger(slot)&&slot>=0&&slot<=3)world.selectBattleSlot(id,slot);
+      const actor=world.player(id),{slot:target,message}=battlePickupTarget(actor.weaponSlots,actor.selectedSlot,item.weaponId),old=actor.weaponSlots[target];
+      if(message){emit({type:'pickup-denied',actorId:id,message});return true;}
+      if(old){p.pickupOffer={id:++offerSerial,itemId:item.id,slot:target,old,equipped:actor.weaponId,selectedSlot:actor.selectedSlot};return true;}
+      return takeGun(p,item,target);
     }
     loot.delete(itemId);
     return true;
   }
 
-  function takeGun(p,item,old){
-    const actor=world.player(p.id);
-    if(old===item.weaponId){if(!world.resupply(p.id,item.weaponId))return false;}
-    else{
-      if(old){const {magazine,reserve}=actor.inventory[old];place('gun',world.feet(p.id),old,{magazine,reserve});p.weaponIds.splice(p.weaponIds.indexOf(old),1,item.weaponId);}
-      else p.weaponIds.push(item.weaponId);
-      world.equipLoot(p.id,item.weaponId,item.ammo);
-    }
-    p.engaged=true;p.pickupOffer=null;loot.delete(item.id);return true;
+  function takeGun(p,item,slot){
+    const old=world.player(p.id).slotAmmo[slot];
+    if(old)place('gun',world.feet(p.id),old.id,{magazine:old.magazine,reserve:old.reserve});
+    world.setBattleSlot(p.id,slot,item.weaponId,item.ammo);
+    p.weaponIds=world.player(p.id).weaponSlots.filter(Boolean);p.kitHeld=false;
+    p.engaged=true;p.pickupOffer=null;loot.delete(item.id);
+    emit({type:'weapon-equipped',actorId:p.id,weaponId:item.weaponId,weaponSlot:slot});return true;
   }
 
   function eliminate(p, cause, attacker) {
     p.hp = 0; p.healEnd = 0; p.survived = elapsed; p.queue = [];p.pickupOffer=null;
     const spot = world.feet(p.id), actor = world.player(p.id);
-    for (const weaponId of p.weaponIds) {
-      const { magazine, reserve } = actor.inventory[weaponId];
-      place('gun', spot, weaponId, { magazine, reserve });
+    for (const entry of actor.slotAmmo.filter(Boolean)) {
+      place('gun',spot,entry.id,{magazine:entry.magazine,reserve:entry.reserve});
     }
     for (let i = 0; i < p.heals; i++) place('heal', spot);
     p.wallKits = 0;
@@ -317,12 +308,14 @@ export async function createFpsBattle({ code, arena, roster, gameMode, zones, di
         if (input) p.ack = input.seq;
       }
       if (input) {
-        if(p.pickupOffer&&(input.weaponId&&input.weaponId!==p.pickupOffer.equipped||!!input.kitHeld!==p.pickupOffer.kitHeld))p.pickupOffer=null;
+        if(p.pickupOffer&&(Number.isInteger(input.weaponSlot)?input.weaponSlot!==p.pickupOffer.selectedSlot:input.weaponId&&input.weaponId!==p.pickupOffer.equipped))p.pickupOffer=null;
         if(p.pickupOffer)input={...input,fireHeld:false,aimHeld:false,reloadPressed:false,fireCancelled:true};
         if (input.fireHeld || Math.hypot(input.moveX||0,input.moveZ||0)>.01) p.healEnd = 0;
-        const weaponId = p.weaponIds.includes(input.weaponId) ? input.weaponId : undefined;
-        p.kitHeld = Boolean(input.kitHeld && p.wallKits);
-        inputs.set(p.id,{...input,weaponId,fireCancelled:p.kitHeld || input.fireCancelled,fireHeld:!p.kitHeld && !!input.fireHeld && !!p.weaponIds.length});
+        const actor=world.player(p.id);
+        const weaponSlot=Number.isInteger(input.weaponSlot)&&input.weaponSlot>=0&&input.weaponSlot<=3?input.weaponSlot:input.kitHeld?3:input.weaponId&&actor.weaponSlots.includes(input.weaponId)?actor.weaponSlots.indexOf(input.weaponId):actor.selectedSlot;
+        const isArmed=!!actor.weaponSlots[weaponSlot];
+        p.kitHeld=weaponSlot===3;
+        inputs.set(p.id,{...input,weaponId:undefined,weaponSlot,fireCancelled:!isArmed||input.fireCancelled,fireHeld:isArmed&&!!input.fireHeld,reloadPressed:isArmed&&!!input.reloadPressed});
       }
       if (p.healEnd && played >= p.healEnd) { p.healEnd=0; p.heals--; p.hp=Math.min(100,p.hp+35); }
     }
@@ -349,8 +342,8 @@ export async function createFpsBattle({ code, arena, roster, gameMode, zones, di
     if ([150,270].some(at => played === ticks(at*clockScale))) {
       if(arena.bounds){
         const nodes=battleLootGraph(arena,world).nodes.slice().sort((a,b)=>Math.hypot(a.x-zone.x,a.z-zone.z)-Math.hypot(b.x-zone.x,b.z-zone.z));
-        for(let i=0;i<7;i++){const point=nodes.find(n=>world.lootPosition(n.x,n.z)&&[...loot.values()].every(p=>distance(p,n)>=2));if(point)place(i<4?'heal':'ammo',point);}
-      }else{const point=world.lootGround(zone.x,zone.z)||randomGround(10);for(let i=0;i<7;i++)place(i<4?'heal':'ammo',point);}
+        for(let i=0;i<7;i++){const point=nodes.find(n=>world.lootPosition(n.x,n.z)&&[...loot.values()].every(p=>distance(p,n)>=2));if(point)place('heal',point);}
+      }else{const point=world.lootGround(zone.x,zone.z)||randomGround(10);for(let i=0;i<7;i++)place('heal',point);}
       emit({type:'supply',x:zone.x,y:0,z:zone.z});
     }
     settle();
@@ -381,11 +374,11 @@ export async function createFpsBattle({ code, arena, roster, gameMode, zones, di
       players:all.map(p=>{
         const own=!viewer||p.id===viewer.id;
         let actor=visible.has(p.id)?state.players.find(a=>a.id===p.id):null;
-        if(actor&&!own){ const {inventory,...remote}=actor; actor=remote; }
+        if(actor&&!own){ const {inventory,slotAmmo,...remote}=actor; actor=remote; }
         return { id:p.id,name:p.name,team:p.team,bot:p.bot,connected:p.connected,left:p.left,hp:p.hp,kills:p.kills,damage:p.damage,
           deaths:p.hp<=0?1:0,placement:p.placement,lifeId:1,respawnIn:0,actor,
-          ...(actor?{kitHeld:Boolean(p.wallKits && p.kitHeld),armed:!!p.weaponIds.length && !(p.wallKits && p.kitHeld)}:{}),
-          ...(own||p===observer?{wallKits:p.wallKits||0,wallCooldown:Math.max(0,p.wallReadyAt-played)*FIXED_DT,weaponIds:[...p.weaponIds],heals:p.heals,healIn:Math.max(0,p.healEnd-played)*FIXED_DT}:{}),
+          ...(actor?{kitHeld:Boolean(p.wallKits && p.kitHeld),armed:actor.armed}:{}),
+          ...(own||p===observer?{wallKits:p.wallKits||0,wallCooldown:Math.max(0,p.wallReadyAt-played)*FIXED_DT,weaponIds:[...p.weaponIds],weaponSlots:actor?.weaponSlots||[null,null,null],selectedSlot:actor?.selectedSlot??0,heals:p.heals,healIn:Math.max(0,p.healEnd-played)*FIXED_DT}:{}),
           ...(own?{pickupOffer:p.pickupOffer?{id:p.pickupOffer.id,slot:p.pickupOffer.slot}:null,checkpoint:world.checkpoint(p.id),ack:p.ack,acceptedSeq:p.acceptedSeq}:{}) };
       }) };
   }
