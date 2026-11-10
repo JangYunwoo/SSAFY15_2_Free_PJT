@@ -3,7 +3,7 @@ import { call } from '../src/api/v1.js';
 import { when, why } from './adminFormat.js';
 import { askConfirm, askText } from './adminDialog.js';
 import { autoReason } from './adminActions.js';
-import { AgentConsole, CreateAgent, KOREAN_LEVEL_LABEL, LOCALE_LABEL, placeLabel } from './AgentConsole.jsx';
+import { CreateAgent, KOREAN_LEVEL_LABEL, LOCALE_LABEL, placeLabel } from './AgentConsole.jsx';
 import AgentUtterances from './AgentUtterances.jsx';
 import { AgentImport } from './AgentCards.jsx';
 import { AgentWorkspace } from './AgentWorkspace.jsx';
@@ -203,9 +203,9 @@ export function AgentStatsPage() {
 }
 
 /** 에이전트 목록 (2026-11-09): 이름만 빠르게 → 이름을 누르면 상세(지금 상태 · 카드 수정 · 삭제). 문제 많은 표는 [경고 · 실패] 화면 */
-export function AgentListPage({ onCreate }) {
+export function AgentListPage({ onCreate, initialFilter = null }) {
   const [error, setError] = useState('');
-  return <section>{error && <p className="error" role="alert">{error} <button type="button" className="ghost" onClick={() => setError('')}>닫기</button></p>}<AgentWorkspace setError={setError} onCreate={onCreate} /></section>;
+  return <section>{error && <p className="error" role="alert">{error} <button type="button" className="ghost" onClick={() => setError('')}>닫기</button></p>}<AgentWorkspace setError={setError} onCreate={onCreate} initialFilter={initialFilter} /></section>;
 }
 
 /** 새 에이전트 만들기: intent 는 다른 화면에서 누른 생성 버튼 (life · game · ai · blank) */
@@ -223,31 +223,12 @@ export function AgentCreatePage({ intent, onIntentUsed, onOpenTab }) {
   );
 }
 
-/** 경고 · 실패: 문제 있는 에이전트만 (심각한 순) + 에이전트 수 채우기 실패 */
-export function AgentAlertsPage() {
-  const [error, setError] = useState('');
-  const [status, setStatus] = useState(null);
-  useEffect(() => { call('GET', '/admin/agents/population-status', null, null, 20_000).then(setStatus).catch((e) => setStatus({ error: why(e) })); }, []);
-  return (
-    <section>
-      {error && <p className="error" role="alert">{error}</p>}
-      {status && <PopulationStatus status={status} />}
-      <AgentConsole setError={setError} fixed={{ problem: 'any', sort: 'problems' }} title="문제 있는 에이전트" />
-    </section>
-  );
-}
-
-/** 대화 품질: 반복률 · 무응답 · 최근 답 · 선택 재현 · 말 평가 */
-export function AgentDialoguePage() {
+/** 대화 관리 (재설계 ⑤): 품질 · 문장 창고 · 검토 대기 · 모든 문장. 옛 #agent-utterances 는 [검토 대기]로 연다 */
+export function AgentDialoguePage({ initialView = null }) {
   const [error, setError] = useState('');
   const agents = useAgentNames(setError);
-  return <section>{error && <p className="error" role="alert">{error}</p>}<AgentUtterances view="quality" agents={agents} setError={setError} /></section>;
-}
-
-/** 고급 후보 관리 (일반 생성 화면에서 분리): 후보 수 · 부족 · 생성 배치 · 검토 · 승인 · 비활성 · 벡터 상태 */
-export function AgentCandidatesPage() {
-  const [error, setError] = useState('');
-  return <section>{error && <p className="error" role="alert">{error}</p>}<AgentUtterances view="candidates" agents={[]} setError={setError} /></section>;
+  return <section>{error && <p className="error" role="alert">{error} <button type="button" className="ghost" onClick={() => setError('')}>닫기</button></p>}
+    <AgentUtterances view={initialView === 'review' ? 'review' : 'quality'} agents={agents} setError={setError} /></section>;
 }
 
 /** 대화 품질 화면의 에이전트 이름 목록 (목록 API 한 쪽, 100명) */

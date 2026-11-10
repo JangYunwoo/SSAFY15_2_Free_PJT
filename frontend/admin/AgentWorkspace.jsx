@@ -22,11 +22,11 @@ import {
 export const UNDO_MS = 8_000;
 const isTyping = (el) => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
 
-export function AgentWorkspace({ onCreate, setError }) {
+export function AgentWorkspace({ onCreate, setError, initialFilter = null }) {
   const [list, setList] = useState(null);
   const [onDutyIds, setOnDutyIds] = useState(null);
   const [problemMap, setProblemMap] = useState(() => new Map());
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useState(() => (AGENT_FILTERS.some(([id]) => id === initialFilter) ? initialFilter : 'all'));
   const [q, setQ] = useState('');
   const [selected, setSelected] = useState(() => new Set());
   const [activeId, setActiveId] = useState(null);

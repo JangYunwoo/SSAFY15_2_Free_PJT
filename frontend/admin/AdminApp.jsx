@@ -21,7 +21,7 @@ import Notices from './Notices.jsx';
 import Audit from './Audit.jsx';
 import Ops from './Ops.jsx';
 import Npc from './Npc.jsx';
-import Agents, { AgentStatsPage, AgentAlertsPage, AgentCandidatesPage, AgentCreatePage, AgentDialoguePage, AgentListPage, AgentWorkforcePage } from './Agents.jsx';
+import Agents, { AgentStatsPage, AgentCreatePage, AgentDialoguePage, AgentListPage, AgentWorkforcePage } from './Agents.jsx';
 import { Login } from './Login.jsx';
 import DialogHost from './DialogHost.jsx';
 import ContentAdmin from './ContentAdmin.jsx';
@@ -131,12 +131,10 @@ export default function AdminApp() {
         {tab === 'battle' && <BattleOps />}
         {tab === 'npc' && <Npc />}
         {tab === 'agents' && <Agents onOpenTab={go} onCreate={createAgent} />}
-        {tab === 'agent-list' && <AgentListPage onCreate={createAgent} />}
+        {tab === 'agent-list' && <AgentListPage onCreate={createAgent} initialFilter={route.filter} />}
         {tab === 'agent-new' && <AgentCreatePage intent={agentIntent} onIntentUsed={clearAgentIntent} onOpenTab={go} />}
         {tab === 'agent-workforce' && <AgentWorkforcePage />}
-        {tab === 'agent-alerts' && <AgentAlertsPage />}
-        {tab === 'agent-dialogue' && <AgentDialoguePage />}
-        {tab === 'agent-utterances' && <AgentCandidatesPage />}
+        {tab === 'agent-dialogue' && <AgentDialoguePage initialView={route.filter} />}
         {tab === 'agent-stats' && <AgentStatsPage />}
       </main>
       <DialogHost />

@@ -8,7 +8,10 @@ import { MENU, TABS, parseRoute, routeHash, tabLabel, groupOf } from '../admin/a
 test('메뉴: 여섯 묶음(에이전트 운영이 맨 위), 탭 이름이 겹치지 않고, 활동 중 계정은 바로 연다', () => {
   assert.deepEqual(MENU.map((g) => g.label), ['에이전트 운영', '유저', '분석', '개발용', '콘텐츠 · 운영', '오늘 할 일']);
   assert.deepEqual(MENU.find((g) => g.id === 'agents').tabs.map(([, l]) => l),
-    ['전체 현황', '에이전트 목록', '새 에이전트 만들기', '출퇴근 · 인원', '경고 · 실패', '대화 품질', '고급 후보 관리']);
+    ['전체 현황', '에이전트 목록', '새 에이전트 만들기', '근무 · 인원', '대화 관리']);
+  // 합친 메뉴의 옛 주소는 새 화면으로 (경고 · 실패 → 목록 [문제 있음], 고급 후보 관리 → 대화 관리 [검토 대기])
+  assert.deepEqual(parseRoute('#agent-alerts'), { tab: 'agent-list', player: null, filter: 'problem' });
+  assert.deepEqual(parseRoute('#agent-utterances'), { tab: 'agent-dialogue', player: null, filter: 'review' });
   assert.equal(groupOf('agents'), 'agents', '옛 #agents 주소는 전체 현황으로');
   const ids = TABS.map(([id]) => id);
   assert.equal(new Set(ids).size, ids.length);
