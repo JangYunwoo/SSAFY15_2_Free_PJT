@@ -2983,3 +2983,11 @@ dialog.quest-abandon-dialog { color: var(--fg); border: 2px solid var(--chip); p
 .boat-dock-actions { display: grid; gap: 8px; margin-top: 8px; }
 .boat-draw { display: grid; gap: 8px; }
 .boat-draw-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+
+/* 무료 제자리 낚싯대 수리: 기존 크림색 낚시 안내와 같은 작은 조작 줄 */
+.sea-fishing-rod { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; margin: 8px auto 0; width: fit-content; max-width: 100%; padding: 8px 12px; border: var(--edge); border-radius: var(--r-md); background: var(--panel); box-shadow: var(--shadow-md); color: var(--ink); font-size: 13px; font-weight: 700; }
+.sea-fishing-rod progress { width: 76px; height: 10px; accent-color: #659d59; }
+.sea-fishing-rod.low progress { accent-color: #d28c34; }
+.sea-fishing-rod button { pointer-events: auto; border: 1px solid #b9a784; border-radius: 9px; padding: 6px 10px; background: #f5da77; color: #453d58; font: inherit; cursor: pointer; }
+.sea-fishing-rod button:disabled { opacity: .6; cursor: default; }
+.sea-fishing-rod span { max-width: 100%; overflow-wrap: anywhere; }

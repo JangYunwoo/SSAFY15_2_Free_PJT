@@ -1,0 +1,109 @@
+// @covers frontend/src/game/worldSeaFishing.js
+// @covers frontend/src/game/engine.js
+// @covers frontend/src/api/fishingApi.js
+// @covers frontend/src/styles/style.css
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { FishingRodCare } from '../src/game/fishingRodCare.js';
+import { WorldSeaFishing } from '../src/game/worldSeaFishing.js';
+
+const full = { durability: 100, repairing: false, remainingMs: 0 };
+const tick = () => new Promise(resolve => setImmediate(resolve));
+function setup(api = null) {
+  let time = 0;
+  const fishing = { phase: 'ready' }, view = {
+    box: { classList: { toggle() {} } }, label: {},
+    progress: { setAttribute() {} }, repair: { blur() {} },
+  };
+  const care = new FishingRodCare(fishing, () => api, { now: () => time, view });
+  return { care, fishing, view, setTime: value => { time = value; } };
+}
+
+test('guest rod loses two only for a catch and repairs for free after two seconds', async () => {
+  const h = setup(); h.care.open(); await tick();
+  assert.equal(h.care.canCast(), true);
+  h.care.caught({}); assert.equal(h.care.state.durability, 98);
+  await h.care.repair();
+  assert.equal(h.care.canCast(), false);
+  h.setTime(1999); h.care.update(); await tick();
+  assert.equal(h.care.state.repairing, true);
+  h.setTime(2000); h.care.update(); await tick();
+  assert.equal(h.care.state.durability, 100);
+  assert.equal(h.care.canCast(), true);
+});
+
+test('server state controls exhaustion and repair; repeated clicks cannot start another repair', async () => {
+  let starts = 0, finishes = 0, resolveStart;
+  const api = {
+    rod: async () => ({ ...full, durability: 0 }),
+    repairRod: () => { starts++; return new Promise(resolve => { resolveStart = resolve; }); },
+    finishRodRepair: async id => { assert.equal(id, 'repair'); finishes++; return full; },
+  };
+  const h = setup(api); h.care.open(); await tick();
+  assert.equal(h.care.canCast(), false);
+  assert.match(h.view.label.textContent, /수리 필요/);
+  const pending = h.care.repair(); await h.care.repair();
+  assert.equal(starts, 1);
+  resolveStart({ durability: 0, repairing: true, repairId: 'repair', remainingMs: 2000 }); await pending;
+  h.setTime(1000); h.care.update();
+  assert.equal(h.view.progress.value, 50);
+  assert.equal(finishes, 0);
+  h.setTime(2000); h.care.update(); h.care.update(); await tick();
+  assert.equal(finishes, 1);
+  assert.equal(h.care.canCast(), true);
+});
+
+test('pending casts block repair, full rods do nothing, and low durability is shown', async () => {
+  const h = setup(); h.care.open(); await tick(); await h.care.repair();
+  assert.equal(h.care.state.repairing, false);
+  h.care.sync({ ...full, durability: 20 });
+  assert.match(h.view.label.textContent, /내구도 부족/);
+  for (const phase of ['charge', 'fly', 'wait', 'bite', 'claim', 'retrieve', 'caught']) {
+    h.fishing.phase = phase; await h.care.repair(); h.care.update();
+    assert.equal(h.care.state.repairing, false);
+    assert.equal(h.view.repair.disabled, true);
+  }
+});
+
+test('reopening restores an unfinished server repair and finishes it only once ready', async () => {
+  let finishes = 0;
+  const h = setup({ rod: async () => ({ durability: 12, repairing: true, repairId: 'restored', remainingMs: 400 }),
+    finishRodRepair: async id => { assert.equal(id, 'restored'); finishes++; return full; } });
+  h.care.open(); await tick(); assert.equal(h.care.canCast(), false);
+  h.setTime(399); h.care.update(); assert.equal(finishes, 0);
+  h.setTime(400); h.care.update(); await tick(); assert.equal(finishes, 1);
+});
+
+test('failed status and repair requests offer a retry and never silently refill the rod', async () => {
+  let fail = true;
+  const h = setup({ rod: async () => { if (fail) throw new Error('연결 실패'); return { ...full, durability: 10 }; },
+    repairRod: async () => { throw new Error('수리 연결 실패'); } });
+  h.care.open(); await tick();
+  assert.equal(h.care.canCast(), false); assert.equal(h.view.repair.textContent, '다시 확인');
+  fail = false; await h.care.repair(); assert.equal(h.care.state.durability, 10);
+  await h.care.repair(); assert.equal(h.care.state.durability, 10);
+  assert.equal(h.care.canCast(), false);
+});
+
+test('responses from a closed fishing session cannot overwrite a new account state', async () => {
+  let resolve;
+  const api = { rod: () => new Promise(done => { resolve = done; }) };
+  const h = setup(api); h.care.open(); const old = resolve;
+  h.care.close(); h.care.open(); resolve(full); await tick();
+  old({ ...full, durability: 0 }); await tick();
+  assert.equal(h.care.state.durability, 100);
+});
+
+test('world fishing checks rod readiness before charging and cancels abandoned casts', async () => {
+  const fishing = Object.create(WorldSeaFishing.prototype);
+  Object.assign(fishing, { phase: 'ready', held: false, rodCare: { canCast: () => false } });
+  fishing.press(); assert.equal(fishing.phase, 'ready'); assert.equal(fishing.held, false);
+  let cancelled;
+  fishing.onCancel = fish => { cancelled = fish.castId; };
+  fishing.cancelCast({ castId: 'abandoned' }); await tick();
+  assert.equal(cancelled, 'abandoned');
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  assert.match(engine, /new FishingRodCare/);
+  assert.doesNotMatch(engine, /caught\.pace\?\.message/);
+});

@@ -1,0 +1,88 @@
+// 무료 제자리 수리. 회원은 서버 시계·내구도가 기준이며 손님 체험만 메모리에서 처리한다.
+export class FishingRodCare {
+  constructor(fishing, getApi, { now = () => performance.now(), view = null } = {}) {
+    this.fishing = fishing; this.getApi = getApi; this.now = now;
+    this.guest = { durability: 100, maxDurability: 100, repairing: false, remainingMs: 0 };
+    this.view = view || this.createView(fishing.hud);
+    this.view.repair.onclick = () => { this.view.repair.blur?.(); void this.repair(); };
+    this.session = 0;
+  }
+
+  createView(parent) {
+    const box = parent.ownerDocument.createElement('div');
+    box.className = 'sea-fishing-rod';
+    box.innerHTML = '<span class="sea-fishing-rod-label" role="status"></span><progress max="100" value="100" aria-label="낚싯대 내구도"></progress><button type="button">무료 수리 · 2초</button>';
+    parent.appendChild(box);
+    return { box, label: box.querySelector('span'), progress: box.querySelector('progress'), repair: box.querySelector('button') };
+  }
+
+  open() {
+    this.session++; this.active = true; this.busy = false; this.state = null; this.error = '';
+    void this.load();
+  }
+  close() { this.session++; this.active = false; this.busy = false; }
+
+  sync(state) {
+    if (!state) return;
+    this.state = state;
+    this.readyAt = this.now() + Math.max(0, Number(state.remainingMs) || 0);
+    this.warn = state.durability <= 20 && !state.repairing;
+    this.render();
+  }
+
+  async request(action) {
+    const session = this.session, api = this.getApi();
+    this.busy = true; this.error = ''; this.render();
+    try {
+      const state = await action(api);
+      if (session === this.session && this.active) this.sync(state);
+    } catch (error) {
+      if (session === this.session && this.active) this.error = error.message || '낚싯대 상태를 확인하지 못했어요';
+    } finally {
+      if (session === this.session && this.active) { this.busy = false; this.render(); }
+    }
+  }
+
+  load() { return this.request(api => api ? api.rod() : this.guest); }
+  canCast() { return !!this.state && !this.busy && !this.state.repairing && this.state.durability >= 2 && !this.error; }
+
+  async repair() {
+    if (this.busy || !this.active || this.fishing.phase !== 'ready') return;
+    if (!this.state || this.error) { await this.load(); return; }
+    if (this.state.repairing) { if (this.now() >= this.readyAt) await this.finish(); return; }
+    if (this.state.durability === 100) return;
+    await this.request(api => {
+      if (api) return api.repairRod();
+      return this.guest = { ...this.guest, repairing: true, remainingMs: 2000 };
+    });
+  }
+
+  finish() {
+    return this.request(api => {
+      if (api) return api.finishRodRepair(this.state.repairId);
+      return this.guest = { ...this.guest, durability: 100, repairing: false, remainingMs: 0 };
+    });
+  }
+
+  caught(fish) {
+    if (fish?.rod) this.sync(fish.rod);
+    else if (!this.getApi()) { this.guest = { ...this.guest, durability: Math.max(0, this.guest.durability - 2) }; this.sync(this.guest); }
+  }
+
+  update() {
+    if (!this.active) return;
+    if (this.state?.repairing && !this.busy && !this.error && this.now() >= this.readyAt) void this.finish();
+    this.render();
+  }
+
+  render() {
+    const { box, label, progress, repair } = this.view, state = this.state;
+    const remaining = Math.max(0, (this.readyAt || 0) - this.now());
+    label.textContent = this.error || (!state ? '낚싯대 확인 중…' : state.repairing ? `수리 중… ${(remaining / 1000).toFixed(1)}초` : `낚싯대 ${state.durability}/100${state.durability === 0 ? ' · 수리 필요' : this.warn ? ' · 내구도 부족' : ''}`);
+    box.classList.toggle('low', !!this.warn);
+    progress.value = state?.repairing ? Math.min(100, Math.max(0, 100 - remaining / 20)) : state?.durability ?? 0;
+    progress.setAttribute('aria-label', state?.repairing ? '낚싯대 수리 진행률' : '낚싯대 내구도');
+    repair.textContent = this.error || !state ? '다시 확인' : state.repairing ? this.busy ? '수리 확인 중…' : remaining > 0 ? '수리 중…' : '수리 완료 확인' : '무료 수리 · 2초';
+    repair.disabled = !!this.busy || this.fishing.phase !== 'ready' || (!this.error && (!!state?.repairing && remaining > 0 || state?.durability === 100));
+  }
+}
