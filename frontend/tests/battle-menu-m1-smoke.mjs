@@ -35,7 +35,7 @@ try{
   }
   await page.evaluate(()=>{multiplayerUI.room.players.forEach((p,i)=>{p.name=['나 서울이','지우','하민','서연'][i];p.ready=true;p.look={type:'human',hair:'#7c4c2a'};});});
   await page.evaluate(()=>multiplayerUI.lobby());
-  await page.getByRole('radio',{name:/누르는 동안/}).check();check('lobby keeps aim settings accessible',await page.getByRole('radio',{name:/누르는 동안/}).isChecked());
+  check('lobby has no pre-match aim settings',await page.locator('.battle-multiplayer-lobby .battle-multi-aim-mode').count()===0);
   await page.setViewportSize({width:1280,height:720});await page.evaluate(()=>multiplayerUI.view.root.style.setProperty('--battle-multi-scale',1));
   check('four joined residents have real portrait canvases',await page.locator('canvas.battle-multi-avatar').count()===4);
   check('resident face updates reuse its canvas and preserve other faces',await page.evaluate(()=>{const rows=[...multiplayerUI.view.playerRows.values()],canvases=rows.map(row=>row.avatar),before=canvases.map(canvas=>canvas.toDataURL());multiplayerUI.room.players[0].look={...multiplayerUI.room.players[0].look,hair:'#2467c4',hairStyle:'long'};multiplayerUI.update();return rows.every((row,i)=>row.avatar===canvases[i])&&canvases[0].toDataURL()!==before[0]&&canvases.slice(1).every((canvas,i)=>canvas.toDataURL()===before[i+1]);}));

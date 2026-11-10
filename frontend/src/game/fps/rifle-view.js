@@ -41,8 +41,8 @@ export async function loadRifleAsset(id = 'rifle') {
   return loading.get(id);
 }
 
-export async function loadWeaponAssets() {
-  const assets = Object.fromEntries(await Promise.all(WEAPON_IDS.map(async id => [id, await loadRifleAsset(id)])));
+export async function loadWeaponAssets(ids=WEAPON_IDS) {
+  const assets = Object.fromEntries(await Promise.all(ids.map(async id => [id, await loadRifleAsset(id)])));
   return createWeaponViews(assets);
 }
 
@@ -61,7 +61,7 @@ export function createWeaponViews(assets) {
         }
         return models[id];
       }
-      for(const id of options.loadoutOnly?[selected]:WEAPON_IDS)equipModel(id);
+      for(const id of options.loadoutOnly?[selected]:Object.keys(assets))equipModel(id);
       return {
         root,
         setReducedMotion(value) {

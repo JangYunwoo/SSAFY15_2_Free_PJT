@@ -175,7 +175,7 @@ final class BattleMatch {
         Fighter p=players.get(id);if(p==null||p.left)return;
         // H2 (D-3): 끝난 뒤 나가기는 소켓만 정리한다. 우승자 alive · placement · 총은 그대로 (저장 결과와 화면이 같게)
         if(phase.equals("finished")){p.left=true;p.socket=null;return;}
-        if(fps!=null&&phase.equals("playing")){p.left=true;p.socket=null;return;}
+        if(fps!=null&&Set.of("loading","countdown","playing").contains(phase)){p.left=true;p.socket=null;return;}
         stop(p);p.left=true;p.socket=null;
         if(phase.equals("waiting")){players.remove(id);if(Objects.equals(host,id)||!players.containsKey(host))host=nextHost();rosterVersion++;}
         else {p.eliminationCause="leave";eliminate(p);resolveDeaths(now);if(Objects.equals(host,id))host=nextHost();}
@@ -225,7 +225,7 @@ final class BattleMatch {
     }
     synchronized void start(long now){
         require(canStart(),startReason());
-        if(fps!=null){phase="countdown";startsAt=now+3_000;lastStep=startsAt;rosterVersion++;return;}
+        if(fps!=null){phase="loading";fps.loadingDeadline=now+90_000;startsAt=0;rosterVersion++;return;}
         scale=players.size()==4?.75:1;int i=0,n=players.size();
         planZones();
         for(Fighter p:players.values()){
@@ -339,6 +339,13 @@ final class BattleMatch {
     }
     synchronized void tick(long now){
         if(fps!=null&&phase.equals("playing"))return;
+        if(fps!=null&&(phase.equals("loading")||phase.equals("countdown"))){
+            if(fps.loadingFailed||now>=fps.loadingDeadline||players.values().stream().anyMatch(p->!p.bot&&(p.left||!p.connected()))){
+                phase="waiting";startsAt=0;players.values().removeIf(p->p.left);if(host==null||!players.containsKey(host))host=nextHost();
+                for(Fighter p:players.values()){p.ready=false;p.hp=100;p.alive=true;stop(p);}rosterVersion++;
+            }
+            return;
+        }
         List<Fighter> expired=new ArrayList<>();for(Fighter p:players.values())if(!p.left&&!p.connected()&&now-p.detachedAt>=30_000)expired.add(p);
         if(phase.equals("playing")&&expired.size()>1){
             // 같은 순간 만료된 사람은 함께 나간다 (D-4: 전원 만료 = all_left, 마지막 한 명이 "우승" 으로 남지 않게)
@@ -522,7 +529,7 @@ final class BattleMatch {
     }
     Map<String,Object> lobbyDetails(){
         var lobby=map("roomName",roomName,"lobbyMode",lobbyMode,"gameMode",gameMode,"visibility",visibility,"minPlayers",manualStart?2:4,"maxPlayers",8,"capacity",8,"connectedCount",players.values().stream().filter(Fighter::connected).count(),"readyCount",players.values().stream().filter(p->p.connected()&&p.ready&&!p.left).count(),"canStart",canStart(),"startReason",startReason(),"reconnectGraceSeconds",30);
-        if(fps!=null){lobby.put("combatEngine","fps");lobby.put("mapId",fps.mapId);}
+        if(fps!=null){lobby.put("combatEngine","fps");lobby.put("mapId",fps.mapId);lobby.put("loadingId",fps.loadingId);lobby.put("loadedCount",fps.loadedCount);lobby.put("loadingTotal",players.values().stream().filter(p->!p.bot).count());}
         return lobby;
     }
     /**
