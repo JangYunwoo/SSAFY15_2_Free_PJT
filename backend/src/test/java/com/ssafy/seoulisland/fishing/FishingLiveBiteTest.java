@@ -123,29 +123,26 @@ class FishingLiveBiteTest {
     }
 
     @Test
-    void pulling_before_the_real_bite_spooks_the_fish_and_it_cannot_be_claimed() {
+    void pulling_before_the_real_bite_does_not_scare_the_fish() {
+        // 2026-11-10: 낚시는 무조건 잡힌다 — 일찍 당겨도 달아나지 않고 끌어올리면 낚인다
         PlayerPrincipal me = player();
         Cast c = cast(me);
-        assertThat(code(() -> live.hook(me, c.id()))).isEqualTo("FISH_TOO_EARLY");
-        // 달아난 기록은 남는다 (커밋)
-        assertThat(db.queryForObject("SELECT spook_reason FROM sea_fish_catches WHERE id=?", String.class, c.id())).isEqualTo("EARLY");
-        db.update("UPDATE sea_fish_catches SET bite_at=now() - interval '3 seconds', cast_at=now() - interval '12 seconds' WHERE id=?", c.id());
-        assertThat(code(() -> live.hook(me, c.id()))).isEqualTo("FISH_SPOOKED");
-        assertThat(code(() -> fishing.claim(me, c.id(), "k-" + c.id(), mash(c)))).isEqualTo("FISH_SPOOKED");
+        assertThat(live.hook(me, c.id()).get("hooked")).isEqualTo(true);
+        assertThat(db.queryForObject("SELECT spooked_at IS NULL FROM sea_fish_catches WHERE id=?", Boolean.class, c.id())).isTrue();
+        assertThat(fishing.claim(me, c.id(), "k-" + c.id(), mash(c)).status()).isEqualTo(201);
         assertThat(live.signal(me.playerId(), c.id()).get("done")).isEqualTo(true);
     }
 
     @Test
-    void claim_without_a_server_recorded_hook_is_rejected() {
+    void claim_without_a_server_recorded_hook_is_still_landed() {
         PlayerPrincipal me = player();
         Cast c = cast(me);
         db.update("UPDATE sea_fish_catches SET bite_at=now() - interval '3 seconds', cast_at=now() - interval '12 seconds' WHERE id=?", c.id());
-        // 예전처럼 입질 시각 뒤에 바로 끌어올리기만 보내는 프로그램
-        assertThat(code(() -> fishing.claim(me, c.id(), "k-" + c.id(), mash(c)))).isEqualTo("FISH_NOT_HOOKED");
+        assertThat(fishing.claim(me, c.id(), "k-" + c.id(), mash(c)).status()).isEqualTo(201);
     }
 
     @Test
-    void hook_after_the_real_bite_is_recorded_and_claim_must_follow_it_by_the_mash_time() {
+    void hook_after_the_real_bite_is_recorded_once_and_the_claim_lands_right_away() {
         PlayerPrincipal me = player();
         Cast c = cast(me);
         db.update("UPDATE sea_fish_catches SET bite_at=now() - interval '0.6 seconds', cast_at=now() - interval '9 seconds' WHERE id=?", c.id());
@@ -156,20 +153,17 @@ class FishingLiveBiteTest {
         // 같은 당기기 재전송은 그대로 성공 (기록은 처음 것)
         assertThat(live.hook(me, c.id()).get("hooked")).isEqualTo(true);
         assertThat(db.queryForObject("SELECT hook_delay_ms FROM sea_fish_catches WHERE id=?", Integer.class, c.id())).isEqualTo(delay);
-        // 당기자마자 연타를 다 했다고 함 (S+ 22번이면 2.1초) → 서버 시계로 아직 그만큼 안 지남
-        HookResult slow = new HookResult(c.presses(), 2100 + 1, c.challenge());
-        if (c.presses() >= 7) assertThat(code(() -> fishing.claim(me, c.id(), "fast-" + c.id(), slow))).isEqualTo("FISH_CAST_INVALID");
-        db.update("UPDATE sea_fish_catches SET hooked_at=now() - interval '2.5 seconds', bite_at=now() - interval '3 seconds' WHERE id=?", c.id());
-        assertThat(fishing.claim(me, c.id(), "ok-" + c.id(), mash(c)).status()).isEqualTo(201);
+        // 당기자마자 연타를 다 했다고 해도 낚인다 (2026-11-10)
+        assertThat(fishing.claim(me, c.id(), "fast-" + c.id(), new HookResult(c.presses(), 2100 + 1, c.challenge())).status()).isEqualTo(201);
     }
 
     @Test
-    void pulling_long_after_the_bite_is_too_late() {
+    void pulling_long_after_the_bite_still_hooks() {
         PlayerPrincipal me = player();
         Cast c = cast(me);
         db.update("UPDATE sea_fish_catches SET bite_at=now() - interval '20 seconds', cast_at=now() - interval '30 seconds' WHERE id=?", c.id());
-        assertThat(code(() -> live.hook(me, c.id()))).isEqualTo("FISH_TOO_LATE");
-        assertThat(db.queryForObject("SELECT spook_reason FROM sea_fish_catches WHERE id=?", String.class, c.id())).isEqualTo("LATE");
+        assertThat(live.hook(me, c.id()).get("hooked")).isEqualTo(true);
+        assertThat(fishing.claim(me, c.id(), "k-" + c.id(), mash(c)).status()).isEqualTo(201);
     }
 
     @Test

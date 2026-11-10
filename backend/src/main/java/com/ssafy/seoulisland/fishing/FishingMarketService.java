@@ -236,59 +236,20 @@ public class FishingMarketService {
     public BusinessOperations.Result claim(PlayerPrincipal me, UUID castId, String key, HookResult hook) {
         UUID player = lockPlayer(me);
         return operations.execute(player, "SEA_FISH_CLAIM", key, "claim:v1:" + castId, 201, operation -> {
-            // 일회성·최소 소요 시간 검사.
-            // 가장 최근에 던진 것만 낚을 수 있다 — 여러 번 던져 두고 한꺼번에 끌어올리지 못하게.
-            // 다른 플레이어의 castId 는 여기서 찾지 못한다 (player_id 로 묶음) → 아래 UPDATE 도 0줄 → FISH_CAST_INVALID
-            var row = db.sql("SELECT trip_id,challenge_hash,live_bite,hooked_at IS NOT NULL,spooked_at IS NOT NULL FROM sea_fish_catches WHERE id=? AND player_id=?")
-                    .params(castId, player)
-                    .query((rs, i) -> new Object[] { rs.getObject(1, UUID.class), rs.getBytes(2), rs.getBoolean(3), rs.getBoolean(4), rs.getBoolean(5) })
-                    .optional().orElse(null);
-            UUID trip = row == null ? null : (UUID) row[0];
-            if (row != null) pace.verifyChallenge((byte[]) row[1], hook == null ? null : hook.challenge());
-            boolean mash = hook != null && hook.hasMash();
-            // 실시간 입질: 서버가 기록한 처음 당기기가 있어야 하고, 달아난 던지기는 끌어올릴 수 없다
-            boolean liveBite = row != null && (Boolean) row[2];
-            if (liveBite) {
-                if ((Boolean) row[4]) throw FishingLiveBite.gone();
-                if (!(Boolean) row[3]) throw new ApiProblem(409, "FISH_NOT_HOOKED", "입질에 맞춰 먼저 당겨 주세요. 다시 던져 주세요.");
-                if (!mash) throw new ApiProblem(400, "FISH_HOOK_INVALID", "연타 기록을 확인할 수 없어요. 다시 던져 주세요.");
-            }
-            double minAfterHook = 0, maxAfterHook = 300;
+            // 2026-11-10: 낚시는 무조건 잡힌다 — 연타 결과 · 입질 시각 · challenge 로 거절하지 않는다 (매크로는 다른 방식으로 막음).
+            // 남는 검사: 내 던지기인지, 아직 끌어올리지 않았는지(CASTING → OWNED 한 번만 → 중복 지급 없음).
+            UUID trip = db.sql("SELECT trip_id FROM sea_fish_catches WHERE id=? AND player_id=?").params(castId, player)
+                    .query((rs, i) -> rs.getObject(1, UUID.class)).optional().orElse(null);
             if (trip != null && boats != null) boats.checkStillAboard(player, castId, island.fishingPose(me.accountId()));
-            // 예전 릴 감기: v1 은 던진 뒤 4초, v2 는 서버가 정한 입질 시각(bite_at) + MIN_REEL_SECONDS
-            double v1Min = 4, minAfterBite = MIN_REEL_SECONDS, maxAfterBite = 300;
-            if (mash) {
-                FishingRules.Hook need = db.sql("""
-                        SELECT c.grade,s.difficulty FROM sea_fish_catches c JOIN fish_species s ON s.code=c.species_code
-                        WHERE c.id=? AND c.player_id=?
-                        """).params(castId, player)
-                        .query((rs, i) -> FishingRules.hook(rs.getString("grade"), rs.getDouble("difficulty"))).optional()
-                        .orElseThrow(() -> new ApiProblem(409, "FISH_CAST_INVALID", "이번 낚시 기록을 확인할 수 없어요. 다시 던져 주세요."));
-                if (!need.accepts(hook.presses(), hook.hookMs()))
-                    throw new ApiProblem(400, "FISH_HOOK_INVALID", "연타 기록을 확인할 수 없어요. 다시 던져 주세요.");
-                minAfterBite = Math.max(0, hook.hookMs() / 1000.0 - HOOK_LATENCY_SLACK_SECONDS);
-                maxAfterBite = need.windowMs() / 1000.0 + HOOK_LATE_SECONDS;
-                // 실시간 입질: 처음 당기기(서버 시계)부터 연타 시간만큼은 지나야 하고, 제한 시간 + 여유 안이어야 한다
-                minAfterHook = minAfterBite;
-                maxAfterHook = maxAfterBite;
-                v1Min = V1_MIN_WAIT_SECONDS + minAfterBite;
-            }
+            boolean mash = hook != null && hook.hasMash();
             int changed = db.sql("""
                     UPDATE sea_fish_catches c SET status='OWNED',caught_at=now(),hook_presses=?,hook_ms=?,
                            claim_delay_ms=CASE WHEN c.bite_at IS NULL THEN NULL
                                                ELSE LEAST(2147483647, GREATEST(0, EXTRACT(EPOCH FROM now() - c.bite_at) * 1000))::int END
                     WHERE c.id=? AND c.player_id=? AND c.status='CASTING'
-                      AND ((c.bite_at IS NULL AND c.cast_at <= now() - make_interval(secs => ?))
-                        OR (c.bite_at IS NOT NULL AND c.bite_at <= now() - make_interval(secs => ?)
-                            AND c.bite_at >= now() - make_interval(secs => ?)))
-                      AND c.cast_at >= now() - interval '5 minutes'
-                      AND NOT EXISTS (SELECT 1 FROM sea_fish_catches n WHERE n.player_id=c.player_id AND n.cast_at > c.cast_at)
-                      AND (NOT c.live_bite OR (c.spooked_at IS NULL AND c.hooked_at IS NOT NULL
-                           AND c.hooked_at <= now() - make_interval(secs => ?) AND c.hooked_at >= now() - make_interval(secs => ?)))
-                    """).params(mash ? hook.presses() : null, mash ? hook.hookMs() : null, castId, player, v1Min, minAfterBite, maxAfterBite,
-                            minAfterHook, maxAfterHook)
+                    """).params(mash ? hook.presses() : null, mash ? hook.hookMs() : null, castId, player)
                     .update();
-            if (changed != 1) throw new ApiProblem(409, "FISH_CAST_INVALID", "이번 낚시 기록을 확인할 수 없어요. 다시 던져 주세요.");
+            if (changed != 1) throw FishingLiveBite.lost(409, "FISH_CAST_INVALID", "claim: cast not found or already claimed", castId);
             Catch fish = owned(player, castId);
             boolean rare = fish.grade() != null ? (fish.grade().equals("S") || fish.grade().equals("S+"))
                     : fish.basePrice() >= FishingXp.RARE_PRICE;
