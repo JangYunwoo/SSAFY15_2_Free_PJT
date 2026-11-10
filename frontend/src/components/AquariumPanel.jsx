@@ -89,7 +89,7 @@ function Aquarium({ engine, spaceId, canEdit }) {
   const used = tank.used ?? usedSlots(fish);
   const fit = (f) => canAddFish(tankIds, fish, f);
   return (
-    <div className="shop-panel aquarium-panel" role="dialog" aria-label="수족관">
+    <div className="panel shop-panel aquarium-panel" role="dialog" aria-label="수족관">
       <div className="shop-head">
         <b>🐠 수족관</b>
         {tank.state === 'ok' && <span className="aquarium-count">{fish.length}마리 · {used} / {tank.capacity}칸</span>}

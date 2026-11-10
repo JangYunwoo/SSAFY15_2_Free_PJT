@@ -292,8 +292,9 @@ public class FishingPaceGuard {
         if (fresh)
             db.sql("INSERT INTO fishing_pace_events(player_id,kind,reasons,metrics) VALUES (?,'WARN',?,CAST(? AS jsonb))")
                     .params(player, joined, metricsJson).update();
-        return pace("WARN", soft, null, "조금 쉬어 가세요 — " + String.join(" · ", texts(soft))
-                + ". 계속되면 잠깐 낚시를 쉬게 돼요.");
+        // 경고는 관리자 「낚시 속도 감시」 기록에만 남기고 플레이어 화면에는 보내지 않는다 (2026-11-10).
+        // 낚시가 무조건 잡히게 바뀐 뒤로 SUCCESS_HIGH 는 모든 사람에게 켜지고, 소프트 신호로는 막지도 않으므로 "쉬어 가세요" 안내는 틀린 말이 된다.
+        return null;
     }
 
     private static Map<String, Object> pace(String stage, List<String> reasons, Instant until, String message) {

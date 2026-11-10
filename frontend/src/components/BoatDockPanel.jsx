@@ -30,7 +30,7 @@ function Dock({ engine, pierId, pierName }) {
   };
 
   return (
-    <div className="shop-panel boat-dock" role="dialog" aria-label={`${pierName} 선착장`}>
+    <div className="panel shop-panel boat-dock" role="dialog" aria-label={`${pierName} 선착장`}>
       <div className="shop-head">
         <b>⚓ {pierName} 선착장</b>
         <button type="button" className="btn shop-x" onClick={() => engine.closeBoatDock()}>닫기</button>

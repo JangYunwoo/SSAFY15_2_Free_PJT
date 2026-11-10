@@ -57,7 +57,7 @@
 | 의심 신호 | `SUCCESS_HIGH` 최근 40번 던지기 성공률 | 98% 이상 | 경고 |
 | 의심 신호 | `REGULAR_TIMING` 최근 20번 서버가 잰 반응 간격(입질→처음 당기기 · 끌어올리기) 표준편차 | 60ms 미만 | 경고 |
 
-- **경고**: 의심 신호가 하나라도 보이면 claim 응답에 `pace: { stage: "WARN", reasons, reasonText, message }`. 화면은 안내 토스트만 띄운다. 던지기는 막지 않는다.
+- **경고**: 의심 신호가 하나라도 보이면 `fishing_pace_state` · `fishing_pace_events`(kind `WARN`)에만 남긴다. 플레이어 화면에는 아무것도 보내지 않는다 (2026-11-10 — 낚시가 무조건 잡히게 바뀐 뒤 `SUCCESS_HIGH` 가 모두에게 켜져 "쉬어 가세요" 토스트가 계속 떴음). 던지기는 막지 않는다. 관리자 「낚시 속도 감시」에서 본다.
 - **쉬어가기**: 확정 속도(`RATE_10M` · `RATE_60M` · `RATE_6H` · `CONTINUOUS_MAX`)를 넘을 때만 적용한다. 성공률·박자·많이/오래 낚음 같은 소프트 신호는 사람과 매크로를 확정할 수 없으므로 경고·기록에만 쓰고 자동 차단하지 않는다 (2026-11-10 후속 핫픽스). 이전 규칙이 남긴 소프트 신호 전용 cooldown은 배포 마이그레이션과 첫 낚시 요청에서 자동 해제한다. 관리자 「낚시 속도 감시」에서 [해제]도 가능하다 (반복 횟수·경고도 초기화, 감사 기록).
   claim 응답에 `pace: { stage: "COOLDOWN", cooldownUntil, ... }`, 그 뒤 던지기는
   `429 FISH_PACE_COOLDOWN` (메시지에 사유 · 다시 던질 수 있는 시각, `details.retryAt` · `retryAfterSeconds` · `reasons`).
