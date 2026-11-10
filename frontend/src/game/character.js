@@ -4076,6 +4076,34 @@ export class Avatar {
     for (const k of [J.kneeL, J.kneeR]) if (k) mixTo(k, knee);
     return w;
   }
+  // 헤엄치기 (수영장 · 온탕 · swim.js): animate 뒤에 — 몸은 engine · others 가 앞으로 엎드려 놓고 (swimTransform), 여기선 팔다리만
+  //  팔: 자유형 (어깨 x 가 한 방향으로 계속 돎: −π 머리 앞으로 뻗음 → 물속으로 당김 → 엉덩이 옆 → 등 위로 넘겨 다시 앞) · 두 팔은 반 바퀴 엇갈림
+  //  다리: 곧게 편 채 위아래로 작게 물장구 · 고개는 들어 앞을 봄 → 헤엄 자세 무게 (0 → 1)
+  swimPose(dt, t, on) {
+    const J = this.joints;
+    this.swimW = (this.swimW || 0) + ((on ? 1 : 0) - (this.swimW || 0)) * Math.min(1, dt * 6);
+    // 발밑 동그란 그림자: 엎드리면 세로로 서니 헤엄칠 땐 숨기고, 내가 숨긴 것만 되돌림 (탈것에 숨은 몸 등 다른 숨김은 건드리지 않음)
+    const hide = this.swimW >= 0.05;
+    if (hide !== !!this.swimHidBlob) for (const c of this.root.children) if (c.userData.blobShadow && c.visible === hide) { c.visible = !hide; this.swimHidBlob = hide; }
+    if (!hide) this.swimHidBlob = false;
+    if (this.swimW < 0.001 || !J?.legL) return this.swimW = 0;
+    const w = this.swimW, mixTo = (o, ax, v) => { if (o) o.rotation[ax] += (v - o.rotation[ax]) * w; };
+    if (on) this.swimT = (this.swimT || 0) + dt * 4.2;
+    const a = this.swimT || 0, TAU = Math.PI * 2;
+    const stroke = (off) => ((((a + off) % TAU) + TAU) % TAU) - Math.PI;
+    const sL = stroke(0), sR = stroke(Math.PI), upL = Math.max(0, Math.sin(sL)), upR = Math.max(0, Math.sin(sR)); // up: 등 위로 넘기는 중 (물 밖)
+    mixTo(J.armL, 'x', sL); mixTo(J.armR, 'x', sR);
+    mixTo(J.armL, 'z', -0.32 - 0.5 * upL); mixTo(J.armR, 'z', 0.32 + 0.5 * upR); // 큰 머리를 비켜 옆으로 벌려 돌림 · 물 밖으로 넘길 땐 더 벌려 잘 보이게
+    mixTo(J.elbowL, 'x', -0.2 - 0.9 * upL); mixTo(J.elbowR, 'x', -0.2 - 0.9 * upR); // 넘길 땐 팔꿈치를 높이 굽힘 (자유형)
+    mixTo(J.elbowL, 'z', 0); mixTo(J.elbowR, 'z', 0);
+    const kick = Math.sin(a * 2.4) * 0.32;
+    mixTo(J.legL, 'x', kick); mixTo(J.legR, 'x', -kick);
+    mixTo(J.kneeL, 'x', 0.12 + Math.max(0, kick) * 0.6); mixTo(J.kneeR, 'x', 0.12 + Math.max(0, -kick) * 0.6);
+    mixTo(J.head, 'x', -0.55); mixTo(J.head, 'y', 0);
+    mixTo(this.torso, 'x', 0);
+    this.torso.position.y *= 1 - w;
+    return w;
+  }
   // 책상 앞에 앉아 공부하기: seatPose 뒤에 — 두 손을 앞으로 내밀어 책상 위에 얹음 · w = seatPose 무게
   //  typing: 손을 번갈아 까딱 (자판) · 아니면 한 손으로 가끔 끄적임 · 둘 다 고개를 천천히 살짝 끄덕임
   deskPose(t, w, typing = false) {

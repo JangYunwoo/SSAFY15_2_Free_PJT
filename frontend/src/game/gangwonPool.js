@@ -6,12 +6,13 @@
 //  - 앞(바다 쪽) 줄: 선베드 둘 + 통나무 협탁 (코코넛 · 칵테일) · 비치볼 · 낮은 흰 울타리 (가운데 트임)
 //  - 물엔 플라밍고 튜브 · 분홍 튜브 · 물에 뜬 플루메리아 꽃이 둥둥
 //  - 물가에서 E (engine.js kind 'pool'): 수영복 (한벌옷 category 'swim') 을 입었으면 물속 자리에 몸을 담금 (벤치 앉기와 같은 방식 · water.seats)
-//    아니면 "수영복이 필요해요" · 물 둘레 충돌은 그대로 (걸어 들어가지는 못하고 E 로만 들어감 · 움직이거나 E 로 나옴)
+//    아니면 "수영복이 필요해요" · 물 둘레 충돌은 그대로 (걸어 들어가지는 못하고 E 로만 들어감 · 물 안에서는 WASD 로 헤엄 (swim.js) · E 로 나옴)
 // ============================================================
 import * as THREE from 'three';
 import { toonMat, U } from './toon.js';
 import { GANGWON_ISLAND } from './seoulMap.js';
 import { zone, lounger, LOUNGER_STRIPE, tikiTorch, plant, coconutDrink } from './gangwonBeach.js';
+import { SWIM_MARGIN } from './swim.js';
 
 const { x: IX, z: IZ } = GANGWON_ISLAND;
 // 데크 가운데 · 크기 / 물 (데크 안 · 그룹 좌표 기준 반폭)
@@ -22,9 +23,10 @@ export const POOL_MESSAGE = '수영복을 입어야 들어갈 수 있어요 · �
 export const POOL_SEAT_H = POOL_WATER_Y - 0.28;
 // 수영장은 앞(+z)이 서쪽 바다를 보게 돌려 놓음 (POOL_RY) → 물의 긴 변(hw)이 남북 · 짧은 변(hd)이 동서
 export const POOL_RY = -Math.PI / 2;
-export const inPoolWater = (x, z) => {
+//  margin: 가장자리에서 이만큼 안쪽만 (헤엄치는 몸이 테두리를 뚫지 않게)
+export const inPoolWater = (x, z, margin = 0) => {
   const { x: cx, z: cz, water: w } = GANGWON_POOL;
-  return Math.abs(z - cz) < w.hw && Math.abs(x - (cx - w.dz)) < w.hd;
+  return Math.abs(z - cz) < w.hw - margin && Math.abs(x - (cx - w.dz)) < w.hd - margin;
 };
 
 const DECK = ['#e9c995', '#e2bf88', '#edd1a2', '#dcb67e'], TILE = '#efe0bf', TILE_DK = '#e2cfa8', PILLAR = '#f6f1e6';
@@ -117,7 +119,7 @@ export function buildGangwonPool(world, lights) {
   // 물속 자리 (수영복을 입고 E → 가장 가까운 자리에 몸을 담금 · 바다 쪽을 봄)
   const seats = [];
   for (const lx of [-4.5, -1.5, 1.5, 4.5]) for (const lz of [-1.4, 1.4]) seats.push(Z.at(lx, wz + lz));
-  const inWater = { seats, seatH: POOL_SEAT_H, ry: POOL_RY }; // 그룹 앞(+z) = 바다 쪽을 봄
+  const inWater = { seats, seatH: POOL_SEAT_H, ry: POOL_RY, surfaceY: POOL_WATER_Y, inside: (x, z) => inPoolWater(x, z, SWIM_MARGIN) }; // 그룹 앞(+z) = 바다 쪽을 봄 · inside: 헤엄쳐 다닐 수 있는 곳
   for (const [lx, lz] of [[0, wz - W.hd - 0.8], [0, wz + W.hd + 0.8], [-W.hw - 0.8, wz], [W.hw + 0.8, wz]]) {
     const [x, z] = Z.at(lx, lz);
     world.interactables.push({ x, z, r: 1.6, label: '🏊 수영장 들어가기', kind: 'pool', water: inWater });
