@@ -1326,7 +1326,7 @@ const EYE = { spread: 1.18, drop: -0.3, k: 1.3 };
 // 사람 주민의 그려진 눈 높이 (m, 키 1.7 기준 · 콩알 눈 가운데) → 1인칭 눈높이 FP_EYE 가 이 값을 따라야 함 (tests/firstPerson.test.js)
 export const EYE_HEIGHT = (() => { const P = PROP.human; return (P.head + (P.hc - 0.45 + EYE.drop) * P.headK) * (1.7 / P.headTop); })();
 
-const _headC = new THREE.Vector3();
+const _headC = new THREE.Vector3(), _headUp = new THREE.Vector3(), _headQ = new THREE.Quaternion();
 const LASH = '#24150e', TAU = Math.PI * 2, PI = Math.PI;
 // 가로 타원 블러셔 볼 (같은 모양 · 자리, 색 · 진하기만 다름): [가운데, 가장자리] RGB, 진하기 배율 (없으면 1) · 가장자리 바깥은 투명
 const BLUSH = { softPink: ['244,166,180', '248,198,206'], apricot: ['242,160,140', '247,194,176'], strawberryMilk: ['242,154,168', '248,196,204', 1.15] };
@@ -2399,9 +2399,15 @@ export class Avatar {
   // 1인칭이어도 카메라가 실제로 머리 속(머리 가운데에서 0.45m · 몸 크기 비례)에 들어왔을 때만 머리를 숨김
   //  3인칭 ↔ 1인칭으로 카메라가 날아가는 동안(상점 · 대화를 닫은 직후 등) 바깥에서 머리 없는 몸이 보이지 않게
   hideHeadNear(camPos, fp) {
-    const k = this.root.scale.y, c = this.joints.head.getWorldPosition(_headC);
-    c.y += 0.35 * k;
+    const k = this.root.scale.y, c = this.headCenter(_headC);
     this.setFirstPerson(fp && c.distanceToSquared(camPos) < (0.45 * k) ** 2);
+  }
+  // 머리 가운데 (목 관절에서 머리 위쪽으로 0.35 · 몸 크기 비례) + 얼굴 쪽으로 fwd — 머리 관절의 지금 방향을 따름
+  //  서 있을 때 머리 가운데 + 얼굴 쪽 FP_FWD ≈ 1인칭 눈자리 (fpEye) · 헤엄치며 엎드리고 고개를 들면 그 머리를 따라감 (engine 1인칭 헤엄 눈)
+  headCenter(out, fwd = 0) {
+    const k = this.root.scale.y, head = this.joints.head;
+    head.getWorldPosition(out);
+    return out.add(_headUp.set(0, 0.35 * k, fwd * k).applyQuaternion(head.getWorldQuaternion(_headQ)));
   }
 
   // 윗옷 모양 (몸 관절 기준, 칸 단위)
