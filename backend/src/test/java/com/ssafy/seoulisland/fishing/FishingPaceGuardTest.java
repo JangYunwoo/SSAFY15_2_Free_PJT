@@ -291,15 +291,16 @@ class FishingPaceGuardTest {
         Cast c = cast(me);
         bitten(c);
         var first = fishing.claim(me, c.id(), "w1-" + c.id(), mash(c));
-        assertThat(first.body().path("pace").path("stage").asString()).isEqualTo("WARN");
-        assertThat(first.body().path("pace").path("reasons").toString()).contains("RATE_60M_HIGH").contains("SUCCESS_HIGH").contains("REGULAR_TIMING");
-        assertThat(first.body().path("pace").path("message").asString()).contains("계속되면");
+        // 경고는 관리자 기록에만 — 플레이어 화면에는 "쉬어 가세요" 안내를 보내지 않는다 (2026-11-10)
+        assertThat(first.body().has("pace")).as("경고는 화면에 안 보냄").isFalse();
+        assertThat(db.queryForObject("SELECT reasons FROM fishing_pace_events WHERE player_id=? AND kind='WARN'", String.class, me.playerId()))
+                .contains("RATE_60M_HIGH").contains("SUCCESS_HIGH").contains("REGULAR_TIMING");
         // 경고만으로는 던지기를 막지 않는다
         db.update("UPDATE sea_fish_catches SET cast_at=cast_at - interval '20 seconds' WHERE id=?", c.id());
         Cast again = cast(me);
         bitten(again);
         var second = fishing.claim(me, again.id(), "w2-" + again.id(), mash(again));
-        assertThat(second.body().path("pace").path("stage").asString()).isEqualTo("WARN");
+        assertThat(second.body().has("pace")).isFalse();
         assertThat(db.queryForList("SELECT kind FROM fishing_pace_events WHERE player_id=? ORDER BY id", String.class, me.playerId()))
                 .containsExactly("WARN");
         assertThat(cast(me).challenge()).isNotBlank();
@@ -341,11 +342,13 @@ class FishingPaceGuardTest {
             Cast c = cast(me);
             bitten(c);
             var body = fishing.claim(me, c.id(), "skill" + round + "-" + c.id(), mash(c)).body();
-            assertThat(body.path("pace").path("stage").asString()).isEqualTo("WARN");
-            assertThat(body.path("pace").path("reasons").toString()).contains("SUCCESS_HIGH").contains("REGULAR_TIMING");
+            assertThat(body.has("pace")).as("잘하는 사람에게 경고 문구 안 보임").isFalse();
             db.update("UPDATE sea_fish_catches SET cast_at=cast_at - interval '30 seconds' WHERE id=?", c.id());
         }
-        assertThat(db.queryForList("SELECT kind FROM fishing_pace_events WHERE player_id=?", String.class, me.playerId())).doesNotContain("COOLDOWN");
+        assertThat(db.queryForList("SELECT kind FROM fishing_pace_events WHERE player_id=?", String.class, me.playerId()))
+                .contains("WARN").doesNotContain("COOLDOWN");
+        assertThat(db.queryForObject("SELECT reasons FROM fishing_pace_events WHERE player_id=? AND kind='WARN' ORDER BY id LIMIT 1", String.class, me.playerId()))
+                .contains("SUCCESS_HIGH").contains("REGULAR_TIMING");
         Cast next = cast(me); // 던지기도 막히지 않음
         assertThat(next.challenge()).isNotBlank();
     }
