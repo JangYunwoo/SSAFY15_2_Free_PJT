@@ -48,6 +48,6 @@ test('목록 화면은 이름만 부르는 API 를 쓰고 무거운 표 API 는 
   assert.match(cards, /\/admin\/agents\/names/);
   assert.doesNotMatch(cards, /board\/page/);
   const agents = readFileSync(new URL('../admin/Agents.jsx', import.meta.url), 'utf8');
-  assert.match(agents, /<AgentNameList /);
+  assert.match(agents, /<AgentWorkspace /);
   assert.match(agents, /<AgentImport /);
 });

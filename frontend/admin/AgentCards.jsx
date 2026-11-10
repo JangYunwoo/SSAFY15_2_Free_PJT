@@ -105,7 +105,7 @@ export function AgentDetailView({ item, onBack, setError }) {
 }
 
 /** 카드 원본(JSON)을 고쳐 저장하거나 지운다. SQL 로도 보여 준다 (복사해서 다른 서버에 넣기) */
-function CardEditor({ loginId, setError, onRenamed, onDeleted }) {
+export function CardEditor({ loginId, setError, onRenamed, onDeleted }) {
   const [data, setData] = useState(null);
   const [text, setText] = useState('');
   const [notice, setNotice] = useState('');
@@ -166,8 +166,8 @@ export function AgentImport({ setError, onCreated }) {
       .catch((e) => setError(why(e))).finally(() => setBusy(false));
   };
   return (
-    <details className="card agent-import">
-      <summary>JSON · SQL 로 만들기</summary>
+    <details className="card agent-import" open>
+      <summary>JSON · SQL 로 여러 명 만들기</summary>
       <p className="muted">카드 JSON({'{...}'} 하나 또는 [...] 여러 개)이나 <code>INSERT INTO agent_cards … VALUES (…, '{'{...}'}')</code> 문을 붙여 넣으세요.
         SQL 은 그대로 실행하지 않고 안의 카드 JSON 만 꺼내서 같은 검사를 거쳐 만들어요. 로그인 id 는 새로 정해요. 한 번에 50장까지.</p>
       <textarea aria-label="붙여 넣을 JSON 또는 SQL" rows={10} spellCheck={false} placeholder={EXAMPLE} value={text}
