@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { FishingRodCare } from '../src/game/fishingRodCare.js';
 import { WorldSeaFishing } from '../src/game/worldSeaFishing.js';
 
-const full = { durability: 100, repairing: false, remainingMs: 0 };
+const full = { durability: 60, maxDurability: 60, repairing: false, remainingMs: 0 };
 const tick = () => new Promise(resolve => setImmediate(resolve));
 function setup(api = null) {
   let time = 0;
@@ -23,14 +23,26 @@ function setup(api = null) {
 test('guest rod loses two only for a catch and repairs for free after two seconds', async () => {
   const h = setup(); h.care.open(); await tick();
   assert.equal(h.care.canCast(), true);
-  h.care.caught({}); assert.equal(h.care.state.durability, 98);
+  h.care.caught({}); assert.equal(h.care.state.durability, 58);
   await h.care.repair();
   assert.equal(h.care.canCast(), false);
   h.setTime(1999); h.care.update(); await tick();
   assert.equal(h.care.state.repairing, true);
   h.setTime(2000); h.care.update(); await tick();
-  assert.equal(h.care.state.durability, 100);
+  assert.equal(h.care.state.durability, 60);
   assert.equal(h.care.canCast(), true);
+});
+
+test('a full rod allows exactly thirty successful catches', async () => {
+  const h = setup(); h.care.open(); await tick();
+  assert.equal(h.care.state.maxDurability, 60);
+  for (let i = 0; i < 30; i++) {
+    assert.equal(h.care.canCast(), true);
+    h.care.caught({});
+  }
+  assert.equal(h.care.state.durability, 0);
+  assert.equal(h.care.canCast(), false);
+  assert.equal(h.view.progress.max, 60);
 });
 
 test('server state controls exhaustion and repair; repeated clicks cannot start another repair', async () => {
@@ -92,7 +104,7 @@ test('responses from a closed fishing session cannot overwrite a new account sta
   const h = setup(api); h.care.open(); const old = resolve;
   h.care.close(); h.care.open(); resolve(full); await tick();
   old({ ...full, durability: 0 }); await tick();
-  assert.equal(h.care.state.durability, 100);
+  assert.equal(h.care.state.durability, 60);
 });
 
 test('world fishing checks rod readiness before charging and cancels abandoned casts', async () => {

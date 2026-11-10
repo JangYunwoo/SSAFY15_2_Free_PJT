@@ -2,7 +2,7 @@
 export class FishingRodCare {
   constructor(fishing, getApi, { now = () => performance.now(), view = null } = {}) {
     this.fishing = fishing; this.getApi = getApi; this.now = now;
-    this.guest = { durability: 100, maxDurability: 100, repairing: false, remainingMs: 0 };
+    this.guest = { durability: 60, maxDurability: 60, repairing: false, remainingMs: 0 };
     this.view = view || this.createView(fishing.hud);
     this.view.repair.onclick = () => { this.view.repair.blur?.(); void this.repair(); };
     this.session = 0;
@@ -11,7 +11,7 @@ export class FishingRodCare {
   createView(parent) {
     const box = parent.ownerDocument.createElement('div');
     box.className = 'sea-fishing-rod';
-    box.innerHTML = '<span class="sea-fishing-rod-label" role="status"></span><progress max="100" value="100" aria-label="낚싯대 내구도"></progress><button type="button">무료 수리 · 2초</button>';
+    box.innerHTML = '<span class="sea-fishing-rod-label" role="status"></span><progress max="60" value="60" aria-label="낚싯대 내구도"></progress><button type="button">무료 수리 · 2초</button>';
     parent.appendChild(box);
     return { box, label: box.querySelector('span'), progress: box.querySelector('progress'), repair: box.querySelector('button') };
   }
@@ -50,7 +50,7 @@ export class FishingRodCare {
     if (this.busy || !this.active || this.fishing.phase !== 'ready') return;
     if (!this.state || this.error) { await this.load(); return; }
     if (this.state.repairing) { if (this.now() >= this.readyAt) await this.finish(); return; }
-    if (this.state.durability === 100) return;
+    if (this.state.durability === this.state.maxDurability) return;
     await this.request(api => {
       if (api) return api.repairRod();
       return this.guest = { ...this.guest, repairing: true, remainingMs: 2000 };
@@ -60,7 +60,7 @@ export class FishingRodCare {
   finish() {
     return this.request(api => {
       if (api) return api.finishRodRepair(this.state.repairId);
-      return this.guest = { ...this.guest, durability: 100, repairing: false, remainingMs: 0 };
+      return this.guest = { ...this.guest, durability: 60, repairing: false, remainingMs: 0 };
     });
   }
 
@@ -78,11 +78,12 @@ export class FishingRodCare {
   render() {
     const { box, label, progress, repair } = this.view, state = this.state;
     const remaining = Math.max(0, (this.readyAt || 0) - this.now());
-    label.textContent = this.error || (!state ? '낚싯대 확인 중…' : state.repairing ? `수리 중… ${(remaining / 1000).toFixed(1)}초` : `낚싯대 ${state.durability}/100${state.durability === 0 ? ' · 수리 필요' : this.warn ? ' · 내구도 부족' : ''}`);
+    label.textContent = this.error || (!state ? '낚싯대 확인 중…' : state.repairing ? `수리 중… ${(remaining / 1000).toFixed(1)}초` : `낚싯대 ${state.durability}/${state.maxDurability}${state.durability === 0 ? ' · 수리 필요' : this.warn ? ' · 내구도 부족' : ''}`);
     box.classList.toggle('low', !!this.warn);
+    progress.max = state?.repairing ? 100 : state?.maxDurability ?? 60;
     progress.value = state?.repairing ? Math.min(100, Math.max(0, 100 - remaining / 20)) : state?.durability ?? 0;
     progress.setAttribute('aria-label', state?.repairing ? '낚싯대 수리 진행률' : '낚싯대 내구도');
     repair.textContent = this.error || !state ? '다시 확인' : state.repairing ? this.busy ? '수리 확인 중…' : remaining > 0 ? '수리 중…' : '수리 완료 확인' : '무료 수리 · 2초';
-    repair.disabled = !!this.busy || this.fishing.phase !== 'ready' || (!this.error && (!!state?.repairing && remaining > 0 || state?.durability === 100));
+    repair.disabled = !!this.busy || this.fishing.phase !== 'ready' || (!this.error && (!!state?.repairing && remaining > 0 || !!state && state.durability === state.maxDurability));
   }
 }
