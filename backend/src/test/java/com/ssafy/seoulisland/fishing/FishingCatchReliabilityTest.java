@@ -34,6 +34,7 @@ class FishingCatchReliabilityTest {
     @Autowired FishingPaceGuard guard;
     @Autowired FishingFlags flags;
     @Autowired JdbcTemplate db;
+    @Autowired tools.jackson.databind.json.JsonMapper json;
     @MockitoBean Island island;
 
     FishingPaceGuard.Settings original;
@@ -146,7 +147,9 @@ class FishingCatchReliabilityTest {
         assertThat(first.status()).isEqualTo(201);
         // 응답을 못 받아(또는 새로고침 뒤) 같은 요청을 또 보냄 → 같은 물고기, 한 마리만
         var again = fishing.claim(me, c.id(), key, mash(c));
-        assertThat(again.body()).isEqualTo(first.body());
+        assertThat(again.status()).isEqualTo(first.status());
+        // 최초 valueToTree의 LongNode와 jsonb에서 읽은 IntNode 같은 내부 타입 대신 실제 응답 JSON을 비교한다.
+        assertThat(json.readTree(again.body().toString())).isEqualTo(json.readTree(first.body().toString()));
         assertThat(owned(me)).isEqualTo(1);
         // 다른 키로 같은 castId 를 또 끌어올려도 두 번 생기지 않는다
         ApiProblem twice = problem(() -> fishing.claim(me, c.id(), "other-" + c.id(), mash(c)));
