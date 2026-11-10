@@ -289,7 +289,7 @@ test('에이전트 운영 화면: 현황 · 목록(서버 페이지) · 상세 4
   assert.match(src, /\/admin\/agents\/movement/, '전체 현황에 이동 관측 요약');
   for (const word of ['막힌 에이전트', '붐비는 곳', '10초 넘게 막힘']) assert.match(src, new RegExp(word));
   assert.doesNotMatch(src, /<th>장기 목표<\/th>|<th>자산<\/th>/, '긴 목표 · 자산은 기본 표에서 뺀다');
-  for (const word of ['요약', '목표', '기억', '행동 기록', '지금 하는 일:', '왜:', '다음에 할 일:', '완료 조건', '마지막 진전', '막힌 이유', '신뢰도', '최근 사용']) assert.match(src, new RegExp(word));
+  for (const word of ['요약', '목표', '기억', '행동 기록', '지금 하는 일:', '왜:', '다음에 할 일:', '완료 조건', '마지막 진전', '막힌 이유', '신뢰도', '최근 사용', '약속 상태']) assert.match(src, new RegExp(word));
   assert.match(src, /운영 명령 ▾/, '운영 명령은 상단 메뉴 하나');
   for (const word of ['지금 한 번 실행', '당분간 우선', '강제 지시 해제', '완전 자율', '생활', '게임', '이동', '대화', '휴식', '자동 행동']) assert.match(src, new RegExp(word));
   for (const word of ['원인 보기', '추천 조치', '7일 활동 분포', '관리자 개입 기록', '콘텐츠 참여', '다시 시도']) assert.match(src, new RegExp(word));

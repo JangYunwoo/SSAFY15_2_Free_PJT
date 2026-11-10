@@ -1,5 +1,6 @@
-// 에이전트끼리 한 번의 AI 요청으로 3마디를 만든 뒤, 사람처럼 간격을 두고 보낸다.
+// 에이전트마다 자기 성격·관계·기억으로 한 마디씩 따로 판단한 뒤, 사람처럼 간격을 두고 보낸다.
 // 사람이 말을 끼우면 남은 대본은 즉시 버린다.
+import { randomUUID } from 'node:crypto';
 
 const MIN_GAP_MS = 2200;
 const MAX_GAP_MS = 5200;
@@ -8,6 +9,27 @@ const persona = (card) => ({
   summary: card.summary, speech: card.speech, risk: card.risk,
   saving: card.saving, likes: card.likes, wish: card.wish,
 });
+
+async function independentScript(firstName, first, secondName, second, correlationId) {
+  if (!first.compose || !second.compose) return null;
+  const a1 = await first.compose('', secondName, { correlationId, turn: 1 });
+  if (!a1) return null;
+  const b1 = await second.compose(a1, firstName, { correlationId, turn: 2 });
+  if (!b1) return null;
+  const a2 = await first.compose(b1, secondName, { correlationId, turn: 3 });
+  if (!a2) return null;
+  return [{ who: 'self', text: a1 }, { who: 'partner', text: b1 }, { who: 'self', text: a2 }];
+}
+
+/** 옛 실행기 구성 호환. 새 실행기는 independentScript만 쓴다. */
+async function legacyScript(first, second) {
+  const response = await first.api('POST', '/api/v1/agent/dialogue', {
+    self: persona(first.card), partner: persona(second.card),
+    recent: [...first.recent(), ...second.recent()].slice(-8),
+  }).catch(() => null);
+  const script = Array.isArray(response?.json?.script) ? response.json.script : [];
+  return response?.ok && script.length === 3 ? script : null;
+}
 
 export class Dialogues {
   constructor({ rng = Math.random, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), now = () => Date.now(), log = () => {}, news = null } = {}) {
@@ -39,12 +61,11 @@ export class Dialogues {
     const epoch = ++this.epoch;
     try {
       if (first.claimOpener && !(await first.claimOpener())) return false; // 60분 1회 · 섬 전체 예산 (서버)
-      const response = await first.api('POST', '/api/v1/agent/dialogue', {
-        self: persona(first.card), partner: persona(second.card),
-        recent: [...first.recent(), ...second.recent()].slice(-8),
-      }).catch(() => null);
-      const script = Array.isArray(response?.json?.script) ? response.json.script : [];
-      if (!response?.ok || script.length !== 3) return false;
+      const correlationId = randomUUID();
+      const script = first.compose && second.compose
+        ? await independentScript(firstName, first, secondName, second, correlationId)
+        : await legacyScript(first, second);
+      if (!script || script.length !== 3) return false;
       for (const line of script) {
         if (epoch !== this.epoch || !this.active) return false;
         await this.sleep(MIN_GAP_MS + this.rng() * (MAX_GAP_MS - MIN_GAP_MS));
