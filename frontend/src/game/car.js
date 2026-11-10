@@ -161,7 +161,7 @@ export class Car {
   dismiss() { this.driving = false; this.parked = false; this.v = 0; this.root.visible = false; this.it.hidden = true; }
 
   // 운전 중 매 프레임 → 운전석 자리 { x, y, z, heading, speed }
-  update(dt, t, keys) {
+  update(dt, t, keys, { sBrakeOnly = false } = {}) {
     const P = this.tpl.physics;
     const thr = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
     const steer = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
@@ -179,7 +179,12 @@ export class Car {
       : carSpeedLimit(P, { turbo: boost, surface, grade: this.tpl.grade }) * slope; // 언덕: 오르막은 느리게 · 내리막은 조금 빠르게 · 등급 속도
     const accel = P.accel * (f1Auto ? F1_AUTO_ACCEL_MULTIPLIER : 1);
     const brake = P.brake * (f1Auto ? F1_AUTO_BRAKE_MULTIPLIER : 1);
-    if (thr > 0) {
+    // 면허 시험: S는 정지 유지용 브레이크. 0을 지나 후진하지 않고, 가속과 함께 눌러도 제동을 우선한다.
+    if (sBrakeOnly && keys.has('KeyS')) {
+      const speed = Math.max(0, Math.abs(this.v) - dt * brake);
+      this.v = speed === 0 ? 0 : Math.sign(this.v) * speed;
+    }
+    else if (thr > 0) {
       this.v += (maxV - this.v) * Math.min(1, dt * (this.v < maxV ? accel : 3));
       if (f1Auto && this.v >= maxV * 0.99) this.v = maxV;
     }

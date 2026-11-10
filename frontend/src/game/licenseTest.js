@@ -384,12 +384,12 @@ export function licenseTestHud(s, car = {}) {
   } else if (id === 'light') {
     if (s.light === 'green') { prompt = '초록불! 교차로에서 왼쪽으로 도세요'; big = '초록불! 출발 🟢'; }
     else {
-      prompt = '빨간불이에요. 교차로 정지선 앞에서 멈추세요';
+      prompt = '빨간불이에요. 정지선 앞에서 S를 누른 채 기다리세요';
       if (s.stopped) { big = '기다리세요… 🔴'; tone = 'stop'; }
       else if (p > STOP_LINES.light.p - 5) { big = '빨간불! 멈추세요! 🛑'; tone = 'stop'; }
     }
   } else if (id === 'park') {
-    prompt = `노란 ★ ${s.bay + 1}번 칸에 차를 넣고 멈추세요 (칸 선 안에 쏙)`;
+    prompt = `노란 ★ ${s.bay + 1}번 칸에 차를 넣고 멈추세요 (S 브레이크 · ↓ 후진)`;
     if (s.wrongBay) { big = `그 칸이 아니에요! ${s.bay + 1}번 칸으로`; tone = 'warn'; }
     else if (bayAt(car.x ?? 0, car.z ?? 0, car.heading ?? 0) === s.bay) { big = s.held > 0 ? '주차 확인 중…' : '그대로 멈추세요!'; tone = 'stop'; }
   } else if (id === 'curve') {
