@@ -167,10 +167,13 @@ export function AgentListPage({ onCreate }) {
 /** 새 에이전트 만들기: intent 는 다른 화면에서 누른 생성 버튼 (life · game · ai · blank) */
 export function AgentCreatePage({ intent, onIntentUsed, onOpenTab }) {
   const [error, setError] = useState('');
+  const [importing, setImporting] = useState(false);
   return (
-    <section>
-      {error && <p className="error" role="alert">{error}</p>}
-      <AgentImport setError={setError} />
+    <section className="agent-create-page">
+      {error && <p className="error" role="alert">{error} <button type="button" className="ghost" onClick={() => setError('')}>닫기</button></p>}
+      <div className="ac-top"><h2>어떻게 만들까요?</h2><span className="grow" />
+        <button type="button" className="secondary" aria-expanded={importing} onClick={() => setImporting((v) => !v)}>{importing ? '가져오기 닫기' : 'JSON으로 여러 명 가져오기'}</button></div>
+      {importing && <AgentImport setError={setError} onCreated={() => onOpenTab?.('agent-list')} />}
       <CreateAgent setError={setError} intent={intent} onIntentUsed={onIntentUsed} onCreated={() => onOpenTab?.('agent-list')} />
     </section>
   );

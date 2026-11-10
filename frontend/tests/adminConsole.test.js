@@ -306,8 +306,8 @@ test('에이전트 운영 화면: 현황 · 목록(서버 페이지) · 상세 4
   assert.doesNotMatch(src, />\{x\}<\/button>|>\{activity\}<\/button>/, '내부 활동 코드를 버튼 글자로 쓰지 않는다');
   assert.match(src, /\/admin\/agents\/\$\{row\.playerId\}\/control/);
   assert.match(src, /call\('POST', '\/admin\/agents\/full'/);
-  for (const word of ['생활형 랜덤 생성', '게임형 랜덤 생성', 'AI로 생성', '새 초안 만들기', '목표 랜덤 생성', '경제 성향 랜덤 생성', '성향 랜덤 생성', '행동 프로필 다시 만들기',
-    '대출 허용', '큰 구매 우선순위', '첫 단계 목표', '시작 외형', '예상 행동', '카지노 성향', '저장']) assert.match(src, new RegExp(word));
+  for (const word of ['생활형 랜덤 생성', '게임형 랜덤 생성', 'AI로 생성', '새 초안 만들기', '다시 뽑기', '행동 프로필', '다시 만들기',
+    '대출 허용', '큰 구매 우선순위', '첫 단계 목표', '외형', '하루를 이렇게 보낼 거예요', '카지노 성향', '저장']) assert.match(src, new RegExp(word));
   for (const gone of ['일부만 다시 생성', '비슷한 에이전트 생성', '🎲', '대사 후보 관리', 'aria-label="성격 설명"', 'aria-label="말투"']) assert.doesNotMatch(src, new RegExp(gone), `${gone} 는 없앴다`);
   assert.doesNotMatch(src, /대화 빈도 <input type="range"/, '대화 빈도 숫자를 보여 주지 않는다');
   assert.match(src, /TALK_LEVELS\.map/);
@@ -335,16 +335,16 @@ test('에이전트 운영 화면: 현황 · 목록(서버 페이지) · 상세 4
   assert.doesNotMatch(npc, /AgentUsersLog|\/admin\/agents\?limit=20/);
 });
 
-test('새 에이전트 만들기 (작업지시 5번): 저장은 위쪽 고정 막대 + 아래 보조 · 여러 열 · 모바일 한 열 · 정체성 목표 패널', () => {
+test('새 에이전트 만들기 (재설계 ③): 방법 카드 · 번호 칸 · 오른쪽 미리보기에 저장 하나 · 모바일 한 열 · 정체성 목표 패널', () => {
   const src = readFileSync(new URL('../admin/AgentConsole.jsx', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../admin/admin.css', import.meta.url), 'utf8');
   const agents = readFileSync(new URL('../admin/Agents.jsx', import.meta.url), 'utf8');
-  assert.match(src, /className="agent-create-bar"[\s\S]*className="agent-create-save" onClick=\{save\}/, '위쪽 저장');
-  assert.equal((src.match(/onClick=\{save\}/g) || []).length, 2, '위 · 아래 저장 두 개');
-  assert.match(src, /className="agent-create-grid"/);
-  assert.match(css, /\.agent-create-bar \{ position: sticky;/);
-  assert.match(css, /\.agent-create-grid \{ display: grid; grid-template-columns: repeat\(auto-fit, minmax\(340px, 1fr\)\)/);
-  assert.match(css, /@media \(max-width: 760px\) \{\s*\.agent-create-grid \{ grid-template-columns: 1fr; \}/);
+  assert.match(src, /className="ac-preview"[\s\S]*className="ac-save" onClick=\{save\}/, '저장은 미리보기 카드 안');
+  assert.equal((src.match(/onClick=\{save\}/g) || []).length, 1, '저장 버튼은 하나');
+  assert.match(src, /function AcSection\(/, '번호 칸은 컴포넌트 밖에 (입력 중 포커스 유지)');
+  assert.match(css, /\.ac-preview \{[^}]*position: sticky;/);
+  assert.ok(css.includes('.ac-preview { position: static; max-width: none; }'), '모바일에서는 미리보기가 따라오지 않고 한 열');
+  assert.match(agents, /JSON으로 여러 명 가져오기/);
   assert.match(agents, /\/admin\/agents\/identity/);
   assert.match(agents, /\/admin\/agents\/nicknames\/digit-tail\/apply/);
   assert.match(agents, /askConfirm\(`숫자 꼬리 닉네임/, '여러 명을 바꾸므로 최종 확인');

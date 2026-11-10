@@ -566,6 +566,7 @@ export function CreateAgent({ onCreated, setError, intent = null, onIntentUsed }
   const [candidates, setCandidates] = useState([]);
   const [busy, setBusy] = useState('');
   const [notice, setNotice] = useState('');
+  const [method, setMethod] = useState(intent || null);
   const loadNicknames = (fill, base = null) => call('GET', '/admin/agents/nickname-candidates?count=4', null, null, 15_000).then((r) => {
     const list = r?.candidates || [];
     setCandidates(list);
@@ -617,77 +618,135 @@ export function CreateAgent({ onCreated, setError, intent = null, onIntentUsed }
       .then(() => { setCard(BLANK); setDraft(null); setCandidates([]); setNotice('저장했어요. 실행기가 15초 안에 카드를 읽고 입장합니다.'); onCreated?.(); })
       .catch((e) => setError(why(e)));
   };
+  // 취향: 단어 하나를 누를 때마다 보통 → 좋아함 → 싫어함 (좋아함 · 싫어함 두 줄 체크칸 대신)
+  const likeState = (id) => (card.likes.includes(id) ? 1 : card.dislikes.includes(id) ? 2 : 0);
+  const cycleLike = (id) => setCard((c) => {
+    const st = c.likes.includes(id) ? 1 : c.dislikes.includes(id) ? 2 : 0;
+    const likes = c.likes.filter((x) => x !== id), dislikes = c.dislikes.filter((x) => x !== id);
+    if (st === 0) likes.push(id); else if (st === 1) dislikes.push(id);
+    return { ...c, likes, dislikes };
+  });
+  const steps = Array.isArray(draft?.validation) ? draft.validation : [];
+  const goalCount = (card.goalTypes || []).length;
   return (
-    <div className="card agent-create">
-      {/* 작업지시 5번: 저장 버튼은 늘 보이는 위쪽 막대에 (아래에도 보조 저장) · 예상 행동 요약도 위에 */}
-      <div className="agent-create-bar">
-        <div className="row agent-create-top" role="group" aria-label="초안 만들기">
-          {CREATE_ACTIONS.map((a) => <button type="button" key={a.mode} className={a.mode === 'ai' ? '' : 'ghost'} disabled={!!busy} onClick={() => create(a.mode)}>{busy === a.mode ? '만드는 중…' : a.label}</button>)}
+    <div className="agent-create2">
+      <div className="ac-methods" role="group" aria-label="초안 만들기">
+        {CREATE_ACTIONS.map((a) => (
+          <button type="button" key={a.mode} className={`mode-card${method === a.mode ? ' on' : ''}`} aria-pressed={method === a.mode} disabled={!!busy} onClick={() => { setMethod(a.mode); create(a.mode); }}>
+            <b>{busy === a.mode ? '만드는 중…' : a.label.replace(' 생성', '').replace('새 초안 만들기', '빈 초안')}</b>
+            <span className="muted">{CREATE_DESC[a.mode]}</span>
+          </button>
+        ))}
+      </div>
+      {notice && <p className="ad-note" role="status">{notice}</p>}
+      <div className="ac-body">
+        <div className="ac-form">
+          <AcSection busy={busy} n="1" title="기본" onDice={() => loadNicknames(true)} diceLabel="다른 이름">
+            <div className="ac-grid">
+              <label className="span2">이름 (1~8글자)<input aria-label="새 에이전트 닉네임" value={card.nickname} maxLength={8} placeholder="닉네임" onChange={(e) => set({ nickname: e.target.value })} /></label>
+              <label>성별<select aria-label="성별" value={card.gender} onChange={(e) => set({ gender: e.target.value })}><option value="m">남자</option><option value="f">여자</option></select></label>
+              <label>지역<select aria-label="언어권" value={card.locale || 'ko-KR'} onChange={(e) => { const l = e.target.value; const p = l.slice(0, 2); set({ locale: l, primaryLanguage: p, chatLanguages: p === 'ko' ? ['ko'] : [p], koreanLevel: p === 'ko' ? 'fluent' : 'none', nicknameStyle: undefined, timezone: undefined }); }}>
+                {Object.entries(LOCALE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+              {card.locale && card.locale !== 'ko-KR' && <label>한국어<select aria-label="한국어 수준" value={card.koreanLevel || 'none'} onChange={(e) => { const v = e.target.value; const p = card.primaryLanguage || card.locale.slice(0, 2); set({ koreanLevel: v, chatLanguages: v === 'none' ? [p] : [p, 'ko'] }); }}>
+                {Object.entries(KOREAN_LEVEL_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>}
+            </div>
+            <div className="ac-row">
+              {candidates.length > 0 && <span className="ac-row" role="group" aria-label="닉네임 후보"><small className="muted">이름 후보 (하나만 저장됩니다)</small>
+                {candidates.map((n) => <button type="button" key={n} className={`pill${card.nickname === n ? ' on' : ''}`} aria-pressed={card.nickname === n} onClick={() => setCard((c) => pickCandidate(c, n))}>{n}</button>)}</span>}
+              <span className="grow" />
+              <small className="muted">외형</small>
+              {['skin', 'hair', 'shirt', 'pants'].map((k) => <label key={k} className="swatch" title={({ skin: '피부', hair: '머리', shirt: '윗옷', pants: '바지' })[k]}><span className="sr-only">{({ skin: '피부', hair: '머리', shirt: '윗옷', pants: '바지' })[k]}</span><input type="color" value={card.look[k]} onChange={(e) => set({ look: { ...card.look, [k]: e.target.value } })} /></label>)}
+            </div>
+          </AcSection>
+          <AcSection busy={busy} n="2" title="성향" onDice={() => dice('stats')}>
+            <div className="ac-stats">
+              {Object.entries(STAT_LABEL).map(([k, l]) => (
+                <label key={k}><span className="ac-stat-top"><span>{l}</span><b>{card.stats[k]}</b></span>
+                  <input type="range" aria-label={`${l} 성향`} min={0} max={100} value={card.stats[k]} onChange={(e) => setStat(k, e.target.value)} />
+                  <small className="muted">{levelWord(card.stats[k])}</small></label>
+              ))}
+            </div>
+          </AcSection>
+          <AcSection busy={busy} n="3" title="성격 · 말투 · 취향" onDice={() => { dice('personality'); dice('speech'); }}>
+            <div className="ac-grid three">
+              <label>성격<select aria-label="성격 종류" value={card.personalityType || ''} onChange={(e) => setCard((c) => applyPersonality(c, e.target.value))}>
+                <option value="">성격 고르기</option>{PERSONALITY_TYPES.map((p) => <option key={p.code} value={p.code}>{p.label}</option>)}</select></label>
+              <label>말투<select aria-label="말투 종류" value={card.speechType || ''} onChange={(e) => setCard((c) => applySpeech(c, e.target.value))}>
+                <option value="">말투 고르기</option>{SPEECH_TYPES.map((p) => <option key={p.code} value={p.code}>{p.label}</option>)}</select></label>
+              <label title={`예상 채팅 시간당 ${talk.perHour}`}>말 거는 빈도<select aria-label="대화 빈도" value={talk.value} onChange={(e) => set({ talk: Number(e.target.value) })}>
+                {TALK_LEVELS.map((l) => <option key={l.value} value={l.value}>{l.label} · 시간당 {l.perHour ?? ''}</option>)}</select></label>
+            </div>
+            <div className="ac-label">취향 <small className="muted">누를 때마다 보통 → 좋아함 → 싫어함</small></div>
+            <div className="ac-row" role="group" aria-label="취향">
+              {Object.entries(CONTENT_LABEL).map(([id, l]) => {
+                const st = likeState(id);
+                return <button type="button" key={id} className={`pill like-${st}`} aria-label={`${l} · 지금 ${['보통', '좋아함', '싫어함'][st]}`} onClick={() => cycleLike(id)}>{['', '♥ ', '✕ '][st]}{l}</button>;
+              })}
+            </div>
+          </AcSection>
+          <AcSection busy={busy} n="4" title="경제" onDice={() => dice('economy')}>
+            <div className="ac-grid">
+              <label>돈 쓰는 성향<select aria-label="경제 성향" value={card.economyType || ''} onChange={(e) => setCard((c) => resolveGoals(applyEconomy(c, e.target.value), c.goalTypes || []))}>
+                <option value="">고르기</option>{ECONOMY_TYPES.map((p) => <option key={p.code} value={p.code}>{p.label}</option>)}</select></label>
+              <label>카지노<select aria-label="카지노 성향" value={card.casino} onChange={(e) => set({ casino: e.target.value })}>{Object.entries(CASINO_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+              <label><span className="ac-stat-top"><span>저축</span><b>{card.saving}</b></span><input type="range" aria-label="저축 성향" min={0} max={100} value={card.saving} onChange={(e) => set({ saving: Number(e.target.value) })} /></label>
+              <label><span className="ac-stat-top"><span>위험 감수</span><b>{card.risk}</b></span><input type="range" aria-label="위험 감수" min={0} max={100} value={card.risk} onChange={(e) => set({ risk: Number(e.target.value) })} /></label>
+            </div>
+            <div className="ac-row" role="group" aria-label="큰 구매 우선순위">
+              <small className="muted">큰 구매</small>
+              {Object.entries(SPENDING_LABEL).map(([id, l]) => <button type="button" key={id} className={`pill${card.spending.includes(id) ? ' on' : ''}`} aria-pressed={card.spending.includes(id)} onClick={() => toggleList('spending', id)}>{l}</button>)}
+              <span className="grow" />
+              <label className="check"><input type="checkbox" checked={card.loanOk !== false} onChange={(e) => set({ loanOk: e.target.checked })} />대출 허용</label>
+            </div>
+          </AcSection>
+          <AcSection busy={busy} n="5" title={`목표 · ${goalCount} / 3`} onDice={() => dice('goals')}>
+            <div className="ac-row" role="group" aria-label="장기 목표 (최대 3개)">
+              {GOAL_TYPES.map((g) => <button type="button" key={g.code} className={`pill${(card.goalTypes || []).includes(g.code) ? ' on' : ''}`} aria-pressed={(card.goalTypes || []).includes(g.code)} onClick={() => toggleGoal(g.code)}>{g.label}</button>)}
+            </div>
+            <div className="ac-grid">
+              <label className="span2">첫 단계 목표<input aria-label="첫 단계 목표" value={card.firstGoal} maxLength={40} placeholder="예: 계약금 모으기" onChange={(e) => set({ firstGoal: e.target.value })} /></label>
+              <p className="muted span2">긴 목표 문장: {card.wish || '-'}</p>
+            </div>
+          </AcSection>
+          <AcSection busy={busy} n="6" title="행동 프로필" onDice={regenerateProfile} diceLabel={busy === 'profile' ? '만드는 중…' : '다시 만들기'}>
+            <p className="muted">{profileText(card.profile)}</p>
+          </AcSection>
         </div>
-        <button type="button" className="agent-create-save" onClick={save} disabled={!card.nickname.trim()}>저장</button>
-        <small className="muted agent-create-summary">{card.nickname.trim() || '닉네임 없음'} · {LOCALE_LABEL[card.locale || 'ko-KR'] || card.locale} · 예상 {preview.share.slice(0, 3).map(([k, v]) => `${k} ${v}%`).join(' · ')}</small>
+
+        <aside className="ac-preview" aria-label="미리보기">
+          <div className="card ac-profile">
+            <span className="avatar xl" aria-hidden="true" style={{ background: card.look.shirt, color: '#171719' }}>{(card.nickname.trim() || '?').slice(0, 1)}</span>
+            <b className="ac-name">{card.nickname.trim() || '이름 없음'}</b>
+            <span className="muted">{[PERSONALITY_TYPES.find((p) => p.code === card.personalityType)?.label, LOCALE_LABEL[card.locale || 'ko-KR'], SPEECH_TYPES.find((p) => p.code === card.speechType)?.label].filter(Boolean).join(' · ') || '성격 · 말투를 골라 주세요'}</span>
+            {card.likes.length > 0 && <div className="ac-tags">{card.likes.slice(0, 5).map((id) => <span key={id} className="chip">#{CONTENT_LABEL[id] || id}</span>)}</div>}
+            <div className="ac-predict">
+              <small><b>하루를 이렇게 보낼 거예요</b></small>
+              {preview.share.slice(0, 6).map(([k, v]) => <div key={k} className="ac-bar"><span>{k}</span><i style={{ '--v': `${Math.min(100, v * 2)}%` }} /><small>{v}%</small></div>)}
+              {preview.notes.length > 0 && <small className="muted">{preview.notes.join(' · ')}</small>}
+            </div>
+            {(steps.length > 0 || (draft?.issues || []).length > 0) && (
+              <ul className="ac-checks">
+                {steps.map((st) => <li key={st.label} className={st.ok === false ? 'bad' : ''}>{st.ok === true ? '✓' : st.ok === false ? '✕' : '…'} {st.label}{st.ok === false && st.problems?.length ? ` — ${st.problems.join(', ')}` : ''}</li>)}
+                {(draft?.issues || []).map((x) => <li key={x} className="warn">! {x}</li>)}
+              </ul>
+            )}
+            <button type="button" className="ac-save" onClick={save} disabled={!card.nickname.trim()}>저장하기</button>
+            <small className="muted">저장하면 15초 안에 섬에 들어와요{draft ? ` · 초안: ${draft.by === 'ai' ? 'AI' : '규칙 생성기'}` : ''}</small>
+          </div>
+        </aside>
       </div>
-      {draft && <p className="muted">초안 출처: {draft.by === 'ai' ? 'AI' : '규칙 생성기'} · {draft.reason}{draft.issues.length ? ` · ${draft.issues.join(' / ')}` : ''}</p>}
-      {draft?.validation && <p className="muted">검증: {validationLine(draft.validation)}</p>}
-      {notice && <p role="status">{notice}</p>}
-      <div className="agent-create-grid">
-      <fieldset><legend>기본</legend><div className="row">
-        <input aria-label="새 에이전트 닉네임" value={card.nickname} maxLength={8} placeholder="닉네임 1~8글자" onChange={(e) => set({ nickname: e.target.value })} />
-        <button type="button" className="ghost" onClick={() => loadNicknames(false)}>다른 닉네임 후보 보기</button>
-        <select aria-label="성별" value={card.gender} onChange={(e) => set({ gender: e.target.value })}><option value="m">남자</option><option value="f">여자</option></select>
-        <select aria-label="언어권" value={card.locale || 'ko-KR'} onChange={(e) => { const l = e.target.value; const p = l.slice(0, 2); set({ locale: l, primaryLanguage: p, chatLanguages: p === 'ko' ? ['ko'] : [p], koreanLevel: p === 'ko' ? 'fluent' : 'none', nicknameStyle: undefined, timezone: undefined }); }}>
-          {Object.entries(LOCALE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-        {card.locale && card.locale !== 'ko-KR' && <select aria-label="한국어 수준" value={card.koreanLevel || 'none'} onChange={(e) => { const v = e.target.value; const p = card.primaryLanguage || card.locale.slice(0, 2); set({ koreanLevel: v, chatLanguages: v === 'none' ? [p] : [p, 'ko'] }); }}>
-          {Object.entries(KOREAN_LEVEL_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}
-        <small className="muted">시작 외형</small>
-        {['skin', 'hair', 'shirt', 'pants'].map((k) => <label key={k}>{({ skin: '피부', hair: '머리', shirt: '윗옷', pants: '바지' })[k]} <input type="color" value={card.look[k]} onChange={(e) => set({ look: { ...card.look, [k]: e.target.value } })} /></label>)}
-      </div>
-      {candidates.length > 0 && <div className="row" role="group" aria-label="닉네임 후보"><small className="muted">닉네임 후보 (하나만 저장됩니다)</small>
-        {candidates.map((n) => <button type="button" key={n} className={card.nickname === n ? '' : 'ghost'} aria-pressed={card.nickname === n} onClick={() => setCard((c) => pickCandidate(c, n))}>{n}</button>)}</div>}
-      </fieldset>
-      <fieldset><legend>성향 5개 <button type="button" className="ghost" onClick={() => dice('stats')}>성향 랜덤 생성</button></legend>{Object.entries(STAT_LABEL).map(([k, l]) => (
-        <div className="row" key={k}><span style={{ width: 48 }}>{l}</span>
-          <input type="range" aria-label={`${l} 성향`} min={0} max={100} value={card.stats[k]} onChange={(e) => setStat(k, e.target.value)} />
-          <span className="muted">{levelWord(card.stats[k])}</span></div>
-      ))}</fieldset>
-      <fieldset><legend>성격 · 말투 <button type="button" className="ghost" onClick={() => { dice('personality'); dice('speech'); }}>성격 · 말투 랜덤 생성</button></legend><div className="row">
-        <select aria-label="성격 종류" value={card.personalityType || ''} onChange={(e) => setCard((c) => applyPersonality(c, e.target.value))}>
-          <option value="">성격 고르기</option>{PERSONALITY_TYPES.map((p) => <option key={p.code} value={p.code}>{p.label}</option>)}</select>
-        <select aria-label="말투 종류" value={card.speechType || ''} onChange={(e) => setCard((c) => applySpeech(c, e.target.value))}>
-          <option value="">말투 고르기</option>{SPEECH_TYPES.map((p) => <option key={p.code} value={p.code}>{p.label}</option>)}</select>
-        <label title={`예상 채팅 시간당 ${talk.perHour}`}>대화 빈도 <select aria-label="대화 빈도" value={talk.value} onChange={(e) => set({ talk: Number(e.target.value) })}>
-          {TALK_LEVELS.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}</select></label>
-        <small className="muted">대화 빈도 {talk.label}: 시간당 대략 {talk.perHour}</small>
-      </div>
-      <div className="row"><small className="muted">좋아하는 것</small>{Object.entries(CONTENT_LABEL).map(([id, l]) => <label key={id}><input type="checkbox" checked={card.likes.includes(id)} onChange={() => toggleList('likes', id)} />{l}</label>)}</div>
-      <div className="row"><small className="muted">싫어하는 것</small>{Object.entries(CONTENT_LABEL).map(([id, l]) => <label key={id}><input type="checkbox" checked={card.dislikes.includes(id)} onChange={() => toggleList('dislikes', id)} />{l}</label>)}</div>
-      </fieldset>
-      <fieldset><legend>경제 <button type="button" className="ghost" onClick={() => dice('economy')}>경제 성향 랜덤 생성</button></legend>
-      <div className="row">
-        <select aria-label="경제 성향" value={card.economyType || ''} onChange={(e) => setCard((c) => resolveGoals(applyEconomy(c, e.target.value), c.goalTypes || []))}>
-          <option value="">소비 성향 고르기</option>{ECONOMY_TYPES.map((p) => <option key={p.code} value={p.code}>{p.label}</option>)}</select>
-        <label>저축 성향 <input type="range" aria-label="저축 성향" min={0} max={100} value={card.saving} onChange={(e) => set({ saving: Number(e.target.value) })} /> {levelWord(card.saving)}</label>
-        <label>위험 감수 <input type="range" aria-label="위험 감수" min={0} max={100} value={card.risk} onChange={(e) => set({ risk: Number(e.target.value) })} /> {levelWord(card.risk)}</label>
-        <label><input type="checkbox" checked={card.loanOk !== false} onChange={(e) => set({ loanOk: e.target.checked })} />대출 허용</label>
-        <select aria-label="카지노 성향" value={card.casino} onChange={(e) => set({ casino: e.target.value })}>{Object.entries(CASINO_LABEL).map(([k, l]) => <option key={k} value={k}>카지노 {l}</option>)}</select>
-      </div>
-      <div className="row"><small className="muted">큰 구매 우선순위</small>{Object.entries(SPENDING_LABEL).map(([id, l]) => <label key={id}><input type="checkbox" checked={card.spending.includes(id)} onChange={() => toggleList('spending', id)} />{l}</label>)}</div>
-      </fieldset>
-      <fieldset><legend>목표 <button type="button" className="ghost" onClick={() => dice('goals')}>목표 랜덤 생성</button></legend>
-      <div className="row"><small className="muted">장기 목표 (최대 3개 섞기)</small>{GOAL_TYPES.map((g) => <label key={g.code}><input type="checkbox" checked={(card.goalTypes || []).includes(g.code)} onChange={() => toggleGoal(g.code)} />{g.label}</label>)}</div>
-      <div className="row">
-        <input aria-label="첫 단계 목표" value={card.firstGoal} maxLength={40} placeholder="첫 단계 목표 (예: 계약금 모으기)" onChange={(e) => set({ firstGoal: e.target.value })} />
-        <span className="muted">장기 목표 문장: {card.wish || '-'}</span>
-      </div>
-      </fieldset>
-      <fieldset><legend>행동 프로필 <button type="button" className="ghost" disabled={busy === 'profile'} onClick={regenerateProfile}>행동 프로필 다시 만들기</button></legend>
-        <p className="muted">{profileText(card.profile)}</p>
-      </fieldset>
-      <fieldset><legend>예상 행동</legend><p className="muted">{preview.share.map(([k, v]) => `${k} ${v}%`).join(' · ')} — {preview.notes.join(' · ')}</p></fieldset>
-      </div>
-      <div className="row agent-create-actions">
-        <button type="button" onClick={save} disabled={!card.nickname.trim()}>저장</button>
-        <span className="muted">초안은 저장되지 않습니다. 확인 뒤 [저장]을 누르면(관리자 승인) 실행기가 15초 안에 카드를 읽고 같은 공통 비밀번호로 계정을 만든 뒤 입장합니다.</span></div>
     </div>
   );
 }
+
+/** 만들기 화면의 번호 붙은 칸 (밖에 둬야 입력 중에 칸이 다시 만들어지지 않는다) */
+function AcSection({ n, title, onDice, diceLabel, busy, children }) {
+  return (
+    <section className="ac-section card">
+      <div className="ac-head"><span className="ac-num">{n}</span><h3>{title}</h3>{onDice && <button type="button" className="secondary" onClick={onDice} disabled={!!busy}>{diceLabel || '다시 뽑기'}</button>}</div>
+      {children}
+    </section>
+  );
+}
+
+const CREATE_DESC = { life: '낚시 · 농사 · 수다 위주', game: '레이싱 · 배틀 · 미니게임 위주', ai: '한 번에 전부 채우기', blank: '처음부터 직접' };
