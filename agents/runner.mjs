@@ -40,6 +40,7 @@ import { Questing } from './quest.mjs';
 import { Goals } from './goals.mjs';
 import { Routine } from './routine.mjs';
 import { dutyFrom, homeWaitMs, leaveReason } from './duty.mjs';
+import { applyRosterStops, loginForDuty, rosterPlan, singleFlight } from './runner-roster.mjs';
 import { ActionTracker, StallDetector, dedupeControl, heartbeatOf } from './telemetry.mjs';
 import { TramRider } from './tram.mjs';
 import { Construction } from './construction.mjs';
@@ -122,7 +123,7 @@ class Agent {
     this.riding = false;
     this.rideDriver = null;
     this.who = card.nickname; this.jar = new Jar(); this.csrf = null;
-    this.ws = null; this.stopped = false;
+    this.ws = null; this.stopped = false; this.retiring = false;
     this.wander = new Wanderer(grid, card);
     this.routine = new Routine({ minuteMs: MIN, commute: card.commute ? { minute: card.commute.minute, backMinutes: card.commute.backMinutes ?? 1 } : null, profile: card.profile ?? null });
     this.seaFishingResident = seaFishingResident;
@@ -458,6 +459,9 @@ class Agent {
         timer = setInterval(() => {
           if (ws.readyState !== WebSocket.OPEN) return;
           const now = Date.now();
+          if (this.retiring && !this.life.busy && !this.wander.path) {
+            ws.send(JSON.stringify({ t: 'bye' })); ws.close(); return;
+          }
           // 교대 퇴근 · 모두 퇴근: 하던 일(낚시 · 이동 …)을 끝내면 나간다. 모두 출근이면 어떤 자동 퇴장도 없다 (duty.mjs)
           const leave = leaveReason({ duty: this.duty, busy: this.life.busy, walking: !!this.wander.path, routine: this.routine, now });
           if (leave === 'shift') {
@@ -654,7 +658,7 @@ class Agent {
   async checkDuty() {
     const r = await this.http('GET', '/api/v1/agent/duty').catch(() => null);
     const duty = r?.ok ? dutyFrom(r.json) : null;
-    if (!duty) return;
+    if (!duty) return false;
     const wasForced = !!this.duty?.forced;
     this.duty = seaFishingDuty(duty, this.seaFishingResident);
     if (wasForced !== this.duty.forced) {
@@ -666,6 +670,7 @@ class Agent {
     this.dutyUntil = r.json.until ? Date.parse(r.json.until) : null;
     if (was && !this.onDuty) log(this.who, `교대 퇴근 (${r.json.reason ?? ''})`);
     if (!was && this.onDuty) log(this.who, `교대 출근 (${r.json.reason ?? ''})`);
+    return true;
   }
 
   /** 관리자 설정 (DB · 15초마다): 출퇴근 모드 · 켜기/끄기. 바뀐 것만 로그 */
@@ -900,7 +905,7 @@ class Agent {
           }
           await sleep(15_000); continue;
         }
-        if (!(await this.loggedIn())) await this.login();
+        if (!(await loginForDuty(this))) continue;
         // 한 에이전트는 한 실행기만: lease 를 못 얻으면(다른 실행기가 움직이는 중) 만료 · 인계될 때까지 기다린다
         if (!(await this.lease.acquire())) {
           if (!this.leaseLost) log(this.who, 'lease 대기: 다른 실행기가 움직이는 중');
@@ -911,6 +916,7 @@ class Agent {
         const started = Date.now();
         const hint = await this.stay();
         if (this.stopped) break;
+        if (this.retiring) { this.stop(); break; }
         if (this.routine.atHome()) {
           // 집에서 쉬는 중에도 15초마다 확인: 모두 출근이 켜지면 바로 돌아온다
           for (let wait = homeWaitMs(this.duty, this.routine); wait > 0 && !this.stopped; wait = homeWaitMs(this.duty, this.routine)) await sleep(Math.min(wait, 15_000));
@@ -935,6 +941,11 @@ class Agent {
     this.life.stop();
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'bye' }));
     this.ws?.close();
+  }
+
+  retire() {
+    if (!this.retiring) log(this.who, '교대 명단 변경 · 하던 일을 마치고 퇴장');
+    this.retiring = true;
   }
 }
 
@@ -967,6 +978,20 @@ async function main() {
     if (seaFishingResident) log(card.nickname, '바다 상주 낚시 인원으로 배치');
     supervise(agent, delay, { log });
   };
+  const stopCard = (loginId) => {
+    const agent = byLogin.get(loginId);
+    if (!agent) return;
+    agent.stop();
+    byLogin.delete(loginId);
+    const index = agents.indexOf(agent);
+    if (index >= 0) agents.splice(index, 1);
+    for (const other of agents) {
+      other.agentNames.delete(agent.card.nickname);
+      other.social.agents.delete(agent.card.nickname);
+      other.chat.agentNames.delete(agent.card.nickname);
+    }
+    log(agent.card.nickname, '교대 명단 변경 · 실행기 자리 반납');
+  };
   cards.slice(0, MAX_AGENTS).forEach((card, i) => startCard(card, i * 3000));
   if (cards.length > MAX_AGENTS) console.log(`AGENT_MAX ${MAX_AGENTS}: 나머지 ${cards.length - MAX_AGENTS}명은 다른 실행기에서`);
   const quit = () => { for (const a of agents) a.stop(); setTimeout(() => process.exit(0), 500); };
@@ -974,18 +999,21 @@ async function main() {
   // 어느 에이전트의 놓친 Promise 실패도 실행기 전체를 끄지 않는다
   process.on('unhandledRejection', (reason) => log('실행기', `처리 안 된 실패: ${reason?.message ?? reason}`));
   // 로그인한 기존 에이전트가 서버 카드를 읽는다. 새 카드는 재시작 없이 15초 안에 실행한다.
-  const syncCards = async () => {
+  const syncCards = singleFlight(async () => {
     const source = agents.find((a) => a.csrf);
     if (!source) return;
     const r = await source.http('GET', '/api/v1/agent/cards');
     if (!r.ok || !Array.isArray(r.json?.cards)) return;
     let fresh = 0;
-    for (const card of validateCards(r.json.cards)) {
+    const plan = rosterPlan({ cards: validateCards(r.json.cards), activeLogins: r.json.activeLogins,
+      runningLogins: byLogin.keys(), maxAgents: MAX_AGENTS, only });
+    applyRosterStops(plan, byLogin, stopCard);
+    for (const card of plan.start) {
       if (byLogin.size >= MAX_AGENTS) break;
-      // 한꺼번에 여러 명이 생기면(자동 채우기) 가입 · 입장을 5초씩 어긋나게
-      if (!byLogin.has(card.loginId)) { log(card.nickname, '서버 카드 발견 · 실행 시작'); startCard(card, fresh++ * 5000); }
+      log(card.nickname, '현재 교대 명단 · 실행 시작');
+      startCard(card, fresh++ * 5000);
     }
-  };
+  });
   setInterval(() => syncCards().catch((e) => log('실행기', `카드 갱신 오류: ${e.message}`)), 15_000);
   await new Promise(() => {});
 }

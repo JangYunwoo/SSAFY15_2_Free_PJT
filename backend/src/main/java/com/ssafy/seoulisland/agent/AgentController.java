@@ -32,13 +32,16 @@ public class AgentController {
 
     private final AgentMind mind;
     private final AgentAccounts accounts;
+    private final AgentRoster roster;
     private final HumanBehaviorAnalysis behavior;
     private final AdminGuard admins;
     private final AdminAuditLog audit;
 
-    public AgentController(AgentMind mind, AgentAccounts accounts, HumanBehaviorAnalysis behavior, AdminGuard admins, AdminAuditLog audit) {
+    public AgentController(AgentMind mind, AgentAccounts accounts, AgentRoster roster, HumanBehaviorAnalysis behavior, AdminGuard admins,
+            AdminAuditLog audit) {
         this.mind = mind;
         this.accounts = accounts;
+        this.roster = roster;
         this.behavior = behavior;
         this.admins = admins;
         this.audit = audit;
@@ -85,7 +88,7 @@ public class AgentController {
 
     @GetMapping("/api/v1/agent/cards")
     public Map<String, Object> cards(@CurrentPlayer PlayerPrincipal me) {
-        return Map.of("cards", accounts.cards(me.playerId()));
+        return Map.of("cards", accounts.cards(me.playerId()), "activeLogins", roster.runnerLogins());
     }
 
     @GetMapping("/api/v1/agent/required-activities")

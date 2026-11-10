@@ -62,9 +62,13 @@ public class AgentRoster {
     /** 실행기는 15초마다 묻는다. 이 시간 안에 읽지 않은 출근 대상은 "전달 안 됨"으로 센다 */
     static final Duration ACK_GRACE = Duration.ofMinutes(2);
 
-    record Member(UUID playerId, String nickname, List<Integer> activeHours, boolean enabled, Boolean forcedDuty) {
+    record Member(UUID playerId, String loginId, String nickname, List<Integer> activeHours, boolean enabled, Boolean forcedDuty) {
         Member(UUID playerId, String nickname, List<Integer> activeHours, boolean enabled) {
-            this(playerId, nickname, activeHours, enabled, null);
+            this(playerId, null, nickname, activeHours, enabled, null);
+        }
+
+        Member(UUID playerId, String nickname, List<Integer> activeHours, boolean enabled, Boolean forcedDuty) {
+            this(playerId, null, nickname, activeHours, enabled, forcedDuty);
         }
     }
 
@@ -278,21 +282,43 @@ public class AgentRoster {
 
     List<Member> members() {
         return db.sql("""
-                SELECT p.id, p.nickname, c.card::text, COALESCE(rc.settings::text, '{}')
+                SELECT p.id, c.login_id, p.nickname, c.card::text, COALESCE(rc.settings::text, '{}')
                   FROM agent_cards c
                   JOIN auth_identities ai ON ai.provider='LOCAL' AND ai.provider_subject=c.login_id
                   JOIN players p ON p.account_id=ai.account_id
                   LEFT JOIN agent_runtime_controls rc ON rc.player_id=p.id
                  WHERE c.enabled ORDER BY p.nickname
                 """).query((rs, i) -> {
-            JsonNode card = json.readTree(rs.getString(3));
+            JsonNode card = json.readTree(rs.getString(4));
             JsonNode hours = card.path("profile").path("activeHours");
             List<Integer> active = hours.isArray() && hours.size() == 2 ? List.of(hours.get(0).asInt(), hours.get(1).asInt()) : null;
-            JsonNode settings = json.readTree(rs.getString(4));
+            JsonNode settings = json.readTree(rs.getString(5));
             boolean enabled = !settings.path("enabled").isBoolean() || settings.path("enabled").asBoolean();
             Boolean forcedDuty = settings.path("forceDuty").isBoolean() ? settings.path("forceDuty").asBoolean() : null;
-            return new Member(rs.getObject(1, UUID.class), rs.getString(2), active, enabled, forcedDuty);
+            return new Member(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), active, enabled, forcedDuty);
         }).list();
+    }
+
+    /** 실행기가 실제로 띄워야 할 로그인 id. 전체 카드 앞부분이 아니라 서버가 고른 현재 교대 명단을 내린다. */
+    List<String> runnerLogins() {
+        Settings effective = effective(settings(), humanOnline());
+        List<Member> all = members();
+        Instant now = clock.instant();
+        List<String> selected = new ArrayList<>(all.stream()
+                .filter(m -> decide(m, all, effective, now).onDuty())
+                .map(Member::loginId).filter(Objects::nonNull).toList());
+        // 새 카드 한 명은 현재 교대 앞에 두어 실행기가 꽉 찼 때도 가입 자리를 보장한다.
+        List<String> pending = db.sql("""
+                SELECT c.login_id FROM agent_cards c
+                LEFT JOIN auth_identities ai ON ai.provider='LOCAL' AND ai.provider_subject=c.login_id
+                WHERE c.enabled AND ai.account_id IS NULL ORDER BY c.created_at,c.login_id
+                """).query(String.class).list();
+        if (pending.isEmpty()) return selected.stream().distinct().toList();
+        List<String> withBootstrapSlot = new ArrayList<>();
+        withBootstrapSlot.add(pending.get(0));
+        withBootstrapSlot.addAll(selected);
+        withBootstrapSlot.addAll(pending.subList(1, pending.size()));
+        return withBootstrapSlot.stream().distinct().toList();
     }
 
     /** 실행기용: 내가 지금 출근인지, 언제까지인지 */
