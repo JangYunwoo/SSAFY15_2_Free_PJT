@@ -366,7 +366,7 @@ app:
   fishing:
     daily-sale-cap: ${FISH_SALE_DAILY_CAP:2000}
     daily-sale-cap-enabled: ${FISH_SALE_DAILY_CAP_ENABLED:false}
-    # 🎣 낚시 매크로 방어 (FishingPaceGuard · docs/fishing/macro-defense.md). 확정 한도는 바로 쉬어가기, warn/의심 신호는 경고 → 계속되면 쉬어가기
+    # 🎣 낚시 매크로 방어 (FishingPaceGuard · docs/fishing/macro-defense.md). 확정 한도만 쉬어가기, warn/의심 신호는 경고·기록만
     guard:
       enabled: ${FISH_GUARD_ENABLED:true}
       require-challenge: ${FISH_GUARD_REQUIRE_CHALLENGE:true}
