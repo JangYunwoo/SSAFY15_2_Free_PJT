@@ -10,7 +10,7 @@ import ko from '../src/i18n/locales/ko.js';
 const HANGUL = /[가-힣]/;
 const PREFIXES = ['casino', 'blackjack', 'roulette', 'poker', 'slot', 'coop', 'license', 'construction', 'result'];
 const SCREENS = [
-  'BlackjackPanel.jsx', 'RoulettePanel.jsx', 'RouletteFloorPanel.jsx', 'PokerPanel.jsx', 'PokerRoomChat.jsx', 'SlotMachinePanel.jsx',
+  'BlackjackPanel.jsx', 'RoulettePanel.jsx', 'RouletteFloorPanel.jsx', 'PokerPanel.jsx', 'PokerTableView.jsx', 'PokerLobby.jsx', 'PokerWinner.jsx', 'CasinoExchangeButton.jsx', 'PokerRoomChat.jsx', 'SlotMachinePanel.jsx',
   'CasinoExchange.jsx', 'CasinoTutorial.jsx', 'casinoLounge/CasinoLounge.jsx', 'casinoLounge/Dice3D.jsx', 'casinoLounge/ObsidianArt.jsx',
   'cardroom/LiveCards.jsx', 'CoopPanel.jsx', 'LicenseTestHud.jsx', 'ConstructionEntry.jsx', 'ConstructionHud.jsx',
   'ConstructionSoloPanel.jsx', 'ConstructionTutorial.jsx', 'ResultScreen.jsx',
@@ -88,7 +88,7 @@ test('casino and minigame screens render English without Korean leakage', async 
       assert.match(english.blackjack, /Loading blackjack\.\.\./);
       assert.match(english.poker, /Texas Hold(&#x27;|')em/);
       assert.match(english.poker, /Loading tables…/);
-      assert.match(english.chat, />Chat</);
+      assert.match(english.chat, /<summary>Chat\s*</);
       assert.match(english.slot, /777 Slot Machine/);
       assert.match(english.slot, /Spin for 10 chips/);
       assert.match(english.exchange, /Loading exchange info…/);
@@ -110,7 +110,7 @@ test('casino and minigame screens render English without Korean leakage', async 
       assert.match(korean.blackjack, /블랙잭 정보를 불러오는 중\.\.\./);
       assert.match(korean.poker, /텍사스 홀덤/);
       assert.match(korean.poker, /테이블을 불러오는 중…/);
-      assert.match(korean.chat, />채팅</);
+      assert.match(korean.chat, /<summary>방 채팅\s*</);
       assert.match(korean.slot, /777 슬롯머신/);
       assert.match(korean.slot, /10칩으로 돌리기/);
       assert.match(korean.exchange, /환전 정보를 불러오는 중…/);

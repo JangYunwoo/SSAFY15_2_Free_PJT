@@ -1,0 +1,79 @@
+// @covers frontend/src/components/PokerTableView.jsx
+// @covers frontend/src/components/PokerLobby.jsx
+// @covers frontend/src/components/PokerWinner.jsx
+// @covers frontend/src/components/PokerRoomChat.jsx
+// @covers frontend/src/components/CasinoExchangeButton.jsx
+// @covers frontend/src/styles/poker-friends.css
+// @covers frontend/src/styles/poker-lobby.css
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { transformSync } from 'esbuild';
+import React from 'react';
+import { i18n } from '../src/i18n.js';
+import { POKER_RANK_EXAMPLES, pokerRankCardsText } from '../src/game/pokerRankExamples.js';
+i18n.set('ko');
+import { pokerSeatView } from '../src/game/pokerSeatView.js';
+import { cardroomSeats } from '../src/components/cardroom/motion.js';
+
+const compile = (file, returned, bindings) => {
+  const source = readFileSync(new URL(`../src/components/${file}.jsx`, import.meta.url), 'utf8').replace(/^import .*;\r?\n/gm, '').replaceAll('export default function', 'function').replaceAll('export function', 'function');
+  return new Function('React', 'i18n', 'useI18n', ...Object.keys(bindings), `${transformSync(source, { loader: 'jsx', jsx: 'transform' }).code};return ${returned};`)(React, i18n, () => ({ t: i18n.t }), ...Object.values(bindings));
+};
+const createCalls = [], common = { useEffect() {}, useRef: () => ({ current: null }), useState: value => [value, () => {}], pokerApi: { create: (...args) => createCalls.push(args) } };
+const View = compile('PokerTableView', 'PokerTableView', { ...common, POKER_RANK_EXAMPLES, pokerRankCardsText, pokerSeatView, BoardSlots: 'Board', CardroomHand: 'Hand', CardroomChip: 'Chips', ChipTransfer: 'Transfer', cardroomSeats, CasinoExchangeButton: 'Exchange', PokerRoomChat: 'Chat', PokerLobby: 'Lobby', PokerWinner: 'Winner' });
+const { filterPokerRooms } = compile('PokerLobby', '{filterPokerRooms}', {});
+const { pokerWinners } = compile('PokerWinner', '{pokerWinners}', {});
+const nodes = element => !element || typeof element !== 'object' ? [] : [element, ...React.Children.toArray(element.props?.children).flatMap(nodes)];
+const text = element => typeof element === 'string' || typeof element === 'number' ? String(element) : React.Children.toArray(element?.props?.children).map(text).join('');
+const props = () => ({ room: null, rooms: [], name: '친구방', rounds: 3, buyIn: 200, amount: '40', busy: false, loading: false, perform: work => work(), setName() {}, setRounds() {}, setBuyIn() {}, setAmount() {}, act() {}, accept() {}, engine: {} });
+const room = () => ({ id: 'r', me: 'me', host: 'me', name: '친구', phase: 'playing', hand: 1, roundInSet: 1, rounds: 3, buyIn: 200, revision: 1, turn: 'me', seconds: 20, pot: 20, board: [12, 5, 2], myHand: { name: '원 페어', detail: 'A', complete: true, cards: [12, 38, 5, 2, 11] }, awards: [], chat: [], players: Array.from({ length: 6 }, (_, i) => ({ id: i ? 'p' + i : 'me', name: '친구' + i, chips: 200, bet: 2, inHand: true, cards: [38, 11], lastAction: 'call', actionAmount: 2 })), actions: { own: true, call: 2, check: false, canRaise: false, allin: false, min: 4, max: 200 } });
+
+test('popup creation sends selected settings without an AI entry point', () => {
+  let hook = 0;
+  const Lobby = compile('PokerLobby', 'PokerLobby', { ...common, document: { body: {} }, createPortal: element => element, useState: value => [hook++ === 2 ? true : value, () => {}] });
+  createCalls.length = 0;
+  const tree = Lobby(props());
+  nodes(tree).find(node => node.type === 'form').props.onSubmit({ preventDefault() {} });
+  assert.deepEqual(createCalls, [['친구방', 3, 200]]);
+  assert.equal(text(tree).includes('AI'), false);
+  assert.ok(nodes(tree).some(node => node.type === 'dialog'));
+});
+test('room filters combine chip and round criteria, including empty results and reset', () => {
+  const rooms = [{ id: 'a', buyIn: 200, rounds: 3 }, { id: 'b', buyIn: 500, rounds: 3 }, { id: 'c', buyIn: 200, rounds: 5 }];
+  assert.deepEqual(filterPokerRooms(rooms, 200, 3).map(row => row.id), ['a']);
+  assert.equal(filterPokerRooms(rooms, 200, 0).length, 2);
+  assert.deepEqual(filterPokerRooms(rooms, 100, 1), []);
+  assert.deepEqual(filterPokerRooms(rooms, 0, 0), rooms);
+});
+test('room list disables full and in-progress entries', () => {
+  const Lobby = compile('PokerLobby', 'PokerLobby', { ...common, createPortal: element => element });
+  const tree = Lobby({ ...props(), rooms: [{ id: 'a', name: '빈방', count: 2, phase: 'waiting' }, { id: 'b', name: '마감방', count: 6 }, { id: 'c', name: '진행방', count: 2, phase: 'playing' }, { id: 'd', name: '세트방', count: 2, phase: 'showdown', canJoin: false }] });
+  const buttons = nodes(tree).filter(node => node.type === 'article').map(row => nodes(row).find(node => node.type === 'button'));
+  assert.deepEqual(buttons.map(button => button.props.disabled), [false, true, true, true]);
+});
+test('six-player view keeps private cards hidden until showdown and mounts central results', () => {
+  const tree = View({ ...props(), room: room() }), hands = nodes(tree).filter(node => node.type === 'Hand');
+  assert.equal(hands.length, 6); assert.equal(hands.find(node => node.props.label === '내 카드').props.cards.length, 2);
+  assert.ok(hands.filter(node => node.props.label !== '내 카드').every(node => node.props.cards.length === 0));
+  const actions = nodes(tree).filter(node => node.type === 'button');
+  assert.equal(actions.find(node => text(node) === '레이즈').props.disabled, true);
+  assert.equal(actions.find(node => text(node) === '올인').props.disabled, true);
+  for (const type of ['Exchange', 'Chat', 'Winner']) assert.ok(nodes(tree).some(node => node.type === type));
+});
+test('next-set start waits for settlement and delegates to the server', () => {
+  const state = { ...room(), phase: 'showdown', setComplete: true, settlementPending: true, settlements: [] }, calls = [];
+  let tree = View({ ...props(), room: state, act: kind => calls.push(kind) });
+  assert.equal(nodes(tree).find(node => node.type === 'button' && text(node).includes('새 세트')).props.disabled, true);
+  state.settlementPending = false; tree = View({ ...props(), room: state, act: kind => calls.push(kind) });
+  const start = nodes(tree).find(node => node.type === 'button' && text(node).includes('새 세트')); assert.equal(start.props.disabled, false); start.props.onClick(); assert.deepEqual(calls, ['start']);
+});
+test('server split-pot awards are grouped per winner without turning refunds into wins', () => {
+  const rows = pokerWinners([{ id: 'a', name: 'A', winner: true, prize: 40 }, { id: 'a', name: 'A', winner: true, prize: 20 }, { id: 'b', name: 'B', winner: true, prize: 50 }, { id: 'c', winner: false, prize: 0, refund: 20 }]);
+  assert.deepEqual(rows.map(row => [row.id, row.prize]), [['a', 60], ['b', 50]]);
+  assert.deepEqual(pokerWinners(), []);
+});
+test('own winnings remain visible after the temporary announcement', () => {
+  const tree = View({ ...props(), room: { ...room(), phase: 'showdown', awards: [{ id: 'me', winner: true, prize: 120 }] } });
+  const win = nodes(tree).find(node => node.props.className === 'poker-own-win'); assert.ok(win); assert.match(text(win), /120칩/);
+});

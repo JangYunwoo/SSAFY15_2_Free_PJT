@@ -120,10 +120,22 @@ public class CasinoEscrow {
         return db.sql("SELECT balance FROM casino_lounge_wallets WHERE player_id=?").param(player).query(Long.class).single();
     }
 
+    public record Reservation(UUID table, UUID player, UUID session, int chips) {}
+
+    /** A new set reserves every eligible human atomically; a concurrent exchange cannot partially seat a set. */
+    public void reserveSet(List<Reservation> seats) {
+        tx.executeWithoutResult(status -> seats.stream().sorted(java.util.Comparator.comparing(Reservation::player))
+            .forEach(s -> openLounge("poker",s.table(),s.player(),s.session(),s.chips())));
+    }
+
     /** 판이 끝남: 확정 칩 */
     public void confirm(String key, int chips) {
         db.sql("UPDATE casino_escrows SET confirmed_chips=?,updated_at=now() WHERE idempotency_key=? AND status='OPEN'")
                 .params(Math.max(0, chips), key).update();
+    }
+
+    public void confirmSet(Map<String,Integer> stacks) {
+        tx.executeWithoutResult(status -> stacks.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(row -> confirm(row.getKey(),row.getValue())));
     }
 
     /** 일어나기 · 테이블 닫힘: 남은 칩을 냥으로. 이미 정산했으면 0 */
@@ -171,9 +183,12 @@ public class CasinoEscrow {
                     """).params(to,Math.max(0,chips),key).query(new ColumnMapRowMapper()).optional();
                 if (row.isEmpty()) return Map.of("paid",0L);
                 UUID id = (UUID) row.get().get("id");
-                long payout = value(((Number)row.get().get("buy_in")).longValue(),((Number)row.get().get("buy_in_chips")).intValue(),chips);
+                long gross = value(((Number)row.get().get("buy_in")).longValue(),((Number)row.get().get("buy_in_chips")).intValue(),chips);
+                long fee = CasinoDealerFee.amount(((Number)row.get().get("buy_in_chips")).longValue(),gross);
+                long payout = gross-fee;
                 db.sql("UPDATE casino_escrows SET payout=? WHERE id=?").params(payout,id).update();
-                if (payout > 0) changeLounge(player,payout,op,"POKER_SETTLEMENT");
+                if (gross > 0) changeLounge(player,gross,op,"POKER_SETTLEMENT");
+                if (fee > 0) changeLounge(player,-fee,op,"DEALER_FEE");
                 return Map.of("paid",payout);
             });
             return result.body().get("paid").asLong();

@@ -47,14 +47,14 @@ class PokerControllerTest {
         request(b,post(path+"/chat").contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"다시\"}"))
             .andExpect(status().isConflict());
     }
-    @Test void singlePlayerRequestImmediatelyStartsWithTwoPrivateAiOpponents() throws Exception {
+    @Test void retiredSinglePlayerRequestIsRejectedAndNormalCreationUsesRoomSettings() throws Exception {
         var a=player();String root="/api/v1/casino/poker";
-        var solo=body(request(a,post(root+"/rooms").contentType(MediaType.APPLICATION_JSON).content("{\"solo\":true}")));
-        assertThat(solo.path("solo").asBoolean()).isTrue();assertThat(solo.path("phase").asText()).isEqualTo("playing");assertThat(solo.path("players").size()).isEqualTo(3);
-        int bots=0;for(JsonNode p:solo.path("players"))if(p.path("bot").asBoolean()){bots++;assertThat(p.path("cards").size()).isZero();assertThat(p.path("cardCount").asInt()).isEqualTo(2);}
-        assertThat(bots).isEqualTo(2);assertThat(solo.path("actions").path("own").asBoolean()).isTrue();
-        assertThat(body(request(player(),get(root+"/rooms"))).path("items").size()).isZero();
-        request(player(),post(root+"/rooms/"+solo.path("id").asText()+"/join")).andExpect(status().isConflict());
+        request(a,post(root+"/rooms").contentType(MediaType.APPLICATION_JSON).content("{\"solo\":true}"))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("POKER_INVALID_ACTION"));
+        assertThat(body(request(a,get(root+"/rooms"))).path("items").size()).isZero();
+        var room=body(request(a,post(root+"/rooms").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"친구방\",\"rounds\":5,\"buyIn\":500}")));
+        assertThat(room.path("solo").asBoolean()).isFalse();assertThat(room.path("rounds").asInt()).isEqualTo(5);assertThat(room.path("buyIn").asInt()).isEqualTo(500);
+        assertThat(room.path("players").size()).isEqualTo(1);assertThat(room.path("phase").asText()).isEqualTo("waiting");
     }
     @Test void twoAccountsShareBoardButOnlyOwnHoleCardsAndServerTurnAcceptsActions() throws Exception {
         var a=player();var b=player();String root="/api/v1/casino/poker";

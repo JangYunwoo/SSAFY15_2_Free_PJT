@@ -147,7 +147,8 @@ class PokerTableTest {
     @Test void departedDealerDoesNotResetRotationWhenANewPlayerJoins(){
         PokerTable t=table(4);start(t);while(t.phase.equals("playing"))act(t,"fold",null);
         start(t);assertThat(t.dealer).isEqualTo(1);while(t.phase.equals("playing"))act(t,"fold",null);
-        UUID expected=t.seats.get(2).id;t.leave(t.seats.get(1).id,++now);t.join(UUID.randomUUID(),"새 친구",++now);start(t);
+        UUID expected=t.seats.get(2).id;t.leave(t.seats.get(1).id,++now);t.completeSet();t.join(UUID.randomUUID(),"새 친구",++now);
+        t.resetSet(t.seats.stream().filter(p->!p.left).map(p->p.id).collect(java.util.stream.Collectors.toSet()),++now);start(t);
         assertThat(t.seats.get(t.dealer).id).isEqualTo(expected);
     }
     @Test void randomizedLegalHandsConserveChipsAndNeverStall(){

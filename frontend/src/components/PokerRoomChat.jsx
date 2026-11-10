@@ -1,63 +1,34 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { pokerApi } from '../api/pokerApi.js';
-import '../styles/poker-room-chat.css';
 import { useI18n } from '../i18n.js';
-import { casinoErrorText } from './casinoSafety.js';
+import { openReport, reportHandlers } from '../game/reportTarget.js';
 
-export default function PokerRoomChat({ room }) {
+export default function PokerRoomChat({ room, onState }) {
   const { t } = useI18n();
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState('');
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState('');
-  const trigger = useRef(null);
-  const input = useRef(null);
-  const log = useRef(null);
-  const messages = room.chat || [];
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    input.current?.focus({ preventScroll: true });
-    if (log.current) log.current.scrollTop = log.current.scrollHeight;
-  }, [open, messages.length]);
-
-  const close = () => { setOpen(false); trigger.current?.focus({ preventScroll: true }); };
-  const send = async (event) => {
+  const [text, setText] = useState(''), [error, setError] = useState(''), [sending, setSending] = useState(false);
+  const [expanded, setExpanded] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width:1151px)').matches);
+  useEffect(() => { const media = window.matchMedia('(min-width:1151px)'); const resize = () => setExpanded(media.matches); media.addEventListener('change', resize); return () => media.removeEventListener('change', resize); }, []);
+  const log = useRef(null), stick = useRef(true), flight = useRef(false);
+  useLayoutEffect(() => { if (stick.current && log.current) log.current.scrollTop = log.current.scrollHeight; }, [room.chat?.at(-1)?.sequence]);
+  const send = async event => {
     event.preventDefault();
-    const text = draft.trim();
-    if (!text || sending) return;
-    setSending(true);
-    setError('');
-    try {
-      await pokerApi.chat(room.id, text);
-      setDraft('');
-    } catch (cause) {
-      setError(casinoErrorText(cause, t, 'pokerChatFailed'));
-    } finally { setSending(false); }
+    if (flight.current || !text.trim()) return;
+    flight.current = true; setSending(true); setError('');
+    try { onState(await pokerApi.chat(room.id, text)); setText(''); }
+    catch (failure) { setError(failure.message || t('casinoFriendsChatFailed')); }
+    finally { flight.current = false; setSending(false); }
   };
-
-  return <aside className={`poker-room-chat${open ? ' open' : ''}`} aria-label={t('pokerChatAria')}
-    onKeyDown={(event) => {
-      if (!open) return;
-      event.stopPropagation();
-      if (event.key === 'Escape') { event.preventDefault(); close(); }
-    }}>
-    {open && <div className="poker-room-chat-card">
-      <header><strong>{t('pokerChatTitle')}</strong><button type="button" onClick={close} aria-label={t('pokerChatClose')}>×</button></header>
-      <ul ref={log} className="poker-room-chat-log" aria-live="polite" aria-label={t('pokerChatLog')}>
-        {messages.length ? messages.map((line) => <li key={line.id} className={line.playerId === room.me ? 'mine' : ''}>
-          <b>{line.name}</b><span>{line.text}</span>
-        </li>) : <li className="empty">{t('pokerChatEmpty')}</li>}
-      </ul>
-      {error && <p className="poker-room-chat-error" role="alert">{error}</p>}
-      <form onSubmit={send}>
-        <input ref={input} value={draft} maxLength={80} onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => { if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault(); }}
-          aria-label={t('pokerChatInput')} placeholder={t('pokerChatPlaceholder')} />
-        <button type="submit" disabled={sending || !draft.trim()}>{t('pokerChatSend')}</button>
-      </form>
-    </div>}
-    <button ref={trigger} type="button" className="poker-room-chat-trigger" aria-expanded={open}
-      onClick={() => open ? close() : setOpen(true)}>💬 <span>{t('pokerChat')}</span></button>
-  </aside>;
+  return <details className="poker-room-chat" open={expanded} onToggle={event => setExpanded(event.currentTarget.open)} onKeyDown={event => { if(event.key!=='Tab')event.stopPropagation(); }}>
+    <summary>{t('casinoFriendsChat')} <span>{(room.players || []).filter(player => !player.left).length}{t('casinoFriendsPeople')}</span></summary>
+    <div className="poker-chat-content">
+      <div className="poker-chat-log" ref={log} role="log" aria-label={t('casinoFriendsChatLog')} aria-live="polite" tabIndex={0} onScroll={event => { const el = event.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48; }}>
+        {!room.chat?.length && <p className="poker-chat-empty">{t('casinoFriendsChatEmpty')}</p>}
+        {room.chat?.map(line => <div key={line.sequence} className={`poker-chat-line${line.playerId === room.me ? ' mine' : ''}`} {...(line.playerId !== room.me ? reportHandlers(line.playerId, line.name, line.at) : {})}>
+          <b>{line.name}</b><span>{line.text}</span>{line.playerId !== room.me && <button type="button" className="poker-chat-report" aria-label={t('casinoFriendsReportPlayer', { v0: line.name })} onClick={() => openReport(line.playerId, line.name, line.at)} title={t('casinoFriendsReportChat')}>⋯</button>}
+        </div>)}
+      </div>
+      {error && <p className="poker-chat-error" role="alert">{error}</p>}
+      <form onSubmit={send}><input aria-label={t('casinoFriendsChatInput')} placeholder={t('casinoFriendsChatInput')} maxLength={80} value={text} onChange={event => setText(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && event.nativeEvent.isComposing) event.preventDefault(); }} /><button type="submit" disabled={sending || !text.trim()}>{t('casinoFriendsSend')}</button></form>
+    </div>
+  </details>;
 }
