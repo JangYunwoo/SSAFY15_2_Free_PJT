@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { call, newKey } from '../src/api/v1.js';
 import { memoReason } from './adminActions.js';
+import { askConfirm } from './adminDialog.js';
 import { FishPicture, Fish3D } from '../src/components/PhoneFishDex.jsx';
 import FishModelReview from './FishModelReview.jsx';
 import { ACCESSES, GRADES, PACE_KIND_LABEL, dexRows, fishingAdminApi, mixSum, mixValid, paceSummary } from './fishingAdmin.js';
@@ -194,8 +195,8 @@ function FishingPacePanel({ api }) {
   const load = useCallback(() => { api.pace().then((p) => { setPace(p); setError(''); }).catch((e) => setError(why(e))); }, [api]);
   useEffect(load, [load]);
   const [notice, setNotice] = useState('');
-  const release = (a) => {
-    if (!window.confirm(`${a.nickname} 님의 낚시 쉬어가기를 지금 풀까요?`)) return;
+  const release = async (a) => {
+    if (!(await askConfirm(`${a.nickname} 님의 낚시 쉬어가기를 지금 풀까요?`, { title: '낚시 쉬어가기 해제' }))) return;
     api.releasePace(a.playerId, memoReason('', '낚시 쉬어가기 해제'))
       .then((r) => { setNotice(r.changed ? `${a.nickname} 쉬어가기 해제` : '이미 풀려 있어요'); load(); })
       .catch((e) => setNotice(why(e)));
