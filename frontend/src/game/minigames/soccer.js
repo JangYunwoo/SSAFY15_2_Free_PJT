@@ -5,6 +5,7 @@ import { Avatar } from '../character.js';
 import { signTexture, rng } from '../textures.js';
 import { sfx } from '../sfx.js';
 import { MiniGame } from './base.js';
+import { i18n } from '../../i18n.js';
 import { npcSkin, HAIRS, TONES } from './npc.js';
 import { SoccerPhysics, BALL_RADIUS, PITCH } from './soccerPhysics.js';
 import { createSoccerBall } from './soccerBall.js';
@@ -195,10 +196,10 @@ export class SoccerGame extends MiniGame {
       const mine = this.lastTouch === this.me;
       if (mine) { this.myGoals++; this.score += 10; }
       sfx.gold();
-      this.float(new THREE.Vector3(FX - 2, 2.5, 0), mine ? '골!!! +40' : '골! +30', 'gold');
+      this.float(new THREE.Vector3(FX - 2, 2.5, 0), i18n.t(mine ? 'miniSoccerGoalMine' : 'miniSoccerGoalTeam'), 'gold');
     } else {
       sfx.hurt();
-      this.float(new THREE.Vector3(-FX + 2, 2.5, 0), '실점...', 'bad');
+      this.float(new THREE.Vector3(-FX + 2, 2.5, 0), i18n.t('miniSoccerConceded'), 'bad');
       const v = document.getElementById('view'); v.classList.remove('shake'); void v.offsetWidth; v.classList.add('shake');
     }
   }
@@ -218,7 +219,7 @@ export class SoccerGame extends MiniGame {
         const rate = this.owner.user ? 1.8 : 2.6;
         if (Math.random() < rate * dt) {
           this.owner.cd = 0.7; this.owner = p; this.lastTouch = p; sfx.click();
-          if (p.user) this.float(p.root.position.clone().add(new THREE.Vector3(0, 2, 0)), '뺏었다!', 'gold');
+          if (p.user) this.float(p.root.position.clone().add(new THREE.Vector3(0, 2, 0)), i18n.t('miniSoccerStole'), 'gold');
         }
         continue;
       }
@@ -228,7 +229,7 @@ export class SoccerGame extends MiniGame {
         // 골키퍼 선방
         this.bvel.x *= -0.4; this.bvel.z += (Math.random() - 0.5) * 6; this.bvy = 3; p.cd = 0.3; this.lastTouch = p;
         sfx.click();
-        this.float(p.root.position.clone().add(new THREE.Vector3(0, 2, 0)), p.team === 'B' ? '선방!' : '막혔다!', p.team === 'B' ? 'gold' : 'bad');
+        this.float(p.root.position.clone().add(new THREE.Vector3(0, 2, 0)), i18n.t(p.team === 'B' ? 'miniSoccerSave' : 'miniSoccerBlocked'), p.team === 'B' ? 'gold' : 'bad');
         return;
       }
       p.cd = 0.25;
@@ -258,7 +259,7 @@ export class SoccerGame extends MiniGame {
     this.owner = this.me; this.lastTouch = this.me; this.me.cd = 0;
     this.bvel.set(0, 0, 0); this.by = 0; this.bvy = 0; this.tackleT = 0;
     this.me.vel.multiplyScalar(0.35);
-    this.float(this.me.root.position.clone().add(new THREE.Vector3(0, 2, 0)), '태클 성공!', 'gold');
+    this.float(this.me.root.position.clone().add(new THREE.Vector3(0, 2, 0)), i18n.t('miniSoccerTackled'), 'gold');
     sfx.click();
   }
   moveP(p, dir, speed, dt) {
@@ -455,21 +456,21 @@ export class SoccerGame extends MiniGame {
     this.result = B > R ? 'W' : B === R ? 'D' : 'L';
     this.bonus = this.result === 'W' ? 50 : this.result === 'D' ? 20 : 0;
     this.score += this.bonus;
-    this.meta = { ...this.meta, resultTitle: this.result === 'W' ? '승리!' : this.result === 'D' ? '무승부!' : '아쉬운 패배...' };
+    this.meta = { ...this.meta, resultTitle: i18n.t(this.result === 'W' ? 'miniResultSoccerWin' : this.result === 'D' ? 'miniResultSoccerDraw' : 'miniResultSoccerLose') };
   }
   finish() { this.endMatch(); super.finish(); }
 
-  extraText() { return `블루 ${this.goals.B} : ${this.goals.R} 레드 · Q 태클 ${this.tackleCD > 0 ? `${this.tackleCD.toFixed(1)}초` : '준비!'}`; }
+  extraText() { return i18n.t('miniSoccerExtra', { blue: this.goals.B, red: this.goals.R, tackle: this.tackleCD > 0 ? i18n.t('miniSoccerTackleCooldown', { seconds: this.tackleCD.toFixed(1) }) : i18n.t('miniSoccerTackleReady') }); }
   resultRows() {
-    const rows = [['최종 스코어', `블루 ${this.goals.B} : ${this.goals.R} 레드`], ['내가 넣은 골', `${this.myGoals}골`]];
-    if (this.bonus) rows.push([this.result === 'W' ? '승리 보너스' : '무승부 보너스', `+${this.bonus}`]);
+    const rows = [[i18n.t('miniSoccerRowScore'), i18n.t('miniSoccerScoreValue', { blue: this.goals.B, red: this.goals.R })], [i18n.t('miniSoccerRowMyGoals'), i18n.t('miniSoccerGoals', { count: this.myGoals })]];
+    if (this.bonus) rows.push([i18n.t(this.result === 'W' ? 'miniSoccerRowWinBonus' : 'miniSoccerRowDrawBonus'), `+${this.bonus}`]);
     return rows;
   }
   start() { this.meta = this.constructor.meta; this.goalT = 0; super.start(); }
   showIntro() {
     super.showIntro();
     const buttons = document.querySelector('#miniOverlay .gi-ctrl + .btn-row');
-    const solo = buttons?.querySelector('[data-on="0"]');if (solo) solo.firstChild.textContent = '혼자 플레이';
-    if (buttons && this.ctx.soccerMultiplayer) { const multi = document.createElement('button');multi.type = 'button';multi.className = 'btn big';multi.textContent = '함께 플레이 · 2~6명';multi.onclick = () => this.ctx.soccerMultiplayer();buttons.append(multi); }
+    const solo = buttons?.querySelector('[data-on="0"]');if (solo) solo.firstChild.textContent = i18n.t('miniSoccerPlaySolo');
+    if (buttons && this.ctx.soccerMultiplayer) { const multi = document.createElement('button');multi.type = 'button';multi.className = 'btn big';multi.textContent = i18n.t('miniSoccerPlayMulti');multi.onclick = () => this.ctx.soccerMultiplayer();buttons.append(multi); }
   }
 }

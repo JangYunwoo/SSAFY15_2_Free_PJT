@@ -46,8 +46,8 @@ class NpcStoryTest {
     @Test
     void emptyOrUnknownProfileFieldsAreNeverInvented() {
         NpcStory.Augment out = story.assemble(NpcPeople.of("bori"),
-                new NpcStory.Snapshot(2, "TRY_DELIVERY", Map.of("nickname", "지민", "school", "서울대")));
-        assertThat(out.user()).contains("호칭 지민", "2장 보리 배달", "농부의마켓 보리");
+                new NpcStory.Snapshot(3, "TRY_DELIVERY", Map.of("nickname", "지민", "school", "서울대")));
+        assertThat(out.user()).contains("호칭 지민", "3장 보리 배달", "농부의마켓 보리");
         assertThat(out.user()).doesNotContain("서울대", "학교");
     }
 
@@ -55,19 +55,19 @@ class NpcStoryTest {
     void insertedRelayScenesHaveResidentFacingObjectives() {
         assertThat(story.assemble(NpcPeople.of("karaoke"), new NpcStory.Snapshot(1, "SUBWAY_RIDE", Map.of())).user())
                 .contains("1장 2호선 타기", "홍대입구역");
-        assertThat(story.assemble(NpcPeople.of("bori"), new NpcStory.Snapshot(2, "MEET_YUNA", Map.of())).user())
-                .contains("2장 유나 만나기", "강남역 무대");
+        assertThat(story.assemble(NpcPeople.of("bori"), new NpcStory.Snapshot(3, "MEET_YUNA", Map.of())).user())
+                .contains("3장 유나 만나기", "강남역 무대");
     }
 
     @Test
     void additionsStayInsideBudgetsAndDropProfileBeforeScene() {
         String longText = "가".repeat(200);
-        NpcStory.Augment out = story.assemble(NpcPeople.of("kpop"), new NpcStory.Snapshot(2, "TRY_MINIGAME", Map.of(
+        NpcStory.Augment out = story.assemble(NpcPeople.of("kpop"), new NpcStory.Snapshot(3, "TRY_MINIGAME", Map.of(
                 "nickname", longText, "dream", longText, "dreamMood", "STRUGGLING", "food", longText, "mbti", "ENFP")));
 
         assertThat(out.system().codePointCount(0, out.system().length()) + 2).isLessThanOrEqualTo(NpcStory.SYSTEM_BUDGET);
         assertThat(out.user().codePointCount(0, out.user().length()) + 3).isLessThanOrEqualTo(NpcStory.USER_BUDGET);
-        assertThat(out.user()).contains("장면: 2장 유나 춤 게임", "강남역 무대");
+        assertThat(out.user()).contains("장면: 3장 유나 춤 게임", "강남역 무대");
         assertThat(out.user()).doesNotContain(longText);
     }
 
@@ -81,7 +81,7 @@ class NpcStoryTest {
     @Test
     void dreamAndMoodAreOneProfileField() {
         NpcStory.Augment out = story.assemble(NpcPeople.of("kpop"),
-                new NpcStory.Snapshot(2, "TRY_MINIGAME", Map.of("dream", "작가", "dreamMood", "STRUGGLING")));
+                new NpcStory.Snapshot(3, "TRY_MINIGAME", Map.of("dream", "작가", "dreamMood", "STRUGGLING")));
 
         assertThat(out.user()).contains("꿈 작가(고생 중)").doesNotContain("꿈 상태");
     }

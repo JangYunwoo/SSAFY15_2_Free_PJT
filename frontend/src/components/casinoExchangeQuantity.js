@@ -1,13 +1,15 @@
+import { i18n } from '../i18n.js';
+
 export function casinoExchangeQuantity(raw) {
   const input = String(raw ?? '').trim();
-  if (!input) return { count: null, previewCount: 1, error: '수량을 입력해 주세요.' };
+  if (!input) return { count: null, previewCount: 1, error: i18n.t('casinoExchangeQtyEmpty') };
 
   const count = Number(input);
   if (!Number.isSafeInteger(count) || count < 1 || !Number.isSafeInteger(count * 100)) {
     return {
       count: null,
       previewCount: count === 0 ? 1 : null,
-      error: count >= 1 ? '정확히 계산할 수 있는 정수 수량을 입력해 주세요.' : '1 이상의 수량을 입력해 주세요.',
+      error: count >= 1 ? i18n.t('casinoExchangeQtyExact') : i18n.t('casinoExchangeQtyMin'),
     };
   }
   return { count, previewCount: count, error: '' };

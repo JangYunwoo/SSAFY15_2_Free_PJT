@@ -3,6 +3,7 @@ import { call } from '../src/api/v1.js';
 import { moderationLabel } from './moderationLabel.js';
 import { placeName } from './adminWords.js';
 import { askText, askConfirm } from './adminDialog.js';
+import { autoReason } from './adminActions.js';
 
 // ============================================================
 //  🚨 신고함 (docs/designs/server-scale-and-admin.md F-2, admin-console.md §4)
@@ -124,9 +125,7 @@ function ReportDetail({ id, onDone, onOpenPlayer }) {
   useEffect(() => { setMsg(''); load(); }, [load]);
 
   const act = async (label, action, minutes) => {
-    const reason = await askText(`${label} — 사유 (기록용, 꼭 써 주세요)`, `신고 ${short(id)} 확인: ${REASON_LABEL[r.reason] || r.reason}`);
-    if (reason === null) return;
-    if (!reason.trim()) { setMsg('사유를 써야 해요.'); return; }
+    const reason = autoReason(`신고 ${short(id)} 확인: ${REASON_LABEL[r.reason] || r.reason} · ${label}`); // 이유 입력 없음, 아래 확인은 유지
     const many = group && r.targetOpen > 1 ? ` 이 사람의 열린 신고 ${r.targetOpen}건을 같이 닫아요.` : '';
     if (!(await askConfirm(`${r.targetName} 님: ${label} 할까요?${action === 'GAME_BAN' ? ' 바로 접속이 끊겨요.' : ''}${many}`, { danger: action !== 'WARNING', twice: action === 'GAME_BAN', confirmText: label }))) return;
     setMsg('');

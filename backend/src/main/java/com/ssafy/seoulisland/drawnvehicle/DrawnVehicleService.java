@@ -70,7 +70,23 @@ public class DrawnVehicleService {
     /** 만들기 · 고치기 본문. 고치기는 name · look · modelCode 중 보낸 것만 바꾸고 revision 필수 */
     /** sideSourceFileId: 앞 + 옆 두 장(mesh view both)일 때 옆모습 원본 그림 (그 밖에는 보내면 거절)
      *  shape: 고치기에서만 — 꾸미기 모양 탭 { thickness, wheels } (부풀린 몸 mesh 의 그 두 값만 바꿈) */
-    public record Body(String name, UUID sourceFileId, JsonNode mesh, JsonNode look, String modelCode, Long revision, UUID sideSourceFileId, JsonNode shape) {}
+    public record Body(String name, UUID sourceFileId, JsonNode mesh, JsonNode look, String modelCode, Long revision, UUID sideSourceFileId, JsonNode shape,
+            String vehicleType) {
+        public Body(String name, UUID sourceFileId, JsonNode mesh, JsonNode look, String modelCode, Long revision, UUID sideSourceFileId, JsonNode shape) {
+            this(name, sourceFileId, mesh, look, modelCode, revision, sideSourceFileId, shape, null);
+        }
+    }
+
+    /** 그린 탈것 종류. 보트는 같은 그림 · 3D · 저장 흐름을 쓰고, 차 등급 한도 · 소환 · 거래소 · 레이싱에는 끼지 않는다 */
+    public static final String CAR = "CAR", BOAT = "BOAT";
+    /** 보트는 플레이어당 이만큼까지 (성능 모델이 없어 model_code 는 기본 모델을 둔다 — 열이 NOT NULL) */
+    public static final int MAX_BOATS = 5;
+
+    static String type(String raw) {
+        if (raw == null || raw.isBlank() || CAR.equalsIgnoreCase(raw.strip())) return CAR;
+        if (BOAT.equalsIgnoreCase(raw.strip())) return BOAT;
+        throw invalid(List.of("vehicleType"));
+    }
 
     /** 다른 주민에게 보여 줄 소환 중인 그린 탈것 (id · 꾸미기 revision). 보는 쪽은 revision 이 바뀌면 다시 받는다 */
     public record Shared(UUID id, long revision) {}
@@ -89,10 +105,23 @@ public class DrawnVehicleService {
             if (!mesh.ok()) throw invalid(mesh.errors());
             var lookErrors = DrawnVehicleRules.checkLook(body.look(), mesh.regionCount(), bytes(body.look()), contract::isStock);
             if (!lookErrors.isEmpty()) throw invalid(lookErrors);
-            var model = models.requireDrawableOwned(player, body.modelCode());
-            if (DrawnVehicleRules.needsSupercar(body.mesh()) && !models.ownsBodyClass(player, "SPORTS"))
-                throw new ApiProblem(403, "DRAWN_VEHICLE_SUPERCAR_LOCKED", "슈퍼카 차체는 성능 상점에서 슈퍼카를 산 뒤에 쓸 수 있어요.");
-            models.requireGradeRoom(player, model.gradeCode(), null, null);
+            String type = type(body.vehicleType());
+            String modelCode;
+            if (BOAT.equals(type)) {
+                // 보트: 성능 모델 · 슈퍼카 차체 · 차 등급 한도와 상관없이 보트 수만 센다
+                long boats = db.sql("SELECT count(*) FROM drawn_vehicles WHERE owner_player_id = ? AND vehicle_type = 'BOAT' AND deleted_at IS NULL")
+                        .param(player).query(Long.class).single();
+                if (boats >= MAX_BOATS)
+                    throw new ApiProblem(409, "BOAT_LIMIT", "보트는 " + MAX_BOATS + "척까지 만들 수 있어요. 안 쓰는 보트를 지운 뒤 다시 저장해 주세요.",
+                            Map.of("max", MAX_BOATS));
+                modelCode = VehicleModelService.STARTER;
+            } else {
+                var model = models.requireDrawableOwned(player, body.modelCode());
+                if (DrawnVehicleRules.needsSupercar(body.mesh()) && !models.ownsBodyClass(player, "SPORTS"))
+                    throw new ApiProblem(403, "DRAWN_VEHICLE_SUPERCAR_LOCKED", "슈퍼카 차체는 성능 상점에서 슈퍼카를 산 뒤에 쓸 수 있어요.");
+                models.requireGradeRoom(player, model.gradeCode(), null, null);
+                modelCode = model.code();
+            }
             if (body.sourceFileId() == null) throw invalid(List.of("sourceFileId"));
             requireSource(player, body.sourceFileId());
             boolean twoView = "both".equals(body.mesh().path("view").asString(""));
@@ -104,10 +133,10 @@ public class DrawnVehicleService {
             long balance = charge(player, id, operation);
             try {
                 db.sql("""
-                    INSERT INTO drawn_vehicles(id, owner_player_id, name, source_file_id, side_source_file_id, generator_version, mesh_json, look_json, model_code, business_operation_id)
-                    VALUES (?, ?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), ?, ?)
+                    INSERT INTO drawn_vehicles(id, owner_player_id, name, source_file_id, side_source_file_id, generator_version, mesh_json, look_json, model_code, business_operation_id, vehicle_type)
+                    VALUES (?, ?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), ?, ?, ?)
                     """).params(id, player, name, body.sourceFileId(), body.sideSourceFileId(), body.mesh().path("version").asInt(),
-                        json.writeValueAsString(body.mesh()), json.writeValueAsString(body.look()), model.code(), operation).update();
+                        json.writeValueAsString(body.mesh()), json.writeValueAsString(body.look()), modelCode, operation, type).update();
             } catch (org.springframework.dao.DuplicateKeyException e) {
                 throw new ApiProblem(409, "DRAWN_VEHICLE_SOURCE_USED", "이 그림은 이미 다른 탈것으로 저장했어요.");
             }
@@ -128,6 +157,7 @@ public class DrawnVehicleService {
         UUID active = activeId(player).orElse(null);
         List<Map<String, Object>> items = new ArrayList<>();
         for (Row r : rows(player)) {
+            if (!CAR.equals(r.vehicleType())) continue; // 차고 목록은 자동차만 (보트는 BoatService.overview)
             Map<String, Object> v = new LinkedHashMap<>();
             v.put("id", r.id());
             v.put("name", r.name());
@@ -159,6 +189,9 @@ public class DrawnVehicleService {
         UUID player = lockPlayer(account);
         Row r = db.sql(SELECT + " AND d.id = ? FOR UPDATE OF d").params(player, id).query(this::map).optional()
                 .orElseThrow(DrawnVehicleService::notFound);
+        if (db.sql("SELECT EXISTS(SELECT 1 FROM vehicle_listings WHERE vehicle_asset_id=? AND status='ACTIVE')")
+                .param(id).query(Boolean.class).single())
+            throw new ApiProblem(409, "ALREADY_LISTED", "판매를 취소한 뒤 차량을 수정해 주세요.");
         if (body.revision() == null || body.revision() != r.revision())
             throw new ApiProblem(409, "DRAWN_VEHICLE_CONFLICT", "다른 곳에서 먼저 바뀌었어요. 최신 모습을 다시 불러왔어요.",
                     Map.of("revision", r.revision()));
@@ -178,7 +211,7 @@ public class DrawnVehicleService {
             mesh = changed;
         }
         String modelCode = r.modelCode();
-        if (body.modelCode() != null) {
+        if (body.modelCode() != null && !BOAT.equals(r.vehicleType())) {
             var model = models.requireDrawableOwned(player, body.modelCode());
             models.requireGradeRoom(player, model.gradeCode(), null, id);
             modelCode = model.code();
@@ -196,6 +229,14 @@ public class DrawnVehicleService {
     public void delete(UUID account, UUID id) {
         UUID player = lockPlayer(account);
         Row r = row(player, id).orElseThrow(DrawnVehicleService::notFound);
+        if (BOAT.equals(r.vehicleType())) {
+            if (db.sql("SELECT EXISTS(SELECT 1 FROM player_active_boats WHERE player_id = ? AND drawn_vehicle_id = ?)").params(player, id)
+                    .query(Boolean.class).single())
+                throw new ApiProblem(409, "BOAT_IN_USE", "물에 띄운 보트예요. 선착장에서 회수한 뒤 지워 주세요.");
+            db.sql("DELETE FROM player_boat_selections WHERE player_id = ? AND drawn_vehicle_id = ?").params(player, id).update();
+        }
+        db.sql("UPDATE vehicle_listings SET status='CANCELLED', cancelled_at=now(), listing_version=listing_version+1 WHERE vehicle_asset_id=? AND seller_player_id=? AND status='ACTIVE'")
+                .params(id, player).update();
         db.sql("DELETE FROM player_drawn_vehicle_selections WHERE player_id = ? AND drawn_vehicle_id = ?").params(player, id).update();
         db.sql("UPDATE drawn_vehicles SET deleted_at = now(), updated_at = now() WHERE id = ?").param(id).update();
         for (UUID file : java.util.Arrays.asList(r.sourceFileId(), r.sideSourceFileId()))
@@ -208,6 +249,8 @@ public class DrawnVehicleService {
     public Map<String, Object> select(UUID account, UUID id) {
         UUID player = lockPlayer(account);
         Row r = row(player, id).orElseThrow(DrawnVehicleService::notFound);
+        if (BOAT.equals(r.vehicleType()))
+            throw new ApiProblem(422, "DRAWN_VEHICLE_IS_BOAT", "보트는 도로에서 탈 수 없어요. 선착장에서 꺼내 주세요.");
         db.sql("""
             INSERT INTO player_drawn_vehicle_selections(player_id, drawn_vehicle_id) VALUES (?, ?)
             ON CONFLICT (player_id) DO UPDATE SET drawn_vehicle_id = EXCLUDED.drawn_vehicle_id, updated_at = now()
@@ -236,7 +279,7 @@ public class DrawnVehicleService {
         return db.sql("""
             SELECT d.id, d.revision FROM player_drawn_vehicle_selections s
             JOIN drawn_vehicles d ON d.id = s.drawn_vehicle_id AND d.owner_player_id = s.player_id
-            WHERE s.player_id = ? AND d.deleted_at IS NULL AND d.hidden_at IS NULL
+            WHERE s.player_id = ? AND d.deleted_at IS NULL AND d.hidden_at IS NULL AND d.vehicle_type = 'CAR'
             """).param(player).query((rs, i) -> new Shared(rs.getObject("id", UUID.class), rs.getLong("revision"))).optional();
     }
 
@@ -248,8 +291,9 @@ public class DrawnVehicleService {
     public Map<String, Object> sharedBody(UUID id) {
         return db.sql("""
             SELECT d.id, d.revision, d.mesh_json::text AS mesh, d.look_json::text AS look FROM drawn_vehicles d
-            JOIN player_drawn_vehicle_selections s ON s.drawn_vehicle_id = d.id AND s.player_id = d.owner_player_id
             WHERE d.id = ? AND d.deleted_at IS NULL AND d.hidden_at IS NULL
+              AND (EXISTS (SELECT 1 FROM player_drawn_vehicle_selections s WHERE s.drawn_vehicle_id = d.id AND s.player_id = d.owner_player_id)
+                OR EXISTS (SELECT 1 FROM player_active_boats b WHERE b.drawn_vehicle_id = d.id AND b.player_id = d.owner_player_id))
             """).param(id).query((rs, i) -> {
                 Map<String, Object> v = new LinkedHashMap<>();
                 v.put("id", rs.getObject("id", UUID.class));
@@ -263,12 +307,12 @@ public class DrawnVehicleService {
     // ---------- 내부 ----------
 
     record Row(UUID id, String name, UUID sourceFileId, String storageKey, JsonNode mesh, JsonNode look, String modelCode,
-            long revision, java.time.Instant createdAt, java.time.Instant updatedAt, UUID sideSourceFileId, String sideStorageKey) {}
+            long revision, java.time.Instant createdAt, java.time.Instant updatedAt, UUID sideSourceFileId, String sideStorageKey, String vehicleType) {}
 
     private static final String SELECT = """
         SELECT d.id, d.name, d.source_file_id, u.storage_key, u.purged_at, d.mesh_json::text AS mesh, d.look_json::text AS look,
                d.model_code, d.revision, d.created_at, d.updated_at,
-               d.side_source_file_id, s.storage_key AS side_storage_key, s.purged_at AS side_purged_at
+               d.side_source_file_id, s.storage_key AS side_storage_key, s.purged_at AS side_purged_at, d.vehicle_type
         FROM drawn_vehicles d LEFT JOIN uploaded_files u ON u.id = d.source_file_id
              LEFT JOIN uploaded_files s ON s.id = d.side_source_file_id
         WHERE d.owner_player_id = ? AND d.deleted_at IS NULL
@@ -279,7 +323,8 @@ public class DrawnVehicleService {
         return new Row(rs.getObject("id", UUID.class), rs.getString("name"), rs.getObject("source_file_id", UUID.class), key,
                 json.readTree(rs.getString("mesh")), json.readTree(rs.getString("look")), rs.getString("model_code"),
                 rs.getLong("revision"), rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant(),
-                rs.getObject("side_source_file_id", UUID.class), rs.getTimestamp("side_purged_at") == null ? rs.getString("side_storage_key") : null);
+                rs.getObject("side_source_file_id", UUID.class), rs.getTimestamp("side_purged_at") == null ? rs.getString("side_storage_key") : null,
+                rs.getString("vehicle_type"));
     }
 
     private Optional<Row> row(UUID player, UUID id) {
@@ -299,6 +344,7 @@ public class DrawnVehicleService {
         Map<String, Object> v = new LinkedHashMap<>();
         v.put("id", r.id());
         v.put("name", r.name());
+        v.put("vehicleType", r.vehicleType());
         v.put("revision", r.revision());
         v.put("modelCode", r.modelCode());
         // 성능은 모델로만: 지금도 가지고 있어야 그 모델 physics (없으면 기본 모델)

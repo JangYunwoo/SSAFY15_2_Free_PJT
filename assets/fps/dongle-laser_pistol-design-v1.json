@@ -1,0 +1,2534 @@
+{
+  "schema": 1,
+  "id": "laser_pistol",
+  "sourceGlb": "frontend/public/fps-assets/dongle-laser_pistol-v1.glb",
+  "reference": "assets/fps/blueprints/laser_pistol.png",
+  "referenceSha": "977d054154d9599f6e9ce5d09a5b799a0ce488631a1e993f833e5661e62fbd03",
+  "blend": "assets/fps/dongle-laser_pistol-design-v1.blend",
+  "glb": "frontend/public/fps-assets/dongle-laser_pistol-design-v1.glb",
+  "primaryPanel": {
+    "view": "side",
+    "rectPx": [
+      302,
+      19,
+      1080,
+      550
+    ]
+  },
+  "secondaryPanels": [
+    [
+      42,
+      643,
+      570,
+      220
+    ],
+    [
+      656,
+      580,
+      220,
+      350
+    ],
+    [
+      949,
+      580,
+      536,
+      347
+    ]
+  ],
+  "registration": {
+    "originPx": [
+      302,
+      204
+    ],
+    "zAtOrigin": -0.35,
+    "yAtOrigin": 0.01,
+    "unitsPerPixel": [
+      0.00039,
+      0.00031
+    ],
+    "note": "Side fitted to source overall length; compressed vertically for frozen sight ray. Lateral accents use front view for width."
+  },
+  "materials": {
+    "jade": {
+      "color": [
+        0.25,
+        0.34,
+        0.22
+      ],
+      "roughness": 0.43
+    },
+    "gold": {
+      "color": [
+        0.72,
+        0.37,
+        0.09
+      ],
+      "metallic": 0.65,
+      "roughness": 0.3
+    },
+    "cream": {
+      "color": [
+        0.88,
+        0.72,
+        0.45
+      ],
+      "roughness": 0.4
+    },
+    "amber": {
+      "color": [
+        0.95,
+        0.31,
+        0.025
+      ],
+      "emission": [
+        0.5,
+        0.13,
+        0.01
+      ],
+      "roughness": 0.25
+    },
+    "dark": {
+      "color": [
+        0.23,
+        0.09,
+        0.025
+      ],
+      "roughness": 0.4
+    }
+  },
+  "partrecipes": {
+    "curved receiver": {
+      "owner": "chassis",
+      "kind": "contour",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary"
+      },
+      "points": [
+        [
+          640,
+          101
+        ],
+        [
+          735,
+          91
+        ],
+        [
+          807,
+          79
+        ],
+        [
+          839,
+          30
+        ],
+        [
+          881,
+          21
+        ],
+        [
+          979,
+          25
+        ],
+        [
+          1010,
+          54
+        ],
+        [
+          1034,
+          116
+        ],
+        [
+          1049,
+          203
+        ],
+        [
+          1031,
+          273
+        ],
+        [
+          968,
+          287
+        ],
+        [
+          865,
+          279
+        ],
+        [
+          799,
+          292
+        ],
+        [
+          741,
+          338
+        ],
+        [
+          664,
+          327
+        ]
+      ],
+      "depth": 0.075,
+      "x": 0,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "seed body gold": {
+      "owner": "chassis",
+      "kind": "ellipsoid",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted visible boundary"
+      },
+      "center": [
+        537,
+        203
+      ],
+      "radii": [
+        185,
+        172
+      ],
+      "depth": 0.12,
+      "x": 0,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "seed shell": {
+      "owner": "chassis",
+      "kind": "ellipsoid",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted visible boundary"
+      },
+      "center": [
+        540,
+        203
+      ],
+      "radii": [
+        157,
+        143
+      ],
+      "depth": 0.18,
+      "x": 0,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear lantern housing": {
+      "owner": "chassis",
+      "kind": "ellipsoid",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted visible boundary"
+      },
+      "center": [
+        1168,
+        166
+      ],
+      "radii": [
+        181,
+        105
+      ],
+      "depth": 0.09,
+      "x": 0,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear lantern amber": {
+      "owner": "chassis",
+      "kind": "ellipsoid",
+      "material": "amber",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted visible boundary"
+      },
+      "center": [
+        1170,
+        166
+      ],
+      "radii": [
+        143,
+        90
+      ],
+      "depth": 0.14,
+      "x": 0,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear end cap": {
+      "owner": "chassis",
+      "kind": "ellipsoid",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted visible boundary"
+      },
+      "center": [
+        1328,
+        165
+      ],
+      "radii": [
+        49,
+        73
+      ],
+      "depth": 0.09,
+      "x": 0,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle flower rim": {
+      "owner": "chassis",
+      "kind": "ellipsoid",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted visible boundary"
+      },
+      "center": [
+        383,
+        203
+      ],
+      "radii": [
+        66,
+        94
+      ],
+      "depth": 0.065,
+      "x": 0,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle glass": {
+      "owner": "chassis",
+      "kind": "ellipsoid",
+      "material": "amber",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted visible boundary"
+      },
+      "center": [
+        361,
+        204
+      ],
+      "radii": [
+        48,
+        66
+      ],
+      "depth": 0.05,
+      "x": 0,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "seed ivory leaf": {
+      "owner": "chassis",
+      "kind": "contour",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary"
+      },
+      "points": [
+        [
+          410,
+          201
+        ],
+        [
+          439,
+          172
+        ],
+        [
+          486,
+          147
+        ],
+        [
+          532,
+          146
+        ],
+        [
+          576,
+          157
+        ],
+        [
+          644,
+          203
+        ],
+        [
+          592,
+          241
+        ],
+        [
+          544,
+          263
+        ],
+        [
+          493,
+          263
+        ],
+        [
+          450,
+          245
+        ]
+      ],
+      "depth": 0.018,
+      "x": -0.084,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip gold border": {
+      "owner": "chassis",
+      "kind": "contour",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary"
+      },
+      "points": [
+        [
+          1004,
+          268
+        ],
+        [
+          1083,
+          261
+        ],
+        [
+          1134,
+          298
+        ],
+        [
+          1181,
+          369
+        ],
+        [
+          1227,
+          443
+        ],
+        [
+          1244,
+          495
+        ],
+        [
+          1226,
+          528
+        ],
+        [
+          1164,
+          548
+        ],
+        [
+          1062,
+          550
+        ],
+        [
+          1016,
+          526
+        ],
+        [
+          1011,
+          468
+        ],
+        [
+          995,
+          419
+        ],
+        [
+          966,
+          388
+        ],
+        [
+          963,
+          318
+        ]
+      ],
+      "depth": 0.07,
+      "x": 0,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip jade inset": {
+      "owner": "chassis",
+      "kind": "contour",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary"
+      },
+      "points": [
+        [
+          1027,
+          289
+        ],
+        [
+          1086,
+          286
+        ],
+        [
+          1120,
+          316
+        ],
+        [
+          1152,
+          368
+        ],
+        [
+          1185,
+          421
+        ],
+        [
+          1220,
+          489
+        ],
+        [
+          1197,
+          512
+        ],
+        [
+          1137,
+          526
+        ],
+        [
+          1050,
+          525
+        ],
+        [
+          1040,
+          469
+        ],
+        [
+          1022,
+          420
+        ],
+        [
+          1004,
+          389
+        ],
+        [
+          988,
+          364
+        ],
+        [
+          996,
+          317
+        ]
+      ],
+      "depth": 0.075,
+      "x": 0,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "receiver gold upper trim": {
+      "owner": "chassis",
+      "kind": "tube",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted trim centerline"
+      },
+      "points": [
+        [
+          700,
+          135
+        ],
+        [
+          768,
+          127
+        ],
+        [
+          826,
+          109
+        ],
+        [
+          880,
+          94
+        ],
+        [
+          971,
+          81
+        ],
+        [
+          1005,
+          62
+        ]
+      ],
+      "radius": 0.005,
+      "x": -0.041,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "trigger guard": {
+      "owner": "chassis",
+      "kind": "tube",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted trim centerline"
+      },
+      "points": [
+        [
+          776,
+          279
+        ],
+        [
+          771,
+          332
+        ],
+        [
+          781,
+          387
+        ],
+        [
+          810,
+          417
+        ],
+        [
+          863,
+          425
+        ],
+        [
+          946,
+          425
+        ],
+        [
+          986,
+          407
+        ],
+        [
+          1004,
+          366
+        ],
+        [
+          1005,
+          315
+        ]
+      ],
+      "radius": 0.009,
+      "x": -0.041,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "trigger": {
+      "owner": "chassis",
+      "kind": "contour",
+      "material": "amber",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary"
+      },
+      "points": [
+        [
+          878,
+          282
+        ],
+        [
+          968,
+          286
+        ],
+        [
+          969,
+          326
+        ],
+        [
+          946,
+          358
+        ],
+        [
+          912,
+          380
+        ],
+        [
+          875,
+          390
+        ],
+        [
+          863,
+          382
+        ],
+        [
+          889,
+          355
+        ],
+        [
+          897,
+          320
+        ]
+      ],
+      "depth": 0.025,
+      "x": 0,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "band": {
+      "owner": "chassis",
+      "kind": "contour",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary"
+      },
+      "points": [
+        [
+          666,
+          73
+        ],
+        [
+          704,
+          73
+        ],
+        [
+          741,
+          91
+        ],
+        [
+          751,
+          123
+        ],
+        [
+          749,
+          272
+        ],
+        [
+          725,
+          328
+        ],
+        [
+          690,
+          339
+        ],
+        [
+          663,
+          321
+        ],
+        [
+          682,
+          261
+        ],
+        [
+          684,
+          138
+        ]
+      ],
+      "depth": 0.13,
+      "x": 0,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "band rivet": {
+      "owner": "chassis",
+      "kind": "ellipsoid",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted visible boundary"
+      },
+      "center": [
+        724,
+        199
+      ],
+      "radii": [
+        22,
+        22
+      ],
+      "depth": 0.02,
+      "x": -0.075,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vine stem -1": {
+      "owner": "chassis",
+      "kind": "tube",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted trim centerline"
+      },
+      "points": [
+        [
+          814,
+          252
+        ],
+        [
+          858,
+          227
+        ],
+        [
+          889,
+          206
+        ],
+        [
+          928,
+          185
+        ],
+        [
+          971,
+          166
+        ]
+      ],
+      "radius": 0.0025,
+      "x": -0.047,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vine leaf -1 0": {
+      "owner": "chassis",
+      "kind": "ellipsoid",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted visible boundary"
+      },
+      "center": [
+        834,
+        214
+      ],
+      "radii": [
+        13,
+        17
+      ],
+      "depth": 0.008,
+      "x": -0.047,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vine leaf -1 1": {
+      "owner": "chassis",
+      "kind": "ellipsoid",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted visible boundary"
+      },
+      "center": [
+        899,
+        178
+      ],
+      "radii": [
+        15,
+        25
+      ],
+      "depth": 0.008,
+      "x": -0.047,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vine leaf -1 2": {
+      "owner": "chassis",
+      "kind": "ellipsoid",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted visible boundary"
+      },
+      "center": [
+        973,
+        170
+      ],
+      "radii": [
+        20,
+        16
+      ],
+      "depth": 0.008,
+      "x": -0.047,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vine leaf -1 3": {
+      "owner": "chassis",
+      "kind": "ellipsoid",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted visible boundary"
+      },
+      "center": [
+        956,
+        219
+      ],
+      "radii": [
+        24,
+        12
+      ],
+      "depth": 0.008,
+      "x": -0.047,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip vine -1": {
+      "owner": "chassis",
+      "kind": "tube",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted trim centerline"
+      },
+      "points": [
+        [
+          1105,
+          508
+        ],
+        [
+          1139,
+          476
+        ],
+        [
+          1155,
+          436
+        ],
+        [
+          1145,
+          399
+        ]
+      ],
+      "radius": 0.002,
+      "x": -0.047,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip leaf -1 0": {
+      "owner": "chassis",
+      "kind": "ellipsoid",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted visible boundary"
+      },
+      "center": [
+        1142,
+        399
+      ],
+      "radii": [
+        14,
+        23
+      ],
+      "depth": 0.008,
+      "x": -0.047,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip leaf -1 1": {
+      "owner": "chassis",
+      "kind": "ellipsoid",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted visible boundary"
+      },
+      "center": [
+        1122,
+        458
+      ],
+      "radii": [
+        20,
+        12
+      ],
+      "depth": 0.008,
+      "x": -0.047,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip leaf -1 2": {
+      "owner": "chassis",
+      "kind": "ellipsoid",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted visible boundary"
+      },
+      "center": [
+        1178,
+        448
+      ],
+      "radii": [
+        19,
+        12
+      ],
+      "depth": 0.008,
+      "x": -0.047,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vine stem 1": {
+      "owner": "chassis",
+      "kind": "tube",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted trim centerline"
+      },
+      "points": [
+        [
+          814,
+          252
+        ],
+        [
+          858,
+          227
+        ],
+        [
+          889,
+          206
+        ],
+        [
+          928,
+          185
+        ],
+        [
+          971,
+          166
+        ]
+      ],
+      "radius": 0.0025,
+      "x": 0.047,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vine leaf 1 0": {
+      "owner": "chassis",
+      "kind": "ellipsoid",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted visible boundary"
+      },
+      "center": [
+        834,
+        214
+      ],
+      "radii": [
+        13,
+        17
+      ],
+      "depth": 0.008,
+      "x": 0.047,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vine leaf 1 1": {
+      "owner": "chassis",
+      "kind": "ellipsoid",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted visible boundary"
+      },
+      "center": [
+        899,
+        178
+      ],
+      "radii": [
+        15,
+        25
+      ],
+      "depth": 0.008,
+      "x": 0.047,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vine leaf 1 2": {
+      "owner": "chassis",
+      "kind": "ellipsoid",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted visible boundary"
+      },
+      "center": [
+        973,
+        170
+      ],
+      "radii": [
+        20,
+        16
+      ],
+      "depth": 0.008,
+      "x": 0.047,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "vine leaf 1 3": {
+      "owner": "chassis",
+      "kind": "ellipsoid",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted visible boundary"
+      },
+      "center": [
+        956,
+        219
+      ],
+      "radii": [
+        24,
+        12
+      ],
+      "depth": 0.008,
+      "x": 0.047,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip vine 1": {
+      "owner": "chassis",
+      "kind": "tube",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted trim centerline"
+      },
+      "points": [
+        [
+          1105,
+          508
+        ],
+        [
+          1139,
+          476
+        ],
+        [
+          1155,
+          436
+        ],
+        [
+          1145,
+          399
+        ]
+      ],
+      "radius": 0.002,
+      "x": 0.047,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip leaf 1 0": {
+      "owner": "chassis",
+      "kind": "ellipsoid",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted visible boundary"
+      },
+      "center": [
+        1142,
+        399
+      ],
+      "radii": [
+        14,
+        23
+      ],
+      "depth": 0.008,
+      "x": 0.047,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip leaf 1 1": {
+      "owner": "chassis",
+      "kind": "ellipsoid",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted visible boundary"
+      },
+      "center": [
+        1122,
+        458
+      ],
+      "radii": [
+        20,
+        12
+      ],
+      "depth": 0.008,
+      "x": 0.047,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip leaf 1 2": {
+      "owner": "chassis",
+      "kind": "ellipsoid",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted visible boundary"
+      },
+      "center": [
+        1178,
+        448
+      ],
+      "radii": [
+        19,
+        12
+      ],
+      "depth": 0.008,
+      "x": 0.047,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "moving cell inner glow": {
+      "owner": "energy cell",
+      "kind": "ellipsoid",
+      "material": "amber",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted visible boundary"
+      },
+      "center": [
+        1170,
+        166
+      ],
+      "radii": [
+        100,
+        60
+      ],
+      "depth": 0.045,
+      "x": 0,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "moving cell rear collar": {
+      "owner": "cell base",
+      "kind": "ellipsoid",
+      "material": "gold",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted visible boundary"
+      },
+      "center": [
+        1271,
+        166
+      ],
+      "radii": [
+        20,
+        90
+      ],
+      "depth": 0.1,
+      "x": 0,
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bolt accent": {
+      "owner": "bolt slide",
+      "kind": "ellipsoid",
+      "material": "cream",
+      "animationOwner": "bolt",
+      "evidence": {
+        "panel": "primary side",
+        "method": "fitted visible boundary"
+      },
+      "center": [
+        724,
+        199
+      ],
+      "radii": [
+        10,
+        10
+      ],
+      "depth": 0.01,
+      "x": -0.085,
+      "originalNodeIndex": 0,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    }
+  },
+  "retainedNodes": [],
+  "retentionReasons": {
+    "front bead": "Frozen aiming sight",
+    "front tower": "Frozen aiming sight",
+    "rear sight base": "Frozen aiming sight",
+    "rear sight ear": "Frozen aiming sight",
+    "rear sight ear.001": "Frozen aiming sight"
+  },
+  "distinctFeatures": [
+    "bulbous seed front",
+    "ivory leaf",
+    "rear amber lantern",
+    "curved floral grip"
+  ],
+  "masks": {
+    "method": "manual outline tracing from side panel"
+  },
+  "landmarks": {
+    "muzzle": [
+      302,
+      204
+    ],
+    "leafTip": [
+      644,
+      203
+    ],
+    "lanternEnd": [
+      1379,
+      166
+    ],
+    "gripBase": [
+      1100,
+      550
+    ]
+  },
+  "depthEvidence": "Front and top reference imply a round seed body and narrower lantern. Reverse surface inferred. AI-generated views disagree on the exact lantern proportions.",
+  "limitations": "Side projection compressed vertically for sight clearance; leaf motifs and glass translucency are approximated with opaque solids.",
+  "renderCameras": {
+    "side": {
+      "orthographicScale": 0.4769655466079712,
+      "pixelProjectionBasis": [
+        [
+          -171.83765172958374,
+          152.36696004867554
+        ],
+        [
+          -171.1017608642578,
+          152.36696004867554
+        ],
+        [
+          -171.83765172958374,
+          152.9518961906433
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "reverse": {
+      "orthographicScale": 0.4769655168056488,
+      "pixelProjectionBasis": [
+        [
+          1071.8376517295837,
+          152.36692428588867
+        ],
+        [
+          1071.1017608642578,
+          152.36692428588867
+        ],
+        [
+          1071.8376517295837,
+          152.9518961906433
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "top": {
+      "orthographicScale": 0.7590731382369995,
+      "pixelProjectionBasis": [
+        [
+          451.7784655094147,
+          -90.73305130004883
+        ],
+        [
+          451.7784655094147,
+          -90.27063846588135
+        ],
+        [
+          451.7784655094147,
+          -90.73305130004883
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "underside": {
+      "orthographicScale": 0.7590732574462891,
+      "pixelProjectionBasis": [
+        [
+          448.2218563556671,
+          -90.73269367218018
+        ],
+        [
+          448.2218563556671,
+          -90.2702808380127
+        ],
+        [
+          448.2218563556671,
+          -90.73269367218018
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "front": {
+      "orthographicScale": 0.457317054271698,
+      "pixelProjectionBasis": [
+        [
+          447.0479875802994,
+          146.02410793304443
+        ],
+        [
+          447.0479875802994,
+          146.02410793304443
+        ],
+        [
+          447.0479875802994,
+          146.63418531417847
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "three-quarter": {
+      "orthographicScale": 0.6237576007843018,
+      "pixelProjectionBasis": [
+        [
+          127.10024267435074,
+          324.59585666656494
+        ],
+        [
+          127.48049944639206,
+          324.44204092025757
+        ],
+        [
+          127.10024267435074,
+          325.01125931739807
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    }
+  },
+  "buildReport": {
+    "id": "laser_pistol",
+    "sourceSha": "393db7283af3bb9bf43bf21bcdc796f5fa553e746c24fa2c194f59dd1663850d",
+    "outputSha": "a1766b3db9d893d08d858fa5722479bac25b1f02c8bdfc7c13b0298a51c6af90",
+    "bytes": 2547192,
+    "originalBytesRetained": 87740,
+    "newTriangles": 28672,
+    "generatedSolidCount": 37,
+    "partTopology": [
+      {
+        "part": "curved receiver",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0008110614875711113
+      },
+      {
+        "part": "seed body gold",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0009514359359685605
+      },
+      {
+        "part": "seed shell",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0010069464263656948
+      },
+      {
+        "part": "rear lantern housing",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0004261951847411474
+      },
+      {
+        "part": "rear lantern amber",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00044895700265486243
+      },
+      {
+        "part": "rear end cap",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.021574250959019e-05
+      },
+      {
+        "part": "muzzle flower rim",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00010048083631888292
+      },
+      {
+        "part": "muzzle glass",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.9468744577396255e-05
+      },
+      {
+        "part": "seed ivory leaf",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.828442954310481e-05
+      },
+      {
+        "part": "grip gold border",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00045728825811033804
+      },
+      {
+        "part": "grip jade inset",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00030894857524887005
+      },
+      {
+        "part": "receiver gold upper trim",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.103686195009489e-06
+      },
+      {
+        "part": "trigger guard",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.527750974912546e-05
+      },
+      {
+        "part": "trigger",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.9871423103800795e-05
+      },
+      {
+        "part": "band",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0002610697082051503
+      },
+      {
+        "part": "band rivet",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.4119792813967067e-06
+      },
+      {
+        "part": "vine stem -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2533420892670107e-06
+      },
+      {
+        "part": "vine leaf -1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.405349699033089e-07
+      },
+      {
+        "part": "vine leaf -1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.475140636383282e-07
+      },
+      {
+        "part": "vine leaf -1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.37878634792223e-07
+      },
+      {
+        "part": "vine leaf -1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.740908711881343e-07
+      },
+      {
+        "part": "grip vine -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.937862852711676e-07
+      },
+      {
+        "part": "grip leaf -1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.418654670034337e-07
+      },
+      {
+        "part": "grip leaf -1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.784090303591574e-07
+      },
+      {
+        "part": "grip leaf -1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.5448856223897617e-07
+      },
+      {
+        "part": "vine stem 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2533420892670096e-06
+      },
+      {
+        "part": "vine leaf 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.4053496990331057e-07
+      },
+      {
+        "part": "vine leaf 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.475140636383286e-07
+      },
+      {
+        "part": "vine leaf 1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.378786347922247e-07
+      },
+      {
+        "part": "vine leaf 1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.740908711881344e-07
+      },
+      {
+        "part": "grip vine 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.937862852711669e-07
+      },
+      {
+        "part": "grip leaf 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.418654670034318e-07
+      },
+      {
+        "part": "grip leaf 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.784090303591559e-07
+      },
+      {
+        "part": "grip leaf 1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.544885622389756e-07
+      },
+      {
+        "part": "moving cell inner glow",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.727627145451841e-05
+      },
+      {
+        "part": "moving cell rear collar",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.485084836575386e-05
+      },
+      {
+        "part": "bolt accent",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.491714556408562e-07
+      }
+    ],
+    "retiredCosmeticNodes": [
+      "emitter barrel",
+      "emitter core",
+      "emitter rim",
+      "front bead",
+      "front tower",
+      "grip",
+      "lower frame",
+      "rear sight base",
+      "rear sight ear",
+      "rear sight ear.001",
+      "receiver panel",
+      "triangular emitter prong",
+      "triangular emitter prong.001"
+    ],
+    "retainedNodes": [],
+    "renderProof": {
+      "side": ".audit/fps-blueprint-pilot-laser_pistol-side.png",
+      "cosmetic-side": ".audit/fps-blueprint-pilot-laser_pistol-cosmetic-side.png",
+      "reverse": ".audit/fps-blueprint-pilot-laser_pistol-reverse.png",
+      "top": ".audit/fps-blueprint-pilot-laser_pistol-top.png",
+      "underside": ".audit/fps-blueprint-pilot-laser_pistol-underside.png",
+      "front": ".audit/fps-blueprint-pilot-laser_pistol-front.png",
+      "three-quarter": ".audit/fps-blueprint-pilot-laser_pistol-three-quarter.png",
+      "Reload-0.5": ".audit/fps-blueprint-pilot-laser_pistol-reload-0.5.png",
+      "Reload-1.0": ".audit/fps-blueprint-pilot-laser_pistol-reload-1.0.png"
+    },
+    "nodeJsonExact": true,
+    "originalAccessorsExact": true,
+    "originalBinaryPrefixExact": true,
+    "sourceVisibleBounds": {
+      "min": [
+        -0.061000000685453415,
+        -0.20999999344348907,
+        -0.3499999940395355
+      ],
+      "max": [
+        0.05900000035762787,
+        0.14000000059604645,
+        0.07499999552965164
+      ],
+      "dimensions": [
+        0.12000000104308128,
+        0.3499999940395355,
+        0.42499998956918716
+      ]
+    },
+    "outputVisibleBounds": {
+      "min": [
+        -0.09300000220537186,
+        -0.0972599983215332,
+        -0.34571000933647156
+      ],
+      "max": [
+        0.09000000357627869,
+        0.06673000007867813,
+        0.06925000250339508
+      ],
+      "dimensions": [
+        0.18300000578165054,
+        0.16398999840021133,
+        0.41496001183986664
+      ]
+    },
+    "dimensionRatios": [
+      1.5250000349245962,
+      0.46854286055126976,
+      0.9763765224100409
+    ],
+    "centralSightRayOccluders": [],
+    "provenance": {
+      "schema": 1,
+      "mode": "verified-existing",
+      "buildInputSha": "2f3324be631b878a30dcbcf1dc9b6ab32427a2c0f1868e873f605eadd00c0e82",
+      "builderSha": "ac92f1a1d2fb48fc7b9a235a81a51178d72b7208f5b7cdcf2f7f2d9925587c90",
+      "canonicalizerSha": "ce3712a7b0deb083ee1ab9e7d31148e513ce345dcd20ea44e742f64fec085282",
+      "sourceSha": "393db7283af3bb9bf43bf21bcdc796f5fa553e746c24fa2c194f59dd1663850d",
+      "outputSha": "a1766b3db9d893d08d858fa5722479bac25b1f02c8bdfc7c13b0298a51c6af90",
+      "blend": {
+        "path": "assets/fps/dongle-laser_pistol-design-v1.blend",
+        "sha256": "0b423226e7685e3ec806129f160875af46425a528c7e298cc0bb985d7936d5c9"
+      },
+      "renderProof": {
+        "side": {
+          "path": ".audit/fps-blueprint-pilot-laser_pistol-side.png",
+          "sha256": "312d0fc9478964ac204f5037acdbae5bf059a9625f54217eb6e9c91450d21e38"
+        },
+        "cosmetic-side": {
+          "path": ".audit/fps-blueprint-pilot-laser_pistol-cosmetic-side.png",
+          "sha256": "6d16f0af813291657a417769d80a0bd1d9f1aca59812f830d752f045c8f76ccc"
+        },
+        "reverse": {
+          "path": ".audit/fps-blueprint-pilot-laser_pistol-reverse.png",
+          "sha256": "0970544ddaf00b8014d27bcf50025030249a5c6bbaa5c1e7d0d27b4d225146f4"
+        },
+        "top": {
+          "path": ".audit/fps-blueprint-pilot-laser_pistol-top.png",
+          "sha256": "fb1f774750b3818a9115b707d1ce5958f4b86286d4db141d2c45345e0ca3a908"
+        },
+        "underside": {
+          "path": ".audit/fps-blueprint-pilot-laser_pistol-underside.png",
+          "sha256": "5a821120e64ad42c96532173ecf4118cc126c430689dc56ff7d4fc0321a971be"
+        },
+        "front": {
+          "path": ".audit/fps-blueprint-pilot-laser_pistol-front.png",
+          "sha256": "869e7026dc5c43f646c67bf240df02dffa784f6be679cda6b0c59a131474668b"
+        },
+        "three-quarter": {
+          "path": ".audit/fps-blueprint-pilot-laser_pistol-three-quarter.png",
+          "sha256": "d93724fdb0d9c78f4651f0c48225d4fe1ad691b57b07cafece127540c24064e4"
+        },
+        "Reload-0.5": {
+          "path": ".audit/fps-blueprint-pilot-laser_pistol-reload-0.5.png",
+          "sha256": "db44cd447402dae5e3b3c56020babd51841721590c30cb359b2d3b7931d98b76"
+        },
+        "Reload-1.0": {
+          "path": ".audit/fps-blueprint-pilot-laser_pistol-reload-1.0.png",
+          "sha256": "8301efec30d3292c118e22c7321d5c766d65245e7c5fc9a5d59b730662c69cf8"
+        }
+      }
+    }
+  },
+  "retiredNodes": [
+    {
+      "node": "emitter barrel",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "curved receiver",
+        "seed body gold",
+        "seed shell",
+        "rear lantern housing",
+        "rear lantern amber",
+        "rear end cap",
+        "muzzle flower rim",
+        "muzzle glass",
+        "seed ivory leaf",
+        "grip gold border",
+        "grip jade inset",
+        "receiver gold upper trim",
+        "trigger guard",
+        "trigger",
+        "band",
+        "band rivet",
+        "vine stem -1",
+        "vine leaf -1 0",
+        "vine leaf -1 1",
+        "vine leaf -1 2",
+        "vine leaf -1 3",
+        "grip vine -1",
+        "grip leaf -1 0",
+        "grip leaf -1 1",
+        "grip leaf -1 2",
+        "vine stem 1",
+        "vine leaf 1 0",
+        "vine leaf 1 1",
+        "vine leaf 1 2",
+        "vine leaf 1 3",
+        "grip vine 1",
+        "grip leaf 1 0",
+        "grip leaf 1 1",
+        "grip leaf 1 2"
+      ]
+    },
+    {
+      "node": "emitter core",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "curved receiver",
+        "seed body gold",
+        "seed shell",
+        "rear lantern housing",
+        "rear lantern amber",
+        "rear end cap",
+        "muzzle flower rim",
+        "muzzle glass",
+        "seed ivory leaf",
+        "grip gold border",
+        "grip jade inset",
+        "receiver gold upper trim",
+        "trigger guard",
+        "trigger",
+        "band",
+        "band rivet",
+        "vine stem -1",
+        "vine leaf -1 0",
+        "vine leaf -1 1",
+        "vine leaf -1 2",
+        "vine leaf -1 3",
+        "grip vine -1",
+        "grip leaf -1 0",
+        "grip leaf -1 1",
+        "grip leaf -1 2",
+        "vine stem 1",
+        "vine leaf 1 0",
+        "vine leaf 1 1",
+        "vine leaf 1 2",
+        "vine leaf 1 3",
+        "grip vine 1",
+        "grip leaf 1 0",
+        "grip leaf 1 1",
+        "grip leaf 1 2"
+      ]
+    },
+    {
+      "node": "emitter rim",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "curved receiver",
+        "seed body gold",
+        "seed shell",
+        "rear lantern housing",
+        "rear lantern amber",
+        "rear end cap",
+        "muzzle flower rim",
+        "muzzle glass",
+        "seed ivory leaf",
+        "grip gold border",
+        "grip jade inset",
+        "receiver gold upper trim",
+        "trigger guard",
+        "trigger",
+        "band",
+        "band rivet",
+        "vine stem -1",
+        "vine leaf -1 0",
+        "vine leaf -1 1",
+        "vine leaf -1 2",
+        "vine leaf -1 3",
+        "grip vine -1",
+        "grip leaf -1 0",
+        "grip leaf -1 1",
+        "grip leaf -1 2",
+        "vine stem 1",
+        "vine leaf 1 0",
+        "vine leaf 1 1",
+        "vine leaf 1 2",
+        "vine leaf 1 3",
+        "grip vine 1",
+        "grip leaf 1 0",
+        "grip leaf 1 1",
+        "grip leaf 1 2"
+      ]
+    },
+    {
+      "node": "front bead",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "curved receiver",
+        "seed body gold",
+        "seed shell",
+        "rear lantern housing",
+        "rear lantern amber",
+        "rear end cap",
+        "muzzle flower rim",
+        "muzzle glass",
+        "seed ivory leaf",
+        "grip gold border",
+        "grip jade inset",
+        "receiver gold upper trim",
+        "trigger guard",
+        "trigger",
+        "band",
+        "band rivet",
+        "vine stem -1",
+        "vine leaf -1 0",
+        "vine leaf -1 1",
+        "vine leaf -1 2",
+        "vine leaf -1 3",
+        "grip vine -1",
+        "grip leaf -1 0",
+        "grip leaf -1 1",
+        "grip leaf -1 2",
+        "vine stem 1",
+        "vine leaf 1 0",
+        "vine leaf 1 1",
+        "vine leaf 1 2",
+        "vine leaf 1 3",
+        "grip vine 1",
+        "grip leaf 1 0",
+        "grip leaf 1 1",
+        "grip leaf 1 2"
+      ]
+    },
+    {
+      "node": "front tower",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "curved receiver",
+        "seed body gold",
+        "seed shell",
+        "rear lantern housing",
+        "rear lantern amber",
+        "rear end cap",
+        "muzzle flower rim",
+        "muzzle glass",
+        "seed ivory leaf",
+        "grip gold border",
+        "grip jade inset",
+        "receiver gold upper trim",
+        "trigger guard",
+        "trigger",
+        "band",
+        "band rivet",
+        "vine stem -1",
+        "vine leaf -1 0",
+        "vine leaf -1 1",
+        "vine leaf -1 2",
+        "vine leaf -1 3",
+        "grip vine -1",
+        "grip leaf -1 0",
+        "grip leaf -1 1",
+        "grip leaf -1 2",
+        "vine stem 1",
+        "vine leaf 1 0",
+        "vine leaf 1 1",
+        "vine leaf 1 2",
+        "vine leaf 1 3",
+        "grip vine 1",
+        "grip leaf 1 0",
+        "grip leaf 1 1",
+        "grip leaf 1 2"
+      ]
+    },
+    {
+      "node": "grip",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "curved receiver",
+        "seed body gold",
+        "seed shell",
+        "rear lantern housing",
+        "rear lantern amber",
+        "rear end cap",
+        "muzzle flower rim",
+        "muzzle glass",
+        "seed ivory leaf",
+        "grip gold border",
+        "grip jade inset",
+        "receiver gold upper trim",
+        "trigger guard",
+        "trigger",
+        "band",
+        "band rivet",
+        "vine stem -1",
+        "vine leaf -1 0",
+        "vine leaf -1 1",
+        "vine leaf -1 2",
+        "vine leaf -1 3",
+        "grip vine -1",
+        "grip leaf -1 0",
+        "grip leaf -1 1",
+        "grip leaf -1 2",
+        "vine stem 1",
+        "vine leaf 1 0",
+        "vine leaf 1 1",
+        "vine leaf 1 2",
+        "vine leaf 1 3",
+        "grip vine 1",
+        "grip leaf 1 0",
+        "grip leaf 1 1",
+        "grip leaf 1 2"
+      ]
+    },
+    {
+      "node": "lower frame",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "curved receiver",
+        "seed body gold",
+        "seed shell",
+        "rear lantern housing",
+        "rear lantern amber",
+        "rear end cap",
+        "muzzle flower rim",
+        "muzzle glass",
+        "seed ivory leaf",
+        "grip gold border",
+        "grip jade inset",
+        "receiver gold upper trim",
+        "trigger guard",
+        "trigger",
+        "band",
+        "band rivet",
+        "vine stem -1",
+        "vine leaf -1 0",
+        "vine leaf -1 1",
+        "vine leaf -1 2",
+        "vine leaf -1 3",
+        "grip vine -1",
+        "grip leaf -1 0",
+        "grip leaf -1 1",
+        "grip leaf -1 2",
+        "vine stem 1",
+        "vine leaf 1 0",
+        "vine leaf 1 1",
+        "vine leaf 1 2",
+        "vine leaf 1 3",
+        "grip vine 1",
+        "grip leaf 1 0",
+        "grip leaf 1 1",
+        "grip leaf 1 2"
+      ]
+    },
+    {
+      "node": "rear sight base",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "curved receiver",
+        "seed body gold",
+        "seed shell",
+        "rear lantern housing",
+        "rear lantern amber",
+        "rear end cap",
+        "muzzle flower rim",
+        "muzzle glass",
+        "seed ivory leaf",
+        "grip gold border",
+        "grip jade inset",
+        "receiver gold upper trim",
+        "trigger guard",
+        "trigger",
+        "band",
+        "band rivet",
+        "vine stem -1",
+        "vine leaf -1 0",
+        "vine leaf -1 1",
+        "vine leaf -1 2",
+        "vine leaf -1 3",
+        "grip vine -1",
+        "grip leaf -1 0",
+        "grip leaf -1 1",
+        "grip leaf -1 2",
+        "vine stem 1",
+        "vine leaf 1 0",
+        "vine leaf 1 1",
+        "vine leaf 1 2",
+        "vine leaf 1 3",
+        "grip vine 1",
+        "grip leaf 1 0",
+        "grip leaf 1 1",
+        "grip leaf 1 2"
+      ]
+    },
+    {
+      "node": "rear sight ear",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "curved receiver",
+        "seed body gold",
+        "seed shell",
+        "rear lantern housing",
+        "rear lantern amber",
+        "rear end cap",
+        "muzzle flower rim",
+        "muzzle glass",
+        "seed ivory leaf",
+        "grip gold border",
+        "grip jade inset",
+        "receiver gold upper trim",
+        "trigger guard",
+        "trigger",
+        "band",
+        "band rivet",
+        "vine stem -1",
+        "vine leaf -1 0",
+        "vine leaf -1 1",
+        "vine leaf -1 2",
+        "vine leaf -1 3",
+        "grip vine -1",
+        "grip leaf -1 0",
+        "grip leaf -1 1",
+        "grip leaf -1 2",
+        "vine stem 1",
+        "vine leaf 1 0",
+        "vine leaf 1 1",
+        "vine leaf 1 2",
+        "vine leaf 1 3",
+        "grip vine 1",
+        "grip leaf 1 0",
+        "grip leaf 1 1",
+        "grip leaf 1 2"
+      ]
+    },
+    {
+      "node": "rear sight ear.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "curved receiver",
+        "seed body gold",
+        "seed shell",
+        "rear lantern housing",
+        "rear lantern amber",
+        "rear end cap",
+        "muzzle flower rim",
+        "muzzle glass",
+        "seed ivory leaf",
+        "grip gold border",
+        "grip jade inset",
+        "receiver gold upper trim",
+        "trigger guard",
+        "trigger",
+        "band",
+        "band rivet",
+        "vine stem -1",
+        "vine leaf -1 0",
+        "vine leaf -1 1",
+        "vine leaf -1 2",
+        "vine leaf -1 3",
+        "grip vine -1",
+        "grip leaf -1 0",
+        "grip leaf -1 1",
+        "grip leaf -1 2",
+        "vine stem 1",
+        "vine leaf 1 0",
+        "vine leaf 1 1",
+        "vine leaf 1 2",
+        "vine leaf 1 3",
+        "grip vine 1",
+        "grip leaf 1 0",
+        "grip leaf 1 1",
+        "grip leaf 1 2"
+      ]
+    },
+    {
+      "node": "receiver panel",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "curved receiver",
+        "seed body gold",
+        "seed shell",
+        "rear lantern housing",
+        "rear lantern amber",
+        "rear end cap",
+        "muzzle flower rim",
+        "muzzle glass",
+        "seed ivory leaf",
+        "grip gold border",
+        "grip jade inset",
+        "receiver gold upper trim",
+        "trigger guard",
+        "trigger",
+        "band",
+        "band rivet",
+        "vine stem -1",
+        "vine leaf -1 0",
+        "vine leaf -1 1",
+        "vine leaf -1 2",
+        "vine leaf -1 3",
+        "grip vine -1",
+        "grip leaf -1 0",
+        "grip leaf -1 1",
+        "grip leaf -1 2",
+        "vine stem 1",
+        "vine leaf 1 0",
+        "vine leaf 1 1",
+        "vine leaf 1 2",
+        "vine leaf 1 3",
+        "grip vine 1",
+        "grip leaf 1 0",
+        "grip leaf 1 1",
+        "grip leaf 1 2"
+      ]
+    },
+    {
+      "node": "triangular emitter prong",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "curved receiver",
+        "seed body gold",
+        "seed shell",
+        "rear lantern housing",
+        "rear lantern amber",
+        "rear end cap",
+        "muzzle flower rim",
+        "muzzle glass",
+        "seed ivory leaf",
+        "grip gold border",
+        "grip jade inset",
+        "receiver gold upper trim",
+        "trigger guard",
+        "trigger",
+        "band",
+        "band rivet",
+        "vine stem -1",
+        "vine leaf -1 0",
+        "vine leaf -1 1",
+        "vine leaf -1 2",
+        "vine leaf -1 3",
+        "grip vine -1",
+        "grip leaf -1 0",
+        "grip leaf -1 1",
+        "grip leaf -1 2",
+        "vine stem 1",
+        "vine leaf 1 0",
+        "vine leaf 1 1",
+        "vine leaf 1 2",
+        "vine leaf 1 3",
+        "grip vine 1",
+        "grip leaf 1 0",
+        "grip leaf 1 1",
+        "grip leaf 1 2"
+      ]
+    },
+    {
+      "node": "triangular emitter prong.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "curved receiver",
+        "seed body gold",
+        "seed shell",
+        "rear lantern housing",
+        "rear lantern amber",
+        "rear end cap",
+        "muzzle flower rim",
+        "muzzle glass",
+        "seed ivory leaf",
+        "grip gold border",
+        "grip jade inset",
+        "receiver gold upper trim",
+        "trigger guard",
+        "trigger",
+        "band",
+        "band rivet",
+        "vine stem -1",
+        "vine leaf -1 0",
+        "vine leaf -1 1",
+        "vine leaf -1 2",
+        "vine leaf -1 3",
+        "grip vine -1",
+        "grip leaf -1 0",
+        "grip leaf -1 1",
+        "grip leaf -1 2",
+        "vine stem 1",
+        "vine leaf 1 0",
+        "vine leaf 1 1",
+        "vine leaf 1 2",
+        "vine leaf 1 3",
+        "grip vine 1",
+        "grip leaf 1 0",
+        "grip leaf 1 1",
+        "grip leaf 1 2"
+      ]
+    }
+  ]
+}

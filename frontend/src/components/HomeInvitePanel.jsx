@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useUi } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
+import { localizedErrorMessage, useI18n } from '../i18n.js';
 
 // 🔑 집 초대 (서버 /spaces/{id}/invitations)
 //  ui.homeInvite = { mode: 'make' } 내 집 안에서 코드 만들기 · 복사 · 끊기 — 메인 스토리 카드 '집 초대 준비하기'에서만 엶
@@ -13,9 +14,9 @@ export default function HomeInvitePanel({ engine }) {
 }
 
 const close = (engine) => { sfx.click(); engine.closeHomeInvite(); };
-const until = (iso) => {
+const until = (iso, t) => {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '' : `${d.getMonth() + 1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}까지`;
+  return Number.isNaN(d.getTime()) ? '' : t('phoneInviteUntil', { month: d.getMonth() + 1, day: d.getDate(), time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` });
 };
 
 function useEscape(engine) {
@@ -27,13 +28,14 @@ function useEscape(engine) {
 }
 
 function MakeInvite({ engine }) {
+  const { t } = useI18n();
   const [state, setState] = useState({ busy: true });
   const alive = useRef(true);
   useEscape(engine);
   const make = async () => {
     setState({ busy: true });
     try { const r = await engine.inviteMyHome(); if (alive.current) setState({ code: r.code, expiresAt: r.expiresAt }); }
-    catch (e) { if (alive.current) setState({ error: e?.message || '초대 코드를 만들지 못했어요' }); }
+    catch (e) { if (alive.current) setState({ error: localizedErrorMessage(e, t, 'phoneInviteMakeFailed') }); }
   };
   useEffect(() => { alive.current = true; make(); return () => { alive.current = false; }; }, []); // 열 때 한 번
   const copy = async () => {
@@ -43,25 +45,25 @@ function MakeInvite({ engine }) {
   const revoke = async () => {
     setState((s) => ({ ...s, busy: true }));
     try { await engine.revokeMyHomeInvites(); if (alive.current) setState({ revoked: true }); }
-    catch (e) { if (alive.current) setState((s) => ({ ...s, busy: false, error: e?.message || '초대를 끊지 못했어요' })); }
+    catch (e) { if (alive.current) setState((s) => ({ ...s, busy: false, error: localizedErrorMessage(e, t, 'phoneInviteRevokeFailed') })); }
   };
   return (
-    <div id="homeInvite" className="panel" role="dialog" aria-label="친구 초대">
-      <div className="bag-head"><b>🔑 친구 초대</b><button type="button" className="btn shop-x" onClick={() => close(engine)}>닫기</button></div>
-      {state.revoked ? <p className="home-invite-note">초대를 모두 끊었어요. 받은 친구도 더는 들어올 수 없어요.</p>
+    <div id="homeInvite" className="panel" role="dialog" aria-label={t('phoneInviteTitle')}>
+      <div className="bag-head"><b>🔑 {t('phoneInviteTitle')}</b><button type="button" className="btn shop-x" onClick={() => close(engine)}>{t('phoneClose')}</button></div>
+      {state.revoked ? <p className="home-invite-note">{t('phoneInviteRevoked')}</p>
         : state.code ? <>
-          <p className="home-invite-note">초대 준비 완료! 이제 집은 초대 없이도 누구나 문 앞에서 들어와 구경할 수 있어요.</p>
+          <p className="home-invite-note">{t('phoneInviteReady')}</p>
           <code className="home-invite-code">{state.code}</code>
-          <p className="home-invite-sub">{until(state.expiresAt)} 쓸 수 있어요 · 새로 만들면 예전 코드는 끊겨요 · 친구는 구경만 할 수 있어요</p>
-          {state.copyFailed && <p className="home-invite-sub">복사하지 못했어요. 코드를 길게 눌러 직접 복사해 주세요.</p>}
+          <p className="home-invite-sub">{t('phoneInviteValid', { until: until(state.expiresAt, t) })}</p>
+          {state.copyFailed && <p className="home-invite-sub">{t('phoneInviteCopyFailed')}</p>}
           <div className="btn-row">
-            <button type="button" className="btn green" onClick={copy}>{state.copied ? '복사했어요' : '코드 복사'}</button>
-            <button type="button" className="btn" disabled={state.busy} onClick={make}>새 코드</button>
-            <button type="button" className="btn" disabled={state.busy} onClick={revoke}>초대 모두 끊기</button>
+            <button type="button" className="btn green" onClick={copy}>{state.copied ? t('phoneInviteCopied') : t('phoneInviteCopy')}</button>
+            <button type="button" className="btn" disabled={state.busy} onClick={make}>{t('phoneInviteNewCode')}</button>
+            <button type="button" className="btn" disabled={state.busy} onClick={revoke}>{t('phoneInviteRevokeAll')}</button>
           </div>
         </>
-        : state.error ? <><p className="home-invite-note">{state.error}</p><div className="btn-row"><button type="button" className="btn" onClick={make}>다시 시도</button></div></>
-        : <p className="home-invite-note">초대 코드를 만드는 중…</p>}
+        : state.error ? <><p className="home-invite-note">{state.error}</p><div className="btn-row"><button type="button" className="btn" onClick={make}>{t('phoneInviteRetry')}</button></div></>
+        : <p className="home-invite-note">{t('phoneInviteMaking')}</p>}
     </div>
   );
 }

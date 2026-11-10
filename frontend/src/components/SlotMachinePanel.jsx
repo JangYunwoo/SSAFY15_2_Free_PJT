@@ -4,6 +4,7 @@ import { useUi } from '../game/ui.js';
 import { slotReelFrame, slotNetPayout } from '../game/casinoSlotMotion.js';
 import { slotResultTitle } from './casinoSafety.js';
 import '../styles/casinoSlot.css';
+import { useI18n } from '../i18n.js';
 
 const DIGITS = Array.from({ length: 10 }, (_, digit) => digit);
 const number = (value) => Number(value ?? 0).toLocaleString('ko-KR');
@@ -39,6 +40,7 @@ function SlotReel({ state, index, variant, reducedMotion, onSettled }) {
 }
 
 export function SlotMachineView({ state, engine, onTutorial, variant = 'A', embedded = false, silent = false }) {
+  const { t } = useI18n();
   const panel = useRef(null), start = useRef(null), completed = useRef(new Set()), completionId = useRef(null);
   const [motionOff, setMotionOff] = useState(false);
   const [systemReduced, setSystemReduced] = useState(() => globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
@@ -81,37 +83,37 @@ export function SlotMachineView({ state, engine, onTutorial, variant = 'A', embe
   const id = `slot-title-${variant}${embedded ? '-demo' : ''}`;
   const card = <section className={`slot-panel casino-enamel-ui slot-variant-${variant}`} ref={panel} role={embedded ? 'region' : 'dialog'}
     aria-modal={embedded ? undefined : true} aria-labelledby={id} tabIndex={-1} onKeyDown={keyDown}>
-    <header className="slot-header"><div><span>CRIMSON CASINO</span><h2 id={id}>777 슬롯머신</h2></div>
-      {!embedded && <button type="button" className="slot-close" disabled={spinning} aria-label="슬롯머신 닫기" onClick={() => engine?.closeCasino()}>×</button>}</header>
+    <header className="slot-header"><div><span>CRIMSON CASINO</span><h2 id={id}>{t('slotTitle')}</h2></div>
+      {!embedded && <button type="button" className="slot-close" disabled={spinning} aria-label={t('slotCloseAria')} onClick={() => engine?.closeCasino()}>×</button>}</header>
     <div className="slot-content">
       <div className="slot-cabinet"><div className="slot-cabinet-top"><span aria-hidden="true">✦</span><strong>TRIPLE SEVEN</strong><span aria-hidden="true">✦</span></div>
-        <div className="slot-reel-window" role="img" aria-label={spinning ? reducedMotion ? '서버의 스핀 결과를 확인하는 중' : '세 릴이 차례로 멈추는 중' : `슬롯 숫자 ${(state.reels ?? [7, 7, 7]).join(' ')}`}>
+        <div className="slot-reel-window" role="img" aria-label={spinning ? reducedMotion ? t('slotCheckingAria') : t('slotStoppingAria') : t('slotNumbersAria', { numbers: (state.reels ?? [7, 7, 7]).join(' ') })}>
           {[0, 1, 2].map((index) => <SlotReel key={index} state={state} index={index} variant={variant} reducedMotion={reducedMotion} onSettled={settled} />)}
           <i className="slot-payline" aria-hidden="true" /><span className="slot-payline-tip left" aria-hidden="true">▸</span><span className="slot-payline-tip right" aria-hidden="true">◂</span>
         </div>
-        <div className="slot-cabinet-bottom"><span aria-hidden="true">◈</span><span>7 · 7 · 7 <b>{number(state.jackpot ?? 1000)} 칩</b></span><span aria-hidden="true">◈</span></div>
+        <div className="slot-cabinet-bottom"><span aria-hidden="true">◈</span><span>7 · 7 · 7 <b>{t('slotJackpotChips', { amount: number(state.jackpot ?? 1000) })}</b></span><span aria-hidden="true">◈</span></div>
         <div className="slot-coin-slot" aria-hidden="true" />
       </div>
       <div className="slot-controls">
-        <div className="slot-balance"><span>보유 칩</span><strong>{!spinning && state.balanceVerified ? number(state.chipBalance) : '확인 중'} <small>칩</small></strong></div>
-        <div className="slot-cost"><span>한 번 돌릴 때</span><strong>{number(state.wager ?? 10)} <small>칩</small></strong></div>
+        <div className="slot-balance"><span>{t('casinoChipBalance')}</span><strong>{!spinning && state.balanceVerified ? number(state.chipBalance) : t('slotChecking')} <small>{t('casinoChipUnit')}</small></strong></div>
+        <div className="slot-cost"><span>{t('slotPerSpin')}</span><strong>{number(state.wager ?? 10)} <small>{t('casinoChipUnit')}</small></strong></div>
         <div className={`slot-result${result?.payout > 0 ? ' is-win' : ''}`} role="status" aria-live="polite" aria-atomic="true">
-          <strong>{state.loading ? '슬롯을 준비하고 있어요' : spinning ? reducedMotion ? '결과 확인 중' : '릴 회전 중' : state.phase === 'ERROR' ? '확인이 필요해요' : result ? slotResultTitle(result, state.jackpot) : '행운을 돌려 보세요'}</strong>
-          <span>{spinning ? '서버가 확정한 숫자에서 차례로 멈춰요.' : result ? `${number(result.wager)}칩 사용 · ${number(result.payout)}칩 지급` : `7·7·7 ${number(state.jackpot ?? 1000)}칩 · 같은 숫자 셋 ${number(state.paytable?.triple ?? 380)}칩 · 7 둘 ${number(state.paytable?.twoSevens ?? 50)}칩 · 7 하나 ${number(state.paytable?.oneSeven ?? 10)}칩`}</span>
-          {!result && !spinning && <small>카지노는 평균적으로 칩을 잃는 오락이에요 (10칩 걸면 평균 8.2칩이 돌아와요).</small>}
-          {result && <small>순이익 {net > 0 ? '+' : ''}{number(net)}칩</small>}
+          <strong>{state.loading ? t('slotPreparing') : spinning ? reducedMotion ? t('slotCheckingResult') : t('slotReelsSpinning') : state.phase === 'ERROR' ? t('slotNeedsCheck') : result ? slotResultTitle(result, state.jackpot) : t('slotTryLuck')}</strong>
+          <span>{spinning ? t('slotStopsInTurn') : result ? t('slotUsedPaid', { wager: number(result.wager), payout: number(result.payout) }) : t('slotPaytable', { jackpot: number(state.jackpot ?? 1000), triple: number(state.paytable?.triple ?? 380), two: number(state.paytable?.twoSevens ?? 50), one: number(state.paytable?.oneSeven ?? 10) })}</span>
+          {!result && !spinning && <small>{t('slotRtpNotice')}</small>}
+          {result && <small>{t('slotNet', { amount: `${net > 0 ? '+' : ''}${number(net)}` })}</small>}
         </div>
         <button type="button" className="slot-spin" ref={start} disabled={!canSpin} onClick={() => engine?.spinCasino()}
-          aria-label={state.recoverable ? '같은 스핀 결과 다시 확인' : `${number(state.wager ?? 10)}칩으로 슬롯 돌리기`}>{state.loading ? '준비 중…' : spinning ? '돌아가는 중…' : state.recoverable ? '결과 확인' : `${number(state.wager ?? 10)}칩으로 돌리기`}</button>
+          aria-label={state.recoverable ? t('slotRecheckAria') : t('slotSpinAria', { amount: number(state.wager ?? 10) })}>{state.loading ? t('slotPreparingShort') : spinning ? t('slotSpinning') : state.recoverable ? t('slotCheckResult') : t('slotSpinButton', { amount: number(state.wager ?? 10) })}</button>
         {state.error && <p className="slot-error" role="alert">{state.error}</p>}
         {state.balanceError && <p className="slot-error" role="alert">{state.balanceError}</p>}
-        {(!state.balanceVerified || state.phase === 'ERROR' && !state.recoverable) && !spinning && !state.loading && <button type="button" className="slot-reload" onClick={() => engine?.refreshCasinoSlot()}>잔액과 규칙 다시 확인</button>}
-        <p className="slot-help">확정한 스핀은 취소되지 않아요. 결과 확인은 같은 스핀을 다시 확인하며 칩을 중복 차감하지 않아요.</p>
+        {(!state.balanceVerified || state.phase === 'ERROR' && !state.recoverable) && !spinning && !state.loading && <button type="button" className="slot-reload" onClick={() => engine?.refreshCasinoSlot()}>{t('slotReload')}</button>}
+        <p className="slot-help">{t('slotHelp')}</p>
       </div>
     </div>
-    <footer className="slot-footer"><label><input type="checkbox" checked={motionOff || systemReduced} disabled={systemReduced} onChange={(event) => setMotionOff(event.target.checked)} />애니메이션 끄기{systemReduced ? ' · 시스템 설정' : ''}</label>
-      {onTutorial && <button type="button" onClick={() => onTutorial('slot')}>이용 안내</button>}
-      {!embedded && <span><kbd>Esc</kbd> 닫기</span>}</footer>
+    <footer className="slot-footer"><label><input type="checkbox" checked={motionOff || systemReduced} disabled={systemReduced} onChange={(event) => setMotionOff(event.target.checked)} />{t('slotMotionOff')}{systemReduced ? t('slotSystemSetting') : ''}</label>
+      {onTutorial && <button type="button" onClick={() => onTutorial('slot')}>{t('casinoGuide')}</button>}
+      {!embedded && <span><kbd>Esc</kbd> {t('close')}</span>}</footer>
   </section>;
   return embedded ? card : <div className="slot-overlay">{card}</div>;
 }

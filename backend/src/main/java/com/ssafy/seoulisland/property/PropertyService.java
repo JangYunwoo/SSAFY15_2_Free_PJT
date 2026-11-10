@@ -399,6 +399,7 @@ public class PropertyService {
             throw new ApiProblem(409, "STALE_VERSION", "다른 곳에서 배치가 바뀌었습니다. 다시 불러와 주세요.",
                     Map.of("layoutVersion", s.version));
         validate(items, effectiveAllowance(s), s.homeLevel);
+        requireAquariumRoom(spaceId, items);
         db.sql("DELETE FROM placed_assets WHERE space_id=?").param(spaceId).update();
         for (int i = 0; i < items.size(); i++) {
             Placement it = items.get(i);
@@ -407,6 +408,25 @@ public class PropertyService {
         }
         db.sql("UPDATE space_instances SET layout_version=layout_version+1,updated_at=now() WHERE id=?").param(spaceId).update();
         return layout(ownedSpace(p, spaceId, false));
+    }
+
+    /** 수족관을 치우거나 작은 것으로 바꿔 넣어 둔 물고기가 (칸 · 길이 제한으로) 다 못 들어가면 저장하지 않는다 (물고기가 갈 곳이 없어짐) */
+    private void requireAquariumRoom(UUID spaceId, List<Placement> items) {
+        List<AquariumRules.Fish> fish = db.sql("SELECT id, length_cm FROM sea_fish_catches WHERE aquarium_space_id=? AND status='AQUARIUM'")
+                .param(spaceId).query((rs, i) -> new AquariumRules.Fish(rs.getString("id"), rs.getDouble("length_cm"))).list();
+        if (fish.isEmpty()) return;
+        List<String> tanks = items.stream().map(Placement::itemId).filter(AquariumRules::isAquarium).toList();
+        if (AquariumRules.pack(tanks, fish).isEmpty())
+            throw new ApiProblem(409, "AQUARIUM_NOT_EMPTY", "수족관에 물고기가 있어요. 물고기를 먼저 꺼낸 뒤 수족관을 치우거나 바꿔 주세요.",
+                    Map.of("fish", fish.size(), "used", AquariumRules.usedSlots(fish), "capacity", AquariumRules.capacity(tanks)));
+    }
+
+    /** 공간 권한 (수족관 등 다른 기능용). edit=true 면 주인만 · 공간을 잠근다. 남의 · 없는 공간은 404. 호출자 트랜잭션 안에서 쓴다 */
+    public record SpaceAccess(UUID spaceId, UUID owner, boolean canEdit) {}
+
+    public SpaceAccess spaceAccess(UUID playerId, UUID spaceId, boolean edit) {
+        Space s = findSpace(playerId, spaceId, edit, edit);
+        return new SpaceAccess(s.id, s.owner, s.owner.equals(playerId));
     }
 
     private void validate(List<Placement> items, Map<String, Integer> allowance, int homeLevel) {
@@ -473,8 +493,8 @@ public class PropertyService {
     // --- 공통 ----------------------------------------------------------------
 
     private record Space(UUID id, UUID propertyId, UUID owner, String name, String propertyType, long version, JsonNode allowance, String exteriorStyle, int homeLevel, String wallpaper, String floor, Decor decor) {}
-    /** 무늬 벽지 · 바닥 · 입구 문 · 계단 모양 id (null 이면 기본 · HomeDecorService) */
-    private record Decor(String wallpaperPattern, String floorPattern, String door, String stairs) {}
+    /** 무늬 벽지 · 바닥 · 입구 문 · 계단 · 창문 모양 id (null 이면 기본 · HomeDecorService) */
+    private record Decor(String wallpaperPattern, String floorPattern, String door, String stairs, String window) {}
 
     private Space readableSpace(UUID p, UUID spaceId, boolean lock) {
         return findSpace(p,spaceId,false,lock);
@@ -488,7 +508,7 @@ public class PropertyService {
     private Space findSpace(UUID p, UUID spaceId, boolean ownerOnly, boolean lock) {
         // 공간/자산 잠금 뒤 권한 검사. 판매·철회와 입장이 서로 엇갈리지 않는다.
         Space s = db.sql("""
-            SELECT si.id, oa.id AS property_id, oa.owner_player_id AS owner, pp.name, pi.property_type, si.layout_version, pp.furniture_allowance::text AS allowance, pp.exterior_style, si.home_level, si.wallpaper_color, si.floor_color, si.wallpaper_pattern, si.floor_pattern, si.door_style, si.stairs_style
+            SELECT si.id, oa.id AS property_id, oa.owner_player_id AS owner, pp.name, pi.property_type, si.layout_version, pp.furniture_allowance::text AS allowance, pp.exterior_style, si.home_level, si.wallpaper_color, si.floor_color, si.wallpaper_pattern, si.floor_pattern, si.door_style, si.stairs_style, si.window_style
             FROM space_instances si
             JOIN owned_assets oa ON oa.id = si.property_asset_id
             JOIN property_instances pi ON pi.owned_asset_id = oa.id
@@ -498,7 +518,7 @@ public class PropertyService {
             """ + (lock ? (ownerOnly ? " FOR UPDATE OF si,oa" : " FOR SHARE OF si,oa") : "")).param(spaceId)
                 .query((rs, i) -> new Space(rs.getObject("id", UUID.class), rs.getObject("property_id", UUID.class), rs.getObject("owner", UUID.class), rs.getString("name"),
                         rs.getString("property_type"), rs.getLong("layout_version"), json.readTree(rs.getString("allowance")),rs.getString("exterior_style"), rs.getInt("home_level"), rs.getString("wallpaper_color"), rs.getString("floor_color"),
-                        new Decor(rs.getString("wallpaper_pattern"), rs.getString("floor_pattern"), rs.getString("door_style"), rs.getString("stairs_style"))))
+                        new Decor(rs.getString("wallpaper_pattern"), rs.getString("floor_pattern"), rs.getString("door_style"), rs.getString("stairs_style"), rs.getString("window_style"))))
                 .optional().orElseThrow(() -> new ApiProblem(404, "SPACE_NOT_FOUND", "공간을 찾을 수 없습니다."));
         if (!s.owner.equals(p) && (ownerOnly || !visits.allowed(p,spaceId)))
             throw new ApiProblem(404,"SPACE_NOT_FOUND","공간을 찾을 수 없습니다.");
@@ -575,6 +595,7 @@ public class PropertyService {
         body.put("floorPattern", s.decor.floorPattern);
         body.put("door", s.decor.door);
         body.put("stairs", s.decor.stairs);
+        body.put("window", s.decor.window);
         body.put("layoutVersion", s.version);
         body.put("furnitureAllowance", effectiveAllowance(s));
         body.put("items", new ArrayList<>(items));

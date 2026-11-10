@@ -91,7 +91,7 @@ test('local: a part that was already hidden stays hidden after getting off (orig
 });
 
 // ---------- 다른 주민 ----------
-function setup({ interactables = [] } = {}) {
+function setup({ interactables = [], remote = {} } = {}) {
   const world = { scene: new THREE.Scene(), groundY: () => 0, interactables };
   const others = new Others(world, null, { where: () => '' });
   others.welcome({ you: 'me', players: [] }, '나');
@@ -106,7 +106,7 @@ function setup({ interactables = [] } = {}) {
     const now = performance.now; performance.now = () => now.call(performance) + advanceMs;
     try { others.update(0.016, 0, camera, { show: true, me, ...view }); } finally { performance.now = now; }
   };
-  others.add({ id: 'p2', name: '친구', look: undefined, x: 1, y: 0, z: 1, yaw: 0 });
+  others.add({ id: 'p2', name: '친구', look: undefined, x: 1, y: 0, z: 1, yaw: 0, ...remote });
   return { others, step, pose, r: () => others.list.get('p2') };
 }
 
@@ -133,6 +133,34 @@ test('remote: fishing phases move the rod and bobber, then remove them when fish
   assert.equal(r().fish.bobber.visible, false);
 });
 
+test('remote: a caught fish is held up with both hands while the angler holds it, then removed', () => {
+  const { others, step, pose, r } = setup();
+  const look = { speciesCode: 'MACKEREL', shape: 'tuna', color: '#3366aa', grade: 'A', lengthCm: 31 };
+  others.fishing('p2', 'caught', look);
+  step(pose(null, 'fish'));
+  const mesh = r().catchMesh, J = r().av.joints;
+  assert.ok(mesh && mesh.parent === others.world.scene, 'fish mesh is in the world scene');
+  assert.equal(mesh.visible, true);
+  assert.equal(r().fish.rod.parent, null, 'rod put down while holding');
+  assert.equal(r().fish.bobber.visible, false, 'no bobber while holding');
+  assert.ok(J.armL.rotation.x < -1 && J.armR.rotation.x < -1, 'both arms raised forward');
+  const hl = J.handL.getWorldPosition(new THREE.Vector3()), hr = J.handR.getWorldPosition(new THREE.Vector3());
+  assert.ok(Math.abs(mesh.position.x - (hl.x + hr.x) / 2) < 0.01 && mesh.position.z > (hl.z + hr.z) / 2, `fish sits between the hands, slightly ahead (yaw 0 → +z): ${mesh.position.toArray()}`);
+  assert.ok(Math.abs(mesh.position.y - (hl.y + hr.y) / 2) < 0.1, 'at hand height');
+  assert.equal(mesh.userData.inner.rotation.z, 0, 'lying sideways so the whole body shows');
+
+  others.fishing('p2', 'caught', look); // 2초마다 같은 신호 → 그대로
+  step(pose(null, 'fish'));
+  assert.equal(r().catchMesh, mesh);
+
+  others.fishing('p2', 'ready'); // 내려놓음 → 낚싯대 다시 손에
+  step(pose(null, 'fish'));
+  assert.equal(r().catchMesh, null);
+  assert.equal(mesh.parent, null, 'removed from the scene');
+  assert.ok(r().fish.rod.parent, 'rod back in the hand');
+  assert.equal(r().fish.bobber.visible, true);
+});
+
 test('remote: a resident driving a car sits visibly in the driver seat, shrunk to the car; getting off restores them', () => {
   const { step, pose, r } = setup();
   step(pose(null));
@@ -147,6 +175,66 @@ test('remote: a resident driving a car sits visibly in the driver seat, shrunk t
   assert.ok(allShown(r().av));
   assert.equal(r().av.root.scale.x, PERSON, 'normal size again');
   assert.equal(r().car.root.visible, false, 'car removed from the map');
+});
+
+test('remote: hidden driver keeps the car and vehicle-anchored name/chat, then reappears on foot', () => {
+  const { others, step, pose, r } = setup({ remote: { rh: true } });
+  const car = { x: 1, z: 1, h: 0, d: true };
+  let tagAnchor;
+  const placeTag = others.placeTag.bind(others);
+  others.placeTag = (tag, pos, ...rest) => {
+    if (tag === r().tag) tagAnchor = { pos, height: rest[rest.length - 1] };
+    return placeTag(tag, pos, ...rest);
+  };
+  step(pose(car, 'sit'));
+  assert.equal(bodyShown(r().av), false);
+  assert.equal(r().av.lodProxy.visible, false);
+  assert.equal(r().av.root.visible, true);
+  assert.equal(r().car.root.visible, true);
+  assert.equal(tagAnchor.pos, r().car.root.position);
+  assert.ok(tagAnchor.height >= 1.5);
+  assert.notEqual(r().tag.el.style.display, 'none');
+  others.chat('p2', '안녕');
+  step(pose(car, 'sit'));
+  assert.equal(r().tag.bubble.textContent, '안녕');
+  assert.notEqual(r().tag.bubble.style.display, 'none');
+
+  step(pose(null, 'idle'));
+  assert.equal(bodyShown(r().av), true, 'walking is visible even when the preference stays hidden');
+  assert.equal(r().car.root.visible, false);
+});
+
+test('remote: changing visibility while driving updates immediately and passenger chat appears on the driver car', () => {
+  const { others, step, pose, r } = setup();
+  const car = { x: 1, z: 1, h: 0, d: true };
+  step(pose(car, 'sit'));
+  assert.equal(bodyShown(r().av), true);
+  others.riderVisibility('p2', true);
+  step(pose(car, 'sit'));
+  assert.equal(bodyShown(r().av), false);
+  others.riderVisibility('p2', false);
+  step(pose(car, 'sit'));
+  assert.equal(bodyShown(r().av), true);
+
+  others.add({ id: 'p3', name: '동승자', x: 1, y: 0, z: 1, yaw: 0 });
+  step([{ ...pose(car, 'sit') }, { id: 'p3', x: 1, y: 0, z: 1, yaw: 0, a: 'sit', pl: 'world', car: null, on: 'p2' }]);
+  others.chat('p3', '차 안에서 안녕');
+  step([{ ...pose(car, 'sit') }, { id: 'p3', x: 1, y: 0, z: 1, yaw: 0, a: 'sit', pl: 'world', car: null, on: 'p2' }]);
+  assert.match(r().tag.label.textContent, /동승자/);
+  assert.equal(r().tag.bubble.textContent, '차 안에서 안녕');
+  assert.notEqual(r().tag.bubble.style.display, 'none');
+});
+
+test('local: hiding the driver places their name and chat above their own car', () => {
+  const { others, step, pose } = setup();
+  const localCar = { x: 2, y: 0, z: 2, body: others.list.get('p2').car.body };
+  others.chat('me', '내 차에서 안녕');
+  step(pose(null), { meVisible: false, localCar, localRiderHidden: true });
+  assert.equal(others.me.tag.label.hidden, false);
+  assert.notEqual(others.me.tag.el.style.display, 'none');
+  assert.notEqual(others.me.tag.bubble.style.display, 'none');
+  step(pose(null), { meVisible: false, localCar: null, localRiderHidden: false });
+  assert.equal(others.me.tag.el.style.display, 'none');
 });
 
 test('remote: my passenger follows my current local car pose but stays hidden', () => {
@@ -317,7 +405,7 @@ test('remote: distant residents use one low-poly proxy and restore their full av
   assert.equal(proxy.parent, null, 'proxy is removed with its resident');
 });
 
-test('remote: a 15-resident crowd keeps only the nearest detail budget as full avatars', () => {
+test('remote: a 15-resident crowd keeps nearby appearances while limiting near-tier work', () => {
   const { others, step, pose } = setup();
   const poses = [{ ...pose(null), x: 4, z: 0 }];
   others.list.get('p2').av.root.position.set(4, 0, 0);
@@ -330,17 +418,21 @@ test('remote: a 15-resident crowd keeps only the nearest detail budget as full a
   step(poses, { fps: 60 });
   const residents = [...others.list.values()];
   assert.equal(residents.length, 15);
-  assert.equal(residents.filter((resident) => !resident.av.lodProxy.visible).length, 6);
-  assert.equal(residents.filter((resident) => resident.av.lodProxy.visible).length, 9);
-  assert.equal(residents.reduce((sum, resident) => sum + visibleMeshCount(resident.av.root) + visibleMeshCount(resident.av.lodProxy), 0) < 260, true);
+  assert.equal(residents.filter((resident) => resident.av.lodProxy.visible).length, 0, 'nearby players never become capsules');
+  assert.equal(residents.filter((resident) => resident.lodShadow).length, 6, 'only the nearest detail budget keeps expensive shadows');
+  assert.ok(residents.every((resident) => visibleMeshCount(resident.av.root) > 10));
 });
 
-test('remote: low FPS switches a mid-distance resident to the proxy sooner', () => {
+test('remote: low FPS keeps a mid-distance resident recognizable', () => {
   const { step, pose, r } = setup();
   step({ ...pose(null), x: 35, z: 0 }, { fps: 60 });
   assert.equal(r().av.lodProxy.visible, false);
   step({ ...pose(null), x: 35, z: 0 }, { fps: 30 });
-  assert.equal(r().av.lodProxy.visible, true);
+  assert.equal(r().av.lodProxy.visible, false);
+
+  const distant = setup();
+  distant.step({ ...distant.pose(null), x: 56, z: 0 }, { fps: 30 });
+  assert.equal(distant.r().av.lodProxy.visible, true);
 });
 
 test('remote: near LOD keeps a positive animation delta on every frame', () => {
@@ -371,4 +463,42 @@ test('remote: mid-distance render transforms are throttled while every network p
   assert.equal(samples, baseline + 1, 'the render transform catches up at the mid-distance cadence');
   at(44, 1090, 'run');
   assert.equal(samples, baseline + 2, 'an animation state change applies immediately');
+});
+
+test('remote: a far (proxy) fisher hides the line and bobber with the rod instead of leaving them in the air', () => {
+  const { others, step, pose, r } = setup({ remote: { x: 80, z: 0 } });
+  others.fishing('p2', 'wait');
+  const far = { id: 'p2', x: 80, y: 0, z: 0, yaw: 0, a: 'fish', pl: 'world', car: null };
+  step(far);
+  assert.equal(r().av.lodProxy.visible, true, 'far away: simple proxy body');
+  assert.equal(r().fish.line.visible, false);
+  assert.equal(r().fish.bobber.visible, false);
+  step({ ...far, x: 1 });
+  assert.equal(r().fish.line.visible, true, 'close again: line and bobber come back');
+  assert.equal(r().fish.line.frustumCulled, false, 'moving line is not culled by a stale bounding sphere');
+});
+
+test('remote: bobber glows at night like my own', () => {
+  const { others, step, pose, r } = setup();
+  others.fishing('p2', 'wait');
+  others.night = 1;
+  step(pose(null, 'fish'));
+  assert.equal(r().fish.bobber.getObjectByName('chem').material.color.getHexString(), 'b6ff3c');
+});
+
+test('fishing gear bends with the curved horizon like the island, so a far rod, line and bobber do not rise above the body', async () => {
+  const { fishingGear } = await import('../src/game/worldSeaFishing.js');
+  const g = fishingGear();
+  const mats = [];
+  for (const root of [g.rod, g.bobber, g.line]) root.traverse((o) => { if (o.material) mats.push(o.material); });
+  assert.ok(mats.length >= 5);
+  for (const m of mats) {
+    const id = m.isSpriteMaterial ? 'sprite' : m.isMeshStandardMaterial ? 'physical' : 'basic';
+    const src = THREE.ShaderLib[id === 'physical' ? 'standard' : id];
+    const sh = { uniforms: {}, vertexShader: src.vertexShader, fragmentShader: src.fragmentShader };
+    assert.equal(typeof m.onBeforeCompile, 'function', `${m.type} is patched`);
+    m.onBeforeCompile(sh);
+    assert.match(sh.vertexShader, /mvPosition\.y -= mvPosition\.z \* mvPosition\.z \* uCurve/, `${m.type} bends`);
+    assert.ok(sh.uniforms.uCurve, `${m.type} gets the shared curve`);
+  }
 });

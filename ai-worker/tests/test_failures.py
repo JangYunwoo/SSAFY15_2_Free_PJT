@@ -48,3 +48,15 @@ class MessageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EveryRaisedCodeIsCatalogedTests(unittest.TestCase):
+    """A code missing from the catalog reaches the player as '알 수 없는 문제 · 자동 재시도' (1108 #3)."""
+
+    def test_view_mismatch_is_an_input_fault_with_its_own_sentence(self):
+        from seoulisland_worker.vehicle_views import ViewMismatch
+
+        spec = spec_for(ViewMismatch.code)
+        self.assertIn(ViewMismatch.code, CATALOG)
+        self.assertFalse(spec.retryable)
+        self.assertNotEqual(spec.user_message, CATALOG["WORKER_INTERNAL_ERROR"].user_message)

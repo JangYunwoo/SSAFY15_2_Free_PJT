@@ -1,0 +1,1026 @@
+{
+  "label": "stagger-10-r1",
+  "scenario": "E",
+  "local": true,
+  "cpuCores": 22,
+  "users": 10,
+  "loggedIn": 10,
+  "moving": 0.5,
+  "spread": "clusters",
+  "proto": "v1",
+  "rooms": [],
+  "slow": 0,
+  "silentS": 0,
+  "durationS": 120,
+  "elapsedS": 151.9,
+  "steadyWindowS": 51.8,
+  "tick": {
+    "island": {
+      "lagP99EndMs": 0,
+      "lagP99MaxMs": 0,
+      "timeP99EndMs": 1.9,
+      "timeP99MaxMs": 4.5
+    }
+  },
+  "allTicks": {
+    "island": {
+      "count": 1565,
+      "lagMaxMs": 20.1,
+      "timeMeanMs": 0.66,
+      "timeMaxMs": 27.7
+    },
+    "soccer": {
+      "count": 2721,
+      "lagMaxMs": 22.9,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 1.3
+    },
+    "survival": {
+      "count": 2723,
+      "lagMaxMs": 26.4,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 1.3
+    },
+    "kart": {
+      "count": 1472,
+      "lagMaxMs": 25.2,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 0.9
+    },
+    "duckboat": {
+      "count": 2723,
+      "lagMaxMs": 22.8,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 1.4
+    },
+    "racing": {
+      "count": 2724,
+      "lagMaxMs": 22.9,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 0.8
+    },
+    "coop": {
+      "count": 1567,
+      "lagMaxMs": 0,
+      "timeMeanMs": 0.01,
+      "timeMaxMs": 0.4
+    },
+    "poker": {
+      "count": 155,
+      "lagMaxMs": 28.1,
+      "timeMeanMs": 0.06,
+      "timeMaxMs": 3.5
+    },
+    "roulette": {
+      "count": 155,
+      "lagMaxMs": 15.5,
+      "timeMeanMs": 3.6,
+      "timeMaxMs": 15.8
+    }
+  },
+  "server": {
+    "islandSentKBps": 11.4,
+    "islandSentMsgsPerSec": 95.1,
+    "cpuAvgPct": 0.7,
+    "cpuMaxPct": 1.2,
+    "systemCpuAvgPct": 39.2,
+    "heapMaxMB": 143,
+    "liveDataAfterGcMB": 91,
+    "gcPauseCount": 7,
+    "gcPauseMaxMs": 5,
+    "wsOpenIslandMax": 10,
+    "serverClosed": {},
+    "sendLimit": 0,
+    "sendFailed": 0,
+    "resumed": 0,
+    "cpuPeakAllPct": 6.3,
+    "heapPeakAllMB": 143,
+    "heapLimitMB": 1024,
+    "hikari": {
+      "max": 20,
+      "activeMax": 10,
+      "pendingMax": 0,
+      "timeouts": 0
+    },
+    "restarts": 0,
+    "unreachableSamples": 0
+  },
+  "abort": null,
+  "clients": {
+    "wsOpened": 10,
+    "wsFailed": 0,
+    "signupFail": 0,
+    "closedByServer": 0,
+    "closeCodes": {},
+    "reconnects": 0,
+    "byeReasons": {},
+    "recvKBPerClientPerSec": 0.79,
+    "byProto": {
+      "v1": {
+        "bots": 10,
+        "recvKBPerClientPerSec": 0.79,
+        "binaryFrames": 0,
+        "welcomeV2": 0
+      }
+    },
+    "statePerBotPerSecAvg": 4.29,
+    "statePerBotPerSecMin": 4.23,
+    "rosterPerBotPerMin": 8.37,
+    "leaveSeen": 0,
+    "leaveUniqueIds": 0,
+    "joinSeenAfterStart": 0,
+    "slow": {
+      "opened": 0,
+      "closed": 0,
+      "failed": 0
+    },
+    "rooms": {
+      "created": 0,
+      "failed": 0,
+      "failures": {},
+      "started": 0,
+      "finished": 0,
+      "bytes": 0,
+      "msgs": 0,
+      "denied": 0
+    }
+  },
+  "api": {
+    "POST /auth/signup": {
+      "n": 11,
+      "fail": 0,
+      "p50": 121.1,
+      "p95": 841,
+      "p99": 841,
+      "max": 841
+    },
+    "POST /auth/login": {
+      "n": 11,
+      "fail": 0,
+      "p50": 133.3,
+      "p95": 243,
+      "p99": 243,
+      "max": 243
+    },
+    "GET /me": {
+      "n": 28,
+      "fail": 0,
+      "p50": 29.7,
+      "p95": 49.5,
+      "p99": 77.3,
+      "max": 77.3
+    },
+    "GET /me/wallet": {
+      "n": 28,
+      "fail": 0,
+      "p50": 29.2,
+      "p95": 48.4,
+      "p99": 48.6,
+      "max": 48.6
+    },
+    "GET /worlds": {
+      "n": 28,
+      "fail": 0,
+      "p50": 30.6,
+      "p95": 43.8,
+      "p99": 52.6,
+      "max": 52.6
+    },
+    "GET /api/island": {
+      "n": 28,
+      "fail": 0,
+      "p50": 18.3,
+      "p95": 35.2,
+      "p99": 39.9,
+      "max": 39.9
+    },
+    "(전체)": {
+      "n": 134,
+      "fail": 0,
+      "p50": 29.2,
+      "p95": 138.4,
+      "p99": 243,
+      "max": 841
+    }
+  },
+  "burst": {
+    "burstS": 30,
+    "base2": null,
+    "switchAtS": null,
+    "shutdown": null,
+    "entered": 10,
+    "enterMs": {
+      "n": 10,
+      "p50": 487,
+      "p95": 559,
+      "max": 559
+    },
+    "onlineAllMs": 27405,
+    "recoveryMs": 5083,
+    "firstServer": {
+      "lagP99MaxMs": 0,
+      "timeP99MaxMs": 28.3,
+      "cpuMaxPct": 6.3
+    },
+    "reconnectMsgs": 0,
+    "reconnected": 0,
+    "reconnectMs": {
+      "n": 0,
+      "p50": null,
+      "p95": null,
+      "max": null
+    },
+    "movedWithoutMsg": 0,
+    "joinLoud": 0,
+    "joinQuiet": 0,
+    "leaveDuringSwitch": 0
+  },
+  "windows": [
+    {
+      "at": 1794143140871,
+      "statePerBotPerSec": 0.16
+    },
+    {
+      "at": 1794143147566,
+      "statePerBotPerSec": 0.63
+    },
+    {
+      "at": 1794143152784,
+      "statePerBotPerSec": 1.28
+    },
+    {
+      "at": 1794143157991,
+      "statePerBotPerSec": 2.27
+    },
+    {
+      "at": 1794143163156,
+      "statePerBotPerSec": 3.27
+    },
+    {
+      "at": 1794143168350,
+      "statePerBotPerSec": 4.24
+    },
+    {
+      "at": 1794143173544,
+      "statePerBotPerSec": 4.33
+    },
+    {
+      "at": 1794143178722,
+      "statePerBotPerSec": 4.36
+    },
+    {
+      "at": 1794143183926,
+      "statePerBotPerSec": 4.27
+    },
+    {
+      "at": 1794143189124,
+      "statePerBotPerSec": 4.31
+    },
+    {
+      "at": 1794143194362,
+      "statePerBotPerSec": 4.37
+    },
+    {
+      "at": 1794143199546,
+      "statePerBotPerSec": 4.24
+    },
+    {
+      "at": 1794143204720,
+      "statePerBotPerSec": 4.31
+    },
+    {
+      "at": 1794143209878,
+      "statePerBotPerSec": 4.3
+    },
+    {
+      "at": 1794143215079,
+      "statePerBotPerSec": 4.31
+    },
+    {
+      "at": 1794143220273,
+      "statePerBotPerSec": 4.29
+    },
+    {
+      "at": 1794143225448,
+      "statePerBotPerSec": 4.23
+    },
+    {
+      "at": 1794143230613,
+      "statePerBotPerSec": 4.28
+    },
+    {
+      "at": 1794143235802,
+      "statePerBotPerSec": 4.26
+    },
+    {
+      "at": 1794143240965,
+      "statePerBotPerSec": 4.28
+    },
+    {
+      "at": 1794143246227,
+      "statePerBotPerSec": 4.31
+    },
+    {
+      "at": 1794143251370,
+      "statePerBotPerSec": 4.34
+    },
+    {
+      "at": 1794143256531,
+      "statePerBotPerSec": 3.76
+    },
+    {
+      "at": 1794143261699,
+      "statePerBotPerSec": 0
+    },
+    {
+      "at": 1794143266886,
+      "statePerBotPerSec": 0
+    },
+    {
+      "at": 1794143272117,
+      "statePerBotPerSec": 0
+    },
+    {
+      "at": 1794143277306,
+      "statePerBotPerSec": 0
+    },
+    {
+      "at": 1794143282468,
+      "statePerBotPerSec": 0
+    }
+  ],
+  "samples": [
+    {
+      "at": 1794143140871,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.028309504
+      },
+      "sentBytes": 2892,
+      "sentMsgs": 41,
+      "live": 90618592,
+      "heap": 130665312,
+      "hikariTimeout": 0,
+      "uptime": 47.064,
+      "hikariActive": 0,
+      "hikariMax": 20,
+      "heapMax": 1073741822,
+      "wsOpen": 2,
+      "hikariPending": 0,
+      "sysCpu": 1,
+      "cpu": 0.06342285693079182,
+      "unreachable": false
+    },
+    {
+      "at": 1794143147566,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.028309504
+      },
+      "live": 90618592,
+      "heapMax": 1073741822,
+      "hikariPending": 0,
+      "hikariActive": 3,
+      "sentMsgs": 199,
+      "hikariTimeout": 0,
+      "sentBytes": 16652,
+      "sysCpu": 0.7424044605402468,
+      "uptime": 53.752,
+      "hikariMax": 20,
+      "heap": 146393952,
+      "wsOpen": 4,
+      "cpu": 0.011563163123734671,
+      "unreachable": false
+    },
+    {
+      "at": 1794143152784,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.008124416
+      },
+      "hikariPending": 0,
+      "wsOpen": 6,
+      "sentMsgs": 418,
+      "hikariActive": 9,
+      "live": 90618592,
+      "heap": 110882880,
+      "hikariTimeout": 0,
+      "uptime": 58.967,
+      "hikariMax": 20,
+      "sysCpu": 0.8433450361062644,
+      "heapMax": 1073741822,
+      "sentBytes": 41981,
+      "cpu": 0.026479214253145054,
+      "unreachable": false
+    },
+    {
+      "at": 1794143157991,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.008124416
+      },
+      "hikariTimeout": 0,
+      "uptime": 64.17,
+      "heap": 126611520,
+      "sentMsgs": 737,
+      "live": 90618592,
+      "hikariPending": 0,
+      "heapMax": 1073741822,
+      "sentBytes": 84138,
+      "hikariMax": 20,
+      "sysCpu": 0.6176770601764576,
+      "wsOpen": 8,
+      "hikariActive": 10,
+      "cpu": 0.017283488343479068,
+      "unreachable": false
+    },
+    {
+      "at": 1794143163156,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.006027264
+      },
+      "sentBytes": 136144,
+      "wsOpen": 9,
+      "sysCpu": 0.7279562487831994,
+      "hikariMax": 20,
+      "hikariTimeout": 0,
+      "heap": 144437312,
+      "hikariActive": 3,
+      "heapMax": 1073741822,
+      "hikariPending": 0,
+      "live": 90618592,
+      "sentMsgs": 1152,
+      "uptime": 69.336,
+      "cpu": 0.01694702708681957,
+      "unreachable": false
+    },
+    {
+      "at": 1794143168350,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.006027264
+      },
+      "heap": 111190752,
+      "live": 90618592,
+      "hikariMax": 20,
+      "hikariPending": 0,
+      "sysCpu": 0.44823512280258354,
+      "wsOpen": 10,
+      "heapMax": 1073741822,
+      "uptime": 74.531,
+      "hikariActive": 1,
+      "sentMsgs": 1639,
+      "sentBytes": 199977,
+      "hikariTimeout": 0,
+      "cpu": 0.013282310541832282,
+      "unreachable": false
+    },
+    {
+      "at": 1794143173544,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.005240832
+      },
+      "hikariMax": 20,
+      "hikariTimeout": 0,
+      "sysCpu": 0.39636183857519625,
+      "sentMsgs": 2134,
+      "hikariActive": 9,
+      "uptime": 79.723,
+      "heapMax": 1073741822,
+      "wsOpen": 10,
+      "sentBytes": 260085,
+      "live": 90618592,
+      "hikariPending": 0,
+      "heap": 126919392,
+      "cpu": 0.010821438984744714,
+      "unreachable": false
+    },
+    {
+      "at": 1794143178722,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.005240832
+      },
+      "live": 90618592,
+      "hikariTimeout": 0,
+      "uptime": 84.9,
+      "heapMax": 1073741822,
+      "sentMsgs": 2630,
+      "heap": 142648032,
+      "sysCpu": 0.38552554356689567,
+      "hikariMax": 20,
+      "hikariActive": 3,
+      "wsOpen": 10,
+      "hikariPending": 0,
+      "sentBytes": 320809,
+      "cpu": 0.005220383636467069,
+      "unreachable": false
+    },
+    {
+      "at": 1794143183926,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.004978688
+      },
+      "sentMsgs": 3122,
+      "sentBytes": 381887,
+      "live": 90618592,
+      "wsOpen": 10,
+      "hikariTimeout": 0,
+      "hikariActive": 9,
+      "heap": 102028408,
+      "sysCpu": 0.7700769968122682,
+      "hikariPending": 0,
+      "uptime": 90.114,
+      "heapMax": 1073741822,
+      "hikariMax": 20,
+      "cpu": 0.010200816021410044,
+      "unreachable": false
+    },
+    {
+      "at": 1794143189124,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.004978688
+      },
+      "hikariMax": 20,
+      "hikariPending": 0,
+      "hikariTimeout": 0,
+      "uptime": 95.326,
+      "sentMsgs": 3616,
+      "heap": 118805624,
+      "hikariActive": 9,
+      "sentBytes": 444062,
+      "wsOpen": 10,
+      "sysCpu": 0.4283744357264132,
+      "live": 90618592,
+      "heapMax": 1073741822,
+      "cpu": 0.004472214396708343,
+      "unreachable": false
+    },
+    {
+      "at": 1794143194362,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.004452352
+      },
+      "sysCpu": 0.4442537636286512,
+      "sentBytes": 504631,
+      "heapMax": 1073741822,
+      "hikariActive": 8,
+      "wsOpen": 10,
+      "hikariTimeout": 0,
+      "hikariMax": 20,
+      "hikariPending": 0,
+      "live": 90618592,
+      "uptime": 100.539,
+      "heap": 146068600,
+      "sentMsgs": 4128,
+      "cpu": 0.014248514452075306,
+      "unreachable": false
+    },
+    {
+      "at": 1794143199546,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.004452352
+      },
+      "hikariActive": 10,
+      "heap": 108289112,
+      "sysCpu": 0.5064322277736066,
+      "hikariPending": 0,
+      "uptime": 105.726,
+      "wsOpen": 10,
+      "sentMsgs": 4608,
+      "hikariTimeout": 0,
+      "hikariMax": 20,
+      "heapMax": 1073741822,
+      "sentBytes": 564787,
+      "live": 90618592,
+      "cpu": 0.012342260447967683,
+      "unreachable": false
+    },
+    {
+      "at": 1794143204720,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.003796992
+      },
+      "sentBytes": 624905,
+      "hikariActive": 0,
+      "heap": 125066328,
+      "sysCpu": 0.302812964178521,
+      "wsOpen": 10,
+      "heapMax": 1073741822,
+      "hikariMax": 20,
+      "hikariTimeout": 0,
+      "live": 90618592,
+      "hikariPending": 0,
+      "uptime": 110.896,
+      "sentMsgs": 5101,
+      "cpu": 0.008539760734583705,
+      "unreachable": false
+    },
+    {
+      "at": 1794143209878,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.003796992
+      },
+      "hikariMax": 20,
+      "hikariTimeout": 0,
+      "live": 90618592,
+      "sysCpu": 0.3869032021479174,
+      "hikariPending": 0,
+      "hikariActive": 8,
+      "sentBytes": 685362,
+      "heapMax": 1073741822,
+      "sentMsgs": 5593,
+      "uptime": 116.057,
+      "heap": 140794968,
+      "wsOpen": 10,
+      "cpu": 0.006840664246789752,
+      "unreachable": false
+    },
+    {
+      "at": 1794143215079,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.002486272
+      },
+      "sentMsgs": 6087,
+      "hikariPending": 0,
+      "sysCpu": 0.6441103161080712,
+      "hikariMax": 20,
+      "heap": 102124424,
+      "heapMax": 1073741822,
+      "wsOpen": 10,
+      "sentBytes": 746026,
+      "hikariActive": 1,
+      "uptime": 121.254,
+      "live": 90618592,
+      "hikariTimeout": 0,
+      "cpu": 0.006560346426878016,
+      "unreachable": false
+    },
+    {
+      "at": 1794143220273,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.002486272
+      },
+      "hikariPending": 0,
+      "sentMsgs": 6582,
+      "heapMax": 1073741822,
+      "hikariActive": 7,
+      "sysCpu": 0.2616336552327848,
+      "uptime": 126.449,
+      "wsOpen": 10,
+      "heap": 117853064,
+      "live": 90618592,
+      "sentBytes": 806725,
+      "hikariMax": 20,
+      "hikariTimeout": 0,
+      "cpu": 0.0067108500708398435,
+      "unreachable": false
+    },
+    {
+      "at": 1794143225448,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.001437696
+      },
+      "heap": 133581704,
+      "sentMsgs": 7071,
+      "sentBytes": 867539,
+      "wsOpen": 10,
+      "heapMax": 1073741822,
+      "hikariActive": 5,
+      "hikariTimeout": 0,
+      "live": 90618592,
+      "hikariPending": 0,
+      "uptime": 131.641,
+      "hikariMax": 20,
+      "sysCpu": 0.2859100819413227,
+      "cpu": 0.004269321734709168,
+      "unreachable": false
+    },
+    {
+      "at": 1794143230613,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.001437696
+      },
+      "hikariMax": 20,
+      "heapMax": 1073741822,
+      "hikariTimeout": 0,
+      "hikariActive": 8,
+      "sysCpu": 0.2820723508614036,
+      "heap": 150358920,
+      "hikariPending": 0,
+      "uptime": 136.791,
+      "live": 90618592,
+      "sentMsgs": 7562,
+      "wsOpen": 10,
+      "sentBytes": 927351,
+      "cpu": 0.004927506601715665,
+      "unreachable": false
+    },
+    {
+      "at": 1794143235802,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.001437696
+      },
+      "uptime": 141.988,
+      "hikariPending": 0,
+      "sentBytes": 987519,
+      "sysCpu": 0.291084436328757,
+      "live": 95033320,
+      "hikariMax": 20,
+      "heap": 109495704,
+      "sentMsgs": 8053,
+      "hikariActive": 8,
+      "wsOpen": 10,
+      "hikariTimeout": 0,
+      "heapMax": 1073741822,
+      "cpu": 0.006047646942822546,
+      "unreachable": false
+    },
+    {
+      "at": 1794143240966,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.001437696
+      },
+      "wsOpen": 10,
+      "sentBytes": 1048643,
+      "uptime": 147.171,
+      "hikariTimeout": 0,
+      "heap": 125224344,
+      "hikariPending": 0,
+      "sysCpu": 0.6447199436507001,
+      "hikariMax": 20,
+      "heapMax": 1073741822,
+      "sentMsgs": 8548,
+      "live": 95033320,
+      "hikariActive": 5,
+      "cpu": 0.005007015598580767,
+      "unreachable": false
+    },
+    {
+      "at": 1794143246227,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.001896448
+      },
+      "wsOpen": 10,
+      "uptime": 152.407,
+      "live": 95033320,
+      "hikariMax": 20,
+      "hikariActive": 2,
+      "heap": 143050136,
+      "sentBytes": 1108572,
+      "sysCpu": 0.382809333443453,
+      "hikariPending": 0,
+      "hikariTimeout": 0,
+      "sentMsgs": 9041,
+      "heapMax": 1073741822,
+      "cpu": 0.005781924663328682,
+      "unreachable": false
+    },
+    {
+      "at": 1794143251370,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.001896448
+      },
+      "wsOpen": 10,
+      "live": 95033320,
+      "sysCpu": 0.32829662872163057,
+      "hikariActive": 6,
+      "hikariPending": 0,
+      "sentBytes": 1170511,
+      "sentMsgs": 9536,
+      "heapMax": 1073741822,
+      "uptime": 157.549,
+      "heap": 100147808,
+      "hikariMax": 20,
+      "hikariTimeout": 0,
+      "cpu": 0.00688678254667427,
+      "unreachable": false
+    },
+    {
+      "at": 1794143256531,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.002620416
+      },
+      "uptime": 162.708,
+      "heapMax": 1073741822,
+      "hikariMax": 20,
+      "sentBytes": 1222152,
+      "live": 95033320,
+      "hikariActive": 1,
+      "sysCpu": 0.24005025851431186,
+      "heap": 114827872,
+      "wsOpen": 0,
+      "hikariTimeout": 0,
+      "hikariPending": 0,
+      "sentMsgs": 9958,
+      "cpu": 0.006730396482182343,
+      "unreachable": false
+    },
+    {
+      "at": 1794143261699,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.002620416
+      },
+      "live": 95033320,
+      "hikariTimeout": 0,
+      "hikariPending": 0,
+      "hikariMax": 20,
+      "sentBytes": 1222152,
+      "sentMsgs": 9958,
+      "heap": 119022176,
+      "heapMax": 1073741822,
+      "wsOpen": 0,
+      "uptime": 167.876,
+      "sysCpu": 0.3012056158656716,
+      "hikariActive": 2,
+      "cpu": 0.002467783704522164,
+      "unreachable": false
+    },
+    {
+      "at": 1794143266887,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.002620416
+      },
+      "sentBytes": 1222152,
+      "sentMsgs": 9958,
+      "uptime": 173.081,
+      "heap": 123216480,
+      "live": 95033320,
+      "hikariMax": 20,
+      "hikariPending": 0,
+      "hikariTimeout": 0,
+      "heapMax": 1073741822,
+      "sysCpu": 0.6067285383052441,
+      "wsOpen": 0,
+      "hikariActive": 8,
+      "cpu": 0.005160563858738873,
+      "unreachable": false
+    },
+    {
+      "at": 1794143272117,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.002620416
+      },
+      "sentBytes": 1222152,
+      "wsOpen": 0,
+      "live": 95033320,
+      "hikariTimeout": 0,
+      "hikariActive": 3,
+      "heap": 127410784,
+      "uptime": 178.308,
+      "heapMax": 1073741822,
+      "hikariMax": 20,
+      "sysCpu": 0.6482698496339254,
+      "hikariPending": 0,
+      "sentMsgs": 9958,
+      "cpu": 0.005193340351073376,
+      "unreachable": false
+    },
+    {
+      "at": 1794143277306,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.001768448
+      },
+      "heapMax": 1073741822,
+      "sentBytes": 1222152,
+      "hikariActive": 7,
+      "hikariTimeout": 0,
+      "sentMsgs": 9958,
+      "hikariPending": 0,
+      "heap": 132653664,
+      "hikariMax": 20,
+      "wsOpen": 0,
+      "uptime": 183.481,
+      "sysCpu": 0.25067774313932,
+      "live": 95033320,
+      "cpu": 0.0030276642869257664,
+      "unreachable": false
+    },
+    {
+      "at": 1794143282468,
+      "srv": 1,
+      "lagP99": {
+        "island": 0
+      },
+      "timeP99": {
+        "island": 0.001768448
+      },
+      "sentMsgs": 9958,
+      "hikariTimeout": 0,
+      "uptime": 188.651,
+      "hikariActive": 3,
+      "live": 95033320,
+      "hikariPending": 0,
+      "wsOpen": 0,
+      "hikariMax": 20,
+      "heap": 136847968,
+      "heapMax": 1073741822,
+      "sentBytes": 1222152,
+      "sysCpu": 0.2767832123842968,
+      "cpu": 0.0032808148540430567,
+      "unreachable": false
+    }
+  ]
+}

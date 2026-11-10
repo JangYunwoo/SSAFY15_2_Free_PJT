@@ -1,12 +1,15 @@
 // MVP 5 집 목록과 가구 배치 판정. 거래·소유권은 서버를 기준으로 한다.
-import { ITEMS, shopItemsOf } from '../data/catalog.js';
+import { ITEMS, shopItemsOf, soldAt } from '../data/catalog.js';
 import { clashes, placedLayer, surfaceUnder, wallError } from './furnitureMount.js';
 export const DEMO_PROPERTIES = [
   { id: 'sunny', name: '북촌 햇살집', price: 1200, description: '따뜻한 목재 바닥의 작은 집', icon: '🏡', floor: '#f3d3a6', wall: '#fff8ec', accent: '#ff8fa3' },
   { id: 'garden', name: '북촌 정원집', price: 1900, description: '민트색 벽과 밝은 바닥의 집', icon: '🏠', floor: '#d9d4b3', wall: '#eaffed', accent: '#7fcb98' },
 ];
 // 집 꾸미기 가구 목록: 가구점에서 파는 가구 (shared/items.json · 보상 가구 제외) — 카드 그림은 furnitureImage
-export const DEMO_FURNITURE = shopItemsOf('furniture').map(({ id, name, price, size, png }) => ({ id, name, price, size, png, icon: '🪑' }));
+const card = ({ id, name, price, size, png }) => ({ id, name, price, size, png, icon: '🪑' });
+export const DEMO_FURNITURE = shopItemsOf('furniture').map(card);
+// 배치할 수 있는 가구: 가구점 가구 + 다른 가게에서 산 가구 (논현 홈데코 창문)
+export const PLACEABLE_FURNITURE = [...DEMO_FURNITURE, ...soldAt('homedecor').map(card)];
 export const DEMO_STARTER_PROPERTY = 'sunny';
 // 출입 발판(폭 1.6, 깊이 0.8)과 폭은 같고 깊이는 2배인 문 앞 정사각형만 비워 둔다.
 export const DOOR_CLEARANCE = { x0: -0.8, x1: 0.8, z0: 2.3, z1: 3.9 };

@@ -1,5 +1,7 @@
 // 오리배 기록 (혼자 하기): 척 수마다 가장 빠른 골인 시간 · 브라우저에만 저장 (못 쓰면 기록 없이 진행)
 //  추월 · 역전 알림: 순위가 오르면 한 번씩 (마지막 구간에서 오르면 '역전')
+import { i18n } from '../../i18n.js';
+
 const KEY = 'seoulisland.duckboat.best.v2'; // v2: 굽은 코스 · 물살 · 아이템 (예전 곧은 코스 기록과 따로)
 const store = () => { try { return globalThis.localStorage ?? null; } catch { return null; } };
 
@@ -25,6 +27,6 @@ export function recordBest(n, t, storage = store()) {
 // 순위 변화 알림: prev → now (작을수록 앞). 오르면 '추월!' / 마지막 구간(final)이면 '역전!' · 1위로 오르면 '선두!'
 export function rankCall(prev, now, final) {
   if (!prev || !now || now >= prev) return null;
-  if (now === 1) return final ? '대역전! 선두로!' : '선두!';
-  return `${final ? '역전' : '추월'}! ${now}위`;
+  if (now === 1) return final ? i18n.t('miniDuckboatRankComeback') : i18n.t('miniDuckboatRankLead');
+  return i18n.t(final ? 'miniDuckboatRankReversal' : 'miniDuckboatRankOvertake', { rank: now });
 }

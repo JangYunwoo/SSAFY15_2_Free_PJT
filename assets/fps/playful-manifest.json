@@ -1,0 +1,175 @@
+{
+  "weapons": [
+    {
+      "id": "bow",
+      "asset_id": "dongle-bow-v1",
+      "path": "/fps-assets/dongle-bow-v1.glb",
+      "triangles": 3164,
+      "bytes": 193456,
+      "nodes": [
+        "bolt",
+        "arrow feather",
+        "arrow feather.001",
+        "arrow shaft",
+        "arrow tip",
+        "bow_draw",
+        "bowstring_bottom",
+        "bowstring_top",
+        "curved limb",
+        "curved limb.001",
+        "curved limb.002",
+        "curved limb.003",
+        "curved limb.004",
+        "curved limb.005",
+        "ivory grip band",
+        "ivory grip band.001",
+        "ivory grip band.002",
+        "ivory grip band.003",
+        "jade limb tip",
+        "jade limb tip.001",
+        "magazine",
+        "muzzle",
+        "sight_front",
+        "sight_rear",
+        "wrapped handle",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25,
+          "targets": [
+            "equip_pivot"
+          ]
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25,
+          "targets": [
+            "equip_pivot"
+          ]
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 1,
+          "targets": [
+            "reload_pivot"
+          ]
+        },
+        {
+          "name": "Draw",
+          "duration_seconds": 1,
+          "targets": [
+            "bow_draw",
+            "bowstring_bottom",
+            "bowstring_top"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ricochet_disc",
+      "asset_id": "dongle-ricochet_disc-v1",
+      "path": "/fps-assets/dongle-ricochet_disc-v1.glb",
+      "triangles": 2780,
+      "bytes": 173568,
+      "nodes": [
+        "bolt",
+        "glowing notch 0",
+        "glowing notch 1",
+        "glowing notch 2",
+        "handle",
+        "inner brass rim",
+        "jade throwing ring",
+        "magazine",
+        "muzzle",
+        "outer brass rim",
+        "sight_front",
+        "sight_rear",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25,
+          "targets": [
+            "equip_pivot"
+          ]
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25,
+          "targets": [
+            "equip_pivot"
+          ]
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 1,
+          "targets": [
+            "reload_pivot"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lob_bomb",
+      "asset_id": "dongle-lob_bomb-v1",
+      "path": "/fps-assets/dongle-lob_bomb-v1.glb",
+      "triangles": 1980,
+      "bytes": 153228,
+      "nodes": [
+        "bolt",
+        "copper fuse",
+        "fuse spark",
+        "jade leaf",
+        "magazine",
+        "muzzle",
+        "round seed shell",
+        "seed seam",
+        "seed seam.001",
+        "seed seam.002",
+        "seed seam.003",
+        "seed seam.004",
+        "seed seam.005",
+        "seed seam.006",
+        "seed seam.007",
+        "sight_front",
+        "sight_rear",
+        "weapon",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25,
+          "targets": [
+            "equip_pivot"
+          ]
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25,
+          "targets": [
+            "equip_pivot"
+          ]
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 1,
+          "targets": [
+            "reload_pivot"
+          ]
+        }
+      ]
+    }
+  ]
+}

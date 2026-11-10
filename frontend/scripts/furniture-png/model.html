@@ -10,13 +10,14 @@ import { makeFurniture } from '/src/game/furniture.js';
 import { seatsOf } from '/src/game/furnitureMount.js';
 import { Avatar, normalizeLook } from '/src/game/character.js';
 import { CEILING_Y } from '/src/game/furnitureModels/kit.js';
+import { decorArtReady } from '/src/game/furnitureModels/decor.js';
 
 const W = 640, H = 640;
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
 renderer.setSize(W, H); renderer.setPixelRatio(1); document.body.appendChild(renderer.domElement);
 const person = (x, z, yaw = 0) => { const a = new Avatar(normalizeLook({}), { height: 1.7 }); a.root.position.set(x, 0, z); a.root.rotation.y = yaw; a.animate(0.016, 0, { yaw }); return a; };
 
-window.shoot = (id) => {
+window.shoot = async (id) => {
   const item = CATALOG.items.find((it) => it.id === id);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#f6eedd');
@@ -50,6 +51,7 @@ window.shoot = (id) => {
   const span = Math.max(x1 - x0, top + 0.3) * 1.12, dist = span / (2 * Math.tan(THREE.MathUtils.degToRad(15)));
   const look = new THREE.Vector3(cx, top / 2, 0);
   cam.position.set(cx, top / 2 + dist * Math.sin(0.35), dist * Math.cos(0.35)); cam.lookAt(look);
+  await decorArtReady(); // 창문 · 러그는 그림 PNG 를 판에 붙임 → 그림이 다 온 뒤에 찍음
   renderer.render(scene, cam);
   return renderer.domElement.toDataURL('image/png');
 };

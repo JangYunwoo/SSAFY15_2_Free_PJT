@@ -16,6 +16,7 @@ test('근무 선택·진행·완공 화면에서 한 건물의 공정과 정산 
     } }],
   });
   try {
+    (await vite.ssrLoadModule('/src/i18n.js')).i18n.set('ko');
     const { default: CoopPanel } = await vite.ssrLoadModule('/src/components/CoopPanel.jsx');
     const { ui } = await vite.ssrLoadModule('/src/game/ui.js');
     const session = {

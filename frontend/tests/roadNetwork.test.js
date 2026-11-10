@@ -1,8 +1,23 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { smoothPoints, smoothRoads, bakeRoads, junctions, laneStops, CURVE, DASH, GAP, LANE_CODE, LANE_OFFSET, STOP_PAD, MIN_LANE_LEN } from '../src/game/roadNetwork.js';
-import { NX, NZ, HX, HZ } from '../src/game/mapConst.js';
+import { smoothPoints, smoothRoads, bakeRoads, junctions, laneStops, roadApronTiles, CURVE, DASH, GAP, LANE_CODE, LANE_OFFSET, STOP_PAD, MIN_LANE_LEN } from '../src/game/roadNetwork.js';
+import { NX, NZ, HX, HZ, T, EX } from '../src/game/mapConst.js';
+import { LANDMARKS, SeoulMap } from '../src/game/seoulMap.js';
 import { segDist } from '../src/game/roadData.js';
+
+test('Gimpo uses its own pavement while other road aprons still render', () => {
+  const map = new SeoulMap();
+  const site = LANDMARKS.find(({ id }) => id === 'gimpo');
+  const covered = new Set();
+  map.each(site.x - site.hw, site.x + site.hw - 0.01, site.z - site.hd, site.z + site.hd - 0.01, (k) => covered.add(k));
+  const other = [...map.tile.keys()].find((k) => map.tile[k] === T.GRASS && map.express[k] === EX.NONE && !map.roadClass[k] && !covered.has(k));
+  assert.notEqual(other, undefined);
+  map.tile[other] = T.ROAD;
+  const allAprons = [...map.tile.keys()].filter((k) => map.tile[k] === T.ROAD && map.express[k] === EX.NONE && !map.roadClass[k]);
+  const outsideAprons = allAprons.filter((k) => !covered.has(k));
+  assert.ok(outsideAprons.length > 0 && allAprons.length > outsideAprons.length);
+  assert.deepEqual(roadApronTiles(map, site), outsideAprons);
+});
 
 test('smoothing keeps anchors and cuts corners by at most DEV_MAX', () => {
   const pts = [[0, 0], [10, 0], [10, 10]];

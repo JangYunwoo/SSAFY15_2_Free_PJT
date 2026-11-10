@@ -2,6 +2,8 @@ import '../styles/casino-controls.css';
 import { useEffect, useRef, useState } from 'react';
 import { pokerApi } from '../api/pokerApi.js';
 import PokerTableView from './PokerTableView.jsx';
+import { useI18n } from '../i18n.js';
+import { casinoErrorText } from './casinoSafety.js';
 import { newKey } from '../api/v1.js';
 import '../styles/poker.css';
 
@@ -14,8 +16,9 @@ import '../styles/poker-lobby.css';
 
 export default function PokerPanel({ engine, onBackToGames }) {
   const [rounds, setRounds] = useState(3), [buyIn, setBuyIn] = useState(200);
+  const { t } = useI18n();
   const [room, setRoom] = useState(null), [rooms, setRooms] = useState([]);
-  const [name, setName] = useState(''), [amount, setAmount] = useState('40');
+  const [name, setName] = useState(''), [amount, setAmount] = useState('4');
   const [busy, setBusy] = useState(false), [loading, setLoading] = useState(true), [error, setError] = useState('');
   const flight = useRef(false), pollFlight = useRef(false), active = useRef(true), current = useRef(null), generation = useRef(0), pollError = useRef(false);
   const accept = (value) => {
@@ -36,7 +39,7 @@ export default function PokerPanel({ engine, onBackToGames }) {
         if (!value) { const list = await pokerApi.rooms(); if (active.current && owner === generation.current) setRooms(list.items); }
         if (active.current && owner === generation.current && pollError.current) { pollError.current = false; setError(''); }
       } catch (e) {
-        if (active.current && owner === generation.current) { pollError.current = true; setError(e.message); if (e.status === 404 || e.code === 'POKER_INVALID_ACTION') accept(null); }
+        if (active.current && owner === generation.current) { pollError.current = true; setError(casinoErrorText(e, t)); if (e.status === 404 || e.code === 'POKER_INVALID_ACTION') accept(null); }
       } finally { pollFlight.current = false; if (active.current) setLoading(false); }
     };
     refresh(); const timer = setInterval(refresh, 750);
@@ -48,7 +51,7 @@ export default function PokerPanel({ engine, onBackToGames }) {
     flight.current = true; generation.current++; pollError.current = false; setBusy(true); setError('');
     try { const value = await work(); accept(leave ? null : value); }
     catch (e) {
-      if (active.current) setError(e.message);
+      if (active.current) setError(casinoErrorText(e, t));
       // A lost action response is reconciled from server state, never replayed as a new bet.
       if (current.current) { try { accept(await pokerApi.state(current.current.id)); } catch { /* next poll retries */ } }
     } finally { flight.current = false; if (active.current) setBusy(false); }

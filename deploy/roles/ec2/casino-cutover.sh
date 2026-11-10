@@ -7,7 +7,8 @@ DEPLOY_USER="${SUDO_USER:?Invoke through sudo from the deployment runner}"
 REPO="${CASINO_DEPLOY_REPO:-/srv/s15p31b206}"
 RELEASES="${CASINO_RELEASES:-/srv/releases}"
 STATE="${CASINO_CUTOVER_STATE_DIR:-/var/lib/seoulisland/casino-chip-cutover}"
-DEPLOYER="${CASINO_DEPLOYER:-/usr/local/bin/seoulisland-deploy.sh}"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+DEPLOYER="${CASINO_DEPLOYER:-$SCRIPT_DIR/seoulisland-deploy.sh}"
 BACKUP="${CASINO_DB_BACKUP:-/usr/local/bin/seoulisland-db-backup.sh}"
 ACTIVATE_MAIN="${CASINO_ACTIVATE_MAIN:-/usr/local/bin/seoulisland-activate.sh}"
 ACTIVATE_ROLE="${CASINO_ACTIVATE_ROLE:-/usr/local/bin/seoulisland-activate-role.sh}"
@@ -28,34 +29,35 @@ role_units() {
 
 # Main, role-labelled nodes, and containers mounting this app's release JARs only.
 # PostgreSQL and other applications have neither these names nor these JAR mounts.
-app_containers() {
-  local ids id name role mounts running info
+app_container_info() {
+  local ids id name role mounts running restarting infos
   ids="$(docker ps -aq)" || return 1
-  for id in $ids; do
-    info="$(docker inspect -f '{{.Name}}|{{index .Config.Labels "seoulisland.role"}}|{{range .Mounts}}{{.Source}} {{end}}|{{.State.Running}}' "$id")" || return 1
-    IFS='|' read -r name role mounts running <<< "$info"
-    case "$running" in true|false) ;; *) return 1 ;; esac
+  [ -n "$ids" ] || return 0
+  infos="$(docker inspect -f '{{.Id}}|{{.Name}}|{{index .Config.Labels "seoulisland.role"}}|{{range .Mounts}}{{.Source}} {{end}}|{{.State.Running}}|{{.State.Restarting}}' $ids)" || return 1
+  while IFS='|' read -r id name role mounts running restarting; do
+    case "$running $restarting" in 'true true'|'true false'|'false true'|'false false') ;; *) return 1 ;; esac
     if [[ "$name" =~ ^/seoulisland-(backend|arena|racing)-(blue|green)$ ]] \
       || [[ "$role" =~ ^(main|arena|racing)$ ]] \
       || [[ " $mounts " == *" $RELEASES/backend/"*.jar" "* ]]; then
-      printf '%s\n' "$id"
+      printf '%s|%s|%s|%s|%s|%s\n' "$id" "$name" "$role" "$mounts" "$running" "$restarting"
     fi
-  done
+  done <<< "$infos"
 }
+app_containers() { app_container_info | cut -d'|' -f1; }
 
 stop_writers() {
-  local units unit ids id
+  local units unit ids info id name role mounts running restarting
   units="$(role_units)" || return 1
   for unit in $units; do systemctl stop "$unit" || return 1; done
   ids="$(app_containers)" || return 1
-  for id in $ids; do
-    docker update --restart=no "$id" >/dev/null || return 1
-    docker stop -t 60 "$id" >/dev/null || return 1
-  done
-  ids="$(app_containers)" || return 1
-  for id in $ids; do
-    [ "$(docker inspect -f '{{.State.Running}} {{.State.Restarting}}' "$id")" = 'false false' ] || return 1
-  done
+  if [ -n "$ids" ]; then
+    docker update --restart=no $ids >/dev/null || return 1
+    docker stop -t 60 $ids >/dev/null || return 1
+  fi
+  info="$(app_container_info)" || return 1
+  while IFS='|' read -r id name role mounts running restarting; do
+    [ -z "$id" ] || [ "$running $restarting" = 'false false' ] || return 1
+  done <<< "$info"
 }
 
 fail_closed() {
@@ -76,7 +78,7 @@ if [ -f "$STATE/pending" ]; then
 fi
 
 [ -x "$DEPLOYER" ] && [ -x "$BACKUP" ] || { echo "Installed deployment/backup commands are missing" >&2; exit 1; }
-git_server fetch origin main
+git_server fetch origin master
 for migration in "${MIGRATIONS[@]}"; do
   git_server cat-file -e "$REQUESTED_SHA:$migration"
 done
@@ -147,18 +149,18 @@ done
 
 inspect_live_release() {
 main=no; arena=no; racing=no
-ids="$(app_containers)"
-for id in $ids; do
-  [ "$(docker inspect -f '{{.State.Running}}' "$id")" = true ] || continue
+infos="$(app_container_info)"
+while IFS='|' read -r id name role mounts running restarting; do
+  [ -n "$id" ] || continue
+  [ "$running" = true ] || continue
   if grep -qxF "$id" "$STATE/stopped-containers"; then echo "Old application writer restarted: $id" >&2; exit 1; fi
-  IFS='|' read -r name role mounts running < <(docker inspect -f '{{.Name}}|{{index .Config.Labels "seoulisland.role"}}|{{range .Mounts}}{{.Source}} {{end}}|{{.State.Running}}' "$id")
   case " $mounts " in *" $RELEASES/backend/$tag.jar "*) ;; *) echo "Unexpected live application JAR: $name" >&2; exit 1 ;; esac
   case "$name|$role" in
     /seoulisland-backend-*'|'*|*'|main') main=yes ;;
     /seoulisland-arena-*'|'*|*'|arena') arena=yes ;;
     /seoulisland-racing-*'|'*|*'|racing') racing=yes ;;
   esac
-done
+done <<< "$infos"
 }
 inspect_live_release
 

@@ -33,7 +33,8 @@ test('기본 차(절차형)는 지우기 없음', () => {
 
 // Value: protects=1101 #18 — garage has only 그리기 / 내 차 and drawing works outside the dealer; fails_when=꾸미기/성능 상점 tabs return or old links open a removed tab; why_new=tab set changed; seam=none; no_claim=rendered layout
 test('차고 탭은 그리기 · 내 차 두 개, 매장 밖에서도 그리기를 연다', () => {
-  assert.deepEqual(garageTabs(), ['draw', 'mine']);
+  assert.deepEqual(garageTabs(), ['draw', 'mine', 'boats']);
+  assert.equal(firstGarageTab('boats'), 'boats');
   assert.equal(firstGarageTab('draw'), 'draw');
   assert.equal(firstGarageTab('home'), 'draw');
   assert.equal(firstGarageTab('create'), 'draw');

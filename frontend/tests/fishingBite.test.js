@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { HOOK_BY_GRADE, MAX_MASH_PER_SECOND, armBite, createBite, hookChallenge, hookResult, planNibbles, pressBite, tickBite } from '../src/game/fishingBite.js';
+import { HOOK_BY_GRADE, MAX_MASH_PER_SECOND, armBite, armLive, biteNow, createBite, hookChallenge, hookResult, nibbleNow, planNibbles, pressBite, tickBite } from '../src/game/fishingBite.js';
 import { catchCardHtml, fishSvg } from '../src/fishdex/fishArt.js';
 
 // Value: protects=1101 #9 field fishing bite/mash rules match the server table; fails_when=client and FishingRules.hook disagree or early/late presses land a fish; why_new=bobber + mash replaces reel minigame; seam=pure module; no_claim=3D bobber visuals
@@ -53,4 +53,29 @@ test('the catch card shows the fish art, grade, name, length and price in our ca
   assert.match(html, /40cm · 대형 · 1,280냥/);
   assert.match(html, /2마리째/);
   assert.match(fishSvg({ color: 'bad', shape: 'nope' }), /<svg class="fish-art side"/);
+});
+
+// 실시간 입질 (서버 FishingLiveBite): 화면은 입질 시각을 모르고, 서버 신호로만 가짜 · 진짜 입질이 온다
+test('live bite waits for server signals: no planned bite, nibble on signal, bite on signal', () => {
+  const run = armLive(createBite(), { presses: 2, windowMs: 1000 });
+  assert.equal(run.live, true);
+  assert.equal(run.biteAt, null);
+  assert.deepEqual(run.nibbles, [], 'the client plans no nibbles of its own');
+  for (let i = 0; i < 100; i++) assert.equal(tickBite(run, 0.1), null, 'never bites by itself');
+  nibbleNow(run);
+  assert.equal(run.lastNibbleAt, run.t, 'nibble animation starts now');
+  biteNow(run);
+  assert.equal(tickBite(run, 0.016), 'bite');
+  assert.equal(pressBite(run), 'press');
+  biteNow(run);
+  assert.equal(run.phase, 'hook', 'a late bite signal does not reset the hook');
+});
+
+test('pressing before the live bite signal is an early pull', () => {
+  const run = armLive(createBite(), { presses: 2, windowMs: 1000 });
+  tickBite(run, 3);
+  nibbleNow(run);
+  assert.equal(pressBite(run), 'early', 'a fake nibble is not the bite');
+  biteNow(run);
+  assert.equal(tickBite(run, 0.1), null, 'the escaped fish does not bite later');
 });

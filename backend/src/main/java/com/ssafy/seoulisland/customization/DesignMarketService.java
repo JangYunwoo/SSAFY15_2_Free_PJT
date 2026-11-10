@@ -53,9 +53,10 @@ public class DesignMarketService {
     private final IdempotentOperations operations;
     private final JsonMapper json;
     private final int feeBps;
+    private final com.ssafy.seoulisland.economy.CoinLedger ledger;
 
     public DesignMarketService(JdbcClient db, CustomizationStore store, IdempotentOperations operations, JsonMapper json,
-            @Value("${app.market.fee-bps:500}") int feeBps) {
+            @Value("${app.market.fee-bps:500}") int feeBps,com.ssafy.seoulisland.economy.CoinLedger ledger) {
         if (feeBps < 0 || feeBps > 10000) {
             throw new IllegalArgumentException("market fee-bps must be 0..10000");
         }
@@ -64,6 +65,7 @@ public class DesignMarketService {
         this.operations = operations;
         this.json = json;
         this.feeBps = feeBps;
+        this.ledger = ledger;
     }
 
     // --- 판매 글 ---------------------------------------------------------------
@@ -107,6 +109,10 @@ public class DesignMarketService {
             String design = designSha256(json.readTree((String) snapshot.get("data")));
             db.sql("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))").param("design:" + design).query((rs, i) -> 1).single();
             fillLegacyFingerprints();
+            if (db.sql("SELECT EXISTS(SELECT 1 FROM retired_design_custody WHERE resource_kind='CUSTOMIZATION' AND design_sha256=? AND custodian_player_id<>?)")
+                    .params(design,playerId).query(Boolean.class).single()) {
+                throw notSellable("서버가 보관 중인 다른 주민의 디자인은 다시 판매할 수 없어요.");
+            }
             boolean bought = db.sql("""
                     SELECT EXISTS (SELECT 1 FROM design_licenses l JOIN design_listings d ON d.id = l.listing_id
                                     WHERE l.buyer_player_id = ? AND d.design_sha256 = ?)
@@ -163,6 +169,8 @@ public class DesignMarketService {
         // 구매자 · 판매자를 UUID 순으로 잠근다 (차 거래소와 같은 순서라 서로 사도 교착하지 않는다)
         db.sql("SELECT id FROM players WHERE id IN (?, ?) ORDER BY id FOR UPDATE").params(playerId, seller).query(UUID.class).list();
         return operations.execute(playerId, OP_BUY, idempotencyKey, listingId.toString(), operationId -> {
+                com.ssafy.seoulisland.loan.LoanPurchaseGuard.requireRepaid(db, playerId);
+                if (!seller.equals(db.sql("SELECT seller_player_id FROM design_listings WHERE id=?").param(listingId).query(UUID.class).single())) throw ApiV1Exception.of(ErrorCode.PRICE_CHANGED,"판매자가 변경됐어요. 판매 글을 다시 열어 주세요.");
             var l = db.sql("SELECT snapshot_id, price, status FROM design_listings WHERE id = ? FOR UPDATE").param(listingId)
                     .query(new ColumnMapRowMapper()).single();
             if (playerId.equals(seller)) {
@@ -185,7 +193,9 @@ public class DesignMarketService {
                         "price", price, "coinBalance", balance);
             }
             long sellerBalance = balance(seller);
-            if (sellerBalance > Long.MAX_VALUE - earnings) {
+            long sellerReceives = com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.apply(db, seller,
+                    com.ssafy.seoulisland.economy.CoinReasonType.DESIGN_LICENSE_SELL, earnings);
+            if (sellerBalance > Long.MAX_VALUE - sellerReceives) {
                 throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "판매자 지갑의 잔액 한도를 넘어요.");
             }
             UUID license = UUID.randomUUID();
@@ -197,10 +207,14 @@ public class DesignMarketService {
             if (earnings > 0) {
                 moveCoins(seller, earnings, sellerBalance + earnings, "DESIGN_LICENSE_SELL", "CREATOR_CREDIT", license, operationId);
             }
+            long developmentBonus = ledger.creditDevelopmentBonus(seller, earnings,
+                    com.ssafy.seoulisland.economy.CoinReasonType.DESIGN_LICENSE_SELL, license, operationId);
             log.info("design_license_sold licenseId={} listingId={} seller={} buyer={} price={} fee={}",
                     license, listingId, seller, playerId, price, fee);
             Map<String, Object> body = licenseView(licenseRow(license, playerId));
             body.put("paidCoins", price);
+            body.put("sellerEarnings", Math.addExact(earnings, developmentBonus));
+            body.put("developmentBonusCoins", developmentBonus);
             body.put("coinBalance", balance - price);
             return new Reply(201, body);
         });
@@ -285,7 +299,7 @@ public class DesignMarketService {
      * 차 id(저장할 때 내 차로 바뀜) · 템플릿(차종 따라 다름) · 출처(manual/image/mixed, 손으로 바꿀 수 있음)는 뺀다.
      * 스티커 위치 · 크기 · 투명도는 0.01, 회전은 1도 단위로 반올림해 아주 조금 옮긴 복사본도 같게 본다.
      */
-    static String designSha256(JsonNode data) {
+    public static String designSha256(JsonNode data) {
         StringBuilder b = new StringBuilder("v1|")
                 .append(data.path("bodyColor").asString().toUpperCase(Locale.ROOT)).append('|')
                 .append(data.path("secondaryColor").asString().toUpperCase(Locale.ROOT)).append('|')

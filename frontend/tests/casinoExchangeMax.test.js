@@ -4,6 +4,9 @@ import { readFile } from 'node:fs/promises';
 import React from 'react';
 import { transform } from 'esbuild';
 import { casinoExchangeQuantity, clampCasinoExchangeInput } from '../src/components/casinoExchangeQuantity.js';
+import { casinoErrorText } from '../src/components/casinoSafety.js';
+import { i18n } from '../src/i18n.js';
+i18n.set('ko');
 
 // @covers frontend/src/components/CasinoExchange.jsx
 const source = await readFile(new URL('../src/components/CasinoExchange.jsx', import.meta.url), 'utf8');
@@ -15,7 +18,7 @@ function fixture(coinBalance, chipBalance) {
   let resolveExchange;
   const api = { exchange: () => new Promise(resolve => { resolveExchange = resolve; }) };
   const useState = () => { const i = index++; return [states[i], value => { states[i] = typeof value === 'function' ? value(states[i]) : value; }]; };
-  const Component = new Function('React', 'useState', 'useEffect', 'useRef', 'casinoChipApi', 'newKey', 'sfx', 'ui', 'casinoExchangeQuantity', 'clampCasinoExchangeInput', 'CASINO_RTP_NOTICE', `${code}; return CasinoExchange;`)(React, useState, () => {}, () => ({ current: new Map() }), api, () => 'key', { coin() {}, miss() {} }, { set() {} }, casinoExchangeQuantity, clampCasinoExchangeInput, 'notice');
+  const Component = new Function('React', 'useState', 'useEffect', 'useRef', 'casinoChipApi', 'newKey', 'sfx', 'ui', 'casinoExchangeQuantity', 'clampCasinoExchangeInput', 'casinoRtpNotice', 'casinoErrorText', 'useI18n', `${code}; return CasinoExchange;`)(React, useState, () => {}, () => ({ current: new Map() }), api, () => 'key', { coin() {}, miss() {} }, { set() {} }, casinoExchangeQuantity, clampCasinoExchangeInput, () => 'notice', casinoErrorText, () => ({ t: i18n.t }));
   const render = () => { index = 0; return Component({ engine: { marketWallet() {} }, player: { id: 'test' } }); };
   const descendants = node => React.isValidElement(node) ? [node, ...React.Children.toArray(node.props.children).flatMap(descendants)] : [];
   const elements = () => descendants(render());

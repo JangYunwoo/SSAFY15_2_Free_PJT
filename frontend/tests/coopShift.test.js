@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { panelView,constructionView } from '../src/game/coopRules.js';
 import { constructionLesson,constructionAward } from '../src/game/coopTutorial.js';
+import { i18n } from '../src/i18n.js';
+i18n.set('ko');
 import { workshopActions, workshopActivity } from '../src/game/coopWorkshopRules.js';
 
 test('근무 선택과 개인 급여는 서버 값을 유지하고 방장만 선택 권한을 갖는다',()=>{

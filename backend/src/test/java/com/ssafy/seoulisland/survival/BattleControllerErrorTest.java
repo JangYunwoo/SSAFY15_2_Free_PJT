@@ -27,6 +27,11 @@ class BattleControllerErrorTest {
         mvc=MockMvcBuilders.standaloneSetup(new BattleController(service,store)).setCustomArgumentResolvers(new CurrentPlayerArgumentResolver()).setControllerAdvice(new MvpExceptionHandler(),new ApiV1ExceptionHandler()).build();
     }
     @AfterEach void close(){SecurityContextHolder.clearContext();service.close();}
+    @Test void artworkEditingIsGoneAndDoesNotReachStorage() throws Exception {
+        mvc.perform(put("/api/v1/survival/battle/artworks/rifle").contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isGone());
+        verifyNoInteractions(store);
+    }
     @Test void unknownInviteCodeReturns404RatherThanInternalError()throws Exception{
         mvc.perform(post("/api/v1/survival/battle/join").contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"AAAAAA\"}"))
             .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("BATTLE_ROOM_NOT_FOUND")).andExpect(jsonPath("$.message").value("참가 코드를 확인해 주세요"));

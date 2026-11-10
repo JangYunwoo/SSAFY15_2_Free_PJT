@@ -68,7 +68,18 @@ export function planIslandRoute({ from, to, piers = [], islands = [] }) {
   return { depart, arrive, from: a, to: b };
 }
 
+/**
+ * 바다 한가운데로 배를 타고 갈 때 먼저 걸어갈 선착장: 섬에 있으면 그 섬 선착장 · 본토면 목적지에서 가장 가까운 본토 선착장
+ * (섬 선착장은 그 섬에서만 걸어서 닿는다)
+ */
+export function seaDeparturePier({ from, to, piers = [], islands = [] }) {
+  const a = islandAt(from, islands, piers);
+  if (a) return piers.find((p) => p.id === a) || null;
+  return nearestMainland(piers, islands, to);
+}
+
 /** 선착장까지 가는 안내 토스트 뒤에 붙일 말 */
-export function islandRouteNote(plan) {
+export function islandRouteNote(plan, automatic = false) {
+  if (automatic) return `${plan.depart.name} 선착장까지 가서 수상택시를 타고 ${plan.arrive.name} 선착장까지 자동으로 가요`;
   return `먼저 ${plan.depart.name} 선착장까지 안내해요 · 수상택시를 타면 ${plan.arrive.name} 선착장까지 이어서 안내해요`;
 }

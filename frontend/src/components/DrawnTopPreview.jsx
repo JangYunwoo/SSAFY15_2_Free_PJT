@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { Avatar, defaultLook } from '../game/character.js';
+import { useI18n } from '../i18n.js';
 
 export default function DrawnTopPreview({ art, look }) {
+  const { t } = useI18n();
   const hostRef = useRef(null);
   useEffect(() => {
     const host = hostRef.current; if (!host || !art) return undefined;
@@ -15,5 +17,5 @@ export default function DrawnTopPreview({ art, look }) {
     let frame, angle = -0.5; const tick = () => { frame = requestAnimationFrame(tick); angle += 0.004; avatar.root.rotation.y = angle; renderer.render(scene, camera); }; tick();
     return () => { cancelAnimationFrame(frame); avatar.dispose(); renderer.dispose(); renderer.domElement.remove(); };
   }, [art, look]);
-  return <div className="veh-preview" ref={hostRef} style={{ height: 320 }} aria-label="그린 상의 3D 미리보기" />;
+  return <div className="veh-preview" ref={hostRef} style={{ height: 320 }} aria-label={t('clothingPreviewAria')} />;
 }

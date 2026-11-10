@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { constructionLesson,constructionAward } from '../src/game/coopTutorial.js';
+import { i18n } from '../src/i18n.js';
+i18n.set('ko');
 import { constructionView,panelView } from '../src/game/coopRules.js';
 import { buildCoopDome } from '../src/game/coopDome.js';
 import { CoopSites } from '../src/game/coop.js';

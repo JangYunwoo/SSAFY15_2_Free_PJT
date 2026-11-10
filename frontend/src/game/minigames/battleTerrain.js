@@ -5,8 +5,11 @@ export function setBattleTerrain(data){
  surface=data;
 }
 export function battleHeight(x,z){
- if(!surface)return 0;
- const {grid:n,step_m:s,origin_xz:o,heights:h}=surface;
+ return battleHeightAt(surface,x,z);
+}
+export function battleHeightAt(field,x,z){
+ if(!field)return 0;
+ const {grid:n,step_m:s,origin_xz:o,heights:h}=field;
  const gx=Math.max(0,Math.min(n-1.0000001,(x-o[0])/s)),gz=Math.max(0,Math.min(n-1.0000001,(z-o[1])/s));
  const ix=Math.floor(gx),iz=Math.floor(gz),u=gx-ix,v=gz-iz,i=iz*n+ix;
  return v>=u?h[i]+(h[i+n]-h[i])*v+(h[i+n+1]-h[i+n])*u:h[i]+(h[i+1]-h[i])*u+(h[i+n+1]-h[i+1])*v;

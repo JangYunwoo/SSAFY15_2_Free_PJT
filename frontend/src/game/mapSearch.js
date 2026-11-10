@@ -1,5 +1,9 @@
 const normalize = (value) => String(value ?? '').normalize('NFKC').replace(/\s/g, '').toLowerCase();
-const PLACE_ALIASES = { '동대문디자인플라자': ['DDP', '디디피', 'Dongdaemun Design Plaza'] };
+const PLACE_ALIASES = {
+  '동대문디자인플라자': ['DDP', '디디피', 'Dongdaemun Design Plaza'],
+  '농부의마켓': ['Farmers Market'], '홍대 놀이터': ['Hongdae Park'], '홍대 코인노래방': ['Hongdae Coin Karaoke'],
+  '서울시청': ['Seoul City Hall'], '남산서울타워': ['N Seoul Tower'],
+};
 
 export function mapPlaces(world) {
   const places = [];

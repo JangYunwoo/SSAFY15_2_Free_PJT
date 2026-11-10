@@ -223,7 +223,7 @@ test('성수 옷가게 새 아이템 22개 · 부위 · 가격 · 청멜빵은 �
     sweat_henley_ivory: ['top', 1500], shirt_gingham_blue: ['top', 1500], knit_white_over: ['knit', 800], jacket_beige_shirt: ['outer', 1000],
     zipup_black_over: ['outer', 800], shirt_flannel_check: ['outer', 420], bermuda_cargo_navy: ['bottom', 1700], bermuda_cargo_khaki: ['bottom', 1700],
     wide_jeans_light: ['bottom', 1700], wide_jeans_black: ['bottom', 1700], wide_pants_brown: ['bottom', 1600], wide_pinstripe_navy: ['bottom', 1800],
-    tie_red: ['neckAcc', 250], shoes_hightop_yellow: ['shoes', 420], shoes_sneaker_white: ['shoes', 380], sunglasses_star: ['faceAcc', 300], bag_mackerel: ['bag', 1000],
+    tie_red: ['neckAcc', 250], shoes_hightop_yellow: ['shoes', 420], shoes_sneaker_white: ['shoes', 380], sunglasses_star: ['faceAcc', 300], bag_mackerel: ['bag', 0],
   };
   assert.equal(Object.keys(added).length, 22);
   for (const [id, [s, price]] of Object.entries(added)) assert.deepEqual([CUSTOM_ITEMS[id]?.slot, CUSTOM_ITEMS[id]?.price], [s, price], id);
@@ -377,4 +377,23 @@ test('숄더백: 가방 부위 · 끈(검정은 손잡이 둘)을 입은 사람 
     const coat = bagBox({ bag, outer: 'zipup_hotpink_half' }).b;
     assert.ok(coat.max.x > b.max.x, `${bag}: 아우터 위로 메면 더 바깥`);
   }
+});
+
+test('피팅룸 속옷 차림: 여자 브라탑 + 반바지 · 남자 반바지만 · 입던 옷은 비우고 입어 본 옷만 위에', async () => {
+  const { underwearBase, underwearPreview, UNDERWEAR, fittingOutfit } = await import('../src/data/customization.js');
+  for (const id of Object.keys(UNDERWEAR)) assert.equal(CUSTOM_ITEMS[id], undefined, `${id} 는 상점에 없음`);
+  assert.deepEqual([underwearBase('f').top, underwearBase('f').bottom], ['underwear_bratop', 'underwear_shorts']);
+  assert.deepEqual([underwearBase('m').top, underwearBase('m').bottom], ['underwear_bare', 'underwear_shorts']);
+  for (const slot of ['outer', 'knit', 'onepiece', 'hat', 'shoes', 'bag']) assert.equal(underwearBase('m')[slot], 'none', slot);
+  // 상의만 입어 보면 하의는 속옷 반바지 · 한벌옷을 벗기며 생긴 기본 티 · 청바지 자리도 속옷
+  assert.deepEqual([underwearPreview(fittingOutfit(['tank_white']), 'f').top, underwearPreview(fittingOutfit(['tank_white']), 'f').bottom], ['tank_white', 'underwear_shorts']);
+  const afterDress = underwearPreview(fittingOutfit(['dress_pink', 'tank_white']), 'm');
+  assert.deepEqual([afterDress.top, afterDress.bottom, afterDress.onepiece], ['tank_white', 'underwear_shorts', 'none']);
+  // 그리기: 브라탑은 상의 메시가 있고 몸통은 맨살 · 남자 맨 상체는 상의 메시 없음 · 반바지는 하의
+  const parts = (av) => new Set(av.meshes.map((m) => m.userData.part));
+  const her = new Avatar(look({ gender: 'f', ...underwearBase('f') })), him = new Avatar(look({ gender: 'm', ...underwearBase('m') }));
+  assert.equal(outfitOf(look({ gender: 'f', ...underwearBase('f') })).top.style, 'bratop');
+  assert.ok(parts(her).has('top'), '브라탑');
+  assert.ok(!parts(him).has('top'), '남자는 상의 없음');
+  for (const av of [her, him]) assert.ok(parts(av).has('bottom'), '반바지');
 });

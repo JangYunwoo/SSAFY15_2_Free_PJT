@@ -1,0 +1,21 @@
+[Unit]
+Description=Seoul Island staging FPS worker
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/srv/seoulisland-test/fps-current/frontend
+EnvironmentFile=/etc/seoulisland-test-fps.env
+Environment=FPS_HOST=127.0.0.1
+Environment=FPS_PORT=5280
+Environment=FPS_INTERNAL_HOST=127.0.0.1
+Environment=FPS_INTERNAL_PORT=5281
+ExecStartPre=/srv/seoulisland-test/fps-current/runtime/node /srv/seoulisland-test/fps-current/deploy/oracle-test/fps-check-env.mjs
+ExecStart=/bin/bash /srv/seoulisland-test/fps-current/deploy/oracle-test/fps-worker-start.sh
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

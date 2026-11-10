@@ -16,12 +16,6 @@ function spot() {
 
 export const RUBBER_DUCK_SPOT = spot();
 
-/** 지금 단계가 러버덕 관람(6장 CLUE_JAMSIL · EXPLORE_FINAL_LANDMARK)인가 */
-export function rubberDuckStep(snapshot) {
-  return snapshot?.status === 'ACTIVE' && snapshot.currentChapter === 6
-    && ['CLUE_JAMSIL', 'EXPLORE_FINAL_LANDMARK'].includes(snapshot.currentStep);
-}
-
 export function insideRubberDuckSpot(x, z, target = RUBBER_DUCK_SPOT) {
   return !!target && Math.hypot(x - target.x, z - target.z) <= target.r;
 }

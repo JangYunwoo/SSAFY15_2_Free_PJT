@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { BOAT_ANCHOR_SPEED, boatFishingBlockedText, boatFishingSpot } from '../src/game/boatFishing.js';
+import { readFileSync } from 'node:fs';
+import { BOAT_ANCHOR_SPEED, boatFishingSpot } from '../src/game/boatFishing.js';
 import { HX, HZ, NX, NZ, SeoulMap, T, WK } from '../src/game/seoulMap.js';
 import { boatWater } from '../src/game/gangwonNav.js';
 import { fishingWaterAt } from '../src/game/seaFishingShore.js';
@@ -18,8 +19,14 @@ test('boat fishing starts without a ticket, on water, away from piers and when t
   assert.equal(boatFishingSpot({ riding: true, v: 0, heading: 0, water: 'han' }).water, 'han');
   assert.deepEqual(boatFishingSpot({ riding: true, v: 0, heading: 0, water: null }), { blocked: 'noWater' }, 'streams · under bridges');
   assert.equal(boatFishingSpot({ riding: true, v: 3, heading: 0, water: null }), null, 'quiet while sailing past');
-  assert.match(boatFishingBlockedText('noWater').message, /하천/);
-  assert.match(boatFishingBlockedText('moving').label, /멈추면/);
+});
+
+// 2026-11-06: 낚시할 수 있을 때만 E — 선착장 근처 · 배가 움직이는 중 · 하천 · 다리 밑에선 '낚시 금지' 같은 버튼을 띄우지 않음
+test('the E prompt appears only where fishing is allowed (no blocked-fishing prompts)', () => {
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(engine, /fishingBlocked|label: '낚시 금지/);
+  assert.match(engine, /if \(fishingSpot && !fishingSpot\.blocked\) \{/);
+  assert.match(engine, /if \(boatSpot && !boatSpot\.blocked\) nearest = /);
 });
 
 test('the sea named in the hint is reachable by water taxi from the Han, west and east', () => {
@@ -80,4 +87,24 @@ test('boat fishing stands on the open front deck, not inside the cabin', async (
   const { readFileSync } = await import('node:fs');
   const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
   assert.match(engine, /const a = seaFishing\.active \? 'fish' : taxi\.riding/, 'fishing pose wins over the seated boat pose');
+});
+
+test('remote boat: boat sits on the water and in front of a sitting rider, not floating from the 0.25m-rounded y', async () => {
+  const { remoteBoatPose, boatFishingDeck, BOAT_WATER_Y } = await import('../src/game/boatFishing.js');
+  // 내 화면: 배 y -0.12 · 몸 y -0.42 → 서버에서 0.25 단위로 -0.5
+  const sit = remoteBoatPose({ x: 10, y: -0.5, z: 0, yaw: 0 }, false);
+  assert.equal(sit.y, BOAT_WATER_Y);
+  assert.ok(Math.abs(sit.z - 0.55) < 1e-9 && sit.x === 10);
+  assert.ok(Math.abs(sit.riderY - (BOAT_WATER_Y - 0.3)) < 1e-9);
+  // 배낚시: 몸은 앞갑판 (배 + 0.24 → 0.25 단위로 0) — 배를 0.54 띄우지 않고 갑판 뒤 배 가운데로
+  const b = { x: 10, z: 0, y: BOAT_WATER_Y - 0.3, heading: 0 };
+  const deck = boatFishingDeck(b);
+  const fish = remoteBoatPose({ x: deck.x, y: 0, z: deck.z, yaw: 1.2 }, true, { x: 10, z: 0, heading: 0 });
+  assert.deepEqual([fish.x, fish.z, fish.heading, fish.y], [10, 0, 0, BOAT_WATER_Y], 'anchored boat stays where it stopped even when the rod turns');
+  assert.ok(Math.abs(fish.riderY - deck.y) < 1e-9, 'rider stands on the deck');
+  // 낚시 중에 들어와 직전 배 자리를 모르면 바라보는 쪽으로 되짚음
+  const joined = remoteBoatPose({ x: deck.x, y: 0, z: deck.z, yaw: 0 }, true);
+  assert.ok(Math.abs(joined.z) < 1e-9 && joined.y === BOAT_WATER_Y);
+  // 다리 밑에서 확 잠길 때는 받은 높이 따라감
+  assert.ok(remoteBoatPose({ x: 0, y: -1.75, z: 0, yaw: 0 }, false).y < -1);
 });

@@ -17,6 +17,8 @@ import {
 import { MARKET_CAMERAS, marketCameraPose } from './marketCamera.js';
 import { Avatar, npcLook } from './character.js';
 import { makeSeaFishModel } from './seaFishModel.js';
+import { Merger } from './city.js';
+import { iceDisplayDetails, cashierDetails, buyerBackDetails, filletDetails, seeded } from './noryangjinDetails.js';
 import { marketDisplaySpeciesForTub } from './seaFishCatalog.js';
 import { MarketNpcVisitors, MARKET_CROWD_LOOKS } from './marketNpcVisitors.js';
 import { MarketBuyerGuide } from './marketBuyerGuide.js';
@@ -65,11 +67,16 @@ export class NoryangjinInterior extends Interior {
     const water = this.own(toonMat({ color: '#4fa8c4', transparent: true, opacity: 0.3, depthWrite: false }));
     this.mats = { glass, water, lamp: this.own(toonMat({ color: '#fff6d8', emissive: '#fff1c4' })) };
 
+    // 소품 디테일(부순 얼음 · 자갈 · 해초 · 금전등록기 · 회 접시 …)은 한 덩어리로 합쳐 한 번에 그림 (noryangjinDetails.js)
+    this.detail = new Merger({ round: false }); // 작은 소품이라 모서리를 둥글게 깎지 않음 (삼각형 1/9)
     this.buildShell();
     MARKET_FISH_TANKS.forEach((tank, index) => this.buildWallStall(tank, index));
     MARKET_ICE_DISPLAYS.forEach((display, index) => this.buildIceDisplay(display, index));
     this.buildBuyerCorner();
     this.buildFilletStations();
+    const detail = this.detail.build();
+    this.own(detail.geometry); // 재질(vcMat)은 섬 전체가 같이 쓰므로 버리지 않음
+    this.scene.add(detail);
 
     // 정면 매입상 (카운터 뒤에서 입구 쪽을 봄)
     this.buyer = new Avatar(npcLook({ type: 'bear', fur: '#9b7656', shirt: '#3f8cb5', pants: '#284a67', accent: '#e5c9a7' }), { height: 1.7 });
@@ -200,19 +207,30 @@ export class NoryangjinInterior extends Interior {
     // 얼음 바닥: 가운데가 조금 높은 두 단
     box(w - 0.3, 0.1, d - 0.3, C.ice, x, h + 0.02, z, S);
     box(w * 0.36, 0.14, d - 0.5, '#ffffff', x, h + 0.1, z, S);
-    // 생선: 양쪽 손님 쪽으로 머리를 두고 비스듬히 줄지어 누움
-    const rows = 6, step = (d - 1) / (rows - 1);
-    for (const side of [-1, 1]) for (let i = 0; i < rows; i++) {
+    // 생선: 진열대 양쪽 반을 어종 구역 여섯 칸으로 나눠, 칸마다 여러 마리를 제각각 방향 · 크기로 흩어 쌓음
+    //  (겹치는 자리는 먼저 놓인 생선 위로 조금씩 올라가 포개짐 · 비늘 없는 가벼운 'pile' 모델)
+    const r = seeded(91 + index), sections = 6, len = (d - 0.8) / sections, leafSpots = [], tagSpots = [], placed = [];
+    for (const side of [-1, 1]) for (let i = 0; i < sections; i++) {
       const species = marketDisplaySpeciesForTub(index * 3 + i + (side > 0 ? 1 : 0));
-      const holder = new THREE.Group();
-      const fish = makeSeaFishModel(species.code);
-      fish.rotation.x = -Math.PI / 2;
-      holder.add(fish);
-      holder.scale.setScalar((FISH_SCALE[species.code] ?? 0.6) * 0.8);
-      holder.position.set(x + side * w * 0.27, h + 0.13, z - d / 2 + 0.5 + i * step);
-      holder.rotation.y = (side > 0 ? 0 : Math.PI) + side * 0.45;
-      S.add(holder); this.fishModels.push(fish);
+      const z0 = z - d / 2 + 0.4 + i * len, xin = x + side * w * 0.1, xout = x + side * (w / 2 - 0.28);
+      const count = species.code === 'MINNOW' || species.code === 'ANCHOVY' ? 9 : species.code === 'SEA_BREAM' ? 4 : 6;
+      for (let k = 0; k < count; k++) {
+        const fx = xin + (xout - xin) * r(), fz = z0 + 0.08 + (len - 0.16) * r();
+        const near = placed.filter((p) => Math.hypot(p.x - fx, p.z - fz) < 0.22).length; // 겹치면 위로 포갬
+        const holder = new THREE.Group();
+        const fish = makeSeaFishModel(species.code, { detail: 'pile' });
+        fish.rotation.x = -Math.PI / 2 + (r() - 0.5) * 0.35 * Math.min(1, near); // 위에 얹힌 생선은 살짝 기울어짐
+        holder.add(fish);
+        holder.scale.setScalar((FISH_SCALE[species.code] ?? 0.6) * 0.8 * (0.85 + r() * 0.3));
+        holder.position.set(fx, h + 0.13 + Math.min(near, 3) * 0.045, fz);
+        holder.rotation.y = (side > 0 ? 0 : Math.PI) + side * (r() - 0.5) * 2.2; // 대체로 손님 쪽, 제각각
+        S.add(holder); this.fishModels.push(fish);
+        placed.push({ x: fx, z: fz });
+      }
+      leafSpots.push({ x: x + side * w * 0.3, z: z0 + len * 0.5, yaw: side * 0.4 + r() });
+      tagSpots.push({ x: x + side * (w / 2 - 0.18), z: z0 + len * 0.5, yaw: side > 0 ? 0 : Math.PI });
     }
+    iceDisplayDetails(this.detail, { x, z, w, h, d, leafSpots, tagSpots, seed: 31 + index });
     // 가격표 (긴 면마다 3개)
     for (const side of [-1, 1]) for (const dz of [-d / 3, 0, d / 3]) {
       box(0.04, 0.22, 0.4, '#ffffff', x + side * (w / 2 + 0.01), h - 0.22, z + dz, S);
@@ -247,6 +265,7 @@ export class NoryangjinInterior extends Interior {
     box(0.55, 0.08, 0.45, C.navy, x + 1.25, h + 0.08, z, S);
     box(0.5, 0.32, 0.08, '#e8f2df', x + 1.25, h + 0.28, z - 0.18, S);
     box(0.62, 0.05, 0.5, C.rim, x + 1.25, h + 0.15, z + 0.04, S);
+    cashierDetails(this.detail, { x, z, w, d, h });
     // 위 지붕틀 + 큰 노란 간판 (입구에서 곧장 보임)
     const top = 3.35;
     for (const sx of [-1, 1]) box(0.14, top, 0.14, C.navy, x + sx * (w / 2 + 0.1), top / 2, z, S);
@@ -263,23 +282,47 @@ export class NoryangjinInterior extends Interior {
     for (const [dx, dz] of [[-0.2, -0.9], [0.15, 0.2], [-0.1, 1.1]]) box(0.22, 0.1, 0.22, '#ffffff', bx + dx, bh + 0.06, bz + dz, S);
     const crates = nav.colliders.find(({ name }) => name === 'buyer-crate-stack');
     const [cx, , cz] = crates.center, [cw, , cd] = crates.size;
-    for (let row = 0; row < 3; row++) for (let layer = 0; layer < (row === 1 ? 3 : 2); layer++) {
+    const rowsZ = [], layers = (row) => (row === 1 ? 3 : 2);
+    for (let row = 0; row < 3; row++) {
       const zz = cz - cd / 2 + 0.55 + row * (cd - 1.1) / 2;
-      box(cw - 0.1, 0.36, 0.95, layer % 2 ? '#e4e8de' : '#ffffff', cx, 0.19 + layer * 0.38, zz, S);
-      box(cw - 0.25, 0.04, 0.8, C.rim, cx, 0.38 + layer * 0.38, zz, S);
+      rowsZ.push(zz);
+      for (let layer = 0; layer < layers(row); layer++) {
+        box(cw - 0.1, 0.36, 0.95, layer % 2 ? '#e4e8de' : '#ffffff', cx, 0.19 + layer * 0.38, zz, S);
+        box(cw - 0.25, 0.04, 0.8, C.rim, cx, 0.38 + layer * 0.38, zz, S);
+      }
     }
+    // 얼음통 · 어상자 맨 위 칸: 부순 얼음 + 얼음에 묻은 생선 두 마리씩
+    const topY = (zz) => 0.38 + (layers(rowsZ.indexOf(zz)) - 1) * 0.38 + 0.02;
+    buyerBackDetails(this.detail, { bin: { x: bx, z: bz, w: bw, d: bd, h: bh }, crates: { x: cx, w: cw, rowsZ }, topY });
+    rowsZ.forEach((zz, row) => {
+      for (const k of [-1, 1]) {
+        const code = ['MACKEREL', 'JACK_MACKEREL', 'ROCKFISH'][(row + (k > 0 ? 1 : 0)) % 3];
+        const holder = new THREE.Group(), fish = makeSeaFishModel(code);
+        fish.rotation.x = -Math.PI / 2; holder.add(fish);
+        holder.scale.setScalar(0.42);
+        holder.position.set(cx, topY(zz) + 0.1, zz + k * 0.2);
+        holder.rotation.y = Math.PI / 2 + k * 0.2;
+        S.add(holder); this.fishModels.push(fish);
+      }
+    });
   }
 
   // ---------- 뒤 모서리: 회 손질대 ----------
   buildFilletStations() {
     const S = this.scene;
-    MARKET_FILLET_TABLES.forEach(({ center: [x, , z], size: [w, h, d] }) => {
+    MARKET_FILLET_TABLES.forEach(({ center: [x, , z], size: [w, h, d] }, index) => {
       box(w - 0.15, h - 0.1, d - 0.15, C.trim, x, (h - 0.1) / 2, z, S);
       box(w, 0.1, d, C.steel, x, h - 0.05, z, S);
       box(1.0, 0.07, 0.62, C.wood, x - 0.4, h + 0.03, z, S);
-      box(0.55, 0.08, 0.18, '#8babb2', x - 0.5, h + 0.1, z, S);
       box(0.62, 0.04, 0.6, '#ffffff', x + 0.75, h + 0.02, z, S);
-      for (let i = 0; i < 3; i++) box(0.09, 0.03, 0.34, '#e9a99a', x + 0.6 + i * 0.14, h + 0.06, z, S);
+      // 도마 위 손질하는 생선 (손님 쪽을 보며 옆으로 누움)
+      const holder = new THREE.Group(), fish = makeSeaFishModel(index ? 'ROCKFISH' : 'SEA_BREAM');
+      fish.rotation.x = -Math.PI / 2; holder.add(fish);
+      holder.scale.setScalar(0.5);
+      holder.position.set(x - 0.45, h + 0.1, z - 0.05);
+      holder.rotation.y = 0.15;
+      S.add(holder); this.fishModels.push(fish);
+      filletDetails(this.detail, { x, z, w, d, h, seed: 51 + index });
       const sign = this.makeSign('회 뜨는 곳', 2.2, 0.55, { bg: '#ffffff', fg: C.navy, size: 32 });
       sign.position.set(x, 2.55, -IN_Z + 0.06); sign.userData.marketWallId = 'back'; S.add(sign);
       this.wallBox('back', 2.35, 0.68, 0.06, C.trim, x, 2.55, -IN_Z + 0.02);

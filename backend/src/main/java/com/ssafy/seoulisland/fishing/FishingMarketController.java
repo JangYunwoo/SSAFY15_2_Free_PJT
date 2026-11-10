@@ -19,8 +19,12 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 @RequestMapping("/api/v1/fishing")
 public class FishingMarketController {
     private final FishingMarketService fishing;
+    private final FishingLiveBite live;
 
-    public FishingMarketController(FishingMarketService fishing) { this.fishing = fishing; }
+    public FishingMarketController(FishingMarketService fishing, FishingLiveBite live) {
+        this.fishing = fishing;
+        this.live = live;
+    }
 
     @PostMapping("/casts")
     public ResponseEntity<?> cast(@CurrentPlayer PlayerPrincipal me, @RequestHeader("Idempotency-Key") String key,
@@ -37,6 +41,18 @@ public class FishingMarketController {
         return ResponseEntity.status(result.status()).body(result.body());
     }
 
+    /** 실시간 입질: 처음 당기기 (서버 시계로 진짜 입질과 비교, 일찍 · 늦게면 달아남) */
+    @PostMapping("/casts/{id}/hook")
+    public Map<String, Object> hook(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
+        return live.hook(me, id);
+    }
+
+    /** 실시간 입질 신호를 놓친 화면용: 지금까지 일어난 일만 */
+    @GetMapping("/casts/{id}/signal")
+    public Map<String, Object> signal(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
+        return live.signal(me.playerId(), id);
+    }
+
     @GetMapping("/catches")
     public Map<String, Object> inventory(@CurrentPlayer PlayerPrincipal me) { return fishing.inventory(me); }
 
@@ -51,5 +67,10 @@ public class FishingMarketController {
     public ResponseEntity<?> sellAll(@CurrentPlayer PlayerPrincipal me, @RequestHeader("Idempotency-Key") String key) {
         var result = fishing.sellAll(me, key);
         return ResponseEntity.status(result.status()).body(result.body());
+    }
+
+    @PostMapping("/catches/{id}/showcase")
+    public Map<String, Object> showcase(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
+        return fishing.showcase(me, id);
     }
 }

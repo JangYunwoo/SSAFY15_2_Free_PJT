@@ -19,3 +19,8 @@ export function remainingLabel(ms) {
 export function nextTitleRemaining(nextTitle) {
   return Number.isFinite(nextTitle?.remainingXp) ? Math.max(0, nextTitle.remainingXp) : null;
 }
+
+export function learningAchievement(result) {
+  if (!result.claimedXp || !result.titleChanged) return null;
+  return { title: result.title, incomeBonusPercent: result.incomeBonusPercent };
+}

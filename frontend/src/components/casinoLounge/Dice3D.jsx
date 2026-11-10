@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { dicePose, DIE_NORMALS } from './motion.js';
 import { dicePips } from './visualLayout.js';
+import { useI18n } from '../../i18n.js';
 
 function createDie(bodyGeometry, pipGeometry, ruby, ivory) {
   const die = new THREE.Group();
@@ -55,6 +56,7 @@ function renderPose(resources, { dice, progress, roundId }) {
 }
 
 export default function Dice3D({ dice, progress = 1, roundId = 'idle' }) {
+  const { t } = useI18n();
   const host = useRef(null);
   const resources = useRef(null);
   const values = [0, 1, 2].map(index => {
@@ -181,7 +183,7 @@ export default function Dice3D({ dice, progress = 1, roundId = 'idle' }) {
     ref={host}
     className="cl-dice3d"
     role="img"
-    aria-label={fraction < 1 ? '주사위 세 개를 굴리고 있어요' : `주사위 결과 ${values.join(', ')}`}
+    aria-label={fraction < 1 ? t('casinoLoungeDiceRolling') : t('casinoLoungeDiceResult', { values: values.join(', ') })}
     data-testid="sicbo-dice-scene"
     data-progress={fraction.toFixed(4)}
     data-scene-rendered={renderState === 'ready'}

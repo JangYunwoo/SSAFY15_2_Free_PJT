@@ -14,7 +14,7 @@ final class BattleMatch {
     static final int MAX_BULLETS=512,PREWARM_BULLETS=64;
     final ArrayDeque<Bullet> freeBullets=new ArrayDeque<>(MAX_BULLETS);
     final Random random;
-    UUID host;
+    UUID host,rematchRoom;
     String phase="waiting";
     long startsAt,finishedAt,lastStep,lastBroadcast;
     double elapsed,scale=1;
@@ -22,8 +22,12 @@ final class BattleMatch {
     final Set<Integer> supplies=new HashSet<>();
     final List<double[]> zoneCenters=new ArrayList<>();
     boolean practice,manualStart;
+    /** 상주 에이전트 방 (작업지시 3번): 에이전트가 실제 자리 · 준비 상태로 기다리다 사람이 들어오면 함께 시작 */
+    boolean resident;
+    long firstHumanAt;
     String lobbyMode="queue",roomName="그림 총 배틀로얄",visibility="public",joinCode,gameMode="solo";
     String difficulty="normal";
+    BattleFpsBridge.Match fps;
     /** 끝난 이유 (battle_matches.end_reason): last_standing · time_limit. 서버 규칙만 정하고 클라이언트 메시지는 건드리지 못한다 */
     String endReason;
     /** 관리자 강제 종료 (5번 추가할 일 A-3). null 이면 강제 종료 안 됨. 한 번 정하면 바뀌지 않는다 */
@@ -80,6 +84,9 @@ final class BattleMatch {
         final Map<String,Integer> ammo=new LinkedHashMap<>(Map.of("pistol",0,"rifle",0,"shotgun",0));
         double x,z,yaw,pitch,hp=100,damage,survived,ix,iz,fireAt,footAt;
         boolean alive=true,left,fire,bot,crouched,prone,sprintWanted,aim,autoAmmo,ready;
+        /** 상주 에이전트 자리: 실제 에이전트 계정 · 경기 중에는 FPS 워커 두뇌가 이 에이전트의 숙련도(skill)로 움직인다 */
+        boolean agent;
+        Map<String,Object> skill;
         FireAim fireIntent;
         double lift,vaultReady;
         BattleLocomotion.Vault vault;
@@ -119,11 +126,31 @@ final class BattleMatch {
     }
     void clearBullets(){for(Bullet b:bullets)recycleBullet(b);bullets.clear();}
     synchronized void join(UUID id,String name,JsonNode art,JsonNode look,long now){
+        // 사람 먼저: 꽉 찬 상주 방이면 에이전트 한 명이 자리를 비켜 준다
+        if(phase.equals("waiting")&&players.size()>=8&&!players.containsKey(id))yieldAgent();
         require(phase.equals("waiting")&&players.size()<8,"참가할 수 없는 방이에요");
         if(players.containsKey(id))return;
         Fighter fighter=new Fighter(id,name,art,look,now);if(gameMode.equals("team")){long one=players.values().stream().filter(p->!p.left&&p.team==1).count(),two=players.values().stream().filter(p->!p.left&&p.team==2).count();fighter.team=one<=two?1:2;}players.put(id,fighter);if(host==null)host=id;rosterVersion++;
     }
     synchronized void addPracticeBots(long now){addPracticeBots(now,null);}
+    /** 상주 에이전트 앉히기: 실제 계정 id · 이름, 연결된 것으로 · 준비 완료. 경기 중 입력은 FPS 워커 두뇌(skill) */
+    synchronized void seatAgent(UUID id,String name,Map<String,Object> skill,long now){
+        require(phase.equals("waiting")&&players.size()<8,"참가할 수 없는 방이에요");
+        if(players.containsKey(id)){Fighter p=players.get(id);if(!p.left)return;players.remove(id);}
+        Fighter fighter=new Fighter(id,name,null,null,now);fighter.bot=true;fighter.agent=true;fighter.ready=true;fighter.skill=skill;
+        if(gameMode.equals("team")){long one=players.values().stream().filter(p->!p.left&&p.team==1).count(),two=players.values().stream().filter(p->!p.left&&p.team==2).count();fighter.team=one<=two?1:2;}
+        players.put(id,fighter);if(host==null)host=id;rosterVersion++;
+    }
+    long humans(){return players.values().stream().filter(p->!p.bot&&!p.left).count();}
+    long agentSeats(){return players.values().stream().filter(p->p.agent&&!p.left).count();}
+    java.util.Set<UUID> agentIds(){java.util.Set<UUID> out=new java.util.HashSet<>();for(Fighter p:players.values())if(p.agent)out.add(p.id);return out;}
+    /** 대기실에서 에이전트 한 명 내보내기 (사람에게 자리 양보). 비켜 준 id (없으면 null) */
+    synchronized UUID yieldAgent(){
+        if(!phase.equals("waiting"))return null;
+        Fighter out=players.values().stream().filter(p->p.agent&&!p.left).findFirst().orElse(null);
+        if(out==null)return null;
+        players.remove(out.id);if(Objects.equals(host,out.id))host=nextHost();rosterVersion++;return out.id;
+    }
     /** 같이 하는 섬 주민 (npc-play-friends 3): 첫 봇이 그 주민 이름을 쓴다. 두뇌는 다른 봇과 같고, 혼자 하는 연습방이라 내 화면에만 보인다 */
     static String companionName(String name){
         if(name==null)return null;String n=name.strip();
@@ -148,6 +175,7 @@ final class BattleMatch {
         Fighter p=players.get(id);if(p==null||p.left)return;
         // H2 (D-3): 끝난 뒤 나가기는 소켓만 정리한다. 우승자 alive · placement · 총은 그대로 (저장 결과와 화면이 같게)
         if(phase.equals("finished")){p.left=true;p.socket=null;return;}
+        if(fps!=null&&Set.of("loading","countdown","playing").contains(phase)){p.left=true;p.socket=null;return;}
         stop(p);p.left=true;p.socket=null;
         if(phase.equals("waiting")){players.remove(id);if(Objects.equals(host,id)||!players.containsKey(host))host=nextHost();rosterVersion++;}
         else {p.eliminationCause="leave";eliminate(p);resolveDeaths(now);if(Objects.equals(host,id))host=nextHost();}
@@ -177,12 +205,11 @@ final class BattleMatch {
     }
     ChatPolicy chatPolicy(Fighter sender){
         require(!practice,"연습 경기에서는 채팅을 사용할 수 없어요");
-        if(phase.equals("waiting")||phase.equals("finished"))return new ChatPolicy("all",0);
-        if(gameMode.equals("team")&&(phase.equals("countdown")||phase.equals("playing")))return new ChatPolicy("team",sender.team);
-        throw new IllegalArgumentException("개인전 경기 중에는 채팅을 사용할 수 없어요");
+        require(phase.equals("waiting"),"채팅은 대기실에서만 사용할 수 있어요");
+        return new ChatPolicy("all",0);
     }
     synchronized List<Map<String,Object>> chatHistory(UUID viewer){
-        Fighter recipient=member(viewer);return chatMessages.stream().filter(message->chatVisible(message,recipient)).toList();
+        Fighter recipient=member(viewer);if(!phase.equals("waiting"))return List.of();return chatMessages.stream().filter(message->chatVisible(message,recipient)).toList();
     }
     boolean chatVisible(Map<String,Object> message,Fighter recipient){return ((Number)message.get("team")).intValue()==0||((Number)message.get("team")).intValue()==recipient.team;}
     static String cleanChat(String value){return value==null?"":Normalizer.normalize(value,Normalizer.Form.NFKC).strip().replaceAll("\\s+"," ");}
@@ -198,6 +225,7 @@ final class BattleMatch {
     }
     synchronized void start(long now){
         require(canStart(),startReason());
+        if(fps!=null){phase="loading";fps.loadingDeadline=now+90_000;startsAt=0;rosterVersion++;return;}
         scale=players.size()==4?.75:1;int i=0,n=players.size();
         planZones();
         for(Fighter p:players.values()){
@@ -233,6 +261,7 @@ final class BattleMatch {
         input(id,seq,x,z,yaw,pitch,fire,sprint,crouch,aim,autoAmmo,false,cancelFire,now);
     }
     synchronized void input(UUID id,long seq,double x,double z,double yaw,double pitch,boolean fire,boolean sprint,boolean crouch,boolean aim,boolean autoAmmo,boolean prone,boolean cancelFire,long now){
+        if(fps!=null)return;
         Fighter p=member(id);if(!phase.equals("playing")||!p.alive||seq<=p.lastSeq)return;
         if(!Double.isFinite(x)||!Double.isFinite(z)||!Double.isFinite(yaw)||!Double.isFinite(pitch))return;
         p.lastSeq=seq;p.ix=Math.clamp(x,-1,1);p.iz=Math.clamp(z,-1,1);BattleLocomotion.posture(p,prone,crouch,Math.atan2(Math.sin(yaw),Math.cos(yaw)));p.pitch=Math.clamp(pitch,-1.1,1.1);
@@ -243,6 +272,7 @@ final class BattleMatch {
         if(Math.hypot(x,z)>.01||fire)p.healUntil=0;
     }
     synchronized void action(UUID id,String type,int target,String token,String choice,long now){
+        require(fps==null,"FPS 경기 화면에서 조작해 주세요");
         Fighter p=member(id);require(phase.equals("playing")&&p.alive&&!p.left,"지금은 조작할 수 없어요");
         require(p.vault==null,"장애물을 넘은 뒤 조작해 주세요");
         switch(type){
@@ -308,6 +338,14 @@ final class BattleMatch {
         return null;
     }
     synchronized void tick(long now){
+        if(fps!=null&&phase.equals("playing"))return;
+        if(fps!=null&&(phase.equals("loading")||phase.equals("countdown"))){
+            if(fps.loadingFailed||now>=fps.loadingDeadline||players.values().stream().anyMatch(p->!p.bot&&(p.left||!p.connected()))){
+                phase="waiting";startsAt=0;players.values().removeIf(p->p.left);if(host==null||!players.containsKey(host))host=nextHost();
+                for(Fighter p:players.values()){p.ready=false;p.hp=100;p.alive=true;stop(p);}rosterVersion++;
+            }
+            return;
+        }
         List<Fighter> expired=new ArrayList<>();for(Fighter p:players.values())if(!p.left&&!p.connected()&&now-p.detachedAt>=30_000)expired.add(p);
         if(phase.equals("playing")&&expired.size()>1){
             // 같은 순간 만료된 사람은 함께 나간다 (D-4: 전원 만료 = all_left, 마지막 한 명이 "우승" 으로 남지 않게)
@@ -319,6 +357,7 @@ final class BattleMatch {
             phase="waiting";startsAt=0;loot.clear();clearBullets();players.values().removeIf(p->p.left);if(host==null||!players.containsKey(host)||!players.get(host).connected())host=nextHost();rosterVersion++;for(Fighter p:players.values()){p.alive=true;p.hp=100;p.ready=false;}return;
         }
         if(phase.equals("countdown")&&now>=startsAt){phase="playing";lastStep=startsAt;}
+        if(fps!=null)return;
         if(!phase.equals("playing"))return;
         int steps=0;while(now-lastStep>=50&&steps++<4){lastStep+=50;step(.05,lastStep);}
         if(steps>4)lastStep=now; // bounded catch-up; never integrate one unbounded jump
@@ -485,10 +524,14 @@ final class BattleMatch {
         Map<String,Object> result=map("ruleVersion",BattleRules.DATA.path("version").asText(),"difficulty",difficulty,"id",id,"mapVersion",BattleTerrain.VERSION,"you",you,"observer",eye.id,"host",host,"practice",practice,"phase",phase,"elapsed",elapsed,"duration",480*scale,"countdown",Math.max(0,(startsAt-now)/1000.0),"queueIn",Math.max(0,45-(now-created)/1000.0),"players",rows,"rosterVersion",rosterVersion,"zone",BattleRules.zone(elapsed,scale),"zoneCenter",zoneCenter(),"nextZone",nextZone(),"supplyIn",Arrays.stream(new int[]{150,270}).mapToDouble(at->at*scale-elapsed).filter(v->v>0).min().orElse(-1),"supplyCount",supplies.size(),"loot",loot.stream().filter(i->Math.hypot(i.x-eye.x,i.z-eye.z)<45).map(Item::view).toList(),"bullets",bullets.stream().filter(b->Math.hypot(b.x-eye.x,b.z-eye.z)<90&&(Objects.equals(b.owner,you)||Objects.equals(b.owner,eye.id)||visibleProjectile(eye,b))).map(Bullet::view).toList(),"audio",audible,"recap",terminal?BattleDamageRecap.view(me):null,"effects",effects,"events",events);
         if(terminal)result.put("telemetry",me.telemetry.view(me,elapsed));
         if(phase.equals("finished")&&endReason!=null)result.put("endReason",endReason);
-        if(adminEnd!=null||phase.equals("finished")&&ALL_LEFT.equals(endReason))result.put("aborted",true);
+        if(adminEnd!=null||phase.equals("finished")&&(ALL_LEFT.equals(endReason)||BattleStore.SERVER_STOP.equals(endReason)))result.put("aborted",true);
         result.putAll(lobbyDetails());if(joinCode!=null)result.put("joinCode",joinCode);return result;
     }
-    Map<String,Object> lobbyDetails(){return map("roomName",roomName,"lobbyMode",lobbyMode,"gameMode",gameMode,"visibility",visibility,"minPlayers",manualStart?2:4,"maxPlayers",8,"capacity",8,"connectedCount",players.values().stream().filter(Fighter::connected).count(),"readyCount",players.values().stream().filter(p->p.connected()&&p.ready&&!p.left).count(),"canStart",canStart(),"startReason",startReason(),"reconnectGraceSeconds",30);}
+    Map<String,Object> lobbyDetails(){
+        var lobby=map("roomName",roomName,"lobbyMode",lobbyMode,"gameMode",gameMode,"visibility",visibility,"minPlayers",manualStart?2:4,"maxPlayers",8,"capacity",8,"connectedCount",players.values().stream().filter(Fighter::connected).count(),"readyCount",players.values().stream().filter(p->p.connected()&&p.ready&&!p.left).count(),"canStart",canStart(),"startReason",startReason(),"reconnectGraceSeconds",30);
+        if(fps!=null){lobby.put("combatEngine","fps");lobby.put("mapId",fps.mapId);lobby.put("loadingId",fps.loadingId);lobby.put("loadedCount",fps.loadedCount);lobby.put("loadingTotal",players.values().stream().filter(p->!p.bot).count());}
+        return lobby;
+    }
     /**
      * 관리자 목록 한 줄 (A-1). 방 정보 · 단계 · 인원 · 경과 · 안전 구역 · tick 만. 참가 코드 · 채팅 · 그림 · look · 위치는 넣지 않는다.
      * node = 이 프로세스 색, resultSaved = 대전 결과 저장 여부 (서비스가 안다)

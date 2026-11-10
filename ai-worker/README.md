@@ -108,14 +108,22 @@ ends in a car that is recognisably a car, in the player's design:
    white connected to the border is background, white enclosed by ink is
    paint — turned front-left, and its main colour measured. An empty board
    fails now as `INPUT_DRAWING_EMPTY` (not retryable).
-2. **Quality gate** (`vehicle_quality.evaluate`, `vehicle-quality-v1`) on a
+2. **Quality gate** (`vehicle_quality.evaluate`, `vehicle-quality-v2`) on a
    free-form provider mesh: `EMPTY`, `NON_FINITE`, `TOO_FEW_FACES`,
    `TOO_FLAT`/`TOO_TALL` (height/length outside 0.18–0.80), `TOO_THIN`/`TOO_WIDE`
    (width/length outside 0.15–0.95), `FRAGMENTED` (voxel components),
    `SILHOUETTE_MISMATCH` (side IoU vs the drawing < 0.70), `SILHOUETTE_LUMPY`
    (fills > 0.15 more than the drawing), `NO_WHEELS` (side view stands on one
-   run). Side checks need the drawing's frame, so multi-view photo jobs run
-   only the frame-free ones. All metrics land in `metadata.qualityGate`.
+   run), `ASYMMETRIC` (left/right symmetry error of the normalised body >
+   `MAX_ASYMMETRY` 0.06, `vehicle_views.symmetry_error`), `OUT_OF_BOUNDS` (after
+   scaling to `TARGET_CAR_LENGTH_M` the width or height leaves the template's
+   `limitConfig.bounds` — a short tall city car would otherwise fail the job in
+   `glb_check` as `OUTPUT_BOUNDS_INVALID`). A phone photo has no
+   white board, so its cut-out fills the whole frame; when the drawing fills
+   ≥ 0.97 of its box the side comparison is skipped (`drawingIgnored`) and only
+   the drawing-free checks run. Side checks need the
+   drawing's frame, so multi-view photo jobs run only the frame-free ones. All
+   metrics land in `metadata.qualityGate`.
 3. **Fallback**: a failed gate is a model fault, not the player's. The job
    still succeeds with the **template car** (`vehicle_template`) painted with
    the same drawing; metadata says `fallbackUsed=true`,

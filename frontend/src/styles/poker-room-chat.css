@@ -1,0 +1,19 @@
+.poker-room-chat { position: absolute; z-index: 24; right: 18px; bottom: 18px; width: min(320px, calc(var(--hud-width, 100vw) - 36px)); pointer-events: auto; color: #f7e8c9; font-family: inherit; }
+.poker-room-chat, .poker-room-chat * { box-sizing: border-box; }
+.poker-room-chat-trigger { display: block; margin-left: auto; padding: 10px 15px; border: 1px solid #c6a96b; border-radius: 9px; background: #38222b; color: #f7e8c9; box-shadow: 0 7px 20px #0009; font: inherit; font-size: 14px; cursor: pointer; }
+.poker-room-chat-trigger:hover, .poker-room-chat-trigger:focus-visible { background: #57333f; }
+.poker-room-chat-card { display: flex; flex-direction: column; height: min(350px, calc(var(--hud-height, 100vh) - 100px)); min-height: 120px; margin-bottom: 9px; border: 1px solid #c6a96b; border-radius: 10px; background: #1e1b1e; box-shadow: 0 15px 40px #000b; overflow: hidden; }
+.poker-room-chat-card header { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid #715746; }
+.poker-room-chat-card header button { border: 0; background: transparent; color: inherit; font: inherit; font-size: 22px; cursor: pointer; }
+.poker-room-chat-log { flex: 1; min-height: 0; margin: 0; padding: 10px 12px; overflow-y: auto; list-style: none; scrollbar-width: none; }
+.poker-room-chat-log::-webkit-scrollbar { display: none; }
+.poker-room-chat-log li { margin-bottom: 9px; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+.poker-room-chat-log li b { display: block; margin-bottom: 2px; color: #d9b970; font-size: 11px; }
+.poker-room-chat-log li.mine b { color: #b3d2ac; }
+.poker-room-chat-log li.empty { color: #b0a9a1; }
+.poker-room-chat-card form { display: flex; gap: 6px; padding: 9px; border-top: 1px solid #715746; }
+.poker-room-chat-card input { flex: 1; min-width: 0; padding: 8px; border: 1px solid #9a805b; border-radius: 6px; background: #282328; color: #fff4dc; font: inherit; font-size: 12px; }
+.poker-room-chat-card form button { flex: none; padding: 7px 9px; border: 1px solid #d1b371; border-radius: 6px; background: #66424b; color: #fff0d0; font: inherit; font-size: 12px; cursor: pointer; }
+.poker-room-chat-card form button:disabled { opacity: .5; cursor: default; }
+.poker-room-chat-error { margin: 0; padding: 3px 10px; color: #ffaaa4; font-size: 12px; }
+@media (max-width: 1100px) { .poker-room-chat { right: 10px; bottom: 10px; } }

@@ -6,12 +6,12 @@
 // 첫 튜토리얼 곡 음량 배율: 기본 설정 음량(0.5)에서 0.35 로 들림 (음악 끄기 · 음량 설정은 그대로 따름)
 export const TUTORIAL_BGM_LEVEL = 0.7;
 export const BGM_TRACKS = Object.freeze([
-  { id: 'town', title: 'Wholesome', place: '마을 · 서울섬 야외', file: 'audio/bgm/town-wholesome.mp3' },
-  { id: 'lounge', title: 'Bossa Antigua', place: '건물 안 (카지노 빼고)', file: 'audio/bgm/lounge-bossa-antigua.mp3' },
-  { id: 'island', title: 'Island Meet and Greet', place: '강원 아일랜드 · 농장섬 · 바다', file: 'audio/bgm/island-meet-and-greet.mp3', level: 0.8 },
-  { id: 'casino', title: 'Deadly Roulette', place: '카지노', file: 'audio/bgm/casino-deadly-roulette.mp3' },
-  { id: 'driving', title: 'Cool Blast', place: '운전 · 레이싱 센터', file: 'audio/bgm/driving-cool-blast.mp3' },
-  { id: 'tutorial', title: 'Plain Loafer', place: '첫 튜토리얼', file: 'audio/bgm/tutorial-plain-loafer.mp3', level: TUTORIAL_BGM_LEVEL, fatigue: false, fresh: true },
+  { id: 'town', placeKey: 'bgmPlaceTown', title: 'Wholesome', place: '마을 · 서울섬 야외', file: 'audio/bgm/town-wholesome.mp3' },
+  { id: 'lounge', placeKey: 'bgmPlaceLounge', title: 'Bossa Antigua', place: '건물 안 (카지노 빼고)', file: 'audio/bgm/lounge-bossa-antigua.mp3' },
+  { id: 'island', placeKey: 'bgmPlaceIsland', title: 'Island Meet and Greet', place: '강원 아일랜드 · 농장섬 · 바다', file: 'audio/bgm/island-meet-and-greet.mp3', level: 0.8 },
+  { id: 'casino', placeKey: 'bgmPlaceCasino', title: 'Deadly Roulette', place: '카지노', file: 'audio/bgm/casino-deadly-roulette.mp3' },
+  { id: 'driving', placeKey: 'bgmPlaceDriving', title: 'Cool Blast', place: '운전 · 레이싱 센터', file: 'audio/bgm/driving-cool-blast.mp3' },
+  { id: 'tutorial', placeKey: 'bgmPlaceTutorial', title: 'Plain Loafer', place: '첫 튜토리얼', file: 'audio/bgm/tutorial-plain-loafer.mp3', level: TUTORIAL_BGM_LEVEL, fatigue: false, fresh: true },
 ]);
 export const BGM_TRACK = Object.freeze(Object.fromEntries(BGM_TRACKS.map((t) => [t.id, t])));
 

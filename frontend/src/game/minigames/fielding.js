@@ -12,8 +12,17 @@ import { npcSkin } from './npc.js';
 import { createBat, poseBat } from './battingPose.js';
 import { posePitcher } from './pitchingPose.js';
 import { chooseFieldingSituation, judgeFieldingThrow, runnerPosition, throwBeatsRunner, THROW_TARGETS } from './fieldingRules.js';
+import { i18n } from '../../i18n.js';
 
 const BASES = THROW_TARGETS;
+const HOME = 3; // THROW_TARGETS 의 홈 자리 (1루 · 3루 · 2루 · 홈)
+const BASE_NAME_KEY = ['miniFieldingBaseFirst', 'miniFieldingBaseThird', 'miniFieldingBaseSecond', 'miniFieldingBaseHome'];
+const SITUATION_TITLE_KEY = {
+  'hit-first': 'miniFieldingSitHitFirst', 'hit-second': 'miniFieldingSitHitSecond', 'batter-double': 'miniFieldingSitBatterDouble',
+  'batter-triple': 'miniFieldingSitBatterTriple', 'fly-home': 'miniFieldingSitFlyHome', 'fly-third': 'miniFieldingSitFlyThird',
+};
+const baseName = (target) => i18n.t(BASE_NAME_KEY[target]);
+const situationTitle = (situation) => (SITUATION_TITLE_KEY[situation.id] ? i18n.t(SITUATION_TITLE_KEY[situation.id]) : situation.title);
 
 // Experimental replacement; the original catchball implementation remains available.
 export class FieldingGame extends CatchBallGame {
@@ -101,7 +110,7 @@ export class FieldingGame extends CatchBallGame {
     this.phase = 'pitch'; this.phaseT = 0; this.ball.visible = true; this.landing.visible = false;
     this.baseRings.forEach((ring, i) => { ring.visible = i === this.targetBase; });
     const [x, z] = BASES[this.targetBase]; this.arrive.target.set(x, 0, z);
-    this.float(new THREE.Vector3(0, 3.3, FIELDING_HOME_Z), this.situation.title, 'gold');
+    this.float(new THREE.Vector3(0, 3.3, FIELDING_HOME_Z), situationTitle(this.situation), 'gold');
   }
   hitBall() {
     const target = { x: (Math.random() * 2 - 1) * 5, z: -23 + Math.random() * 3 };
@@ -112,7 +121,7 @@ export class FieldingGame extends CatchBallGame {
     this.runnerElapsed = this.kind === 'pop' ? null : 0;
     this.batter.root.visible = !this.situation.batterRunner; this.bat.visible = false;
     this.runner.root.visible = true;
-    this.float(new THREE.Vector3(0, 3, -17), this.kind === 'pop' ? '뜬공! 낙하 지점으로!' : '땅볼! 앞으로 달려요!', '');
+    this.float(new THREE.Vector3(0, 3, -17), i18n.t(this.kind === 'pop' ? 'miniFieldingFlyBall' : 'miniFieldingGrounder'), '');
   }
   release() {
     if (this.state !== 'play' || this.phase !== 'aim') return;
@@ -182,7 +191,7 @@ export class FieldingGame extends CatchBallGame {
       const body = this.physics.step(dt); this.ball.position.copy(body.position); this.ball.quaternion.copy(body.quaternion);
       if (this.kind === 'pop' && this.physics.hasBounced && this.runnerElapsed === null) {
         this.runnerElapsed = 0;
-        this.float(this.player.position.clone().add(new THREE.Vector3(0, 2, 0)), `바운드! ${this.situation.targetName} 송구로 진루를 막아요!`, '');
+        this.float(this.player.position.clone().add(new THREE.Vector3(0, 2, 0)), i18n.t('miniFieldingBounce', { base: baseName(this.targetBase) }), '');
       }
       this.phaseT -= dt;
       const distance = Math.hypot(this.player.position.x - body.position.x, this.player.position.z - body.position.z);
@@ -192,14 +201,14 @@ export class FieldingGame extends CatchBallGame {
         this.score += 10 + Math.min(this.combo, 10) * 2 + (diving ? 10 : 0);
         if (this.kind === 'pop' && !this.physics.hasBounced) {
           this.flyCaught = true; this.outs++; this.score += 20; this.runnerElapsed = 0; this.batter.root.visible = false;
-          this.float(this.player.position.clone().add(new THREE.Vector3(0, 2, 0)), `타자 아웃! 태그업! ${this.situation.targetName}으로 송구!`, 'gold');
+          this.float(this.player.position.clone().add(new THREE.Vector3(0, 2, 0)), i18n.t('miniFieldingFlyOut', { base: baseName(this.targetBase) }), 'gold');
         } else {
-          this.float(this.player.position.clone().add(new THREE.Vector3(0, 2, 0)), `${diving ? '다이빙 캐치! ' : ''}${this.situation.targetName} 송구로 추가 진루 저지!`, 'gold');
+          this.float(this.player.position.clone().add(new THREE.Vector3(0, 2, 0)), i18n.t(diving ? 'miniFieldingDiveCatch' : 'miniFieldingCatch', { base: baseName(this.targetBase) }), 'gold');
         }
         this.phase = 'aim'; this.aimT = 0; this.needle = 0; this.aimRemaining = 3;
         this.bar.classList.remove('hidden'); this.landing.visible = false; sfx.catch(this.combo);
       } else if (this.phaseT <= 0 || Math.abs(body.position.x) > 11 || body.position.z < -29) {
-        this.combo = 0; this.float(this.player.position.clone(), '놓쳤다! 다음 공에 도전!', 'bad'); this.ready();
+        this.combo = 0; this.float(this.player.position.clone(), i18n.t('miniFieldingMissed'), 'bad'); this.ready();
       }
     } else if (this.phase === 'aim') {
       this.ball.position.copy(this.player.position).add(new THREE.Vector3(0.3, 1.1, 0));
@@ -214,7 +223,9 @@ export class FieldingGame extends CatchBallGame {
         if (this.throwGood) this.goodThrows++;
         if (out) { this.outs++; this.combo++; this.maxCombo = Math.max(this.maxCombo, this.combo); this.score += this.throwPerfect ? 30 : 20; sfx.catch(this.combo); }
         else this.combo = 0;
-        this.float(this.throwTo, out ? `${this.flyCaught ? '태그업 저지! 더블 아웃!' : '태그 아웃! 추가 진루 저지!'} +${this.throwPerfect ? 30 : 20}` : this.throwGood ? `세이프! ${this.situation.targetName === '홈' ? '실점했어요' : `${this.situation.targetName} 진루 허용`}` : 'MISS · 악송구! 진루 허용', out ? 'gold' : 'bad');
+        const text = out ? i18n.t(this.flyCaught ? 'miniFieldingDoubleOut' : 'miniFieldingTagOut', { pts: this.throwPerfect ? 30 : 20 })
+          : this.throwGood ? (this.targetBase === HOME ? i18n.t('miniFieldingSafeHome') : i18n.t('miniFieldingSafeBase', { base: baseName(this.targetBase) })) : i18n.t('miniFieldingThrowMiss');
+        this.float(this.throwTo, text, out ? 'gold' : 'bad');
         this.ready();
       }
     }
@@ -226,6 +237,9 @@ export class FieldingGame extends CatchBallGame {
     return MiniGame.prototype.update.call(this, dt, t, keys);
   }
   start() { return MiniGame.prototype.start.call(this); }
-  extraText() { return `${this.situation?.title || '수비 준비'} · ${this.phase === 'aim' ? `송구! ${Math.ceil(this.aimRemaining)}초` : this.diveCd > 0 ? `다이빙 ${this.diveCd.toFixed(1)}초` : 'Space 다이빙'} · ${this.combo ?? 0}콤보`; }
-  resultRows() { return [['아웃', `${this.outs}개`], ['포구', `${this.caught}개`], ['PERFECT / GOOD / MISS', `${this.perfectThrows} / ${this.goods} / ${this.misses}`], ['다이빙 캐치', `${this.divingCatches}번`], ['최대 콤보', `${this.maxCombo}`]]; }
+  extraText() {
+    const state = this.phase === 'aim' ? i18n.t('miniFieldingThrowTimer', { sec: Math.ceil(this.aimRemaining) }) : this.diveCd > 0 ? i18n.t('miniFieldingDiveCd', { sec: this.diveCd.toFixed(1) }) : i18n.t('miniFieldingDiveKey');
+    return `${this.situation ? situationTitle(this.situation) : i18n.t('miniFieldingReady')} · ${state} · ${i18n.t('miniFieldingComboSuffix', { combo: this.combo ?? 0 })}`;
+  }
+  resultRows() { return [[i18n.t('miniFieldingRowOuts'), i18n.t('miniFieldingCountItems', { count: this.outs })], [i18n.t('miniFieldingRowCatches'), i18n.t('miniFieldingCountItems', { count: this.caught })], ['PERFECT / GOOD / MISS', `${this.perfectThrows} / ${this.goods} / ${this.misses}`], [i18n.t('miniFieldingRowDives'), i18n.t('miniFieldingCountTimes', { count: this.divingCatches })], [i18n.t('miniFieldingRowMaxCombo'), `${this.maxCombo}`]]; }
 }

@@ -13,23 +13,30 @@ class BattleChatTest {
         return room;
     }
     Map<String,Object> send(BattleMatch room,BattleMatch.Fighter sender,String text,long now){var draft=room.beginChat(sender.id,text,now);return draft==null?null:room.finishChat(draft,draft.text(),now);}
-    @Test void lobbyAndFinishedChatReachEveryoneWhileLiveTeamChatStaysOnTheTeam(){
-        var room=room("team");var players=new ArrayList<>(room.players.values());
-        var lobby=send(room,players.get(0),"  모두 안녕  ",2_000);assertThat(lobby).containsEntry("scope","all").containsEntry("text","모두 안녕");
-        room.phase="playing";var team=send(room,players.get(0),"블루만 보여요",3_000);assertThat(team).containsEntry("scope","team").containsEntry("team",1);
-        assertThat(room.chatHistory(players.get(1).id)).contains(team);assertThat(room.chatHistory(players.get(2).id)).doesNotContain(team).contains(lobby);
-        room.phase="finished";assertThat(send(room,players.get(2),"수고했어요",4_000)).containsEntry("scope","all");
+    @Test void onlyWaitingPlayersCanSendOrReadChatEvenWhenModerationFinishesLate(){
+        for(String mode:List.of("solo","team")){
+            var room=room(mode);var sender=room.players.values().iterator().next();
+            var lobby=send(room,sender,"안녕",2_000);
+            assertThat(room.chatHistory(sender.id)).contains(lobby);
+            var pending=room.beginChat(sender.id,"출발",3_000);
+            for(String phase:List.of("countdown","playing","finished")){
+                room.phase=phase;
+                assertThatThrownBy(()->room.beginChat(sender.id,"안녕",4_000)).hasMessageContaining("대기실");
+                assertThat(room.finishChat(pending,pending.text(),4_000)).isNull();
+                assertThat(room.chatHistory(sender.id)).isEmpty();
+            }
+        }
     }
     @Test void soloCombatIsDisabledAndMessagesAreRateLimitedValidatedAndBounded(){
         var room=room("solo");var sender=room.players.values().iterator().next();room.phase="playing";
-        assertThatThrownBy(()->room.beginChat(sender.id,"안녕",2_000)).hasMessageContaining("개인전");room.phase="waiting";
+        assertThatThrownBy(()->room.beginChat(sender.id,"안녕",2_000)).hasMessageContaining("대기실");room.phase="waiting";
         assertThat(send(room,sender,"첫 메시지",2_000)).isNotNull();assertThat(room.beginChat(sender.id,"도배",2_100)).isNull();
         assertThatThrownBy(()->room.beginChat(sender.id,"가".repeat(81),2_600)).hasMessageContaining("1~80자");
         for(int i=0;i<35;i++)send(room,sender,"메시지 "+i,3_000+i*1_100L);
         assertThat(room.chatMessages).hasSize(30);assertThat(room.chatMessages.getLast()).containsEntry("text","메시지 34");
     }
-    @Test void teamChatAllowsUrgentBurstsButStopsRepeatsAndFloods(){
-        var room=room("team");var sender=room.players.values().iterator().next();room.phase="playing";
+    @Test void lobbyChatStopsRepeatsAndFloods(){
+        var room=room("team");var sender=room.players.values().iterator().next();
         // 같은 말 4번까지는 급한 연락으로 통과, 5번째 연속은 보낸 사람에게만 거절 안내
         for(int i=0;i<4;i++)assertThat(send(room,sender,"뒤에 적!",2_000+i*600L)).isNotNull();
         assertThatThrownBy(()->room.beginChat(sender.id,"뒤에  적",5_000)).hasMessageContaining("같은 말");

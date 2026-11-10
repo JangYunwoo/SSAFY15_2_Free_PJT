@@ -8,7 +8,7 @@
 - 노트 v2 (backend/src/main/resources/npc/notes/{code}/*.json) 의 대답 변형(replies[].text)마다 한 파일.
 - 파일 이름: {변형 id}-{문장 SHA-1 앞 10자}.ogg — 변형 id = {노트 id}.{몇 번째}. 백엔드 NpcNotes.voiceKey 와 같은 규칙이라
   문장을 고치면 이름이 바뀌고 그 문장만 다시 만든다. 자리표시({name} 등)가 든 문장은 미리 못 만들어 건너뛴다 (그때는 브라우저 목소리).
-- 목소리 서비스 POST /tts {text, speed, pitch} → wav. ffmpeg 가 있으면 opus(.ogg, 약 10KB/초)로 줄이고, 없으면 wav 그대로 둔다.
+- 목소리 서비스 POST /tts {npcCode, text, speed, pitch} → wav. ffmpeg 가 있으면 opus(.ogg, 약 10KB/초)로 줄이고, 없으면 wav 그대로 둔다.
 - speed · pitch 는 주민 데이터 people/{code}.json 의 voice 를 그대로 쓴다 (백엔드와 같은 값). 바꾸면 --force 로 다시 만든다.
 - 만든 파일은 저장소에 올리지 않는다 (.gitignore). 운영은 이 폴더를 서버의 NPC_VOICE_PREBAKED_DIR 로 복사해 백엔드 컨테이너에 붙인다
   (백엔드가 GET /api/v1/npcs/{code}/voice/{파일} 로 내준다). 확인: NPC_VOICE_PREBAKED_DIR=npc-voice/prebaked ./gradlew test --tests '*NpcNotesTest'
@@ -54,8 +54,8 @@ def variants(code):
                 yield f"{n['id']}.{i}", r["text"]
 
 
-def tts(text, speed, pitch):
-    body = json.dumps({"text": text, "speed": speed, "pitch": pitch}).encode("utf-8")
+def tts(code, text, speed, pitch):
+    body = json.dumps({"npcCode": code, "text": text, "speed": speed, "pitch": pitch}).encode("utf-8")
     req = urllib.request.Request(f"{VOICE_URL}/tts", data=body, headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=120) as res:
         return res.read()
@@ -108,7 +108,7 @@ def main():
             if args.dry:
                 continue
             try:
-                wav = tts(text, speed, pitch)
+                wav = tts(code, text, speed, pitch)
             except urllib.error.HTTPError as e:  # MeloTTS 가 못 읽는 글자 (ㅋㅋ 같은 낱자모) → 그 문장만 브라우저 목소리
                 print(f"  건너뜀 ({e.code}): {variant} {text}")
                 made -= 1

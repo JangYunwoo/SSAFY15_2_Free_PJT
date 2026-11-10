@@ -27,6 +27,7 @@ class FishingMarketServiceTest {
     @Autowired FishingMarketService fishing;
     @Autowired DailyFishSaleCap saleCap;
     @Autowired JdbcTemplate db;
+    @Autowired FishCartSpot cart;
     @MockitoBean Island island;
 
     private PlayerPrincipal player() {
@@ -93,11 +94,11 @@ class FishingMarketServiceTest {
 
         String key = "fish-" + first;
         var sold = fishing.sell(me, first, key);
-        assertThat(sold.body().path("salePrice").asLong()).isEqualTo(15L);
+        assertThat(sold.body().path("salePrice").asLong()).isEqualTo(40L);
         var repeated = fishing.sell(me, first, key);
         assertThat(repeated.body().path("fishId").asText()).isEqualTo(first.toString());
-        assertThat(repeated.body().path("salePrice").asLong()).isEqualTo(15L);
-        assertThat(db.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, me.playerId())).isEqualTo(15L);
+        assertThat(repeated.body().path("salePrice").asLong()).isEqualTo(40L);
+        assertThat(db.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, me.playerId())).isEqualTo(40L);
         assertThat(db.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='FISH_SALE'", Long.class, me.playerId())).isEqualTo(1L);
         assertThat(db.queryForObject("SELECT status FROM sea_fish_catches WHERE id=?", String.class, first)).isEqualTo("SOLD");
         assertThat((java.util.List<?>) fishing.inventory(me).get("items")).hasSize(2);
@@ -107,14 +108,45 @@ class FishingMarketServiceTest {
         String allKey = "fish-all-" + me.playerId();
         var all = fishing.sellAll(me, allKey);
         assertThat(all.body().path("soldCount").asInt()).isEqualTo(2);
-        assertThat(all.body().path("totalPrice").asLong()).isEqualTo(34L);
-        assertThat(all.body().path("coinBalance").asLong()).isEqualTo(49L);
-        assertThat(fishing.sellAll(me, allKey).body().path("totalPrice").asLong()).isEqualTo(34L);
-        assertThat(db.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, me.playerId())).isEqualTo(49L);
+        assertThat(all.body().path("totalPrice").asLong()).isEqualTo(90L);
+        assertThat(all.body().path("coinBalance").asLong()).isEqualTo(130L);
+        assertThat(fishing.sellAll(me, allKey).body().path("totalPrice").asLong()).isEqualTo(90L);
+        assertThat(db.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, me.playerId())).isEqualTo(130L);
         assertThat(db.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='FISH_SALE'", Long.class, me.playerId())).isEqualTo(2L);
         assertThat((java.util.List<?>) fishing.inventory(me).get("items")).isEmpty();
         assertThat(db.queryForObject("SELECT status FROM sea_fish_catches WHERE id=?", String.class, outsider)).isEqualTo("OWNED");
         assertThatThrownBy(() -> fishing.sellAll(me, "empty-" + me.playerId())).isInstanceOf(ApiProblem.class);
+    }
+
+    @Test
+    void casino_island_fish_cart_buys_fish_with_the_same_rules_as_the_market() {
+        PlayerPrincipal me = player();
+        UUID first = owned(me, 5);   // 40냥 (노량진과 같은 값)
+        UUID second = owned(me, 6);  // 45냥
+
+        // 카트에서 멀리 있으면 (실내도 아님) 팔 수 없다
+        assertThatThrownBy(() -> fishing.sell(me, first, "far-" + first))
+                .isInstanceOfSatisfying(ApiProblem.class, e -> assertThat(e.getMessage()).contains("생선 판매 카트"));
+
+        // 카트 앞 (shared/fishCart.json 자리 · 반경 안) — 같은 가격 · 같은 원장 사유 · 같은 멱등 키 처리
+        when(island.standingNear(me.accountId(), cart.x(), cart.z(), cart.sellRadius())).thenReturn(true);
+        String key = "cart-" + first;
+        var sold = fishing.sell(me, first, key);
+        assertThat(sold.body().path("salePrice").asLong()).isEqualTo(40L);
+        assertThat(fishing.sell(me, first, key).body().path("salePrice").asLong()).isEqualTo(40L); // 다시 눌러도 한 번만
+        var all = fishing.sellAll(me, "cart-all-" + me.playerId());
+        assertThat(all.body().path("soldCount").asInt()).isEqualTo(1);
+        assertThat(all.body().path("totalPrice").asLong()).isEqualTo(45L);
+        assertThat(db.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, me.playerId())).isEqualTo(85L);
+        assertThat(db.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='FISH_SALE'", Long.class, me.playerId())).isEqualTo(2L);
+        assertThat(db.queryForObject("SELECT status FROM sea_fish_catches WHERE id=?", String.class, second)).isEqualTo("SOLD");
+    }
+
+    @Test
+    void fish_cart_spot_matches_the_shared_file() {
+        assertThat(cart.x()).isEqualTo(238.4);
+        assertThat(cart.z()).isEqualTo(-71.5);
+        assertThat(cart.sellRadius()).isBetween(2.0, 6.0);
     }
 
     private void soldEarlierToday(PlayerPrincipal me, long amount) {
@@ -131,44 +163,55 @@ class FishingMarketServiceTest {
     }
 
     @Test
-    void sales_stop_at_the_daily_cap_and_unsold_fish_stay_in_the_bag() {
+    void daily_sale_cap_is_off_by_default_so_every_fish_sells() {
+        // 2026-11-04: 하루 판매 한도 기본 꺼짐 — 예전 한도(2,000냥)를 넘게 팔았어도 계속 제값에 산다
         PlayerPrincipal me = player();
         when(island.atNoryangjinMarket(me.accountId())).thenReturn(true);
+        assertThat(saleCap.enabled()).isFalse();
         long cap = saleCap.cap();
-        soldEarlierToday(me, cap - 20);
-        UUID first = owned(me, 5);   // 15냥 · 남은 20 → 팔림
-        UUID second = owned(me, 6);  // 17냥 · 남은 5 → 그래도 팔림 (남은 한도가 있으면 제값)
-        UUID third = owned(me, 6);   // 남은 0 → 가방에 남음
+        soldEarlierToday(me, cap + 500);
+        UUID first = owned(me, 5);   // 40냥
+        UUID second = owned(me, 6);  // 45냥
+        UUID third = owned(me, 6);   // 45냥
 
-        assertThat(fishing.inventory(me).get("dailySale")).isEqualTo(saleCap.view(cap - 20, java.time.Instant.now()));
-        var all = fishing.sellAll(me, "cap-all-" + me.playerId());
+        assertThat(fishing.inventory(me).get("dailySale")).isEqualTo(saleCap.view(cap + 500, java.time.Instant.now()));
+        var one = fishing.sell(me, first, "nocap-one-" + first);
+        assertThat(one.body().path("salePrice").asLong()).isEqualTo(40L);
+        assertThat(one.body().path("dailySale").path("enabled").asBoolean()).isFalse();
+        var all = fishing.sellAll(me, "nocap-all-" + me.playerId());
         assertThat(all.body().path("soldCount").asInt()).isEqualTo(2);
-        assertThat(all.body().path("keptCount").asInt()).isEqualTo(1);
-        assertThat(all.body().path("totalPrice").asLong()).isEqualTo(32L);
-        assertThat(all.body().path("dailySale").path("remaining").asLong()).isZero();
-        assertThat(all.body().path("soldIds").toString()).contains(first.toString(), second.toString()).doesNotContain(third.toString());
-        assertThat(db.queryForObject("SELECT status FROM sea_fish_catches WHERE id=?", String.class, third)).isEqualTo("OWNED");
-
-        assertThatThrownBy(() -> fishing.sell(me, third, "cap-one-" + third))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", DailyFishSaleCap.LIMIT_CODE);
-        assertThatThrownBy(() -> fishing.sellAll(me, "cap-all-2-" + me.playerId()))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", DailyFishSaleCap.LIMIT_CODE);
-        assertThat(db.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, me.playerId())).isEqualTo(cap - 20 + 32);
-        assertThat(db.queryForObject("SELECT status FROM sea_fish_catches WHERE id=?", String.class, third)).isEqualTo("OWNED");
+        assertThat(all.body().path("keptCount").asInt()).isZero();
+        assertThat(all.body().path("totalPrice").asLong()).isEqualTo(90L);
+        assertThat(all.body().path("soldIds").toString()).contains(second.toString(), third.toString());
+        assertThat(db.queryForObject("SELECT count(*) FROM sea_fish_catches WHERE player_id=? AND status='OWNED'", Long.class, me.playerId())).isZero();
     }
 
     @Test
-    void only_the_latest_cast_can_be_claimed_and_not_before_four_seconds() {
+    void any_own_unclaimed_cast_is_landed_without_timing_checks() {
+        // 2026-11-10: 낚시는 무조건 잡힌다 — 먼저 던진 것 · 바로 끌어올린 것도 낚인다 (한 번만)
         PlayerPrincipal me = player();
         UUID older = casting(me, 20);
         UUID latest = casting(me, 10);
-        assertThatThrownBy(() -> fishing.claim(me, older, "old-" + older))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_CAST_INVALID");
+        assertThat(fishing.claim(me, older, "old-" + older).status()).isEqualTo(201);
         assertThat(fishing.claim(me, latest, "new-" + latest).body().path("lengthCm").asInt()).isEqualTo(6);
+        assertThatThrownBy(() -> fishing.claim(me, latest, "again-" + latest))
+                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_CAST_INVALID");
 
         PlayerPrincipal quick = player();
-        UUID tooSoon = casting(quick, 3);
-        assertThatThrownBy(() -> fishing.claim(quick, tooSoon, "soon-" + tooSoon))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_CAST_INVALID");
+        UUID soon = casting(quick, 0);
+        assertThat(fishing.claim(quick, soon, "soon-" + soon).status()).isEqualTo(201);
     }
+
+    @Test
+    void showcase_uses_owned_species_and_length_without_consuming_the_fish() {
+        PlayerPrincipal me = player(); UUID id = owned(me, 42);
+        var shown = fishing.showcase(me, id);
+        assertThat(shown).containsEntry("id", id).containsEntry("speciesCode", "MINNOW").containsEntry("lengthCm", 42);
+        org.mockito.Mockito.verify(island).showFish(me.playerId(), shown);
+        assertThat(db.queryForObject("SELECT status FROM sea_fish_catches WHERE id=?", String.class, id)).isEqualTo("OWNED");
+        assertThatThrownBy(() -> fishing.showcase(player(), id)).isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_NOT_OWNED");
+        db.update("UPDATE sea_fish_catches SET status='SOLD',sold_at=now(),sold_price=1 WHERE id=?", id);
+        assertThatThrownBy(() -> fishing.showcase(me, id)).isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_NOT_OWNED");
+    }
+
 }

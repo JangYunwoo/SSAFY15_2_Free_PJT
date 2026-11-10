@@ -59,6 +59,7 @@ const INPUT_TEXT = {
   INPUT_IMAGE_CORRUPT: '이미지 파일이 손상됐어요. 다른 파일로 다시 올려 주세요.',
   INPUT_DRAWING_EMPTY: '그림에서 자동차를 찾지 못했어요. 흰 바탕에 자동차 옆모습을 크게 그려 주세요.',
   INPUT_RESOLUTION_TOO_SMALL: '그림이 너무 작아요. 더 크게 그리거나 큰 사진을 올려 주세요.',
+  INPUT_VIEW_MISMATCH: '정면과 옆면이 같은 자동차 같지 않거나 잘렸어요. 같은 차의 정면 · 옆면 전체가 보이게 다시 올려 주세요.',
 };
 const INPUT_PREFIX = 'INPUT_';
 // 같은 그림으로 다시 해도 같은 결과라 다른 그림을 권하는 실패 (만든 모양이 규격에 안 맞음)

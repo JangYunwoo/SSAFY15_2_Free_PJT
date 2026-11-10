@@ -66,7 +66,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
 
     static final Set<String> ANIMS = Set.copyOf(IslandWire.ANIMS);
     /** 감정 표현 id (frontend emotes.js EMOTE_LIST 와 같게) */
-    static final Set<String> EMOTES = Set.of("wave", "heart", "laugh", "wow", "clap", "bow", "dance", "hooray", "sad", "think");
+    static final Set<String> EMOTES = Set.of("wave", "heart", "laugh", "wow", "clap", "bow", "dance", "hooray", "sad", "think", "sobad");
     // 가게 안 장소 · 층이 있는 건물은 층까지 (shop:farmtower:3 · shop:residence:SONGPA-APT1-2) — 같은 문자열끼리만 서로 보임 (IslandAoi)
     private static final Pattern PLACE = Pattern.compile("^(world|boat|train|tour|shop:[a-z]{1,16}(:[A-Za-z0-9_-]{1,32})?|mini:[a-zA-Z0-9_-]{1,24})$");
     private static final int CHAT_MAX = 80;
@@ -650,6 +650,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 leave(r, false);
             }
             case "away" -> away(r, m.path("on").asBoolean(false));
+            case "status" -> status(r, m.path("s").asString("")); // 머리 위 상태 표시 (작업지시 4번 운전면허 진행)
+            case "rider.visibility" -> riderVisibility(r, m);
             case "move" -> move(r, m, authorization);
             case "warp" -> warp(r, m); // 정상 순간이동 알림 (택시 · 지하철 · 다시 태어남 · 실내, 14번 T4)
             case "chat" -> chat(r, m);
@@ -701,6 +703,22 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         broadcast(Map.of("t", "away", "id", r.id, "on", on), r);
     }
 
+    /** 운전자 몸 숨김은 차량 외형·이름표와 독립적으로 중계한다. */
+    private void riderVisibility(Resident r, JsonNode m) {
+        if (!m.path("hidden").isBoolean()) {
+            return;
+        }
+        riderVisibility(r, m.path("hidden").asBoolean());
+    }
+
+    private void riderVisibility(Resident r, boolean hidden) {
+        if (r.riderHidden == hidden) {
+            return;
+        }
+        r.riderHidden = hidden;
+        broadcast(Map.of("t", "rider.visibility", "id", r.id, "hidden", hidden), r);
+    }
+
     // ---------- 메시지 ----------
 
     /**
@@ -729,6 +747,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
         boolean resume = m.path("resume").asBoolean(false);
         if (r.member != null) {
+            r.tabId = tabKey(m);
+        }
+        if (r.member != null) {
             // 로그인한 회원: 이름은 세션 기준 (보낸 이름은 안 믿음)
             r.name = clean(r.member.nickname() == null ? "" : r.member.nickname(), 8);
             r.look = authoritativeLook(r,m.path("look"));
@@ -753,7 +774,13 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
         String id = r.member != null ? ids.member(r.member.playerId()) : ids.verifyGuest(text(m, "rt"), r.guestKey, now);
         Resident same = id == null ? null : joinedById(id, r);
-        if (same != null && (same.detached() || resume)) {
+        // 이미 새 탭이 자리를 차지했다면 옛 탭의 늦은 resume 이 새 탭을 밀어내지 못한다.
+        if (same != null && resume && r.member != null && !same.tabId.isEmpty() && !same.tabId.equals(r.tabId)) {
+            kick(r, "duplicate", "다른 창에서 같은 주민으로 들어와서 여기는 연결을 끊었어요");
+            return;
+        }
+        if (same != null && (same.detached() || resume)
+                && (r.member == null || same.tabId.isEmpty() || resume && same.tabId.equals(r.tabId))) {
             resumeInto(same, r, m);
             return;
         }
@@ -780,6 +807,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         r.v4 = wantsV4(m);
         r.swaps = m.path("swap").asBoolean(false); // 운전 바꾸기(ride.car · ride.own)를 아는 화면 (14번 T2)
         r.sid = newSid();
+        r.riderHidden = m.path("riderHidden").asBoolean(false);
         helloPose(r, m);
         if (m.has("vehicle")) {
             vehicle(r, m.path("vehicle"), false); // 다시 접속: 타던 차 그대로 (들어오기 전이라 따로 알리지 않음)
@@ -868,6 +896,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             old.outbox.closeNow(new CloseStatus(4001, "resumed"));
         }
         old.session = fresh.session;
+        old.tabId = fresh.tabId;
         old.outbox = fresh.outbox;
         old.lastSeen = fresh.lastSeen;
         old.lastPing = 0;
@@ -889,6 +918,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         old.v3 = wantsV3(m);
         old.v4 = wantsV4(m);
         old.swaps = m.path("swap").asBoolean(false);
+        riderVisibility(old, m.path("riderHidden").asBoolean(false));
         helloPose(old, m);
         old.dirty = true;
         if (!fresh.look.equals(old.look)) {
@@ -1573,6 +1603,22 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
     }
 
+    /** 머리 위 상태 표시로 쓸 수 있는 값 (그 밖은 무시). 빈 값 = 지움 */
+    static final java.util.Set<String> STATUSES = java.util.Set.of("license_training", "license_testing", "license_failed", "license_retry", "license_done");
+
+    /** { t:status, s } → 모두에게 { t:status, id, s|null }. 회원만 · 아는 값만 · 같으면 보내지 않음 */
+    private void status(Resident r, String s) {
+        if (r.member == null) return;
+        String next = s == null || s.isBlank() ? null : STATUSES.contains(s) ? s : r.status;
+        if (Objects.equals(next, r.status)) return;
+        r.status = next;
+        Map<String, Object> msg = new LinkedHashMap<>();
+        msg.put("t", "status");
+        msg.put("id", r.id);
+        msg.put("s", next);
+        broadcast(msg, r);
+    }
+
     /** 면허시험 노란 연습차 타기 · 반납: { t:rental, on } → 모두에게 { t:rental, id, on } (보는 쪽은 노란 경차로 그림) */
     private void rental(Resident r, boolean on) {
         if (r.rental == on) {
@@ -1594,6 +1640,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         p.put("dv", drawnView(r.drawn));
         if (r.rental) {
             p.put("rt", true); // 면허시험 노란 연습차
+        }
+        if (r.status != null) {
+            p.put("st", r.status); // 머리 위 상태 (면허 교육 · 시험 …)
         }
         return p;
     }
@@ -2095,7 +2144,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         send(r, msg);
     }
 
-    /** 감정 표현: { t:emote, e: EMOTES 중 하나 } */
+    static final Set<String> EMOTE_CAUSES = Set.of("spontaneous", "activity", "reaction");
+
+    /** 감정 표현: { t:emote, e: EMOTES 중 하나, cause?: spontaneous|activity|reaction } — cause 를 함께 알려 반응의 반응(연쇄)을 막는다 */
     private void emote(Resident r, JsonNode m) {
         long now = System.currentTimeMillis();
         String e = text(m, "e");
@@ -2103,7 +2154,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             return;
         }
         r.lastEmote = now;
-        broadcast(Map.of("t", "emote", "id", r.id, "e", e), null);
+        String cause = text(m, "cause");
+        broadcast(Map.of("t", "emote", "id", r.id, "e", e, "cause", cause != null && EMOTE_CAUSES.contains(cause) ? cause : "spontaneous"), null);
     }
 
     /** 바다 낚시 단계 변화: 자세(move)의 fish 상태와 함께 다른 화면의 던지기·릴 모션을 맞춘다. */
@@ -2111,7 +2163,35 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         if (!"world".equals(r.place)) return;
         String phase = text(m, "phase");
         if (!Set.of("off", "ready", "charge", "fly", "wait", "bite", "reel", "claim", "retrieve", "caught").contains(phase)) return;
-        broadcast(Map.of("t", "fishing", "id", r.id, "phase", phase), r);
+        Map<String, Object> msg = new LinkedHashMap<>();
+        msg.put("t", "fishing");
+        msg.put("id", r.id);
+        msg.put("phase", phase);
+        Map<String, Object> fish = "caught".equals(phase) ? caughtFishLook(m.path("fish")) : null;
+        if (fish != null) msg.put("fish", fish);
+        broadcast(msg, r);
+    }
+
+    private static final java.util.regex.Pattern FISH_CODE = java.util.regex.Pattern.compile("[A-Za-z0-9_-]{1,40}");
+    private static final java.util.regex.Pattern FISH_SHAPE = java.util.regex.Pattern.compile("[a-z]{1,16}");
+    private static final java.util.regex.Pattern FISH_COLOR = java.util.regex.Pattern.compile("#[0-9a-fA-F]{6}");
+    private static final Set<String> FISH_GRADES = Set.of("S+", "S", "A", "B", "C");
+
+    /** 낚아 든 물고기 겉모습만 (다른 화면에서 줄 끝에 매달아 보여 줄 값). 모양이 틀린 칸은 버리고, 남은 게 없으면 null */
+    static Map<String, Object> caughtFishLook(JsonNode f) {
+        if (f == null || !f.isObject()) return null;
+        Map<String, Object> out = new LinkedHashMap<>();
+        String code = text(f, "speciesCode");
+        if (FISH_CODE.matcher(code).matches()) out.put("speciesCode", code);
+        String shape = text(f, "shape");
+        if (FISH_SHAPE.matcher(shape).matches()) out.put("shape", shape);
+        String color = text(f, "color");
+        if (FISH_COLOR.matcher(color).matches()) out.put("color", color);
+        String grade = text(f, "grade");
+        if (FISH_GRADES.contains(grade)) out.put("grade", grade);
+        JsonNode len = f.path("lengthCm");
+        if (len.isIntegralNumber() && len.asInt() >= 1 && len.asInt() <= 1000) out.put("lengthCm", len.asInt());
+        return out.isEmpty() ? null : out;
     }
 
     /** 모습이 바뀜 (상점에서 옷·얼굴·머리) */
@@ -2644,6 +2724,20 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 .toList();
     }
 
+    /**
+     * 장소별 인원 · 자리 판단용 (에이전트 장소 분산): 연결된 회원의 {playerId, place, x, z} 복사본.
+     * 실내(shop:* · mini:* · space:*) 좌표는 그 방 좌표다. 섬 상태를 바꾸지 않는다.
+     */
+    public synchronized List<PlaceSample> placeSamples() {
+        return residents.values().stream()
+                .filter(r -> r.joined && r.member != null && !r.detached())
+                .map(r -> new PlaceSample(r.member.playerId(), r.place, r.x, r.z))
+                .toList();
+    }
+
+    public record PlaceSample(UUID playerId, String place, double x, double z) {
+    }
+
     /** 공개 번호(m…) → 회원 playerId. 지금 섬에 있는 회원만 (번호에서 거꾸로는 못 구함). 없으면 null */
     public synchronized UUID playerIdByPublicId(String publicId) {
         for (Resident r : residents.values()) {
@@ -2812,6 +2906,35 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         broadcast(msg, null);
     }
 
+    /** 그 플레이어의 접속에만 보낸다 (예: 낚시 입질 신호 { t:fish-bite }). 섬에 접속해 있지 않으면 false. */
+    public synchronized boolean sendToPlayer(UUID playerId, Map<String, Object> msg) {
+        TextMessage text = null;
+        boolean sent = false;
+        for (Resident r : List.copyOf(residents.values())) {
+            if (!r.joined || r.member == null || !playerId.equals(r.member.playerId())) continue;
+            if (text == null) text = new TextMessage(mapper.writeValueAsString(msg));
+            send(r, text);
+            sent = true;
+        }
+        return sent;
+    }
+
+    /** DB에서 확인한 보유 물고기만 주변 주민에게 잠깐 보여 준다. 클라이언트 외형 값은 받지 않는다. */
+    public synchronized void showFish(UUID playerId, Map<String, Object> fish) {
+        Resident owner = residents.values().stream().filter(r -> r.joined && r.member != null
+                && playerId.equals(r.member.playerId()) && Set.of("world", "boat").contains(r.place)).findFirst()
+                .orElseThrow(() -> new com.ssafy.seoulisland.mvp.ApiProblem(409, "FISH_SHOW_LOCATION", "섬에서 물고기를 자랑해 주세요."));
+        long now = System.currentTimeMillis();
+        if (now - owner.lastFishShow < 1500) throw new com.ssafy.seoulisland.mvp.ApiProblem(429, "FISH_SHOW_BUSY", "잠시 뒤 다시 자랑해 주세요.");
+        owner.lastFishShow = now;
+        TextMessage message = new TextMessage(mapper.writeValueAsString(Map.of(
+                "t", "fish-showcase", "id", owner.id, "fish", fish, "durationMs", 8000)));
+        for (Resident viewer : List.copyOf(residents.values())) {
+            if (viewer != owner && viewer.joined && Set.of("world", "boat").contains(viewer.place)
+                    && Math.pow(viewer.x - owner.x, 2) + Math.pow(viewer.z - owner.z, 2) <= 70 * 70) send(viewer, message);
+        }
+    }
+
     /**
      * 이름표 칭호가 바뀌었다 → <b>커밋된 뒤</b> 모두에게 { t:titles, list } 를 보내 그 칭호 목록을 다시 받게 한다.
      * 내 화면만 바로 바뀌고 남의 화면은 옛 칭호(5분 캐시)가 남던 문제. list: racing(관리자 · 대표 · 레이싱) | development(학습)
@@ -2879,6 +3002,13 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 && account.equals(r.member.accountId()) && "shop:noryangjin".equals(r.place));
     }
 
+    /** 바깥 월드(걷기)에서 (x, z) 둘레 r 안에 서 있는지 — 강원 아일랜드 생선 판매 카트 (shared/fishCart.json) */
+    public synchronized boolean standingNear(UUID account, double x, double z, double r) {
+        return residents.values().stream().anyMatch(res -> res.joined && res.member != null
+                && account.equals(res.member.accountId()) && "world".equals(res.place)
+                && Math.hypot(res.x - x, res.z - z) <= r);
+    }
+
     /** 농부의마켓 부스 사기 · 팔기는 광장 안(가운데 59,-30 · 16×16 부지 + 여유 1.5)에 서 있을 때만 (frontend landmarkSites gyeongdong) */
     public synchronized boolean atGyeongdongMarket(UUID account) {
         return residents.values().stream().anyMatch(r -> r.joined && r.member != null
@@ -2936,6 +3066,17 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     private static String text(JsonNode m, String key) {
         JsonNode v = m.path(key);
         return v.isString() ? v.stringValue() : "";
+    }
+
+    private static String tabKey(JsonNode m) {
+        String raw = text(m, "tab");
+        if (raw.length() != 36) return "";
+        try {
+            String canonical = UUID.fromString(raw).toString();
+            return canonical.equalsIgnoreCase(raw) ? canonical : "";
+        } catch (IllegalArgumentException ignored) {
+            return "";
+        }
     }
 
     private static double num(JsonNode m, String key, double fallback, double limit) {

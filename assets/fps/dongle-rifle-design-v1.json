@@ -1,0 +1,4819 @@
+{
+  "schema": 1,
+  "id": "rifle",
+  "sourceGlb": "frontend/public/fps-assets/dongle-rifle-v2.glb",
+  "reference": "assets/fps/blueprints/rifle.png",
+  "referenceSha": "382db83c1a0ac409874e62d9df90c42572952d3df55593bec79fdb5d643c25d2",
+  "blend": "assets/fps/dongle-rifle-design-v1.blend",
+  "glb": "frontend/public/fps-assets/dongle-rifle-design-v1.glb",
+  "primaryPanel": {
+    "view": "side",
+    "rectPx": [
+      35,
+      148,
+      1455,
+      470
+    ]
+  },
+  "secondaryPanels": [
+    [
+      10,
+      670,
+      615,
+      325
+    ],
+    [
+      640,
+      670,
+      245,
+      325
+    ],
+    [
+      904,
+      670,
+      620,
+      325
+    ]
+  ],
+  "registration": {
+    "originPx": [
+      58,
+      330
+    ],
+    "zAtOrigin": -0.9,
+    "yAtOrigin": 0.015,
+    "unitsPerPixel": [
+      0.0008580028328611898,
+      0.00055
+    ],
+    "note": "Primary silhouette compressed vertically to keep the crest below the frozen y=.12 sight ray. Muzzle center and total length registered. Top/front depth inferred independently."
+  },
+  "materials": {
+    "jade": {
+      "color": [
+        0.15,
+        0.33,
+        0.19
+      ],
+      "metallic": 0.15,
+      "roughness": 0.37
+    },
+    "jadeLight": {
+      "color": [
+        0.27,
+        0.43,
+        0.25
+      ],
+      "metallic": 0.12,
+      "roughness": 0.4
+    },
+    "brass": {
+      "color": [
+        0.82,
+        0.46,
+        0.12
+      ],
+      "metallic": 0.62,
+      "roughness": 0.32
+    },
+    "wood": {
+      "color": [
+        0.3,
+        0.09,
+        0.035
+      ],
+      "roughness": 0.45
+    },
+    "grain": {
+      "color": [
+        0.41,
+        0.15,
+        0.055
+      ],
+      "roughness": 0.47
+    },
+    "leather": {
+      "color": [
+        0.24,
+        0.105,
+        0.035
+      ],
+      "roughness": 0.68
+    },
+    "amber": {
+      "color": [
+        1,
+        0.52,
+        0.03
+      ],
+      "emission": [
+        1,
+        0.32,
+        0.01
+      ],
+      "roughness": 0.25
+    },
+    "cream": {
+      "color": [
+        0.81,
+        0.69,
+        0.4
+      ],
+      "roughness": 0.5
+    }
+  },
+  "partrecipes": {
+    "rear sight connected pedestal": {
+      "owner": "stock neck",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1173,
+          190
+        ],
+        [
+          1194,
+          190
+        ],
+        [
+          1203,
+          277
+        ],
+        [
+          1184,
+          287
+        ]
+      ],
+      "depth": 0.038,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 55,
+      "originalMeshSlot": 50,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "arched jade shell": {
+      "owner": "receiver",
+      "kind": "contour",
+      "material": "jade",
+      "materialRegion": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          169,
+          305
+        ],
+        [
+          180,
+          272
+        ],
+        [
+          232,
+          252
+        ],
+        [
+          336,
+          245
+        ],
+        [
+          520,
+          247
+        ],
+        [
+          548,
+          256
+        ],
+        [
+          624,
+          257
+        ],
+        [
+          653,
+          241
+        ],
+        [
+          669,
+          204
+        ],
+        [
+          686,
+          178
+        ],
+        [
+          714,
+          169
+        ],
+        [
+          777,
+          168
+        ],
+        [
+          826,
+          177
+        ],
+        [
+          860,
+          197
+        ],
+        [
+          886,
+          233
+        ],
+        [
+          896,
+          267
+        ],
+        [
+          863,
+          307
+        ],
+        [
+          819,
+          352
+        ],
+        [
+          780,
+          410
+        ],
+        [
+          751,
+          432
+        ],
+        [
+          706,
+          446
+        ],
+        [
+          308,
+          452
+        ],
+        [
+          254,
+          458
+        ],
+        [
+          229,
+          438
+        ],
+        [
+          210,
+          413
+        ],
+        [
+          181,
+          388
+        ]
+      ],
+      "depth": 0.123,
+      "x": 0,
+      "bevel": 0.009,
+      "originalNodeIndex": 51,
+      "originalMeshSlot": 48,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "swept walnut stock": {
+      "owner": "stock",
+      "kind": "contour",
+      "material": "wood",
+      "materialRegion": "wood",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          859,
+          303
+        ],
+        [
+          899,
+          288
+        ],
+        [
+          944,
+          296
+        ],
+        [
+          978,
+          321
+        ],
+        [
+          1026,
+          343
+        ],
+        [
+          1066,
+          348
+        ],
+        [
+          1106,
+          340
+        ],
+        [
+          1134,
+          316
+        ],
+        [
+          1167,
+          294
+        ],
+        [
+          1220,
+          280
+        ],
+        [
+          1290,
+          277
+        ],
+        [
+          1360,
+          282
+        ],
+        [
+          1403,
+          291
+        ],
+        [
+          1420,
+          335
+        ],
+        [
+          1398,
+          435
+        ],
+        [
+          1368,
+          535
+        ],
+        [
+          1347,
+          587
+        ],
+        [
+          1325,
+          599
+        ],
+        [
+          1285,
+          591
+        ],
+        [
+          1245,
+          578
+        ],
+        [
+          1191,
+          558
+        ],
+        [
+          1133,
+          548
+        ],
+        [
+          1075,
+          551
+        ],
+        [
+          1033,
+          555
+        ],
+        [
+          1006,
+          540
+        ],
+        [
+          983,
+          507
+        ],
+        [
+          959,
+          473
+        ],
+        [
+          933,
+          445
+        ],
+        [
+          898,
+          422
+        ],
+        [
+          850,
+          415
+        ]
+      ],
+      "depth": 0.086,
+      "x": 0,
+      "bevel": 0.011,
+      "originalNodeIndex": 54,
+      "originalMeshSlot": 49,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock brass heel": {
+      "owner": "stock pad",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          1398,
+          283
+        ],
+        [
+          1438,
+          292
+        ],
+        [
+          1463,
+          313
+        ],
+        [
+          1472,
+          348
+        ],
+        [
+          1466,
+          392
+        ],
+        [
+          1443,
+          475
+        ],
+        [
+          1410,
+          571
+        ],
+        [
+          1385,
+          596
+        ],
+        [
+          1347,
+          599
+        ],
+        [
+          1332,
+          590
+        ],
+        [
+          1356,
+          549
+        ],
+        [
+          1382,
+          457
+        ],
+        [
+          1404,
+          365
+        ],
+        [
+          1406,
+          319
+        ]
+      ],
+      "depth": 0.101,
+      "x": 0,
+      "bevel": 0.008,
+      "originalNodeIndex": 56,
+      "originalMeshSlot": 51,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "scalloped cheek gold": {
+      "owner": "handguard",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          185,
+          391
+        ],
+        [
+          196,
+          373
+        ],
+        [
+          220,
+          358
+        ],
+        [
+          254,
+          352
+        ],
+        [
+          467,
+          352
+        ],
+        [
+          507,
+          358
+        ],
+        [
+          531,
+          374
+        ],
+        [
+          548,
+          398
+        ],
+        [
+          564,
+          451
+        ],
+        [
+          565,
+          474
+        ],
+        [
+          526,
+          475
+        ],
+        [
+          517,
+          433
+        ],
+        [
+          503,
+          407
+        ],
+        [
+          484,
+          396
+        ],
+        [
+          460,
+          394
+        ],
+        [
+          439,
+          402
+        ],
+        [
+          422,
+          424
+        ],
+        [
+          412,
+          432
+        ],
+        [
+          400,
+          418
+        ],
+        [
+          386,
+          403
+        ],
+        [
+          370,
+          393
+        ],
+        [
+          350,
+          391
+        ],
+        [
+          330,
+          399
+        ],
+        [
+          312,
+          418
+        ],
+        [
+          302,
+          431
+        ],
+        [
+          291,
+          417
+        ],
+        [
+          279,
+          401
+        ],
+        [
+          257,
+          391
+        ],
+        [
+          232,
+          392
+        ],
+        [
+          211,
+          404
+        ],
+        [
+          202,
+          421
+        ],
+        [
+          185,
+          415
+        ]
+      ],
+      "depth": 0.137,
+      "x": 0,
+      "bevel": 0.005,
+      "originalNodeIndex": 17,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "swept receiver gold rim": {
+      "owner": "lower receiver",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          553,
+          433
+        ],
+        [
+          713,
+          432
+        ],
+        [
+          744,
+          422
+        ],
+        [
+          763,
+          404
+        ],
+        [
+          783,
+          350
+        ],
+        [
+          802,
+          300
+        ],
+        [
+          824,
+          272
+        ],
+        [
+          856,
+          260
+        ],
+        [
+          895,
+          260
+        ],
+        [
+          933,
+          273
+        ],
+        [
+          971,
+          293
+        ],
+        [
+          971,
+          311
+        ],
+        [
+          955,
+          319
+        ],
+        [
+          919,
+          311
+        ],
+        [
+          880,
+          309
+        ],
+        [
+          859,
+          320
+        ],
+        [
+          843,
+          344
+        ],
+        [
+          814,
+          416
+        ],
+        [
+          797,
+          443
+        ],
+        [
+          777,
+          461
+        ],
+        [
+          748,
+          474
+        ],
+        [
+          567,
+          474
+        ]
+      ],
+      "depth": 0.135,
+      "x": 0,
+      "bevel": 0.006,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 17,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "arched crest gold": {
+      "owner": "top rail",
+      "kind": "tube",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          527,
+          236
+        ],
+        [
+          549,
+          248
+        ],
+        [
+          581,
+          251
+        ],
+        [
+          620,
+          251
+        ],
+        [
+          646,
+          244
+        ],
+        [
+          664,
+          222
+        ],
+        [
+          676,
+          191
+        ],
+        [
+          692,
+          178
+        ],
+        [
+          730,
+          174
+        ],
+        [
+          772,
+          175
+        ],
+        [
+          810,
+          184
+        ],
+        [
+          844,
+          201
+        ],
+        [
+          867,
+          224
+        ],
+        [
+          881,
+          250
+        ]
+      ],
+      "radius": 0.012,
+      "x": 0,
+      "originalNodeIndex": 58,
+      "originalMeshSlot": 53,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "open rounded loop": {
+      "owner": "trigger guard front",
+      "kind": "ring",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "center": [
+        824,
+        479
+      ],
+      "radii": [
+        126,
+        77
+      ],
+      "innerRadii": [
+        81,
+        51
+      ],
+      "depth": 0.07,
+      "x": 0,
+      "originalNodeIndex": 60,
+      "originalMeshSlot": 55,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "front cuff": {
+      "owner": "barrel collar",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          276,
+          239
+        ],
+        [
+          292,
+          230
+        ],
+        [
+          345,
+          230
+        ],
+        [
+          360,
+          243
+        ],
+        [
+          347,
+          269
+        ],
+        [
+          334,
+          314
+        ],
+        [
+          329,
+          350
+        ],
+        [
+          259,
+          351
+        ],
+        [
+          262,
+          290
+        ]
+      ],
+      "depth": 0.14,
+      "x": 0,
+      "bevel": 0.007,
+      "originalNodeIndex": 1,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "closed rounded gold nose": {
+      "owner": "muzzle brake",
+      "kind": "ellipsoid",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "center": [
+        106,
+        331
+      ],
+      "radii": [
+        48,
+        76
+      ],
+      "depth": 0.12,
+      "x": 0,
+      "originalNodeIndex": 28,
+      "originalMeshSlot": 25,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "nose neck": {
+      "owner": "barrel",
+      "kind": "contour",
+      "material": "wood",
+      "materialRegion": "wood",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          149,
+          278
+        ],
+        [
+          179,
+          279
+        ],
+        [
+          174,
+          385
+        ],
+        [
+          150,
+          384
+        ]
+      ],
+      "depth": 0.096,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 0,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "sliding jade accent": {
+      "owner": "bolt plate",
+      "kind": "contour",
+      "material": "jadeLight",
+      "materialRegion": "jadeLight",
+      "animationOwner": "bolt",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          541,
+          280
+        ],
+        [
+          603,
+          275
+        ],
+        [
+          633,
+          280
+        ],
+        [
+          640,
+          291
+        ],
+        [
+          626,
+          302
+        ],
+        [
+          550,
+          303
+        ]
+      ],
+      "depth": 0.008,
+      "x": 0.065,
+      "bevel": 0.002,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 3,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bolt",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "sliding gold accent": {
+      "owner": "bolt handle",
+      "kind": "ellipsoid",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "bolt",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "center": [
+        640,
+        291
+      ],
+      "radii": [
+        11,
+        10
+      ],
+      "depth": 0.015,
+      "x": 0.07,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bolt",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "detachable jade bowl": {
+      "owner": "magazine body",
+      "kind": "contour",
+      "material": "jade",
+      "materialRegion": "jade",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          525,
+          493
+        ],
+        [
+          700,
+          493
+        ],
+        [
+          704,
+          521
+        ],
+        [
+          693,
+          551
+        ],
+        [
+          669,
+          576
+        ],
+        [
+          645,
+          589
+        ],
+        [
+          614,
+          594
+        ],
+        [
+          578,
+          586
+        ],
+        [
+          546,
+          565
+        ],
+        [
+          526,
+          536
+        ]
+      ],
+      "depth": 0.106,
+      "x": 0,
+      "bevel": 0.005,
+      "originalNodeIndex": 20,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "pod top rim": {
+      "owner": "magazine base",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          523,
+          477
+        ],
+        [
+          706,
+          477
+        ],
+        [
+          708,
+          495
+        ],
+        [
+          701,
+          503
+        ],
+        [
+          524,
+          501
+        ],
+        [
+          519,
+          493
+        ]
+      ],
+      "depth": 0.115,
+      "x": 0,
+      "bevel": 0.004,
+      "originalNodeIndex": 19,
+      "originalMeshSlot": 18,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "scalloped pod border": {
+      "owner": "magazine rib",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          517,
+          519
+        ],
+        [
+          528,
+          526
+        ],
+        [
+          540,
+          545
+        ],
+        [
+          554,
+          552
+        ],
+        [
+          575,
+          547
+        ],
+        [
+          590,
+          562
+        ],
+        [
+          615,
+          568
+        ],
+        [
+          640,
+          563
+        ],
+        [
+          657,
+          549
+        ],
+        [
+          679,
+          553
+        ],
+        [
+          693,
+          539
+        ],
+        [
+          705,
+          519
+        ],
+        [
+          714,
+          523
+        ],
+        [
+          708,
+          550
+        ],
+        [
+          694,
+          571
+        ],
+        [
+          671,
+          589
+        ],
+        [
+          646,
+          599
+        ],
+        [
+          613,
+          604
+        ],
+        [
+          579,
+          598
+        ],
+        [
+          552,
+          584
+        ],
+        [
+          534,
+          563
+        ],
+        [
+          520,
+          539
+        ]
+      ],
+      "depth": 0.118,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 21,
+      "originalMeshSlot": 20,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "sprig stem -1": {
+      "owner": "maker plate",
+      "kind": "tube",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          646,
+          403
+        ],
+        [
+          656,
+          382
+        ],
+        [
+          673,
+          360
+        ],
+        [
+          697,
+          340
+        ]
+      ],
+      "radius": 0.003,
+      "x": -0.071,
+      "originalNodeIndex": 26,
+      "originalMeshSlot": 24,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "center leaf -1": {
+      "owner": "DS01 mark",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          658.9737212185458,
+          361.99998953675055
+        ],
+        [
+          666.6994409014735,
+          352.10613859666853
+        ],
+        [
+          672.7427730310623,
+          342.2109479260152
+        ],
+        [
+          675.9999946098412,
+          329.01353755408246
+        ],
+        [
+          672.7637960562257,
+          315.81095629661473
+        ],
+        [
+          666.7362311955094,
+          305.90615324521775
+        ],
+        [
+          659.0262787814542,
+          296.00001046324945
+        ],
+        [
+          651.3005590985265,
+          305.89386140333147
+        ],
+        [
+          645.2572269689377,
+          315.7890520739848
+        ],
+        [
+          642.0000053901588,
+          328.98646244591754
+        ],
+        [
+          645.2362039437743,
+          342.18904370338527
+        ],
+        [
+          651.2637688044906,
+          352.09384675478225
+        ]
+      ],
+      "depth": 0.006,
+      "x": -0.071,
+      "bevel": 0.001,
+      "originalNodeIndex": 7,
+      "originalMeshSlot": 6,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "right leaf -1": {
+      "owner": "DS01 mark.001",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          683.9527318565869,
+          355.60226982370557
+        ],
+        [
+          698.0750176781853,
+          354.8463423035061
+        ],
+        [
+          711.1491992652249,
+          352.7117010640053
+        ],
+        [
+          725.5907621003807,
+          345.9314664746085
+        ],
+        [
+          735.9870137799554,
+          333.8298852050409
+        ],
+        [
+          741.5411930789637,
+          321.8031645503184
+        ],
+        [
+          746.0472681434131,
+          308.39773017629443
+        ],
+        [
+          731.9249823218147,
+          309.1536576964939
+        ],
+        [
+          718.8508007347751,
+          311.2882989359947
+        ],
+        [
+          704.4092378996193,
+          318.0685335253915
+        ],
+        [
+          694.0129862200446,
+          330.1701147949591
+        ],
+        [
+          688.4588069210363,
+          342.1968354496816
+        ]
+      ],
+      "depth": 0.006,
+      "x": -0.071,
+      "bevel": 0.001,
+      "originalNodeIndex": 8,
+      "originalMeshSlot": 7,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "left leaf -1": {
+      "owner": "DS01 mark.002",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          609.5823322663209,
+          349.06609772751193
+        ],
+        [
+          610.5738855338417,
+          358.5581453621877
+        ],
+        [
+          612.4883404152991,
+          367.1538574744445
+        ],
+        [
+          617.6743708183062,
+          376.0571872215132
+        ],
+        [
+          626.4224746022425,
+          381.500979292435
+        ],
+        [
+          634.9586203609925,
+          383.66560854367106
+        ],
+        [
+          644.4176677336791,
+          384.93390227248807
+        ],
+        [
+          643.4261144661583,
+          375.4418546378123
+        ],
+        [
+          641.5116595847009,
+          366.8461425255555
+        ],
+        [
+          636.3256291816938,
+          357.9428127784868
+        ],
+        [
+          627.5775253977575,
+          352.499020707565
+        ],
+        [
+          619.0413796390075,
+          350.33439145632894
+        ]
+      ],
+      "depth": 0.006,
+      "x": -0.071,
+      "bevel": 0.001,
+      "originalNodeIndex": 9,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "low leaf -1": {
+      "owner": "DS01 mark.003",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          677.712145242311,
+          381.53151011502314
+        ],
+        [
+          687.259376536986,
+          386.7822167228347
+        ],
+        [
+          696.6407470387566,
+          390.657390865961
+        ],
+        [
+          708.6759709020449,
+          391.8993209019541
+        ],
+        [
+          720.0710308449078,
+          387.8321827739426
+        ],
+        [
+          728.2623731977507,
+          381.83810256180226
+        ],
+        [
+          736.287854757689,
+          374.46848988497686
+        ],
+        [
+          726.740623463014,
+          369.2177832771653
+        ],
+        [
+          717.3592529612434,
+          365.342609134039
+        ],
+        [
+          705.3240290979551,
+          364.1006790980459
+        ],
+        [
+          693.9289691550922,
+          368.1678172260574
+        ],
+        [
+          685.7376268022493,
+          374.16189743819774
+        ]
+      ],
+      "depth": 0.006,
+      "x": -0.071,
+      "bevel": 0.001,
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wood grain -1 0": {
+      "owner": "stock wood inset",
+      "kind": "tube",
+      "material": "grain",
+      "materialRegion": "grain",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          929,
+          325
+        ],
+        [
+          1010,
+          366
+        ],
+        [
+          1080,
+          376
+        ],
+        [
+          1170,
+          339
+        ],
+        [
+          1280,
+          317
+        ],
+        [
+          1380,
+          327
+        ]
+      ],
+      "radius": 0.0018,
+      "x": -0.044,
+      "originalNodeIndex": 57,
+      "originalMeshSlot": 52,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wood grain -1 1": {
+      "owner": "stock wood inset",
+      "kind": "tube",
+      "material": "grain",
+      "materialRegion": "grain",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          929,
+          365
+        ],
+        [
+          1010,
+          406
+        ],
+        [
+          1080,
+          416
+        ],
+        [
+          1170,
+          379
+        ],
+        [
+          1280,
+          357
+        ],
+        [
+          1380,
+          367
+        ]
+      ],
+      "radius": 0.0018,
+      "x": -0.044,
+      "originalNodeIndex": 57,
+      "originalMeshSlot": 52,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wood grain -1 2": {
+      "owner": "stock wood inset",
+      "kind": "tube",
+      "material": "grain",
+      "materialRegion": "grain",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          929,
+          405
+        ],
+        [
+          1010,
+          446
+        ],
+        [
+          1080,
+          456
+        ],
+        [
+          1170,
+          419
+        ],
+        [
+          1280,
+          397
+        ],
+        [
+          1380,
+          407
+        ]
+      ],
+      "radius": 0.0018,
+      "x": -0.044,
+      "originalNodeIndex": 57,
+      "originalMeshSlot": 52,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wood grain -1 3": {
+      "owner": "stock wood inset",
+      "kind": "tube",
+      "material": "grain",
+      "materialRegion": "grain",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          929,
+          445
+        ],
+        [
+          1010,
+          486
+        ],
+        [
+          1080,
+          496
+        ],
+        [
+          1170,
+          459
+        ],
+        [
+          1280,
+          437
+        ],
+        [
+          1380,
+          447
+        ]
+      ],
+      "radius": 0.0018,
+      "x": -0.044,
+      "originalNodeIndex": 57,
+      "originalMeshSlot": 52,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wood grain -1 4": {
+      "owner": "stock wood inset",
+      "kind": "tube",
+      "material": "grain",
+      "materialRegion": "grain",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          929,
+          485
+        ],
+        [
+          1010,
+          526
+        ],
+        [
+          1080,
+          536
+        ],
+        [
+          1170,
+          499
+        ],
+        [
+          1280,
+          477
+        ],
+        [
+          1380,
+          487
+        ]
+      ],
+      "radius": 0.0018,
+      "x": -0.044,
+      "originalNodeIndex": 57,
+      "originalMeshSlot": 52,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "pod leaf left -1": {
+      "owner": "magazine rib.001",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          585.9976828161637,
+          524.0482993169593
+        ],
+        [
+          587.7048626480389,
+          529.9380426730752
+        ],
+        [
+          589.8902001985739,
+          535.2600971832442
+        ],
+        [
+          594.1683673457173,
+          540.7363164046336
+        ],
+        [
+          600.2920539456429,
+          544.0214577296767
+        ],
+        [
+          605.9081067054096,
+          545.2704236293323
+        ],
+        [
+          612.0023171838363,
+          545.9517006830407
+        ],
+        [
+          610.2951373519611,
+          540.0619573269248
+        ],
+        [
+          608.1097998014261,
+          534.7399028167558
+        ],
+        [
+          603.8316326542827,
+          529.2636835953664
+        ],
+        [
+          597.7079460543571,
+          525.9785422703233
+        ],
+        [
+          592.0918932945904,
+          524.7295763706677
+        ]
+      ],
+      "depth": 0.006,
+      "x": -0.057,
+      "bevel": 0.001,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 21,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "pod leaf right -1": {
+      "owner": "magazine rib.002",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          623.9976828161637,
+          545.9517006830407
+        ],
+        [
+          630.0918932945904,
+          545.2704236293323
+        ],
+        [
+          635.7079460543571,
+          544.0214577296767
+        ],
+        [
+          641.8316326542827,
+          540.7363164046336
+        ],
+        [
+          646.1097998014261,
+          535.2600971832442
+        ],
+        [
+          648.2951373519611,
+          529.9380426730752
+        ],
+        [
+          650.0023171838363,
+          524.0482993169593
+        ],
+        [
+          643.9081067054096,
+          524.7295763706677
+        ],
+        [
+          638.2920539456429,
+          525.9785422703233
+        ],
+        [
+          632.1683673457173,
+          529.2636835953664
+        ],
+        [
+          627.8902001985739,
+          534.7399028167558
+        ],
+        [
+          625.7048626480389,
+          540.0619573269248
+        ]
+      ],
+      "depth": 0.006,
+      "x": -0.057,
+      "bevel": 0.001,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "pod leaf center -1": {
+      "owner": "magazine rib.003",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          617.9876569359836,
+          539.4999950854434
+        ],
+        [
+          620.942297167847,
+          534.8523464707592
+        ],
+        [
+          623.2536715704927,
+          530.2041856061508
+        ],
+        [
+          624.4999979390569,
+          524.0051761236198
+        ],
+        [
+          623.2635460217058,
+          517.804189537796
+        ],
+        [
+          620.9595774574699,
+          513.1523533511385
+        ],
+        [
+          618.0123430640164,
+          508.50000491455654
+        ],
+        [
+          615.057702832153,
+          513.1476535292408
+        ],
+        [
+          612.7463284295073,
+          517.7958143938492
+        ],
+        [
+          611.5000020609431,
+          523.9948238763802
+        ],
+        [
+          612.7364539782942,
+          530.195810462204
+        ],
+        [
+          615.0404225425301,
+          534.8476466488615
+        ]
+      ],
+      "depth": 0.006,
+      "x": -0.057,
+      "bevel": 0.001,
+      "originalNodeIndex": 24,
+      "originalMeshSlot": 23,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "pod stem -1": {
+      "owner": "magazine body",
+      "kind": "tube",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          617,
+          552
+        ],
+        [
+          618,
+          535
+        ]
+      ],
+      "radius": 0.002,
+      "x": -0.057,
+      "originalNodeIndex": 20,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "sprig stem 1": {
+      "owner": "maker plate",
+      "kind": "tube",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          646,
+          403
+        ],
+        [
+          656,
+          382
+        ],
+        [
+          673,
+          360
+        ],
+        [
+          697,
+          340
+        ]
+      ],
+      "radius": 0.003,
+      "x": 0.071,
+      "originalNodeIndex": 26,
+      "originalMeshSlot": 24,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "center leaf 1": {
+      "owner": "DS01 mark",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          658.9737212185458,
+          361.99998953675055
+        ],
+        [
+          666.6994409014735,
+          352.10613859666853
+        ],
+        [
+          672.7427730310623,
+          342.2109479260152
+        ],
+        [
+          675.9999946098412,
+          329.01353755408246
+        ],
+        [
+          672.7637960562257,
+          315.81095629661473
+        ],
+        [
+          666.7362311955094,
+          305.90615324521775
+        ],
+        [
+          659.0262787814542,
+          296.00001046324945
+        ],
+        [
+          651.3005590985265,
+          305.89386140333147
+        ],
+        [
+          645.2572269689377,
+          315.7890520739848
+        ],
+        [
+          642.0000053901588,
+          328.98646244591754
+        ],
+        [
+          645.2362039437743,
+          342.18904370338527
+        ],
+        [
+          651.2637688044906,
+          352.09384675478225
+        ]
+      ],
+      "depth": 0.006,
+      "x": 0.071,
+      "bevel": 0.001,
+      "originalNodeIndex": 7,
+      "originalMeshSlot": 6,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "right leaf 1": {
+      "owner": "DS01 mark.001",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          683.9527318565869,
+          355.60226982370557
+        ],
+        [
+          698.0750176781853,
+          354.8463423035061
+        ],
+        [
+          711.1491992652249,
+          352.7117010640053
+        ],
+        [
+          725.5907621003807,
+          345.9314664746085
+        ],
+        [
+          735.9870137799554,
+          333.8298852050409
+        ],
+        [
+          741.5411930789637,
+          321.8031645503184
+        ],
+        [
+          746.0472681434131,
+          308.39773017629443
+        ],
+        [
+          731.9249823218147,
+          309.1536576964939
+        ],
+        [
+          718.8508007347751,
+          311.2882989359947
+        ],
+        [
+          704.4092378996193,
+          318.0685335253915
+        ],
+        [
+          694.0129862200446,
+          330.1701147949591
+        ],
+        [
+          688.4588069210363,
+          342.1968354496816
+        ]
+      ],
+      "depth": 0.006,
+      "x": 0.071,
+      "bevel": 0.001,
+      "originalNodeIndex": 8,
+      "originalMeshSlot": 7,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "left leaf 1": {
+      "owner": "DS01 mark.002",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          609.5823322663209,
+          349.06609772751193
+        ],
+        [
+          610.5738855338417,
+          358.5581453621877
+        ],
+        [
+          612.4883404152991,
+          367.1538574744445
+        ],
+        [
+          617.6743708183062,
+          376.0571872215132
+        ],
+        [
+          626.4224746022425,
+          381.500979292435
+        ],
+        [
+          634.9586203609925,
+          383.66560854367106
+        ],
+        [
+          644.4176677336791,
+          384.93390227248807
+        ],
+        [
+          643.4261144661583,
+          375.4418546378123
+        ],
+        [
+          641.5116595847009,
+          366.8461425255555
+        ],
+        [
+          636.3256291816938,
+          357.9428127784868
+        ],
+        [
+          627.5775253977575,
+          352.499020707565
+        ],
+        [
+          619.0413796390075,
+          350.33439145632894
+        ]
+      ],
+      "depth": 0.006,
+      "x": 0.071,
+      "bevel": 0.001,
+      "originalNodeIndex": 9,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "low leaf 1": {
+      "owner": "DS01 mark.003",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          677.712145242311,
+          381.53151011502314
+        ],
+        [
+          687.259376536986,
+          386.7822167228347
+        ],
+        [
+          696.6407470387566,
+          390.657390865961
+        ],
+        [
+          708.6759709020449,
+          391.8993209019541
+        ],
+        [
+          720.0710308449078,
+          387.8321827739426
+        ],
+        [
+          728.2623731977507,
+          381.83810256180226
+        ],
+        [
+          736.287854757689,
+          374.46848988497686
+        ],
+        [
+          726.740623463014,
+          369.2177832771653
+        ],
+        [
+          717.3592529612434,
+          365.342609134039
+        ],
+        [
+          705.3240290979551,
+          364.1006790980459
+        ],
+        [
+          693.9289691550922,
+          368.1678172260574
+        ],
+        [
+          685.7376268022493,
+          374.16189743819774
+        ]
+      ],
+      "depth": 0.006,
+      "x": 0.071,
+      "bevel": 0.001,
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wood grain 1 0": {
+      "owner": "stock wood inset",
+      "kind": "tube",
+      "material": "grain",
+      "materialRegion": "grain",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          929,
+          325
+        ],
+        [
+          1010,
+          366
+        ],
+        [
+          1080,
+          376
+        ],
+        [
+          1170,
+          339
+        ],
+        [
+          1280,
+          317
+        ],
+        [
+          1380,
+          327
+        ]
+      ],
+      "radius": 0.0018,
+      "x": 0.044,
+      "originalNodeIndex": 57,
+      "originalMeshSlot": 52,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wood grain 1 1": {
+      "owner": "stock wood inset",
+      "kind": "tube",
+      "material": "grain",
+      "materialRegion": "grain",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          929,
+          365
+        ],
+        [
+          1010,
+          406
+        ],
+        [
+          1080,
+          416
+        ],
+        [
+          1170,
+          379
+        ],
+        [
+          1280,
+          357
+        ],
+        [
+          1380,
+          367
+        ]
+      ],
+      "radius": 0.0018,
+      "x": 0.044,
+      "originalNodeIndex": 57,
+      "originalMeshSlot": 52,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wood grain 1 2": {
+      "owner": "stock wood inset",
+      "kind": "tube",
+      "material": "grain",
+      "materialRegion": "grain",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          929,
+          405
+        ],
+        [
+          1010,
+          446
+        ],
+        [
+          1080,
+          456
+        ],
+        [
+          1170,
+          419
+        ],
+        [
+          1280,
+          397
+        ],
+        [
+          1380,
+          407
+        ]
+      ],
+      "radius": 0.0018,
+      "x": 0.044,
+      "originalNodeIndex": 57,
+      "originalMeshSlot": 52,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wood grain 1 3": {
+      "owner": "stock wood inset",
+      "kind": "tube",
+      "material": "grain",
+      "materialRegion": "grain",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          929,
+          445
+        ],
+        [
+          1010,
+          486
+        ],
+        [
+          1080,
+          496
+        ],
+        [
+          1170,
+          459
+        ],
+        [
+          1280,
+          437
+        ],
+        [
+          1380,
+          447
+        ]
+      ],
+      "radius": 0.0018,
+      "x": 0.044,
+      "originalNodeIndex": 57,
+      "originalMeshSlot": 52,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wood grain 1 4": {
+      "owner": "stock wood inset",
+      "kind": "tube",
+      "material": "grain",
+      "materialRegion": "grain",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          929,
+          485
+        ],
+        [
+          1010,
+          526
+        ],
+        [
+          1080,
+          536
+        ],
+        [
+          1170,
+          499
+        ],
+        [
+          1280,
+          477
+        ],
+        [
+          1380,
+          487
+        ]
+      ],
+      "radius": 0.0018,
+      "x": 0.044,
+      "originalNodeIndex": 57,
+      "originalMeshSlot": 52,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "pod leaf left 1": {
+      "owner": "magazine rib.001",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          585.9976828161637,
+          524.0482993169593
+        ],
+        [
+          587.7048626480389,
+          529.9380426730752
+        ],
+        [
+          589.8902001985739,
+          535.2600971832442
+        ],
+        [
+          594.1683673457173,
+          540.7363164046336
+        ],
+        [
+          600.2920539456429,
+          544.0214577296767
+        ],
+        [
+          605.9081067054096,
+          545.2704236293323
+        ],
+        [
+          612.0023171838363,
+          545.9517006830407
+        ],
+        [
+          610.2951373519611,
+          540.0619573269248
+        ],
+        [
+          608.1097998014261,
+          534.7399028167558
+        ],
+        [
+          603.8316326542827,
+          529.2636835953664
+        ],
+        [
+          597.7079460543571,
+          525.9785422703233
+        ],
+        [
+          592.0918932945904,
+          524.7295763706677
+        ]
+      ],
+      "depth": 0.006,
+      "x": 0.057,
+      "bevel": 0.001,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 21,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "pod leaf right 1": {
+      "owner": "magazine rib.002",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          623.9976828161637,
+          545.9517006830407
+        ],
+        [
+          630.0918932945904,
+          545.2704236293323
+        ],
+        [
+          635.7079460543571,
+          544.0214577296767
+        ],
+        [
+          641.8316326542827,
+          540.7363164046336
+        ],
+        [
+          646.1097998014261,
+          535.2600971832442
+        ],
+        [
+          648.2951373519611,
+          529.9380426730752
+        ],
+        [
+          650.0023171838363,
+          524.0482993169593
+        ],
+        [
+          643.9081067054096,
+          524.7295763706677
+        ],
+        [
+          638.2920539456429,
+          525.9785422703233
+        ],
+        [
+          632.1683673457173,
+          529.2636835953664
+        ],
+        [
+          627.8902001985739,
+          534.7399028167558
+        ],
+        [
+          625.7048626480389,
+          540.0619573269248
+        ]
+      ],
+      "depth": 0.006,
+      "x": 0.057,
+      "bevel": 0.001,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "pod leaf center 1": {
+      "owner": "magazine rib.003",
+      "kind": "contour",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          617.9876569359836,
+          539.4999950854434
+        ],
+        [
+          620.942297167847,
+          534.8523464707592
+        ],
+        [
+          623.2536715704927,
+          530.2041856061508
+        ],
+        [
+          624.4999979390569,
+          524.0051761236198
+        ],
+        [
+          623.2635460217058,
+          517.804189537796
+        ],
+        [
+          620.9595774574699,
+          513.1523533511385
+        ],
+        [
+          618.0123430640164,
+          508.50000491455654
+        ],
+        [
+          615.057702832153,
+          513.1476535292408
+        ],
+        [
+          612.7463284295073,
+          517.7958143938492
+        ],
+        [
+          611.5000020609431,
+          523.9948238763802
+        ],
+        [
+          612.7364539782942,
+          530.195810462204
+        ],
+        [
+          615.0404225425301,
+          534.8476466488615
+        ]
+      ],
+      "depth": 0.006,
+      "x": 0.057,
+      "bevel": 0.001,
+      "originalNodeIndex": 24,
+      "originalMeshSlot": 23,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "pod stem 1": {
+      "owner": "magazine body",
+      "kind": "tube",
+      "material": "brass",
+      "materialRegion": "brass",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually traced color boundary or fitted visible decoration landmarks"
+      },
+      "points": [
+        [
+          617,
+          552
+        ],
+        [
+          618,
+          535
+        ]
+      ],
+      "radius": 0.002,
+      "x": 0.057,
+      "originalNodeIndex": 20,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    }
+  },
+  "retainedNodes": [
+    "front sight bead",
+    "front sight post",
+    "front sight tower",
+    "rear sight bridge",
+    "rear sight foot",
+    "rear sight riser",
+    "rear sight upright",
+    "rear sight upright.001"
+  ],
+  "distinctFeatures": [
+    "swept walnut stock",
+    "raised jade arch",
+    "scalloped brass cheek",
+    "gold leaf sprig",
+    "detachable jade bowl pod"
+  ],
+  "masks": {
+    "representation": "explicit per-part closed pixel contours in partrecipes; no reference image texture on the model",
+    "primarySourceMask": ".audit/fps-blueprint-pilot-rifle-reference-mask.png"
+  },
+  "depthEvidence": {
+    "method": "observed top/front ratios with inferred cross sections and bilateral reverse treatment; measured source coordinates are pixels, scene units are artistic fitting values",
+    "measuredOutputDimensions": [
+      0.15150000154972076,
+      0.28370000422000885,
+      1.212012767791748
+    ],
+    "measuredOriginalDimensions": [
+      0.1581299975514412,
+      0.4020000100135803,
+      1.2115000188350677
+    ],
+    "secondaryWidthLimit": "Secondary images are inconsistent and not calibrated to a common camera. Output widths are explicitly inferred and reported; no pixel-perfect front/top width score is claimed."
+  },
+  "limitations": [
+    "Image secondary front view depicts a wider barrel than top view. Width is inferred between these panels.",
+    "Vertical scale is .641 of length-derived uniform scale to preserve the frozen sight corridor. No anchor was moved.",
+    "Original tiny sight beads are retained as functional alignment cues absent from the concept sheet."
+  ],
+  "landmarks": {
+    "muzzleCenterPx": [
+      80,
+      330
+    ],
+    "stockEndPx": [
+      1464,
+      440
+    ],
+    "archPeakPx": [
+      740,
+      165
+    ],
+    "podCenterPx": [
+      615,
+      535
+    ],
+    "leafStemPx": [
+      647,
+      400
+    ]
+  },
+  "renderCameras": {
+    "side": {
+      "orthographicScale": 1.393118143081665,
+      "pixelProjectionBasis": [
+        [
+          26.35057456791401,
+          175.6387710571289
+        ],
+        [
+          26.90491508692503,
+          175.6387710571289
+        ],
+        [
+          26.35057456791401,
+          175.994074344635
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "reverse": {
+      "orthographicScale": 1.393118143081665,
+      "pixelProjectionBasis": [
+        [
+          873.6494421958923,
+          175.6387710571289
+        ],
+        [
+          873.0950832366943,
+          175.6387710571289
+        ],
+        [
+          873.6494421958923,
+          175.994074344635
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "top": {
+      "orthographicScale": 2.2170963287353516,
+      "pixelProjectionBasis": [
+        [
+          449.2896169424057,
+          33.79887342453003
+        ],
+        [
+          449.2896169424057,
+          34.14716720581055
+        ],
+        [
+          449.2896169424057,
+          33.79887342453003
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "underside": {
+      "orthographicScale": 2.2170963287353516,
+      "pixelProjectionBasis": [
+        [
+          450.71051716804504,
+          33.798980712890625
+        ],
+        [
+          450.71051716804504,
+          34.14727449417114
+        ],
+        [
+          450.71051716804504,
+          33.798980712890625
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "front": {
+      "orthographicScale": 0.5268292427062988,
+      "pixelProjectionBasis": [
+        [
+          452.98953652381897,
+          -28.853917121887207
+        ],
+        [
+          452.98953652381897,
+          -28.853917121887207
+        ],
+        [
+          452.98953652381897,
+          -27.91428565979004
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "three-quarter": {
+      "orthographicScale": 1.0349912643432617,
+      "pixelProjectionBasis": [
+        [
+          65.79672619700432,
+          300.8008003234863
+        ],
+        [
+          66.30088090896606,
+          300.59686303138733
+        ],
+        [
+          65.79672619700432,
+          301.24497413635254
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    }
+  },
+  "buildReport": {
+    "id": "rifle",
+    "sourceSha": "6a730a4650ab6f4acd8958e55aeae19bda81e7890afc89feb3eb672f98de4dfa",
+    "outputSha": "7d249045a5e7a4e8d9106d83f5a15d3f07adbe758bc09d7f5179b488b9130941",
+    "bytes": 2160556,
+    "originalBytesRetained": 299880,
+    "newTriangles": 20868,
+    "generatedSolidCount": 44,
+    "partTopology": [
+      {
+        "part": "rear sight connected pedestal",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.1655216464241904e-05
+      },
+      {
+        "part": "arched jade shell",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.007946661254424416
+      },
+      {
+        "part": "swept walnut stock",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0048631045178399775
+      },
+      {
+        "part": "stock brass heel",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0008818260333928085
+      },
+      {
+        "part": "scalloped cheek gold",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0012478395589360968
+      },
+      {
+        "part": "swept receiver gold rim",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0014392307095463421
+      },
+      {
+        "part": "arched crest gold",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00014256283839195522
+      },
+      {
+        "part": "open rounded loop",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0005756832712032852
+      },
+      {
+        "part": "front cuff",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0005708223394555128
+      },
+      {
+        "part": "closed rounded gold nose",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00042575450819179727
+      },
+      {
+        "part": "nose neck",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0001233845750457342
+      },
+      {
+        "part": "sliding jade accent",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.056885486843804e-06
+      },
+      {
+        "part": "sliding gold accent",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.6047496110375896e-06
+      },
+      {
+        "part": "detachable jade bowl",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0006971840532130133
+      },
+      {
+        "part": "pod top rim",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00023979564253477254
+      },
+      {
+        "part": "scalloped pod border",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.000366998428803882
+      },
+      {
+        "part": "sprig stem -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.524481683669665e-06
+      },
+      {
+        "part": "center leaf -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.7408388326050713e-06
+      },
+      {
+        "part": "right leaf -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.563837438700103e-06
+      },
+      {
+        "part": "left leaf -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.1703207810026496e-06
+      },
+      {
+        "part": "low leaf -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.7655120079000234e-06
+      },
+      {
+        "part": "wood grain -1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.813281310682446e-06
+      },
+      {
+        "part": "wood grain -1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.8132814324493382e-06
+      },
+      {
+        "part": "wood grain -1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.8132815951608387e-06
+      },
+      {
+        "part": "wood grain -1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.8132805492980404e-06
+      },
+      {
+        "part": "wood grain -1 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.813281322797673e-06
+      },
+      {
+        "part": "pod leaf left -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.504682051936945e-07
+      },
+      {
+        "part": "pod leaf right -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.504684070476837e-07
+      },
+      {
+        "part": "pod leaf center -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.70161830608519e-07
+      },
+      {
+        "part": "pod stem -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.1267156146120326e-07
+      },
+      {
+        "part": "sprig stem 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.5244816836696716e-06
+      },
+      {
+        "part": "center leaf 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.740838854369681e-06
+      },
+      {
+        "part": "right leaf 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.56383750110813e-06
+      },
+      {
+        "part": "left leaf 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.1703208561826623e-06
+      },
+      {
+        "part": "low leaf 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.7655120296704668e-06
+      },
+      {
+        "part": "wood grain 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.813281310682444e-06
+      },
+      {
+        "part": "wood grain 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.813281432449336e-06
+      },
+      {
+        "part": "wood grain 1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.8132815951608374e-06
+      },
+      {
+        "part": "wood grain 1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.813280549298042e-06
+      },
+      {
+        "part": "wood grain 1 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.8132813227976715e-06
+      },
+      {
+        "part": "pod leaf left 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.504682051405904e-07
+      },
+      {
+        "part": "pod leaf right 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.504684029325694e-07
+      },
+      {
+        "part": "pod leaf center 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.701618261383535e-07
+      },
+      {
+        "part": "pod stem 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.1267156146119754e-07
+      }
+    ],
+    "retiredCosmeticNodes": [
+      "collar groove",
+      "collar groove.001",
+      "ejection port",
+      "grip",
+      "grip wood",
+      "muzzle ring",
+      "muzzle ring.001",
+      "muzzle ring.002",
+      "rail bedding",
+      "rail tooth",
+      "rail tooth.001",
+      "rail tooth.002",
+      "rail tooth.003",
+      "rail tooth.004",
+      "rail tooth.005",
+      "rail tooth.006",
+      "rail tooth.007",
+      "rail tooth.008",
+      "rail tooth.009",
+      "rail tooth.010",
+      "rail tooth.011",
+      "rail tooth.012",
+      "trigger",
+      "trigger guard side",
+      "trigger guard side.001",
+      "vent",
+      "vent.001",
+      "vent.002",
+      "vent.003",
+      "vent.004",
+      "vent.005",
+      "walnut foregrip",
+      "walnut foregrip.001"
+    ],
+    "retainedNodes": [
+      "front sight bead",
+      "front sight post",
+      "front sight tower",
+      "rear sight bridge",
+      "rear sight foot",
+      "rear sight riser",
+      "rear sight upright",
+      "rear sight upright.001"
+    ],
+    "renderProof": {
+      "side": ".audit/fps-blueprint-pilot-rifle-side.png",
+      "cosmetic-side": ".audit/fps-blueprint-pilot-rifle-cosmetic-side.png",
+      "reverse": ".audit/fps-blueprint-pilot-rifle-reverse.png",
+      "top": ".audit/fps-blueprint-pilot-rifle-top.png",
+      "underside": ".audit/fps-blueprint-pilot-rifle-underside.png",
+      "front": ".audit/fps-blueprint-pilot-rifle-front.png",
+      "three-quarter": ".audit/fps-blueprint-pilot-rifle-three-quarter.png",
+      "Reload-0.5": ".audit/fps-blueprint-pilot-rifle-reload-0.5.png",
+      "Reload-1.0": ".audit/fps-blueprint-pilot-rifle-reload-1.0.png"
+    },
+    "nodeJsonExact": true,
+    "originalAccessorsExact": true,
+    "originalBinaryPrefixExact": true,
+    "sourceVisibleBounds": {
+      "min": [
+        -0.06512999534606934,
+        -0.2540000081062317,
+        -0.9000000357627869
+      ],
+      "max": [
+        0.09300000220537186,
+        0.14800000190734863,
+        0.3114999830722809
+      ],
+      "dimensions": [
+        0.1581299975514412,
+        0.4020000100135803,
+        1.2115000188350677
+      ]
+    },
+    "outputVisibleBounds": {
+      "min": [
+        -0.07400000095367432,
+        -0.13570000231266022,
+        -0.8999999761581421
+      ],
+      "max": [
+        0.07750000059604645,
+        0.14800000190734863,
+        0.31201279163360596
+      ],
+      "dimensions": [
+        0.15150000154972076,
+        0.28370000422000885,
+        1.212012767791748
+      ]
+    },
+    "dimensionRatios": [
+      0.958072496652233,
+      0.7057213859532614,
+      1.0004232347905149
+    ],
+    "centralSightRayOccluders": [],
+    "provenance": {
+      "schema": 1,
+      "mode": "verified-existing",
+      "buildInputSha": "c48c3295fce8b8730959c2900d6f68bf3f7d028eacc6593ba3ae1e8527e12283",
+      "builderSha": "ac92f1a1d2fb48fc7b9a235a81a51178d72b7208f5b7cdcf2f7f2d9925587c90",
+      "canonicalizerSha": "ce3712a7b0deb083ee1ab9e7d31148e513ce345dcd20ea44e742f64fec085282",
+      "sourceSha": "6a730a4650ab6f4acd8958e55aeae19bda81e7890afc89feb3eb672f98de4dfa",
+      "outputSha": "7d249045a5e7a4e8d9106d83f5a15d3f07adbe758bc09d7f5179b488b9130941",
+      "blend": {
+        "path": "assets/fps/dongle-rifle-design-v1.blend",
+        "sha256": "ea8d427d09cca12db6087de5e4c925cc81b03294562da14e6144662f967ff03e"
+      },
+      "renderProof": {
+        "side": {
+          "path": ".audit/fps-blueprint-pilot-rifle-side.png",
+          "sha256": "a47e1be5c9db9b7a19de3ee490152beae5e686b6dbb4762900c77a75c1e01e67"
+        },
+        "cosmetic-side": {
+          "path": ".audit/fps-blueprint-pilot-rifle-cosmetic-side.png",
+          "sha256": "b420746d393ea98480ca63721ed14f13c629feed12cd16a5ced083d7eee1355c"
+        },
+        "reverse": {
+          "path": ".audit/fps-blueprint-pilot-rifle-reverse.png",
+          "sha256": "220a5f19475bc0617e1b9c7bc8c962d9401560bfd52c47356ef3d3c981d74957"
+        },
+        "top": {
+          "path": ".audit/fps-blueprint-pilot-rifle-top.png",
+          "sha256": "79e8e4afcb737d2cce740cc9ab00a6b031ba292764110e69762e528618b82057"
+        },
+        "underside": {
+          "path": ".audit/fps-blueprint-pilot-rifle-underside.png",
+          "sha256": "ef4ca9eb6f871885ebd40dfc146c7f73b9249defd40d3c29ecdf1e79c6d41cdb"
+        },
+        "front": {
+          "path": ".audit/fps-blueprint-pilot-rifle-front.png",
+          "sha256": "e7d184d43e280692a46d93c1aa59493620b41fd4c2c49f066e59ec3d022165bf"
+        },
+        "three-quarter": {
+          "path": ".audit/fps-blueprint-pilot-rifle-three-quarter.png",
+          "sha256": "18123934bdf5d109620787ec134a632422ff5e381d4d0fbb7eccc85db5693156"
+        },
+        "Reload-0.5": {
+          "path": ".audit/fps-blueprint-pilot-rifle-reload-0.5.png",
+          "sha256": "7e6deb8e5b58ef6d80bb82b67c666e662ac034dc473d709ba7e09748ad59a4d6"
+        },
+        "Reload-1.0": {
+          "path": ".audit/fps-blueprint-pilot-rifle-reload-1.0.png",
+          "sha256": "3ebd5abb2916ca0331f48d05a33ca159ff65fd508fb876c23d73f60fcdf100a4"
+        }
+      }
+    }
+  },
+  "retiredNodes": [
+    {
+      "node": "collar groove",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "collar groove.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "ejection port",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "grip",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "grip wood",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "muzzle ring",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "muzzle ring.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "muzzle ring.002",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "rail bedding",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "rail tooth",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "rail tooth.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "rail tooth.002",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "rail tooth.003",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "rail tooth.004",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "rail tooth.005",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "rail tooth.006",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "rail tooth.007",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "rail tooth.008",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "rail tooth.009",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "rail tooth.010",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "rail tooth.011",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "rail tooth.012",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "trigger",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "trigger guard side",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "trigger guard side.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "vent",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "vent.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "vent.002",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "vent.003",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "vent.004",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "vent.005",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "walnut foregrip",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    },
+    {
+      "node": "walnut foregrip.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "rear sight connected pedestal",
+        "arched jade shell",
+        "swept walnut stock",
+        "stock brass heel",
+        "scalloped cheek gold",
+        "swept receiver gold rim",
+        "arched crest gold",
+        "open rounded loop",
+        "front cuff",
+        "closed rounded gold nose",
+        "nose neck",
+        "sprig stem -1",
+        "center leaf -1",
+        "right leaf -1",
+        "left leaf -1",
+        "low leaf -1",
+        "wood grain -1 0",
+        "wood grain -1 1",
+        "wood grain -1 2",
+        "wood grain -1 3",
+        "wood grain -1 4",
+        "sprig stem 1",
+        "center leaf 1",
+        "right leaf 1",
+        "left leaf 1",
+        "low leaf 1",
+        "wood grain 1 0",
+        "wood grain 1 1",
+        "wood grain 1 2",
+        "wood grain 1 3",
+        "wood grain 1 4"
+      ]
+    }
+  ],
+  "fitReport": {
+    "id": "rifle",
+    "primaryCosmeticSilhouetteIoU": 0.8967550444550924,
+    "silhouetteLandmarkResidualPixels": {
+      "nose": 0.5099355024750982,
+      "arch": 3.227673990995355,
+      "stock heel": 0.12259475670007744,
+      "pod bottom": 0.3223256422640003
+    },
+    "sourceToRenderBoundaryMeanPixels": 5.411231517791748,
+    "sourceToRenderBoundaryP95Pixels": 16.43160057067871,
+    "referenceMask": ".audit/fps-blueprint-pilot-rifle-reference-mask.png",
+    "method": "Independent HSV foreground segmentation, largest connected component, threshold saturation 59/255 and value below 254/255; geometric registration from actual orthographic camera. Protected retained parts excluded only from cosmetic silhouette render. Gold highlights and pale rope can cause segmentation uncertainty.",
+    "limitations": "Bow vertical calibration uses separate upper/lower scales. Landmarks are manually selected exterior boundary points, not every internal feature. No front/top silhouette score is claimed because inconsistent concept panels lack a common camera."
+  },
+  "retentionReasons": {
+    "front sight bead": "Small original sight geometry retained at frozen alignment coordinates; principal cosmetic body is rebuilt from the reference.",
+    "front sight post": "Small original sight geometry retained at frozen alignment coordinates; principal cosmetic body is rebuilt from the reference.",
+    "front sight tower": "Small original sight geometry retained at frozen alignment coordinates; principal cosmetic body is rebuilt from the reference.",
+    "rear sight bridge": "Small original sight geometry retained at frozen alignment coordinates; principal cosmetic body is rebuilt from the reference.",
+    "rear sight foot": "Small original sight geometry retained at frozen alignment coordinates; principal cosmetic body is rebuilt from the reference.",
+    "rear sight riser": "Small original sight geometry retained at frozen alignment coordinates; principal cosmetic body is rebuilt from the reference.",
+    "rear sight upright": "Small original sight geometry retained at frozen alignment coordinates; principal cosmetic body is rebuilt from the reference.",
+    "rear sight upright.001": "Small original sight geometry retained at frozen alignment coordinates; principal cosmetic body is rebuilt from the reference."
+  }
+}

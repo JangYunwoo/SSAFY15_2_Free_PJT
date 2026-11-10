@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { pickVoice, profileAt, inRange, minuteOf, adoptVoices, speakingVoice } from '../src/game/npcVoiceProfile.js';
 import { NpcSpeaker } from '../src/game/npcVoice.js';
+import { i18n } from '../src/i18n.js';
+
+i18n.set('ko'); // CI 는 en-US: 한국어 음성 경로를 고정
 
 // 서버 데이터 그대로 (backend npc/voices.json)
 const { voices: VOICES } = JSON.parse(readFileSync(new URL('../../backend/src/main/resources/npc/voices.json', import.meta.url), 'utf8'));

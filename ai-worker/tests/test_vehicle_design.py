@@ -181,7 +181,7 @@ class QualityGateTests(unittest.TestCase):
         report = evaluate(self.car, self.drawing, side_view=True)
         self.assertTrue(report.passed, report.as_metadata())
         metadata = report.as_metadata()
-        self.assertEqual(metadata["version"], "vehicle-quality-v1")
+        self.assertEqual(metadata["version"], "vehicle-quality-v2")
         for key in ("silhouetteIoU", "heightRatio", "widthRatio", "meshWheelRuns", "largestComponentShare"):
             self.assertIn(key, metadata["metrics"])
 
@@ -220,6 +220,30 @@ class QualityGateTests(unittest.TestCase):
         broken = self.car.copy()
         broken.vertices[0] = np.nan
         self.assertEqual(evaluate(broken, None, side_view=True).failures, ["NON_FINITE"])
+
+    @staticmethod
+    def outdoor_photo() -> Image.Image:
+        """A phone photo: no white board, so the drawing cut-out keeps the whole frame (1108 #3 현실 세트)."""
+        img = Image.new("RGB", (fx.W, fx.H), (90, 160, 60))
+        d = ImageDraw.Draw(img)
+        d.rectangle((0, 0, fx.W, 180), fill=(140, 190, 240))
+        d.rectangle((120, 220, 650, 360), fill=fx.RED)
+        return img
+
+    def test_a_photo_whose_background_was_not_cut_out_is_not_compared(self):
+        photo = read_drawing(self.outdoor_photo())
+        self.assertGreater(photo.ink_share, 0.97, "precondition: the whole frame counts as the car")
+        report = evaluate(self.car, photo, side_view=True)
+        # 화면 전체가 '그림' 이면 비교 기준이 직사각형이라 멀쩡한 차도 SILHOUETTE_MISMATCH 였다
+        self.assertTrue(report.passed, report.as_metadata())
+        self.assertEqual(report.metrics["drawingIgnored"], "background-not-separated")
+        self.assertNotIn("silhouetteIoU", report.metrics)
+
+    def test_a_melted_blob_from_a_photo_still_fails(self):
+        blob = trimesh.creation.icosphere(subdivisions=4)
+        blob.apply_scale((0.9, 0.75, 2.15))
+        blob.apply_translation((0, 0.75, 0))
+        self.assert_fails(blob, "NO_WHEELS", drawing=read_drawing(self.outdoor_photo()))
 
     def test_multi_view_jobs_run_only_frame_free_checks(self):
         report = evaluate(box((1.8, 0.3, 4.3)), None, side_view=False)

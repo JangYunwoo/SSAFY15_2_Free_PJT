@@ -44,5 +44,5 @@ test('every guide (main story blue, NPC orange, car, boat) shares one unlit glow
   assert.match(engine, /guideGlowMaterial\(\{ color: '#ff7a1a'/);
   assert.match(engine, /m\.toneMapped = false; m\.defines = \{ NO_GRADE: '' \}/);
   const hud = readFileSync(new URL('../src/components/WorldHud.jsx', import.meta.url), 'utf8');
-  assert.ok(hud.includes('바닥의 반짝이는 화살표를 따라 가세요') && !hud.includes('주황 화살표'));
+  assert.ok(hud.includes("'hudFollowArrows'") && !hud.includes('주황 화살표'));
 });

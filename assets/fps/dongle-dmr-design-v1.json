@@ -1,0 +1,3103 @@
+{
+  "schema": 1,
+  "id": "dmr",
+  "sourceGlb": "frontend/public/fps-assets/dongle-dmr-v1.glb",
+  "reference": "assets/fps/blueprints/dmr.png",
+  "referenceSha": "deae4268b96554ce8d28d15bc5f07cf49453c72646598f5c61ebd1f39f5d2c4c",
+  "blend": "assets/fps/dongle-dmr-design-v1.blend",
+  "glb": "frontend/public/fps-assets/dongle-dmr-design-v1.glb",
+  "primaryPanel": {
+    "view": "side",
+    "rectPx": [
+      20,
+      100,
+      1725,
+      390
+    ]
+  },
+  "secondaryPanels": [
+    [
+      25,
+      600,
+      710,
+      220
+    ],
+    [
+      765,
+      610,
+      210,
+      225
+    ],
+    [
+      1010,
+      585,
+      730,
+      250
+    ]
+  ],
+  "registration": {
+    "originPx": [
+      25,
+      315
+    ],
+    "zAtOrigin": -1,
+    "yAtOrigin": 0.025,
+    "unitsPerPixel": [
+      0.0008259587020648967,
+      0.0005757575757575757
+    ],
+    "note": "Main side image fitted to frozen muzzle and original length. Height calibrated separately so the original central sight axis remains open."
+  },
+  "materials": {
+    "jade": {
+      "color": [
+        0.15,
+        0.33,
+        0.19
+      ],
+      "metallic": 0.15,
+      "roughness": 0.37
+    },
+    "jadeLight": {
+      "color": [
+        0.27,
+        0.43,
+        0.25
+      ],
+      "metallic": 0.12,
+      "roughness": 0.4
+    },
+    "brass": {
+      "color": [
+        0.82,
+        0.46,
+        0.12
+      ],
+      "metallic": 0.62,
+      "roughness": 0.32
+    },
+    "wood": {
+      "color": [
+        0.3,
+        0.09,
+        0.035
+      ],
+      "roughness": 0.45
+    },
+    "grain": {
+      "color": [
+        0.41,
+        0.15,
+        0.055
+      ],
+      "roughness": 0.47
+    },
+    "leather": {
+      "color": [
+        0.24,
+        0.105,
+        0.035
+      ],
+      "roughness": 0.68
+    },
+    "amber": {
+      "color": [
+        1,
+        0.52,
+        0.03
+      ],
+      "emission": [
+        1,
+        0.32,
+        0.01
+      ],
+      "roughness": 0.25
+    },
+    "cream": {
+      "color": [
+        0.8,
+        0.67,
+        0.43
+      ],
+      "roughness": 0.62
+    },
+    "canvas": {
+      "color": [
+        0.64,
+        0.48,
+        0.27
+      ],
+      "roughness": 0.85
+    },
+    "bamboo": {
+      "color": [
+        0.62,
+        0.39,
+        0.15
+      ],
+      "roughness": 0.52
+    },
+    "dark": {
+      "color": [
+        0.035,
+        0.065,
+        0.045
+      ],
+      "roughness": 0.46
+    }
+  },
+  "partrecipes": {
+    "long bamboo tube": {
+      "kind": "tube",
+      "owner": "barrel",
+      "material": "bamboo",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          90,
+          315
+        ],
+        [
+          820,
+          315
+        ]
+      ],
+      "radius": 0.021,
+      "x": 0,
+      "segments": 12,
+      "originalNodeIndex": 0,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rounded muzzle collar": {
+      "kind": "ring",
+      "owner": "muzzle brake",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        65,
+        315
+      ],
+      "radii": [
+        70,
+        70
+      ],
+      "innerRadii": [
+        30,
+        30
+      ],
+      "depth": 0.045,
+      "x": 0,
+      "segments": 40,
+      "bevel": 0.001,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 11,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle brass rim": {
+      "kind": "ring",
+      "owner": "muzzle brake",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        109,
+        315
+      ],
+      "radii": [
+        49,
+        49
+      ],
+      "innerRadii": [
+        30,
+        30
+      ],
+      "depth": 0.025,
+      "x": 0,
+      "segments": 40,
+      "bevel": 0.001,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 11,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bamboo joint 0": {
+      "kind": "ring",
+      "owner": "barrel",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        310,
+        315
+      ],
+      "radii": [
+        44,
+        44
+      ],
+      "innerRadii": [
+        32,
+        32
+      ],
+      "depth": 0.014,
+      "x": 0,
+      "segments": 40,
+      "bevel": 0.001,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 0,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bamboo joint 1": {
+      "kind": "ring",
+      "owner": "barrel",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        470,
+        315
+      ],
+      "radii": [
+        44,
+        44
+      ],
+      "innerRadii": [
+        32,
+        32
+      ],
+      "depth": 0.014,
+      "x": 0,
+      "segments": 40,
+      "bevel": 0.001,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 0,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bamboo joint 2": {
+      "kind": "ring",
+      "owner": "barrel",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        680,
+        315
+      ],
+      "radii": [
+        44,
+        44
+      ],
+      "innerRadii": [
+        32,
+        32
+      ],
+      "depth": 0.014,
+      "x": 0,
+      "segments": 40,
+      "bevel": 0.001,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 0,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bamboo joint 3": {
+      "kind": "ring",
+      "owner": "barrel",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        807,
+        315
+      ],
+      "radii": [
+        44,
+        44
+      ],
+      "innerRadii": [
+        32,
+        32
+      ],
+      "depth": 0.014,
+      "x": 0,
+      "segments": 40,
+      "bevel": 0.001,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 0,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "jade receiver shell": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          800,
+          260
+        ],
+        [
+          968,
+          219
+        ],
+        [
+          1287,
+          221
+        ],
+        [
+          1366,
+          245
+        ],
+        [
+          1418,
+          268
+        ],
+        [
+          1414,
+          368
+        ],
+        [
+          1368,
+          425
+        ],
+        [
+          1126,
+          432
+        ],
+        [
+          970,
+          402
+        ],
+        [
+          833,
+          388
+        ],
+        [
+          789,
+          352
+        ]
+      ],
+      "depth": 0.082,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "light bamboo side panel": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "bamboo",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          914,
+          279
+        ],
+        [
+          1306,
+          264
+        ],
+        [
+          1388,
+          287
+        ],
+        [
+          1362,
+          367
+        ],
+        [
+          1279,
+          394
+        ],
+        [
+          1081,
+          403
+        ],
+        [
+          944,
+          378
+        ]
+      ],
+      "depth": 0.011,
+      "x": -0.044,
+      "bevel": 0.002,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "reverse bamboo panel": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "bamboo",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          914,
+          279
+        ],
+        [
+          1306,
+          264
+        ],
+        [
+          1388,
+          287
+        ],
+        [
+          1362,
+          367
+        ],
+        [
+          1279,
+          394
+        ],
+        [
+          1081,
+          403
+        ],
+        [
+          944,
+          378
+        ]
+      ],
+      "depth": 0.011,
+      "x": 0.044,
+      "bevel": 0.002,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "open jade thumbhole stock": {
+      "kind": "ring",
+      "owner": "stock strut",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        1516,
+        333
+      ],
+      "radii": [
+        202,
+        137
+      ],
+      "innerRadii": [
+        107,
+        78
+      ],
+      "depth": 0.076,
+      "x": 0,
+      "segments": 40,
+      "bevel": 0.001,
+      "originalNodeIndex": 27,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "warm inner stock liner": {
+      "kind": "ring",
+      "owner": "stock strut.001",
+      "material": "bamboo",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        1516,
+        333
+      ],
+      "radii": [
+        121,
+        88
+      ],
+      "innerRadii": [
+        106,
+        77
+      ],
+      "depth": 0.078,
+      "x": 0,
+      "segments": 40,
+      "bevel": 0.001,
+      "originalNodeIndex": 28,
+      "originalMeshSlot": 23,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "broad stock heel": {
+      "kind": "contour",
+      "owner": "stock butt",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1652,
+          217
+        ],
+        [
+          1699,
+          226
+        ],
+        [
+          1725,
+          271
+        ],
+        [
+          1731,
+          403
+        ],
+        [
+          1713,
+          461
+        ],
+        [
+          1668,
+          448
+        ],
+        [
+          1679,
+          366
+        ],
+        [
+          1672,
+          275
+        ]
+      ],
+      "depth": 0.082,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 25,
+      "originalMeshSlot": 20,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "brass rear heel strip": {
+      "kind": "contour",
+      "owner": "stock butt",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1696,
+          225
+        ],
+        [
+          1721,
+          237
+        ],
+        [
+          1740,
+          287
+        ],
+        [
+          1735,
+          422
+        ],
+        [
+          1717,
+          465
+        ],
+        [
+          1698,
+          461
+        ],
+        [
+          1711,
+          403
+        ],
+        [
+          1715,
+          291
+        ]
+      ],
+      "depth": 0.084,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 25,
+      "originalMeshSlot": 20,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock neck shoulder": {
+      "kind": "contour",
+      "owner": "stock neck",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1326,
+          233
+        ],
+        [
+          1405,
+          250
+        ],
+        [
+          1461,
+          239
+        ],
+        [
+          1481,
+          261
+        ],
+        [
+          1432,
+          304
+        ],
+        [
+          1390,
+          374
+        ],
+        [
+          1350,
+          399
+        ],
+        [
+          1332,
+          364
+        ]
+      ],
+      "depth": 0.074,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 26,
+      "originalMeshSlot": 21,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "small lower decorative block": {
+      "kind": "contour",
+      "owner": "box magazine",
+      "material": "bamboo",
+      "animationOwner": "magazine",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1105,
+          426
+        ],
+        [
+          1211,
+          427
+        ],
+        [
+          1213,
+          467
+        ],
+        [
+          1190,
+          482
+        ],
+        [
+          1118,
+          475
+        ],
+        [
+          1101,
+          459
+        ]
+      ],
+      "depth": 0.066,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower block band 1110": {
+      "kind": "ring",
+      "owner": "box magazine",
+      "material": "brass",
+      "animationOwner": "magazine",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        1110,
+        453
+      ],
+      "radii": [
+        36,
+        36
+      ],
+      "innerRadii": [
+        25,
+        25
+      ],
+      "depth": 0.014,
+      "x": 0,
+      "segments": 40,
+      "bevel": 0.001,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower block band 1204": {
+      "kind": "ring",
+      "owner": "box magazine",
+      "material": "brass",
+      "animationOwner": "magazine",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        1204,
+        453
+      ],
+      "radii": [
+        36,
+        36
+      ],
+      "innerRadii": [
+        25,
+        25
+      ],
+      "depth": 0.014,
+      "x": 0,
+      "segments": 40,
+      "bevel": 0.001,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "moving bolt leaf plate": {
+      "kind": "contour",
+      "owner": "bolt plate",
+      "material": "brass",
+      "animationOwner": "bolt",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1124,
+          272
+        ],
+        [
+          1267,
+          273
+        ],
+        [
+          1277,
+          284
+        ],
+        [
+          1258,
+          298
+        ],
+        [
+          1129,
+          293
+        ]
+      ],
+      "depth": 0.007,
+      "x": -0.051,
+      "bevel": 0.002,
+      "originalNodeIndex": 1,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bolt",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bamboo relief stem -1 0": {
+      "kind": "tube",
+      "owner": "receiver",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1123,
+          299
+        ],
+        [
+          1121,
+          366
+        ]
+      ],
+      "radius": 0.0025,
+      "x": -0.051,
+      "segments": 12,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bamboo relief leaf -1 0 0": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1125,
+          319.5
+        ],
+        [
+          1131.8,
+          307.6
+        ],
+        [
+          1159,
+          299.1
+        ],
+        [
+          1152.2,
+          312.7
+        ]
+      ],
+      "depth": 0.003,
+      "x": -0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bamboo relief leaf -1 0 1": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1087,
+          339.5
+        ],
+        [
+          1093.8,
+          327.6
+        ],
+        [
+          1121,
+          319.1
+        ],
+        [
+          1114.2,
+          332.7
+        ]
+      ],
+      "depth": 0.003,
+      "x": -0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bamboo relief leaf -1 0 2": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1125,
+          359.5
+        ],
+        [
+          1131.8,
+          347.6
+        ],
+        [
+          1159,
+          339.1
+        ],
+        [
+          1152.2,
+          352.7
+        ]
+      ],
+      "depth": 0.003,
+      "x": -0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bamboo relief stem -1 1": {
+      "kind": "tube",
+      "owner": "receiver",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1262,
+          299
+        ],
+        [
+          1260,
+          366
+        ]
+      ],
+      "radius": 0.0025,
+      "x": -0.051,
+      "segments": 12,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bamboo relief leaf -1 1 0": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1264,
+          319.5
+        ],
+        [
+          1270.8,
+          307.6
+        ],
+        [
+          1298,
+          299.1
+        ],
+        [
+          1291.2,
+          312.7
+        ]
+      ],
+      "depth": 0.003,
+      "x": -0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bamboo relief leaf -1 1 1": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1226,
+          339.5
+        ],
+        [
+          1232.8,
+          327.6
+        ],
+        [
+          1260,
+          319.1
+        ],
+        [
+          1253.2,
+          332.7
+        ]
+      ],
+      "depth": 0.003,
+      "x": -0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bamboo relief leaf -1 1 2": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1264,
+          359.5
+        ],
+        [
+          1270.8,
+          347.6
+        ],
+        [
+          1298,
+          339.1
+        ],
+        [
+          1291.2,
+          352.7
+        ]
+      ],
+      "depth": 0.003,
+      "x": -0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bamboo grain -1 0": {
+      "kind": "tube",
+      "owner": "receiver",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          968,
+          307
+        ],
+        [
+          1030,
+          310
+        ],
+        [
+          1080,
+          307
+        ]
+      ],
+      "radius": 0.0013,
+      "x": -0.051,
+      "segments": 12,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bamboo grain -1 1": {
+      "kind": "tube",
+      "owner": "receiver",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          968,
+          330
+        ],
+        [
+          1030,
+          333
+        ],
+        [
+          1080,
+          330
+        ]
+      ],
+      "radius": 0.0013,
+      "x": -0.051,
+      "segments": 12,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bamboo grain -1 2": {
+      "kind": "tube",
+      "owner": "receiver",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          968,
+          358
+        ],
+        [
+          1030,
+          361
+        ],
+        [
+          1080,
+          358
+        ]
+      ],
+      "radius": 0.0013,
+      "x": -0.051,
+      "segments": 12,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bamboo relief stem 1 0": {
+      "kind": "tube",
+      "owner": "receiver",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1123,
+          299
+        ],
+        [
+          1121,
+          366
+        ]
+      ],
+      "radius": 0.0025,
+      "x": 0.051,
+      "segments": 12,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bamboo relief leaf 1 0 0": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1125,
+          319.5
+        ],
+        [
+          1131.8,
+          307.6
+        ],
+        [
+          1159,
+          299.1
+        ],
+        [
+          1152.2,
+          312.7
+        ]
+      ],
+      "depth": 0.003,
+      "x": 0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bamboo relief leaf 1 0 1": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1087,
+          339.5
+        ],
+        [
+          1093.8,
+          327.6
+        ],
+        [
+          1121,
+          319.1
+        ],
+        [
+          1114.2,
+          332.7
+        ]
+      ],
+      "depth": 0.003,
+      "x": 0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bamboo relief leaf 1 0 2": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1125,
+          359.5
+        ],
+        [
+          1131.8,
+          347.6
+        ],
+        [
+          1159,
+          339.1
+        ],
+        [
+          1152.2,
+          352.7
+        ]
+      ],
+      "depth": 0.003,
+      "x": 0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bamboo relief stem 1 1": {
+      "kind": "tube",
+      "owner": "receiver",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1262,
+          299
+        ],
+        [
+          1260,
+          366
+        ]
+      ],
+      "radius": 0.0025,
+      "x": 0.051,
+      "segments": 12,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bamboo relief leaf 1 1 0": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1264,
+          319.5
+        ],
+        [
+          1270.8,
+          307.6
+        ],
+        [
+          1298,
+          299.1
+        ],
+        [
+          1291.2,
+          312.7
+        ]
+      ],
+      "depth": 0.003,
+      "x": 0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bamboo relief leaf 1 1 1": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1226,
+          339.5
+        ],
+        [
+          1232.8,
+          327.6
+        ],
+        [
+          1260,
+          319.1
+        ],
+        [
+          1253.2,
+          332.7
+        ]
+      ],
+      "depth": 0.003,
+      "x": 0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bamboo relief leaf 1 1 2": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1264,
+          359.5
+        ],
+        [
+          1270.8,
+          347.6
+        ],
+        [
+          1298,
+          339.1
+        ],
+        [
+          1291.2,
+          352.7
+        ]
+      ],
+      "depth": 0.003,
+      "x": 0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bamboo grain 1 0": {
+      "kind": "tube",
+      "owner": "receiver",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          968,
+          307
+        ],
+        [
+          1030,
+          310
+        ],
+        [
+          1080,
+          307
+        ]
+      ],
+      "radius": 0.0013,
+      "x": 0.051,
+      "segments": 12,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bamboo grain 1 1": {
+      "kind": "tube",
+      "owner": "receiver",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          968,
+          330
+        ],
+        [
+          1030,
+          333
+        ],
+        [
+          1080,
+          330
+        ]
+      ],
+      "radius": 0.0013,
+      "x": 0.051,
+      "segments": 12,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bamboo grain 1 2": {
+      "kind": "tube",
+      "owner": "receiver",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          968,
+          358
+        ],
+        [
+          1030,
+          361
+        ],
+        [
+          1080,
+          358
+        ]
+      ],
+      "radius": 0.0013,
+      "x": 0.051,
+      "segments": 12,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "open bamboo optic 0": {
+      "kind": "ring",
+      "owner": "hollow optic",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        1142,
+        150
+      ],
+      "radii": [
+        54,
+        54
+      ],
+      "innerRadii": [
+        30,
+        30
+      ],
+      "depth": 0.078,
+      "x": 0,
+      "segments": 40,
+      "bevel": 0.001,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "open bamboo optic 1": {
+      "kind": "ring",
+      "owner": "hollow optic",
+      "material": "bamboo",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        1237,
+        150
+      ],
+      "radii": [
+        53,
+        53
+      ],
+      "innerRadii": [
+        31,
+        31
+      ],
+      "depth": 0.078,
+      "x": 0,
+      "segments": 40,
+      "bevel": 0.001,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "open bamboo optic 2": {
+      "kind": "ring",
+      "owner": "hollow optic",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        1325,
+        150
+      ],
+      "radii": [
+        54,
+        54
+      ],
+      "innerRadii": [
+        32,
+        32
+      ],
+      "depth": 0.078,
+      "x": 0,
+      "segments": 40,
+      "bevel": 0.001,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "continuous hollow viewing tube": {
+      "kind": "ring",
+      "owner": "hollow optic",
+      "material": "bamboo",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        1235,
+        150
+      ],
+      "radii": [
+        45,
+        45
+      ],
+      "innerRadii": [
+        29,
+        29
+      ],
+      "depth": 0.2,
+      "x": 0,
+      "segments": 40,
+      "bevel": 0.001,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "optic lower mount 0": {
+      "kind": "contour",
+      "owner": "optic foot",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1158,
+          187
+        ],
+        [
+          1192,
+          187
+        ],
+        [
+          1192,
+          233
+        ],
+        [
+          1158,
+          233
+        ]
+      ],
+      "depth": 0.055,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "optic lower mount 1": {
+      "kind": "contour",
+      "owner": "optic foot.001",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1281,
+          187
+        ],
+        [
+          1315,
+          187
+        ],
+        [
+          1315,
+          233
+        ],
+        [
+          1281,
+          233
+        ]
+      ],
+      "depth": 0.055,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 16,
+      "originalMeshSlot": 13,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "front sight pin base": {
+      "kind": "ellipsoid",
+      "owner": "front sight tower",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        570,
+        310
+      ],
+      "radii": [
+        16,
+        21
+      ],
+      "depth": 0.03,
+      "x": 0,
+      "originalNodeIndex": 8,
+      "originalMeshSlot": 7,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "connected front sight tower": {
+      "kind": "tube",
+      "owner": "front sight tower",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main dmr image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          570,
+          310
+        ],
+        [
+          570,
+          176
+        ]
+      ],
+      "radius": 0.004,
+      "x": 0,
+      "segments": 12,
+      "originalNodeIndex": 8,
+      "originalMeshSlot": 7,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    }
+  },
+  "retainedNodes": [
+    "front sight post",
+    "rear sight ear",
+    "rear sight ear.001",
+    "rear sight riser"
+  ],
+  "retentionReasons": {
+    "front sight post": "Small original sight geometry retained at its exact gameplay alignment; body and optic cosmetics are rebuilt.",
+    "rear sight ear": "Small original sight geometry retained at its exact gameplay alignment; body and optic cosmetics are rebuilt.",
+    "rear sight ear.001": "Small original sight geometry retained at its exact gameplay alignment; body and optic cosmetics are rebuilt.",
+    "rear sight riser": "Small original sight geometry retained at its exact gameplay alignment; body and optic cosmetics are rebuilt."
+  },
+  "distinctFeatures": [
+    "Long pale bamboo fore tube with four joints",
+    "Small bamboo viewing tube",
+    "Broad green oval thumbhole stock",
+    "Light bamboo body panel with relief leaves",
+    "Tiny attached lower block"
+  ],
+  "masks": {},
+  "landmarks": {
+    "muzzle": [
+      25,
+      315
+    ],
+    "scopeBore": [
+      1228,
+      150
+    ],
+    "thumbhole": [
+      1527,
+      332
+    ],
+    "magazineBase": [
+      1160,
+      476
+    ]
+  },
+  "depthEvidence": [
+    "Front panel supplies .08 body width and .054 optic aperture; top view shows the narrow bamboo tube relative to broad rear stock. Oval void is real geometry."
+  ],
+  "limitations": [
+    "Secondary generated views disagree in perspective; the main side controls outline. Front/top cues guide depth, inferred reverse detail is mirrored.",
+    "Fine painted grain is represented by sculpted strokes rather than the source illustration texture. Original aim and motion anchors constrain the exterior fit."
+  ],
+  "renderCameras": {
+    "side": {
+      "orthographicScale": 1.6159415245056152,
+      "pixelProjectionBasis": [
+        [
+          41.13024361431599,
+          193.723726272583
+        ],
+        [
+          41.590286046266556,
+          193.723726272583
+        ],
+        [
+          41.13024361431599,
+          194.04441118240356
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "reverse": {
+      "orthographicScale": 1.6159415245056152,
+      "pixelProjectionBasis": [
+        [
+          858.8697731494904,
+          193.723726272583
+        ],
+        [
+          858.409720659256,
+          193.723726272583
+        ],
+        [
+          858.8697731494904,
+          194.04441118240356
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "top": {
+      "orthographicScale": 2.571711301803589,
+      "pixelProjectionBasis": [
+        [
+          450.0,
+          43.085646629333496
+        ],
+        [
+          450.0,
+          43.374717235565186
+        ],
+        [
+          450.0,
+          43.085646629333496
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "underside": {
+      "orthographicScale": 2.571711540222168,
+      "pixelProjectionBasis": [
+        [
+          450.0001072883606,
+          43.08578968048096
+        ],
+        [
+          450.0001072883606,
+          43.37486028671265
+        ],
+        [
+          450.0001072883606,
+          43.08578968048096
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "front": {
+      "orthographicScale": 0.4958980083465576,
+      "pixelProjectionBasis": [
+        [
+          449.9999463558197,
+          -46.31359577178955
+        ],
+        [
+          449.9999463558197,
+          -46.31359577178955
+        ],
+        [
+          449.9999463558197,
+          -45.2686071395874
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "three-quarter": {
+      "orthographicScale": 1.176506757736206,
+      "pixelProjectionBasis": [
+        [
+          70.52288576960564,
+          317.9478943347931
+        ],
+        [
+          70.94989344477654,
+          317.77517795562744
+        ],
+        [
+          70.52288576960564,
+          318.3569312095642
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    }
+  },
+  "buildReport": {
+    "id": "dmr",
+    "sourceSha": "3879e43dbd103e10740d6c7bfc4788dfbd7dea8b884479eadf98e89c9d9416fe",
+    "outputSha": "d769176d50696d43d0b401171839a2b1ba86f626eb7d1257fdc7dbe7ca554e90",
+    "bytes": 2502540,
+    "originalBytesRetained": 143304,
+    "newTriangles": 27272,
+    "generatedSolidCount": 49,
+    "partTopology": [
+      {
+        "part": "long bamboo tube",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0007977026325603695
+      },
+      {
+        "part": "rounded muzzle collar",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00026759604778224815
+      },
+      {
+        "part": "muzzle brass rim",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.565970816635015e-05
+      },
+      {
+        "part": "bamboo joint 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.8831428089148677e-05
+      },
+      {
+        "part": "bamboo joint 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.8831428089148785e-05
+      },
+      {
+        "part": "bamboo joint 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.883142862630989e-05
+      },
+      {
+        "part": "bamboo joint 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.8831423033974637e-05
+      },
+      {
+        "part": "jade receiver shell",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.004243411658320152
+      },
+      {
+        "part": "light bamboo side panel",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00026757337971556277
+      },
+      {
+        "part": "reverse bamboo panel",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0002675733797657992
+      },
+      {
+        "part": "open jade thumbhole stock",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0021849833952600393
+      },
+      {
+        "part": "warm inner stock liner",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.000288078202080762
+      },
+      {
+        "part": "broad stock heel",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00045019092191983127
+      },
+      {
+        "part": "brass rear heel strip",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0002181335432772263
+      },
+      {
+        "part": "stock neck shoulder",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0004876736805487763
+      },
+      {
+        "part": "small lower decorative block",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00016337724670428136
+      },
+      {
+        "part": "lower block band 1110",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.384406687044022e-05
+      },
+      {
+        "part": "lower block band 1204",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.384406777087744e-05
+      },
+      {
+        "part": "moving bolt leaf plate",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0519350541019408e-05
+      },
+      {
+        "part": "bamboo relief stem -1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.239589312450946e-07
+      },
+      {
+        "part": "bamboo relief leaf -1 0 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.010604203788758e-07
+      },
+      {
+        "part": "bamboo relief leaf -1 0 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.0106058652457304e-07
+      },
+      {
+        "part": "bamboo relief leaf -1 0 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.010605611946713e-07
+      },
+      {
+        "part": "bamboo relief stem -1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.23958249016189e-07
+      },
+      {
+        "part": "bamboo relief leaf -1 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.0106049867852434e-07
+      },
+      {
+        "part": "bamboo relief leaf -1 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.0106053038778675e-07
+      },
+      {
+        "part": "bamboo relief leaf -1 1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.01060553473671e-07
+      },
+      {
+        "part": "bamboo grain -1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.6917796984897034e-07
+      },
+      {
+        "part": "bamboo grain -1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.691779682931685e-07
+      },
+      {
+        "part": "bamboo grain -1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.691780008492344e-07
+      },
+      {
+        "part": "bamboo relief stem 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.239589312450947e-07
+      },
+      {
+        "part": "bamboo relief leaf 1 0 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.010604787822678e-07
+      },
+      {
+        "part": "bamboo relief leaf 1 0 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.010605551941294e-07
+      },
+      {
+        "part": "bamboo relief leaf 1 0 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.0106053136052596e-07
+      },
+      {
+        "part": "bamboo relief stem 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.239582490161877e-07
+      },
+      {
+        "part": "bamboo relief leaf 1 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.0106049141772404e-07
+      },
+      {
+        "part": "bamboo relief leaf 1 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.010605186170637e-07
+      },
+      {
+        "part": "bamboo relief leaf 1 1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.0106054080353174e-07
+      },
+      {
+        "part": "bamboo grain 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.691779698489685e-07
+      },
+      {
+        "part": "bamboo grain 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.6917796829316807e-07
+      },
+      {
+        "part": "bamboo grain 1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.6917800084923446e-07
+      },
+      {
+        "part": "open bamboo optic 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0002337792228180427
+      },
+      {
+        "part": "open bamboo optic 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00021428236206212441
+      },
+      {
+        "part": "open bamboo optic 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00021938432768058138
+      },
+      {
+        "part": "continuous hollow viewing tube",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00035216274832366713
+      },
+      {
+        "part": "optic lower mount 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.89677572094522e-05
+      },
+      {
+        "part": "optic lower mount 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.896775712644658e-05
+      },
+      {
+        "part": "front sight pin base",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.879398955515723e-06
+      },
+      {
+        "part": "connected front sight tower",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.703268232461542e-06
+      }
+    ],
+    "retiredCosmeticNodes": [
+      "cheek rest",
+      "cheek rest support",
+      "cheek rest support.001",
+      "fore end",
+      "grip",
+      "optic ring",
+      "optic ring.001",
+      "trigger guard",
+      "trigger guard front",
+      "trigger guard rear",
+      "trigger guard.001"
+    ],
+    "retainedNodes": [
+      "front sight post",
+      "rear sight ear",
+      "rear sight ear.001",
+      "rear sight riser"
+    ],
+    "renderProof": {
+      "side": ".audit/fps-blueprint-pilot-dmr-side.png",
+      "cosmetic-side": ".audit/fps-blueprint-pilot-dmr-cosmetic-side.png",
+      "reverse": ".audit/fps-blueprint-pilot-dmr-reverse.png",
+      "top": ".audit/fps-blueprint-pilot-dmr-top.png",
+      "underside": ".audit/fps-blueprint-pilot-dmr-underside.png",
+      "front": ".audit/fps-blueprint-pilot-dmr-front.png",
+      "three-quarter": ".audit/fps-blueprint-pilot-dmr-three-quarter.png",
+      "Reload-0.5": ".audit/fps-blueprint-pilot-dmr-reload-0.5.png",
+      "Reload-1.0": ".audit/fps-blueprint-pilot-dmr-reload-1.0.png"
+    },
+    "nodeJsonExact": true,
+    "originalAccessorsExact": true,
+    "originalBinaryPrefixExact": true,
+    "sourceVisibleBounds": {
+      "min": [
+        -0.05400000140070915,
+        -0.2150000035762787,
+        -0.9975000023841858
+      ],
+      "max": [
+        0.05900000035762787,
+        0.17399999499320984,
+        0.3824999928474426
+      ],
+      "dimensions": [
+        0.11300000175833702,
+        0.3889999985694885,
+        1.3799999952316284
+      ]
+    },
+    "outputVisibleBounds": {
+      "min": [
+        -0.05781710147857666,
+        -0.07518181949853897,
+        -0.9894617795944214
+      ],
+      "max": [
+        0.05781710147857666,
+        0.15109090507030487,
+        0.4164072871208191
+      ],
+      "dimensions": [
+        0.11563420295715332,
+        0.22627272456884384,
+        1.4058690667152405
+      ]
+    },
+    "dimensionRatios": [
+      1.0233115146710337,
+      0.5816779573288967,
+      1.0187457040384047
+    ],
+    "centralSightRayOccluders": [],
+    "provenance": {
+      "schema": 1,
+      "mode": "rendered",
+      "buildInputSha": "4f9187a7b415fc4e1f9b2d8ae20127b2acd178a727ff0e898695608957e08b1d",
+      "builderSha": "ac92f1a1d2fb48fc7b9a235a81a51178d72b7208f5b7cdcf2f7f2d9925587c90",
+      "canonicalizerSha": "ce3712a7b0deb083ee1ab9e7d31148e513ce345dcd20ea44e742f64fec085282",
+      "sourceSha": "3879e43dbd103e10740d6c7bfc4788dfbd7dea8b884479eadf98e89c9d9416fe",
+      "outputSha": "d769176d50696d43d0b401171839a2b1ba86f626eb7d1257fdc7dbe7ca554e90",
+      "blend": {
+        "path": "assets/fps/dongle-dmr-design-v1.blend",
+        "sha256": "3bb1732df344c68278112ea35d60149547e90dc089c6bdcbefbca2aec3a982a9"
+      },
+      "renderProof": {
+        "side": {
+          "path": ".audit/fps-blueprint-pilot-dmr-side.png",
+          "sha256": "46ef7e9cdd4a06e03955c7042a1385f2fd48c12164bdc454dfc8371afe45c192"
+        },
+        "cosmetic-side": {
+          "path": ".audit/fps-blueprint-pilot-dmr-cosmetic-side.png",
+          "sha256": "c292619e57568a37355a12b279ba32b74ff122b27d45b31a432dfbe321204993"
+        },
+        "reverse": {
+          "path": ".audit/fps-blueprint-pilot-dmr-reverse.png",
+          "sha256": "d477fb702f0486dd55d47dccf28430f86eb92fbad502d03ff6165d1617841977"
+        },
+        "top": {
+          "path": ".audit/fps-blueprint-pilot-dmr-top.png",
+          "sha256": "f7253bb791a840dd194ba9ada97d77d8bba7403f39cb90b8c545cf6eaf65616c"
+        },
+        "underside": {
+          "path": ".audit/fps-blueprint-pilot-dmr-underside.png",
+          "sha256": "853f7541755903b4a3eb8aeeaa04930fa3e9c4367ddaeb66f8c9a2e742977cf5"
+        },
+        "front": {
+          "path": ".audit/fps-blueprint-pilot-dmr-front.png",
+          "sha256": "24cd74e508a398632ee62766b126f313d59d364bfa0eb1c518b661b8015fe8c6"
+        },
+        "three-quarter": {
+          "path": ".audit/fps-blueprint-pilot-dmr-three-quarter.png",
+          "sha256": "cb6b79e7705dec75eea2b25c7026c54dbad8882f129b3292628c1782d056a6a2"
+        },
+        "Reload-0.5": {
+          "path": ".audit/fps-blueprint-pilot-dmr-reload-0.5.png",
+          "sha256": "9d7296a6b8d9e77a7e0e0fa7f949277beee994b78120e9e59db011bc67702d64"
+        },
+        "Reload-1.0": {
+          "path": ".audit/fps-blueprint-pilot-dmr-reload-1.0.png",
+          "sha256": "be505d2c8ec7caf0dbd1934e5fede3ecbc9b532d3bb7cd511c9dd7df31de8e6d"
+        }
+      }
+    }
+  },
+  "retiredNodes": [
+    {
+      "node": "cheek rest",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "long bamboo tube",
+        "rounded muzzle collar",
+        "muzzle brass rim",
+        "bamboo joint 0",
+        "bamboo joint 1",
+        "bamboo joint 2",
+        "bamboo joint 3",
+        "jade receiver shell",
+        "light bamboo side panel",
+        "reverse bamboo panel",
+        "open jade thumbhole stock",
+        "warm inner stock liner",
+        "broad stock heel",
+        "brass rear heel strip",
+        "stock neck shoulder",
+        "bamboo relief stem -1 0",
+        "bamboo relief leaf -1 0 0",
+        "bamboo relief leaf -1 0 1",
+        "bamboo relief leaf -1 0 2",
+        "bamboo relief stem -1 1",
+        "bamboo relief leaf -1 1 0",
+        "bamboo relief leaf -1 1 1",
+        "bamboo relief leaf -1 1 2",
+        "bamboo grain -1 0",
+        "bamboo grain -1 1",
+        "bamboo grain -1 2",
+        "bamboo relief stem 1 0",
+        "bamboo relief leaf 1 0 0",
+        "bamboo relief leaf 1 0 1",
+        "bamboo relief leaf 1 0 2",
+        "bamboo relief stem 1 1",
+        "bamboo relief leaf 1 1 0",
+        "bamboo relief leaf 1 1 1",
+        "bamboo relief leaf 1 1 2",
+        "bamboo grain 1 0",
+        "bamboo grain 1 1",
+        "bamboo grain 1 2",
+        "open bamboo optic 0",
+        "open bamboo optic 1",
+        "open bamboo optic 2",
+        "continuous hollow viewing tube",
+        "optic lower mount 0",
+        "optic lower mount 1",
+        "front sight pin base",
+        "connected front sight tower"
+      ]
+    },
+    {
+      "node": "cheek rest support",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "long bamboo tube",
+        "rounded muzzle collar",
+        "muzzle brass rim",
+        "bamboo joint 0",
+        "bamboo joint 1",
+        "bamboo joint 2",
+        "bamboo joint 3",
+        "jade receiver shell",
+        "light bamboo side panel",
+        "reverse bamboo panel",
+        "open jade thumbhole stock",
+        "warm inner stock liner",
+        "broad stock heel",
+        "brass rear heel strip",
+        "stock neck shoulder",
+        "bamboo relief stem -1 0",
+        "bamboo relief leaf -1 0 0",
+        "bamboo relief leaf -1 0 1",
+        "bamboo relief leaf -1 0 2",
+        "bamboo relief stem -1 1",
+        "bamboo relief leaf -1 1 0",
+        "bamboo relief leaf -1 1 1",
+        "bamboo relief leaf -1 1 2",
+        "bamboo grain -1 0",
+        "bamboo grain -1 1",
+        "bamboo grain -1 2",
+        "bamboo relief stem 1 0",
+        "bamboo relief leaf 1 0 0",
+        "bamboo relief leaf 1 0 1",
+        "bamboo relief leaf 1 0 2",
+        "bamboo relief stem 1 1",
+        "bamboo relief leaf 1 1 0",
+        "bamboo relief leaf 1 1 1",
+        "bamboo relief leaf 1 1 2",
+        "bamboo grain 1 0",
+        "bamboo grain 1 1",
+        "bamboo grain 1 2",
+        "open bamboo optic 0",
+        "open bamboo optic 1",
+        "open bamboo optic 2",
+        "continuous hollow viewing tube",
+        "optic lower mount 0",
+        "optic lower mount 1",
+        "front sight pin base",
+        "connected front sight tower"
+      ]
+    },
+    {
+      "node": "cheek rest support.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "long bamboo tube",
+        "rounded muzzle collar",
+        "muzzle brass rim",
+        "bamboo joint 0",
+        "bamboo joint 1",
+        "bamboo joint 2",
+        "bamboo joint 3",
+        "jade receiver shell",
+        "light bamboo side panel",
+        "reverse bamboo panel",
+        "open jade thumbhole stock",
+        "warm inner stock liner",
+        "broad stock heel",
+        "brass rear heel strip",
+        "stock neck shoulder",
+        "bamboo relief stem -1 0",
+        "bamboo relief leaf -1 0 0",
+        "bamboo relief leaf -1 0 1",
+        "bamboo relief leaf -1 0 2",
+        "bamboo relief stem -1 1",
+        "bamboo relief leaf -1 1 0",
+        "bamboo relief leaf -1 1 1",
+        "bamboo relief leaf -1 1 2",
+        "bamboo grain -1 0",
+        "bamboo grain -1 1",
+        "bamboo grain -1 2",
+        "bamboo relief stem 1 0",
+        "bamboo relief leaf 1 0 0",
+        "bamboo relief leaf 1 0 1",
+        "bamboo relief leaf 1 0 2",
+        "bamboo relief stem 1 1",
+        "bamboo relief leaf 1 1 0",
+        "bamboo relief leaf 1 1 1",
+        "bamboo relief leaf 1 1 2",
+        "bamboo grain 1 0",
+        "bamboo grain 1 1",
+        "bamboo grain 1 2",
+        "open bamboo optic 0",
+        "open bamboo optic 1",
+        "open bamboo optic 2",
+        "continuous hollow viewing tube",
+        "optic lower mount 0",
+        "optic lower mount 1",
+        "front sight pin base",
+        "connected front sight tower"
+      ]
+    },
+    {
+      "node": "fore end",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "long bamboo tube",
+        "rounded muzzle collar",
+        "muzzle brass rim",
+        "bamboo joint 0",
+        "bamboo joint 1",
+        "bamboo joint 2",
+        "bamboo joint 3",
+        "jade receiver shell",
+        "light bamboo side panel",
+        "reverse bamboo panel",
+        "open jade thumbhole stock",
+        "warm inner stock liner",
+        "broad stock heel",
+        "brass rear heel strip",
+        "stock neck shoulder",
+        "bamboo relief stem -1 0",
+        "bamboo relief leaf -1 0 0",
+        "bamboo relief leaf -1 0 1",
+        "bamboo relief leaf -1 0 2",
+        "bamboo relief stem -1 1",
+        "bamboo relief leaf -1 1 0",
+        "bamboo relief leaf -1 1 1",
+        "bamboo relief leaf -1 1 2",
+        "bamboo grain -1 0",
+        "bamboo grain -1 1",
+        "bamboo grain -1 2",
+        "bamboo relief stem 1 0",
+        "bamboo relief leaf 1 0 0",
+        "bamboo relief leaf 1 0 1",
+        "bamboo relief leaf 1 0 2",
+        "bamboo relief stem 1 1",
+        "bamboo relief leaf 1 1 0",
+        "bamboo relief leaf 1 1 1",
+        "bamboo relief leaf 1 1 2",
+        "bamboo grain 1 0",
+        "bamboo grain 1 1",
+        "bamboo grain 1 2",
+        "open bamboo optic 0",
+        "open bamboo optic 1",
+        "open bamboo optic 2",
+        "continuous hollow viewing tube",
+        "optic lower mount 0",
+        "optic lower mount 1",
+        "front sight pin base",
+        "connected front sight tower"
+      ]
+    },
+    {
+      "node": "grip",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "long bamboo tube",
+        "rounded muzzle collar",
+        "muzzle brass rim",
+        "bamboo joint 0",
+        "bamboo joint 1",
+        "bamboo joint 2",
+        "bamboo joint 3",
+        "jade receiver shell",
+        "light bamboo side panel",
+        "reverse bamboo panel",
+        "open jade thumbhole stock",
+        "warm inner stock liner",
+        "broad stock heel",
+        "brass rear heel strip",
+        "stock neck shoulder",
+        "bamboo relief stem -1 0",
+        "bamboo relief leaf -1 0 0",
+        "bamboo relief leaf -1 0 1",
+        "bamboo relief leaf -1 0 2",
+        "bamboo relief stem -1 1",
+        "bamboo relief leaf -1 1 0",
+        "bamboo relief leaf -1 1 1",
+        "bamboo relief leaf -1 1 2",
+        "bamboo grain -1 0",
+        "bamboo grain -1 1",
+        "bamboo grain -1 2",
+        "bamboo relief stem 1 0",
+        "bamboo relief leaf 1 0 0",
+        "bamboo relief leaf 1 0 1",
+        "bamboo relief leaf 1 0 2",
+        "bamboo relief stem 1 1",
+        "bamboo relief leaf 1 1 0",
+        "bamboo relief leaf 1 1 1",
+        "bamboo relief leaf 1 1 2",
+        "bamboo grain 1 0",
+        "bamboo grain 1 1",
+        "bamboo grain 1 2",
+        "open bamboo optic 0",
+        "open bamboo optic 1",
+        "open bamboo optic 2",
+        "continuous hollow viewing tube",
+        "optic lower mount 0",
+        "optic lower mount 1",
+        "front sight pin base",
+        "connected front sight tower"
+      ]
+    },
+    {
+      "node": "optic ring",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "long bamboo tube",
+        "rounded muzzle collar",
+        "muzzle brass rim",
+        "bamboo joint 0",
+        "bamboo joint 1",
+        "bamboo joint 2",
+        "bamboo joint 3",
+        "jade receiver shell",
+        "light bamboo side panel",
+        "reverse bamboo panel",
+        "open jade thumbhole stock",
+        "warm inner stock liner",
+        "broad stock heel",
+        "brass rear heel strip",
+        "stock neck shoulder",
+        "bamboo relief stem -1 0",
+        "bamboo relief leaf -1 0 0",
+        "bamboo relief leaf -1 0 1",
+        "bamboo relief leaf -1 0 2",
+        "bamboo relief stem -1 1",
+        "bamboo relief leaf -1 1 0",
+        "bamboo relief leaf -1 1 1",
+        "bamboo relief leaf -1 1 2",
+        "bamboo grain -1 0",
+        "bamboo grain -1 1",
+        "bamboo grain -1 2",
+        "bamboo relief stem 1 0",
+        "bamboo relief leaf 1 0 0",
+        "bamboo relief leaf 1 0 1",
+        "bamboo relief leaf 1 0 2",
+        "bamboo relief stem 1 1",
+        "bamboo relief leaf 1 1 0",
+        "bamboo relief leaf 1 1 1",
+        "bamboo relief leaf 1 1 2",
+        "bamboo grain 1 0",
+        "bamboo grain 1 1",
+        "bamboo grain 1 2",
+        "open bamboo optic 0",
+        "open bamboo optic 1",
+        "open bamboo optic 2",
+        "continuous hollow viewing tube",
+        "optic lower mount 0",
+        "optic lower mount 1",
+        "front sight pin base",
+        "connected front sight tower"
+      ]
+    },
+    {
+      "node": "optic ring.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "long bamboo tube",
+        "rounded muzzle collar",
+        "muzzle brass rim",
+        "bamboo joint 0",
+        "bamboo joint 1",
+        "bamboo joint 2",
+        "bamboo joint 3",
+        "jade receiver shell",
+        "light bamboo side panel",
+        "reverse bamboo panel",
+        "open jade thumbhole stock",
+        "warm inner stock liner",
+        "broad stock heel",
+        "brass rear heel strip",
+        "stock neck shoulder",
+        "bamboo relief stem -1 0",
+        "bamboo relief leaf -1 0 0",
+        "bamboo relief leaf -1 0 1",
+        "bamboo relief leaf -1 0 2",
+        "bamboo relief stem -1 1",
+        "bamboo relief leaf -1 1 0",
+        "bamboo relief leaf -1 1 1",
+        "bamboo relief leaf -1 1 2",
+        "bamboo grain -1 0",
+        "bamboo grain -1 1",
+        "bamboo grain -1 2",
+        "bamboo relief stem 1 0",
+        "bamboo relief leaf 1 0 0",
+        "bamboo relief leaf 1 0 1",
+        "bamboo relief leaf 1 0 2",
+        "bamboo relief stem 1 1",
+        "bamboo relief leaf 1 1 0",
+        "bamboo relief leaf 1 1 1",
+        "bamboo relief leaf 1 1 2",
+        "bamboo grain 1 0",
+        "bamboo grain 1 1",
+        "bamboo grain 1 2",
+        "open bamboo optic 0",
+        "open bamboo optic 1",
+        "open bamboo optic 2",
+        "continuous hollow viewing tube",
+        "optic lower mount 0",
+        "optic lower mount 1",
+        "front sight pin base",
+        "connected front sight tower"
+      ]
+    },
+    {
+      "node": "trigger guard",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "long bamboo tube",
+        "rounded muzzle collar",
+        "muzzle brass rim",
+        "bamboo joint 0",
+        "bamboo joint 1",
+        "bamboo joint 2",
+        "bamboo joint 3",
+        "jade receiver shell",
+        "light bamboo side panel",
+        "reverse bamboo panel",
+        "open jade thumbhole stock",
+        "warm inner stock liner",
+        "broad stock heel",
+        "brass rear heel strip",
+        "stock neck shoulder",
+        "bamboo relief stem -1 0",
+        "bamboo relief leaf -1 0 0",
+        "bamboo relief leaf -1 0 1",
+        "bamboo relief leaf -1 0 2",
+        "bamboo relief stem -1 1",
+        "bamboo relief leaf -1 1 0",
+        "bamboo relief leaf -1 1 1",
+        "bamboo relief leaf -1 1 2",
+        "bamboo grain -1 0",
+        "bamboo grain -1 1",
+        "bamboo grain -1 2",
+        "bamboo relief stem 1 0",
+        "bamboo relief leaf 1 0 0",
+        "bamboo relief leaf 1 0 1",
+        "bamboo relief leaf 1 0 2",
+        "bamboo relief stem 1 1",
+        "bamboo relief leaf 1 1 0",
+        "bamboo relief leaf 1 1 1",
+        "bamboo relief leaf 1 1 2",
+        "bamboo grain 1 0",
+        "bamboo grain 1 1",
+        "bamboo grain 1 2",
+        "open bamboo optic 0",
+        "open bamboo optic 1",
+        "open bamboo optic 2",
+        "continuous hollow viewing tube",
+        "optic lower mount 0",
+        "optic lower mount 1",
+        "front sight pin base",
+        "connected front sight tower"
+      ]
+    },
+    {
+      "node": "trigger guard front",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "long bamboo tube",
+        "rounded muzzle collar",
+        "muzzle brass rim",
+        "bamboo joint 0",
+        "bamboo joint 1",
+        "bamboo joint 2",
+        "bamboo joint 3",
+        "jade receiver shell",
+        "light bamboo side panel",
+        "reverse bamboo panel",
+        "open jade thumbhole stock",
+        "warm inner stock liner",
+        "broad stock heel",
+        "brass rear heel strip",
+        "stock neck shoulder",
+        "bamboo relief stem -1 0",
+        "bamboo relief leaf -1 0 0",
+        "bamboo relief leaf -1 0 1",
+        "bamboo relief leaf -1 0 2",
+        "bamboo relief stem -1 1",
+        "bamboo relief leaf -1 1 0",
+        "bamboo relief leaf -1 1 1",
+        "bamboo relief leaf -1 1 2",
+        "bamboo grain -1 0",
+        "bamboo grain -1 1",
+        "bamboo grain -1 2",
+        "bamboo relief stem 1 0",
+        "bamboo relief leaf 1 0 0",
+        "bamboo relief leaf 1 0 1",
+        "bamboo relief leaf 1 0 2",
+        "bamboo relief stem 1 1",
+        "bamboo relief leaf 1 1 0",
+        "bamboo relief leaf 1 1 1",
+        "bamboo relief leaf 1 1 2",
+        "bamboo grain 1 0",
+        "bamboo grain 1 1",
+        "bamboo grain 1 2",
+        "open bamboo optic 0",
+        "open bamboo optic 1",
+        "open bamboo optic 2",
+        "continuous hollow viewing tube",
+        "optic lower mount 0",
+        "optic lower mount 1",
+        "front sight pin base",
+        "connected front sight tower"
+      ]
+    },
+    {
+      "node": "trigger guard rear",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "long bamboo tube",
+        "rounded muzzle collar",
+        "muzzle brass rim",
+        "bamboo joint 0",
+        "bamboo joint 1",
+        "bamboo joint 2",
+        "bamboo joint 3",
+        "jade receiver shell",
+        "light bamboo side panel",
+        "reverse bamboo panel",
+        "open jade thumbhole stock",
+        "warm inner stock liner",
+        "broad stock heel",
+        "brass rear heel strip",
+        "stock neck shoulder",
+        "bamboo relief stem -1 0",
+        "bamboo relief leaf -1 0 0",
+        "bamboo relief leaf -1 0 1",
+        "bamboo relief leaf -1 0 2",
+        "bamboo relief stem -1 1",
+        "bamboo relief leaf -1 1 0",
+        "bamboo relief leaf -1 1 1",
+        "bamboo relief leaf -1 1 2",
+        "bamboo grain -1 0",
+        "bamboo grain -1 1",
+        "bamboo grain -1 2",
+        "bamboo relief stem 1 0",
+        "bamboo relief leaf 1 0 0",
+        "bamboo relief leaf 1 0 1",
+        "bamboo relief leaf 1 0 2",
+        "bamboo relief stem 1 1",
+        "bamboo relief leaf 1 1 0",
+        "bamboo relief leaf 1 1 1",
+        "bamboo relief leaf 1 1 2",
+        "bamboo grain 1 0",
+        "bamboo grain 1 1",
+        "bamboo grain 1 2",
+        "open bamboo optic 0",
+        "open bamboo optic 1",
+        "open bamboo optic 2",
+        "continuous hollow viewing tube",
+        "optic lower mount 0",
+        "optic lower mount 1",
+        "front sight pin base",
+        "connected front sight tower"
+      ]
+    },
+    {
+      "node": "trigger guard.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "long bamboo tube",
+        "rounded muzzle collar",
+        "muzzle brass rim",
+        "bamboo joint 0",
+        "bamboo joint 1",
+        "bamboo joint 2",
+        "bamboo joint 3",
+        "jade receiver shell",
+        "light bamboo side panel",
+        "reverse bamboo panel",
+        "open jade thumbhole stock",
+        "warm inner stock liner",
+        "broad stock heel",
+        "brass rear heel strip",
+        "stock neck shoulder",
+        "bamboo relief stem -1 0",
+        "bamboo relief leaf -1 0 0",
+        "bamboo relief leaf -1 0 1",
+        "bamboo relief leaf -1 0 2",
+        "bamboo relief stem -1 1",
+        "bamboo relief leaf -1 1 0",
+        "bamboo relief leaf -1 1 1",
+        "bamboo relief leaf -1 1 2",
+        "bamboo grain -1 0",
+        "bamboo grain -1 1",
+        "bamboo grain -1 2",
+        "bamboo relief stem 1 0",
+        "bamboo relief leaf 1 0 0",
+        "bamboo relief leaf 1 0 1",
+        "bamboo relief leaf 1 0 2",
+        "bamboo relief stem 1 1",
+        "bamboo relief leaf 1 1 0",
+        "bamboo relief leaf 1 1 1",
+        "bamboo relief leaf 1 1 2",
+        "bamboo grain 1 0",
+        "bamboo grain 1 1",
+        "bamboo grain 1 2",
+        "open bamboo optic 0",
+        "open bamboo optic 1",
+        "open bamboo optic 2",
+        "continuous hollow viewing tube",
+        "optic lower mount 0",
+        "optic lower mount 1",
+        "front sight pin base",
+        "connected front sight tower"
+      ]
+    }
+  ]
+}

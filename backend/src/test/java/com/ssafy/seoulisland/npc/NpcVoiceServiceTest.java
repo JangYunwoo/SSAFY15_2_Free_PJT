@@ -33,6 +33,8 @@ class NpcVoiceServiceTest {
         boolean tts = true, down = false;
         final List<String> spoken = new ArrayList<>();
         final List<String> voices = new ArrayList<>();
+        final List<String> codes = new ArrayList<>();
+        final List<NpcVoiceSettings.Reference> references = new ArrayList<>();
 
         FakeVoice() {
             super(new NpcVoiceProperties(null, null, null), JSON, null);
@@ -47,13 +49,20 @@ class NpcVoiceServiceTest {
         }
 
         @Override
-        byte[] speak(String text, double speed, double pitch) {
+        byte[] speak(String npcCode, String text, double speed, double pitch, NpcVoiceSettings.Settings settings) {
             if (down) {
                 throw new NpcVoiceException("연결 실패", null);
             }
             spoken.add(text);
+            codes.add(npcCode);
             voices.add(speed + "/" + pitch);
             return tts ? new byte[] {'R', 'I', 'F', 'F'} : null;
+        }
+
+        @Override
+        byte[] speakReference(String npcCode, String text, double speed, double pitch, NpcVoiceSettings.Reference reference) {
+            references.add(reference);
+            return speak(npcCode, text, speed, pitch, null);
         }
     }
 
@@ -78,8 +87,37 @@ class NpcVoiceServiceTest {
 
     final FakeVoice voice = new FakeVoice();
     final TestClock clock = new TestClock();
+    final NpcVoiceSettings settings = org.mockito.Mockito.mock(NpcVoiceSettings.class);
     final NpcVoiceService service = new NpcVoiceService(
-            NpcChatServiceTest.service(new NpcChatServiceTest.FakeLlm(m -> "{}"), true, 3), voice, new NpcSpeeches(clock));
+            NpcChatServiceTest.service(new NpcChatServiceTest.FakeLlm(m -> "{}"), true, 3), voice, new NpcSpeeches(clock), settings);
+
+    @Test
+    void settingsAreSnapshottedWhenSpeechIsRemembered() {
+        var first = new NpcVoiceSettings.Settings("female", "young_adult", "high", "normal", 1.3, 101L);
+        var next = new NpcVoiceSettings.Settings("female", "young_adult", "low", "normal", 0.8, 102L);
+        org.mockito.Mockito.when(settings.customized("seohyun")).thenReturn(
+                new NpcVoiceSettings.Voice(first, null), new NpcVoiceSettings.Voice(next, null));
+        String id = service.remember(ME, "seohyun", "첫 문장입니다. 두 번째 문장입니다.");
+        service.remember(ME, "seohyun", "다른 대사입니다.");
+        service.speak(ME, id, 0);
+        service.speak(ME, id, 1);
+        assertThat(voice.voices).containsExactly("1.3/1.1", "1.3/1.1");
+    }
+
+    @Test
+    void changingReferenceKeepsTheVoiceOfAlreadyIssuedSpeech() {
+        var design = NpcVoiceSettings.defaults("seohyun", 1.0);
+        var first = new NpcVoiceSettings.Reference(NpcVoiceCandidatesTest.wav(), "첫 기준 음성");
+        var next = new NpcVoiceSettings.Reference(NpcVoiceCandidatesTest.wav(), "새 기준 음성");
+        org.mockito.Mockito.when(settings.customized("seohyun")).thenReturn(
+                new NpcVoiceSettings.Voice(design, first), new NpcVoiceSettings.Voice(design, next));
+        String firstId = service.remember(ME, "seohyun", "첫 문장입니다. 두 번째 문장입니다.");
+        String nextId = service.remember(ME, "seohyun", "다른 대사입니다.");
+        service.speak(ME, firstId, 0);
+        service.speak(ME, nextId, 0);
+        service.speak(ME, firstId, 1);
+        assertThat(voice.references).containsExactly(first, next, first);
+    }
 
     @Test
     @DisplayName("듣기: 녹음 → 글, 모르는 NPC 404 · 빈 녹음이나 너무 큰 녹음 400 · 말 수 제한은 글 대화와 같이")
@@ -105,6 +143,7 @@ class NpcVoiceServiceTest {
     void speakOnlyOwnRecentLines() {
         String id = service.remember(ME, "rangi", "좋아, 경복궁 가자!");
         assertThat(service.speak(ME, id, null)).startsWith((byte) 'R');
+        assertThat(voice.codes).containsExactly("rangi");
         assertThat(voice.spoken).containsExactly("좋아, 경복궁 가자!");
 
         assertThatThrownBy(() -> service.speak(OTHER, id, null)).extracting("code").isEqualTo("SPEECH_NOT_FOUND");

@@ -7,6 +7,18 @@ export function cardroomSeats(players, me, idKey = 'id') {
   return Array.from({ length: 6 }, (_, position) => ({ position, player: ordered[positions.indexOf(position)] || null }));
 }
 
+// 앉은 사람 수만큼 테이블 둘레에 고르게 놓는다. 나는 항상 아래(0번), 나머지는 시계 방향.
+// x · y 는 -1~1 단위원 좌표라 CSS 가 화면 크기에 맞는 반지름을 곱한다. 2명이면 위 · 아래로 마주 본다.
+export function ringSeats(players, me, idKey = 'id') {
+  const own = players.findIndex(player => player[idKey] === me);
+  const ordered = own < 0 ? players : [...players.slice(own), ...players.slice(0, own)];
+  const round = value => Math.round(value * 1000) / 1000 || 0;
+  return ordered.map((player, index) => {
+    const angle = Math.PI / 2 + (index * 2 * Math.PI) / ordered.length;
+    return { player, index, x: round(Math.cos(angle)), y: round(Math.sin(angle)) };
+  });
+}
+
 export function cardSlots(cards = [], count = cards.length) {
   return Array.from({ length: Math.max(cards.length, count) }, (_, index) => ({ index, value: cards[index] ?? null }));
 }

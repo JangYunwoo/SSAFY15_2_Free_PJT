@@ -1,0 +1,26 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><title>연속 빔 접점 렌더 검수</title>
+<style>body{margin:0;font:16px system-ui}header{position:fixed;z-index:1;padding:12px;background:#fff9;display:flex;gap:12px}canvas{display:block}</style>
+<header><label><input id="beam" type="checkbox" checked>빔</label><label><input id="wall" type="checkbox" checked>벽</label><label><input id="axis" type="checkbox">정면</label><label><input id="depth" type="checkbox" checked>깊이 검사</label><label><input id="order" type="checkbox">기존 정렬 강제</label><label><input id="victim" type="checkbox">적</label><label><input id="occluder" type="checkbox">앞쪽 가림막</label><button id="sample">샘플</button></header>
+<script type="module">
+import * as THREE from 'three';
+import {FirearmEffects} from '../../src/game/fps/firearm-effects.js';
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(innerWidth,innerHeight);document.body.append(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color('#40554b');
+const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.05,140);camera.position.set(1.2,.4,0);camera.lookAt(0,0,-4);
+const wall=new THREE.Mesh(new THREE.PlaneGeometry(12,8),new THREE.MeshBasicMaterial({color:'#c5b691'}));wall.position.z=-4;scene.add(wall);
+const victim=new THREE.Mesh(new THREE.SphereGeometry(.2,24,16),new THREE.MeshBasicMaterial({color:'#e6d5b9'}));victim.position.z=-4.2;victim.visible=false;scene.add(victim);
+const occluder=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:'#617a70'}));occluder.position.z=-2;occluder.visible=false;scene.add(occluder);
+const effects=new FirearmEffects(scene);
+function sample(){
+ const axis=document.querySelector('#axis').checked;camera.position.set(axis?0:1.2,axis?0:.4,0);camera.lookAt(0,0,-4);camera.updateWorldMatrix(true,false);
+ wall.visible=document.querySelector('#wall').checked;
+ victim.visible=document.querySelector('#victim').checked;wall.position.z=victim.visible?-6:-4;occluder.visible=document.querySelector('#occluder').checked;
+ effects.setBeams([{actorId:'test',beam:{weaponId:'laser_rifle',x:0,y:0,z:0,dx:0,dy:0,dz:-1,distance:4,contact:{kind:victim.visible?'victim':'surface',targetType:victim.visible?'player':undefined,targetId:victim.visible?'fixture-enemy':undefined,nx:0,ny:0,nz:1}},source:{kind:'remote',view:{emissionPose:()=>({muzzle:new THREE.Vector3(.14,-.1,-.35),rotation:new THREE.Quaternion()})}}}]);effects.update(.02,{camera});
+ effects.continuousPool.mesh.visible=document.querySelector('#beam').checked;
+ for(const p of Object.values(effects.impactPools||{})){p.mesh.material.depthTest=document.querySelector('#depth').checked;p.mesh.userData.originalRenderOrder??=p.mesh.renderOrder;p.mesh.renderOrder=document.querySelector('#order').checked?0:p.mesh.userData.originalRenderOrder;}
+ renderer.render(scene,camera);return effects.inspect();
+}
+for(const n of document.querySelectorAll('input,button'))n.addEventListener('click',sample);
+function pixels(){const canvas=document.createElement('canvas');canvas.width=innerWidth;canvas.height=innerHeight;const context=canvas.getContext('2d');context.drawImage(renderer.domElement,0,0);const data=context.getImageData(innerWidth/2-50,innerHeight/2-50,100,100).data;let warm=0,dark=0;for(let i=0;i<data.length;i+=4){const[r,g,b]=data.slice(i,i+3);if(r>170&&g>40&&g<195&&b<120&&r>g*1.35)warm++;if(r<130&&g<110&&b<90)dark++;}return{warm,dark};}
+window.impactGallery={sample,pixels,clear:()=>{effects.clear();renderer.render(scene,camera);return effects.inspect();},inspect:()=>effects.inspect(),meshes:()=>[...scene.children].filter(n=>n.isInstancedMesh).map(n=>({name:n.name,count:n.count,visible:n.visible,renderOrder:n.renderOrder,position:n.position.toArray(),matrix:n.instanceMatrix.array.slice(0,16),alpha:n.geometry.getAttribute('instanceAlpha').array.slice(0,n.count)}))};sample();document.body.dataset.ready='true';
+</script></html>

@@ -65,7 +65,6 @@ public class EconomySnapshotService {
     public enum Milestone {
         FIRST_CAR("첫 차", "VEHICLE_MODEL_PURCHASE", 2, 3, 1, 4, 6),
         FIRST_HOUSE("첫 집", "PROPERTY_BUY", 3, 4, 1, 6, 8),
-        BUSINESS("사업 등록", "BUSINESS_REGISTRATION", 6, 9, 2, 12, 18),
         PREMIUM_APARTMENT("프리미엄 아파트", null, 14, 18, 3, 28, 36);
 
         public final String label;

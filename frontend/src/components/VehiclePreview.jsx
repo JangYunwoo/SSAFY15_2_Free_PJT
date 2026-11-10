@@ -4,8 +4,9 @@ import { loadGlb, fitBody, toonify, templateWheels } from '../game/myVehicle.js'
 import { applyWheelChoice } from '../game/wheelChoice.js';
 import { DEFAULT_LOOK } from '../game/car.js';
 import { applyVehicleAppearance, instantiateVehicleModel, vehiclePaintKind } from '../game/vehicleAppearance.js';
-import { VIEW_LABEL, VIEWS } from '../vehicle/viewControls.js';
+import { VIEWS } from '../vehicle/viewControls.js';
 import { renderOffWorld } from '../game/toon.js';
+import { useI18n } from '../i18n.js';
 
 // ============================================================
 //  만들어진 차 돌려 보기
@@ -19,6 +20,7 @@ import { renderOffWorld } from '../game/toon.js';
 const CAM_AZIMUTH = Math.atan2(1.5, 1.8); // 아래 카메라 자리(1.5R, ·, 1.8R)의 방위각
 // wheels: 바퀴 방식(auto · generated · default) · onWheels(resolved): 이 모델에서 고를 수 있는 방식 · 자동 선택 이유
 export default function VehiclePreview({ url, height = 280, fit = 'car', appearance = null, onPaint = null, views = false, wheels = 'auto', onWheels = null }) {
+  const { t } = useI18n();
   const ctl = useRef({ want: null }); // 단추로 고른 차 회전 (그리기 루프가 읽음)
   const [view, setView] = useState(null);
   const hostRef = useRef(null);
@@ -87,7 +89,7 @@ export default function VehiclePreview({ url, height = 280, fit = 'car', appeara
           onPaintRef.current?.(vehiclePaintKind(body));
         }
       })
-      .catch(() => { if (!disposed) { setError('3D 모델을 불러오지 못했어요. 생성 서버와 모델 파일을 확인해 주세요.'); onPaintRef.current?.('unsupported'); } });
+      .catch(() => { if (!disposed) { setError(t('vehiclePreviewLoadFailed')); onPaintRef.current?.('unsupported'); } });
 
     const onDown = (e) => { dragging = true; auto = false; lastX = e.clientX; ctl.current.want = null; setView(null); };
     const onMove = (e) => { if (dragging) { spin += (e.clientX - lastX) * 0.01; lastX = e.clientX; } };
@@ -123,14 +125,14 @@ export default function VehiclePreview({ url, height = 280, fit = 'car', appeara
       renderer.dispose();
       renderer.domElement.remove();
     };
-  }, [url, height, fit]);
+  }, [url, height, fit, t]);
 
   const look = (v) => { ctl.current.want = CAM_AZIMUTH - VIEWS[v]; setView(v); };
   return <>
     <div className="veh-preview" ref={hostRef} style={{ height }} />
     {views && (
-      <div className="vm-orbit-tools" role="group" aria-label="3D 미리보기 방향">
-        {Object.keys(VIEWS).map((v) => <button key={v} type="button" className={`btn${view === v ? ' green' : ''}`} aria-pressed={view === v} onClick={() => look(v)}>{VIEW_LABEL[v]}</button>)}
+      <div className="vm-orbit-tools" role="group" aria-label={t('vehiclePreviewDirection')}>
+        {Object.keys(VIEWS).map((v) => <button key={v} type="button" className={`btn${view === v ? ' green' : ''}`} aria-pressed={view === v} onClick={() => look(v)}>{t(`vehicleView${v[0].toUpperCase()}${v.slice(1)}`)}</button>)}
       </div>
     )}
     {error && <p role="alert">{error}</p>}

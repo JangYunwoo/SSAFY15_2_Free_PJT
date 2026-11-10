@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { call, newKey } from '../src/api/v1.js';
+import { memoReason } from './adminActions.js';
+import { askConfirm } from './adminDialog.js';
 import { FishPicture, Fish3D } from '../src/components/PhoneFishDex.jsx';
 import FishModelReview from './FishModelReview.jsx';
-import { ACCESSES, GRADES, dexRows, fishingAdminApi, mixSum, mixValid } from './fishingAdmin.js';
+import BoatAquariumPanel from './BoatAquariumPanel.jsx';
+import { ACCESSES, GRADES, PACE_KIND_LABEL, dexRows, fishingAdminApi, mixSum, mixValid, paceSummary } from './fishingAdmin.js';
 import { ACCESS_LABEL, SIZE_LABEL, rate } from '../src/fishdex/fishDexView.js';
 
 // 낚시 · 도감 관리 (7번 작업 9장): 기능 플래그 · 등급 확률(합 100 검사) · 어종 수정/비공개 · 2D·3D 나란히 보기 ·
@@ -41,7 +44,6 @@ export default function FishingAdmin() {
   useEffect(load, [load]);
 
   const run = async (fn, done) => {
-    if (reason.trim().length < 2) { setNotice('사유를 2자 이상 적어 주세요'); return; }
     try { const r = await fn(); setNotice(done(r)); load(); } catch (e) { setNotice(why(e)); }
   };
   const edit = (code, k, v) => setEdits((all) => ({ ...all, [code]: { ...all[code], [k]: v } }));
@@ -52,7 +54,7 @@ export default function FishingAdmin() {
     <section>
       <div className="player-heading">
         <div><h2>낚시 · 도감</h2><small>{data.ruleVersion} · 표 {data.tableVersion}</small></div>
-        <label>사유 <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="바꾸는 이유 (감사 로그)" /></label>
+        <label>사유 <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="메모 (선택)" /></label>
         <button type="button" className="ghost refresh" onClick={load}>새로고침</button>
       </div>
       {notice && <p className="muted" role="status">{notice}</p>}
@@ -60,6 +62,10 @@ export default function FishingAdmin() {
       {data.warnings?.length > 0 && <p className="muted">⚠️ {data.warnings.join(' · ')}</p>}
 
       <p className="muted">낚시 기능 켜기 · 끄기는 '기능 스위치' 탭에 있어요.</p>
+
+      <FishingPacePanel api={api} />
+
+      <BoatAquariumPanel />
 
       <h3>등급 확률 (%, 접근 방식마다 합 100)</h3>
       <div className="scroll-x"><table className="player-table">
@@ -71,7 +77,7 @@ export default function FishingAdmin() {
               onChange={(e) => setMix((m) => ({ ...m, [a]: { ...m[a], [g]: e.target.value } }))} /></td>)}
             <td className={mixValid(mix[a]) ? '' : 'error'}>{mixSum(mix[a])}</td>
             <td><button type="button" disabled={!mixValid(mix[a])}
-              onClick={() => run(() => api.updateMix(a, mix[a], reason), () => `${label} 확률 저장`)}>저장</button></td>
+              onClick={() => run(() => api.updateMix(a, mix[a], memoReason(reason, `${label} 확률 저장`)), () => `${label} 확률 저장`)}>저장</button></td>
           </tr>
         ))}</tbody>
       </table></div>
@@ -95,7 +101,7 @@ export default function FishingAdmin() {
               <td><input type="checkbox" checked={e.visible ?? s.visible} onChange={(ev) => edit(s.code, 'visible', ev.target.checked)} /></td>
               <td>{s.collectors} · {s.caught}</td>
               <td><button type="button" disabled={!changed}
-                onClick={() => run(() => api.updateSpecies(s.code, { ...e, reason }), (r) => `${s.code} 저장${r.warnings?.length ? ` · ⚠️ ${r.warnings.length}건` : ''}`)}>저장</button></td>
+                onClick={() => run(() => api.updateSpecies(s.code, { ...e, reason: memoReason(reason, `${s.code} 어종 저장`) }), (r) => `${s.code} 저장${r.warnings?.length ? ` · ⚠️ ${r.warnings.length}건` : ''}`)}>저장</button></td>
             </tr>
           );
         })}</tbody>
@@ -128,16 +134,16 @@ export default function FishingAdmin() {
         <input placeholder="플레이어 id (UUID)" value={tester.playerId} onChange={(e) => setTester((t) => ({ ...t, playerId: e.target.value.trim() }))} />
         <button type="button" className="ghost" disabled={!tester.playerId} onClick={() => viewDex(tester.playerId)}>도감 보기</button>
         <button type="button" disabled={!tester.playerId}
-          onClick={() => run(() => api.unlockAll(tester.playerId, reason), (r) => (r.added ? `도감 모두 켜기 · ${r.added}종 추가 (보상 없음)` : '이미 모든 공개 어종이 켜져 있어요'))}>도감 모두 켜기</button>
+          onClick={() => run(() => api.unlockAll(tester.playerId, memoReason(reason, '도감 모두 켜기')), (r) => (r.added ? `도감 모두 켜기 · ${r.added}종 추가 (보상 없음)` : '이미 모든 공개 어종이 켜져 있어요'))}>도감 모두 켜기</button>
         <button type="button" className="danger" disabled={!tester.playerId}
-          onClick={() => run(() => api.resetCollection(tester.playerId, reason), (r) => `초기화 · 기록 ${r.entries} · 보상 ${r.rewards} · 칭호 ${r.titles}`)}>도감 초기화</button>
+          onClick={() => run(() => api.resetCollection(tester.playerId, memoReason(reason, '도감 초기화')), (r) => `초기화 · 기록 ${r.entries} · 보상 ${r.rewards} · 칭호 ${r.titles}`)}>도감 초기화</button>
       </div>
       <div className="row">
         <select value={tester.code} onChange={(e) => setTester((t) => ({ ...t, code: e.target.value }))}>
           {data.species.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
         </select>
         <button type="button" disabled={!tester.playerId}
-          onClick={() => run(() => api.forceRegister(tester.playerId, tester.code, reason), (r) => (r.newSpecies ? '강제 등록 · 보상 지급' : '이미 등록된 어종'))}>강제 등록 (관리자 역할 계정만 · 보상 지급)</button>
+          onClick={() => run(() => api.forceRegister(tester.playerId, tester.code, memoReason(reason, '도감 강제 등록')), (r) => (r.newSpecies ? '강제 등록 · 보상 지급' : '이미 등록된 어종'))}>강제 등록 (관리자 역할 계정만 · 보상 지급)</button>
       </div>
       {dex && <AccountDex dex={dex} onRefresh={() => viewDex(dex.playerId)} onClose={() => setDex(null)} />}
       <FishModelReview />
@@ -181,6 +187,53 @@ function AccountDex({ dex, onRefresh, onClose }) {
           </tr>
         ))}</tbody>
       </table></div>
+    </div>
+  );
+}
+
+// 낚시 매크로 방어 (FishingPaceGuard): 지금 쉬는 플레이어 · 최근 경고/쉬어가기와 사유 · 24시간 횟수. 오탐이면 [해제] (시간이 지나도 저절로 풀림)
+function FishingPacePanel({ api }) {
+  const [pace, setPace] = useState(null);
+  const [error, setError] = useState('');
+  const load = useCallback(() => { api.pace().then((p) => { setPace(p); setError(''); }).catch((e) => setError(why(e))); }, [api]);
+  useEffect(load, [load]);
+  const [notice, setNotice] = useState('');
+  const release = async (a) => {
+    if (!(await askConfirm(`${a.nickname} 님의 낚시 쉬어가기를 지금 풀까요?`, { title: '낚시 쉬어가기 해제' }))) return;
+    api.releasePace(a.playerId, memoReason('', '낚시 쉬어가기 해제'))
+      .then((r) => { setNotice(r.changed ? `${a.nickname} 쉬어가기 해제` : '이미 풀려 있어요'); load(); })
+      .catch((e) => setNotice(why(e)));
+  };
+  const when = (iso) => (iso ? new Date(iso).toLocaleString('ko-KR') : '');
+  return (
+    <div className="fish-admin-pace">
+      <h3>낚시 속도 감시 <button type="button" className="ghost" onClick={load}>새로고침</button></h3>
+      {error && <p className="error">{error}</p>}
+      {notice && <p className="muted">{notice}</p>}
+      {pace && <>
+        <p className="muted">{paceSummary(pace.last24h)} · 쉬는 중 던지기 거절 {pace.blockedCastsSinceStart}회 (이 서버 시작 뒤)
+          {pace.settings && ` · 기준: 10분 ${pace.settings.max10m} · 1시간 ${pace.settings.max60m} (경고 ${pace.settings.warn60m}) · 6시간 ${pace.settings.max6h}마리 · 연속 ${pace.settings.continuousMaxMinutes}분`}</p>
+        <p><b>지금 쉬는 중 ({pace.active.length})</b></p>
+        {pace.active.length > 0 && <div className="scroll-x"><table className="player-table">
+          <thead><tr><th>플레이어</th><th>풀리는 시각</th><th>사유</th><th>24시간 횟수</th><th></th></tr></thead>
+          <tbody>{pace.active.map((a) => (
+            <tr key={a.playerId}><td>{a.nickname} <small className="muted">{a.playerId}</small></td><td>{when(a.cooldownUntil)}</td>
+              <td>{a.reasonText.join(' · ')}</td><td>{a.cooldownCount24h}</td>
+              <td><button type="button" onClick={() => release(a)}>해제</button></td></tr>
+          ))}</tbody>
+        </table></div>}
+        <p><b>최근 기록</b></p>
+        {pace.events.length === 0 ? <p className="muted">기록 없음</p> : <div className="scroll-x"><table className="player-table">
+          <thead><tr><th>시각</th><th>플레이어</th><th>단계</th><th>사유</th><th>숫자</th><th>풀리는 시각</th></tr></thead>
+          <tbody>{pace.events.map((e) => (
+            <tr key={e.id}><td>{when(e.createdAt)}</td><td>{e.nickname}</td><td>{PACE_KIND_LABEL[e.kind] || e.kind}</td>
+              <td>{e.reasonText.join(' · ')}</td>
+              <td><small>10분 {e.metrics?.catches10m} · 1시간 {e.metrics?.catches60m} · 6시간 {e.metrics?.catches6h} · 연속 {e.metrics?.continuousMinutes}분
+                · 성공 {e.metrics?.successCount}/{e.metrics?.successSample} · 박자 편차 {e.metrics?.timingStddevMs}ms</small></td>
+              <td>{when(e.cooldownUntil)}</td></tr>
+          ))}</tbody>
+        </table></div>}
+      </>}
     </div>
   );
 }

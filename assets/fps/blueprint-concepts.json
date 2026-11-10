@@ -1,0 +1,567 @@
+[
+  {
+    "id": "rifle",
+    "concept_name_ko": "느티 능선",
+    "concept_name_en": "Zelkova Ridge",
+    "silhouette_features": [
+      "slim receiver",
+      "swept wood stock",
+      "curved magazine",
+      "tapered handguard"
+    ],
+    "palette_material": "jade enamel, walnut, aged brass",
+    "orthographic_layout": {
+      "side": "arched receiver / curved cell / long narrow barrel / swept stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "arched receiver / curved cell / long narrow barrel / swept stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: rifle. Design Zelkova Ridge (느티 능선), with slim receiver; swept wood stock; curved magazine; tapered handguard. Materials: jade enamel, walnut, aged brass. Side view: arched receiver / curved cell / long narrow barrel / swept stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "smg",
+    "concept_name_ko": "골목 제비",
+    "concept_name_en": "Alley Swallow",
+    "silhouette_features": [
+      "short rounded receiver",
+      "forward magazine",
+      "looped rear stock"
+    ],
+    "palette_material": "sage enamel, canvas, brass",
+    "orthographic_layout": {
+      "side": "compact body / straight magazine / short shroud / open loop stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "compact body / straight magazine / short shroud / open loop stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: smg. Design Alley Swallow (골목 제비), with short rounded receiver; forward magazine; looped rear stock. Materials: sage enamel, canvas, brass. Side view: compact body / straight magazine / short shroud / open loop stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "pistol",
+    "concept_name_ko": "매화 한 점",
+    "concept_name_en": "Plum Dot",
+    "silhouette_features": [
+      "low stepped slide",
+      "rounded grip",
+      "small muzzle collar"
+    ],
+    "palette_material": "cream ceramic, jade, dark walnut",
+    "orthographic_layout": {
+      "side": "stepped slide / grip magazine / short barrel / no stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "stepped slide / grip magazine / short barrel / no stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: pistol. Design Plum Dot (매화 한 점), with low stepped slide; rounded grip; small muzzle collar. Materials: cream ceramic, jade, dark walnut. Side view: stepped slide / grip magazine / short barrel / no stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "sniper",
+    "concept_name_ko": "고요한 처마",
+    "concept_name_en": "Quiet Eave",
+    "silhouette_features": [
+      "long fine barrel",
+      "large scope",
+      "deep cheek stock",
+      "short magazine"
+    ],
+    "palette_material": "teal steel, walnut, brass",
+    "orthographic_layout": {
+      "side": "slender receiver / short magazine / long barrel / high cheek stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "slender receiver / short magazine / long barrel / high cheek stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: sniper. Design Quiet Eave (고요한 처마), with long fine barrel; large scope; deep cheek stock; short magazine. Materials: teal steel, walnut, brass. Side view: slender receiver / short magazine / long barrel / high cheek stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "shotgun",
+    "concept_name_ko": "장작 난로",
+    "concept_name_en": "Hearth Log",
+    "silhouette_features": [
+      "broad ribbed pump",
+      "paired barrel and lower tube",
+      "solid stock"
+    ],
+    "palette_material": "smoked walnut, jade steel, brass",
+    "orthographic_layout": {
+      "side": "round receiver / underbarrel tube / wide muzzle / thick wood stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "round receiver / underbarrel tube / wide muzzle / thick wood stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: shotgun. Design Hearth Log (장작 난로), with broad ribbed pump; paired barrel and lower tube; solid stock. Materials: smoked walnut, jade steel, brass. Side view: round receiver / underbarrel tube / wide muzzle / thick wood stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "whip",
+    "concept_name_ko": "버들 가지",
+    "concept_name_en": "Willow Switch",
+    "silhouette_features": [
+      "long tapered flexible lash",
+      "wrapped narrow handle",
+      "brass pommel"
+    ],
+    "palette_material": "willow green, woven canvas, brass",
+    "orthographic_layout": {
+      "side": "wrapped handle / no magazine / tapered lash / no stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "wrapped handle / no magazine / tapered lash / no stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: whip. Design Willow Switch (버들 가지), with long tapered flexible lash; wrapped narrow handle; brass pommel. Materials: willow green, woven canvas, brass. Side view: wrapped handle / no magazine / tapered lash / no stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "bat",
+    "concept_name_ko": "동네 타자",
+    "concept_name_en": "Neighborhood Batter",
+    "silhouette_features": [
+      "long tapered timber club",
+      "broad rounded striking end",
+      "wrapped grip"
+    ],
+    "palette_material": "honey wood, cream canvas, jade",
+    "orthographic_layout": {
+      "side": "continuous wood body / no magazine / rounded striking end / wrapped handle",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "continuous wood body / no magazine / rounded striking end / wrapped handle",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: bat. Design Neighborhood Batter (동네 타자), with long tapered timber club; broad rounded striking end; wrapped grip. Materials: honey wood, cream canvas, jade. Side view: continuous wood body / no magazine / rounded striking end / wrapped handle. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "flamethrower",
+    "concept_name_ko": "온돌 바람",
+    "concept_name_en": "Ondol Breeze",
+    "silhouette_features": [
+      "wide nozzle bell",
+      "lower cylindrical tank",
+      "arched carry handle",
+      "stub stock"
+    ],
+    "palette_material": "copper, jade enamel, canvas",
+    "orthographic_layout": {
+      "side": "boxy body / lower fuel tank / bell nozzle / short padded stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "boxy body / lower fuel tank / bell nozzle / short padded stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: flamethrower. Design Ondol Breeze (온돌 바람), with wide nozzle bell; lower cylindrical tank; arched carry handle; stub stock. Materials: copper, jade enamel, canvas. Side view: boxy body / lower fuel tank / bell nozzle / short padded stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "carbine",
+    "concept_name_ko": "솔잎 길",
+    "concept_name_en": "Pine Path",
+    "silhouette_features": [
+      "short tapered fore-end",
+      "slim straight magazine",
+      "angular shoulder stock"
+    ],
+    "palette_material": "pine green, pale wood, brass",
+    "orthographic_layout": {
+      "side": "compact receiver / straight magazine / short barrel / angled stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "compact receiver / straight magazine / short barrel / angled stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: carbine. Design Pine Path (솔잎 길), with short tapered fore-end; slim straight magazine; angular shoulder stock. Materials: pine green, pale wood, brass. Side view: compact receiver / straight magazine / short barrel / angled stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "ak_rifle",
+    "concept_name_ko": "단풍 굽이",
+    "concept_name_en": "Maple Bend",
+    "silhouette_features": [
+      "deep curved magazine",
+      "wooden foregrip",
+      "broad sloped stock"
+    ],
+    "palette_material": "ochre wood, dark jade steel, brass",
+    "orthographic_layout": {
+      "side": "rounded receiver / curved magazine / exposed barrel / solid sloped stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "rounded receiver / curved magazine / exposed barrel / solid sloped stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: ak_rifle. Design Maple Bend (단풍 굽이), with deep curved magazine; wooden foregrip; broad sloped stock. Materials: ochre wood, dark jade steel, brass. Side view: rounded receiver / curved magazine / exposed barrel / solid sloped stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "bullpup",
+    "concept_name_ko": "돌담 제비",
+    "concept_name_en": "Stonewall Swallow",
+    "silhouette_features": [
+      "rear magazine behind grip",
+      "high carry bridge",
+      "blunt short nose"
+    ],
+    "palette_material": "stone cream, jade, walnut",
+    "orthographic_layout": {
+      "side": "compact rear receiver / rear magazine / short forward barrel / integrated butt",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "compact rear receiver / rear magazine / short forward barrel / integrated butt",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: bullpup. Design Stonewall Swallow (돌담 제비), with rear magazine behind grip; high carry bridge; blunt short nose. Materials: stone cream, jade, walnut. Side view: compact rear receiver / rear magazine / short forward barrel / integrated butt. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "dmr",
+    "concept_name_ko": "대나무 눈금",
+    "concept_name_en": "Bamboo Sight",
+    "silhouette_features": [
+      "long slim fore-end",
+      "small scope",
+      "open thumbhole stock"
+    ],
+    "palette_material": "bamboo wood, muted jade, brass",
+    "orthographic_layout": {
+      "side": "narrow receiver / shallow magazine / long barrel / thumbhole stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "narrow receiver / shallow magazine / long barrel / thumbhole stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: dmr. Design Bamboo Sight (대나무 눈금), with long slim fore-end; small scope; open thumbhole stock. Materials: bamboo wood, muted jade, brass. Side view: narrow receiver / shallow magazine / long barrel / thumbhole stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "lmg",
+    "concept_name_ko": "시장 수레",
+    "concept_name_en": "Market Cart",
+    "silhouette_features": [
+      "large lower drum",
+      "broad vented fore-end",
+      "carry handle",
+      "thick stock"
+    ],
+    "palette_material": "deep green, brass, canvas",
+    "orthographic_layout": {
+      "side": "heavy receiver / round drum / long shrouded barrel / wide stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "heavy receiver / round drum / long shrouded barrel / wide stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: lmg. Design Market Cart (시장 수레), with large lower drum; broad vented fore-end; carry handle; thick stock. Materials: deep green, brass, canvas. Side view: heavy receiver / round drum / long shrouded barrel / wide stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "micro_smg",
+    "concept_name_ko": "참새 매듭",
+    "concept_name_en": "Sparrow Knot",
+    "silhouette_features": [
+      "very short upper body",
+      "magazine grip",
+      "wire loop stock"
+    ],
+    "palette_material": "jade, warm ivory, canvas",
+    "orthographic_layout": {
+      "side": "tiny receiver / grip magazine / stub barrel / thin loop stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "tiny receiver / grip magazine / stub barrel / thin loop stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: micro_smg. Design Sparrow Knot (참새 매듭), with very short upper body; magazine grip; wire loop stock. Materials: jade, warm ivory, canvas. Side view: tiny receiver / grip magazine / stub barrel / thin loop stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "pdw",
+    "concept_name_ko": "달문 고리",
+    "concept_name_en": "Moon Gate",
+    "silhouette_features": [
+      "oval thumbhole frame",
+      "top bridge",
+      "compact forward magazine"
+    ],
+    "palette_material": "cream enamel, green wood, brass",
+    "orthographic_layout": {
+      "side": "oval frame body / short forward magazine / recessed muzzle / integral loop stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "oval frame body / short forward magazine / recessed muzzle / integral loop stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: pdw. Design Moon Gate (달문 고리), with oval thumbhole frame; top bridge; compact forward magazine. Materials: cream enamel, green wood, brass. Side view: oval frame body / short forward magazine / recessed muzzle / integral loop stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "heavy_pistol",
+    "concept_name_ko": "돌확",
+    "concept_name_en": "Stone Mortar",
+    "silhouette_features": [
+      "deep broad slide",
+      "squared muzzle collar",
+      "thick rounded grip"
+    ],
+    "palette_material": "dark jade, warm brass, walnut",
+    "orthographic_layout": {
+      "side": "deep slide / grip magazine / broad barrel / no stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "deep slide / grip magazine / broad barrel / no stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: heavy_pistol. Design Stone Mortar (돌확), with deep broad slide; squared muzzle collar; thick rounded grip. Materials: dark jade, warm brass, walnut. Side view: deep slide / grip magazine / broad barrel / no stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "revolver",
+    "concept_name_ko": "오동 달",
+    "concept_name_en": "Paulownia Moon",
+    "silhouette_features": [
+      "visible round cylinder",
+      "long top rib",
+      "curved wood grip"
+    ],
+    "palette_material": "brass, jade patina, walnut",
+    "orthographic_layout": {
+      "side": "open frame / circular cylinder / slender barrel / no stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "open frame / circular cylinder / slender barrel / no stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: revolver. Design Paulownia Moon (오동 달), with visible round cylinder; long top rib; curved wood grip. Materials: brass, jade patina, walnut. Side view: open frame / circular cylinder / slender barrel / no stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "auto_shotgun",
+    "concept_name_ko": "솥뚜껑",
+    "concept_name_en": "Pot Lid",
+    "silhouette_features": [
+      "broad receiver",
+      "large detachable drum",
+      "short vented barrel",
+      "flat stock"
+    ],
+    "palette_material": "blackened jade, honey wood, brass",
+    "orthographic_layout": {
+      "side": "wide receiver / lower drum / vented barrel / flat wood stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "wide receiver / lower drum / vented barrel / flat wood stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: auto_shotgun. Design Pot Lid (솥뚜껑), with broad receiver; large detachable drum; short vented barrel; flat stock. Materials: blackened jade, honey wood, brass. Side view: wide receiver / lower drum / vented barrel / flat wood stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "laser_pistol",
+    "concept_name_ko": "반딧불 씨앗",
+    "concept_name_en": "Firefly Seed",
+    "silhouette_features": [
+      "seed-shaped enclosed emitter",
+      "translucent rear cell",
+      "curved grip"
+    ],
+    "palette_material": "jade ceramic, amber glass, brass",
+    "orthographic_layout": {
+      "side": "oval shell / grip cell / inset emitter / no stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "oval shell / grip cell / inset emitter / no stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: laser_pistol. Design Firefly Seed (반딧불 씨앗), with seed-shaped enclosed emitter; translucent rear cell; curved grip. Materials: jade ceramic, amber glass, brass. Side view: oval shell / grip cell / inset emitter / no stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "laser_smg",
+    "concept_name_ko": "물결 고리",
+    "concept_name_en": "Ripple Loop",
+    "silhouette_features": [
+      "open circular coil around barrel",
+      "compact rear housing",
+      "vertical cell"
+    ],
+    "palette_material": "seafoam ceramic, copper, cream",
+    "orthographic_layout": {
+      "side": "open coil body / vertical cell / inner emitter / loop stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "open coil body / vertical cell / inner emitter / loop stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: laser_smg. Design Ripple Loop (물결 고리), with open circular coil around barrel; compact rear housing; vertical cell. Materials: seafoam ceramic, copper, cream. Side view: open coil body / vertical cell / inner emitter / loop stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "laser_carbine",
+    "concept_name_ko": "처마 쌍선",
+    "concept_name_en": "Eave Twinrail",
+    "silhouette_features": [
+      "two parallel upper rails",
+      "suspended capsule chamber",
+      "short forked stock"
+    ],
+    "palette_material": "ivory ceramic, jade glass, brass",
+    "orthographic_layout": {
+      "side": "twin rails / lower cell / central emitter / split stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "twin rails / lower cell / central emitter / split stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: laser_carbine. Design Eave Twinrail (처마 쌍선), with two parallel upper rails; suspended capsule chamber; short forked stock. Materials: ivory ceramic, jade glass, brass. Side view: twin rails / lower cell / central emitter / split stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "laser_rifle",
+    "concept_name_ko": "연꽃 겹집",
+    "concept_name_en": "Lotus Lamina",
+    "silhouette_features": [
+      "overlapping petal plates",
+      "axial chamber",
+      "long solid shoulder stock"
+    ],
+    "palette_material": "celadon, copper, warm wood",
+    "orthographic_layout": {
+      "side": "layered shell / lower cell / slim emitter / solid stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "layered shell / lower cell / slim emitter / solid stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: laser_rifle. Design Lotus Lamina (연꽃 겹집), with overlapping petal plates; axial chamber; long solid shoulder stock. Materials: celadon, copper, warm wood. Side view: layered shell / lower cell / slim emitter / solid stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "laser_marksman",
+    "concept_name_ko": "수정 다리",
+    "concept_name_en": "Crystal Bridge",
+    "silhouette_features": [
+      "open bridge receiver",
+      "rectangular suspended crystal",
+      "narrow scope",
+      "skeleton stock"
+    ],
+    "palette_material": "pale jade glass, brass, walnut",
+    "orthographic_layout": {
+      "side": "bridge frame / lower cell / slender emitter / skeletal stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "bridge frame / lower cell / slender emitter / skeletal stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: laser_marksman. Design Crystal Bridge (수정 다리), with open bridge receiver; rectangular suspended crystal; narrow scope; skeleton stock. Materials: pale jade glass, brass, walnut. Side view: bridge frame / lower cell / slender emitter / skeletal stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "laser_sniper",
+    "concept_name_ko": "별빛 방추",
+    "concept_name_en": "Starlight Spindle",
+    "silhouette_features": [
+      "long spindle chamber",
+      "two spaced focusing rings",
+      "large scope",
+      "cheek stock"
+    ],
+    "palette_material": "deep teal, warm ivory, amber glass",
+    "orthographic_layout": {
+      "side": "spindle housing / compact cell / long emitter / raised cheek stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "spindle housing / compact cell / long emitter / raised cheek stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: laser_sniper. Design Starlight Spindle (별빛 방추), with long spindle chamber; two spaced focusing rings; large scope; cheek stock. Materials: deep teal, warm ivory, amber glass. Side view: spindle housing / compact cell / long emitter / raised cheek stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "laser_scattergun",
+    "concept_name_ko": "꽃받침",
+    "concept_name_en": "Flower Calyx",
+    "silhouette_features": [
+      "flared cup emitter",
+      "three enclosing chamber ribs",
+      "broad short stock"
+    ],
+    "palette_material": "jade ceramic, copper, cream",
+    "orthographic_layout": {
+      "side": "ribbed cup body / lower cell / wide aperture / short solid stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "ribbed cup body / lower cell / wide aperture / short solid stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: laser_scattergun. Design Flower Calyx (꽃받침), with flared cup emitter; three enclosing chamber ribs; broad short stock. Materials: jade ceramic, copper, cream. Side view: ribbed cup body / lower cell / wide aperture / short solid stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "laser_lmg",
+    "concept_name_ko": "물레 방아",
+    "concept_name_en": "Waterwheel",
+    "silhouette_features": [
+      "large side ring chamber",
+      "heavy rectangular cooling fins",
+      "carry handle"
+    ],
+    "palette_material": "verdigris, honey brass, canvas",
+    "orthographic_layout": {
+      "side": "heavy finned housing / lower cell / forward emitter / thick stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "heavy finned housing / lower cell / forward emitter / thick stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: laser_lmg. Design Waterwheel (물레 방아), with large side ring chamber; heavy rectangular cooling fins; carry handle. Materials: verdigris, honey brass, canvas. Side view: heavy finned housing / lower cell / forward emitter / thick stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "laser_lance",
+    "concept_name_ko": "학의 부리",
+    "concept_name_en": "Crane Beak",
+    "silhouette_features": [
+      "long tapered pronged emitter",
+      "triangular open chamber",
+      "narrow stock"
+    ],
+    "palette_material": "ivory ceramic, jade, brass",
+    "orthographic_layout": {
+      "side": "triangular frame / lower cell / long forked emitter / slim stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "triangular frame / lower cell / long forked emitter / slim stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: laser_lance. Design Crane Beak (학의 부리), with long tapered pronged emitter; triangular open chamber; narrow stock. Materials: ivory ceramic, jade, brass. Side view: triangular frame / lower cell / long forked emitter / slim stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "laser_repeater",
+    "concept_name_ko": "등잔 나선",
+    "concept_name_en": "Lantern Helix",
+    "silhouette_features": [
+      "visible helical coil",
+      "rounded lantern chamber",
+      "lever-like lower guard"
+    ],
+    "palette_material": "amber glass, dark jade, brass",
+    "orthographic_layout": {
+      "side": "lantern housing / lower cell / short emitter / curved wood stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "lantern housing / lower cell / short emitter / curved wood stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: laser_repeater. Design Lantern Helix (등잔 나선), with visible helical coil; rounded lantern chamber; lever-like lower guard. Materials: amber glass, dark jade, brass. Side view: lantern housing / lower cell / short emitter / curved wood stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "bow",
+    "concept_name_ko": "느티 가지",
+    "concept_name_en": "Zelkova Branch",
+    "silhouette_features": [
+      "long recurved limbs",
+      "wrapped central grip",
+      "fine taut string"
+    ],
+    "palette_material": "zelkova wood, jade cord, brass",
+    "orthographic_layout": {
+      "side": "central riser / no magazine / two curved limbs / taut string, no stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "central riser / no magazine / two curved limbs / taut string, no stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: bow. Design Zelkova Branch (느티 가지), with long recurved limbs; wrapped central grip; fine taut string. Materials: zelkova wood, jade cord, brass. Side view: central riser / no magazine / two curved limbs / taut string, no stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "ricochet_disc",
+    "concept_name_ko": "도깨비 달",
+    "concept_name_en": "Goblin Moon",
+    "silhouette_features": [
+      "broad circular rim",
+      "raised central boss",
+      "three rounded inset arcs"
+    ],
+    "palette_material": "jade enamel, brass, cream",
+    "orthographic_layout": {
+      "side": "single handheld disc / no magazine / rounded rim / no stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "single handheld disc / no magazine / rounded rim / no stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: ricochet_disc. Design Goblin Moon (도깨비 달), with broad circular rim; raised central boss; three rounded inset arcs. Materials: jade enamel, brass, cream. Side view: single handheld disc / no magazine / rounded rim / no stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  },
+  {
+    "id": "lob_bomb",
+    "concept_name_ko": "통통 밤",
+    "concept_name_en": "Bouncing Chestnut",
+    "silhouette_features": [
+      "rounded chestnut body",
+      "short capped fuse",
+      "broad encircling band"
+    ],
+    "palette_material": "chestnut wood, jade enamel, brass",
+    "orthographic_layout": {
+      "side": "single handheld round body / no magazine / capped fuse / no stock",
+      "top": "Show width and alignment of the same assembled parts.",
+      "front": "Show the leading face and cross-section of the same assembled parts."
+    },
+    "part_distinction": "single handheld round body / no magazine / capped fuse / no stock",
+    "reference_prompt": "Fictional game art design only, warm stylized cozy Dongle Seoul FPS, functional readable form with soft bevels, no brands or logos. One single weapon design sheet on neutral cream background. Large complete uncropped orthographic LEFT side view pointing muzzle left where applicable, smaller registered top and front views and a small three-quarter view, clear separate panel boundaries, simple English ID label. Consistent same object in each panel, readable part separation for modeling, no hands or arms, no exploded parts, no ammunition or construction diagrams, no photo, paper perspective, blueprint texture or busy grid. Preserve existing gameplay and animation attachment points. ID: lob_bomb. Design Bouncing Chestnut (통통 밤), with rounded chestnut body; short capped fuse; broad encircling band. Materials: chestnut wood, jade enamel, brass. Side view: single handheld round body / no magazine / capped fuse / no stock. Top view shows the true width and alignment of these components. Front view shows the muzzle or leading face and symmetric cross-section. Keep existing muzzle, sights, magazine, bolt and whip pivots where applicable; no animation or new attack type."
+  }
+]

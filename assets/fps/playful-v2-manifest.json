@@ -1,0 +1,267 @@
+{
+  "weapons": [
+    {
+      "id": "bow",
+      "asset_id": "dongle-bow-v2",
+      "path": "/fps-assets/dongle-bow-v2.glb",
+      "bytes": 237040,
+      "nodes": [
+        "arrow_rest",
+        "bolt",
+        "arrow_nock",
+        "fletching",
+        "fletching.001",
+        "single arrow shaft",
+        "wedge arrowhead",
+        "arrow_visual",
+        "bow_draw",
+        "bow_tip_lower",
+        "brass tip lower",
+        "ivory laminate lower",
+        "laminated limb lower",
+        "bow_limb_lower",
+        "bow_tip_upper",
+        "brass tip upper",
+        "ivory laminate upper",
+        "laminated limb upper",
+        "bow_limb_upper",
+        "bowstring_bottom",
+        "bowstring_top",
+        "compact wrapped grip",
+        "grip binding",
+        "grip binding.001",
+        "grip binding.002",
+        "grip binding.003",
+        "grip binding.004",
+        "magazine",
+        "muzzle",
+        "sight_front",
+        "sight_rear",
+        "weapon",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25,
+          "targets": [
+            "equip_pivot"
+          ]
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25,
+          "targets": [
+            "equip_pivot"
+          ]
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 1,
+          "targets": [
+            "reload_pivot"
+          ]
+        },
+        {
+          "name": "BowRelease",
+          "duration_seconds": 0.25,
+          "targets": [
+            "action_pivot"
+          ]
+        },
+        {
+          "name": "Draw",
+          "duration_seconds": 1,
+          "targets": [
+            "bow_draw",
+            "bow_limb_lower",
+            "bow_limb_upper",
+            "bowstring_bottom",
+            "bowstring_top"
+          ]
+        }
+      ],
+      "throw_release_marker": null
+    },
+    {
+      "id": "ricochet_disc",
+      "asset_id": "dongle-ricochet_disc-v2",
+      "path": "/fps-assets/dongle-ricochet_disc-v2.glb",
+      "bytes": 344396,
+      "nodes": [
+        "bolt",
+        "brass inner edge",
+        "brass outer edge",
+        "jade notched chakram",
+        "magazine",
+        "muzzle",
+        "sight_front",
+        "sight_rear",
+        "weapon",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25,
+          "targets": [
+            "equip_pivot"
+          ]
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25,
+          "targets": [
+            "equip_pivot"
+          ]
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 1,
+          "targets": [
+            "reload_pivot"
+          ]
+        },
+        {
+          "name": "Throw",
+          "duration_seconds": 1,
+          "targets": [
+            "action_pivot"
+          ]
+        }
+      ],
+      "throw_release_marker": 0.4
+    },
+    {
+      "id": "lob_bomb",
+      "asset_id": "dongle-lob_bomb-v2",
+      "path": "/fps-assets/dongle-lob_bomb-v2.glb",
+      "bytes": 349380,
+      "nodes": [
+        "bolt",
+        "brass cap",
+        "fuse tip",
+        "magazine",
+        "muzzle",
+        "round jade grenade",
+        "shell seam",
+        "shell seam.001",
+        "shell seam.002",
+        "shell seam.003",
+        "shell seam.004",
+        "shell seam.005",
+        "shell seam.006",
+        "shell seam.007",
+        "shell seam.008",
+        "shell seam.009",
+        "shell seam.010",
+        "shell seam.011",
+        "shell seam.012",
+        "shell seam.013",
+        "shell seam.014",
+        "shell seam.015",
+        "shell seam.016",
+        "shell seam.017",
+        "shell seam.018",
+        "shell seam.019",
+        "shell seam.020",
+        "shell seam.021",
+        "shell seam.022",
+        "shell seam.023",
+        "shell seam.024",
+        "shell seam.025",
+        "shell seam.026",
+        "shell seam.027",
+        "shell seam.028",
+        "shell seam.029",
+        "shell seam.030",
+        "shell seam.031",
+        "shell seam.032",
+        "shell seam.033",
+        "shell seam.034",
+        "shell seam.035",
+        "shell seam.036",
+        "shell seam.037",
+        "shell seam.038",
+        "shell seam.039",
+        "shell seam.040",
+        "shell seam.041",
+        "shell seam.042",
+        "shell seam.043",
+        "shell seam.044",
+        "shell seam.045",
+        "shell seam.046",
+        "shell seam.047",
+        "shell seam.048",
+        "shell seam.049",
+        "shell seam.050",
+        "shell seam.051",
+        "shell seam.052",
+        "shell seam.053",
+        "shell seam.054",
+        "shell seam.055",
+        "shell seam.056",
+        "shell seam.057",
+        "shell seam.058",
+        "shell seam.059",
+        "shell seam.060",
+        "shell seam.061",
+        "shell seam.062",
+        "shell seam.063",
+        "shell seam.064",
+        "shell seam.065",
+        "shell seam.066",
+        "shell seam.067",
+        "shell seam.068",
+        "shell seam.069",
+        "shell seam.070",
+        "shell seam.071",
+        "short fuse",
+        "sight_front",
+        "sight_rear",
+        "weapon",
+        "action_pivot",
+        "reload_pivot",
+        "equip_pivot",
+        "viewmodel"
+      ],
+      "animations": [
+        {
+          "name": "Equip",
+          "duration_seconds": 0.25,
+          "targets": [
+            "equip_pivot"
+          ]
+        },
+        {
+          "name": "Holster",
+          "duration_seconds": 0.25,
+          "targets": [
+            "equip_pivot"
+          ]
+        },
+        {
+          "name": "Reload",
+          "duration_seconds": 1,
+          "targets": [
+            "reload_pivot"
+          ]
+        },
+        {
+          "name": "Throw",
+          "duration_seconds": 1,
+          "targets": [
+            "action_pivot"
+          ]
+        }
+      ],
+      "throw_release_marker": 0.4
+    }
+  ]
+}

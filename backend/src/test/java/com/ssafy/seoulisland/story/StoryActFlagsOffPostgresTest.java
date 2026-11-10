@@ -15,29 +15,32 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 
 /** 막 스위치를 끄면 그 막으로 새로 넘어가는 것만 막고, 기록은 남겨 두었다가 다시 켜면(= 다음 조회) 이어 간다. */
-@SpringBootTest(properties = {"app.story.acts.prologue=false", "app.story.acts.act4=false"})
+@SpringBootTest(properties = {"app.story.acts.prologue=false", "app.story.acts.act5=false"})
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = PostgresInitializer.class)
 class StoryActFlagsOffPostgresTest {
     @Autowired JdbcTemplate jdbc;
-    @Autowired ContentPassportService passport;
+    @Autowired FinaleService finale;
     @Autowired MainStoryService story;
     @Autowired TransactionTemplate tx;
 
     @Test
-    void act4OffKeepsCompletedPassportInAct3WithRecords() {
+    void act5OffKeepsAClearedAccountInAct3() {
         UUID p = player();
         jdbc.update("""
                 INSERT INTO main_story_progress(player_id,enrollment_type,status,current_chapter,max_reached_chapter,current_step,completed_at)
                 VALUES (?,'NEW_ACCOUNT','COMPLETED',6,6,'COMPLETED',now())
                 """, p);
-        jdbc.update("""
-                INSERT INTO player_passport_entries(player_id,item_code,evidence_type,evidence_id)
-                SELECT ?,code,'TEST',code FROM content_passport_items WHERE required
-                """, p);
-        var view = tx.execute(s -> passport.get(p));
-        assertThat(view.complete()).isTrue();
+        tx.executeWithoutResult(s -> finale.evaluate(p));
         assertThat(jdbc.queryForObject("SELECT act FROM main_story_campaign WHERE player_id=?", String.class, p)).isEqualTo("ACT3");
+    }
+
+    @Test
+    void act5OffPreservesALegacyBusinessAccountsPosition() {
+        UUID p = player();
+        jdbc.update("INSERT INTO main_story_campaign(player_id,act) VALUES (?,'ACT4')", p);
+        assertThat(tx.execute(s -> finale.evaluate(p)).eligibleAct()).isFalse();
+        assertThat(jdbc.queryForObject("SELECT act FROM main_story_campaign WHERE player_id=?", String.class, p)).isEqualTo("ACT4");
     }
 
     @Test

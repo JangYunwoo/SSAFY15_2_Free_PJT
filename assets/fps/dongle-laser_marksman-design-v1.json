@@ -1,0 +1,3069 @@
+{
+  "schema": 1,
+  "id": "laser_marksman",
+  "sourceGlb": "frontend/public/fps-assets/dongle-laser_marksman-v1.glb",
+  "reference": "assets/fps/blueprints/laser_marksman.png",
+  "referenceSha": "0cf10d0b3fc91159fba9aa00668cac22a88332e042aa141ccade339380a88df5",
+  "blend": "assets/fps/dongle-laser_marksman-design-v1.blend",
+  "glb": "frontend/public/fps-assets/dongle-laser_marksman-design-v1.glb",
+  "primaryPanel": {
+    "view": "side",
+    "rectPx": [
+      24,
+      65,
+      1485,
+      493
+    ]
+  },
+  "secondaryPanels": [
+    [
+      25,
+      737,
+      610,
+      83
+    ],
+    [
+      676,
+      624,
+      118,
+      276
+    ],
+    [
+      870,
+      624,
+      648,
+      282
+    ]
+  ],
+  "registration": {
+    "originPx": [
+      24,
+      292
+    ],
+    "zAtOrigin": -0.8575,
+    "yAtOrigin": 0,
+    "unitsPerPixel": [
+      0.000805,
+      0.00042
+    ],
+    "lowerUnitsPerPixel": 0.00065,
+    "note": "Side length registered against original. Raised scope and bridge placed laterally away from aim corridor."
+  },
+  "materials": {
+    "jade": {
+      "color": [
+        0.38,
+        0.57,
+        0.38
+      ],
+      "roughness": 0.4
+    },
+    "cream": {
+      "color": [
+        0.88,
+        0.74,
+        0.49
+      ],
+      "roughness": 0.38
+    },
+    "gold": {
+      "color": [
+        0.7,
+        0.36,
+        0.08
+      ],
+      "metallic": 0.55,
+      "roughness": 0.3
+    },
+    "wood": {
+      "color": [
+        0.29,
+        0.105,
+        0.045
+      ],
+      "roughness": 0.5
+    },
+    "crystal": {
+      "color": [
+        0.35,
+        1,
+        0.72
+      ],
+      "emission": [
+        0.14,
+        0.48,
+        0.24
+      ],
+      "roughness": 0.22
+    }
+  },
+  "partrecipes": {
+    "lower wooden chassis": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          113,
+          306
+        ],
+        [
+          165,
+          289
+        ],
+        [
+          478,
+          289
+        ],
+        [
+          538,
+          294
+        ],
+        [
+          584,
+          319
+        ],
+        [
+          756,
+          321
+        ],
+        [
+          793,
+          333
+        ],
+        [
+          839,
+          326
+        ],
+        [
+          924,
+          321
+        ],
+        [
+          982,
+          303
+        ],
+        [
+          1041,
+          280
+        ],
+        [
+          1087,
+          276
+        ],
+        [
+          1122,
+          291
+        ],
+        [
+          1133,
+          323
+        ],
+        [
+          1100,
+          349
+        ],
+        [
+          1044,
+          351
+        ],
+        [
+          1000,
+          346
+        ],
+        [
+          920,
+          346
+        ],
+        [
+          840,
+          345
+        ],
+        [
+          800,
+          357
+        ],
+        [
+          750,
+          365
+        ],
+        [
+          570,
+          365
+        ],
+        [
+          526,
+          390
+        ],
+        [
+          487,
+          399
+        ],
+        [
+          418,
+          384
+        ],
+        [
+          320,
+          384
+        ],
+        [
+          216,
+          382
+        ],
+        [
+          185,
+          369
+        ],
+        [
+          134,
+          366
+        ],
+        [
+          116,
+          349
+        ]
+      ],
+      "depth": 0.075,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "fore cream trim": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          122,
+          329
+        ],
+        [
+          144,
+          297
+        ],
+        [
+          176,
+          290
+        ],
+        [
+          366,
+          290
+        ],
+        [
+          391,
+          298
+        ],
+        [
+          407,
+          312
+        ],
+        [
+          421,
+          302
+        ],
+        [
+          450,
+          291
+        ],
+        [
+          501,
+          286
+        ],
+        [
+          539,
+          299
+        ],
+        [
+          577,
+          318
+        ],
+        [
+          601,
+          326
+        ],
+        [
+          754,
+          326
+        ],
+        [
+          793,
+          341
+        ],
+        [
+          824,
+          331
+        ],
+        [
+          919,
+          331
+        ],
+        [
+          951,
+          316
+        ],
+        [
+          983,
+          287
+        ],
+        [
+          1013,
+          273
+        ],
+        [
+          1047,
+          268
+        ],
+        [
+          1054,
+          287
+        ],
+        [
+          1037,
+          306
+        ],
+        [
+          1003,
+          328
+        ],
+        [
+          982,
+          350
+        ],
+        [
+          963,
+          358
+        ],
+        [
+          843,
+          357
+        ],
+        [
+          812,
+          374
+        ],
+        [
+          789,
+          373
+        ],
+        [
+          777,
+          358
+        ],
+        [
+          599,
+          358
+        ],
+        [
+          567,
+          348
+        ],
+        [
+          527,
+          328
+        ],
+        [
+          488,
+          313
+        ],
+        [
+          450,
+          315
+        ],
+        [
+          421,
+          338
+        ],
+        [
+          396,
+          342
+        ],
+        [
+          377,
+          327
+        ],
+        [
+          169,
+          327
+        ],
+        [
+          146,
+          351
+        ],
+        [
+          122,
+          357
+        ]
+      ],
+      "depth": 0.09,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "fore jade plate": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          180,
+          295
+        ],
+        [
+          209,
+          261
+        ],
+        [
+          248,
+          224
+        ],
+        [
+          278,
+          213
+        ],
+        [
+          460,
+          212
+        ],
+        [
+          482,
+          225
+        ],
+        [
+          491,
+          247
+        ],
+        [
+          477,
+          272
+        ],
+        [
+          451,
+          291
+        ],
+        [
+          419,
+          297
+        ],
+        [
+          397,
+          309
+        ],
+        [
+          382,
+          306
+        ],
+        [
+          375,
+          297
+        ]
+      ],
+      "depth": 0.1,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wood grip": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          931,
+          348
+        ],
+        [
+          993,
+          338
+        ],
+        [
+          1011,
+          353
+        ],
+        [
+          1019,
+          376
+        ],
+        [
+          1039,
+          422
+        ],
+        [
+          1077,
+          492
+        ],
+        [
+          1091,
+          525
+        ],
+        [
+          1086,
+          540
+        ],
+        [
+          1037,
+          557
+        ],
+        [
+          1004,
+          550
+        ],
+        [
+          982,
+          530
+        ],
+        [
+          973,
+          500
+        ],
+        [
+          965,
+          472
+        ],
+        [
+          950,
+          448
+        ],
+        [
+          930,
+          435
+        ],
+        [
+          923,
+          408
+        ]
+      ],
+      "depth": 0.08,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip gold trim": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          980,
+          520
+        ],
+        [
+          1004,
+          540
+        ],
+        [
+          1036,
+          545
+        ],
+        [
+          1082,
+          528
+        ]
+      ],
+      "radius": 0.007,
+      "x": -0.046,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "trigger guard": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          819,
+          357
+        ],
+        [
+          815,
+          387
+        ],
+        [
+          830,
+          424
+        ],
+        [
+          845,
+          437
+        ],
+        [
+          918,
+          438
+        ],
+        [
+          947,
+          425
+        ],
+        [
+          949,
+          388
+        ],
+        [
+          931,
+          358
+        ]
+      ],
+      "radius": 0.007,
+      "x": -0.045,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "trigger": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          876,
+          356
+        ],
+        [
+          914,
+          358
+        ],
+        [
+          913,
+          384
+        ],
+        [
+          905,
+          405
+        ],
+        [
+          880,
+          424
+        ],
+        [
+          887,
+          399
+        ],
+        [
+          891,
+          379
+        ]
+      ],
+      "depth": 0.028,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bridge outer frame": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          478,
+          292
+        ],
+        [
+          510,
+          259
+        ],
+        [
+          545,
+          204
+        ],
+        [
+          568,
+          181
+        ],
+        [
+          590,
+          178
+        ],
+        [
+          936,
+          178
+        ],
+        [
+          958,
+          187
+        ],
+        [
+          981,
+          217
+        ],
+        [
+          1001,
+          229
+        ],
+        [
+          1047,
+          229
+        ]
+      ],
+      "radius": 0.012,
+      "x": -0.055,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bridge lower frame": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          490,
+          312
+        ],
+        [
+          531,
+          294
+        ],
+        [
+          575,
+          330
+        ],
+        [
+          887,
+          331
+        ],
+        [
+          918,
+          312
+        ],
+        [
+          951,
+          274
+        ],
+        [
+          977,
+          251
+        ],
+        [
+          1007,
+          244
+        ],
+        [
+          1047,
+          245
+        ]
+      ],
+      "radius": 0.01,
+      "x": -0.055,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bridge outer frame reverse": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          478,
+          292
+        ],
+        [
+          510,
+          259
+        ],
+        [
+          545,
+          204
+        ],
+        [
+          568,
+          181
+        ],
+        [
+          590,
+          178
+        ],
+        [
+          936,
+          178
+        ],
+        [
+          958,
+          187
+        ],
+        [
+          981,
+          217
+        ],
+        [
+          1001,
+          229
+        ],
+        [
+          1047,
+          229
+        ]
+      ],
+      "radius": 0.012,
+      "x": 0.055,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bridge lower frame reverse": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          490,
+          312
+        ],
+        [
+          531,
+          294
+        ],
+        [
+          575,
+          330
+        ],
+        [
+          887,
+          331
+        ],
+        [
+          918,
+          312
+        ],
+        [
+          951,
+          274
+        ],
+        [
+          977,
+          251
+        ],
+        [
+          1007,
+          244
+        ],
+        [
+          1047,
+          245
+        ]
+      ],
+      "radius": 0.01,
+      "x": 0.055,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "crystal suspension a -1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          665,
+          184
+        ],
+        [
+          665,
+          229
+        ]
+      ],
+      "radius": 0.004,
+      "x": -0.054,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "crystal suspension b -1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          841,
+          184
+        ],
+        [
+          841,
+          229
+        ]
+      ],
+      "radius": 0.004,
+      "x": -0.054,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "crystal suspension a 1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          665,
+          184
+        ],
+        [
+          665,
+          229
+        ]
+      ],
+      "radius": 0.004,
+      "x": 0.054,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "crystal suspension b 1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          841,
+          184
+        ],
+        [
+          841,
+          229
+        ]
+      ],
+      "radius": 0.004,
+      "x": 0.054,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "floating bridge crystal": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "crystal",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          643,
+          228
+        ],
+        [
+          865,
+          228
+        ],
+        [
+          883,
+          244
+        ],
+        [
+          883,
+          277
+        ],
+        [
+          865,
+          294
+        ],
+        [
+          643,
+          294
+        ],
+        [
+          624,
+          278
+        ],
+        [
+          624,
+          244
+        ]
+      ],
+      "depth": 0.115,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "crystal star": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          752,
+          240
+        ],
+        [
+          761,
+          254
+        ],
+        [
+          778,
+          261
+        ],
+        [
+          761,
+          268
+        ],
+        [
+          752,
+          283
+        ],
+        [
+          744,
+          268
+        ],
+        [
+          728,
+          261
+        ],
+        [
+          744,
+          254
+        ]
+      ],
+      "depth": 0.012,
+      "bevel": 0.001,
+      "x": -0.063,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "scope tube": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          647,
+          118
+        ],
+        [
+          984,
+          118
+        ]
+      ],
+      "radius": 0.021,
+      "x": -0.055,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "scope collar 0": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          647,
+          91
+        ],
+        [
+          647,
+          144
+        ]
+      ],
+      "radius": 0.005,
+      "x": -0.055,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "scope collar 1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          776,
+          91
+        ],
+        [
+          776,
+          144
+        ]
+      ],
+      "radius": 0.005,
+      "x": -0.055,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "scope collar 2": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          923,
+          91
+        ],
+        [
+          923,
+          144
+        ]
+      ],
+      "radius": 0.005,
+      "x": -0.055,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "scope collar 3": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          987,
+          91
+        ],
+        [
+          987,
+          144
+        ]
+      ],
+      "radius": 0.005,
+      "x": -0.055,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "scope pedestal 777": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          777,
+          146
+        ],
+        [
+          777,
+          173
+        ]
+      ],
+      "radius": 0.008,
+      "x": -0.055,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "scope pedestal 922": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          922,
+          146
+        ],
+        [
+          922,
+          173
+        ]
+      ],
+      "radius": 0.008,
+      "x": -0.055,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "fork stock connector": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          1054,
+          245
+        ],
+        [
+          1118,
+          238
+        ],
+        [
+          1142,
+          253
+        ],
+        [
+          1143,
+          341
+        ],
+        [
+          1105,
+          350
+        ],
+        [
+          1056,
+          334
+        ]
+      ],
+      "depth": 0.075,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock upper beam": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          1126,
+          270
+        ],
+        [
+          1414,
+          230
+        ],
+        [
+          1442,
+          231
+        ]
+      ],
+      "radius": 0.012,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock lower beam": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          1126,
+          333
+        ],
+        [
+          1216,
+          348
+        ],
+        [
+          1300,
+          385
+        ],
+        [
+          1386,
+          439
+        ],
+        [
+          1414,
+          463
+        ]
+      ],
+      "radius": 0.012,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock vertical butt": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          1420,
+          230
+        ],
+        [
+          1412,
+          462
+        ]
+      ],
+      "radius": 0.018,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock inner brace": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          1235,
+          347
+        ],
+        [
+          1276,
+          270
+        ]
+      ],
+      "radius": 0.009,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock back trim": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          1447,
+          230
+        ],
+        [
+          1439,
+          466
+        ]
+      ],
+      "radius": 0.015,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle casing": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          29,
+          247
+        ],
+        [
+          124,
+          247
+        ],
+        [
+          141,
+          267
+        ],
+        [
+          140,
+          320
+        ],
+        [
+          124,
+          340
+        ],
+        [
+          29,
+          340
+        ]
+      ],
+      "depth": 0.09,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle glow": {
+      "kind": "ellipsoid",
+      "owner": "chassis",
+      "material": "crystal",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "center": [
+        30,
+        293
+      ],
+      "radii": [
+        11,
+        30
+      ],
+      "depth": 0.06,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower cell center": {
+      "kind": "contour",
+      "owner": "energy cell",
+      "material": "crystal",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          548,
+          402
+        ],
+        [
+          754,
+          402
+        ],
+        [
+          772,
+          415
+        ],
+        [
+          772,
+          473
+        ],
+        [
+          754,
+          488
+        ],
+        [
+          548,
+          488
+        ],
+        [
+          530,
+          472
+        ],
+        [
+          530,
+          417
+        ]
+      ],
+      "depth": 0.085,
+      "bevel": 0.001,
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower cell band 595": {
+      "kind": "contour",
+      "owner": "cell base",
+      "material": "gold",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          582,
+          366
+        ],
+        [
+          608,
+          366
+        ],
+        [
+          608,
+          493
+        ],
+        [
+          582,
+          493
+        ]
+      ],
+      "depth": 0.1,
+      "bevel": 0.001,
+      "originalNodeIndex": 9,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower cell band 731": {
+      "kind": "contour",
+      "owner": "cell base",
+      "material": "gold",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          718,
+          366
+        ],
+        [
+          744,
+          366
+        ],
+        [
+          744,
+          493
+        ],
+        [
+          718,
+          493
+        ]
+      ],
+      "depth": 0.1,
+      "bevel": 0.001,
+      "originalNodeIndex": 9,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower cell diamond": {
+      "kind": "contour",
+      "owner": "energy cell",
+      "material": "cream",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "points": [
+        [
+          664,
+          419
+        ],
+        [
+          680,
+          439
+        ],
+        [
+          697,
+          448
+        ],
+        [
+          680,
+          455
+        ],
+        [
+          664,
+          474
+        ],
+        [
+          650,
+          455
+        ],
+        [
+          633,
+          448
+        ],
+        [
+          650,
+          439
+        ]
+      ],
+      "depth": 0.014,
+      "bevel": 0.001,
+      "x": -0.055,
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bolt rivet": {
+      "kind": "ellipsoid",
+      "owner": "bolt slide",
+      "material": "gold",
+      "animationOwner": "bolt",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual color boundaries and feature centers"
+      },
+      "center": [
+        442,
+        345
+      ],
+      "radii": [
+        14,
+        14
+      ],
+      "depth": 0.014,
+      "x": -0.055,
+      "originalNodeIndex": 0,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    }
+  },
+  "retainedNodes": [],
+  "retentionReasons": {},
+  "distinctFeatures": [
+    "open gold crystal bridge",
+    "suspended green crystal",
+    "scope",
+    "open braced stock"
+  ],
+  "masks": {
+    "method": "manual tracing of side panel"
+  },
+  "landmarks": {
+    "muzzle": [
+      24,
+      292
+    ],
+    "scope": [
+      647,
+      118
+    ],
+    "bridge": [
+      568,
+      178
+    ],
+    "stock": [
+      1508,
+      345
+    ]
+  },
+  "depthEvidence": "Front and top panels suggest narrow body, axial optic, and centered crystal. AI images disagree on bridge perspective and stock proportions; reverse inferred.",
+  "limitations": "Optic offset laterally for sight corridor. Crystals and floral details are simplified opaque solids.",
+  "renderCameras": {
+    "side": {
+      "orthographicScale": 1.3385332822799683,
+      "pixelProjectionBasis": [
+        [
+          48.21588210761547,
+          191.25981330871582
+        ],
+        [
+          48.75715859234333,
+          191.25981330871582
+        ],
+        [
+          48.21588210761547,
+          191.5421962738037
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "reverse": {
+      "orthographicScale": 1.3385332822799683,
+      "pixelProjectionBasis": [
+        [
+          851.7841279506683,
+          191.25981330871582
+        ],
+        [
+          851.242858171463,
+          191.25981330871582
+        ],
+        [
+          851.7841279506683,
+          191.5421962738037
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "top": {
+      "orthographicScale": 2.1302268505096436,
+      "pixelProjectionBasis": [
+        [
+          451.90120339393616,
+          47.53800630569458
+        ],
+        [
+          451.90120339393616,
+          47.87811040878296
+        ],
+        [
+          451.90120339393616,
+          47.53800630569458
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "underside": {
+      "orthographicScale": 2.1302268505096436,
+      "pixelProjectionBasis": [
+        [
+          448.0989307165146,
+          47.53814935684204
+        ],
+        [
+          448.0989307165146,
+          47.87825345993042
+        ],
+        [
+          448.0989307165146,
+          47.53814935684204
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "front": {
+      "orthographicScale": 0.48718923330307007,
+      "pixelProjectionBasis": [
+        [
+          441.68697595596313,
+          1.2406468391418457
+        ],
+        [
+          441.68697595596313,
+          1.2406468391418457
+        ],
+        [
+          441.68697595596313,
+          2.0165562629699707
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "three-quarter": {
+      "orthographicScale": 1.1003069877624512,
+      "pixelProjectionBasis": [
+        [
+          117.01060384511948,
+          309.834086894989
+        ],
+        [
+          117.45552867650986,
+          309.6541106700897
+        ],
+        [
+          117.01060384511948,
+          310.1531445980072
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    }
+  },
+  "buildReport": {
+    "id": "laser_marksman",
+    "sourceSha": "3fa139fd059ff56d3a72e2b17e4c810a910112f57c54ac6183b3715bd8511cb3",
+    "outputSha": "017fff678dffdeb05891de91d5fe8493543c41b8b4b757ae907c144c674da8f8",
+    "bytes": 1262004,
+    "originalBytesRetained": 112156,
+    "newTriangles": 13016,
+    "generatedSolidCount": 37,
+    "partTopology": [
+      {
+        "part": "lower wooden chassis",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0024120698176675
+      },
+      {
+        "part": "fore cream trim",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.001437068337148377
+      },
+      {
+        "part": "fore jade plate",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0007311279154341586
+      },
+      {
+        "part": "wood grip",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0008457781099182666
+      },
+      {
+        "part": "grip gold trim",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2724470278966475e-05
+      },
+      {
+        "part": "trigger guard",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.7142222467173083e-05
+      },
+      {
+        "part": "trigger",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.9654773718303207e-05
+      },
+      {
+        "part": "bridge outer frame",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00020542020547538415
+      },
+      {
+        "part": "bridge lower frame",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00013818458528105975
+      },
+      {
+        "part": "bridge outer frame reverse",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0002054202054753841
+      },
+      {
+        "part": "bridge lower frame reverse",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00013818458528105966
+      },
+      {
+        "part": "crystal suspension a -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.072012683360109e-07
+      },
+      {
+        "part": "crystal suspension b -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.072001418080666e-07
+      },
+      {
+        "part": "crystal suspension a 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.072012683360098e-07
+      },
+      {
+        "part": "crystal suspension b 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.07200141808069e-07
+      },
+      {
+        "part": "floating bridge crystal",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0006257241889822285
+      },
+      {
+        "part": "crystal star",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.7503332775302677e-06
+      },
+      {
+        "part": "scope tube",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0003589099652887322
+      },
+      {
+        "part": "scope collar 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.6694999910379127e-06
+      },
+      {
+        "part": "scope collar 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.6694999910379116e-06
+      },
+      {
+        "part": "scope collar 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.6694999910379112e-06
+      },
+      {
+        "part": "scope collar 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.6695008202880813e-06
+      },
+      {
+        "part": "scope pedestal 777",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.1772803403393444e-06
+      },
+      {
+        "part": "scope pedestal 922",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.17728034033935e-06
+      },
+      {
+        "part": "fork stock connector",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0002753352971327776
+      },
+      {
+        "part": "stock upper beam",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00011013810620082756
+      },
+      {
+        "part": "stock lower beam",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00010768360070106972
+      },
+      {
+        "part": "stock vertical butt",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00013286444129149093
+      },
+      {
+        "part": "stock inner brace",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.3558946054221983e-05
+      },
+      {
+        "part": "stock back trim",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.402005094606911e-05
+      },
+      {
+        "part": "muzzle casing",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00037700446081748927
+      },
+      {
+        "part": "muzzle glow",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.3796915454470814e-05
+      },
+      {
+        "part": "lower cell center",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0008679300224827005
+      },
+      {
+        "part": "lower cell band 595",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00016612256484209643
+      },
+      {
+        "part": "lower cell band 731",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0001661225280326997
+      },
+      {
+        "part": "lower cell diamond",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.327561919849534e-06
+      },
+      {
+        "part": "bolt rivet",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.9120579302468923e-06
+      }
+    ],
+    "retiredCosmeticNodes": [
+      "emitter barrel",
+      "emitter core",
+      "emitter rim",
+      "grip",
+      "hollow optic",
+      "lower frame",
+      "optic mount",
+      "optic mount.001",
+      "optic support",
+      "optic support.001",
+      "optic support.002",
+      "optic support.003",
+      "receiver panel",
+      "shoulder stock",
+      "stock neck",
+      "twin lower rail",
+      "twin lower rail.001"
+    ],
+    "retainedNodes": [],
+    "renderProof": {
+      "side": ".audit/fps-blueprint-pilot-laser_marksman-side.png",
+      "cosmetic-side": ".audit/fps-blueprint-pilot-laser_marksman-cosmetic-side.png",
+      "reverse": ".audit/fps-blueprint-pilot-laser_marksman-reverse.png",
+      "top": ".audit/fps-blueprint-pilot-laser_marksman-top.png",
+      "underside": ".audit/fps-blueprint-pilot-laser_marksman-underside.png",
+      "front": ".audit/fps-blueprint-pilot-laser_marksman-front.png",
+      "three-quarter": ".audit/fps-blueprint-pilot-laser_marksman-three-quarter.png",
+      "Reload-0.5": ".audit/fps-blueprint-pilot-laser_marksman-reload-0.5.png",
+      "Reload-1.0": ".audit/fps-blueprint-pilot-laser_marksman-reload-1.0.png"
+    },
+    "nodeJsonExact": true,
+    "originalAccessorsExact": true,
+    "originalBinaryPrefixExact": true,
+    "sourceVisibleBounds": {
+      "min": [
+        -0.061000000685453415,
+        -0.20999999344348907,
+        -0.8575000166893005
+      ],
+      "max": [
+        0.05900000035762787,
+        0.17399999499320984,
+        0.3400000035762787
+      ],
+      "dimensions": [
+        0.12000000104308128,
+        0.3839999884366989,
+        1.1975000202655792
+      ]
+    },
+    "outputVisibleBounds": {
+      "min": [
+        -0.07599999755620956,
+        -0.17225000262260437,
+        -0.8615249991416931
+      ],
+      "max": [
+        0.06700000166893005,
+        0.09408000111579895,
+        0.30299896001815796
+      ],
+      "dimensions": [
+        0.14299999922513962,
+        0.2663300037384033,
+        1.164523959159851
+      ]
+    },
+    "dimensionRatios": [
+      1.1916666498511204,
+      0.6935677389539998,
+      0.9724625799184414
+    ],
+    "centralSightRayOccluders": [],
+    "provenance": {
+      "schema": 1,
+      "mode": "verified-existing",
+      "buildInputSha": "6768e1d912e66b9cc37df441db767620bd14105f7c55d74644d631d1fa95a1a6",
+      "builderSha": "ac92f1a1d2fb48fc7b9a235a81a51178d72b7208f5b7cdcf2f7f2d9925587c90",
+      "canonicalizerSha": "ce3712a7b0deb083ee1ab9e7d31148e513ce345dcd20ea44e742f64fec085282",
+      "sourceSha": "3fa139fd059ff56d3a72e2b17e4c810a910112f57c54ac6183b3715bd8511cb3",
+      "outputSha": "017fff678dffdeb05891de91d5fe8493543c41b8b4b757ae907c144c674da8f8",
+      "blend": {
+        "path": "assets/fps/dongle-laser_marksman-design-v1.blend",
+        "sha256": "9e8d0624d2427babe0930c453d23d8b711689b04baf65661c91eabb30c59b05d"
+      },
+      "renderProof": {
+        "side": {
+          "path": ".audit/fps-blueprint-pilot-laser_marksman-side.png",
+          "sha256": "33482ac8995a2500e02261bb76c26c9582c7df1ea2367bc8ed50f8cc2d74b625"
+        },
+        "cosmetic-side": {
+          "path": ".audit/fps-blueprint-pilot-laser_marksman-cosmetic-side.png",
+          "sha256": "3ad01c6a812a3b4df3e09c441bbdde724e465832d031edc22471f6f380cb3418"
+        },
+        "reverse": {
+          "path": ".audit/fps-blueprint-pilot-laser_marksman-reverse.png",
+          "sha256": "df99e28a837955a6a1e31eefa42d7e0c7d05f3d64b1b7a83cf0151ab52187ac6"
+        },
+        "top": {
+          "path": ".audit/fps-blueprint-pilot-laser_marksman-top.png",
+          "sha256": "93bb09dd04704d39da7c46590050728b12b9e4a6d2fed661c331588f8e21ec84"
+        },
+        "underside": {
+          "path": ".audit/fps-blueprint-pilot-laser_marksman-underside.png",
+          "sha256": "2c9d85e6a717790205342b8f3b7bbbb16f2f7bec28b82ee264ce7a2b0a8248e3"
+        },
+        "front": {
+          "path": ".audit/fps-blueprint-pilot-laser_marksman-front.png",
+          "sha256": "d2b34463a800c33876227b264da6c2470832a277aa95b31574bbf4e59074cdb1"
+        },
+        "three-quarter": {
+          "path": ".audit/fps-blueprint-pilot-laser_marksman-three-quarter.png",
+          "sha256": "6341315d90eca7d287072e04d58573997e8be749e5c1daedf4da694b82b4be3e"
+        },
+        "Reload-0.5": {
+          "path": ".audit/fps-blueprint-pilot-laser_marksman-reload-0.5.png",
+          "sha256": "a8bf2c8e3c78820bc2dd5e210968c7636691891df68f3990085b0e188ff9e61f"
+        },
+        "Reload-1.0": {
+          "path": ".audit/fps-blueprint-pilot-laser_marksman-reload-1.0.png",
+          "sha256": "06b139059e135028541cd833f52115b4e310ccaee40207be25db3e20a273a059"
+        }
+      }
+    }
+  },
+  "retiredNodes": [
+    {
+      "node": "emitter barrel",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "lower wooden chassis",
+        "fore cream trim",
+        "fore jade plate",
+        "wood grip",
+        "grip gold trim",
+        "trigger guard",
+        "trigger",
+        "bridge outer frame",
+        "bridge lower frame",
+        "bridge outer frame reverse",
+        "bridge lower frame reverse",
+        "crystal suspension a -1",
+        "crystal suspension b -1",
+        "crystal suspension a 1",
+        "crystal suspension b 1",
+        "floating bridge crystal",
+        "crystal star",
+        "scope tube",
+        "scope collar 0",
+        "scope collar 1",
+        "scope collar 2",
+        "scope collar 3",
+        "scope pedestal 777",
+        "scope pedestal 922",
+        "fork stock connector",
+        "stock upper beam",
+        "stock lower beam",
+        "stock vertical butt",
+        "stock inner brace",
+        "stock back trim",
+        "muzzle casing",
+        "muzzle glow"
+      ]
+    },
+    {
+      "node": "emitter core",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "lower wooden chassis",
+        "fore cream trim",
+        "fore jade plate",
+        "wood grip",
+        "grip gold trim",
+        "trigger guard",
+        "trigger",
+        "bridge outer frame",
+        "bridge lower frame",
+        "bridge outer frame reverse",
+        "bridge lower frame reverse",
+        "crystal suspension a -1",
+        "crystal suspension b -1",
+        "crystal suspension a 1",
+        "crystal suspension b 1",
+        "floating bridge crystal",
+        "crystal star",
+        "scope tube",
+        "scope collar 0",
+        "scope collar 1",
+        "scope collar 2",
+        "scope collar 3",
+        "scope pedestal 777",
+        "scope pedestal 922",
+        "fork stock connector",
+        "stock upper beam",
+        "stock lower beam",
+        "stock vertical butt",
+        "stock inner brace",
+        "stock back trim",
+        "muzzle casing",
+        "muzzle glow"
+      ]
+    },
+    {
+      "node": "emitter rim",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "lower wooden chassis",
+        "fore cream trim",
+        "fore jade plate",
+        "wood grip",
+        "grip gold trim",
+        "trigger guard",
+        "trigger",
+        "bridge outer frame",
+        "bridge lower frame",
+        "bridge outer frame reverse",
+        "bridge lower frame reverse",
+        "crystal suspension a -1",
+        "crystal suspension b -1",
+        "crystal suspension a 1",
+        "crystal suspension b 1",
+        "floating bridge crystal",
+        "crystal star",
+        "scope tube",
+        "scope collar 0",
+        "scope collar 1",
+        "scope collar 2",
+        "scope collar 3",
+        "scope pedestal 777",
+        "scope pedestal 922",
+        "fork stock connector",
+        "stock upper beam",
+        "stock lower beam",
+        "stock vertical butt",
+        "stock inner brace",
+        "stock back trim",
+        "muzzle casing",
+        "muzzle glow"
+      ]
+    },
+    {
+      "node": "grip",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "lower wooden chassis",
+        "fore cream trim",
+        "fore jade plate",
+        "wood grip",
+        "grip gold trim",
+        "trigger guard",
+        "trigger",
+        "bridge outer frame",
+        "bridge lower frame",
+        "bridge outer frame reverse",
+        "bridge lower frame reverse",
+        "crystal suspension a -1",
+        "crystal suspension b -1",
+        "crystal suspension a 1",
+        "crystal suspension b 1",
+        "floating bridge crystal",
+        "crystal star",
+        "scope tube",
+        "scope collar 0",
+        "scope collar 1",
+        "scope collar 2",
+        "scope collar 3",
+        "scope pedestal 777",
+        "scope pedestal 922",
+        "fork stock connector",
+        "stock upper beam",
+        "stock lower beam",
+        "stock vertical butt",
+        "stock inner brace",
+        "stock back trim",
+        "muzzle casing",
+        "muzzle glow"
+      ]
+    },
+    {
+      "node": "hollow optic",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "lower wooden chassis",
+        "fore cream trim",
+        "fore jade plate",
+        "wood grip",
+        "grip gold trim",
+        "trigger guard",
+        "trigger",
+        "bridge outer frame",
+        "bridge lower frame",
+        "bridge outer frame reverse",
+        "bridge lower frame reverse",
+        "crystal suspension a -1",
+        "crystal suspension b -1",
+        "crystal suspension a 1",
+        "crystal suspension b 1",
+        "floating bridge crystal",
+        "crystal star",
+        "scope tube",
+        "scope collar 0",
+        "scope collar 1",
+        "scope collar 2",
+        "scope collar 3",
+        "scope pedestal 777",
+        "scope pedestal 922",
+        "fork stock connector",
+        "stock upper beam",
+        "stock lower beam",
+        "stock vertical butt",
+        "stock inner brace",
+        "stock back trim",
+        "muzzle casing",
+        "muzzle glow"
+      ]
+    },
+    {
+      "node": "lower frame",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "lower wooden chassis",
+        "fore cream trim",
+        "fore jade plate",
+        "wood grip",
+        "grip gold trim",
+        "trigger guard",
+        "trigger",
+        "bridge outer frame",
+        "bridge lower frame",
+        "bridge outer frame reverse",
+        "bridge lower frame reverse",
+        "crystal suspension a -1",
+        "crystal suspension b -1",
+        "crystal suspension a 1",
+        "crystal suspension b 1",
+        "floating bridge crystal",
+        "crystal star",
+        "scope tube",
+        "scope collar 0",
+        "scope collar 1",
+        "scope collar 2",
+        "scope collar 3",
+        "scope pedestal 777",
+        "scope pedestal 922",
+        "fork stock connector",
+        "stock upper beam",
+        "stock lower beam",
+        "stock vertical butt",
+        "stock inner brace",
+        "stock back trim",
+        "muzzle casing",
+        "muzzle glow"
+      ]
+    },
+    {
+      "node": "optic mount",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "lower wooden chassis",
+        "fore cream trim",
+        "fore jade plate",
+        "wood grip",
+        "grip gold trim",
+        "trigger guard",
+        "trigger",
+        "bridge outer frame",
+        "bridge lower frame",
+        "bridge outer frame reverse",
+        "bridge lower frame reverse",
+        "crystal suspension a -1",
+        "crystal suspension b -1",
+        "crystal suspension a 1",
+        "crystal suspension b 1",
+        "floating bridge crystal",
+        "crystal star",
+        "scope tube",
+        "scope collar 0",
+        "scope collar 1",
+        "scope collar 2",
+        "scope collar 3",
+        "scope pedestal 777",
+        "scope pedestal 922",
+        "fork stock connector",
+        "stock upper beam",
+        "stock lower beam",
+        "stock vertical butt",
+        "stock inner brace",
+        "stock back trim",
+        "muzzle casing",
+        "muzzle glow"
+      ]
+    },
+    {
+      "node": "optic mount.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "lower wooden chassis",
+        "fore cream trim",
+        "fore jade plate",
+        "wood grip",
+        "grip gold trim",
+        "trigger guard",
+        "trigger",
+        "bridge outer frame",
+        "bridge lower frame",
+        "bridge outer frame reverse",
+        "bridge lower frame reverse",
+        "crystal suspension a -1",
+        "crystal suspension b -1",
+        "crystal suspension a 1",
+        "crystal suspension b 1",
+        "floating bridge crystal",
+        "crystal star",
+        "scope tube",
+        "scope collar 0",
+        "scope collar 1",
+        "scope collar 2",
+        "scope collar 3",
+        "scope pedestal 777",
+        "scope pedestal 922",
+        "fork stock connector",
+        "stock upper beam",
+        "stock lower beam",
+        "stock vertical butt",
+        "stock inner brace",
+        "stock back trim",
+        "muzzle casing",
+        "muzzle glow"
+      ]
+    },
+    {
+      "node": "optic support",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "lower wooden chassis",
+        "fore cream trim",
+        "fore jade plate",
+        "wood grip",
+        "grip gold trim",
+        "trigger guard",
+        "trigger",
+        "bridge outer frame",
+        "bridge lower frame",
+        "bridge outer frame reverse",
+        "bridge lower frame reverse",
+        "crystal suspension a -1",
+        "crystal suspension b -1",
+        "crystal suspension a 1",
+        "crystal suspension b 1",
+        "floating bridge crystal",
+        "crystal star",
+        "scope tube",
+        "scope collar 0",
+        "scope collar 1",
+        "scope collar 2",
+        "scope collar 3",
+        "scope pedestal 777",
+        "scope pedestal 922",
+        "fork stock connector",
+        "stock upper beam",
+        "stock lower beam",
+        "stock vertical butt",
+        "stock inner brace",
+        "stock back trim",
+        "muzzle casing",
+        "muzzle glow"
+      ]
+    },
+    {
+      "node": "optic support.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "lower wooden chassis",
+        "fore cream trim",
+        "fore jade plate",
+        "wood grip",
+        "grip gold trim",
+        "trigger guard",
+        "trigger",
+        "bridge outer frame",
+        "bridge lower frame",
+        "bridge outer frame reverse",
+        "bridge lower frame reverse",
+        "crystal suspension a -1",
+        "crystal suspension b -1",
+        "crystal suspension a 1",
+        "crystal suspension b 1",
+        "floating bridge crystal",
+        "crystal star",
+        "scope tube",
+        "scope collar 0",
+        "scope collar 1",
+        "scope collar 2",
+        "scope collar 3",
+        "scope pedestal 777",
+        "scope pedestal 922",
+        "fork stock connector",
+        "stock upper beam",
+        "stock lower beam",
+        "stock vertical butt",
+        "stock inner brace",
+        "stock back trim",
+        "muzzle casing",
+        "muzzle glow"
+      ]
+    },
+    {
+      "node": "optic support.002",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "lower wooden chassis",
+        "fore cream trim",
+        "fore jade plate",
+        "wood grip",
+        "grip gold trim",
+        "trigger guard",
+        "trigger",
+        "bridge outer frame",
+        "bridge lower frame",
+        "bridge outer frame reverse",
+        "bridge lower frame reverse",
+        "crystal suspension a -1",
+        "crystal suspension b -1",
+        "crystal suspension a 1",
+        "crystal suspension b 1",
+        "floating bridge crystal",
+        "crystal star",
+        "scope tube",
+        "scope collar 0",
+        "scope collar 1",
+        "scope collar 2",
+        "scope collar 3",
+        "scope pedestal 777",
+        "scope pedestal 922",
+        "fork stock connector",
+        "stock upper beam",
+        "stock lower beam",
+        "stock vertical butt",
+        "stock inner brace",
+        "stock back trim",
+        "muzzle casing",
+        "muzzle glow"
+      ]
+    },
+    {
+      "node": "optic support.003",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "lower wooden chassis",
+        "fore cream trim",
+        "fore jade plate",
+        "wood grip",
+        "grip gold trim",
+        "trigger guard",
+        "trigger",
+        "bridge outer frame",
+        "bridge lower frame",
+        "bridge outer frame reverse",
+        "bridge lower frame reverse",
+        "crystal suspension a -1",
+        "crystal suspension b -1",
+        "crystal suspension a 1",
+        "crystal suspension b 1",
+        "floating bridge crystal",
+        "crystal star",
+        "scope tube",
+        "scope collar 0",
+        "scope collar 1",
+        "scope collar 2",
+        "scope collar 3",
+        "scope pedestal 777",
+        "scope pedestal 922",
+        "fork stock connector",
+        "stock upper beam",
+        "stock lower beam",
+        "stock vertical butt",
+        "stock inner brace",
+        "stock back trim",
+        "muzzle casing",
+        "muzzle glow"
+      ]
+    },
+    {
+      "node": "receiver panel",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "lower wooden chassis",
+        "fore cream trim",
+        "fore jade plate",
+        "wood grip",
+        "grip gold trim",
+        "trigger guard",
+        "trigger",
+        "bridge outer frame",
+        "bridge lower frame",
+        "bridge outer frame reverse",
+        "bridge lower frame reverse",
+        "crystal suspension a -1",
+        "crystal suspension b -1",
+        "crystal suspension a 1",
+        "crystal suspension b 1",
+        "floating bridge crystal",
+        "crystal star",
+        "scope tube",
+        "scope collar 0",
+        "scope collar 1",
+        "scope collar 2",
+        "scope collar 3",
+        "scope pedestal 777",
+        "scope pedestal 922",
+        "fork stock connector",
+        "stock upper beam",
+        "stock lower beam",
+        "stock vertical butt",
+        "stock inner brace",
+        "stock back trim",
+        "muzzle casing",
+        "muzzle glow"
+      ]
+    },
+    {
+      "node": "shoulder stock",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "lower wooden chassis",
+        "fore cream trim",
+        "fore jade plate",
+        "wood grip",
+        "grip gold trim",
+        "trigger guard",
+        "trigger",
+        "bridge outer frame",
+        "bridge lower frame",
+        "bridge outer frame reverse",
+        "bridge lower frame reverse",
+        "crystal suspension a -1",
+        "crystal suspension b -1",
+        "crystal suspension a 1",
+        "crystal suspension b 1",
+        "floating bridge crystal",
+        "crystal star",
+        "scope tube",
+        "scope collar 0",
+        "scope collar 1",
+        "scope collar 2",
+        "scope collar 3",
+        "scope pedestal 777",
+        "scope pedestal 922",
+        "fork stock connector",
+        "stock upper beam",
+        "stock lower beam",
+        "stock vertical butt",
+        "stock inner brace",
+        "stock back trim",
+        "muzzle casing",
+        "muzzle glow"
+      ]
+    },
+    {
+      "node": "stock neck",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "lower wooden chassis",
+        "fore cream trim",
+        "fore jade plate",
+        "wood grip",
+        "grip gold trim",
+        "trigger guard",
+        "trigger",
+        "bridge outer frame",
+        "bridge lower frame",
+        "bridge outer frame reverse",
+        "bridge lower frame reverse",
+        "crystal suspension a -1",
+        "crystal suspension b -1",
+        "crystal suspension a 1",
+        "crystal suspension b 1",
+        "floating bridge crystal",
+        "crystal star",
+        "scope tube",
+        "scope collar 0",
+        "scope collar 1",
+        "scope collar 2",
+        "scope collar 3",
+        "scope pedestal 777",
+        "scope pedestal 922",
+        "fork stock connector",
+        "stock upper beam",
+        "stock lower beam",
+        "stock vertical butt",
+        "stock inner brace",
+        "stock back trim",
+        "muzzle casing",
+        "muzzle glow"
+      ]
+    },
+    {
+      "node": "twin lower rail",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "lower wooden chassis",
+        "fore cream trim",
+        "fore jade plate",
+        "wood grip",
+        "grip gold trim",
+        "trigger guard",
+        "trigger",
+        "bridge outer frame",
+        "bridge lower frame",
+        "bridge outer frame reverse",
+        "bridge lower frame reverse",
+        "crystal suspension a -1",
+        "crystal suspension b -1",
+        "crystal suspension a 1",
+        "crystal suspension b 1",
+        "floating bridge crystal",
+        "crystal star",
+        "scope tube",
+        "scope collar 0",
+        "scope collar 1",
+        "scope collar 2",
+        "scope collar 3",
+        "scope pedestal 777",
+        "scope pedestal 922",
+        "fork stock connector",
+        "stock upper beam",
+        "stock lower beam",
+        "stock vertical butt",
+        "stock inner brace",
+        "stock back trim",
+        "muzzle casing",
+        "muzzle glow"
+      ]
+    },
+    {
+      "node": "twin lower rail.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "lower wooden chassis",
+        "fore cream trim",
+        "fore jade plate",
+        "wood grip",
+        "grip gold trim",
+        "trigger guard",
+        "trigger",
+        "bridge outer frame",
+        "bridge lower frame",
+        "bridge outer frame reverse",
+        "bridge lower frame reverse",
+        "crystal suspension a -1",
+        "crystal suspension b -1",
+        "crystal suspension a 1",
+        "crystal suspension b 1",
+        "floating bridge crystal",
+        "crystal star",
+        "scope tube",
+        "scope collar 0",
+        "scope collar 1",
+        "scope collar 2",
+        "scope collar 3",
+        "scope pedestal 777",
+        "scope pedestal 922",
+        "fork stock connector",
+        "stock upper beam",
+        "stock lower beam",
+        "stock vertical butt",
+        "stock inner brace",
+        "stock back trim",
+        "muzzle casing",
+        "muzzle glow"
+      ]
+    }
+  ]
+}

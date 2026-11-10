@@ -1,5 +1,5 @@
 // ============================================================
-//  생성 AI 차량 거래 (6/12, Beta v2) — 차 한 대의 소유권을 사고판다
+//  생성 AI 차량 거래 (6/12, Beta v2) — 원본을 유지하고 구매자에게 차량을 복제한다
 //  - 창작 거래소의 MarketSession 을 그대로 써서 세션 확인·CSRF·X-Player-ID·요청 키 재사용을 공유
 //  - 서버에 보내는 것은 차량 ID 와 가격뿐. GLB 주소·판매자·성능은 보내지 않음
 // ============================================================
@@ -12,9 +12,11 @@ export const VEHICLE_BLOCK_REASONS = {
   NOT_STORED: '아직 저장이 끝나지 않았어요',
   NOT_ACTIVE: '지금은 쓸 수 없는 차예요',
   NOT_TRADABLE: '운영 정책으로 판매가 막힌 차예요',
+  NOT_CREATOR: '직접 만든 차만 판매할 수 있어요',
 };
 
 const MESSAGES = {
+  VEHICLE_ALREADY_PURCHASED: '이미 구매한 차량이에요. 차고에서 확인해 주세요.',
   LISTING_SOLD: '이미 다른 주민이 산 차예요.',
   LISTING_NOT_ACTIVE: '판매가 중단된 차예요.',
   PRICE_CHANGED: '가격이 바뀌었어요. 새 가격을 확인하고 다시 눌러 주세요.',
@@ -47,3 +49,16 @@ export function vehicleMarket(client) {
     buy: (listing, etag) => client.write('POST', `/market/vehicle-listings/${id(listing)}/purchase`, null, etag, { 'If-Match': etag }),
   };
 }
+
+/** 매물에 실제로 있는 티어 (서버 vehicle_grades) — 고정 목록이 아니라 데이터 기준 */
+export function tiersOf(rows) {
+  const seen = new Map();
+  for (const r of rows || []) if (r?.tier?.code && !seen.has(r.tier.code)) seen.set(r.tier.code, r.tier);
+  return [...seen.values()];
+}
+
+/** 성능 한 줄: 속도 · 가속 · 조향 (OPEN 일반 = 100) */
+export function statsLine(stats, t) {
+  return stats ? t('marketStatsLine', { speed: stats.speed ?? '-', accel: stats.accel ?? '-', steer: stats.steer ?? '-' }) : '';
+}
+

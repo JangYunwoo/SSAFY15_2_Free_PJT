@@ -37,6 +37,7 @@ class HomeSitePostgresTest {
     @Autowired FakeIslandPositions positions;
     @Autowired com.ssafy.seoulisland.loan.LoanService loans;
     @Autowired com.ssafy.seoulisland.admin.content.AdminHomeSiteService adminHomes;
+    @Autowired com.ssafy.seoulisland.identity.auth.AuthService auth;
 
     record Who(UUID account, UUID player) {}
 
@@ -59,6 +60,40 @@ class HomeSitePostgresTest {
         throw new AssertionError("빈 땅이 없음");
     }
     UUID buy(Who w) { return UUID.fromString(homes.purchase(w.account, "pink", "cream", UUID.randomUUID().toString()).body().get("propertyId").asString()); }
+
+    @Test void nicknameChangesRenameOnlyTheOwnersDefaultHome() {
+        Who owner = member(100_000), other = member(100_000);
+        UUID home = buy(owner), otherHome = buy(other);
+        String old = db.sql("SELECT nickname FROM players WHERE id=?").param(owner.player).query(String.class).single();
+        var principal = new com.ssafy.seoulisland.identity.auth.PlayerPrincipal(owner.account, owner.player, old);
+        principal = auth.rename(principal, "새이름");
+        assertThat(economy.mine(owner.account).toString()).contains("새이름의 집");
+        assertThat(economy.mine(other.account).toString()).doesNotContain("새이름의 집");
+        principal = auth.paidRename(principal, "다음이름", UUID.randomUUID().toString());
+        assertThat(economy.mine(owner.account).toString()).contains("다음이름의 집");
+        UUID space = db.sql("SELECT id FROM space_instances WHERE property_asset_id=?").param(home).query(UUID.class).single();
+        assertThat(properties.enter(owner.account, space, Map.of("x", 1.0, "z", 2.0, "ry", 0.0)).get("name")).isEqualTo("다음이름의 집");
+        db.sql("UPDATE property_parcels SET name='낡은 이름의 집' WHERE id=(SELECT parcel_id FROM property_instances WHERE owned_asset_id=?)").param(home).update();
+        auth.paidRename(principal, "마지막이름", UUID.randomUUID().toString());
+        assertThat(economy.mine(owner.account).toString()).contains("마지막이름의 집");
+        assertThat(otherHome).isNotEqualTo(home);
+    }
+
+    @Test void migrationRepairsOldHomeNamesAndPreservesOrdinaryPropertyNames() throws Exception {
+        Who owner = member(100_000);
+        buy(owner);
+        UUID ordinary = db.sql("SELECT id FROM property_parcels WHERE parcel_code NOT LIKE 'HOMESITE-%' ORDER BY parcel_code LIMIT 1")
+                .query(UUID.class).single();
+        String ordinaryName = db.sql("SELECT name FROM property_parcels WHERE id=?").param(ordinary).query(String.class).single();
+        db.sql("UPDATE players SET nickname='이미바뀐이름' WHERE id=?").param(owner.player).update();
+        String migration = new org.springframework.core.io.ClassPathResource("db/migration/V20261104004045__repair_home_site_names.sql")
+                .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+
+        db.sql(migration).update();
+
+        assertThat(economy.mine(owner.account).toString()).contains("이미바뀐이름의 집");
+        assertThat(db.sql("SELECT name FROM property_parcels WHERE id=?").param(ordinary).query(String.class).single()).isEqualTo(ordinaryName);
+    }
     Map<String, Object> place(Who w, UUID home, double x, double z, int rot, String roof) {
         @SuppressWarnings("unchecked") Map<String, Object> m = new tools.jackson.databind.json.JsonMapper().convertValue(
                 homes.place(w.account, home, x, z, rot, null, roof, "cream", UUID.randomUUID().toString()).body(), Map.class);
@@ -81,15 +116,13 @@ class HomeSitePostgresTest {
         assertThat(rules.validLook("#ff00aa", "#0a0b0c")).as("아무 색이나").isTrue();
     }
 
-    @Test void placingChecksIslandPresenceDistanceBuildableLandAndGrid() {
+    @Test void placingFromFarAwayStillChecksIslandPresenceBuildableLandAndGrid() {
         Who w = member(20_000);
         UUID home = buy(w);
         double[] s = spot(148.9);
         positions.clear(w.player);
         assertThat(code(() -> place(w, home, s[0], s[1], 0, "pink"))).isEqualTo("NOT_ON_ISLAND");
         positions.put(w.player, s[0] + 40, s[1]);
-        assertThat(code(() -> place(w, home, s[0], s[1], 0, "pink"))).isEqualTo("HOME_TOO_FAR");
-        positions.put(w.player, s[0], s[1] + 3);
         assertThat(code(() -> place(w, home, s[0] + 0.3, s[1], 0, "pink"))).isEqualTo("INVALID_HOME_SPOT");
         assertThat(code(() -> place(w, home, s[0], 120, 0, "pink"))).as("단지 길(차도) 위").isEqualTo("HOME_SPOT_BLOCKED");
         var placed = place(w, home, s[0], s[1], 0, "pink");

@@ -1,0 +1,4350 @@
+{
+  "schema": 1,
+  "id": "laser_rifle",
+  "sourceGlb": "frontend/public/fps-assets/dongle-laser_rifle-v1.glb",
+  "reference": "assets/fps/blueprints/laser_rifle.png",
+  "referenceSha": "a797bf0b2b44937ec04edb64d28e450a0fc785344603f94f63ad39fd1e3acf60",
+  "blend": "assets/fps/dongle-laser_rifle-design-v1.blend",
+  "glb": "frontend/public/fps-assets/dongle-laser_rifle-design-v1.glb",
+  "primaryPanel": {
+    "view": "side",
+    "rectPx": [
+      34,
+      25,
+      1674,
+      478
+    ]
+  },
+  "secondaryPanels": [
+    [
+      25,
+      618,
+      676,
+      141
+    ],
+    [
+      763,
+      569,
+      184,
+      240
+    ],
+    [
+      1045,
+      561,
+      681,
+      236
+    ]
+  ],
+  "registration": {
+    "originPx": [
+      34,
+      235
+    ],
+    "zAtOrigin": -0.7975,
+    "yAtOrigin": 0,
+    "unitsPerPixel": [
+      0.00068,
+      0.0004
+    ],
+    "lowerUnitsPerPixel": 0.00055,
+    "note": "Side length registered to frozen weapon; raised bow and lotus crest stay laterally offset from aim corridor."
+  },
+  "materials": {
+    "jade": {
+      "color": [
+        0.27,
+        0.37,
+        0.2
+      ],
+      "roughness": 0.4
+    },
+    "cream": {
+      "color": [
+        0.92,
+        0.74,
+        0.5
+      ],
+      "roughness": 0.4
+    },
+    "gold": {
+      "color": [
+        0.73,
+        0.37,
+        0.1
+      ],
+      "metallic": 0.5,
+      "roughness": 0.3
+    },
+    "wood": {
+      "color": [
+        0.35,
+        0.095,
+        0.04
+      ],
+      "roughness": 0.45
+    },
+    "pink": {
+      "color": [
+        1,
+        0.43,
+        0.28
+      ],
+      "emission": [
+        0.55,
+        0.12,
+        0.06
+      ],
+      "roughness": 0.3
+    }
+  },
+  "partrecipes": {
+    "receiver jade": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          680,
+          138
+        ],
+        [
+          737,
+          109
+        ],
+        [
+          818,
+          101
+        ],
+        [
+          934,
+          108
+        ],
+        [
+          1010,
+          96
+        ],
+        [
+          1070,
+          107
+        ],
+        [
+          1150,
+          139
+        ],
+        [
+          1200,
+          160
+        ],
+        [
+          1208,
+          220
+        ],
+        [
+          1182,
+          247
+        ],
+        [
+          1128,
+          242
+        ],
+        [
+          1074,
+          221
+        ],
+        [
+          1003,
+          231
+        ],
+        [
+          951,
+          283
+        ],
+        [
+          920,
+          312
+        ],
+        [
+          834,
+          333
+        ],
+        [
+          700,
+          333
+        ],
+        [
+          657,
+          307
+        ],
+        [
+          630,
+          247
+        ],
+        [
+          642,
+          184
+        ]
+      ],
+      "depth": 0.095,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wooden stock": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          1179,
+          150
+        ],
+        [
+          1237,
+          164
+        ],
+        [
+          1295,
+          170
+        ],
+        [
+          1378,
+          160
+        ],
+        [
+          1470,
+          139
+        ],
+        [
+          1553,
+          111
+        ],
+        [
+          1635,
+          86
+        ],
+        [
+          1680,
+          88
+        ],
+        [
+          1705,
+          110
+        ],
+        [
+          1705,
+          432
+        ],
+        [
+          1679,
+          461
+        ],
+        [
+          1646,
+          465
+        ],
+        [
+          1603,
+          441
+        ],
+        [
+          1552,
+          408
+        ],
+        [
+          1493,
+          375
+        ],
+        [
+          1428,
+          345
+        ],
+        [
+          1363,
+          323
+        ],
+        [
+          1300,
+          315
+        ],
+        [
+          1231,
+          322
+        ],
+        [
+          1195,
+          298
+        ],
+        [
+          1170,
+          250
+        ]
+      ],
+      "depth": 0.075,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wood inlaid arc": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          1210,
+          209
+        ],
+        [
+          1279,
+          228
+        ],
+        [
+          1360,
+          220
+        ],
+        [
+          1444,
+          205
+        ],
+        [
+          1536,
+          184
+        ],
+        [
+          1607,
+          187
+        ],
+        [
+          1650,
+          209
+        ]
+      ],
+      "radius": 0.004,
+      "x": -0.045,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock lower rim": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          1222,
+          301
+        ],
+        [
+          1301,
+          303
+        ],
+        [
+          1381,
+          319
+        ],
+        [
+          1462,
+          351
+        ],
+        [
+          1530,
+          391
+        ]
+      ],
+      "radius": 0.006,
+      "x": -0.044,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock end brass": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          1639,
+          88
+        ],
+        [
+          1676,
+          80
+        ],
+        [
+          1696,
+          90
+        ],
+        [
+          1705,
+          109
+        ],
+        [
+          1703,
+          439
+        ],
+        [
+          1687,
+          459
+        ],
+        [
+          1654,
+          462
+        ],
+        [
+          1639,
+          447
+        ],
+        [
+          1647,
+          384
+        ],
+        [
+          1656,
+          293
+        ],
+        [
+          1656,
+          205
+        ]
+      ],
+      "depth": 0.085,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip rim": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          948,
+          319
+        ],
+        [
+          980,
+          340
+        ],
+        [
+          1010,
+          370
+        ],
+        [
+          1045,
+          407
+        ],
+        [
+          1100,
+          432
+        ],
+        [
+          1170,
+          452
+        ],
+        [
+          1215,
+          450
+        ],
+        [
+          1227,
+          426
+        ],
+        [
+          1214,
+          392
+        ],
+        [
+          1187,
+          330
+        ],
+        [
+          1156,
+          279
+        ],
+        [
+          1111,
+          245
+        ],
+        [
+          1057,
+          230
+        ],
+        [
+          1008,
+          231
+        ]
+      ],
+      "radius": 0.019,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip jade": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          948,
+          319
+        ],
+        [
+          980,
+          340
+        ],
+        [
+          1010,
+          370
+        ],
+        [
+          1045,
+          407
+        ],
+        [
+          1100,
+          432
+        ],
+        [
+          1170,
+          452
+        ],
+        [
+          1215,
+          450
+        ],
+        [
+          1227,
+          426
+        ],
+        [
+          1214,
+          392
+        ],
+        [
+          1187,
+          330
+        ],
+        [
+          1156,
+          279
+        ],
+        [
+          1111,
+          245
+        ],
+        [
+          1057,
+          230
+        ],
+        [
+          1008,
+          231
+        ]
+      ],
+      "radius": 0.014,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "trigger guard": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          1025,
+          273
+        ],
+        [
+          1018,
+          293
+        ],
+        [
+          1027,
+          326
+        ],
+        [
+          1045,
+          357
+        ],
+        [
+          1073,
+          380
+        ],
+        [
+          1157,
+          401
+        ],
+        [
+          1177,
+          398
+        ],
+        [
+          1172,
+          371
+        ],
+        [
+          1154,
+          332
+        ],
+        [
+          1130,
+          299
+        ],
+        [
+          1105,
+          283
+        ]
+      ],
+      "radius": 0.007,
+      "x": -0.045,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "trigger": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          1060,
+          275
+        ],
+        [
+          1095,
+          278
+        ],
+        [
+          1099,
+          307
+        ],
+        [
+          1090,
+          331
+        ],
+        [
+          1071,
+          347
+        ],
+        [
+          1061,
+          345
+        ],
+        [
+          1074,
+          326
+        ],
+        [
+          1078,
+          305
+        ]
+      ],
+      "depth": 0.025,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "upper carry bow": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          548,
+          84
+        ],
+        [
+          592,
+          84
+        ],
+        [
+          633,
+          55
+        ],
+        [
+          674,
+          40
+        ],
+        [
+          720,
+          36
+        ],
+        [
+          767,
+          39
+        ],
+        [
+          808,
+          57
+        ],
+        [
+          841,
+          83
+        ],
+        [
+          892,
+          87
+        ]
+      ],
+      "radius": 0.01,
+      "x": -0.055,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "pink chamber": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "pink",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          692,
+          167
+        ],
+        [
+          922,
+          166
+        ],
+        [
+          930,
+          286
+        ],
+        [
+          692,
+          286
+        ]
+      ],
+      "depth": 0.095,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "chamber collar 681": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          664,
+          162
+        ],
+        [
+          698,
+          162
+        ],
+        [
+          699,
+          290
+        ],
+        [
+          664,
+          290
+        ]
+      ],
+      "depth": 0.11,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "chamber collar 923": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          906,
+          162
+        ],
+        [
+          940,
+          162
+        ],
+        [
+          941,
+          290
+        ],
+        [
+          906,
+          290
+        ]
+      ],
+      "depth": 0.11,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "front barrel core": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          57,
+          201
+        ],
+        [
+          547,
+          183
+        ],
+        [
+          682,
+          202
+        ],
+        [
+          687,
+          285
+        ],
+        [
+          558,
+          319
+        ],
+        [
+          196,
+          294
+        ],
+        [
+          75,
+          262
+        ]
+      ],
+      "depth": 0.08,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle jade center": {
+      "kind": "ellipsoid",
+      "owner": "chassis",
+      "material": "pink",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "center": [
+        59,
+        238
+      ],
+      "radii": [
+        28,
+        46
+      ],
+      "depth": 0.065,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle gold band": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          47,
+          183
+        ],
+        [
+          76,
+          177
+        ],
+        [
+          91,
+          185
+        ],
+        [
+          92,
+          279
+        ],
+        [
+          77,
+          293
+        ],
+        [
+          48,
+          291
+        ],
+        [
+          35,
+          277
+        ],
+        [
+          35,
+          202
+        ]
+      ],
+      "depth": 0.09,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "upper outer -1": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          175,
+          158
+        ],
+        [
+          224,
+          167
+        ],
+        [
+          270,
+          168
+        ],
+        [
+          340,
+          157
+        ],
+        [
+          394,
+          148
+        ],
+        [
+          451,
+          145
+        ],
+        [
+          489,
+          157
+        ],
+        [
+          471,
+          187
+        ],
+        [
+          425,
+          210
+        ],
+        [
+          363,
+          216
+        ],
+        [
+          296,
+          207
+        ],
+        [
+          236,
+          190
+        ]
+      ],
+      "depth": 0.02,
+      "bevel": 0.001,
+      "x": -0.047,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "edge upper outer -1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          175,
+          158
+        ],
+        [
+          224,
+          167
+        ],
+        [
+          270,
+          168
+        ],
+        [
+          340,
+          157
+        ],
+        [
+          394,
+          148
+        ]
+      ],
+      "radius": 0.002,
+      "x": -0.06,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "upper outer 1": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          175,
+          158
+        ],
+        [
+          224,
+          167
+        ],
+        [
+          270,
+          168
+        ],
+        [
+          340,
+          157
+        ],
+        [
+          394,
+          148
+        ],
+        [
+          451,
+          145
+        ],
+        [
+          489,
+          157
+        ],
+        [
+          471,
+          187
+        ],
+        [
+          425,
+          210
+        ],
+        [
+          363,
+          216
+        ],
+        [
+          296,
+          207
+        ],
+        [
+          236,
+          190
+        ]
+      ],
+      "depth": 0.02,
+      "bevel": 0.001,
+      "x": 0.047,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "edge upper outer 1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          175,
+          158
+        ],
+        [
+          224,
+          167
+        ],
+        [
+          270,
+          168
+        ],
+        [
+          340,
+          157
+        ],
+        [
+          394,
+          148
+        ]
+      ],
+      "radius": 0.002,
+      "x": 0.06,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "upper middle -1": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          260,
+          162
+        ],
+        [
+          317,
+          167
+        ],
+        [
+          374,
+          155
+        ],
+        [
+          429,
+          156
+        ],
+        [
+          476,
+          170
+        ],
+        [
+          501,
+          192
+        ],
+        [
+          478,
+          218
+        ],
+        [
+          425,
+          232
+        ],
+        [
+          366,
+          235
+        ],
+        [
+          320,
+          220
+        ]
+      ],
+      "depth": 0.02,
+      "bevel": 0.001,
+      "x": -0.048,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "edge upper middle -1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          260,
+          162
+        ],
+        [
+          317,
+          167
+        ],
+        [
+          374,
+          155
+        ],
+        [
+          429,
+          156
+        ],
+        [
+          476,
+          170
+        ]
+      ],
+      "radius": 0.002,
+      "x": -0.061,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "upper middle 1": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          260,
+          162
+        ],
+        [
+          317,
+          167
+        ],
+        [
+          374,
+          155
+        ],
+        [
+          429,
+          156
+        ],
+        [
+          476,
+          170
+        ],
+        [
+          501,
+          192
+        ],
+        [
+          478,
+          218
+        ],
+        [
+          425,
+          232
+        ],
+        [
+          366,
+          235
+        ],
+        [
+          320,
+          220
+        ]
+      ],
+      "depth": 0.02,
+      "bevel": 0.001,
+      "x": 0.048,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "edge upper middle 1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          260,
+          162
+        ],
+        [
+          317,
+          167
+        ],
+        [
+          374,
+          155
+        ],
+        [
+          429,
+          156
+        ],
+        [
+          476,
+          170
+        ]
+      ],
+      "radius": 0.002,
+      "x": 0.061,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "upper large -1": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          350,
+          118
+        ],
+        [
+          390,
+          127
+        ],
+        [
+          431,
+          109
+        ],
+        [
+          473,
+          105
+        ],
+        [
+          508,
+          113
+        ],
+        [
+          538,
+          140
+        ],
+        [
+          534,
+          174
+        ],
+        [
+          492,
+          187
+        ],
+        [
+          438,
+          175
+        ],
+        [
+          391,
+          152
+        ]
+      ],
+      "depth": 0.02,
+      "bevel": 0.001,
+      "x": -0.049,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "edge upper large -1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          350,
+          118
+        ],
+        [
+          390,
+          127
+        ],
+        [
+          431,
+          109
+        ],
+        [
+          473,
+          105
+        ],
+        [
+          508,
+          113
+        ]
+      ],
+      "radius": 0.002,
+      "x": -0.062,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "upper large 1": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          350,
+          118
+        ],
+        [
+          390,
+          127
+        ],
+        [
+          431,
+          109
+        ],
+        [
+          473,
+          105
+        ],
+        [
+          508,
+          113
+        ],
+        [
+          538,
+          140
+        ],
+        [
+          534,
+          174
+        ],
+        [
+          492,
+          187
+        ],
+        [
+          438,
+          175
+        ],
+        [
+          391,
+          152
+        ]
+      ],
+      "depth": 0.02,
+      "bevel": 0.001,
+      "x": 0.049,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "edge upper large 1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          350,
+          118
+        ],
+        [
+          390,
+          127
+        ],
+        [
+          431,
+          109
+        ],
+        [
+          473,
+          105
+        ],
+        [
+          508,
+          113
+        ]
+      ],
+      "radius": 0.002,
+      "x": 0.062,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "upper crest -1": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          487,
+          61
+        ],
+        [
+          503,
+          69
+        ],
+        [
+          540,
+          88
+        ],
+        [
+          586,
+          99
+        ],
+        [
+          635,
+          110
+        ],
+        [
+          674,
+          137
+        ],
+        [
+          681,
+          170
+        ],
+        [
+          660,
+          205
+        ],
+        [
+          627,
+          225
+        ],
+        [
+          579,
+          219
+        ],
+        [
+          542,
+          200
+        ],
+        [
+          516,
+          174
+        ],
+        [
+          496,
+          130
+        ]
+      ],
+      "depth": 0.02,
+      "bevel": 0.001,
+      "x": -0.05,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "edge upper crest -1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          487,
+          61
+        ],
+        [
+          503,
+          69
+        ],
+        [
+          540,
+          88
+        ],
+        [
+          586,
+          99
+        ],
+        [
+          635,
+          110
+        ]
+      ],
+      "radius": 0.002,
+      "x": -0.063,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "upper crest 1": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          487,
+          61
+        ],
+        [
+          503,
+          69
+        ],
+        [
+          540,
+          88
+        ],
+        [
+          586,
+          99
+        ],
+        [
+          635,
+          110
+        ],
+        [
+          674,
+          137
+        ],
+        [
+          681,
+          170
+        ],
+        [
+          660,
+          205
+        ],
+        [
+          627,
+          225
+        ],
+        [
+          579,
+          219
+        ],
+        [
+          542,
+          200
+        ],
+        [
+          516,
+          174
+        ],
+        [
+          496,
+          130
+        ]
+      ],
+      "depth": 0.02,
+      "bevel": 0.001,
+      "x": 0.05,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "edge upper crest 1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          487,
+          61
+        ],
+        [
+          503,
+          69
+        ],
+        [
+          540,
+          88
+        ],
+        [
+          586,
+          99
+        ],
+        [
+          635,
+          110
+        ]
+      ],
+      "radius": 0.002,
+      "x": 0.063,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower outer -1": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          176,
+          310
+        ],
+        [
+          219,
+          278
+        ],
+        [
+          255,
+          257
+        ],
+        [
+          310,
+          241
+        ],
+        [
+          366,
+          231
+        ],
+        [
+          422,
+          236
+        ],
+        [
+          450,
+          249
+        ],
+        [
+          412,
+          273
+        ],
+        [
+          357,
+          293
+        ],
+        [
+          297,
+          305
+        ],
+        [
+          245,
+          300
+        ],
+        [
+          206,
+          309
+        ]
+      ],
+      "depth": 0.02,
+      "bevel": 0.001,
+      "x": -0.051000000000000004,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "edge lower outer -1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          176,
+          310
+        ],
+        [
+          219,
+          278
+        ],
+        [
+          255,
+          257
+        ],
+        [
+          310,
+          241
+        ],
+        [
+          366,
+          231
+        ]
+      ],
+      "radius": 0.002,
+      "x": -0.064,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower outer 1": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          176,
+          310
+        ],
+        [
+          219,
+          278
+        ],
+        [
+          255,
+          257
+        ],
+        [
+          310,
+          241
+        ],
+        [
+          366,
+          231
+        ],
+        [
+          422,
+          236
+        ],
+        [
+          450,
+          249
+        ],
+        [
+          412,
+          273
+        ],
+        [
+          357,
+          293
+        ],
+        [
+          297,
+          305
+        ],
+        [
+          245,
+          300
+        ],
+        [
+          206,
+          309
+        ]
+      ],
+      "depth": 0.02,
+      "bevel": 0.001,
+      "x": 0.051000000000000004,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "edge lower outer 1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          176,
+          310
+        ],
+        [
+          219,
+          278
+        ],
+        [
+          255,
+          257
+        ],
+        [
+          310,
+          241
+        ],
+        [
+          366,
+          231
+        ]
+      ],
+      "radius": 0.002,
+      "x": 0.064,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower large -1": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          317,
+          335
+        ],
+        [
+          341,
+          295
+        ],
+        [
+          369,
+          267
+        ],
+        [
+          402,
+          249
+        ],
+        [
+          439,
+          237
+        ],
+        [
+          482,
+          231
+        ],
+        [
+          521,
+          243
+        ],
+        [
+          549,
+          260
+        ],
+        [
+          529,
+          281
+        ],
+        [
+          489,
+          302
+        ],
+        [
+          449,
+          320
+        ],
+        [
+          401,
+          330
+        ],
+        [
+          358,
+          322
+        ]
+      ],
+      "depth": 0.02,
+      "bevel": 0.001,
+      "x": -0.052,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "edge lower large -1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          317,
+          335
+        ],
+        [
+          341,
+          295
+        ],
+        [
+          369,
+          267
+        ],
+        [
+          402,
+          249
+        ],
+        [
+          439,
+          237
+        ]
+      ],
+      "radius": 0.002,
+      "x": -0.065,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower large 1": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          317,
+          335
+        ],
+        [
+          341,
+          295
+        ],
+        [
+          369,
+          267
+        ],
+        [
+          402,
+          249
+        ],
+        [
+          439,
+          237
+        ],
+        [
+          482,
+          231
+        ],
+        [
+          521,
+          243
+        ],
+        [
+          549,
+          260
+        ],
+        [
+          529,
+          281
+        ],
+        [
+          489,
+          302
+        ],
+        [
+          449,
+          320
+        ],
+        [
+          401,
+          330
+        ],
+        [
+          358,
+          322
+        ]
+      ],
+      "depth": 0.02,
+      "bevel": 0.001,
+      "x": 0.052,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "edge lower large 1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          317,
+          335
+        ],
+        [
+          341,
+          295
+        ],
+        [
+          369,
+          267
+        ],
+        [
+          402,
+          249
+        ],
+        [
+          439,
+          237
+        ]
+      ],
+      "radius": 0.002,
+      "x": 0.065,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower cream -1": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          438,
+          381
+        ],
+        [
+          445,
+          341
+        ],
+        [
+          466,
+          309
+        ],
+        [
+          492,
+          280
+        ],
+        [
+          530,
+          258
+        ],
+        [
+          573,
+          247
+        ],
+        [
+          615,
+          245
+        ],
+        [
+          654,
+          251
+        ],
+        [
+          687,
+          268
+        ],
+        [
+          711,
+          286
+        ],
+        [
+          681,
+          291
+        ],
+        [
+          653,
+          303
+        ],
+        [
+          619,
+          322
+        ],
+        [
+          580,
+          344
+        ],
+        [
+          539,
+          362
+        ],
+        [
+          495,
+          370
+        ],
+        [
+          458,
+          373
+        ]
+      ],
+      "depth": 0.02,
+      "bevel": 0.001,
+      "x": -0.053,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "edge lower cream -1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          438,
+          381
+        ],
+        [
+          445,
+          341
+        ],
+        [
+          466,
+          309
+        ],
+        [
+          492,
+          280
+        ],
+        [
+          530,
+          258
+        ]
+      ],
+      "radius": 0.002,
+      "x": -0.066,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower cream 1": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          438,
+          381
+        ],
+        [
+          445,
+          341
+        ],
+        [
+          466,
+          309
+        ],
+        [
+          492,
+          280
+        ],
+        [
+          530,
+          258
+        ],
+        [
+          573,
+          247
+        ],
+        [
+          615,
+          245
+        ],
+        [
+          654,
+          251
+        ],
+        [
+          687,
+          268
+        ],
+        [
+          711,
+          286
+        ],
+        [
+          681,
+          291
+        ],
+        [
+          653,
+          303
+        ],
+        [
+          619,
+          322
+        ],
+        [
+          580,
+          344
+        ],
+        [
+          539,
+          362
+        ],
+        [
+          495,
+          370
+        ],
+        [
+          458,
+          373
+        ]
+      ],
+      "depth": 0.02,
+      "bevel": 0.001,
+      "x": 0.053,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "edge lower cream 1": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          438,
+          381
+        ],
+        [
+          445,
+          341
+        ],
+        [
+          466,
+          309
+        ],
+        [
+          492,
+          280
+        ],
+        [
+          530,
+          258
+        ]
+      ],
+      "radius": 0.002,
+      "x": 0.066,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "chamber housing lower": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          698,
+          312
+        ],
+        [
+          922,
+          312
+        ],
+        [
+          922,
+          338
+        ],
+        [
+          699,
+          338
+        ]
+      ],
+      "depth": 0.1,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lotus cell glow": {
+      "kind": "ellipsoid",
+      "owner": "energy cell",
+      "material": "pink",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "center": [
+        810,
+        407
+      ],
+      "radii": [
+        92,
+        50
+      ],
+      "depth": 0.09,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lotus cell collar": {
+      "kind": "contour",
+      "owner": "cell base",
+      "material": "gold",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "points": [
+        [
+          737,
+          337
+        ],
+        [
+          884,
+          337
+        ],
+        [
+          895,
+          365
+        ],
+        [
+          886,
+          378
+        ],
+        [
+          736,
+          378
+        ],
+        [
+          724,
+          366
+        ]
+      ],
+      "depth": 0.105,
+      "bevel": 0.001,
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lotus cell petal -1 0": {
+      "kind": "ellipsoid",
+      "owner": "energy cell",
+      "material": "cream",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "center": [
+        775,
+        407
+      ],
+      "radii": [
+        19,
+        27
+      ],
+      "depth": 0.012,
+      "x": -0.055,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lotus cell petal -1 1": {
+      "kind": "ellipsoid",
+      "owner": "energy cell",
+      "material": "cream",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "center": [
+        805,
+        388
+      ],
+      "radii": [
+        19,
+        27
+      ],
+      "depth": 0.012,
+      "x": -0.055,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lotus cell petal -1 2": {
+      "kind": "ellipsoid",
+      "owner": "energy cell",
+      "material": "cream",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "center": [
+        834,
+        408
+      ],
+      "radii": [
+        19,
+        27
+      ],
+      "depth": 0.012,
+      "x": -0.055,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lotus cell petal 1 0": {
+      "kind": "ellipsoid",
+      "owner": "energy cell",
+      "material": "cream",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "center": [
+        775,
+        407
+      ],
+      "radii": [
+        19,
+        27
+      ],
+      "depth": 0.012,
+      "x": 0.055,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lotus cell petal 1 1": {
+      "kind": "ellipsoid",
+      "owner": "energy cell",
+      "material": "cream",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "center": [
+        805,
+        388
+      ],
+      "radii": [
+        19,
+        27
+      ],
+      "depth": 0.012,
+      "x": 0.055,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lotus cell petal 1 2": {
+      "kind": "ellipsoid",
+      "owner": "energy cell",
+      "material": "cream",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "center": [
+        834,
+        408
+      ],
+      "radii": [
+        19,
+        27
+      ],
+      "depth": 0.012,
+      "x": 0.055,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bolt gold ornament": {
+      "kind": "ellipsoid",
+      "owner": "bolt slide",
+      "material": "gold",
+      "animationOwner": "bolt",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manual visible boundary tracing"
+      },
+      "center": [
+        665,
+        207
+      ],
+      "radii": [
+        14,
+        14
+      ],
+      "depth": 0.016,
+      "x": -0.065,
+      "originalNodeIndex": 0,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    }
+  },
+  "retainedNodes": [],
+  "retentionReasons": {},
+  "distinctFeatures": [
+    "overlapping lotus petals",
+    "rose-lit central chamber",
+    "wooden swept stock",
+    "lotus magazine"
+  ],
+  "masks": {
+    "method": "manual side color boundaries"
+  },
+  "landmarks": {
+    "muzzle": [
+      34,
+      235
+    ],
+    "crest": [
+      487,
+      61
+    ],
+    "stock": [
+      1705,
+      110
+    ],
+    "cell": [
+      810,
+      458
+    ]
+  },
+  "depthEvidence": "Top and front panel suggest layered petals on both flanks. The exact petal arrangement and reverse side are inferred; AI panel proportions disagree.",
+  "limitations": "Flower detailing and translucent chamber are simplified. Vertical fitting protects frozen sight corridor.",
+  "renderCameras": {
+    "side": {
+      "orthographicScale": 1.3084137439727783,
+      "pixelProjectionBasis": [
+        [
+          43.9999021589756,
+          229.0823221206665
+        ],
+        [
+          44.467662647366524,
+          229.0823221206665
+        ],
+        [
+          43.9999021589756,
+          229.35744524002075
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "reverse": {
+      "orthographicScale": 1.3084137439727783,
+      "pixelProjectionBasis": [
+        [
+          856.0000777244568,
+          229.0823221206665
+        ],
+        [
+          855.5323541164398,
+          229.0823221206665
+        ],
+        [
+          856.0000777244568,
+          229.35744524002075
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "top": {
+      "orthographicScale": 2.0822925567626953,
+      "pixelProjectionBasis": [
+        [
+          451.0805547237396,
+          44.888877868652344
+        ],
+        [
+          451.0805547237396,
+          45.18277645111084
+        ],
+        [
+          451.0805547237396,
+          44.888877868652344
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "underside": {
+      "orthographicScale": 2.0822927951812744,
+      "pixelProjectionBasis": [
+        [
+          448.91960620880127,
+          44.88905668258667
+        ],
+        [
+          448.91960620880127,
+          45.182955265045166
+        ],
+        [
+          448.91960620880127,
+          44.88905668258667
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "front": {
+      "orthographicScale": 0.47231626510620117,
+      "pixelProjectionBasis": [
+        [
+          445.23620903491974,
+          103.54342460632324
+        ],
+        [
+          445.23620903491974,
+          103.54342460632324
+        ],
+        [
+          445.23620903491974,
+          104.30563688278198
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "three-quarter": {
+      "orthographicScale": 1.0185376405715942,
+      "pixelProjectionBasis": [
+        [
+          95.94922140240669,
+          357.4081242084503
+        ],
+        [
+          96.35529443621635,
+          357.2438657283783
+        ],
+        [
+          95.94922140240669,
+          357.73637294769287
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    }
+  },
+  "buildReport": {
+    "id": "laser_rifle",
+    "sourceSha": "7054cd4291b6e53409e96c477cfd13212cc8b748bca35120cbdac19f9cfefc27",
+    "outputSha": "2530a02e1e605eeb4498355ecd0af5b1435575f6d13abba8c18a9037a45d6531",
+    "bytes": 2183840,
+    "originalBytesRetained": 94732,
+    "newTriangles": 24072,
+    "generatedSolidCount": 54,
+    "partTopology": [
+      {
+        "part": "receiver jade",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0026336604080267946
+      },
+      {
+        "part": "wooden stock",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0029447901109026812
+      },
+      {
+        "part": "wood inlaid arc",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.4460427124984982e-05
+      },
+      {
+        "part": "stock lower rim",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.348526110138224e-05
+      },
+      {
+        "part": "stock end brass",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0005487563582313868
+      },
+      {
+        "part": "grip rim",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00044516297821013207
+      },
+      {
+        "part": "grip jade",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00024169866367182807
+      },
+      {
+        "part": "trigger guard",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.2712630254405585e-05
+      },
+      {
+        "part": "trigger",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.36052601392614e-05
+      },
+      {
+        "part": "upper carry bow",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.1557671816587e-05
+      },
+      {
+        "part": "pink chamber",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0008062449101623165
+      },
+      {
+        "part": "chamber collar 681",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.000147434376759171
+      },
+      {
+        "part": "chamber collar 923",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00014743433779040884
+      },
+      {
+        "part": "front barrel core",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0017052914218454362
+      },
+      {
+        "part": "muzzle jade center",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.693209241057247e-05
+      },
+      {
+        "part": "muzzle gold band",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00016737650531278394
+      },
+      {
+        "part": "upper outer -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.660283787711239e-05
+      },
+      {
+        "part": "edge upper outer -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.792882076362524e-06
+      },
+      {
+        "part": "upper outer 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.660283807703772e-05
+      },
+      {
+        "part": "edge upper outer 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.7928820763625208e-06
+      },
+      {
+        "part": "upper middle -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.813501816028392e-05
+      },
+      {
+        "part": "edge upper middle -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.768409298318085e-06
+      },
+      {
+        "part": "upper middle 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.813501747012077e-05
+      },
+      {
+        "part": "edge upper middle 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.7684092983180684e-06
+      },
+      {
+        "part": "upper large -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.903732227388267e-05
+      },
+      {
+        "part": "edge upper large -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2969319129666744e-06
+      },
+      {
+        "part": "upper large 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.903732191217149e-05
+      },
+      {
+        "part": "edge upper large 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2969319129666788e-06
+      },
+      {
+        "part": "upper crest -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.901261896629014e-05
+      },
+      {
+        "part": "edge upper crest -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2328304085074465e-06
+      },
+      {
+        "part": "upper crest 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.901261991998228e-05
+      },
+      {
+        "part": "edge upper crest 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2328304085074473e-06
+      },
+      {
+        "part": "lower outer -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.046743351298316e-05
+      },
+      {
+        "part": "edge lower outer -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.6529691337703805e-06
+      },
+      {
+        "part": "lower outer 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.046743341386934e-05
+      },
+      {
+        "part": "edge lower outer 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.652969133770386e-06
+      },
+      {
+        "part": "lower large -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.554238486812098e-05
+      },
+      {
+        "part": "edge lower large -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2230330650923011e-06
+      },
+      {
+        "part": "lower large 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.55423857978566e-05
+      },
+      {
+        "part": "edge lower large 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2230330650922893e-06
+      },
+      {
+        "part": "lower cream -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00013772388335092355
+      },
+      {
+        "part": "edge lower cream -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.1585633324576699e-06
+      },
+      {
+        "part": "lower cream 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00013772388358121633
+      },
+      {
+        "part": "edge lower cream 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.1585633324576652e-06
+      },
+      {
+        "part": "chamber housing lower",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00020893080636413442
+      },
+      {
+        "part": "lotus cell glow",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0002320817826202408
+      },
+      {
+        "part": "lotus cell collar",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0002468952795938186
+      },
+      {
+        "part": "lotus cell petal -1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.450955649618998e-06
+      },
+      {
+        "part": "lotus cell petal -1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.450955695363556e-06
+      },
+      {
+        "part": "lotus cell petal -1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.450955288874571e-06
+      },
+      {
+        "part": "lotus cell petal 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.4509556496189804e-06
+      },
+      {
+        "part": "lotus cell petal 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.450955695363538e-06
+      },
+      {
+        "part": "lotus cell petal 1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.4509552888745625e-06
+      },
+      {
+        "part": "bolt gold ornament",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.7579912812040856e-06
+      }
+    ],
+    "retiredCosmeticNodes": [
+      "emitter barrel",
+      "emitter core",
+      "emitter rim",
+      "front bead",
+      "front tower",
+      "grip",
+      "lower frame",
+      "rear sight base",
+      "rear sight ear",
+      "rear sight ear.001",
+      "receiver panel",
+      "separated rail",
+      "separated rail.001",
+      "shoulder stock",
+      "stock neck"
+    ],
+    "retainedNodes": [],
+    "renderProof": {
+      "side": ".audit/fps-blueprint-pilot-laser_rifle-side.png",
+      "cosmetic-side": ".audit/fps-blueprint-pilot-laser_rifle-cosmetic-side.png",
+      "reverse": ".audit/fps-blueprint-pilot-laser_rifle-reverse.png",
+      "top": ".audit/fps-blueprint-pilot-laser_rifle-top.png",
+      "underside": ".audit/fps-blueprint-pilot-laser_rifle-underside.png",
+      "front": ".audit/fps-blueprint-pilot-laser_rifle-front.png",
+      "three-quarter": ".audit/fps-blueprint-pilot-laser_rifle-three-quarter.png",
+      "Reload-0.5": ".audit/fps-blueprint-pilot-laser_rifle-reload-0.5.png",
+      "Reload-1.0": ".audit/fps-blueprint-pilot-laser_rifle-reload-1.0.png"
+    },
+    "nodeJsonExact": true,
+    "originalAccessorsExact": true,
+    "originalBinaryPrefixExact": true,
+    "sourceVisibleBounds": {
+      "min": [
+        -0.061000000685453415,
+        -0.20999999344348907,
+        -0.7975000143051147
+      ],
+      "max": [
+        0.05900000035762787,
+        0.14000000059604645,
+        0.3400000035762787
+      ],
+      "dimensions": [
+        0.12000000104308128,
+        0.3499999940395355,
+        1.1375000178813934
+      ]
+    },
+    "outputVisibleBounds": {
+      "min": [
+        -0.0729999989271164,
+        -0.1381995528936386,
+        -0.7995399832725525
+      ],
+      "max": [
+        0.06799999624490738,
+        0.08959979563951492,
+        0.3387799859046936
+      ],
+      "dimensions": [
+        0.14099999517202377,
+        0.22779934853315353,
+        1.138319969177246
+      ]
+    },
+    "dimensionRatios": [
+      1.174999949553361,
+      0.6508552926072954,
+      1.000720836292715
+    ],
+    "centralSightRayOccluders": [],
+    "provenance": {
+      "schema": 1,
+      "mode": "verified-existing",
+      "buildInputSha": "9f8275d49c6ea45cdc87cf76e5d13b6c627fa6bd657a50becef91178c0c11ada",
+      "builderSha": "ac92f1a1d2fb48fc7b9a235a81a51178d72b7208f5b7cdcf2f7f2d9925587c90",
+      "canonicalizerSha": "ce3712a7b0deb083ee1ab9e7d31148e513ce345dcd20ea44e742f64fec085282",
+      "sourceSha": "7054cd4291b6e53409e96c477cfd13212cc8b748bca35120cbdac19f9cfefc27",
+      "outputSha": "2530a02e1e605eeb4498355ecd0af5b1435575f6d13abba8c18a9037a45d6531",
+      "blend": {
+        "path": "assets/fps/dongle-laser_rifle-design-v1.blend",
+        "sha256": "6ec9fe5751460e8f6a9a29a0dade984ce1a04b65209bdab3e50b4ed6904f4df3"
+      },
+      "renderProof": {
+        "side": {
+          "path": ".audit/fps-blueprint-pilot-laser_rifle-side.png",
+          "sha256": "e4159d07038b054ab44aa7abdc177b16cc2f19fcbc13b6454e637a6315f808bc"
+        },
+        "cosmetic-side": {
+          "path": ".audit/fps-blueprint-pilot-laser_rifle-cosmetic-side.png",
+          "sha256": "75a5d1f9a2431435e93f5a6d4267dcc0cf39c2f01c320ddfcd4dfa4b39990f91"
+        },
+        "reverse": {
+          "path": ".audit/fps-blueprint-pilot-laser_rifle-reverse.png",
+          "sha256": "caa03ea505e354954715137653ebaafc7e8e79a2881dd282ee933fef4c53f352"
+        },
+        "top": {
+          "path": ".audit/fps-blueprint-pilot-laser_rifle-top.png",
+          "sha256": "46036460a340cce8e7a66cdea81af2e4b85b908b618d0f446d6dcb91d8230f7d"
+        },
+        "underside": {
+          "path": ".audit/fps-blueprint-pilot-laser_rifle-underside.png",
+          "sha256": "ddb7db18c55fd1b936ce1abc0805c9a11b47a4b745e592d65f64b18b116e9ed9"
+        },
+        "front": {
+          "path": ".audit/fps-blueprint-pilot-laser_rifle-front.png",
+          "sha256": "c0b6f8cd55291e0a2fde9283dc9d8ea11c49b3af795acbfabae754634986f8ee"
+        },
+        "three-quarter": {
+          "path": ".audit/fps-blueprint-pilot-laser_rifle-three-quarter.png",
+          "sha256": "649cf1dee78b39631ff1b63f3eaee6349c297f251ff39965ed9d38bb2d638b57"
+        },
+        "Reload-0.5": {
+          "path": ".audit/fps-blueprint-pilot-laser_rifle-reload-0.5.png",
+          "sha256": "7fe6d83039fe8efff89be569817723fca4622a1c3071ed117a0670602cb13406"
+        },
+        "Reload-1.0": {
+          "path": ".audit/fps-blueprint-pilot-laser_rifle-reload-1.0.png",
+          "sha256": "1da673edb070cb0ce426a84510258b09fa91d9664861234f80d951cd08638e9c"
+        }
+      }
+    }
+  },
+  "retiredNodes": [
+    {
+      "node": "emitter barrel",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "wooden stock",
+        "wood inlaid arc",
+        "stock lower rim",
+        "stock end brass",
+        "grip rim",
+        "grip jade",
+        "trigger guard",
+        "trigger",
+        "upper carry bow",
+        "pink chamber",
+        "chamber collar 681",
+        "chamber collar 923",
+        "front barrel core",
+        "muzzle jade center",
+        "muzzle gold band",
+        "upper outer -1",
+        "edge upper outer -1",
+        "upper outer 1",
+        "edge upper outer 1",
+        "upper middle -1",
+        "edge upper middle -1",
+        "upper middle 1",
+        "edge upper middle 1",
+        "upper large -1",
+        "edge upper large -1",
+        "upper large 1",
+        "edge upper large 1",
+        "upper crest -1",
+        "edge upper crest -1",
+        "upper crest 1",
+        "edge upper crest 1",
+        "lower outer -1",
+        "edge lower outer -1",
+        "lower outer 1",
+        "edge lower outer 1",
+        "lower large -1",
+        "edge lower large -1",
+        "lower large 1",
+        "edge lower large 1",
+        "lower cream -1",
+        "edge lower cream -1",
+        "lower cream 1",
+        "edge lower cream 1",
+        "chamber housing lower"
+      ]
+    },
+    {
+      "node": "emitter core",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "wooden stock",
+        "wood inlaid arc",
+        "stock lower rim",
+        "stock end brass",
+        "grip rim",
+        "grip jade",
+        "trigger guard",
+        "trigger",
+        "upper carry bow",
+        "pink chamber",
+        "chamber collar 681",
+        "chamber collar 923",
+        "front barrel core",
+        "muzzle jade center",
+        "muzzle gold band",
+        "upper outer -1",
+        "edge upper outer -1",
+        "upper outer 1",
+        "edge upper outer 1",
+        "upper middle -1",
+        "edge upper middle -1",
+        "upper middle 1",
+        "edge upper middle 1",
+        "upper large -1",
+        "edge upper large -1",
+        "upper large 1",
+        "edge upper large 1",
+        "upper crest -1",
+        "edge upper crest -1",
+        "upper crest 1",
+        "edge upper crest 1",
+        "lower outer -1",
+        "edge lower outer -1",
+        "lower outer 1",
+        "edge lower outer 1",
+        "lower large -1",
+        "edge lower large -1",
+        "lower large 1",
+        "edge lower large 1",
+        "lower cream -1",
+        "edge lower cream -1",
+        "lower cream 1",
+        "edge lower cream 1",
+        "chamber housing lower"
+      ]
+    },
+    {
+      "node": "emitter rim",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "wooden stock",
+        "wood inlaid arc",
+        "stock lower rim",
+        "stock end brass",
+        "grip rim",
+        "grip jade",
+        "trigger guard",
+        "trigger",
+        "upper carry bow",
+        "pink chamber",
+        "chamber collar 681",
+        "chamber collar 923",
+        "front barrel core",
+        "muzzle jade center",
+        "muzzle gold band",
+        "upper outer -1",
+        "edge upper outer -1",
+        "upper outer 1",
+        "edge upper outer 1",
+        "upper middle -1",
+        "edge upper middle -1",
+        "upper middle 1",
+        "edge upper middle 1",
+        "upper large -1",
+        "edge upper large -1",
+        "upper large 1",
+        "edge upper large 1",
+        "upper crest -1",
+        "edge upper crest -1",
+        "upper crest 1",
+        "edge upper crest 1",
+        "lower outer -1",
+        "edge lower outer -1",
+        "lower outer 1",
+        "edge lower outer 1",
+        "lower large -1",
+        "edge lower large -1",
+        "lower large 1",
+        "edge lower large 1",
+        "lower cream -1",
+        "edge lower cream -1",
+        "lower cream 1",
+        "edge lower cream 1",
+        "chamber housing lower"
+      ]
+    },
+    {
+      "node": "front bead",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "wooden stock",
+        "wood inlaid arc",
+        "stock lower rim",
+        "stock end brass",
+        "grip rim",
+        "grip jade",
+        "trigger guard",
+        "trigger",
+        "upper carry bow",
+        "pink chamber",
+        "chamber collar 681",
+        "chamber collar 923",
+        "front barrel core",
+        "muzzle jade center",
+        "muzzle gold band",
+        "upper outer -1",
+        "edge upper outer -1",
+        "upper outer 1",
+        "edge upper outer 1",
+        "upper middle -1",
+        "edge upper middle -1",
+        "upper middle 1",
+        "edge upper middle 1",
+        "upper large -1",
+        "edge upper large -1",
+        "upper large 1",
+        "edge upper large 1",
+        "upper crest -1",
+        "edge upper crest -1",
+        "upper crest 1",
+        "edge upper crest 1",
+        "lower outer -1",
+        "edge lower outer -1",
+        "lower outer 1",
+        "edge lower outer 1",
+        "lower large -1",
+        "edge lower large -1",
+        "lower large 1",
+        "edge lower large 1",
+        "lower cream -1",
+        "edge lower cream -1",
+        "lower cream 1",
+        "edge lower cream 1",
+        "chamber housing lower"
+      ]
+    },
+    {
+      "node": "front tower",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "wooden stock",
+        "wood inlaid arc",
+        "stock lower rim",
+        "stock end brass",
+        "grip rim",
+        "grip jade",
+        "trigger guard",
+        "trigger",
+        "upper carry bow",
+        "pink chamber",
+        "chamber collar 681",
+        "chamber collar 923",
+        "front barrel core",
+        "muzzle jade center",
+        "muzzle gold band",
+        "upper outer -1",
+        "edge upper outer -1",
+        "upper outer 1",
+        "edge upper outer 1",
+        "upper middle -1",
+        "edge upper middle -1",
+        "upper middle 1",
+        "edge upper middle 1",
+        "upper large -1",
+        "edge upper large -1",
+        "upper large 1",
+        "edge upper large 1",
+        "upper crest -1",
+        "edge upper crest -1",
+        "upper crest 1",
+        "edge upper crest 1",
+        "lower outer -1",
+        "edge lower outer -1",
+        "lower outer 1",
+        "edge lower outer 1",
+        "lower large -1",
+        "edge lower large -1",
+        "lower large 1",
+        "edge lower large 1",
+        "lower cream -1",
+        "edge lower cream -1",
+        "lower cream 1",
+        "edge lower cream 1",
+        "chamber housing lower"
+      ]
+    },
+    {
+      "node": "grip",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "wooden stock",
+        "wood inlaid arc",
+        "stock lower rim",
+        "stock end brass",
+        "grip rim",
+        "grip jade",
+        "trigger guard",
+        "trigger",
+        "upper carry bow",
+        "pink chamber",
+        "chamber collar 681",
+        "chamber collar 923",
+        "front barrel core",
+        "muzzle jade center",
+        "muzzle gold band",
+        "upper outer -1",
+        "edge upper outer -1",
+        "upper outer 1",
+        "edge upper outer 1",
+        "upper middle -1",
+        "edge upper middle -1",
+        "upper middle 1",
+        "edge upper middle 1",
+        "upper large -1",
+        "edge upper large -1",
+        "upper large 1",
+        "edge upper large 1",
+        "upper crest -1",
+        "edge upper crest -1",
+        "upper crest 1",
+        "edge upper crest 1",
+        "lower outer -1",
+        "edge lower outer -1",
+        "lower outer 1",
+        "edge lower outer 1",
+        "lower large -1",
+        "edge lower large -1",
+        "lower large 1",
+        "edge lower large 1",
+        "lower cream -1",
+        "edge lower cream -1",
+        "lower cream 1",
+        "edge lower cream 1",
+        "chamber housing lower"
+      ]
+    },
+    {
+      "node": "lower frame",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "wooden stock",
+        "wood inlaid arc",
+        "stock lower rim",
+        "stock end brass",
+        "grip rim",
+        "grip jade",
+        "trigger guard",
+        "trigger",
+        "upper carry bow",
+        "pink chamber",
+        "chamber collar 681",
+        "chamber collar 923",
+        "front barrel core",
+        "muzzle jade center",
+        "muzzle gold band",
+        "upper outer -1",
+        "edge upper outer -1",
+        "upper outer 1",
+        "edge upper outer 1",
+        "upper middle -1",
+        "edge upper middle -1",
+        "upper middle 1",
+        "edge upper middle 1",
+        "upper large -1",
+        "edge upper large -1",
+        "upper large 1",
+        "edge upper large 1",
+        "upper crest -1",
+        "edge upper crest -1",
+        "upper crest 1",
+        "edge upper crest 1",
+        "lower outer -1",
+        "edge lower outer -1",
+        "lower outer 1",
+        "edge lower outer 1",
+        "lower large -1",
+        "edge lower large -1",
+        "lower large 1",
+        "edge lower large 1",
+        "lower cream -1",
+        "edge lower cream -1",
+        "lower cream 1",
+        "edge lower cream 1",
+        "chamber housing lower"
+      ]
+    },
+    {
+      "node": "rear sight base",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "wooden stock",
+        "wood inlaid arc",
+        "stock lower rim",
+        "stock end brass",
+        "grip rim",
+        "grip jade",
+        "trigger guard",
+        "trigger",
+        "upper carry bow",
+        "pink chamber",
+        "chamber collar 681",
+        "chamber collar 923",
+        "front barrel core",
+        "muzzle jade center",
+        "muzzle gold band",
+        "upper outer -1",
+        "edge upper outer -1",
+        "upper outer 1",
+        "edge upper outer 1",
+        "upper middle -1",
+        "edge upper middle -1",
+        "upper middle 1",
+        "edge upper middle 1",
+        "upper large -1",
+        "edge upper large -1",
+        "upper large 1",
+        "edge upper large 1",
+        "upper crest -1",
+        "edge upper crest -1",
+        "upper crest 1",
+        "edge upper crest 1",
+        "lower outer -1",
+        "edge lower outer -1",
+        "lower outer 1",
+        "edge lower outer 1",
+        "lower large -1",
+        "edge lower large -1",
+        "lower large 1",
+        "edge lower large 1",
+        "lower cream -1",
+        "edge lower cream -1",
+        "lower cream 1",
+        "edge lower cream 1",
+        "chamber housing lower"
+      ]
+    },
+    {
+      "node": "rear sight ear",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "wooden stock",
+        "wood inlaid arc",
+        "stock lower rim",
+        "stock end brass",
+        "grip rim",
+        "grip jade",
+        "trigger guard",
+        "trigger",
+        "upper carry bow",
+        "pink chamber",
+        "chamber collar 681",
+        "chamber collar 923",
+        "front barrel core",
+        "muzzle jade center",
+        "muzzle gold band",
+        "upper outer -1",
+        "edge upper outer -1",
+        "upper outer 1",
+        "edge upper outer 1",
+        "upper middle -1",
+        "edge upper middle -1",
+        "upper middle 1",
+        "edge upper middle 1",
+        "upper large -1",
+        "edge upper large -1",
+        "upper large 1",
+        "edge upper large 1",
+        "upper crest -1",
+        "edge upper crest -1",
+        "upper crest 1",
+        "edge upper crest 1",
+        "lower outer -1",
+        "edge lower outer -1",
+        "lower outer 1",
+        "edge lower outer 1",
+        "lower large -1",
+        "edge lower large -1",
+        "lower large 1",
+        "edge lower large 1",
+        "lower cream -1",
+        "edge lower cream -1",
+        "lower cream 1",
+        "edge lower cream 1",
+        "chamber housing lower"
+      ]
+    },
+    {
+      "node": "rear sight ear.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "wooden stock",
+        "wood inlaid arc",
+        "stock lower rim",
+        "stock end brass",
+        "grip rim",
+        "grip jade",
+        "trigger guard",
+        "trigger",
+        "upper carry bow",
+        "pink chamber",
+        "chamber collar 681",
+        "chamber collar 923",
+        "front barrel core",
+        "muzzle jade center",
+        "muzzle gold band",
+        "upper outer -1",
+        "edge upper outer -1",
+        "upper outer 1",
+        "edge upper outer 1",
+        "upper middle -1",
+        "edge upper middle -1",
+        "upper middle 1",
+        "edge upper middle 1",
+        "upper large -1",
+        "edge upper large -1",
+        "upper large 1",
+        "edge upper large 1",
+        "upper crest -1",
+        "edge upper crest -1",
+        "upper crest 1",
+        "edge upper crest 1",
+        "lower outer -1",
+        "edge lower outer -1",
+        "lower outer 1",
+        "edge lower outer 1",
+        "lower large -1",
+        "edge lower large -1",
+        "lower large 1",
+        "edge lower large 1",
+        "lower cream -1",
+        "edge lower cream -1",
+        "lower cream 1",
+        "edge lower cream 1",
+        "chamber housing lower"
+      ]
+    },
+    {
+      "node": "receiver panel",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "wooden stock",
+        "wood inlaid arc",
+        "stock lower rim",
+        "stock end brass",
+        "grip rim",
+        "grip jade",
+        "trigger guard",
+        "trigger",
+        "upper carry bow",
+        "pink chamber",
+        "chamber collar 681",
+        "chamber collar 923",
+        "front barrel core",
+        "muzzle jade center",
+        "muzzle gold band",
+        "upper outer -1",
+        "edge upper outer -1",
+        "upper outer 1",
+        "edge upper outer 1",
+        "upper middle -1",
+        "edge upper middle -1",
+        "upper middle 1",
+        "edge upper middle 1",
+        "upper large -1",
+        "edge upper large -1",
+        "upper large 1",
+        "edge upper large 1",
+        "upper crest -1",
+        "edge upper crest -1",
+        "upper crest 1",
+        "edge upper crest 1",
+        "lower outer -1",
+        "edge lower outer -1",
+        "lower outer 1",
+        "edge lower outer 1",
+        "lower large -1",
+        "edge lower large -1",
+        "lower large 1",
+        "edge lower large 1",
+        "lower cream -1",
+        "edge lower cream -1",
+        "lower cream 1",
+        "edge lower cream 1",
+        "chamber housing lower"
+      ]
+    },
+    {
+      "node": "separated rail",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "wooden stock",
+        "wood inlaid arc",
+        "stock lower rim",
+        "stock end brass",
+        "grip rim",
+        "grip jade",
+        "trigger guard",
+        "trigger",
+        "upper carry bow",
+        "pink chamber",
+        "chamber collar 681",
+        "chamber collar 923",
+        "front barrel core",
+        "muzzle jade center",
+        "muzzle gold band",
+        "upper outer -1",
+        "edge upper outer -1",
+        "upper outer 1",
+        "edge upper outer 1",
+        "upper middle -1",
+        "edge upper middle -1",
+        "upper middle 1",
+        "edge upper middle 1",
+        "upper large -1",
+        "edge upper large -1",
+        "upper large 1",
+        "edge upper large 1",
+        "upper crest -1",
+        "edge upper crest -1",
+        "upper crest 1",
+        "edge upper crest 1",
+        "lower outer -1",
+        "edge lower outer -1",
+        "lower outer 1",
+        "edge lower outer 1",
+        "lower large -1",
+        "edge lower large -1",
+        "lower large 1",
+        "edge lower large 1",
+        "lower cream -1",
+        "edge lower cream -1",
+        "lower cream 1",
+        "edge lower cream 1",
+        "chamber housing lower"
+      ]
+    },
+    {
+      "node": "separated rail.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "wooden stock",
+        "wood inlaid arc",
+        "stock lower rim",
+        "stock end brass",
+        "grip rim",
+        "grip jade",
+        "trigger guard",
+        "trigger",
+        "upper carry bow",
+        "pink chamber",
+        "chamber collar 681",
+        "chamber collar 923",
+        "front barrel core",
+        "muzzle jade center",
+        "muzzle gold band",
+        "upper outer -1",
+        "edge upper outer -1",
+        "upper outer 1",
+        "edge upper outer 1",
+        "upper middle -1",
+        "edge upper middle -1",
+        "upper middle 1",
+        "edge upper middle 1",
+        "upper large -1",
+        "edge upper large -1",
+        "upper large 1",
+        "edge upper large 1",
+        "upper crest -1",
+        "edge upper crest -1",
+        "upper crest 1",
+        "edge upper crest 1",
+        "lower outer -1",
+        "edge lower outer -1",
+        "lower outer 1",
+        "edge lower outer 1",
+        "lower large -1",
+        "edge lower large -1",
+        "lower large 1",
+        "edge lower large 1",
+        "lower cream -1",
+        "edge lower cream -1",
+        "lower cream 1",
+        "edge lower cream 1",
+        "chamber housing lower"
+      ]
+    },
+    {
+      "node": "shoulder stock",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "wooden stock",
+        "wood inlaid arc",
+        "stock lower rim",
+        "stock end brass",
+        "grip rim",
+        "grip jade",
+        "trigger guard",
+        "trigger",
+        "upper carry bow",
+        "pink chamber",
+        "chamber collar 681",
+        "chamber collar 923",
+        "front barrel core",
+        "muzzle jade center",
+        "muzzle gold band",
+        "upper outer -1",
+        "edge upper outer -1",
+        "upper outer 1",
+        "edge upper outer 1",
+        "upper middle -1",
+        "edge upper middle -1",
+        "upper middle 1",
+        "edge upper middle 1",
+        "upper large -1",
+        "edge upper large -1",
+        "upper large 1",
+        "edge upper large 1",
+        "upper crest -1",
+        "edge upper crest -1",
+        "upper crest 1",
+        "edge upper crest 1",
+        "lower outer -1",
+        "edge lower outer -1",
+        "lower outer 1",
+        "edge lower outer 1",
+        "lower large -1",
+        "edge lower large -1",
+        "lower large 1",
+        "edge lower large 1",
+        "lower cream -1",
+        "edge lower cream -1",
+        "lower cream 1",
+        "edge lower cream 1",
+        "chamber housing lower"
+      ]
+    },
+    {
+      "node": "stock neck",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver jade",
+        "wooden stock",
+        "wood inlaid arc",
+        "stock lower rim",
+        "stock end brass",
+        "grip rim",
+        "grip jade",
+        "trigger guard",
+        "trigger",
+        "upper carry bow",
+        "pink chamber",
+        "chamber collar 681",
+        "chamber collar 923",
+        "front barrel core",
+        "muzzle jade center",
+        "muzzle gold band",
+        "upper outer -1",
+        "edge upper outer -1",
+        "upper outer 1",
+        "edge upper outer 1",
+        "upper middle -1",
+        "edge upper middle -1",
+        "upper middle 1",
+        "edge upper middle 1",
+        "upper large -1",
+        "edge upper large -1",
+        "upper large 1",
+        "edge upper large 1",
+        "upper crest -1",
+        "edge upper crest -1",
+        "upper crest 1",
+        "edge upper crest 1",
+        "lower outer -1",
+        "edge lower outer -1",
+        "lower outer 1",
+        "edge lower outer 1",
+        "lower large -1",
+        "edge lower large -1",
+        "lower large 1",
+        "edge lower large 1",
+        "lower cream -1",
+        "edge lower cream -1",
+        "lower cream 1",
+        "edge lower cream 1",
+        "chamber housing lower"
+      ]
+    }
+  ]
+}

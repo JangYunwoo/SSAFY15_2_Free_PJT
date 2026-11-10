@@ -9,7 +9,7 @@ const MIN_PRESS_GAP_MS = 1000 / MAX_MASH_PER_SECOND;
 
 /** 등급별 연타 수 · 제한 시간 (서버 FishingRules.hook 와 같은 표). 어려운 물고기일수록 훨씬 많이 눌러야 한다 */
 export const HOOK_BY_GRADE = {
-  'S+': { presses: 22, windowMs: 3000 },
+  'S+': { presses: 22, windowMs: 4000 },
   S: { presses: 17, windowMs: 2800 },
   A: { presses: 12, windowMs: 2600 },
   B: { presses: 7, windowMs: 2400 },
@@ -61,6 +61,32 @@ export function armBite(run, biteInSeconds, challenge, random = Math.random) {
   run.challenge = challenge;
   run.nibbles = planNibbles(run.t, run.biteAt, random);
   run.nextNibble = 0;
+  return run;
+}
+
+/**
+ * 실시간 입질 (서버 FishingLiveBite): 입질 시각을 모른 채 기다린다. 가짜 입질 · 진짜 입질은 서버 신호로만 온다
+ * (nibbleNow · biteNow). 이 동안 누르면 진짜 입질 전이므로 도망.
+ */
+export function armLive(run, challenge) {
+  if (run.phase !== 'wait') return run;
+  run.live = true;
+  run.biteAt = null;
+  run.challenge = challenge;
+  run.nibbles = [];
+  run.nextNibble = 0;
+  return run;
+}
+
+/** 서버 신호: 가짜 입질 (찌가 살짝 톡) */
+export function nibbleNow(run) {
+  if (run?.phase === 'wait' && run.live) run.lastNibbleAt = run.t;
+  return run;
+}
+
+/** 서버 신호: 진짜 입질 — 다음 tickBite 에서 'bite' */
+export function biteNow(run) {
+  if (run?.phase === 'wait' && run.live && run.biteAt == null) run.biteAt = run.t;
   return run;
 }
 

@@ -296,7 +296,7 @@ class BattleAdminServiceTest {
             verify(store, never()).adminEnded(any());
 
             release.countDown();
-            await(() -> { service.tickAt(now + 100); return mockingDetails(store).getInvocations().stream().anyMatch(i -> i.getMethod().getName().equals("adminEnded")); });
+            await(() -> { service.tickAt(now + 100); return !service.rooms.containsKey(target.id); });
             for (int i = 0; i < 10; i++) service.tickAt(now + 200 + i * 50L);
             verify(store, timeout(3_000).times(1)).adminEnded(any());
             verify(store, never()).finishedSnapshot(any());

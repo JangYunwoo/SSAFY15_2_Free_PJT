@@ -67,19 +67,21 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, org.springframework.jdbc.core.simple.JdbcClient db,
+            SessionAudit sessionAudit) throws Exception {
         var paths=org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher.withDefaults();
         var marketPaths=new org.springframework.security.web.util.matcher.OrRequestMatcher(
             paths.matcher("/api/v1/market/**"), paths.matcher("/api/v1/designs/**"), paths.matcher("/api/v1/casino/**"), paths.matcher("/api/v1/fishing/**"), paths.matcher("/api/v1/survival/**"), paths.matcher("/api/v1/soccer/**"), paths.matcher("/api/v1/duckboat/**"), paths.matcher("/api/v1/racing/**"), paths.matcher("/api/v1/games/**"),
-            paths.matcher("/api/v1/me/onboarding/**"), paths.matcher("/api/v1/me/nickname"), paths.matcher("/api/v1/me/design-applications/**"),
+            paths.matcher("/api/v1/me/account"), paths.matcher("/api/v1/me/onboarding/**"), paths.matcher("/api/v1/me/nickname"), paths.matcher("/api/v1/me/design-applications/**"),
             paths.matcher("/api/v1/me/design-targets/**"), paths.matcher("/api/v1/reports"),
             paths.matcher("/api/v1/admin/**"),
             paths.matcher("/api/v1/property-visits"),
             paths.matcher("/api/v1/spaces/{spaceId}/invitations"), paths.matcher("/api/v1/me/properties/{propertyId}/build"),
             paths.matcher("/api/v1/home-sites/purchase"), paths.matcher("/api/v1/me/properties/{propertyId}/home-placement"), paths.matcher("/api/v1/me/spaces/{spaceId}/wallpaper"), paths.matcher("/api/v1/me/spaces/{spaceId}/floor"),
-            paths.matcher("/api/v1/me/spaces/{spaceId}/door"), paths.matcher("/api/v1/me/spaces/{spaceId}/stairs"),
+            paths.matcher("/api/v1/me/spaces/{spaceId}/door"), paths.matcher("/api/v1/me/spaces/{spaceId}/stairs"), paths.matcher("/api/v1/me/spaces/{spaceId}/window"),
             paths.matcher("/api/v1/home-sites/{propertyId}/guestbook"));
         http
+                .addFilterAfter(new AccountStatusFilter(db,objectMapper,sessionAudit), org.springframework.security.web.access.intercept.AuthorizationFilter.class)
                 .cors(Customizer.withDefaults())
                 .csrf(csrf -> csrf.requireCsrfProtectionMatcher(new org.springframework.security.web.util.matcher.AndRequestMatcher(
                     org.springframework.security.web.csrf.CsrfFilter.DEFAULT_CSRF_MATCHER,marketPaths)))
@@ -90,8 +92,9 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
                 .authorizeHttpRequests(auth -> auth
                         // 1. 로그인 전에 부를 수 있어야 하는 두 곳
-                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login",
+                                "/api/v1/auth/password-reset").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/csrf", "/api/v1/auth/session").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/gitlab/**").permitAll()
                         // 협동 퀘스트 공사 현장 완공도: 손님도 섬 건물 모습을 같이 본다 (읽기 전용)
                         .requestMatchers(HttpMethod.GET, "/api/v1/coop/sites").permitAll()

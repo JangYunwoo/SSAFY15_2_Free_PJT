@@ -29,22 +29,73 @@ const geoCache = {};
 // 땅에 깐 얇고 넓은 판 (Merger.box 가 윗면을 잘게 나눔): 두께 FLAT_H 이하 · 한 변이 FLAT_SPLIT 칸 넘음 · 밑면이 땅에서 FLAT_GROUND 안
 export const FLAT_H = 0.2, FLAT_SPLIT = 1, FLAT_GROUND = 0.3;
 const niCache = new WeakMap();
+const EMPTY = new Float32Array(0);
+// Float32Array 를 그대로 읽어도 되는 속성 (섞이지 않음 · 정규화 안 됨 · 칸 수 맞음)
+const plainAttr = (a, k) => a && !a.isInterleavedBufferAttribute && !a.normalized && a.itemSize === k && a.array instanceof Float32Array;
 const nonIndexed = (g) => { if (!g.index) return g; let n = niCache.get(g); if (!n) { n = g.toNonIndexed(); niCache.set(g, n); } return n; };
 export class Merger {
   // round: 상자 모서리를 둥글게 (동글서울 그림체). 아주 많은 작은 조각(다리 상판)은 false
-  constructor({ round = true } = {}) { this.pos = []; this.nor = []; this.uv = []; this.col = []; this.lit = []; this.round = round; this.litNow = 0; }
+  // 정점은 처음부터 Float32Array 에 씀 (예전 JS 배열 push → 마지막에 Float32Array 로 복사: 섬 짓기의 1/3)
+  //  계산 순서는 three 의 applyMatrix4 · applyMatrix3 · normalize 와 같아서 결과 정점이 비트 단위로 같음
+  constructor({ round = true } = {}) { this.n = 0; this.cap = 0; this.P = this.N = this.UV = this.C = this.L = EMPTY; this.anyLit = false; this.round = round; this.litNow = 0; }
+  get pos() { return this.P.subarray(0, this.n * 3); }
+  get lit() { return this.L.subarray(0, this.n); }
+  grow(need) {
+    if (need <= this.cap) return;
+    const cap = Math.max(need, this.cap * 2, 1024), more = (a, k) => { const b = new Float32Array(cap * k); b.set(a.subarray(0, this.n * k)); return b; };
+    this.P = more(this.P, 3); this.N = more(this.N, 3); this.UV = more(this.UV, 2); this.C = more(this.C, 3); this.L = more(this.L, 1); this.cap = cap;
+  }
   add(geom, color, matrix) {
     const g = nonIndexed(geom);
-    const p = g.attributes.position, nm = g.attributes.normal, u = g.attributes.uv;
+    const p = g.attributes.position, nm = g.attributes.normal, u = g.attributes.uv, count = p.count;
+    if (!plainAttr(p, 3) || !plainAttr(nm, 3) || (u && !plainAttr(u, 2))) return this.addSlow(p, nm, u, color, matrix);
     soft(color, _c);
     _n.getNormalMatrix(matrix);
-    for (let i = 0; i < p.count; i++) {
-      _v.fromBufferAttribute(p, i).applyMatrix4(matrix); this.pos.push(_v.x, _v.y, _v.z);
-      _v.fromBufferAttribute(nm, i).applyMatrix3(_n).normalize(); this.nor.push(_v.x, _v.y, _v.z);
-      if (u) this.uv.push(u.getX(i), u.getY(i)); else this.uv.push(0, 0);
-      this.col.push(_c.r, _c.g, _c.b);
-      this.lit.push(this.litNow);
+    this.grow(this.n + count);
+    const e = matrix.elements, ne = _n.elements, pa = p.array, na = nm.array, ua = u ? u.array : null;
+    const P = this.P, N = this.N, UV = this.UV, C = this.C, L = this.L, r = _c.r, gg = _c.g, b = _c.b, lit = this.litNow;
+    const affine = e[3] === 0 && e[7] === 0 && e[11] === 0 && e[15] === 1;
+    let o3 = this.n * 3, o2 = this.n * 2, o1 = this.n;
+    for (let i = 0, i3 = 0; i < count; i++, i3 += 3) {
+      let x = pa[i3], y = pa[i3 + 1], z = pa[i3 + 2];
+      const w = affine ? 1 : 1 / (e[3] * x + e[7] * y + e[11] * z + e[15]);
+      P[o3] = (e[0] * x + e[4] * y + e[8] * z + e[12]) * w; P[o3 + 1] = (e[1] * x + e[5] * y + e[9] * z + e[13]) * w; P[o3 + 2] = (e[2] * x + e[6] * y + e[10] * z + e[14]) * w;
+      x = na[i3]; y = na[i3 + 1]; z = na[i3 + 2];
+      let nx = ne[0] * x + ne[3] * y + ne[6] * z, ny = ne[1] * x + ne[4] * y + ne[7] * z, nz = ne[2] * x + ne[5] * y + ne[8] * z;
+      const k = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+      N[o3] = nx * k; N[o3 + 1] = ny * k; N[o3 + 2] = nz * k;
+      C[o3] = r; C[o3 + 1] = gg; C[o3 + 2] = b;
+      if (ua) { UV[o2] = ua[i * 2]; UV[o2 + 1] = ua[i * 2 + 1]; } else { UV[o2] = 0; UV[o2 + 1] = 0; }
+      L[o1] = lit;
+      o3 += 3; o2 += 2; o1++;
     }
+    this.n += count;
+    if (lit) this.anyLit = true;
+    return this;
+  }
+  // 다른 Merger 의 정점을 뒤에 이어 붙임 (메시 하나로)
+  append(o) {
+    this.grow(this.n + o.n);
+    const n = this.n, k = o.n;
+    this.P.set(o.P.subarray(0, k * 3), n * 3); this.N.set(o.N.subarray(0, k * 3), n * 3); this.UV.set(o.UV.subarray(0, k * 2), n * 2);
+    this.C.set(o.C.subarray(0, k * 3), n * 3); this.L.set(o.L.subarray(0, k), n);
+    this.n += k; this.anyLit ||= o.anyLit;
+    return this;
+  }
+  // 섞인(interleaved) · 정규화된 속성 같은 드문 경우: three 로 하나씩 읽음
+  addSlow(p, nm, u, color, matrix) {
+    soft(color, _c);
+    _n.getNormalMatrix(matrix);
+    this.grow(this.n + p.count);
+    for (let i = 0; i < p.count; i++) {
+      const o3 = this.n * 3, o2 = this.n * 2;
+      _v.fromBufferAttribute(p, i).applyMatrix4(matrix); this.P[o3] = _v.x; this.P[o3 + 1] = _v.y; this.P[o3 + 2] = _v.z;
+      _v.fromBufferAttribute(nm, i).applyMatrix3(_n).normalize(); this.N[o3] = _v.x; this.N[o3 + 1] = _v.y; this.N[o3 + 2] = _v.z;
+      this.UV[o2] = u ? u.getX(i) : 0; this.UV[o2 + 1] = u ? u.getY(i) : 0;
+      this.C[o3] = _c.r; this.C[o3 + 1] = _c.g; this.C[o3 + 2] = _c.b;
+      this.L[this.n++] = this.litNow;
+    }
+    if (this.litNow) this.anyLit = true;
     return this;
   }
   // 창문 유리: 밤에 불이 켜지고(정점 lit=1) 십자 창살 · 창턱이 붙음
@@ -65,7 +116,7 @@ export class Merger {
   // 밤에 불 켜지는 창 판 (창틀 없음 · 빌딩 유리 커튼월 창 줄): 정점 lit = 1 + 창마다 정한 난수 → 셰이더가 창 하나를 통째로 켜고 끔
   //  (예전엔 셰이더가 월드 좌표 격자 칸마다 켜짐을 정해서 칸 경계에 걸친 창이 중간에 잘려 보였음)
   glow(w, h, d, color, x = 0, y = 0, z = 0, ry = 0) {
-    this.litNow = 1 + litSeed(x, y, z, this.pos.length);
+    this.litNow = 1 + litSeed(x, y, z, this.n * 3);
     this.box(w, h, d, color, x, y, z, ry, 0, 0, true);
     this.litNow = 0;
     return this;
@@ -131,16 +182,17 @@ export class Merger {
   }
   geometry() {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    if (this.lit.some((v) => v)) g.setAttribute('lit', new THREE.Float32BufferAttribute(this.lit, 1));
+    const n = this.n;
+    g.setAttribute('position', new THREE.BufferAttribute(this.P.slice(0, n * 3), 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(this.N.slice(0, n * 3), 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(this.UV.slice(0, n * 2), 2));
+    g.setAttribute('color', new THREE.BufferAttribute(this.C.slice(0, n * 3), 3));
+    if (this.anyLit) g.setAttribute('lit', new THREE.BufferAttribute(this.L.slice(0, n), 1));
     g.computeBoundingSphere();
     return g;
   }
   build(material) { return new THREE.Mesh(this.geometry(), material || vcMat()); }
-  get empty() { return this.pos.length === 0; }
+  get empty() { return this.n === 0; }
 }
 // 창 하나의 켜짐 난수 0 ~ 0.999 (자리 + 지금까지 쌓인 정점 수 → 같은 모양 건물이 여러 채여도 다르게 · 매번 같은 결과)
 const litSeed = (x, y, z, n) => { const v = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719 + n * 0.1731) * 43758.5453; return Math.min(0.999, v - Math.floor(v)); };

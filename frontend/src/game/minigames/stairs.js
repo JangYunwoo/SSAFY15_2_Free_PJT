@@ -4,6 +4,7 @@ import { box } from '../world.js';
 import { signTexture, canvasTexture, rng } from '../textures.js';
 import { sfx } from '../sfx.js';
 import { MiniGame } from './base.js';
+import { i18n } from '../../i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const TOP = 63;                 // 63층에 닿으면 끝
@@ -112,9 +113,9 @@ export class StairsGame extends MiniGame {
     // 화면 위 층수 + 힘 막대 + 버튼 안내
     const o = $('miniOverlay');
     const fl = document.createElement('div'); fl.className = 'st-floor'; o.appendChild(fl); this.floorEl = fl;
-    const en = document.createElement('div'); en.className = 'st-energy'; en.innerHTML = '<span>힘</span><div><i></i></div>'; o.appendChild(en); this.energyEl = en.querySelector('i');
+    const en = document.createElement('div'); en.className = 'st-energy'; en.innerHTML = `<span>${i18n.t('miniStairsEnergy')}</span><div><i></i></div>`; o.appendChild(en); this.energyEl = en.querySelector('i');
     const keys = document.createElement('div'); keys.className = 'st-keys';
-    keys.innerHTML = '<div class="turn"><b>F</b>↩️ 방향 바꾸기</div><div class="up"><b>Space</b>⬆️ 오르기</div>';
+    keys.innerHTML = `<div class="turn"><b>F</b>${i18n.t('miniStairsKeyTurn')}</div><div class="up"><b>Space</b>${i18n.t('miniStairsKeyUp')}</div>`;
     o.appendChild(keys);
     this.renderHudExtra();
   }
@@ -138,12 +139,12 @@ export class StairsGame extends MiniGame {
       this.energy = Math.min(1, this.energy + 0.055);
       this.combo++; this.maxCombo = Math.max(this.maxCombo, this.combo);
       this.score = this.idx * 2;
-      sfx.step(); if (this.idx % 10 === 0) { sfx.coin(); this.float(new THREE.Vector3(next.x, next.y + 2, 0), `${this.idx}층!`, 'gold'); }
+      sfx.step(); if (this.idx % 10 === 0) { sfx.coin(); this.float(new THREE.Vector3(next.x, next.y + 2, 0), i18n.t('miniStairsFloorReached', { floor: this.idx }), 'gold'); }
       if (this.idx >= TOP) this.clear();
     } else {
       // 미끄러짐: 하트 하나, 제자리에서 휘청
       this.slips++; this.stumble = 0.45;
-      this.hurt(this.player.position.clone().add(new THREE.Vector3(0, 2, 0)), turn ? '앗, 그쪽이 아니에요!' : '미끄덩! 방향을 바꿔요');
+      this.hurt(this.player.position.clone().add(new THREE.Vector3(0, 2, 0)), turn ? i18n.t('miniStairsWrongWay') : i18n.t('miniStairsSlip'));
     }
     this.renderHudExtra();
   }
@@ -154,7 +155,7 @@ export class StairsGame extends MiniGame {
     const sec = this.elapsed;
     this.score = TOP * 2 + 50 + Math.max(0, Math.round(60 - sec));
     sfx.gold();
-    this.float(new THREE.Vector3(this.stairs[TOP].x, TOP * SY + 2.4, 0), '63층 전망대 도착!', 'gold');
+    this.float(new THREE.Vector3(this.stairs[TOP].x, TOP * SY + 2.4, 0), i18n.t('miniStairsTopReached'), 'gold');
     this.fireworks();
     this.renderHud(); // 끝나는 순간의 층수·점수를 위에도 바로 반영
     this.finish();
@@ -175,7 +176,7 @@ export class StairsGame extends MiniGame {
 
   renderHudExtra() {
     if (!this.floorEl) return;
-    this.floorEl.innerHTML = `<b>${this.idx}</b>층 <small>/ ${TOP}</small>`;
+    this.floorEl.innerHTML = `<b>${this.idx}</b>${i18n.t('miniStairsFloorUnit')} <small>/ ${TOP}</small>`;
   }
 
   // 공통: 카메라·배경·연출
@@ -219,7 +220,7 @@ export class StairsGame extends MiniGame {
     this.energyEl.parentElement.parentElement.classList.toggle('low', this.energy < 0.3);
     if (this.energy <= 0 && !this.cleared) {
       this.energy = 0; this.reason = 'energy';
-      this.float(this.player.position.clone().add(new THREE.Vector3(0, 2, 0)), '힘이 다 빠졌어요…', 'bad');
+      this.float(this.player.position.clone().add(new THREE.Vector3(0, 2, 0)), i18n.t('miniStairsEnergyOut'), 'bad');
       sfx.hurt();
       this.finish();
       return;
@@ -240,14 +241,14 @@ export class StairsGame extends MiniGame {
     this.view(dt, t);
   }
 
-  resultTitle() { return this.cleared ? '63층 전망대 도착!' : `${this.idx}층에서 멈췄어요`; }
-  extraText() { return this.state === 'countdown' || this.idx === undefined ? '' : `${this.idx}층 · 연속 ${this.combo}`; }
+  resultTitle() { return this.cleared ? i18n.t('miniStairsTopReached') : i18n.t('miniStairsResultStopped', { floor: this.idx }); }
+  extraText() { return this.state === 'countdown' || this.idx === undefined ? '' : i18n.t('miniStairsExtra', { floor: this.idx, combo: this.combo }); }
   resultRows() {
     return [
-      ['오른 층', `${this.idx}층 / ${TOP}층${this.cleared ? ' 🎉' : ''}`],
-      ['걸린 시간', `${this.elapsed.toFixed(1)}초`],
-      ['미끄러짐', `${this.slips}번${this.reason === 'energy' ? ' · 힘이 다 빠짐' : ''}`],
-      ['최고 연속 오르기', `${this.maxCombo}칸`],
+      [i18n.t('miniStairsRowFloors'), `${i18n.t('miniStairsRowFloorsValue', { floor: this.idx, top: TOP })}${this.cleared ? ' 🎉' : ''}`],
+      [i18n.t('miniStairsRowTime'), i18n.t('miniStairsRowSeconds', { seconds: this.elapsed.toFixed(1) })],
+      [i18n.t('miniStairsRowSlips'), `${i18n.t('miniStairsRowSlipsValue', { count: this.slips })}${this.reason === 'energy' ? i18n.t('miniStairsRowEnergyOut') : ''}`],
+      [i18n.t('miniStairsRowBestRun'), i18n.t('miniStairsRowSteps', { count: this.maxCombo })],
     ];
   }
 }

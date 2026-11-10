@@ -1,0 +1,246 @@
+{
+  "schema": 1,
+  "scope": "31 original exterior game-art references. These are not manufacturing blueprints.",
+  "records": [
+    {
+      "id": "rifle",
+      "reference": "assets/fps/blueprints/rifle.png",
+      "generatedSource": "C:/Users/SSAFY/.codex/generated_images/01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d/exec-8e2e8e35-75e1-4b72-8efb-a88322448b83.png",
+      "prompt": "assets/fps/blueprints/rifle.prompt.txt",
+      "notes": "Final edit added decorative lower supply pod; draft retained. Prompt file records provenance rather than exact combined request."
+    },
+    {
+      "id": "smg",
+      "reference": "assets/fps/blueprints/smg.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-8d33578d-4225-4a55-9a08-68a67bc5b432.png",
+      "prompt": "assets/fps/blueprints/smg.prompt.txt",
+      "notes": ""
+    },
+    {
+      "id": "pistol",
+      "reference": "assets/fps/blueprints/pistol.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-8bc9f246-a99d-49cc-a81a-cfa83852b2e5.png",
+      "prompt": "assets/fps/blueprints/pistol.prompt.txt",
+      "notes": ""
+    },
+    {
+      "id": "sniper",
+      "reference": "assets/fps/blueprints/sniper.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-37348a47-8a97-429c-a828-20e084958411.png",
+      "prompt": "assets/fps/blueprints/sniper.prompt.txt",
+      "notes": ""
+    },
+    {
+      "id": "shotgun",
+      "reference": "assets/fps/blueprints/shotgun.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-695e28ac-7c7e-46ba-86b0-83a7be4cba38.png",
+      "prompt": "assets/fps/blueprints/shotgun.prompt.txt",
+      "notes": ""
+    },
+    {
+      "id": "whip",
+      "reference": "assets/fps/blueprints/whip.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-c87ac392-199c-47a0-846a-e0ee2c5573ac.png",
+      "prompt": "assets/fps/blueprints/whip.prompt-v2.txt",
+      "notes": ""
+    },
+    {
+      "id": "bat",
+      "reference": "assets/fps/blueprints/bat.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-317af008-7a77-4d76-af7e-e559b29fe543.png",
+      "prompt": "assets/fps/blueprints/bat.prompt.txt",
+      "notes": ""
+    },
+    {
+      "id": "flamethrower",
+      "reference": "assets/fps/blueprints/flamethrower.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-662f6414-9e08-48c4-971f-ea96c42eb8df.png",
+      "prompt": "assets/fps/blueprints/flamethrower.prompt.txt",
+      "notes": ""
+    },
+    {
+      "id": "carbine",
+      "reference": "assets/fps/blueprints/carbine.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-86f6a737-31d1-45df-ae88-236c8ec09520.png",
+      "prompt": "assets/fps/blueprints/carbine.prompt.txt",
+      "notes": ""
+    },
+    {
+      "id": "ak_rifle",
+      "reference": "assets/fps/blueprints/ak_rifle.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-339be0c2-326e-4a2e-8345-5c583517829c.png",
+      "prompt": "assets/fps/blueprints/ak_rifle.prompt.txt",
+      "notes": ""
+    },
+    {
+      "id": "bullpup",
+      "reference": "assets/fps/blueprints/bullpup.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-21973133-0f0f-4021-8f64-b075cd7d083c.png",
+      "prompt": "assets/fps/blueprints/bullpup.prompt.txt",
+      "notes": ""
+    },
+    {
+      "id": "dmr",
+      "reference": "assets/fps/blueprints/dmr.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-4e203256-8c91-4c7b-b03c-89274a681963.png",
+      "prompt": "assets/fps/blueprints/dmr.prompt-v2.txt",
+      "notes": ""
+    },
+    {
+      "id": "lmg",
+      "reference": "assets/fps/blueprints/lmg.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-fd4f93bd-ee8e-4a8e-ad18-e0d07da42f19.png",
+      "prompt": "assets/fps/blueprints/lmg.prompt.txt",
+      "notes": ""
+    },
+    {
+      "id": "micro_smg",
+      "reference": "assets/fps/blueprints/micro_smg.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-5b27dc8f-8ae9-434f-ac5a-1650418e873c.png",
+      "prompt": "assets/fps/blueprints/micro_smg.prompt-v2.txt",
+      "notes": ""
+    },
+    {
+      "id": "pdw",
+      "reference": "assets/fps/blueprints/pdw.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-a5012347-3cb1-49f4-8c2a-2a5a28ad057c.png",
+      "prompt": "assets/fps/blueprints/pdw.prompt.txt",
+      "notes": ""
+    },
+    {
+      "id": "heavy_pistol",
+      "reference": "assets/fps/blueprints/heavy_pistol.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-da43da05-fe2c-4588-a12f-9e9b54b81464.png",
+      "prompt": "assets/fps/blueprints/heavy_pistol.prompt.txt",
+      "notes": ""
+    },
+    {
+      "id": "revolver",
+      "reference": "assets/fps/blueprints/revolver.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-9a697b1f-94e7-4744-8475-5d59e9212537.png",
+      "prompt": "assets/fps/blueprints/revolver.prompt.txt",
+      "notes": ""
+    },
+    {
+      "id": "auto_shotgun",
+      "reference": "assets/fps/blueprints/auto_shotgun.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-864dbe13-3184-42bd-956a-c86cd54c3796.png",
+      "prompt": "assets/fps/blueprints/auto_shotgun.prompt.txt",
+      "notes": ""
+    },
+    {
+      "id": "laser_pistol",
+      "reference": "assets/fps/blueprints/laser_pistol.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-227ea5f2-93fc-4ae6-8265-ddd8d254e7b1.png",
+      "prompt": "assets/fps/blueprints/laser_pistol.prompt.txt",
+      "notes": ""
+    },
+    {
+      "id": "laser_smg",
+      "reference": "assets/fps/blueprints/laser_smg.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-8aed8333-c945-42af-9202-b86ac9906026.png",
+      "prompt": "assets/fps/blueprints/laser_smg.prompt.txt",
+      "notes": ""
+    },
+    {
+      "id": "laser_carbine",
+      "reference": "assets/fps/blueprints/laser_carbine.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-482891cd-bc3c-47b0-bc3d-8214b0be4bff.png",
+      "prompt": "assets/fps/blueprints/laser_carbine.prompt.txt",
+      "notes": ""
+    },
+    {
+      "id": "laser_rifle",
+      "reference": "assets/fps/blueprints/laser_rifle.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-703a00b8-42f7-4398-bb9e-dc2dfe3c2959.png",
+      "prompt": "assets/fps/blueprints/laser_rifle.prompt.txt",
+      "notes": ""
+    },
+    {
+      "id": "laser_marksman",
+      "reference": "assets/fps/blueprints/laser_marksman.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-87931249-116d-4099-bd0e-24ed5a0918fd.png",
+      "prompt": "assets/fps/blueprints/laser_marksman.prompt.txt",
+      "notes": ""
+    },
+    {
+      "id": "laser_sniper",
+      "reference": "assets/fps/blueprints/laser_sniper.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-c8c7fb10-a2d7-4cea-bb88-61d95d022bd6.png",
+      "prompt": "assets/fps/blueprints/laser_sniper.prompt.txt",
+      "notes": ""
+    },
+    {
+      "id": "laser_scattergun",
+      "reference": "assets/fps/blueprints/laser_scattergun.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-7d0dab5d-6022-4ea5-837c-fb840319687d.png",
+      "prompt": "assets/fps/blueprints/laser_scattergun.prompt.txt",
+      "notes": ""
+    },
+    {
+      "id": "laser_lmg",
+      "reference": "assets/fps/blueprints/laser_lmg.png",
+      "generatedSource": "C:/Users/SSAFY/.codex/generated_images/01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d/exec-56ce9c2d-d9af-4554-8930-ff404688ea06.png",
+      "prompt": "assets/fps/blueprints/laser_lmg.prompt.txt",
+      "notes": ""
+    },
+    {
+      "id": "laser_lance",
+      "reference": "assets/fps/blueprints/laser_lance.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-488d4957-1baf-4b15-9e27-d8749370fa13.png",
+      "prompt": "assets/fps/blueprints/laser_lance.prompt.txt",
+      "notes": "Unrelated secondary disc panels ignored. Primary named prop controls reconstruction."
+    },
+    {
+      "id": "laser_repeater",
+      "reference": "assets/fps/blueprints/laser_repeater.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-fb989b8d-8a3f-4fc5-b680-b385fbd16efa.png",
+      "prompt": "assets/fps/blueprints/laser_repeater.prompt.txt",
+      "notes": "Unrelated secondary disc panels ignored. Primary named prop controls reconstruction."
+    },
+    {
+      "id": "bow",
+      "reference": "assets/fps/blueprints/bow.png",
+      "generatedSource": "C:/Users/SSAFY/.codex/generated_images/01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d/exec-ed6f01a5-e3ba-4114-ba61-0707750820cc.png",
+      "prompt": "assets/fps/blueprints/bow.prompt-v2.txt",
+      "notes": "Final art omits functional string and arrow. Original animated string and arrow preserved separately."
+    },
+    {
+      "id": "ricochet_disc",
+      "reference": "assets/fps/blueprints/ricochet_disc.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-7e15b96d-e33c-48e7-b5a6-3d7145b0e06c.png",
+      "prompt": "assets/fps/blueprints/ricochet_disc.prompt.txt",
+      "notes": ""
+    },
+    {
+      "id": "lob_bomb",
+      "reference": "assets/fps/blueprints/lob_bomb.png",
+      "generatedSource": "C:\\Users\\SSAFY\\.codex\\generated_images\\01a19a8c-b4b2-7120-83d8-fd4fa4b4d63d\\exec-551be771-23b7-4ab1-aab1-35930702fd99.png",
+      "prompt": "assets/fps/blueprints/lob_bomb.prompt.txt",
+      "notes": "Flattened edge panel conflicts with spherical main/three-quarter view. Main sphere controls."
+    }
+  ],
+  "moderationFailures": [
+    {
+      "id": "rifle",
+      "requestId": "7524ef00-2f26-4fca-97a9-12196719ea30"
+    },
+    {
+      "id": "bow",
+      "requestId": "a193df00-8c2d-4fca-9e4c-da1b78569492"
+    },
+    {
+      "id": "whip",
+      "requestId": "8cedc6dd-7ca9-4f5f-87c1-ede7d6c6d6a2"
+    },
+    {
+      "id": "dmr",
+      "requestId": "851562ca-1ef6-4b79-95fb-03dd6b2d8449"
+    },
+    {
+      "id": "micro_smg",
+      "requestId": "28a9d578-d7a4-41fc-a8c5-3d089e76aaea"
+    }
+  ],
+  "clarification": "Rejected generated outputs were not returned. Exterior-only nonfunctional cartoon or foam-prop requests subsequently succeeded. No CLI or external model fallback."
+}

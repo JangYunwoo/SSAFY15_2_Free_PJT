@@ -29,7 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
  *                                                          처음 놓기 무료 · 옮기면 이사비 · 모양 · 색만 바꾸면 색칠비 · 같으면 아무것도 안 함
  *                                                          style 을 안 보내면 지금 모양 그대로 (처음 놓으면 기본 모양)
  *                                                          400 INVALID_HOME_SPOT | INVALID_HOME_LOOK · 422 HOME_SPOT_BLOCKED{reason} | INSUFFICIENT_COIN
- *                                                          409 HOME_SPOT_TAKEN | HOME_TOO_FAR | NOT_ON_ISLAND | HOME_PLACEMENT_BANNED{until} | PROPERTY_SUSPENDED | PROPERTY_ALREADY_SOLD · 404 PROPERTY_NOT_OWNED
+ *                                                          409 HOME_SPOT_TAKEN | NOT_ON_ISLAND | HOME_PLACEMENT_BANNED{until} | PROPERTY_SUSPENDED | PROPERTY_ALREADY_SOLD · 404 PROPERTY_NOT_OWNED
  * POST /api/v1/me/properties/{propertyId}/home-expansion  Idempotency-Key, { level } → 200 { propertyId, homeLevel, price, coinBalance, revision }
  *                                                          level = 넓힐 단계 (지금 + 1) · 값은 shared/home-sites.json levels[level-1].price · 4단계부터 2층집
  *                                                          409 HOME_LEVEL_CHANGED{homeLevel} | HOME_MAX_LEVEL | PROPERTY_SUSPENDED | PROPERTY_ALREADY_SOLD · 422 INSUFFICIENT_COIN · 404 PROPERTY_NOT_OWNED

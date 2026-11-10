@@ -134,7 +134,7 @@ export function buildProps(world) {
       // 광장 가장자리(잔디와 맞닿은 칸)에 꽃 화분
       let dir = null;
       for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (m.inb(tx + dx, tz + dz) && m.tile[m.i(tx + dx, tz + dz)] === T.GRASS) { dir = [dx, dz]; break; }
-      if (dir && (tx * 5 + tz * 3) % 4 === 0 && r() < 0.5) {
+      if (dir && (tx * 5 + tz * 3) % 4 === 0 && r() < 0.5 && !m.plazaFloor?.[m.i(tx + dir[0], tz + dir[1])]) { // 여의도: 옆 잔디도 보도블록으로 그려져 화분 없음
         const px = cx + dir[0] * 0.25, pz = cz + dir[1] * 0.25;
         if (free(px, pz, 0.4, k)) put('planter', px, pz, Math.atan2(dir[0], dir[1]), 1, 0.38);
       }

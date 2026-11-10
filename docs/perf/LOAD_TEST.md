@@ -1,6 +1,8 @@
 # 동시 접속·성능 부하 테스트 (9/12)
 
 > 실시간(섬 · 게임방) 시나리오 A · C · D · F 는 `tools/perf/run-realtime.sh` 로 돈다 — [S0 기준 측정 (2026-10-24)](results/S0-baseline-2026-10-24.md).
+> 150명 측정 · 서버 안정성 실험(일반 부하 · 폭주/분산 시작 · NPC 품질 · 브라우저 FPS) 세팅과 실행 명령: [agent-society-2026-11-08](results/agent-society-2026-11-08/README.md)
+
 
 - 측정일: 2026-10-20
 - 비교 기준: 변경 전 = `main` `97f6c2b`, 변경 후 = `feat/concurrency-stability` (같은 `main` 위로 rebase)

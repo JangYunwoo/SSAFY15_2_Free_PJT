@@ -1,20 +1,24 @@
 // ============================================================
-//  실제 Hunyuan 자동차 생성 E2E (MVP 3 · 베타 완료선)
-//    "그림 → AI 3D 차 → 저장 → 섬에서 탐 → 다른 계정에서 보임"
+//  실제 Hunyuan 자동차 생성 E2E (MVP 3 · 베타 완료선 · 1108 #3 품질 측정)
+//    "그림 → AI 3D 차 → 저장 → 섬에서 탐 → 다른 계정에서 보임 → 주행"
 //
 //  node tools/hunyuan-e2e.mjs --base http://localhost:8080 [--images assets/test/hunyuan-10] [--timeout-min 6] [--out r.json]
+//  node tools/hunyuan-e2e.mjs --base ... --manifest set.json --root <이미지 폴더> [--share all|first|none] [--run-id regression-run-1] [--save-glb dir]
 //  준비: 백엔드 local 프로필(ai-worker 를 GPU hunyuan 으로 같이 띄움), GENERATION_COST_COINS=0 이면 생성 비용 없음.
-//        저장 비용은 템플릿 가격 → --grant 로 테스트 회원에게 개발 DB 에서 냥을 넣는다 (로컬 개발 DB 에서만)
+//        저장 비용은 템플릿 가격 → --grant 로 테스트 회원에게 개발 DB 에서 냥을 넣는다 (로컬 개발 DB 에서만, PGDATABASE)
 //
-//  1) 고정 그림 N장을 차례로: 올리기 → 생성 접수 → 끝날 때까지 기다림 (한 장 --timeout-min 넘으면 취소하고 다음)
-//     장마다 결과 · 걸린 시간 · 삼각형 · 크기 · 실패 코드 · 템플릿 대체 여부
-//  2) 첫 성공 차를 저장 → A 가 섬에서 그 차를 고름 → B 가 {t:vehicle} 로 A 의 차 모델 주소를 받고 GLB 를 실제로 받음
-//  합격: 첫 시도 성공 8/10 이상 + 2) 통과. 아니면 종료 코드 1
+//  1) 샘플을 차례로: 올리기 → 생성 접수 → 끝날 때까지 기다림 (한 장 --timeout-min 넘으면 취소하고 다음)
+//     매니페스트 샘플: { sampleId, set, views: { FRONT: 파일, RIGHT?: 파일 }, expect: pass|reject }
+//     장마다 결과 · 시간 · 삼각형 · 실패 코드 · 몸통(model|template) · 품질 검사 · 대칭 · 휠 마스크 · GLB 검사 · buildId/seed · GLB sha256
+//  2) 성공 차를 저장 → A 가 섬에서 그 차를 고름 → B 가 {t:vehicle} 로 GLB 를 받음 → A 가 운전(move.car.d) → B 가 움직임을 받음
+//     --share first(기본): 첫 성공 하나 · all: 성공 전부 · none: 안 함
+//  합격: 첫 시도 성공 --pass-rate(0.8) 이상 + 공유한 차 전부 통과. 아니면 종료 코드 1
+//  template fallback 은 서비스 성공이지만 AI 모델 본체 생성(modelBody)에는 세지 않는다.
 // ============================================================
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, extname, join } from 'node:path';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) => {
   if (a.startsWith('--')) acc.push([a.slice(2), all[i + 1]?.startsWith('--') || all[i + 1] === undefined ? 'true' : all[i + 1]]);
@@ -27,6 +31,9 @@ const TIMEOUT_MS = Number(args['timeout-min'] ?? 6) * 60_000;
 const GRANT = args.grant !== undefined ? Number(args.grant === 'true' ? 100000 : args.grant) : 0;
 const PG = args['pg-container'] ?? 'seoulisland-postgres';
 const PASS_RATE = Number(args['pass-rate'] ?? 0.8);
+const SHARE = args.share ?? 'first';
+const SAVE_GLB = args['save-glb'] ?? null; // 결과 GLB 를 이 폴더에 <sampleId>.glb 로 (Git 밖, 유사도 실험용)
+const MAX_ASYMMETRY = 0.06; // ai-worker vehicle_views.MAX_ASYMMETRY
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
 const DONE = new Set(['SUCCEEDED', 'FAILED', 'TIMEOUT', 'CANCELLED']);
@@ -70,37 +77,80 @@ async function upload(m, file) {
   return ticket.fileId;
 }
 
-async function generate(m, file) {
-  const t0 = Date.now();
-  const row = { file: file.split(/[\\/]/).pop(), status: null, ms: null, errorCode: null };
+/** GLB 바이트에서 JSON 청크의 scene extras(seoulislandVehicle)만 읽는다 */
+function glbVehicleExtras(buf) {
+  if (buf.length < 20 || buf.subarray(0, 4).toString('latin1') !== 'glTF') return null;
+  const len = buf.readUInt32LE(12);
   try {
-    const fileId = await upload(m, file);
-    const job = await m.call('POST', '/generation-jobs', { inputs: [{ fileId, viewRole: 'FRONT' }] }, crypto.randomUUID());
+    const json = JSON.parse(buf.subarray(20, 20 + len).toString('utf8'));
+    const scene = json.scenes?.[json.scene ?? 0];
+    return scene?.extras?.seoulislandVehicle ?? json.extras?.seoulislandVehicle ?? null;
+  } catch { return null; }
+}
+
+async function generate(m, sample) {
+  const t0 = Date.now();
+  const row = { sampleId: sample.sampleId, set: sample.set ?? null, expect: sample.expect ?? 'pass', file: Object.values(sample.views).map((f) => basename(f)).join('+'),
+    views: Object.keys(sample.views), status: null, ms: null, errorCode: null };
+  try {
+    const inputs = [];
+    for (const [viewRole, file] of Object.entries(sample.views)) inputs.push({ fileId: await upload(m, file), viewRole });
+    const tSubmit = Date.now();
+    const job = await m.call('POST', '/generation-jobs', { inputs }, crypto.randomUUID());
     row.jobId = job.jobId;
     let d = null, last = '';
     while (Date.now() - t0 < TIMEOUT_MS) {
       d = await m.call('GET', `/generation-jobs/${job.jobId}`);
-      if (d.status !== last) { process.stderr.write(`  ${row.file}: ${d.status} ${d.progressPercent ?? ''}% (${((Date.now() - t0) / 1000).toFixed(0)}s)\n`); last = d.status; }
+      if (d.status !== last) { process.stderr.write(`  ${row.sampleId}: ${d.status} ${d.progressPercent ?? ''}% (${((Date.now() - t0) / 1000).toFixed(0)}s)\n`); last = d.status; }
       if (DONE.has(d.status)) break;
-      await sleep(3000);
+      await sleep(2000);
     }
     if (!DONE.has(d?.status)) {
       await m.call('POST', `/generation-jobs/${job.jobId}/cancel`).catch(() => { });
       row.status = 'TIMEOUT_LOCAL';
     } else row.status = d.status;
     row.ms = Date.now() - t0;
+    row.jobMs = Date.now() - tSubmit; // 접수 → 끝 (업로드 제외)
     row.attempts = d?.attemptCount;
     row.errorCode = d?.errorCode ?? null;
+    row.errorMessage = d?.errorMessage ?? null;
     const a = d?.artifact;
     if (a) {
       Object.assign(row, { triangles: a.polygonCount, bytes: a.fileSizeBytes, size: [a.lengthM, a.widthM, a.heightM].map(Number), validation: a.validationStatus });
-      const gen = a.validationReport?.generation ?? {};
+      const gen = a.validationReport?.generation ?? a.validationReport ?? {};
       row.bodySource = gen.bodySource ?? null; // model = Hunyuan 이 만든 몸통 · template = 품질 검사에 떨어져 템플릿 차로 대체
       row.templateFallback = gen.bodySource === 'template';
+      row.fallbackReason = gen.fallbackReason ?? null;
       row.qualityGate = gen.qualityGate?.passed ?? null;
+      row.qualityFailures = gen.qualityGate?.failures ?? [];
+      row.symmetryError = gen.symmetryError ?? null;
+      row.buildId = gen.buildId ?? null;
+      row.seed = gen.seed ?? null;
+      row.viewCheck = gen.viewCheck ? { passed: gen.viewCheck.passed, failures: gen.viewCheck.failures, skipped: gen.viewCheck.skipped ?? null } : null;
+      row.glbCheck = gen.glbCheck ?? null;
+      row.generateSeconds = gen.generateSeconds ?? null;
+      if (a.previewUrl) {
+        const g = await fetch(a.previewUrl.startsWith('http') ? a.previewUrl : BASE + a.previewUrl, { headers: { Cookie: m.cookie() } });
+        const buf = Buffer.from(await g.arrayBuffer());
+        row.glbSha256 = createHash('sha256').update(buf).digest('hex');
+        row.glbMagicOk = buf.subarray(0, 4).toString('latin1') === 'glTF';
+        if (SAVE_GLB) { mkdirSync(SAVE_GLB, { recursive: true }); writeFileSync(join(SAVE_GLB, `${row.sampleId}.glb`), buf); }
+        const extras = glbVehicleExtras(buf);
+        row.glbContract = extras?.contract ?? null;
+        row.wheels = extras?.wheels ?? null;
+        row.wheelMask = extras?.wheelMask ? { ok: extras.wheelMask.ok, reason: extras.wheelMask.reason ?? null, axles: extras.wheelMask.axles?.length ?? 0 } : null;
+      }
+      // 휠: 템플릿 몸통은 기본 바퀴 4 개를 이미 달고 나옴 · 모델 몸통은 바퀴 자리 마스크(ok) 가 있거나, 없으면 게임이 기본 바퀴를 씌운다(auto)
+      // 게임 wheelChoice.wheelInfo().swappable 과 같은 조건: 기본 바퀴로 바꿀 수 있는가
+      row.defaultWheelSelectable = row.bodySource === 'model' ? row.wheelMask?.ok === true && row.wheelMask.axles === 2 : null;
+      row.wheelOk = row.bodySource === 'template' ? true : row.bodySource === 'model' ? row.wheelMask != null : null;
+      row.symmetryOk = row.symmetryError != null && row.symmetryError <= MAX_ASYMMETRY;
+      row.glbOk = row.glbCheck === 'passed' && row.glbMagicOk === true;
     }
     row.firstTry = row.status === 'SUCCEEDED' && (row.attempts ?? 1) <= 1;
   } catch (e) { row.status = 'ERROR'; row.errorCode = e.code ?? e.message; row.ms = Date.now() - t0; }
+  row.outcome = row.status === 'SUCCEEDED' ? 'pass' : 'reject';
+  row.expectMatch = row.outcome === row.expect;
   return row;
 }
 
@@ -119,9 +169,79 @@ function island(m, onMsg) {
   });
 }
 
+/** 메시지 어디에든 id 가 같고 운전 중(car.d)인 주민 상태가 있으면 그 car */
+function findDriving(node, id) {
+  if (!node || typeof node !== 'object') return null;
+  if (node.id === id && node.car && node.car.d === true) return node.car;
+  for (const v of Object.values(node)) { const f = findDriving(v, id); if (f) return f; }
+  return null;
+}
+
+async function share(a, b, row) {
+  const s = { sampleId: row.sampleId, jobId: row.jobId };
+  try {
+    const saved = await a.call('POST', `/generation-jobs/${row.jobId}/save`, undefined, crypto.randomUUID());
+    s.assetId = saved.assetId;
+    s.saved = true;
+    // 섬에서 탈 차로 고르기 (브라우저 차고의 chooseVehicle 과 같음) — 섬은 고른 차만 인정한다
+    const worlds = await a.call('GET', '/worlds');
+    const world = (worlds.items ?? worlds).find((w) => w.code === 'seoul-island');
+    await a.call('PUT', `/me/worlds/${world.id}/active-vehicle`, { vehicleAssetId: saved.assetId });
+    s.selected = true;
+    let seen = null, aId = null, drove = [];
+    const bi = await island(b, (d) => {
+      if (d.t === 'vehicle' && d.v && (aId == null || d.id === aId)) seen = d;
+      if (aId != null) { const car = findDriving(d, aId); if (car) drove.push(car); }
+    });
+    const ai = await island(a);
+    aId = ai.you;
+    ai.ws.send(JSON.stringify({ t: 'vehicle', id: saved.assetId }));
+    for (let i = 0; i < 30 && !seen; i++) await sleep(200);
+    s.bSawVehicle = !!seen && seen.id === ai.you;
+    const url = seen?.v?.glb;
+    if (url) {
+      const g = await fetch(url.startsWith('http') ? url : BASE + url, { headers: { Cookie: b.cookie() } });
+      const buf = Buffer.from(await g.arrayBuffer());
+      s.bGlbStatus = g.status; s.bGlbBytes = buf.length;
+      s.bGlbSameAsGenerated = row.glbSha256 ? createHash('sha256').update(buf).digest('hex') === row.glbSha256 : null;
+      s.bGlbMagic = buf.subarray(0, 4).toString('latin1');
+    }
+    // 주행: A 가 차를 몰고 20 m 앞으로 → B 가 운전 중인 A 의 차가 움직인 것을 받음
+    for (let i = 0; i <= 10; i++) {
+      const z = 40 + i * 2;
+      ai.ws.send(JSON.stringify({ t: 'move', x: 40, y: 0, z, yaw: 0, a: 'idle', q: i + 1, car: { x: 40, z, h: 0, d: true } }));
+      await sleep(150);
+    }
+    for (let i = 0; i < 20 && !(drove.length && drove.at(-1).z > 50); i++) await sleep(150);
+    s.bSawDriving = drove.length > 0;
+    s.drivenMeters = drove.length ? +(Math.max(...drove.map((c) => c.z)) - Math.min(...drove.map((c) => c.z))).toFixed(1) : 0;
+    s.ok = s.bSawVehicle && s.bGlbStatus === 200 && s.bGlbMagic === 'glTF' && s.bSawDriving && s.drivenMeters >= 10;
+    ai.ws.close(); bi.ws.close();
+    await sleep(300);
+  } catch (e) { s.error = e.message; s.ok = false; }
+  // 기본 등급 탈것은 계정당 5대(VEHICLE_GRADE_LIMIT): 확인한 차는 지워 다음 차를 저장할 자리를 비운다 (사용자가 안 타는 차를 지우는 것과 같음)
+  if (s.assetId) s.cleanedUp = await a.call('DELETE', `/me/assets/${s.assetId}`).then(() => true).catch((e) => e.message);
+  return s;
+}
+
+const pct = (xs, p) => {
+  if (!xs.length) return null;
+  const s = [...xs].sort((x, y) => x - y);
+  return s[Math.min(s.length - 1, Math.ceil((p / 100) * s.length) - 1)];
+};
+const sec = (ms) => (ms == null ? null : +(ms / 1000).toFixed(1));
+
 // ---------- 실행 ----------
-const files = readdirSync(DIR).filter((f) => MIME[extname(f).toLowerCase()]).sort().map((f) => join(DIR, f));
-if (!files.length) throw new Error(`${DIR} 에 그림이 없어요`);
+let samples;
+if (args.manifest) {
+  const root = args.root ?? '.';
+  samples = JSON.parse(readFileSync(args.manifest, 'utf8')).filter((s) => s.usable !== false)
+    .map((s) => ({ ...s, views: Object.fromEntries(Object.entries(s.views).map(([k, f]) => [k, join(root, f)])) }));
+} else {
+  samples = readdirSync(DIR).filter((f) => MIME[extname(f).toLowerCase()]).sort()
+    .map((f) => ({ sampleId: f, set: null, expect: 'pass', views: { FRONT: join(DIR, f) } }));
+}
+if (!samples.length) throw new Error('샘플이 없어요');
 const health = await fetch(BASE + '/actuator/health/generation').then((r) => r.json()).catch(() => null);
 console.error(`generation health: ${JSON.stringify(health)}`);
 const a = await new Member('a').login();
@@ -131,49 +251,44 @@ if (GRANT) {
     `UPDATE players SET coin_balance = coin_balance + ${GRANT} WHERE id = '${a.me.player.id}'`]);
 }
 
+const startedAt = new Date().toISOString();
 const rows = [];
-for (const f of files) {
-  console.error(`[${rows.length + 1}/${files.length}] ${f}`);
-  rows.push(await generate(a, f));
+for (const s of samples) {
+  console.error(`[${rows.length + 1}/${samples.length}] ${s.sampleId}`);
+  rows.push(await generate(a, s));
 }
 const ok = rows.filter((r) => r.firstTry);
+const succeeded = rows.filter((r) => r.status === 'SUCCEEDED');
+const okMs = succeeded.map((r) => r.jobMs);
+const count = (list, key) => Object.fromEntries(Object.entries(list.reduce((m, r) => ((m[key(r)] = (m[key(r)] ?? 0) + 1), m), {})));
 const result = {
-  base: BASE, images: files.length, firstTrySuccess: ok.length, modelBody: rows.filter((r) => r.bodySource === 'model').length, rate: +(ok.length / files.length).toFixed(2),
-  avgSec: ok.length ? +(ok.reduce((s, r) => s + r.ms, 0) / ok.length / 1000).toFixed(1) : null,
-  failures: Object.entries(rows.filter((r) => !r.firstTry).reduce((m, r) => ((m[r.errorCode ?? r.status] = (m[r.errorCode ?? r.status] ?? 0) + 1), m), {})),
-  rows, share: null,
+  runId: args['run-id'] ?? null, base: BASE, startedAt, finishedAt: null, manifest: args.manifest ?? null,
+  samples: rows.length, expectedPass: rows.filter((r) => r.expect === 'pass').length,
+  firstTrySuccess: ok.length, succeeded: succeeded.length, retried: rows.filter((r) => (r.attempts ?? 1) > 1).length,
+  modelBody: rows.filter((r) => r.status === 'SUCCEEDED' && r.bodySource === 'model').length,
+  templateFallback: rows.filter((r) => r.status === 'SUCCEEDED' && r.templateFallback).length,
+  rate: +(ok.length / rows.length).toFixed(2),
+  expectMatch: rows.filter((r) => r.expectMatch).length,
+  jobSec: { p50: sec(pct(okMs, 50)), p95: sec(pct(okMs, 95)), max: sec(okMs.length ? Math.max(...okMs) : null),
+    avg: okMs.length ? sec(okMs.reduce((s, x) => s + x, 0) / okMs.length) : null },
+  checks: { glbOk: succeeded.filter((r) => r.glbOk).length, symmetryOk: succeeded.filter((r) => r.symmetryOk).length,
+    wheelOk: succeeded.filter((r) => r.wheelOk).length, wheelMaskOk: succeeded.filter((r) => r.wheelMask?.ok).length,
+    defaultWheelSelectable: succeeded.filter((r) => r.defaultWheelSelectable).length, modelBodies: succeeded.filter((r) => r.bodySource === 'model').length, of: succeeded.length },
+  errorCodes: count(rows.filter((r) => r.status !== 'SUCCEEDED'), (r) => r.errorCode ?? r.status),
+  fallbackReasons: count(succeeded.filter((r) => r.templateFallback), (r) => (r.qualityFailures ?? []).join('+') || r.fallbackReason || '?'),
+  rows, share: [],
 };
 
-// ---------- 2) 저장 → 섬 → 다른 계정 ----------
-const first = rows.find((r) => r.status === 'SUCCEEDED');
-if (first) {
-  const share = { jobId: first.jobId };
-  try {
-    const saved = await a.call('POST', `/generation-jobs/${first.jobId}/save`, undefined, crypto.randomUUID());
-    share.assetId = saved.assetId;
-    // 섬에서 탈 차로 고르기 (브라우저 차고의 chooseVehicle 과 같음) — 섬은 고른 차만 인정한다
-    const worlds = await a.call('GET', '/worlds');
-    const world = (worlds.items ?? worlds).find((w) => w.code === 'seoul-island');
-    await a.call('PUT', `/me/worlds/${world.id}/active-vehicle`, { vehicleAssetId: saved.assetId });
-    let seen = null;
-    const bi = await island(b, (d) => { if (d.t === 'vehicle' && d.v) seen = d; });
-    const ai = await island(a);
-    ai.ws.send(JSON.stringify({ t: 'vehicle', id: saved.assetId }));
-    for (let i = 0; i < 30 && !seen; i++) await sleep(200);
-    share.bSawVehicle = !!seen && seen.id === ai.you;
-    const url = seen?.v?.glb;
-    share.glbUrlKeys = seen ? Object.keys(seen.v) : [];
-    if (url) {
-      const g = await fetch(url.startsWith('http') ? url : BASE + url, { headers: { Cookie: b.cookie() } });
-      const buf = Buffer.from(await g.arrayBuffer());
-      share.bGlbStatus = g.status; share.bGlbBytes = buf.length; share.bGlbMagic = buf.subarray(0, 4).toString('latin1');
-    }
-    share.ok = share.bSawVehicle && share.bGlbStatus === 200 && share.bGlbMagic === 'glTF';
-    ai.ws.close(); bi.ws.close();
-  } catch (e) { share.error = e.message; share.ok = false; }
-  result.share = share;
+// ---------- 2) 저장 → 섬 → 다른 계정 → 주행 ----------
+const toShare = SHARE === 'none' ? [] : SHARE === 'all' ? succeeded : succeeded.slice(0, 1);
+for (const r of toShare) {
+  console.error(`share ${r.sampleId}`);
+  result.share.push(await share(a, b, r));
 }
-result.pass = result.rate >= PASS_RATE && !!result.share?.ok;
-console.log(JSON.stringify(result, null, 2));
+result.shareOk = result.share.filter((s) => s.ok).length;
+result.finishedAt = new Date().toISOString();
+const expectsSuccess = rows.some((r) => r.expect === 'pass');
+result.pass = (!expectsSuccess || result.firstTrySuccess / result.expectedPass >= PASS_RATE) && result.shareOk === result.share.length;
+console.log(JSON.stringify({ ...result, rows: undefined, share: undefined }, null, 2));
 if (args.out) writeFileSync(args.out, JSON.stringify(result, null, 2));
 process.exit(result.pass ? 0 : 1);

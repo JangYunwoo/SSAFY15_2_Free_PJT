@@ -8,10 +8,10 @@ export const pokerApi = {
   rooms: () => call('GET', `${path}/rooms`),
   me: (windowId) => call('GET', `${path}/me`, null, null, 5000, windowId ? { headers: { 'X-Casino-Window': windowId } } : {}),
   create: (name, rounds = 3, buyIn = 200) => call('POST', `${path}/rooms`, { name, rounds, buyIn }),
-  chat: (id, text) => call('POST', `${path}/rooms/${id}/chat`, { text }),
   join: (id) => call('POST', `${path}/rooms/${id}/join`),
   state: (id, windowId) => call('GET', `${path}/rooms/${id}`, null, null, 5000, windowId ? { headers: { 'X-Casino-Window': windowId } } : {}),
   closeWindow: (id, windowId) => call('POST', `${path}/rooms/${id}/window/close`, { windowId }, null, 5000, { keepalive: true }),
   action: (id, revision, kind, amount) => call('POST', `${path}/rooms/${id}/actions`, { revision, kind, amount }),
+  chat: (id, text) => call('POST', `${path}/rooms/${id}/chat`, { text }),
   leave: (id) => call('POST', `${path}/rooms/${id}/leave`),
 };

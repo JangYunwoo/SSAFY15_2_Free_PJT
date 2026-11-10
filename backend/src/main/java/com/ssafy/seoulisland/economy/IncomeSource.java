@@ -8,7 +8,7 @@ import java.util.List;
  *
  * <p>{@code hourlyIncome} · {@code hourlyCost} 는 중간 숙련 사용자가 그 콘텐츠만 1시간 했을 때의 설계 목표(냥)이고,
  * 실제 값은 관리자 화면이 {@code income_events} 로 p50/p90 을 계산해 옆에 보여 준다.
- * {@code dailyCap} 은 그 수입이 묶이는 하루 한도 이름이다 (GAME_REWARD 3000 · FISH_SALE 1500 · 없음).
+ * {@code dailyCap} 은 그 수입이 묶이는 하루 한도 이름이다 (GAME_REWARD 3000 · FISH_SALE 2000 · 없음).
  * {@code fatigue=true} 인 수입원만 같은 콘텐츠 연속 반복 시 지급이 줄어든다 ({@link IncomeFatigue}).
  *
  * <p>카지노는 수입원이 아니다 ({@code countsAsIncome=false}): 기대 수익이 0보다 낮고 시뮬레이션 · 순수입에서 뺀다.
@@ -18,7 +18,7 @@ public enum IncomeSource {
     /** 주민 부탁 (npc/NpcRequestRows · resources/npc/requests.json). 부탁 전용 하루 한도 800, 반복 감소 없음 (13번 9-3). */
     NPC_REQUEST("주민 부탁", "생활", CoinReasonType.QUEST_REWARD, 800, 0, "NPC_REQUEST", "주민 친밀도 · 선물", false, true),
     MINIGAME("C급 미니게임", "초반", CoinReasonType.GAME_REWARD, 700, 0, "GAME_REWARD", "콘텐츠 XP · 최고 기록", true, true),
-    FISHING("바다낚시 판매", "생활", CoinReasonType.FISH_SALE, 900, 0, "FISH_SALE", "희귀 어종 도감", false, true),
+    FISHING("바다낚시 판매", "생활", CoinReasonType.FISH_SALE, 9000, 0, "FISH_SALE", "희귀 어종 도감", false, true),
     FARMING("농사 수확 판매", "생활", CoinReasonType.FARM_CROP_SELL, 750, 250, "없음 (작물 성장 시간)", "텃밭 확장 · 비료", false, true),
     MARKET("시장 부스 판매", "생활", CoinReasonType.MARKET_SELL, 400, 0, "없음", "-", false, true),
     KART("카트 그랑프리", "실력", CoinReasonType.GAME_REWARD, 900, 0, "GAME_REWARD", "레이싱 숙련 XP", true, true),

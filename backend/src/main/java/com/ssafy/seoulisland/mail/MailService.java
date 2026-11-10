@@ -31,9 +31,9 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class MailService {
     static final int PAGE = 30;
-    /** 1장을 마친 신규 주민의 서울 정착 지원금 1,000냥 메일의 dedupe_key (StoryProgressionService 가 보냄) */
+    /** 1장을 마친 신규 주민의 서울 정착 지원금 1,000냥 메일의 dedupe_key (옛 메인 스토리가 보냈다 · 2026-11-06 부터 새로 안 보냄, 받은 메일은 민원실에서 그대로 받음) */
     public static final String ARRIVAL_BONUS_KEY = "story:SEOUL_ARRIVAL_BONUS";
-    /** 생활 정착 지원금 메일의 dedupe_key (StoryProgressionService 가 보냄) */
+    /** 생활 정착 지원금 메일의 dedupe_key (옛 메인 스토리가 보냈다 · 새로 안 보냄, 받은 메일은 민원실에서 그대로 받음) */
     public static final String STARTER_FUND_KEY = "story:FARM_STARTER_FUND";
     /** 첨부 냥을 메일함이 아니라 서울시청 민원실에 가서 받는 메일 (dedupe_key) — 이미 보낸 메일에도 그대로 적용된다 */
     static final Set<String> CITY_HALL_KEYS = Set.of(ARRIVAL_BONUS_KEY, STARTER_FUND_KEY);
@@ -44,7 +44,7 @@ public class MailService {
     }
 
     /** 메일 종류 (V34 ck_mail_kind 와 같다) */
-    public enum Kind { FRIEND_REQUEST, FRIEND_ACCEPTED, MARKET_SOLD, VEHICLE_SOLD, LOTTERY_RESULT, LOAN_FORECLOSED, PROPERTY_INCOME_FULL, DESIGN_REVIEWED, ADMIN_NOTICE, TICKET_REPLY, STORY_REWARD, FLOWER_GIFT, BEST_FRIEND, GUESTBOOK, LOAN_REMINDER }
+    public enum Kind { FRIEND_REQUEST, FRIEND_ACCEPTED, MARKET_SOLD, VEHICLE_SOLD, LOTTERY_RESULT, LOAN_FORECLOSED, PROPERTY_INCOME_FULL, DESIGN_REVIEWED, ADMIN_NOTICE, TICKET_REPLY, STORY_REWARD, FLOWER_GIFT, BEST_FRIEND, GUESTBOOK, LOAN_REMINDER, NPC_LETTER }
 
     private final JdbcClient db;
     private final JsonMapper json;
@@ -161,17 +161,19 @@ public class MailService {
     }
 
     private Map<String, Object> credit(UUID me, Attachment a) {
+        long granted = com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.apply(db, me,
+                com.ssafy.seoulisland.economy.CoinReasonType.valueOf(a.reason()), a.coins());
         db.sql("UPDATE player_mail SET claimed_at = now(), read_at = COALESCE(read_at, now()) WHERE id = ?").param(a.id()).update();
         long balance = db.sql("UPDATE players SET coin_balance = coin_balance + ?, row_version = row_version + 1, updated_at = now() WHERE id = ? RETURNING coin_balance")
-                .params(a.coins(), me).query(Long.class).single();
+                .params(granted, me).query(Long.class).single();
         db.sql("""
             INSERT INTO coin_transactions (id, player_id, amount, balance_after, reason_type, reason_id, business_operation_id)
             VALUES (?, ?, ?, ?, ?, ?, ?)
-            """).params(UUID.randomUUID(), me, a.coins(), balance, a.reason(), a.operation(), a.operation()).update();
+            """).params(UUID.randomUUID(), me, granted, balance, a.reason(), a.operation(), a.operation()).update();
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("id", a.id());
         if (cityHall(a.dedupeKey())) r.put("code", a.dedupeKey().replaceFirst("^story:", "")); // 민원실 토스트 · 슬롯 이름
-        r.put("coins", a.coins());
+        r.put("coins", granted);
         r.put("coinBalance", balance);
         r.put("unread", unread(me));
         return r;

@@ -3,10 +3,12 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import React from 'react';
 import { transform } from 'esbuild';
+import { i18n } from '../src/i18n.js';
+i18n.set('ko');
 
 const source = await readFile(new URL('../src/components/casinoLounge/CasinoLounge.jsx', import.meta.url), 'utf8');
 const { code } = await transform(source.replace(/^import .*;\r?\n/gm, '').replace(/^export (?:default )?/gm, ''), { loader: 'jsx', jsx: 'transform' });
-const CasinoLobby = new Function('React', 'ObsidianCard', `${code}; return CasinoLobby;`)(React, null);
+const CasinoLobby = new Function('React', 'ObsidianCard', 'i18n', 'useI18n', `${code}; return CasinoLobby;`)(React, null, i18n, () => ({ t: i18n.t }));
 
 function descendants(element) {
   if (!React.isValidElement(element)) return [];
@@ -92,15 +94,30 @@ test('image-first lobby omits history and wallet footer while describing table c
   assert.match(text,/약 60~180초 · 제한 시간 30초/);
   assert.match(text,/약 30~90초 · 제한 시간 25초/);
 });
-const ResultPanel = new Function('React', 'ObsidianCard', `${code}; return ResultPanel;`)(React, null);
+const ResultPanel = new Function('React', 'ObsidianCard', 'i18n', 'useI18n', `${code}; return ResultPanel;`)(React, null, i18n, () => ({ t: i18n.t }));
 test('settlement actions share a footer with the optional per-area breakdown', () => {
   const calls=[];
   const panel=ResultPanel({round:{id:'r1',game:'sicbo',visible:{dice:[1,2,4]},wagerTotal:100,payoutTotal:0,net:-100,balanceAfter:900,settlement:[]},onRepeat:()=>calls.push('repeat'),onNew:()=>calls.push('new'),onOther:()=>calls.push('other'),onExit:()=>calls.push('exit')});
   const footer=descendants(panel).find(e=>e.props.className==='cl-result-footer');
   assert.ok(footer);
-  assert.ok(descendants(footer).some(e=>e.type==='summary'&&e.props.children==='영역별 정산 보기 (수수료 차감 전)'));
+  assert.ok(descendants(footer).some(e=>e.type==='summary'&&textOf(e)==='영역별 정산 보기 (수수료 차감 전)'));
   const actions=descendants(footer).filter(e=>e.type==='button');
   actions.forEach(button=>button.props.onClick());
   assert.deepEqual(calls,['repeat','new','other','exit']);
   assert.match(textOf(panel),/순손실/);
+});
+const ChipSelector = new Function('React', 'ObsidianCard', 'i18n', 'useI18n', `${code}; return ChipSelector;`)(React, null, i18n, () => ({ t: i18n.t }));
+test('chip selector offers the requested denominations and reports the selected amount', () => {
+  const chosen=[];
+  const buttons=descendants(ChipSelector({selected:100,onSelect:value=>chosen.push(value),disabled:false})).filter(e=>e.type==='button');
+  assert.deepEqual(buttons.map(button=>textOf(button).replace(' ✓','')),['10','50','100','1,000']);
+  assert.deepEqual(buttons.map(button=>button.props['aria-pressed']),[false,false,true,false]);
+  buttons.forEach(button=>button.props.onClick());
+  assert.deepEqual(chosen,[10,50,100,1000]);
+  assert.ok(descendants(ChipSelector({selected:10,onSelect(){},disabled:true})).filter(e=>e.type==='button').every(button=>button.props.disabled));
+  const blackjack=descendants(ChipSelector({chips:[1,10,50,100,1000],selected:10,onSelect(){},disabled:false})).filter(e=>e.type==='button');
+  assert.deepEqual(blackjack.map(button=>textOf(button).replace(' ✓','')),['1','10','50','100','1,000'],'blackjack adds a single chip');
+  assert.deepEqual(blackjack.map(button=>button.props['aria-pressed']),[false,true,false,false,false],'blackjack starts on the 10 chip');
+  assert.match(blackjack[0].props.className,/chip-one/);
+  assert.match(blackjack[1].props.className,/chip-0/,'existing chips keep their colours');
 });

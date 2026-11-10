@@ -6,10 +6,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { transformSync } from 'esbuild';
 import React from 'react';
+import { betUnit } from '../src/game/casinoLounge/rules.js';
+import { i18n } from '../src/i18n.js';
+i18n.set('ko');
 
 const compile = (file, name, bindings) => {
   const source = readFileSync(new URL(`../src/components/${file}.jsx`, import.meta.url), 'utf8').replace(/^import .*;\r?\n/gm, '').replace(/^export (?:default )?/gm, '');
-  return new Function('React', ...Object.keys(bindings), `${transformSync(source, { loader: 'jsx', jsx: 'transform' }).code};return ${name};`)(React, ...Object.values(bindings));
+  return new Function('React', 'i18n', 'useI18n', 'betUnit', ...Object.keys(bindings), `${transformSync(source, { loader: 'jsx', jsx: 'transform' }).code};return ${name};`)(React, i18n, () => ({ t: i18n.t }), betUnit, ...Object.values(bindings));
 };
 const nodes = element => !React.isValidElement(element) ? [] : [element, ...React.Children.toArray(element.props.children).flatMap(nodes)];
 

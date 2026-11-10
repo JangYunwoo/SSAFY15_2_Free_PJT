@@ -5,7 +5,7 @@ import { SeoulMap, PERSON } from '../src/game/seoulMap.js';
 import * as railPlan from '../src/game/railPlan.js';
 import { clearOfColliders } from '../src/game/collision.js';
 import { stopWalkY, stopStepOk } from '../src/game/tramPlan.js';
-import { clickMovementGoal } from '../src/game/clickMovement.js';
+import { routeTo } from '../src/game/navigation.js';
 
 const worldSource=readFileSync(new URL('../src/game/world.js',import.meta.url),'utf8');
 const underpassBody=worldSource.match(/canWalkUnder\([^)]*\) \{([^}]+)\}/)[1];
@@ -160,7 +160,7 @@ test('철도 하부와 기둥은 클릭 길찾기도 통과하며 일반 벽 판
   assert.ok(pillars.length>0);
   for(const p of pillars)assert.equal(world.canWalkUnder(p.x,p.z),true);
   assert.ok(colliders.every(c=>c.decor));
-  assert.ok(clickMovementGoal(world.canWalkUnder.bind(world),{x:-3,z:0},{x:3,z:0},{width:8,height:16}));
+  assert.ok(routeTo(world.canWalkUnder.bind(world),{x:-3,z:0},{x:3,z:0},{width:8,height:16}));
   assert.equal(canWalkUnder.call({canWalk:()=>false},0,0),false,'일반 건물·벽을 통과시키지는 않는다');
   assert.equal(canWalkUnder.call({canWalk:()=>true,walkCeiling:()=>-10,groundY:()=>5},0,0),true,'철도 천장 높이로 길찾기를 막지 않는다');
 });

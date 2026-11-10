@@ -1,0 +1,7 @@
+{
+  "checks": [
+    "guest lobby loads without the launcher or its top inset",
+    "catalog works on desktop and mobile without launcher spacing"
+  ],
+  "errors": []
+}

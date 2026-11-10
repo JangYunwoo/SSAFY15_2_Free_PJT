@@ -104,3 +104,22 @@ test('guests see that farming needs an account', () => {
   assert.match(ui.get().howto.lines[0], /로그인/);
   t.closeHowto();
 });
+
+// 바다낚시 사용법 카드: 확정 문구 4줄 (꺼내기 → 힘 모아 던지기 → "!" 뒤 연타 → 그만하기) · 카드는 문구 길이만큼 (2026-11-05)
+test('sea fishing how-to uses the agreed four lines and a content-sized card', async () => {
+  const { HOWTOS } = await import('../src/game/tutorial.js');
+  assert.deepEqual(HOWTOS.fishing.lines(false), [
+    '물가에서 E로 낚싯대를 꺼내요',
+    'Space(혹은 클릭)를 누르고 있으면 힘이 모이고, 떼면 찌를 던져요',
+    '머리 위에 "!"가 뜨면 진짜 입질! 빠르게 연타해요',
+    'E를 다시 누르면 그만해요',
+  ]);
+  const touch = HOWTOS.fishing.lines(true);
+  assert.equal(touch.length, 4);
+  assert.ok(touch.some((l) => /"!"/.test(l) && /연타/.test(l)));
+  assert.ok(!touch.some((l) => /초록 바|🐟와 겹치게|Space|E를/.test(l)), '터치엔 키 이름 없음');
+  const css = (await import('node:fs')).readFileSync(new URL('../src/styles/style.css', import.meta.url), 'utf8');
+  assert.match(css, /\.tutorial-card\.howto \{ width: fit-content;/, '문구 길이만큼');
+  assert.match(css, /\.tutorial-card\.howto h2 \{ font-size: 17px; line-height: 1\.35; color: #241b12; \}/, '제목은 퀘스트 카드 제목처럼');
+  assert.match(css, /\.tutorial-card\.howto ul \{[^}]*font-size: 14px;[^}]*color: #6e5337; font-weight: 400;/, '본문은 퀘스트 카드 본문처럼');
+});

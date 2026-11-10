@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Avatar, defaultLook } from '../game/character.js';
+import { useI18n } from '../i18n.js';
 
 const COLORS = ['#2b2b33', '#6b4226', '#ff6b6b', '#ff8fa3', '#ffb703', '#6ad28a', '#5aa9e6', '#9b7ede', '#ffffff'];
 
 export default function HairPaintStudio({ look, onReady }) {
+  const { t } = useI18n();
   const host = useRef(null), paint = useRef(null), texture = useRef(null), history = useRef([]), future = useRef([]);
   const settings = useRef(null);
   const [color, setColor] = useState(look?.hair || '#2b2b33'), [size, setSize] = useState(18), [erase, setErase] = useState(false);
@@ -38,8 +40,8 @@ export default function HairPaintStudio({ look, onReady }) {
   const undo=()=>{if(!history.current.length)return;future.current.push(paint.current.toDataURL());restore(history.current.pop());};
   const redo=()=>{if(!future.current.length)return;history.current.push(paint.current.toDataURL());restore(future.current.pop());};
   return <section><div className="draw-tools"><div className="draw-colors">{COLORS.map((c)=><button key={c} className={`draw-swatch${!erase&&color===c?' sel':''}`} style={{background:c}} onClick={()=>{setColor(c);setErase(false);}} />)}</div>
-    <div className="draw-sizes"><button className={`btn${paintMode?' green':''}`} onClick={()=>setPaintMode(true)}>그리기</button><button className={`btn${!paintMode?' green':''}`} onClick={()=>setPaintMode(false)}>돌려보기</button>
-      {[8,18,34].map((n)=><button key={n} className={`btn${size===n?' green':''}`} onClick={()=>setSize(n)}>{n===8?'가늘게':n===18?'보통':'굵게'}</button>)}
-      <button className={`btn${erase?' green':''}`} onClick={()=>setErase(!erase)}>지우개</button><button className={`btn${mirror?' green':''}`} onClick={()=>setMirror(!mirror)}>좌우 대칭</button><button className="btn" onClick={undo}>↶</button><button className="btn" onClick={redo}>↷</button></div></div>
-    <div className="veh-preview" ref={host} style={{height:380,touchAction:'none'}} aria-label="헤어 3D 표면 그리기" /><p className="shop-desc">그리기 모드에서는 머리 표면을 칠하고, 돌려보기 모드에서는 캐릭터를 좌우로 돌려 확인해 주세요.</p></section>;
+    <div className="draw-sizes"><button className={`btn${paintMode?' green':''}`} onClick={()=>setPaintMode(true)}>{t('drawModePaint')}</button><button className={`btn${!paintMode?' green':''}`} onClick={()=>setPaintMode(false)}>{t('drawModeRotate')}</button>
+      {[8,18,34].map((n)=><button key={n} className={`btn${size===n?' green':''}`} onClick={()=>setSize(n)}>{t(n===8?'drawSizeThin':n===18?'drawSizeMid':'drawSizeBold')}</button>)}
+      <button className={`btn${erase?' green':''}`} onClick={()=>setErase(!erase)}>{t('drawEraser')}</button><button className={`btn${mirror?' green':''}`} onClick={()=>setMirror(!mirror)}>{t('drawMirror')}</button><button className="btn" onClick={undo}>↶</button><button className="btn" onClick={redo}>↷</button></div></div>
+    <div className="veh-preview" ref={host} style={{height:380,touchAction:'none'}} aria-label={t('hairPaintAria')} /><p className="shop-desc">{t('hairPaintNote')}</p></section>;
 }

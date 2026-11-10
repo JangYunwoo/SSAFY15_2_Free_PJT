@@ -18,7 +18,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * {@code npc-voice/server.py} 호출: 녹음 → 글 (faster-whisper), 대사 → wav (MeloTTS). 녹음과 글은 로그에 남기지 않는다.
+ * 음성 서버 호출: 녹음 → 글 (faster-whisper), AI 주민 대사 → wav (OmniVoice). 녹음과 글은 로그에 남기지 않는다.
  * relay 모드(EC2)면 직접 부르지 않고 GPU PC 의 릴레이에게 맡긴다 ({@link NpcRelay}).
  */
 @Component
@@ -71,18 +71,41 @@ class NpcVoice {
     }
 
     /** 대사 → wav (speed 빠르기 · pitch 높이). 목소리 서비스에 TTS 가 없으면(503) null → 브라우저 목소리로 대신 */
-    byte[] speak(String text, double speed, double pitch) {
+    byte[] speak(String npcCode, String text, double speed, double pitch, NpcVoiceSettings.Settings voiceDesign) {
+        return synthesize(npcCode, text, speed, pitch, voiceDesign, null);
+    }
+
+    byte[] speakReference(String npcCode, String text, double speed, double pitch, NpcVoiceSettings.Reference reference) {
+        return synthesize(npcCode, text, speed, pitch, null, reference);
+    }
+
+    private byte[] synthesize(String npcCode, String text, double speed, double pitch,
+            NpcVoiceSettings.Settings voiceDesign, NpcVoiceSettings.Reference reference) {
+        if (!NpcVoiceSettings.supports(npcCode)) return null;
+        Map<String, Object> body = new java.util.LinkedHashMap<>(Map.of("npcCode", npcCode, "text", text, "speed", speed, "pitch", pitch));
+        if (voiceDesign != null) body.put("voiceDesign", voiceDesign);
+        if (reference != null) body.put("voiceReference", Map.of(
+                "audio", Base64.getEncoder().encodeToString(reference.wav()), "text", reference.text()));
         NpcRelay r = relay.getIfAvailable();
         if (r != null) {
-            Map<String, Object> res = viaRelay(r, "tts", Map.of("text", text, "speed", speed, "pitch", pitch));
+            Map<String, Object> res = viaRelay(r, NpcRelay.OMNIVOICE_KIND, body);
+            if (voiceDesign != null && !Boolean.TRUE.equals(res.get("voiceDesignApplied"))) return null;
+            if (reference != null && !Boolean.TRUE.equals(res.get("voiceReferenceApplied"))) return null;
             return res.get("audio") instanceof String b64 ? Base64.getDecoder().decode(b64) : null;
         }
         HttpResponse<byte[]> res = send(HttpRequest.newBuilder(URI.create(props.url() + "/tts"))
                 .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(Map.of("text", text, "speed", speed, "pitch", pitch)),
+                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body),
                         StandardCharsets.UTF_8)),
                 HttpResponse.BodyHandlers.ofByteArray());
-        return res.statusCode() == 503 ? null : res.body();
+        if (res.statusCode() == 503) return null;
+        if (voiceDesign != null && !applied(res, "X-NPC-Voice-Design-Applied")) return null;
+        if (reference != null && !applied(res, "X-NPC-Voice-Reference-Applied")) return null;
+        return res.body();
+    }
+
+    private static boolean applied(HttpResponse<?> response, String header) {
+        return "true".equalsIgnoreCase(response.headers().firstValue(header).orElse(""));
     }
 
     /** 200 · 503(준비 안 됨) 은 돌려주고, 나머지 · 연결 실패는 NpcVoiceException */

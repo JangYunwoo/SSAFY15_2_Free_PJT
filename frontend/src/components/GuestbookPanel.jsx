@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useUi } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { homeSiteApi } from '../api/homeSiteApi.js';
+import { i18n, localizedErrorMessage, useI18n } from '../i18n.js';
 
 // 📮 집 앞 우체통 · 방명록 (서버 /home-sites/{id}/guestbook)
 //  ui.guestbook = { propertyId, ownerName, mine }
@@ -14,13 +15,14 @@ export default function GuestbookPanel({ engine }) {
   return <Guestbook key={box.propertyId} engine={engine} box={box} />;
 }
 
-const why = (e) => e?.message || '우체통을 열지 못했어요';
+const why = (e) => localizedErrorMessage(e, i18n.t, 'guestbookOpenFailed');
 const when = (at) => {
   const d = new Date(at);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return Number.isNaN(d.getTime()) ? '' : i18n.formatDate(d, { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 
 function Guestbook({ engine, box }) {
+  const { t } = useI18n();
   const [state, setState] = useState({ loading: true });
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -55,7 +57,7 @@ function Guestbook({ engine, box }) {
       setState((s) => ({ ...s, remaining: r.remaining, items: [r.item, ...(s.items || [])] }));
     } catch (err) {
       if (!alive.current) return;
-      sfx.miss(); setError(err?.message || '방명록을 넣지 못했어요');
+      sfx.miss(); setError(localizedErrorMessage(err, t, 'guestbookSendFailed'));
       if (err?.code === 'GUESTBOOK_LIMIT') setState((s) => ({ ...s, remaining: 0 }));
     } finally { if (alive.current) setBusy(false); }
   };
@@ -71,27 +73,27 @@ function Guestbook({ engine, box }) {
   const mine = state.ok ? state.mine : box.mine;
   const owner = state.ownerName || box.ownerName;
   return (
-    <div id="guestbook" className="panel" role="dialog" aria-label={mine ? '내 우체통' : `${owner}님의 우체통`}>
-      <div className="bag-head"><b>📮 {mine ? '내 우체통 · 받은 방명록' : `${owner}님의 우체통`}</b><button type="button" className="btn shop-x" onClick={close}>닫기</button></div>
-      {state.loading ? <p className="guestbook-note">우체통을 여는 중…</p>
+    <div id="guestbook" className="panel" role="dialog" aria-label={mine ? t('guestbookMine') : t('guestbookOwner', { owner })}>
+      <div className="bag-head"><b>📮 {mine ? t('guestbookMineHeading') : t('guestbookOwner', { owner })}</b><button type="button" className="btn shop-x" onClick={close}>{t('phoneClose')}</button></div>
+      {state.loading ? <p className="guestbook-note">{t('guestbookOpening')}</p>
         : state.error ? <p className="guestbook-note" role="alert">{state.error}</p>
         : <>
           {!mine && (
             <form className="guestbook-write" onSubmit={send}>
-              <p className="guestbook-note">{owner}님에게 방명록을 남겨 보세요. 접속해 있으면 바로, 아니면 다음에 들어올 때 메일로 알려 드려요.</p>
+              <p className="guestbook-note">{t('guestbookWriteNote', { owner })}</p>
               <textarea className="guestbook-input" value={text} onChange={(e) => { setText(e.target.value); setSent(false); }} rows={4}
-                placeholder="놀러 왔어요! 집이 정말 예뻐요 🏡" aria-label="방명록 내용" maxLength={max * 2} autoFocus disabled={state.remaining === 0} />
+                placeholder={t('guestbookPlaceholder')} aria-label={t('guestbookBodyLabel')} maxLength={max * 2} autoFocus disabled={state.remaining === 0} />
               <div className="guestbook-foot">
-                <small className={left < 0 ? 'over' : ''}>{left}자 남음 · 오늘 이 집에 {state.remaining ?? 0}통 더 넣을 수 있어요</small>
-                <button type="submit" className="btn green" disabled={busy || !text.trim() || left < 0 || state.remaining === 0}>{busy ? '넣는 중…' : '📮 우체통에 넣기'}</button>
+                <small className={left < 0 ? 'over' : ''}>{t('guestbookLeft', { left, remaining: state.remaining ?? 0 })}</small>
+                <button type="submit" className="btn green" disabled={busy || !text.trim() || left < 0 || state.remaining === 0}>{busy ? t('guestbookSending') : t('guestbookSend')}</button>
               </div>
-              {sent && <p className="guestbook-sub" role="status">우체통에 넣었어요! {owner}님에게 메일로 알려 드릴게요.</p>}
+              {sent && <p className="guestbook-sub" role="status">{t('guestbookSent', { owner })}</p>}
               {error && <p className="guestbook-sub" role="alert">{error}</p>}
             </form>
           )}
-          <h4 className="guestbook-title">{mine ? '받은 방명록' : `${owner}님이 받은 방명록`}</h4>
+          <h4 className="guestbook-title">{mine ? t('guestbookReceived') : t('guestbookOwnerReceived', { owner })}</h4>
           {!state.items?.length
-            ? <p className="guestbook-sub">{mine ? '아직 받은 방명록이 없어요. 이웃이 놀러 오면 여기에 쌓여요.' : '아직 아무도 방명록을 남기지 않았어요. 첫 방명록을 남겨 보세요!'}</p>
+            ? <p className="guestbook-sub">{mine ? t('guestbookMineEmpty') : t('guestbookOwnerEmpty')}</p>
             : <ul className="guestbook-list">
               {state.items.map((g) => (
                 <li key={g.id}>
@@ -100,7 +102,7 @@ function Guestbook({ engine, box }) {
                 </li>
               ))}
             </ul>}
-          {state.more && <button type="button" className="btn" disabled={busy} onClick={more}>이전 방명록</button>}
+          {state.more && <button type="button" className="btn" disabled={busy} onClick={more}>{t('guestbookOlder')}</button>}
           {mine && error && <p className="guestbook-sub" role="alert">{error}</p>}
         </>}
     </div>

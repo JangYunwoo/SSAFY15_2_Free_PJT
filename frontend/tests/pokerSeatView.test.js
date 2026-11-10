@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pokerSeatView } from '../src/game/pokerSeatView.js';
+import { i18n } from '../src/i18n.js';
+i18n.set('ko');
 
 const player = { id: 'other', cards: [12, 25], chips: 980, bet: 20, inHand: true, lastAction: 'call', actionAmount: 20 };
 const room = { me: 'me', phase: 'playing', turn: 'other' };

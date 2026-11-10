@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CASINO_RTP_NOTICE, blackjackBetError, slotResultTitle } from '../src/components/casinoSafety.js';
+import { casinoRtpNotice, blackjackBetError, slotResultTitle } from '../src/components/casinoSafety.js';
+import { i18n } from '../src/i18n.js';
+i18n.set('ko');
 
 test('casino return notice remains available', () => {
-  assert.match(CASINO_RTP_NOTICE, /100냥 걸면 평균 92냥/);
+  assert.match(casinoRtpNotice(), /100냥 걸면 평균 92냥/);
 });
 
 test('slot title separates jackpot, win, push and loss', () => {
@@ -16,9 +18,10 @@ test('slot title separates jackpot, win, push and loss', () => {
 test('blackjack bet input accepts wagers above the old cap within balance', () => {
   assert.equal(blackjackBetError('100', 1000), '');
   assert.equal(blackjackBetError('10', 1000), '');
+  assert.equal(blackjackBetError('1', 1000), '', 'blackjack accepts a single chip');
   assert.equal(blackjackBetError('500', 1000), '');
   assert.equal(blackjackBetError('501', 1000), '');
   assert.equal(blackjackBetError('1000000', 1000000), '');
-  for (const bad of ['9', '-1', '0', '1e30', '1.5', '', '99999999999999999999']) assert.notEqual(blackjackBetError(bad, 1e9), '');
+  for (const bad of ['-1', '0', '1e30', '1.5', '', '99999999999999999999']) assert.notEqual(blackjackBetError(bad, 1e9), '');
   assert.match(blackjackBetError('200', 100), /모자라요/);
 });

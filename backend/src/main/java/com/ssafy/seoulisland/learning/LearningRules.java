@@ -39,6 +39,7 @@ public final class LearningRules {
         out.put("title", next.get().label());
         out.put("requiredXp", next.get().requiredXp());
         out.put("remainingXp", ((Integer) out.get("requiredXp")) - xp);
+        out.put("incomeBonusPercent", com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.percent((Integer) out.get("requiredXp")));
         return out;
     }
 }

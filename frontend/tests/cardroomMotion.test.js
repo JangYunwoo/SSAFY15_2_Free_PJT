@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cardroomSeats, cardSlots, cardTransition, cardPose, chipDelta, leaveCardroom } from '../src/components/cardroom/motion.js';
+import { cardroomSeats, ringSeats, cardSlots, cardTransition, cardPose, chipDelta, leaveCardroom } from '../src/components/cardroom/motion.js';
 
 test('two through six players surround the table with the viewer at the bottom', () => {
   for (let count = 1; count <= 6; count++) {
@@ -18,6 +18,25 @@ test('two through six players surround the table with the viewer at the bottom',
   assert.equal(cardroomSeats(members, 'me', 'playerId')[3].player.playerId, 'other');
   assert.equal(cardroomSeats(members, 'spectator', 'playerId')[0].player.playerId, 'other');
   assert.ok(cardroomSeats([], 'me').every(seat => seat.player === null));
+});
+
+test('blackjack ring seats only the players present, evenly around the table with the viewer at the bottom', () => {
+  const members = Array.from({ length: 6 }, (_, index) => ({ playerId: `p${index}` }));
+  for (let count = 1; count <= 6; count++) {
+    const seats = ringSeats(members.slice(0, count), 'p1', 'playerId');
+    assert.equal(seats.length, count, 'no empty chairs');
+    const viewer = seats[0];
+    assert.equal(viewer.player.playerId, count > 1 ? 'p1' : 'p0');
+    if (count > 1) assert.deepEqual([viewer.x, viewer.y], [0, 1], 'viewer sits at the bottom');
+    for (const seat of seats) assert.ok(Math.abs(Math.hypot(seat.x, seat.y) - 1) < 0.002, 'every seat lies on the rim');
+  }
+  const pair = ringSeats([{ playerId: 'me' }, { playerId: 'friend' }], 'me', 'playerId');
+  assert.deepEqual(pair.map(({ x, y }) => [x, y]), [[0, 1], [0, -1]], 'two players face each other');
+  const six = ringSeats(members, 'p0', 'playerId');
+  assert.deepEqual(six.map(seat => seat.player.playerId), ['p0', 'p1', 'p2', 'p3', 'p4', 'p5']);
+  assert.deepEqual(six[3], { player: members[3], index: 3, x: 0, y: -1 }, 'the opposite chair is straight across');
+  assert.deepEqual(ringSeats(members.slice(0, 2), 'spectator', 'playerId').map(seat => seat.player.playerId), ['p0', 'p1']);
+  assert.deepEqual(ringSeats([], 'me'), []);
 });
 
 test('slots preserve all 52 numeric card codes and expose hidden cards as null only', () => {

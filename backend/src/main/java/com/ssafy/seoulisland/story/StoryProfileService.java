@@ -27,7 +27,7 @@ import tools.jackson.databind.node.ObjectNode;
  *   <li>직접 쓴 글은 앞뒤 공백을 자르고 길이를 제한한다. 개인정보(전화 · 이메일 · 주소 · 비밀값 등, {@link NpcPrivacy})가
  *       보이면 <b>저장하지 않고 400 으로 거절</b>한다 (잘라 내서 저장하면 뜻이 바뀐 글이 남는다).</li>
  *   <li>LLM 출력은 저장하지 않는다. 여기로 오는 값은 모두 플레이어 입력 · 고정 선택지다.</li>
- *   <li>{@code reunionDone} 은 내부 칸이다. 재회 대화 API 만 켠다 (설정에서 고치거나 지울 수 없다).</li>
+ *   <li>{@code reunionDone} 은 내부 칸이다. 예전 재회 대화가 켜 두었고 (2026-11-06 재회 · 레미 · 몽실 대화 API 삭제), 설정에서 고치거나 지울 수 없다.</li>
  * </ul>
  * 행이 없는 플레이어는 처음 저장할 때 행을 만든다 (upsert). 읽기만으로는 만들지 않는다.
  */
@@ -40,8 +40,6 @@ public class StoryProfileService {
     static final Set<String> MBTI = Set.of(
             "ISTJ", "ISFJ", "INFJ", "INTJ", "ISTP", "ISFP", "INFP", "INTP",
             "ESTP", "ESFP", "ENFP", "ENTP", "ESTJ", "ESFJ", "ENFJ", "ENTJ");
-    /** 재회 대화 어릴 적 추억 선택지 (main-story-v2-script.md 1-2). NONE = 말 안 할래 */
-    static final Set<String> MEMORY_CHOICES = Set.of("CREEK_FISHING", "SOCCER_TILL_DUSK", "TTEOKBOKKI_STAMPS", "SECRET_BASE");
     static final String REUNION_DONE = "reunionDone";
 
     private static Map<String, Integer> textFields() {
@@ -62,24 +60,11 @@ public class StoryProfileService {
         return TEXT_FIELDS.containsKey(field) || "dreamMood".equals(field) || "mbti".equals(field);
     }
 
-    public record ReunionRequest(String nickname, String memoryChoice, String memoryText, Boolean skip) {}
-    public record RemiRequest(String hobby, String rest) {}
-    public record RealtorRequest(String reasonChoice, String reasonText) {}
-
-    private static final Map<String, String> REASON_CHOICES = Map.of(
-            "FRESH_START", "새 출발",
-            "WORK", "일",
-            "DREAM", "꿈",
-            "FOLLOW_FRIEND", "친구 따라",
-            "CURIOUS", "그냥 궁금해서",
-            "NONE", "말 안 할래");
-
     private final JdbcClient db;
     private final ObjectMapper json;
-    private final StoryProgressionService progression;
 
-    public StoryProfileService(JdbcClient db, ObjectMapper json, StoryProgressionService progression) {
-        this.db = db; this.json = json; this.progression = progression;
+    public StoryProfileService(JdbcClient db, ObjectMapper json) {
+        this.db = db; this.json = json;
     }
 
     /** 저장된 칸 + reunionDone(기본 false). 행이 없으면 빈 프로필 */
@@ -114,68 +99,6 @@ public class StoryProfileService {
         return get(playerId);
     }
 
-    /**
-     * 재회 대화 (REUNION_TALK, 고정 대사): 호칭 · 어릴 적 추억을 저장하고 재회를 끝낸다. 냥 보상은 없다.
-     * 건너뛰기 = 호칭은 캐릭터 이름, 추억은 비움. 이미 재회를 마쳤으면 프로필은 그대로 두고(설정에서 고친다) 단계만 맞춘다 (멱등).
-     * 1장 시작을 지난 옛 계정도 같은 경로로 reunionDone 만 켜고 단계는 바꾸지 않는다.
-     */
-    @Transactional
-    public Map<String, Object> reunion(UUID playerId, ReunionRequest req) {
-        progression.lockProgress(playerId);
-        ObjectNode current = lockedRead(playerId);
-        boolean skip = req != null && Boolean.TRUE.equals(req.skip());
-        if (!current.path(REUNION_DONE).asBoolean(false)) {
-            ObjectNode set = json.createObjectNode();
-            String nickname = skip || req == null || blank(req.nickname()) ? characterName(playerId) : clean("nickname", req.nickname());
-            if (nickname != null) set.put("nickname", nickname);
-            if (!skip && req != null) {
-                if (!blank(req.memoryText())) set.put("memory", clean("memory", req.memoryText()));
-                else if (!blank(req.memoryChoice()) && !"NONE".equals(req.memoryChoice())) {
-                    if (!MEMORY_CHOICES.contains(req.memoryChoice())) throw invalid("memoryChoice", "모르는 추억 선택지예요.");
-                    set.put("memory", req.memoryChoice());
-                }
-            }
-            set.put(REUNION_DONE, true);
-            write(playerId, set, List.of());
-        }
-        progression.completedReunion(playerId, skip);
-        return get(playerId);
-    }
-
-    @Transactional
-    public Map<String, Object> remiConversation(UUID playerId, RemiRequest req) {
-        if (req == null || blank(req.hobby()) || blank(req.rest())) throw invalid(null, "취미와 쉬는 방법을 모두 답해 주세요.");
-        String hobby = clean("hobby", req.hobby());
-        String rest = clean("rest", req.rest());
-        if (progression.completedRemiConversation(playerId)) {
-            ObjectNode set = json.createObjectNode();
-            set.put("hobby", hobby);
-            set.put("rest", rest);
-            write(playerId, set, List.of());
-        }
-        return get(playerId);
-    }
-
-    /** 4장 몽실 상담: 고정 선택지 또는 직접 입력한 서울 온 이유를 저장하고 단계를 함께 끝낸다. */
-    @Transactional
-    public Map<String, Object> consultRealtor(UUID playerId, RealtorRequest req) {
-        if (req == null) throw invalid("reason", "서울에 온 이유를 골라 주세요.");
-        progression.lockProgress(playerId);
-        String reason;
-        if (!blank(req.reasonText())) {
-            reason = clean("reason", req.reasonText());
-        } else {
-            reason = REASON_CHOICES.get(req.reasonChoice());
-            if (reason == null) throw invalid("reasonChoice", "모르는 선택지예요.");
-        }
-        ObjectNode set = json.createObjectNode();
-        set.put("reason", reason);
-        set.put("realtorConsulted", true);
-        write(playerId, set, List.of());
-        progression.completedRealtorConsultation(playerId, reason);
-        return get(playerId);
-    }
-
     // --- 검사 ----------------------------------------------------------------
 
     /** 앞뒤 공백 자르기 · 줄바꿈 접기 · 길이 · 개인정보 검사. 선택 칸(dreamMood · mbti)은 코드만 */
@@ -200,8 +123,6 @@ public class StoryProfileService {
         return text;
     }
 
-    private static boolean blank(String s) { return s == null || s.isBlank(); }
-
     private static ApiV1Exception invalid(String field, String message) {
         return field == null ? ApiV1Exception.of(ErrorCode.INVALID_REQUEST, message)
                 : ApiV1Exception.detailed(ErrorCode.INVALID_REQUEST, message, "field", field);
@@ -211,13 +132,6 @@ public class StoryProfileService {
 
     private ObjectNode read(UUID playerId) {
         return parse(db.sql("SELECT story::text FROM player_profiles WHERE player_id=?").param(playerId).query(String.class).optional().orElse(null));
-    }
-
-    /** 재회를 두 번 동시에 보내도 한 번만 저장되게 플레이어 행을 잠근다 */
-    private ObjectNode lockedRead(UUID playerId) {
-        db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(playerId).query(UUID.class).optional()
-                .orElseThrow(ApiV1Exception::notFound);
-        return read(playerId);
     }
 
     private ObjectNode parse(String raw) {
@@ -236,10 +150,6 @@ public class StoryProfileService {
                 ON CONFLICT (player_id) DO UPDATE
                    SET story=(player_profiles.story || CAST(? AS jsonb)) - CAST(? AS text[]),updated_at=now()
                 """).params(playerId, patch, patch, removed).update();
-    }
-
-    private String characterName(UUID playerId) {
-        return db.sql("SELECT nickname FROM players WHERE id=?").param(playerId).query(String.class).optional().orElse(null);
     }
 
     private Map<String, Object> view(ObjectNode story) {

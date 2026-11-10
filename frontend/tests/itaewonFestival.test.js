@@ -113,14 +113,14 @@ test('검사는 일부러 만든 문제를 찾아냄 (공중에 뜬 공 · 땅�
   assert.ok(floatCheck(sunk.pieces).buried.some((s) => s.startsWith('#00ff00')), '박힌 상자');
 });
 
-test('삼바는 무대 위 러그 가운데에서 춤추고 말 걸기는 무대 앞 · 의자 넷은 앉기', () => {
+test('다람쥐 삼바는 무대 위 러그 가운데에서 춤추고 주인 라온은 무대 앞 땅에 · 의자 넷은 앉기', () => {
   const { world } = build();
   const parade = world.interactables.find((i) => i.game === 'parade');
-  assert.ok(parade?.hostAt, '퍼레이드 주인 자리');
-  const { x, z, y, dance, dress } = parade.hostAt;
+  assert.equal(parade.hostAt, undefined, '주인 라온은 정해 둔 무대 자리 없이 입구 옆 땅 위에 섬');
+  const { x, z, y } = parade.stageDancer.base;
   assert.deepEqual([x, z], [P.rugs[0].x, P.rugs[0].z], '러그 한가운데');
   assert.ok(y > P.stage.h && y < P.stage.h + 0.05, '무대 위 높이');
-  assert.equal(typeof dance, 'function'); assert.equal(typeof dress, 'function');
+  assert.equal(parade.stageDancer.av.look.type, 'squirrel', '예전 다람쥐 모습');
   assert.ok(parade.z > P.stage.z1 && parade.z - parade.r < P.stage.z1 && Math.hypot(parade.x - x, parade.z - z) < 2.2, '무대 앞에서 닿음');
   const aud = rect(P.audience);
   assert.ok(parade.ret[0] > aud.x0 && parade.ret[0] < aud.x1 && parade.ret[1] > aud.z0 && parade.ret[1] < aud.z1, '돌아오는 자리는 관객 공간');

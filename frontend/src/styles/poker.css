@@ -70,3 +70,12 @@
 @media (max-width: 650px) { .poker-panel { padding: 15px; }.poker-header h2 { font-size: 20px; }.poker-header h2 span { font-size: 8px; }.poker-header small { letter-spacing: 1px; font-size: 8px; }.poker-lobby { grid-template-columns: 1fr; gap: 16px; }.poker-intro { padding: 14px; }.poker-emblem { font-size: 45px; }.poker-intro h3 { margin-top: 7px; }.poker-intro p { margin: 8px 0; }.poker-seats { grid-template-columns: repeat(3, minmax(0, 1fr)); }.poker-felt { border-width: 5px; border-radius: 35px; padding: 16px 8px; }.poker-card { width: 40px; height: 58px; padding: 5px; }.poker-card b { font-size: 18px; }.poker-card > span { font-size: 21px; }.poker-board { gap: 6px; }.poker-actions button { padding: 9px 11px; }.poker-note { font-size: 10px; } }
 @media (max-width: 650px) { .poker-seats { gap: 7px; }.poker-seat { padding: 11px 6px; }.poker-hole { gap: 5px; min-height: 66px; }.poker-hole .poker-card { width: 43px; height: 66px; padding: 5px; }.poker-hole .poker-card b { font-size: 21px; }.poker-hole .poker-card > span { font-size: 25px; }.poker-hidden-hand { min-height: 66px; }.poker-seat-action { padding: 6px; font-size: 12px; } }
 @media (max-width: 400px) { .poker-seats { grid-template-columns: repeat(2, minmax(0, 1fr)); }.poker-seat.me { grid-column: 1 / -1; } }
+.poker-help-body .poker-rank-list { padding-left: 22px; }
+.poker-help-body .poker-rank-list li { padding: 5px 0; }
+.poker-rank-name { display: block; color: #e8dcbc; font-weight: 700; }
+.poker-rank-cards { display: flex; gap: 4px; margin-top: 3px; }
+.poker-rank-card { display: inline-flex; align-items: baseline; justify-content: center; gap: 1px; min-width: 30px; padding: 2px 4px; border: 1px solid #c9c2ae; border-radius: 5px; background: #f7f3e8; color: #1d1f22; font-size: 12px; font-weight: 800; line-height: 1.5; box-shadow: 0 1px 2px #0006; }
+.poker-rank-card small { font-size: 11px; }
+.poker-rank-card.red { color: #c3262f; }
+.poker-rank-card.kicker { opacity: .42; }
+.poker-help-body .poker-rank-note { margin-top: 4px; font-size: 11px; color: #9fb19b; }

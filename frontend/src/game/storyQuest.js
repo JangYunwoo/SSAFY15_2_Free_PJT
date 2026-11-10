@@ -40,7 +40,7 @@ export function questState(quest, runs) {
   if (quest.repeatType === 'DAILY' && quest.dailyAvailable === false) return { state: 'unavailable', run: null };
   const cleared = mine.some((r) => r.status === 'CLAIMED');
   if (cleared && quest.repeatType !== 'UNLIMITED') return { state: 'done', run: null };
-  const today = all.filter((r) => inPeriod(r) || (r.claimedAt && Date.parse(r.claimedAt) >= Date.parse(quest.periodStart)));
+  const today = all.filter((r) => r.status !== 'ABANDONED' && (inPeriod(r) || (r.claimedAt && Date.parse(r.claimedAt) >= Date.parse(quest.periodStart))));
   if (quest.objectiveConfig?.dailyLimit && today.length >= quest.objectiveConfig.dailyLimit) return { state: 'done', run: null };
   const pre = quest.prerequisiteCode;
   if (pre && !runs.some((r) => r.questCode === pre && r.status === 'CLAIMED')) return { state: 'locked', run: null, prerequisite: pre };

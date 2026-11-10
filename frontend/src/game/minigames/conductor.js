@@ -7,6 +7,7 @@ import { sfx } from '../sfx.js';
 import { MiniGame } from './base.js';
 import { CamControl } from './camctl.js';
 import { npcSkin, HAIRS, TONES } from './npc.js';
+import { i18n } from '../../i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const STAGE_Y = 0.6; // 무대 높이
@@ -17,11 +18,11 @@ const MELODY = [E, E, F, G, G, F, E, D, C, C, D, E, E, D, D, 0, E, E, F, G, G, F
 const BASS = [131, 98, 131, 98, 131, 98, 131, 131, 98, 131, 98, 131, 131, 98, 131, 131]; // 마디마다 낮은 음 (도·솔)
 // 구간: 12초마다 바뀜. bpm = [최소, 최대], loud = 'hi'(세게) / 'lo'(여리게) / null
 const SECTIONS = [
-  { name: '보통 빠르기', it: 'Moderato', tip: '걷는 빠르기로 또박또박', bpm: [85, 125], loud: null },
-  { name: '빠르게', it: 'Allegro', tip: '신나게 빠르게!', bpm: [130, 190], loud: null },
-  { name: '느리게', it: 'Adagio', tip: '천천히… 아주 느긋하게', bpm: [45, 80], loud: null },
-  { name: '세게', it: 'forte', tip: '손을 높이! 크게 크게', bpm: [70, 150], loud: 'hi' },
-  { name: '여리게', it: 'piano', tip: '손을 낮게, 살금살금', bpm: [60, 140], loud: 'lo' },
+  { nameKey: 'miniConductorSecModerato', it: 'Moderato', tipKey: 'miniConductorTipModerato', bpm: [85, 125], loud: null },
+  { nameKey: 'miniConductorSecAllegro', it: 'Allegro', tipKey: 'miniConductorTipAllegro', bpm: [130, 190], loud: null },
+  { nameKey: 'miniConductorSecAdagio', it: 'Adagio', tipKey: 'miniConductorTipAdagio', bpm: [45, 80], loud: null },
+  { nameKey: 'miniConductorSecForte', it: 'forte', tipKey: 'miniConductorTipForte', bpm: [70, 150], loud: 'hi' },
+  { nameKey: 'miniConductorSecPiano', it: 'piano', tipKey: 'miniConductorTipPiano', bpm: [60, 140], loud: 'lo' },
 ];
 const SEC_T = 12;
 const BPM_MIN = 40, BPM_MAX = 200;
@@ -36,7 +37,7 @@ export class ConductorGame extends MiniGame {
 
   build() {
     this.camCtl = new CamControl(this, {
-      hint: '✋ 손을 위에서 아래로 휙 내릴 때마다 한 박자 · 손을 높이 들면 세게, 낮추면 여리게',
+      hint: i18n.t('miniConductorCamHint'),
       onEvent: (type) => { if (type === 'stroke') this.beat(); },
     });
     const s = this.scene;
@@ -111,8 +112,8 @@ export class ConductorGame extends MiniGame {
     const o = $('miniOverlay');
     const sec = document.createElement('div'); sec.className = 'cd-section'; o.appendChild(sec); this.secEl = sec;
     const m = document.createElement('div'); m.className = 'panel small cd-meters';
-    m.innerHTML = `<div class="cd-row"><span>빠르기</span><div class="cd-bar"><b class="zone"></b><i></i></div><em class="bpm">-</em></div>
-      <div class="cd-row"><span>세기</span><div class="cd-bar loud"><b class="zone"></b><i></i></div><em class="lv">-</em></div>`;
+    m.innerHTML = `<div class="cd-row"><span>${i18n.t('miniConductorTempo')}</span><div class="cd-bar"><b class="zone"></b><i></i></div><em class="bpm">-</em></div>
+      <div class="cd-row"><span>${i18n.t('miniConductorDynamics')}</span><div class="cd-bar loud"><b class="zone"></b><i></i></div><em class="lv">-</em></div>`;
     o.appendChild(m);
     this.tZone = m.querySelector('.cd-bar .zone'); this.tNeedle = m.querySelector('.cd-bar i'); this.bpmEl = m.querySelector('.bpm');
     this.lZone = m.querySelector('.cd-bar.loud .zone'); this.lNeedle = m.querySelector('.cd-bar.loud i'); this.lvEl = m.querySelector('.lv');
@@ -121,14 +122,14 @@ export class ConductorGame extends MiniGame {
   setSection(i, announce = true) {
     this.sec = i;
     const S = SECTIONS[i];
-    this.secEl.innerHTML = `<b>${S.name} <small>(${S.it})</small></b><span>${S.tip}</span>`;
+    this.secEl.innerHTML = `<b>${i18n.t(S.nameKey)} <small>(${S.it})</small></b><span>${i18n.t(S.tipKey)}</span>`;
     this.secEl.classList.remove('pop'); void this.secEl.offsetWidth; this.secEl.classList.add('pop');
     const pct = (v) => ((v - BPM_MIN) / (BPM_MAX - BPM_MIN)) * 100;
     this.tZone.style.left = `${pct(S.bpm[0])}%`; this.tZone.style.width = `${pct(S.bpm[1]) - pct(S.bpm[0])}%`;
     const [l0, l1] = S.loud === 'hi' ? [LOUD_HI, 1] : S.loud === 'lo' ? [0, LOUD_LO] : [0, 1];
     this.lZone.style.left = `${l0 * 100}%`; this.lZone.style.width = `${(l1 - l0) * 100}%`;
     this.lZone.classList.toggle('any', !S.loud);
-    if (announce) { sfx.tick(); this.float(new THREE.Vector3(0, 3.6, -2), `${S.name}!`, 'gold'); }
+    if (announce) { sfx.tick(); this.float(new THREE.Vector3(0, 3.6, -2), i18n.t('miniConductorAnnounce', { name: i18n.t(S.nameKey) }), 'gold'); }
   }
 
   updateMeters() {
@@ -137,7 +138,7 @@ export class ConductorGame extends MiniGame {
     this.tNeedle.style.opacity = bpm ? 1 : 0.3;
     this.bpmEl.textContent = bpm ? `♩=${Math.round(bpm)}` : '-';
     this.lNeedle.style.left = `${this.level * 100}%`;
-    this.lvEl.textContent = this.level >= LOUD_HI ? '세게' : this.level <= LOUD_LO ? '여리게' : '보통';
+    this.lvEl.textContent = i18n.t(this.level >= LOUD_HI ? 'miniConductorSecForte' : this.level <= LOUD_LO ? 'miniConductorSecPiano' : 'miniConductorLevelNormal');
   }
 
   keyDown(code) { if (code === 'Space' || code === 'Enter') this.beat(); }
@@ -174,13 +175,13 @@ export class ConductorGame extends MiniGame {
       this.score += 2 + Math.floor(Math.min(this.streak, 10) / 2);
       if (this.streak % 8 === 0) {
         this.bravo++; this.score += 10; sfx.gold();
-        this.float(new THREE.Vector3(0, 2.2, 3.5), '브라보! 👏 +10', 'gold');
+        this.float(new THREE.Vector3(0, 2.2, 3.5), i18n.t('miniConductorBravo'), 'gold');
         for (const a of this.audience) a.jump = 0.5 + Math.random() * 0.3;
       }
     } else {
       this.streak = 0; this.combo = 0;
-      const msg = !tempoOk ? (this.bpm < S.bpm[0] ? '더 빠르게!' : '더 느리게!') : S.loud === 'hi' ? '손을 더 높이!' : '손을 더 낮게!';
-      this.float(pos, msg, 'bad');
+      const msg = !tempoOk ? (this.bpm < S.bpm[0] ? 'miniConductorFaster' : 'miniConductorSlower') : S.loud === 'hi' ? 'miniConductorHigher' : 'miniConductorLower';
+      this.float(pos, i18n.t(msg), 'bad');
     }
   }
 
@@ -220,18 +221,22 @@ export class ConductorGame extends MiniGame {
     if (hc) this.level += (THREE.MathUtils.clamp((0.85 - hc.y) / 0.6, 0, 1) - this.level) * Math.min(1, dt * 6);
     if (keys.has('ArrowUp') || keys.has('KeyW')) this.level = Math.min(1, this.level + dt * 0.9);
     if (keys.has('ArrowDown') || keys.has('KeyS')) this.level = Math.max(0, this.level - dt * 0.9);
-    if (this.camCtl.on) this.camCtl.hands.label = `세기: ${this.level >= LOUD_HI ? '세게 🔊' : this.level <= LOUD_LO ? '여리게 🔈' : '보통 🔉'}`;
+    if (this.camCtl.on) this.camCtl.hands.label = i18n.t('miniConductorLevelLabel', { level: i18n.t(this.level >= LOUD_HI ? 'miniConductorLoudHi' : this.level <= LOUD_LO ? 'miniConductorLoudLo' : 'miniConductorLoudMid') });
     this.animateAll(dt, t);
     this.updateMeters();
   }
 
   resultTitle() {
     const r = this.judged ? this.good / this.judged : 0;
-    return r >= 0.7 ? '기립 박수! 👏👏' : r >= 0.4 ? '훌륭한 연주였어요!' : '연주 끝!';
+    return i18n.t(r >= 0.7 ? 'miniConductorOvation' : r >= 0.4 ? 'miniConductorGreat' : 'miniConductorDone');
   }
-  extraText() { return `연속 ${this.streak || 0} · 브라보 ${this.bravo || 0}`; }
+  extraText() { return i18n.t('miniConductorExtra', { streak: this.streak || 0, bravo: this.bravo || 0 }); }
   resultRows() {
     const pct = this.judged ? Math.round((this.good / this.judged) * 100) : 0;
-    return [['잘 맞춘 박자', `${this.good} / ${this.judged} (${pct}%)`], ['최고 연속', `${this.maxCombo}박`], ['브라보', `${this.bravo}번`]];
+    return [
+      [i18n.t('miniConductorRowGood'), `${this.good} / ${this.judged} (${pct}%)`],
+      [i18n.t('miniConductorRowStreak'), i18n.t('miniConductorBeats', { count: this.maxCombo })],
+      [i18n.t('miniConductorRowBravo'), i18n.t('miniConductorTimes', { count: this.bravo })],
+    ];
   }
 }

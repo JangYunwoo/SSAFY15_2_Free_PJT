@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { CASINO_TUTORIAL_STEPS, casinoTutorialKey, hasSeenCasinoTutorial, markCasinoTutorialSeen } from '../src/game/casinoTutorial.js';
+import { i18n } from '../src/i18n.js';
+i18n.set('ko');
 
 test('slot and roulette have their own dialogue lines', () => {
   assert.deepEqual(CASINO_TUTORIAL_STEPS.map((step) => step.id), ['slot', 'roulette', 'roulette-floor']);

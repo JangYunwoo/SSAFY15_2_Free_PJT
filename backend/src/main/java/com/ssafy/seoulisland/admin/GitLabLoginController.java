@@ -3,6 +3,7 @@ package com.ssafy.seoulisland.admin;
 import com.ssafy.seoulisland.identity.auth.AuthService;
 import com.ssafy.seoulisland.identity.auth.GitLabAccountService;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
+import com.ssafy.seoulisland.identity.auth.SessionAudit;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -61,12 +62,13 @@ public class GitLabLoginController {
     private final AuthService auth;
     private final JsonMapper json;
     private final Environment environment;
+    private final SessionAudit sessionAudit;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private final SecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
     public GitLabLoginController(GitLabProperties gitlab, GitLabAdminAccounts accounts,
             GitLabAccountService gameAccounts, AdminProgressFill progressFill, AuthService auth, JsonMapper json,
-            Environment environment) {
+            Environment environment, SessionAudit sessionAudit) {
         this.gitlab = gitlab;
         this.accounts = accounts;
         this.gameAccounts = gameAccounts;
@@ -74,6 +76,7 @@ public class GitLabLoginController {
         this.auth = auth;
         this.json = json;
         this.environment = environment;
+        this.sessionAudit = sessionAudit;
     }
 
     @GetMapping("/api/v1/admin/auth/config")
@@ -139,6 +142,7 @@ public class GitLabLoginController {
         context.setAuthentication(authentication);
         SecurityContextHolder.getContextHolderStrategy().setContext(context);
         contexts.saveContext(context, request, response);
+        sessionAudit.created(request.getSession(false), principal, SessionAudit.Reason.GITLAB_LOGIN);
         if (gameLogin) {
             String gameSession = Base64.getEncoder().encodeToString(
                     request.getSession(false).getId().getBytes(StandardCharsets.UTF_8));

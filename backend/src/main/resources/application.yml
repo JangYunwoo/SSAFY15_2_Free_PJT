@@ -128,12 +128,6 @@ app:
       client-secret: ${GITLAB_OAUTH_CLIENT_SECRET:}
       redirect-uri: ${GITLAB_OAUTH_REDIRECT_URI:}
   story:
-    # 1막 마무리: 1막 시작 뒤 서로 다른 수입 원장 3종 + 순수입(냥) 목표. 0 이면 관문을 끄고 작물 판매 직후 3장으로 (롤백용)
-    act1-net-income: ${STORY_ACT1_NET_INCOME:2000}
-    # 2막 첫 차 저축: 첫 레이스 뒤 직접 번 순수입(냥) 목표. 0 이면 관문을 끄고 바로 첫 차 마련으로 (롤백용)
-    first-car-savings: ${STORY_FIRST_CAR_SAVINGS:2000}
-    # 2막 유지비: 주간 집 · 차 유지비를 낸 뒤 남길 잔액(냥). 음수면 관문을 끄고 상환 뒤 바로 주민 부탁으로 (롤백용)
-    upkeep-keep-balance: ${STORY_UPKEEP_KEEP_BALANCE:300}
     # 첫 집 · 장기 목표 속도 장치 (StoryPacingProperties, 11번 4-c). 기본값 = 예전 동작. 운영 권장: 5000 · true (11번 문서 2-2 · 7장)
     #  4장 대출 상환: 스토리 대출 원금의 몇 bps 를 갚아야 통과하는지 (0 = 1냥이라도, 10000 = 다 갚아 PAID). 0~10000
     first-home-repay-bps: ${STORY_FIRST_HOME_REPAY_BPS:0}
@@ -141,23 +135,13 @@ app:
     first-home-min-loan: ${STORY_FIRST_HOME_MIN_LOAN:100}
     #  프리미엄 아파트 장기 목표에 "그 펜트하우스가 담보인 ACTIVE 대출 없음"을 요구
     premium-requires-no-loan: ${STORY_PREMIUM_REQUIRES_NO_LOAN:false}
-    # 4막 사업 신규 등록. false 면 새 등록만 막는다 (기존 사업 · 정산은 그대로 · 롤백용)
-    business:
-      enabled: ${STORY_BUSINESS_ENABLED:true}
-      # 사업 정산 세금 기준 (13번 4-1). true = 사업이 새로 만든 돈(보너스 − 운영비 − 위약금)에만 10%, 장부 순이익도 같은 식.
-      # false = 예전 식 (이미 받은 매출까지 포함한 세전 이익에 10%). 이미 정산된 행은 어느 쪽이든 바꾸지 않는다 (롤백용)
-      # 사업 v2(아래)와 함께 켠다 — v2 를 끄면 이것도 꺼야 일반 사용자가 흑자 2회(5막)를 채운다 (13번 sim-results 2026-11-01-business-v2)
-      tax-v2: ${BUSINESS_TAX_V2:true}
-      # 사업 운영 v2 (13번 4-2 · 4-3): 사업장 · 설비 · 납품 재고 · 주간 판매 · 미션 · 평판 · 주간 수익 상한.
-      # false = 예전 정산 규칙 그대로 (새 v2 API 는 409). 이미 정산된 행은 바꾸지 않는다 (롤백용 — 끌 때 BUSINESS_TAX_V2=false 도 같이)
-      v2: ${BUSINESS_V2_ENABLED:true}
     # 5막 최종 자격 · 피날레 (FinaleProperties). 목표 값은 운영 데이터를 보고 여기서만 조정한다.
     finale:
-      # 4막 → 5막 신규 진입. false 면 4막 목표를 채워도 4막에 머문다 (이미 5막인 계정은 그대로 · 롤백용)
+      # 6장 완료 후 최종 자격 단계 신규 진입. false 면 기존 위치에 머문다 (이미 5막인 계정은 그대로)
       act5-enabled: ${STORY_ACT5_ENABLED:true}
       # 본편 완료 확정 · 엔딩. false 면 자격 판정만 보이고 완료 · 보상은 막힌다 (롤백용)
       enabled: ${STORY_FINALE_ENABLED:true}
-      # 최고 숙련을 요구하는 게임 id (쉼표). 비우면 레이싱(kart)을 뺀 모든 게임. 순자산 · 사업 순이익은 금액 조건 없이 기록만 남긴다
+      # 최고 숙련을 요구하는 게임 id (쉼표). 비우면 레이싱(kart)을 뺀 모든 게임. 순자산은 금액 조건 없이 기록만 남긴다
       mastery-games: ${STORY_FINALE_MASTERY_GAMES:}
       # 게임마다 요구하는 숙련 레벨 (최고 50)
       mastery-level: ${STORY_FINALE_MASTERY_LEVEL:15}
@@ -169,7 +153,6 @@ app:
       act1: ${STORY_ACT1_ENABLED:true}
       act2: ${STORY_ACT2_ENABLED:true}
       act3: ${STORY_ACT3_ENABLED:true}
-      act4: ${STORY_ACT4_ENABLED:true}
       act5: ${STORY_ACT5_ENTRY_ENABLED:true}
       finale: ${STORY_ACT_FINALE_ENABLED:true}
     features:
@@ -179,7 +162,6 @@ app:
       map-fog: ${MAP_FOG_ENABLED:true}
       place-discovery: ${PLACE_DISCOVERY_ENABLED:true}
       first-vehicle-reward: ${FIRST_VEHICLE_REWARD_ENABLED:true}
-      treasure-collection: ${TREASURE_COLLECTION_ENABLED:true}
       # 콘텐츠 등급(C/B/A) 잠금 — 기본 꺼짐. 켜면 메인 차수를 끝내야 그 등급을 자유 이용 (임무가 요구하는 한 판은 예외).
       content-tier-gates: ${CONTENT_TIER_GATES_ENABLED:false}
     # 이 시각 전에 만든 계정은 메인 스토리 이전부터 모든 콘텐츠를 쓰던 주민이라 등급 잠금을 받지 않는다.
@@ -350,7 +332,7 @@ app:
     # 10장 #10 시뮬 게이트: 50% → 30% (집중 ÷ 일반 순자산 격차 5.2 → 2.8, 일반 · 신규 사용자는 기준에 닿지 않아 그대로)
     # 일회성(스토리 · 도감) · SEASON_REWARD · 사업 정산 · 마켓 · 카지노는 세지도 깎지도 않는다. DAILY_ACTIVE_SOFT_CAP=false 면 끔 (롤백)
     daily-active-soft-cap:
-      enabled: ${DAILY_ACTIVE_SOFT_CAP:true}
+      enabled: ${DAILY_ACTIVE_SOFT_CAP:false}
       threshold: ${DAILY_ACTIVE_SOFT_CAP_AMOUNT:6000}
       over-bps: ${DAILY_ACTIVE_SOFT_CAP_OVER_BPS:3000}
   # 🔧 차 내구도 · 정비소 · 2대째 등록세 (13번 5장 · 10장 #9, vehicle/VehicleWear). 차 값(수리비가 차 가격 비례 · 등록세 5%)은
@@ -378,10 +360,32 @@ app:
       step-bps: ${INCOME_FATIGUE_STEP_BPS:800}
       floor-bps: ${INCOME_FATIGUE_FLOOR_BPS:5000}
   # 🎣 바다 생선 판매(FISH_SALE) 하루 한도. 노량진 매입상 · 농부의마켓 건어물 부스가 같이 쓴다 (한국시간 오전 5시에 초기화)
-  # 한 마리 평균 약 58냥 → 1500 = 하루 25마리쯤. 한도가 없으면 시간당 1만 냥 넘게 나와 게임 보상 한도가 의미 없어졌다.
-  # 남은 한도가 있으면 그 생선은 제값에 사므로 마지막 한 마리만큼(최대 약 300) 넘을 수 있다. 못 판 생선은 가방에 남는다
+  # 2026-11-03 생선 값 10배 (한 마리가 다른 물건 값보다 너무 쌌다) → 한도는 1500 → 2000 만 올림 (2500 부터 경제 시뮬 게이트 — 집중 사용자 프리미엄 5일차 이상 — 실패). 한도가 없으면 하루 종일 낚시가 다른 벌이를 다 밀어낸다.
+  # 남은 한도가 있으면 그 생선은 제값에 사므로 마지막 한 마리만큼 넘을 수 있다. 못 판 생선은 가방에 남는다
+  # 2026-11-04 기본 꺼짐: 하루 몇 마리만 팔아도 한도가 차서 판매 제한을 없앰 (FISH_SALE_DAILY_CAP_ENABLED=true 로 다시 켬)
   fishing:
-    daily-sale-cap: ${FISH_SALE_DAILY_CAP:1500}
+    daily-sale-cap: ${FISH_SALE_DAILY_CAP:2000}
+    daily-sale-cap-enabled: ${FISH_SALE_DAILY_CAP_ENABLED:false}
+    # 🎣 낚시 매크로 방어 (FishingPaceGuard · docs/fishing/macro-defense.md). 확정 한도만 쉬어가기, warn/의심 신호는 경고·기록만
+    guard:
+      enabled: ${FISH_GUARD_ENABLED:true}
+      require-challenge: ${FISH_GUARD_REQUIRE_CHALLENGE:true}
+      # 실시간 입질 (FishingLiveBite): 입질 시각을 미리 알려 주지 않고 그 순간 실시간 접속으로 알림 · 서버 가짜 입질 · 처음 당기기 기록
+      live-bite: ${FISH_GUARD_LIVE_BITE:true}
+      max-10m: ${FISH_GUARD_MAX_10M:60}
+      max-60m: ${FISH_GUARD_MAX_60M:320}
+      max-6h: ${FISH_GUARD_MAX_6H:900}
+      warn-60m: ${FISH_GUARD_WARN_60M:160}
+      session-gap-minutes: ${FISH_GUARD_SESSION_GAP_MINUTES:10}
+      continuous-warn-minutes: ${FISH_GUARD_CONTINUOUS_WARN_MINUTES:120}
+      continuous-max-minutes: ${FISH_GUARD_CONTINUOUS_MAX_MINUTES:240}
+      success-sample: ${FISH_GUARD_SUCCESS_SAMPLE:40}
+      success-warn-rate: ${FISH_GUARD_SUCCESS_WARN_RATE:0.98}
+      timing-sample: ${FISH_GUARD_TIMING_SAMPLE:20}
+      timing-warn-stddev-ms: ${FISH_GUARD_TIMING_WARN_STDDEV_MS:60}
+      warning-memory-minutes: ${FISH_GUARD_WARNING_MEMORY_MINUTES:30}
+      cooldown-base-minutes: ${FISH_GUARD_COOLDOWN_BASE_MINUTES:10}
+      cooldown-max-minutes: ${FISH_GUARD_COOLDOWN_MAX_MINUTES:120}
   # 🎮 섬 미니게임 판 티켓 (S9). 티켓 없이 내는 옛 클라이언트는 이 날(한국 시간)까지 코인 0 · 점수만 기록, 그 뒤 거절
   games:
     legacy-submit-until: ${GAMES_LEGACY_SUBMIT_UNTIL:2026-11-01}
@@ -504,19 +508,6 @@ app:
     # 조회(GET)는 다른 바구니로 넉넉하게. 정상 폴링(2~10초 간격)의 수십 배라 폴링 폭주만 막는다.
     max-read-requests: ${RATE_LIMIT_MAX_READ_REQUESTS:600}
     window: ${RATE_LIMIT_WINDOW:1m}
-
-  # 🎙️ 근접 보이스 (LiveKit WebRTC SFU). 서버는 참가 토큰만 만든다. 미디어는 /ws/island 와 분리.
-  # 끄면(기본) secret 없이도 기동하고 POST /api/v1/me/voice/token 은 503 VOICE_DISABLED.
-  # 켜면 LIVEKIT_URL · LIVEKIT_API_KEY · LIVEKIT_API_SECRET 이 필요하다 (prod 는 비어 있으면 기동 실패).
-  voice:
-    enabled: ${VOICE_ENABLED:false}
-    url: ${LIVEKIT_URL:}
-    api-key: ${LIVEKIT_API_KEY:}
-    api-secret: ${LIVEKIT_API_SECRET:}
-    room-name: ${VOICE_ROOM_NAME:seoul-island-world}
-    token-ttl: ${VOICE_TOKEN_TTL:10m}
-    token-limit: ${VOICE_TOKEN_LIMIT:10}
-    token-window: ${VOICE_TOKEN_WINDOW:1m}
 
   npc:
     # 로컬 LLM NPC (docs/designs/local-llm-npc-architecture.md). Ollama 가 꺼져 있으면 대화 API 만 503, 프런트는 고정 대사

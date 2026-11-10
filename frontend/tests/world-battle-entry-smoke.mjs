@@ -46,11 +46,11 @@ try{
  }
  await page.setViewportSize({width:1280,height:800});await page.locator('.hud-menu>summary').click();await launch.click();
  await page.locator('.battle-multiplayer-entry').waitFor({timeout:90000});
- await page.waitForFunction(()=>{const button=document.querySelector('[data-request=quick]');return button&&!button.disabled;},{},{timeout:30000});
- check('actual island engine opens M2-3 main with M2-1 quick card',await page.getByRole('button',{name:/빠른 매칭/}).isVisible());
- check('M2-3 navigation reaches existing screens',await page.getByRole('navigation',{name:'게임 화면',exact:true}).getByRole('button').allTextContents().then(labels=>labels.join('|')==='플레이|총 제작|연습|경기 기록'));
+ await page.waitForFunction(()=>{const button=document.querySelector('[data-request=open-browser]');return button&&!button.disabled;},{},{timeout:30000});
+ check('actual island engine opens M2-3 main with M2-1 quick card',await page.getByRole('button',{name:/매칭 찾기/}).isVisible());
+ check('M2-3 navigation reaches existing screens',await page.getByRole('navigation',{name:'게임 화면',exact:true}).getByRole('button').allTextContents().then(labels=>labels.join('|')==='플레이|무기|연습|경기 기록'));
  check('Play is the current destination',await page.getByRole('button',{name:'플레이',exact:true}).getAttribute('aria-current')==='page');
- await page.locator('[data-request=quick]').hover();
+ await page.locator('[data-request=open-browser]').hover();
  check('actual island hover keeps brown copy on the amber card',await page.locator('.battle-multi-quick-copy strong').evaluate(node=>getComputedStyle(node).color==='rgb(93, 61, 28)'));
  await page.mouse.move(0,0);
  check('island controls and walkthrough are hidden inside battle',!await page.locator('#hud').isVisible());
@@ -65,13 +65,11 @@ try{
  await page.getByRole('button',{name:'준비 취소',exact:true}).click();await page.getByRole('button',{name:'준비 완료',exact:true}).waitFor();
  check('readiness follows the socket state',!lobbyPeople[0].ready);
  await page.locator('.battle-multi-footer .is-quiet').click();await page.locator('.battle-multi-dialog').getByRole('button',{name:'방에서 나가기',exact:true}).click();await page.locator('.battle-multiplayer-entry').waitFor();
- await page.getByRole('navigation',{name:'게임 화면',exact:true}).getByRole('button',{name:'총 제작',exact:true}).click();await page.locator('.battle-workbench[data-workshop-tab=craft]').waitFor();
- check('main craft navigation opens the actual workshop',true);
- check('W3-3 exposes vertical category comparison',await page.getByRole('tablist',{name:'총 카테고리',exact:true}).getAttribute('aria-orientation')==='vertical');
- await page.getByRole('tab',{name:'라이플',exact:true}).click();
- check('W3-3 selection uses the actual rifle category',await page.getByRole('tab',{name:'라이플',exact:true}).getAttribute('aria-selected')==='true');
- await page.screenshot({path:resolve(output,'entered-w33.png')});
- await page.locator('.battle-workbench[data-workshop-tab=craft]').getByRole('button',{name:'플레이',exact:true}).click();await page.locator('.battle-multiplayer-entry').waitFor();
+ await page.getByRole('navigation',{name:'게임 화면',exact:true}).getByRole('button',{name:'무기',exact:true}).click();await page.locator('.battle-weapon-catalog').waitFor();
+ check('main navigation opens the weapon catalog',await page.getByRole('heading',{name:'무기 살펴보기'}).isVisible());
+ await page.locator('[data-weapon=bow]').click();
+ check('catalog selects the bow for practice',await page.locator('[data-weapon=bow]').getAttribute('aria-pressed')==='true'&&await page.getByRole('heading',{name:'느티나무 활'}).isVisible());
+ await page.locator('.battle-weapon-catalog').getByRole('button',{name:'플레이',exact:true}).click();await page.locator('.battle-multiplayer-entry').waitFor();
  await page.getByRole('button',{name:'경기 기록',exact:true}).click();await page.locator('.battle-history-r1').waitFor();
  check('main history navigation opens actual account history',await page.getByRole('heading',{name:'아직 확정된 경기 기록이 없어요.',exact:true}).isVisible());
  await page.getByRole('button',{name:'대전으로',exact:true}).click();await page.locator('.battle-multiplayer-entry').waitFor();

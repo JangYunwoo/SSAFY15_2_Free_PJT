@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>추가 총기 10종 검수</title>
+<style>body{margin:0;background:#45554d;color:#f4eddc;font:15px system-ui}header{position:fixed;inset:0 0 auto;z-index:1;display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px;background:#23392de8}select,button,input{font:inherit}output{margin-left:auto}canvas{display:block}</style>
+<header><strong>총기 모션 검수</strong><select id="weapon" aria-label="무기"></select><select id="camera" aria-label="카메라"><option value="profile">전체 형태</option><option value="first">1인칭</option></select><select id="pose" aria-label="모션"><option value="ready">대기</option><option value="aim">조준</option><option value="reload">재장전</option><option value="holster">집어넣기</option><option value="equip">꺼내기</option></select><input id="time" aria-label="진행" type="range" min="0" max="1" step=".001" value="0"><button id="half">중간 보기</button><button id="play">재생</button><output></output></header>
+<script type="module">
+import * as THREE from 'three';
+import {loadWeaponAssets} from '../../src/game/fps/rifle-view.js';
+import {WEAPONS,WEAPON_IDS} from '../../src/game/fps/weapons.js';
+const select=document.querySelector('#weapon'),cameraSelect=document.querySelector('#camera'),poseSelect=document.querySelector('#pose'),slider=document.querySelector('#time'),output=document.querySelector('output');
+for(const id of WEAPON_IDS)select.add(new Option(WEAPONS[id].shortLabel,id));select.value='carbine';
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;document.body.append(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color('#45554d');scene.add(new THREE.HemisphereLight('#fff5dd','#7b9484',2.5));const light=new THREE.DirectionalLight('#ffe8c5',3.5);light.position.set(-2,4,3);scene.add(light);
+const aspect=innerWidth/innerHeight,profileCamera=new THREE.OrthographicCamera(-aspect*.55,aspect*.55,.55,-.55,.01,20);profileCamera.position.set(1.8,.5,1.7);profileCamera.lookAt(0,-.02,-.25);
+const firstCamera=new THREE.PerspectiveCamera(62,aspect,.01,10);scene.add(firstCamera);
+const assets=await loadWeaponAssets(),profile=assets.create({world:true}),first=assets.create();scene.add(profile.root);firstCamera.add(first.root);
+let playing=false,last=performance.now(),current;
+function sample({id=select.value,camera=cameraSelect.value,pose=poseSelect.value,time=Number(slider.value)}={}){
+ select.value=id;cameraSelect.value=camera;poseSelect.value=pose;slider.value=time;
+ const other=WEAPON_IDS[(WEAPON_IDS.indexOf(id)+1)%WEAPON_IDS.length];
+ const switching=pose==='holster'||pose==='equip';
+ const rifle={weaponId:id,phase:switching?'switching':pose==='reload'?'reloading':'ready',reloadProgress:time,attackProgress:0,magazine:pose==='reload'?0:WEAPONS[id].magazineSize,reserve:WEAPONS[id].reserve,transition:switching?{fromId:pose==='holster'?id:other,toId:pose==='equip'?id:other,progress:pose==='holster'?time*.5:.5+time*.5}:null};
+ current={player:{vx:0,vz:0,yaw:0,pitch:0,grounded:true},rifle};
+ profile.reset();first.reset();
+ profile.root.visible=camera==='profile';first.root.visible=camera==='first';
+ for(let i=0;i<20;i++){profile.update(current,{aimHeld:pose==='aim'},.05);first.update(current,{aimHeld:pose==='aim'},.05);}
+ renderer.render(scene,camera==='profile'?profileCamera:firstCamera);output.value=`${WEAPONS[id].label} · ${Math.round(time*100)}%`;
+ document.body.dataset.sample=`${id}-${pose}-${time}`;
+ return {id,camera,pose,time,view:(camera==='profile'?profile:first).inspect(camera==='profile'?profileCamera:firstCamera)};
+}
+for(const node of [select,cameraSelect,poseSelect,slider])node.oninput=()=>{playing=false;sample();};
+document.querySelector('#half').onclick=()=>{playing=false;sample({time:.5});};
+document.querySelector('#play').onclick=()=>{playing=!playing;if(playing)slider.value=0;};
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(playing){const duration=poseSelect.value==='holster'||poseSelect.value==='equip'?.25:WEAPONS[select.value].reloadSeconds;const time=Math.min(1,Number(slider.value)+dt/duration);sample({time});if(time>=1)playing=false;}requestAnimationFrame(frame);}requestAnimationFrame(frame);
+sample();window.arsenalGallery={sample};document.body.dataset.ready='true';
+</script></html>

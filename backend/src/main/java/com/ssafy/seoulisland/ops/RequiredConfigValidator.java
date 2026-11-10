@@ -55,12 +55,6 @@ public class RequiredConfigValidator implements BeanFactoryPostProcessor, Enviro
 
     static final Requirement ANALYTICS_SECRET = new Requirement("app.analytics.actor-secret", "ANALYTICS_ACTOR_SECRET");
 
-    /** 근접 보이스를 켰을 때만 요구한다 (VOICE_ENABLED=true) */
-    static final List<Requirement> VOICE = List.of(
-            new Requirement("app.voice.url", "LIVEKIT_URL"),
-            new Requirement("app.voice.api-key", "LIVEKIT_API_KEY"),
-            new Requirement("app.voice.api-secret", "LIVEKIT_API_SECRET"));
-
     private Environment environment;
 
     @Override
@@ -114,11 +108,6 @@ public class RequiredConfigValidator implements BeanFactoryPostProcessor, Enviro
         if (env.containsProperty("app.analytics.enabled")
                 && env.getProperty("app.analytics.enabled", Boolean.class, true)) {
             check(env, ANALYTICS_SECRET, problems);
-        }
-        if (env.getProperty("app.voice.enabled", Boolean.class, false)) {
-            for (Requirement requirement : VOICE) {
-                check(env, requirement, problems);
-            }
         }
         String credentials = env.getProperty("app.worker.credentials", "");
         if (!credentials.isBlank() && !hasValidWorkerCredential(credentials)) {

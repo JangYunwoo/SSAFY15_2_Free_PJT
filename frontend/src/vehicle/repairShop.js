@@ -4,6 +4,7 @@
 //  - 수리비 = 차 가격 × 1% × 깎인 %/10, 한 주 300냥까지 (넘는 부분은 무료)
 //  - 서버 플래그(VEHICLE_WEAR_ENABLED)가 꺼져 있으면 정비소를 그리지 않는다
 // ============================================================
+import { i18n } from '../i18n.js';
 
 /** 정비소를 보일지: 서버가 켰고 고칠 차가 하나라도 있을 때 */
 export function showRepairShop(data) {
@@ -11,7 +12,7 @@ export function showRepairShop(data) {
 }
 
 /** 고칠 차 줄: 내구도 낮은 순. { id, durability, slowed, cost, charge, free, label } */
-export function repairRows(data, nameOf = () => '내 차') {
+export function repairRows(data, nameOf = () => i18n.t('repairMyCar')) {
   if (!data?.enabled) return [];
   return (data.items ?? [])
     .filter((it) => it.durability < 100)
@@ -23,13 +24,13 @@ export function repairRows(data, nameOf = () => '내 차') {
       cost: it.cost,
       charge: it.charge,
       free: it.charge === 0,
-      label: `${nameOf(it.vehicleAssetId)} · 내구도 ${it.durability}%${it.slowed ? ' (속도 −3%)' : ''}`,
+      label: i18n.t('repairRowLabel', { name: nameOf(it.vehicleAssetId), durability: it.durability, slowed: it.slowed ? i18n.t('repairSlowed') : '' }),
     }));
 }
 
 /** 수리 버튼 글자 */
 export function repairButtonText(row) {
-  if (row.free) return '수리 (이번 주 상한을 넘어 무료)';
-  if (row.charge < row.cost) return `수리 · ${row.charge}냥 (주 상한으로 ${row.cost - row.charge}냥 할인)`;
-  return `수리 · ${row.charge}냥`;
+  if (row.free) return i18n.t('repairButtonFree');
+  if (row.charge < row.cost) return i18n.t('repairButtonDiscount', { charge: row.charge, discount: row.cost - row.charge });
+  return i18n.t('repairButton', { charge: row.charge });
 }

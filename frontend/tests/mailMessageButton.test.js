@@ -17,6 +17,8 @@ test('friend acceptance mail displays the message action on two intended lines',
     import { MailApp } from './src/components/PhoneMail.jsx';
     import { mailApi } from './src/api/mailApi.js';
     import { ui } from './src/game/ui.js';
+    import { i18n } from './src/i18n.js';
+    i18n.set('ko'); // 한국어 버튼 글자를 본다 (브라우저 언어와 상관없이)
     ui.set({ account: { id: 1 } });
     mailApi.list = async () => ({ items: [{ id: 1, kind: 'FRIEND_ACCEPTED', title: '친구가 됐어요', body: '친구 신청을 받았어요', at: '2026-10-30T00:00:00Z', read: true, data: { playerId: 42, nickname: '친구' } }], unread: 0, more: false });
     let destination;

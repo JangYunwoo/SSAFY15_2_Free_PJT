@@ -40,6 +40,9 @@ export const ROAD_CUTS = Object.freeze([
 
 // 직접 놓는 차도 (섬 좌표 꺾은선): 잘라 낸 자리를 곧게 다시 잇는 길 · 끝은 정리 때 옮기지 않음 (roadSource snapNodes)
 export const FIXED_ROADS = Object.freeze([
+  // 한강대교 남단에서 곧게 남쪽으로 남부순환로까지 (관악구 · 비스듬히 가던 연결로 LATE_CLIPS hangang-br-s-diagonal 대신 · 2026-11-06)
+  //  아래 끝은 남부순환로 (-20.8, 116) → (-7, 122.6) 위 x -12 자리
+  Object.freeze({ name: '한강대로', points: Object.freeze([[-11.997, 94.178], [-11.997, 120.21]]) }),
   // 2026-10-29 지도 정리 (references/map-target.png · 목표 지도의 회색 길 가운데를 섬 좌표로 읽음 · ROAD_CUTS *-2026 자리)
   //  외곽 순환도로: 강변북로(난지 북쪽)에서 월드컵경기장 남쪽을 지나 북동쪽으로 크게 돌아 팔각정 북쪽 → 동쪽 성북 남북 길까지
   //   팔각정 북쪽은 목표보다 2칸 북쪽 (언덕 대지가 평평하게 · terrainHeight 비탈 한도)
@@ -108,6 +111,8 @@ export const LATE_CUTS = Object.freeze([
 
 // 다 만든 뒤 길의 일부만 잘라 냄 (이름이 names 인 일반 길에서 rect 안 구간) · 잘린 끝이 직접 놓는 길 꼭짓점 1.5칸 안이면 그 점에 붙임
 export const LATE_CLIPS = Object.freeze([
+  // 한강대교 남단 · 관악구: 다리 끝에서 남서쪽으로 비스듬히 남부순환로까지 내려가던 연결로 (다리에서 곧게 내려가는 한강대로 FIXED_ROADS 가 대신 · 2026-11-06)
+  Object.freeze({ id: 'hangang-br-s-diagonal', names: Object.freeze(['연결로 (한강대교 남쪽 끝)']), rect: Object.freeze([-27.5, -15.5, 90.5, 115.5]) }),
   // 2026-10-29 지도 정리: 새 성북 남북 길(직접 놓는 도봉로)과 겹쳐 남는 옛 도봉로 북쪽 토막 · 옛 내부순환로 성북 토막 (농부의마켓 서쪽에 직접 놓던 옛 내부순환로 · 하위 도로는 새 도봉로가 대신)
   Object.freeze({ id: 'dobong-old-2026', names: Object.freeze(['도봉로']), rect: Object.freeze([52, 66, -115, -100]) }),
   Object.freeze({ id: 'seongbuk-dup-2026', names: Object.freeze(['내부순환로']), rect: Object.freeze([44.5, 48.5, -50, -19]) }),

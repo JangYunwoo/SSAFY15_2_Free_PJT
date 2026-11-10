@@ -1,0 +1,40 @@
+import {mkdir} from 'node:fs/promises';
+const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
+await mkdir('.audit/gallery',{recursive:true});
+import assert from 'node:assert/strict';
+const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:['--no-proxy-server']});
+const page=await browser.newPage({viewport:{width:1600,height:1100}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+try{
+ await page.goto((process.env.BATTLE_PREVIEW_URL||'http://127.0.0.1:5174')+'/battle-play.html');
+ await page.locator('.battle-weapon-gallery').waitFor({timeout:150000});
+ await page.waitForFunction(()=>document.querySelector('.battle-gallery-status')?.hidden===true);
+ await page.locator('.battle-entry-loading[open]').waitFor({state:'hidden',timeout:150000});await page.screenshot({path:'.audit/gallery/desktop.png'});
+ const a=await page.locator('[data-request=open-browser]').boundingBox(),b=await page.locator('[data-request=open-create]').boundingBox(),c=await page.locator('.battle-weapon-gallery').boundingBox();
+ assert.ok(Math.abs(a.y-b.y)<2&&b.x>a.x&&c.y>a.y+a.height);
+ const content=await page.locator('.battle-multi-entry-content').boundingBox();
+ const bottomPadding=await page.locator('.battle-multi-entry-content').evaluate(e=>parseFloat(getComputedStyle(e).paddingBottom));
+ assert.ok(Math.abs(c.y+c.height-(content.y+content.height-bottomPadding))<2,'gallery fills the content height without a blank area below');
+ const fonts=await page.locator('.battle-multi-launch strong').evaluateAll(list=>list.map(e=>getComputedStyle(e).fontSize));assert.equal(fonts[0],fonts[1]);
+ await page.locator('[data-gallery-next]').click();assert.equal(await page.locator('.battle-weapon-gallery').getAttribute('data-weapon'),'smg');
+ const canvas=page.locator('.battle-gallery-stage canvas');await canvas.click();
+ assert.equal(await page.locator('.battle-weapon-gallery').getAttribute('data-inspect'),'true');
+ const area=await canvas.boundingBox();await page.mouse.move(area.x+area.width/2,area.y+area.height/2);await page.mouse.down();await page.mouse.move(area.x+area.width/2+100,area.y+area.height/2+25,{steps:10});await page.mouse.up();
+ await canvas.press('Escape');assert.equal(await page.locator('.battle-weapon-gallery').getAttribute('data-inspect'),'false');
+ assert.equal(await page.locator('.battle-weapon-gallery header,.battle-weapon-gallery select,.battle-gallery-close').count(),0);
+ assert.equal(await page.locator('.battle-multi-entry-content > .battle-map-picker,.battle-entry-secondary,.battle-multi-play-loop,.battle-multi-entry-aim,.battle-multi-entry-footer').count(),0);
+ const seen=new Set([await page.locator('.battle-weapon-gallery').getAttribute('data-weapon')]);
+ for(let i=0;i<21;i++){await page.locator('[data-gallery-next]').click();seen.add(await page.locator('.battle-weapon-gallery').getAttribute('data-weapon'));}
+ assert.equal(seen.size,21);assert.ok([...seen].every(id=>!id.startsWith('laser')));
+ await page.locator('[data-request=open-create]').click();await page.locator('dialog[open] [name=mapId]').selectOption('classic');await page.getByRole('button',{name:'취소',exact:true}).click();
+ await page.getByRole('button',{name:'매칭 찾기',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'닫기',exact:true}).click();
+ await page.setViewportSize({width:390,height:844});await page.locator('.battle-multi-entry-content').evaluate(e=>e.scrollTop=0);await page.screenshot({path:'.audit/gallery/mobile.png'});
+ assert.ok(await page.locator('.battle-multiplayer').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+ await page.getByRole('button',{name:'연습',exact:true}).click();assert.equal(await page.locator('.battle-weapon-gallery').count(),0);
+ await page.getByRole('button',{name:'플레이',exact:true}).click();await page.locator('.battle-gallery-stage').scrollIntoViewIfNeeded();await page.waitForFunction(()=>document.querySelector('.battle-gallery-status')?.hidden===true);
+ await page.route('**/fps-assets/dongle-rifle*',route=>route.abort());
+ await page.reload();await page.locator('.battle-gallery-stage').scrollIntoViewIfNeeded({timeout:150000});
+ await page.waitForFunction(()=>document.querySelector('.battle-gallery-status')?.textContent.includes('불러오지 못'));
+ await page.locator('[data-gallery-next]').click();await page.waitForFunction(()=>document.querySelector('.battle-gallery-status').hidden);
+ assert.deepEqual(errors,[]);
+ console.log('Home removals, matching label, compact gallery, 21 nonpulse weapons, rotation/Escape, create map, responsive layout, cleanup/reentry and model failure recovery passed.');
+}finally{await browser.close();}

@@ -17,23 +17,36 @@ import ConstructionEntry from './components/ConstructionEntry.jsx';
 import ServerStatus from './components/ServerStatus.jsx';
 import MailPopups from './components/MailPopups.jsx';
 import FirstTutorial from './components/FirstTutorial.jsx';
+import { localizedErrorMessage, useI18n } from './i18n.js';
 import FinaleEnding from './components/FinaleEnding.jsx';
+import ChromeGraphicsGuide from './components/ChromeGraphicsGuide.jsx';
+import LoadingScreen from './components/LoadingScreen.jsx';
+import {resumeBattleWorld} from './game/minigames/battleMenuNavigation.js';
 
 // 화면 구성: 캔버스(three.js) 위에 React로 그린 HUD·창들을 겹쳐 놓음
 export default function App() {
   const canvasRef = useRef(null), mapRef = useRef(null), floatRef = useRef(null), tagRef = useRef(null);
   const [engine, setEngine] = useState(null);
   const [error, setError] = useState('');
+  const [returningToWorld,setReturningToWorld]=useState(()=>new URL(location.href).searchParams.get('returnFrom')==='battle');
   const mode = useUi((s) => s.mode);
+  const authExpired=useUi((s)=>s.authExpired);
   const dusk = useUi((s) => s.dusk);
+  const { t } = useI18n();
 
   useEffect(() => {
     let alive = true, eng = null;
     createEngine({ canvas: canvasRef.current, minimap: mapRef.current, floaters: floatRef.current, tags: tagRef.current })
-      .then((e) => { if (alive) { eng = e; setEngine(e); } else e.dispose(); })
-      .catch((err) => { console.error(err); setError(err?.message?.includes('WebGL') ? '이 브라우저에서는 3D(WebGL)를 켤 수 없어요' : `불러오지 못했어요: ${err?.message || err}`); });
+      .then(async(e) => { if(!alive){e.dispose();return;}eng=e;try{if(!await resumeBattleWorld(e,new URL(location.href),history))setReturningToWorld(false);}finally{if(alive)setEngine(e);} })
+      .catch((err) => {
+        console.error(err);setReturningToWorld(false);
+        const message = localizedErrorMessage(err, t);
+        setError(err?.message?.includes('WebGL') ? t('appWebglError') : t('appLoadError', { message }));
+      });
     return () => { alive = false; eng?.dispose(); };
   }, []);
+
+  useEffect(()=>{if(mode!=='title'||authExpired)setReturningToWorld(false);},[mode,authExpired]);
 
 
   // 해 질 녘~새벽엔 원래 동글서울 노을 테마 (body.dusk → CSS 변수가 바뀜)
@@ -41,14 +54,16 @@ export default function App() {
 
   return (
     <>
-      <canvas id="view" ref={canvasRef} tabIndex={0} aria-label="동글서울 3D 화면. WASD 또는 클릭으로 이동, 드래그로 시점 회전" />
+      {/* 언어 단추는 처음 가입 · 로그인 시작 화면(TitleScreen)과 섬 · 건물 안 ☰ 메뉴(WorldHud)에만 · 로딩 · 주민 만들기 · 미니게임 화면엔 따로 띄우지 않음 */}
+      <ChromeGraphicsGuide />
+      <canvas id="view" ref={canvasRef} tabIndex={0} aria-label={t('canvas')} />
       {/* 다른 주민 이름표 · 말풍선 (엔진이 직접 그림) */}
       <div id="nameTags" ref={tagRef} />
-      <div id="fade" />
-      {(!engine || mode === 'loading') && <div id="loading">{error || '동글서울을 불러오는 중…'}</div>}
-      {engine && mode === 'title' && <TitleScreen engine={engine} />}
+      <div id="fade"><span className="fade-text" aria-live="polite" /></div>
+      {(!engine || mode === 'loading') && <LoadingScreen error={error} />}
+      {engine && mode === 'title' && !returningToWorld && <TitleScreen engine={engine} />}
       {engine && mode === 'make' && <MakeScreen engine={engine} />}
-      <WorldHud engine={engine} mapRef={mapRef} visible={!!engine && (mode === 'world' || mode === 'interior')} inside={mode === 'interior'} />
+      <WorldHud engine={engine} mapRef={mapRef} canvasRef={canvasRef} visible={!!engine && (mode === 'world' || mode === 'interior')} inside={mode === 'interior'} />
       {engine && mode === 'world' && <FirstTutorial engine={engine} />}
       {engine && (mode === 'world' || mode === 'interior') && <FinaleEnding />}
       {/* 미니게임이 시작하자마자 #miniOverlay에 그리기 때문에 늘 붙여 두고 숨기기만 함 */}

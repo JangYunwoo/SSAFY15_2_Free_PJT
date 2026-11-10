@@ -56,7 +56,7 @@ public class FishingAdminService {
                 SELECT s.code,s.name,s.grade,s.rank_order,s.sci_name,s.water,s.zones,s.min_access,s.v2_price,s.v2_weight,s.v2_min_cm,s.v2_max_cm,
                        s.difficulty,s.color,s.visible,s.legacy,s.toxic,s.traits,s.shape,s.sources,s.modifiers,s.updated_at,
                        (SELECT count(*) FROM fish_collection c WHERE c.species_code=s.code) AS collectors,
-                       (SELECT count(*) FROM sea_fish_catches f WHERE f.species_code=s.code AND f.status IN ('OWNED','SOLD','BUSINESS')) AS caught
+                       (SELECT count(*) FROM sea_fish_catches f WHERE f.species_code=s.code AND f.status IN ('OWNED','SOLD','BUSINESS','AQUARIUM')) AS caught
                 FROM fish_species s ORDER BY s.rank_order
                 """).query((rs, i) -> {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -178,6 +178,31 @@ public class FishingAdminService {
         return flags.all();
     }
 
+    /**
+     * 낚시 쉬어가기 해제 (오탐 구제): 쉬는 중이면 지금 풀고, "24시간 안에 또 걸리면 두 배" 횟수와 경고 기억도 지운다.
+     * 쉬는 중이 아니면 200 changed:false, 감사 없음.
+     */
+    @Transactional
+    public Map<String, Object> releasePace(UUID admin, UUID target, String reason) {
+        String why = reason(reason);
+        db.sql("SELECT id FROM players WHERE id = ? FOR UPDATE").param(target).query(UUID.class).optional()
+                .orElseThrow(() -> new ApiProblem(404, "PLAYER_NOT_FOUND", "없는 플레이어예요."));
+        var until = db.sql("""
+                UPDATE fishing_pace_state SET cooldown_until=NULL,cooldown_reasons=NULL,cooldown_count=0,last_cooldown_at=NULL,
+                       warned_at=NULL,warn_reasons=NULL,updated_at=now()
+                WHERE player_id=? AND cooldown_until > now()
+                RETURNING player_id
+                """).param(target).query(UUID.class).optional();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("changed", until.isPresent());
+        if (until.isEmpty()) {
+            com.ssafy.seoulisland.admin.AdminAuditLog.noChange();
+            return out;
+        }
+        audit.record(admin, "FISH_PACE_RELEASE", "PLAYER", target, why, Map.of());
+        return out;
+    }
+
     /** 테스트(관리자 역할) 계정 도감 강제 등록 — 보상도 실제처럼 한 번 */
     @Transactional
     public Map<String, Object> forceRegister(UUID admin, UUID target, String code, String reason) {
@@ -235,7 +260,7 @@ public class FishingAdminService {
         for (String code : added) markers += markClaimed(target, "first:" + code);
         // 단계 · 구역은 지금 닿았는지와 상관없이 모두 표시한다 — 숨긴 어종이 다시 공개돼 실제로 낚아도
         // 공짜로 채운 종 수 덕분에 단계 칭호 · 냥이 나가지 않게 (도감 초기화 뒤에는 다시 정상 지급)
-        for (FishCollectionService.Milestone m : FishCollectionService.MILESTONES) markers += markClaimed(target, m.code());
+        for (String code : FishCollectionService.milestoneCodes()) markers += markClaimed(target, code);
         for (String zone : table.species().stream().flatMap(s -> s.zones().stream())
                 .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new)))
             markers += markClaimed(target, "zone:" + zone);
@@ -288,7 +313,7 @@ public class FishingAdminService {
                     """).params(target, "first:" + code).update();
         markers += db.sql("""
                 DELETE FROM fish_collection_rewards
-                 WHERE player_id=? AND (reward_code LIKE 'dex:%' OR reward_code LIKE 'zone:%') AND coins=0 AND xp=0 AND title_code IS NULL
+                 WHERE player_id=? AND (reward_code LIKE 'dex:%' OR reward_code LIKE 'dex2:%' OR reward_code LIKE 'zone:%') AND coins=0 AND xp=0 AND title_code IS NULL
                 """).param(target).update();
         out.put("changed", true);
         audit.record(admin, "FISH_COLLECTION_LOCK_ALL", "PLAYER", target, why,

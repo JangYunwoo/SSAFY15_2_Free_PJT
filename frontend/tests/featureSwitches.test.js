@@ -34,7 +34,7 @@ test('스위치 바꾸기 본문: 사유 · 만료(미래 7일 이내) · 안내
   assert.deepEqual(ok.body, { enabled: false, expiresAt: '2026-11-02T00:00:00.000Z', message: '점검 중', reason: '부하 점검', expectedVersion: 3 });
   assert.equal(featureSwitchBody({ version: 0 }, { enabled: true, reason: '다시 켬' }, now).body.expiresAt, null);
   assert.equal(featureSwitchBody(undefined, { enabled: true, reason: '다시 켬' }, now).body.expectedVersion, 0);
-  assert.match(featureSwitchBody(sw, { enabled: false, reason: 'ㅇ' }, now).error, /사유/);
+  assert.equal(featureSwitchBody(sw, { enabled: false, reason: 'ㅇ' }, now).body.reason, 'ROOM_SOCCER 스위치 끄기', '메모가 짧거나 없으면 작업 이름');
   assert.match(featureSwitchBody(sw, { enabled: false, reason: '부하', expiresAt: '2026-10-31T23:00:00Z' }, now).error, /7일/);
   const far = new Date(now + (SWITCH_MAX_DAYS + 1) * 86_400_000).toISOString();
   assert.match(featureSwitchBody(sw, { enabled: false, reason: '부하', expiresAt: far }, now).error, /7일/);

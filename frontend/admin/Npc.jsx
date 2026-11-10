@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { call } from '../src/api/v1.js';
 import { when, why } from './adminFormat.js';
-import { NpcSpeaker } from '../src/game/npcVoice.js';
-import { minuteOf, profileAt } from '../src/game/npcVoiceProfile.js';
+import NpcVoiceLab from './NpcVoiceLab.jsx';
 import { CONTROL_LABEL } from './Switches.jsx';
 import Term from './Term.jsx';
 import { askText } from './adminDialog.js';
+import { autoReason } from './adminActions.js';
 
 // ---------- 주민 (NPC): 운영 화면 (docs/qa/npc-eval/stage6-*.md · 설계 14-2 11단계) ----------
 //  경고 → 운영 모드(LLM · 노트만 · 대화 끔, 사유 필수 · 감사 기록) → 숫자(거르기) → 주민별 → 릴레이 PC → 대사 신고(처리)
@@ -39,8 +39,7 @@ export default function Npc() {
   useEffect(load, [load]);
 
   const resolve = async (id, resolution) => {
-    const reason = await askText(`'${RESOLUTION_LABEL[resolution]}' 로 처리해요. 메모를 적어 주세요 (감사 기록)`);
-    if (!reason || reason.trim().length < 2) return;
+    const reason = autoReason(`'${RESOLUTION_LABEL[resolution]}' 로 처리해요. 메모를 적어 주세요 (감사 기록)`); // 이유 입력 없음 (작업지시 6번): 작업 이름이 감사 기록에 남는다
     call('POST', `/admin/npc/reports/${id}/resolve`, { resolution, reason: reason.trim() }).then(load).catch((e) => setError(why(e)));
   };
 
@@ -184,8 +183,7 @@ function NpcBrainLog() {
   useEffect(load, [load]);
   const toggle = async () => {
     const next = !brain?.enabled;
-    const reason = await askText(`주민 생각을 ${next ? '켜요' : '꺼요 (알고리즘 계획표만)'}. 사유를 적어 주세요 (감사 기록)`);
-    if (!reason || reason.trim().length < 2) return;
+    const reason = autoReason(`주민 생각을 ${next ? '켜요' : '꺼요 (알고리즘 계획표만)'}. 사유를 적어 주세요 (감사 기록)`); // 이유 입력 없음 (작업지시 6번): 작업 이름이 감사 기록에 남는다
     call('POST', '/admin/npc/brain', { enabled: next, reason: reason.trim() }).then(setBrain).catch((e) => setError(why(e)));
   };
   return (
@@ -210,74 +208,6 @@ function NpcBrainLog() {
                 <td><small>{(r.candidates || []).join(' · ')}</small></td>
               </tr>
             ))}
-          </tbody>
-        </table>
-      )}
-    </>
-  );
-}
-
-// 6인방 목소리 시험 (4번 작업 2단계): 프로필은 GET /npcs/voices, 서버 목소리는 POST /admin/npc/voice-preview (wav)
-const VOICE_SPEAKER = new NpcSpeaker();
-function NpcVoiceLab() {
-  const [profiles, setProfiles] = useState(null);
-  const [text, setText] = useState('');
-  const [clock, setClock] = useState('12:00');
-  const [voices, setVoices] = useState([]);
-  const [msg, setMsg] = useState('');
-  useEffect(() => {
-    call('GET', '/npcs/voices').then((x) => setProfiles(x.voices)).catch((e) => setMsg(why(e)));
-    const synth = typeof speechSynthesis !== 'undefined' ? speechSynthesis : null;
-    if (!synth) return undefined;
-    const update = () => setVoices(synth.getVoices());
-    update();
-    synth.addEventListener?.('voiceschanged', update);
-    return () => synth.removeEventListener?.('voiceschanged', update);
-  }, []);
-  const minute = minuteOf(clock || '12:00');
-  const browser = (code) => {
-    VOICE_SPEAKER.stop();
-    VOICE_SPEAKER.browserSay(text.trim() || profiles[code].sample, profileAt(profiles[code], minute, voices));
-  };
-  const server = (code) => {
-    setMsg('');
-    call('POST', '/admin/npc/voice-preview', { code, text: text.trim() || null }, undefined, 20000, { responseType: 'blob' })
-      .then((blob) => {
-        const url = URL.createObjectURL(blob);
-        const audio = new Audio(url);
-        audio.onended = audio.onerror = () => URL.revokeObjectURL(url);
-        return audio.play();
-      })
-      .catch((e) => setMsg(e?.status === 503 ? '서버 목소리(TTS)가 꺼져 있어요 — 브라우저로 듣기만 돼요.' : why(e)));
-  };
-  return (
-    <>
-      <h3>6인방 목소리 시험</h3>
-      <p className="muted">값은 backend/src/main/resources/npc/voices.json — 듣고 거기서 고쳐요. 섬 시각을 바꾸면 서현 · 서아 브라우저 목소리가 바뀌어요.</p>
-      {msg && <p className="error">{msg}</p>}
-      <div className="row">
-        <input value={text} maxLength={80} placeholder="읽을 문장 (비우면 주민 기본 문장)" onChange={(e) => setText(e.target.value)} style={{ minWidth: 320 }} />
-        <label>섬 시각 <input type="time" value={clock} onChange={(e) => setClock(e.target.value)} /></label>
-      </div>
-      {!profiles ? <p className="muted">불러오는 중…</p> : (
-        <table>
-          <thead><tr><th>주민</th><th>서버 speed / pitch</th><th>브라우저 목소리 (지금 고른 것)</th><th>pitch / rate</th><th>듣기</th></tr></thead>
-          <tbody>
-            {Object.entries(profiles).map(([code, p]) => {
-              const now = profileAt(p, minute, voices);
-              return (
-                <tr key={code}>
-                  <td><code>{code}</code></td>
-                  <td>{p.server.speed} / {p.server.pitch}</td>
-                  <td>{now.voice ? now.voice.name : <span className="muted">못 찾음 → 첫 한국어 목소리 (원하는 것: {p.browser.prefer.join(' · ')})</span>}</td>
-                  <td>{now.pitch} / {now.rate}</td>
-                  <td className="row">
-                    <button type="button" className="ghost" onClick={() => browser(code)}>브라우저로 듣기</button>
-                    <button type="button" className="ghost" onClick={() => server(code)}>서버로 듣기</button>
-                  </td>
-                </tr>
-              );
-            })}
           </tbody>
         </table>
       )}

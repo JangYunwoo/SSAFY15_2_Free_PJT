@@ -96,6 +96,9 @@ public class AdminContentService {
             return Map.of("id", id, "hidden", hide, "changed", false);
         }
         if (hide) {
+            // 숨긴 차는 거래소에서도 내린다 (작업지시 4번 신고 · 판매 중지): 열린 매물은 취소로
+            db.sql("UPDATE vehicle_listings SET status='CANCELLED', cancelled_at=now(), listing_version=listing_version+1 WHERE vehicle_asset_id=? AND status='ACTIVE'")
+                    .param(id).update();
             db.sql("UPDATE drawn_vehicles SET hidden_at = now(), hidden_by = ?, hidden_reason = ?, updated_at = now() WHERE id = ?")
                     .params(admin, reason, id).update();
         } else {

@@ -2,7 +2,7 @@
 //  가운데 둥근 분수 → 사방으로 뻗는 돌길 + 둥근 고리길 + 바깥 둘레길 · 돌길 사이 잔디 화단에 장미 덤불과 낮은 둥근 생울타리
 //  벤치는 분수를 바라보게 8개, 가로등은 돌길 교차점에 12개 (world.buildLamps 가 하얀 정원 가로등으로 그림)
 //  출입구는 네 변 가운데 (사방 돌길과 일직선 · 문 없이 생울타리가 끊김) · 서쪽(장미터널 T자 가지가 들어오는 쪽)만 장미 아치
-//  바깥 생울타리는 막힘 (걷기·점프 모두 · 충돌체) · 공원 밖 둘레 돌길이 네 출입구를 잇고 장미터널·화랑대로 이어짐 (roseTunnelPlan.js walks)
+//  바깥 생울타리는 막힘 (걷기·점프 모두 · 충돌체) · 공원 밖 둘레 돌길이 네 출입구를 잇고 장미터널로 이어짐 (roseTunnelPlan.js walks)
 //  좌표는 부지 가운데 기준 (x 동, z 남) · 배치는 1사분면(x ≥ 0, z ≥ 0)에서 만들어 네 방향으로 뒤집음 → 정확히 대칭 (서쪽 장미 아치만 하나)
 //  장미·덤불·생울타리는 InstancedMesh 세 개로 묶음 (gardenStats: 삼각형 수) · 돌길은 평평한 판석 그림 한 장 (pathTexture)
 import * as THREE from 'three';
@@ -588,7 +588,7 @@ export function buildRoseTunnel(world, plan) {
       if (geo.attributes.normal.getY(0) < 0) { idx.reverse(); geo.setIndex(idx); geo.computeVertexNormals(); } // 위를 보게
       const strip = new THREE.Mesh(geo, matOf(Math.round(half * 20) / 10)); strip.receiveShadow = true; world.scene.add(strip);
     };
-    // 터널 줄 (갈림목 포함 한 띠 · 앞뒤 반 칸 늘림) · T자 가지 (갈림목 가운데에서 출입구까지) · 공원 밖 둘레 돌길 · 화랑대 돌길
+    // 터널 줄 (갈림목 포함 한 띠 · 앞뒤 반 칸 늘림) · T자 가지 (갈림목 가운데에서 출입구까지) · 공원 밖 둘레 돌길
     const ext = ROSE_TUNNEL.step / 2, sp = plan.spine.filter((p) => p.pave), f = sp[0], e = sp.at(-1);
     ribbon([[f.x - f.tx * ext, f.z - f.tz * ext], ...sp.map((p) => [p.x, p.z]), [e.x + e.tx * ext, e.z + e.tz * ext]], H, false, 0.036);
     ribbon(plan.spurLine, H, false, 0.04);

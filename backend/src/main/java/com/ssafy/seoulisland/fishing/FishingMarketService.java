@@ -36,6 +36,8 @@ public class FishingMarketService {
     private final FishingFlags flags;
     private final FishingRuleStore rules;
     private final FishingZones zones;
+    private final FishingPaceGuard pace;
+    private final FishingLiveBite live;
     /** 물고기 도감 (없으면 건너뜀) */
     private FishCollectionService collection;
 
@@ -74,6 +76,45 @@ public class FishingMarketService {
                     com.ssafy.seoulisland.economy.IncomeFatigue.FULL_BPS, now);
     }
 
+    /** 옷 · 소품 목록 (낚시 100마리 선물 이름, 없으면 기본 이름) */
+    private com.ssafy.seoulisland.mvp.CustomizationCatalog items;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void customizationCatalog(com.ssafy.seoulisland.mvp.CustomizationCatalog items) {
+        this.items = items;
+    }
+
+    /** 🐟 낚시 이만큼 잡으면 고등어 크로스백 한 번 (상점에서는 안 팖 · reward 아이템) */
+    static final int MACKEREL_BAG_CATCHES = 100;
+    static final String MACKEREL_BAG = "bag_mackerel";
+
+    /** 낚은 수(가진 것 · 판 것 · 장사에 쓴 것)가 100 이상이고 아직 가방이 없으면 옷장에 넣고 claim 응답에 giftItem */
+    void catchCountGift(UUID player, Map<String, Object> out) {
+        int caught = db.sql("SELECT count(*) FROM sea_fish_catches WHERE player_id=? AND status IN ('OWNED','SOLD','BUSINESS','AQUARIUM')")
+                .param(player).query(Integer.class).single();
+        if (caught < MACKEREL_BAG_CATCHES) return;
+        boolean gifted = db.sql("INSERT INTO customization_stock(player_id,item_code,quantity) VALUES(?,?,1) ON CONFLICT DO NOTHING")
+                .params(player, MACKEREL_BAG).update() > 0;
+        if (!gifted) return;
+        String name = items == null ? "고등어 크로스백" : items.item(MACKEREL_BAG).path("name").asString();
+        out.put("giftItem", Map.of("id", MACKEREL_BAG, "name", name, "catches", MACKEREL_BAG_CATCHES));
+    }
+
+    /** 강원 아일랜드 생선 판매 카트 (없으면 노량진 매입상에서만 판매) */
+    private FishCartSpot cart;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void fishCart(FishCartSpot cart) {
+        this.cart = cart;
+    }
+
+    /** 생선을 사 주는 곳 앞인지: 노량진 수산시장 매입상(실내) 또는 강원 아일랜드 생선 판매 카트. 판매 규칙은 두 곳이 같다. */
+    private void requireFishBuyer(PlayerPrincipal me) {
+        if (island.atNoryangjinMarket(me.accountId())) return;
+        if (cart != null && island.standingNear(me.accountId(), cart.x(), cart.z(), cart.sellRadius())) return;
+        throw new ApiProblem(403, "FISH_NOT_AT_MARKET", "노량진 수산시장 매입상이나 카지노섬 생선 판매 카트 앞에서 판매해 주세요.");
+    }
+
     private final CoinLedger ledger;
     private final DailyActiveIncomeSoftCap softCap;
 
@@ -90,7 +131,10 @@ public class FishingMarketService {
     }
 
     public FishingMarketService(JdbcClient db, BusinessOperations operations, Island island, DailyFishSaleCap saleCap,
-            FishingFlags flags, FishingRuleStore rules, FishingZones zones, CoinLedger ledger, DailyActiveIncomeSoftCap softCap) {
+            FishingFlags flags, FishingRuleStore rules, FishingZones zones, CoinLedger ledger, DailyActiveIncomeSoftCap softCap,
+            FishingPaceGuard pace, FishingLiveBite live) {
+        this.pace = pace;
+        this.live = live;
         this.ledger = ledger;
         this.softCap = softCap;
         this.db = db;
@@ -107,8 +151,19 @@ public class FishingMarketService {
         static final CastRequest NONE = new CastRequest(null, null, null, null);
     }
 
-    /** 끌어올리기 요청 (1101 #9): "!" 뒤 누른 횟수 · "!" 부터 마지막 연타까지 걸린 시간(ms). 서버가 등급 표로 다시 검증한다. */
-    public record HookResult(Integer presses, Integer hookMs) {}
+    /**
+     * 끌어올리기 요청 (1101 #9): "!" 뒤 누른 횟수 · "!" 부터 마지막 연타까지 걸린 시간(ms) · 던질 때 받은 1회용 challenge.
+     * presses · hookMs 는 화면의 자기신고 값이다 — 서버는 등급 표로 "사람이 낼 수 있는 값인지"만 다시 검증한다 (FishingPaceGuard).
+     */
+    public record HookResult(Integer presses, Integer hookMs, String challenge) {
+        public HookResult(Integer presses, Integer hookMs) {
+            this(presses, hookMs, null);
+        }
+
+        boolean hasMash() {
+            return presses != null || hookMs != null;
+        }
+    }
 
     private record Species(String code, String name, int minCm, int maxCm, long basePrice,
                            BigDecimal divisor, int weight, double difficulty, String color) {}
@@ -117,7 +172,7 @@ public class FishingMarketService {
                          String shape) {
         /** v2 는 잡을 때 정해 둔 판매가, v1(예전 행)은 기준가 + 길이/n */
         long price() {
-            return storedPrice != null ? storedPrice : FishPricing.price(basePrice, lengthCm, divisor);
+            return FishPricing.salePrice(storedPrice, basePrice, lengthCm, divisor);
         }
     }
 
@@ -149,6 +204,7 @@ public class FishingMarketService {
             boolean tooSoon = db.sql("SELECT EXISTS(SELECT 1 FROM sea_fish_catches WHERE player_id=? AND cast_at > now() - interval '3 seconds')")
                     .param(player).query(Boolean.class).single();
             if (tooSoon) throw new ApiProblem(429, "FISH_CAST_COOLDOWN", "낚싯대를 다시 던지기 전에 잠깐 기다려 주세요.");
+            pace.checkCanCast(player);
             List<Species> all = species();
             int total = all.stream().mapToInt(Species::weight).sum();
             if (total <= 0) throw new IllegalStateException("설정된 바다 생선이 없습니다.");
@@ -157,11 +213,12 @@ public class FishingMarketService {
             for (Species fish : all) { roll -= fish.weight(); if (roll < 0) { selected = fish; break; } }
             int length = RANDOM.nextInt(selected.minCm(), selected.maxCm() + 1);
             UUID id = UUID.randomUUID();
-            db.sql("INSERT INTO sea_fish_catches(id,player_id,species_code,length_cm) VALUES(?,?,?,?)")
-                    .params(id, player, selected.code(), length).update();
+            FishingPaceGuard.Challenge challenge = pace.issueChallenge();
+            db.sql("INSERT INTO sea_fish_catches(id,player_id,species_code,length_cm,challenge_hash) VALUES(?,?,?,?,?)")
+                    .params(id, player, selected.code(), length, challenge.hash()).update();
             // 낚아 올리기 전에는 어종·길이를 공개하지 않는다.
             FishingRules.Hook hook = FishingRules.hook(null, selected.difficulty());
-            return Map.of("castId", id, "difficulty", selected.difficulty(),
+            return Map.of("castId", id, "challenge", challenge.token(), "difficulty", selected.difficulty(),
                     "hook", Map.of("presses", hook.presses(), "windowMs", hook.windowMs()));
         });
     }
@@ -179,36 +236,20 @@ public class FishingMarketService {
     public BusinessOperations.Result claim(PlayerPrincipal me, UUID castId, String key, HookResult hook) {
         UUID player = lockPlayer(me);
         return operations.execute(player, "SEA_FISH_CLAIM", key, "claim:v1:" + castId, 201, operation -> {
-            // 일회성·최소 소요 시간 검사.
-            // 가장 최근에 던진 것만 낚을 수 있다 — 여러 번 던져 두고 한꺼번에 끌어올리지 못하게.
+            // 2026-11-10: 낚시는 무조건 잡힌다 — 연타 결과 · 입질 시각 · challenge 로 거절하지 않는다 (매크로는 다른 방식으로 막음).
+            // 남는 검사: 내 던지기인지, 아직 끌어올리지 않았는지(CASTING → OWNED 한 번만 → 중복 지급 없음).
             UUID trip = db.sql("SELECT trip_id FROM sea_fish_catches WHERE id=? AND player_id=?").params(castId, player)
                     .query((rs, i) -> rs.getObject(1, UUID.class)).optional().orElse(null);
             if (trip != null && boats != null) boats.checkStillAboard(player, castId, island.fishingPose(me.accountId()));
-            // 예전 릴 감기: v1 은 던진 뒤 4초, v2 는 서버가 정한 입질 시각(bite_at) + MIN_REEL_SECONDS
-            double v1Min = 4, minAfterBite = MIN_REEL_SECONDS, maxAfterBite = 300;
-            if (hook != null) {
-                FishingRules.Hook need = db.sql("""
-                        SELECT c.grade,s.difficulty FROM sea_fish_catches c JOIN fish_species s ON s.code=c.species_code
-                        WHERE c.id=? AND c.player_id=?
-                        """).params(castId, player)
-                        .query((rs, i) -> FishingRules.hook(rs.getString("grade"), rs.getDouble("difficulty"))).optional()
-                        .orElseThrow(() -> new ApiProblem(409, "FISH_CAST_INVALID", "이번 낚시 기록을 확인할 수 없어요. 다시 던져 주세요."));
-                if (!need.accepts(hook.presses(), hook.hookMs()))
-                    throw new ApiProblem(400, "FISH_HOOK_INVALID", "연타 기록을 확인할 수 없어요. 다시 던져 주세요.");
-                minAfterBite = Math.max(0, hook.hookMs() / 1000.0 - HOOK_LATENCY_SLACK_SECONDS);
-                maxAfterBite = need.windowMs() / 1000.0 + HOOK_LATE_SECONDS;
-                v1Min = V1_MIN_WAIT_SECONDS + minAfterBite;
-            }
+            boolean mash = hook != null && hook.hasMash();
             int changed = db.sql("""
-                    UPDATE sea_fish_catches c SET status='OWNED',caught_at=now()
+                    UPDATE sea_fish_catches c SET status='OWNED',caught_at=now(),hook_presses=?,hook_ms=?,
+                           claim_delay_ms=CASE WHEN c.bite_at IS NULL THEN NULL
+                                               ELSE LEAST(2147483647, GREATEST(0, EXTRACT(EPOCH FROM now() - c.bite_at) * 1000))::int END
                     WHERE c.id=? AND c.player_id=? AND c.status='CASTING'
-                      AND ((c.bite_at IS NULL AND c.cast_at <= now() - make_interval(secs => ?))
-                        OR (c.bite_at IS NOT NULL AND c.bite_at <= now() - make_interval(secs => ?)
-                            AND c.bite_at >= now() - make_interval(secs => ?)))
-                      AND c.cast_at >= now() - interval '5 minutes'
-                      AND NOT EXISTS (SELECT 1 FROM sea_fish_catches n WHERE n.player_id=c.player_id AND n.cast_at > c.cast_at)
-                    """).params(castId, player, v1Min, minAfterBite, maxAfterBite).update();
-            if (changed != 1) throw new ApiProblem(409, "FISH_CAST_INVALID", "이번 낚시 기록을 확인할 수 없어요. 다시 던져 주세요.");
+                    """).params(mash ? hook.presses() : null, mash ? hook.hookMs() : null, castId, player)
+                    .update();
+            if (changed != 1) throw FishingLiveBite.lost(409, "FISH_CAST_INVALID", "claim: cast not found or already claimed", castId);
             Catch fish = owned(player, castId);
             boolean rare = fish.grade() != null ? (fish.grade().equals("S") || fish.grade().equals("S+"))
                     : fish.basePrice() >= FishingXp.RARE_PRICE;
@@ -226,6 +267,10 @@ public class FishingMarketService {
                 out.put("sizeClass", fish.sizeClass());
             }
             afterCatch(player, castId, fish, out);
+            catchCountGift(player, out);
+            // 이번 물고기는 그대로 주고, 속도를 다시 봐서 경고 · 쉬어가기를 정한다 (다음 던지기부터 막힘)
+            Map<String, Object> paceResult = pace.afterClaim(player);
+            if (paceResult != null) out.put("pace", paceResult);
             return out;
         });
     }
@@ -259,12 +304,11 @@ public class FishingMarketService {
 
     @Transactional
     public BusinessOperations.Result sell(PlayerPrincipal me, UUID fishId, String key) {
-        if (!island.atNoryangjinMarket(me.accountId()))
-            throw new ApiProblem(403, "FISH_NOT_AT_MARKET", "노량진 수산시장 매입상 앞에서 판매해 주세요.");
+        requireFishBuyer(me);
         UUID player = lockPlayer(me);
         return operations.execute(player, "SEA_FISH_SELL", key, "sell:v1:" + fishId, 200, operation -> {
             Catch fish = owned(player, fishId);
-            long price = fish.price();
+            long price = com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.apply(db, player, CoinReasonType.FISH_SALE, fish.price());
             Instant now = Instant.now();
             long sold = saleCap.soldToday(player, now);
             if (saleCap.take(List.of(fish), f -> price, sold).isEmpty()) throw saleCap.limitReached(sold, now);
@@ -279,8 +323,7 @@ public class FishingMarketService {
 
     @Transactional
     public BusinessOperations.Result sellAll(PlayerPrincipal me, String key) {
-        if (!island.atNoryangjinMarket(me.accountId()))
-            throw new ApiProblem(403, "FISH_NOT_AT_MARKET", "노량진 수산시장 매입상 앞에서 판매해 주세요.");
+        requireFishBuyer(me);
         UUID player = lockPlayer(me);
         return operations.execute(player, "SEA_FISH_SELL_ALL", key, "sell-all:v1", 200, operation -> {
             List<Catch> owned = db.sql("""
@@ -291,12 +334,13 @@ public class FishingMarketService {
             if (owned.isEmpty()) throw new ApiProblem(409, "FISH_EMPTY", "판매할 생선이 없어요.");
             Instant now = Instant.now();
             long sold = saleCap.soldToday(player, now);
-            List<Catch> fish = saleCap.take(owned, Catch::price, sold);
+            int incomeBonus = com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.percent(db, player);
+            List<Catch> fish = saleCap.take(owned, f -> com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.amount(f.price(), incomeBonus), sold);
             if (fish.isEmpty()) throw saleCap.limitReached(sold, now);
 
             long total = 0;
             for (Catch item : fish) {
-                long price = item.price();
+                long price = com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.amount(item.price(), incomeBonus);
                 int changed = db.sql("UPDATE sea_fish_catches SET status='SOLD',sold_at=now(),sold_price=? WHERE id=? AND player_id=? AND status='OWNED'")
                         .params(price, item.id(), player).update();
                 if (changed != 1) throw new ApiProblem(409, "FISH_NOT_OWNED", "판매할 수 없는 생선이 있어요. 다시 확인해 주세요.");
@@ -309,6 +353,17 @@ public class FishingMarketService {
                     "keptCount", owned.size() - fish.size(), "totalPrice", total, "paidCoins", paid[0], "coinBalance", paid[1],
                     "dailySale", saleCap.view(sold + paid[0], now));
         });
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> showcase(PlayerPrincipal me, UUID id) {
+        Catch fish = owned(me.playerId(), id);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", fish.id()); out.put("speciesCode", fish.code()); out.put("name", fish.name());
+        out.put("lengthCm", fish.lengthCm()); out.put("color", fish.color()); out.put("shape", fish.shape());
+        if (fish.grade() != null) out.put("grade", fish.grade());
+        island.showFish(me.playerId(), out);
+        return out;
     }
 
     private Catch owned(UUID player, UUID id) {
@@ -353,6 +408,7 @@ public class FishingMarketService {
             boolean tooSoon = db.sql("SELECT EXISTS(SELECT 1 FROM sea_fish_catches WHERE player_id=? AND cast_at > now() - interval '3 seconds')")
                     .param(player).query(Boolean.class).single();
             if (tooSoon) throw new ApiProblem(429, "FISH_CAST_COOLDOWN", "낚싯대를 다시 던지기 전에 잠깐 기다려 주세요.");
+            pace.checkCanCast(player);
             FishingRules table = rules.current();
             var conditions = FishingRules.Conditions.at(spot.zone().code(), spot.access(), ZonedDateTime.now(), bait);
             FishingRules.Draw draw = table.draw(conditions, RANDOM::nextDouble);
@@ -361,19 +417,28 @@ public class FishingMarketService {
             double[] delay = FishingRules.biteDelaySeconds(spot.access());
             double bite = delay[0] + (delay[1] - delay[0]) * RANDOM.nextDouble();
             UUID id = UUID.randomUUID();
+            FishingPaceGuard.Challenge challenge = pace.issueChallenge();
+            boolean liveBite = live.enabled();
+            long biteMs = Math.round(bite * 1000);
+            List<Integer> nibbles = liveBite ? FishingLiveBite.planNibbles(biteMs) : List.of();
+            String nibbleArray = liveBite ? "{" + String.join(",", nibbles.stream().map(String::valueOf).toList()) + "}" : null;
             db.sql("""
                     INSERT INTO sea_fish_catches(id,player_id,species_code,length_cm,grade,size_class,sale_price,zone_code,access,bait,
-                                                 rule_version,table_version,bite_at,trip_id)
-                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,now() + make_interval(secs => ?),?)
+                                                 rule_version,table_version,bite_at,trip_id,challenge_hash,live_bite,nibble_ms)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,now() + make_interval(secs => ?),?,?,?,CAST(? AS integer[]))
                     """).params(id, player, draw.species().code(), draw.lengthCm(), draw.species().grade(), draw.size().code(),
                     draw.salePrice(), spot.zone().code(), spot.access().name(), bait, FishingRules.RULE_VERSION, table.tableVersion(), bite,
-                    spot.tripId()).update();
+                    spot.tripId(), challenge.hash(), liveBite, nibbleArray).update();
+            if (liveBite) live.scheduleSignals(player, id, nibbles, biteMs);
             afterCast(id, spot);
             // 낚아 올리기 전에는 어종 · 길이 · 등급을 공개하지 않는다. 입질까지 남은 시간만 알려 준다.
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("castId", id);
+            out.put("challenge", challenge.token()); // 끌어올리기에 그대로 돌려보낸다 (1회용)
             out.put("difficulty", draw.species().difficulty());
-            out.put("biteInMs", Math.round(bite * 1000));
+            // 실시간 입질이면 입질 시각을 알려 주지 않는다 — 그 순간 서버가 { t:fish-bite } 로 알린다 (FishingLiveBite)
+            if (liveBite) out.put("liveBite", true);
+            else out.put("biteInMs", biteMs);
             FishingRules.Hook hook = FishingRules.hook(draw.species().grade(), draw.species().difficulty());
             out.put("hook", Map.of("presses", hook.presses(), "windowMs", hook.windowMs()));
             out.put("zone", spot.zone().code());

@@ -12,7 +12,7 @@ export function reviewModeSummary(state) {
 /** 사유 검사 (서버와 같은 1~500자) → 오류 문구 또는 null */
 export function reviewReasonError(reason) {
   const text = (reason || '').trim();
-  if (!text) return '기록용 사유를 입력해 주세요.';
+  // 비워도 된다 (작업지시 6번 이유 입력 제거) — 보낼 때 작업 이름으로 채운다
   if (text.length > 500) return '사유는 500자 이내로 써 주세요.';
   return null;
 }

@@ -28,7 +28,7 @@ export class BattleClient extends SurvivalClient {
   constructor(options = {}) {
     const request = options.request || call;
     super({ ...options, request: (method, path, ...args) => request(method, path.replace(/^\/survival(?=\/)/, '/survival/battle'), ...args),
-      url: options.url || ((id) => survivalSocketUrl(id).replace('/ws/survival/', '/ws/battle/')) });
+      url: options.url || ((id) => survivalSocketUrl(id).replace('/ws/survival/', '/ws/battle/')), stateTimeoutMs: 5000 });
     this.inputSequence = 0;
     this.shotInputSequences = false;
   }
@@ -43,10 +43,9 @@ export class BattleClient extends SurvivalClient {
   input(input) { const seq = this.inputSequence++; this.send({ t: 'input', ...input, seq }); return seq; }
   action(kind, target = -1, extra = {}) { this.send({ t: 'action', kind, target, ...extra }); }
   artworks() { return this.request('GET', '/survival/artworks'); }
-  saveArtwork(category, art, revision) { return this.request('PUT', '/survival/artworks/' + category, { art, revision }); }
   history() { return this.request('GET', '/survival/history'); }
   practice(payload) { return this.enter('/survival/practice', payload); }
-  createRoom({name,visibility='public',gameMode='solo',look}={}) { return this.enter('/survival/rooms',{mode:'create',name,visibility,gameMode,look}); }
+  createRoom({name,visibility='public',gameMode='solo',look,combatEngine,mapId}={}) { return this.enter('/survival/rooms',{mode:'create',name,visibility,gameMode,look,...(combatEngine==='fps'?{combatEngine,mapId}:{})}); }
   joinRoom(id,{look}={}) { return this.enter(`/survival/rooms/${encodeURIComponent(id)}/join`,{look}); }
   joinCode(code,{look}={}) { return this.enter('/survival/join',{code:String(code||'').normalize('NFKC').trim().toUpperCase(),look}); }
   setReady(ready) { this.send({t:'ready',ready:!!ready}); }

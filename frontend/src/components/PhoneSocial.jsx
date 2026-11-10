@@ -3,24 +3,26 @@ import { useUi, toast, mailPopup } from '../game/ui.js';
 import { sfx } from '../game/sfx.js';
 import { socialApi } from '../api/socialApi.js';
 import Portrait from './Portrait.jsx';
+import { i18n, localizedErrorMessage, useI18n } from '../i18n.js';
 
 // 📱 폰 친구 앱: 친구 목록 · 신청 · 1:1 대화 (회원만, 서버 /api/v1/me/friends · /me/messages)
 //  대화는 친구 앱 안에서 열림 (ui.phone.with = 대화 중인 친구)
 //  새 소식은 섬 WebSocket 으로 와서 ui.socialEvent 가 바뀜 → 열려 있는 화면이 서버에서 다시 받음
 
-const why = (e) => (e?.status === 401 ? '로그인하면 쓸 수 있어요' : e?.message || '불러오지 못했어요');
+const why = (e) => (e?.status === 401 ? i18n.t('phoneLoginToUse') : localizedErrorMessage(e, i18n.t, 'phoneLoadFailed'));
 const ago = (at) => {
   const s = Math.max(0, (Date.now() - new Date(at).getTime()) / 1000);
-  if (s < 60) return '방금';
-  if (s < 3600) return `${Math.floor(s / 60)}분 전`;
-  if (s < 86400) return `${Math.floor(s / 3600)}시간 전`;
-  return `${Math.floor(s / 86400)}일 전`;
+  if (s < 60) return i18n.t('phoneAgoNow');
+  if (s < 3600) return i18n.t('phoneAgoMinutes', { count: Math.floor(s / 60) });
+  if (s < 86400) return i18n.t('phoneAgoHours', { count: Math.floor(s / 3600) });
+  return i18n.t('phoneAgoDays', { count: Math.floor(s / 86400) });
 };
-const time = (at) => new Date(at).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
+const time = (at) => i18n.formatDate(new Date(at), { hour: 'numeric', minute: '2-digit' });
 
 function MembersOnly({ children }) {
   const account = useUi((s) => s.account);
-  if (!account) return <p className="phone-empty">로그인한 회원끼리 친구를 맺고<br />메시지를 주고받을 수 있어요.<br /><small>시작 화면에서 로그인해 주세요</small></p>;
+  const { t } = useI18n();
+  if (!account) return <p className="phone-empty">{t('socialMembersLine1')}<br />{t('socialMembersLine2')}<br /><small>{t('socialMembersSignIn')}</small></p>;
   return children;
 }
 
@@ -39,7 +41,7 @@ function useFriends() {
   return [state, () => setAgain((n) => n + 1)];
 }
 
-const became = (nickname) => ({ kind: 'FRIEND_ACCEPTED', title: '친구가 됐어요', body: `${nickname}님과 친구가 됐어요. 이제 메시지를 주고받을 수 있어요.` });
+const became = (nickname) => ({ kind: 'FRIEND_ACCEPTED', title: i18n.t('socialBecameTitle'), body: i18n.t('socialBecameBody', { nickname }) });
 
 export function FriendsApp({ engine }) {
   const peer = useUi((s) => s.phone?.with);
@@ -47,6 +49,7 @@ export function FriendsApp({ engine }) {
 }
 
 function Friends({ engine }) {
+  const { t } = useI18n();
   const [state, reload] = useFriends();
   const bouquets = useUi((s) => s.bouquets);
   const target = state.bestFriendPoints || 7;
@@ -67,76 +70,76 @@ function Friends({ engine }) {
     finally { setBusy(false); setSure(null); reload(); engine.refreshSocial(); }
   };
   const ask = (nickname) => act(() => socialApi.request(nickname), (r) => (r.status === 'ACCEPTED' ? became(r.friend.nickname)
-    : { kind: 'FRIEND_REQUEST', title: '친구 신청을 보냈어요', body: `${r.friend.nickname}님이 받아 주면 친구가 돼요.` }));
+    : { kind: 'FRIEND_REQUEST', title: t('socialRequestSentTitle'), body: t('socialRequestSentBody', { nickname: r.friend.nickname }) }));
   const submit = (e) => { e.preventDefault(); const n = name.trim(); if (n) { ask(n); setName(''); } };
 
-  if (state.loading) return <p className="phone-empty">불러오는 중…</p>;
-  if (state.error) return <p className="phone-empty">{state.error}<br /><button type="button" className="btn" onClick={reload}>다시</button></p>;
+  if (state.loading) return <p className="phone-empty">{t('phoneLoading')}</p>;
+  if (state.error) return <p className="phone-empty">{state.error}<br /><button type="button" className="btn" onClick={reload}>{t('socialRetry')}</button></p>;
   const known = new Set([...state.friends, ...state.incoming, ...state.outgoing].map((f) => f.nickname));
   const nearby = residents.filter((r) => r.member && !r.me && !known.has(r.member));
   return (
     <div className="phone-list">
       <form className="phone-add" onSubmit={submit}>
-        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="주민 이름으로 친구 신청" maxLength={20} autoComplete="off" spellCheck={false} aria-label="친구로 신청할 주민 이름" />
-        <button type="submit" className="btn green" disabled={busy || !name.trim()}>신청</button>
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('socialAddPlaceholder')} maxLength={20} autoComplete="off" spellCheck={false} aria-label={t('socialAddLabel')} />
+        <button type="submit" className="btn green" disabled={busy || !name.trim()}>{t('socialRequest')}</button>
       </form>
 
       {state.incoming.length > 0 && <>
-        <h3 className="phone-sub">받은 신청 {state.incoming.length}</h3>
+        <h3 className="phone-sub">{t('socialIncoming', { count: state.incoming.length })}</h3>
         {state.incoming.map((f) => (
           <div key={f.playerId} className="phone-row friend-row">
             <span>📩</span><b>{f.nickname}</b><small>{ago(f.at)}</small>
             <div className="friend-acts">
-              <button type="button" className="btn green" disabled={busy} onClick={() => act(() => socialApi.accept(f.playerId), () => became(f.nickname))}>수락</button>
-              <button type="button" className="btn" disabled={busy} onClick={() => act(() => socialApi.remove(f.playerId))}>거절</button>
+              <button type="button" className="btn green" disabled={busy} onClick={() => act(() => socialApi.accept(f.playerId), () => became(f.nickname))}>{t('socialAccept')}</button>
+              <button type="button" className="btn" disabled={busy} onClick={() => act(() => socialApi.remove(f.playerId))}>{t('socialDecline')}</button>
             </div>
           </div>
         ))}
       </>}
 
-      <h3 className="phone-sub">친구 {state.friends.length}</h3>
-      {state.friends.length === 0 && <p className="phone-hint">아직 친구가 없어요. 섬에서 만난 주민에게 신청해 보세요!</p>}
+      <h3 className="phone-sub">{t('socialFriends', { count: state.friends.length })}</h3>
+      {state.friends.length === 0 && <p className="phone-hint">{t('socialNoFriends')}</p>}
       {state.friends.map((f) => (
         <div key={f.playerId} className="phone-row friend-row bonded">
           {/* 친구 캐릭터 얼굴 (꾸민 모습 그대로) · 접속 점은 얼굴 오른쪽 아래 · 캐릭터를 아직 안 만들었으면 점만 */}
-          {f.look ? <span className="friend-face"><Portrait look={f.look} size={44} /><i className={`friend-dot${f.online ? ' on' : ''}`} aria-label={f.online ? '접속 중' : '접속 안 함'} /></span>
-            : <span className={`friend-dot${f.online ? ' on' : ''}`} aria-label={f.online ? '접속 중' : '접속 안 함'} />}
-          <b>{f.bestFriend && <span className="best-badge" title="베스트프렌드" aria-label="베스트프렌드">💗</span>}{f.nickname}</b>
-          <span className={`bond-gauge${f.bestFriend ? ' best' : ''}`} title={`친한 친구 ${Math.min(f.bond || 0, target)}/${target}`} aria-label={`친한 친구 점수 ${Math.min(f.bond || 0, target)}/${target}`}>
-            <i style={{ width: `${Math.min(100, ((f.bond || 0) / target) * 100)}%` }} /><em>{f.bestFriend ? '베프' : `${Math.min(f.bond || 0, target)}/${target}`}</em>
+          {f.look ? <span className="friend-face"><Portrait look={f.look} size={44} /><i className={`friend-dot${f.online ? ' on' : ''}`} aria-label={f.online ? t('socialOnline') : t('socialOffline')} /></span>
+            : <span className={`friend-dot${f.online ? ' on' : ''}`} aria-label={f.online ? t('socialOnline') : t('socialOffline')} />}
+          <b>{f.bestFriend && <span className="best-badge" title={t('socialBestFriend')} aria-label={t('socialBestFriend')}>💗</span>}{f.nickname}</b>
+          <span className={`bond-gauge${f.bestFriend ? ' best' : ''}`} title={t('socialBond', { bond: Math.min(f.bond || 0, target), target })} aria-label={t('socialBondScore', { bond: Math.min(f.bond || 0, target), target })}>
+            <i style={{ width: `${Math.min(100, ((f.bond || 0) / target) * 100)}%` }} /><em>{f.bestFriend ? t('socialBestFriendShort') : `${Math.min(f.bond || 0, target)}/${target}`}</em>
           </span>
-          <small className="friend-last">{f.last ? `${f.last.mine ? '나: ' : ''}${f.last.text}` : f.online ? '동글서울에 있어요' : '접속 안 함'}</small>
+          <small className="friend-last">{f.last ? `${f.last.mine ? t('socialMe') : ''}${f.last.text}` : f.online ? t('socialInTown') : t('socialOffline')}</small>
           <div className="friend-acts">
-            {f.online && <button type="button" className="btn" title="친구 옆으로 자동으로 걸어가요" onClick={() => engine.goToFriend(f.nickname)}>🚶</button>}
-            {engine.friendHome(f.nickname) && <button type="button" className="btn" title="친구 집 앞으로 바로 놀러 가요" aria-label={`${f.nickname}님 집에 놀러 가기`} onClick={() => engine.visitFriendHome(f.nickname)}>🏠</button>}
-            <button type="button" className="btn" title={f.giftedToday ? '오늘은 이미 꽃을 줬어요 · 내일 다시 줄 수 있어요' : bouquets > 0 ? `꽃다발 보내기 (가진 것 ${bouquets}개)` : '꽃다발이 없어요 · 농부의마켓 꽃 부스에서 살 수 있어요'}
-              aria-label={f.giftedToday ? `${f.nickname}님에게는 오늘 이미 꽃을 줬어요` : `${f.nickname}님에게 꽃 보내기`}
+            {f.online && <button type="button" className="btn" title={t('socialWalkTo')} onClick={() => engine.goToFriend(f.nickname)}>🚶</button>}
+            {engine.friendHome(f.nickname) && <button type="button" className="btn" title={t('socialVisitHome')} aria-label={t('socialVisitHomeLabel', { nickname: f.nickname })} onClick={() => engine.visitFriendHome(f.nickname)}>🏠</button>}
+            <button type="button" className="btn" title={f.giftedToday ? t('socialFlowerGiven') : bouquets > 0 ? t('socialFlowerSend', { count: bouquets }) : t('socialFlowerNone')}
+              aria-label={f.giftedToday ? t('socialFlowerGivenLabel', { nickname: f.nickname }) : t('socialFlowerSendLabel', { nickname: f.nickname })}
               disabled={busy || f.giftedToday} onClick={async () => { setBusy(true); try { await engine.giveFlower(f.playerId, f.nickname); } finally { setBusy(false); reload(); } }}>💐</button>
-            <button type="button" className="btn" title="메시지" onClick={() => engine.openDm(f)}>💬{f.unread > 0 && <em className="phone-badge inline">{f.unread}</em>}</button>
-            <button type="button" className={`btn${sure === f.playerId ? ' warn' : ''}`} title="친구 끊기" disabled={busy}
-              onClick={() => (sure === f.playerId ? act(() => socialApi.remove(f.playerId), () => ({ kind: 'FRIEND_REQUEST', title: '친구를 끊었어요', body: `${f.nickname}님과 더는 친구가 아니에요.` })) : setSure(f.playerId))}>
-              {sure === f.playerId ? '끊기?' : '✕'}
+            <button type="button" className="btn" title={t('socialMessage')} onClick={() => engine.openDm(f)}>💬{f.unread > 0 && <em className="phone-badge inline">{f.unread}</em>}</button>
+            <button type="button" className={`btn${sure === f.playerId ? ' warn' : ''}`} title={t('socialUnfriend')} disabled={busy}
+              onClick={() => (sure === f.playerId ? act(() => socialApi.remove(f.playerId), () => ({ kind: 'FRIEND_REQUEST', title: t('socialUnfriendedTitle'), body: t('socialUnfriendedBody', { nickname: f.nickname }) })) : setSure(f.playerId))}>
+              {sure === f.playerId ? t('socialUnfriendConfirm') : '✕'}
             </button>
           </div>
         </div>
       ))}
 
       {state.outgoing.length > 0 && <>
-        <h3 className="phone-sub">보낸 신청</h3>
+        <h3 className="phone-sub">{t('socialOutgoing')}</h3>
         {state.outgoing.map((f) => (
           <div key={f.playerId} className="phone-row friend-row">
-            <span>⏳</span><b>{f.nickname}</b><small>수락을 기다려요</small>
-            <div className="friend-acts"><button type="button" className="btn" disabled={busy} onClick={() => act(() => socialApi.remove(f.playerId))}>취소</button></div>
+            <span>⏳</span><b>{f.nickname}</b><small>{t('socialWaiting')}</small>
+            <div className="friend-acts"><button type="button" className="btn" disabled={busy} onClick={() => act(() => socialApi.remove(f.playerId))}>{t('phoneCancel')}</button></div>
           </div>
         ))}
       </>}
 
       {nearby.length > 0 && <>
-        <h3 className="phone-sub">지금 섬에 있는 회원</h3>
+        <h3 className="phone-sub">{t('socialNearby')}</h3>
         {nearby.map((r) => (
           <div key={r.id} className="phone-row friend-row">
             <span>🙂</span><b>{r.member}</b><small>{r.where}</small>
-            <div className="friend-acts"><button type="button" className="btn" disabled={busy} onClick={() => ask(r.member)}>+ 신청</button></div>
+            <div className="friend-acts"><button type="button" className="btn" disabled={busy} onClick={() => ask(r.member)}>{t('socialRequestPlus')}</button></div>
           </div>
         ))}
       </>}
@@ -145,6 +148,7 @@ function Friends({ engine }) {
 }
 
 function Chat({ engine, peer }) {
+  const { t } = useI18n();
   const event = useUi((s) => s.socialEvent);
   const [items, setItems] = useState(null);
   const [more, setMore] = useState(false);
@@ -193,22 +197,22 @@ function Chat({ engine, peer }) {
   return (
     <div className="chat">
       <div className="chat-peer">
-        <button type="button" className="btn" onClick={() => engine.phoneApp('friends')}>‹ 친구 목록</button>
+        <button type="button" className="btn" onClick={() => engine.phoneApp('friends')}>‹ {t('socialFriendList')}</button>
         <b><span className={`friend-dot${online ? ' on' : ''}`} aria-hidden="true" />{peer.nickname}</b>
       </div>
       <div className="chat-log" ref={logRef} onScroll={(e) => { const el = e.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40; }}>
-        {more && <button type="button" className="btn chat-more" onClick={older}>이전 메시지</button>}
-        {items === null && <p className="phone-hint">불러오는 중…</p>}
+        {more && <button type="button" className="btn chat-more" onClick={older}>{t('socialOlderMessages')}</button>}
+        {items === null && <p className="phone-hint">{t('phoneLoading')}</p>}
         {error && <p className="phone-hint">{error}</p>}
-        {items?.length === 0 && !error && <p className="phone-hint">{peer.nickname}님에게 첫 인사를 보내 보세요 👋</p>}
+        {items?.length === 0 && !error && <p className="phone-hint">{t('socialFirstHello', { nickname: peer.nickname })}</p>}
         {items?.map((m) => (
           <div key={m.id} className={`chat-msg${m.mine ? ' mine' : ''}`}><p>{m.text}</p><time>{time(m.at)}</time></div>
         ))}
       </div>
       <form className="chat-send" onSubmit={send}>
-        <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} maxLength={200} placeholder="메시지 보내기" autoComplete="off" aria-label={`${peer.nickname}님에게 보낼 메시지`}
+        <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} maxLength={200} placeholder={t('socialMessagePlaceholder')} autoComplete="off" aria-label={t('socialMessageLabel', { nickname: peer.nickname })}
           onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); engine.phoneApp('friends'); } }} />
-        <button type="submit" className="btn green" disabled={sending || !text.trim()}>보내기</button>
+        <button type="submit" className="btn green" disabled={sending || !text.trim()}>{t('socialSend')}</button>
       </form>
     </div>
   );

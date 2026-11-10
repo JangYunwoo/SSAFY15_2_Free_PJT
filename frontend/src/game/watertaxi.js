@@ -7,23 +7,15 @@ import { sfx } from './sfx.js';
 import { isNortheastSeaTile, boatWater } from './gangwonNav.js';
 import { FARM_PIER, isFarmSeaTile } from './farmIsland.js';
 import { islandPierLayout } from './islandPier.js';
+import { DOCK_LEN, findPierSpot, pierRouteTiles } from './pierSites.js';
+import { PIER_DEFS } from './pierDefs.js';
 import { sailStep } from './boatSail.js';
 import { buildDeckRails } from './hanParkScene.js';
 
 // ============================================================
 //  수상택시: 선착장에서 타고 → WASD로 지도 안 한강·바다 어디든 직접 운전 → 다른 선착장에서 E로 내리기
 // ============================================================
-export const PIERS = [
-  { id: 'gangseo', name: '강서', gu: '강서구', lon: 126.817, lat: 37.586 },
-  { id: 'ichon', name: '이촌', gu: '용산구', lon: 126.973, lat: 37.518 },
-  { id: 'ttukseom', name: '뚝섬', gu: '광진구', lon: 127.067, lat: 37.529 },
-  { id: 'gangdong', name: '강동', gu: '강동구', target: GANGDONG_PIER_TARGET },
-  { id: 'yeouido', name: '여의도', gu: '영등포구', target: [-38.5, 61.2], bridgeGap: 1 }, // 여의도한강공원 나무 데크 광장 앞 (마포대교 남단 동쪽 · 다리와 2칸 띄우면 공원 앞에 자리가 없어 1칸)
-  { id: 'jamwon', name: '잠원', gu: '서초구', target: [33, 77] },            // 반포대교 동쪽 잠원 강가 (논현 가구점 북서쪽)
-  { id: 'jamsil', name: '잠실', gu: '송파구', target: [118, 68.5] },         // 롯데월드 뒤(북쪽) 강가 · 잠실대교 남단 동쪽
-];
-const DOCK_LEN = 3;          // 선착장이 물 쪽으로 나간 길이 (칸)
-const BAND = Math.round(wide(9));              // 서울 밖 물(강서 앞 한강 하류)은 강서구 물가에서 이만큼까지만 다닐 수 있음
+export const PIERS = PIER_DEFS; // 선착장 목록은 pierDefs.js (서버 물 지도 굽기와 같이 씀)
 const MAX_V = 8.5 * WORLD_SCALE, BOOST_V = 12.5 * WORLD_SCALE; // 섬을 넓힌 만큼 빠르게 (걸리는 시간은 그대로)
 const CLEARANCE = 1.45;     // 다리 상판이 이보다 낮으면 배가 살짝 잠기듯 밑으로 지나감
 
@@ -45,31 +37,7 @@ export function makeTaxiBoat() {
 
 export function buildPiers(world) {
   const m = world.map, s = world.scene;
-  const GI = Object.fromEntries(GU.map((g, i) => [g.name, i]));
-  // 배가 다닐 수 있는 물: 한강 + (강서구 앞 서울 밖 물 띠)
-  const band = new Uint8Array(NX * NZ);
-  {
-    const q = [];
-    const dist = new Int16Array(NX * NZ).fill(-1);
-    for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) {
-      const k = m.i(tx, tz);
-      if (m.wk[k] !== WK.OUT || tx - HX > wide(-66)) continue;
-      const touch = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => m.inb(tx + dx, tz + dz) && (m.gu[m.i(tx + dx, tz + dz)] === GI['강서구'] || m.wk[m.i(tx + dx, tz + dz)] === WK.HAN));
-      if (touch) { dist[k] = 0; q.push(k); }
-    }
-    for (let h = 0; h < q.length; h++) {
-      const k = q[h]; band[k] = 1;
-      if (dist[k] >= BAND) continue;
-      const tx = k % NX, tz = (k / NX) | 0;
-      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        if (!m.inb(tx + dx, tz + dz)) continue;
-        const j = m.i(tx + dx, tz + dz);
-        if (dist[j] < 0 && m.wk[j] === WK.OUT && tx + dx - HX <= wide(-66)) { dist[j] = dist[k] + 1; q.push(j); }
-      }
-    }
-  }
-  // 선착장 자리: 기존 항로(한강 + 북동쪽 바다 + 농장섬 둘레 바다) 물가에서만 찾음 → 선착장 위치는 그대로
-  const routeK = (k) => (m.tile[k] === T.WATER || m.tile[k] === T.BRIDGE) && (m.wk[k] === WK.HAN || m.wk[k] === WK.STREAM || band[k] === 1 || isNortheastSeaTile(m, k) || isFarmSeaTile(m, k));
+  const routeK = pierRouteTiles(m);
   world.boatNav = (x, z) => boatWater(m, x, z);
   // 작은 다리(하천 보행교)는 물에 붙어 있어서 그 밑은 살짝 잠기듯 지나감. 한강 다리는 높아서 그냥 밑으로 지나감
   world.underLowBridge = (x, z) => { const [tx, tz] = m.t(x, z); return m.inb(tx, tz) && m.tile[m.i(tx, tz)] === T.BRIDGE && m.bkind[m.i(tx, tz)] === 2; };
@@ -78,28 +46,7 @@ export function buildPiers(world) {
   plank.map.repeat.set(1, 3);
   world.piers = [];
   for (const P of PIERS) {
-    const [cx, cz] = P.target ?? geo(P.lon, P.lat);
-    const gi = GI[P.gu];
-    let best = null;
-    // 가까운 물가(그 구의 땅 + 물 쪽으로 DOCK_LEN 칸이 다 배가 다니는 물)를 찾음
-    for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) {
-      const x = tx + 0.5 - HX, z = tz + 0.5 - HZ, d = Math.hypot(x - cx, z - cz);
-      if (d > wide(18) || (best && d >= best.d)) continue;
-      const k = m.i(tx, tz);
-      if (m.gu[k] !== gi || m.tile[k] === T.WATER || m.tile[k] === T.BRIDGE || m.zone[k] === ZN.LANDMARK) continue;
-      if (!world.canWalk(x, z, 0.4)) continue;
-      for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
-        let ok = true;
-        // 데크·배 자리(앞으로 DOCK_LEN+2칸, 양옆 1칸)는 진짜 물이어야 하고, 다리에서 2칸(bridgeGap) 이상 떨어져야 함
-        for (let i = 1; i <= DOCK_LEN + 2 && ok; i++) for (const side of [-1, 0, 1]) {
-          const ax = tx + dx * i + (dz ? side : 0), az = tz + dz * i + (dx ? side : 0);
-          if (!m.inb(ax, az) || !routeK(m.i(ax, az)) || m.tile[m.i(ax, az)] !== T.WATER) { ok = false; break; }
-          const gap = P.bridgeGap ?? 2;
-          for (let bz = -gap; bz <= gap && ok; bz++) for (let bx = -gap; bx <= gap; bx++) if (m.inb(ax + bx, az + bz) && m.tile[m.i(ax + bx, az + bz)] === T.BRIDGE) { ok = false; break; }
-        }
-        if (ok) { best = { d, x, z, dx, dz }; break; }
-      }
-    }
+    const best = findPierSpot(m, P, routeK, (x, z) => world.canWalk(x, z, 0.4));
     if (!best) { console.warn('선착장 자리를 못 찾음', P.name); continue; }
     const { x, z, dx, dz } = best;
     // 선착장: 땅 끝에서 물 쪽으로 뻗은 나무 데크
@@ -130,7 +77,8 @@ export function buildPiers(world) {
     const pier = { ...P, x: ex - dx * 0.6, z: ez - dz * 0.6, dir: [dx, dz], rect: { x0, x1, z0, z1 }, moored,
       boatAt: [ex + dx * 1.4, ez + dz * 1.4], land: [x, z] };
     world.piers.push(pier);
-    world.interactables.push({ x: pier.x, z: pier.z, r: 1.4, label: `수상택시 타기 (${P.name} 선착장)`, kind: 'watertaxi', pier: P.id });
+    // 나무 데크 어디에 서든 배 타기 (area: 데크 사각형 안이면 바로 · 2026-11-06)
+    world.interactables.push({ x: pier.x, z: pier.z, r: 1.4, area: pier.rect, label: `수상택시 타기 (${P.name} 선착장)`, kind: 'watertaxi', pier: P.id });
   }
   // 새 섬은 어느 서울 구에도 속하지 않아 좌표를 명시한다.
   buildIslandPier(world, plank, GANGWON_PIER);
@@ -152,7 +100,7 @@ function buildIslandPier(world, plank, P) {
   world.walkRects.push(rect);
   const pier = { id: P.id, name: P.name, x: stand[0], z: stand[1], dir: [0, dir], rect, moored, boatAt, land };
   world.piers.push(pier);
-  world.interactables.push({ x: pier.x, z: pier.z, r: 1.4, label: `수상택시 타기 (${P.name})`, kind: 'watertaxi', pier: pier.id });
+  world.interactables.push({ x: pier.x, z: pier.z, r: 1.4, area: rect, label: `수상택시 타기 (${P.name})`, kind: 'watertaxi', pier: pier.id }); // 데크 어디서든
 }
 
 // 운전 중인 수상택시
@@ -160,6 +108,8 @@ export class WaterTaxi {
   constructor(world) {
     this.world = world;
     this.boat = makeTaxiBoat(); this.boat.visible = false; world.scene.add(this.boat);
+    this.taxiMesh = this.boat; // 내 보트(그린 몸통)를 탈 때는 setHull 로 모습만 바꿈
+    this.own = null;           // 내 보트를 타는 중이면 { boatId, name }
     this.riding = false; this.v = 0; this.heading = 0; this.sink = 0;
     this.pos = new THREE.Vector3();
     // 물보라 (작은 흰 상자들을 돌려 씀)
@@ -168,12 +118,21 @@ export class WaterTaxi {
     for (let i = 0; i < 18; i++) { const w = new THREE.Mesh(rbox(0.22, 0.05, 0.22), wm.clone()); w.visible = false; world.scene.add(w); this.wake.push({ m: w, t: 0 }); }
     this.wakeI = 0; this.wakeT = 0;
   }
-  board(pier) {
+  // 보이는 배 모습 바꾸기 (null = 수상택시). 운전 · 물 위만 다니기 · 낚시는 그대로
+  setHull(mesh) {
+    const next = mesh || this.taxiMesh;
+    if (next === this.boat) return;
+    next.visible = this.boat.visible;
+    next.position.copy(this.boat.position); next.rotation.copy(this.boat.rotation);
+    this.world.scene.remove(this.boat);
+    this.boat = next; this.world.scene.add(next);
+  }
+  board(pier, { own = null } = {}) {
     const [bx, bz] = pier.boatAt;
     this.pos.set(bx, 0, bz);
     this.heading = Math.atan2(pier.dir[0], pier.dir[1]);
-    this.v = 0; this.riding = true; this.boat.visible = true; this.from = pier; this.goal = null;
-    pier.moored.visible = false;
+    this.v = 0; this.riding = true; this.boat.visible = true; this.from = pier; this.goal = null; this.own = own;
+    if (!own) pier.moored.visible = false; // 내 보트는 선착장 수상택시를 그대로 둠
     this.update(0, 0, new Set());
   }
   // 가까운 선착장: 뱃머리를 접안점에 정밀하게 맞추지 않아도 내릴 수 있게 한다.
@@ -186,7 +145,7 @@ export class WaterTaxi {
     return best;
   }
   leave(pier) {
-    this.riding = false; this.boat.visible = false; this.goal = null;
+    this.riding = false; this.boat.visible = false; this.goal = null; this.own = null;
     this.from.moored.visible = true;
     for (const w of this.wake) w.m.visible = false;
     return [pier.x - pier.dir[0] * 0.3, pier.z - pier.dir[1] * 0.3];

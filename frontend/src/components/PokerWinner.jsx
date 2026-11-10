@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useI18n } from '../i18n.js';
 
 export function pokerWinners(awards = []) {
   const winners = new Map();
@@ -10,6 +11,7 @@ export function pokerWinners(awards = []) {
 }
 
 export default function PokerWinner({ room }) {
+  const { t } = useI18n();
   const [result, setResult] = useState(null), [position, setPosition] = useState(null);
   const last = useRef(null), element = useRef(null);
   const key = room.phase === 'showdown' && room.awards?.some(award => award.winner && award.prize > 0) ? `${room.id}:${room.hand}` : null;
@@ -40,7 +42,7 @@ export default function PokerWinner({ room }) {
   }, [result?.key]);
   if (!result || result.key !== key) return null;
   const { winners } = result, names = winners.map(winner => winner.name).join(' · '), total = winners.reduce((sum, winner) => sum + winner.prize, 0);
-  return <aside ref={element} key={result.key} className={`poker-winner-flash${position?.height < 70 ? ' compact' : ''}`} style={position || { visibility: 'hidden' }} role="status" aria-label={winners.map(winner => `${winner.name} 승리, ${winner.hand || ''}, ${winner.prize.toLocaleString()}칩 획득`).join('. ')}>
-    <span className="poker-victory">♛ {winners.length > 1 ? 'WINNERS' : 'WINNER'}</span><strong className="poker-winner-name" title={names}>{names}</strong><span className="poker-winner-prize">{winners.length > 1 ? '총 ' : '+'}{total.toLocaleString()}칩{winners.length === 1 && <small>{winners[0].hand}</small>}</span>
+  return <aside ref={element} key={result.key} className={`poker-winner-flash${position?.height < 70 ? ' compact' : ''}`} style={position || { visibility: 'hidden' }} role="status" aria-label={winners.map(winner => t('casinoFriendsWinnerAria', { v0: winner.name, v1: winner.hand || '', v2: winner.prize.toLocaleString() })).join('. ')}>
+    <span className="poker-victory">♛ {winners.length > 1 ? 'WINNERS' : 'WINNER'}</span><strong className="poker-winner-name" title={names}>{names}</strong><span className="poker-winner-prize">{winners.length > 1 ? t('casinoFriendsTotal') : '+'}{total.toLocaleString()}{t('casinoFriendsChips')}{winners.length === 1 && <small>{winners[0].hand}</small>}</span>
   </aside>;
 }

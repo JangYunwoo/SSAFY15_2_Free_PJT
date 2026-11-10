@@ -3,7 +3,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { modePlace, RACING_PLACE, seenOnIsland } from '../src/game/islandPresence.js';
 import { friendCarNear } from '../src/game/rideAlong.js';
-import { remotePlan } from '../src/game/voiceRules.js';
 
 test('레이싱 모드 장소 = mini:racing · 미니게임 · 건설 · 섬 모드는 그대로', () => {
   assert.equal(modePlace('racing'), RACING_PLACE);
@@ -27,8 +26,3 @@ test('레이싱 중인 친구 차는 동승 대상이 아님 · 돌아오면(wor
   assert.equal(friendCarNear([{ ...racer, place: 'world' }], me, friends)?.id, 'm1');
 });
 
-test('레이싱 중인 사람과는 근처 보이스를 잇지 않음', () => {
-  const local = { x: 0, z: 0, place: 'world' };
-  assert.equal(remotePlan(local, { x: 1, z: 1, place: RACING_PLACE }, false, false).subscribe, false);
-  assert.equal(remotePlan(local, { x: 1, z: 1, place: 'world' }, false, false).subscribe, true);
-});

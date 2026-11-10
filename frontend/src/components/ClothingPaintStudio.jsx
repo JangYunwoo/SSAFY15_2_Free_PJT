@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Avatar, defaultLook } from '../game/character.js';
+import { useI18n } from '../i18n.js';
 
 const COLORS = ['#24242b', '#ffffff', '#ef6a6a', '#f28fac', '#f2b93b', '#72c98b', '#6da2df', '#9278d3', '#76553b'];
 
 export default function ClothingPaintStudio({ look, onReady }) {
+  const { t } = useI18n();
   const host = useRef(null), paint = useRef(null), textures = useRef([]), history = useRef([]), future = useRef([]), settings = useRef(null);
   const [color, setColor] = useState('#24242b'), [size, setSize] = useState(18), [erase, setErase] = useState(false);
   const [mirror, setMirror] = useState(false), [paintMode, setPaintMode] = useState(true), [, redraw] = useState(0);
@@ -54,10 +56,10 @@ export default function ClothingPaintStudio({ look, onReady }) {
   const restore = (url) => { const image = new Image(); image.onload = () => { paint.current.getContext('2d').drawImage(image, 0, 0); textures.current.forEach((t) => { t.needsUpdate = true; }); redraw((value) => value + 1); }; image.src = url; };
   const undo = () => { if (!history.current.length) return; future.current.push(paint.current.toDataURL()); restore(history.current.pop()); };
   const redo = () => { if (!future.current.length) return; history.current.push(paint.current.toDataURL()); restore(future.current.pop()); };
-  return <section><div className="draw-tools"><div className="draw-colors">{COLORS.map((value) => <button key={value} aria-label={`${value} 색`} className={`draw-swatch${!erase && color === value ? ' sel' : ''}`} style={{ background: value }} onClick={() => { setColor(value); setErase(false); }} />)}</div>
-    <div className="draw-sizes"><button className={`btn${paintMode ? ' green' : ''}`} onClick={() => setPaintMode(true)}>그리기</button><button className={`btn${!paintMode ? ' green' : ''}`} onClick={() => setPaintMode(false)}>돌려보기</button>
-      {[8, 18, 34].map((value) => <button key={value} className={`btn${size === value ? ' green' : ''}`} onClick={() => setSize(value)}>{value === 8 ? '가늘게' : value === 18 ? '보통' : '굵게'}</button>)}
-      <button className={`btn${erase ? ' green' : ''}`} onClick={() => setErase(!erase)}>지우개</button><button className={`btn${mirror ? ' green' : ''}`} onClick={() => setMirror(!mirror)}>좌우 대칭</button><button className="btn" onClick={undo}>뒤로</button><button className="btn" onClick={redo}>앞으로</button></div></div>
-    <div className="veh-preview" ref={host} style={{ height: 430, touchAction: 'none' }} aria-label="상의 3D 표면 그리기" />
-    <p className="shop-desc">그리기 모드에서 흰 티의 몸통과 양쪽 소매에 그리고, 돌려보기 모드에서 뒤쪽까지 확인해 주세요.</p></section>;
+  return <section><div className="draw-tools"><div className="draw-colors">{COLORS.map((value) => <button key={value} aria-label={t('clothingColorAria', { color: value })} className={`draw-swatch${!erase && color === value ? ' sel' : ''}`} style={{ background: value }} onClick={() => { setColor(value); setErase(false); }} />)}</div>
+    <div className="draw-sizes"><button className={`btn${paintMode ? ' green' : ''}`} onClick={() => setPaintMode(true)}>{t('drawModePaint')}</button><button className={`btn${!paintMode ? ' green' : ''}`} onClick={() => setPaintMode(false)}>{t('drawModeRotate')}</button>
+      {[8, 18, 34].map((value) => <button key={value} className={`btn${size === value ? ' green' : ''}`} onClick={() => setSize(value)}>{t(value === 8 ? 'drawSizeThin' : value === 18 ? 'drawSizeMid' : 'drawSizeBold')}</button>)}
+      <button className={`btn${erase ? ' green' : ''}`} onClick={() => setErase(!erase)}>{t('drawEraser')}</button><button className={`btn${mirror ? ' green' : ''}`} onClick={() => setMirror(!mirror)}>{t('drawMirror')}</button><button className="btn" onClick={undo}>{t('drawBack')}</button><button className="btn" onClick={redo}>{t('drawForward')}</button></div></div>
+    <div className="veh-preview" ref={host} style={{ height: 430, touchAction: 'none' }} aria-label={t('clothingPaintAria')} />
+    <p className="shop-desc">{t('clothingPaintNote')}</p></section>;
 }

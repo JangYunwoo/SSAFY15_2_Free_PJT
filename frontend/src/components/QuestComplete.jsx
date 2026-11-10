@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useUi } from '../game/ui.js';
+import { useI18n } from '../i18n.js';
+import { englishContent } from '../i18n/content.js';
 
 // 🎉 퀘스트 완료 카드 (ui.questDone · ui.questCompleted 가 띄우고 QUEST_DONE_MS 뒤 저절로 닫힘)
 //  - 화면 가운데 위쪽에 '퀘스트 완료!' 카드 + 반짝이 · 클릭은 막지 않음 (pointer-events: none)
@@ -15,6 +17,7 @@ export default function QuestComplete() {
 }
 
 export function Card({ done }) {
+  const { language, t } = useI18n();
   const card = useRef(null);
   const [fly, setFly] = useState(null); // { x, y, tx, ty } 카드 가운데 → 냥 칸
   useLayoutEffect(() => {
@@ -41,11 +44,11 @@ export function Card({ done }) {
         <span className="quest-complete-icon" aria-hidden="true">{done.icon}</span>
         {jackpot && <span className="quest-jackpot-reels" aria-hidden="true"><b>7</b><b>7</b><b>7</b></span>}
         <small className="quest-complete-kicker">{done.kicker || 'QUEST CLEAR'}</small>
-        <h2>{done.heading || '퀘스트 완료!'}</h2>
-        <p className="quest-complete-title">{done.title}</p>
-        {done.coins > 0 && <p className="quest-complete-reward"><span className="coin" />+{done.coins.toLocaleString()}냥</p>}
+        <h2>{englishContent(done.heading, { language, fallback: t('questCompleteHeading') }) || t('questCompleteHeading')}</h2>
+        <p className="quest-complete-title">{englishContent(done.title, { language, code: done.code, fallback: t('questCompleteTitle') })}</p>
+        {done.coins > 0 && <p className="quest-complete-reward"><span className="coin" />+{done.coins.toLocaleString()}{language === 'en' ? ' ' : ''}{t('currencyNyang')}</p>}
         {!(done.coins > 0) && done.note && <p className="quest-complete-note">{done.note}</p>}
-        {done.next && <p className="quest-complete-next">다음 · {done.next}</p>}
+        {done.next && <p className="quest-complete-next">{t('questCompleteNext')} · {englishContent(done.next, { language, fallback: t('questCompleteNextObjective') })}</p>}
       </div>
     </div>
     {fly && <div className="quest-coin-fly" aria-hidden="true" style={{ left: fly.x, top: fly.y }}>

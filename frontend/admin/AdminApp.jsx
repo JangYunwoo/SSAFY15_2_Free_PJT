@@ -16,17 +16,21 @@ import BattleOps from './BattleOps.jsx';
 import IslandHeatmap from './IslandHeatmap.jsx';
 import Retention from './Retention.jsx';
 import Players from './Players.jsx';
+import OnlinePlayers from './OnlinePlayers.jsx';
 import Notices from './Notices.jsx';
 import Audit from './Audit.jsx';
 import Ops from './Ops.jsx';
 import Npc from './Npc.jsx';
-import { Login, Logout } from './Login.jsx';
+import Agents, { AgentAlertsPage, AgentCandidatesPage, AgentCreatePage, AgentDialoguePage, AgentListPage, AgentWorkforcePage } from './Agents.jsx';
+import { Login } from './Login.jsx';
 import DialogHost from './DialogHost.jsx';
 import ContentAdmin from './ContentAdmin.jsx';
 import Switches from './Switches.jsx';
 import { adminApi, gateFromError } from './adminApi.js';
 import { when } from './adminFormat.js';
-import { MENU, parseRoute, routeHash, tabLabel } from './adminNav.js';
+import { parseRoute, routeHash, tabLabelIn } from './adminNav.js';
+import AdminSideNav, { useNavPrefs } from './AdminSideNav.jsx';
+import { useI18n } from '../src/i18n.js';
 import { FRESHNESS } from './adminWords.js';
 
 // ============================================================
@@ -53,13 +57,19 @@ function useRoute() {
 }
 
 export default function AdminApp() {
+  const { t, language, setLanguage } = useI18n();
   const [gate, setGate] = useState('checking'); // checking · login · denied · ok
   const [route, go] = useRoute();
   const { tab } = route;
+  const [prefs, updatePrefs, resetPrefs, saveState] = useNavPrefs(gate === 'ok');
   const api = useMemo(() => adminApi(call, newKey), []);
   const [ticket, setTicket] = useState(null); // 체크리스트에서 누른 티켓을 QA 보드에서 열기
   const clearTicket = useCallback(() => setTicket(null), []);
   const openPlayer = useCallback((id) => go('players', id), [go]);
+  // 에이전트 생성 버튼(목록 위 · 전체 현황): 고른 방식으로 새 에이전트 화면에서 바로 초안을 만든다
+  const [agentIntent, setAgentIntent] = useState(null);
+  const createAgent = useCallback((mode) => { setAgentIntent(mode); go('agent-new'); }, [go]);
+  const clearAgentIntent = useCallback(() => setAgentIntent(null), []);
 
   const check = useCallback(() => {
     api.check()
@@ -67,7 +77,7 @@ export default function AdminApp() {
       .catch((e) => setGate(gateFromError(e)));
   }, [api]);
   useEffect(check, [check]);
-  useEffect(() => { document.title = `${tabLabel(tab)} · 동글서울 관리자`; }, [tab]);
+  useEffect(() => { document.title = `${tabLabelIn(tab, t)} · ${t('adminTitle')}`; }, [tab, t, language]);
 
   // 점검 중이면 모든 관리자 화면 위에 빨간 띠 (30초마다 확인)
   const [maint, setMaint] = useState(null);
@@ -79,40 +89,27 @@ export default function AdminApp() {
     return () => clearInterval(t);
   }, [gate, tab]);
 
-  if (gate === 'checking') return <main className="center">확인 중…</main>;
+  if (gate === 'checking') return <main className="center">{t('adminChecking')}</main>;
   // 게임에 일반 계정으로 로그인돼 있어도(403) 로그인 화면부터. 관리자로 로그인하면 세션이 바뀐다
   if (gate === 'login' || gate === 'denied') return <Login onDone={check} />;
 
   return (
-    <div className="admin">
-      <nav className="side" aria-label="관리자 메뉴">
-        <h1>동글서울 관리자</h1>
-        {MENU.map((group) => (
-          <div key={group.id} className="side-group">
-            <h2>{group.label}</h2>
-            {group.tabs.map(([id, label]) => (
-              <a key={id} href={routeHash({ tab: id })} className={tab === id ? 'on' : ''} aria-current={tab === id ? 'page' : undefined}>{label}</a>
-            ))}
-          </div>
-        ))}
-        <div className="side-foot">
-          <a href="../">← 게임으로</a>
-          <Logout onDone={() => setGate('login')} />
-        </div>
-      </nav>
+    <div className={`admin${prefs.side === 'right' ? ' nav-right' : ''}`}>
+      <AdminSideNav tab={tab} prefs={prefs} updatePrefs={updatePrefs} resetPrefs={resetPrefs} saveState={saveState} onLogout={() => setGate('login')} />
       <main>
         <header className="page-head">
-          <h1>{tabLabel(tab)}</h1>
+          <h1>{tabLabelIn(tab, t)}</h1>
           {FRESHNESS[tab] && <span className={`fresh ${FRESHNESS[tab][0]}`}>{FRESHNESS[tab][0] === 'live' ? '● ' : '◷ '}{FRESHNESS[tab][1]}</span>}
         </header>
         {maint && (
           <div className="maint-banner" role="alert">
-            🛠️ 지금 점검 중이에요 · {when(maint.startsAt)} ~ {when(maint.endsAt)} (예상) · 관리자 말고는 섬에 못 들어와요.
-            <button type="button" className="ghost" onClick={() => go('notices')}>점검 화면으로</button>
+            {t('adminMaintBanner', { from: when(maint.startsAt), to: when(maint.endsAt) })}
+            <button type="button" className="ghost" onClick={() => go('notices')}>{t('adminMaintToNotices')}</button>
           </div>
         )}
         {tab === 'dashboard' && <Dashboard api={api} onOpenTab={go} />}
         {tab === 'players' && <Players focus={route.player} initialFilter={route.filter} api={api} onSelect={openPlayer} />}
+        {tab === 'active-accounts' && <OnlinePlayers api={api} onOpenPlayer={openPlayer} />}
         {tab === 'story' && <MainStoryFunnel api={api} />}
         {tab === 'economy' && <><EconomyMetrics api={api} /><IncomeBalance api={api} /></>}
         {tab === 'heatmap' && <IslandHeatmap />}
@@ -133,6 +130,13 @@ export default function AdminApp() {
         {tab === 'ops' && <Ops onOpenTab={go} />}
         {tab === 'battle' && <BattleOps />}
         {tab === 'npc' && <Npc />}
+        {tab === 'agents' && <Agents onOpenTab={go} onCreate={createAgent} />}
+        {tab === 'agent-list' && <AgentListPage onCreate={createAgent} />}
+        {tab === 'agent-new' && <AgentCreatePage intent={agentIntent} onIntentUsed={clearAgentIntent} onOpenTab={go} />}
+        {tab === 'agent-workforce' && <AgentWorkforcePage />}
+        {tab === 'agent-alerts' && <AgentAlertsPage />}
+        {tab === 'agent-dialogue' && <AgentDialoguePage />}
+        {tab === 'agent-utterances' && <AgentCandidatesPage />}
       </main>
       <DialogHost />
     </div>

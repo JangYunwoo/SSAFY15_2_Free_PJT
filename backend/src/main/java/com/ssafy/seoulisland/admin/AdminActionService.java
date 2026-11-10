@@ -1,6 +1,7 @@
 package com.ssafy.seoulisland.admin;
 
 import com.ssafy.seoulisland.island.Island;
+import com.ssafy.seoulisland.identity.auth.SessionAudit;
 import com.ssafy.seoulisland.mail.MailService;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
@@ -55,11 +56,12 @@ public class AdminActionService {
     private final ObjectProvider<FindByIndexNameSessionRepository<? extends Session>> sessions;
     private final RacingRewardService racingRewards;
     private final PasswordEncoder passwordEncoder;
+    private final SessionAudit sessionAudit;
 
     public AdminActionService(JdbcClient db, BusinessOperations operations, AdminAuditLog audit, MailService mail,
                               AdminPlayerService players, ObjectProvider<Island> island, ApplicationEventPublisher events,
                               ObjectProvider<FindByIndexNameSessionRepository<? extends Session>> sessions,
-                              RacingRewardService racingRewards, PasswordEncoder passwordEncoder) {
+                              RacingRewardService racingRewards, PasswordEncoder passwordEncoder, SessionAudit sessionAudit) {
         this.db = db;
         this.operations = operations;
         this.audit = audit;
@@ -70,6 +72,7 @@ public class AdminActionService {
         this.sessions = sessions;
         this.racingRewards = racingRewards;
         this.passwordEncoder = passwordEncoder;
+        this.sessionAudit = sessionAudit;
     }
 
     /** coin: 첨부 냥 (없거나 0 이면 첨부 없음, 음수 불가) */
@@ -165,7 +168,7 @@ public class AdminActionService {
     }
 
     /** 닉네임 · 비밀번호를 바꾼 뒤(커밋 후) 세션 정리 · 섬에서 내보내기 */
-    public record Renamed(UUID playerId, String message) {}
+    public record Renamed(UUID playerId, String message, SessionAudit.Reason sessionReason) {}
 
     /** 관리자가 지정한 닉네임으로 변경한다. 세션의 옛 이름이 남지 않게 다시 로그인시킨다. */
     @Transactional
@@ -204,7 +207,8 @@ public class AdminActionService {
                 Map.of("type", "ADMIN_NICKNAME_CHANGE", "nickname", after), null);
         audit.record(new AdminAuditLog.Entry(admin, "ADMIN_NICKNAME_CHANGE", "PLAYER", target.toString(), reason,
                 Map.of("before", before, "after", after), null, ip));
-        events.publishEvent(new Renamed(target, "닉네임이 '" + after + "' 으로 바뀌었어요. 다시 로그인해 주세요."));
+        events.publishEvent(new Renamed(target, "닉네임이 '" + after + "' 으로 바뀌었어요. 다시 로그인해 주세요.",
+                SessionAudit.Reason.ADMIN_NICKNAME_CHANGE));
         return Map.of("playerId", target, "nickname", after, "before", before, "changed", true);
     }
 
@@ -239,7 +243,8 @@ public class AdminActionService {
                 Map.of("type", "NICKNAME_RESET", "nickname", after), null);
         audit.record(new AdminAuditLog.Entry(admin, "NICKNAME_RESET", "PLAYER", target.toString(), reason,
                 Map.of("before", before, "after", after), null, ip));
-        events.publishEvent(new Renamed(target, "닉네임이 '" + after + "' 으로 바뀌었어요. 다시 로그인해 주세요."));
+        events.publishEvent(new Renamed(target, "닉네임이 '" + after + "' 으로 바뀌었어요. 다시 로그인해 주세요.",
+                SessionAudit.Reason.ADMIN_NICKNAME_RESET));
         return Map.of("playerId", target, "nickname", after, "before", before, "changed", true);
     }
 
@@ -261,7 +266,8 @@ public class AdminActionService {
                 Map.of("type", "PASSWORD_RESET"), null);
         audit.record(new AdminAuditLog.Entry(admin, "PASSWORD_RESET", "PLAYER", target.toString(), reason,
                 Map.of(), null, ip));
-        events.publishEvent(new Renamed(target, "비밀번호가 초기화됐어요. 다시 로그인해 주세요."));
+        events.publishEvent(new Renamed(target, "비밀번호가 초기화됐어요. 다시 로그인해 주세요.",
+                SessionAudit.Reason.ADMIN_PASSWORD_RESET));
         return Map.of("playerId", target, "reset", true);
     }
 
@@ -272,7 +278,7 @@ public class AdminActionService {
             FindByIndexNameSessionRepository<? extends Session> repo = sessions.getIfAvailable();
             if (repo != null) {
                 for (String id : repo.findByPrincipalName(e.playerId().toString()).keySet()) {
-                    repo.deleteById(id);
+                    sessionAudit.terminate(id, e.playerId(), e.sessionReason(), () -> repo.deleteById(id));
                 }
             }
         } catch (RuntimeException ex) {

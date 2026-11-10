@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { call, invalidateSession } from '../src/api/v1.js';
 import { adminApi, adminReason, doneText, campaignBody, coinAdjustment, dashboardInsights, gateFromError, linePath, toCsv } from '../admin/adminApi.js';
 
@@ -126,9 +126,20 @@ test('유저 상세 메인 미션 관리 UI는 상태 · 미션 켜기 끄기 ·
   assert.doesNotMatch(source, /chapter > story\.maxReachedChapter/);
   assert.match(source, /메인 미션 끄기/);
   assert.match(source, /await askConfirm\(/);
-  assert.match(source, /작업 사유 \(감사 로그 기록 필수\)/);
+  assert.match(source, /메모 \(선택 · 비우면 작업 이름이 기록돼요\)/, '이유 입력 제거 (작업지시 6번): 메모는 선택');
+  assert.doesNotMatch(source, /작업 사유 \(감사 로그 기록 필수\)|사유 \(기록용, 필수\)/);
   assert.match(source, /<MainStoryManagement key=\{p\.id\}/, '플레이어 변경 시 입력·결과 상태를 초기화한다');
   assert.match(source, /return onDone\?\.\(\)/, '상세 새로고침이 끝날 때까지 재실행을 막는다');
+});
+
+test('회원 화면은 서버 계정 유형 탭(실제 유저 · AI · 관리자 · 시험)과 행마다 유형 배지로 나눈다 (닉네임으로 추정 안 함)', () => {
+  const source = readFileSync(new URL('../admin/Players.jsx', import.meta.url), 'utf8');
+  assert.match(source, /ACCOUNT_TABS\.map/);
+  assert.match(source, /type: filter === 'deleted' \? 'ALL' : type/, '목록 요청에 계정 유형을 보낸다');
+  assert.match(source, /accountBadge\(p\.accountType\)/);
+  assert.match(source, /<th>유형<\/th>/);
+  assert.match(source, /계정과 기록은 유지됩니다/);
+  assert.doesNotMatch(source, /bot\d|\^bot|nickname\.(startsWith|match)/, '닉네임 모양으로 유형을 추정하지 않는다');
 });
 
 test('CSV: BOM · 쉼표 · 따옴표 · 줄바꿈 · 빈 값 · 객체', () => {
@@ -137,19 +148,20 @@ test('CSV: BOM · 쉼표 · 따옴표 · 줄바꿈 · 빈 값 · 객체', () => 
   assert.equal(csv.slice(1), 'id,note,n\r\na,"x,y",1\r\nb,"say ""hi""\nok",\r\nc,"{""k"":1}",0\r\n');
 });
 
-test('캠페인 입력: 제목 · 정수 금액 · 사유 필수, 최근 접속은 1~90일', () => {
+test('캠페인 입력: 제목 · 정수 금액 필수 · 사유는 선택(비우면 작업 이름), 최근 접속은 1~90일', () => {
   assert.equal(campaignBody({ title: '', amount: '10', reason: 'x' }).error, '제목을 써 주세요.');
   assert.ok(campaignBody({ title: 'a', amount: '1.5', reason: 'x' }).error);
-  assert.ok(campaignBody({ title: 'a', amount: '10', reason: ' ' }).error);
+  assert.equal(campaignBody({ title: 'a', amount: '10', reason: ' ' }).body.reason, '지급 캠페인: a');
   assert.ok(campaignBody({ title: 'a', amount: '10', reason: 'x', target: 'ACTIVE_SINCE', days: '0' }).error);
   assert.deepEqual(campaignBody({ title: ' 점검 보상 ', amount: '500', reason: '점검', target: 'ACTIVE_SINCE', days: '7', mailBody: '' }).body,
     { title: '점검 보상', mailBody: '', amount: 500, target: 'ACTIVE_SINCE', reason: '점검', days: 7 });
   assert.equal(campaignBody({ title: 'a', amount: '5', reason: 'x', target: 'PLAYER_LIST' }).body.target, 'ALL_MEMBERS');
 });
 
-test('단건 냥 조정: 지급·회수를 명시하고 양수 정수와 사유만 받는다', () => {
+test('단건 냥 조정: 지급·회수를 명시하고 양수 정수만 받는다 · 사유는 선택(비우면 지급/회수)', () => {
   assert.ok(coinAdjustment({ mode: 'GRANT', amount: '-10', reason: 'x' }).error);
-  assert.ok(coinAdjustment({ mode: 'GRANT', amount: '10', reason: ' ' }).error);
+  assert.equal(coinAdjustment({ mode: 'GRANT', amount: '10', reason: ' ' }).body.reason, '냥 지급');
+  assert.equal(coinAdjustment({ mode: 'RECLAIM', amount: '10' }).body.reason, '냥 회수');
   assert.deepEqual(coinAdjustment({ mode: 'GRANT', amount: '1000', reason: ' 점검 ', mail: true, publicReason: ' 보상 ' }).body,
     { amount: '1000', reason: '점검', mail: true, publicReason: '보상' });
   assert.equal(coinAdjustment({ mode: 'RECLAIM', amount: '500', reason: '오류', mail: false }).body.amount, '-500');
@@ -233,10 +245,10 @@ test('사유 입력칸 · 감사 탭 요청 ID 열이 화면에 있다', () => {
   assert.match(app, /announcements\/\$\{a\.id\}\/cancel`, \{ reason \}/);
   assert.match(app, /maintenance\/\$\{open\.id\}\/end`, \{ reason \}/);
   const seasons = readFileSync(new URL('../admin/Seasons.jsx', import.meta.url), 'utf8');
-  assert.match(seasons, /disabled=\{!reason\}/);
+  assert.match(seasons, /memoReason\(f\.reason, '시즌 만들기'\)/, '시즌 메모는 선택');
   const qa = readFileSync(new URL('../admin/QaBoard.jsx', import.meta.url), 'utf8');
   assert.match(qa, /instruction: text\.trim\(\), reason/);
-  assert.match(qa, /\|\| !reason\}/);
+  assert.match(qa, /memoReason\(reasonText, 'QA 티켓 맡기기'\)/, 'QA 맡기기 메모는 선택');
   const market = readFileSync(new URL('../src/api/marketApi.js', import.meta.url), 'utf8');
   assert.match(market, /\{ templateId: template, reason \}/);
 });
@@ -255,4 +267,100 @@ test('위험 쓰기 한 번만 (9번 2-c): callOnce 는 대화상자 키를 그�
   assert.equal(calls.length, 4);
   assert.equal(doneText({ changed: false }, '내보냈어요.'), '이미 처리됐어요.');
   assert.equal(doneText({ changed: true }, '내보냈어요.'), '내보냈어요.');
+});
+
+test('에이전트 운영 화면: 현황 · 목록(서버 페이지) · 상세 4탭 · 명령 · 생성 · 출퇴근 고정 · 대화 품질 · 고급 후보', () => {
+  const src = readFileSync(new URL('../admin/Agents.jsx', import.meta.url), 'utf8')
+    + readFileSync(new URL('../admin/AgentConsole.jsx', import.meta.url), 'utf8')
+    + readFileSync(new URL('../admin/agentAdminUx.js', import.meta.url), 'utf8');
+  assert.match(src, /\/admin\/agents\?limit=20/);
+  assert.match(src, /AI 에이전트 유저/);
+  assert.match(src, /판단 AI/);
+  assert.match(src, /\/admin\/agents\/metrics\?hours=24/);
+  assert.match(src, /\/admin\/agents\/human-patterns\?days=30/);
+  assert.match(src, /실제 유저 행동패턴/);
+  assert.match(src, /닉네임\/ID\/채팅 원문 미사용/);
+  for (const word of ['접속 시간:', '행동 유형:', '학습 스탯:', '새 에이전트 랜덤 범위']) assert.match(src, new RegExp(word));
+  assert.match(src, /관리자 · 에이전트 · 시험 봇 제외, 계정 유형 기준/);
+  assert.match(src, /\/admin\/agents\/board\/page\?\$\{boardQuery\(query\)\}/, '목록은 서버 페이지네이션');
+  assert.match(src, /max=\{w\?\.populationMax \?\? 150\}/, '에이전트 수 입력 상한은 서버 상한(150)을 따른다');
+  assert.doesNotMatch(src, /aria-label="에이전트 수 목표" type="number" min=\{0\} max=\{200\}/, '옛 200 상한 없음');
+  assert.match(src, /<th>닉네임<\/th><th>유형<\/th><th>현재 행동<\/th><th>현재 위치<\/th><th>진행도<\/th><th>대기 이유<\/th><th>최근 실패<\/th><th>다음 행동<\/th><th>최근 활동<\/th><th>접속 상태<\/th><th>빠른 작업<\/th>/);
+  assert.match(src, /\/admin\/agents\/movement/, '전체 현황에 이동 관측 요약');
+  for (const word of ['막힌 에이전트', '붐비는 곳', '10초 넘게 막힘']) assert.match(src, new RegExp(word));
+  assert.doesNotMatch(src, /<th>장기 목표<\/th>|<th>자산<\/th>/, '긴 목표 · 자산은 기본 표에서 뺀다');
+  for (const word of ['요약', '목표', '기억', '행동 기록', '지금 하는 일:', '왜:', '다음에 할 일:', '완료 조건', '마지막 진전', '막힌 이유', '신뢰도', '최근 사용', '약속 상태']) assert.match(src, new RegExp(word));
+  assert.match(src, /운영 명령 ▾/, '운영 명령은 상단 메뉴 하나');
+  for (const word of ['지금 한 번 실행', '당분간 우선', '강제 지시 해제', '완전 자율', '생활', '게임', '이동', '대화', '휴식', '자동 행동']) assert.match(src, new RegExp(word));
+  for (const word of ['원인 보기', '추천 조치', '7일 활동 분포', '관리자 개입 기록', '콘텐츠 참여', '다시 시도']) assert.match(src, new RegExp(word));
+  assert.match(src, /\/admin\/agents\/command-mode/);
+  for (const word of ['활동 중', '출근 중', '선택 출근', '선택 퇴근', '자동 교대 복귀', '빠른 작업']) assert.match(src, new RegExp(word));
+  for (const path of ['/admin/agents/duty', "call('PATCH', `/admin/agents/${agent.playerId}`", "call('DELETE', `/admin/agents/${agent.playerId}`"]) assert.ok(src.includes(path), path);
+  assert.doesNotMatch(src, />\{x\}<\/button>|>\{activity\}<\/button>/, '내부 활동 코드를 버튼 글자로 쓰지 않는다');
+  assert.match(src, /\/admin\/agents\/\$\{row\.playerId\}\/control/);
+  assert.match(src, /call\('POST', '\/admin\/agents\/full'/);
+  for (const word of ['생활형 랜덤 생성', '게임형 랜덤 생성', 'AI로 생성', '새 초안 만들기', '목표 랜덤 생성', '경제 성향 랜덤 생성', '성향 랜덤 생성', '행동 프로필 다시 만들기',
+    '대출 허용', '큰 구매 우선순위', '첫 단계 목표', '시작 외형', '예상 행동', '카지노 성향', '저장']) assert.match(src, new RegExp(word));
+  for (const gone of ['일부만 다시 생성', '비슷한 에이전트 생성', '🎲', '대사 후보 관리', 'aria-label="성격 설명"', 'aria-label="말투"']) assert.doesNotMatch(src, new RegExp(gone), `${gone} 는 없앴다`);
+  assert.doesNotMatch(src, /대화 빈도 <input type="range"/, '대화 빈도 숫자를 보여 주지 않는다');
+  assert.match(src, /TALK_LEVELS\.map/);
+  assert.match(src, /\/admin\/agents\/generate/);
+  assert.match(src, /mode: 'profile'/);
+  assert.match(src, /\/alignment/);
+  assert.match(src, /\/admin\/agents\/evaluation\?hours=24/);
+  assert.match(src, /에이전트 평가/);
+  assert.match(src, /\/admin\/agents\/\$\{agent\.playerId\}\/story/);
+  for (const word of ['한 번 재시도', '자동 진행 일시 중지', '원인 다시 계산']) assert.match(src, new RegExp(word));
+  assert.doesNotMatch(src, /command\('complete'/, '스토리를 완료시키는 버튼은 없다');
+  assert.match(src, /\/admin\/agents\/evaluation\/snapshots/);
+  assert.ok(src.includes('/admin/agents/social-metrics'), '14단계 사회 지표');
+  for (const word of ['정체성 분포', '언어권', '닉네임 유형', '접속 시간대', '한국어 수준']) assert.match(src, new RegExp(word));
+  for (const word of ['사람 집단 패턴과 비교', '7일 콘텐츠 다양성', '실제 유저', '집 · 차 목표', '예상 달성', '패턴 다시 만들기']) assert.match(src, new RegExp(word));
+  for (const path of ['/admin/agents/population', '/admin/agents/home-car', '/admin/agents/population/refresh']) assert.ok(src.includes(path), path);
+  for (const word of ['사회 행동', '안 옴', '반응률', '연쇄', '목적 없는 멈춤', '자리 사용']) assert.match(src, new RegExp(word));
+  for (const word of ['관리자 고정', '자동 교대', '모두 출근', '모두 퇴근', '고정 출근 시각', '고정 퇴근 시각', '적용 대상', '새로 만든 에이전트도 따름']) assert.match(src, new RegExp(word));
+  assert.match(src, /mode: 'fixed', fixedOn, fixedOff/);
+  assert.match(src, /if \(s\.canToast\) setNotice/, '실행기에 반영됐을 때만 성공 표시');
+  const utt = readFileSync(new URL('../admin/AgentUtterances.jsx', import.meta.url), 'utf8');
+  for (const word of ['대화 품질', '대사 후보 관리 \\(고급\\)', '후보 부족', '반복률', '무관 답변률', '무응답률', '자주 반복된 문장', '생성 작업', '직접 추가', '일괄 승인', '비활성', '최근 답', '재현', '벡터 미생성', '좋아요', '싫어요']) assert.match(utt, new RegExp(word));
+  for (const path of ['/admin/agent-utterances/metrics', '/admin/agent-utterances/generate', '/admin/agent-utterances/replay', '/admin/agent-utterances/approve-bulk', '/chat-feedback']) assert.ok(utt.includes(path), path);
+  const npc = readFileSync(new URL('../admin/Npc.jsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(npc, /AgentUsersLog|\/admin\/agents\?limit=20/);
+});
+
+test('새 에이전트 만들기 (작업지시 5번): 저장은 위쪽 고정 막대 + 아래 보조 · 여러 열 · 모바일 한 열 · 정체성 목표 패널', () => {
+  const src = readFileSync(new URL('../admin/AgentConsole.jsx', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../admin/admin.css', import.meta.url), 'utf8');
+  const agents = readFileSync(new URL('../admin/Agents.jsx', import.meta.url), 'utf8');
+  assert.match(src, /className="agent-create-bar"[\s\S]*className="agent-create-save" onClick=\{save\}/, '위쪽 저장');
+  assert.equal((src.match(/onClick=\{save\}/g) || []).length, 2, '위 · 아래 저장 두 개');
+  assert.match(src, /className="agent-create-grid"/);
+  assert.match(css, /\.agent-create-bar \{ position: sticky;/);
+  assert.match(css, /\.agent-create-grid \{ display: grid; grid-template-columns: repeat\(auto-fit, minmax\(340px, 1fr\)\)/);
+  assert.match(css, /@media \(max-width: 760px\) \{\s*\.agent-create-grid \{ grid-template-columns: 1fr; \}/);
+  assert.match(agents, /\/admin\/agents\/identity/);
+  assert.match(agents, /\/admin\/agents\/nicknames\/digit-tail\/apply/);
+  assert.match(agents, /askConfirm\(`숫자 꼬리 닉네임/, '여러 명을 바꾸므로 최종 확인');
+});
+
+test('이유 입력 제거 (작업지시 6번): 작업 이름이 감사 사유가 되고, 메모를 적으면 그 메모', async () => {
+  const { autoReason, memoReason } = await import('../admin/adminActions.js');
+  assert.equal(autoReason('돼산 설정을 바꾸는 이유'), '돼산 설정을 바꾸기');
+  assert.equal(autoReason('돼산의 성향을 조정하는 이유'), '돼산의 성향을 조정하기');
+  assert.equal(autoReason('돼산: 강제 지시 해제 이유'), '돼산: 강제 지시 해제');
+  assert.equal(autoReason('냥 회수 — 사유 (기록용, 꼭 써 주세요)'), '냥 회수');
+  assert.equal(autoReason(''), '관리자 작업');
+  assert.equal(autoReason('가'.repeat(600)).length, 500);
+  assert.equal(memoReason('  본인 요청 ', '닉네임 변경'), '본인 요청');
+  assert.equal(memoReason('', '닉네임 변경'), '닉네임 변경');
+  assert.equal(memoReason('ㅇ', '닉네임 변경'), '닉네임 변경');
+});
+
+test('관리자 화면에 서술형 이유를 묻는 창 · 필수 사유 칸이 남지 않는다', () => {
+  const dir = new URL('../admin/', import.meta.url);
+  for (const f of readdirSync(dir).filter((x) => x.endsWith('.jsx'))) {
+    const src = readFileSync(new URL(f, dir), 'utf8');
+    assert.doesNotMatch(src, /askText\([^)]*(이유|사유)/, `${f}: 이유를 묻는 창`);
+    assert.doesNotMatch(src, /사유를 (2|써|2~500)|사유 \(기록용|감사 로그 기록 필수/, `${f}: 필수 사유 칸`);
+  }
 });

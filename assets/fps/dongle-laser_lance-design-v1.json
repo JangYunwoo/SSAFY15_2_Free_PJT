@@ -1,0 +1,2500 @@
+{
+  "schema": 1,
+  "id": "laser_lance",
+  "sourceGlb": "frontend/public/fps-assets/dongle-laser_lance-v1.glb",
+  "reference": "assets/fps/blueprints/laser_lance.png",
+  "referenceSha": "8fb09e0550248c6e541594311bb87f0d1dc0656c796bfa4d64af3da1edfd04e1",
+  "blend": "assets/fps/dongle-laser_lance-design-v1.blend",
+  "glb": "frontend/public/fps-assets/dongle-laser_lance-design-v1.glb",
+  "primaryPanel": {
+    "view": "side",
+    "rectPx": [
+      28,
+      65,
+      1482,
+      393
+    ]
+  },
+  "secondaryPanels": [
+    [
+      48,
+      522,
+      791,
+      86
+    ],
+    [
+      67,
+      660,
+      119,
+      244
+    ],
+    [
+      395,
+      645,
+      656,
+      278
+    ]
+  ],
+  "registration": {
+    "originPx": [
+      30,
+      285
+    ],
+    "zAtOrigin": -1.0175,
+    "yAtOrigin": 0,
+    "unitsPerPixel": [
+      0.000915,
+      0.00048
+    ],
+    "lowerUnitsPerPixel": 0.00075,
+    "note": "Reference side length maps to original bounds. Upper decorative head is laterally bounded and remains below sight corridor."
+  },
+  "materials": {
+    "jade": {
+      "color": [
+        0.24,
+        0.43,
+        0.27
+      ],
+      "roughness": 0.4
+    },
+    "cream": {
+      "color": [
+        0.94,
+        0.79,
+        0.58
+      ],
+      "roughness": 0.4
+    },
+    "gold": {
+      "color": [
+        0.73,
+        0.39,
+        0.1
+      ],
+      "metallic": 0.55,
+      "roughness": 0.3
+    },
+    "dark": {
+      "color": [
+        0.24,
+        0.29,
+        0.16
+      ],
+      "roughness": 0.45
+    },
+    "glow": {
+      "color": [
+        0.55,
+        0.87,
+        0.54
+      ],
+      "emission": [
+        0.08,
+        0.23,
+        0.08
+      ],
+      "roughness": 0.27
+    }
+  },
+  "partrecipes": {
+    "upper spear": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "points": [
+        [
+          31,
+          284
+        ],
+        [
+          154,
+          260
+        ],
+        [
+          254,
+          246
+        ],
+        [
+          487,
+          227
+        ],
+        [
+          638,
+          204
+        ],
+        [
+          689,
+          191
+        ],
+        [
+          740,
+          200
+        ],
+        [
+          765,
+          225
+        ],
+        [
+          751,
+          248
+        ],
+        [
+          706,
+          257
+        ],
+        [
+          628,
+          263
+        ],
+        [
+          492,
+          270
+        ],
+        [
+          250,
+          280
+        ],
+        [
+          156,
+          283
+        ]
+      ],
+      "depth": 0.07,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower spear": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "points": [
+        [
+          31,
+          316
+        ],
+        [
+          164,
+          316
+        ],
+        [
+          260,
+          315
+        ],
+        [
+          479,
+          306
+        ],
+        [
+          520,
+          295
+        ],
+        [
+          549,
+          295
+        ],
+        [
+          587,
+          277
+        ],
+        [
+          615,
+          264
+        ],
+        [
+          668,
+          252
+        ],
+        [
+          720,
+          250
+        ],
+        [
+          744,
+          265
+        ],
+        [
+          727,
+          307
+        ],
+        [
+          695,
+          343
+        ],
+        [
+          680,
+          379
+        ],
+        [
+          620,
+          370
+        ],
+        [
+          522,
+          358
+        ],
+        [
+          266,
+          343
+        ],
+        [
+          165,
+          337
+        ]
+      ],
+      "depth": 0.07,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "upper jade tip": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "points": [
+        [
+          31,
+          284
+        ],
+        [
+          154,
+          260
+        ],
+        [
+          204,
+          251
+        ],
+        [
+          159,
+          279
+        ]
+      ],
+      "depth": 0.075,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lower jade tip": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "points": [
+        [
+          31,
+          316
+        ],
+        [
+          160,
+          316
+        ],
+        [
+          205,
+          343
+        ],
+        [
+          152,
+          338
+        ]
+      ],
+      "depth": 0.075,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "beak upper gold edge": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "points": [
+        [
+          166,
+          282
+        ],
+        [
+          475,
+          273
+        ],
+        [
+          510,
+          277
+        ],
+        [
+          509,
+          288
+        ],
+        [
+          491,
+          304
+        ],
+        [
+          162,
+          316
+        ]
+      ],
+      "radius": 0.004,
+      "x": -0.041,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear inner jade": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "points": [
+        [
+          1036,
+          161
+        ],
+        [
+          1064,
+          152
+        ],
+        [
+          1082,
+          190
+        ],
+        [
+          1107,
+          219
+        ],
+        [
+          1137,
+          232
+        ],
+        [
+          1179,
+          239
+        ],
+        [
+          1204,
+          237
+        ],
+        [
+          1206,
+          287
+        ],
+        [
+          1150,
+          285
+        ],
+        [
+          1107,
+          297
+        ],
+        [
+          1072,
+          326
+        ],
+        [
+          1044,
+          380
+        ],
+        [
+          1027,
+          400
+        ],
+        [
+          1005,
+          386
+        ],
+        [
+          1000,
+          354
+        ],
+        [
+          1012,
+          309
+        ],
+        [
+          1035,
+          264
+        ],
+        [
+          1048,
+          226
+        ]
+      ],
+      "depth": 0.08,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "beak frame connector": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "points": [
+        [
+          674,
+          308
+        ],
+        [
+          710,
+          283
+        ],
+        [
+          748,
+          279
+        ],
+        [
+          761,
+          299
+        ],
+        [
+          752,
+          329
+        ],
+        [
+          722,
+          351
+        ],
+        [
+          691,
+          367
+        ],
+        [
+          677,
+          356
+        ]
+      ],
+      "depth": 0.095,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "triangle frame outer": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "points": [
+        [
+          710,
+          339
+        ],
+        [
+          949,
+          168
+        ],
+        [
+          974,
+          173
+        ],
+        [
+          976,
+          324
+        ],
+        [
+          963,
+          349
+        ],
+        [
+          742,
+          346
+        ],
+        [
+          716,
+          338
+        ]
+      ],
+      "radius": 0.012,
+      "x": -0.05,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "triangle jade inset": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "points": [
+        [
+          752,
+          319
+        ],
+        [
+          941,
+          194
+        ],
+        [
+          941,
+          312
+        ],
+        [
+          934,
+          322
+        ],
+        [
+          752,
+          319
+        ]
+      ],
+      "radius": 0.009,
+      "x": -0.052,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "crane head crest": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "points": [
+        [
+          842,
+          159
+        ],
+        [
+          861,
+          139
+        ],
+        [
+          887,
+          120
+        ],
+        [
+          915,
+          102
+        ],
+        [
+          951,
+          90
+        ],
+        [
+          990,
+          85
+        ],
+        [
+          1027,
+          91
+        ],
+        [
+          1057,
+          109
+        ],
+        [
+          1077,
+          142
+        ],
+        [
+          1078,
+          177
+        ],
+        [
+          1065,
+          209
+        ],
+        [
+          1052,
+          229
+        ],
+        [
+          1054,
+          256
+        ],
+        [
+          1074,
+          273
+        ],
+        [
+          1098,
+          271
+        ],
+        [
+          1123,
+          260
+        ],
+        [
+          1148,
+          258
+        ],
+        [
+          1173,
+          267
+        ],
+        [
+          1191,
+          280
+        ],
+        [
+          1191,
+          293
+        ],
+        [
+          1153,
+          294
+        ],
+        [
+          1111,
+          306
+        ],
+        [
+          1076,
+          328
+        ],
+        [
+          1056,
+          364
+        ],
+        [
+          1055,
+          405
+        ],
+        [
+          1041,
+          425
+        ],
+        [
+          1023,
+          426
+        ],
+        [
+          1009,
+          411
+        ],
+        [
+          1003,
+          385
+        ],
+        [
+          1010,
+          346
+        ],
+        [
+          1026,
+          303
+        ],
+        [
+          1041,
+          270
+        ],
+        [
+          1031,
+          248
+        ],
+        [
+          1022,
+          219
+        ],
+        [
+          1023,
+          183
+        ],
+        [
+          1016,
+          159
+        ],
+        [
+          1003,
+          149
+        ],
+        [
+          980,
+          146
+        ],
+        [
+          951,
+          145
+        ],
+        [
+          920,
+          145
+        ],
+        [
+          890,
+          149
+        ]
+      ],
+      "depth": 0.085,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "crane green crest": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "points": [
+        [
+          966,
+          79
+        ],
+        [
+          989,
+          68
+        ],
+        [
+          1024,
+          65
+        ],
+        [
+          1064,
+          70
+        ],
+        [
+          1101,
+          78
+        ],
+        [
+          1135,
+          84
+        ],
+        [
+          1180,
+          82
+        ],
+        [
+          1167,
+          98
+        ],
+        [
+          1144,
+          113
+        ],
+        [
+          1110,
+          123
+        ],
+        [
+          1088,
+          127
+        ],
+        [
+          1070,
+          115
+        ],
+        [
+          1047,
+          100
+        ],
+        [
+          1007,
+          93
+        ]
+      ],
+      "depth": 0.08,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "crane eye": {
+      "kind": "ellipsoid",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "center": [
+        959,
+        123
+      ],
+      "radii": [
+        10,
+        10
+      ],
+      "depth": 0.013,
+      "x": -0.05,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "crane shoulder swirl": {
+      "kind": "ellipsoid",
+      "owner": "chassis",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "center": [
+        1038,
+        286
+      ],
+      "radii": [
+        49,
+        47
+      ],
+      "depth": 0.015,
+      "x": -0.052,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "shoulder scroll": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "points": [
+        [
+          1015,
+          285
+        ],
+        [
+          1026,
+          270
+        ],
+        [
+          1046,
+          267
+        ],
+        [
+          1060,
+          279
+        ],
+        [
+          1058,
+          293
+        ],
+        [
+          1048,
+          302
+        ],
+        [
+          1035,
+          300
+        ],
+        [
+          1030,
+          291
+        ],
+        [
+          1035,
+          285
+        ]
+      ],
+      "radius": 0.003,
+      "x": -0.063,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear neck": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "points": [
+        [
+          1157,
+          241
+        ],
+        [
+          1246,
+          239
+        ],
+        [
+          1272,
+          233
+        ],
+        [
+          1308,
+          219
+        ],
+        [
+          1352,
+          204
+        ],
+        [
+          1409,
+          189
+        ],
+        [
+          1450,
+          177
+        ],
+        [
+          1481,
+          176
+        ],
+        [
+          1507,
+          189
+        ],
+        [
+          1508,
+          208
+        ],
+        [
+          1488,
+          224
+        ],
+        [
+          1454,
+          237
+        ],
+        [
+          1411,
+          246
+        ],
+        [
+          1365,
+          254
+        ],
+        [
+          1320,
+          265
+        ],
+        [
+          1273,
+          271
+        ],
+        [
+          1245,
+          276
+        ],
+        [
+          1201,
+          280
+        ],
+        [
+          1157,
+          283
+        ]
+      ],
+      "depth": 0.07,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock upper": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "points": [
+        [
+          1247,
+          247
+        ],
+        [
+          1301,
+          235
+        ],
+        [
+          1360,
+          215
+        ],
+        [
+          1436,
+          193
+        ],
+        [
+          1480,
+          188
+        ]
+      ],
+      "radius": 0.013,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock lower": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "points": [
+        [
+          1247,
+          274
+        ],
+        [
+          1301,
+          291
+        ],
+        [
+          1360,
+          322
+        ],
+        [
+          1421,
+          365
+        ],
+        [
+          1473,
+          403
+        ]
+      ],
+      "radius": 0.013,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock end": {
+      "kind": "tube",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "points": [
+        [
+          1481,
+          187
+        ],
+        [
+          1466,
+          218
+        ],
+        [
+          1462,
+          263
+        ],
+        [
+          1465,
+          314
+        ],
+        [
+          1477,
+          357
+        ],
+        [
+          1480,
+          406
+        ]
+      ],
+      "radius": 0.014,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear band 1168": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "points": [
+        [
+          1160,
+          236
+        ],
+        [
+          1176,
+          236
+        ],
+        [
+          1176,
+          291
+        ],
+        [
+          1160,
+          291
+        ]
+      ],
+      "depth": 0.09,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear band 1196": {
+      "kind": "contour",
+      "owner": "chassis",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "points": [
+        [
+          1188,
+          236
+        ],
+        [
+          1204,
+          236
+        ],
+        [
+          1204,
+          291
+        ],
+        [
+          1188,
+          291
+        ]
+      ],
+      "depth": 0.09,
+      "bevel": 0.001,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "lance cell core": {
+      "kind": "contour",
+      "owner": "energy cell",
+      "material": "glow",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "points": [
+        [
+          782,
+          381
+        ],
+        [
+          959,
+          381
+        ],
+        [
+          970,
+          392
+        ],
+        [
+          970,
+          431
+        ],
+        [
+          957,
+          445
+        ],
+        [
+          784,
+          445
+        ],
+        [
+          771,
+          432
+        ],
+        [
+          771,
+          392
+        ]
+      ],
+      "depth": 0.09,
+      "bevel": 0.001,
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 14,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cell ring 801": {
+      "kind": "contour",
+      "owner": "cell base",
+      "material": "gold",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "points": [
+        [
+          791,
+          375
+        ],
+        [
+          811,
+          375
+        ],
+        [
+          811,
+          451
+        ],
+        [
+          791,
+          451
+        ]
+      ],
+      "depth": 0.105,
+      "bevel": 0.001,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 13,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cell ring 950": {
+      "kind": "contour",
+      "owner": "cell base",
+      "material": "gold",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "points": [
+        [
+          940,
+          375
+        ],
+        [
+          960,
+          375
+        ],
+        [
+          960,
+          451
+        ],
+        [
+          940,
+          451
+        ]
+      ],
+      "depth": 0.105,
+      "bevel": 0.001,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 13,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cell mount": {
+      "kind": "tube",
+      "owner": "cell base",
+      "material": "gold",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "points": [
+        [
+          864,
+          350
+        ],
+        [
+          864,
+          387
+        ]
+      ],
+      "radius": 0.011,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 13,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cell lotus 0": {
+      "kind": "ellipsoid",
+      "owner": "energy cell",
+      "material": "cream",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "center": [
+        850,
+        420
+      ],
+      "radii": [
+        16,
+        23
+      ],
+      "depth": 0.013,
+      "x": -0.055,
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 14,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cell lotus 1": {
+      "kind": "ellipsoid",
+      "owner": "energy cell",
+      "material": "cream",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "center": [
+        874,
+        410
+      ],
+      "radii": [
+        16,
+        23
+      ],
+      "depth": 0.013,
+      "x": -0.055,
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 14,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cell lotus 2": {
+      "kind": "ellipsoid",
+      "owner": "energy cell",
+      "material": "cream",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "center": [
+        897,
+        420
+      ],
+      "radii": [
+        16,
+        23
+      ],
+      "depth": 0.013,
+      "x": -0.055,
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 14,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bolt eye detail": {
+      "kind": "ellipsoid",
+      "owner": "bolt slide",
+      "material": "gold",
+      "animationOwner": "bolt",
+      "evidence": {
+        "panel": "primary side",
+        "method": "manually fitted visible contour"
+      },
+      "center": [
+        700,
+        251
+      ],
+      "radii": [
+        12,
+        12
+      ],
+      "depth": 0.014,
+      "x": -0.055,
+      "originalNodeIndex": 0,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    }
+  },
+  "retainedNodes": [],
+  "retentionReasons": {},
+  "distinctFeatures": [
+    "split spear beak",
+    "open triangular grip frame",
+    "crane head and crest",
+    "fork stock"
+  ],
+  "masks": {
+    "method": "manual side outline tracing"
+  },
+  "landmarks": {
+    "tipUpper": [
+      31,
+      284
+    ],
+    "tipLower": [
+      31,
+      316
+    ],
+    "headEye": [
+      959,
+      123
+    ],
+    "stockEnd": [
+      1508,
+      190
+    ]
+  },
+  "depthEvidence": "Top and edge panels indicate narrow spear and thicker crane body. AI side and perspective panels disagree on crane beak alignment; reverse inferred.",
+  "limitations": "The unrelated decorative disc panels are ignored. Scroll and lotus details simplified; vertical compression keeps aim corridor.",
+  "renderCameras": {
+    "side": {
+      "orthographicScale": 1.5525259971618652,
+      "pixelProjectionBasis": [
+        [
+          41.67552664875984,
+          217.79855489730835
+        ],
+        [
+          42.20598042011261,
+          217.79855489730835
+        ],
+        [
+          41.67552664875984,
+          218.07682514190674
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "reverse": {
+      "orthographicScale": 1.5525259971618652,
+      "pixelProjectionBasis": [
+        [
+          858.3244800567627,
+          217.79855489730835
+        ],
+        [
+          857.7939927577972,
+          217.79855489730835
+        ],
+        [
+          858.3244800567627,
+          218.07682514190674
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "top": {
+      "orthographicScale": 2.47078800201416,
+      "pixelProjectionBasis": [
+        [
+          451.82127356529236,
+          43.42832565307617
+        ],
+        [
+          451.82127356529236,
+          43.761634826660156
+        ],
+        [
+          451.82127356529236,
+          43.42832565307617
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "underside": {
+      "orthographicScale": 2.4707882404327393,
+      "pixelProjectionBasis": [
+        [
+          448.17883372306824,
+          43.42846870422363
+        ],
+        [
+          448.17883372306824,
+          43.76177787780762
+        ],
+        [
+          448.17883372306824,
+          43.42846870422363
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "front": {
+      "orthographicScale": 0.4573170244693756,
+      "pixelProjectionBasis": [
+        [
+          440.15996754169464,
+          20.93789577484131
+        ],
+        [
+          440.15996754169464,
+          20.93789577484131
+        ],
+        [
+          440.15996754169464,
+          21.882569789886475
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "three-quarter": {
+      "orthographicScale": 1.1452490091323853,
+      "pixelProjectionBasis": [
+        [
+          73.06718230247498,
+          346.837055683136
+        ],
+        [
+          73.55306446552277,
+          346.64050340652466
+        ],
+        [
+          73.06718230247498,
+          347.1873879432678
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    }
+  },
+  "buildReport": {
+    "id": "laser_lance",
+    "sourceSha": "800d8caec24d3dcfc83c9c0d44695d3778cebc2e0dbe02dbef6efb1964d03e65",
+    "outputSha": "6162c24d579efdedacdc15a72fe204286a77c8aa612f74770e7081a1b5f0b886",
+    "bytes": 1370560,
+    "originalBytesRetained": 110140,
+    "newTriangles": 14400,
+    "generatedSolidCount": 28,
+    "partTopology": [
+      {
+        "part": "upper spear",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0008247488587699288
+      },
+      {
+        "part": "lower spear",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0015066100554888466
+      },
+      {
+        "part": "upper jade tip",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.458816926335024e-05
+      },
+      {
+        "part": "lower jade tip",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00010002833298652075
+      },
+      {
+        "part": "beak upper gold edge",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.057809642599633e-05
+      },
+      {
+        "part": "rear inner jade",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0007833773684449321
+      },
+      {
+        "part": "beak frame connector",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0003177426653988309
+      },
+      {
+        "part": "triangle frame outer",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00024947938251598984
+      },
+      {
+        "part": "triangle jade inset",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.361926956871155e-05
+      },
+      {
+        "part": "crane head crest",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0011396674669724887
+      },
+      {
+        "part": "crane green crest",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00021795929766490557
+      },
+      {
+        "part": "crane eye",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.1767316438268859e-06
+      },
+      {
+        "part": "crane shoulder swirl",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.1269388825843e-05
+      },
+      {
+        "part": "shoulder scroll",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.27629623175505e-06
+      },
+      {
+        "part": "rear neck",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0004889518811558644
+      },
+      {
+        "part": "stock upper",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00010908796828215053
+      },
+      {
+        "part": "stock lower",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00011593181003051563
+      },
+      {
+        "part": "stock end",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.460695607256757e-05
+      },
+      {
+        "part": "rear band 1168",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.527528958925398e-05
+      },
+      {
+        "part": "rear band 1196",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.527529086834323e-05
+      },
+      {
+        "part": "lance cell core",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0007392119286483784
+      },
+      {
+        "part": "cell ring 801",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00010525720182381349
+      },
+      {
+        "part": "cell ring 950",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00010525726186169456
+      },
+      {
+        "part": "cell mount",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0073252528474155e-05
+      },
+      {
+        "part": "cell lotus 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.330373309664886e-06
+      },
+      {
+        "part": "cell lotus 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.330373795325083e-06
+      },
+      {
+        "part": "cell lotus 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.330372629318941e-06
+      },
+      {
+        "part": "bolt eye detail",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.82483899195638e-06
+      }
+    ],
+    "retiredCosmeticNodes": [
+      "emitter barrel",
+      "emitter core",
+      "emitter rim",
+      "fork energy",
+      "fork energy.001",
+      "front bead",
+      "front tower",
+      "grip",
+      "lance fork",
+      "lance fork.001",
+      "lower frame",
+      "rear sight base",
+      "rear sight ear",
+      "rear sight ear.001",
+      "receiver panel",
+      "shoulder stock",
+      "stock neck"
+    ],
+    "retainedNodes": [],
+    "renderProof": {
+      "side": ".audit/fps-blueprint-pilot-laser_lance-side.png",
+      "cosmetic-side": ".audit/fps-blueprint-pilot-laser_lance-cosmetic-side.png",
+      "reverse": ".audit/fps-blueprint-pilot-laser_lance-reverse.png",
+      "top": ".audit/fps-blueprint-pilot-laser_lance-top.png",
+      "underside": ".audit/fps-blueprint-pilot-laser_lance-underside.png",
+      "front": ".audit/fps-blueprint-pilot-laser_lance-front.png",
+      "three-quarter": ".audit/fps-blueprint-pilot-laser_lance-three-quarter.png",
+      "Reload-0.5": ".audit/fps-blueprint-pilot-laser_lance-reload-0.5.png",
+      "Reload-1.0": ".audit/fps-blueprint-pilot-laser_lance-reload-1.0.png"
+    },
+    "nodeJsonExact": true,
+    "originalAccessorsExact": true,
+    "originalBinaryPrefixExact": true,
+    "sourceVisibleBounds": {
+      "min": [
+        -0.061000000685453415,
+        -0.20999999344348907,
+        -1.0175000429153442
+      ],
+      "max": [
+        0.05900000035762787,
+        0.14000000059604645,
+        0.3400000035762787
+      ],
+      "dimensions": [
+        0.12000000104308128,
+        0.3499999940395355,
+        1.357500046491623
+      ]
+    },
+    "outputVisibleBounds": {
+      "min": [
+        -0.06599999964237213,
+        -0.12449999898672104,
+        -1.0159274339675903
+      ],
+      "max": [
+        0.05249999836087227,
+        0.10559999942779541,
+        0.33477017283439636
+      ],
+      "dimensions": [
+        0.1184999980032444,
+        0.23009999841451645,
+        1.3506976068019867
+      ]
+    },
+    "dimensionRatios": [
+      0.9874999747766805,
+      0.6574285780945603,
+      0.9949889948753838
+    ],
+    "centralSightRayOccluders": [],
+    "provenance": {
+      "schema": 1,
+      "mode": "rendered",
+      "buildInputSha": "30a78e14641163e7952783471b43566e2eba9f4f7053511a547ca8838d0c7c76",
+      "builderSha": "ac92f1a1d2fb48fc7b9a235a81a51178d72b7208f5b7cdcf2f7f2d9925587c90",
+      "canonicalizerSha": "ce3712a7b0deb083ee1ab9e7d31148e513ce345dcd20ea44e742f64fec085282",
+      "sourceSha": "800d8caec24d3dcfc83c9c0d44695d3778cebc2e0dbe02dbef6efb1964d03e65",
+      "outputSha": "6162c24d579efdedacdc15a72fe204286a77c8aa612f74770e7081a1b5f0b886",
+      "blend": {
+        "path": "assets/fps/dongle-laser_lance-design-v1.blend",
+        "sha256": "d4ae115f3ec89814452ab53eb71e1de46de742f645e6e3a232db8cfa99db717e"
+      },
+      "renderProof": {
+        "side": {
+          "path": ".audit/fps-blueprint-pilot-laser_lance-side.png",
+          "sha256": "9d12e3dba51913449c6aba537f0f28c7c81a7225f85c87170a19c8f2a62e15af"
+        },
+        "cosmetic-side": {
+          "path": ".audit/fps-blueprint-pilot-laser_lance-cosmetic-side.png",
+          "sha256": "e03735cf76a61da3b2b5d9a0931ac75c24d0edd6de5b589b80328d4940aa3bd8"
+        },
+        "reverse": {
+          "path": ".audit/fps-blueprint-pilot-laser_lance-reverse.png",
+          "sha256": "85f17efb85643f739fbc34a147315b45cb594d8e262eb123323badb338b9b761"
+        },
+        "top": {
+          "path": ".audit/fps-blueprint-pilot-laser_lance-top.png",
+          "sha256": "15a7c8fd177f26c4dc6842f9e4500c557703cebb40105450439fb36688d16644"
+        },
+        "underside": {
+          "path": ".audit/fps-blueprint-pilot-laser_lance-underside.png",
+          "sha256": "e0c3ccf8690b30e172e87383d47650534f60e567f4be364454dbf7774bc75aa5"
+        },
+        "front": {
+          "path": ".audit/fps-blueprint-pilot-laser_lance-front.png",
+          "sha256": "925a793919b4223aa5f33eb5f6a5a8e704f3b107187aba4facb07f53ca9189cd"
+        },
+        "three-quarter": {
+          "path": ".audit/fps-blueprint-pilot-laser_lance-three-quarter.png",
+          "sha256": "038ff2df33b9661c1f509d19835e00441a43cf77cd141d84d3fe5d820acfbf40"
+        },
+        "Reload-0.5": {
+          "path": ".audit/fps-blueprint-pilot-laser_lance-reload-0.5.png",
+          "sha256": "c0699c38069dac760f9f200185b4d3c779ba044dd1b8976581e364bab015af07"
+        },
+        "Reload-1.0": {
+          "path": ".audit/fps-blueprint-pilot-laser_lance-reload-1.0.png",
+          "sha256": "cf5885ad341fd42f949e7eb8d7092344bde33f46b8d9851c2fc4a4d7201e4fa2"
+        }
+      }
+    }
+  },
+  "retiredNodes": [
+    {
+      "node": "emitter barrel",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "upper spear",
+        "lower spear",
+        "upper jade tip",
+        "lower jade tip",
+        "beak upper gold edge",
+        "rear inner jade",
+        "beak frame connector",
+        "triangle frame outer",
+        "triangle jade inset",
+        "crane head crest",
+        "crane green crest",
+        "crane eye",
+        "crane shoulder swirl",
+        "shoulder scroll",
+        "rear neck",
+        "stock upper",
+        "stock lower",
+        "stock end",
+        "rear band 1168",
+        "rear band 1196"
+      ]
+    },
+    {
+      "node": "emitter core",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "upper spear",
+        "lower spear",
+        "upper jade tip",
+        "lower jade tip",
+        "beak upper gold edge",
+        "rear inner jade",
+        "beak frame connector",
+        "triangle frame outer",
+        "triangle jade inset",
+        "crane head crest",
+        "crane green crest",
+        "crane eye",
+        "crane shoulder swirl",
+        "shoulder scroll",
+        "rear neck",
+        "stock upper",
+        "stock lower",
+        "stock end",
+        "rear band 1168",
+        "rear band 1196"
+      ]
+    },
+    {
+      "node": "emitter rim",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "upper spear",
+        "lower spear",
+        "upper jade tip",
+        "lower jade tip",
+        "beak upper gold edge",
+        "rear inner jade",
+        "beak frame connector",
+        "triangle frame outer",
+        "triangle jade inset",
+        "crane head crest",
+        "crane green crest",
+        "crane eye",
+        "crane shoulder swirl",
+        "shoulder scroll",
+        "rear neck",
+        "stock upper",
+        "stock lower",
+        "stock end",
+        "rear band 1168",
+        "rear band 1196"
+      ]
+    },
+    {
+      "node": "fork energy",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "upper spear",
+        "lower spear",
+        "upper jade tip",
+        "lower jade tip",
+        "beak upper gold edge",
+        "rear inner jade",
+        "beak frame connector",
+        "triangle frame outer",
+        "triangle jade inset",
+        "crane head crest",
+        "crane green crest",
+        "crane eye",
+        "crane shoulder swirl",
+        "shoulder scroll",
+        "rear neck",
+        "stock upper",
+        "stock lower",
+        "stock end",
+        "rear band 1168",
+        "rear band 1196"
+      ]
+    },
+    {
+      "node": "fork energy.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "upper spear",
+        "lower spear",
+        "upper jade tip",
+        "lower jade tip",
+        "beak upper gold edge",
+        "rear inner jade",
+        "beak frame connector",
+        "triangle frame outer",
+        "triangle jade inset",
+        "crane head crest",
+        "crane green crest",
+        "crane eye",
+        "crane shoulder swirl",
+        "shoulder scroll",
+        "rear neck",
+        "stock upper",
+        "stock lower",
+        "stock end",
+        "rear band 1168",
+        "rear band 1196"
+      ]
+    },
+    {
+      "node": "front bead",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "upper spear",
+        "lower spear",
+        "upper jade tip",
+        "lower jade tip",
+        "beak upper gold edge",
+        "rear inner jade",
+        "beak frame connector",
+        "triangle frame outer",
+        "triangle jade inset",
+        "crane head crest",
+        "crane green crest",
+        "crane eye",
+        "crane shoulder swirl",
+        "shoulder scroll",
+        "rear neck",
+        "stock upper",
+        "stock lower",
+        "stock end",
+        "rear band 1168",
+        "rear band 1196"
+      ]
+    },
+    {
+      "node": "front tower",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "upper spear",
+        "lower spear",
+        "upper jade tip",
+        "lower jade tip",
+        "beak upper gold edge",
+        "rear inner jade",
+        "beak frame connector",
+        "triangle frame outer",
+        "triangle jade inset",
+        "crane head crest",
+        "crane green crest",
+        "crane eye",
+        "crane shoulder swirl",
+        "shoulder scroll",
+        "rear neck",
+        "stock upper",
+        "stock lower",
+        "stock end",
+        "rear band 1168",
+        "rear band 1196"
+      ]
+    },
+    {
+      "node": "grip",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "upper spear",
+        "lower spear",
+        "upper jade tip",
+        "lower jade tip",
+        "beak upper gold edge",
+        "rear inner jade",
+        "beak frame connector",
+        "triangle frame outer",
+        "triangle jade inset",
+        "crane head crest",
+        "crane green crest",
+        "crane eye",
+        "crane shoulder swirl",
+        "shoulder scroll",
+        "rear neck",
+        "stock upper",
+        "stock lower",
+        "stock end",
+        "rear band 1168",
+        "rear band 1196"
+      ]
+    },
+    {
+      "node": "lance fork",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "upper spear",
+        "lower spear",
+        "upper jade tip",
+        "lower jade tip",
+        "beak upper gold edge",
+        "rear inner jade",
+        "beak frame connector",
+        "triangle frame outer",
+        "triangle jade inset",
+        "crane head crest",
+        "crane green crest",
+        "crane eye",
+        "crane shoulder swirl",
+        "shoulder scroll",
+        "rear neck",
+        "stock upper",
+        "stock lower",
+        "stock end",
+        "rear band 1168",
+        "rear band 1196"
+      ]
+    },
+    {
+      "node": "lance fork.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "upper spear",
+        "lower spear",
+        "upper jade tip",
+        "lower jade tip",
+        "beak upper gold edge",
+        "rear inner jade",
+        "beak frame connector",
+        "triangle frame outer",
+        "triangle jade inset",
+        "crane head crest",
+        "crane green crest",
+        "crane eye",
+        "crane shoulder swirl",
+        "shoulder scroll",
+        "rear neck",
+        "stock upper",
+        "stock lower",
+        "stock end",
+        "rear band 1168",
+        "rear band 1196"
+      ]
+    },
+    {
+      "node": "lower frame",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "upper spear",
+        "lower spear",
+        "upper jade tip",
+        "lower jade tip",
+        "beak upper gold edge",
+        "rear inner jade",
+        "beak frame connector",
+        "triangle frame outer",
+        "triangle jade inset",
+        "crane head crest",
+        "crane green crest",
+        "crane eye",
+        "crane shoulder swirl",
+        "shoulder scroll",
+        "rear neck",
+        "stock upper",
+        "stock lower",
+        "stock end",
+        "rear band 1168",
+        "rear band 1196"
+      ]
+    },
+    {
+      "node": "rear sight base",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "upper spear",
+        "lower spear",
+        "upper jade tip",
+        "lower jade tip",
+        "beak upper gold edge",
+        "rear inner jade",
+        "beak frame connector",
+        "triangle frame outer",
+        "triangle jade inset",
+        "crane head crest",
+        "crane green crest",
+        "crane eye",
+        "crane shoulder swirl",
+        "shoulder scroll",
+        "rear neck",
+        "stock upper",
+        "stock lower",
+        "stock end",
+        "rear band 1168",
+        "rear band 1196"
+      ]
+    },
+    {
+      "node": "rear sight ear",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "upper spear",
+        "lower spear",
+        "upper jade tip",
+        "lower jade tip",
+        "beak upper gold edge",
+        "rear inner jade",
+        "beak frame connector",
+        "triangle frame outer",
+        "triangle jade inset",
+        "crane head crest",
+        "crane green crest",
+        "crane eye",
+        "crane shoulder swirl",
+        "shoulder scroll",
+        "rear neck",
+        "stock upper",
+        "stock lower",
+        "stock end",
+        "rear band 1168",
+        "rear band 1196"
+      ]
+    },
+    {
+      "node": "rear sight ear.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "upper spear",
+        "lower spear",
+        "upper jade tip",
+        "lower jade tip",
+        "beak upper gold edge",
+        "rear inner jade",
+        "beak frame connector",
+        "triangle frame outer",
+        "triangle jade inset",
+        "crane head crest",
+        "crane green crest",
+        "crane eye",
+        "crane shoulder swirl",
+        "shoulder scroll",
+        "rear neck",
+        "stock upper",
+        "stock lower",
+        "stock end",
+        "rear band 1168",
+        "rear band 1196"
+      ]
+    },
+    {
+      "node": "receiver panel",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "upper spear",
+        "lower spear",
+        "upper jade tip",
+        "lower jade tip",
+        "beak upper gold edge",
+        "rear inner jade",
+        "beak frame connector",
+        "triangle frame outer",
+        "triangle jade inset",
+        "crane head crest",
+        "crane green crest",
+        "crane eye",
+        "crane shoulder swirl",
+        "shoulder scroll",
+        "rear neck",
+        "stock upper",
+        "stock lower",
+        "stock end",
+        "rear band 1168",
+        "rear band 1196"
+      ]
+    },
+    {
+      "node": "shoulder stock",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "upper spear",
+        "lower spear",
+        "upper jade tip",
+        "lower jade tip",
+        "beak upper gold edge",
+        "rear inner jade",
+        "beak frame connector",
+        "triangle frame outer",
+        "triangle jade inset",
+        "crane head crest",
+        "crane green crest",
+        "crane eye",
+        "crane shoulder swirl",
+        "shoulder scroll",
+        "rear neck",
+        "stock upper",
+        "stock lower",
+        "stock end",
+        "rear band 1168",
+        "rear band 1196"
+      ]
+    },
+    {
+      "node": "stock neck",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "upper spear",
+        "lower spear",
+        "upper jade tip",
+        "lower jade tip",
+        "beak upper gold edge",
+        "rear inner jade",
+        "beak frame connector",
+        "triangle frame outer",
+        "triangle jade inset",
+        "crane head crest",
+        "crane green crest",
+        "crane eye",
+        "crane shoulder swirl",
+        "shoulder scroll",
+        "rear neck",
+        "stock upper",
+        "stock lower",
+        "stock end",
+        "rear band 1168",
+        "rear band 1196"
+      ]
+    }
+  ]
+}

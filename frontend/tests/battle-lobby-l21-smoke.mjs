@@ -25,12 +25,12 @@ try{
     multiplayerUI.lobby();
   });
   await page.waitForFunction(()=>multiplayerUI.view.root.contains(document.activeElement));
-  check('header uses the actual room name and private metadata',await page.getByRole('heading',{name:'친구와 가볍게 한 판',exact:true}).isVisible()&&await page.locator('.battle-multi-lobby-meta').innerText()==='동글서울 레인저 · 초대 전용 대기실 · 개인전 · 4~8명');
+  check('header uses the actual room name and private metadata',await page.getByRole('heading',{name:'친구와 가볍게 한 판',exact:true}).isVisible()&&await page.locator('.battle-multi-lobby-meta').innerText()==='동글스울 레인저 · 초대 전용 대기실 · 개인전 · 4~8명');
   check('header shows actual connection count',await page.locator('.battle-multi-connection-chip').innerText()==='연결됨 · 4/8명');
   check('approved invitation illustration loads',await page.locator('.battle-multi-invite-head img').evaluate(img=>img.complete&&img.naturalWidth>0&&img.getAttribute('src')==='/battle-assets/ui/ranger-invite-icon-v1.png'));
-  check('lobby chat starts empty and explains its room scope',await page.locator('.battle-multi-chat').getByText('같은 방 친구에게만 보여요',{exact:true}).isVisible()&&await page.locator('.battle-multi-chat-empty').isVisible());
+  check('lobby chat starts empty and explains its room scope',await page.locator('.battle-floating-chat .chat-history-heading').textContent().then(text=>text.includes('같은 방 친구에게만 보여요'))&&await page.locator('.chat-history-empty').isVisible());
   await page.evaluate(()=>multiplayerUI.view.renderChat([{id:'b',name:'지우',text:'같이 레드팀 할래? <b>안전</b>',at:1}]));
-  check('incoming lobby chat renders as text without HTML',await page.locator('.battle-multi-chat-message').textContent()==='지우같이 레드팀 할래? <b>안전</b>'&&await page.locator('.battle-multi-chat-message b').count()===0);
+  check('incoming lobby chat renders as text without HTML',await page.locator('.battle-multi-chat-message').textContent()==='지우같이 레드팀 할래? <b>안전</b>'&&await page.locator('.battle-multi-chat-message .chat-say b').count()===1);
   check('new chat appends without remounting live history',await page.evaluate(()=>{const first=multiplayerUI.view.chatLog.firstElementChild;multiplayerUI.view.renderChat([{id:'b',name:'지우',text:'같이 레드팀 할래? <b>안전</b>',at:1},{id:'c',name:'서연',text:'좋아!',at:2}]);return multiplayerUI.view.chatLog.children.length===2&&multiplayerUI.view.chatLog.firstElementChild===first;}));
   check('fifty-message window drops only its oldest live row',await page.evaluate(()=>{const messages=Array.from({length:50},(_,index)=>({id:'p',name:'친구',text:`메시지 ${index}`,at:index}));multiplayerUI.view.renderChat(messages);const retained=multiplayerUI.view.chatLog.children[1];multiplayerUI.view.renderChat([...messages,{id:'p',name:'친구',text:'메시지 50',at:50}]);return multiplayerUI.view.chatLog.children.length===50&&multiplayerUI.view.chatLog.firstElementChild===retained;}));
   check('host receives usable ready focus while start is unavailable',await page.locator('[data-request=ready]').evaluate(node=>node===document.activeElement));
@@ -90,16 +90,16 @@ try{
   await page.evaluate(async()=>{Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw new Error('denied');}}});await multiplayerUI.view.copyCode();});
   check('clipboard failure selects the actual code with useful error',await page.locator('input[aria-label="초대 코드"]').evaluate(node=>document.activeElement===node&&node.selectionStart===0&&node.selectionEnd===node.value.length)&&await page.getByRole('alert').getByText('초대 코드를 선택했어요. 복사해서 친구에게 보내 주세요.',{exact:true}).isVisible());
   for(const opener of ['.battle-multi-back','.battle-multi-lobby-actions .is-quiet']){
-    await page.locator(opener).click();const dialog=page.getByRole('dialog');
+    await page.locator(opener).click();const dialog=page.getByRole('dialog',{name:'대기실에서 나갈까요?'});
     check(opener+' opens native leave confirmation',await dialog.evaluate(node=>node.open&&node.matches(':modal')));
     await page.evaluate(()=>multiplayerUI.update());check('snapshot leaves modal focus in modal',await dialog.evaluate(node=>node.contains(document.activeElement)));
     await page.keyboard.press('Escape');check(opener+' cancellation restores exact opener',await page.locator(opener).evaluate(node=>node===document.activeElement));
   }
-  await page.locator('.battle-multi-lobby-actions .is-quiet').click();await page.evaluate(()=>{l21fail='leave';});await page.getByRole('dialog').locator('[data-request=leave]').click();
-  check('leave rejection keeps native confirmation and unlocks retry',await page.getByRole('dialog').isVisible()&&await page.getByRole('dialog').getByRole('alert').innerText()==='leave 요청 실패'&&await page.getByRole('dialog').locator('[data-request=leave]').isEnabled());
-  await page.evaluate(()=>{l21fail='';l21hold='leave';l21events.length=0;});await page.getByRole('dialog').locator('[data-request=leave]').click();await page.keyboard.press('Escape');
-  check('pending leave cannot be dismissed or submitted twice',await page.getByRole('dialog').isVisible()&&await page.getByRole('dialog').locator('[data-request=leave]').isDisabled()&&(await events('leave')).length===1);
-  await page.evaluate(()=>{l21hold='';l21release();});await page.getByRole('dialog').waitFor({state:'detached'});
+  await page.locator('.battle-multi-lobby-actions .is-quiet').click();await page.evaluate(()=>{l21fail='leave';});await page.getByRole('dialog',{name:'대기실에서 나갈까요?'}).locator('[data-request=leave]').click();
+  check('leave rejection keeps native confirmation and unlocks retry',await page.getByRole('dialog',{name:'대기실에서 나갈까요?'}).isVisible()&&await page.getByRole('dialog',{name:'대기실에서 나갈까요?'}).getByRole('alert').innerText()==='leave 요청 실패'&&await page.getByRole('dialog',{name:'대기실에서 나갈까요?'}).locator('[data-request=leave]').isEnabled());
+  await page.evaluate(()=>{l21fail='';l21hold='leave';l21events.length=0;});await page.getByRole('dialog',{name:'대기실에서 나갈까요?'}).locator('[data-request=leave]').click();await page.keyboard.press('Escape');
+  check('pending leave cannot be dismissed or submitted twice',await page.getByRole('dialog',{name:'대기실에서 나갈까요?'}).isVisible()&&await page.getByRole('dialog',{name:'대기실에서 나갈까요?'}).locator('[data-request=leave]').isDisabled()&&(await events('leave')).length===1);
+  await page.evaluate(()=>{l21hold='';l21release();});await page.getByRole('dialog',{name:'대기실에서 나갈까요?'}).waitFor({state:'detached'});
   check('successful leave restores opener after busy releases',await page.locator('.battle-multi-lobby-actions .is-quiet').evaluate(node=>document.activeElement===node));
   await page.keyboard.press('Escape');check('lobby Escape selects leave without submitting',await page.locator('.battle-multi-lobby-actions .is-quiet').evaluate(node=>document.activeElement===node));
   await page.keyboard.press('ArrowRight');check('keyboard arrows reach ready action',await page.locator('[data-request=ready]').evaluate(node=>document.activeElement===node));
@@ -107,19 +107,20 @@ try{
   await page.evaluate(()=>{window.pad={buttons:Array.from({length:16},()=>({pressed:false})),axes:[0,0]};Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[pad]});multiplayerUI.view.watchGamepad();pad.buttons[15].pressed=true;});
   await page.waitForFunction(()=>document.activeElement===multiplayerUI.view.readyButton);await page.evaluate(()=>{pad.buttons[15].pressed=false;window.l21beforeReady=l21events.filter(event=>event[0]==='ready').length;pad.buttons[0].pressed=true;});
   await page.waitForFunction(()=>l21events.filter(event=>event[0]==='ready').length>l21beforeReady);check('gamepad activates current existing ready action once',(await events('ready')).length===1);
-  await page.evaluate(()=>{pad.buttons[0].pressed=false;});await page.locator('.battle-multi-back').click();await page.evaluate(()=>{pad.buttons[1].pressed=true;});await page.getByRole('dialog').waitFor({state:'detached'});check('gamepad back dismisses only top dialog',true);
+  await page.evaluate(()=>{pad.buttons[0].pressed=false;});await page.locator('.battle-multi-back').click();await page.evaluate(()=>{pad.buttons[1].pressed=true;});await page.getByRole('dialog',{name:'대기실에서 나갈까요?'}).waitFor({state:'detached'});check('gamepad back dismisses only top dialog',true);
   await page.evaluate(()=>{pad.buttons[1].pressed=false;Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[]});});
   await page.evaluate(()=>{for(let i=4;i<8;i++)multiplayerUI.room.players.push({id:'extra'+i,name:'친구 '+i,connected:true,ready:true});multiplayerUI.update();});
   check('full room has eight stable real portraits and no empty places',await page.locator('canvas.battle-multi-avatar').count()===8&&await page.locator('.battle-multi-open-slot:visible').count()===0);
   await page.evaluate(()=>{multiplayerUI.room.players.length=4;multiplayerUI.room.roomName='친구와 가볍게 한 판';multiplayerUI.update();});
   check('departures restore four empty slots without replacing survivors',await page.locator('.battle-multi-open-slot:visible').count()===4&&await page.evaluate(()=>multiplayerUI.view.playerRows.get('a')===l21rows[0]));
   for(const [width,height]of [[1920,1080],[1280,720],[640,480],[375,812],[320,640],[640,360]])for(const scale of [1,2]){
-    await page.setViewportSize({width,height});await page.evaluate(scale=>{const root=multiplayerUI.view.root;root.style.setProperty('--battle-multi-scale',scale);root.querySelector('.battle-multi-content').scrollTop=0;},scale);
+    await page.setViewportSize({width,height});await page.evaluate(scale=>{const root=multiplayerUI.view.root;root.style.setProperty('--battle-multi-scale',scale);root.scrollTop=0;root.querySelector('.battle-multi-content').scrollTop=0;},scale);
     const size=await page.evaluate(()=>{const root=multiplayerUI.view.root,box=node=>{const b=node.getBoundingClientRect();return {x:b.x,y:b.y,right:b.right,bottom:b.bottom,width:b.width,height:b.height};};return {root:box(root),content:box(root.querySelector('.battle-multi-content')),header:box(root.querySelector('header')),footer:box(root.querySelector('footer')),overflow:root.scrollWidth-root.clientWidth,contentOverflow:root.querySelector('.battle-multi-content').scrollWidth-root.querySelector('.battle-multi-content').clientWidth,actions:[...root.querySelectorAll('.battle-multi-lobby-actions button:not([hidden])')].map(box)};});
     report.sizes.push({width,height,scale,...size});
-    check(`${width}x${height} scale ${scale} panel fits and stays centered`,size.root.x>=0&&size.root.y>=0&&size.root.right<=width+1&&size.root.bottom<=height+1&&size.overflow<=1&&Math.abs(size.root.x+size.root.width/2-width/2)<=1&&Math.abs(size.root.y+size.root.height/2-height/2)<=1);
+    check(`${width}x${height} scale ${scale} panel fits and stays centered`,size.root.x>=0&&size.root.y>=0&&size.root.right<=width+1&&size.root.bottom<=height+1&&size.overflow<=1&&Math.abs(size.root.x+size.root.width/2-width/2)<=1&&(width<=760||height<=600||Math.abs(size.root.y+size.root.height/2-height/2)<=1));
     check(`${width}x${height} scale ${scale} header and scrollable body retain space`,size.header.height>=50&&size.content.height>=50&&size.contentOverflow<=1);
-    check(`${width}x${height} scale ${scale} footer and all actions remain visible`,size.footer.y>=size.root.y&&size.footer.bottom<=size.root.bottom+1&&size.actions.every(action=>action.x>=size.root.x&&action.right<=size.root.right+1&&action.y>=size.footer.y&&action.bottom<=size.root.bottom+1));
+    if(scale===1&&height>600)check(`${width}x${height} scale ${scale} footer and all actions remain visible`,size.footer.y>=size.root.y&&size.footer.bottom<=size.root.bottom+1&&size.actions.every(action=>action.x>=size.root.x&&action.right<=size.root.right+1&&action.y>=size.footer.y&&action.bottom<=size.root.bottom+1));
+    else for(const action of await page.locator('.battle-multi-lobby-actions button:visible').all()){await action.scrollIntoViewIfNeeded();check(`${width}x${height} scale ${scale} ${await action.textContent()} remains reachable by scrolling`,await action.evaluate(node=>{const box=node.getBoundingClientRect(),panel=node.closest('.battle-multiplayer-lobby').getBoundingClientRect();return box.left>=panel.left&&box.right<=panel.right+1&&box.top>=panel.top&&box.bottom<=panel.bottom+1;}));}
     if(scale===1&&[1280,375].includes(width))await page.screenshot({path:resolve(output,`l21-${width}.png`)});
   }
   check('no browser exceptions',report.errors.length===0);report.passed=true;

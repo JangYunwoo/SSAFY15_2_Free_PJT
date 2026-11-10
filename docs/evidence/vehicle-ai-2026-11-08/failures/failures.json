@@ -1,0 +1,723 @@
+[
+ {
+  "run": "regression-run-1",
+  "sampleId": "A-drawing-outline",
+  "expect": "pass",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "template",
+  "qualityFailures": [
+   "TOO_THIN"
+  ],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "single-view"
+  },
+  "jobId": "d09d011f-6980-481b-8803-7ab70552d19b"
+ },
+ {
+  "run": "regression-run-1",
+  "sampleId": "A-photo-small-car",
+  "expect": "pass",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "template",
+  "qualityFailures": [
+   "SILHOUETTE_MISMATCH"
+  ],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "single-view"
+  },
+  "jobId": "a3dd4afb-e786-409f-bd97-993be76d271a"
+ },
+ {
+  "run": "regression-run-1",
+  "share": {
+   "sampleId": "A-photo-blue-highlight-shadow",
+   "jobId": "98bbd2ca-8b37-49c0-9ee2-7547bb131d78",
+   "error": "POST /generation-jobs/98bbd2ca-8b37-49c0-9ee2-7547bb131d78/save 409 VEHICLE_GRADE_LIMIT 기본 등급 탈것은 5대까지 가질 수 있어요. 안 타는 기본 탈것을 지운 뒤에 해 주세요.",
+   "ok": false
+  }
+ },
+ {
+  "run": "regression-run-1",
+  "share": {
+   "sampleId": "A-photo-green-on-orange",
+   "jobId": "40c1c76d-299e-47e7-b9ca-431256218bf4",
+   "error": "POST /generation-jobs/40c1c76d-299e-47e7-b9ca-431256218bf4/save 409 VEHICLE_GRADE_LIMIT 기본 등급 탈것은 5대까지 가질 수 있어요. 안 타는 기본 탈것을 지운 뒤에 해 주세요.",
+   "ok": false
+  }
+ },
+ {
+  "run": "regression-run-1",
+  "share": {
+   "sampleId": "A-photo-red-car",
+   "jobId": "afb19916-3001-4fd7-a132-29e472119bf0",
+   "error": "POST /generation-jobs/afb19916-3001-4fd7-a132-29e472119bf0/save 409 VEHICLE_GRADE_LIMIT 기본 등급 탈것은 5대까지 가질 수 있어요. 안 타는 기본 탈것을 지운 뒤에 해 주세요.",
+   "ok": false
+  }
+ },
+ {
+  "run": "regression-run-1",
+  "share": {
+   "sampleId": "A-photo-small-car",
+   "jobId": "a3dd4afb-e786-409f-bd97-993be76d271a",
+   "error": "POST /generation-jobs/a3dd4afb-e786-409f-bd97-993be76d271a/save 409 VEHICLE_GRADE_LIMIT 기본 등급 탈것은 5대까지 가질 수 있어요. 안 타는 기본 탈것을 지운 뒤에 해 주세요.",
+   "ok": false
+  }
+ },
+ {
+  "run": "regression-run-1",
+  "share": {
+   "sampleId": "A-photo-yellow-stripe",
+   "jobId": "13f43c15-854c-42d4-a61f-72ee8d563dd9",
+   "error": "POST /generation-jobs/13f43c15-854c-42d4-a61f-72ee8d563dd9/save 409 VEHICLE_GRADE_LIMIT 기본 등급 탈것은 5대까지 가질 수 있어요. 안 타는 기본 탈것을 지운 뒤에 해 주세요.",
+   "ok": false
+  }
+ },
+ {
+  "run": "regression-run-2",
+  "sampleId": "A-drawing-outline",
+  "expect": "pass",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "template",
+  "qualityFailures": [
+   "TOO_THIN"
+  ],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "single-view"
+  },
+  "jobId": "acbdee15-180b-4850-8204-b17c6801480d"
+ },
+ {
+  "run": "regression-run-2",
+  "sampleId": "A-photo-small-car",
+  "expect": "pass",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "template",
+  "qualityFailures": [
+   "SILHOUETTE_MISMATCH"
+  ],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "single-view"
+  },
+  "jobId": "49fd1fb7-befd-484c-9e65-afbc434a2f2e"
+ },
+ {
+  "run": "regression-run-3",
+  "sampleId": "A-drawing-outline",
+  "expect": "pass",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "template",
+  "qualityFailures": [
+   "TOO_THIN"
+  ],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "single-view"
+  },
+  "jobId": "8e00bcc7-fff6-4426-bdfa-1dd5df05cbd0"
+ },
+ {
+  "run": "regression-run-4",
+  "sampleId": "A-drawing-outline",
+  "expect": "pass",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "template",
+  "qualityFailures": [
+   "TOO_THIN"
+  ],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "single-view"
+  },
+  "jobId": "d34c21fa-9863-422b-a93f-4be284e32d25"
+ },
+ {
+  "run": "realworld-run-1",
+  "sampleId": "B-real-c02",
+  "expect": "pass",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "template",
+  "qualityFailures": [
+   "SILHOUETTE_MISMATCH"
+  ],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "single-view"
+  },
+  "jobId": "aefe8ee9-f572-41ee-bd04-53c7bc67432f"
+ },
+ {
+  "run": "realworld-run-1",
+  "sampleId": "B-real-c04",
+  "expect": "pass",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "template",
+  "qualityFailures": [
+   "SILHOUETTE_MISMATCH"
+  ],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "single-view"
+  },
+  "jobId": "fbae63ec-b740-4e06-886d-ca3d0110bd2f"
+ },
+ {
+  "run": "realworld-run-1",
+  "sampleId": "B-real-c05",
+  "expect": "pass",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "template",
+  "qualityFailures": [
+   "SILHOUETTE_MISMATCH"
+  ],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "single-view"
+  },
+  "jobId": "ac629e2b-4f69-4ac2-8f94-3c8eb1d4fb1d"
+ },
+ {
+  "run": "realworld-run-1",
+  "sampleId": "B-real-c06",
+  "expect": "pass",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "template",
+  "qualityFailures": [
+   "SILHOUETTE_MISMATCH"
+  ],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "single-view"
+  },
+  "jobId": "9d39a06c-0775-4fda-96ed-0966c8af44bd"
+ },
+ {
+  "run": "realworld-run-1",
+  "sampleId": "B-real-c07",
+  "expect": "pass",
+  "outcome": "reject",
+  "status": "FAILED",
+  "errorCode": "OUTPUT_BOUNDS_INVALID",
+  "errorMessage": "차 크기나 위치가 규격을 벗어났어요. 다른 그림으로 다시 시도해 주세요. (RejectedOutput: heightM=2.828 outside [0.6, 2.8])",
+  "jobId": "70dbae11-632f-4562-81a5-4f28b954232b"
+ },
+ {
+  "run": "realworld-run-1",
+  "sampleId": "B-real-c08",
+  "expect": "pass",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "template",
+  "qualityFailures": [
+   "TOO_WIDE",
+   "SILHOUETTE_MISMATCH"
+  ],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "single-view"
+  },
+  "jobId": "7f7db2c6-11d5-4151-ba0c-ff1bd22c0699"
+ },
+ {
+  "run": "realworld-run-1",
+  "sampleId": "B-pair-s6-04",
+  "expect": "pass",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "template",
+  "qualityFailures": [
+   "TOO_WIDE",
+   "SILHOUETTE_MISMATCH"
+  ],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "single-view"
+  },
+  "jobId": "3e0ea2d0-8908-4bdb-8b23-13b0452a48ff"
+ },
+ {
+  "run": "realworld-run-1",
+  "sampleId": "B-real-c09",
+  "expect": "pass",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "template",
+  "qualityFailures": [
+   "TOO_TALL",
+   "NO_WHEELS",
+   "SILHOUETTE_MISMATCH"
+  ],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "single-view"
+  },
+  "jobId": "4f2a8391-b17d-49b4-9c5e-de355e915411"
+ },
+ {
+  "run": "realworld-run-1",
+  "sampleId": "B-real-c10",
+  "expect": "pass",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "template",
+  "qualityFailures": [
+   "NO_WHEELS",
+   "SILHOUETTE_MISMATCH"
+  ],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "single-view"
+  },
+  "jobId": "0e3536b2-2c89-42c4-9172-6b522e1d1527"
+ },
+ {
+  "run": "realworld-run-1",
+  "sampleId": "B-real-c11",
+  "expect": "pass",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "template",
+  "qualityFailures": [
+   "TOO_TALL",
+   "TOO_WIDE",
+   "NO_WHEELS"
+  ],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "single-view"
+  },
+  "jobId": "07698ce2-fe33-4168-bd35-f2d59aff1f4b"
+ },
+ {
+  "run": "realworld-run-2",
+  "sampleId": "B-real-c07",
+  "expect": "pass",
+  "outcome": "reject",
+  "status": "FAILED",
+  "errorCode": "OUTPUT_BOUNDS_INVALID",
+  "errorMessage": "차 크기나 위치가 규격을 벗어났어요. 다른 그림으로 다시 시도해 주세요. (RejectedOutput: heightM=2.828 outside [0.6, 2.8])",
+  "jobId": "cd665b68-8921-4073-a1f7-a5062d42cd30"
+ },
+ {
+  "run": "realworld-run-2",
+  "sampleId": "B-real-c08",
+  "expect": "pass",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "template",
+  "qualityFailures": [
+   "TOO_WIDE"
+  ],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "single-view"
+  },
+  "jobId": "8beec31a-5213-4d1e-815c-85c9b5c0d999"
+ },
+ {
+  "run": "realworld-run-2",
+  "sampleId": "B-pair-s6-04",
+  "expect": "pass",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "template",
+  "qualityFailures": [
+   "TOO_WIDE"
+  ],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "single-view"
+  },
+  "jobId": "970ccbdd-38a0-4574-b0ac-b42346776d45"
+ },
+ {
+  "run": "realworld-run-2",
+  "sampleId": "B-real-c09",
+  "expect": "pass",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "template",
+  "qualityFailures": [
+   "TOO_TALL",
+   "NO_WHEELS"
+  ],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "single-view"
+  },
+  "jobId": "b11bc9e8-b680-447d-a60c-a8ba4abdfad9"
+ },
+ {
+  "run": "realworld-run-2",
+  "sampleId": "B-real-c10",
+  "expect": "pass",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "template",
+  "qualityFailures": [
+   "NO_WHEELS"
+  ],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "single-view"
+  },
+  "jobId": "ec26baf5-e36f-40df-b2d1-38e7236057b6"
+ },
+ {
+  "run": "realworld-run-2",
+  "sampleId": "B-real-c11",
+  "expect": "pass",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "template",
+  "qualityFailures": [
+   "TOO_TALL",
+   "TOO_WIDE",
+   "NO_WHEELS"
+  ],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "single-view"
+  },
+  "jobId": "7911dd05-7dd6-4c84-aec1-141138ab37cc"
+ },
+ {
+  "run": "realworld-run-2",
+  "share": {
+   "sampleId": "B-real-c02",
+   "jobId": "d56038d6-71e1-48c8-b33c-1704800325f4",
+   "assetId": "c51ebc82-3c6c-4e23-a6a4-a41e24204aa5",
+   "saved": true,
+   "selected": true,
+   "error": "섬 welcome 이 안 옴",
+   "ok": false,
+   "cleanedUp": true
+  }
+ },
+ {
+  "run": "realworld-run-3",
+  "sampleId": "B-real-c07",
+  "expect": "pass",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "template",
+  "qualityFailures": [
+   "OUT_OF_BOUNDS"
+  ],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "single-view"
+  },
+  "jobId": "ce7637c5-c9b7-44c2-86a1-037c9205c1e2"
+ },
+ {
+  "run": "realworld-run-3",
+  "sampleId": "B-real-c08",
+  "expect": "pass",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "template",
+  "qualityFailures": [
+   "TOO_WIDE"
+  ],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "single-view"
+  },
+  "jobId": "6b81b3c1-30f1-4ed9-8621-4792b9aae9a0"
+ },
+ {
+  "run": "realworld-run-3",
+  "sampleId": "B-pair-s6-04",
+  "expect": "pass",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "template",
+  "qualityFailures": [
+   "TOO_WIDE"
+  ],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "single-view"
+  },
+  "jobId": "c09a7e31-b458-448a-a51c-85505ede06b3"
+ },
+ {
+  "run": "realworld-run-3",
+  "sampleId": "B-real-c09",
+  "expect": "pass",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "template",
+  "qualityFailures": [
+   "TOO_TALL",
+   "NO_WHEELS"
+  ],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "single-view"
+  },
+  "jobId": "937ca46b-d8fa-47ed-818b-8d3d7a05b5ce"
+ },
+ {
+  "run": "realworld-run-3",
+  "sampleId": "B-real-c10",
+  "expect": "pass",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "template",
+  "qualityFailures": [
+   "NO_WHEELS"
+  ],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "single-view"
+  },
+  "jobId": "1a850af1-1a2b-4eaf-8562-cb684dad5dc2"
+ },
+ {
+  "run": "realworld-run-3",
+  "sampleId": "B-real-c11",
+  "expect": "pass",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "template",
+  "qualityFailures": [
+   "TOO_TALL",
+   "TOO_WIDE",
+   "NO_WHEELS"
+  ],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "single-view"
+  },
+  "jobId": "b499ae3f-f673-4f74-a2da-2d46a60d3239"
+ },
+ {
+  "run": "pairs-run-1",
+  "sampleId": "C-bad-cropped",
+  "expect": "reject",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "model",
+  "qualityFailures": [],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "background-not-separated"
+  },
+  "jobId": "fc371f2d-e67e-410b-b2b2-b3e61a465d17"
+ },
+ {
+  "run": "pairs-run-1",
+  "sampleId": "C-real-bad-diffcar-1",
+  "expect": "reject",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "model",
+  "qualityFailures": [],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "background-not-separated"
+  },
+  "jobId": "11698350-f9ed-47d1-9f4a-451c93e9a55a"
+ },
+ {
+  "run": "pairs-run-1",
+  "sampleId": "C-real-bad-diffcar-2",
+  "expect": "reject",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "model",
+  "qualityFailures": [],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "background-not-separated"
+  },
+  "jobId": "acf2de40-6514-4f60-8ab4-79c76cec5ce5"
+ },
+ {
+  "run": "pairs-run-1",
+  "sampleId": "C-real-bad-front-front",
+  "expect": "reject",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "model",
+  "qualityFailures": [],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": "background-not-separated"
+  },
+  "jobId": "4a86fe63-e456-4d26-92a7-a05d53a6fd4a"
+ },
+ {
+  "run": "pairs-run-2",
+  "sampleId": "C-real-bad-diffcar-1",
+  "expect": "reject",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "model",
+  "qualityFailures": [],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": null
+  },
+  "jobId": "f154550d-dbbb-43b6-b9f3-3daf0b4053ce"
+ },
+ {
+  "run": "pairs-run-2",
+  "sampleId": "C-real-bad-diffcar-2",
+  "expect": "reject",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "model",
+  "qualityFailures": [],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": null
+  },
+  "jobId": "f6feb7ae-575d-4d76-9f34-4680b26fa4f5"
+ },
+ {
+  "run": "pairs-run-3",
+  "sampleId": "C-real-bad-diffcar-1",
+  "expect": "reject",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "model",
+  "qualityFailures": [],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": null
+  },
+  "jobId": "f47b498d-7337-49c5-8b6c-0efa9a95974c"
+ },
+ {
+  "run": "pairs-run-3",
+  "sampleId": "C-real-bad-diffcar-2",
+  "expect": "reject",
+  "outcome": "pass",
+  "status": "SUCCEEDED",
+  "errorCode": null,
+  "errorMessage": null,
+  "bodySource": "model",
+  "qualityFailures": [],
+  "viewCheck": {
+   "passed": true,
+   "failures": [],
+   "skipped": null
+  },
+  "jobId": "6479e58b-a6f5-4b21-bdcf-634126c5bab5"
+ }
+]

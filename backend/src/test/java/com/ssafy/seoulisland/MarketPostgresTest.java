@@ -88,13 +88,49 @@ class MarketPostgresTest {
     }
     static UUID uuid(JsonNode node,String key) { return UUID.fromString(node.path(key).asText()); }
     record Sale(UUID design,UUID version,UUID listing) {}
-    Sale sale(User seller,String template,String title) throws Exception {
-        UUID design=seller.design(title); UUID version=uuid(seller.upload(design,template,glb(false,0.1f),201),"id");
+    Sale sale(User seller,String template,String title) throws Exception { return sale(seller,template,title,0.1f); }
+    Sale sale(User seller,String template,String title,float shape) throws Exception {
+        UUID design=seller.design(title); UUID version=uuid(seller.upload(design,template,glb(false,shape),201),"id");
         seller.post("/designs/"+design+"/submit?versionId="+version,null,200);
         admin.post("/admin/design-versions/"+version+"/moderation",Map.of("status","APPROVED","reason","파일·외형·호환 검사 확인"),200);
         UUID listing=uuid(seller.post("/market/listings",Map.of("designVersionId",version,"price",100),201),"id");
         return new Sale(design,version,listing);
     }
+    @Test void debt_blocks_creation_market_until_repaid_and_preserves_retry() throws Exception {
+        User seller=new User(),buyer=new User(); buyer.fund(1000);
+        Sale sale=sale(seller,"chair-v1","대출 디자인");
+        UUID loan=com.ssafy.seoulisland.support.LoanFixtures.active(db,buyer.player,10,0);
+        String k=UUID.randomUUID().toString();
+        assertThat(buyer.buy(sale.listing,k,"\"1\"",409).path("code").asText()).isEqualTo("OUTSTANDING_LOAN");
+        assertThat(buyer.balance()).isEqualTo(1000);
+        assertThat(seller.balance()).isZero();
+        buyer.post("/loans/"+loan+"/repayments",Map.of("amount",10),201);
+        var bought=buyer.buy(sale.listing,k,"\"1\"",201);
+        com.ssafy.seoulisland.support.LoanFixtures.active(db,buyer.player,10,0);
+        assertThat(buyer.buy(sale.listing,k,"\"1\"",201)).isEqualTo(bought);
+        assertThat(buyer.balance()).isEqualTo(890);
+    }
+
+    @Autowired com.ssafy.seoulisland.identity.auth.AccountWithdrawalService withdrawals;
+    @Test void retired_original_design_is_server_owned_and_buyer_cannot_relist() throws Exception {
+        User seller=new User(),buyer=new User(),later=new User(); buyer.fund(1000); later.fund(1000);
+        Sale sale=sale(seller,"chair-v1","서버 보관",0.0731f);
+        buyer.buy(sale.listing,UUID.randomUUID().toString(),"\"1\"",201);
+        withdrawals.withdraw(new com.ssafy.seoulisland.identity.auth.PlayerPrincipal(seller.account,seller.player,"test"),"DELETE",PASSWORD);
+        UUID custodian=db.sql("SELECT player_id FROM server_design_custodian").query(UUID.class).single();
+        assertThat(db.sql("SELECT creator_player_id FROM designs WHERE id=?").param(sale.design).query(UUID.class).single()).isEqualTo(custodian);
+        assertThat(db.sql("SELECT original_player_id FROM retired_design_custody WHERE resource_kind='DESIGN' AND resource_id=?").param(sale.design).query(UUID.class).single()).isEqualTo(seller.player);
+        assertThat(buyer.post("/market/listings",Map.of("designVersionId",sale.version,"price",100),403).path("code").asText()).isEqualTo("NOT_CREATOR");
+        UUID copied=buyer.design("복사 판매 시도");
+        UUID copyVersion=uuid(buyer.upload(copied,"chair-v1",glb(false,0.0731f),201),"id");
+        buyer.post("/designs/"+copied+"/submit?versionId="+copyVersion,null,200);
+        admin.post("/admin/design-versions/"+copyVersion+"/moderation",Map.of("status","APPROVED","reason","검수 테스트"),200);
+        assertThat(buyer.post("/market/listings",Map.of("designVersionId",copyVersion,"price",100),409).path("code").asText()).isEqualTo("DESIGN_NOT_SELLABLE");
+        later.buy(sale.listing,UUID.randomUUID().toString(),"\"2\"",201);
+        assertThat(db.sql("SELECT count(*) FROM market_trades WHERE listing_id=? AND seller_player_id=?").params(sale.listing,seller.player).query(Long.class).single()).isEqualTo(1);
+        assertThat(db.sql("SELECT count(*) FROM market_trades WHERE listing_id=? AND seller_player_id=?").params(sale.listing,custodian).query(Long.class).single()).isEqualTo(1);
+    }
+
     UUID target(User owner,String template) throws Exception {
         return uuid(admin.post("/admin/players/"+owner.player+"/design-targets",Map.of("templateId",template,"reason","테스트 대상 지급"),201),"id");
     }

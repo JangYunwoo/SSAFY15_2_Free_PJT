@@ -17,3 +17,10 @@ test('다른 상호작용과 NPC 자리 미확정 상태는 원래 판정 중심
   assert.equal(interactionProximity(regular, { x: 3, z: 4 }), Infinity);
   assert.equal(interactionProximity({ ...regular, interactionAtHost: true, hostSpot: null }, { x: 1, z: 0 }), 1);
 });
+
+test('미니게임 안내 주민은 기존 입구와 실제 NPC 양쪽에서 상호작용한다', () => {
+  const minigame = { x: 0, z: 0, r: 1.6, interactionAlsoAtHost: true, hostSpot: { x: 3, z: 4 } };
+  assert.equal(interactionProximity(minigame, { x: 1, z: 0 }), 1);
+  assert.equal(interactionProximity(minigame, { x: 3, z: 3 }), 1);
+  assert.equal(interactionProximity(minigame, { x: 8, z: 8 }), Infinity);
+});

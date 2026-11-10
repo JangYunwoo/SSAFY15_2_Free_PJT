@@ -14,7 +14,7 @@ class PokerChatTest {
     @Test void roomHistoryRetainsOnlyTheLatestThirtyMessages(){
         var island=mock(Island.class);when(island.atPokerCasino(any())).thenReturn(true);var service=new PokerService(island);
         var me=new com.ssafy.seoulisland.identity.auth.PlayerPrincipal(UUID.randomUUID(),UUID.randomUUID(),"나");service.create(me,"친구");var table=service.rooms.values().iterator().next();
-        for(int i=0;i<30;i++)table.chat.addLast(java.util.Map.of("id",me.playerId(),"seq",++table.chatSequence,"name","나","text","기록"+i,"at",1000));
+        for(int i=0;i<30;i++)table.chat.addLast(java.util.Map.of("id",UUID.randomUUID(),"playerId",me.playerId(),"sequence",++table.chatSequence,"name","나","text","기록"+i,"at",1000));
         var response=service.chat(me,table.id,"새 메시지");assertThat((java.util.List<?>)response.get("chat")).hasSize(30);
         assertThat(table.chat.getFirst().get("text")).isEqualTo("기록1");assertThat(table.chat.getLast().get("text")).isEqualTo("새 메시지");
     }

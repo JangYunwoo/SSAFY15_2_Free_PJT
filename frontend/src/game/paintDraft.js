@@ -15,6 +15,7 @@ export const SWATCHES = ['#FF6B6B', '#FF9F43', '#FECA57', '#A3CB38', '#1DD1A1', 
 
 export const UNSUPPORTED_REASON = 'This vehicle model does not support body-color editing yet.';
 export const CONFLICT_NOTE = '다른 곳에서 먼저 색을 바꿨어요. 지금 저장된 색으로 맞췄어요.';
+export const SAVE_NOTE = '색을 저장했어요!';
 
 // 색만 바꾸고 바퀴 방식은 지금 저장된 것 그대로 (색을 바꿨다고 바퀴 선택이 풀리면 안 됨)
 const appearanceOf = (primary, keep) => normalizeVehicleAppearance({ schemaVersion: SCHEMA_VERSION, paint: { primary }, wheels: keep?.wheels });
@@ -70,7 +71,7 @@ export function createPaintSession(item, save) {
       try {
         const res = await save(state.vehicleAssetId, state.baseline.revision, draft);
         const baseline = { revision: res.appearanceRevision, appearance: normalizeVehicleAppearance(res.appearance) };
-        set({ saving: false, baseline, draft: baseline.appearance, note: '색을 저장했어요!' });
+        set({ saving: false, baseline, draft: baseline.appearance, note: SAVE_NOTE });
         return baseline;
       } catch (e) {
         if (e?.code === 'APPEARANCE_REVISION_CONFLICT' && Number.isInteger(e.details?.appearanceRevision)) {

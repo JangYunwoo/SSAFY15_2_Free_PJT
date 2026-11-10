@@ -361,6 +361,13 @@ public class SessionRecorder implements IslandActivity {
         return live.size();
     }
 
+    /** 지금 섬에 있는 회원 player id (손님 제외) — 대시보드가 계정 유형별(사람 · 에이전트 …)로 나눠 센다 */
+    public java.util.Set<UUID> livePlayerIds() {
+        java.util.Set<UUID> out = new java.util.HashSet<>();
+        for (Live l : live.values()) if (l.player != null) out.add(l.player);
+        return out;
+    }
+
     /** 지금 섬: 회원 · 손님 수와 장소 종류별 사람 수 (대시보드 실시간 값, 섬 잠금 없이 읽는다) */
     public LiveSummary liveSummary() {
         int members = 0;

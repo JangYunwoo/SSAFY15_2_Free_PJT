@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { CHASSIS, makeChassisModel } from '../game/vehicleChassis.js';
 import { DEFAULT_BODY_COLOR } from '../game/myVehicle.js';
 import { disposeCustomizedBody } from '../vehicle/vehicleAppearance.js';
-import { clampZoom, dragAzimuth, orbitCamera, pinchZoom, START_AZIMUTH, VIEW_LABEL, VIEWS, wheelZoom, ZOOM } from '../vehicle/viewControls.js';
+import { clampZoom, dragAzimuth, orbitCamera, pinchZoom, START_AZIMUTH, VIEWS, wheelZoom, ZOOM } from '../vehicle/viewControls.js';
 import { renderOffWorld } from '../game/toon.js';
+import { useI18n } from '../i18n.js';
 
 // ============================================================
 //  상점 · 차고의 차종 차 미리보기 (섬과 같은 makeChassisBody · 같은 툰 재질)
@@ -23,6 +24,7 @@ function release(obj) {
 
 // model 을 주면 그 차를 그대로 보여 준다 (편집기 "주행 모습" — lookBody.buildLookModel). 받은 model 은 이 미리보기가 정리한다
 export default function ChassisPreview({ bodyClass = 'OPEN', grade = 'COMMON', realModel = null, color = DEFAULT_BODY_COLOR, height = 180, model = null, label = null, interactive = false }) {
+  const { t } = useI18n();
   const hostRef = useRef(null);
   const stageRef = useRef(null); // { pivot, car }
   // interactive 카메라: 그리기 루프는 ref 를 읽고, 단추 표시는 state 를 쓴다
@@ -108,20 +110,20 @@ export default function ChassisPreview({ bodyClass = 'OPEN', grade = 'COMMON', r
     stage.pivot.add(stage.car);
   }, [bodyClass, grade, realModel, color, height, model]);
 
-  const preview = <div className="vm-preview" ref={hostRef} style={{ height }} role="img" aria-label={label ?? `${bodyClass} ${grade} 차 미리보기`} />;
+  const preview = <div className="vm-preview" ref={hostRef} style={{ height }} role="img" aria-label={label ?? t('vehicleChassisPreview', { bodyClass, grade })} />;
   if (!interactive) return preview;
   return (
     <div className="vm-orbit">
       {preview}
-      <div className="vm-orbit-tools" role="group" aria-label="3D 미리보기 조작">
+      <div className="vm-orbit-tools" role="group" aria-label={t('vehiclePreviewControls')}>
         {Object.keys(VIEWS).map((v) => (
-          <button key={v} type="button" className={`btn${view === v ? ' green' : ''}`} aria-pressed={view === v} onClick={() => lookFrom(v)}>{VIEW_LABEL[v]}</button>
+          <button key={v} type="button" className={`btn${view === v ? ' green' : ''}`} aria-pressed={view === v} onClick={() => lookFrom(v)}>{t(`vehicleView${v[0].toUpperCase()}${v.slice(1)}`)}</button>
         ))}
-        <button type="button" className="btn" aria-label="확대" disabled={zoom >= ZOOM.max} onClick={() => { stopSpin(); setZoom(cam.current.zoom + ZOOM.step); }}>＋</button>
-        <button type="button" className="btn" aria-label="축소" disabled={zoom <= ZOOM.min} onClick={() => { stopSpin(); setZoom(cam.current.zoom - ZOOM.step); }}>－</button>
-        <button type="button" className={`btn${spinning ? ' green' : ''}`} aria-pressed={spinning} onClick={toggleSpin}>{spinning ? '⏸ 자동 회전 멈추기' : '▶ 자동 회전'}</button>
+        <button type="button" className="btn" aria-label={t('vehicleZoomIn')} disabled={zoom >= ZOOM.max} onClick={() => { stopSpin(); setZoom(cam.current.zoom + ZOOM.step); }}>＋</button>
+        <button type="button" className="btn" aria-label={t('vehicleZoomOut')} disabled={zoom <= ZOOM.min} onClick={() => { stopSpin(); setZoom(cam.current.zoom - ZOOM.step); }}>－</button>
+        <button type="button" className={`btn${spinning ? ' green' : ''}`} aria-pressed={spinning} onClick={toggleSpin}>{t(spinning ? 'vehicleAutoRotateStop' : 'vehicleAutoRotateStart')}</button>
       </div>
-      <small className="garage-note">끌어서 돌리고, 휠이나 두 손가락으로 확대해요.</small>
+      <small className="garage-note">{t('vehiclePreviewControlHelp')}</small>
     </div>
   );
 }

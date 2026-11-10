@@ -2,6 +2,10 @@ package com.ssafy.seoulisland.survival;
 
 import static org.assertj.core.api.Assertions.*;
 import java.net.URI;
+import java.net.InetSocketAddress;
+import com.sun.net.httpserver.HttpServer;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import java.net.http.*;
 import java.time.Duration;
 import java.util.*;
@@ -26,6 +30,34 @@ import tools.jackson.databind.json.JsonMapper;
 @ActiveProfiles({"test","local"})
 @ContextConfiguration(initializers=PostgresInitializer.class)
 class BattleSessionPostgresTest {
+    // Real lobby, sessions, scheduler and DB; the separate FPS process is the test boundary.
+    static HttpServer worker;
+    static final Map<String,JsonNode> rosters=new ConcurrentHashMap<>();
+    static final Set<String> resolved=ConcurrentHashMap.newKeySet();
+    @DynamicPropertySource static void fpsWorker(DynamicPropertyRegistry env) throws Exception {
+        worker=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+        var json=new JsonMapper();
+        worker.createContext("/rooms/",exchange->{
+            try(exchange){
+                String[] path=exchange.getRequestURI().getPath().split("/");
+                String room=path[2]; Object reply=Map.of();
+                if(path.length==3)rosters.put(room,json.readTree(exchange.getRequestBody()).required("roster"));
+                else if(path[3].equals("ticket"))reply=Map.of("ticket",UUID.randomUUID().toString());
+                else if(path[3].equals("status")){
+                    boolean done=resolved.contains(room);var rows=new ArrayList<Object>();
+                    for(var p:rosters.get(room)){
+                        int place=rows.size()+1;
+                        rows.add(BattleMatch.map("id",p.required("id").asText(),"hp",done&&place>1?0:100,"kills",0,"damage",0,
+                            "survived",12,"placement",done?place:0,"left",false,"engaged",true));
+                    }
+                    reply=Map.of("phase",done?"finished":"playing","elapsed",12,"players",rows,"endReason","last_standing");
+                }
+                byte[] body=json.writeValueAsBytes(reply);exchange.sendResponseHeaders(200,body.length);exchange.getResponseBody().write(body);
+            }
+        });
+        worker.start();env.add("FPS_INTERNAL_URL",()->"http://127.0.0.1:"+worker.getAddress().getPort());
+    }
+    @org.junit.jupiter.api.AfterAll static void stopWorker(){if(worker!=null)worker.stop(0);}
     @LocalServerPort int port;
     @Autowired JsonMapper mapper;
     @Autowired JdbcClient db;
@@ -98,23 +130,18 @@ class BattleSessionPostgresTest {
                 JsonNode joined=c.call("POST","/survival/battle/rooms",Map.of("look",Map.of()),200);
                 c.room=joined.path("id").asText();assertThat(c.room).isEqualTo(clients.getFirst().room);
             }
-            for(Participant c:clients)c.connect();
-            Participant host=clients.getFirst();host.send(Map.of("t","start"));
+            for(Participant c:clients){c.connect();c.send(Map.of("t","ready","ready",true));}
+            Participant host=clients.getFirst();
+            await(()->{for(var member:host.state.path("players"))if(!member.path("ready").asBoolean())return false;return true;},10,"all ready");
+            host.send(Map.of("t","start"));
             await(()->clients.stream().allMatch(c->c.state.path("phase").asText().equals("playing")),15,"all playing");
-            for(Participant c:clients){assertThat(c.me().path("weapon").isNull()).isTrue();assertThat(c.me().path("heals").asInt()).isZero();assertThat(c.state.path("duration").asInt()).isEqualTo(count==4?360:480);}
-            host.reconnect();
-            // Walk normally to the first gun. No direct service calls, state edits, or clock changes.
-            long pickupDeadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(15);
-            while(clients.stream().anyMatch(c->c.me().path("weapon").isNull())&&System.nanoTime()<pickupDeadline){
-                for(Participant c:clients){JsonNode me=c.me();double x=me.path("x").asDouble(),z=me.path("z").asDouble();JsonNode target=null;double distance=Double.MAX_VALUE;
-                    for(JsonNode item:c.state.path("loot"))if(item.path("type").asText().equals("gun")){double d=Math.hypot(item.path("x").asDouble()-x,item.path("z").asDouble()-z);if(d<distance){target=item;distance=d;}}
-                    double dx=0,dz=0;if(me.path("weapon").isNull()&&target!=null){if(distance<=2)c.send(Map.of("t","action","kind","pickup","target",target.path("id").asInt()));else{dx=(target.path("x").asDouble()-x)/distance;dz=(target.path("z").asDouble()-z)/distance;}}
-                    c.send(Map.of("t","input","seq",c.sequence++,"x",dx,"z",dz,"yaw",0,"pitch",0,"fire",false));
-                }Thread.sleep(100);
+            for(Participant c:clients){
+                assertThat(c.state.path("combatEngine").asText()).isEqualTo("fps");
+                assertThat(c.call("POST","/survival/battle/rooms/"+c.room+"/fps-session",Map.of(),200).path("ticket").asText()).isNotBlank();
             }
-            for(Participant c:clients)assertThat(c.me().path("weapon").isNull()).as("picked gun").isFalse();
-            // Stay connected at each loot location; the real shrinking zone resolves the match.
-            await(()->clients.stream().allMatch(c->c.saved&&c.state.path("phase").asText().equals("finished")),510,"finished result broadcast");
+            host.reconnect();
+            resolved.add(host.room);
+            await(()->clients.stream().allMatch(c->c.saved&&c.state.path("phase").asText().equals("finished")),15,"FPS result broadcast");
             UUID match=UUID.fromString(host.room);
             assertThat(db.sql("SELECT status FROM battle_matches WHERE id=?").param(match).query(String.class).single()).isEqualTo("finished");
             assertThat(db.sql("SELECT COUNT(*) FROM battle_results WHERE match_id=?").param(match).query(Integer.class).single()).isEqualTo(count);
@@ -140,7 +167,9 @@ class BattleSessionPostgresTest {
             int bots=0;for(JsonNode row:joined.path("players"))if(row.path("bot").asBoolean())bots++;
             assertThat(bots).isEqualTo(7);c.connect();
             await(()->c.state.path("phase").asText().equals("playing"),15,"practice playing");c.reconnect();
-            await(()->c.state.path("phase").asText().equals("finished"),510,"natural bot round finish");
+            assertThat(c.call("POST","/survival/battle/rooms/"+c.room+"/fps-session",Map.of(),200).path("ticket").asText()).isNotBlank();
+            resolved.add(c.room);
+            await(()->c.state.path("phase").asText().equals("finished"),15,"FPS bot result");
             assertThat(c.failure).isNull();assertThat(c.saved).isFalse();
             UUID match=UUID.fromString(c.room);
             assertThat(db.sql("SELECT COUNT(*) FROM battle_matches WHERE id=?").param(match).query(Integer.class).single()).isZero();

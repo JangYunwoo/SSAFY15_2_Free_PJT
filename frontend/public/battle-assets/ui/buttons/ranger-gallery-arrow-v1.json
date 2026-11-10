@@ -1,0 +1,7 @@
+{
+  "asset": "ranger-gallery-arrow-v1.png",
+  "generator": "Built-in image_gen",
+  "transparentBackground": true,
+  "usage": "Right arrow; mirrored with CSS for the previous weapon button.",
+  "prompt": "Create one production-ready game UI button asset: a single right-pointing navigation arrow button, perfectly centered, front view, generous transparent padding around the silhouette. Cozy Korean storybook ranger game style: rounded chunky ivory parchment medallion with softly beveled antique brass rim, subtle hand-painted paper texture, and a clear large deep forest-green right-facing chevron embossed in its center. Warm cream, muted gold and sage palette. Clean readable silhouette at 56px display size. No text, no letters, no extra icons, no background, no scene, no drop shadow outside silhouette. Square composition, genuine transparent background. This one right-arrow asset will also be mirrored in CSS for the left button."
+}

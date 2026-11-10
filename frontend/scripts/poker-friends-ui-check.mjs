@@ -67,6 +67,7 @@ try {
     await key('Escape'); assert.ok(await evaluate('document.querySelector(".casino-quick-exchange").open')); await evaluate('window.casinoFixture.releaseExchange()');
     await waitFor('document.querySelector(".cl-wallet strong").textContent==="150"', 'bought chips visible');
     await key('Escape'); await pause(80); assert.equal(await evaluate('!!document.querySelector(".casino-quick-exchange")'), false);
+    await evaluate("document.querySelector('[data-testid=\"chip-100\"]').click()"); await pause(60);
     await evaluate("document.querySelector('.cl-bet:not(:disabled)').click()");
     assert.equal(await evaluate("document.querySelector('.cl-draft strong').textContent"), '100');
     await evaluate("document.querySelector('.casino-quick-exchange-trigger').click()");
@@ -81,6 +82,18 @@ try {
     assert.deepEqual(await evaluate('window.casinoFixture.blocked'), []);
   }
   report.checks.push('all four lounge games refresh buy/sell balances without clearing drafts; unresolved exchange blocks Escape');
+
+  for (const [width, height] of [[1440,1040],[1280,800],[1024,768],[768,1024],[390,844],[360,800]]) {
+    await load(width,height);
+    await evaluate("import('/src/i18n.js').then(({i18n})=>i18n.set('en'))");
+    await pause(900); let check=await inspect(); checkLayout(check);
+    report.screens.push({width,height,state:'playing-en',...check});
+    await evaluate("window.pokerFixture.nextHand('showdown')");
+    await waitFor('!!document.querySelector(".poker-winner-flash")','English winner');
+    await pause(450); check=await inspect(); checkLayout(check);
+    report.screens.push({width,height,state:'showdown-en',...check});
+  }
+  report.checks.push('English also keeps all six seats, cards, controls and chat separate at all six sizes');
 
   assert.deepEqual(errors, []); report.errors = errors; writeFileSync(join(output, 'ui-report.json'), JSON.stringify(report, null, 2)); console.log(JSON.stringify({ screens: report.screens.length, checks: report.checks, errors, output }));
 } catch (failure) { writeFileSync(join(output, 'failure.json'), JSON.stringify({ message: failure.message, errors }, null, 2)); throw failure; }

@@ -1,6 +1,6 @@
 // 편집샵 그림 PNG 만들기: scripts/garment-png/painters.js 의 그림을 브라우저에서 그려 public/textures/<file>.png 로 저장
 //  --preview <폴더> 를 주면 그림을 입힌 미리보기 (앞 · 뒤 · 옆) 도 <폴더>/<look>.png 로 저장
-//  실행: node scripts/paint-garment-pngs.mjs [--preview ../docs/boutique/previews] [--looks gray,navy]  (Playwright 가 없으면 PLAYWRIGHT_MODULE 로 경로 지정)
+//  실행: node scripts/paint-garment-pngs.mjs [--preview ../docs/boutique/previews] [--looks gray,navy]  (Playwright 가 없으면 PLAYWRIGHT_MODULE · 브라우저는 CHROMIUM_PATH 로 경로 지정)
 import { writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -15,7 +15,7 @@ const onlyLooks = arg('--looks')?.split(','); // 미리보기할 코디만 (look
 const server = await createServer({ root, logLevel: 'error', server: { port: 5191, strictPort: false } });
 await server.listen();
 const base = server.resolvedUrls.local[0];
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader'] });
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader'], ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
 try {
   const page = await browser.newPage();
   page.on('pageerror', (e) => console.error('page error:', e.message));

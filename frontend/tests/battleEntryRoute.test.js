@@ -27,5 +27,5 @@ test('normal island battle entry uses the isolated page while companion play sta
 
 test('leaving the standalone loading screen returns to the island', () => {
   const battle = source('../src/game/minigames/battleRoyale.js');
-  assert.match(battle, /if\(quit\)quit\.click\(\);else location\.href='\/'/);
+  assert.match(battle, /onExit:\(\)=>leaveBattleToWorld\(this\)/);
 });

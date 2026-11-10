@@ -186,7 +186,7 @@ export class FarmField {
       this.act(() => farmApi.fertilize(farm.farmId, plot.slot), () => { sfx.coin(); toast(`${FERTILIZER.icon} ${josa(FERTILIZER.name, '을', '를')} 줬어요 · ${josa(st.crop?.name || '작물', '이', '가')} 다 자랐어요! 바로 거둘 수 있어요`); });
       return;
     }
-    if (plot.harvestAt) toast(`${st.crop?.name || '작물'} 다 자라기까지 ${leftText(Date.parse(plot.harvestAt) - this.now)} · 농장 상점 ${josa(FERTILIZER.name, '을', '를')} 주면 바로 거둘 수 있어요`);
+    if (plot.harvestAt) toast(`${st.crop?.name || '작물'} 다 자라기까지 ${leftText(Date.parse(plot.harvestAt) - this.now)}`);
   }
 
   /** 빈 칸 앞 R: 심을 씨앗 바꾸기 (고르기 창에서 고른 씨앗으로 이 칸에 심고 다음부터 그걸로) */
@@ -203,13 +203,15 @@ export class FarmField {
     const { crop, kinds } = plantingSeed(this.data.inventory, this.seed);
     if (!kinds) { sfx.miss(); toast('씨앗이 없어요 · 농장섬 광장 옆 농장 상점에서 살 수 있어요'); this.refresh(true); return; }
     if (!crop) { sfx.click(); this.hooks.pickSeed({ farmId: farm.farmId, slot: plot.slot }); return; }
-    this.act(() => farmApi.plant(farm.farmId, plot.slot, crop.code), () => { sfx.click(); toast(`${crop.icon} ${josa(crop.name, '을', '를')} 심었어요 · 이제 물을 주세요`); });
+    // 심기 · 수확은 위 알림 없이 소리만 (칸 아래 물주기 · 씨뿌리기 표시로 충분 · 2026-11-06)
+    this.act(() => farmApi.plant(farm.farmId, plot.slot, crop.code), () => sfx.click());
   }
 
   harvested(r, plot) {
     const crop = CROP[plot.cropCode];
+    // 희귀 작물은 알림 말고는 알 길이 없어 그대로 알림
     if (r.rare) { sfx.gold(); toast(`${crop?.icon || ''} ${josa(crop?.name || '작물', '과', '와')} ${crop?.rare?.icon || ''} ${josa(crop?.rare?.name || '희귀 작물', '을', '를')} 거뒀어요!`); }
-    else { sfx.coin(); toast(`${crop?.icon || ''} ${josa(crop?.name || '작물', '을', '를')} 거뒀어요!`); }
+    else sfx.coin();
   }
 
   async act(call, done) {

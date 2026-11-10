@@ -52,6 +52,9 @@ export function buildGangwonFireworks(world) {
   for (let i = 0; i < SPARKS; i++) hide(mesh, i);
   for (let i = 0; i < CORES; i++) hide(cores, i);
   world.scene.add(mesh); world.scene.add(cores);
+  // Dynamic instances start hidden at the world origin, so their cached bounds do not
+  // describe the live bursts over Gangwon. Keep the event's own FAR check authoritative.
+  (world.distanceCullExempt ||= []).push(mesh, cores);
   const flash = new THREE.PointLight('#ffffff', 0, 140, 1.1); flash.position.set(FIREWORK_SITE.x, 24, FIREWORK_SITE.z); world.scene.add(flash);
 
   // 불티 풀 (위치 · 속도 · 수명 · 색 · 끝 색 · 끌림 · 굵기 · 꼬리 길이 배율 · 반짝 · 금가루 떨굼)

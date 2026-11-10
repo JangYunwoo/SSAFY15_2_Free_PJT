@@ -16,8 +16,8 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
 /**
  * 포커 테이블 (메모리). S8:
  * <ul>
- *   <li>사람 좌석마다 100 카지노 칩을 예치한다. 판이 끝날 때마다 확정 스택을 기록하고
- *       일어나거나 테이블이 닫히면 공용 지갑으로 정산한다. AI는 지갑이 없는 가상 좌석이다.</li>
+ *   <li>사람 좌석마다 설정한 카지노 칩을 예치한다. 판이 끝날 때마다 확정 스택을 기록하고
+ *       세트 종료나 퇴장 시 공용 지갑으로 정산한다. 새 AI 방은 생성하지 않는다.</li>
  *   <li>drain (설계 D-2): 새 테이블 · 참가 · 새 판 거절, 진행 중인 판은 끝까지 (턴 30초 제한이 끝을 보장). 판이 없는 테이블은 닫고 정산</li>
  * </ul>
  */
@@ -94,7 +94,6 @@ public class PokerService implements RoomDrain.Part {
         r.tick(now);sync(r);
         Map<String,Object> view=r.view(me.playerId(),now);
         if(lounge!=null){view.put("chipBalance",escrow.loungeBalance(me.playerId()));view.put("buyIn",r.stack);}
-        view.put("chat",List.copyOf(r.chat));
         return view;
     }
     public synchronized void closeWindow(PlayerPrincipal me,UUID id,String windowId){
@@ -158,8 +157,7 @@ public class PokerService implements RoomDrain.Part {
         String moderated=chatPolicy.moderate(me.playerId(),name,id,text,now);
         synchronized(this){
             PokerTable.require(room(id)==table,"게임방이 종료됐어요");table.member(me.playerId());
-            table.chat.addLast(Map.of("id",me.playerId(),"seq",++table.chatSequence,"name",name,"text",moderated,"at",now));
-            while(table.chat.size()>30)table.chat.removeFirst();
+            table.say(me.playerId(),moderated,now);
             return state(me,id);
         }
     }

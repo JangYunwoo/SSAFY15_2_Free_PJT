@@ -96,14 +96,24 @@ class NpcRequestRows implements NpcRequestStore {
         }
         int earned = db.sql("SELECT COALESCE(SUM(bells), 0) FROM npc_requests WHERE player_id = ? AND state = 'done' AND done_at >= ?")
                 .params(player, Timestamp.from(since)).query(Integer.class).single();
-        int capped = Math.min(bells, Math.max(0, dayCap - earned));
+        long reward = com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.apply(db, player, CoinReasonType.QUEST_REWARD, bells);
+        int capped = (int) Math.min(reward, Math.max(0, dayCap - earned));
         // 하루 전체 활동 수입 소프트캡 (13번 10장 #4): 오늘 활동 수입 6,000 을 넘은 부분은 50%. bells 에는 실제 지급을 남긴다
         int pay = (int) softCap.apply(player, capped, now);
         db.sql("UPDATE npc_requests SET state = 'done', bells = ?, done_at = ? WHERE id = ?").params(pay, Timestamp.from(now), cur.id()).update();
         long balance = inventory.credit(player, pay, CoinReasonType.QUEST_REWARD.name(), cur.id(), op);
         // 수입 원장 (13번 9-3): 관리자 수입 표 · 사업 · 1막 판정이 주민 부탁도 보게. 반복 감소 없음, 기준 = 부탁 금액 · 지급 = 하루 한도 뒤
-        income.record(player, IncomeSource.NPC_REQUEST, bells, pay, IncomeFatigue.FULL_BPS, now);
+        income.record(player, IncomeSource.NPC_REQUEST, reward, pay, IncomeFatigue.FULL_BPS, now);
         return new Paid(pay, balance);
+    }
+
+    @Override
+    @Transactional
+    public void abandon(UUID player, UUID requestId) {
+        // 완료와 같은 잠금 순서: 포기와 보상 지급 중 한 쪽만 먼저 실행된다.
+        db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(player).query(UUID.class).single();
+        db.sql("DELETE FROM npc_requests WHERE id=? AND player_id=? AND state IN ('open','ready')")
+                .params(requestId,player).update();
     }
 
     @Override

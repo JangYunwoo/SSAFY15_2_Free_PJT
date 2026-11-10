@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const source=await readFile(new URL('../src/game/engine.js',import.meta.url),'utf8');
-const pointerSource=source.slice(source.indexOf('  const drag = {'),source.indexOf('  // 땅 클릭'));
+const pointerSource=source.slice(source.indexOf('  const drag = {'),source.indexOf('  function sailToPointer('));
 
 function casinoPointerHarness(firstTut = null, decorRoom = null) {
   const listeners=new Map(),captured=new Set(),classes=new Set(),subscribers=new Set();

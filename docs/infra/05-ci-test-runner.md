@@ -10,7 +10,7 @@
 
 | 항목 | 값 |
 | --- | --- |
-| 장비 | 운영 EC2 1대, t3.xlarge (4 vCPU · 16GB · 버스트형) — 백엔드 · Postgres · LiveKit · 채팅 모델과 같은 장비 |
+| 장비 | 운영 EC2 1대, t3.xlarge (4 vCPU · 16GB · 버스트형) — 백엔드 · Postgres · 채팅 모델과 같은 장비 |
 | `ec2-test` | docker 실행기, 동시 3잡, `cpuset_cpus = "1-3"`, 잡마다 메모리 4g |
 | `ec2-deploy` | shell 실행기, 동시 1잡, `/usr/local/bin/seoulisland-deploy.sh` (저장소에 없음) |
 | 0번 코어 | 테스트 · 빌드가 쓰지 않는다 (운영 몫) |

@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
  * NPC 릴레이 전용 내부 API. 인증은 3D worker 와 같은 {@code WorkerAuthFilter}(X-Worker-Id · X-Worker-Secret)가 맡는다.
  *
  * <pre>
- * POST /internal/v1/npc-llm/claim           { kinds?: [chat, stt, tts], minAgeMs?: 보조 PC 는 이만큼 기다린 작업만 }
+ * POST /internal/v1/npc-llm/claim           { kinds?: [chat, stt, tts, tts-omnivoice], minAgeMs?: 보조 PC 는 이만큼 기다린 작업만 }
  *                                            -> 200 { jobId, kind, ... } | 204 (20초 동안 없음)
  *        kind=chat { model, keepAlive, format, options, messages } · stt { audio(base64), contentType } · tts { text, speed, pitch }
  * POST /internal/v1/npc-llm/{jobId}/complete chat { content } · stt { text } · tts { audio(base64) } | { unavailable: true }

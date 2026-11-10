@@ -1,6 +1,6 @@
 // 중랑 장미터널: 중랑천 동쪽 동부간선도로를 따라 · 장미공원 서쪽 출입구를 가운데로 좌우 대칭 · 가운데에서 출입구로 T자 (src/game/roseTunnelPlan.js 가 자리를 정하고 roseGarden.js 가 그림)
 //  narrow: 이 상자 안 동부간선도로(중랑천 양쪽 상·하행)는 편도 1차선(2차선) — roadSource 가 원본 4차선을 줄임
-//  walk: 공원 밖 둘레 돌길 (네 출입구를 잇고 T자 가지·화랑대 철도공원 돌길과 만남) — 부지 가운데에서 ring 칸 · 반폭 half
+//  walk: 공원 밖 둘레 돌길 (네 출입구를 잇고 T자 가지와 만남) — 부지 가운데에서 ring 칸 · 반폭 half
 export const ROSE_TUNNEL = Object.freeze({
   road: '동부간선도로',
   narrow: Object.freeze({ x: Object.freeze([74, 100]), z: Object.freeze([-80, -18]) }),

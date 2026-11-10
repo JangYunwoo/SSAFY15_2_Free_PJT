@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>발사 효과 검수</title>
+<style>body{margin:0;background:#d7e7df;color:#344c44;font:16px system-ui}header{position:fixed;inset:0 0 auto;z-index:1;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px;background:#fff6e7e8}select,button,input{font:inherit}canvas{display:block}output{margin-left:auto}</style>
+<header><strong>발사 효과</strong><select id="weapon" aria-label="무기"></select><select id="target" aria-label="사격 방향"><option value="wall">벽</option><option value="target">표적</option><option value="miss">허공</option><option value="near">가까운 벽</option></select><label><input id="aim" type="checkbox">조준</label><button id="fire">발사</button><button id="freeze">30 ms 보기</button><label>경과 <input id="time" type="range" min="0" max="1" step=".005" value="0"></label><output></output></header>
+<canvas></canvas>
+<script type="module">
+import {FPS_ARENA} from '../../src/game/fps/arena.js';
+import {createFpsSimulation} from '../../src/game/fps/core.js';
+import {FpsPresentation} from '../../src/game/fps/presentation.js';
+import {WEAPONS,WEAPON_IDS} from '../../src/game/fps/weapons.js';
+const weapon=document.querySelector('#weapon'),target=document.querySelector('#target'),aim=document.querySelector('#aim'),time=document.querySelector('#time'),output=document.querySelector('output');
+for(const id of WEAPON_IDS)weapon.add(new Option(WEAPONS[id].shortLabel,id));
+const presentation=await FpsPresentation.create(document.querySelector('canvas'),FPS_ARENA);
+const nearWall=presentation.box(presentation.scene,[.16,.14,.12],[.17,1.48,12.65],'#b7a790');
+let simulation,state,events=[],age=0,playing=false,last=performance.now();
+async function prepare(){
+ simulation?.dispose();
+ const close={id:'near-test',kind:'wall',x:.17,y:1.48,z:12.65,width:.16,height:.14,depth:.12};
+ const arena={...FPS_ARENA,solids:target.value==='near'?[...FPS_ARENA.solids,close]:FPS_ARENA.solids};
+ nearWall.visible=target.value==='near';
+ simulation=await createFpsSimulation(arena);
+ const yaw=target.value==='wall'?.55:0,pitch=target.value==='miss'?.65:0;
+ const input={weaponId:weapon.value,yaw,pitch,aimHeld:aim.checked};
+ for(let i=0;i<90;i++)state=simulation.step(input);
+ presentation.reset();
+ for(let i=0;i<20;i++)presentation.render(state,.05,input);
+ state=simulation.step({...input,fireHeld:true});events=state.events;
+ presentation.consume(events);age=0;time.value=0;
+ presentation.render(state,0,input);show();
+}
+function show(){output.value=`${Math.round(age*1000)} ms`;}
+function advance(dt){presentation.render(state,dt,{aimHeld:aim.checked});age+=dt;time.value=age;show();}
+async function sample(value){playing=false;await prepare();for(let t=0;t<value-1e-8;){const dt=Math.min(1/120,value-t);advance(dt);t+=dt;}return presentation.weaponSnapshot();}
+document.querySelector('#fire').onclick=async()=>{await prepare();playing=true;};
+document.querySelector('#freeze').onclick=async()=>{document.body.dataset.sample='pending';await sample(.03);document.body.dataset.sample='30';};
+time.oninput=()=>sample(Number(time.value));
+addEventListener('resize',()=>presentation.resize());
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(playing&&age<1)advance(dt);requestAnimationFrame(frame);}requestAnimationFrame(frame);
+await prepare();window.shotFixture={sample,inspect:()=>({events,state,effects:presentation.weaponSnapshot()})};document.body.dataset.ready='true';
+</script></html>

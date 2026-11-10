@@ -9,7 +9,6 @@ import { BGM_TRACK, BGM_TRACKS } from './bgmTracks.js';
 //  - 브라우저 정책: 첫 클릭 · 키 입력 뒤에 재생 (막히면 다음 입력 때 다시)
 //    오디오는 입력 처리 안에서 한 번 재생해 둔 것만 나중에 마음대로 틀 수 있음 (모바일 사파리 등) → 첫 입력 때 모든 곡의 오디오를 만들어 깨워 둠
 //  - 탭을 떠나면 줄이며 멈추고 돌아오면 다시 · 탭을 닫거나 페이지를 떠나면(pagehide) 바로 전부 멈춤
-//  - 보이스 채팅 중엔 음량을 VOICE_DUCK 배로
 //  - 피로 방지: 같은 장소에 BGM_FATIGUE.fadeFrom 초 머물면 서서히 줄여 BGM_FATIGUE.offAt 초에 꺼짐 (켜기 설정은 그대로)
 //    장소가 바뀌면(같은 곡이어도) 원래 음량으로 · 시간도 새로 · 쉬는 중에 음악 버튼을 누르면 다시
 //  - 설정(켜기 · 음량)은 이 브라우저에 저장 (hudScale.js · npcVoice.js 와 같이 기기별)
@@ -17,8 +16,6 @@ import { BGM_TRACK, BGM_TRACKS } from './bgmTracks.js';
 export const BGM_FADE = 1.5;     // 장소가 바뀔 때 줄이기 · 키우기 (초)
 export const LOOP_XFADE = 0.3;   // 반복할 때 끝 · 처음을 겹치는 길이 (초 · 길면 같은 곡 두 개처럼 들림)
 export const HIDE_FADE = 0.5;    // 탭을 떠날 때 · 돌아올 때 (초)
-export const DUCK_FADE = 0.6;    // 보이스 채팅 켜고 끌 때 (초)
-export const VOICE_DUCK = 0.35;  // 보이스 채팅 중 음량 배율
 export const TOGGLE_FADE = 0.5;  // 음악 켜기 · 끄기 · 피로 방지에서 되살아날 때 (초)
 // 피로 방지 (초): 한 장소에 머문 시간이 fadeFrom 부터 줄기 시작해 offAt 에 꺼짐
 //  확인할 때만 짧게: 개발 서버 주소에 ?bgmFatigue=10,15
@@ -112,7 +109,6 @@ export class BgmPlayer {
     this.tracks = new Map();    // id → { url, els: [audio, audio], cur, gain, fat, xf }
     this.unlocked = false;      // 첫 입력을 받았는지 (브라우저 자동 재생 정책)
     this.halted = false;        // 페이지를 떠남 (pagehide) → 모든 소리 멈춤
-    this.duck = 1; this.duckTarget = 1;
     this.master = this.settings.on ? 1 : 0; // 켜기 · 끄기 페이드 (꺼져 있어도 장소 곡은 계속 골라 둠 → 켜면 지금 장소 곡이 바로)
     this.vis = env.hidden() ? 0 : 1;
     this.primed = false;
@@ -152,8 +148,6 @@ export class BgmPlayer {
     this.settings = { ...this.settings, on: !!on }; saveBgmSettings(this.settings, this.env.storage); this.push();
   }
   setVolume(v) { this.settings = normalizeBgmSettings({ ...this.settings, volume: v }); saveBgmSettings(this.settings, this.env.storage); this.push(); }
-  // 보이스 채팅이 켜져 있는 동안 낮춤
-  setDuck(on) { this.duckTarget = on ? VOICE_DUCK : 1; }
   // 지금 소리가 나는 곡 수 (개발 확인용)
   audible() { return [...this.tracks.values()].filter((s) => s.els.some((el) => !el.paused && el.volume > 0)).length; }
 
@@ -221,7 +215,6 @@ export class BgmPlayer {
     if (this.disposed || this.halted) return;
     const hidden = this.env.hidden();
     this.vis = toward(this.vis, hidden ? 0 : 1, dt / HIDE_FADE);
-    this.duck = toward(this.duck, this.duckTarget, dt / DUCK_FADE);
     this.master = toward(this.master, this.settings.on ? 1 : 0, dt / TOGGLE_FADE);
     const wanted = this.unlocked ? this.track : null;
     if (wanted) this.slot(wanted);
@@ -249,7 +242,7 @@ export class BgmPlayer {
         s.xf = { from: s.cur, t: 0 };
         s.cur = o; el = s.els[o];
       }
-      const base = this.settings.volume * (BGM_TRACK[id].level ?? 1) * s.gain * this.duck * this.vis * this.master * s.fat;
+      const base = this.settings.volume * (BGM_TRACK[id].level ?? 1) * s.gain * this.vis * this.master * s.fat;
       if (s.xf) {
         s.xf.t = Math.min(1, s.xf.t + dt / LOOP_XFADE);
         const out = s.els[s.xf.from];

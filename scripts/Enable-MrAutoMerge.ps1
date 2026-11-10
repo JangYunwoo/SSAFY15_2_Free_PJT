@@ -23,7 +23,8 @@ if (-not $mr.head_pipeline -and -not $mr.draft) {
     $pipelineStatus = $created.status
 }
 
-if ($pipelineStatus -notin @("created", "pending", "running", "success")) {
+# resource_group jobs (backend-test, frontend-test) wait as "waiting_for_resource" while another MR uses the runner.
+if ($pipelineStatus -notin @("created", "waiting_for_resource", "preparing", "pending", "running", "success")) {
     throw "Refusing auto-merge: MR !$($mr.iid) pipeline status is '$pipelineStatus'."
 }
 

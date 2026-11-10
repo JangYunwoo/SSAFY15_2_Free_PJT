@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battle button asset inspection</title>
+<link rel="stylesheet" href="/fonts/game-fonts.css">
+<link rel="stylesheet" href="/src/styles/style.css">
+<link rel="stylesheet" href="/src/styles/battle-menu-settings.css">
+<link rel="stylesheet" href="/src/styles/battle-royale.css">
+<link rel="stylesheet" href="/src/styles/battle-hud-layout.css">
+<style>
+body { margin:16px; background:#ded7c7; } main { max-width:700px; } .samples { display:flex; flex-wrap:wrap; align-items:start; gap:12px; } .square { width:2.45em; min-height:44px; aspect-ratio:1; padding:0!important; } .long { width:120px; } .wide { width:320px; } pre { white-space:pre-wrap; overflow-wrap:anywhere; background:white; padding:12px; } .battle-ui { font-size:calc(18px * var(--fixture-scale, 1)); } .missing { --battle-button-paper-image:url('/missing-battle-paper.png'); --battle-button-primary-image:url('/missing-battle-primary.png'); } .menu-sample { --battle-menu-scale:var(--fixture-scale,1); margin:24px 0; padding:16px; } .menu-sample>.btn { width:100%; } .hud-sample { position:relative; height:180px; } .hud-sample .battle-hud { position:relative; inset:auto; height:100%; } .hud-sample .battle-tools { position:relative; inset:auto; width:max-content; max-width:100%; }
+</style>
+</head>
+<body>
+<main>
+<h1>A 버튼 에셋과 상호작용 검토</h1>
+<label>글자 크기 <select id="scale"><option value="1">100%</option><option value="2">200%</option></select></label>
+<label><input type="checkbox" id="missing"> 이미지 누락 상태</label>
+<button id="check">현재 화면 검사</button>
+<p>포인터와 Tab, Space, Enter로 버튼을 조작하세요. 입력 순간의 계산 스타일을 아래 기록에 남깁니다. native disabled는 클릭되지 않습니다. ARIA-disabled의 클릭 차단은 호출자의 책임입니다.</p>
+<p>클릭 콜백 <output id="count">0</output></p>
+<div class="battle-ui" id="samples">
+<div class="samples">
+<button class="btn battle-ui-button" data-ui-action="primary">Primary</button>
+<button class="btn battle-ui-button">Secondary</button>
+<button class="btn battle-ui-button" data-ui-action="quiet">Quiet</button>
+<button class="btn battle-ui-button" data-ui-action="danger">Danger</button>
+<div role="tablist" aria-label="선택 탭"><button class="btn battle-ui-button battle-ui-choice" role="tab" aria-selected="true">Selected</button></div>
+<button class="btn battle-ui-button battle-ui-choice" aria-pressed="true">Pressed</button>
+<button class="btn battle-ui-button battle-ui-choice" aria-current="page">Current</button>
+<button class="btn battle-ui-button battle-ui-choice" aria-pressed="true" disabled>Selected disabled</button>
+<button class="btn battle-ui-button" disabled>Disabled</button>
+<button class="btn battle-ui-button" aria-disabled="true">ARIA disabled</button>
+<button class="btn battle-ui-button square" aria-label="Square">+</button>
+<button class="btn battle-ui-button long">아주 긴 버튼 라벨이 여러 줄로 줄바꿈됩니다</button>
+<button class="btn battle-ui-button wide">Wide button</button>
+</div>
+<div class="battle-menu-s1 menu-sample"><button class="btn battle-ui-button" data-ui-action="primary">매칭 시작</button></div>
+<div class="hud-sample"><div class="battle-hud" data-hud-layout="explore"><div class="battle-tools"><button class="btn battle-ui-button battle-ui-choice" aria-pressed="false">시점</button></div></div></div>
+</div>
+<pre id="report" aria-live="polite">현재 화면 검사를 누르면 크기와 상태를 표시합니다.</pre>
+<h2>입력 순간 기록</h2><pre id="interaction-log" aria-live="polite">아직 입력이 없습니다.</pre>
+</main>
+<script>
+const samples = document.querySelector('#samples');
+const count = document.querySelector('#count');
+let clicks = 0;
+samples.querySelectorAll('button').forEach(button => button.addEventListener('click', () => { count.value = ++clicks; }));
+const interactions = [];
+for (const type of ['pointerover','pointerdown','pointerup','focusin','keydown','keyup','transitionend']) {
+  samples.addEventListener(type, event => {
+    const button = event.target.closest('button');
+    if (!button || !samples.contains(button) || type === 'transitionend' && event.propertyName !== 'transform') return;
+    requestAnimationFrame(() => {
+      const css = getComputedStyle(button);
+      interactions.push({event:type,key:event.key,label:button.textContent.trim(),active:button.matches(':active'),focused:button.matches(':focus-visible'),transform:css.transform,filter:css.filter,shadow:css.boxShadow});
+      document.querySelector('#interaction-log').textContent = interactions.slice(-12).map(value => JSON.stringify(value)).join('\n');
+    });
+  });
+}
+document.querySelector('#scale').addEventListener('change', e => samples.style.setProperty('--fixture-scale', e.target.value));
+document.querySelector('#missing').addEventListener('change', e => samples.classList.toggle('missing', e.target.checked));
+document.querySelector('#check').addEventListener('click', async () => {
+  const assets = ['ranger-primary-v1.png', 'ranger-paper-v1.png'];
+  const loaded = await Promise.all(assets.map(name => new Promise(resolve => { const image = new Image(); image.onload = () => resolve(`${name}: loaded`); image.onerror = () => resolve(`${name}: failed`); image.src = `/battle-assets/ui/buttons/${name}`; })));
+  const lines = [...loaded, `Failure toggle: ${samples.classList.contains('missing')}`, `Native callbacks: ${clicks}`, `Reduced motion: ${matchMedia('(prefers-reduced-motion: reduce)').matches}`];
+  samples.querySelectorAll('button').forEach(button => {
+    const rect = button.getBoundingClientRect(), css = getComputedStyle(button);
+    const selected = button.matches('[aria-selected=true],[aria-pressed=true],[aria-current=page]');
+    const disabled = button.disabled || button.getAttribute('aria-disabled') === 'true';
+    lines.push(`${button.getAttribute('aria-label') || button.textContent.trim()}: hit ${rect.width.toFixed(1)}×${rect.height.toFixed(1)} ${rect.width >= 44 && rect.height >= 44 ? 'OK' : 'FAIL'}; clipping ${button.scrollWidth > button.clientWidth || button.scrollHeight > button.clientHeight ? 'YES' : 'no'}; selected=${selected}; disabled=${disabled}; image=${css.borderImageSource}; transform=${css.transform}; filter=${css.filter}; shadow=${css.boxShadow}; outline=${css.outlineStyle}`);
+  });
+  document.querySelector('#report').textContent = lines.join('\n');
+});
+</script>
+</body>
+</html>
+
+<script type="module">
+import {paintBattleUiIcon} from "/src/game/minigames/battleUiIcons.js";
+paintBattleUiIcon(document.querySelector(".battle-tools button"), "view", "camera-first");
+</script>

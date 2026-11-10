@@ -61,6 +61,88 @@ class DesignMarketApiTest {
         return fx;
     }
 
+    @Autowired com.ssafy.seoulisland.identity.auth.AccountWithdrawalService withdrawals;
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void unlisted_design_of_deleted_creator_cannot_be_recreated_for_sale() {
+        Player seller=fx().newPlayer(),other=fx().newPlayer();
+        String car=fx().baseVehicle(seller),otherCar=fx().baseVehicle(other);
+        String preset=preset(seller,car,"미판매 보관");
+        String original=jdbc.queryForObject("SELECT data_json::text FROM vehicle_customizations WHERE id=?::uuid",String.class,preset);
+        java.util.UUID player=java.util.UUID.fromString(seller.id());
+        java.util.UUID account=jdbc.queryForObject("SELECT account_id FROM players WHERE id=?",java.util.UUID.class,player);
+        withdrawals.withdraw(new com.ssafy.seoulisland.identity.auth.PlayerPrincipal(account,player,"test"),"DELETE","testpassword1");
+        Map<String,Object> copied=JsonMapper.builder().build().readValue(original,Map.class);
+        copied.put("vehicleAssetId",otherCar);
+        String otherPreset=preset(other,otherCar,"복사 시도",copied);
+        Res res=fx().call(other,"POST","/api/v1/design-listings",Map.of("customizationId",otherPreset,"price",100),key());
+        assertThat(res.code()).isEqualTo("DESIGN_NOT_SELLABLE");
+    }
+
+    @Test
+    void deleted_creator_design_is_held_by_server_and_buyers_cannot_resell_it() {
+        Player seller=fx().newPlayer(), buyer=fx().newPlayer(), later=fx().newPlayer();
+        coins(buyer,1000); coins(later,1000);
+        String car=fx().baseVehicle(seller), buyerCar=fx().baseVehicle(buyer);
+        String preset=preset(seller,car,"탈퇴 보관");
+        String listing=list(seller,preset,100);
+        Res bought=fx().call(buyer,"POST","/api/v1/design-listings/"+listing+"/purchase",null,key());
+        assertThat(bought.status()).isEqualTo(201);
+        String license=(String)bought.body().get("licenseId");
+        String snapshot=jdbc.queryForObject("SELECT snapshot_id::text FROM design_listings WHERE id=?::uuid",String.class,listing);
+        String original=jdbc.queryForObject("SELECT data_json::text FROM vehicle_customization_snapshots WHERE id=?::uuid",String.class,snapshot);
+        java.util.UUID sellerId=java.util.UUID.fromString(seller.id());
+        java.util.UUID account=jdbc.queryForObject("SELECT account_id FROM players WHERE id=?",java.util.UUID.class,sellerId);
+        withdrawals.withdraw(new com.ssafy.seoulisland.identity.auth.PlayerPrincipal(account,sellerId,"test"),"DELETE","testpassword1");
+        String custodian=jdbc.queryForObject("SELECT player_id::text FROM server_design_custodian",String.class);
+        assertThat(jdbc.queryForObject("SELECT seller_player_id::text FROM design_listings WHERE id=?::uuid",String.class,listing)).isEqualTo(custodian);
+        assertThat(jdbc.queryForObject("SELECT data_json::text FROM vehicle_customization_snapshots WHERE id=?::uuid",String.class,snapshot)).isEqualTo(original);
+        assertThat(count("SELECT count(*) FROM retired_design_custody WHERE resource_id=?::uuid AND original_player_id=?::uuid",snapshot,seller.id())).isEqualTo(1);
+        assertThat(count("SELECT count(*) FROM design_licenses WHERE id=?::uuid AND seller_player_id=?::uuid",license,seller.id())).isEqualTo(1);
+        long before=jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?::uuid",Long.class,custodian);
+        assertThat(fx().call(later,"POST","/api/v1/design-listings/"+listing+"/purchase",null,key()).status()).isEqualTo(201);
+        assertThat(jdbc.queryForObject("SELECT coin_balance FROM players WHERE id=?::uuid",Long.class,custodian)).isEqualTo(before+95);
+        Res applied=fx().call(buyer,"POST","/api/v1/design-licenses/"+license+"/apply",Map.of("vehicleAssetId",buyerCar,"activate",true),key());
+        assertThat(applied.status()).as(applied.body().toString()).isEqualTo(201);
+        String own=(String)applied.body().get("customizationId");
+        assertThat(fx().call(buyer,"POST","/api/v1/design-listings",Map.of("customizationId",own,"price",100),key()).code()).isEqualTo("DESIGN_NOT_SELLABLE");
+        Res clone=fx().call(buyer,"POST","/api/v1/customizations/"+own+"/clone",Map.of(),key());
+        assertThat(fx().call(buyer,"POST","/api/v1/design-listings",Map.of("customizationId",clone.body().get("customizationId"),"price",100),key()).code()).isEqualTo("DESIGN_NOT_SELLABLE");
+        Map<String,Object> copied=new LinkedHashMap<>(applied.child("data"));
+        String recreated=preset(buyer,buyerCar,"새로 저장",copied);
+        assertThat(fx().call(buyer,"POST","/api/v1/design-listings",Map.of("customizationId",recreated,"price",100),key()).code()).isEqualTo("DESIGN_NOT_SELLABLE");
+        java.util.UUID buyerId=java.util.UUID.fromString(buyer.id());
+        java.util.UUID buyerAccount=jdbc.queryForObject("SELECT account_id FROM players WHERE id=?",java.util.UUID.class,buyerId);
+        jdbc.update("UPDATE design_listings SET design_sha256=NULL WHERE id=?::uuid",listing); // legacy listing fingerprints may not be filled yet
+        withdrawals.withdraw(new com.ssafy.seoulisland.identity.auth.PlayerPrincipal(buyerAccount,buyerId,"test"),"DELETE","testpassword1");
+        assertThat(count("SELECT count(*) FROM retired_design_custody WHERE resource_kind='CUSTOMIZATION' AND original_player_id=? AND design_sha256=(SELECT design_sha256 FROM retired_design_custody WHERE resource_kind='CUSTOMIZATION' AND resource_id=?::uuid)",buyerId,snapshot))
+                .as("purchased designs do not become the deleting buyer's originals").isZero();
+    }
+
+    @Test
+    void outstanding_debt_blocks_design_purchase_until_repaid() {
+        Player seller = fx().newPlayer(), buyer = fx().newPlayer();
+        coins(buyer,1000);
+        String preset = preset(seller,fx().baseVehicle(seller),"대출 제한");
+        String listing = (String) fx().call(seller,"POST","/api/v1/design-listings",Map.of("customizationId",preset,"price",100),key()).body().get("listingId");
+        var db=org.springframework.jdbc.core.simple.JdbcClient.create(jdbc);
+        var loan=com.ssafy.seoulisland.support.LoanFixtures.active(db,java.util.UUID.fromString(buyer.id()),10,0);
+        String k=key();
+        Res blocked=fx().call(buyer,"POST","/api/v1/design-listings/"+listing+"/purchase",null,k);
+        assertThat(blocked.status()).isEqualTo(409);
+        assertThat(blocked.code()).isEqualTo("OUTSTANDING_LOAN");
+        assertThat(balance(buyer)).isEqualTo(1000);
+        assertThat(balance(seller)).isZero();
+        assertThat(count("SELECT count(*) FROM design_licenses WHERE listing_id=?::uuid",listing)).isZero();
+        assertThat(fx().call(buyer,"POST","/api/v1/loans/"+loan+"/repayments",Map.of("amount",10),key()).status()).isEqualTo(201);
+        Res bought=fx().call(buyer,"POST","/api/v1/design-listings/"+listing+"/purchase",null,k);
+        assertThat(bought.status()).as(bought.body().toString()).isEqualTo(201);
+        com.ssafy.seoulisland.support.LoanFixtures.active(db,java.util.UUID.fromString(buyer.id()),10,0);
+        assertThat(fx().call(buyer,"POST","/api/v1/design-listings/"+listing+"/purchase",null,k).body()).isEqualTo(bought.body());
+        assertThat(balance(buyer)).isEqualTo(890);
+    }
+
     @Test
     @DisplayName("디자인을 팔고 사서 내 차에 쓴다: 판 사람은 그대로 가지고, 원본을 고쳐도 산 디자인은 그대로, 판매를 멈춰도 사용권은 남는다")
     void 판매_구매_적용() {

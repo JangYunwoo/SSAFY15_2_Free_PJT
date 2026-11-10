@@ -731,4 +731,19 @@ class IslandForgeryTest {
         assertThat(watcher.stateOf(walker).path("x").asDouble()).isEqualTo(1000);
         assertThat(flags("walk_speed")).isEqualTo(1);
     }
+
+    @Test
+    void fish_showcase_reaches_nearby_players_only_and_rejects_spam_and_absent_owner() {
+        Member owner = new Member(0, 0, 1), nearby = new Member(3, 0, 1), far = new Member(100, 0, 1);
+        var fish = Map.<String,Object>of("speciesCode", "MINNOW", "name", "피라미", "lengthCm", 42);
+        island.showFish(owner.me.playerId(), fish);
+        assertThat(nearby.last("fish-showcase").path("fish").path("lengthCm").asInt()).isEqualTo(42);
+        assertThat(nearby.last("fish-showcase").path("id").asText()).isEqualTo(owner.id);
+        assertThat(owner.last("fish-showcase")).isNull(); assertThat(far.last("fish-showcase")).isNull();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> island.showFish(owner.me.playerId(), fish))
+            .isInstanceOf(com.ssafy.seoulisland.mvp.ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_SHOW_BUSY");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> island.showFish(UUID.randomUUID(), fish))
+            .isInstanceOf(com.ssafy.seoulisland.mvp.ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_SHOW_LOCATION");
+    }
+
 }

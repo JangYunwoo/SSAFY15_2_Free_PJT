@@ -23,6 +23,7 @@ import jakarta.persistence.Table;
  */
 @Entity
 @Table(name = "auth_identities")
+@org.hibernate.annotations.DynamicUpdate
 public class AuthIdentity {
 
     @Id

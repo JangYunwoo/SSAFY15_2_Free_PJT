@@ -33,12 +33,18 @@ test('low balls rebound from the same oval fence used by the stadium', () => {
 });
 test('flight is consistent across 30 and 120 fps and reset clears motion', () => {
   const a = new HomerunPhysics(), b = new HomerunPhysics();
+  for (const physics of [a, b]) {
+    const internalStep = physics.world.internalStep.bind(physics.world);
+    physics.world.internalStep = (dt) => {
+      internalStep(dt);
+      const delayedUntil = performance.now() + 9;
+      while (performance.now() < delayedUntil) { /* simulate a loaded shared runner */ }
+    };
+  }
   a.launch(from, 'hr', 0, () => 0.5); b.launch(from, 'hr', 0, () => 0.5);
   for (let i = 0; i < 30; i++) a.step(1 / 30);
   for (let i = 0; i < 120; i++) b.step(1 / 120);
-  // Cannon's accumulator may differ by one 1/120 s step at a floating-point
-  // boundary. That is still frame-rate independent for gameplay purposes.
-  assert(a.body.position.distanceTo(b.body.position) < 0.3);
+  assert(a.body.position.distanceTo(b.body.position) < 1e-9);
   a.reset(); assert.equal(a.active, false); assert.equal(a.distance, null);
   assert.equal(a.body.velocity.length(), 0); assert.equal(a.body.angularVelocity.length(), 0);
   assert.equal(a.world.accumulator, 0);

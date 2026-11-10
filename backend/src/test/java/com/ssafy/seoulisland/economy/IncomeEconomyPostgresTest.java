@@ -24,6 +24,7 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 @ContextConfiguration(initializers = PostgresInitializer.class)
 class IncomeEconomyPostgresTest {
     @Autowired JdbcTemplate jdbc;
+    @Autowired org.springframework.jdbc.core.simple.JdbcClient db;
     @Autowired DailyGameRewardCap cap;
     @Autowired IncomeFatigue fatigue;
     @Autowired NetWorthService netWorth;
@@ -64,6 +65,36 @@ class IncomeEconomyPostgresTest {
         // 콘텐츠를 모르는 옛 경로는 원장을 남기지 않는다
         assertThat(cap.clamp(p, 200, now)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM income_events WHERE player_id=?", Integer.class, p)).isOne();
+    }
+
+    @Test
+    void development_bonus_applies_before_game_fatigue_and_daily_cap() {
+        UUID p = player(0), noXp = player(0);
+        jdbc.update("INSERT INTO development_xp_accounts(player_id,total_xp,updated_at) VALUES (?,2000,now())", p);
+        Instant now = Instant.now();
+        assertThat(cap.clamp(noXp, IncomeSource.KART, 101, now)).isEqualTo(101);
+        assertThat(cap.clamp(p, IncomeSource.KART, 101, now)).isEqualTo(121);
+        for (int i = 0; i < 4; i++) cap.clamp(p, IncomeSource.KART, 100, now.plusMillis(i + 1));
+        assertThat(cap.clamp(p, IncomeSource.KART, 100, now.plusMillis(10))).isEqualTo(110);
+        jdbc.update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type) VALUES (?,?,?,?,'GAME_REWARD')",
+                UUID.randomUUID(), p, cap.cap() - 50, cap.cap() - 50);
+        assertThat(cap.clamp(p, IncomeSource.SURVIVAL, 100, now.plusMillis(20))).isEqualTo(50);
+        jdbc.update("INSERT INTO coin_transactions(id,player_id,amount,balance_after,reason_type) VALUES (?,?,50,?,'GAME_REWARD')",
+                UUID.randomUUID(), p, cap.cap());
+        assertThat(cap.clamp(p, IncomeSource.SURVIVAL, 100, now.plusMillis(30))).isZero();
+    }
+
+    @Test
+    void boosted_player_receives_no_bonus_on_casino_lottery_or_refunds() {
+        UUID p = player(0);
+        jdbc.update("INSERT INTO development_xp_accounts(player_id,total_xp,updated_at) VALUES (?,2000,now())", p);
+        assertThat(DevelopmentIncomeBonus.apply(db, p, CoinReasonType.FISH_SALE, 100)).isEqualTo(120);
+        for (CoinReasonType excluded : List.of(CoinReasonType.CASINO_PRIZE, CoinReasonType.CASINO_CHIP_SELL,
+                CoinReasonType.LOTTERY_PRIZE, CoinReasonType.REFUND, CoinReasonType.LOAN_DISBURSE,
+                CoinReasonType.ADMIN_ADJUSTMENT)) {
+            assertThat(DevelopmentIncomeBonus.apply(db, p, excluded, 100)).as(excluded.name()).isEqualTo(100);
+        }
+        assertThat(DevelopmentIncomeBonus.apply(db, player(0), CoinReasonType.FISH_SALE, 100)).isEqualTo(100);
     }
 
     @Test

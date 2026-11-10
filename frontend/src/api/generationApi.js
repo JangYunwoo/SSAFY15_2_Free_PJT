@@ -1,5 +1,5 @@
 // ============================================================
-//  내 차 만들기 (MVP 3) — 그림 한 장 → AI 3D 자동차
+//  내 차 만들기 (MVP 3) — 그림 한 장 또는 앞+옆 두 장 → AI 3D 자동차
 //  흐름: presign → Object Storage 에 직접 올림 → finalize → 생성 작업 → (폴링) → 저장
 //  - 그림 바이트는 백엔드를 거치지 않고 스토리지로 바로 간다 (서버 메모리·대역폭을 안 씀)
 //  - 생성 접수에 서버가 정한 비용이 든다(실패·취소면 자동 환불). 저장(save)은 따로 결제한다
@@ -49,10 +49,11 @@ export async function uploadImage(blob, onStep) {
   return { fileId: ticket.fileId, ...file };
 }
 
-// 생성 작업 접수. 지금은 정면 그림 한 장만 보낸다 (서버가 FRONT 1장을 요구함)
+// 기존 한 장 호출도 유지한다. 여러 장이면 FRONT + RIGHT 등의 입력을 한 작업으로 접수한다.
 // 코인이 빠지는 요청이라 키가 필요하다. 같은 키로 다시 보내면 한 번만 빠진다
-export function createJob(fileId, key = newKey()) {
-  return gaOnSuccess(call('POST', '/generation-jobs', { inputs: [{ fileId, viewRole: 'FRONT' }] }, key),
+export function createJob(source, key = newKey()) {
+  const inputs = Array.isArray(source) ? source.map(({ fileId, viewRole }) => ({ fileId, viewRole })) : [{ fileId: source, viewRole: 'FRONT' }];
+  return gaOnSuccess(call('POST', '/generation-jobs', { inputs }, key),
     (r) => gaEvent('car_generation_start', {}, `car_generation_start:${r?.jobId || key}`));
 }
 

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import { adminReason } from './adminApi.js';
 import { evidenceText, nyang } from './economyMetrics.js';
 
 // 이상 거래 (13번 8장): 일 배치 결과 목록 + "확인함" (사유 2~500자, 감사 로그) + 원장 불일치 목록.
@@ -20,8 +19,7 @@ export default function EconomyAnomalies({ api }) {
   useEffect(load, [load]);
 
   const ack = (id) => {
-    const r = adminReason(reason);
-    if (!r) { setError('확인 사유를 2~500자로 적어 주세요.'); return; }
+    const r = memoReason(reason, '경제 이상 확인');
     api.ackEconomyAnomaly(id, r).then(load).catch((e) => setError(e?.message || '확인에 실패했어요'));
   };
 
@@ -46,7 +44,7 @@ export default function EconomyAnomalies({ api }) {
         <p className="muted">
           확인 안 한 건: {Object.keys(data.openCounts).length === 0 ? '없음' : Object.entries(data.openCounts).map(([k, v]) => `${(data.rules.find((r) => r.rule === k) || {}).label || k} ${v}`).join(' · ')}
         </p>
-        <div className="row"><input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="확인 사유 (예: 테스트 계정, 정상 플레이 확인)" maxLength={500} /></div>
+        <div className="row"><input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="메모 (선택) — 확인 사유 (예: 테스트 계정, 정상 플레이 확인)" maxLength={500} /></div>
         <div className="scroll-x"><table className="player-table">
           <thead><tr><th>날</th><th>규칙</th><th>계정</th><th>금액</th><th>근거</th><th>확인</th></tr></thead>
           <tbody>
@@ -56,7 +54,7 @@ export default function EconomyAnomalies({ api }) {
                 <td>{a.day}</td><td>{a.ruleLabel}</td><td>{a.nickname} <small className="muted">{a.playerId.slice(0, 8)}</small></td>
                 <td>{nyang(a.amount)}</td><td>{evidenceText(a.rule, a.evidence)}</td>
                 <td>{a.acknowledgedAt ? <small className="muted">확인함 · {a.ackNote}</small>
-                  : <button type="button" className="ghost" disabled={!adminReason(reason)} onClick={() => ack(a.id)}>확인함</button>}</td>
+                  : <button type="button" className="ghost" onClick={() => ack(a.id)}>확인함</button>}</td>
               </tr>
             ))}
           </tbody>

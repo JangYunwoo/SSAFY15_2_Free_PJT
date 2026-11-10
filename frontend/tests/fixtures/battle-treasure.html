@@ -1,0 +1,19 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>보물상자 교체 UI 검증</title>
+<link rel="stylesheet" href="/fonts/game-fonts.css"><style>html,body{margin:0;overflow:hidden}canvas{display:block;width:100vw;height:100dvh}.fps-battle-ui{position:fixed;inset:0;pointer-events:none}</style>
+<canvas id="treasure-canvas" aria-label="보물상자 모델 검토"></canvas><div class="fps-battle-ui"><div class="fps-hud"></div></div>
+<script type="module">
+import '/src/styles/fps-prototype.css';import '/src/styles/fps-battle-hud.css';
+import * as THREE from 'three';
+import {createTreasureChest} from '/src/game/fps/battle-field-view.js';
+import {BattlePickupPrompt} from '/src/game/fps/battle-pickup-prompt.js';
+const renderer=new THREE.WebGLRenderer({canvas:document.querySelector('canvas'),antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+const scene=new THREE.Scene();scene.background=new THREE.Color('#d5e4db');
+scene.add(new THREE.HemisphereLight(0xffffff,0x8b7357,2));const light=new THREE.DirectionalLight(0xffffff,2.5);light.position.set(3,5,4);scene.add(light);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.MeshStandardMaterial({color:'#d0c4a4',roughness:1}));floor.rotation.x=-Math.PI/2;scene.add(floor);
+const chest=createTreasureChest();scene.add(chest);
+const camera=new THREE.PerspectiveCamera(48,1,.01,100);camera.position.set(1.8,1.6,2.8);camera.lookAt(0,.3,0);
+function render(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.render(scene,camera);}
+addEventListener('resize',render);render();
+const choices=[];const prompt=new BattlePickupPrompt(document.querySelector('.fps-hud'),confirm=>{choices.push(confirm);prompt.show(null);});prompt.show({id:1,slot:0});
+window.treasurePreview={prompt,choices,show:(mode='mouse')=>prompt.show({id:choices.length+2,slot:0},mode)};
+</script></html>

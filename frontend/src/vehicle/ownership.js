@@ -56,11 +56,12 @@ export const canDeleteVehicle = (v) => !!v && v.appearanceKind !== 'PROCEDURAL';
  *  그리기는 매장뿐 아니라 G 키 · 폰 차고에서도 바로 할 수 있다
  */
 export function garageTabs() {
-  return ['draw', 'mine'];
+  return ['draw', 'mine', 'boats'];
 }
 
 /** 열 때 고를 첫 탭: 그리기 · 만들기 요청은 그리기, 그 밖(내 차 · 예전 꾸미기 · 성능 상점 링크)은 내 차 */
 export function firstGarageTab(requested) {
+  if (requested === 'boats') return 'boats'; // 선착장 메뉴 · 보트 그리기
   return requested === 'draw' || requested === 'home' || requested === 'create' ? 'draw' : 'mine';
 }
 

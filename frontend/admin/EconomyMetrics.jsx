@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import IncomeBalance from './IncomeBalance.jsx';
 import EconomyFlows from './EconomyFlows.jsx';
 import EconomyAnomalies from './EconomyAnomalies.jsx';
-import { adminReason } from './adminApi.js';
 import { ECONOMY_TABS, nyang, pct, verdictLabel } from './economyMetrics.js';
 import Term from './Term.jsx';
 
@@ -65,8 +64,7 @@ export default function EconomyMetrics({ api }) {
   const [note, setNote] = useState('');
   const [version, setVersion] = useState(0); // 다시 계산 뒤 아래 화면을 새로 읽게
   const rebuild = useCallback(() => {
-    const r = adminReason(reason);
-    if (!r) { setNote('사유를 2~500자로 적어 주세요.'); return; }
+    const r = memoReason(reason, '어제 경제 스냅샷 다시 계산');
     setNote('계산 중…');
     api.rebuildEconomySnapshot(null, r)
       .then((res) => { setNote(`${res.day} 다시 계산 · ${res.rows}행 · 이상 거래 ${res.anomalies}건`); setVersion((v) => v + 1); })
@@ -82,8 +80,8 @@ export default function EconomyMetrics({ api }) {
       </div>
       {tab !== 'income' && (
         <div className="row">
-          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="다시 계산 사유 (어제 게임 하루, 감사 로그)" maxLength={500} />
-          <button type="button" className="ghost" disabled={!adminReason(reason)} onClick={rebuild}>어제 스냅샷 다시 계산</button>
+          <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="메모 (선택) — 다시 계산 사유 (어제 게임 하루, 감사 로그)" maxLength={500} />
+          <button type="button" className="ghost" onClick={rebuild}>어제 스냅샷 다시 계산</button>
           {note && <span className="muted">{note}</span>}
         </div>
       )}

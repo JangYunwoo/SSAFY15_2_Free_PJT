@@ -7,16 +7,21 @@ export function survivalSocketUrl(room, env = import.meta.env, loc = location) {
 
 // 서바이벌 · 축구 · 오리배 방 연결 (REST + 소켓). 소켓 · 다시 붙기 · 4009 는 공통 RoomSocket (S7)
 export class SurvivalClient {
-  constructor({ onRoom, onStatus, onError, onMessage, request = call, Socket = WebSocket, url = survivalSocketUrl, epoch = sessionVersion, timers = globalThis, basePath = '/survival' }) {
+  constructor({ onRoom, onStatus, onError, onMessage, request = call, Socket = WebSocket, url = survivalSocketUrl, epoch = sessionVersion, timers = globalThis, now, stateTimeoutMs, basePath = '/survival' }) {
     Object.assign(this, { onRoom, onStatus, onError, onMessage, request, Socket, url, epoch, timers, basePath });
     this.owner = epoch(); this.appearances = new Map(); this.room = null; this.operation = 0;
     this.net = new RoomSocket({
-      url: (id) => this.url(id), Socket, timers, current: () => this.current(), reconnectMs: 30_000, backoffMs: 500,
+      url: (id) => this.url(id), Socket, timers, now, stateTimeoutMs, current: () => this.current(), reconnectMs: 30_000, backoffMs: 500,
       messages: { takeover: '다른 창에서 게임방에 접속했어요.', ended: () => '게임방 연결이 끝났어요. 방 목록으로 돌아가 주세요.', timeout: '재접속 시간이 끝났어요. 방 목록으로 돌아가 주세요.' },
       onStatus: (s) => this.onStatus?.(s), onEnd: (message) => this.onError?.(message),
       onMessage: (m) => {
+        if (!m || typeof m !== 'object') return;
         if (m.t === 'denied') return this.onError?.(m.message);
-        if (m.room) { this.net.online(); this.accept(m); }
+        if (m.room) {
+          if (this.net.stateTimeoutMs && (!['welcome', 'state', 'roster'].includes(m.t) || m.room.id !== this.net.roomId ||
+            !Array.isArray(m.room.players) || m.room.players.some(p => !p || typeof p !== 'object' || typeof p.id !== 'string'))) return;
+          if (this.net.online()) this.accept(m);
+        }
         else this.onMessage?.(m);
       },
     });
@@ -41,7 +46,7 @@ export class SurvivalClient {
   connect(room) {
     if (!this.current()) return;
     this.room = room;
-    this.accept({ t: 'welcome', room }); this.net.connect(room.id, room.ws);
+    this.net.connect(room.id, room.ws); this.accept({ t: 'welcome', room });
   }
   accept(message) {
     const room = message.room;

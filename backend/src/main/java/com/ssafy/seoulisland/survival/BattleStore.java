@@ -113,15 +113,6 @@ public class BattleStore {
         return BattleMatch.map("pixelCount",pixels.size()/4,"runs64",Base64.getEncoder().encodeToString(bytes.toByteArray()));
     }
     @Transactional
-    public Object saveArt(UUID player,String category,JsonNode art,int revision){
-        BattleRules.category(category);SurvivalService.validateArt(art);
-        int changed=revision==0
-          ? db.sql("INSERT INTO battle_artworks(player_id,category_id,art_data) VALUES(:p,:c,:a) ON CONFLICT DO NOTHING").param("p",player).param("c",category).param("a",art.toString()).update()
-          : db.sql("UPDATE battle_artworks SET art_data=:a,revision=revision+1,updated_at=now() WHERE player_id=:p AND category_id=:c AND revision=:r").param("p",player).param("c",category).param("a",art.toString()).param("r",revision).update();
-        BattleMatch.require(changed==1,"그림이 다른 창에서 바뀌었어요. 다시 불러온 뒤 저장해 주세요");
-        return artworks(player);
-    }
-    @Transactional
     public void startedSnapshot(Start match){
         Integer humans=match.gameMode()==null?null:match.humans();
         int changed=db.sql("UPDATE battle_matches SET status='playing',server_run_id=:run,started_at=now(),finished_at=NULL,end_reason=NULL,game_mode=:mode,humans=:humans WHERE id=:id AND status<>'finished'")

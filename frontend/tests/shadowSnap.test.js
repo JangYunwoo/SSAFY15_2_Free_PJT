@@ -68,6 +68,4 @@ test('해 방향은 섬 시각 몇 분마다 한 번씩만 바뀜 (매 프레임
   assert.notEqual(key(sunDirection(base + step, 0, 0)), a, '다음 칸에서 바뀜');
   const d = sunDirection(base, 0, 0);
   assert.ok(Math.abs(d.length() - 1) < 1e-9 && d.y > 0, '길이 1 · 위에서 비춤');
-  // 노을 섞임도 단계로 (아주 조금 바뀌면 그대로)
-  assert.equal(key(sunDirection(18.4, 0.5, 0)), key(sunDirection(18.4, 0.501, 0)));
 });

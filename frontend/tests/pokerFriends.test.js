@@ -10,15 +10,18 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { transformSync } from 'esbuild';
 import React from 'react';
+import { i18n } from '../src/i18n.js';
+import { POKER_RANK_EXAMPLES, pokerRankCardsText } from '../src/game/pokerRankExamples.js';
+i18n.set('ko');
 import { pokerSeatView } from '../src/game/pokerSeatView.js';
 import { cardroomSeats } from '../src/components/cardroom/motion.js';
 
 const compile = (file, returned, bindings) => {
   const source = readFileSync(new URL(`../src/components/${file}.jsx`, import.meta.url), 'utf8').replace(/^import .*;\r?\n/gm, '').replaceAll('export default function', 'function').replaceAll('export function', 'function');
-  return new Function('React', ...Object.keys(bindings), `${transformSync(source, { loader: 'jsx', jsx: 'transform' }).code};return ${returned};`)(React, ...Object.values(bindings));
+  return new Function('React', 'i18n', 'useI18n', ...Object.keys(bindings), `${transformSync(source, { loader: 'jsx', jsx: 'transform' }).code};return ${returned};`)(React, i18n, () => ({ t: i18n.t }), ...Object.values(bindings));
 };
 const createCalls = [], common = { useEffect() {}, useRef: () => ({ current: null }), useState: value => [value, () => {}], pokerApi: { create: (...args) => createCalls.push(args) } };
-const View = compile('PokerTableView', 'PokerTableView', { ...common, pokerSeatView, BoardSlots: 'Board', CardroomHand: 'Hand', CardroomChip: 'Chips', ChipTransfer: 'Transfer', cardroomSeats, CasinoExchangeButton: 'Exchange', PokerRoomChat: 'Chat', PokerLobby: 'Lobby', PokerWinner: 'Winner' });
+const View = compile('PokerTableView', 'PokerTableView', { ...common, POKER_RANK_EXAMPLES, pokerRankCardsText, pokerSeatView, BoardSlots: 'Board', CardroomHand: 'Hand', CardroomChip: 'Chips', ChipTransfer: 'Transfer', cardroomSeats, CasinoExchangeButton: 'Exchange', PokerRoomChat: 'Chat', PokerLobby: 'Lobby', PokerWinner: 'Winner' });
 const { filterPokerRooms } = compile('PokerLobby', '{filterPokerRooms}', {});
 const { pokerWinners } = compile('PokerWinner', '{pokerWinners}', {});
 const nodes = element => !element || typeof element !== 'object' ? [] : [element, ...React.Children.toArray(element.props?.children).flatMap(nodes)];

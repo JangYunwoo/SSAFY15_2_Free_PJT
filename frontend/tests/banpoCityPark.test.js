@@ -6,7 +6,7 @@ import { HAN_PARKS } from '../src/game/hanParks.js';
 
 test('반포한강공원만 밝은 회색 벽돌 바닥 (paveKind) · 공원 칸 땅 그림은 brickGray · 강변도로 건너편 잔디는 그대로', () => {
   assert.deepEqual(HAN_PARKS.filter((p) => p.paveKind).map((p) => [p.id, p.paveKind]), [['banpo', 'brickGray']]);
-  const m = new SeoulMap(), ov = m.groundOverrides.at(-1);
+  const m = new SeoulMap(), ov = m.groundOverrides.find((o) => 9.5 >= o.x0 && 9.5 < o.x1 && 92.5 >= o.z0 && 92.5 < o.z1); // 반포 공원 가운데를 덮는 것 (농장섬 흙 마당 등 다른 덮어 칠하기와 순서 무관)
   assert.equal(ov.kind(9.5, 92.5, 'plaza'), 'brickGray', '공원 가운데');
   assert.equal(ov.kind(9.5, 103.5, 'grass'), 'grass', '강변도로 건너편 잔디');
 });

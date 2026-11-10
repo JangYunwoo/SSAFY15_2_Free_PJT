@@ -42,6 +42,8 @@ export function createLicenseTestRun({ world, car, mainStory, ui, toast, sfx, pl
   const scene = world.scene;
   const kiosk = { kind: 'licenseTest', x: LICENSE_KIOSK.x, z: LICENSE_KIOSK.z, r: 1.4, label: '🚦 운전면허 시험 보기' };
   world.interactables.push(kiosk);
+  // 지도 · 검색 핀: 시험을 보는 출발선 접수 안내판 (시험장 핀 '도봉운전면허시험장'은 북쪽 레이싱 센터 오두막 앞이라 따로)
+  world.landmarkPins?.push({ id: 'license-test', name: '운전면허 시험 접수', mapLabel: '면허 시험 접수', x: LICENSE_KIOSK.x, z: LICENSE_KIOSK.z });
   // 시험관 박문기 "시험 볼래요?" [예] → 안내판과 같은 시작 (licenseExaminer.js)
   const examiner = world.interactables.find((it) => it.examiner);
   if (examiner) examiner.onChoose = (c) => { if (c === 'yes') void begin(); else toast('준비되면 언제든 다시 와요!'); };
@@ -85,7 +87,7 @@ export function createLicenseTestRun({ world, car, mainStory, ui, toast, sfx, pl
       if (!done || run !== mine) return;
       sfx.gold();
       const stars = run.state.stars || 1;
-      run.result = { status: 'passed', title: '합격! 🎉', message: '운전면허를 발급받았어요. 연습차는 반납했어요. 이제 냥을 내고 첫 차를 사 봐요!',
+      run.result = { status: 'passed', title: '합격! 🎉', message: '운전면허를 발급받았어요. 연습차는 반납했어요. 이제 차고에서 정면·측면으로 첫 자동차를 만들어 봐요!',
         stars, scorecard: licenseScorecard(run.state), card: { kind: '서울섬 1종 보통', issued: new Date().toLocaleDateString('ko-KR'), time: Math.round(run.state.t), retries: run.state.retries } };
     } catch (e) {
       if (run !== mine) return;

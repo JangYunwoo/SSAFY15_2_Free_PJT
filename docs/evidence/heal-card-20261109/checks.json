@@ -1,0 +1,6 @@
+{
+  "checks": [
+    "heal icon card layers dim below the count, preserves the health bar and handles zero/nonzero counts on desktop/mobile"
+  ],
+  "errors": []
+}

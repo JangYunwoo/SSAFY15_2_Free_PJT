@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BACK_LABEL, FRONT_LABEL, guideRect, guideText, inkBounds, isTooSmall } from './drawGuide.js';
+import { guideRect, inkBounds, isTooSmall } from './drawGuide.js';
+import { useI18n } from '../i18n.js';
+import { guideTextKey } from './creatorText.js';
 
 // ============================================================
 //  내 차 그리기 판
@@ -14,7 +16,7 @@ import { BACK_LABEL, FRONT_LABEL, guideRect, guideText, inkBounds, isTooSmall } 
 // ============================================================
 
 const COLORS = ['#2b2b33', '#ff6b6b', '#ff8fa3', '#ffb703', '#6ad28a', '#5aa9e6', '#9b7ede', '#8b5e3c', '#ffffff'];
-const SIZES = [{ id: 'thin', label: '가늘게', px: 4 }, { id: 'mid', label: '보통', px: 10 }, { id: 'bold', label: '굵게', px: 22 }];
+const SIZES = [{ id: 'thin', label: 'drawSizeThin', px: 4 }, { id: 'mid', label: 'drawSizeMid', px: 10 }, { id: 'bold', label: 'drawSizeBold', px: 22 }];
 const W = 768, H = 512;   // 가로로 긴 판: 차는 옆·앞에서 보면 가로가 길다
 const GUIDES = { side: guideRect(W, H, 'side'), front: guideRect(W, H, 'front') };
 const SQUARE_GUIDE = guideRect(H, H, 'front');
@@ -61,7 +63,9 @@ function doodleStrokes(kind, w, h, color, px) {
   return [];
 }
 
-export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, label = '자동차', view = 'side', toolsTo, active = true, square = false, subject = 'car' }) {
+export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, label: labelProp, view = 'side', toolsTo, active = true, square = false, subject = 'car' }) {
+  const { t } = useI18n();
+  const label = labelProp ?? t('drawDefaultLabel');
   const ride = subject === 'ride';
   const w = square ? H : W, h = H;
   const G = square ? SQUARE_GUIDE : GUIDES[view] ?? GUIDES.side;
@@ -199,7 +203,7 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
 
   const tip = (
     <p className="draw-tip" id={tipId}>
-      {front ? '앞모습' : vehicleGuide && ride ? '왼쪽이 머리' : vehicleGuide ? '왼쪽이 앞' : '자유롭게'}
+      {front ? t('drawTipFront') : vehicleGuide && ride ? t('drawTipRide') : vehicleGuide ? t('drawTipCar') : t('drawTipFree')}
     </p>
   );
   const tools = (
@@ -207,7 +211,7 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
       <div className="draw-colors">
         {COLORS.map((c) => (
           <button
-            key={c} type="button" title={c === '#ffffff' ? '흰색' : c}
+            key={c} type="button" title={c === '#ffffff' ? t('drawWhite') : c}
             className={`draw-swatch${!erase && color === c ? ' sel' : ''}`}
             style={{ background: c }}
             onClick={() => { setColor(c); setErase(false); }}
@@ -217,12 +221,12 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
       <div className="draw-sizes">
         {SIZES.map((s) => (
           <button key={s.id} type="button" className={`btn${!erase && px === s.px ? ' green' : ''}`}
-            onClick={() => { setPx(s.px); setErase(false); }}>{s.label}</button>
+            onClick={() => { setPx(s.px); setErase(false); }}>{t(s.label)}</button>
         ))}
-        <button type="button" className={`btn${erase ? ' green' : ''}`} onClick={() => setErase((v) => !v)}>지우개</button>
-        <button type="button" className="btn" onClick={undo} disabled={!past.current.length} title="Ctrl+Z">↶ 뒤로 가기</button>
-        <button type="button" className="btn" onClick={redo} disabled={!redoCount} title="Ctrl+Y · Ctrl+Shift+Z">↷ 앞으로 가기</button>
-        <button type="button" className="btn" onClick={clear} disabled={!count}>전부 지우기</button>
+        <button type="button" className={`btn${erase ? ' green' : ''}`} onClick={() => setErase((v) => !v)}>{t('drawEraser')}</button>
+        <button type="button" className="btn" onClick={undo} disabled={!past.current.length} title="Ctrl+Z">{t('drawUndo')}</button>
+        <button type="button" className="btn" onClick={redo} disabled={!redoCount} title="Ctrl+Y · Ctrl+Shift+Z">{t('drawRedo')}</button>
+        <button type="button" className="btn" onClick={clear} disabled={!count}>{t('drawClearAll')}</button>
       </div>
     </div>
   );
@@ -235,7 +239,7 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
       <div className="draw-stage">
         <canvas
           ref={canvasRef} width={w} height={h} className="draw-board"
-          aria-label={`${label} 그리기 판`} aria-describedby={!fit || (active && toolsTo) ? tipId : undefined}
+          aria-label={t('drawBoardAria', { label })} aria-describedby={!fit || (active && toolsTo) ? tipId : undefined}
           onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerLeave={end} onPointerCancel={end}
         />
         {/* viewBox 가 판과 같은 768×512 라서 화면이 줄면 점선·글자도 같은 비율로 줄어든다 */}
@@ -243,7 +247,7 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
           className={`draw-guide${down || count ? ' faded' : ''}`} viewBox={`0 0 ${w} ${h}`}
           aria-hidden="true" data-testid="draw-guide"
         >
-          <text x={w / 2} y={Math.max(24, G.y - 22)} textAnchor="middle" className="draw-guide-text">{vehicleGuide ? guideText(subject, front ? 'front' : 'side') : '점선 상자 안에 자유롭게 그려 주세요.'}</text>
+          <text x={w / 2} y={Math.max(24, G.y - 22)} textAnchor="middle" className="draw-guide-text">{vehicleGuide ? t(guideTextKey(subject, front)) : t('drawGuideFree')}</text>
           {front && <><path d={FRONT_BODY} className="draw-guide-car" /><path d={FRONT_EARS} className="draw-guide-car" />
           <circle cx="342" cy="300" r="12" className="draw-guide-glass" /><circle cx="426" cy="300" r="12" className="draw-guide-glass" /></>}
           {vehicleGuide && !front && ride && <><path d={RIDE_BODY} className="draw-guide-car" data-subject="ride" /><path d={RIDE_SADDLE} className="draw-guide-glass" />
@@ -254,11 +258,11 @@ export default function DrawCanvas({ onReady, disabled, vehicleGuide = true, lab
           <circle cx="566" cy="338" r="40" className="draw-guide-car" />
           <circle {...HEADLIGHT} className="draw-guide-light" /></>}
           <rect x={G.x} y={G.y} width={G.w} height={G.h} rx="14" className="draw-guide-box" />
-          <text x={G.x + 12} y={G.y + G.h - 12} className="draw-guide-label">권장 영역</text>
+          <text x={G.x + 12} y={G.y + G.h - 12} className="draw-guide-label">{t('drawGuideBox')}</text>
         </svg>
         {vehicleGuide && !front && <svg className="draw-heading" viewBox={`0 0 ${w} ${h}`} aria-hidden="true" data-testid="draw-heading">
-          <text x={G.x / 2} y={h / 2} textAnchor="middle" className="draw-heading-front">{FRONT_LABEL}</text>
-          <text x={w - G.x / 2} y={h / 2} textAnchor="middle" className="draw-heading-back">{BACK_LABEL}</text>
+          <text x={G.x / 2} y={h / 2} textAnchor="middle" className="draw-heading-front">{t('drawFrontLabel')}</text>
+          <text x={w - G.x / 2} y={h / 2} textAnchor="middle" className="draw-heading-back">{t('drawBackLabel')}</text>
         </svg>}
       </div>
       {!fit && tip}

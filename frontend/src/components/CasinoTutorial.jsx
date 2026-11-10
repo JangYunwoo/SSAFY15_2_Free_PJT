@@ -2,9 +2,11 @@ import '../styles/casino-controls.css';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CASINO_TUTORIAL_STEPS } from '../game/casinoTutorial.js';
+import { useI18n } from '../i18n.js';
 
 // 옛 표지판과 같이 한 문장씩 보여 주고, 클릭하면 문장 완성 → 다음 문장으로 넘어간다.
 export default function CasinoTutorial({ initialGame = 'slot', content, onClose }) {
+  const { t } = useI18n();
   const dialogRef = useRef(null);
   const textRef = useRef(null);
   const tutorial = content ?? CASINO_TUTORIAL_STEPS.find((item) => item.id === initialGame) ?? CASINO_TUTORIAL_STEPS[0];
@@ -34,7 +36,7 @@ export default function CasinoTutorial({ initialGame = 'slot', content, onClose 
   };
 
   return createPortal(
-    <dialog ref={dialogRef} className={`casino-tutorial${content ? ' market-tutorial' : ' casino-enamel-ui'}`} aria-label={`${tutorial.title} 이용 안내`}
+    <dialog ref={dialogRef} className={`casino-tutorial${content ? ' market-tutorial' : ' casino-enamel-ui'}`} aria-label={t('casinoTutorialGuide', { title: tutorial.title })}
       onCancel={(event) => { event.preventDefault(); onClose(); }}
       onKeyDown={(event) => {
         event.stopPropagation();
@@ -42,14 +44,14 @@ export default function CasinoTutorial({ initialGame = 'slot', content, onClose 
           event.preventDefault(); advance();
         }
       }}>
-      <span className="casino-tutorial-speaker">{tutorial.title} 이용 안내</span>
+      <span className="casino-tutorial-speaker">{t('casinoTutorialGuide', { title: tutorial.title })}</span>
       <button ref={textRef} type="button" className="casino-tutorial-text" onClick={advance}>
         {line.slice(0, shown)}
         {done && <i className="casino-tutorial-more" aria-hidden="true">{lineIndex === tutorial.lines.length - 1 ? '✓' : '▼'}</i>}
       </button>
       <div className="casino-tutorial-bottom">
-        <span>{lineIndex + 1} / {tutorial.lines.length} · 클릭 또는 Enter로 계속</span>
-        <button type="button" onClick={onClose} aria-label="튜토리얼 닫기">닫기</button>
+        <span>{lineIndex + 1} / {tutorial.lines.length} · {t('casinoTutorialContinue')}</span>
+        <button type="button" onClick={onClose} aria-label={t('casinoTutorialClose')}>{t('close')}</button>
       </div>
     </dialog>, document.body
   );

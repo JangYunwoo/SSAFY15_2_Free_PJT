@@ -28,3 +28,6 @@
 *.ogg binary
 *.wav binary
 *.mp4 binary
+
+# Published weapon recipe hashes include the original CRLF bytes.
+assets/fps/dongle-*-design-v1.json text eol=crlf

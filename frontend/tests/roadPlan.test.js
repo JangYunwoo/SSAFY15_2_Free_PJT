@@ -112,7 +112,8 @@ test('a real car body fits on straights, corners, bottlenecks and under every ov
   const samples = [];
   for (const x of plan.railCrossings) { const mid = x.line.length >> 1; samples.push(['portal', x.line[mid], x.line[mid + 1]]); }
   const arterial = plan.roadEdges.find((e) => e.kind === 'expressway' && e.tiles.length > 20);
-  const local = plan.roadEdges.find((e) => e.kind === 'connector' && e.tiles.length > 12);
+  // 좁은 2차선 길: 긴 연결로 (없으면 같은 2차선 일반 길 · 한강대교 남쪽 연결로를 한강대로로 바꾼 뒤 12칸 넘는 연결로가 없어짐)
+  const local = plan.roadEdges.find((e) => e.kind === 'connector' && e.tiles.length > 12) || plan.roadEdges.find((e) => e.kind === 'local' && e.tiles.length > 12);
   samples.push(['straight', arterial.tiles[10], arterial.tiles[11]], ['bottleneck', local.tiles[6], local.tiles[7]]);
   // 모서리: 방향이 바뀌는 도로 칸 (가운데 두 칸이 서로 붙어 있는 2차선 길)
   const touching = (k, j) => Math.abs((k % NX) - (j % NX)) <= 1 && Math.abs(Math.floor(k / NX) - Math.floor(j / NX)) <= 1;

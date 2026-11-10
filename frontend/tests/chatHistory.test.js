@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { IslandNet, CHAT_KEEP } from '../src/game/net.js';
 import { ui } from '../src/game/ui.js';
 import { nearBottom, CHAT_STICK_PX } from '../src/game/chatScroll.js';
+import ko from '../src/i18n/locales/ko.js';
 
 const island = readFileSync(new URL('../../backend/src/main/java/com/ssafy/seoulisland/island/Island.java', import.meta.url), 'utf8');
 const chatBox = readFileSync(new URL('../src/components/ChatBox.jsx', import.meta.url), 'utf8');
@@ -73,8 +74,31 @@ test('ChatBox: 열 때 맨 아래 · 읽는 중이면 강제 스크롤 안 함 �
   assert.match(chatBox, /chat\.filter\(\(c\) => !c\.old && now - c\.got < FADE_MS\)\.slice\(-SHOWN_LINES\)/);
 });
 
+test('ChatBox: 숨기면 메시지 대신 다시 켜기 버튼만 표시한다', () => {
+  assert.match(chatBox, /const hidden = useUi\(\(s\) => s\.chatHidden\);/);
+  assert.match(chatBox, /if \(hidden\) return <div id="chatBox" className="hidden">/);
+  assert.match(chatBox, /engine\.hideChat\(\)/);
+  assert.match(chatBox, />\{t\('chatShow'\)\} <small>Enter<\/small><\/button>/);
+  assert.equal(ko.chatShow, '채팅 켜기');
+});
+
 test('섬 채팅 기록 CSS 와 폰 채팅 CSS 가 서로 덮어쓰지 않는다', () => {
   assert.doesNotMatch(css, /^\.chat-log\s*\{/m, '맨 .chat-log 규칙 없음');
   assert.match(css, /#chatBox \.chat-log \{[^}]*max-height: 50vh;[^}]*overflow-y: auto;/);
   assert.match(css, /\.chat > \.chat-log \{ flex: 1; min-height: 0;/);
+});
+
+test('열린 채팅창: 머리줄은 [채팅 끄기] + 빨간 ✕ 닫기(Esc) 만 · 보내기는 아이콘 버튼 · 안내 문구는 짧게', () => {
+  assert.doesNotMatch(chatBox, /chatRecent/, '최근 채팅 · N/30 표시 없음');
+  assert.match(chatBox, /className="chat-off" onClick=\{\(\) => \{ setText\(''\); engine\.hideChat\(\); \}\}>\{t\('chatHide'\)\}/);
+  assert.match(chatBox, /className="chat-close" aria-label=\{t\('chatCloseLabel'\)\} title=\{t\('chatCloseLabel'\)\} onClick=\{\(\) => \{ setText\(''\); engine\.closeChat\(\); \}\}/);
+  assert.match(chatBox, /className="chat-send-btn" aria-label=\{t\('chatSend'\)\}/);
+  assert.equal(ko.chatHide, '채팅 끄기');
+  assert.equal(ko.chatCloseLabel, '닫기 (Esc)');
+  assert.equal(ko.chatPlaceholder, '섬 주민 모두에게 말하기');
+  const card = css.match(/#chatBox\.open \{([^}]*)\}/)[1];
+  assert.match(card, /border-radius: 22px;/, '열린 채팅은 카드 하나');
+  assert.match(card, /background: rgba\(255,250,234,/);
+  assert.match(css, /#chatBox \.chat-close \{[^}]*border-radius: 50%;[^}]*background: #E5484D;/, '빨간 동그라미 ✕');
+  assert.match(css, /#chatBox \.chat-history-heading \{[^}]*justify-content: flex-end;/, '머리줄 버튼은 오른쪽');
 });

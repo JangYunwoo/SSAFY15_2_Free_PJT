@@ -71,6 +71,19 @@ public class BattleService {
     private final BattleStore store;private final JsonMapper mapper;private final BattleChatModeration chatModeration;
     private final java.security.SecureRandom codeRandom=new java.security.SecureRandom();
     private final BattleOutbound outbound;
+    private BattleFpsBridge fpsBridge;
+    @Autowired void fpsBridge(@org.springframework.beans.factory.annotation.Value("${FPS_INTERNAL_URL:http://127.0.0.1:5281}") String url,
+                              @org.springframework.beans.factory.annotation.Value("${FPS_BRIDGE_SECRET:}") String secret){
+        fpsBridge=new BattleFpsBridge(url,secret,mapper);
+    }
+    public Object fpsSession(UUID roomId,UUID player,String loadingId){
+        BattleMatch r=room(roomId);
+        synchronized(r){
+            BattleMatch.require(roomId.equals(membership.get(player))&&r.fps!=null&&Set.of("loading","countdown","playing").contains(r.phase)&&!r.member(player).left,"진행 중인 FPS 경기 참가자만 입장할 수 있어요");
+            BattleMatch.require(r.fps.loadingId.equals(loadingId),"이전 경기 준비 요청이에요. 대기실에서 다시 시작해 주세요");
+        }
+        return fpsBridge.ticket(r,player,loadingId);
+    }
     @Autowired public BattleService(BattleStore store,JsonMapper mapper,BattleChatModeration chatModeration){this(store,mapper,chatModeration,16,2_000);}
     BattleService(BattleStore store,JsonMapper mapper){this(store,mapper,new BattleChatModeration(),16,2_000);}
     BattleService(BattleStore store,JsonMapper mapper,int queueCapacity,long drainMillis){
@@ -144,7 +157,8 @@ public class BattleService {
     }
     BattleMatch room(UUID id){BattleMatch r=rooms.get(id);if(r==null)throw new ApiProblem(404,"BATTLE_ROOM_NOT_FOUND","경기방이 없어요. 다시 매칭해 주세요");return r;}
     public List<Object> list(){return rooms.values().stream().filter(r->!r.practice&&r.phase.equals("waiting")&&r.visibility.equals("public")).sorted(Comparator.comparingLong(r->r.created)).map(BattleMatch::summary).toList();}
-    public synchronized Object queue(PlayerPrincipal me,JsonNode look){
+    public Object queue(PlayerPrincipal me,JsonNode look){return queue(me,look,null);}
+    public synchronized Object queue(PlayerPrincipal me,JsonNode look,String fpsMap){
         UUID existing=membership.get(me.playerId());
         if(existing!=null){
             BattleMatch old=rooms.get(existing);
@@ -155,30 +169,67 @@ public class BattleService {
         JsonNode bank=store.bank(me.playerId()),cleanLook=SurvivalService.cleanLook(look);
         while(true){
             long now=System.currentTimeMillis();
-            BattleMatch r=rooms.values().stream().filter(v->{synchronized(v){return !v.practice&&v.lobbyMode.equals("queue")&&v.phase.equals("waiting")&&v.players.size()<8&&BattleCapacityPolicy.canJoin(rooms.values(),v,envelope());}}).min(Comparator.comparingLong(v->v.created)).orElse(null);
+            // 상주 에이전트 방을 먼저 (바로 함께 시작할 사람이 있으니) · 꽉 찬 상주 방도 에이전트가 비켜 주므로 들어갈 수 있다
+            BattleMatch r=rooms.values().stream().filter(v->{synchronized(v){return Objects.equals(fpsMap,v.fps==null?null:v.fps.mapId)&&!v.practice&&v.lobbyMode.equals("queue")&&v.phase.equals("waiting")&&(v.players.size()<8||v.agentSeats()>0)&&BattleCapacityPolicy.canJoin(rooms.values(),v,envelope());}})
+                .min(Comparator.<BattleMatch>comparingInt(v->v.resident?0:1).thenComparingLong(v->v.created)).orElse(null);
             if(r==null){
                 requireRoomCapacity(1);
                 r=new BattleMatch(now,new Random());r.manualStart=true;r.gameMode="team";
+                if(fpsMap!=null)r.fps=new BattleFpsBridge.Match(fpsMap);
                 synchronized(r){r.join(me.playerId(),me.nickname(),bank,cleanLook,now);rooms.put(r.id,r);membership.put(me.playerId(),r.id);return addressed(r,r.view(me.playerId(),now,true));}
             }
             synchronized(r){
-                if(rooms.get(r.id)!=r||!r.phase.equals("waiting")||r.players.size()>=8)continue;
-                r.join(me.playerId(),me.nickname(),bank,cleanLook,now);membership.put(me.playerId(),r.id);return addressed(r,r.view(me.playerId(),now,true));
+                if(rooms.get(r.id)!=r||!r.phase.equals("waiting")||(r.players.size()>=8&&r.agentSeats()==0))continue;
+                UUID yielded=r.players.size()>=8?r.yieldAgent():null;if(yielded!=null)membership.remove(yielded,r.id);
+                r.join(me.playerId(),me.nickname(),bank,cleanLook,now);membership.put(me.playerId(),r.id);humanJoined(r,now);return addressed(r,r.view(me.playerId(),now,true));
             }
         }
     }
     public synchronized Object create(PlayerPrincipal me,JsonNode look,String name,String visibility){return create(me,look,name,visibility,"solo");}
     public synchronized Object create(PlayerPrincipal me,JsonNode look,String name,String visibility,String gameMode){
+        return create(me,look,name,visibility,gameMode,null);
+    }
+    public synchronized Object create(PlayerPrincipal me,JsonNode look,String name,String visibility,String gameMode,String fpsMap){
         requireAvailable(me.playerId(),null);refuseIfDraining();String cleaned=name==null?"":name.strip().replaceAll("\\s+"," ");
         BattleMatch.require(!cleaned.isEmpty()&&cleaned.codePointCount(0,cleaned.length())<=32&&cleaned.codePoints().noneMatch(Character::isISOControl),"방 이름은 1~32자로 입력해 주세요");
         BattleMatch.require(Set.of("public","private").contains(visibility),"공개 또는 비공개 방을 골라 주세요");
         BattleMatch.require(Set.of("solo","team").contains(gameMode),"개인전 또는 2팀전을 골라 주세요");
         requireRoomCapacity(1);
         long now=System.currentTimeMillis();BattleMatch r=new BattleMatch(now,new Random());r.manualStart=true;r.lobbyMode="custom";r.roomName=cleaned;r.visibility=visibility;r.gameMode=gameMode;
+        if(fpsMap!=null)r.fps=new BattleFpsBridge.Match(fpsMap);
         String code;do{String alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";StringBuilder value=new StringBuilder(6);for(int i=0;i<6;i++)value.append(alphabet.charAt(codeRandom.nextInt(alphabet.length())));code=value.toString();}while(hasCode(code));r.joinCode=code;
         r.join(me.playerId(),me.nickname(),store.bank(me.playerId()),SurvivalService.cleanLook(look),now);rooms.put(r.id,r);membership.put(me.playerId(),r.id);return addressed(r,r.view(me.playerId(),now,true));
     }
     private boolean hasCode(String code){return rooms.values().stream().anyMatch(r->code.equals(r.joinCode));}
+    public synchronized Object rematch(PlayerPrincipal me,UUID id){
+        BattleMatch previous=room(id);
+        synchronized(previous){
+            BattleMatch.require(previous.fps!=null&&!previous.practice&&previous.phase.equals("finished")&&
+                ("last_standing".equals(previous.endReason)||"time_limit".equals(previous.endReason)),"정상 종료된 대전에서 재경기를 시작해 주세요");
+            var player=previous.member(me.playerId());
+            UUID active=membership.get(me.playerId());
+            if(previous.rematchRoom!=null&&previous.rematchRoom.equals(active)){
+                BattleMatch next=room(active);
+                return addressed(next,next.view(me.playerId(),System.currentTimeMillis(),true));
+            }
+            BattleMatch.require(!player.left&&id.equals(active),"이 경기에 참가했던 플레이어만 재경기에 참가할 수 있어요");
+            if(previous.rematchRoom==null){
+                refuseIfDraining();requireRoomCapacity(1);
+                create(me,player.look,previous.roomName,previous.visibility,previous.gameMode,previous.fps.mapId);
+                previous.rematchRoom=membership.get(me.playerId());
+            }else{
+                BattleMatch next=room(previous.rematchRoom);
+                synchronized(next){
+                    BattleMatch.require(next.phase.equals("waiting"),"이미 시작한 재경기예요. 새 대기실을 만들어 주세요");
+                    refuseIfDraining();requireJoinCapacity(next);
+                    joinRoom(me,next,player.look);
+                }
+            }
+            BattleMatch next=room(previous.rematchRoom);
+            if(next.gameMode.equals("team"))next.member(me.playerId()).team=player.team;
+            return addressed(next,next.view(me.playerId(),System.currentTimeMillis(),true));
+        }
+    }
     public synchronized Object join(PlayerPrincipal me,UUID id,JsonNode look){BattleMatch r=room(id);BattleMatch.require(r.visibility.equals("public"),"비공개 방은 참가 코드로 입장해 주세요");return joinRoom(me,r,look);}
     public synchronized Object joinCode(PlayerPrincipal me,String code,JsonNode look){
         String cleaned=code==null?"":code.strip().toUpperCase(Locale.ROOT);BattleMatch.require(cleaned.matches("[A-HJ-NP-Z2-9]{6}"),"6자리 참가 코드를 입력해 주세요");
@@ -192,8 +243,69 @@ public class BattleService {
             BattleMatch.require(!r.practice&&r.phase.equals("waiting"),"이미 시작했거나 종료된 방에는 새로 참가할 수 없어요");
             refuseIfDraining();
             requireJoinCapacity(r);
-            r.join(me.playerId(),me.nickname(),bank,SurvivalService.cleanLook(look),now);membership.put(me.playerId(),r.id);return addressed(r,r.view(me.playerId(),now,true));
+            UUID yielded=r.players.size()>=8?r.yieldAgent():null;if(yielded!=null)membership.remove(yielded,r.id);
+            r.join(me.playerId(),me.nickname(),bank,SurvivalService.cleanLook(look),now);membership.put(me.playerId(),r.id);humanJoined(r,now);return addressed(r,r.view(me.playerId(),now,true));
         }
+    }
+
+    // ---------- 상주 에이전트 (작업지시 3번 "배틀그라운드 상시 매칭 인원") ----------
+    /** 상주 방 하나에 앉는 에이전트 수: 사람 한 명이 들어오면 4명이 되어 바로 시작할 수 있다 */
+    static final int RESIDENTS_PER_ROOM=3;
+    /** 사람이 이만큼 모이면 에이전트는 한 명만 남기고 비켜 준다 */
+    static final int HUMANS_ENOUGH=4;
+    private int residentRooms=2;
+    @org.springframework.beans.factory.annotation.Value("${app.agents.battle.resident-rooms:2}") void residentRooms(int rooms){this.residentRooms=Math.max(0,Math.min(6,rooms));}
+    private org.springframework.beans.factory.ObjectProvider<com.ssafy.seoulisland.agent.AgentGameSkill> skills;
+    @Autowired(required=false) void gameSkill(org.springframework.beans.factory.ObjectProvider<com.ssafy.seoulisland.agent.AgentGameSkill> skills){this.skills=skills;}
+
+    /** 사람이 상주 방에 들어옴: 처음 들어온 시각 · 사람이 충분하면 에이전트가 자리를 비켜 준다 */
+    private void humanJoined(BattleMatch r,long now){
+        if(!r.resident)return;
+        if(r.firstHumanAt==0)r.firstHumanAt=now;
+        while(r.humans()>=HUMANS_ENOUGH&&r.agentSeats()>1){UUID out=r.yieldAgent();if(out==null)break;membership.remove(out,r.id);}
+    }
+
+    /** 에이전트 한 명을 상주 방에 앉힌다 (빈자리 있는 상주 방 → 없으면 상한 안에서 새 공개 방). 이미 앉아 있으면 그 방 */
+    public synchronized Map<String,Object> seatResident(UUID agent,String name){
+        UUID existing=membership.get(agent);
+        if(existing!=null){BattleMatch old=rooms.get(existing);if(old!=null&&old.players.containsKey(agent)&&!old.member(agent).left&&!old.phase.equals("finished"))return residentView(old,agent);leave(agent,existing);}
+        refuseIfDraining();
+        long now=System.currentTimeMillis();
+        Map<String,Object> skill=skills==null||skills.getIfAvailable()==null?null:skills.getIfAvailable().battleProfile(agent);
+        BattleMatch r=rooms.values().stream().filter(v->{synchronized(v){return v.resident&&v.phase.equals("waiting")&&v.agentSeats()<RESIDENTS_PER_ROOM&&v.players.size()<8;}})
+            .min(Comparator.comparingLong(v->v.created)).orElse(null);
+        if(r==null){
+            long open=rooms.values().stream().filter(v->v.resident&&!v.phase.equals("finished")).count();
+            if(open>=residentRooms)throw new ApiProblem(409,"ARENA_FULL","상주 방이 이미 다 찼어요");
+            requireRoomCapacity(1);
+            r=new BattleMatch(now,new Random());r.manualStart=true;r.gameMode="team";r.resident=true;r.fps=new BattleFpsBridge.Match("garden");
+            rooms.put(r.id,r);
+        }
+        synchronized(r){r.seatAgent(agent,name,skill,now);membership.put(agent,r.id);return residentView(r,agent);}
+    }
+
+    /** 에이전트가 보는 자기 상주 방 상태 (없으면 null) */
+    public Map<String,Object> residentState(UUID agent){
+        UUID id=membership.get(agent);BattleMatch r=id==null?null:rooms.get(id);
+        if(r==null)return null;
+        synchronized(r){return r.players.containsKey(agent)?residentView(r,agent):null;}
+    }
+
+    private static Map<String,Object> residentView(BattleMatch r,UUID agent){
+        BattleMatch.Fighter me=r.players.get(agent);
+        Map<String,Object> v=new LinkedHashMap<>();
+        v.put("roomId",r.id);v.put("phase",r.phase);v.put("resident",r.resident);
+        v.put("players",r.players.values().stream().filter(p->!p.left).count());v.put("humans",r.humans());v.put("agents",r.agentSeats());
+        v.put("alive",me!=null&&me.alive);v.put("placement",me==null?0:me.placement);v.put("kills",me==null?0:me.kills);
+        v.put("skill",me==null?null:me.skill);
+        return v;
+    }
+
+    /** 관리자: 상주 방 목록 (단계 · 사람 · 에이전트) */
+    public List<Map<String,Object>> residentRooms(){
+        return rooms.values().stream().filter(r->r.resident).sorted(Comparator.comparingLong(r->r.created)).map(r->{synchronized(r){
+            Map<String,Object> m=new LinkedHashMap<>();m.put("roomId",r.id);m.put("phase",r.phase);m.put("humans",r.humans());m.put("agents",r.agentSeats());
+            m.put("agentNames",r.players.values().stream().filter(p->p.agent&&!p.left).map(p->p.name).toList());m.put("created",r.created);return m;}}).toList();
     }
     private void requireAvailable(UUID player,UUID target){
         UUID existing=membership.get(player);if(existing==null||existing.equals(target))return;BattleMatch r=rooms.get(existing);
@@ -206,11 +318,15 @@ public class BattleService {
     public synchronized Object practice(PlayerPrincipal me,JsonNode look,String difficulty){return practice(me,look,difficulty,null);}
     /** companion: 같이 하는 섬 주민 이름 (첫 봇 이름, npc-play-friends 3) */
     public synchronized Object practice(PlayerPrincipal me,JsonNode look,String difficulty,String companion){
+        return practice(me,look,difficulty,companion,null);
+    }
+    public synchronized Object practice(PlayerPrincipal me,JsonNode look,String difficulty,String companion,String fpsMap){
         BattleMatch.require(BattleLocomotion.RULES.path("difficulty").has(difficulty),"쉬움·보통·어려움 중 골라 주세요");
         refuseIfDraining();
         UUID existing=membership.get(me.playerId());if(existing!=null)leave(me.playerId(),existing);
         requireRoomCapacity(8);
         long now=System.currentTimeMillis();BattleMatch r=new BattleMatch(now,new Random());
+        if(fpsMap!=null)r.fps=new BattleFpsBridge.Match(fpsMap);
         r.difficulty=difficulty;r.join(me.playerId(),me.nickname(),store.bank(me.playerId()),SurvivalService.cleanLook(look),now);r.addPracticeBots(now,companion);
         rooms.put(r.id,r);membership.put(me.playerId(),r.id);return addressed(r,r.view(me.playerId(),now,true));
     }
@@ -263,6 +379,7 @@ public class BattleService {
                 case "input" -> {if(numericInput(m))c.room.input(c.player,m.path("seq").asLong(-1),SurvivalService.num(m,"x"),SurvivalService.num(m,"z"),SurvivalService.num(m,"yaw"),SurvivalService.num(m,"pitch"),m.path("fire").asBoolean(),m.path("sprint").asBoolean(),m.path("crouch").asBoolean(),m.path("aim").asBoolean(),m.path("autoAmmo").asBoolean(),m.path("prone").asBoolean(),m.path("cancelFire").asBoolean(),now);}
                 case "start" -> {BattleMatch.require(c.player.equals(c.room.host),"방장만 시작할 수 있어요");start(c.room,now).whenComplete((ignored,error)->{if(error!=null)startDenied(c);});}
                 case "ready" -> c.room.ready(c.player,m.path("ready").asBoolean());
+                case "load-failed" -> {if(c.room.fps!=null&&c.room.fps.loadingId.equals(m.path("loadingId").asText())&&Set.of("loading","countdown").contains(c.room.phase))c.room.fps.loadingFailed=true;}
                 case "action" -> c.room.action(c.player,m.path("kind").asText(),m.path("target").asInt(-1),m.path("token").asText(""),m.path("choice").asText(""),now);
                 case "roster" -> send(c.socket,BattleMatch.map("t","roster","room",c.room.view(c.player,now,true)));
                 default -> {}
@@ -346,9 +463,9 @@ public class BattleService {
         catch(RejectedExecutionException ex){state.inFlight=null;persistenceFailure(r,ex);}
     }
     /** 중단 기록 때 남길 끝난 이유: 사람이 전부 나간 판은 all_left (D-4), 서버 종료(close) 중이면 server_stop, 아니면 카운트다운 취소 */
-    private String abortReason(BattleMatch r){return allLeft(r)?BattleStore.ALL_LEFT:closing?BattleStore.SERVER_STOP:BattleStore.COUNTDOWN_CANCEL;}
+    private String abortReason(BattleMatch r){return aborted(r)?r.endReason:closing?BattleStore.SERVER_STOP:BattleStore.COUNTDOWN_CANCEL;}
     /** H3 (D-4): 사람이 전부 나가 끝난 일반 판. 결과 · 경험치 없이 aborted 로만 남긴다 */
-    private static boolean allLeft(BattleMatch r){return !r.practice&&r.phase.equals("finished")&&BattleStore.ALL_LEFT.equals(r.endReason);}
+    private static boolean aborted(BattleMatch r){return r.phase.equals("finished")&&(BattleStore.ALL_LEFT.equals(r.endReason)||BattleStore.SERVER_STOP.equals(r.endReason));}
     private void persistAbort(BattleMatch r,Lifecycle state,AbortAttempt attempt){
         try{
             store.aborted(attempt.id(),attempt.reason());
@@ -373,7 +490,16 @@ public class BattleService {
      */
     private void freezeResult(BattleMatch r){if(r.phase.equals("finished")&&rooms.get(r.id)==r)freezeResult(r,lifecycles.computeIfAbsent(r.id,id->new Lifecycle()));}
     private static void freezeResult(BattleMatch r,Lifecycle state){
-        if(state.result==null&&!r.practice&&r.phase.equals("finished")&&r.adminEnd==null&&!allLeft(r))state.result=BattleStore.resultOf(r);
+        if(state.result==null&&!r.practice&&r.phase.equals("finished")&&r.adminEnd==null&&!aborted(r))state.result=BattleStore.resultOf(r);
+    }
+    /** 끝난 판의 에이전트 성적 → 게임별 숙련도 (실패해도 대전 기록 저장은 그대로) */
+    private void observeAgents(BattleStore.Result snapshot,java.util.Set<UUID> agentIds){
+        if(agentIds.isEmpty()||skills==null||skills.getIfAvailable()==null)return;
+        try{
+            var rows=snapshot.rows().stream().filter(x->agentIds.contains(x.playerId())).map(x->new com.ssafy.seoulisland.agent.AgentGameSkill.BattleRow(
+                x.playerId(),x.placement(),x.kills(),x.damage(),x.survived(),x.left(),x.engaged())).toList();
+            skills.getIfAvailable().observeBattle(rows,snapshot.rows().size(),snapshot.elapsedSeconds());
+        }catch(RuntimeException ex){org.slf4j.LoggerFactory.getLogger(BattleService.class).warn("agent skill update failed: {}",ex.toString());}
     }
     private void saveResult(BattleMatch r,Lifecycle state){
         if(state.result==null)state.result=BattleStore.resultOf(r);
@@ -381,9 +507,11 @@ public class BattleService {
         CompletableFuture<Void> attempt=new CompletableFuture<>();
         state.inFlight=attempt;saving.put(r.id,attempt);
         BattleStore.Result snapshot=state.result;
+        java.util.Set<UUID> agentIds=r.agentIds();
         try{persistence.execute(()->{
             try{
                 store.finishedSnapshot(snapshot);
+                observeAgents(snapshot,agentIds);
                 synchronized(r){
                     if(rooms.get(r.id)==r)recorded.add(r.id);
                     if(state.inFlight==attempt)state.inFlight=null;
@@ -412,15 +540,23 @@ public class BattleService {
                 if(state.abortRequired)submitAbort(r,state);
                 else activateStart(r,state,now);
                 if(state.start==null&&!state.abortRequired&&state.inFlight==null&&!expiredWaiting(r,now)&&r.practice&&r.canStart())start(r,now);
+                // 상주 방: 사람이 들어와 모두 준비되면 (에이전트는 늘 준비) 방장을 기다리지 않고 시작
+                if(state.start==null&&!state.abortRequired&&state.inFlight==null&&!expiredWaiting(r,now)&&r.resident&&r.humans()>0&&r.canStart())start(r,now);
                 freezeResult(r,state);
                 String previous=r.phase;r.tick(now);
-                if(!r.practice&&previous.equals("countdown")&&r.phase.equals("waiting")){state.abortRequired=true;submitAbort(r,state);}
+                if(r.fps!=null&&Set.of("loading","countdown","playing").contains(r.phase))fpsBridge.poll(r,now);
+                if(Set.of("loading","countdown").contains(previous)&&r.phase.equals("waiting")){
+                    if(r.fps!=null)fpsBridge.reset(r);
+                    if(!r.practice){state.abortRequired=true;submitAbort(r,state);}
+                }
                 // 연습 경기는 사람 순위가 정해지면(모두 탈락 · 나감 또는 경기 끝) 바로 남긴다 — 탈락 뒤 나가도 기록이 남게
-                if(r.practice&&r.adminEnd==null&&!recorded.contains(r.id)&&(r.phase.equals("finished")||r.phase.equals("playing")&&r.players.values().stream().noneMatch(p->!p.bot&&p.alive&&!p.left))){recorded.add(r.id);savePractice(r);}
+                boolean practiceRanked=r.practice&&r.phase.equals("playing")&&r.players.values().stream().filter(p->!p.bot)
+                    .allMatch(p->r.fps==null?!p.alive||p.left:!p.alive&&p.placement>0&&!p.left);
+                if(r.practice&&r.adminEnd==null&&!recorded.contains(r.id)&&(r.phase.equals("finished")||practiceRanked)){recorded.add(r.id);if(!aborted(r))savePractice(r);}
                 // D-4: 사람이 전부 나간 판은 saveResult 대신 aborted · all_left (persistence 스레드, 한 번만)
-                if(allLeft(r)&&r.adminEnd==null&&!state.allLeftRequested){state.allLeftRequested=true;state.abortRequired=true;submitAbort(r,state);}
+                if(!r.practice&&aborted(r)&&r.adminEnd==null&&!state.allLeftRequested){state.allLeftRequested=true;state.abortRequired=true;submitAbort(r,state);}
                 // H4: 관리자가 끝낸 판은 결과 · 경험치를 저장하지 않는다 (finishedSnapshot 0번)
-                if(r.phase.equals("finished")&&r.adminEnd==null&&!allLeft(r)&&!recorded.contains(r.id))saveResult(r,state);
+                if(r.phase.equals("finished")&&r.adminEnd==null&&!aborted(r)&&!recorded.contains(r.id))saveResult(r,state);
                 if(now-r.lastBroadcast>=100){
                     // Keep the 100ms phase: 50ms scheduler jitter must not turn every 99ms gap
                     // into a 150ms send. After a stall send one current state, never a burst.
@@ -430,10 +566,12 @@ public class BattleService {
                 membership.entrySet().removeIf(e->e.getValue().equals(r.id)&&(!r.players.containsKey(e.getKey())||r.players.get(e.getKey()).left));
                 // A-3 6단계: 강제 종료 기록이 저장되면 60초 기다리지 않고 바로 정리
                 boolean adminSettled=r.adminEnd!=null&&state.adminAuditSaved.isDone();
-                if(r.players.isEmpty()||(r.practice&&r.players.values().stream().noneMatch(p->!p.bot&&!p.left))||(r.phase.equals("finished")&&recorded.contains(r.id)&&now-r.finishedAt>60_000)||adminSettled||(allLeft(r)&&state.allLeftRequested)||expiredWaiting(r,now)){
+                boolean emptyPractice=r.practice&&(r.fps==null||!r.phase.equals("playing"))&&r.players.values().stream().noneMatch(p->!p.bot&&!p.left);
+                if(r.players.isEmpty()||emptyPractice||(r.phase.equals("finished")&&recorded.contains(r.id)&&now-r.finishedAt>(r.fps==null?60_000:300_000))||adminSettled||(aborted(r)&&state.allLeftRequested)||expiredWaiting(r,now)){
                     if(state.start!=null){state.start.cancelled=true;if(state.start.committed){state.abortRequired=true;submitAbort(r,state);}}
-                    if(state.start!=null||state.inFlight!=null||state.abortRequired||r.phase.equals("finished")&&!recorded.contains(r.id)&&!allLeft(r))continue;
+                    if(state.start!=null||state.inFlight!=null||state.abortRequired||r.phase.equals("finished")&&!recorded.contains(r.id)&&!aborted(r))continue;
                     if(r.adminEnd!=null&&!adminSettled)continue;
+                    if(r.fps!=null&&fpsBridge!=null)fpsBridge.release(r);
                     rooms.remove(r.id);recorded.remove(r.id);for(UUID p:r.players.keySet())membership.remove(p,r.id);
                     lifecycles.remove(r.id,state);
                     for(Connection c:new ArrayList<>(connections.values()))if(c.room==r){connections.remove(c.socket.getId());outbound.closeConnection(c.socket,1000,"경기방이 종료됐어요");}

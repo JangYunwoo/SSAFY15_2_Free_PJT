@@ -183,13 +183,45 @@ test('guests are never sent to the server and a failed profile load never overwr
 
 test('a failed first session check is retried and adopts the member', async () => {
   server.clear();
-  authApi.me = async () => { throw Object.assign(new Error('network'), { status: 0 }); };
+  const originalSession = authApi.session;
+  const originalMe = authApi.me;
+  authApi.session = async () => { throw Object.assign(new Error('network'), { status: 0 }); };
   const save = new Save(); await save.resume();
   assert.equal(save.member, false);
   current = 'A';
+  authApi.session = async () => ({ authenticated: true });
   authApi.me = async () => ({ player: { id: 'A', nickname: '회원A', coinBalance: 120 } });
   await save.resume();
   assert.equal(save.authenticated, true); assert.equal(save.data.coins, 120);
+  authApi.session = originalSession;
+  authApi.me = originalMe;
+});
+
+test('anonymous startup does not request the protected me endpoint', async () => {
+  const originalSession = authApi.session;
+  const originalMe = authApi.me;
+  let meCalls = 0, expected;
+  authApi.session = async (value) => { expected = value; return { authenticated: false }; };
+  authApi.me = async () => { meCalls++; throw new Error('unexpected /me request'); };
+  const save = new Save();
+  assert.equal(await save.resume(), false);
+  assert.equal(save.member, false);
+  assert.equal(meCalls, 0);
+  assert.equal(expected, false);
+  authApi.session = originalSession;
+  authApi.me = originalMe;
+});
+
+test('returning member marks the session check as expected for server diagnostics', async () => {
+  const originalSession = authApi.session;
+  let expected;
+  authApi.session = async (value) => { expected = value; return { authenticated: false }; };
+  const save = new Save();
+  save.member = true; save.authenticated = true; save.data.playerId = 'known-player';
+  assert.equal(await save.resume(), false);
+  assert.equal(expected, true);
+  assert.equal(save.authenticated, false);
+  authApi.session = originalSession;
 });
 
 test('a drawn shirt is worn as a tee print and taken off when another top is put on', async () => {

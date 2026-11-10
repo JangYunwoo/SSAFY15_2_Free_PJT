@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BACK_LABEL, FRONT_LABEL, GUIDE_TEXT, SMALL_TEXT, guideRect, inkBounds, isTooSmall } from '../src/components/drawGuide.js';
+import ko from '../src/i18n/locales/ko.js';
 
 const W = 768, H = 512;
 const near = (a, b) => Math.abs(a - b) < 1e-6;
@@ -64,7 +65,7 @@ test('the guide is an overlay outside the canvas pixels, and the warning is an a
 
   const garage = readFileSync(new URL('../src/components/GaragePanel.jsx', import.meta.url), 'utf8');
   assert.match(garage, /role="alert"/);
-  assert.match(garage, /다시 그리기<\/button>[\s\S]*make\(true\)[^<]*그대로 생성/);
+  assert.match(garage, /t\('drawnDrawAgain'\)[\s\S]*make\(true\)[^<]*t\('garageCreateAnyway'\)/);
 });
 
 // Worker 는 그림을 Hunyuan 의 "left" 시점으로 넣는다 → 그림 왼쪽이 게임의 앞(+Z)
@@ -75,8 +76,10 @@ test('the board says the front is on the left, always visible, and the silhouett
 
   const canvas = readFileSync(new URL('../src/components/DrawCanvas.jsx', import.meta.url), 'utf8');
   const heading = canvas.slice(canvas.indexOf('className="draw-heading"'));
-  assert.match(heading, /x=\{G\.x \/ 2\}[^>]*>\{FRONT_LABEL\}/, 'front label sits in the left margin');
-  assert.match(heading, /x=\{w - G\.x \/ 2\}[^>]*>\{BACK_LABEL\}/, 'back label sits in the right margin');
+  assert.match(heading, /x=\{G\.x \/ 2\}[^>]*>\{t\('drawFrontLabel'\)\}/, 'front label sits in the left margin');
+  assert.match(heading, /x=\{w - G\.x \/ 2\}[^>]*>\{t\('drawBackLabel'\)\}/, 'back label sits in the right margin');
+  assert.equal(ko.drawFrontLabel, FRONT_LABEL);
+  assert.equal(ko.drawBackLabel, BACK_LABEL);
   assert.doesNotMatch(canvas, /draw-heading\$\{|draw-heading[^"]*faded/, 'heading never fades');
   const light = canvas.match(/HEADLIGHT = \{ cx: (\d+)/);
   assert.ok(light && Number(light[1]) < W / 2, 'headlight is on the left end of the silhouette');
@@ -85,11 +88,14 @@ test('the board says the front is on the left, always visible, and the silhouett
   assert.match(css, /\.draw-heading \{[^}]*pointer-events: none/);
 });
 
-// Value: protects=1101 #18 — the guide/views depend on the chosen target; fails_when=ride targets still get the car silhouette or cars offer front/both views; why_new=new target helpers; seam=none; no_claim=SVG rendering
-test('그릴 대상: 자동차는 옆모습만, 탈것은 앞 · 옆 · 앞+옆 · 안내 글도 대상마다', async () => {
+// Value: protects=car and ride view selection; fails_when=front/both car inputs become unreachable; seam=none; no_claim=SVG rendering
+test('자동차와 탈것 모두 앞 · 옆 · 앞+옆을 지원하고 기본 자동차 방향은 옆모습이다', async () => {
   const g = await import('../src/components/drawGuide.js');
   assert.deepEqual(g.TARGETS, ['car', 'ride']);
-  assert.equal(g.viewFor('car', 'front'), 'side');
+  assert.deepEqual(g.TARGET_VIEWS.car, ['side', 'front', 'both']);
+  assert.equal(g.viewFor('car', 'front'), 'front');
+  assert.equal(g.viewFor('car', 'both'), 'both');
+  assert.equal(g.viewFor('car', 'nope'), 'side');
   assert.equal(g.viewFor('ride', 'both'), 'both');
   assert.equal(g.viewFor('ride', 'nope'), 'front');
   assert.equal(g.normalizeTarget('boat'), 'car');

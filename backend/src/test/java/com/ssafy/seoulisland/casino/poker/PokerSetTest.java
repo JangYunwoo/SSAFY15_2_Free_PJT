@@ -50,9 +50,11 @@ class PokerSetTest {
         var response=service.chat(host,t.id,"안녕");assertThat((List<?>)response.get("chat")).hasSize(1);
         assertThatThrownBy(()->service.chat(host,t.id," ")).isInstanceOf(ApiProblem.class);
         assertThatThrownBy(()->service.chat(host,t.id,"가".repeat(81))).isInstanceOf(ApiProblem.class);
-        service.chat(host,t.id,"안녕");assertThatThrownBy(()->service.chat(host,t.id,"안녕")).isInstanceOf(ApiProblem.class);
+        assertThatThrownBy(()->service.chat(host,t.id,"안녕")).isInstanceOf(IllegalArgumentException.class);
         var policy=new PokerChat();var spam=new com.ssafy.seoulisland.island.ChatSpamGuard.State();
         assertThat(policy.prepare(" 반가워요 ",spam,1000)).isEqualTo("반가워요");
+        policy.prepare("반가워요",spam,1100);
+        assertThatThrownBy(()->policy.prepare("반가워요",spam,1200)).isInstanceOf(ApiProblem.class);
         assertThatThrownBy(()->policy.prepare("줄\n바꿈",spam,1000)).isInstanceOf(ApiProblem.class);
         var other=(Map<?,?>)service.create(outsider,"다른 방");assertThat((List<?>)other.get("chat")).isEmpty();
     }

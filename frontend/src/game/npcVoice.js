@@ -1,4 +1,5 @@
 import { npcApi } from '../api/npcApi.js';
+import { i18n } from '../i18n.js';
 
 // ============================================================
 //  🎤 LLM NPC 와 말로 대화 (5단계)
@@ -12,6 +13,9 @@ export const VOICE_WAIT_MS = 2500;
 // 브라우저 목소리가 이만큼 지나도 시작(onstart)을 알리지 않으면 글자를 먼저 보여 준다 (onstart 를 안 부르는 브라우저 · 목소리 없음)
 export const BROWSER_START_MS = 1500;
 const PREF = 'seoulisland.npcVoice';
+const voiceListeners = new Set();
+let voiceFallback = true;
+let voiceOverride = null;
 const MIN_SENTENCE = 8;
 
 // 대사를 문장으로 나눈다. 서버(NpcVoiceService.sentences)와 같은 규칙이라 n 번째 문장 목소리와 짝이 맞는다
@@ -27,7 +31,6 @@ export function sentences(text) {
   if (cur) { if (out.length) out[out.length - 1] += ` ${cur}`; else out.push(cur); }
   return out;
 }
-
 // 문장마다 대사 안에서 끝나는 글자 위치 (글자를 목소리에 맞춰 문장씩 드러낼 때)
 export function sentenceEnds(text) {
   let cursor = 0;
@@ -43,10 +46,19 @@ const SPOKEN_CPS = 7;
 
 // 목소리 켬/끔 (이 브라우저에만 기억)
 export function voiceOn() {
-  try { return localStorage.getItem(PREF) !== 'off'; } catch { return true; }
+  if (voiceOverride !== null) return voiceOverride;
+  try { return localStorage.getItem(PREF) !== 'off'; } catch { return voiceFallback; }
 }
 export function setVoiceOn(on) {
-  try { localStorage.setItem(PREF, on ? 'on' : 'off'); } catch { /* 저장 못 해도 이번엔 적용 */ }
+  const before = voiceOn();
+  voiceFallback = !!on;
+  try { localStorage.setItem(PREF, on ? 'on' : 'off'); voiceOverride = null; }
+  catch { voiceOverride = voiceFallback; } // 저장이 막혀도 현재 세션에는 적용
+  if (before !== voiceOn()) for (const listener of voiceListeners) listener();
+}
+export function subscribeVoice(listener) {
+  voiceListeners.add(listener);
+  return () => voiceListeners.delete(listener);
 }
 
 export function micSupported() {
@@ -92,6 +104,10 @@ export class NpcMic {
 
 // NPC 목소리 재생기: 한 번에 한 대사만 (새 대사가 오면 앞 대사는 멈춤)
 //  문장 단위로 받아 첫 문장을 바로 틀고, 트는 동안 다음 문장을 미리 받음 (part 가 404 면 다 읽음)
+export function npcVoiceInRange(listener, source, range) {
+  return !!source && Math.hypot(listener.x - source.x, listener.z - source.z) <= range;
+}
+
 export class NpcSpeaker {
   constructor() { this.audio = null; this.url = null; this.token = 0; this.done = null; }
 
@@ -102,7 +118,7 @@ export class NpcSpeaker {
     const token = ++this.token;
     const ends = sentenceEnds(text);
     const show = (to, seconds) => { if (token === this.token) reveal?.(to, seconds); };
-    if (speechId) {
+    if (speechId && i18n.get() !== 'en') {
       let played = 0;
       try {
         let next = this.part(code, speechId, 0);
@@ -134,11 +150,19 @@ export class NpcSpeaker {
     this.stop();
     const token = ++this.token;
     const show = (to, seconds) => { if (token === this.token) reveal?.(to, seconds); };
+    if (i18n.get() === 'en') {
+      await this.browserSay(text, pitch, () => show(text.length, text.length / SPOKEN_CPS));
+      return;
+    }
     let blob = null;
     try { blob = await npcApi.prebaked(url); } catch { /* 없으면 브라우저 목소리 */ }
     if (token !== this.token) return;
     if (!blob) { await this.browserSay(text, pitch, () => show(text.length, text.length / SPOKEN_CPS)); return; }
-    await this.play(blob, token, (seconds) => show(text.length, seconds ?? text.length / SPOKEN_CPS));
+    try {
+      await this.play(blob, token, (seconds) => show(text.length, seconds ?? text.length / SPOKEN_CPS));
+    } catch {
+      if (token === this.token) await this.browserSay(text, pitch, () => show(text.length, text.length / SPOKEN_CPS));
+    }
   }
 
   // part 번째 문장 목소리 (없는 문장이면 null = 다 읽음)
@@ -154,7 +178,7 @@ export class NpcSpeaker {
 
   // 한 문장 재생, 끝나거나 멈추면 돌아옴. onStart(초 | null): 소리가 나기 시작할 때 한 번 (길이를 모르면 null)
   play(blob, token, onStart) {
-    return new Promise((resolve) => {
+    return new Promise((resolve, reject) => {
       if (token !== this.token) { resolve(); return; }
       this.release();
       this.url = URL.createObjectURL(blob);
@@ -167,9 +191,16 @@ export class NpcSpeaker {
       };
       this.done = resolve;
       audio.onplaying = start;
-      audio.onended = audio.onerror = () => { start(); this.done = null; resolve(); };
+      const failed = (error) => {
+        if (token !== this.token) { resolve(); return; }
+        this.done = null;
+        this.release();
+        reject(error instanceof Error ? error : new Error('NPC audio playback failed'));
+      };
+      audio.onended = () => { start(); this.done = null; resolve(); };
+      audio.onerror = failed;
       const playing = audio.play();
-      (playing?.then ? playing : Promise.resolve()).then(start, () => { start(); this.done = null; resolve(); });
+      (playing?.then ? playing : Promise.resolve()).then(start, failed);
     });
   }
 
@@ -187,8 +218,9 @@ export class NpcSpeaker {
     if (!synth || !text || typeof SpeechSynthesisUtterance === 'undefined') { onStart?.(); return Promise.resolve(); }
     const p = typeof pitchOrProfile === 'object' && pitchOrProfile ? pitchOrProfile : { pitch: pitchOrProfile };
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'ko-KR'; u.pitch = p.pitch ?? 1; u.rate = p.rate ?? 1.05;
-    const voice = p.voice || synth.getVoices().find((v) => v.lang?.startsWith('ko'));
+    const english = i18n.get() === 'en';
+    u.lang = english ? 'en-US' : 'ko-KR'; u.pitch = p.pitch ?? 1; u.rate = p.rate ?? 1.05;
+    const voice = english ? synth.getVoices().find((v) => v.lang?.toLowerCase().startsWith('en')) : p.voice || synth.getVoices().find((v) => v.lang?.startsWith('ko'));
     if (voice) u.voice = voice;
     return new Promise((resolve) => {
       let started = false;

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { BgmPlayer, getBgm, bgmTrackFor, bgmPlaceFor, fatigueLevel, loadBgmSettings, BGM_FADE, BGM_FATIGUE, LOOP_XFADE, VOICE_DUCK, DEFAULT_BGM, TOGGLE_FADE } from '../src/game/bgm.js';
+import { BgmPlayer, getBgm, bgmTrackFor, bgmPlaceFor, fatigueLevel, loadBgmSettings, BGM_FADE, BGM_FATIGUE, LOOP_XFADE, DEFAULT_BGM, TOGGLE_FADE } from '../src/game/bgm.js';
 import { BGM_TRACKS, BGM_TRACK, TUTORIAL_BGM_LEVEL } from '../src/game/bgmTracks.js';
 
 // 가짜 브라우저: <audio> · localStorage · 탭 숨김 · 첫 입력 · 페이지 떠나기 · 피로 방지 시간
@@ -146,15 +146,6 @@ test('저장값이 없거나 깨졌으면 기본 (켜짐 · 50%)', () => {
   assert.deepEqual(loadBgmSettings(null), DEFAULT_BGM);
   assert.deepEqual(loadBgmSettings({ getItem: () => '{oops' }), DEFAULT_BGM);
   assert.deepEqual(loadBgmSettings({ getItem: () => '{"on":true,"volume":7}' }), { on: true, volume: 1 });
-});
-
-test('보이스 채팅 중엔 음량을 낮추고, 끄면 되돌림', () => {
-  const { env, p } = started();
-  p.play('town'); run(p, 2);
-  p.setDuck(true); run(p, 1);
-  assert.ok(Math.abs(playing(env)[0].volume - DEFAULT_BGM.volume * VOICE_DUCK) < 1e-6);
-  p.setDuck(false); run(p, 1);
-  assert.ok(Math.abs(playing(env)[0].volume - DEFAULT_BGM.volume) < 1e-6);
 });
 
 test('탭을 떠나면 줄이며 멈추고, 돌아오면 이어서 재생', () => {
@@ -350,4 +341,13 @@ test('강원 아일랜드 클럽 안: club 곡이 목록에 있으면 클럽 곡
   assert.equal(bgmTrackFor({ ...at, driving: true }), 'driving');
   const { inClubZone, CLUB_ZONE } = await import('../src/game/gangwonClub.js');
   assert.ok(inClubZone(CLUB_ZONE.x, CLUB_ZONE.z) && !inClubZone(CLUB_ZONE.x + CLUB_ZONE.r + 1, CLUB_ZONE.z));
+});
+
+test('club lasers have enough height segments to bend with the curved horizon, so a far laser does not hang from the sky', async () => {
+  const { clubLaserGeometry, CLUB_LASER } = await import('../src/game/gangwonClub.js');
+  const g = clubLaserGeometry();
+  assert.equal(g.parameters.height, CLUB_LASER.length);
+  assert.ok(g.parameters.heightSegments >= CLUB_LASER.length / 2, 'one ring at least every 2 units');
+  g.computeBoundingBox();
+  assert.ok(Math.abs(g.boundingBox.min.y) < 1e-6, 'starts at the roof');
 });

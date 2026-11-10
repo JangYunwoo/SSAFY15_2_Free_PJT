@@ -1,4 +1,4 @@
-import { NX, NZ, HX, HZ, T, WK, ZN, W, seokchonWaterAt, inLandFill } from './seoulMap.js';
+import { NX, NZ, HX, HZ, T, WK, ZN, W, seokchonWaterAt, inLandFill, B63_STREAM_CUT } from './seoulMap.js';
 import { footBridges } from './footBridges.js';
 import { changpowonWaterAt } from './changpowonGarden.js';
 import { botanicWaterAt } from './botanicPark.js';
@@ -128,6 +128,9 @@ export function visibleTerrain(map, land, stream, x, z) {
   if (sk !== null) return !sk;
   const [tx, tz] = map.t(x, z);
   const k = map.i(tx, tz), tile = map.tile[k];
+  // 이 둑은 강으로 잘라냈으므로 주변 잔디가 스무딩으로 다시 덮지 않게 한다.
+  if (tile === T.WATER && map.wk[k] === WK.STREAM && x >= -28 && x < -24 && z >= 74 && z < 79
+      && B63_STREAM_CUT.some(([left, top]) => x >= left && x < left + 1 && z >= top && z < top + 1)) return false;
   // 시설물 부지의 마른 타일은 해안선 블러에 깎이지 않게 그대로 그린다.
   if (tile !== T.WATER && tile !== T.BRIDGE && map.zone[k] === ZN.LANDMARK) return true;
   if (visibleGround(land, stream, x, z)) return true;

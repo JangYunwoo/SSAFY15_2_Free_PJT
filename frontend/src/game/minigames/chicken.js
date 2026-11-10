@@ -4,6 +4,7 @@ import { box, makeChicken, makeTree } from '../world.js';
 import { roofTexture, plankTexture, rng, signTexture } from '../textures.js';
 import { sfx } from '../sfx.js';
 import { MiniGame, addFence } from './base.js';
+import { i18n } from '../../i18n.js';
 
 const ARENA = { x0: -10, x1: 10, z0: -7, z1: 7 };
 const PEN = { x0: -2.6, x1: 2.6, z0: -7, z1: -3.4, gate: 1.15 }; // 닭장 울타리, 앞쪽 가운데가 입구
@@ -147,7 +148,7 @@ export class ChickenGame extends MiniGame {
         u.penned = true; this.penned++;
         this.score += 10;
         sfx.coin();
-        this.float(c.position.clone().add(new THREE.Vector3(0, 1, 0)), '+10 꼬꼬!', 'gold');
+        this.float(c.position.clone().add(new THREE.Vector3(0, 1, 0)), i18n.t('miniChickenPenned'), 'gold');
       }
       if (!moved) u.wander = 0;
     }
@@ -155,15 +156,15 @@ export class ChickenGame extends MiniGame {
       const bonus = Math.ceil(this.time);
       this.score += bonus;
       this.bonus = bonus;
-      this.float(p.clone().add(new THREE.Vector3(0, 2.2, 0)), `전부 성공! 남은 시간 +${bonus}`, 'gold');
+      this.float(p.clone().add(new THREE.Vector3(0, 2.2, 0)), i18n.t('miniChickenAllDone', { bonus }), 'gold');
       this.finish();
     }
   }
 
-  extraText() { return `닭장 ${this.penned}/${N_CHICKENS}`; }
+  extraText() { return i18n.t('miniChickenExtra', { penned: this.penned, total: N_CHICKENS }); }
   resultRows() {
-    const rows = [['닭장에 넣은 닭', `${this.penned}/${N_CHICKENS}마리`]];
-    if (this.bonus) rows.push(['남은 시간 보너스', `+${this.bonus}`]);
+    const rows = [[i18n.t('miniChickenRowPenned'), i18n.t('miniChickenPennedValue', { penned: this.penned, total: N_CHICKENS })]];
+    if (this.bonus) rows.push([i18n.t('miniChickenRowTimeBonus'), `+${this.bonus}`]);
     return rows;
   }
   start() { this.bonus = 0; super.start(); }

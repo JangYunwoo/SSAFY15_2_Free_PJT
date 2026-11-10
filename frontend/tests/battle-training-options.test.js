@@ -81,14 +81,15 @@ test('infinite shotgun animation plans every missing shell even with zero finite
  assert.equal(presentation.weaponPose(p).reloadRounds,battleCategory('shotgun').magazine);range.setInfiniteAmmo(false);assert.equal(presentation.weaponPose(p).reloadRounds,1);
 });
 
-test('fallback scarecrow matches shared standing head/body bounds and targets isolate flash and resource ownership',()=>{
+test('farm scarecrow stays within standing hit regions and targets isolate flash and resource ownership',()=>{
  const a=new BattleTrainingTarget(),b=new BattleTrainingTarget(),volumes=BATTLE_COMBAT_RULES.postures.standing;
- for(const region of ['head','body']){
-  const part=a.root.getObjectByName('scarecrow-'+region),bounds=new THREE.Box3().setFromObject(part),v=volumes[region];
+ assert.equal(a.root.name,'farm-scarecrow');
+ for(const [name,region] of [['head','head'],['hat','head'],['body','body'],['post','body'],['arms','shoulders']]){
+  const part=a.root.getObjectByName(name),bounds=new THREE.Box3().setFromObject(part),v=volumes[region];
   const expectedMin=[v.min[0],v.min[1],-v.max[2]],expectedMax=[v.max[0],v.max[1],-v.min[2]];
-  for(let axis=0;axis<3;axis++){assert.ok(Math.abs(bounds.min.toArray()[axis]-expectedMin[axis])<1e-10);assert.ok(Math.abs(bounds.max.toArray()[axis]-expectedMax[axis])<1e-10);}
+  for(let axis=0;axis<3;axis++){assert.ok(bounds.min.toArray()[axis]>=expectedMin[axis]-1e-6);assert.ok(bounds.max.toArray()[axis]<=expectedMax[axis]+1e-6);}
  }
- const headA=a.root.getObjectByName('scarecrow-head'),headB=b.root.getObjectByName('scarecrow-head'),bodyA=a.root.getObjectByName('scarecrow-body'),headRest=headA.material.color.clone(),bodyRest=bodyA.material.color.clone();
+ const headA=a.root.getObjectByName('head'),headB=b.root.getObjectByName('head'),bodyA=a.root.getObjectByName('body'),headRest=headA.material.color.clone(),bodyRest=bodyA.material.color.clone();
  assert.equal(headA.geometry,headB.geometry);assert.notEqual(headA.material,headB.material);let disposed=0;headA.geometry.addEventListener('dispose',()=>disposed++);
  a.hit('head',100);assert.notDeepEqual(headA.material.color,headRest);assert.deepEqual(headB.material.color,headRest);assert.deepEqual(bodyA.material.color,bodyRest);
  a.update(.2,301);assert.deepEqual(headA.material.color,headRest);a.dispose();a.dispose();assert.equal(disposed,0);b.dispose();disposeBattleTrainingTargetSource();assert.equal(disposed,1);

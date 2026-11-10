@@ -27,9 +27,8 @@ export default function StoryOps({ player, api, onDone }) {
 
   const move = async () => {
     const body = moveTarget(target);
-    const reasonText = reason.trim();
+    const reasonText = reason.trim() || `메인 스토리 ${target} 로 옮기기`;
     if (!body) { setMsg('옮길 단계를 골라 주세요.'); return; }
-    if (!reasonText) { setMsg('기록용 작업 사유를 입력해 주세요.'); return; }
     if (!(await askConfirm(`${player.nickname} 님을 ${target} 로 옮길까요?\n고른 단계와 그 뒤 단계 완료 기록만 지우고, 보상은 주지도 회수하지도 않아요.`))) return;
     setBusy(true); setMsg('');
     api.moveMainStory(player.id, body, reasonText)
@@ -39,15 +38,12 @@ export default function StoryOps({ player, api, onDone }) {
   };
 
   const ev = data.evidence || {};
-  const biz = data.business || {};
   return (
     <section className="story-admin">
       <h3>메인 스토리 운영</h3>
       <dl>
         <dt>지금 막</dt><dd><b>{data.actTitle}</b> <code>{data.act}</code>{data.epilogueChallenge && ' · 에필로그 도전'}</dd>
         <dt>장 · 단계</dt><dd>{data.chapter}장 · {storyStep(data.step)} <small className="muted"><code>{data.step}</code></small> ({statusLabel(data.status)})</dd>
-        <dt>콘텐츠 여권</dt><dd>{data.passport.done}/{data.passport.total}</dd>
-        <dt>사업</dt><dd>{biz.sector ? `${biz.sector} · 정산 ${biz.settlements}회 · 흑자 ${biz.profitable}회 · 순이익 ${biz.cumulativeNetProfit}냥` : '없음'}</dd>
         <dt>예상 다음 행동</dt><dd>{data.nextAction}</dd>
       </dl>
       <h4>막힌 이유</h4>
@@ -65,7 +61,6 @@ export default function StoryOps({ player, api, onDone }) {
           <thead><tr><th>종류</th><th>코드</th><th>증빙</th><th>시각</th></tr></thead>
           <tbody>
             {(ev.stepCompletions || []).map((r) => <tr key={`s-${r.step}`}><td>단계 {r.chapter}장</td><td>{r.step}</td><td><small>{r.evidence}</small></td><td>{r.at}</td></tr>)}
-            {(ev.passportEntries || []).map((r) => <tr key={`p-${r.item}`}><td>여권</td><td>{r.item}</td><td><small>{r.type} · {r.id}</small></td><td>{r.at}</td></tr>)}
             {(ev.rewardClaims || []).map((r) => <tr key={`r-${r.code}`}><td>보상</td><td>{r.code}</td><td><small>{r.type} · {r.operation}</small></td><td>{r.at}</td></tr>)}
           </tbody>
         </table></div>
@@ -76,7 +71,7 @@ export default function StoryOps({ player, api, onDone }) {
           <option value="">옮길 단계 고르기</option>
           {moveOptions(data.moveTargets).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
-        <input value={reason} maxLength={500} disabled={busy} placeholder="작업 사유 (감사 로그 기록 필수)"
+        <input value={reason} maxLength={500} disabled={busy} placeholder="메모 (선택)"
           onChange={(e) => { setReason(e.target.value); setMsg(''); }} />
         <button type="button" className="primary" disabled={busy} onClick={move}>옮기기</button>
       </div>

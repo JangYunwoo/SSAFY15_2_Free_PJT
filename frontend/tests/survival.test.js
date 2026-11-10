@@ -1,3 +1,4 @@
+import { SURVIVAL_RIFLE } from '../src/game/minigames/survivalRifle.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SurvivalModel, segmentCircle, segmentSphere, segmentCover, COVER, survivalDifficulty } from '../src/game/minigames/survivalModel.js';
@@ -283,4 +284,14 @@ test('attack indicators follow camera rotation for front, back and both sides', 
   assert.equal(threatDirection({ x: 0, z: 5 }, p, 0).label, '뒤쪽');
   assert.equal(threatDirection({ x: 5, z: 0 }, p, Math.PI / 2).label, '정면');
   assert.equal(threatDirection({ x: 0, z: -5 }, p, Math.PI / 2).label, '왼쪽');
+});
+
+test('the starting rifle can fire and aim immediately with the supplied optic', () => {
+  assert.equal(validateBlaster(SURVIVAL_RIFLE), null);
+  const weapon = buildDrawnBlaster(SURVIVAL_RIFLE);
+  const scope = attachDrawnScope(weapon, SURVIVAL_RIFLE.scope);
+  assert.ok(weapon.muzzle.z > 0);
+  assert.equal(scope.group.parent, weapon.mesh);
+  scope.dispose();
+  weapon.dispose();
 });

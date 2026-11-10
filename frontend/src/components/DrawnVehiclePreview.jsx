@@ -5,6 +5,7 @@ import { DEFAULT_LOOK } from '../game/car.js';
 import { templateWheels } from '../game/myVehicle.js';
 import { chassisFor, mountBody } from '../vehicle/drawing3d/chassis.js';
 import { renderOffWorld } from '../game/toon.js';
+import { useI18n } from '../i18n.js';
 
 // ============================================================
 //  그린 탈것 3D 미리보기: 드래그로 돌리고 휠·두 손가락으로 확대
@@ -12,7 +13,8 @@ import { renderOffWorld } from '../game/toon.js';
 //  - 가만히 두면 천천히 돈다. 한 번 만지면 멈춘다
 //  - model.texture 를 꾸미기가 바꾸면 다음 프레임에 그대로 보인다 (모델을 다시 만들지 않음)
 // ============================================================
-export default function DrawnVehiclePreview({ model, template = null, height = 300, label = '3D 미리보기', onPick = null }) {
+export default function DrawnVehiclePreview({ model, template = null, height = 300, label = null, onPick = null }) {
+  const { t } = useI18n();
   const hostRef = useRef(null);
   const onPickRef = useRef(onPick);
   onPickRef.current = onPick;
@@ -105,5 +107,5 @@ export default function DrawnVehiclePreview({ model, template = null, height = 3
     };
   }, [model, template, height]);
 
-  return <div className="veh-preview drawn-preview" ref={hostRef} style={{ height }} role="img" aria-label={label} data-testid="drawn-preview" />;
+  return <div className="veh-preview drawn-preview" ref={hostRef} style={{ height }} role="img" aria-label={label ?? t('drawn3dPreview')} data-testid="drawn-preview" />;
 }

@@ -271,7 +271,7 @@ class NpcChatServiceTest {
         NpcChatService s = service(llm, true, 20);
         PlayerPrincipal other = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "주민둘");
         assertThat(s.chat(ME, "rangi", say("안녕")).mode()).isEqualTo("talk");
-        assertThat(s.voiceOk()).isTrue();
+        assertThat(s.voiceOk("seohyun")).isTrue();
         assertThat(s.mode(other)).isEqualTo("rest");
         ChatReply waiting = s.chat(other, "rangi", say("안녕"));
         assertThat(waiting.mode()).as("줄에 선 사람은 기다리지 않고 노트로 대답").isEqualTo("rest");
@@ -290,7 +290,7 @@ class NpcChatServiceTest {
         NpcChatService two = service(seated(5, 1), true, 20);
         two.chat(ME, "rangi", say("안녕"));
         two.chat(other, "rangi", say("안녕"));
-        assertThat(two.voiceOk()).as("목소리 자리 1 < 대화 2 → 브라우저 목소리").isFalse();
+        assertThat(two.voiceOk("seohyun")).as("목소리 자리 1 < 대화 2 → 브라우저 목소리").isFalse();
     }
 
     @Test
@@ -495,6 +495,21 @@ class NpcChatServiceTest {
         assertThat(sent.get(1 + examples).content()).isEqualTo("(말 건 주민: 주민하나) 안녕");
         assertThat(sent.getLast().content()).endsWith("(말 건 주민: 주민하나 · 처음 만남) 너 게임 캐릭터야")
                 .startsWith("(지금 세상: 너는 지금 " + eveningAbout() + ")").doesNotContain("섬에 주민"); // 시간 · 주변과 상관없는 말엔 하는 일만
+    }
+
+    @Test
+    @DisplayName("English locale instructs the NPC model to answer in English")
+    void englishLocaleRequestsEnglishReply() {
+        FakeLlm llm = new FakeLlm(m -> reply("happy", "none", "", "Hello, I am happy to help with the plaza."));
+        NpcChatService service = service(llm, true, 20);
+
+        ChatReply reply = service.chat(ME, "rangi",
+                new ChatRequest("Tell me something surprising about this plaza.", List.of(), "12:00"), "en-US");
+
+        assertThat(llm.calls).hasSize(1);
+        assertThat(llm.calls.getFirst().getFirst().content())
+                .contains("Reply entirely in natural English");
+        assertThat(reply.speech()).isEqualTo("Hello, I am happy to help with the plaza.");
     }
 
     @Test

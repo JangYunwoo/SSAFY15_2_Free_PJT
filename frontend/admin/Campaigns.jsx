@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { campaignBody } from './adminApi.js';
 import { useOnceKey } from './useOnceKey.js';
 import { askText, askConfirm } from './adminDialog.js';
+import { autoReason } from './adminActions.js';
 
 // ============================================================
 //  보상 캠페인 (F-5, admin-console.md §3)
@@ -57,9 +58,9 @@ export default function Campaigns({ api }) {
     }
   };
   const cancel = async (c) => {
-    const reason = await askText(`'${c.title}' 취소 사유`, '');
-    if (!reason?.trim()) return;
-    api.cancelCampaign(c.id, reason.trim()).then(() => { setMsg('취소했어요'); load(); }).catch((e) => setMsg(why(e)));
+    if (!(await askConfirm(`'${c.title}' 캠페인을 취소할까요?`, { title: '캠페인 취소', danger: true }))) return;
+    const reason = autoReason(`'${c.title}' 캠페인 취소`);
+    api.cancelCampaign(c.id, reason).then(() => { setMsg('취소했어요'); load(); }).catch((e) => setMsg(why(e)));
   };
 
   return (
@@ -118,7 +119,7 @@ function CampaignForm({ api, onDone }) {
         <label>2. 한 사람당 얼마<input type="number" min="1" step="1" placeholder="1인 냥" value={f.amount} onChange={set('amount')} /></label>
       </div>
       <div className="preset-row">{AMOUNT_PRESETS.map((value) => <button type="button" className="ghost preset" key={value} onClick={() => setF((x) => ({ ...x, amount: String(value) }))}>{bell(value)}</button>)}</div>
-      <label>3. 왜 지급하나요<input placeholder="운영 기록용 사유 (필수)" value={f.reason} onChange={set('reason')} maxLength={500} /></label>
+      <label>3. 왜 지급하나요<input placeholder="메모 (선택)" value={f.reason} onChange={set('reason')} maxLength={500} /></label>
       <div className="preset-row">{REASON_PRESETS.map((value) => <button type="button" className="ghost preset" key={value} onClick={() => setF((x) => ({ ...x, reason: value, title: x.title || value }))}>{value}</button>)}</div>
       <input placeholder="유저에게 보일 메일 제목 (40자)" value={f.title} onChange={set('title')} maxLength={40} />
       <input placeholder="유저에게 보일 메일 내용 (200자, 선택)" value={f.mailBody} onChange={set('mailBody')} maxLength={200} />

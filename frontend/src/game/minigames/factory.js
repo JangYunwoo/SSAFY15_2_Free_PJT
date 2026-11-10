@@ -5,16 +5,17 @@ import { signTexture, stripeTexture } from '../textures.js';
 import { sfx } from '../sfx.js';
 import { MiniGame } from './base.js';
 import { CamControl } from './camctl.js';
+import { i18n } from '../../i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const WORKER_YAW = Math.PI + 0.5; // 작업자(내 캐릭터)가 벨트 쪽을 보는 방향
 const BELT_Z = -1, BELT_Y = 0.62, BELT_X0 = -7, BELT_X1 = 6.6; // 컨베이어 (왼쪽 → 오른쪽)
 const HOLD_Y = 1.5;                                              // 집은 부품이 떠 있는 높이
 const PARTS = [
-  { k: 'gear', name: '톱니', c: '#e8413a' },
-  { k: 'chip', name: '칩', c: '#2f7fd8' },
-  { k: 'battery', name: '배터리', c: '#ffd23f' },
-  { k: 'screw', name: '나사', c: '#5fc04a' },
+  { k: 'gear', nameKey: 'miniFactoryPartGear', c: '#e8413a' },
+  { k: 'chip', nameKey: 'miniFactoryPartChip', c: '#2f7fd8' },
+  { k: 'battery', nameKey: 'miniFactoryPartBattery', c: '#ffd23f' },
+  { k: 'screw', nameKey: 'miniFactoryPartScrew', c: '#5fc04a' },
 ];
 const BIN_X = [-3.3, -1.1, 1.1, 3.3], BIN_Z = 2.3;
 const PICK_NDC = 0.16; // 이만큼(화면 높이의 약 8%) 안에 있는 부품은 집힘 // 상자 (부품 순서대로)
@@ -59,7 +60,7 @@ export class FactoryGame extends MiniGame {
   };
 
   build() {
-    this.camCtl = new CamControl(this, { hint: '✋ 손을 움직여 부품 위로 → 엄지·검지를 붙여 집기(또는 주먹) → 같은 색 상자 위에서 손을 펴기' });
+    this.camCtl = new CamControl(this, { hint: i18n.t('miniFactoryCamHint') });
     const s = this.scene;
     this.lights({ pos: [-4, 12, 8], size: 10 });
     // 공장 바닥 + 뒷벽 + 경고 줄무늬
@@ -89,7 +90,7 @@ export class FactoryGame extends MiniGame {
       box(1.5, 0.12, 1.2, p.c, 0, 0.06, 0, g);
       for (const [w, d, x, z] of [[1.5, 0.1, 0, 0.55], [1.5, 0.1, 0, -0.55], [0.1, 1.2, 0.7, 0], [0.1, 1.2, -0.7, 0]]) box(w, 0.6, d, p.c, x, 0.36, z, g);
       box(1.3, 0.04, 1.0, '#2a2a2e', 0, 0.13, 0, g);
-      const lab = new THREE.Mesh(rbox(1.4, 0.45, 0.04), new THREE.MeshBasicMaterial({ map: signTexture(`${i + 1} ${p.name}`, { w: 84, h: 22, size: 12, bg: '#fff8e6' }) }));
+      const lab = new THREE.Mesh(rbox(1.4, 0.45, 0.04), new THREE.MeshBasicMaterial({ map: signTexture(`${i + 1} ${i18n.t(p.nameKey)}`, { w: 84, h: 22, size: 12, bg: '#fff8e6' }) }));
       lab.position.set(0, 0.55, 0.66); lab.rotation.x = -0.7; g.add(lab); // 카메라 쪽으로 기울임
       g.visible = i < 3; // 나사 상자는 나중에
       return g;
@@ -124,7 +125,7 @@ export class FactoryGame extends MiniGame {
 
   spawn() {
     const kinds = this.elapsed > SCREW_AT ? 4 : 3;
-    if (kinds === 4 && !this.bins[3].visible) { this.bins[3].visible = true; this.float(new THREE.Vector3(BIN_X[3], 1.4, BIN_Z), '나사 상자 추가!', 'gold'); }
+    if (kinds === 4 && !this.bins[3].visible) { this.bins[3].visible = true; this.float(new THREE.Vector3(BIN_X[3], 1.4, BIN_Z), i18n.t('miniFactoryScrewBinAdded'), 'gold'); }
     const p = PARTS[(Math.random() * kinds) | 0];
     const m = makePart(p);
     m.position.set(BELT_X0 + 0.3, BELT_Y + 0.1, BELT_Z + (Math.random() - 0.5) * 0.4);
@@ -174,13 +175,13 @@ export class FactoryGame extends MiniGame {
       const pts = 10 + Math.min(this.combo, 10);
       this.score += pts; sfx.catch(this.combo); this.float(pos, `+${pts}`, 'gold');
       if (this.sorted % 5 === 0) this.buildRobot();
-    } else { this.wrong++; this.hurt(pos, `${it.p.name}는 ${it.p.name} 상자에!`); }
+    } else { this.wrong++; this.hurt(pos, i18n.t('miniFactoryWrongBin', { name: i18n.t(it.p.nameKey) })); }
   }
   buildRobot() {
     const r = makeRobot(this.built); this.built++;
     r.position.set(-5.0 + ((this.built - 1) % 11) * 0.75, 0.5, -2.65); r.scale.setScalar(1.3); this.scene.add(r); this.robots.push(r);
     this.score += 20; sfx.gold();
-    this.float(new THREE.Vector3(r.position.x, 2.0, -2.6), '로봇 완성! +20', 'gold');
+    this.float(new THREE.Vector3(r.position.x, 2.0, -2.6), i18n.t('miniFactoryRobotBuilt'), 'gold');
   }
   planePoint(e, w, h) {
     this.ray.setFromCamera(this.ndc(e, w, h), this.camera);
@@ -235,7 +236,7 @@ export class FactoryGame extends MiniGame {
     this.pinching = h.shape === 'fist' || (was ? d < 0.5 : d < 0.35);
     for (const f of this.fingers) f.position.z = this.pinching ? -0.14 : -0.26;
     this.thumb.position.x = this.pinching ? 0.14 : 0.22;
-    cam.label = this.held ? `✊ ${this.held.p.name} 들고 있음` : this.pinching ? '🤏 집는 중' : '✋ 부품 위에서 집어요';
+    cam.label = this.held ? i18n.t('miniFactoryHandHolding', { name: i18n.t(this.held.p.nameKey) }) : this.pinching ? i18n.t('miniFactoryHandPinching') : i18n.t('miniFactoryHandIdle');
     // 집은 채로 부품 위에 오면 바로 집힘 (집는 순간에만 확인하면, 먼저 집고 움직이는 사람은 못 집음)
     // 화면에 보이는 손 커서 자리, 또는 커서 바로 아래 벨트 자리 — 둘 중 하나에 부품이 있으면 집힘
     if (this.pinching && !this.held) this.grab(this.pickScreen(this.cursor.position) || this.pickScreen(new THREE.Vector3(x, BELT_Y + 0.1, z)));
@@ -263,7 +264,7 @@ export class FactoryGame extends MiniGame {
       m.position.x += speed * dt;
       if (m.position.x > BELT_X1) { // 끝까지 감: 폐기함으로 떨어짐
         it.falling = true; it.vy = 1.5; this.missed++;
-        this.hurt(new THREE.Vector3(BELT_X1, 1.6, BELT_Z), '놓쳤어요!');
+        this.hurt(new THREE.Vector3(BELT_X1, 1.6, BELT_Z), i18n.t('miniFactoryMissed'));
       }
     }
     // 집은 부품은 마우스(손)를 따라감
@@ -278,7 +279,14 @@ export class FactoryGame extends MiniGame {
     this.avatar.animate(dt, t, { yaw: WORKER_YAW });
   }
 
-  resultTitle() { return this.hearts > 0 ? '오늘 작업 끝! 수고했어요' : '공장 라인이 멈췄어요…'; }
-  extraText() { return `분류 ${this.sorted || 0} · 로봇 ${this.built || 0}대`; }
-  resultRows() { return [['정확히 분류', `${this.sorted}개`], ['완성한 로봇', `${this.built}대 (×20)`], ['잘못 넣음 / 놓침', `${this.wrong} / ${this.missed}`], ['최대 콤보', `${this.maxCombo}`]]; }
+  resultTitle() { return this.hearts > 0 ? i18n.t('miniFactoryResultDone') : i18n.t('miniFactoryResultStopped'); }
+  extraText() { return i18n.t('miniFactoryExtra', { sorted: this.sorted || 0, built: this.built || 0 }); }
+  resultRows() {
+    return [
+      [i18n.t('miniFactoryRowSorted'), i18n.t('miniFactoryRowSortedValue', { count: this.sorted })],
+      [i18n.t('miniFactoryRowRobots'), i18n.t('miniFactoryRowRobotsValue', { count: this.built })],
+      [i18n.t('miniFactoryRowWrongMissed'), `${this.wrong} / ${this.missed}`],
+      [i18n.t('miniFactoryRowMaxCombo'), `${this.maxCombo}`],
+    ];
+  }
 }

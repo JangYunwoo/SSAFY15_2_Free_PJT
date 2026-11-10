@@ -19,6 +19,10 @@ export const LOOKS = {
   'preview-acc-marker-mustache': { view: 'face', faceDeco: 'mustache_marker', hairStyle: 'bob', hair: '#1f1d1f' },
   // 곰돌이 귀 후드 · 라벤더 스트라이프 원피스 · 크리스탈 펜던트 · 테디베어 · 화이트 니삭스 (재사용) · 베이지 앵클부츠
   teddyHood: { hat: 'hood_bear_gray', onepiece: 'dress_stripe_lavender', neckAcc: 'necklace_crystal_pendant', socks: 'socks_white_knee', shoes: 'shoes_bootie_beige', handAcc: 'doll_teddy_beige', hairStyle: 'bob', hair: '#2e2433' },
+  // 크롭 수영복 원피스 3벌 (앞 · 뒤 · 옆 · 꼬리)
+  swimGingham: { onepiece: 'swim_gingham_tail_green', hairStyle: 'bob', hair: '#a8562e' },
+  swimDot: { onepiece: 'swim_dot_bunny_tail_black', hairStyle: 'buns', hair: '#e88aa8' },
+  swimSailor: { onepiece: 'swim_sailor_duck_tail_blue', hairStyle: 'twintail', hair: '#3ea89a' },
   // 파랑 물고기 모자: 머리 · 모자 크게 (갈색 머리 + 동그란 안경 · 양갈래)
   fishHood: { view: 'hat', hat: 'hood_fish_blue', faceAcc: 'glasses_round', hairStyle: 'short', hair: '#6b4226' },
   fishHoodTwin: { view: 'hat', hat: 'hood_fish_blue', hairStyle: 'twintail', hair: '#6b4226' },

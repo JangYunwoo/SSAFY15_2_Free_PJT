@@ -29,7 +29,7 @@ class MarketPreviewPostgresTest {
 
     UUID signup(String prefix,long coins) {
         String name=prefix+UUID.randomUUID().toString().replace("-","").substring(0,16);
-        auth.signup(name,"PreviewPassword123!",name.substring(0,8));
+        auth.signup(name,"PreviewPassword123!",name.substring(0,8),null);
         UUID account=auth.login(name,"PreviewPassword123!").accountId();
         db.sql("UPDATE players SET coin_balance=? WHERE account_id=?").params(coins,account).update();
         return account;

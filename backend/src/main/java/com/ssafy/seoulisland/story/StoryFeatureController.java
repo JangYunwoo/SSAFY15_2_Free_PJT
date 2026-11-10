@@ -24,7 +24,6 @@ class StoryFeatureController {
                 "mapFog", features.mapFog(),
                 "placeDiscovery", features.placeDiscovery(),
                 "firstVehicleReward", features.firstVehicleReward(),
-                "treasureCollection", features.treasureCollection(),
                 "contentTierGates", features.contentTierGates());
     }
 }

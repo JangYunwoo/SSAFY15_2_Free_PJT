@@ -26,7 +26,7 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
  * <pre>
  * GET  /api/v1/admin/economy/flows?days=14&amp;source=     사유별 일별 생성 · 소각 · 순증, 수입원 합계, 생성/소각 7일 이동 비율
  * GET  /api/v1/admin/economy/distribution               잔액 · 순자산 분위 · 상위 몫 · 지니 · 통화량 30일
- * GET  /api/v1/admin/economy/purchase-times             첫 차 · 첫 집 · 사업 등록 · 프리미엄 아파트 활동 시간 · 일수 (2장 목표와 비교)
+ * GET  /api/v1/admin/economy/purchase-times             첫 차 · 첫 집 · 프리미엄 아파트 활동 시간 · 일수 (2장 목표와 비교)
  * GET  /api/v1/admin/economy/anomalies?days=7&amp;rule=&amp;status=open&amp;limit=200   이상 거래 목록
  * POST /api/v1/admin/economy/anomalies/{id}/ack         {reason} 확인함 (감사 로그)
  * GET  /api/v1/admin/economy/ledger-check?limit=200     coin_balance ≠ Σ원장 계정

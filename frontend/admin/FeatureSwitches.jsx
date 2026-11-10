@@ -3,6 +3,7 @@ import { call, newKey } from '../src/api/v1.js';
 import { adminApi, adminReason, doneText, featureSwitchBody, SWITCH_MAX_DAYS } from './adminApi.js';
 import { useOnceKey } from './useOnceKey.js';
 import { askText, askConfirm, tell } from './adminDialog.js';
+import { autoReason } from './adminActions.js';
 
 // 기능 스위치 (9번 2-d): 게임 새 방 · AI 생성 · 마켓 · 카지노를 잠깐 막는다. 진행 중인 판은 그대로.
 // 바꾸기 = 사유 + 화면이 본 version (다른 관리자가 먼저 바꿨으면 다시 불러옴) + 창 하나에 Idempotency-Key 하나.
@@ -21,10 +22,7 @@ export default function FeatureSwitches() {
   useEffect(load, [load]);
 
   const reset = async (sw) => {
-    const raw = await askText(`${sw.code} 기본값(켜짐)으로 되돌리기 — 사유 (2자 이상)`, '');
-    if (raw === null) return;
-    const reason = adminReason(raw);
-    if (!reason) { tell('사유를 2~500자로 써 주세요.'); return; }
+    const reason = autoReason(`${sw.code} 기본값(켜짐)으로 되돌리기`);
     api.resetFeatureSwitch(sw.code, reason).then((r) => { setMsg(doneText(r, `${sw.code} 를 기본값으로 되돌렸어요.`)); load(); })
       .catch((e) => setError(e?.message || '되돌리지 못했어요.'));
   };
@@ -91,7 +89,7 @@ function SwitchForm({ sw, enabled, onClose, onDone, onStale }) {
       <h4>{sw.code} {enabled ? '켜기' : '끄기'}</h4>
       <label>만료 (비우면 무기한, 최대 {SWITCH_MAX_DAYS}일 — 지나면 기본값으로)<input type="datetime-local" value={expiresAt} onChange={(e) => setExpiresAt(e.target.value)} /></label>
       {!enabled && <input placeholder={`유저 안내 (200자, 비우면: ${sw.defaultMessage})`} value={message} onChange={(e) => setMessage(e.target.value)} maxLength={200} />}
-      <input placeholder="사유 (기록용, 2자 이상)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+      <input placeholder="메모 (선택)" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
       <div className="row">
         <button type="submit" disabled={busy}>{enabled ? '켜기' : '끄기'}</button>
         <button type="button" className="ghost" onClick={onClose}>닫기</button>

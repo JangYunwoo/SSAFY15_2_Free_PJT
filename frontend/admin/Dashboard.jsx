@@ -92,6 +92,8 @@ export default function Dashboard({ api, onOpenTab }) {
         <div className="tile"><b>{d.open.tickets}</b><span>처리 중 버그 · 의견</span></div>
       </div>
 
+      {d.agentOps && <AgentOps ops={d.agentOps} onOpenTab={onOpenTab} />}
+
       <h3>동시 접속 (24시간, 10분 최대)</h3>
       <Line values={d.ccu24h.map((x) => x.online)} labels={d.ccu24h.map((x) => new Date(x.at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }))} />
 
@@ -124,6 +126,8 @@ export default function Dashboard({ api, onOpenTab }) {
         <summary>서버 상세 수치 보기</summary>
         <table>
         <tbody>
+          <tr><td>CPU (이 서버 · 기계 전체)</td><td>{s.cpu ? `${pct(s.cpu.process)} · ${pct(s.cpu.system)} (${s.cpu.cores}코어)` : '-'}</td></tr>
+          <tr><td>메시지 전송 실패 (켜진 뒤 누적)</td><td>{s.wsSendFailed ?? '-'}</td></tr>
           <tr><td>게임 처리 지연 (상위 1%)</td><td>{Object.entries(s.tickLagP99Ms || {}).map(([g, ms]) => `${g} ${ms}ms`).join(' · ') || '-'}</td></tr>
           <tr><td>서버가 끊은 접속 (켜진 뒤 누적)</td><td>{Object.entries(s.wsServerClosed || {}).map(([r, n]) => `${r} ${n}`).join(' · ') || '없음'}</td></tr>
           <tr><td>초당 전송량</td><td>{bytes(s.bytesPerSec)}</td></tr>
@@ -134,5 +138,47 @@ export default function Dashboard({ api, onOpenTab }) {
         </table>
       </details>
     </section>
+  );
+}
+
+/**
+ * 에이전트 · 운영 (작업지시 6번 "대시보드에서 바로 보여야 할 정보"): 실제 사람 · 에이전트 · 손님 따로,
+ * 에이전트 한도와 온라인, 3명 미만 콘텐츠, 이동 · 막힘, 혼잡, 최근 실패, 면허 · 집 · 차 · 스토리, 외국인 비율, 숫자 닉네임
+ */
+export function AgentOps({ ops, onOpenTab }) {
+  const o = ops.online || {}, a = ops.agents || {}, c = ops.content || {}, m = ops.movement, p = ops.progress || {}, f = ops.failures || {};
+  const share = (x) => `${Math.round((Number(x) || 0) * 100)}%`;
+  return (
+    <>
+      <h2>에이전트 · 운영</h2>
+      <div className="tiles">
+        <div className="tile"><b>{o.humans ?? 0}</b><span>실제 사람 접속 (관리자 {o.admins ?? 0} · 시험 {o.test ?? 0} · 손님 {o.guests ?? 0})</span></div>
+        <button type="button" className="tile" onClick={() => onOpenTab?.('agent-workforce')}><b>{a.online ?? 0} / {a.cap ?? '-'}</b><span>에이전트 접속 / 한도 (카드 {a.cards ?? 0} · 최대 {a.capMax ?? '-'})</span></button>
+        <button type="button" className="tile" onClick={() => onOpenTab?.('agent-list')}><b>{m ? `${m.moving ?? 0} · ${m.stuckCount ?? 0}` : '-'}</b><span>이동 중 · 막힘 (10초 넘게 {m?.stuckLong ?? 0})</span></button>
+        <div className="tile"><b>{(c.underMin || []).length}</b><span>{c.minPerContent ?? 3}명 미만 활성 콘텐츠</span></div>
+        <button type="button" className="tile" onClick={() => onOpenTab?.('agent-alerts')}><b>{f.lastHour ?? 0}</b><span>최근 1시간 행동 실패</span></button>
+        <div className="tile"><b>{share(a.foreignShare)}</b><span>외국인 비율 (목표 {share(a.foreignTarget)} · {a.foreign ?? 0}/{a.cards ?? 0}명) · 숫자 닉네임 {a.digitSuffixNicknames ?? 0}</span></div>
+      </div>
+      <div className="split">
+        <div>
+          <h3>콘텐츠별 지금 인원</h3>
+          <table>
+            <thead><tr><th>콘텐츠</th><th>사람</th><th>에이전트</th><th>수용</th></tr></thead>
+            <tbody>{(c.places || []).filter((x) => x.humans + x.agents > 0).slice(0, 12).map((x) => (
+              <tr key={x.placeId} className={x.humans + x.agents < (c.minPerContent ?? 3) ? 'warn' : ''}><td>{x.name}</td><td>{x.humans}</td><td>{x.agents}</td><td>{x.capacity}</td></tr>
+            ))}</tbody>
+          </table>
+          {!(c.places || []).some((x) => x.humans + x.agents > 0) && <p className="muted">지금 콘텐츠 안에 있는 사람 · 에이전트가 없어요.</p>}
+        </div>
+        <div>
+          <h3>진행 · 실패</h3>
+          <p>면허 {p.licensed ?? 0} · 집 {p.homeOwners ?? 0} · 차 {p.carOwners ?? 0} · 거래소 판매 중 {p.listedCars ?? 0} <span className="muted">(에이전트 {p.agents ?? 0}명 중)</span></p>
+          <p>메인 스토리: {Object.entries(p.storyChapters || {}).map(([k, n]) => `${k} ${n}`).join(' · ') || '기록 없음'}</p>
+          <p>많이 난 실패 (1시간): {(f.top || []).map((x) => `${x.activity} ${x.failure} ${x.count}번`).join(' · ') || '없음'}</p>
+          {m?.crowded?.length > 0 && <p className="muted">붐비는 곳: {m.crowded.slice(0, 4).map((x) => `(${Math.round(x.x)}, ${Math.round(x.z)}) ${x.agents}명${x.stuck ? ` · 막힘 ${x.stuck}` : ''}`).join(' / ')}</p>}
+          {m?.byMode && <p className="muted">이동 수단: {Object.entries(m.byMode).map(([k, n]) => `${k} ${n}`).join(' · ') || '없음'}</p>}
+        </div>
+      </div>
+    </>
   );
 }

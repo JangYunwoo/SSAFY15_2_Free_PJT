@@ -36,7 +36,7 @@ class MarketRestartPostgresTest {
 
     UUID signup(String prefix) {
         String name=prefix+UUID.randomUUID().toString().replace("-","").substring(0,16);
-        auth.signup(name,PASSWORD,name.substring(0,8));
+        auth.signup(name,PASSWORD,name.substring(0,8),null);
         return UUID.fromString(auth.login(name,PASSWORD).accountId().toString());
     }
     @Test @Order(1) @DirtiesContext(methodMode=DirtiesContext.MethodMode.AFTER_METHOD)
@@ -44,7 +44,7 @@ class MarketRestartPostgresTest {
         UUID admin=signup("ad"),creator=signup("cr");
         db.sql("UPDATE accounts SET role='ADMIN' WHERE id=?").param(admin).update();
         login="rs"+UUID.randomUUID().toString().replace("-","").substring(0,16);
-        auth.signup(login,PASSWORD,login.substring(0,8)); buyer=UUID.fromString(auth.login(login,PASSWORD).accountId().toString());
+        auth.signup(login,PASSWORD,login.substring(0,8),null); buyer=UUID.fromString(auth.login(login,PASSWORD).accountId().toString());
         UUID player=db.sql("SELECT id FROM players WHERE account_id=?").param(buyer).query(UUID.class).single();
         db.sql("UPDATE players SET coin_balance=500 WHERE id=?").param(player).update();
         UUID design=UUID.fromString(market.createDesign(creator,new CreateDesign("재기동 모자","지속성"),"design").body().path("id").asText());

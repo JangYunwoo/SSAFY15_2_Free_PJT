@@ -3,6 +3,7 @@
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { THREE, box, sphere, cylinder, toonMat, glass } from './kit.js';
+import { QUILT_PATTERNS, drawQuiltPattern } from './quiltPatterns.js';
 
 const dim = (c, k) => `#${new THREE.Color(c).multiplyScalar(k).getHexString()}`;
 // 통통한 둥근 상자 (x0~x1 · y0~y1 · z0~z1 · 모서리 반지름 r)
@@ -51,7 +52,7 @@ function logEnd(r, cut, ringC, x, y, z, parent) {
 
 // ---------- ① 원목 통나무 침대 ----------
 //  통나무 기둥 4 (머리 쪽 -z 1.0 · 발 쪽 0.75 · 둥글게 깎은 끝 + 단면) · 옆 통나무 가로대 · 머리판 통나무 3 단 · 발판 통나무 2 + 세로 살 4
-//  흰 시트 매트리스 (윗면 0.45) · 앞 2/3 덮는 세이지 장미 무늬 이불 (옆으로 살짝 늘어짐) · 같은 무늬 베개 2
+//  흰 시트 매트리스 (윗면 0.45) · 앞 2/3 덮는 세이지 장미 무늬 이불 (log_bed_<무늬> 는 무늬만 바꿈) (옆으로 살짝 늘어짐) · 같은 무늬 베개 2
 function roseTex(base, shade, rose, roseS, leaf) {
   return canvasTex(256, 256, (x, w) => {
     x.fillStyle = base; x.fillRect(0, 0, w, w);
@@ -79,7 +80,12 @@ function roseTex(base, shade, rose, roseS, leaf) {
     roseAt(64, 70, 26); roseAt(190, 120, 22); roseAt(110, 200, 24); roseAt(236, 236, 16);
   });
 }
-function logBedSageFloral(g, item) {
+// 이불 무늬: 장미 (기본) 또는 quiltPatterns.js 무늬 (stripe · pinstripe · dot · gingham · solid)
+function quiltTex(pattern, base, shade, a, b, c) {
+  if (QUILT_PATTERNS.includes(pattern)) return canvasTex(256, 256, (x) => drawQuiltPattern(x, pattern, base, shade, a, b));
+  return roseTex(base, shade, a, b, c);
+}
+function logBedSageFloral(g, item, pattern = 'rose') {
   const [log, logS, grainC, cut, quilt, quiltS, rose, roseS, leaf, sheet] = item.colors || ['#e8d6b4', '#cdb48e', '#d8c29c', '#f2e4c8', '#8e9a8e', '#727e72', '#d8a890', '#b88a74', '#6e7e68', '#f6f2ea'];
   const L = woodMat(log, grainC, [1, 2]), LS = woodMat(logS, dim(grainC, 0.9), [1, 2]);
   const PX = 0.88, ZH = -1.38, ZF = 1.38, PR = 0.1;
@@ -103,7 +109,7 @@ function logBedSageFloral(g, item) {
   box(1.66, 0.06, 2.62, logS, 0, 0.25, 0, g);
   puff(-0.8, 0.8, 0.27, 0.45, -1.3, 1.3, 0.06, sheet, g);
   // 이불: 앞 2/3 (z -0.42 ~ 1.34) · 옆으로 늘어져 덮음 · 머리 쪽 접힌 끝
-  const tex = roseTex(quilt, quiltS, rose, roseS, leaf);
+  const tex = quiltTex(pattern, quilt, quiltS, rose, roseS, leaf);
   if (tex) tex.repeat.set(2, 2);
   const QM = tex ? toonMat({ map: tex }) : toonMat(quilt);
   puff(-0.86, 0.86, 0.33, 0.48, -0.42, 1.34, 0.07, QM, g);
@@ -250,6 +256,8 @@ function woodWritingDesk(g, item) {
 
 export const BEDROOM_MODELS = {
   log_bed_sage_floral: logBedSageFloral,
+  // 같은 통나무 침대 · 이불 무늬만 다름 (색은 가구마다 colors)
+  ...Object.fromEntries(QUILT_PATTERNS.map((p) => [`log_bed_${p}`, (g, item) => logBedSageFloral(g, item, p)])),
   wood_wall_hutch: woodWallHutch,
   antique_chest: antiqueChest,
   wood_writing_desk: woodWritingDesk,

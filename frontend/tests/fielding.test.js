@@ -4,12 +4,13 @@ import { test } from 'node:test';
 import * as THREE from 'three';
 import { FieldingPhysics } from '../src/game/minigames/fieldingPhysics.js';
 import * as rules from '../src/game/minigames/fieldingRules.js';
+import { i18n } from '../src/i18n.js';
 
 const source = readFileSync(new URL('../src/game/minigames/fielding.js', import.meta.url), 'utf8')
   .replace(/^import .*;\r?\n/gm, '').replace('export class FieldingGame', 'class FieldingGame');
-const FieldingGame = new Function('THREE', 'CatchBallGame', 'FieldingPhysics', 'sfx', 'FIELDING_HOME_Z', 'THROW_TARGETS', 'chooseFieldingSituation', 'judgeFieldingThrow', 'runnerPosition', 'throwBeatsRunner', 'poseBat', 'posePitcher', `${source}\nreturn FieldingGame;`)(
+const FieldingGame = new Function('THREE', 'CatchBallGame', 'FieldingPhysics', 'sfx', 'FIELDING_HOME_Z', 'THROW_TARGETS', 'chooseFieldingSituation', 'judgeFieldingThrow', 'runnerPosition', 'throwBeatsRunner', 'poseBat', 'posePitcher', 'i18n', `${source}\nreturn FieldingGame;`)(
   THREE, class { static meta = {}; }, FieldingPhysics, { jump() {}, catch() {} }, 5, rules.THROW_TARGETS,
-  rules.chooseFieldingSituation, rules.judgeFieldingThrow, rules.runnerPosition, rules.throwBeatsRunner, () => {}, () => {},
+  rules.chooseFieldingSituation, rules.judgeFieldingThrow, rules.runnerPosition, rules.throwBeatsRunner, () => {}, () => {}, i18n,
 );
 function game() {
   const g = Object.create(FieldingGame.prototype);

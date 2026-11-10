@@ -49,6 +49,10 @@ test('refresh ignores expired/failed runs; available is server-controlled and me
   const mesh = q.fruits[0].mesh;
   spawn.available = true; await q.refresh(); q.update(0, 2);
   assert.equal(q.fruits[0].mesh, mesh); assert.equal(q.fruits[0].it.hidden, false);
+  const ring = mesh.children.find((child) => child.geometry?.type === 'RingGeometry');
+  assert.ok(ring.position.y > 0 && !ring.material.depthWrite);
+  assert.equal(ring.material.color.getHexString(), 'ffe27a');
+  assert.equal(q.fruits[0].apple.scale.x, 1.2);
   spawn.available = false; await q.refresh(); q.update(0, Date.now() + 999999);
   assert.equal(q.fruits[0].it.hidden, true); // 시간만 지났다고 과일을 다시 표시하지 않는다
   q.placeFruits([]); assert.equal(q.world.interactables.length, 0); assert.equal(q.world.scene.children.length, 0);

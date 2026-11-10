@@ -1,0 +1,25 @@
+{
+  "generator": "built-in image_gen",
+  "created": "2026-11-01",
+  "style": "Approved A Ranger notebook",
+  "assets": [
+    {
+      "file": "ranger-primary-v1.png",
+      "width": 2172,
+      "height": 724,
+      "bytes": 1658242,
+      "sha256": "21e7a5226a110ed2e141a18b3e0771f60844c403bc59ff1efb3c98dc0239ae44",
+      "role": "primary"
+    },
+    {
+      "file": "ranger-paper-v1.png",
+      "width": 2172,
+      "height": 724,
+      "bytes": 2005657,
+      "sha256": "5ee7405f0180ed1202f4a7b5ddfb51d074687489374ec9d5681cbc2512240d00",
+      "role": "secondary"
+    }
+  ],
+  "source_policy": "Original generated files copied without editing; originals retained under Codex generated_images",
+  "text": "Labels and icons are DOM content, never baked into these images"
+}

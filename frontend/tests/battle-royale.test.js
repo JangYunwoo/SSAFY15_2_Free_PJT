@@ -60,8 +60,9 @@ function fixture() {
   return {client,sockets,calls,updates,room,changeAccount:()=>account++};
 }
 test('battle REST routes reuse protected survival namespace and input sequences survive snapshots', async () => {
-  const h=fixture();await h.client.artworks();await h.client.saveArtwork('rifle',{},2);await h.client.create({});
-  assert.equal(h.calls[0][1],'/survival/battle/artworks'); assert.equal(h.calls[1][1],'/survival/battle/artworks/rifle');
+  const h=fixture();await h.client.artworks();await h.client.create({});
+  assert.equal(h.calls[0][1],'/survival/battle/artworks'); assert.equal(h.calls[1][1],'/survival/battle/rooms');
+  h.sockets[0].onmessage({data:JSON.stringify({t:'welcome',room:h.room})});
   h.client.input({x:1});h.client.action('reload');
   assert.equal(h.sockets[0].sent[0].seq,7);assert.equal(h.sockets[0].sent[1].kind,'reload');
   await h.client.leave();assert.equal(h.calls.at(-1)[1],'/survival/battle/rooms/test/leave');

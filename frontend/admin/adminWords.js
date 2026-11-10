@@ -47,6 +47,7 @@ export const REASON_TYPE_LABEL = {
   BUSINESS_SETTLEMENT: '사업 정산', CAFE_PURCHASE: '카페 구매', FISH_COLLECTION_REWARD: '도감 보상', FISHING_BOAT_FEE: '낚싯배 요금',
   SEASON_REWARD: '시즌 보상', BUSINESS_INVESTMENT: '사업 투자', VEHICLE_REPAIR: '차 수리',
   VEHICLE_REGISTRATION: '차 등록세', BUSINESS_PROMOTION: '사업 홍보',
+  DEVELOPMENT_INCOME_BONUS: '개발 칭호 수익 보너스',
 };
 
 const PLACE_KIND = { world: '섬 바깥', boat: '배', train: '기차', tour: '관광', shop: '가게', space: '집 안', mini: '미니게임', race: '레이스', other: '기타' };

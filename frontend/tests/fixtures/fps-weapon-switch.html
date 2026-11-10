@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><title>무기 전환 모션 검수</title>
+<style>body{margin:0;background:#212b28;color:#eee7d6;font:16px system-ui}header{height:74px;box-sizing:border-box;padding:16px;display:flex;gap:12px;align-items:center}select,button,input{font:inherit}canvas{display:block}output{margin-left:auto}</style>
+<header><strong>무기 전환 · 0.5초</strong><select id="from" aria-label="현재 무기"></select><span>→</span><select id="to" aria-label="다음 무기"></select><button id="play">재생</button><input id="time" type="range" min="0" max="1" step=".001" value="0"><output></output></header>
+<script type="module">
+import * as THREE from 'three';
+import {loadWeaponAssets} from '../../src/game/fps/rifle-view.js';
+import {WEAPONS,WEAPON_IDS,WEAPON_SWITCH_SECONDS} from '../../src/game/fps/weapons.js';
+const params=new URLSearchParams(location.search),from=document.querySelector('#from'),to=document.querySelector('#to'),slider=document.querySelector('#time'),output=document.querySelector('output');
+for(const select of [from,to])for(const id of WEAPON_IDS)select.add(new Option(WEAPONS[id].shortLabel,id));
+from.value=params.get('from')||'rifle';to.value=params.get('to')||'smg';slider.value=params.get('time')||0;
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setPixelRatio(devicePixelRatio);renderer.setSize(innerWidth,innerHeight-74);document.body.append(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color('#45554d');
+const camera=new THREE.PerspectiveCamera(62,innerWidth/(innerHeight-74),.01,20);scene.add(camera);
+scene.add(new THREE.HemisphereLight('#fff5db','#22372d',3));const light=new THREE.DirectionalLight('#fff1d1',3);light.position.set(-2,3,2);scene.add(light);
+const grid=new THREE.GridHelper(8,16,'#6f8272','#55685c');grid.position.set(0,-1.4,-3);scene.add(grid);
+const view=(await loadWeaponAssets()).create();camera.add(view.root);
+let playing=false,last=performance.now();
+function sample(){const progress=Number(slider.value),id=progress<.5?from.value:to.value;
+ view.update({player:{vx:0,vz:0,yaw:0,pitch:0,grounded:true},rifle:{weaponId:id,phase:progress>=1?'ready':'switching',reloadProgress:0,attackProgress:0,magazine:WEAPONS[id].magazineSize,reserve:WEAPONS[id].reserve,transition:progress>=1?null:{fromId:from.value,toId:to.value,progress}}},{},0);
+ renderer.render(scene,camera);output.value=`${Math.round(progress*WEAPON_SWITCH_SECONDS*1000)} ms · ${progress<.5?'집어넣기':progress<1?'꺼내기':'준비'}`;
+}
+for(const node of [from,to,slider])node.oninput=()=>{playing=false;sample();};
+document.querySelector('#play').onclick=()=>{playing=!playing;if(playing)slider.value=0;sample();};
+function tick(now){const dt=Math.min(.05,(now-last)/1000);last=now;if(playing){slider.value=Math.min(1,Number(slider.value)+dt/WEAPON_SWITCH_SECONDS);sample();if(Number(slider.value)>=1)playing=false;}requestAnimationFrame(tick);}requestAnimationFrame(tick);
+sample();document.body.dataset.ready='true';
+</script></html>

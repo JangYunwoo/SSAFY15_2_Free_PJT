@@ -18,8 +18,8 @@ import com.ssafy.seoulisland.support.ApiClient.Res;
 import com.ssafy.seoulisland.support.PostgresInitializer;
 import com.ssafy.seoulisland.support.S3MockInitializer;
 
-/** 스토리 프로필 · 재회 HTTP 경로 (설정 화면 · 재회 대화가 부르는 그대로) */
-// Value: protects=the settings screen and reunion dialog reach the story profile over HTTP with friendly 400s; fails_when=a path, method, auth guard or error status changes; why_new=S3 adds /me/story-profile and /story/reunion; seam=HTTP; no_claim=step transitions (StoryReunionPostgresTest)
+/** 스토리 프로필 HTTP 경로 (폰 '내 이야기' 설정 화면이 부르는 그대로). 재회 · 몽실 상담 대화 API 는 2026-11-06 에 없앴다. */
+// Value: protects=the phone settings screen reaches the story profile over HTTP with friendly 400s and the removed story dialogs stay gone; fails_when=a path, method, auth guard or error status changes or /story/reunion answers again; why_new=S3 adds /me/story-profile, stage 2 removes /story/*; seam=HTTP; no_claim=-
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = {PostgresInitializer.class, S3MockInitializer.class})
@@ -39,15 +39,15 @@ class StoryProfileApiTest {
         assertThat(empty.body()).containsEntry("reunionDone", false).doesNotContainKey("nickname");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM player_profiles WHERE player_id=?::uuid", Integer.class, id)).isZero();
 
-        Res reunion = api.send("POST", "/api/v1/story/reunion", Map.of("nickname", "콩이", "memoryChoice", "CREEK_FISHING"), session);
-        assertThat(reunion.status()).isEqualTo(200);
-        assertThat(reunion.child("profile")).containsEntry("nickname", "콩이").containsEntry("memory", "CREEK_FISHING").containsEntry("reunionDone", true);
-        assertThat(reunion.child("mainStory")).containsKey("currentStep");
+        for (String removed : new String[] {"/api/v1/story/reunion", "/api/v1/story/remi-conversation", "/api/v1/story/realtor-consultation"})
+            assertThat(api.send("POST", removed, Map.of("nickname", "콩이"), session).status()).as(removed).isNotEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM player_profiles WHERE player_id=?::uuid", Integer.class, id)).isZero();
 
-        Res consultation = api.send("POST", "/api/v1/story/realtor-consultation", Map.of("reasonChoice", "FRESH_START"), session);
-        assertThat(consultation.status()).isEqualTo(200);
-        assertThat(consultation.child("profile")).containsEntry("reason", "새 출발");
-        assertThat(consultation.child("mainStory")).containsKey("currentStep");
+        Res first = api.send("PUT", "/api/v1/me/story-profile", Map.of("nickname", "콩이", "memory", "CREEK_FISHING"), session);
+        assertThat(first.status()).isEqualTo(200);
+        assertThat(first.body()).containsEntry("nickname", "콩이").containsEntry("memory", "CREEK_FISHING").containsEntry("reunionDone", false);
+        // 예전 재회 대화를 마친 계정 (내부 칸 reunionDone 은 그대로 읽히고 지울 수 없다)
+        jdbc.update("UPDATE player_profiles SET story=story || '{\"reunionDone\":true}'::jsonb WHERE player_id=?::uuid", id);
 
         Res put = api.send("PUT", "/api/v1/me/story-profile", Map.of("food", "엄마 집밥", "nickname", "콩콩"), session);
         assertThat(put.status()).isEqualTo(200);

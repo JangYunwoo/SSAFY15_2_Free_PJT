@@ -18,8 +18,7 @@ export class SurvivalCoopGame extends SurvivalGame {
   static meta = { ...SurvivalGame.meta, id: 'survivalcoop', title: '그림 총 협동 생존', hint: 'WASD 이동 · 클릭 발사 · E 길게 구조 · Space 회피 · 우클릭/Q 스코프 · Esc 개인 메뉴' };
   build() { super.build(); this.friends = new Map(); this.threatMarkers = []; }
   start() {
-    this.coopMode = true;
-    if (!this.chosen) { super.start(); return; }
+    this.equipStartingRifle();
     void this.openLobby();
   }
   async openLobby() {

@@ -1,37 +1,63 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MainStory, AUTO_MOVE_LOCK_MESSAGE, GARAGE_LOCK_MESSAGE } from '../src/game/mainStory.js';
+import { MainStory } from '../src/game/mainStory.js';
+import { existsSync } from 'node:fs';
 
 const engineSource = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
-const story = (snapshot) => { const s = new MainStory({}); s.snapshot = snapshot; return s; };
+const phoneSource = readFileSync(new URL('../src/components/Phone.jsx', import.meta.url), 'utf8');
 
-test('auto move and the garage follow the server unlock codes; guests and non-enrolled players stay open', () => {
-  const arriving = story({ enrolled: true, currentChapter: 1, unlockedContent: ['MAIN_STORY', 'MAP'] });
-  assert.equal(arriving.autoMoveUnlocked(), false);
-  assert.equal(arriving.garageUnlocked(), false);
+const mapSearchSource = readFileSync(new URL('../src/components/MapSearch.jsx', import.meta.url), 'utf8');
 
-  const walking = story({ enrolled: true, currentChapter: 3, currentStep: 'WALKING_CHALLENGE', unlockedContent: ['AUTO_MOVE', 'AI_CREATION'] });
-  assert.equal(walking.autoMoveUnlocked(), true);
-  assert.equal(walking.garageUnlocked(), false);
-
-  const firstCar = story({ enrolled: true, currentChapter: 3, currentStep: 'GET_DRIVING_LICENSE', unlockedContent: ['AUTO_MOVE', 'GARAGE'] });
-  assert.equal(firstCar.garageUnlocked(), true);
-
-  for (const open of [story(null), story({ enabled: false, enrolled: false })]) {
-    assert.equal(open.autoMoveUnlocked(), true);
-    assert.equal(open.garageUnlocked(), true);
-  }
-  assert.match(AUTO_MOVE_LOCK_MESSAGE, /서울 상경\(1단계\)을 마치면 자동 이동이 열려요/);
-  assert.match(GARAGE_LOCK_MESSAGE, /3단계 '첫 자동차'/);
+// 섬에는 잠긴 콘텐츠가 없다 (2026-11-05): 메인 스토리 진행 · 콘텐츠 등급으로 막던 입구와 "…하면 열려요" 문구를 모두 지움
+test('nothing on the island is locked: no story or tier gate, no "열려요" lock copy', () => {
+  const s = new MainStory({});
+  for (const fn of ['unlocked', 'garageUnlocked', 'missionAllows', 'tierLock', 'tasteAccess', 'unlockedTier', 'autoMoveUnlocked']) assert.equal(typeof s[fn], 'undefined', fn);
+  assert.doesNotMatch(engineSource, /storyLocked\(|tierLocked\(|garageLocked\(|메인 스토리를 진행하면 열려요|GARAGE_LOCK_MESSAGE|콘텐츠 안내/);
+  assert.equal(existsSync(new URL('../src/game/contentTiers.js', import.meta.url)), false, '등급 잠금 모듈 없음');
+  assert.equal(existsSync(new URL('../src/components/useStoryGates.js', import.meta.url)), false, '잠긴 단추 표시 없음');
+  assert.doesNotMatch(phoneSource, /🔒|열려요|garageLockedProps/);
+  assert.match(phoneSource, /<b>\{t\('phoneCarGarage'\)\}<\/b><small>\{t\('phoneCarGarageHint'\)\}<\/small>/);
+  // 낚시 · 농사 · 배달 · 미니게임 · 카지노 입구는 바로 들어간다
+  for (const line of [
+    "if (nearest.kind === 'seaFishing') { startSeaFishing(nearest.spot); return; }",
+    "if (nearest.kind?.startsWith('farm')) { farm.interact(nearest); return; }",
+    "if (nearest.kind === 'fruit') { quest.pick(nearest); return; }",
+    "if (nearest.kind === 'casino') { api.openCasino(); return; }",
+    "else if (n.kind === 'farmPlot') { farm.interact(n); }",
+  ]) assert.ok(engineSource.includes(line), line);
+  // 맛보기 결과 문구를 지운 자리: 게임 결과 메시지는 그대로 (빈 else 없이)
+  assert.match(engineSource, /coins = r\.grantedCoins \?\? coins;\s*if \(r\.message\) toast\(r\.message\);/);
 });
 
-test('the engine enforces both locks itself, not only the buttons', () => {
-  // 모든 자동 이동 입구(지도 · 수첩 · 퀘스트)는 startNavigationTo(…, true) 를 지나고, 자동 운전도 잠금을 따른다
-  assert.match(engineSource, /if \(automatic && autoMoveLocked\(\)\) return \{ ok: false, reason: 'storyLocked' \};/);
-  assert.match(engineSource, /automatic = automatic && mainStory\.autoMoveUnlocked\(\);/);
-  // G 키 · 폰 · 매장 · 안내 카드 모두 openGarage 하나로 들어온다
+// 자동 이동은 지도 기능이라 메인 스토리 진행과 상관없이 처음부터 (2026-11-05 · 예전엔 2단계 첫 자동차 뒤)
+test('auto move is open from the very start: no story lock in the engine or on the buttons', () => {
+  assert.equal(typeof new MainStory({}).autoMoveUnlocked, 'undefined');
+  assert.doesNotMatch(engineSource, /autoMoveUnlocked|autoMoveLocked|AUTO_MOVE_LOCK_MESSAGE/);
+  for (const name of ['MapSearch', 'NpcNotebook', 'QuestLog']) {
+    const src = readFileSync(new URL(`../src/components/${name}.jsx`, import.meta.url), 'utf8');
+    assert.doesNotMatch(src, /autoMoveLockedProps|gates\.autoMove/, name);
+  }
+  // 자동 운전 · 친구 옆으로도 잠금 없이 자동
+  assert.doesNotMatch(engineSource, /automatic = automatic && /);
+  assert.match(engineSource, /name: `\$\{nickname\}님 옆` \}, true\)/);
+});
+
+// 지도 길 안내 · 자동 이동은 잠금 없이 고른 장소 그대로 (옛 1장 레미 찾기 잠금은 지움)
+test('map place navigation offers route guidance and auto move without a story lock', () => {
+  const place = engineSource.slice(engineSource.indexOf('function startPlaceNavigation('), engineSource.indexOf('function startAutoWalk('));
+  assert.doesNotMatch(place, /storyLocked|storyMapTutorial/);
+  assert.match(engineSource, /function startNavigation\(id\) \{ return startPlaceNavigation\(id, false\); \}/);
+  assert.match(engineSource, /function startAutoWalk\(id\) \{ return startPlaceNavigation\(id, true\); \}/);
+  const selected = mapSearchSource.slice(mapSearchSource.indexOf('map-search-selected">'), mapSearchSource.indexOf('{mapPick &&'));
+  assert.match(selected, /engine\.startNavigation\(selected\.id\)/);
+  assert.match(selected, /engine\.startAutoWalk\(selected\.id\)/);
+  assert.doesNotMatch(mapSearchSource, /storyMapTutorial|story-map-guide-button/);
+});
+
+test('every garage entry goes through openGarage with no lock', () => {
+  // G 키 · 폰 · 매장 · 안내 카드 모두 openGarage 하나로 들어온다 (잠금 없이)
   const openGarage = engineSource.slice(engineSource.indexOf('function openGarage('));
-  assert.ok(openGarage.slice(0, 300).includes('if (garageLocked()) return;'));
+  assert.ok(!openGarage.slice(0, 300).includes('garageLocked'));
   assert.equal((engineSource.match(/ui\.set\(\{ garage: (?!null)/g) || []).length, 1);
 });

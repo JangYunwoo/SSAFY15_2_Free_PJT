@@ -296,15 +296,7 @@ public class FarmService {
 
     @Transactional
     public BusinessOperations.Result buyFertilizer(UUID account, int quantity, String key) {
-        UUID p = player(account, true);
-        return operations.execute(p, "FARM_FERTILIZER_BUY", key, "fertilizer:" + quantity, 200, op -> {
-            var fertilizer = catalog.fertilizer();
-            quantity(quantity);
-            long price = fertilizer.price() * quantity;
-            long balance = inventory.debit(p, price, "FARM_FERTILIZER_BUY", op, op);
-            int held = inventory.grant(p, fertilizer.item(), quantity, "FARM_FERTILIZER_BUY", op, op);
-            return Map.of("itemCode", fertilizer.item(), "quantity", held, "price", price, "coinBalance", balance);
-        });
+        throw new ApiProblem(409, "FARM_FERTILIZER_SALE_PAUSED", "비료 판매가 일시 중단되었어요.");
     }
 
     @Transactional
@@ -314,7 +306,8 @@ public class FarmService {
             long unit = catalog.sellPrice(itemCode);
             quantity(quantity);
             int left = inventory.consume(p, itemCode, quantity, "FARM_CROP_SELL", op, op);
-            long amount = unit * quantity;
+            long amount = com.ssafy.seoulisland.economy.DevelopmentIncomeBonus.apply(db, p,
+                    com.ssafy.seoulisland.economy.CoinReasonType.FARM_CROP_SELL, unit * quantity);
             // 13번 10장 #4: 작물 하루 한도(FARM_SALE_DAILY_CAP, 기본 꺼짐) → 하루 전체 활동 수입 소프트캡. 잠금 안에서 원장 합계로.
             Instant now = Instant.now();
             long paid = softCap.apply(p, saleCap.apply(p, amount, now), now);

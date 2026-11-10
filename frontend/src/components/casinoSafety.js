@@ -1,23 +1,31 @@
-export const CASINO_RTP_NOTICE = '카지노는 평균적으로 돈을 잃는 오락이에요 (100냥 걸면 평균 92냥이 돌아와요).';
-export const BLACKJACK_MIN_WAGER = 10;
+import { i18n, localizedErrorMessage } from '../i18n.js';
 
-const n = (value) => Number(value).toLocaleString('ko-KR');
+export const casinoRtpNotice = () => i18n.t('casinoRtpNotice');
+export const BLACKJACK_MIN_WAGER = 1;
+
+const n = (value) => i18n.formatNumber(Number(value));
 
 /** 슬롯 결과 제목: 7-7-7 만 "777 당첨", 건 칩 그대로면 "본전". */
 export function slotResultTitle(result, jackpot) {
   if (!result) return '';
   const payout = Number(result.payout) || 0;
   const wager = Number(result.wager) || 0;
-  if (jackpot && payout >= jackpot) return '777 당첨!';
-  if (payout > wager) return '당첨!';
-  if (payout > 0 && payout === wager) return '본전이에요';
-  return '다음 행운을 기다려요';
+  if (jackpot && payout >= jackpot) return i18n.t('slotJackpotTitle');
+  if (payout > wager) return i18n.t('slotWinTitle');
+  if (payout > 0 && payout === wager) return i18n.t('slotPushTitle');
+  return i18n.t('slotLossTitle');
 }
 
 export function blackjackBetError(text, balance, min = BLACKJACK_MIN_WAGER) {
   const value = Number(text);
-  if (String(text ?? '').trim() === '' || !Number.isSafeInteger(value)) return '베팅 금액을 정수로 입력해 주세요.';
-  if (value < min) return `베팅은 ${n(min)} 이상으로 해 주세요.`;
-  if (value > balance) return '보유 칩이 모자라요.';
+  if (String(text ?? '').trim() === '' || !Number.isSafeInteger(value)) return i18n.t('blackjackBetWhole');
+  if (value < min) return i18n.t('blackjackBetMin', { min: n(min) });
+  if (value > balance) return i18n.t('blackjackBetShort');
   return '';
+}
+
+/** 카지노 화면 오류 문구: 서버 오류는 언어에 맞게, 화면이 만든 오류(이미 번역됨)는 그대로. */
+export function casinoErrorText(error, t = i18n.t, fallbackKey = 'errorGeneric') {
+  if (error?.status || error?.code) return localizedErrorMessage(error, t, fallbackKey);
+  return error?.message || t(fallbackKey);
 }

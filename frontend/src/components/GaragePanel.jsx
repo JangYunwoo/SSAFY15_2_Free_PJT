@@ -1,3 +1,4 @@
+import BoatGarage from './BoatGarage.jsx';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ui, useUi } from '../game/ui.js';
 import DrawCanvas from './DrawCanvas.jsx';
@@ -5,11 +6,11 @@ import DrawnVehicleBuild from './DrawnVehicleBuild.jsx';
 import DrawnRideActions from './DrawnRideActions.jsx';
 import GarageVehicleList from './GarageVehicleList.jsx';
 import { ACCEPT, checkImageFile, readImage, UPLOAD_ERRORS } from '../vehicle/drawing3d/imageInput.js';
-import { DRAW_COACH, SLOT_LABEL, SMALL_TEXT, TARGET_VIEWS, VIEW_LABEL, viewFor } from './drawGuide.js';
+import { TARGET_VIEWS, viewFor } from './drawGuide.js';
 import VehiclePreview from './VehiclePreview.jsx';
-import { cancelJob, createJob, getJob, recoverJob, retryJob, saveJob, uploadImage, JOB_LABEL } from '../api/generationApi.js';
+import { cancelJob, createJob, getJob, recoverJob, retryJob, saveJob, uploadImage } from '../api/generationApi.js';
+import { sessionVersion } from '../api/v1.js';
 import { npcOnboarding } from '../game/npcOnboarding.js';
-import { mainStory } from '../game/mainStory.js';
 import { createGarageJob } from '../game/garageJob.js';
 import { myVehicles, saveAppearance, vehicleCreationOptions } from '../api/vehicleApi.js';
 import { firstGarageTab, garageTabs } from '../vehicle/ownership.js';
@@ -19,8 +20,10 @@ import { createCreationOptions, flowOn } from '../vehicle/creationFlow.js';
 import { gaEvent } from '../lib/ga.js';
 import { AiConfirm, AiFailure, AiProgress, AiResult } from './AiGenerationView.jsx';
 import { singleFlight } from '../vehicle/singleFlight.js';
+import { captureVehicleDrawings, submitVehicleDrawings, supportsAiDrawing } from '../vehicle/drawingInputs.js';
 import { walletApi } from '../api/walletApi.js';
 import '../styles/vehicleCreation.css';
+import { useI18n } from '../i18n.js';
 
 // ============================================================
 //  🚗 내 차 만들기 (MVP 3)
@@ -49,18 +52,15 @@ const COACH_KEY = 'seoulisland.garageDrawCoach.v1';
 const coachSeen = () => { try { return localStorage.getItem(COACH_KEY) === 'done'; } catch { return true; } };
 const markCoach = () => { try { localStorage.setItem(COACH_KEY, 'done'); } catch { /* 못 남겨도 이번 판은 닫힘 */ } };
 
-const STEP_LABEL = {
-  presign: '올릴 자리를 받는 중…',
-  upload: '그림을 올리는 중…',
-  finalize: '그림을 확인하는 중…',
-};
+const STEP_KEYS = { presign: 'garageUploadPresign', upload: 'garageUploading', finalize: 'garageUploadFinalize' };
 // 옆모습 한 장으로는 폭을 알 수 없어 AI 가 차를 얇게 만들 때가 있다. 그림 탓이 아니므로
 // 백엔드 검사의 너비 실패("너비가 너무 작습니다")에만 이 안내를 붙인다.
 const THIN_WIDTH_FAIL = /너비가 너무 작/;
-const THIN_WIDTH_HINT = '차량의 좌우 폭이 너무 얇게 생성됐어요. 자동 보정에 실패하여 다시 생성이 필요해요.';
 
 // AI 생성에 보낸 마지막 그림 (이번 판에서만). AI 가 실패하면 이 그림으로 3D 실루엣 탈것을 바로 만든다
 let lastAiSource = null;
+let lastAiSideSource = null;
+let lastAiView = 'side';
 let lastAiUrl = null; // 같은 그림의 미리보기 주소 (새 화면: 결과와 비교 · 서버 주소가 없을 때)
 // AI 접수는 한 번에 하나: 빨리 두 번 눌러도 그림 올리기 · 생성 접수(냥 차감)가 두 번 가지 않게
 const submitOnce = singleFlight();
@@ -74,6 +74,7 @@ const readPick = () => ({ target: 'car', view: viewFor('car', 'side') });
 const savePick = (pick) => { try { localStorage.setItem(PICK_KEY, JSON.stringify(pick)); } catch { /* 저장 못 해도 이번 판은 그대로 */ } };
 
 export default function GaragePanel({ engine }) {
+  const { t, formatNumber } = useI18n();
   const garage = useUi((s) => s.garage);
   const coins = useUi((s) => s.player?.coins ?? 0);
   const member = useUi((s) => !!s.account?.authenticated);
@@ -98,12 +99,13 @@ export default function GaragePanel({ engine }) {
   const setView = (v) => setPick({ target, view: viewFor(target, v) });
   const fileRef = useRef(null);
   const [toolsEl, setToolsEl] = useState(null);   // 그리기 판 도구가 들어갈 오른쪽(폰: 위) 칸
-  const [aiAsk, setAiAsk] = useState(null);       // 새 화면: AI 로 보내기 전 확인 { blob, url }
+  const [aiAsk, setAiAsk] = useState(null);       // AI 접수 전 확인 { drawings, url, sideUrl }
   const [tour, setTour] = useState(false);        // 자동차 매장 안내 (입장 시 그림판 우선 · 매장 안내 단추로 다시 보기)
   const opts = useSyncExternalStore(creationOptions.subscribe, creationOptions.get);
   const flow = flowOn(opts) === true && !garage?.phone; // 새 진입 화면 (feature flag)
   const showroom = !!garage?.showroom; // 매장 입장·직원 대화로 연 차고 — 그림판 직행과 매장 안내 다시 보기를 제공한다.
   const note = hint || jobNote;
+  const viewLabel = (id) => t(`garageView${id[0].toUpperCase()}${id.slice(1)}`);
 
   const open = !!garage;
 
@@ -164,6 +166,10 @@ export default function GaragePanel({ engine }) {
   // 올린 그림 미리보기 주소는 바뀌거나 창이 사라질 때 놓는다
   useEffect(() => () => { if (upload?.url) URL.revokeObjectURL(upload.url); }, [upload]);
   useEffect(() => () => { if (sideUpload?.url) URL.revokeObjectURL(sideUpload.url); }, [sideUpload]);
+  useEffect(() => () => {
+    if (aiAsk?.url) URL.revokeObjectURL(aiAsk.url);
+    if (aiAsk?.sideUrl) URL.revokeObjectURL(aiAsk.sideUrl);
+  }, [aiAsk]);
 
   // 매장 입장은 그림판을 먼저 보여 주고, 그 밖의 showroom 진입만 최초 안내를 자동으로 보여 준다.
   useEffect(() => {
@@ -176,7 +182,7 @@ export default function GaragePanel({ engine }) {
   const closeTour = () => { markTutorialSeen(); setTour(false); };
 
   // 창 닫기: 화면과 지켜보기만 닫는다. 서버 작업은 계속 돈다 (서버 취소는 "생성 취소" 만)
-  const close = () => { garageJob.detach(); engine?.closeGarage(); };
+  const close = () => { setAiAsk(null); garageJob.detach(); engine?.closeGarage(); };
   const closeCoach = () => { markCoach(); setCoach(false); };
 
   const reset = () => { setHint(''); setShowJob(false); garageJob.dismiss(); };
@@ -184,41 +190,54 @@ export default function GaragePanel({ engine }) {
   const aiOff = flow && opts.status === 'ready' && !opts.ai.available;
 
   async function make(anyway = false) {
-    if (!upload && (!board || board.isEmpty())) { setHint('먼저 자동차를 그려 주세요.'); return; }
-    if (!upload && !anyway && board.measure?.().tooSmall) { setSmall(true); setHint(''); return; }
+    if (!supportsAiDrawing(view)) { setHint(t('garageAiViewRequired')); return; }
+    let drawings;
+    try { drawings = await captureVehicleDrawings(view, { board, upload, sideBoard, sideUpload }); }
+    catch (error) { setHint(error.message); if (error.slot) setSlot(error.slot); return; }
+    const smallDrawing = drawings.find(d => d.tooSmall);
+    if (!anyway && smallDrawing) { setSlot(smallDrawing.slot); setSmall(true); setHint(''); return; }
     setSmall(false); setHint('');
     if (flow) { // 새 화면: 비용 · 예상 시간 · 환불 규칙을 보여 주고 한 번 더 확인
-      const blob = upload?.blob ?? await board.toBlob();
-      setAiAsk({ blob, url: URL.createObjectURL(blob) });
+      setAiAsk({ drawings, url: URL.createObjectURL(drawings[0].blob),
+        sideUrl: drawings[1] ? URL.createObjectURL(drawings[1].blob) : null });
       return;
     }
-    await submitAi(upload?.blob ?? await board.toBlob());
+    await submitAi(drawings);
   }
-  const submitAi = submitOnce(async (blob) => {
+  const submitAi = submitOnce(async (drawings) => {
     if (garageJob.get().phase !== 'idle') { setShowJob(true); return; } // 이미 보낸 작업이 있음 → 그 작업 화면을 보여 줌
+    const account = accountKey(ui.get()), epoch = sessionVersion();
     setShowJob(true); // 만들기를 누른 뒤에만 5단계 진행 화면
-    const g = garageJob.begin(STEP_LABEL.presign);
+    const g = garageJob.begin(t(STEP_KEYS.presign));
     try {
-      lastAiSource = blob;
-      const file = await uploadImage(blob, (step) => garageJob.uploadNote(g, STEP_LABEL[step] || ''));
-      const created = await createJob(file.fileId);
+      lastAiSource = drawings[0].blob;
+      lastAiSideSource = drawings[1]?.blob ?? null;
+      lastAiView = drawings.length === 2 ? 'both' : 'side';
+      const created = await submitVehicleDrawings(drawings, {
+        upload: uploadImage, create: createJob,
+        isCurrent: () => accountKey(ui.get()) === account && sessionVersion() === epoch,
+        onStep: (drawing, step) => garageJob.uploadNote(g, `${drawings.length > 1 ? viewLabel(drawing.slot) + ' · ' : ''}${t(STEP_KEYS[step] || 'garageUploading')}`),
+      });
       engine?.coinsChanged?.(created?.coinBalance); // 접수 때 빠진 냥을 바로 보여 줌
       garageJob.start(g, created);
     } catch (e) {
-      garageJob.fail(g, e?.code === 'INSUFFICIENT_COIN' ? '냥이 모자라요. 미니게임으로 냥을 모아 보세요.' : (e?.message || '문제가 생겼어요. 잠시 뒤에 다시 해 주세요.'));
+      garageJob.fail(g, e?.code === 'INSUFFICIENT_COIN' ? t('garageInsufficientCoin') : t('garageGenericError'));
     }
   });
   function confirmAi() {
     const ask = aiAsk;
     if (!ask) return;
     if (lastAiUrl) URL.revokeObjectURL(lastAiUrl);
-    lastAiUrl = ask.url;
+    // 확인창의 URL은 effect가 회수한다. 결과 비교용은 수명을 따로 둔다.
+    lastAiUrl = URL.createObjectURL(ask.drawings[0].blob);
     setAiAsk(null);
-    submitAi(ask.blob);
+    submitAi(ask.drawings);
   }
-  function cancelAsk() { if (aiAsk?.url) URL.revokeObjectURL(aiAsk.url); setAiAsk(null); }
+  function cancelAsk() { setAiAsk(null); }
   // 새 화면 실패: 같은 그림으로 브라우저에서 바로 3D 탈것 (냥 없음)
-  const drawnFromAi = lastAiSource ? () => { const src = lastAiSource; setDrawn({ id: ++drawnSeq, load: blobImage(src), blob: src, reason: 'ai-failed' }); } : null;
+  const drawnFromAi = lastAiSource ? () => { const src = lastAiSource, side = lastAiSideSource;
+    setDrawn({ id: ++drawnSeq, load: blobImage(src), blob: src, view: lastAiView, target: 'car',
+      ...(side ? { loadSide: blobImage(side), sideBlob: side } : {}), reason: 'ai-failed' }); } : null;
 
   // 그림 파일 올리기: 형식(매직 바이트)·크기·해상도를 먼저 보고, 통과하면 판 대신 이 그림을 쓴다
   async function pickFile(e) {
@@ -240,13 +259,13 @@ export default function GaragePanel({ engine }) {
       // 앞+옆: 판마다 올린 그림이 있으면 그것, 없으면 그 판 그림. 둘 다 있어야 함
       const take = async (up, bd) => (up ? { blob: up.blob, load: async () => up.image } : bd && !bd.isEmpty() ? (async (blob) => ({ blob, load: blobImage(blob) }))(await bd.toBlob()) : null);
       const f = await take(upload, board), sd = await take(sideUpload, sideBoard);
-      if (!f || !sd) { setHint('앞모습과 옆모습을 둘 다 그리거나 올려 주세요.'); setSlot(f ? 'side' : 'front'); return; }
+      if (!f || !sd) { setHint(t('garageBothViewsRequired')); setSlot(f ? 'side' : 'front'); return; }
       setHint(''); setSmall(false);
       setDrawn({ id: ++drawnSeq, load: f.load, loadSide: sd.load, blob: f.blob, sideBlob: sd.blob, ...what });
       return;
     }
     if (upload) { const image = upload.image; setDrawn({ id: ++drawnSeq, load: async () => image, blob: upload.blob, ...what }); return; }
-    if (!board || board.isEmpty()) { setHint('먼저 탈것을 그리거나 그림을 올려 주세요.'); return; }
+    if (!board || board.isEmpty()) { setHint(t('garageDrawingRequired')); return; }
     setHint(''); setSmall(false);
     const blob = await board.toBlob();
     setDrawn({ id: ++drawnSeq, load: blobImage(blob), blob, ...what });
@@ -265,17 +284,16 @@ export default function GaragePanel({ engine }) {
       const saved = await saveJob(jobId);
       if (typeof wheels === 'string' && wheels !== 'auto') { // 예전 화면은 onClick 이벤트가 들어오므로 문자열만
         try { await saveAppearance(saved.assetId, 0, { schemaVersion: 1, paint: { primary: null }, wheels }); }
-        catch { setHint('차는 저장했지만 바퀴 방식을 저장하지 못했어요. 바퀴는 자동으로 맞춰서 보여 줘요.'); }
+        catch { setHint(t('garageWheelSaveFailed')); }
       }
-      garageJob.markSaved(saved.chargedCoins > 0 ? `${saved.chargedCoins} 냥을 내고 내 차가 됐어요!` : '내 차가 됐어요! V 로 불러서 E 로 타 보세요.');
+      garageJob.markSaved(saved.chargedCoins > 0 ? t('garageSavedPaid', { cost: formatNumber(saved.chargedCoins) }) : t('garageSavedFree'));
       engine?.coinsChanged?.(saved.coinBalance);
       void npcOnboarding.refresh();
-      void mainStory.refresh().catch(() => {}); // 1101 #11: 냥을 내고 저장한 차 = 메인 미션 첫 차
       await loadMine();
       await engine?.refreshMyCar?.();
       setTab('mine');
     } catch (e) {
-      garageJob.saveFailed(e?.code === 'INSUFFICIENT_COIN' ? '냥이 모자라요. 미니게임으로 냥을 모아 보세요.' : (e?.message || '저장하지 못했어요'));
+      garageJob.saveFailed(e?.code === 'INSUFFICIENT_COIN' ? t('garageInsufficientCoin') : t('garageSaveFailed'));
     }
   }
 
@@ -288,27 +306,31 @@ export default function GaragePanel({ engine }) {
   const views = TARGET_VIEWS[target];
   const jobBanner = phase !== 'idle' && !jobOn && (
     <p className="garage-note garage-job-banner" role="status">
-      {phase === 'ready' || phase === 'saved' ? '🎉 AI 로 만들던 차가 다 만들어졌어요.' : phase === 'error' || phase === 'cancelled' ? '만들던 AI 차를 끝내지 못했어요.' : '⏳ AI 로 만드는 차가 있어요. 창을 닫아도 계속 만들어져요.'}
-      {' '}<button type="button" className="btn" onClick={() => { setTab('draw'); setShowJob(true); }}>만들던 차 보기</button>
+      {phase === 'ready' || phase === 'saved' ? t('garageAiReady') : phase === 'error' || phase === 'cancelled' ? t('garageAiFailed') : t('garageAiWorking')}
+      {' '}<button type="button" className="btn" onClick={() => { setTab('draw'); setShowJob(true); }}>{t('garageViewJob')}</button>
     </p>
   );
 
   return (
-    <div id="garage" className="panel-back" role="dialog" aria-label="내 차고">
+    <div id="garage" className="panel-back" role="dialog" aria-label={t('garageTitle')}>
       <div className={`panel garage${drawFit ? ' draw-fit' : ''}${flow ? ' vce-on' : ''}`}>
         <div className="shop-head">
-          <h2>🚗 내 차고</h2>
-          <span className="pill shop-coins"><span className="coin" /><b>{coins.toLocaleString()}</b> 냥</span>
-          {showroom && <button type="button" className="btn vct-open" onClick={() => setTour(true)}>❔ 매장 안내</button>}
-          <button type="button" className="btn shop-x" onClick={close}>닫기</button>
+          <h2>🚗 {t('garageTitle')}</h2>
+          <span className="pill shop-coins"><span className="coin" /><b>{formatNumber(coins)}</b> {t('currencyNyang')}</span>
+          {showroom && <button type="button" className="btn vct-open" onClick={() => setTour(true)}>❔ {t('garageShowroomGuide')}</button>}
+          {engine.canTrade('car') && <button type="button" className="btn" onClick={() => { close(); engine.openMarket(); }}>{t('garageCarMarket')}</button>}
+          <button type="button" className="btn shop-x" onClick={close}>{t('close')}</button>
         </div>
 
         <div className={`garage-tabs${flow ? ' vce-tabs' : ''}`}>
-          {tabs.includes('draw') && <button type="button" className={`btn${tab === 'draw' ? ' green' : ''}`} aria-current={flow && tab === 'draw' ? 'page' : undefined} onClick={() => choose('draw')}>그리기</button>}
+          {tabs.includes('draw') && <button type="button" className={`btn${tab === 'draw' ? ' green' : ''}`} aria-current={flow && tab === 'draw' ? 'page' : undefined} onClick={() => choose('draw')}>{t('garageDraw')}</button>}
           <button type="button" className={`btn${tab === 'mine' ? ' green' : ''}`} aria-current={flow && tab === 'mine' ? 'page' : undefined} onClick={() => { choose('mine'); loadMine(); }}>
-            내 차 {mine ? `(${mine.length})` : ''}
+            {t('garageMyCars')} {mine ? `(${mine.length})` : ''}
           </button>
+          {tabs.includes('boats') && <button type="button" className={`btn${tab === 'boats' ? ' green' : ''}`} aria-current={flow && tab === 'boats' ? 'page' : undefined} onClick={() => choose('boats')}>⛵ 보트</button>}
         </div>
+
+        {tab === 'boats' && <BoatGarage engine={engine} member={member} onCoins={(b) => engine?.coinsChanged?.(b)} />}
 
         {tab === 'draw' && drawn && (
           <div className="garage-body">
@@ -327,15 +349,15 @@ export default function GaragePanel({ engine }) {
               <div className="garage-draw-head">
             {jobBanner}
             {!aiAsk && coach && (
-              <div className="garage-coach" role="note" aria-label="그리기 안내">
-                <p className="garage-coach-line">{DRAW_COACH.join(' → ')}</p>
-                <button type="button" className="btn green" onClick={closeCoach}>알겠어요</button>
+              <div className="garage-coach" role="note" aria-label={t('garageDrawGuide')}>
+                <p className="garage-coach-line">{t('garageDrawCoach')}</p>
+                <button type="button" className="btn green" onClick={closeCoach}>{t('garageGotIt')}</button>
               </div>
             )}
               </div>
             )}
             {!jobOn && aiAsk && (
-              <AiConfirm preview={aiAsk.url} cost={opts.ai?.costCoins ?? 0} seconds={opts.ai?.estimatedSeconds} coins={coins}
+              <AiConfirm preview={aiAsk.url} sidePreview={aiAsk.sideUrl} cost={opts.ai?.costCoins ?? 0} seconds={opts.ai?.estimatedSeconds} coins={coins}
                 onCancel={cancelAsk} onConfirm={confirmAi} />
             )}
             {!jobOn && (
@@ -347,13 +369,13 @@ export default function GaragePanel({ engine }) {
                     <div key={sl} className={`garage-draw-cell${on ? ' on' : ''}`} onPointerDown={() => { if (view === 'both') setSlot(sl); }}>
                       {up && (
                         <div className="drawn-upload">
-                          <img src={up.url} alt="올린 그림" />
-                          <button type="button" className="btn" onClick={() => (sl === 'side' ? setSideUpload(null) : setUpload(null))}>올린 그림 빼고 판에 그리기</button>
+                          <img src={up.url} alt={t('garageUploadedDrawing')} />
+                          <button type="button" className="btn" onClick={() => (sl === 'side' ? setSideUpload(null) : setUpload(null))}>{t('garageRemoveUpload')}</button>
                         </div>
                       )}
                       <div className={up ? 'hidden' : 'garage-draw-pad'}>
                         <DrawCanvas onReady={sl === 'side' ? setSideBoard : setBoard} view={sl === 'side' ? 'side' : view === 'both' ? 'front' : view}
-                          subject={target} label={target === 'ride' ? '탈것' : '자동차'} toolsTo={toolsEl} active={on && !up} />
+                          subject={target} label={target === 'ride' ? t('garageVehicle') : t('garageCar')} toolsTo={toolsEl} active={on && !up} />
                       </div>
                     </div>
                   );
@@ -363,40 +385,41 @@ export default function GaragePanel({ engine }) {
             {!jobOn && !aiAsk && (
               <div className="garage-draw-side">
                 {views.length > 1 && (
-                  <div className="vc-chips drawn-view" role="radiogroup" aria-label="어느 쪽에서 본 그림인가요">
-                    <span className="drawn-view-q">어느 쪽에서 봤나요?</span>
+                  <div className="vc-chips drawn-view" role="radiogroup" aria-label={t('garageWhichView')}>
+                    <span className="drawn-view-q">{t('garageWhichView')}</span>
                     {views.map((v) => (
-                      <button key={v} type="button" role="radio" aria-checked={view === v} className={`vc-chip${view === v ? ' sel' : ''}`} onClick={() => setView(v)}>{VIEW_LABEL[v]}</button>
+                      <button key={v} type="button" role="radio" aria-checked={view === v} className={`vc-chip${view === v ? ' sel' : ''}`} onClick={() => setView(v)}>{viewLabel(v)}</button>
                     ))}
                   </div>
                 )}
                 {view === 'both' && (
-                  <div className="vc-chips drawn-view" role="radiogroup" aria-label="지금 그리는 판">
+                  <div className="vc-chips drawn-view" role="radiogroup" aria-label={t('garageCurrentCanvas')}>
                     {['front', 'side'].map((sl) => (
                       <button key={sl} type="button" role="radio" aria-checked={slot === sl} className={`vc-chip${slot === sl ? ' sel' : ''}`} onClick={() => setSlot(sl)}>
-                        {SLOT_LABEL[sl]}{(sl === 'front' ? upload || (board && !board.isEmpty()) : sideUpload || (sideBoard && !sideBoard.isEmpty())) ? ' ✓' : ''}
+                        {viewLabel(sl)}{(sl === 'front' ? upload || (board && !board.isEmpty()) : sideUpload || (sideBoard && !sideBoard.isEmpty())) ? ' ✓' : ''}
                       </button>
                     ))}
-                    <span className="vc-cap">앞에서 본 모양과 옆에서 본 모양을 합쳐 입체로 만들어요.</span>
+                    <span className="vc-cap">{t('garageBothViewsHelp')}</span>
                   </div>
                 )}
                 <div ref={setToolsEl} className="garage-draw-tools" />
                 {small && (
                   <div className="draw-warn" role="alert">
-                    <p>{SMALL_TEXT}</p>
+                    <p>{t('garageSmallDrawing')}</p>
                     <div>
-                      <button type="button" className="btn" onClick={() => setSmall(false)}>다시 그리기</button>
-                      <button type="button" className="btn green" onClick={() => make(true)}>그대로 생성</button>
+                      <button type="button" className="btn" onClick={() => setSmall(false)}>{t('drawnDrawAgain')}</button>
+                      <button type="button" className="btn green" onClick={() => make(true)}>{t('garageCreateAnyway')}</button>
                     </div>
                   </div>
                 )}
                 <div className="garage-actions">
-                  <input ref={fileRef} type="file" accept={ACCEPT} className="hidden" onChange={pickFile} aria-label="그림 파일 고르기" />
-                  <button type="button" className="btn" onClick={() => fileRef.current?.click()}>📁 그림 올리기</button>
-                  {target === 'car' && <button type="button" className="btn" disabled={aiOff} onClick={() => make()}>AI로 정교하게 만들기</button>}
-                  <button type="button" className="btn green big" onClick={buildDrawn}>{target === 'car' ? '3D 자동차 만들기' : '3D 탈것 만들기'}</button>
+                  <input ref={fileRef} type="file" accept={ACCEPT} className="hidden" onChange={pickFile} aria-label={t('garageChooseFile')} />
+                  <button type="button" className="btn" onClick={() => fileRef.current?.click()}>📁 {t('garageUploadDrawing')}</button>
+                  {target === 'car' && <button type="button" className="btn" disabled={aiOff || !supportsAiDrawing(view)} onClick={() => make()}>{t('garageCreateWithAi')}</button>}
+                  {target === 'car' && !supportsAiDrawing(view) && <p className="garage-note">{t('garageAiViewRequired')}</p>}
+                  <button type="button" className="btn green big" onClick={buildDrawn}>{target === 'car' ? t('garageCreate3dCar') : t('garageCreate3dVehicle')}</button>
                 </div>
-                {target === 'car' && aiOff && <p className="garage-note" role="status">AI 쉬는 중</p>}
+                {target === 'car' && aiOff && <p className="garage-note" role="status">{t('garageAiUnavailable')}</p>}
                 {note && <p className="garage-note">{note}</p>}
               </div>
             )}
@@ -416,9 +439,9 @@ export default function GaragePanel({ engine }) {
             {jobOn && !flow && (phase === 'uploading' || phase === 'working') && (
               <div className="garage-wait">
                 <div className="garage-spin" aria-hidden="true" />
-                <b>{phase === 'uploading' ? note : cancelling ? '취소하는 중… 지금 단계가 끝나면 멈춰요' : (JOB_LABEL[job?.status] || '만드는 중')}</b>
+                <b>{phase === 'uploading' ? note : cancelling ? t('garageCancellingAfterStep') : t(`garageJob${job?.status || 'Working'}`)}</b>
                 <i className="garage-bar"><i style={{ width: `${Math.max(4, job?.progressPercent ?? 0)}%` }} /></i>
-                <small>{job?.progressPercent ?? 0}% · 창을 닫아도 계속 만들어져요</small>
+                <small>{t('garageProgressBackground', { percent: job?.progressPercent ?? 0 })}</small>
               </div>
             )}
 
@@ -426,7 +449,7 @@ export default function GaragePanel({ engine }) {
               <div className="garage-done">
                 <VehiclePreview url={artifact.previewUrl} />
                 <p className="garage-size">
-                  길이 {fmt(artifact.lengthM)}m · 폭 {fmt(artifact.widthM)}m · 높이 {fmt(artifact.heightM)}m
+                  {t('drawnDimensions', { body: '', length: fmt(artifact.lengthM), width: fmt(artifact.widthM), height: fmt(artifact.heightM) })}
                 </p>
               </div>
             )}
@@ -434,7 +457,7 @@ export default function GaragePanel({ engine }) {
             {jobOn && !flow && phase === 'error' && (
               <div className="garage-fail" role="alert">
                 <b>{jobNote}</b>
-                {THIN_WIDTH_FAIL.test(jobNote) && <small>{THIN_WIDTH_HINT}</small>}
+                {THIN_WIDTH_FAIL.test(jobNote) && <small>{t('garageThinWidth')}</small>}
                 {notice && <small>{notice}</small>}
               </div>
             )}
@@ -443,20 +466,20 @@ export default function GaragePanel({ engine }) {
 
             {jobOn && !flow && <div className="garage-actions">
               {phase === 'working' && <>
-                <button type="button" className="btn" onClick={close}>창 닫기</button>
+                <button type="button" className="btn" onClick={close}>{t('garageCloseWindow')}</button>
                 <button type="button" className="btn" disabled={cancelling} onClick={() => garageJob.cancel()}>
-                  {cancelling ? '취소하는 중…' : '생성 취소'}
+                  {cancelling ? t('garageCancelling') : t('garageCancelGeneration')}
                 </button>
               </>}
               {phase === 'ready' && <>
-                <button type="button" className="btn" onClick={reset}>다시 그리기</button>
-                <button type="button" className="btn green big" onClick={keep}>내 차로 저장 (무료)</button>
+                <button type="button" className="btn" onClick={reset}>{t('drawnDrawAgain')}</button>
+                <button type="button" className="btn green big" onClick={keep}>{t('garageSaveFree')}</button>
               </>}
-              {phase === 'saved' && <button type="button" className="btn green big" onClick={reset}>한 대 더 만들기</button>}
+              {phase === 'saved' && <button type="button" className="btn green big" onClick={reset}>{t('garageCreateAnother')}</button>}
               {(phase === 'error' || phase === 'cancelled') && (
-                <button type="button" className={`btn${retryable ? '' : ' green'}`} onClick={reset}>다시 그리기</button>
+                <button type="button" className={`btn${retryable ? '' : ' green'}`} onClick={reset}>{t('drawnDrawAgain')}</button>
               )}
-              {phase === 'error' && retryable && <button type="button" className="btn green" onClick={() => garageJob.retry()}>다시 시도</button>}
+              {phase === 'error' && retryable && <button type="button" className="btn green" onClick={() => garageJob.retry()}>{t('garageRetry')}</button>}
             </div>}
             {jobOn && !flow && note && !['idle', 'uploading', 'error', 'cancelled'].includes(phase) && <p className="garage-note">{note}</p>}
           </div>

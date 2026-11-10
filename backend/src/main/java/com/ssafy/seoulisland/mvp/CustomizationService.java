@@ -35,6 +35,9 @@ public class CustomizationService {
     private static final Map<String,String> FACE_ITEM=Map.of("brows","browItem","eyes","eyeItem","mouth","mouthItem","cheek","cheekItem");
     private static final Set<String> SLOTS=Set.of("top","bottom","belt","onepiece","knit","outer","neckAcc","hat","faceAcc","faceDeco","backAcc","stocking","socks","shoes","bag","handAcc","hairItem","browItem","eyeItem","noseItem","mouthItem","cheekItem");
     private static boolean bare(String slot,String id) { return "none".equals(id) || id.equals(BARE.get(slot)); }
+    // 수영복 (category swim) 을 하나씩 입으면 모자 · 얼굴 소품 · 얼굴 꾸밈만 두고 몸에 입은 옷 · 소품은 모두 벗음 (프런트 wearPatch SWIM_CLEARS 와 같은 규칙)
+    private static final Set<String> SWIM_KEEPS=Set.of("hat","faceAcc","faceDeco");
+    private boolean swim(String slot,String id) { return !bare(slot,id) && "swim".equals(catalog.item(id).path("category").asText()); }
     private boolean costume(String id) { return id!=null && !id.isBlank() && !"none".equals(id) && catalog.item(id).path("costume").asBoolean(false); }
     /**
      * 부위 id 를 입을 때 함께 벗는 것: 한벌옷을 입으면 상의 · 하의 (코스튬이면 아우터 · 모자 · 양말 · 신발까지),
@@ -332,7 +335,7 @@ public class CustomizationService {
                 else { exclusive(equipped,slot,id); equipped.put(slot,id); }
             }
             update(p,"equipped",equipped);
-            if(!bare("top",outfit.getOrDefault("top","tee")) || !bare("onepiece",onepiece)) { clearGeneratedSlot(p,"TOP"); clearDrawnTop(p); } // 그려 입던 윗옷은 벗음
+            if(!bare("top",outfit.getOrDefault("top","tee")) || !bare("onepiece",onepiece) || outfit.entrySet().stream().anyMatch(e->swim(e.getKey(),e.getValue()))) { clearGeneratedSlot(p,"TOP"); clearDrawnTop(p); } // 그려 입던 윗옷은 벗음
             Map<String,Object> r=new LinkedHashMap<>(view(p)); r.put("bought",buy); r.put("spent",total);
             return r;
         });
@@ -349,9 +352,10 @@ public class CustomizationService {
                 if(!slot.equals(item.path("slot").asText()) || !stock(p).containsKey(id)) throw new ApiProblem(422,"NOT_OWNED","보유한 아이템만 맞는 부위에 장착할 수 있습니다.");
                 if(slot.equals("hairItem") && !column(p,"base_look").path("type").asText().equals("human")) throw new ApiProblem(422,"HUMAN_ONLY","헤어는 사람 캐릭터 전용입니다.");
                 exclusive(equipped,slot,id);
+                if(swim(slot,id)) for(String s:OUTFIT_SLOTS) if(!SWIM_KEEPS.contains(s) && !s.equals(slot)) equipped.remove(s);
                 equipped.put(slot,id);
             }
-            if(slot.equals("top") || slot.equals("onepiece")) { clearGeneratedSlot(p,"TOP"); clearDrawnTop(p); } // 그려 입던 윗옷은 다른 상의 · 한벌옷을 입으면 벗음
+            if(slot.equals("top") || slot.equals("onepiece") || swim(slot,id)) { clearGeneratedSlot(p,"TOP"); clearDrawnTop(p); } // 그려 입던 윗옷은 다른 상의 · 한벌옷 · 수영복을 입으면 벗음
             if(slot.equals("hairItem")) {
                 clearGeneratedSlot(p,"HAIR");
                 var base=(tools.jackson.databind.node.ObjectNode)column(p,"base_look"); base.remove("drawnHair"); base.remove("drawnHairMode");

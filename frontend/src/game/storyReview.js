@@ -1,5 +1,7 @@
 import { storyApi } from '../api/storyApi.js';
 import { stepTitle } from './mainStory.js';
+import { i18n } from '../i18n.js';
+import { englishContent } from '../i18n/content.js';
 
 /**
  * 스토리 검토 모드 (2번작업 추가 1장). 관리자가 켠 관리자 · QA 계정만 서버가 enabled=true 를 준다.
@@ -13,12 +15,12 @@ export function reviewBarVisible(review, snapshot, { inside = false, mapBig = fa
   return !!snapshot?.enabled && !!snapshot.enrolled;
 }
 
-/** 작은 자리 표시: "2장 · 배달" 또는 "3막 · …" */
-export function reviewLabel(review) {
+/** 작은 자리 표시: "2장 · 배달" 또는 "3막 · …" (t · language 를 주면 그 언어로 · 영어는 단계 코드로 읽히는 제목) */
+export function reviewLabel(review, t = i18n.t, language = i18n.get()) {
   if (!review) return '';
-  if (review.act) return review.actTitle ? `${review.actTitle}` : review.act;
+  if (review.act) return review.actTitle ? englishContent(review.actTitle, { language, code: review.act, fallback: 'Act' }) : review.act;
   if (!review.chapter) return '';
-  return `${review.chapter}장 · ${stepTitle(review.step)}`;
+  return t('storyReviewChapter', { chapter: review.chapter, title: englishContent(stepTitle(review.step), { language, code: review.step, fallback: 'Story step' }) });
 }
 
 export class StoryReview {

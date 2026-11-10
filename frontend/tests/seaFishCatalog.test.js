@@ -11,7 +11,9 @@ test('six sea species have a unique code, centimeter range and visible model', (
     assert.equal(seaFishByCode(fish.code), fish);
     const model = makeSeaFishModel(fish.code);
     assert.equal(model.userData.speciesCode, fish.code);
-    assert.ok(model.children.some((child) => child.isMesh));
+    let meshes = 0;
+    model.traverse((node) => { if (node.isMesh) meshes++; });
+    assert.ok(meshes > 3, `${fish.code} has a visible island-style model (body, fins, eyes)`);
     model.traverse((node) => { if (node.isMesh) { node.geometry.dispose(); node.material.dispose(); } });
   }
 });

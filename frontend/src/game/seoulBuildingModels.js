@@ -4,6 +4,7 @@ import { stylize, toonMat } from './toon.js';
 import { BUILDING_ASSETS } from './buildingAssets.js';
 
 const models = new Map();
+const SHOWROOM_CAR_PART = /^(?:car-(?:silver|pearl|red|tire|window)|vovol-(?:chrome|letter))$/;
 
 function loadModel(asset) {
   if (!models.has(asset.file)) {
@@ -48,12 +49,33 @@ export function addBuildingAsset({ add, col }, id, { x = 0, z = 0 } = {}) {
   }).catch((error) => console.warn(`${asset.file} 모델을 불러오지 못해 자리 건물로 둡니다`, error));
 }
 
-const CAFES = {
-  cafe_curve: ['스타벅스 커브 DT', '화곡', '목동 서쪽 너른 들판의 곡면 유리 카페예요.'],
-  cafe_garden: ['스타벅스 가든 DT', '마곡', '서울식물원 남쪽의 정원형 카페예요.'],
-};
+export function showroomDisplayCar(model, bay, color) {
+  const prefix = `GEO-DISPLAY_FRONT_${bay}-`;
+  const parts = new THREE.Group();
+  model.updateMatrixWorld(true);
+  const fromWorld = model.matrixWorld.clone().invert();
+  model.traverse((object) => {
+    if (!object.isMesh || !object.name.startsWith(prefix)) return;
+    const part = object.name.slice(prefix.length);
+    if (!SHOWROOM_CAR_PART.test(part)) return;
+    const mesh = object.clone(false);
+    mesh.geometry.userData.shared = true;
+    mesh.matrix.copy(fromWorld).multiply(object.matrixWorld).decompose(mesh.position, mesh.quaternion, mesh.scale);
+    if (part === 'car-silver' || part === 'car-pearl') mesh.material = toonMat(color);
+    if (part === 'car-window') mesh.material = toonMat('#bfe6f7');
+    if (part === 'car-tire') mesh.material = toonMat('#3b3b44');
+    parts.add(mesh);
+  });
+  const bounds = new THREE.Box3().setFromObject(parts);
+  if (bounds.isEmpty()) throw new Error(`Missing showroom car: ${bay}`);
+  const center = bounds.getCenter(new THREE.Vector3());
+  parts.position.set(-center.x, -bounds.min.y, -center.z);
+  const car = new THREE.Group();
+  car.scale.setScalar(1.9 / (bounds.max.x - bounds.min.x));
+  car.add(parts);
+  return car;
+}
 
-export const CAFE_BUILDERS = Object.fromEntries(Object.entries(CAFES).map(([id, [title, area, line]]) => [id, (ctx) => {
-  addBuildingAsset(ctx, id);
-  ctx.sign(title, `${title} (${area})`, [line], -ctx.l.hw + 0.5, ctx.l.hd + 0.35);
-}]));
+export async function loadShowroomDisplayCar(bay, color) {
+  return showroomDisplayCar(await loadModel(BUILDING_ASSETS.cardealer), bay, color);
+}

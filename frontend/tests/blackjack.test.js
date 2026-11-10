@@ -4,6 +4,9 @@ import { test } from 'node:test';
 import { visibleRouletteRooms } from '../src/game/rouletteLobby.js';
 import { requireBlackjackSoloRoom } from '../src/game/blackjackSoloRoom.js';
 import { blackjackRoundMessage, blackjackSeatResult } from '../src/game/blackjackView.js';
+import { i18n } from '../src/i18n.js';
+import ko from '../src/i18n/locales/ko.js';
+i18n.set('ko');
 
 test('blackjack lobby reuses roulette search and public-first, population-descending order', () => {
   const rooms = [
@@ -31,7 +34,8 @@ test('blackjack offers solo AI and keeps the blue card room readable', () => {
   const panel = readFileSync(new URL('../src/components/BlackjackPanel.jsx', import.meta.url), 'utf8');
   const style = readFileSync(new URL('../src/styles/blackjack.css', import.meta.url), 'utf8');
   const interior = readFileSync(new URL('../src/game/casinoInterior.js', import.meta.url), 'utf8');
-  assert.match(panel, /AI와 혼자 플레이/);
+  assert.match(panel, /t\('blackjackPlaySolo'\)/);
+  assert.equal(ko.blackjackPlaySolo, 'AI와 혼자 플레이');
   assert.match(panel, /blackjackApi\.create\('', null, true\)/);
   assert.match(panel, /seat\.bot && <em>AI<\/em>/);
   assert.match(style, /\.blackjack-panel \{ border-color: #79bddd; background:/);
@@ -50,9 +54,12 @@ test('solo blackjack rejects a room returned by an older backend without two AI 
 
 test('blackjack room creation replaces the search card instead of occupying a third card', () => {
   const panel = readFileSync(new URL('../src/components/BlackjackPanel.jsx', import.meta.url), 'utf8');
-  assert.match(panel, /blackjack-browser-heading.*creatingRoom \? '방 만들기' : '방 검색'/);
+  assert.match(panel, /blackjack-browser-heading.*creatingRoom \? t\('casinoCreateRoom'\) : t\('casinoSearchRooms'\)/);
+  assert.equal(ko.casinoCreateRoom, '방 만들기');
+  assert.equal(ko.casinoSearchRooms, '방 검색');
   assert.match(panel, /creatingRoom \? <form className="blackjack-create"/);
-  assert.match(panel, /creatingRoom \? '방 목록' : '방 만들기'/);
+  assert.match(panel, /creatingRoom \? t\('casinoRoomList'\) : t\('casinoCreateRoom'\)/);
+  assert.equal(ko.casinoRoomList, '방 목록');
   assert.doesNotMatch(panel, /blackjack-lobby-side/);
 });
 

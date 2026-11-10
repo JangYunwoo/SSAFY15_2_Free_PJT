@@ -5,7 +5,7 @@ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const output=resolve('../docs/evidence/battle-demo/result-r3-history-r1');await mkdir(output,{recursive:true});
 const browser=await chromium.launch({headless:true,...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{}),args:['--use-angle=d3d11']});
 const page=await browser.newPage({viewport:{width:1280,height:720}});
-const report={passed:false,kind:'local WebGL fixture with server-shaped snapshots/history; actual canvas, keyboard, training, editor and menu callbacks; no backend writes',checks:[],sizes:[],errors:[]};
+const report={passed:false,kind:'local WebGL fixture with server-shaped snapshots/history; actual canvas, keyboard, training and menu callbacks; no backend writes',checks:[],sizes:[],errors:[]};
 page.on('pageerror',error=>report.errors.push(error.message));
 const check=(name,value)=>{assert.ok(value,name);report.checks.push(name);};
 const result=page.locator('.battle-result-r3'),history=page.locator('.battle-history-r1');
@@ -29,6 +29,23 @@ try{
   await page.goto((process.env.BATTLE_PREVIEW_URL||'http://127.0.0.1:5204')+'/tests/fixtures/battle-royale.html');await page.waitForFunction(()=>window.fixtureReady,null,{timeout:90000});
   await page.addStyleTag({url:'/fonts/game-fonts.css'});await page.addStyleTag({content:'.fixture-nav{display:none!important}'});await page.evaluate(()=>document.fonts.ready);
   const original=await page.evaluate(()=>JSON.stringify(battleFixture.storage));
+  for(const viewport of [{width:1280,height:720},{width:390,height:844}]){
+    await page.setViewportSize(viewport);await page.evaluate(()=>battleFixture.game.openMultiplayer());
+    await page.locator('.battle-multiplayer-entry').waitFor();
+    const layout=()=>page.locator('#miniOverlay>section').evaluate(root=>{
+      const rect=element=>{const r=element.getBoundingClientRect();return [r.x,r.y,r.width];};
+      const content=root.querySelector('.battle-multi-entry-content,.battle-workbench-content,.battle-round-content,.battle-editor-body');
+      return [...rect(root),...rect(root.querySelector('h2')).slice(0,2),...rect(root.querySelector('nav[aria-label="게임 화면"]')),...rect(content),content.offsetWidth-content.clientWidth];
+    });
+    const entryLayout=await layout();
+    const entryWidth=await page.locator('.battle-multiplayer-entry').evaluate(el=>el.getBoundingClientRect().width);
+    await showHistory([]);
+    const historyLayout=await layout();
+    check(`history shares frame, title, sidebar, content and scrollbar spacing at ${viewport.width}`,entryLayout.every((value,index)=>Math.abs(value-historyLayout[index])<=1));
+    const historyWidth=await history.evaluate(el=>el.getBoundingClientRect().width);
+    check(`history matches entry width at ${viewport.width}`,Math.abs(historyWidth-entryWidth)<=1);
+  }
+  await page.setViewportSize({width:1280,height:720});
   await showResult({saved:false});
   check('result status honestly starts pending',/저장 중/.test(await result.locator('[data-result-state]').innerText()));
   check('result uses the current round survival time, not spectator elapsed time',(await result.locator('.battle-round-stats').innerText()).includes('2:42'));
@@ -76,7 +93,7 @@ try{
   await page.evaluate(async()=>{historyResolvers[1]({items:[{placement:1,kills:3,damage:260,survived:248}]});await newHistory;historyResolvers[0]({items:[{placement:8,kills:0,damage:0,survived:8}]});await oldHistory;});
   check('out-of-order history cannot overwrite the latest request',await history.getByRole('listitem').count()===1&&/1위/.test(await history.innerText())&&!(await history.innerText()).includes('8위'));
   await page.evaluate(()=>{const g=battleFixture.game;g.client.history=()=>new Promise(resolve=>window.lateHistoryResolve=resolve);window.lateHistory=g.showHistory();});
-  await history.getByRole('button',{name:'작업실로',exact:true}).click();
+  await history.getByRole('button',{name:'연습 선택으로',exact:true}).click();
   await page.evaluate(async()=>{lateHistoryResolve({items:[]});await lateHistory;});check('late history cannot reopen after leaving',await page.locator('.battle-workbench').isVisible()&&await history.count()===0);
   await showResult({ongoing:true});check('eliminated player can spectate an ongoing match',await result.getByRole('button',{name:'관전 계속',exact:true}).isVisible());
   await result.getByRole('button',{name:'관전 계속',exact:true}).click();await page.evaluate(()=>battleFixture.game.receiveBattle(roundRoom));check('spectating does not reopen result on repeated state',await result.count()===0&&await page.evaluate(()=>!battleFixture.game.localMenu));
@@ -89,7 +106,7 @@ try{
   await showResult({noTelemetry:true});check('missing telemetry has no invented picture, category action or survival time',await result.locator('canvas').count()===0&&await result.getByRole('button',{name:'이 총 사격 연습',exact:true}).count()===0&&(await result.locator('.battle-round-stats').innerText()).includes('—'));
   await page.screenshot({path:resolve(output,'result-no-art.png')});
   await showResult();await result.getByRole('tab',{name:'2. 권총',exact:true}).click();await result.getByRole('button',{name:'이 총 사격 연습',exact:true}).click();check('selected gun opens its real shooting range',await page.evaluate(()=>!!battleFixture.game.training&&battleFixture.game.me.weapon.category==='pistol'));
-  await showResult();await result.getByRole('button',{name:'이 총 그림 수정',exact:true}).click();await page.locator('.battle-art-editor').waitFor();check('selected result gun opens the matching editor',await page.getByRole('heading',{name:'라이플 외형 만들기',exact:true}).isVisible());
+  await showResult();check('result has no artwork editing action',await result.getByRole('button',{name:/그림 수정|작업실/}).count()===0);
   check('result and history browsing never modify saved artwork',await page.evaluate(()=>JSON.stringify(battleFixture.storage))===original);
   check('no uncaught browser errors',report.errors.length===0);report.passed=true;
 }catch(error){report.failure=String(error.stack||error);await page.screenshot({path:resolve(output,'failure.png')}).catch(()=>{});throw error;}

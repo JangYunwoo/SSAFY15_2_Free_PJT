@@ -6,7 +6,6 @@ import java.util.Map;
 import org.springframework.web.socket.WebSocketSession;
 
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
-import com.ssafy.seoulisland.voice.VoiceTokenService;
 
 /** 섬에 접속한 주민 한 명 (WebSocket 접속 하나) */
 final class Resident {
@@ -29,6 +28,10 @@ final class Resident {
     boolean away;
     /** 면허시험 노란 연습차를 타는 중 (다른 주민 화면도 노란 경차로) */
     boolean rental;
+    /** 머리 위 상태 표시 (면허 교육 · 시험 · 불합격 · 재도전 · 합격). Island.STATUSES 안의 값만 · 없으면 null */
+    String status;
+    /** 차에 탄 내 캐릭터를 숨길지 (차량과 이름표는 계속 보임) */
+    boolean riderHidden;
     long awaySince;
     /** 마지막으로 WS ping 을 보낸 시각 */
     long lastPing;
@@ -41,6 +44,8 @@ final class Resident {
     long nameCheckedAt;
     /** 로그인 세션으로 들어온 회원 (WebSocket 을 열 때 세션에서 꺼냄, 보낸 값은 안 믿음). 손님이면 null · 닉네임을 바꾸면 Island.renamed 가 새 이름으로 갈아 끼움 */
     PlayerPrincipal member;
+    /** 같은 회원의 다른 탭과 이 탭의 재접속을 구별하는 페이지별 표 */
+    String tabId = "";
     String name = "";
     Map<String, Object> look = new LinkedHashMap<>();
 
@@ -167,6 +172,7 @@ final class Resident {
     /** 도배 막기용 최근 채팅 (정규화 해시 · 시각만, 원문 없음) */
     final ChatSpamGuard.State chatSpam = new ChatSpamGuard.State();
     long lastEmote;
+    long lastFishShow;
     /** 손님 브라우저가 처음 만든 무작위 키 (통계용 · IP 와 무관). 회원이면 null */
     java.util.UUID guestKey;
     /** 섬에서 나간 이유 (통계): CLOSE · TIMEOUT · KICK */
@@ -191,10 +197,13 @@ final class Resident {
         p.put("look", look);
         // 로그인 회원이면 전체 닉네임 (name 은 8자로 잘림) → 폰에서 친구 신청 · 친구 찾아가기. 손님이면 null
         p.put("m", member == null ? null : member.nickname());
-        // 로그인 회원의 보이스 identity (LiveKit 토큰의 identity 와 같은 안정 id). 접속마다 바뀌는 id 와 다름. 손님이면 null
-        p.put("vk", member == null ? null : VoiceTokenService.identityOf(member));
+        // 로그인 회원의 안정 id (player:<uuid> · 협동 공사장에서 생김새 찾기). 접속마다 바뀌는 id 와 다름. 손님이면 null
+        p.put("vk", member == null ? null : "player:" + member.playerId());
         if (away) {
             p.put("aw", true); // 자리 비움 💤 (새로 들어온 사람도 보게)
+        }
+        if (riderHidden) {
+            p.put("rh", true);
         }
         return p;
     }

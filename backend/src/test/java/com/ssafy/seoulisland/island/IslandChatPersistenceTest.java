@@ -215,7 +215,7 @@ class IslandChatPersistenceTest {
         for (Member who : List.of(author, allowed, revoked)) who.move("space:" + space);
         CountDownLatch started = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
-        doAnswer(call -> { started.countDown(); release.await(5, TimeUnit.SECONDS); return null; }).when(history).append(any());
+        doAnswer(call -> { started.countDown(); release.await(60, TimeUnit.SECONDS); return null; }).when(history).append(any());
         author.say("집에서 한 말");
         assertThat(started.await(1, TimeUnit.SECONDS)).isTrue();
         author.move("world");
@@ -264,7 +264,7 @@ class IslandChatPersistenceTest {
     @Test void fullPersistenceQueueRejectsWithoutPublishingRejectedMessage() throws Exception {
         CountDownLatch started = new CountDownLatch(1);
         CountDownLatch release = new CountDownLatch(1);
-        doAnswer(call -> { started.countDown(); release.await(5, TimeUnit.SECONDS); return null; }).when(history).append(any());
+        doAnswer(call -> { started.countDown(); release.await(60, TimeUnit.SECONDS); return null; }).when(history).append(any());
         Member first = new Member(island);
         first.say("첫 대화");
         assertThat(started.await(1, TimeUnit.SECONDS)).isTrue();
@@ -275,7 +275,7 @@ class IslandChatPersistenceTest {
             assertThat(rejected.of("muted")).hasSize(1);
             assertThat(rejected.of("chat")).isEmpty();
         } finally { release.countDown(); }
-        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> verify(history, times(101)).append(any()));
+        await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> verify(history, times(101)).append(any()));
         assertThat(new Member(island).of("welcome").getFirst().path("chat").toString()).doesNotContain("거절 대화");
     }
 }

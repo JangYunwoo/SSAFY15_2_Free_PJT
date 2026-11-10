@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.ToLongFunction;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -28,6 +29,9 @@ import com.ssafy.seoulisland.mvp.QuestService;
  * 한도가 차서 못 판 생선은 가방에 그대로 남고 다음 날 팔 수 있다.
  *
  * <p>호출자는 같은 트랜잭션에서 그 플레이어의 players 행을 먼저 잠가야 한다 (FOR UPDATE).
+ *
+ * <p><b>기본 꺼짐</b> (2026-11-04, {@code FISH_SALE_DAILY_CAP_ENABLED=false}): 하루 몇 마리만 팔아도 한도가 차서 판매 제한을 없앴다.
+ * 꺼져 있으면 모든 생선을 제값에 사고, 화면에는 한도 문구를 띄우지 않는다 ({@code enabled=false}). 하루 활동 수입 소프트캡은 그대로.
  */
 @Component
 public class DailyFishSaleCap {
@@ -36,10 +40,23 @@ public class DailyFishSaleCap {
 
     private final JdbcClient db;
     private final long cap;
+    private final boolean enabled;
 
-    public DailyFishSaleCap(JdbcClient db, @Value("${app.fishing.daily-sale-cap:1500}") long cap) {
+    @Autowired
+    public DailyFishSaleCap(JdbcClient db, @Value("${app.fishing.daily-sale-cap:2000}") long cap,
+            @Value("${app.fishing.daily-sale-cap-enabled:false}") boolean enabled) {
         this.db = db;
         this.cap = cap;
+        this.enabled = enabled;
+    }
+
+    /** 한도를 켠 채로 (테스트 · 다시 켤 때) */
+    public DailyFishSaleCap(JdbcClient db, long cap) {
+        this(db, cap, true);
+    }
+
+    public boolean enabled() {
+        return enabled;
     }
 
     public long cap() {
@@ -57,6 +74,7 @@ public class DailyFishSaleCap {
 
     /** 순서대로 오늘 남은 한도 안에서 살 생선만 고른다. 고르기 전에 남은 한도가 0보다 크면 그 생선은 산다. */
     public <T> List<T> take(List<T> fish, ToLongFunction<T> price, long sold) {
+        if (!enabled) return List.copyOf(fish);
         List<T> out = new ArrayList<>();
         long total = sold;
         for (T f : fish) {
@@ -69,7 +87,7 @@ public class DailyFishSaleCap {
 
     /** 화면용: { cap, sold, remaining, resetAt } */
     public Map<String, Object> view(long sold, Instant now) {
-        return Map.of("cap", cap, "sold", sold, "remaining", Math.max(0, cap - sold),
+        return Map.of("enabled", enabled, "cap", cap, "sold", sold, "remaining", Math.max(0, cap - sold),
                 "resetAt", QuestService.periodStart(now).plus(Duration.ofDays(1)).toString());
     }
 

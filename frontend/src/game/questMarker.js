@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { PERSON } from './seoulMap.js';
+import { U } from './toon.js';
 
 export const QUEST_MARKER_SIZE = Object.freeze({ width: 0.7, height: 0.875, headGap: 0.08 });
 
-// 카메라 방향을 따라가는 표식. 깊이 검사를 유지해 건물 뒤에서는 가린다.
-export function createQuestMarker() {
+// 일반 퀘스트 표식은 건물에 가린다. 꼭 찾아야 하는 스토리 주민만 깊이 검사를 생략한다.
+export function createQuestMarker({ throughWalls = false } = {}) {
   const materials = Object.fromEntries(['!', '?'].map((text) => {
     const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 640;
     const ctx = canvas.getContext('2d');
@@ -22,15 +23,27 @@ export function createQuestMarker() {
       ctx.stroke();
       ctx.beginPath(); ctx.moveTo(64, 127); ctx.lineTo(64, 128); ctx.stroke();
     };
-    // 배경·테두리 없이 큼직한 기호 자체를 밝게 그린다. 완료는 조금 따뜻한 금색.
+    // 어두운 외곽선 뒤에 노란 획을 얹어 밝은 잔디·하늘에서도 구분한다.
+    ctx.lineWidth = 44; ctx.strokeStyle = '#624421'; draw();
     ctx.lineWidth = 34; ctx.strokeStyle = text === '?' ? '#ffe94a' : '#fff15a'; draw();
     const map = new THREE.CanvasTexture(canvas);
     map.colorSpace = THREE.SRGBColorSpace;
-    return [text, new THREE.SpriteMaterial({ map, depthTest: true, depthWrite: false, toneMapped: false })];
+    const material = new THREE.SpriteMaterial({ map, depthTest: !throughWalls, depthWrite: false, toneMapped: false });
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.uCurve = U.uCurve;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uCurve;')
+        .replace('gl_Position = projectionMatrix * mvPosition;', `
+          mvPosition.y -= mvPosition.z * mvPosition.z * uCurve;
+          gl_Position = projectionMatrix * mvPosition;`);
+    };
+    material.customProgramCacheKey = () => 'quest-marker-world-curve';
+    return [text, material];
   }));
   const sprite = new THREE.Sprite(materials['!']);
   sprite.scale.set(QUEST_MARKER_SIZE.width, QUEST_MARKER_SIZE.height, 1); sprite.visible = false;
   sprite.name = 'npc-quest-marker';
+  if (throughWalls) sprite.renderOrder = 10;
   return {
     sprite,
     update(symbol, x, y, z) {
@@ -41,10 +54,10 @@ export function createQuestMarker() {
   };
 }
 
-export function questMarkerHeight(villager, time) {
+export function questMarkerHeight(villager) {
   const avatar = villager.av;
   const headTop = (avatar?.root.position.y || 0) + (avatar?.height || 1.5) * (avatar?.root.scale.y ?? PERSON);
-  return headTop + QUEST_MARKER_SIZE.height / 2 + QUEST_MARKER_SIZE.headGap + Math.sin(time * 3) * 0.025;
+  return headTop + QUEST_MARKER_SIZE.height / 2 + QUEST_MARKER_SIZE.headGap;
 }
 
 export function questMarkerSymbol(states) {

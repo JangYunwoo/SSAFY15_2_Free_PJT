@@ -138,7 +138,7 @@ test('every residence unit has a server parcel in V63 with the same code', () =>
 
 // 세대 상태 → 문 앞 안내: 내 집 · 남의 집(주인 이름) · 분양 중(가격) · 모름(분양 안내)
 test('unit door labels follow the server status', async () => {
-  const { residenceStates, unitDoorLabel } = await import('../src/game/residenceBuildings.js');
+  const { residenceStates, unitDoorLabel, spaceOwnerName } = await import('../src/game/residenceBuildings.js');
   const u = RESIDENCE_UNITS.find((x) => x.parcelCode === 'SONGPA-OFT1-301');
   const st = residenceStates(
     [{ parcelId: 'p1', parcelCode: 'SONGPA-OFT1-301', status: 'SOLD', ownerName: '에이', price: 5200, spaceId: 's1' }, { parcelId: 'x', parcelCode: 'JONGNO-101', status: 'AVAILABLE' }],
@@ -146,6 +146,9 @@ test('unit door labels follow the server status', async () => {
   assert.deepEqual([...st.keys()], ['SONGPA-OFT1-301']);
   assert.equal(st.get('SONGPA-OFT1-301').spaceId, 's1', '남의 세대도 매물 목록의 공간 번호로 들어가 구경');
   assert.equal(residenceStates([{ parcelId: 'p1', parcelCode: 'SONGPA-OFT1-301', status: 'MINE' }], [{ parcelId: 'p1', spaceId: 's2' }]).get('SONGPA-OFT1-301').spaceId, 's2');
+  assert.equal(spaceOwnerName(st, 's1'), '에이', '주민 목록 위치: 이 공간에 있는 주민은 "에이의 집"');
+  assert.equal(spaceOwnerName(st, 'nope'), null, '모르는 공간이면 null (주민의 집)');
+  assert.equal(spaceOwnerName(st, null), null);
   assert.equal(unitDoorLabel(u, { status: 'SOLD', ownerName: '에이' }), '301호 · 에이님의 집 구경하기');
   assert.equal(unitDoorLabel(u, { status: 'MINE' }), '301호 · 내 집 들어가기');
   assert.equal(unitDoorLabel(u, { status: 'AVAILABLE', price: 5200 }), '301호 · 분양 중 5,200냥');

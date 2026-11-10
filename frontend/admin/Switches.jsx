@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { call, newKey } from '../src/api/v1.js';
+import { memoReason } from './adminActions.js';
 import FeatureSwitches from './FeatureSwitches.jsx';
 import { FLAG_LABEL, fishingAdminApi } from './fishingAdmin.js';
-import { adminReason } from './adminApi.js';
 
 // 기능 스위치: 무언가를 잠깐 끄거나 켜는 것은 모두 여기 (서비스 스위치 · 낚시 기능 · 주민 대화 모드). 모두 사유 필수 · 감사 로그.
 const why = (e) => e?.message || '요청에 실패했어요';
@@ -28,14 +28,13 @@ function FishingFlags() {
   const load = useCallback(() => { api.overview().then((d) => setFlags(d.flags || {})).catch((e) => setMsg(why(e))); }, [api]);
   useEffect(load, [load]);
   const flip = (code, on) => {
-    const r = adminReason(reason);
-    if (!r) { setMsg('사유를 2자 이상 적어 주세요'); return; }
+    const r = memoReason(reason, '기능 스위치 변경');
     api.setFlag(code, on, r).then(() => { setMsg(`${FLAG_LABEL[code] || code} ${on ? '켬' : '끔'}`); load(); }).catch((e) => setMsg(why(e)));
   };
   return (
     <div className="card inner">
       <h3>낚시</h3>
-      <label>사유 <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="바꾸는 이유 (감사 로그)" /></label>
+      <label>사유 <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="메모 (선택)" /></label>
       {msg && <p className="muted" role="status">{msg}</p>}
       {!flags ? <p className="muted">불러오는 중…</p> : (
         <ul className="plain">
@@ -59,8 +58,7 @@ function NpcMode() {
   const load = useCallback(() => { call('GET', '/admin/npc/ops?hours=1').then((d) => setStatus(d.status)).catch((e) => setMsg(why(e))); }, []);
   useEffect(load, [load]);
   const set = (mode) => {
-    const r = adminReason(reason);
-    if (!r) { setMsg('사유를 2자 이상 적어 주세요'); return; }
+    const r = memoReason(reason, '기능 스위치 변경');
     setBusy(true);
     call('POST', '/admin/npc/control', { mode, reason: r }).then(() => { setMsg(`${CONTROL_LABEL[mode]} 로 바꿨어요.`); load(); })
       .catch((e) => setMsg(why(e))).finally(() => setBusy(false));
@@ -69,7 +67,7 @@ function NpcMode() {
     <div className="card inner">
       <h3>주민 (NPC) 대화</h3>
       {status && <p>지금: <b>{CONTROL_LABEL[status.control] || status.control}</b></p>}
-      <label>사유 <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="바꾸는 이유 (감사 로그)" /></label>
+      <label>사유 <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="메모 (선택)" /></label>
       <div className="row">
         {['auto', 'notes', 'off'].map((m) => (
           <button key={m} type="button" className={m === 'off' ? 'danger' : 'ghost'} disabled={busy || !status || status.control === m} onClick={() => set(m)}>{CONTROL_LABEL[m]}</button>

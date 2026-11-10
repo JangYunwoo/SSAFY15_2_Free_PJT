@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ssafy.seoulisland.island.Island;
+import com.ssafy.seoulisland.economy.DevelopmentIncomeBonus;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.mvp.BusinessOperations;
 import com.ssafy.seoulisland.mvp.CustomizationCatalog;
@@ -112,7 +113,9 @@ public class LearningService {
                     UPDATE learning_sessions SET status='CLAIMED',completed_at=completes_at,claimed_at=?,claim_operation_id=? WHERE id=?
                     """).params(Timestamp.from(now), op, sessionId).update();
             // 학습 칭호 단계가 바뀐 경우만 섬에 알림 (모두가 칭호 목록을 다시 받으니 매 수령마다 보내지 않는다)
-            if (!LearningRules.title(balance - reward).equals(LearningRules.title(balance))) {
+            String previousTitle = LearningRules.title(balance - reward);
+            boolean titleChanged = !previousTitle.equals(LearningRules.title(balance));
+            if (titleChanged) {
                 island.ifAvailable(i -> i.titlesChanged("development"));
             }
             // 30분 이상 학습을 처음 마치면 싸피 후드 (블루) 한 벌 — 이미 옷장에 있으면 (샀거나 받았으면) 다시 주지 않음
@@ -123,6 +126,8 @@ public class LearningService {
             response.put("claimedXp", reward);
             response.put("claimedSessionId", sessionId);
             if (gifted) response.put("giftItem", Map.of("id", LearningRules.FIRST_STUDY_GIFT, "name", giftName));
+            response.put("previousTitle", previousTitle);
+            response.put("titleChanged", titleChanged);
             return response;
         });
     }
@@ -156,6 +161,7 @@ public class LearningService {
         result.put("serverNow", now.toString());
         result.put("developmentXp", total);
         result.put("title", LearningRules.title(total));
+        result.put("incomeBonusPercent", DevelopmentIncomeBonus.percent(total));
         result.put("nextTitle", LearningRules.nextTitle(total));
         int used = reserved(player, today);
         result.put("daily", Map.of("earnedAndReserved", used, "cap", LearningRules.DAILY_CAP,

@@ -1,74 +1,24 @@
 // ============================================================
-//  재회 대화 (REUNION_TALK) 고정 대본 · 스토리 프로필 저장소
-//  - 대사 · 선택지 · 고정 리액션은 docs/designs/main-story-v2-script.md 1-2 그대로 (LLM 미사용)
-//  - 직접 입력은 이 단계에서 LLM 을 쓰지 않으므로 ⛑ 대체 리액션을 쓴다
-//  - 프로필은 서버 player_profiles.story (GET/PUT/DELETE /me/story-profile · POST /story/reunion)
+//  내 이야기 (폰 설정 '내 이야기' · StoryProfileList): 주민들이 기억하는 고향 친구 프로필 저장소
+//  - 프로필은 서버 player_profiles.story (GET/PUT/DELETE /me/story-profile)
 // ============================================================
 import { storyApi } from '../api/storyApi.js';
-import { mainStory } from './mainStory.js';
 
 export const NICK_MAX = 8;
 export const MEMORY_MAX = 30;
 
-const fill = (text, { name = '', nick = '' } = {}) => text.replaceAll('{name}', name).replaceAll('{nick}', nick || name);
-
-export const REUNION_SCRIPT = Object.freeze({
-  opening: ['야… {name}? 진짜 너야? 와 진짜 오랜만이다!! 하나도 안 변했네 ㅋㅋ', '근데 잠깐, 나 너 뭐라고 불렀더라? 갑자기 기억이 안 나네 ㅋㅋㅋ'],
-  nameChoice: '{name} 그대로',
-  nameReaction: '맞다맞다, {name}! 그냥 이름 불렀지 ㅋㅋ',
-  nickChoice: `별명 직접 입력 (${NICK_MAX}자)`,
-  nickReaction: '아 맞다 {nick}!! 그거였지 ㅋㅋㅋ 오랜만에 부르니까 웃기다',
-  memoryQuestion: '{nick}, 우리 어릴 때 제일 기억나는 거 뭐야? 난 아직도 가끔 생각나는데.',
-  memoryTextChoice: `직접 입력 (${MEMORY_MAX}자)`,
-  memoryTextReaction: 'ㅋㅋㅋ 그거 아직도 기억나! 진짜 그땐 그게 세상에서 제일 재밌었지',
-  closing: '하… 진짜 반갑다. 서울섬 처음이지? 내가 다 보여 줄게. 일단 광장부터 한 바퀴 돌자!',
-  // 1장 시작을 지난 옛 계정의 한 번짜리 재회: 광장 산책 대신 지금 생활을 응원한다
-  legacyClosing: '하… 진짜 반갑다. 서울섬 생활 잘하고 있지? 필요한 거 있으면 언제든 나한테 말해!',
-  skip: 'ㅋㅋ 할 얘기 너무 많으니까 걸으면서 하자!',
-  skipLabel: '건너뛰기',
-});
-
-/** 어릴 적 추억 선택지 [코드, 선택지 문구, 고정 리액션]. NONE = 말 안 할래 (추억은 비움) */
+/** 어릴 적 추억 선택지 [코드, 선택지 문구] (예전 재회 대화에서 고른 값을 문구로 보여 줌) */
 export const MEMORY_CHOICES = Object.freeze([
-  ['CREEK_FISHING', '개울에서 물고기 잡기', 'ㅋㅋㅋ 너 그때 신발 한 짝 떠내려 보냈잖아! 맞지?'],
-  ['SOCCER_TILL_DUSK', '해 질 때까지 공 차기', '맞다맞다, 엄마가 밥 먹으라고 부를 때까지 찼지. 너 슛 진짜 셌어'],
-  ['TTEOKBOKKI_STAMPS', '떡볶이집 도장 깨기', '야 그 도장판 아직 있을걸? 열 개 모으면 한 접시 공짜였는데 ㅋㅋ'],
-  ['SECRET_BASE', '비밀기지 만들기', '그 뒷산 비밀기지! 우리 거기다 뭐 묻어 놨던 것 같은데… 기억나?'],
+  ['CREEK_FISHING', '개울에서 물고기 잡기'],
+  ['SOCCER_TILL_DUSK', '해 질 때까지 공 차기'],
+  ['TTEOKBOKKI_STAMPS', '떡볶이집 도장 깨기'],
+  ['SECRET_BASE', '비밀기지 만들기'],
 ]);
-export const MEMORY_NONE = Object.freeze(['NONE', '말 안 할래', 'ㅋㅋ 너무 많아서 못 고르지? 나도 그래']);
-
-/** 대본 한 줄 (빈칸 {name} · {nick} 채움) */
-export function reunionLine(key, names) { return fill(REUNION_SCRIPT[key], names); }
-
-/** 첫인사 두 줄 */
-export function openingLines(names) { return REUNION_SCRIPT.opening.map((line) => fill(line, names)); }
-
-/** 호칭 리액션: 이름 그대로면 이름 리액션, 별명이면 ⛑ 고정 리액션 */
-export function nickReaction(nick, names) {
-  return nick ? fill(REUNION_SCRIPT.nickReaction, { ...names, nick }) : fill(REUNION_SCRIPT.nameReaction, names);
-}
-
-/** 추억 리액션: 선택지 코드면 그 고정 리액션, 직접 입력이면 ⛑ 고정 리액션, 말 안 할래면 그 리액션 */
-export function memoryReaction(choice) {
-  if (choice?.text) return REUNION_SCRIPT.memoryTextReaction;
-  if (choice?.code === MEMORY_NONE[0]) return MEMORY_NONE[2];
-  return MEMORY_CHOICES.find(([code]) => code === choice?.code)?.[2] || MEMORY_NONE[2];
-}
 
 /** 글자 수 (한글 · 이모지 한 글자 = 1) */
 export const charCount = (text) => [...(text || '')].length;
 /** 앞뒤 공백 자르고 줄바꿈 접기 (서버와 같은 규칙) */
 export const tidy = (text) => (text || '').trim().replace(/\s+/g, ' ');
-
-/** POST /story/reunion 본문 */
-export function reunionBody({ nick, memory, skip } = {}) {
-  if (skip) return { skip: true };
-  const body = {};
-  if (nick) body.nickname = tidy(nick);
-  if (memory?.text) body.memoryText = tidy(memory.text);
-  else if (memory?.code) body.memoryChoice = memory.code;
-  return body;
-}
 
 // --- 설정 화면 '내 이야기' ------------------------------------------------
 
@@ -106,8 +56,8 @@ export function profileRows(profile) {
 // --- 저장소 -----------------------------------------------------------------
 
 export class StoryProfileStore {
-  constructor(api = storyApi, story = mainStory) {
-    this.api = api; this.story = story; this.owner = null; this.profile = null; this.flight = null; this.listeners = new Set();
+  constructor(api = storyApi) {
+    this.api = api; this.owner = null; this.profile = null; this.flight = null; this.listeners = new Set();
   }
   subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   get = () => this.profile;
@@ -115,13 +65,12 @@ export class StoryProfileStore {
   adopt(profile, owner = this.owner) {
     if (owner !== this.owner) return this.profile;
     this.profile = profile || null;
-    this.story?.setNick?.(this.profile?.nickname || null);
     this.emit(); return this.profile;
   }
   /** 회원(owner)의 프로필을 한 번 불러온다 (주인이 바뀌면 다시) */
   load(owner) {
     if (!owner) return Promise.resolve(null);
-    if (owner !== this.owner) { this.owner = owner; this.profile = null; this.flight = null; this.story?.setNick?.(null); }
+    if (owner !== this.owner) { this.owner = owner; this.profile = null; this.flight = null; }
     if (this.profile) return Promise.resolve(this.profile);
     if (!this.flight) {
       const request = this.api.storyProfile().then((p) => this.adopt(p, owner)).finally(() => { if (this.flight === request) this.flight = null; });
@@ -129,22 +78,8 @@ export class StoryProfileStore {
     }
     return this.flight;
   }
-  /** 재회 대화 저장 (건너뛰기 포함) → 메인 스토리 단계도 함께 갱신 */
-  async reunion(choice) {
-    const owner = this.owner;
-    const result = await this.api.reunion(reunionBody(choice));
-    if (result?.mainStory) this.story?.adopt?.(result.mainStory);
-    return this.adopt(result?.profile, owner);
-  }
   async update(field, value) { const owner = this.owner; return this.adopt(await this.api.updateStoryProfile({ [field]: value }), owner); }
   async remove(field) { const owner = this.owner; return this.adopt(await this.api.deleteStoryProfileField(field), owner); }
 }
 
 export const storyProfile = new StoryProfileStore();
-
-/** 옛 계정 한 번짜리 재회 모달을 띄울까: 1장 시작(김싸피 만나기 · 재회 대화)을 지났는데 재회를 안 했을 때 */
-export function needsLegacyReunion(snapshot, profile) {
-  if (!snapshot?.enabled || !snapshot.enrolled || !profile || profile.reunionDone) return false;
-  if (snapshot.status === 'PAUSED') return false;
-  return !(snapshot.currentChapter === 1 && ['ARRIVE_GWANGHWAMUN', 'REUNION_TALK'].includes(snapshot.currentStep));
-}

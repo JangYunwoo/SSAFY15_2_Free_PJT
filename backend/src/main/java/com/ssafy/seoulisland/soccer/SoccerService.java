@@ -4,11 +4,14 @@ import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.web.socket.*;
+import com.ssafy.seoulisland.game.room.RoomChat;
+import com.ssafy.seoulisland.game.room.RoomChatModeration;
 import com.ssafy.seoulisland.game.room.RoomGame;
 import com.ssafy.seoulisland.game.room.RoomHub;
 import com.ssafy.seoulisland.game.room.RoomRuntime;
 import com.ssafy.seoulisland.game.room.RoomSocketHandler;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
+import com.ssafy.seoulisland.island.ChatSpamGuard;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -26,6 +29,11 @@ public class SoccerService implements com.ssafy.seoulisland.identity.PlayerDisco
     /** 경기 결과 · 공통 경험치 (없으면 건너뜀) */
     private SoccerResults results;
     @org.springframework.beans.factory.annotation.Autowired(required=false) void soccerResults(SoccerResults results){this.results=results;}
+    /** 방 채팅 거르기 · 기록 (스프링 없이 만든 테스트는 금칙어만 가림) */
+    private RoomChatModeration chatModeration=new RoomChatModeration();
+    @org.springframework.beans.factory.annotation.Autowired(required=false) void chatModeration(RoomChatModeration moderation){this.chatModeration=moderation;}
+    /** 도배 기준은 배틀로얄 방 채팅과 같게 (같은 말 5번째 · 10초에 10개) */
+    private final ChatSpamGuard chatSpam=ChatSpamGuard.battleDefaults();
     public SoccerService(JsonMapper mapper){hub=new RoomHub<>(SPEC,new Rules(),mapper);rooms=hub.rooms;membership=hub.membership;connections=hub.connections;}
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void roomRuntime(RoomRuntime runtime){hub.bind(runtime);}
@@ -50,6 +58,20 @@ public class SoccerService implements com.ssafy.seoulisland.identity.PlayerDisco
     }
     @Override public void detach(String id){hub.detach(id);}
     @Override public void receive(String id,JsonNode message){hub.receive(id,message);}
+    /**
+     * 방 채팅: 같은 방에 붙어 있는 사람 모두에게 {t:"chat", id, seq, name, text, at …}.
+     * 형식 · 도배 위반은 보낸 사람에게만 denied, 채팅 제한(뮤트 · 정지)은 muted. 거르기 · 기록(DB)은 방 잠금 밖에서.
+     */
+    void chat(RoomHub.Conn<SoccerMatch> c,String text,long now){
+        SoccerMatch r=c.room;RoomChat.Draft draft;
+        synchronized(r){SoccerMatch.Player p=r.member(c.player);SoccerMatch.require(p.socket!=null,"연결된 게임방에서만 채팅할 수 있어요");draft=r.chat.begin(c.player,p.name,text,now,chatSpam);}
+        if(draft==null)return;
+        var moderated=chatModeration.moderate(c.player,c.player.toString(),draft.name(),"soccer:"+r.id,draft.text(),now);
+        if(moderated.refusal()!=null){hub.event(c,Map.of("t","muted","message",moderated.refusal()));return;}
+        Map<String,Object> packet=new LinkedHashMap<>();packet.put("t","chat");
+        synchronized(r){if(!hub.connections.containsKey(c.id())||r.players.get(c.player)==null||r.players.get(c.player).left)return;packet.putAll(r.chat.finish(draft,moderated.text(),now));}
+        var message=hub.text(packet);for(RoomHub.Conn<SoccerMatch> to:hub.conns(r))hub.event(to,message);
+    }
     static double number(JsonNode n,String key){return n.path(key).isNumber()?n.path(key).asDouble():0;}
     @Scheduled(fixedDelay=50, scheduler = com.ssafy.seoulisland.ops.TickSchedulers.GAME_TICKS)
     public void tick(){hub.tick();}
@@ -68,7 +90,7 @@ public class SoccerService implements com.ssafy.seoulisland.identity.PlayerDisco
         @Override public String attach(SoccerMatch r,UUID player,String session,long now){return r.attach(player,session,now);}
         @Override public void detach(SoccerMatch r,UUID player,String session,long now){r.detach(player,session,now);}
         @Override public void leave(SoccerMatch r,UUID player,long now){r.leave(player,now);}
-        @Override public Object welcome(SoccerMatch r,UUID player,long now){return Map.of("t","welcome","room",r.view(player,now,true));}
+        @Override public Object welcome(SoccerMatch r,UUID player,long now){return Map.of("t","welcome","room",r.view(player,now,true),"chatMessages",r.chat.history());}
         @Override public void onInput(RoomHub.Conn<SoccerMatch> c,JsonNode message,long now){
             switch(message.path("t").asText()){
                 case "input" -> c.room.input(c.player,number(message,"x"),number(message,"z"),message.path("sprint").asBoolean(false),message.path("action").asText(""),message.path("seq").asLong(-1),now);
@@ -77,6 +99,7 @@ public class SoccerService implements com.ssafy.seoulisland.identity.PlayerDisco
                 case "start" -> c.room.start(c.player,now);
                 case "leave" -> SoccerService.this.leave(c.player,c.room.id);
                 case "roster" -> hub.event(c,Map.of("t","roster","room",c.room.view(c.player,now,true)));
+                case "chat" -> chat(c,message.path("text").asText(""),now);
                 default -> {}
             }
         }

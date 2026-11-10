@@ -126,6 +126,7 @@ class WorkerConfig:
     guidance: float = 5.0
     chunks: int = 8000
     seed: int = 1234
+    seed_per_input: bool = True  # 같은 입력 · 설정이면 같은 seed (작업지시 4번 고정 제작 id). false 면 SEED 하나
     include_color: bool = True
     max_faces: int = 40000
 
@@ -184,6 +185,7 @@ class WorkerConfig:
             guidance=_as_float("GUIDANCE", 5.0),
             chunks=_as_int("CHUNKS", 8000),
             seed=_as_int("SEED", 1234),
+            seed_per_input=os.environ.get("SEED_PER_INPUT", "true").strip().lower() not in ("0", "false", "no"),
             include_color=_as_bool("INCLUDE_COLOR", True),
             max_faces=_as_int("MAX_FACES", 40000),
             target_car_length_m=_as_float("TARGET_CAR_LENGTH_M", 4.3),

@@ -1,13 +1,14 @@
-// 물고기 그림 · 포획 카드 — 우리 게임 UI 결(크림 패널 · 갈색 잉크 테두리 · 둥근 스티커 · 주황 포인트)에 맞춘 2D 물고기.
-//  체형 경로는 fishSilhouette.js (옆모습 fishSilhouette · 앞모습 fishFront), 여기서는 색 · 선 · 무늬 · 등급 반짝이를 입힌다.
-//  색: 등 = back(진함) · 옆 = base(어종 color) · 배 = belly(크림) — 3D(caughtFishMesh.js)도 같은 값을 쓴다.
+// 물고기 그림 · 포획 카드 — 섬 그림체(toon.js)에 맞춘 2D 물고기: 외곽선 없이 면 색만 · 파스텔 색 · 콩알 눈 + 발그레 볼.
+//  체형 경로는 fishSilhouette.js (옆모습 fishSilhouette · 앞모습 fishFront), 여기서는 색 · 무늬 · 등급 반짝이를 입힌다.
+//  색: 등 = back(진함) · 옆 = base(어종 color 를 섬 색 보정) · 배 = belly(크림) — 3D(caughtFishMesh.js)도 같은 값을 쓴다.
 //  React 없이 SVG 문자열을 만든다 (필드 낚시 HUD 는 DOM 문자열, 도감 · 가방은 같은 값을 React 로 그림).
 import { familyOf, fishFront, fishSilhouette } from './fishSilhouette.js';
 import { GRADE_COLOR, GRADE_LABEL, SIZE_LABEL } from './fishDexView.js';
 
 export const FISH_VIEWS = [{ id: 'side', label: '옆모습' }, { id: 'front', label: '앞모습' }];
 
-const INK = '#4a3520';      // 우리 UI 잉크(--fg #6B4F2E)보다 한 톤 진한 갈색
+const SHADE = '#2e2218';    // 등 · 무늬 그늘 (따뜻한 갈색 기운)
+const BEAD = '#1f2226';     // 콩알 눈 (섬 동물 · 주민 눈과 같은 색)
 const CREAM = '#fffaea';    // --panel
 const BLUSH = '#ff8fa3';    // --pink
 const hex = (c) => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : '#7a8b99');
@@ -17,17 +18,32 @@ const mix = (a, b, k) => {
   return `#${x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join('')}`;
 };
 
+// 섬 색 보정 (toon.js soft 와 같은 규칙, three 없이): 채도를 조금 올리고 아주 밝은 색은 눌러 파스텔 쪽으로
+function islandSoft(c) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+  let h = 0, l = (max + min) / 2, s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+  if (d) h = (max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4) / 6;
+  if (l < 0.2) { s = Math.min(s, 0.4); l = 0.07 + l * 0.75; if (s < 0.12) { h = 0.07; s = 0.3; } } else {
+    s = Math.min(1, s * 1.1 + (s > 0.08 ? 0.03 : 0));
+    if (s > 0.2) l = Math.min(l, 0.88);
+  }
+  const k = (n) => (n + h * 12) % 12, a = s * Math.min(l, 1 - l);
+  const f = (n) => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))));
+  return `#${[f(0), f(8), f(4)].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
+
 /** 물고기 한 마리의 색 · 모양 (도감 · 가방 · 포획 카드 · 3D 공통) */
 export function fishArt(fish) {
-  const base = hex(fish?.color);
+  const base = islandSoft(hex(fish?.color));
   return {
     shape: fishSilhouette(fish?.shape),
     base,
-    back: mix(base, '#2e2218', 0.3),    // 등 쪽 (따뜻한 그늘)
-    belly: mix(base, CREAM, 0.6),       // 배 쪽 (크림)
-    line: mix(base, INK, 0.62),         // 테두리 (갈색 잉크)
-    fin: mix(base, CREAM, 0.3),         // 지느러미 (조금 밝게)
-    mouth: mix(base, '#3a1f18', 0.65),
+    back: mix(base, SHADE, 0.26),       // 등 쪽 (따뜻한 그늘)
+    belly: mix(base, CREAM, 0.62),      // 배 쪽 (크림)
+    line: mix(base, SHADE, 0.45),       // 무늬 · 아가미 (테두리는 그리지 않음)
+    fin: mix(base, CREAM, 0.32),        // 지느러미 (조금 밝게)
+    mouth: mix(base, SHADE, 0.6),
   };
 }
 
@@ -44,60 +60,57 @@ function sparkles(grade, spots) {
   return spots.slice(0, n).map(([x, y, s]) => `<path class="fish-sparkle" d="M${x} ${y - s} Q${x + s * 0.18} ${y - s * 0.18} ${x + s} ${y} Q${x + s * 0.18} ${y + s * 0.18} ${x} ${y + s} Q${x - s * 0.18} ${y + s * 0.18} ${x - s} ${y} Q${x - s * 0.18} ${y - s * 0.18} ${x} ${y - s} Z" fill="${c}" stroke="${CREAM}" stroke-width="0.9" stroke-linejoin="round"/>`).join('');
 }
 
-const eyeSvg = ([x, y, r], a) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(2)}" fill="#fff" stroke="${a.line}" stroke-width="${Math.max(0.8, r * 0.28).toFixed(2)}"/>`
-  + `<circle cx="${(x + r * 0.18).toFixed(1)}" cy="${(y + r * 0.08).toFixed(1)}" r="${(r * 0.6).toFixed(2)}" fill="#2a1d12"/>`
-  + `<circle cx="${(x + r * 0.38).toFixed(1)}" cy="${(y - r * 0.2).toFixed(1)}" r="${(r * 0.24).toFixed(2)}" fill="#fff"/>`
-  + `<circle cx="${(x - r * 0.05).toFixed(1)}" cy="${(y + r * 0.35).toFixed(1)}" r="${(r * 0.1).toFixed(2)}" fill="#fff" opacity=".8"/>`;
-const blushSvg = ([x, y, r]) => `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${r.toFixed(2)}" ry="${(r * 0.55).toFixed(2)}" fill="${BLUSH}" opacity=".38"/>`;
+// 콩알 눈: 세로로 살짝 긴 까만 알 + 반사광 하나 (주민 기본 눈 'dot' 과 같은 결)
+const eyeSvg = ([x, y, r]) => `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${(r * 0.6).toFixed(2)}" ry="${(r * 0.78).toFixed(2)}" fill="${BEAD}"/>`
+  + `<circle cx="${(x + r * 0.2).toFixed(1)}" cy="${(y - r * 0.32).toFixed(1)}" r="${(r * 0.22).toFixed(2)}" fill="#fff"/>`;
+const blushSvg = ([x, y, r]) => `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${r.toFixed(2)}" ry="${(r * 0.55).toFixed(2)}" fill="${BLUSH}" opacity=".5"/>`;
 
 function patternSvg(kind, d, a) {
   if (!d) return '';
   if (kind === 'spots') return `<path d="${d}" fill="${a.back}" opacity=".55"/>`;
-  if (kind === 'freckles') return `<path d="${d}" fill="${a.line}" opacity=".28"/>`;
+  if (kind === 'freckles') return `<path d="${d}" fill="${a.line}" opacity=".22"/>`;
   if (kind === 'stripe') return `<path d="${d}" fill="none" stroke="${CREAM}" stroke-width="2.2" stroke-linecap="round" opacity=".75"/>`;
-  if (kind === 'spines') return `<path d="${d}" fill="none" stroke="${a.line}" stroke-width=".7" stroke-linecap="round" opacity=".55"/>`;
+  if (kind === 'spines') return `<path d="${d}" fill="none" stroke="${a.back}" stroke-width=".8" stroke-linecap="round" opacity=".5"/>`;
   return `<path d="${d}" fill="none" stroke="${a.back}" stroke-width="1.1" stroke-linecap="round" opacity="${kind === 'scales' ? '.55' : '.7'}"/>`;
 }
 
 function sideSvg(fish, a) {
-  const s = a.shape, sw = 1.6, j = 'stroke-linejoin="round" stroke-linecap="round"';
-  const finPath = (d) => `<path d="${d}" fill="${a.fin}" stroke="${a.line}" stroke-width="${sw}" ${j}/>`;
-  return `<path d="${s.tail}" fill="${a.back}" stroke="${a.line}" stroke-width="${sw}" ${j}/>`
+  const s = a.shape, j = 'stroke-linejoin="round" stroke-linecap="round"';
+  const finPath = (d) => `<path d="${d}" fill="${a.fin}"/>`;
+  return `<path d="${s.tail}" fill="${a.back}"/>`
     + s.fins.map(finPath).join('') + s.anal.map(finPath).join('')
-    + (s.rays ? `<path d="${s.rays}" fill="none" stroke="${a.line}" stroke-width=".7" opacity=".4" ${j}/>` : '')
+    + (s.rays ? `<path d="${s.rays}" fill="none" stroke="${a.back}" stroke-width=".7" opacity=".3" ${j}/>` : '')
     + `<path d="${s.body}" fill="${a.base}"/>`
     + `<path d="${s.back}" fill="${a.back}"/>`
     + `<path d="${s.belly}" fill="${a.belly}"/>`
     + patternSvg(s.patternKind, s.pattern, a)
-    + `<path d="${s.shine}" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".55"/>`
-    + `<path d="${s.body}" fill="none" stroke="${a.line}" stroke-width="${sw + 0.2}" ${j}/>`
-    + `<path d="${s.gill}" fill="none" stroke="${a.line}" stroke-width="1.1" opacity=".55" ${j}/>`
-    + `<path d="${s.pectoral}" fill="${a.fin}" stroke="${a.line}" stroke-width="1.1" opacity=".95" ${j}/>`
+    + `<path d="${s.shine}" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity=".42"/>`
+    + `<path d="${s.gill}" fill="none" stroke="${a.back}" stroke-width="1" opacity=".45" ${j}/>`
+    + `<path d="${s.pectoral}" fill="${a.fin}" opacity=".95"/>`
     + s.blush.map(blushSvg).join('')
     + s.eyes.map((e) => eyeSvg(e, a)).join('')
-    + `<path d="${s.mouth}" fill="none" stroke="${a.line}" stroke-width="${s.lips ? 1.8 : 1.2}" ${j}/>`
-    + (s.whiskers ? `<path d="${s.whiskers}" fill="none" stroke="${a.line}" stroke-width="1.1" ${j}/>` : '');
+    + `<path d="${s.mouth}" fill="none" stroke="${a.mouth}" stroke-width="${s.lips ? 1.6 : 1.1}" ${j}/>`
+    + (s.whiskers ? `<path d="${s.whiskers}" fill="none" stroke="${a.back}" stroke-width="1.1" ${j}/>` : '');
 }
 
 function frontSvg(fish, a, id) {
-  const f = fishFront(fish?.shape), sw = 1.5, j = 'stroke-linejoin="round" stroke-linecap="round"';
+  const f = fishFront(fish?.shape), j = 'stroke-linejoin="round" stroke-linecap="round"';
   const mirror = (svg) => `${svg}<g transform="translate(60 0) scale(-1 1)">${svg}</g>`;
   const clip = `${id}-front`;
   const m = f.mouth;
   return `<defs><clipPath id="${clip}"><path d="${f.body}"/></clipPath></defs>`
-    + (f.tail ? `<path d="${f.tail}" fill="${a.back}" stroke="${a.line}" stroke-width="${sw}" ${j}/>` : '')
-    + `<path d="${f.dorsal}" fill="${a.fin}" stroke="${a.line}" stroke-width="${sw}" ${j}/>`
-    + (f.ventral ? `<path d="${f.ventral}" fill="${a.fin}" stroke="${a.line}" stroke-width="${sw}" ${j}/>` : '')
-    + (f.pectoral ? mirror(`<path d="${f.pectoral}" fill="${a.fin}" stroke="${a.line}" stroke-width="${sw}" ${j}/>`) : '')
+    + (f.tail ? `<path d="${f.tail}" fill="${a.back}"/>` : '')
+    + `<path d="${f.dorsal}" fill="${a.fin}"/>`
+    + (f.ventral ? `<path d="${f.ventral}" fill="${a.fin}"/>` : '')
+    + (f.pectoral ? mirror(`<path d="${f.pectoral}" fill="${a.fin}"/>`) : '')
     + `<path d="${f.body}" fill="${a.base}"/>`
     + `<g clip-path="url(#${clip})"><path d="${f.back}" fill="${a.back}"/><path d="${f.belly}" fill="${a.belly}"/>`
     + patternSvg(familyOf(fish?.shape).pattern, f.pattern, a) + '</g>'
-    + `<path d="${f.shine}" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>`
-    + `<path d="${f.body}" fill="none" stroke="${a.line}" stroke-width="${sw + 0.2}" ${j}/>`
+    + `<path d="${f.shine}" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" opacity=".42"/>`
     + mirror(f.blush.map(blushSvg).join(''))
     + (f.mirrorEyes ? mirror(f.eyes.map((e) => eyeSvg(e, a)).join('')) : f.eyes.map((e) => eyeSvg(e, a)).join(''))
-    + `<ellipse cx="${m.cx}" cy="${m.cy.toFixed(1)}" rx="${m.rx.toFixed(2)}" ry="${m.ry.toFixed(2)}" fill="${a.mouth}" stroke="${m.lips ? mix(a.base, BLUSH, 0.35) : a.line}" stroke-width="${m.lips ? 1.8 : 1.1}"/>`
-    + (f.whiskers ? mirror(`<path d="${f.whiskers}" fill="none" stroke="${a.line}" stroke-width="1.1" ${j}/>`) : '');
+    + `<ellipse cx="${m.cx}" cy="${m.cy.toFixed(1)}" rx="${m.rx.toFixed(2)}" ry="${m.ry.toFixed(2)}" fill="${a.mouth}"${m.lips ? ` stroke="${mix(a.base, BLUSH, 0.35)}" stroke-width="1.6"` : ''}/>`
+    + (f.whiskers ? mirror(`<path d="${f.whiskers}" fill="none" stroke="${a.back}" stroke-width="1.1" ${j}/>`) : '');
 }
 
 /**

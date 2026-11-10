@@ -15,11 +15,13 @@ export const EMOTE_LIST = Object.freeze([
   { id: 'hooray', icon: '🎉', label: '만세', secs: 2.2 },
   { id: 'sad', icon: '😢', label: '시무룩', secs: 3.0 },
   { id: 'think', icon: '🤔', label: '갸웃', secs: 3.0 },
+  { id: 'sobad', icon: '😎', bubble: "she's so bad", label: 'bad', secs: 3.0 },
 ].map((e) => Object.freeze(e)));
 
-export const EMOTES = Object.freeze(Object.fromEntries(EMOTE_LIST.map((e) => [e.id, e.icon])));
+export const EMOTES = Object.freeze(Object.fromEntries(EMOTE_LIST.map((e) => [e.id, e.bubble ?? e.icon])));
 export const EMOTE_LABEL = Object.freeze(Object.fromEntries(EMOTE_LIST.map((e) => [e.id, e.label])));
 export const emoteSecs = (id) => EMOTE_LIST.find((e) => e.id === id)?.secs ?? 2.6;
+export const emoteBubbleIsEmoji = (id) => !EMOTE_LIST.find((e) => e.id === id)?.bubble;
 
 // 지금 하고 있는 감정 표현 { id, age(초) } · 끝났으면 null (내 캐릭터 · 다른 주민 같은 계산)
 export function emoteNow(e, nowMs) {

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { composeLook } from '../vehicle/drawing3d/look.js';
+import { useI18n } from '../i18n.js';
 
 // ============================================================
 //  "칠할 곳" 영역이 그림의 어디인지 보여 주는 작은 그림 (꾸미기 색칠 탭)
@@ -20,23 +21,25 @@ function drawMap(canvas, paint, look, target) {
   canvas.getContext('2d')?.putImageData(new ImageData(px, w, h), 0, 0);
 }
 
-function MapCanvas({ paint, look, target, label }) {
+function MapCanvas({ paint, look, target, label, selectedLabel }) {
   const ref = useRef(null);
   useEffect(() => { if (ref.current) drawMap(ref.current, paint, look, target); }, [paint, look, target]);
   return (
     <figure className="drawn-region-map">
-      <canvas ref={ref} role="img" aria-label={`${label}에서 고른 영역`} data-testid="drawn-region-map" />
+      <canvas ref={ref} role="img" aria-label={selectedLabel} data-testid="drawn-region-map" />
       <figcaption>{label}</figcaption>
     </figure>
   );
 }
 
 export default function DrawnRegionMap({ model, look, target }) {
+  const { t } = useI18n();
   if (typeof target !== 'number' || !model?.paint?.labels) return null;
+  const front = model.view === 'both' ? t('drawnFrontView') : t('drawnPicture');
   return (
     <div className="drawn-region-maps">
-      <MapCanvas paint={model.paint} look={look} target={target} label={model.view === 'both' ? '앞모습' : '그림'} />
-      {model.view === 'both' && model.sideFront && <MapCanvas paint={model.sideFront} look={look} target={target} label="옆모습" />}
+      <MapCanvas paint={model.paint} look={look} target={target} label={front} selectedLabel={t('drawnSelectedRegion', { view: front })} />
+      {model.view === 'both' && model.sideFront && <MapCanvas paint={model.sideFront} look={look} target={target} label={t('drawnSideView')} selectedLabel={t('drawnSelectedRegion', { view: t('drawnSideView') })} />}
     </div>
   );
 }

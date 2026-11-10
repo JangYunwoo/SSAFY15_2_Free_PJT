@@ -10,7 +10,7 @@ class MainStoryCampaignTest {
     @Test
     void actsRunInOrderAndEachNeedsThePreviousOne() {
         assertThat(MainStoryCampaign.ACTS).extracting(MainStoryCampaign.Act::code)
-                .containsExactly("PROLOGUE", "ACT1", "ACT2", "ACT3", "ACT4", "ACT5", "FINALE");
+                .containsExactly("PROLOGUE", "ACT1", "ACT2", "ACT3", "ACT5", "FINALE");
         for (int i = 0; i < MainStoryCampaign.ACTS.size(); i++) {
             String expected = i == 0 ? null : MainStoryCampaign.ACTS.get(i - 1).code();
             assertThat(MainStoryCampaign.ACTS.get(i).prerequisite()).isEqualTo(expected);
@@ -23,7 +23,7 @@ class MainStoryCampaignTest {
                 .containsExactly("PROLOGUE", "ACT1", "ACT2", "ACT2", "ACT3", "ACT3");
         assertThat(MainStoryCampaign.actOf(3, "PAUSED", null)).isEqualTo("ACT2");
         assertThat(MainStoryCampaign.actOf(6, "COMPLETED", null)).isEqualTo("ACT3");
-        assertThat(MainStoryCampaign.actOf(6, "COMPLETED", "ACT4")).isEqualTo("ACT4");
+        assertThat(MainStoryCampaign.actOf(6, "COMPLETED", "ACT4")).isEqualTo("ACT5");
     }
 
     @Test

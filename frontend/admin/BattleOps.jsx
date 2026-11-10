@@ -163,20 +163,21 @@ function EndForm({ m, api, onClose, onDone }) {
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const ok = battleEndReason(reason) !== null;
+  // 메모는 선택 (작업지시 6번): 비우면 작업 이름 · 위험한 작업이라 최종 확인은 유지
+  const ok = reason.trim() === '' || battleEndReason(reason) !== null;
   const submit = async (e) => {
     e.preventDefault();
     if (!ok || busy) return;
     if (!(await askConfirm(`${m.roomName} (${phaseLabel(m.phase)}) 경기를 강제 종료할까요? 기록 · 경험치가 남지 않아요.`, { danger: true, twice: true, confirmText: '강제 종료' }))) return;
     setBusy(true);
-    api.end(m.id, reason)
+    api.end(m.id, battleEndReason(reason) ?? '관리자 강제 종료')
       .then((r) => onDone(endResultText(r)))
       .catch((err) => { setError(err?.message || '강제 종료하지 못했어요.'); setBusy(false); });
   };
   return (
     <form onSubmit={submit} onClick={(e) => e.stopPropagation()}>
       <label>
-        강제 종료 사유 (2~{BATTLE_REASON_MAX}자, 감사 로그에 남아요)
+        메모 (선택, {BATTLE_REASON_MAX}자까지 · 비우면 '관리자 강제 종료')
         <input value={reason} maxLength={BATTLE_REASON_MAX * 2} onChange={(e) => setReason(e.target.value)} autoFocus />
       </label>
       {error && <p className="error">{error}</p>}

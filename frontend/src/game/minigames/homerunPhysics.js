@@ -1,5 +1,9 @@
 import * as CANNON from 'cannon-es';
 
+const FIXED_STEP = 1 / 120;
+const MAX_SUBSTEPS = 12;
+const ACCUMULATOR_EPSILON = 1e-12;
+
 export class HomerunPhysics {
   constructor() {
     this.world = new CANNON.World({ gravity: new CANNON.Vec3(0, -18, 0) });
@@ -52,7 +56,17 @@ export class HomerunPhysics {
   }
 
   step(dt) {
-    if (this.active) this.world.step(1 / 120, Math.min(dt, 0.1), 12);
+    if (this.active) {
+      this.world.accumulator += Math.min(Math.max(dt, 0), 0.1);
+      const available = Math.floor((this.world.accumulator + ACCUMULATOR_EPSILON) / FIXED_STEP);
+      const substeps = Math.min(available, MAX_SUBSTEPS);
+      for (let i = 0; i < substeps; i++) this.world.step(FIXED_STEP);
+      this.world.accumulator -= substeps * FIXED_STEP;
+      if (substeps === MAX_SUBSTEPS && this.world.accumulator >= FIXED_STEP) {
+        this.world.accumulator %= FIXED_STEP;
+      }
+      if (Math.abs(this.world.accumulator) < ACCUMULATOR_EPSILON) this.world.accumulator = 0;
+    }
     return { position: this.body.position, quaternion: this.body.quaternion, distance: this.distance };
   }
 }

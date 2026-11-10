@@ -18,7 +18,7 @@ const catalog = JSON.parse(readFileSync(join(ROOT, 'backend/src/main/resources/f
 const SEED = 20261031;
 const DRAWS = 10_000;
 const DAILY_CAP = 1_500; // DailyFishSaleCap 기본값
-const TARGET_LAND_HOURLY = 900; // IncomeSource.FISHING.hourlyIncome
+const TARGET_LAND_HOURLY = 9000; // IncomeSource.FISHING.hourlyIncome
 
 // ---- 한 번 던지기 시간 모델 (초) ----
 // 힘 모으기 · 날아감 · 입질 대기 · 반응 · 릴 감기 · 끌어올림 · 회수 · 결과 표시
@@ -180,7 +180,7 @@ function simulate(entries, access, seed) {
 function checkCatalog() {
   const errors = [];
   const sp = catalog.species;
-  if (sp.length !== 51) errors.push(`어종 수 ${sp.length} ≠ 51`);
+  if (sp.length !== 200) errors.push(`어종 수 ${sp.length} ≠ 200`);
   const codes = new Set(sp.map((s) => s.code));
   if (codes.size !== sp.length) errors.push('code 중복');
   for (const c of ['MINNOW', 'ANCHOVY', 'JACK_MACKEREL', 'MACKEREL', 'ROCKFISH', 'SEA_BREAM'])
@@ -304,7 +304,7 @@ for (const s of [...catalog.species].sort((a, b) => a.rank - b.rank))
   out.push(`| ${s.rank} | ${s.grade} | \`${s.code}\` | ${s.name} | ${s.basePrice} | ${catalog.sizeClasses.map((c) => price(s, c)).join(' | ')} |`);
 out.push('');
 
-if (landAvg < TARGET_LAND_HOURLY * 0.9 || landAvg > TARGET_LAND_HOURLY * 1.1) errors.push(`육지 평균 ${fmt(landAvg)} 이 900±10% 밖`);
+if (landAvg < TARGET_LAND_HOURLY * 0.9 || landAvg > TARGET_LAND_HOURLY * 1.1) errors.push(`육지 평균 ${fmt(landAvg)} 이 ${TARGET_LAND_HOURLY}±10% 밖`);
 // 배도 물가와 같은 어종 · 같은 등급표라 더 벌지 않는다. 그래도 비용을 빼고 남아야 한다
 if (!(avgNet(coastal) > TARGET_LAND_HOURLY * 0.5 && avgNet(offshore) > TARGET_LAND_HOURLY * 0.5)) errors.push('배 순수입이 목표의 절반도 안 됨');
 

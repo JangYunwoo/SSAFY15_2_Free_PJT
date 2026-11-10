@@ -101,3 +101,24 @@ test('남의 이름표 이름은 서버 전체 닉네임 · 텍스트로만 그�
   assert.doesNotMatch(others, /innerHTML/);
   assert.match(css, /\.nname \{[^}]*max-width: min\(88vw, 420px\);[^}]*text-overflow: ellipsis;/);
 });
+
+test('머리 위 상태 배지 (작업지시 4번 운전면허): 칭호 앞에 붙고, 모르는 값 · 없음이면 칭호만', async () => {
+  const { withStatus, STATUS_BADGES } = await import('../src/game/titleSync.js');
+  assert.equal(withStatus('', 'license_testing'), '🚦 면허 시험 중');
+  assert.equal(withStatus('낚시왕', 'license_failed'), '❌ 면허 불합격 · 낚시왕');
+  assert.equal(withStatus('낚시왕', null), '낚시왕');
+  assert.equal(withStatus('', 'hacked'), '');
+  for (const k of ['license_training', 'license_testing', 'license_failed', 'license_retry', 'license_done']) assert.ok(STATUS_BADGES[k], k);
+});
+
+test('다른 주민 이름표 · 섬 메시지 · 관리자: 상태를 받아 그린다', async () => {
+  const { readFileSync } = await import('node:fs');
+  const others = readFileSync(new URL('../src/game/others.js', import.meta.url), 'utf8');
+  const net = readFileSync(new URL('../src/game/net.js', import.meta.url), 'utf8');
+  const agents = readFileSync(new URL('../admin/Agents.jsx', import.meta.url), 'utf8');
+  assert.match(others, /withStatus\(baseTitle, r\.status\)/);
+  assert.match(others, /r\.status = p\.st \?\? null/);
+  assert.match(net, /case 'status': this\.on\.status/);
+  assert.match(agents, /\/admin\/agents\/licenses/);
+  for (const w of ['운전면허 진행', '불합격 사유', '재시도']) assert.match(agents, new RegExp(w));
+});

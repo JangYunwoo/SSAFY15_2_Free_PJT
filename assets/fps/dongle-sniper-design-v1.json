@@ -1,0 +1,3520 @@
+{
+  "schema": 1,
+  "id": "sniper",
+  "sourceGlb": "frontend/public/fps-assets/dongle-sniper-v1.glb",
+  "reference": "assets/fps/blueprints/sniper.png",
+  "referenceSha": "e5839f16fd1622134b51313a09b7005cce86f2f781b051b1a2d4f5d53c6355dc",
+  "blend": "assets/fps/dongle-sniper-design-v1.blend",
+  "glb": "frontend/public/fps-assets/dongle-sniper-design-v1.glb",
+  "primaryPanel": {
+    "view": "side",
+    "rectPx": [
+      36,
+      115,
+      1608,
+      451
+    ]
+  },
+  "secondaryPanels": [
+    [
+      22,
+      645,
+      655,
+      278
+    ],
+    [
+      730,
+      651,
+      216,
+      270
+    ],
+    [
+      1003,
+      634,
+      632,
+      296
+    ]
+  ],
+  "registration": {
+    "originPx": [
+      50,
+      310
+    ],
+    "zAtOrigin": -1.11,
+    "yAtOrigin": 0.025,
+    "unitsPerPixel": [
+      0.000949685534591195,
+      0.0008482142857142857
+    ],
+    "note": "Main side image fitted to frozen muzzle and original length. Height calibrated separately so the original central sight axis remains open."
+  },
+  "materials": {
+    "jade": {
+      "color": [
+        0.15,
+        0.33,
+        0.19
+      ],
+      "metallic": 0.15,
+      "roughness": 0.37
+    },
+    "jadeLight": {
+      "color": [
+        0.27,
+        0.43,
+        0.25
+      ],
+      "metallic": 0.12,
+      "roughness": 0.4
+    },
+    "brass": {
+      "color": [
+        0.82,
+        0.46,
+        0.12
+      ],
+      "metallic": 0.62,
+      "roughness": 0.32
+    },
+    "wood": {
+      "color": [
+        0.3,
+        0.09,
+        0.035
+      ],
+      "roughness": 0.45
+    },
+    "grain": {
+      "color": [
+        0.41,
+        0.15,
+        0.055
+      ],
+      "roughness": 0.47
+    },
+    "leather": {
+      "color": [
+        0.24,
+        0.105,
+        0.035
+      ],
+      "roughness": 0.68
+    },
+    "amber": {
+      "color": [
+        1,
+        0.52,
+        0.03
+      ],
+      "emission": [
+        1,
+        0.32,
+        0.01
+      ],
+      "roughness": 0.25
+    },
+    "cream": {
+      "color": [
+        0.8,
+        0.67,
+        0.43
+      ],
+      "roughness": 0.62
+    },
+    "canvas": {
+      "color": [
+        0.64,
+        0.48,
+        0.27
+      ],
+      "roughness": 0.85
+    },
+    "bamboo": {
+      "color": [
+        0.62,
+        0.39,
+        0.15
+      ],
+      "roughness": 0.52
+    },
+    "dark": {
+      "color": [
+        0.035,
+        0.065,
+        0.045
+      ],
+      "roughness": 0.46
+    }
+  },
+  "partrecipes": {
+    "jade receiver": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          778,
+          270
+        ],
+        [
+          1190,
+          266
+        ],
+        [
+          1230,
+          294
+        ],
+        [
+          1208,
+          353
+        ],
+        [
+          1120,
+          381
+        ],
+        [
+          867,
+          405
+        ],
+        [
+          818,
+          374
+        ],
+        [
+          793,
+          324
+        ]
+      ],
+      "depth": 0.09,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "walnut fore end": {
+      "kind": "contour",
+      "owner": "forestock",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          549,
+          298
+        ],
+        [
+          774,
+          299
+        ],
+        [
+          806,
+          326
+        ],
+        [
+          844,
+          358
+        ],
+        [
+          875,
+          366
+        ],
+        [
+          865,
+          404
+        ],
+        [
+          772,
+          395
+        ],
+        [
+          646,
+          376
+        ],
+        [
+          565,
+          367
+        ],
+        [
+          546,
+          342
+        ]
+      ],
+      "depth": 0.082,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "slender barrel": {
+      "kind": "tube",
+      "owner": "long barrel",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          72,
+          308
+        ],
+        [
+          548,
+          308
+        ]
+      ],
+      "radius": 0.018,
+      "x": 0,
+      "segments": 12,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle brass opening": {
+      "kind": "ring",
+      "owner": "muzzle collar",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        62,
+        308
+      ],
+      "radii": [
+        45,
+        45
+      ],
+      "innerRadii": [
+        30,
+        30
+      ],
+      "depth": 0.052,
+      "x": 0,
+      "segments": 40,
+      "bevel": 0.001,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 7,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "fore end collar": {
+      "kind": "ring",
+      "owner": "forestock",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        522,
+        308
+      ],
+      "radii": [
+        34,
+        41
+      ],
+      "innerRadii": [
+        22,
+        29
+      ],
+      "depth": 0.05,
+      "x": 0,
+      "segments": 40,
+      "bevel": 0.001,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "upper walnut neck": {
+      "kind": "contour",
+      "owner": "long walnut stock",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1181,
+          300
+        ],
+        [
+          1250,
+          317
+        ],
+        [
+          1292,
+          343
+        ],
+        [
+          1342,
+          313
+        ],
+        [
+          1440,
+          318
+        ],
+        [
+          1436,
+          360
+        ],
+        [
+          1320,
+          388
+        ],
+        [
+          1207,
+          362
+        ]
+      ],
+      "depth": 0.074,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "continuous upper thumbhole rail": {
+      "kind": "contour",
+      "owner": "long walnut stock",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1210,
+          310
+        ],
+        [
+          1280,
+          323
+        ],
+        [
+          1350,
+          330
+        ],
+        [
+          1435,
+          313
+        ],
+        [
+          1440,
+          345
+        ],
+        [
+          1350,
+          366
+        ],
+        [
+          1260,
+          357
+        ]
+      ],
+      "depth": 0.075,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "thumbhole wood loop": {
+      "kind": "ring",
+      "owner": "long walnut stock",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        1266,
+        423
+      ],
+      "radii": [
+        112,
+        103
+      ],
+      "innerRadii": [
+        57,
+        58
+      ],
+      "depth": 0.073,
+      "x": 0,
+      "segments": 40,
+      "bevel": 0.001,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "broad walnut shoulder": {
+      "kind": "contour",
+      "owner": "long walnut stock",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1343,
+          345
+        ],
+        [
+          1433,
+          319
+        ],
+        [
+          1543,
+          313
+        ],
+        [
+          1612,
+          339
+        ],
+        [
+          1620,
+          535
+        ],
+        [
+          1536,
+          517
+        ],
+        [
+          1440,
+          470
+        ],
+        [
+          1347,
+          476
+        ],
+        [
+          1326,
+          445
+        ]
+      ],
+      "depth": 0.08,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "brass shoulder cap": {
+      "kind": "contour",
+      "owner": "long walnut stock",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1594,
+          330
+        ],
+        [
+          1620,
+          341
+        ],
+        [
+          1635,
+          378
+        ],
+        [
+          1630,
+          514
+        ],
+        [
+          1614,
+          541
+        ],
+        [
+          1597,
+          530
+        ],
+        [
+          1605,
+          404
+        ]
+      ],
+      "depth": 0.087,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "raised cheek pad": {
+      "kind": "contour",
+      "owner": "long walnut stock",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1345,
+          283
+        ],
+        [
+          1436,
+          252
+        ],
+        [
+          1515,
+          258
+        ],
+        [
+          1560,
+          284
+        ],
+        [
+          1532,
+          327
+        ],
+        [
+          1450,
+          351
+        ],
+        [
+          1370,
+          350
+        ],
+        [
+          1339,
+          321
+        ]
+      ],
+      "depth": 0.084,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cheek gold piping": {
+      "kind": "tube",
+      "owner": "long walnut stock",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1345,
+          296
+        ],
+        [
+          1342,
+          323
+        ],
+        [
+          1380,
+          350
+        ],
+        [
+          1450,
+          357
+        ],
+        [
+          1530,
+          334
+        ],
+        [
+          1555,
+          294
+        ]
+      ],
+      "radius": 0.004,
+      "x": -0.044,
+      "segments": 12,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cheek stitch 0": {
+      "kind": "tube",
+      "owner": "long walnut stock",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1366,
+          326
+        ],
+        [
+          1373,
+          329
+        ]
+      ],
+      "radius": 0.0018,
+      "x": -0.046,
+      "segments": 12,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cheek stitch 1": {
+      "kind": "tube",
+      "owner": "long walnut stock",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1384,
+          329
+        ],
+        [
+          1391,
+          332
+        ]
+      ],
+      "radius": 0.0018,
+      "x": -0.046,
+      "segments": 12,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cheek stitch 2": {
+      "kind": "tube",
+      "owner": "long walnut stock",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1402,
+          332
+        ],
+        [
+          1409,
+          335
+        ]
+      ],
+      "radius": 0.0018,
+      "x": -0.046,
+      "segments": 12,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cheek stitch 3": {
+      "kind": "tube",
+      "owner": "long walnut stock",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1420,
+          326
+        ],
+        [
+          1427,
+          329
+        ]
+      ],
+      "radius": 0.0018,
+      "x": -0.046,
+      "segments": 12,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cheek stitch 4": {
+      "kind": "tube",
+      "owner": "long walnut stock",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1438,
+          329
+        ],
+        [
+          1445,
+          332
+        ]
+      ],
+      "radius": 0.0018,
+      "x": -0.046,
+      "segments": 12,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cheek stitch 5": {
+      "kind": "tube",
+      "owner": "long walnut stock",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1456,
+          332
+        ],
+        [
+          1463,
+          335
+        ]
+      ],
+      "radius": 0.0018,
+      "x": -0.046,
+      "segments": 12,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cheek stitch 6": {
+      "kind": "tube",
+      "owner": "long walnut stock",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1474,
+          326
+        ],
+        [
+          1481,
+          329
+        ]
+      ],
+      "radius": 0.0018,
+      "x": -0.046,
+      "segments": 12,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cheek stitch 7": {
+      "kind": "tube",
+      "owner": "long walnut stock",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1492,
+          329
+        ],
+        [
+          1499,
+          332
+        ]
+      ],
+      "radius": 0.0018,
+      "x": -0.046,
+      "segments": 12,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cheek stitch 8": {
+      "kind": "tube",
+      "owner": "long walnut stock",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1510,
+          332
+        ],
+        [
+          1517,
+          335
+        ]
+      ],
+      "radius": 0.0018,
+      "x": -0.046,
+      "segments": 12,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "open brass trigger guard": {
+      "kind": "ring",
+      "owner": "grip",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        1110,
+        433
+      ],
+      "radii": [
+        83,
+        67
+      ],
+      "innerRadii": [
+        66,
+        50
+      ],
+      "depth": 0.023,
+      "x": 0,
+      "segments": 40,
+      "bevel": 0.001,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "small curved trigger": {
+      "kind": "contour",
+      "owner": "grip",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1091,
+          375
+        ],
+        [
+          1108,
+          382
+        ],
+        [
+          1118,
+          408
+        ],
+        [
+          1109,
+          427
+        ],
+        [
+          1098,
+          431
+        ],
+        [
+          1102,
+          411
+        ]
+      ],
+      "depth": 0.018,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "short separate magazine": {
+      "kind": "contour",
+      "owner": "sniper magazine",
+      "material": "jade",
+      "animationOwner": "magazine",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          901,
+          398
+        ],
+        [
+          1009,
+          390
+        ],
+        [
+          994,
+          482
+        ],
+        [
+          879,
+          471
+        ]
+      ],
+      "depth": 0.068,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 7,
+      "originalMeshSlot": 6,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "magazine brass shoe": {
+      "kind": "contour",
+      "owner": "sniper magazine",
+      "material": "brass",
+      "animationOwner": "magazine",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          881,
+          464
+        ],
+        [
+          997,
+          477
+        ],
+        [
+          993,
+          497
+        ],
+        [
+          875,
+          482
+        ]
+      ],
+      "depth": 0.074,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 7,
+      "originalMeshSlot": 6,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "magazine groove 0": {
+      "kind": "tube",
+      "owner": "sniper magazine",
+      "material": "jadeLight",
+      "animationOwner": "magazine",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          918,
+          406
+        ],
+        [
+          907,
+          456
+        ]
+      ],
+      "radius": 0.002,
+      "x": -0.036,
+      "segments": 12,
+      "originalNodeIndex": 7,
+      "originalMeshSlot": 6,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "magazine groove 1": {
+      "kind": "tube",
+      "owner": "sniper magazine",
+      "material": "jadeLight",
+      "animationOwner": "magazine",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          942,
+          406
+        ],
+        [
+          931,
+          456
+        ]
+      ],
+      "radius": 0.002,
+      "x": -0.036,
+      "segments": 12,
+      "originalNodeIndex": 7,
+      "originalMeshSlot": 6,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "magazine groove 2": {
+      "kind": "tube",
+      "owner": "sniper magazine",
+      "material": "jadeLight",
+      "animationOwner": "magazine",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          966,
+          406
+        ],
+        [
+          955,
+          456
+        ]
+      ],
+      "radius": 0.002,
+      "x": -0.036,
+      "segments": 12,
+      "originalNodeIndex": 7,
+      "originalMeshSlot": 6,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bolt decorative plate": {
+      "kind": "contour",
+      "owner": "bolt handle",
+      "material": "brass",
+      "animationOwner": "bolt",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          906,
+          317
+        ],
+        [
+          1044,
+          316
+        ],
+        [
+          1066,
+          329
+        ],
+        [
+          1045,
+          348
+        ],
+        [
+          910,
+          345
+        ]
+      ],
+      "depth": 0.013,
+      "x": -0.052,
+      "bevel": 0.002,
+      "originalNodeIndex": 0,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bolt",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "bolt round handle": {
+      "kind": "ellipsoid",
+      "owner": "bolt handle",
+      "material": "brass",
+      "animationOwner": "bolt",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        1056,
+        332
+      ],
+      "radii": [
+        24,
+        22
+      ],
+      "depth": 0.025,
+      "x": -0.068,
+      "originalNodeIndex": 0,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "bolt",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "hollow stepped optic 0": {
+      "kind": "ring",
+      "owner": "hollow scope",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        810,
+        198
+      ],
+      "radii": [
+        62,
+        62
+      ],
+      "innerRadii": [
+        30,
+        30
+      ],
+      "depth": 0.11,
+      "x": 0,
+      "segments": 40,
+      "bevel": 0.001,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 4,
+      "originalMeshSlot": 3,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "hollow stepped optic 1": {
+      "kind": "ring",
+      "owner": "hollow scope",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        905,
+        198
+      ],
+      "radii": [
+        43,
+        43
+      ],
+      "innerRadii": [
+        31,
+        31
+      ],
+      "depth": 0.11,
+      "x": 0,
+      "segments": 40,
+      "bevel": 0.001,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 4,
+      "originalMeshSlot": 3,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "hollow stepped optic 2": {
+      "kind": "ring",
+      "owner": "hollow scope",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        1010,
+        198
+      ],
+      "radii": [
+        41,
+        41
+      ],
+      "innerRadii": [
+        32,
+        32
+      ],
+      "depth": 0.1,
+      "x": 0,
+      "segments": 40,
+      "bevel": 0.001,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 4,
+      "originalMeshSlot": 3,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "hollow stepped optic 3": {
+      "kind": "ring",
+      "owner": "hollow scope",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        1122,
+        198
+      ],
+      "radii": [
+        37,
+        37
+      ],
+      "innerRadii": [
+        33,
+        33
+      ],
+      "depth": 0.08,
+      "x": 0,
+      "segments": 40,
+      "bevel": 0.001,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 4,
+      "originalMeshSlot": 3,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "hollow stepped optic 4": {
+      "kind": "ring",
+      "owner": "hollow scope",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        1212,
+        198
+      ],
+      "radii": [
+        40,
+        40
+      ],
+      "innerRadii": [
+        34,
+        34
+      ],
+      "depth": 0.065,
+      "x": 0,
+      "segments": 40,
+      "bevel": 0.001,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 4,
+      "originalMeshSlot": 3,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "continuous hollow optic neck": {
+      "kind": "ring",
+      "owner": "hollow scope",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        1100,
+        198
+      ],
+      "radii": [
+        35,
+        35
+      ],
+      "innerRadii": [
+        29,
+        29
+      ],
+      "depth": 0.25,
+      "x": 0,
+      "segments": 40,
+      "bevel": 0.001,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 4,
+      "originalMeshSlot": 3,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "optic foot 0": {
+      "kind": "contour",
+      "owner": "scope mount",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          954,
+          238
+        ],
+        [
+          986,
+          238
+        ],
+        [
+          988,
+          273
+        ],
+        [
+          952,
+          273
+        ]
+      ],
+      "depth": 0.072,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "optic foot 1": {
+      "kind": "contour",
+      "owner": "scope mount.001",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1166,
+          238
+        ],
+        [
+          1198,
+          238
+        ],
+        [
+          1200,
+          273
+        ],
+        [
+          1164,
+          273
+        ]
+      ],
+      "depth": 0.072,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 11,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "turret round top": {
+      "kind": "ellipsoid",
+      "owner": "scope elevation turret",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        1074,
+        144
+      ],
+      "radii": [
+        41,
+        15
+      ],
+      "depth": 0.068,
+      "x": 0,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "turret short stem": {
+      "kind": "contour",
+      "owner": "scope elevation turret",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1049,
+          148
+        ],
+        [
+          1098,
+          148
+        ],
+        [
+          1097,
+          173
+        ],
+        [
+          1049,
+          173
+        ]
+      ],
+      "depth": 0.055,
+      "x": 0,
+      "bevel": 0.002,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "fore grain -1 0": {
+      "kind": "tube",
+      "owner": "forestock",
+      "material": "grain",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          568,
+          330
+        ],
+        [
+          632,
+          338
+        ],
+        [
+          685,
+          332
+        ],
+        [
+          747,
+          341
+        ],
+        [
+          789,
+          338
+        ]
+      ],
+      "radius": 0.0018,
+      "x": -0.043,
+      "segments": 12,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "fore grain -1 1": {
+      "kind": "tube",
+      "owner": "forestock",
+      "material": "grain",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          568,
+          346
+        ],
+        [
+          632,
+          354
+        ],
+        [
+          685,
+          348
+        ],
+        [
+          747,
+          357
+        ],
+        [
+          789,
+          354
+        ]
+      ],
+      "radius": 0.0018,
+      "x": -0.043,
+      "segments": 12,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "fore grain -1 2": {
+      "kind": "tube",
+      "owner": "forestock",
+      "material": "grain",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          568,
+          365
+        ],
+        [
+          632,
+          373
+        ],
+        [
+          685,
+          367
+        ],
+        [
+          747,
+          376
+        ],
+        [
+          789,
+          373
+        ]
+      ],
+      "radius": 0.0018,
+      "x": -0.043,
+      "segments": 12,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock grain -1": {
+      "kind": "tube",
+      "owner": "long walnut stock",
+      "material": "grain",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1362,
+          396
+        ],
+        [
+          1430,
+          378
+        ],
+        [
+          1490,
+          393
+        ],
+        [
+          1560,
+          374
+        ],
+        [
+          1606,
+          390
+        ]
+      ],
+      "radius": 0.002,
+      "x": -0.042,
+      "segments": 12,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock leaf -1 0": {
+      "kind": "contour",
+      "owner": "long walnut stock",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1461,
+          398.5
+        ],
+        [
+          1468.6,
+          385.2
+        ],
+        [
+          1499,
+          375.7
+        ],
+        [
+          1491.4,
+          390.9
+        ]
+      ],
+      "depth": 0.003,
+      "x": -0.044,
+      "bevel": 0.002,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock leaf -1 1": {
+      "kind": "contour",
+      "owner": "long walnut stock",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1491,
+          434.5
+        ],
+        [
+          1498.6,
+          421.2
+        ],
+        [
+          1529,
+          411.7
+        ],
+        [
+          1521.4,
+          426.9
+        ]
+      ],
+      "depth": 0.003,
+      "x": -0.044,
+      "bevel": 0.002,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock leaf -1 2": {
+      "kind": "contour",
+      "owner": "long walnut stock",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1523,
+          477.5
+        ],
+        [
+          1530.6,
+          464.2
+        ],
+        [
+          1561,
+          454.7
+        ],
+        [
+          1553.4,
+          469.9
+        ]
+      ],
+      "depth": 0.003,
+      "x": -0.044,
+      "bevel": 0.002,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock leaf -1 3": {
+      "kind": "contour",
+      "owner": "long walnut stock",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1443,
+          449.5
+        ],
+        [
+          1450.6,
+          436.2
+        ],
+        [
+          1481,
+          426.7
+        ],
+        [
+          1473.4,
+          441.9
+        ]
+      ],
+      "depth": 0.003,
+      "x": -0.044,
+      "bevel": 0.002,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas pouch body -1": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "canvas",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1104,
+          359
+        ],
+        [
+          1191,
+          357
+        ],
+        [
+          1211,
+          385
+        ],
+        [
+          1200,
+          439
+        ],
+        [
+          1180,
+          449
+        ],
+        [
+          1112,
+          433
+        ],
+        [
+          1095,
+          400
+        ]
+      ],
+      "depth": 0.065,
+      "x": -0.072,
+      "bevel": 0.002,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas pouch flap -1": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1101,
+          355
+        ],
+        [
+          1192,
+          356
+        ],
+        [
+          1199,
+          384
+        ],
+        [
+          1155,
+          409
+        ],
+        [
+          1101,
+          385
+        ]
+      ],
+      "depth": 0.009,
+      "x": -0.102,
+      "bevel": 0.002,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "pouch clasp -1": {
+      "kind": "ellipsoid",
+      "owner": "receiver",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        1158,
+        402
+      ],
+      "radii": [
+        12,
+        12
+      ],
+      "depth": 0.012,
+      "x": -0.108,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "pouch leaf -1 0": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1129,
+          381.5
+        ],
+        [
+          1133.4,
+          373.8
+        ],
+        [
+          1151,
+          368.3
+        ],
+        [
+          1146.6,
+          377.1
+        ]
+      ],
+      "depth": 0.003,
+      "x": -0.11,
+      "bevel": 0.002,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "pouch leaf -1 1": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1153,
+          381.5
+        ],
+        [
+          1157.4,
+          373.8
+        ],
+        [
+          1175,
+          368.3
+        ],
+        [
+          1170.6,
+          377.1
+        ]
+      ],
+      "depth": 0.003,
+      "x": -0.11,
+      "bevel": 0.002,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "fore grain 1 0": {
+      "kind": "tube",
+      "owner": "forestock",
+      "material": "grain",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          568,
+          330
+        ],
+        [
+          632,
+          338
+        ],
+        [
+          685,
+          332
+        ],
+        [
+          747,
+          341
+        ],
+        [
+          789,
+          338
+        ]
+      ],
+      "radius": 0.0018,
+      "x": 0.043,
+      "segments": 12,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "fore grain 1 1": {
+      "kind": "tube",
+      "owner": "forestock",
+      "material": "grain",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          568,
+          346
+        ],
+        [
+          632,
+          354
+        ],
+        [
+          685,
+          348
+        ],
+        [
+          747,
+          357
+        ],
+        [
+          789,
+          354
+        ]
+      ],
+      "radius": 0.0018,
+      "x": 0.043,
+      "segments": 12,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "fore grain 1 2": {
+      "kind": "tube",
+      "owner": "forestock",
+      "material": "grain",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          568,
+          365
+        ],
+        [
+          632,
+          373
+        ],
+        [
+          685,
+          367
+        ],
+        [
+          747,
+          376
+        ],
+        [
+          789,
+          373
+        ]
+      ],
+      "radius": 0.0018,
+      "x": 0.043,
+      "segments": 12,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock grain 1": {
+      "kind": "tube",
+      "owner": "long walnut stock",
+      "material": "grain",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1362,
+          396
+        ],
+        [
+          1430,
+          378
+        ],
+        [
+          1490,
+          393
+        ],
+        [
+          1560,
+          374
+        ],
+        [
+          1606,
+          390
+        ]
+      ],
+      "radius": 0.002,
+      "x": 0.042,
+      "segments": 12,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock leaf 1 0": {
+      "kind": "contour",
+      "owner": "long walnut stock",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1461,
+          398.5
+        ],
+        [
+          1468.6,
+          385.2
+        ],
+        [
+          1499,
+          375.7
+        ],
+        [
+          1491.4,
+          390.9
+        ]
+      ],
+      "depth": 0.003,
+      "x": 0.044,
+      "bevel": 0.002,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock leaf 1 1": {
+      "kind": "contour",
+      "owner": "long walnut stock",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1491,
+          434.5
+        ],
+        [
+          1498.6,
+          421.2
+        ],
+        [
+          1529,
+          411.7
+        ],
+        [
+          1521.4,
+          426.9
+        ]
+      ],
+      "depth": 0.003,
+      "x": 0.044,
+      "bevel": 0.002,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock leaf 1 2": {
+      "kind": "contour",
+      "owner": "long walnut stock",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1523,
+          477.5
+        ],
+        [
+          1530.6,
+          464.2
+        ],
+        [
+          1561,
+          454.7
+        ],
+        [
+          1553.4,
+          469.9
+        ]
+      ],
+      "depth": 0.003,
+      "x": 0.044,
+      "bevel": 0.002,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock leaf 1 3": {
+      "kind": "contour",
+      "owner": "long walnut stock",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1443,
+          449.5
+        ],
+        [
+          1450.6,
+          436.2
+        ],
+        [
+          1481,
+          426.7
+        ],
+        [
+          1473.4,
+          441.9
+        ]
+      ],
+      "depth": 0.003,
+      "x": 0.044,
+      "bevel": 0.002,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas pouch body 1": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "canvas",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1104,
+          359
+        ],
+        [
+          1191,
+          357
+        ],
+        [
+          1211,
+          385
+        ],
+        [
+          1200,
+          439
+        ],
+        [
+          1180,
+          449
+        ],
+        [
+          1112,
+          433
+        ],
+        [
+          1095,
+          400
+        ]
+      ],
+      "depth": 0.065,
+      "x": 0.072,
+      "bevel": 0.002,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "canvas pouch flap 1": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1101,
+          355
+        ],
+        [
+          1192,
+          356
+        ],
+        [
+          1199,
+          384
+        ],
+        [
+          1155,
+          409
+        ],
+        [
+          1101,
+          385
+        ]
+      ],
+      "depth": 0.009,
+      "x": 0.102,
+      "bevel": 0.002,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "pouch clasp 1": {
+      "kind": "ellipsoid",
+      "owner": "receiver",
+      "material": "brass",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "center": [
+        1158,
+        402
+      ],
+      "radii": [
+        12,
+        12
+      ],
+      "depth": 0.012,
+      "x": 0.108,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "pouch leaf 1 0": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1129,
+          381.5
+        ],
+        [
+          1133.4,
+          373.8
+        ],
+        [
+          1151,
+          368.3
+        ],
+        [
+          1146.6,
+          377.1
+        ]
+      ],
+      "depth": 0.003,
+      "x": 0.11,
+      "bevel": 0.002,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "pouch leaf 1 1": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "jade",
+      "animationOwner": "weapon",
+      "evidence": "Measured main sniper image part boundary; depth fitted from lower top/front panels.",
+      "points": [
+        [
+          1153,
+          381.5
+        ],
+        [
+          1157.4,
+          373.8
+        ],
+        [
+          1175,
+          368.3
+        ],
+        [
+          1170.6,
+          377.1
+        ]
+      ],
+      "depth": 0.003,
+      "x": 0.11,
+      "bevel": 0.002,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    }
+  },
+  "retainedNodes": [],
+  "retentionReasons": {},
+  "distinctFeatures": [
+    "Long thin front barrel",
+    "Large open bell scope",
+    "Raised stitched cheek pad",
+    "Open rounded thumbhole neck",
+    "Attached canvas leaf pouch and short magazine"
+  ],
+  "masks": {},
+  "landmarks": {
+    "muzzle": [
+      50,
+      310
+    ],
+    "scopeBore": [
+      978,
+      198
+    ],
+    "stockHeel": [
+      1620,
+      532
+    ],
+    "magazineBase": [
+      945,
+      493
+    ]
+  },
+  "depthEvidence": [
+    "Lower top panel suggests receiver .09 wide and wood stock .075 wide. Scope front circular aperture controls .054 bore diameter. Pouch projects on both sides as inferred reverse."
+  ],
+  "limitations": [
+    "Secondary generated views disagree in perspective; the main side controls outline. Front/top cues guide depth, inferred reverse detail is mirrored.",
+    "Fine painted grain is represented by sculpted strokes rather than the source illustration texture. Original aim and motion anchors constrain the exterior fit."
+  ],
+  "renderCameras": {
+    "side": {
+      "orthographicScale": 1.7469604015350342,
+      "pixelProjectionBasis": [
+        [
+          41.560597345232964,
+          153.80555391311646
+        ],
+        [
+          42.0498825609684,
+          153.80555391311646
+        ],
+        [
+          41.560597345232964,
+          154.2425036430359
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "reverse": {
+      "orthographicScale": 1.7469604015350342,
+      "pixelProjectionBasis": [
+        [
+          858.4393858909607,
+          153.80555391311646
+        ],
+        [
+          857.950097322464,
+          153.80555391311646
+        ],
+        [
+          858.4393858909607,
+          154.2425036430359
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "top": {
+      "orthographicScale": 2.7802233695983887,
+      "pixelProjectionBasis": [
+        [
+          450.0,
+          43.356120586395264
+        ],
+        [
+          450.0,
+          43.66353750228882
+        ],
+        [
+          450.0,
+          43.356120586395264
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "underside": {
+      "orthographicScale": 2.7802233695983887,
+      "pixelProjectionBasis": [
+        [
+          450.0001072883606,
+          43.356192111968994
+        ],
+        [
+          450.0001072883606,
+          43.663644790649414
+        ],
+        [
+          450.0001072883606,
+          43.356192111968994
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "front": {
+      "orthographicScale": 0.6378796100616455,
+      "pixelProjectionBasis": [
+        [
+          449.9999463558197,
+          -100.3826379776001
+        ],
+        [
+          449.9999463558197,
+          -100.3826379776001
+        ],
+        [
+          449.9999463558197,
+          -99.1858720779419
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "three-quarter": {
+      "orthographicScale": 1.2573448419570923,
+      "pixelProjectionBasis": [
+        [
+          66.53513833880424,
+          266.4838671684265
+        ],
+        [
+          66.99451357126236,
+          266.29804372787476
+        ],
+        [
+          66.53513833880424,
+          267.04773902893066
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    }
+  },
+  "buildReport": {
+    "id": "sniper",
+    "sourceSha": "806b52359f06ffd6832f2575a3f4c82fc276037d40430b29bfc216db7a6f0836",
+    "outputSha": "c805e69b434a2528070b37aa278ef143ab8d3ce8c30acd73fedbceb4a7270f48",
+    "bytes": 2682012,
+    "originalBytesRetained": 80336,
+    "newTriangles": 30180,
+    "generatedSolidCount": 66,
+    "partTopology": [
+      {
+        "part": "jade receiver",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0034512695462296504
+      },
+      {
+        "part": "walnut fore end",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0015301940166865854
+      },
+      {
+        "part": "slender barrel",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00043939287283641755
+      },
+      {
+        "part": "muzzle brass opening",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00014722476606949668
+      },
+      {
+        "part": "fore end collar",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.508957483711771e-05
+      },
+      {
+        "part": "upper walnut neck",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0007591148810392331
+      },
+      {
+        "part": "continuous upper thumbhole rail",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0004188247645311588
+      },
+      {
+        "part": "thumbhole wood loop",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0015136918776278078
+      },
+      {
+        "part": "broad walnut shoulder",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0029675307824039384
+      },
+      {
+        "part": "brass shoulder cap",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0004008417064161956
+      },
+      {
+        "part": "raised cheek pad",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.001060237989856018
+      },
+      {
+        "part": "cheek gold piping",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.1612553265635546e-05
+      },
+      {
+        "part": "cheek stitch 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.91885868864973e-08
+      },
+      {
+        "part": "cheek stitch 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.918873796993917e-08
+      },
+      {
+        "part": "cheek stitch 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.918858827640026e-08
+      },
+      {
+        "part": "cheek stitch 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.918858688649722e-08
+      },
+      {
+        "part": "cheek stitch 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.918873796993975e-08
+      },
+      {
+        "part": "cheek stitch 5",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.918858827639989e-08
+      },
+      {
+        "part": "cheek stitch 6",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.918858688649762e-08
+      },
+      {
+        "part": "cheek stitch 7",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.918862736656163e-08
+      },
+      {
+        "part": "cheek stitch 8",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.9188628396299e-08
+      },
+      {
+        "part": "open brass trigger guard",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0001306847172317219
+      },
+      {
+        "part": "small curved trigger",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.0011424041355914e-05
+      },
+      {
+        "part": "short separate magazine",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0004854565077751266
+      },
+      {
+        "part": "magazine brass shoe",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.000130741528723988
+      },
+      {
+        "part": "magazine groove 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.241395944363484e-07
+      },
+      {
+        "part": "magazine groove 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.241395944363461e-07
+      },
+      {
+        "part": "magazine groove 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.241402931368273e-07
+      },
+      {
+        "part": "bolt decorative plate",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.4393999899263085e-05
+      },
+      {
+        "part": "bolt round handle",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.19144782318337e-05
+      },
+      {
+        "part": "hollow stepped optic 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0008159062785735749
+      },
+      {
+        "part": "hollow stepped optic 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0002459718034686256
+      },
+      {
+        "part": "hollow stepped optic 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00016537628988884604
+      },
+      {
+        "part": "hollow stepped optic 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.625685715434298e-05
+      },
+      {
+        "part": "hollow stepped optic 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.252656305689405e-05
+      },
+      {
+        "part": "continuous hollow optic neck",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00024176595422491665
+      },
+      {
+        "part": "optic foot 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.593239330545891e-05
+      },
+      {
+        "part": "optic foot 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.593239519584746e-05
+      },
+      {
+        "part": "turret round top",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.942904604692256e-05
+      },
+      {
+        "part": "turret short stem",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 5.125213922108001e-05
+      },
+      {
+        "part": "fore grain -1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.0431112109367623e-06
+      },
+      {
+        "part": "fore grain -1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.0431113097665303e-06
+      },
+      {
+        "part": "fore grain -1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.0431110201603625e-06
+      },
+      {
+        "part": "stock grain -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.804333860084626e-06
+      },
+      {
+        "part": "stock leaf -1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.481442569470781e-07
+      },
+      {
+        "part": "stock leaf -1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.481437570269486e-07
+      },
+      {
+        "part": "stock leaf -1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.481437773415684e-07
+      },
+      {
+        "part": "stock leaf -1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.481437121210856e-07
+      },
+      {
+        "part": "canvas pouch body -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00042721823072852314
+      },
+      {
+        "part": "canvas pouch flap -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.7129393609188277e-05
+      },
+      {
+        "part": "pouch clasp -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.868804767952984e-06
+      },
+      {
+        "part": "pouch leaf -1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.8432157910291535e-07
+      },
+      {
+        "part": "pouch leaf -1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.843215475219598e-07
+      },
+      {
+        "part": "fore grain 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.04311121093676e-06
+      },
+      {
+        "part": "fore grain 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.0431113097665324e-06
+      },
+      {
+        "part": "fore grain 1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.043111020160359e-06
+      },
+      {
+        "part": "stock grain 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.804333860084622e-06
+      },
+      {
+        "part": "stock leaf 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.481442426006431e-07
+      },
+      {
+        "part": "stock leaf 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.481437637123107e-07
+      },
+      {
+        "part": "stock leaf 1 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.481437620060623e-07
+      },
+      {
+        "part": "stock leaf 1 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.481437058158918e-07
+      },
+      {
+        "part": "canvas pouch body 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00042721822859782306
+      },
+      {
+        "part": "canvas pouch flap 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.7129393550419362e-05
+      },
+      {
+        "part": "pouch clasp 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.8688047679529853e-06
+      },
+      {
+        "part": "pouch leaf 1 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.8432158957072385e-07
+      },
+      {
+        "part": "pouch leaf 1 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.843215497999842e-07
+      }
+    ],
+    "retiredCosmeticNodes": [
+      "scope support",
+      "scope support.001",
+      "scope support.002",
+      "scope support.003"
+    ],
+    "retainedNodes": [],
+    "renderProof": {
+      "side": ".audit/fps-blueprint-pilot-sniper-side.png",
+      "cosmetic-side": ".audit/fps-blueprint-pilot-sniper-cosmetic-side.png",
+      "reverse": ".audit/fps-blueprint-pilot-sniper-reverse.png",
+      "top": ".audit/fps-blueprint-pilot-sniper-top.png",
+      "underside": ".audit/fps-blueprint-pilot-sniper-underside.png",
+      "front": ".audit/fps-blueprint-pilot-sniper-front.png",
+      "three-quarter": ".audit/fps-blueprint-pilot-sniper-three-quarter.png",
+      "Reload-0.5": ".audit/fps-blueprint-pilot-sniper-reload-0.5.png",
+      "Reload-1.0": ".audit/fps-blueprint-pilot-sniper-reload-1.0.png"
+    },
+    "nodeJsonExact": true,
+    "originalAccessorsExact": true,
+    "originalBinaryPrefixExact": true,
+    "sourceVisibleBounds": {
+      "min": [
+        -0.05999999865889549,
+        -0.20499999821186066,
+        -1.102500081062317
+      ],
+      "max": [
+        0.08749999850988388,
+        0.19300000369548798,
+        0.3400000035762787
+      ],
+      "dimensions": [
+        0.14749999716877937,
+        0.39800000190734863,
+        1.4425000846385956
+      ]
+    },
+    "outputVisibleBounds": {
+      "min": [
+        -0.11400000005960464,
+        -0.17018072307109833,
+        -1.1246038675308228
+      ],
+      "max": [
+        0.11400000005960464,
+        0.17852677404880524,
+        0.3952515721321106
+      ],
+      "dimensions": [
+        0.2280000001192093,
+        0.34870749711990356,
+        1.5198554396629333
+      ]
+    },
+    "dimensionRatios": [
+      1.5457627423430824,
+      0.8761494860522137,
+      1.0536258928842408
+    ],
+    "centralSightRayOccluders": [],
+    "provenance": {
+      "schema": 1,
+      "mode": "rendered",
+      "buildInputSha": "1f87d8b0c52b75caf21c2396e9ffe99c8a5dd7024f2ffc4dadd18736af9edf0d",
+      "builderSha": "ac92f1a1d2fb48fc7b9a235a81a51178d72b7208f5b7cdcf2f7f2d9925587c90",
+      "canonicalizerSha": "ce3712a7b0deb083ee1ab9e7d31148e513ce345dcd20ea44e742f64fec085282",
+      "sourceSha": "806b52359f06ffd6832f2575a3f4c82fc276037d40430b29bfc216db7a6f0836",
+      "outputSha": "c805e69b434a2528070b37aa278ef143ab8d3ce8c30acd73fedbceb4a7270f48",
+      "blend": {
+        "path": "assets/fps/dongle-sniper-design-v1.blend",
+        "sha256": "3d351e800d2f603e168346bdd5b62051fdffe0afdc93b9b193d2d8f51cae029e"
+      },
+      "renderProof": {
+        "side": {
+          "path": ".audit/fps-blueprint-pilot-sniper-side.png",
+          "sha256": "2e490b4cda5e86fd557dbdab414aee60def11856f0e0223df429f284f31e1530"
+        },
+        "cosmetic-side": {
+          "path": ".audit/fps-blueprint-pilot-sniper-cosmetic-side.png",
+          "sha256": "a3eb742a0ff28df092a36324a6651b7f728cb7b15d6156d9807e8963acfd473e"
+        },
+        "reverse": {
+          "path": ".audit/fps-blueprint-pilot-sniper-reverse.png",
+          "sha256": "8f1650b8ee62f6ed0e1f6c1f2c8fc6ea8d007e917ed273f0405987df4c15198a"
+        },
+        "top": {
+          "path": ".audit/fps-blueprint-pilot-sniper-top.png",
+          "sha256": "6841f6c4604fc8986feb3e263fcc742a2c660d5520e429e91afaf72126bf5a69"
+        },
+        "underside": {
+          "path": ".audit/fps-blueprint-pilot-sniper-underside.png",
+          "sha256": "a2077b4789a1d389c3a2285be3899fef8f9a67cc0e87466ea16813b2d61cd75d"
+        },
+        "front": {
+          "path": ".audit/fps-blueprint-pilot-sniper-front.png",
+          "sha256": "e4c53fa595daae103b2fb3086036b3473501f5d160bddd43e9bb7bde84cbe75a"
+        },
+        "three-quarter": {
+          "path": ".audit/fps-blueprint-pilot-sniper-three-quarter.png",
+          "sha256": "c00469f62dc62ce7fb94acf3ee4c614f488e967852b211a1ed8ff656d0039b27"
+        },
+        "Reload-0.5": {
+          "path": ".audit/fps-blueprint-pilot-sniper-reload-0.5.png",
+          "sha256": "820f0465f9271816c652a21b15106d2c9b7aad651305e7b05685af64179abbb9"
+        },
+        "Reload-1.0": {
+          "path": ".audit/fps-blueprint-pilot-sniper-reload-1.0.png",
+          "sha256": "1b0a4694aa0c4fa6be09ba86d191a7f361227537f77bc8dddaa096c8b32d8d71"
+        }
+      }
+    }
+  },
+  "retiredNodes": [
+    {
+      "node": "scope support",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "jade receiver",
+        "walnut fore end",
+        "slender barrel",
+        "muzzle brass opening",
+        "fore end collar",
+        "upper walnut neck",
+        "continuous upper thumbhole rail",
+        "thumbhole wood loop",
+        "broad walnut shoulder",
+        "brass shoulder cap",
+        "raised cheek pad",
+        "cheek gold piping",
+        "cheek stitch 0",
+        "cheek stitch 1",
+        "cheek stitch 2",
+        "cheek stitch 3",
+        "cheek stitch 4",
+        "cheek stitch 5",
+        "cheek stitch 6",
+        "cheek stitch 7",
+        "cheek stitch 8",
+        "open brass trigger guard",
+        "small curved trigger",
+        "hollow stepped optic 0",
+        "hollow stepped optic 1",
+        "hollow stepped optic 2",
+        "hollow stepped optic 3",
+        "hollow stepped optic 4",
+        "continuous hollow optic neck",
+        "optic foot 0",
+        "optic foot 1",
+        "turret round top",
+        "turret short stem",
+        "fore grain -1 0",
+        "fore grain -1 1",
+        "fore grain -1 2",
+        "stock grain -1",
+        "stock leaf -1 0",
+        "stock leaf -1 1",
+        "stock leaf -1 2",
+        "stock leaf -1 3",
+        "canvas pouch body -1",
+        "canvas pouch flap -1",
+        "pouch clasp -1",
+        "pouch leaf -1 0",
+        "pouch leaf -1 1",
+        "fore grain 1 0",
+        "fore grain 1 1",
+        "fore grain 1 2",
+        "stock grain 1",
+        "stock leaf 1 0",
+        "stock leaf 1 1",
+        "stock leaf 1 2",
+        "stock leaf 1 3",
+        "canvas pouch body 1",
+        "canvas pouch flap 1",
+        "pouch clasp 1",
+        "pouch leaf 1 0",
+        "pouch leaf 1 1"
+      ]
+    },
+    {
+      "node": "scope support.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "jade receiver",
+        "walnut fore end",
+        "slender barrel",
+        "muzzle brass opening",
+        "fore end collar",
+        "upper walnut neck",
+        "continuous upper thumbhole rail",
+        "thumbhole wood loop",
+        "broad walnut shoulder",
+        "brass shoulder cap",
+        "raised cheek pad",
+        "cheek gold piping",
+        "cheek stitch 0",
+        "cheek stitch 1",
+        "cheek stitch 2",
+        "cheek stitch 3",
+        "cheek stitch 4",
+        "cheek stitch 5",
+        "cheek stitch 6",
+        "cheek stitch 7",
+        "cheek stitch 8",
+        "open brass trigger guard",
+        "small curved trigger",
+        "hollow stepped optic 0",
+        "hollow stepped optic 1",
+        "hollow stepped optic 2",
+        "hollow stepped optic 3",
+        "hollow stepped optic 4",
+        "continuous hollow optic neck",
+        "optic foot 0",
+        "optic foot 1",
+        "turret round top",
+        "turret short stem",
+        "fore grain -1 0",
+        "fore grain -1 1",
+        "fore grain -1 2",
+        "stock grain -1",
+        "stock leaf -1 0",
+        "stock leaf -1 1",
+        "stock leaf -1 2",
+        "stock leaf -1 3",
+        "canvas pouch body -1",
+        "canvas pouch flap -1",
+        "pouch clasp -1",
+        "pouch leaf -1 0",
+        "pouch leaf -1 1",
+        "fore grain 1 0",
+        "fore grain 1 1",
+        "fore grain 1 2",
+        "stock grain 1",
+        "stock leaf 1 0",
+        "stock leaf 1 1",
+        "stock leaf 1 2",
+        "stock leaf 1 3",
+        "canvas pouch body 1",
+        "canvas pouch flap 1",
+        "pouch clasp 1",
+        "pouch leaf 1 0",
+        "pouch leaf 1 1"
+      ]
+    },
+    {
+      "node": "scope support.002",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "jade receiver",
+        "walnut fore end",
+        "slender barrel",
+        "muzzle brass opening",
+        "fore end collar",
+        "upper walnut neck",
+        "continuous upper thumbhole rail",
+        "thumbhole wood loop",
+        "broad walnut shoulder",
+        "brass shoulder cap",
+        "raised cheek pad",
+        "cheek gold piping",
+        "cheek stitch 0",
+        "cheek stitch 1",
+        "cheek stitch 2",
+        "cheek stitch 3",
+        "cheek stitch 4",
+        "cheek stitch 5",
+        "cheek stitch 6",
+        "cheek stitch 7",
+        "cheek stitch 8",
+        "open brass trigger guard",
+        "small curved trigger",
+        "hollow stepped optic 0",
+        "hollow stepped optic 1",
+        "hollow stepped optic 2",
+        "hollow stepped optic 3",
+        "hollow stepped optic 4",
+        "continuous hollow optic neck",
+        "optic foot 0",
+        "optic foot 1",
+        "turret round top",
+        "turret short stem",
+        "fore grain -1 0",
+        "fore grain -1 1",
+        "fore grain -1 2",
+        "stock grain -1",
+        "stock leaf -1 0",
+        "stock leaf -1 1",
+        "stock leaf -1 2",
+        "stock leaf -1 3",
+        "canvas pouch body -1",
+        "canvas pouch flap -1",
+        "pouch clasp -1",
+        "pouch leaf -1 0",
+        "pouch leaf -1 1",
+        "fore grain 1 0",
+        "fore grain 1 1",
+        "fore grain 1 2",
+        "stock grain 1",
+        "stock leaf 1 0",
+        "stock leaf 1 1",
+        "stock leaf 1 2",
+        "stock leaf 1 3",
+        "canvas pouch body 1",
+        "canvas pouch flap 1",
+        "pouch clasp 1",
+        "pouch leaf 1 0",
+        "pouch leaf 1 1"
+      ]
+    },
+    {
+      "node": "scope support.003",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "jade receiver",
+        "walnut fore end",
+        "slender barrel",
+        "muzzle brass opening",
+        "fore end collar",
+        "upper walnut neck",
+        "continuous upper thumbhole rail",
+        "thumbhole wood loop",
+        "broad walnut shoulder",
+        "brass shoulder cap",
+        "raised cheek pad",
+        "cheek gold piping",
+        "cheek stitch 0",
+        "cheek stitch 1",
+        "cheek stitch 2",
+        "cheek stitch 3",
+        "cheek stitch 4",
+        "cheek stitch 5",
+        "cheek stitch 6",
+        "cheek stitch 7",
+        "cheek stitch 8",
+        "open brass trigger guard",
+        "small curved trigger",
+        "hollow stepped optic 0",
+        "hollow stepped optic 1",
+        "hollow stepped optic 2",
+        "hollow stepped optic 3",
+        "hollow stepped optic 4",
+        "continuous hollow optic neck",
+        "optic foot 0",
+        "optic foot 1",
+        "turret round top",
+        "turret short stem",
+        "fore grain -1 0",
+        "fore grain -1 1",
+        "fore grain -1 2",
+        "stock grain -1",
+        "stock leaf -1 0",
+        "stock leaf -1 1",
+        "stock leaf -1 2",
+        "stock leaf -1 3",
+        "canvas pouch body -1",
+        "canvas pouch flap -1",
+        "pouch clasp -1",
+        "pouch leaf -1 0",
+        "pouch leaf -1 1",
+        "fore grain 1 0",
+        "fore grain 1 1",
+        "fore grain 1 2",
+        "stock grain 1",
+        "stock leaf 1 0",
+        "stock leaf 1 1",
+        "stock leaf 1 2",
+        "stock leaf 1 3",
+        "canvas pouch body 1",
+        "canvas pouch flap 1",
+        "pouch clasp 1",
+        "pouch leaf 1 0",
+        "pouch leaf 1 1"
+      ]
+    }
+  ]
+}

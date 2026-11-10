@@ -46,8 +46,7 @@ export function campaignBody(form) {
   const reason = (form.reason || '').trim();
   if (!title) return { error: '제목을 써 주세요.' };
   if (!Number.isInteger(amount) || amount <= 0) return { error: '1냥 이상 정수로 넣어 주세요.' };
-  if (!reason) return { error: '사유(기록용)를 써 주세요.' };
-  const body = { title, mailBody: (form.mailBody || '').trim(), amount, target, reason };
+  const body = { title, mailBody: (form.mailBody || '').trim(), amount, target, reason: reason || `지급 캠페인: ${title}`.slice(0, 500) };
   if (target === 'ACTIVE_SINCE') {
     const days = Number(form.days);
     if (!Number.isInteger(days) || days < 1 || days > 90) return { error: '최근 며칠(1~90)을 넣어 주세요.' };
@@ -63,7 +62,7 @@ export function coinAdjustment(form) {
   if (!/^[0-9]+$/.test(raw)) return { error: '1냥 이상 정수로 넣어 주세요.' };
   const value = BigInt(raw);
   if (value <= 0n) return { error: '1냥 이상 정수로 넣어 주세요.' };
-  if (!reason) return { error: '사유(기록용)를 써 주세요.' };
+  // 사유는 선택 메모 (작업지시 6번): 비우면 작업 이름이 감사 기록에 남는다
   const amount = form.mode === 'RECLAIM' ? -value : value;
   if (amount < -9223372036854775808n || amount > 9223372036854775807n) {
     return { error: 'signed 64-bit 정수 범위로 넣어 주세요.' };
@@ -71,7 +70,7 @@ export function coinAdjustment(form) {
   return {
     body: {
       amount: amount.toString(),
-      reason,
+      reason: reason || (form.mode === 'RECLAIM' ? '냥 회수' : '냥 지급'),
       mail: Boolean(form.mail),
       publicReason: (form.publicReason || '').trim() || null,
     },
@@ -231,8 +230,7 @@ export const SWITCH_MAX_DAYS = 7;
  * @returns {{ body } | { error }}
  */
 export function featureSwitchBody(sw, { enabled, expiresAt, message, reason }, now = Date.now()) {
-  const why = adminReason(reason);
-  if (!why) return { error: '사유를 2~500자로 써 주세요.' };
+  const why = adminReason(reason) ?? `${sw?.code ?? '기능'} 스위치 ${enabled === true ? '켜기' : '끄기'}`; // 메모 선택 (작업지시 6번)
   let expires = null;
   if (expiresAt) {
     const at = Date.parse(expiresAt);

@@ -23,7 +23,7 @@ export const propertyApi = {
   // 서버 카탈로그 가격으로 한 개 구매. 재시도 시 같은 Idempotency-Key 사용.
   purchaseFurniture: (itemId, key) => call('POST', `/furniture/${encodeURIComponent(itemId)}/purchase`, null, key),
   // GET /me/properties → { serverTime, maxProperties, heldProperties,
-  //   items: [{ propertyId, parcelId, name, spaceId, layoutVersion, propertyClass, status, purchasePrice, purchasedAt, homeSite, placement, homeLevel, wallpaper, floor, wallpaperPattern, floorPattern, door, stairs,
+  //   items: [{ propertyId, parcelId, name, spaceId, layoutVersion, propertyClass, status, purchasePrice, purchasedAt, homeSite, placement, homeLevel, wallpaper, floor, wallpaperPattern, floorPattern, door, stairs, window,
   //     claimableIncome, incomeCalculatedAt, sellQuote: { currentPrice, purchasePrice, basis, gross, fee, payout, paybackMinutes }, canSell,
   //     sellBlockers: [{ code: PROPERTY_COLLATERALIZED (details { loanStatus: ACTIVE|OVERDUE, activeLoans }) | PROPERTY_RESALE_COOLDOWN (details { availableAt }), message, details }] }] }
   //  basis = 견적 기준 가격 (서버 PROPERTY_SELL_BASIS: CURRENT 면 currentPrice, MIN_PURCHASE 면 min(currentPrice, purchasePrice))
@@ -38,7 +38,7 @@ export const propertyApi = {
   transfers: () => call('GET', '/me/property-transfers'),
   // GET /me/space-presence → { spaceId, returnPosition } | null (204)
   presence: () => call('GET', '/me/space-presence'),
-  // POST /spaces/{id}/enter { returnPosition: {x,z,ry} } → { spaceId, name, layoutVersion, furnitureAllowance, items, wallpaper, floor, wallpaperPattern, floorPattern, door, stairs, returnPosition }
+  // POST /spaces/{id}/enter { returnPosition: {x,z,ry} } → { spaceId, name, layoutVersion, furnitureAllowance, items, wallpaper, floor, wallpaperPattern, floorPattern, door, stairs, window, returnPosition }
   enter: (spaceId, returnPosition) => call('POST', `/spaces/${encodeURIComponent(spaceId)}/enter`, { returnPosition }),
   // POST /spaces/{id}/exit → { returnPosition }
   exit: (spaceId) => call('POST', `/spaces/${encodeURIComponent(spaceId)}/exit`),
@@ -46,9 +46,9 @@ export const propertyApi = {
   placements: (spaceId) => call('GET', `/spaces/${encodeURIComponent(spaceId)}/placements`),
   // PUT /spaces/{id}/placements { layoutVersion, items } → 새 배치 · 409 STALE_VERSION
   saveLayout: (spaceId, layoutVersion, items) => call('PUT', `/spaces/${encodeURIComponent(spaceId)}/placements`, { layoutVersion, items }),
-  // PUT /me/spaces/{id}/{wallpaper|floor|door|stairs} + Idempotency-Key { color: '#rrggbb' | null, pattern: id | null }
-  //   → 200 { spaceId, wallpaper · wallpaperPattern | floor · floorPattern | door | stairs, price, coinBalance }
-  //  논현 홈데코 (값은 shared/home-decor.json) · 지금과 같거나 둘 다 null(기본) 이면 무료 · 문 · 계단은 무늬만 · 계단은 2층집부터 (409 NO_STAIRS)
-  //  400 INVALID_WALLPAPER | INVALID_FLOOR | INVALID_DOOR | INVALID_STAIRS · 404 SPACE_NOT_FOUND · 422 INSUFFICIENT_COIN
+  // PUT /me/spaces/{id}/{wallpaper|floor|door|stairs|window} + Idempotency-Key { color: '#rrggbb' | null, pattern: id | null }
+  //   → 200 { spaceId, wallpaper · wallpaperPattern | floor · floorPattern | door | stairs | window, price, coinBalance }
+  //  논현 홈데코 (값은 shared/home-decor.json) · 지금과 같거나 둘 다 null(기본) 이면 무료 · 문 · 계단 · 창문은 무늬만 · 계단은 2층집부터 (409 NO_STAIRS)
+  //  400 INVALID_WALLPAPER | INVALID_FLOOR | INVALID_DOOR | INVALID_STAIRS | INVALID_WINDOW · 404 SPACE_NOT_FOUND · 422 INSUFFICIENT_COIN
   paint: (spaceId, part, { color = null, pattern = null }, key) => call('PUT', `/me/spaces/${encodeURIComponent(spaceId)}/${part}`, { color, pattern }, key),
 };

@@ -5,6 +5,7 @@
 //  - 사진 분석: JPG·PNG·WebP 원본 그대로 (서버 worker 가 EXIF 방향까지 본다)
 // ============================================================
 import { CONTRACT } from '../../vehicle/schema.js';
+import { i18n } from '../../i18n.js';
 
 const D = CONTRACT.limits.decalUpload, PHOTO = CONTRACT.limits.photoAnalysis;
 const err = (message) => Object.assign(new Error(message), { code: 'UNSUPPORTED_IMAGE' });
@@ -19,18 +20,18 @@ async function bitmapOf(file) {
     img.src = url;
     await img.decode();
     return img;
-  } catch { throw err('그림을 읽지 못했어요. PNG·JPG·WebP 그림을 골라 주세요.'); }
+  } catch { throw err(i18n.t('vehicleImageReadFailed')); }
   finally { URL.revokeObjectURL(url); }
 }
 
-const toBlob = (canvas) => new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(err('그림을 PNG 로 바꾸지 못했어요.'))), 'image/png'));
+const toBlob = (canvas) => new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(err(i18n.t('vehicleImagePngFailed')))), 'image/png'));
 
 /** 아무 그림 파일 → 올릴 PNG Blob (+ 크기). 너무 작으면 거절, 크면 비율대로 줄임 */
 export async function decalPngFromFile(file) {
-  if (!/^image\//.test(file.type || '')) throw err('그림 파일만 올릴 수 있어요.');
+  if (!/^image\//.test(file.type || '')) throw err(i18n.t('vehicleImageOnly'));
   const bmp = await bitmapOf(file);
   const w0 = bmp.width ?? bmp.naturalWidth, h0 = bmp.height ?? bmp.naturalHeight;
-  if (Math.min(w0, h0) < D.minSidePx) throw err(`그림이 너무 작아요. 가로·세로 ${D.minSidePx}px 이상이어야 해요.`);
+  if (Math.min(w0, h0) < D.minSidePx) throw err(i18n.t('vehicleImageTooSmall', { px: D.minSidePx }));
   let scale = Math.min(1, D.maxSidePx / Math.max(w0, h0));
   for (let tries = 0; tries < 6; tries++) {
     const w = Math.max(D.minSidePx, Math.round(w0 * scale)), h = Math.max(D.minSidePx, Math.round(h0 * scale));
@@ -42,7 +43,7 @@ export async function decalPngFromFile(file) {
     scale *= 0.75; // PNG 가 2 MiB 를 넘으면 조금씩 줄여 다시
   }
   bmp.close?.();
-  throw err('그림이 너무 커요. 더 단순한 그림을 골라 주세요.');
+  throw err(i18n.t('vehicleImageTooLarge'));
 }
 
 const EXTENSIONS = { 'image/jpeg': ['jpg', 'jpeg'], 'image/png': ['png'], 'image/webp': ['webp'] };
@@ -54,13 +55,13 @@ export const UPLOAD_MAX_PIXELS = 16_000_000;
  * 서버(접수) · worker 도 같은 계약 값으로 다시 본다. { type, name, size, width?, height? }
  */
 export function photoProblem({ type, name = '', size, width, height }) {
-  if (!PHOTO.mimeTypes.includes(type)) return { reason: 'unsupported-format', text: 'JPG·PNG·WebP 사진만 분석할 수 있어요.' };
+  if (!PHOTO.mimeTypes.includes(type)) return { reason: 'unsupported-format', text: i18n.t('vehiclePhotoFormat') };
   const ext = (name.match(/\.([a-z0-9]+)$/i)?.[1] ?? '').toLowerCase();
-  if (ext && !EXTENSIONS[type].includes(ext)) return { reason: 'mime-mismatch', text: `파일 이름(.${ext})과 실제 형식이 달라요. 사진을 다시 저장해 올려 주세요.` };
-  if (size > PHOTO.maxBytes) return { reason: 'too-large', text: `사진이 너무 커요. ${Math.round(PHOTO.maxBytes / 1048576)}MB 이하로 올려 주세요.` };
+  if (ext && !EXTENSIONS[type].includes(ext)) return { reason: 'mime-mismatch', text: i18n.t('vehiclePhotoMime', { ext }) };
+  if (size > PHOTO.maxBytes) return { reason: 'too-large', text: i18n.t('vehiclePhotoTooLarge', { mb: Math.round(PHOTO.maxBytes / 1048576) }) };
   if (width != null && height != null) {
-    if (Math.min(width, height) < PHOTO.minSidePx) return { reason: 'too-small', text: `사진이 너무 작아요. 짧은 변이 ${PHOTO.minSidePx}px 이상이어야 해요 (지금 ${width}×${height}).` };
-    if (width * height > Math.min(PHOTO.maxPixels, UPLOAD_MAX_PIXELS)) return { reason: 'too-many-pixels', text: '사진 해상도가 너무 커요. 1600만 화소 이하로 줄여서 올려 주세요.' };
+    if (Math.min(width, height) < PHOTO.minSidePx) return { reason: 'too-small', text: i18n.t('vehiclePhotoTooSmall', { px: PHOTO.minSidePx, width, height }) };
+    if (width * height > Math.min(PHOTO.maxPixels, UPLOAD_MAX_PIXELS)) return { reason: 'too-many-pixels', text: i18n.t('vehiclePhotoTooManyPixels') };
   }
   return null;
 }

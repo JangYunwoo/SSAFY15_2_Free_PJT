@@ -1,0 +1,2528 @@
+{
+  "schema": 1,
+  "id": "smg",
+  "sourceGlb": "frontend/public/fps-assets/dongle-smg-v1.glb",
+  "reference": "assets/fps/blueprints/smg.png",
+  "referenceSha": "bb766c37a1b53c7c6eef83b93372804b61806231da8770bc804398446f1301ac",
+  "blend": "assets/fps/dongle-smg-design-v1.blend",
+  "glb": "frontend/public/fps-assets/dongle-smg-design-v1.glb",
+  "primaryPanel": {
+    "view": "side",
+    "rectPx": [
+      40,
+      80,
+      1455,
+      585
+    ]
+  },
+  "secondaryPanels": [
+    [
+      7,
+      684,
+      576,
+      330
+    ],
+    [
+      594,
+      684,
+      330,
+      330
+    ],
+    [
+      934,
+      684,
+      594,
+      330
+    ]
+  ],
+  "registration": {
+    "originPx": [
+      43,
+      240
+    ],
+    "zAtOrigin": -0.532,
+    "yAtOrigin": 0,
+    "unitsPerPixel": [
+      0.000563,
+      0.00045
+    ],
+    "note": "Side silhouette registered to original length, vertically compressed below fixed sight corridor. Depth inferred from front panel."
+  },
+  "materials": {
+    "olive": {
+      "color": [
+        0.25,
+        0.3,
+        0.16
+      ],
+      "metallic": 0.25,
+      "roughness": 0.48
+    },
+    "gold": {
+      "color": [
+        0.67,
+        0.39,
+        0.09
+      ],
+      "metallic": 0.7,
+      "roughness": 0.3
+    },
+    "cream": {
+      "color": [
+        0.72,
+        0.6,
+        0.4
+      ],
+      "metallic": 0,
+      "roughness": 0.8
+    }
+  },
+  "partrecipes": {
+    "main olive receiver": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "olive",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced silhouette and color boundaries"
+      },
+      "points": [
+        [
+          230,
+          177
+        ],
+        [
+          242,
+          150
+        ],
+        [
+          278,
+          136
+        ],
+        [
+          796,
+          119
+        ],
+        [
+          953,
+          121
+        ],
+        [
+          994,
+          136
+        ],
+        [
+          1017,
+          170
+        ],
+        [
+          1018,
+          284
+        ],
+        [
+          1000,
+          320
+        ],
+        [
+          950,
+          330
+        ],
+        [
+          730,
+          330
+        ],
+        [
+          710,
+          364
+        ],
+        [
+          681,
+          399
+        ],
+        [
+          654,
+          399
+        ],
+        [
+          626,
+          333
+        ],
+        [
+          557,
+          331
+        ],
+        [
+          540,
+          345
+        ],
+        [
+          475,
+          345
+        ],
+        [
+          460,
+          332
+        ],
+        [
+          330,
+          355
+        ],
+        [
+          264,
+          357
+        ],
+        [
+          238,
+          343
+        ],
+        [
+          230,
+          313
+        ]
+      ],
+      "depth": 0.09,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 17,
+      "originalMeshSlot": 14,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "open stock": {
+      "kind": "ring",
+      "owner": "short stock",
+      "material": "olive",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "fitted visible opening"
+      },
+      "center": [
+        1270,
+        249
+      ],
+      "radii": [
+        225,
+        170
+      ],
+      "innerRadii": [
+        136,
+        92
+      ],
+      "depth": 0.075,
+      "segments": 48,
+      "bevel": 0.002,
+      "originalNodeIndex": 19,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "stock connection": {
+      "kind": "contour",
+      "owner": "short stock",
+      "material": "olive",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced silhouette and color boundaries"
+      },
+      "points": [
+        [
+          996,
+          168
+        ],
+        [
+          1090,
+          158
+        ],
+        [
+          1165,
+          125
+        ],
+        [
+          1200,
+          162
+        ],
+        [
+          1160,
+          190
+        ],
+        [
+          1117,
+          225
+        ],
+        [
+          1120,
+          272
+        ],
+        [
+          1166,
+          306
+        ],
+        [
+          1202,
+          340
+        ],
+        [
+          1180,
+          375
+        ],
+        [
+          1115,
+          335
+        ],
+        [
+          1066,
+          300
+        ],
+        [
+          1000,
+          301
+        ]
+      ],
+      "depth": 0.09,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 19,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip fabric": {
+      "kind": "contour",
+      "owner": "grip",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced silhouette and color boundaries"
+      },
+      "points": [
+        [
+          654,
+          330
+        ],
+        [
+          745,
+          330
+        ],
+        [
+          803,
+          415
+        ],
+        [
+          850,
+          506
+        ],
+        [
+          872,
+          577
+        ],
+        [
+          850,
+          612
+        ],
+        [
+          723,
+          624
+        ],
+        [
+          687,
+          605
+        ],
+        [
+          680,
+          543
+        ],
+        [
+          662,
+          462
+        ],
+        [
+          632,
+          408
+        ]
+      ],
+      "depth": 0.09,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "trigger guard": {
+      "kind": "ring",
+      "owner": "trigger guard front",
+      "material": "olive",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "fitted visible opening"
+      },
+      "center": [
+        601,
+        355
+      ],
+      "radii": [
+        115,
+        110
+      ],
+      "innerRadii": [
+        79,
+        73
+      ],
+      "depth": 0.04,
+      "segments": 48,
+      "bevel": 0.002,
+      "originalNodeIndex": 24,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "magazine": {
+      "kind": "contour",
+      "owner": "magazine body",
+      "material": "olive",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced silhouette and color boundaries"
+      },
+      "points": [
+        [
+          336,
+          337
+        ],
+        [
+          459,
+          338
+        ],
+        [
+          422,
+          595
+        ],
+        [
+          404,
+          637
+        ],
+        [
+          264,
+          619
+        ],
+        [
+          279,
+          537
+        ]
+      ],
+      "depth": 0.065,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "magazine gold base": {
+      "kind": "contour",
+      "owner": "magazine base",
+      "material": "gold",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced silhouette and color boundaries"
+      },
+      "points": [
+        [
+          257,
+          589
+        ],
+        [
+          410,
+          608
+        ],
+        [
+          404,
+          652
+        ],
+        [
+          382,
+          660
+        ],
+        [
+          256,
+          637
+        ],
+        [
+          250,
+          623
+        ]
+      ],
+      "depth": 0.076,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 9,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "barrel collar": {
+      "kind": "contour",
+      "owner": "short barrel",
+      "material": "olive",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced silhouette and color boundaries"
+      },
+      "points": [
+        [
+          170,
+          176
+        ],
+        [
+          233,
+          176
+        ],
+        [
+          233,
+          311
+        ],
+        [
+          170,
+          311
+        ]
+      ],
+      "depth": 0.09,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 15,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "fabric receiver strap": {
+      "kind": "contour",
+      "owner": "upper shroud",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced silhouette and color boundaries"
+      },
+      "points": [
+        [
+          815,
+          102
+        ],
+        [
+          936,
+          102
+        ],
+        [
+          950,
+          124
+        ],
+        [
+          946,
+          312
+        ],
+        [
+          811,
+          312
+        ],
+        [
+          807,
+          136
+        ]
+      ],
+      "depth": 0.104,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 27,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "side pouch flap": {
+      "kind": "contour",
+      "owner": "upper shroud",
+      "material": "olive",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced silhouette and color boundaries"
+      },
+      "points": [
+        [
+          780,
+          310
+        ],
+        [
+          943,
+          310
+        ],
+        [
+          958,
+          330
+        ],
+        [
+          951,
+          400
+        ],
+        [
+          931,
+          420
+        ],
+        [
+          801,
+          420
+        ],
+        [
+          775,
+          397
+        ],
+        [
+          769,
+          333
+        ]
+      ],
+      "depth": 0.03,
+      "x": 0.064,
+      "bevel": 0.003,
+      "originalNodeIndex": 27,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "pouch body": {
+      "kind": "contour",
+      "owner": "upper shroud",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced silhouette and color boundaries"
+      },
+      "points": [
+        [
+          788,
+          388
+        ],
+        [
+          944,
+          388
+        ],
+        [
+          944,
+          449
+        ],
+        [
+          927,
+          476
+        ],
+        [
+          801,
+          476
+        ],
+        [
+          779,
+          454
+        ]
+      ],
+      "depth": 0.035,
+      "x": 0.068,
+      "bevel": 0.003,
+      "originalNodeIndex": 27,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "pouch clasp": {
+      "kind": "contour",
+      "owner": "upper shroud",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced silhouette and color boundaries"
+      },
+      "points": [
+        [
+          835,
+          389
+        ],
+        [
+          898,
+          389
+        ],
+        [
+          898,
+          449
+        ],
+        [
+          835,
+          449
+        ]
+      ],
+      "depth": 0.015,
+      "x": 0.091,
+      "bevel": 0.003,
+      "originalNodeIndex": 27,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "receiver lever gold": {
+      "kind": "contour",
+      "owner": "upper shroud",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced silhouette and color boundaries"
+      },
+      "points": [
+        [
+          636,
+          193
+        ],
+        [
+          895,
+          197
+        ],
+        [
+          929,
+          213
+        ],
+        [
+          929,
+          250
+        ],
+        [
+          912,
+          267
+        ],
+        [
+          637,
+          267
+        ],
+        [
+          613,
+          250
+        ],
+        [
+          612,
+          217
+        ]
+      ],
+      "depth": 0.014,
+      "x": 0.055,
+      "bevel": 0.003,
+      "originalNodeIndex": 27,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "receiver lever inset": {
+      "kind": "contour",
+      "owner": "upper shroud",
+      "material": "olive",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced silhouette and color boundaries"
+      },
+      "points": [
+        [
+          636,
+          204
+        ],
+        [
+          894,
+          207
+        ],
+        [
+          916,
+          219
+        ],
+        [
+          915,
+          242
+        ],
+        [
+          899,
+          254
+        ],
+        [
+          637,
+          254
+        ],
+        [
+          623,
+          243
+        ],
+        [
+          623,
+          219
+        ]
+      ],
+      "depth": 0.012,
+      "x": 0.066,
+      "bevel": 0.003,
+      "originalNodeIndex": 27,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "swallow motif": {
+      "kind": "contour",
+      "owner": "upper shroud",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced silhouette and color boundaries"
+      },
+      "points": [
+        [
+          349,
+          222
+        ],
+        [
+          375,
+          209
+        ],
+        [
+          392,
+          190
+        ],
+        [
+          415,
+          176
+        ],
+        [
+          475,
+          165
+        ],
+        [
+          447,
+          190
+        ],
+        [
+          423,
+          213
+        ],
+        [
+          477,
+          207
+        ],
+        [
+          510,
+          197
+        ],
+        [
+          489,
+          219
+        ],
+        [
+          600,
+          283
+        ],
+        [
+          523,
+          258
+        ],
+        [
+          467,
+          248
+        ],
+        [
+          474,
+          294
+        ],
+        [
+          441,
+          287
+        ],
+        [
+          412,
+          271
+        ],
+        [
+          393,
+          250
+        ],
+        [
+          371,
+          244
+        ]
+      ],
+      "depth": 0.008,
+      "x": 0.048,
+      "bevel": 0.003,
+      "originalNodeIndex": 27,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip heel": {
+      "kind": "contour",
+      "owner": "grip",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced silhouette and color boundaries"
+      },
+      "points": [
+        [
+          676,
+          585
+        ],
+        [
+          850,
+          552
+        ],
+        [
+          872,
+          568
+        ],
+        [
+          872,
+          596
+        ],
+        [
+          845,
+          618
+        ],
+        [
+          722,
+          638
+        ],
+        [
+          684,
+          632
+        ]
+      ],
+      "depth": 0.1,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "side pouch flap opposite": {
+      "kind": "contour",
+      "owner": "upper shroud",
+      "material": "olive",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced silhouette and color boundaries"
+      },
+      "points": [
+        [
+          780,
+          310
+        ],
+        [
+          943,
+          310
+        ],
+        [
+          958,
+          330
+        ],
+        [
+          951,
+          400
+        ],
+        [
+          931,
+          420
+        ],
+        [
+          801,
+          420
+        ],
+        [
+          775,
+          397
+        ],
+        [
+          769,
+          333
+        ]
+      ],
+      "depth": 0.03,
+      "x": -0.064,
+      "bevel": 0.003,
+      "originalNodeIndex": 27,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "pouch body opposite": {
+      "kind": "contour",
+      "owner": "upper shroud",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced silhouette and color boundaries"
+      },
+      "points": [
+        [
+          788,
+          388
+        ],
+        [
+          944,
+          388
+        ],
+        [
+          944,
+          449
+        ],
+        [
+          927,
+          476
+        ],
+        [
+          801,
+          476
+        ],
+        [
+          779,
+          454
+        ]
+      ],
+      "depth": 0.035,
+      "x": -0.068,
+      "bevel": 0.003,
+      "originalNodeIndex": 27,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "pouch clasp opposite": {
+      "kind": "contour",
+      "owner": "upper shroud",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced silhouette and color boundaries"
+      },
+      "points": [
+        [
+          835,
+          389
+        ],
+        [
+          898,
+          389
+        ],
+        [
+          898,
+          449
+        ],
+        [
+          835,
+          449
+        ]
+      ],
+      "depth": 0.015,
+      "x": -0.091,
+      "bevel": 0.003,
+      "originalNodeIndex": 27,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "receiver lever gold opposite": {
+      "kind": "contour",
+      "owner": "upper shroud",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced silhouette and color boundaries"
+      },
+      "points": [
+        [
+          636,
+          193
+        ],
+        [
+          895,
+          197
+        ],
+        [
+          929,
+          213
+        ],
+        [
+          929,
+          250
+        ],
+        [
+          912,
+          267
+        ],
+        [
+          637,
+          267
+        ],
+        [
+          613,
+          250
+        ],
+        [
+          612,
+          217
+        ]
+      ],
+      "depth": 0.014,
+      "x": -0.055,
+      "bevel": 0.003,
+      "originalNodeIndex": 27,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "receiver lever inset opposite": {
+      "kind": "contour",
+      "owner": "upper shroud",
+      "material": "olive",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced silhouette and color boundaries"
+      },
+      "points": [
+        [
+          636,
+          204
+        ],
+        [
+          894,
+          207
+        ],
+        [
+          916,
+          219
+        ],
+        [
+          915,
+          242
+        ],
+        [
+          899,
+          254
+        ],
+        [
+          637,
+          254
+        ],
+        [
+          623,
+          243
+        ],
+        [
+          623,
+          219
+        ]
+      ],
+      "depth": 0.012,
+      "x": -0.066,
+      "bevel": 0.003,
+      "originalNodeIndex": 27,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "swallow motif opposite": {
+      "kind": "contour",
+      "owner": "upper shroud",
+      "material": "cream",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced silhouette and color boundaries"
+      },
+      "points": [
+        [
+          349,
+          222
+        ],
+        [
+          375,
+          209
+        ],
+        [
+          392,
+          190
+        ],
+        [
+          415,
+          176
+        ],
+        [
+          475,
+          165
+        ],
+        [
+          447,
+          190
+        ],
+        [
+          423,
+          213
+        ],
+        [
+          477,
+          207
+        ],
+        [
+          510,
+          197
+        ],
+        [
+          489,
+          219
+        ],
+        [
+          600,
+          283
+        ],
+        [
+          523,
+          258
+        ],
+        [
+          467,
+          248
+        ],
+        [
+          474,
+          294
+        ],
+        [
+          441,
+          287
+        ],
+        [
+          412,
+          271
+        ],
+        [
+          393,
+          250
+        ],
+        [
+          371,
+          244
+        ]
+      ],
+      "depth": 0.008,
+      "x": -0.048,
+      "bevel": 0.003,
+      "originalNodeIndex": 27,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "front sight support-1": {
+      "owner": "receiver",
+      "kind": "contour",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "inferred structural connector to preserved original sight"
+      },
+      "points": [
+        [
+          295,
+          130
+        ],
+        [
+          332,
+          130
+        ],
+        [
+          332,
+          15
+        ],
+        [
+          295,
+          15
+        ]
+      ],
+      "depth": 0.012,
+      "x": -0.021,
+      "bevel": 0.002,
+      "originalNodeIndex": 17,
+      "originalMeshSlot": 14,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "front sight support1": {
+      "owner": "receiver",
+      "kind": "contour",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "inferred structural connector to preserved original sight"
+      },
+      "points": [
+        [
+          295,
+          130
+        ],
+        [
+          332,
+          130
+        ],
+        [
+          332,
+          15
+        ],
+        [
+          295,
+          15
+        ]
+      ],
+      "depth": 0.012,
+      "x": 0.021,
+      "bevel": 0.002,
+      "originalNodeIndex": 17,
+      "originalMeshSlot": 14,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear sight support-1": {
+      "owner": "receiver",
+      "kind": "contour",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "inferred structural connector to preserved original sight"
+      },
+      "points": [
+        [
+          987,
+          132
+        ],
+        [
+          1026,
+          132
+        ],
+        [
+          1026,
+          15
+        ],
+        [
+          987,
+          15
+        ]
+      ],
+      "depth": 0.012,
+      "x": -0.021,
+      "bevel": 0.002,
+      "originalNodeIndex": 17,
+      "originalMeshSlot": 14,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear sight support1": {
+      "owner": "receiver",
+      "kind": "contour",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "inferred structural connector to preserved original sight"
+      },
+      "points": [
+        [
+          987,
+          132
+        ],
+        [
+          1026,
+          132
+        ],
+        [
+          1026,
+          15
+        ],
+        [
+          987,
+          15
+        ]
+      ],
+      "depth": 0.012,
+      "x": 0.021,
+      "bevel": 0.002,
+      "originalNodeIndex": 17,
+      "originalMeshSlot": 14,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "open brass muzzle": {
+      "kind": "ring",
+      "owner": "muzzle collar",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "front",
+        "method": "front opening fitted from panel with side length"
+      },
+      "center": [
+        105,
+        240
+      ],
+      "radii": [
+        65,
+        77
+      ],
+      "innerRadii": [
+        37,
+        43
+      ],
+      "depth": 0.071,
+      "segments": 48,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "front sight crossbar": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "inferred cross brace connects fixed front sight without obstructing aiming ray"
+      },
+      "points": [
+        [
+          300,
+          15
+        ],
+        [
+          326,
+          15
+        ],
+        [
+          326,
+          50
+        ],
+        [
+          300,
+          50
+        ]
+      ],
+      "depth": 0.062,
+      "bevel": 0.001,
+      "originalNodeIndex": 17,
+      "originalMeshSlot": 14,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    }
+  },
+  "retainedNodes": [
+    "bolt handle",
+    "bolt plate",
+    "front sight bead",
+    "front sight post",
+    "rear sight bridge",
+    "rear sight upright",
+    "rear sight upright.001"
+  ],
+  "retentionReasons": {
+    "bolt handle": "Original bolt geometry retained for existing motion.",
+    "bolt plate": "Original bolt geometry retained for existing motion.",
+    "front sight bead": "Original fixed sight retained in its unchanged frame for aiming.",
+    "front sight post": "Original fixed sight retained in its unchanged frame for aiming.",
+    "rear sight bridge": "Original fixed sight retained in its unchanged frame for aiming.",
+    "rear sight upright": "Original fixed sight retained in its unchanged frame for aiming.",
+    "rear sight upright.001": "Original fixed sight retained in its unchanged frame for aiming."
+  },
+  "distinctFeatures": [
+    "open teardrop stock",
+    "swallow receiver emblem",
+    "fabric pouch and wrapped grip",
+    "angled magazine"
+  ],
+  "masks": {
+    "representation": "manually traced per-part polygons"
+  },
+  "landmarks": {
+    "muzzleCenterPx": [
+      43,
+      240
+    ],
+    "stockEndPx": [
+      1494,
+      249
+    ],
+    "magazineTipPx": [
+      404,
+      660
+    ]
+  },
+  "depthEvidence": {
+    "method": "Front and top panels guide approximate thickness; rear and internal faces inferred."
+  },
+  "limitations": [
+    "Side panel takes precedence over inconsistent perspective panels. Surface stitching is simplified."
+  ],
+  "renderCameras": {
+    "side": {
+      "orthographicScale": 0.9403104782104492,
+      "pixelProjectionBasis": [
+        [
+          35.89730076491833,
+          177.00884342193604
+        ],
+        [
+          36.43619008362293,
+          177.00884342193604
+        ],
+        [
+          35.89730076491833,
+          177.43953466415405
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "reverse": {
+      "orthographicScale": 0.9403104186058044,
+      "pixelProjectionBasis": [
+        [
+          864.1027092933655,
+          177.00884342193604
+        ],
+        [
+          863.5638535022736,
+          177.00884342193604
+        ],
+        [
+          864.1027092933655,
+          177.43953466415405
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "top": {
+      "orthographicScale": 1.496469497680664,
+      "pixelProjectionBasis": [
+        [
+          450.0,
+          39.79758024215698
+        ],
+        [
+          450.0,
+          40.13618230819702
+        ],
+        [
+          450.0,
+          39.79758024215698
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "underside": {
+      "orthographicScale": 1.4964696168899536,
+      "pixelProjectionBasis": [
+        [
+          450.0001609325409,
+          39.797794818878174
+        ],
+        [
+          450.0001609325409,
+          40.13639688491821
+        ],
+        [
+          450.0001609325409,
+          39.797794818878174
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "front": {
+      "orthographicScale": 0.6164633631706238,
+      "pixelProjectionBasis": [
+        [
+          449.99997317790985,
+          112.39789724349976
+        ],
+        [
+          449.99997317790985,
+          112.39789724349976
+        ],
+        [
+          449.99997317790985,
+          113.05485963821411
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "three-quarter": {
+      "orthographicScale": 0.8324176073074341,
+      "pixelProjectionBasis": [
+        [
+          133.91261100769043,
+          298.8415718078613
+        ],
+        [
+          134.32395458221436,
+          298.6751675605774
+        ],
+        [
+          133.91261100769043,
+          299.2933988571167
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    }
+  },
+  "buildReport": {
+    "id": "smg",
+    "sourceSha": "54f5eaf5872ca4836507c7ae09dd2de96510411fe68352cf9e28237b8660b6e1",
+    "outputSha": "adfbd567b86a76b26a8382f04db1bc8861b2a85c38c63a488c3fcb983ebac409",
+    "bytes": 1696804,
+    "originalBytesRetained": 140056,
+    "newTriangles": 17856,
+    "generatedSolidCount": 28,
+    "partTopology": [
+      {
+        "part": "main olive receiver",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.003688975155145573
+      },
+      {
+        "part": "open stock",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0015300235719868114
+      },
+      {
+        "part": "stock connection",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0005811618789149655
+      },
+      {
+        "part": "grip fabric",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0010172188616748635
+      },
+      {
+        "part": "trigger guard",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00021730805505071796
+      },
+      {
+        "part": "magazine",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0006495976335223781
+      },
+      {
+        "part": "magazine gold base",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00014459193928177618
+      },
+      {
+        "part": "barrel collar",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00018510247059136056
+      },
+      {
+        "part": "fabric receiver strap",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0007335253745238097
+      },
+      {
+        "part": "side pouch flap",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00013964369171963372
+      },
+      {
+        "part": "pouch body",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00011570618988267795
+      },
+      {
+        "part": "pouch clasp",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.3619861972806205e-05
+      },
+      {
+        "part": "receiver lever gold",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.423899273154638e-05
+      },
+      {
+        "part": "receiver lever inset",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.000038974110078e-05
+      },
+      {
+        "part": "swallow motif",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.1648176411919073e-05
+      },
+      {
+        "part": "grip heel",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00027576802348107247
+      },
+      {
+        "part": "side pouch flap opposite",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00013964369056052367
+      },
+      {
+        "part": "pouch body opposite",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00011570618849030094
+      },
+      {
+        "part": "pouch clasp opposite",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.3619861940959185e-05
+      },
+      {
+        "part": "receiver lever gold opposite",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.423899196561118e-05
+      },
+      {
+        "part": "receiver lever inset opposite",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.000038985151353e-05
+      },
+      {
+        "part": "swallow motif opposite",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.164817643251645e-05
+      },
+      {
+        "part": "front sight support-1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.2319578213710082e-05
+      },
+      {
+        "part": "front sight support1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.231957819166104e-05
+      },
+      {
+        "part": "rear sight support-1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.3211050556066245e-05
+      },
+      {
+        "part": "rear sight support1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.3211050546775793e-05
+      },
+      {
+        "part": "open brass muzzle",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00019167675157423
+      },
+      {
+        "part": "front sight crossbar",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.3670812571216305e-05
+      }
+    ],
+    "retiredCosmeticNodes": [
+      "grip panel",
+      "grip panel.001",
+      "lower frame",
+      "stock pad",
+      "trigger",
+      "trigger guard side",
+      "trigger guard side.001",
+      "vent",
+      "vent.001",
+      "vent.002",
+      "vent.003",
+      "vent.004",
+      "vent.005",
+      "vent.006",
+      "vent.007"
+    ],
+    "retainedNodes": [
+      "bolt handle",
+      "bolt plate",
+      "front sight bead",
+      "front sight post",
+      "rear sight bridge",
+      "rear sight upright",
+      "rear sight upright.001"
+    ],
+    "renderProof": {
+      "side": ".audit/fps-blueprint-pilot-smg-side.png",
+      "cosmetic-side": ".audit/fps-blueprint-pilot-smg-cosmetic-side.png",
+      "reverse": ".audit/fps-blueprint-pilot-smg-reverse.png",
+      "top": ".audit/fps-blueprint-pilot-smg-top.png",
+      "underside": ".audit/fps-blueprint-pilot-smg-underside.png",
+      "front": ".audit/fps-blueprint-pilot-smg-front.png",
+      "three-quarter": ".audit/fps-blueprint-pilot-smg-three-quarter.png",
+      "Reload-0.5": ".audit/fps-blueprint-pilot-smg-reload-0.5.png",
+      "Reload-1.0": ".audit/fps-blueprint-pilot-smg-reload-1.0.png"
+    },
+    "nodeJsonExact": true,
+    "originalAccessorsExact": true,
+    "originalBinaryPrefixExact": true,
+    "sourceVisibleBounds": {
+      "min": [
+        -0.0560000017285347,
+        -0.2529999911785126,
+        -0.5324999690055847
+      ],
+      "max": [
+        0.08700000494718552,
+        0.14800000190734863,
+        0.2840000092983246
+      ],
+      "dimensions": [
+        0.14300000667572021,
+        0.4009999930858612,
+        0.8164999783039093
+      ]
+    },
+    "outputVisibleBounds": {
+      "min": [
+        -0.09849999845027924,
+        -0.1889999955892563,
+        -0.5325940847396851
+      ],
+      "max": [
+        0.09849999845027924,
+        0.14800000190734863,
+        0.2854759991168976
+      ],
+      "dimensions": [
+        0.19699999690055847,
+        0.3369999974966049,
+        0.8180700838565826
+      ]
+    },
+    "dimensionRatios": [
+      1.3776222916359264,
+      0.8403990107412477,
+      1.0019229707218547
+    ],
+    "centralSightRayOccluders": [],
+    "provenance": {
+      "schema": 1,
+      "mode": "verified-existing",
+      "buildInputSha": "d0becafcc1a9ed4b181f753c302e0959be4dda286d1c6f80b3acb1c5c22ccd04",
+      "builderSha": "ac92f1a1d2fb48fc7b9a235a81a51178d72b7208f5b7cdcf2f7f2d9925587c90",
+      "canonicalizerSha": "ce3712a7b0deb083ee1ab9e7d31148e513ce345dcd20ea44e742f64fec085282",
+      "sourceSha": "54f5eaf5872ca4836507c7ae09dd2de96510411fe68352cf9e28237b8660b6e1",
+      "outputSha": "adfbd567b86a76b26a8382f04db1bc8861b2a85c38c63a488c3fcb983ebac409",
+      "blend": {
+        "path": "assets/fps/dongle-smg-design-v1.blend",
+        "sha256": "eed53f744a1c456c8e51f10fb78f38bad6a3d23ff067b189918d79f151fc6664"
+      },
+      "renderProof": {
+        "side": {
+          "path": ".audit/fps-blueprint-pilot-smg-side.png",
+          "sha256": "e86a6a67212ce6ad8b6cfd4ebdbbdd60aef21ca15a29d4cfa0bdc5b8aafc2235"
+        },
+        "cosmetic-side": {
+          "path": ".audit/fps-blueprint-pilot-smg-cosmetic-side.png",
+          "sha256": "0113299b652545a9b4caedca9db9a93fcbe5371d5d0990258d012195d5d37a43"
+        },
+        "reverse": {
+          "path": ".audit/fps-blueprint-pilot-smg-reverse.png",
+          "sha256": "dc7a786a268a66741d29c7865363f760a3fc727820e183b35e3c5c73269ebde8"
+        },
+        "top": {
+          "path": ".audit/fps-blueprint-pilot-smg-top.png",
+          "sha256": "ecc8b67c1b2f8d6003218c6c2b62c1949ce3efbbee66bba08a259cc6391cd59f"
+        },
+        "underside": {
+          "path": ".audit/fps-blueprint-pilot-smg-underside.png",
+          "sha256": "9e97df2106694190c4d8ce65891f5a88af664efb36d4c3bb690a5c7c82ec3952"
+        },
+        "front": {
+          "path": ".audit/fps-blueprint-pilot-smg-front.png",
+          "sha256": "955915fa0a0322bfcf0ccaced11b9a2490d6b95022a7c51c6a6eb70d408c8e4f"
+        },
+        "three-quarter": {
+          "path": ".audit/fps-blueprint-pilot-smg-three-quarter.png",
+          "sha256": "53609427aa099fc5d776f72112d4a05286ff4c256f31510bab5c1825bd88a688"
+        },
+        "Reload-0.5": {
+          "path": ".audit/fps-blueprint-pilot-smg-reload-0.5.png",
+          "sha256": "d3777e29d6b3c0c1b9ab81dd7716b9f5be44a6ace378e9556b65e638b0f8ef78"
+        },
+        "Reload-1.0": {
+          "path": ".audit/fps-blueprint-pilot-smg-reload-1.0.png",
+          "sha256": "d4024a67f27dd9bd6fd49cfc0a577e1e673900f5a056ac7e512887876a6e3654"
+        }
+      }
+    }
+  },
+  "retiredNodes": [
+    {
+      "node": "grip panel",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main olive receiver",
+        "open stock",
+        "stock connection",
+        "grip fabric",
+        "trigger guard",
+        "barrel collar",
+        "fabric receiver strap",
+        "side pouch flap",
+        "pouch body",
+        "pouch clasp",
+        "receiver lever gold",
+        "receiver lever inset",
+        "swallow motif",
+        "grip heel",
+        "side pouch flap opposite",
+        "pouch body opposite",
+        "pouch clasp opposite",
+        "receiver lever gold opposite",
+        "receiver lever inset opposite",
+        "swallow motif opposite",
+        "front sight support-1",
+        "front sight support1",
+        "rear sight support-1",
+        "rear sight support1",
+        "open brass muzzle",
+        "front sight crossbar"
+      ]
+    },
+    {
+      "node": "grip panel.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main olive receiver",
+        "open stock",
+        "stock connection",
+        "grip fabric",
+        "trigger guard",
+        "barrel collar",
+        "fabric receiver strap",
+        "side pouch flap",
+        "pouch body",
+        "pouch clasp",
+        "receiver lever gold",
+        "receiver lever inset",
+        "swallow motif",
+        "grip heel",
+        "side pouch flap opposite",
+        "pouch body opposite",
+        "pouch clasp opposite",
+        "receiver lever gold opposite",
+        "receiver lever inset opposite",
+        "swallow motif opposite",
+        "front sight support-1",
+        "front sight support1",
+        "rear sight support-1",
+        "rear sight support1",
+        "open brass muzzle",
+        "front sight crossbar"
+      ]
+    },
+    {
+      "node": "lower frame",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main olive receiver",
+        "open stock",
+        "stock connection",
+        "grip fabric",
+        "trigger guard",
+        "barrel collar",
+        "fabric receiver strap",
+        "side pouch flap",
+        "pouch body",
+        "pouch clasp",
+        "receiver lever gold",
+        "receiver lever inset",
+        "swallow motif",
+        "grip heel",
+        "side pouch flap opposite",
+        "pouch body opposite",
+        "pouch clasp opposite",
+        "receiver lever gold opposite",
+        "receiver lever inset opposite",
+        "swallow motif opposite",
+        "front sight support-1",
+        "front sight support1",
+        "rear sight support-1",
+        "rear sight support1",
+        "open brass muzzle",
+        "front sight crossbar"
+      ]
+    },
+    {
+      "node": "stock pad",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main olive receiver",
+        "open stock",
+        "stock connection",
+        "grip fabric",
+        "trigger guard",
+        "barrel collar",
+        "fabric receiver strap",
+        "side pouch flap",
+        "pouch body",
+        "pouch clasp",
+        "receiver lever gold",
+        "receiver lever inset",
+        "swallow motif",
+        "grip heel",
+        "side pouch flap opposite",
+        "pouch body opposite",
+        "pouch clasp opposite",
+        "receiver lever gold opposite",
+        "receiver lever inset opposite",
+        "swallow motif opposite",
+        "front sight support-1",
+        "front sight support1",
+        "rear sight support-1",
+        "rear sight support1",
+        "open brass muzzle",
+        "front sight crossbar"
+      ]
+    },
+    {
+      "node": "trigger",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main olive receiver",
+        "open stock",
+        "stock connection",
+        "grip fabric",
+        "trigger guard",
+        "barrel collar",
+        "fabric receiver strap",
+        "side pouch flap",
+        "pouch body",
+        "pouch clasp",
+        "receiver lever gold",
+        "receiver lever inset",
+        "swallow motif",
+        "grip heel",
+        "side pouch flap opposite",
+        "pouch body opposite",
+        "pouch clasp opposite",
+        "receiver lever gold opposite",
+        "receiver lever inset opposite",
+        "swallow motif opposite",
+        "front sight support-1",
+        "front sight support1",
+        "rear sight support-1",
+        "rear sight support1",
+        "open brass muzzle",
+        "front sight crossbar"
+      ]
+    },
+    {
+      "node": "trigger guard side",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main olive receiver",
+        "open stock",
+        "stock connection",
+        "grip fabric",
+        "trigger guard",
+        "barrel collar",
+        "fabric receiver strap",
+        "side pouch flap",
+        "pouch body",
+        "pouch clasp",
+        "receiver lever gold",
+        "receiver lever inset",
+        "swallow motif",
+        "grip heel",
+        "side pouch flap opposite",
+        "pouch body opposite",
+        "pouch clasp opposite",
+        "receiver lever gold opposite",
+        "receiver lever inset opposite",
+        "swallow motif opposite",
+        "front sight support-1",
+        "front sight support1",
+        "rear sight support-1",
+        "rear sight support1",
+        "open brass muzzle",
+        "front sight crossbar"
+      ]
+    },
+    {
+      "node": "trigger guard side.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main olive receiver",
+        "open stock",
+        "stock connection",
+        "grip fabric",
+        "trigger guard",
+        "barrel collar",
+        "fabric receiver strap",
+        "side pouch flap",
+        "pouch body",
+        "pouch clasp",
+        "receiver lever gold",
+        "receiver lever inset",
+        "swallow motif",
+        "grip heel",
+        "side pouch flap opposite",
+        "pouch body opposite",
+        "pouch clasp opposite",
+        "receiver lever gold opposite",
+        "receiver lever inset opposite",
+        "swallow motif opposite",
+        "front sight support-1",
+        "front sight support1",
+        "rear sight support-1",
+        "rear sight support1",
+        "open brass muzzle",
+        "front sight crossbar"
+      ]
+    },
+    {
+      "node": "vent",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main olive receiver",
+        "open stock",
+        "stock connection",
+        "grip fabric",
+        "trigger guard",
+        "barrel collar",
+        "fabric receiver strap",
+        "side pouch flap",
+        "pouch body",
+        "pouch clasp",
+        "receiver lever gold",
+        "receiver lever inset",
+        "swallow motif",
+        "grip heel",
+        "side pouch flap opposite",
+        "pouch body opposite",
+        "pouch clasp opposite",
+        "receiver lever gold opposite",
+        "receiver lever inset opposite",
+        "swallow motif opposite",
+        "front sight support-1",
+        "front sight support1",
+        "rear sight support-1",
+        "rear sight support1",
+        "open brass muzzle",
+        "front sight crossbar"
+      ]
+    },
+    {
+      "node": "vent.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main olive receiver",
+        "open stock",
+        "stock connection",
+        "grip fabric",
+        "trigger guard",
+        "barrel collar",
+        "fabric receiver strap",
+        "side pouch flap",
+        "pouch body",
+        "pouch clasp",
+        "receiver lever gold",
+        "receiver lever inset",
+        "swallow motif",
+        "grip heel",
+        "side pouch flap opposite",
+        "pouch body opposite",
+        "pouch clasp opposite",
+        "receiver lever gold opposite",
+        "receiver lever inset opposite",
+        "swallow motif opposite",
+        "front sight support-1",
+        "front sight support1",
+        "rear sight support-1",
+        "rear sight support1",
+        "open brass muzzle",
+        "front sight crossbar"
+      ]
+    },
+    {
+      "node": "vent.002",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main olive receiver",
+        "open stock",
+        "stock connection",
+        "grip fabric",
+        "trigger guard",
+        "barrel collar",
+        "fabric receiver strap",
+        "side pouch flap",
+        "pouch body",
+        "pouch clasp",
+        "receiver lever gold",
+        "receiver lever inset",
+        "swallow motif",
+        "grip heel",
+        "side pouch flap opposite",
+        "pouch body opposite",
+        "pouch clasp opposite",
+        "receiver lever gold opposite",
+        "receiver lever inset opposite",
+        "swallow motif opposite",
+        "front sight support-1",
+        "front sight support1",
+        "rear sight support-1",
+        "rear sight support1",
+        "open brass muzzle",
+        "front sight crossbar"
+      ]
+    },
+    {
+      "node": "vent.003",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main olive receiver",
+        "open stock",
+        "stock connection",
+        "grip fabric",
+        "trigger guard",
+        "barrel collar",
+        "fabric receiver strap",
+        "side pouch flap",
+        "pouch body",
+        "pouch clasp",
+        "receiver lever gold",
+        "receiver lever inset",
+        "swallow motif",
+        "grip heel",
+        "side pouch flap opposite",
+        "pouch body opposite",
+        "pouch clasp opposite",
+        "receiver lever gold opposite",
+        "receiver lever inset opposite",
+        "swallow motif opposite",
+        "front sight support-1",
+        "front sight support1",
+        "rear sight support-1",
+        "rear sight support1",
+        "open brass muzzle",
+        "front sight crossbar"
+      ]
+    },
+    {
+      "node": "vent.004",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main olive receiver",
+        "open stock",
+        "stock connection",
+        "grip fabric",
+        "trigger guard",
+        "barrel collar",
+        "fabric receiver strap",
+        "side pouch flap",
+        "pouch body",
+        "pouch clasp",
+        "receiver lever gold",
+        "receiver lever inset",
+        "swallow motif",
+        "grip heel",
+        "side pouch flap opposite",
+        "pouch body opposite",
+        "pouch clasp opposite",
+        "receiver lever gold opposite",
+        "receiver lever inset opposite",
+        "swallow motif opposite",
+        "front sight support-1",
+        "front sight support1",
+        "rear sight support-1",
+        "rear sight support1",
+        "open brass muzzle",
+        "front sight crossbar"
+      ]
+    },
+    {
+      "node": "vent.005",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main olive receiver",
+        "open stock",
+        "stock connection",
+        "grip fabric",
+        "trigger guard",
+        "barrel collar",
+        "fabric receiver strap",
+        "side pouch flap",
+        "pouch body",
+        "pouch clasp",
+        "receiver lever gold",
+        "receiver lever inset",
+        "swallow motif",
+        "grip heel",
+        "side pouch flap opposite",
+        "pouch body opposite",
+        "pouch clasp opposite",
+        "receiver lever gold opposite",
+        "receiver lever inset opposite",
+        "swallow motif opposite",
+        "front sight support-1",
+        "front sight support1",
+        "rear sight support-1",
+        "rear sight support1",
+        "open brass muzzle",
+        "front sight crossbar"
+      ]
+    },
+    {
+      "node": "vent.006",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main olive receiver",
+        "open stock",
+        "stock connection",
+        "grip fabric",
+        "trigger guard",
+        "barrel collar",
+        "fabric receiver strap",
+        "side pouch flap",
+        "pouch body",
+        "pouch clasp",
+        "receiver lever gold",
+        "receiver lever inset",
+        "swallow motif",
+        "grip heel",
+        "side pouch flap opposite",
+        "pouch body opposite",
+        "pouch clasp opposite",
+        "receiver lever gold opposite",
+        "receiver lever inset opposite",
+        "swallow motif opposite",
+        "front sight support-1",
+        "front sight support1",
+        "rear sight support-1",
+        "rear sight support1",
+        "open brass muzzle",
+        "front sight crossbar"
+      ]
+    },
+    {
+      "node": "vent.007",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "main olive receiver",
+        "open stock",
+        "stock connection",
+        "grip fabric",
+        "trigger guard",
+        "barrel collar",
+        "fabric receiver strap",
+        "side pouch flap",
+        "pouch body",
+        "pouch clasp",
+        "receiver lever gold",
+        "receiver lever inset",
+        "swallow motif",
+        "grip heel",
+        "side pouch flap opposite",
+        "pouch body opposite",
+        "pouch clasp opposite",
+        "receiver lever gold opposite",
+        "receiver lever inset opposite",
+        "swallow motif opposite",
+        "front sight support-1",
+        "front sight support1",
+        "rear sight support-1",
+        "rear sight support1",
+        "open brass muzzle",
+        "front sight crossbar"
+      ]
+    }
+  ]
+}

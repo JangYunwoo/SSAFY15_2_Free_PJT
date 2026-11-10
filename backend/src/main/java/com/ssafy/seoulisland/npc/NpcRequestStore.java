@@ -62,6 +62,9 @@ interface NpcRequestStore {
      */
     Paid finish(UUID player, Row row, int bells, int dayCap, Instant since, Instant now);
 
+    /** 본인의 아직 보상을 받지 않은 부탁만 포기. 없는 id 재전송은 아무 효과가 없다. */
+    void abandon(UUID player, UUID requestId);
+
     /** 이 주민에게서 단짝 선물을 받았나 */
     boolean gifted(UUID player, String npc);
 
@@ -144,6 +147,12 @@ interface NpcRequestStore {
             doneAt.put(k, now);
             coins.merge(player, (long) pay, Long::sum);
             return new Paid(pay, null);
+        }
+
+        @Override
+        public synchronized void abandon(UUID player, UUID requestId) {
+            rows.entrySet().removeIf(e -> e.getKey().startsWith(player + ":")
+                    && e.getValue().id().equals(requestId) && !e.getValue().done());
         }
 
         @Override

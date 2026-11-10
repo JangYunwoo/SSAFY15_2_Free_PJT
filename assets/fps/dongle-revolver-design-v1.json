@@ -1,0 +1,1636 @@
+{
+  "schema": 1,
+  "id": "revolver",
+  "sourceGlb": "frontend/public/fps-assets/dongle-revolver-v1.glb",
+  "reference": "assets/fps/blueprints/revolver.png",
+  "referenceSha": "7ead5a900e5289185e9f3dc2642af017982023bf838a57776f26e247885e29f6",
+  "blend": "assets/fps/dongle-revolver-design-v1.blend",
+  "glb": "frontend/public/fps-assets/dongle-revolver-design-v1.glb",
+  "primaryPanel": {
+    "view": "left side",
+    "rectPx": [
+      70,
+      20,
+      1400,
+      610
+    ]
+  },
+  "secondaryPanels": [
+    [
+      20,
+      630,
+      610,
+      350
+    ],
+    [
+      650,
+      630,
+      250,
+      350
+    ],
+    [
+      900,
+      630,
+      620,
+      350
+    ]
+  ],
+  "registration": {
+    "originPx": [
+      114,
+      239
+    ],
+    "zAtOrigin": -0.34,
+    "yAtOrigin": 0.025,
+    "unitsPerPixel": [
+      0.00035,
+      0.0003
+    ],
+    "note": "Primary left silhouette controls profile. Vertical compression clears the fixed sight line. Front and top panels give approximate depth only."
+  },
+  "materials": {
+    "green": {
+      "color": [
+        0.105,
+        0.2,
+        0.12
+      ],
+      "metallic": 0.18,
+      "roughness": 0.4
+    },
+    "cream": {
+      "color": [
+        0.87,
+        0.74,
+        0.51
+      ],
+      "roughness": 0.4
+    },
+    "gold": {
+      "color": [
+        0.75,
+        0.4,
+        0.09
+      ],
+      "metallic": 0.65,
+      "roughness": 0.32
+    },
+    "wood": {
+      "color": [
+        0.39,
+        0.14,
+        0.055
+      ],
+      "roughness": 0.45
+    },
+    "dark": {
+      "color": [
+        0.045,
+        0.07,
+        0.047
+      ],
+      "roughness": 0.5
+    },
+    "pink": {
+      "color": [
+        0.68,
+        0.37,
+        0.45
+      ],
+      "roughness": 0.45
+    }
+  },
+  "partrecipes": {
+    "barrel": {
+      "kind": "ring",
+      "owner": "barrel",
+      "material": "green",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "depth": 0.21,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 0,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ],
+      "center": [
+        445,
+        239
+      ],
+      "radii": [
+        85,
+        70
+      ],
+      "innerRadii": [
+        38,
+        32
+      ],
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ]
+    },
+    "long top rib": {
+      "kind": "contour",
+      "owner": "top frame",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "points": [
+        [
+          151,
+          168
+        ],
+        [
+          160,
+          114
+        ],
+        [
+          225,
+          108
+        ],
+        [
+          263,
+          131
+        ],
+        [
+          655,
+          121
+        ],
+        [
+          700,
+          106
+        ],
+        [
+          735,
+          72
+        ],
+        [
+          945,
+          70
+        ],
+        [
+          970,
+          38
+        ],
+        [
+          1035,
+          52
+        ],
+        [
+          1024,
+          93
+        ],
+        [
+          760,
+          100
+        ],
+        [
+          727,
+          132
+        ],
+        [
+          696,
+          147
+        ],
+        [
+          165,
+          180
+        ]
+      ],
+      "depth": 0.05,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 27,
+      "originalMeshSlot": 21,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "frame": {
+      "kind": "contour",
+      "owner": "rear frame",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "points": [
+        [
+          720,
+          133
+        ],
+        [
+          770,
+          101
+        ],
+        [
+          1000,
+          92
+        ],
+        [
+          1043,
+          118
+        ],
+        [
+          1050,
+          150
+        ],
+        [
+          1000,
+          130
+        ],
+        [
+          780,
+          130
+        ],
+        [
+          760,
+          170
+        ],
+        [
+          720,
+          170
+        ]
+      ],
+      "depth": 0.095,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 19,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "frame inset": {
+      "kind": "ring",
+      "owner": "front frame",
+      "material": "dark",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "center": [
+        900,
+        241
+      ],
+      "radii": [
+        132,
+        139
+      ],
+      "innerRadii": [
+        108,
+        115
+      ],
+      "depth": 0.11,
+      "x": 0,
+      "originalNodeIndex": 2,
+      "originalMeshSlot": 1,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "round cylinder": {
+      "kind": "tube",
+      "owner": "cylinder",
+      "material": "green",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "x": 0,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 13,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ],
+      "points": [
+        [
+          800,
+          240
+        ],
+        [
+          1010,
+          240
+        ]
+      ],
+      "radius": 0.05,
+      "segments": 32
+    },
+    "cylinder trim": {
+      "kind": "tube",
+      "owner": "cylinder",
+      "material": "gold",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "points": [
+        [
+          805,
+          145
+        ],
+        [
+          805,
+          335
+        ]
+      ],
+      "radius": 0.01,
+      "x": -0.05,
+      "originalNodeIndex": 14,
+      "originalMeshSlot": 13,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip": {
+      "kind": "contour",
+      "owner": "grip",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "points": [
+        [
+          1120,
+          239
+        ],
+        [
+          1197,
+          225
+        ],
+        [
+          1240,
+          251
+        ],
+        [
+          1320,
+          331
+        ],
+        [
+          1375,
+          413
+        ],
+        [
+          1404,
+          505
+        ],
+        [
+          1393,
+          565
+        ],
+        [
+          1320,
+          554
+        ],
+        [
+          1240,
+          584
+        ],
+        [
+          1140,
+          596
+        ],
+        [
+          1130,
+          536
+        ],
+        [
+          1118,
+          460
+        ],
+        [
+          1070,
+          417
+        ],
+        [
+          1054,
+          408
+        ]
+      ],
+      "depth": 0.105,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "grip cap": {
+      "kind": "contour",
+      "owner": "grip",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "points": [
+        [
+          1134,
+          578
+        ],
+        [
+          1190,
+          580
+        ],
+        [
+          1250,
+          570
+        ],
+        [
+          1300,
+          552
+        ],
+        [
+          1353,
+          539
+        ],
+        [
+          1392,
+          555
+        ],
+        [
+          1385,
+          595
+        ],
+        [
+          1325,
+          600
+        ],
+        [
+          1250,
+          612
+        ],
+        [
+          1180,
+          620
+        ],
+        [
+          1140,
+          608
+        ]
+      ],
+      "depth": 0.11,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "trigger hoop": {
+      "kind": "ring",
+      "owner": "trigger guard",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "center": [
+        925,
+        437
+      ],
+      "radii": [
+        120,
+        104
+      ],
+      "innerRadii": [
+        88,
+        73
+      ],
+      "depth": 0.045,
+      "x": 0,
+      "originalNodeIndex": 28,
+      "originalMeshSlot": 22,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "muzzle rim": {
+      "kind": "ring",
+      "owner": "muzzle brake",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "center": [
+        140,
+        239
+      ],
+      "radii": [
+        53,
+        72
+      ],
+      "innerRadii": [
+        30,
+        40
+      ],
+      "depth": 0.045,
+      "x": 0,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 18,
+      "originalMeshSlot": 15,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "hammer": {
+      "kind": "contour",
+      "owner": "hammer",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "points": [
+        [
+          1047,
+          128
+        ],
+        [
+          1090,
+          155
+        ],
+        [
+          1114,
+          145
+        ],
+        [
+          1137,
+          94
+        ],
+        [
+          1177,
+          70
+        ],
+        [
+          1207,
+          75
+        ],
+        [
+          1210,
+          104
+        ],
+        [
+          1180,
+          116
+        ],
+        [
+          1160,
+          165
+        ],
+        [
+          1136,
+          205
+        ],
+        [
+          1097,
+          200
+        ]
+      ],
+      "depth": 0.05,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 6,
+      "originalMeshSlot": 5,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "flower": {
+      "kind": "ellipsoid",
+      "owner": "grip",
+      "material": "pink",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "center": [
+        1260,
+        456
+      ],
+      "radii": [
+        34,
+        45
+      ],
+      "depth": 0.01,
+      "x": -0.06,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "flower center": {
+      "kind": "ellipsoid",
+      "owner": "grip",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "center": [
+        1260,
+        456
+      ],
+      "radii": [
+        10,
+        12
+      ],
+      "depth": 0.013,
+      "x": -0.069,
+      "originalNodeIndex": 5,
+      "originalMeshSlot": 4,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cylinder detail 0": {
+      "kind": "ellipsoid",
+      "owner": "chamber",
+      "material": "gold",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "fitted cylinder detailing"
+      },
+      "center": [
+        850,
+        175
+      ],
+      "radii": [
+        12,
+        10
+      ],
+      "depth": 0.014,
+      "x": -0.046,
+      "originalNodeIndex": 8,
+      "originalMeshSlot": 7,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cylinder detail 1": {
+      "kind": "ellipsoid",
+      "owner": "chamber.001",
+      "material": "gold",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "fitted cylinder detailing"
+      },
+      "center": [
+        895,
+        175
+      ],
+      "radii": [
+        12,
+        10
+      ],
+      "depth": 0.014,
+      "x": -0.046,
+      "originalNodeIndex": 9,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cylinder detail 2": {
+      "kind": "ellipsoid",
+      "owner": "chamber.002",
+      "material": "gold",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "fitted cylinder detailing"
+      },
+      "center": [
+        940,
+        175
+      ],
+      "radii": [
+        12,
+        10
+      ],
+      "depth": 0.014,
+      "x": -0.046,
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cylinder detail 3": {
+      "kind": "ellipsoid",
+      "owner": "chamber.003",
+      "material": "gold",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "fitted cylinder detailing"
+      },
+      "center": [
+        850,
+        220
+      ],
+      "radii": [
+        12,
+        10
+      ],
+      "depth": 0.014,
+      "x": -0.046,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cylinder detail 4": {
+      "kind": "ellipsoid",
+      "owner": "chamber.004",
+      "material": "gold",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "fitted cylinder detailing"
+      },
+      "center": [
+        895,
+        220
+      ],
+      "radii": [
+        12,
+        10
+      ],
+      "depth": 0.014,
+      "x": -0.046,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 11,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cylinder detail 5": {
+      "kind": "ellipsoid",
+      "owner": "chamber.005",
+      "material": "gold",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "fitted cylinder detailing"
+      },
+      "center": [
+        940,
+        220
+      ],
+      "radii": [
+        12,
+        10
+      ],
+      "depth": 0.014,
+      "x": -0.046,
+      "originalNodeIndex": 13,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "cylinder detail 6": {
+      "kind": "ellipsoid",
+      "owner": "extractor",
+      "material": "gold",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "fitted cylinder detailing"
+      },
+      "center": [
+        850,
+        265
+      ],
+      "radii": [
+        12,
+        10
+      ],
+      "depth": 0.014,
+      "x": -0.046,
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 14,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear sight support": {
+      "kind": "contour",
+      "owner": "lower frame",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "inferred",
+        "method": "connect fixed original sight to grip"
+      },
+      "points": [
+        [
+          1230,
+          115
+        ],
+        [
+          1280,
+          115
+        ],
+        [
+          1280,
+          325
+        ],
+        [
+          1230,
+          325
+        ]
+      ],
+      "depth": 0.035,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 7,
+      "originalMeshSlot": 6,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "speedloader fitted body": {
+      "kind": "ellipsoid",
+      "owner": "speedloader body",
+      "material": "green",
+      "animationOwner": "speedloader",
+      "evidence": {
+        "panel": "inferred",
+        "method": "fit existing speedloader to cylinder"
+      },
+      "center": [
+        905,
+        240
+      ],
+      "radii": [
+        25,
+        30
+      ],
+      "depth": 0.04,
+      "x": 0,
+      "originalNodeIndex": 25,
+      "originalMeshSlot": 20,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "speedloader",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "frame rear arch": {
+      "kind": "contour",
+      "owner": "rear frame",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "points": [
+        [
+          1000,
+          92
+        ],
+        [
+          1043,
+          118
+        ],
+        [
+          1080,
+          190
+        ],
+        [
+          1130,
+          233
+        ],
+        [
+          1080,
+          337
+        ],
+        [
+          1041,
+          394
+        ],
+        [
+          1010,
+          414
+        ],
+        [
+          980,
+          375
+        ],
+        [
+          1015,
+          330
+        ],
+        [
+          1030,
+          280
+        ],
+        [
+          1030,
+          185
+        ]
+      ],
+      "depth": 0.095,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 19,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "frame lower arch": {
+      "kind": "contour",
+      "owner": "rear frame",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "primary left side",
+        "method": "manually traced visible boundary and fitted landmarks"
+      },
+      "points": [
+        [
+          570,
+          307
+        ],
+        [
+          602,
+          253
+        ],
+        [
+          685,
+          252
+        ],
+        [
+          720,
+          275
+        ],
+        [
+          760,
+          350
+        ],
+        [
+          1000,
+          350
+        ],
+        [
+          1010,
+          414
+        ],
+        [
+          771,
+          413
+        ],
+        [
+          740,
+          394
+        ],
+        [
+          691,
+          422
+        ],
+        [
+          675,
+          399
+        ],
+        [
+          660,
+          351
+        ],
+        [
+          585,
+          337
+        ]
+      ],
+      "depth": 0.095,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 19,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    }
+  },
+  "retainedNodes": [
+    "front sight post",
+    "front sight tower",
+    "rear sight ear",
+    "rear sight ear.001",
+    "rear sight riser"
+  ],
+  "retentionReasons": {
+    "front sight post": "Original animated or sight component retains its frozen motion and appearance.",
+    "front sight tower": "Original animated or sight component retains its frozen motion and appearance.",
+    "rear sight ear": "Original animated or sight component retains its frozen motion and appearance.",
+    "rear sight ear.001": "Original animated or sight component retains its frozen motion and appearance.",
+    "rear sight riser": "Original animated or sight component retains its frozen motion and appearance."
+  },
+  "distinctFeatures": [
+    "long gold top rib",
+    "round moving cylinder",
+    "curved wood grip"
+  ],
+  "masks": {
+    "representation": "individually traced closed solids, without reference texture"
+  },
+  "landmarks": {
+    "muzzleCenterPx": [
+      114,
+      239
+    ],
+    "cylinderCenterPx": [
+      905,
+      240
+    ],
+    "gripEndPx": [
+      1390,
+      580
+    ]
+  },
+  "depthEvidence": {
+    "method": "Primary side pixel landmarks; front and top views suggest approximate depth. Their perspective and cross-section conflict, so thickness is inferred."
+  },
+  "limitations": [
+    "Secondary views are generative and differ in proportions; side view is authoritative.",
+    "Depth, reverse surfaces and sight corridor are inferred. Original anchors and animation are unchanged."
+  ],
+  "renderCameras": {
+    "side": {
+      "orthographicScale": 0.5337017774581909,
+      "pixelProjectionBasis": [
+        [
+          13.812048733234406,
+          164.3345832824707
+        ],
+        [
+          14.402263797819614,
+          164.3345832824707
+        ],
+        [
+          13.812048733234406,
+          164.8404836654663
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "reverse": {
+      "orthographicScale": 0.5337017774581909,
+      "pixelProjectionBasis": [
+        [
+          886.1879646778107,
+          164.3345832824707
+        ],
+        [
+          885.5977177619934,
+          164.3345832824707
+        ],
+        [
+          886.1879646778107,
+          164.8404836654663
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "top": {
+      "orthographicScale": 0.8493667840957642,
+      "pixelProjectionBasis": [
+        [
+          460.8610153198242,
+          25.920331478118896
+        ],
+        [
+          460.8610153198242,
+          26.291191577911377
+        ],
+        [
+          460.8610153198242,
+          25.920331478118896
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "underside": {
+      "orthographicScale": 0.8493669033050537,
+      "pixelProjectionBasis": [
+        [
+          439.1392797231674,
+          25.920653343200684
+        ],
+        [
+          439.1392797231674,
+          26.291513442993164
+        ],
+        [
+          439.1392797231674,
+          25.920653343200684
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "front": {
+      "orthographicScale": 0.44359755516052246,
+      "pixelProjectionBasis": [
+        [
+          429.2041093111038,
+          136.77817583084106
+        ],
+        [
+          429.2041093111038,
+          136.77817583084106
+        ],
+        [
+          429.2041093111038,
+          137.3868227005005
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "three-quarter": {
+      "orthographicScale": 0.46844208240509033,
+      "pixelProjectionBasis": [
+        [
+          99.679946154356,
+          287.3647212982178
+        ],
+        [
+          100.13434588909149,
+          287.18093633651733
+        ],
+        [
+          99.679946154356,
+          287.9000186920166
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    }
+  },
+  "buildReport": {
+    "id": "revolver",
+    "sourceSha": "4adedab2b6639529e557267eb0e08a4b873ed292bb0afadd2883c97d4758e67c",
+    "outputSha": "f99703b176ae40ccd29df053f96716833b2a1bc048879974fd01c027cc91011d",
+    "bytes": 2072336,
+    "originalBytesRetained": 119620,
+    "newTriangles": 22728,
+    "generatedSolidCount": 24,
+    "partTopology": [
+      {
+        "part": "barrel",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0003263699372786891
+      },
+      {
+        "part": "long top rib",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0001680440475478824
+      },
+      {
+        "part": "frame",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00011241268109014562
+      },
+      {
+        "part": "frame inset",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0002137488642614872
+      },
+      {
+        "part": "round cylinder",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0005735655319991466
+      },
+      {
+        "part": "cylinder trim",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 1.7100002308840936e-05
+      },
+      {
+        "part": "grip",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0008880190214751767
+      },
+      {
+        "part": "grip cap",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00012426571450559144
+      },
+      {
+        "part": "trigger hoop",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 8.896004301015367e-05
+      },
+      {
+        "part": "muzzle rim",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.837643081151157e-05
+      },
+      {
+        "part": "hammer",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 4.2149511772932896e-05
+      },
+      {
+        "part": "flower",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.3109498626893435e-06
+      },
+      {
+        "part": "flower center",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.3758704573492773e-07
+      },
+      {
+        "part": "cylinder detail 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.6355507490189784e-07
+      },
+      {
+        "part": "cylinder detail 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.6355507786031113e-07
+      },
+      {
+        "part": "cylinder detail 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.635552608213867e-07
+      },
+      {
+        "part": "cylinder detail 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.6355508323313704e-07
+      },
+      {
+        "part": "cylinder detail 4",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.6355508619156113e-07
+      },
+      {
+        "part": "cylinder detail 5",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.635552691527144e-07
+      },
+      {
+        "part": "cylinder detail 6",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.6355505995463136e-07
+      },
+      {
+        "part": "rear sight support",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 3.6085553478457514e-05
+      },
+      {
+        "part": "speedloader fitted body",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 6.492058479566289e-06
+      },
+      {
+        "part": "frame rear arch",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00018366145997654655
+      },
+      {
+        "part": "frame lower arch",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00033084840050332784
+      }
+    ],
+    "retiredCosmeticNodes": [
+      "trigger guard front",
+      "trigger guard rear",
+      "trigger guard.001"
+    ],
+    "retainedNodes": [
+      "front sight post",
+      "front sight tower",
+      "rear sight ear",
+      "rear sight ear.001",
+      "rear sight riser"
+    ],
+    "renderProof": {
+      "side": ".audit/fps-blueprint-pilot-revolver-side.png",
+      "cosmetic-side": ".audit/fps-blueprint-pilot-revolver-cosmetic-side.png",
+      "reverse": ".audit/fps-blueprint-pilot-revolver-reverse.png",
+      "top": ".audit/fps-blueprint-pilot-revolver-top.png",
+      "underside": ".audit/fps-blueprint-pilot-revolver-underside.png",
+      "front": ".audit/fps-blueprint-pilot-revolver-front.png",
+      "three-quarter": ".audit/fps-blueprint-pilot-revolver-three-quarter.png",
+      "Reload-0.5": ".audit/fps-blueprint-pilot-revolver-reload-0.5.png",
+      "Reload-1.0": ".audit/fps-blueprint-pilot-revolver-reload-1.0.png"
+    },
+    "nodeJsonExact": true,
+    "originalAccessorsExact": true,
+    "originalBinaryPrefixExact": true,
+    "sourceVisibleBounds": {
+      "min": [
+        -0.06499999761581421,
+        -0.19999998807907104,
+        -0.3375000059604645
+      ],
+      "max": [
+        0.06499999761581421,
+        0.13750000298023224,
+        0.08249999582767487
+      ],
+      "dimensions": [
+        0.12999999523162842,
+        0.3374999910593033,
+        0.42000000178813934
+      ]
+    },
+    "outputVisibleBounds": {
+      "min": [
+        -0.0754999965429306,
+        -0.0892999991774559,
+        -0.3534000515937805
+      ],
+      "max": [
+        0.054999999701976776,
+        0.13750000298023224,
+        0.11092045903205872
+      ],
+      "dimensions": [
+        0.13049999624490738,
+        0.22680000215768814,
+        0.46432051062583923
+      ]
+    },
+    "dimensionRatios": [
+      1.0038461617816838,
+      0.6720000241950712,
+      1.1055250205928724
+    ],
+    "centralSightRayOccluders": [],
+    "provenance": {
+      "schema": 1,
+      "mode": "verified-existing",
+      "buildInputSha": "dd7c3d14b2c170035b096bebaaaf8f2fe938c7c1c5a72d12bcf73b437e88fd64",
+      "builderSha": "ac92f1a1d2fb48fc7b9a235a81a51178d72b7208f5b7cdcf2f7f2d9925587c90",
+      "canonicalizerSha": "ce3712a7b0deb083ee1ab9e7d31148e513ce345dcd20ea44e742f64fec085282",
+      "sourceSha": "4adedab2b6639529e557267eb0e08a4b873ed292bb0afadd2883c97d4758e67c",
+      "outputSha": "f99703b176ae40ccd29df053f96716833b2a1bc048879974fd01c027cc91011d",
+      "blend": {
+        "path": "assets/fps/dongle-revolver-design-v1.blend",
+        "sha256": "4f52b64b02fe6e6a55308331a47b4ece24d0f81e69ddb5caeac08e7931d5e292"
+      },
+      "renderProof": {
+        "side": {
+          "path": ".audit/fps-blueprint-pilot-revolver-side.png",
+          "sha256": "37d38cf10d2c7ccd870be42861d5e36ffe002c795a24a5c5f78057216fcf5882"
+        },
+        "cosmetic-side": {
+          "path": ".audit/fps-blueprint-pilot-revolver-cosmetic-side.png",
+          "sha256": "43f3f9d6ee7e924b35d4b7eab212239bdcaaeeece1ec3a328f9d8ebdcbf8d20d"
+        },
+        "reverse": {
+          "path": ".audit/fps-blueprint-pilot-revolver-reverse.png",
+          "sha256": "703ae367a387064e991fbc297697400e13ec0dcc03be7082990a23a97c3c3923"
+        },
+        "top": {
+          "path": ".audit/fps-blueprint-pilot-revolver-top.png",
+          "sha256": "68aed5c28d33bc44b923bfbf5a2950602fa631aee064f1ddf8fb463cd8a0d6ff"
+        },
+        "underside": {
+          "path": ".audit/fps-blueprint-pilot-revolver-underside.png",
+          "sha256": "a276f05638f3a2fd6da602d719a2e138da30dcc9fba93fddea3be6e6fdd2b2c2"
+        },
+        "front": {
+          "path": ".audit/fps-blueprint-pilot-revolver-front.png",
+          "sha256": "75a86b5311f6375ee8eda139cb8d56b02bb3a78ddb278dbd1f38b4249f91ebca"
+        },
+        "three-quarter": {
+          "path": ".audit/fps-blueprint-pilot-revolver-three-quarter.png",
+          "sha256": "4d25b1be5a4593201fd1ba48da88aacde44b09f767f7f35236aa5979ee28c5a1"
+        },
+        "Reload-0.5": {
+          "path": ".audit/fps-blueprint-pilot-revolver-reload-0.5.png",
+          "sha256": "0ffc58bdb2b41d70edd303761028ea999853ec6bdc4679b5fe9be2122c0aec3c"
+        },
+        "Reload-1.0": {
+          "path": ".audit/fps-blueprint-pilot-revolver-reload-1.0.png",
+          "sha256": "b906dbe482f9223e0f633086430cff5c51666d7bd9789d5fefb3f1e600636d8c"
+        }
+      }
+    }
+  },
+  "retiredNodes": [
+    {
+      "node": "trigger guard front",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "barrel",
+        "long top rib",
+        "frame",
+        "frame inset",
+        "grip",
+        "grip cap",
+        "trigger hoop",
+        "muzzle rim",
+        "hammer",
+        "flower",
+        "flower center",
+        "rear sight support",
+        "frame rear arch",
+        "frame lower arch"
+      ]
+    },
+    {
+      "node": "trigger guard rear",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "barrel",
+        "long top rib",
+        "frame",
+        "frame inset",
+        "grip",
+        "grip cap",
+        "trigger hoop",
+        "muzzle rim",
+        "hammer",
+        "flower",
+        "flower center",
+        "rear sight support",
+        "frame rear arch",
+        "frame lower arch"
+      ]
+    },
+    {
+      "node": "trigger guard.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "barrel",
+        "long top rib",
+        "frame",
+        "frame inset",
+        "grip",
+        "grip cap",
+        "trigger hoop",
+        "muzzle rim",
+        "hammer",
+        "flower",
+        "flower center",
+        "rear sight support",
+        "frame rear arch",
+        "frame lower arch"
+      ]
+    }
+  ]
+}

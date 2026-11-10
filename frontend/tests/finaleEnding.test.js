@@ -21,13 +21,15 @@ test('엔딩 요약 줄은 실제 기록만으로 만들고 기록이 없는 줄
   await withVite(async (vite) => {
     const mod = await vite.ssrLoadModule('/src/game/finaleEnding.js');
     const scenes = mod.buildEndingScenes(full);
-    assert.deepEqual(scenes.map((s) => s.id), ['arrival', 'firstMoney', 'homeCar', 'montage', 'business', 'penthouse', 'records', 'closing']);
+    assert.deepEqual(scenes.map((s) => s.id), ['arrival', 'firstMoney', 'homeCar', 'montage', 'penthouse', 'records', 'closing']);
     const text = scenes.map((s) => s.caption).join('\n');
-    for (const want of ['쭈니', '모닝', '수산 유통', '48,000냥', 'Lv 50', '41.237초', '배틀로얄 7판', 'F1', '카지노']) assert.match(text, new RegExp(want));
+    for (const want of ['쭈니', '모닝', '48,000냥', 'Lv 50', '41.237초', '배틀로얄 7판', 'F1', '카지노']) assert.match(text, new RegExp(want));
+    assert.doesNotMatch(text, /수산 유통|사업/);
     assert.equal(scenes.at(-1).caption, mod.ENDING_CLOSING);
 
     const sparse = mod.buildEndingScenes({ nickname: '새내기', businessName: '농산 유통', totalEarned: 0 });
-    assert.deepEqual(sparse.map((s) => s.id), ['arrival', 'business', 'closing']);
+    assert.deepEqual(sparse.map((s) => s.id), ['arrival', 'closing']);
+    assert.doesNotMatch(JSON.stringify(sparse), /농산 유통|사업/);
     assert.doesNotMatch(sparse.map((s) => s.caption).join('\n'), /undefined|null|NaN| 0냥|0번/);
   });
 });
@@ -57,6 +59,9 @@ test('피날레 몽타주는 서버 기록으로 최대 6칸을 만들고 빈 �
     const none = reel.buildFinaleRecap(null);
     assert.equal(none.chips.length, 1);
     assert.match(none.subtitle, /나, 서울섬의 주민이 되다/);
+    const legacy = reel.buildFinaleRecap({ businessName: '옛 사업', businessSettlements: 3 });
+    assert.deepEqual(legacy.chips.map(c => c.id), ['arrival']);
+    assert.doesNotMatch(JSON.stringify(legacy), /옛 사업|사업|부자가/);
 
     // 시간표: 칩은 몽타주 구간 안에 차례로, 주인공은 그 뒤, 전체 약 5초 · 줄인 움직임이면 모두 처음부터
     const delays = reel.reelChipDelays(6);
@@ -64,22 +69,6 @@ test('피날레 몽타주는 서버 기록으로 최대 6칸을 만들고 빈 �
     assert.ok(delays.at(-1) < reel.REEL_MONTAGE_MS && reel.REEL_MONTAGE_MS < reel.REEL_HERO_AT_MS && reel.REEL_HERO_AT_MS < reel.REEL_MS);
     assert.ok(reel.REEL_MS >= 4_000 && reel.REEL_MS <= 6_000);
     assert.deepEqual(reel.reelChipDelays(3, true), [0, 0, 0]);
-  });
-});
-
-// Value: protects=finale auto-plays only after acknowledging the final chapter (not chapters 1~5) and only after the server ack succeeds; fails_when=finale shows mid-story or before/after a failed ack; why_new=1101 #22 "피날레가 안 나옴"; seam=exported helper with fake stores; no_claim=React wiring
-test('피날레는 마지막 6장 확인이 저장된 뒤에만 자동으로 튼다', async () => {
-  await withVite(async (vite) => {
-    const card = await vite.ssrLoadModule('/src/components/MainStoryCard.jsx');
-    const plays = [];
-    const finale = { playStory: async () => { plays.push('story'); } };
-    const story = { acknowledgeCompletion: async () => 'ok' };
-    for (const chapter of [1, 2, 3, 4, 5]) await card.acknowledgeAndMaybeFinale(chapter, story, finale);
-    assert.deepEqual(plays, []);
-    assert.equal(await card.acknowledgeAndMaybeFinale(6, story, finale), 'ok');
-    assert.deepEqual(plays, ['story']);
-    await assert.rejects(card.acknowledgeAndMaybeFinale(6, { acknowledgeCompletion: async () => { throw new Error('offline'); } }, finale));
-    assert.deepEqual(plays, ['story']);
   });
 });
 
@@ -122,6 +111,8 @@ test('피날레 창은 서버 기록으로 열리고 6장만 끝낸 주민도 �
 // Value: protects=5s reel uses tutorial letterbox with skip from the start, shows the player's character and real montage, reduced-motion variant, summary keeps mode-specific message and replay; fails_when=no skip/fallback, missing avatar, or summary invents values; why_new=8단계 finale + 1101 #22; seam=SSR render; no_claim=timers/WebGL
 test('피날레 애니메이션은 처음부터 건너뛸 수 있고 내 캐릭터와 기록을 보여 주며 요약 카드에서 다시 본다', async () => {
   await withVite(async (vite) => {
+    const { i18n } = await vite.ssrLoadModule('/src/i18n.js');
+    i18n.set('ko');
     const ending = await vite.ssrLoadModule('/src/components/FinaleEnding.jsx');
     const { default: FinaleReel } = await vite.ssrLoadModule('/src/components/FinaleReel.jsx');
     const { buildFinaleRecap } = await vite.ssrLoadModule('/src/game/finaleReel.js');
@@ -158,46 +149,6 @@ test('피날레 애니메이션은 처음부터 건너뛸 수 있고 내 캐릭�
     assert.match(story, /다시 보기/);
     assert.match(story, /계속하기/);
     assert.doesNotMatch(story, /본편 완료와 보상/);
-  });
-});
-
-// Value: protects=5막 panel shows each server condition with blocker, completion button only when qualified and enabled, rewatch after completion; fails_when=client decides qualification or hides blockers; why_new=8단계 finale; seam=pure component; no_claim=layout
-test('5막 패널은 서버 조건별 진행과 막힌 이유를 보여 주고 자격이 있을 때만 완료 버튼을 준다', async () => {
-  await withVite(async (vite) => {
-    const mod = await vite.ssrLoadModule('/src/components/FinalePanel.jsx');
-    const conditions = [
-      { code: 'PREMIUM_APARTMENT', title: '프리미엄 아파트', met: true, current: 1, target: 1, unit: '채', blocker: null },
-      { code: 'RACING_MASTERY', title: '레이싱 최고 숙련', met: false, current: 31, target: 50, unit: 'Lv', blocker: '레이스를 정상 완주해 주세요.' },
-      { code: 'GAME_MASTERY', title: '모든 게임 최고 숙련', met: false, current: 1, target: 2, unit: '개', blocker: '게임마다 숙련을 Lv 50까지 올려 주세요.' },
-    ];
-    const masteries = [
-      { gameId: 'fruit', title: '과일 받기', level: 50, xp: 6860, targetXp: 6860, met: true },
-      { gameId: 'stairs', title: '63빌딩 무한의 계단', level: 12, xp: 500, targetXp: 6860, met: false },
-    ];
-    const pending = renderToStaticMarkup(React.createElement(mod.FinalePanelView, {
-      data: { enabled: true, completed: false, qualification: { eligibleAct: true, qualified: false, conditions, masteries } } }));
-    assert.match(pending, /최종 조건 1\/3/);
-    assert.match(pending, /Lv 31\/50/);
-    assert.match(pending, /1\/2개/);
-    assert.doesNotMatch(pending, /순자산/);
-    // 게임별 숙련 목록: 덜 오른 게임이 먼저
-    assert.match(pending, /게임별 숙련 보기/);
-    assert.ok(pending.indexOf('63빌딩 무한의 계단') < pending.indexOf('과일 받기'));
-    assert.match(pending, /Lv 12/);
-    assert.match(pending, /레이스를 정상 완주해 주세요/);
-    assert.doesNotMatch(pending, /본편 완료하고 엔딩 보기/);
-
-    const ready = renderToStaticMarkup(React.createElement(mod.FinalePanelView, {
-      data: { enabled: true, completed: false, qualification: { eligibleAct: true, qualified: true, conditions: conditions.map((c) => ({ ...c, met: true })) } } }));
-    assert.match(ready, /본편 완료하고 엔딩 보기/);
-    const paused = renderToStaticMarkup(React.createElement(mod.FinalePanelView, {
-      data: { enabled: false, completed: false, qualification: { eligibleAct: true, qualified: true, conditions } } }));
-    assert.match(paused, /잠시 멈췄어요/);
-
-    const done = renderToStaticMarkup(React.createElement(mod.FinalePanelView, { data: { completed: true, qualification: { eligibleAct: true } } }));
-    assert.match(done, /엔딩 다시 보기/);
-    const act4 = renderToStaticMarkup(React.createElement(mod.FinalePanelView, { data: { completed: false, qualification: { eligibleAct: false, conditions } } }));
-    assert.equal(act4, '');
   });
 });
 

@@ -1,0 +1,1772 @@
+{
+  "schema": 1,
+  "id": "ak_rifle",
+  "sourceGlb": "frontend/public/fps-assets/dongle-ak_rifle-v1.glb",
+  "reference": "assets/fps/blueprints/ak_rifle.png",
+  "referenceSha": "05a419a59c368cbaa854193dd46382068dee82b8859b28acaafcf7c004d9a5b2",
+  "blend": "assets/fps/dongle-ak_rifle-design-v1.blend",
+  "glb": "frontend/public/fps-assets/dongle-ak_rifle-design-v1.glb",
+  "primaryPanel": {
+    "view": "side",
+    "rectPx": [
+      110,
+      43,
+      1385,
+      525
+    ]
+  },
+  "secondaryPanels": [
+    [
+      25,
+      730,
+      600,
+      130
+    ],
+    [
+      705,
+      630,
+      160,
+      300
+    ],
+    [
+      925,
+      630,
+      580,
+      315
+    ]
+  ],
+  "registration": {
+    "originPx": [
+      110,
+      190
+    ],
+    "zAtOrigin": -0.7975,
+    "yAtOrigin": 0,
+    "unitsPerPixel": [
+      0.00085,
+      0.00037
+    ],
+    "note": "Side fitted to source length with sight corridor preserved."
+  },
+  "materials": {
+    "green": {
+      "color": [
+        0.14,
+        0.21,
+        0.12
+      ],
+      "metallic": 0.25,
+      "roughness": 0.5
+    },
+    "gold": {
+      "color": [
+        0.73,
+        0.39,
+        0.07
+      ],
+      "metallic": 0.7,
+      "roughness": 0.3
+    },
+    "wood": {
+      "color": [
+        0.58,
+        0.25,
+        0.07
+      ],
+      "metallic": 0,
+      "roughness": 0.53
+    }
+  },
+  "partrecipes": {
+    "receiver": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "green",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced boundary"
+      },
+      "points": [
+        [
+          702,
+          127
+        ],
+        [
+          1082,
+          127
+        ],
+        [
+          1104,
+          150
+        ],
+        [
+          1090,
+          246
+        ],
+        [
+          702,
+          250
+        ],
+        [
+          693,
+          228
+        ],
+        [
+          695,
+          146
+        ]
+      ],
+      "depth": 0.09,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 19,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "upper receiver": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "green",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced boundary"
+      },
+      "points": [
+        [
+          686,
+          90
+        ],
+        [
+          1006,
+          90
+        ],
+        [
+          1044,
+          100
+        ],
+        [
+          1070,
+          127
+        ],
+        [
+          1078,
+          146
+        ],
+        [
+          703,
+          145
+        ],
+        [
+          680,
+          132
+        ]
+      ],
+      "depth": 0.082,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 19,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "gas tube": {
+      "kind": "contour",
+      "owner": "exposed gas tube",
+      "material": "green",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced boundary"
+      },
+      "points": [
+        [
+          313,
+          101
+        ],
+        [
+          682,
+          101
+        ],
+        [
+          682,
+          142
+        ],
+        [
+          313,
+          142
+        ]
+      ],
+      "depth": 0.048,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 3,
+      "originalMeshSlot": 2,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "foregrip": {
+      "kind": "contour",
+      "owner": "fore end",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced boundary"
+      },
+      "points": [
+        [
+          449,
+          151
+        ],
+        [
+          680,
+          151
+        ],
+        [
+          700,
+          171
+        ],
+        [
+          700,
+          249
+        ],
+        [
+          686,
+          269
+        ],
+        [
+          661,
+          278
+        ],
+        [
+          600,
+          263
+        ],
+        [
+          544,
+          264
+        ],
+        [
+          493,
+          270
+        ],
+        [
+          462,
+          258
+        ],
+        [
+          448,
+          240
+        ]
+      ],
+      "depth": 0.1,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 4,
+      "originalMeshSlot": 3,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wood grip": {
+      "kind": "contour",
+      "owner": "grip",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced boundary"
+      },
+      "points": [
+        [
+          990,
+          252
+        ],
+        [
+          1083,
+          253
+        ],
+        [
+          1095,
+          298
+        ],
+        [
+          1119,
+          353
+        ],
+        [
+          1125,
+          389
+        ],
+        [
+          1100,
+          411
+        ],
+        [
+          1042,
+          427
+        ],
+        [
+          1018,
+          419
+        ],
+        [
+          1011,
+          385
+        ],
+        [
+          1004,
+          334
+        ]
+      ],
+      "depth": 0.08,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 7,
+      "originalMeshSlot": 6,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "wood stock": {
+      "kind": "contour",
+      "owner": "stock",
+      "material": "wood",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced boundary"
+      },
+      "points": [
+        [
+          1092,
+          173
+        ],
+        [
+          1155,
+          179
+        ],
+        [
+          1189,
+          173
+        ],
+        [
+          1230,
+          158
+        ],
+        [
+          1293,
+          137
+        ],
+        [
+          1362,
+          131
+        ],
+        [
+          1453,
+          134
+        ],
+        [
+          1474,
+          150
+        ],
+        [
+          1472,
+          352
+        ],
+        [
+          1451,
+          399
+        ],
+        [
+          1422,
+          413
+        ],
+        [
+          1380,
+          398
+        ],
+        [
+          1317,
+          367
+        ],
+        [
+          1253,
+          336
+        ],
+        [
+          1204,
+          309
+        ],
+        [
+          1150,
+          284
+        ],
+        [
+          1082,
+          274
+        ]
+      ],
+      "depth": 0.09,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 17,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "gold butt plate": {
+      "kind": "contour",
+      "owner": "stock",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced boundary"
+      },
+      "points": [
+        [
+          1444,
+          130
+        ],
+        [
+          1482,
+          130
+        ],
+        [
+          1491,
+          146
+        ],
+        [
+          1488,
+          221
+        ],
+        [
+          1470,
+          357
+        ],
+        [
+          1454,
+          404
+        ],
+        [
+          1432,
+          415
+        ],
+        [
+          1400,
+          407
+        ],
+        [
+          1424,
+          383
+        ],
+        [
+          1446,
+          270
+        ]
+      ],
+      "depth": 0.095,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 22,
+      "originalMeshSlot": 17,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "receiver brass cuff": {
+      "kind": "contour",
+      "owner": "stock neck",
+      "material": "green",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced boundary"
+      },
+      "points": [
+        [
+          1148,
+          174
+        ],
+        [
+          1192,
+          175
+        ],
+        [
+          1200,
+          192
+        ],
+        [
+          1188,
+          288
+        ],
+        [
+          1171,
+          303
+        ],
+        [
+          1130,
+          292
+        ]
+      ],
+      "depth": 0.1,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 23,
+      "originalMeshSlot": 18,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "curved magazine": {
+      "kind": "contour",
+      "owner": "curved magazine segment",
+      "material": "green",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced boundary"
+      },
+      "points": [
+        [
+          707,
+          251
+        ],
+        [
+          845,
+          251
+        ],
+        [
+          831,
+          317
+        ],
+        [
+          811,
+          374
+        ],
+        [
+          778,
+          426
+        ],
+        [
+          737,
+          472
+        ],
+        [
+          689,
+          509
+        ],
+        [
+          633,
+          538
+        ],
+        [
+          578,
+          563
+        ],
+        [
+          557,
+          565
+        ],
+        [
+          548,
+          553
+        ],
+        [
+          521,
+          450
+        ],
+        [
+          521,
+          430
+        ],
+        [
+          546,
+          419
+        ],
+        [
+          595,
+          395
+        ],
+        [
+          637,
+          360
+        ],
+        [
+          669,
+          319
+        ]
+      ],
+      "depth": 0.075,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 8,
+      "originalMeshSlot": 7,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "moving magazine core 0": {
+      "kind": "contour",
+      "owner": "curved magazine segment.001",
+      "material": "green",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced boundary"
+      },
+      "points": [
+        [
+          715,
+          255
+        ],
+        [
+          727,
+          255
+        ],
+        [
+          727,
+          275
+        ],
+        [
+          715,
+          275
+        ]
+      ],
+      "depth": 0.035,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 9,
+      "originalMeshSlot": 8,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "moving magazine core 1": {
+      "kind": "contour",
+      "owner": "curved magazine segment.002",
+      "material": "green",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced boundary"
+      },
+      "points": [
+        [
+          727,
+          255
+        ],
+        [
+          739,
+          255
+        ],
+        [
+          739,
+          275
+        ],
+        [
+          727,
+          275
+        ]
+      ],
+      "depth": 0.035,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 10,
+      "originalMeshSlot": 9,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "moving magazine core 2": {
+      "kind": "contour",
+      "owner": "curved magazine segment.003",
+      "material": "green",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced boundary"
+      },
+      "points": [
+        [
+          739,
+          255
+        ],
+        [
+          751,
+          255
+        ],
+        [
+          751,
+          275
+        ],
+        [
+          739,
+          275
+        ]
+      ],
+      "depth": 0.035,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 11,
+      "originalMeshSlot": 10,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "moving magazine core 3": {
+      "kind": "contour",
+      "owner": "magazine feed neck",
+      "material": "green",
+      "animationOwner": "magazine",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced boundary"
+      },
+      "points": [
+        [
+          751,
+          255
+        ],
+        [
+          763,
+          255
+        ],
+        [
+          763,
+          275
+        ],
+        [
+          751,
+          275
+        ]
+      ],
+      "depth": 0.035,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 12,
+      "originalMeshSlot": 11,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "magazine",
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "short barrel": {
+      "kind": "contour",
+      "owner": "barrel",
+      "material": "green",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced boundary"
+      },
+      "points": [
+        [
+          140,
+          157
+        ],
+        [
+          449,
+          157
+        ],
+        [
+          449,
+          223
+        ],
+        [
+          140,
+          223
+        ]
+      ],
+      "depth": 0.065,
+      "x": 0,
+      "bevel": 0.003,
+      "originalNodeIndex": 0,
+      "originalMeshSlot": 0,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "open brass muzzle": {
+      "kind": "ring",
+      "owner": "muzzle brake",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "front",
+        "method": "fitted muzzle opening"
+      },
+      "center": [
+        130,
+        190
+      ],
+      "radii": [
+        50,
+        83
+      ],
+      "innerRadii": [
+        28,
+        45
+      ],
+      "depth": 0.045,
+      "segments": 48,
+      "rotationDegrees": [
+        0,
+        90,
+        0
+      ],
+      "originalNodeIndex": 15,
+      "originalMeshSlot": 12,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "trigger guard": {
+      "kind": "ring",
+      "owner": "trigger guard",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "fitted opening"
+      },
+      "center": [
+        923,
+        284
+      ],
+      "radii": [
+        73,
+        51
+      ],
+      "innerRadii": [
+        50,
+        32
+      ],
+      "depth": 0.034,
+      "segments": 48,
+      "originalNodeIndex": 24,
+      "originalMeshSlot": 19,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "maple badge -1": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced boundary"
+      },
+      "points": [
+        [
+          866,
+          207
+        ],
+        [
+          894,
+          180
+        ],
+        [
+          918,
+          179
+        ],
+        [
+          929,
+          162
+        ],
+        [
+          945,
+          177
+        ],
+        [
+          960,
+          165
+        ],
+        [
+          971,
+          181
+        ],
+        [
+          995,
+          182
+        ],
+        [
+          1008,
+          196
+        ],
+        [
+          1041,
+          210
+        ],
+        [
+          1048,
+          228
+        ],
+        [
+          1028,
+          241
+        ],
+        [
+          881,
+          241
+        ]
+      ],
+      "depth": 0.008,
+      "x": -0.05,
+      "bevel": 0.003,
+      "originalNodeIndex": 19,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "maple badge 1": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced boundary"
+      },
+      "points": [
+        [
+          866,
+          207
+        ],
+        [
+          894,
+          180
+        ],
+        [
+          918,
+          179
+        ],
+        [
+          929,
+          162
+        ],
+        [
+          945,
+          177
+        ],
+        [
+          960,
+          165
+        ],
+        [
+          971,
+          181
+        ],
+        [
+          995,
+          182
+        ],
+        [
+          1008,
+          196
+        ],
+        [
+          1041,
+          210
+        ],
+        [
+          1048,
+          228
+        ],
+        [
+          1028,
+          241
+        ],
+        [
+          881,
+          241
+        ]
+      ],
+      "depth": 0.008,
+      "x": 0.05,
+      "bevel": 0.003,
+      "originalNodeIndex": 19,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "front sight support -1": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced boundary"
+      },
+      "points": [
+        [
+          393,
+          150
+        ],
+        [
+          417,
+          150
+        ],
+        [
+          417,
+          20
+        ],
+        [
+          393,
+          20
+        ]
+      ],
+      "depth": 0.01,
+      "x": -0.021,
+      "bevel": 0.003,
+      "originalNodeIndex": 19,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "front sight support 1": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced boundary"
+      },
+      "points": [
+        [
+          393,
+          150
+        ],
+        [
+          417,
+          150
+        ],
+        [
+          417,
+          20
+        ],
+        [
+          393,
+          20
+        ]
+      ],
+      "depth": 0.01,
+      "x": 0.021,
+      "bevel": 0.003,
+      "originalNodeIndex": 19,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear sight support -1": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced boundary"
+      },
+      "points": [
+        [
+          1106,
+          150
+        ],
+        [
+          1130,
+          150
+        ],
+        [
+          1130,
+          20
+        ],
+        [
+          1106,
+          20
+        ]
+      ],
+      "depth": 0.01,
+      "x": -0.021,
+      "bevel": 0.003,
+      "originalNodeIndex": 19,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "rear sight support 1": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "manually traced boundary"
+      },
+      "points": [
+        [
+          1106,
+          150
+        ],
+        [
+          1130,
+          150
+        ],
+        [
+          1130,
+          20
+        ],
+        [
+          1106,
+          20
+        ]
+      ],
+      "depth": 0.01,
+      "x": 0.021,
+      "bevel": 0.003,
+      "originalNodeIndex": 19,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    },
+    "front sight crossbar": {
+      "kind": "contour",
+      "owner": "receiver",
+      "material": "gold",
+      "animationOwner": "weapon",
+      "evidence": {
+        "panel": "side",
+        "method": "inferred connected support to preserved front sight"
+      },
+      "points": [
+        [
+          393,
+          -95
+        ],
+        [
+          417,
+          -95
+        ],
+        [
+          417,
+          150
+        ],
+        [
+          393,
+          150
+        ]
+      ],
+      "depth": 0.06,
+      "bevel": 0.001,
+      "originalNodeIndex": 19,
+      "originalMeshSlot": 16,
+      "localFrame": "frozen original node, inverse world transform applied to geometry only",
+      "visibilityOwner": "weapon",
+      "motionOwners": [
+        "reload_pivot",
+        "equip_pivot"
+      ]
+    }
+  },
+  "retainedNodes": [
+    "bolt plate",
+    "front sight post",
+    "front sight tower",
+    "rear sight ear",
+    "rear sight ear.001",
+    "rear sight riser"
+  ],
+  "retentionReasons": {
+    "bolt plate": "Original animated bolt and fixed sight preserved in frozen frames.",
+    "front sight post": "Original animated bolt and fixed sight preserved in frozen frames.",
+    "front sight tower": "Original animated bolt and fixed sight preserved in frozen frames.",
+    "rear sight ear": "Original animated bolt and fixed sight preserved in frozen frames.",
+    "rear sight ear.001": "Original animated bolt and fixed sight preserved in frozen frames.",
+    "rear sight riser": "Original animated bolt and fixed sight preserved in frozen frames."
+  },
+  "distinctFeatures": [
+    "large curved green magazine",
+    "bright maple stock and handguard",
+    "exposed gas tube",
+    "gold maple receiver ornament"
+  ],
+  "masks": {
+    "representation": "traced polygons"
+  },
+  "landmarks": {
+    "muzzlePx": [
+      110,
+      190
+    ],
+    "magazineTipPx": [
+      558,
+      565
+    ],
+    "stockEndPx": [
+      1491,
+      220
+    ]
+  },
+  "depthEvidence": {
+    "method": "Top and front panels inform width; hidden rear inferred."
+  },
+  "limitations": [
+    "Maple badge and wood grain simplified."
+  ],
+  "renderCameras": {
+    "side": {
+      "orthographicScale": 1.3552322387695312,
+      "pixelProjectionBasis": [
+        [
+          0.05980994101264514,
+          252.940571308136
+        ],
+        [
+          0.6242637697141618,
+          252.940571308136
+        ],
+        [
+          0.05980994101264514,
+          253.18626165390015
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "reverse": {
+      "orthographicScale": 1.3552322387695312,
+      "pixelProjectionBasis": [
+        [
+          899.9401867389679,
+          252.940571308136
+        ],
+        [
+          899.3757426738739,
+          252.940571308136
+        ],
+        [
+          899.9401867389679,
+          253.18626165390015
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "top": {
+      "orthographicScale": 2.1568026542663574,
+      "pixelProjectionBasis": [
+        [
+          448.9567816257477,
+          17.27907657623291
+        ],
+        [
+          448.9567816257477,
+          17.63373613357544
+        ],
+        [
+          448.9567816257477,
+          17.27907657623291
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "underside": {
+      "orthographicScale": 2.1568026542663574,
+      "pixelProjectionBasis": [
+        [
+          451.0433256626129,
+          17.27914810180664
+        ],
+        [
+          451.0433256626129,
+          17.633843421936035
+        ],
+        [
+          451.0433256626129,
+          17.27914810180664
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "front": {
+      "orthographicScale": 0.5051080584526062,
+      "pixelProjectionBasis": [
+        [
+          454.4544517993927,
+          173.7370491027832
+        ],
+        [
+          454.4544517993927,
+          173.7370491027832
+        ],
+        [
+          454.4544517993927,
+          174.3963360786438
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    },
+    "three-quarter": {
+      "orthographicScale": 0.9920211434364319,
+      "pixelProjectionBasis": [
+        [
+          36.31944693624973,
+          408.8872969150543
+        ],
+        [
+          36.840519681572914,
+          408.67651104927063
+        ],
+        [
+          36.31944693624973,
+          409.199059009552
+        ]
+      ],
+      "resolution": [
+        900,
+        600
+      ]
+    }
+  },
+  "buildReport": {
+    "id": "ak_rifle",
+    "sourceSha": "897a55e0346da28798989d41ab6772212ee20fb64d4d3057d4d609c8581e143a",
+    "outputSha": "b33d8564b0eabdd79651f799df8263e8aaaa0aa17055ef119bd264f6c5e73f40",
+    "bytes": 1164556,
+    "originalBytesRetained": 111344,
+    "newTriangles": 12064,
+    "generatedSolidCount": 23,
+    "partTopology": [
+      {
+        "part": "receiver",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0013161955607700337
+      },
+      {
+        "part": "upper receiver",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.000508911724534176
+      },
+      {
+        "part": "gas tube",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0002167104427170454
+      },
+      {
+        "part": "foregrip",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0008661978939850144
+      },
+      {
+        "part": "wood grip",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00041136598812455317
+      },
+      {
+        "part": "wood stock",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.002036768988446938
+      },
+      {
+        "part": "gold butt plate",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0003304370952022846
+      },
+      {
+        "part": "receiver brass cuff",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00020302083202640274
+      },
+      {
+        "part": "curved magazine",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.0012066832851710856
+      },
+      {
+        "part": "moving magazine core 0",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.128071454586973e-06
+      },
+      {
+        "part": "moving magazine core 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.128070873082525e-06
+      },
+      {
+        "part": "moving magazine core 2",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.1280721943378697e-06
+      },
+      {
+        "part": "moving magazine core 3",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.128074819751435e-06
+      },
+      {
+        "part": "short barrel",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00039830676288251494
+      },
+      {
+        "part": "open brass muzzle",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00012741648256554263
+      },
+      {
+        "part": "trigger guard",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 7.030819201708075e-05
+      },
+      {
+        "part": "maple badge -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.32986988092862e-05
+      },
+      {
+        "part": "maple badge 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 2.3298698721166595e-05
+      },
+      {
+        "part": "front sight support -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.34495344567597e-06
+      },
+      {
+        "part": "front sight support 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.3449519917964e-06
+      },
+      {
+        "part": "rear sight support -1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.34494916342767e-06
+      },
+      {
+        "part": "rear sight support 1",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 9.344949281718669e-06
+      },
+      {
+        "part": "front sight crossbar",
+        "closed": true,
+        "nonManifoldEdges": 0,
+        "volume": 0.00010662819323637171
+      }
+    ],
+    "retiredCosmeticNodes": [
+      "trigger guard front",
+      "trigger guard rear",
+      "trigger guard.001"
+    ],
+    "retainedNodes": [
+      "bolt plate",
+      "front sight post",
+      "front sight tower",
+      "rear sight ear",
+      "rear sight ear.001",
+      "rear sight riser"
+    ],
+    "renderProof": {
+      "side": ".audit/fps-blueprint-pilot-ak_rifle-side.png",
+      "cosmetic-side": ".audit/fps-blueprint-pilot-ak_rifle-cosmetic-side.png",
+      "reverse": ".audit/fps-blueprint-pilot-ak_rifle-reverse.png",
+      "top": ".audit/fps-blueprint-pilot-ak_rifle-top.png",
+      "underside": ".audit/fps-blueprint-pilot-ak_rifle-underside.png",
+      "front": ".audit/fps-blueprint-pilot-ak_rifle-front.png",
+      "three-quarter": ".audit/fps-blueprint-pilot-ak_rifle-three-quarter.png",
+      "Reload-0.5": ".audit/fps-blueprint-pilot-ak_rifle-reload-0.5.png",
+      "Reload-1.0": ".audit/fps-blueprint-pilot-ak_rifle-reload-1.0.png"
+    },
+    "nodeJsonExact": true,
+    "originalAccessorsExact": true,
+    "originalBinaryPrefixExact": true,
+    "sourceVisibleBounds": {
+      "min": [
+        -0.05249999836087227,
+        -0.26249998807907104,
+        -0.79749995470047
+      ],
+      "max": [
+        0.05900000035762787,
+        0.13750000298023224,
+        0.375
+      ],
+      "dimensions": [
+        0.11149999871850014,
+        0.3999999910593033,
+        1.17249995470047
+      ]
+    },
+    "outputVisibleBounds": {
+      "min": [
+        -0.05400000140070915,
+        -0.13862574100494385,
+        -0.8030001521110535
+      ],
+      "max": [
+        0.05900000035762787,
+        0.13750000298023224,
+        0.37605196237564087
+      ],
+      "dimensions": [
+        0.11300000175833702,
+        0.2761257439851761,
+        1.1790521144866943
+      ]
+    },
+    "dimensionRatios": [
+      1.0134529422159357,
+      0.6903143753926689,
+      1.0055881961956221
+    ],
+    "centralSightRayOccluders": [],
+    "provenance": {
+      "schema": 1,
+      "mode": "verified-existing",
+      "buildInputSha": "c624931afb8dce0acc2e7d145563d25a01a1285bca12449d928a2a55fa6d3ade",
+      "builderSha": "ac92f1a1d2fb48fc7b9a235a81a51178d72b7208f5b7cdcf2f7f2d9925587c90",
+      "canonicalizerSha": "ce3712a7b0deb083ee1ab9e7d31148e513ce345dcd20ea44e742f64fec085282",
+      "sourceSha": "897a55e0346da28798989d41ab6772212ee20fb64d4d3057d4d609c8581e143a",
+      "outputSha": "b33d8564b0eabdd79651f799df8263e8aaaa0aa17055ef119bd264f6c5e73f40",
+      "blend": {
+        "path": "assets/fps/dongle-ak_rifle-design-v1.blend",
+        "sha256": "2d6face800061a60d2dab2f3026af43393ee7d7e1da63993338f81a086bac9d4"
+      },
+      "renderProof": {
+        "side": {
+          "path": ".audit/fps-blueprint-pilot-ak_rifle-side.png",
+          "sha256": "890af5a04fe2b8c487a99a3af6675440f625692eb722ec51d29b33da808d55dc"
+        },
+        "cosmetic-side": {
+          "path": ".audit/fps-blueprint-pilot-ak_rifle-cosmetic-side.png",
+          "sha256": "36a7f2cc9c1937e97f6fbe2b7642442036a85dadd95317f16d4f05fed93099ac"
+        },
+        "reverse": {
+          "path": ".audit/fps-blueprint-pilot-ak_rifle-reverse.png",
+          "sha256": "4896c9b3415e1a86d06ce25762993e71d47e4df0a73a0e899754a620772f219a"
+        },
+        "top": {
+          "path": ".audit/fps-blueprint-pilot-ak_rifle-top.png",
+          "sha256": "c4ca91a28eaf560426d3032474ee9ab098a747e86f6d0029fcb9390051aae854"
+        },
+        "underside": {
+          "path": ".audit/fps-blueprint-pilot-ak_rifle-underside.png",
+          "sha256": "52c08882e3852aca9d16be9f22d012bf19c48b996480305decd8874d44c1d0c7"
+        },
+        "front": {
+          "path": ".audit/fps-blueprint-pilot-ak_rifle-front.png",
+          "sha256": "c0817cbfa3ed1edc8746abc88cec17dc10bf528b85f6742e8afaf51cf9e738e9"
+        },
+        "three-quarter": {
+          "path": ".audit/fps-blueprint-pilot-ak_rifle-three-quarter.png",
+          "sha256": "01b5e1aaf00a92e3f84c0fbb8b05a47ce342cca22496a8a36bf720c15fde02b4"
+        },
+        "Reload-0.5": {
+          "path": ".audit/fps-blueprint-pilot-ak_rifle-reload-0.5.png",
+          "sha256": "af76aa541489e5de597eb7faea2aad9e86dab00df6f6eda2e8c461eb2b082dcf"
+        },
+        "Reload-1.0": {
+          "path": ".audit/fps-blueprint-pilot-ak_rifle-reload-1.0.png",
+          "sha256": "f8920d4d167ed8e1a962697b1c9d5c37d3b05685cc532d2918c572cc4484d72d"
+        }
+      }
+    }
+  },
+  "retiredNodes": [
+    {
+      "node": "trigger guard front",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver",
+        "upper receiver",
+        "gas tube",
+        "foregrip",
+        "wood grip",
+        "wood stock",
+        "gold butt plate",
+        "receiver brass cuff",
+        "short barrel",
+        "open brass muzzle",
+        "trigger guard",
+        "maple badge -1",
+        "maple badge 1",
+        "front sight support -1",
+        "front sight support 1",
+        "rear sight support -1",
+        "rear sight support 1",
+        "front sight crossbar"
+      ]
+    },
+    {
+      "node": "trigger guard rear",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver",
+        "upper receiver",
+        "gas tube",
+        "foregrip",
+        "wood grip",
+        "wood stock",
+        "gold butt plate",
+        "receiver brass cuff",
+        "short barrel",
+        "open brass muzzle",
+        "trigger guard",
+        "maple badge -1",
+        "maple badge 1",
+        "front sight support -1",
+        "front sight support 1",
+        "rear sight support -1",
+        "rear sight support 1",
+        "front sight crossbar"
+      ]
+    },
+    {
+      "node": "trigger guard.001",
+      "reason": "original cosmetic surface replaced by the declared reference solids; zero-area triangle preserves the original mesh binding",
+      "replacementOwnedParts": [
+        "receiver",
+        "upper receiver",
+        "gas tube",
+        "foregrip",
+        "wood grip",
+        "wood stock",
+        "gold butt plate",
+        "receiver brass cuff",
+        "short barrel",
+        "open brass muzzle",
+        "trigger guard",
+        "maple badge -1",
+        "maple badge 1",
+        "front sight support -1",
+        "front sight support 1",
+        "rear sight support -1",
+        "rear sight support 1",
+        "front sight crossbar"
+      ]
+    }
+  ]
+}

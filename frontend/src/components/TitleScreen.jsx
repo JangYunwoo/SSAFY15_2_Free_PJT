@@ -7,20 +7,24 @@ import AuthScreen from './AuthScreen.jsx';
 import Credits from './Credits.jsx';
 import { authEntryTarget, authenticatedAccount, refreshAuthenticatedAccount } from '../game/authShortcut.js';
 import { formatPlayTime } from '../game/playTime.js';
+import { useI18n } from '../i18n.js';
+import LanguageSelector from './LanguageSelector.jsx';
 
 // 시작 화면: 제목 · 이어하기/새로 시작 → (처음이면) 냥시장의 동글서울 소개 → 주민 만들기
 //  계정(MVP 2): 로그인·회원가입 화면, 로그인한 닉네임·로그아웃 (GET /api/v1/me 로 확인)
+// 냥시장 소개 (문구는 번역 키 · Intro 가 t 로 읽음)
 const INTRO = [
-  { shot: 'home', text: '어서 와요! 나는 동글서울 냥시장이에요.\n서울을 꼭 닮은 이 섬에 새 주민이 온다고 해서 기다리고 있었어요.' },
-  { shot: 'seoul', text: '경복궁, 남산, 롯데타워…\n서울 25개 구의 명소를 직접 걸어 다니며 구경할 수 있어요.' },
-  { shot: 'river', text: '한강엔 다리가 여섯 개나 있어요.\n초록 순환열차와 수상택시를 타고 섬 끝까지 가 봐요.' },
-  { shot: 'games', text: '노란 별 옆 주민에게 말을 걸면 미니게임을 할 수 있어요.' },
-  { shot: 'friends', text: '동글서울의 주민들을 만나 이야기를 나눠 보세요.' },
-  { shot: 'friends', text: '그럼 먼저… 어떤 주민인지 소개해 줄래요?' },
+  { shot: 'home', text: 'titleIntro1' },
+  { shot: 'seoul', text: 'titleIntro2' },
+  { shot: 'river', text: 'titleIntro3' },
+  { shot: 'games', text: 'titleIntro4' },
+  { shot: 'friends', text: 'titleIntro5' },
+  { shot: 'friends', text: 'titleIntro6' },
 ];
 const TYPE_SPEED = 38; // 초당 글자 수
 
 export default function TitleScreen({ engine }) {
+  const { t } = useI18n();
   const [view, setView] = useState('menu'); // menu | intro | login | signup | credits
   const [gitlabEnabled, setGitlabEnabled] = useState(null);
   useUi((s) => s.player);
@@ -62,7 +66,7 @@ export default function TitleScreen({ engine }) {
   const signedIn = (me) => engine.adoptAccount(me);
   const logout = async () => {
     sfx.click();
-    try { await authApi.logout(); engine.endSession(); toast('로그아웃했어요'); } catch (e) { toast(e.message); }
+    try { await authApi.logout(); engine.endSession(); toast(t('titleLogoutDone')); } catch (e) { toast(e.message); }
   };
   const afterAuth = async (me, joined) => {
     await signedIn(me);
@@ -72,12 +76,15 @@ export default function TitleScreen({ engine }) {
   };
   const startIntro = () => { sfx.unlock(); sfx.open(); setView('intro'); };
 
-  if (view === 'intro') return <Intro engine={engine} onBack={() => { engine.titleShot('home'); setView('menu'); }} />;
-  if (view === 'credits') return <CreditsView onBack={() => { sfx.click(); setView('menu'); }} />;
-  if (view === 'login' || view === 'signup') return <AuthScreen mode={view} onMode={setView} onBack={() => setView('menu')} onDone={afterAuth} />;
-  return <Menu engine={engine} saved={saved} online={online} account={account} gitlabEnabled={gitlabEnabled}
+  let screen;
+  if (view === 'intro') screen = <Intro engine={engine} onBack={() => { engine.titleShot('home'); setView('menu'); }} />;
+  else if (view === 'credits') screen = <CreditsView onBack={() => { sfx.click(); setView('menu'); }} t={t} />;
+  else if (['login', 'signup', 'find'].includes(view)) screen = <AuthScreen mode={view} onMode={setView} onBack={() => setView('menu')} onDone={afterAuth} />;
+  else screen = <Menu engine={engine} saved={saved} online={online} account={account} gitlabEnabled={gitlabEnabled} t={t}
     onAuth={(mode) => { sfx.unlock(); sfx.click(); setView(mode); }} onLogout={logout} onCredits={() => { sfx.click(); setView('credits'); }}
     onNew={startIntro} />;
+  // 로그인한 첫 화면에서는 언어 국기가 로그아웃 칩 옆(Menu)에 있음. 로그인 전 · 로그인 · 소개 · 크레딧 화면은 오른쪽 위에 띄움
+  return <>{!(view === 'menu' && account) && <LanguageSelector mode="title" />}{screen}</>;
 }
 
 // 누적 플레이 시간 앞 작은 시계 (글자색을 따라감)
@@ -88,7 +95,7 @@ const ClockIcon = () => (
   </svg>
 );
 
-function Menu({ engine, saved, online, account, gitlabEnabled, onAuth, onLogout, onNew, onCredits }) {
+function Menu({ engine, saved, online, account, gitlabEnabled, onAuth, onLogout, onNew, onCredits, t }) {
   // Enter: 이어하기(저장이 있으면) 또는 시작하기
   useEffect(() => {
     const onKey = (e) => {
@@ -118,8 +125,8 @@ function Menu({ engine, saved, online, account, gitlabEnabled, onAuth, onLogout,
   return (
     <section id="titleScreen" className="screen">
       <div className="title-logo">
-        <p className="title-kicker">함께 사는 동글동글 주민 생활</p>
-        <h1>동글<br /><span>서울</span></h1>
+        <p className="title-kicker">{t('kicker')}</p>
+        <h1>{t('titleLogoTop')}<br /><span>{t('titleLogoBottom')}</span></h1>
         <i className="title-heart" aria-hidden="true">♥</i>
       </div>
       <div className="title-menu">
@@ -127,43 +134,46 @@ function Menu({ engine, saved, online, account, gitlabEnabled, onAuth, onLogout,
           <button type="button" className="title-card" onClick={() => engine.continueGame()}>
             <Portrait look={saved.look} size={58} />
             <span className="title-card-text" ref={cardText}>
-              <small>이어하기</small>
+              <small>{t('continue')}</small>
               <b>{saved.name}</b>
-              <em><i className="coin" /> {saved.coins.toLocaleString()} 냥</em>
+              <em><i className="coin" /> {saved.coins.toLocaleString()} {t('currency')}</em>
             </span>
-            {playTime && timeFits && <span className="title-card-time" title="누적 플레이 시간"><ClockIcon />{playTime}</span>}
+            {playTime && timeFits && <span className="title-card-time" title={t('playTime')}><ClockIcon />{playTime}</span>}
             <span className="title-card-go" aria-hidden="true">▶</span>
           </button>
         )}
         {/* 아직 주민을 안 만든 회원만 (이미 만들었으면 모습은 게임 안 옷장 · 미용실 · 성형외과에서 바꿈) */}
-        {account && !saved && <button type="button" className="btn big green title-start" onClick={onNew}>회원 모습 고르기</button>}
+        {account && !saved && <button type="button" className="btn big green title-start" onClick={onNew}>{t('choose')}</button>}
         {!account && <p className="title-note">{gitlabEnabled === true
-          ? '아이디·비밀번호 또는 GitLab 계정으로 로그인할 수 있어요.'
-          : '아이디와 비밀번호로 로그인하거나 새로 가입할 수 있어요.'}</p>}
+          ? t('loginNoteGitlab')
+          : t('loginNote')}</p>}
         <div className="title-account">
           {account ? (
-            <span className="pill who">{saved?.look ? <Portrait look={saved.look} size={26} /> : '👤'} <b>{account.nicknamePending ? '닉네임 미설정' : account.nickname}</b>{account.nicknamePending ? '' : ' 님'} <button type="button" className="link-btn" onClick={onLogout}>로그아웃</button></span>
+            <div className="title-who">
+              <span className="pill who"><button type="button" className="link-btn" onClick={onLogout}>{t('logout')}</button></span>
+              <LanguageSelector mode="title" inline />
+            </div>
           ) : (
-            <><button type="button" className="btn" onClick={() => onAuth('login')}>아이디 로그인</button>
-              <button type="button" className="btn" onClick={() => onAuth('signup')}>회원가입</button>
-              {gitlabEnabled === true && <button type="button" className="btn green" onClick={() => location.assign('/api/v1/auth/gitlab/start')}>GitLab로 로그인 · 가입</button>}</>
+            <><button type="button" className="btn" onClick={() => onAuth('login')}>{t('login')}</button>
+              <button type="button" className="btn" onClick={() => onAuth('signup')}>{t('signup')}</button>
+              {gitlabEnabled === true && <button type="button" className="btn green" onClick={() => location.assign('/api/v1/auth/gitlab/start')}>{t('gitlab')}</button>}</>
           )}
         </div>
         {online && (
           <p className="title-online pill">
             <span className="dot" />
-            {online.online ? <>지금 주민 <b>{online.online}</b>명이 놀고 있어요</> : '아직 아무도 없어요. 첫 주민이 되어 보세요!'}
+            {online.online ? t('titleOnline', { count: online.online }) : t('titleOnlineEmpty')}
           </p>
         )}
-        <button type="button" className="link-btn title-credits-link" onClick={onCredits}>🎵 크레딧</button>
+        <button type="button" className="link-btn title-credits-link" onClick={onCredits}>🎵 {t('credits')}</button>
       </div>
-      <p className="title-foot">{account ? (saved ? 'Enter 이어하기' : 'Enter 시작') : '로그인이 필요해요'}</p>
+      <p className="title-foot">{account ? (saved ? t('enterContinue') : t('enterStart')) : t('loginRequired')}</p>
     </section>
   );
 }
 
 // 크레딧: 배경음악 출처 (CC BY 4.0)
-function CreditsView({ onBack }) {
+function CreditsView({ onBack, t }) {
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); onBack(); } };
     addEventListener('keydown', onKey);
@@ -172,19 +182,20 @@ function CreditsView({ onBack }) {
   return (
     <section id="titleScreen" className="screen">
       <div className="title-credits" role="dialog" aria-labelledby="title-credits-head">
-        <h2 id="title-credits-head">🎵 크레딧</h2>
-        <h3>배경음악</h3>
+        <h2 id="title-credits-head">{t('titleCreditsHeading')}</h2>
+        <h3>{t('titleCreditsBgm')}</h3>
         <Credits />
-        <button type="button" className="btn" onClick={onBack}>돌아가기 <kbd>Esc</kbd></button>
+        <button type="button" className="btn" onClick={onBack}>{t('titleBack')} <kbd>Esc</kbd></button>
       </div>
     </section>
   );
 }
 
 function Intro({ engine, onBack }) {
+  const { t } = useI18n();
   const [i, setI] = useState(0);
   const [shown, setShown] = useState(0);
-  const line = INTRO[i].text, done = shown >= line.length, last = i === INTRO.length - 1;
+  const line = t(INTRO[i].text), done = shown >= line.length, last = i === INTRO.length - 1;
 
   useEffect(() => { engine.titleShot(INTRO[i].shot); setShown(0); }, [i, engine]);
   // 한 글자씩 (원래 동글서울 말풍선처럼)
@@ -214,9 +225,9 @@ function Intro({ engine, onBack }) {
 
   return (
     <section id="introScreen" className="screen">
-      <button type="button" className="pill btn-pill intro-skip" onClick={() => { sfx.click(); engine.startNew(); }}>건너뛰기 <small>Esc</small></button>
+      <button type="button" className="pill btn-pill intro-skip" onClick={() => { sfx.click(); engine.startNew(); }}>{t('titleIntroSkip')} <small>Esc</small></button>
       <div className="intro-box">
-        <span className="intro-speaker">냥시장</span>
+        <span className="intro-speaker">{t('titleIntroSpeaker')}</span>
         <button type="button" className="intro-text" onClick={next}>
           {line.slice(0, shown)}
           {done && <i className="intro-more" aria-hidden="true">{last ? '' : '▼'}</i>}
@@ -225,8 +236,8 @@ function Intro({ engine, onBack }) {
           <div className="intro-dots" aria-label={`${i + 1} / ${INTRO.length}`}>
             {INTRO.map((_, k) => <i key={k} className={k === i ? 'on' : k < i ? 'seen' : ''} />)}
           </div>
-          <button type="button" className="btn" onClick={prev}>이전</button>
-          <button type="button" className={`btn ${last ? 'green' : ''}`} onClick={next}>{last ? '주민 만들기 ▶' : '다음'}</button>
+          <button type="button" className="btn" onClick={prev}>{t('titleIntroPrev')}</button>
+          <button type="button" className={`btn ${last ? 'green' : ''}`} onClick={next}>{t(last ? 'titleIntroCreate' : 'titleIntroNext')}</button>
         </div>
       </div>
     </section>

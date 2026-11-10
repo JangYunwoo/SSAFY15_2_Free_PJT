@@ -4,16 +4,42 @@ set -euo pipefail
 REPO=/srv/s15p31b206
 R=/srv/releases
 C=/srv/cache
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 # 빌드는 0번 코어를 건드리지 않고, 1~3번에서도 서비스 중인 백엔드·DB(1024)에 밀린다
 BUILD_CPUS="${BUILD_CPUS:-1-3}"
 BUILD_LIMITS=(--cpuset-cpus "$BUILD_CPUS" --cpu-shares 512 --memory 4g)
 KEEP=5
 LOG_F=/tmp/seoulisland-build-frontend.log
 LOG_B=/tmp/seoulisland-build-backend.log
+AGENT_CONTAINER=seoulisland-agents
+AGENTS_PAUSED_BY_DEPLOY=no
 cd "$REPO"
 
-echo "== 1/5 최신 main 받기 =="
-git pull --ff-only origin main
+# 에이전트 실행기는 웹 빌드와 같은 EC2 CPU를 쓴다. 빌드 중에만 멈춰 배포 시간을 안정시키고,
+# 실패·중단으로 스크립트가 끝나도 EXIT trap에서 반드시 다시 움직이게 한다.
+resume_agents() {
+  if [ "$AGENTS_PAUSED_BY_DEPLOY" = yes ]; then
+    if ! sudo docker unpause "$AGENT_CONTAINER" >/dev/null; then
+      echo "!! AI 에이전트 실행기 재개 실패 — 수동 실행: sudo docker unpause $AGENT_CONTAINER" >&2
+      return 1
+    fi
+    AGENTS_PAUSED_BY_DEPLOY=no
+    echo "AI 에이전트 실행기 재개"
+  fi
+}
+
+pause_agents_for_build() {
+  local state
+  state="$(sudo docker inspect -f '{{.State.Running}} {{.State.Paused}}' "$AGENT_CONTAINER" 2>/dev/null || true)"
+  if [ "$state" = "true false" ] && sudo docker pause "$AGENT_CONTAINER" >/dev/null; then
+    AGENTS_PAUSED_BY_DEPLOY=yes
+    trap resume_agents EXIT
+    echo "AI 에이전트 실행기 일시정지 (웹 빌드 CPU 보호)"
+  fi
+}
+
+echo "== 1/5 최신 master 받기 =="
+git pull --ff-only origin master
 SHA="$(git rev-parse --short HEAD)"
 TAG="$(date +%Y%m%d-%H%M%S)-$SHA"
 PREV="$(cat "$R/CURRENT" 2>/dev/null || true)"
@@ -65,6 +91,7 @@ if [ "$FRONT" = reuse ] && [ "$BACK" = reuse ]; then
 fi
 
 echo "== 2/5 빌드: $TAG =="
+pause_agents_for_build
 P_FRONT=""
 P_BACK=""
 if [ "$FRONT" = build ]; then
@@ -87,6 +114,8 @@ fi
 if [ -n "$P_BACK" ] && ! wait "$P_BACK"; then
   echo "!! 백엔드 빌드 실패"; tail -n 40 "$LOG_B"; exit 1
 fi
+resume_agents
+trap - EXIT
 echo "빌드 완료"
 
 echo "== 3/5 릴리스 보관 =="
@@ -102,6 +131,11 @@ if [ "$FRONT" = build ]; then
 else
   sudo cp -a "$R/frontend/$PREV/." "$R/frontend/$TAG/"
 fi
+
+# Start and health-check the authoritative FPS worker before any Java process
+# with BattleFpsBridge is activated. The activator also writes the shared
+# bridge secret into the backend runtime environment and validates public SSE.
+sudo "$SCRIPT_DIR/seoulisland-fps-activate.sh" "$TAG"
 
 if [ "$BACK" = reuse ]; then
   echo "== 4/5 DB 백업 생략 (백엔드 변경 없음) =="

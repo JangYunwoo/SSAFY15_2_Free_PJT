@@ -54,6 +54,12 @@ public class QuestController {
         noBody(body);
         return result(quests.claim(account(auth),id,key));
     }
+    @PostMapping("/quest-runs/{id}/abandon")
+    ResponseEntity<?> abandon(Authentication auth,@PathVariable UUID id,@RequestHeader("Idempotency-Key") String key,
+            @RequestBody(required=false) String body) {
+        noBody(body);
+        return result(quests.abandon(account(auth),id,key));
+    }
     private void noBody(String body) {
         if (body!=null && !body.isBlank()) throw new ApiProblem(400,"INVALID_REQUEST","요청 본문이 없는 API입니다.");
     }

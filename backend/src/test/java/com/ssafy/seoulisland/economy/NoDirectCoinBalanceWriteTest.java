@@ -58,8 +58,6 @@ class NoDirectCoinBalanceWriteTest {
             "property/PropertyEconomyService.java",
             "property/PropertyService.java",
             "racing/multi/KartRoomService.java",
-            "story/FinaleService.java",
-            "story/StoryProgressionService.java",
             "survival/SurvivalResults.java");
 
     /** 9-3 에서 고친 경로: 다시 직접 쓰면 안 되고, 옛 경로 목록에 다시 들어가도 안 된다. */

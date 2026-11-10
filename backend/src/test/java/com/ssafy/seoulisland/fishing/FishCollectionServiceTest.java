@@ -73,20 +73,21 @@ class FishCollectionServiceTest {
         UUID cast = readyCast(me, "SEA_BREAM", 40);
         var claimed = fishing.claim(me, cast, "dex-" + cast);
         assertThat(claimed.body().path("collection").path("newSpecies").asBoolean()).isTrue();
-        // 참돔 S 32냥 × 85% = 27냥 + 1종 단계(칭호만)
-        assertThat(coins(me)).isEqualTo(27L);
+        // 참돔 S 320냥 × 85% = 272냥 + 1종 단계(칭호만)
+        assertThat(coins(me)).isEqualTo(272L);
         fishing.claim(me, cast, "dex-" + cast); // 같은 키 재전송
-        assertThat(coins(me)).isEqualTo(27L);
+        assertThat(coins(me)).isEqualTo(272L);
         assertThat(db.queryForObject("SELECT count(*) FROM coin_transactions WHERE player_id=? AND reason_type='FISH_COLLECTION_REWARD'",
                 Long.class, me.playerId())).isEqualTo(1L);
         assertThat(db.queryForList("SELECT xp FROM game_xp_grants WHERE player_id=? AND source_type='FISH_DEX'", Integer.class, me.playerId()))
                 .containsExactly(150);
-        assertThat(db.queryForList("SELECT label FROM player_titles WHERE player_id=?", String.class, me.playerId())).contains("초보 낚시꾼");
+        // 2026-11-07 칭호 개편: 예전 1종 칭호(초보 낚시꾼)는 새로 주지 않음 · 첫 비율 단계(5%)는 여러 종이 필요
+        assertThat(db.queryForList("SELECT label FROM player_titles WHERE player_id=?", String.class, me.playerId())).doesNotContain("초보 낚시꾼");
 
         UUID again = readyCast(me, "SEA_BREAM", 55);
         var second = fishing.claim(me, again, "dex2-" + again);
         assertThat(second.body().path("collection").path("newSpecies").asBoolean()).isFalse();
-        assertThat(coins(me)).isEqualTo(27L);
+        assertThat(coins(me)).isEqualTo(272L);
         var row = db.queryForMap("SELECT catch_count,best_cm FROM fish_collection WHERE player_id=? AND species_code='SEA_BREAM'", me.playerId());
         assertThat(row.get("catch_count")).isEqualTo(2);
         assertThat(((Number) row.get("best_cm")).intValue()).isEqualTo(55);
@@ -99,7 +100,7 @@ class FishCollectionServiceTest {
         fishing.claim(me, cast, "m-" + cast);
         Map<String, Object> mine = collection.mine(me.playerId());
         assertThat(mine.get("obtained")).isEqualTo(1);
-        assertThat(mine.get("total")).isEqualTo(51);
+        assertThat(mine.get("total")).isEqualTo(200);
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> species = (List<Map<String, Object>>) mine.get("species");
         Map<String, Object> minnow = species.stream().filter(s -> s.get("code").equals("MINNOW")).findFirst().orElseThrow();
@@ -107,6 +108,13 @@ class FishCollectionServiceTest {
         assertThat(minnow.get("name")).isEqualTo("송사리");
         assertThat(grouper).doesNotContainKeys("name", "sci", "traits", "basePrice", "color");
         assertThat(grouper.get("shape")).isNotNull();
+        // 수산생물 200종: 못 낚은 것도 구분(kind)은 보인다 (도감 필터) · 민물 갑각류 · 바다 두족류
+        Map<String, Map<String, Object>> byCode = species.stream().collect(java.util.stream.Collectors.toMap(s -> (String) s.get("code"), s -> s));
+        assertThat(minnow.get("kind")).isEqualTo("FISH");
+        assertThat(byCode.get("SNOW_CRAB")).containsEntry("kind", "CRUSTACEAN").containsEntry("shape", "crab").doesNotContainKey("name");
+        assertThat(byCode.get("MITTEN_CRAB")).containsEntry("kind", "CRUSTACEAN").containsEntry("water", "FRESH");
+        assertThat(byCode.get("FIREFLY_SQUID")).containsEntry("kind", "CEPHALOPOD").containsEntry("water", "SEA");
+        assertThat(byCode.get("GIANT_PACIFIC_OCTOPUS")).containsEntry("shape", "octopus");
         @SuppressWarnings("unchecked")
         Map<String, Map<String, Object>> zones = (Map<String, Map<String, Object>>) mine.get("zones");
         assertThat(zones.get("HAN_RIVER").get("obtained")).isEqualTo(1);
@@ -122,7 +130,7 @@ class FishCollectionServiceTest {
         try {
             rules.reload();
             Map<String, Object> mine = collection.mine(me.playerId());
-            assertThat(mine.get("total")).isEqualTo(50);
+            assertThat(mine.get("total")).isEqualTo(199);
             assertThatThrownBy(() -> collection.detail(me.playerId(), "GOBY")).isInstanceOf(ApiProblem.class);
         } finally {
             db.update("UPDATE fish_species SET visible=true WHERE code='GOBY'");
@@ -140,13 +148,51 @@ class FishCollectionServiceTest {
         for (String code : all)
             tx.executeWithoutResult(s -> collection.register(me.playerId(), UUID.randomUUID(), code, 12, "NORMAL", "SOUTH_COAST", "SHORE"));
         List<String> titles = db.queryForList("SELECT label FROM player_titles WHERE player_id=?", String.class, me.playerId());
-        assertThat(titles).contains("초보 낚시꾼", "한강 탐험가", "전국 어부", "한국 어류 박사", "한강 · 하천 도감 완성", "제주 암초 도감 완성");
+        // 2026-11-07 개편: 비율 단계(5 · 15 · 30 · 50 · 75 · 100%)만 새로 주고 예전 단계(legacy)는 새로 주지 않는다
+        assertThat(titles).contains("새싹 낚시꾼", "물길 탐험가", "바다 사냥꾼", "어류 연구가", "어류 박사", "서울 어류 대도감",
+                "한강 · 하천 도감 완성", "제주 암초 도감 완성");
+        assertThat(titles).doesNotContain("초보 낚시꾼", "한국 어류 박사");
+        assertThat(db.queryForObject("SELECT count(*) FROM fish_collection_rewards WHERE player_id=? AND reward_code LIKE 'dex2:%'",
+                Long.class, me.playerId())).isEqualTo(6L);
         assertThat(db.queryForObject("SELECT count(*) FROM fish_collection_rewards WHERE player_id=? AND reward_code LIKE 'first:%'",
-                Long.class, me.playerId())).isEqualTo(51L);
+                Long.class, me.playerId())).isEqualTo(200L);
         long expected = rules.current().species().stream()
                 .mapToLong(s -> Math.max(1, Math.round(s.price() * FishingRules.GRADE_INFO.get(s.grade()).firstRewardRate()))).sum() + 30;
         assertThat(coins(me)).isEqualTo(expected);
-        assertThat(expected).isBetween(900L, 1100L); // 51종 합계 약 990냥 (35종 약 830냥 + 배 전용 15종 + 상어 북항이)
+        assertThat(expected).isBetween(24000L, 28500L); // 수산생물 200종 (기존 83종 + 새 117종) 첫 등록 보상 합계 — 한 번씩만 받는다
+    }
+
+    // Value: protects=200종 기준 칭호 개편 · 예전 칭호 보존 · 한 번만 지급; fails_when=예전 칭호가 사라지거나 새 단계가 두 번 나가거나 내부 메모가 화면 DTO 에 남음; why_new=칭호 개편 (11-07 터미널 3)
+    @Test
+    void legacy_titles_stay_and_new_tiers_follow_configured_total() {
+        PlayerPrincipal me = player();
+        // 개편 전에 받은 예전 단계 (1종 · 초보 낚시꾼)
+        db.update("INSERT INTO fish_collection_rewards(player_id,reward_code,coins,xp,title_code) VALUES (?,'dex:1',0,0,'fishdex:1')", me.playerId());
+        collection.dexTotalSpecies(200);
+        try {
+            List<String> ten = rules.current().species().stream().filter(FishingRules.Species::visible).map(FishingRules.Species::code)
+                    .limit(10).toList();
+            for (String code : ten)
+                tx.executeWithoutResult(s -> collection.register(me.playerId(), UUID.randomUUID(), code, 10, "NORMAL", "SOUTH_COAST", "SHORE"));
+            // 같은 어종을 다시 낚아도 (재정산 · 재전송) 단계 보상은 한 번
+            tx.executeWithoutResult(s -> collection.register(me.playerId(), UUID.randomUUID(), ten.getFirst(), 11, "NORMAL", "SOUTH_COAST", "SHORE"));
+            assertThat(db.queryForObject("SELECT count(*) FROM fish_collection_rewards WHERE player_id=? AND reward_code='dex2:p5'",
+                    Long.class, me.playerId())).isEqualTo(1L);
+            assertThat(db.queryForObject("SELECT count(*) FROM fish_collection_rewards WHERE player_id=? AND reward_code='dex2:p15'",
+                    Long.class, me.playerId())).isZero(); // 200종 기준 30종 필요
+            assertThat(db.queryForObject("SELECT count(*) FROM fish_collection_rewards WHERE player_id=? AND reward_code='dex:1'",
+                    Long.class, me.playerId())).as("legacy 기록은 회수하지 않음").isEqualTo(1L);
+
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> steps = (List<Map<String, Object>>) collection.mine(me.playerId()).get("milestones");
+            assertThat(steps.stream().filter(x -> Boolean.FALSE.equals(x.get("legacy"))).map(x -> x.get("count")).toList())
+                    .containsExactly(10, 30, 60, 100, 150, 200);
+            assertThat(steps.getFirst()).containsEntry("reached", true).containsEntry("title", "새싹 낚시꾼");
+            assertThat(steps).anySatisfy(x -> assertThat(x).containsEntry("legacy", true).containsEntry("title", "초보 낚시꾼"));
+            assertThat(steps).allSatisfy(x -> assertThat(x).doesNotContainKey("note"));
+        } finally {
+            collection.dexTotalSpecies(0);
+        }
     }
 
     @Test

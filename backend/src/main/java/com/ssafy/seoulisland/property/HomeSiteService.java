@@ -147,10 +147,8 @@ public class HomeSiteService {
                         .query(java.sql.Timestamp.class).optional();
                 if (ban.isPresent())
                     throw new ApiProblem(409, "HOME_PLACEMENT_BANNED", "운영 정책으로 지금은 집을 새로 놓을 수 없어요.", Map.of("until", ban.get().toInstant().toString()));
-                double[] at = positions.outdoorPositionOf(p);
-                if (at == null) throw new ApiProblem(409, "NOT_ON_ISLAND", "섬 바깥에 나와 있을 때 집을 놓을 수 있어요.");
-                if (Math.hypot(at[0] - x, at[1] - z) > rules.nearRadius)
-                    throw new ApiProblem(409, "HOME_TOO_FAR", "집을 놓을 자리 가까이 가 주세요.", Map.of("nearRadius", rules.nearRadius));
+                if (positions.outdoorPositionOf(p) == null)
+                    throw new ApiProblem(409, "NOT_ON_ISLAND", "섬 바깥에 나와 있을 때 집을 놓을 수 있어요.");
                 db.sql("SELECT pg_advisory_xact_lock(hashtext('home_placements'))").query((rs, i) -> 1).single();
                 var r = rules.spacedRect(x, z, rot);
                 boolean taken = db.sql("SELECT EXISTS(SELECT 1 FROM home_placements WHERE property_asset_id<>? AND x0 < ? AND ? < x1 AND z0 < ? AND ? < z1)")

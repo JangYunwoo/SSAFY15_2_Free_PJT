@@ -6,24 +6,26 @@ import { sfx } from '../sfx.js';
 import { MiniGame, addFence } from './base.js';
 import { vcMat } from '../city.js';
 import { giraffeGeometry } from '../animalModels.js';
+import { i18n } from '../../i18n.js';
 
 const $ = (id) => document.getElementById(id);
-// 먹이 4가지 (숫자키 1~4)
+// 먹이 4가지 (숫자키 1~4) — 이름은 nameKey 로 번역 (name 은 조사 계산용 한국어)
 const FOODS = [
-  { id: 'banana', name: '바나나', icon: '🍌', color: '#ffd23f' },
-  { id: 'fish', name: '생선', icon: '🐟', color: '#7fb0d8' },
-  { id: 'leaf', name: '나뭇잎', icon: '🌿', color: '#5fae3e' },
-  { id: 'meat', name: '고기', icon: '🍖', color: '#c0503a' },
+  { id: 'banana', name: '바나나', nameKey: 'miniFeedFoodBanana', icon: '🍌', color: '#ffd23f' },
+  { id: 'fish', name: '생선', nameKey: 'miniFeedFoodFish', icon: '🐟', color: '#7fb0d8' },
+  { id: 'leaf', name: '나뭇잎', nameKey: 'miniFeedFoodLeaf', icon: '🌿', color: '#5fae3e' },
+  { id: 'meat', name: '고기', nameKey: 'miniFeedFoodMeat', icon: '🍖', color: '#c0503a' },
 ];
 // 동물마다 좋아하는 먹이
 const ANIMALS = [
-  { id: 'elephant', name: '코끼리', food: 'banana', speed: 1.5 },
-  { id: 'penguin', name: '펭귄', food: 'fish', speed: 2.1 },
-  { id: 'giraffe', name: '기린', food: 'leaf', speed: 1.8 },
-  { id: 'lion', name: '사자', food: 'meat', speed: 2.4 },
+  { id: 'elephant', name: '코끼리', nameKey: 'miniFeedAnimalElephant', food: 'banana', speed: 1.5 },
+  { id: 'penguin', name: '펭귄', nameKey: 'miniFeedAnimalPenguin', food: 'fish', speed: 2.1 },
+  { id: 'giraffe', name: '기린', nameKey: 'miniFeedAnimalGiraffe', food: 'leaf', speed: 1.8 },
+  { id: 'lion', name: '사자', nameKey: 'miniFeedAnimalLion', food: 'meat', speed: 2.4 },
 ];
 // 받침 있으면 '이/은', 없으면 '가/는'
 const josa = (w, a, b) => ((w.charCodeAt(w.length - 1) - 0xac00) % 28 ? a : b);
+const nameOf = (x) => i18n.t(x.nameKey);
 const FEED_X = 0;          // 먹이 주는 자리 (판매대 앞)
 const PATH_Z = -3.2;       // 동물이 지나가는 길
 const WIN = 1.5;           // 먹이 줄 수 있는 범위 (FEED_X ± WIN)
@@ -135,7 +137,7 @@ export class FeedGame extends MiniGame {
     const o = $('miniOverlay');
     const bar = document.createElement('div');
     bar.className = 'feed-bar';
-    bar.innerHTML = FOODS.map((f, i) => `<button class="btn" data-i="${i}"><b>${i + 1}</b> ${f.icon} ${f.name}</button>`).join('');
+    bar.innerHTML = FOODS.map((f, i) => `<button class="btn" data-i="${i}"><b>${i + 1}</b> ${f.icon} ${nameOf(f)}</button>`).join('');
     bar.onclick = (e) => { const b = e.target.closest('[data-i]'); if (b) this.throwFood(+b.dataset.i); };
     o.appendChild(bar);
     this.bar = bar;
@@ -150,7 +152,7 @@ export class FeedGame extends MiniGame {
 
   throwFood(i) {
     if (this.state !== 'play') return;
-    if (this.stolen && this.stolen.i === i) { this.float(this.buckets[i].position.clone().add(new THREE.Vector3(0, 1, 0)), '원숭이가 가져갔어요!', 'bad'); sfx.miss(); return; }
+    if (this.stolen && this.stolen.i === i) { this.float(this.buckets[i].position.clone().add(new THREE.Vector3(0, 1, 0)), i18n.t('miniFeedMonkeyTook'), 'bad'); sfx.miss(); return; }
     const f = FOODS[i];
     const m = makeFood(f);
     const from = this.buckets[i].position.clone().add(new THREE.Vector3(0, 0.5, 0));
@@ -176,7 +178,7 @@ export class FeedGame extends MiniGame {
   shoo() {
     if (!this.monkey || this.monkey.run) return;
     this.monkey.run = true; this.score += 5; sfx.catch(4);
-    this.float(this.monkey.m.position.clone().add(new THREE.Vector3(0, 1.4, 0)), '훠이! +5', 'gold');
+    this.float(this.monkey.m.position.clone().add(new THREE.Vector3(0, 1.4, 0)), i18n.t('miniFeedShoo'), 'gold');
   }
 
   spawnAnimal() {
@@ -225,7 +227,7 @@ export class FeedGame extends MiniGame {
       // 못 받고 지나가 버림
       if (!a.done && !a.pending && p.x > FEED_X + WIN) {
         a.done = true; a.happy = false; this.combo = 0;
-        this.hurt(p.clone().add(new THREE.Vector3(0, u.head, 0)), `${a.kind.name}${josa(a.kind.name, '이', '가')} 배고파요!`);
+        this.hurt(p.clone().add(new THREE.Vector3(0, u.head, 0)), i18n.t('miniFeedHungry', { name: nameOf(a.kind), josa: josa(a.kind.name, '이', '가') }));
       }
       this.placeBubble(a);
     }
@@ -249,7 +251,7 @@ export class FeedGame extends MiniGame {
       m.position.set(side * 9, 0, 0.2); m.rotation.y = side > 0 ? Math.PI : 0; this.scene.add(m);
       this.monkey = { m, side, run: false, i: (Math.random() * 4) | 0 };
       this.monkeyT = 9 + Math.random() * 6;
-      this.float(m.position.clone().add(new THREE.Vector3(0, 1.5, 0)), '원숭이다! 클릭!', 'bad');
+      this.float(m.position.clone().add(new THREE.Vector3(0, 1.5, 0)), i18n.t('miniFeedMonkeyAlert'), 'bad');
     }
     if (this.monkey) {
       const mk = this.monkey, p = mk.m.position, goal = this.buckets[mk.i].position.x;
@@ -259,7 +261,7 @@ export class FeedGame extends MiniGame {
         if (Math.abs(goal - p.x) < 0.3) {
           this.stolen = { i: mk.i, t: 4 }; mk.run = true; mk.side *= -1;
           this.buckets[mk.i].visible = false; sfx.hurt();
-          this.float(this.buckets[mk.i].position.clone().add(new THREE.Vector3(0, 1, 0)), `${FOODS[mk.i].name} 도둑맞음!`, 'bad');
+          this.float(this.buckets[mk.i].position.clone().add(new THREE.Vector3(0, 1, 0)), i18n.t('miniFeedStolen', { food: nameOf(FOODS[mk.i]) }), 'bad');
         }
       }
     }
@@ -278,16 +280,16 @@ export class FeedGame extends MiniGame {
       const hint = this.duration - this.time < HINT_TIME;
       const pts = 10 + Math.min(this.combo, 10) * 2 + (hint ? 0 : 5);
       this.score += pts; sfx.catch(this.combo);
-      this.float(pos, `${a.kind.name} 냠냠! +${pts}`, 'gold');
+      this.float(pos, i18n.t('miniFeedYum', { name: nameOf(a.kind), pts }), 'gold');
     } else {
       this.wrong++; this.combo = 0; sfx.miss();
-      this.float(pos, `${a.kind.name}${josa(a.kind.name, '은', '는')} ${f.food.name} 싫어해요`, 'bad');
+      this.float(pos, i18n.t('miniFeedDislike', { name: nameOf(a.kind), josa: josa(a.kind.name, '은', '는'), food: nameOf(f.food) }), 'bad');
       // 다시 줄 기회는 있지만 동물이 지나가 버리면 하트 감소
     }
   }
 
-  extraText() { return this.combo > 1 ? `콤보 ${this.combo}` : ''; }
-  resultRows() { return [['배부른 동물', `${this.fed}마리`], ['최대 콤보', `${this.maxCombo}`], ['잘못 준 먹이', `${this.wrong}번`]]; }
+  extraText() { return this.combo > 1 ? i18n.t('miniFeedCombo', { combo: this.combo }) : ''; }
+  resultRows() { return [[i18n.t('miniFeedRowFed'), i18n.t('miniFeedCountAnimals', { count: this.fed })], [i18n.t('miniFeedRowMaxCombo'), `${this.maxCombo}`], [i18n.t('miniFeedRowWrong'), i18n.t('miniFeedCountTimes', { count: this.wrong })]]; }
   quit() { this.cleanup(); super.quit(); }
   finish() { this.cleanup(); super.finish(); }
   cleanup() { for (const a of this.animals) a.bub.remove(); }

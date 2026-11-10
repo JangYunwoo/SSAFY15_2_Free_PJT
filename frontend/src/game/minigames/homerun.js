@@ -13,6 +13,7 @@ import { buildHomerunStadium } from './homerunStadium.js';
 import { HomerunPhysics } from './homerunPhysics.js';
 import { createBat, poseBat } from './battingPose.js';
 import { posePitcher } from './pitchingPose.js';
+import { i18n } from '../../i18n.js';
 
 const $ = (id) => document.getElementById(id);
 const PITCHES = 10;
@@ -25,9 +26,9 @@ const CONTACT = 0.12;                            // 스윙 시작 → 배트가 
 const WIN_HR = 0.055, WIN_HIT = 0.11, WIN_FOUL = 0.2; // 타이밍 판정 (초)
 const SWING_V = 1.6;                             // 손 모드: 이보다 빨리 옆으로 움직이면 스윙 (화면 너비/초)
 const TYPES = [
-  { k: 'fast', name: '직구', t: 0.82, curve: 0 },
-  { k: 'curve', name: '커브', t: 0.98, curve: 0.55 },
-  { k: 'slow', name: '느린 공', t: 1.3, curve: 0 },
+  { k: 'fast', nameKey: 'miniHomerunPitchFast', t: 0.82, curve: 0 },
+  { k: 'curve', nameKey: 'miniHomerunPitchCurve', t: 0.98, curve: 0.55 },
+  { k: 'slow', nameKey: 'miniHomerunPitchSlow', t: 1.3, curve: 0 },
 ];
 
 // 잠실야구장 홈런 더비: 공이 홈에 오는 순간 맞춰 휘두르기, 10구
@@ -38,7 +39,7 @@ export class HomerunGame extends MiniGame {
   };
 
   build() {
-    this.camCtl = new CamControl(this, { hint: '✋ 두 손을 모아 배트를 잡듯이 → 공이 오면 옆으로 휙 휘두르기!' });
+    this.camCtl = new CamControl(this, { hint: i18n.t('miniHomerunCamHint') });
     const s = this.scene;
     this.lights({ pos: [-5, 16, 8], size: 16 });
     // 잔디 + 내야 흙 + 마운드 + 홈 플레이트
@@ -112,7 +113,7 @@ export class HomerunGame extends MiniGame {
     this.animatePitcher(this.pitcherT);
     this.hitPhysics.reset();
     this.ball.position.copy(MOUND); this.ball.visible = false;
-    this.infoEl.innerHTML = `투구 <b>${this.n}</b>/${PITCHES} · <span>${this.type.name}</span>`;
+    this.infoEl.innerHTML = i18n.t('miniHomerunPitchInfo', { n: this.n, total: PITCHES, type: i18n.t(this.type.nameKey) });
   }
 
   // 공 위치 (던진 뒤 t초)
@@ -151,13 +152,13 @@ export class HomerunGame extends MiniGame {
     if (kind === 'hr') {
       this.hr++; this.hrStreak++; this.maxStreak = Math.max(this.maxStreak, this.hrStreak);
       pts = 30 + (this.hrStreak - 1) * 10;
-      text = this.hrStreak > 1 ? `홈런!! ${this.hrStreak}연속 +${pts}` : `홈런!! +${pts}`;
+      text = this.hrStreak > 1 ? i18n.t('miniHomerunHrStreak', { streak: this.hrStreak, pts }) : i18n.t('miniHomerunHr', { pts });
       sfx.gold(); setTimeout(() => sfx.end(), 300);
     } else if (kind === 'hit') {
-      this.hits++; this.hrStreak = 0; pts = 10; text = `안타! +${pts}`;
+      this.hits++; this.hrStreak = 0; pts = 10; text = i18n.t('miniHomerunHit', { pts });
       sfx.catch(6);
     } else {
-      this.fouls++; this.hrStreak = 0; pts = 2; text = `파울 +${pts}`; cls = '';
+      this.fouls++; this.hrStreak = 0; pts = 2; text = i18n.t('miniHomerunFoul', { pts }); cls = '';
       sfx.catch(1);
     }
     this.score += pts;
@@ -229,7 +230,7 @@ export class HomerunGame extends MiniGame {
       else if (this.ballT > this.type.t + 0.35) { // 포수 미트로
         this.misses++; this.hrStreak = 0; this.combo = 0;
         sfx.miss();
-        this.float(new THREE.Vector3(0, 2.4, -1), this.pendingMiss ? '헛스윙!' : '스트라이크!', 'bad');
+        this.float(new THREE.Vector3(0, 2.4, -1), i18n.t(this.pendingMiss ? 'miniHomerunWhiff' : 'miniHomerunStrike'), 'bad');
         this.phase = 'result'; this.resultT = 0.9; this.ball.visible = false;
       }
     } else if (this.phase === 'result') {
@@ -243,7 +244,7 @@ export class HomerunGame extends MiniGame {
           f.measured = true;
           if (this.hitKind !== 'foul') {
             this.longest = Math.max(this.longest, state.distance);
-            this.float(new THREE.Vector3(0, 2.3, -1.5), `비거리 ${state.distance}m`, 'gold');
+            this.float(new THREE.Vector3(0, 2.3, -1.5), i18n.t('miniHomerunDistance', { m: state.distance }), 'gold');
           }
         }
       }
@@ -257,9 +258,14 @@ export class HomerunGame extends MiniGame {
     this.pose(dt);
   }
 
-  extraText() { return `홈런 ${this.hr || 0} · 안타 ${this.hits || 0}`; }
-  resultTitle() { return this.hr >= 5 ? '홈런왕 등극!' : '경기 끝!'; }
+  extraText() { return i18n.t('miniHomerunExtra', { hr: this.hr || 0, hits: this.hits || 0 }); }
+  resultTitle() { return i18n.t(this.hr >= 5 ? 'miniHomerunKing' : 'miniHomerunGameOver'); }
   resultRows() {
-    return [['홈런 / 안타', `${this.hr} / ${this.hits}`], ['파울 / 헛스윙·스트라이크', `${this.fouls} / ${this.misses}`], ['최장 비거리', this.longest ? `${this.longest}m` : '-'], ['최대 연속 홈런', `${this.maxStreak}번`]];
+    return [
+      [i18n.t('miniHomerunRowHrHits'), `${this.hr} / ${this.hits}`],
+      [i18n.t('miniHomerunRowFouls'), `${this.fouls} / ${this.misses}`],
+      [i18n.t('miniHomerunRowLongest'), this.longest ? i18n.t('miniHomerunMeters', { m: this.longest }) : '-'],
+      [i18n.t('miniHomerunRowStreak'), i18n.t('miniHomerunTimes', { count: this.maxStreak })],
+    ];
   }
 }

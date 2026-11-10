@@ -44,6 +44,7 @@ export const npcApi = {
   //  photo(아는 사이부터 수첩 사진), secret(친구부터 비밀 이야기), request: { label, state } | null (열린 부탁) }] }
   //  🗒️ 주민 수첩 (회원만, 설계 14-2 10단계): 있는 곳은 계획표 칸 · 알게 된 것은 대화에서 주민이 말해 준 사실만 text 가 옴
   notebook: () => call('GET', '/npcs/notebook', null, undefined, 10000),
+  abandonRequest: (id) => call('DELETE', `/npcs/requests/${encodeURIComponent(id)}`, null, undefined, 10000),
   deleteSharedStory: (id) => call('DELETE', `/npcs/notebook/shared-stories/${encodeURIComponent(id)}`, null, undefined, 10000),
   disableSharedStories: () => call('POST', '/npcs/notebook/shared-stories/off', null, undefined, 10000),
 

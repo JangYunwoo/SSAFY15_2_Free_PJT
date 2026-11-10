@@ -32,6 +32,7 @@ export const questApi = {
   // POST /api/v1/quest-runs/{runId}/claim → 201 { questRunStatus, consumedItems, grantedCoins, coinBalance }
   claim: (runId, key) => gaOnSuccess(call('POST', `/quest-runs/${runId}/claim`, null, key),
     () => gaEvent('quest_complete', {}, `quest_complete:${runId}`)),
+  abandon: (runId, key) => call('POST', `/quest-runs/${encodeURIComponent(runId)}/abandon`, null, key),
   // GET /api/v1/me/inventory
   inventory: () => call('GET', '/me/inventory'),
 };

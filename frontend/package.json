@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "fps:dev": "node server/fps-dev.mjs",
+    "fps:server": "node server/fps-server.mjs",
     "build": "node scripts/check-battle-assets.mjs && vite build",
     "build:roulette": "node scripts/generate-roulette.mjs",
     "build:holdem": "node scripts/generate-holdem-table.mjs",
@@ -34,7 +36,6 @@
     "@dimforge/rapier3d-compat": "0.21.0",
     "@mediapipe/tasks-vision": "1.1.1",
     "cannon-es": "^0.20.0",
-    "livekit-client": "2.23.0",
     "n8ao": "2.0.1",
     "peerjs": "1.5.5",
     "postprocessing": "6.39.5",
