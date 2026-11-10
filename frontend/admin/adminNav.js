@@ -2,21 +2,8 @@
 //  탭 위치는 주소 # 뒤에 남는다: 새로고침해도 보던 화면 그대로, 뒤로가기로 이전 탭.
 //  #players/<플레이어 id> 처럼 유저 화면은 고른 유저까지 남긴다.
 
+// 2026-11-10 핫픽스: 묶음 기본 순서 = 에이전트 운영 · 유저 · 분석 · 개발용 · 콘텐츠·운영 · 오늘 할 일 (관리자마다 끌어서 바꿀 수 있다)
 export const MENU = [
-  { id: 'today', label: '오늘 할 일', tabs: [
-    ['dashboard', '대시보드'],
-    ['qa', '버그 · 의견'],
-    ['checklist', 'QA 체크리스트'],
-    ['reports', '신고함'],
-  ] },
-  { id: 'users', label: '유저', tabs: [
-    ['players', '유저'],
-    ['active-accounts', '활동 중 계정'],
-    ['chat-history', '채팅 내역'],
-    ['campaigns', '보상 캠페인'],
-    ['notices', '공지 · 점검'],
-  ] },
-  // 2026-11-07 터미널 2 §2: 에이전트 운영을 따로 묶는다 (생성 · 목록 · 출퇴근 · 경고 · 대화 품질 · 고급 후보)
   { id: 'agents', label: '에이전트 운영', tabs: [
     ['agents', '전체 현황'],
     ['agent-list', '에이전트 목록'],
@@ -25,6 +12,23 @@ export const MENU = [
     ['agent-alerts', '경고 · 실패'],
     ['agent-dialogue', '대화 품질'],
     ['agent-utterances', '고급 후보 관리'],
+  ] },
+  { id: 'users', label: '유저', tabs: [
+    ['players', '유저'],
+    ['active-accounts', '활동 중 계정'],
+    ['chat-history', '채팅 내역'],
+    ['campaigns', '보상 캠페인'],
+    ['notices', '공지 · 점검'],
+  ] },
+  { id: 'analytics', label: '분석', tabs: [
+    ['retention', '다시 온 사람'],
+    ['heatmap', '섬 지도'],
+    ['story', '어디서 그만두나요?'],
+    ['economy', '경제 지표'],
+  ] },
+  { id: 'dev', label: '개발용', tabs: [
+    ['queries', 'DB 조회'],
+    ['audit', '감사 로그'],
   ] },
   { id: 'content', label: '콘텐츠 · 운영', tabs: [
     ['content', '콘텐츠 관리'],
@@ -36,15 +40,11 @@ export const MENU = [
     ['ops', '운영 상태'],
     ['switches', '기능 스위치'],
   ] },
-  { id: 'analytics', label: '분석', tabs: [
-    ['retention', '다시 온 사람'],
-    ['heatmap', '섬 지도'],
-    ['story', '어디서 그만두나요?'],
-    ['economy', '경제 지표'],
-  ] },
-  { id: 'dev', label: '개발용', tabs: [
-    ['queries', 'DB 조회'],
-    ['audit', '감사 로그'],
+  { id: 'today', label: '오늘 할 일', tabs: [
+    ['dashboard', '대시보드'],
+    ['qa', '버그 · 의견'],
+    ['checklist', 'QA 체크리스트'],
+    ['reports', '신고함'],
   ] },
 ];
 
