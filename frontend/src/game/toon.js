@@ -3,7 +3,7 @@
 //  모든 재질·상자는 여기서 만들어요 (월드·랜드마크·미니게임 공통)
 // ============================================================
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { roundedBox } from './roundedBox.js'; // RoundedBoxGeometry 와 같은 모양 · 빠르게
 import { PERSON } from './seoulMap.js';
 
 // 셰이더 공통 값
@@ -236,7 +236,7 @@ export function rbox(w, h, d) {
   const mn = Math.min(w, h, d), rad = Math.min(mn * 0.3, 0.16);
   if (mn < 0.035) g = new THREE.BoxGeometry(w, h, d);
   // 모서리가 작으면(몇 픽셀) 한 단으로 깎아도 똑같아 보임: 삼각형 300 → 108 · 창살 · 창턱 같은 작은 조각이 섬 상자의 대부분
-  else g = new RoundedBoxGeometry(w, h, d, rad < 0.08 ? 1 : 2, rad);
+  else g = roundedBox(w, h, d, rad < 0.08 ? 1 : 2, rad);
   g.userData.shared = true;
   gcache.set(key, g);
   return g;
