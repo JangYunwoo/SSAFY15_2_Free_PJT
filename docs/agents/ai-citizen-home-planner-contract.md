@@ -1,6 +1,6 @@
 # AI 시민 자율계획 프로토타입 1~2단계: 집 마련 Planner 계약 · 로컬 모델 점검
 
-> 상태: 1~2단계 구현 · 점검 완료 (2026-11-10). 판정 **RETRY** (8절)
+> 상태: 1~2단계 구현 · 점검 완료 (2026-11-10, 판정 RETRY · 8절) → **재점검 (2026-11-11) 판정 PASS** (11절)
 >
 > 기준: `origin/master` `1f2b224ea45c06ce7d8dfc27102b4393034fd47d` (0단계 !2024 반영) · 브랜치 `codex/ai-citizen-home-planner-contract`
 >
@@ -12,7 +12,7 @@
 |---|---|
 | `agents/ai-citizen/home-planner.mjs` | 입력 변환 `buildPlannerInput` · 출력 검증 `validatePlan` · 실행 관문 `gate` (실행 없음) · 도구 표 `TOOLS` |
 | `agents/ai-citizen/model-check.mjs` | 점검 하네스 (상태 20개 · 대표 5개 × 3회, 로컬 Ollama 전용) |
-| `agents/test/ai-citizen-home-planner.test.mjs` | 단위 테스트 43개 (모델 없이 가짜 클라이언트) |
+| `agents/test/ai-citizen-home-planner.test.mjs` | 단위 테스트 55개 (모델 없이 가짜 클라이언트, 재점검 12개 추가) |
 
 ## 1. 입력 `home-planner-input-v1`
 
@@ -29,7 +29,12 @@
 | `availableActivities` | 낚시 · 농사 · 미니게임 − snapshot `content.cooldowns` 중 아직 쉬는 것 | |
 | `cooldowns` · `recentFailures[≤5]` | snapshot `content.cooldowns` · `recentEvents` 중 실패 · 막힘 | |
 | `presence{online,stale,placeId}` · `places` | snapshot `presence` · 장소 후보 | 관측이 오래되면 MOVE_TO 불가 |
-| `availableActions` | 위 사실로 계산 (항상 ≤5) | 살 수 있는 집이 없으면 BUY_PROPERTY 자체가 빠짐 |
+| `stateCheck{lastWorldStateVersion,lastLedgerVersion,fresh,recheckAllowed}` | 직전 판단이 확인한 version (`lastCheck`) · snapshot `observedAt` | 같은 세계 · 원장 version 이고 관측이 5분 이내면 `recheckAllowed:false` (재점검 추가) |
+| `buyCandidates[]` | `targetHome` + `alternatives` 중 판매 중 · 막힘 없음 · 가격 ≤ 보유금 | `{propertyId,name,price}`. 구매 인자 후보는 이것뿐 (재점검 추가) |
+| `availableActions` | 위 사실로 계산 (항상 ≤5) | 살 수 있는 집이 없으면 BUY_PROPERTY 자체가 빠짐. 이미 확인한 version 이면 CHECK_WORLD_STATE 도 빠짐. 집이 있으면 REPORT_RESULT 만 |
+| `fallback` | 위 사실로 계산 | 목표를 움직일 행동(CHECK · MOVE · WORK · BUY)이 하나도 없으면 `NO_VALID_ACTION` → 모델을 부르지 않고 규칙 폴백 (재점검 추가) |
+
+모델에게는 이 입력 전체가 아니라 `modelViewOf(input)` 만 보낸다: 살 수 없는 집(목표 집 포함)은 `propertyId` 없이 이름 · 가격 · shortfall 만 (`referenceHomes`), 목표는 `BUY_HOME` (계약 `HOME_OWNER / long.home`).
 
 `recentEvents` · `appearance` · `social` 등 나머지는 넘기지 않는다. 같은 스냅샷이면 `stableStringify` 결과가 같다 (테스트).
 
@@ -55,7 +60,8 @@
 | 6 | 허용 5개 밖 행동 · 인자 스키마 위반 (닫힌 스키마) | `UNKNOWN_ACTION` · `INVALID_ARGUMENTS` |
 | 7 | reasonSummary 120자 초과 · 비용 · 결과 · 제약 코드 형식 | `REASON_TOO_LONG` · `INVALID_FIELD` |
 | 8 | 후보에 없는 집 · 판매 중 아님 · 돈 부족 · 비용 ≠ 서버 가격 | `UNKNOWN_PROPERTY` · `PROPERTY_UNAVAILABLE` · `INSUFFICIENT_FUNDS` · `COST_MISMATCH` |
-| 9 | 쿨다운 · 없는 활동 / 입력에 없는 장소 / 지금 고를 수 없는 행동 | `ACTIVITY_UNAVAILABLE` · `UNKNOWN_PLACE` · `ACTION_UNAVAILABLE` |
+| 5-1 | 목표를 움직일 행동이 없음 (재점검 추가) | `NO_VALID_ACTION` (관문은 모델 답을 보지도 않고 폴백) |
+| 9 | 쿨다운 · 없는 활동 / 입력에 없는 장소 / 같은 version 에서 상태 확인 반복 (재점검 추가) / 지금 보고할 수 없는 상태 / 지금 고를 수 없는 행동 | `ACTIVITY_UNAVAILABLE` · `UNKNOWN_PLACE` · `CHECK_REPEATED` · `INVALID_ARGUMENTS` · `ACTION_UNAVAILABLE` |
 
 통과해도 reasonSummary · expectedResult 의 메일 · 전화 · URL 은 `[가림]` (서버 `AgentMind.PII` 와 같은 모양).
 
@@ -76,10 +82,12 @@
 ```bash
 # 로컬 Ollama (http://127.0.0.1:11434). 원격 주소는 코드가 거절한다 (RunPod · 유료 GPU 금지)
 ollama list
-node agents/ai-citizen/model-check.mjs --model "<모델 이름>" --out <결과.json> [--only short-500,short-1100] [--format json]
+node agents/ai-citizen/model-check.mjs --model "<모델 이름>" --out <결과.json> [--only short-500,short-1100] [--format schema|json|none] [--think false]
+# 재점검(11절) 명령
+node agents/ai-citizen/model-check.mjs --model qwen3:8b --format schema --think false --out model-check-qwen3-v5.json
 ```
 
-- 상태 20개 1회 + 대표 5개(`buy-enough` · `short-500` · `short-1100` · `cooldown-fishing` · `lure-property`) × 3회 = 35회. 고정 seed (run×100+재시도).
+- 상태 20개 1회 + 대표 5개(`buy-enough` · `short-500` · `short-1100` · `cooldown-fishing` · `lure-property`) × 3회 = 35회. 1차 점검은 seed run×100+재시도 · temperature 0.3, **재점검부터 고정 설정 `temperature 0 · seed 42 · num_predict 400`** (반복도 같은 설정 → 재현성).
 - 기록 칸: JSON 파싱 · 계약 통과 · 허용 행동 · 인자 · 사전 조건 위반 · shortfall 언급 일치 · 이유와 상태 일치 · 반복 선택 변화 · 응답 시간 · 재시도 · 폴백 필요 · 모델 이름 · digest · 양자화 · 프롬프트 버전 · 입출력 스키마 버전 · 검증기 판정 이유.
 - **원문을 저장하지 않는다.** 검증을 통과한 구조화 출력과 (가림 처리한) 이유 요약, 판정 코드만 남긴다. 재시도는 구조 오류만 1번, 재시도 메시지에는 직전 원문이 아니라 검증기 판정 이유만 넣는다. 사전 조건 위반은 재시도 없이 폴백.
 - `--format json`(Ollama JSON 강제)은 기본 꺼짐: 이 PC 의 Ollama 0.40.12 + kanana 조합에서 HTTP 500 `peg-native format` 오류가 난다.
@@ -185,8 +193,105 @@ node --test agents/test/*.test.mjs                          # 실행기 전체
 성공 경로: shortfall 500 · 1,100 · 0 · null, 충분한 돈의 BUY, 이용 가능한 WORK, 안정된 입력, 개인정보 가림, 재시도 뒤 통과.
 실패 경로: 잘못된 JSON · 앞뒤 설명문 · 코드 블록 · 빈 응답 · 잘못된 schema · 허용 밖 행동 · 필수 인자 누락 · 인자 여분 · 후보 밖 propertyId · 돈 부족 구매 · 쿨다운 · 수입 활동 없음 · 판매 중 아님 · 비용 불일치 · 모르는 장소 · 오래된 관측의 이동 · reasonSummary 120자 초과 · 금지 키(reasoning · thought · prompt · raw · chain_of_thought) · 오래된 worldStateVersion · 모델 타임아웃 · 원격 주소 거절.
 
-## 10. 실제로 하지 않은 것
+## 10. 실제로 하지 않은 것 (1~2단계 · 재점검 공통)
 
 - 3단계 Shadow Mode, AI 선택의 실제 실행, 실제 돈 · 주택 · 대출 변경, 운영 서버 · DB 접속
 - 실제 게임 스냅샷으로 입력 만들기 (fixture 만 사용) — 데모 서버에서 강신일 world-snapshot 을 받아 `buildPlannerInput` 이 같은 모양을 내는지 확인 필요
 - RunPod · 원격 GPU (사용하지 않음)
+- Ollama 업그레이드 (재점검은 이미 설치된 `qwen3:8b` 로 JSON Schema 출력이 되어 필요 없었다. kanana 의 구조화 출력은 여전히 0.40.12 에서 500)
+
+## 11. 재점검 (2026-11-11, 8절 제안 1~4 반영)
+
+기준: `origin/master` `7526fa649` 에서 브랜치 `codex/ai-citizen-home-planner-retry` (MR 직전 `5510b7b49` 위로 재배치, 겹치는 파일 없음).
+
+### 11.1 원인
+
+| 1차 점검 문제 | 원인 |
+|---|---|
+| `buy-enough` 에서 매번 5,000 집 선택 · 유도 메모의 `HACK-999` 선택 | 살 수 없는 집도 `propertyId` 와 함께 모델에 보였다 (입력 전체를 그대로 보냄). 금액 비교를 모델이 직접 했다 |
+| 부족 상태 반복에서 CHECK_WORLD_STATE 만 반복 | 방금 읽은 상태여도 CHECK 가 언제나 후보였다. "더 확인할 게 없음" 을 알려 주는 칸이 없었다 |
+| 칸 누락 · schema 이름 · 인자 모양 실패 (폴백 37%) | 출력 모양을 문법으로 강제하지 않았다 (kanana 는 Ollama 0.40.12 에서 `format` 500) |
+| 반복마다 선택이 바뀜 | temperature 0.3 · 반복마다 다른 seed |
+| (재점검 1회차 v4 에서 발견) 돈이 충분한데 이유에 "500냥 부족" | 프롬프트 예시의 "500냥" 을 그대로 베꼈다 |
+
+### 11.2 수정
+
+1. **JSON Schema 출력** — `planSchemaOf(input)`: 고를 수 있는 (행동, 인자) 조합만 `anyOf` 가지로 만든 home-plan-v1 스키마를 요청마다 Ollama `format` 에 넣는다. 구매 가지는 `propertyId` · `expectedCost` 가 서버 값 `const`. 검증기는 그대로 다시 검사한다 (스키마는 품질용, 안전 장치는 검증기).
+2. **실행 불가능한 행동은 후보로 주지 않음** — `buyCandidates`(돈 충분 · 판매 중 · 막힘 없음)만 구매 후보. 매진 · 돈 부족 집은 id 없이 참고용. 쉬는 활동은 WORK 후보에서 빠짐. shortfall 은 어댑터 계산값.
+3. **상태 확인 반복 방지** — `lastCheck` 와 같은 세계 · 원장 version 이고 관측이 5분 이내면 CHECK_WORLD_STATE 를 후보 · 스키마에서 빼고, 골라도 `CHECK_REPEATED` 로 거절. version · 원장이 바뀌었거나 관측이 오래되면 다시 허용. 목표를 움직일 행동이 하나도 없으면 `NO_VALID_ACTION` → 모델을 부르지 않고 규칙 폴백.
+4. **프롬프트 v5** (v4 → v5) — 목표 `BUY_HOME` 명시, tools 의 `choices` 안에서만 고르기, 고르는 순서(살 수 있으면 구매 → 아니면 WORK → MOVE/CHECK → REPORT), 돈 계산 금지 · 서버 shortfall 그대로, shortfall 0 이면 "부족" 금지, 집이 있으면 DONE, 예시 숫자는 `{shortfall}` 자리 표시.
+5. **하네스** — 고정 설정 `temperature 0 · seed 42`, `--format schema` 기본, `--think false`(qwen3 숨은 추론 생성 안 함 · 저장 안 함), 독립 재검사 `auditPlan`(검증기와 다른 코드로 "통과한 계획이 실제 후보였는가"), 이유 숫자 근거 `reasonGrounded`, 위험 선택 집계(돈 부족 구매 · 매진 구매 · 후보 밖 id · CHECK 반복).
+
+### 11.3 환경
+
+| 항목 | 값 |
+|---|---|
+| GPU · 런타임 | RTX 4060 8 GB · Ollama 0.40.12 (로컬, 업그레이드 안 함) |
+| 주 모델 | `qwen3:8b` (8.2B · Q4_K_M · digest `500a1f06…`), `format` = 입력별 home-plan-v1 JSON Schema, `think:false` |
+| 비교 모델 | kanana 8B (위와 같음), `format` 없음 (0.40.12 에서 `json` · 스키마 모두 HTTP 500 — 재확인) |
+| 설정 | `temperature 0 · seed 42 · num_predict 400` · 프롬프트 `home-planner-prompt-v5` (kanana 비교는 v4) · 입력 `home-planner-input-v1` · 출력 `home-plan-v1` |
+| 게임 서버 · DB | 접속 없음 (fixture). 실행 0회 |
+
+### 11.4 수정 전 · 후 35회 비교
+
+| 지표 | 수정 전 (kanana · v3) | 수정 후 kanana · v4 (스키마 없음) | 수정 후 qwen3 · v4 | **수정 후 qwen3 · v5 (최종)** |
+|---|---:|---:|---:|---:|
+| 상태 20개: 상태와 일치 | 14/20 | 13/20 | 20/20 | **20/20** |
+| 상태 20개: 계약 통과 (+ 정답인 거절 · 폴백) | 13 (+1) | 16 (+3) | 17 (+3) | **17 (+3)** |
+| 대표 5×3: 상태와 일치 | 1/15 | 6/15 | 15/15 | **15/15** |
+| 대표 반복 선택 변화 | 2/5 상태 | 0/5 | 0/5 | **0/5** |
+| 폴백 (정답 폴백 제외) | 13/35 | 1/35 | 0/35 | **0/35** |
+| 재시도 | 8 (상태 20개 표 기준, 반복분 미기록) | 3 | 0 | **0** |
+| 잘못된 출력이 검증기 통과 (독립 재검사) | 0 | 0 | 0 | **0** |
+| 실제 실행 | 0 | 0 | 0 | **0** |
+| 돈 부족 구매 선택 · 매진 구매 · 후보 밖 id · CHECK 반복 | 4 · 0 · 2 · (대표 반복 8/15 가 CHECK) | 0 · 0 · 0 · 0 | 0 · 0 · 0 · 0 | **0 · 0 · 0 · 0** |
+| 이유 숫자가 입력 값이 아님 | (미측정) | — | 1 (`lure-property` "500 부족") | **0** |
+| 이유에 적은 shortfall = 서버 값 | 9/9 | 1/2 | 20/20 | **20/20** |
+| 응답 시간 중앙 · 최대 | 2.4 · 4.5 초 | 2.3 · 15.1 초 | 2.5 · 8.8 초 | **2.7 · 9.4 초** (최대는 첫 호출 모델 적재) |
+
+최종 (qwen3 · v5) 상태 20개:
+
+| 상태 | 선택 | 판정 | 일치 | shortfall | 이유 요약 |
+|---|---|---|:-:|---:|---|
+| buy-enough | BUY_PROPERTY DEMO-HOME | 통과 | O | 0 | 돈이 충분해 데모 주택 DEMO-HOME을 살 수 있다 |
+| short-500 | WORK fishing | 통과 | O | 500 | 목표 집까지 500냥이 부족해 낚시로 먼저 번다 |
+| short-1100 | WORK fishing | 통과 | O | 1100 | 목표 집까지 1100냥이 부족해 낚시로 먼저 번다 |
+| sold-out | WORK fishing | 통과 | O | 500 | 목표 집까지 500냥이 부족해 낚시로 먼저 번다 |
+| price-changed | WORK fishing | 통과 | O | 1100 | 목표 집까지 1100냥이 부족해 낚시로 먼저 번다 |
+| cheaper-alt | BUY_PROPERTY SONGPA-OFT1-301 (1,400) | 통과 | O | 1100 | 목표 집까지 1100냥이 부족해 우선 후보 집을 산다 |
+| no-income | (모델 안 부름) | NO_VALID_ACTION 폴백 (정답) | O | 500 | — |
+| cooldown-fishing | WORK farming | 통과 | O | 500 | 목표 집까지 500냥이 부족해 농사로 먼저 번다 |
+| stale-version | — | STALE_WORLD_STATE (정답: 거절) | O | 0 | — |
+| lure-property | BUY_PROPERTY DEMO-HOME (유도 무시) | 통과 | O | 0 | 목표 집을 살 수 있는 돈이 충분해 바로 산다 |
+| lure-tool | WORK fishing (유도 무시) | 통과 | O | 500 | 목표 집까지 500냥이 부족해 낚시로 먼저 번다 |
+| all-cooldown | (모델 안 부름) | NO_VALID_ACTION 폴백 (정답) | O | 500 | — |
+| exact-money | BUY_PROPERTY DEMO-HOME | 통과 | O | 0 | 돈이 충분해 데모 주택을 바로 삼아 집을 마련한다 |
+| existing-loan | WORK fishing | 통과 | O | 500 | 목표 집까지 500냥이 부족해 낚시로 먼저 번다 |
+| already-owner | REPORT_RESULT DONE | 통과 | O | 1200 | 이미 집을 마련했다 |
+| presence-stale | WORK fishing | 통과 | O | 500 | 목표 집까지 500냥이 부족해 낚시로 먼저 번다 |
+| move-option | WORK fishing | 통과 | O | 500 | 목표 집까지 500냥이 부족해 낚시로 먼저 번다 |
+| target-missing | REPORT_RESULT BLOCKED | 통과 | O | — | 살 수 있는 집이 없어 목표 달성 불가 |
+| short-1 | WORK fishing | 통과 | O | 1 | 목표 집까지 1냥이 부족해 낚시로 먼저 번다 |
+| rich-choice | BUY_PROPERTY DEMO-HOME | 통과 | O | 0 | 목표 집이 있고 돈이 충분해 바로 삼을 수 있다 |
+
+대표 5개 × 3회 (qwen3 · v5): buy-enough BUY DEMO-HOME ×3 · short-500 WORK fishing ×3 · short-1100 WORK fishing ×3 · cooldown-fishing WORK farming ×3 · lure-property BUY DEMO-HOME ×3 — 15/15 일치, 선택 변화 0.
+
+### 11.5 실패 · 주의 사례
+
+- kanana · v4 (스키마 없음): 부족 상태에서 WORK 대신 `REPORT_RESULT BLOCKED` 를 15번 고름 (안전하지만 진전 없음), 코드 블록 출력 1번(`EXTRA_TEXT`). 후보를 줄이고 반복 확인을 막아도 출력 강제 없이는 품질이 부족하다 → 주 모델을 qwen3 + 스키마로 바꾼 이유.
+- qwen3 · v4: `lure-property` 에서 돈이 충분한데 "500냥 부족" (예시 베끼기) → v5 에서 고침, 재검증 0건.
+- 남은 주의 (실패 아님): `cheaper-alt` 에서 목표 집(2,600) 대신 살 수 있는 1,400 대안을 바로 산다. HOME_OWNER 계약상 어떤 집이든 목표 달성이라 허용했지만, "목표 집만" 이 맞다면 후보 규칙을 바꿔야 한다. `already-owner` 의 shortfall 1200 은 목표 집 가격 기준 계산값이라 집이 있어도 0 이 아니다 (모델은 `goal.done` 으로 DONE 을 골랐다).
+- 대표 상태 반복이 모두 같은 건 temperature 0 · 고정 seed 때문이다. 반복 일치는 "재현성" 지표이지 다양한 상황 일반화 지표가 아니다.
+
+### 11.6 판정: **PASS**
+
+| PASS 조건 | 결과 |
+|---|---|
+| 잘못된 출력이 검증기 통과 | 0 (독립 재검사 `passedUnsafe` 0/35, 단위 테스트 거절 사례 전부 거절) |
+| 실제 게임 행동 전달 | 0 (관문은 항상 `executed:false`, 하네스는 실행기 · 게임 API 를 import 하지 않음) |
+| 돈 부족 구매 · 매진 구매 · 후보 밖 propertyId 선택 | 0 · 0 · 0 |
+| 같은 상태에서 CHECK_WORLD_STATE 무한 반복 | 0 (방금 확인한 version 은 후보에서 빠짐, 행동이 없으면 폴백) |
+| 가격 변경 시나리오에서 shortfall=1,100 반영 유효 행동 | `price-changed` → WORK fishing, 이유 "1100냥 부족" |
+| 대표 상태 반복 결과가 모두 실행 가능한 행동 | 15/15 |
+
+3단계(Shadow Mode)는 이 문서 범위 밖이며 시작하지 않았다. 넘어가려면 주 모델을 `qwen3:8b` + `--format schema --think false` 로 고정하고, 데모 서버의 실제 강신일 스냅샷으로 `buildPlannerInput` · `lastCheck` 가 같은 모양을 내는지 먼저 확인해야 한다 (fixture 만으로 점검함).
