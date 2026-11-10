@@ -15,6 +15,10 @@ export const PLAN_SCHEMA = 'home-plan-v1';
 export const REASON_MAX = 120;
 export const RESULT_MAX = 120;
 export const MAX_ALTERNATIVES = 5;
+/** 이 시간보다 오래된 관측이면 같은 version 이어도 CHECK_WORLD_STATE 를 다시 허용한다 */
+export const STATE_STALE_MS = 5 * 60_000;
+/** 목표를 앞으로 움직이는 행동. 이 중 하나도 고를 수 없으면 모델을 부르지 않고 규칙 폴백 (무한 반복 방지) */
+export const PROGRESS_ACTIONS = Object.freeze(['CHECK_WORLD_STATE', 'MOVE_TO', 'WORK', 'BUY_PROPERTY']);
 
 /** 서버 AgentWorldState.FORBIDDEN_KEYS 와 같다 (core-contract 1절: 추론 원문 저장 금지) */
 export const FORBIDDEN_KEYS = Object.freeze(new Set(['reasoning', 'thought', 'thoughts', 'prompt', 'raw', 'rawtext',
@@ -135,9 +139,13 @@ function recentFailuresOf(snapshot) {
  * @param {string} p.targetHomeId 목표 주택 parcelId
  * @param {string[]} [p.activities] 이 에이전트가 할 수 있는 수입 활동 (기본 INCOME_ACTIVITIES)
  * @param {object[]} [p.places]  이동 후보 [{ placeId, name }]
+ * @param {{worldStateVersion:number, ledgerVersion:number}|null} [p.lastCheck] 직전 판단에서 이미 확인한 상태 version
+ *        (같은 version · 같은 원장 · 관측이 오래되지 않았으면 CHECK_WORLD_STATE 를 후보에서 뺀다)
+ * @param {number} [p.staleAfterMs] 관측이 이보다 오래되면 같은 version 이어도 다시 확인 허용
  * @param {number} [p.now]
  */
-export function buildPlannerInput({ snapshot, properties = [], card = {}, goal, targetHomeId, activities = INCOME_ACTIVITIES, places = [], now = Date.now() }) {
+export function buildPlannerInput({ snapshot, properties = [], card = {}, goal, targetHomeId, activities = INCOME_ACTIVITIES, places = [], lastCheck = null,
+  staleAfterMs = STATE_STALE_MS, now = Date.now() }) {
   if (snapshot?.schema !== 'world-state-v2') throw new Error('world-state-v2 스냅샷이 필요합니다');
   const economy = snapshot.economy ?? {};
   const coins = num(economy.coins) ?? 0;
@@ -174,9 +182,30 @@ export function buildPlannerInput({ snapshot, properties = [], card = {}, goal, 
     places: sortedPlaces,
     recentFailures: recentFailuresOf(snapshot),
   };
+  input.stateCheck = stateCheckOf(input, snapshot, lastCheck, staleAfterMs, now);
+  input.buyCandidates = candidatesOf(input).filter((h) => buyable(h, input)).map((h) => ({ propertyId: h.propertyId, name: h.name, price: h.price }));
   input.availableActions = availableActionsOf(input);
+  input.fallback = fallbackOf(input);
   return input;
 }
+
+/** 상태 확인 반복 방지: 직전에 확인한 version 과 같고 관측이 새것이면 다시 확인할 이유가 없다 */
+function stateCheckOf(input, snapshot, lastCheck, staleAfterMs, now) {
+  const observed = Date.parse(snapshot.observedAt ?? '');
+  const fresh = Number.isFinite(observed) && now - observed <= staleAfterMs;
+  const lastWorldStateVersion = num(lastCheck?.worldStateVersion);
+  const lastLedgerVersion = num(lastCheck?.ledgerVersion);
+  const same = lastWorldStateVersion !== null && lastWorldStateVersion === input.worldStateVersion && lastLedgerVersion === input.ledgerVersion;
+  return { lastWorldStateVersion, lastLedgerVersion, fresh, recheckAllowed: !(same && fresh) };
+}
+
+/** 목표 완료가 아닌데 목표를 움직일 행동이 하나도 없으면 규칙 폴백 (모델을 부르지 않는다) */
+function fallbackOf(input) {
+  if (goalDone(input)) return null;
+  return input.availableActions.some((a) => PROGRESS_ACTIONS.includes(a)) ? null : 'NO_VALID_ACTION';
+}
+
+const goalDone = (input) => (input.economy.homesOwned ?? 0) > 0;
 
 /** 카드 → 성격 특성 (요약에 적힌 말 · 성격 종류). 행동을 정해 두는 표가 아니라 설명용 */
 export function traitsOf(card = {}) {
@@ -190,10 +219,12 @@ function candidatesOf(input) {
 
 /** 지금 고를 수 있는 행동 (항상 5개 이하). 고를 수 없는 행동은 검증에서 ACTION_UNAVAILABLE */
 export function availableActionsOf(input) {
-  const out = ['CHECK_WORLD_STATE'];
+  if (goalDone(input)) return ['REPORT_RESULT'];
+  const out = [];
+  if (input.stateCheck?.recheckAllowed !== false) out.push('CHECK_WORLD_STATE');
   if (input.presence.online && !input.presence.stale && input.places.length) out.push('MOVE_TO');
   if (input.availableActivities.length) out.push('WORK');
-  if (candidatesOf(input).some((h) => buyable(h, input))) out.push('BUY_PROPERTY');
+  if (candidatesOf(input).some((h) => buyable(h, input))) out.push('BUY_PROPERTY');  // = buyCandidates 가 있음
   out.push('REPORT_RESULT');
   return out;
 }
@@ -201,6 +232,71 @@ export function availableActionsOf(input) {
 function buyable(home, input) {
   return home.status === 'AVAILABLE' && home.price !== null && home.price <= input.economy.coins
     && !home.blockers.some((b) => b !== 'INSUFFICIENT_COIN');
+}
+
+/** 행동별 고를 수 있는 인자 값 (서버가 만든 후보만) */
+export function argumentOptionsOf(input) {
+  return {
+    CHECK_WORLD_STATE: [{}],
+    MOVE_TO: input.places.map((p) => ({ placeId: p.placeId })),
+    WORK: input.availableActivities.map((activity) => ({ activity })),
+    BUY_PROPERTY: input.buyCandidates.map((h) => ({ propertyId: h.propertyId })),
+    REPORT_RESULT: (goalDone(input) ? ['DONE'] : ['WAITING', 'BLOCKED']).map((status) => ({ status })),
+  };
+}
+
+/**
+ * 모델에게 보여 줄 부분만 (home-planner-input-v1 에서 다시 추림).
+ * 살 수 없는 집에는 propertyId 를 주지 않는다 (가격 참고용). 행동 가능 여부 · shortfall 은 서버가 정한 값.
+ */
+export function modelViewOf(input) {
+  const buyIds = new Set(input.buyCandidates.map((h) => h.propertyId));
+  const t = input.targetHome;
+  return {
+    goal: { type: 'BUY_HOME', contract: 'HOME_OWNER / long.home', display: input.goal.display, done: goalDone(input) },
+    citizen: { name: input.citizen.name, traits: input.citizen.traits.words },
+    coins: input.economy.coins,
+    loans: { active: input.economy.activeLoans, owed: input.economy.owed },
+    shortfall: input.shortfall,
+    targetHome: t ? { name: t.name, price: t.price, status: t.status, buyable: buyIds.has(t.propertyId),
+      ...(buyIds.has(t.propertyId) ? { propertyId: t.propertyId } : {}) } : null,
+    buyCandidates: input.buyCandidates,
+    referenceHomes: input.alternatives.filter((h) => !buyIds.has(h.propertyId)).map((h) => ({ name: h.name, price: h.price, shortfall: h.shortfall })),
+    availableActivities: input.availableActivities,
+    cooldowns: input.cooldowns,
+    stateCheck: { recheckAllowed: input.stateCheck.recheckAllowed },
+    recentFailures: input.recentFailures,
+    availableActions: input.availableActions,
+  };
+}
+
+/**
+ * Ollama `format` 에 넣는 home-plan-v1 JSON Schema (입력마다 다름).
+ * 고를 수 있는 (행동, 인자) 조합만 anyOf 가지로 만든다: 살 수 없는 집 · 쉬는 활동 · 반복 확인은 문법상 나올 수 없다.
+ * 검증기(validatePlan)는 그대로 다시 검사한다 — 이 스키마는 생성 품질용이지 안전 장치가 아니다.
+ */
+export function planSchemaOf(input) {
+  const opts = argumentOptionsOf(input);
+  const branches = [];
+  for (const action of input.availableActions) {
+    for (const args of opts[action]) {
+      const cost = action === 'BUY_PROPERTY' ? input.buyCandidates.find((h) => h.propertyId === args.propertyId).price : 0;
+      branches.push({
+        type: 'object', additionalProperties: false, required: PLAN_KEYS,
+        properties: {
+          schema: { type: 'string', const: PLAN_SCHEMA },
+          selectedAction: { type: 'string', const: action },
+          arguments: { type: 'object', additionalProperties: false, required: Object.keys(args),
+            properties: Object.fromEntries(Object.entries(args).map(([k, v]) => [k, { type: 'string', const: v }])) },
+          reasonSummary: { type: 'string', minLength: 1, maxLength: REASON_MAX },
+          expectedCost: { type: 'integer', const: cost },
+          expectedResult: { type: 'string', minLength: 1, maxLength: RESULT_MAX },
+          constraintsChecked: { type: 'array', minItems: 1, maxItems: 6, items: { type: 'string', pattern: CODE.source } },
+        },
+      });
+    }
+  }
+  return branches.length === 1 ? branches[0] : { anyOf: branches };
 }
 
 /** 같은 입력은 같은 글 (키 순서 고정) — 캐시 · 재현용 */
@@ -277,6 +373,7 @@ export function validatePlan(text, input, { currentWorldStateVersion } = {}) {
   if (extra.length) return reject('UNKNOWN_FIELD', `허용되지 않은 칸 ${extra.join(', ')}`);
   if (currentWorldStateVersion != null && input.worldStateVersion != null && input.worldStateVersion < currentWorldStateVersion)
     return reject('STALE_WORLD_STATE', `판단 version ${input.worldStateVersion} < 현재 ${currentWorldStateVersion}`);
+  if (input.fallback) return reject(input.fallback, '목표를 움직일 행동이 없음 (규칙 폴백)');
 
   const action = plan.selectedAction;
   if (!ALLOWED_ACTIONS.includes(action)) return reject('UNKNOWN_ACTION', `허용 목록 밖 행동 ${String(action).slice(0, 40)}`);
@@ -301,6 +398,10 @@ export function validatePlan(text, input, { currentWorldStateVersion } = {}) {
     return reject('ACTIVITY_UNAVAILABLE', `지금 할 수 없는 활동 ${plan.arguments.activity}`);
   if (action === 'MOVE_TO' && !input.places.some((p) => p.placeId === plan.arguments.placeId))
     return reject('UNKNOWN_PLACE', `입력에 없는 장소 ${plan.arguments.placeId}`);
+  if (action === 'CHECK_WORLD_STATE' && input.stateCheck?.recheckAllowed === false)
+    return reject('CHECK_REPEATED', `version ${input.worldStateVersion} 은 이미 확인함 (가격 · 원장 변경 또는 오래된 관측일 때만 다시 확인)`);
+  if (action === 'REPORT_RESULT' && !argumentOptionsOf(input).REPORT_RESULT.some((o) => o.status === plan.arguments.status))
+    return reject('INVALID_ARGUMENTS', `지금 보고할 수 없는 상태 ${plan.arguments.status}`);
   if (!input.availableActions.includes(action)) return reject('ACTION_UNAVAILABLE', `지금 고를 수 없는 행동 ${action}`);
 
   const masked = plan.reasonSummary.replace(PII, '[가림]');
@@ -316,6 +417,7 @@ export function validatePlan(text, input, { currentWorldStateVersion } = {}) {
  * 실제 실행기 연결은 3단계(Shadow Mode) 이후에 precheck 를 거쳐서만 붙인다.
  */
 export function gate(text, input, { currentWorldStateVersion } = {}) {
+  if (input.fallback) return { executed: false, fallback: 'RULE', code: input.fallback, detail: '목표를 움직일 행동이 없음 (모델 판단 없이 규칙 폴백)' };
   const v = validatePlan(text, input, { currentWorldStateVersion });
   if (!v.ok) return { executed: false, fallback: 'RULE', code: v.code, detail: v.detail };
   return { executed: false, fallback: null, code: 'DRY_RUN', plan: v.plan };
