@@ -52,6 +52,17 @@ export function dutyChip(row = {}) {
   return row.onDuty ? { text: '출근', on: true } : { text: '퇴근', on: false };
 }
 
+/**
+ * 에이전트 목록(이름만) 한 줄: 출근/퇴근 표시와 그 한 명만 바꾸는 버튼.
+ * onDutyIds = GET /admin/agents/workforce 의 onDutyIds (Set). 아직 입장 전 · 꺼짐이면 표시 없음 (목록이 이미 따로 보여 준다).
+ */
+export function nameDuty(a = {}, onDutyIds = null) {
+  if (!a.playerId || a.enabled === false) return null;
+  if (!onDutyIds) return { text: '…', on: false, canToggle: false };
+  const on = onDutyIds.has(a.playerId);
+  return { text: on ? '출근' : '퇴근', on, canToggle: true, action: on ? '퇴근' : '출근', want: !on };
+}
+
 /** 퇴근 상태에서 행동 명령을 내리면 서버가 먼저 출근시킨다 (command-mode 의 clockedIn) */
 export function offDutyCommandHint(row = {}) {
   if (row.status === '꺼짐' || row.onDuty) return '';

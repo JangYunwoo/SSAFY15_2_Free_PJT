@@ -2,8 +2,9 @@
 // Value: protects=개별 출근 · 퇴근 · 자동 교대 복귀 결과 표시; fails_when=실행기가 꺼져 있는데 출근 완료로 보이거나, 접속 전인데 완료로 보임; why_new=상세 출퇴근 버튼; seam=agentDutyUx.js
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
-  DUTY_ACTIONS, DUTY_POLL_MS, DUTY_WATCH_MS, dutyActionLabel, dutyChip, dutyLines, dutyRequestState, offDutyCommandHint,
+  DUTY_ACTIONS, DUTY_POLL_MS, DUTY_WATCH_MS, dutyActionLabel, dutyChip, dutyLines, dutyRequestState, nameDuty, offDutyCommandHint,
 } from '../admin/agentDutyUx.js';
 
 const status = (patch = {}) => ({ online: false, onDuty: false, enabled: true, mode: 'auto', reason: '교대 쉼', runner: { state: 'applied' }, ...patch });
@@ -83,4 +84,22 @@ test('목록 이름 옆 출근/퇴근 표시 · 퇴근 상태 행동 명령 안�
   assert.match(offDutyCommandHint({ onDuty: false }), /자동으로 출근/);
   assert.equal(offDutyCommandHint({ onDuty: true }), '');
   assert.equal(offDutyCommandHint({ status: '꺼짐', onDuty: false }), '');
+});
+
+test('에이전트 목록(이름만): 이름 옆 출근/퇴근 표시와 그 한 명만 바꾸는 버튼', () => {
+  const ids = new Set(['p1']);
+  assert.deepEqual(nameDuty({ playerId: 'p1', enabled: true }, ids), { text: '출근', on: true, canToggle: true, action: '퇴근', want: false });
+  assert.deepEqual(nameDuty({ playerId: 'p2', enabled: true }, ids), { text: '퇴근', on: false, canToggle: true, action: '출근', want: true });
+  assert.equal(nameDuty({ playerId: null, enabled: true }, ids), null, '아직 입장 전이면 버튼 없음');
+  assert.equal(nameDuty({ playerId: 'p1', enabled: false }, ids), null, '꺼진 에이전트는 버튼 없음');
+  assert.deepEqual(nameDuty({ playerId: 'p1', enabled: true }, null), { text: '…', on: false, canToggle: false }, '출근 명단을 못 읽으면 버튼 숨김');
+});
+
+test('이름 목록 화면: 출근 명단을 읽고, 버튼은 그 에이전트 ID 하나만 보낸다 (모두 출근과 구분)', () => {
+  const src = readFileSync(new URL('../admin/AgentCards.jsx', import.meta.url), 'utf8');
+  assert.ok(src.includes("call('GET', '/admin/agents/workforce'"), '출근 명단');
+  assert.ok(src.includes("call('POST', '/admin/agents/duty', { playerIds: [a.playerId], onDuty: want"), '한 명만');
+  assert.match(src, /nameDuty\(a, onDutyIds\)/);
+  assert.match(src, /그 한 명만 바꿔요/);
+  assert.doesNotMatch(src, /mode: 'all_in'|mode: 'all_out'/, '이름 목록에서 전체 모드를 바꾸지 않는다');
 });

@@ -5,6 +5,7 @@ import { askConfirm } from './adminDialog.js';
 import { autoReason } from './adminActions.js';
 import { CreateButtons, DetailPanel } from './AgentConsole.jsx';
 import { cardToSql, importResultText, parseCardsInput } from './agentCardText.js';
+import { nameDuty } from './agentDutyUx.js';
 
 // ============================================================
 //  에이전트 목록 · 상세 (2026-11-09)
@@ -21,25 +22,50 @@ export function AgentNameList({ onCreate, setError }) {
     call('GET', '/admin/agents/names', null, null, 15_000).then((r) => setList(r.agents || [])).catch((e) => setError(why(e)));
   }, [setError]);
   useEffect(load, [load]);
+  // 출근 중인 사람: 출퇴근 화면과 같은 GET /admin/agents/workforce 의 onDutyIds (한 번 계산)
+  const [onDutyIds, setOnDutyIds] = useState(null);
+  const [notice, setNotice] = useState('');
+  const loadDuty = useCallback(() => {
+    call('GET', '/admin/agents/workforce', null, null, 15_000).then((w) => setOnDutyIds(new Set(w.onDutyIds || []))).catch(() => setOnDutyIds(null));
+  }, []);
+  useEffect(loadDuty, [loadDuty]);
+  /** 이름 옆 [출근]/[퇴근]: 그 한 명만 (POST /admin/agents/duty, ID 하나). 모두 출근 · 모두 퇴근과 다름 */
+  const changeDuty = (a, want) => {
+    const label = want ? '출근' : '퇴근';
+    setNotice(`${a.nickname} ${label} 요청 중…`);
+    call('POST', '/admin/agents/duty', { playerIds: [a.playerId], onDuty: want, reason: autoReason(`${a.nickname} 한 명 ${label}`) })
+      .then(() => { setNotice(`${a.nickname} 한 명만 ${label} 요청했어요 · 이름을 눌러 [운영 명령]에서 접속 여부 · 실행기 반영을 확인하세요.`); loadDuty(); })
+      .catch((e) => { setNotice(''); setError(why(e)); });
+  };
   const shown = useMemo(() => {
     const q = text.trim().toLowerCase();
     return (list || []).filter((a) => !q || a.nickname.toLowerCase().includes(q) || a.loginId.includes(q));
   }, [list, text]);
-  if (open) return <AgentDetailView item={open} setError={setError} onBack={() => { setOpen(null); load(); }} />;
+  if (open) return <AgentDetailView item={open} setError={setError} onBack={() => { setOpen(null); load(); loadDuty(); }} />;
   return (
     <div className="agent-names">
       {onCreate && <CreateButtons onCreate={onCreate} />}
       <div className="row">
         <input aria-label="에이전트 이름 검색" placeholder="이름 검색" value={text} onChange={(e) => setText(e.target.value)} />
-        <button type="button" className="ghost" onClick={load}>새로고침</button>
-        <span className="muted">{list ? `${shown.length}명 / 전체 ${list.length}명` : '불러오는 중…'}</span>
+        <button type="button" className="ghost" onClick={() => { load(); loadDuty(); }}>새로고침</button>
+        <span className="muted">{list ? `${shown.length}명 / 전체 ${list.length}명` : '불러오는 중…'}{onDutyIds ? ` · 출근 ${onDutyIds.size}명` : ''}</span>
       </div>
+      <small className="muted">이름 옆 [출근] · [퇴근]은 그 한 명만 바꿔요. 전체를 바꾸는 모두 출근 · 모두 퇴근은 [출퇴근 · 인원] 화면에 있어요.</small>
+      {notice && <p role="status" className="agent-notice">{notice}</p>}
       <ul className="agent-name-list">
         {shown.map((a) => (
           <li key={a.loginId}>
             <button type="button" className="link" onClick={() => setOpen(a)}>{a.nickname}</button>
             {!a.enabled && <small className="muted"> · 꺼짐</small>}
             {!a.playerId && <small className="muted"> · 아직 입장 전</small>}
+            {(() => {
+              const d = nameDuty(a, onDutyIds);
+              if (!d) return null;
+              return <>
+                {' '}<span className={`duty-chip ${d.on ? 'on' : 'off'}`}>{d.text}</span>
+                {d.canToggle && <button type="button" className="ghost duty-toggle" aria-label={`${a.nickname} 한 명만 ${d.action}`} onClick={() => changeDuty(a, d.want)}>{d.action}</button>}
+              </>;
+            })()}
           </li>
         ))}
       </ul>
