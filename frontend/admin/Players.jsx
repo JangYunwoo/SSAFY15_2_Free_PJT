@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { call, newKey } from '../src/api/v1.js';
 import { useOnceKey } from './useOnceKey.js';
 import { adminApi, coinAdjustment, doneText } from './adminApi.js';
@@ -48,6 +48,7 @@ export default function Players({ focus, initialFilter, api, onSelect }) {
   useEffect(() => { setSelected(focus || null); }, [focus]);
   // 고르면 주소(#players/<id>)에도 남긴다 → 새로고침 · 뒤로가기
   const pick = (id) => (onSelect ? onSelect(id) : setSelected(id));
+  const close = () => (onSelect ? onSelect(null) : setSelected(null));
   const [error, setError] = useState('');
   const load = useCallback((page = 1, query = q) => {
     setError('');
@@ -74,7 +75,7 @@ export default function Players({ focus, initialFilter, api, onSelect }) {
   const experimentView = !deletedView && type === 'TEST';
   const pickTab = (t) => { setType(t); if (filter === 'deleted') setFilter(''); };
   return (
-    <section className="split">
+    <section className="players-page">
       <div>
         <div className="player-heading">
           <div><h2>회원 현황</h2><small>{updatedAt ? `${new Date(updatedAt).toLocaleTimeString('ko-KR')} 기준 · 10초마다 갱신` : '불러오는 중'}</small></div>
@@ -115,14 +116,19 @@ export default function Players({ focus, initialFilter, api, onSelect }) {
         {list && list.length === 0 && <p className="muted">조건에 맞는 유저가 없어요.</p>}
         {list && list.length > 0 && (
           <div className="scroll-x"><table className="player-table">
-            <thead><tr><th>닉네임</th><th>유형</th><th>잔액</th><th>가입</th><th>최근 접속</th><th>상태</th><th>접속</th></tr></thead>
+            <thead><tr><th>닉네임</th><th>유형</th><th>잔액</th><th>가입</th><th>최근 접속</th><th>상태</th><th>접속</th><th aria-label="펼치기" /></tr></thead>
             <tbody>
+              {/* 2026-11-10: 오른쪽 상세 칸 대신, 누른 줄 바로 아래에 상세를 펼친다 (하나만 열림 · 다시 누르면 접힘) */}
               {list.map((p) => (
-                <tr key={p.id} className={selected === p.id ? 'on' : ''} onClick={() => pick(p.id)}>
-                  <td>{p.nickname}{p.betaTester ? ' 🧪' : ''}</td>
-                  <td>{accountBadge(p.accountType) ? <span className={p.experimentAccount ? 'experiment-badge' : 'role-badge'}>{accountBadge(p.accountType)}</span> : <span className="muted">유저</span>}</td><td>{bell(p.coinBalance)}</td>
-                  <td>{shortDate(p.createdAt)}</td><td>{shortDate(p.lastSeenAt)}</td><td>{statusLabel(p.status)}</td><td>{p.online ? '🟢' : ''}</td>
-                </tr>
+                <Fragment key={p.id}>
+                  <tr className={`clickable${selected === p.id ? ' on' : ''}`} aria-expanded={selected === p.id} onClick={() => (selected === p.id ? close() : pick(p.id))}>
+                    <td className="player-name">{p.nickname}{p.betaTester ? ' 🧪' : ''}</td>
+                    <td>{accountBadge(p.accountType) ? <span className={p.experimentAccount ? 'experiment-badge' : 'role-badge'}>{accountBadge(p.accountType)}</span> : <span className="muted">유저</span>}</td><td>{bell(p.coinBalance)}</td>
+                    <td>{shortDate(p.createdAt)}</td><td>{shortDate(p.lastSeenAt)}</td><td>{statusLabel(p.status)}</td><td>{p.online ? '🟢' : ''}</td>
+                    <td className="muted chevron" aria-hidden="true">{selected === p.id ? '▴' : '▾'}</td>
+                  </tr>
+                  {selected === p.id && <tr className="player-expand"><td colSpan={8}><PlayerDetail id={p.id} api={api} onClose={close} /></td></tr>}
+                </Fragment>
               ))}
             </tbody>
           </table></div>
@@ -136,15 +142,17 @@ export default function Players({ focus, initialFilter, api, onSelect }) {
           <span>총 {pagination.totalElements.toLocaleString('ko-KR')}명</span>
         </nav>}
       </div>
-      <div>{selected ? <PlayerDetail id={selected} api={api} /> : <p className="muted">왼쪽에서 유저를 고르세요.</p>}</div>
+      {/* 주소로 바로 연 유저가 이 쪽 목록에 없으면 목록 위에 따로 연다 */}
+      {selected && list && !list.some((p) => p.id === selected) && <div className="player-expand solo"><PlayerDetail id={selected} api={api} onClose={close} /></div>}
     </section>
   );
 }
 
 const GAME_LABEL = { kart: '카트', duckboat: '오리배', f1: 'F1 랩' };
 
-function PlayerDetail({ id, api }) {
+function PlayerDetail({ id, api, onClose }) {
   const [p, setP] = useState(null);
+  const [view, setView] = useState('summary'); // 펼친 칸 안 탭 (요약 · 조치 · 이름표 · 스토리 · 지갑 · 활동)
   const [error, setError] = useState('');
   const [identity, setIdentity] = useState(null);
   const [allLedger, setAllLedger] = useState(false);
@@ -221,9 +229,68 @@ function PlayerDetail({ id, api }) {
   const live = p.live;
   const ledger = allLedger ? p.ledger : p.ledger.slice(0, 10);
   const a = p.assets;
+  const VIEWS = [['summary', '요약'], ['actions', '조치'], ['title', '이름표 · 닉네임'], ['story', '스토리'], ['wallet', '지갑 · 활동']];
   return (
-    <div className="card">
-      <h2>{p.nickname} {accountBadge(p.accountType) ? <span className={p.experimentAccount ? "experiment-badge" : "role-badge"}>{accountBadge(p.accountType)}</span> : null} {live ? <small>🟢 접속 중</small> : p.online ? <small>🟡 방금까지 접속</small> : null}</h2>
+    <div className="card player-detail">
+      <div className="player-detail-head">
+        <h2>{p.nickname} {accountBadge(p.accountType) ? <span className={p.experimentAccount ? "experiment-badge" : "role-badge"}>{accountBadge(p.accountType)}</span> : null} {live ? <small>🟢 접속 중</small> : p.online ? <small>🟡 방금까지 접속</small> : null}</h2>
+        <span className="muted">잔액 {bell(p.coinBalance)} · 받은 신고 {p.reports.received}</span>
+        {onClose && <button type="button" className="ghost" onClick={onClose} aria-label="상세 닫기">닫기 ✕</button>}
+      </div>
+      <div className="account-tabs" role="tablist" aria-label="유저 상세">
+        {VIEWS.map(([v, label]) => <button key={v} type="button" role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>{label}</button>)}
+      </div>
+      {view === 'summary' && <div className="detail-grid">
+        <div>
+      <h3>지금</h3>
+      {live ? (
+        <dl>
+          <dt>있는 곳</dt><dd>{placeName(live.place)}</dd>
+          <dt>접속한 지</dt><dd>{minutesSince(live.joinedAt)}분 ({when(live.joinedAt)}부터)</dd>
+          <dt>상태</dt><dd>{live.reconnecting ? '연결 다시 잇는 중' : live.away ? '💤 자리 비움' : '활동 중'}</dd>
+        </dl>
+      ) : <p className="muted">지금 섬에 없어요.</p>}
+
+        </div>
+        <div>
+      <h3>기본</h3>
+      <dl>
+        <dt>플레이어 ID</dt><dd><code>{p.id}</code></dd>
+        <dt>섬 공개 번호</dt><dd><code>{p.publicId || '-'}</code></dd>
+        <dt>로그인 아이디</dt>
+        <dd>{identity ? identity.map((i) => `${i.provider}: ${i.loginId}`).join(', ') : <>{p.loginProvider === 'GITLAB' ? 'GitLab ' : ''}{p.loginId} <button type="button" className="ghost" onClick={reveal}>보기</button></>}</dd>
+        <dt>상태 · 권한</dt><dd>{statusLabel(p.status)} · {roleLabel(p.role)}{p.experimentAccount ? ' · 실험계정' : ''}{p.betaTester ? ' · 🧪 베타 테스터' : ''}{p.f1 ? ' · 🏎️ F1' : ''}</dd>
+        <dt>가입</dt><dd>{when(p.createdAt)}</dd>
+      </dl>
+
+        </div>
+        <div>
+      <h3>신고</h3>
+      <p>받은 신고 {p.reports.received}건 (처리 안 됨 {p.reports.open}) · 한 신고 {p.reports.filed}건</p>
+
+      <h3>자산</h3>
+      <p>AI 차 {a.aiCars} · 그린 차 {a.drawnCars} · 산 차 {a.boughtCars} · 집 {a.houses} · 아이템 {a.items}개</p>
+      {a.drawnCars > 0 && <DrawnVehicles api={api} playerId={id} compact />}
+      {a.houses > 0 && <PlacedHomes api={api} playerId={id} compact />}
+        </div>
+      </div>}
+      {view === 'actions' && <div>
+      <h3>바로 조치</h3>
+      <div className="row">
+        <button type="button" onClick={kick} disabled={!live}>지금 섬에서 내보내기</button>
+        <button type="button" onClick={resetNickname}>닉네임 초기화</button>
+        <button type="button" onClick={resetPassword}>비밀번호 초기화</button>
+        <button type="button" onClick={toggleBeta}>{p.betaTester ? '🧪 베타 테스터 끄기' : '🧪 베타 테스터 켜기'}</button>
+        <button type="button" onClick={toggleF1} aria-pressed={!!p.f1}>{p.f1 ? '🏎️ F1 지급 끄기' : '🏎️ F1 지급 켜기'}</button>
+        <button type="button" onClick={resetNpc} disabled={!a.npcNicknames}>주민 별명 초기화 ({a.npcNicknames})</button>
+      </div>
+      {actMsg && <p className="muted">{actMsg}</p>}
+      <CoinForm playerId={id} playerName={p.nickname} balance={p.coinBalance} onDone={load} />
+      <MailForm playerId={id} balance={p.coinBalance} onDone={load} />
+      <Sanctions playerId={id} />
+
+      </div>}
+      {view === 'title' && <div className="detail-grid two">
       <form className="title-form" onSubmit={saveTitle}>
         <div className="title-form-head">
           <div><h3>이름표 꾸미기</h3><small>게임에서 보일 모습을 바로 확인하고 저장해요.</small></div>
@@ -269,30 +336,6 @@ function PlayerDetail({ id, api }) {
         </div>
       </form>
 
-      <h3>지금</h3>
-      {live ? (
-        <dl>
-          <dt>있는 곳</dt><dd>{placeName(live.place)}</dd>
-          <dt>접속한 지</dt><dd>{minutesSince(live.joinedAt)}분 ({when(live.joinedAt)}부터)</dd>
-          <dt>상태</dt><dd>{live.reconnecting ? '연결 다시 잇는 중' : live.away ? '💤 자리 비움' : '활동 중'}</dd>
-        </dl>
-      ) : <p className="muted">지금 섬에 없어요.</p>}
-
-      <h3>기본</h3>
-      <dl>
-        <dt>플레이어 ID</dt><dd><code>{p.id}</code></dd>
-        <dt>섬 공개 번호</dt><dd><code>{p.publicId || '-'}</code></dd>
-        <dt>로그인 아이디</dt>
-        <dd>{identity ? identity.map((i) => `${i.provider}: ${i.loginId}`).join(', ') : <>{p.loginProvider === 'GITLAB' ? 'GitLab ' : ''}{p.loginId} <button type="button" className="ghost" onClick={reveal}>보기</button></>}</dd>
-        <dt>상태 · 권한</dt><dd>{statusLabel(p.status)} · {roleLabel(p.role)}{p.experimentAccount ? ' · 실험계정' : ''}{p.betaTester ? ' · 🧪 베타 테스터' : ''}{p.f1 ? ' · 🏎️ F1' : ''}</dd>
-        <dt>가입</dt><dd>{when(p.createdAt)}</dd>
-      </dl>
-
-      <MainStoryManagement key={p.id} player={p} api={api} onDone={load} />
-      {p.mainStory && <StoryOps key={`ops-${p.id}`} player={p} api={api} onDone={load} />}
-      <StoryReviewMode key={`review-${p.id}`} player={p} api={api} />
-      <FishDexSwitch key={`fishdex-${p.id}`} player={p} />
-
       <form className="nickname-form" onSubmit={renameNickname}>
         <h3>닉네임 변경</h3>
         <label>새 닉네임 (1~8글자)
@@ -311,20 +354,16 @@ function PlayerDetail({ id, api }) {
         {nicknameMsg && <p className="muted" role="status">{nicknameMsg}</p>}
       </form>
 
-      <h3>바로 조치</h3>
-      <div className="row">
-        <button type="button" onClick={kick} disabled={!live}>지금 섬에서 내보내기</button>
-        <button type="button" onClick={resetNickname}>닉네임 초기화</button>
-        <button type="button" onClick={resetPassword}>비밀번호 초기화</button>
-        <button type="button" onClick={toggleBeta}>{p.betaTester ? '🧪 베타 테스터 끄기' : '🧪 베타 테스터 켜기'}</button>
-        <button type="button" onClick={toggleF1} aria-pressed={!!p.f1}>{p.f1 ? '🏎️ F1 지급 끄기' : '🏎️ F1 지급 켜기'}</button>
-        <button type="button" onClick={resetNpc} disabled={!a.npcNicknames}>주민 별명 초기화 ({a.npcNicknames})</button>
-      </div>
-      {actMsg && <p className="muted">{actMsg}</p>}
-      <CoinForm playerId={id} playerName={p.nickname} balance={p.coinBalance} onDone={load} />
-      <MailForm playerId={id} balance={p.coinBalance} onDone={load} />
-      <Sanctions playerId={id} />
+      </div>}
+      {view === 'story' && <div>
+      <MainStoryManagement key={p.id} player={p} api={api} onDone={load} />
+      {p.mainStory && <StoryOps key={`ops-${p.id}`} player={p} api={api} onDone={load} />}
+      <StoryReviewMode key={`review-${p.id}`} player={p} api={api} />
+      <FishDexSwitch key={`fishdex-${p.id}`} player={p} />
 
+      </div>}
+      {view === 'wallet' && <div className="detail-grid two">
+        <div>
       <h3>지갑 · 잔액 {bell(p.coinBalance)}</h3>
       <table>
         <tbody>
@@ -334,6 +373,8 @@ function PlayerDetail({ id, api }) {
       {p.ledger.length === 0 && <p className="muted">내역이 없어요.</p>}
       {p.ledger.length > 10 && <button type="button" className="ghost" onClick={() => setAllLedger((v) => !v)}>{allLedger ? '10줄만 보기' : `${p.ledger.length}줄 모두 보기`}</button>}
 
+        </div>
+        <div>
       <h3>활동</h3>
       <p>오늘 받은 게임 보상: <b>{bell(p.todayGameRewards.total)}</b> ({p.todayGameRewards.count}번)</p>
       {p.records.length > 0 && (
@@ -350,13 +391,8 @@ function PlayerDetail({ id, api }) {
       </table>
       {p.sessions.length === 0 && <p className="muted">접속 기록이 없어요.</p>}
 
-      <h3>신고</h3>
-      <p>받은 신고 {p.reports.received}건 (처리 안 됨 {p.reports.open}) · 한 신고 {p.reports.filed}건</p>
-
-      <h3>자산</h3>
-      <p>AI 차 {a.aiCars} · 그린 차 {a.drawnCars} · 산 차 {a.boughtCars} · 집 {a.houses} · 아이템 {a.items}개</p>
-      {a.drawnCars > 0 && <DrawnVehicles api={api} playerId={id} compact />}
-      {a.houses > 0 && <PlacedHomes api={api} playerId={id} compact />}
+        </div>
+      </div>}
     </div>
   );
 }

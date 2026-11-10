@@ -1,0 +1,22 @@
+{
+  "nickname": "강신일",
+  "gender": "m",
+  "summary": "탐구적이고 독립적이며 책임감 있는 시민",
+  "speech": "부드러운 존댓말",
+  "talk": 40,
+  "risk": 40,
+  "saving": 75,
+  "stats": { "life": 60, "story": 45, "minigame": 30, "social": 30, "explore": 80 },
+  "likes": ["explore", "fishing", "farming", "home"],
+  "dislikes": ["casino"],
+  "casino": "never",
+  "goalTypes": ["HOME_OWNER"],
+  "wish": "스스로 집을 마련해",
+  "firstGoal": "스스로 집을 마련해",
+  "personalityType": "CURIOUS",
+  "speechType": "SOFT_POLITE",
+  "economyType": "BALANCED",
+  "loanOk": true,
+  "quirk": "남에게 기대지 않고 스스로 알아본 뒤 책임지고 결정한다",
+  "look": { "skin": "#f6cba6", "hair": "#2b1d14", "shirt": "#5b8c5a", "pants": "#3d4f6b" }
+}

@@ -83,6 +83,7 @@ class AgentRosterApiTest {
     @DisplayName("에이전트는 자기 출근 여부를 읽고, 관리자가 모두 퇴근 · 모두 출근 · 교대 자동으로 바꾸면 바로 따른다")
     void 출퇴근() {
         String a = agent("교대하나");
+        String loginId = jdbc.queryForObject("SELECT provider_subject FROM auth_identities WHERE provider='LOCAL' AND account_id=(SELECT account_id FROM players WHERE id=?)", String.class, player(a));
         Map<String, String> admin = admin();
         api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("mode", "all_in", "reason", "시험 시작"), admin);
         Res duty = api().send("GET", "/api/v1/agent/duty", null, a);
@@ -92,9 +93,23 @@ class AgentRosterApiTest {
         assertThat(out.status()).isEqualTo(200);
         assertThat(out.body()).containsEntry("mode", "all_out").containsEntry("onDutyNow", 0);
         assertThat(api().send("GET", "/api/v1/agent/duty", null, a).body()).containsEntry("onDuty", false);
+        // Value: protects=미가입 카드는 모두 퇴근이어도 가입 대상으로 보내고 등록 주민은 뺀다; fails_when=runnerLogins의 미가입 SQL이 빠지거나 all_out을 무시한다; why_new=기존 API 테스트는 가입된 현재 교대자만 검증한다; seam=none; no_claim=실행기의 실제 회원가입 요청은 검증하지 않음
+        String pending = "pending" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+        jdbc.update("INSERT INTO agent_cards(login_id,nickname,card) VALUES (?,?,CAST(? AS jsonb))", pending, "미가입카드", "{}");
+        List<?> allOutLogins = (List<?>) api().send("GET", "/api/v1/agent/cards", null, a).body().get("activeLogins");
+        assertThat(allOutLogins).anyMatch(pending::equals).noneMatch(loginId::equals);
         Res in = api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("mode", "auto", "targetOnline", 500, "shiftHours", 2, "reason", "다시 교대"), admin);
         assertThat(in.body()).containsEntry("mode", "auto").containsEntry("shiftHours", 2);
         assertThat(api().send("GET", "/api/v1/agent/duty", null, a).body()).containsEntry("onDuty", true);
+        List<?> activeLogins = (List<?>) api().send("GET", "/api/v1/agent/cards", null, a).body().get("activeLogins");
+        String bootstrap = jdbc.queryForObject("""
+                SELECT c.login_id FROM agent_cards c
+                LEFT JOIN auth_identities ai ON ai.provider='LOCAL' AND ai.provider_subject=c.login_id
+                WHERE c.enabled AND ai.account_id IS NULL ORDER BY c.created_at,c.login_id LIMIT 1
+                """, String.class);
+        assertThat(activeLogins).first().isEqualTo(bootstrap);
+        assertThat(activeLogins).anyMatch(pending::equals);
+        assertThat(activeLogins).anyMatch(loginId::equals);
         assertThat(api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("targetOnline", 9999, "reason", "잘못"), admin).status()).isEqualTo(400);
         assertThat(api().send("GET", "/api/v1/agent/duty", null, api().newSession()).status()).isEqualTo(403);
         api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("mode", "auto", "targetOnline", 30, "shiftHours", 3, "reason", "기본값으로"), admin);

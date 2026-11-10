@@ -1,9 +1,9 @@
 // 관리자 메뉴 개인화 (작업지시 6번) — 화면 없이 도는 순수 함수 (tests/adminNavPrefs.test.js)
 //  설정 모양 = 서버 /admin/me/preferences 의 prefs:
-//    { collapsed, side: 'left'|'right', width: 160~360, groupOrder: [묶음 id], tabOrder: { 묶음 id: [탭 id] }, pinned: [탭 id] }
+//    { collapsed, side: 'left'|'right', width: 240~360 (서버는 160~360 을 받는다 · 예전에 저장한 좁은 너비는 240 으로 올려 그린다), groupOrder: [묶음 id], tabOrder: { 묶음 id: [탭 id] }, pinned: [탭 id] }
 //  모르는 id · 사라진 메뉴는 조용히 빼고, 새로 생긴 메뉴는 원래 자리(끝)에 붙인다 → 메뉴가 바뀌어도 설정이 깨지지 않는다.
 
-export const NAV_WIDTH = Object.freeze({ min: 160, max: 360, base: 200 });
+export const NAV_WIDTH = Object.freeze({ min: 240, max: 360, base: 260 });
 export const DEFAULT_PREFS = Object.freeze({ collapsed: false, side: 'left', width: NAV_WIDTH.base, groupOrder: [], tabOrder: {}, pinned: [] });
 export const PINNED_GROUP = 'pinned';
 
@@ -62,6 +62,17 @@ export function moveGroup(menu, prefs, groupId, delta) {
   const p = normalizePrefs(prefs);
   const current = ordered(menu, p.groupOrder, (g) => g.id).map((g) => g.id);
   return { ...p, groupOrder: moveId(current, groupId, delta) };
+}
+
+/** 꾹 눌러 끌기: 묶음 groupId 를 beforeId 묶음 바로 앞으로 (beforeId 가 없으면 맨 끝). 고정 묶음은 움직이지 않는다 */
+export function placeGroup(menu, prefs, groupId, beforeId) {
+  const p = normalizePrefs(prefs);
+  const current = ordered(menu, p.groupOrder, (g) => g.id).map((g) => g.id);
+  if (!current.includes(groupId) || groupId === beforeId) return p;
+  const rest = current.filter((id) => id !== groupId);
+  const at = beforeId && rest.includes(beforeId) ? rest.indexOf(beforeId) : rest.length;
+  rest.splice(at, 0, groupId);
+  return { ...p, groupOrder: rest };
 }
 
 /** 묶음 안 항목 순서 바꾸기 (delta 또는 끌어 놓기 대상 id) */

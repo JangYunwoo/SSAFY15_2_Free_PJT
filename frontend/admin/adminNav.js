@@ -2,12 +2,14 @@
 //  탭 위치는 주소 # 뒤에 남는다: 새로고침해도 보던 화면 그대로, 뒤로가기로 이전 탭.
 //  #players/<플레이어 id> 처럼 유저 화면은 고른 유저까지 남긴다.
 
+// 2026-11-10 핫픽스: 묶음 기본 순서 = 에이전트 운영 · 유저 · 분석 · 개발용 · 콘텐츠·운영 · 오늘 할 일 (관리자마다 끌어서 바꿀 수 있다)
 export const MENU = [
-  { id: 'today', label: '오늘 할 일', tabs: [
-    ['dashboard', '대시보드'],
-    ['qa', '버그 · 의견'],
-    ['checklist', 'QA 체크리스트'],
-    ['reports', '신고함'],
+  { id: 'agents', label: '에이전트 운영', tabs: [
+    ['agents', '전체 현황'],
+    ['agent-list', '에이전트 목록'],
+    ['agent-new', '새 에이전트 만들기'],
+    ['agent-workforce', '근무 · 인원'],
+    ['agent-dialogue', '대화 관리'],
   ] },
   { id: 'users', label: '유저', tabs: [
     ['players', '유저'],
@@ -16,15 +18,16 @@ export const MENU = [
     ['campaigns', '보상 캠페인'],
     ['notices', '공지 · 점검'],
   ] },
-  // 2026-11-07 터미널 2 §2: 에이전트 운영을 따로 묶는다 (생성 · 목록 · 출퇴근 · 경고 · 대화 품질 · 고급 후보)
-  { id: 'agents', label: '에이전트 운영', tabs: [
-    ['agents', '전체 현황'],
-    ['agent-list', '에이전트 목록'],
-    ['agent-new', '새 에이전트 만들기'],
-    ['agent-workforce', '출퇴근 · 인원'],
-    ['agent-alerts', '경고 · 실패'],
-    ['agent-dialogue', '대화 품질'],
-    ['agent-utterances', '고급 후보 관리'],
+  { id: 'analytics', label: '분석', tabs: [
+    ['retention', '다시 온 사람'],
+    ['heatmap', '섬 지도'],
+    ['story', '어디서 그만두나요?'],
+    ['economy', '경제 지표'],
+    ['agent-stats', '에이전트 통계'],
+  ] },
+  { id: 'dev', label: '개발용', tabs: [
+    ['queries', 'DB 조회'],
+    ['audit', '감사 로그'],
   ] },
   { id: 'content', label: '콘텐츠 · 운영', tabs: [
     ['content', '콘텐츠 관리'],
@@ -36,15 +39,11 @@ export const MENU = [
     ['ops', '운영 상태'],
     ['switches', '기능 스위치'],
   ] },
-  { id: 'analytics', label: '분석', tabs: [
-    ['retention', '다시 온 사람'],
-    ['heatmap', '섬 지도'],
-    ['story', '어디서 그만두나요?'],
-    ['economy', '경제 지표'],
-  ] },
-  { id: 'dev', label: '개발용', tabs: [
-    ['queries', 'DB 조회'],
-    ['audit', '감사 로그'],
+  { id: 'today', label: '오늘 할 일', tabs: [
+    ['dashboard', '대시보드'],
+    ['qa', '버그 · 의견'],
+    ['checklist', 'QA 체크리스트'],
+    ['reports', '신고함'],
   ] },
 ];
 
@@ -55,7 +54,7 @@ export const TAB_KEYS = Object.freeze({
   campaigns: 'adminTabCampaigns', notices: 'adminTabNotices', content: 'adminTabContent', generation: 'adminTabGeneration', fishing: 'adminTabFishing', seasons: 'adminTabSeasons',
   battle: 'adminTabBattle', npc: 'adminTabNpc', ops: 'adminTabOps', switches: 'adminTabSwitches', retention: 'adminTabRetention', heatmap: 'adminTabHeatmap', story: 'adminTabStory', agents: 'adminTabAgents',
   'agent-list': 'adminTabAgentList', 'agent-new': 'adminTabAgentNew', 'agent-workforce': 'adminTabAgentWorkforce', 'agent-alerts': 'adminTabAgentAlerts',
-  'agent-dialogue': 'adminTabAgentDialogue', 'agent-utterances': 'adminTabAgentUtterances',
+  'agent-dialogue': 'adminTabAgentDialogue', 'agent-utterances': 'adminTabAgentUtterances', 'agent-stats': 'adminTabAgentStats',
   economy: 'adminTabEconomy', queries: 'adminTabQueries', audit: 'adminTabAudit',
 });
 /** 탭 이름을 현재 언어로 (t 가 키를 모르면 한국어 라벨) */
@@ -65,7 +64,11 @@ export const TABS = MENU.flatMap((g) => g.tabs);
 export const DEFAULT_TAB = 'dashboard';
 const KNOWN = new Set(TABS.map(([id]) => id));
 /** 예전 탭 이름 → 지금 자리 ("접속 중" 은 유저 탭의 거르기, "디자인 심사" 는 콘텐츠 관리 안) */
-const MOVED = { online: { tab: 'players', filter: 'online' }, design: { tab: 'content', filter: 'design' } };
+const MOVED = {
+  online: { tab: 'players', filter: 'online' }, design: { tab: 'content', filter: 'design' },
+  // 2026-11-10 에이전트 메뉴 7개 → 5개: 경고 · 실패는 목록의 [문제 있음], 고급 후보 관리는 대화 관리의 [검토 대기]
+  'agent-alerts': { tab: 'agent-list', filter: 'problem' }, 'agent-utterances': { tab: 'agent-dialogue', filter: 'review' },
+};
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** 주소 # → { tab, player, filter }. 모르는 탭은 대시보드 */

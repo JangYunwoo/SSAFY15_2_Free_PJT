@@ -274,7 +274,8 @@ test('에이전트 운영 화면: 현황 · 목록(서버 페이지) · 상세 4
     + readFileSync(new URL('../admin/AgentConsole.jsx', import.meta.url), 'utf8')
     + readFileSync(new URL('../admin/agentAdminUx.js', import.meta.url), 'utf8');
   assert.match(src, /\/admin\/agents\?limit=20/);
-  assert.match(src, /AI 에이전트 유저/);
+  assert.match(src, /고쳐야 할 에이전트/);
+  assert.match(src, /판단 AI가 꺼져 있어요/, '큰 문제는 띠로');
   assert.match(src, /판단 AI/);
   assert.match(src, /\/admin\/agents\/metrics\?hours=24/);
   assert.match(src, /\/admin\/agents\/human-patterns\?days=30/);
@@ -299,15 +300,15 @@ test('에이전트 운영 화면: 현황 · 목록(서버 페이지) · 상세 4
   assert.match(src, /<DutyControls row=\{row\} onChanged=\{onChanged\} setError=\{setError\} \/>/, '운영 명령 안에 한 명 출퇴근');
   assert.ok(src.includes("call('POST', '/admin/agents/duty', { playerIds: [row.playerId], onDuty: want"), '개별 출퇴근은 이 에이전트 ID 하나만 보낸다');
   assert.ok(src.includes('`/admin/agents/${row.playerId}/duty`'), '개별 출퇴근 상태를 서버에서 다시 읽는다');
-  for (const word of ['접속 여부', '출근 여부', '실행기 반영 여부', '한 명만', '전체 에이전트', 'duty-chip']) assert.match(src, new RegExp(word));
+  for (const word of ['접속 여부', '출근 여부', '실행기 반영 여부', '한 명만', '모든 에이전트', 'duty-chip']) assert.match(src, new RegExp(word));
   assert.match(src, /offDutyCommandHint\(row\)/, '퇴근 상태에서 행동 명령을 내리면 자동 출근한다는 안내');
   assert.doesNotMatch(src, /관리자 고정이 개인 설정보다 우선/, '틀린 우선순위 안내 없음 (개별 설정이 우선)');
   for (const path of ['/admin/agents/duty', "call('PATCH', `/admin/agents/${agent.playerId}`", "call('DELETE', `/admin/agents/${agent.playerId}`"]) assert.ok(src.includes(path), path);
   assert.doesNotMatch(src, />\{x\}<\/button>|>\{activity\}<\/button>/, '내부 활동 코드를 버튼 글자로 쓰지 않는다');
   assert.match(src, /\/admin\/agents\/\$\{row\.playerId\}\/control/);
   assert.match(src, /call\('POST', '\/admin\/agents\/full'/);
-  for (const word of ['생활형 랜덤 생성', '게임형 랜덤 생성', 'AI로 생성', '새 초안 만들기', '목표 랜덤 생성', '경제 성향 랜덤 생성', '성향 랜덤 생성', '행동 프로필 다시 만들기',
-    '대출 허용', '큰 구매 우선순위', '첫 단계 목표', '시작 외형', '예상 행동', '카지노 성향', '저장']) assert.match(src, new RegExp(word));
+  for (const word of ['생활형 랜덤 생성', '게임형 랜덤 생성', 'AI로 생성', '새 초안 만들기', '다시 뽑기', '행동 프로필', '다시 만들기',
+    '대출 허용', '큰 구매 우선순위', '첫 단계 목표', '외형', '하루를 이렇게 보낼 거예요', '카지노 성향', '저장']) assert.match(src, new RegExp(word));
   for (const gone of ['일부만 다시 생성', '비슷한 에이전트 생성', '🎲', '대사 후보 관리', 'aria-label="성격 설명"', 'aria-label="말투"']) assert.doesNotMatch(src, new RegExp(gone), `${gone} 는 없앴다`);
   assert.doesNotMatch(src, /대화 빈도 <input type="range"/, '대화 빈도 숫자를 보여 주지 않는다');
   assert.match(src, /TALK_LEVELS\.map/);
@@ -325,26 +326,26 @@ test('에이전트 운영 화면: 현황 · 목록(서버 페이지) · 상세 4
   for (const word of ['사람 집단 패턴과 비교', '7일 콘텐츠 다양성', '실제 유저', '집 · 차 목표', '예상 달성', '패턴 다시 만들기']) assert.match(src, new RegExp(word));
   for (const path of ['/admin/agents/population', '/admin/agents/home-car', '/admin/agents/population/refresh']) assert.ok(src.includes(path), path);
   for (const word of ['사회 행동', '안 옴', '반응률', '연쇄', '목적 없는 멈춤', '자리 사용']) assert.match(src, new RegExp(word));
-  for (const word of ['관리자 고정', '자동 교대', '모두 출근', '모두 퇴근', '고정 출근 시각', '고정 퇴근 시각', '적용 대상', '새로 만든 에이전트도 따름']) assert.match(src, new RegExp(word));
+  for (const word of ['정해진 시간', '자동 교대', '모두 출근', '모두 퇴근', '고정 출근 시각', '고정 퇴근 시각', '모든 에이전트에 적용', '새로 만든 에이전트도 따라요']) assert.match(src, new RegExp(word));
   assert.match(src, /mode: 'fixed', fixedOn, fixedOff/);
   assert.match(src, /if \(s\.canToast\) setNotice/, '실행기에 반영됐을 때만 성공 표시');
   const utt = readFileSync(new URL('../admin/AgentUtterances.jsx', import.meta.url), 'utf8');
-  for (const word of ['대화 품질', '대사 후보 관리 \\(고급\\)', '후보 부족', '반복률', '무관 답변률', '무응답률', '자주 반복된 문장', '생성 작업', '직접 추가', '일괄 승인', '비활성', '최근 답', '재현', '벡터 미생성', '좋아요', '싫어요']) assert.match(utt, new RegExp(word));
+  for (const word of ['대화 관리', '문장 창고', '검토 대기', '후보 부족', '반복률', '무관 답변률', '무응답률', '자주 반복된 문장', '생성 작업', '직접 추가', '일괄 승인', '비활성', '최근 답', '재현', '벡터 미생성', '좋아요', '싫어요']) assert.match(utt, new RegExp(word));
   for (const path of ['/admin/agent-utterances/metrics', '/admin/agent-utterances/generate', '/admin/agent-utterances/replay', '/admin/agent-utterances/approve-bulk', '/chat-feedback']) assert.ok(utt.includes(path), path);
   const npc = readFileSync(new URL('../admin/Npc.jsx', import.meta.url), 'utf8');
   assert.doesNotMatch(npc, /AgentUsersLog|\/admin\/agents\?limit=20/);
 });
 
-test('새 에이전트 만들기 (작업지시 5번): 저장은 위쪽 고정 막대 + 아래 보조 · 여러 열 · 모바일 한 열 · 정체성 목표 패널', () => {
+test('새 에이전트 만들기 (재설계 ③): 방법 카드 · 번호 칸 · 오른쪽 미리보기에 저장 하나 · 모바일 한 열 · 정체성 목표 패널', () => {
   const src = readFileSync(new URL('../admin/AgentConsole.jsx', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../admin/admin.css', import.meta.url), 'utf8');
   const agents = readFileSync(new URL('../admin/Agents.jsx', import.meta.url), 'utf8');
-  assert.match(src, /className="agent-create-bar"[\s\S]*className="agent-create-save" onClick=\{save\}/, '위쪽 저장');
-  assert.equal((src.match(/onClick=\{save\}/g) || []).length, 2, '위 · 아래 저장 두 개');
-  assert.match(src, /className="agent-create-grid"/);
-  assert.match(css, /\.agent-create-bar \{ position: sticky;/);
-  assert.match(css, /\.agent-create-grid \{ display: grid; grid-template-columns: repeat\(auto-fit, minmax\(340px, 1fr\)\)/);
-  assert.match(css, /@media \(max-width: 760px\) \{\s*\.agent-create-grid \{ grid-template-columns: 1fr; \}/);
+  assert.match(src, /className="ac-preview"[\s\S]*className="ac-save" onClick=\{save\}/, '저장은 미리보기 카드 안');
+  assert.equal((src.match(/onClick=\{save\}/g) || []).length, 1, '저장 버튼은 하나');
+  assert.match(src, /function AcSection\(/, '번호 칸은 컴포넌트 밖에 (입력 중 포커스 유지)');
+  assert.match(css, /\.ac-preview \{[^}]*position: sticky;/);
+  assert.ok(css.includes('.ac-preview { position: static; max-width: none; }'), '모바일에서는 미리보기가 따라오지 않고 한 열');
+  assert.match(agents, /JSON으로 여러 명 가져오기/);
   assert.match(agents, /\/admin\/agents\/identity/);
   assert.match(agents, /\/admin\/agents\/nicknames\/digit-tail\/apply/);
   assert.match(agents, /askConfirm\(`숫자 꼬리 닉네임/, '여러 명을 바꾸므로 최종 확인');
