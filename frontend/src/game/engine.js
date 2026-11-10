@@ -31,7 +31,7 @@ import { U, WORLD_CURVE, basic, distanceCullExemptMaterial } from './toon.js';
 import { WORLD_RENDER_DISTANCE, beyondDistance, isWorldSkyObject, usesWorldHorizon } from './worldHorizon.js';
 import { shownOnlyWhenBent, worldBoundingSphere } from './bentCulling.js';
 import { createClickMovementMarker, placeClickMovementMarker } from './clickMovement.js';
-import { FP_CURVE, FP_LOOK, FP_FWD, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
+import { FP_CURVE, FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
 import { ui, toast, mailPopup, questCompleted } from './ui.js';
 import { focusGame, isTextEntry, leaveDialogOnMove, reclaimHudInput } from './inputFocus.js';
 import { openAuthShortcut } from './authShortcut.js';
@@ -59,7 +59,7 @@ import { RideAlong, friendCarNear, dropSpot, rideCamYaw, passengerSeat, SEAT_Y }
 import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
 import { PERSON_CLEAR, pickStandSpot, seatAway, slideStep } from './seatStand.js';
 import { applyLie, lieTransform } from './lieSeat.js';
-import { SWIM_SPEED, swimStep, swimTransform, applySwim, swimExit } from './swim.js';
+import { SWIM_SPEED, SWIM_EYE, swimStep, swimTransform, applySwim, swimExit } from './swim.js';
 import { inClubZone } from './gangwonClub.js';
 import { POOL_MESSAGE } from './gangwonPool.js';
 import { CoopSites } from './coop.js';
@@ -3198,8 +3198,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (cam.fpT > 0) {
       const k = cam.fpT * cam.fpT * (3 - 2 * cam.fpT), e = fpEye(player.position, cam.yaw, cam.look, PERSON);
       const sw = avatar.swimW || 0;
-      if (sw > 0.001) { // 헤엄: 몸이 앞으로 엎드려 머리가 발끝(root) 한참 앞 → 눈을 머리 속 눈자리로 (고개를 든 머리를 따라 · 보는 방향은 그대로 · 내 머리가 눈앞에 보이지 않게)
-        const p = avatar.headCenter(_fpSwim, FP_FWD), dx = (p.x - e.x) * sw, dy = (p.y - e.y) * sw, dz = (p.z - e.z) * sw;
+      if (sw > 0.001 && seated?.swim) { // 헤엄: 몸이 엎드리고 헤엄치는 쪽으로 돌아 머리가 이리저리 감 → 눈은 헤엄치는 자리 가운데 물 위에 고정 (몸은 1인칭이면 숨김 · 보는 방향은 그대로)
+        const p = _fpSwim.set(seated.x, seated.swim.surfaceY + SWIM_EYE * PERSON, seated.z), dx = (p.x - e.x) * sw, dy = (p.y - e.y) * sw, dz = (p.z - e.z) * sw;
         e.x += dx; e.y += dy; e.z += dz; e.lx += dx; e.ly += dy; e.lz += dz;
       }
       camera.position.lerp(_fpPos.set(e.x, e.y, e.z), k);
@@ -3675,6 +3675,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     const fishShow = seaFishing.showcaseView(); // 낚은 물고기 보여 주기: 카메라가 물고기 둘레를 반 바퀴 (Space 건너뛰기)
     if (fishShow && !dressing) { camera.position.set(fishShow.pos.x, fishShow.pos.y, fishShow.pos.z); camera.lookAt(fishShow.look.x, fishShow.look.y, fishShow.look.z); }
     avatar.hideHeadNear(camera.position, cam.fpT >= 0.5); // 1인칭: 머리만 숨기고 몸·손은 보임 (이름표는 syncOthers 에서 숨김)
+    if (seated?.swim && cam.fpT >= 0.5) player.visible = false; // 1인칭으로 물(수영장 · 온탕)에 들어가 있으면 내 몸 전체를 숨김 (엎드린 몸통 · 팔다리가 눈앞을 가림 · 다음 프레임 위에서 다시 켬)
 
     nearest = null;
     let best = Infinity;
