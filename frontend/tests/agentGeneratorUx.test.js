@@ -52,18 +52,17 @@ test('닉네임 후보 고르기: 닉네임만 바뀌고 이름 유형은 서버
   assert.equal(pickCandidate(same, ''), same);
 });
 
-test('화면: 생성 버튼 네 개가 맨 위(첫 입력칸보다 먼저), 초안은 저장 API 를 부르지 않고, 닉네임 후보를 고르며 저장은 아래 [저장] 하나', () => {
+test('화면: 생성 카드 네 개가 맨 위(첫 입력칸보다 먼저), 초안은 저장 API 를 부르지 않고, 닉네임 후보를 고르며 저장은 미리보기의 [저장하기] 하나', () => {
   const src = readFileSync(new URL('../admin/AgentConsole.jsx', import.meta.url), 'utf8');
   const body = src.slice(src.indexOf('export function CreateAgent'));
-  const top = body.slice(body.indexOf('return ('), body.indexOf('<fieldset>'));
+  const top = body.slice(body.indexOf('return ('), body.indexOf('<AcSection'));
   assert.match(top, /CREATE_ACTIONS\.map/, '생활형 · 게임형 · AI · 새 초안 버튼이 맨 위');
   assert.match(top, /aria-label="초안 만들기"/);
   const create = body.slice(body.indexOf('const create = useCallback'), body.indexOf('useEffect(() => { if (intent)'));
   assert.doesNotMatch(create, /agents\/full/, '초안 만들기는 저장하지 않는다');
   assert.doesNotMatch(create, /askText/, '이유를 먼저 묻지 않는다');
-  const actions = body.slice(body.indexOf('agent-create-actions'));
-  assert.match(actions.slice(0, actions.indexOf('</div>')), />저장</);
-  assert.match(body, /다른 닉네임 후보 보기/);
+  assert.match(body, /className="ac-save" onClick=\{save\}[^>]*>저장하기</);
+  assert.match(body, /다른 이름/);
   assert.match(body, /nickname-candidates/);
   assert.match(body, /aria-label="닉네임 후보"/);
   assert.match(body, /하나만 저장됩니다/);

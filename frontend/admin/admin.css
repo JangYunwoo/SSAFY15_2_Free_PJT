@@ -529,3 +529,47 @@ label.inline { flex-direction: row; align-items: center; }
 .wf-now .tile b small { font-size: 14px; font-weight: 500; }
 .duty-table td.right { text-align: right; }
 .duty-table button { min-height: 30px; padding: 4px 12px; }
+
+/* 새 에이전트 만들기 (재설계 ③): 방법 카드 4개 · 왼쪽 6칸 · 오른쪽 미리보기와 저장 하나 */
+.agent-create-page { display: flex; flex-direction: column; gap: 14px; }
+.ac-top { display: flex; align-items: center; gap: 8px; }
+.ac-top h2 { margin: 0; font-size: 16px; color: var(--muted); }
+.agent-create2 { display: flex; flex-direction: column; gap: 16px; }
+.ac-methods { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.ac-body { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+.ac-form { flex: 999 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.ac-section { gap: 12px; padding: 18px 20px; }
+.ac-head { display: flex; align-items: center; gap: 10px; }
+.ac-head h3 { margin: 0; flex: 1; font-size: 16px; }
+.ac-head button { min-height: 30px; padding: 4px 10px; font-size: 13px; }
+.ac-num { width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--card); font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.ac-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.ac-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ac-grid .span2 { grid-column: span 2; }
+.ac-grid label, .ac-stats label { font-weight: 600; }
+.ac-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ac-label { font-size: 13px; font-weight: 600; color: var(--muted); }
+.ac-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; }
+.ac-stat-top { display: flex; justify-content: space-between; }
+.ac-stat-top b { color: var(--ink); }
+.ac-stats input[type=range], .ac-grid input[type=range] { width: 100%; padding: 0; min-height: 24px; accent-color: var(--accent); border: 0; }
+.pill { min-height: 32px; padding: 5px 13px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--card); color: var(--muted); font-weight: 500; font-size: 13px; }
+.pill:hover:not(:disabled) { filter: none; background: var(--hover); }
+.pill.on, .pill.like-1 { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.pill.like-2 { background: var(--bad-soft); border-color: color-mix(in srgb, var(--bad) 50%, transparent); color: var(--bad); font-weight: 600; text-decoration: line-through; }
+.swatch { flex-direction: row; }
+.swatch input[type=color] { width: 30px; height: 30px; min-height: 0; padding: 2px; border-radius: 8px; cursor: pointer; }
+.ac-preview { flex: 1 1 300px; max-width: 380px; min-width: 0; position: sticky; top: 12px; }
+.ac-profile { align-items: center; text-align: center; gap: 12px; padding: 22px; box-shadow: 0 2px 8px rgba(23, 23, 23, .08); border-radius: 18px; }
+.avatar.xl { width: 72px; height: 72px; font-size: 28px; }
+.ac-name { font-size: 20px; }
+.ac-tags { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.ac-predict { align-self: stretch; display: flex; flex-direction: column; gap: 6px; text-align: left; }
+.ac-bar { display: grid; grid-template-columns: 64px minmax(0, 1fr) 40px; gap: 8px; align-items: center; font-size: 13px; }
+.ac-bar i { height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--accent) var(--v), var(--line) var(--v)); }
+.ac-bar small { text-align: right; color: var(--muted); }
+.ac-checks { align-self: stretch; list-style: none; margin: 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bg); text-align: left; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+.ac-checks li.bad { color: var(--bad); font-weight: 600; }
+.ac-checks li.warn { color: #b26a00; font-weight: 600; }
+.ac-save { align-self: stretch; min-height: 48px; font-size: 16px; border-radius: var(--radius); }
+@media (max-width: 760px) { .ac-grid, .ac-grid.three { grid-template-columns: 1fr 1fr; } .ac-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ac-preview { position: static; max-width: none; } }
