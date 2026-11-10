@@ -173,9 +173,10 @@ POST /api/v1/agent/lease/release  { holder, token } → { released }
   성공하면 재시작 없이 `AI` 로 복귀, 실패하면 쉬는 시간 두 배(최대 5분). 릴레이가 꺼져 있으면(`relayOnline:false`) 항상 `RULE`.
 - 채팅은 AI 가 없으면 꾸며 답하지 않고 침묵한다(기존 `chatReply` → `reply:null`). 생활 · 이동 · 출퇴근 · 진행 중 거래는 규칙으로 계속한다.
 - 상한: 에이전트별 분당 `app.agents.ai.per-agent-per-minute`(기본 6) · 전체 분당 `app.agents.ai.global-per-minute`(기본 120) ·
-  동시 실행 `max-concurrent`(2) · 줄 `max-queue`(8). 넘으면 건너뛰고 `agent_ai_calls.failure='budget'`.
+  동시 실행 `max-concurrent`(2) · 줄 `max-queue`(8). 대기열은 `HIGH → NORMAL → LOW` 우선순위이고, 넘으면 건너뛰어 `agent_ai_calls.failure='budget'` 또는 `shed`를 남긴다.
+- `HIGH`·`NORMAL`의 빈 응답·예외는 `max-attempts`(기본 2)까지 자동 재시도한다. 복구되지 않으면 생활 판단은 규칙 행동으로 전환하고 채팅은 기존 안전 정책대로 침묵한다. `LOW`는 즉시 규칙/침묵으로 전환한다.
 - 같은 질문 캐시(5분)는 원장 요약이 바뀌면 그 에이전트 것만 지운다.
-- `GET /api/v1/agent/ai-status` · `GET /api/v1/admin/agents/ai-status` → `{ mode, reason, since, consecutiveFailures, retryAt, waiting, perAgentPerMinute, globalPerMinute, relayOnline }`.
+- `GET /api/v1/agent/ai-status` · `GET /api/v1/admin/agents/ai-status` → `{ mode, reason, since, consecutiveFailures, retryAt, active, waiting, waitingByPriority, maxConcurrent, retries, recoveredByRetry, fallbacks, perAgentPerMinute, globalPerMinute, relayOnline }`.
 
 ## 10. 목표 변경 이력
 
