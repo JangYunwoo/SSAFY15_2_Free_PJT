@@ -50,7 +50,14 @@ export class MemoryClient {
  * 돌려주는 값: [kind, opts] 목록
  */
 export function memoriesOfAction(activity, result, { names = [] } = {}) {
-  if (!result || result.ok === false || result.failure || result.cancelled) return [];
+  if (!result) return [];
+  if (activity === 'together' && !result.cancelled && (result.ok === false || result.failure)) {
+    return names.map((name) => ['relation', {
+      subject: 'person.promise_failed', content: result.summary ?? `${name}와 약속 실패: ${result.failure ?? 'FAILED'}`,
+      counterpartName: name, importance: result.failure === 'NO_SHOW' ? 7 : 5,
+    }]);
+  }
+  if (result.ok === false || result.failure || result.cancelled) return [];
   const out = [];
   const coins = Number(result.coins) || 0;
   if (activity === 'minigame' && result.newBest) {

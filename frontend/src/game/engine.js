@@ -1269,6 +1269,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   function openChat() {
     if (!net.online) { toast(net.kicked ? '연결이 끊겼어요. 새로고침하면 다시 들어갈 수 있어요' : '서버와 연결되어 있을 때만 채팅할 수 있어요'); return; }
     keys.clear(); hideHint();
+    if (seaFishing.active) seaFishing.cancelInput();
     if (ui.get().chatHidden) {
       prefs.set(CHAT_HIDDEN, undefined);
       ui.set({ chatHidden: false });
@@ -1595,6 +1596,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) api.snapPhoto(); return; }
     }
     if (mode === 'world' && seaFishing.active) {
+      if (ui.get().chatOpen) return;
+      if (e.code === 'Enter' && !e.repeat) { e.preventDefault(); openChat(); return; }
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (e.code === 'KeyA' || e.code === 'KeyD') { keys.add(e.code); e.preventDefault(); }
       if (e.code === 'Space' && !e.repeat) seaFishing.press();
@@ -1724,8 +1727,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       else if (!e.repeat && !resultOpen && mini.state !== 'choose') mini.keyDown(e.code, e);
     }
   }
-  const onKeyUp = (e) => { keys.delete(e.code); if (ui.get().authExpired) return; if (mode === 'world' && seaFishing.active && e.code === 'Space') seaFishing.release(); if (mode === 'mini') mini.keyUp(e.code); if (e.code === 'KeyE') coop.release(true); };
-  const onBlur = () => { worldFocused=false; keys.clear(); stick=null; cancelCanvasDrag(); coop.release(); if (seaFishing.active) endSeaFishing(); if (mode === 'mini') mini?.cancelInput?.(); };
+  const onKeyUp = (e) => { keys.delete(e.code); if (ui.get().authExpired) return; if (mode === 'world' && seaFishing.active && !ui.get().chatOpen && !isTextEntry(e.target) && e.code === 'Space') seaFishing.release(); if (mode === 'mini') mini.keyUp(e.code); if (e.code === 'KeyE') coop.release(true); };
+  const onBlur = () => { worldFocused=false; keys.clear(); stick=null; cancelCanvasDrag(); coop.release(); if (seaFishing.active) seaFishing.cancelInput(); if (mode === 'mini') mini?.cancelInput?.(); };
   const onFocus = () => { worldFocused=true; };
   const onWheel = (e) => {
     if (ui.get().authExpired) return;
@@ -1742,7 +1745,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     else if (mode === 'interior' && interior?.view && interior.view.wheel(e.deltaY)) ui.set({ firstPerson: interior.view.fp });
   };
   const onPointerMoveWin = (e) => { if (ui.get().authExpired) return; if (mode === 'mini') mini.pointer(e, innerWidth, innerHeight); };
-  const onPointerUpWin = (e) => { if (ui.get().authExpired) return; if (mode === 'world' && seaFishing.active && e.button === 0) seaFishing.release(); if (mode === 'mini') mini.pointerUp(e, innerWidth, innerHeight); };
+  const onPointerUpWin = (e) => { if (ui.get().authExpired) return; if (mode === 'world' && seaFishing.active && !ui.get().chatOpen && e.button === 0) seaFishing.release(); if (mode === 'mini') mini.pointerUp(e, innerWidth, innerHeight); };
   // 개발 서버 전용 F8 졸기 미리 보기: 다시 F8 · 아무 키나 누르면 깸 (onKeyDown 은 tests/input-focus 가 소스만 떼어 돌려서 밖에 둠)
   const onDozeKey = (e) => { if (e.code !== 'F8') { devDoze = false; return; } e.preventDefault(); if (!e.repeat) devDoze = !devDoze; };
   if (import.meta.env.DEV) addEventListener('keydown', onDozeKey);
@@ -3290,6 +3293,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const onDown = (e) => {
     if (ui.get().authExpired || ui.get().exitConfirm || ui.get().casino || firstTutorialBlocksPointer()) return;
     if (mode === 'world' && homePlacing?.preparing) return;
+    if (mode === 'world' && seaFishing.active && ui.get().chatOpen) { api.closeChat(); return; }
     canvas.focus({ preventScroll: true });
     if (mode === 'interior' && decorRoom) { // 홈데코 내 방 미리보기: 끌면 방 안을 빙 돌아봄
       Object.assign(drag, { on: true, x: e.clientX, y: e.clientY, spin: false, pointerId: e.pointerId });
@@ -3346,7 +3350,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const onUp = (e) => {
     if (ui.get().authExpired) { cancelCanvasDrag(); return; }
     if (firstTutorialBlocksPointer()) { cancelCanvasDrag(); return; }
-    if (mode === 'world' && seaFishing.active) { if (e.button === 0) seaFishing.release(); return; }
+    if (mode === 'world' && seaFishing.active) { if (!ui.get().chatOpen && e.button === 0) seaFishing.release(); return; }
     if (!drag.on) return;
     const wasSpin = drag.spin;
     cancelCanvasDrag(false);
@@ -3519,7 +3523,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (carNav.current?.automatic && access.manual && stick) { carNav.current.automatic = false; toast('직접 운전으로 바꿨어요. 길 안내는 계속돼요'); } // 폰: 조이스틱을 잡으면 직접 운전
       const fly = carNav.current?.automatic && carNav.current.straight && access.automatic; // F1 자동 운전: 일직선 · 모든 오브젝트 무시 (car.flyTo)
       const drive = !fly && carNav.current?.automatic && access.automatic ? autoDriveKeys(dt) : null; // 차 자동 이동: 키만 대신 누름 (성능 · 충돌은 손 운전과 같음)
-      const c = fly ? car.flyTo(dt, t, carNav.current.place) : car.update(dt, t, drive ?? (busy ? new Set() : stickKeys(keys, stick)));
+      const c = fly ? car.flyTo(dt, t, carNav.current.place) : car.update(dt, t, drive ?? (busy ? new Set() : stickKeys(keys, stick)), { spaceBrake: licenseRun.active() });
       if (c.done) { const name = carNav.current.place.name; stopNavigation(); sfx.gold(); toast(`${name}에 도착했어요!`); }
       yaw = c.heading;
       player.visible = riderShown(); // 1인칭으로 걷다 탔으면 다시 보이게 · 사람 숨기기면 차만 (riderVisibility.js)

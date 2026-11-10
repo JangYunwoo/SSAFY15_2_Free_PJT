@@ -360,13 +360,20 @@ function GoalsTab({ obs }) {
 }
 
 function MemoryTab({ obs, raw }) {
+  const promiseStatus = { PROPOSED: '제안', ACCEPTED: '수락', MEETING: '도착 대기', ACTIVE: '함께 하는 중', DONE: '완료', DECLINED: '거절', CANCELLED: '취소', FAILED: '실패' };
   return (
     <div>
       {obs.memories.length === 0 ? <p className="muted">기억이 아직 없어요.</p> : (
         <table><thead><tr><th>종류</th><th>요약</th><th>상대</th><th>출처</th><th>신뢰도</th><th>최근 사용</th></tr></thead>
           <tbody>{obs.memories.slice(0, 20).map((m, i) => <tr key={i}><td>{m.kind}</td><td>{m.summary}</td><td>{m.counterpart || '-'}</td><td>{m.source || '-'}</td><td>{m.trust || '-'}</td><td>{m.lastUsedAt ? when(m.lastUsedAt) : '-'}</td></tr>)}</tbody></table>
       )}
-      <p className="muted">인간관계: {(raw?.relations || []).map((r) => `${r.nickname} (${(r.kinds || []).map((k) => ({ friend: '친구', regular: '단골', rival: '라이벌', team: '팀' })[k]).join(' · ') || '아는 사이'})`).join(' · ') || '없음'}</p>
+      <h4>약속 상태</h4>
+      {(raw?.socialPlans || []).length === 0 ? <p className="muted">약속 기록 없음</p> : (
+        <table><thead><tr><th>상대/주최</th><th>활동</th><th>장소</th><th>시각</th><th>상태</th></tr></thead>
+          <tbody>{raw.socialPlans.slice(0, 20).map((p) => <tr key={p.id}><td>{p.creatorName || '-'}</td><td>{p.activity}</td><td>{p.place}</td>
+            <td>{p.scheduledAt ? when(p.scheduledAt) : '-'}</td><td>{promiseStatus[p.status] || p.status} · {p.response}</td></tr>)}</tbody></table>
+      )}
+      <p className="muted">인간관계: {(raw?.relations || []).map((r) => `${r.nickname} (${(r.kinds || []).map((k) => ({ friend: '친구', regular: '단골', rival: '라이벌', team: '팀' })[k]).join(' · ') || '아는 사이'} · 신뢰 ${r.trust ?? 50})`).join(' · ') || '없음'}</p>
       <p className="muted">민감한 원문(채팅 원문 · 개인정보)은 보여 주지 않고 요약만 남깁니다.</p>
     </div>
   );

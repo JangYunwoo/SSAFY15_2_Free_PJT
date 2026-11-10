@@ -13,7 +13,7 @@
 - **차 · 지하철** (`transport.mjs`): 멀면 면허 연습차(노란 경차)를 타고, 아주 멀고 역이 양쪽에 가까우면 2호선을 탄다 (역 자리 `data/tramstops.json`, 다시 굽기 `node agents/tools/bake-tramstops.mjs`)
 - **친구**: 운영자(`config.json` operators)는 바로, 다른 사람은 성격만큼 뜸 들여 수락
 - **돈 벌기** (`life.mjs`): 한강 물가에서 낚시 → 모이면 노량진 수산시장에 들어가 팔기. 할 일과 이유를 로그에 남김
-- **감정표현 · 약속** (`social.mjs` · `plans.mjs` · `together.mjs`): 스스로 하는 표현은 45~75분에 한 번 의미 있는 일에만, 반응은 가까이서 본 것에만 (반응의 반응 없음 · 최근 5개 반복 금지 · 실패 뒤 춤 금지). 같이 놀기는 서버 약속으로 남기고 거절 · 겹침 · 안 옴을 처리, 낚시 자리는 서버에 예약해 겹쳐 서지 않는다 ([docs/designs/agent-social-plans.md](../docs/designs/agent-social-plans.md))
+- **감정표현 · 약속** (`social.mjs` · `plans.mjs` · `together.mjs`): 스스로 하는 표현은 45~75분에 한 번 의미 있는 일에만, 반응은 가까이서 본 것에만 (반응의 반응 없음 · 최근 5개 반복 금지 · 실패 뒤 춤 금지). 같이 놀기는 서버 약속으로 남긴다. 제안받은 에이전트가 각자 성격·상황·LLM으로 수락/거절하고, 말과 실제 상태를 같은 약속 id로 잇는다. 겹침 · 안 옴 · 이동 실패 뒤 사과와 1회 재계획을 처리하고, 낚시 자리는 서버에 예약해 겹쳐 서지 않는다 ([docs/designs/agent-social-plans.md](../docs/designs/agent-social-plans.md))
 - **정체성 · 언어** (`chat.mjs` `languageOf`): 카드의 언어권 · 쓸 수 있는 언어 · 한국어 수준으로 답할 언어를 서버가 고른다. 못 쓰는 언어는 기본 언어로 짧게 되묻고, 외국어권은 먼저 거는 말 · 모집도 자기 언어로 ([docs/designs/agent-identity.md](../docs/designs/agent-identity.md))
 - **대사 후보** (`chat.mjs`): 받은 말에 대한 답은 서버 대사 후보 DB 에서 고른다 (의도 분류 · 같은 문장/의미군 반복 금지 · 상위 5개 중 무작위 · messageId 로 한 번만). 후보가 없으면 AI 후속 답이나 무응답, 고정 문장은 없다 ([docs/designs/agent-utterances.md](../docs/designs/agent-utterances.md))
 - **보이게 하기 · 참여** (`casino.mjs` 외): 옷을 사면 섬에 바로 새 외모, 미니게임은 브라우저처럼 게임 안(`mini:`), 농사는 밭 앞에 앉아서. 오늘 · 7일 동안 안 한 콘텐츠를 더 고르고, 카지노는 성향대로 체험만 · 가끔 · 적극적 ([docs/designs/agent-admin-console.md](../docs/designs/agent-admin-console.md))

@@ -322,8 +322,11 @@ export class Life {
   /** 같이 놀기 약속. 바쁠 때나 이미 약속이 줄에 있으면 받지 않는다 */
   forceTogether(plan) {
     if (this.agenda.has('together') || this.busy || !plan?.spot || !this.grid.spots.some((spot) => spot.id === plan.spot)) return false;
+    const scheduled = plan.scheduledAt ? Date.parse(plan.scheduledAt) : 0;
+    const notBefore = Number.isFinite(scheduled) ? Math.max(0, scheduled - 5 * 60_000) : 0; // 이동 여유 5분
     return this.agenda.submit({ kind: 'together', priority: PRIORITY.PROMISE, args: { plan }, source: 'together',
-      key: `together:${(plan.names ?? []).join(',')}:${plan.spot}:${plan.gameId ?? ''}:${Math.floor(this.now() / 60_000)}` });
+      notBefore, key: plan.planId ? `together:${plan.planId}`
+        : `together:${(plan.names ?? []).join(',')}:${plan.spot}:${plan.gameId ?? ''}:${Math.floor(this.now() / 60_000)}` });
   }
 
   /** 퀘스트 진행 (장기 목표). 같은 퀘스트 진행은 한 번만 줄 선다 */
@@ -508,6 +511,8 @@ export class Life {
   async goTogether(plan) {
     this.state = 'together';
     let outcome = null;
+    let promiseFailure = null;
+    let promiseCompleted = false;
     try {
       const names = (plan.names ?? []).filter((n) => n !== this.card.nickname);
       const spot = this.grid.spots.find((item) => item.id === plan.spot);
@@ -515,11 +520,16 @@ export class Life {
       // 14단계: 서버 약속이 있으면 먼저 약속 장소에 가서 친구를 정해진 시간만 기다린다 (안 오면 포기)
       if (plan.planId && this.plans) {
         const arrived = await this.travelAndWait(spot, plan.spot, { look: { x: spot.lx, z: spot.lz } });
-        if (!arrived) { outcome = 'FAILED'; return { summary: `${plan.spot} 이동 실패`, count: 0, ok: false, failure: 'TRAVEL_FAILED' }; }
+        if (!arrived) {
+          outcome = 'FAILED';
+          promiseFailure = 'TRAVEL_FAILED';
+          return { summary: `${plan.spot} 이동 실패`, count: 0, ok: false, failure: 'TRAVEL_FAILED' };
+        }
         const met = await this.plans.meet(plan.planId, { sleep: this.sleep, now: this.now, stopped: () => this.shouldYield(),
           onWait: (on) => { this.waiting = on ? 'friend' : null; } });
         if (met === 'NO_SHOW' || met === 'CANCELLED' || met === 'FAILED') {
           outcome = null; // 서버에 이미 남음
+          promiseFailure = met === 'NO_SHOW' ? 'NO_SHOW' : met;
           return { summary: `${plan.spot} 에서 ${names.join('·') || '친구'} 기다렸지만 안 옴`, count: 0, ok: false, failure: 'NO_SHOW' };
         }
         if (met === 'STOPPED') { outcome = 'CANCELLED'; return { summary: `${plan.spot} 약속 중 멈춤`, count: 0, cancelled: 'PREEMPTED' }; }
@@ -531,6 +541,7 @@ export class Life {
           travel: (target, why) => this.travelAndWait(target, why),
         });
         outcome = result?.ok === false ? 'FAILED' : 'DONE';
+        promiseCompleted = outcome === 'DONE';
         return { ...result, summary: `${(plan.names ?? []).join('·')}와 같이 ${result.summary}` };
       }
       if (!plan.planId || !this.plans) {
@@ -540,9 +551,12 @@ export class Life {
       this.waiting = 'sightseeing';
       try { await this.sleep(this.rand(15, 45) * 1000); } finally { this.waiting = null; }
       outcome = 'DONE';
+      promiseCompleted = true;
       return { summary: `${(plan.names ?? []).join('·')}와 ${plan.spot} 구경`, count: 1 };
     } finally {
-      if (plan.planId && this.plans && outcome) this.plans.status(plan.planId, outcome).catch?.(() => null);
+      if (plan.planId && this.plans && outcome) await this.plans.status(plan.planId, outcome).catch?.(() => null);
+      if (promiseFailure) await this.onPromiseFailure?.({ plan, failure: promiseFailure });
+      if (promiseCompleted) await this.onPromiseComplete?.({ plan });
       this.state = 'free';
       this.wander.rest = this.rand(3, 10);
     }

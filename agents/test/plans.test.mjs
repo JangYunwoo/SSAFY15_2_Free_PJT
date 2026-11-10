@@ -119,3 +119,55 @@ test('바빠서 못 가게 된 사람은 LEFT 로 알린다 (말없이 안 오�
   const p = [...server.plans.values()][0];
   assert.equal(p.members.find((x) => x.nickname === 'B').response, 'LEFT');
 });
+
+test('재계획은 새 시각과 만료 시간을 서버 약속에 보낸다', async () => {
+  let body = null;
+  const plans = new SocialPlans({ api: async (method, path, sent) => {
+    body = sent;
+    return { ok: true, json: { id: 'replanned', status: 'PROPOSED' } };
+  }, uuid: () => 'corr-1' });
+  const scheduledAt = '2026-11-10T04:00:00.000Z';
+  await plans.propose({ activity: 'explore', place: 'coex', invitees: ['B'], scheduledAt, expiresInMinutes: 30, replanCount: 1 });
+  assert.equal(body.scheduledAt, scheduledAt);
+  assert.equal(body.expiresInMinutes, 30);
+  assert.equal(body.replanCount, 1);
+  assert.equal(body.correlationId, 'corr-1');
+});
+
+test('서버 응답이 실패하면 수락·거절했다고 말하지 않는다', async () => {
+  const spoken = [], finished = [];
+  const board = new Meetups({ rng: () => 0, now: () => 1000, sleep: async () => {} });
+  board.nextAt = 0;
+  const A = member('A', fakeServer()), B = member('B', fakeServer());
+  A.plans.propose = async () => ({ plan: { id: 'plan-offline', replanCount: 0 } });
+  A.sayAction = async () => '같이 갈래?';
+  B.decideInvite = async () => ({ pick: 'accept_promise', decisionId: 9 });
+  B.plans.respond = async () => ({ offline: true });
+  B.sayAction = async (...args) => spoken.push(args);
+  B.finishDecision = async (...args) => finished.push(args);
+  board.register('A', A); board.register('B', B);
+  assert.equal(await board.tick('A'), false);
+  assert.equal(spoken.length, 0);
+  assert.equal(finished[0][2], 'failed');
+  assert.equal(finished[0][3], 'SERVER_UNAVAILABLE');
+});
+
+test('초대받은 에이전트가 따로 판단하고 실제 응답과 대사를 같은 planId로 잇는다', async () => {
+  const server = fakeServer();
+  const spoken = [], decisions = [], finished = [];
+  const board = new Meetups({ rng: () => 0, now: () => 1000, sleep: async () => {} });
+  board.nextAt = 0;
+  const A = member('A', server), B = member('B', server);
+  A.sayAction = async (action, data) => { spoken.push({ who: 'A', action, data }); return '같이 갈래?'; };
+  B.decideInvite = async (input) => { decisions.push(input); return { pick: 'accept_promise', decisionId: 7 }; };
+  B.sayAction = async (action, data) => { spoken.push({ who: 'B', action, data }); return '좋아 갈게'; };
+  B.finishDecision = async (...args) => finished.push(args);
+  board.register('A', A); board.register('B', B);
+  assert.equal(await board.tick('A'), true);
+  const id = [...server.plans.keys()][0];
+  assert.equal(decisions.length, 1);
+  assert.equal(spoken.find((x) => x.who === 'A').data.correlationId, id);
+  assert.equal(spoken.find((x) => x.who === 'B').action, 'ACCEPT_PROMISE');
+  assert.equal(spoken.find((x) => x.who === 'B').data.correlationId, id);
+  assert.equal(finished[0][0], 7);
+});

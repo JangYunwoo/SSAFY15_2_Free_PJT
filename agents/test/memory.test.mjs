@@ -4,12 +4,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { MemoryClient, memoriesOfAction, memoryOfChat, memoryOfGoal } from '../memory.mjs';
 
-test('평범한 낚시 · 산책 · 실패는 기억하지 않고, 최고 기록 · 같이 놀기 · 퀘스트 보상 · 큰 판매는 기억한다', () => {
+test('평범한 낚시 · 산책 실패는 잊고, 약속 실패 · 최고 기록 · 같이 놀기 · 퀘스트 보상 · 큰 판매는 기억한다', () => {
   assert.deepEqual(memoriesOfAction('fishing', { summary: '낚시로 3마리', count: 3 }), []);
   assert.deepEqual(memoriesOfAction('minigame', { ok: false, failure: 'TRAVEL_FAILED', newBest: true }), []);
   assert.equal(memoriesOfAction('minigame', { summary: '노래방 900점으로 300냥', newBest: true })[0][1].importance, 6);
   const together = memoriesOfAction('together', { summary: '와카치카와 coex 구경' }, { names: ['와카치카', '소딴지'] });
   assert.deepEqual(together.map(([kind, o]) => [kind, o.counterpartName]), [['relation', '와카치카'], ['relation', '소딴지']]);
+  const missed = memoriesOfAction('together', { ok: false, failure: 'NO_SHOW', summary: '친구가 안 옴' }, { names: ['와카치카'] });
+  assert.equal(missed[0][1].subject, 'person.promise_failed');
+  assert.equal(missed[0][1].importance, 7);
   assert.equal(memoriesOfAction('story', { summary: '여행 2/2곳 · 300냥', coins: 300 })[0][1].subject, 'quest.reward');
   assert.deepEqual(memoriesOfAction('sell', { summary: '팔아 200냥', coins: 200 }), []);
   assert.equal(memoriesOfAction('sell', { summary: '팔아 1500냥', coins: 1500 }).length, 1);

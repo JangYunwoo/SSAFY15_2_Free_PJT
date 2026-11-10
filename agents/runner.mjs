@@ -31,7 +31,7 @@ import { Minigame } from './minigame.mjs';
 import { Social } from './social.mjs';
 import { Chat } from './chat.mjs';
 import { Dialogues } from './dialogue.mjs';
-import { Meetups } from './together.mjs';
+import { Meetups, acceptChance } from './together.mjs';
 import { SocialPlans } from './plans.mjs';
 import { Population } from './population.mjs';
 import { seaFishingDuty, seaFishingResidentCount, seaFishingResidentLogins } from './sea-fishing-residents.mjs';
@@ -218,6 +218,10 @@ class Agent {
       limits: config.chat ?? {},
       // 관리자 설명 화면에는 원문 대신 침묵한 이유만 (LLM_UNAVAILABLE · TAKEN · BLOCKED …)
       report: (reason) => this.events.emit('chat.silent', { payload: { reason: String(reason).slice(0, 40) }, place: this.wander?.place ?? null }),
+      onSpeechAct: (act, meta) => this.events.emit('speech.action', {
+        payload: { action: act?.action ?? 'UNKNOWN', target: meta?.speaker ?? null }, place: this.wander?.place ?? null,
+        correlationId: act?.correlationId ?? null,
+      }),
       context: () => ({ activity: this.tracker?.current?.activity ?? 'idle', place: this.wander?.place ?? null }),
       send: (msg) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)); } });
     dialogues?.register(this.who, {
@@ -231,6 +235,14 @@ class Agent {
       },
       remember: (text) => this.chat.rememberOutgoing(text),
       recent: () => [...this.chat.recentReplies],
+      compose: async (message, partner, meta = {}) => {
+        if (message) {
+          this.chat.rememberConversation(partner, `상대: ${message}`);
+          this.events.emit('chat.peer.received', { payload: { counterpart: partner, turn: meta.turn ?? null }, participants: [partner],
+            place: this.wander?.place ?? null, correlationId: meta.correlationId ?? null });
+        }
+        return this.chat.composePeer(message || `${partner}에게 가볍게 먼저 말을 건다`, partner);
+      },
       claimOpener: () => this.chat.claimOpener(), // 에이전트끼리 대본도 먼저 말 걸기 상한(60분 1회 · 섬 전체 예산)을 따른다
       // 8단계: 에이전트끼리 한 대화는 양쪽 다 기억하고 관계(대화)로 남긴다
       afterTalk: (partner, script) => {
@@ -240,7 +252,7 @@ class Agent {
       },
       hear: (memory) => this.memory.remember(...memory),
     });
-    meetups?.register(this.who, {
+    this.promiseMember = {
       card,
       plans: this.plans,
       available: () => this.online && !this.away && !this.life.busy && this.wander.place === 'world'
@@ -258,7 +270,35 @@ class Agent {
           this.learner.observe('partner.name', 0.6, { partnerName: other }); // 같이 논 상대를 조금 더 좋아하게
         }
       },
-    });
+      decideInvite: async ({ hostName, option, chance, rulePick, available = true }) => {
+        const response = await this.http('POST', '/api/v1/agent/decide', {
+          candidates: [
+            { id: 'accept_promise', about: `${hostName}의 ${option.label} 약속을 수락` },
+            { id: 'decline_promise', about: `${hostName}의 ${option.label} 약속을 거절` },
+          ],
+          rulePick,
+          ruleWhy: `사교성·활동 선호·현재 가능 상태를 반영한 수락 확률 ${Math.round(chance * 100)}%`,
+          state: { activity: option.gameId ? 'minigame' : 'explore', place: option.spot, counterpart: hostName },
+          persona: { summary: card.summary, speech: card.speech, risk: card.risk, saving: card.saving, likes: card.likes, wish: card.wish },
+          importance: 'normal', reasonCode: 'PROMISE_INVITE', constraintsChecked: ['AGENT_AVAILABLE', 'PROMISE_CONFLICT'],
+          scores: [
+            { action: 'accept_promise', score: chance, allowed: available, rejectionCode: available ? null : 'AGENT_UNAVAILABLE' },
+            { action: 'decline_promise', score: 1 - chance, allowed: true },
+          ],
+        }).catch(() => null);
+        return { pick: response?.ok ? response.json?.pick : rulePick, decisionId: response?.json?.id ?? null };
+      },
+      finishDecision: (decisionId, result, outcome = 'success', failureCode = null) => decisionId
+        ? this.http('POST', `/api/v1/agent/decisions/${decisionId}/result`, { result, outcome, failureCode }).catch(() => null)
+        : null,
+      promiseRelation: (other, outcome) => this.relations.report(other, 'promise', outcome),
+      sayAction: (action, { target, activity, place, scheduledAt = null, correlationId = null, prompt }) => this.chat.sayAct(
+        { action, target, activity, place, scheduledAt, correlationId }, target, prompt),
+      observePromise: (type, { target = null, planId = null, result = null } = {}) => this.events.emit(`promise.${type}`, {
+        payload: { target, result }, participants: target ? [target] : [], place: this.wander?.place ?? null, correlationId: planId,
+      }),
+    };
+    meetups?.register(this.who, this.promiseMember);
     rides?.register(this.who, {
       driving: () => this.online && this.wander.driving && this.ws?.readyState === WebSocket.OPEN,
       free: () => this.online && !this.riding && !this.life.busy && !this.wander.path && this.wander.place === 'world',
@@ -323,6 +363,35 @@ class Agent {
       this.events.emit(ok ? 'action.done' : 'action.failed', {
         payload: { activity, failure: ok ? null : result?.failure ?? 'FAILED', coins: Number.isFinite(result?.coins) ? result.coins : null },
         place: this.wander.place, result: ok ? 'ok' : 'failed', correlationId: action?.key ?? null,
+      });
+    };
+    this.life.onPromiseComplete = async ({ plan }) => {
+      const others = (plan.names ?? []).filter((name) => name !== this.who);
+      for (const other of others) this.promiseMember.promiseRelation(other, 'completed');
+      this.promiseMember.observePromise('completed', { target: others.join('·'), planId: plan.planId, result: 'DONE' });
+    };
+    this.life.onPromiseFailure = async ({ plan, failure }) => {
+      const others = (plan.names ?? []).filter((name) => name !== this.who);
+      const outcome = failure === 'NO_SHOW' ? 'no_show' : 'failed';
+      for (const other of others) this.promiseMember.promiseRelation(other, outcome);
+      this.promiseMember.observePromise('failed', { target: others.join('·'), planId: plan.planId, result: failure });
+      if (failure === 'TRAVEL_FAILED') {
+        await this.promiseMember.sayAction('APOLOGIZE_PROMISE', {
+          target: others.join('·'), activity: plan.gameId ? 'minigame' : 'explore', place: plan.spot,
+          correlationId: plan.planId, prompt: `${others.join('·')}에게 이동 실패로 약속을 못 지킨 점을 짧게 사과한다`,
+        });
+      }
+      if (failure !== 'NO_SHOW' || plan.hostName !== this.who || (plan.replanCount ?? 0) >= 1 || !others.length) return;
+      const scheduledAt = new Date(Date.now() + 10 * 60_000).toISOString();
+      const made = await this.plans.propose({
+        activity: plan.gameId ? 'minigame' : 'explore', place: plan.spot, game: plan.gameId ?? null,
+        invitees: others, scheduledAt, expiresInMinutes: 30, replanCount: 1,
+      });
+      if (!made?.plan?.id) return;
+      this.promiseMember.observePromise('replanned', { target: others.join('·'), planId: made.plan.id, result: 'PROPOSED' });
+      await this.promiseMember.sayAction('REPLAN_PROMISE', {
+        target: others.join('·'), activity: plan.gameId ? 'minigame' : 'explore', place: plan.spot, scheduledAt,
+        correlationId: made.plan.id, prompt: `${others.join('·')}에게 10분 뒤 다시 만나자고 제안한다`,
       });
     };
   }
@@ -735,6 +804,63 @@ class Agent {
     }
   }
 
+  /** 다른 실행기에서 만든 초대를 읽고, 이 에이전트가 독립적으로 수락·거절한다. */
+  async syncPromises() {
+    const rows = await this.plans.mine();
+    if (!Array.isArray(rows)) return false;
+    for (const original of rows) {
+      let plan = original;
+      let me = (plan.members ?? []).find((member) => member.nickname === this.card.nickname);
+      if (!me) continue;
+      const hostName = plan.creatorName ?? (plan.members ?? []).find((member) => member.role === 'host')?.nickname ?? null;
+      const option = { spot: plan.place, gameId: plan.game ?? null, label: plan.game ?? plan.place };
+      if (me.response === 'PENDING' && plan.status === 'PROPOSED') {
+        const available = this.promiseMember.available();
+        const chance = available ? acceptChance(this.card, option) : 0;
+        const rulePick = available && Math.random() < chance ? 'accept_promise' : 'decline_promise';
+        this.promiseMember.observePromise('received', { target: hostName, planId: plan.id, result: 'PENDING' });
+        const decision = await this.promiseMember.decideInvite({ hostName, option, chance, rulePick, available });
+        let accepted = decision.pick === 'accept_promise';
+        let response = await this.plans.respond(plan.id, accepted ? 'ACCEPTED' : 'DECLINED');
+        if (response.conflict) {
+          accepted = false;
+          response = await this.plans.respond(plan.id, 'DECLINED');
+        }
+        if (!response.plan) {
+          this.promiseMember.observePromise('response_failed', { target: hostName, planId: plan.id, result: 'SERVER_UNAVAILABLE' });
+          await this.promiseMember.finishDecision(decision.decisionId, '약속 응답을 서버에 반영하지 못함', 'failed', 'SERVER_UNAVAILABLE');
+          continue;
+        }
+        if (response.plan) plan = response.plan;
+        me = (plan.members ?? []).find((member) => member.nickname === this.card.nickname) ?? me;
+        this.promiseMember.observePromise(accepted ? 'accepted' : 'declined', {
+          target: hostName, planId: plan.id, result: accepted ? 'ACCEPTED' : 'DECLINED',
+        });
+        this.promiseMember.promiseRelation(hostName, accepted ? 'accepted' : 'declined');
+        await this.promiseMember.sayAction(accepted ? 'ACCEPT_PROMISE' : 'DECLINE_PROMISE', {
+          target: hostName, activity: plan.activity, place: plan.place, scheduledAt: plan.scheduledAt,
+          correlationId: plan.id, prompt: `${hostName}의 ${option.label} 약속을 ${accepted ? '수락' : '거절'}한다`,
+        });
+        await this.promiseMember.finishDecision(decision.decisionId,
+          accepted ? '약속 수락 후 서버 상태 반영' : '약속 거절 후 서버 상태 반영', 'success');
+      }
+      if (me.response !== 'ACCEPTED' || !['ACCEPTED', 'MEETING', 'ACTIVE'].includes(plan.status)) continue;
+      const acceptedNames = (plan.members ?? []).filter((member) => member.response === 'ACCEPTED').map((member) => member.nickname);
+      this.life.forceTogether({
+        spot: plan.place, gameId: plan.game ?? null, names: acceptedNames, planId: plan.id,
+        hostName, scheduledAt: plan.scheduledAt, replanCount: plan.replanCount ?? 0,
+      });
+    }
+    return true;
+  }
+
+  async promiseLoop() {
+    while (!this.stopped) {
+      try { await this.syncPromises(); } catch (err) { log(this.who, `약속 동기화 오류: ${err.message}`); }
+      await sleep(15_000 / SPEEDUP);
+    }
+  }
+
   /** 재시작 뒤 한 번: 서버에 남긴 마지막 확정 상태를 되살린다 (없거나 오래됐으면 처음부터) */
   async restore() {
     try {
@@ -748,9 +874,9 @@ class Agent {
       for (const p of (await this.plans.mine()) ?? []) {
         const me = (p.members ?? []).find((m) => m.nickname === this.card.nickname);
         if (!me || me.response !== 'ACCEPTED' || !['ACCEPTED', 'MEETING', 'ACTIVE'].includes(p.status)) continue;
-        const plan = { spot: p.place, gameId: p.game ?? null, names: (p.members ?? []).filter((m) => m.response === 'ACCEPTED').map((m) => m.nickname), planId: p.id };
+        const plan = { spot: p.place, gameId: p.game ?? null, names: (p.members ?? []).filter((m) => m.response === 'ACCEPTED').map((m) => m.nickname),
+          planId: p.id, hostName: p.creatorName, scheduledAt: p.scheduledAt, replanCount: p.replanCount ?? 0 };
         if (this.life.forceTogether(plan)) log(this.who, `재시작 복원: 약속 ${p.place}`);
-        else await this.plans.respond(p.id, 'LEFT');
       }
     } catch (err) { log(this.who, `약속 복원 실패: ${err.message}`); }
   }
@@ -761,6 +887,7 @@ class Agent {
     this.controlLoop();
     this.heartbeatLoop();
     this.requiredActivitiesLoop();
+    this.promiseLoop();
     let backoff = 2000;
     await this.checkDuty().catch(() => {}); // 재시작 직후 모두 출근 상태부터 읽고 들어간다
     while (!this.stopped) {
