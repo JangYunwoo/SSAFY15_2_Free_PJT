@@ -9,6 +9,7 @@ export const SWIM_SPEED = 0.6;   // 걷는 속도에 곱함 (물속은 느리게
 export const SWIM_PITCH = 1.2;   // 헤엄칠 때 앞으로 엎드리는 각 (라디안 · 90° 보다 조금 덜 → 얼굴이 물 위)
 export const SWIM_DEPTH = 0.1;   // 몸 가운데가 수면 아래로 이만큼 (배율 1 기준)
 export const SWIM_MARGIN = 0.45; // 물 가장자리에서 이만큼은 떨어져 헤엄침 (몸이 테두리를 뚫지 않게)
+export const SWIM_EYE = 0.3;     // 1인칭 헤엄: 눈을 수면에서 이만큼 위 (ACTOR 곱하기 전 · 몸은 숨기고 헤엄치는 자리 가운데에 고정)
 
 // 물 안에서 한 걸음 (dx, dz): 막히면 축마다 미끄러짐 → [x, z]
 export function swimStep(inside, x, z, dx, dz) {

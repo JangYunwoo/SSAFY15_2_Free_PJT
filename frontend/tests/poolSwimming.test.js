@@ -113,7 +113,7 @@ test('엔진 · 다른 주민: 물 안에서 WASD 는 일어나지 않고 헤엄
   assert.match(others, /applySwim\(root, swimTransform\(/);
 });
 
-test('1인칭 헤엄: 눈을 엎드린 몸의 눈자리로 옮겨 내 머리를 숨김 (발끝 위 서 있는 눈자리면 머리가 눈앞에 보임)', async () => {
+test('머리 숨기기 기준(머리 가운데)은 엎드려도 머리를 따라감: 헤엄 자세에서 머리 속이면 숨김 · 서 있을 때 눈자리와 같음', async () => {
   const { FP_FWD, fpEye } = await import('../src/game/firstPerson.js');
   const { sizeOf } = await import('../src/game/driverSeat.js');
   const { applySwim } = await import('../src/game/swim.js');
@@ -134,6 +134,17 @@ test('1인칭 헤엄: 눈을 엎드린 몸의 눈자리로 옮겨 내 머리를 
   const me = new Avatar({ ...defaultLook(), gender: 'm', hairStyle: 'short' }); me.root.scale.setScalar(S); me.root.updateMatrixWorld(true);
   const e0 = fpEye(me.root.position, Math.PI, 0, S), c0 = me.headCenter(new THREE.Vector3(), FP_FWD);
   assert.ok(c0.distanceTo(new THREE.Vector3(e0.x, e0.y, e0.z)) < 0.12, `서 있을 때 눈자리와 비슷 (${c0.distanceTo(new THREE.Vector3(e0.x, e0.y, e0.z)).toFixed(3)})`);
+});
+
+test('1인칭으로 물에 들어가 있으면 내 몸 전체를 숨김 · 몸은 헤엄치는 쪽 그대로 (앞을 보며 S 로 뒤로) · 눈은 헤엄치는 자리 가운데 물 위', async () => {
+  const { SWIM_EYE } = await import('../src/game/swim.js');
   const engine = src('engine.js');
-  assert.match(engine, /const sw = avatar\.swimW \|\| 0;\s*if \(sw > 0\.001\) \{[^\n]*\n\s*const p = avatar\.headCenter\(_fpSwim, FP_FWD\)/);
+  assert.match(engine, /avatar\.hideHeadNear\(camera\.position, cam\.fpT >= 0\.5\);[^\n]*\n\s*if \(seated\?\.swim && cam\.fpT >= 0\.5\) player\.visible = false;/);
+  assert.match(engine, /seated\.yaw = Math\.atan2\(mv\.x, mv\.z\); swimming = true;/, '몸은 헤엄치는 쪽 (보는 쪽에 묶지 않음)');
+  assert.doesNotMatch(engine, /seated\.yaw = fpOn\(\)/);
+  assert.match(engine, /if \(sw > 0\.001 && seated\?\.swim\) \{[^\n]*\n\s*const p = _fpSwim\.set\(seated\.x, seated\.swim\.surfaceY \+ SWIM_EYE \* PERSON, seated\.z\)/, '몸이 돌아도 눈이 튀지 않게 자리 가운데');
+  assert.ok(SWIM_EYE > 0.1 && SWIM_EYE < 0.6, '눈은 물 위 조금');
+  // 몸은 매 프레임 다시 켜짐 (물에서 나오면 바로 보임): 다시 켜기(이동 · 높이 계산) 다음에 숨김
+  const show = engine.indexOf('      player.visible = true;\n    }\n    const dressing'.replace(/\n/g, engine.includes('\r\n') ? '\r\n' : '\n'));
+  assert.ok(show > 0 && show < engine.indexOf('if (seated?.swim && cam.fpT >= 0.5) player.visible = false;'));
 });
