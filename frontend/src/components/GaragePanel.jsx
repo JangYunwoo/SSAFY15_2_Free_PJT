@@ -1,3 +1,4 @@
+import BoatGarage from './BoatGarage.jsx';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { ui, useUi } from '../game/ui.js';
 import DrawCanvas from './DrawCanvas.jsx';
@@ -326,7 +327,10 @@ export default function GaragePanel({ engine }) {
           <button type="button" className={`btn${tab === 'mine' ? ' green' : ''}`} aria-current={flow && tab === 'mine' ? 'page' : undefined} onClick={() => { choose('mine'); loadMine(); }}>
             {t('garageMyCars')} {mine ? `(${mine.length})` : ''}
           </button>
+          {tabs.includes('boats') && <button type="button" className={`btn${tab === 'boats' ? ' green' : ''}`} aria-current={flow && tab === 'boats' ? 'page' : undefined} onClick={() => choose('boats')}>⛵ 보트</button>}
         </div>
+
+        {tab === 'boats' && <BoatGarage engine={engine} member={member} onCoins={(b) => engine?.coinsChanged?.(b)} />}
 
         {tab === 'draw' && drawn && (
           <div className="garage-body">

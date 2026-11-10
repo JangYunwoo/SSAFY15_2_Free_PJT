@@ -190,7 +190,7 @@ public class FishingPaceGuard {
                 SELECT count(*) FILTER (WHERE caught_at > now() - make_interval(mins => 10)),
                        count(*) FILTER (WHERE caught_at > now() - make_interval(mins => 60)),
                        count(*)
-                FROM sea_fish_catches WHERE player_id=? AND status IN ('OWNED','SOLD','BUSINESS') AND caught_at > now() - make_interval(hours => 6)
+                FROM sea_fish_catches WHERE player_id=? AND status IN ('OWNED','SOLD','BUSINESS','AQUARIUM') AND caught_at > now() - make_interval(hours => 6)
                 """).param(player).query((rs, i) -> new int[] { rs.getInt(1), rs.getInt(2), rs.getInt(3) }).single();
         // 쉬지 않고 이어 낚은 시간: 던지기 사이 간격이 session-gap 보다 짧게 이어진 마지막 묶음의 시작부터 지금까지
         double continuous = db.sql("""

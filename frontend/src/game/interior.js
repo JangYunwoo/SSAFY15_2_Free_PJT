@@ -6,6 +6,7 @@
 //  - 넓힌 단독주택 (homeSites.js levels): 단계마다 방이 넓어지고 4단계부터 2층 — 계단 E 로 오르내림
 //    2층 방은 같은 장면에서 x 로 FLOOR2_X 만큼 옆에 지음 (카메라 먼 거리 · 다른 주민 숨김 거리 밖 → 서로 안 보임 · 같은 방 주민 동기화는 그대로)
 // ============================================================
+import { assignFish, isAquarium } from './aquariumSwim.js';
 import * as THREE from 'three';
 import { Avatar, npcLook } from './character.js';
 import { box } from './world.js';
@@ -566,6 +567,23 @@ export class Interior {
       return { h, g, it, on };
     }).filter(Boolean);
     this.ticking = this.furn.filter((f) => f.g.userData.tick); // 움직이는 가구 (벽난로 불꽃 …): 모형이 userData.tick(t) 를 달아 둠
+    this.fillAquariums();
+    // 수족관 앞에서 E: 물고기 넣기 · 꺼내기 · 구경 (방문자도 구경은 됨)
+    this.spots = (this.spots || []).filter((s) => s.kind !== 'aquarium');
+    for (const f of this.furn.filter((x) => isAquarium(x.it.id))) {
+      this.spots.push({ kind: 'aquarium', x: f.h.x + this.floorX(f.h.floor), z: f.h.z, floor: f.h.floor || 0, r: 1.6,
+        label: this.canEdit ? '수족관 보기 (물고기 넣기 · 꺼내기)' : '수족관 구경하기' });
+    }
+  }
+  // 수족관 물고기 목록 (서버 GET /spaces/{id}/aquarium 의 fish) → 배치 순서대로 수조마다 나눠 넣음
+  setAquariumFish(list) {
+    this.aquariumFish = Array.isArray(list) ? list : [];
+    this.fillAquariums();
+  }
+  fillAquariums() {
+    const tanks = (this.furn || []).filter((f) => isAquarium(f.it.id) && f.g.userData.setFish);
+    const parts = assignFish(tanks.map((f) => f.it.id), this.aquariumFish || []);
+    tanks.forEach((f, i) => f.g.userData.setFish(parts[i]));
   }
   // 소품 h 를 받치는 가구 { h, it, shelf, y, shelves } (같은 층 · 칸이 받침 칸 안에 다 들어감 · furnitureMount.surfaceUnder) 또는 null
   surfaceOf(it, h, layout = this.layout) {
@@ -838,7 +856,7 @@ export class Interior {
   //  stick: 모바일 조이스틱 { x: 오른쪽, y: 앞 } (키를 안 누를 때만)
   update(dt, t, keys, busy, mirror = null, stick = null) {
     if (this.drum) this.drum.rotation.y = t * 0.9;
-    if (this.ticking) for (const f of this.ticking) f.g.userData.tick(t);
+    if (this.ticking) for (const f of this.ticking) f.g.userData.tick(t, this.camera?.position || this.player?.position);
     const seat = this.homeSeat, slide = !seat && this.seatSlide;
     if (seat) this.player.position.set(seat.x, (seat.seatH - this.seatDrop) * (this.avatar.seatW || 0), seat.z); // 엉덩이가 좌석 윗면에
     if (slide) { // 일어서는 중: 짧게 미끄러져 선 곳으로 (그 사이엔 걷지 않음)

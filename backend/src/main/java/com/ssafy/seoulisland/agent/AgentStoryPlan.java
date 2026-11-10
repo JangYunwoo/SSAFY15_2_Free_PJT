@@ -115,7 +115,7 @@ public class AgentStoryPlan {
             o("ACT1", "GET_DRIVING_LICENSE", "운전면허 시험 합격", "DRIVING_LICENSE", null, "license", null, "driving_license_tests:PASSED",
                     (db, p) -> exists(db, "SELECT 1 FROM driving_license_tests WHERE player_id=? AND status='PASSED'", p)),
             o("ACT1", "CREATE_STARTER_VEHICLE", "정면 · 측면으로 첫 자동차 제작", "CREATE_VEHICLE", null, null, null, "drawn_vehicles",
-                    (db, p) -> exists(db, "SELECT 1 FROM drawn_vehicles WHERE owner_player_id=? AND side_source_file_id IS NOT NULL", p)),
+                    (db, p) -> exists(db, "SELECT 1 FROM drawn_vehicles WHERE owner_player_id=? AND vehicle_type='CAR' AND side_source_file_id IS NOT NULL", p)),
             o("ACT1", "COMPLETE_FIRST_RACE", "일반전 한 판 완주", "RACE", null, null, null, "racing_results:NOT_DNF",
                     (db, p) -> exists(db, "SELECT 1 FROM racing_results WHERE player_id=? AND NOT dnf", p)),
             o("ACT2", "RIDE_TO_BORI", "보리에게 가기", "NPC_CHAT", "bori", "noryangjin", null, "npc_bonds:bori",

@@ -59,8 +59,18 @@ class FishingBoatServiceTest {
         return db.queryForObject("SELECT coin_balance FROM players WHERE id=?", Long.class, me.playerId());
     }
 
+    // 서버가 물 지도(shared/water-mask.json)로 바다 · 한강을 정하므로 배 위치를 진짜 물 위에 둔다: 이촌 선착장 앞 한강 · 강원 아일랜드 앞 바다
+    static final double[] HAN = {1.5, 57.4}, SEA = {255, -46.5};
+
     private UUID cast(PlayerPrincipal me, String water) {
-        var r = fishing.cast(me, "bc-" + UUID.randomUUID(), new CastRequest(12.0, 12.0, water, null));
+        var pose = island.fishingPose(me.accountId()).orElse(null);
+        double x = 12, z = 12;
+        if (pose != null && "boat".equals(pose.place())) {
+            double[] at = "han".equals(water) ? HAN : SEA;
+            when(island.fishingPose(me.accountId())).thenReturn(Optional.of(new Island.FishingPose("boat", at[0], at[1], pose.speed(), pose.driverPlayer())));
+            x = at[0] + 2; z = at[1] + 2;
+        }
+        var r = fishing.cast(me, "bc-" + UUID.randomUUID(), new CastRequest(x, z, water, null));
         return UUID.fromString(r.body().path("castId").asString());
     }
 

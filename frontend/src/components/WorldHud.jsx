@@ -12,6 +12,8 @@ import HudMenu from './HudMenu.jsx';
 import SubwayPanel from './SubwayPanel.jsx';
 import ElevatorPanel from './ElevatorPanel.jsx';
 import BagPanel from './BagPanel.jsx';
+import AquariumPanel from './AquariumPanel.jsx';
+import BoatDockPanel from './BoatDockPanel.jsx';
 import QuestLog from './QuestLog.jsx';
 import NpcNotebook from './NpcNotebook.jsx';
 import NpcLookPicker from './NpcLookPicker.jsx';
@@ -386,6 +388,8 @@ export default function WorldHud({ engine, mapRef, canvasRef, visible, inside })
       <ElevatorPanel engine={engine} />
       <CasinoPanel engine={engine} onTutorial={openTutorial} />
       <BagPanel engine={engine} />
+      <AquariumPanel engine={engine} />
+      {!inside && <BoatDockPanel engine={engine} />}
       <HomeInvitePanel engine={engine} />
       <GuestbookPanel engine={engine} />
       <QuestLog engine={engine} />
