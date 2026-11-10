@@ -112,3 +112,28 @@ test('엔진 · 다른 주민: 물 안에서 WASD 는 일어나지 않고 헤엄
   assert.match(others, /waterAt\(this\.poolList\(\), s\.x, s\.z\)/);
   assert.match(others, /applySwim\(root, swimTransform\(/);
 });
+
+test('1인칭 헤엄: 눈을 엎드린 몸의 눈자리로 옮겨 내 머리를 숨김 (발끝 위 서 있는 눈자리면 머리가 눈앞에 보임)', async () => {
+  const { FP_FWD, fpEye } = await import('../src/game/firstPerson.js');
+  const { sizeOf } = await import('../src/game/driverSeat.js');
+  const { applySwim } = await import('../src/game/swim.js');
+  const S = 0.8, av = new Avatar({ ...defaultLook(), gender: 'm', hairStyle: 'short' }), root = av.root;
+  root.scale.setScalar(S);
+  for (let i = 0; i < 60; i++) { av.animate(1 / 30, i / 30, { yaw: 0.6 }); av.swimPose(1 / 30, i / 30, true); }
+  root.rotation.y = 0.6;
+  applySwim(root, swimTransform({ x: 3, z: 4, yaw: 0.6, surfaceY: 0.2, seatY: -0.4 }, sizeOf(av).top, S, 1));
+  root.updateMatrixWorld(true);
+  const stand = fpEye(root.position, 0.6 + Math.PI, 0, S);
+  av.hideHeadNear(new THREE.Vector3(stand.x, stand.y, stand.z), true);
+  assert.equal(av.joints.head.visible, true, '고치기 전 눈자리: 머리가 멀어 안 숨겨짐 (눈앞에 보임)');
+  const eye = av.headCenter(new THREE.Vector3(), FP_FWD);
+  av.hideHeadNear(eye, true);
+  assert.equal(av.joints.head.visible, false, '머리 속 눈자리: 숨김');
+  assert.ok(eye.y > 0.2 + 0.1, '눈은 물 위 (고개를 든 머리를 따라)');
+  // 서 있을 때는 머리 가운데 + 얼굴 쪽 = 원래 1인칭 눈자리와 거의 같음
+  const me = new Avatar({ ...defaultLook(), gender: 'm', hairStyle: 'short' }); me.root.scale.setScalar(S); me.root.updateMatrixWorld(true);
+  const e0 = fpEye(me.root.position, Math.PI, 0, S), c0 = me.headCenter(new THREE.Vector3(), FP_FWD);
+  assert.ok(c0.distanceTo(new THREE.Vector3(e0.x, e0.y, e0.z)) < 0.12, `서 있을 때 눈자리와 비슷 (${c0.distanceTo(new THREE.Vector3(e0.x, e0.y, e0.z)).toFixed(3)})`);
+  const engine = src('engine.js');
+  assert.match(engine, /const sw = avatar\.swimW \|\| 0;\s*if \(sw > 0\.001\) \{[^\n]*\n\s*const p = avatar\.headCenter\(_fpSwim, FP_FWD\)/);
+});
