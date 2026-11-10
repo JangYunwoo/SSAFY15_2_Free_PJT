@@ -5,7 +5,8 @@ import { askConfirm, askText } from './adminDialog.js';
 import { autoReason } from './adminActions.js';
 import { AgentConsole, CreateAgent, CreateButtons, KOREAN_LEVEL_LABEL, LOCALE_LABEL } from './AgentConsole.jsx';
 import AgentUtterances from './AgentUtterances.jsx';
-import { AgentImport, AgentNameList } from './AgentCards.jsx';
+import { AgentImport } from './AgentCards.jsx';
+import { AgentWorkspace } from './AgentWorkspace.jsx';
 import { fillResultText, populationStatusText } from './agentPopulationStatus.js';
 import { WORKFORCE_MODES, movementSummaryText, validClock, workforceStatus } from './agentAdminUx.js';
 import { OUTCOME, activityName, engineLabel, excludedRows, headline, motive, scoreRows } from './agentExplanations.js';
@@ -160,7 +161,7 @@ export function AgentOverview({ onOpenTab, onCreate }) {
 /** 에이전트 목록 (2026-11-09): 이름만 빠르게 → 이름을 누르면 상세(지금 상태 · 카드 수정 · 삭제). 문제 많은 표는 [경고 · 실패] 화면 */
 export function AgentListPage({ onCreate }) {
   const [error, setError] = useState('');
-  return <section>{error && <p className="error" role="alert">{error}</p>}<AgentNameList setError={setError} onCreate={onCreate} /></section>;
+  return <section>{error && <p className="error" role="alert">{error} <button type="button" className="ghost" onClick={() => setError('')}>닫기</button></p>}<AgentWorkspace setError={setError} onCreate={onCreate} /></section>;
 }
 
 /** 새 에이전트 만들기: intent 는 다른 화면에서 누른 생성 버튼 (life · game · ai · blank) */

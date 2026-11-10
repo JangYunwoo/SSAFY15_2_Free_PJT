@@ -36,7 +36,7 @@ export const COMMAND_GROUPS = [
 
 /** 명령 모드 */
 export const MODES = [['once', '지금 한 번 실행'], ['prefer', '당분간 우선'], ['clear', '강제 지시 해제'], ['autonomous', '완전 자율']];
-const ONCE_OK = new Set(['fishing', 'farming', 'minigame', 'explore', 'chat', 'home', 'place']);
+export const ONCE_OK = new Set(['fishing', 'farming', 'minigame', 'explore', 'chat', 'home', 'place']);
 const PREFER_OK = new Set(['fishing', 'farming', 'minigame', 'explore', 'casino', 'together', 'story', 'sell']);
 
 export const STAT_LABEL = { life: '생활', story: '스토리', minigame: '게임', social: '사교', explore: '탐험' };
@@ -345,7 +345,7 @@ function SummaryTab({ row, obs, onChanged, setError }) {
   );
 }
 
-function GoalsTab({ obs }) {
+export function GoalsTab({ obs }) {
   const g = obs.goals;
   return (
     <div>
@@ -361,7 +361,7 @@ function GoalsTab({ obs }) {
   );
 }
 
-function MemoryTab({ obs, raw }) {
+export function MemoryTab({ obs, raw }) {
   const promiseStatus = { PROPOSED: '제안', ACCEPTED: '수락', MEETING: '도착 대기', ACTIVE: '함께 하는 중', DONE: '완료', DECLINED: '거절', CANCELLED: '취소', FAILED: '실패' };
   return (
     <div>
@@ -381,7 +381,7 @@ function MemoryTab({ obs, raw }) {
   );
 }
 
-function ActionsTab({ obs, raw, align, row, setError }) {
+export function ActionsTab({ obs, raw, align, row, setError }) {
   const groups = actionsByPhase(obs.actions);
   return (
     <div>
@@ -411,7 +411,7 @@ const STORY_KIND = {
 };
 
 /** 메인스토리 실행 (로드맵 7단계): 막 · 목표 · 만날 주민 · 막힌 조건 · 마지막 시도 · 다음 재시도. 스토리를 완료시키는 버튼은 없다 */
-function StoryPanel({ agent, onError }) {
+export function StoryPanel({ agent, onError }) {
   const [story, setStory] = useState(null);
   const load = () => call('GET', `/admin/agents/${agent.playerId}/story`).then(setStory).catch((e) => onError(why(e)));
   const command = async (cmd, label) => {
