@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MENU } from '../admin/adminNav.js';
 import {
-  DEFAULT_PREFS, NAV_WIDTH, PINNED_GROUP, arrangeMenu, clearLocalPrefs, dropId, moveGroup, moveId, moveTab, normalizePrefs, prefsBody, readLocalPrefs, resize, togglePin,
+  DEFAULT_PREFS, NAV_WIDTH, PINNED_GROUP, arrangeMenu, clearLocalPrefs, dropId, moveGroup, moveId, moveTab, normalizePrefs, placeGroup, prefsBody, readLocalPrefs, resize, togglePin,
   writeLocalPrefs,
 } from '../admin/adminNavPrefs.js';
 
@@ -24,8 +24,10 @@ test('설정이 없거나 모양이 틀리면 기본값 (원래 메뉴 그대로
 });
 
 test('묶음 · 항목 순서를 바꾸면 그 순서로, 사라진 id 는 빼고 새 메뉴는 뒤에 붙는다', () => {
-  let p = moveGroup(MENU, null, 'agents', -2);
-  assert.deepEqual(ids(arrangeMenu(MENU, p)).slice(0, 3), ['agents', 'today', 'users']);
+  let p = moveGroup(MENU, null, 'today', -2);
+  assert.deepEqual(ids(arrangeMenu(MENU, p)).slice(-3), ['today', 'dev', 'content']);
+  p = moveGroup(MENU, p, 'agents', -1);
+  assert.equal(ids(arrangeMenu(MENU, p))[0], 'agents', '맨 위에서 더 위로는 그대로');
   p = moveTab(MENU, p, 'agents', 'agent-list', -1);
   assert.equal(tabs(arrangeMenu(MENU, p), 'agents')[0], 'agent-list');
   // 메뉴에서 사라진 id · 모르는 묶음은 무시, 저장에 없던 새 탭은 원래 순서로 끝에
@@ -57,10 +59,26 @@ test('고정: 맨 위 "자주 쓰는 항목" 묶음에 나오고 원래 자리�
   assert.notEqual(arrangeMenu(MENU, p)[0].id, PINNED_GROUP, '고정이 없으면 묶음도 없음');
 });
 
-test('너비는 160~360 · 서버 본문은 정리된 설정', () => {
-  assert.equal(resize(null, 50).width, 160);
+test('꾹 눌러 끌기: 묶음을 다른 묶음 앞 · 맨 끝으로, 모르는 id 는 그대로', () => {
+  const order = (p) => ids(arrangeMenu(MENU, p));
+  let p = placeGroup(MENU, null, 'today', 'agents');
+  assert.deepEqual(order(p), ['today', 'agents', 'users', 'analytics', 'dev', 'content']);
+  p = placeGroup(MENU, p, 'agents', null);
+  assert.deepEqual(order(p), ['today', 'users', 'analytics', 'dev', 'content', 'agents']);
+  assert.deepEqual(order(placeGroup(MENU, p, 'users', 'users')), order(p), '제자리');
+  assert.deepEqual(order(placeGroup(MENU, p, 'gone', 'users')), order(p), '모르는 묶음');
+  assert.deepEqual(order(placeGroup(MENU, p, 'users', 'gone')).at(-1), 'users', '모르는 자리는 맨 끝');
+  // 고정 묶음이 있어도 묶음 순서만 바뀐다 (고정은 늘 맨 위)
+  const pinned = arrangeMenu(MENU, placeGroup(MENU, togglePin(null, 'audit'), 'dev', 'agents'));
+  assert.deepEqual(ids(pinned).slice(0, 3), [PINNED_GROUP, 'dev', 'agents']);
+});
+
+test('너비는 240~360 (예전에 저장한 좁은 너비는 240 으로) · 서버 본문은 정리된 설정', () => {
+  assert.equal(resize(null, 50).width, 240);
+  assert.equal(normalizePrefs({ width: 200 }).width, 240);
+  assert.equal(normalizePrefs({}).width, 260);
   assert.equal(resize(null, 999).width, 360);
-  assert.equal(resize(null, 233.4).width, 233);
+  assert.equal(resize(null, 283.4).width, 283);
   assert.deepEqual(Object.keys(prefsBody({ collapsed: true, junk: 1 }).prefs).sort(), ['collapsed', 'groupOrder', 'pinned', 'side', 'tabOrder', 'width']);
 });
 
@@ -84,6 +102,9 @@ test('화면: 접기 · 편집 · 고정 · 좌우 · 너비 · 초기화 · 모
   assert.match(src, /call\('PUT', '\/admin\/me\/preferences'/);
   assert.match(src, /call\('DELETE', '\/admin\/me\/preferences'/);
   assert.match(src, /draggable=\{editing\}/);
+  assert.match(src, /onPointerDown=\{group\.pinned \? undefined : \(e\) => startGroupDrag\(e, group\.id\)\}/, '묶음 제목을 꾹 눌러 끈다');
+  assert.ok(src.includes("'adminNavGroupDragHint'"));
+  assert.doesNotMatch(css, /\.side-resize \{[^}]*right: -/, '너비 손잡이가 메뉴 밖으로 나가면 가로 스크롤이 생긴다');
   assert.match(css, /@media \(max-width: 760px\)[\s\S]*nav\.side\.open \{ transform: none; \}/, '모바일은 서랍');
   assert.match(css, /\.admin\.nav-right \{ flex-direction: row-reverse; \}/);
 });

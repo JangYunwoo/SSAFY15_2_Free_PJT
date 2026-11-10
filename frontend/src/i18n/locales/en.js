@@ -22,6 +22,7 @@ export default Object.freeze({
   adminNavCollapse: 'Collapse menu',
   adminNavExpand: 'Expand menu',
   adminNavPinned: '★ Pinned',
+  adminNavGroupDragHint: 'Press and hold, then drag to reorder this group',
   adminNavGroupUp: 'Move {name} group up',
   adminNavGroupDown: 'Move {name} group down',
   adminNavItemUp: 'Move {name} up',

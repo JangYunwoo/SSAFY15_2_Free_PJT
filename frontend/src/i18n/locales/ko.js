@@ -22,6 +22,7 @@ export default Object.freeze({
   adminNavCollapse: '메뉴 접기',
   adminNavExpand: '메뉴 펼치기',
   adminNavPinned: '★ 자주 쓰는 항목',
+  adminNavGroupDragHint: '꾹 눌러 위아래로 끌면 묶음 순서가 바뀌어요',
   adminNavGroupUp: '{name} 묶음 위로',
   adminNavGroupDown: '{name} 묶음 아래로',
   adminNavItemUp: '{name} 위로',
