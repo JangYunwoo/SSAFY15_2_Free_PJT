@@ -39,7 +39,7 @@ test('수영장 · 온탕 들어가기: 물가 자리마다 물속 자리 (수�
 
 test('엔진: 물가에서 E → 수영복 (category swim · 크롭 수영복 · 수영 반바지 무엇이든) 을 입었을 때만 벤치 앉기처럼 물에 담그고, 아니면 안내 · 나올 때는 "물에서 나오기"', () => {
   assert.match(engineSrc, /if \(nearest\.kind === 'pool'\) \{ enterWater\(nearest\); return; \}/);
-  assert.match(engineSrc, /function enterWater\(it\) \{\s*if \(!wearingSwim\(S\.look\) \|\| !it\.water\) \{ sfx\.click\(\); toast\(POOL_MESSAGE\); return; \}\s*sitOnBench\(\{ \.\.\.it\.water, water: true \}\);/);
+  assert.match(engineSrc, /function enterWater\(it\) \{\s*if \(!wearingSwim\(S\.look\) \|\| !it\.water\) \{ sfx\.click\(\); toast\(it\.message \|\| POOL_MESSAGE\); return; \}[^\n]*\s*sitOnBench\(\{ \.\.\.it\.water, water: true \}\);/);
   assert.match(engineSrc, /label: seated\.water \? '물에서 나오기' : '일어나기'/);
 });
 

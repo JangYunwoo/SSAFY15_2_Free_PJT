@@ -206,6 +206,6 @@ export class WaterTaxi {
       w.m.position.set(this.pos.x - hx * 1.3 + (Math.random() - 0.5) * 0.6, -0.17, this.pos.z - hz * 1.3 + (Math.random() - 0.5) * 0.6);
     }
     for (const w of this.wake) if (w.t > 0) { w.t -= dt; const k = Math.max(0, w.t / 0.9); w.m.scale.setScalar(1 + (1 - k) * 2.5); w.m.material.opacity = 0.8 * k; if (w.t <= 0) w.m.visible = false; }
-    return { x: this.pos.x, z: this.pos.z, y: this.boat.position.y - 0.3, heading: this.heading, speed: this.v, sink: this.sink }; // 캐릭터는 배 안에 앉은 높이
+    return { x: this.pos.x, z: this.pos.z, y: this.boat.position.y + (this.boat.userData.riderY ?? -0.3), heading: this.heading, speed: this.v, sink: this.sink }; // 캐릭터는 배 안에 앉은 높이
   }
 }
