@@ -185,3 +185,13 @@ test('물 지도: 바다 · 한강 칸이 맞고, 선착장은 수상택시 선�
     assert.notEqual(c, '.', `${p.id} 배 대는 곳`);
   }
 });
+
+test('로그인된 채로 새로고침해도 내 보트를 불러오고, 못 불러왔으면 선착장 E 는 메뉴를 연다 (수상택시로 새지 않음)', () => {
+  const engine = read('../src/game/engine.js');
+  const cont = engine.slice(engine.indexOf('async continueGame()'), engine.indexOf('setMakeView('));
+  assert.match(cont, /save\.member && save\.authenticated && !ownBoat\.state\) void ownBoat\.refresh\(\)/, '이어하기에서 보트 상태 불러오기');
+  assert.match(engine, /\(ownBoat\.hasBoats\(\) \|\| !ownBoat\.state\) && !walkGuide\.current\?\.automatic/, '상태 모르면 선착장 메뉴');
+  const garage = read('../src/components/BoatGarage.jsx');
+  assert.match(garage, /✓ 고른 보트/);
+  assert.doesNotMatch(garage, /이 보트 타기/, '차고 단추는 고르기만 한다');
+});

@@ -2083,7 +2083,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (nearest.kind === 'watertaxi') {
       const pier = world.piers.find((p) => p.id === nearest.pier);
       // 내 보트가 있으면 선착장 메뉴 (수상택시 · 내 보트 타기 · 회수). 없으면 예전처럼 바로 수상택시
-      if (save.member && save.authenticated && ownBoat.hasBoats() && !walkGuide.current?.automatic) {
+      //  내 보트 상태를 아직 못 불러왔으면(!ownBoat.state) 메뉴를 연다 — 메뉴가 열리며 다시 불러오고, 수상택시도 거기서 탈 수 있음
+      if (save.member && save.authenticated && (ownBoat.hasBoats() || !ownBoat.state) && !walkGuide.current?.automatic) {
         sfx.click(); keys.clear(); ui.set({ boatDock: { pierId: pier.id, pierName: pier.name } }); return;
       }
       // 자동 이동으로 선착장까지 걸어오다 E 로 먼저 탔으면 배도 자동 운항
@@ -5445,6 +5446,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (save.member && !save.authenticated) await save.resume();
       if (save.member && !save.authenticated) { ui.set({ authExpired: true }); return; }
       void refreshPropertyBuildings();
+      // 로그인된 채로 새로고침하면 adoptAccount 를 안 거쳐 내 보트를 못 불러왔다 → 선착장 E 가 수상택시만 태움 (2026-11-10)
+      if (save.member && save.authenticated && !ownBoat.state) void ownBoat.refresh();
       sfx.unlock(); sfx.open();
       quest.start(questCoins, save.member && save.authenticated ? save.playerId : null);
       story.start(questCoins, save.member && save.authenticated ? save.playerId : null);
