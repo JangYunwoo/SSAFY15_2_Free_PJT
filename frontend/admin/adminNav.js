@@ -25,6 +25,7 @@ export const MENU = [
     ['heatmap', '섬 지도'],
     ['story', '어디서 그만두나요?'],
     ['economy', '경제 지표'],
+    ['agent-stats', '에이전트 통계'],
   ] },
   { id: 'dev', label: '개발용', tabs: [
     ['queries', 'DB 조회'],
@@ -55,7 +56,7 @@ export const TAB_KEYS = Object.freeze({
   campaigns: 'adminTabCampaigns', notices: 'adminTabNotices', content: 'adminTabContent', generation: 'adminTabGeneration', fishing: 'adminTabFishing', seasons: 'adminTabSeasons',
   battle: 'adminTabBattle', npc: 'adminTabNpc', ops: 'adminTabOps', switches: 'adminTabSwitches', retention: 'adminTabRetention', heatmap: 'adminTabHeatmap', story: 'adminTabStory', agents: 'adminTabAgents',
   'agent-list': 'adminTabAgentList', 'agent-new': 'adminTabAgentNew', 'agent-workforce': 'adminTabAgentWorkforce', 'agent-alerts': 'adminTabAgentAlerts',
-  'agent-dialogue': 'adminTabAgentDialogue', 'agent-utterances': 'adminTabAgentUtterances',
+  'agent-dialogue': 'adminTabAgentDialogue', 'agent-utterances': 'adminTabAgentUtterances', 'agent-stats': 'adminTabAgentStats',
   economy: 'adminTabEconomy', queries: 'adminTabQueries', audit: 'adminTabAudit',
 });
 /** 탭 이름을 현재 언어로 (t 가 키를 모르면 한국어 라벨) */

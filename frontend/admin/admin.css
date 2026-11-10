@@ -573,3 +573,33 @@ label.inline { flex-direction: row; align-items: center; }
 .ac-checks li.warn { color: #b26a00; font-weight: 600; }
 .ac-save { align-self: stretch; min-height: 48px; font-size: 16px; border-radius: var(--radius); }
 @media (max-width: 760px) { .ac-grid, .ac-grid.three { grid-template-columns: 1fr 1fr; } .ac-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ac-preview { position: static; max-width: none; } }
+
+/* 전체 현황 (재설계 ①): 띠 · 신호등 4개 · 고쳐야 할 에이전트 · 오늘 숫자 */
+.ov { display: flex; flex-direction: column; gap: 14px; }
+.ov-live { display: flex; align-items: center; gap: 8px; }
+.ov-banners { display: flex; flex-direction: column; gap: 8px; }
+.ov-banners:empty { display: none; }
+.ov-banner { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; padding: 14px 18px; border-radius: var(--radius); border: 1px solid; }
+.ov-banner b { font-size: 15px; }
+.ov-banner span { flex: 1 1 320px; color: var(--muted); }
+.ov-banner.bad { background: var(--bad-soft); border-color: color-mix(in srgb, var(--bad) 35%, transparent); }
+.ov-banner.bad b { color: var(--bad); }
+.ov-banner.warn { background: var(--warn); border-color: color-mix(in srgb, var(--warn-line) 45%, transparent); }
+.ov-signals { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.ov-signal { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 16px 18px; min-height: 110px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--ink); text-align: left; font-weight: 500; box-shadow: var(--shadow); }
+.ov-signal:hover:not(:disabled) { filter: none; border-color: var(--line-strong); }
+.ov-signal > span { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.ov-signal b { font-size: 24px; letter-spacing: -.01em; }
+.ov-signal b small { font-size: 14px; font-weight: 500; }
+.sig { width: 9px; height: 9px; border-radius: 50%; background: var(--line-strong); }
+.sig.good { background: var(--good); } .sig.warn { background: var(--warn-line); } .sig.bad { background: var(--bad); }
+.ov-body { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+.ov-problems { flex: 999 1 480px; min-width: 0; }
+.ov-list { list-style: none; margin: 0; padding: 0; }
+.ov-list li { display: flex; align-items: center; gap: 12px; padding: 10px 2px; border-top: 1px solid var(--line); }
+.ov-list li:first-child { border-top: 0; }
+.ov-today { flex: 1 1 300px; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ov-today .tile b small { font-size: 13px; font-weight: 500; }
+.ov-more { grid-column: span 2; justify-content: space-between; background: var(--hover); color: var(--ink); border-color: transparent; text-align: left; }
+.ov-more:hover:not(:disabled) { filter: none; background: var(--line); }
+.agent-stats { display: flex; flex-direction: column; gap: 12px; }

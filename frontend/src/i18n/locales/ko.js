@@ -69,6 +69,7 @@ export default Object.freeze({
   adminTabAgentWorkforce: '출퇴근 · 인원',
   adminTabAgentAlerts: '경고 · 실패',
   adminTabAgentDialogue: '대화 품질',
+  adminTabAgentStats: '에이전트 통계',
   adminTabAgentUtterances: '고급 후보 관리',
   adminTabDashboard: '대시보드',
   adminTabQa: '버그 · 의견',
