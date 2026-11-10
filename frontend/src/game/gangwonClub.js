@@ -24,6 +24,13 @@ export const inClubZone = (x, z) => Math.hypot(x - CLUB_ZONE.x, z - CLUB_ZONE.z)
 const NEON = ['#ff4fd8', '#7a5cff', '#29d3ff', '#3dffb0', '#ffd23f'];
 const DARK = '#2b2440', DARK2 = '#3a3156', METAL = '#8d8aa6';
 
+// 레이저 (높이 40 원기둥): 지평선 휘기(toon.js y -= z² · uCurve)는 꼭짓점마다만 걸려서
+//  마디가 1개(밑동 · 꼭대기 고리 둘)면 사이가 곧은 선이 됨. 내려다보는 카메라엔 꼭대기가 더 가까워 덜 가라앉으니
+//  멀어질수록 클럽은 지평선 아래로 내려가는데 레이저 끝만 하늘에 남아 하늘에서 내리꽂혀 보였음 → 2 마다 마디를 둬 섬과 같이 휘게
+export const CLUB_LASER = { length: 40, segments: 20 };
+export const clubLaserGeometry = () =>
+  new THREE.CylinderGeometry(0.03, 0.03, CLUB_LASER.length, 6, CLUB_LASER.segments, true).translate(0, CLUB_LASER.length / 2, 0);
+
 export function buildGangwonClub(world) {
   const { x: cx, z: cz, w, d } = CLUB, M = new Merger(), glow = new Merger();
   const g = new THREE.Group(); g.position.set(cx, 0, cz); g.rotation.y = CLUB.ry; world.scene.add(g);
@@ -97,7 +104,7 @@ export function buildGangwonClub(world) {
   }
   const lasers = [];
   for (let k = 0; k < 4; k++) {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 40, 6, 1, true).translate(0, 20, 0), beamMat());
+    const m = new THREE.Mesh(clubLaserGeometry(), beamMat());
     m.position.set((k - 1.5) * 1.8, TH + 0.8, SZ - 1.0); g.add(m); lasers.push(m);
   }
   for (const [px, pz, col2] of [[0, 0, '#c86bff'], [-3, 2, '#29d3ff'], [3, 2, '#ff4fd8']]) { const [x, z] = clubAt(px, pz); world.glowSpots?.push([x, 0.3, z, 3.2, col2, [x, z]]); }
