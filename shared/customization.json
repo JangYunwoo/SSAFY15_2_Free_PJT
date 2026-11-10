@@ -1998,8 +1998,7 @@
       "tail": "fox",
       "category": "swim",
       "png": "dress-gingham-tail-green",
-      "slot": "onepiece",
-      "gender": "f"
+      "slot": "onepiece"
     },
     {
       "id": "swim_dot_bunny_tail_black",
@@ -2017,8 +2016,7 @@
       "tail": "bunny",
       "category": "swim",
       "png": "dress-dot-bunny-tail-black",
-      "slot": "onepiece",
-      "gender": "f"
+      "slot": "onepiece"
     },
     {
       "id": "swim_sailor_duck_tail_blue",
@@ -2036,8 +2034,7 @@
       "tail": "duck",
       "category": "swim",
       "png": "dress-sailor-duck-tail-blue",
-      "slot": "onepiece",
-      "gender": "f"
+      "slot": "onepiece"
     },
     {
       "id": "swim_trunks_stripe_navy",
@@ -2051,8 +2048,7 @@
       ],
       "category": "swim",
       "png": "swim-trunks-stripe-navy",
-      "slot": "bottom",
-      "gender": "m"
+      "slot": "bottom"
     },
     {
       "id": "swim_trunks_palm_teal",
@@ -2066,8 +2062,7 @@
       ],
       "category": "swim",
       "png": "swim-trunks-palm-teal",
-      "slot": "bottom",
-      "gender": "m"
+      "slot": "bottom"
     },
     {
       "id": "swim_trunks_hibiscus_coral",
@@ -2081,8 +2076,7 @@
       ],
       "category": "swim",
       "png": "swim-trunks-hibiscus-coral",
-      "slot": "bottom",
-      "gender": "m"
+      "slot": "bottom"
     },
     {
       "id": "swim_trunks_sideline_red",
@@ -2096,8 +2090,7 @@
       ],
       "category": "swim",
       "png": "swim-trunks-sideline-red",
-      "slot": "bottom",
-      "gender": "m"
+      "slot": "bottom"
     },
     {
       "id": "swim_trunks_gingham_mint",
@@ -2111,8 +2104,7 @@
       ],
       "category": "swim",
       "png": "swim-trunks-gingham-mint",
-      "slot": "bottom",
-      "gender": "m"
+      "slot": "bottom"
     },
     {
       "id": "swim_trunks_duck_yellow",
@@ -2126,8 +2118,7 @@
       ],
       "category": "swim",
       "png": "swim-trunks-duck-yellow",
-      "slot": "bottom",
-      "gender": "m"
+      "slot": "bottom"
     },
     {
       "id": "swim_trunks_wave_blue",
@@ -2141,8 +2132,7 @@
       ],
       "category": "swim",
       "png": "swim-trunks-wave-blue",
-      "slot": "bottom",
-      "gender": "m"
+      "slot": "bottom"
     },
     {
       "id": "swim_trunks_sunset",
@@ -2156,8 +2146,7 @@
       ],
       "category": "swim",
       "png": "swim-trunks-sunset",
-      "slot": "bottom",
-      "gender": "m"
+      "slot": "bottom"
     },
     {
       "id": "zipup_hotpink_half",

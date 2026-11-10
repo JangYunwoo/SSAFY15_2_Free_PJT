@@ -10,6 +10,8 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -39,6 +41,10 @@ import jakarta.annotation.PreDestroy;
  */
 @Component
 public class FishingLiveBite {
+    private static final Logger LOG = LoggerFactory.getLogger(FishingLiveBite.class);
+    /** 이어갈 수 없는 던지기의 화면 문구. 매크로 의심처럼 들리지 않게 연결 문제로만 안내하고, 진짜 사유는 서버 로그에만 남긴다 */
+    static final String LOST_MESSAGE = "연결이 끊겨 이번 낚시를 이어갈 수 없어요. 다시 던져 주세요.";
+
     public static final String SIGNAL = "fish-bite";
     private static final SecureRandom RANDOM = new SecureRandom();
     /** 가짜 입질 하나의 길이 (화면 NIBBLE_SECONDS 와 같은 0.35초) */
@@ -149,7 +155,7 @@ public class FishingLiveBite {
             m.put("nibbles", rs.getInt("nibbles"));
             m.put("done", !"CASTING".equals(rs.getString("status")) || rs.getBoolean("spooked"));
             return m;
-        }).optional().orElseThrow(() -> new ApiProblem(404, "FISH_CAST_NOT_FOUND", "이번 낚시 기록을 찾을 수 없어요."));
+        }).optional().orElseThrow(() -> lost(404, "FISH_CAST_NOT_FOUND", "signal: no cast row", castId));
     }
 
     private enum Outcome { HOOKED, EARLY, LATE }
@@ -174,20 +180,12 @@ public class FishingLiveBite {
                     rs.getBoolean("spooked"), rs.getBoolean("hooked"), rs.getBoolean("latest"),
                     rs.getObject("since_ms") == null ? null : rs.getDouble("since_ms"),
                     FishingRules.hook(rs.getString("grade"), rs.getDouble("difficulty")).windowMs())).optional()
-                    .orElseThrow(FishingLiveBite::invalid);
-            if (!row.live() || !"CASTING".equals(row.status()) || !row.latest() || row.sinceBiteMs() == null) throw invalid();
-            if (row.spooked()) throw gone();
+                    .orElseThrow(() -> lost(409, "FISH_CAST_INVALID", "hook: no cast row", castId));
+            // 2026-11-10: 낚시는 무조건 잡힌다 — 일찍 · 늦게 당겨도 달아나게 하지 않는다. 처음 당긴 시각만 기록 (관측용)
+            if (!"CASTING".equals(row.status())) throw lost(409, "FISH_CAST_INVALID", "hook: status=" + row.status(), castId);
             if (row.hooked()) return new Object[] { Outcome.HOOKED, row.windowMs() };
-            if (row.sinceBiteMs() < -EARLY_SLACK_MS) {
-                spook(castId, "EARLY");
-                return new Object[] { Outcome.EARLY, row.windowMs() };
-            }
-            if (row.sinceBiteMs() > row.windowMs() + LATE_SLACK_MS) {
-                spook(castId, "LATE");
-                return new Object[] { Outcome.LATE, row.windowMs() };
-            }
             db.sql("UPDATE sea_fish_catches SET hooked_at=now(),hook_delay_ms=? WHERE id=?")
-                    .params((int) Math.max(0, Math.min(Integer.MAX_VALUE, Math.round(row.sinceBiteMs()))), castId).update();
+                    .params(row.sinceBiteMs() == null ? null : (int) Math.max(0, Math.min(Integer.MAX_VALUE, Math.round(row.sinceBiteMs()))), castId).update();
             return new Object[] { Outcome.HOOKED, row.windowMs() };
         });
         Outcome outcome = (Outcome) result[0];
@@ -206,8 +204,10 @@ public class FishingLiveBite {
         db.sql("UPDATE sea_fish_catches SET spooked_at=now(),spook_reason=? WHERE id=? AND spooked_at IS NULL").params(reason, castId).update();
     }
 
-    static ApiProblem invalid() {
-        return new ApiProblem(409, "FISH_CAST_INVALID", "이번 낚시 기록을 확인할 수 없어요. 다시 던져 주세요.");
+    /** 내부 사유(code · reason)는 로그에만, 화면에는 LOST_MESSAGE 만 */
+    static ApiProblem lost(int status, String code, String reason, UUID castId) {
+        LOG.warn("fishing cast rejected code={} reason={} castId={}", code, reason, castId);
+        return new ApiProblem(status, code, LOST_MESSAGE);
     }
 
     static ApiProblem gone() {

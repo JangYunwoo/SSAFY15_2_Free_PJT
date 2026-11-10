@@ -272,13 +272,13 @@ class CustomizationPostgresTest {
         b.call("POST","/me/customization/checkout","bad-4",Map.of("outfit",Map.of("onepiece","racing_suit")),422);
     }
 
-    /** 🩳 성별 수영복: 남자 수영 반바지(하의)는 남자만 · 크롭 수영복(한벌옷)은 여자만 사고 입음 · 수영 반바지는 일상복처럼 상의와 함께 입음 */
-    @Test void gender_only_swimsuits_buy_wear_and_checkout() throws Exception {
+    /** 🩳 수영복은 성별 상관없이: 수영 반바지(하의) · 크롭 수영복(한벌옷) 모두 남녀 누구나 사고 입음 · 수영 반바지는 일상복처럼 상의와 함께 입음 */
+    @Test void swimsuits_buy_wear_and_checkout_for_any_gender() throws Exception {
         Browser man=new Browser(), woman=new Browser();
         man.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","m"),200);
         woman.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","f"),200);
         for(var b:List.of(man,woman)) db.sql("UPDATE players SET coin_balance=20000 WHERE id=?").param(b.player).update();
-        // 남자: 수영 반바지 2000냥 · 하의 부위 · 상의와 같이 입음 / 크롭 수영복은 못 삼 · 피팅룸으로도 못 입음
+        // 남자: 수영 반바지 2000냥 · 하의 부위 · 상의와 같이 입음 / 크롭 수영복도 피팅룸에서 사서 입음
         long before=man.state().path("coins").asLong();
         man.buy("swim_trunks_palm_teal","trunks",200);
         assertThat(man.state().path("coins").asLong()).isEqualTo(before-2000);
@@ -287,16 +287,16 @@ class CustomizationPostgresTest {
         var look=man.state().path("look");
         assertThat(look.path("bottom").asText()).isEqualTo("swim_trunks_palm_teal");
         assertThat(look.path("top").asText()).isEqualTo("hoodie_yellow");
-        assertThat(man.buy("swim_gingham_tail_green","dress",422).path("code").asText()).isEqualTo("GENDER_ONLY");
-        assertThat(man.call("POST","/me/customization/checkout","fit-dress",Map.of("outfit",Map.of("onepiece","swim_gingham_tail_green")),422).path("code").asText()).isEqualTo("GENDER_ONLY");
-        assertThat(man.state().path("inventory").has("swim_gingham_tail_green")).isFalse();
-        // 여자: 크롭 수영복은 사고 입음 / 수영 반바지는 못 삼 · (이미 가졌어도) 못 입음
+        man.call("POST","/me/customization/checkout","fit-dress",Map.of("outfit",Map.of("onepiece","swim_gingham_tail_green")),200);
+        assertThat(man.state().path("inventory").has("swim_gingham_tail_green")).isTrue();
+        assertThat(man.state().path("equipped").path("onepiece").asText()).isEqualTo("swim_gingham_tail_green");
+        // 여자: 크롭 수영복도 · 수영 반바지도 사고 입음
         woman.buy("swim_gingham_tail_green","dress",200);
         woman.equip("onepiece","swim_gingham_tail_green",200);
-        assertThat(woman.buy("swim_trunks_sunset","trunks",422).path("code").asText()).isEqualTo("GENDER_ONLY");
-        db.sql("INSERT INTO customization_stock(player_id,item_code,quantity) VALUES(?,?,1)").params(woman.player,"swim_trunks_sunset").update();
-        assertThat(woman.equip("bottom","swim_trunks_sunset",422).path("code").asText()).isEqualTo("GENDER_ONLY");
-        assertThat(woman.state().path("equipped").path("onepiece").asText()).isEqualTo("swim_gingham_tail_green");
+        woman.buy("swim_trunks_sunset","trunks",200);
+        woman.equip("bottom","swim_trunks_sunset",200);
+        assertThat(woman.state().path("equipped").path("bottom").asText()).isEqualTo("swim_trunks_sunset");
+        assertThat(woman.state().path("equipped").has("onepiece")).isFalse();
     }
 
     /** 스타킹 · 양말 · 신발 · 가방 · 손 소품 부위 · 전신 코스튬(새우튀김 옷)은 상의 · 하의 · 아우터 · 모자 · 양말 · 신발을 벗기고, 그중 하나를 입으면 벗음 */

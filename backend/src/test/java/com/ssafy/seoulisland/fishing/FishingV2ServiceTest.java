@@ -95,27 +95,14 @@ class FishingV2ServiceTest {
     }
 
     @Test
-    void claim_before_server_bite_plus_reel_time_is_rejected_and_after_is_accepted_with_the_stored_price() {
+    void claim_right_after_the_cast_is_landed_with_the_stored_price() {
+        // 2026-11-10: 낚시는 무조건 잡힌다 — 입질 시각 전에 와도 거절하지 않는다
         PlayerPrincipal me = player();
         var cast = fishing.cast(me, "c-" + UUID.randomUUID(), null);
         UUID id = UUID.fromString(cast.body().path("castId").asString());
-        // 입질 시각은 아직 안 옴 → 너무 빠른 성공
-        assertThatThrownBy(() -> fishing.claim(me, id, "early-" + id))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_CAST_INVALID");
-        // 입질 2초 뒤 (릴 최소 3초 전) → 거절
-        db.update("UPDATE sea_fish_catches SET bite_at=now() - interval '2 seconds', cast_at=now() - interval '12 seconds' WHERE id=?", id);
-        assertThatThrownBy(() -> fishing.claim(me, id, "reel-" + id))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_CAST_INVALID");
-        db.update("UPDATE sea_fish_catches SET bite_at=now() - interval '4 seconds' WHERE id=?", id);
         db.update("UPDATE sea_fish_catches SET sale_price=777 WHERE id=?", id);
         var claimed = fishing.claim(me, id, "ok-" + id);
         assertThat(claimed.body().path("salePrice").asLong()).isEqualTo(777);
-        assertThat(claimed.body().path("grade").asString()).isNotBlank();
-        // 기준가를 바꿔도 가방 속 생선 값은 잡을 때 정한 값
-        db.update("UPDATE fish_species SET v2_price=v2_price*10 WHERE code=(SELECT species_code FROM sea_fish_catches WHERE id=?)", id);
-        var sold = fishing.sell(me, id, "sell-" + id);
-        assertThat(sold.body().path("salePrice").asLong()).isEqualTo(777);
-        db.update("UPDATE fish_species SET v2_price=v2_price/10 WHERE code=(SELECT species_code FROM sea_fish_catches WHERE id=?)", id);
     }
 
     @Test
@@ -159,8 +146,9 @@ class FishingV2ServiceTest {
     }
 
     // 1101 #9: 필드 낚시 "!" 연타 결과를 서버가 등급 표 · 입질 시각으로 다시 검증
+    // 1101 #9 → 2026-11-10: 연타 결과는 기록만 하고 거절하지 않는다 (낚시는 무조건 잡힘)
     @Test
-    void hook_mash_result_is_checked_against_the_grade_table_and_server_bite_time() {
+    void hook_mash_result_is_recorded_and_never_blocks_the_catch() {
         PlayerPrincipal me = player();
         var cast = fishing.cast(me, "c-" + UUID.randomUUID(), null);
         UUID id = UUID.fromString(cast.body().path("castId").asString());
@@ -169,34 +157,23 @@ class FishingV2ServiceTest {
         String grade = db.queryForObject("SELECT grade FROM sea_fish_catches WHERE id=?", String.class, id);
         assertThat(presses).isEqualTo(FishingRules.hook(grade, 0).presses());
         assertThat(window).isEqualTo(FishingRules.hook(grade, 0).windowMs());
-        // 진짜 입질 전 (bite_at 이 아직 안 옴) → 거절
-        assertThatThrownBy(() -> fishing.claim(me, id, "pre-" + id, new HookResult(presses, ok(presses))))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_CAST_INVALID");
-        db.update("UPDATE sea_fish_catches SET bite_at=now() - interval '1.5 seconds', cast_at=now() - interval '10 seconds' WHERE id=?", id);
-        assertThatThrownBy(() -> fishing.claim(me, id, "few-" + id, new HookResult(presses - 1, ok(presses))))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_HOOK_INVALID");
-        assertThatThrownBy(() -> fishing.claim(me, id, "fast-" + id, new HookResult(presses, 20)))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_HOOK_INVALID");
-        assertThatThrownBy(() -> fishing.claim(me, id, "many-" + id, new HookResult(presses + 60, ok(presses))))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_HOOK_INVALID");
-        // 입질 뒤 1.5초밖에 안 지났는데 연타에 2.2초 이상 걸렸다고 함 → 거절
-        assertThatThrownBy(() -> fishing.claim(me, id, "long-" + id, new HookResult(presses, window)))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_CAST_INVALID");
-        var claimed = fishing.claim(me, id, "ok-" + id, new HookResult(presses, ok(presses)));
+        var claimed = fishing.claim(me, id, "few-" + id, new HookResult(presses - 1, 20));
         assertThat(claimed.body().path("name").asString()).isNotBlank();
         assertThat(claimed.body().has("shape")).isTrue();
-        assertThat(db.queryForObject("SELECT status FROM sea_fish_catches WHERE id=?", String.class, id)).isEqualTo("OWNED");
+        var row = db.queryForMap("SELECT status,hook_presses,hook_ms FROM sea_fish_catches WHERE id=?", id);
+        assertThat(row.get("status")).isEqualTo("OWNED");
+        assertThat(((Number) row.get("hook_presses")).intValue()).isEqualTo(presses - 1);
+        assertThat(((Number) row.get("hook_ms")).intValue()).isEqualTo(20);
     }
 
     @Test
-    void hook_claim_long_after_the_bite_window_is_rejected() {
+    void hook_claim_long_after_the_bite_window_is_still_landed() {
         PlayerPrincipal me = player();
         var cast = fishing.cast(me, "c-" + UUID.randomUUID(), null);
         UUID id = UUID.fromString(cast.body().path("castId").asString());
         int presses = cast.body().path("hook").path("presses").asInt();
         db.update("UPDATE sea_fish_catches SET bite_at=now() - interval '40 seconds', cast_at=now() - interval '50 seconds' WHERE id=?", id);
-        assertThatThrownBy(() -> fishing.claim(me, id, "late-" + id, new HookResult(presses, ok(presses))))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_CAST_INVALID");
+        assertThat(fishing.claim(me, id, "late-" + id, new HookResult(presses, ok(presses))).status()).isEqualTo(201);
     }
 
     /** 🐟 낚은 수 100 이상이면 고등어 크로스백 한 번 (99 → 없음 · 100 → 선물 · 다음엔 다시 안 줌 · 이미 가졌으면 없음) */

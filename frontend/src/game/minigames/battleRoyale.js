@@ -107,7 +107,7 @@ export class BattleRoyaleGame extends SurvivalGame {
     this.viewmodel=new BattleViewmodel(this);
     this.zoneMesh=new THREE.Group();this.scene.add(this.zoneMesh);
     this.presentation=new BattlePresentation(this);this.assetProgress='새 지형 불러오는 중…';
-    this.assetsReady=this.presentation.load(text=>{this.assetProgress=text;this.entryLoading?.setProgress(text);const el=document.querySelector('[data-battle-loading]');if(el)el.textContent=text;}).catch(error=>{this.assetError=error;return false;});
+    this.assetsReady=null;
     this.lootMeshes = new Map(); this.opponents = new Map(); this.pending = []; this.sampleArt = demoBattleArt();
     this.predicted = { x: 0, z: 0 }; this.epoch = 0; this.inputClock = 0;
     this.localCorrection=new BattleLocalCorrection();this.remoteTimeline=new BattleRemoteTimeline();this.bulletPool=[];
@@ -121,7 +121,7 @@ export class BattleRoyaleGame extends SurvivalGame {
     const c=this.ctx.companion?.();
     this.companion=c?new BattleCompanion({name:c.name,onEvent:c.onEvent}):null;
     // 에셋 · 입장 화면 준비(openMain)가 끝난 뒤 바로 연습 경기로 (준비 전 enterQueue 는 조용히 무시됨)
-    void this.openMain().then(()=>{if(this.companion&&this.presentation.ready&&this.state==='multiplayer')void this.enterQueue(true);});
+    void this.openMain().then(()=>{if(this.companion&&(this.menuReady||this.presentation.ready)&&this.state==='multiplayer')void this.enterQueue(true);});
   }
   openMain() { return this.openWorkshop({main:true}); }
   onAvatar(){ super.onAvatar();this.viewmodel?.setLook(this.observerAvatarLook||this.ctx.save.look); }
@@ -172,12 +172,14 @@ export class BattleRoyaleGame extends SurvivalGame {
     this.entryLoading=loading;loading?.setProgress(this.assetProgress);
     if(main){this.workshopView='multiplayer';this.state='multiplayer';this.multiplayerScreen='entry';this.ensureMultiplayerView().showEntry({rooms:[],loading:true,busy:true});}
     else this.paintWorkshop();
-    await Promise.all([finishBattleWorkshopLoad(this,epoch),leaving]);
-    if(main&&epoch===this.epoch&&this.workshopView==='multiplayer'){
-      if(loading&&this.error){loading.fail(this.error,!this.presentation.ready);return;}
-      if(this.presentation.ready){loading?.setPhase(2);await this.openMultiplayer();if(loading&&epoch===this.epoch&&this.entryLoading===loading){if(await loading.reveal()){this.entryPrepared=true;this.entryLoading=null;this.multiplayerView?.focusFirst();}}}
-      else this.ensureMultiplayerView().showEntry({rooms:[],error:this.error||'에셋을 준비하지 못했어요. 새로고침해 주세요.',busy:true});
+    if(main){
+      this.menuReady=true;this.workshopLoading=false;await leaving;
+      if(epoch!==this.epoch)return;loading?.setPhase(2);await this.openMultiplayer();
+      if(loading&&epoch===this.epoch&&this.entryLoading===loading&&await loading.reveal()){this.entryPrepared=true;this.entryLoading=null;this.multiplayerView?.focusFirst();}
+      return;
     }
+    this.assetsReady??=this.presentation.load(text=>{this.assetProgress=text;this.entryLoading?.setProgress(text);}).catch(error=>{this.assetError=error;return false;});
+    await Promise.all([finishBattleWorkshopLoad(this,epoch),leaving]);
   }
   startFpsPractice(weapon) {
     if(this.fpsFrame)return;
@@ -244,7 +246,7 @@ export class BattleRoyaleGame extends SurvivalGame {
   }
   openMultiplayer() {
     this.catalogDispose?.();
-    if(!this.presentation.ready||this.busy)return;
+    if(!(this.menuReady||this.presentation.ready)||this.busy)return;
     this.clearTutorial();this.firing=false;this.fireIntent.clear();this.releaseLook();this.localMenu=false;
     this.workshopView='multiplayer';this.state='multiplayer';this.multiplayerScreen='entry';this.firstPerson=false;this.error='';
     this.ensureMultiplayerView().showEntry({rooms:[],loading:true,error:'',canResume:false});
@@ -263,7 +265,7 @@ export class BattleRoyaleGame extends SurvivalGame {
     finally{if(serial===this.multiplayerEntrySerial&&this.multiplayerScreen==='entry')this.multiplayerRefreshTimer=setTimeout(()=>{if(document.hidden){this.multiplayerRefreshTimer=setTimeout(()=>this.refreshMultiplayer(),3000);}else void this.refreshMultiplayer();},3000);}
   }
   async enterMultiplayer(kind,payload={}) {
-    if(this.busy||!this.presentation.ready)return;
+    if(this.busy||!(this.menuReady||this.presentation.ready))return;
     this.busy=true;clearTimeout(this.multiplayerRefreshTimer);this.multiplayerEntrySerial++;
     this.clearTutorial();this.training=null;this.practiceRequested=false;
     const epoch=++this.epoch,previous=this.client;this.client=this.makeClient(epoch);
@@ -283,9 +285,10 @@ export class BattleRoyaleGame extends SurvivalGame {
     finally{if(epoch===this.epoch){this.busy=false;if(this.state==='lobby')this.paintLobby(true);else if(this.multiplayerView){this.multiplayerView.externalBusy=false;this.multiplayerView.syncBusy();}}}
   }
   async leaveMultiplayer() {
-    if(this.busy)return;this.busy=true;this.sendStop();
-    try{await this.client?.leave();}catch(error){toast(error.message);}finally{this.busy=false;}
-    await this.openMain();
+    if(this.busy)return;const lobby=this.state==='lobby';this.busy=true;this.sendStop();
+    try{await this.client?.leave();}catch(error){if(lobby)throw error;toast(error.message);}finally{this.busy=false;}
+    if(lobby){this.snapshot=null;this.ctx.onBattleRoom?.(null,null);await this.openMultiplayer();return;}
+    await this.openMain();this.multiplayerView?.openRoomBrowser();
   }
   async reconnectBattle() {
     if(this.reconnectBusy)return;this.reconnectBusy=true;
@@ -316,13 +319,13 @@ export class BattleRoyaleGame extends SurvivalGame {
     if(model.visible)this.connectionTimer=setTimeout(()=>this.paintConnection(),1000);
   }
   async enterQueue(practice = false) {
-    if(!this.presentation.ready)return;
+    if(!(this.menuReady||this.presentation.ready))return;
     this.clearTutorial();
     this.tutorialIntent=null;
     if(this.snapshot&&!this.training)recordBattlePlay(globalThis.localStorage,this.playLogKey,this.snapshot,this.me,{left:true,performance:this.frameStats.view(),graphics:this.controls.graphics});
     this.training = null;
     this.closeMultiplayerView();
-    if(!this.presentation.ready)return;void this.presentation.enableSound();
+    if(this.presentation.ready)void this.presentation.enableSound();
     if (this.busy) return; this.busy = true;
     this.practiceRequested=practice;
     const epoch = ++this.epoch, previous = this.client; this.client = this.makeClient(epoch); this.state = 'lobby'; this.lobbyChat=[]; this.firstPerson = false; this.firing = false; this.localMenu = false; this.resultKey = null; this.releaseLook(); this.viewRig.visible = false; this.clearBattleMeshes(); this.resetBattleChat();this.snapshot = null; this.error = ''; this.paintLobby(true);
@@ -354,11 +357,16 @@ export class BattleRoyaleGame extends SurvivalGame {
     if(this.fpsFrame)return;
     this.closeMultiplayerView();this.resetBattleChat();this.releaseLook();countdown(null);
     this.state='fps';this.firstPerson=false;
-    const frame=document.createElement('iframe'),query=new URLSearchParams({battle:room.id,map:room.mapId,aim:this.controls.aimMode});
+    this.matchLoading=new BattleEntryLoading({onExit:()=>{this.client?.send({t:'load-failed',loadingId:room.loadingId});},onRetry:()=>{this.client?.send({t:'load-failed',loadingId:room.loadingId});}});
+    this.matchLoading.exit.textContent='대기실로 돌아가기';
+    const frame=document.createElement('iframe'),query=new URLSearchParams({battle:room.id,map:room.mapId,aim:this.controls.aimMode,loadingId:room.loadingId});
     frame.title='배틀로얄 경기';frame.className='battle-fps-frame';
     frame.src='/fps-online.html?'+query;
     this.fpsFrame=frame;
     this.fpsMessage=event=>{
+      if(event.origin!==location.origin||event.source!==frame.contentWindow)return;
+      if(event.data?.type==='battle-fps-prepared'){void this.matchLoading?.reveal();return;}
+      if(event.data?.type==='battle-fps-load-failed'&&event.data.loadingId===room.loadingId){this.client?.send({t:'load-failed',loadingId:room.loadingId});return;}
       if(event.origin===location.origin&&event.source===frame.contentWindow&&event.data?.type==='battle-fps-rematch'){
         const next=event.data.room;
         if(!next?.id||next.combatEngine!=='fps')return;
@@ -375,6 +383,7 @@ export class BattleRoyaleGame extends SurvivalGame {
     document.body.append(frame);frame.focus();
   }
   closeFpsMatch(){
+    this.matchLoading?.dispose();this.matchLoading=null;
     if(!this.fpsFrame)return;
     this.practiceDispose?.();this.practiceDispose=null;window.removeEventListener('message',this.fpsMessage);this.fpsFrame.remove();this.fpsFrame=null;
   }
@@ -384,10 +393,11 @@ export class BattleRoyaleGame extends SurvivalGame {
     if(!this.me)return;
     this.companion?.consume(room,this.me);
     this.ctx.onBattleRoom?.(room,this.me);
-    if(room.phase==='waiting'||room.phase==='countdown'){
+    if(room.phase==='waiting'){
+      if(this.fpsFrame){this.closeFpsMatch();this.error='경기 준비가 취소됐어요. 모두 준비한 뒤 다시 시작해 주세요.';}
       this.state='lobby';this.paintLobby();
-      countdown(room.phase==='countdown'?Math.max(1,Math.ceil(room.countdown)):null);
-    }else if(room.phase==='playing'||this.fpsFrame)this.openFpsMatch(room);
+      countdown(null);
+    }else if(['loading','countdown','playing'].includes(room.phase)||this.fpsFrame)this.openFpsMatch(room);
     else if(room.phase==='finished'&&this.resultKey!==room.id){
       this.resultKey=room.id;this.closeMultiplayerView();this.showBattleResult();
     }

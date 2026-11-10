@@ -76,12 +76,13 @@ public class BattleService {
                               @org.springframework.beans.factory.annotation.Value("${FPS_BRIDGE_SECRET:}") String secret){
         fpsBridge=new BattleFpsBridge(url,secret,mapper);
     }
-    public Object fpsSession(UUID roomId,UUID player){
+    public Object fpsSession(UUID roomId,UUID player,String loadingId){
         BattleMatch r=room(roomId);
         synchronized(r){
-            BattleMatch.require(roomId.equals(membership.get(player))&&r.fps!=null&&r.phase.equals("playing")&&!r.member(player).left,"진행 중인 FPS 경기 참가자만 입장할 수 있어요");
+            BattleMatch.require(roomId.equals(membership.get(player))&&r.fps!=null&&Set.of("loading","countdown","playing").contains(r.phase)&&!r.member(player).left,"진행 중인 FPS 경기 참가자만 입장할 수 있어요");
+            BattleMatch.require(r.fps.loadingId.equals(loadingId),"이전 경기 준비 요청이에요. 대기실에서 다시 시작해 주세요");
         }
-        return fpsBridge.ticket(r,player);
+        return fpsBridge.ticket(r,player,loadingId);
     }
     @Autowired public BattleService(BattleStore store,JsonMapper mapper,BattleChatModeration chatModeration){this(store,mapper,chatModeration,16,2_000);}
     BattleService(BattleStore store,JsonMapper mapper){this(store,mapper,new BattleChatModeration(),16,2_000);}
@@ -378,6 +379,7 @@ public class BattleService {
                 case "input" -> {if(numericInput(m))c.room.input(c.player,m.path("seq").asLong(-1),SurvivalService.num(m,"x"),SurvivalService.num(m,"z"),SurvivalService.num(m,"yaw"),SurvivalService.num(m,"pitch"),m.path("fire").asBoolean(),m.path("sprint").asBoolean(),m.path("crouch").asBoolean(),m.path("aim").asBoolean(),m.path("autoAmmo").asBoolean(),m.path("prone").asBoolean(),m.path("cancelFire").asBoolean(),now);}
                 case "start" -> {BattleMatch.require(c.player.equals(c.room.host),"방장만 시작할 수 있어요");start(c.room,now).whenComplete((ignored,error)->{if(error!=null)startDenied(c);});}
                 case "ready" -> c.room.ready(c.player,m.path("ready").asBoolean());
+                case "load-failed" -> {if(c.room.fps!=null&&c.room.fps.loadingId.equals(m.path("loadingId").asText())&&Set.of("loading","countdown").contains(c.room.phase))c.room.fps.loadingFailed=true;}
                 case "action" -> c.room.action(c.player,m.path("kind").asText(),m.path("target").asInt(-1),m.path("token").asText(""),m.path("choice").asText(""),now);
                 case "roster" -> send(c.socket,BattleMatch.map("t","roster","room",c.room.view(c.player,now,true)));
                 default -> {}
@@ -542,8 +544,11 @@ public class BattleService {
                 if(state.start==null&&!state.abortRequired&&state.inFlight==null&&!expiredWaiting(r,now)&&r.resident&&r.humans()>0&&r.canStart())start(r,now);
                 freezeResult(r,state);
                 String previous=r.phase;r.tick(now);
-                if(r.fps!=null&&r.phase.equals("playing"))fpsBridge.poll(r,now);
-                if(!r.practice&&previous.equals("countdown")&&r.phase.equals("waiting")){state.abortRequired=true;submitAbort(r,state);}
+                if(r.fps!=null&&Set.of("loading","countdown","playing").contains(r.phase))fpsBridge.poll(r,now);
+                if(Set.of("loading","countdown").contains(previous)&&r.phase.equals("waiting")){
+                    if(r.fps!=null)fpsBridge.reset(r);
+                    if(!r.practice){state.abortRequired=true;submitAbort(r,state);}
+                }
                 // 연습 경기는 사람 순위가 정해지면(모두 탈락 · 나감 또는 경기 끝) 바로 남긴다 — 탈락 뒤 나가도 기록이 남게
                 boolean practiceRanked=r.practice&&r.phase.equals("playing")&&r.players.values().stream().filter(p->!p.bot)
                     .allMatch(p->r.fps==null?!p.alive||p.left:!p.alive&&p.placement>0&&!p.left);

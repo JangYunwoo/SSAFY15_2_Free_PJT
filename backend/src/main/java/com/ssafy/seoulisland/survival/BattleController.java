@@ -24,7 +24,7 @@ public class BattleController {
     @PostMapping("/rooms/{id}/join") public Object join(@CurrentPlayer PlayerPrincipal me,@PathVariable UUID id,@RequestBody JsonNode body){return service.join(me,id,body.path("look"));}
     @PostMapping("/join") public Object joinCode(@CurrentPlayer PlayerPrincipal me,@RequestBody JsonNode body){return service.joinCode(me,body.path("code").asText(),body.path("look"));}
     @PostMapping("/practice") public Object practice(@CurrentPlayer PlayerPrincipal me,@RequestBody JsonNode body){return service.practice(me,body.path("look"),body.path("difficulty").asText("normal"),body.path("companion").asText(null),BattleFpsBridge.mapChoice(body));}
-    @PostMapping("/rooms/{id}/fps-session") public Object fpsSession(@CurrentPlayer PlayerPrincipal me,@PathVariable UUID id){return service.fpsSession(id,me.playerId());}
+    @PostMapping("/rooms/{id}/fps-session") public Object fpsSession(@CurrentPlayer PlayerPrincipal me,@PathVariable UUID id,@RequestBody JsonNode body){return service.fpsSession(id,me.playerId(),body.path("loadingId").asText());}
     @PostMapping("/rooms/{id}/rematch") public Object rematch(@CurrentPlayer PlayerPrincipal me,@PathVariable UUID id){return service.rematch(me,id);}
     @PostMapping("/rooms/{id}/leave") public Object leave(@CurrentPlayer PlayerPrincipal me,@PathVariable UUID id){service.leave(me.playerId(),id);return Map.of("ok",true);}
     @GetMapping("/artworks") public Object artworks(@CurrentPlayer PlayerPrincipal me){return Map.of("items",store.artworks(me.playerId()));}

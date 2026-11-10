@@ -20,7 +20,8 @@ import { FishShowcase } from './fishShowcase.js';
 import { Avatar } from './character.js';
 import { createAvatarLodProxy } from './avatarLodProxy.js';
 import { makeTaxiBoat } from './watertaxi.js';
-import { fishingGear, showcaseHeading, WATER_Y } from './worldSeaFishing.js';
+import { fishingGear, setBobberGlow, showcaseHeading, WATER_Y } from './worldSeaFishing.js';
+import { remoteBoatPose } from './boatFishing.js';
 import { remoteFishingPose } from './remoteFishingMotion.js';
 import { animateCaughtFish, buildCaughtFish, disposeCaughtFish } from './caughtFishMesh.js';
 import { ACTOR, PERSON } from './seoulMap.js';
@@ -322,7 +323,10 @@ export class Others {
       if (r.av.lodProxy.parent !== scene) scene.add(r.av.lodProxy);
       root.scale.setScalar(room ? 1 : r.place === 'boat' ? ACTOR : PERSON); // 수상택시 안은 지붕 아래로 (내 캐릭터와 같게)
       const onIsland = room ? r.place === room : SEEN_ON_ISLAND.has(r.place);
-      if (s && (hasRiders || transformNow)) root.position.set(s.x, s.y, s.z);
+      // 수상택시: 배 자리를 먼저 정하고 몸 높이를 배에 맞춤 (받은 y 는 0.25m 단위 · 배낚시는 앞갑판)
+      const boat = r.place === 'boat' && s ? remoteBoatPose(s, r.anim === 'fish', r.boatSail) : null;
+      if (s && r.place === 'boat' && r.anim !== 'fish') r.boatSail = boat; // 앉아 가던 마지막 배 자리 (배낚시 중에 씀)
+      if (s && (hasRiders || transformNow)) root.position.set(s.x, boat ? boat.riderY : s.y, s.z);
       // 동승자가 받는 빠른 차 자세(rc)는 일반 state보다 먼저 움직인다. 운전자 몸도 같은 자세를 써야
       // 차와 동승자만 앞서고 원래 운전자가 뒤따라오는 것처럼 보이지 않는다.
       const drivingCar = !r.on && shownCar?.d ? shownCar : null;
@@ -388,7 +392,7 @@ export class Others {
       r.tag.zzz.hidden = !r.away;
       this.fishFor(r, root.visible && r.anim === 'fish', s, t, now);
       r.showcase?.update(r.av, dt, t, root.visible && ['world', 'boat'].includes(r.place), !['world', 'boat'].includes(r.place));
-      this.boatFor(r, root.visible && r.place === 'boat', s);
+      this.boatFor(r, root.visible && !!boat, boat);
       this.carFor(r, show && !room, shownCar, me);
       const { text: baseTitle, style: racingTitle } = nameTagTitle(r.member); // 내 이름표와 같은 계산
       const title = withStatus(baseTitle, r.status); // 운전면허 교육 · 시험 · 불합격 · 재도전 · 합격 배지
@@ -455,13 +459,13 @@ export class Others {
     return best;
   }
 
-  boatFor(r, on, s) {
+  boatFor(r, on, b) {
     if (on && !r.boat) { r.boat = makeTaxiBoat(); this.world.scene.add(r.boat); }
     if (!r.boat) return;
     r.boat.visible = on;
     if (on) {
-      r.boat.position.set(s.x + Math.sin(s.yaw) * 0.55, s.y + 0.3, s.z + Math.cos(s.yaw) * 0.55);
-      r.boat.rotation.set(0, r.av.root.rotation.y, 0);
+      r.boat.position.set(b.x, b.y, b.z);
+      r.boat.rotation.set(0, b.heading, 0);
     }
   }
 
@@ -495,7 +499,14 @@ export class Others {
     const pose = remoteFishingPose(r.fishPhase || 'wait', (now - (r.fishPhaseAt ?? now)) / 1000, t);
     J.armR.rotation.x = pose.arm; J.armR.rotation.z = 0.05;
     const showingCatch = !!r.showcase?.fish;
-    g.rod.visible = g.bobber.visible = g.line.visible = !showingCatch;
+    g.rod.visible = !showingCatch;
+    // 멀어서 간략 모형(lodProxy)으로 그릴 때는 몸과 함께 낚싯대도 숨겨짐 → 줄 · 찌만 허공에 떠 보였음. 같이 숨김
+    const bodyShown = !r.av.lodProxy?.visible && !r.av.riderHidden;
+    g.bobber.visible = g.line.visible = !showingCatch && bodyShown;
+    if (!g.bobber.visible) return;
+    // 밤엔 내 찌처럼 케미가 형광 (engine 이 others.night 를 넣어 줌 · 바뀔 때만 칠함)
+    const glow = Math.round((this.night || 0) * 20) / 20;
+    if (g.glow !== glow) { g.glow = glow; setBobberGlow(g.bobber, glow); }
     r.av.root.updateMatrixWorld(true);
     g.tip.getWorldPosition(v3);
     if (pose.distance === 0) g.bobber.position.set(v3.x, v3.y - 0.55, v3.z);

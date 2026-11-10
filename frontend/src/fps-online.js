@@ -16,6 +16,7 @@ import { FpsBattleInterface } from './game/fps/battle-interface.js';
 import { battleSpectators, cycleBattleChoice, closestBattleLoot, battleWeaponSlots } from './game/fps/battle-play-state.js';
 import { call } from './api/v1.js';
 import { listenBattleUiSound } from './game/minigames/battleUiSound.js';
+import {BattleEntryLoading} from './game/minigames/battleEntryLoading.js';
 
 const canvas = document.getElementById('fps-canvas'), keys = new Set();
 const params=new URLSearchParams(location.search), battleId=params.get('battle');
@@ -32,6 +33,15 @@ const SESSION_KEY = 'dongle-fps-duel-v1';
 let presentation, room = null, status = 'closed', yaw = 0, pitch = 0, identity = '', eventCursor;
 let mapChange = Promise.resolve();
 let inputMode = 'mouse', fireHeld = false, firePressed = false, aimHeld = false, jumpPressed = false, reloadPressed = false;
+let graphicsPrepared=false,scenePresented=false,firstScenePreparing=false,loadedSent=false;
+const loading=battleId?new BattleEntryLoading({onExit:()=>{if(parent!==window&&room?.phase!=='playing')reportLoadFailure();else void leave();},onRetry:()=>location.reload()}):null;
+if(loading){loading.title.textContent='경기장을 준비하고 있어요';loading.exit.textContent='대기실로 돌아가기';performance.mark('fps-loading-start');}
+function reportLoadFailure(){if(battleId)parent.postMessage({type:'battle-fps-load-failed',loadingId:params.get('loadingId')},location.origin);}
+function reportLoaded(){
+  if(!battleId||!graphicsPrepared||!scenePresented||loadedSent||status!=='online'||room?.phase!=='loading')return;
+  loadedSent=true;
+  void client.request(`/rooms/${client.session.roomCode}/loaded`,{loadingId:room.loadingId}).catch(()=>{loadedSent=false;reportLoadFailure();});
+}
 let accumulator = 0, previous, disposed = false, lastPad = {}, rearm = true, wantedWeaponId = 'rifle';
 const preview = { tick:0,time:0,player:{...arena.spawn,pitch:0,vx:0,vy:0,vz:0,eyeHeight:PLAYER_RULES.standingEye,alive:true},rifle:{magazine:RIFLE_RULES.magazineSize,reserve:RIFLE_RULES.reserve,phase:'ready',reloadProgress:0},targets:[],stats:{shots:0,hits:0,kills:0},events:[] };
 const Interface=battleId?FpsBattleInterface:FpsDuelInterface;
@@ -44,8 +54,9 @@ const client = new FpsDuelClient({ onState:accept, onMap(map, current) {
   mapChange = mapChange.catch(() => {}).then(async () => {
     if (disposed || !current() || map.id === arena.id && presentation) return;
     presentation?.dispose(); presentation = null;
-    const next = await FpsPresentation.create(canvas,{...map,targets:[]});
+    const next = await FpsPresentation.create(canvas,{...map,targets:[]},{battle:!!battleId});
     if (disposed || !current()) { next.dispose(); return; }
+    if(battleId){loading?.setPhase(1);await next.prepare();if(disposed||!current()){next.dispose();return;}graphicsPrepared=true;performance.mark('fps-graphics-ready');performance.measure('fps-map-loading','fps-loading-start','fps-graphics-ready');parent.postMessage({type:'battle-fps-prepared'},location.origin);}
     presentation = next; arena = map;
     Object.assign(preview.player, arena.spawn); yaw=arena.spawn.yaw; pitch=0;
     ui.setMap(arena.id);
@@ -54,6 +65,8 @@ const client = new FpsDuelClient({ onState:accept, onMap(map, current) {
   return mapChange;
 }, onStatus(value) {
   status = value === 'connected' ? 'online' : value;
+  if(value==='reconnecting'){loadedSent=false;if(room&&['loading','countdown'].includes(room.phase))reportLoadFailure();}
+  reportLoaded();
   if (value === 'reconnecting') { clearInput(); lock.release(); }
   paint();
 }, onError(error) { if (client.session) ui.error('연결 상태를 확인하고 있어요. 복구되면 이어서 진행해요.'); } });
@@ -79,11 +92,11 @@ async function joinBattle(){
   if(joiningBattle)return;
   joiningBattle=true;ui.failed=false;ui.error('');paint();
   try{
-    const ticket=await call('POST',`/survival/battle/rooms/${encodeURIComponent(battleId)}/fps-session`,{});
+    const ticket=await call('POST',`/survival/battle/rooms/${encodeURIComponent(battleId)}/fps-session`,{loadingId:params.get('loadingId')});
     if(disposed)return;
     const result=await client.request('/battle/session',ticket,{session:null});
     if(!disposed)await client.start(result);
-  }catch(error){if(!disposed)ui.joinFailure(error.message);}
+  }catch(error){if(!disposed){ui.joinFailure(error.message);loading?.fail(error.message);reportLoadFailure();}}
   finally{joiningBattle=false;}
 }
 function observed(){
@@ -116,6 +129,11 @@ function accept(state) {
   if (disposed) return;
   const previousWeapons=me()?.weaponIds;
   room = state;
+  if(battleId&&graphicsPrepared){
+    if(room.phase==='playing')void loading?.reveal();
+    else if(['loading','countdown'].includes(room.phase)){loading?.setPhase(2);loading.status.textContent=room.phase==='countdown'?`${Math.ceil(room.countdown)}초 후 함께 시작해요`:`참가자 준비 ${room.loadedCount||0}/${room.loadingTotal||0}명 · 모두의 준비를 기다리고 있어요`;}
+    reportLoaded();
+  }
   const own = me();
   if(battleId){
     const offer=own?.pickupOffer;
@@ -305,6 +323,10 @@ function frame(now) {
   const localBeam = active ? client.previewBeam(input, presentation.queryPlayers()) : null;
   ui.root.dataset.motion=presentation.motionEnabled?'on':'off';
   presentation.render(view,dt,input,{active,localBeam,remoteBeams:client.remoteBeams(),selfId:eyeId,effectsActive:status==='online'&&room?.phase==='playing'&&!room.pausedForReconnect}); ui.setAim(!!input.aimHeld&&view.armed&&!['reloading','switching'].includes(actor.rifle.phase));
+  if(battleId&&graphicsPrepared&&own&&!scenePresented&&!firstScenePreparing){
+    firstScenePreparing=true;
+    void presentation.prepare().then(()=>{if(!disposed){scenePresented=true;reportLoaded();}}).catch(error=>{if(!disposed){loading?.fail(error.message);reportLoadFailure();}});
+  }
   requestAnimationFrame(frame);
 }
 async function boot() {
@@ -325,7 +347,7 @@ async function boot() {
 }
 function dispose() {
   if (disposed) return;
-  disposed=true; stopUiSound?.(); lock.dispose(); clearInput(); client.close(); presentation?.dispose(); ui.dispose();
+  disposed=true; loading?.dispose();stopUiSound?.(); lock.dispose(); clearInput(); client.close(); presentation?.dispose(); ui.dispose();
   for(const [type,handler] of listeners)removeEventListener(type,handler);
   document.removeEventListener('visibilitychange',visibility); canvas.removeEventListener('mousedown',mouseDown); canvas.removeEventListener('contextmenu',context);
 }

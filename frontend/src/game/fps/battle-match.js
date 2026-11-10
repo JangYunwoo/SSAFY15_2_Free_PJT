@@ -10,7 +10,7 @@ const ticks = seconds => Math.ceil(seconds / FIXED_DT);
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 const eyes = pose => ({ ...pose, y: pose.y + 1 });
 
-export async function createFpsBattle({ code, arena, roster, gameMode, zones, difficulty = 'normal', random = Math.random }) {
+export async function createFpsBattle({ code, arena, roster, gameMode, zones, difficulty = 'normal', random = Math.random, loadingId = null }) {
   const seats = new Map();
   const allied = (a, b) => gameMode === 'team' && seats.get(a).team === seats.get(b).team;
   const world = await createFpsWorld({ ...arena, targets: [] }, { canDamagePlayer: (a, b) => !allied(a, b) });
@@ -20,7 +20,14 @@ export async function createFpsBattle({ code, arena, roster, gameMode, zones, di
   const duration = zones.at(-1).end * clockScale;
   const mapScale = Math.max(1, ...arena.spawns.map(p => (Math.hypot(p.x, p.z) + 5) / zones[0].from));
   let tick = 0, played = 0, elapsed = 0, serial = 0, eventId = 0, offerSerial=0;
-  let phase = 'playing', assembling = true, endReason = null, winnerId = null, winnerTeam = null;
+  let phase = loadingId ? 'loading' : 'playing', assembling = true, endReason = null, winnerId = null, winnerTeam = null, countdownTicks = ticks(3);
+  const loaded = new Set();
+  const humans = () => [...seats.values()].filter(p => !p.bot);
+  function ready(id, attempt) {
+    const p=seats.get(id);
+    if(!loadingId||attempt!==loadingId||phase!=='loading'||!p?.connected||p.bot||p.left)return false;
+    loaded.add(id);return true;
+  }
   let center = world.lootGround(0,0) || arena.spawn || arena.spawns[0];
   const circles = zones.map(rule => {
     const start = center, angle = random() * 2 * Math.PI;
@@ -199,6 +206,7 @@ export async function createFpsBattle({ code, arena, roster, gameMode, zones, di
     emit({ type: 'finished', winnerId, winnerTeam, reason: endReason });
   }
   function leaveMany(ids) {
+    if(loadingId&&['loading','countdown'].includes(phase)&&ids.some(id=>seats.has(id))){phase='cancelled';return true;}
     if (phase !== 'playing') return false;
     for (const id of ids) {
       const p = seats.get(id);
@@ -213,6 +221,7 @@ export async function createFpsBattle({ code, arena, roster, gameMode, zones, di
     const p = seats.get(id);
     if (!p || p.left || p.bot) return false;
     if (p.connected !== connected) {
+      if(loadingId&&['loading','countdown'].includes(phase)&&!connected){phase='cancelled';loaded.delete(id);}
       p.connected = connected; p.awaySince = tick; p.queue = []; p.healEnd = 0;
       if (!connected) { p.pickupOffer=null;world.stopBeams(id); world.cancelPreparedAttacks(id); }
     }
@@ -273,6 +282,16 @@ export async function createFpsBattle({ code, arena, roster, gameMode, zones, di
   }
   function step() {
     tick++;
+    if(phase==='loading'){
+      if(humans().every(p=>p.connected&&!p.left&&loaded.has(p.id)))phase='countdown';
+      return;
+    }
+    if(phase==='countdown'){
+      if(humans().some(p=>!p.connected||p.left)){phase='cancelled';return;}
+      if(--countdownTicks>0)return;
+      phase='playing';assembling=false;emit({type:'started'});return;
+    }
+    if(phase==='cancelled')return;
     if (phase === 'finished') return;
     const expired = [...seats.values()].filter(p => !p.bot && !p.left && !p.connected && tick-p.awaySince >= ticks(30));
     if (expired.length) leaveMany(expired.map(p => p.id));
@@ -338,7 +357,7 @@ export async function createFpsBattle({ code, arena, roster, gameMode, zones, di
   }
 
   function report() {
-    return {phase,elapsed,endReason,players:[...seats.values()].map(p => ({id:p.id,hp:p.hp,kills:p.kills,damage:p.damage,
+    return {phase,elapsed,endReason,loadingId,loadedCount:loaded.size,loadingTotal:humans().length,countdown:countdownTicks*FIXED_DT,players:[...seats.values()].map(p => ({id:p.id,hp:p.hp,kills:p.kills,damage:p.damage,
       placement:p.placement,survived:p.hp>0?elapsed:p.survived,left:p.left,engaged:p.engaged}))};
   }
   function observerOptions(viewer) {
@@ -353,7 +372,7 @@ export async function createFpsBattle({ code, arena, roster, gameMode, zones, di
     const eye=observer && world.feet(observer.id);
     const visible=new Set(all.filter(p=>!viewer || p.id===viewer.id || allied(p.id,viewer.id) || p===observer ||
       (p.hp>0 && world.visibleFrom(observer.id,eyes(world.feet(p.id))))).map(p=>p.id));
-    return {mode:'battle',roomCode:code,mapId:arena.id,gameMode,phase,epoch:1,tick,time:elapsed,duration,
+    return {mode:'battle',roomCode:code,mapId:arena.id,gameMode,phase,epoch:1,tick,time:elapsed,duration,loadingId,loadedCount:loaded.size,loadingTotal:humans().length,countdown:countdownTicks*FIXED_DT,
       pausedForReconnect:assembling&&phase==='playing',winnerId,winnerTeam,endReason,observerId:observer?.id,zone:zoneAt(),
       walls:[...walls], loot:[...loot.values()].filter(item=>!eye||distance(eye,item)<45).map(({ammo,weaponId,...item})=>viewerId?item:{...item,weaponId}),
       projectiles:state.projectiles.filter(p=>!eye || distance(eye,p.position)<90 && (visible.has(p.actorId)||world.visibleFrom(observer.id,p.position))),
@@ -374,7 +393,7 @@ export async function createFpsBattle({ code, arena, roster, gameMode, zones, di
     const state=world.snapshot();
     return new Map(viewers.map(id=>[id,snapshot(id,state)]));
   }
-  return {step,snapshot,snapshots,report,action,setConnected,submitInput,leaveMany,leave:id=>leaveMany([id]),dispose:world.dispose};
+  return {step,snapshot,snapshots,report,ready,action,setConnected,submitInput,leaveMany,leave:id=>leaveMany([id]),dispose:world.dispose};
 }
 
 /** 봇 한 자리의 실력: 상주 에이전트면 서버가 준 skill (범위 안으로), 아니면 방 난이도 */

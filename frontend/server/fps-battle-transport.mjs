@@ -28,7 +28,7 @@ export async function readBody(req) {
 
 function validBattle(body) {
   const {roster,zones,gameMode,mapId}=body;
-  return ['garden','aurora','classic'].includes(mapId) && ['solo','team'].includes(gameMode) &&
+  return (body.loadingId===undefined||uuid.test(body.loadingId)) && ['garden','aurora','classic'].includes(mapId) && ['solo','team'].includes(gameMode) &&
     Array.isArray(roster) && roster.length>=2 && roster.length<=8 && roster.every(p=>p && uuid.test(p.id) &&
       typeof p.name==='string' && p.name.length>0 && p.name.length<=128 && typeof p.bot==='boolean' &&
       (gameMode==='team'?[1,2]:[0]).includes(p.team)) && new Set(roster.map(p=>p.id)).size===roster.length &&
@@ -48,6 +48,7 @@ export async function startBattleBridge({rooms,remove,maxRooms,internalHost,inte
     try {
       const body=await readBody(req);
       let room=rooms.get(code);
+      if(operation==='release'&&!room&&pending.has(code))room=await pending.get(code);
       if(!operation && !room) {
         if(!validBattle(body))return json(res,400,{error:'Invalid battle roster or rules'});
         if(!pending.has(code)) {

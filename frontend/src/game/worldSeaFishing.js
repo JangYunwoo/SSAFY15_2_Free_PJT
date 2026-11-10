@@ -5,6 +5,8 @@ import { armBite, armLive, biteNow, bobberOffset, createBite, hookChallenge, hoo
 import { catchCardHtml } from '../fishdex/fishArt.js';
 import { animateCaughtFish, buildCaughtFish, disposeCaughtFish } from './caughtFishMesh.js';
 import { poseShowcaseFish } from './fishShowcase.js';
+import { FISHING_CHECKING_TEXT, FISHING_LOST_TEXT, FISHING_RECONNECTING_TEXT, fishingErrorText, retryFishing } from './fishingErrors.js';
+import { stylize, U } from './toon.js';
 
 // 필드 낚시 (1101 #9): 힘 모으기 → 던지기 → 찌가 둥실 · 가짜 입질 톡톡 → 진짜 입질에 찌가 쑥 + 머리 위 "!" → 연타로 낚기.
 // 별도 미니게임 화면 없이 월드 장면에서 진행한다. 어종 · 길이 · 보상은 서버가 정하고 연타 결과도 서버가 다시 검증한다.
@@ -61,8 +63,10 @@ const withHint = (text, hint) => (text && typeof text === 'object' ? { ...text, 
 // 서버가 정한 입질까지 남은 시간 (초). 응답을 기다린 시간만큼 뺀다
 export const waitAfterServerBite = (biteInMs, elapsed) => Math.max(0, biteInMs / 1000 - (elapsed || 0));
 export const fishingTurnInput = (keys) => Number(keys.has('KeyA')) - Number(keys.has('KeyD'));
+// 낚싯대 · 찌 · 줄 재질은 섬처럼 지평선을 따라 휘게 (stylize · toon.js 의 y -= z² · uCurve)
+//  안 휘면 멀어질수록 섬 · 몸은 가라앉는데 낚시 도구만 제자리에 남아 머리 위로 떠올라 보였음
 function part(w, h, d, color, x, y, z, parent) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color }));
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), stylize(new THREE.MeshStandardMaterial({ color })));
   mesh.position.set(x, y, z);
   parent.add(mesh);
   return mesh;
@@ -70,6 +74,17 @@ function part(w, h, d, color, x, y, z, parent) {
 
 // 낚싯대(손에 쥠 · tip = 줄이 나가는 끝) · 찌 · 낚싯줄 — 내 낚시와 다른 주민의 낚시 모습(others.js)이 같이 씀
 const CHEM_DAY = new THREE.Color('#e8413a'), CHEM_NIGHT = new THREE.Color('#b6ff3c');
+// 스프라이트 셰이더엔 project_vertex 가 없어 stylize 대신 휘기만 따로 붙임 (찌 빛무리가 찌와 같이 가라앉게)
+function bentSprite(m) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uCurve = U.uCurve;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uCurve;')
+      .replace('gl_Position = projectionMatrix * mvPosition;', 'mvPosition.y -= mvPosition.z * mvPosition.z * uCurve;\n\tgl_Position = projectionMatrix * mvPosition;');
+  };
+  m.customProgramCacheKey = () => 'seoulisland-bent-sprite';
+  return m;
+}
 function glowHalo() {
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
@@ -83,7 +98,7 @@ function glowHalo() {
   g.fillStyle = grad;
   g.fillRect(0, 0, 64, 64);
   const tex = new THREE.CanvasTexture(c);
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 }));
+  const sprite = new THREE.Sprite(bentSprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })));
   sprite.scale.setScalar(0.7);
   sprite.name = 'halo';
   sprite.visible = false;
@@ -112,13 +127,15 @@ export function fishingGear() {
   part(0.13, 0.1, 0.13, '#ffffff', 0, 0, 0, bobber);
   part(0.13, 0.1, 0.13, '#e8413a', 0, 0.1, 0, bobber);
   // 찌 끝 케미(야광 막대): 낮엔 빨강, 밤엔 형광 연두로 빛나고 둘레에 빛무리 (setBobberGlow)
-  const chem = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.16, 0.045), new THREE.MeshBasicMaterial({ color: '#e8413a' }));
+  const chem = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.16, 0.045), stylize(new THREE.MeshBasicMaterial({ color: '#e8413a' })));
   chem.position.y = 0.23;
   chem.name = 'chem';
   bobber.add(chem);
   const halo = glowHalo();
   if (halo) { halo.position.y = 0.26; bobber.add(halo); }
-  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: '#f6f0e0' }));
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), stylize(new THREE.LineBasicMaterial({ color: '#f6f0e0' })));
+  // 점 두 개를 매 프레임 옮기는 줄: 처음 잰 경계 구가 그대로 남아 엉뚱한 곳 기준으로 잘리지 않게 컬링하지 않음
+  line.frustumCulled = false;
   bobber.visible = line.visible = false;
   return { rod, tip, bobber, line };
 }
@@ -391,6 +408,17 @@ export class WorldSeaFishing {
     }
   }
 
+  // 채팅으로 포커스를 넘길 때 누르기는 해제하되, 충전 중인 찌를 던지지는 않는다.
+  cancelInput() {
+    this.held = false;
+    if (this.phase !== 'charge') return;
+    this.phase = 'ready';
+    this.chargeT = this.power = 0;
+    this.armX = -0.9;
+    this.meter(null);
+    this.message(READY_TEXT);
+  }
+
   release() {
     this.held = false;
     if (this.phase !== 'charge') return;
@@ -453,12 +481,17 @@ export class WorldSeaFishing {
   /** 처음 당기기를 서버에 기록 (실시간 입질). 거절되면(일찍 · 늦게 · 달아남) 서버 안내로 끝낸다 */
   sendHook(expectOk) {
     const token = this.castToken;
-    const sent = Promise.resolve().then(() => this.onHook?.(this.fish));
+    const valid = () => token === this.castToken && this.active;
+    // 연결 문제면 같은 당기기를 다시 보낸다 (서버는 이미 당긴 던지기에 같은 성공 응답)
+    const sent = !expectOk ? Promise.resolve().then(() => this.onHook?.(this.fish))
+      : retryFishing(() => this.onHook?.(this.fish), {
+        stillValid: valid, onRetry: () => { if (this.phase === 'claim') this.message(FISHING_RECONNECTING_TEXT); },
+      });
     this.hookPromise = sent;
     sent.catch((error) => {
-      if (!expectOk || token !== this.castToken || !this.active || !['bite', 'claim'].includes(this.phase)) return;
+      if (!expectOk || !valid() || !['bite', 'claim'].includes(this.phase)) return;
       if (this.phase === 'claim') return; // land() 가 같은 오류를 받아 안내한다
-      this.pendingResult = { caught: false, text: error?.message || '물고기가 달아났어요. 다시 던져 보세요' };
+      this.pendingResult = { caught: false, text: fishingErrorText(error) };
       this.message(this.pendingResult.text);
       this.retrieve();
     });
@@ -474,14 +507,19 @@ export class WorldSeaFishing {
     this.message('끌어올리는 중…');
     const token = this.castToken;
     const result = hookResult(this.run);
-    Promise.resolve(this.hookPromise).then(() => this.onCatch?.(this.fish, result)).then((caught) => {
-      if (token !== this.castToken || !this.active) return;
-      if (!caught?.name || !Number.isInteger(caught.lengthCm)) throw new Error('어획 기록을 확인하지 못했어요');
+    const valid = () => token === this.castToken && this.active;
+    // 연타를 다 채운 뒤의 연결 문제는 바로 실패로 보이지 않고, 같은 castId · 같은 요청으로 먼저 다시 보낸다.
+    // 서버는 castId 마다 같은 Idempotency-Key 로 받으므로 다시 보내도 물고기가 두 번 생기지 않는다.
+    Promise.resolve(this.hookPromise).then(() => retryFishing(() => this.onCatch?.(this.fish, result), {
+      stillValid: valid, onRetry: () => this.message(FISHING_CHECKING_TEXT),
+    })).then((caught) => {
+      if (!valid()) return;
+      if (!caught?.name || !Number.isInteger(caught.lengthCm)) throw new Error(FISHING_LOST_TEXT);
       this.pendingResult = { caught: true, text: catchParts(caught, this.caught + 1), fish: caught };
       this.retrieve();
     }).catch((error) => {
       if (token !== this.castToken || !this.active) return;
-      this.pendingResult = { caught: false, text: error?.message || '생선 획득 기록을 저장하지 못했어요' };
+      this.pendingResult = { caught: false, text: fishingErrorText(error) };
       this.retrieve();
     });
   }

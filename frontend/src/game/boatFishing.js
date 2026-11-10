@@ -25,3 +25,27 @@ export const BOAT_DECK_RISE = 0.3 + 0.24;
 export function boatFishingDeck(b) {
   return { x: b.x + Math.sin(b.heading) * BOAT_DECK_FORWARD, y: b.y + BOAT_DECK_RISE, z: b.z + Math.cos(b.heading) * BOAT_DECK_FORWARD };
 }
+
+// 다른 사람 화면의 수상택시 (others.js · 관리자 따라가기): 받은 몸 자리로 배 자리를 되짚는다.
+//  앉아 갈 때: 몸 = 배 가운데 - 뱃머리 쪽 0.55 · 배 - 0.3 (engine taxi.riding) · 배낚시: 몸 = 앞갑판 (boatFishingDeck)
+//  받은 y 는 0.25m 단위라 그대로 쓰면 배가 물 위로 뜨거나 잠김 → 물 위 높이(BOAT_WATER_Y)에 두고, 다리 밑에서 확 낮아질 때만 받은 높이
+//  배낚시 중에는 배가 멈춰 있고 몸은 낚싯대 쪽을 봐서(yaw ≠ 뱃머리) 직전에 앉아 가던 배 자리(last)를 그대로 씀
+export const BOAT_WATER_Y = -0.12; // watertaxi.js 배 높이 (출렁임 뺌)
+const BOAT_SEAT_BACK = 0.55, BOAT_SEAT_DROP = 0.3, BOAT_SINK_SEEN = 0.4;
+export function remoteBoatPose(s, fishing, last = null) {
+  let x, z, heading, y;
+  if (fishing) {
+    const keep = last && Math.hypot(last.x + Math.sin(last.heading) * BOAT_DECK_FORWARD - s.x, last.z + Math.cos(last.heading) * BOAT_DECK_FORWARD - s.z) < 1.5;
+    heading = keep ? last.heading : s.yaw;
+    x = keep ? last.x : s.x - Math.sin(heading) * BOAT_DECK_FORWARD;
+    z = keep ? last.z : s.z - Math.cos(heading) * BOAT_DECK_FORWARD;
+    y = s.y - BOAT_DECK_RISE + BOAT_SEAT_DROP;
+  } else {
+    heading = s.yaw;
+    x = s.x + Math.sin(heading) * BOAT_SEAT_BACK;
+    z = s.z + Math.cos(heading) * BOAT_SEAT_BACK;
+    y = s.y + BOAT_SEAT_DROP;
+  }
+  const boatY = y < BOAT_WATER_Y - BOAT_SINK_SEEN ? y : BOAT_WATER_Y;
+  return { x, z, heading, y: boatY, riderY: boatY - BOAT_SEAT_DROP + (fishing ? BOAT_DECK_RISE : 0) };
+}
