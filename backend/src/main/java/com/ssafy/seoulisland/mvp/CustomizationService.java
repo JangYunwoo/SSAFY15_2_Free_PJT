@@ -40,14 +40,6 @@ public class CustomizationService {
      * 부위 id 를 입을 때 함께 벗는 것: 한벌옷을 입으면 상의 · 하의 (코스튬이면 아우터 · 모자 · 양말 · 신발까지),
      * 상의나 하의를 입으면 한벌옷, 아우터 · 모자 · 양말 · 신발을 입으면 입고 있던 코스튬 (프런트 customization.js wearPatch 와 같은 규칙)
      */
-    // 성별 옷 (gender m · f: 남자 수영 반바지 · 여자 크롭 수영복): 그 성별 캐릭터만 사고 입음 · 없으면 누구나 (프론트 wearableBy 와 같은 규칙)
-    private boolean wearable(UUID p,JsonNode item) {
-        String gender=item.path("gender").asText("");
-        return gender.isEmpty() || gender.equals(column(p,"base_look").path("gender").asText(""));
-    }
-    private void requireWearable(UUID p,JsonNode item) {
-        if(!wearable(p,item)) throw new ApiProblem(422,"GENDER_ONLY",("m".equals(item.path("gender").asText())?"남자":"여자")+" 캐릭터만 입을 수 있는 옷이에요.");
-    }
     private void exclusive(tools.jackson.databind.node.ObjectNode equipped,String slot,String id) {
         if("onepiece".equals(slot)) {
             equipped.remove("top"); equipped.remove("bottom");
@@ -263,7 +255,7 @@ public class CustomizationService {
             for(String s:OUTFIT_SLOTS) {
                 String item=outfit.path(s).asText("none");
                 if(bare(s,item)) equipped.remove(s);
-                else if(stock.containsKey(item) && s.equals(catalog.item(item).path("slot").asText()) && wearable(p,catalog.item(item))) equipped.put(s,item); // 성별이 다른 옷은 빼고
+                else if(stock.containsKey(item) && s.equals(catalog.item(item).path("slot").asText())) equipped.put(s,item);
                 else missing.add(item);
             }
             if(equipped.has("onepiece")) exclusive(equipped,"onepiece",equipped.path("onepiece").asText());
@@ -284,7 +276,6 @@ public class CustomizationService {
         if(!furniture && count!=1) throw new ApiProblem(400,"INVALID_COUNT","치장 아이템은 한 개만 소유할 수 있습니다.");
         return once(p,"CUSTOMIZATION_BUY",key,Map.of("itemId",id,"count",count),operation->{
             if(!furniture && stock(p).containsKey(id)) return view(p);
-            requireWearable(p,item);
             long cost=item.path("price").asLong()*count;
             int changed=db.sql("UPDATE players SET coin_balance=coin_balance-?,row_version=row_version+1,updated_at=now() WHERE id=? AND coin_balance>=?").params(cost,p,cost).update();
             if(changed!=1) throw new ApiProblem(422,"INSUFFICIENT_COINS","냥이 모자라요.");
@@ -314,7 +305,6 @@ public class CustomizationService {
             throw new ApiProblem(400,"INVALID_OUTFIT","전신 코스튬은 니트 · 아우터 · 모자 · 양말 · 신발과 함께 입을 수 없어요.");
         return once(p,"CUSTOMIZATION_CHECKOUT",key,new TreeMap<>(outfit),operation->{
             if(column(p,"base_look").isEmpty()) throw new ApiProblem(409,"LOOK_REQUIRED","먼저 캐릭터를 만들어 주세요.");
-            for(var e:outfit.entrySet()) if(!bare(e.getKey(),e.getValue())) requireWearable(p,catalog.item(e.getValue()));
             var stock=stock(p);
             List<String> buy=outfit.entrySet().stream().filter(e->!bare(e.getKey(),e.getValue()) && !stock.containsKey(e.getValue())).map(Map.Entry::getValue).distinct().toList();
             long total=0;
@@ -358,7 +348,6 @@ public class CustomizationService {
                 var item=catalog.item(id);
                 if(!slot.equals(item.path("slot").asText()) || !stock(p).containsKey(id)) throw new ApiProblem(422,"NOT_OWNED","보유한 아이템만 맞는 부위에 장착할 수 있습니다.");
                 if(slot.equals("hairItem") && !column(p,"base_look").path("type").asText().equals("human")) throw new ApiProblem(422,"HUMAN_ONLY","헤어는 사람 캐릭터 전용입니다.");
-                requireWearable(p,item);
                 exclusive(equipped,slot,id);
                 equipped.put(slot,id);
             }

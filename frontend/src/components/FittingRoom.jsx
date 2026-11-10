@@ -76,7 +76,7 @@ export default function FittingRoom({ engine, player }) {
     </section>
     <fieldset disabled={busy} style={{ border: 0, padding: 0, margin: 0 }}>
       <div className="shop-tabs">{SHOP_TABS.map(([s]) => <button key={s} type="button" className={`chip${slot === s ? ' on' : ''}`} onClick={() => setSlot(s)}>{t(slotKey(s))}</button>)}</div>
-      <div className="item-grid">{tabItems(slot, player.look.gender).filter((it) => !it.reward || inv[it.id]).map((it) => {
+      <div className="item-grid">{tabItems(slot).filter((it) => !it.reward || inv[it.id]).map((it) => {
         const on = outfit[it.slot] === it.id, own = !!inv[it.id];
         return <button key={it.id} type="button" className={`item-card${on ? ' sel' : ''}`} aria-pressed={on} onClick={() => tryOn(it.id)}>
           <ItemIcon id={it.id} fallback={icons[slot]} /><b>{nameOf(it)}</b>

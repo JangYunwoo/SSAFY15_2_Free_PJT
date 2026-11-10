@@ -125,7 +125,7 @@ public class FishingPaceGuard {
     public void verifyChallenge(byte[] stored, String provided) {
         if (!settings.requireChallenge() || stored == null) return;
         if (provided == null || provided.isBlank() || provided.length() > 100 || !MessageDigest.isEqual(stored, sha256(provided)))
-            throw new ApiProblem(409, CHALLENGE_CODE, "이번 낚시 기록을 확인할 수 없어요. 다시 던져 주세요.");
+            throw FishingLiveBite.lost(409, CHALLENGE_CODE, provided == null || provided.isBlank() ? "claim: challenge missing" : "claim: challenge mismatch", null);
     }
 
     private static byte[] sha256(String s) {
