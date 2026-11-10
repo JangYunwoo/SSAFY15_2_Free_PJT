@@ -68,11 +68,18 @@ class AquariumServiceTest {
         properties.saveLayout(w.account, space, version(w, space), items);
     }
 
-    UUID fish(Who w) {
+    UUID fish(Who w) { return fish(w, 6); }
+
+    UUID fish(Who w, int lengthCm) {
         UUID id = UUID.randomUUID();
-        db.sql("INSERT INTO sea_fish_catches(id,player_id,species_code,length_cm,status,caught_at) VALUES (?,?,'MINNOW',6,'OWNED',now())").params(id, w.player).update();
+        db.sql("INSERT INTO sea_fish_catches(id,player_id,species_code,length_cm,status,caught_at) VALUES (?,?,'MINNOW',?,'OWNED',now())")
+                .params(id, w.player, lengthCm).update();
         return id;
     }
+
+    void put(Who w, UUID space, UUID fish) { aquarium.put(w.account, space, UUID.randomUUID().toString(), new AquariumService.PutRequest(fish)); }
+
+    String putCode(Who w, UUID space, UUID fish) { return code(() -> put(w, space, fish)); }
 
     String status(UUID fish) { return db.sql("SELECT status FROM sea_fish_catches WHERE id=?").param(fish).query(String.class).single(); }
 
@@ -121,6 +128,62 @@ class AquariumServiceTest {
         assertThat(code(() -> aquarium.put(w.account, space, "p3", new AquariumService.PutRequest(extra)))).isEqualTo("AQUARIUM_FULL");
         assertThat(status(extra)).isEqualTo("OWNED");
         assertThat(aquarium.view(w.account, space).get("capacity")).isEqualTo(3);
+    }
+
+    @Test void bigFishTakeMoreRoomAndNeedABigEnoughTank() {
+        Who w = member();
+        UUID space = home(w);
+        place(w, space, "aquarium_small"); // 3칸 · 40cm 까지
+        UUID sixty = fish(w, 60), huge = fish(w, 200);
+        assertThat(putCode(w, space, sixty)).as("작은 수족관엔 60cm 안 들어감").isEqualTo("AQUARIUM_TOO_SMALL");
+        assertThat(putCode(w, space, huge)).isEqualTo("AQUARIUM_TOO_SMALL");
+        assertThat(status(huge)).isEqualTo("OWNED");
+
+        UUID a = fish(w, 25), b = fish(w, 35); // 1칸 + 2칸 = 3칸
+        put(w, space, a);
+        put(w, space, b);
+        assertThat(putCode(w, space, fish(w, 10))).as("칸이 꽉 참").isEqualTo("AQUARIUM_FULL");
+
+        // 3 + 10칸 · 큰 수족관은 길이 제한 없음 (큰 수족관 3×1 이 들어갈 빈자리를 찾아 놓음)
+        properties.purchaseFurniture(w.account, "aquarium_large", UUID.randomUUID().toString());
+        boolean placed = false;
+        for (double z = -3; z <= 3 && !placed; z += 0.5)
+            for (double x = -2; x <= 2 && !placed; x += 0.5) {
+                if (Math.abs(x) < 2 && Math.abs(z) < 1.1) continue; // 작은 수족관(0,0) 자리
+                double fx = x, fz = z;
+                placed = code(() -> properties.saveLayout(w.account, space, version(w, space), List.of(
+                        new PropertyService.Placement("aquarium_small", 0, 0, 0, 0, 0),
+                        new PropertyService.Placement("aquarium_large", fx, fz, 0, 0, 0)))) == null;
+            }
+        assertThat(placed).as("큰 수족관 놓을 자리").isTrue();
+        put(w, space, huge);  // 6칸
+        UUID one20 = fish(w, 120);
+        put(w, space, one20); // 4칸 → 큰 수족관 10칸 꽉 참
+        assertThat(putCode(w, space, fish(w, 90))).as("90cm(4칸)는 큰 수족관에만 → 자리 없음").isEqualTo("AQUARIUM_FULL");
+        Map<String, Object> view = aquarium.view(w.account, space);
+        assertThat(view.get("capacity")).isEqualTo(13);
+        assertThat(view.get("used")).isEqualTo(13);
+
+        // 작은 수족관만 남기면 큰 물고기가 갈 곳이 없음 → 배치 저장 막힘
+        assertThat(code(() -> properties.saveLayout(w.account, space, version(w, space),
+                List.of(new PropertyService.Placement("aquarium_small", 0, 0, 0, 0, 0))))).isEqualTo("AQUARIUM_NOT_EMPTY");
+        assertThat(status(huge)).isEqualTo("AQUARIUM");
+    }
+
+    @Test void packingRulesMatchTheClient() {
+        assertThat(AquariumRules.slots(30)).isEqualTo(1);
+        assertThat(AquariumRules.slots(30.5)).isEqualTo(2);
+        assertThat(AquariumRules.slots(80)).isEqualTo(2);
+        assertThat(AquariumRules.slots(150)).isEqualTo(4);
+        assertThat(AquariumRules.slots(350)).isEqualTo(6);
+        assertThat(AquariumRules.smallestTankFor(40)).isEqualTo("aquarium_small");
+        assertThat(AquariumRules.smallestTankFor(41)).isEqualTo("aquarium_medium");
+        assertThat(AquariumRules.smallestTankFor(400)).isEqualTo("aquarium_large");
+        // 큰 물고기부터, 들어갈 수 있는 가장 작은 수족관에
+        var at = AquariumRules.pack(List.of("aquarium_large", "aquarium_small"), List.of(
+                new AquariumRules.Fish("a", 10), new AquariumRules.Fish("b", 200), new AquariumRules.Fish("c", 35))).orElseThrow();
+        assertThat(at).containsExactly(1, 0, 1);
+        assertThat(AquariumRules.pack(List.of("aquarium_large"), List.of(new AquariumRules.Fish("a", 200), new AquariumRules.Fish("b", 160)))).isEmpty();
     }
 
     @Test void fishInTheAquariumCannotBeSold() {

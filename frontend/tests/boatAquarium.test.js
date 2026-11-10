@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { AQUARIUMS, aquariumCapacity, assignFish, swimPose, fishLength, seedOf, aquariumLod, AQUARIUM_LOD } from '../src/game/aquariumSwim.js';
+import { AQUARIUMS, aquariumCapacity, assignFish, swimPose, fishLength, seedOf, aquariumLod, AQUARIUM_LOD,
+  fishSlots, packFish, canAddFish, smallestTankFor, SLOT_STEPS, BIGGEST_SLOTS, FISH_SCALE } from '../src/game/aquariumSwim.js';
 import { pendingKeys } from '../src/game/pendingKeys.js';
 import { BOAT_AQUARIUM_ERROR, friendlyError } from '../src/api/boatAquariumApi.js';
 import { dockView } from '../src/game/boatDock.js';
@@ -19,14 +20,53 @@ test('수족관 수용량은 서버 AquariumRules · shared/items.json 과 같�
     assert.equal(ITEMS[id]?.aquarium, capacity, `items.json ${id}.aquarium`);
   }
   assert.equal(aquariumCapacity(['aquarium_small', 'aquarium_large', 'sofa']), 13);
+  // 길이 제한 · 칸 나누기도 서버와 같은 숫자
+  for (const [id, { maxCm }] of Object.entries(AQUARIUMS)) {
+    assert.match(java, new RegExp(`"${id}", ${Number.isFinite(maxCm) ? maxCm : 'Integer\\.MAX_VALUE'}\\)?[,)]`), `서버 ${id} 최대 길이`);
+  }
+  assert.match(java, new RegExp(`SLOT_STEPS = \\{${SLOT_STEPS.map(([cm, n]) => `\\{${cm}, ${n}\\}`).join(', ')}\\}`));
+  assert.match(java, new RegExp(`BIGGEST_SLOTS = ${BIGGEST_SLOTS};`));
 });
 
-test('물고기는 배치 순서대로 수족관을 채우고, 넘치면 마지막 수족관에 (사라지지 않음)', () => {
-  const fish = Array.from({ length: 11 }, (_, i) => ({ id: `f${i}` }));
+test('물고기 크기: 길이로 칸을 차지하고, 수족관마다 넣을 수 있는 최대 길이가 있다', () => {
+  assert.deepEqual([6, 30, 31, 80, 81, 150, 151, 350].map(fishSlots), [1, 1, 2, 2, 4, 4, 6, 6]);
+  assert.equal(smallestTankFor(40), 'aquarium_small');
+  assert.equal(smallestTankFor(41), 'aquarium_medium');
+  assert.equal(smallestTankFor(101), 'aquarium_large');
+  const small = ['aquarium_small'];
+  assert.equal(canAddFish(small, [], { id: 'a', lengthCm: 60 }), 'tooBig');
+  assert.equal(canAddFish(small, [{ id: 'a', lengthCm: 25 }, { id: 'b', lengthCm: 35 }], { id: 'c', lengthCm: 10 }), 'full', '1칸 + 2칸 = 3칸');
+  assert.equal(canAddFish([], [], { id: 'a', lengthCm: 10 }), 'none');
+  assert.equal(canAddFish(['aquarium_small', 'aquarium_large'], [], { id: 'a', lengthCm: 350 }), 'ok');
+  assert.equal(canAddFish(['aquarium_large'], [{ id: 'a', lengthCm: 200 }], { id: 'b', lengthCm: 160 }), 'full', '6칸 + 6칸 > 10칸');
+});
+
+test('나누기는 서버와 같은 순서: 큰 물고기부터, 들어갈 수 있는 가장 작은 수족관에', () => {
+  // AquariumServiceTest.packingRulesMatchTheClient 와 같은 예
+  assert.deepEqual(packFish(['aquarium_large', 'aquarium_small'], [{ id: 'a', lengthCm: 10 }, { id: 'b', lengthCm: 200 }, { id: 'c', lengthCm: 35 }]), [1, 0, 1]);
+  assert.equal(packFish(['aquarium_large'], [{ id: 'a', lengthCm: 200 }, { id: 'b', lengthCm: 160 }]), null);
+  const parts = assignFish(['aquarium_large', 'aquarium_small'], [{ id: 'a', lengthCm: 10 }, { id: 'b', lengthCm: 200 }]);
+  assert.deepEqual(parts.map((p) => p.map((f) => f.id)), [['b'], ['a']]);
+});
+
+test('못 나누는 예전 데이터도 물고기를 버리지 않고, 넘치면 마지막 수족관에', () => {
+  const fish = Array.from({ length: 11 }, (_, i) => ({ id: `f${i}`, lengthCm: 10 }));
   const parts = assignFish(['aquarium_small', 'aquarium_medium'], fish);
   assert.deepEqual(parts.map((p) => p.length), [3, 8]);
   assert.equal(parts.flat().length, 11);
   assert.deepEqual(assignFish([], fish), []);
+});
+
+test('보이는 크기: 모든 수족관이 같은 비율이라 큰 물고기가 더 크게 보인다', () => {
+  const { inner } = AQUARIUMS.aquarium_large;
+  assert.equal(fishLength(100, inner), 100 / 100 * FISH_SCALE);
+  assert.ok(fishLength(350, inner) > fishLength(100, inner) * 3);
+  assert.ok(fishLength(350, inner) <= inner.w * 0.7);
+  // 넣을 수 있는 가장 큰 물고기도 수조 폭 안
+  for (const { maxCm, inner: tank } of Object.values(AQUARIUMS)) {
+    const cm = Number.isFinite(maxCm) ? maxCm : 420;
+    assert.ok(fishLength(cm, tank) < tank.w, `${cm}cm`);
+  }
 });
 
 test('헤엄치는 물고기는 어느 순간에도 수조 밖으로 나가지 않는다', () => {
@@ -34,7 +74,7 @@ test('헤엄치는 물고기는 어느 순간에도 수조 밖으로 나가지 �
     for (const id of ['a', 'b', 'c', 'fish-123', 'zzz']) {
       for (const cm of [5, 30, 120, 400]) {
         const len = fishLength(cm, inner), seed = seedOf(id);
-        assert.ok(len > 0 && len <= inner.w * 0.4 + 1e-9, `길이 ${len}`);
+        assert.ok(len > 0 && len <= inner.w * 0.7 + 1e-9, `길이 ${len}`);
         for (let t = 0; t < 400; t += 0.37) {
           const p = swimPose(seed, t, inner, len);
           assert.ok(Math.abs(p.x) + len * 0.5 <= inner.w / 2 + 1e-6, `x ${p.x}`);
@@ -66,7 +106,7 @@ test('수족관 모형: 수족관 3종이 가구 모형에 있고, 물고기 모
   assert.match(index, /\.\.\.AQUARIUM_MODELS/);
   for (const id of Object.keys(AQUARIUMS)) assert.match(src, new RegExp(`${ITEMS[id].style}: build`));
   assert.match(src, /catch \{\s*return fallbackFish\(/);
-  assert.match(src, /list\.slice\(0, spec\.capacity\)/);
+  assert.match(src, /fitSlots\(list, spec\.capacity\)/);
   assert.match(src, /school\.visible = lod !== 'hidden'/);
 });
 

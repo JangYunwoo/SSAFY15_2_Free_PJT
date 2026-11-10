@@ -6,6 +6,7 @@ import { aquariumApi, friendlyError } from '../api/boatAquariumApi.js';
 import { newKey } from '../api/v1.js';
 import { GRADE_COLOR, GRADE_LABEL } from '../fishdex/fishDexView.js';
 import { pendingKeys } from '../game/pendingKeys.js';
+import { AQUARIUMS, canAddFish, fishSlots, smallestTankFor, usedSlots } from '../game/aquariumSwim.js';
 
 // 🐠 집 수족관: 수족관 앞에서 E → 수족관 물고기 · 가방 물고기. 주인만 넣기 · 꺼내기, 방문자는 구경만
 //  ui.aquarium = { spaceId, canEdit }. 넣기 · 꺼내기는 같은 물고기에 같은 key 를 다시 써서 (통신 재시도) 한 번만 바뀜
@@ -15,15 +16,21 @@ export default function AquariumPanel({ engine }) {
   return <Aquarium engine={engine} spaceId={st.spaceId} canEdit={st.canEdit} />;
 }
 
-const fishLabel = (f) => `${f.name}${f.lengthCm ? ` · ${Number(f.lengthCm).toFixed(1)}cm` : ''}`;
+const fishLabel = (f) => `${f.name}${f.lengthCm ? ` · ${Number(f.lengthCm).toFixed(1)}cm · ${fishSlots(Number(f.lengthCm))}칸` : ''}`;
+const tankLabel = (t) => {
+  const a = AQUARIUMS[t.itemId];
+  return `${a?.name || t.itemId} ${t.capacity}칸 · ${t.maxCm ? `${t.maxCm}cm까지` : '크기 제한 없음'}`;
+};
+// 가방 물고기 버튼: 넣을 수 있으면 '넣기', 아니면 왜 안 되는지
+const ADD_LABEL = { ok: '넣기', full: '자리 없음', tooBig: '너무 커요', none: '수족관 없음' };
 
-function FishRow({ f, action, busy, onClick }) {
+function FishRow({ f, action, busy, title, onClick }) {
   return (
     <li className="aquarium-fish">
       <span className="aquarium-dot" style={{ background: f.color || '#8fd3ff' }} aria-hidden="true" />
       <span className="aquarium-name">{fishLabel(f)}</span>
       {f.grade && <span className="aquarium-grade" style={{ color: GRADE_COLOR[f.grade] }}>{GRADE_LABEL[f.grade] || f.grade}</span>}
-      {action && <button type="button" className="btn" disabled={busy} onClick={onClick}>{action}</button>}
+      {action && <button type="button" className="btn" disabled={busy} title={title} onClick={onClick}>{action}</button>}
     </li>
   );
 }
@@ -61,7 +68,7 @@ function Aquarium({ engine, spaceId, canEdit }) {
       const r = kind === 'put' ? await aquariumApi.put(spaceId, f.id, k) : await aquariumApi.take(spaceId, f.id, k);
       keys.current.done(`${kind}:${f.id}`);
       if (kind === 'put') show(r);
-      else show({ ...tank, fish: r.fish, capacity: r.capacity ?? tank.capacity });
+      else show({ ...tank, fish: r.fish, capacity: r.capacity ?? tank.capacity, used: r.used });
       await loadBag();
       if (alive.current) setMsg(kind === 'put' ? `${f.name}을(를) 수족관에 넣었어요.` : `${f.name}을(를) 가방에 넣었어요.`);
     } catch (e) {
@@ -78,18 +85,21 @@ function Aquarium({ engine, spaceId, canEdit }) {
   }
 
   const fish = tank.fish || [];
-  const full = tank.state === 'ok' && fish.length >= (tank.capacity || 0);
+  const tankIds = (tank.tanks || []).map((t) => t.itemId);
+  const used = tank.used ?? usedSlots(fish);
+  const fit = (f) => canAddFish(tankIds, fish, f);
   return (
     <div className="shop-panel aquarium-panel" role="dialog" aria-label="수족관">
       <div className="shop-head">
         <b>🐠 수족관</b>
-        {tank.state === 'ok' && <span className="aquarium-count">{fish.length} / {tank.capacity}마리</span>}
+        {tank.state === 'ok' && <span className="aquarium-count">{fish.length}마리 · {used} / {tank.capacity}칸</span>}
         <button type="button" className="btn shop-x" onClick={() => { sfx.click(); engine.closeAquarium(); }}>닫기</button>
       </div>
       {tank.state === 'loading' && <p>불러오는 중…</p>}
       {tank.state === 'error' && <p role="alert">{tank.error}</p>}
       {tank.state === 'ok' && (
         <>
+          {!!tank.tanks?.length && <p className="aquarium-note">{tank.tanks.map(tankLabel).join(' / ')}</p>}
           <h4>수족관 안</h4>
           {fish.length ? (
             <ul className="aquarium-list">
@@ -104,10 +114,14 @@ function Aquarium({ engine, spaceId, canEdit }) {
               {bag.state === 'ok' && !bag.list.length && <p className="aquarium-empty">가방에 물고기가 없어요. 바다나 한강에서 낚아 오세요.</p>}
               {bag.state === 'ok' && !!bag.list.length && (
                 <ul className="aquarium-list">
-                  {bag.list.map((f) => <FishRow key={f.id} f={f} busy={!!busy || full} action={full ? '꽉 참' : '넣기'} onClick={() => move('put', f)} />)}
+                  {bag.list.map((f) => {
+                    const why = fit(f);
+                    const title = why === 'tooBig' ? `${AQUARIUMS[smallestTankFor(Number(f.lengthCm) || 0)].name}이 필요해요.` : undefined;
+                    return <FishRow key={f.id} f={f} busy={!!busy || why !== 'ok'} action={ADD_LABEL[why]} title={title} onClick={() => move('put', f)} />;
+                  })}
                 </ul>
               )}
-              <p className="aquarium-note">수족관에 넣은 물고기는 팔 수 없어요. 꺼내면 가방으로 돌아와요.</p>
+              <p className="aquarium-note">큰 물고기는 칸을 더 차지해요 (30cm까지 1칸 · 80cm까지 2칸 · 150cm까지 4칸 · 그보다 크면 6칸). 수족관에 넣은 물고기는 팔 수 없어요. 꺼내면 가방으로 돌아와요.</p>
             </>
           )}
         </>

@@ -3,7 +3,7 @@
 //  물고기는 집에 들어갈 때 수족관 API 로 받은 목록을 setFish(list) 로 넣는다 (interior.setAquariumFish).
 //  헤엄은 userData.tick(t, viewer): 멀면 덜 자주 움직이고, 아주 멀면 물고기를 숨긴다 (aquariumLod)
 import { THREE, box, cylinder, toonMat, glass, glowMat } from './kit.js';
-import { AQUARIUMS, swimPose, fishLength, seedOf, aquariumLod, GRADE_GLOW } from '../aquariumSwim.js';
+import { AQUARIUMS, swimPose, fishLength, fishSlots, seedOf, aquariumLod, GRADE_GLOW } from '../aquariumSwim.js';
 import { makeSeaFishModel } from '../seaFishModel.js';
 
 const _world = new THREE.Vector3();
@@ -26,6 +26,19 @@ function fishModel(f) {
   } catch {
     return fallbackFish(f.color || '#f2a65a');
   }
+}
+
+// 칸 수까지만 그림 (큰 물고기는 여러 칸) — 서버가 막지만 화면도 넘치게 그리지 않음
+function fitSlots(list, capacity) {
+  const out = [];
+  let used = 0;
+  for (const f of list) {
+    const n = fishSlots(Number(f.lengthCm) || 0);
+    if (used + n > capacity) continue;
+    used += n;
+    out.push(f);
+  }
+  return out;
 }
 
 function build(g, item) {
@@ -62,7 +75,7 @@ function build(g, item) {
   // 물고기 넣기 (집 수족관 API 목록 중 이 수조 몫). 예전 물고기는 치움 (모양 · 재질은 어종마다 같이 쓰므로 버리지 않음)
   g.userData.setFish = (list = []) => {
     school.clear();
-    fish = list.slice(0, spec.capacity).map((f) => {
+    fish = fitSlots(list, spec.capacity).map((f) => {
       const holder = new THREE.Group();
       const model = fishModel(f);
       const len = fishLength(f.lengthCm, inner);
@@ -70,7 +83,7 @@ function build(g, item) {
       holder.add(model);
       const glowColor = GRADE_GLOW[f.grade];
       if (glowColor) { // 높은 등급은 몸 뒤에 은은한 빛
-        const glow = new THREE.Mesh(new THREE.SphereGeometry(len * 0.45, 10, 8),
+        const glow = new THREE.Mesh(new THREE.SphereGeometry(Math.min(len * 0.45, inner.h * 0.45), 10, 8),
           toonMat({ color: glowColor, emissive: glowColor, emissiveIntensity: 0.6, transparent: true, opacity: 0.22, depthWrite: false }));
         holder.add(glow);
       }

@@ -35,7 +35,8 @@
 - 회수: 내린 뒤에만. 회수해야 다른 보트를 고를 수 있음.
 - 하선: 선착장 근처에서만. 연결이 끊기면 보트는 선착장으로 돌아가고 탑승이 풀림.
 - 수족관 물고기는 집 단위로 센다 (가구 id 는 배치를 저장할 때마다 바뀌므로). 수용량 = 그 집에 놓인 수족관 크기 합.
-  수족관을 치워서 수용량이 모자라면 배치 저장을 막는다 ("물고기를 먼저 꺼내 주세요").
+  수족관을 치우거나 바꿔서 물고기가 다 못 들어가면 배치 저장을 막는다 ("물고기를 먼저 꺼내 주세요").
+- 물고기 크기: 실제 길이로 칸을 차지하고, 수족관마다 넣을 수 있는 최대 길이가 있다 (아래 "물고기 크기").
 - 물 검사: 클라이언트 지도에서 뽑은 물 지도 `shared/water-mask.json` 을 서버(`fishing/WaterMask.java`)가 읽어 "지금 자리가 바다/한강인지" 확인.
 
 ### 숫자
@@ -46,9 +47,28 @@
 | 선착장 "근처" | 8칸 (서는 곳 · 배 대는 곳 · 뭍 중 가장 가까운 곳 기준) | `BoatService.PIER_REACH` |
 | 낚시 시작 가능 속도 | 0.3 이하 | 낚시 설정 `boatMooring.maxSpeed` (`FishingZones`) |
 | 낚는 중 "움직였다" | 0.3 × 3 = 0.9 넘음 | `FishingBoatService.MOVED_FACTOR` |
-| 수족관 수용량 | 작은 3 · 중간 6 · 큰 10 마리 | `AquariumRules.CAPACITY` · `aquariumSwim.js` `AQUARIUMS` · `items.json` `aquarium` |
+| 수족관 칸 수 | 작은 3 · 중간 6 · 큰 10 칸 | `AquariumRules.CAPACITY` · `aquariumSwim.js` `AQUARIUMS` · `items.json` `aquarium` |
 | 수족관 가격 · 크기 | 900냥 1×1 · 1800냥 2×1 · 3200냥 3×1 | `shared/items.json` |
 | 멀리 있는 수족관 | 9칸 넘으면 덜 자주 움직임 · 18칸 넘으면 물고기 숨김 | `aquariumSwim.js` `AQUARIUM_LOD` |
+
+### 물고기 크기
+| 물고기 길이 | 차지하는 칸 |
+|---|---|
+| 30cm 이하 | 1칸 |
+| 80cm 이하 | 2칸 |
+| 150cm 이하 | 4칸 |
+| 150cm 넘음 | 6칸 |
+
+| 수족관 | 칸 | 넣을 수 있는 최대 길이 |
+|---|---|---|
+| 작은 | 3 | 40cm |
+| 중간 | 6 | 100cm |
+| 큰 | 10 | 제한 없음 |
+
+- 어느 수족관에 들어가는지는 서버 `AquariumRules.pack` 과 클라이언트 `aquariumSwim.packFish` 가 같은 순서로 정한다:
+  큰 물고기부터 → 들어갈 수 있는 가장 작은 수족관 → 남는 칸이 적은 수족관 → 배치 순서. 다 못 넣으면 넣기(`AQUARIUM_FULL`) · 배치 저장(`AQUARIUM_NOT_EMPTY`)을 막는다.
+- 놓인 어느 수족관에도 길이가 안 맞으면 `AQUARIUM_TOO_SMALL` ("120cm 물고기는 큰 수족관에 넣을 수 있어요").
+- 화면: 모든 수족관이 같은 비율(실제 길이 × 0.5)로 그려 큰 물고기는 크게 보인다 (흑새치 350cm → 1.75m, 큰 수족관 폭 2.62m). 수족관 창은 `몇 마리 · 쓴 칸 / 전체 칸`, 물고기마다 칸 수, 못 넣는 물고기는 "너무 커요" · "자리 없음" 으로 보인다.
 
 ### 보트 상태 흐름
 ```
@@ -97,11 +117,12 @@
 | `FISH_BOAT_MOVED` | 409 | 낚는 중 배가 움직임 → 그 판 무효 |
 | `FISH_BOAT_LEFT` | 409 | 낚는 중 배에서 내림 → 그 판 무효 |
 | `AQUARIUM_NONE` | 409 | 집에 수족관이 없음 |
-| `AQUARIUM_FULL` | 409 | 수용량 넘음 |
+| `AQUARIUM_FULL` | 409 | 칸이 모자라 다 못 넣음 |
+| `AQUARIUM_TOO_SMALL` | 409 | 물고기가 놓인 수족관 길이 제한보다 큼 |
 | `AQUARIUM_FISH_REQUIRED` | 400 | 물고기를 안 고름 |
 | `FISH_NOT_IN_BAG` | 409 | 가방(`OWNED`)에 없는 물고기 넣기 |
 | `FISH_NOT_IN_AQUARIUM` | 404 | 수족관에 없는 물고기 꺼내기 |
-| `AQUARIUM_NOT_EMPTY` | 409 | 물고기 든 수족관을 치우는 배치 저장 |
+| `AQUARIUM_NOT_EMPTY` | 409 | 물고기가 다 못 들어가게 수족관을 치우거나 바꾸는 배치 저장 |
 
 안내 문장은 서버 `ApiProblem` 메시지와 클라이언트 `boatAquariumApi.js` `BOAT_AQUARIUM_ERROR` 두 곳에 있다
 (`frontend/tests/boatAquarium.test.js` 가 서버 코드마다 안내가 있는지 확인).
@@ -148,10 +169,10 @@
 | 파일 | 확인하는 것 |
 |---|---|
 | `backend/.../boat/BoatServiceTest` (postgres) | 그리기→고르기→꺼내기→타기→내리기→회수 · 두 번 꺼내도 한 척 · 고른 보트 · 선착장 필요 · 회수 전 바꾸기 금지 · 끊기면 선착장에 안전히 · 보트는 차 기능에 안 낌 · 배낚시는 진짜 물 + 멈춤 |
-| `backend/.../property/AquariumServiceTest` (postgres) | 넣기/꺼내기 정확히 한 번 · 수용량 · 수족관 물고기 판매 불가 · 주인만 · 자기 가방 물고기만 · 물고기 든 수족관 치우기 금지 |
+| `backend/.../property/AquariumServiceTest` (postgres) | 넣기/꺼내기 정확히 한 번 · 수용량 · 큰 물고기는 칸을 더 쓰고 맞는 수족관 필요 · 나누기 규칙 · 수족관 물고기 판매 불가 · 주인만 · 자기 가방 물고기만 · 물고기 든 수족관 치우기 금지 |
 | `backend/.../fishing/WaterMaskTest` | 선착장은 물 위 · 한강/바다는 낚시 가능, 땅/지도 밖은 불가 · 가까운 선착장 |
 | `backend/.../fishing/FishingBoatServiceTest` | 기존 배낚시 (진짜 물 좌표로 옮김) |
-| `frontend/tests/boatAquarium.test.js` | 수용량 서버와 같음 · 물고기 수조 밖으로 안 나감 · 멀면 덜 움직임/숨김 · 기본 물고기 · 재시도 키 · 오류 코드 숨김 · 모든 코드에 안내 · 선착장 메뉴 · 관리자 표 |
+| `frontend/tests/boatAquarium.test.js` | 칸 · 길이 제한 · 나누기 순서가 서버와 같음 · 큰 물고기가 크게 보임 · 물고기 수조 밖으로 안 나감 · 멀면 덜 움직임/숨김 · 기본 물고기 · 재시도 키 · 오류 코드 숨김 · 모든 코드에 안내 · 선착장 메뉴 · 관리자 표 |
 | `frontend/tests/ownBoat.test.js` | 꺼내기→타기 · 빨리 두 번 눌러도 한 번 · 재시도는 같은 키 · 다른 선착장 안내 · 내리기 실패 시 배에 그대로 · 계정 바뀌면 초기화 · 물 지도가 지금 지도와 같음 |
 
 postgres 시험은 `./gradlew postgresTest --tests ...` 로 돈다 (`test` 는 postgres 태그를 뺌).

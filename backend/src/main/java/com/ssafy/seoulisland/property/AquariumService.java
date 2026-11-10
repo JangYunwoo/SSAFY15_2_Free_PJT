@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.property;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -62,10 +63,21 @@ public class AquariumService {
                 already[0] = true; // 이미 이 수족관에 있음 → 그대로
                 return body(access);
             }
-            int capacity = capacity(spaceId);
-            if (capacity == 0) throw new ApiProblem(409, "AQUARIUM_NONE", "집에 수족관을 먼저 놓아 주세요.");
-            if (count(spaceId) >= capacity)
-                throw new ApiProblem(409, "AQUARIUM_FULL", "수족관이 꽉 찼어요. 더 큰 수족관을 놓거나 물고기를 꺼내 주세요.", Map.of("capacity", capacity));
+            List<String> tanks = placedAquariums(spaceId);
+            if (tanks.isEmpty()) throw new ApiProblem(409, "AQUARIUM_NONE", "집에 수족관을 먼저 놓아 주세요.");
+            Double length = bagFishLength(player, fishId);
+            if (length == null) throw new ApiProblem(409, "FISH_NOT_IN_BAG", "가방에 있는 물고기만 넣을 수 있어요.");
+            if (length > AquariumRules.maxCm(tanks)) {
+                String need = AquariumRules.smallestTankFor(length);
+                throw new ApiProblem(409, "AQUARIUM_TOO_SMALL",
+                        Math.round(length) + "cm 물고기는 " + TANK_NAME.get(need) + "에 넣을 수 있어요.", Map.of("lengthCm", length, "needs", need));
+            }
+            List<AquariumRules.Fish> fish = new ArrayList<>(fishSizes(spaceId));
+            fish.add(new AquariumRules.Fish(fishId.toString(), length));
+            if (AquariumRules.pack(tanks, fish).isEmpty())
+                throw new ApiProblem(409, "AQUARIUM_FULL", "수족관에 자리가 없어요. 더 큰 수족관을 놓거나 물고기를 꺼내 주세요.",
+                        Map.of("capacity", AquariumRules.capacity(tanks), "used", AquariumRules.usedSlots(fish) - AquariumRules.slots(length),
+                                "slots", AquariumRules.slots(length)));
             int moved = db.sql("""
                 UPDATE sea_fish_catches SET status = 'AQUARIUM', aquarium_space_id = ?, aquarium_at = now()
                 WHERE id = ? AND player_id = ? AND status = 'OWNED'
@@ -94,8 +106,10 @@ public class AquariumService {
             }
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("catchId", fishId);
-            out.put("fish", fishInSpace(spaceId));
+            List<Map<String, Object>> left = fishInSpace(spaceId);
+            out.put("fish", left);
             out.put("capacity", capacity(spaceId));
+            out.put("used", left.stream().mapToInt(m -> (Integer) m.get("slots")).sum());
             return out;
         });
         return new Outcome(result.status(), result.body(), replay || already[0]);
@@ -117,10 +131,31 @@ public class AquariumService {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("spaceId", access.spaceId());
         out.put("canEdit", access.canEdit());
+        List<Map<String, Object>> fish = fishInSpace(access.spaceId());
         out.put("capacity", AquariumRules.capacity(tanks));
-        out.put("tanks", tanks.stream().map(id -> Map.of("itemId", id, "capacity", AquariumRules.capacityOf(id))).toList());
-        out.put("fish", fishInSpace(access.spaceId()));
+        out.put("used", fish.stream().mapToInt(m -> (Integer) m.get("slots")).sum());
+        out.put("tanks", tanks.stream().map(id -> {
+            Map<String, Object> t = new LinkedHashMap<>();
+            t.put("itemId", id);
+            t.put("capacity", AquariumRules.capacityOf(id));
+            int max = AquariumRules.maxCmOf(id);
+            t.put("maxCm", max == Integer.MAX_VALUE ? null : max); // null = 제한 없음
+            return t;
+        }).toList());
+        out.put("fish", fish);
         return out;
+    }
+
+    static final Map<String, String> TANK_NAME = Map.of("aquarium_small", "작은 수족관", "aquarium_medium", "중간 수족관", "aquarium_large", "큰 수족관");
+
+    private Double bagFishLength(UUID player, UUID fishId) {
+        return db.sql("SELECT length_cm FROM sea_fish_catches WHERE id = ? AND player_id = ? AND status = 'OWNED'").params(fishId, player)
+                .query(Double.class).optional().orElse(null);
+    }
+
+    private List<AquariumRules.Fish> fishSizes(UUID spaceId) {
+        return db.sql("SELECT id, length_cm FROM sea_fish_catches WHERE aquarium_space_id = ? AND status = 'AQUARIUM'").param(spaceId)
+                .query((rs, i) -> new AquariumRules.Fish(rs.getString("id"), rs.getDouble("length_cm"))).list();
     }
 
     private List<String> placedAquariums(UUID spaceId) {
@@ -129,11 +164,6 @@ public class AquariumService {
     }
 
     int capacity(UUID spaceId) { return AquariumRules.capacity(placedAquariums(spaceId)); }
-
-    private long count(UUID spaceId) {
-        return db.sql("SELECT count(*) FROM sea_fish_catches WHERE aquarium_space_id = ? AND status = 'AQUARIUM'").param(spaceId)
-                .query(Long.class).single();
-    }
 
     private List<Map<String, Object>> fishInSpace(UUID spaceId) {
         return db.sql("""
@@ -150,6 +180,7 @@ public class AquariumService {
                 m.put("shape", rs.getString("shape"));
                 m.put("grade", rs.getString("grade"));
                 m.put("sizeClass", rs.getString("size_class"));
+                m.put("slots", AquariumRules.slots(rs.getDouble("length_cm")));
                 return m;
             }).list();
     }
