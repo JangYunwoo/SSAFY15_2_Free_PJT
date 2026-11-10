@@ -5,7 +5,7 @@ import { createDrawnVehicle, deleteDrawnVehicle, DRAWN_SAVE_COST } from '../api/
 import { uploadImage } from '../api/generationApi.js';
 import { boatApi, friendlyError } from '../api/boatAquariumApi.js';
 import { newKey } from '../api/v1.js';
-import { readImage } from '../vehicle/drawing3d/imageInput.js';
+import { ACCEPT, checkImageFile, readImage, UPLOAD_ERRORS } from '../vehicle/drawing3d/imageInput.js';
 import { boatBody } from '../vehicle/boatBody.js';
 
 // ⛵ 차고 · 보트 탭: 내 보트 목록(고르기 · 지우기) · 새 보트 그리기 → 3D 만들기 → 꾸미기 · 미리보기 → 이름 정하고 저장
@@ -21,6 +21,10 @@ export default function BoatGarage({ engine, member, onCoins }) {
   const [note, setNote] = useState('');
   const [board, setBoard] = useState(null);
   const [request, setRequest] = useState(null);
+  // 이미지 올리기 (자동차와 같은 검사 · 읽기): { blob, url, image } — 있으면 판 대신 이 이미지로 3D 보트를 만듦
+  const [upload, setUpload] = useState(null);
+  const fileRef = useRef(null);
+  useEffect(() => () => { if (upload?.url) URL.revokeObjectURL(upload.url); }, [upload]);
 
   const load = useCallback(async () => {
     try { setState(await boatApi.overview()); } catch (e) { setState({ error: friendlyError(e, '보트 목록을 불러오지 못했어요.') }); }
@@ -42,8 +46,26 @@ export default function BoatGarage({ engine, member, onCoins }) {
     try { await deleteDrawnVehicle(b.id); await load(); await engine?.boatRefresh?.(); setNote('보트를 지웠어요.'); }
     catch (e) { setNote(friendlyError(e, '보트를 지우지 못했어요.')); }
   }
+  // 이미지 파일: 형식(매직 바이트) · 크기 · 해상도를 먼저 보고, 통과하면 판 대신 이 이미지를 씀 (GaragePanel.pickFile 과 같음)
+  async function pickFile(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setNote('');
+    const head = await checkImageFile(file);
+    const r = head.ok ? await readImage(file, { checked: head }) : head;
+    if (!r.ok) { setNote(UPLOAD_ERRORS[r.code] || UPLOAD_ERRORS.decode); return; }
+    setUpload({ blob: file, url: URL.createObjectURL(file), image: r.image });
+  }
   async function build() {
-    if (!board || board.isEmpty()) { setNote('먼저 보트를 그려 주세요.'); return; }
+    if (upload) {
+      const { image, blob } = upload;
+      setNote('');
+      setRequest({ id: ++seq, load: async () => image, blob, view: 'side' });
+      setMode('build');
+      return;
+    }
+    if (!board || board.isEmpty()) { setNote('먼저 보트를 그리거나 이미지를 올려 주세요.'); return; }
     setNote('');
     const blob = await board.toBlob();
     setRequest({ id: ++seq, load: blobImage(blob), blob, view: 'side' });
@@ -60,7 +82,7 @@ export default function BoatGarage({ engine, member, onCoins }) {
           {state.error && <p role="alert">{state.error}</p>}
           {!state.loading && !state.error && (
             <>
-              <p className="garage-note">보트를 직접 그려 저장하고, 선착장에서 꺼내 바다로 나가 낚시해요. ({items.length}/{state.max || 5}척)</p>
+              <p className="garage-note">보트를 직접 그리거나 이미지로 만들어 저장하고, 선착장에서 꺼내 바다로 나가 낚시해요. ({items.length}/{state.max || 5}척)</p>
               {!!items.length && !state.active && <p className="garage-note">고른 보트는 선착장에서 E → '꺼내서 타기'로 타요.</p>}
               {state.active && <p className="garage-note">지금 띄운 보트: {state.active.pier?.name || ''} 선착장{state.active.aboard ? ' (타는 중)' : ''}. 다른 보트를 고르려면 먼저 회수해 주세요.</p>}
               <ul className="boat-list">
@@ -76,17 +98,27 @@ export default function BoatGarage({ engine, member, onCoins }) {
                 ))}
               </ul>
               <button type="button" className="btn green big" disabled={full} onClick={() => { setNote(''); setMode('draw'); }}>
-                {full ? '보트가 꽉 찼어요 (지운 뒤 그리기)' : '🎨 새 보트 그리기'}</button>
+                {full ? '보트가 꽉 찼어요 (지운 뒤 만들기)' : '🎨 새 보트 만들기 (그리기 · 이미지)'}</button>
             </>
           )}
         </>
       )}
       {mode === 'draw' && (
         <div className="boat-draw">
-          <p className="garage-note">옆에서 본 보트를 그려요. 색칠한 모양이 그대로 3D 보트 몸통이 돼요.</p>
-          <DrawCanvas onReady={setBoard} view="side" subject="ride" vehicleGuide={false} label="보트" />
+          <p className="garage-note">옆에서 본 보트를 그리거나 이미지를 올려요. 색칠한 모양이 그대로 3D 보트 몸통이 돼요.</p>
+          {upload && (
+            <div className="drawn-upload">
+              <img src={upload.url} alt="올린 보트 이미지" />
+              <button type="button" className="btn" onClick={() => setUpload(null)}>이미지 빼고 직접 그리기</button>
+            </div>
+          )}
+          <div className={upload ? 'hidden' : undefined}>
+            <DrawCanvas onReady={setBoard} view="side" subject="ride" vehicleGuide={false} label="보트" active={!upload} />
+          </div>
           <div className="boat-draw-actions">
+            <input ref={fileRef} type="file" accept={ACCEPT} className="hidden" onChange={pickFile} aria-label="보트 이미지 파일 고르기" />
             <button type="button" className="btn" onClick={() => setMode('list')}>취소</button>
+            <button type="button" className="btn" onClick={() => fileRef.current?.click()}>📁 이미지 올리기</button>
             <button type="button" className="btn green big" onClick={build}>3D 보트 만들기</button>
           </div>
         </div>
