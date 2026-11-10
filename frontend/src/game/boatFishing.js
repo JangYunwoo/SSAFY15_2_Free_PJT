@@ -25,3 +25,8 @@ export const BOAT_DECK_RISE = 0.3 + 0.24;
 export function boatFishingDeck(b) {
   return { x: b.x + Math.sin(b.heading) * BOAT_DECK_FORWARD, y: b.y + BOAT_DECK_RISE, z: b.z + Math.cos(b.heading) * BOAT_DECK_FORWARD };
 }
+
+// 위치 패킷의 y는 배 중심이 아니라 캐릭터 발 높이다. 낚시 때는 앞갑판, 운항 때는 좌석 높이에서 복원한다.
+export function boatYFromRider(y, fishing) {
+  return y + (fishing ? 0.3 - BOAT_DECK_RISE : 0.3);
+}

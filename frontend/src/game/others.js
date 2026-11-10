@@ -20,6 +20,7 @@ import { FishShowcase } from './fishShowcase.js';
 import { Avatar } from './character.js';
 import { createAvatarLodProxy } from './avatarLodProxy.js';
 import { makeTaxiBoat } from './watertaxi.js';
+import { boatYFromRider } from './boatFishing.js';
 import { fishingGear, showcaseHeading, WATER_Y } from './worldSeaFishing.js';
 import { remoteFishingPose } from './remoteFishingMotion.js';
 import { animateCaughtFish, buildCaughtFish, disposeCaughtFish } from './caughtFishMesh.js';
@@ -460,7 +461,7 @@ export class Others {
     if (!r.boat) return;
     r.boat.visible = on;
     if (on) {
-      r.boat.position.set(s.x + Math.sin(s.yaw) * 0.55, s.y + 0.3, s.z + Math.cos(s.yaw) * 0.55);
+      r.boat.position.set(s.x + Math.sin(s.yaw) * 0.55, boatYFromRider(s.y, r.anim === 'fish'), s.z + Math.cos(s.yaw) * 0.55);
       r.boat.rotation.set(0, r.av.root.rotation.y, 0);
     }
   }
