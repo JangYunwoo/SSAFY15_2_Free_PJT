@@ -63,7 +63,7 @@ class PokerDrainTest {
     @Test
     void 시간이_다_되면_남은_테이블을_닫는다() {
         var a = player();
-        service.create(a, "", true);
+        service.create(a, "방", false);
         assertThat(service.activeRooms()).isEqualTo(1);
         drain.endAll();
         assertThat(service.rooms).isEmpty();

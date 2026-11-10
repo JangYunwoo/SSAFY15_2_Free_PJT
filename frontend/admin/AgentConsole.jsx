@@ -10,6 +10,7 @@ import {
   lastFailureText, locationText, movementText, pageButtons, presenceText, progressCell, waitText, problemText, profileChangeLines, progressText, readListPrefs, saveListPrefs, talkLevel, validationLine,
 } from './agentAdminUx.js';
 import { PHASE_LABEL, actionsByPhase, loadObservation } from './agentObservation.js';
+import { DUTY_ACTIONS, DUTY_POLL_MS, dutyActionLabel, dutyChip, dutyLines, dutyRequestState, offDutyCommandHint } from './agentDutyUx.js';
 
 // ============================================================
 //  AI 에이전트 운영 화면 (로드맵 11단계 · 2026-11-07 터미널 2)
@@ -127,7 +128,7 @@ export function AgentConsole({ setError, onCreate, fixed = null, title = null, r
     const label = onDuty ? '출근' : '퇴근';
     setNotice(`${agent.nickname} ${label} 요청 중…`);
     call('POST', '/admin/agents/duty', { playerIds: [agent.playerId], onDuty, reason: autoReason(`${agent.nickname} ${label}`) })
-      .then(() => { setNotice(`${agent.nickname} ${label} 요청 완료 · 실행기가 최대 15초 안에 반영합니다.`); load(); })
+      .then(() => { setNotice(`${agent.nickname} 한 명만 ${label} 요청했어요 · 실제 반영은 상세 [운영 명령]의 출퇴근 상태에서 확인하세요.`); load(); })
       .catch((e) => { setNotice(''); setError(why(e)); });
   };
   const rename = async (agent) => {
@@ -185,7 +186,7 @@ export function AgentConsole({ setError, onCreate, fixed = null, title = null, r
                 <tr key={a.playerId} className={a.playerId === openId ? 'on' : ''} onClick={() => setOpenId(a.playerId)} tabIndex={0}
                   onKeyDown={(e) => { if (e.key === 'Enter') setOpenId(a.playerId); }}>
                   <td onClick={(e) => e.stopPropagation()}><input type="checkbox" aria-label={`${a.nickname} 선택`} checked={selected.has(a.playerId)} onChange={() => toggle(a.playerId)} /></td>
-                  <td><b>{a.nickname}</b>{a.forced ? <small className="muted"> · 지시 중</small> : null}
+                  <td><b>{a.nickname}</b> <span className={`duty-chip ${dutyChip(a).on ? 'on' : 'off'}`}>{dutyChip(a).text}</span>{a.forced ? <small className="muted"> · 지시 중</small> : null}
                     {p.severity !== 'none' && <> <span className={`warn-chip ${p.severity}`} title={(a.problemLabels || []).join(' · ')}>{p.text}</span></>}</td>
                   <td>{a.type || '-'}</td>
                   <td>{a.doing}</td>
@@ -197,7 +198,7 @@ export function AgentConsole({ setError, onCreate, fixed = null, title = null, r
                   <td>{a.lastActivityAt || a.lastSeenAt ? when(a.lastActivityAt || a.lastSeenAt) : '-'}</td>
                   <td>{presenceText(a)}</td>
                   <td className="agent-quick-actions" onClick={(e) => e.stopPropagation()}>
-                    <button type="button" onClick={() => changeDuty(a, !a.onDuty)}>{a.onDuty ? '퇴근' : '출근'}</button>
+                    <button type="button" aria-label={`${a.nickname} 한 명만 ${a.onDuty ? '퇴근' : '출근'}`} onClick={() => changeDuty(a, !a.onDuty)}>{a.onDuty ? '퇴근' : '출근'}</button>
                     <button type="button" className="ghost" onClick={() => rename(a)}>이름</button>
                     <button type="button" className="ghost danger" onClick={() => remove(a)}>삭제</button>
                   </td>
@@ -326,6 +327,7 @@ function SummaryTab({ row, obs, onChanged, setError }) {
       </ol>
       {obs.degraded && <p className="muted" role="status">{obs.degraded} — 목표 · 기억 기록으로 대신 보여 줍니다.</p>}
       {obs.aiMode && obs.aiMode !== 'AI' && <p className="muted">판단 AI 꺼짐 · {obs.aiMode === 'PROBE' ? '다시 켜는지 확인 중' : '규칙으로 동작'}</p>}
+      {offDutyCommandHint(row) && <p className="command-duty-hint" role="note">{offDutyCommandHint(row)}</p>}
       {(row.warnings || []).length > 0 && <div className="card inner warn">
         <b>문제 {row.warnings.length}개</b>
         {row.warnings.map((w) => (
@@ -360,13 +362,20 @@ function GoalsTab({ obs }) {
 }
 
 function MemoryTab({ obs, raw }) {
+  const promiseStatus = { PROPOSED: '제안', ACCEPTED: '수락', MEETING: '도착 대기', ACTIVE: '함께 하는 중', DONE: '완료', DECLINED: '거절', CANCELLED: '취소', FAILED: '실패' };
   return (
     <div>
       {obs.memories.length === 0 ? <p className="muted">기억이 아직 없어요.</p> : (
         <table><thead><tr><th>종류</th><th>요약</th><th>상대</th><th>출처</th><th>신뢰도</th><th>최근 사용</th></tr></thead>
           <tbody>{obs.memories.slice(0, 20).map((m, i) => <tr key={i}><td>{m.kind}</td><td>{m.summary}</td><td>{m.counterpart || '-'}</td><td>{m.source || '-'}</td><td>{m.trust || '-'}</td><td>{m.lastUsedAt ? when(m.lastUsedAt) : '-'}</td></tr>)}</tbody></table>
       )}
-      <p className="muted">인간관계: {(raw?.relations || []).map((r) => `${r.nickname} (${(r.kinds || []).map((k) => ({ friend: '친구', regular: '단골', rival: '라이벌', team: '팀' })[k]).join(' · ') || '아는 사이'})`).join(' · ') || '없음'}</p>
+      <h4>약속 상태</h4>
+      {(raw?.socialPlans || []).length === 0 ? <p className="muted">약속 기록 없음</p> : (
+        <table><thead><tr><th>상대/주최</th><th>활동</th><th>장소</th><th>시각</th><th>상태</th></tr></thead>
+          <tbody>{raw.socialPlans.slice(0, 20).map((p) => <tr key={p.id}><td>{p.creatorName || '-'}</td><td>{p.activity}</td><td>{p.place}</td>
+            <td>{p.scheduledAt ? when(p.scheduledAt) : '-'}</td><td>{promiseStatus[p.status] || p.status} · {p.response}</td></tr>)}</tbody></table>
+      )}
+      <p className="muted">인간관계: {(raw?.relations || []).map((r) => `${r.nickname} (${(r.kinds || []).map((k) => ({ friend: '친구', regular: '단골', rival: '라이벌', team: '팀' })[k]).join(' · ') || '아는 사이'} · 신뢰 ${r.trust ?? 50})`).join(' · ') || '없음'}</p>
       <p className="muted">민감한 원문(채팅 원문 · 개인정보)은 보여 주지 않고 요약만 남깁니다.</p>
     </div>
   );
@@ -427,6 +436,73 @@ function StoryPanel({ agent, onError }) {
   );
 }
 
+/**
+ * 운영 명령 · 이 에이전트 한 명 출퇴근 (2026-11-10): 지금 출근 · 지금 퇴근 · 자동 교대 복귀.
+ * POST /admin/agents/duty 에 이 에이전트 ID 하나만 보낸다 (모두 출근 · 모두 퇴근과 다름: 다른 에이전트는 그대로).
+ * 상태는 GET /admin/agents/{id}/duty 로 접속 여부 / 출근 여부 / 실행기 반영 여부를 나눠 보여 주고,
+ * 요청 뒤 최대 15초 동안 다시 읽어 "출근 완료" 또는 "출근 요청됨 · 실행기 미응답"으로 끝낸다.
+ */
+export function DutyControls({ row, onChanged, setError }) {
+  const [status, setStatus] = useState(null);
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const watch = useRef(0);
+  const read = useCallback(() => call('GET', `/admin/agents/${row.playerId}/duty`).then((s) => { setStatus(s); return s; }), [row.playerId]);
+  useEffect(() => {
+    watch.current += 1;
+    setStatus(null); setResult(null);
+    read().catch(() => {});
+    return () => { watch.current += 1; };
+  }, [read]);
+  const follow = (want, mine, started) => {
+    const tick = () => {
+      if (watch.current !== mine) return;
+      read().catch(() => null).then((s) => {
+        if (watch.current !== mine) return;
+        const r = dutyRequestState(s, want, Date.now() - started);
+        setResult(r);
+        if (r.done) { onChanged?.(); return; }
+        window.setTimeout(tick, DUTY_POLL_MS);
+      });
+    };
+    tick();
+  };
+  const change = (want) => {
+    const mine = ++watch.current;
+    const label = dutyActionLabel(want);
+    setBusy(true);
+    setResult({ kind: 'waiting', text: `${label} 요청 중…`, done: false });
+    call('POST', '/admin/agents/duty', { playerIds: [row.playerId], onDuty: want, reason: autoReason(`${row.nickname} 한 명 ${label}`) })
+      .then(() => { onChanged?.(); follow(want, mine, Date.now()); })
+      .catch((e) => { if (watch.current === mine) setResult(null); setError(why(e)); })
+      .finally(() => setBusy(false));
+  };
+  const lines = dutyLines(status);
+  const hint = offDutyCommandHint(status ? { onDuty: status.onDuty, status: status.enabled === false ? '꺼짐' : row.status } : row);
+  const tone = (kind) => (kind === 'error' ? 'error' : kind === 'ok' ? 'ok' : 'muted');
+  return (
+    <div className="duty-controls" role="group" aria-label={`${row.nickname} 한 명 출퇴근`}>
+      <b>출퇴근 · {row.nickname} 한 명만</b>
+      {lines ? (
+        <ul className="duty-lines">
+          <li><span>접속 여부</span> <b className={lines.presence.ok ? 'ok' : 'muted'}>{lines.presence.text}</b></li>
+          <li><span>출근 여부</span> <b className={lines.duty.ok ? 'ok' : 'muted'}>{lines.duty.text}</b></li>
+          <li><span>실행기 반영 여부</span> <b className={tone(lines.runner.kind)}>{lines.runner.text}</b></li>
+        </ul>
+      ) : <small className="muted">출퇴근 상태 불러오는 중…</small>}
+      <div className="row">
+        {DUTY_ACTIONS.map((a) => (
+          <button type="button" key={a.key} className={a.key === 'in' ? '' : 'ghost'} disabled={busy} onClick={() => change(a.onDuty)}>{a.label}</button>
+        ))}
+        <button type="button" className="ghost" onClick={() => read().catch((e) => setError(why(e)))}>상태 새로고침</button>
+      </div>
+      {result && <p role="status" className={`duty-result ${tone(result.kind)}`}>{result.text}</p>}
+      {hint && <small className="command-duty-hint">{hint}</small>}
+      <small className="muted">이 버튼은 {row.nickname} 한 명만 바꾸고 자동 교대 · 관리자 고정보다 우선합니다. 전체를 바꾸는 모두 출근 · 모두 퇴근은 [출퇴근 · 인원] 화면에 있고, 그걸 고르면 개별 설정은 풀립니다.</small>
+    </div>
+  );
+}
+
 /** 상세 맨 위 운영 명령 메뉴 하나: 한 번 실행 · 강제 지시 해제 · 켜기/끄기 · 성향 조정 · 개인 출퇴근 */
 function OpsMenu({ row, raw, onChanged, setError }) {
   const control = async (body, label) => {
@@ -455,13 +531,13 @@ function OpsMenu({ row, raw, onChanged, setError }) {
   };
   const disabled = row.status === '꺼짐';
   return (
-    <details className="ops-menu"><summary>운영 명령 ▾</summary>
+    <details className="ops-menu" open><summary>운영 명령 ▾</summary>
+      <DutyControls row={row} onChanged={onChanged} setError={setError} />
       <div className="ops-menu-items">
         <button type="button" className="ghost" onClick={once}>한 번 실행</button>
         <button type="button" className="ghost" onClick={clear} disabled={!row.forced}>강제 지시 해제</button>
         <button type="button" className="ghost" onClick={tune}>성향 조정</button>
         <button type="button" className="ghost" onClick={() => control({ settings: { enabled: disabled } }, disabled ? '켜기' : '끄기 (중지)')}>{disabled ? '켜기' : '중지 (끄기)'}</button>
-        <small className="muted">출퇴근은 [출퇴근 · 인원] 화면의 관리자 고정이 개인 설정보다 우선합니다.</small>
       </div>
     </details>
   );

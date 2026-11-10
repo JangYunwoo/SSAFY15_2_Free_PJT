@@ -30,7 +30,6 @@ import { Tour, VIEW as TOUR_VIEW } from './tour.js';
 import { U, WORLD_CURVE, basic, distanceCullExemptMaterial } from './toon.js';
 import { WORLD_RENDER_DISTANCE, beyondDistance, isWorldSkyObject, usesWorldHorizon } from './worldHorizon.js';
 import { shownOnlyWhenBent, worldBoundingSphere } from './bentCulling.js';
-import { createClickMovementMarker, placeClickMovementMarker } from './clickMovement.js';
 import { FP_CURVE, FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
 import { ui, toast, mailPopup, questCompleted } from './ui.js';
 import { focusGame, isTextEntry, leaveDialogOnMove, reclaimHudInput } from './inputFocus.js';
@@ -100,6 +99,7 @@ import { FishShowcase } from './fishShowcase.js';
 import { WorldSeaFishing, fishingTurnInput, fishingGiftCard } from './worldSeaFishing.js';
 import { pickGuestSeaFish } from './seaFishCatalog.js';
 import { fishingApi } from '../api/fishingApi.js';
+import { FishingRodCare } from './fishingRodCare.js';
 import { cabPlaces, cabPlacesForProperties } from './cabDestinations.js';
 import { FruitQuest } from './quest.js';
 import { StoryQuests } from './storyQuest.js';
@@ -110,7 +110,7 @@ import { mainStory } from './mainStory.js';
 import { createLicenseTestRun, LICENSE_KIOSK } from './licenseTestRun.js';
 import { LICENSE_RENTAL_COLOR } from './licenseTest.js';
 import { createLicenseRental } from './licenseRental.js';
-import { playedGames, minigameName, isCameraGame, HAND_BONUS_BADGE, CAMERA_BONUS } from './cameraGames.js';
+import { playedGames, minigameName } from './cameraGames.js';
 import { gameApi } from '../api/gameApi.js';
 import { retryJob as retryGenerationJob } from '../api/generationApi.js';
 import { HOST_CHOICES, HOST_KEYS, MEMBER_HOST_CHOICES, MEMBER_HOST_KEYS, ASK_LABEL, choiceKey } from './npcResidents.js';
@@ -573,7 +573,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const seaFishing = new WorldSeaFishing(world.scene, floaters, async (fish, hook) => {
     const owner = save.playerId, castToken = seaFishing.castToken;
     const caught = save.member ? await fishingApi.claim(fish.castId, hook, fish.challenge) : fish; // hook: "!" 연타 결과 (서버가 다시 검증)
-    if (caught.pace?.message) toast(caught.pace.message); // 낚시 속도 경고 · 쉬어가기 안내 (FishingPaceGuard)
+    if (save.playerId === owner && seaFishing.castToken === castToken) seaFishing.rodCare.caught(caught);
     const dex = (S.dex ||= {});
     dex[caught.name] = Math.max(dex[caught.name] || 0, caught.lengthCm);
     save.persist();
@@ -587,6 +587,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (save.member && !save.authenticated) throw new Error('다시 로그인하면 생선을 보관할 수 있어요');
     return save.member ? fishingApi.cast(spot ? { x: spot.x, z: spot.z, water: spot.water || 'sea' } : null) : pickGuestSeaFish();
   }, world.map, () => world.piers);
+  seaFishing.rodCare = new FishingRodCare(seaFishing, () => save.member ? fishingApi : null);
+  seaFishing.onCancel = fish => save.member && fish?.castId ? fishingApi.cancelCast(fish.castId) : null;
   // 실시간 입질: 처음 당기기 기록 · 신호를 놓쳤을 때 확인 (회원만 — 손님 체험은 화면 안에서 끝남)
   seaFishing.onHook = fish => (save.member && fish?.liveBite ? fishingApi.hook(fish.castId) : null);
   seaFishing.onPoll = fish => (save.member && fish?.liveBite ? fishingApi.signal(fish.castId) : null);
@@ -1278,6 +1280,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   function openChat() {
     if (!net.online) { toast(net.kicked ? '연결이 끊겼어요. 새로고침하면 다시 들어갈 수 있어요' : '서버와 연결되어 있을 때만 채팅할 수 있어요'); return; }
     keys.clear(); hideHint();
+    if (seaFishing.active) seaFishing.cancelInput();
     if (ui.get().chatHidden) {
       prefs.set(CHAT_HIDDEN, undefined);
       ui.set({ chatHidden: false });
@@ -1604,6 +1607,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) api.snapPhoto(); return; }
     }
     if (mode === 'world' && seaFishing.active) {
+      if (ui.get().chatOpen) return;
+      if (e.code === 'Enter' && !e.repeat) { e.preventDefault(); openChat(); return; }
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (e.code === 'KeyA' || e.code === 'KeyD') { keys.add(e.code); e.preventDefault(); }
       if (e.code === 'Space' && !e.repeat) seaFishing.press();
@@ -1733,8 +1738,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       else if (!e.repeat && !resultOpen && mini.state !== 'choose') mini.keyDown(e.code, e);
     }
   }
-  const onKeyUp = (e) => { keys.delete(e.code); if (ui.get().authExpired) return; if (mode === 'world' && seaFishing.active && e.code === 'Space') seaFishing.release(); if (mode === 'mini') mini.keyUp(e.code); if (e.code === 'KeyE') coop.release(true); };
-  const onBlur = () => { worldFocused=false; keys.clear(); stick=null; cancelCanvasDrag(); coop.release(); if (seaFishing.active) endSeaFishing(); if (mode === 'mini') mini?.cancelInput?.(); };
+  const onKeyUp = (e) => { keys.delete(e.code); if (ui.get().authExpired) return; if (mode === 'world' && seaFishing.active && !ui.get().chatOpen && !isTextEntry(e.target) && e.code === 'Space') seaFishing.release(); if (mode === 'mini') mini.keyUp(e.code); if (e.code === 'KeyE') coop.release(true); };
+  const onBlur = () => { worldFocused=false; keys.clear(); stick=null; cancelCanvasDrag(); coop.release(); if (seaFishing.active) seaFishing.cancelInput(); if (mode === 'mini') mini?.cancelInput?.(); };
   const onFocus = () => { worldFocused=true; };
   const onWheel = (e) => {
     if (ui.get().authExpired) return;
@@ -1751,7 +1756,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     else if (mode === 'interior' && interior?.view && interior.view.wheel(e.deltaY)) ui.set({ firstPerson: interior.view.fp });
   };
   const onPointerMoveWin = (e) => { if (ui.get().authExpired) return; if (mode === 'mini') mini.pointer(e, innerWidth, innerHeight); };
-  const onPointerUpWin = (e) => { if (ui.get().authExpired) return; if (mode === 'world' && seaFishing.active && e.button === 0) seaFishing.release(); if (mode === 'mini') mini.pointerUp(e, innerWidth, innerHeight); };
+  const onPointerUpWin = (e) => { if (ui.get().authExpired) return; if (mode === 'world' && seaFishing.active && !ui.get().chatOpen && e.button === 0) seaFishing.release(); if (mode === 'mini') mini.pointerUp(e, innerWidth, innerHeight); };
   // 개발 서버 전용 F8 졸기 미리 보기: 다시 F8 · 아무 키나 누르면 깸 (onKeyDown 은 tests/input-focus 가 소스만 떼어 돌려서 밖에 둠)
   const onDozeKey = (e) => { if (e.code !== 'F8') { devDoze = false; return; } e.preventDefault(); if (!e.repeat) devDoze = !devDoze; };
   if (import.meta.env.DEV) addEventListener('keydown', onDozeKey);
@@ -1801,7 +1806,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       // 단계 안내 버튼은 김싸피가 현재 대사를 끝까지 말한 뒤에만 답변으로 보여 준다.
       onboarding: last && dialog.lookCode === 'rangi' ? dialog.onboarding || null : null, // 김싸피 창에만 (다른 주민 창에 붙으면 고르기 버튼을 덮음)
       progress: dialog.choice ? dialog.progress || null : null,
-      bonus: dialog.choice?.kind === 'minigame' && isCameraGame(dialog.choice.game) ? HAND_BONUS_BADGE : null,
+      bonus: null,
       report: !!dialog.talk && last && !dialog.thinking && !!dialog.lastReply && !dialog.lastReply.reported && save.member && save.authenticated } });
   }
   // LLM NPC 대화창 버튼 (설계 10-1): row 늘 있는 줄 · suggest 대답에서 나온 제안 · list 펼친 목록(▸) · hint 줄 아래 한 줄. 생각하는 중엔 안 보임
@@ -3305,6 +3310,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const onDown = (e) => {
     if (ui.get().authExpired || ui.get().exitConfirm || ui.get().casino || firstTutorialBlocksPointer()) return;
     if (mode === 'world' && homePlacing?.preparing) return;
+    if (mode === 'world' && seaFishing.active && ui.get().chatOpen) { api.closeChat(); return; }
     canvas.focus({ preventScroll: true });
     if (mode === 'interior' && decorRoom) { // 홈데코 내 방 미리보기: 끌면 방 안을 빙 돌아봄
       Object.assign(drag, { on: true, x: e.clientX, y: e.clientY, spin: false, pointerId: e.pointerId });
@@ -3361,7 +3367,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const onUp = (e) => {
     if (ui.get().authExpired) { cancelCanvasDrag(); return; }
     if (firstTutorialBlocksPointer()) { cancelCanvasDrag(); return; }
-    if (mode === 'world' && seaFishing.active) { if (e.button === 0) seaFishing.release(); return; }
+    if (mode === 'world' && seaFishing.active) { if (!ui.get().chatOpen && e.button === 0) seaFishing.release(); return; }
     if (!drag.on) return;
     const wasSpin = drag.spin;
     cancelCanvasDrag(false);
@@ -3369,8 +3375,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (wasSpin) { interior?.releaseMirror(performance.now() - drag.mt > 100); return; }
     if (mode === 'world' && e.type === 'pointerup' && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6 && performance.now() - drag.t < 500) {
       if (dialog) interact();
-      else if (taxi.riding) sailToPointer(e.clientX, e.clientY);
-      else followAtPointer(e.clientX, e.clientY);
+      else if (!taxi.riding) followAtPointer(e.clientX, e.clientY);
     }
   };
   const onCtx = (e) => e.preventDefault();
@@ -3380,29 +3385,6 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   canvas.addEventListener('pointercancel', onUp);
   canvas.addEventListener('lostpointercapture', cancelCanvasDrag);
   canvas.addEventListener('contextmenu', onCtx);
-
-  // 배에서 탭한 수면 좌표를 찾는다 (휘는 지평선을 따라 광선을 조금씩 내려 보냄).
-  function sailToPointer(cx, cy) {
-    if (homePlacing || subway || cab || tour) return;
-    const rc = canvas.getBoundingClientRect();
-    camera.updateMatrixWorld();
-    const v = new THREE.Vector3((cx - rc.left) / rc.width * 2 - 1, -((cy - rc.top) / rc.height * 2 - 1), 0.5).applyMatrix4(camera.projectionMatrixInverse).normalize();
-    const c = U.uCurve.value, q = new THREE.Vector3();
-    const surfaceY = () => -0.4;
-    const wy = (t) => { const z = v.z * t; q.set(v.x * t, v.y * t + c * z * z, z).applyMatrix4(camera.matrixWorld); return q.y - surfaceY(q.x, q.z); };
-    let prev = 0.5, hit = -1;
-    for (let t = 0.5; t < 260; t += 0.5) { if (wy(t) <= 0.05) { hit = t; break; } prev = t; }
-    if (hit < 0) return;
-    let lo = prev, hi = hit;
-    for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (wy(m) <= 0.05) hi = m; else lo = m; }
-    wy(hi);
-    if (!world.boatNav(q.x, q.z)) { toast('배는 물 위로만 갈 수 있어요'); return; }
-    if (boatGuide?.automatic) boatAutoManual();
-    taxi.sailTo(q.x, q.z);
-    placeClickMovementMarker(marker, q.x, q.z, surfaceY);
-  }
-  const marker = createClickMovementMarker();
-  marker.visible = false; marker.renderOrder = 2; world.scene.add(marker);
 
   // ---------- 관리자 따라가기 (adminFollow.js) ----------
   //  follow: { id, name, boat } · 섬에서 다른 주민 클릭 → 그 사람 뒤를 따라감. WASD · Esc · 그 사람이 섬을 떠나면 멈춤
@@ -3534,7 +3516,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (carNav.current?.automatic && access.manual && stick) { carNav.current.automatic = false; toast('직접 운전으로 바꿨어요. 길 안내는 계속돼요'); } // 폰: 조이스틱을 잡으면 직접 운전
       const fly = carNav.current?.automatic && carNav.current.straight && access.automatic; // F1 자동 운전: 일직선 · 모든 오브젝트 무시 (car.flyTo)
       const drive = !fly && carNav.current?.automatic && access.automatic ? autoDriveKeys(dt) : null; // 차 자동 이동: 키만 대신 누름 (성능 · 충돌은 손 운전과 같음)
-      const c = fly ? car.flyTo(dt, t, carNav.current.place) : car.update(dt, t, drive ?? (busy ? new Set() : stickKeys(keys, stick)));
+      const c = fly ? car.flyTo(dt, t, carNav.current.place) : car.update(dt, t, drive ?? (busy ? new Set() : stickKeys(keys, stick)), { spaceBrake: licenseRun.active() });
       if (c.done) { const name = carNav.current.place.name; stopNavigation(); sfx.gold(); toast(`${name}에 도착했어요!`); }
       yaw = c.heading;
       player.visible = riderShown(); // 1인칭으로 걷다 탔으면 다시 보이게 · 사람 숨기기면 차만 (riderVisibility.js)
@@ -3602,7 +3584,6 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       stepT -= dt;
       if (stepT <= 0 && !airborne) { sfx.step(); stepT = (running ? 0.14 : 0.32) / coffeeSpeed(coffeeUntil, performance.now()); } // 커피 각성: 발소리도 빠르게
     }
-    if (!taxi.goal) marker.visible = false; else marker.material.opacity = 0.75 + Math.sin(t * 8) * 0.15;
     if (!taxi.riding && !car.driving) {
       const gy = world.walkY ? world.walkY(player.position.x, player.position.z, player.position.y) : world.groundY(player.position.x, player.position.z); // 고가 승강장·계단 위면 그 높이
       if (airborne) {
@@ -4283,7 +4264,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     const leg = pending?.sea ? { pier: seaSpotPier(pending.sea), final: null }
       : boatLegFor({ piers: world.piers, from: pier, place: walkGuide.current?.place || null, ...(pending ? { hint: pending.pier, final: pending.final } : {}) });
     if (!leg) {
-      toast(coarsePointer() ? '수상택시 출발! 조이스틱 위/아래 가속·브레이크/후진, 좌/우 조향 · 물 위 탭 자동 운항 · ⚡ 가속 · 선착장 앞에서 내리기' : '수상택시 출발! W/S 가속·브레이크/후진 · A/D 조향 · Shift 가속 · 물 위 클릭 자동 운항 · 선착장 앞에서 E 내리기');
+      toast(coarsePointer() ? '수상택시 출발! 조이스틱 위/아래 가속·브레이크/후진, 좌/우 조향 · ⚡ 가속 · 선착장 앞에서 내리기' : '수상택시 출발! W/S 가속·브레이크/후진 · A/D 조향 · Shift 가속 · 선착장 앞에서 E 내리기');
       return;
     }
     stopNavigation(); startBoatGuide(leg);
@@ -4567,7 +4548,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       for (let i = 0; i <= rail.n; i += 2) { const s = rail.s[i % rail.n]; i ? mctx.lineTo(sx(s.x), sy(s.z)) : mctx.moveTo(sx(s.x), sy(s.z)); }
       mctx.stroke();
     }
-    // 미니게임 노란 별: 해금 전 등급(C/B/A)은 회색 별 · 이미 해 본 게임은 흐리게 · 손 인식 게임은 큰 지도에서 작은 ×4
+    // 미니게임 노란 별: 해금 전 등급(C/B/A)은 회색 별 · 이미 해 본 게임은 흐리게
     mctx.save(); mctx.textBaseline = 'middle'; mctx.lineJoin = 'round';
     for (const it of world.interactables) {
       if (it.kind !== 'minigame') continue;
@@ -4578,10 +4559,6 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       mctx.fillStyle = '#ffd166'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
       starPath(mctx, x, y, r * 1.35, r * 0.6); mctx.fill(); mctx.stroke();
       mctx.strokeStyle = '#d99a1e'; mctx.lineWidth = 0.8 * dpr; mctx.stroke();
-      if (big && isCameraGame(it.game)) {
-        mctx.font = `bold ${8 * dpr}px sans-serif`; mctx.lineWidth = 2.5 * dpr; mctx.strokeStyle = '#fff'; mctx.fillStyle = '#d6336c';
-        mctx.strokeText(`×${CAMERA_BONUS}`, x + r + 5 * dpr, y - r + 1 * dpr); mctx.fillText(`×${CAMERA_BONUS}`, x + r + 5 * dpr, y - r + 1 * dpr);
-      }
     }
     mctx.restore();
     // 선착장: 파란 동그라미 + 흰 닻
@@ -5127,7 +5104,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     ft.phase = 'cutscene'; ft.shown = -1; ft.shownChars = -1;
     if (ft.it) { world.interactables.splice(world.interactables.indexOf(ft.it) >>> 0, 1); ft.it = null; }
     player.visible = false;
-    keys.clear(); drag.on = false; canvas.classList.remove('grabbing'); marker.visible = false;
+    keys.clear(); drag.on = false; canvas.classList.remove('grabbing');
     ui.set({ touring: true, prompt: null });
     ft.dir.begin(shots);
     publishFirstTutorial();
@@ -6687,7 +6664,6 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       seaFishing.dispose();
       dayNight.dispose();
       snow.dispose();
-      marker.geometry.dispose(); marker.material.dispose();
       if (ui.get().casino?.kind === 'roulette') stopRoulette();
       if (interior?.kind === 'noryangjin') interior.dispose();
       marketAppearance.clear();

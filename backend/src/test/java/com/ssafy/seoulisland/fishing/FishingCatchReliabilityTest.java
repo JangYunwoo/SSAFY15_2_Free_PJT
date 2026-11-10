@@ -36,7 +36,7 @@ class FishingCatchReliabilityTest {
     @Autowired FishingPaceGuard guard;
     @Autowired FishingFlags flags;
     @Autowired JdbcTemplate db;
-    @Autowired JsonMapper json;
+    @Autowired tools.jackson.databind.json.JsonMapper json;
     @MockitoBean Island island;
 
     FishingPaceGuard.Settings original;
@@ -149,7 +149,8 @@ class FishingCatchReliabilityTest {
         assertThat(first.status()).isEqualTo(201);
         // 응답을 못 받아(또는 새로고침 뒤) 같은 요청을 또 보냄 → 같은 물고기, 한 마리만
         var again = fishing.claim(me, c.id(), key, mash(c));
-        // 다시 보낸 응답은 DB(jsonb)에서 꺼내 키 순서 · 숫자 형(int/long)이 다를 수 있다 → 글자로 다시 읽어 내용만 비교
+        assertThat(again.status()).isEqualTo(first.status());
+        // 최초 valueToTree의 LongNode와 jsonb에서 읽은 IntNode 같은 내부 타입 대신 실제 응답 JSON을 비교한다.
         assertThat(json.readTree(again.body().toString())).isEqualTo(json.readTree(first.body().toString()));
         assertThat(owned(me)).isEqualTo(1);
         // 다른 키로 같은 castId 를 또 끌어올려도 두 번 생기지 않는다
@@ -179,15 +180,12 @@ class FishingCatchReliabilityTest {
     }
 
     @Test
-    void only_a_real_cooldown_says_to_rest_and_when_to_come_back() {
+    void an_old_pace_cooldown_does_not_block_fishing() {
         PlayerPrincipal me = player();
         db.update("""
                 INSERT INTO fishing_pace_state(player_id,cooldown_until,cooldown_reasons) VALUES (?, now() + interval '10 minutes', 'RATE_10M')
                 ON CONFLICT (player_id) DO UPDATE SET cooldown_until=EXCLUDED.cooldown_until, cooldown_reasons=EXCLUDED.cooldown_reasons""",
                 me.playerId());
-        ApiProblem rest = problem(() -> cast(me));
-        assertThat(rest.code()).isEqualTo(FishingPaceGuard.COOLDOWN_CODE);
-        assertThat(rest.getMessage()).contains("쉬어").contains("다시 던질 수 있어요");
-        assertThat(rest.details()).isNotNull();
+        assertThat(cast(me).id()).isNotNull();
     }
 }

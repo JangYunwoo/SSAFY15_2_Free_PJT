@@ -192,6 +192,10 @@ public class BlackjackService {
             seat.put("total", player.equals(viewer) || complete || handCards.isEmpty() ?
                     (handCards.isEmpty() ? null : BlackjackRules.value(handCards)) : null);
             seat.put("payout", complete && hand != null ? hand.get("payout") : null);
+            if(complete && hand != null && hand.get("wager") != null && hand.get("payout") != null){
+                long gross="FORFEIT".equals(hand.get("status"))?0:BlackjackRules.payout(handCards,cards(round.get("dealer_cards")),number(hand.get("wager")));
+                seat.put("dealerFee",Math.max(0,gross-number(hand.get("payout"))));
+            }
             seats.add(seat);
         }
         if (round != null) for (Map<String, Object> bot : bots(id(round, "id"))) {
@@ -549,13 +553,17 @@ public class BlackjackService {
         for (Map<String, Object> p : participants) {
             UUID player = id(p, "player_id");
             long wager = number(p.get("wager"));
-            long payout = "FORFEIT".equals(p.get("status")) ? 0 : BlackjackRules.payout(cards(p.get("cards")), dealer, wager);
+            long gross = "FORFEIT".equals(p.get("status")) ? 0 : BlackjackRules.payout(cards(p.get("cards")), dealer, wager);
+            // Persisted legacy coin rounds finish with the odds they started with.
+            long fee = roundCurrency==Currency.LOUNGE_CHIP ? CasinoDealerFee.amount(wager,gross) : 0;
+            long payout = gross-fee;
             Currency currency = roundCurrency;
             operations.execute(player, "BLACKJACK_SETTLEMENT", "round:" + roundId, roundId.toString(), 200, operation -> {
                 long balance = balance(player, currency);
                 long after = Math.addExact(balance, payout);
                 if (payout > 0) {
-                    changeFunds(player, roundId, operation, currency, "BLACKJACK_PAYOUT", payout);
+                    changeFunds(player, roundId, operation, currency, "BLACKJACK_PAYOUT", currency==Currency.LOUNGE_CHIP?gross:payout);
+                    if(currency==Currency.LOUNGE_CHIP && fee>0)changeChips(player,operation,"DEALER_FEE",-fee);
                 }
                 db.sql("""
                         UPDATE casino_blackjack_round_players SET payout=?,settlement_operation_id=?,settled_at=now()
@@ -565,7 +573,9 @@ public class BlackjackService {
             });
         }
         for (Map<String, Object> bot : bots(roundId)) {
-            long payout = BlackjackRules.payout(cards(bot.get("cards")), dealer, number(bot.get("wager")));
+            long wager = number(bot.get("wager"));
+            long gross = BlackjackRules.payout(cards(bot.get("cards")), dealer,wager);
+            long payout = roundCurrency==Currency.LOUNGE_CHIP ? CasinoDealerFee.payout(wager,gross) : gross;
             db.sql("UPDATE casino_blackjack_round_bots SET payout=? WHERE round_id=? AND seat_no=?")
                     .params(payout, roundId, bot.get("seat_no")).update();
         }

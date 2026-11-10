@@ -66,7 +66,15 @@ class AgentSocietyApiTest {
         for (int i = 0; i < 5; i++) r = api().send("POST", "/api/v1/agent/relations/interactions", Map.of("otherName", "사회둘", "kind", "together"), a);
         assertThat(r.status()).isEqualTo(200);
         assertThat(r.list("kinds")).containsExactlyInAnyOrder("regular", "rival", "team");
-        assertThat(api().send("GET", "/api/v1/agent/relations", null, a).list("relations")).hasSize(1);
+        Res promise = api().send("POST", "/api/v1/agent/relations/interactions",
+                Map.of("otherName", "사회둘", "kind", "promise", "outcome", "completed"), a);
+        assertThat(promise.status()).isEqualTo(200);
+        Res relations = api().send("GET", "/api/v1/agent/relations", null, a);
+        assertThat(relations.list("relations")).hasSize(1);
+        Map<?, ?> relation = (Map<?, ?>) relations.list("relations").getFirst();
+        assertThat(relation.get("trust")).isEqualTo(55);
+        Map<?, ?> outcomes = (Map<?, ?>) relation.get("promiseOutcomes");
+        assertThat(((Number) outcomes.get("completed")).intValue()).isEqualTo(1);
         assertThat(api().send("POST", "/api/v1/agent/relations/interactions", Map.of("otherName", "없는사람", "kind", "chat"), a).status()).isEqualTo(404);
         assertThat(api().send("POST", "/api/v1/agent/relations/interactions", Map.of("otherName", "사회둘", "kind", "trade"), a).status()).isEqualTo(400);
     }

@@ -12,7 +12,7 @@ public final class LoungeRound {
     public List<LoungeRules.Bet> bets=new ArrayList<>();
     public List<Integer> deck=new ArrayList<>(),playerCards=new ArrayList<>(),dealerCards=new ArrayList<>(),bankerCards=new ArrayList<>(),dice=new ArrayList<>();
     public Integer number;
-    public long wagerTotal,payoutTotal,net,balanceAfter;
+    public long wagerTotal,payoutTotal,net,balanceAfter,grossPayout,dealerFee;
     public boolean doubled;
     public List<Map<String,Object>> settlement=new ArrayList<>();
     public LoungeRound() {}
@@ -49,6 +49,9 @@ public final class LoungeRound {
     private void finish() {
         state="SETTLED";stage="COMPLETE";settledAt=Instant.now().toString();settlement.clear();payoutTotal=0;
         for(var b:bets){long payout=switch(game){case "sicbo"->LoungeRules.sicbo(b.target(),b.amount(),dice);case "roulette"->LoungeRules.roulette(b.target(),b.amount(),number);case "baccarat"->LoungeRules.baccarat(b.target(),b.amount(),LoungeRules.baccaratScore(playerCards),LoungeRules.baccaratScore(bankerCards));case "blackjack"->LoungeRules.blackjack(playerCards,dealerCards,b.amount());default->throw new IllegalArgumentException("game");};payoutTotal+=payout;settlement.add(Map.of("target",b.target(),"wager",b.amount(),"payout",payout,"net",payout-b.amount()));}
+        grossPayout=payoutTotal;
+        dealerFee=com.ssafy.seoulisland.casino.CasinoDealerFee.amount(wagerTotal,grossPayout);
+        payoutTotal=grossPayout-dealerFee;
         net=payoutTotal-wagerTotal;
     }
     public Map<String,Object> view(long available) {
@@ -58,6 +61,6 @@ public final class LoungeRound {
         if(game.equals("baccarat")){visible.put("playerCards",playerCards);visible.put("bankerCards",bankerCards);visible.put("playerScore",LoungeRules.baccaratScore(playerCards));visible.put("bankerScore",LoungeRules.baccaratScore(bankerCards));}
         if(game.equals("blackjack")){visible.put("playerCards",playerCards);visible.put("dealerCards",done?dealerCards:List.of(dealerCards.getFirst()));visible.put("dealerHiddenCount",done?0:1);visible.put("playerScore",BlackjackRules.value(playerCards));visible.put("dealerVisibleScore",BlackjackRules.value(done?dealerCards:List.of(dealerCards.getFirst())));visible.put("natural",BlackjackRules.natural(playerCards));}
         List<String> actions=new ArrayList<>();if(!done){actions.add("HIT");actions.add("STAND");if(playerCards.size()==2&&!doubled&&available>=wagerTotal)actions.add("DOUBLE");}
-        Map<String,Object> v=new LinkedHashMap<>();v.put("id",id);v.put("game",game);v.put("version",version);v.put("state",state);v.put("stage",stage);v.put("bets",bets);v.put("wagerTotal",wagerTotal);v.put("payoutTotal",payoutTotal);v.put("net",net);v.put("balanceAfter",balanceAfter);v.put("visible",visible);v.put("settlement",settlement);v.put("allowedActions",actions);v.put("startedAt",startedAt);v.put("settledAt",settledAt);return v;
+        Map<String,Object> v=new LinkedHashMap<>();v.put("id",id);v.put("game",game);v.put("version",version);v.put("state",state);v.put("stage",stage);v.put("bets",bets);v.put("wagerTotal",wagerTotal);v.put("payoutTotal",payoutTotal);v.put("grossPayout",grossPayout);v.put("dealerFee",dealerFee);v.put("net",net);v.put("balanceAfter",balanceAfter);v.put("visible",visible);v.put("settlement",settlement);v.put("allowedActions",actions);v.put("startedAt",startedAt);v.put("settledAt",settledAt);return v;
     }
 }

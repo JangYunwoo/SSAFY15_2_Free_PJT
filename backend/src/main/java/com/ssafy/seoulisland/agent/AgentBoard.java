@@ -395,6 +395,22 @@ public class AgentBoard {
                 "activity", label(rs.getString(1)), "done", rs.getLong(2), "failed", rs.getLong(3))).list());
         out.put("memories", safe(() -> memory.list(id, 20).get("memories")));
         out.put("relations", safe(() -> society.relations(id).get("relations")));
+        out.put("socialPlans", db.sql("""
+                SELECT p.id,p.activity,p.place,p.scheduled_at,p.status,m.response,c.nickname
+                FROM agent_social_plans p JOIN agent_social_plan_members m ON m.plan_id=p.id
+                JOIN players c ON c.id=p.creator_player_id
+                WHERE m.player_id=? ORDER BY p.created_at DESC LIMIT 20
+                """).param(id).query((rs, i) -> {
+            Map<String, Object> plan = new LinkedHashMap<>();
+            plan.put("id", rs.getObject(1, UUID.class));
+            plan.put("activity", rs.getString(2));
+            plan.put("place", rs.getString(3));
+            plan.put("scheduledAt", rs.getTimestamp(4) == null ? null : rs.getTimestamp(4).toInstant());
+            plan.put("status", rs.getString(5));
+            plan.put("response", rs.getString(6));
+            plan.put("creatorName", rs.getString(7));
+            return plan;
+        }).list());
         out.put("interventions", db.sql("""
                 SELECT action, reason, created_at FROM admin_actions WHERE target_id=? ORDER BY created_at DESC LIMIT 20
                 """).param(id.toString()).query((rs, i) -> Map.<String, Object>of("action", rs.getString(1), "reason", rs.getString(2),

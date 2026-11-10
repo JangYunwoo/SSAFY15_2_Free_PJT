@@ -289,12 +289,19 @@ test('에이전트 운영 화면: 현황 · 목록(서버 페이지) · 상세 4
   assert.match(src, /\/admin\/agents\/movement/, '전체 현황에 이동 관측 요약');
   for (const word of ['막힌 에이전트', '붐비는 곳', '10초 넘게 막힘']) assert.match(src, new RegExp(word));
   assert.doesNotMatch(src, /<th>장기 목표<\/th>|<th>자산<\/th>/, '긴 목표 · 자산은 기본 표에서 뺀다');
-  for (const word of ['요약', '목표', '기억', '행동 기록', '지금 하는 일:', '왜:', '다음에 할 일:', '완료 조건', '마지막 진전', '막힌 이유', '신뢰도', '최근 사용']) assert.match(src, new RegExp(word));
+  for (const word of ['요약', '목표', '기억', '행동 기록', '지금 하는 일:', '왜:', '다음에 할 일:', '완료 조건', '마지막 진전', '막힌 이유', '신뢰도', '최근 사용', '약속 상태']) assert.match(src, new RegExp(word));
   assert.match(src, /운영 명령 ▾/, '운영 명령은 상단 메뉴 하나');
   for (const word of ['지금 한 번 실행', '당분간 우선', '강제 지시 해제', '완전 자율', '생활', '게임', '이동', '대화', '휴식', '자동 행동']) assert.match(src, new RegExp(word));
   for (const word of ['원인 보기', '추천 조치', '7일 활동 분포', '관리자 개입 기록', '콘텐츠 참여', '다시 시도']) assert.match(src, new RegExp(word));
   assert.match(src, /\/admin\/agents\/command-mode/);
   for (const word of ['활동 중', '출근 중', '선택 출근', '선택 퇴근', '자동 교대 복귀', '빠른 작업']) assert.match(src, new RegExp(word));
+  // 상세 [운영 명령]: 한 명 출퇴근 버튼 · 상태 세 줄 · 15초 갱신 · 모두 출근과 구분 (2026-11-10)
+  assert.match(src, /<DutyControls row=\{row\} onChanged=\{onChanged\} setError=\{setError\} \/>/, '운영 명령 안에 한 명 출퇴근');
+  assert.ok(src.includes("call('POST', '/admin/agents/duty', { playerIds: [row.playerId], onDuty: want"), '개별 출퇴근은 이 에이전트 ID 하나만 보낸다');
+  assert.ok(src.includes('`/admin/agents/${row.playerId}/duty`'), '개별 출퇴근 상태를 서버에서 다시 읽는다');
+  for (const word of ['접속 여부', '출근 여부', '실행기 반영 여부', '한 명만', '전체 에이전트', 'duty-chip']) assert.match(src, new RegExp(word));
+  assert.match(src, /offDutyCommandHint\(row\)/, '퇴근 상태에서 행동 명령을 내리면 자동 출근한다는 안내');
+  assert.doesNotMatch(src, /관리자 고정이 개인 설정보다 우선/, '틀린 우선순위 안내 없음 (개별 설정이 우선)');
   for (const path of ['/admin/agents/duty', "call('PATCH', `/admin/agents/${agent.playerId}`", "call('DELETE', `/admin/agents/${agent.playerId}`"]) assert.ok(src.includes(path), path);
   assert.doesNotMatch(src, />\{x\}<\/button>|>\{activity\}<\/button>/, '내부 활동 코드를 버튼 글자로 쓰지 않는다');
   assert.match(src, /\/admin\/agents\/\$\{row\.playerId\}\/control/);

@@ -14,6 +14,16 @@ async function until(predicate, timeout = 20000) {
   }
 }
 
+test('the game stream connects while model preparation is still waiting',async t=>{
+  const server=await startFpsServer();let release;const prepared=new Promise(resolve=>{release=resolve;});
+  let finished=false;const statuses=[];
+  const client=new FpsDuelClient({baseUrl:server.url,onStatus:value=>statuses.push(value),onMap:async()=>{await prepared;finished=true;}});
+  t.after(async()=>{release();client.close();await server.close();});
+  const starting=client.create('loading');await until(()=>client.connected);
+  assert.equal(finished,false);assert.ok(client.snapshot());assert.equal(statuses.includes('reconnecting'),false);
+  release();await starting;assert.equal(finished,true);
+});
+
 test('two clients join, predict movement and reconcile with the server', { timeout: 90000 }, async t => {
   const server = await startFpsServer();
   const originalFetch = globalThis.fetch;

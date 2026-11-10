@@ -3,7 +3,7 @@ import { battleWeaponSlots } from './battle-play-state.js';
 import { paintBattleUiIcon } from '../minigames/battleUiIcons.js';
 
 export function mountBattleVitals(root){
-  root.querySelector('.fps-bottom').insertAdjacentHTML('afterbegin','<div class="fps-battle-vitals"><div class="fps-battle-health"><div>체력 <strong data-battle-hp></strong></div><div class="fps-battle-health-track"><i></i></div><span data-battle-supplies hidden></span></div><div class="fps-battle-heals" role="img" aria-label="구급상자 0개"><span class="fps-battle-heal-icon" aria-hidden="true"></span><strong data-battle-heals aria-hidden="true">0</strong></div></div>');
+  root.querySelector('.fps-bottom').insertAdjacentHTML('afterbegin','<div class="fps-battle-vitals"><div class="fps-battle-health"><div>체력 <strong data-battle-hp></strong></div><div class="fps-battle-health-track"><i></i></div><span data-battle-supplies hidden></span></div><div class="fps-battle-heals" role="img" aria-label="구급상자 0개"><span class="fps-battle-heal-icon" aria-hidden="true"></span><strong data-battle-heals aria-hidden="true">0</strong><span class="fps-heal-key">[H] 회복</span></div></div>');
   paintBattleUiIcon(root.querySelector('.fps-battle-heal-icon'),'loot','heal');
 }
 
@@ -75,6 +75,12 @@ export function mountBattleHud(root, arena) {
 }
 
 export function updateBattleHud(root, {hp, heals=0, healIn=0, weaponIds=[], active, kitHeld=false, wallKits=0, wallCooldown=0, pose, zone, slotIds, selectedSlot}) {
+  if(Number.isInteger(selectedSlot)&&selectedSlot<3&&slotIds&&!slotIds[selectedSlot]){
+    root.fpsUnarmed=true;root.querySelector('[data-weapon-name]').textContent='빈손';
+    root.querySelector('[data-weapon-state]').textContent='상자 가까이에서 [F] 무기 획득';
+    for(const selector of ['[data-ammo]','[data-reserve]','[data-weapon-mode]'])root.querySelector(selector).textContent='';
+    for(const selector of ['[data-capacity]','.fps-ammo-divider','[data-reload-control]'])root.querySelector(selector).hidden=true;
+  }else root.fpsUnarmed=kitHeld;
   if(kitHeld){
     root.querySelector('[data-weapon-name]').textContent='베리어';
     root.querySelector('[data-ammo]').textContent=String(wallKits);
@@ -85,7 +91,7 @@ export function updateBattleHud(root, {hp, heals=0, healIn=0, weaponIds=[], acti
   root.querySelector('.fps-battle-health-track i').style.width=`${Math.max(0,Math.min(100,hp))}%`;
   const supplies=root.querySelector('[data-battle-supplies]');supplies.hidden=healIn<=0;supplies.textContent=healIn>0?`회복 중 ${Math.ceil(healIn)}초`:'';
   root.querySelector('[data-battle-heals]').textContent=String(heals);
-  root.querySelector('.fps-battle-heals').setAttribute('aria-label',`구급상자 ${heals}개`);
+  root.querySelector('.fps-battle-heals').setAttribute('aria-label',`구급상자 ${heals}개 · H 키로 회복`);
   updateBattleSlots(root.querySelector('[data-battle-slots]'), weaponIds, active, kitHeld, wallKits, wallCooldown, slotIds, selectedSlot);
   if (pose) root.querySelector('.fps-battle-marker').setAttribute('transform',`translate(${pose.x} ${pose.z}) rotate(${-pose.yaw*180/Math.PI})`);
   if (zone) { const circle=root.querySelector('.fps-battle-zone');circle.setAttribute('cx',zone.x);circle.setAttribute('cy',zone.z);circle.setAttribute('r',zone.radius); }

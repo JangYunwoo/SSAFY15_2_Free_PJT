@@ -8,11 +8,14 @@ export const FIXED_DT = 1 / 120;
 export const BEAM_HOLD_TICKS = 18;
 export const BURN_RULES = Object.freeze({ damage: 4, intervalSeconds: .5, durationSeconds: 3 });
 export const PROJECTILE_LIMITS = Object.freeze({ world: 48, owner: 8, contactsPerTick: 4 });
-export const PLAYER_RULES = Object.freeze({ radius: 0.32, skin: 0.02, standingHeight: 1.8, crouchedHeight: 1.15, standingEye: 1.62, crouchedEye: 1.0, speed: 5, sprintSpeed: 7, crouchSpeed: 2.8, gravity: 22, jumpSpeed: 7 });
+export const PLAYER_RULES = Object.freeze({ radius: 0.32, skin: 0.02, standingHeight: 1.8, crouchedHeight: 1.15, proneHeight:.64, proneEye:.43, proneSpeed:1.5, standingEye: 1.62, crouchedEye: 1.0, speed: 5, sprintSpeed: 7, crouchSpeed: 2.8, gravity: 22, jumpSpeed: 7 });
 export const RIFLE_RULES = Object.freeze({ ...WEAPONS.rifle, respawnSeconds: 3 });
 
-const heightOf = actor => actor.stance === 'standing' ? PLAYER_RULES.standingHeight : PLAYER_RULES.crouchedHeight;
-const eyeOf = actor => actor.stance === 'standing' ? PLAYER_RULES.standingEye : PLAYER_RULES.crouchedEye;
+const heightOf = actor => actor.stance === 'prone'?PLAYER_RULES.proneHeight:actor.stance === 'crouched' ? PLAYER_RULES.crouchedHeight : PLAYER_RULES.standingHeight;
+const eyeOf = actor => actor.stance === 'prone'?PLAYER_RULES.proneEye:actor.stance === 'crouched' ? PLAYER_RULES.crouchedEye : PLAYER_RULES.standingEye;
+const armed = a => !a.battleSlots || !!a.battleSlots[a.selectedSlot];
+const copySlots = slots => slots?.map(entry=>entry?{...entry}:null);
+const postureRotation = a => a.stance==='prone'?{x:Math.SQRT1_2*Math.cos(a.yaw/2),y:Math.SQRT1_2*Math.sin(a.yaw/2),z:-Math.SQRT1_2*Math.sin(a.yaw/2),w:Math.SQRT1_2*Math.cos(a.yaw/2)}:{x:0,y:0,z:0,w:1};
 const freshEntry = id => ({ magazine: WEAPONS[id].magazineSize, reserve: WEAPONS[id].reserve, reload: 0, emptyCooldown: 0 });
 const copyInventory = inventory => Object.fromEntries(WEAPON_IDS.map(id => [id, { ...freshEntry(id), ...inventory?.[id] }]));
 const freshArsenal = (activeId = 'rifle') => ({ activeId, cooldown: 0, triggerDown: false, charge: null, pendingThrow: null, beamHold: null, pendingAttack: null, pendingSwitch: null, inventory: copyInventory() });
@@ -157,6 +160,23 @@ export async function createFpsWorld(arena = FPS_ARENA, { canDamagePlayer = () =
     actor.arsenal.inventory[weaponId] = { ...freshEntry(weaponId), ...ammo, reload: 0 };
   }
 
+  function selectBattleSlot(id, slot) {
+    const a=actors.get(id).arsenal;
+    if(!a.battleSlots||!Number.isInteger(slot)||slot<0||slot>3||a.selectedSlot===slot)return;
+    a.inventory[a.activeId].reload=0;
+    a.selectedSlot=slot;a.pendingSwitch=a.pendingAttack=a.pendingThrow=a.charge=a.beamHold=null;a.triggerDown=false;
+    const entry=a.battleSlots[slot];
+    if(entry){a.activeId=entry.id;a.inventory[entry.id]=entry;a.cooldown=WEAPON_SWITCH_SECONDS;}
+  }
+  function setBattleSlot(id, slot, weaponId, ammo) {
+    const a=actors.get(id).arsenal;
+    a.battleSlots??=[null,null,null];a.selectedSlot??=0;
+    if(slot<0||slot>2)return;
+    a.battleSlots[slot]=weaponId?{id:weaponId,...freshEntry(weaponId),...ammo,reload:0}:null;
+    // Rebind when a fresh instance replaces a gun of the same type.
+    const selected=a.selectedSlot;a.selectedSlot=-1;selectBattleSlot(id,weaponId?slot:selected);
+  }
+
   function resupply(id, weaponId) {
     const entry = actors.get(id).arsenal.inventory[weaponId], rules = WEAPONS[weaponId];
     if (rules.reserve == null || entry.reserve >= rules.reserve) return false;
@@ -184,6 +204,7 @@ export async function createFpsWorld(arena = FPS_ARENA, { canDamagePlayer = () =
     return {
       player: { generation: actor.generation, x: position.x, y: position.y - heightOf(actor) / 2, z: position.z, yaw: actor.yaw, pitch: actor.pitch, vx: actor.vx, vy: actor.vy, vz: actor.vz, grounded: actor.grounded, stance: actor.stance, eyeHeight: eyeOf(actor), alive: actor.alive },
       weaponId, inventory: copyInventory(actor.arsenal.inventory), burn: burnSnapshot(actor.burn),
+      ...(actor.arsenal.battleSlots?{weaponSlots:actor.arsenal.battleSlots.map(e=>e?.id||null),slotAmmo:copySlots(actor.arsenal.battleSlots),selectedSlot:actor.arsenal.selectedSlot,armed:armed(actor.arsenal)}:{}),
       beam: actor.arsenal.beamHold && beamEligible(actor) ? beamFor(actor, actor.arsenal.beamHold.remainingTicks) : null,
       rifle: { weaponId, magazine, reserve, gestureId: throwing?.gestureId ?? actor.arsenal.charge?.gestureId ?? null, chargeProgress: actor.arsenal.charge ? Math.min(1, actor.arsenal.charge.ticks * FIXED_DT / rules.projectile.chargeSeconds) : 0, phase: switching ? 'switching' : pending ? 'attacking' : reload > 0 ? 'reloading' : throwing ? throwing.stage === 'holding' ? 'preparing' : 'throwing' : actor.arsenal.charge ? 'charging' : 'ready', throwProgress, throwReleased: throwing?.released || false, transition: switching ? { fromId: switching.fromId, toId: switching.toId, progress: Math.max(0, Math.min(1, 1 - switching.remaining / WEAPON_SWITCH_SECONDS)) } : null, reloadProgress: reload > 0 ? 1 - reload / rules.reloadSeconds : 0, attackProgress: pending ? Math.max(0, Math.min(1, 1 - pending.remaining / rules.attackSeconds)) : 0 },
       stats: { ...actor.stats },
@@ -201,8 +222,9 @@ export async function createFpsWorld(arena = FPS_ARENA, { canDamagePlayer = () =
     clearBurns(id);
     actor.generation = ++generationSerial;
     actor.spawn = { ...spawn };
-    Object.assign(actor, { yaw: spawn.yaw || 0, pitch: 0, vx: 0, vy: 0, vz: 0, grounded: false, stance: 'standing', alive: true, burn: null, arsenal: freshArsenal(weaponId), stats: freshStats() });
+    Object.assign(actor, { yaw: spawn.yaw || 0, pitch: 0, vx: 0, vy: 0, vz: 0, grounded: false, stance: 'standing', crouchHeld:false, alive: true, burn: null, arsenal: freshArsenal(weaponId), stats: freshStats() });
     actor.collider.setShape(capsule(PLAYER_RULES.standingHeight));
+    actor.collider.setRotationWrtParent({x:0,y:0,z:0,w:1});
     actor.collider.setEnabled(true);
     actor.body.setTranslation({ x: spawn.x, y: spawn.y + PLAYER_RULES.standingHeight / 2 + PLAYER_RULES.skin, z: spawn.z }, true);
     actor.body.setNextKinematicTranslation(actor.body.translation());
@@ -262,7 +284,7 @@ export async function createFpsWorld(arena = FPS_ARENA, { canDamagePlayer = () =
     const { activeId, cooldown, triggerDown, charge, pendingThrow, beamHold, inventory, pendingAttack, pendingSwitch } = actor.arsenal;
     return {
       player: player(id).player, position: { ...actor.body.translation() }, burn: actor.burn ? { ...actor.burn } : null,
-      arsenal: { activeId, cooldown, triggerDown, charge: charge ? { ...charge } : null, pendingThrow: pendingThrow ? { ...pendingThrow } : null, beamHold: beamHold ? { ...beamHold } : null, inventory: copyInventory(inventory), pendingAttack: pendingAttack ? { ...pendingAttack } : null, pendingSwitch: pendingSwitch ? { ...pendingSwitch } : null },
+      arsenal: { activeId, cooldown, triggerDown, charge: charge ? { ...charge } : null, pendingThrow: pendingThrow ? { ...pendingThrow } : null, beamHold: beamHold ? { ...beamHold } : null, inventory: copyInventory(inventory), ...(actor.arsenal.battleSlots?{battleSlots:copySlots(actor.arsenal.battleSlots),selectedSlot:actor.arsenal.selectedSlot}:{}), crouchHeld:!!actor.crouchHeld, pendingAttack: pendingAttack ? { ...pendingAttack } : null, pendingSwitch: pendingSwitch ? { ...pendingSwitch } : null },
       rifle: { ...inventory[activeId], cooldown, weaponId: activeId }, stats: { ...actor.stats },
     };
   }
@@ -279,11 +301,14 @@ export async function createFpsWorld(arena = FPS_ARENA, { canDamagePlayer = () =
       arsenal.inventory.rifle = { magazine, reserve, reload, emptyCooldown };
       arsenal.cooldown = cooldown;
     }
+    if(arsenal.battleSlots){arsenal.battleSlots=copySlots(arsenal.battleSlots);const entry=arsenal.battleSlots[arsenal.selectedSlot];if(entry)arsenal.inventory[entry.id]=entry;}
+    actor.crouchHeld=!!state.arsenal?.crouchHeld;
     arsenal.charge = state.arsenal?.charge ? { ...state.arsenal.charge } : null;
     arsenal.pendingThrow = state.arsenal?.pendingThrow ? { ...state.arsenal.pendingThrow } : null;
     arsenal.beamHold = state.arsenal?.beamHold ? { remainingTicks: Math.max(0, Math.min(BEAM_HOLD_TICKS, state.arsenal.beamHold.remainingTicks)) } : null;
     Object.assign(actor, { yaw, pitch, vx, vy, vz, grounded, stance, alive, arsenal, burn: alive && state.burn ? { ...state.burn } : null, stats: { ...state.stats } });
-    actor.collider.setShape(capsule(heightOf(actor)));
+    actor.collider.setShape(actor.stance==='prone'?new RAPIER.Capsule(.55,PLAYER_RULES.radius):capsule(heightOf(actor)));
+    actor.collider.setRotationWrtParent(postureRotation(actor));
     actor.collider.setEnabled(alive);
     actor.body.setTranslation(state.position, true);
     actor.body.setNextKinematicTranslation(state.position);
@@ -295,7 +320,7 @@ export async function createFpsWorld(arena = FPS_ARENA, { canDamagePlayer = () =
   function beamEligible(actor) {
     const { arsenal } = actor;
     const entry = arsenal.inventory[arsenal.activeId];
-    return actor.alive && WEAPONS[arsenal.activeId].beamMode === 'continuous' && entry.magazine > 0 && entry.reload === 0 && !arsenal.pendingAttack && !arsenal.pendingSwitch;
+    return actor.alive && armed(arsenal) && WEAPONS[arsenal.activeId].beamMode === 'continuous' && entry.magazine > 0 && entry.reload === 0 && !arsenal.pendingAttack && !arsenal.pendingSwitch;
   }
 
   function beamFor(actor, remainingTicks, input = {}) {
@@ -318,7 +343,7 @@ export async function createFpsWorld(arena = FPS_ARENA, { canDamagePlayer = () =
     for (const { id, player: pose } of players) {
       if (actors.has(id) || !pose || pose.alive === false || ![pose.x, pose.y, pose.z].every(Number.isFinite)) continue;
       present.add(id);
-      const height = pose.stance === 'crouched' ? PLAYER_RULES.crouchedHeight : PLAYER_RULES.standingHeight;
+      const height = heightOf(pose);
       let proxy = queryPlayers.get(id);
       if (!proxy) {
         const collider = physics.createCollider(RAPIER.ColliderDesc.capsule(height / 2 - PLAYER_RULES.radius, PLAYER_RULES.radius).setSensor(true));
@@ -327,7 +352,8 @@ export async function createFpsWorld(arena = FPS_ARENA, { canDamagePlayer = () =
         actorsByHandle.set(collider.handle, proxy);
       }
       proxy.stance = pose.stance;
-      proxy.collider.setShape(capsule(height));
+      proxy.yaw=pose.yaw;proxy.collider.setShape(pose.stance==='prone'?new RAPIER.Capsule(.55,PLAYER_RULES.radius):capsule(height));
+      proxy.collider.setRotation(postureRotation(proxy));
       proxy.collider.setTranslation({ x: pose.x, y: pose.y + height / 2, z: pose.z });
     }
     for (const [id, proxy] of queryPlayers) if (!present.has(id)) {
@@ -341,13 +367,13 @@ export async function createFpsWorld(arena = FPS_ARENA, { canDamagePlayer = () =
     if (next === actor.stance) return;
     const position = actor.body.translation();
     const oldHeight = heightOf(actor);
-    const newHeight = next === 'standing' ? PLAYER_RULES.standingHeight : PLAYER_RULES.crouchedHeight;
-    if (next === 'standing') {
+    const nextPose={...actor,stance:next},newHeight=heightOf(nextPose),shape=next==='prone'?new RAPIER.Capsule(.55,PLAYER_RULES.radius):capsule(newHeight);
+    if (newHeight>oldHeight || next==='prone') {
       let blocked = false;
-      physics.intersectionsWithShape({ x: position.x, y: position.y + (newHeight - oldHeight) / 2, z: position.z }, { x: 0, y: 0, z: 0, w: 1 }, capsule(newHeight), () => { blocked = true; return false; }, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, actor.collider, actor.body);
-      if (blocked) return;
+      physics.intersectionsWithShape({ x: position.x, y: position.y + (newHeight - oldHeight) / 2, z: position.z }, postureRotation(nextPose), shape, other => {const solid=solidsByHandle.get(other.handle);if(solid&&solid.y+solid.height/2<=position.y-oldHeight/2+PLAYER_RULES.skin)return true;blocked = true; return false;}, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, actor.collider, actor.body);
+      if (blocked) {events.push({type:'posture-blocked',actorId:actor.id,message:'자세를 바꿀 공간이 부족해요.'});return;}
     }
-    actor.collider.setShape(capsule(newHeight));
+    actor.collider.setShape(shape);actor.collider.setRotationWrtParent(postureRotation(nextPose));
     actor.body.setTranslation({ x: position.x, y: position.y + (newHeight - oldHeight) / 2, z: position.z }, true);
     actor.body.setNextKinematicTranslation(actor.body.translation());
     actor.stance = next;
@@ -355,16 +381,21 @@ export async function createFpsWorld(arena = FPS_ARENA, { canDamagePlayer = () =
   }
 
   function move(actor, input) {
-    actor.yaw = Number.isFinite(input.yaw) ? input.yaw : actor.yaw;
+    const previousYaw=actor.yaw;actor.yaw = Number.isFinite(input.yaw) ? input.yaw : actor.yaw;
+    if(actor.stance==='prone'){const shape=new RAPIER.Capsule(.55,PLAYER_RULES.radius);let blocked=false;physics.intersectionsWithShape(actor.body.translation(),postureRotation(actor),shape,other=>{const solid=solidsByHandle.get(other.handle);if(solid&&solid.y+solid.height/2<=actor.body.translation().y-PLAYER_RULES.proneHeight/2+PLAYER_RULES.skin)return true;blocked=true;return false;},RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,undefined,actor.collider,actor.body);if(blocked)actor.yaw=previousYaw;actor.collider.setRotationWrtParent(postureRotation(actor));}
     actor.pitch = Math.max(-1.5, Math.min(1.5, Number.isFinite(input.pitch) ? input.pitch : actor.pitch));
-    setStance(actor, input.crouchHeld ? 'crouched' : 'standing');
+    let stance=actor.stance;
+    if(input.pronePressed)stance=stance==='prone'?(input.crouchHeld?'crouched':'standing'):'prone';
+    else if(input.crouchHeld&&!actor.crouchHeld)stance='crouched';
+    else if(!input.crouchHeld&&actor.crouchHeld&&stance==='crouched')stance='standing';
+    actor.crouchHeld=!!input.crouchHeld;setStance(actor,stance);
     let mx = axis(input.moveX), mz = axis(input.moveZ);
     const length = Math.hypot(mx, mz);
     if (length > 1) { mx /= length; mz /= length; }
-    const speed = actor.stance === 'crouched' ? PLAYER_RULES.crouchSpeed : input.sprintHeld && !input.aimHeld ? PLAYER_RULES.sprintSpeed : PLAYER_RULES.speed;
+    const speed = actor.stance === 'prone'?PLAYER_RULES.proneSpeed:actor.stance === 'crouched' ? PLAYER_RULES.crouchSpeed : input.sprintHeld && !input.aimHeld ? PLAYER_RULES.sprintSpeed : PLAYER_RULES.speed;
     actor.vx = (Math.cos(actor.yaw) * mx - Math.sin(actor.yaw) * mz) * speed;
     actor.vz = (-Math.sin(actor.yaw) * mx - Math.cos(actor.yaw) * mz) * speed;
-    if (input.jumpPressed && actor.grounded) { actor.vy = PLAYER_RULES.jumpSpeed; actor.grounded = false; events.push({ type: 'jump', actorId: actor.id }); }
+    if (input.jumpPressed && actor.grounded && actor.stance!=='prone') { actor.vy = PLAYER_RULES.jumpSpeed; actor.grounded = false; events.push({ type: 'jump', actorId: actor.id }); }
     actor.vy -= PLAYER_RULES.gravity * FIXED_DT;
     const before = actor.body.translation();
     actor.controller.computeColliderMovement(actor.collider, { x: actor.vx * FIXED_DT, y: actor.vy * FIXED_DT, z: actor.vz * FIXED_DT }, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS);
@@ -828,7 +859,8 @@ export async function createFpsWorld(arena = FPS_ARENA, { canDamagePlayer = () =
     const inputFor = id => inputsById instanceof Map ? inputsById.get(id) : inputsById[id];
     for (const actor of actors.values()) {
       if (!actor.alive) continue;
-      if (weapons) advanceArsenal(actor);
+      if(actor.arsenal.battleSlots)selectBattleSlot(actor.id,inputFor(actor.id)?.weaponSlot);
+      if (weapons && armed(actor.arsenal)) advanceArsenal(actor);
       move(actor, inputFor(actor.id) || {});
     }
     if (weapons) for (const target of targets) {
@@ -840,7 +872,7 @@ export async function createFpsWorld(arena = FPS_ARENA, { canDamagePlayer = () =
     if (weapons) advanceBurns();
     if (weapons) advanceProjectiles();
     if (weapons) for (const actor of actors.values()) {
-      if (!actor.alive) continue;
+      if (!actor.alive || !armed(actor.arsenal)) continue;
       const pending = actor.arsenal.pendingAttack;
       if (pending && !pending.contactResolved) {
         const rules = WEAPONS[pending.weaponId];
@@ -867,7 +899,7 @@ export async function createFpsWorld(arena = FPS_ARENA, { canDamagePlayer = () =
       const released = !input.fireHeld && arsenal.triggerDown;
       const pressed = input.fireHeld && !arsenal.triggerDown;
       arsenal.triggerDown = Boolean(input.fireHeld);
-      if (input.weaponId !== undefined) requestSwitch(actor, input.weaponId);
+      if (input.weaponId !== undefined && !arsenal.battleSlots) requestSwitch(actor, input.weaponId);
       if (arsenal.pendingSwitch) continue;
       const weaponId = arsenal.activeId;
       const rifle = arsenal.inventory[weaponId];
@@ -912,7 +944,7 @@ export async function createFpsWorld(arena = FPS_ARENA, { canDamagePlayer = () =
   }
 
   physics.step();
-  return { addCoverWall, removeCoverWall, coverPlacement, addPlayer, removePlayer, step, player, feet, visibleFrom, lootGround, lootPosition, lootWalkable, equipLoot, resupply, checkpoint, restore, syncDestruction, resetPlayer, setAlive, reset, snapshot, previewBeam, previewTrajectory, setQueryPlayers, stopBeams, cancelPreparedAttacks, clearProjectiles, clearBurns, dispose() { queryPlayers.clear(); projectiles.clear(); physics.free(); } };
+  return { addCoverWall, removeCoverWall, coverPlacement, addPlayer, removePlayer, step, player, feet, visibleFrom, lootGround, lootPosition, lootWalkable, equipLoot, setBattleSlot, selectBattleSlot, resupply, checkpoint, restore, syncDestruction, resetPlayer, setAlive, reset, snapshot, previewBeam, previewTrajectory, setQueryPlayers, stopBeams, cancelPreparedAttacks, clearProjectiles, clearBurns, dispose() { queryPlayers.clear(); projectiles.clear(); physics.free(); } };
 }
 
 export async function createFpsSimulation(arena = FPS_ARENA, { battlePractice = false } = {}) {

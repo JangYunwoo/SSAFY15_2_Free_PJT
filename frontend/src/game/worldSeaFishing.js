@@ -343,9 +343,12 @@ export class WorldSeaFishing {
     this.showMark(false);
     this.meter(null);
     this.message(READY_TEXT);
+    this.rodCare?.open();
   }
 
   stop() {
+    this.cancelCast();
+    this.rodCare?.close();
     this.phase = 'off';
     this.castToken = (this.castToken || 0) + 1;
     this.pendingResult = null;
@@ -379,6 +382,7 @@ export class WorldSeaFishing {
     if (this.phase === 'caught' && this.showcase) { this.endShowcase(); return; }
     if (this.phase === 'caught') { this.dismiss(); return; }
     if (this.phase === 'ready') {
+      if (this.rodCare && !this.rodCare.canCast()) { this.held = false; return; }
       this.phase = 'charge'; this.chargeT = 0; this.meter(0);
       this.hideCard();
       this.message('던질 힘을 모으는 중…');
@@ -408,6 +412,17 @@ export class WorldSeaFishing {
     }
   }
 
+  // 채팅·창 전환으로 포커스를 넘길 때 누르기는 해제하되, 충전 중인 찌를 던지지는 않는다.
+  cancelInput() {
+    this.held = false;
+    if (this.phase !== 'charge') return;
+    this.phase = 'ready';
+    this.chargeT = this.power = 0;
+    this.armX = -0.9;
+    this.meter(null);
+    this.message(READY_TEXT);
+  }
+
   release() {
     this.held = false;
     if (this.phase !== 'charge') return;
@@ -427,7 +442,13 @@ export class WorldSeaFishing {
     this.message('찌를 던졌어요');
   }
 
+  cancelCast(fish = this.fish) {
+    if (!fish?.castId) return;
+    Promise.resolve().then(() => this.onCancel?.(fish)).catch(() => {});
+  }
+
   retrieve() {
+    if (!this.pendingResult?.caught) this.cancelCast();
     this.phase = 'retrieve';
     this.retT = 0;
     this.from.copy(this.bobber.position);
@@ -515,6 +536,7 @@ export class WorldSeaFishing {
 
   update(dt, t) {
     if (!this.active) return;
+    this.rodCare?.update();
     const b = this.bobber;
     if (this.phase === 'charge') {
       this.chargeT += dt;
@@ -541,7 +563,7 @@ export class WorldSeaFishing {
           const token = this.castToken;
           const spot = { x: this.to.x, z: this.to.z, water: fishingWaterAt(this.map, this.to.x, this.to.z) };
           Promise.resolve().then(() => this.onCast?.(spot) || MINNOW).then((fish) => {
-            if (token !== this.castToken || !this.active) return;
+            if (token !== this.castToken || !this.active) { this.cancelCast(fish); return; }
             this.fish = fish;
             // 낚시 v2: 입질 시각은 서버가 정한다 (그보다 빨리 낚으면 서버가 거절)
             this.armFromFish(fish);

@@ -11,6 +11,7 @@ const secret = () => randomBytes(24).toString('base64url');
 const code = () => randomBytes(6).toString('hex').slice(0, 6).toUpperCase();
 const validFrame = f => f && Number.isSafeInteger(f.epoch) && f.epoch >= 0 && Number.isSafeInteger(f.lifeId) && f.lifeId > 0 && Number.isSafeInteger(f.seq) && f.seq >= 0 &&
   (!('weaponId' in f) || WEAPON_IDS.includes(f.weaponId)) &&
+  (f.weaponSlot===undefined||Number.isInteger(f.weaponSlot)&&f.weaponSlot>=0&&f.weaponSlot<=3) && (f.pronePressed===undefined||typeof f.pronePressed==='boolean') &&
   ['moveX', 'moveZ'].every(k => Number.isFinite(f[k]) && Math.abs(f[k]) <= 1) &&
   Number.isFinite(f.yaw) && Math.abs(f.yaw) <= 10000 && Number.isFinite(f.pitch) && Math.abs(f.pitch) <= 1.5 &&
   (!('fireCancelled' in f) || typeof f.fireCancelled === 'boolean') &&

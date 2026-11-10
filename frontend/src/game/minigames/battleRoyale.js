@@ -154,6 +154,7 @@ export class BattleRoyaleGame extends SurvivalGame {
   async openWorkshop({main=false}={}) {
     this.closeFpsMatch();
     this.entryLoading?.dispose();this.entryLoading=null;
+    this.prepareGardenFlight?.resolve(false);this.prepareGardenFlight=null;
     this.closeMultiplayerView();this.stopConnectionTimer();
     this.clearTutorial();this.tutorialIntent=null;this.aimCoachReturn=null;
     if(this.snapshot&&!this.training)recordBattlePlay(globalThis.localStorage,this.playLogKey,this.snapshot,this.me,{left:true,performance:this.frameStats.view(),graphics:this.controls.graphics});
@@ -174,6 +175,9 @@ export class BattleRoyaleGame extends SurvivalGame {
     else this.paintWorkshop();
     if(main){
       this.menuReady=true;this.workshopLoading=false;await leaving;
+      if(epoch!==this.epoch)return;loading?.setPhase(1);
+      this.gardenFlight??=new BattleGardenFlight();
+      if(!this.gardenFlight.prepared&&!await new Promise(resolve=>{this.prepareGardenFlight={resolve,epoch};}))return;
       if(epoch!==this.epoch)return;loading?.setPhase(2);await this.openMultiplayer();
       if(loading&&epoch===this.epoch&&this.entryLoading===loading&&await loading.reveal()){this.entryPrepared=true;this.entryLoading=null;this.multiplayerView?.focusFirst();}
       return;
@@ -365,6 +369,9 @@ export class BattleRoyaleGame extends SurvivalGame {
     this.fpsFrame=frame;
     this.fpsMessage=event=>{
       if(event.origin!==location.origin||event.source!==frame.contentWindow)return;
+      if(event.data?.type==='battle-fps-looks-request'){const looks=Object.fromEntries((this.snapshot?.players||room.players||[]).map(p=>[p.id,p.look||this.ctx.save.look]));frame.contentWindow.postMessage({type:'battle-fps-looks',looks,guideEnabled:this.onboarding.enabled},location.origin);return;}
+      if(event.data?.type==='battle-fps-guide'&&typeof event.data.enabled==='boolean'){this.onboarding.setEnabled(event.data.enabled);frame.contentWindow.postMessage({type:'battle-fps-guide',enabled:this.onboarding.enabled},location.origin);return;}
+      if(event.data?.type==='battle-fps-settings'){openBattleSettings(this,()=>frame.contentWindow.postMessage({type:'battle-fps-settings-closed'},location.origin),'controls');return;}
       if(event.data?.type==='battle-fps-prepared'){void this.matchLoading?.reveal();return;}
       if(event.data?.type==='battle-fps-load-failed'&&event.data.loadingId===room.loadingId){this.client?.send({t:'load-failed',loadingId:room.loadingId});return;}
       if(event.origin===location.origin&&event.source===frame.contentWindow&&event.data?.type==='battle-fps-rematch'){
@@ -383,6 +390,7 @@ export class BattleRoyaleGame extends SurvivalGame {
     document.body.append(frame);frame.focus();
   }
   closeFpsMatch(){
+    this.settingsDialog?.close();
     this.matchLoading?.dispose();this.matchLoading=null;
     if(!this.fpsFrame)return;
     this.practiceDispose?.();this.practiceDispose=null;window.removeEventListener('message',this.fpsMessage);this.fpsFrame.remove();this.fpsFrame=null;
@@ -732,6 +740,7 @@ export class BattleRoyaleGame extends SurvivalGame {
   clearBattleMeshes() { this.guidanceLayout?.dispose();this.guidanceLayout=null;this.combatFeed?.dispose();this.combatFeed=null;this.remoteTimeline?.reset();this.localCorrection?.reset();this.inputClock=0;this.proneWanted=false;this.crouchWanted=false;this.viewmodel?.reset();this.bodyFade?.dispose();this.bodyFade=null;this.cameraDistance=undefined;this.aimMarker.visible=false;for (const mesh of this.lootMeshes?.values() || []) { disposeBattleLoot(mesh);mesh.removeFromParent(); } this.lootMeshes?.clear(); for (const peer of this.opponents?.values() || []) { peer.pack?.removeFromParent(); peer.weapon?.dispose(); peer.avatar.dispose(); peer.avatar.root.removeFromParent(); } this.opponents?.clear(); this.localActor?.pack?.removeFromParent();this.localActor=null;this.presentation?.clear();recycleBattleBullets(this.bulletMeshes,this.bulletPool);this.clearCombat();this.mountedArt = null; this.mountedCategory = null; }
   restart() { if(this.snapshot&&(!this.me?.alive||this.snapshot.phase==='finished'))this.pendingRematch=this.snapshot.id;if(this.snapshot?.lobbyMode==='custom'){void this.openMain();return;}void this.enterQueue(!!this.snapshot?.practice); }
   renderScene(renderer) { if(this.fpsFrame)return;
+    if(this.prepareGardenFlight){const pending=this.prepareGardenFlight;this.prepareGardenFlight=null;void this.gardenFlight.prepare(renderer,this.camera.aspect).then(()=>pending.resolve(true),error=>{if(pending.epoch===this.epoch)this.entryLoading?.fail(error.message);pending.resolve(false);});}
     if (showGardenFlight(this)) {
       if (document.hidden) { if (this.gardenFlight) this.gardenFlight.previous = undefined; return; }
       this.gardenFlight ??= new BattleGardenFlight();

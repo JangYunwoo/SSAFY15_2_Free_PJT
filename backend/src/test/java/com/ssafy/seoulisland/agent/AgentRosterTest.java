@@ -46,6 +46,66 @@ class AgentRosterTest {
     }
 
     @Test
+    @DisplayName("한 명 출퇴근 상태: 실행기가 바꾼 뒤에 같은 값을 읽으면 반영됨, 아직이면 대기, 2분 넘게 안 읽으면 미응답, 기록이 없으면 없음")
+    void 한명_출퇴근_상태() {
+        UUID id = UUID.nameUUIDFromBytes("duty-one".getBytes());
+        Instant now = Instant.parse("2026-11-10T03:00:00Z");
+        Instant changed = now.minusSeconds(10);
+        AgentRoster.Duty on = new AgentRoster.Duty(true, null, "관리자 개별 출근", "individual", true);
+        var applied = AgentRoster.dutyStatusOf(id, "하나", true, true, on, true, new AgentRoster.Ack(3, true, now.minusSeconds(2)), 3, changed, now);
+        assertThat(applied).containsEntry("online", true).containsEntry("onDuty", true).containsEntry("individual", "in").containsEntry("mode", "individual");
+        assertThat(((java.util.Map<?, ?>) applied.get("runner")).get("state")).isEqualTo("applied");
+        // 바꾸기 전에 읽은 값: 대기
+        var before = AgentRoster.dutyStatusOf(id, "하나", true, true, on, false, new AgentRoster.Ack(3, true, changed.minusSeconds(5)), 3, changed, now);
+        assertThat(((java.util.Map<?, ?>) before.get("runner")).get("state")).isEqualTo("waiting");
+        // 다른 출근 값을 읽음: 대기
+        var other = AgentRoster.dutyStatusOf(id, "하나", true, true, on, false, new AgentRoster.Ack(3, false, now.minusSeconds(1)), 3, changed, now);
+        assertThat(((java.util.Map<?, ?>) other.get("runner")).get("state")).isEqualTo("waiting");
+        // 전체 설정 버전을 아직 안 읽음: 대기
+        var oldVersion = AgentRoster.dutyStatusOf(id, "하나", null, true, on, false, new AgentRoster.Ack(2, true, now.minusSeconds(1)), 3, null, now);
+        assertThat(((java.util.Map<?, ?>) oldVersion.get("runner")).get("state")).isEqualTo("waiting");
+        assertThat(oldVersion).containsEntry("individual", "auto");
+        // 2분 넘게 안 읽음: 실행기 미응답
+        var stale = AgentRoster.dutyStatusOf(id, "하나", false, true, new AgentRoster.Duty(false, null, "관리자 개별 퇴근", "individual", false), false,
+                new AgentRoster.Ack(3, true, now.minusSeconds(180)), 3, changed, now);
+        assertThat(((java.util.Map<?, ?>) stale.get("runner")).get("state")).isEqualTo("stale");
+        assertThat(stale).containsEntry("individual", "out").containsEntry("onDuty", false);
+        // 실행기가 한 번도 안 읽음
+        var none = AgentRoster.dutyStatusOf(id, "하나", null, true, on, false, null, 3, null, now);
+        assertThat(((java.util.Map<?, ?>) none.get("runner")).get("state")).isEqualTo("none");
+        // 바꾼 기록이 없으면 버전 · 값만 본다
+        var noChange = AgentRoster.dutyStatusOf(id, "하나", null, true, on, false, new AgentRoster.Ack(3, true, now.minusSeconds(50)), 3, null, now);
+        assertThat(((java.util.Map<?, ?>) noChange.get("runner")).get("state")).isEqualTo("applied");
+    }
+
+    @Test
+    @DisplayName("dutyChangedAt(jsonb 시각 글자)을 읽고, 이상한 값은 null")
+    void 바꾼_시각_읽기() {
+        assertThat(AgentRoster.instantOrNull("2026-11-10T12:00:00.123456+09:00")).isEqualTo(Instant.parse("2026-11-10T03:00:00.123456Z"));
+        assertThat(AgentRoster.instantOrNull("2026-11-10 12:00:00+09:00")).isEqualTo(Instant.parse("2026-11-10T03:00:00Z"));
+        assertThat(AgentRoster.instantOrNull("어제")).isNull();
+    }
+
+    @Test
+    @DisplayName("관리자 개별 출퇴근은 모두 출근 · 모두 퇴근 · 고정 · 자동 교대보다 우선한다")
+    void 개별_우선() {
+        List<Member> all = fifty();
+        Member me = all.get(2);
+        Instant t = Instant.parse("2026-11-07T05:00:00Z");
+        Member in = new Member(me.playerId(), me.nickname(), null, true, true);
+        Member out = new Member(me.playerId(), me.nickname(), null, true, false);
+        for (String mode : List.of("auto", "all_in", "all_out", "fixed")) {
+            assertThat(AgentRoster.decide(in, all, new Settings(mode, 0, 3), t).onDuty()).as(mode).isTrue();
+            assertThat(AgentRoster.decide(out, all, new Settings(mode, 500, 3), t).onDuty()).as(mode).isFalse();
+            assertThat(AgentRoster.decide(in, all, new Settings(mode, 0, 3), t).mode()).isEqualTo("individual");
+        }
+        // 다른 에이전트는 개별 설정의 영향을 받지 않는다
+        Member other = all.get(3);
+        assertThat(AgentRoster.decide(other, all, new Settings("all_out", 30, 3), t).onDuty()).isFalse();
+        assertThat(AgentRoster.decide(other, all, new Settings("all_in", 30, 3), t).onDuty()).isTrue();
+    }
+
+    @Test
     @DisplayName("같은 교대 안에서는 결과가 같고, 모두 출근 · 모두 퇴근 · 관리자가 끈 에이전트를 따른다")
     void 모드() {
         List<Member> all = fifty();

@@ -221,136 +221,18 @@ class FishingPaceGuardTest {
                 .isEqualTo(1L);
     }
 
-    // ------------------------------------------------------------------ 속도 제한
-
+    // 속도 감시는 게임에서 분리했다. 과거 기록은 관리자 조회·해제용으로 보존한다.
     @Test
-    void too_fast_repetition_gets_a_cooldown_with_reason_and_release_time_then_recovers_automatically() {
+    void fishing_no_longer_warns_or_cools_down_a_fast_player() {
         PlayerPrincipal me = player();
-        history(me, 60, 9); // 최근 9분 동안 60마리
-        Cast c = cast(me);
-        bitten(c);
-        var claimed = fishing.claim(me, c.id(), "fast-" + c.id(), mash(c));
-        // 이번 물고기는 그대로 준다
-        assertThat(claimed.body().path("name").asString()).isNotBlank();
-        assertThat(claimed.body().path("pace").path("stage").asString()).isEqualTo("COOLDOWN");
-        assertThat(claimed.body().path("pace").path("reasons").toString()).contains("RATE_10M");
-        assertThat(claimed.body().path("pace").path("cooldownUntil").asString()).isNotBlank();
-
-        ApiProblem blocked = null;
-        try {
-            cast(me);
-        } catch (ApiProblem e) {
-            blocked = e;
-        }
-        assertThat(blocked).as("쉬는 중에는 던지기 거절").isNotNull();
-        assertThat(blocked.status()).isEqualTo(429);
-        assertThat(blocked.code()).isEqualTo(FishingPaceGuard.COOLDOWN_CODE);
-        assertThat(blocked.getMessage()).contains("10분 동안 너무 많이 낚았어요").contains("부터 다시 던질 수 있어요");
-        assertThat(blocked.details()).containsKeys("retryAt", "retryAfterSeconds", "reasons");
-        assertThat(((Number) blocked.details().get("retryAfterSeconds")).longValue()).isBetween(500L, 600L);
-        assertThat(db.queryForObject("SELECT count(*) FROM fishing_pace_events WHERE player_id=? AND kind='COOLDOWN'", Long.class, me.playerId()))
-                .isEqualTo(1L);
-        // 가방 · 판매 · 도감은 그대로
-        assertThat((List<?>) fishing.inventory(me).get("items")).isNotEmpty();
-        assertThat(collection.mine(me.playerId()).get("obtained")).isNotNull();
-
-        // 시간이 지나면 저절로 풀린다 (기록도 정상 속도로 되돌림)
-        db.update("UPDATE fishing_pace_state SET cooldown_until=now() - interval '1 second' WHERE player_id=?", me.playerId());
-        db.update("UPDATE sea_fish_catches SET caught_at=caught_at - interval '1 hour', cast_at=cast_at - interval '1 hour' WHERE player_id=?", me.playerId());
-        Cast next = cast(me);
-        bitten(next);
-        var after = fishing.claim(me, next.id(), "after-" + next.id(), mash(next));
-        assertThat(after.status()).isEqualTo(201);
-        assertThat(after.body().path("pace").path("stage").asString("")).isNotEqualTo("COOLDOWN");
-    }
-
-    @Test
-    void repeated_cooldowns_within_a_day_double_up_to_the_maximum() {
-        PlayerPrincipal me = player();
-        history(me, 60, 9);
-        long[] minutes = new long[3];
-        for (int round = 0; round < 3; round++) {
-            db.update("UPDATE fishing_pace_state SET cooldown_until=now() - interval '1 second' WHERE player_id=?", me.playerId());
-            db.update("UPDATE sea_fish_catches SET cast_at=cast_at - interval '20 seconds' WHERE player_id=? AND cast_at > now() - interval '15 seconds'",
-                    me.playerId());
-            Cast c = cast(me);
-            bitten(c);
-            fishing.claim(me, c.id(), "r" + round + "-" + c.id(), mash(c));
-            minutes[round] = Math.round(db.queryForObject(
-                    "SELECT EXTRACT(EPOCH FROM cooldown_until - now()) / 60 FROM fishing_pace_state WHERE player_id=?", Double.class, me.playerId()));
-        }
-        assertThat(minutes).containsExactly(10, 20, 40);
-        assertThat(db.queryForObject("SELECT cooldown_count FROM fishing_pace_state WHERE player_id=?", Integer.class, me.playerId())).isEqualTo(3);
-    }
-
-    @Test
-    void suspicious_signals_only_warn_even_if_they_continue() {
-        PlayerPrincipal me = player();
-        history(me, 170, 20); // 1시간 170마리 (10분 30마리 = 확정 한도 아래), 최근 40번 모두 성공
-        regularTiming(me); // 서버가 잰 반응 간격이 매번 같음
-        Cast c = cast(me);
-        bitten(c);
-        var first = fishing.claim(me, c.id(), "w1-" + c.id(), mash(c));
-        // 경고는 관리자 기록에만 — 플레이어 화면에는 "쉬어 가세요" 안내를 보내지 않는다 (2026-11-10)
-        assertThat(first.body().has("pace")).as("경고는 화면에 안 보냄").isFalse();
-        assertThat(db.queryForObject("SELECT reasons FROM fishing_pace_events WHERE player_id=? AND kind='WARN'", String.class, me.playerId()))
-                .contains("RATE_60M_HIGH").contains("SUCCESS_HIGH").contains("REGULAR_TIMING");
-        // 경고만으로는 던지기를 막지 않는다
-        db.update("UPDATE sea_fish_catches SET cast_at=cast_at - interval '20 seconds' WHERE id=?", c.id());
-        Cast again = cast(me);
-        bitten(again);
-        var second = fishing.claim(me, again.id(), "w2-" + again.id(), mash(again));
-        assertThat(second.body().has("pace")).isFalse();
-        assertThat(db.queryForList("SELECT kind FROM fishing_pace_events WHERE player_id=? ORDER BY id", String.class, me.playerId()))
-                .containsExactly("WARN");
-        assertThat(cast(me).challenge()).isNotBlank();
-    }
-
-    @Test
-    void a_legacy_soft_only_cooldown_is_cleared_before_the_first_cast_but_a_hard_cooldown_is_kept() {
-        PlayerPrincipal soft = player();
-        db.update("""
-                INSERT INTO fishing_pace_state(player_id,warned_at,warn_reasons,cooldown_until,cooldown_reasons,
-                                               cooldown_count,last_cooldown_at)
-                VALUES (?,now(),'SUCCESS_HIGH,REGULAR_TIMING',now() + interval '2 hours',
-                        'SUCCESS_HIGH,REGULAR_TIMING',4,now())
-                """, soft.playerId());
-        assertThat(cast(soft).challenge()).isNotBlank();
-        assertThat(db.queryForObject("SELECT cooldown_until IS NULL FROM fishing_pace_state WHERE player_id=?",
-                Boolean.class, soft.playerId())).isTrue();
-        assertThat(db.queryForObject("SELECT cooldown_count FROM fishing_pace_state WHERE player_id=?",
-                Integer.class, soft.playerId())).isZero();
-
-        PlayerPrincipal hard = player();
-        db.update("""
-                INSERT INTO fishing_pace_state(player_id,cooldown_until,cooldown_reasons,cooldown_count,last_cooldown_at)
-                VALUES (?,now() + interval '10 minutes','RATE_10M,SUCCESS_HIGH',1,now())
-                """, hard.playerId());
-        assertThatThrownBy(() -> cast(hard))
-                .isInstanceOf(ApiProblem.class)
-                .extracting(e -> ((ApiProblem) e).code())
-                .isEqualTo(FishingPaceGuard.COOLDOWN_CODE);
-    }
-
-    @Test
-    void a_skilled_player_at_a_normal_pace_is_only_warned_never_cooled_down() {
-        // 2026-11-10 오탐: 1시간 60마리 · 놓친 적 없음 · 박자 일정 → 쉬어가기였음. 이제 양(많이 · 오래) 신호 없이는 경고까지만
-        PlayerPrincipal me = player();
-        history(me, 60, 50);
+        history(me, 80, 5);
         regularTiming(me);
-        for (int round = 0; round < 3; round++) {
-            Cast c = cast(me);
-            bitten(c);
-            var body = fishing.claim(me, c.id(), "skill" + round + "-" + c.id(), mash(c)).body();
-            assertThat(body.has("pace")).as("잘하는 사람에게 경고 문구 안 보임").isFalse();
-            db.update("UPDATE sea_fish_catches SET cast_at=cast_at - interval '30 seconds' WHERE id=?", c.id());
-        }
-        assertThat(db.queryForList("SELECT kind FROM fishing_pace_events WHERE player_id=?", String.class, me.playerId()))
-                .contains("WARN").doesNotContain("COOLDOWN");
-        assertThat(db.queryForObject("SELECT reasons FROM fishing_pace_events WHERE player_id=? AND kind='WARN' ORDER BY id LIMIT 1", String.class, me.playerId()))
-                .contains("SUCCESS_HIGH").contains("REGULAR_TIMING");
-        Cast next = cast(me); // 던지기도 막히지 않음
-        assertThat(next.challenge()).isNotBlank();
+        Cast c = cast(me);
+        bitten(c);
+        var result = fishing.claim(me, c.id(), "no-pace-" + c.id(), mash(c));
+        assertThat(result.body().has("pace")).isFalse();
+        assertThat(result.body().path("rod").path("durability").asInt()).isEqualTo(98);
+        assertThat(db.queryForList("SELECT kind FROM fishing_pace_events WHERE player_id=?", String.class, me.playerId())).isEmpty();
     }
 
     @Test
@@ -359,7 +241,9 @@ class FishingPaceGuardTest {
         history(me, 60, 9);
         Cast c = cast(me);
         bitten(c);
-        assertThat(fishing.claim(me, c.id(), "rel-" + c.id(), mash(c)).body().path("pace").path("stage").asString()).isEqualTo("COOLDOWN");
+        fishing.claim(me, c.id(), "rel-" + c.id(), mash(c));
+        // 관리자 과거 기록 해제 기능 검증용으로 직접 기록한다 (게임 경로에서는 호출하지 않음).
+        assertThat(guard.afterClaim(me.playerId()).get("stage")).isEqualTo("COOLDOWN");
         assertThat(admin.releasePace(me.playerId(), me.playerId(), "오탐 구제")).containsEntry("changed", true);
         assertThat(db.queryForObject("SELECT cooldown_count FROM fishing_pace_state WHERE player_id=?", Integer.class, me.playerId())).isZero();
         db.update("DELETE FROM sea_fish_catches WHERE player_id=?", me.playerId());
@@ -375,6 +259,7 @@ class FishingPaceGuardTest {
         Cast c = cast(me);
         bitten(c);
         fishing.claim(me, c.id(), "adm-" + c.id(), mash(c));
+        guard.afterClaim(me.playerId());
         Map<String, Object> view = guard.overview(500);
         assertThat(view).containsKeys("settings", "active", "events", "last24h", "blockedCastsSinceStart");
         @SuppressWarnings("unchecked")

@@ -57,7 +57,7 @@ test('survival HUD reports the authoritative subject, inventory, disconnect and 
   const friend={...player,id:'peer',name:'서연',hp:31};
   const room={mapId:'garden',phase:'playing',players:[player,friend],zone:{x:0,z:0,radius:10},gameMode:'team',loot:[]};
   const ui=Object.assign(Object.create(FpsBattleInterface.prototype),{root,kitPanel:{hidden:true},stack:['connecting'],show(){},setMap(){},actions:{observed:()=>player.hp>0?null:friend,observerCount:()=>1}});
-  ui.accept(room,'me',false,'online');assert.equal(ui.mode,'ready');
+  ui.accept(room,'me',false,'online');assert.equal(ui.mode,'playing');
   ui.accept(room,'me',true,'online');assert.equal(ui.mode,'playing');
   assert.equal(nodes.get('[data-battle-hp]').textContent,'65 / 100');
   assert.match(nodes.get('[data-battle-slots]').innerHTML,/aria-label="3번 빈 슬롯".*aria-label="4번 베리어 0"/);
@@ -87,10 +87,10 @@ test('remote loadouts materialize only the weapons an actor equips and release t
 test('battle results expose rematch while active combat and observation do not',()=>{
   const nodes=new Map(),root={dataset:{},querySelector(key){if(!nodes.has(key))nodes.set(key,{hidden:false,textContent:'',classList:{toggle(){}}});return nodes.get(key)}};
   const controls=Object.fromEntries(['enter','retry','rematch','leave'].map(key=>[key,{hidden:true,focus(){}}]));
-  const ui=Object.assign(Object.create(FpsBattleInterface.prototype),{root,controls,screen:{hidden:false},lobby:{},battleUiReady:true,stack:['result']});
+  const ui=Object.assign(Object.create(FpsBattleInterface.prototype),{root,controls,screen:{hidden:false,setAttribute(){},removeAttribute(){}},menu:{},battlePause:{hidden:true},lobby:{},battleUiReady:true,stack:['result']});
   ui.show();assert.equal(controls.rematch.hidden,false);assert.equal(controls.rematch.textContent,'같은 참가자와 재경기');
   for(const mode of ['playing','spectating']){ui.stack=[mode];ui.show();assert.equal(ui.screen.hidden,true);}
-  for(const mode of ['ready','failed']){ui.stack=[mode];ui.show();assert.equal(controls.rematch.hidden,true);}
+  for(const mode of ['failed']){ui.stack=[mode];ui.show();assert.equal(controls.rematch.hidden,true);}
 });
 
 test('motion changes reach existing weapon views and weapons loaded on a later switch',()=>{

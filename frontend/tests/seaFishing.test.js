@@ -395,6 +395,7 @@ test('a landed owned fish is shared when the pose starts, but a stale cast or ch
   const fishingApi={claim:async()=>caught,showcase:async id=>calls.push(id)};
   const fishing=runInNewContext(setup+';seaFishing',{
     FishShowcase,save,S,fishingApi,world:{},floaters:{},
+    FishingRodCare: class { caught() {} },
     WorldSeaFishing:class{constructor(_scene,_hud,onCatch){this.onCatch=onCatch;this.castToken=1;}}
   });
   await fishing.onCatch({castId:'cast'},{});
@@ -502,4 +503,71 @@ test('engine wires the live bite signal, hook and poll to the fishing api', () =
   assert.match(engine, /fishBite: message => seaFishing\.liveSignal\(message\)/);
   assert.match(engine, /fishingApi\.hook\(fish\.castId\)/);
   assert.match(engine, /fishingApi\.signal\(fish\.castId\)/);
+});
+
+
+test('chat cancels charging without casting and leaves an existing bite running', () => {
+  const fishing = Object.create(WorldSeaFishing.prototype);
+  const meters = [], messages = [];
+  fishing.meter = (value) => meters.push(value); fishing.message = (value) => messages.push(value);
+  Object.assign(fishing, { phase: 'charge', held: true, chargeT: 2, power: 0.8 });
+  fishing.cancelInput();
+  assert.equal(fishing.phase, 'ready'); assert.equal(fishing.held, false);
+  assert.equal(fishing.chargeT, 0); assert.equal(fishing.power, 0);
+  fishing.release(); assert.equal(fishing.phase, 'ready');
+  assert.deepEqual(meters, [null]); assert.deepEqual(messages, [READY_TEXT]);
+  const run = { hookMs: 300, presses: 2 };
+  Object.assign(fishing, { phase: 'bite', held: true, run });
+  fishing.cancelInput();
+  assert.equal(fishing.phase, 'bite'); assert.equal(fishing.held, false);
+  assert.equal(fishing.run, run); assert.equal(run.hookMs, 300); assert.equal(run.presses, 2);
+});
+
+function blurFishing(fishing, mode = 'world') {
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  const blur = engine.slice(engine.indexOf('  const onBlur ='), engine.indexOf('  const onFocus ='));
+  const actions = [];
+  const context = { worldFocused: true, keys: new Set(['Space', 'KeyW']), stick: {}, mode,
+    seaFishing: fishing, cancelCanvasDrag: () => actions.push('drag'), coop: { release: () => actions.push('coop') },
+    mini: { cancelInput: () => actions.push('mini') },
+    endSeaFishing: () => { fishing.phase = 'off'; actions.push('end'); } };
+  runInNewContext(`${blur}\nonBlur();`, context);
+  return { context, actions };
+}
+
+test('Alt+Tab preserves an active cast, bite, pending catch and showcase while clearing held controls', () => {
+  for (const phase of ['ready', 'fly', 'wait', 'bite', 'claim', 'retrieve', 'caught']) {
+    const fishing = Object.create(WorldSeaFishing.prototype);
+    const fish = { castId: 'cast-before-alt-tab' }, run = { hookMs: 300, presses: 2 };
+    const result = { caught: true }, showcase = { elapsed: 1 };
+    Object.assign(fishing, { phase, held: true, castToken: 7, fish, run, pendingResult: result, showcase });
+    const { context, actions } = blurFishing(fishing);
+    assert.equal(fishing.active, true, phase);
+    assert.equal(fishing.phase, phase);
+    assert.equal(fishing.held, false);
+    assert.equal(fishing.castToken, 7);
+    assert.equal(fishing.fish, fish); assert.equal(fishing.run, run);
+    assert.equal(fishing.pendingResult, result); assert.equal(fishing.showcase, showcase);
+    assert.equal(run.hookMs, 300); assert.equal(run.presses, 2);
+    assert.equal(context.worldFocused, false);
+    assert.equal(context.keys.size, 0); assert.equal(context.stick, null);
+    assert.deepEqual(actions, ['drag', 'coop']);
+  }
+});
+
+test('Alt+Tab cancels only the charging input without casting or exiting fishing', () => {
+  const fishing = Object.create(WorldSeaFishing.prototype), messages = [];
+  Object.assign(fishing, { phase: 'charge', held: true, chargeT: 1.5, power: 0.8,
+    meter: value => assert.equal(value, null), message: text => messages.push(text) });
+  const { actions } = blurFishing(fishing);
+  assert.equal(fishing.active, true); assert.equal(fishing.phase, 'ready');
+  assert.equal(fishing.held, false); assert.equal(fishing.chargeT, 0); assert.equal(fishing.power, 0);
+  fishing.release(); assert.equal(fishing.phase, 'ready');
+  assert.deepEqual(messages, [READY_TEXT]); assert.ok(!actions.includes('end'));
+});
+
+test('focus loss outside fishing still clears movement and other minigame inputs', () => {
+  const { context, actions } = blurFishing({ active: false }, 'mini');
+  assert.equal(context.keys.size, 0); assert.equal(context.stick, null);
+  assert.deepEqual(actions, ['drag', 'coop', 'mini']);
 });

@@ -1,7 +1,8 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
-const ACTIVE_PIPELINES = new Set(['created', 'preparing', 'pending', 'running', 'success']);
+const ACTIVE_PIPELINES = new Set(['created', 'preparing', 'pending', 'running', 'waiting_for_resource', 'success']);
+const FAILED_PIPELINES = new Set(['failed', 'canceled', 'skipped', 'manual']);
 
 function required(env, key) {
   const value = env[key];
@@ -20,6 +21,10 @@ export async function runMasterBackmerge({
   git = defaultGit,
   log = console.log,
   sleep = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
+  waitForMerge = false,
+  requireSuccessfulMasterPipeline = false,
+  monitorAttempts = 330,
+  pollIntervalMs = 10000,
 } = {}) {
   const apiBase = required(env, 'CI_API_V4_URL');
   const projectId = required(env, 'CI_PROJECT_ID');
@@ -64,6 +69,21 @@ export async function runMasterBackmerge({
     }
     return text ? JSON.parse(text) : null;
   };
+
+  if (requireSuccessfulMasterPipeline) {
+    const pipelineQuery = new URLSearchParams({
+      sha: masterSha,
+      ref: 'master',
+      source: 'push',
+      per_page: '20',
+    });
+    const pipelines = await request(`/pipelines?${pipelineQuery}`);
+    const pipeline = pipelines[0];
+    if (!pipeline || pipeline.status !== 'success') {
+      const status = pipeline?.status || 'missing';
+      throw new Error(`Master backmerge: master pipeline for ${masterSha} is ${status}; nightly promotion was blocked.`);
+    }
+  }
 
   const query = new URLSearchParams({
     state: 'opened',
@@ -123,7 +143,32 @@ export async function runMasterBackmerge({
     }
   }
   log(`Master backmerge: MR !${mr.iid} will merge after pipeline success.`);
-  return { action: 'auto-merge', iid: mr.iid };
+
+  if (!waitForMerge) return { action: 'auto-merge', iid: mr.iid };
+
+  for (let attempt = 1; attempt <= monitorAttempts; attempt += 1) {
+    await sleep(pollIntervalMs);
+    mr = await request(`/merge_requests/${mr.iid}`);
+    if (mr.state === 'merged' || mr.merged_at) {
+      log(`Master backmerge: MR !${mr.iid} merged successfully.`);
+      return { action: 'merged', iid: mr.iid };
+    }
+    if (mr.has_conflicts || mr.detailed_merge_status === 'conflict') {
+      throw new Error(`Master backmerge: MR !${mr.iid} has conflicts and requires manual resolution.`);
+    }
+
+    const pipeline = mr.head_pipeline;
+    if (!FAILED_PIPELINES.has(pipeline?.status)) continue;
+    const failedJobs = pipeline.id
+      ? await request(`/pipelines/${pipeline.id}/jobs?scope%5B%5D=failed&per_page=100`)
+      : [];
+    const summary = failedJobs.length
+      ? failedJobs.map((job) => `${job.name} (${job.failure_reason || job.status})`).join(', ')
+      : `pipeline ${pipeline?.id || 'unknown'} (${pipeline?.status || 'unknown'})`;
+    throw new Error(`Master backmerge: MR !${mr.iid} pipeline failed: ${summary}. Nightly promotion was blocked.`);
+  }
+
+  throw new Error(`Master backmerge: MR !${mr.iid} did not merge within the monitoring window. Nightly promotion was blocked.`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {

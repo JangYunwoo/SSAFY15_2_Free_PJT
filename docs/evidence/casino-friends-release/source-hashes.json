@@ -1,0 +1,198 @@
+[
+  {
+    "sha256": "8dba64e4222c864f64639df6bb828be2f7516b326364636f9c5f634c9a112b5e",
+    "path": "backend/src/main/java/com/ssafy/seoulisland/casino/BlackjackService.java"
+  },
+  {
+    "sha256": "bcf3a85fc2a7eaa3addb5571bbb382f083559bbf1da4e2446bd0e16779cce13d",
+    "path": "backend/src/main/java/com/ssafy/seoulisland/casino/CasinoDealerFee.java"
+  },
+  {
+    "sha256": "590b9c0d01210ce0c1b4598b5982e2e427926671227202833810088086d4aaf6",
+    "path": "backend/src/main/java/com/ssafy/seoulisland/casino/CasinoEscrow.java"
+  },
+  {
+    "sha256": "1fa978bc2acdef053051b2add157cc66aafc91fbd5147df65b27ffdca79f8025",
+    "path": "backend/src/main/java/com/ssafy/seoulisland/casino/lounge/LoungeRound.java"
+  },
+  {
+    "sha256": "d5d8f9347497ea6d55de418707c44bc5f8f9b3d4256e2491c01a6165676ff934",
+    "path": "backend/src/main/java/com/ssafy/seoulisland/casino/lounge/LoungeService.java"
+  },
+  {
+    "sha256": "7f83d7d356096283a7aca5874f4232bbf8dda99b15cd9e9f23ce834a9a1ee0e8",
+    "path": "backend/src/main/java/com/ssafy/seoulisland/casino/poker/PokerChat.java"
+  },
+  {
+    "sha256": "f817f11cafed7068186e809f1b496bec3033fb913bd21615be858ab29b9cef00",
+    "path": "backend/src/main/java/com/ssafy/seoulisland/casino/poker/PokerController.java"
+  },
+  {
+    "sha256": "328fb82e7fe77f23b445b24dfbdda9f201471343e18fa97e79ef5640ad36e023",
+    "path": "backend/src/main/java/com/ssafy/seoulisland/casino/poker/PokerService.java"
+  },
+  {
+    "sha256": "fd952799fb6bd0eccb643a672ac2ae1f255d59456f4d9863d3ce05672527ef9f",
+    "path": "backend/src/main/java/com/ssafy/seoulisland/casino/poker/PokerTable.java"
+  },
+  {
+    "sha256": "81a108ed34d1a7aad3c253e253e3c0abb4ff8a8e55978c07d9d361aa4310d132",
+    "path": "backend/src/test/java/com/ssafy/seoulisland/casino/BlackjackServiceTest.java"
+  },
+  {
+    "sha256": "ca5a48cad58fedad7f01ae2454cebaf048d84dfbd06ffd34d8397b66bd6d7458",
+    "path": "backend/src/test/java/com/ssafy/seoulisland/casino/CasinoDealerFeeTest.java"
+  },
+  {
+    "sha256": "b2aed92a21dcf60eba7787686e0ec1459492aa6169819a92839dabea46c101e4",
+    "path": "backend/src/test/java/com/ssafy/seoulisland/casino/CasinoSafetyTest.java"
+  },
+  {
+    "sha256": "338f2fb5d1d07f27484054e241de853b3ba95d822ce725dd25b2b72e5f50e9f1",
+    "path": "backend/src/test/java/com/ssafy/seoulisland/casino/lounge/LoungeDealerFeeTest.java"
+  },
+  {
+    "sha256": "9298f1a8263b7961de96b54d1407f656d5523168f8e6f3827facb272449d1c8f",
+    "path": "backend/src/test/java/com/ssafy/seoulisland/casino/poker/CasinoEscrowTest.java"
+  },
+  {
+    "sha256": "519f74962f923bd32d0008b011880d6002e63895ec4934e1b4ee85d6024830be",
+    "path": "backend/src/test/java/com/ssafy/seoulisland/casino/poker/PokerChatTest.java"
+  },
+  {
+    "sha256": "f847b01628cc86fa3b7c114edfb80c8fd17a0fa600e4fbb2af100881981d23f0",
+    "path": "backend/src/test/java/com/ssafy/seoulisland/casino/poker/PokerControllerTest.java"
+  },
+  {
+    "sha256": "15dc2df7baadb4b355bfd1f4c562577fa5d4a3869c3f7c2ed45f6128788d7d3f",
+    "path": "backend/src/test/java/com/ssafy/seoulisland/casino/poker/PokerDrainTest.java"
+  },
+  {
+    "sha256": "3fb932f94add199974b2048e66b500611883c75ba85f6ed3308090ad58243605",
+    "path": "backend/src/test/java/com/ssafy/seoulisland/casino/poker/PokerPersistenceTest.java"
+  },
+  {
+    "sha256": "19502dedfdc6125e527f2fb6dc639587ac867ace6e564486656c2f38cf4dae90",
+    "path": "backend/src/test/java/com/ssafy/seoulisland/casino/poker/PokerServiceTest.java"
+  },
+  {
+    "sha256": "4dd8113588370dd2dbe3632f6672ad42273ab384c5fe3d8b0f3a4b10286d2212",
+    "path": "backend/src/test/java/com/ssafy/seoulisland/casino/poker/PokerSetTest.java"
+  },
+  {
+    "sha256": "d242a8894d6da28849138cce16e354a53390b0f4f64e7329faa26f4a81af28c8",
+    "path": "backend/src/test/java/com/ssafy/seoulisland/casino/poker/PokerTableTest.java"
+  },
+  {
+    "sha256": "0852a3dac98f38ad2090f5339886e078d0e88ad35545a854bcf5b9f3dabba303",
+    "path": "frontend/scripts/poker-friends-ui-check.mjs"
+  },
+  {
+    "sha256": "9208a0da37389c2bde4995687037c0edd1ac97a9e1e9ac7a4a0d135db4c8f2fc",
+    "path": "frontend/src/api/pokerApi.js"
+  },
+  {
+    "sha256": "7fade9445cd3c6d50670c2bd930b6c97b3f80f8ae13a71571c304187dff2ee1b",
+    "path": "frontend/src/components/BlackjackPanel.jsx"
+  },
+  {
+    "sha256": "1d301339d0257195671f570cf839e672e7522067ecc183e2fbdbf35c3b07def4",
+    "path": "frontend/src/components/cardroom/LiveCards.jsx"
+  },
+  {
+    "sha256": "746f58c195eb42c1a905749dc3320f965a5b03479d31854eb02fd618e469a767",
+    "path": "frontend/src/components/CasinoExchange.jsx"
+  },
+  {
+    "sha256": "7d23285505212fb4ed38949654886d51a7d670ce4fe9f88632e6bb0a3dd3c5f3",
+    "path": "frontend/src/components/CasinoExchangeButton.jsx"
+  },
+  {
+    "sha256": "1b5d1682f907a3d291c76bd4a16f880ea5c818089294dc1ecfb36084139ff79a",
+    "path": "frontend/src/components/casinoLounge/CasinoLounge.jsx"
+  },
+  {
+    "sha256": "5a0d06bce16829a2bc25065a1313ba64208f5ee460ea3257a9975f9738c1f3c6",
+    "path": "frontend/src/components/casinoLounge/ObsidianArt.jsx"
+  },
+  {
+    "sha256": "631c4c5db0c57bbf7a47fe0ba760f26bd9775e985e7012b890ecf3256b31ec82",
+    "path": "frontend/src/components/CasinoPanel.jsx"
+  },
+  {
+    "sha256": "3ff9daa06530bdfb66314c045210c07e9e8662d2ae8c991f02d8fc1bac9ebb0c",
+    "path": "frontend/src/components/PokerLobby.jsx"
+  },
+  {
+    "sha256": "74f136140a191605958237540af5e10b014045451398fd4f495a00fe39ae355f",
+    "path": "frontend/src/components/PokerPanel.jsx"
+  },
+  {
+    "sha256": "287f06fa59d1e7a34fb48d0df2ee395d41a25b2616369122f754dba0507c8c56",
+    "path": "frontend/src/components/PokerRoomChat.jsx"
+  },
+  {
+    "sha256": "d2b9eeb75ec3190e9bed4737064c6c917be12500730007be18e9a8e4d8183eab",
+    "path": "frontend/src/components/PokerTableView.jsx"
+  },
+  {
+    "sha256": "23284ec6fb57777f25990ffc20d9bd2e0198dd9576cf40bdef6c9c581ea104a1",
+    "path": "frontend/src/components/PokerWinner.jsx"
+  },
+  {
+    "sha256": "d834ff9ad494498919f32c20b167626ff91c5e993ae82c44677297fa879c41cb",
+    "path": "frontend/src/game/blackjackView.js"
+  },
+  {
+    "sha256": "10b4090e9369fb5945ff1953c8dff942e0bcbabaacd96b1b9a4ce9d60ec7a2ca",
+    "path": "frontend/src/i18n/locales/en.js"
+  },
+  {
+    "sha256": "42ecea6a67cf6d59c3b3dadfdf2da67282c4882a4b849f0795816832d42106ed",
+    "path": "frontend/src/i18n/locales/ko.js"
+  },
+  {
+    "sha256": "8b5ed7ffb75c6eb58a6c455d7eee80cc8e92b3a990c7fe0799f0596ab28debec",
+    "path": "frontend/src/styles/casino-quick-exchange.css"
+  },
+  {
+    "sha256": "5cf76050c2426fcf2398cda28467382d1ff54fd33afabf0f67861dffa0f3114f",
+    "path": "frontend/src/styles/poker-friends.css"
+  },
+  {
+    "sha256": "8f6b77c256ab37b79e57863c8ecbe92e889e1fa2e7299ac6be755019b2fb63d5",
+    "path": "frontend/src/styles/poker-lobby.css"
+  },
+  {
+    "sha256": "4597cca6765ecdf94681eb0185c8f1a5e86a4b7fb5c6993b58fda2163d10b559",
+    "path": "frontend/tests/casinoExchangeRefresh.test.js"
+  },
+  {
+    "sha256": "a6173393eda0015cdc0957ed583d7a462ca663c224b791c94231f00a358726ca",
+    "path": "frontend/tests/casinoLoadingModal.test.js"
+  },
+  {
+    "sha256": "88d79413d082667fa2346f3bcf31e05e4703b0ea694943c369506da3802c82cf",
+    "path": "frontend/tests/casinoLobbyCards.test.js"
+  },
+  {
+    "sha256": "fb78ab88d3ed68ce5008e111e5adae34f6b66a3f45280c22fd54728bd2669586",
+    "path": "frontend/tests/fixtures/casino-panels-live.jsx"
+  },
+  {
+    "sha256": "8d466ce77f7383bcb1e85761c6800700725f3347028793031b2a719ce578b395",
+    "path": "frontend/tests/fixtures/poker-friends.html"
+  },
+  {
+    "sha256": "c5b527933c396e348d3426aae818827c30cfb47af2843d8647ebc1bf3d57ff5f",
+    "path": "frontend/tests/fixtures/poker-friends.jsx"
+  },
+  {
+    "sha256": "d9088603e1ff7bd26c76026bfdfe3a94ded484f8bb4ecaa8092f53bd6af2b1ee",
+    "path": "frontend/tests/i18nCasino.test.js"
+  },
+  {
+    "sha256": "a5f9618d017a03c519d0413b42f7d5e5f36d435ec37206cad1a3f736b9a67215",
+    "path": "frontend/tests/pokerFriends.test.js"
+  }
+]

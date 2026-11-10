@@ -36,6 +36,7 @@ export default function LicenseTestHud({ engine }) {
           {s.missions.map((m) => <li key={m.id} className={`${m.state}${m.event ? ' event' : ''}`}>{MARK[m.state] ?? '·'} {m.label}{m.lost ? <em> -{m.lost}</em> : null}</li>)}
         </ol>
         {s.prompt && <p className="lt-prompt">{s.prompt}</p>}
+        {!r && s.controls && <p className="lt-controls">{s.controls}</p>}
         {s.off > 0 && !r && <p className="lt-off">{t('licenseOffCourse', { off: s.off.toFixed(1), max: s.offMax })}</p>}
       </div>
       {s.big && !r && <div key={s.big} className={`lt-big ${s.tone}`}>{s.big}</div>}

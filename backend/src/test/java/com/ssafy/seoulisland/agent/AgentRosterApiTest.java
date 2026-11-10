@@ -121,6 +121,85 @@ class AgentRosterApiTest {
         api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("mode", "auto", "targetOnline", 30, "reason", "기본값으로"), admin);
     }
 
+    @Test
+    @DisplayName("상세 개별 출근은 고른 한 명만 바꾸고 전체 설정 버전은 그대로, 실행기가 읽으면 반영됨 · 퇴근 · 자동 교대 복귀 · 재시작 뒤 유지")
+    void 개별_출퇴근_한명만_상태() {
+        String a = agent("한명출근");
+        String b = agent("그대로둘");
+        UUID ida = player(a);
+        UUID idb = player(b);
+        Map<String, String> admin = admin();
+        api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("mode", "all_out", "reason", "개별 상태 시험 준비"), admin);
+        api().send("GET", "/api/v1/agent/duty", null, a);
+        api().send("GET", "/api/v1/agent/duty", null, b);
+        long version = ((Number) api().sendWithHeaders("GET", "/api/v1/admin/agents/workforce", null, admin).body().get("version")).longValue();
+
+        // 지금 출근: a 한 명만
+        Res in = api().sendWithHeaders("POST", "/api/v1/admin/agents/duty", Map.of("playerIds", List.of(ida), "onDuty", true, "reason", "지금 출근"), admin);
+        assertThat(in.status()).isEqualTo(200);
+        assertThat(in.body()).containsEntry("changed", 1);
+        assertThat(((Number) in.body().get("version")).longValue()).as("개별 조작은 전체 설정 버전을 올리지 않는다").isEqualTo(version);
+        Res sa = api().sendWithHeaders("GET", "/api/v1/admin/agents/" + ida + "/duty", null, admin);
+        assertThat(sa.status()).isEqualTo(200);
+        assertThat(sa.body()).containsEntry("onDuty", true).containsEntry("mode", "individual").containsEntry("individual", "in")
+                .containsEntry("online", false);
+        assertThat(((Map<?, ?>) sa.body().get("runner")).get("state")).as("실행기가 아직 안 읽음").isEqualTo("waiting");
+        assertThat(sa.body().get("changedAt")).isNotNull();
+        Res sb = api().sendWithHeaders("GET", "/api/v1/admin/agents/" + idb + "/duty", null, admin);
+        assertThat(sb.body()).containsEntry("onDuty", false).containsEntry("mode", "all_out").containsEntry("individual", "auto");
+        assertThat(((Map<?, ?>) sb.body().get("runner")).get("state")).isEqualTo("applied");
+        assertThat(api().send("GET", "/api/v1/agent/duty", null, b).body()).containsEntry("onDuty", false);
+
+        // 실행기가 읽으면 반영됨
+        assertThat(api().send("GET", "/api/v1/agent/duty", null, a).body()).containsEntry("onDuty", true);
+        Map<?, ?> runner = (Map<?, ?>) api().sendWithHeaders("GET", "/api/v1/admin/agents/" + ida + "/duty", null, admin).body().get("runner");
+        assertThat(runner.get("state")).isEqualTo("applied");
+        assertThat(runner.get("onDuty")).isEqualTo(true);
+
+        // 새로고침(서버 재시작) 뒤에도 개별 출근 유지
+        AgentRoster restarted = new AgentRoster(db, jsonMapper);
+        assertThat(restarted.dutyOf(ida).mode()).isEqualTo("individual");
+        assertThat(restarted.dutyOf(ida).onDuty()).isTrue();
+        assertThat(restarted.dutyOf(idb).onDuty()).isFalse();
+
+        // 지금 퇴근: 반영 대기 → 실행기가 읽으면 반영됨
+        api().sendWithHeaders("POST", "/api/v1/admin/agents/duty", Map.of("playerIds", List.of(ida), "onDuty", false, "reason", "지금 퇴근"), admin);
+        Res out = api().sendWithHeaders("GET", "/api/v1/admin/agents/" + ida + "/duty", null, admin);
+        assertThat(out.body()).containsEntry("onDuty", false).containsEntry("individual", "out");
+        assertThat(((Map<?, ?>) out.body().get("runner")).get("state")).isEqualTo("waiting");
+        api().send("GET", "/api/v1/agent/duty", null, a);
+        assertThat(((Map<?, ?>) api().sendWithHeaders("GET", "/api/v1/admin/agents/" + ida + "/duty", null, admin).body().get("runner")).get("state"))
+                .isEqualTo("applied");
+
+        // 같은 출근 상태로 다시 요청(이미 퇴근인데 지금 퇴근)해도 실행기가 다음에 읽으면 반영됨
+        api().sendWithHeaders("POST", "/api/v1/admin/agents/duty", Map.of("playerIds", List.of(ida), "onDuty", false, "reason", "다시 퇴근"), admin);
+        assertThat(((Map<?, ?>) api().sendWithHeaders("GET", "/api/v1/admin/agents/" + ida + "/duty", null, admin).body().get("runner")).get("state"))
+                .isEqualTo("waiting");
+        api().send("GET", "/api/v1/agent/duty", null, a);
+        assertThat(((Map<?, ?>) api().sendWithHeaders("GET", "/api/v1/admin/agents/" + ida + "/duty", null, admin).body().get("runner")).get("state"))
+                .isEqualTo("applied");
+
+        // 자동 교대 복귀: 개별 고정이 풀리고 전체 설정(모두 퇴근)을 따른다
+        Map<String, Object> autoBody = new HashMap<>();
+        autoBody.put("playerIds", List.of(ida)); autoBody.put("onDuty", null); autoBody.put("reason", "자동 교대 복귀");
+        assertThat(api().sendWithHeaders("POST", "/api/v1/admin/agents/duty", autoBody, admin).body()).containsEntry("dutyMode", "auto");
+        assertThat(api().sendWithHeaders("GET", "/api/v1/admin/agents/" + ida + "/duty", null, admin).body())
+                .containsEntry("individual", "auto").containsEntry("mode", "all_out").containsEntry("onDuty", false);
+
+        // 모두 출근(전체)은 그대로 두 명 다 출근, 개별 설정은 풀린다
+        api().sendWithHeaders("POST", "/api/v1/admin/agents/duty", Map.of("playerIds", List.of(ida), "onDuty", false, "reason", "다시 개별 퇴근"), admin);
+        Res all = api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("mode", "all_in", "reason", "모두 출근"), admin);
+        assertThat(((Number) all.body().get("version")).longValue()).isGreaterThan(version);
+        assertThat(api().sendWithHeaders("GET", "/api/v1/admin/agents/" + ida + "/duty", null, admin).body())
+                .containsEntry("onDuty", true).containsEntry("mode", "all_in").containsEntry("individual", "auto");
+        assertThat(api().send("GET", "/api/v1/agent/duty", null, b).body()).containsEntry("onDuty", true).containsEntry("mode", "all_in");
+
+        // 에이전트가 아니면 404, 관리자가 아니면 거절
+        assertThat(api().sendWithHeaders("GET", "/api/v1/admin/agents/" + UUID.randomUUID() + "/duty", null, admin).status()).isEqualTo(404);
+        assertThat(api().send("GET", "/api/v1/admin/agents/" + ida + "/duty", null, a).status()).isIn(401, 403);
+        api().sendWithHeaders("PUT", "/api/v1/admin/agents/workforce", Map.of("mode", "auto", "targetOnline", 30, "shiftHours", 3, "reason", "기본값으로"), admin);
+    }
+
     @Autowired
     private org.springframework.jdbc.core.simple.JdbcClient db;
 

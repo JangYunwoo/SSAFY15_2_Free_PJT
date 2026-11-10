@@ -80,7 +80,7 @@ public class AgentSocialPlans {
     }
 
     public record ProposeRequest(UUID correlationId, String activity, String place, String game, String scheduledAt, List<String> invitees,
-            Integer expiresInMinutes) {
+            Integer expiresInMinutes, Integer replanCount) {
     }
 
     public record RespondRequest(String response) {
@@ -126,12 +126,14 @@ public class AgentSocialPlans {
         Instant now = clock.instant();
         Instant scheduled = parse(req.scheduledAt(), now);
         int minutes = req.expiresInMinutes() == null ? 20 : Math.max(5, Math.min(24 * 60, req.expiresInMinutes()));
+        int replanCount = req.replanCount() == null ? 0 : Math.max(0, Math.min(1, req.replanCount()));
+        Instant expires = (scheduled.isAfter(now) ? scheduled : now).plus(Duration.ofMinutes(minutes));
         if (conflict(me, scheduled, null)) throw new ApiProblem(409, "PLAN_CONFLICT", "같은 시간에 이미 약속이 있습니다.");
         UUID id = db.sql("""
-                INSERT INTO agent_social_plans(creator_player_id,activity,place,game,scheduled_at,expires_at,correlation_id,created_at,updated_at)
-                VALUES (?,?,?,?,?,?,?,?,?) RETURNING id
-                """).params(me, req.activity(), req.place().strip(), req.game(), Timestamp.from(scheduled), Timestamp.from(now.plus(Duration.ofMinutes(minutes))),
-                req.correlationId(), Timestamp.from(now), Timestamp.from(now)).query(UUID.class).single();
+                INSERT INTO agent_social_plans(creator_player_id,activity,place,game,scheduled_at,expires_at,correlation_id,replan_count,created_at,updated_at)
+                VALUES (?,?,?,?,?,?,?,?,?,?) RETURNING id
+                """).params(me, req.activity(), req.place().strip(), req.game(), Timestamp.from(scheduled), Timestamp.from(expires),
+                req.correlationId(), replanCount, Timestamp.from(now), Timestamp.from(now)).query(UUID.class).single();
         db.sql("INSERT INTO agent_social_plan_members(plan_id,player_id,role,response,responded_at) VALUES (?,?,'host','ACCEPTED',?)")
                 .params(id, me, Timestamp.from(now)).update();
         for (String name : req.invitees()) {
@@ -227,7 +229,9 @@ public class AgentSocialPlans {
 
     Map<String, Object> view(UUID planId) {
         Map<String, Object> out = db.sql("""
-                SELECT id, creator_player_id, activity, place, game, scheduled_at, status, expires_at, correlation_id FROM agent_social_plans WHERE id=?
+                SELECT p.id, p.creator_player_id, p.activity, p.place, p.game, p.scheduled_at, p.status, p.expires_at, p.correlation_id, c.nickname,
+                       p.replan_count
+                FROM agent_social_plans p JOIN players c ON c.id=p.creator_player_id WHERE p.id=?
                 """).param(planId).query((rs, i) -> {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", rs.getObject(1, UUID.class));
@@ -240,6 +244,8 @@ public class AgentSocialPlans {
             m.put("status", rs.getString(7));
             m.put("expiresAt", rs.getTimestamp(8).toInstant());
             m.put("correlationId", rs.getObject(9, UUID.class));
+            m.put("creatorName", rs.getString(10));
+            m.put("replanCount", rs.getInt(11));
             return m;
         }).single();
         out.put("members", db.sql("""

@@ -13,6 +13,22 @@ const axis = value => Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) 
 const releaseGesture = id => Boolean(getWeapon(id)?.projectile?.chargeSeconds || getWeapon(id)?.projectile?.throw?.holdToAim);
 
 export function compactQueuedInputs(queue, equippedId, triggerDown) {
+  const result=[];let start=0,weaponId=equippedId,held=triggerDown;
+  const append=frames=>{
+    if(frames.length>INPUT_BUFFER)compactLegacyInputs(frames,weaponId,held);
+    for(const frame of frames){result.push(frame);weaponId=frame.weaponId||weaponId;held=!!frame.fireHeld;}
+  };
+  for(let i=0;i<queue.length;i++){
+    const frame=queue[i],previous=queue[i-1];
+    if(frame.pronePressed||previous&&(frame.weaponSlot!==previous.weaponSlot||frame.crouchHeld!==previous.crouchHeld)){
+      append(queue.slice(start,i));append([frame]);start=i+1;
+    }
+  }
+  if(!start){compactLegacyInputs(queue,equippedId,triggerDown);return;}
+  append(queue.slice(start));queue.splice(0,queue.length,...result);
+}
+
+function compactLegacyInputs(queue, equippedId, triggerDown) {
   let weaponId = equippedId, held = triggerDown;
   const resolved = queue.map(input => { weaponId = input.weaponId || weaponId; return { ...input, weaponId }; });
   if (releaseGesture(equippedId) || resolved.some(input => releaseGesture(input.weaponId))) {

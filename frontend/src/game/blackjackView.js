@@ -32,7 +32,7 @@ export function blackjackSeatResult(seat, unit = blackjackUnit()) {
   if (seat?.wager == null || seat.payout == null) return null;
   if (seat.status === 'FORFEIT') return { kind: 'lost', label: t('blackjackStatusForfeit') };
   const wager = Number(seat.wager), payout = Number(seat.payout);
-  if (payout > wager) return { kind: 'won', label: t('blackjackSeatWon', { amount: n(payout - wager), unit }) };
+  if (payout > wager) return { kind: 'won', label: t('blackjackSeatWon', { amount: n(payout - wager), unit }) + (seat.dealerFee > 0 ? t('casinoFriendsFeeAmount', { v0: n(seat.dealerFee), v1: unit }) : '') };
   if (payout === wager) return { kind: 'push', label: t('blackjackPushAmount', { amount: n(payout), unit }) };
   return { kind: 'lost', label: t('blackjackSeatLost') };
 }

@@ -5,13 +5,13 @@ import { newKey } from '../api/v1.js';
 import { sfx } from '../game/sfx.js';
 import { ui } from '../game/ui.js';
 import { casinoExchangeQuantity, clampCasinoExchangeInput } from './casinoExchangeQuantity.js';
-import { casinoErrorText, casinoRtpNotice } from './casinoSafety.js';
+import { casinoErrorText } from './casinoSafety.js';
 import { useI18n } from '../i18n.js';
 
 const RATE = 100;
 const CHIP_IMAGE = `${import.meta.env.BASE_URL || '/'}assets/casino-chip-red-45deg.png`;
 
-export default function CasinoExchange({ engine, player }) {
+export default function CasinoExchange({ engine, player, onExchanged, onBusyChange }) {
   const { t } = useI18n();
   const [state, setState] = useState({ loading: true, coinBalance: 0, chipBalance: 0, error: '' });
   const [quantities, setQuantities] = useState({ BUY: '1', SELL: '1' });
@@ -51,7 +51,7 @@ export default function CasinoExchange({ engine, player }) {
       sfx.miss();
       return;
     }
-    setBusy(direction); setNotice(null);
+    setBusy(direction); onBusyChange?.(true); setNotice(null);
     const request = `${direction}:${count}`;
     const key = pending.current.get(request) || newKey();
     pending.current.set(request, key);
@@ -60,7 +60,8 @@ export default function CasinoExchange({ engine, player }) {
       pending.current.delete(request);
       setState((old) => ({ ...old, coinBalance: result.coinBalance, chipBalance: result.chipBalance, error: '' }));
       ui.set({ casinoChips: result.chipBalance });
-      engine.marketWallet(result.coinBalance, player.id);
+      onExchanged?.(result);
+      engine?.marketWallet(result.coinBalance, player.id);
       setNotice({ direction, text: direction === 'BUY'
         ? t('casinoExchangeGotChips', { amount: count.toLocaleString() }) : t('casinoExchangeGotNyang', { amount: cost.toLocaleString() }) });
       sfx.coin();
@@ -71,7 +72,7 @@ export default function CasinoExchange({ engine, player }) {
         ? (direction === 'BUY' ? t('casinoExchangeNoNyang') : t('casinoExchangeNoChips'))
         : casinoErrorText(error, t, 'casinoExchangeFailed') });
       sfx.miss();
-    } finally { setBusy(null); }
+    } finally { setBusy(null); onBusyChange?.(false); }
   }
 
   const products = [
@@ -83,9 +84,6 @@ export default function CasinoExchange({ engine, player }) {
     {state.loading ? <p className="bag-empty">{t('casinoExchangeLoading')}</p>
       : state.error ? <p role="alert" className="make-error">{state.error}</p>
         : <>
-        <div className="casino-exchange-safety" role="note">
-          <p>{casinoRtpNotice()}</p>
-        </div>
         <div className="casino-exchange-list">
           {products.map((product) => {
             const { previewCount } = casinoExchangeQuantity(quantities[product.direction]);

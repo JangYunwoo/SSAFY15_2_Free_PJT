@@ -7,7 +7,7 @@
 - 작업 완료 후 테스트를 통과시키고 `develop` 대상 MR을 생성한다. 파이프라인이 성공한 뒤 MR을 병합한다.
 - `master`는 기본·운영 브랜치다. 사용자가 핫픽스라고 명시적으로 지시한 경우에만 `master`에서 분기해 `master` 대상 MR을 만든다.
 - `main`은 사용하지 않는 이전 운영 브랜치다. 기준 브랜치나 MR 대상으로 사용하지 않는다.
-- `master` 배포 성공 후 변경은 자동 MR로 `develop`에 역반영되고, 매일 01:00 KST에 `develop` 변경이 검증된 MR로 `master`에 승격된다.
+- 매일 01:00 KST에 `master` 변경을 검증된 MR로 `develop`에 먼저 역반영하고, 역반영 성공 후 최신 `develop`을 검증된 MR로 `master`에 승격한다.
 
 ## DB 마이그레이션 (Flyway)
 

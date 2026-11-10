@@ -110,22 +110,55 @@ export class Meetups {
       const proposal = host.plans ? await host.plans.propose({ activity: option.gameId ? 'minigame' : 'explore', place: option.spot, game: option.gameId, invitees }) : { offline: true };
       if (proposal.conflict) { this.log(`${hostName}: 같은 시간에 다른 약속이 있어 모집 안 함`); return false; }
       const planId = proposal.plan?.id ?? null;
-      host.say(recruitLine(host.card, option.label));
+      host.observePromise?.('proposed', { planId, result: 'PROPOSED' });
+      const proposed = await host.sayAction?.('PROPOSE_PROMISE', {
+        target: invitees.join('·'), activity: option.gameId ? 'minigame' : 'explore', place: option.spot,
+        correlationId: planId, prompt: `${invitees.join('·')}에게 ${option.label} 같이 하자고 제안한다`,
+      });
+      if (!proposed) host.say(recruitLine(host.card, option.label));
       const accepted = [[hostName, host]];
       for (let i = 1; i < group.length; i++) {
         const [guestName, guest] = group[i];
         await this.sleep(1200 + this.rng() * 2800);
-        let yes = due ? true : this.rng() < acceptChance(guest.card, option); // 정해 둔 취미 모임은 가는 게 기본
+        const chance = due ? 1 : acceptChance(guest.card, option);
+        const rulePick = (due || this.rng() < chance) ? 'accept_promise' : 'decline_promise';
+        guest.observePromise?.('received', { target: hostName, planId, result: 'PENDING' });
+        const decision = await guest.decideInvite?.({ hostName, option, chance, rulePick }) ?? { pick: rulePick, decisionId: null };
+        let yes = decision.pick === 'accept_promise'; // 에이전트마다 자기 성격·상황·LLM으로 따로 판단
         if (yes && planId && guest.plans) {
           const r = await guest.plans.respond(planId, 'ACCEPTED');
-          if (r.conflict) yes = false; // 겹치는 약속이 있으면 수락하지 않는다
-        } else if (!yes && planId && guest.plans) await guest.plans.respond(planId, 'DECLINED');
-        guest.say(yes ? acceptLine(guest.card) : declineLine(guest.card));
+          if (r.conflict) {
+            yes = false;
+            const declined = await guest.plans.respond(planId, 'DECLINED');
+            if (!declined.plan) {
+              await guest.finishDecision?.(decision.decisionId, '약속 응답을 서버에 반영하지 못함', 'failed', 'SERVER_UNAVAILABLE');
+              continue;
+            }
+          } else if (!r.plan) {
+            await guest.finishDecision?.(decision.decisionId, '약속 응답을 서버에 반영하지 못함', 'failed', 'SERVER_UNAVAILABLE');
+            continue;
+          }
+        } else if (!yes && planId && guest.plans) {
+          const declined = await guest.plans.respond(planId, 'DECLINED');
+          if (!declined.plan) {
+            await guest.finishDecision?.(decision.decisionId, '약속 응답을 서버에 반영하지 못함', 'failed', 'SERVER_UNAVAILABLE');
+            continue;
+          }
+        }
+        const action = yes ? 'ACCEPT_PROMISE' : 'DECLINE_PROMISE';
+        guest.observePromise?.(yes ? 'accepted' : 'declined', { target: hostName, planId, result: yes ? 'ACCEPTED' : 'DECLINED' });
+        guest.promiseRelation?.(hostName, yes ? 'accepted' : 'declined');
+        const spoken = await guest.sayAction?.(action, {
+          target: hostName, activity: option.gameId ? 'minigame' : 'explore', place: option.spot,
+          correlationId: planId, prompt: `${hostName}의 ${option.label} 약속을 ${yes ? '수락' : '거절'}한다`,
+        });
+        if (!spoken) guest.say(yes ? acceptLine(guest.card) : declineLine(guest.card));
+        await guest.finishDecision?.(decision.decisionId, yes ? '약속 수락 후 서버 상태 반영' : '약속 거절 후 서버 상태 반영', 'success');
         if (yes) accepted.push(group[i]);
       }
       if (accepted.length < 2) { this.log(`${hostName} 의 ${option.label} 모집: 다 거절`); return false; }
       const names = accepted.map(([memberName]) => memberName);
-      const plan = { spot: option.spot, gameId: option.gameId, names, planId };
+      const plan = { spot: option.spot, gameId: option.gameId, names, planId, hostName, replanCount: proposal.plan?.replanCount ?? 0 };
       const joined = [];
       for (const [memberName, member] of accepted) {
         if (member.invite(plan)) joined.push(memberName);

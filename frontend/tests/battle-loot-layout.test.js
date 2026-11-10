@@ -16,6 +16,7 @@ for(const id of ['classic','garden','aurora','garden-small','aurora-small'])test
     let state=seed+1;const random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
     const spawns=Array.from({length:size},(_,i)=>arena.spawns[Math.floor(i*arena.spawns.length/size)]);
     const loot=createBattleLootLayout(arena,world,spawns,random);
+    assert.equal(loot.some(item=>item.type==='ammo'),false,'all maps omit ammunition pickups');
     for(const p of loot){assert.ok(p.x>b.minX&&p.x<b.maxX&&p.z>b.minZ&&p.z<b.maxZ);assert.ok(world.lootPosition(p.x,p.z));assert.ok(positions.has(`${p.x},${p.z}`));}
     for(let i=0;i<loot.length;i++)for(let j=0;j<i;j++)assert.ok(meters(loot[i],loot[j])>=2);
     for(const region of new Set(graph.nodes.map(n=>n.cell))){assert.ok(loot.filter(p=>p.type==='gun'&&cell(p)===region).length>=2);assert.ok(loot.filter(p=>p.type==='heal'&&cell(p)===region).length>=1);}

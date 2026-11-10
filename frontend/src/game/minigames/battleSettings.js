@@ -7,12 +7,14 @@ import {createBattleTrainingSettings} from './battleTrainingOptions.js';
 /** Native modal owns focus and makes the game beneath it inert. Escape closes exactly one layer. */
 export function openBattleSettings(game,onClose=()=>{},initialSection='screen') {
   game.settingsDialog?.close();
+  const fpsKeys=game.fpsFrame&&!game.practiceDispose?{forward:'KeyW',left:'KeyA',back:'KeyS',right:'KeyD',jump:'Space',sprint:'ShiftLeft',crouch:'ControlLeft',prone:'KeyC',pickup:'KeyF',heal:'KeyH',drop:'KeyG',reload:'KeyR'}:null;
   const dialog=document.createElement('dialog');dialog.className='battle-ui battle-ui-panel battle-settings battle-settings-s3';dialog.setAttribute('aria-labelledby','battle-settings-title');
   dialog.innerHTML='<header><span class="battle-ui-note">동글스울 · 나에게 맞는 플레이</span><h2 class="battle-ui-title" id="battle-settings-title">플레이 설정</h2><p class="battle-ui-body">바꾸면 바로 적용돼요. 보기 편한 화면과 조작을 골라 주세요.</p></header><div class="battle-settings-body"><nav class="battle-settings-nav" role="tablist" aria-label="설정 분류" aria-orientation="vertical"></nav><div class="battle-settings-fields"></div></div><footer><p class="battle-settings-message" role="status">설정을 바꾸면 저장 여부를 알려드려요.</p><div class="battle-settings-actions"></div></footer>';
   const fields=dialog.querySelector('.battle-settings-fields'),message=dialog.querySelector('.battle-settings-message');
   message.tabIndex=0;
   const nav=dialog.querySelector('.battle-settings-nav'),sections={},tabs={};let selectedSection=initialSection;
   const selectSection=(id,focus=false)=>{
+    if(fpsKeys&&id==='screen')id='controls';
     selectedSection=id;
     for(const key of Object.keys(sections)){const selected=key===id;sections[key].hidden=!selected;tabs[key].setAttribute('aria-selected',String(selected));tabs[key].tabIndex=selected?0:-1;}
     fields.scrollTop=0;if(focus)tabs[id].focus();
@@ -27,8 +29,9 @@ export function openBattleSettings(game,onClose=()=>{},initialSection='screen') 
     const section=document.createElement('section');section.id='battle-setting-panel-'+id;section.className='battle-settings-section';section.setAttribute('role','tabpanel');section.setAttribute('aria-labelledby',tab.id);
     const heading=document.createElement('h3');heading.classList.add('battle-ui-title');heading.textContent=title;const help=document.createElement('p');help.className='battle-settings-section-help battle-ui-body';help.textContent=description;section.append(heading,help);sections[id]=section;fields.append(section);
   }
+  if(fpsKeys){tabs.screen.hidden=true;sections.keys.querySelector('.battle-settings-section-help').textContent='FPS 경기에서 사용하는 고정 키예요.';sections.comfort.querySelector('.battle-settings-section-help').textContent='FPS 모션 재생을 켜거나 끌 수 있어요.';}
   nav.onkeydown=event=>{
-    const ids=Object.keys(tabs),index=ids.findIndex(id=>tabs[id]===event.target);if(index<0)return;
+    const ids=Object.keys(tabs).filter(id=>!tabs[id].hidden),index=ids.findIndex(id=>tabs[id]===event.target);if(index<0)return;
     const next=event.key==='Home'?0:event.key==='End'?ids.length-1:['ArrowDown','ArrowRight'].includes(event.key)?(index+1)%ids.length:['ArrowUp','ArrowLeft'].includes(event.key)?(index+ids.length-1)%ids.length:-1;
     if(next<0)return;event.preventDefault();selectSection(ids[next],true);
   };
@@ -88,6 +91,7 @@ export function openBattleSettings(game,onClose=()=>{},initialSection='screen') 
     ['cameraShake','피격 시 화면 흔들림',0,1,.1,'0에서도 피해량과 공격받은 방향은 표시해요.'],
     ['damageMask','피격 시 가장자리 효과',0,1,.1,'화면 가장자리 색 효과의 강도입니다. 0이면 끕니다.'],
   ]) {
+    if(fpsKeys&&!['sensitivity','ads'].includes(key))continue;
     const label=document.createElement('label');label.className='battle-setting-row';
     const titleNode=document.createElement('span');titleNode.textContent=title;const output=document.createElement('output');
     const input=document.createElement('input');input.type='range';input.min=min;input.max=max;input.step=step;input.value=game.controls[key];input.setAttribute('aria-label',title);
@@ -97,16 +101,19 @@ export function openBattleSettings(game,onClose=()=>{},initialSection='screen') 
   }
   updateMode();
   for(const [key,title] of [['invertY','마우스 Y축 반전'],['rawInput','마우스 가속 없는 입력 요청'],['motionEnabled','모션 재생'],['audioCaptions','방향 소리 자막'],['autoAmmo','소지한 총의 탄약 자동 줍기'],['sprintToggle','달리기를 누를 때마다 켜기·끄기']]) {
+    if(fpsKeys&&!['invertY','rawInput','motionEnabled'].includes(key))continue;
     const label=document.createElement('label');label.className='battle-setting-check';const input=document.createElement('input');input.type='checkbox';input.checked=game.controls[key];
     input.onchange=()=>{game.controls[key]=input.checked;commit();};label.append(input,document.createTextNode(title));(['invertY','rawInput'].includes(key)?controls:comfort).append(label);
   }
   const note=document.createElement('small');note.textContent='가속 없는 입력을 지원하지 않으면 일반 마우스 입력으로 연결합니다.';controls.append(note);
   const keyGrid=document.createElement('div');keyGrid.className='battle-key-grid';keys.append(keyGrid);
   const keyHelp=document.createElement('p');keyHelp.textContent='1 / 2 무기 교체 · Esc 메뉴 · 마우스 왼쪽 발사 · 오른쪽 조준은 선택한 확대 조준 방식 적용';keys.append(keyHelp);
+  if(fpsKeys)keyHelp.textContent='FPS 경기 키는 고정되어 있어요. 1 / 2 총기 · 3 근접 · 4 베리어 · Esc 메뉴 · 마우스 왼쪽 발사 · 오른쪽 조준';
   for(const [id,[title]] of Object.entries(BATTLE_ACTIONS)) {
+    if(fpsKeys&&!fpsKeys[id])continue;
     const label=document.createElement('label');label.textContent=title;const select=document.createElement('select');select.setAttribute('aria-label',title+' 키');
     for(const key of BINDABLE_KEYS.filter(k=>!['Digit1','Digit2'].includes(k))){const option=document.createElement('option');option.value=key;option.textContent=battleKeyLabel(key);select.append(option);}
-    select.value=game.controls.bindings[id];select.onchange=()=>{const error=rebindBattleAction(game.controls,id,select.value);if(error){message.textContent=error;select.value=game.controls.bindings[id];}else commit();};
+    select.value=fpsKeys?.[id]||game.controls.bindings[id];select.disabled=!!fpsKeys;select.onchange=()=>{const error=rebindBattleAction(game.controls,id,select.value);if(error){message.textContent=error;select.value=game.controls.bindings[id];}else commit();};
     label.append(select);keyGrid.append(label);
   }
   const reset=document.createElement('button');reset.type='button';reset.className='btn';reset.textContent='조작·화면 기본값';reset.onclick=()=>{game.controls=normalizeBattleControls();const saved=game.persistControls();dialog.close();const next=openBattleSettings(game,onClose,selectedSection);next.querySelector('.battle-settings-message').textContent=saved?'기본값으로 되돌리고 저장했어요.':'이번 세션을 기본값으로 되돌렸어요. 브라우저 저장은 사용할 수 없어요.';};

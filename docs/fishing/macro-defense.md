@@ -1,3 +1,5 @@
+> 2026-11-10 변경: 속도·장시간 낚시 경고와 강제 쉬어가기는 게임 경로에서 제거되었습니다. 현재 규칙은 [낚싯대 내구도·수리](rod-durability.md)를 참고하세요. 아래 내용은 과거 방어와 관리자 기록의 설명입니다.
+
 # 낚시 매크로 방어
 
 코드: `backend/.../fishing/FishingPaceGuard.java` · `FishingLiveBite.java` (실시간 입질) · 연결: `FishingMarketService` (cast · claim) · 관리자: `GET /api/v1/admin/fishing/pace`, 관리자 콘솔 낚시 탭 「낚시 속도 감시」.

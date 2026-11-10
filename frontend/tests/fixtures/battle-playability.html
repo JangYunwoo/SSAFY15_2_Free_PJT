@@ -1,0 +1,17 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}canvas{display:block}#fps-ui{position:absolute;inset:0}</style><canvas id="fps-canvas"></canvas><div id="fps-ui"></div><script type="module">
+import '/src/styles/battle-ui.css';import '/src/styles/fps-prototype.css';import '/src/styles/fps-online.css';import '/src/styles/fps-battle-hud.css';
+import {FpsPresentation} from '/src/game/fps/presentation.js';
+import {FpsBattleInterface} from '/src/game/fps/battle-interface.js';
+import {createFpsWorld} from '/src/game/fps/core.js';
+import {getFpsMap} from '/src/game/fps/maps.js';
+import {defaultLook} from '/src/game/character.js';
+const arena=getFpsMap('garden'),look={...defaultLook(),skin:'#ae7956'};
+const view=await FpsPresentation.create(document.querySelector('canvas'),arena,{battle:true});view.setAvatarLook(look);
+const world=await createFpsWorld({...arena,targets:[]});world.addPlayer('self',{x:0,y:0,z:4,yaw:0});world.addPlayer('ally',{x:0,y:0,z:-1,yaw:Math.PI});world.addPlayer('enemy',{x:4,y:0,z:-1,yaw:Math.PI});
+world.setBattleSlot('self',0,null);world.setBattleSlot('ally',0,'rifle');world.setBattleSlot('enemy',0,'rifle');
+let slot=0,room,stance='standing',prone=false;
+const ui=new FpsBattleInterface(document.querySelector('#fps-ui'),{selectedSlot:()=>slot,observed:()=>null,observerCount:()=>0,choosePickup(){}});
+function render(){const state=world.snapshot();room={mapId:'garden',phase:'playing',gameMode:'team',time:0,players:state.players.map((actor,i)=>({id:actor.id,name:i===0?'나':i===1?'벽 뒤 팀원':'상대',team:i===2?2:1,hp:75,heals:1,healIn:0,connected:true,lifeId:1,look,actor,weaponIds:actor.weaponSlots?.filter(Boolean)||[],weaponSlots:actor.weaponSlots,selectedSlot:actor.selectedSlot,wallKits:3,armed:actor.armed})),loot:[],zone:{x:0,z:0,radius:180}};const own=room.players[0];view.syncDuelPlayers(room.players,'self',1/60,{viewerId:'self',gameMode:'team'});view.render({...own.actor,time:0,targets:[],destruction:state.destruction,projectiles:[],epoch:1},1/60,{},{});ui.accept(room,'self',true,'online');}
+for(let i=0;i<15;i++)world.step();render();await view.prepare();
+window.playability={ready:true,view,world,ui,render,cover(){view.box(view.scene,[2.2,2,.4],[0,1,1.2],'#506658');render();},room:()=>room,slot(n){slot=n;world.selectBattleSlot('self',n);render();},prone(){world.step({ally:{pronePressed:true}});for(let i=0;i<60;i++)render();},inspect(){const ally=view.duelActors.get('ally'),enemy=view.duelActors.get('enemy');return {localLook:view.localAvatar.look,allyAvatar:!!ally.avatar,allyOutline:ally.outline?.every(o=>o.visible),allyName:ally.nameTag?.visible,enemyOutline:enemy.outline?.some(o=>o.visible)||false,selected:document.querySelector('[data-battle-slots] [data-active=true]')?.textContent,heal:document.querySelector('.fps-battle-heals').getAttribute('aria-label'),stance:world.player('ally').player.stance};}};
+</script></html>

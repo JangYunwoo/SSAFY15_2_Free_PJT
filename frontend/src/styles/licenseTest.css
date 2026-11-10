@@ -13,6 +13,7 @@
 .lt-missions li.done { opacity: 0.75; }
 .lt-missions li.fail { color: #e8413a; font-weight: 700; }
 .lt-prompt { margin: 2px 0 0; padding: 8px 10px; border-radius: 10px; background: rgba(47, 127, 216, 0.12); font-size: 14px; line-height: 1.35; }
+.lt-controls { margin: 2px 0 0; font-size: 12px; line-height: 1.45; color: #625a76; overflow-wrap: anywhere; }
 .lt-off { margin: 0; color: #e8413a; font-size: 13px; font-weight: 700; }
 .lt-big { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); padding: 14px 28px; border-radius: 20px; font-size: clamp(26px, 5vw, 44px); font-weight: 800; color: #fff; background: #2f7fd8; text-shadow: 0 2px 0 rgba(0, 0, 0, 0.25); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25); white-space: nowrap; max-width: calc(100vw - 32px); overflow: hidden; text-overflow: ellipsis; animation: lt-pop 0.35s ease-out; }
 .lt-big.stop { background: #e8413a; animation: lt-pop 0.35s ease-out, lt-pulse 0.9s ease-in-out 0.35s infinite; }

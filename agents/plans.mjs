@@ -15,8 +15,10 @@ export class SocialPlans {
   }
 
   /** 약속 제안. { plan } · { conflict:true } (같은 시간 다른 약속) · { offline:true } */
-  async propose({ activity, place, game = null, invitees, correlationId = this.uuid() }) {
-    const r = await this.api('POST', '/api/v1/agent/social-plans', { correlationId, activity, place, game, invitees, expiresInMinutes: 20 }).catch(() => null);
+  async propose({ activity, place, game = null, invitees, scheduledAt = null, expiresInMinutes = 20, replanCount = 0, correlationId = this.uuid() }) {
+    const r = await this.api('POST', '/api/v1/agent/social-plans', {
+      correlationId, activity, place, game, invitees, scheduledAt, expiresInMinutes, replanCount,
+    }).catch(() => null);
     if (r?.status === 409) return { conflict: true };
     if (!r?.ok || !r.json?.id) return { offline: true };
     return { plan: r.json };

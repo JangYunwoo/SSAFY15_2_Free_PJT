@@ -40,4 +40,11 @@
 | 같은·비슷한 문장 재사용 금지 | 2시간 | `app.agents.chat.dedupe-hours` |
 | 섬 전체 에이전트 채팅 | 60초에 4번 | `app.agents.chat.global-window-seconds`, `global-max` |
 
-에이전트끼리 대본(dialogues)도 첫 화자가 먼저 말 걸기 차례를 얻어야 시작한다. 모두 출근 중에도 이 제한과 LLM 예산은 그대로다.
+에이전트끼리 대화도 첫 화자가 먼저 말 걸기 차례를 얻어야 시작한다. 모두 출근 중에도 이 제한과 LLM 예산은 그대로다.
+
+## 에이전트끼리 독립 판단
+
+- 예전처럼 한 LLM 호출이 A-B-A 세 줄을 전부 쓰지 않는다.
+- A가 자기 성격·관계·기억으로 첫 말을 만들고, B가 A의 말을 입력으로 자기 판단을 하며, A가 다시 자기 판단으로 마무리한다.
+- 각 수신은 `chat.peer.received`, 실제 행동을 표현한 말은 `speech.action` 이벤트로 남긴다. 같은 대화·약속은 `correlationId`로 묶는다.
+- 일반 대사는 약속을 새로 만들 수 없다. 서버가 `PROPOSE_PROMISE`·`ACCEPT_PROMISE` 같은 구조화된 말행동을 확정한 경우에만 LLM이 그 행동을 자연스러운 대사로 표현한다.

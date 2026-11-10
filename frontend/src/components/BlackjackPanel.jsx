@@ -1,6 +1,7 @@
 import '../styles/casino-controls.css';
 import { useEffect, useRef, useState } from 'react';
 import { blackjackApi } from '../api/blackjackApi.js';
+import CasinoExchangeButton from './CasinoExchangeButton.jsx';
 import { visibleRouletteRooms } from '../game/rouletteLobby.js';
 import { requireBlackjackSoloRoom } from '../game/blackjackSoloRoom.js';
 import { blackjackRoundMessage, blackjackSeatResult, blackjackUnit } from '../game/blackjackView.js';
@@ -116,7 +117,7 @@ export default function BlackjackPanel({ engine, onBackToGames }) {
   const visibleRooms = visibleRouletteRooms(rooms, search);
   return <><div id="casinoScrim" aria-hidden="true" /><section className="blackjack-panel casino-enamel-ui cardroom-panel" role="dialog" aria-modal="true" aria-label={t('blackjackTitle')} onKeyDown={(event) => { if (helpOpen && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeHelp(); } }}>
     <header className="blackjack-header"><div><small>CRIMSON CASINO · CARD ROOM</small><h2>{t('blackjackTitle')} <span>{room?.solo ? 'SINGLE · AI' : 'SINGLE / 2–6 PLAYERS'}</span></h2></div>
-      <div className="blackjack-header-actions"><button ref={helpButton} type="button" className="blackjack-help-toggle" aria-expanded={helpOpen} aria-controls="blackjackHelp" onClick={() => setHelpOpen((open) => !open)}>{t('casinoHelp')}</button>
+      <div className="blackjack-header-actions"><CasinoExchangeButton engine={engine} /><button ref={helpButton} type="button" className="blackjack-help-toggle" aria-expanded={helpOpen} aria-controls="blackjackHelp" onClick={() => setHelpOpen((open) => !open)}>{t('casinoHelp')}</button>
         {onBackToGames && <button type="button" className="cardroom-back" disabled={busy} onClick={backToGames}>{t('casinoBackToGames')}</button>}<button type="button" className="blackjack-close" onClick={() => engine?.closeCasino()} aria-label={t('blackjackCloseAria')}>×</button></div></header>
     <p className="blackjack-note">{legacyRound ? t('blackjackLegacyNote') : t('blackjackChipNote')}</p>
     {error && <p className="blackjack-error" role="alert">{error}</p>}

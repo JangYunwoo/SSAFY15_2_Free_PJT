@@ -254,6 +254,17 @@ test('말로 수락한 약속은 사회 계획을 만들고 대화 상태에 계
   assert.equal(proposals.length, 1);
 });
 
+test('확정된 약속 행동을 같은 correlationId의 대사로 표현한다', async () => {
+  const server = candidateServer(() => ({ intent: 'FOLLOW_UP', reply: null, needsAi: true, memory: {} }));
+  const spoken = [];
+  const { c, sent } = chatWith(server, { onSpeechAct: (act, meta) => spoken.push({ act, meta }) });
+  const act = { action: 'ACCEPT_PROMISE', activity: 'fishing', place: 'coex', target: '민수', correlationId: 'plan-1' };
+  assert.equal(await c.sayAct(act, '민수', '민수의 낚시 약속을 수락한다'), '아까 그 얘기 계속하자');
+  assert.equal(server.calls.find((x) => x.path.endsWith('/chat-reply')).body.speechAct.action, 'ACCEPT_PROMISE');
+  assert.deepEqual(sent, [{ t: 'chat', text: '아까 그 얘기 계속하자' }]);
+  assert.equal(spoken[0].act.correlationId, 'plan-1');
+});
+
 test('다른 에이전트 이름을 부른 말에는 이어지는 질문이어도 끼어들지 않는다', () => {
   const now = 10_000_000;
   assert.equal(directedAt('와카치카 어디야?', '돼산', { lastReplyAt: now - 1000, now, otherNames: ['돼산', '와카치카'] }), false);

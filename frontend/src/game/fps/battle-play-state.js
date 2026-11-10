@@ -27,7 +27,14 @@ export function closestBattleLoot(items, pose) {
 }
 import { getWeapon } from './weapons.js';
 
+export function battlePickupTarget(slots, selected, weaponId) {
+  const melee=getWeapon(weaponId).attackType==='melee';
+  const slot=melee?2:selected<2&&!slots[selected]?selected:1;
+  return {slot,message:melee&&slots[2]===weaponId?'동일한 무기입니다.':null};
+}
+
 export function battleWeaponSlots(ids = []) {
+  if(ids.length===3&&ids.some(id=>id==null))return [...ids];
   const guns = ids.filter(id => getWeapon(id)?.attackType !== 'melee');
   return [guns[0], guns[1], ids.find(id => getWeapon(id)?.attackType === 'melee')];
 }
