@@ -187,18 +187,19 @@ class FishingMarketServiceTest {
     }
 
     @Test
-    void only_the_latest_cast_can_be_claimed_and_not_before_four_seconds() {
+    void any_own_unclaimed_cast_is_landed_without_timing_checks() {
+        // 2026-11-10: 낚시는 무조건 잡힌다 — 먼저 던진 것 · 바로 끌어올린 것도 낚인다 (한 번만)
         PlayerPrincipal me = player();
         UUID older = casting(me, 20);
         UUID latest = casting(me, 10);
-        assertThatThrownBy(() -> fishing.claim(me, older, "old-" + older))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_CAST_INVALID");
+        assertThat(fishing.claim(me, older, "old-" + older).status()).isEqualTo(201);
         assertThat(fishing.claim(me, latest, "new-" + latest).body().path("lengthCm").asInt()).isEqualTo(6);
+        assertThatThrownBy(() -> fishing.claim(me, latest, "again-" + latest))
+                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_CAST_INVALID");
 
         PlayerPrincipal quick = player();
-        UUID tooSoon = casting(quick, 3);
-        assertThatThrownBy(() -> fishing.claim(quick, tooSoon, "soon-" + tooSoon))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_CAST_INVALID");
+        UUID soon = casting(quick, 0);
+        assertThat(fishing.claim(quick, soon, "soon-" + soon).status()).isEqualTo(201);
     }
 
     @Test

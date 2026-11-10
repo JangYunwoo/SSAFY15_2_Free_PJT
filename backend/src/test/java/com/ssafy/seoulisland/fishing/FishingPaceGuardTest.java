@@ -126,24 +126,19 @@ class FishingPaceGuardTest {
     }
 
     @Test
-    void missing_or_wrong_challenge_is_rejected_and_old_rows_without_a_challenge_still_work() {
+    void missing_or_wrong_challenge_does_not_block_the_catch() {
+        // 2026-11-10: 낚시는 무조건 잡힌다 — challenge 가 없거나 달라도 거절하지 않는다
         PlayerPrincipal me = player();
         Cast c = cast(me);
         bitten(c);
-        assertThatThrownBy(() -> fishing.claim(me, c.id(), "none-" + c.id(), new HookResult(c.presses(), 2000)))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", FishingPaceGuard.CHALLENGE_CODE);
-        assertThatThrownBy(() -> fishing.claim(me, c.id(), "wrong-" + c.id(), new HookResult(c.presses(), 2000, "guess")))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", FishingPaceGuard.CHALLENGE_CODE);
-        assertThatThrownBy(() -> fishing.claim(me, c.id(), "nohook-" + c.id()))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", FishingPaceGuard.CHALLENGE_CODE);
-        // challenge 만 보내고 연타 값이 없으면 예전 릴 규칙 (입질 + 3초)
-        assertThat(fishing.claim(me, c.id(), "only-" + c.id(), new HookResult(null, null, c.challenge())).status()).isEqualTo(201);
-
-        // 배포 전에 던진 (challenge 없는) 행은 그대로 끌어올릴 수 있다
+        assertThat(fishing.claim(me, c.id(), "none-" + c.id(), new HookResult(c.presses(), 2000)).status()).isEqualTo(201);
+        Cast wrong = cast(me);
+        bitten(wrong);
+        assertThat(fishing.claim(me, wrong.id(), "wrong-" + wrong.id(), new HookResult(wrong.presses(), 2000, "guess")).status()).isEqualTo(201);
         Cast old = cast(me);
         db.update("UPDATE sea_fish_catches SET challenge_hash=NULL WHERE id=?", old.id());
         bitten(old);
-        assertThat(fishing.claim(me, old.id(), "old-" + old.id(), new HookResult(old.presses(), mash(old).hookMs())).status()).isEqualTo(201);
+        assertThat(fishing.claim(me, old.id(), "old-" + old.id()).status()).isEqualTo(201);
     }
 
     @Test
@@ -176,20 +171,15 @@ class FishingPaceGuardTest {
     }
 
     @Test
-    void too_early_and_too_late_claims_are_rejected_by_server_time() {
+    void early_and_late_claims_are_still_landed() {
+        // 2026-11-10: 낚시는 무조건 잡힌다 — 서버 시각으로 이르거나 늦어도 거절하지 않는다
         PlayerPrincipal me = player();
         Cast early = cast(me);
-        // 서버 입질 시각 전 (화면이 biteInMs 를 무시하고 바로 보냄)
-        assertThatThrownBy(() -> fishing.claim(me, early.id(), "early-" + early.id(), mash(early)))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_CAST_INVALID");
-        // 입질 0.2초 뒤인데 연타에 1초 넘게 걸렸다고 함
-        db.update("UPDATE sea_fish_catches SET bite_at=now() - interval '0.2 seconds', cast_at=now() - interval '9 seconds' WHERE id=?", early.id());
-        assertThatThrownBy(() -> fishing.claim(me, early.id(), "early2-" + early.id(), new HookResult(early.presses(), 2000, early.challenge())))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_CAST_INVALID");
-        // 입질 창이 한참 지난 뒤
-        db.update("UPDATE sea_fish_catches SET bite_at=now() - interval '40 seconds', cast_at=now() - interval '50 seconds' WHERE id=?", early.id());
-        assertThatThrownBy(() -> fishing.claim(me, early.id(), "late-" + early.id(), mash(early)))
-                .isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_CAST_INVALID");
+        assertThat(fishing.claim(me, early.id(), "early-" + early.id(), mash(early)).status()).isEqualTo(201);
+        db.update("UPDATE sea_fish_catches SET cast_at=now() - interval '1 minute' WHERE player_id=?", me.playerId()); // 다시 던지기 3초 제한
+        Cast late = cast(me);
+        db.update("UPDATE sea_fish_catches SET bite_at=now() - interval '40 seconds', cast_at=now() - interval '50 seconds' WHERE id=?", late.id());
+        assertThat(fishing.claim(me, late.id(), "late-" + late.id(), mash(late)).status()).isEqualTo(201);
     }
 
     @Test

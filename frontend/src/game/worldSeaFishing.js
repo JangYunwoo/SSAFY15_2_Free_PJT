@@ -5,6 +5,7 @@ import { armBite, armLive, biteNow, bobberOffset, createBite, hookChallenge, hoo
 import { catchCardHtml } from '../fishdex/fishArt.js';
 import { animateCaughtFish, buildCaughtFish, disposeCaughtFish } from './caughtFishMesh.js';
 import { poseShowcaseFish } from './fishShowcase.js';
+import { FISHING_CHECKING_TEXT, FISHING_LOST_TEXT, FISHING_RECONNECTING_TEXT, fishingErrorText, retryFishing } from './fishingErrors.js';
 
 // 필드 낚시 (1101 #9): 힘 모으기 → 던지기 → 찌가 둥실 · 가짜 입질 톡톡 → 진짜 입질에 찌가 쑥 + 머리 위 "!" → 연타로 낚기.
 // 별도 미니게임 화면 없이 월드 장면에서 진행한다. 어종 · 길이 · 보상은 서버가 정하고 연타 결과도 서버가 다시 검증한다.
@@ -453,12 +454,17 @@ export class WorldSeaFishing {
   /** 처음 당기기를 서버에 기록 (실시간 입질). 거절되면(일찍 · 늦게 · 달아남) 서버 안내로 끝낸다 */
   sendHook(expectOk) {
     const token = this.castToken;
-    const sent = Promise.resolve().then(() => this.onHook?.(this.fish));
+    const valid = () => token === this.castToken && this.active;
+    // 연결 문제면 같은 당기기를 다시 보낸다 (서버는 이미 당긴 던지기에 같은 성공 응답)
+    const sent = !expectOk ? Promise.resolve().then(() => this.onHook?.(this.fish))
+      : retryFishing(() => this.onHook?.(this.fish), {
+        stillValid: valid, onRetry: () => { if (this.phase === 'claim') this.message(FISHING_RECONNECTING_TEXT); },
+      });
     this.hookPromise = sent;
     sent.catch((error) => {
-      if (!expectOk || token !== this.castToken || !this.active || !['bite', 'claim'].includes(this.phase)) return;
+      if (!expectOk || !valid() || !['bite', 'claim'].includes(this.phase)) return;
       if (this.phase === 'claim') return; // land() 가 같은 오류를 받아 안내한다
-      this.pendingResult = { caught: false, text: error?.message || '물고기가 달아났어요. 다시 던져 보세요' };
+      this.pendingResult = { caught: false, text: fishingErrorText(error) };
       this.message(this.pendingResult.text);
       this.retrieve();
     });
@@ -474,14 +480,19 @@ export class WorldSeaFishing {
     this.message('끌어올리는 중…');
     const token = this.castToken;
     const result = hookResult(this.run);
-    Promise.resolve(this.hookPromise).then(() => this.onCatch?.(this.fish, result)).then((caught) => {
-      if (token !== this.castToken || !this.active) return;
-      if (!caught?.name || !Number.isInteger(caught.lengthCm)) throw new Error('어획 기록을 확인하지 못했어요');
+    const valid = () => token === this.castToken && this.active;
+    // 연타를 다 채운 뒤의 연결 문제는 바로 실패로 보이지 않고, 같은 castId · 같은 요청으로 먼저 다시 보낸다.
+    // 서버는 castId 마다 같은 Idempotency-Key 로 받으므로 다시 보내도 물고기가 두 번 생기지 않는다.
+    Promise.resolve(this.hookPromise).then(() => retryFishing(() => this.onCatch?.(this.fish, result), {
+      stillValid: valid, onRetry: () => this.message(FISHING_CHECKING_TEXT),
+    })).then((caught) => {
+      if (!valid()) return;
+      if (!caught?.name || !Number.isInteger(caught.lengthCm)) throw new Error(FISHING_LOST_TEXT);
       this.pendingResult = { caught: true, text: catchParts(caught, this.caught + 1), fish: caught };
       this.retrieve();
     }).catch((error) => {
       if (token !== this.castToken || !this.active) return;
-      this.pendingResult = { caught: false, text: error?.message || '생선 획득 기록을 저장하지 못했어요' };
+      this.pendingResult = { caught: false, text: fishingErrorText(error) };
       this.retrieve();
     });
   }
