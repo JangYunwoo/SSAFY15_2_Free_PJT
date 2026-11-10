@@ -138,7 +138,7 @@ import { LookBook, lookName, bodyKey, lookError } from './npcLooks.js';
 import { NpcBodies, characterBody } from './npcLookBody.js';
 import { loadSavedModel } from '../vehicle/drawing3d/savedModel.js';
 import { STARTER as STARTER_MODEL } from './vehicleModels.js';
-import { CUSTOM_ITEMS } from '../data/customization.js';
+import { CUSTOM_ITEMS, wearingSwim } from '../data/customization.js';
 import { prefs } from './prefs.js';
 import { riderShown } from './riderVisibility.js';
 import { marketApi, MarketSession } from '../api/marketApi.js';
@@ -1152,7 +1152,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   }
   // 수영장 · 온탕 들어가기 (물가에서 E): 수영복 (한벌옷 category 'swim') 을 입었으면 물속 자리에 몸을 담금 (벤치 앉기와 같음 · 움직이거나 E 로 나옴)
   function enterWater(it) {
-    if (CUSTOM_ITEMS[S.look?.onepiece]?.category !== 'swim' || !it.water) { sfx.click(); toast(POOL_MESSAGE); return; }
+    if (!wearingSwim(S.look) || !it.water) { sfx.click(); toast(POOL_MESSAGE); return; }
     sitOnBench({ ...it.water, water: true });
   }
   // 다른 주민이 (x, z) 가까이 서 있나 (일어설 자리 고르기)
