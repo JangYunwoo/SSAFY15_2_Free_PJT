@@ -342,3 +342,12 @@ test('강원 아일랜드 클럽 안: club 곡이 목록에 있으면 클럽 곡
   const { inClubZone, CLUB_ZONE } = await import('../src/game/gangwonClub.js');
   assert.ok(inClubZone(CLUB_ZONE.x, CLUB_ZONE.z) && !inClubZone(CLUB_ZONE.x + CLUB_ZONE.r + 1, CLUB_ZONE.z));
 });
+
+test('club lasers have enough height segments to bend with the curved horizon, so a far laser does not hang from the sky', async () => {
+  const { clubLaserGeometry, CLUB_LASER } = await import('../src/game/gangwonClub.js');
+  const g = clubLaserGeometry();
+  assert.equal(g.parameters.height, CLUB_LASER.length);
+  assert.ok(g.parameters.heightSegments >= CLUB_LASER.length / 2, 'one ring at least every 2 units');
+  g.computeBoundingBox();
+  assert.ok(Math.abs(g.boundingBox.min.y) < 1e-6, 'starts at the roof');
+});
