@@ -1,6 +1,7 @@
 package com.ssafy.seoulisland.admin.sanction;
 
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
+import com.ssafy.seoulisland.identity.auth.SessionAudit;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -25,10 +26,12 @@ public class SanctionFilter extends OncePerRequestFilter {
 
     private final SanctionCache cache;
     private final JsonMapper json;
+    private final SessionAudit sessionAudit;
 
-    public SanctionFilter(SanctionCache cache, JsonMapper json) {
+    public SanctionFilter(SanctionCache cache, JsonMapper json, SessionAudit sessionAudit) {
         this.cache = cache;
         this.json = json;
+        this.sessionAudit = sessionAudit;
     }
 
     @Override
@@ -49,7 +52,7 @@ public class SanctionFilter extends OncePerRequestFilter {
         }
         HttpSession session = request.getSession(false);
         if (session != null) {
-            session.invalidate();
+            sessionAudit.terminate(session, ((PlayerPrincipal) auth.getPrincipal()).playerId(), SessionAudit.Reason.GAME_BAN);
         }
         SecurityContextHolder.clearContext();
         Map<String, Object> body = new LinkedHashMap<>();

@@ -15,7 +15,8 @@ class PasswordResetGeneratorTest {
     void resetResponseIsNotCached() {
         PasswordResetService service = mock(PasswordResetService.class);
         when(service.reset("resident", "a@example.com")).thenReturn("ABC123abc456");
-        AuthController controller = new AuthController(mock(AuthService.class), mock(AdminProgressFill.class), service);
+        AuthController controller = new AuthController(mock(AuthService.class), mock(AdminProgressFill.class), service,
+                mock(SessionAudit.class));
 
         var response = controller.requestPasswordReset(new AuthDtos.PasswordResetRequest("resident", "a@example.com"));
         assertThat(response.getStatusCode().value()).isEqualTo(200);

@@ -124,7 +124,7 @@ export class Save {
   async resume() {
     // 저장된 모습으로 캐릭터를 자동 생성하는 건 login() 에서 이름을 바꾼 뒤로 미룬다 (먼저 만들면 무료 이름 변경이 막힘)
     try {
-      const session = await authApi.session();
+      const session = await authApi.session(this.member);
       if (!session.authenticated) {
         if (this.member) this.expire();
         this.publish();

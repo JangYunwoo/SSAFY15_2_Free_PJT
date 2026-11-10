@@ -42,17 +42,19 @@ public class GameGitLabLoginController {
     private final GitLabAccountService accounts;
     private final AuthService auth;
     private final JsonMapper json;
+    private final SessionAudit sessionAudit;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private final HttpSessionSecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
     public GameGitLabLoginController(GameGitLabProperties gitlab, GitLabProperties adminGitlab,
             GitLabAccountService accounts,
-            AuthService auth, JsonMapper json) {
+            AuthService auth, JsonMapper json, SessionAudit sessionAudit) {
         this.gitlab = gitlab;
         this.adminGitlab = adminGitlab;
         this.accounts = accounts;
         this.auth = auth;
         this.json = json;
+        this.sessionAudit = sessionAudit;
     }
 
     @GetMapping("/api/v1/auth/gitlab/config")
@@ -95,6 +97,7 @@ public class GameGitLabLoginController {
             context.setAuthentication(auth.authenticationFor(principal));
             SecurityContextHolder.setContext(context);
             contexts.saveContext(context, request, response);
+            sessionAudit.created(request.getSession(false), principal, SessionAudit.Reason.GITLAB_LOGIN);
             redirect(response, "/");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
