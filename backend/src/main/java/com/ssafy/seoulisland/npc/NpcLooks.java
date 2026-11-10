@@ -110,7 +110,7 @@ public class NpcLooks {
         return db.sql("""
                 SELECT l.npc_code, l.nickname, d.id AS vehicle_id, d.revision
                 FROM npc_looks l
-                LEFT JOIN drawn_vehicles d ON d.id = l.vehicle_id AND d.owner_player_id = l.player_id AND d.deleted_at IS NULL
+                LEFT JOIN drawn_vehicles d ON d.id = l.vehicle_id AND d.owner_player_id = l.player_id AND d.deleted_at IS NULL AND d.vehicle_type = 'CAR'
                 WHERE l.player_id = ? AND (l.nickname IS NOT NULL OR d.id IS NOT NULL)
                 ORDER BY l.npc_code""").param(player)
                 .query((rs, i) -> new Look(rs.getString("npc_code"), rs.getObject("vehicle_id", UUID.class),
@@ -126,7 +126,7 @@ public class NpcLooks {
         db.sql("""
                 SELECT d.id, d.name, d.revision, d.mesh_json::text AS mesh, d.look_json::text AS look, u.storage_key, u.purged_at
                 FROM drawn_vehicles d LEFT JOIN uploaded_files u ON u.id = d.source_file_id
-                WHERE d.owner_player_id = ? AND d.deleted_at IS NULL
+                WHERE d.owner_player_id = ? AND d.deleted_at IS NULL AND d.vehicle_type = 'CAR' -- 보트는 NPC 가 도로에서 못 탐
                 ORDER BY d.created_at DESC""").param(player)
                 .query((rs, i) -> {
                     JsonNode mesh = json.readTree(rs.getString("mesh"));
@@ -169,7 +169,7 @@ public class NpcLooks {
         UUID vehicle = req == null ? null : req.vehicleId();
         Long revision = null;
         if (vehicle != null) {
-            var row = db.sql("SELECT mesh_json::text AS mesh, revision FROM drawn_vehicles WHERE id = ? AND owner_player_id = ? AND deleted_at IS NULL")
+            var row = db.sql("SELECT mesh_json::text AS mesh, revision FROM drawn_vehicles WHERE id = ? AND owner_player_id = ? AND deleted_at IS NULL AND vehicle_type = 'CAR'")
                     .params(vehicle, player)
                     .query((rs, i) -> Map.entry(rs.getString("mesh"), rs.getLong("revision"))).optional()
                     .orElseThrow(() -> new ApiProblem(404, "DRAWN_VEHICLE_NOT_FOUND", "탈것을 찾을 수 없어요. 지워졌을 수 있어요."));

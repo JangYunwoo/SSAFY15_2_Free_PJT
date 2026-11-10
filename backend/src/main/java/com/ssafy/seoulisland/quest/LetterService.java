@@ -229,7 +229,7 @@ public class LetterService {
                     SELECT EXISTS(SELECT 1 FROM driving_license_tests WHERE player_id=? AND status='PASSED' AND finished_at>=?)
                     """).params(player, since).query(Boolean.class).single();
             case NEW_DRAWN_CAR -> db.sql("""
-                    SELECT EXISTS(SELECT 1 FROM drawn_vehicles WHERE owner_player_id=? AND deleted_at IS NULL AND created_at>=?)
+                    SELECT EXISTS(SELECT 1 FROM drawn_vehicles WHERE owner_player_id=? AND deleted_at IS NULL AND vehicle_type='CAR' AND created_at>=?)
                     """).params(player, since).query(Boolean.class).single();
             case COFFEE -> coinSpent(player, "CAFE_PURCHASE", since);
             case LOTTERY_BOUGHT -> coinSpent(player, "LOTTERY_TICKET", since);

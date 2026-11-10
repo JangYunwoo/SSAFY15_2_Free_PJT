@@ -69,6 +69,8 @@ class NpcLooksDbTest {
         AdminFixtures fx = new AdminFixtures(api, jdbc);
         AdminFixtures.Who me = fx.member(), other = fx.member();
         UUID mine = vehicle(me.playerId(), CHARACTER), side = vehicle(me.playerId(), SIDE), theirs = vehicle(other.playerId(), CHARACTER);
+        UUID boat = vehicle(me.playerId(), CHARACTER); // 앞모습으로 그린 보트 — 주민 몸으로는 못 씀
+        jdbc.update("UPDATE drawn_vehicles SET vehicle_type = 'BOAT' WHERE id = ?", boat);
 
         // 고를 수 있는 몸: 내 앞모습 캐릭터만
         Res cands = fx.call(me, "GET", "/api/v1/npcs/looks/vehicles", null);
@@ -78,6 +80,7 @@ class NpcLooksDbTest {
 
         // 남의 탈것 · 옆모습 · 나쁜 별명 · 모르는 주민
         assertThat(fx.call(me, "PUT", "/api/v1/npcs/rangi/look", look(theirs, null)).code()).isEqualTo("DRAWN_VEHICLE_NOT_FOUND");
+        assertThat(fx.call(me, "PUT", "/api/v1/npcs/rangi/look", look(boat, null)).code()).as("보트").isEqualTo("DRAWN_VEHICLE_NOT_FOUND");
         assertThat(fx.call(me, "PUT", "/api/v1/npcs/rangi/look", look(side, null)).code()).isEqualTo("NPC_LOOK_NOT_CHARACTER");
         assertThat(fx.call(me, "PUT", "/api/v1/npcs/rangi/look", look(null, "가나다라마바사아자차카타파")).code()).isEqualTo("INVALID_NPC_NICKNAME");
         assertThat(fx.call(me, "PUT", "/api/v1/npcs/nobody/look", look(null, "콩이")).code()).isEqualTo("NPC_NOT_FOUND");
