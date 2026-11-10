@@ -195,3 +195,30 @@ test('로그인된 채로 새로고침해도 내 보트를 불러오고, 못 불
   assert.match(garage, /✓ 고른 보트/);
   assert.doesNotMatch(garage, /이 보트 타기/, '차고 단추는 고르기만 한다');
 });
+
+test('그린 보트: 밑에 기본 선체 판 없이 그린 몸통만 · 캐릭터는 몸통 윗면에 (돛대 꼭대기 아님)', async () => {
+  const THREE = await import('three');
+  const { generateVehicle } = await import('../src/vehicle/drawing3d/generate.js');
+  const { makeDrawnBoat, BODY_BOTTOM, SIT_DROP, TAXI_RIDER_Y } = await import('../src/game/drawnBoat.js');
+  // 옆에서 본 보트: 넓고 낮은 배 몸통 + 왼쪽에 가는 돛대 (사용자 그림과 비슷)
+  const w = 400, h = 300, data = new Uint8ClampedArray(w * h * 4).fill(255);
+  const fill = (x0, y0, x1, y1, c) => { for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) data.set(c, (y * w + x) * 4); };
+  fill(40, 190, 360, 250, [200, 200, 205, 255]);
+  fill(110, 60, 124, 190, [30, 30, 35, 255]);
+  fill(124, 60, 170, 110, [30, 30, 35, 255]);
+  const model = await generateVehicle({ width: w, height: h, data }, { view: 'side' });
+  const g = makeDrawnBoat(model);
+  assert.equal(g.userData.drawn, true);
+  assert.equal(g.children.length, 1, '그린 몸통 하나만 (선체 · 갑판 · 뱃머리 · 모터 없음)');
+  const bb = new THREE.Box3().setFromObject(g);
+  assert.ok(Math.abs(bb.min.y - BODY_BOTTOM) < 0.02, '몸통 바닥이 물에 살짝 잠기는 높이');
+  const seat = g.userData.riderY + SIT_DROP;
+  assert.ok(seat > bb.min.y + 0.05, '배 바닥보다 위에 앉음');
+  assert.ok(seat < bb.max.y - 0.2, '돛대 꼭대기에 앉지 않음');
+  // 몸통을 못 만들면 기본 선체 + 수상택시 높이
+  const fallback = makeDrawnBoat(null, { regions: { 0: '#123456' } });
+  assert.equal(fallback.userData.drawn, false);
+  assert.ok(fallback.children.length >= 4);
+  assert.equal(fallback.userData.riderY, TAXI_RIDER_Y);
+  assert.match(read('../src/game/watertaxi.js'), /this\.boat\.userData\.riderY \?\? -0\.3/, '캐릭터 높이는 배 모형이 정함');
+});
