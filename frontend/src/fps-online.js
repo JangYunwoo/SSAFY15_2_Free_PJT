@@ -2,6 +2,7 @@ import './styles/battle-ui.css';
 import './styles/fps-prototype.css';
 import './styles/fps-online.css';
 import './styles/fps-battle-hud.css';
+import './styles/battle-menu-settings.css';
 import { FIXED_DT, RIFLE_RULES, PLAYER_RULES } from './game/fps/core.js';
 import { getFpsMap } from './game/fps/maps.js';
 import { FpsPresentation } from './game/fps/presentation.js';
@@ -10,13 +11,27 @@ import { FpsDuelClient } from './game/fps/duel-client.js';
 import { BattlePointerLock } from './game/minigames/battlePointerLock.js';
 import { WEAPON_IDS, getWeapon, weaponIdForKey, cycleWeaponId } from './game/fps/weapons.js';
 import { fpsMouseLook } from './game/fps/mouse-look.js';
-import { loadBattleControls, CONTROL_KEY } from './game/minigames/battleControls.js';
+import { loadBattleControls, saveBattleControls, CONTROL_KEY } from './game/minigames/battleControls.js';
+import { openBattleSettings } from './game/minigames/battleSettings.js';
+import { BattleOnboarding } from './game/minigames/battleOnboarding.js';
 import { takeFreshEvents } from './game/fps/event-cursor.js';
 import { FpsBattleInterface } from './game/fps/battle-interface.js';
 import { battleSpectators, cycleBattleChoice, closestBattleLoot, battleWeaponSlots } from './game/fps/battle-play-state.js';
 import { call } from './api/v1.js';
 import { listenBattleUiSound } from './game/minigames/battleUiSound.js';
 import {BattleEntryLoading} from './game/minigames/battleEntryLoading.js';
+import {BattleRemoteTimeline} from './game/minigames/battleRealtime.js';
+const remoteTimeline=battleIdFromUrl()?new BattleRemoteTimeline({delayMs:50,maxExtrapolationMs:0,maxDistance:10,bounds:Infinity,blocked:()=>false}):null;
+let avatarLooks={},guideEnabled=true;
+let resolveLooks;const looksReady=battleIdFromUrl()?new Promise(resolve=>{resolveLooks=resolve;}):Promise.resolve();
+function battleIdFromUrl(){return new URLSearchParams(location.search).get('battle');}
+function receiveLooks(event){
+  if(event.origin!==location.origin||event.source!==parent)return;
+  if(event.data?.type==='battle-fps-looks'){avatarLooks=event.data.looks||{};guideEnabled=event.data.guideEnabled!==false;resolveLooks?.();}
+  if(event.data?.type==='battle-fps-guide'){guideEnabled=event.data.enabled!==false;ui.show();}
+  if(event.data?.type==='battle-fps-settings-closed'){controlsChanged({key:CONTROL_KEY});ui.battlePause?.querySelector('[data-action=battle-settings]').focus();}
+}
+globalThis.addEventListener('message',receiveLooks);
 
 const canvas = document.getElementById('fps-canvas'), keys = new Set();
 const params=new URLSearchParams(location.search), battleId=params.get('battle');
@@ -32,7 +47,7 @@ let arena = getFpsMap(params.get('map')) || getFpsMap();
 const SESSION_KEY = 'dongle-fps-duel-v1';
 let presentation, room = null, status = 'closed', yaw = 0, pitch = 0, identity = '', eventCursor;
 let mapChange = Promise.resolve();
-let inputMode = 'mouse', fireHeld = false, firePressed = false, aimHeld = false, jumpPressed = false, reloadPressed = false;
+let inputMode = 'mouse', fireHeld = false, firePressed = false, aimHeld = false, jumpPressed = false, reloadPressed = false, pronePressed=false;
 let graphicsPrepared=false,scenePresented=false,firstScenePreparing=false,loadedSent=false;
 const loading=battleId?new BattleEntryLoading({onExit:()=>{if(parent!==window&&room?.phase!=='playing')reportLoadFailure();else void leave();},onRetry:()=>location.reload()}):null;
 if(loading){loading.title.textContent='경기장을 준비하고 있어요';loading.exit.textContent='대기실로 돌아가기';performance.mark('fps-loading-start');}
@@ -45,18 +60,31 @@ function reportLoaded(){
 let accumulator = 0, previous, disposed = false, lastPad = {}, rearm = true, wantedWeaponId = 'rifle';
 const preview = { tick:0,time:0,player:{...arena.spawn,pitch:0,vx:0,vy:0,vz:0,eyeHeight:PLAYER_RULES.standingEye,alive:true},rifle:{magazine:RIFLE_RULES.magazineSize,reserve:RIFLE_RULES.reserve,phase:'ready',reloadProgress:0},targets:[],stats:{shots:0,hits:0,kills:0},events:[] };
 const Interface=battleId?FpsBattleInterface:FpsDuelInterface;
-const ui = new Interface(document.getElementById('fps-ui'), { mapId:arena.id, selectMap(id) { const url=new URL(location.href); url.searchParams.set('map',id); location.assign(url); }, create:(name,code,mapId) => joinRoom(() => client.create(name,mapId)), join:(name,code) => joinRoom(() => client.join(code,name)), enter, rematch:rematch, leave, selectWeapon,
-  retry:joinBattle,previous:()=>observe(-1),next:()=>observe(1),observed,observerCount:()=>battleSpectators(room,me()).length,choosePickup });
-let kitHeld = false, kitPreview = false;
-function selectWeapon(id) { if (WEAPON_IDS.includes(id)&&(!battleId||me()?.weaponIds?.includes(id))) { if(pickupOffer())choosePickup(false);kitHeld = kitPreview = false; wantedWeaponId = id; ui.setWeaponChoice(id); } }
-function cycleWeapon(delta) { selectWeapon(battleId?cycleBattleChoice(me()?.weaponIds||[],wantedWeaponId,delta):cycleWeaponId(wantedWeaponId, delta)); }
+const ui = new Interface(document.getElementById('fps-ui'), { mapId:arena.id, selectMap(id) { const url=new URL(location.href); url.searchParams.set('map',id); location.assign(url); }, create:(name,code,mapId) => joinRoom(() => client.create(name,mapId)), join:(name,code) => joinRoom(() => client.join(code,name)), enter, rematch, leave, selectWeapon,
+  retry:joinBattle,previous:()=>observe(-1),next:()=>observe(1),observed,observerCount:()=>battleSpectators(room,me()).length,choosePickup,selectedSlot:()=>selectedSlot,
+  onSettings:showSettings,getGuide:()=>parent!==window?guideEnabled:standaloneGuide.enabled,toggleGuide(){
+    if(parent!==window)parent.postMessage({type:'battle-fps-guide',enabled:!guideEnabled},location.origin);
+    else standaloneGuide.setEnabled(!standaloneGuide.enabled);
+  } });
+const standaloneGuide=battleId&&parent===window?new BattleOnboarding(localStorage,'seoul-island-fps-guide-v1'):null;
+let settingsGame,pointerCaptured=false;
+function showSettings(){
+  if(parent!==window){parent.postMessage({type:'battle-fps-settings'},location.origin);return;}
+  settingsGame??={fpsFrame:canvas,persistControls(){lookControls=this.controls;const saved=saveBattleControls(localStorage,lookControls);controlsChanged({key:CONTROL_KEY});return saved;},setScoped(){aimHeld=false;ui.setAim(false);}};
+  settingsGame.controls=lookControls;
+  openBattleSettings(settingsGame,()=>ui.battlePause.querySelector('[data-action=battle-settings]').focus(),'controls');
+}
+let kitHeld = false, kitPreview = false, selectedSlot=0;
+function selectSlot(slot){if(!Number.isInteger(slot)||slot<0||slot>3)return;if(pickupOffer())choosePickup(false);selectedSlot=slot;kitHeld=slot===3;kitPreview=false;fireHeld=firePressed=aimHeld=reloadPressed=false;wantedWeaponId=me()?.weaponSlots?.[slot]||wantedWeaponId;ui.setWeaponChoice(wantedWeaponId);paint();}
+function selectWeapon(id) { if (WEAPON_IDS.includes(id)&&(!battleId||me()?.weaponIds?.includes(id))) { if(pickupOffer())choosePickup(false);kitHeld = kitPreview = false; if(battleId)selectedSlot=(me()?.weaponSlots||battleWeaponSlots(me()?.weaponIds)).indexOf(id);wantedWeaponId = id; ui.setWeaponChoice(id); } }
+function cycleWeapon(delta) { if(battleId)selectSlot((selectedSlot+Math.sign(delta)+4)%4);else selectWeapon(cycleWeaponId(wantedWeaponId,delta)); }
 const client = new FpsDuelClient({ onState:accept, onMap(map, current) {
   mapChange = mapChange.catch(() => {}).then(async () => {
     if (disposed || !current() || map.id === arena.id && presentation) return;
     presentation?.dispose(); presentation = null;
     const next = await FpsPresentation.create(canvas,{...map,targets:[]},{battle:!!battleId});
     if (disposed || !current()) { next.dispose(); return; }
-    if(battleId){loading?.setPhase(1);await next.prepare();if(disposed||!current()){next.dispose();return;}graphicsPrepared=true;performance.mark('fps-graphics-ready');performance.measure('fps-map-loading','fps-loading-start','fps-graphics-ready');parent.postMessage({type:'battle-fps-prepared'},location.origin);}
+    if(battleId){await looksReady;next.setAvatarLook(avatarLooks[client.session.playerId]);loading?.setPhase(1);await next.prepare();if(disposed||!current()){next.dispose();return;}graphicsPrepared=true;performance.mark('fps-graphics-ready');performance.measure('fps-map-loading','fps-loading-start','fps-graphics-ready');parent.postMessage({type:'battle-fps-prepared'},location.origin);}
     presentation = next; arena = map;
     Object.assign(preview.player, arena.spawn); yaw=arena.spawn.yaw; pitch=0;
     ui.setMap(arena.id);
@@ -71,14 +99,15 @@ const client = new FpsDuelClient({ onState:accept, onMap(map, current) {
   paint();
 }, onError(error) { if (client.session) ui.error('연결 상태를 확인하고 있어요. 복구되면 이어서 진행해요.'); } });
 const lock = new BattlePointerLock(canvas, {
-  allowed:() => !!room && room.phase === 'playing' && !room.pausedForReconnect && !disposed,
-  onChange(locked) { clearInput(); accumulator = 0; previous = undefined; if (locked) { ui.stack = []; paint(); canvas.focus(); } else paint(); },
-  onFailure() { ui.error('마우스 잠금을 시작하지 못했어요. 대전 들어가기를 다시 눌러 주세요.'); paint(); },
+  allowed:() => !!room && room.phase === 'playing' && !room.pausedForReconnect && !disposed && (!battleId||ui.mode==='playing'),
+  onChange(locked) { const released=pointerCaptured&&!locked;pointerCaptured=locked;clearInput(); accumulator = 0; previous = undefined; if (locked) { ui.stack = []; paint(); canvas.focus(); } else {if(battleId&&released)ui.pause();paint();} },
+  onFailure() { if(battleId)ui.message('화면을 클릭하면 시점 조작을 시작해요.');else ui.error('마우스 잠금을 시작하지 못했어요. 대전 들어가기를 다시 눌러 주세요.'); paint(); },
 });
 const captured = () => inputMode === 'gamepad' || lock.locked;
+const interactive = () => captured() || !!battleId&&document.hasFocus();
 const me = () => room?.players.find(player => player.id === client.session?.playerId);
-function clearInput() { if(pickupOffer())choosePickup(false);kitPreview = false; keys.clear(); fireHeld = firePressed = aimHeld = jumpPressed = reloadPressed = false; rearm = true; ui.setAim(false); }
-function holdBarrier() { kitPreview=false;fireHeld=firePressed=aimHeld=reloadPressed=false;ui.setAim(false);kitHeld=true; }
+function clearInput() { if(pickupOffer())choosePickup(false);kitPreview = false; keys.clear(); fireHeld = firePressed = aimHeld = jumpPressed = reloadPressed = pronePressed = false; rearm = true; ui.setAim(false); }
+function holdBarrier() { selectSlot(3); }
 function paint() { ui.accept(room, client.session?.playerId, captured(), status); }
 let joiningBattle=false,actionPending=false,dismissedOffer=0,cancelAfterAction=null;
 const pickupOffer=()=>battleId?ui.pickupPrompt?.offer:null;
@@ -117,7 +146,7 @@ function observe(direction){
 }
 function pickup(){
   const item=closestBattleLoot(room?.loot,me()?.actor?.player);
-  if(item&&!pickupOffer())void battleAction('pickup',item.id,undefined,{slot:kitHeld?3:battleWeaponSlots(me()?.weaponIds).indexOf(wantedWeaponId)});
+  if(item&&!pickupOffer())void battleAction('pickup',item.id,undefined,{slot:selectedSlot});
 }
 async function joinRoom(connect) {
   ui.setBusy(true); ui.error('');
@@ -127,8 +156,10 @@ async function joinRoom(connect) {
 }
 function accept(state) {
   if (disposed) return;
-  const previousWeapons=me()?.weaponIds;
+  const previousWeapons=me()?.weaponSlots;
+  if(battleId)state={...state,players:state.players.map(p=>({...p,look:avatarLooks[p.id]}))};
   room = state;
+  if(battleId)remoteTimeline.push({id:battleId,elapsed:state.time,players:state.players.map(p=>({id:p.id,...p.actor?.player,visible:!!p.actor,alive:p.hp>0,lift:p.actor?.player.y||0,crouched:p.actor?.player.stance==='crouched',prone:p.actor?.player.stance==='prone'}))});
   if(battleId&&graphicsPrepared){
     if(room.phase==='playing')void loading?.reveal();
     else if(['loading','countdown'].includes(room.phase)){loading?.setPhase(2);loading.status.textContent=room.phase==='countdown'?`${Math.ceil(room.countdown)}초 후 함께 시작해요`:`참가자 준비 ${room.loadedCount||0}/${room.loadingTotal||0}명 · 모두의 준비를 기다리고 있어요`;}
@@ -147,22 +178,22 @@ function accept(state) {
     const nextIdentity = `${room.epoch}:${own.lifeId}`;
     if (identity !== nextIdentity) {
       identity = nextIdentity; yaw = own.actor.player.yaw; pitch = own.actor.player.pitch;
-      kitHeld = Boolean(battleId && own.hp > 0 && own.wallKits && !own.weaponIds?.length);
-      if (room.phase !== 'waiting') selectWeapon(own.actor.rifle.transition?.toId || own.actor.rifle.weaponId || 'rifle');
+      kitHeld=false;selectedSlot=own.selectedSlot??0;
+      if(!battleId&&room.phase!=='waiting')selectWeapon(own.actor.rifle.transition?.toId||own.actor.rifle.weaponId||'rifle');
       clearInput(); accumulator = 0; presentation?.reset();
     }
-    if(battleId&&own.weaponIds?.length&&(previousWeapons?.join()!==own.weaponIds.join()||!own.weaponIds.includes(wantedWeaponId))){
-      selectWeapon(own.actor.rifle.transition?.toId||own.actor.rifle.weaponId);
-      if(!own.weaponIds.includes(wantedWeaponId))selectWeapon(own.weaponIds.at(-1));
-    }
+    if(battleId&&previousWeapons?.join()!==own.weaponSlots?.join()){selectedSlot=own.selectedSlot??0;kitHeld=selectedSlot===3;wantedWeaponId=own.weaponSlots?.[selectedSlot]||wantedWeaponId;}
     if (own.hp <= 0) {clearInput();if(battleId)lock.release();}
   }
   const fresh = takeFreshEvents(room, eventCursor);
   eventCursor = fresh.cursor;
   const events = fresh.events;
   if (events.length) {
+    // A queued pre-pickup frame can still report the previously selected empty slot.
+    for(const event of events)if(battleId&&event.type==='weapon-equipped'&&event.actorId===client.session.playerId&&Number.isInteger(event.weaponSlot))selectSlot(event.weaponSlot);
     presentation?.consumeDuel(events, client.session.playerId, room.epoch); ui.consume(events,client.session.playerId);
     const shot = events.find(event => event.type === 'shot' && event.actorId === client.session.playerId);
+    for(const e of events)if(e.actorId===client.session.playerId&&e.message)ui.message(e.message);
     if (shot) pitch = Math.min(1.48,pitch + (aimHeld ? .004 : .007) * (getWeapon(shot.weaponId)?.cameraRecoil ?? 1));
   }
   if (room.phase === 'finished' || room.pausedForReconnect) { clearInput(); lock.release(); }
@@ -171,8 +202,9 @@ function accept(state) {
 function enter(mode = 'mouse') {
   if (!room || room.phase !== 'playing' || !presentation) return;
   inputMode = mode; presentation.enableAudio(); ui.error('');
+  if(battleId)ui.resume();
   if (mode === 'gamepad') { clearInput(); ui.stack = []; lock.release(); paint(); canvas.focus(); }
-  else lock.request(true);
+  else lock.request(battleId?lookControls.rawInput:true);
 }
 function pause() {
   if (!room || room.phase !== 'playing') return;
@@ -212,19 +244,19 @@ function keyDown(event) {
   if(battleId&&ui.mode==='spectating'&&['ArrowLeft','ArrowRight'].includes(event.code)){
     event.preventDefault();if(!event.repeat)observe(event.code==='ArrowLeft'?-1:1);return;
   }
-  if (event.code === 'Escape') { pause(); return; }
-  if (ui.mode !== 'playing' || !captured() || !me()?.hp || status !== 'online' || room?.pausedForReconnect) return;
+  if (event.code === 'Escape') { if(settingsGame?.settingsDialog?.open)return;pause(); return; }
+  if (ui.mode !== 'playing' || !interactive() || !me()?.hp || status !== 'online' || room?.pausedForReconnect) return;
   if(battleId&&['KeyF','KeyH','KeyG'].includes(event.code)){
     event.preventDefault();if(event.repeat)return;
     if(event.code==='KeyG' && kitHeld) return;
-    else if(event.code==='KeyH')void battleAction('heal');
+    else if(event.code==='KeyH'){if(!me().heals)ui.message('힐팩이 없어요.');else if(me().hp>=100)ui.message('체력이 가득 찼어요.');else void battleAction('heal');}
     else if(event.code==='KeyG')void battleAction('drop');
     else pickup();
     return;
   }
-  if (battleId && event.code === 'Digit4' && me().wallKits) {
+  if (battleId && /^Digit[1234]$/.test(event.code)) {
     event.preventDefault();
-    if (!event.repeat) holdBarrier();
+    if (!event.repeat) selectSlot(Number(event.code.at(-1))-1);
     return;
   }
   const direct = battleId?(/^Digit[123]$/.test(event.code)?battleWeaponSlots(me().weaponIds)[Number(event.code.slice(-1))-1]:undefined):weaponIdForKey(event.code);
@@ -232,11 +264,12 @@ function keyDown(event) {
   if (event.code === 'KeyQ' || event.code === 'KeyE') { event.preventDefault(); if (!event.repeat) cycleWeapon(event.code === 'KeyQ' ? -1 : 1); return; }
   if (['Space','KeyW','KeyA','KeyS','KeyD','KeyC','ControlLeft','KeyR','Tab'].includes(event.code)) event.preventDefault();
   keys.add(event.code);
+  if(battleId&&!event.repeat&&event.code==='KeyC')pronePressed=true;
   if (!event.repeat && event.code === 'Space') jumpPressed = true;
   if (!event.repeat && event.code === 'KeyR') reloadPressed = true;
 }
 let lastWheelAt = -Infinity;
-function wheel(event) { if (ui.mode !== 'playing' || !captured() || !me()?.hp || status !== 'online' || room?.pausedForReconnect || !event.deltaY || event.target.closest?.('.fps-screen')) return; event.preventDefault(); if (event.timeStamp - lastWheelAt < 120) { lastWheelAt = event.timeStamp; return; } lastWheelAt = event.timeStamp; cycleWeapon(Math.sign(event.deltaY)); }
+function wheel(event) { if (ui.mode !== 'playing' || !interactive() || !me()?.hp || status !== 'online' || room?.pausedForReconnect || !event.deltaY || event.target.closest?.('.fps-screen')) return; event.preventDefault(); if (event.timeStamp - lastWheelAt < 120) { lastWheelAt = event.timeStamp; return; } lastWheelAt = event.timeStamp; cycleWeapon(Math.sign(event.deltaY)); }
 function keyUp(event) { keys.delete(event.code); }
 function mouseMove(event) {
   if (!lock.locked || ui.mode !== 'playing') return;
@@ -252,14 +285,15 @@ function placeBattleWall() {
   else if (!wall) ui.message('설치할 바닥과 공간을 확인하세요.');
 }
 function mouseDown(event) {
+  if(battleId&&ui.mode==='playing'&&!lock.locked){if(event.button===0)enter('mouse');return;}
   if(pickupOffer()){event.preventDefault();if(event.button===0||event.button===2)choosePickup(event.button===0);return;}
   if (kitHeld && lock.locked && ui.mode === 'playing') {
     if (event.button === 2) kitPreview = !kitPreview;
     if (event.button === 0) placeBattleWall();
     return;
   }
-  if (!lock.locked || ui.mode !== 'playing'||battleId&&!me()?.weaponIds?.length) return; if (event.button===0) { fireHeld=true; firePressed=true; } if (event.button===2) { aimHeld=battleId&&params.get('aim')==='toggle'?!aimHeld:true; ui.setAim(aimHeld); } }
-function mouseUp(event) { if (event.button===0) fireHeld=false; if (event.button===2&&!(battleId&&params.get('aim')==='toggle')) { aimHeld=false; ui.setAim(false); } }
+  if (!lock.locked || ui.mode !== 'playing'||battleId&&!me()?.weaponIds?.length) return; if (event.button===0) { fireHeld=true; firePressed=true; } if (event.button===2) { aimHeld=battleId&&lookControls?.aimMode==='toggle'?!aimHeld:true; ui.setAim(aimHeld); } }
+function mouseUp(event) { if (event.button===0) fireHeld=false; if (event.button===2&&!(battleId&&lookControls?.aimMode==='toggle')) { aimHeld=false; ui.setAim(false); } }
 function context(event) { event.preventDefault(); }
 function visibility() { if (document.hidden) pause(); }
 function resize() { presentation?.resize(); }
@@ -293,29 +327,30 @@ function gamepad(dt) {
   if(kitHeld&&edge(6))kitPreview=!kitPreview;
   if(kitHeld&&edge(7))placeBattleWall();
   yaw -= deadzone(pad.axes[2])*dt*2.4; pitch=Math.max(-1.48,Math.min(1.48,pitch-deadzone(pad.axes[3])*dt*1.8));
-  const result={moveX:deadzone(pad.axes[0]),moveZ:-deadzone(pad.axes[1]),fireHeld:buttons[7],aimHeld:buttons[6],crouchHeld:buttons[1],sprintHeld:buttons[10],jumpPressed:edge(0),reloadPressed:edge(2)};
+  const result={moveX:deadzone(pad.axes[0]),moveZ:-deadzone(pad.axes[1]),fireHeld:buttons[7],aimHeld:buttons[6],crouchHeld:buttons[1],sprintHeld:buttons[10],jumpPressed:edge(0),reloadPressed:edge(2),pronePressed:edge(11)};
   lastPad=buttons; return result;
 }
 function frame(now) {
   if (disposed) return;
   if (!presentation) { previous=undefined; requestAnimationFrame(frame); return; }
   const dt=previous===undefined?0:Math.min(.05,(now-previous)/1000); previous=now;
-  const pad=gamepad(dt), own=me(), active=ui.mode==='playing'&&captured()&&own?.hp>0&&status==='online'&&!room.pausedForReconnect;
-  const input={kitHeld:active && kitHeld,fireCancelled:!active,moveX:active?Number(keys.has('KeyD'))-Number(keys.has('KeyA'))+(pad.moveX||0):0,moveZ:active?Number(keys.has('KeyW'))-Number(keys.has('KeyS'))+(pad.moveZ||0):0,yaw,pitch,fireHeld:active&&(fireHeld||pad.fireHeld),aimHeld:active&&(aimHeld||pad.aimHeld),crouchHeld:active&&(keys.has('KeyC')||keys.has('ControlLeft')||pad.crouchHeld),sprintHeld:active&&(keys.has('ShiftLeft')||pad.sprintHeld),jumpPressed:active&&(jumpPressed||pad.jumpPressed),reloadPressed:active&&(reloadPressed||pad.reloadPressed)};
-  if (kitHeld) { input.fireCancelled = true; input.aimHeld = input.fireHeld = input.reloadPressed = false; }
+  const pad=gamepad(dt), own=me(), active=ui.mode==='playing'&&interactive()&&own?.hp>0&&status==='online'&&!room.pausedForReconnect;
+  const input={kitHeld:active && kitHeld,fireCancelled:!active,moveX:active?Number(keys.has('KeyD'))-Number(keys.has('KeyA'))+(pad.moveX||0):0,moveZ:active?Number(keys.has('KeyW'))-Number(keys.has('KeyS'))+(pad.moveZ||0):0,yaw,pitch,fireHeld:active&&(fireHeld||pad.fireHeld),aimHeld:active&&(aimHeld||pad.aimHeld),pronePressed:active&&(pronePressed||pad.pronePressed),crouchHeld:active&&((!battleId&&keys.has('KeyC'))||keys.has('ControlLeft')||keys.has('ControlRight')||pad.crouchHeld),sprintHeld:active&&(keys.has('ShiftLeft')||pad.sprintHeld),jumpPressed:active&&(jumpPressed||pad.jumpPressed),reloadPressed:active&&(reloadPressed||pad.reloadPressed)};
+  if (kitHeld || battleId&&!own?.weaponSlots?.[selectedSlot]) { input.fireCancelled = true; input.aimHeld = input.fireHeld = input.reloadPressed = false; }
   if(pickupOffer()){input.fireCancelled=true;input.aimHeld=input.fireHeld=input.reloadPressed=false;}
   if (room && status==='online') {
+    if(battleId)input.weaponSlot=selectedSlot;
     input.weaponId = active ? wantedWeaponId : (own?.actor.rifle.transition?.toId || own?.actor.rifle.weaponId || 'rifle');
     accumulator+=dt;
-    while(accumulator>=FIXED_DT) { client.advance({...input,fireHeld:input.fireHeld||(active&&firePressed),jumpPressed:input.jumpPressed,reloadPressed:input.reloadPressed}); firePressed=jumpPressed=reloadPressed=false; input.jumpPressed=input.reloadPressed=false; accumulator-=FIXED_DT; }
+    while(accumulator>=FIXED_DT) { client.advance({...input,fireHeld:input.fireHeld||(active&&firePressed),jumpPressed:input.jumpPressed,reloadPressed:input.reloadPressed}); firePressed=jumpPressed=reloadPressed=pronePressed=false; input.jumpPressed=input.reloadPressed=input.pronePressed=false; accumulator-=FIXED_DT; }
   } else accumulator=0;
   const spectator=observed(),actor=spectator?.actor||client.localActor()||own?.actor||preview;
   const eyeId=spectator?.id||client.session?.playerId;
-  const view={...actor,armed:!battleId||!(spectator ? spectator.kitHeld : kitHeld)&&Boolean((spectator||own)?.weaponIds?.length),player:{...actor.player,yaw:spectator?actor.player.yaw:yaw,pitch:spectator?actor.player.pitch:pitch,alive:spectator||!own?true:own.hp>0},time:room?.time||0,targets:[],epoch:room?.epoch,destruction:room?.destruction,projectiles:status==='online'?room?.projectiles||[]:[]};
-  const players=room?.players||[];
+  const view={...actor,armed:!battleId||(spectator?spectator.armed:!!own?.weaponSlots?.[selectedSlot]),player:{...actor.player,yaw:spectator?actor.player.yaw:yaw,pitch:spectator?actor.player.pitch:pitch,alive:spectator||!own?true:own.hp>0},time:room?.time||0,targets:[],epoch:room?.epoch,destruction:room?.destruction,projectiles:status==='online'?room?.projectiles||[]:[]};
+  const players=(room?.players||[]).map(p=>{const pose=battleId&&remoteTimeline.sample(p.id);return pose&&p.actor?{...p,actor:{...p.actor,player:{...p.actor.player,...pose,y:pose.lift}}}:p;});
   presentation.syncDuelPlayers(players,eyeId,status==='online' && room?.phase==='playing' && !room.pausedForReconnect ? dt : 0,battleId?{viewerId:own?.id,gameMode:room?.gameMode}:null);
   if(battleId && room) {
-    presentation.syncBattleField(room);
+    presentation.setAvatarLook?.(spectator?.look||own?.look);presentation.syncBattleField(room);
     const previewWall = active && kitHeld && kitPreview ? wallCandidate() : null;
     presentation.showWallKit(Boolean(active && kitHeld || spectator?.kitHeld), previewWall);
     ui.showWallKit(active && kitHeld, kitPreview, Boolean(previewWall), own?.wallKits || 0, own?.wallCooldown || 0);
@@ -340,14 +375,14 @@ async function boot() {
     ui.prefill(new URLSearchParams(location.search).get('room')); ui.ready();
     if (import.meta.env.DEV) window.fpsOnline={map:()=>arena,weapon:()=>presentation.weaponSnapshot(),snapshot:()=>room,local:()=>client.localActor(),network:()=>({seq:client.seq,unacked:client.history.length,pending:client.pending.length,fireHeld,firePressed,aimHeld,status}),view:()=>({yaw:presentation.camera.rotation.y,pitch:presentation.camera.rotation.x,pointerMode:lock.mode,inputMode}),get playerId(){return client.session?.playerId;},get mode(){return ui.mode;},get locked(){return lock.locked;}};
     requestAnimationFrame(frame);
-    if(battleId){document.title='동글스울 · 배틀로얄';canvas.setAttribute('aria-label','배틀로얄 경기장');await joinBattle();return;}
+    if(battleId){if(parent!==window)parent.postMessage({type:'battle-fps-looks-request'},location.origin);else {try{const profile=await call('GET','/me/customization');const ticketLook=profile.look||profile;avatarLooks=new Proxy({}, {get:()=>ticketLook});}catch{}resolveLooks?.();}document.title='동글스울 · 배틀로얄';canvas.setAttribute('aria-label','배틀로얄 경기장');await joinBattle();return;}
     let session; try { session=JSON.parse(sessionStorage.getItem(SESSION_KEY)||'null'); } catch { sessionStorage.removeItem(SESSION_KEY); }
     if (session?.roomCode && session?.resumeToken) await joinRoom(()=>client.resume(session));
   } catch (error) { if (!disposed) ui.error(`경기장을 준비하지 못했어요. ${error.message}`); }
 }
 function dispose() {
   if (disposed) return;
-  disposed=true; loading?.dispose();stopUiSound?.(); lock.dispose(); clearInput(); client.close(); presentation?.dispose(); ui.dispose();
+  disposed=true;settingsGame?.settingsDialog?.close();globalThis.removeEventListener('message',receiveLooks); loading?.dispose();stopUiSound?.(); lock.dispose(); clearInput(); client.close(); presentation?.dispose(); ui.dispose();
   for(const [type,handler] of listeners)removeEventListener(type,handler);
   document.removeEventListener('visibilitychange',visibility); canvas.removeEventListener('mousedown',mouseDown); canvas.removeEventListener('contextmenu',context);
 }

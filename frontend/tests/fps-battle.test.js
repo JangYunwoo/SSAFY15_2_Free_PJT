@@ -57,7 +57,7 @@ test('empty hands, world loot and input replay protection use authoritative posi
   assert.equal(m.action('0',{kind:'heal'}),false);
   assert.equal(pickup(m,'0',loot.find(l=>l.type==='heal')),true);
   assert.equal(player(m,'0').heals,1);
-  assert.ok(m.action('0',{kind:'drop'}));assert.ok(m.action('0',{kind:'drop'}));
+  assert.ok(m.action('0',{kind:'drop'}));input(m,'0',1,{weaponSlot:0});m.step();assert.ok(m.action('0',{kind:'drop'}));
   assert.equal(m.action('0',{kind:'drop'}),false);
   assert.deepEqual(player(m,'0').weaponIds,[]);
 });
@@ -220,6 +220,7 @@ test('the private bridge accepts a locked roster and issues single-use tickets f
 
 test('each player starts with five cover walls and successful placements have a five-second cooldown', async t => {
   const match = await fixture(t, [[0,0],[5,2]]);
+  input(match,'0',0,{weaponSlot:3});input(match,'1',0,{weaponSlot:3});match.step();
   const aim = {yaw:0,pitch:-Math.atan(1.62 / 4),x:0,y:.925,z:-4};
   const place = aim => match.action('0',{kind:'placeWall',aim});
   assert.equal(player(match,'0').wallKits,5);
@@ -248,12 +249,13 @@ test('each player starts with five cover walls and successful placements have a 
   const [wall] = match.snapshot('1').walls;
   assert.deepEqual(match.snapshot('0').walls,match.snapshot('1').walls);
   assert.ok(pickup(match,'0',match.snapshot().loot.find(item => item.weaponId === 'lmg')));
-  for(let seq=0;seq<160;seq++){input(match,'0',seq,{aimHeld:true,fireHeld:true});match.step();}
+  for(let seq=1;seq<161;seq++){input(match,'0',seq,{aimHeld:true,fireHeld:true});match.step();}
   assert.ok(match.snapshot('1').destruction.solids.some(s => s.solidId === wall.id && s.cells.some(([,hp])=>hp>=112)));
 });
 
 test('cover walls cannot be used after all five are spent', async t => {
   const match=await fixture(t,[[0,0],[20,20]]);
+  input(match,'0',0,{weaponSlot:3});match.step();
   const pitch=-Math.atan(1.62/4);
   for(const [i,yaw] of [0,Math.PI,Math.PI/2,-Math.PI/2,Math.PI/4].entries()) {
     const aim={yaw,pitch,x:-Math.sin(yaw)*4,y:.925,z:-Math.cos(yaw)*4};
@@ -263,6 +265,35 @@ test('cover walls cannot be used after all five are spent', async t => {
   assert.equal(player(match,'0').wallKits,0);
   assert.equal(match.action('0',{kind:'placeWall',aim:{yaw:-Math.PI/4,pitch,x:Math.SQRT2*2,y:.925,z:-Math.SQRT2*2}}),false);
   assert.equal(match.snapshot().loot.some(item=>item.type==='wallKit'),false);
+});
+
+test('render-ready barrier freezes combat until every human is loaded and a shared countdown completes',async t=>{
+ const m=await fixture(t,[[0,0],[0,-12]],{loadingId:'attempt-1'});
+ const before=structuredClone(player(m,'0').actor.player);
+ assert.equal(m.report().phase,'loading');
+ assert.equal(input(m,'0',1,{moveZ:1,fireHeld:true}),false);
+ assert.equal(m.action('0',{kind:'wall',aim:{x:0,y:0,z:-2}}),false);
+ assert.equal(m.ready('0','stale'),false);assert.equal(m.ready('outsider','attempt-1'),false);
+ assert.equal(m.ready('0','attempt-1'),true);assert.equal(m.ready('0','attempt-1'),true);
+ for(let i=0;i<240;i++)m.step();
+ assert.equal(m.report().phase,'loading');assert.equal(m.report().elapsed,0);
+ assert.deepEqual(player(m,'0').actor.player,before);assert.equal(player(m,'1').hp,100);
+ assert.equal(m.snapshot('0').loadedCount,1);
+ assert.equal(m.ready('1','attempt-1'),true);m.step();assert.equal(m.report().phase,'countdown');
+ for(let i=0;i<Math.ceil(3/FIXED_DT)-1;i++)m.step();assert.equal(m.report().phase,'countdown');assert.equal(m.report().elapsed,0);
+ m.step();assert.equal(m.report().phase,'playing');assert.equal(m.report().elapsed,0);
+ m.step();assert.ok(m.report().elapsed>0);assert.equal(m.ready('0','attempt-1'),false);
+});
+
+test('a disconnected or departed loader cancels without advancing combat or awarding a winner',async t=>{
+ for(const leave of [false,true]){
+  const m=await fixture(t,[[0,0],[0,-12]],{loadingId:'attempt-2'});
+  m.ready('0','attempt-2');m.ready('1','attempt-2');m.step();
+  if(leave)m.leave('1');else m.setConnected('1',false);
+  for(let i=0;i<240;i++)m.step();
+  assert.equal(m.report().phase,'cancelled');assert.equal(m.report().elapsed,0);
+  assert.equal(m.snapshot('0').winnerId,null);assert.equal(m.report().players[0].placement,0);
+ }
 });
 
 test('상주 에이전트 봇은 서버가 준 숙련도로 쏘고 (범위 안으로), 연습봇은 방 난이도 그대로 (작업지시 3번)', async () => {

@@ -6,9 +6,10 @@ const loop = points => new THREE.CatmullRomCurve3(points.map(p => new THREE.Vect
 const flight = loop([[12,45,116],[7,32,65],[26,30,14],[-16,39,-22],[-72,35,-56],[-120,39,-5],[-86,46,75]]);
 const gaze = loop([[3,2,23],[4,2,-12],[2,3,-46],[-65,3,-40],[-104,4,-13],[-85,3,42],[-9,2,62]]);
 
-export function showGardenFlight({state, multiplayerScreen, workshopView, entryLoading, presentation}) {
-  return !entryLoading && presentation.ready &&
+export function showGardenFlight({state, multiplayerScreen, workshopView, entryLoading, presentation,menuReady}) {
+  return !entryLoading && (presentation.ready||menuReady===true) &&
     (state === 'multiplayer' && multiplayerScreen === 'entry' ||
+      state === 'lobby' && multiplayerScreen === 'lobby' && workshopView === 'multiplayer' ||
       ['choose','multiplayer'].includes(state) && ['catalog','workshop','history'].includes(workshopView));
 }
 
@@ -38,6 +39,16 @@ export class BattleGardenFlight {
     gaze.getPointAt(phase,this.target);
     this.camera.lookAt(this.target);
     renderer.render(this.scene,this.camera);
+  }
+  async prepare(renderer,aspect=1){
+    this.camera.aspect=aspect;this.camera.updateProjectionMatrix();
+    flight.getPointAt(0,this.camera.position);gaze.getPointAt(0,this.target);this.camera.lookAt(this.target);
+    await renderer.compileAsync(this.scene,this.camera);
+    renderer.render(this.scene,this.camera);
+    const gl=renderer.getContext(),sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();
+    if(!sync)throw new Error('배경 화면을 준비하지 못했어요.');
+    try{const deadline=performance.now()+30000;for(;;){const status=gl.clientWaitSync(sync,0,0);if(status===gl.ALREADY_SIGNALED||status===gl.CONDITION_SATISFIED){this.prepared=true;return;}if(status===gl.WAIT_FAILED||gl.isContextLost()||performance.now()>deadline)throw new Error('배경 화면 준비 시간이 초과됐어요.');await new Promise(resolve=>requestAnimationFrame(resolve));}}
+    finally{gl.deleteSync(sync);}
   }
   dispose() {
     const resources = new Set();

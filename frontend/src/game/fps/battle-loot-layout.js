@@ -61,7 +61,6 @@ export function createBattleLootLayout(arena,world,spawns,random){
     // Retain the full arsenal and baseline supply count after meeting regional guarantees.
     for(const id of BATTLE_WEAPON_IDS)if(!loot.some(p=>p.weaponId===id)&&!add('gun',graph.nodes,id))valid=false;
     while(valid&&loot.filter(p=>p.type==='heal').length<spawns.length+8)valid=add('heal',graph.nodes);
-    for(let i=0;valid&&i<16;i++)valid=add('ammo',graph.nodes);
     if(valid)return loot.map(({cell,...p})=>p);
   }
   throw Error('보급품을 배치하지 못했어요. 다시 시작해 주세요.');

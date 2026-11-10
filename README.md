@@ -189,6 +189,12 @@ docker compose ps       # postgres 가 (healthy) 면 준비 끝
 - **하루의 흐름:** 실제 7초 = 게임 10분. 해가 지면 노을 테마로 바뀌고 가로등이 켜져요. 남산타워 전망대(타워 서쪽 엘리베이터)에서 야경 도장 +50벨.
 - **웹캠(선택):** 손 인식 10종 · 몸 인식 2종 게임 (MediaPipe, 영상은 브라우저 밖으로 나가지 않음).
 
+### 배틀로얄 변경과 검증
+
+- [진입·장비·캐릭터 개선 설계](docs/designs/battle-playability-20261110.md)
+- [즉시 진입·ESC 메뉴 설계](docs/designs/battle-start-pause-20261110.md)
+- [플레이 개선 배포 검증과 한계](docs/qa/battle-playability-release-20261110.md)
+
 ## 구조
 
 ```

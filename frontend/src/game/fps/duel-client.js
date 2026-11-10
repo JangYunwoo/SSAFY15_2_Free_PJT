@@ -43,14 +43,15 @@ export class FpsDuelClient {
     const world = await createFpsWorld({ ...arena, targets: [] });
     if (generation !== this.generation) { world.dispose(); return result; }
     const current = () => generation === this.generation;
-    try { await this.onMap(arena, current); } catch (error) { world.dispose(); if (current()) this.close(); throw error; }
-    if (generation !== this.generation) { world.dispose(); return result; }
     this.world = world;
     this.world.addPlayer(this.session.playerId, arena.spawn);
     this.seq = 0; this.history = []; this.pending = []; this.identity = '';
     if (result.snapshot) this.accept(result.snapshot);
     this.timer = setInterval(() => this.flush(), 33);
     this.connect(generation);
+    // Admit the stream before GPU/model preparation so loading cannot delay the handshake.
+    try { await this.onMap(arena, current); } catch (error) { if (current()) this.close(); throw error; }
+    if (!current()) return result;
     return result;
   }
   accept(state) {
@@ -121,7 +122,7 @@ export class FpsDuelClient {
     const current = getWeapon(player.actor?.weaponId ?? player.actor?.rifle?.weaponId ?? this.localActor()?.weaponId);
     const frame = { epoch: this.state.epoch, lifeId: player.lifeId, seq: ++this.seq, moveX: axis(input.moveX), moveZ: axis(input.moveZ), yaw: input.yaw || 0, pitch: input.pitch || 0,
       weaponId: selected?.id || current?.id || 'rifle',
-      kitHeld: !!input.kitHeld, jumpPressed: !!input.jumpPressed, crouchHeld: !!input.crouchHeld, sprintHeld: !!input.sprintHeld, aimHeld: !!input.aimHeld, fireHeld: !!input.fireHeld, fireCancelled: !!input.fireCancelled, reloadPressed: !!input.reloadPressed };
+      ...(Number.isInteger(input.weaponSlot)?{weaponSlot:input.weaponSlot}:{}), pronePressed:!!input.pronePressed, kitHeld: !!input.kitHeld, jumpPressed: !!input.jumpPressed, crouchHeld: !!input.crouchHeld, sprintHeld: !!input.sprintHeld, aimHeld: !!input.aimHeld, fireHeld: !!input.fireHeld, fireCancelled: !!input.fireCancelled, reloadPressed: !!input.reloadPressed };
     this.history.push(frame); this.pending.push(frame);
     if (this.history.length > 240) this.history.shift();
     if (this.pending.length > 240) this.pending.shift();

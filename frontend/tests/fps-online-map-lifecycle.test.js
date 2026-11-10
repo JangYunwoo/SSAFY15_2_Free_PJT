@@ -26,7 +26,7 @@ async function onlinePage() {
     },
     FpsDuelInterface: class {
       constructor(root) { this.root=root;this.mode = 'lobby'; }
-      ready() {} prefill() {} setAim() {} dispose() {} error(message) { throw new Error(message); }
+      ready() {} prefill() {} setAim() {} setWeaponChoice() {} accept() {} dispose() {} error(message) { throw new Error(message); }
       setMap(id) { maps.push(id); }
     },
     BattlePointerLock: class { dispose() {} },

@@ -30,3 +30,4 @@
 .fps-battle-pickup-confirm>div{display:flex;justify-content:center;gap:clamp(18px,4vw,64px);flex-wrap:wrap}
 .fps-battle-pickup-confirm button{min-height:44px;padding:.4em .6em;border:1px solid transparent;border-radius:4px;background:transparent;color:inherit;font:inherit;text-shadow:inherit;pointer-events:auto}
 .fps-battle-pickup-confirm button:focus-visible{outline:2px solid #fffaf0;outline-offset:2px}
+.fps-heal-key { position:absolute;bottom:2px;left:0;right:0;z-index:3;background:#182820cc;color:#fff;text-align:center;font:600 12px/1.4 system-ui,sans-serif;white-space:nowrap; }
