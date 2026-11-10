@@ -281,7 +281,7 @@ public class AdminPlayerService {
                         "received", rs.getLong("received"), "open", rs.getLong("open"), "filed", rs.getLong("filed"))).single());
         p.put("assets", db.sql("""
                 SELECT (SELECT count(*) FROM owned_assets WHERE owner_player_id = ? AND asset_type = 'VEHICLE' AND lifecycle_status = 'ACTIVE') AS ai_cars,
-                       (SELECT count(*) FROM drawn_vehicles WHERE owner_player_id = ? AND deleted_at IS NULL) AS drawn_cars,
+                       (SELECT count(*) FROM drawn_vehicles WHERE owner_player_id = ? AND deleted_at IS NULL AND vehicle_type = 'CAR') AS drawn_cars,
                        (SELECT count(*) FROM player_vehicle_models WHERE player_id = ?) AS bought_cars,
                        (SELECT count(*) FROM owned_assets WHERE owner_player_id = ? AND asset_type = 'PROPERTY' AND lifecycle_status = 'ACTIVE') AS houses,
                        (SELECT COALESCE(SUM(quantity), 0) FROM inventory_stacks WHERE player_id = ?) AS items,

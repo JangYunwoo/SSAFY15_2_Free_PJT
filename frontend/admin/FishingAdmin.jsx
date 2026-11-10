@@ -3,6 +3,7 @@ import { call, newKey } from '../src/api/v1.js';
 import { memoReason } from './adminActions.js';
 import { FishPicture, Fish3D } from '../src/components/PhoneFishDex.jsx';
 import FishModelReview from './FishModelReview.jsx';
+import BoatAquariumPanel from './BoatAquariumPanel.jsx';
 import { ACCESSES, GRADES, PACE_KIND_LABEL, dexRows, fishingAdminApi, mixSum, mixValid, paceSummary } from './fishingAdmin.js';
 import { ACCESS_LABEL, SIZE_LABEL, rate } from '../src/fishdex/fishDexView.js';
 
@@ -62,6 +63,8 @@ export default function FishingAdmin() {
       <p className="muted">낚시 기능 켜기 · 끄기는 '기능 스위치' 탭에 있어요.</p>
 
       <FishingPacePanel api={api} />
+
+      <BoatAquariumPanel />
 
       <h3>등급 확률 (%, 접근 방식마다 합 100)</h3>
       <div className="scroll-x"><table className="player-table">

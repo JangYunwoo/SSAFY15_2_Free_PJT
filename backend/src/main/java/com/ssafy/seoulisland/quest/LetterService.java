@@ -221,7 +221,7 @@ public class LetterService {
                      WHERE t.player_id=? AND t.reason_type='FARM_HARVEST' AND d.code=? AND t.quantity_delta>0 AND t.created_at>=?)
                     """).params(player, GOLDEN_STRAWBERRY_ITEM, since).query(Boolean.class).single();
             case FISH_CAUGHT -> db.sql("""
-                    SELECT count(*) FROM sea_fish_catches WHERE player_id=? AND caught_at>=? AND status IN ('OWNED','SOLD','BUSINESS')
+                    SELECT count(*) FROM sea_fish_catches WHERE player_id=? AND caught_at>=? AND status IN ('OWNED','SOLD','BUSINESS','AQUARIUM')
                     """).params(player, since).query(Integer.class).single() >= LetterCatalog.FISH_NEEDED;
             // 야경은 목록을 볼 때가 아니라 전망대에서 내려올 때 화면이 알려 줌 ({@link #nightViewSeen})
             case NIGHT_VIEW -> false;
@@ -229,7 +229,7 @@ public class LetterService {
                     SELECT EXISTS(SELECT 1 FROM driving_license_tests WHERE player_id=? AND status='PASSED' AND finished_at>=?)
                     """).params(player, since).query(Boolean.class).single();
             case NEW_DRAWN_CAR -> db.sql("""
-                    SELECT EXISTS(SELECT 1 FROM drawn_vehicles WHERE owner_player_id=? AND deleted_at IS NULL AND created_at>=?)
+                    SELECT EXISTS(SELECT 1 FROM drawn_vehicles WHERE owner_player_id=? AND deleted_at IS NULL AND vehicle_type='CAR' AND created_at>=?)
                     """).params(player, since).query(Boolean.class).single();
             case COFFEE -> coinSpent(player, "CAFE_PURCHASE", since);
             case LOTTERY_BOUGHT -> coinSpent(player, "LOTTERY_TICKET", since);
@@ -255,11 +255,11 @@ public class LetterService {
                     """).param("p", player).param("s", since).query(Boolean.class).single();
             case RED_GROUPER_CAUGHT -> db.sql("""
                     SELECT EXISTS(SELECT 1 FROM sea_fish_catches WHERE player_id=? AND species_code='RED_SPOTTED_GROUPER'
-                       AND caught_at>=? AND status IN ('OWNED','SOLD','BUSINESS'))
+                       AND caught_at>=? AND status IN ('OWNED','SOLD','BUSINESS','AQUARIUM'))
                     """).params(player, since).query(Boolean.class).single();
             case OFFSHORE_FISH -> db.sql("""
                     SELECT count(*) FROM sea_fish_catches c JOIN fishing_boat_trips t ON t.id=c.trip_id
-                     WHERE c.player_id=? AND c.caught_at>=? AND c.status IN ('OWNED','SOLD','BUSINESS') AND t.access='OFFSHORE_BOAT'
+                     WHERE c.player_id=? AND c.caught_at>=? AND c.status IN ('OWNED','SOLD','BUSINESS','AQUARIUM') AND t.access='OFFSHORE_BOAT'
                     """).params(player, since).query(Integer.class).single() >= LetterCatalog.OFFSHORE_NEEDED;
             case NEW_FISH_SPECIES -> db.sql("""
                     SELECT EXISTS(SELECT 1 FROM fish_collection WHERE player_id=? AND first_caught_at>=?)

@@ -15,6 +15,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import tools.jackson.databind.json.JsonMapper;
+
 import com.ssafy.seoulisland.fishing.FishingMarketService.HookResult;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.island.Island;
@@ -34,6 +36,7 @@ class FishingCatchReliabilityTest {
     @Autowired FishingPaceGuard guard;
     @Autowired FishingFlags flags;
     @Autowired JdbcTemplate db;
+    @Autowired JsonMapper json;
     @MockitoBean Island island;
 
     FishingPaceGuard.Settings original;
@@ -146,7 +149,8 @@ class FishingCatchReliabilityTest {
         assertThat(first.status()).isEqualTo(201);
         // 응답을 못 받아(또는 새로고침 뒤) 같은 요청을 또 보냄 → 같은 물고기, 한 마리만
         var again = fishing.claim(me, c.id(), key, mash(c));
-        assertThat(again.body()).isEqualTo(first.body());
+        // 다시 보낸 응답은 DB(jsonb)에서 꺼내 키 순서 · 숫자 형(int/long)이 다를 수 있다 → 글자로 다시 읽어 내용만 비교
+        assertThat(json.readTree(again.body().toString())).isEqualTo(json.readTree(first.body().toString()));
         assertThat(owned(me)).isEqualTo(1);
         // 다른 키로 같은 castId 를 또 끌어올려도 두 번 생기지 않는다
         ApiProblem twice = problem(() -> fishing.claim(me, c.id(), "other-" + c.id(), mash(c)));

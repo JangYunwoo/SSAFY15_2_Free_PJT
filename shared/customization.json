@@ -3017,6 +3017,63 @@
       "slot": "hat"
     },
     {
+      "id": "aquarium_small",
+      "kind": "furniture",
+      "name": "작은 수족관",
+      "category": "deco",
+      "price": 900,
+      "style": "aquarium_small",
+      "colors": [
+        "#3a3f46",
+        "#7fd0e8",
+        "#e8d9a8"
+      ],
+      "size": [
+        1.0,
+        1.0
+      ],
+      "aquarium": 3,
+      "slot": "furniture"
+    },
+    {
+      "id": "aquarium_medium",
+      "kind": "furniture",
+      "name": "중간 수족관",
+      "category": "deco",
+      "price": 1800,
+      "style": "aquarium_medium",
+      "colors": [
+        "#4a3a2e",
+        "#6cc4e0",
+        "#e8d9a8"
+      ],
+      "size": [
+        2.0,
+        1.0
+      ],
+      "aquarium": 6,
+      "slot": "furniture"
+    },
+    {
+      "id": "aquarium_large",
+      "kind": "furniture",
+      "name": "큰 수족관",
+      "category": "deco",
+      "price": 3200,
+      "style": "aquarium_large",
+      "colors": [
+        "#2e2824",
+        "#58b8dc",
+        "#e8d9a8"
+      ],
+      "size": [
+        3.0,
+        1.0
+      ],
+      "aquarium": 10,
+      "slot": "furniture"
+    },
+    {
       "id": "darkwood_wardrobe",
       "kind": "furniture",
       "name": "다크우드 옷장",

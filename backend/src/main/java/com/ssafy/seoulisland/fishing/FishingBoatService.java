@@ -60,10 +60,12 @@ public class FishingBoatService implements IslandListener {
     private final FishingFlags flags;
     private final FishingZones zones;
     private final TransactionTemplate tx;
+    private final WaterMask water;
     private final ExecutorService cleanup = Executors.newVirtualThreadPerTaskExecutor();
 
     public FishingBoatService(JdbcClient db, BusinessOperations operations, Island island, FishingFlags flags, FishingZones zones,
-            TransactionTemplate tx) {
+            TransactionTemplate tx, WaterMask water) {
+        this.water = water;
         this.db = db;
         this.operations = operations;
         this.island = island;
@@ -175,6 +177,8 @@ public class FishingBoatService implements IslandListener {
     /** 출항권 없이 배에서 낚는 바다 구역 (던질 때마다 하나를 고른다) */
     static final List<String> SEA_ZONES = List.of("SOUTH_COAST", "WEST_TIDAL", "EAST_COAST", "JEJU_REEF", "OFFSHORE");
     static final String HAN_ZONE = "HAN_RIVER";
+    /** 낚는 중 이 배수(× 정박 속도)를 넘게 움직이면 판 무효 */
+    static final double MOVED_FACTOR = 3;
 
     /**
      * 배 위 낚시 자리 검증 (FishingMarketService.cast 안, 같은 트랜잭션). 출항권은 없앴다: 배를 타고 멈추면 누구나 낚는다.
@@ -184,7 +188,10 @@ public class FishingBoatService implements IslandListener {
     public FishingMarketService.Spot boatSpot(UUID player, Island.FishingPose pose, String water) {
         if (!flags.on(FishingFlags.BOAT_FISHING)) throw new ApiProblem(403, "FISH_BOAT_OFF", "배낚시가 잠시 꺼져 있어요.");
         if (pose.speed() > zones.maxMooringSpeed()) throw new ApiProblem(409, "FISH_BOAT_MOVING", "배를 멈춘 뒤 낚시해 주세요.");
-        String code = "han".equalsIgnoreCase(water) ? HAN_ZONE : SEA_ZONES.get(ThreadLocalRandom.current().nextInt(SEA_ZONES.size()));
+        // 물 종류는 클라이언트 힌트가 아니라 서버 물 지도(shared/water-mask.json)로 정한다: 배가 진짜 바다 · 한강 위여야 한다
+        String kind = this.water.fishingWater(pose.x(), pose.z())
+                .orElseThrow(() -> new ApiProblem(422, "FISH_BOAT_NOT_ON_WATER", "배가 바다나 한강 위에 있을 때 낚시할 수 있어요."));
+        String code = "han".equals(kind) ? HAN_ZONE : SEA_ZONES.get(ThreadLocalRandom.current().nextInt(SEA_ZONES.size()));
         FishingZones.Zone zone = zones.byCode(code).orElseThrow();
         Access access = zone.allows(Access.OFFSHORE_BOAT) ? Access.OFFSHORE_BOAT : Access.COASTAL_BOAT;
         return new FishingMarketService.Spot(zone, access, null);
@@ -193,11 +200,15 @@ public class FishingBoatService implements IslandListener {
     /** 배낚시 판을 낚아 올릴 때: 아직 배 위인지 (내렸으면 무효 + 미끼 되돌림). */
     @Transactional(propagation = Propagation.MANDATORY)
     public void checkStillAboard(UUID player, UUID castId, Optional<Island.FishingPose> pose) {
-        if (pose.isPresent() && "boat".equals(pose.get().place())) return;
+        boolean aboard = pose.isPresent() && "boat".equals(pose.get().place());
+        // 낚는 동안 배를 몰고 가 버렸으면 (정박 속도의 3배 넘게) 이번 판은 무효
+        boolean sailedAway = aboard && pose.get().speed() > zones.maxMooringSpeed() * MOVED_FACTOR;
+        if (aboard && !sailedAway) return;
         // 거절(예외)로 바깥 트랜잭션이 되돌려져도 무효 처리는 남도록 따로 커밋
         TransactionTemplate own = new TransactionTemplate(tx.getTransactionManager());
         own.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         own.executeWithoutResult(s -> voidCasts("id=?", castId));
+        if (sailedAway) throw new ApiProblem(409, "FISH_BOAT_MOVED", "배가 움직여서 이번 낚시는 무효가 됐어요.");
         throw new ApiProblem(409, "FISH_BOAT_LEFT", "배에서 내려서 이번 낚시는 무효가 됐어요.");
     }
 }

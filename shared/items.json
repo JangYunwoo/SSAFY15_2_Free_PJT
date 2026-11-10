@@ -38,6 +38,9 @@
     { "id": "backpack_yellow", "kind": "acc", "name": "노란 가방", "price": 380, "style": "backpack", "colors": ["#ffd166"] },
     { "id": "scarf_red", "kind": "acc", "name": "빨간 목도리", "price": 200, "style": "scarf", "colors": ["#ff6b6b"] },
 
+    { "id": "aquarium_small", "kind": "furniture", "name": "작은 수족관", "category": "deco", "price": 900, "style": "aquarium_small", "colors": ["#3a3f46", "#7fd0e8", "#e8d9a8"], "size": [1.0, 1.0], "aquarium": 3 },
+    { "id": "aquarium_medium", "kind": "furniture", "name": "중간 수족관", "category": "deco", "price": 1800, "style": "aquarium_medium", "colors": ["#4a3a2e", "#6cc4e0", "#e8d9a8"], "size": [2.0, 1.0], "aquarium": 6 },
+    { "id": "aquarium_large", "kind": "furniture", "name": "큰 수족관", "category": "deco", "price": 3200, "style": "aquarium_large", "colors": ["#2e2824", "#58b8dc", "#e8d9a8"], "size": [3.0, 1.0], "aquarium": 10 },
     { "id": "darkwood_wardrobe", "kind": "furniture", "name": "다크우드 옷장", "category": "storage", "price": 1600, "style": "darkwood_wardrobe", "colors": ["#2e2824", "#1c1714", "#4a403a", "#b8934a"], "size": [2.0, 1.0], "png": "furn-darkwood-wardrobe" },
     { "id": "darkwood_bureau", "kind": "furniture", "name": "다크우드 뷰로 책상", "category": "table", "price": 1100, "style": "darkwood_bureau", "colors": ["#2e2824", "#1c1714", "#4a403a", "#b8934a"], "size": [1.0, 1.0], "png": "furn-darkwood-bureau" },
     { "id": "wood_iron_drawers", "kind": "furniture", "name": "원목 철제 서랍장", "category": "storage", "price": 650, "style": "wood_iron_drawers", "colors": ["#e3c27a", "#c9a35c", "#1e1e22"], "size": [1.0, 1.0], "png": "furn-wood-iron-drawers", "surface": 0.8 },

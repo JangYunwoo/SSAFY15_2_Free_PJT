@@ -399,6 +399,7 @@ public class PropertyService {
             throw new ApiProblem(409, "STALE_VERSION", "다른 곳에서 배치가 바뀌었습니다. 다시 불러와 주세요.",
                     Map.of("layoutVersion", s.version));
         validate(items, effectiveAllowance(s), s.homeLevel);
+        requireAquariumRoom(spaceId, items);
         db.sql("DELETE FROM placed_assets WHERE space_id=?").param(spaceId).update();
         for (int i = 0; i < items.size(); i++) {
             Placement it = items.get(i);
@@ -407,6 +408,25 @@ public class PropertyService {
         }
         db.sql("UPDATE space_instances SET layout_version=layout_version+1,updated_at=now() WHERE id=?").param(spaceId).update();
         return layout(ownedSpace(p, spaceId, false));
+    }
+
+    /** 수족관을 치우거나 작은 것으로 바꿔 넣어 둔 물고기가 (칸 · 길이 제한으로) 다 못 들어가면 저장하지 않는다 (물고기가 갈 곳이 없어짐) */
+    private void requireAquariumRoom(UUID spaceId, List<Placement> items) {
+        List<AquariumRules.Fish> fish = db.sql("SELECT id, length_cm FROM sea_fish_catches WHERE aquarium_space_id=? AND status='AQUARIUM'")
+                .param(spaceId).query((rs, i) -> new AquariumRules.Fish(rs.getString("id"), rs.getDouble("length_cm"))).list();
+        if (fish.isEmpty()) return;
+        List<String> tanks = items.stream().map(Placement::itemId).filter(AquariumRules::isAquarium).toList();
+        if (AquariumRules.pack(tanks, fish).isEmpty())
+            throw new ApiProblem(409, "AQUARIUM_NOT_EMPTY", "수족관에 물고기가 있어요. 물고기를 먼저 꺼낸 뒤 수족관을 치우거나 바꿔 주세요.",
+                    Map.of("fish", fish.size(), "used", AquariumRules.usedSlots(fish), "capacity", AquariumRules.capacity(tanks)));
+    }
+
+    /** 공간 권한 (수족관 등 다른 기능용). edit=true 면 주인만 · 공간을 잠근다. 남의 · 없는 공간은 404. 호출자 트랜잭션 안에서 쓴다 */
+    public record SpaceAccess(UUID spaceId, UUID owner, boolean canEdit) {}
+
+    public SpaceAccess spaceAccess(UUID playerId, UUID spaceId, boolean edit) {
+        Space s = findSpace(playerId, spaceId, edit, edit);
+        return new SpaceAccess(s.id, s.owner, s.owner.equals(playerId));
     }
 
     private void validate(List<Placement> items, Map<String, Integer> allowance, int homeLevel) {

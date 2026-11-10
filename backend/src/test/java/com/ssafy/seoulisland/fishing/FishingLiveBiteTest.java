@@ -104,7 +104,8 @@ class FishingLiveBiteTest {
     void signals_are_pushed_only_to_that_player_at_the_planned_times() throws Exception {
         UUID player = UUID.randomUUID(), castId = UUID.randomUUID();
         var got = new java.util.concurrent.LinkedBlockingQueue<Object[]>();
-        live.sender((to, msg) -> got.add(new Object[] { to, msg }));
+        // 앞 시험이 예약해 둔 입질 신호가 늦게 올 수 있으니 이 시험의 사람 것만 받는다
+        live.sender((to, msg) -> { if (player.equals(to)) got.add(new Object[] { to, msg }); });
         try {
             long start = System.nanoTime();
             live.scheduleSignals(player, castId, List.of(40), 120);

@@ -89,7 +89,7 @@ public class VehicleGradeLimits {
               UNION ALL
               SELECT %s AS grade
               FROM drawn_vehicles d LEFT JOIN vehicle_models m ON m.model_code = d.model_code
-              WHERE d.owner_player_id = ? AND d.deleted_at IS NULL AND d.id IS DISTINCT FROM CAST(? AS uuid)
+              WHERE d.owner_player_id = ? AND d.deleted_at IS NULL AND d.vehicle_type = 'CAR' AND d.id IS DISTINCT FROM CAST(? AS uuid)
             ) t GROUP BY grade
             """.formatted(GRADE_OF.formatted("a.owner_player_id"), GRADE_OF.formatted("d.owner_player_id")))
                 .params(player, ignoreAsset, player, ignoreDrawn)
