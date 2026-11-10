@@ -503,3 +503,21 @@ test('engine wires the live bite signal, hook and poll to the fishing api', () =
   assert.match(engine, /fishingApi\.hook\(fish\.castId\)/);
   assert.match(engine, /fishingApi\.signal\(fish\.castId\)/);
 });
+
+
+test('chat cancels charging without casting and leaves an existing bite running', () => {
+  const fishing = Object.create(WorldSeaFishing.prototype);
+  const meters = [], messages = [];
+  fishing.meter = (value) => meters.push(value); fishing.message = (value) => messages.push(value);
+  Object.assign(fishing, { phase: 'charge', held: true, chargeT: 2, power: 0.8 });
+  fishing.cancelInput();
+  assert.equal(fishing.phase, 'ready'); assert.equal(fishing.held, false);
+  assert.equal(fishing.chargeT, 0); assert.equal(fishing.power, 0);
+  fishing.release(); assert.equal(fishing.phase, 'ready');
+  assert.deepEqual(meters, [null]); assert.deepEqual(messages, [READY_TEXT]);
+  const run = { hookMs: 300, presses: 2 };
+  Object.assign(fishing, { phase: 'bite', held: true, run });
+  fishing.cancelInput();
+  assert.equal(fishing.phase, 'bite'); assert.equal(fishing.held, false);
+  assert.equal(fishing.run, run); assert.equal(run.hookMs, 300); assert.equal(run.presses, 2);
+});

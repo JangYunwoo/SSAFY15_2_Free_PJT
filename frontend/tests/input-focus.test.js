@@ -190,3 +190,59 @@ test('a movement key on an auto-sailing water taxi switches to manual steering a
   h.down(h.event('Escape'));
   assert.ok(h.actions.includes('stop'), 'Esc stops the automatic boat like the car');
 });
+
+
+function fishingChatFixture() {
+  const h = fixture();
+  h.context.net = { online: true };
+  h.context.prefs = { set() {} };
+  h.context.CHAT_HIDDEN = 'chat-hidden';
+  h.context.toast = () => h.actions.push('offline');
+  h.context.seaFishing = { active: true, cancelInput() { h.actions.push('cancelFishingInput'); }, press() { h.actions.push('fishPress'); }, release() { h.actions.push('fishRelease'); } };
+  h.context.endSeaFishing = () => h.actions.push('endFishing');
+  const start = source.indexOf('  function openChat() {');
+  vm.runInContext(source.slice(start, source.indexOf('  // ---------- 화면 전환', start)), h.context);
+  const upSource = source.split('\n').find(line => line.includes('const onKeyUp ='));
+  h.up = vm.runInContext(upSource + '\nonKeyUp;', h.context);
+  const pointerSource = source.split('\n').find(line => line.includes('const onPointerUpWin ='));
+  h.pointerUp = vm.runInContext(pointerSource + '\nonPointerUpWin;', h.context);
+  return h;
+}
+
+test('Enter opens chat while fishing, releases held input and restores hidden chat', () => {
+  const h = fishingChatFixture(); h.keys.add('KeyA'); h.keys.add('Space'); h.state.chatHidden = true;
+  const e = h.event('Enter'); h.down(e);
+  assert.equal(e.defaultPrevented, true);
+  assert.equal(h.state.chatOpen, true); assert.equal(h.state.chatHidden, false);
+  assert.equal(h.keys.size, 0); assert.equal(h.context.seaFishing.active, true);
+  assert.deepEqual(h.actions, ['cancelFishingInput']);
+});
+
+test('fishing chat ignores held Enter and preserves the offline chat restriction', () => {
+  const h = fishingChatFixture();
+  h.down(h.event('Enter', h.canvas, { repeat: true }));
+  assert.equal(h.state.chatOpen, undefined); assert.deepEqual(h.actions, []);
+  h.context.net.online = false; h.down(h.event('Enter'));
+  assert.equal(h.state.chatOpen, undefined); assert.deepEqual(h.actions, ['offline']);
+});
+
+test('chat focus prevents fishing actions, rotation, exit and pointer releases', () => {
+  const h = fishingChatFixture(); h.state.chatOpen = true;
+  const input = { tagName: 'INPUT' };
+  for (const node of [h.canvas, input]) for (const code of ['Space', 'KeyA', 'KeyD', 'KeyE', 'Escape', 'Enter']) h.down(h.event(code, node));
+  h.up(h.event('Space', input)); h.up(h.event('Space', h.canvas)); h.pointerUp({ button: 0 });
+  assert.deepEqual(h.actions, []); assert.equal(h.keys.size, 0);
+  h.state.chatOpen = false; h.down(h.event('Space')); h.up(h.event('Space'));
+  assert.deepEqual(h.actions, ['fishPress', 'fishRelease']);
+});
+
+test('clicking the fishing canvas closes chat without casting or reeling', () => {
+  const h = fishingChatFixture(); h.state.chatOpen = true;
+  h.context.firstTutorialBlocksPointer = () => false;
+  h.context.api.closeChat = () => { h.state.chatOpen = false; h.actions.push('closeChat'); };
+  const begin = source.indexOf('  const onDown = (e) => {');
+  const pointer = source.slice(begin, source.indexOf('  const onMove = (e) => {', begin));
+  const down = vm.runInContext(pointer + '\nonDown;', h.context);
+  down({ button: 0 });
+  assert.equal(h.state.chatOpen, false); assert.deepEqual(h.actions, ['closeChat']);
+});

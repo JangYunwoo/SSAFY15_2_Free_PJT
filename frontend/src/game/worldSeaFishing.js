@@ -391,6 +391,17 @@ export class WorldSeaFishing {
     }
   }
 
+  // 채팅으로 포커스를 넘길 때 누르기는 해제하되, 충전 중인 찌를 던지지는 않는다.
+  cancelInput() {
+    this.held = false;
+    if (this.phase !== 'charge') return;
+    this.phase = 'ready';
+    this.chargeT = this.power = 0;
+    this.armX = -0.9;
+    this.meter(null);
+    this.message(READY_TEXT);
+  }
+
   release() {
     this.held = false;
     if (this.phase !== 'charge') return;
