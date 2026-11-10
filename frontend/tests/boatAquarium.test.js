@@ -262,3 +262,18 @@ test('관리자 보트 · 수족관 표: 서버 응답 칸을 모두 보이고, 
   assert.deepEqual(rows.map((r) => [r.actionLabel, r.outcomeLabel, r.count]), [['물고기 넣기', '실패', 5], ['보트 꺼내기', '중복 요청', 2]]);
   assert.match(read('../admin/FishingAdmin.jsx'), /<BoatAquariumPanel \/>/);
 });
+
+test('보트도 자동차처럼 이미지를 올려 만든다: 같은 검사 · 읽기, 올린 이미지가 있으면 판 대신 그 이미지로 3D', () => {
+  const src = read('../src/components/BoatGarage.jsx');
+  assert.match(src, /import \{ ACCEPT, checkImageFile, readImage, UPLOAD_ERRORS \} from '\.\.\/vehicle\/drawing3d\/imageInput\.js'/);
+  assert.match(src, /type="file" accept=\{ACCEPT\}/, '파일 고르기 (png · jpg · webp)');
+  assert.match(src, /📁 이미지 올리기/);
+  const pick = src.slice(src.indexOf('async function pickFile'), src.indexOf('async function build'));
+  assert.match(pick, /checkImageFile\(file\)/, '형식 · 크기 먼저 검사');
+  assert.match(pick, /UPLOAD_ERRORS\[r\.code\]/, '못 읽으면 쉬운 안내');
+  const build = src.slice(src.indexOf('async function build'), src.indexOf('const saved ='));
+  assert.ok(build.indexOf('if (upload)') < build.indexOf('board.isEmpty()'), '올린 이미지가 판보다 먼저');
+  assert.match(build, /load: async \(\) => image, blob, view: 'side'/, '원본 파일을 저장 · 3D 는 옆모습');
+  assert.match(src, /이미지 빼고 직접 그리기/, '이미지를 빼고 다시 그릴 수 있음');
+  assert.match(src, /URL\.revokeObjectURL\(upload\.url\)/, '미리보기 URL 정리');
+});
