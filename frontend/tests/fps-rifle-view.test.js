@@ -410,3 +410,8 @@ test('the multi-weapon socket facade suppresses hidden scoped rigs and inactive 
   assert.equal(view.emissionPose('bat'), null); assert.equal(view.emissionPose('sniper'), null); view.dispose();
 });
 
+
+test('weapon views support a preloaded battle subset without constructing unavailable practice weapons',async()=>{
+ const asset=createRifleAsset(await source()),views=createWeaponViews({rifle:asset}),view=views.create();
+ try{assert.ok(view.root.children.length>0);assert.equal(view.inspect().weaponId,'rifle');view.update(frame(0,'ready'),{},.016);}finally{view.dispose();}
+});

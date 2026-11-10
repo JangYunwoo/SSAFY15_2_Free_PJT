@@ -7,6 +7,7 @@ import { createFpsBattle } from '../src/game/fps/battle-match.js';
 import { startFpsServer } from '../server/fps-server.mjs';
 import { WEAPON_IDS, WEAPONS } from '../src/game/fps/weapons.js';
 import { battleWeaponSlots } from '../src/game/fps/battle-play-state.js';
+import { FIXED_DT } from '../src/game/fps/core.js';
 
 const zones=JSON.parse(readFileSync(new URL('../../shared/battle-rules.json',import.meta.url))).zone;
 const floor={id:'ground',kind:'ground',x:0,y:-.5,z:0,width:320,height:1,depth:320,destructible:false};
@@ -274,4 +275,33 @@ test('상주 에이전트 봇은 서버가 준 숙련도로 쏘고 (범위 안�
   assert.equal(wild.reactionMs, 300);
   assert.equal(wild.aimError, 0.4);
   assert.equal(wild.burstMs, 650);
+});
+
+test('render-ready barrier freezes combat until every human is loaded and a shared countdown completes',async t=>{
+ const m=await fixture(t,[[0,0],[0,-12]],{loadingId:'attempt-1'});
+ const before=structuredClone(player(m,'0').actor.player);
+ assert.equal(m.report().phase,'loading');
+ assert.equal(input(m,'0',1,{moveZ:1,fireHeld:true}),false);
+ assert.equal(m.action('0',{kind:'wall',aim:{x:0,y:0,z:-2}}),false);
+ assert.equal(m.ready('0','stale'),false);assert.equal(m.ready('outsider','attempt-1'),false);
+ assert.equal(m.ready('0','attempt-1'),true);assert.equal(m.ready('0','attempt-1'),true);
+ for(let i=0;i<240;i++)m.step();
+ assert.equal(m.report().phase,'loading');assert.equal(m.report().elapsed,0);
+ assert.deepEqual(player(m,'0').actor.player,before);assert.equal(player(m,'1').hp,100);
+ assert.equal(m.snapshot('0').loadedCount,1);
+ assert.equal(m.ready('1','attempt-1'),true);m.step();assert.equal(m.report().phase,'countdown');
+ for(let i=0;i<Math.ceil(3/FIXED_DT)-1;i++)m.step();assert.equal(m.report().phase,'countdown');assert.equal(m.report().elapsed,0);
+ m.step();assert.equal(m.report().phase,'playing');assert.equal(m.report().elapsed,0);
+ m.step();assert.ok(m.report().elapsed>0);assert.equal(m.ready('0','attempt-1'),false);
+});
+
+test('a disconnected or departed loader cancels without advancing combat or awarding a winner',async t=>{
+ for(const leave of [false,true]){
+  const m=await fixture(t,[[0,0],[0,-12]],{loadingId:'attempt-2'});
+  m.ready('0','attempt-2');m.ready('1','attempt-2');m.step();
+  if(leave)m.leave('1');else m.setConnected('1',false);
+  for(let i=0;i<240;i++)m.step();
+  assert.equal(m.report().phase,'cancelled');assert.equal(m.report().elapsed,0);
+  assert.equal(m.snapshot('0').winnerId,null);assert.equal(m.report().players[0].placement,0);
+ }
 });

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { loadBattleControls } from '../minigames/battleControls.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { loadWeaponAssets } from './rifle-view.js';
+import {BATTLE_WEAPON_IDS} from './weapons.js';
 import { GreenHitEffects } from './blood-effects.js';
 import { FlameEffects, BurningEffects } from './flame-effects.js';
 import { FirearmEffects } from './firearm-effects.js';
@@ -35,8 +36,8 @@ export function projectContactToGeometry(mesh, matrix, contact, incoming) {
 }
 
 export class FpsPresentation {
-  static async create(canvas, arena, {yardWorld,motionEnabled=loadBattleControls(globalThis.localStorage).motionEnabled}={}) {
-    const view=new FpsPresentation(canvas, arena, await loadWeaponAssets(),motionEnabled);
+  static async create(canvas, arena, {yardWorld,battle=false,motionEnabled=loadBattleControls(globalThis.localStorage).motionEnabled}={}) {
+    const view=new FpsPresentation(canvas, arena, await loadWeaponAssets(battle?BATTLE_WEAPON_IDS:undefined),motionEnabled);
     if(arena.theme==='yard'){
       try {
         const world=yardWorld || await (await import('../../review/world.js')).createWorld(view.renderer,undefined,{populateLoot:false,sceneryOnly:true});
@@ -46,7 +47,22 @@ export class FpsPresentation {
     }
     return view;
   }
+  async prepare() {
+    const {renderer}=this;
+    await renderer.compileAsync(this.scene,this.camera);
+    await renderer.compileAsync(this.weaponScene,this.weaponCamera);
+    renderer.render(this.scene,this.camera);renderer.autoClear=false;renderer.clearDepth();renderer.render(this.weaponScene,this.weaponCamera);renderer.autoClear=true;
+    const gl=renderer.getContext(),sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();
+    if(!sync)throw new Error('화면 준비를 확인하지 못했어요.');
+    try{
+      const deadline=performance.now()+30000;
+      while(!this.disposed){const result=gl.clientWaitSync(sync,0,0);if(result===gl.ALREADY_SIGNALED||result===gl.CONDITION_SATISFIED)return;
+        if(result===gl.WAIT_FAILED||gl.isContextLost()||performance.now()>deadline)throw new Error('그래픽 준비 시간이 초과됐어요.');
+        await new Promise(resolve=>requestAnimationFrame(resolve));}
+    }finally{gl.deleteSync(sync);}
+  }
   constructor(canvas, arena, rifleAsset, motionEnabled=true) {
+    this.spawn=arena.spawn;
     const outdoor = arena.size > 100;
     const aurora = arena.theme === 'aurora';
     this.rifleAsset = rifleAsset;
@@ -63,6 +79,7 @@ export class FpsPresentation {
     this.scene.fog = new THREE.Fog(sky, outdoor ? 170 : 35, outdoor ? 430 : 90);
     this.camera = new THREE.PerspectiveCamera(78, 1, .05, outdoor ? 520 : 140);
     this.camera.rotation.order = 'YXZ';
+    this.camera.position.set(arena.spawn.x,arena.spawn.y+1.5,arena.spawn.z);this.camera.rotation.y=arena.spawn.yaw;
     this.scene.add(aurora ? new THREE.HemisphereLight('#ffffff', '#c2d0c8', 1.9) : outdoor ? new THREE.HemisphereLight('#eff8ff', '#879c72', 1.4) : new THREE.HemisphereLight('#fff5dd', '#8eac9a', 2.5));
     const sun = outdoor ? new THREE.DirectionalLight('#fffaf2', aurora ? 2 : 1.6) : new THREE.DirectionalLight('#ffe6ba', 3.5);
     sun.position.set(-12, 25, 14);
@@ -557,6 +574,7 @@ export class FpsPresentation {
     this.trajectory.update(null);
   }
   dispose() {
+    this.disposed=true;
     this.reset();
     this.battleField?.dispose();
     this.syncDuelPlayers([], '', 0);
