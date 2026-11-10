@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { runMasterBackmerge } from './master-develop-backmerge.mjs';
 
 const ACTIVE_PIPELINES = new Set(['created', 'preparing', 'pending', 'running', 'waiting_for_resource', 'success']);
 const FAILED_PIPELINES = new Set(['failed', 'canceled', 'skipped', 'manual']);
@@ -45,14 +46,29 @@ export async function runNightlyPromotion({
   pipelineRetryLimit = 1,
   pollIntervalMs = 10000,
   apiRetryAttempts = 4,
+  backmerge = runMasterBackmerge,
 } = {}) {
   const apiBase = required(env, 'CI_API_V4_URL');
   const projectId = required(env, 'CI_PROJECT_ID');
-  const developSha = required(env, 'CI_COMMIT_SHA');
+  required(env, 'CI_COMMIT_SHA');
   const token = required(env, 'NIGHTLY_RELEASE_TOKEN');
 
-  git(['fetch', '--quiet', '--no-tags', 'origin', 'master']);
-  const masterSha = git(['rev-parse', 'FETCH_HEAD']);
+  git(['fetch', '--quiet', '--no-tags', 'origin', 'master', 'develop']);
+  const masterSha = git(['rev-parse', 'origin/master']);
+  await backmerge({
+    env: { ...env, CI_COMMIT_SHA: masterSha },
+    fetchImpl,
+    git,
+    log,
+    sleep,
+    waitForMerge: true,
+    requireSuccessfulMasterPipeline: true,
+    monitorAttempts,
+    pollIntervalMs,
+  });
+
+  git(['fetch', '--quiet', '--no-tags', 'origin', 'develop']);
+  const developSha = git(['rev-parse', 'origin/develop']);
   const diffStatus = git(['diff', '--quiet', masterSha, developSha], { statusOnly: true });
   if (diffStatus === 0) {
     log('Nightly promotion: develop and master have identical content; nothing to release.');

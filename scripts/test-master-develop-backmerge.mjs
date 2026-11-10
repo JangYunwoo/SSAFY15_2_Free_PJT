@@ -151,6 +151,83 @@ test('retries auto-merge while a new merge request is still being prepared', asy
   assert.match(calls[5].url, /merge_requests\/34\/merge$/);
 });
 
+test('waits for the backmerge before allowing nightly promotion to continue', async () => {
+  const replies = [
+    response(200, [{ id: 5001, status: 'success' }]),
+    response(200, []),
+    response(201, { iid: 35, sha: 'master-sha' }),
+    response(200, { iid: 35, sha: 'master-sha', head_pipeline: null }),
+    response(201, { id: 9103, status: 'pending' }),
+    response(200, { iid: 35 }),
+    response(200, { iid: 35, state: 'merged', merged_at: '2026-11-10T16:02:00Z' }),
+  ];
+  const result = await runMasterBackmerge({
+    env,
+    git: gitState(),
+    fetchImpl: async () => replies.shift(),
+    log: () => {},
+    sleep: async () => {},
+    waitForMerge: true,
+    requireSuccessfulMasterPipeline: true,
+  });
+  assert.deepEqual(result, { action: 'merged', iid: 35 });
+});
+
+test('blocks backmerge when the current master push did not deploy successfully', async () => {
+  await assert.rejects(
+    runMasterBackmerge({
+      env,
+      git: gitState(),
+      fetchImpl: async () => response(200, [{ id: 5002, status: 'failed' }]),
+      log: () => {},
+      requireSuccessfulMasterPipeline: true,
+    }),
+    /master pipeline.*failed.*promotion was blocked/,
+  );
+});
+
+test('blocks nightly promotion when the backmerge pipeline fails', async () => {
+  const replies = [
+    response(200, [{ iid: 36, sha: 'master-sha' }]),
+    response(200, { iid: 36, sha: 'master-sha', head_pipeline: { id: 9104, status: 'running' } }),
+    response(200, { iid: 36 }),
+    response(200, { iid: 36, head_pipeline: { id: 9104, status: 'failed' } }),
+    response(200, [{ name: 'backend-test', status: 'failed', failure_reason: 'script_failure' }]),
+  ];
+  await assert.rejects(
+    runMasterBackmerge({
+      env,
+      git: gitState(),
+      fetchImpl: async () => replies.shift(),
+      log: () => {},
+      sleep: async () => {},
+      waitForMerge: true,
+    }),
+    /backend-test \(script_failure\).*promotion was blocked/,
+  );
+});
+
+test('blocks nightly promotion when the backmerge does not finish in time', async () => {
+  const replies = [
+    response(200, [{ iid: 37, sha: 'master-sha' }]),
+    response(200, { iid: 37, sha: 'master-sha', head_pipeline: { id: 9105, status: 'running' } }),
+    response(200, { iid: 37 }),
+    response(200, { iid: 37, head_pipeline: { id: 9105, status: 'running' } }),
+  ];
+  await assert.rejects(
+    runMasterBackmerge({
+      env,
+      git: gitState(),
+      fetchImpl: async () => replies.shift(),
+      log: () => {},
+      sleep: async () => {},
+      waitForMerge: true,
+      monitorAttempts: 1,
+    }),
+    /did not merge.*promotion was blocked/,
+  );
+});
+
 test('errors never include the release token', async () => {
   await assert.rejects(
     runMasterBackmerge({

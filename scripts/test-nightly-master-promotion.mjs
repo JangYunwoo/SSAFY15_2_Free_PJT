@@ -14,7 +14,13 @@ function response(status, body) {
 }
 
 function gitWithDiff(diffStatus) {
-  return (args, options = {}) => options.statusOnly ? diffStatus : args[0] === 'rev-parse' ? 'master-sha' : '';
+  return (args, options = {}) => {
+    if (options.statusOnly) return args[0] === 'merge-base' ? 0 : diffStatus;
+    if (args[0] !== 'rev-parse') return '';
+    if (args[1] === '--is-shallow-repository') return 'false';
+    if (args[1] === 'origin/develop') return 'develop-sha';
+    return 'master-sha';
+  };
 }
 
 function mockFetch(replies, calls = []) {
@@ -31,6 +37,49 @@ test('identical trees are a no-op without calling GitLab', async () => {
   const result = await runNightlyPromotion({ env, git: gitWithDiff(0), fetchImpl: async () => { calls += 1; } });
   assert.deepEqual(result, { action: 'noop' });
   assert.equal(calls, 0);
+});
+
+test('waits for backmerge and uses the refreshed develop SHA', async () => {
+  const gitCalls = [];
+  const backmergeCalls = [];
+  const git = (args, options = {}) => {
+    gitCalls.push(args);
+    if (options.statusOnly) return 0;
+    if (args[0] !== 'rev-parse') return '';
+    if (args[1] === 'origin/master') return 'master-hotfix-sha';
+    if (args[1] === 'origin/develop') return 'develop-after-backmerge-sha';
+    return 'false';
+  };
+  const result = await runNightlyPromotion({
+    env,
+    git,
+    fetchImpl: async () => { throw new Error('GitLab promotion should not run for identical trees'); },
+    backmerge: async (options) => {
+      backmergeCalls.push(options);
+      return { action: 'merged', iid: 40 };
+    },
+  });
+  assert.deepEqual(result, { action: 'noop' });
+  assert.equal(backmergeCalls.length, 1);
+  assert.equal(backmergeCalls[0].env.CI_COMMIT_SHA, 'master-hotfix-sha');
+  assert.equal(backmergeCalls[0].waitForMerge, true);
+  assert.equal(backmergeCalls[0].requireSuccessfulMasterPipeline, true);
+  assert.equal(gitCalls.some((args) => args[0] === 'fetch' && args.includes('develop')), true);
+  assert.equal(gitCalls.some((args) => args[0] === 'rev-parse' && args[1] === 'origin/develop'), true);
+});
+
+test('does not start promotion when backmerge fails', async () => {
+  let apiCalls = 0;
+  await assert.rejects(
+    runNightlyPromotion({
+      env,
+      git: gitWithDiff(1),
+      fetchImpl: async () => { apiCalls += 1; },
+      backmerge: async () => { throw new Error('backmerge failed'); },
+    }),
+    /backmerge failed/,
+  );
+  assert.equal(apiCalls, 0);
 });
 
 test('creates an affected-test MR, starts its pipeline and enables SHA-pinned auto-merge', async () => {
