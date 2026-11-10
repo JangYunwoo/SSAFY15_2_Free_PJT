@@ -66,7 +66,7 @@ export async function startFpsServer({ port = 0, host = '127.0.0.1', allowedOrig
     catch { return send(res, 400, { error: 'Invalid URL' }); }
     if (pathname === '/fps-api/health' && req.method === 'GET') return send(res, 200, { ok: true });
     const exchange = pathname === '/fps-api/battle/session' && req.method === 'POST';
-    const match = pathname.match(/^\/fps-api\/rooms(?:\/([A-Z0-9]{6}|[A-F0-9]{32})(?:\/(join|resume|events|inputs|rematch|action|leave))?)?$/);
+    const match = pathname.match(/^\/fps-api\/rooms(?:\/([A-Z0-9]{6}|[A-F0-9]{32})(?:\/(join|resume|events|inputs|rematch|loaded|action|leave))?)?$/);
     if (!match && !exchange) return send(res, 404, { error: 'Not found' });
     let body = {};
     if (req.method === 'POST') {
@@ -120,6 +120,8 @@ export async function startFpsServer({ port = 0, host = '127.0.0.1', allowedOrig
         if(room.battle)return send(res,409,{error:'Start the next match in the lobby'});
         if (!Number.isSafeInteger(body.epoch) || body.epoch < 0) return send(res, 400, { error: 'Invalid epoch' });
         room.duel.voteRematch(playerId, body.epoch);
+      } else if (action === 'loaded' && room.battle) {
+        if(!room.duel.ready(playerId,body.loadingId))return send(res,409,{error:'Loading attempt unavailable'});
       } else if (action === 'action' && room.battle) {
         if(!room.duel.action(playerId,body))return send(res,409,{error:'Action unavailable'});
       } else if (action === 'leave') {

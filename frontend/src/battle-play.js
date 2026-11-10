@@ -16,13 +16,13 @@ function resize(){renderer.setSize(innerWidth,innerHeight);game?.resize(innerWid
 ui.subscribe(()=>{const state=ui.get();document.getElementById('round-countdown').textContent=state.countdown??'';document.getElementById('round-toast').textContent=state.toast?.msg||'';});
 function startGame(player){
  guest=!player;ui.set({player,mode:'mini'});host.replaceChildren();
- game?.dispose();const look=defaultLook();game=new BattleRoyaleGame({ctx:{save:{look},renderer,guest},onEnd:()=>{},onFloat:()=>{}});
+ game?.dispose();const look=player?.look||defaultLook();game=new BattleRoyaleGame({ctx:{save:{look},renderer,guest},onEnd:()=>{},onFloat:()=>{}});
  if(guest)game.makeClient=()=>createBattleGuestClient(globalThis.localStorage);
  game.setPlayer(look);game.resize(innerWidth/innerHeight);game.start();
  if(import.meta.env.DEV&&new URLSearchParams(location.search).has('ux-audit'))void import('./game/minigames/battleAudit.js').then(({installBattleAudit})=>installBattleAudit(()=>game));
 }
 async function boot(){
- try{const me=await call('GET','/me');startGame(me.player);}
+ try{const [me,appearance]=await Promise.all([call('GET','/me'),call('GET','/me/customization').catch(()=>null)]);startGame({...me.player,look:appearance?.look||me.player?.look});}
  catch{startGame(null);}
 }
 addEventListener('keydown',event=>{if(game)handleBattleKeyDown(game,event,keys);});
