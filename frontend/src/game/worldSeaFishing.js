@@ -408,7 +408,7 @@ export class WorldSeaFishing {
     }
   }
 
-  // 채팅으로 포커스를 넘길 때 누르기는 해제하되, 충전 중인 찌를 던지지는 않는다.
+  // 채팅·창 전환으로 포커스를 넘길 때 누르기는 해제하되, 충전 중인 찌를 던지지는 않는다.
   cancelInput() {
     this.held = false;
     if (this.phase !== 'charge') return;
