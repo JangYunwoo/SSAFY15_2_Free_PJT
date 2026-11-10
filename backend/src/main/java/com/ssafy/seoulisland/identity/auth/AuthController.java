@@ -1,5 +1,6 @@
 package com.ssafy.seoulisland.identity.auth;
 
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -45,23 +47,30 @@ public class AuthController {
     private final AuthService authService;
     private final AdminProgressFill progressFill;
     private final PasswordResetService passwordReset;
+    private final SessionAudit sessionAudit;
     private final SecurityContextHolderStrategy holderStrategy = SecurityContextHolder.getContextHolderStrategy();
     private final SecurityContextRepository securityContextRepository = new HttpSessionSecurityContextRepository();
     private final SecurityContextLogoutHandler logoutHandler = new SecurityContextLogoutHandler();
 
-    public AuthController(AuthService authService, AdminProgressFill progressFill, PasswordResetService passwordReset) {
+    public AuthController(AuthService authService, AdminProgressFill progressFill, PasswordResetService passwordReset,
+            SessionAudit sessionAudit) {
         this.authService = authService;
         this.progressFill = progressFill;
         this.passwordReset = passwordReset;
+        this.sessionAudit = sessionAudit;
     }
 
     /** 로그인 화면의 세션 확인. 미로그인은 오류가 아닌 정상 상태로 응답한다. */
     @GetMapping("/session")
-    public ResponseEntity<java.util.Map<String, Boolean>> session() {
+    public ResponseEntity<java.util.Map<String, Boolean>> session(
+            @RequestParam(defaultValue = "false") boolean expected, HttpServletRequest request) {
         Authentication authentication = holderStrategy.getContext().getAuthentication();
         boolean authenticated = authentication != null
                 && !(authentication instanceof AnonymousAuthenticationToken)
                 && authentication.getPrincipal() instanceof PlayerPrincipal;
+        if (expected && !authenticated) {
+            sessionAudit.expectedSessionMissing(request);
+        }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(java.util.Map.of("authenticated", authenticated));
     }
@@ -106,6 +115,7 @@ public class AuthController {
         holderStrategy.setContext(context);
         // 세션이 없으면 여기서 만들어지고, Spring Session JDBC 가 spring_session 에 저장한다.
         securityContextRepository.saveContext(context, servletRequest, servletResponse);
+        sessionAudit.created(servletRequest.getSession(false), principal, SessionAudit.Reason.LOGIN);
 
         return PlayerEnvelope.of(authService.requirePlayer(principal.playerId()));
     }
@@ -115,10 +125,14 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(HttpServletRequest servletRequest, HttpServletResponse servletResponse) {
         Authentication authentication = holderStrategy.getContext().getAuthentication();
-        logoutHandler.logout(servletRequest, servletResponse, authentication);
         HttpSession session = servletRequest.getSession(false);
-        if (session != null) {
-            session.invalidate();
+        UUID playerId = authentication != null && authentication.getPrincipal() instanceof PlayerPrincipal player
+                ? player.playerId() : null;
+        if (session == null) {
+            logoutHandler.logout(servletRequest, servletResponse, authentication);
+            return;
         }
+        sessionAudit.terminate(session.getId(), playerId, SessionAudit.Reason.USER_LOGOUT,
+                () -> logoutHandler.logout(servletRequest, servletResponse, authentication));
     }
 }

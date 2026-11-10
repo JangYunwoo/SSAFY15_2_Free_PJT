@@ -15,10 +15,11 @@ class AccountWithdrawalEnforcer {
     private final FindByIndexNameSessionRepository<? extends Session> sessions;
     private final List<PlayerDisconnector> disconnectors;
     private final org.springframework.jdbc.core.simple.JdbcClient db;
+    private final SessionAudit sessionAudit;
     private final java.util.Set<java.util.UUID> processed=new java.util.HashSet<>();
     AccountWithdrawalEnforcer(FindByIndexNameSessionRepository<? extends Session> sessions, List<PlayerDisconnector> disconnectors,
-                              org.springframework.jdbc.core.simple.JdbcClient db) {
-        this.sessions=sessions; this.disconnectors=disconnectors; this.db=db;
+                              org.springframework.jdbc.core.simple.JdbcClient db, SessionAudit sessionAudit) {
+        this.sessions=sessions; this.disconnectors=disconnectors; this.db=db; this.sessionAudit=sessionAudit;
     }
     @TransactionalEventListener
     @org.springframework.transaction.annotation.Transactional(propagation=org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
@@ -37,7 +38,8 @@ class AccountWithdrawalEnforcer {
     private synchronized void enforce(java.util.UUID player) {
         if(!processed.contains(player)) {
             try {
-                for (String id:sessions.findByPrincipalName(player.toString()).keySet()) sessions.deleteById(id);
+                for (String id:sessions.findByPrincipalName(player.toString()).keySet())
+                    sessionAudit.terminate(id,player,SessionAudit.Reason.ACCOUNT_WITHDRAWAL,() -> sessions.deleteById(id));
             } catch (RuntimeException ex) { log.warn("withdrawal_session_cleanup_failed player={} error={}",player,ex.getClass().getSimpleName()); return; }
         }
         // A socket whose handshake raced withdrawal may attach after the first cleanup.

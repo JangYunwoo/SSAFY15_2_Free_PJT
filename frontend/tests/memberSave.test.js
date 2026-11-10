@@ -200,15 +200,28 @@ test('a failed first session check is retried and adopts the member', async () =
 test('anonymous startup does not request the protected me endpoint', async () => {
   const originalSession = authApi.session;
   const originalMe = authApi.me;
-  let meCalls = 0;
-  authApi.session = async () => ({ authenticated: false });
+  let meCalls = 0, expected;
+  authApi.session = async (value) => { expected = value; return { authenticated: false }; };
   authApi.me = async () => { meCalls++; throw new Error('unexpected /me request'); };
   const save = new Save();
   assert.equal(await save.resume(), false);
   assert.equal(save.member, false);
   assert.equal(meCalls, 0);
+  assert.equal(expected, false);
   authApi.session = originalSession;
   authApi.me = originalMe;
+});
+
+test('returning member marks the session check as expected for server diagnostics', async () => {
+  const originalSession = authApi.session;
+  let expected;
+  authApi.session = async (value) => { expected = value; return { authenticated: false }; };
+  const save = new Save();
+  save.member = true; save.authenticated = true; save.data.playerId = 'known-player';
+  assert.equal(await save.resume(), false);
+  assert.equal(expected, true);
+  assert.equal(save.authenticated, false);
+  authApi.session = originalSession;
 });
 
 test('a drawn shirt is worn as a tee print and taken off when another top is put on', async () => {
