@@ -1157,7 +1157,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   }
   // 수영장 · 온탕 들어가기 (물가에서 E): 수영복 (category 'swim') 을 입었으면 물속 자리에 몸을 담금 (벤치 앉기와 같음 · WASD 로 헤엄 · E 로 나옴)
   function enterWater(it) {
-    if (!wearingSwim(S.look) || !it.water) { sfx.click(); toast(POOL_MESSAGE); return; }
+    if (!wearingSwim(S.look) || !it.water) { sfx.click(); toast(it.message || POOL_MESSAGE); return; } // message: 한강공원 물놀이장은 상점 위치 안내가 다름 (hanParkScene.hanPool)
     sitOnBench({ ...it.water, water: true });
   }
   // 다른 주민이 (x, z) 가까이 서 있나 (일어설 자리 고르기)

@@ -19,6 +19,7 @@ import { cityCorner } from './hanParkCityCorner.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toonMat } from './toon.js';
 import { plankTexture } from './textures.js';
+import { SWIM_MARGIN } from './swim.js';
 
 const STONE = '#e3ddd1', STONE_DK = '#cfc7b8', CONC = '#d8d6d0', WOOD = '#b98a5a', WOOD_DK = '#8a5f38', POLE = '#4c5560';
 const BED = [['#f39a4c', '#d4572a'], ['#f6ad62', '#e06a30'], ['#a8232c', '#6e1018'], ['#b8312f', '#7a1a1c']]; // 뚝섬 꽃밭 아네모네 [꽃잎, 안쪽 고리] (주황 · 짙은 빨강)
@@ -97,6 +98,23 @@ export function bench(M, x, z, ry, world) {
   }
 }
 
+// 한강공원 물놀이장 (잠실 · 난지) 을 강원 수영장처럼 들어가는 물로: 수영복을 입고 물가에서 E → 물속 자리에 몸을 담금 · WASD 로 헤엄 (swim.js · engine kind 'pool')
+//  water: 수면 높이 surfaceY · 물 모양 inside(x, z, margin) · 물속 자리 seats · 바라보는 쪽 ry · 들어가는 곳 후보 entries [[x, z]] (걸을 수 있는 곳만 · 강변도로 쪽은 뺌)
+//  물 위엔 흩어 심는 나무 · 덤불 · 벤치 · 꽃을 두지 않음 (viewClear · propClear · flowerClear) — 원래 물 위에 소품이 놓였음
+export const HAN_POOL_MESSAGE = '수영복을 입어야 들어갈 수 있어요 · 강원 아일랜드 수영장 옆 수영복 상점에서 팔아요';
+export function hanPool(world, { surfaceY, inside, seats, ry, entries, box }) {
+  const water = { seats, seatH: surfaceY - 0.28, ry, surfaceY, inside: (x, z) => inside(x, z, SWIM_MARGIN) };
+  const walk = entries.filter(([x, z]) => !world.canWalk || world.canWalk(x, z));
+  for (const [x, z] of walk.length ? walk : entries) world.interactables?.push({ x, z, r: 1.6, label: '🏊 수영장 들어가기', kind: 'pool', water, message: HAN_POOL_MESSAGE });
+  // 물 위 (테두리 바깥 0.5 까지) 를 0.5 간격으로 덮는 원: 그 안엔 소품 · 꽃 · 나무를 두지 않음
+  const clear = [];
+  for (let x = box[0] - 1; x <= box[1] + 1; x += 0.5) for (let z = box[2] - 1; z <= box[3] + 1; z += 0.5) if (inside(x, z, -0.5)) clear.push({ x, z, r: 0.8 });
+  (world.viewClear ||= []).push(...clear); (world.propClear ||= []).push(...clear); (world.flowerClear ||= []).push(...clear);
+  (world.hanPools ||= []).push({ water, inside });
+  return water;
+}
+const boxOf = (pts) => [Math.min(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[1]))];
+
 const STYLES = {
   // 여의도: 물가 광장(보도블록 칸) 전체를 국회의사당 뒤 강변 데크와 같은 나무 데크로 (칸 그대로 · 물 쪽으로 튀어나오는 계단 없음)
   //  물에 닿은 칸 가장자리엔 낮은 나무 난간 (buildDeckRails · 선착장이 붙는 자리는 비움) · 광장 위 물결 모양 앉음벽 (나무 상판)
@@ -167,6 +185,19 @@ const STYLES = {
     };
     basin(-1.2, nC + 0.3, 7, 2.4, false);
     basin(3.9, nC - 0.6, 1.8, 0, true);
+    // 두 풀 다 들어가서 헤엄침 (수면 = 파란 바닥 윗면 0.115) · 강 쪽을 봄
+    const SURF = 0.115, face = Math.atan2(nx, nz);
+    const local = (x, z, u0, n0) => { const dx = x - f.cx, dz = z - f.cz; return [dx * ux + dz * uz - u0, dx * nx + dz * nz - n0]; };
+    { const RU = 3.5, RN = 1.2, u0 = -1.2, n0 = nC + 0.3;
+      const inside = (x, z, mg = 0) => { const [lu, ln] = local(x, z, u0, n0); return Math.abs(lu) < RU - mg && Math.abs(ln) < RN - mg; };
+      const corners = [[-RU, -RN], [RU, -RN], [RU, RN], [-RU, RN]].map(([du, dn]) => at(u0 + du, n0 + dn));
+      hanPool(world, { surfaceY: SURF, inside, ry: face, box: boxOf(corners),
+        seats: [-2.4, -0.8, 0.8, 2.4].flatMap((du) => [-0.4, 0.4].map((dn) => at(u0 + du, n0 + dn))),
+        entries: [at(u0 - RU - 0.8, n0), at(u0 + RU + 0.8, n0), ...[-3, -1.5, 0, 1.5, 3].flatMap((du) => [at(u0 + du, n0 - RN - 0.8), at(u0 + du, n0 + RN + 0.8)])] }); }
+    { const R = 0.9, [cx, cz] = at(3.9, nC - 0.6);
+      const inside = (x, z, mg = 0) => Math.hypot(x - cx, z - cz) < R - Math.min(mg, R - 0.05);
+      hanPool(world, { surfaceY: SURF, inside, ry: face, box: [cx - R, cx + R, cz - R, cz + R], seats: [[cx, cz]],
+        entries: Array.from({ length: 12 }, (_, i) => [cx + Math.sin((i * Math.PI) / 6) * (R + 0.7), cz + Math.cos((i * Math.PI) / 6) * (R + 0.7)]) }); }
     // 미끄럼틀 (아기 풀 옆)
     { const [x, z] = at(5.3, nC - 1.5); M.box(0.5, 1.0, 0.5, '#ffd23f', x, 0.5, z); M.box(0.4, 0.06, 1.4, '#ff6b6b', x, 0.55, z + 0.6, 0, 0.6); deco(x, z, 0.3); }
     // 파라솔 + 선베드 (풀 둘레 광장)
@@ -179,7 +210,6 @@ const STYLES = {
       const [bx, bz] = at(u + 0.45, n); M.box(0.8, 0.08, 0.32, i % 3 ? '#ffffff' : '#9fd8f5', bx, 0.18, bz, ry);
       deco(x, z, 0.08);
     }
-    void world;
   },
   // 양화: 물가 돌 강둑 (납작한 회색 돌) + 강둑 따라 버드나무 (늘어진 가지)
   // 양화: 바닥은 잔디 · 물가를 따라 크고 작은 돌을 쌓은 돌 강둑 · 바로 안쪽에 강을 따라 이어지는 연회색 산책로 (매끈한 띠)
@@ -297,6 +327,13 @@ const STYLES = {
       M.add(g, color, new THREE.Matrix4());
     };
     fan(1.06, 0.05, '#f1ede3'); fan(1, 0.07, '#9fe3ec'); fan(0.7, 0.075, '#7fd3e6'); fan(0.38, 0.08, '#63c4dd');
+    // 물놀이장에 들어가서 헤엄침 (수면 = 가운데 짙은 물 0.08) · 강을 봄 · 들어가는 곳은 둥근 호 둘레
+    { const U = (x, z) => (x - f.cx) * f.ux + (z - f.cz) * f.uz;
+      const arc = Array.from({ length: 33 }, (_, i) => at(uc + Math.cos((Math.PI * i) / 32) * RU, n0 - Math.sin((Math.PI * i) / 32) * RN));
+      const inside = (x, z, mg = 0) => { const u = U(x, z), n = N(x, z); return n <= n0 - mg && ((u - uc) / Math.max(0.1, RU - mg)) ** 2 + ((n0 - n) / Math.max(0.1, RN - mg)) ** 2 <= 1; };
+      hanPool(world, { surfaceY: 0.08, inside, ry: Math.atan2(f.nx, f.nz), box: boxOf([...arc, at(uc - RU, n0), at(uc + RU, n0)]),
+        seats: [[-0.5, 0.35], [0, 0.35], [0.5, 0.35], [-0.25, 0.65], [0.25, 0.65]].map(([a, b]) => at(uc + a * RU, n0 - b * RN)),
+        entries: [0.15, 0.3, 0.5, 0.7, 0.85].map((a) => at(uc + Math.cos(Math.PI * a) * RU * 1.2, n0 - Math.sin(Math.PI * a) * RN * 1.2)) }); }
     for (let i = 0; i <= 30; i++) { // 둥근 호 테두리 돌 (흰 콘크리트 턱)
       const a = Math.PI * (i / 30), [x, z] = at(uc + Math.cos(a) * RU * 1.06, n0 - Math.sin(a) * RN * 1.06);
       M.box(0.36, 0.12, 0.2, '#f6f3ec', x, 0.06, z, Math.atan2(-Math.sin(a) * RU, -Math.cos(a) * RN) + Math.atan2(f.ux, f.uz));
