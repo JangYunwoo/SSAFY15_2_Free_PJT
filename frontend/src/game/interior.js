@@ -395,9 +395,6 @@ export class Interior {
     for (const [x, z] of [[st.x0, st.z0], [st.x0, st.z1], [st.x1, st.z1]]) box(0.12, 1.0, 0.12, rail, cx + x, 0.5, z, S);
     this.rect(cx + st.x0, cx + st.x1, st.z0, st.z1);
     this.spots.push({ kind: 'stairs', to: 0, x: cx + st.x0 + 0.5, z: st.z1 + 0.55, r: 1.1, label: '⬇ 1층으로 내려가기' });
-    const t = signTexture('2층', { w: 64, h: 32, size: 20 });
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45), toonMat({ map: t }));
-    sign.position.set(cx, 2.85, -hz - 0.18); S.add(sign);
   }
   /** 계단 E: 다른 층으로 (그 층 계단 앞에 서서 방 쪽을 봄) · 꾸미기 중이면 그 층 가구를 꾸밈 */
   goFloor(floor) {

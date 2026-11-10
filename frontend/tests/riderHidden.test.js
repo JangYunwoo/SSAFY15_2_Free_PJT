@@ -464,3 +464,24 @@ test('remote: mid-distance render transforms are throttled while every network p
   at(44, 1090, 'run');
   assert.equal(samples, baseline + 2, 'an animation state change applies immediately');
 });
+
+test('remote: a far (proxy) fisher hides the line and bobber with the rod instead of leaving them in the air', () => {
+  const { others, step, pose, r } = setup({ remote: { x: 80, z: 0 } });
+  others.fishing('p2', 'wait');
+  const far = { id: 'p2', x: 80, y: 0, z: 0, yaw: 0, a: 'fish', pl: 'world', car: null };
+  step(far);
+  assert.equal(r().av.lodProxy.visible, true, 'far away: simple proxy body');
+  assert.equal(r().fish.line.visible, false);
+  assert.equal(r().fish.bobber.visible, false);
+  step({ ...far, x: 1 });
+  assert.equal(r().fish.line.visible, true, 'close again: line and bobber come back');
+  assert.equal(r().fish.line.frustumCulled, false, 'moving line is not culled by a stale bounding sphere');
+});
+
+test('remote: bobber glows at night like my own', () => {
+  const { others, step, pose, r } = setup();
+  others.fishing('p2', 'wait');
+  others.night = 1;
+  step(pose(null, 'fish'));
+  assert.equal(r().fish.bobber.getObjectByName('chem').material.color.getHexString(), 'b6ff3c');
+});
