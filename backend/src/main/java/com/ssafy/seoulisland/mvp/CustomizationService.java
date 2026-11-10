@@ -335,7 +335,7 @@ public class CustomizationService {
                 else { exclusive(equipped,slot,id); equipped.put(slot,id); }
             }
             update(p,"equipped",equipped);
-            if(!bare("top",outfit.getOrDefault("top","tee")) || !bare("onepiece",onepiece)) { clearGeneratedSlot(p,"TOP"); clearDrawnTop(p); } // 그려 입던 윗옷은 벗음
+            if(!bare("top",outfit.getOrDefault("top","tee")) || !bare("onepiece",onepiece) || outfit.entrySet().stream().anyMatch(e->swim(e.getKey(),e.getValue()))) { clearGeneratedSlot(p,"TOP"); clearDrawnTop(p); } // 그려 입던 윗옷은 벗음
             Map<String,Object> r=new LinkedHashMap<>(view(p)); r.put("bought",buy); r.put("spent",total);
             return r;
         });
@@ -355,7 +355,7 @@ public class CustomizationService {
                 if(swim(slot,id)) for(String s:OUTFIT_SLOTS) if(!SWIM_KEEPS.contains(s) && !s.equals(slot)) equipped.remove(s);
                 equipped.put(slot,id);
             }
-            if(slot.equals("top") || slot.equals("onepiece")) { clearGeneratedSlot(p,"TOP"); clearDrawnTop(p); } // 그려 입던 윗옷은 다른 상의 · 한벌옷을 입으면 벗음
+            if(slot.equals("top") || slot.equals("onepiece") || swim(slot,id)) { clearGeneratedSlot(p,"TOP"); clearDrawnTop(p); } // 그려 입던 윗옷은 다른 상의 · 한벌옷 · 수영복을 입으면 벗음
             if(slot.equals("hairItem")) {
                 clearGeneratedSlot(p,"HAIR");
                 var base=(tools.jackson.databind.node.ObjectNode)column(p,"base_look"); base.remove("drawnHair"); base.remove("drawnHairMode");
