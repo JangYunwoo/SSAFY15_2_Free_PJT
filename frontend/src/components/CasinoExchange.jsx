@@ -5,12 +5,11 @@ import { newKey } from '../api/v1.js';
 import { sfx } from '../game/sfx.js';
 import { ui } from '../game/ui.js';
 import { casinoExchangeQuantity, clampCasinoExchangeInput } from './casinoExchangeQuantity.js';
-import { CASINO_RTP_NOTICE } from './casinoSafety.js';
 
 const RATE = 100;
 const CHIP_IMAGE = `${import.meta.env.BASE_URL || '/'}assets/casino-chip-red-45deg.png`;
 
-export default function CasinoExchange({ engine, player }) {
+export default function CasinoExchange({ engine, player, onExchanged, onBusyChange }) {
   const [state, setState] = useState({ loading: true, coinBalance: 0, chipBalance: 0, error: '' });
   const [quantities, setQuantities] = useState({ BUY: '1', SELL: '1' });
   const [busy, setBusy] = useState(null);
@@ -49,7 +48,7 @@ export default function CasinoExchange({ engine, player }) {
       sfx.miss();
       return;
     }
-    setBusy(direction); setNotice(null);
+    setBusy(direction); onBusyChange?.(true); setNotice(null);
     const request = `${direction}:${count}`;
     const key = pending.current.get(request) || newKey();
     pending.current.set(request, key);
@@ -58,7 +57,8 @@ export default function CasinoExchange({ engine, player }) {
       pending.current.delete(request);
       setState((old) => ({ ...old, coinBalance: result.coinBalance, chipBalance: result.chipBalance, error: '' }));
       ui.set({ casinoChips: result.chipBalance });
-      engine.marketWallet(result.coinBalance, player.id);
+      onExchanged?.(result);
+      engine?.marketWallet(result.coinBalance, player.id);
       setNotice({ direction, text: direction === 'BUY'
         ? `${count.toLocaleString()}칩을 받았어요.` : `${cost.toLocaleString()}냥을 받았어요.` });
       sfx.coin();
@@ -69,7 +69,7 @@ export default function CasinoExchange({ engine, player }) {
         ? (direction === 'BUY' ? '냥이 부족해요.' : '칩이 부족해요.')
         : error.message || '환전에 실패했어요. 다시 시도해 주세요.' });
       sfx.miss();
-    } finally { setBusy(null); }
+    } finally { setBusy(null); onBusyChange?.(false); }
   }
 
   const products = [
@@ -81,9 +81,6 @@ export default function CasinoExchange({ engine, player }) {
     {state.loading ? <p className="bag-empty">환전 정보를 불러오는 중…</p>
       : state.error ? <p role="alert" className="make-error">{state.error}</p>
         : <>
-        <div className="casino-exchange-safety" role="note">
-          <p>{CASINO_RTP_NOTICE}</p>
-        </div>
         <div className="casino-exchange-list">
           {products.map((product) => {
             const { previewCount } = casinoExchangeQuantity(quantities[product.direction]);

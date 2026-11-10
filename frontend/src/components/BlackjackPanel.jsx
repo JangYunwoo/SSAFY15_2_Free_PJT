@@ -1,6 +1,7 @@
 import '../styles/casino-controls.css';
 import { useEffect, useRef, useState } from 'react';
 import { blackjackApi } from '../api/blackjackApi.js';
+import CasinoExchangeButton from './CasinoExchangeButton.jsx';
 import { visibleRouletteRooms } from '../game/rouletteLobby.js';
 import { requireBlackjackSoloRoom } from '../game/blackjackSoloRoom.js';
 import { blackjackRoundMessage, blackjackSeatResult } from '../game/blackjackView.js';
@@ -113,7 +114,7 @@ export default function BlackjackPanel({ engine, onBackToGames }) {
   const visibleRooms = visibleRouletteRooms(rooms, search);
   return <><div id="casinoScrim" aria-hidden="true" /><section className="blackjack-panel casino-enamel-ui cardroom-panel" role="dialog" aria-modal="true" aria-label="크림슨 블랙잭" onKeyDown={(event) => { if (helpOpen && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeHelp(); } }}>
     <header className="blackjack-header"><div><small>CRIMSON CASINO · CARD ROOM</small><h2>크림슨 블랙잭 <span>{room?.solo ? 'SINGLE · AI' : 'SINGLE / 2–6 PLAYERS'}</span></h2></div>
-      <div className="blackjack-header-actions"><button ref={helpButton} type="button" className="blackjack-help-toggle" aria-expanded={helpOpen} aria-controls="blackjackHelp" onClick={() => setHelpOpen((open) => !open)}>？ 도움말</button>
+      <div className="blackjack-header-actions"><CasinoExchangeButton engine={engine} /><button ref={helpButton} type="button" className="blackjack-help-toggle" aria-expanded={helpOpen} aria-controls="blackjackHelp" onClick={() => setHelpOpen((open) => !open)}>？ 도움말</button>
         {onBackToGames && <button type="button" className="cardroom-back" disabled={busy} onClick={backToGames}>‹ 게임 목록</button>}<button type="button" className="blackjack-close" onClick={() => engine?.closeCasino()} aria-label="블랙잭 창 닫기">×</button></div></header>
     <p className="blackjack-note">{legacyRound ? '이전 버전에서 시작한 판은 벨로 정산해요 · 다음 판부터 카지노 칩을 사용해요' : '카지노 칩 지갑으로 베팅해요 · AI는 가상 칩으로 플레이해요'}</p>
     {error && <p className="blackjack-error" role="alert">{error}</p>}

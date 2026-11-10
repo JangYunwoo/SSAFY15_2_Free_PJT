@@ -25,7 +25,7 @@ export function blackjackSeatResult(seat, unit = '칩') {
   if (seat?.wager == null || seat.payout == null) return null;
   if (seat.status === 'FORFEIT') return { kind: 'lost', label: '시간 초과 · 포기' };
   const wager = Number(seat.wager), payout = Number(seat.payout);
-  if (payout > wager) return { kind: 'won', label: `승리 · +${Number(payout - wager).toLocaleString()}${unit}` };
+  if (payout > wager) return { kind: 'won', label: `승리 · +${Number(payout - wager).toLocaleString()}${unit}${seat.dealerFee > 0 ? ` · 수수료 ${Number(seat.dealerFee).toLocaleString()}${unit}` : ''}` };
   if (payout === wager) return { kind: 'push', label: `무승부 · ${payout.toLocaleString()}${unit} 반환` };
   return { kind: 'lost', label: '패배' };
 }

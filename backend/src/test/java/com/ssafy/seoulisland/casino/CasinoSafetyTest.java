@@ -105,7 +105,7 @@ class CasinoSafetyTest {
         Map<?, ?> seat = ((List<Map<?, ?>>) state.get("members")).stream()
                 .filter(m -> me.playerId().equals(m.get("playerId"))).findFirst().orElseThrow();
         long payout = ((Number) seat.get("payout")).longValue();
-        assertThat(payout).isIn(0L, 100L, 200L, 250L);
+        assertThat(payout).isIn(0L, 100L, 190L, 235L);
         assertThat(chips(me)).isEqualTo(before - 100 + payout);
 
         var result = cashier.exchange(me, request, "forged-price");

@@ -17,10 +17,10 @@ final class PokerBot {
         }
         int call=Math.max(0,currentBet-bet);
         double roll=random.nextDouble();
-        if(call>0&&strength<.65&&call>Math.max(20,pot*strength)&&roll>.15+strength)
+        if(call>0&&strength<.65&&call>Math.max(PokerTable.BIG,pot*strength)&&roll>.15+strength)
             return new Decision("fold",null);
         if(canRaise&&bet+chips>currentBet&&(strength>.65&&roll<.38||roll<.05)){
-            int target=Math.min(bet+chips,currentBet+Math.max(minRaise,Math.min(pot/3,60)));
+            int target=Math.min(bet+chips,currentBet+Math.max(minRaise,Math.min(pot/3,6)));
             return new Decision("raise",target);
         }
         return new Decision(call>0?"call":"check",null);

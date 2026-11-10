@@ -13,11 +13,11 @@ export function Suit({ suit, ...props }) {
 function Court({ rank }) {
   return <div className="oa-court" aria-hidden="true" style={{backgroundPosition:`${['J','Q','K'].indexOf(rank)*50}% center`}}/>;
 }
-export function ObsidianCard({ value, hidden, pose={deal:1,flip:hidden?0:1}, index=0 }) {
+export function ObsidianCard({ value, hidden, pose={deal:1,flip:hidden?0:1}, index=0, simple=false }) {
   const rank=ranks[value%13], suit=Math.floor(value/13), court=['J','Q','K'].includes(rank), visible=value!=null&&pose.flip>=.5;
-  return <div className="oa-card-deal" data-card-slot={index} data-hidden={!visible} data-flip={pose.flip.toFixed(3)} style={{transform:`translate3d(${(1-pose.deal)*75}px,${(1-pose.deal)*-65-Math.sin(pose.flip*Math.PI)*9}px,0) rotate(${(1-pose.deal)*18}deg)`,opacity:.25+.75*pose.deal}} aria-label={visible?`${rank} ${names[suit]}`:'비공개 카드'}>
+  return <div className="oa-card-deal" data-simple={simple || undefined} data-card-slot={index} data-hidden={!visible} data-flip={pose.flip.toFixed(3)} style={{transform:`translate3d(${(1-pose.deal)*75}px,${(1-pose.deal)*-65-Math.sin(pose.flip*Math.PI)*9}px,0) rotate(${(1-pose.deal)*18}deg)`,opacity:.25+.75*pose.deal}} aria-label={visible?`${rank} ${names[suit]}`:'비공개 카드'}>
     <div className="oa-card-turn" style={{transform:`rotateY(${(1-pose.flip)*180}deg)`}}>
-      <div className={`cl-card oa-card oa-card-front${suit===1||suit===2?' red':''}`} aria-hidden="true">{value!=null&&<><div className="oa-index"><b>{rank}</b><Suit suit={suit}/></div><div className="oa-card-center">{court?<Court rank={rank}/>:cardPips(value%13).map(([x,y],i)=><Suit key={i} suit={suit} style={{left:`${x}%`,top:`${y}%`}}/>)}</div><div className="oa-index lower"><b>{rank}</b><Suit suit={suit}/></div></>}</div>
+      <div className={`cl-card oa-card oa-card-front${suit===1||suit===2?' red':''}`} aria-hidden="true">{value!=null&&<><div className="oa-index"><b>{rank}</b><Suit suit={suit}/></div><div className="oa-card-center">{simple?<Suit suit={suit}/>:court?<Court rank={rank}/>:cardPips(value%13).map(([x,y],i)=><Suit key={i} suit={suit} style={{left:`${x}%`,top:`${y}%`}}/>)}</div><div className="oa-index lower"><b>{rank}</b><Suit suit={suit}/></div></>}</div>
       <div className="cl-card oa-card oa-card-reverse" aria-hidden="true"><img src={`${asset}card-back.png`} alt=""/></div>
     </div>
   </div>;

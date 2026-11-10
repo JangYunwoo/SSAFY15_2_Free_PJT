@@ -7,7 +7,7 @@ import { transform } from 'esbuild';
 
 const source = await readFile(new URL('../src/components/casinoLounge/CasinoLounge.jsx', import.meta.url), 'utf8');
 const { code } = await transform(source.replace(/^import .*;\r?\n/gm, '').replace(/^export (?:default )?/gm, ''), { loader: 'jsx', jsx: 'transform' });
-const CasinoLounge = new Function('React', 'useEffect', 'useRef', 'useState', 'createPortal', 'document', 'ObsidianCard', `${code}; return CasinoLounge;`)(React, useEffect, useRef, useState, children => children, { body: {} }, null);
+const CasinoLounge = new Function('React', 'useEffect', 'useRef', 'useState', 'createPortal', 'document', 'ObsidianCard', 'CasinoExchangeButton', `${code}; return CasinoLounge;`)(React, useEffect, useRef, useState, children => children, { body: {} }, null, () => null);
 
 test('initial connection presents a labelled loading dialog without empty lobby controls', () => {
   const html = renderToStaticMarkup(React.createElement(CasinoLounge));

@@ -98,7 +98,7 @@ test('settlement actions share a footer with the optional per-area breakdown', (
   const panel=ResultPanel({round:{id:'r1',game:'sicbo',visible:{dice:[1,2,4]},wagerTotal:100,payoutTotal:0,net:-100,balanceAfter:900,settlement:[]},onRepeat:()=>calls.push('repeat'),onNew:()=>calls.push('new'),onOther:()=>calls.push('other'),onExit:()=>calls.push('exit')});
   const footer=descendants(panel).find(e=>e.props.className==='cl-result-footer');
   assert.ok(footer);
-  assert.ok(descendants(footer).some(e=>e.type==='summary'&&e.props.children==='영역별 정산 보기'));
+  assert.ok(descendants(footer).some(e=>e.type==='summary'&&e.props.children==='영역별 정산 보기 (수수료 차감 전)'));
   const actions=descendants(footer).filter(e=>e.type==='button');
   actions.forEach(button=>button.props.onClick());
   assert.deepEqual(calls,['repeat','new','other','exit']);

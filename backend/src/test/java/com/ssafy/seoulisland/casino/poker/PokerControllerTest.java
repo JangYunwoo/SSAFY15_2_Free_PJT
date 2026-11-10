@@ -30,14 +30,14 @@ class PokerControllerTest {
         try{return mvc.perform(req);}finally{SecurityContextHolder.clearContext();}
     }
     JsonNode body(ResultActions result) throws Exception {return mapper.readTree(result.andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8));}
-    @Test void singlePlayerRequestImmediatelyStartsWithTwoPrivateAiOpponents() throws Exception {
+    @Test void retiredSinglePlayerRequestIsRejectedAndNormalCreationUsesRoomSettings() throws Exception {
         var a=player();String root="/api/v1/casino/poker";
-        var solo=body(request(a,post(root+"/rooms").contentType(MediaType.APPLICATION_JSON).content("{\"solo\":true}")));
-        assertThat(solo.path("solo").asBoolean()).isTrue();assertThat(solo.path("phase").asText()).isEqualTo("playing");assertThat(solo.path("players").size()).isEqualTo(3);
-        int bots=0;for(JsonNode p:solo.path("players"))if(p.path("bot").asBoolean()){bots++;assertThat(p.path("cards").size()).isZero();assertThat(p.path("cardCount").asInt()).isEqualTo(2);}
-        assertThat(bots).isEqualTo(2);assertThat(solo.path("actions").path("own").asBoolean()).isTrue();
-        assertThat(body(request(player(),get(root+"/rooms"))).path("items").size()).isZero();
-        request(player(),post(root+"/rooms/"+solo.path("id").asText()+"/join")).andExpect(status().isConflict());
+        request(a,post(root+"/rooms").contentType(MediaType.APPLICATION_JSON).content("{\"solo\":true}"))
+            .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("POKER_INVALID_ACTION"));
+        assertThat(body(request(a,get(root+"/rooms"))).path("items").size()).isZero();
+        var room=body(request(a,post(root+"/rooms").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"친구방\",\"rounds\":5,\"buyIn\":500}")));
+        assertThat(room.path("solo").asBoolean()).isFalse();assertThat(room.path("rounds").asInt()).isEqualTo(5);assertThat(room.path("buyIn").asInt()).isEqualTo(500);
+        assertThat(room.path("players").size()).isEqualTo(1);assertThat(room.path("phase").asText()).isEqualTo("waiting");
     }
     @Test void twoAccountsShareBoardButOnlyOwnHoleCardsAndServerTurnAcceptsActions() throws Exception {
         var a=player();var b=player();String root="/api/v1/casino/poker";
@@ -57,7 +57,7 @@ class PokerControllerTest {
         for(JsonNode p:started.path("players"))assertThat(p.path("showdownHand").isNull()).isTrue();
         long rev=started.path("revision").asLong();String action="{\"revision\":"+rev+",\"kind\":\"call\",\"playerId\":\""+b.playerId()+"\"}";
         var called=body(request(a,post(path+"/actions").contentType(MediaType.APPLICATION_JSON).content(action)));
-        assertThat(called.path("turn").asText()).isEqualTo(b.playerId().toString());assertThat(called.path("pot").asInt()).isEqualTo(40);
+        assertThat(called.path("turn").asText()).isEqualTo(b.playerId().toString());assertThat(called.path("pot").asInt()).isEqualTo(4);
         request(a,post(path+"/actions").contentType(MediaType.APPLICATION_JSON).content(action)).andExpect(status().isConflict());
         var flop=body(request(b,post(path+"/actions").contentType(MediaType.APPLICATION_JSON).content("{\"revision\":"+called.path("revision").asLong()+",\"kind\":\"check\"}")));
         assertThat(flop.path("board").size()).isEqualTo(3);assertThat(body(request(a,get(path))).path("board")).isEqualTo(flop.path("board"));

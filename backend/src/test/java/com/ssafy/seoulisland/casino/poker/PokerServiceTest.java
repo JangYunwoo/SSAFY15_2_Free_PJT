@@ -31,21 +31,14 @@ class PokerServiceTest {
         t.phase="showdown";service.tick();assertThat(t.host).isEqualTo(b.playerId());
         service.seen.put(b.playerId(),0L);service.tick();assertThat(service.rooms).isEmpty();assertThat(service.membership).isEmpty();
     }
-    @Test void soloRoomHasTwoBotsIsPrivateAndCleansUpWhenHumanLeaves(){
-        var a=player();var b=player();when(island.atPokerCasino(any())).thenReturn(true);
-        service.create(a,"",true);UUID id=service.membership.get(a.playerId());var t=service.rooms.get(id);
-        assertThat(t.solo).isTrue();assertThat(t.phase).isEqualTo("playing");assertThat(t.seats).hasSize(3);assertThat(t.seats.stream().filter(p->p.bot).count()).isEqualTo(2);
-        assertThat(service.list(b).toString()).doesNotContain(id.toString());
-        assertThatThrownBy(()->service.join(b,id)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("싱글 플레이");
-        service.tick();assertThat(t.seats).noneMatch(p->p.left); // bots are not treated as disconnected humans
-        service.create(a,"재시도",true);assertThat(service.rooms).hasSize(1);
-        service.leave(a,id);assertThat(service.rooms).isEmpty();assertThat(service.membership).isEmpty();assertThat(service.seen).isEmpty();
+    @Test void retiredSoloModeCannotCreateARoomOrMembership(){
+        var a=player();when(island.atPokerCasino(a.accountId())).thenReturn(true);
+        assertThatThrownBy(()->service.create(a,"",true)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("AI 모드는 종료");
+        assertThat(service.rooms).isEmpty();assertThat(service.membership).isEmpty();
     }
-    @Test void abandonedSoloRoomFinishesBeforeTheOnlyHumanLeaves(){
-        var a=player();when(island.atPokerCasino(a.accountId())).thenReturn(true);service.create(a,"",true);service.seen.put(a.playerId(),0L);service.tick();
-        assertThat(service.rooms).hasSize(1);
-        service.rooms.values().iterator().next().phase="showdown";service.tick();
-        assertThat(service.rooms).isEmpty();assertThat(service.membership).isEmpty();assertThat(service.seen).isEmpty();
+    @Test void abandonedWaitingRoomIsClosed(){
+        var a=player();var table=create(a);table.lastActivity=0;service.seen.put(a.playerId(),0L);service.tick();
+        assertThat(service.rooms).isEmpty();assertThat(service.membership).isEmpty();
     }
     @Test void aClosedWindowLeavesAfterTheHandButReopeningKeepsTheSeat(){
         var host=player();var table=create(host);var guest=player();

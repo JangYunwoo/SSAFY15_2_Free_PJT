@@ -14,6 +14,7 @@ import '../../src/styles/casino-controls.css';
 
 const fixtureParams = new URLSearchParams(location.search);
 const snapshot = { wallet: { balance: fixtureParams.has('lowBalance') ? 50 : 10000 }, history: {}, activeRound: null, lastRound: null };
+const exchangeWallet={coinBalance:200000000,chipBalance:snapshot.wallet.balance};
 const localResponses = new Map([
   ['GET /api/v1/me', { player: { id: 'fixture-player' } }],
   ['GET /api/v1/auth/csrf', { headerName: 'X-Fixture-CSRF', token: 'local-only' }],
@@ -23,7 +24,7 @@ const localResponses = new Map([
   ['GET /api/v1/casino/blackjack/me', null],
   ['GET /api/v1/casino/blackjack/rooms', { items: [{ id: 'fixture-blackjack', name: '로컬 검토 테이블', count: 2, phase: 'WAITING' }] }],
   ['POST /api/v1/casino/blackjack/window/close', null],
-  ['GET /api/v1/casino/chips', { coinBalance: 200000000, chipBalance: 10500 }],
+  ['GET /api/v1/casino/chips', fixtureParams.has('exchangeTest')?exchangeWallet:{ coinBalance: 200000000, chipBalance: 10500 }],
 ]);
 const settledCommands = new Map();
 window.casinoFixture = { requests: [], commands: [], blocked: [], api: 'All API responses are local fixture data. Unknown requests are blocked. No backend writes.' };
@@ -33,6 +34,11 @@ window.fetch = async (input, init = {}) => {
   if (!url.pathname.startsWith('/api/')) return originalFetch(input, init);
   const key = `${init.method || input.method || 'GET'} ${url.pathname}`;
   window.casinoFixture.requests.push(key);
+  if(key==='POST /api/v1/casino/chips/exchange'&&fixtureParams.has('exchangeTest')){
+    const {direction,quantity}=JSON.parse(init.body);await new Promise(resolve=>{window.casinoFixture.releaseExchange=resolve});
+    exchangeWallet.chipBalance+=direction==='BUY'?quantity:-quantity;exchangeWallet.coinBalance+=direction==='BUY'?-quantity*100:quantity*100;snapshot.wallet.balance=exchangeWallet.chipBalance;
+    return new Response(JSON.stringify(exchangeWallet),{status:200,headers:{'Content-Type':'application/json'}});
+  }
   if (key === 'POST /api/v1/casino/lounge/enter' && fixtureParams.has('connectionError')) return new Response(JSON.stringify({ message: '서버에 연결할 수 없어요.' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
   if (key === 'POST /api/v1/casino/lounge/rounds') {
     const requestKey = new Headers(init.headers).get('Idempotency-Key');

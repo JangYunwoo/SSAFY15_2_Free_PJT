@@ -20,7 +20,7 @@ export function CardroomChip({ amount, label = '카지노 칩', unit = '칩' }) 
   return <span className="cardroom-chip-amount"><img src={chipArt} alt="" /><span><small>{label}</small><strong>{Number(amount ?? 0).toLocaleString()}<small> {unit}</small></strong></span></span>;
 }
 
-function LiveCard({ value, index, best }) {
+function LiveCard({ value, index, best, simple }) {
   const previous = useRef(undefined);
   const [pose, setPose] = useState(() => cardPose('deal', value, 0));
   useEffect(() => {
@@ -47,17 +47,17 @@ function LiveCard({ value, index, best }) {
     frame = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(frame); clearTimeout(soundTimer); stopSound(); };
   }, [value, index]);
-  return <span className={`cardroom-card${best ? ' best' : ''}`}><ObsidianCard value={value ?? undefined} hidden={value === null} pose={pose} index={index} /></span>;
+  return <span className={`cardroom-card${best ? ' best' : ''}`}><ObsidianCard simple={simple} value={value ?? undefined} hidden={value === null} pose={pose} index={index} /></span>;
 }
 
-export function CardroomHand({ cards = [], count = cards.length, roundId, bestCards, className = '', label = '카드' }) {
-  return <div className={`cardroom-hand ${className}`} role="group" aria-label={label}>{cardSlots(cards, count).map(({ index, value }) => <LiveCard key={`${roundId}:${index}`} value={value} index={index} best={value !== null && bestCards?.has(value)} />)}</div>;
+export function CardroomHand({ cards = [], count = cards.length, roundId, bestCards, className = '', label = '카드', simple = false }) {
+  return <div className={`cardroom-hand ${className}`} role="group" aria-label={label}>{cardSlots(cards, count).map(({ index, value }) => <LiveCard key={`${roundId}:${index}`} value={value} index={index} simple={simple} best={value !== null && bestCards?.has(value)} />)}</div>;
 }
 
-export function BoardSlots({ cards, roundId, bestCards }) {
+export function BoardSlots({ cards, roundId, bestCards, simple = false }) {
   return <div className="poker-board" aria-label="공유 카드">{Array.from({ length: 5 }, (_, index) => cards[index] == null
     ? <span key={`${roundId}:${index}`} className="cardroom-card-empty" aria-label="공유 카드 대기"><span aria-hidden="true">♠</span></span>
-    : <LiveCard key={`${roundId}:${index}`} value={cards[index]} index={index} best={bestCards?.has(cards[index])} />)}</div>;
+    : <LiveCard simple={simple} key={`${roundId}:${index}`} value={cards[index]} index={index} best={bestCards?.has(cards[index])} />)}</div>;
 }
 
 export function VacantSeat({ position }) {
