@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { onGangwonIsland } from '../src/game/seoulMap.js';
 import { buildGangwonPool, GANGWON_POOL, POOL_SEAT_H, POOL_WATER_Y, inPoolWater, POOL_MESSAGE } from '../src/game/gangwonPool.js';
 import { buildGangwonSpa, GANGWON_SPAS } from '../src/game/gangwonSpa.js';
-import { buildGangwonSwimCart, SWIM_CART } from '../src/game/gangwonSwimCart.js';
+import { buildGangwonSwimCart, SWIM_CART, SWIM_CART_BULBS } from '../src/game/gangwonSwimCart.js';
 import { BEACH_ZONES, inBeachZone } from '../src/game/gangwonBeach.js';
 
 // 깃발 글씨 캔버스 흉내 (node 에는 DOM 이 없음)
@@ -58,4 +58,14 @@ test('수영복 상점 (손수레 노점): 수영장 데크 북쪽 끝 섬 안 �
   const shop = readFileSync(new URL('../src/components/CustomizationShop.jsx', import.meta.url), 'utf8');
   assert.match(shop, /kind === 'swimshop' \? \[SWIM_TAB\]/, '수영복 칸만');
   assert.match(shop, /kind === 'swimshop' \? SWIM_TAB : 'top'/, '처음부터 수영복 칸');
+});
+
+// 2026-11-10: 생선 카트처럼 차양 앞 처마 전구 줄 (해변 전구 목록으로 노을부터 켜짐)
+test('수영복 상점 손수레도 차양 앞 처마에 따뜻한 전구 줄 · 해변 전구 목록으로 켜짐', () => {
+  const world = fakeWorld(), lights = { bulbs: [], flames: [] };
+  buildGangwonSwimCart(world, lights);
+  assert.ok(SWIM_CART_BULBS.length >= 5);
+  assert.equal(lights.bulbs.length, SWIM_CART_BULBS.length, '버리는 목록이 아니라 해변 전구 목록에 들어감');
+  for (const b of SWIM_CART_BULBS) assert.ok(b.y > 1.8 && b.y < 2.15, '처마 아래 · 손님 머리 위');
+  for (const [, y, , color] of lights.bulbs) { assert.ok(y > 1.8, '빛 번짐도 전구 높이'); assert.equal(color, '#ffe7a8'); }
 });
