@@ -1,21 +1,22 @@
-/* 동글서울 관리자 콘솔 — 한 벌의 색 · 간격 · 모서리 (토큰만 바꾸면 전체가 바뀐다) */
+/* 동글서울 관리자 콘솔 — 한 벌의 색 · 간격 · 모서리 (토큰만 바꾸면 전체가 바뀐다)
+   2026-11-10: Wanted 디자인 시스템 값으로 (파랑 #0066FF 하나 · 차가운 회색 · 선은 투명도 · 모서리 10/12/16) */
 :root {
-  --bg: #f5f7fa; --card: #fff; --ink: #1a2030; --muted: #5f6b7c; --line: #e4e8ee; --line-strong: #cdd4de; --hover: #eef1f5;
-  --accent: #2f6fde; --accent-ink: #fff; --accent-soft: #edf3fe; --accent-line: #b9cdf3;
-  --warn: #fff4e5; --warn-line: #e0a100; --bad: #c62828; --bad-soft: #fdecec; --good: #2e7d32; --good-soft: #e9f5ea;
-  --radius: 10px; --radius-sm: 7px; --gap: 10px; --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .04); --focus: 0 0 0 3px rgba(47, 111, 222, .28);
+  --bg: #f7f7f8; --card: #fff; --ink: #171719; --muted: #5a5c63; --faint: #878a93; --line: rgba(112, 115, 124, .16); --line-strong: rgba(112, 115, 124, .3); --hover: rgba(112, 115, 124, .08);
+  --accent: #0066ff; --accent-ink: #fff; --accent-soft: #eaf2fe; --accent-line: #a8cbff;
+  --warn: #fff5e6; --warn-line: #ff9200; --bad: #e52222; --bad-soft: #feecec; --good: #00a63a; --good-soft: #e6f8ec;
+  --radius: 12px; --radius-sm: 10px; --gap: 10px; --shadow: 0 1px 2px rgba(23, 23, 23, .06); --focus: 0 0 0 3px rgba(0, 102, 255, .25);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #13161b; --card: #1c2129; --ink: #e8ebf0; --muted: #9aa3b0; --line: #2c333d; --line-strong: #414a57; --hover: #252b34;
-    --accent: #5b8def; --accent-soft: #1f2d47; --accent-line: #34507f;
-    --warn: #3a2d17; --warn-line: #b8860b; --bad: #ef5350; --bad-soft: #3b1f1f; --good: #66bb6a; --good-soft: #1d3320;
+    --bg: #141517; --card: #1e1f22; --ink: #f2f2f3; --muted: #aeb0b6; --faint: #8a8c93; --line: rgba(112, 115, 124, .32); --line-strong: rgba(112, 115, 124, .5); --hover: rgba(112, 115, 124, .16);
+    --accent: #3385ff; --accent-soft: #152642; --accent-line: #2a4f8a;
+    --warn: #3a2d17; --warn-line: #ff9f1a; --bad: #ff5c5c; --bad-soft: #3b1f1f; --good: #33cc66; --good-soft: #15301f;
     --shadow: none; color-scheme: dark;
   }
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.55 Pretendard, system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.55 'Pretendard JP', Pretendard, system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; -webkit-font-smoothing: antialiased; }
 h2 { font-size: 16px; font-weight: 700; margin: 20px 0 10px; }
 h3 { font-size: 15px; font-weight: 700; margin: 16px 0 8px; }
 .admin { display: flex; min-height: 100vh; }
@@ -84,7 +85,7 @@ main.center { display: flex; flex-direction: column; align-items: center; justif
 .player-heading h2 { margin: 0; font-size: 18px; }
 .player-heading small { color: var(--muted); }
 .player-heading button.refresh { min-height: 34px; border: 1px solid var(--line); padding: 5px 10px; }
-.player-summary { display: grid; grid-template-columns: repeat(5, minmax(100px, 1fr)); margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); overflow: hidden; }
+.player-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); overflow: hidden; }
 .player-summary > button { min-width: 0; padding: 10px 12px; margin: 0; border: 0; border-right: 1px solid var(--line); border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; }
 .player-summary > button:last-child { border-right: 0; }
 .player-summary > button:hover { background: var(--bg, #f3f4f6); }
@@ -166,7 +167,7 @@ textarea { font: inherit; resize: vertical; }
 .color-swatches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
 .color-swatches button, .custom-color { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); cursor: pointer; font: inherit; }
 .color-swatches button span { width: 16px; height: 16px; border-radius: 50%; background: var(--swatch); box-shadow: inset 0 0 0 1px rgba(0,0,0,.14); }
-.color-swatches button.on { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(47,111,222,.22); font-weight: 700; }
+.color-swatches button.on { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(0,102,255,.22); font-weight: 700; }
 .custom-color input { width: 24px; height: 24px; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .color-target { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
 .color-target legend { width: 100%; }
@@ -187,7 +188,7 @@ textarea { font: inherit; resize: vertical; }
 .ticket-card { display: flex; flex-direction: column; gap: 2px; text-align: left; background: var(--bg); color: var(--ink); border: 1px solid var(--line); cursor: grab; }
 .ticket-card:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent) 4%, var(--bg)); }
 .ticket-card:focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 32%, transparent); outline-offset: 1px; }
-.ticket-card.on { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(47, 111, 222, .25); }
+.ticket-card.on { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(0, 102, 255, .25); }
 .ticket-card small, .ticket-meta { color: var(--muted); font-size: 12px; }
 .prio { display: inline-block; padding: 0 5px; border-radius: 4px; color: #fff; background: var(--muted); font-size: 11px; }
 .prio.P0 { background: var(--bad); } .prio.P1 { background: #e65100; } .prio.P2 { background: var(--accent); }
@@ -211,7 +212,7 @@ textarea { font: inherit; resize: vertical; }
 .note { border-radius: 8px; padding: 6px 10px; border: 1px solid var(--line); }
 .note p { margin: 2px 0 0; white-space: pre-wrap; }
 .note.internal { background: var(--warn); }
-.note.public { background: rgba(47, 111, 222, .08); }
+.note.public { background: rgba(0, 102, 255, .08); }
 .qa-buttons { white-space: nowrap; }
 .qa-buttons button { margin-right: 4px; }
 tr.qa-pass td:first-child { border-left: 4px solid var(--good); }
@@ -395,3 +396,19 @@ dialog.admin-dialog .dialog-actions { justify-content: flex-end; margin-top: 14p
 /* 에이전트 이름 목록 (2026-11-09): 이름만, 여러 칸으로 */
 .agent-name-list { list-style: none; padding: 0; margin: 8px 0; columns: 4 160px; column-gap: 16px; }
 .agent-name-list li { padding: 3px 0; break-inside: avoid; }
+
+/* 유저 화면 (2026-11-10): 표가 너비를 다 쓰고, 누른 줄 바로 아래에 상세 (하나만 열림) */
+.players-page { display: block; }
+.player-table td.player-name { font-weight: 600; }
+.player-table td.chevron { width: 28px; text-align: center; }
+.player-table tbody tr.on, .player-table tbody tr.on:hover { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.player-table tr.player-expand, .player-table tr.player-expand:hover { background: var(--accent-soft); }
+.player-table tr.player-expand > td { padding: 0 12px 14px; box-shadow: inset 3px 0 0 var(--accent); }
+.player-expand.solo { margin: 0 0 14px; }
+.player-detail { gap: 12px; }
+.player-detail-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.player-detail-head h2 { margin: 0; flex: 1; font-size: 18px; }
+.player-detail .account-tabs { margin: 0; }
+.detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px 24px; align-items: start; }
+.detail-grid.two { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); }
+.detail-grid h3:first-child { margin-top: 0; }
