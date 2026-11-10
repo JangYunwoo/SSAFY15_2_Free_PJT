@@ -523,6 +523,7 @@ export function WorkforceBar({ setError, onChanged }) {
         <button type="button" onClick={() => save({ mode: 'all_in' }, '모두 출근')} disabled={w.mode === 'all_in'}>{WORKFORCE_MODES.all_in}</button>
         <button type="button" className="ghost" onClick={() => save({ mode: 'all_out' }, '모두 퇴근')} disabled={w.mode === 'all_out'}>{WORKFORCE_MODES.all_out}</button>
       </div>
+      <p className="muted" role="note">자동 교대 · 모두 출근 · 모두 퇴근은 <b>전체 에이전트</b>에 적용되고 개별 출퇴근 설정을 풀어요. 한 명만 바꾸려면 에이전트 상세의 [운영 명령] → 지금 출근 · 지금 퇴근을 쓰세요.</p>
       <div className="row" role="group" aria-label="관리자 고정 출퇴근">
         <b>관리자 고정</b>
         <label>매일 출근 <input aria-label="고정 출근 시각" type="time" value={fixedOn} onChange={(e) => setFixedOn(e.target.value)} /></label>

@@ -343,6 +343,15 @@ dialog.admin-dialog .dialog-actions { justify-content: flex-end; margin-top: 14p
 .agent-quick-actions button { min-height: 28px; padding: 3px 7px; }
 .agent-notice { margin: 4px 0; padding: 6px 9px; border-radius: 6px; background: var(--accent-soft); }
 .command-duty-hint { color: var(--accent); font-weight: 700; }
+.ops-menu { flex-basis: 100%; }
+.duty-controls { display: grid; gap: 6px; margin: 6px 0; padding: 8px 10px; border: 1px solid var(--line, #d0d7de); border-radius: 8px; }
+.duty-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.duty-lines li > span { display: inline-block; min-width: 104px; color: var(--muted, #6b7280); }
+.duty-lines .ok, .duty-result.ok { color: var(--ok, #1a7f37); }
+.duty-result { margin: 0; font-weight: 700; }
+.duty-chip { display: inline-block; margin-left: 2px; padding: 0 6px; border-radius: 10px; border: 1px solid currentColor; font-size: 11px; font-weight: 600; }
+.duty-chip.on { color: var(--ok, #1a7f37); }
+.duty-chip.off { color: var(--muted, #6b7280); }
 .command-result { flex-basis: 100%; color: var(--good); }
 .duty-roster-heading { margin-top: 12px; }
 .duty-roster-heading h2, .duty-roster-heading p { margin: 2px 0; }
