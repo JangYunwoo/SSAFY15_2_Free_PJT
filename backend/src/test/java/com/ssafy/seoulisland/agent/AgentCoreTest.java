@@ -130,7 +130,7 @@ class AgentCoreTest {
             calls.incrementAndGet();
             return Optional.of("ok");
         })).as("규칙 모드에서는 AI 를 부르지 않는다").isEmpty();
-        assertThat(calls).hasValue(5);
+        assertThat(calls).as("실패한 논리 호출 5개가 각각 한 번씩 재시도됨").hasValue(AgentAiGate.TRIP_FAILURES * 2);
 
         clock.plus(AgentAiGate.OPEN_MIN);
         assertThat(g.think(p, "decide", AgentAiGate.Priority.HIGH, "s", "probe", Duration.ZERO, () -> {

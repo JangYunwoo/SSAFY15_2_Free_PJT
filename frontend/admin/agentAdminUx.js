@@ -99,6 +99,21 @@ export function movementSummaryText(m) {
   return `이동 ${m.moving ?? 0} · 막힘 ${m.stuckCount ?? 0}`;
 }
 
+/** AI 운영 숫자: 성공률 · 지연 · 실행/대기 · 막힘 · 재시도 복구를 빈 응답에도 안전하게 표시한다. */
+export function aiUsageSummary(data = {}) {
+  const s = data.summary || {}, g = data.gate || {};
+  const percent = (value) => `${Math.round((Number(value) || 0) * 100)}%`;
+  return {
+    mode: g.mode || 'UNKNOWN',
+    successRate: percent(s.successRate),
+    failureRate: percent(s.failureRate),
+    latency: `${Number(s.avgLatencyMs) || 0}ms / ${Number(s.p95LatencyMs) || 0}ms`,
+    queue: `${Number(g.active) || 0}/${Number(g.maxConcurrent) || 0} 실행 · ${Number(g.waiting) || 0} 대기`,
+    stuck: `${Number(s.stuckAgents) || 0}명 · 장기 ${Number(s.stuckLong) || 0}명`,
+    retry: `${Number(g.recoveredByRetry) || 0}건 복구 · 규칙 전환 ${Number(g.fallbacks) || 0}건`,
+  };
+}
+
 /**
  * 목록 칸 (작업지시 6번 순서: 닉네임 | 유형 | 현재 행동 | 현재 위치 | 진행도 | 대기 이유 | 최근 실패 | 다음 행동 | 접속 상태)
  * 현재 위치: 장소 + (움직이면) 수단 → 목적지 · 대기 이유: 막힘이 먼저, 그다음 기다림 · 최근 실패: 24시간 안 마지막 실패

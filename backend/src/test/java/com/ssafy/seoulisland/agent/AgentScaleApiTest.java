@@ -79,11 +79,29 @@ class AgentScaleApiTest {
         assertThat(second.body()).containsEntry("by", "ai");
         verify(brain, times(1)).think(anyString(), anyString());
 
+        when(brain.think(anyString(), anyString())).thenReturn(Optional.empty());
+        Res failed = api().send("POST", "/api/v1/agent/decide", decide("high"), a);
+        assertThat(failed.body()).containsEntry("by", "rule").containsEntry("pick", "fishing");
+        verify(brain, times(3)).think(anyString(), anyString()); // 성공 1회 + 실패 자동 재시도 2회
+
         String admin = api().newSession();
         UUID adminId = UUID.fromString((String) api().send("GET", "/api/v1/me", null, admin).child("player").get("id"));
         jdbc.update("UPDATE accounts SET role = 'ADMIN' WHERE id = (SELECT account_id FROM players WHERE id = ?)", adminId);
         Res usage = api().send("GET", "/api/v1/admin/agents/ai-usage?hours=1", null, admin);
         assertThat(usage.status()).isEqualTo(200);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> summary = (Map<String, Object>) usage.body().get("summary");
+        assertThat(summary).containsKeys("successRate", "failureRate", "avgLatencyMs", "p95LatencyMs", "stuckAgents", "stuckLong");
+        assertThat(((Number) summary.get("failureRate")).doubleValue()).isPositive();
+        @SuppressWarnings("unchecked")
+        Map<String, Object> gate = (Map<String, Object>) usage.body().get("gate");
+        assertThat(gate).containsKeys("mode", "active", "waiting", "waitingByPriority", "maxConcurrent", "retries", "fallbacks");
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> failures = (List<Map<String, Object>>) usage.body().get("failures");
+        assertThat(failures).anySatisfy(f -> {
+            assertThat(f).containsEntry("reason", "no_answer");
+            assertThat(((Number) f.get("count")).longValue()).isPositive();
+        });
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> rows = (List<Map<String, Object>>) usage.body().get("agents");
         assertThat(rows).anySatisfy(r -> {

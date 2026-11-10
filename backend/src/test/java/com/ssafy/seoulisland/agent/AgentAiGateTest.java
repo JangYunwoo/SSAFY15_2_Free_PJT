@@ -5,6 +5,10 @@ import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -23,6 +27,12 @@ class AgentAiGateTest {
 
     private static AgentAiGate gate(int concurrent, int queue) {
         return new AgentAiGate(mock(JdbcClient.class, RETURNS_DEEP_STUBS), concurrent, queue);
+    }
+
+    private static void waitForQueue(AgentAiGate gate, int size) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (gate.waiting() < size && System.nanoTime() < deadline) Thread.sleep(5);
+        assertThat(gate.waiting()).isGreaterThanOrEqualTo(size);
     }
 
     @Test
@@ -117,5 +127,59 @@ class AgentAiGateTest {
         assertThat(g.think(UUID.randomUUID(), "decide", AgentAiGate.Priority.HIGH, "s", "u", Duration.ZERO,
                 () -> { throw new IllegalStateException("x"); })).isEmpty();
         assertThat(g.think(UUID.randomUUID(), "decide", AgentAiGate.Priority.LOW, "s", "u", Duration.ZERO, () -> Optional.of("ok"))).contains("ok");
+    }
+
+    @Test
+    @DisplayName("먼저 기다린 NORMAL 보다 나중에 온 HIGH 가 다음 AI 자리를 먼저 받는다")
+    void 실제_우선순위_대기열() throws Exception {
+        AgentAiGate g = gate(1, 8);
+        CountDownLatch inside = new CountDownLatch(1), release = new CountDownLatch(1);
+        List<String> order = Collections.synchronizedList(new ArrayList<>());
+        ExecutorService pool = Executors.newFixedThreadPool(3);
+        try {
+            Future<Optional<String>> blocker = pool.submit(() -> g.think(UUID.randomUUID(), "block", AgentAiGate.Priority.HIGH,
+                    "s", "u", Duration.ZERO, () -> {
+                        inside.countDown();
+                        try { release.await(5, TimeUnit.SECONDS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+                        return Optional.of("block");
+                    }));
+            assertThat(inside.await(5, TimeUnit.SECONDS)).isTrue();
+            Future<Optional<String>> normal = pool.submit(() -> g.think(UUID.randomUUID(), "normal", AgentAiGate.Priority.NORMAL,
+                    "s", "u", Duration.ZERO, () -> { order.add("NORMAL"); return Optional.of("normal"); }));
+            waitForQueue(g, 1);
+            Future<Optional<String>> high = pool.submit(() -> g.think(UUID.randomUUID(), "high", AgentAiGate.Priority.HIGH,
+                    "s", "u", Duration.ZERO, () -> { order.add("HIGH"); return Optional.of("high"); }));
+            waitForQueue(g, 2);
+            release.countDown();
+            assertThat(blocker.get(5, TimeUnit.SECONDS)).contains("block");
+            assertThat(high.get(5, TimeUnit.SECONDS)).contains("high");
+            assertThat(normal.get(5, TimeUnit.SECONDS)).contains("normal");
+            assertThat(order).containsExactly("HIGH", "NORMAL");
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    @DisplayName("NORMAL/HIGH 실패는 한 번 자동 재시도하고, 복구되지 않으면 빈 답으로 규칙 행동을 쓴다")
+    void 재시도와_대체행동() {
+        AgentAiGate g = new AgentAiGate(mock(JdbcClient.class, RETURNS_DEEP_STUBS), 1, 8, 0, 0, 2, Duration.ZERO);
+        AtomicInteger recoveredCalls = new AtomicInteger();
+        Optional<String> recovered = g.think(UUID.randomUUID(), "chat", AgentAiGate.Priority.NORMAL, "s", "u", Duration.ZERO,
+                () -> recoveredCalls.incrementAndGet() == 1 ? Optional.empty() : Optional.of("ok"));
+        assertThat(recovered).contains("ok");
+        assertThat(recoveredCalls).hasValue(2);
+
+        AtomicInteger failedCalls = new AtomicInteger();
+        Optional<String> fallback = g.think(UUID.randomUUID(), "decide", AgentAiGate.Priority.HIGH, "s", "u", Duration.ZERO,
+                () -> { failedCalls.incrementAndGet(); throw new IllegalStateException("503"); });
+        assertThat(fallback).isEmpty();
+        assertThat(failedCalls).hasValue(2);
+        assertThat(g.status()).containsEntry("retries", 2L).containsEntry("recoveredByRetry", 1L).containsEntry("fallbacks", 1L)
+                .containsEntry("active", 0);
+        @SuppressWarnings("unchecked")
+        Map<String, Integer> waiting = (Map<String, Integer>) g.status().get("waitingByPriority");
+        assertThat(waiting).containsEntry("HIGH", 0).containsEntry("NORMAL", 0).containsEntry("LOW", 0);
     }
 }

@@ -7,14 +7,13 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Semaphore;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,9 +52,13 @@ public class AgentAiGate {
     static final int MAX_CACHE = 500;
 
     private final JdbcClient db;
-    private final Semaphore permits;
+    private final PriorityLimiter limiter;
     private final int maxQueue;
-    private final AtomicInteger waiting = new AtomicInteger();
+    private final int maxAttempts;
+    private final Duration retryBackoff;
+    private final AtomicLong retries = new AtomicLong();
+    private final AtomicLong recoveredByRetry = new AtomicLong();
+    private final AtomicLong fallbacks = new AtomicLong();
     private final Map<String, Entry> cache = new ConcurrentHashMap<>();
     private Clock clock = Clock.systemUTC();
     private final int perAgentPerMinute;
@@ -88,20 +91,94 @@ public class AgentAiGate {
         }
     }
 
+    /** 먼저 기다린 NORMAL 보다 나중에 온 HIGH 를 다음 빈자리에 먼저 넣는 동기식 우선순위 큐. */
+    static final class PriorityLimiter {
+        private final int maxConcurrent;
+        private final EnumMap<Priority, Integer> waiting = new EnumMap<>(Priority.class);
+        private int active;
+
+        PriorityLimiter(int maxConcurrent) {
+            this.maxConcurrent = Math.max(1, maxConcurrent);
+            for (Priority priority : Priority.values()) waiting.put(priority, 0);
+        }
+
+        synchronized boolean acquire(Priority priority, Duration timeout) throws InterruptedException {
+            long deadline = System.nanoTime() + Math.max(0, timeout.toNanos());
+            waiting.compute(priority, (key, value) -> value + 1);
+            try {
+                while (active >= maxConcurrent || higherWaiting(priority)) {
+                    long left = deadline - System.nanoTime();
+                    if (left <= 0) return false;
+                    long millis = left / 1_000_000;
+                    int nanos = (int) (left % 1_000_000);
+                    wait(millis, nanos);
+                }
+                active++;
+                return true;
+            } finally {
+                waiting.compute(priority, (key, value) -> Math.max(0, value - 1));
+            }
+        }
+
+        private boolean higherWaiting(Priority priority) {
+            for (Priority candidate : Priority.values()) {
+                if (candidate.ordinal() >= priority.ordinal()) break;
+                if (waiting.get(candidate) > 0) return true;
+            }
+            return false;
+        }
+
+        synchronized void release() {
+            if (active > 0) active--;
+            notifyAll();
+        }
+
+        synchronized int waiting() {
+            return waiting.values().stream().mapToInt(Integer::intValue).sum();
+        }
+
+        synchronized int active() {
+            return active;
+        }
+
+        synchronized Map<String, Integer> waitingByPriority() {
+            Map<String, Integer> out = new LinkedHashMap<>();
+            for (Priority priority : Priority.values()) out.put(priority.name(), waiting.get(priority));
+            return out;
+        }
+    }
+
     public AgentAiGate(JdbcClient db, int maxConcurrent, int maxQueue) {
-        this(db, maxConcurrent, maxQueue, 0, 0);
+        this(db, maxConcurrent, maxQueue, 0, 0, 2, Duration.ZERO);
+    }
+
+    public AgentAiGate(JdbcClient db, @Value("${app.agents.ai.max-concurrent:2}") int maxConcurrent,
+            @Value("${app.agents.ai.max-queue:8}") int maxQueue,
+            @Value("${app.agents.ai.per-agent-per-minute:6}") int perAgentPerMinute,
+            @Value("${app.agents.ai.global-per-minute:120}") int globalPerMinute) {
+        this(db, maxConcurrent, maxQueue, perAgentPerMinute, globalPerMinute, 2, Duration.ZERO);
     }
 
     @Autowired
     public AgentAiGate(JdbcClient db, @Value("${app.agents.ai.max-concurrent:2}") int maxConcurrent,
             @Value("${app.agents.ai.max-queue:8}") int maxQueue,
             @Value("${app.agents.ai.per-agent-per-minute:6}") int perAgentPerMinute,
-            @Value("${app.agents.ai.global-per-minute:120}") int globalPerMinute) {
+            @Value("${app.agents.ai.global-per-minute:120}") int globalPerMinute,
+            @Value("${app.agents.ai.max-attempts:2}") int maxAttempts,
+            @Value("${app.agents.ai.retry-backoff-ms:200}") long retryBackoffMs) {
+        this(db, maxConcurrent, maxQueue, perAgentPerMinute, globalPerMinute, maxAttempts,
+                Duration.ofMillis(Math.max(0, retryBackoffMs)));
+    }
+
+    AgentAiGate(JdbcClient db, int maxConcurrent, int maxQueue, int perAgentPerMinute, int globalPerMinute, int maxAttempts,
+            Duration retryBackoff) {
         this.db = db;
-        this.permits = new Semaphore(Math.max(1, maxConcurrent), true);
+        this.limiter = new PriorityLimiter(maxConcurrent);
         this.maxQueue = Math.max(0, maxQueue);
         this.perAgentPerMinute = Math.max(0, perAgentPerMinute);
         this.globalPerMinute = Math.max(0, globalPerMinute);
+        this.maxAttempts = Math.max(1, maxAttempts);
+        this.retryBackoff = retryBackoff == null || retryBackoff.isNegative() ? Duration.ZERO : retryBackoff;
     }
 
     void clock(Clock clock) {
@@ -126,7 +203,7 @@ public class AgentAiGate {
     }
 
     public int waiting() {
-        return waiting.get();
+        return limiter.waiting();
     }
 
     /**
@@ -145,7 +222,7 @@ public class AgentAiGate {
                 return Optional.of(hit.value());
             }
         }
-        if (shed(priority, waiting.get(), maxQueue)) {
+        if (shed(priority, limiter.waiting(), maxQueue)) {
             record(playerId, purpose, priority, false, null, "shed", false, true, chars);
             return Optional.empty();
         }
@@ -161,15 +238,11 @@ public class AgentAiGate {
             return Optional.empty();
         }
         boolean acquired;
-        waiting.incrementAndGet();
         try {
-            Duration wait = waitFor(priority);
-            acquired = wait.isZero() ? permits.tryAcquire() : permits.tryAcquire(wait.toMillis(), TimeUnit.MILLISECONDS);
+            acquired = limiter.acquire(priority, waitFor(priority));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             acquired = false;
-        } finally {
-            waiting.decrementAndGet();
         }
         if (!acquired) {
             releaseProbe();
@@ -177,23 +250,48 @@ public class AgentAiGate {
             return Optional.empty();
         }
         Instant t0 = clock.instant();
-        Optional<String> out;
+        Optional<String> out = Optional.empty();
+        String failure = "no_answer";
+        int attempts = priority == Priority.LOW ? 1 : maxAttempts;
+        int used = 0;
         try {
-            out = call.get();
-        } catch (RuntimeException e) {
-            outcome(false, "exception");
-            record(playerId, purpose, priority, false, millis(t0), "exception", false, false, chars);
-            return Optional.empty();
+            for (int attempt = 1; attempt <= attempts; attempt++) {
+                used = attempt;
+                try {
+                    Optional<String> candidate = call.get();
+                    out = candidate == null ? Optional.empty() : candidate;
+                    failure = "no_answer";
+                } catch (RuntimeException e) {
+                    out = Optional.empty();
+                    failure = "exception";
+                }
+                if (out.isPresent() || attempt == attempts) break;
+                retries.incrementAndGet();
+                if (!pauseBeforeRetry(attempt)) break;
+            }
         } finally {
-            permits.release();
+            limiter.release();
         }
-        outcome(out.isPresent(), "no_answer");
-        record(playerId, purpose, priority, out.isPresent(), millis(t0), out.isPresent() ? null : "no_answer", false, false, chars);
+        if (used > 1 && out.isPresent()) recoveredByRetry.incrementAndGet();
+        if (out.isEmpty()) fallbacks.incrementAndGet();
+        outcome(out.isPresent(), failure);
+        record(playerId, purpose, priority, out.isPresent(), millis(t0), out.isPresent() ? null : failure, false, false, chars);
         if (key != null && out.isPresent()) {
             if (cache.size() >= MAX_CACHE) cache.entrySet().removeIf(e -> !e.getValue().expiresAt().isAfter(clock.instant()));
             if (cache.size() < MAX_CACHE) cache.put(key, new Entry(out.get(), clock.instant().plus(cacheTtl)));
         }
         return out;
+    }
+
+    private boolean pauseBeforeRetry(int attempt) {
+        if (retryBackoff.isZero()) return true;
+        try {
+            Thread.sleep(Math.min(5_000, retryBackoff.toMillis() * attempt));
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
     }
 
     // ---------- 장애 차단 ----------
@@ -260,7 +358,15 @@ public class AgentAiGate {
         m.put("since", modeSince);
         m.put("consecutiveFailures", consecutiveFailures);
         m.put("retryAt", openUntil);
-        m.put("waiting", waiting.get());
+        m.put("waiting", limiter.waiting());
+        m.put("waitingByPriority", limiter.waitingByPriority());
+        m.put("active", limiter.active());
+        m.put("maxConcurrent", limiter.maxConcurrent);
+        m.put("maxQueue", maxQueue);
+        m.put("maxAttempts", maxAttempts);
+        m.put("retries", retries.get());
+        m.put("recoveredByRetry", recoveredByRetry.get());
+        m.put("fallbacks", fallbacks.get());
         m.put("perAgentPerMinute", perAgentPerMinute);
         m.put("globalPerMinute", globalPerMinute);
         return m;
