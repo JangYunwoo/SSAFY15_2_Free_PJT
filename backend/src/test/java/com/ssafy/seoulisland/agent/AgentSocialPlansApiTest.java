@@ -79,7 +79,8 @@ class AgentSocialPlansApiTest {
         Res again = api().send("POST", "/api/v1/agent/social-plans", propose(corr, "coex", List.of("약속나" + s)), a);
         assertThat(again.body().get("id")).isEqualTo(first.body().get("id"));
         String id = (String) first.body().get("id");
-        assertThat(first.body()).containsEntry("status", "PROPOSED");
+        assertThat(first.body()).containsEntry("status", "PROPOSED").containsEntry("creatorName", "약속가" + s)
+                .containsEntry("replanCount", 0);
 
         Res accepted = api().send("POST", "/api/v1/agent/social-plans/" + id + "/respond", Map.of("response", "ACCEPTED"), b);
         assertThat(accepted.body()).containsEntry("status", "ACCEPTED");

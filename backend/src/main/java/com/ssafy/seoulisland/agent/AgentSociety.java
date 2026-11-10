@@ -33,7 +33,7 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
 public class AgentSociety {
 
     static final Set<String> KINDS = Set.of("together", "chat", "compete", "gift", "promise");
-    static final Set<String> OUTCOMES = Set.of("win", "lose", "draw");
+    static final Set<String> OUTCOMES = Set.of("win", "lose", "draw", "accepted", "declined", "completed", "failed", "no_show", "repaired");
     static final Set<String> INCOME = AgentStoryPlan.INCOME_REASONS;
     static final Set<String> BIG_PURCHASES = Set.of("PROPERTY_BUY", "VEHICLE_SAVE", "VEHICLE_PURCHASE");
     static final Duration WINDOW = Duration.ofDays(14);
@@ -94,11 +94,24 @@ public class AgentSociety {
         return out;
     }
 
+    static long promiseTrust(Map<String, Long> outcomes) {
+        return outcomes.getOrDefault("accepted", 0L)
+                + outcomes.getOrDefault("completed", 0L) * 5
+                + outcomes.getOrDefault("repaired", 0L) * 3
+                - outcomes.getOrDefault("failed", 0L) * 4
+                - outcomes.getOrDefault("no_show", 0L) * 7;
+    }
+
     Map<String, Object> relationWith(UUID agentId, UUID other) {
         Timestamp since = Timestamp.from(clock.instant().minus(WINDOW));
         Map<String, Long> n = new LinkedHashMap<>();
         db.sql("SELECT kind, count(*) FROM agent_interactions WHERE agent_id=? AND other_id=? AND created_at>=? GROUP BY kind")
                 .params(agentId, other, since).query((rs, i) -> n.put(rs.getString(1), rs.getLong(2))).list();
+        Map<String, Long> promiseOutcomes = new LinkedHashMap<>();
+        db.sql("""
+                SELECT outcome, count(*) FROM agent_interactions
+                WHERE agent_id=? AND other_id=? AND kind='promise' AND created_at>=? AND outcome IS NOT NULL GROUP BY outcome
+                """).params(agentId, other, since).query((rs, i) -> promiseOutcomes.put(rs.getString(1), rs.getLong(2))).list();
         boolean friend = db.sql("""
                 SELECT EXISTS(SELECT 1 FROM friendships WHERE status='ACCEPTED'
                   AND ((requester_id=? AND addressee_id=?) OR (requester_id=? AND addressee_id=?)))
@@ -108,7 +121,11 @@ public class AgentSociety {
         out.put("nickname", db.sql("SELECT nickname FROM players WHERE id=?").param(other).query(String.class).optional().orElse(null));
         out.put("kinds", kinds(friend, n.getOrDefault("together", 0L), n.getOrDefault("chat", 0L), n.getOrDefault("compete", 0L)));
         out.put("counts", n);
-        out.put("strength", Math.min(100, n.values().stream().mapToLong(Long::longValue).sum() * 5 + (friend ? 30 : 0)));
+        long promiseTrust = promiseTrust(promiseOutcomes);
+        long socialCount = n.entrySet().stream().filter(e -> !"promise".equals(e.getKey())).mapToLong(Map.Entry::getValue).sum();
+        out.put("promiseOutcomes", promiseOutcomes);
+        out.put("trust", Math.max(0, Math.min(100, 50 + promiseTrust)));
+        out.put("strength", Math.max(0, Math.min(100, socialCount * 5 + (friend ? 30 : 0) + promiseTrust)));
         return out;
     }
 

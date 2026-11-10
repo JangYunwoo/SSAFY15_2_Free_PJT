@@ -54,8 +54,8 @@ export function directedAt(text, nickname, { lastReplyAt = 0, now = Date.now(), 
 
 export class Chat {
   constructor({ card, api, send, agentNames = [], dialogues = null, rng = Math.random, now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
-    log = () => {}, context = null, limits = {}, report = () => {}, plans = null }) {
-    Object.assign(this, { card, api, send, dialogues, rng, now, sleep, log, context, report, plans });
+    log = () => {}, context = null, limits = {}, report = () => {}, plans = null, onSpeechAct = () => {} }) {
+    Object.assign(this, { card, api, send, dialogues, rng, now, sleep, log, context, report, plans, onSpeechAct });
     this.limits = { ...CHAT_LIMITS, ...limits };
     this.agentNames = new Set(agentNames);
     this.people = new Map();
@@ -148,6 +148,29 @@ export class Chat {
     if (!text) return this.silent(r.json?.reason ?? 'LLM_EMPTY');
     const n = normalizeLine(text);
     if (this.recentReplies.some((x) => normalizeLine(x) === n)) return this.silent('DUPLICATE');
+    return text;
+  }
+
+  /** 다른 에이전트가 한 말을 이 에이전트 자신의 성격·관계·기억으로 따로 판단해 한 줄 만든다. */
+  async composePeer(message, speaker, speechAct = null) {
+    const ctx = this.context?.() ?? {};
+    return this.generate({
+      message: String(message || `${speaker}에게 짧게 말한다`).slice(0, 300), speaker,
+      recentConversation: this.recentConversation(speaker), speechAct,
+      activity: ctx.activity ?? null, place: ctx.place ?? null,
+    });
+  }
+
+  /** 서버에서 이미 확정한 행동을 대사로 표현한다. 대사가 실패해도 행동을 새로 만들거나 취소하지 않는다. */
+  async sayAct(speechAct, speaker, prompt) {
+    const text = await this.composePeer(prompt, speaker, speechAct);
+    if (!text) return null;
+    this.send({ t: 'chat', text });
+    this.rememberOutgoing(text);
+    this.rememberConversation(speaker, `나: ${text}`);
+    this.sentToday++;
+    this.onSpeechAct(speechAct, { speaker, text });
+    await this.api('POST', '/api/v1/agent/dialogue/usage', { speaker, intent: speechAct?.action ?? 'AGENT_CHAT', text }).catch(() => null);
     return text;
   }
 

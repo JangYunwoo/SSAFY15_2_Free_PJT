@@ -43,3 +43,25 @@ test('사람이 끼어들면 남은 대본을 즉시 멈춘다', async () => {
   assert.equal(await board.tick('A'), false);
   assert.deepEqual(sent, ['첫 말']);
 });
+
+test('각 에이전트가 상대 말을 입력으로 받아 자기 LLM으로 따로 판단한다', async () => {
+  const sentA = [], sentB = [], calls = [];
+  const board = new Dialogues({ rng: () => 0, now: () => 1000, sleep: async () => {} });
+  board.nextAt = 0;
+  const independent = (name, sent, replies) => ({
+    card: card(name), available: () => true, recent: () => [], claimOpener: async () => true,
+    compose: async (message, partner) => { calls.push({ name, message, partner }); return replies.shift(); },
+    api: async () => { throw new Error('한 모델이 전체 대본을 만들면 안 됨'); },
+    send: (text) => sent.push(text), remember: () => {},
+  });
+  board.register('A', independent('A', sentA, ['A가 먼저 말함', 'A가 마무리']));
+  board.register('B', independent('B', sentB, ['B가 자기 판단으로 답함']));
+  assert.equal(await board.tick('A'), true);
+  assert.deepEqual(calls, [
+    { name: 'A', message: '', partner: 'B' },
+    { name: 'B', message: 'A가 먼저 말함', partner: 'A' },
+    { name: 'A', message: 'B가 자기 판단으로 답함', partner: 'B' },
+  ]);
+  assert.deepEqual(sentA, ['A가 먼저 말함', 'A가 마무리']);
+  assert.deepEqual(sentB, ['B가 자기 판단으로 답함']);
+});
