@@ -299,7 +299,7 @@ test('에이전트 운영 화면: 현황 · 목록(서버 페이지) · 상세 4
   assert.match(src, /<DutyControls row=\{row\} onChanged=\{onChanged\} setError=\{setError\} \/>/, '운영 명령 안에 한 명 출퇴근');
   assert.ok(src.includes("call('POST', '/admin/agents/duty', { playerIds: [row.playerId], onDuty: want"), '개별 출퇴근은 이 에이전트 ID 하나만 보낸다');
   assert.ok(src.includes('`/admin/agents/${row.playerId}/duty`'), '개별 출퇴근 상태를 서버에서 다시 읽는다');
-  for (const word of ['접속 여부', '출근 여부', '실행기 반영 여부', '한 명만', '전체 에이전트', 'duty-chip']) assert.match(src, new RegExp(word));
+  for (const word of ['접속 여부', '출근 여부', '실행기 반영 여부', '한 명만', '모든 에이전트', 'duty-chip']) assert.match(src, new RegExp(word));
   assert.match(src, /offDutyCommandHint\(row\)/, '퇴근 상태에서 행동 명령을 내리면 자동 출근한다는 안내');
   assert.doesNotMatch(src, /관리자 고정이 개인 설정보다 우선/, '틀린 우선순위 안내 없음 (개별 설정이 우선)');
   for (const path of ['/admin/agents/duty', "call('PATCH', `/admin/agents/${agent.playerId}`", "call('DELETE', `/admin/agents/${agent.playerId}`"]) assert.ok(src.includes(path), path);
@@ -325,7 +325,7 @@ test('에이전트 운영 화면: 현황 · 목록(서버 페이지) · 상세 4
   for (const word of ['사람 집단 패턴과 비교', '7일 콘텐츠 다양성', '실제 유저', '집 · 차 목표', '예상 달성', '패턴 다시 만들기']) assert.match(src, new RegExp(word));
   for (const path of ['/admin/agents/population', '/admin/agents/home-car', '/admin/agents/population/refresh']) assert.ok(src.includes(path), path);
   for (const word of ['사회 행동', '안 옴', '반응률', '연쇄', '목적 없는 멈춤', '자리 사용']) assert.match(src, new RegExp(word));
-  for (const word of ['관리자 고정', '자동 교대', '모두 출근', '모두 퇴근', '고정 출근 시각', '고정 퇴근 시각', '적용 대상', '새로 만든 에이전트도 따름']) assert.match(src, new RegExp(word));
+  for (const word of ['정해진 시간', '자동 교대', '모두 출근', '모두 퇴근', '고정 출근 시각', '고정 퇴근 시각', '모든 에이전트에 적용', '새로 만든 에이전트도 따라요']) assert.match(src, new RegExp(word));
   assert.match(src, /mode: 'fixed', fixedOn, fixedOff/);
   assert.match(src, /if \(s\.canToast\) setNotice/, '실행기에 반영됐을 때만 성공 표시');
   const utt = readFileSync(new URL('../admin/AgentUtterances.jsx', import.meta.url), 'utf8');

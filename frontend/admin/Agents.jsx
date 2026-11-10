@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { call } from '../src/api/v1.js';
-import { why } from './adminFormat.js';
+import { when, why } from './adminFormat.js';
 import { askConfirm, askText } from './adminDialog.js';
 import { autoReason } from './adminActions.js';
-import { AgentConsole, CreateAgent, CreateButtons, KOREAN_LEVEL_LABEL, LOCALE_LABEL } from './AgentConsole.jsx';
+import { AgentConsole, CreateAgent, CreateButtons, KOREAN_LEVEL_LABEL, LOCALE_LABEL, placeLabel } from './AgentConsole.jsx';
 import AgentUtterances from './AgentUtterances.jsx';
 import { AgentImport } from './AgentCards.jsx';
 import { AgentWorkspace } from './AgentWorkspace.jsx';
 import { fillResultText, populationStatusText } from './agentPopulationStatus.js';
-import { WORKFORCE_MODES, movementSummaryText, validClock, workforceStatus } from './agentAdminUx.js';
+import { WORKFORCE_MODES, locationText, movementSummaryText, problemText, progressCell, validClock, workforceStatus } from './agentAdminUx.js';
 import { OUTCOME, activityName, engineLabel, excludedRows, headline, motive, scoreRows } from './agentExplanations.js';
 
 // ============================================================
@@ -216,15 +216,51 @@ function useAgentNames(setError) {
 /** 출퇴근 · 인원 */
 export function AgentWorkforcePage() {
   const [error, setError] = useState('');
-  return <section>
-    {error && <p className="error" role="alert">{error}</p>}
-    <WorkforceBar setError={setError} />
-    <div className="card duty-roster-heading">
-      <h2>현재 출근 중인 AI</h2>
-      <p className="muted">누가 출근했는지 5초마다 갱신합니다. 행에서 바로 퇴근시키거나, 여러 명을 골라 행동을 지시할 수 있습니다.</p>
-    </div>
-    <AgentConsole setError={setError} fixed={{ status: 'duty', sort: 'name' }} refreshMs={5_000} />
+  const [tick, setTick] = useState(0);
+  return <section className="workforce-page">
+    {error && <p className="error" role="alert">{error} <button type="button" className="ghost" onClick={() => setError('')}>닫기</button></p>}
+    <WorkforceBar setError={setError} onChanged={() => setTick((n) => n + 1)} />
+    <OnDutyTable setError={setError} refreshKey={tick} />
   </section>;
+}
+
+/** 지금 출근 중 (재설계 ④): 6칸만 — 이름 · 하는 일 · 위치 · 목표 진행 · 마지막 활동 · 퇴근. 10초마다 갱신 */
+function OnDutyTable({ setError, refreshKey }) {
+  const [data, setData] = useState(null);
+  const load = useCallback(() => {
+    call('GET', '/admin/agents/board/page?status=duty&size=100&sort=name', null, null, 30_000).then(setData).catch((e) => setError(why(e)));
+  }, [setError]);
+  useEffect(() => { load(); const t = setInterval(() => { if (!document.hidden) load(); }, 10_000); return () => clearInterval(t); }, [load, refreshKey]);
+  const off = (a) => call('POST', '/admin/agents/duty', { playerIds: [a.playerId], onDuty: false, reason: autoReason(`${a.nickname} 한 명 퇴근`) }).then(load).catch((e) => setError(why(e)));
+  const allOff = async () => {
+    const ids = (data?.agents || []).map((a) => a.playerId);
+    if (!ids.length || !(await askConfirm(`지금 출근 중인 ${ids.length}명을 모두 퇴근시킬까요? (이 사람들만 퇴근 고정이 돼요. 근무 방식은 그대로)`, { title: '출근 중 모두 퇴근' }))) return;
+    call('POST', '/admin/agents/duty', { playerIds: ids, onDuty: false, reason: autoReason(`출근 중 ${ids.length}명 퇴근`) }).then(load).catch((e) => setError(why(e)));
+  };
+  const rows = data?.agents || [];
+  return (
+    <div className="card">
+      <div className="wf-title"><h2>지금 출근 중</h2><span className="muted">{data ? `${rows.length}명` : '불러오는 중…'}</span><span className="grow" />
+        {rows.length > 0 && <button type="button" className="secondary" onClick={allOff}>모두 퇴근</button>}</div>
+      {data && rows.length === 0 && <p className="muted">지금 출근한 에이전트가 없어요.</p>}
+      {rows.length > 0 && <div className="scroll-x"><table className="duty-table">
+        <thead><tr><th>이름</th><th>하는 일</th><th>위치</th><th>목표 진행</th><th>마지막 활동</th><th aria-label="퇴근" /></tr></thead>
+        <tbody>{rows.map((a) => {
+          const p = problemText(a);
+          return (
+            <tr key={a.playerId}>
+              <td><b>{a.nickname}</b>{p.severity !== 'none' && <> <span className="chip bad" title={(a.problemLabels || []).join(' · ')}>{p.text}</span></>}</td>
+              <td>{a.doing || '-'}</td>
+              <td className="muted">{locationText(a, placeLabel)}</td>
+              <td>{progressCell(a)}</td>
+              <td className="muted">{a.lastActivityAt || a.lastSeenAt ? when(a.lastActivityAt || a.lastSeenAt) : '-'}</td>
+              <td className="right"><button type="button" className="secondary" aria-label={`${a.nickname} 퇴근`} onClick={() => off(a)}>퇴근</button></td>
+            </tr>
+          );
+        })}</tbody>
+      </table></div>}
+    </div>
+  );
 }
 
 
@@ -471,6 +507,7 @@ export function WorkforceBar({ setError, onChanged }) {
   const [status, setStatus] = useState(null); // 에이전트 수 채우기 상태 (목표 · 카드 · 접속 · 최근 성공/실패 · 마지막 실패)
   const [pending, setPending] = useState(null); // 방금 저장한 설정 버전 — 실행기가 읽을 때까지 다시 읽는다
   const [notice, setNotice] = useState('');
+  const [showFixed, setShowFixed] = useState(false);
   const load = useCallback(() => {
     call('GET', '/admin/agents/population-status', null, null, 20_000).then(setStatus).catch((e) => setStatus({ error: why(e) }));
     return call('GET', '/admin/agents/workforce', null, null, 20_000).then((r) => {
@@ -506,49 +543,75 @@ export function WorkforceBar({ setError, onChanged }) {
   const saveFixed = () => {
     if (!validClock(fixedOn) || !validClock(fixedOff)) { setError('출근 · 퇴근 시각은 00:00~23:59 로 적어 주세요.'); return; }
     if (fixedOn === fixedOff) { setError('출근 시각과 퇴근 시각이 같아요.'); return; }
+    setShowFixed(false);
     save({ mode: 'fixed', fixedOn, fixedOff }, `매일 ${fixedOn} 출근 · ${fixedOff} 퇴근으로 고정`);
   };
-  if (!w) return <div className="card"><span className="muted">출퇴근 불러오는 중…</span></div>;
+  if (!w) return <div className="card"><span className="muted">근무 설정 불러오는 중…</span></div>;
   const s = workforceStatus(w);
+  const pickMode = async (mode) => {
+    if (mode === w.mode && mode !== 'fixed') return;
+    if (mode === 'fixed') { setShowFixed(true); return; }
+    setShowFixed(false);
+    if (mode !== 'auto' && !(await askConfirm(`${WORKFORCE_MODES[mode]}: 켜진 에이전트 ${w.enabledAgents ?? w.agents}명 모두에게 적용하고, 한 명씩 정한 근무는 풀어요. 바꿀까요?`, { title: '근무 방식 바꾸기' }))) return;
+    save({ mode }, WORKFORCE_MODES[mode]);
+  };
   return (
-    <div className="card workforce-bar">
-      <div className="row">
-        <b>출퇴근</b>
-        <span>지금: {s.mode} · {s.applied} · {s.counts}{w.mode === 'auto' ? ` (목표 ${w.targetOnline}명 · 예상 ${w.expectedOnDuty}명)` : ''}{s.next ? ` · ${s.next}` : ''}</span>
-        <span className={s.delivery.kind === 'error' ? 'error' : 'muted'} role="status">{s.delivery.text}</span>
+    <>
+      <div className="card workforce-bar">
+        <h2 className="wf-title">근무 방식 <small className="muted">하나만 골라요 · 모든 에이전트에 적용</small></h2>
+        <div className="mode-cards" role="radiogroup" aria-label="근무 방식">
+          {WF_CARDS.map(([mode, desc]) => (
+            <button key={mode} type="button" role="radio" aria-checked={w.mode === mode} className={`mode-card${w.mode === mode ? ' on' : ''}${showFixed && mode === 'fixed' && w.mode !== 'fixed' ? ' open' : ''}`} onClick={() => pickMode(mode)}>
+              <b>{WF_NAME[mode]}{w.mode === mode && <span className="now"> · 지금</span>}</b>
+              <span className="muted">{mode === 'fixed' && w.mode === 'fixed' ? `매일 ${w.fixedOn} ~ ${w.fixedOff}` : desc}</span>
+              {w.mode === mode && <i className="check" aria-hidden="true">✓</i>}
+            </button>
+          ))}
+        </div>
+        {(showFixed || w.mode === 'fixed') && (
+          <div className="wf-fixed" role="group" aria-label="정해진 시간">
+            <span>매일</span>
+            <label className="inline"><span className="sr-only">출근 시각</span><input aria-label="고정 출근 시각" type="time" value={fixedOn} onChange={(e) => setFixedOn(e.target.value)} /></label>
+            <span>출근 ·</span>
+            <label className="inline"><span className="sr-only">퇴근 시각</span><input aria-label="고정 퇴근 시각" type="time" value={fixedOff} onChange={(e) => setFixedOff(e.target.value)} /></label>
+            <span>퇴근</span>
+            <button type="button" onClick={saveFixed}>{w.mode === 'fixed' ? '시간 바꾸기' : '이 시간으로 정하기'}</button>
+            {w.mode !== 'fixed' && <button type="button" className="ghost" onClick={() => setShowFixed(false)}>취소</button>}
+            <small className="muted">새로 만든 에이전트도 따라요</small>
+          </div>
+        )}
+        <div className="wf-sentence" role="group" aria-label="인원">
+          <span>섬에 동시에</span>
+          <input aria-label="동시 접속 목표" type="number" min={0} max={500} value={target} onChange={(e) => setTarget(e.target.value)} />
+          <span>명 ·</span>
+          <input aria-label="교대 길이" type="number" min={1} max={24} value={shift} onChange={(e) => setShift(e.target.value)} />
+          <span>시간마다 교대 · 전체</span>
+          <input aria-label="에이전트 수 목표" type="number" min={0} max={w?.populationMax ?? 150} value={population} onChange={(e) => setPopulation(e.target.value)} />
+          <span>명 유지</span>
+          <span className="grow" />
+          <button type="button" onClick={() => save({ targetOnline: Number(target), shiftHours: Number(shift), populationTarget: Number(population) }, '출퇴근 인원 · 교대 길이 · 에이전트 수 변경')}>저장</button>
+          <button type="button" className="secondary" onClick={async () => {
+            const reason = autoReason(`에이전트를 ${w.populationTarget}명까지 지금 채우는 이유`); // 이유 입력 없음 (작업지시 6번): 작업 이름이 감사 기록에 남는다
+            call('POST', '/admin/agents/population-fill', { reason: reason.trim() }, null, 60_000)
+              .then((r) => { setNotice(fillResultText(r)); load(); onChanged?.(); })
+              .catch((e) => setError(why(e)));
+          }}>지금 채우기</button>
+        </div>
+        {notice && <p className="ad-note" role="status">{notice}</p>}
+        {pending && !notice && <p className="muted" role="status">저장했어요. 실행기가 새 설정을 읽는 중… (성공은 실행기 반영 뒤 표시)</p>}
+        <small className="muted">한 명만 바꾸려면 에이전트 목록에서 그 사람을 골라 근무를 바꾸세요. 그 사람만 이 설정보다 먼저 적용돼요.</small>
       </div>
-      {notice && <p role="status">{notice}</p>}
-      {pending && !notice && <p className="muted" role="status">저장했어요. 실행기가 새 설정을 읽는 중… (성공은 실행기 반영 뒤 표시)</p>}
-      <div className="row">
-        <button type="button" className="ghost" onClick={() => save({ mode: 'auto' }, '자동 교대 (고정 해제)')} disabled={w.mode === 'auto'}>{WORKFORCE_MODES.auto}</button>
-        <button type="button" onClick={() => save({ mode: 'all_in' }, '모두 출근')} disabled={w.mode === 'all_in'}>{WORKFORCE_MODES.all_in}</button>
-        <button type="button" className="ghost" onClick={() => save({ mode: 'all_out' }, '모두 퇴근')} disabled={w.mode === 'all_out'}>{WORKFORCE_MODES.all_out}</button>
+      <div className="wf-now">
+        <div className="tile"><span>섬에 나와 있음</span><b>{w.onDutyNow ?? '-'}<small className="muted"> / 목표 {w.targetOnline}</small></b><small className="muted">{s.next || s.counts}</small></div>
+        <div className={`tile ${s.delivery.kind === 'error' ? 'warn' : s.delivery.kind === 'ok' ? 'good' : ''}`}><span>명령 전달</span><b>{s.delivery.kind === 'ok' ? '정상' : s.delivery.kind === 'error' ? `${w.delivery?.failed ?? 0}명 실패` : '반영 중'}</b><small className="muted">{s.delivery.text}</small></div>
+        <div className="tile"><span>에이전트 수</span><b>{w.agents ?? '-'}<small className="muted"> / 유지 {w.populationTarget ?? '-'}</small></b>{status && <PopulationStatus status={status} />}</div>
       </div>
-      <p className="muted" role="note">자동 교대 · 모두 출근 · 모두 퇴근은 <b>전체 에이전트</b>에 적용되고 개별 출퇴근 설정을 풀어요. 한 명만 바꾸려면 에이전트 상세의 [운영 명령] → 지금 출근 · 지금 퇴근을 쓰세요.</p>
-      <div className="row" role="group" aria-label="관리자 고정 출퇴근">
-        <b>관리자 고정</b>
-        <label>매일 출근 <input aria-label="고정 출근 시각" type="time" value={fixedOn} onChange={(e) => setFixedOn(e.target.value)} /></label>
-        <label>퇴근 <input aria-label="고정 퇴근 시각" type="time" value={fixedOff} onChange={(e) => setFixedOff(e.target.value)} /></label>
-        <button type="button" onClick={saveFixed}>{w.mode === 'fixed' ? '고정 시간 바꾸기' : '이 시간으로 고정'}</button>
-        <span className="muted">적용 대상: 켜진 에이전트 {w.enabledAgents ?? w.agents}명 (새로 만든 에이전트도 따름) · 개인 접속 시간대 · 자동 교대보다 우선 · 해제는 [자동 교대]</span>
-      </div>
-      <div className="row">
-        <label>동시 접속 목표 <input aria-label="동시 접속 목표" type="number" min={0} max={500} value={target} onChange={(e) => setTarget(e.target.value)} style={{ width: 72 }} />명</label>
-        <label>교대 길이 <input aria-label="교대 길이" type="number" min={1} max={24} value={shift} onChange={(e) => setShift(e.target.value)} style={{ width: 64 }} />시간마다 다시 뽑기</label>
-        <label>에이전트 수 <input aria-label="에이전트 수 목표" type="number" min={0} max={w?.populationMax ?? 150} value={population} onChange={(e) => setPopulation(e.target.value)} style={{ width: 64 }} />명</label>
-        <button type="button" className="ghost" onClick={() => save({ targetOnline: Number(target), shiftHours: Number(shift), populationTarget: Number(population) }, '출퇴근 인원 · 교대 길이 · 에이전트 수 변경')}>저장</button>
-        <button type="button" className="ghost" onClick={async () => {
-          const reason = autoReason(`에이전트를 ${w.populationTarget}명까지 지금 채우는 이유`); // 이유 입력 없음 (작업지시 6번): 작업 이름이 감사 기록에 남는다
-          call('POST', '/admin/agents/population-fill', { reason: reason.trim() }, null, 60_000)
-            .then((r) => { setError(fillResultText(r)); load(); onChanged?.(); })
-            .catch((e) => setError(why(e)));
-        }}>지금 채우기</button>
-      </div>
-      {status && <PopulationStatus status={status} />}
-      <p className="muted">자동 교대: 접속 시간대가 맞는 에이전트가 더 자주 출근하고, 출근 시각은 사람마다 어긋나서 한꺼번에 들고 나지 않습니다. 에이전트 수가 모자라면 서버가 10분마다 10명씩 만듭니다.</p>
-    </div>
+    </>
   );
 }
+
+const WF_NAME = { auto: '자동 교대', fixed: '정해진 시간', all_in: '모두 출근', all_out: '모두 퇴근' };
+const WF_CARDS = [['auto', '사람이 많은 시간에 더 나와요 (추천)'], ['fixed', '매일 같은 시각에 출근 · 퇴근'], ['all_in', '테스트용 · 전원 섬에 나와요'], ['all_out', '점검할 때 · 전원 집에 가요']];
 
 /** 에이전트 수 채우기 상태 줄: 목표 · 카드 · 접속 · 최근 24시간 성공/실패 · 마지막 실패 이유 */
 function PopulationStatus({ status }) {
