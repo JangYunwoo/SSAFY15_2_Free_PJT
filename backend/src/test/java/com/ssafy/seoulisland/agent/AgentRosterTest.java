@@ -54,28 +54,28 @@ class AgentRosterTest {
         AgentRoster.Duty on = new AgentRoster.Duty(true, null, "관리자 개별 출근", "individual", true);
         var applied = AgentRoster.dutyStatusOf(id, "하나", true, true, on, true, new AgentRoster.Ack(3, true, now.minusSeconds(2)), 3, changed, now);
         assertThat(applied).containsEntry("online", true).containsEntry("onDuty", true).containsEntry("individual", "in").containsEntry("mode", "individual");
-        assertThat((java.util.Map<?, ?>) applied.get("runner")).containsEntry("state", "applied");
+        assertThat(((java.util.Map<?, ?>) applied.get("runner")).get("state")).isEqualTo("applied");
         // 바꾸기 전에 읽은 값: 대기
         var before = AgentRoster.dutyStatusOf(id, "하나", true, true, on, false, new AgentRoster.Ack(3, true, changed.minusSeconds(5)), 3, changed, now);
-        assertThat((java.util.Map<?, ?>) before.get("runner")).containsEntry("state", "waiting");
+        assertThat(((java.util.Map<?, ?>) before.get("runner")).get("state")).isEqualTo("waiting");
         // 다른 출근 값을 읽음: 대기
         var other = AgentRoster.dutyStatusOf(id, "하나", true, true, on, false, new AgentRoster.Ack(3, false, now.minusSeconds(1)), 3, changed, now);
-        assertThat((java.util.Map<?, ?>) other.get("runner")).containsEntry("state", "waiting");
+        assertThat(((java.util.Map<?, ?>) other.get("runner")).get("state")).isEqualTo("waiting");
         // 전체 설정 버전을 아직 안 읽음: 대기
         var oldVersion = AgentRoster.dutyStatusOf(id, "하나", null, true, on, false, new AgentRoster.Ack(2, true, now.minusSeconds(1)), 3, null, now);
-        assertThat((java.util.Map<?, ?>) oldVersion.get("runner")).containsEntry("state", "waiting");
+        assertThat(((java.util.Map<?, ?>) oldVersion.get("runner")).get("state")).isEqualTo("waiting");
         assertThat(oldVersion).containsEntry("individual", "auto");
         // 2분 넘게 안 읽음: 실행기 미응답
         var stale = AgentRoster.dutyStatusOf(id, "하나", false, true, new AgentRoster.Duty(false, null, "관리자 개별 퇴근", "individual", false), false,
                 new AgentRoster.Ack(3, true, now.minusSeconds(180)), 3, changed, now);
-        assertThat((java.util.Map<?, ?>) stale.get("runner")).containsEntry("state", "stale");
+        assertThat(((java.util.Map<?, ?>) stale.get("runner")).get("state")).isEqualTo("stale");
         assertThat(stale).containsEntry("individual", "out").containsEntry("onDuty", false);
         // 실행기가 한 번도 안 읽음
         var none = AgentRoster.dutyStatusOf(id, "하나", null, true, on, false, null, 3, null, now);
-        assertThat((java.util.Map<?, ?>) none.get("runner")).containsEntry("state", "none");
+        assertThat(((java.util.Map<?, ?>) none.get("runner")).get("state")).isEqualTo("none");
         // 바꾼 기록이 없으면 버전 · 값만 본다
         var noChange = AgentRoster.dutyStatusOf(id, "하나", null, true, on, false, new AgentRoster.Ack(3, true, now.minusSeconds(50)), 3, null, now);
-        assertThat((java.util.Map<?, ?>) noChange.get("runner")).containsEntry("state", "applied");
+        assertThat(((java.util.Map<?, ?>) noChange.get("runner")).get("state")).isEqualTo("applied");
     }
 
     @Test
