@@ -199,4 +199,16 @@ class AgentRosterTest {
         Settings replaced = AgentRoster.effective(new Settings("auto", 30, 3), 7);
         assertThat(all.stream().filter(m -> AgentRoster.decide(m, all, replaced, now).onDuty()).count()).isEqualTo(23);
     }
+
+    @Test
+    @DisplayName("실행기 명단은 전체 카드 앞부분이 아니라 현재 자동 교대에서 선택된 로그인 id다")
+    void 실행기_교대_명단() {
+        List<Member> all = fifty().stream()
+                .map(m -> new Member(m.playerId(), "login-" + m.nickname(), m.nickname(), m.activeHours(), m.enabled(), m.forcedDuty())).toList();
+        Settings settings = new Settings("auto", 4, 3);
+        Instant now = Instant.parse("2026-11-07T05:00:00Z");
+        List<String> selected = all.stream().filter(m -> AgentRoster.decide(m, all, settings, now).onDuty()).map(Member::loginId).toList();
+        assertThat(selected).hasSize(4);
+        assertThat(selected).isNotEqualTo(all.subList(0, 4).stream().map(Member::loginId).toList());
+    }
 }
