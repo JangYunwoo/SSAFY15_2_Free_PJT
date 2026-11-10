@@ -4328,7 +4328,8 @@ export class Avatar {
     lerp(J.armL.rotation, 'z', -armZ);
     lerp(J.armR.rotation, 'z', armRZ !== null ? armRZ : armZ);
     if (st.armsUp) J.armL.rotation.x = 0;
-    if (H) this.animateLimbs(dt, t, st, k, { legA, armA, idle: !st.air && !st.moving });
+    // 갸웃은 현재 머리 각도를 덮어쓰지 않고 목표에 합친 뒤 한 번만 보간한다.
+    if (H) headZ = this.animateLimbs(dt, t, st, k, { legA, armA, idle: !st.air && !st.moving, headZ });
     lerp(J.head.rotation, 'y', headY);
     lerp(J.head.rotation, 'x', headX);
     lerp(J.head.rotation, 'z', headZ);
@@ -4346,7 +4347,7 @@ export class Avatar {
 
   // 사람 팔꿈치·무릎 (어깨·엉덩이는 animate 에서 돌림)
   //  팔꿈치: x 음수 = 아래팔을 앞으로 굽힘, z = 바깥으로 벌림 · 무릎: x 양수 = 종아리를 뒤로 굽힘
-  animateLimbs(dt, t, st, k, { legA, armA, idle }) {
+  animateLimbs(dt, t, st, k, { legA, armA, idle, headZ }) {
     const J = this.joints, f = this.fidget;
     const lerp = (obj, prop, v) => { obj[prop] += (v - obj[prop]) * k; };
     let bendL = 0.25, bendR = 0.25, outL = 0.34, outR = 0.34, kneeL = 0.03, kneeR = 0.06;
@@ -4379,16 +4380,17 @@ export class Avatar {
     const w = f.w;
     if (w > 0.001) {
       const A = J.armL.rotation, B = J.armR.rotation, mix = (v, to) => v + (to - v) * w;
-      if (f.cur === 1) { J.legL.rotation.x = mix(J.legL.rotation.x, -0.22); kneeL = mix(kneeL, 1.0); J.head.rotation.z = mix(J.head.rotation.z, 0.1); }
+      if (f.cur === 1) { J.legL.rotation.x = mix(J.legL.rotation.x, -0.22); kneeL = mix(kneeL, 1.0); headZ = mix(headZ, 0.1); }
       else if (f.cur === 2) { B.x = mix(B.x, -0.2); B.z = mix(B.z, 0.85); bendR = mix(bendR, 0.3); outR = mix(outR, 1.35); }
       else if (f.cur === 3) {
         A.x = mix(A.x, -0.35); B.x = mix(B.x, -0.35); A.z = mix(A.z, 0); B.z = mix(B.z, 0);
         bendL = mix(bendL, 0.95); bendR = mix(bendR, 0.95); outL = mix(outL, -0.6); outR = mix(outR, -0.6);
-      } else if (f.cur === 4) { kneeR = mix(kneeR, 0.9); J.legR.rotation.x = mix(J.legR.rotation.x, 0.08); J.head.rotation.z = mix(J.head.rotation.z, -0.16); }
+      } else if (f.cur === 4) { kneeR = mix(kneeR, 0.9); J.legR.rotation.x = mix(J.legR.rotation.x, 0.08); headZ = mix(headZ, -0.16); }
     }
     lerp(J.elbowL.rotation, 'x', -bendL); lerp(J.elbowL.rotation, 'z', -outL);
     lerp(J.elbowR.rotation, 'x', -bendR); lerp(J.elbowR.rotation, 'z', outR);
     lerp(J.kneeL.rotation, 'x', kneeL); lerp(J.kneeR.rotation, 'x', kneeR);
+    return headZ;
   }
 }
 
