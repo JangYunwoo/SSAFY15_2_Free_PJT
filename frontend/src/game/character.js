@@ -114,8 +114,8 @@ export function outfitOf(look) {
   }
   if (L.onepiece) L.top = L.bottom = null;
   else {
-    // 수영 반바지에 기본 티 (= 상의 안 입음) 면 맨 상체 (수영복 차림)
-    if (L.bottom?.style === 'swimtrunks' && (!L.top || look.top === 'tee')) L.top = UNDERWEAR.underwear_bare;
+    // 남자 캐릭터가 수영 반바지에 기본 티 (= 상의 안 입음) 면 맨 상체 (수영복 차림) · 여자 캐릭터는 기본 티 그대로
+    if (L.bottom?.style === 'swimtrunks' && look.gender === 'm' && (!L.top || look.top === 'tee')) L.top = UNDERWEAR.underwear_bare;
     L.top ||= { style: 'tee', colors: [look.shirt] };
     L.bottom ||= { style: 'pants', colors: [look.pants || look.fur] };
   }

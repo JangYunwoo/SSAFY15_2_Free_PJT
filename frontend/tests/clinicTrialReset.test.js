@@ -15,7 +15,7 @@ test('성형외과에서 입어 보던 부위는 해제 버튼이 원래 끼던 
 });
 
 test('입어 보는 중이 아닐 때는 그대로 기본 모습으로 장착 해제한다', () => {
-  // 수영복 칸은 한벌옷 부위로 벗음 (wearSlot = tabSlot(slot) · 다른 칸은 slot 그대로)
+  // 수영복 칸은 입은 수영복 부위로 벗음 (wearSlot = tabSlot(slot, look) · 다른 칸은 slot 그대로)
   assert.match(shop, /: slot !== 'furniture' && <button[\s\S]*?engine\.changeLook\(\{ \[wearSlot\]: reset \}, 'wear'\)[\s\S]*?>\{t\('shopItemUnequip', /);
   assert.equal(ko.shopItemUnequip, '장착 해제 · {name}');
 });
