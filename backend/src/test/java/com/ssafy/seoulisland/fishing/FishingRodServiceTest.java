@@ -55,20 +55,47 @@ class FishingRodServiceTest {
         assertThatThrownBy(action::run).isInstanceOf(ApiProblem.class).extracting(e->((ApiProblem)e).code()).isEqualTo(code);
     }
 
-    @Test void rod_is_full_and_independent_for_each_account_and_survives_reloads() {
-        var one=player(); var two=player();
-        assertThat(rods.state(one)).containsEntry("durability",100).containsEntry("repairCost",0).containsEntry("repairDurationMs",2000);
-        wear(one,24);
-        assertThat(rods.state(one)).containsEntry("durability",24);
-        assertThat(rods.state(two)).containsEntry("durability",100);
+    @Test void migration_preserves_existing_wear_and_initializes_new_rods_for_thirty_catches() {
+        db.execute((org.springframework.jdbc.core.ConnectionCallback<Void>) connection -> {
+            try (var statement = connection.createStatement()) {
+                statement.execute("CREATE TEMP TABLE rod_thirty_preview(id integer, durability integer NOT NULL DEFAULT 100)");
+                try {
+                    statement.execute("INSERT INTO rod_thirty_preview VALUES (1,100),(2,80),(3,0),(4,2),(5,98)");
+                    String sql;
+                    try {
+                        sql = java.nio.file.Files.readString(java.nio.file.Path.of("src/main/resources/db/migration/V20261110084234__fishing_rod_thirty_catches.sql"));
+                    } catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+                    statement.execute(sql.replace("player_fishing_rods", "rod_thirty_preview"));
+                    statement.execute("INSERT INTO rod_thirty_preview(id) VALUES (6)");
+                    var values = new java.util.ArrayList<Integer>();
+                    try (var rows = statement.executeQuery("SELECT durability FROM rod_thirty_preview ORDER BY id")) {
+                        while (rows.next()) values.add(rows.getInt(1));
+                    }
+                    assertThat(values).containsExactly(60,48,0,0,58,60);
+                    // 이전 앱이 함께 떠 있는 배포 전환 중에도 기존 수리 쓰기가 실패하지 않는다.
+                    statement.execute("INSERT INTO rod_thirty_preview VALUES (7,100)");
+                } finally { statement.execute("DROP TABLE rod_thirty_preview"); }
+            }
+            return null;
+        });
     }
 
-    @Test void fifty_catches_use_the_rod_and_replayed_claims_never_charge_twice() {
+    @Test void rod_is_full_and_independent_for_each_account_and_survives_reloads() {
+        var one=player(); var two=player();
+        assertThat(rods.state(one)).containsEntry("durability",60).containsEntry("repairCost",0).containsEntry("repairDurationMs",2000);
+        wear(one,24);
+        assertThat(rods.state(one)).containsEntry("durability",24);
+        assertThat(rods.state(two)).containsEntry("durability",60);
+        wear(two,100); // 이전 앱이 남긴 복구값도 다음 조회부터 30회로 제한
+        assertThat(rods.state(two)).containsEntry("durability",60);
+    }
+
+    @Test void thirty_catches_use_the_rod_and_replayed_claims_never_charge_twice() {
         var me=player(); UUID last=null;
-        for(int i=0;i<50;i++) {
+        for(int i=0;i<30;i++) {
             last=cast(me);
             var result=fishing.claim(me,last,"rod-claim-"+last);
-            assertThat(result.body().path("rod").path("durability").asInt()).isEqualTo(98-i*2);
+            assertThat(result.body().path("rod").path("durability").asInt()).isEqualTo(58-i*2);
             assertThat(fishing.claim(me,last,"rod-claim-"+last).status()).isEqualTo(201);
         }
         assertThat(rods.state(me)).containsEntry("durability",0);
@@ -89,17 +116,17 @@ class FishingRodServiceTest {
         code(()->rods.finishRepair(me,id),"FISH_ROD_REPAIR_WAIT");
         code(()->fishing.cast(me,"during-repair"),"FISH_ROD_REPAIRING");
         ready(me);
-        assertThat(rods.finishRepair(me,id)).containsEntry("durability",100).containsEntry("repairing",false);
+        assertThat(rods.finishRepair(me,id)).containsEntry("durability",60).containsEntry("repairing",false);
         assertThat(db.queryForObject("SELECT coin_balance FROM players WHERE id=?",Long.class,me.playerId())).isZero();
         UUID catchId=cast(me); fishing.claim(me,catchId,"after-repair");
-        assertThat(rods.finishRepair(me,id)).containsEntry("durability",98);
+        assertThat(rods.finishRepair(me,id)).containsEntry("durability",58);
     }
 
     @Test void repair_waits_for_cast_cancellation_and_cancellation_costs_nothing() {
-        var me=player(); wear(me,70); UUID cast=cast(me);
+        var me=player(); wear(me,42); UUID cast=cast(me);
         code(()->rods.startRepair(me),"FISH_ROD_CAST_ACTIVE");
-        assertThat(rods.cancelCast(me,cast)).containsEntry("durability",70);
-        assertThat(rods.cancelCast(me,cast)).containsEntry("durability",70);
+        assertThat(rods.cancelCast(me,cast)).containsEntry("durability",42);
+        assertThat(rods.cancelCast(me,cast)).containsEntry("durability",42);
         code(()->fishing.claim(me,cast,"cancelled"),"FISH_CAST_INVALID");
         assertThat(rods.startRepair(me)).containsEntry("repairing",true);
     }
@@ -112,7 +139,7 @@ class FishingRodServiceTest {
         assertThat(db.queryForObject("SELECT status FROM sea_fish_catches WHERE id=?",String.class,cast)).isEqualTo("CASTING");
         rods.cancelCast(me,cast); rods.startRepair(me);
         code(()->rods.finishRepair(other,repairId(me)),"FISH_ROD_REPAIR_INVALID");
-        assertThat(rods.state(other)).containsEntry("durability",100).containsEntry("repairing",false);
+        assertThat(rods.state(other)).containsEntry("durability",60).containsEntry("repairing",false);
     }
 
     @Test void old_casts_are_voided_by_repair_and_an_old_repair_id_cannot_refill_a_later_repair() {
