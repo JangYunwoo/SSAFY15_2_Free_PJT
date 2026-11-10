@@ -187,26 +187,35 @@ function AccountDex({ dex, onRefresh, onClose }) {
   );
 }
 
-// 낚시 매크로 방어 (FishingPaceGuard): 지금 쉬는 플레이어 · 최근 경고/쉬어가기와 사유 · 24시간 횟수. 읽기 전용 (해제는 시간이 지나면 저절로)
+// 낚시 매크로 방어 (FishingPaceGuard): 지금 쉬는 플레이어 · 최근 경고/쉬어가기와 사유 · 24시간 횟수. 오탐이면 [해제] (시간이 지나도 저절로 풀림)
 function FishingPacePanel({ api }) {
   const [pace, setPace] = useState(null);
   const [error, setError] = useState('');
   const load = useCallback(() => { api.pace().then((p) => { setPace(p); setError(''); }).catch((e) => setError(why(e))); }, [api]);
   useEffect(load, [load]);
+  const [notice, setNotice] = useState('');
+  const release = (a) => {
+    if (!window.confirm(`${a.nickname} 님의 낚시 쉬어가기를 지금 풀까요?`)) return;
+    api.releasePace(a.playerId, memoReason('', '낚시 쉬어가기 해제'))
+      .then((r) => { setNotice(r.changed ? `${a.nickname} 쉬어가기 해제` : '이미 풀려 있어요'); load(); })
+      .catch((e) => setNotice(why(e)));
+  };
   const when = (iso) => (iso ? new Date(iso).toLocaleString('ko-KR') : '');
   return (
     <div className="fish-admin-pace">
       <h3>낚시 속도 감시 <button type="button" className="ghost" onClick={load}>새로고침</button></h3>
       {error && <p className="error">{error}</p>}
+      {notice && <p className="muted">{notice}</p>}
       {pace && <>
         <p className="muted">{paceSummary(pace.last24h)} · 쉬는 중 던지기 거절 {pace.blockedCastsSinceStart}회 (이 서버 시작 뒤)
           {pace.settings && ` · 기준: 10분 ${pace.settings.max10m} · 1시간 ${pace.settings.max60m} (경고 ${pace.settings.warn60m}) · 6시간 ${pace.settings.max6h}마리 · 연속 ${pace.settings.continuousMaxMinutes}분`}</p>
         <p><b>지금 쉬는 중 ({pace.active.length})</b></p>
         {pace.active.length > 0 && <div className="scroll-x"><table className="player-table">
-          <thead><tr><th>플레이어</th><th>풀리는 시각</th><th>사유</th><th>24시간 횟수</th></tr></thead>
+          <thead><tr><th>플레이어</th><th>풀리는 시각</th><th>사유</th><th>24시간 횟수</th><th></th></tr></thead>
           <tbody>{pace.active.map((a) => (
             <tr key={a.playerId}><td>{a.nickname} <small className="muted">{a.playerId}</small></td><td>{when(a.cooldownUntil)}</td>
-              <td>{a.reasonText.join(' · ')}</td><td>{a.cooldownCount24h}</td></tr>
+              <td>{a.reasonText.join(' · ')}</td><td>{a.cooldownCount24h}</td>
+              <td><button type="button" onClick={() => release(a)}>해제</button></td></tr>
           ))}</tbody>
         </table></div>}
         <p><b>최근 기록</b></p>

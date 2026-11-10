@@ -39,6 +39,7 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 class FishingPaceGuardTest {
     @Autowired FishingMarketService fishing;
     @Autowired FishingPaceGuard guard;
+    @Autowired FishingAdminService admin;
     @Autowired FishingFlags flags;
     @Autowired FishCollectionService collection;
     @Autowired JdbcTemplate db;
@@ -61,11 +62,11 @@ class FishingPaceGuardTest {
     static Settings with(Settings s, boolean requireChallenge) {
         return new Settings(s.enabled(), requireChallenge, s.max10m(), s.max60m(), s.max6h(), s.warn60m(), s.sessionGapMinutes(),
                 s.continuousWarnMinutes(), s.continuousMaxMinutes(), s.successSample(), s.successWarnRate(), s.timingSample(),
-                s.timingWarnStddevMs(), s.hookWarnStddevMs(), s.warningMemoryMinutes(), s.cooldownBaseMinutes(), s.cooldownMaxMinutes());
+                s.timingWarnStddevMs(), s.warningMemoryMinutes(), s.cooldownBaseMinutes(), s.cooldownMaxMinutes());
     }
 
     static Settings defaults() {
-        return new Settings(true, true, 60, 320, 900, 160, 10, 120, 240, 40, 0.98, 20, 60, 25, 30, 10, 120);
+        return new Settings(true, true, 60, 320, 900, 160, 10, 120, 240, 40, 0.98, 20, 60, 30, 10, 120);
     }
 
     private PlayerPrincipal player() {
@@ -89,6 +90,11 @@ class FishingPaceGuardTest {
     /** 서버 입질이 4초 전에 왔다고 맞춘다 (연타 · 릴 최소 시간 지남) */
     private void bitten(Cast c) {
         db.update("UPDATE sea_fish_catches SET bite_at=now() - interval '4 seconds', cast_at=now() - interval '12 seconds' WHERE id=?", c.id());
+    }
+
+    /** 지난 기록 모두 서버가 잰 반응 간격이 같게 (박자 일정 · bitten() 의 4초와 같음) */
+    private void regularTiming(PlayerPrincipal me) {
+        db.update("UPDATE sea_fish_catches SET claim_delay_ms=4000 WHERE player_id=?", me.playerId());
     }
 
     private HookResult mash(Cast c) {
@@ -281,11 +287,12 @@ class FishingPaceGuardTest {
     void suspicious_signals_warn_first_and_cool_down_only_if_they_continue() {
         PlayerPrincipal me = player();
         history(me, 170, 20); // 1시간 170마리 (10분 30마리 = 확정 한도 아래), 최근 40번 모두 성공
+        regularTiming(me); // 서버가 잰 반응 간격이 매번 같음
         Cast c = cast(me);
         bitten(c);
         var first = fishing.claim(me, c.id(), "w1-" + c.id(), mash(c));
         assertThat(first.body().path("pace").path("stage").asString()).isEqualTo("WARN");
-        assertThat(first.body().path("pace").path("reasons").toString()).contains("RATE_60M_HIGH").contains("SUCCESS_HIGH");
+        assertThat(first.body().path("pace").path("reasons").toString()).contains("RATE_60M_HIGH").contains("SUCCESS_HIGH").contains("REGULAR_TIMING");
         assertThat(first.body().path("pace").path("message").asString()).contains("계속되면");
         // 경고만으로는 던지기를 막지 않는다
         db.update("UPDATE sea_fish_catches SET cast_at=cast_at - interval '20 seconds' WHERE id=?", c.id());
@@ -295,6 +302,40 @@ class FishingPaceGuardTest {
         assertThat(second.body().path("pace").path("stage").asString()).isEqualTo("COOLDOWN");
         assertThat(db.queryForList("SELECT kind FROM fishing_pace_events WHERE player_id=? ORDER BY id", String.class, me.playerId()))
                 .containsExactly("WARN", "COOLDOWN");
+    }
+
+    @Test
+    void a_skilled_player_at_a_normal_pace_is_only_warned_never_cooled_down() {
+        // 2026-11-10 오탐: 1시간 60마리 · 놓친 적 없음 · 박자 일정 → 쉬어가기였음. 이제 양(많이 · 오래) 신호 없이는 경고까지만
+        PlayerPrincipal me = player();
+        history(me, 60, 50);
+        regularTiming(me);
+        for (int round = 0; round < 3; round++) {
+            Cast c = cast(me);
+            bitten(c);
+            var body = fishing.claim(me, c.id(), "skill" + round + "-" + c.id(), mash(c)).body();
+            assertThat(body.path("pace").path("stage").asString()).isEqualTo("WARN");
+            assertThat(body.path("pace").path("reasons").toString()).contains("SUCCESS_HIGH").contains("REGULAR_TIMING");
+            db.update("UPDATE sea_fish_catches SET cast_at=cast_at - interval '30 seconds' WHERE id=?", c.id());
+        }
+        assertThat(db.queryForList("SELECT kind FROM fishing_pace_events WHERE player_id=?", String.class, me.playerId())).doesNotContain("COOLDOWN");
+        Cast next = cast(me); // 던지기도 막히지 않음
+        assertThat(next.challenge()).isNotBlank();
+    }
+
+    @Test
+    void admin_release_lifts_the_cooldown_and_forgets_the_repeat_count() {
+        PlayerPrincipal me = player();
+        history(me, 60, 9);
+        Cast c = cast(me);
+        bitten(c);
+        assertThat(fishing.claim(me, c.id(), "rel-" + c.id(), mash(c)).body().path("pace").path("stage").asString()).isEqualTo("COOLDOWN");
+        assertThat(admin.releasePace(me.playerId(), me.playerId(), "오탐 구제")).containsEntry("changed", true);
+        assertThat(db.queryForObject("SELECT cooldown_count FROM fishing_pace_state WHERE player_id=?", Integer.class, me.playerId())).isZero();
+        db.update("DELETE FROM sea_fish_catches WHERE player_id=?", me.playerId());
+        assertThat(cast(me).challenge()).isNotBlank();
+        // 쉬는 중이 아니면 바뀌는 것 없음
+        assertThat(admin.releasePace(me.playerId(), me.playerId(), "오탐 구제")).containsEntry("changed", false);
     }
 
     @Test
@@ -318,7 +359,7 @@ class FishingPaceGuardTest {
         Settings s = guard.settings();
         guard.settings(new Settings(false, false, s.max10m(), s.max60m(), s.max6h(), s.warn60m(), s.sessionGapMinutes(),
                 s.continuousWarnMinutes(), s.continuousMaxMinutes(), s.successSample(), s.successWarnRate(), s.timingSample(),
-                s.timingWarnStddevMs(), s.hookWarnStddevMs(), s.warningMemoryMinutes(), s.cooldownBaseMinutes(), s.cooldownMaxMinutes()));
+                s.timingWarnStddevMs(), s.warningMemoryMinutes(), s.cooldownBaseMinutes(), s.cooldownMaxMinutes()));
         PlayerPrincipal me = player();
         history(me, 80, 5);
         Cast c = cast(me);
@@ -339,6 +380,17 @@ class FishingPaceGuardTest {
         Metrics burst = new Metrics(55, 150, 300, 40, 40, 40, 20, 250, 20, 300);
         assertThat(FishingPaceGuard.hardReasons(s, burst)).isEmpty();
         assertThat(FishingPaceGuard.softReasons(s, burst)).containsExactly("SUCCESS_HIGH");
+        // 잘하는 사람: 보통 속도 · 다 성공 · 연타 간격이 고름(화면 hookMs 편차 0) · 반응도 꽤 고름 → 쉬어가기 판단에 안 걸림
+        Metrics skilled = new Metrics(12, 70, 200, 60, 40, 40, 20, 45, 20, 0);
+        assertThat(FishingPaceGuard.softReasons(s, skilled)).containsExactly("SUCCESS_HIGH", "REGULAR_TIMING");
+        assertThat(FishingPaceGuard.softCooldown(FishingPaceGuard.softReasons(s, skilled))).isFalse();
+        // 화면 hookMs 만 고른 건 박자 신호가 아님
+        Metrics evenMash = new Metrics(12, 70, 200, 60, 40, 30, 20, 300, 20, 0);
+        assertThat(FishingPaceGuard.softReasons(s, evenMash)).isEmpty();
+        // 양 신호 + 성공률만 → 쉬어가기 아님 / 양 신호 + 박자 → 쉬어가기
+        assertThat(FishingPaceGuard.softCooldown(List.of("RATE_60M_HIGH", "SUCCESS_HIGH"))).isFalse();
+        assertThat(FishingPaceGuard.softCooldown(List.of("RATE_60M_HIGH", "REGULAR_TIMING"))).isTrue();
+        assertThat(FishingPaceGuard.softCooldown(List.of("RATE_60M_HIGH", "CONTINUOUS_LONG"))).isTrue();
     }
 
     @Test
@@ -352,6 +404,7 @@ class FishingPaceGuardTest {
         Metrics firstHour = new Metrics(33, 194, 194, 60, 40, 40, 20, 18, 20, 4);
         assertThat(FishingPaceGuard.hardReasons(s, firstHour)).isEmpty();
         assertThat(FishingPaceGuard.softReasons(s, firstHour)).hasSizeGreaterThanOrEqualTo(2);
+        assertThat(FishingPaceGuard.softCooldown(FishingPaceGuard.softReasons(s, firstHour))).isTrue();
         // API 고속 반복 (UI 없이 8초마다) → 10분 · 60분 확정 한도
         Metrics api = new Metrics(75, 450, 450, 60, 40, 40, 20, 10, 20, 0);
         assertThat(FishingPaceGuard.hardReasons(s, api)).contains("RATE_10M", "RATE_60M");

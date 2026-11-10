@@ -103,7 +103,7 @@ public final class FishingRules {
     public static Hook hook(String grade, double difficulty) {
         if (grade == null) return new Hook(4 + (int) Math.round(Math.max(0, Math.min(1, difficulty)) * 5), 2400);
         return switch (grade) {
-            case "S+" -> new Hook(22, 3000);
+            case "S+" -> new Hook(22, 4000);
             case "S" -> new Hook(17, 2800);
             case "A" -> new Hook(12, 2600);
             case "B" -> new Hook(7, 2400);

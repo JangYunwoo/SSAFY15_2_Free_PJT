@@ -178,6 +178,31 @@ public class FishingAdminService {
         return flags.all();
     }
 
+    /**
+     * 낚시 쉬어가기 해제 (오탐 구제): 쉬는 중이면 지금 풀고, "24시간 안에 또 걸리면 두 배" 횟수와 경고 기억도 지운다.
+     * 쉬는 중이 아니면 200 changed:false, 감사 없음.
+     */
+    @Transactional
+    public Map<String, Object> releasePace(UUID admin, UUID target, String reason) {
+        String why = reason(reason);
+        db.sql("SELECT id FROM players WHERE id = ? FOR UPDATE").param(target).query(UUID.class).optional()
+                .orElseThrow(() -> new ApiProblem(404, "PLAYER_NOT_FOUND", "없는 플레이어예요."));
+        var until = db.sql("""
+                UPDATE fishing_pace_state SET cooldown_until=NULL,cooldown_reasons=NULL,cooldown_count=0,last_cooldown_at=NULL,
+                       warned_at=NULL,warn_reasons=NULL,updated_at=now()
+                WHERE player_id=? AND cooldown_until > now()
+                RETURNING player_id
+                """).param(target).query(UUID.class).optional();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("changed", until.isPresent());
+        if (until.isEmpty()) {
+            com.ssafy.seoulisland.admin.AdminAuditLog.noChange();
+            return out;
+        }
+        audit.record(admin, "FISH_PACE_RELEASE", "PLAYER", target, why, Map.of());
+        return out;
+    }
+
     /** 테스트(관리자 역할) 계정 도감 강제 등록 — 보상도 실제처럼 한 번 */
     @Transactional
     public Map<String, Object> forceRegister(UUID admin, UUID target, String code, String reason) {

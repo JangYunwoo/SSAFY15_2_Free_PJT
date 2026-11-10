@@ -34,6 +34,8 @@ export function fishingAdminApi(call, newKey) {
     overview: () => call('GET', '/admin/fishing'),
     // 낚시 매크로 방어 관측 (읽기 전용): { settings, active, events, last24h, blockedCastsSinceStart }
     pace: (limit = 100) => call('GET', `/admin/fishing/pace?limit=${encodeURIComponent(limit)}`),
+    // 쉬어가기 해제 (오탐 구제): 바로 다시 던지기 · 24시간 반복 횟수 · 경고 초기화 → { changed }
+    releasePace: (playerId, reason) => call('POST', `/admin/fishing/pace/${encodeURIComponent(playerId)}/release`, { reason }, newKey()),
     updateSpecies: (code, body) => call('PUT', `/admin/fishing/species/${encodeURIComponent(code)}`, body, newKey()),
     updateMix: (access, percents, reason) => call('PUT', '/admin/fishing/grade-mix',
       { access, percents: Object.fromEntries(GRADES.map((g) => [g, Number(percents[g])])), reason }, newKey()),
