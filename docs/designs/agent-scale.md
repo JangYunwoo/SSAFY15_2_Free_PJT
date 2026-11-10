@@ -23,10 +23,11 @@
 
 ## AI 관문 `AgentAiGate`
 
-- 동시 실행 상한 `app.agents.ai.max-concurrent` (기본 2), 줄 상한 `app.agents.ai.max-queue` (기본 8).
+- 동시 실행 상한 `app.agents.ai.max-concurrent` (기본 2), 줄 상한 `app.agents.ai.max-queue` (기본 8). 빈자리가 나면 FIFO가 아니라 `HIGH → NORMAL → LOW` 순서로 실행한다.
+- `HIGH`·`NORMAL` 호출이 빈 응답·예외로 실패하면 `app.agents.ai.max-attempts`(기본 2)까지 짧은 간격으로 다시 시도하고, 끝내 실패하면 기존 규칙 행동으로 전환한다. `LOW`는 몰림을 만들지 않도록 재시도하지 않는다.
 - 같은 에이전트 · 같은 질문의 `normal` 판단은 5분 캐시 (최대 500개).
 - 호출마다 `agent_ai_calls` 에 우선순위 · 캐시 · 건너뜀 · 프롬프트 글자 수(대략의 비용) · 지연 · 실패를 남긴다.
-- 관리자 `GET /api/v1/admin/agents/ai-usage?hours=24`: 에이전트별 호출 · 캐시 · 건너뜀 · 오류 · 글자 수 · 평균/p95 지연 · 우선순위별 수 · 지금 줄 길이.
+- 관리자 `GET /api/v1/admin/agents/ai-usage?hours=24`: 전체 성공/실패율 · 평균/p95 지연 · 실행/대기 수 · 우선순위별 대기 · 재시도 복구/규칙 전환 · 막힌 주민과, 에이전트별 호출 · 캐시 · 비용을 함께 보여 준다.
 
 ## 부하 상태 품질 측정
 

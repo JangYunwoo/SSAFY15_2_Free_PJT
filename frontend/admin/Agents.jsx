@@ -9,7 +9,7 @@ import { AgentImport } from './AgentCards.jsx';
 import { AgentWorkspace } from './AgentWorkspace.jsx';
 import { realProblems } from './agentWorkspace.js';
 import { fillResultText, populationStatusText } from './agentPopulationStatus.js';
-import { WORKFORCE_MODES, locationText, movementSummaryText, problemText, progressCell, validClock, workforceStatus } from './agentAdminUx.js';
+import { WORKFORCE_MODES, aiUsageSummary, locationText, movementSummaryText, problemText, progressCell, validClock, workforceStatus } from './agentAdminUx.js';
 import { OUTCOME, activityName, engineLabel, excludedRows, headline, motive, scoreRows } from './agentExplanations.js';
 
 // ============================================================
@@ -362,13 +362,23 @@ function SocialMetrics({ data }) {
 
 /** 대규모 실행 (10단계): 에이전트별 AI 비용 · 지연 · 캐시 · 건너뜀 */
 function AiUsage({ data }) {
+  const summary = aiUsageSummary(data);
   return (
     <div className="card">
-      <h4>AI 사용량 <small className="muted">최근 {data.windowHours}시간 · 지금 기다리는 요청 {data.waitingNow}</small></h4>
+      <h4>AI 안정성 <small className="muted">최근 {data.windowHours}시간 · {summary.mode} 모드</small></h4>
+      <div className="player-summary" aria-label="AI 안정성 요약">
+        <div><b>{summary.successRate}</b><span>호출 성공률 · 실패 {summary.failureRate}</span></div>
+        <div><b>{summary.latency}</b><span>평균 / p95 응답속도</span></div>
+        <div><b>{summary.queue}</b><span>동시 실행 / 요청 대기</span></div>
+        <div><b>{summary.stuck}</b><span>막힌 주민 / 10초 이상</span></div>
+        <div><b>{summary.retry}</b><span>자동 재시도 / 대체 행동 (서버 기동 후)</span></div>
+      </div>
+      {(data.failures || []).length > 0 && <p className="muted">실패 원인: {data.failures.map((f) => `${f.reason} ${f.count}건`).join(' · ')}</p>}
+      <h4>에이전트별 AI 사용량 <small className="muted">지금 기다리는 요청 {data.waitingNow}</small></h4>
       <table>
-        <thead><tr><th>이름</th><th>호출</th><th>캐시</th><th>건너뜀(규칙)</th><th>오류</th><th>글자 수(비용)</th><th>평균 / p95</th></tr></thead>
+        <thead><tr><th>이름</th><th>호출</th><th>캐시</th><th>건너뜀(규칙)</th><th>오류율</th><th>글자 수(비용)</th><th>평균 / p95</th></tr></thead>
         <tbody>{(data.agents || []).map((a) => (
-          <tr key={a.playerId ?? 'admin'}><td>{a.nickname}</td><td>{a.calls}</td><td>{a.cacheHits}</td><td>{a.skipped}</td><td>{a.errors}</td>
+          <tr key={a.playerId ?? 'admin'}><td>{a.nickname}</td><td>{a.calls}</td><td>{a.cacheHits}</td><td>{a.skipped}</td><td>{pct(a.failureRate)} ({a.errors})</td>
             <td>{Number(a.promptChars).toLocaleString('ko-KR')}</td><td>{a.avgLatencyMs}ms / {a.p95LatencyMs}ms</td></tr>
         ))}</tbody>
       </table>

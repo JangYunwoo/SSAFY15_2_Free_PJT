@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ACCOUNT_TABS, CREATE_ACTIONS, LIST_DEFAULTS, TALK_LEVELS, accountBadge, accountTabCount, accountTypeLabel, boardQuery, goalText, lastFailureText, listState, locationText, progressCell, waitText, movementSummaryText, movementText, pageButtons,
+  ACCOUNT_TABS, CREATE_ACTIONS, LIST_DEFAULTS, TALK_LEVELS, accountBadge, accountTabCount, accountTypeLabel, aiUsageSummary, boardQuery, goalText, lastFailureText, listState, locationText, progressCell, waitText, movementSummaryText, movementText, pageButtons,
   presenceText, problemText, profileChangeLines, progressText, readListPrefs, saveListPrefs, talkLevel, validClock, validationLine, workforceStatus,
 } from '../admin/agentAdminUx.js';
 
@@ -139,6 +139,20 @@ test('이동 요약 숫자 칸: 아직 없으면 … · 있으면 이동 · 막�
   assert.equal(movementSummaryText(null), '…');
   assert.equal(movementSummaryText({ moving: 12, stuckCount: 2 }), '이동 12 · 막힘 2');
   assert.equal(movementSummaryText({}), '이동 0 · 막힘 0');
+});
+
+test('AI 안정성 요약: 성공·실패율, 평균/p95, 실행·대기, 막힘, 재시도 복구를 한눈에 표시한다', () => {
+  assert.deepEqual(aiUsageSummary({
+    summary: { successRate: 0.92, failureRate: 0.08, avgLatencyMs: 420, p95LatencyMs: 980, stuckAgents: 3, stuckLong: 1 },
+    gate: { mode: 'AI', active: 2, maxConcurrent: 4, waiting: 5, recoveredByRetry: 7, fallbacks: 2 },
+  }), {
+    mode: 'AI', successRate: '92%', failureRate: '8%', latency: '420ms / 980ms', queue: '2/4 실행 · 5 대기',
+    stuck: '3명 · 장기 1명', retry: '7건 복구 · 규칙 전환 2건',
+  });
+  assert.deepEqual(aiUsageSummary(), {
+    mode: 'UNKNOWN', successRate: '0%', failureRate: '0%', latency: '0ms / 0ms', queue: '0/0 실행 · 0 대기',
+    stuck: '0명 · 장기 0명', retry: '0건 복구 · 규칙 전환 0건',
+  });
 });
 
 test('목록 칸 (작업지시 6번 순서): 현재 위치 · 대기 이유 · 최근 실패 · 진행도', () => {

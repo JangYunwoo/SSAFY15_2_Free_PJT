@@ -15,7 +15,7 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
 /** 계정별 낚싯대. 모든 변경은 players 행 잠금을 공유해 포획·수리·동시 요청을 직렬화한다. */
 @Service
 public class FishingRodService {
-    static final int MAX = 100;
+    static final int MAX = 60;
     static final int COST = 2;
     static final int REPAIR_MS = 2000;
     private final JdbcClient db;
@@ -32,6 +32,8 @@ public class FishingRodService {
 
     private void ensure(UUID player) {
         db.sql("INSERT INTO player_fishing_rods(player_id) VALUES(?) ON CONFLICT DO NOTHING").param(player).update();
+        // 배포 전환 중 이전 앱이 복구한 100점도 새 최대값으로 제한한다.
+        db.sql("UPDATE player_fishing_rods SET durability=? WHERE player_id=? AND durability>?").params(MAX, player, MAX).update();
     }
 
     /** 호출자는 players 잠금을 이미 가지고 있어야 한다. */
@@ -96,11 +98,11 @@ public class FishingRodService {
         var state = view(player);
         if (repairId == null || !repairId.toString().equals(state.get("repairId")))
             throw new ApiProblem(409, "FISH_ROD_REPAIR_INVALID", "수리 상태를 다시 확인해 주세요.");
-        // 이미 끝난 수리 재전송은 현재 내구도만 반환한다. 다시 100으로 채우지 않는다.
+        // 이미 끝난 수리 재전송은 현재 내구도만 반환한다. 다시 최대로 채우지 않는다.
         if (!Boolean.TRUE.equals(state.get("repairing"))) return state;
         if ((long) state.get("remainingMs") > 0)
             throw new ApiProblem(409, "FISH_ROD_REPAIR_WAIT", "수리가 끝날 때까지 잠깐 기다려 주세요.");
-        db.sql("UPDATE player_fishing_rods SET durability=100,repair_ready_at=NULL WHERE player_id=?").param(player).update();
+        db.sql("UPDATE player_fishing_rods SET durability=?,repair_ready_at=NULL WHERE player_id=?").params(MAX, player).update();
         return view(player);
     }
 
