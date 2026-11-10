@@ -82,3 +82,10 @@ test('fishing pace panel reads the read-only pace endpoint and summarises the la
     '쉬어가기 1회 (1명) · 경고 3회 (2명)');
   assert.equal(paceSummary([{ kind: 'OTHER', count: 9, players: 9 }]), '최근 24시간 기록 없음');
 });
+
+test('fishing pace release posts the player with a reason and an idempotency key', async () => {
+  const calls = [];
+  const api = fishingAdminApi(async (...args) => { calls.push(args); return { changed: true }; }, () => 'k9');
+  assert.deepEqual(await api.releasePace('p 1', '오탐 구제'), { changed: true });
+  assert.deepEqual(calls[0], ['POST', '/admin/fishing/pace/p%201/release', { reason: '오탐 구제' }, 'k9']);
+});

@@ -53,10 +53,10 @@
 | 의심 신호 | `RATE_60M_HIGH` 최근 60분 | 160 초과 | 경고 |
 | 의심 신호 | `CONTINUOUS_LONG` 이어 낚은 시간 | 120분 이상 | 경고 |
 | 의심 신호 | `SUCCESS_HIGH` 최근 40번 던지기 성공률 | 98% 이상 | 경고 |
-| 의심 신호 | `REGULAR_TIMING` 최근 20번 입질→끌어올리기 간격 표준편차 / hookMs 표준편차 | 60ms / 25ms 미만 | 경고 |
+| 의심 신호 | `REGULAR_TIMING` 최근 20번 서버가 잰 반응 간격(입질→처음 당기기 · 끌어올리기) 표준편차 | 60ms 미만 | 경고 |
 
 - **경고**: 의심 신호가 하나라도 보이면 claim 응답에 `pace: { stage: "WARN", reasons, reasonText, message }`. 화면은 안내 토스트만 띄운다. 던지기는 막지 않는다.
-- **쉬어가기**: 확정 한도를 넘거나, 경고가 기억되는 동안(30분) 의심 신호가 2개 이상이면.
+- **쉬어가기**: 확정 한도를 넘거나, 경고가 기억되는 동안(30분) 많이·오래 낚음 신호(`RATE_60M_HIGH` · `CONTINUOUS_LONG`)가 있고 성공률을 뺀 의심 신호가 2개 이상이면. 성공률(`SUCCESS_HIGH`)은 잘하는 사람도 내므로 경고·기록에만 쓴다 (2026-11-10 오탐). 화면 hookMs 편차는 연타 최소 간격 때문에 사람도 고르게 나와 판정에 쓰지 않는다. 관리자 「낚시 속도 감시」에서 [해제]로 바로 풀 수 있다 (반복 횟수·경고도 초기화, 감사 기록).
   claim 응답에 `pace: { stage: "COOLDOWN", cooldownUntil, ... }`, 그 뒤 던지기는
   `429 FISH_PACE_COOLDOWN` (메시지에 사유 · 다시 던질 수 있는 시각, `details.retryAt` · `retryAfterSeconds` · `reasons`).
 - 쉬어가기 시간: 10분 → 24시간 안에 또 걸리면 20 → 40 → 80 → 최대 120분. **시간이 지나면 저절로 풀린다.**
@@ -87,7 +87,7 @@
 | session-gap-minutes | `FISH_GUARD_SESSION_GAP_MINUTES` | 10 |
 | continuous-warn-minutes / continuous-max-minutes | `FISH_GUARD_CONTINUOUS_WARN_MINUTES` / `_MAX_MINUTES` | 120 / 240 |
 | success-sample / success-warn-rate | `FISH_GUARD_SUCCESS_SAMPLE` / `_WARN_RATE` | 40 / 0.98 |
-| timing-sample / timing-warn-stddev-ms / hook-warn-stddev-ms | `FISH_GUARD_TIMING_SAMPLE` / `_TIMING_WARN_STDDEV_MS` / `_HOOK_WARN_STDDEV_MS` | 20 / 60 / 25 |
+| timing-sample / timing-warn-stddev-ms | `FISH_GUARD_TIMING_SAMPLE` / `_TIMING_WARN_STDDEV_MS` | 20 / 60 |
 | warning-memory-minutes | `FISH_GUARD_WARNING_MEMORY_MINUTES` | 30 |
 | cooldown-base-minutes / cooldown-max-minutes | `FISH_GUARD_COOLDOWN_BASE_MINUTES` / `_MAX_MINUTES` | 10 / 120 |
 
