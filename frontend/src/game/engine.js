@@ -1725,7 +1725,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     }
   }
   const onKeyUp = (e) => { keys.delete(e.code); if (ui.get().authExpired) return; if (mode === 'world' && seaFishing.active && !ui.get().chatOpen && !isTextEntry(e.target) && e.code === 'Space') seaFishing.release(); if (mode === 'mini') mini.keyUp(e.code); if (e.code === 'KeyE') coop.release(true); };
-  const onBlur = () => { worldFocused=false; keys.clear(); stick=null; cancelCanvasDrag(); coop.release(); if (seaFishing.active) endSeaFishing(); if (mode === 'mini') mini?.cancelInput?.(); };
+  const onBlur = () => { worldFocused=false; keys.clear(); stick=null; cancelCanvasDrag(); coop.release(); if (seaFishing.active) seaFishing.cancelInput(); if (mode === 'mini') mini?.cancelInput?.(); };
   const onFocus = () => { worldFocused=true; };
   const onWheel = (e) => {
     if (ui.get().authExpired) return;
