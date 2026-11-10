@@ -23,7 +23,6 @@ workflow:
 stages:
   - test
   - deploy
-  - sync
 
 .test:
   stage: test
@@ -488,7 +487,7 @@ nightly-master-promotion:
     - ec2-test
   interruptible: false
   # Keep the watcher alive through the MR pipeline so failures are diagnosed and retried immediately.
-  timeout: 1h
+  timeout: 2h
   cache: []
   rules:
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $NIGHTLY_MASTER_PROMOTION == "true"'
@@ -531,21 +530,6 @@ deploy-agents:
   cache: []
   script:
     - bash "$CI_PROJECT_DIR/agents/ops/install-ec2.sh"
-
-# A successful production deployment is immediately merged back into develop.
-# The merged master commit owns the script so automation fixes take effect on the same deployment.
-master-develop-backmerge:
-  stage: sync
-  image: node:22-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd
-  tags:
-    - ec2-test
-  interruptible: false
-  timeout: 5m
-  cache: []
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "master" && $CI_PIPELINE_SOURCE == "push"'
-  script:
-    - node scripts/master-develop-backmerge.mjs
 
 # 빌드 결과(dist · jar)는 GitLab artifact 로 올리지 않는다. SSAFY GitLab 이 크기 초과(413)로 거절한다.
 # 빌드 잡이 deploy/oracle-test/stage.sh 로 서버의 파이프라인 전용 폴더에 바로 보내고, deploy 잡은 그 폴더를 켠다.

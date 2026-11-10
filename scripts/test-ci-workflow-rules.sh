@@ -2,7 +2,10 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-pipeline="$root/.gitlab/ci/pipeline.yml"
+pipeline_source="$root/.gitlab/ci/pipeline.yml"
+pipeline="$(mktemp)"
+trap 'rm -f "$pipeline"' EXIT
+tr -d '\r' < "$pipeline_source" > "$pipeline"
 workflow="$(sed -n '/^workflow:/,/^stages:/p' "$pipeline" | tr -d '\r')"
 
 require_rule() {
@@ -64,21 +67,13 @@ grep -Fq 'TEST_MODE: related' <<<"$backend_mr" || { echo "backend-test must use 
 grep -Fq 'bash scripts/run-backend-tests.sh "$TEST_MODE"' "$pipeline" || { echo "single-job backend run missing" >&2; exit 1; }
 grep -Fq "git show FETCH_HEAD:frontend/scripts/run-tests.mjs" <<<"$frontend" || { echo "frontend-test must use develop's selector" >&2; exit 1; }
 
-# A successful master deployment is followed by a guarded master -> develop backmerge.
-deploy_stage_line="$(grep -n '^  - deploy$' "$pipeline" | cut -d: -f1)"
-sync_stage_line="$(grep -n '^  - sync$' "$pipeline" | cut -d: -f1)"
-[[ -n "$deploy_stage_line" && -n "$sync_stage_line" && "$deploy_stage_line" -lt "$sync_stage_line" ]] || {
-  echo "sync stage must run after deploy" >&2
+# Master pushes deploy only. The nightly coordinator owns backmerge-before-promotion ordering.
+if grep -Fq 'master-develop-backmerge:' "$pipeline"; then
+  echo "master push must not trigger immediate develop backmerge" >&2
   exit 1
-}
-backmerge="$(sed -n '/^master-develop-backmerge:/,$p' "$pipeline" | tr -d '\r')"
-grep -Fq '  stage: sync' <<<"$backmerge" || { echo "master backmerge must use the sync stage" >&2; exit 1; }
-grep -Fq "    - if: '\$CI_COMMIT_BRANCH == \"master\" && \$CI_PIPELINE_SOURCE == \"push\"'" <<<"$backmerge" || {
-  echo "master backmerge push rule missing" >&2
-  exit 1
-}
-grep -Fq 'node scripts/master-develop-backmerge.mjs' <<<"$backmerge" || {
-  echo "master backmerge must run the script from the deployed master commit" >&2
+fi
+grep -Fq "import { runMasterBackmerge } from './master-develop-backmerge.mjs';" "$root/scripts/nightly-master-promotion.mjs" || {
+  echo "nightly promotion must coordinate the master backmerge" >&2
   exit 1
 }
 
