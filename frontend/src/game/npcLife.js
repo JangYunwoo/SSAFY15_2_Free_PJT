@@ -79,20 +79,27 @@ export function pointAlong(path, d) {
   return { x: end.x, z: end.z, heading: null, done: true };
 }
 
+// 주민 길찾기에 한 프레임(12ms 안에 부른 것끼리)에 쓰는 시간 (ms) · 계획표를 받은 직후 주민 여럿의 긴 길을 한꺼번에 찾느라 1.5초 멈추지 않게
+export const PATH_BUDGET_MS = 4;
+const PATH_FRAME_MS = 12;
+
 export class NpcLife {
   // load(day) → Promise<{ day, days: { [day]: { code: entries } }, holds, linesVersion }> · spot(id) → {x,z}|null
   // canWalk · route(canWalk, from, to) → [{x,z}]|null · speed: 초당 거리 · now() → 서버 시각 ms
+  // routeSearch(canWalk, from, to) (선택): route 를 나눠 돌리는 제너레이터 (navigation.routeSearch) → 한 프레임에 PATH_BUDGET_MS 씩만
   // onHolds({ code: until }) · onLines(version): 계획표와 같이 오는 멈춤 · 혼잣말 버전 (늦게 들어온 화면)
   // onCompanions({ code: { from, act, place, follow, x?, z?, yaw?, on? } }): 지금 누군가와 같이 다니는 주민 (실시간 동기화 S6)
   // onPeople({ code: { name, ui } }): 계획표와 같이 오는 주민 목록 (8단계 — 미니 놀이 주인을 주민으로 세움) · spots: 데이터 생활 지점 (world.json)
   // ready() → 지도가 다 지어졌나 (섬을 짓는 동안은 장식이 길을 막아 화면마다 길이 달라질 수 있음 → 그동안은 길을 안 만듦)
-  constructor({ load, spot, canWalk, route, speed, now, onHolds, onCompanions, onLines, onPeople, ready = () => true }) {
-    Object.assign(this, { load, spot, canWalk, route, speed, now, onHolds, onCompanions, onLines, onPeople, ready });
+  constructor({ load, spot, canWalk, route, routeSearch = null, speed, now, onHolds, onCompanions, onLines, onPeople, ready = () => true, clock = () => performance.now() }) {
+    Object.assign(this, { load, spot, canWalk, route, routeSearch, speed, now, onHolds, onCompanions, onLines, onPeople, ready, clock });
     this.spots = {};         // 데이터 생활 지점 (계획표와 같이 옴)
     this.days = new Map();   // 섬 날짜 → { code: entries }
     this.pending = new Set();
     this.failedAt = new Map(); // 날짜 → 실패한 서버 시각 (잠시 뒤 다시)
     this.paths = new Map();  // "from>at" → 꺾인 길 (지점끼리라 화면마다 같음)
+    this.searches = new Map(); // "from>at" → 찾는 중인 길 (routeSearch 제너레이터)
+    this.sliceAt = -Infinity; this.sliceUsed = 0;
   }
 
   // 그 날 계획표가 없으면 받아 옴 (받으면 그 날과 다음 날이 같이 옴)
@@ -122,6 +129,7 @@ export class NpcLife {
     this.ensure(d);
   }
 
+  // 꺾인 길 · 아직 찾는 중이면 { pending: true, from, to } (routeSearch 가 있을 때 · 다음 프레임에 이어서 찾음)
   path(from, at) {
     const key = `${from}>${at}`;
     if (this.paths.has(key)) return this.paths.get(key);
@@ -130,13 +138,34 @@ export class NpcLife {
     if (b) {
       if (!a || Math.hypot(a.x - b.x, a.z - b.z) < 0.05) path = [b];
       else if (clearSegment(this.canWalk, a, b)) path = [a, b];
-      else {
+      else if (this.routeSearch) {
+        let search = this.searches.get(key);
+        if (!search) this.searches.set(key, (search = this.routeSearch(this.canWalk, a, b)));
+        const r = this.advance(search);
+        if (!r.done) return { pending: true, from: a, to: b };
+        this.searches.delete(key);
+        path = r.value?.length ? [a, ...r.value] : [b];
+      } else {
         const r = this.route(this.canWalk, a, b);
         path = r?.length ? [a, ...r] : [b];
       }
     }
     this.paths.set(key, path);
     return path;
+  }
+
+  // 길찾기 제너레이터를 이번 프레임에 남은 시간만큼 돌림 (PATH_FRAME_MS 안에 부른 것끼리 PATH_BUDGET_MS 를 나눠 씀)
+  advance(search) {
+    const t = this.clock();
+    if (t - this.sliceAt > PATH_FRAME_MS) { this.sliceAt = t; this.sliceUsed = 0; }
+    let r = { done: false };
+    while (this.sliceUsed < PATH_BUDGET_MS) {
+      const t0 = this.clock();
+      r = search.next();
+      this.sliceUsed += this.clock() - t0;
+      if (r.done) break;
+    }
+    return r;
   }
 
   // 지금(서버 시각 ms) 이 주민이 있어야 할 자리 · 동작 → { x, z, heading, moving, anim, entry, day } | null (계획표가 아직 없음)
@@ -148,6 +177,8 @@ export class NpcLife {
     if (!e || !this.ready()) return null;
     const path = this.path(e.from, e.at);
     if (!path) return null;
+    // 길을 찾는 중: 그 구간 출발 자리에 서 있음 (null 이면 주민이 집으로 가는 길을 또 찾음 · 몇 프레임 뒤 제자리로 합류)
+    if (path.pending) { const p = pointAlong([path.from, path.to], 0); return { x: p.x, z: p.z, heading: p.heading, moving: false, anim: null, entry: e, day, minute, pending: true }; }
     const p = pointAlong(path, ((minute - e.start) / ISLAND_PER_SEC) * this.speed);
     return { x: p.x, z: p.z, heading: p.heading, moving: !p.done, anim: p.done ? e.anim : null, entry: e, day, minute };
   }
