@@ -6,7 +6,7 @@
 export const AQUARIUMS = {
   aquarium_small: { capacity: 3, maxCm: 40, name: '작은 수족관', inner: { w: 0.78, h: 0.42, d: 0.5, y0: 0.62 } },
   aquarium_medium: { capacity: 6, maxCm: 100, name: '중간 수족관', inner: { w: 1.7, h: 0.5, d: 0.56, y0: 0.6 } },
-  aquarium_large: { capacity: 10, maxCm: Infinity, name: '큰 수족관', inner: { w: 2.62, h: 0.58, d: 0.6, y0: 0.58 } },
+  aquarium_large: { capacity: 10, maxCm: Infinity, name: '큰 수족관', inner: { w: 2.62, h: 0.95, d: 0.6, y0: 0.5 } }, // 큰 물고기(새치 · 참치)가 줄지 않게 높게
 };
 export const isAquarium = (itemId) => !!AQUARIUMS[itemId];
 export const aquariumCapacity = (itemIds) => itemIds.reduce((n, id) => n + (AQUARIUMS[id]?.capacity || 0), 0);
@@ -93,28 +93,95 @@ export function seedOf(id) {
  *  (큰 수족관 폭 2.62m 에 흑새치 350cm 가 1.75m 로 들어가는 비율). 너무 작으면 FISH_MIN_M, 수조보다 크면(예전 데이터) 폭 70% 로 자름
  */
 export const FISH_SCALE = 0.5;
+export const FISH_POWER = 0.7;
 export const FISH_MIN_M = 0.06;
-export function fishLength(lengthCm, inner) {
-  const real = (Number(lengthCm) || 20) / 100 * FISH_SCALE;
-  return Math.max(FISH_MIN_M, Math.min(inner.w * 0.7, real));
+export const SAND_M = 0.05; // 바닥 모래 두께 (물고기는 그 위에서만)
+
+// 체형(서버 fish_species.shape)별 사는 모습: 헤엄(swim) · 바닥을 기어다님(bottom: 게 · 새우 · 문어) · 바닥에 누움(lie: 넙치 · 가자미)
+const BOTTOM_SHAPES = new Set(['crab', 'shrimp', 'octopus']);
+const LYING_SHAPES = new Set(['flat']);
+export function fishHabit(shape) {
+  if (BOTTOM_SHAPES.has(shape)) return 'bottom';
+  if (LYING_SHAPES.has(shape)) return 'lie';
+  return 'swim';
 }
 
 /**
- * t 초에 물고기가 있을 자리 { x, y, z, heading } — 수조 안쪽(몸 길이 반만큼 여유를 둔 상자) 밖으로 절대 나가지 않음.
- *  리사주 곡선이라 늘 부드럽게 오가고 벽에서 되돌아 옴. heading: 머리(+X) 방향 회전 (y 축)
+ * 물고기 크기 (m): 실제 길이 × FISH_SCALE 를 따르되 수조를 뚫지 않게 줄임.
+ *  dims = 모형의 길이 1 당 크기 {x: 1(머리→꼬리), y: 높이, z: 폭} (누운 물고기는 누운 뒤 크기). 개복치처럼 몸이 높으면 높이로 줄어듦.
+ *  바닥 생물은 돌아도 벽에 닿지 않게 길이 · 폭 중 큰 쪽을 수조 깊이에 맞춤.
+ *  → { length, height, width }
  */
-export function swimPose(seed, t, inner, length = 0.2) {
+export function fishSize(lengthCm, inner, dims = { x: 1, y: 0.5, z: 0.3 }, habit = 'swim') {
+  // 100cm = FISH_SCALE(m). 작은 물고기도 보이게 0.7 제곱으로 (길수록 크게는 그대로: 8cm 9cm · 40cm 26cm · 100cm 50cm · 320cm 113cm)
+  const real = FISH_SCALE * Math.pow((Number(lengthCm) || 20) / 100, FISH_POWER);
+  const x = dims.x || 1, y = Math.max(dims.y || 0, 1e-6), z = Math.max(dims.z || 0, 1e-6);
+  const limits = [real, inner.w * 0.7 / x, (inner.h - SAND_M) * 0.85 / y, inner.d * 0.9 / z];
+  if (habit !== 'swim') limits.push(Math.min(inner.w, inner.d) * 0.9 / Math.max(x, z));
+  const s = Math.max(FISH_MIN_M, Math.min(...limits));
+  return { length: s * x, height: s * y, width: s * z };
+}
+
+/** 몸 길이만 (예전 호출용) */
+export const fishLength = (lengthCm, inner) => fishSize(lengthCm, inner).length;
+
+/**
+ * 헤엄치는 물고기: t 초의 자리 { x, y, z, heading } — 머리 · 꼬리 · 등 · 배가 수조 밖으로 절대 나가지 않음.
+ *  리사주 곡선이라 늘 부드럽게 오가고 벽에서 되돌아 옴. heading: 머리(+X) 방향 회전 (y 축).
+ *  수조 깊이보다 긴 물고기는 앞뒤 벽에 닿지 않을 만큼만 비스듬히 돈다.
+ */
+export function swimPose(seed, t, inner, length = 0.2, height = length * 0.5, lane = null) {
+  const half = length / 2;
   const mx = Math.max(0, inner.w / 2 - length * 0.6), mz = Math.max(0, inner.d / 2 - length * 0.35);
-  const my = Math.max(0, inner.h / 2 - length * 0.3);
+  const water = inner.h - SAND_M, bottom = inner.y0 + SAND_M;
+  // 높이 범위: 몸이 물 안에 들어가는 곳. 여러 마리면 마리마다 다른 층(lane)을 써서 서로 덜 겹침
+  let lo = bottom + height / 2, hi = inner.y0 + inner.h - height / 2;
+  if (hi < lo) lo = hi = bottom + water / 2;
+  if (lane && lane.n > 1) {
+    const step = water / lane.n, c = bottom + step * (lane.i + 0.5);
+    const center = Math.max(lo, Math.min(hi, c));
+    const r = Math.max(0, step / 2 - height / 4);
+    lo = Math.max(lo, center - r); hi = Math.min(hi, center + r);
+  }
   const sp = 0.18 + seed * 0.14, ph = seed * 6.283;
-  const fx = (a) => Math.sin(a * sp + ph);
-  const x = mx * fx(t), z = mz * Math.sin(t * sp * 1.7 + ph * 2.3);
-  const y = inner.y0 + inner.h / 2 + my * 0.7 * Math.sin(t * sp * 0.9 + ph * 3.1);
-  // 다음 순간 자리 쪽을 봄
-  const dt = 0.05;
-  const nx = mx * fx(t + dt), nz = mz * Math.sin((t + dt) * sp * 1.7 + ph * 2.3);
-  const heading = Math.atan2(-(nz - z), nx - x || 1e-6);
+  const at = (a) => ({ x: mx * Math.sin(a * sp + ph), z: mz * Math.sin(a * sp * 1.7 + ph * 2.3) });
+  const { x, z } = at(t);
+  const y = (lo + hi) / 2 + (hi - lo) / 2 * 0.7 * Math.sin(t * sp * 0.9 + ph * 3.1);
+  // 다음 순간 자리 쪽을 봄 · 앞뒤 벽까지 남은 만큼만 기울임
+  const n = at(t + 0.05);
+  const dx = n.x - x, dz = n.z - z;
+  const room = Math.max(0, inner.d / 2 - Math.abs(z));
+  const maxOff = half > 0 ? Math.asin(Math.min(1, room / half)) : Math.PI / 2;
+  const off = Math.max(-maxOff, Math.min(maxOff, Math.atan2(-dz, Math.abs(dx) || 1e-6)));
+  const heading = dx >= 0 ? off : Math.PI - off;
   return { x, y, z, heading };
+}
+
+/**
+ * 바닥 생물 · 누운 물고기: 모래 위에서 천천히 돌아다님 (누운 물고기는 더 느림). 어느 쪽을 봐도 벽에 닿지 않게 몸 반지름만큼 여유.
+ */
+export function crawlPose(seed, t, inner, size, habit = 'bottom') {
+  const r = Math.max(size.length, size.width) / 2;
+  const mx = Math.max(0, inner.w / 2 - r), mz = Math.max(0, inner.d / 2 - r);
+  const sp = (habit === 'lie' ? 0.025 : 0.06) + seed * 0.04, ph = seed * 6.283;
+  const at = (a) => ({ x: mx * Math.sin(a * sp + ph), z: mz * Math.sin(a * sp * 1.3 + ph * 2.1) });
+  const { x, z } = at(t), n = at(t + 0.2);
+  const heading = Math.atan2(-(n.z - z), (n.x - x) || 1e-6);
+  return { x, y: inner.y0 + SAND_M + size.height / 2, z, heading };
+}
+
+/** 체형에 맞는 자리. lane = {i, n}: 헤엄치는 물고기 중 몇 번째인지 (크기 순으로 아래층부터) */
+export function fishPose(seed, t, inner, size, habit = 'swim', lane = null) {
+  return habit === 'swim' ? swimPose(seed, t, inner, size.length, size.height, lane) : crawlPose(seed, t, inner, size, habit);
+}
+
+/** 한 수조의 헤엄치는 물고기에 층 나누기: 큰 물고기부터 아래층 → [{i, n} | null] (바닥 생물은 null) */
+export function swimLanes(fish) {
+  const swimmers = fish.map((f, k) => ({ k, h: f.size.height, id: String(f.id) })).filter((_, k) => fish[k].habit === 'swim')
+    .sort((a, b) => (b.h - a.h) || (a.id < b.id ? -1 : 1));
+  const out = fish.map(() => null);
+  swimmers.forEach((s, i) => { out[s.k] = { i, n: swimmers.length }; });
+  return out;
 }
 
 /** 카메라(또는 플레이어)와 떨어진 거리로 보기 수준: full(매 프레임) · slow(4프레임에 한 번) · hidden(물고기 숨김) */

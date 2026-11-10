@@ -3,8 +3,8 @@
 //  물고기는 집에 들어갈 때 수족관 API 로 받은 목록을 setFish(list) 로 넣는다 (interior.setAquariumFish).
 //  헤엄은 userData.tick(t, viewer): 멀면 덜 자주 움직이고, 아주 멀면 물고기를 숨긴다 (aquariumLod)
 import { THREE, box, cylinder, toonMat, glass, glowMat } from './kit.js';
-import { AQUARIUMS, swimPose, fishLength, fishSlots, seedOf, aquariumLod, GRADE_GLOW } from '../aquariumSwim.js';
-import { makeSeaFishModel } from '../seaFishModel.js';
+import { AQUARIUMS, fishPose, fishSize, fishHabit, fishSlots, swimLanes, seedOf, aquariumLod, GRADE_GLOW } from '../aquariumSwim.js';
+import { aquariumFishModel } from '../aquariumFish.js';
 
 const _world = new THREE.Vector3();
 
@@ -20,11 +20,15 @@ export function fallbackFish(color = '#f2a65a') {
   return g;
 }
 
-function fishModel(f) {
+// 어종 모형 (aquariumFish.js: 낚을 때 보는 그림체 · 모든 어종 · 체형). 못 만들면 기본 물고기
+function fishModel(f, habit) {
   try {
-    return makeSeaFishModel(f.speciesCode);
+    return aquariumFishModel(f, habit);
   } catch {
-    return fallbackFish(f.color || '#f2a65a');
+    const g = fallbackFish(f.color || '#f2a65a');
+    g.scale.setScalar(1 / 1.35); // 기본 물고기 길이 약 1.35 (몸 1 + 꼬리) → 1
+    g.userData.dims = { x: 1, y: 0.41, z: 0.24 };
+    return g;
   }
 }
 
@@ -77,20 +81,26 @@ function build(g, item) {
     school.clear();
     fish = fitSlots(list, spec.capacity).map((f) => {
       const holder = new THREE.Group();
-      const model = fishModel(f);
-      const len = fishLength(f.lengthCm, inner);
-      model.scale.setScalar(len / 1.44);
-      holder.add(model);
+      const habit = fishHabit(f.shape);
+      const model = fishModel(f, habit);
+      const size = fishSize(f.lengthCm, inner, model.userData.dims, habit);
+      const outer = new THREE.Group(); // 모형 안쪽 크기(1/1.24 등)는 그대로 두고 바깥에서 실제 길이로
+      outer.scale.setScalar(size.length);
+      outer.add(model);
+      holder.add(outer);
       const glowColor = GRADE_GLOW[f.grade];
-      if (glowColor) { // 높은 등급은 몸 뒤에 은은한 빛
-        const glow = new THREE.Mesh(new THREE.SphereGeometry(Math.min(len * 0.45, inner.h * 0.45), 10, 8),
-          toonMat({ color: glowColor, emissive: glowColor, emissiveIntensity: 0.6, transparent: true, opacity: 0.22, depthWrite: false }));
+      if (glowColor) { // 높은 등급은 몸 둘레에 은은한 빛 (몸을 가리지 않게 몸 높이 정도 · 옅게)
+        const glow = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.03, size.height * 0.45), 10, 8),
+          toonMat({ color: glowColor, emissive: glowColor, emissiveIntensity: 0.8, transparent: true, opacity: 0.16, depthWrite: false }));
+        glow.scale.x = Math.max(1, size.length / Math.max(size.height, 1e-6) * 0.8);
         holder.add(glow);
       }
-      holder.userData = { id: f.id, len, seed: seedOf(f.id), fallback: !!model.userData.fallback };
+      holder.userData = { id: f.id, size, habit, seed: seedOf(f.id), fallback: !!model.userData.fallback };
       school.add(holder);
       return holder;
     });
+    const lanes = swimLanes(fish.map((h) => h.userData));
+    fish.forEach((h, i) => { h.userData.lane = lanes[i]; });
     g.userData.fishCount = fish.length;
     place(0, true);
   };
@@ -98,7 +108,7 @@ function build(g, item) {
 
   function place(t) {
     for (const h of fish) {
-      const p = swimPose(h.userData.seed, t, inner, h.userData.len);
+      const p = fishPose(h.userData.seed, t, inner, h.userData.size, h.userData.habit, h.userData.lane);
       h.position.set(p.x, p.y, p.z);
       h.rotation.y = p.heading;
     }

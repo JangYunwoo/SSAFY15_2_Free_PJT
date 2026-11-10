@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { AQUARIUMS, aquariumCapacity, assignFish, swimPose, fishLength, seedOf, aquariumLod, AQUARIUM_LOD,
-  fishSlots, packFish, canAddFish, smallestTankFor, SLOT_STEPS, BIGGEST_SLOTS, FISH_SCALE } from '../src/game/aquariumSwim.js';
+  fishSlots, packFish, canAddFish, smallestTankFor, SLOT_STEPS, BIGGEST_SLOTS, FISH_SCALE,
+  fishSize, fishHabit, fishPose, swimLanes, SAND_M } from '../src/game/aquariumSwim.js';
+import { aquariumFishModel } from '../src/game/aquariumFish.js';
 import { pendingKeys } from '../src/game/pendingKeys.js';
 import { BOAT_AQUARIUM_ERROR, friendlyError } from '../src/api/boatAquariumApi.js';
 import { dockView } from '../src/game/boatDock.js';
@@ -60,7 +62,10 @@ test('못 나누는 예전 데이터도 물고기를 버리지 않고, 넘치면
 test('보이는 크기: 모든 수족관이 같은 비율이라 큰 물고기가 더 크게 보인다', () => {
   const { inner } = AQUARIUMS.aquarium_large;
   assert.equal(fishLength(100, inner), 100 / 100 * FISH_SCALE);
-  assert.ok(fishLength(350, inner) > fishLength(100, inner) * 3);
+  const tuna = { x: 1, y: 0.47, z: 0.29 }; // 참치 · 새치 체형 (모형 크기)
+  assert.ok(fishSize(350, inner, tuna).length > fishSize(100, inner, tuna).length * 2, '흑새치 350cm 는 100cm 물고기보다 2배 넘게');
+  assert.ok(fishSize(8, inner, tuna).length > 0.08, '8cm 송사리도 보이는 크기');
+  for (const [a, b] of [[8, 30], [30, 60], [60, 100], [100, 200]]) assert.ok(fishSize(a, inner, tuna).length < fishSize(b, inner, tuna).length, `${a} < ${b}`);
   assert.ok(fishLength(350, inner) <= inner.w * 0.7);
   // 넣을 수 있는 가장 큰 물고기도 수조 폭 안
   for (const { maxCm, inner: tank } of Object.values(AQUARIUMS)) {
@@ -105,9 +110,84 @@ test('수족관 모형: 수족관 3종이 가구 모형에 있고, 물고기 모
   const index = read('../src/game/furnitureModels/index.js');
   assert.match(index, /\.\.\.AQUARIUM_MODELS/);
   for (const id of Object.keys(AQUARIUMS)) assert.match(src, new RegExp(`${ITEMS[id].style}: build`));
-  assert.match(src, /catch \{\s*return fallbackFish\(/);
+  assert.match(src, /catch \{\s*const g = fallbackFish\(/);
+  assert.match(src, /return aquariumFishModel\(f, habit\)/, '모든 어종 · 체형 그림 (수산시장 6종 모형이 아님)');
   assert.match(src, /fitSlots\(list, spec\.capacity\)/);
   assert.match(src, /school\.visible = lod !== 'hidden'/);
+});
+
+// ---------- 어종 모습 · 체형별 움직임 ----------
+
+// 서버 fish_species.shape 에 있는 체형 전부
+const SHAPES = ['stout', 'deep', 'tuna', 'stream', 'shrimp', 'squid', 'slender', 'flat', 'crab', 'shark', 'octopus', 'goby', 'eel', 'round', 'grouper', 'catfish'];
+
+test('체형별 사는 모습: 게 · 새우 · 문어는 바닥, 넙치는 누움, 나머지는 헤엄', () => {
+  assert.deepEqual(['crab', 'shrimp', 'octopus'].map(fishHabit), ['bottom', 'bottom', 'bottom']);
+  assert.equal(fishHabit('flat'), 'lie');
+  for (const s of ['tuna', 'shark', 'eel', 'squid', 'round', undefined]) assert.equal(fishHabit(s), 'swim');
+});
+
+test('모든 체형이 실제 모형으로 그려지고 (기본 물고기 아님) 길이 1 · 가운데 원점으로 맞춰짐', () => {
+  for (const shape of SHAPES) {
+    const habit = fishHabit(shape);
+    const g = aquariumFishModel({ speciesCode: 'TEST_' + shape, shape, color: '#88aacc' }, habit);
+    assert.ok(!g.userData.fallback, shape);
+    const { x, y, z } = g.userData.dims;
+    assert.equal(x, 1);
+    assert.ok(y > 0 && z > 0, `${shape} ${y} ${z}`);
+    if (habit === 'lie') assert.ok(y < z, '넙치는 누워서 납작 (높이 < 폭)');
+  }
+});
+
+test('어떤 체형 · 크기 · 수조라도 머리 · 꼬리 · 등 · 배가 수조 밖으로 안 나감 (개복치처럼 높은 물고기 포함)', () => {
+  const tall = { x: 1, y: 1.1, z: 0.3 }; // 개복치처럼 키가 큰 몸
+  const dimsList = SHAPES.map((shape) => [shape, aquariumFishModel({ speciesCode: 'TEST_' + shape, shape, color: '#888888' }, fishHabit(shape)).userData.dims]);
+  dimsList.push(['round', tall]);
+  for (const [name, { inner, maxCm }] of Object.entries(AQUARIUMS)) {
+    for (const [shape, dims] of dimsList) {
+      const habit = fishHabit(shape);
+      for (const cm of [5, 40, Math.min(maxCm, 120), Math.min(maxCm, 420)]) {
+        const size = fishSize(cm, inner, dims, habit);
+        assert.ok(size.height <= inner.h - SAND_M + 1e-9, `${name} ${shape} ${cm}cm 높이 ${size.height}`);
+        for (const id of ['a', 'zz', 'fish-7']) {
+          for (let t = 0; t < 300; t += 0.41) {
+            const lane = habit === 'swim' ? { i: (t | 0) % 3, n: 3 } : null; // 층을 나눠도 수조 안
+            const p = fishPose(seedOf(id), t, inner, size, habit, lane);
+            const c = Math.cos(p.heading), s = Math.sin(p.heading), hl = size.length / 2;
+            // 머리 · 꼬리 끝 (heading 회전: 로컬 +X → (cos, -sin))
+            for (const k of [1, -1]) {
+              assert.ok(Math.abs(p.x + k * c * hl) <= inner.w / 2 + 1e-6, `${name} ${shape} ${cm}cm x`);
+              assert.ok(Math.abs(p.z - k * s * hl) <= inner.d / 2 + 1e-6, `${name} ${shape} ${cm}cm z ${p.z} ${p.heading}`);
+            }
+            assert.ok(p.y - size.height / 2 >= inner.y0 + SAND_M - 1e-6, `${name} ${shape} 모래 아래`);
+            assert.ok(p.y + size.height / 2 <= inner.y0 + inner.h + 1e-6, `${name} ${shape} 물 위`);
+            if (habit !== 'swim') assert.ok(Math.abs(p.y - (inner.y0 + SAND_M + size.height / 2)) < 1e-9, '바닥 생물은 모래 위');
+          }
+        }
+      }
+    }
+  }
+});
+
+test('헤엄치는 물고기는 마리마다 다른 층 (큰 물고기부터 아래) · 바닥 생물은 층 없음', () => {
+  const fish = [
+    { id: 'small', habit: 'swim', size: { height: 0.05 } },
+    { id: 'crab', habit: 'bottom', size: { height: 0.04 } },
+    { id: 'big', habit: 'swim', size: { height: 0.4 } },
+  ];
+  assert.deepEqual(swimLanes(fish), [{ i: 1, n: 2 }, null, { i: 0, n: 2 }]);
+  const { inner } = AQUARIUMS.aquarium_large;
+  const ys = [0, 1, 2].map((i) => fishPose(0.3, 5, inner, { length: 0.3, height: 0.1, width: 0.05 }, 'swim', { i, n: 3 }).y);
+  assert.ok(ys[0] < ys[1] && ys[1] < ys[2], '층마다 높이가 다름');
+});
+
+test('보이는 크기는 실제 길이를 따르되, 몸이 높은 물고기는 수조 높이에 맞춰 줄어듦', () => {
+  const { inner } = AQUARIUMS.aquarium_large;
+  const slim = fishSize(100, inner, { x: 1, y: 0.3, z: 0.2 });
+  assert.equal(slim.length, 0.5);
+  const tall = fishSize(250, inner, { x: 1, y: 1.1, z: 0.3 });
+  assert.ok(tall.height <= (inner.h - SAND_M) * 0.85 + 1e-9);
+  assert.ok(tall.length < 1.25, '그대로면 1.25m 인데 높이 때문에 줄어듦');
 });
 
 // ---------- 중복 요청 · 안내 ----------

@@ -16,7 +16,7 @@
 | 보트 위 낚시 | `FishingBoatService.boatSpot` (place `boat` · 속도 0.3 이하) · `checkStillAboard` (내리면 무효) · `boatFishing.js` | 그대로 + 서버 물 지도 검사 + 낚는 중 움직이면 무효 |
 | 물고기 | `sea_fish_catches` (상태 `OWNED` · `SOLD` · `BUSINESS` …) · 가방 · 도감 · 판매 (모두 `status='OWNED'` 만 팖) | 상태 `AQUARIUM` 을 더함. 판매는 손대지 않아도 막힘 |
 | 수족관 가구 | `shared/items.json` 가구 · `placed_assets` · `PUT /spaces/{id}/placements` (주인만 · layoutVersion) · 방문자 읽기 전용 | 가구 3종 (작은 · 중간 · 큰 수족관) 추가 |
-| 수족관 물고기 모양 | `seaFishModel.makeSeaFishModel` · 가구 `userData.tick` | 수조 안에서만 헤엄. 못 만들면 기본 물고기 |
+| 수족관 물고기 모양 | `caughtFishMesh.buildCaughtFish` (낚을 때 보는 그림체 · 체형 16가지 · 어종별 생김새) · 가구 `userData.tick` | `aquariumFish.js` 가 길이 1 로 맞춰 어종마다 한 번 만들고 복사. 못 만들면 기본 물고기 |
 | 중복 요청 | `BusinessOperations.execute` (같은 키 = 같은 응답) + 조건부 UPDATE | 보트 꺼내기 · 물고기 넣기/꺼내기 |
 | 관리자 | 관리자 `FishingAdmin` 화면 · `/api/v1/admin/fishing` | "보트 · 수족관" 칸 추가 |
 
@@ -49,6 +49,7 @@
 | 낚는 중 "움직였다" | 0.3 × 3 = 0.9 넘음 | `FishingBoatService.MOVED_FACTOR` |
 | 수족관 칸 수 | 작은 3 · 중간 6 · 큰 10 칸 | `AquariumRules.CAPACITY` · `aquariumSwim.js` `AQUARIUMS` · `items.json` `aquarium` |
 | 수족관 가격 · 크기 | 900냥 1×1 · 1800냥 2×1 · 3200냥 3×1 | `shared/items.json` |
+| 큰 수족관 물 높이 | 0.95m (작은 · 중간 0.42 · 0.5m) | `aquariumSwim.js` `AQUARIUMS.inner` |
 | 멀리 있는 수족관 | 9칸 넘으면 덜 자주 움직임 · 18칸 넘으면 물고기 숨김 | `aquariumSwim.js` `AQUARIUM_LOD` |
 
 ### 물고기 크기
@@ -68,7 +69,12 @@
 - 어느 수족관에 들어가는지는 서버 `AquariumRules.pack` 과 클라이언트 `aquariumSwim.packFish` 가 같은 순서로 정한다:
   큰 물고기부터 → 들어갈 수 있는 가장 작은 수족관 → 남는 칸이 적은 수족관 → 배치 순서. 다 못 넣으면 넣기(`AQUARIUM_FULL`) · 배치 저장(`AQUARIUM_NOT_EMPTY`)을 막는다.
 - 놓인 어느 수족관에도 길이가 안 맞으면 `AQUARIUM_TOO_SMALL` ("120cm 물고기는 큰 수족관에 넣을 수 있어요").
-- 화면: 모든 수족관이 같은 비율(실제 길이 × 0.5)로 그려 큰 물고기는 크게 보인다 (흑새치 350cm → 1.75m, 큰 수족관 폭 2.62m). 수족관 창은 `몇 마리 · 쓴 칸 / 전체 칸`, 물고기마다 칸 수, 못 넣는 물고기는 "너무 커요" · "자리 없음" 으로 보인다.
+- 화면 크기: 길이(m) = 0.5 × (cm/100)^0.7 — 긴 물고기일수록 크고, 작은 물고기도 보인다 (8cm → 9cm · 100cm → 50cm · 320cm → 113cm).
+  모형마다 높이 · 폭을 재서 수조 높이 · 깊이를 넘지 않게 줄인다 (개복치처럼 키 큰 물고기). 큰 수족관은 큰 물고기가 줄지 않게 물 높이 0.95m.
+- 체형별 움직임 (`aquariumSwim.fishHabit`): 게 · 새우 · 문어는 모래 위를 기어다님, 넙치 · 가자미 · 홍어(flat)는 모래 위에 누워 천천히, 나머지는 헤엄.
+  헤엄치는 물고기는 큰 것부터 아래층으로 마리마다 다른 높이(층)를 써서 덜 겹치고, 깊이보다 긴 물고기는 앞뒤 유리에 닿지 않을 만큼만 돈다.
+- 높은 등급(S+ · S · A)은 몸을 가리지 않는 옅은 빛.
+- 수족관 창은 `몇 마리 · 쓴 칸 / 전체 칸`, 물고기마다 칸 수, 못 넣는 물고기는 "너무 커요" · "자리 없음" 으로 보인다.
 
 ### 보트 상태 흐름
 ```
