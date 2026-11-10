@@ -43,7 +43,8 @@ test('후보 점수: 확률 높은 순, 고른 후보 표시, 1배인 곱한 값
 
 test('화면: 에이전트 상세에 판단 이유 패널 · 더 보기(커서) · 관리자 API', () => {
   const src = readFileSync(new URL('../admin/Agents.jsx', import.meta.url), 'utf8');
-  assert.match(src, /<DecisionPanel agent=\{agent\}/);
+  const ws = readFileSync(new URL('../admin/AgentWorkspace.jsx', import.meta.url), 'utf8');
+  assert.match(ws, /<DecisionPanel agent=\{\{ playerId: id, nickname \}\}/, '에이전트 상세 개요에 판단 이유');
   assert.match(src, /\/explanations\?limit=20/);
   assert.match(src, /before=\$\{before\}/);
   assert.match(src, /aria-label="후보별 점수"/);

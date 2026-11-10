@@ -5,6 +5,7 @@ import { askConfirm, askText } from './adminDialog.js';
 import { autoReason } from './adminActions.js';
 import { ACT_LABEL, ActionsTab, GoalsTab, MemoryTab, ONCE_OK, STAT_LABEL, placeLabel } from './AgentConsole.jsx';
 import { CardEditor } from './AgentCards.jsx';
+import { DecisionPanel } from './Agents.jsx';
 import { loadObservation } from './agentObservation.js';
 import { dutyLines } from './agentDutyUx.js';
 import {
@@ -311,12 +312,7 @@ function AgentDetail({ item, setError, onChanged, onDeleted }) {
               ))}
             </div>
           )}
-          {(raw?.decisions || []).length > 0 && (
-            <div className="ad-box">
-              <h3>왜 이렇게 했나 <small className="muted">최근 판단</small></h3>
-              <ul className="plain">{raw.decisions.slice(0, 5).map((d) => <li key={d.id || d.at}><span className="chip">{d.by === 'ai' ? 'AI' : '규칙'}</span> {d.reason} <span className="muted">→ {d.result || '진행 중'}</span></li>)}</ul>
-            </div>
-          )}
+          <div className="ad-box"><h3>왜 이렇게 했나 <small className="muted">후보별 점수 · 고른 이유</small></h3><DecisionPanel agent={{ playerId: id, nickname }} onError={setError} /></div>
           {stats && (
             <div className="ad-stats">
               {Object.entries(STAT_LABEL).map(([k, label]) => <div key={k}><small>{label}</small><b>{stats[k] ?? '-'}</b><i style={{ '--v': `${stats[k] ?? 0}%` }} /></div>)}

@@ -274,7 +274,8 @@ test('에이전트 운영 화면: 현황 · 목록(서버 페이지) · 상세 4
     + readFileSync(new URL('../admin/AgentConsole.jsx', import.meta.url), 'utf8')
     + readFileSync(new URL('../admin/agentAdminUx.js', import.meta.url), 'utf8');
   assert.match(src, /\/admin\/agents\?limit=20/);
-  assert.match(src, /AI 에이전트 유저/);
+  assert.match(src, /고쳐야 할 에이전트/);
+  assert.match(src, /판단 AI가 꺼져 있어요/, '큰 문제는 띠로');
   assert.match(src, /판단 AI/);
   assert.match(src, /\/admin\/agents\/metrics\?hours=24/);
   assert.match(src, /\/admin\/agents\/human-patterns\?days=30/);

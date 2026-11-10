@@ -21,7 +21,7 @@ import Notices from './Notices.jsx';
 import Audit from './Audit.jsx';
 import Ops from './Ops.jsx';
 import Npc from './Npc.jsx';
-import Agents, { AgentAlertsPage, AgentCandidatesPage, AgentCreatePage, AgentDialoguePage, AgentListPage, AgentWorkforcePage } from './Agents.jsx';
+import Agents, { AgentStatsPage, AgentAlertsPage, AgentCandidatesPage, AgentCreatePage, AgentDialoguePage, AgentListPage, AgentWorkforcePage } from './Agents.jsx';
 import { Login } from './Login.jsx';
 import DialogHost from './DialogHost.jsx';
 import ContentAdmin from './ContentAdmin.jsx';
@@ -137,6 +137,7 @@ export default function AdminApp() {
         {tab === 'agent-alerts' && <AgentAlertsPage />}
         {tab === 'agent-dialogue' && <AgentDialoguePage />}
         {tab === 'agent-utterances' && <AgentCandidatesPage />}
+        {tab === 'agent-stats' && <AgentStatsPage />}
       </main>
       <DialogHost />
     </div>
