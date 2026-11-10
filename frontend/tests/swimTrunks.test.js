@@ -6,7 +6,7 @@ import { readFileSync, existsSync } from 'node:fs';
 const ctx2d = new Proxy({}, { get: (o, k) => (k in o ? o[k] : () => ({ addColorStop() {}, width: 1 })), set: (o, k, v) => { o[k] = v; return true; } });
 globalThis.document ??= { createElement: () => ({ style: {}, width: 0, height: 0, getContext: () => ctx2d }) };
 const { Avatar, defaultLook, outfitOf, PNG_SIZE } = await import('../src/game/character.js');
-const { CUSTOM_ITEMS, SWIM_TAB, tabItems, tabSlot, isSwim } = await import('../src/data/customization.js');
+const { CUSTOM_ITEMS, SWIM_TAB, tabItems, tabSlot, isSwim, wearingSwim } = await import('../src/data/customization.js');
 
 const TRUNKS = ['swim_trunks_stripe_navy', 'swim_trunks_palm_teal', 'swim_trunks_hibiscus_coral', 'swim_trunks_sideline_red',
   'swim_trunks_gingham_mint', 'swim_trunks_duck_yellow', 'swim_trunks_wave_blue', 'swim_trunks_sunset'];
@@ -34,6 +34,14 @@ test('수영복 칸: 성별 상관없이 수영 반바지 · 크롭 수영복 �
   assert.ok(!tabItems('bottom').some((it) => it.category === 'swim'));
   assert.ok(tabItems('bottom').some((it) => it.id === 'jeans_light'));
   assert.ok(!Object.values(CUSTOM_ITEMS).some((it) => it.gender), '성별 전용 옷 없음');
+});
+
+test('수영복이면 무엇이든 (수영 반바지 · 크롭 수영복) 수영장 · 온탕에 들어감 · 일상복은 못 들어감', () => {
+  assert.ok(wearingSwim(man({ bottom: 'swim_trunks_palm_teal' })));
+  assert.ok(wearingSwim(woman({ bottom: 'swim_trunks_palm_teal', top: 'hoodie_yellow' })));
+  assert.ok(wearingSwim(man({ onepiece: 'swim_dot_bunny_tail_black' })));
+  assert.ok(!wearingSwim(woman({ bottom: 'jeans_light' })));
+  assert.ok(!wearingSwim(man({ onepiece: 'dress_pink' })));
 });
 
 test('수영 반바지: 남자는 기본 티(= 상의 안 입음) 면 맨 상체 · 여자는 기본 티 그대로 · 다른 상의를 입으면 그대로 · 짧은 무늬 반바지 메시', () => {

@@ -7,6 +7,7 @@ export const slotItems = (slot) => catalog.items.filter((item) => item.slot === 
 //  수영복 칸에서 벗기는 부위 = 지금 입은 수영복의 부위 (수영 반바지만 입었으면 하의 · 아니면 한벌옷)
 export const SWIM_TAB = 'swim';
 export const isSwim = (id) => CUSTOM_ITEMS[id]?.category === 'swim';
+export const wearingSwim = (look) => ['onepiece', 'bottom', 'top'].some((slot) => isSwim(look?.[slot]));
 export const tabSlot = (tab, look) => (tab === SWIM_TAB ? (isSwim(look?.bottom) && !isSwim(look?.onepiece) ? 'bottom' : 'onepiece') : tab);
 export const tabItems = (tab) => (tab === SWIM_TAB ? catalog.items.filter((item) => item.category === 'swim') : slotItems(tab).filter((item) => item.category !== 'swim'));
 // 옷 부위 (상점 · 옷장 탭 순서) · 다른 부위끼리는 같이 입고 같은 부위는 갈아입음
