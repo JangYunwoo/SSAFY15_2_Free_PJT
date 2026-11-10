@@ -33,6 +33,9 @@ export const BARE = { top: 'tee', bottom: 'pants', belt: 'none', onepiece: 'none
 //  전신 코스튬을 입으면 니트 · 아우터 · 모자 · 양말 · 신발도 벗고, 그중 하나를 입으면 입고 있던 코스튬(look.onepiece)을 벗음
 export const COSTUME_CLEARS = ['top', 'bottom', 'knit', 'outer', 'hat', 'socks', 'shoes'];
 export const isCostume = (id) => !!CUSTOM_ITEMS[id]?.costume;
+//  수영복 (category swim) 을 입으면 모자 · 얼굴 소품 · 얼굴 꾸밈만 두고 몸에 입은 옷 · 소품 (상의 · 하의 · 아우터 · 양말 · 신발 · 가방 …) 은 모두 벗음
+export const SWIM_KEEPS = ['hat', 'faceAcc', 'faceDeco'];
+export const SWIM_CLEARS = WEAR_SLOTS.map(([slot]) => slot).filter((slot) => !SWIM_KEEPS.includes(slot));
 export function wearPatch(slot, id, look = null) {
   const patch = { [slot]: id, ...CUSTOM_ITEMS[id]?.patch };
   if (id === BARE[slot]) return patch;
@@ -41,6 +44,7 @@ export function wearPatch(slot, id, look = null) {
     if (isCostume(id)) for (const s of COSTUME_CLEARS) patch[s] = BARE[s];
   } else if (slot === 'top' || slot === 'bottom') patch.onepiece = BARE.onepiece;
   else if (COSTUME_CLEARS.includes(slot) && isCostume(look?.onepiece)) patch.onepiece = BARE.onepiece;
+  if (isSwim(id)) for (const s of SWIM_CLEARS) if (s !== slot) patch[s] = BARE[s];
   return patch;
 }
 // 👗 피팅룸: 입어 본 아이템 id 목록(입어 본 순서) → 착장 { 부위: id } · 같은 부위는 나중 것 · 한벌옷 ↔ 상의/하의로 벗겨진 부위는 기본 옷 값

@@ -282,8 +282,15 @@ class CustomizationPostgresTest {
         long before=man.state().path("coins").asLong();
         man.buy("swim_trunks_palm_teal","trunks",200);
         assertThat(man.state().path("coins").asLong()).isEqualTo(before-2000);
-        man.buy("hoodie_yellow","hoodie",200);
-        man.equip("top","hoodie_yellow",200); man.equip("bottom","swim_trunks_palm_teal",200);
+        man.buy("hoodie_yellow","hoodie",200); man.buy("shoes_white_mary","shoes",200); man.buy("cap_red","cap",200); man.buy("glasses_round","glasses",200);
+        man.equip("top","hoodie_yellow",200); man.equip("shoes","shoes_white_mary",200); man.equip("hat","cap_red",200); man.equip("faceAcc","glasses_round",200);
+        // 수영복을 입으면 모자 · 얼굴 소품만 두고 상의 · 신발 … 은 벗음 / 그다음 입는 상의는 같이 입음
+        man.equip("bottom","swim_trunks_palm_teal",200);
+        var swim=man.state().path("equipped");
+        assertThat(swim.path("bottom").asText()).isEqualTo("swim_trunks_palm_teal");
+        assertThat(swim.has("top")).isFalse(); assertThat(swim.has("shoes")).isFalse();
+        assertThat(swim.path("hat").asText()).isEqualTo("cap_red"); assertThat(swim.path("faceAcc").asText()).isEqualTo("glasses_round");
+        man.equip("top","hoodie_yellow",200);
         var look=man.state().path("look");
         assertThat(look.path("bottom").asText()).isEqualTo("swim_trunks_palm_teal");
         assertThat(look.path("top").asText()).isEqualTo("hoodie_yellow");
