@@ -48,11 +48,24 @@ export function walkHeights(canWalk, heightAt, maxStep, a, ay, b) {
   return y;
 }
 
+// 제너레이터를 끝까지 돌려 결과를 돌려줌 (나눠 돌릴 필요 없는 길찾기)
+function drain(steps) {
+  let r;
+  do r = steps.next(); while (!r.done);
+  return r.value;
+}
+
 // A* over the same collision checks used by player movement, including bridges.
 //  cost(x, z) ≥ 1 (선택): 칸 비용 배수 — 길 안내는 선로 · 장애물 가까이 · 꽃밭/덤불을 비싸게 해 피해 간다 (막지는 않음)
 //  smooth: 지그재그를 줄을 당기듯 펴되, 원래 길보다 비싼 칸(선로 · 장애물 옆)으로는 질러가지 않는다
 //  heightAt (선택): 칸마다 층(땅 0 · 그보다 높은 바닥 1)을 따로 두고 높이차가 maxStep 넘는 칸 사이는 잇지 않음 · 길의 점마다 y
 export function findWalkingRoute(canWalk, start, target, options = {}) {
+  return drain(walkingRouteSearch(canWalk, start, target, options));
+}
+
+// findWalkingRoute 를 나눠 돌릴 수 있게: 칸을 64개 펼칠 때마다 한 번 쉼(yield) · 끝나면 길(또는 null)을 돌려줌
+//  주민 생활(npcLife.js)이 한 프레임에 몇 ms 씩만 돌려 섬을 가로지르는 긴 길도 화면을 멈추지 않게
+export function* walkingRouteSearch(canWalk, start, target, options = {}) {
   // 월드는 동쪽·남쪽으로만 확장되어 원점이 정중앙이 아니다 (SeoulMap.t 와 같은 범위).
   // 별도 크기를 지정한 격자는 기존의 가운데 원점을 유지하고, minX/minZ 로 위치도 지정할 수 있다.
   const { width = NX, height = NZ, minX = options.width === undefined ? -HX : -width / 2,
@@ -118,7 +131,9 @@ export function findWalkingRoute(canWalk, start, target, options = {}) {
   };
   const origin = anchors[0]; costs[origin] = distance(start, point(origin));
   push(origin, costs[origin] + Math.max(0, distance(point(origin), target) - radius));
+  let spins = 0;
   while (heap.length) {
+    if ((++spins & 63) === 0) yield;
     const id = pop(); if (closed[id]) continue;
     closed[id] = 1;
     const p = point(id);
@@ -234,7 +249,12 @@ export function nearestWalkable(canWalk, x, z, { maxRadius = 8, step = 0.25 } = 
 
 // Route to the destination; when it is walkable and visible from the last grid point, end exactly on it.
 export function routeTo(canWalk, start, target, options) {
-  const path = findWalkingRoute(canWalk, start, target, options);
+  return drain(routeSearch(canWalk, start, target, options));
+}
+
+// routeTo 를 나눠 돌릴 수 있게 (walkingRouteSearch 와 같이 쉼 · 끝나면 routeTo 와 같은 길)
+export function* routeSearch(canWalk, start, target, options) {
+  const path = yield* walkingRouteSearch(canWalk, start, target, options);
   if (!path || !canWalk(target.x, target.z) || Math.hypot(path.at(-1).x - target.x, path.at(-1).z - target.z) <= 1e-6) return path;
   const { heightAt, maxStep = WALK_MAX_STEP } = options || {};
   if (heightAt) {

@@ -485,3 +485,20 @@ test('remote: bobber glows at night like my own', () => {
   step(pose(null, 'fish'));
   assert.equal(r().fish.bobber.getObjectByName('chem').material.color.getHexString(), 'b6ff3c');
 });
+
+test('fishing gear bends with the curved horizon like the island, so a far rod, line and bobber do not rise above the body', async () => {
+  const { fishingGear } = await import('../src/game/worldSeaFishing.js');
+  const g = fishingGear();
+  const mats = [];
+  for (const root of [g.rod, g.bobber, g.line]) root.traverse((o) => { if (o.material) mats.push(o.material); });
+  assert.ok(mats.length >= 5);
+  for (const m of mats) {
+    const id = m.isSpriteMaterial ? 'sprite' : m.isMeshStandardMaterial ? 'physical' : 'basic';
+    const src = THREE.ShaderLib[id === 'physical' ? 'standard' : id];
+    const sh = { uniforms: {}, vertexShader: src.vertexShader, fragmentShader: src.fragmentShader };
+    assert.equal(typeof m.onBeforeCompile, 'function', `${m.type} is patched`);
+    m.onBeforeCompile(sh);
+    assert.match(sh.vertexShader, /mvPosition\.y -= mvPosition\.z \* mvPosition\.z \* uCurve/, `${m.type} bends`);
+    assert.ok(sh.uniforms.uCurve, `${m.type} gets the shared curve`);
+  }
+});

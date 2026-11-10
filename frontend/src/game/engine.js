@@ -78,7 +78,7 @@ import { PlaceLabels } from './placeLabels.js';
 import { mapPlaces, searchMapPlaces } from './mapSearch.js';
 import { ownedPropertyMapPlaces, mapPlacesWithOwnedHomes, drawOwnedPropertyMapMarkers } from './ownedPropertyMap.js';
 import {navigationControls,stopAutoOnEscape,setTutorialInputBlock} from './navigationControls.js';
-import { createNavigator, nearestWalkable, routeProgress, walkingStep, pickMapPlace, routeTo, clearSegment } from './navigation.js';
+import { createNavigator, nearestWalkable, routeProgress, walkingStep, pickMapPlace, routeTo, routeSearch, clearSegment } from './navigation.js';
 import { createGuideCost } from './guideCost.js';
 import { nearDecorProp } from './collision.js';
 import { guideArrowLook, guideArriveRadius, insideGuideCircle, trimPathToCircle } from './guideStyle.js';
@@ -330,7 +330,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   });
   const spotCache = new Map();
   const npcLife = new NpcLife({
-    load: (day) => npcApi.plan(day), spot: (id) => lifeSpot(world, id, spotCache, npcLife.spots), canWalk: (x, z) => world.canWalkUnder(x, z), route: routeTo,
+    load: (day) => npcApi.plan(day), spot: (id) => lifeSpot(world, id, spotCache, npcLife.spots), canWalk: (x, z) => world.canWalkUnder(x, z), route: routeTo, routeSearch, // 긴 길은 한 프레임에 몇 ms 씩 (계획표를 받은 직후 1.5초 멈춤 방지)
     speed: NPC_WALK_SPEED, now: serverNow, ready: () => !world.placing,
     onHolds: (holds) => { for (const [code, until] of Object.entries(holds)) llmNpcs.get(code)?.npc.walker.hold((until - serverNow()) / 1000); }, // 늦게 들어온 화면: 지금 대화로 멈춰 있는 주민
     // 늦게 들어온 화면: 지금 누군가와 같이 다니는 주민 (S6) → 원격 주민으로, 마지막 자세에 세움 (내가 모는 중이면 그대로)
