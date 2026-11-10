@@ -33,6 +33,7 @@ class FishingLiveBiteTest {
     @Autowired FishingPaceGuard guard;
     @Autowired FishingFlags flags;
     @Autowired JdbcTemplate db;
+    @Autowired org.springframework.transaction.support.TransactionTemplate tx;
     @MockitoBean Island island;
 
     FishingPaceGuard.Settings original;
@@ -104,7 +105,10 @@ class FishingLiveBiteTest {
     void signals_are_pushed_only_to_that_player_at_the_planned_times() throws Exception {
         UUID player = UUID.randomUUID(), castId = UUID.randomUUID();
         var got = new java.util.concurrent.LinkedBlockingQueue<Object[]>();
-        live.sender((to, msg) -> got.add(new Object[] { to, msg }));
+        // 다른 테스트에서 이미 예약한 입질 신호가 섞여도 이 던지기의 순서만 검증한다.
+        live.sender((to, msg) -> {
+            if (player.equals(to)) got.add(new Object[] { to, msg });
+        });
         try {
             long start = System.nanoTime();
             live.scheduleSignals(player, castId, List.of(40), 120);
@@ -161,6 +165,38 @@ class FishingLiveBiteTest {
         if (c.presses() >= 7) assertThat(code(() -> fishing.claim(me, c.id(), "fast-" + c.id(), slow))).isEqualTo("FISH_CAST_INVALID");
         db.update("UPDATE sea_fish_catches SET hooked_at=now() - interval '2.5 seconds', bite_at=now() - interval '3 seconds' WHERE id=?", c.id());
         assertThat(fishing.claim(me, c.id(), "ok-" + c.id(), mash(c)).status()).isEqualTo(201);
+    }
+
+    @Test
+    void reaction_time_before_first_press_is_not_counted_again_after_the_hook() {
+        PlayerPrincipal me = player();
+        Cast c = cast(me);
+        // 화면의 hookMs는 입질부터 마지막 연타까지. 첫 반응 1.3초 + 연타 0.8초도 정상이다.
+        db.update("""
+                UPDATE sea_fish_catches SET grade='A', cast_at=now()-interval '10 seconds',
+                    bite_at=now()-interval '2.4 seconds', hooked_at=now()-interval '1.1 seconds', hook_delay_ms=1300
+                WHERE id=?
+                """, c.id());
+        assertThat(fishing.claim(me, c.id(), "reaction-" + c.id(), new HookResult(12, 2101, c.challenge())).status()).isEqualTo(201);
+        assertThat(db.queryForObject("SELECT status FROM sea_fish_catches WHERE id=?", String.class, c.id())).isEqualTo("OWNED");
+    }
+
+    @Test
+    void an_old_bite_does_not_allow_impossibly_fast_mashing_after_the_first_press() {
+        PlayerPrincipal me = player();
+        Cast c = cast(me);
+        tx.executeWithoutResult(status -> {
+            // 같은 트랜잭션의 now()로 서버 시계를 고정해 실행 속도에 의존하지 않는다.
+            db.update("""
+                    UPDATE sea_fish_catches SET grade='A', cast_at=now()-interval '10 seconds',
+                        bite_at=now()-interval '2.4 seconds', hooked_at=now()
+                    WHERE id=?
+                    """, c.id());
+            assertThat(code(() -> fishing.claim(me, c.id(), "instant-" + c.id(), new HookResult(12, 2101, c.challenge()))))
+                    .isEqualTo("FISH_CAST_INVALID");
+            status.setRollbackOnly();
+        });
+        assertThat(db.queryForObject("SELECT status FROM sea_fish_catches WHERE id=?", String.class, c.id())).isEqualTo("CASTING");
     }
 
     @Test

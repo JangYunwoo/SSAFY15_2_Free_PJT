@@ -268,8 +268,9 @@ public class FishingMarketService {
                     throw new ApiProblem(400, "FISH_HOOK_INVALID", "연타 기록을 확인할 수 없어요. 다시 던져 주세요.");
                 minAfterBite = Math.max(0, hook.hookMs() / 1000.0 - HOOK_LATENCY_SLACK_SECONDS);
                 maxAfterBite = need.windowMs() / 1000.0 + HOOK_LATE_SECONDS;
-                // 실시간 입질: 처음 당기기(서버 시계)부터 연타 시간만큼은 지나야 하고, 제한 시간 + 여유 안이어야 한다
-                minAfterHook = minAfterBite;
+                // hookMs는 입질 → 마지막 누름이므로 첫 반응 시간까지 포함한다.
+                // 입질부터는 전체 시간, 첫 누름부터는 물리적으로 필요한 최소 연타 시간만 검사한다.
+                minAfterHook = Math.max(0, need.fastestMs() / 1000.0 - HOOK_LATENCY_SLACK_SECONDS);
                 maxAfterHook = maxAfterBite;
                 v1Min = V1_MIN_WAIT_SECONDS + minAfterBite;
             }
