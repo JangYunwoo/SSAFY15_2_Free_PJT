@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -29,7 +30,9 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  *                                          populationTarget?, reason }
  * GET  /api/v1/admin/agents/population-status → { target, cards, allCards, online, recent{runs,created,failed,retried}, lastRun, lastFailure }
  * POST /api/v1/admin/agents/population-fill { reason }  에이전트 수 목표까지 지금 채우기 (한 번에 최대 25명)
- * POST /api/v1/admin/agents/duty            { playerIds, onDuty: true|false|null, reason } 개별 즉시 출퇴근 · 자동 복귀
+ * POST /api/v1/admin/agents/duty            { playerIds, onDuty: true|false|null, reason } 개별 즉시 출퇴근 · 자동 복귀 (전체 설정 버전은 그대로)
+ * GET  /api/v1/admin/agents/{id}/duty       → { online, onDuty, mode, reason, individual: in|out|auto, changedAt,
+ *                                              runner{state: applied|waiting|stale|none, seenAt, onDuty} }  한 명의 접속 · 출근 · 실행기 반영
  * </pre>
  */
 @RestController
@@ -100,6 +103,13 @@ public class AgentRosterController {
         out.put("changed", changed);
         out.put("dutyMode", mode);
         return out;
+    }
+
+    /** 상세 [운영 명령] 출퇴근: 이 에이전트 한 명의 접속 여부 / 출근 여부 / 실행기 반영 여부 */
+    @GetMapping("/api/v1/admin/agents/{playerId}/duty")
+    public Map<String, Object> dutyStatus(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID playerId) {
+        admins.require(me.accountId());
+        return roster.dutyStatus(playerId);
     }
 
     /** 에이전트 수 채우기 상태: 목표 · 카드 수 · 접속 수 · 최근 24시간 성공/실패 · 마지막 실패 이유 */

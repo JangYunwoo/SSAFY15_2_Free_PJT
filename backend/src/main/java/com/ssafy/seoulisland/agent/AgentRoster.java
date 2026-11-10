@@ -8,12 +8,14 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 import org.springframework.beans.factory.ObjectProvider;
@@ -129,26 +131,103 @@ public class AgentRoster {
         return settings();
     }
 
-    /** 관리자 목록에서 고른 에이전트를 즉시 출근/퇴근시키거나(null) 자동 교대로 돌린다. */
+    /**
+     * 관리자 목록 · 상세에서 고른 에이전트만 즉시 출근/퇴근시키거나(null) 자동 교대로 돌린다.
+     * 전체 설정 버전(settings_version)은 올리지 않는다: 개별 조작이 다른 에이전트의 "실행기 반영" 상태를 흔들지 않게 (2026-11-10).
+     * 대신 에이전트마다 dutyChangedAt 을 남기고, 실행기가 그 뒤에 읽었는지로 반영 여부를 본다 ({@link #dutyStatus}).
+     */
     public int setDuty(UUID adminId, List<UUID> playerIds, Boolean onDuty) {
-        List<UUID> ids = playerIds == null ? List.of() : playerIds.stream().distinct().toList();
+        List<UUID> ids = playerIds == null ? List.of() : playerIds.stream().filter(Objects::nonNull).distinct().toList();
         if (ids.isEmpty() || ids.size() > 100 || ids.stream().anyMatch(id -> !accounts.isAgent(id)))
             throw new ApiProblem(400, "INVALID_PLAYERS", "에이전트를 1~100명 선택해 주세요.");
+        Timestamp at = Timestamp.from(clock.instant());
         for (UUID id : ids) {
             if (onDuty == null) {
                 db.sql("""
-                        INSERT INTO agent_runtime_controls(player_id,settings,updated_at) VALUES (?,'{}'::jsonb,now())
-                        ON CONFLICT (player_id) DO UPDATE SET settings=agent_runtime_controls.settings-'forceDuty',updated_at=now()
-                        """).param(id).update();
+                        INSERT INTO agent_runtime_controls(player_id,settings,updated_at) VALUES (?,jsonb_build_object('dutyChangedAt',CAST(? AS timestamptz)),now())
+                        ON CONFLICT (player_id) DO UPDATE SET settings=(agent_runtime_controls.settings-'forceDuty') || EXCLUDED.settings,updated_at=now()
+                        """).params(id, at).update();
             } else {
                 db.sql("""
-                        INSERT INTO agent_runtime_controls(player_id,settings,updated_at) VALUES (?,jsonb_build_object('forceDuty',?),now())
+                        INSERT INTO agent_runtime_controls(player_id,settings,updated_at)
+                        VALUES (?,jsonb_build_object('forceDuty',?,'dutyChangedAt',CAST(? AS timestamptz)),now())
                         ON CONFLICT (player_id) DO UPDATE SET settings=agent_runtime_controls.settings || EXCLUDED.settings,updated_at=now()
-                        """).params(id, onDuty).update();
+                        """).params(id, onDuty, at).update();
             }
         }
-        db.sql("UPDATE agent_workforce SET settings_version=settings_version+1,updated_by=?,updated_at=now() WHERE id=1").param(adminId).update();
         return ids.size();
+    }
+
+    /** 실행기가 마지막으로 읽은 출근 상태 (agent_duty_acks 한 줄) */
+    record Ack(long version, boolean onDuty, Instant seenAt) {
+    }
+
+    /**
+     * 관리자 상세: 이 에이전트 한 명의 접속 여부 / 출근 여부 / 실행기 반영 여부.
+     * 화면이 출근 요청 뒤 최대 15초 동안 다시 읽어 "출근 완료" 또는 "실행기 미응답"을 정한다.
+     */
+    public Map<String, Object> dutyStatus(UUID playerId) {
+        if (playerId == null || accounts == null || !accounts.isAgent(playerId))
+            throw new ApiProblem(404, "AGENT_NOT_FOUND", "에이전트를 찾을 수 없습니다.");
+        Settings s = settings();
+        List<Member> all = members();
+        Member me = all.stream().filter(m -> m.playerId().equals(playerId)).findFirst().orElse(null);
+        Instant now = clock.instant();
+        Duty duty = me == null ? new Duty(false, null, "카드 꺼짐", s.mode(), false) : decide(me, all, effective(s, humanOnline()), now);
+        Ack ack = db.sql("SELECT version,on_duty,seen_at FROM agent_duty_acks WHERE player_id=?").param(playerId)
+                .query((rs, i) -> new Ack(rs.getLong(1), rs.getBoolean(2), rs.getTimestamp(3).toInstant())).list()
+                .stream().findFirst().orElse(null);
+        Instant changedAt = db.sql("SELECT settings->>'dutyChangedAt' FROM agent_runtime_controls WHERE player_id=?").param(playerId)
+                .query(String.class).list().stream().filter(Objects::nonNull).findFirst().map(AgentRoster::instantOrNull).orElse(null);
+        String nickname = me != null ? me.nickname()
+                : db.sql("SELECT nickname FROM players WHERE id=?").param(playerId).query(String.class).list().stream().findFirst().orElse(null);
+        return dutyStatusOf(playerId, nickname, me == null ? null : me.forcedDuty(), me != null && me.enabled(), duty, online(playerId),
+                ack, s.version(), changedAt, now);
+    }
+
+    static Map<String, Object> dutyStatusOf(UUID playerId, String nickname, Boolean individual, boolean enabled, Duty duty, boolean online,
+            Ack ack, long version, Instant changedAt, Instant now) {
+        String runner;
+        if (ack == null) runner = "none";
+        else if (ack.version() >= version && ack.onDuty() == duty.onDuty() && (changedAt == null || !ack.seenAt().isBefore(changedAt))) runner = "applied";
+        else if (ack.seenAt().isBefore(now.minus(ACK_GRACE))) runner = "stale";
+        else runner = "waiting";
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("state", runner);
+        r.put("seenAt", ack == null ? null : ack.seenAt());
+        r.put("onDuty", ack == null ? null : ack.onDuty());
+        r.put("version", ack == null ? null : ack.version());
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("playerId", playerId);
+        out.put("nickname", nickname);
+        out.put("online", online);
+        out.put("enabled", enabled);
+        out.put("onDuty", duty.onDuty());
+        out.put("mode", duty.mode());
+        out.put("reason", duty.reason());
+        out.put("forced", duty.forced());
+        out.put("until", duty.until());
+        out.put("individual", individual == null ? "auto" : individual ? "in" : "out");
+        out.put("changedAt", changedAt);
+        out.put("version", version);
+        out.put("runner", r);
+        return out;
+    }
+
+    static Instant instantOrNull(String text) {
+        try {
+            return OffsetDateTime.parse(text.strip().replace(' ', 'T')).toInstant();
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** 지금 섬에 접속해 있는지 (섬 실시간 명단) */
+    boolean online(UUID playerId) {
+        Island live = island == null ? null : island.getIfAvailable();
+        if (live == null) return false;
+        for (Map<String, Object> row : live.liveList()) if (playerId.equals(row.get("playerId"))) return true;
+        return false;
     }
 
     /** "09:30" · 570(분) → 하루 중 분 (KST). 비면 fallback */
@@ -333,13 +412,18 @@ public class AgentRoster {
         return (hash(s) >>> 11) / (double) (1L << 52);
     }
 
-    /** 실행기가 읽은 설정 버전 · 출근 여부를 남긴다 (값이 바뀔 때 · 1분에 한 번만 쓴다) */
+    /**
+     * 실행기가 읽은 설정 버전 · 출근 여부를 남긴다 (값이 바뀔 때 · 1분에 한 번 · 관리자가 이 에이전트 출퇴근을 바꾼 뒤 처음 읽을 때만 쓴다).
+     * 마지막 조건 덕분에 출근 상태가 그대로인 요청(이미 퇴근인데 지금 퇴근)도 다음 확인(15초) 안에 "반영됨"이 된다.
+     */
     public void ack(UUID playerId, long version, boolean onDuty) {
         db.sql("""
                 INSERT INTO agent_duty_acks(player_id,version,on_duty,seen_at) VALUES (?,?,?,?)
                 ON CONFLICT (player_id) DO UPDATE SET version=EXCLUDED.version, on_duty=EXCLUDED.on_duty, seen_at=EXCLUDED.seen_at
                  WHERE agent_duty_acks.version <> EXCLUDED.version OR agent_duty_acks.on_duty <> EXCLUDED.on_duty
                     OR agent_duty_acks.seen_at < EXCLUDED.seen_at - interval '1 minute'
+                    OR agent_duty_acks.seen_at < (SELECT (rc.settings->>'dutyChangedAt')::timestamptz FROM agent_runtime_controls rc
+                                                   WHERE rc.player_id = EXCLUDED.player_id)
                 """).params(playerId, version, onDuty, Timestamp.from(clock.instant())).update();
     }
 
