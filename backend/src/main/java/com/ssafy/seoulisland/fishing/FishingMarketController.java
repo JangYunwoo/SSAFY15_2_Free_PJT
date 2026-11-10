@@ -20,10 +20,28 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 public class FishingMarketController {
     private final FishingMarketService fishing;
     private final FishingLiveBite live;
+    private final FishingRodService rods;
 
-    public FishingMarketController(FishingMarketService fishing, FishingLiveBite live) {
+    public FishingMarketController(FishingMarketService fishing, FishingLiveBite live, FishingRodService rods) {
+        this.rods = rods;
         this.fishing = fishing;
         this.live = live;
+    }
+
+    @GetMapping("/rod")
+    public Map<String, Object> rod(@CurrentPlayer PlayerPrincipal me) { return rods.state(me); }
+
+    @PostMapping("/rod/repair")
+    public Map<String, Object> repair(@CurrentPlayer PlayerPrincipal me) { return rods.startRepair(me); }
+
+    @PostMapping("/rod/repair/{id}/finish")
+    public Map<String, Object> finishRepair(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
+        return rods.finishRepair(me, id);
+    }
+
+    @PostMapping("/casts/{id}/cancel")
+    public Map<String, Object> cancel(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
+        return rods.cancelCast(me, id);
     }
 
     @PostMapping("/casts")

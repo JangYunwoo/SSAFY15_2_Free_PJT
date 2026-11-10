@@ -180,15 +180,12 @@ class FishingCatchReliabilityTest {
     }
 
     @Test
-    void only_a_real_cooldown_says_to_rest_and_when_to_come_back() {
+    void an_old_pace_cooldown_does_not_block_fishing() {
         PlayerPrincipal me = player();
         db.update("""
                 INSERT INTO fishing_pace_state(player_id,cooldown_until,cooldown_reasons) VALUES (?, now() + interval '10 minutes', 'RATE_10M')
                 ON CONFLICT (player_id) DO UPDATE SET cooldown_until=EXCLUDED.cooldown_until, cooldown_reasons=EXCLUDED.cooldown_reasons""",
                 me.playerId());
-        ApiProblem rest = problem(() -> cast(me));
-        assertThat(rest.code()).isEqualTo(FishingPaceGuard.COOLDOWN_CODE);
-        assertThat(rest.getMessage()).contains("쉬어").contains("다시 던질 수 있어요");
-        assertThat(rest.details()).isNotNull();
+        assertThat(cast(me).id()).isNotNull();
     }
 }

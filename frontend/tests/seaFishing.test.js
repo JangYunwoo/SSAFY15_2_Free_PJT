@@ -395,6 +395,7 @@ test('a landed owned fish is shared when the pose starts, but a stale cast or ch
   const fishingApi={claim:async()=>caught,showcase:async id=>calls.push(id)};
   const fishing=runInNewContext(setup+';seaFishing',{
     FishShowcase,save,S,fishingApi,world:{},floaters:{},
+    FishingRodCare: class { caught() {} },
     WorldSeaFishing:class{constructor(_scene,_hud,onCatch){this.onCatch=onCatch;this.castToken=1;}}
   });
   await fishing.onCatch({castId:'cast'},{});

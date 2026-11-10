@@ -38,6 +38,7 @@ public class FishingMarketService {
     private final FishingZones zones;
     private final FishingPaceGuard pace;
     private final FishingLiveBite live;
+    private final FishingRodService rods;
     /** 물고기 도감 (없으면 건너뜀) */
     private FishCollectionService collection;
 
@@ -132,7 +133,8 @@ public class FishingMarketService {
 
     public FishingMarketService(JdbcClient db, BusinessOperations operations, Island island, DailyFishSaleCap saleCap,
             FishingFlags flags, FishingRuleStore rules, FishingZones zones, CoinLedger ledger, DailyActiveIncomeSoftCap softCap,
-            FishingPaceGuard pace, FishingLiveBite live) {
+            FishingPaceGuard pace, FishingLiveBite live, FishingRodService rods) {
+        this.rods = rods;
         this.pace = pace;
         this.live = live;
         this.ledger = ledger;
@@ -153,7 +155,7 @@ public class FishingMarketService {
 
     /**
      * 끌어올리기 요청 (1101 #9): "!" 뒤 누른 횟수 · "!" 부터 마지막 연타까지 걸린 시간(ms) · 던질 때 받은 1회용 challenge.
-     * presses · hookMs 는 화면의 자기신고 값이다 — 서버는 등급 표로 "사람이 낼 수 있는 값인지"만 다시 검증한다 (FishingPaceGuard).
+     * presses · hookMs 는 연출 기록용 자기신고 값이며 포획 거절이나 속도 감시에는 쓰지 않는다.
      */
     public record HookResult(Integer presses, Integer hookMs, String challenge) {
         public HookResult(Integer presses, Integer hookMs) {
@@ -201,10 +203,10 @@ public class FishingMarketService {
         if (flags.on(FishingFlags.FISHING_V2)) return castV2(me, key, request == null ? CastRequest.NONE : request);
         UUID player = lockPlayer(me);
         return operations.execute(player, "SEA_FISH_CAST", key, "cast:v1", 201, operation -> {
+            rods.requireUsable(player);
             boolean tooSoon = db.sql("SELECT EXISTS(SELECT 1 FROM sea_fish_catches WHERE player_id=? AND cast_at > now() - interval '3 seconds')")
                     .param(player).query(Boolean.class).single();
             if (tooSoon) throw new ApiProblem(429, "FISH_CAST_COOLDOWN", "낚싯대를 다시 던지기 전에 잠깐 기다려 주세요.");
-            pace.checkCanCast(player);
             List<Species> all = species();
             int total = all.stream().mapToInt(Species::weight).sum();
             if (total <= 0) throw new IllegalStateException("설정된 바다 생선이 없습니다.");
@@ -229,14 +231,14 @@ public class FishingMarketService {
     }
 
     /**
-     * hook = 필드 낚시 "!" 연타 결과 (없으면 예전 릴 감기 기준: 입질 + MIN_REEL_SECONDS).
-     * 연타 결과가 있으면 등급 표(FishingRules.hook)로 불가능한 값을 거절하고, 입질 시각 + 연타 시간보다 빨리 · 너무 늦게 오면 거절한다.
+     * hook = 필드 낚시 "!" 연타 기록. 포획과 내구도 차감을 하나의 트랜잭션으로 확정한다.
      */
     @Transactional
     public BusinessOperations.Result claim(PlayerPrincipal me, UUID castId, String key, HookResult hook) {
         UUID player = lockPlayer(me);
         return operations.execute(player, "SEA_FISH_CLAIM", key, "claim:v1:" + castId, 201, operation -> {
-            // 2026-11-10: 낚시는 무조건 잡힌다 — 연타 결과 · 입질 시각 · challenge 로 거절하지 않는다 (매크로는 다른 방식으로 막음).
+            rods.requireUsable(player);
+            // 연타 결과 · 입질 시각 · challenge 로 포획을 거절하지 않는다. 내구도와 소유권만 확인한다.
             // 남는 검사: 내 던지기인지, 아직 끌어올리지 않았는지(CASTING → OWNED 한 번만 → 중복 지급 없음).
             UUID trip = db.sql("SELECT trip_id FROM sea_fish_catches WHERE id=? AND player_id=?").params(castId, player)
                     .query((rs, i) -> rs.getObject(1, UUID.class)).optional().orElse(null);
@@ -268,9 +270,7 @@ public class FishingMarketService {
             }
             afterCatch(player, castId, fish, out);
             catchCountGift(player, out);
-            // 이번 물고기는 그대로 주고, 속도를 다시 봐서 경고 · 쉬어가기를 정한다 (다음 던지기부터 막힘)
-            Map<String, Object> paceResult = pace.afterClaim(player);
-            if (paceResult != null) out.put("pace", paceResult);
+            out.put("rod", rods.caught(player));
             return out;
         });
     }
@@ -405,10 +405,10 @@ public class FishingMarketService {
         String fingerprint = "cast:v2:" + water + ":" + bait + ":" + spot.zone().code() + ":" + spot.access()
                 + (req.x() == null ? "" : ":" + Math.round(req.x()) + "," + Math.round(req.z()));
         return operations.execute(player, "SEA_FISH_CAST", key, fingerprint, 201, operation -> {
+            rods.requireUsable(player);
             boolean tooSoon = db.sql("SELECT EXISTS(SELECT 1 FROM sea_fish_catches WHERE player_id=? AND cast_at > now() - interval '3 seconds')")
                     .param(player).query(Boolean.class).single();
             if (tooSoon) throw new ApiProblem(429, "FISH_CAST_COOLDOWN", "낚싯대를 다시 던지기 전에 잠깐 기다려 주세요.");
-            pace.checkCanCast(player);
             FishingRules table = rules.current();
             var conditions = FishingRules.Conditions.at(spot.zone().code(), spot.access(), ZonedDateTime.now(), bait);
             FishingRules.Draw draw = table.draw(conditions, RANDOM::nextDouble);
