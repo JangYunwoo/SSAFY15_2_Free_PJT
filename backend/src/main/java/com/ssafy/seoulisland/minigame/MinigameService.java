@@ -143,7 +143,7 @@ public class MinigameService {
         });
     }
 
-    private record Run(UUID player, String game, OffsetDateTime startedAt, String status, Integer score, int coins, String inputMode) {
+    private record Run(UUID player, String game, OffsetDateTime startedAt, String status, Integer score, int coins) {
     }
 
     public SubmitResult submit(UUID playerId, String gameId, SubmitRequest req) {
@@ -178,9 +178,9 @@ public class MinigameService {
             return new SubmitResult(true, "legacy", "화면을 새로 고치면 미니게임 냥을 받을 수 있어요. 이번 판은 점수만 기록했어요.",
                     score, best, best == score && score > 0, 0, false, balance);
         }
-        Optional<Run> found = db.sql("SELECT player_id, game_id, started_at, status, score, awarded_coins, input_mode FROM minigame_runs WHERE id=? FOR UPDATE")
+        Optional<Run> found = db.sql("SELECT player_id, game_id, started_at, status, score, awarded_coins FROM minigame_runs WHERE id=? FOR UPDATE")
                 .param(ticketId).query((rs, i) -> new Run(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, OffsetDateTime.class),
-                        rs.getString(4), (Integer) rs.getObject(5), rs.getInt(6), rs.getString(7))).optional();
+                        rs.getString(4), (Integer) rs.getObject(5), rs.getInt(6))).optional();
         if (found.isEmpty() || !found.get().player().equals(playerId) || !found.get().game().equals(game.id()))
             return rejected("bad_ticket", score, playerId, game, balance);
         Run run = found.get();
@@ -197,7 +197,7 @@ public class MinigameService {
         double elapsed = Duration.between(run.startedAt().toInstant(), now).toMillis() / 1000.0;
         String reason = elapsed > TICKET_TTL.toSeconds() ? "expired"
                 : elapsed < game.minSeconds() ? "too_fast"
-                : score > game.maxScore(elapsed) ? "score_rate"
+                : score > Math.min(game.maxScore(elapsed), game.scoreCap()) ? "score_rate"
                 : null;
         if(reason==null&&"construction".equals(game.id())&&!ConstructionResults.valid(construction,score,
                 gameXp==null?0:gameXp.progress(playerId,"construction").xp()))reason="invalid_construction";
@@ -214,9 +214,8 @@ public class MinigameService {
             return new SubmitResult(true, "taste", null, score, best(playerId, game.id()), false, 0, false, balance);
         }
 
-        // 손 · 몸 인식(MEDIAPIPE)으로 시작한 카메라 게임 판은 한 판 냥 ×4 (시작 때 서버가 적은 input_mode 기준). 하루 한도는 그대로 — ×4 뒤에 줄인다
-        long formula = GameCatalog.rewardFor(game.id(), score, run.inputMode());
-        boolean handBonus = formula > GameCatalog.coinsFor(game.id(), score);
+        // 브라우저가 선언한 입력 모드는 실제 카메라 사용을 증명하지 못한다. 보상은 입력 모드와 무관하게 계산한다.
+        long formula = GameCatalog.coinsFor(game.id(), score);
         long coins = rewardCap.clamp(playerId, IncomeSource.MINIGAME, formula, now);
         int previousBest = best(playerId, game.id());
         db.sql("UPDATE minigame_runs SET status='ACCEPTED', submitted_at=?, score=?, awarded_coins=? WHERE id=?")
@@ -241,7 +240,7 @@ public class MinigameService {
                 ? ConstructionResults.award(ticketId,playerId,score,elapsed,construction)
                 : GameXpService.minigame(ticketId, playerId, game.id(), score, score > previousBest, elapsed));
         boolean capped = coins < formula;
-        return new SubmitResult(true, null, capped ? "오늘 받을 수 있는 게임 보상을 거의 다 받았어요." : handBonus ? "🖐️ 손 인식 보상 ×" + GameCatalog.CAMERA_BONUS + "!" : null,
+        return new SubmitResult(true, null, capped ? "오늘 받을 수 있는 게임 보상을 거의 다 받았어요." : null,
                 score, Math.max(previousBest, score), score > previousBest, coins, capped, total);
     }
 

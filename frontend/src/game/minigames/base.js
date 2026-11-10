@@ -5,7 +5,6 @@ import { rng, canvasTexture, drawTile } from '../textures.js';
 import { sfx } from '../sfx.js';
 import { INTRO } from './intro.js';
 import { miniHud, countdown } from '../ui.js';
-import { handBonusBadge } from '../cameraGames.js';
 import { i18n } from '../../i18n.js';
 import { miniTitle, miniHint, miniResultTitle, miniIntroLines } from './metaText.js';
 
@@ -118,7 +117,7 @@ export class MiniGame {
       ${lines ? `<p class="gi-goal">${lines.map((l) => `<span>${l}</span>`).join('')}</p>` : ''}
       <div class="gi-ctrl"><div><b>${t('miniIntroKeyboard')}</b><span>${miniHint(m)}</span></div>${ch ? `<div><b>${ch.label}</b><span>${ch.how || ch.desc}</span></div>` : ''}</div>
       <div class="btn-row">${ch
-        ? `<button class="btn big${camGreen ? '' : ' green'}" data-on="0">${t('miniIntroStartKeyboard')}<small>1</small></button><button class="btn big${camGreen ? ' green' : ''}" data-on="1">${ch.start || ch.label}<small>2 · ${ch.desc}</small><em class="gi-bonus">${handBonusBadge()}</em></button>`
+        ? `<button class="btn big${camGreen ? '' : ' green'}" data-on="0">${t('miniIntroStartKeyboard')}<small>1</small></button><button class="btn big${camGreen ? ' green' : ''}" data-on="1">${ch.start || ch.label}<small>2 · ${ch.desc}</small></button>`
         : `<button class="btn big green" data-on="0">${t('miniIntroStart')}<small>Enter</small></button>`}${practice ? `<button class="btn big" data-practice>${t('miniIntroPractice')}<small>${t('miniIntroPracticeNote', { seconds: PRACTICE_SEC, hearts: m.hearts ? t('miniIntroPracticeHearts') : '' })}</small></button>` : ''}</div>
       <p class="gi-foot">${t('miniIntroFoot', { green: ch ? t('miniIntroFootGreen') : '', practice: practice ? t('miniIntroFootPractice') : '', camera: ch ? t('miniIntroFootCamera') : '' })}</p>`;
     const pick = (on, practice = false) => { removeEventListener('keydown', onKey); sfx.click(); ch?.set(on); this.chosen = true; this.practice = practice; this.start(); };
