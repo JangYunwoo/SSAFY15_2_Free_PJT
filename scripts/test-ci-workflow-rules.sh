@@ -42,7 +42,9 @@ grep -Fq 'node scripts/nightly-master-promotion.mjs' <<<"$promotion" || { echo "
 
 # 2026-11-09: MR affected backend tests run in ONE job (one compile), serialized across pipelines on the shared runner;
 # only full runs (schedule, `full-tests` label) split into two shards.
-job_block() { tr -d '\r' < "$pipeline" | awk -v job="$1:" '$0 == job {on=1; print; next} on && /^[A-Za-z0-9_.-]+:/ {exit} on {print}'; }
+# No pipes whose reader stops early: under `set -o pipefail` the writer's SIGPIPE fails the script
+# with exit 141 and no message (e.g. `tr | awk '{exit}'`, `grep | grep -q`).
+job_block() { awk -v job="$1:" '{gsub(/\r/, "")} $0 == job {on=1; print; next} on && /^[A-Za-z0-9_.-]+:/ {exit} on {print}' "$pipeline"; }
 backend_mr="$(job_block backend-test)"
 backend_full="$(job_block backend-test-full)"
 frontend="$(job_block frontend-test)"
@@ -54,7 +56,8 @@ grep -Fqx '  parallel: 2' <<<"$backend_full" || { echo "backend-test-full keeps 
 for rule in '    - if: $CI_PIPELINE_SOURCE == "schedule"' "    - if: '\$CI_PIPELINE_SOURCE == \"merge_request_event\" && \$CI_MERGE_REQUEST_LABELS =~ /(^|,)full-tests(,|\$)/'"; do
   grep -Fqx -- "$rule" <<<"$backend_full" || { echo "backend-test-full must run for: $rule" >&2; exit 1; }
   # The MR job stands down for full runs so a full pipeline never compiles three times.
-  grep -A1 -Fx -- "$rule" <<<"$backend_mr" | grep -Fqx '      when: never' || { echo "backend-test must not run for: $rule" >&2; exit 1; }
+  rule_and_next="$(grep -A1 -Fx -- "$rule" <<<"$backend_mr" || true)"
+  grep -Fqx '      when: never' <<<"$rule_and_next" || { echo "backend-test must not run for: $rule" >&2; exit 1; }
 done
 grep -Fq 'TEST_MODE: full' <<<"$backend_full" || { echo "backend-test-full must use TEST_MODE full" >&2; exit 1; }
 grep -Fq 'TEST_MODE: related' <<<"$backend_mr" || { echo "backend-test must use TEST_MODE related" >&2; exit 1; }
