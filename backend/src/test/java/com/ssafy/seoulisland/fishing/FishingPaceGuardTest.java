@@ -284,7 +284,7 @@ class FishingPaceGuardTest {
     }
 
     @Test
-    void suspicious_signals_warn_first_and_cool_down_only_if_they_continue() {
+    void suspicious_signals_only_warn_even_if_they_continue() {
         PlayerPrincipal me = player();
         history(me, 170, 20); // 1시간 170마리 (10분 30마리 = 확정 한도 아래), 최근 40번 모두 성공
         regularTiming(me); // 서버가 잰 반응 간격이 매번 같음
@@ -299,9 +299,36 @@ class FishingPaceGuardTest {
         Cast again = cast(me);
         bitten(again);
         var second = fishing.claim(me, again.id(), "w2-" + again.id(), mash(again));
-        assertThat(second.body().path("pace").path("stage").asString()).isEqualTo("COOLDOWN");
+        assertThat(second.body().path("pace").path("stage").asString()).isEqualTo("WARN");
         assertThat(db.queryForList("SELECT kind FROM fishing_pace_events WHERE player_id=? ORDER BY id", String.class, me.playerId()))
-                .containsExactly("WARN", "COOLDOWN");
+                .containsExactly("WARN");
+        assertThat(cast(me).challenge()).isNotBlank();
+    }
+
+    @Test
+    void a_legacy_soft_only_cooldown_is_cleared_before_the_first_cast_but_a_hard_cooldown_is_kept() {
+        PlayerPrincipal soft = player();
+        db.update("""
+                INSERT INTO fishing_pace_state(player_id,warned_at,warn_reasons,cooldown_until,cooldown_reasons,
+                                               cooldown_count,last_cooldown_at)
+                VALUES (?,now(),'SUCCESS_HIGH,REGULAR_TIMING',now() + interval '2 hours',
+                        'SUCCESS_HIGH,REGULAR_TIMING',4,now())
+                """, soft.playerId());
+        assertThat(cast(soft).challenge()).isNotBlank();
+        assertThat(db.queryForObject("SELECT cooldown_until IS NULL FROM fishing_pace_state WHERE player_id=?",
+                Boolean.class, soft.playerId())).isTrue();
+        assertThat(db.queryForObject("SELECT cooldown_count FROM fishing_pace_state WHERE player_id=?",
+                Integer.class, soft.playerId())).isZero();
+
+        PlayerPrincipal hard = player();
+        db.update("""
+                INSERT INTO fishing_pace_state(player_id,cooldown_until,cooldown_reasons,cooldown_count,last_cooldown_at)
+                VALUES (?,now() + interval '10 minutes','RATE_10M,SUCCESS_HIGH',1,now())
+                """, hard.playerId());
+        assertThatThrownBy(() -> cast(hard))
+                .isInstanceOf(ApiProblem.class)
+                .extracting(e -> ((ApiProblem) e).code())
+                .isEqualTo(FishingPaceGuard.COOLDOWN_CODE);
     }
 
     @Test
@@ -383,14 +410,9 @@ class FishingPaceGuardTest {
         // 잘하는 사람: 보통 속도 · 다 성공 · 연타 간격이 고름(화면 hookMs 편차 0) · 반응도 꽤 고름 → 쉬어가기 판단에 안 걸림
         Metrics skilled = new Metrics(12, 70, 200, 60, 40, 40, 20, 45, 20, 0);
         assertThat(FishingPaceGuard.softReasons(s, skilled)).containsExactly("SUCCESS_HIGH", "REGULAR_TIMING");
-        assertThat(FishingPaceGuard.softCooldown(FishingPaceGuard.softReasons(s, skilled))).isFalse();
         // 화면 hookMs 만 고른 건 박자 신호가 아님
         Metrics evenMash = new Metrics(12, 70, 200, 60, 40, 30, 20, 300, 20, 0);
         assertThat(FishingPaceGuard.softReasons(s, evenMash)).isEmpty();
-        // 양 신호 + 성공률만 → 쉬어가기 아님 / 양 신호 + 박자 → 쉬어가기
-        assertThat(FishingPaceGuard.softCooldown(List.of("RATE_60M_HIGH", "SUCCESS_HIGH"))).isFalse();
-        assertThat(FishingPaceGuard.softCooldown(List.of("RATE_60M_HIGH", "REGULAR_TIMING"))).isTrue();
-        assertThat(FishingPaceGuard.softCooldown(List.of("RATE_60M_HIGH", "CONTINUOUS_LONG"))).isTrue();
     }
 
     @Test
@@ -404,7 +426,6 @@ class FishingPaceGuardTest {
         Metrics firstHour = new Metrics(33, 194, 194, 60, 40, 40, 20, 18, 20, 4);
         assertThat(FishingPaceGuard.hardReasons(s, firstHour)).isEmpty();
         assertThat(FishingPaceGuard.softReasons(s, firstHour)).hasSizeGreaterThanOrEqualTo(2);
-        assertThat(FishingPaceGuard.softCooldown(FishingPaceGuard.softReasons(s, firstHour))).isTrue();
         // API 고속 반복 (UI 없이 8초마다) → 10분 · 60분 확정 한도
         Metrics api = new Metrics(75, 450, 450, 60, 40, 40, 20, 10, 20, 0);
         assertThat(FishingPaceGuard.hardReasons(s, api)).contains("RATE_10M", "RATE_60M");
