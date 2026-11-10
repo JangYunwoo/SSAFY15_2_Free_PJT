@@ -105,7 +105,7 @@ export function AgentDetailView({ item, onBack, setError }) {
 }
 
 /** 카드 원본(JSON)을 고쳐 저장하거나 지운다. SQL 로도 보여 준다 (복사해서 다른 서버에 넣기) */
-function CardEditor({ loginId, setError, onRenamed, onDeleted }) {
+export function CardEditor({ loginId, setError, onRenamed, onDeleted }) {
   const [data, setData] = useState(null);
   const [text, setText] = useState('');
   const [notice, setNotice] = useState('');
