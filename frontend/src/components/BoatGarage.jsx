@@ -61,14 +61,16 @@ export default function BoatGarage({ engine, member, onCoins }) {
           {!state.loading && !state.error && (
             <>
               <p className="garage-note">보트를 직접 그려 저장하고, 선착장에서 꺼내 바다로 나가 낚시해요. ({items.length}/{state.max || 5}척)</p>
+              {!!items.length && !state.active && <p className="garage-note">고른 보트는 선착장에서 E → '꺼내서 타기'로 타요.</p>}
               {state.active && <p className="garage-note">지금 띄운 보트: {state.active.pier?.name || ''} 선착장{state.active.aboard ? ' (타는 중)' : ''}. 다른 보트를 고르려면 먼저 회수해 주세요.</p>}
               <ul className="boat-list">
                 {items.map((b) => (
                   <li key={b.id} className={`boat-item${b.selected ? ' on' : ''}`}>
                     {b.sourceUrl ? <img src={b.sourceUrl} alt="" /> : <span className="boat-swatch" style={{ background: b.colors?.[0] || '#f28c28' }} />}
                     <b>{b.name}</b>
-                    {b.selected ? <span className="pill">타는 보트</span>
-                      : <button type="button" className="btn" onClick={() => select(b.id)}>이 보트 타기</button>}
+                    {/* 여기서는 고르기만. 타기는 선착장에서 E → 선착장 메뉴 '꺼내서 타기' */}
+                    {b.selected ? <span className="pill">✓ 고른 보트</span>
+                      : <button type="button" className="btn" onClick={() => select(b.id)}>이 보트 고르기</button>}
                     <button type="button" className="btn" onClick={() => remove(b)}>지우기</button>
                   </li>
                 ))}
