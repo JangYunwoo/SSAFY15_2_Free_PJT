@@ -98,30 +98,17 @@ class GameTicketApiTest {
     }
 
     @Test
-    void 카메라_게임을_손_인식으로_한_판은_냥_4배_키보드와_카메라없는_게임은_그대로() throws Exception {
+    void 클라이언트가_선언한_입력_모드는_보상에_영향주지_않는다() throws Exception {
         UUID hand = start("fruit", "MEDIAPIPE");
         age(hand, 50);
         Res r = submit("fruit", hand, 120, null);
-        assertThat(r.body().path("coins").asLong()).isEqualTo(480);
-        assertThat(r.body().path("message").asString()).contains("×4");
+        assertThat(r.body().path("coins").asLong()).isEqualTo(120);
+        assertThat(r.body().path("message").isNull()).isTrue();
 
         UUID keyboard = start("fruit", "KEYBOARD");
         age(keyboard, 50);
         assertThat(submit("fruit", keyboard, 120, null).body().path("coins").asLong()).isEqualTo(120);
-
-        UUID noCamera = start("bug", "MEDIAPIPE"); // 화면이 MEDIAPIPE 라고 해도 카메라 없는 게임은 배수 없음
-        age(noCamera, 50);
-        assertThat(submit("bug", noCamera, 100, null).body().path("coins").asLong()).isEqualTo(100);
-        assertThat(balance()).isEqualTo(100 + 480 + 120 + 100);
-    }
-
-    @Test
-    void 손_인식_4배도_하루_한도는_그대로() throws Exception {
-        UUID hand = start("kpop", "MEDIAPIPE");
-        age(hand, 60);
-        Res r = submit("kpop", hand, 1000, null); // 1000 × 4 = 4000 → 하루 한도 3000
-        assertThat(r.body().path("coins").asLong()).isEqualTo(3000);
-        assertThat(r.body().path("capped").asBoolean()).isTrue();
+        assertThat(balance()).isEqualTo(100 + 120 + 120);
     }
 
     @Test
@@ -316,6 +303,19 @@ class GameTicketApiTest {
         UUID ok = start("stairs");
         age(ok, 20);
         assertThat(submit("stairs", ok, 236, null).body().path("accepted").asBoolean()).as("63층 끝 + 빠른 보너스 최고점").isTrue();
+    }
+
+    @Test
+    void 오래_기다려도_게임별_절대_상한을_넘는_점수는_거절() throws Exception {
+        UUID t = start("homerun");
+        age(t, 250);
+
+        Res r = submit("homerun", t, 10_000, null);
+
+        assertThat(r.body().path("accepted").asBoolean()).isFalse();
+        assertThat(r.body().path("reason").asString()).isEqualTo("score_rate");
+        assertThat(r.body().path("best").asInt()).isZero();
+        assertThat(balance()).isEqualTo(100);
     }
 
     @Test
