@@ -253,3 +253,15 @@ test('HUD: 지금 임무 · 큰 안내 (출발 · 멈추세요 · 주차 칸 번
   Object.assign(s, { mission: 2 });
   assert.match(licenseTestHud(s, car(44, -110, Math.PI, 2)).prompt, /1번 칸/);
 });
+
+test('exam instructions explain Space braking, holding the stop and S reverse', () => {
+  const s = plain();
+  for (const mission of [0, 1, 2]) {
+    s.mission = mission;
+    const hud = licenseTestHud(s);
+    assert.match(hud.prompt, /Space/);
+    assert.match(hud.controls, /Space.*정지 유지/);
+    assert.match(hud.controls, /S\/↓ 후진/);
+    assert.doesNotMatch(hud.prompt, /S 브레이크/);
+  }
+});

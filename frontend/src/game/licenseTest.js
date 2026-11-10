@@ -378,18 +378,18 @@ export function licenseTestHud(s, car = {}) {
   let prompt = '', big = null, tone = 'go';
   const id = MISSIONS[s.mission]?.id, p = s.p;
   if (id === 'stop') {
-    prompt = '"일시정지" 표지판 앞 정지선에서 멈췄다 가세요 (S 브레이크)';
+    prompt = '"일시정지" 표지판 앞 정지선에서 멈췄다 가세요 (Space 브레이크)';
     if (p < 0.6 && s.t < 3) big = '출발! 🚦';
     else if (p > STOP_LINES.stop.p - 2.2) { big = s.held > 0 ? '좋아요, 잠깐 멈춤…' : '멈추세요! ✋'; tone = 'stop'; }
   } else if (id === 'light') {
     if (s.light === 'green') { prompt = '초록불! 교차로에서 왼쪽으로 도세요'; big = '초록불! 출발 🟢'; }
     else {
-      prompt = '빨간불이에요. 정지선 앞에서 S를 누른 채 기다리세요';
+      prompt = '빨간불이에요. 정지선 앞에서 Space를 누른 채 기다리세요';
       if (s.stopped) { big = '기다리세요… 🔴'; tone = 'stop'; }
       else if (p > STOP_LINES.light.p - 5) { big = '빨간불! 멈추세요! 🛑'; tone = 'stop'; }
     }
   } else if (id === 'park') {
-    prompt = `노란 ★ ${s.bay + 1}번 칸에 차를 넣고 멈추세요 (S 브레이크 · ↓ 후진)`;
+    prompt = `노란 ★ ${s.bay + 1}번 칸에 차를 넣고 멈추세요 (Space 브레이크 · S/↓ 후진)`;
     if (s.wrongBay) { big = `그 칸이 아니에요! ${s.bay + 1}번 칸으로`; tone = 'warn'; }
     else if (bayAt(car.x ?? 0, car.z ?? 0, car.heading ?? 0) === s.bay) { big = s.held > 0 ? '주차 확인 중…' : '그대로 멈추세요!'; tone = 'stop'; }
   } else if (id === 'curve') {
@@ -412,8 +412,8 @@ export function licenseTestHud(s, car = {}) {
     big = ev.bad ? `${who.emoji} 보행자 보호! 감점 -${DEDUCT.event}` : `${who.emoji} ${who.subj} 건너요! 멈추세요 ✋`; tone = ev.bad ? 'warn' : 'stop';
   } else if (ev?.id === 'hazard') {
     const it = HAZARDS.find((h) => h.id === ev.thing) ?? HAZARDS[0];
-    prompt = `${it.emoji} ${it.subj} 길을 건너요! 바로 브레이크 (S) 로 멈추세요`;
-    big = `${it.emoji} 앗! ${it.subj} 건너요! 급정지! (S)`; tone = 'stop';
+    prompt = `${it.emoji} ${it.subj} 길을 건너요! Space 브레이크로 멈추세요`;
+    big = `${it.emoji} 앗! ${it.subj} 건너요! 급정지! (Space)`; tone = 'stop';
   } else if (ev?.id === 'turn') {
     const left = ev.dir === 'left';
     prompt = `감독관 지시: 갈림길에서 ${left ? '왼쪽' : '오른쪽'} 길로 가세요 (가운데 섬을 ${left ? '오른쪽' : '왼쪽'}에 두고)`;
@@ -425,6 +425,7 @@ export function licenseTestHud(s, car = {}) {
   const reaction = s.reaction && s.t - s.reaction.at <= RULES.reactionSecs ? examinerLine(s.reaction) : null;
   return {
     status: s.status, reason: s.reason, missions, prompt, big, tone, bay: s.bay + 1, light: s.light,
+    controls: 'W/↑ 가속 · S/↓ 후진 · A/D 조향 · Space를 누르고 있으면 제동 후 정지 유지',
     examiner: reaction, retries: s.retries, retriesLeft: RULES.maxRetries - s.retries, stars: s.stars, score: s.score, passScore: PASS_SCORE,
     scorecard: s.status === 'running' ? null : licenseScorecard(s),
     time: Math.max(0, Math.ceil(RULES.timeLimit - s.t)), off: Math.round(s.off * 10) / 10, offMax: RULES.offCourseMax,
