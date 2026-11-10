@@ -140,9 +140,17 @@ export function drawFishCart(M, { awning = true, fish = true, ice = true, sign =
 
 // 차양 앞 처마 전구 줄 (그룹 안 좌표): 가운데 나무 간판을 비켜 양쪽에 셋씩 · 살짝 처짐 (2026-11-06)
 const EAVE_Z = BED.hw + 0.4 + 0.03, EAVE_Y = 2.3 - 0.15;
-export const FISH_CART_BULBS = Object.freeze([-1.05, -0.8, -0.55, 0.55, 0.8, 1.05].map((dx) => Object.freeze({
-  x: (BED.x0 + BED.x1) / 2 + dx, y: EAVE_Y - 0.1 - 0.04 * (1 - (Math.abs(dx) - 0.55) / 0.5), z: EAVE_Z,
+// 처마 전구 자리: dx = 짐칸 가운데에서 · sag(dx) = 처짐 정도 0~1 (1 이 가장 아래) — 수영복 상점 손수레도 같이 씀
+export const eaveBulbs = (dxs, sag) => Object.freeze(dxs.map((dx) => Object.freeze({
+  x: (BED.x0 + BED.x1) / 2 + dx, y: EAVE_Y - 0.1 - 0.04 * sag(dx), z: EAVE_Z,
 })));
+export const FISH_CART_BULBS = eaveBulbs([-1.05, -0.8, -0.55, 0.55, 0.8, 1.05], (dx) => 1 - (Math.abs(dx) - 0.55) / 0.5);
+// 처마 전구 줄: 처마 아래 가는 전선 + 전구 (해변 전구와 같은 lights.bulbs → 노을부터 노랗게 · 빛 번짐도 전구 높이)
+export function drawEaveBulbs(Z, bulbs) {
+  const M = Z.M;
+  M.box(2.2, 0.012, 0.012, '#5a4a3a', (BED.x0 + BED.x1) / 2, EAVE_Y - 0.06, EAVE_Z);
+  for (const b of bulbs) { M.box(0.01, EAVE_Y - 0.06 - b.y, 0.01, '#5a4a3a', b.x, (EAVE_Y - 0.06 + b.y) / 2, b.z); Z.bulb(b.x, b.y, b.z, '#ffe7a8'); }
+}
 // '생선 팔아요' 세로 깃발 배너: 짐칸 뒤 끝 · 손님 쪽 모서리 밖 대나무 장대 (손님 서는 자리 · 산책로를 가리지 않게)
 //  turn 0: 천 면이 손님 쪽(+z · 세계 동쪽 분수)을 정면으로 봄 → 분수 쪽에선 정면, 산책로 남 · 북에선 비스듬히 보임
 //   (면이 산책로와 나란하면 분수 쪽에서 장대만 보였음)
@@ -155,9 +163,7 @@ function bannerAndLights(Z, world, ry) {
   // 장대 · 위 가로대 (천을 매다는 대나무)
   M.cyl(0.035, 0.045, B.pole, '#b8975e', B.x, B.pole / 2, B.z, 8);
   M.box(B.w + 0.1, 0.04, 0.04, '#b8975e', cx, B.pole - 0.08, cz, B.turn);
-  // 처마 전구 줄: 처마 아래 가는 전선 + 전구 (해변 전구와 같은 lights.bulbs → 노을부터 노랗게 · 빛 번짐도 전구 높이)
-  M.box(2.2, 0.012, 0.012, '#5a4a3a', (BED.x0 + BED.x1) / 2, EAVE_Y - 0.06, EAVE_Z);
-  for (const b of FISH_CART_BULBS) { M.box(0.01, EAVE_Y - 0.06 - b.y, 0.01, '#5a4a3a', b.x, (EAVE_Y - 0.06 + b.y) / 2, b.z); Z.bulb(b.x, b.y, b.z, '#ffe7a8'); }
+  drawEaveBulbs(Z, FISH_CART_BULBS); // 처마 전구 줄
   // 천: 흰 · 하늘 줄무늬 차양과 같은 색 · 남색 글씨 · 앞뒤 두 장 (뒤에서 봐도 글씨가 바로)
   const tex = signTexture(B.text, { w: 40, h: 150, size: 22, bg: '#fbfaf5', fg: '#2f4a8a' });
   const [wx, wz] = Z.at(cx, cz);
