@@ -366,7 +366,7 @@ app:
   fishing:
     daily-sale-cap: ${FISH_SALE_DAILY_CAP:2000}
     daily-sale-cap-enabled: ${FISH_SALE_DAILY_CAP_ENABLED:false}
-    # 🎣 낚시 매크로 방어 (FishingPaceGuard · docs/fishing/macro-defense.md). 확정 한도는 바로 쉬어가기, warn/의심 신호는 경고 → 계속되면 쉬어가기
+    # 🎣 낚시 매크로 방어 (FishingPaceGuard · docs/fishing/macro-defense.md). 확정 한도만 쉬어가기, warn/의심 신호는 경고·기록만
     guard:
       enabled: ${FISH_GUARD_ENABLED:true}
       require-challenge: ${FISH_GUARD_REQUIRE_CHALLENGE:true}
@@ -383,7 +383,6 @@ app:
       success-warn-rate: ${FISH_GUARD_SUCCESS_WARN_RATE:0.98}
       timing-sample: ${FISH_GUARD_TIMING_SAMPLE:20}
       timing-warn-stddev-ms: ${FISH_GUARD_TIMING_WARN_STDDEV_MS:60}
-      hook-warn-stddev-ms: ${FISH_GUARD_HOOK_WARN_STDDEV_MS:25}
       warning-memory-minutes: ${FISH_GUARD_WARNING_MEMORY_MINUTES:30}
       cooldown-base-minutes: ${FISH_GUARD_COOLDOWN_BASE_MINUTES:10}
       cooldown-max-minutes: ${FISH_GUARD_COOLDOWN_MAX_MINUTES:120}

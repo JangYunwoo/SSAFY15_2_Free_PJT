@@ -34,6 +34,7 @@ import { bindReport } from './reportTarget.js';
 import { passengerSeat, seatOf } from './rideAlong.js';
 import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
 import { applyLie, lieTransform } from './lieSeat.js';
+import { applySwim, swimTransform, waterAt } from './swim.js';
 import { MULTICAMPUS_CHAIR, STUDY_KNEE } from './multicampusLayout.js';
 import { HOME_SEAT_H } from './furnitureMount.js';
 import { friendNicknameSet, isMapFriend } from './friendMap.js';
@@ -367,11 +368,13 @@ export class Others {
         const standing = !moving && !r.away && (r.anim === 'idle' || !r.anim) && r.place !== 'boat';
         const em = standing ? emoteNow(r.emote, now) : null;
         if (!em) r.emote = null;
-        if (animateNow) r.av.animate(animationDt, t, { moving, run: moving && r.anim === 'run', air: !r.away && r.anim === 'air', yaw: drivingCar?.h ?? s.yaw, wave: em?.id === 'wave', fidget: !study && !r.away && !em });
+        // 수영장 · 온탕 물 안: 'walk' · 'run' 이면 헤엄 · 'bench' 면 물에 담가 앉음 (서버 자세 이름이 꽉 차 물 안 자리로 앎 · swim.js)
+        const water = !room && !r.away && ['walk', 'run', 'bench', 'idle'].includes(r.anim) ? waterAt(this.poolList(), s.x, s.z) : null, swimNow = !!water && moving;
+        if (animateNow) r.av.animate(animationDt, t, { moving: moving && !water, run: moving && r.anim === 'run', air: !r.away && r.anim === 'air', yaw: drivingCar?.h ?? s.yaw, wave: em?.id === 'wave', fidget: !study && !r.away && !em });
         const casinoSeat = r.anim === 'bench' && room === 'shop:casino'
           && BETTING_STATIONS.find((seat) => Math.hypot(seat.x - s.x, seat.z + 1.45 - s.z) < .5);
         const seat = r.anim === 'bench' && !room && this.benchSeatAt(s.x, s.z), lying = !!seat?.lie; // 선베드: 서버엔 bench 로 오고 자리로 눕기를 앎
-        const sw = animateNow ? r.av.seatPose(animationDt || dt, (r.anim === 'bench' && !lying) || r.anim === 'sit' || study, study ? STUDY_KNEE : casinoSeat ? 1.4 : undefined) : (r.av.seatW || 0); // 벤치 · 차 좌석 · 학습 의자에 앉은 주민
+        const sw = animateNow ? r.av.seatPose(animationDt || dt, (r.anim === 'bench' && !lying) || r.anim === 'sit' || study || (!!water && !swimNow), study ? STUDY_KNEE : casinoSeat ? 1.4 : undefined) : (r.av.seatW || 0); // 벤치 · 차 좌석 · 학습 의자에 앉은 주민
         if (casinoSeat) { r.av.casinoSeatDrop ??= r.av.seatDrop(); root.position.y = (.89 - r.av.casinoSeatDrop) * sw; }
         // 학습 의자: 받은 y 는 0.25칸 단위라 주인 화면과 같은 계산으로 좌석 위에 · 손은 책상 위
         if (study) { r.av.studyDrop ??= r.av.seatDrop(); root.position.y = (MULTICAMPUS_CHAIR.seatTop - r.av.studyDrop) * sw; r.av.deskPose(t, sw, true); }
@@ -379,6 +382,12 @@ export class Others {
         if (lying) applyLie(root, lieTransform({ ...seat, groundY: this.world.groundY(seat.x, seat.z) }, sizeOf(r.av).top, root.scale.x));
         else applyLie(root, null);
         if (seat && !lying) root.position.y = this.world.groundY(seat.x, seat.z) + (seat.seatH + 0.03 - hipOf(r.av) * root.scale.x) * sw;
+        const swimW = animateNow ? r.av.swimPose(animationDt || dt, t, swimNow) : (r.av.swimW || 0); // 물 밖으로 나오면 팔다리 · 발밑 그림자가 돌아오게 늘 부름
+        if (water) { // 물에 담근 높이 (주인 화면과 같은 계산) · 헤엄치면 앞으로 엎드려 수면 바로 아래
+          const seatY = this.world.groundY(s.x, s.z) + (water.seatH + 0.03 - hipOf(r.av) * root.scale.x) * sw;
+          if (swimW > 0.001) applySwim(root, swimTransform({ x: s.x, z: s.z, yaw: root.rotation.y, surfaceY: water.surfaceY, seatY }, sizeOf(r.av).top, root.scale.x, swimW));
+          else root.position.set(s.x, seatY, s.z);
+        }
         // 내 집 소파 · 의자 · 벤치 (방 안): 받은 y 는 0.25칸 단위라 주인 화면과 같은 계산으로 좌석 위에
         //  seatHAt: 그 자리에서 가장 가까운 내 집 좌석 높이 (해바라기 방석처럼 낮은 좌석) · 모르면 소파 · 의자 높이
         else if (r.anim === 'bench' && room) { r.av.homeDrop ??= r.av.seatDrop(); root.position.y = ((seatHAt?.(s.x, s.z) ?? HOME_SEAT_H) - r.av.homeDrop) * sw; }
@@ -446,6 +455,12 @@ export class Others {
     const titlePart = document.createElement('span'); titlePart.className = 'n-title'; titlePart.textContent = title;
     const separator = document.createElement('span'); separator.textContent = ' · ';
     label.replaceChildren(titlePart, separator, namePart);
+  }
+
+  // 수영장 · 온탕 (물가 E 자리 · water 영역) 목록 — 섬 소품이 다 놓인 뒤 처음 쓸 때 모음 (benchSeatAt 과 같음)
+  poolList() {
+    if (!this.pools?.length) this.pools = (this.world.interactables || []).filter((it) => it.kind === 'pool' && it.water?.inside);
+    return this.pools;
   }
 
   // (x, z) 에 있는 벤치 자리 { x, z, seatH } (BENCH_SEAT_R 안 · 없으면 null). 벤치 목록은 섬 소품(world.interactables)이 다 놓인 뒤 처음 쓸 때 모음

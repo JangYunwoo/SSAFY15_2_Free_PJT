@@ -17,12 +17,14 @@ const boxOf = (av, pred) => { av.root.updateMatrixWorld(true); const b = new THR
 test('크롭 수영복 원피스 3벌: 한벌옷 부위 · 수영복 카테고리 · 개별 판매 (세트 · 희귀도 없음) · 그림 PNG 1024×1024 RGBA', () => {
   for (const [id, tail] of Object.entries(DRESSES)) {
     const it = CUSTOM_ITEMS[id];
-    assert.deepEqual([it?.slot, it?.category, it?.style, it?.tail, it?.price, it?.gender], ['onepiece', 'swim', 'cropdress', tail, 2400, undefined], `${id} (캐릭터만)`);
+    assert.deepEqual([it?.slot, it?.category, it?.style, it?.tail, it?.price, it?.gender], ['onepiece', 'swim', 'cropdress', tail, 2400, undefined], id);
     assert.ok(it.png && !it.reward && !('rarity' in it) && !('set' in it), id);
     const file = new URL(`../public/textures/${it.png}.png`, import.meta.url);
     assert.ok(existsSync(file), it.png);
     assert.deepEqual(pngSize(file), [PNG_SIZE, PNG_SIZE, 6], it.png);
-    assert.deepEqual(wearPatch('onepiece', id), { onepiece: id, top: 'tee', bottom: 'pants' }, `${id}: 입으면 상의 · 하의를 벗음`);
+    const patch = wearPatch('onepiece', id);
+    assert.deepEqual([patch.onepiece, patch.top, patch.bottom, patch.shoes, patch.outer], [id, 'tee', 'pants', 'none', 'none'], `${id}: 입으면 상의 · 하의 · 신발 · 아우터를 벗음`);
+    assert.ok(!('hat' in patch) && !('faceAcc' in patch), `${id}: 모자 · 얼굴 소품은 그대로`);
   }
   assert.deepEqual(wearPatch('bottom', 'skirt_h_black'), { bottom: 'skirt_h_black', onepiece: 'none' }, '하의를 입으면 원피스를 벗음');
 });

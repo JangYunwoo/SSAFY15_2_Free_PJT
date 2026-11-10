@@ -15,6 +15,7 @@ import { isFree } from '../data/catalog.js';
 import { prefs } from './prefs.js';
 import { ui, toast } from './ui.js';
 import { customizationApi } from '../api/customizationApi.js';
+import { isSwim } from '../data/customization.js';
 
 const LIMITED = '회원의 미니게임 보상은 아직 연결 중이에요. 과일 퀘스트로 냥을 모아 주세요.';
 const SUBMIT_FAILED = '이번 판 기록을 서버에 보내지 못했어요. 잠시 뒤 다시 해 주세요.';
@@ -124,7 +125,7 @@ export class Save {
   async resume() {
     // 저장된 모습으로 캐릭터를 자동 생성하는 건 login() 에서 이름을 바꾼 뒤로 미룬다 (먼저 만들면 무료 이름 변경이 막힘)
     try {
-      const session = await authApi.session();
+      const session = await authApi.session(this.member);
       if (!session.authenticated) {
         if (this.member) this.expire();
         this.publish();
@@ -377,7 +378,7 @@ export class Save {
     if (!this.member) return Promise.resolve({ ok: false, message: '피팅룸 구매는 회원만 할 수 있어요.' });
     const sorted = Object.fromEntries(Object.entries(outfit).sort(([a], [b]) => a.localeCompare(b)));
     return this.memberAction(`checkout:${JSON.stringify(sorted)}`, (key) => customizationApi.checkout(sorted, key)).then((result) => {
-      if (result.ok && (('top' in outfit && outfit.top !== 'tee') || ('onepiece' in outfit && outfit.onepiece !== 'none'))) {
+      if (result.ok && (('top' in outfit && outfit.top !== 'tee') || ('onepiece' in outfit && outfit.onepiece !== 'none') || Object.values(outfit).some(isSwim))) {
         this.printLook = null; this.data.look = { ...this.customLook }; this.store('look'); this.publish();
       }
       return result;
@@ -391,7 +392,7 @@ export class Save {
     if (entries.length !== 1 || service !== 'wear') return Promise.resolve({ ok: false, message: '상점에서 아이템을 구매한 뒤 장착해 주세요.' });
     const [slot, itemId] = entries[0];
     return this.memberAction(`equip:${slot}:${itemId}`, (key) => customizationApi.equip(slot, itemId, key)).then((result) => {
-      if (result.ok && (slot === 'top' || slot === 'onepiece')) { // 그려 입던 앞판(반팔 티)은 다른 윗옷 · 한벌옷을 입으면 벗음
+      if (result.ok && (slot === 'top' || slot === 'onepiece' || isSwim(itemId))) { // 그려 입던 앞판(반팔 티)은 다른 윗옷 · 한벌옷 · 수영복을 입으면 벗음
         this.printLook = null; d.look = { ...this.customLook }; this.store('look'); this.publish();
       }
       return result;

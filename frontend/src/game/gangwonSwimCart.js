@@ -9,12 +9,14 @@ import * as THREE from 'three';
 import { zone } from './gangwonBeach.js';
 import { toonMat } from './toon.js';
 import { signTexture } from './textures.js';
-import { drawFishCart, FISH_CART_BED as BED, FISH_CART_FOOT } from './gangwonFishCart.js';
+import { drawFishCart, drawEaveBulbs, eaveBulbs, FISH_CART_BED as BED, FISH_CART_FOOT } from './gangwonFishCart.js';
 import { GANGWON_POOL } from './gangwonPool.js';
 
 // 수영장 데크는 돌려 놓아 (POOL_RY) 긴 변 deckW 가 남북 → 북쪽 끝 = z - deckW / 2
 export const SWIM_CART = Object.freeze({ x: GANGWON_POOL.x, z: GANGWON_POOL.z - GANGWON_POOL.deckW / 2 - 2.6, ry: 0 });
 const SUITS = [['#3e8a3e', '#2e5a34', '#f2f0e2'], ['#fbf4e8', '#3e3a3e', '#f6f2ea'], ['#fbf8f2', '#2e5aa8', '#2e4a8a']]; // [상의, 스커트, 무늬]
+// 차양 앞 처마 전구 줄 (생선 카트와 같음 · 2026-11-10): 가운데 간판이 없어 처마 끝에서 끝까지 일곱 개 · 가운데가 가장 처짐
+export const SWIM_CART_BULBS = eaveBulbs([-1.05, -0.7, -0.35, 0, 0.35, 0.7, 1.05], (dx) => 1 - (dx / 1.05) ** 2);
 const BANNER = Object.freeze({ x: BED.x1 + 0.45, z: BED.hw + 0.25, pole: 2.6, w: 0.42, h: 1.5, text: '수\n영\n복\n상\n점' });
 
 // 카트 모양 (그룹 안 좌표): 손수레 · 차양 + 짐칸 위 개어 놓은 수영복 · 가로대에 걸린 작은 원피스
@@ -44,6 +46,7 @@ export function buildGangwonSwimCart(world, lights = { bulbs: [], flames: [] }) 
   const { x, z, ry } = SWIM_CART;
   const Z = zone(world, x, z, ry, lights);
   drawSwimCart(Z.M);
+  drawEaveBulbs(Z, SWIM_CART_BULBS); // 처마 전구 줄 (해변 전구 목록 → 노을부터 켜짐)
   // '수영복 상점' 세로 깃발: 짐칸 뒤 끝 · 손님 쪽 모서리 밖 장대 (흰 바탕 · 파란 글씨 · 앞뒤 두 장)
   Z.M.cyl(0.035, 0.045, BANNER.pole, '#b8975e', BANNER.x, BANNER.pole / 2, BANNER.z, 8);
   Z.M.box(BANNER.w + 0.1, 0.04, 0.04, '#b8975e', BANNER.x + BANNER.w / 2 + 0.02, BANNER.pole - 0.08, BANNER.z);

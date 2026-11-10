@@ -47,6 +47,14 @@ public class FishingAdminController {
         return pace.overview(limit);
     }
 
+    /** 쉬어가기 해제 (오탐 구제): 바로 다시 던질 수 있고, 24시간 반복 횟수 · 경고도 지운다. 사유 필수 · 감사 로그 */
+    @AdminWrite("FISH_PACE_RELEASE")
+    @PostMapping("/pace/{playerId}/release")
+    public Map<String, Object> releasePace(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID playerId, @RequestBody ReasonBody body) {
+        guard.require(me.accountId());
+        return admin.releasePace(me.playerId(), playerId, body == null ? null : body.reason());
+    }
+
     @AdminWrite("FISH_SPECIES_UPDATE")
     @PutMapping("/species/{code}")
     public Map<String, Object> species(@CurrentPlayer PlayerPrincipal me, @PathVariable String code,

@@ -2,12 +2,13 @@
 //  강원 아일랜드 바닷가 온탕 둘 (클럽과 모닥불 라운지 사이 북동쪽 물가 · 참고: 보랏빛 스파)
 //  - 강낭콩 모양 탕: 짙은 회색 돌 타일 테두리 · 연보라 · 분홍빛 물 (낮에도 은은하게 · 밤엔 환하게 빛남) · 바닥 물빛 · 거품
 //  - 검은 손잡이 사다리 · 옆에 회색 돌 화분 상자 (덤불) · 분홍 열대꽃 · 흰 레이스 깔개 · 흰 소파
-//  - 수영복을 입고 E (수영장과 같은 kind 'pool'): 탕 안 자리 둘에 몸을 담금 · 아니면 수영복 안내
+//  - 수영복을 입고 E (수영장과 같은 kind 'pool'): 탕 안 자리 둘에 몸을 담금 · 탕 안에서는 WASD 로 헤엄 (swim.js) · 아니면 수영복 안내
 // ============================================================
 import * as THREE from 'three';
 import { basic, toonMat, U } from './toon.js';
 import { GANGWON_ISLAND } from './seoulMap.js';
 import { zone } from './gangwonBeach.js';
+import { insidePolygon, SWIM_MARGIN } from './swim.js';
 
 const { x: IX, z: IZ } = GANGWON_ISLAND;
 // 온탕 자리 (섬 좌표) · 야자수는 이 둘레를 비움 (gangwonBeach.js BEACH_ZONES.spa)
@@ -75,7 +76,8 @@ export function buildGangwonSpa(world, lights) {
     }
     Z.col(0, 0, 1.2 * K); Z.col(-0.9 * K, 0, 0.75 * K); Z.col(0.9 * K, 0, 0.75 * K);
     // 탕 안 자리 (수면 SPA_Y 가 가슴께 · 들어가는 쪽(+z)을 봄)
-    const inWater = { seats: [[S.x - 0.4 * K, S.z - 0.05 * K], [S.x + 0.45 * K, S.z]], seatH: SPA_Y - 0.28, ry: 0 };
+    const swimArea = kidney(40, K - SWIM_MARGIN / 0.9); // 헤엄쳐 다닐 수 있는 곳 (물 가장자리에서 몸 반지름만큼 안쪽)
+    const inWater = { seats: [[S.x - 0.4 * K, S.z - 0.05 * K], [S.x + 0.45 * K, S.z]], seatH: SPA_Y - 0.28, ry: 0, surfaceY: SPA_Y, inside: (x, z) => insidePolygon(swimArea, x - S.x, z - S.z) };
     world.interactables.push({ x: S.x, z: S.z + 1.3 * K, r: 1.5 * K, label: '🛁 온탕 들어가기', kind: 'pool', water: inWater });
     // 옆 소품
     planterBox(M, 3.0, -0.2, 0.7); Z.col(3.0, -0.2, 0.45);

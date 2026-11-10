@@ -53,10 +53,10 @@
 | 의심 신호 | `RATE_60M_HIGH` 최근 60분 | 160 초과 | 경고 |
 | 의심 신호 | `CONTINUOUS_LONG` 이어 낚은 시간 | 120분 이상 | 경고 |
 | 의심 신호 | `SUCCESS_HIGH` 최근 40번 던지기 성공률 | 98% 이상 | 경고 |
-| 의심 신호 | `REGULAR_TIMING` 최근 20번 입질→끌어올리기 간격 표준편차 / hookMs 표준편차 | 60ms / 25ms 미만 | 경고 |
+| 의심 신호 | `REGULAR_TIMING` 최근 20번 서버가 잰 반응 간격(입질→처음 당기기 · 끌어올리기) 표준편차 | 60ms 미만 | 경고 |
 
 - **경고**: 의심 신호가 하나라도 보이면 claim 응답에 `pace: { stage: "WARN", reasons, reasonText, message }`. 화면은 안내 토스트만 띄운다. 던지기는 막지 않는다.
-- **쉬어가기**: 확정 한도를 넘거나, 경고가 기억되는 동안(30분) 의심 신호가 2개 이상이면.
+- **쉬어가기**: 확정 속도(`RATE_10M` · `RATE_60M` · `RATE_6H` · `CONTINUOUS_MAX`)를 넘을 때만 적용한다. 성공률·박자·많이/오래 낚음 같은 소프트 신호는 사람과 매크로를 확정할 수 없으므로 경고·기록에만 쓰고 자동 차단하지 않는다 (2026-11-10 후속 핫픽스). 이전 규칙이 남긴 소프트 신호 전용 cooldown은 배포 마이그레이션과 첫 낚시 요청에서 자동 해제한다. 관리자 「낚시 속도 감시」에서 [해제]도 가능하다 (반복 횟수·경고도 초기화, 감사 기록).
   claim 응답에 `pace: { stage: "COOLDOWN", cooldownUntil, ... }`, 그 뒤 던지기는
   `429 FISH_PACE_COOLDOWN` (메시지에 사유 · 다시 던질 수 있는 시각, `details.retryAt` · `retryAfterSeconds` · `reasons`).
 - 쉬어가기 시간: 10분 → 24시간 안에 또 걸리면 20 → 40 → 80 → 최대 120분. **시간이 지나면 저절로 풀린다.**
@@ -69,7 +69,7 @@
   확정 한도(10분 60마리 = 10초에 한 마리를 10분 내내)는 사람이 꾸준히 내기 어려운 속도 위에 두었다.
 - 시간당 194마리는 **아주 빠른 사람도 짧게는 낼 수 있는 속도**라 속도만으로는 확정하지 않는다.
   대신 "오래 쉬지 않음 · 놓치지 않음 · 박자가 기계처럼 일정함"이 함께 보일 때만 쉬어가기로 간다.
-- 실제 사례 패턴(1시간 194마리 · 성공률 100% · 같은 박자)은 1시간 안에 경고 → 쉬어가기, 4시간째에는 확정 한도에 걸린다
+- 실제 사례 패턴(1시간 194마리 · 성공률 100% · 같은 박자)은 경고·기록만 남기고, 4시간째 확정 한도에 도달해야 쉬어가기에 걸린다
   (`FishingPaceGuardTest.the_reported_macro_pattern_is_caught`).
 - 운영 데이터를 본 뒤 기준값은 환경 변수로 바로 조정한다 (아래 표).
 
@@ -87,7 +87,7 @@
 | session-gap-minutes | `FISH_GUARD_SESSION_GAP_MINUTES` | 10 |
 | continuous-warn-minutes / continuous-max-minutes | `FISH_GUARD_CONTINUOUS_WARN_MINUTES` / `_MAX_MINUTES` | 120 / 240 |
 | success-sample / success-warn-rate | `FISH_GUARD_SUCCESS_SAMPLE` / `_WARN_RATE` | 40 / 0.98 |
-| timing-sample / timing-warn-stddev-ms / hook-warn-stddev-ms | `FISH_GUARD_TIMING_SAMPLE` / `_TIMING_WARN_STDDEV_MS` / `_HOOK_WARN_STDDEV_MS` | 20 / 60 / 25 |
+| timing-sample / timing-warn-stddev-ms | `FISH_GUARD_TIMING_SAMPLE` / `_TIMING_WARN_STDDEV_MS` | 20 / 60 |
 | warning-memory-minutes | `FISH_GUARD_WARNING_MEMORY_MINUTES` | 30 |
 | cooldown-base-minutes / cooldown-max-minutes | `FISH_GUARD_COOLDOWN_BASE_MINUTES` / `_MAX_MINUTES` | 10 / 120 |
 

@@ -31,7 +31,7 @@ import { U, WORLD_CURVE, basic, distanceCullExemptMaterial } from './toon.js';
 import { WORLD_RENDER_DISTANCE, beyondDistance, isWorldSkyObject, usesWorldHorizon } from './worldHorizon.js';
 import { shownOnlyWhenBent, worldBoundingSphere } from './bentCulling.js';
 import { createClickMovementMarker, placeClickMovementMarker } from './clickMovement.js';
-import { FP_CURVE, FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
+import { FP_CURVE, FP_LOOK, FP_FWD, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
 import { ui, toast, mailPopup, questCompleted } from './ui.js';
 import { focusGame, isTextEntry, leaveDialogOnMove, reclaimHudInput } from './inputFocus.js';
 import { openAuthShortcut } from './authShortcut.js';
@@ -59,6 +59,7 @@ import { RideAlong, friendCarNear, dropSpot, rideCamYaw, passengerSeat, SEAT_Y }
 import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
 import { PERSON_CLEAR, pickStandSpot, seatAway, slideStep } from './seatStand.js';
 import { applyLie, lieTransform } from './lieSeat.js';
+import { SWIM_SPEED, swimStep, swimTransform, applySwim, swimExit } from './swim.js';
 import { inClubZone } from './gangwonClub.js';
 import { POOL_MESSAGE } from './gangwonPool.js';
 import { CoopSites } from './coop.js';
@@ -530,6 +531,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   let mode = 'make';
   let avatar = null, player = null;
   let seated = null, hipH = 0; // 벤치에 앉은 자리 { x, z, yaw, seatH, front, away, saved } · 서 있을 때 엉덩이 높이 (앉을 때 몸을 내릴 만큼)
+  let swimming = false; // 수영장 · 온탕 물 안에서 헤엄치는 중 (seated.swim 이 있을 때 WASD)
   let standSlide = null; // 일어서며 자리 → 선 곳으로 미끄러지는 중 { x0, z0, x1, z1, t, px, pz } (seatStand.slideStep)
   let vy = 0, airborne = false, yaw = 0;
   const keys = new Set();
@@ -1150,10 +1152,10 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     standSlide = null;
     if (navigation?.automatic) { navigation.automatic = false; if (ui.get().navigation) ui.set({ navigation: { ...ui.get().navigation, automatic: false } }); }
     const front = it.fronts?.[i] ?? null; // fronts: 자리마다 일어서는 곳 (앞이 막힌 벤치) → 바깥 방향도 그쪽
-    seated = { x: sx, z: sz, yaw: it.ry, seatH: it.seatH, front, away: seatAway([sx, sz], it.ry, it.table, front), saved, lie: !!it.lie, water: !!it.water }; // lie: 선베드 (하늘 보고 눕기) · water: 수영장 · 온탕에 담금
+    seated = { x: sx, z: sz, yaw: it.ry, seatH: it.seatH, front, away: seatAway([sx, sz], it.ry, it.table, front), saved, lie: !!it.lie, water: !!it.water, swim: it.inside ? { inside: it.inside, surfaceY: it.surfaceY } : null }; // lie: 선베드 (하늘 보고 눕기) · water: 수영장 · 온탕에 담금 · swim: 물 안을 헤엄쳐 다님 (swim.js)
     sfx.click();
   }
-  // 수영장 · 온탕 들어가기 (물가에서 E): 수영복 (한벌옷 category 'swim') 을 입었으면 물속 자리에 몸을 담금 (벤치 앉기와 같음 · 움직이거나 E 로 나옴)
+  // 수영장 · 온탕 들어가기 (물가에서 E): 수영복 (category 'swim') 을 입었으면 물속 자리에 몸을 담금 (벤치 앉기와 같음 · WASD 로 헤엄 · E 로 나옴)
   function enterWater(it) {
     if (!wearingSwim(S.look) || !it.water) { sfx.click(); toast(POOL_MESSAGE); return; }
     sitOnBench({ ...it.water, water: true });
@@ -1172,6 +1174,12 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     // 일어설 자리: 몸이 겨우 들어가는 틈(가구 · 기둥 사이)이 아니라 둘레가 조금 트인 곳 — 먼저 넉넉하게(0.55) 찾고, 없으면 몸 크기(0.3)로
     const roomy = (x, z) => world.canWalk(x, z, 0.55) && !personNear(x, z), fits = (x, z) => world.canWalk(x, z) && !personNear(x, z);
     let free = roomy;
+    // 물에서 나오기: 헤엄쳐 온 자리에서 가장 가까운 물 밖 (들어온 물가로 되돌아가지 않음)
+    if (seated.swim) {
+      let out = swimExit(seated.x, seated.z, roomy);
+      if (!out && (out = swimExit(seated.x, seated.z, fits))) free = fits;
+      if (out) { seated.saved = out; seated.front = null; }
+    }
     let [x1, z1] = pickStandSpot({ seat: [seated.x, seated.z], away: seated.away, saved: seated.saved, front: seated.front }, free);
     // 후보가 다 막혔으면 (가구 · 테이블에 둘러싸인 자리) 둘레를 넓혀 가며 가장 가까운 빈 곳 — 막힌 자리에 서서 갇히지 않게
     if (!free(x1, z1)) {
@@ -1196,8 +1204,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       return { x:p.x,y:p.y,z:p.z,yaw:interior.yaw,a,pl:myPlace(),car:parked };
     }
     const p = player.position;
-    const a = seaFishing.active ? 'fish' : taxi.riding || car.driving || ride.riding || follow?.boat ? 'sit' : seated ? 'bench' : motion.air ? 'air' : motion.moving ? (motion.run ? 'run' : 'walk') : 'idle';
+    const a = seaFishing.active ? 'fish' : taxi.riding || car.driving || ride.riding || follow?.boat ? 'sit' : seated ? (swimming ? 'walk' : 'bench') : motion.air ? 'air' : motion.moving ? (motion.run ? 'run' : 'walk') : 'idle';
     const c = car.root.visible && (car.parked || car.driving) ? { x: car.pos.x, z: car.pos.z, h: car.heading, d: car.driving } : null;
+    if (seated?.swim) return { x: seated.x, y: world.groundY(seated.x, seated.z), z: seated.z, yaw, a, pl: myPlace(), car: c }; // 물 안: 몸은 엎드려 비켜 놓았으니 몸 가운데 (다른 화면이 물 안 'walk' 를 헤엄으로 그림)
     if (seated?.lie) return { x: seated.x, y: world.groundY(seated.x, seated.z), z: seated.z, yaw, a, pl: myPlace(), car: c }; // 선베드: 몸은 발끝 기준으로 눕혔으니 자리 가운데를 보냄 (다른 화면이 선베드를 찾음)
     return { x: p.x, y: p.y, z: p.z, yaw, a, pl: myPlace(), car: c };
   }
@@ -3180,7 +3189,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   }
   // 1인칭은 걸을 때만 (탈것·옷장에선 3인칭으로 비켜 줌)
   const fpOn = () => cam.fp && !homePlacing && !car.driving && !ride.riding && !taxi.riding && !trainRide && !tour && ui.get().shop?.kind !== 'wardrobe';
-  const _fpPos = new THREE.Vector3(), _fpLook = new THREE.Vector3();
+  const _fpPos = new THREE.Vector3(), _fpLook = new THREE.Vector3(), _fpSwim = new THREE.Vector3();
   function placeCamera(dt = Infinity) {
     const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
     camera.position.set(cam.target.x + Math.sin(cam.yaw) * cp * cam.dist, cam.target.y + sp * cam.dist, cam.target.z + Math.cos(cam.yaw) * cp * cam.dist);
@@ -3191,6 +3200,11 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (Math.abs(want - cam.fpT) < 0.01) cam.fpT = want;
     if (cam.fpT > 0) {
       const k = cam.fpT * cam.fpT * (3 - 2 * cam.fpT), e = fpEye(player.position, cam.yaw, cam.look, PERSON);
+      const sw = avatar.swimW || 0;
+      if (sw > 0.001) { // 헤엄: 몸이 앞으로 엎드려 머리가 발끝(root) 한참 앞 → 눈을 머리 속 눈자리로 (고개를 든 머리를 따라 · 보는 방향은 그대로 · 내 머리가 눈앞에 보이지 않게)
+        const p = avatar.headCenter(_fpSwim, FP_FWD), dx = (p.x - e.x) * sw, dy = (p.y - e.y) * sw, dz = (p.z - e.z) * sw;
+        e.x += dx; e.y += dy; e.z += dz; e.lx += dx; e.ly += dy; e.lz += dz;
+      }
       camera.position.lerp(_fpPos.set(e.x, e.y, e.z), k);
       _fpLook.lerp(_fpPos.set(e.lx, e.ly, e.lz), k);
     }
@@ -3555,7 +3569,12 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       }
     }
     rideChanged(ride.tick()); // 끊긴 뒤 확인 대기가 끝나도록 못 붙으면 화면만 내림
-    if (seated) { if (mv.lengthSq() && !autoStep) standUp(); else mv.set(0, 0, 0); } // 벤치: 걸으려 하면 일어남
+    swimming = false;
+    if (seated?.swim && mv.lengthSq() && !autoStep) { // 물 안: WASD 로 헤엄 (물 밖으로는 못 나감 · 가장자리에서는 미끄러짐)
+      mv.normalize().multiplyScalar(walkSpeed(keys, ui.get().account?.role, save.playerId) * SWIM_SPEED * ACTOR * dt * (stick ? Math.max(0.35, Math.min(1, Math.hypot(stick.x, stick.y))) : 1));
+      [seated.x, seated.z] = swimStep(seated.swim.inside, seated.x, seated.z, mv.x, mv.z);
+      seated.yaw = Math.atan2(mv.x, mv.z); swimming = true; mv.set(0, 0, 0);
+    } else if (seated) { if (mv.lengthSq() && !autoStep) standUp(); else mv.set(0, 0, 0); } // 벤치: 걸으려 하면 일어남
     if (standSlide) { // 일어서는 중: 짧게 미끄러져 선 곳으로 (그 사이 다른 곳으로 옮겨졌거나 차 · 실내면 그만둠)
       const p = player.position;
       if (mode !== 'world' || car.driving || Math.hypot(p.x - standSlide.px, p.z - standSlide.pz) > 0.05) standSlide = null;
@@ -3620,10 +3639,14 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     others.night = fishNight; // 다른 주민 찌도 같이
     seaFishing.update(dt, t);
     const inCar = mode === 'world' && (car.driving || ride.riding);
-    const sw = avatar.seatPose(dt, (!!seated && !seated.lie) || inCar); // 누울 땐 다리를 굽히지 않음
+    const swimW = avatar.swimPose(dt, t, swimming); // 헤엄: 자유형 팔 · 물장구
+    const sw = avatar.seatPose(dt, (!!seated && !seated.lie && !swimming) || inCar); // 누울 땐 다리를 굽히지 않음 · 헤엄칠 땐 다리를 폄
     if (!seated?.lie) applyLie(player, null);
     if (seated?.lie) applyLie(player, lieTransform({ ...seated, groundY: world.groundY(seated.x, seated.z) }, sizeOf(avatar).top, player.scale.x)); // 선베드: 하늘 보고 반듯이
-    else if (seated) player.position.set(seated.x, world.groundY(seated.x, seated.z) + (seated.seatH + 0.03 - hipH) * sw, seated.z); // 엉덩이가 앉는 판 위
+    else if (seated) {
+      player.position.set(seated.x, world.groundY(seated.x, seated.z) + (seated.seatH + 0.03 - hipH) * sw, seated.z); // 엉덩이가 앉는 판 위
+      if (seated.swim && swimW > 0.001) applySwim(player, swimTransform({ ...seated, surfaceY: seated.swim.surfaceY, seatY: player.position.y }, sizeOf(avatar).top, player.scale.x, swimW)); // 헤엄: 앞으로 엎드려 수면 바로 아래
+    }
     else if (inCar) {
       // 차 지붕에 맞춰 캐릭터를 줄여 앉힘 (얼굴이 창 · 지붕 위로). 좌석 높이에서 줄인 엉덩이 높이만큼 내림
       const body = car.driving ? car.body : others.list.get(ride.driver)?.car?.body;

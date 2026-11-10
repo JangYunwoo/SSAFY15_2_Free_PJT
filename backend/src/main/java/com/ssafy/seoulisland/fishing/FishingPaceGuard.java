@@ -34,8 +34,8 @@ import tools.jackson.databind.json.JsonMapper;
  * <ul>
  *   <li>확정 한도 (바로 쉬어가기): 최근 10분 · 60분 · 6시간 동안 낚은 수, 쉬지 않고 이어 낚은 시간.
  *       기본값은 사람이 화면으로 낼 수 있는 가장 빠른 속도보다 위에 둔다.</li>
- *   <li>의심 신호 (경고 → 계속되면 쉬어가기): 60분 낚은 수가 많음, 오래 이어 낚음, 성공률이 거의 100%, 입질 → 끌어올리기 간격이 기계처럼 일정함.
- *       의심 신호가 처음 보이면 경고만 하고, 경고가 기억되는 동안 신호가 2개 이상이면 쉬어가기.</li>
+ *   <li>의심 신호 (경고 · 기록만): 60분 낚은 수가 많음, 오래 이어 낚음, 성공률이 거의 100%, 서버가 잰 반응 간격이 일정함.
+ *       사람에게도 나올 수 있으므로 의심 신호만으로는 쉬어가기를 적용하지 않는다.</li>
  *   <li>쉬어가기는 새로 던지기만 막는다 — 이미 던진 것 · 가방 · 판매 · 도감은 그대로. 24시간 안에 다시 걸리면 시간이 두 배 (최대값까지).
  *       시간이 지나면 저절로 풀린다. 계정 정지 · 아이템 삭제 · 재화 회수는 하지 않는다.</li>
  *   <li>던지기마다 1회용 challenge 를 발급해 끌어올리기에서 확인한다 (원문은 저장하지 않고 SHA-256 만).</li>
@@ -55,7 +55,7 @@ public class FishingPaceGuard {
             int max10m, int max60m, int max6h, int warn60m,
             int sessionGapMinutes, int continuousWarnMinutes, int continuousMaxMinutes,
             int successSample, double successWarnRate,
-            int timingSample, int timingWarnStddevMs, int hookWarnStddevMs,
+            int timingSample, int timingWarnStddevMs,
             int warningMemoryMinutes, int cooldownBaseMinutes, int cooldownMaxMinutes) {}
 
     /** 사유 코드 → 화면 문구 */
@@ -68,6 +68,7 @@ public class FishingPaceGuard {
             Map.entry("CONTINUOUS_LONG", "쉬지 않고 오래 낚고 있어요"),
             Map.entry("SUCCESS_HIGH", "놓친 적 없이 계속 낚고 있어요"),
             Map.entry("REGULAR_TIMING", "끌어올리는 박자가 매번 거의 같아요"));
+    private static final List<String> HARD_REASONS = List.of("RATE_10M", "RATE_60M", "RATE_6H", "CONTINUOUS_MAX");
 
     private final JdbcClient db;
     private volatile Settings settings;
@@ -87,13 +88,12 @@ public class FishingPaceGuard {
             @Value("${app.fishing.guard.success-warn-rate:0.98}") double successWarnRate,
             @Value("${app.fishing.guard.timing-sample:20}") int timingSample,
             @Value("${app.fishing.guard.timing-warn-stddev-ms:60}") int timingStddev,
-            @Value("${app.fishing.guard.hook-warn-stddev-ms:25}") int hookStddev,
             @Value("${app.fishing.guard.warning-memory-minutes:30}") int warningMemory,
             @Value("${app.fishing.guard.cooldown-base-minutes:10}") int cooldownBase,
             @Value("${app.fishing.guard.cooldown-max-minutes:120}") int cooldownMax) {
         this.db = db;
         this.settings = new Settings(enabled, requireChallenge, max10m, max60m, max6h, warn60m, sessionGap, continuousWarn,
-                continuousMax, successSample, successWarnRate, timingSample, timingStddev, hookStddev, warningMemory, cooldownBase,
+                continuousMax, successSample, successWarnRate, timingSample, timingStddev, warningMemory, cooldownBase,
                 cooldownMax);
     }
 
@@ -147,9 +147,19 @@ public class FishingPaceGuard {
                 """).param(player).query((rs, i) -> new Object[] { rs.getObject(1, OffsetDateTime.class), rs.getString(2), rs.getDouble(3) })
                 .optional();
         if (active.isEmpty()) return;
+        List<String> reasons = codes((String) active.get()[1]);
+        // 예전 규칙은 사람에게도 나오는 소프트 신호만으로 cooldown을 저장했다.
+        // 배포 마이그레이션을 놓친 행도 첫 던지기에서 즉시 복구한다.
+        if (reasons.stream().noneMatch(HARD_REASONS::contains)) {
+            db.sql("""
+                    UPDATE fishing_pace_state SET cooldown_until=NULL,cooldown_reasons=NULL,cooldown_count=0,
+                           last_cooldown_at=NULL,warned_at=NULL,warn_reasons=NULL,updated_at=now()
+                    WHERE player_id=? AND cooldown_until > now()
+                    """).param(player).update();
+            return;
+        }
         blockedCasts.incrementAndGet();
         Instant until = ((OffsetDateTime) active.get()[0]).toInstant();
-        List<String> reasons = codes((String) active.get()[1]);
         long left = Math.max(1, (long) Math.ceil((Double) active.get()[2]));
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("retryAt", until.toString());
@@ -225,16 +235,15 @@ public class FishingPaceGuard {
         return out;
     }
 
-    /** 의심 신호 (경고 → 계속되면 쉬어가기) */
+    /** 의심 신호 (경고 · 기록만, 자동 차단하지 않음) */
     static List<String> softReasons(Settings s, Metrics m) {
         List<String> out = new ArrayList<>();
         if (m.c60() > s.warn60m()) out.add("RATE_60M_HIGH");
         if (m.continuousMinutes() >= s.continuousWarnMinutes()) out.add("CONTINUOUS_LONG");
         if (m.successSample() >= s.successSample() && m.successCount() >= Math.ceil(m.successSample() * s.successWarnRate()))
             out.add("SUCCESS_HIGH");
-        boolean regularDelay = m.timingSample() >= s.timingSample() && m.timingStddevMs() < s.timingWarnStddevMs();
-        boolean regularHook = m.hookSample() >= s.timingSample() && m.hookStddevMs() < s.hookWarnStddevMs();
-        if (regularDelay || regularHook) out.add("REGULAR_TIMING");
+        // 서버가 잰 반응 간격만 본다. 화면이 보내는 hookMs 는 연타 최소 간격 때문에 사람도 고르게 나와서 기록만 한다 (2026-11-10 오탐).
+        if (m.timingSample() >= s.timingSample() && m.timingStddevMs() < s.timingWarnStddevMs()) out.add("REGULAR_TIMING");
         return out;
     }
 
@@ -263,7 +272,8 @@ public class FishingPaceGuard {
         List<String> reasons = new ArrayList<>(hard);
         soft.stream().filter(r -> !reasons.contains(r)).forEach(reasons::add);
         String metricsJson = JSON.writeValueAsString(m.toMap());
-        if (!hard.isEmpty() || (warned && soft.size() >= 2)) {
+        // 소프트 신호는 관측일 뿐 자동화의 증거가 아니다. 경고·감사에는 남겨도 플레이는 막지 않는다.
+        if (!hard.isEmpty()) {
             long minutes = Math.min(s.cooldownMaxMinutes(), (long) s.cooldownBaseMinutes() << Math.min(recent, 10));
             OffsetDateTime until = db.sql("""
                     UPDATE fishing_pace_state SET cooldown_until=now() + make_interval(mins => ?),cooldown_reasons=?,

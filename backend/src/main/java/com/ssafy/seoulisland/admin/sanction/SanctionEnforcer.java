@@ -1,6 +1,7 @@
 package com.ssafy.seoulisland.admin.sanction;
 
 import com.ssafy.seoulisland.identity.PlayerDisconnector;
+import com.ssafy.seoulisland.identity.auth.SessionAudit;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,12 +25,14 @@ class SanctionEnforcer {
     private final SanctionCache cache;
     private final FindByIndexNameSessionRepository<? extends Session> sessions;
     private final List<PlayerDisconnector> disconnectors;
+    private final SessionAudit sessionAudit;
 
     SanctionEnforcer(SanctionCache cache, FindByIndexNameSessionRepository<? extends Session> sessions,
-                     List<PlayerDisconnector> disconnectors) {
+                     List<PlayerDisconnector> disconnectors, SessionAudit sessionAudit) {
         this.cache = cache;
         this.sessions = sessions;
         this.disconnectors = disconnectors;
+        this.sessionAudit = sessionAudit;
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
@@ -41,7 +44,7 @@ class SanctionEnforcer {
         int removed = 0;
         try {
             for (String id : sessions.findByPrincipalName(e.playerId().toString()).keySet()) {
-                sessions.deleteById(id);
+                sessionAudit.terminate(id, e.playerId(), SessionAudit.Reason.GAME_BAN, () -> sessions.deleteById(id));
                 removed++;
             }
         } catch (RuntimeException ex) {

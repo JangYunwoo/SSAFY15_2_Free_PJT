@@ -15,7 +15,10 @@ import tools.jackson.databind.ObjectMapper;
 final class AccountStatusFilter extends OncePerRequestFilter {
     private final JdbcClient db;
     private final ObjectMapper json;
-    AccountStatusFilter(JdbcClient db,ObjectMapper json) { this.db=db; this.json=json; }
+    private final SessionAudit sessionAudit;
+    AccountStatusFilter(JdbcClient db,ObjectMapper json,SessionAudit sessionAudit) {
+        this.db=db; this.json=json; this.sessionAudit=sessionAudit;
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,HttpServletResponse response,FilterChain chain)
@@ -25,7 +28,7 @@ final class AccountStatusFilter extends OncePerRequestFilter {
                 "SELECT EXISTS(SELECT 1 FROM accounts WHERE id=? AND status='DELETED')")
                 .param(me.accountId()).query(Boolean.class).single()) {
             var session=request.getSession(false);
-            if (session!=null) session.invalidate();
+            if (session!=null) sessionAudit.terminate(session,me.playerId(),SessionAudit.Reason.ACCOUNT_DELETED);
             SecurityContextHolder.clearContext();
             response.setStatus(401);
             response.setContentType("application/json;charset=UTF-8");

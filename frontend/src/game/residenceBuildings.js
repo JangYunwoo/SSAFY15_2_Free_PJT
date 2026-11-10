@@ -28,7 +28,7 @@ function shared(key, make) {
   if (!geoms.has(key)) {
     const m = new Merger(), q = new Merger({ round: false });
     make(m, q);
-    for (const a of ['pos', 'nor', 'uv', 'col', 'lit']) m[a] = m[a].concat(q[a]);
+    m.append(q);
     geoms.set(key, m.geometry());
   }
   return geoms.get(key);
