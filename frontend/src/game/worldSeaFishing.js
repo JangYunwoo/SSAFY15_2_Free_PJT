@@ -119,6 +119,8 @@ export function fishingGear() {
   const halo = glowHalo();
   if (halo) { halo.position.y = 0.26; bobber.add(halo); }
   const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: '#f6f0e0' }));
+  // 점 두 개를 매 프레임 옮기는 줄: 처음 잰 경계 구가 그대로 남아 엉뚱한 곳 기준으로 잘리지 않게 컬링하지 않음
+  line.frustumCulled = false;
   bobber.visible = line.visible = false;
   return { rod, tip, bobber, line };
 }

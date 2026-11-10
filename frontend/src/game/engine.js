@@ -93,7 +93,7 @@ import { rouletteWheelApi } from '../api/rouletteWheelApi.js';
 import { createRouletteWheelSession } from './rouletteWheelSession.js';
 import { interactionProximity } from './interactionZone.js';
 import { fishingWaterAt, nearestSeaFishingShore, seaFishingSpot, PIER_NO_FISHING_MESSAGE } from './seaFishingShore.js';
-import { boatFishingDeck, boatFishingSpot } from './boatFishing.js';
+import { boatFishingDeck, boatFishingSpot, remoteBoatPose } from './boatFishing.js';
 import { FishShowcase } from './fishShowcase.js';
 import { WorldSeaFishing, fishingTurnInput, fishingGiftCard } from './worldSeaFishing.js';
 import { pickGuestSeaFish } from './seaFishCatalog.js';
@@ -3414,8 +3414,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (s.boat) {
       if (!followBoatMesh) { followBoatMesh = makeTaxiBoat(); world.scene.add(followBoatMesh); }
       followBoatMesh.visible = true;
-      followBoatMesh.position.set(s.x + Math.sin(s.yaw) * 0.55, s.y + 0.3, s.z + Math.cos(s.yaw) * 0.55);
-      followBoatMesh.rotation.set(0, s.yaw, 0);
+      const bp = remoteBoatPose(s, r.anim === 'fish', r.boatSail); // 다른 주민 화면과 같은 배 자리 (others.js)
+      followBoatMesh.position.set(bp.x, bp.y, bp.z);
+      followBoatMesh.rotation.set(0, bp.heading, 0);
     } else if (followBoatMesh) followBoatMesh.visible = false;
     return s;
   }
@@ -3589,7 +3590,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     const em = !work && !moving && !airborne && !devDoze && !seated && !car.driving && !ride.riding && !taxi.riding && !seaFishing.active ? emoteNow(myEmote, performance.now()) : null;
     if (!em) myEmote = null;
     avatar.animate(dt, t, { moving, run: running, fast: coffeeSpeed(coffeeUntil, performance.now()), air: airborne && !taxi.riding, yaw: work ? coop.workYaw(player.position) : yaw, work, wave: em?.id === 'wave', fidget: !devDoze && !em });
-    if (seaFishing.active) seaFishing.setNight(dayNight.sample(gameMinutes / 60).night); // 밤엔 찌 케미가 형광
+    const fishNight = dayNight.sample(gameMinutes / 60).night;
+    if (seaFishing.active) seaFishing.setNight(fishNight); // 밤엔 찌 케미가 형광
+    others.night = fishNight; // 다른 주민 찌도 같이
     seaFishing.update(dt, t);
     const inCar = mode === 'world' && (car.driving || ride.riding);
     const sw = avatar.seatPose(dt, (!!seated && !seated.lie) || inCar); // 누울 땐 다리를 굽히지 않음
