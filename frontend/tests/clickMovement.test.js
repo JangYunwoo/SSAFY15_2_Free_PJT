@@ -24,7 +24,7 @@ test('이동 원은 언덕 높이와 휘어진 지면 셰이더를 따르고 배
   }finally{marker.geometry.dispose();marker.material.dispose();}
 });
 
-test('world taps cannot walk, while boat steering and dialogue taps still work', () => {
+test('world taps cannot steer a boat, while dialogue and on-foot resident selection still work', () => {
   const source = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
   const start = source.indexOf('  const onUp = (e) =>');
   const calls = [], follows = [];
@@ -43,9 +43,16 @@ test('world taps cannot walk, while boat steering and dialogue taps still work',
   context.taxi.riding = true;
   onUp({ ...click, clientX: 25 });
   assert.deepEqual(calls, []);
-  onUp(click);
+  for (const pointerType of ['mouse', 'touch', 'pen']) onUp({ ...click, pointerType });
+  assert.deepEqual(calls, []);
+  assert.deepEqual(follows, [[5, 6]]);
   context.dialog = {};
   onUp(click);
-  assert.deepEqual(calls, [[5, 6], 'dialog']);
+  assert.deepEqual(calls, ['dialog']);
+  assert.deepEqual(follows, [[5, 6]]);
+  assert.doesNotMatch(source, /sailToPointer|createClickMovementMarker|placeClickMovementMarker/);
+  assert.doesNotMatch(source, /물 위 (?:클릭|탭) 자동 운항/);
+  assert.match(source, /W\/S 가속·브레이크\/후진/);
+  assert.match(source, /조이스틱 위\/아래 가속·브레이크\/후진/);
   assert.doesNotMatch(source, /planClickMovement|clickMovementStep/);
 });
