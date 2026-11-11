@@ -23,22 +23,39 @@ export const SHADOW_TIMEOUT_MS = 20_000;
 export const GOAL_KEY = 'long.home';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// ---------- 모드: 기본 OFF, 강신일(계정 UUID)에게만 SHADOW ----------
+// ---------- 모드: 기본 OFF, 신일(계정 UUID)에게만 SHADOW · ACTIVE ----------
+
+/** ACTIVE 를 허락하는 실행 환경 표시 (실행기 환경변수 AI_CITIZEN_ACTIVE_ENV) */
+export const ACTIVE_ENV = 'isolated-local';
 
 /**
- * 요청한 모드 → 실제 모드. 결과는 OFF 또는 SHADOW 뿐이다 (ACTIVE 는 4단계 전까지 거절 → OFF).
- * 강신일 구분은 서버 계정 UUID(players.id, world-snapshot identity.playerId)로만 한다. 닉네임으로는 열지 않는다.
- * @returns {{ mode: 'OFF'|'SHADOW', code: string }}
+ * ACTIVE 실행 환경 확인 (4단계). 둘 다 맞아야 ok: 실행기에 AI_CITIZEN_ACTIVE_ENV=isolated-local 을 명시했고,
+ * 게임 서버 주소(AGENT_BASE)가 이 PC(127.0.0.1 · localhost · ::1)다. 운영 주소 · 값 없음 · 형식 오류는 거절.
+ * @returns {{ ok: boolean, code: string }}
  */
-export function resolveShadowMode({ requested, playerId = null, allowedPlayerId = null } = {}) {
+export function activeEnvOf({ env = {}, base = '' } = {}) {
+  if (env.AI_CITIZEN_ACTIVE_ENV !== ACTIVE_ENV) return { ok: false, code: 'ACTIVE_ENV_UNCONFIRMED' };
+  let host;
+  try { host = new URL(String(base)).hostname.replace(/^\[|\]$/g, ''); } catch { return { ok: false, code: 'ACTIVE_ENV_UNCONFIRMED' }; }
+  if (!['127.0.0.1', 'localhost', '::1'].includes(host)) return { ok: false, code: 'ACTIVE_ENV_NOT_LOCAL' };
+  return { ok: true, code: 'ACTIVE_ENV_LOCAL' };
+}
+
+/**
+ * 요청한 모드 → 실제 모드 (OFF · SHADOW · ACTIVE).
+ * ACTIVE 는 activeEnv(activeEnvOf 결과)가 ok 일 때만 — 환경 확인이 없거나 실패하면 OFF (3단계까지와 같은 기본).
+ * 신일 구분은 서버 계정 UUID(players.id, world-snapshot identity.playerId)로만 한다. 닉네임으로는 열지 않는다.
+ * @returns {{ mode: 'OFF'|'SHADOW'|'ACTIVE', code: string }}
+ */
+export function resolveShadowMode({ requested, playerId = null, allowedPlayerId = null, activeEnv = null } = {}) {
   const want = String(requested ?? 'OFF').trim().toUpperCase() || 'OFF';
   if (!MODES.includes(want)) return { mode: 'OFF', code: 'UNKNOWN_MODE' };
   if (want === 'OFF') return { mode: 'OFF', code: 'MODE_OFF' };
-  if (want === 'ACTIVE') return { mode: 'OFF', code: 'ACTIVE_NOT_ALLOWED' }; // 4단계 전: AI 행동 실행 불가
+  if (want === 'ACTIVE' && !activeEnv?.ok) return { mode: 'OFF', code: activeEnv?.code ?? 'ACTIVE_NOT_ALLOWED' };
   if (!UUID.test(String(allowedPlayerId ?? ''))) return { mode: 'OFF', code: 'NO_TARGET_CITIZEN' };
-  if (playerId === null) return { mode: 'SHADOW', code: 'PENDING_IDENTITY' }; // 첫 스냅샷에서 계정을 확인하기 전
+  if (playerId === null) return { mode: want, code: 'PENDING_IDENTITY' }; // 첫 스냅샷 · 로그인에서 계정을 확인하기 전
   if (String(playerId).toLowerCase() !== String(allowedPlayerId).toLowerCase()) return { mode: 'OFF', code: 'NOT_TARGET_CITIZEN' };
-  return { mode: 'SHADOW', code: 'TARGET_CITIZEN' };
+  return { mode: want, code: 'TARGET_CITIZEN' };
 }
 
 /** 실행기 환경변수 → Shadow 설정 (기본 OFF) */
@@ -50,6 +67,7 @@ export function shadowConfigOf(env = {}) {
     model: env.AI_CITIZEN_MODEL || DEFAULT_MODEL,
     base: env.AI_CITIZEN_OLLAMA_BASE || DEFAULT_BASE,
     timeoutMs: Number(env.AI_CITIZEN_TIMEOUT_MS) > 0 ? Number(env.AI_CITIZEN_TIMEOUT_MS) : SHADOW_TIMEOUT_MS,
+    activeActivity: env.AI_CITIZEN_ACTIVE_ACTIVITY || 'fishing', // ACTIVE 에서 실행할 수 있는 돈벌이 활동 (active.mjs 가 코드 상한과 대조)
   };
 }
 

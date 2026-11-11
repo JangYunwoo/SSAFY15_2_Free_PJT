@@ -17,7 +17,8 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
  *
  * <ul>
  *   <li>숨은 추론 · 프롬프트 · 원문 키({@link AgentWorldState#FORBIDDEN_KEYS})가 어디에든 있으면 400 — 저장하지 않는다.</li>
- *   <li>실행 정책은 RULE · aiExecuted=false 만 받는다. AI 추천을 실행했다는 기록(ACTIVE)은 4단계 전까지 400.</li>
+ *   <li>실행 정책은 RULE 또는 AI(4단계 ACTIVE) 이고, 판단을 남기는 순간에는 언제나 aiExecuted=false (실행 결과는 행동 기록 · 판단 결과로).</li>
+ *   <li>AI 정책은 검증을 통과한(valid) 추천만 받는다. 실행 허가(계정 · 활동 · 횟수 · 환경)는 {@link AgentAiCitizenActive} 가 따로 본다.</li>
  *   <li>모르는 키는 버린다. 글은 길이를 자르고 메일 · 전화 · URL 모양은 가린다.</li>
  * </ul>
  */
@@ -39,8 +40,11 @@ final class AgentShadowRecord {
         if (AgentWorldState.containsForbidden(in))
             throw new ApiProblem(400, "REASONING_NOT_STORED", "Shadow 기록에 추론 원문 · 프롬프트는 저장하지 않습니다.");
         if (!VERSION.equals(in.get("v"))) throw bad("Shadow 기록 버전은 " + VERSION + " 입니다.");
-        if (!"RULE".equals(in.get("executedPolicy")) || !Boolean.FALSE.equals(in.get("aiExecuted")))
+        Object policy = in.get("executedPolicy");
+        if (!("RULE".equals(policy) || "AI".equals(policy)) || !Boolean.FALSE.equals(in.get("aiExecuted")))
             throw new ApiProblem(400, "SHADOW_EXECUTION_FORBIDDEN", "Shadow Mode 에서는 규칙 행동만 실행합니다 (AI 추천 실행 불가).");
+        if ("AI".equals(policy) && !(in.get("ai") instanceof Map<?, ?> a && Boolean.TRUE.equals(a.get("valid"))))
+            throw new ApiProblem(400, "SHADOW_EXECUTION_FORBIDDEN", "검증을 통과하지 않은 AI 추천은 실행 정책 AI 로 남길 수 없습니다.");
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("v", VERSION);
         out.put("correlationId", uuid(in.get("correlationId")));
@@ -65,7 +69,7 @@ final class AgentShadowRecord {
         out.put("fallback", fallback);
         out.put("sameAction", Boolean.TRUE.equals(in.get("sameAction")));
         out.put("sameChoice", Boolean.TRUE.equals(in.get("sameChoice")));
-        out.put("executedPolicy", "RULE");
+        out.put("executedPolicy", "AI".equals(policy) ? "AI" : "RULE");
         out.put("aiExecuted", false);
         return out;
     }

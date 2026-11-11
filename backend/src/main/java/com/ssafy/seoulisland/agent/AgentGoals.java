@@ -142,7 +142,8 @@ public class AgentGoals {
         for (var e : doneWhen.entrySet()) {
             double p = switch (e.getKey()) {
                 case "coinsAtLeast" -> ratio(facts.get("coins"), e.getValue());
-                case "homesAtLeast" -> ratio(facts.get("homes"), e.getValue());
+                // 집 마련은 사는 집만 (텃밭 · 차고는 아님). 예전 사실(칸 없음)이면 homes
+                case "homesAtLeast" -> ratio(facts.get("residentialHomes") != null ? facts.get("residentialHomes") : facts.get("homes"), e.getValue());
                 case "vehiclesAtLeast" -> ratio(facts.get("vehicles"), e.getValue());
                 case "furnitureAtLeast" -> ratio(facts.get("furniture"), e.getValue());
                 case "questsClaimedAtLeast" -> ratio(facts.get("questsClaimed"), e.getValue());

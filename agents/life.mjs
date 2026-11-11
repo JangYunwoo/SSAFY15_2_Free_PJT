@@ -408,14 +408,17 @@ export class Life {
     if (!task) {
       let choice = await this.choose();
       // AI 시민 3단계 Shadow Mode (ai-citizen/shadow.mjs): 관찰자는 규칙 선택을 그대로 돌려주고 AI 추천은 기록만 한다.
-      // 관찰자가 없으면(OFF · 강신일 아님) 이 줄은 아무것도 하지 않는다. correlationId 로 실제 행동 기록과 판단 기록을 잇는다
+      // 관찰자가 없으면(OFF · 신일 아님) 이 줄은 아무것도 하지 않는다. correlationId 로 실제 행동 기록과 판단 기록을 잇는다
+      // 4단계 ACTIVE (ai-citizen/active.mjs): 실행 권한이 남아 있을 때만 AI 판단을 기다리고, 조건이 다 맞으면 AI 할 일 하나(같은 실행 경로)
       const correlationId = this.shadow ? this.shadow.newCorrelationId() : null;
-      if (this.shadow) choice = this.shadow.observe(choice, { correlationId });
+      if (this.shadow?.active) choice = await this.shadow.choose(choice, { correlationId });
+      else if (this.shadow) choice = this.shadow.observe(choice, { correlationId });
       this.log(`할 일: ${choice.pick} (${choice.by}: ${choice.why})`);
       task = { kind: choice.pick, correlationId, priority: choice.pick === 'explore' ? PRIORITY.FREE : PRIORITY.DAILY, args: {}, key: null,
         source: ['ai', 'admin'].includes(choice.by) ? choice.by : 'rule', attempts: 0, maxAttempts: 1,
-        interruptible: ['fishing', 'explore'].includes(choice.pick), resources: ['farming', 'shopping', 'home_buy', 'home_life', 'casino', 'casino_fund'].includes(choice.pick) ? ['body', 'wallet'] : ['body'],
-        timeoutMs: TIMEOUT_MS[choice.pick] ?? 30 * 60_000, decisionId: choice.decisionId };
+        // AI 할 일은 끊지 않고 한 번 끝까지 (중간에 다시 이어 실행되며 두 번 세지지 않게)
+        interruptible: !choice.active && ['fishing', 'explore'].includes(choice.pick), resources: ['farming', 'shopping', 'home_buy', 'home_life', 'casino', 'casino_fund'].includes(choice.pick) ? ['body', 'wallet'] : ['body'],
+        timeoutMs: TIMEOUT_MS[choice.pick] ?? 30 * 60_000, decisionId: choice.decisionId, active: choice.active === true };
     } else {
       this.log(`할 일(줄): ${task.kind}${task.why ? ` — ${task.why}` : ''}${task.attempts ? ` · ${task.attempts + 1}번째` : ''}`);
     }
@@ -446,6 +449,8 @@ export class Life {
       this.locks.releaseAll(owner);
     }
     const preempted = !!result?.cancelled && !this.stopped;
+    // ACTIVE: 새 스냅샷으로 전후를 비교해 판단 결과 글을 만들고 실행 권한을 끈다 (실패해도 결과는 그대로)
+    if (task.active && !preempted && this.shadow?.settle) result = await this.shadow.settle(task, result).catch(() => result);
     const succeeded = !(result?.ok === false || result?.failure);
     if (preempted) {
       this.log(`${task.kind}: 더 급한 일 때문에 잠깐 멈춤 (나중에 이어서)`);

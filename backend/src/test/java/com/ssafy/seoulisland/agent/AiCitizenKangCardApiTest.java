@@ -77,7 +77,7 @@ class AiCitizenKangCardApiTest {
     @SuppressWarnings("unchecked")
     void 카드_검사() throws Exception {
         Map<String, Object> card = AgentCardRules.normalize(kangCard());
-        assertThat(card).containsEntry("nickname", "강신일")
+        assertThat(card).containsEntry("nickname", "신일")
                 .containsEntry("personalityType", "CURIOUS")
                 .containsEntry("wish", "스스로 집을 마련해")
                 .containsEntry("firstGoal", "스스로 집을 마련해")
@@ -95,7 +95,7 @@ class AiCitizenKangCardApiTest {
     void 가져오기와_목표() throws Exception {
         Map<String, String> admin = admin();
         // 다시 돌려도 닉네임이 겹치지 않게 이 시험이 만든 것만 지운다
-        jdbc.update("DELETE FROM agent_cards WHERE nickname = '강신일'");
+        jdbc.update("DELETE FROM agent_cards WHERE nickname = '신일'");
         String someone = api().newSession();
         UUID other = player(someone);
         jdbc.update("UPDATE players SET coin_balance = 4321 WHERE id = ?", other);
@@ -115,11 +115,11 @@ class AiCitizenKangCardApiTest {
         assertThat(jdbc.queryForObject("SELECT card->>'wish' FROM agent_cards WHERE login_id = ?", String.class, loginId))
                 .isEqualTo("스스로 집을 마련해");
 
-        api().send("POST", "/api/v1/auth/signup", Map.of("loginId", loginId, "password", "testpassword1", "nickname", "강신일"), null);
+        api().send("POST", "/api/v1/auth/signup", Map.of("loginId", loginId, "password", "testpassword1", "nickname", "신일"), null);
         String kang = api().send("POST", "/api/v1/auth/login", Map.of("loginId", loginId, "password", "testpassword1"), null).cookie();
         UUID kangId = player(kang);
         assertThat(kangId).isNotEqualTo(other);
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_cards WHERE nickname = '강신일'", Long.class)).isEqualTo(1L);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_cards WHERE nickname = '신일'", Long.class)).isEqualTo(1L);
 
         // 실행기 planner.mjs 가 HOME_OWNER 로 만드는 목표 나무 (GOAL_TYPE_LONGS.HOME_OWNER + expand 의 현금 모으기)
         Map<String, Object> tree = Map.of("goals", List.of(
