@@ -51,7 +51,7 @@ export class Dialogues {
 
   register(name, member) {
     this.members.set(name, member);
-    this.retryAt = 0; // 새 시민 · 재접속은 다음 tick 에 바로 본다
+    this.retryAt = 0; // 새로 등록된 시민(교대 재등록 포함)은 다음 tick 에 바로 본다. 재접속은 available 만 바뀌므로 재검사 간격 뒤에 반영된다
   }
 
   interrupt() {

@@ -252,7 +252,7 @@ test('간격 안에 다른 시민이 첫 번째로 가능해지면, 간격이 �
   assert.equal(await board.tick('m1'), true);
 });
 
-test('시민이 새로 등록(재접속)되면 간격을 기다리지 않고 다음 tick 에 다시 본다', async () => {
+test('시민이 새로 등록되면(교대 재등록 포함) 간격을 기다리지 않고 다음 tick 에 다시 본다', async () => {
   const board = new Dialogues({ rng: () => 0, now: () => 0, sleep: async () => {}, retryMs: 1000 });
   board.nextAt = 0;
   board.register('A', member('A'));
@@ -273,4 +273,46 @@ test('대화가 끝나거나 사람이 끼어들면 다음 대화 시각(12~30�
     board.interrupt();
     assert.equal(board.nextAt, 5000 + (12 + r * 18) * 60_000);
   }
+});
+
+test('재접속(등록은 그대로, available 만 다시 true)도 재검사 간격 뒤에는 반영된다', async () => {
+  let connected = false;
+  let t = 0;
+  const board = new Dialogues({ rng: () => 0, now: () => t, sleep: async () => {}, retryMs: 500 });
+  board.nextAt = 0;
+  board.register('A', member('A'));
+  board.register('B', member('B', { ok: () => connected }));
+  assert.equal(await board.tick('A'), false); // B 끊김 → 상대 없음
+  connected = true; // 다시 연결 (register 는 다시 부르지 않는다)
+  t = 499;
+  assert.equal(await board.tick('A'), false);
+  t = 500;
+  assert.equal(await board.tick('A'), true);
+});
+
+test('무작위로 가능 상태가 바뀌어도, 상대가 retryMs + tick 이상 계속 가능하면 그 안에 반드시 시작한다 (영구히 막히지 않음)', async () => {
+  // 0.5초보다 짧게만 열린 기회는 놓칠 수 있다 (재검사 간격의 의도된 손해). 그보다 길면 늦어도 시작 + 0.6초 안에 시작한다.
+  const pick = seeded(2024);
+  const TICK = 100, RETRY = 500, SIZE = 10, END = 8000;
+  let checked = 0;
+  for (let trial = 0; trial < 300; trial++) {
+    const changes = Array.from({ length: 6 }, () => ({ at: 1 + Math.floor(pick() * 5000), ok: Array.from({ length: SIZE }, () => pick() < 0.3) }))
+      .sort((x, y) => x.at - y.at);
+    const phases = Array.from({ length: SIZE }, () => Math.floor(pick() * TICK));
+    const bounds = [...changes.map((c) => c.at), END];
+    const long = changes.find((c, k) => c.ok.filter(Boolean).length >= 2 && bounds[k + 1] - c.at > RETRY + TICK);
+    let t = 0; let ok = Array(SIZE).fill(false); let started = null;
+    const board = new Dialogues({ rng: () => 0, now: () => t, sleep: async () => {}, retryMs: RETRY });
+    board.nextAt = 0;
+    for (let i = 0; i < SIZE; i++) board.register(`m${i}`, { ...member(`m${i}`, { ok: () => ok[i] }), send: () => { started ??= t; } });
+    for (t = 0; t < END && started === null; t++) {
+      for (const c of changes) if (c.at === t) ok = c.ok;
+      for (let i = 0; i < SIZE; i++) if (t % TICK === phases[i]) await board.tick(`m${i}`);
+    }
+    if (!long) continue;
+    checked++;
+    assert.notEqual(started, null, `trial ${trial}: 대화가 막히면 안 된다`);
+    assert.ok(started <= long.at + RETRY + TICK, `trial ${trial}: 기회 ${long.at} → 시작 ${started}`);
+  }
+  assert.ok(checked > 100);
 });
