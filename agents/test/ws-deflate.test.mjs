@@ -240,6 +240,96 @@ test('upgrade 대신 401 이면 on · off 모두 열리지 않고 같은 이벤�
   assert.equal(server.sockets.size, 0);
 });
 
+test('off 의 handshake 헤더는 압축 요청만 빼고 기본 연결과 같다 (쿠키 · origin 유무 · user-agent …)', async (t) => {
+  const server = await wsServer({ deflate: true });
+  t.after(() => server.stop());
+  const sent = {};
+  for (const mode of ['on', 'off']) {
+    const config = settings(mode);
+    const c = connect(server.url, config.init('sid=abc'));
+    await withTimeout(c.opened);
+    c.ws.close();
+    await withTimeout(c.closed);
+    const { 'sec-websocket-key': key, ...rest } = server.seen.at(-1);
+    assert.ok(key);
+    sent[mode] = rest;
+  }
+  const { 'sec-websocket-extensions': offered, ...onWithout } = sent.on;
+  assert.match(offered, /permessage-deflate/);
+  if (SUPPORTED.ok) assert.deepEqual(sent.off, onWithout);
+});
+
+test('upgrade 응답이 연결 시간 제한보다 늦어도 off 는 기본 연결처럼 기다린다 (연결 10초 · 응답 300초를 따로)', async (t) => {
+  // 회귀: 처음 구현은 연결 시간 제한(10초)을 응답 대기까지 썼다 → 11초 뒤 응답하는 서버에 on 은 붙고 off 는 실패
+  const server = http.createServer();
+  const live = new Set();
+  server.on('upgrade', (req, socket) => {
+    live.add(socket); socket.on('close', () => live.delete(socket)); socket.on('error', () => {});
+    socket.on('data', (d) => { if ((d[0] & 0x0f) === 8 && !socket.closing) { socket.closing = true; socket.end(frame(8, Buffer.from([0x03, 0xe8]), false)); } });
+    const accept = crypto.createHash('sha1').update(req.headers['sec-websocket-key'] + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+    setTimeout(() => socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`), 400);
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { for (const s of live) s.destroy(); return new Promise((r) => server.close(r)); });
+  const url = `ws://127.0.0.1:${server.address().port}/ws/island`;
+  const c = connect(url, { headers: { Cookie: 'sid=abc' }, dispatcher: createNoDeflateDispatcher({ connectTimeoutMs: 100, headersTimeoutMs: 3000 }) });
+  await withTimeout(c.opened);
+  c.ws.close();
+  await withTimeout(c.closed);
+});
+
+test('upgrade 응답이 끝내 없으면 응답 시간 제한 뒤 실패하고 연결을 정리한다', async (t) => {
+  const server = http.createServer();
+  const live = new Set();
+  // 서버 쪽 upgrade 소켓은 반쯤 열림(allowHalfOpen)이라 클라이언트가 끊으면 'end' 로 안다
+  const all = new Set();
+  server.on('upgrade', (req, socket) => { all.add(socket); live.add(socket); socket.on('end', () => live.delete(socket)); socket.on('error', () => {}); socket.resume(); });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { for (const s of all) s.destroy(); return new Promise((r) => server.close(r)); });
+  const errors = [];
+  const d = createNoDeflateDispatcher({ connectTimeoutMs: 1000, headersTimeoutMs: 200 });
+  d.dispatch({ origin: `http://127.0.0.1:${server.address().port}`, path: '/ws/island', method: 'GET', headers: { cookie: 'a=1' }, upgrade: 'websocket' },
+    { onConnect() {}, onUpgrade() { errors.push('upgraded?'); }, onError(e) { errors.push(e.message); } });
+  await withTimeout(new Promise((resolve) => { const id = setInterval(() => { if (errors.length) { clearInterval(id); resolve(); } }, 10); }));
+  await new Promise((r) => setTimeout(r, 100));
+  assert.deepEqual(errors, ['WebSocket upgrade 응답 시간 초과']);
+  assert.equal(live.size, 0);
+});
+
+test('연결 단계에서 시간 제한이 지나면 연결 시간 초과로 한 번만 실패한다', async () => {
+  const { EventEmitter } = await import('node:events');
+  const req = new EventEmitter();
+  const timeouts = [];
+  let destroyed = 0;
+  req.setTimeout = (ms) => timeouts.push(ms);
+  req.end = () => {};
+  req.destroy = () => { destroyed++; };
+  const errors = [];
+  const d = createNoDeflateDispatcher({ request: () => req, connectTimeoutMs: 111, headersTimeoutMs: 222 });
+  d.dispatch({ origin: 'https://example.test', path: '/ws/island', headers: {}, upgrade: 'websocket' }, { onConnect() {}, onUpgrade() {}, onError: (e) => errors.push(e.message) });
+  const socket = new EventEmitter();
+  socket.connecting = true;
+  req.emit('socket', socket);
+  assert.deepEqual(timeouts, [111]); // 아직 연결 중 (TLS 끝나기 전)
+  req.emit('timeout');
+  req.emit('timeout');
+  assert.deepEqual(errors, ['WebSocket 연결 시간 초과']);
+  assert.equal(destroyed, 1);
+  socket.emit('secureConnect'); // 실패한 뒤 늦게 연결돼도 시간 제한을 다시 걸지 않는다
+  assert.deepEqual(timeouts, [111]);
+  // 연결이 끝나면 응답 대기 시간 제한으로 바꾼다
+  const req2 = new EventEmitter();
+  const timeouts2 = [];
+  req2.setTimeout = (ms) => timeouts2.push(ms); req2.end = () => {}; req2.destroy = () => {};
+  createNoDeflateDispatcher({ request: () => req2, connectTimeoutMs: 111, headersTimeoutMs: 222 })
+    .dispatch({ origin: 'https://example.test', path: '/', headers: {}, upgrade: 'websocket' }, { onConnect() {}, onUpgrade() {}, onError() {} });
+  const socket2 = new EventEmitter();
+  socket2.connecting = true;
+  req2.emit('socket', socket2);
+  socket2.emit('secureConnect');
+  assert.deepEqual(timeouts2, [111, 222]);
+});
+
 test('일반 HTTP 요청과 전역 dispatcher 는 그대로다', async (t) => {
   const server = await wsServer({ deflate: true });
   t.after(() => server.stop());
