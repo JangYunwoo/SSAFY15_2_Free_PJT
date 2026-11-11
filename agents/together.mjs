@@ -78,12 +78,17 @@ export class Meetups {
   interval() { return (18 + this.rng() * 30) * 60_000; }
   register(name, member) { this.members.set(name, member); }
 
-  /** 지금 시간이 모임 시간이고 오늘 아직 안 모였으며 2명 이상 준비된 취미 모임 */
-  dueClub(ready) {
+  /** 지금 시간이 모임 시간이고 오늘 아직 안 모인 취미 모임 (시각만 본다 · 사람 목록은 안 만든다) */
+  clubsInHour() {
+    if (!this.clubs.length) return [];
     const hour = new Date(this.now()).getHours();
     const today = new Date(this.now()).toDateString();
-    for (const club of this.clubs) {
-      if (club.hour !== hour || this.clubDays.get(club.hobby) === today) continue;
+    return this.clubs.filter((club) => club.hour === hour && this.clubDays.get(club.hobby) !== today);
+  }
+
+  /** 지금 시간이 모임 시간이고 오늘 아직 안 모였으며 2명 이상 준비된 취미 모임 */
+  dueClub(ready, clubs = this.clubsInHour()) {
+    for (const club of clubs) {
       const members = ready.filter(([n]) => club.members.includes(n));
       if (members.length >= 2) return { club, members };
     }
@@ -91,9 +96,15 @@ export class Meetups {
   }
 
   async tick(name) {
+    // 실행기 안 모든 에이전트가 0.1초마다 부른다. 모임이 열릴 수 없는 tick(진행 중 · 일반 모임 차례 전 · 모임 시간 아님)에는
+    // 참여 가능 인원 목록을 만들지 않는다 — 판정과 고른 사람은 예전(목록부터 만들던 때)과 같다
+    if (this.running) return false;
+    const clubs = this.clubsInHour();
+    const freeTurn = this.now() >= this.nextAt;
+    if (!clubs.length && !freeTurn) return false;
     const ready = [...this.members.entries()].filter(([, member]) => member.available());
-    const due = this.running ? null : this.dueClub(ready);
-    if (!due && (this.running || this.now() < this.nextAt)) return false;
+    const due = this.dueClub(ready, clubs);
+    if (!due && !freeTurn) return false;
     if (due ? due.members[0][0] !== name : (ready.length < 2 || ready[0][0] !== name)) return false;
     this.running = true;
     try {
