@@ -1,21 +1,11 @@
-#shopPanel:has(.shop-purchase-layout) { width: min(850px, calc(100vw - 40px)); max-height: 88dvh; }
-.shop-purchase-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
-.shop-purchase-layout.has-selection { grid-template-columns: minmax(0, 1fr) 250px; }
-.shop-purchase-catalog { min-width: 0; max-height: clamp(180px, 43dvh, 440px); overflow-y: auto; overscroll-behavior: contain; padding: 2px 6px 6px 2px; }
-.shop-purchase-details { min-width: 0; align-self: start; display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid #d8d3bc; border-radius: 20px; background: #f5f0df; box-shadow: 0 4px 12px #4b493610; overflow-wrap: anywhere; }
-.shop-purchase-details .shop-foot { flex-direction: column; align-items: stretch; justify-content: flex-start; }
-.shop-purchase-details .btn { width: 100%; white-space: normal; }
-.shop-purchase-details .furniture-preview-canvas { height: 155px; margin: 8px 0; }
-.shop-purchase-details .furniture-preview small { display: block; }
-.shop-character-stage { height: 220px; overflow: hidden; border-radius: 14px; background: #e6eee6; touch-action: none; display: grid; place-items: center; }
-.shop-character-stage canvas { display: block; }
-.shop-character-preview small { display: block; margin-top: 8px; }
+#shopPanel:has(.shop-purchase-layout) { width: min(470px, calc(100vw - 40px)); max-height: 88dvh; }
+.shop-purchase-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+.shop-purchase-catalog { min-width: 0; max-height: clamp(100px, 30dvh, 280px); overflow-y: auto; overscroll-behavior: contain; padding: 2px 6px 6px 2px; }
+.shop-purchase-details { position: sticky; bottom: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid #d8d3bc; border-radius: 14px; background: #f5f0df; overflow-wrap: anywhere; z-index: 1; }
+.shop-purchase-details .shop-foot { min-height: 0; justify-content: flex-start; }
+.shop-purchase-details .shop-foot > b { flex-basis: 100%; }
+.shop-purchase-details .btn { flex: 1; min-height: 40px; white-space: normal; }
 @media (max-width: 640px) {
   #shopPanel:has(.shop-purchase-layout) { left: 12px; right: 12px; width: auto; max-height: 88dvh; padding: 14px; }
-  .shop-purchase-layout.has-selection { grid-template-columns: minmax(0, 1fr); gap: 10px; }
-  .shop-purchase-catalog { max-height: 28dvh; }
-  .shop-purchase-layout.has-selection .shop-purchase-catalog { max-height: 20dvh; }
-  .shop-purchase-details { padding: 12px; order: -1; }
-  .shop-purchase-details .furniture-preview-canvas { height: 72px; }
-  .shop-character-stage { height: 140px; }
+  .shop-purchase-catalog { max-height: 24dvh; }
 }
