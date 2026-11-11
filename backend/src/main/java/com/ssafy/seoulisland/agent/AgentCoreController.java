@@ -34,6 +34,7 @@ import com.ssafy.seoulisland.npc.NpcThinkBridge;
  * GET  /api/v1/admin/agents/{playerId}/observability          현재 하는 일 → 이유 → 다음 행동             관리자
  * GET  /api/v1/admin/agents/{playerId}/actions?page&size&status   행동 기록 (수명 · 증거 분리)          관리자
  * GET  /api/v1/admin/agents/{playerId}/decisions?page&size    판단 기록 (구조화된 근거)                  관리자
+ * GET  /api/v1/admin/agents/{playerId}/ai-timeline?page&size&order&policy&outcome&correlationId&from&to  AI 시민 판단 · 행동 타임라인 (7단계) 관리자
  * GET  /api/v1/admin/agents/{playerId}/world-snapshot         세계 상태 v2 (이벤트를 만들지 않음)         관리자
  * </pre>
  */
@@ -47,9 +48,11 @@ public class AgentCoreController {
     private final AgentAccounts accounts;
     private final NpcThinkBridge brain;
     private final AdminGuard admins;
+    private final AgentAiTimeline timeline;
 
     public AgentCoreController(AgentWorldSnapshot snapshots, AgentLeases leases, AgentAiGate gate, AgentObservability observability,
-            AgentAccounts accounts, NpcThinkBridge brain, AdminGuard admins) {
+            AgentAccounts accounts, NpcThinkBridge brain, AdminGuard admins, AgentAiTimeline timeline) {
+        this.timeline = timeline;
         this.snapshots = snapshots;
         this.leases = leases;
         this.gate = gate;
@@ -137,6 +140,16 @@ public class AgentCoreController {
             @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         admins.require(me.accountId());
         return observability.decisions(playerId, page, size);
+    }
+
+    @GetMapping("/api/v1/admin/agents/{playerId}/ai-timeline")
+    public Map<String, Object> aiTimeline(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID playerId,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String order, @RequestParam(required = false) String policy,
+            @RequestParam(required = false) String outcome, @RequestParam(required = false) UUID correlationId,
+            @RequestParam(required = false) java.time.Instant from, @RequestParam(required = false) java.time.Instant to) {
+        admins.require(me.accountId());
+        return timeline.timeline(playerId, new AgentAiTimeline.Query(page, size, order, policy, outcome, correlationId, from, to));
     }
 
     @GetMapping("/api/v1/admin/agents/{playerId}/world-snapshot")

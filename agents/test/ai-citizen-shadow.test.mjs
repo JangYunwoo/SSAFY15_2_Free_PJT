@@ -614,3 +614,113 @@ test('15-6. v6 · v7 프롬프트: 복사할 수 있는 예시 JSON · 자리표
   }
   assert.equal(PROMPT_VERSION, 'home-planner-prompt-v7');
 });
+
+// ---------- 7단계 타임라인: SHADOW 판단 ↔ 실제 규칙 행동 연결 (correlationId) ----------
+// 서버 타임라인(AgentAiTimeline)은 규칙 실행 판단을 같은 correlationId 의 규칙 행동 기록과 잇는다.
+// 실행기 쪽 계약: 규칙 행동은 AI 를 기다리지 않고, 끝나는 순서와 상관없이 행동 기록 · 판단 기록이 같은 correlationId 를 가진다.
+
+/** 끝을 밖에서 정하는 가짜 모델 (AI 응답이 늦는 경우) */
+function gatedModel(answer) {
+  let open;
+  const gate = new Promise((r) => { open = r; });
+  const client = { model: 'qwen3:8b', calls: 0, async chat() { client.calls++; await gate; if (answer instanceof Error) throw answer; return JSON.stringify(answer); } };
+  return { client, open };
+}
+const runsOf = (server) => server.calls.filter((c) => c.path === '/api/v1/agent/actions').map((c) => c.body);
+
+test('7-1. AI 응답 전에 규칙 행동이 끝나도: 행동 기록과 나중의 판단 기록이 같은 correlationId (규칙 행동은 AI 를 기다리지 않음)', async () => {
+  const server = gameServer();
+  const { client, open } = gatedModel(plan('BUY_PROPERTY', { propertyId: TARGET }, { cost: 2000 }));
+  const obs = observer(server, client);
+  const { life, executed, tracker } = lifeWith(server, obs, { pick: 'fishing', why: '규칙', by: 'rule' });
+  await life.next();                 // 모델이 아직 답하지 않았는데 끝난다
+  await tracker.flush();
+  assert.deepEqual(executed, ['fishing']);
+  assert.equal(server.decisions.length, 0, '아직 판단 기록 없음');
+  const corr = runsOf(server)[0].correlationId;
+  assert.ok(runsOf(server).some((r) => r.status === 'DONE'), '규칙 행동은 이미 끝남');
+  open();
+  await obs.inflight;
+  assert.equal(server.decisions[0].shadow.correlationId, corr, '나중에 남은 판단도 같은 묶음');
+});
+
+test('7-2. AI 응답 뒤에 규칙 행동이 끝나도 같은 correlationId · 행동 키 하나 · AI 추천용 행동 기록 · 멱등 키 없음', async () => {
+  const server = gameServer();
+  const { client, open } = gatedModel(plan('WORK', { activity: 'fishing' }));
+  const obs = observer(server, client);
+  const { life, tracker } = lifeWith(server, obs, { pick: 'fishing', why: '규칙', by: 'rule' });
+  life.perform = async (task) => { open(); await obs.inflight; return { ok: true, coins: 0, summary: `${task.kind} 끝` }; };
+  await life.next();
+  await tracker.flush();
+  const runs = runsOf(server);
+  assert.equal(server.decisions.length, 1);
+  assert.equal(new Set(runs.map((r) => r.actionKey)).size, 1, '행동 키는 규칙 행동 하나 (AI 추천용 ActionTracker 없음)');
+  assert.ok(runs.every((r) => r.correlationId === server.decisions[0].shadow.correlationId));
+  assert.deepEqual(server.state.idemKeys, [], 'AI 추천이 실행용 멱등 키를 쓰지 않음');
+});
+
+test('7-3. AI 오류여도 규칙 행동은 성공 기록 · 판단 기록은 폴백 코드로 같은 correlationId', async () => {
+  const server = gameServer();
+  const obs = observer(server, fakeModel(new Error('connect ECONNREFUSED')));
+  const { life, executed, tracker } = lifeWith(server, obs, { pick: 'fishing', why: '규칙', by: 'rule' });
+  await life.next();
+  await obs.inflight;
+  await tracker.flush();
+  assert.deepEqual(executed, ['fishing']);
+  const runs = runsOf(server);
+  assert.ok(runs.some((r) => r.status === 'DONE'));
+  if (server.decisions.length) {
+    assert.equal(server.decisions[0].shadow.fallback.used, true);
+    assert.equal(server.decisions[0].shadow.correlationId, runs[0].correlationId);
+  }
+});
+
+for (const [name, result, status] of [
+  ['실패', { ok: false, failure: 'fish_guard', summary: '던지기 실패' }, 'FAILED'],
+  ['취소', { cancelled: 'PREEMPTED', summary: '더 급한 일' }, 'CANCELLED'],
+]) {
+  test(`7-4. 규칙 행동 ${name}: 행동 기록 상태 ${status} 그대로 · 같은 correlationId (판단 기록이 행동 결과를 바꾸지 않음)`, async () => {
+    const server = gameServer();
+    const obs = observer(server, fakeModel(plan('WORK', { activity: 'fishing' })));
+    const { life, tracker } = lifeWith(server, obs, { pick: 'fishing', why: '규칙', by: 'rule' });
+    life.perform = async () => result;
+    await life.next();
+    await obs.inflight;
+    await tracker.flush();
+    const runs = runsOf(server);
+    assert.ok(runs.some((r) => r.status === status), `${status} 기록`);
+    assert.ok(runs.every((r) => r.correlationId === server.decisions[0].shadow.correlationId));
+  });
+}
+
+test('7-5. 진행 중: 규칙 행동이 끝나기 전에도 판단 기록과 진행 중 행동 기록이 같은 correlationId', async () => {
+  const server = gameServer();
+  const obs = observer(server, fakeModel(plan('WORK', { activity: 'fishing' })));
+  const { life, tracker } = lifeWith(server, obs, { pick: 'fishing', why: '규칙', by: 'rule' });
+  let finish, started;
+  const begun = new Promise((r) => { started = r; });
+  life.perform = () => new Promise((r) => { finish = r; started(); });
+  const running = life.next();
+  await begun;                       // 규칙 행동이 시작됨 (관찰도 이미 시작됨)
+  await obs.inflight;
+  await tracker.flush();
+  const open = runsOf(server).filter((r) => ['SELECTED', 'STARTED', 'RUNNING'].includes(r.status));
+  assert.ok(open.length > 0, '진행 중 기록');
+  assert.ok(open.every((r) => r.correlationId === server.decisions[0].shadow.correlationId));
+  finish({ ok: true, coins: 0, summary: '끝' });
+  await running;
+});
+
+test('7-6. 관찰은 같은 순간 하나만: 앞 판단이 도는 중이면 새 판단 기록 없이 규칙만 (그 행동은 판단과 묶이지 않아 화면은 "기록 없음")', async () => {
+  const server = gameServer();
+  const { client, open } = gatedModel(plan('WORK', { activity: 'fishing' }));
+  const obs = observer(server, client);
+  const first = obs.observe(RULE_WORK, { correlationId: CORR });
+  const second = obs.observe(RULE_WORK, { correlationId: '99999999-2222-4333-8444-555555555555' });
+  assert.equal(first.pick, 'fishing');
+  assert.equal(second.pick, 'fishing');
+  open();
+  await obs.inflight;
+  assert.equal(server.decisions.length, 1);
+  assert.equal(server.decisions[0].shadow.correlationId, CORR);
+});

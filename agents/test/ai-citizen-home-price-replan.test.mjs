@@ -149,8 +149,15 @@ test('사례 A: 1,500 · 2,000 첫 판단(shortfall 500) → precheck 전 정지
   assert.equal(model.views[0].shortfall, 500);
   assert.equal(model.views[0].targetHome.price, 2000);
   // 첫 판단은 실행하지 않고 무효 (결과 skipped · 원인 PRICE_CHANGED)
-  assert.deepEqual(server.results[0], { id: 1, outcome: 'skipped', failureCode: 'PRICE_CHANGED',
+  const { facts: invalidFacts, ...invalid } = server.results[0];
+  assert.deepEqual(invalid, { id: 1, outcome: 'skipped', failureCode: 'PRICE_CHANGED',
     result: `판단 무효: PRICE_CHANGED (${A} price 2000→2600) — 실행하지 않고 최신 상태로 다시 판단` });
+  // 7단계: 버린 판단의 결과에도 precheck 검증 사실 · 바뀐 집 사실
+  assert.equal(invalidFacts.check.verdict, 'READY');
+  assert.deepEqual(invalidFacts.changes, [{ propertyId: A, field: 'price', from: 2000, to: 2600, code: 'PRICE_CHANGED' }]);
+  // 7단계: 판단 당시 집 사실 (목표 2,000 · 대안 B 2,200)
+  assert.equal(d1.shadow.home.target.price, 2000);
+  assert.equal(d1.shadow.home.alternatives[0].price, 2200);
   // 새 판단: 최신 스냅샷 · 매물로 다시 만든 후보 (A 2,600 · B 2,200 참고), shortfall 1,100
   assert.equal(model.calls, 2);
   assert.equal(model.views[1].shortfall, 1100);

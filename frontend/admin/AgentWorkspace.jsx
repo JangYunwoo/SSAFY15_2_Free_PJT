@@ -7,6 +7,7 @@ import { ACT_LABEL, ActionsTab, GoalsTab, MemoryTab, ONCE_OK, STAT_LABEL, placeL
 import { CardEditor } from './AgentCards.jsx';
 import { DecisionPanel } from './Agents.jsx';
 import { loadObservation } from './agentObservation.js';
+import { AiTimelineTab } from './AgentAiTimeline.jsx';
 import { dutyLines } from './agentDutyUx.js';
 import {
   AGENT_FILTERS, COMMAND_HELP, DUTY_CHOICES, STATE_LABEL, countAgents, decorateAgents, dutyChoice, filterAgents, namesPreview, parseAgentCommand, toggleSelection,
@@ -178,7 +179,7 @@ export function AgentWorkspace({ onCreate, setError, initialFilter = null }) {
   );
 }
 
-const DETAIL_TABS = [['summary', '개요'], ['goals', '목표'], ['memory', '기억'], ['actions', '활동 기록'], ['card', '카드'], ['data', '데이터 · 명령']];
+const DETAIL_TABS = [['summary', '개요'], ['goals', '목표'], ['memory', '기억'], ['actions', '활동 기록'], ['ai', 'AI 판단 타임라인'], ['card', '카드'], ['data', '데이터 · 명령']];
 
 /** 한 명 상세: 모든 에이전트가 같은 칸. 아직 입장 전이면 카드 탭만 쓸 수 있다 */
 function AgentDetail({ item, setError, onChanged, onDeleted }) {
@@ -293,7 +294,8 @@ function AgentDetail({ item, setError, onChanged, onDeleted }) {
         {DETAIL_TABS.map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'on' : ''} disabled={!id && key !== 'card'} onClick={() => setTab(key)}>{label}</button>)}
       </div>
       {failed && <p className="error" role="alert">상세를 못 불러왔어요: {failed} <button type="button" className="ghost" onClick={load}>다시 시도</button></p>}
-      {id && !obs && !failed && tab !== 'card' && <p className="muted">불러오는 중…</p>}
+      {id && !obs && !failed && tab !== 'card' && tab !== 'ai' && <p className="muted">불러오는 중…</p>}
+      {tab === 'ai' && id && <AiTimelineTab playerId={id} />}
 
       {tab === 'summary' && obs && (
         <div className="ad-summary">
