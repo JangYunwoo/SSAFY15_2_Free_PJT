@@ -143,7 +143,9 @@ test('기록 없는 칸은 0 이 아니라 "기록 없음" (옛 기록에는 판
 
 test('오류 상태: 권한 없음 · 계정 없음 · 서버 오류 (원본 예외는 자름)', () => {
   assert.equal(errorState({ status: 403 }).kind, 'forbidden');
-  assert.equal(errorState({ status: 404 }).text, '신일 계정이 없거나 에이전트 계정이 아니에요.');
+  assert.equal(errorState({ status: 404 }, '신일').text, '신일 계정이 없거나 에이전트 계정이 아니에요.');
+  assert.equal(errorState({ status: 404 }, '세연').text, '세연 계정이 없거나 에이전트 계정이 아니에요.', '8단계: 실제 시민 이름');
+  assert.equal(errorState({ status: 404 }).text, '시민 계정이 없거나 에이전트 계정이 아니에요.');
   const e = errorState({ status: 500, message: `java.lang.IllegalStateException ${'x'.repeat(500)}` });
   assert.equal(e.kind, 'error');
   assert.ok(e.text.length < 160);
@@ -157,7 +159,7 @@ test('화면 그리기: 로딩 · 빈 상태 · 오류 · 권한 없음 · 카�
     const draw = (state) => renderToStaticMarkup(React.createElement(TimelineView, { state }));
     assert.match(draw({ status: 'loading', view: null }), /타임라인 불러오는 중/);
     assert.match(draw({ status: 'error', error: errorState({ status: 403 }) }), /권한 없음/);
-    assert.match(draw({ status: 'error', error: errorState({ status: 404 }) }), /신일 계정이 없거나/);
+    assert.match(draw({ status: 'error', error: errorState({ status: 404 }, '진우') }), /진우 계정이 없거나/);
     const err = draw({ status: 'error', error: errorState({ status: 500, message: '서버 오류' }) });
     assert.match(err, /다시 시도/);
     const empty = draw({ status: 'ready', view: fromTimeline({ nickname: '신일', current: {}, mode: { state: 'NO_RECORD' }, items: [] }) });
@@ -223,4 +225,12 @@ test('목표 표시: 저장된 상태와 지금 사는 집을 나란히 · 조�
   // 판단 카드(과거 값)에는 지금 소유 정보가 섞이지 않는다
   const card = cardView(base({}), name);
   assert.ok(!JSON.stringify(card.atDecision).includes('채'));
+});
+
+test('8단계: 요약의 소유 표시는 그 시민의 실제 이름 (신일 고정 아님)', () => {
+  const view = (nickname) => fromTimeline({ nickname, dataSource: 'SERVER_RECORDS', mode: {}, items: [],
+    current: { residentialHomes: 1, goal: { status: 'DONE' }, goalFact: { code: 'DONE_AND_OWNED' }, target: { propertyId: A, name: '정원 주택', price: 2000, owner: 'MINE' } } }).summary;
+  assert.equal(view('세연').target, '정원 주택 2,000냥 (✔ 세연 소유)');
+  assert.equal(view('진우').target, '정원 주택 2,000냥 (✔ 진우 소유)');
+  assert.equal(view(null).target, '정원 주택 2,000냥 (✔ 이 시민 소유)');
 });

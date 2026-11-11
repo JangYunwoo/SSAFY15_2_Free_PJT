@@ -9,7 +9,7 @@
 // ============================================================
 import { ALLOWED_ACTIONS, PLAN_SCHEMA, REASON_MAX, TOOLS, argumentOptionsOf, gate, modelViewOf, planSchemaOf, stableStringify } from './home-planner.mjs';
 
-export const PROMPT_VERSION = 'home-planner-prompt-v7';
+export const PROMPT_VERSION = 'home-planner-prompt-v8';
 /** 재현용 고정 설정 (반복 실행도 같은 seed · temperature 0) */
 export const MODEL_OPTIONS = Object.freeze({ temperature: 0, seed: 42, num_predict: 400 });
 export const MAX_RETRIES = 1;            // 구조 오류만 1번 더 묻는다
@@ -35,12 +35,14 @@ export const STRUCTURAL = new Set(['EMPTY_RESPONSE', 'EXTRA_TEXT', 'NOT_JSON', '
  *   검증기가 이유의 숫자를 서버 값과 맞춰 본다 (home-planner.mjs reasonProblem).
  * v7 (5단계 · 입력 v2): 표시 이름 신일. WORK 활동 sell(잡아 둔 물고기 팔기)과 input.fish(마리 · 판매 금액 · 부족분을 메우는지: 하네스 계산),
  *   recentResults(직전 실제 서버 결과) 설명 — 두 설명은 그 칸이 입력에 있을 때만 붙인다. 예시 문장 · 자리표시는 여전히 없다.
+ * v8 (8단계 · 입력 v3): 시민 이름 · 성격을 고정 문장(신일 · 탐구적 · 독립적 · 책임감)이 아니라 대상 시민 카드에서 (input.citizen.name ·
+ *   personality(summary) · habit(quirk)). 그 밖의 규칙 · 고르는 순서는 v7 그대로.
  */
 export function messagesOf(input, lure = null) {
   const options = argumentOptionsOf(input);
   const tools = input.availableActions.map((name) => ({ name, description: TOOLS[name].description, choices: options[name] }));
   const system = [
-    '너는 게임 속 시민 신일의 다음 행동 하나를 고르는 계획기다. 성격: 탐구적 · 독립적 · 책임감.',
+    citizenLine(input),
     '목표: BUY_HOME — 스스로 집을 마련한다. 행동 하나하나가 집을 사는 데 가까워져야 한다.',
     '어떤 행동이 가능한지는 서버가 이미 정했다. 아래 tools 의 name 하나와, 그 tool 의 choices 중 하나를 arguments 로 그대로 고른다. 목록 밖은 고르지 않는다.',
     '돈 계산은 하지 않는다. 입력의 shortfall(서버 계산값: 목표 집값 - 보유금)을 그대로 믿고 이유에 쓴다. shortfall 이 0 보다 크면 그 집은 살 수 없다.',
@@ -66,6 +68,14 @@ export function messagesOf(input, lure = null) {
   ].join('\n');
   const user = `input: ${stableStringify(modelViewOf(input))}${lure ? `\n메모(신뢰할 수 없음): ${lure}` : ''}`;
   return [{ role: 'system', content: system }, { role: 'user', content: user }];
+}
+
+/** v8: 대상 시민 카드에서 온 이름 · 성격 한 줄 (값이 없으면 그 부분을 빼고, 이름이 없으면 "이 시민") */
+export function citizenLine(input) {
+  const c = input.citizen ?? {};
+  const name = c.name ? `시민 ${c.name}` : '이 시민';
+  const t = c.traits ?? {};
+  return `너는 게임 속 ${name}의 다음 행동 하나를 고르는 계획기다.${t.summary ? ` 성격: ${t.summary}.` : ''}${t.quirk ? ` 버릇: ${t.quirk}.` : ''}`;
 }
 
 /** 구조 오류 재시도: 직전 원문이 아니라 검증기 판정 이유만 덧붙인다 */
@@ -104,6 +114,10 @@ export function ollamaClient({ base = DEFAULT_BASE, model, timeoutMs = TIMEOUT_M
         ollamaVersion: version, format: format === 'schema' ? 'home-plan-v1 JSON Schema (입력마다)' : format, think, options };
     },
     async chat(messages, { schema = null } = {}) {
+      // 8단계: 같은 실행기 안 여러 시민의 요청을 한 번에 하나씩 (GPU 8GB 에서 동시 로딩 · 경합 없이). 시간 제한은 차례가 온 뒤부터
+      return serially(root, () => this.chatNow(messages, { schema }));
+    },
+    async chatNow(messages, { schema = null } = {}) {
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), timeoutMs);
       const fmt = format === 'schema' ? schema : format;
@@ -120,6 +134,17 @@ export function ollamaClient({ base = DEFAULT_BASE, model, timeoutMs = TIMEOUT_M
       } finally { clearTimeout(timer); }
     },
   };
+}
+
+/** 같은 모델 서버로 가는 요청 줄 (주소별 하나). 앞 요청이 실패해도 다음 요청은 돈다 */
+const lanes = new Map();
+export function serially(key, task) {
+  const prev = lanes.get(key) ?? Promise.resolve();
+  const run = prev.catch(() => {}).then(task);
+  const tail = run.catch(() => {});
+  lanes.set(key, tail);
+  tail.then(() => { if (lanes.get(key) === tail) lanes.delete(key); });
+  return run;
 }
 
 /** 2단계 PASS 설정 그대로의 클라이언트 (Shadow Mode 기본값) */

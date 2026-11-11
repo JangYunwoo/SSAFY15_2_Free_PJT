@@ -47,15 +47,47 @@ export function activeEnvOf({ env = {}, base = '' } = {}) {
  * 신일 구분은 서버 계정 UUID(players.id, world-snapshot identity.playerId)로만 한다. 닉네임으로는 열지 않는다.
  * @returns {{ mode: 'OFF'|'SHADOW'|'ACTIVE', code: string }}
  */
-export function resolveShadowMode({ requested, playerId = null, allowedPlayerId = null, activeEnv = null } = {}) {
+export function resolveShadowMode({ requested, playerId = null, allowedPlayerId = null, citizens = null, activeEnv = null } = {}) {
   const want = String(requested ?? 'OFF').trim().toUpperCase() || 'OFF';
   if (!MODES.includes(want)) return { mode: 'OFF', code: 'UNKNOWN_MODE' };
   if (want === 'OFF') return { mode: 'OFF', code: 'MODE_OFF' };
   if (want === 'ACTIVE' && !activeEnv?.ok) return { mode: 'OFF', code: activeEnv?.code ?? 'ACTIVE_NOT_ALLOWED' };
-  if (!UUID.test(String(allowedPlayerId ?? ''))) return { mode: 'OFF', code: 'NO_TARGET_CITIZEN' };
+  // 허락한 계정: 기본 시민(AI_CITIZEN_PLAYER_ID) + 8단계 추가 시민(AI_CITIZEN_CITIZENS). UUID 가 아닌 값은 없는 것으로
+  const allowed = allowedIdsOf({ allowedPlayerId, citizens });
+  if (!allowed.length) return { mode: 'OFF', code: 'NO_TARGET_CITIZEN' };
   if (playerId === null) return { mode: want, code: 'PENDING_IDENTITY' }; // 첫 스냅샷 · 로그인에서 계정을 확인하기 전
-  if (String(playerId).toLowerCase() !== String(allowedPlayerId).toLowerCase()) return { mode: 'OFF', code: 'NOT_TARGET_CITIZEN' };
+  if (!allowed.includes(String(playerId).toLowerCase())) return { mode: 'OFF', code: 'NOT_TARGET_CITIZEN' };
   return { mode: want, code: 'TARGET_CITIZEN' };
+}
+
+/** 허락한 계정 UUID 목록 (소문자) */
+export function allowedIdsOf({ allowedPlayerId = null, citizens = null } = {}) {
+  const ids = [allowedPlayerId, ...Object.keys(citizens ?? {})].filter((v) => UUID.test(String(v ?? ''))).map((v) => String(v).toLowerCase());
+  return [...new Set(ids)];
+}
+
+/**
+ * 8단계 추가 시민: "UUID=목표집|대안|대안,UUID2=목표집2" → { uuid: { targetHomeId, alternativeHomeIds } }.
+ * UUID 가 아닌 계정은 버린다. 서버 app.agents.ai-citizen.active.citizens 와 같은 모양.
+ */
+export function citizensOf(raw) {
+  const out = {};
+  for (const item of String(raw ?? '').split(',')) {
+    const [id, homes = ''] = item.trim().split('=');
+    if (!UUID.test(String(id ?? '').trim())) continue;
+    const [target, ...alts] = homes.split('|').map((s) => s.trim()).filter(Boolean);
+    if (!target) continue;
+    out[id.trim().toLowerCase()] = { targetHomeId: target, alternativeHomeIds: alts };
+  }
+  return out;
+}
+
+/** 확인된 계정에 맞춘 설정: 기본 시민이면 그대로, 추가 시민이면 그 시민의 목표 · 대안 집 */
+export function citizenConfigOf(config, playerId) {
+  const id = String(playerId ?? '').toLowerCase();
+  if (UUID.test(String(config.allowedPlayerId ?? '')) && String(config.allowedPlayerId).toLowerCase() === id) return config;
+  const c = config.citizens?.[id];
+  return c ? { ...config, targetHomeId: c.targetHomeId, alternativeHomeIds: [...c.alternativeHomeIds] } : config;
 }
 
 /** 실행기 환경변수 → Shadow 설정 (기본 OFF) */
@@ -71,6 +103,8 @@ export function shadowConfigOf(env = {}) {
     activePlan: env.AI_CITIZEN_ACTIVE_PLAN || 'one-action',       // 실험 계획: one-action (4단계) · home-purchase (5 · 6단계)
     // 6단계: 목표 대신 살 수 있게 허락한 대안 집 parcel (쉼표). 서버 active.alternative-property-ids 와 같아야 실행된다
     alternativeHomeIds: String(env.AI_CITIZEN_ALT_HOME_IDS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+    // 8단계: 추가 시민 (계정마다 목표 · 대안 집). 기본 시민 설정은 위 세 칸 그대로
+    citizens: citizensOf(env.AI_CITIZEN_CITIZENS),
   };
 }
 
@@ -283,6 +317,7 @@ export class ShadowObserver {
     if (playerId == null || playerId === '') return this.enabled;
     this.status = resolveShadowMode({ ...this.config, playerId: String(playerId) });
     if (!this.enabled) this.log(`Shadow 꺼짐: ${this.status.code}`);
+    else this.config = citizenConfigOf(this.config, playerId);
     return this.enabled;
   }
 
@@ -306,6 +341,7 @@ export class ShadowObserver {
     if (!snap?.ok || snap.json?.schema !== 'world-state-v2') throw Object.assign(new Error('스냅샷 없음'), { code: 'SNAPSHOT_UNAVAILABLE' });
     this.status = resolveShadowMode({ ...this.config, playerId: snap.json.identity?.playerId ?? '' });
     if (!this.enabled) { this.log(`Shadow 꺼짐: ${this.status.code}`); return null; }
+    this.config = citizenConfigOf(this.config, snap.json.identity?.playerId);
     const props = await this.api('GET', '/api/v1/properties');
     const input = buildPlannerInput({ snapshot: snap.json, properties: props?.ok ? (props.json?.items ?? []) : [], card: this.card,
       targetHomeId: this.config.targetHomeId, places: this.places, lastCheck: this.lastCheck, now: this.now() });

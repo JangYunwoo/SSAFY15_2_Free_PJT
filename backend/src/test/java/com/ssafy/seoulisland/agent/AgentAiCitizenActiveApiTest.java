@@ -98,6 +98,7 @@ class AgentAiCitizenActiveApiTest {
         ReflectionTestUtils.setField(active, "targetPropertyId", parcelId == null ? null : parcelId.toString());
         ReflectionTestUtils.setField(active, "alternativePropertyIds", java.util.Set.of());
         ReflectionTestUtils.setField(active, "maxRuns", maxRuns);
+        ReflectionTestUtils.setField(active, "citizens", Map.of());   // 8단계 추가 시민은 그 시험에서만
     }
 
     // ---------- 6단계 ----------
@@ -411,5 +412,66 @@ class AgentAiCitizenActiveApiTest {
         assertThat(AgentGoals.progress(want, Map.of("homes", 1L, "residentialHomes", 0L))).isZero();
         assertThat(AgentGoals.progress(want, Map.of("homes", 2L, "residentialHomes", 1L))).isEqualTo(1.0);
         assertThat(AgentGoals.progress(want, Map.of("homes", 1L))).isEqualTo(1.0);
+    }
+
+    // ---------- 8단계: 세 시민 ----------
+
+    @Test
+    @DisplayName("8단계: 추가 시민 목록의 계정만 ACTIVE · 자기 목표 집만 구매 · 판단 횟수 · 구매는 계정별 · 목록 밖은 403")
+    void 세_시민_허가() {
+        String shinil = agent("팔단계신일");
+        String seyeon = agent("팔단계세연");
+        String jinwoo = agent("팔단계진우");
+        String stranger = agent("팔단계남");
+        UUID idA = player(shinil), idS = player(seyeon), idJ = player(jinwoo);
+        UUID homeA = parcel("HOME", "HANOK", 2000, "AVAILABLE");
+        UUID homeS = parcel("HOME", "HANOK", 2000, "AVAILABLE");
+        UUID homeJ = parcel("HOME", "HANOK", 2000, "AVAILABLE");
+        target(idA, homeA, 2);
+        ReflectionTestUtils.setField(active, "citizens", AgentAiCitizenActive.parseCitizens(idS + "=" + homeS + "," + idJ + "=" + homeJ));
+        // 각자 자기 일 · 자기 집은 허가
+        assertThat(decide(seyeon, "WORK", Map.of("activity", "fishing")).status()).isEqualTo(200);
+        assertThat(decide(jinwoo, "WORK", Map.of("activity", "fishing")).status()).isEqualTo(200);
+        assertThat(decide(shinil, "WORK", Map.of("activity", "fishing")).status()).isEqualTo(200);
+        // 다른 시민의 목표 집은 거절
+        assertThat(decide(seyeon, "BUY_PROPERTY", Map.of("propertyId", homeJ.toString())).code()).isEqualTo("ACTIVE_ACTION_NOT_ALLOWED");
+        assertThat(decide(jinwoo, "BUY_PROPERTY", Map.of("propertyId", homeA.toString())).code()).isEqualTo("ACTIVE_ACTION_NOT_ALLOWED");
+        assertThat(decide(seyeon, "BUY_PROPERTY", Map.of("propertyId", homeS.toString())).status()).isEqualTo(200);
+        // 목록 밖 계정은 그대로 403 (규칙만)
+        assertThat(decide(stranger, "WORK", Map.of("activity", "fishing")).code()).isEqualTo("ACTIVE_NOT_TARGET");
+        // 판단 횟수는 계정별: 신일(한도 2)이 다 써도 세연 · 진우는 그대로
+        assertThat(decide(shinil, "WORK", Map.of("activity", "fishing")).status()).isEqualTo(200);
+        assertThat(decide(shinil, "WORK", Map.of("activity", "fishing")).code()).isEqualTo("ACTIVE_LIMIT_REACHED");
+        assertThat(decide(jinwoo, "WORK", Map.of("activity", "fishing")).status()).isEqualTo(200);
+        assertThat(aiDecisions(idS)).isEqualTo(2);
+        assertThat(aiDecisions(idJ)).isEqualTo(2);
+        // 구매 한도도 계정별: 세연의 구매 시도 기록은 진우를 막지 않는다 (판단 수 한도는 넉넉히)
+        target(idA, homeA, 20);
+        ReflectionTestUtils.setField(active, "citizens", AgentAiCitizenActive.parseCitizens(idS + "=" + homeS + "," + idJ + "=" + homeJ));
+        jdbc.update("INSERT INTO agent_action_runs(player_id,action_key,activity,source,status) VALUES (?,?, 'ai_buy_home','ai','DONE')", idS, UUID.randomUUID());
+        assertThat(decide(seyeon, "BUY_PROPERTY", Map.of("propertyId", homeS.toString())).code()).isEqualTo("ACTIVE_PURCHASE_LIMIT");
+        assertThat(decide(jinwoo, "BUY_PROPERTY", Map.of("propertyId", homeJ.toString())).status()).isEqualTo(200);
+        // 상태 조회도 계정별
+        assertThat(active.statusFor(idJ)).containsEntry("activeAllowed", true).containsEntry("targetPropertyId", homeJ.toString());
+        assertThat(active.statusFor(player(stranger))).containsEntry("activeAllowed", false).containsEntry("targetPropertyId", null);
+    }
+
+    @Test
+    @DisplayName("8단계: 추가 시민 목록 읽기 (UUID 아님 · 목표 없음은 버림) · 운영 프로필이면 추가 시민도 거절 · 기본은 아무도 없음")
+    void 시민_목록과_운영_차단() {
+        UUID s = UUID.randomUUID(), home = UUID.randomUUID(), alt = UUID.randomUUID();
+        var parsed = AgentAiCitizenActive.parseCitizens(s + "=" + home + "|" + alt + ",x=" + home + "," + UUID.randomUUID() + "=nope,");
+        assertThat(parsed).containsOnlyKeys(s);
+        assertThat(parsed.get(s).targetPropertyId()).isEqualTo(home.toString());
+        assertThat(parsed.get(s).alternativePropertyIds()).containsExactly(alt.toString());
+        assertThat(AgentAiCitizenActive.parseCitizens("")).isEmpty();
+        assertThat(AgentAiCitizenActive.parseCitizens(null)).isEmpty();
+        MockEnvironment prod = new MockEnvironment();
+        prod.setActiveProfiles("prod");
+        assertThatThrownBy(() -> new AgentAiCitizenActive(null, prod, true, "", "fishing", 1, "WORK", "", "", s + "=" + home).check(s, "WORK", Map.of("activity", "fishing")))
+                .isInstanceOf(ApiProblem.class).extracting(e -> ((ApiProblem) e).code()).isEqualTo("SHADOW_EXECUTION_FORBIDDEN");
+        MockEnvironment local = new MockEnvironment();
+        assertThatThrownBy(() -> new AgentAiCitizenActive(null, local, false, "", "fishing", 1, "WORK", "", "", s + "=" + home).check(s, "WORK", Map.of("activity", "fishing")))
+                .as("기본 꺼짐이면 목록이 있어도 거절").isInstanceOf(ApiProblem.class).extracting(e -> ((ApiProblem) e).code()).isEqualTo("SHADOW_EXECUTION_FORBIDDEN");
     }
 }

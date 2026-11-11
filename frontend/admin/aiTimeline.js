@@ -210,7 +210,8 @@ export function cardView(card, homeName) {
   };
 }
 
-const ownerText = (h) => (h.owner === 'MINE' ? ' (✔ 신일 소유)' : h.owner === 'OTHER' ? ' (다른 사람 소유)' : h.status ? ` (${h.status})` : '');
+/** 8단계: 소유자 표시는 그 시민의 실제 이름 (신일 고정 아님) */
+const ownerText = (h, name) => (h.owner === 'MINE' ? ` (✔ ${name ?? '이 시민'} 소유)` : h.owner === 'OTHER' ? ' (다른 사람 소유)' : h.status ? ` (${h.status})` : '');
 
 const GOAL_STATUS = { ACTIVE: '진행', BLOCKED: '진행 (막힘)', DONE: '완료', ABANDONED: '중단', FAILED: '중단' };
 /** 저장된 목표 상태 ↔ 지금 서버 소유 사실 (서버 goalFact.code) → 안내 */
@@ -243,10 +244,10 @@ export function fromTimeline(data) {
       goalNote: c.goalFact?.code ? (GOAL_FACT_TEXT[c.goalFact.code] ?? c.goalFact.code) : null,
       coins: coinText(c.coins),
       residentialHomes: homesText(c.residentialHomes),
-      target: t ? `${t.name ?? homeName(t.propertyId)} ${coinText(t.price)}${ownerText(t)}` : NONE,
+      target: t ? `${t.name ?? homeName(t.propertyId)} ${coinText(t.price)}${ownerText(t, data.nickname)}` : NONE,
       shortfall: c.residentialHomes === null || c.residentialHomes === undefined ? '확인 불가 (집 소유 확인 안 됨)'
         : c.shortfall == null && Number(c.residentialHomes) > 0 ? '해당 없음 (이미 사는 집 있음)' : coinText(c.shortfall),
-      alternatives: (c.alternatives ?? []).map((a) => `${a.name ?? homeName(a.propertyId)} ${coinText(a.price)}${ownerText(a)}`),
+      alternatives: (c.alternatives ?? []).map((a) => `${a.name ?? homeName(a.propertyId)} ${coinText(a.price)}${ownerText(a, data.nickname)}`),
       observedAt: c.observedAt ?? null,
       lastDecisionAt: c.lastDecisionAt ?? null,
     },
@@ -262,9 +263,9 @@ export function fromTimeline(data) {
 }
 
 /** 오류 → 화면 상태 */
-export function errorState(e) {
+export function errorState(e, name = null) {
   if (e?.status === 403) return { kind: 'forbidden', text: '권한 없음: 관리자만 볼 수 있어요.' };
-  if (e?.status === 404) return { kind: 'missing', text: '신일 계정이 없거나 에이전트 계정이 아니에요.' };
+  if (e?.status === 404) return { kind: 'missing', text: `${name ? `${name} 계정` : '시민 계정'}이 없거나 에이전트 계정이 아니에요.` };
   if (e?.status === 401) return { kind: 'forbidden', text: '로그인이 필요해요.' };
   return { kind: 'error', text: `불러오지 못했어요: ${plain(e?.message, 120) ?? '알 수 없는 오류'}` };
 }
