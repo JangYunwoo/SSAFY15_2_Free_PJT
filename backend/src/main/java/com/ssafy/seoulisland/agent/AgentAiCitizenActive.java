@@ -26,7 +26,8 @@ import org.springframework.stereotype.Component;
  *   <li>도구: 설정({@code active.actions}, 기본 WORK)과 코드 상한 {@link #CODE_ACTIONS}(WORK · BUY_PROPERTY · REPORT_RESULT)의 교집합.
  *       대출 · 이동 · 상태 확인 도구는 실행 허가 대상이 아니다.</li>
  *   <li>WORK 활동: 설정({@code active.activities}, 기본 낚시)과 코드 상한 {@link #CODE_ACTIVITIES}(낚시 · 물고기 판매)의 교집합.</li>
- *   <li>BUY_PROPERTY: 설정한 목표 parcel({@code active.target-property-id}) 하나 · 주거용 매물만 · AI 구매 판단은 {@link #MAX_PURCHASES} 번.</li>
+ *   <li>BUY_PROPERTY: 설정한 목표 parcel({@code active.target-property-id}) 또는 허락한 대안({@code active.alternative-property-ids}, 6단계) ·
+ *       주거용 매물만 · 실행된 AI 구매는 {@link #MAX_PURCHASES} 번.</li>
  *   <li>사는 집(HOME · APARTMENT · OFFICETEL)이 이미 있으면 WORK · BUY 는 409 ACTIVE_GOAL_DONE (목표 완료 뒤 추가 실행 없음).</li>
  *   <li>AI 정책 판단 수 상한 {@code active.max-runs} (기본 1, 코드 상한 {@link #CODE_MAX_RUNS}). 넘으면 409 — 실행기를 다시 켜도 늘지 않는다.</li>
  * </ul>
@@ -48,6 +49,7 @@ public class AgentAiCitizenActive {
     private final Set<String> actions;
     private final Set<String> activities;
     private volatile String targetPropertyId;
+    private volatile Set<String> alternativePropertyIds;
     private final int maxRuns;
 
     @Autowired
@@ -57,7 +59,8 @@ public class AgentAiCitizenActive {
             @Value("${app.agents.ai-citizen.active.activities:fishing}") String activities,
             @Value("${app.agents.ai-citizen.active.max-runs:1}") int maxRuns,
             @Value("${app.agents.ai-citizen.active.actions:WORK}") String actions,
-            @Value("${app.agents.ai-citizen.active.target-property-id:}") String targetPropertyId) {
+            @Value("${app.agents.ai-citizen.active.target-property-id:}") String targetPropertyId,
+            @Value("${app.agents.ai-citizen.active.alternative-property-ids:}") String alternativePropertyIds) {
         this.db = db;
         this.env = env;
         this.enabled = enabled;
@@ -65,12 +68,14 @@ public class AgentAiCitizenActive {
         this.activities = split(activities, CODE_ACTIVITIES);
         this.actions = split(actions, CODE_ACTIONS);
         this.targetPropertyId = parse(targetPropertyId) == null ? null : parse(targetPropertyId).toString();
+        this.alternativePropertyIds = Arrays.stream(String.valueOf(alternativePropertyIds).split(",")).map(AgentAiCitizenActive::parse)
+                .filter(java.util.Objects::nonNull).map(UUID::toString).collect(Collectors.toUnmodifiableSet());
         this.maxRuns = Math.max(0, Math.min(CODE_MAX_RUNS, maxRuns));
     }
 
     /** 4단계 생성자 (도구 WORK · 목표 집 없음) */
     public AgentAiCitizenActive(JdbcClient db, Environment env, boolean enabled, String playerId, String activities, int maxRuns) {
-        this(db, env, enabled, playerId, activities, maxRuns, "WORK", "");
+        this(db, env, enabled, playerId, activities, maxRuns, "WORK", "", "");
     }
 
     private static Set<String> split(String csv, Set<String> cap) {
@@ -101,10 +106,11 @@ public class AgentAiCitizenActive {
         if ("WORK".equals(action) && !(activity instanceof String a && activities.contains(a)))
             throw new ApiProblem(400, "ACTIVE_ACTION_NOT_ALLOWED", "ACTIVE 는 허락된 돈벌이 활동만 실행합니다.");
         if ("BUY_PROPERTY".equals(action)) {
-            Object id = args == null ? null : args.get("propertyId");
-            if (targetPropertyId == null || !targetPropertyId.equals(String.valueOf(id)))
-                throw new ApiProblem(400, "ACTIVE_ACTION_NOT_ALLOWED", "ACTIVE 는 지정한 목표 집만 삽니다.");
-            String cls = db.sql("SELECT property_class FROM property_parcels WHERE id=?").param(UUID.fromString(targetPropertyId))
+            String id = String.valueOf(args == null ? null : args.get("propertyId"));
+            boolean allowed = (targetPropertyId != null && targetPropertyId.equals(id)) || alternativePropertyIds.contains(id);
+            if (!allowed)
+                throw new ApiProblem(400, "ACTIVE_ACTION_NOT_ALLOWED", "ACTIVE 는 지정한 목표 집 · 허락한 대안 집만 삽니다.");
+            String cls = db.sql("SELECT property_class FROM property_parcels WHERE id=?").param(UUID.fromString(id))
                     .query(String.class).optional().orElse(null);
             if (cls == null || !RESIDENTIAL.contains(cls))
                 throw new ApiProblem(400, "ACTIVE_ACTION_NOT_ALLOWED", "주거용 집만 삽니다 (텃밭 · 차고 · 가게 아님).");

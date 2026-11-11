@@ -324,6 +324,14 @@ public class AgentWorldSnapshot {
                 WHERE pi.parcel_id=? AND pi.released_at IS NULL
                 """).param(parcelId).query(UUID.class).optional().orElse(null);
         m.put("owner", owner == null ? "NONE" : owner.equals(playerId) ? "MINE" : "OTHER");
+        // 6단계: 가격 버전 = 가격 이력(property_price_history, base_price 가 바뀌면 DB 트리거가 한 줄)의 마지막 id · 시각.
+        // 원장 version 은 매물 가격을 담지 않으므로 집값 변경은 이것과 가격으로 본다
+        db.sql("SELECT id, recorded_at FROM property_price_history WHERE parcel_id=? ORDER BY recorded_at DESC, id DESC LIMIT 1").param(parcelId)
+                .query((rs, i) -> {
+                    m.put("priceRevision", rs.getLong(1));
+                    m.put("priceChangedAt", rs.getTimestamp(2).toInstant().toString());
+                    return true;
+                }).optional();
         return m;
     }
 

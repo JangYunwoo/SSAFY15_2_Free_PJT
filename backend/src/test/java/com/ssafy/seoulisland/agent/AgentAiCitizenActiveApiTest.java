@@ -96,7 +96,63 @@ class AgentAiCitizenActiveApiTest {
     private void target(UUID playerId, UUID parcelId, int maxRuns) {
         ReflectionTestUtils.setField(active, "playerId", playerId);
         ReflectionTestUtils.setField(active, "targetPropertyId", parcelId == null ? null : parcelId.toString());
+        ReflectionTestUtils.setField(active, "alternativePropertyIds", java.util.Set.of());
         ReflectionTestUtils.setField(active, "maxRuns", maxRuns);
+    }
+
+    // ---------- 6단계 ----------
+
+    @Test
+    @DisplayName("6단계: 재계획 연결(replan) · 목표 변경(targetSwitch)을 정해진 칸만 저장, 허락한 대안 집 구매는 통과 · 그 밖의 집은 거절")
+    @SuppressWarnings("unchecked")
+    void 재계획_기록과_대안_집() {
+        String a = agent("재계획하나");
+        UUID id = player(a);
+        UUID home = parcel("HOME", "HANOK", 2600, "AVAILABLE");
+        UUID alt = parcel("HOME", "HANOK", 2200, "AVAILABLE");
+        UUID other = parcel("HOME", "HANOK", 2100, "AVAILABLE");
+        target(id, home, 20);
+        ReflectionTestUtils.setField(active, "alternativePropertyIds", java.util.Set.of(alt.toString()));
+
+        Map<String, Object> work = record("WORK", Map.of("activity", "fishing"), true);
+        work.put("replan", Map.of("fromDecisionId", 41, "cause", "PRICE_CHANGED", "secret", "버린다",
+                "changes", List.of(Map.of("propertyId", home.toString(), "field", "price", "from", 2000, "to", 2600, "code", "PRICE_CHANGED")),
+                "before", Map.of("targetPropertyId", home.toString(), "targetPrice", 2000, "targetStatus", "AVAILABLE", "shortfall", 500, "coins", 1500, "ledgerVersion", 3),
+                "after", Map.of("targetPropertyId", home.toString(), "targetPrice", 2600, "targetStatus", "AVAILABLE", "shortfall", 1100, "coins", 1500, "ledgerVersion", 3)));
+        Res r = api().send("POST", "/api/v1/agent/decide", body(work), a);
+        assertThat(r.status()).isEqualTo(200);
+        Map<String, Object> saved = jdbc.queryForMap("SELECT evidence->'shadow'->'replan' AS replan FROM agent_decisions WHERE id=?", ((Number) r.body().get("id")).longValue());
+        String replan = String.valueOf(saved.get("replan"));
+        assertThat(replan).contains("\"fromDecisionId\": 41", "\"cause\": \"PRICE_CHANGED\"", "\"shortfall\": 500", "\"shortfall\": 1100", "\"targetPrice\": 2600")
+                .doesNotContain("secret");
+
+        Map<String, Object> buyAlt = record("BUY_PROPERTY", Map.of("propertyId", alt.toString()), true);
+        buyAlt.put("targetSwitch", Map.of("fromPropertyId", home.toString(), "toPropertyId", alt.toString(), "fromPrice", 2600, "toPrice", 2200,
+                "fromShortfall", 300, "toShortfall", 0, "reasonSummary", "목표 집이 올라 대안 집을 산다"));
+        Res ok = api().send("POST", "/api/v1/agent/decide", body(buyAlt), a);
+        assertThat(ok.status()).as("허락한 대안 집").isEqualTo(200);
+        String sw = String.valueOf(jdbc.queryForMap("SELECT evidence->'shadow'->'targetSwitch' AS s FROM agent_decisions WHERE id=?",
+                ((Number) ok.body().get("id")).longValue()).get("s"));
+        assertThat(sw).contains("\"toPrice\": 2200", "\"fromShortfall\": 300", alt.toString());
+        assertThat(decide(a, "BUY_PROPERTY", Map.of("propertyId", other.toString())).code()).as("허락 안 한 집").isEqualTo("ACTIVE_ACTION_NOT_ALLOWED");
+    }
+
+    @Test
+    @DisplayName("6단계 precheck: 가격 버전(가격 이력 id)은 집값이 바뀌면 오르고, 판단 가격과 다르면 PRICE_CHANGED · 원장 version 은 그대로")
+    void 가격_버전() {
+        String a = agent("재계획둘");
+        UUID id = player(a);
+        jdbc.update("UPDATE players SET coin_balance=3000 WHERE id=?", id);
+        UUID home = parcel("HOME", "HANOK", 2000, "AVAILABLE");
+        Res first = precheck(a, Map.of("activity", "buy_home", "cost", 2000, "propertyId", home.toString()));
+        long rev1 = ((Number) first.child("property").get("priceRevision")).longValue();
+        long ledger1 = ((Number) first.body().get("ledgerVersion")).longValue();
+        jdbc.update("UPDATE property_parcels SET base_price=2600 WHERE id=?", home);
+        Res second = precheck(a, Map.of("activity", "buy_home", "cost", 2000, "propertyId", home.toString()));
+        assertThat(second.body()).containsEntry("verdict", "BLOCKED").containsEntry("code", "PRICE_CHANGED");
+        assertThat(((Number) second.child("property").get("priceRevision")).longValue()).isGreaterThan(rev1);
+        assertThat(second.child("property")).containsEntry("price", 2600);
+        assertThat(((Number) second.body().get("ledgerVersion")).longValue()).as("집값은 신일 원장이 아니다").isEqualTo(ledger1);
     }
 
     /** 실행기 active.mjs 가 보내는 모양: 규칙 산책 vs AI 선택 (검증 통과) · 실행 정책 AI */
@@ -318,7 +374,7 @@ class AgentAiCitizenActiveApiTest {
         assertThatThrownBy(() -> new AgentAiCitizenActive(null, new MockEnvironment(), true, "", "fishing", 1).check(id, "WORK", "fishing"))
                 .extracting(e -> ((ApiProblem) e).code()).isEqualTo("ACTIVE_NOT_TARGET");
         AgentAiCitizenActive local = new AgentAiCitizenActive(null, new MockEnvironment(), true, id.toString(), "fishing,sell,farming,buy", 99,
-                "WORK,MOVE_TO,TAKE_LOAN", "");
+                "WORK,MOVE_TO,TAKE_LOAN", "", "");
         local.check(id, "WORK", "fishing");
         local.check(id, "WORK", "sell");
         assertThatThrownBy(() -> local.check(id, "WORK", "farming")).extracting(e -> ((ApiProblem) e).code()).isEqualTo("ACTIVE_ACTION_NOT_ALLOWED");
