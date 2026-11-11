@@ -392,6 +392,29 @@ test('15-3. 실행기: 로그인 직후 identify 결과가 false 면 관찰자�
   assert.ok(login.indexOf('identify(') > login.lastIndexOf("'/api/v1/auth/login'"), '로그인 응답을 받은 뒤 확인한다');
 });
 
+test('15-4. 이유에 {shortfall} 자리표시가 남으면 한 번 다시 묻고, 숫자로 고친 답만 기록한다 · 두 번 다 그러면 폴백 (3B 관찰)', async () => {
+  const server = gameServer();
+  const model = fakeModel((n) => JSON.stringify(plan('WORK', { activity: 'fishing' }, { reason: n === 1 ? '목표 집까지 {shortfall}냥이 부족해 낚시로 번다' : '목표 집까지 500냥이 부족해 낚시로 번다' })));
+  const obs = observer(server, model);
+  const { returned } = await observeOnce(obs);
+  assert.equal(returned, RULE_WORK);
+  const r = server.decisions[0].shadow;
+  assert.equal(model.calls, 2);
+  assert.equal(r.ai.valid, true);
+  assert.equal(r.ai.retries, 1);
+  assert.equal(r.ai.reasonSummary, '목표 집까지 500냥이 부족해 낚시로 번다');
+
+  const server2 = gameServer();
+  const stuck = fakeModel(JSON.stringify(plan('WORK', { activity: 'fishing' }, { reason: '목표 집까지 {shortfall}냥이 부족해 낚시로 번다' })));
+  await observeOnce(observer(server2, stuck));
+  const r2 = server2.decisions[0].shadow;
+  assert.equal(r2.ai.valid, false);
+  assert.equal(r2.ai.code, 'REASON_PLACEHOLDER');
+  assert.equal(r2.ai.reasonSummary, null, '거절된 이유는 기록하지 않는다');
+  assert.equal(r2.fallback.used, true);
+  assert.equal(server2.writes().length, 0);
+});
+
 test('16. ACTIVE 설정은 받지 않는다: OFF 로 처리되어 관찰자도 · AI 실행도 없다', () => {
   assert.deepEqual(resolveShadowMode({ requested: 'ACTIVE', allowedPlayerId: KANG_ID, playerId: KANG_ID }), { mode: 'OFF', code: 'ACTIVE_NOT_ALLOWED' });
   assert.deepEqual(resolveShadowMode({ requested: 'turbo', allowedPlayerId: KANG_ID }), { mode: 'OFF', code: 'UNKNOWN_MODE' });

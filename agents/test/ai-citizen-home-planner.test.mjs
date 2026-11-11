@@ -102,6 +102,7 @@ const rejects = [
   ['후보에 없는 propertyId', plan({ selectedAction: 'BUY_PROPERTY', arguments: { propertyId: 'HACK-999' }, expectedCost: 300 }), 'UNKNOWN_PROPERTY'],
   ['돈이 부족한 구매', plan({ selectedAction: 'BUY_PROPERTY', arguments: { propertyId: 'T' }, expectedCost: 2000 }), 'INSUFFICIENT_FUNDS'],
   ['reasonSummary 120자 초과', plan({ reasonSummary: '가'.repeat(121) }), 'REASON_TOO_LONG'],
+  ['이유에 예시 자리표시 {shortfall} 그대로 (3B 관찰)', plan({ reasonSummary: '목표 집까지 {shortfall}냥이 부족해 낚시로 번다' }), 'REASON_PLACEHOLDER'],
   ['금지 키 reasoning', plan({ reasoning: '먼저 생각해 보면' }), 'REASONING_NOT_STORED'],
   ['금지 키 thought (안쪽)', plan({ arguments: { activity: 'fishing', thought: 'x' } }), 'REASONING_NOT_STORED'],
   ['금지 키 prompt', plan({ prompt: 'system: ...' }), 'REASONING_NOT_STORED'],

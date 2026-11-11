@@ -382,6 +382,8 @@ export function validatePlan(text, input, { currentWorldStateVersion } = {}) {
   if (argErrors.length) return reject('INVALID_ARGUMENTS', argErrors.join('; '));
   if (typeof plan.reasonSummary !== 'string' || !plan.reasonSummary.trim()) return reject('INVALID_FIELD', 'reasonSummary 는 글');
   if ([...plan.reasonSummary].length > REASON_MAX) return reject('REASON_TOO_LONG', `reasonSummary ${REASON_MAX}자 이하`);
+  // 3B 관찰: 프롬프트 예시의 "{shortfall}" 을 숫자로 바꾸지 않고 그대로 베낀 이유가 기록에 남았다
+  if (/\{[^{}]*\}/.test(plan.reasonSummary)) return reject('REASON_PLACEHOLDER', 'reasonSummary 의 {…} 자리에는 입력의 실제 값을 쓴다');
   if (!Number.isInteger(plan.expectedCost) || plan.expectedCost < 0) return reject('INVALID_FIELD', 'expectedCost 는 0 이상 정수');
   if (typeof plan.expectedResult !== 'string' || [...plan.expectedResult].length > RESULT_MAX) return reject('INVALID_FIELD', `expectedResult 는 ${RESULT_MAX}자 이하 글`);
   if (!Array.isArray(plan.constraintsChecked) || plan.constraintsChecked.length > 12 || plan.constraintsChecked.some((c) => typeof c !== 'string' || !CODE.test(c)))

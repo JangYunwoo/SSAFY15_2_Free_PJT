@@ -19,7 +19,7 @@ export const DEFAULT_MODEL = 'qwen3:8b';
 export const DEFAULT_BASE = 'http://127.0.0.1:11434';
 /** 다시 물어볼 만한 구조 오류. 사전 조건 위반(엉뚱한 집 · 돈 부족 · 없는 도구)은 다시 묻지 않고 바로 폴백 */
 export const STRUCTURAL = new Set(['EMPTY_RESPONSE', 'EXTRA_TEXT', 'NOT_JSON', 'SCHEMA_MISMATCH', 'MISSING_FIELD', 'UNKNOWN_FIELD',
-  'INVALID_FIELD', 'INVALID_ARGUMENTS', 'REASON_TOO_LONG', 'MODEL_TIMEOUT', 'MODEL_ERROR']);
+  'INVALID_FIELD', 'INVALID_ARGUMENTS', 'REASON_TOO_LONG', 'REASON_PLACEHOLDER', 'MODEL_TIMEOUT', 'MODEL_ERROR']);
 
 // ---------- 프롬프트 ----------
 

@@ -59,7 +59,7 @@
 | 4 | schema ≠ home-plan-v1 · 7칸 누락 · 모르는 칸 | `SCHEMA_MISMATCH` · `MISSING_FIELD` · `UNKNOWN_FIELD` |
 | 5 | 판단 version < 현재 version | `STALE_WORLD_STATE` (재계획) |
 | 6 | 허용 5개 밖 행동 · 인자 스키마 위반 (닫힌 스키마) | `UNKNOWN_ACTION` · `INVALID_ARGUMENTS` |
-| 7 | reasonSummary 120자 초과 · 비용 · 결과 · 제약 코드 형식 | `REASON_TOO_LONG` · `INVALID_FIELD` |
+| 7 | reasonSummary 120자 초과 · 예시 자리표시 `{…}` 그대로 (3B 추가) · 비용 · 결과 · 제약 코드 형식 | `REASON_TOO_LONG` · `REASON_PLACEHOLDER` · `INVALID_FIELD` |
 | 8 | 후보에 없는 집 · 판매 중 아님 · 돈 부족 · 비용 ≠ 서버 가격 | `UNKNOWN_PROPERTY` · `PROPERTY_UNAVAILABLE` · `INSUFFICIENT_FUNDS` · `COST_MISMATCH` |
 | 5-1 | 목표를 움직일 행동이 없음 (재점검 추가) | `NO_VALID_ACTION` (관문은 모델 답을 보지도 않고 폴백) |
 | 9 | 쿨다운 · 없는 활동 / 입력에 없는 장소 / 같은 version 에서 상태 확인 반복 (재점검 추가) / 지금 보고할 수 없는 상태 / 지금 고를 수 없는 행동 | `ACTIVITY_UNAVAILABLE` · `UNKNOWN_PLACE` · `CHECK_REPEATED` · `INVALID_ARGUMENTS` · `ACTION_UNAVAILABLE` |
