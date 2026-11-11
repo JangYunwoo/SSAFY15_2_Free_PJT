@@ -94,7 +94,10 @@ export function checkOf(card) {
   }
   const skipped = card.result?.outcome === 'skipped' || (card.actions?.length === 0 && card.result?.facts?.changes);
   if (check?.verdict === 'READY' && skipped && card.replacedBy) {
-    return { state: 'INVALIDATED', icon: '↻', label: `실행 직전 다시 확인: ${codeText(card.result?.failureCode) ?? '상태 바뀜'} → 판단 무효`, lines };
+    const ch = facts?.changes?.[0];
+    const cause = codeText(ch?.code ?? card.result?.failureCode) ?? '상태 바뀜';
+    if (ch && ch.field === 'price') lines.unshift(`실행 직전 집값 ${coinText(ch.from)} → ${coinText(ch.to)}`);
+    return { state: 'INVALIDATED', icon: '↻', label: `실행 직전 다시 확인: ${cause} → 판단 무효`, lines };
   }
   if (check?.verdict === 'READY') return { state: 'READY', icon: '✔', label: '실행 가능 (서버 precheck READY)', lines };
   if (check?.verdict) return { state: 'REJECTED', icon: '✖', label: `거절: ${codeText(check.code) ?? check.verdict}`, lines };
@@ -107,7 +110,7 @@ export function checkOf(card) {
 /** 실제 실행 결과 칸 (서버 행동 기록 · 원장 · 구매 업무) */
 export function executionOf(card, homeName) {
   const facts = card.result?.facts ?? null;
-  const out = { state: 'NO_RECORD', icon: '?', label: '결과 기록 없음', lines: [], warnings: [] };
+  const out = { state: 'NO_RECORD', icon: '?', label: '결과 기록 없음 (이 판단과 ID 로 이어진 행동 기록 없음)', lines: [], warnings: [] };
   if (card.link === 'AMBIGUOUS') {
     out.state = 'AMBIGUOUS'; out.icon = '⚠'; out.label = `연결 확인 필요: 이 판단에 행동 기록 ${card.actions.length}개`;
   } else if (card.link === 'LINKED') {
@@ -119,7 +122,8 @@ export function executionOf(card, homeName) {
     if (a.recovery) out.lines.push(`복구 ${a.recovery}`);
     if (a.attempts > 1 || a.replays > 0) out.lines.push(`시도 ${a.attempts}번 · 재전송 ${a.replays}번`);
     for (const l of ledgerLines(a.ledger)) out.lines.push(`서버 원장: ${l.text}`);
-    if (a.finishedAt && ledgerLines(a.ledger).length === 0) out.lines.push('서버 원장: 이 행동 시간 안 변화 없음');
+    // 구매 결제는 행동 기록보다 먼저 남을 수 있어 시간 범위가 아니라 멱등 키(아래 구매 줄)로 본다
+    if (a.finishedAt && ledgerLines(a.ledger).length === 0 && !card.purchase?.recorded) out.lines.push('서버 원장: 이 행동 시간 안 변화 없음');
   } else if (card.result?.outcome === 'skipped') {
     out.state = 'NOT_RUN'; out.icon = '⊘'; out.label = '실행하지 않음';
   }

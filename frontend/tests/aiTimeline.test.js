@@ -71,7 +71,7 @@ test('성공 · 실패 · 취소 · 진행 중 · 연결 없음 · 연결 모호
   assert.equal(ex({ link: 'LINKED', actions: [run({ status: 'FAILED', failureCode: 'CONFLICT' })] }).label, '실패: 낚시 (AI 실행)');
   assert.equal(ex({ link: 'LINKED', actions: [run({ status: 'CANCELLED', finishedAt: null })] }).icon, '⊘');
   assert.equal(ex({ link: 'LINKED', actions: [run({ status: 'RUNNING', finishedAt: null })] }).label, '실행 중: 낚시 (AI 실행)');
-  assert.equal(ex({ link: 'NONE' }).label, '결과 기록 없음');
+  assert.equal(ex({ link: 'NONE' }).label, '결과 기록 없음 (이 판단과 ID 로 이어진 행동 기록 없음)');
   assert.match(ex({ link: 'AMBIGUOUS', actions: [run(), run()] }).label, /^연결 확인 필요/);
   assert.equal(checkOf(base({})).label, `검증 ${NONE}`);
   assert.equal(checkOf(base({ link: 'LINKED', actions: [run({ status: 'STARTED', finishedAt: null })] })).state, 'PENDING');
@@ -84,7 +84,7 @@ test('사례 A: 판단 무효(PRICE_CHANGED) → 새 판단(부족액 500 → 1,
     current: { coins: 310, residentialHomes: 1, goal: { status: 'DONE' }, target: { propertyId: A, name: '정원 주택', price: 2600, status: 'AVAILABLE', owner: 'MINE' }, shortfall: null, alternatives: [] },
     page: 0, size: 20, total: 2, items: [
       base({ decisionId: 10, replacedBy: 11, result: { outcome: 'skipped', failureCode: 'PRICE_CHANGED', text: '판단 무효',
-        facts: { check: { verdict: 'READY', coins: 1500 }, changes: [{ propertyId: A, field: 'price', from: 2000, to: 2600 }] } } }),
+        facts: { check: { verdict: 'READY', coins: 1500 }, changes: [{ propertyId: A, field: 'price', from: 2000, to: 2600, code: 'PRICE_CHANGED' }] } } }),
       base({ decisionId: 11, atDecision: { coins: 1500, shortfall: 1100, home: home(2600) },
         replan: { fromDecisionId: 10, cause: 'PRICE_CHANGED', changes: [{ propertyId: A, field: 'price', from: 2000, to: 2600, code: 'PRICE_CHANGED' }],
           before: { shortfall: 500, targetPrice: 2000 }, after: { shortfall: 1100, targetPrice: 2600 } },

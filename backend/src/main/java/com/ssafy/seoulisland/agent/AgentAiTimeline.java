@@ -232,12 +232,12 @@ public class AgentAiTimeline {
         attachLedger(playerId, runs);
     }
 
-    /** 행동 시간(시작 또는 선택 ~ 끝) 안의 서버 코인 원장 사유별 합. 끝나지 않은 행동은 비움 */
+    /** 행동 시간(선택 ~ 끝) 안의 서버 코인 원장 사유별 합. 끝나지 않은 행동은 비움 (구매처럼 시작 기록보다 결제가 먼저 남는 경우도 들어가게 선택 시각부터) */
     @SuppressWarnings("unchecked")
     void attachLedger(UUID playerId, List<Map<String, Object>> runs) {
         List<Map<String, Object>> done = runs.stream().filter(a -> a.get("finishedAt") != null).toList();
         if (done.isEmpty()) return;
-        Instant min = done.stream().map(a -> (Instant) (a.get("startedAt") != null ? a.get("startedAt") : a.get("selectedAt"))).min(Instant::compareTo).get();
+        Instant min = done.stream().map(a -> (Instant) a.get("selectedAt")).min(Instant::compareTo).get();
         Instant max = done.stream().map(a -> (Instant) a.get("finishedAt")).max(Instant::compareTo).get();
         record Tx(Instant at, String reason, long amount) {
         }
@@ -247,7 +247,7 @@ public class AgentAiTimeline {
                 """).params(playerId, Timestamp.from(min), Timestamp.from(max))
                 .query((rs, i) -> new Tx(rs.getTimestamp(1).toInstant(), rs.getString(2), rs.getLong(3))).list();
         for (Map<String, Object> a : done) {
-            Instant s = (Instant) (a.get("startedAt") != null ? a.get("startedAt") : a.get("selectedAt"));
+            Instant s = (Instant) a.get("selectedAt");
             Instant e = (Instant) a.get("finishedAt");
             Map<String, Long> ledger = (Map<String, Long>) a.get("ledger");
             for (Tx t : txs) if (!t.at().isBefore(s) && !t.at().isAfter(e)) ledger.merge(t.reason(), t.amount(), Long::sum);
