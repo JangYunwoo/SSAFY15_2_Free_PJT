@@ -17,7 +17,7 @@ export class FishingRodCare {
   }
 
   open() {
-    this.session++; this.active = true; this.busy = false; this.state = null; this.error = '';
+    this.session++; this.active = true; this.busy = false; this.state = null; this.error = ''; this.notice = '';
     void this.load();
   }
   close() { this.session++; this.active = false; this.busy = false; }
@@ -25,6 +25,7 @@ export class FishingRodCare {
   sync(state) {
     if (!state) return;
     this.state = state;
+    this.restrictedUntil = this.now() + Math.max(0, Number(state.restrictionRemainingMs) || 0);
     this.readyAt = this.now() + Math.max(0, Number(state.remainingMs) || 0);
     this.warn = state.durability <= 20 && !state.repairing;
     this.render();
@@ -44,7 +45,30 @@ export class FishingRodCare {
   }
 
   load() { return this.request(api => api ? api.rod() : this.guest); }
-  canCast() { return !!this.state && !this.busy && !this.state.repairing && this.state.durability >= 2 && !this.error; }
+  canCast() { return !!this.state && !this.busy && !this.state.repairing && this.state.durability >= 2 && !this.error && !(this.restrictedUntil > this.now()); }
+
+  async attemptCast() {
+    if (!this.active || this.busy || !this.state || this.error) return;
+    if (this.restrictedUntil > this.now()) {
+      this.fishing.message?.(this.restrictionText());
+      return;
+    }
+    if (this.state.repairing || this.state.durability >= 2) return;
+    const session = this.session;
+    const api = this.getApi();
+    if (api) await this.request(() => api.rodAttempt());
+    if (session !== this.session || !this.active) return;
+    this.notice = this.restrictedUntil > this.now() ? this.restrictionText()
+      : '낚싯대 내구도가 없어요. 무료로 수리해 주세요. 안내 후 10초 안에 5회 더 시도하면 낚시가 제한돼요.';
+    this.fishing.message?.(this.notice);
+    this.render();
+  }
+
+  restrictionText() {
+    const seconds = Math.max(0,Math.ceil(((this.restrictedUntil || 0)-this.now())/1000));
+    const left = seconds >= 60 ? `${Math.floor(seconds/60)}분 ${seconds%60}초` : `${seconds}초`;
+    return `낚시 제한 · 남은 ${left} · 무료 수리는 할 수 있어요`;
+  }
 
   async repair() {
     if (this.busy || !this.active || this.fishing.phase !== 'ready') return;
@@ -78,8 +102,11 @@ export class FishingRodCare {
   render() {
     const { box, label, progress, repair } = this.view, state = this.state;
     const remaining = Math.max(0, (this.readyAt || 0) - this.now());
+    const restricted = !!state && this.restrictedUntil > this.now();
     label.textContent = this.error || (!state ? '낚싯대 확인 중…' : state.repairing ? `수리 중… ${(remaining / 1000).toFixed(1)}초` : `낚싯대 ${state.durability}/${state.maxDurability}${state.durability === 0 ? ' · 수리 필요' : this.warn ? ' · 내구도 부족' : ''}`);
-    box.classList.toggle('low', !!this.warn);
+    if (restricted) label.textContent += ` · ${this.restrictionText()}`;
+    else if (state?.durability < 2 && this.notice && !state.repairing) label.textContent += ' · 반복 시도 주의';
+    box.classList.toggle('low', !!this.warn || restricted);
     progress.max = state?.repairing ? 100 : state?.maxDurability ?? 60;
     progress.value = state?.repairing ? Math.min(100, Math.max(0, 100 - remaining / 20)) : state?.durability ?? 0;
     progress.setAttribute('aria-label', state?.repairing ? '낚싯대 수리 진행률' : '낚싯대 내구도');

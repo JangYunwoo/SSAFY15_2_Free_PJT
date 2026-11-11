@@ -15,6 +15,8 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.ssafy.seoulisland.economy.CoinLedger;
 import com.ssafy.seoulisland.economy.CoinLegType;
@@ -39,6 +41,8 @@ public class FishingMarketService {
     private final FishingPaceGuard pace;
     private final FishingLiveBite live;
     private final FishingRodService rods;
+    private final FishingRodRestriction restriction;
+    private final TransactionTemplate castTx;
     /** 물고기 도감 (없으면 건너뜀) */
     private FishCollectionService collection;
 
@@ -133,7 +137,9 @@ public class FishingMarketService {
 
     public FishingMarketService(JdbcClient db, BusinessOperations operations, Island island, DailyFishSaleCap saleCap,
             FishingFlags flags, FishingRuleStore rules, FishingZones zones, CoinLedger ledger, DailyActiveIncomeSoftCap softCap,
-            FishingPaceGuard pace, FishingLiveBite live, FishingRodService rods) {
+            FishingPaceGuard pace, FishingLiveBite live, FishingRodService rods, FishingRodRestriction restriction, PlatformTransactionManager txManager) {
+        this.castTx = new TransactionTemplate(txManager);
+        this.restriction = restriction;
         this.rods = rods;
         this.pace = pace;
         this.live = live;
@@ -191,15 +197,20 @@ public class FishingMarketService {
                         rs.getInt("catch_weight"), rs.getDouble("difficulty"), rs.getString("color"))).list();
     }
 
-    @Transactional
     public BusinessOperations.Result cast(PlayerPrincipal me, String key) {
         return cast(me, key, null);
     }
 
-    @Transactional
     public BusinessOperations.Result cast(PlayerPrincipal me, String key, CastRequest request) {
         if (!island.atFishingWorld(me.accountId()))
             throw new ApiProblem(403, "FISH_NOT_OUTDOORS", "섬 야외에서 낚시해 주세요.");
+        var denial = restriction.attempt(me, key);
+        if (denial != null) throw denial.problem();
+        // 단속 기록 커밋 후 포획 트랜잭션을 연다. 요청마다 DB 연결 두 개를 동시에 잡지 않는다.
+        return castTx.execute(status -> castInTransaction(me,key,request));
+    }
+
+    private BusinessOperations.Result castInTransaction(PlayerPrincipal me, String key, CastRequest request) {
         if (flags.on(FishingFlags.FISHING_V2)) return castV2(me, key, request == null ? CastRequest.NONE : request);
         UUID player = lockPlayer(me);
         return operations.execute(player, "SEA_FISH_CAST", key, "cast:v1", 201, operation -> {
