@@ -21,7 +21,9 @@ const EXTENSIONS = 'sec-websocket-extensions';
 const ON = new Set(['', 'on', 'true', '1']);
 const OFF = new Set(['off', 'false', '0']);
 export const SUPPORTED_UNDICI_MAJORS = Object.freeze([6]);
-const CONNECT_TIMEOUT_MS = 10_000; // undici 기본 연결 시간 제한과 같음
+// undici 기본값과 같게: 연결(TCP · TLS)까지 10초, 연결 뒤 upgrade 응답까지 300초 (headersTimeout)
+const CONNECT_TIMEOUT_MS = 10_000;
+const HEADERS_TIMEOUT_MS = 300_000;
 
 /** 환경변수 값 → { mode: 'on'|'off', valid } (잘못된 값은 기본 on) */
 export function parseWsDeflate(raw) {
@@ -73,7 +75,7 @@ const defaultRequest = (url, options) => (url.protocol === 'https:' ? https : ht
  * 섬 연결 하나에만 쓰는 dispatcher. undici fetch 가 WebSocket upgrade 를 맡기는 계약(dispatch(opts, handler) ·
  * handler.onConnect / onUpgrade / onError)만 구현한다. TLS 검증 · 쿠키 · subprotocol 등 다른 헤더는 그대로 보낸다.
  */
-export function createNoDeflateDispatcher({ request = defaultRequest, connectTimeoutMs = CONNECT_TIMEOUT_MS } = {}) {
+export function createNoDeflateDispatcher({ request = defaultRequest, connectTimeoutMs = CONNECT_TIMEOUT_MS, headersTimeoutMs = HEADERS_TIMEOUT_MS } = {}) {
   return {
     dispatch(opts, handler) {
       let settled = false;
@@ -98,9 +100,20 @@ export function createNoDeflateDispatcher({ request = defaultRequest, connectTim
         return true;
       }
       const headers = headerObject(withoutDeflateOffer(opts.headers));
-      headers.connection = 'Upgrade';
+      headers.connection = 'upgrade'; // undici 와 같은 값
       headers.upgrade = 'websocket';
-      req = request(url, { method: opts.method ?? 'GET', headers, agent: false, timeout: connectTimeoutMs });
+      req = request(url, { method: opts.method ?? 'GET', headers, agent: false });
+      let phase = 'connect';
+      req.setTimeout(connectTimeoutMs);
+      req.once('socket', (socket) => {
+        const connected = () => {
+          if (settled) return;
+          phase = 'headers';
+          req.setTimeout(headersTimeoutMs);
+        };
+        if (socket.connecting) socket.once(url.protocol === 'https:' ? 'secureConnect' : 'connect', connected);
+        else connected();
+      });
       req.once('upgrade', (res, socket, head) => {
         if (settled) { socket.destroy(); return; }
         settled = true;
@@ -117,7 +130,7 @@ export function createNoDeflateDispatcher({ request = defaultRequest, connectTim
       });
       // upgrade 대신 보통 응답(401 · 403 · 5xx …): 기본 연결과 같이 실패로 끝낸다 (undici 도 'bad upgrade' 오류)
       req.once('response', (res) => { res.resume(); fail(new Error(`WebSocket upgrade 응답 ${res.statusCode}`)); });
-      req.once('timeout', () => fail(new Error('WebSocket 연결 시간 초과')));
+      req.once('timeout', () => fail(new Error(phase === 'connect' ? 'WebSocket 연결 시간 초과' : 'WebSocket upgrade 응답 시간 초과')));
       req.on('error', (error) => fail(error));
       req.end();
       return true;
