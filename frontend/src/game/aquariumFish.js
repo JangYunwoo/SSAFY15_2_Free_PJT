@@ -38,5 +38,15 @@ export function aquariumFishModel(f, habit = 'swim') {
   const g = new THREE.Group();
   g.add(p.mesh.clone());
   g.userData.dims = p.dims;
+  // Transform only this fish's cloned joints; geometry and materials stay shared.
+  const tail = g.getObjectByName('tail')?.parent;
+  const fins = [];
+  g.traverse((obj) => { if (obj.userData.side && Number.isFinite(obj.userData.open)) fins.push(obj); });
+  g.userData.animateSwim = (t, seed = 0) => {
+    if (habit !== 'swim') return;
+    const phase = t * (4.2 + seed * 1.6) + seed * Math.PI * 2;
+    if (tail) tail.rotation.y = Math.sin(phase) * 0.18;
+    for (const fin of fins) fin.rotation.y = fin.userData.side * (fin.userData.open + Math.sin(phase * 0.8) * 0.08);
+  };
   return g;
 }

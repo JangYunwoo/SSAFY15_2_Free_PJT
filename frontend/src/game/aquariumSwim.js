@@ -147,6 +147,19 @@ export function swimPose(seed, t, inner, length = 0.2, height = length * 0.5, la
   const at = (a) => ({ x: mx * Math.sin(a * sp + ph), z: mz * Math.sin(a * sp * 1.7 + ph * 2.3) });
   const { x, z } = at(t);
   const y = (lo + hi) / 2 + (hi - lo) / 2 * 0.7 * Math.sin(t * sp * 0.9 + ph * 3.1);
+  // Small fish have room to turn in an oval instead of reversing instantly.
+  // Reserve their full diagonal radius so even a sideways turn stays inside.
+  const radius = Math.hypot(length, length * 0.5) * 0.55;
+  if (radius < inner.d * 0.35) {
+    const rx = Math.max(0, inner.w / 2 - radius);
+    const rz = Math.max(0.01, inner.d / 2 - radius) * 0.7;
+    const direction = seed < 0.5 ? 1 : -1;
+    const angle = ph + direction * (t * sp + 0.12 * Math.sin(t * sp * 0.7 + ph));
+    return {
+      x: rx * Math.cos(angle), y, z: rz * Math.sin(angle),
+      heading: Math.atan2(-direction * rz * Math.cos(angle), -direction * rx * Math.sin(angle)),
+    };
+  }
   // 다음 순간 자리 쪽을 봄 · 앞뒤 벽까지 남은 만큼만 기울임
   const n = at(t + 0.05);
   const dx = n.x - x, dz = n.z - z;

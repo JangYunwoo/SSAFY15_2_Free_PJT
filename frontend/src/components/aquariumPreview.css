@@ -1,0 +1,20 @@
+.aquarium-panel.aquarium-panel { width: min(780px, calc(100vw - 32px)); }
+.aquarium-content { display: grid; gap: 16px; min-width: 0; }
+.aquarium-content.has-preview { grid-template-columns: minmax(0, 1fr) 260px; }
+.aquarium-fish-lists { min-width: 0; max-height: 58dvh; overflow-y: auto; padding-right: 4px; }
+.aquarium-fish { padding: 6px; border-radius: 12px; background: #fffcf2; }
+.aquarium-fish.selected { outline: 2px solid #d6ad52; background: #fff3cc; }
+.aquarium-fish-pick { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.aquarium-fish-pick .fishdex-pic.card { width: 64px; height: 48px; flex: none; margin: 0; }
+.aquarium-fish-pick .fishdex-pic img, .aquarium-fish-pick .fishdex-pic svg { width: 100%; height: 100%; object-fit: contain; }
+.aquarium-fish .aquarium-name { white-space: normal; overflow-wrap: anywhere; font-size: 13px; }
+.aquarium-fish .btn { flex: none; }
+.aquarium-preview { align-self: start; padding: 14px; border: 1px solid #d8d3bc; border-radius: 18px; background: #f5f0df; min-width: 0; }
+.aquarium-preview .fishdex-pic.big { width: 100%; height: 170px; }
+.aquarium-preview .fishdex-stage { margin-top: 10px; }
+@media (max-width: 700px) {
+  .aquarium-content.has-preview { grid-template-columns: minmax(0, 1fr); }
+  .aquarium-preview { order: -1; }
+  .aquarium-preview .fishdex-pic.big { height: 110px; }
+  .aquarium-fish-lists { max-height: 36dvh; }
+}
