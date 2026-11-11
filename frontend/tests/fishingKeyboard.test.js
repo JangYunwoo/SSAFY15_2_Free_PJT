@@ -1,0 +1,102 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { createFishingSpaceInput } from '../src/game/fishingKeyboard.js';
+import { WorldSeaFishing } from '../src/game/worldSeaFishing.js';
+import { createBite, hookResult } from '../src/game/fishingBite.js';
+
+const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+const event = (rest = {}) => ({ code: 'Space', target: { tagName: 'BUTTON' },
+  preventDefault() { this.defaultPrevented = true; }, stopImmediatePropagation() { this.stopped = true; }, ...rest });
+function fixture() {
+  const state = { active: true, phase: 'bite' }, actions = [];
+  const input = createFishingSpaceInput({ context: () => state, press: () => actions.push('press'), release: () => actions.push('release') });
+  return { state, actions, input };
+}
+
+test('bite Space preempts phone buttons, map controls and menus without moving their focus', () => {
+  for (const tagName of ['BUTTON', 'SUMMARY', 'DIV', 'CANVAS']) {
+    const h = fixture(), target = { tagName, focus() { assert.fail('must keep the panel focus'); } };
+    const down = event({ target }); assert.equal(h.input.down(down), true);
+    assert.equal(down.defaultPrevented, true); assert.equal(down.stopped, true);
+    h.input.down(event({ target, repeat: true })); h.input.down(event({ target }));
+    assert.deepEqual(h.actions, ['press'], 'holding one key cannot produce more taps');
+    const up = event({ target }); assert.equal(h.input.up(up), true); assert.equal(up.defaultPrevented, true);
+    h.input.down(event({ target })); h.input.up(event({ target }));
+    assert.deepEqual(h.actions, ['press', 'release', 'press', 'release']);
+  }
+});
+
+test('typing, IME composition and browser shortcuts retain Space instead of reeling', () => {
+  const targets = ['INPUT', 'TEXTAREA', 'SELECT'].map(tagName => ({ tagName }));
+  targets.push({ tagName: 'DIV', isContentEditable: true }, { tagName: 'SPAN', closest: () => ({ role: 'textbox' }) });
+  for (const target of targets) {
+    const h = fixture(), down = event({ target }); assert.equal(h.input.down(down), false);
+    assert.equal(h.input.up(event({ target })), false); assert.deepEqual(h.actions, []); assert.equal(down.defaultPrevented, undefined);
+  }
+  for (const flag of ['isComposing', 'ctrlKey', 'altKey', 'metaKey', 'defaultPrevented', 'repeat']) {
+    const h = fixture(); assert.equal(h.input.down(event({ [flag]: true })), false); assert.deepEqual(h.actions, []);
+  }
+});
+
+test('overlay Space cannot cast, prematurely hook or dismiss a catch outside the bite phase', () => {
+  for (const phase of ['off', 'ready', 'charge', 'fly', 'wait', 'claim', 'retrieve', 'caught']) {
+    const h = fixture(); h.state.phase = phase;
+    assert.equal(h.input.down(event()), false); assert.deepEqual(h.actions, []);
+  }
+  for (const state of [{ active: false }, { blocked: true }]) {
+    const h = fixture(); Object.assign(h.state, state);
+    assert.equal(h.input.down(event()), false); assert.deepEqual(h.actions, []);
+  }
+  const h = fixture(); assert.equal(h.input.down(event({ code: 'Enter' })), false);
+  assert.equal(h.input.up(event({ code: 'KeyE' })), false);
+});
+
+test('keyup remains owned after the final tap or a focus change and blur/session reset releases ownership', () => {
+  const h = fixture(); h.input.down(event()); h.state.phase = 'claim';
+  h.input.down(event({ repeat: true }));
+  const up = event({ target: { tagName: 'TEXTAREA' } });
+  assert.equal(h.input.up(up), true); assert.equal(up.stopped, true);
+  assert.deepEqual(h.actions, ['press', 'release']); assert.equal(h.input.up(event()), false);
+  h.state.phase = 'bite'; h.input.down(event()); h.input.reset();
+  assert.equal(h.input.up(event()), false); h.input.down(event());
+  assert.deepEqual(h.actions, ['press', 'release', 'press', 'press']);
+  h.state.active = false; assert.equal(h.input.up(event()), true);
+  assert.equal(h.actions.at(-1), 'press', 'old keyup must not manipulate an inactive fishing session');
+});
+
+test('real fishing press/release advances the mash while a phone button stays focused', () => {
+  const fishing = Object.create(WorldSeaFishing.prototype);
+  Object.assign(fishing, { phase: 'bite', held: false, run: { ...createBite(), phase: 'hook', challenge: { presses: 3, windowMs: 2000 }, hookMs: 100 },
+    mash() {}, land() { this.phase = 'claim'; } });
+  const input = createFishingSpaceInput({ context: () => ({ active: fishing.active, phase: fishing.phase }),
+    press: () => fishing.press(), release: () => fishing.release() });
+  for (let i = 0; i < 3; i++) { input.down(event()); input.up(event()); fishing.run.hookMs += 100; }
+  assert.equal(fishing.phase, 'claim'); assert.equal(fishing.held, false);
+  assert.deepEqual(hookResult(fishing.run), { presses: 3, hookMs: 300 });
+});
+
+test('actual engine captures bite input before phone/map guards and unregisters it on dispose', () => {
+  const begin = engine.indexOf('  const fishingSpaceInput = createFishingSpaceInput(');
+  const binding = engine.slice(begin, engine.indexOf('  function onKeyDown(e)', begin));
+  const state = { phone: { app: 'mail' } }, actions = [], registrations = [];
+  const context = { createFishingSpaceInput, mode: 'world', firstTut: null, ui: { get: () => state },
+    seaFishing: { active: true, phase: 'bite', press: () => actions.push('press'), release: () => actions.push('release') },
+    addEventListener: (...args) => registrations.push(args) };
+  vm.createContext(context);
+  const input = vm.runInContext(binding + '\nfishingSpaceInput;', context);
+  for (const panel of ['phone', 'mapBig', 'bag', 'questLog', 'photo', 'chatOpen']) {
+    state[panel] = true; assert.equal(input.down(event()), true); input.up(event()); state[panel] = false;
+  }
+  assert.equal(actions.length, 12);
+  for (const block of ['authExpired', 'exitConfirm', 'tutorialDialogOpen']) {
+    state[block] = true; assert.equal(input.down(event()), false); state[block] = false;
+  }
+  const adds = engine.split('\n').filter(line => /^\s+addEventListener\(/.test(line) && line.includes('fishingSpaceInput.')).join('\n');
+  vm.runInContext(adds, context);
+  assert.deepEqual(registrations.map(([name,,capture]) => [name, capture]), [['keydown', true], ['keyup', true], ['blur', undefined]]);
+  assert.match(engine, /removeEventListener\('keydown', fishingSpaceInput\.down, true\)/);
+  assert.match(engine, /removeEventListener\('keyup', fishingSpaceInput\.up, true\)/);
+  assert.match(engine, /removeEventListener\('blur', fishingSpaceInput\.reset\)/);
+});

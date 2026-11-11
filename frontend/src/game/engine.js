@@ -23,6 +23,7 @@ import { GAMES } from './minigames/index.js';
 import { enterDedicatedBattle } from './battleEntryRoute.js';
 import {renderMinigameScene} from './minigameRendering.js';
 import { handleBattleKeyDown } from './minigames/battleKeyboard.js';
+import { createFishingSpaceInput } from './fishingKeyboard.js';
 import { sfx } from './sfx.js';
 import { sampleWorldResolution } from './worldResolution.js';
 import { getBgm, bgmTrackFor, bgmPlaceFor } from './bgm.js';
@@ -1545,6 +1546,11 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   function hideHint() { if (hint) { hint = false; ui.set({ hint: false }); } }
   let worldFocused = true;
   const movementAccess = () => navigationControls(ui.get(), {focused:worldFocused,dialog,subway,cab,tour,seaFishing:seaFishing.active});
+  const fishingSpaceInput = createFishingSpaceInput({
+    context: () => ({ active: mode === 'world' && seaFishing.active, phase: seaFishing.phase,
+      blocked: !!(ui.get().authExpired || ui.get().exitConfirm || ui.get().tutorialDialogOpen || firstTut?.phase === 'cutscene' || firstTut?.confirm) }),
+    press: () => seaFishing.press(), release: () => seaFishing.release(),
+  });
   function onKeyDown(e) {
     // 네이티브 확인창이 포커스와 Esc 취소를 관리한다. 누르고 있는 Esc는 무시한다.
     if (mode === 'constructionSolo') return;
@@ -1760,6 +1766,10 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   // 개발 서버 전용 F8 졸기 미리 보기: 다시 F8 · 아무 키나 누르면 깸 (onKeyDown 은 tests/input-focus 가 소스만 떼어 돌려서 밖에 둠)
   const onDozeKey = (e) => { if (e.code !== 'F8') { devDoze = false; return; } e.preventDefault(); if (!e.repeat) devDoze = !devDoze; };
   if (import.meta.env.DEV) addEventListener('keydown', onDozeKey);
+  // capture: 폰·지도·버튼 포커스의 처리보다 입질 연타를 먼저 받는다. 텍스트 입력은 예외다.
+  addEventListener('keydown', fishingSpaceInput.down, true);
+  addEventListener('keyup', fishingSpaceInput.up, true);
+  addEventListener('blur', fishingSpaceInput.reset);
   addEventListener('keydown', onKeyDown);
   addEventListener('keyup', onKeyUp);
   addEventListener('blur', onBlur);
@@ -3183,6 +3193,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   }
   function endSeaFishing() {
     if (!seaFishing.active) return;
+    fishingSpaceInput.reset();
     seaFishing.stop(); keys.clear();
     if (seaFishingView) {
       setFirstPerson(seaFishingView.fp);
@@ -6673,6 +6684,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       document.removeEventListener('visibilitychange', onHiddenSteps); stopHiddenSteps();
       offRiderVisibility(); net.close(); others.clear(); placeLabels.dispose(); offReviewed();
       removeEventListener('keydown', onKeyDown); removeEventListener('keydown', onDozeKey); removeEventListener('keyup', onKeyUp); removeEventListener('blur', onBlur); removeEventListener('focus', onFocus);
+      fishingSpaceInput.reset();
+      removeEventListener('keydown', fishingSpaceInput.down, true); removeEventListener('keyup', fishingSpaceInput.up, true); removeEventListener('blur', fishingSpaceInput.reset);
       removeEventListener('wheel', onWheel); removeEventListener('pointermove', onPointerMoveWin); removeEventListener('pointerup', onPointerUpWin);
       removeEventListener('resize', resize);
       canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp);
