@@ -137,7 +137,7 @@ test('기록 없는 칸은 0 이 아니라 "기록 없음" (옛 기록에는 판
   assert.equal(v.atDecision.alternatives, null);
   const empty = fromTimeline({ nickname: null, current: {}, mode: { state: 'NO_RECORD' }, items: [] });
   assert.equal(empty.summary.coins, NONE);
-  assert.equal(empty.summary.residentialHomes, NONE);
+  assert.equal(empty.summary.residentialHomes, '확인 불가', '사는 집 수를 모르면 0 이 아니라 확인 불가');
   assert.equal(empty.mode.state, '기록 없음');
 });
 
@@ -175,4 +175,52 @@ test('화면 그리기: 로딩 · 빈 상태 · 오류 · 권한 없음 · 카�
   } finally {
     await vite.close();
   }
+});
+
+test('SHADOW 연결: AI 구매 추천 아래에 규칙 낚시 결과를 구매 결과처럼 붙이지 않음 · 묶음 연결 표시 · 결과 제목 구분', () => {
+  const v = cardView(base({ executedPolicy: 'RULE', mode: 'SHADOW', ai: { action: 'BUY_PROPERTY', arguments: { propertyId: A }, valid: true },
+    link: 'LINKED', linkBy: 'CORRELATION', actions: [run({ source: 'rule', activity: 'fishing', ledger: { FISH_COLLECTION_REWARD: 33 } })],
+    purchase: { recorded: false } }), name);
+  assert.match(v.choice[0].text, /AI 추천: 집 사기 .* — AI 추천은 실행하지 않음/);
+  assert.equal(v.choice.at(-1).text, '실제 실행: 규칙 행동 fishing');
+  assert.equal(v.execution.heading, '실제 실행한 규칙 행동의 결과 (AI 추천 결과 아님)');
+  assert.equal(v.execution.label, '성공: 낚시 (규칙 실행)');
+  assert.ok(v.execution.lines.includes('연결: 같은 실행 묶음(correlationId)의 규칙 행동 기록'));
+  assert.ok(!v.execution.lines.some((l) => /구매/.test(l)), '구매 결제 줄 없음 (서버가 붙여도 화면이 막음)');
+  // 규칙 행동 실패 · 진행 중도 규칙 결과로
+  assert.equal(executionOf(base({ mode: 'SHADOW', link: 'LINKED', linkBy: 'CORRELATION', actions: [run({ source: 'rule', status: 'FAILED', failureCode: 'PATH_NOT_FOUND' })] }), name).label,
+    '실패: 낚시 (규칙 실행)');
+  assert.equal(executionOf(base({ mode: 'SHADOW', link: 'LINKED', actions: [run({ source: 'rule', status: 'RUNNING', finishedAt: null })] }), name).state, 'RUNNING');
+  // 과거 미연결 기록은 그대로 "기록 없음"
+  assert.match(executionOf(base({ mode: 'SHADOW', link: 'NONE' }), name).label, /^결과 기록 없음/);
+  // ACTIVE 는 제목이 다르고 구매 줄을 보인다
+  const act = cardView(base({ ai: { action: 'BUY_PROPERTY', arguments: { propertyId: A }, valid: true }, link: 'LINKED', actions: [run({ activity: 'ai_buy_home' })],
+    purchase: { recorded: true, status: 'COMMITTED', ledgerAmount: -2600, idempotencyKey: 'ai-home-1' } }), name);
+  assert.equal(act.execution.heading, 'AI 선택 행동의 실제 결과');
+  assert.ok(act.execution.lines.some((l) => l.startsWith('집 구매 결제 확인')));
+});
+
+test('목표 표시: 저장된 상태와 지금 사는 집을 나란히 · 조건 충족 갱신 대기 · 과거 완료 유지 · 확인 불가는 0 이 아님', () => {
+  const view = (current) => fromTimeline({ nickname: '신일', dataSource: 'SERVER_RECORDS', current, mode: {}, items: [] }).summary;
+  const pending = view({ residentialHomes: 1, goal: { status: 'ACTIVE' }, goalFact: { code: 'CONDITION_MET_PENDING_UPDATE' }, shortfall: null });
+  assert.equal(pending.goalStatus, '진행');
+  assert.equal(pending.residentialHomes, '1채');
+  assert.match(pending.goalNote, /집 소유 조건 충족 · 목표 기록 갱신 대기/);
+  assert.equal(pending.shortfall, '해당 없음 (이미 사는 집 있음)');
+  const done = view({ residentialHomes: 1, goal: { status: 'DONE' }, goalFact: { code: 'DONE_AND_OWNED' } });
+  assert.equal(done.goalStatus, '완료');
+  assert.match(done.goalNote, /목표 완료 · 지금도 사는 집 있음/);
+  const sold = view({ residentialHomes: 0, goal: { status: 'DONE' }, goalFact: { code: 'DONE_BUT_NOT_OWNED_NOW' }, shortfall: 600 });
+  assert.equal(sold.goalStatus, '완료', '과거 완료를 취소하지 않음');
+  assert.match(sold.goalNote, /과거에 목표 완료 · 지금은 사는 집 없음/);
+  const progress = view({ residentialHomes: 0, goal: { status: 'ACTIVE' }, goalFact: { code: 'IN_PROGRESS' }, shortfall: 500 });
+  assert.equal(progress.residentialHomes, '0채');
+  assert.equal(progress.shortfall, '500냥');
+  const unknown = view({ residentialHomes: null, goal: { status: 'ACTIVE' }, goalFact: { code: 'OWNERSHIP_UNKNOWN' }, shortfall: null });
+  assert.equal(unknown.residentialHomes, '확인 불가');
+  assert.equal(unknown.shortfall, '확인 불가 (집 소유 확인 안 됨)');
+  assert.match(unknown.goalNote, /확인 불가/);
+  // 판단 카드(과거 값)에는 지금 소유 정보가 섞이지 않는다
+  const card = cardView(base({}), name);
+  assert.ok(!JSON.stringify(card.atDecision).includes('채'));
 });

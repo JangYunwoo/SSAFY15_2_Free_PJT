@@ -81,9 +81,11 @@ function Summary({ v }) {
     <section className="card inner ai-timeline-summary" aria-label="목표 · 현재 상태">
       <p className="muted">출처: <b>{v.source}</b> · 지금 상태(최신 관측)는 아래 카드의 "판단 당시" 값과 다릅니다.</p>
       <dl className="ai-timeline-grid">
-        <dt>목표</dt><dd>🏠 {s.goal} — {s.goalStatus}</dd>
+        <dt>목표</dt><dd>🏠 {s.goal}</dd>
+        <dt>저장된 목표 상태</dt><dd>{s.goalStatus}</dd>
+        <dt>현재 주거용 집 소유</dt><dd>{s.residentialHomes} <span className="muted">(서버 판정 · 텃밭 · 차고 제외)</span></dd>
+        {s.goalNote && <><dt>안내</dt><dd role="note">ℹ {s.goalNote}</dd></>}
         <dt>최신 잔액</dt><dd>{s.coins}</dd>
-        <dt>사는 집 수</dt><dd>{s.residentialHomes}</dd>
         <dt>목표 집 (지금 값)</dt><dd>{s.target}</dd>
         <dt>지금 부족액</dt><dd>{s.shortfall}</dd>
         {s.alternatives.length > 0 && <><dt>허락한 대안 집 (지금 값)</dt><dd>{s.alternatives.join(' · ')}</dd></>}
@@ -129,7 +131,7 @@ function Card({ c }) {
       <h5>4. 서버 검증</h5>
       <p>{c.check.icon} {c.check.label}</p>
       {c.check.lines.length > 0 && <p className="muted">{c.check.lines.join(' · ')}</p>}
-      <h5>5. 실제 실행 결과</h5>
+      <h5>5. 실제 실행 결과 <span className="muted">— {c.execution.heading}</span></h5>
       <p>{c.execution.icon} {c.execution.label}</p>
       {c.execution.lines.length > 0 && <ul className="muted">{c.execution.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>}
       {c.replacedBy && <p className="ai-timeline-next">→ 이 판단 다음: 판단 #{c.replacedBy} 로 다시 판단함</p>}

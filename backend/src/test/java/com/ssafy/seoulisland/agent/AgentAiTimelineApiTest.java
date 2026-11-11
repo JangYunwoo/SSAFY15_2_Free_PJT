@@ -70,7 +70,11 @@ class AgentAiTimelineApiTest {
 
     /** AI 시민 판단 한 줄 (evidence.shadow). extra 는 shadow 에 덧붙일 칸 */
     private long decision(UUID player, String policy, Instant at, String shadowExtra) {
-        String shadow = "{\"v\":\"ai-citizen-shadow-v1\",\"correlationId\":\"" + UUID.randomUUID() + "\",\"executedPolicy\":\"" + policy
+        return decision(player, policy, at, shadowExtra, UUID.randomUUID());
+    }
+
+    private long decision(UUID player, String policy, Instant at, String shadowExtra, UUID correlationId) {
+        String shadow = "{\"v\":\"ai-citizen-shadow-v1\",\"correlationId\":\"" + correlationId + "\",\"executedPolicy\":\"" + policy
                 + "\",\"aiExecuted\":false,\"coins\":1500,\"shortfall\":500,\"ledgerVersion\":2,\"worldStateVersion\":3,\"model\":\"qwen3:8b\","
                 + "\"promptVersion\":\"home-planner-prompt-v7\",\"rule\":{\"pick\":\"fishing\",\"action\":\"WORK\"},"
                 + "\"ai\":{\"action\":\"WORK\",\"arguments\":{\"activity\":\"fishing\"},\"reasonSummary\":\"부족한 돈 500을 번다\",\"valid\":true}"
@@ -82,12 +86,42 @@ class AgentAiTimelineApiTest {
     }
 
     private UUID run(UUID player, Long decisionId, String activity, String status, Instant start, Instant end) {
+        return run(player, decisionId, activity, status, start, end, null, "ai");
+    }
+
+    private UUID run(UUID player, Long decisionId, String activity, String status, Instant start, Instant end, UUID correlationId, String source) {
         UUID key = UUID.randomUUID();
         jdbc.update("""
-                INSERT INTO agent_action_runs(player_id,action_key,activity,source,status,decision_id,selected_at,started_at,finished_at)
-                VALUES (?,?,?,'ai',?,?,?,?,?)
-                """, player, key, activity, status, decisionId, Timestamp.from(start), Timestamp.from(start), end == null ? null : Timestamp.from(end));
+                INSERT INTO agent_action_runs(player_id,action_key,activity,source,status,decision_id,selected_at,started_at,finished_at,correlation_id)
+                VALUES (?,?,?,?,?,?,?,?,?,?)
+                """, player, key, activity, source, status, decisionId, Timestamp.from(start), Timestamp.from(start), end == null ? null : Timestamp.from(end),
+                correlationId);
         return key;
+    }
+
+    /** 이 시험만 쓰는 매물을 만들어 소유 (HOME · FARM · SMALL_GARAGE) */
+    private void own(UUID player, String propertyClass, String exterior) {
+        UUID parcel = UUID.randomUUID();
+        String code = "T7-" + propertyClass.charAt(0) + "-" + parcel.toString().substring(0, 8).toUpperCase();
+        jdbc.update("""
+                INSERT INTO property_parcels(id,parcel_code,name,district,property_type,base_price,sale_status,property_class,development_stage,exterior_style)
+                VALUES (?,?,?,'시험','STUDIO',500,'AVAILABLE',?,'BUILT',?)
+                """, parcel, code, code, propertyClass, exterior);
+        UUID asset = UUID.randomUUID();
+        jdbc.update("INSERT INTO owned_assets(id,asset_type,owner_player_id,lifecycle_status) VALUES (?,'PROPERTY',?,'ACTIVE')", asset, player);
+        jdbc.update("INSERT INTO property_instances(owned_asset_id,parcel_id,property_type,purchase_price) VALUES (?,?,'STUDIO',500)", asset, parcel);
+    }
+
+    private void goal(UUID player, String status) {
+        jdbc.update("""
+                INSERT INTO agent_goals(player_id,goal_key,level,kind,title,done_when,status,progress,finished_at)
+                VALUES (?,'long.home','long','HOME_OWNER','내 집 마련','{"homesAtLeast":1}'::jsonb,?,?,?)
+                """, player, status, "DONE".equals(status) ? 1 : 0, "DONE".equals(status) ? Timestamp.from(Instant.now()) : null);   // DONE 이면 끝난 시각 필수 (ck_agent_goal_finished)
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> goalFact(UUID id) {
+        return (Map<String, Object>) ((Map<String, Object>) get(id, "", admin()).body().get("current")).get("goalFact");
     }
 
     private void coin(UUID player, long amount, String reason, Instant at) {
@@ -156,6 +190,100 @@ class AgentAiTimelineApiTest {
         assertThat((List<?>) items.get(2).get("actions")).isEmpty();
         assertThat(((Map<String, Object>) items.get(0).get("atDecision")).get("home")).as("옛 기록: 판단 당시 집 사실 없음 → null").isNull();
         assertThat(r.body().get("total")).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("SHADOW · 폴백(규칙 실행) 판단 ↔ 같은 correlationId 의 규칙 행동 (CORRELATION). AI 정책 판단 · AI 실행 행동 · 다른 AI 시민 판단에 묶인 행동 · 다른 계정은 잇지 않음. 다시 읽어도 같음")
+    @SuppressWarnings("unchecked")
+    void 실행_묶음_연결() {
+        String a = agent("타임묶음");
+        String b = agent("타임묶음남");
+        UUID id = player(a), other = player(b);
+        Instant t = Instant.parse("2026-11-11T09:00:00Z");
+        UUID corr = UUID.randomUUID(), corrAi = UUID.randomUUID(), corrOld = UUID.randomUUID();
+        // SHADOW: AI 는 구매를 추천했지만 실제 실행은 규칙 낚시
+        long shadow = decision(id, "RULE", t, "\"ai\":{\"action\":\"BUY_PROPERTY\",\"arguments\":{\"propertyId\":\"p-a\"},\"valid\":true}", corr);
+        run(id, null, "fishing", "DONE", t.plusSeconds(1), t.plusSeconds(30), corr, "rule");
+        run(other, null, "farming", "DONE", t.plusSeconds(1), t.plusSeconds(30), corr, "rule");     // 다른 계정이 같은 묶음 id 여도 안 이음
+        run(id, null, "explore", "DONE", t.plusSeconds(2), t.plusSeconds(5), corr, "ai");          // AI 실행 행동은 규칙 판단에 안 이음
+        // ACTIVE 재계획 두 판단이 같은 묶음 + 그 묶음의 폴백 판단
+        long ai1 = decision(id, "AI", t.plusSeconds(60), null, corrAi);
+        long ai2 = decision(id, "AI", t.plusSeconds(61), null, corrAi);
+        run(id, ai2, "fishing", "DONE", t.plusSeconds(62), t.plusSeconds(90), corrAi, "rule");
+        long fallback = decision(id, "RULE", t.plusSeconds(100), "\"fallback\":{\"used\":true,\"code\":\"MODEL_TIMEOUT\"}", corrAi);
+        // 과거 기록: 묶음이 맞는 행동이 없으면 그대로 미연결
+        long old = decision(id, "RULE", t.plusSeconds(200), null, corrOld);
+        run(id, null, "fishing", "DONE", t.plusSeconds(201), t.plusSeconds(230));                    // 묶음 id 없는 행동 (시간만 가까움)
+
+        for (int round = 0; round < 2; round++) {                                                   // 다시 읽어도 같은 결과 · 중복 없음
+            Map<Long, Map<String, Object>> by = new HashMap<>();
+            for (Map<String, Object> m : items(get(id, "", admin()))) by.put(((Number) m.get("decisionId")).longValue(), m);
+            assertThat(by.get(shadow)).containsEntry("link", "LINKED").containsEntry("linkBy", "CORRELATION").containsEntry("mode", "SHADOW");
+            List<Map<String, Object>> acts = (List<Map<String, Object>>) by.get(shadow).get("actions");
+            assertThat(acts).hasSize(1);
+            assertThat(acts.get(0)).containsEntry("activity", "fishing").containsEntry("source", "rule");
+            assertThat(by.get(shadow).get("purchase")).as("SHADOW 구매 추천에는 결제 기록을 붙이지 않음").isNull();
+            assertThat(by.get(ai1)).as("AI 정책 판단은 묶음 id 로 잇지 않음").containsEntry("link", "NONE");
+            assertThat(by.get(ai2)).containsEntry("link", "LINKED").containsEntry("linkBy", "DECISION");
+            assertThat(by.get(fallback)).as("다른 AI 시민 판단(ai2)에 묶인 행동은 같은 묶음이어도 안 이음").containsEntry("link", "NONE")
+                    .containsEntry("mode", "FALLBACK");
+            assertThat(by.get(old)).as("과거 미연결 기록은 그대로").containsEntry("link", "NONE");
+        }
+    }
+
+    @Test
+    @DisplayName("목표 표시: 저장된 목표 상태 ↔ 지금 사는 집(기존 판정, 텃밭 · 차고 제외)을 나란히, 조회는 목표 원장을 바꾸지 않음")
+    @SuppressWarnings("unchecked")
+    void 목표_상태와_소유_사실() {
+        // ACTIVE + 사는 집 1채 → 조건 충족 · 갱신 대기
+        String a = agent("목표하나");
+        UUID ida = player(a);
+        goal(ida, "ACTIVE");
+        own(ida, "HOME", "HANOK");
+        String before = jdbc.queryForObject("SELECT status || '|' || progress || '|' || updated_at FROM agent_goals WHERE player_id=?", String.class, ida);
+        long events = jdbc.queryForObject("SELECT count(*) FROM agent_events WHERE player_id=?", Long.class, ida);
+        assertThat(goalFact(ida)).containsEntry("storedStatus", "ACTIVE").containsEntry("residentialHomes", 1).containsEntry("conditionMet", true)
+                .containsEntry("code", "CONDITION_MET_PENDING_UPDATE");
+        assertThat(goalFact(ida)).containsEntry("code", "CONDITION_MET_PENDING_UPDATE");   // 새로고침해도 같음
+        assertThat(jdbc.queryForObject("SELECT status || '|' || progress || '|' || updated_at FROM agent_goals WHERE player_id=?", String.class, ida))
+                .as("조회는 목표 원장을 바꾸지 않음").isEqualTo(before);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_events WHERE player_id=?", Long.class, ida)).as("목표 이벤트도 안 남김").isEqualTo(events);
+        Map<String, Object> cur = (Map<String, Object>) get(ida, "", admin()).body().get("current");
+        assertThat(cur).containsEntry("shortfall", null);
+        assertThat((Map<String, Object>) cur.get("goal")).containsEntry("status", "ACTIVE");
+
+        // DONE + 1채
+        String b = agent("목표둘");
+        UUID idb = player(b);
+        goal(idb, "DONE");
+        own(idb, "HOME", "HANOK");
+        assertThat(goalFact(idb)).containsEntry("code", "DONE_AND_OWNED");
+
+        // ACTIVE + 0채
+        String c = agent("목표셋");
+        UUID idc = player(c);
+        goal(idc, "ACTIVE");
+        assertThat(goalFact(idc)).containsEntry("code", "IN_PROGRESS").containsEntry("residentialHomes", 0);
+
+        // 텃밭 · 차고만 → 집 아님
+        String d = agent("목표넷");
+        UUID idd = player(d);
+        goal(idd, "ACTIVE");
+        own(idd, "FARM", "FARM");
+        own(idd, "SMALL_GARAGE", "GARAGE");
+        assertThat(goalFact(idd)).containsEntry("code", "IN_PROGRESS").containsEntry("residentialHomes", 0);
+
+        // 과거 DONE + 지금 0채 → 과거 완료는 그대로, 지금 소유 없음을 따로
+        String e = agent("목표다섯");
+        UUID ide = player(e);
+        goal(ide, "DONE");
+        assertThat(goalFact(ide)).containsEntry("storedStatus", "DONE").containsEntry("code", "DONE_BUT_NOT_OWNED_NOW");
+        assertThat(jdbc.queryForObject("SELECT status FROM agent_goals WHERE player_id=?", String.class, ide)).isEqualTo("DONE");
+
+        // 과거 판단 카드에는 지금 소유 정보를 채우지 않음 (판단 당시 칸은 기록된 값만)
+        decision(ida, "AI", Instant.parse("2026-11-11T08:00:00Z"), null);
+        Map<String, Object> card = items(get(ida, "", admin())).get(0);
+        assertThat((Map<String, Object>) card.get("atDecision")).doesNotContainKey("residentialHomes").containsEntry("home", null);
     }
 
     @Test

@@ -110,7 +110,9 @@ export function checkOf(card) {
 /** 실제 실행 결과 칸 (서버 행동 기록 · 원장 · 구매 업무) */
 export function executionOf(card, homeName) {
   const facts = card.result?.facts ?? null;
-  const out = { state: 'NO_RECORD', icon: '?', label: '결과 기록 없음 (이 판단과 ID 로 이어진 행동 기록 없음)', lines: [], warnings: [] };
+  const ruleRun = card.mode !== 'ACTIVE';   // SHADOW · 폴백: 실제로 실행한 것은 규칙 행동 (AI 추천 결과가 아님)
+  const out = { state: 'NO_RECORD', icon: '?', label: '결과 기록 없음 (이 판단과 ID 로 이어진 행동 기록 없음)', lines: [], warnings: [],
+    heading: ruleRun ? '실제 실행한 규칙 행동의 결과 (AI 추천 결과 아님)' : 'AI 선택 행동의 실제 결과' };
   if (card.link === 'AMBIGUOUS') {
     out.state = 'AMBIGUOUS'; out.icon = '⚠'; out.label = `연결 확인 필요: 이 판단에 행동 기록 ${card.actions.length}개`;
   } else if (card.link === 'LINKED') {
@@ -118,6 +120,7 @@ export function executionOf(card, homeName) {
     const [label, icon] = STATUS[a.status] ?? [a.status, '?'];
     out.state = a.status; out.icon = icon;
     out.label = `${label}: ${ACTIVITY_LABEL[a.activity] ?? a.activity}${a.source === 'ai' ? ' (AI 실행)' : a.source === 'rule' ? ' (규칙 실행)' : ''}`;
+    if (card.linkBy === 'CORRELATION') out.lines.push('연결: 같은 실행 묶음(correlationId)의 규칙 행동 기록');
     if (a.failureCode) out.lines.push(`실패 코드 ${codeText(facts?.apiCode) ?? codeText(a.failureCode)}`);
     if (a.recovery) out.lines.push(`복구 ${a.recovery}`);
     if (a.attempts > 1 || a.replays > 0) out.lines.push(`시도 ${a.attempts}번 · 재전송 ${a.replays}번`);
@@ -134,7 +137,8 @@ export function executionOf(card, homeName) {
     if (facts.homesBefore != null || facts.homesAfter != null) out.lines.push(`사는 집 ${facts.homesBefore ?? '?'} → ${facts.homesAfter ?? '?'}`);
     if (facts.recovery) out.lines.push(`복구 판단 ${codeText(facts.recovery)}`);
   }
-  const p = card.purchase;
+  // 구매 결제 줄은 AI 가 실제로 실행한 구매(ACTIVE)에만 — SHADOW 구매 추천 아래에 규칙 행동 결과를 구매 결과처럼 붙이지 않는다
+  const p = ruleRun ? null : card.purchase;
   if (p) {
     if (p.recorded && p.status === 'COMMITTED') {
       out.lines.push(`집 구매 결제 확인: ${homeName(card.ai?.arguments?.propertyId)} · 원장 ${p.ledgerAmount != null ? signed(p.ledgerAmount) : NONE} · 멱등 키 ${p.idempotencyKey}`);
@@ -209,6 +213,18 @@ export function cardView(card, homeName) {
 const ownerText = (h) => (h.owner === 'MINE' ? ' (✔ 신일 소유)' : h.owner === 'OTHER' ? ' (다른 사람 소유)' : h.status ? ` (${h.status})` : '');
 
 const GOAL_STATUS = { ACTIVE: '진행', BLOCKED: '진행 (막힘)', DONE: '완료', ABANDONED: '중단', FAILED: '중단' };
+/** 저장된 목표 상태 ↔ 지금 서버 소유 사실 (서버 goalFact.code) → 안내 */
+export const GOAL_FACT_TEXT = {
+  OWNERSHIP_UNKNOWN: '현재 집 소유를 확인할 수 없음 (확인 불가)',
+  NO_GOAL_RECORD: '목표 기록 없음',
+  CONDITION_MET_NO_GOAL_RECORD: '목표 기록은 없지만 지금 사는 집이 있음',
+  DONE_AND_OWNED: '목표 완료 · 지금도 사는 집 있음',
+  CONDITION_MET_PENDING_UPDATE: '집 소유 조건 충족 · 목표 기록 갱신 대기 (실행기가 목표를 다시 읽으면 완료로 바뀜)',
+  DONE_BUT_NOT_OWNED_NOW: '과거에 목표 완료 · 지금은 사는 집 없음 (과거 완료는 그대로 둠)',
+  IN_PROGRESS: '진행 중 · 아직 사는 집 없음',
+  OTHER: '목표 상태 확인 필요',
+};
+const homesText = (n) => (n === null || n === undefined ? '확인 불가' : `${n}채`);
 
 /** 응답 → 화면 모양 (요약 + 카드) */
 export function fromTimeline(data) {
@@ -224,10 +240,12 @@ export function fromTimeline(data) {
     summary: {
       goal: '스스로 집 마련',
       goalStatus: c.goal ? (GOAL_STATUS[c.goal.status] ?? c.goal.status) : NONE,
+      goalNote: c.goalFact?.code ? (GOAL_FACT_TEXT[c.goalFact.code] ?? c.goalFact.code) : null,
       coins: coinText(c.coins),
-      residentialHomes: c.residentialHomes == null ? NONE : `${c.residentialHomes}채`,
+      residentialHomes: homesText(c.residentialHomes),
       target: t ? `${t.name ?? homeName(t.propertyId)} ${coinText(t.price)}${ownerText(t)}` : NONE,
-      shortfall: c.shortfall == null && Number(c.residentialHomes) > 0 ? '해당 없음 (이미 사는 집 있음)' : coinText(c.shortfall),
+      shortfall: c.residentialHomes === null || c.residentialHomes === undefined ? '확인 불가 (집 소유 확인 안 됨)'
+        : c.shortfall == null && Number(c.residentialHomes) > 0 ? '해당 없음 (이미 사는 집 있음)' : coinText(c.shortfall),
       alternatives: (c.alternatives ?? []).map((a) => `${a.name ?? homeName(a.propertyId)} ${coinText(a.price)}${ownerText(a)}`),
       observedAt: c.observedAt ?? null,
       lastDecisionAt: c.lastDecisionAt ?? null,

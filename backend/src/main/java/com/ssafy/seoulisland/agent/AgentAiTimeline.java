@@ -23,7 +23,9 @@ import tools.jackson.databind.json.JsonMapper;
  * <ul>
  *   <li>대상: 지정 playerId 의 AI 시민 판단(agent_decisions.evidence.shadow 가 있는 것)만. 다른 계정 기록은 섞지 않는다.</li>
  *   <li>판단 ↔ 행동 연결은 ID 로만: agent_action_runs.decision_id = 판단 id, 또는 agent_decisions.action_key = 행동 키.
- *       시간이 가깝다는 이유로 잇지 않는다. 한 판단에 행동이 둘 이상이면 AMBIGUOUS.</li>
+ *       규칙 실행 판단(SHADOW · 폴백)은 실행기가 같은 correlationId 를 실제 규칙 행동에 붙이므로(life.mjs) 그 id 로도 잇는다 —
+ *       단 그 행동이 다른 AI 시민 판단에 decision_id 로 묶여 있으면 잇지 않는다. 시간이 가깝다는 이유로 잇지 않는다.
+ *       한 판단에 행동이 둘 이상이면 AMBIGUOUS.</li>
  *   <li>구매 결제는 멱등 키 ai-home-{판단 id} 의 PROPERTY_BUY 업무와 그 업무의 코인 원장 줄로 확인한다.</li>
  *   <li>행동 시간(시작 ~ 끝) 안의 서버 코인 원장은 사유별로 나눠 보여 준다 (도감 보상과 판매 대금을 섞지 않음, 다른 원인도 들어올 수 있음을 표시).</li>
  *   <li>재계획: 새 판단의 replan.fromDecisionId 로 앞 판단과 잇는다 (replacedBy). 현재 값으로 과거 칸을 채우지 않는다.</li>
@@ -172,6 +174,7 @@ public class AgentAiTimeline {
         c.put("actionKey", actionKey);
         c.put("actions", new ArrayList<>());
         c.put("link", "NONE");
+        c.put("linkBy", null);
         c.put("purchase", null);
         c.put("replacedBy", null);
         return c;
@@ -184,14 +187,18 @@ public class AgentAiTimeline {
         if (items.isEmpty()) return;
         List<Long> ids = items.stream().map(c -> (Long) c.get("decisionId")).toList();
         List<UUID> keys = items.stream().map(c -> (UUID) c.get("actionKey")).filter(k -> k != null).toList();
+        // 규칙 실행 판단(SHADOW · 폴백)의 correlationId — 실행기가 실제 규칙 행동에 같은 id 를 붙인다
+        List<UUID> corrs = items.stream().filter(c -> "RULE".equals(c.get("executedPolicy"))).map(c -> uuidOrNull(c.get("correlationId")))
+                .filter(k -> k != null).toList();
         Map<String, Object> params = new HashMap<>();
         params.put("p", playerId);
         params.put("ids", ids);
         params.put("keys", keys.isEmpty() ? List.of(new UUID(0, 0)) : keys);
+        params.put("corrs", corrs.isEmpty() ? List.of(new UUID(0, 0)) : corrs);
         List<Map<String, Object>> runs = db.sql("""
                 SELECT action_key, activity, source, status, attempts, failure_code, failure_class, recovery, detail, coins, replays,
                        selected_at, started_at, finished_at, correlation_id, decision_id, evidence_level, recovered_from
-                FROM agent_action_runs WHERE player_id = :p AND (decision_id IN (:ids) OR action_key IN (:keys))
+                FROM agent_action_runs WHERE player_id = :p AND (decision_id IN (:ids) OR action_key IN (:keys) OR correlation_id IN (:corrs))
                 ORDER BY selected_at, id
                 """).params(params).query((rs, i) -> {
             Map<String, Object> a = new LinkedHashMap<>();
@@ -217,17 +224,31 @@ public class AgentAiTimeline {
             a.put("ledger", new LinkedHashMap<String, Long>());
             return a;
         }).list();
+        // 행동이 가리키는 판단이 AI 시민 판단인가 (그렇다면 correlationId 로 다른 판단에 붙이지 않는다)
+        List<Long> runDecisions = runs.stream().map(a -> a.get("decisionId")).filter(v -> v instanceof Number).map(v -> ((Number) v).longValue()).distinct().toList();
+        Set<Long> aiCitizenDecisions = runDecisions.isEmpty() ? Set.of() : Set.copyOf(db.sql(
+                "SELECT d.id FROM agent_decisions d WHERE d.player_id = :p AND d.id IN (:ids) AND " + SHADOW)
+                .param("p", playerId).param("ids", runDecisions).query(Long.class).list());
         for (Map<String, Object> c : items) {
             long id = (Long) c.get("decisionId");
             UUID key = (UUID) c.get("actionKey");
+            UUID corr = "RULE".equals(c.get("executedPolicy")) ? uuidOrNull(c.get("correlationId")) : null;
             List<Map<String, Object>> mine = new ArrayList<>();
+            boolean viaCorrelation = false;
             for (Map<String, Object> a : runs) {
                 boolean byId = a.get("decisionId") instanceof Number n && n.longValue() == id;
                 boolean byKey = key != null && key.equals(a.get("actionKey"));
-                if (byId || byKey) mine.add(a);
+                // 규칙 실행 판단 ↔ 같은 묶음의 규칙 행동만 (AI 실행 행동 · 다른 AI 시민 판단에 묶인 행동은 제외)
+                boolean byCorr = corr != null && corr.equals(a.get("correlationId")) && !"ai".equals(a.get("source"))
+                        && !(a.get("decisionId") instanceof Number n2 && aiCitizenDecisions.contains(n2.longValue()));
+                if (byId || byKey || byCorr) {
+                    mine.add(a);
+                    if (!byId && !byKey) viaCorrelation = true;
+                }
             }
             ((List<Map<String, Object>>) c.get("actions")).addAll(mine);
             c.put("link", mine.isEmpty() ? "NONE" : mine.size() == 1 ? "LINKED" : "AMBIGUOUS");
+            c.put("linkBy", mine.isEmpty() ? null : viaCorrelation ? "CORRELATION" : "DECISION");
         }
         attachLedger(playerId, runs);
     }
@@ -256,8 +277,13 @@ public class AgentAiTimeline {
 
     // ---------- 구매 (멱등 키로) ----------
 
+    /** AI 실행(ACTIVE) 구매 판단만. SHADOW · 폴백의 AI 구매 추천은 실행하지 않았으므로 결제 기록을 찾지도 붙이지도 않는다 */
+    static boolean executedBuy(Map<String, Object> c) {
+        return "AI".equals(c.get("executedPolicy")) && "BUY_PROPERTY".equals(aiAction(c));
+    }
+
     void attachPurchases(UUID playerId, List<Map<String, Object>> items) {
-        List<String> keys = items.stream().filter(c -> "BUY_PROPERTY".equals(aiAction(c))).map(c -> "ai-home-" + c.get("decisionId")).toList();
+        List<String> keys = items.stream().filter(AgentAiTimeline::executedBuy).map(c -> "ai-home-" + c.get("decisionId")).toList();
         if (keys.isEmpty()) return;
         Map<String, Map<String, Object>> byKey = new HashMap<>();
         db.sql("""
@@ -277,12 +303,20 @@ public class AgentAiTimeline {
             return 1;
         }).list();
         for (Map<String, Object> c : items) {
-            if (!"BUY_PROPERTY".equals(aiAction(c))) continue;
+            if (!executedBuy(c)) continue;
             Map<String, Object> m = byKey.get("ai-home-" + c.get("decisionId"));
             Map<String, Object> p = new LinkedHashMap<>();
             p.put("recorded", m != null);   // 업무 기록이 없으면 결제 시도가 서버에 남지 않은 것 (409 거절 · 미실행)
             if (m != null) p.putAll(m);
             c.put("purchase", p);
+        }
+    }
+
+    static UUID uuidOrNull(Object v) {
+        try {
+            return v == null ? null : UUID.fromString(String.valueOf(v));
+        } catch (IllegalArgumentException e) {
+            return null;
         }
     }
 
@@ -306,15 +340,20 @@ public class AgentAiTimeline {
 
     // ---------- 지금 상태 · 모드 ----------
 
-    /** 최신 관측 상태 (과거 판단 칸과 따로). 기록이 없으면 null */
+    /**
+     * 최신 관측 상태 (과거 판단 칸과 따로). 읽기만 한다 — 목표 원장 · 게임 상태를 바꾸지 않는다.
+     * 사는 집 수는 기존 서버 판정({@link AgentAiCitizenActive#residentialHomes}: HOME · APARTMENT · OFFICETEL, 텃밭 · 차고 아님)을 그대로 쓰고,
+     * 읽기에 실패하면 0 이 아니라 null ("확인 불가").
+     */
     Map<String, Object> current(UUID playerId) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("observedAt", Instant.now());
         out.put("coins", db.sql("SELECT coin_balance FROM players WHERE id=?").param(playerId).query(Long.class).optional().orElse(null));
-        out.put("residentialHomes", active.residentialHomes(playerId));
+        Long homes = residentialHomesOrNull(playerId);
+        out.put("residentialHomes", homes);
         Map<String, Object> goal = db.sql("""
-                SELECT goal_key, title, status, progress, updated_at FROM agent_goals WHERE player_id=? AND goal_key='long.home'
-                ORDER BY updated_at DESC LIMIT 1
+                SELECT goal_key, title, status, progress, updated_at, done_when->>'homesAtLeast' FROM agent_goals
+                WHERE player_id=? AND goal_key='long.home' ORDER BY updated_at DESC LIMIT 1
                 """).param(playerId).query((rs, i) -> {
             Map<String, Object> g = new LinkedHashMap<>();
             g.put("key", rs.getString(1));
@@ -322,9 +361,12 @@ public class AgentAiTimeline {
             g.put("status", rs.getString(3));
             g.put("progress", rs.getDouble(4));
             g.put("updatedAt", rs.getTimestamp(5).toInstant());
+            g.put("homesAtLeast", parseLongOr(rs.getString(6), 1));
             return g;
         }).optional().orElse(null);
         out.put("goal", goal);
+        // 저장된 목표 상태 ↔ 지금 서버 소유 사실 (저장된 상태는 실행기가 목표를 다시 읽을 때 바뀐다. 여기서 바꾸지 않는다)
+        out.put("goalFact", goalFact(goal == null ? null : (String) goal.get("status"), goal == null ? 1 : (Long) goal.get("homesAtLeast"), homes));
         // 목표 집: 서버 ACTIVE 설정의 목표, 없으면 가장 최근 판단에 남은 목표 집 id → 지금 매물 값
         Map<String, Object> st = active.statusFor(playerId);
         String target = (String) st.get("targetPropertyId");
@@ -336,9 +378,10 @@ public class AgentAiTimeline {
         out.put("target", target == null ? null : property(playerId, target));
         Long coins = (Long) out.get("coins");
         Map<?, ?> t = (Map<?, ?>) out.get("target");
-        // 이미 사는 집이 있으면(목표 완료) 부족액은 의미 없음 → null ("해당 없음")
-        boolean hasHome = ((Number) out.get("residentialHomes")).longValue() > 0;
-        out.put("shortfall", hasHome || coins == null || t == null || t.get("price") == null ? null : Math.max(((Number) t.get("price")).longValue() - coins, 0));
+        // 이미 사는 집이 있거나 소유를 확인할 수 없으면 부족액은 내지 않는다 (null)
+        boolean noShortfall = homes == null || homes > 0;
+        out.put("shortfall", noShortfall || coins == null || t == null || t.get("price") == null ? null
+                : Math.max(((Number) t.get("price")).longValue() - coins, 0));
         List<Map<String, Object>> alts = new ArrayList<>();
         for (Object id : (List<?>) st.get("alternativePropertyIds")) {
             Map<String, Object> p = property(playerId, String.valueOf(id));
@@ -347,6 +390,46 @@ public class AgentAiTimeline {
         out.put("alternatives", alts);
         out.put("lastDecisionAt", db.sql("SELECT max(d.created_at) FROM agent_decisions d WHERE d.player_id=? AND " + SHADOW)
                 .param(playerId).query(Timestamp.class).optional().map(Timestamp::toInstant).orElse(null));
+        return out;
+    }
+
+    /** 사는 집 수 (기존 판정). 읽기 실패면 null — "집 0채" 로 바꾸지 않는다 */
+    Long residentialHomesOrNull(UUID playerId) {
+        try {
+            return active.residentialHomes(playerId);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    static long parseLongOr(String s, long fallback) {
+        try {
+            return s == null ? fallback : Long.parseLong(s.trim());
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    /**
+     * 저장된 목표 상태와 지금 서버 소유 사실을 나란히 둔다 (어느 쪽도 고치지 않음).
+     * code: OWNERSHIP_UNKNOWN · NO_GOAL_RECORD · CONDITION_MET_NO_GOAL_RECORD · DONE_AND_OWNED · DONE_BUT_NOT_OWNED_NOW
+     *       · CONDITION_MET_PENDING_UPDATE · IN_PROGRESS · OTHER
+     */
+    static Map<String, Object> goalFact(String storedStatus, long need, Long homes) {
+        long required = Math.max(1, need);
+        Boolean met = homes == null ? null : homes >= required;
+        String code;
+        if (homes == null) code = "OWNERSHIP_UNKNOWN";
+        else if (storedStatus == null) code = met ? "CONDITION_MET_NO_GOAL_RECORD" : "NO_GOAL_RECORD";
+        else if ("DONE".equals(storedStatus)) code = met ? "DONE_AND_OWNED" : "DONE_BUT_NOT_OWNED_NOW";
+        else if (Set.of("ACTIVE", "BLOCKED").contains(storedStatus)) code = met ? "CONDITION_MET_PENDING_UPDATE" : "IN_PROGRESS";
+        else code = "OTHER";
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("storedStatus", storedStatus);
+        out.put("residentialHomes", homes);
+        out.put("requiredHomes", required);
+        out.put("conditionMet", met);
+        out.put("code", code);
         return out;
     }
 

@@ -114,3 +114,57 @@
 - `agent_goals` 상태는 실행기가 갱신해야 바뀐다 (실행기를 끄면 "진행" 으로 남을 수 있음).
 - 판단 당시 집 사실 · 검증 사실은 이번 단계 실행기부터 남는다. 옛 기록은 "기록 없음".
 - 실험 단위 id 는 없어서 correlationId · 날짜 범위로 거른다.
+
+## 9. 후속 수정: SHADOW 결과 연결 · 목표 상태 표시 (코드 수정 완료 · 실행 검증 보류)
+
+> 이 절의 수정은 **실행 검증을 하지 않았다.** 부하테스트가 같은 서버 · DB · GPU 를 쓰는 동안이라
+> 사용자 지시로 테스트 · 테스트 선택기 · 빌드 · 서버 · Docker/DB · Ollama · 브라우저를 하나도 실행하지 않았다.
+> 위 1~8절의 확인 결과(실제 화면 · 테스트 수)는 이 수정 **전** 코드 기준이다. 이 수정까지 확인된 것으로 넓혀 읽지 않는다.
+
+### 9-1. SHADOW 판단 ↔ 실제 규칙 행동
+
+- 원인: 실행기는 이미 규칙 선택마다 `correlationId` 를 만들어(`life.mjs` `next()`), 같은 값을 Shadow 판단 기록(`shadow.correlationId`)과
+  실제 행동 기록(`agent_action_runs.correlation_id`, ActionTracker)에 붙인다. 그러나 타임라인 API 는 `decision_id` · `action_key` 로만 이어
+  SHADOW 카드가 늘 "결과 기록 없음" 이었다. Shadow 판단은 규칙 행동과 다른 판단 id 라 `decision_id` 로는 이어지지 않는다.
+- 수정(서버 읽기만, 저장 · 실행기 변경 없음): 규칙 실행 판단(SHADOW · 폴백)은 **같은 계정 · 같은 correlationId · 규칙 출처(source≠ai)** 의
+  행동 기록과 잇는다 (`linkBy: CORRELATION`). 그 행동이 다른 AI 시민 판단에 `decision_id` 로 묶여 있으면 잇지 않는다 (ACTIVE 재계획처럼
+  한 묶음에 판단이 여럿인 경우). AI 정책 판단은 예전처럼 `decision_id` · `action_key` 로만 잇는다. 시간 · 행동 이름으로 추측하지 않는다.
+- 비동기 순서: Shadow 관찰자는 규칙 선택을 곧바로 돌려주고(`observe`) AI 판단은 뒤에서 돈다. 규칙 행동이 AI 응답 전에 끝나든 뒤에 끝나든
+  두 기록은 같은 `correlationId` 를 가지며, 서버는 **읽을 때** 잇는다 → 순서와 상관없이 연결되고, 다시 읽어도 같은 결과(중복 연결 없음).
+  AI 추천용 ActionTracker · 멱등 키는 없다 (기존 구조 그대로, 시험으로 고정).
+- 화면: "AI 추천: … — AI 추천은 실행하지 않음" / "실제 실행: 규칙 행동 …" / 결과 칸 제목 "실제 실행한 규칙 행동의 결과 (AI 추천 결과 아님)",
+  "연결: 같은 실행 묶음(correlationId)의 규칙 행동 기록". SHADOW · 폴백 카드에는 구매 결제 줄을 붙이지 않는다 (서버도 ACTIVE 구매만 결제 기록을 찾는다).
+- 한계: 관찰자는 한 번에 하나만 돌아서, 앞 판단이 도는 중이면 그 규칙 선택은 판단 기록이 없다 (행동만 있음). 묶음 id 가 없는 예전 행동
+  (`correlation_id` 가 행동 키와 같은 OFF 시절 기록)과 이어지지 않은 과거 판단은 그대로 "기록 없음".
+
+### 9-2. 실행기 종료 뒤 목표 상태
+
+- 원인: 저장된 목표(`agent_goals`)는 실행기가 `GET /api/v1/agent/goals` 를 부를 때만 원장으로 다시 판정 · 저장된다. 구매 직후 실행기가 꺼지면
+  "진행" 으로 남는다. 타임라인은 저장된 값만 보여 줬다.
+- 수정(읽기만): `current.goalFact` = { storedStatus, residentialHomes, requiredHomes(done_when.homesAtLeast, 없으면 1), conditionMet, code }.
+  사는 집 수는 기존 판정 `AgentAiCitizenActive.residentialHomes` (HOME · APARTMENT · OFFICETEL, 텃밭 · 차고 제외)를 그대로 쓴다.
+  읽기에 실패하면 0 이 아니라 null → "확인 불가". GET 은 목표 원장 · 이벤트를 쓰지 않는다 (이전 초안의 원장 재판정 호출은 넣지 않았다).
+- 화면: "저장된 목표 상태" · "현재 주거용 집 소유 N채 (서버 판정)" · 안내
+  (ACTIVE+집 → "집 소유 조건 충족 · 목표 기록 갱신 대기", DONE+집 → "목표 완료 · 지금도 사는 집 있음",
+  DONE+집 없음 → "과거에 목표 완료 · 지금은 사는 집 없음 (과거 완료는 그대로 둠)", 소유 확인 실패 → "확인 불가").
+  과거 판단 카드에는 지금 소유 정보를 넣지 않는다.
+- 추가 제안(이번 범위 밖): 구매 성공 직후 실행기가 목표를 한 번 다시 읽게 하거나, 구매 트랜잭션에서 목표 원장을 갱신하는 보완.
+
+### 9-3. 작성한 회귀 시험 (실행 안 함)
+
+- `agents/test/ai-citizen-shadow.test.mjs` 7-1 ~ 7-6: AI 응답 전 규칙 행동 완료 · AI 응답 후 완료 · AI 오류 + 규칙 성공 · 규칙 행동 실패 · 취소 ·
+  진행 중 · 관찰 겹침(판단 기록 없는 규칙 선택) · 행동 키 하나(AI 추천용 ActionTracker 없음) · 멱등 키 미사용.
+- `AgentAiTimelineApiTest.실행_묶음_연결`: SHADOW ↔ 같은 묶음 규칙 행동, 다른 계정 · AI 실행 행동 · 다른 AI 시민 판단에 묶인 행동 · AI 정책 판단 미연결,
+  과거 미연결 유지, 다시 읽어도 같음(중복 없음), SHADOW 구매 추천에 결제 기록 없음.
+- `AgentAiTimelineApiTest.목표_상태와_소유_사실`: ACTIVE+1 · DONE+1 · ACTIVE+0 · 텃밭/차고만 · DONE+0, 조회 전후 목표 원장 · 이벤트 그대로, 판단 카드에 지금 소유 없음.
+- `AgentAiTimelineGoalFactTest` (DB 없는 단위): 판정표 · 소유 조회 실패 → null · homesAtLeast 읽기.
+- `frontend/tests/aiTimeline.test.js` 마지막 두 시험: SHADOW 구매 추천 + 규칙 낚시 결과 구분 · 묶음 표시 · 실패/진행 중/미연결, 목표 안내 · 확인 불가 · 과거/현재 구분.
+
+### 9-4. 부하테스트 종료 뒤 할 검증 (순서)
+
+1. `cd backend && ./gradlew compileJava compileTestJava` (컴파일)
+2. `node --test agents/test/ai-citizen-shadow.test.mjs` → `node --test agents/test/*.test.mjs`
+3. `cd frontend && node --test tests/aiTimeline.test.js` → `TEST_BASE_SHA=$(git merge-base HEAD origin/master) npm run test:related`
+4. `./gradlew test --tests '*AgentAiTimeline*'` → `TEST_BASE_SHA=$(git merge-base HEAD origin/master) bash scripts/run-backend-tests.sh related`
+5. 격리 로컬 화면 확인 (일회용 DB · 로컬 백엔드 · vite): SHADOW 카드에 "실제 실행한 규칙 행동의 결과" 와 상태가 보이는지, 구매 뒤 실행기를 끈 상태에서 "집 소유 조건 충족 · 목표 기록 갱신 대기" 가 보이는지 캡처
+6. 그 뒤에만 Draft 해제 · 파이프라인 (사용자 결정)
