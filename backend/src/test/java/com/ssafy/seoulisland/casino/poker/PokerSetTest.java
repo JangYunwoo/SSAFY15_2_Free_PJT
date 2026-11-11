@@ -42,7 +42,7 @@ class PokerSetTest {
         t.leave(t.seats.getLast().id,1000);assertThat(t.setComplete).isTrue();
         t.join(UUID.randomUUID(),"다음 친구",1000);assertThat(t.seats.getLast().chips).isZero();
     }
-    @Test void chatIsRoomScopedBoundedAndRejectsOutsidersAndSpam(){
+    @Test void chatIsRoomScopedBoundedAndRejectsOutsidersAndInvalidText(){
         var island=mock(Island.class);when(island.atPokerCasino(any())).thenReturn(true);var service=new PokerService(island);
         var host=new PlayerPrincipal(UUID.randomUUID(),UUID.randomUUID(),"나");var outsider=new PlayerPrincipal(UUID.randomUUID(),UUID.randomUUID(),"남");
         service.create(host,"친구",false,3,200);var t=service.rooms.values().iterator().next();
@@ -50,12 +50,10 @@ class PokerSetTest {
         var response=service.chat(host,t.id,"안녕");assertThat((List<?>)response.get("chat")).hasSize(1);
         assertThatThrownBy(()->service.chat(host,t.id," ")).isInstanceOf(ApiProblem.class);
         assertThatThrownBy(()->service.chat(host,t.id,"가".repeat(81))).isInstanceOf(ApiProblem.class);
-        assertThatThrownBy(()->service.chat(host,t.id,"안녕")).isInstanceOf(IllegalArgumentException.class);
-        var policy=new PokerChat();var spam=new com.ssafy.seoulisland.island.ChatSpamGuard.State();
-        assertThat(policy.prepare(" 반가워요 ",spam,1000)).isEqualTo("반가워요");
-        policy.prepare("반가워요",spam,1100);
-        assertThatThrownBy(()->policy.prepare("반가워요",spam,1200)).isInstanceOf(ApiProblem.class);
-        assertThatThrownBy(()->policy.prepare("줄\n바꿈",spam,1000)).isInstanceOf(ApiProblem.class);
+        assertThat((List<?>)service.chat(host,t.id,"안녕").get("chat")).hasSize(2);
+        var policy=new PokerChat();
+        assertThat(policy.prepare(" 반가워요 ")).isEqualTo("반가워요");
+        assertThatThrownBy(()->policy.prepare("줄\n바꿈")).isInstanceOf(ApiProblem.class);
         var other=(Map<?,?>)service.create(outsider,"다른 방");assertThat((List<?>)other.get("chat")).isEmpty();
     }
     @Test void failedSettlementRetriesAndCannotDebitANewSetUntilThePriorOneIsStored(){
