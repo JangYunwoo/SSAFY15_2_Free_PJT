@@ -70,11 +70,17 @@
 
 1. **스냅샷 변환 — 텃밭이 "집"으로 셈**: `economy.homes` 는 부동산 전체. 규칙이 텃밭(500)을 사자 Planner 가 "집 마련 완료"로 읽어 `REPORT_RESULT DONE` 만 허용. → 스냅샷에 `economy.residentialHomes` (HOME · APARTMENT · OFFICETEL) 추가, Planner 는 이것을 씀 (없는 예전 서버면 `homes`). `homes` 는 그대로. 마이그레이션 없음.
 2. **다른 시민도 스냅샷 1회 읽음**: 관찰자가 첫 스냅샷에서야 계정을 확인. → 실행기가 로그인 응답의 계정 id 로 `identify()`, 강신일이 아니면 관찰자를 버림 (Shadow 요청 0).
-3. **이유에 `{shortfall}` 그대로**: 프롬프트 예시의 자리표시를 숫자로 안 바꾸고 기록에 남음. → 검증기 `REASON_PLACEHOLDER` (구조 오류 → 한 번 다시 묻기, 두 번 다 그러면 폴백).
+3. **이유에 `{shortfall}` 그대로**: 프롬프트 v5 의 예시 JSON 을 모델이 베낌. 첫 수정(검증기 거절만)으로는 3건 중 1건이 두 번 다 자리표시 → 폴백이었다. → **근본 수정 (프롬프트 v6)**: 예시 JSON · 예시 문장 제거, 숫자는 입력 칸 이름으로만 가리킴, 이유는 한국어(영어 이름 금지). 검증기 `reasonProblem`: 자리표시 → `REASON_PLACEHOLDER`, 이유의 숫자 · 부족 금액이 서버 값과 다르면 `REASON_MISMATCH` (한 번만 다시 묻고, 그래도 틀리면 규칙 폴백). 자세히: [ai-citizen-home-planner-contract.md](ai-citizen-home-planner-contract.md) 12절.
+
+### 5.1 v6 재확인
+
+- 35회 모델 평가: 일치 35/35 · 자리표시 0 (재시도 전 첫 답 포함) · 최종 불일치 0 · 재시도 1 · 실행 0 · 응답 중앙 2.6초.
+- shortfall 500 · 1,100: "목표 집까지 부족한 돈 500을 번다" · "… 1100을 번다" (반복 3회씩 같음).
+- 사례 G 실제 형태 (새 일회용 DB · 실제 실행기 · qwen3:8b · v6): 판단 5건, 이유의 부족 금액이 매번 서버 값과 같음 (1,070 · 1,760 · 499 · **보유금 1,500 → 1,100** "목표 집까지 부족한 돈 1100을 번다"), 돈이 충분해진 한 번은 목표 집 구매 추천 → 구매 0. 자리표시 · 영어 이름 0 · 다른 시민 0 · AI 실행 0 · 5건 모두 correlationId 로 실제 규칙 행동과 연결 · 규칙 행동 시작 0.55~0.78ms.
 
 ## 6. 남은 것 (구현하지 않음 · 제안)
 
-- 프롬프트 v6: 예시의 `{shortfall}` 대신 설명 문장으로 (수정 후에도 3건 중 1건은 두 번 다 자리표시 → 폴백). 프롬프트를 바꾸면 2단계 평가를 다시 돌려야 함.
+- `agents/ai-citizen/experiments/experiment-contract-v1.json` (다른 MR, master 에 이미 있음)은 `home-planner-prompt-v5` 를 적어 둠 → v6 으로 맞출지 그 계약 주인이 정해야 함 (테스트는 서로 묶여 있지 않음).
 - 모델 자리: 운영에서도 서버 AI 모델과 같은 GPU 를 쓰면 매번 로딩. Shadow 는 기다리지 않아 안전하지만, ACTIVE 전에 전용 자리 또는 같은 모델 사용 결정 필요.
 - 기억 · 결과 연결: Shadow 판단 기록의 `result` 칸은 비어 있다 (실행기는 규칙 판단 id 에만 결과를 씀). 지금은 correlationId 로 `agent_action_runs` 와 이어 조회. 다음 단계에서 판단 기록에 실제 결과를 붙이거나 조회 API 로 묶기. 과거 결과를 다음 AI 판단에 넣는 기능은 하지 않음.
 - 규칙 `reasonCode` 가 서버 AI 선택일 때도 `RULE_SELECTED` 로 남음 (`rule.source=ai` 로 구분은 됨).
