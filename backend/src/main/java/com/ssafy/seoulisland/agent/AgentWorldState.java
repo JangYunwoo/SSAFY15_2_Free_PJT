@@ -203,6 +203,14 @@ public class AgentWorldState {
             m.put("homes", db.sql("""
                     SELECT count(*) FROM owned_assets WHERE owner_player_id=? AND asset_type='PROPERTY' AND lifecycle_status='ACTIVE'
                     """).param(playerId).query(Long.class).single());
+            // 사는 집(HOME · APARTMENT · OFFICETEL)만. 텃밭 · 차고 · 가게 · 토지는 homes 에만 (AI 시민 3B · 4단계: 목표 long.home 완료 판정)
+            m.put("residentialHomes", db.sql("""
+                    SELECT count(*) FROM owned_assets oa
+                    JOIN property_instances pi ON pi.owned_asset_id=oa.id AND pi.released_at IS NULL
+                    JOIN property_parcels pp ON pp.id=pi.parcel_id
+                    WHERE oa.owner_player_id=? AND oa.asset_type='PROPERTY' AND oa.lifecycle_status='ACTIVE'
+                      AND pp.property_class IN ('HOME','APARTMENT','OFFICETEL')
+                    """).param(playerId).query(Long.class).single());
             m.put("vehicles", db.sql("SELECT count(*) FROM player_vehicle_models WHERE player_id=?").param(playerId).query(Long.class).single());
             m.put("cosmetics", db.sql("SELECT coalesce(sum(quantity),0) FROM customization_stock WHERE player_id=?").param(playerId)
                     .query(Long.class).single());
@@ -285,6 +293,7 @@ public class AgentWorldState {
         put(s, "coins", money.get("coins"));
         put(s, "loans", debt.get("loans"));
         put(s, "homes", assets.get("homes"));
+        put(s, "residentialHomes", assets.get("residentialHomes"));
         put(s, "vehicles", assets.get("vehicles"));
         put(s, "furniture", assets.get("furniture"));
         put(s, "friends", friends.get("count"));

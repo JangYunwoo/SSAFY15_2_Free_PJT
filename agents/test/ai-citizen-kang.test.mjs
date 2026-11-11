@@ -15,9 +15,9 @@ const raw = () => JSON.parse(readFileSync(KANG_FILE, 'utf8'));
 const asServerCard = (card) => ({ loginId: 'agentkang00001', spot: { x: 0, z: 0 }, ...card });
 const demoHome = (price) => ({ parcelId: 'demo-home', name: '데모 주택', price, status: 'AVAILABLE', requirements: { blockers: ['INSUFFICIENT_COIN'] } });
 
-test('강신일 카드가 실행기 카드 검사를 통과하고 그대로 읽힌다', () => {
+test('신일(표시 이름 · 예전 강신일) 카드가 실행기 카드 검사를 통과하고 그대로 읽힌다', () => {
   const [kang] = validateCards([asServerCard(raw())]);
-  assert.equal(kang.nickname, '강신일');
+  assert.equal(kang.nickname, '신일');
   assert.equal(kang.personalitySource, 'card', '성향은 카드 값 그대로 (학습 범위 랜덤 아님)');
 });
 
