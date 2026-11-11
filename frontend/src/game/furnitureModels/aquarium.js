@@ -2,7 +2,8 @@
 //  좌표: 바닥 가운데 원점 · 정면 +z (kit.js). 물 공간 크기는 aquariumSwim.AQUARIUMS (서버 수용량과 같은 표)
 //  물고기는 집에 들어갈 때 수족관 API 로 받은 목록을 setFish(list) 로 넣는다 (interior.setAquariumFish).
 //  헤엄은 userData.tick(t, viewer): 멀면 덜 자주 움직이고, 아주 멀면 물고기를 숨긴다 (aquariumLod)
-import { THREE, box, cylinder, toonMat, glass, glowMat } from './kit.js';
+import { THREE, box, toonMat, glass, glowMat } from './kit.js';
+import { SWAY, buildPlants, buildStones, buildBubbles, updateBubbles, buildAura, updateAura } from './aquariumDecor.js';
 import { AQUARIUMS, fishPose, fishSize, fishHabit, fishSlots, swimLanes, seedOf, aquariumLod, GRADE_GLOW } from '../aquariumSwim.js';
 import { aquariumFishModel } from '../aquariumFish.js';
 
@@ -63,13 +64,12 @@ function build(g, item) {
   // 뚜껑 + 은은한 조명
   box(W + 0.02, 0.05, D + 0.02, wood, 0, inner.y0 + inner.h + 0.085, 0, g);
   box(W * 0.8, 0.012, D * 0.5, glowMat('#e9fbff', 0.6), 0, inner.y0 + inner.h + 0.055, 0, g);
-  // 수초 · 돌
-  const n = Math.max(2, Math.round(inner.w * 3));
-  for (let i = 0; i < n; i++) {
-    const x = -inner.w / 2 + 0.08 + (i + 0.5) * (inner.w - 0.16) / n, z = -inner.d / 2 + 0.07 + (i % 2) * 0.05;
-    cylinder(0.012, 0.02, inner.h * (0.45 + 0.3 * ((i * 37) % 5) / 5), i % 2 ? '#3f9a5a' : '#5bb86e', x, inner.y0 + 0.05 + inner.h * 0.25, z, g, 6);
-  }
-  box(0.12, 0.07, 0.1, '#8a8e96', inner.w * 0.28, inner.y0 + 0.08, inner.d * 0.18, g);
+  // 수초(해초 다발 · 미역) · 조약돌 · 돌 · 공기 방울 (aquariumDecor.js)
+  g.add(buildPlants(inner));
+  const stones = buildStones(inner);
+  g.add(stones);
+  const bubbles = buildBubbles(inner, stones.userData.bubbleAt);
+  g.add(bubbles);
 
   const school = new THREE.Group();
   g.add(school);
@@ -89,13 +89,12 @@ function build(g, item) {
       outer.add(model);
       holder.add(outer);
       const glowColor = GRADE_GLOW[f.grade];
-      if (glowColor) { // 높은 등급은 몸 둘레에 은은한 빛 (몸을 가리지 않게 몸 높이 정도 · 옅게)
-        const glow = new THREE.Mesh(new THREE.SphereGeometry(Math.max(0.03, size.height * 0.45), 10, 8),
-          toonMat({ color: glowColor, emissive: glowColor, emissiveIntensity: 0.8, transparent: true, opacity: 0.16, depthWrite: false }));
-        glow.scale.x = Math.max(1, size.length / Math.max(size.height, 1e-6) * 0.8);
-        holder.add(glow);
+      let aura = null;
+      if (glowColor) { // 높은 등급은 몸 둘레에 가장자리로 갈수록 옅어지는 빛 + 도는 반짝이 (막처럼 테두리가 보이지 않게)
+        aura = buildAura(size, glowColor);
+        holder.add(aura);
       }
-      holder.userData = { id: f.id, size, habit, seed: seedOf(f.id), fallback: !!model.userData.fallback };
+      holder.userData = { id: f.id, size, habit, seed: seedOf(f.id), fallback: !!model.userData.fallback, aura };
       school.add(holder);
       return holder;
     });
@@ -111,20 +110,24 @@ function build(g, item) {
       const p = fishPose(h.userData.seed, t, inner, h.userData.size, h.userData.habit, h.userData.lane);
       h.position.set(p.x, p.y, p.z);
       h.rotation.y = p.heading;
+      if (h.userData.aura) updateAura(h.userData.aura, t, h.userData.seed % 7);
     }
   }
 
   // viewer: 카메라 · 플레이어 위치 (THREE.Vector3). 멀면 4프레임에 한 번 · 아주 멀면 물고기 숨김
+  //  수초 흔들림은 모든 수조가 같은 시간(SWAY.uSwayT)을 씀 · 방울은 물고기가 없어도 올라감
   g.userData.tick = (t, viewer) => {
-    if (!fish.length) return;
     let lod = 'full';
     if (viewer) { g.getWorldPosition(_world); lod = aquariumLod(_world.distanceTo(viewer)); }
     g.userData.lod = lod;
     school.visible = lod !== 'hidden';
+    bubbles.visible = school.visible;
     if (lod === 'hidden') return;
+    SWAY.uSwayT.value = t;
     frame = (frame + 1) % 4;
     if (lod === 'slow' && frame !== 0) return;
-    place(t);
+    updateBubbles(bubbles, t);
+    if (fish.length) place(t);
   };
 }
 
