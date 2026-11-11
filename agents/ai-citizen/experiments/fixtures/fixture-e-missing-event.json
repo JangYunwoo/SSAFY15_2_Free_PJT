@@ -1,0 +1,15 @@
+{
+  "fixtureId": "E",
+  "kind": "successTrace",
+  "baseFixture": "fixture-d-success-trace.json",
+  "mutations": [
+    {
+      "op": "removeEventType",
+      "eventType": "ACTION_RESULT_RECORDED"
+    }
+  ],
+  "expectedValid": false,
+  "expectedCodes": [
+    "ACTION_RESULT_MISSING"
+  ]
+}

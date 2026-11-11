@@ -19,6 +19,7 @@ const fixture={requests:[],blocked:[],state:'playing',api:'Fixture responses onl
   if(state==='settled'){room.setComplete=true;room.roundInSet=3;room.settlements=room.players.map(p=>({id:p.id,name:p.name,buyIn:200,gross:p.id==='me'?240:200,profit:p.id==='me'?40:0,fee:p.id==='me'?4:0,payout:p.id==='me'?236:200}));}
 }};
 fixture.nextHand=state=>{hand++;fixture.setState(state)};
+fixture.setChat=count=>{room.chat=Array.from({length:count},(_,i)=>({id:`message-${i}`,playerId:'p1',sequence:i+1,name:names[1],text:`메시지 ${i+1} · ${'긴 채팅 내용 '.repeat(6)}`,at:i}));room.revision=++revision;};
 window.pokerFixture=fixture;
 if(new URLSearchParams(location.search).get('view')==='lobby')fixture.setState('lobby');
 window.fetch=async(input,init={})=>{
@@ -26,6 +27,7 @@ window.fetch=async(input,init={})=>{
   if(!path.startsWith('/api/'))throw new Error('Unexpected fixture fetch: '+path);
   fixture.requests.push(method+' '+path);
   if(method==='POST'&&path.endsWith('/poker/rooms')&&fixture.failCreate)return new Response(JSON.stringify({message:'지갑이 부족해요'}),{status:409,headers:{'Content-Type':'application/json'}});
+  if(method==='POST'&&path.endsWith('/chat')&&fixture.failChat)return new Response(JSON.stringify({message:'채팅을 잠시 후 다시 보내 주세요'}),{status:409,headers:{'Content-Type':'application/json'}});
   const body=init.body?JSON.parse(init.body):null;
   if(method==='POST'&&path.endsWith('/poker/rooms'))fixture.lastCreate=body;
   let result;
@@ -35,7 +37,7 @@ window.fetch=async(input,init={})=>{
   else if(method==='GET'&&(path.endsWith('/poker/me')||path.endsWith('/poker/rooms/fixture-room')))result=room?{...room,chipBalance:wallets.chipBalance}:null;
   else if(path.endsWith('/window/close'))result={ok:true};
   else if(path.endsWith('/poker/rooms')||path.endsWith('/join')){fixture.setState('waiting');if(body?.rounds)room.rounds=body.rounds;if(body?.buyIn)room.buyIn=body.buyIn;result=room;}
-  else if(path.endsWith('/chat')){room.chat.push({id:crypto.randomUUID(),playerId:'me',name:'나',sequence:room.chat.length+1,text:body.text,at:Date.now()});result=structuredClone(room);if(fixture.chatDelay)await new Promise(resolve=>setTimeout(resolve,fixture.chatDelay));}
+  else if(path.endsWith('/chat')){room.chat.push({id:crypto.randomUUID(),playerId:'me',name:'나',sequence:room.chat.length+1,text:body.text,at:Date.now()});if(room.chat.length>30)room.chat.shift();result=structuredClone(room);if(fixture.chatDelay)await new Promise(resolve=>setTimeout(resolve,fixture.chatDelay));}
   else if(path.endsWith('/actions')){fixture.setState('playing');result=room;}
   else if(path.endsWith('/leave')){room=null;result={ok:true};}
   else if(path==='/api/v1/casino/chips')result=wallets;

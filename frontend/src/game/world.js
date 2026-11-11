@@ -7,7 +7,8 @@ import { Avatar, npcLook } from './character.js';
 import { SeoulMap, LANDMARKS, T, WK, ZN, NX, NZ, HX, HZ, GU, PERSON, W as wide, WXZ, WORLD_SCALE, nearLandmark, onGangwonIsland } from './seoulMap.js';
 import { warpZ } from './mapConst.js';
 import { duckDockZ } from './duckDock.js';
-import { buildTrees, buildBridges, vcMat, vcMatFor, treeGeometry } from './city.js';
+import { buildTrees, buildBridges, vcMat, vcMatFor, treeGeometry, setMergerIndexing } from './city.js';
+import { splitByCells } from './meshChunks.js';
 import { flowerGeometries, lampGeometries, lampBannerMaterial } from './nature.js';
 import { FLOWER_DETAIL_DISTANCE, TREE_DETAIL_DISTANCE, WorldTransitionBudget, selectWorldCellVisibility, selectWorldDetailGeometry } from './worldDetail.js';
 import { duckBoatGeometry } from './animalModels.js';
@@ -247,6 +248,12 @@ export class World {
     this.occ = new Uint8Array(NX * NZ); // 건물 칸 (동글서울엔 없음)
     this.spawn = new THREE.Vector3(...((p) => [p[0], 0, p[1]])(nearLandmark('gwanghwamun', 0.5, 1))); // 광화문광장 (섬 좌표 (1, −5.5) · 남쪽 벽돌 광장 · 랜드마크 기준이라 광장을 옮기면 같이 옮겨짐)
 
+    // 섬을 짓는 동안 만드는 Merger 는 인덱스 지오메트리 (같은 정점 공유 · 펼치면 예전과 같음 · city.js setMergerIndexing)
+    const wasIndexing = setMergerIndexing(true);
+    try { this.buildIsland(); } finally { setMergerIndexing(wasIndexing); }
+  }
+
+  buildIsland() {
     this.buildLights();
     this.buildGround();
     this.buildWater();
@@ -295,29 +302,15 @@ export class World {
     this.chunks = [];
     for (const o of [...this.scene.children]) {
       if (!o.isMesh || o.isInstancedMesh || Array.isArray(o.material) || !o.material.vertexColors) continue;
-      const g = o.geometry, n = g.attributes.position.count;
-      if (g.index || g.groups.length || n / 3 < CHUNK_MIN_TRIS || Object.values(g.attributes).some((a) => a.isInterleavedBufferAttribute)) continue;
+      const g = o.geometry, tn = g.index ? g.index.count : g.attributes.position.count; // 펼친 정점 수 (삼각형 × 3 · 인덱스 메시도 쪼갬)
+      if (g.groups.length || tn / 3 < CHUNK_MIN_TRIS || Object.values(g.attributes).some((a) => a.isInterleavedBufferAttribute)) continue;
       o.updateMatrix();
       if (!o.matrix.equals(_ident)) continue;
       g.computeBoundingBox();
       const b = g.boundingBox;
       if (Math.max(b.max.x - b.min.x, b.max.z - b.min.z) < CHUNK * 2) continue;
-      const P = g.attributes.position, cells = new Map();
-      for (let t = 0; t < n; t += 3) {
-        const key = `${Math.floor((P.getX(t) + P.getX(t + 1) + P.getX(t + 2)) / 3 / CHUNK)},${Math.floor((P.getZ(t) + P.getZ(t + 1) + P.getZ(t + 2)) / 3 / CHUNK)}`;
-        let list = cells.get(key);
-        if (!list) cells.set(key, (list = []));
-        list.push(t);
-      }
       const group = new THREE.Group();
-      for (const tris of cells.values()) {
-        const cg = new THREE.BufferGeometry();
-        for (const [name, a] of Object.entries(g.attributes)) {
-          const s = a.itemSize, arr = new a.array.constructor(tris.length * 3 * s);
-          tris.forEach((t, i) => arr.set(a.array.subarray(t * s, (t + 3) * s), i * 3 * s));
-          cg.setAttribute(name, new THREE.BufferAttribute(arr, s, a.normalized));
-        }
-        cg.computeBoundingSphere();
+      for (const cg of splitByCells(g, CHUNK)) {
         const m = new THREE.Mesh(cg, o.material);
         m.castShadow = o.castShadow; m.receiveShadow = o.receiveShadow; m.renderOrder = o.renderOrder;
         Object.assign(m.userData, o.userData, { sphere: cg.boundingSphere.clone() });

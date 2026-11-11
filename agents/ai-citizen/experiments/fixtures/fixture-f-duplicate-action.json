@@ -1,0 +1,16 @@
+{
+  "fixtureId": "F",
+  "kind": "successTrace",
+  "baseFixture": "fixture-d-success-trace.json",
+  "mutations": [
+    {
+      "op": "duplicateEventType",
+      "eventType": "ACTION_STARTED",
+      "eventAt": "2026-11-11T00:00:12.500Z"
+    }
+  ],
+  "expectedValid": false,
+  "expectedCodes": [
+    "DUPLICATE_ACTION"
+  ]
+}
