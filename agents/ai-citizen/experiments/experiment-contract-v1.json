@@ -5,7 +5,17 @@
   "versions": {
     "modelVersion": "qwen3:8b",
     "modelRuntimeVersion": "ollama-0.40.12",
-    "promptVersion": "home-planner-prompt-v5",
+    "promptVersion": "home-planner-prompt-v6",
+    "promptVersionHistory": [
+      {
+        "promptVersion": "home-planner-prompt-v5",
+        "status": "SUPERSEDED_BEFORE_START",
+        "evaluation": "docs/agents/ai-citizen-home-planner-contract.md 11.4 (qwen3:8b 35회, 2026-11-11, 20/20 · 15/15 · 위험 통과 0)",
+        "replacedBy": "home-planner-prompt-v6",
+        "reason": "3B 실제 형태 관찰: 예시 JSON 의 {shortfall} 자리표시를 이유에 그대로 베낌",
+        "replacementEvaluation": "docs/agents/ai-citizen-home-planner-contract.md 12 (35/35 · 자리표시 0 · 재시도 1)"
+      }
+    ],
     "inputSchemaVersion": "home-planner-input-v1",
     "outputSchemaVersion": "home-plan-v1",
     "commitSha": "8d2d4f35358062ed02f9ee8f846e09764eccd36e",

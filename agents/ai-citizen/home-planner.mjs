@@ -172,7 +172,8 @@ export function buildPlannerInput({ snapshot, properties = [], card = {}, goal, 
       name: str(snapshot.identity?.nickname ?? card.nickname),
       traits: traitsOf(card),
     },
-    economy: { coins, ...debtOf(economy), homesOwned: num(economy.homes) ?? 0 },
+    // 사는 집 수: 서버의 residentialHomes(HOME · APARTMENT · OFFICETEL). 없는 예전 서버면 homes(부동산 전체)로 — 더 일찍 "완료"로 보는 쪽이라 안전
+    economy: { coins, ...debtOf(economy), homesOwned: num(economy.residentialHomes) ?? num(economy.homes) ?? 0 },
     targetHome: target,
     shortfall: target?.price == null ? null : Math.max(target.price - coins, 0),
     alternatives: alternatives.map((h) => ({ ...h, shortfall: Math.max(h.price - coins, 0) })),
@@ -346,6 +347,41 @@ export function schemaErrors(schema, value, path = 'arguments') {
 
 const reject = (code, detail) => ({ ok: false, code, detail });
 
+/** 자리표시 문자열: {shortfall} · {{x}} · ${x} · <shortfall> · %s */
+export const PLACEHOLDER = /\{\{|\}\}|\{[^{}]*\}|\$\{|<[A-Za-z_][A-Za-z0-9_]*>|%[sd]/;
+/** 글 속 숫자 (1,100 → 1100) */
+export const numbersIn = (text) => [...String(text).replace(/(\d),(?=\d{3}(?!\d))/g, '$1').matchAll(/\d+/g)].map((m) => Number(m[0]));
+/** "1100냥이 부족" · "부족 금액 1100" 처럼 부족과 붙은 숫자 */
+const shortfallClaims = (text) => {
+  const t = String(text).replace(/(\d),(?=\d{3}(?!\d))/g, '$1');
+  return [...t.matchAll(/(\d+)\s*(?:냥|벨|원)?\s*(?:이|가|만큼|정도)?\s*부족/g), ...t.matchAll(/부족(?:한|분)?\s*(?:금액|돈)?\s*(?:은|는|이|가|:)?\s*(\d+)/g)]
+    .map((m) => Number(m[1]));
+};
+
+/**
+ * 이유 요약 검사 (3B 관찰 뒤 · 프롬프트 v6). 숫자는 모델이 계산하지 않고 서버 값(input)만 쓴다.
+ * - 자리표시가 남으면 REASON_PLACEHOLDER
+ * - 이유의 숫자는 모두 입력 값(보유금 · 대출 · shortfall · 집값 · 대안 shortfall)이어야 하고, "부족" 과 붙은 숫자는 shortfall(또는 대안 shortfall)
+ * - shortfall 이 0 이면 "부족" 이라고 쓰지 않는다 · shortfall 이 있는데 WORK 를 고르면 이유에 그 shortfall 을 그대로 쓴다
+ * 어긋나면 REASON_MISMATCH. 둘 다 구조 오류라 한 번 다시 묻고, 그래도 어긋나면 규칙 폴백.
+ */
+export function reasonProblem(plan, input) {
+  const text = plan.reasonSummary;
+  if (PLACEHOLDER.test(text) || PLACEHOLDER.test(plan.expectedResult)) return reject('REASON_PLACEHOLDER', '자리표시 대신 입력의 실제 숫자로 완성된 문장을 쓴다');
+  const sf = input.shortfall;
+  const altShort = input.alternatives.map((h) => h.shortfall);
+  const known = new Set([input.economy.coins, input.economy.owed, sf, input.targetHome?.price,
+    ...input.alternatives.flatMap((h) => [h.price, h.shortfall]), ...input.buyCandidates.map((h) => h.price)].filter((n) => n != null));
+  const stray = numbersIn(text).find((n) => !known.has(n));
+  if (stray !== undefined) return reject('REASON_MISMATCH', `이유의 숫자 ${stray} 는 입력에 없다${sf != null ? ` (input.shortfall=${sf})` : ''}`);
+  const wrongClaim = shortfallClaims(text).find((n) => n !== sf && !altShort.includes(n));
+  if (wrongClaim !== undefined) return reject('REASON_MISMATCH', `부족 금액 ${wrongClaim} ≠ input.shortfall ${sf}`);
+  if (sf === 0 && /부족/.test(text)) return reject('REASON_MISMATCH', 'input.shortfall 이 0 이다: "부족" 대신 돈이 충분하다고 쓴다');
+  if (sf > 0 && plan.selectedAction === 'WORK' && !numbersIn(text).includes(sf))
+    return reject('REASON_MISMATCH', `WORK 이유에 input.shortfall ${sf} 를 숫자 그대로 쓴다`);
+  return null;
+}
+
 /**
  * AI 응답 글을 검증한다. 통과하면 { ok:true, plan, masked }, 아니면 { ok:false, code, detail }.
  * @param {string} text 모델 응답 원문 (저장하지 않는다)
@@ -403,6 +439,8 @@ export function validatePlan(text, input, { currentWorldStateVersion } = {}) {
   if (action === 'REPORT_RESULT' && !argumentOptionsOf(input).REPORT_RESULT.some((o) => o.status === plan.arguments.status))
     return reject('INVALID_ARGUMENTS', `지금 보고할 수 없는 상태 ${plan.arguments.status}`);
   if (!input.availableActions.includes(action)) return reject('ACTION_UNAVAILABLE', `지금 고를 수 없는 행동 ${action}`);
+  const why = reasonProblem(plan, input);
+  if (why) return why;
 
   const masked = plan.reasonSummary.replace(PII, '[가림]');
   return {

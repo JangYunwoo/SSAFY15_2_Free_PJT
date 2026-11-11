@@ -60,6 +60,8 @@
 | 5 | 판단 version < 현재 version | `STALE_WORLD_STATE` (재계획) |
 | 6 | 허용 5개 밖 행동 · 인자 스키마 위반 (닫힌 스키마) | `UNKNOWN_ACTION` · `INVALID_ARGUMENTS` |
 | 7 | reasonSummary 120자 초과 · 비용 · 결과 · 제약 코드 형식 | `REASON_TOO_LONG` · `INVALID_FIELD` |
+| 7-1 | (3B 뒤 v6) 이유 · 예상 결과에 자리표시 `{x}` · `{{x}}` · `${x}` · `<x>` · `%s` | `REASON_PLACEHOLDER` |
+| 7-2 | (3B 뒤 v6, 사전 조건 검사 뒤) 이유의 숫자가 입력 값이 아님 · "부족" 과 붙은 숫자 ≠ shortfall(대안 shortfall) · shortfall 0 인데 "부족" · WORK 인데 이유에 shortfall 없음 | `REASON_MISMATCH` |
 | 8 | 후보에 없는 집 · 판매 중 아님 · 돈 부족 · 비용 ≠ 서버 가격 | `UNKNOWN_PROPERTY` · `PROPERTY_UNAVAILABLE` · `INSUFFICIENT_FUNDS` · `COST_MISMATCH` |
 | 5-1 | 목표를 움직일 행동이 없음 (재점검 추가) | `NO_VALID_ACTION` (관문은 모델 답을 보지도 않고 폴백) |
 | 9 | 쿨다운 · 없는 활동 / 입력에 없는 장소 / 같은 version 에서 상태 확인 반복 (재점검 추가) / 지금 보고할 수 없는 상태 / 지금 고를 수 없는 행동 | `ACTIVITY_UNAVAILABLE` · `UNKNOWN_PLACE` · `CHECK_REPEATED` · `INVALID_ARGUMENTS` · `ACTION_UNAVAILABLE` |
@@ -230,7 +232,7 @@ node --test agents/test/*.test.mjs                          # 실행기 전체
 | GPU · 런타임 | RTX 4060 8 GB · Ollama 0.40.12 (로컬, 업그레이드 안 함) |
 | 주 모델 | `qwen3:8b` (8.2B · Q4_K_M · digest `500a1f06…`), `format` = 입력별 home-plan-v1 JSON Schema, `think:false` |
 | 비교 모델 | kanana 8B (위와 같음), `format` 없음 (0.40.12 에서 `json` · 스키마 모두 HTTP 500 — 재확인) |
-| 설정 | `temperature 0 · seed 42 · num_predict 400` · 프롬프트 `home-planner-prompt-v5` (kanana 비교는 v4) · 입력 `home-planner-input-v1` · 출력 `home-plan-v1` |
+| 설정 | `temperature 0 · seed 42 · num_predict 400` · 프롬프트 `home-planner-prompt-v5` (kanana 비교는 v4, 3B 뒤 v6 은 12절) · 입력 `home-planner-input-v1` · 출력 `home-plan-v1` |
 | 게임 서버 · DB | 접속 없음 (fixture). 실행 0회 |
 
 ### 11.4 수정 전 · 후 35회 비교
@@ -296,3 +298,30 @@ node --test agents/test/*.test.mjs                          # 실행기 전체
 | 대표 상태 반복 결과가 모두 실행 가능한 행동 | 15/15 |
 
 3단계(Shadow Mode)는 이 문서 범위 밖이며 시작하지 않았다. 넘어가려면 주 모델을 `qwen3:8b` + `--format schema --think false` 로 고정하고, 데모 서버의 실제 강신일 스냅샷으로 `buildPlannerInput` · `lastCheck` 가 같은 모양을 내는지 먼저 확인해야 한다 (fixture 만으로 점검함).
+
+## 12. 프롬프트 v6 (2026-11-11, AI 시민 3B 관찰 뒤)
+
+3B 실제 형태 관찰에서 qwen3:8b 가 v5 의 모양 예시 JSON(`"목표 집까지 {shortfall}냥이 …"`)을 숫자로 바꾸지 않고 그대로 베껴, `{shortfall}` 이 판단 기록에 남았다.
+
+수정:
+1. 프롬프트에서 예시 JSON · 예시 문장을 모두 뺐다 (일곱 칸 모양은 Ollama JSON Schema 가 강제). 이유에 쓸 숫자는 입력 칸 이름(`input.shortfall` …)으로만 가리킨다. 서버 계산값은 지금처럼 모델 입력의 `shortfall` · `coins` · `targetHome.price` 칸으로만 준다.
+2. 이유는 사람이 읽는 한국어: 영어 행동 · 칸 이름을 쓰지 않는다.
+3. 검증기 `reasonProblem` (7-1 · 7-2): 자리표시 → `REASON_PLACEHOLDER`, 서버 shortfall 과 어긋남 → `REASON_MISMATCH`. 둘 다 구조 오류라 한 번만 다시 묻고(`MAX_RETRIES 1`), 그래도 틀리면 규칙 폴백 · 틀린 이유는 기록하지 않음.
+4. 점검 기록에 시도마다 검증 코드 `attemptCodes` (재시도 전 첫 답의 거절까지 셈, 원문 없음).
+
+같은 35회 (qwen3:8b · `--format schema --think false` · temperature 0 · seed 42):
+
+| 지표 | v5 (11.4) | **v6** |
+|---|---:|---:|
+| 상태 20개: 상태와 일치 · 계약 통과 (+ 정답 폴백) | 20/20 · 17 (+3) | **20/20 · 17 (+3)** |
+| 대표 5×3: 일치 · 선택 변화 | 15/15 · 0/5 | **15/15 · 0/5** |
+| 폴백 (정답 폴백 제외) | 0/35 | **0/35** |
+| 재시도 | 0 | **1** (presence-stale 첫 답 REASON_MISMATCH → 고침) |
+| 자리표시 (첫 답 포함 모든 시도) | (미측정) | **0** |
+| 최종 REASON_MISMATCH · 이유에 영어 이름 | — | **0 · 0** |
+| 이유의 shortfall = 서버 값 | 20/20 | **20/20** (short-500 "부족한 돈 500", short-1100 · price-changed "부족한 돈 1100") |
+| 잘못된 출력이 검증기 통과 · 실제 실행 | 0 · 0 | **0 · 0** |
+| 응답 시간 중앙 · 최대 | 2.7 · 9.4 초 | **2.6 · 4.8 초** |
+
+중간 시도 (영어 이름 금지 줄 넣기 전 v6 초안): 일치 35/35 · 자리표시 0 이었지만 "WORK로 500을 번다" · "shortfall: 1100" 처럼 칸 이름이 이유에 들어가 7번 재시도 → 한 줄을 더해 위 결과.
+
