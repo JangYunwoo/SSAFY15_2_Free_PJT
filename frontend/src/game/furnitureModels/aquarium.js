@@ -95,7 +95,7 @@ function build(g, item) {
         glow.scale.x = Math.max(1, size.length / Math.max(size.height, 1e-6) * 0.8);
         holder.add(glow);
       }
-      holder.userData = { id: f.id, size, habit, seed: seedOf(f.id), fallback: !!model.userData.fallback };
+      holder.userData = { id: f.id, size, habit, seed: seedOf(f.id), fallback: !!model.userData.fallback, animateSwim: model.userData.animateSwim };
       school.add(holder);
       return holder;
     });
@@ -111,6 +111,7 @@ function build(g, item) {
       const p = fishPose(h.userData.seed, t, inner, h.userData.size, h.userData.habit, h.userData.lane);
       h.position.set(p.x, p.y, p.z);
       h.rotation.y = p.heading;
+      h.userData.animateSwim?.(t, h.userData.seed);
     }
   }
 
