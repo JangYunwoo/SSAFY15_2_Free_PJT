@@ -88,7 +88,7 @@ class AgentAiCitizenPlannerApiTest {
         Res h = api().send("POST", PATH, body(), human);
         assertThat(h.status()).isEqualTo(403);
         assertThat(h.code()).isEqualTo("NOT_AN_AGENT");
-        String other = login("세연", true);
+        String other = login("목록밖" + UUID.randomUUID().toString().substring(0, 4), true);
         ReflectionTestUtils.setField(relay, "players", Set.of());
         Res o = api().send("POST", PATH, body(), other);
         assertThat(o.status()).isEqualTo(403);
@@ -100,7 +100,7 @@ class AgentAiCitizenPlannerApiTest {
     @DisplayName("대상 시민: 릴레이 PC 가 있으면 200 { content, model }, 없으면 503 MODEL_UNAVAILABLE · 상태 확인은 질문 없이")
     void answersForTargetCitizen() {
         reset(brain);
-        String shinil = login("신일" + UUID.randomUUID().toString().substring(0, 4), true);
+        String shinil = login("판단" + UUID.randomUUID().toString().substring(0, 4), true);
         ReflectionTestUtils.setField(relay, "players", Set.of(player(shinil)));
         when(brain.planReady()).thenReturn(true);
         when(brain.plan(any(), any(), any())).thenReturn(new NpcThinkBridge.PlanReply("{\"schema\":\"home-plan-v1\"}", null));
@@ -127,7 +127,7 @@ class AgentAiCitizenPlannerApiTest {
     @DisplayName("A안: 신일 판단이 연달아 시간 초과돼 Planner 관문이 RULE 이 돼도, 다른 시민 판단이 쓰는 공용 AI 관문은 그대로")
     void plannerFailuresDoNotTripSharedGate() {
         reset(brain);
-        String shinil = login("신일" + UUID.randomUUID().toString().substring(0, 4), true);
+        String shinil = login("판단" + UUID.randomUUID().toString().substring(0, 4), true);
         ReflectionTestUtils.setField(relay, "players", Set.of(player(shinil)));
         when(brain.planReady()).thenReturn(true);
         when(brain.plan(any(), any(), any())).thenReturn(new NpcThinkBridge.PlanReply(null, "MODEL_TIMEOUT"));

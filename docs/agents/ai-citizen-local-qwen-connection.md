@@ -1,6 +1,6 @@
 # AI 시민 로컬 Qwen 연결 · 끊김 · 복구 (신일 SHADOW)
 
-> 상태: 코드 · 시험 · 격리 연결 검증 (2026-11-11). **운영 연결은 이 문서의 11절 절차 전까지 미검증.**
+> 상태: 코드 · 시험 · 격리 연결 검증 (2026-11-11), **A안(plan 전용 작업 분리) 반영 · 격리 재검증 (2026-11-12, 13절)**. **운영 연결은 미검증.**
 >
 > 기준: `origin/master` `95eedae4a6e5b0a60f9eae5be71d1790418ef10a` (8단계 !2079 포함) · 브랜치 `codex/ai-citizen-local-qwen-connection` · worktree `C:\S15P31B206-qwen`
 >
@@ -22,13 +22,25 @@ EC2 Docker: agents/runner.mjs (신일, AI_CITIZEN_MODE=SHADOW · AI_CITIZEN_MODE
    │ 이미 로그인한 에이전트 세션 (HTTPS, 새 비밀 없음)
    ▼
 EC2 게임 서버: POST /api/v1/agent/ai-citizen/planner-model   (AgentAiCitizenPlannerRelay)
-   │  허락한 시민 UUID 의 에이전트만 · 모델 qwen3:8b · 옵션 고정 · 기존 AgentAiGate(LOW · 분당 상한 · 장애 차단)
+   │  허락한 시민 UUID 의 에이전트만 · 모델 qwen3:8b · 옵션 고정 · Planner 전용 AgentAiGate 인스턴스(LOW · 분당 상한 · 장애 차단)
    ▼
-기존 NPC 릴레이 줄 (NpcRelay, 낮은 줄 — 플레이어 NPC 대화가 먼저)
-   ▲  /api/internal/v1/npc-llm/claim  (PC 가 바깥으로 먼저 연결 · HTTPS · 기존 WORKER_CREDENTIALS)
+기존 NPC 릴레이 (NpcRelay) 의 **plan 전용 작업 종류** — NPC 작업(chat · stt · tts · embed)과 섞이지 않음 (A안)
+   ▲  /api/internal/v1/npc-llm/claim kinds=[plan]  (PC 가 바깥으로 먼저 연결 · HTTPS · worker 인증)
    │
-내 PC: npc-relay/relay.py → 127.0.0.1:11434 Ollama (qwen3:8b, JSON Schema, think:false, temperature 0, seed 42)
+판단 전용 PC: npc-relay/relay.py NPC_RELAY_PLAN_ONLY=true → 127.0.0.1:11434 Ollama (qwen3:8b, JSON Schema, think:false, temperature 0, seed 42)
 ```
+
+**A안 (2026-11-12, 운영 확인 뒤)**: 운영 `NPC_MODE` 는 relay 인데 붙은 NPC 릴레이 PC 가 0대라 NPC 대화는 고정 대사 · 다른 시민의 서버 AI 는 규칙이다.
+처음 구조(Planner 를 NPC 대화 `chat` 줄의 낮은 작업으로)로 PC 를 붙이면 그 PC 가 NPC 대화 · 다른 시민 판단 · 말 벡터 · 목소리까지 가져가 운영 동작이 바뀐다.
+그래서 Planner 를 **plan 이라는 따로 된 작업 종류**로 넣고, 판단 전용 relay.py 만 plan 을 가져가게 했다.
+
+| 분리 | 어떻게 |
+|---|---|
+| 판단 전용 PC 는 NPC 작업을 안 가져감 | `NPC_RELAY_PLAN_ONLY=true` 면 plan 줄만 돈다 (대화 · 벡터 · 목소리 줄 0). claim 에 kinds=[plan] 만 보낸다 |
+| NPC PC · 예전 relay.py 는 plan 을 안 가져감 | 일반 relay.py 에는 plan 줄이 없다. 예전 판(master) relay.py 는 chat · embed · voice 만 달라고 한다 (격리에서 확인) |
+| 판단 전용 PC 는 NPC PC 로 안 셈 | NPC 대화 자리(`capacity`) · NPC 릴레이 연결(`online()`) · 공용 AI 상태(`relayOnline`)는 chat 을 받는 PC 만 센다. 판단 전용 PC 는 자리 0 을 알린다 |
+| 신일 판단의 지연 · 실패가 다른 차단기에 안 닿음 | NPC 대화 차단기(`NpcBreaker`)는 NPC 대화 결과만 센다. Planner 관문은 공용 `AgentAiGate` 빈이 아닌 **전용 인스턴스** |
+| 판단 줄 상한 | plan 작업 대기 최대 2 (`PLAN_MAX`), 넘으면 바로 거절 |
 
 | 조건 | 어떻게 지키나 |
 |---|---|
@@ -52,9 +64,9 @@ EC2 호스트 loopback 에 닿으려면 sshd `GatewayPorts` 변경이나 컨테�
 | Planner 입력 · 프롬프트 v8 · 입력 v3 · `home-plan-v1` JSON Schema · 검증기 · `askPlanner` | `home-planner.mjs` · `local-model.mjs` (계약 그대로) |
 | OFF · SHADOW · ACTIVE · 시민 UUID 허락 | `shadow.mjs` `resolveShadowMode` (relay 일 때 규칙 두 줄 추가) |
 | 판단 기록 · 타임라인 | 기존 `POST /api/v1/agent/decide` 의 `shadow` 칸 (+ `link` 칸) · 7단계 타임라인 |
-| 장애 차단 · 우선순위 · 분당 상한 · 호출 기록 | 서버 `AgentAiGate.think` (LOW, `agent_ai_calls` 에 글자 수만) |
+| 장애 차단 · 우선순위 · 분당 상한 · 호출 기록 | 서버 `AgentAiGate` 코드 (Planner 전용 인스턴스: 동시 1 · 대기 2 · 시민 분당 6 · 전체 분당 30, LOW, `agent_ai_calls` 에 글자 수만) |
 | 백오프 | `agents/core/rate-gate.mjs` `limitBackoffMs` (60초 → 5분, 서버 장애 차단과 같은 범위) |
-| GPU PC 연결 · 인증 · 여러 PC · 실패 재배정 | `NpcRelay` · `NpcRelayController` · `WorkerAuthFilter` · `npc-relay/relay.py` (**수정 없음**) |
+| GPU PC 연결 · 인증 · 여러 PC · 실패 재배정 | `NpcRelay` · `NpcRelayController` · `WorkerAuthFilter` · `npc-relay/relay.py` (plan 작업 종류 · 판단 전용 모드만 추가, NPC 경로는 그대로) |
 
 새로 만든 것은 연결 상태 관리자(`agents/ai-citizen/model-link.mjs`)와 서버 연결 API 하나(`AgentAiCitizenPlannerRelay` · `AgentAiCitizenPlannerController`) 뿐이다.
 새 Gateway · 큐 · 폴백 시스템은 없다.
@@ -87,13 +99,13 @@ EC2 호스트 loopback 에 닿으려면 sshd `GatewayPorts` 변경이나 컨테�
 
 - **시간 제한 · 취소**: 호출마다 `AI_CITIZEN_TIMEOUT_MS`(기본 20초) — 넘으면 AbortSignal 로 취소(direct) 하고 끊김으로 본다. 서버 쪽 relay 제한은 `app.agents.ai-citizen.relay.timeout-ms`(기본 15초).
   타임아웃은 같은 판단에서 **다시 묻지 않는다** (예전엔 구조 오류처럼 1번 더 물어 최대 40초를 기다렸다). 구조 오류(깨진 JSON 등)는 예전처럼 1번 더.
-- **쌓이지 않음**: 관찰자는 한 번에 하나 (앞 판단이 돌면 건너뜀) · 연결 객체도 한 번에 하나(`MODEL_BUSY`) · 서버 낮은 줄 상한 2 (`THINK_MAX`, NPC 생각과 공유) · `AgentAiGate` LOW 는 기다리는 호출이 있으면 건너뜀.
+- **쌓이지 않음**: 관찰자는 한 번에 하나 (앞 판단이 돌면 건너뜀) · 연결 객체도 한 번에 하나(`MODEL_BUSY`) · 서버 plan 줄 상한 2 (`PLAN_MAX`, NPC 줄과 따로) · Planner 전용 관문 LOW 는 기다리는 호출이 있으면 건너뜀.
 - **진행 중 행동을 끊지 않음**: 연결 객체에는 타이머 · 훅이 없다. 복구 확인은 `observe()`(= 앞 행동이 끝나고 다음 행동을 고르는 순간)에서만 한다.
 - **오래된 답 폐기**: 시간 제한 · 취소 뒤 도착한 답은 표(ticket) · 세대(epoch)가 맞지 않아 버린다(`stats.stale`). 판단 중 계정 · 모드가 바뀌면 그 판단은 기록하지 않는다(`MODE_CHANGED`).
   예전 계획을 다시 실행하지 않는다 — 판단은 매번 그 순간의 스냅샷으로 새로 만든다.
 - **모델 실패 ↔ 게임 행동 실패**: 모델 실패는 판단 기록의 `ai.code` · `fallback.code` · `link.failureCode` 에, 게임 행동 실패는 기존 행동 기록(`agent_action_runs`)에 따로 남는다.
 - **로그**: 상태가 바뀔 때만 한 줄 (`모델 연결 끊김` · `복구 확인 중` · `연결 복구`). 판단 기록은 끊긴 뒤 첫 실패 한 번.
-- **서버 쪽**: 릴레이 PC 가 없으면 `AgentAiGate` 를 부르지 않고 바로 503 → PC 꺼짐이 다른 에이전트 AI 의 장애 차단을 열지 않는다.
+- **서버 쪽**: 판단 전용 PC 가 없으면 관문을 부르지 않고 바로 503. 관문은 Planner 전용 인스턴스라 신일 판단 실패가 다른 시민 서버 AI · NPC 대화 차단기에 닿지 않는다 (A안).
 
 ## 5. 환경변수 · 설정
 
@@ -116,28 +128,52 @@ EC2 호스트 loopback 에 닿으려면 sshd `GatewayPorts` 변경이나 컨테�
 | `app.agents.ai-citizen.relay.player-ids` (`APP_AGENTS_AI_CITIZEN_RELAY_PLAYER_IDS`) | 없음 | 허락한 시민 UUID (쉼표) |
 | `app.agents.ai-citizen.relay.model` | `qwen3:8b` | 고정 모델 (다른 이름 요청은 400) |
 | `app.agents.ai-citizen.relay.timeout-ms` | 15000 | 릴레이 대답 제한 (1~30초) |
-| `app.npc.mode` (`NPC_MODE`) | `direct` | **`relay` 여야** 릴레이 줄이 있다 (아니면 503 `MODEL_UNAVAILABLE`) |
-| `app.worker.credentials` (`WORKER_CREDENTIALS`) | 없음 | 기존 PC 인증 (값은 출력하지 않음) |
+| `app.npc.mode` (`NPC_MODE`) | 로컬 `direct` · 운영 프로필 `relay` | **`relay` 여야** 릴레이가 있다 (운영은 이미 relay — 2026-11-12 읽기 전용 확인) |
+| `app.worker.credentials` (`WORKER_CREDENTIALS`) | 없음 | PC 인증 `id:비밀,id:비밀` (값은 출력하지 않음). 운영에 4개 등록돼 있음 |
 
-GPU PC (`.env`, 기존 relay.py 그대로): `NPC_RELAY_SERVER=https://<게임 서버>` · `WORKER_CREDENTIALS=<서버와 같은 값>` · Ollama 에 `qwen3:8b`.
+판단 전용 PC (relay.py 환경 · `.env`):
+
+| 변수 | 값 |
+|---|---|
+| `NPC_RELAY_SERVER` | `https://<게임 서버>` |
+| `WORKER_CREDENTIALS` | 서버에 등록된 `id:비밀` 하나 (B안이면 판단 전용 키) |
+| `NPC_RELAY_PLAN_ONLY` | `true` — **반드시**. 없으면 이 PC 가 NPC 대화 · 벡터 · 목소리를 가져간다 (plan 은 안 가져감) |
+| `NPC_RELAY_PLAN_WORKERS` | 1 (기본) |
+| `NPC_RELAY_NAME` | 예: `qwen-citizen` (관리자 NPC 릴레이 목록 · 로그에 보이는 이름) |
+| `NPC_RELAY_LOCK_PORT` | 같은 PC 에 NPC 용 relay.py 도 켤 때만 다른 값 (권하지 않음 — 13-3) |
+| Ollama | `qwen3:8b` 가 있어야 함 |
+
+### 5-1. 판단 전용 인증 키 (B안 — 설정 방법만, 이번에 만들거나 적용하지 않음)
+
+판단 전용 PC 에 기존 NPC 용 키를 같이 쓰면, 키를 바꾸거나 막을 때 NPC 용 PC 도 같이 끊긴다. 판단 전용 키를 따로 두면 그 키만 빼서 신일 연결만 끊을 수 있다.
+
+1. 새 비밀 만들기 (사용자 PC 에서, 화면 · 기록에 남기지 않게): 예 `py -3.11 -c "import secrets;print(secrets.token_hex(32))"` 출력을 바로 비밀 저장소에 옮긴다.
+2. 운영 서버 백엔드 런타임 환경(`/srv/s15p31b206/backend/.env.runtime` 의 `WORKER_CREDENTIALS`)에 **기존 항목은 그대로 두고** `,qwen-citizen:<새 비밀>` 을 덧붙인다
+   (편집 전 파일 백업, 값은 출력하지 않음). 백엔드 재시작(기존 배포 · 활성화 절차) 뒤 반영.
+3. 판단 전용 PC `.env` 의 `WORKER_CREDENTIALS=qwen-citizen:<새 비밀>`.
+4. 끊을 때: 2 의 항목만 지우고 백엔드 재시작 → 그 PC 의 claim 은 401, 신일은 `연결 끊김` 뒤 규칙 생활. 다른 PC 키는 영향 없음.
+5. 주의: 서버의 worker 인증은 차량 3D worker · NPC 릴레이 내부 API 전체(`/api/internal/**`)에 같은 목록을 쓴다. 판단 전용 키도 기술적으로는 그 내부 API 를 부를 수 있다
+   (판단 전용 relay.py 는 plan claim · complete · fail 만 부른다). 키별로 plan 만 허락하는 서버 제한은 이번 범위 밖이다 (12절).
 
 ## 6. 로컬 Qwen 켜기 · 끄기
 
-켜기 (PC):
+켜기 (판단 전용 PC):
 1. `ollama list` 에 `qwen3:8b` 확인 (없으면 `ollama pull qwen3:8b` — 사용자가 직접).
-2. `py -3.11 npc-relay/relay.py` (또는 로컬 서버를 켜면 같이 켜짐). 로그 `NPC 릴레이 시작` · 서버 로그 `NPC 릴레이 연결됨: <PC 이름> kind=chat`.
+2. 이 브랜치 이후 판의 `npc-relay/relay.py` 를 `NPC_RELAY_PLAN_ONLY=true` 로 켠다: `py -3.11 npc-relay/relay.py`.
+   로그 `AI 시민 판단(plan) 전용: 판단 1 · NPC 대화 · 말 벡터 · 목소리는 받지 않음` · `plan 받을 수 있음: plan` · 서버 로그 `NPC 릴레이 연결됨: <이름> kind=plan`.
+   **로컬 서버(bootRun)를 켜면 같이 켜지는 NPC 용 relay.py(`LocalNpcRelayLauncher`)와는 다르다** — 그쪽은 NPC 대화용이다.
 3. 신일 실행기 로그에 `복구 확인 중` → `연결 복구` 가 뜨면 다음 판단부터 Shadow 기록이 이어진다 (최대 5분 + 판단 한 번).
 
-끄기 (PC): relay.py 를 끈다 (Ctrl+C). 30초 안에 서버가 PC 없음으로 보고, 신일은 다음 판단에서 `연결 끊김` 한 줄 뒤 규칙으로만 산다.
-Ollama 를 끌 필요는 없다 (다른 프로그램이 쓸 수 있으니 그대로 둔다).
+끄기: 판단 전용 relay.py 를 끈다 (Ctrl+C). 30초 안에 서버가 판단 PC 없음으로 보고, 신일은 다음 판단에서 `연결 끊김` 한 줄 뒤 규칙으로만 산다.
+Ollama 를 끌 필요는 없다 (다른 프로그램이 쓸 수 있으니 그대로 둔다). NPC 대화 · 다른 시민 판단은 켜고 끌 때 모두 영향이 없다.
 
 ## 7. 기본 OFF 와 SHADOW 준비 (운영)
 
 1. 이 MR 머지 · 배포 (백엔드 · 실행기). 배포만으로는 아무것도 바뀌지 않는다 (서버 `relay.enabled=false`, 실행기 OFF).
 2. 신일 계정 · 카드 확인 (기존 관리자 카드 등록 경로). UUID 를 기록한다.
-3. 서버: `APP_AGENTS_AI_CITIZEN_RELAY_ENABLED=true` · `APP_AGENTS_AI_CITIZEN_RELAY_PLAYER_IDS=<신일 UUID>` · `NPC_MODE=relay` 확인 → 백엔드 재시작.
+3. 서버: `APP_AGENTS_AI_CITIZEN_RELAY_ENABLED=true` · `APP_AGENTS_AI_CITIZEN_RELAY_PLAYER_IDS=<신일 UUID>` (`NPC_MODE` 는 이미 relay) · (B안이면 판단 전용 키) → 백엔드 재시작.
 4. 실행기 `.env`: `AI_CITIZEN_MODE=SHADOW` · `AI_CITIZEN_PLAYER_ID=<신일 UUID>` · `AI_CITIZEN_TARGET_HOME_ID=<목표 집>` · `AI_CITIZEN_MODEL_TRANSPORT=relay` → 실행기 재시작.
-5. PC 에서 relay.py 를 켠다 (6절).
+5. 판단 전용 PC 에서 `NPC_RELAY_PLAN_ONLY=true` 로 relay.py 를 켠다 (6절). 관리자 `GET /api/v1/admin/npc/relays` 에서 그 PC 가 `kinds [plan] · slots 0`, `capacity` 가 그대로(지금 0)인지 확인.
 
 **운영 ACTIVE 는 여전히 차단**된다: relay + ACTIVE = OFF, ACTIVE 는 로컬 게임 서버 주소에서만, 서버 `app.agents.ai-citizen.active.enabled` 기본 false. 운영 ACTIVE 허용은 별도 후속 작업이다.
 
@@ -147,8 +183,8 @@ Ollama 를 끌 필요는 없다 (다른 프로그램이 쓸 수 있으니 그대
 2. 서버 `APP_AGENTS_AI_CITIZEN_RELAY_ENABLED=false` (또는 삭제) → 다음 백엔드 재시작 때 반영 (그 전에도 1 로 요청이 오지 않는다).
 3. PC relay.py 를 끈다. 이미 남은 판단 기록은 타임라인에 그대로 둔다 (지우지 않는다).
 
-운영 PC 주의: **relay.py 를 이 브랜치 판으로 갱신한 뒤** 연결한다. 예전 relay.py 는 Planner(약 11초) 시간을 NPC 대화 속도(`chatMs`)에 섞어
-서버가 그 PC 를 '느림'으로 보고 **플레이어 NPC 대화를 고정 대사로 돌린다** (10-7 발견 2).
+운영 PC 주의: 판단 전용 PC 는 **이 브랜치 이후 판 relay.py + `NPC_RELAY_PLAN_ONLY=true`** 로만 붙인다. 예전 판 relay.py 는 plan 을 가져가지 않으므로 신일 연결이 되지 않을 뿐
+NPC 동작은 바뀌지 않는다. 판단 전용 표시 없이 새 판을 켜면 그 PC 는 NPC 용 PC 가 된다 (운영 NPC 대화가 고정 대사 → LLM 으로 바뀜).
 
 ## 9. 시험 (코드)
 
@@ -261,22 +297,78 @@ Ollama 를 끌 필요는 없다 (다른 프로그램이 쓸 수 있으니 그대
 
 ## 11. 실험 종료 후 검증 순서 · 운영 연결 전 필요한 것
 
-순서: 컴파일 · 관련 테스트 (9절 완료) → 격리 서버와 로컬 Qwen 연결 (10절 완료) → 꺼짐 · 복구 시험 (10절 완료) → SHADOW 기록 확인 (10절 완료) → **사용자 확인 후 운영 연결 (미완)**.
+순서: 컴파일 · 관련 테스트 (9 · 13절 완료) → 격리 서버와 로컬 Qwen 연결 (10 · 13절 완료) → 꺼짐 · 복구 시험 (10 · 13절 완료) → SHADOW 기록 확인 (10 · 13절 완료) → **사용자 확인 후 운영 연결 (미완)**.
+
+운영 상태 (2026-11-12 읽기 전용 확인, 비밀 값 안 봄): `NPC_MODE` relay(운영 프로필 기본) · 붙은 NPC 릴레이 PC **0대** (nginx 기록상 마지막 claim 2026-11-03 18:00 KST) ·
+`WORKER_CREDENTIALS` 4개 · 실행기 `.env` 에 `AI_CITIZEN_*` 없음(OFF) · 배포된 백엔드 `0a01965e2` (이 MR 과 충돌 없음).
 
 운영 연결 전에 필요한 것 (값 · 비밀은 문서에 쓰지 않는다):
 - 이 MR 머지 · 백엔드 · 실행기 배포 (배포만으로는 동작 변화 없음 — 기본 꺼짐).
-- 운영 서버가 `NPC_MODE=relay` 인지, 지금 붙어 있는 릴레이 PC 가 누구인지 확인. relay 가 아니면 relay 로 바꾸는 것은 **모든 NPC 대화 경로가 바뀌는 변경**이라 별도 판단 필요.
-- 신일을 맡을 릴레이 PC 의 relay.py 를 이 판으로 갱신 (10-7 발견 2). 예전 판 PC 가 같은 서버에 붙어 있으면 그 PC 가 Planner 를 가져갈 수 있다.
-- GPU 8GB 에서 NPC 대화 모델(kanana)과 Qwen 이 번갈아 올라간다: Planner 한 번 뒤 다음 NPC 대화가 5~10초 늦을 수 있다. 운영 관찰 때 NPC 대화 지연을 같이 본다.
+- 판단 전용 PC: 이 판 relay.py + `NPC_RELAY_PLAN_ONLY=true` + `qwen3:8b`. **그 GPU 에서 NPC 대화 모델을 같이 돌리지 않는다** (13-3).
+- (선택) B안 판단 전용 인증 키 (5-1).
 - 운영 신일 계정 · 카드(관리자 카드 등록), UUID 를 서버 `player-ids` 와 실행기 `AI_CITIZEN_PLAYER_ID` 에.
 - 관리자 · EC2 접근 권한 (카드 등록 · `.env` 변경 · 재시작).
 
 ## 12. 미검증 · 남은 문제
 
-- **운영 연결 미검증**: 운영 서버 · 운영 nginx(HTTPS) · 운영 릴레이 PC · 운영 실행기 Docker 에서 돌려 보지 않았다. 격리는 HTTP(127.0.0.1)였다 — HTTPS 는 기존 NPC 릴레이 운영 경로와 같다는 것만 근거.
+- **운영 연결 미검증**: 운영 서버 · 운영 nginx(HTTPS) · 운영 판단 PC · 운영 실행기 Docker 에서 돌려 보지 않았다. 격리는 HTTP(127.0.0.1)였다 — HTTPS 는 기존 NPC 릴레이 운영 경로와 같다는 것만 근거.
 - SSH 터널은 고르지 않았으므로 검증 대상이 아니다 (1절).
 - relay 전송 + 여러 시민은 막아 두었다 (세연 · 진우 미연결).
-- 서버 `AgentAiGate` 장애 차단은 다른 에이전트 AI 와 공유한다. 릴레이 PC 가 없을 때는 관문을 안 거치게 했지만, PC 가 있는데 Planner 가 연달아 실패(시간 초과 등)하면 다른 에이전트 AI 도 잠깐 RULE 이 될 수 있다 (실행기 쪽이 끊김으로 바로 멈추므로 연속 5번까지 가기는 어렵다 — 단위 시험으로만 확인).
-- `/api/chat` 지연 시험에서 relay.py 는 시간 초과된 Planner 답을 36초까지 기다렸다 (relay.py 대답 제한 120초). 그동안 그 PC 의 대답 줄 하나가 묶인다.
-- 격리 실행기의 규칙 판단 일부는 서버 AI(기존 AgentMind, 로그의 `ai:` 표시)가 골랐다 — 릴레이가 켜지면 기존 기능이 원래 그렇게 동작한다. Planner 추천 실행과는 무관.
+- worker 인증은 키별로 허락 범위를 나누지 않는다 (B안 키도 내부 API 전체에 유효, 5-1).
+- 같은 GPU 에서 NPC 용 · 판단 전용 relay 를 같이 돌리면 모델 교대로 서로 느려진다 (13-3). 코드로는 막지 않고 운영 절차로 막는다.
+- 서버 시간 제한(15초)을 넘긴 판단은 relay.py 가 끝까지 기다렸다 버린다 (relay.py 대답 제한 120초). 그동안 판단 전용 PC 의 줄 하나가 묶인다 (NPC 에는 영향 없음).
+- 격리 실행기의 규칙 판단 일부는 서버 AI(기존 AgentMind, 로그의 `ai:` 표시)가 골랐다 — NPC 용 PC 가 붙어 있을 때만. Planner 추천 실행과는 무관.
 - 기존 카지노 시험 흔들림 (무관).
+
+## 13. A안 (plan 전용 작업) 재검증 (2026-11-12)
+
+### 13-1. 시험 (코드)
+
+| 시험 | 결과 |
+|---|---|
+| `NpcRelayTest` Planner 4개 새로: 판단 전용 PC 없으면 바로 실패(NPC PC 만 있어도) · 판단 전용 PC 는 NPC 자리 0 · `online()` false · NPC 대화 · 생각 · 벡터 안 받음 · plan 은 판단 전용 PC 만 (NPC PC · 예전 claim 은 못 받음) · 판단 지연 · 실패 · 줄 꽉 참 중에도 NPC 대화는 NPC PC 가 바로 처리 · NPC 자리 그대로 | 18/18 |
+| `AgentAiCitizenPlannerApiTest` 새 1개: 신일 판단 시간 초과 5번 → Planner 관문 RULE · `MODEL_SKIPPED`, **공용 AgentAiGate 상태 · 연속 실패 수는 그대로** · 다른 인스턴스 | 3/3 |
+| `test_relay.py` 새 3개: 판단 전용은 plan 줄만 · claim kinds=[plan] · 자리 0 보고 / 일반 relay.py 는 plan 줄 없음 (chat · voice · embed 만) | 26/26 |
+| 백엔드 affected-tests (`agent.*` · `npc.*`) | 첫 실행 663 중 실패 1 = `AiCitizenKangCardApiTest` — 내 새 시험 계정 이름 "신일xxxx" 가 같은 시험 DB 에서 "신일" 카드와 이름이 겹쳐 생긴 것. 이름을 바꾼 뒤 전체 재실행 **663/663 통과** (skip 6) |
+| agents 쪽 | 코드 변경 없음 (서버 API 그대로) |
+
+### 13-2. 분리 확인 (격리 · 실제 HTTP)
+
+같은 격리 구성(10절) + 판단 전용 relay.py(`NPC_RELAY_PLAN_ONLY=true`, 프록시 경유) + 호환 확인용 **master 판 relay.py**(NPC 용, Ollama 직접).
+
+| 상태 | 관리자 NPC 릴레이 (`/admin/npc/relays`) | 공용 AI 상태 (`/agent/ai-status`) | Planner 연결 | 사람의 NPC 대화 |
+|---|---|---|---|---|
+| 판단 전용 PC 만 | capacity **0** · breaker closed · `qwenplan [plan] slots 0` | **RULE · relay_offline** (지금 운영과 같음) | relayOnline true | `rest` (고정 대사) 148ms |
+| + master relay.py (NPC 용) | capacity 4 (NPC PC 만) · `npcold [chat] slots 4` · `qwenplan [plan] slots 0` | AI | relayOnline true | `talk` (LLM, NPC PC) |
+| 판단 시간 초과 직후 | breaker closed | 연속 실패 **0** | Planner 관문 AI | — |
+| 판단 PC 끊김 중 | capacity 0 · breaker closed | RULE (NPC PC 없음 · 끈 상태) · 연속 실패 0 | relayOnline false | `rest` 28ms |
+
+작업이 간 곳 (relay 로그): 판단 전용 PC = `plan` 만, master relay.py = `chat` 만 (6건). **예전 relay.py 는 plan 을 한 번도 가져가지 않음** (호환).
+
+### 13-3. 발견: 한 GPU 에서 두 relay 를 같이 돌릴 때
+
+격리 PC 는 GPU 가 하나라 NPC 용(kanana) · 판단 전용(qwen3:8b)이 같은 Ollama 를 썼다. Qwen 을 올리느라 kanana 가 내려가 판단 19.3초(서버 15초 제한 → `MODEL_TIMEOUT`, 늦은 답은 버림),
+그다음 NPC 대화가 15.2초 걸렸고 그 PC 의 NPC 속도 평균이 4초를 넘어 서버가 NPC 자리를 0 으로 봤다. **서버 코드의 연결은 없다** (NPC 차단기 closed · 공용 관문 연속 실패 0) — GPU 경합이다.
+운영은 지금 NPC PC 가 0대라 판단 전용 PC 가 GPU 를 혼자 쓴다. 나중에 NPC 용 PC 를 붙일 때는 **다른 GPU(다른 PC)** 에 붙인다.
+
+### 13-4. 연결 · 끊김 · 복구 (실제 Qwen, 판단 전용 PC)
+
+| 시각 (UTC) | 사건 | 근거 |
+|---|---|---|
+| 21:22:12 | 판단 전용 PC 로 첫 추천 WORK (13.3초, 모델 처음 올림) · 규칙 낚시 | 판단 1, `fishing:DONE:rule` |
+| 21:22 ~ 21:26 | master relay.py 붙임 → 판단 2 `MODEL_TIMEOUT` (13-3 GPU 경합) → 끊김 1줄 | 판단 2 |
+| 21:28 | master relay.py 끔 (판단 전용 PC 만) | |
+| 21:29:02 | 다음 판단 경계에서 복구 → 최신 v9 · 보유금 3,778 · 추천 BUY_PROPERTY · `끊김 146초` | 판단 4 `resumed` |
+| 21:29 ~ 21:38 | 프록시 down. 첫 실패 1건(15초) 뒤 규칙 생활 (산책 · 낚시 · 판매, 보유금 3,778 → 10,046) · 판단 2번 건너뜀 · NPC 대화 · 차단기 그대로 | 판단 5 · sep 기록 |
+| 21:38:51 | up 뒤 판매 행동을 마치고 다음 판단 경계에서 복구 확인 | 로그 |
+| 21:38:56 | 최신 v18 · 보유금 11,259 · 추천 BUY_PROPERTY · `끊김 537초 · 건너뛴 판단 2` · **응답 4.3초 (GPU 혼자)** | 판단 7 |
+
+- Shadow 안에서 나간 요청: `GET world-snapshot` 5 · `GET properties` 5 · `POST planner-model` 6 · `POST agent/decide` 5 · `GET planner-model/status` 3. 구매 · 이동 · 수입 활동 · 대출 · 실행 키 **0**. 목표 집 `AVAILABLE`, 신일 소유 자산 0.
+- 판단 5건 모두 `executedPolicy RULE` · `aiExecuted false` · 실제 규칙 행동과 correlationId 연결. 규칙 행동 시작 지연 최대 0.65ms.
+- OFF · 목표 완료 · 인증 경계는 실행기 코드가 바뀌지 않아 10절 결과를 그대로 둔다 (A안은 서버 · relay.py 만 바꿈).
+- 끝에 이번에 띄운 서버 · 실행기 · 두 relay 복사본 · 프록시 · 일회용 DB 를 모두 끄고 지움. 기존 Ollama 는 건드리지 않음.
+
+### 13-5. 판정
+
+**격리 연결 검증 PASS (A안), 운영 연결 미검증.** 판단 전용 PC 는 plan 만 가져가고 NPC 용 PC 로 세지 않으며, 신일 판단의 지연 · 실패 · 끊김이 NPC 대화 차단기와 공용 AI 관문에 닿지 않았다.
+같은 GPU 공유는 운영 절차로 막는다 (13-3).
