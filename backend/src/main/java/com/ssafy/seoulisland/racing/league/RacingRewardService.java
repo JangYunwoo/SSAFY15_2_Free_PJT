@@ -276,18 +276,25 @@ public class RacingRewardService {
 
     /**
      * 지금 보이는 칭호: 사람마다 하나.
-     * 관리자 칭호 &gt; 고른 대표 칭호 (게임 숙련 · 시즌, {@code PlayerTitleService}) &gt; 가장 최근에 받은 레이싱 칭호.
+     * 1등부자 ({@code RichestTitleService}) &gt; 관리자 칭호 &gt; 고른 대표 칭호 (게임 숙련 · 시즌, {@code PlayerTitleService})
+     * &gt; 가장 최근에 받은 레이싱 칭호.
      */
     public List<TitleView> titles(Instant now) {
         return db.sql("""
-                SELECT c.player_id, p.nickname, c.title_text, c.color, c.color_target, c.effect, NULL::timestamptz AS expires_at, TRUE AS custom, FALSE AS chosen
+                WITH rich AS (SELECT player_id FROM richest_title WHERE player_id IS NOT NULL)
+                SELECT r.player_id, p.nickname, r.title_text, r.color, r.color_target, r.effect, NULL::timestamptz AS expires_at, TRUE AS custom, FALSE AS chosen
+                  FROM richest_title r JOIN players p ON p.id = r.player_id
+                UNION ALL
+                SELECT c.player_id, p.nickname, c.title_text, c.color, c.color_target, c.effect, NULL::timestamptz, TRUE, FALSE
                   FROM player_custom_titles c JOIN players p ON p.id = c.player_id
+                 WHERE NOT EXISTS (SELECT 1 FROM rich WHERE rich.player_id = c.player_id)
                 UNION ALL
                 SELECT r.player_id, p.nickname, t.label, COALESCE(t.color, ?), 'TITLE', 'NONE', NULL::timestamptz, FALSE, TRUE
                   FROM player_representative_title r
                   JOIN player_titles t ON t.player_id = r.player_id AND t.code = r.code
                   JOIN players p ON p.id = r.player_id
                  WHERE NOT EXISTS (SELECT 1 FROM player_custom_titles c WHERE c.player_id = r.player_id)
+                   AND NOT EXISTS (SELECT 1 FROM rich WHERE rich.player_id = r.player_id)
                 UNION ALL
                 SELECT recent.player_id, recent.nickname, recent.label, '#6f4300', 'TITLE', 'SHINE', recent.expires_at, FALSE, FALSE
                   FROM (
@@ -296,6 +303,7 @@ public class RacingRewardService {
                      WHERE r.kind = 'title' AND (r.expires_at IS NULL OR r.expires_at > ?)
                        AND NOT EXISTS (SELECT 1 FROM player_custom_titles c WHERE c.player_id = r.player_id)
                        AND NOT EXISTS (SELECT 1 FROM player_representative_title c WHERE c.player_id = r.player_id)
+                       AND NOT EXISTS (SELECT 1 FROM rich WHERE rich.player_id = r.player_id)
                      ORDER BY r.player_id, r.granted_at DESC
                   ) recent
                 """).params(CHOSEN_TITLE_COLOR, utc(now)).query((rs, i) -> new TitleView(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),

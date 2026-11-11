@@ -67,6 +67,7 @@ export class Life {
     this.forcedNext = null;
     this.startJitterMs = 20_000; // 관리자 일괄 지시를 받은 에이전트들이 0~20초 사이에 따로 출발
     this.residentFishingWater = null; // 지정된 물 종류에서 실제 낚시·판매를 반복하는 상주 인원
+    this.shadow = null;    // AI 시민 Shadow 관찰자 (ai-citizen/shadow.mjs). 없으면 기존 동작 그대로
     // 스케줄러 (4단계): 관리자 지시 · 약속 · 퀘스트 · 멈춤 풀기를 우선순위 줄로 받는다
     this.agenda = new Agenda({ now, log });
     this.locks = locks ?? new ResourceLocks();
@@ -349,8 +350,8 @@ export class Life {
   }
 
   /** 행동 하나를 평가기에 남기며 끝까지 한다 (telemetry.mjs). 결과 { ok?, failure?, coins, summary } */
-  async tracked(activity, source, run, { dedupeKey = null, decisionId = null, recoveredFrom = null } = {}) {
-    const action = this.tracker?.begin(activity, { source, dedupeKey, decisionId, recoveredFrom, worldStateVersion: this.worldVersion?.() ?? null }) ?? null;
+  async tracked(activity, source, run, { dedupeKey = null, decisionId = null, recoveredFrom = null, correlationId = null } = {}) {
+    const action = this.tracker?.begin(activity, { source, dedupeKey, decisionId, recoveredFrom, correlationId, worldStateVersion: this.worldVersion?.() ?? null }) ?? null;
     this.action = action;
     const startedAt = this.now();
     let result;
@@ -405,9 +406,13 @@ export class Life {
   async next() {
     let task = this.agenda.take();
     if (!task) {
-      const choice = await this.choose();
+      let choice = await this.choose();
+      // AI 시민 3단계 Shadow Mode (ai-citizen/shadow.mjs): 관찰자는 규칙 선택을 그대로 돌려주고 AI 추천은 기록만 한다.
+      // 관찰자가 없으면(OFF · 강신일 아님) 이 줄은 아무것도 하지 않는다. correlationId 로 실제 행동 기록과 판단 기록을 잇는다
+      const correlationId = this.shadow ? this.shadow.newCorrelationId() : null;
+      if (this.shadow) choice = this.shadow.observe(choice, { correlationId });
       this.log(`할 일: ${choice.pick} (${choice.by}: ${choice.why})`);
-      task = { kind: choice.pick, priority: choice.pick === 'explore' ? PRIORITY.FREE : PRIORITY.DAILY, args: {}, key: null,
+      task = { kind: choice.pick, correlationId, priority: choice.pick === 'explore' ? PRIORITY.FREE : PRIORITY.DAILY, args: {}, key: null,
         source: ['ai', 'admin'].includes(choice.by) ? choice.by : 'rule', attempts: 0, maxAttempts: 1,
         interruptible: ['fishing', 'explore'].includes(choice.pick), resources: ['farming', 'shopping', 'home_buy', 'home_life', 'casino', 'casino_fund'].includes(choice.pick) ? ['body', 'wallet'] : ['body'],
         timeoutMs: TIMEOUT_MS[choice.pick] ?? 30 * 60_000, decisionId: choice.decisionId };
@@ -434,7 +439,7 @@ export class Life {
     let result;
     try {
       result = await this.tracked(activity, task.source ?? 'rule', () => this.perform(task),
-        { decisionId: task.decisionId ?? null, recoveredFrom: task.recoveredFrom ?? null });
+        { decisionId: task.decisionId ?? null, recoveredFrom: task.recoveredFrom ?? null, correlationId: task.correlationId ?? null });
     } finally {
       this.task = null;
       this.deadline = Infinity;

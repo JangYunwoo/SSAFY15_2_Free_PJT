@@ -61,6 +61,7 @@ import { ShopOccupancy, Shopping } from './shopping.mjs';
 import { PLACES, releaseAllSpots } from './places.mjs';
 import { CarMarket } from './carmarket.mjs';
 import { Home } from './home.mjs';
+import { shadowObserverFor } from './ai-citizen/shadow.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -189,6 +190,9 @@ class Agent {
     // 11단계: 카지노 참여 성향 · 다른 유저 화면에 보였다는 기록
     // 2026-11-07 생활 동선 4: 강원아일랜드 카지노까지 실제로 가고, 적극적 성향은 돈이 떨어지면 낚시 · 카트 판매로 모아서 돌아간다
     //  최소 생활 자금 · 일일 손실 한도 · 재방문 대기 · 순환 낚시 횟수는 config.json "casino"
+    // AI 시민 3단계 Shadow Mode: AI_CITIZEN_MODE=SHADOW 이고 계정이 AI_CITIZEN_PLAYER_ID(강신일) 일 때만 AI 추천을 기록한다.
+    // 기본 OFF · ACTIVE 는 OFF 로 처리 → 관찰자 null 이면 기존 동작 그대로. 관찰자는 멱등 키 없는 읽기 + 판단 기록만 쓴다
+    this.life.shadow = shadowObserverFor({ api: (method, path, body) => this.http(method, path, body), card, log: (m) => log(this.who, m) });
     this.life.casino = new Casino({ card, api, log: (m) => log(this.who, m), coins: () => this.farm.coins, budget: this.budget,
       setCoins: (n) => { this.farm.coins = n; }, settings: config.casino, places: PLACES, useSpots: true });
     // 2026-11-07 생활 동선 1: 가구는 가구점 안에 들어가서 산다 (큰 결정 루프는 가구를 몰래 사지 않음)
