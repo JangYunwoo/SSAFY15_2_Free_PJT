@@ -77,6 +77,20 @@ final class AgentShadowRecord {
         if (in.get("replan") instanceof Map<?, ?> rp) out.put("replan", replan(cast(rp)));
         // 6단계 목표 변경: 목표 대신 허락한 대안 집을 고름
         if (in.get("targetSwitch") instanceof Map<?, ?> ts) out.put("targetSwitch", targetSwitch(cast(ts)));
+        // 로컬 Qwen 연결: 판단 때 모델 연결 상태 (설정 모드와 별개) · 복구 뒤 첫 판단인지 · 끊긴 동안 건너뛴 판단 수
+        if (in.get("link") instanceof Map<?, ?> lk) out.put("link", link(cast(lk)));
+        return out;
+    }
+
+    private static Map<String, Object> link(Map<String, Object> l) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("transport", code(l.get("transport")));
+        out.put("state", code(l.get("state")));
+        out.put("resumed", Boolean.TRUE.equals(l.get("resumed")));
+        out.put("downMs", nonNegative(l.get("downMs")));
+        out.put("skippedWhileDown", nonNegative(l.get("skippedWhileDown")));
+        out.put("failureCode", code(l.get("failureCode")));
+        out.put("staleDiscarded", nonNegative(l.get("staleDiscarded")));
         return out;
     }
 

@@ -1,6 +1,8 @@
 package com.ssafy.seoulisland.npc;
 
+import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /** NPC 대사를 만드는 LLM. 실제 구현은 {@link OllamaNpcLlm}, 테스트는 가짜를 넣는다 */
@@ -51,6 +53,21 @@ interface NpcLlm {
 
     default boolean voiceSlow(String kind) {
         return voiceSlow();
+    }
+
+    /**
+     * AI 시민 Planner 작업 (docs/agents/ai-citizen-local-qwen-connection.md): 부르는 쪽이 정한 모델 · JSON Schema · 옵션으로 한 번 묻는다.
+     * job 은 Ollama /api/chat 칸(model · modelFamily · keepAlive · format · options)만. 기본은 받지 않는다 — relay 모드(GPU PC)만 한다.
+     *
+     * @throws NpcLlmException 받는 PC 없음 · 시간 초과 · 줄 꽉 참 · 실패
+     */
+    default String plan(List<Message> messages, Map<String, Object> job, Duration timeout) {
+        throw new NpcLlmException("이 LLM 은 시민 Planner 작업을 받지 않음 (relay 모드만)", null);
+    }
+
+    /** 지금 Planner 작업을 받을 PC 가 붙어 있나. 기본은 아니다 */
+    default boolean planReady() {
+        return false;
     }
 
     /** 모델을 미리 메모리에 올려 둔다 (첫 대답이 늦지 않게). 기본은 아무것도 안 함 */

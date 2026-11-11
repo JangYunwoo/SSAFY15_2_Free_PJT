@@ -113,13 +113,20 @@ export function ollamaClient({ base = DEFAULT_BASE, model, timeoutMs = TIMEOUT_M
       return { model, digest: m.digest, parameterSize: m.details?.parameter_size ?? null, quantization: m.details?.quantization_level ?? null,
         ollamaVersion: version, format: format === 'schema' ? 'home-plan-v1 JSON Schema (입력마다)' : format, think, options };
     },
-    async chat(messages, { schema = null } = {}) {
+    async chat(messages, { schema = null, signal = null } = {}) {
       // 8단계: 같은 실행기 안 여러 시민의 요청을 한 번에 하나씩 (GPU 8GB 에서 동시 로딩 · 경합 없이). 시간 제한은 차례가 온 뒤부터
-      return serially(root, () => this.chatNow(messages, { schema }));
+      return serially(root, () => this.chatNow(messages, { schema, signal }));
     },
-    async chatNow(messages, { schema = null } = {}) {
+    /** 연결 확인 (ModelLink 복구 확인): 모델 목록에 이 모델이 있으면 true. 질문은 보내지 않는다 */
+    async probe({ signal } = {}) {
+      const r = await fetchImpl(`${root}/api/tags`, { signal }).catch((e) => { throw Object.assign(e, { code: 'MODEL_UNAVAILABLE' }); });
+      if (!r.ok) return false;
+      return !!(await r.json()).models?.some((x) => x.name === model || x.model === model);
+    },
+    async chatNow(messages, { schema = null, signal = null } = {}) {
       const ctl = new AbortController();
       const timer = setTimeout(() => ctl.abort(), timeoutMs);
+      if (signal) { if (signal.aborted) ctl.abort(); else signal.addEventListener('abort', () => ctl.abort(), { once: true }); } // 연결 관리자의 취소
       const fmt = format === 'schema' ? schema : format;
       try {
         const r = await fetchImpl(`${root}/api/chat`, { method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json' },
@@ -150,6 +157,55 @@ export function serially(key, task) {
 /** 2단계 PASS 설정 그대로의 클라이언트 (Shadow Mode 기본값) */
 export function plannerClient({ base = DEFAULT_BASE, model = DEFAULT_MODEL, timeoutMs = TIMEOUT_MS, fetchImpl = fetch } = {}) {
   return ollamaClient({ base, model, timeoutMs, fetchImpl, format: 'schema', think: false, options: MODEL_OPTIONS });
+}
+
+// ---------- 운영 연결: 게임 서버 → NPC 릴레이 → GPU PC 의 Ollama ----------
+
+/** 실행기가 모델에 닿는 방법. direct = 이 PC(127.0.0.1)의 Ollama (격리 로컬), relay = 게임 서버의 Planner 연결 (운영) */
+export const MODEL_TRANSPORTS = Object.freeze(['direct', 'relay']);
+export const RELAY_PATH = '/api/v1/agent/ai-citizen/planner-model';
+export const RELAY_STATUS_PATH = '/api/v1/agent/ai-citizen/planner-model/status';
+/** relay 클라이언트가 부를 수 있는 요청 전부 (게임 쓰기 API 없음) */
+export const RELAY_ALLOWED_CALLS = Object.freeze([`POST ${RELAY_PATH}`, `GET ${RELAY_STATUS_PATH}`]);
+
+/** 서버 응답 → 코드 (연결 실패와 모델 실패를 나눈다) */
+export function relayCodeOf(res) {
+  if (!res || !res.status) return 'MODEL_UNAVAILABLE';
+  const code = String(res.json?.code ?? '');
+  if (res.status === 401 || res.status === 403) return 'MODEL_AUTH';
+  if (code === 'MODEL_TIMEOUT') return 'MODEL_TIMEOUT';
+  if (code === 'MODEL_ERROR') return 'MODEL_ERROR';
+  if (code === 'MODEL_BUSY' || code === 'MODEL_SKIPPED') return 'MODEL_BUSY'; // 줄 · 분당 상한 · 장애 차단으로 이번만 건너뜀 (연결은 그대로)
+  if ([404, 429, 502, 503, 504].includes(res.status)) return 'MODEL_UNAVAILABLE';
+  return 'MODEL_ERROR';
+}
+
+/**
+ * 운영 실행기용 Planner 클라이언트 (plannerClient 와 같은 모양: model · chat · probe). 모델 원문은 반환 값으로만 넘기고 저장하지 않는다.
+ * 인증은 실행기가 이미 로그인한 에이전트 세션 (새 비밀 없음). 모델 · 옵션은 서버가 고정 (qwen3:8b · temperature 0 · seed 42 · think false).
+ * @param {(method:string, path:string, body?:object) => Promise<{ok:boolean,status:number,json:any}>} api 실행기 http (RELAY_ALLOWED_CALLS 만 보낸다)
+ */
+export function relayPlannerClient({ api, model = DEFAULT_MODEL, promptVersion = PROMPT_VERSION } = {}) {
+  if (typeof api !== 'function') throw new Error('relay 연결에는 게임 서버 api 가 필요합니다');
+  const call = async (method, path, body) => {
+    if (!RELAY_ALLOWED_CALLS.includes(`${method} ${path}`)) throw Object.assign(new Error(`relay 클라이언트는 ${method} ${path} 를 부르지 않습니다`), { code: 'MODEL_ERROR' });
+    try { return await api(method, path, body); } catch { return null; } // 네트워크 실패 = 연결 끊김
+  };
+  return {
+    model, format: 'schema', think: false, options: MODEL_OPTIONS, transport: 'relay',
+    async probe() {
+      const r = await call('GET', RELAY_STATUS_PATH);
+      if (!r?.ok) throw Object.assign(new Error(`status ${r?.status ?? 'network'}`), { code: relayCodeOf(r) });
+      return r.json?.relayOnline === true && r.json?.gateMode !== 'RULE';
+    },
+    async chat(messages, { schema = null } = {}) {
+      const r = await call('POST', RELAY_PATH, { model, promptVersion, messages, format: schema });
+      if (!r?.ok) throw Object.assign(new Error(`relay ${r?.status ?? 'network'} ${r?.json?.code ?? ''}`.trim()), { code: relayCodeOf(r) });
+      let text = typeof r.json?.content === 'string' ? r.json.content : '';
+      while (END_TOKENS.test(text)) text = text.replace(END_TOKENS, '');
+      return text;
+    },
+  };
 }
 
 // ---------- 한 번 묻고 검증 ----------
@@ -188,9 +244,10 @@ export async function askPlanner(input, client, { lure = null, currentWorldState
   if (input.fallback) verdict = gate(null, input);
   while (!input.fallback) {
     const t0 = now();
-    let text = null, code = null;
+    let text = null, code = null, noRetry = false;
     modelCalls++;
-    try { text = await client.chat(messages, { schema }); } catch (e) { code = e.code ?? 'MODEL_ERROR'; }
+    // noRetry: 연결 관리자(model-link.mjs)가 연결 실패 · 늦은 답으로 판정한 오류 — 같은 판단에서 다시 묻지 않는다 (긴 타임아웃 반복 방지)
+    try { text = await client.chat(messages, { schema }); } catch (e) { code = e.code ?? 'MODEL_ERROR'; noRetry = e.noRetry === true; }
     latencyMs += now() - t0;
     if (code) { verdict = { executed: false, fallback: 'RULE', code }; proposed = null; }
     else {
@@ -200,7 +257,7 @@ export async function askPlanner(input, client, { lure = null, currentWorldState
     }
     text = null; // 원문은 여기서 버린다
     attemptCodes.push(verdict.code ?? 'MODEL_ERROR');
-    if (!verdict.code || verdict.code === 'DRY_RUN' || !STRUCTURAL.has(verdict.code) || retries >= maxRetries) break;
+    if (!verdict.code || verdict.code === 'DRY_RUN' || noRetry || !STRUCTURAL.has(verdict.code) || retries >= maxRetries) break;
     retries++;
     messages = retryMessages(base, verdict);
   }

@@ -271,6 +271,53 @@ class NpcRelay implements NpcLlm {
         return content instanceof String s ? s : "";
     }
 
+    /**
+     * AI 시민 Planner 전용 작업 종류 (docs/agents/ai-citizen-local-qwen-connection.md A안). NPC 작업(chat · stt · tts · embed)과 섞이지 않는다:
+     * 판단 전용 relay.py(NPC_RELAY_PLAN_ONLY)만 kinds=[plan] 으로 가져가고, NPC 릴레이 · 예전 릴레이는 plan 을 달라고 하지 않는다.
+     * plan 만 하는 PC 는 NPC 대화 자리({@link #capacity()}) · NPC 릴레이 연결({@link #online()} · ALL_KINDS)로 세지 않는다.
+     */
+    static final String PLAN_KIND = "plan";
+
+    /** 릴레이 PC 가 Planner 작업을 알아보는 표시 (relay.py planner(), 예전 판 호환) */
+    static final String PLAN_PURPOSE = "ai_citizen_planner";
+
+    /** Planner 작업이 덮어쓸 수 있는 칸 (그 밖의 칸은 버린다) */
+    static final Set<String> PLAN_KEYS = Set.of("model", "modelFamily", "keepAlive", "format", "options");
+
+    /** Planner 줄에 동시에 기다릴 수 있는 작업 수 (넘으면 바로 거절 — 판단 요청이 쌓이지 않게) */
+    static final int PLAN_MAX = 2;
+
+    /**
+     * AI 시민 Planner: plan 작업으로 넣는다. plan 을 받는 PC 가 없으면 기다리지 않고 바로 실패.
+     * job 의 모델 · 형식 · 옵션이 기본값을 덮는다 ({@link #payload}). 메시지 · 대답은 로그에 남기지 않는다.
+     */
+    @Override
+    public String plan(List<Message> messages, Map<String, Object> job, Duration timeout) {
+        if (!online(PLAN_KIND, null)) {
+            throw new NpcLlmException("판단 전용 릴레이 PC 가 연결돼 있지 않음 (plan)", null);
+        }
+        lock.lock();
+        try {
+            if (pending.stream().filter(j -> PLAN_KIND.equals(j.kind())).count() >= PLAN_MAX) {
+                throw new NpcLlmException("판단 줄이 꽉 참", null);
+            }
+        } finally {
+            lock.unlock();
+        }
+        Map<String, Object> body = new LinkedHashMap<>(job == null ? Map.of() : job);
+        body.keySet().retainAll(PLAN_KEYS);
+        body.put("messages", List.copyOf(messages));
+        body.put("purpose", PLAN_PURPOSE);
+        Object content = submit(PLAN_KIND, body, timeout).get("content");
+        return content instanceof String s ? s : "";
+    }
+
+    /** 판단 전용 PC(kinds 에 plan)가 붙어 있나. NPC 대화 PC · 자리 · 느림 판정과 상관없다 */
+    @Override
+    public boolean planReady() {
+        return online(PLAN_KIND, null);
+    }
+
     /** 말 벡터 작업 (embed: { text, model } → { vector }). 하는 릴레이가 없거나 실패하면 빈 값 → 모범 대답 없이 대답 */
     @Override
     public Optional<float[]> embed(String text) {

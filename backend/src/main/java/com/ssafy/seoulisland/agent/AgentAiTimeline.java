@@ -165,6 +165,8 @@ public class AgentAiTimeline {
         c.put("fallback", s.get("fallback"));
         c.put("replan", s.get("replan"));
         c.put("targetSwitch", s.get("targetSwitch"));
+        // 로컬 Qwen 연결: 판단 때 모델 연결 상태 (설정 모드와 별개) · 복구 뒤 첫 판단 · 끊긴 시간 · 건너뛴 판단 (옛 기록은 null)
+        c.put("modelLink", s.get("link"));
         Map<String, Object> r = new LinkedHashMap<>();
         r.put("outcome", outcome);
         r.put("failureCode", failureCode);
