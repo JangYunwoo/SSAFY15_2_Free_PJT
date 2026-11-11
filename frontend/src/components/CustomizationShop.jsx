@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CUSTOM_ITEMS, slotItems, WEAR_SLOTS, SHOP_TABS, SWIM_TAB, tabItems, tabSlot, BARE, CLINIC_PARTS, SLOT_ICON as icons, wearPatch } from '../data/customization.js';
-import FurniturePreview, { keepFurniturePanelSize } from './FurniturePreview.jsx';
+import FurniturePreview from './FurniturePreview.jsx';
+import ShopPurchaseLayout from './ShopPurchaseLayout.jsx';
 import ItemIcon from './ItemIcon.jsx';
 import CATALOG, { furnitureImage, inFurnitureCategory } from '../data/catalog.js';
 import FurnitureCategoryTabs, { useFurnitureCategory } from './FurnitureCategoryTabs.jsx';
@@ -139,17 +140,7 @@ function ItemShop({ engine, player, kind, onTry }) {
       {slot === 'furniture' ? <FurnitureCategoryTabs items={shown} value={category} onChange={setCategory} />
       : <div className="shop-tabs">{choices.map((id) => <button key={id} className={`chip${slot === id ? ' on' : ''}`} onClick={() => { setSlot(id); if (face) setSelected(trial[id] || null); else { setSelected(null); engine.previewLook({}); } }}>{t(slotKey(id))}</button>)}</div>}
       {slot === 'hairColor' ? <HairColors engine={engine} player={player} /> : <>
-      <div className="item-grid">{shown.filter(slot === 'furniture' ? inFurnitureCategory(category) : Boolean).map((item) => {
-        const count = player.inventory[item.id] || 0, wearing = player.look[item.slot] === item.id;
-        // 카드 그림: 가구는 그린 PNG (논현 가구점) · 그림이 없는 가구(트로피 등)는 3D 모형을 찍은 아이콘
-        return <button key={item.id} className={`item-card${selected === item.id ? ' sel' : ''}`} onClick={(event) => {
-          if (slot === 'furniture') keepFurniturePanelSize(event);
-          setSelected(item.id);
-          if (face) tryOn({ ...trial, [slot]: item.id });
-          else if (slot !== 'furniture') engine.previewLook(wearPatch(item.slot, item.id, player.look));
-        }}>{WEAR_TABS.includes(slot) || slot === 'hairItem' || (slot === 'furniture' && !furnitureImage(item)) ? <ItemIcon id={item.id} fallback={icons[slot]} /> : face ? <Portrait look={{ ...normalizeLook(player.look), ...item.patch, hat: 'none' }} size={56} part={FACE_PART[slot]} /> : <span className="item-icon">{furnitureImage(item) ? <img src={furnitureImage(item)} alt="" draggable={false} /> : icons[slot]}</span>}<b>{nameOf(item)}</b><span>{t('shopNyang', { amount: item.price })}</span><em>{wearing ? t('shopItemWearing') : count ? t('shopOwnedCount', { count }) : t('shopNotOwned')}</em></button>;
-      })}</div>
-      {ownedOnly && !list.some((it) => player.inventory[it.id]) && <p>{t('shopItemNoneOwned')}</p>}
+      <ShopPurchaseLayout details={selected && <>
       {slot === 'furniture' && selected && <FurniturePreview itemId={selected} />}
       {selected && (() => {
         const item = CUSTOM_ITEMS[selected], count = player.inventory[selected] || 0;
@@ -161,6 +152,18 @@ function ItemShop({ engine, player, kind, onTry }) {
           {kind === 'homeEdit' && <button className="btn green" disabled={count <= placed} onClick={() => engine.startPlacing(item.id)}>{t('shopItemPlaceLeft', { count: count - placed })}</button>}
         </div>;
       })()}
+      </>}>
+      <div className="item-grid">{shown.filter(slot === 'furniture' ? inFurnitureCategory(category) : Boolean).map((item) => {
+        const count = player.inventory[item.id] || 0, wearing = player.look[item.slot] === item.id;
+        // 카드 그림: 가구는 그린 PNG (논현 가구점) · 그림이 없는 가구(트로피 등)는 3D 모형을 찍은 아이콘
+        return <button key={item.id} className={`item-card${selected === item.id ? ' sel' : ''}`} onClick={() => {
+          setSelected(item.id);
+          if (face) tryOn({ ...trial, [slot]: item.id });
+          else if (slot !== 'furniture') engine.previewLook(wearPatch(item.slot, item.id, player.look));
+        }}>{WEAR_TABS.includes(slot) || slot === 'hairItem' || (slot === 'furniture' && !furnitureImage(item)) ? <ItemIcon id={item.id} fallback={icons[slot]} /> : face ? <Portrait look={{ ...normalizeLook(player.look), ...item.patch, hat: 'none' }} size={56} part={FACE_PART[slot]} /> : <span className="item-icon">{furnitureImage(item) ? <img src={furnitureImage(item)} alt="" draggable={false} /> : icons[slot]}</span>}<b>{nameOf(item)}</b><span>{t('shopNyang', { amount: item.price })}</span><em>{wearing ? t('shopItemWearing') : count ? t('shopOwnedCount', { count }) : t('shopNotOwned')}</em></button>;
+      })}</div>
+      {ownedOnly && !list.some((it) => player.inventory[it.id]) && <p>{t('shopItemNoneOwned')}</p>}
+      </ShopPurchaseLayout>
       {face && trying.length > 0 && <div className="shop-foot">
         <span className="shop-sel">{t('shopItemTrying', { names: trying.map(nameOf).join(' · ') })}</span>
         <button className="btn" onClick={() => { setTrial({}); setSelected(null); engine.previewLook({}); }}>{t('shopItemStopTrying')}</button>
