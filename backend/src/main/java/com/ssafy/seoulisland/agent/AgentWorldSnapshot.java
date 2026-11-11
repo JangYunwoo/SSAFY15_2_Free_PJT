@@ -48,8 +48,15 @@ public class AgentWorldSnapshot {
         this.clock = clock;
     }
 
-    /** 실행 직전 검사 요청. ledgerVersion 은 판단에 쓴 스냅샷의 sourceVersions.ledger */
-    public record PrecheckRequest(String activity, Long ledgerVersion, Integer cost, String dedupeKey, Long fencingToken) {
+    /**
+     * 실행 직전 검사 요청. ledgerVersion 은 판단에 쓴 스냅샷의 sourceVersions.ledger.
+     * propertyId(필지 parcel UUID, 선택 · 5단계): 집 구매면 서버가 실제 매물(주거용 · 판매 중 · 소유자 · 지금 가격 · 잔액)을 다시 보고,
+     * cost 가 지금 가격과 다르면 BLOCKED PRICE_CHANGED. 결제는 구매 API 가 다시 최종 검사한다.
+     */
+    public record PrecheckRequest(String activity, Long ledgerVersion, Integer cost, String dedupeKey, Long fencingToken, String propertyId) {
+        public PrecheckRequest(String activity, Long ledgerVersion, Integer cost, String dedupeKey, Long fencingToken) {
+            this(activity, ledgerVersion, cost, dedupeKey, fencingToken, null);
+        }
     }
 
     // ---------- 스냅샷 ----------
@@ -263,6 +270,27 @@ public class AgentWorldSnapshot {
             verdict = "BLOCKED";
             code = "STALE_WORLD_STATE";
         }
+        Map<String, Object> property = null;
+        if (req.propertyId() != null) {
+            UUID parcelId;
+            try {
+                parcelId = UUID.fromString(req.propertyId());
+            } catch (IllegalArgumentException e) {
+                throw new ApiProblem(400, "INVALID_PRECHECK", "propertyId 형식이 올바르지 않습니다.");
+            }
+            property = parcelFacts(playerId, parcelId);
+            String blocked = property == null ? "PROPERTY_NOT_FOUND"
+                    : !Boolean.TRUE.equals(property.get("residential")) ? "PROPERTY_NOT_RESIDENTIAL"
+                    : "MINE".equals(property.get("owner")) ? "ALREADY_OWNED"
+                    : "OTHER".equals(property.get("owner")) ? "PROPERTY_SOLD"
+                    : !"AVAILABLE".equals(property.get("status")) ? "PROPERTY_UNAVAILABLE"
+                    : req.cost() != null && ((Number) property.get("price")).longValue() != req.cost() ? "PRICE_CHANGED"
+                    : ((Number) property.get("price")).longValue() > coins ? "INSUFFICIENT_FUNDS" : null;
+            if (code == null && blocked != null) {
+                verdict = "BLOCKED";
+                code = blocked;
+            }
+        }
         if (code == null && req.cost() != null && req.cost() > coins) {
             verdict = "BLOCKED";
             code = "INSUFFICIENT_FUNDS";
@@ -270,11 +298,33 @@ public class AgentWorldSnapshot {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("verdict", verdict);
         out.put("code", code);
+        if (property != null) out.put("property", property);
         out.put("ledgerVersion", ledgerVersion);
         out.put("version", fresh.get("version"));
         out.put("coins", coins);
         out.put("checkedAt", Timestamp.from(clock.instant()).toInstant());
         return out;
+    }
+
+    /** 구매 precheck 용 매물 사실: 종류 · 판매 상태 · 지금 가격(base_price, 구매 API 가 결제하는 값) · 소유(MINE · OTHER · NONE) */
+    private Map<String, Object> parcelFacts(UUID playerId, UUID parcelId) {
+        Map<String, Object> m = db.sql("SELECT property_class, sale_status, base_price FROM property_parcels WHERE id=?").param(parcelId)
+                .query((rs, i) -> {
+                    Map<String, Object> r = new LinkedHashMap<>();
+                    r.put("propertyId", parcelId.toString());
+                    r.put("propertyClass", rs.getString(1));
+                    r.put("residential", java.util.Set.of("HOME", "APARTMENT", "OFFICETEL").contains(rs.getString(1)));
+                    r.put("status", rs.getString(2));
+                    r.put("price", rs.getLong(3));
+                    return r;
+                }).optional().orElse(null);
+        if (m == null) return null;
+        UUID owner = db.sql("""
+                SELECT oa.owner_player_id FROM property_instances pi JOIN owned_assets oa ON oa.id=pi.owned_asset_id
+                WHERE pi.parcel_id=? AND pi.released_at IS NULL
+                """).param(parcelId).query(UUID.class).optional().orElse(null);
+        m.put("owner", owner == null ? "NONE" : owner.equals(playerId) ? "MINE" : "OTHER");
+        return m;
     }
 
     // ---------- 도움 ----------
