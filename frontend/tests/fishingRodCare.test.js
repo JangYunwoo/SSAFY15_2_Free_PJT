@@ -156,3 +156,36 @@ test('a normal depleted warning does not disable free repair', async () => {
   let message='';h.fishing.message=text=>{message=text;};h.care.open();await tick();await h.care.attemptCast();
   assert.match(message,/내구도가 없어요/);assert.match(message,/5회/);assert.equal(h.view.repair.disabled,false);
 });
+
+test('depleted cast highlights repair immediately and clears the prompt when repair starts or the session closes', async () => {
+  let resolveAttempt;
+  const h=setup({rod:async()=>({...full,durability:0}),rodAttempt:()=>new Promise(resolve=>{resolveAttempt=resolve;}),repairRod:async()=>({...full,durability:0,repairing:true,remainingMs:2000})});
+  const classes=new Set();h.view.box.classList.toggle=(name,on)=>on?classes.add(name):classes.delete(name);
+  h.care.open();await tick();assert.equal(classes.has('repair-required'),false);
+  const pending=h.care.attemptCast();
+  assert.equal(classes.has('repair-required'),true);
+  assert.match(h.view.label.textContent,/수리 버튼을 눌러 주세요/);
+  assert.match(h.view.repair.textContent,/🔧 무료 수리 · 2초/);
+  resolveAttempt({...full,durability:0});await pending;
+  assert.equal(h.view.repair.disabled,false);
+  await h.care.repair();assert.equal(classes.has('repair-required'),false);
+  h.care.sync({...full,durability:0});const next=h.care.attemptCast();resolveAttempt({...full,durability:0});await next;
+  assert.equal(classes.has('repair-required'),true);
+  h.care.close();assert.equal(classes.has('repair-required'),false);
+});
+
+test('healthy and already-repairing rods never show the exhausted-cast highlight', async () => {
+  const h=setup();const classes=new Set();h.view.box.classList.toggle=(name,on)=>on?classes.add(name):classes.delete(name);
+  h.care.open();await tick();await h.care.attemptCast();assert.equal(classes.has('repair-required'),false);
+  h.care.sync({...full,durability:0,repairing:true,remainingMs:2000});await h.care.attemptCast();assert.equal(classes.has('repair-required'),false);
+});
+
+test('repair replaces the exhausted warning with progress and completion, preserving active restrictions', async () => {
+  const h=setup();const messages=[];h.fishing.message=text=>messages.push(text);
+  h.care.guest={...full,durability:0};h.care.open();await tick();await h.care.attemptCast();
+  await h.care.repair();assert.match(messages.at(-1),/수리하고 있어요/);
+  h.setTime(2000);h.care.update();await tick();assert.match(messages.at(-1),/수리가 완료/);
+  const locked=setup({rod:async()=>({...full,durability:0,restrictionRemainingMs:30000}),repairRod:async()=>({...full,durability:0,repairing:true,remainingMs:2000,restrictionRemainingMs:30000}),finishRodRepair:async()=>({...full,restrictionRemainingMs:28000})});
+  locked.fishing.message=text=>messages.push(text);locked.care.open();await tick();await locked.care.repair();locked.setTime(2000);locked.care.update();await tick();
+  assert.match(messages.at(-1),/낚시 제한/);assert.doesNotMatch(messages.at(-1),/다시 낚시할 수/);
+});

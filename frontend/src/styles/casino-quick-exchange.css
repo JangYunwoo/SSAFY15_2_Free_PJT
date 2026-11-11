@@ -1,3 +1,8 @@
 .casino-quick-exchange{box-sizing:border-box;width:min(620px,calc(100vw - 24px));max-height:calc(100dvh - 32px);padding:20px;border:1px solid #b79c60;border-radius:8px;background:#202322;color:#f5edda;font:18px Jua,sans-serif;overflow:auto;overscroll-behavior:contain}
 .casino-quick-exchange::backdrop{background:#080d0cbd}.casino-quick-exchange>header{display:flex;align-items:center;justify-content:space-between;gap:16px}.casino-quick-exchange h2{margin:0;font-size:25px}.casino-quick-exchange>p{font-size:16px;line-height:1.6;color:#c6c5b3}.casino-quick-exchange button{min-height:44px;min-width:44px}.casino-quick-exchange-trigger{white-space:nowrap}
 .casino-quick-exchange :focus-visible{outline:3px solid #efd58f;outline-offset:2px}
+
+.casino-enamel-ui.casino-enamel-ui.casino-enamel-ui button.cl-wallet{padding:7px 15px;border:1px solid var(--casino-panel-line);border-radius:0;background:var(--casino-panel-surface);color:var(--casino-panel-ink);box-shadow:none;text-align:left}
+.casino-enamel-ui.casino-enamel-ui.casino-enamel-ui button.cl-wallet::before{display:none}
+.cl-wallet .specular-button__label{display:flex;align-items:center;gap:10px}
+@media(max-width:700px){.casino-enamel-ui.casino-enamel-ui.casino-enamel-ui button.cl-wallet{min-width:0;padding:6px 9px}.cl-wallet .specular-button__label{gap:5px}}

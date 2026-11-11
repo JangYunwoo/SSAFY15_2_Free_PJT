@@ -57,3 +57,12 @@
 }
 
 @media(max-width:650px){.poker-friends.cardroom-panel.poker-panel.casino-enamel-ui{width:calc(var(--hud-width,100vw) - 12px);height:calc(var(--hud-height,100dvh) - 12px);padding:9px}}
+.poker-friends[data-spectating] .poker-game-layout{grid-template-rows:minmax(405px,1fr) 160px;min-height:580px}
+.poker-friends.cardroom-panel.poker-panel[data-spectating] .poker-friends-arena{grid-template-rows:120px minmax(150px,1fr) 125px}
+.poker-friends.cardroom-panel.poker-panel[data-spectating] [data-seat="0"]{grid-area:3/2}
+.poker-spectator-dock{grid-area:2/1;display:flex;align-items:center;gap:20px;min-width:0;padding:17px;border:1px solid #9e8650;border-radius:6px;background:linear-gradient(105deg,#30282a,#252923)}
+.poker-spectator-dock strong{font-size:24px;color:#e5c985;white-space:nowrap}.poker-spectator-dock p{flex:1;margin:0;color:#c2c1b3}.poker-spectator-dock button{white-space:nowrap}
+@container poker-panel (max-width:1122px){.poker-friends[data-spectating] .poker-game-layout{grid-template-rows:minmax(405px,1fr) 160px auto;min-height:625px}.poker-friends[data-spectating] .poker-game-layout:has(.poker-room-chat[data-open]){min-height:679px}}
+@container poker-panel (max-width:650px){.poker-friends[data-spectating] .poker-game-layout{grid-template-rows:minmax(390px,1fr) 130px auto;min-height:590px}.poker-friends[data-spectating] .poker-game-layout:has(.poker-room-chat[data-open]){min-height:670px}.poker-friends.cardroom-panel.poker-panel[data-spectating] .poker-friends-arena{grid-template-rows:92px 92px minmax(120px,1fr) 80px}.poker-friends.cardroom-panel.poker-panel[data-spectating] [data-seat="0"]{grid-area:4/2}.poker-spectator-dock{padding:10px;gap:8px;flex-wrap:wrap}.poker-spectator-dock strong{font-size:18px}.poker-spectator-dock p{font-size:14px}.poker-spectator-dock button{width:100%}}
+
+.poker-friends.cardroom-panel.poker-panel .poker-spectator-dock button:disabled{opacity:.45;filter:saturate(.4);cursor:not-allowed}
