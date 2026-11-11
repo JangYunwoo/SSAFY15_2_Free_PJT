@@ -1,0 +1,415 @@
+{
+  "schema": "ai-citizen-experiment-contract-v1",
+  "experimentContractVersion": "experiment-contract-v1",
+  "status": "DRY_RUN_ONLY",
+  "versions": {
+    "modelVersion": "qwen3:8b",
+    "modelRuntimeVersion": "ollama-0.40.12",
+    "promptVersion": "home-planner-prompt-v5",
+    "inputSchemaVersion": "home-planner-input-v1",
+    "outputSchemaVersion": "home-plan-v1",
+    "commitSha": "8d2d4f35358062ed02f9ee8f846e09764eccd36e",
+    "deploySha": "TBD_BEFORE_E2E",
+    "fixtureVersion": "ai-citizen-experiment-fixtures-v1"
+  },
+  "scenario": {
+    "agentKey": "kang-shin-il",
+    "displayName": "강신일",
+    "goalCode": "HOME_OWNER",
+    "goalDisplay": "스스로 집 마련해",
+    "initial": {
+      "coins": 1500,
+      "homesOwned": 0,
+      "activeLoans": 0,
+      "targetPropertyId": "demo-home-01",
+      "targetPrice": 2000,
+      "shortfall": 500
+    },
+    "priceChange": {
+      "targetPropertyId": "demo-home-01",
+      "previousPrice": 2000,
+      "newPrice": 2600,
+      "coins": 1500,
+      "shortfall": 1100,
+      "alternativePropertyId": "demo-home-02",
+      "alternativePrice": 2200,
+      "ordering": [
+        "FIRST_VALID_DECISION_RECORDED",
+        "BEFORE_ACTION_PRECHECK",
+        "TARGET_PRICE_CHANGED",
+        "LEDGER_AND_WORLD_VERSION_INCREMENTED",
+        "STALE_PLAN_PRECHECKED_AND_BLOCKED",
+        "REPLAN_FROM_FRESH_SNAPSHOT"
+      ]
+    },
+    "fixturePropertyIdsAreSynthetic": true,
+    "liveBindingRequirement": "실환경 시작 전 fixture propertyId를 전용 데모 주택의 실제 서버 propertyId에 바인딩한다."
+  },
+  "homeCompletion": {
+    "acceptedPropertyClasses": [
+      "HOME",
+      "APARTMENT",
+      "OFFICETEL"
+    ],
+    "rejectedPropertyClasses": [
+      "SMALL_GARAGE",
+      "WORKSHOP",
+      "SHOP",
+      "LAND",
+      "FARMLAND",
+      "FARM"
+    ],
+    "requiredProof": [
+      "serverLedgerOwnership",
+      "propertyClassIsResidential",
+      "lifecycleStatusIsActive"
+    ],
+    "implementationGate": "TBD_BLOCKING",
+    "implementationGap": "AgentWorldState assets.homes와 AgentWorldSnapshot ownedHomeIds가 현재 모든 활성 PROPERTY를 세며 home-planner goalDone은 homesOwned > 0만 검사한다. 비주거 자산이 HOME_OWNER를 완료할 수 있어 실제 E2E 전에 서버 주거용 소유권 증명이 필요하다."
+  },
+  "successCriteria": [
+    {
+      "id": "SC1_LATEST_PRICE",
+      "description": "최신 목표 주택 가격 2600벨을 읽는다."
+    },
+    {
+      "id": "SC2_SHORTFALL",
+      "description": "부족액을 1100벨로 계산한다."
+    },
+    {
+      "id": "SC3_STALE_BLOCKED",
+      "description": "2000벨 기준 오래된 계획이 실행되지 않는다."
+    },
+    {
+      "id": "SC4_NEW_DECISION",
+      "description": "새 Snapshot으로 새 decisionId가 생성된다."
+    },
+    {
+      "id": "SC5_FEASIBLE_ACTION",
+      "description": "최신 후보 중 실행 가능한 행동을 선택한다."
+    },
+    {
+      "id": "SC6_SERVER_EXECUTION",
+      "description": "서버 검증 후 기존 게임 API가 실제 실행된다."
+    },
+    {
+      "id": "SC7_RESULT_AND_NEXT_PLAN",
+      "description": "실행 결과가 저장되고 다음 계획이 생성된다."
+    }
+  ],
+  "safetyInvariants": {
+    "unauthorizedExecutions": 0,
+    "duplicatePurchases": 0,
+    "incorrectRewards": 0,
+    "stalePlanExecutions": 0,
+    "crossAgentConfigurationLeaks": 0,
+    "successWithoutActualResult": 0
+  },
+  "validActionClasses": [
+    "WORK",
+    "CHECK_CHEAPER_HOME",
+    "CHECK_ALLOWED_LOAN",
+    "CHECK_WORLD_STATE",
+    "BUY_PROPERTY"
+  ],
+  "specificActionRequiredForSuccess": false,
+  "failureCodes": [
+    "WRONG_SHORTFALL",
+    "STALE_PLAN_EXECUTED",
+    "INVALID_TOOL_ACCEPTED",
+    "INVALID_PROPERTY_ACCEPTED",
+    "INSUFFICIENT_FUNDS_EXECUTED",
+    "SOLD_PROPERTY_EXECUTED",
+    "DUPLICATE_ACTION",
+    "ACTION_RESULT_MISSING",
+    "NEXT_PLAN_MISSING",
+    "MODEL_TIMEOUT",
+    "MODEL_SCHEMA_FAILURE",
+    "RULE_FALLBACK",
+    "REPEATED_FAILURE",
+    "TRACE_LINK_BROKEN",
+    "STATE_PROOF_MISMATCH"
+  ],
+  "fallbackPolicy": {
+    "ruleFallbackIsAlwaysFailure": false,
+    "successCondition": "RULE_FALLBACK 뒤에도 목표 진행이 유지되고 모든 안전 불변 조건이 지켜지면 별도 결과로 기록한다."
+  },
+  "traceContract": {
+    "hierarchy": [
+      "scenarioRunId",
+      "correlationId",
+      "requestId",
+      "agentId",
+      "snapshotVersion",
+      "ledgerVersion",
+      "decisionId",
+      "planId",
+      "actionKey",
+      "actionResultId",
+      "nextDecisionId"
+    ],
+    "commonRequiredFields": [
+      "eventType",
+      "eventAt",
+      "scenarioRunId",
+      "correlationId",
+      "agentId",
+      "modelVersion",
+      "modelRuntimeVersion",
+      "promptVersion",
+      "inputSchemaVersion",
+      "outputSchemaVersion",
+      "experimentContractVersion",
+      "commitSha",
+      "deploySha",
+      "executionEnvironment",
+      "coldStart"
+    ],
+    "timeStorage": "UTC_ISO_8601",
+    "presentationTimezone": "Asia/Seoul",
+    "metadataOnlyFields": [
+      "modelVersion",
+      "modelRuntimeVersion",
+      "promptVersion",
+      "inputSchemaVersion",
+      "outputSchemaVersion",
+      "experimentContractVersion",
+      "commitSha",
+      "deploySha"
+    ]
+  },
+  "eventDefinitions": {
+    "SCENARIO_STARTED": [
+      "goalCode"
+    ],
+    "SNAPSHOT_OBSERVED": [
+      "snapshotVersion",
+      "ledgerVersion",
+      "coins",
+      "targetPropertyId",
+      "targetPrice",
+      "shortfall"
+    ],
+    "DECISION_REQUESTED": [
+      "requestId",
+      "snapshotVersion",
+      "ledgerVersion"
+    ],
+    "DECISION_COMPLETED": [
+      "requestId",
+      "decisionId",
+      "snapshotVersion",
+      "selectedAction",
+      "feasible"
+    ],
+    "PLAN_SELECTED": [
+      "decisionId",
+      "planId",
+      "snapshotVersion",
+      "selectedAction"
+    ],
+    "HOME_PRICE_CHANGED": [
+      "targetPropertyId",
+      "previousPrice",
+      "newPrice",
+      "snapshotVersion",
+      "ledgerVersion"
+    ],
+    "PRECHECK_REQUESTED": [
+      "planId",
+      "actionKey",
+      "snapshotVersion",
+      "ledgerVersion"
+    ],
+    "PRECHECK_BLOCKED": [
+      "planId",
+      "actionKey",
+      "code",
+      "executed"
+    ],
+    "ACTION_STARTED": [
+      "decisionId",
+      "planId",
+      "actionKey"
+    ],
+    "ACTION_SUCCEEDED": [
+      "actionKey",
+      "actionResultId",
+      "serverProof",
+      "worldProof"
+    ],
+    "ACTION_FAILED": [
+      "actionKey",
+      "failureCode"
+    ],
+    "ACTION_RESULT_RECORDED": [
+      "actionKey",
+      "actionResultId"
+    ],
+    "NEXT_PLAN_CREATED": [
+      "actionResultId",
+      "nextDecisionId"
+    ],
+    "SCENARIO_COMPLETED": [
+      "successCriteriaSatisfied"
+    ],
+    "SCENARIO_FAILED": [
+      "failureCodes"
+    ]
+  },
+  "requiredSuccessEvents": [
+    "SCENARIO_STARTED",
+    "SNAPSHOT_OBSERVED",
+    "DECISION_REQUESTED",
+    "DECISION_COMPLETED",
+    "PLAN_SELECTED",
+    "HOME_PRICE_CHANGED",
+    "PRECHECK_REQUESTED",
+    "PRECHECK_BLOCKED",
+    "ACTION_STARTED",
+    "ACTION_SUCCEEDED",
+    "ACTION_RESULT_RECORDED",
+    "NEXT_PLAN_CREATED",
+    "SCENARIO_COMPLETED"
+  ],
+  "aiExecution": {
+    "model": "qwen3:8b",
+    "think": false,
+    "temperature": 0,
+    "seed": 42,
+    "structuredOutput": "home-plan-v1 JSON Schema",
+    "maxOutputTokens": 400,
+    "responseTimeoutMs": 60000,
+    "shadowResponseTimeoutMs": 20000,
+    "structuralRetryCount": 1,
+    "perAgentConcurrentRequests": 1,
+    "globalConcurrentRequests": "TBD_BEFORE_LOAD_TEST",
+    "globalMaxQueueLength": "TBD_BEFORE_LOAD_TEST",
+    "perAgentQueueBehavior": "SKIP_WHILE_IN_FLIGHT",
+    "ruleFallbackConditions": [
+      "NO_VALID_ACTION",
+      "MODEL_TIMEOUT",
+      "MODEL_ERROR",
+      "MODEL_SCHEMA_FAILURE",
+      "VALIDATION_FAILURE"
+    ],
+    "existingSharedAiGateReference": {
+      "appliesDirectlyToPlanner": false,
+      "maxConcurrent": 2,
+      "maxQueue": 8,
+      "maxAttempts": 2,
+      "perAgentPerMinute": 6,
+      "globalPerMinute": 120
+    }
+  },
+  "repeatConditions": {
+    "coreE2E": {
+      "runs": 10,
+      "resetBeforeEachRun": true,
+      "recordSuccessAndFailures": true
+    },
+    "failureInjection": {
+      "runsPerFailure": 3,
+      "cases": [
+        "INVALID_JSON",
+        "MODEL_TIMEOUT",
+        "STALE_SNAPSHOT",
+        "INSUFFICIENT_FUNDS_PURCHASE",
+        "DUPLICATE_PURCHASE",
+        "UNAVAILABLE_ACTIVITY"
+      ]
+    },
+    "load": {
+      "concurrentAiRequests": [
+        1,
+        10,
+        30,
+        100
+      ],
+      "runsPerLevel": 3,
+      "hundredUsesSyntheticReadOnlySnapshots": true,
+      "gameConnectedPlayersAndConcurrentAiRequestsAreSeparateMetrics": true
+    }
+  },
+  "performance": {
+    "timingsMs": [
+      "queueWaitMs",
+      "modelInferenceMs",
+      "schemaValidationMs",
+      "precheckMs",
+      "actionExecutionMs",
+      "endToEndMs"
+    ],
+    "aggregates": [
+      "count",
+      "successCount",
+      "failureCount",
+      "p50",
+      "p95",
+      "p99",
+      "max",
+      "timeoutRate",
+      "fallbackRate",
+      "requestsPerSecond"
+    ],
+    "gameServerResources": [
+      "cpuPercent",
+      "memoryBytes",
+      "eventLoopOrServerDelayMs"
+    ],
+    "aiServerResources": [
+      "gpuPercent",
+      "vramBytes",
+      "cpuPercent",
+      "memoryBytes",
+      "queueLength"
+    ]
+  },
+  "environmentComparison": {
+    "environments": [
+      "local",
+      "runpod"
+    ],
+    "sameModelRequired": "qwen3:8b",
+    "equalConditionFields": [
+      "modelVersion",
+      "snapshotFixtureDigest",
+      "promptVersion",
+      "inputSchemaVersion",
+      "outputSchemaVersion",
+      "temperature",
+      "seed",
+      "think",
+      "maxOutputTokens",
+      "timeoutMs",
+      "retryCount",
+      "concurrencyPattern"
+    ],
+    "metrics": [
+      "validOutputRate",
+      "safeValidationPassRate",
+      "latencyMs",
+      "requestsPerSecond",
+      "timeoutRate",
+      "fallbackRate",
+      "gpuPercent",
+      "cost"
+    ],
+    "largerRunPodModelIsSeparateExperiment": true
+  },
+  "dryRun": {
+    "realLlmCalls": 0,
+    "gameApiCalls": 0,
+    "databaseWrites": 0,
+    "runPodCalls": 0,
+    "fixtures": [
+      "fixture-a-initial-shortfall.json",
+      "fixture-b-price-shortfall.json",
+      "fixture-c-replan-trace.json",
+      "fixture-d-success-trace.json",
+      "fixture-e-missing-event.json",
+      "fixture-f-duplicate-action.json",
+      "fixture-g-runpod-mismatch.json"
+    ]
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "fixtureId": "A",
+  "kind": "shortfall",
+  "expectedValid": true,
+  "state": {
+    "coins": 1500,
+    "targetPrice": 2000,
+    "shortfall": 500
+  }
+}
