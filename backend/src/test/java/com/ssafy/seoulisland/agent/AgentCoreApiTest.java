@@ -252,6 +252,40 @@ class AgentCoreApiTest {
         verify(brain, never()).think(anyString(), anyString());
     }
 
+    @Test
+    @DisplayName("세계 상태 v2: residentialHomes 는 사는 집(HOME · APARTMENT · OFFICETEL)만 센다 — 텃밭은 homes 에만 (AI 시민 3B 관찰)")
+    void 세계상태_사는집() {
+        String a = agent("코어사는집");
+        UUID id = player(a);
+        String tag = UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        UUID farm = parcel("T3B-F-" + tag, "FARM", "FARM");
+        UUID house = parcel("T3B-H-" + tag, "HOME", "HANOK");
+        own(id, farm);
+        Res s = api().send("GET", "/api/v1/agent/world-snapshot", null, a);
+        assertThat(s.status()).isEqualTo(200);
+        assertThat(((Number) s.child("economy").get("homes")).longValue()).as("부동산 전체").isEqualTo(1L);
+        assertThat(((Number) s.child("economy").get("residentialHomes")).longValue()).as("텃밭은 사는 집이 아니다").isZero();
+        own(id, house);
+        Res after = api().send("GET", "/api/v1/agent/world-snapshot", null, a);
+        assertThat(((Number) after.child("economy").get("homes")).longValue()).isEqualTo(2L);
+        assertThat(((Number) after.child("economy").get("residentialHomes")).longValue()).isEqualTo(1L);
+    }
+
+    private UUID parcel(String code, String propertyClass, String exterior) {
+        UUID p = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO property_parcels(id,parcel_code,name,district,property_type,base_price,sale_status,property_class,development_stage,exterior_style)
+                VALUES (?,?,?,'시험','STUDIO',500,'DISABLED',?,'BUILT',?)
+                """, p, code, code, propertyClass, exterior);
+        return p;
+    }
+
+    private void own(UUID playerId, UUID parcelId) {
+        UUID asset = UUID.randomUUID();
+        jdbc.update("INSERT INTO owned_assets(id,asset_type,owner_player_id,lifecycle_status) VALUES (?,'PROPERTY',?,'ACTIVE')", asset, playerId);
+        jdbc.update("INSERT INTO property_instances(owned_asset_id,parcel_id,property_type,purchase_price) VALUES (?,?,'STUDIO',500)", asset, parcelId);
+    }
+
     @SuppressWarnings("unchecked")
     @Test
     @DisplayName("세계 상태 v2: 칸마다 출처, 원장이 바뀌면 버전이 오르고 옛 버전으로 고른 위험한 실행은 서버가 직전에 막는다")

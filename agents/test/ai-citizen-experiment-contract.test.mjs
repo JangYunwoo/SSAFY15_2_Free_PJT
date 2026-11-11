@@ -22,6 +22,22 @@ test('experiment-contract-v1은 기계 판독 가능하고 성공 기준 7개를
   assert.equal(new Set(contract.successCriteria.map((item) => item.id)).size, 7);
 });
 
+test('계약 프롬프트 버전은 실행 코드(local-model PROMPT_VERSION)와 같고, 시작 전 교체한 v5 평가 기록 위치를 보존한다', async () => {
+  const { PROMPT_VERSION } = await import('../ai-citizen/local-model.mjs');
+  assert.equal(contract.versions.promptVersion, PROMPT_VERSION);
+  assert.equal(contract.versions.promptVersion, 'home-planner-prompt-v6');
+  const v5 = contract.versions.promptVersionHistory?.find((h) => h.promptVersion === 'home-planner-prompt-v5');
+  assert.ok(v5, 'v5 이력 보존');
+  assert.equal(v5.status, 'SUPERSEDED_BEFORE_START');
+  assert.equal(v5.replacedBy, 'home-planner-prompt-v6');
+  assert.match(v5.evaluation, /ai-citizen-home-planner-contract\.md 11\.4/);
+  assert.equal(contract.status, 'DRY_RUN_ONLY', '실험 시작 뒤에는 v1 을 고치지 않고 v2 를 만든다');
+  for (const name of ['fixture-c-replan-trace.json', 'fixture-d-success-trace.json']) {
+    const versions = new Set(JSON.stringify(fixture(name)).match(/home-planner-prompt-v\d+/g));
+    assert.deepEqual([...versions], [PROMPT_VERSION], `${name} 은 현재 계약 프롬프트`);
+  }
+});
+
 test('주거용 소유권 증명 공백을 실제 E2E 차단 조건으로 기록한다', () => {
   assert.deepEqual(contract.homeCompletion.acceptedPropertyClasses, ['HOME', 'APARTMENT', 'OFFICETEL']);
   assert.equal(contract.homeCompletion.implementationGate, 'TBD_BLOCKING');
