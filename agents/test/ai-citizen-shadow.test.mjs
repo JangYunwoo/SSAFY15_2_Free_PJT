@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildPlannerInput } from '../ai-citizen/home-planner.mjs';
-import { PROMPT_VERSION, plannerClient } from '../ai-citizen/local-model.mjs';
+import { PLACEHOLDER, buildPlannerInput } from '../ai-citizen/home-planner.mjs';
+import { PROMPT_VERSION, messagesOf, plannerClient } from '../ai-citizen/local-model.mjs';
 import {
   SHADOW_ALLOWED_CALLS, ShadowObserver, compareOnce, decideBodyOf, readOnlyApi, resolveShadowMode, shadowConfigOf, shadowObserverFor, toolOfRule,
 } from '../ai-citizen/shadow.mjs';
@@ -73,7 +73,7 @@ function fakeModel(answer) {
   return client;
 }
 
-const plan = (selectedAction, args, extra = {}) => ({ schema: 'home-plan-v1', selectedAction, arguments: args, reasonSummary: extra.reason ?? '부족 금액을 벌려고 한다',
+const plan = (selectedAction, args, extra = {}) => ({ schema: 'home-plan-v1', selectedAction, arguments: args, reasonSummary: extra.reason ?? '목표 집까지 500냥이 부족해 벌려고 한다',
   expectedCost: extra.cost ?? 0, expectedResult: '보유금이 늘어난다', constraintsChecked: ['SHORTFALL_POSITIVE'], ...(extra.more ?? {}) });
 
 const RULE_WORK = { pick: 'fishing', why: 'fishing 성향 72/100을 반영했다', by: 'rule' };
@@ -444,7 +444,7 @@ test('17. AI 추천 때문에 actionKey · dedupeKey · Idempotency-Key 가 소�
 
 test('18. 기록 보안: 원문 · 프롬프트 · 숨은 추론이 기록에 없고, AI 이유는 120자 이하 · 개인정보는 가린다', async () => {
   const server = gameServer();
-  const long = `연락처 kang@example.com 010-1234-5678 ${'가'.repeat(80)}`;
+  const long = `500냥 부족 · 연락처 kang@example.com https://kang.example ${'가'.repeat(80)}`;
   const answer = JSON.stringify(plan('WORK', { activity: 'farming' }, { reason: long.slice(0, 120) }));
   const obs = observer(server, fakeModel(answer));
   await observeOnce(obs);
@@ -453,7 +453,12 @@ test('18. 기록 보안: 원문 · 프롬프트 · 숨은 추론이 기록에 �
   for (const k of ['reasoning', 'chainOfThought', 'thought', 'prompt', 'raw', 'messages', 'system', 'expectedResult', 'constraintsChecked'])
     assert.ok(!new RegExp(`"${k}"`, 'i').test(text), `${k} 칸 없음`);
   assert.ok(!text.includes('너는 게임 속 시민'), '프롬프트 글 없음');
-  assert.ok(!text.includes('kang@example.com') && !text.includes('010-1234-5678'), '메일 · 전화 가림');
+  assert.ok(!text.includes('kang@example.com') && !text.includes('https://kang.example'), '메일 · 주소 가림');
+  // 전화번호처럼 입력에 없는 숫자가 든 이유는 v6 검증에서 거절 → 이유 자체가 기록되지 않는다
+  const server3 = gameServer();
+  await observeOnce(observer(server3, fakeModel(JSON.stringify(plan('WORK', { activity: 'farming' }, { reason: '500냥 부족 · 연락처 010-1234-5678' })))));
+  assert.equal(server3.decisions[0].shadow.ai.code, 'REASON_MISMATCH');
+  assert.ok(!JSON.stringify(server3.decisions[0]).includes('010-1234-5678'), '전화번호 기록 없음');
   assert.ok([...body.shadow.ai.reasonSummary].length <= 120);
   assert.equal(body.shadow.promptVersion, PROMPT_VERSION);
   assert.equal(body.shadow.inputSchema, 'home-planner-input-v1');
@@ -575,4 +580,37 @@ test('fixture 사례 A~E (모델 없이): 반환은 언제나 규칙 · AI 실�
   assert.equal(by.C.aiCode, 'UNKNOWN_PROPERTY');
   assert.equal(by.D.aiCode, 'MODEL_TIMEOUT');
   assert.deepEqual([by.E.coins, by.E.shortfall, by.E.aiValid], [1500, 1100, true]);
+});
+
+test('15-5. v6: 이유의 부족 금액이 서버 shortfall 과 다르면 한 번 다시 묻고, 두 번 다 어긋나면 규칙 폴백 (기록에 틀린 이유 없음)', async () => {
+  const server = gameServer({ props: [home(TARGET, 2600)] });
+  const model = fakeModel((n) => JSON.stringify(plan('WORK', { activity: 'fishing' }, { reason: n === 1 ? '목표 집까지 500냥이 부족해 낚시로 번다' : '목표 집까지 1100냥이 부족해 낚시로 번다' })));
+  await observeOnce(observer(server, model));
+  const r = server.decisions[0].shadow;
+  assert.equal(model.calls, 2);
+  assert.equal(r.ai.valid, true);
+  assert.equal(r.shortfall, 1100);
+  assert.equal(r.ai.reasonSummary, '목표 집까지 1100냥이 부족해 낚시로 번다');
+
+  const server2 = gameServer({ props: [home(TARGET, 2600)] });
+  const wrong = fakeModel(JSON.stringify(plan('WORK', { activity: 'fishing' }, { reason: '목표 집까지 500냥이 부족해 낚시로 번다' })));
+  const { returned } = await observeOnce(observer(server2, wrong));
+  assert.equal(returned, RULE_WORK);
+  assert.equal(wrong.calls, 2, '재시도는 한 번뿐');
+  const r2 = server2.decisions[0].shadow;
+  assert.equal(r2.ai.code, 'REASON_MISMATCH');
+  assert.equal(r2.ai.reasonSummary, null);
+  assert.equal(r2.fallback.used, true);
+  assert.equal(server2.writes().length, 0);
+});
+
+test('15-6. v6 프롬프트: 복사할 수 있는 예시 JSON · 자리표시가 없고, 숫자는 입력 칸(shortfall)으로만 준다', () => {
+  for (const [coins, price] of [[1500, 2000], [1500, 2600], [2500, 2000]]) {
+    const [system, user] = messagesOf(inputFor({ coins, props: [home(TARGET, price)] }));
+    const rules = system.content.split('\ntools: ')[0];
+    assert.ok(!PLACEHOLDER.test(rules), `자리표시 없음: ${rules.match(PLACEHOLDER)?.[0]}`);
+    assert.ok(!/예시|"reasonSummary"\s*:/.test(rules), '예시 문장 · 예시 JSON 없음');
+    assert.equal(JSON.parse(user.content.slice('input: '.length)).shortfall, Math.max(price - coins, 0), '서버 계산 shortfall 은 입력 칸으로');
+  }
+  assert.equal(PROMPT_VERSION, 'home-planner-prompt-v6');
 });

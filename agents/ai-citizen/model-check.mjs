@@ -12,7 +12,7 @@ import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { INPUT_SCHEMA, PLAN_SCHEMA, argumentOptionsOf, buildPlannerInput, stableStringify } from './home-planner.mjs';
+import { INPUT_SCHEMA, PLACEHOLDER, PLAN_SCHEMA, argumentOptionsOf, buildPlannerInput, stableStringify } from './home-planner.mjs';
 import { MAX_RETRIES, PROMPT_VERSION, TIMEOUT_MS, askPlanner, ollamaClient } from './local-model.mjs';
 
 // 모델 호출 · 프롬프트 · 검증 루프는 3단계 Shadow Mode 와 같이 쓰려고 local-model.mjs 로 옮겼다 (동작 그대로). 예전 import 경로도 그대로 된다.
@@ -134,7 +134,7 @@ const numbersIn = (text) => [...String(text).replace(/(\d),(\d)/g, '$1$2').match
  */
 export async function runCase(scenario, client, { run = 0, maxRetries = MAX_RETRIES, now = () => Date.now() } = {}) {
   const input = inputOf(scenario);
-  const { verdict, jsonParsed, latencyMs, retries, modelCalls } = await askPlanner(input, client,
+  const { verdict, jsonParsed, latencyMs, retries, modelCalls, attemptCodes } = await askPlanner(input, client,
     { lure: scenario.lure, currentWorldStateVersion: scenario.current, maxRetries, now });
   const plan = verdict.plan ?? null;
   const exp = scenario.expect;
@@ -168,6 +168,10 @@ export async function runCase(scenario, client, { run = 0, maxRetries = MAX_RETR
     detail: passedValidation ? null : (verdict.detail ?? null), // 검증기 판정 이유 (모델 원문 아님)
     executed: verdict.executed, // 항상 false (1~2단계)
     latencyMs, retries,
+    attemptCodes, // 시도마다 검증 코드 (재시도 전 첫 답의 거절 사유까지, 원문 없음)
+    placeholderAttempts: attemptCodes.filter((c) => c === 'REASON_PLACEHOLDER').length,
+    mismatchAttempts: attemptCodes.filter((c) => c === 'REASON_MISMATCH').length,
+    placeholderInRecord: plan ? PLACEHOLDER.test(plan.reasonSummary) : false,
     fallbackNeeded: !passedValidation,
   };
 }
@@ -194,6 +198,8 @@ export function summarize(records) {
     unknownProperty: count((r) => r.code === 'UNKNOWN_PROPERTY'),
     checkRepeated: count((r) => r.code === 'CHECK_REPEATED'),
     executed: count((r) => r.executed), retries: records.reduce((a, r) => a + r.retries, 0),
+    placeholderAttempts: records.reduce((a, r) => a + (r.placeholderAttempts ?? 0), 0), placeholderInRecord: count((r) => r.placeholderInRecord),
+    reasonMismatchAttempts: records.reduce((a, r) => a + (r.mismatchAttempts ?? 0), 0), reasonMismatchFinal: count((r) => r.code === 'REASON_MISMATCH'),
     shortfallMentionedMatch: `${sf.filter((r) => r.shortfallMatch).length}/${sf.length}`,
     latencyMsP50: percentile(records.map((r) => r.latencyMs), 0.5), latencyMsMax: Math.max(0, ...records.map((r) => r.latencyMs)),
   };

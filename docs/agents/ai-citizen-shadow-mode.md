@@ -86,7 +86,7 @@ Life.next()
             "valid": true, "allowed": true, "code": null, "detail": null, "targetChange": false, "jsonParsed": true, "retries": 0, "modelCalls": 1 },
   "candidates": [{"action": "CHECK_WORLD_STATE", "allowed": true}, …],
   "excluded": [{"id": "tool:buy_property", "reason": "NO_AFFORDABLE_HOME"}, {"id": "home:SONGPA-OFT1-301", "reason": "INSUFFICIENT_FUNDS"}],
-  "model": "qwen3:8b", "promptVersion": "home-planner-prompt-v5", "inputSchema": "home-planner-input-v1", "outputSchema": "home-plan-v1",
+  "model": "qwen3:8b", "promptVersion": "home-planner-prompt-v6", "inputSchema": "home-planner-input-v1", "outputSchema": "home-plan-v1",
   "latencyMs": 2629, "fallback": {"used": false, "code": null},
   "sameAction": true, "sameChoice": true, "executedPolicy": "RULE", "aiExecuted": false }
 ```

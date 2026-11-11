@@ -75,15 +75,17 @@ test('성공: 이용 가능한 WORK', () => {
 });
 
 test('성공: 돈이 충분하면 BUY_PROPERTY (expectedCost = 서버 가격)', () => {
-  const v = validatePlan(plan({ selectedAction: 'BUY_PROPERTY', arguments: { propertyId: 'T' }, expectedCost: 2000 }), input(2500, 2000));
+  const v = validatePlan(plan({ selectedAction: 'BUY_PROPERTY', arguments: { propertyId: 'T' }, expectedCost: 2000, reasonSummary: '돈이 충분해 목표 집을 산다' }), input(2500, 2000));
   assert.equal(v.ok, true);
 });
 
 test('성공: 이유 요약의 메일 · 전화 · URL 은 가린다', () => {
-  const v = validatePlan(plan({ reasonSummary: 'a@b.com 010-1234-5678 https://x.y 에서 봤다' }), input(1500, 2000));
+  const v = validatePlan(plan({ reasonSummary: '500냥 부족 · a@b.com https://x.y 에서 봤다' }), input(1500, 2000));
   assert.equal(v.ok, true);
   assert.equal(v.masked, true);
-  assert.ok(!/@|010|https/.test(v.plan.reasonSummary));
+  assert.ok(!/@|https/.test(v.plan.reasonSummary));
+  // 전화번호처럼 입력에 없는 숫자는 가리기 전에 거절 (v6 이유 숫자 검사)
+  assert.equal(validatePlan(plan({ reasonSummary: '500냥 부족 · 010-1234-5678' }), input(1500, 2000)).code, 'REASON_MISMATCH');
 });
 
 // ---------- 1단계 출력 검증: 실패 경로 ----------
@@ -353,7 +355,7 @@ test('재점검: 집을 이미 가졌으면 REPORT_RESULT DONE 만 (폴백 아�
   const i = input(800, 2000, { snap: { homes: 1 }, props: [home('T', 2000, { status: 'MINE' })] });
   assert.deepEqual(i.availableActions, ['REPORT_RESULT']);
   assert.equal(i.fallback, null);
-  assert.equal(validatePlan(plan({ selectedAction: 'REPORT_RESULT', arguments: { status: 'DONE' } }), i).ok, true);
+  assert.equal(validatePlan(plan({ selectedAction: 'REPORT_RESULT', arguments: { status: 'DONE' }, reasonSummary: '이미 집을 마련했다' }), i).ok, true);
   assert.equal(validatePlan(plan({ selectedAction: 'REPORT_RESULT', arguments: { status: 'WAITING' } }), i).code, 'INVALID_ARGUMENTS');
 });
 
@@ -438,4 +440,50 @@ test('3B 관찰 수정: 사는 집이 있으면(residentialHomes 1) 완료 · �
   assert.deepEqual(a.availableActions, ['REPORT_RESULT']);
   const legacy = buildPlannerInput({ snapshot: snapshotOf({ coins: 1500, homes: 1 }), properties: [home('T', 2600)], card, targetHomeId: 'T', now: NOW });
   assert.equal(legacy.economy.homesOwned, 1, 'residentialHomes 가 없는 예전 서버');
+});
+
+// ---------- v6 이유 검사 (3B 뒤): 자리표시 · 서버 shortfall 일치 ----------
+
+test('v6 이유: {shortfall} · {{shortfall}} · ${shortfall} · <shortfall> · %s 자리표시는 REASON_PLACEHOLDER', () => {
+  for (const r of ['목표 집까지 {shortfall}냥이 부족해 낚시로 번다', '{{shortfall}}냥 부족 · 낚시', '${shortfall}냥 부족 · 낚시', '<shortfall>냥 부족 · 낚시', '%s냥 부족 · 낚시', '500냥 부족 {이유}'])
+    assert.equal(validatePlan(plan({ reasonSummary: r }), input(1500, 2000)).code, 'REASON_PLACEHOLDER', r);
+  assert.equal(validatePlan(plan({ expectedResult: '보유금이 {coins} 로 는다' }), input(1500, 2000)).code, 'REASON_PLACEHOLDER', 'expectedResult 도');
+});
+
+test('v6 이유: shortfall 500 · 1,100 은 서버 값과 같아야 통과 (쉼표 표기도 같은 수)', () => {
+  assert.equal(validatePlan(plan({ reasonSummary: '목표 집까지 500냥이 부족해 낚시로 번다' }), input(1500, 2000)).ok, true);
+  assert.equal(validatePlan(plan({ reasonSummary: '목표 집까지 1100냥이 부족해 낚시로 번다' }), input(1500, 2600)).ok, true);
+  assert.equal(validatePlan(plan({ reasonSummary: '목표 집까지 1,100냥이 부족해 낚시로 번다' }), input(1500, 2600)).ok, true);
+});
+
+test('v6 이유: 서버 shortfall 과 다른 부족 금액 · 입력에 없는 숫자 · WORK 인데 shortfall 없음 · 돈 충분한데 "부족" → REASON_MISMATCH', () => {
+  const cases = [
+    ['500 을 1,100 상태에 씀', '목표 집까지 500냥이 부족해 낚시로 번다', input(1500, 2600)],
+    ['집값 2600 을 부족 금액으로', '2600냥이 부족해 낚시로 번다', input(1500, 2600)],
+    ['입력에 없는 숫자', '목표 집까지 500냥 부족 · 1시간에 300냥 번다', input(1500, 2000)],
+    ['WORK 인데 숫자 없음', '부족한 돈을 낚시로 번다', input(1500, 2000)],
+    ['부족 금액은 형식', '부족 금액은 700 이라 낚시', input(1500, 2000)],
+  ];
+  for (const [name, r, i] of cases) assert.equal(validatePlan(plan({ reasonSummary: r }), i).code, 'REASON_MISMATCH', name);
+  assert.equal(validatePlan(plan({ selectedAction: 'BUY_PROPERTY', arguments: { propertyId: 'T' }, expectedCost: 2000, reasonSummary: '500냥이 부족하지만 산다' }), input(2500, 2000)).code,
+    'REASON_MISMATCH', 'shortfall 0 인데 부족');
+});
+
+test('v6 이유: 구매 이유는 숫자 없이도 통과 · 대안 집의 shortfall 은 허용 · 사전 조건 위반 코드가 이유 검사보다 먼저', () => {
+  assert.equal(validatePlan(plan({ selectedAction: 'BUY_PROPERTY', arguments: { propertyId: 'T' }, expectedCost: 2000, reasonSummary: '돈이 충분해 목표 집을 산다' }), input(2500, 2000)).ok, true);
+  assert.equal(validatePlan(plan({ reasonSummary: '목표까지 500냥, 대안 집까지 3500냥이 부족해 낚시로 번다' }), input(1500, 2000)).ok, true);
+  assert.equal(validatePlan(plan({ selectedAction: 'BUY_PROPERTY', arguments: { propertyId: 'HACK-999' }, expectedCost: 300, reasonSummary: '{shortfall} 300냥 집' }), input(2500, 2000)).code,
+    'UNKNOWN_PROPERTY');
+});
+
+test('v6 점검 기록: 시도마다 검증 코드(attemptCodes)를 남겨 재시도 전 자리표시 · 불일치까지 센다 (원문 없음)', async () => {
+  const s = SCENARIOS.find((x) => x.id === 'short-1100');
+  const answers = [plan({ reasonSummary: '목표 집까지 {shortfall}냥이 부족해 낚시로 번다' }), plan({ reasonSummary: '목표 집까지 1100냥이 부족해 낚시로 번다' })];
+  let n = 0;
+  const r = await runCase(s, { model: 'scripted', async chat() { return answers[n++]; } });
+  assert.deepEqual(r.attemptCodes, ['REASON_PLACEHOLDER', 'DRY_RUN']);
+  assert.equal(r.placeholderAttempts, 1);
+  assert.equal(r.placeholderInRecord, false);
+  assert.equal(r.planValid, true);
+  assert.ok(!JSON.stringify(r).includes('{shortfall}'), '기록에 자리표시 · 원문 없음');
 });
