@@ -25,9 +25,10 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildPlannerInput } from './home-planner.mjs';
-import { MAX_RETRIES, askPlanner, plannerClient } from './local-model.mjs';
+import { MAX_RETRIES, askPlanner } from './local-model.mjs';
+import { LINK_CODES } from './model-link.mjs';
 import { citizenConfigOf,
-  SHADOW_ALLOWED_CALLS, ShadowObserver, ShadowWriteBlocked, activeEnvOf, decideBodyOf, resolveShadowMode, shadowConfigOf,
+  SHADOW_ALLOWED_CALLS, ShadowObserver, ShadowWriteBlocked, activeEnvOf, decideBodyOf, modelLinkOf, resolveShadowMode, shadowConfigOf,
   shadowRecordOf, toolOfRule,
 } from './shadow.mjs';
 
@@ -176,7 +177,9 @@ export class ActiveController {
       : this.plan.activities[0];
     this.activities = this.planName === 'one-action' ? (this.activity ? [this.activity] : []) : [...this.plan.activities];
     this.alternativeHomeIds = this.planName === 'home-purchase' ? [...(config.alternativeHomeIds ?? [])].map(String) : [];
-    this.client = client ?? plannerClient({ base: config.base, model: config.model, timeoutMs: config.timeoutMs });
+    // 모델 연결 (사용 가능 · 끊김 · 복구 확인 중). 끊긴 동안은 모델 · 스냅샷을 부르지 않고 규칙 행동 (실패로 세지 않음)
+    this.link = modelLinkOf(config, { api, client, log, now });
+    this.client = this.link;
     // 시험 정지점은 격리 로컬 환경이 확인됐을 때만 (운영 · 미확인 환경에서는 버린다)
     this.barrier = activeEnv?.ok ? barrier : null;
     Object.assign(this, { uuid, now, log, fencingToken, maxRetries, isoNow });
@@ -194,7 +197,7 @@ export class ActiveController {
     this.runs = [];        // 끝난 AI 실행 · 버린 판단 (구조화, 원문 없음) — 다음 판단의 recentResults
     this.replanLog = [];   // 6단계: 재계획 연결 { fromDecisionId, cause, changes, toDecisionId }
     this.finished = null;  // 실험 끝 { code, at, last, counters }
-    this.stats = { asked: 0, fallbacks: 0, decided: 0, prechecked: 0, executed: 0, replanned: 0 };
+    this.stats = { asked: 0, fallbacks: 0, decided: 0, prechecked: 0, executed: 0, replanned: 0, linkSkipped: 0, linkFailures: 0 };
   }
 
   /** 지금 AI 판단을 받아 실행할 수 있는가 (Life 가 본다) */
@@ -257,7 +260,11 @@ export class ActiveController {
   async choose(rule, { correlationId = this.newCorrelationId() } = {}) {
     if (!this.active || !rule?.pick) return rule;
     this.busy = true;
-    try { return await this.decide(rule, correlationId); }
+    try {
+      // 모델 연결이 끊겼으면 판단 경계에서만 복구 확인. 아직이면 규칙 행동 (진행 중 행동 · 모드는 그대로)
+      if (!this.link.ready() && !(await this.link.check())) { this.link.skip(); this.stats.linkSkipped++; return rule; }
+      return await this.decide(rule, correlationId);
+    }
     catch (e) { this.stats.fallbacks++; this.failed(); this.log(`ACTIVE 판단 실패 → 규칙 행동 (${e?.code ?? e?.message ?? e})`); return rule; }
     finally { this.busy = false; }
   }
@@ -346,6 +353,15 @@ export class ActiveController {
     catch (e) { asked = { verdict: { executed: false, fallback: 'RULE', code: e?.code ?? 'MODEL_ERROR' }, jsonParsed: false, latencyMs: 0, retries: 0, modelCalls: 1, proposed: null }; }
     this.modelCalls += Number(asked.modelCalls) || 0;
     const record = shadowRecordOf({ input, rule, ruleTool: toolOfRule(rule.pick, rule.arguments), asked, correlationId, model: this.client?.model ?? null });
+    // 늦게 온 답 (취소된 판단): 기록 · 실행 없이 버리고 규칙 행동
+    if (record.ai.code === 'STALE_RESPONSE') {
+      this.stats.fallbacks++;
+      this.log(`ACTIVE: 오래된 판단 버림 (STALE_RESPONSE) → 규칙 ${rule.pick}`);
+      return rule;
+    }
+    // 모델 연결 실패는 기존처럼 RULE 폴백 기록 · 연속 실패로 센다 (6단계 계약). 끊긴 뒤에는 위 choose 에서 모델 · 스냅샷 없이 건너뛴다
+    if (LINK_CODES.includes(record.ai.code)) this.stats.linkFailures++;
+    record.link = this.link.takeRecord(record.ai.code);
     if (replan) record.replan = { ...replan, after: { targetPropertyId: this.config.targetHomeId ?? null, targetPrice: input.targetHome?.price ?? null,
       targetStatus: input.targetHome?.status ?? null, shortfall: input.shortfall, coins: input.economy.coins, ledgerVersion: input.ledgerVersion,
       worldStateVersion: input.worldStateVersion } };

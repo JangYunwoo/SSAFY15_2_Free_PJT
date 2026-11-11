@@ -271,6 +271,39 @@ class NpcRelay implements NpcLlm {
         return content instanceof String s ? s : "";
     }
 
+    /** Planner 작업이 덮어쓸 수 있는 칸 (그 밖의 칸은 버린다) */
+    static final Set<String> PLAN_KEYS = Set.of("model", "modelFamily", "keepAlive", "format", "options");
+
+    /**
+     * AI 시민 Planner (로컬 Qwen 연결, docs/agents/ai-citizen-local-qwen-connection.md): 낮은 줄로 넣는다 — 플레이어 대화가 줄에 있으면
+     * 릴레이가 그걸 먼저 가져간다. 생각 작업과 같은 낮은 줄 상한(THINK_MAX)을 같이 쓴다 (판단 요청이 쌓이지 않게).
+     * job 의 모델 · 형식 · 옵션이 기본값을 덮는다 ({@link #payload}). 메시지 · 대답은 로그에 남기지 않는다.
+     */
+    @Override
+    public String plan(List<Message> messages, Map<String, Object> job, Duration timeout) {
+        if (!online("chat", null)) {
+            throw new NpcLlmException("NPC 릴레이 PC 가 연결돼 있지 않음 (plan)", null);
+        }
+        lock.lock();
+        try {
+            if (pending.stream().filter(Job::low).count() >= THINK_MAX) {
+                throw new NpcLlmException("생각 줄이 꽉 참", null);
+            }
+        } finally {
+            lock.unlock();
+        }
+        Map<String, Object> body = new LinkedHashMap<>(job == null ? Map.of() : job);
+        body.keySet().retainAll(PLAN_KEYS);
+        body.put("messages", List.copyOf(messages));
+        Object content = submit("chat", body, timeout, true).get("content");
+        return content instanceof String s ? s : "";
+    }
+
+    @Override
+    public boolean planReady() {
+        return online("chat", null) && capacity() > 0;
+    }
+
     /** 말 벡터 작업 (embed: { text, model } → { vector }). 하는 릴레이가 없거나 실패하면 빈 값 → 모범 대답 없이 대답 */
     @Override
     public Optional<float[]> embed(String text) {
