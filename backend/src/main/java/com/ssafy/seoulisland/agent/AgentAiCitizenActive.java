@@ -92,6 +92,16 @@ public class AgentAiCitizenActive {
         }
     }
 
+    /** 7단계 타임라인(읽기 전용): 이 계정에 서버 ACTIVE 허가가 켜져 있나 · 지정한 목표 집 · 허락한 대안 집 */
+    Map<String, Object> statusFor(UUID player) {
+        boolean mine = playerId != null && playerId.equals(player);
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("activeAllowed", mine && on());
+        out.put("targetPropertyId", mine ? targetPropertyId : null);
+        out.put("alternativePropertyIds", mine ? alternativePropertyIds.stream().sorted().toList() : java.util.List.of());
+        return out;
+    }
+
     boolean on() {
         return enabled && !env.acceptsProfiles(Profiles.of("prod"));
     }

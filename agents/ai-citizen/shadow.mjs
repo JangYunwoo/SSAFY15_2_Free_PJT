@@ -188,6 +188,8 @@ export function shadowRecordOf({ input, rule, ruleTool, asked, correlationId, mo
       retries: asked.retries,
       modelCalls: asked.modelCalls,
     },
+    // 7단계 타임라인: 판단 당시 목표 집 · 관찰한 대안 집 · 지금 살 수 있는 집 (나중의 현재 값으로 채우지 않게 판단 때 남긴다)
+    home: homeAtDecision(input),
     candidates: ALLOWED_ACTIONS.map((action) => ({ action, allowed: input.availableActions.includes(action) })),
     excluded: excludedOf(input),
     model: clip(model, 80),
@@ -200,6 +202,17 @@ export function shadowRecordOf({ input, rule, ruleTool, asked, correlationId, mo
     sameChoice: valid && sameTool(aiTool, ruleTool),
     executedPolicy: 'RULE',
     aiExecuted: false,
+  };
+}
+
+/** 판단 당시 집 사실 (목표 · 대안 최대 4 · 살 수 있는 집 id) */
+export function homeAtDecision(input) {
+  const t = input.targetHome;
+  const h = (x) => ({ propertyId: x.propertyId, name: clip(x.name ?? null, 40), price: x.price ?? null, status: x.status ?? null });
+  return {
+    target: t ? h(t) : null,
+    alternatives: (input.alternatives ?? []).slice(0, 4).map((a) => ({ ...h(a), shortfall: a.shortfall ?? null })),
+    buyCandidateIds: (input.buyCandidates ?? []).slice(0, 4).map((b) => b.propertyId),
   };
 }
 
