@@ -241,18 +241,17 @@ export class Save {
   async submit(gameId, score, coins) {
     const d = this.data, prev = d.best[gameId] || 0;
     if (this.member) {
-      d.best[gameId] = Math.max(prev, score); this.store('best');
-      if (!this.authenticated) return { best: d.best[gameId], isBest: score > prev, myRank: null, grantedCoins: 0, message: '다시 로그인하면 미니게임 냥을 받을 수 있어요.' };
+      if (!this.authenticated) return { best: prev, isBest: false, myRank: null, grantedCoins: 0, message: '다시 로그인하면 미니게임 냥을 받을 수 있어요.' };
       const owner = this.owner;
       try {
         const r = await this.tickets.submit(gameId, score);
         if (owner !== this.owner) return { best: d.best[gameId], isBest: false, myRank: null, grantedCoins: 0 };
         this.setCoins(r.coinBalance);
-        if (r.taste) { d.best[gameId] = Math.max(prev, r.best || 0); this.store('best'); }
-        else if (r.best > d.best[gameId]) { d.best[gameId] = r.best; this.store('best'); }
-        return { best: Math.max(d.best[gameId], r.best || 0), isBest: !r.taste && score > prev, myRank: null, grantedCoins: r.coins || 0, message: r.message || null, taste: !!r.taste || r.reason === 'taste' };
+        // 거절·맛보기·기존 비정상 최고점도 서버가 확인한 정상 기록으로 맞춘다.
+        d.best[gameId] = Number.isSafeInteger(r.best) && r.best >= 0 ? r.best : prev;
+        return { best: d.best[gameId], isBest: r.accepted === true && !r.taste && r.reason !== 'taste' && r.newBest === true, myRank: null, grantedCoins: r.coins || 0, message: r.message || null, taste: !!r.taste || r.reason === 'taste' };
       } catch {
-        return { best: d.best[gameId], isBest: score > prev, myRank: null, grantedCoins: 0, message: SUBMIT_FAILED };
+        return { best: prev, isBest: false, myRank: null, grantedCoins: 0, message: SUBMIT_FAILED };
       }
     }
     d.best[gameId] = Math.max(prev, score); d.coins += coins;

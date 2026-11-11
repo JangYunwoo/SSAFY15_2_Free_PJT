@@ -47,4 +47,6 @@ window.fetch=async(input,init={})=>{
 };
 ui.set({player:{id:'me'},account:{authenticated:true,id:'fixture-account'},casino:{kind:'poker'}});
 const engine={closeCasino(){},marketWallet(){},openCasinoLounge(){}};
-createRoot(document.getElementById('root')).render(<PokerPanel engine={engine} onBackToGames={()=>{}} />);
+const hudScale=Number(new URLSearchParams(location.search).get('hudScale'));
+const panel=<PokerPanel engine={engine} onBackToGames={()=>{}} />;
+createRoot(document.getElementById('root')).render(hudScale ? <section id="hud" style={{'--hud-scale':hudScale}}>{panel}</section> : panel);

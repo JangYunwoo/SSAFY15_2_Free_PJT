@@ -110,6 +110,24 @@ class GameSeasonServicePostgresTest {
     }
 
     @Test
+    void 시즌도_상한_초과_기록을_제외하고_정상_기록과_참가_횟수만_집계한다() {
+        Instant mid = start.plus(2, ChronoUnit.DAYS);
+        UUID mixed = player(), invalidOnly = player(), champion = player();
+        run(mixed, "homerun", 650, "ACCEPTED", mid);
+        run(mixed, "homerun", 10_000, "ACCEPTED", mid.plusSeconds(1));
+        run(mixed, "homerun", 751, "ACCEPTED", mid.plusSeconds(2));
+        run(invalidOnly, "homerun", 10_000, "ACCEPTED", mid);
+        run(invalidOnly, "removed_game", 100, "ACCEPTED", mid);
+        run(champion, "homerun", 750, "ACCEPTED", mid);
+        var top = standings.top(standings.current(), "homerun", 50);
+        assertThat(top).extracting(GameSeasonStandings.Standing::playerId).containsExactly(champion, mixed);
+        assertThat(top).extracting(GameSeasonStandings.Standing::score).containsExactly(750,650);
+        assertThat(top).allSatisfy(row -> { assertThat(row.plays()).isEqualTo(1); assertThat(row.total()).isEqualTo(2); });
+        assertThat(standings.mine(standings.current(), invalidOnly)).isEmpty();
+        assertThat(minigames.ranking("homerun", 50, mixed, "season").me().score()).isEqualTo(650);
+    }
+
+    @Test
     void 참가_주민이_하한보다_적은_게임은_칭호를_주지_않는다() {
         Instant mid = start.plus(1, ChronoUnit.DAYS);
         List<UUID> few = new ArrayList<>();
@@ -158,14 +176,14 @@ class GameSeasonServicePostgresTest {
                 .params(utc(now.minus(1, ChronoUnit.DAYS)), utc(now.plus(1, ChronoUnit.DAYS))).update();
         UUID me = player();
         run(me, "garden", 77, "ACCEPTED", now.minusSeconds(30));
-        run(me, "garden", 9999, "ACCEPTED", now.minus(3, ChronoUnit.DAYS)); // 지난 시즌 기록
+        run(me, "garden", 1900, "ACCEPTED", now.minus(3, ChronoUnit.DAYS)); // 지난 시즌 기록
 
         var ranking = minigames.ranking("garden", 10, me, "season");
         assertThat(ranking.period()).isEqualTo("season");
         assertThat(ranking.season()).isEqualTo(season);
         assertThat(ranking.me()).isNotNull();
         assertThat(ranking.me().score()).isEqualTo(77);
-        assertThat(minigames.ranking("garden", 10, me).me().score()).isEqualTo(9999);
+        assertThat(minigames.ranking("garden", 10, me).me().score()).isEqualTo(1900);
         assertThat(standings.mine(standings.current(), me).get("garden").rank()).isEqualTo(ranking.me().rank());
     }
 
@@ -177,7 +195,7 @@ class GameSeasonServicePostgresTest {
     void 최소_참가를_못_채우면_상위여도_보상이_없고_참가_보상은_한_번() {
         Instant mid = start.plus(4, ChronoUnit.DAYS);
         UUID lucky = player(); // 한 판 최고 점수지만 1판뿐
-        run(lucky, "catchball", 9999, "ACCEPTED", mid);
+        run(lucky, "catchball", 1800, "ACCEPTED", mid);
         List<UUID> regulars = new ArrayList<>();
         for (int i = 0; i < GameSeasonService.MIN_PARTICIPANTS; i++) {
             UUID p = player();

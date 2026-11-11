@@ -4,6 +4,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import com.ssafy.seoulisland.game.GameCatalog;
+import com.ssafy.seoulisland.minigame.MinigameScoreRules;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.ssafy.seoulisland.global.error.ApiV1Exception;
@@ -37,8 +40,10 @@ public class ProfileService {
     private final PlayerProfileRepository profiles;
     private final GamePlayerRepository players;
     private final ObjectMapper json;
+    private final JdbcClient db;
 
-    public ProfileService(PlayerProfileRepository profiles, GamePlayerRepository players, ObjectMapper json) {
+    public ProfileService(PlayerProfileRepository profiles, GamePlayerRepository players, ObjectMapper json, JdbcClient db) {
+        this.db = db;
         this.profiles = profiles;
         this.players = players;
         this.json = json;
@@ -61,6 +66,7 @@ public class ProfileService {
         // 쓰기 전에 전부 검사한다. 일부만 저장되고 일부는 거절되는 일이 없게 한다.
         String look = patch.has("look") ? objectOrNull(patch.get("look"), "look") : null;
         String best = patch.has("best") ? object(patch.get("best"), "best") : null;
+        if (best != null) validateBest(patch.get("best"));
         String dex = patch.has("dex") ? object(patch.get("dex"), "dex") : null;
         String house = patch.has("house") ? array(patch.get("house"), "house") : null;
         String settings = patch.has("settings") ? object(patch.get("settings"), "settings") : null;
@@ -151,11 +157,37 @@ public class ProfileService {
     private ProfileResponse toResponse(PlayerProfile profile, GamePlayer player) {
         return new ProfileResponse(
                 read(profile.getLook()),
-                read(profile.getBestScores()),
+                bestScores(profile, player.getId()),
                 read(profile.getDex()),
                 read(profile.getHouse()),
                 read(profile.getSettings()),
                 read(player.getLastPosition()));
+    }
+
+    private void validateBest(JsonNode best) {
+        for (var game : GameCatalog.all().values()) {
+            if (!game.solo() || !best.has(game.id())) continue;
+            if (!validBest(game, best.get(game.id())))
+                throw invalid("best", "게임 규칙을 벗어난 최고 기록은 저장할 수 없어요.");
+        }
+    }
+
+    private boolean validBest(GameCatalog.Game game, JsonNode value) {
+        return value != null && value.isIntegralNumber() && value.canConvertToInt()
+                && MinigameScoreRules.valid(game, value.asInt());
+    }
+
+    private JsonNode bestScores(PlayerProfile profile, UUID player) {
+        JsonNode raw = read(profile.getBestScores());
+        ObjectNode best = raw != null && raw.isObject() ? ((ObjectNode) raw).deepCopy() : json.createObjectNode();
+        for (var game : GameCatalog.all().values()) {
+            if (game.solo() && best.has(game.id()) && !validBest(game, best.get(game.id()))) best.remove(game.id());
+        }
+        // 과거 프로필에 비정상 최고점이 있어도 실제 인정된 정상 기록으로 복원한다.
+        db.sql("SELECT r.game_id, MAX(r.score) AS score FROM minigame_runs r WHERE r.player_id=? AND r.status IN ('ACCEPTED','LEGACY') AND "
+                + MinigameScoreRules.VALID_RUN_SQL + " GROUP BY r.game_id").param(player)
+                .query(rs -> { best.put(rs.getString(1),rs.getInt(2)); });
+        return best;
     }
 
     private JsonNode read(String raw) {

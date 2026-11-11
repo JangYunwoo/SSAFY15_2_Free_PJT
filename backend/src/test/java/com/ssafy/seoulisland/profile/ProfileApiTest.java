@@ -116,6 +116,33 @@ class ProfileApiTest {
         assertThat(api().send("GET", "/api/v1/me/profile", null, null).status()).isEqualTo(401);
     }
 
+    @Test
+    void 비정상_프로필_최고점은_조회에서_제외하고_서버_정상_기록을_복원한다() {
+        Player me = newPlayer();
+        jdbc.update("INSERT INTO player_profiles(player_id,best_scores) VALUES (?::uuid,?::jsonb)",
+                me.id(), "{\"homerun\":10000,\"taxi\":7}");
+        for (int score : new int[] {650,10000}) {
+            jdbc.update("INSERT INTO minigame_runs(id,player_id,game_id,seed,started_at,status,submitted_at,score) VALUES (?::uuid,?::uuid,'homerun',1,now()-interval '1 minute','ACCEPTED',now(),?)",
+                    java.util.UUID.randomUUID().toString(), me.id(), score);
+        }
+        var best = api().send("GET", "/api/v1/me/profile", null, me.session()).child("best");
+        assertThat(best.get("homerun")).isEqualTo(650);
+        assertThat(best.get("taxi")).isEqualTo(7);
+        assertThat(jdbc.queryForObject("SELECT best_scores->>'homerun' FROM player_profiles WHERE player_id=?::uuid",String.class,me.id())).isEqualTo("10000");
+    }
+
+    @Test
+    void 프로필_저장으로도_게임_상한을_넘기거나_정수가_아닌_최고점은_넣을_수_없다() {
+        Player me = newPlayer();
+        assertThat(patch(me, Map.of("best",Map.of("homerun",750))).status()).isEqualTo(200);
+        for (Object score : List.of(751,10000,-1,1.5,"잘못된 점수",Long.MAX_VALUE)) {
+            assertThat(patch(me, Map.of("best",Map.of("homerun",score),"dex",Map.of("bad",true))).status()).isEqualTo(400);
+        }
+        var profile = api().send("GET", "/api/v1/me/profile", null, me.session());
+        assertThat(profile.child("best").get("homerun")).isEqualTo(750);
+        assertThat(profile.child("dex")).doesNotContainKey("bad");
+    }
+
     // --- 도우미 -----------------------------------------------------------------------
 
     private record Player(String session, String id) {
