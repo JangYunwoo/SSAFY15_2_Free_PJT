@@ -425,6 +425,13 @@ function buildOctopus(s, colors, add, wiggle, eyes) {
   };
   const ring = (u) => { const r = rad(u); return { x: xAt(u), y: 0, ry: r, rz: r }; };
   add.body(revolve(32, 22, ring, tint));
+  // A continuous arm crown bridges the mantle and all eight roots, including
+  // when the arm group sways. Without this web the hollow ring looks detached.
+  const rootRadius = rad(0);
+  add.part('arm-web', revolve(12, 22, (u) => ({
+    x: XH - 0.085 + u * 0.13, y: 0,
+    ry: rootRadius * (0.82 + 0.18 * u), rz: rootRadius * (0.82 + 0.18 * u),
+  }), tint));
   const arms = [], armC = colors.base.clone().lerp(colors.back, 0.1), under = colors.belly.clone().lerp(new C('#ffd8d0'), 0.2);
   const r0 = s.thin ? 0.024 : 0.036, base = rad(0) * 0.75;
   for (let i = 0; i < 8; i++) {
