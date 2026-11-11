@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import * as THREE from 'three';
 import { createFishingSpaceInput } from '../src/game/fishingKeyboard.js';
 import { WorldSeaFishing } from '../src/game/worldSeaFishing.js';
 import { createBite, hookResult } from '../src/game/fishingBite.js';
@@ -40,8 +41,8 @@ test('typing, IME composition and browser shortcuts retain Space instead of reel
   }
 });
 
-test('overlay Space cannot cast, prematurely hook or dismiss a catch outside the bite phase', () => {
-  for (const phase of ['off', 'ready', 'charge', 'fly', 'wait', 'claim', 'retrieve', 'caught']) {
+test('overlay Space ignores in-flight, waiting and pending-catch phases and respects blocking screens', () => {
+  for (const phase of ['off', 'fly', 'wait', 'claim', 'retrieve']) {
     const h = fixture(); h.state.phase = phase;
     assert.equal(h.input.down(event()), false); assert.deepEqual(h.actions, []);
   }
@@ -99,4 +100,32 @@ test('actual engine captures bite input before phone/map guards and unregisters 
   assert.match(engine, /removeEventListener\('keydown', fishingSpaceInput\.down, true\)/);
   assert.match(engine, /removeEventListener\('keyup', fishingSpaceInput\.up, true\)/);
   assert.match(engine, /removeEventListener\('blur', fishingSpaceInput\.reset\)/);
+});
+
+
+test('phone and menu focus allow showcase skip, putting down the fish, and charging/releasing the next cast', () => {
+  for (const tagName of ['BUTTON', 'SUMMARY', 'DIV']) {
+    const fishing = Object.create(WorldSeaFishing.prototype);
+    Object.assign(fishing, { phase: 'caught', held: false, holding: true, dismissT: 0, showcase: {},
+      endShowcase() { this.showcase = null; }, hideCard() {}, hideHeldFish() {}, meter() {}, message() {},
+      bobber: { visible: false }, from: new THREE.Vector3(), to: new THREE.Vector3(), tmp: new THREE.Vector3(),
+      tip: { getWorldPosition: v => v.set(0, 1, 0) }, player: { position: new THREE.Vector3() }, spot: { dx: 0, dz: 1 }, power: 0.5 });
+    const input = createFishingSpaceInput({ context: () => ({ active: true, phase: fishing.phase }),
+      press: () => fishing.press('keyboard'), release: () => fishing.release('keyboard') });
+    const target = { tagName, focus() { assert.fail('keep the existing window focus'); } };
+    input.down(event({ target })); input.up(event({ target }));
+    assert.equal(fishing.showcase, null); assert.equal(fishing.phase, 'caught');
+    input.down(event({ target })); input.up(event({ target }));
+    assert.equal(fishing.phase, 'ready'); assert.equal(fishing.held, false);
+    input.down(event({ target })); input.down(event({ target, repeat: true }));
+    assert.equal(fishing.phase, 'charge');
+    input.up(event({ target })); assert.equal(fishing.phase, 'fly'); assert.equal(fishing.held, false);
+  }
+});
+
+test('text entry and composition keep Space throughout results and casting', () => {
+  for (const phase of ['ready', 'charge', 'caught']) for (const target of [{tagName:'INPUT'}, {tagName:'TEXTAREA'}, {tagName:'DIV',isContentEditable:true}]) {
+    const h = fixture(); h.state.phase = phase;
+    assert.equal(h.input.down(event({target})), false); assert.deepEqual(h.actions, []);
+  }
 });

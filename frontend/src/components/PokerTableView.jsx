@@ -33,16 +33,16 @@ export default function PokerTableView({ room, rooms, name, setName, rounds, set
       else if (!event.shiftKey && document.activeElement === controls.at(-1)) { event.preventDefault(); controls[0]?.focus(); }
     }
   };
-  return <><div id="casinoScrim" aria-hidden="true" /><section ref={panel} className="poker-panel casino-enamel-ui cardroom-panel poker-friends" role="dialog" aria-modal="true" aria-label={i18n.t('casinoFriendsAria')} onKeyDown={onKeyDown}>
+  return <><div id="casinoScrim" aria-hidden="true" /><section ref={panel} className="poker-panel casino-enamel-ui cardroom-panel poker-friends" data-spectating={room?.spectating || undefined} role="dialog" aria-modal="true" aria-label={i18n.t('casinoFriendsAria')} onKeyDown={onKeyDown}>
     <header className="poker-header"><div><small>CRIMSON CASINO · CARD ROOM</small><h2>{i18n.t('casinoFriendsTitle')}</h2></div><div className="poker-header-buttons"><CasinoExchangeButton engine={engine} /><button ref={helpButton} type="button" aria-expanded={help} onClick={() => setHelp(value => !value)}>{i18n.t('casinoFriendsHelp')}</button>{onBackToGames && <button type="button" disabled={busy} onClick={backToGames}>{i18n.t('casinoFriendsGames')}</button>}<button type="button" className="poker-close" onClick={() => engine?.closeCasino()} aria-label={i18n.t('casinoFriendsClose')}>×</button></div></header>
     {error && <p className="poker-error" role="alert">{error}</p>}
     {!room ? <PokerLobby {...{ rooms, name, setName, rounds, setRounds, buyIn, setBuyIn, busy, loading, error, perform }} /> : <>
-      <div className="poker-table-heading"><b title={room.name}>{room.name}</b><span><strong>{room.roundInSet || 0} / {room.rounds || 3}</strong>{i18n.t('casinoFriendsRoundEntry')}{room.buyIn || 100}{i18n.t('casinoFriendsChips')}</span><span>{i18n.t('casinoFriendsWallet')}{Number(room.chipBalance || 0).toLocaleString()}{i18n.t('casinoFriendsChips')}</span></div>
+      <div className="poker-table-heading"><b title={room.name}>{room.name}</b><span><strong>{room.roundInSet || 0} / {room.rounds || 3}</strong>{i18n.t('casinoFriendsRoundEntry')}{room.buyIn || 100}{i18n.t('casinoFriendsChips')}</span><span>{i18n.t('casinoFriendsWallet')}{Number(room.coinBalance || 0).toLocaleString()}{i18n.t('casinoFriendsChips')}</span></div>
       {room.setComplete && <details className="poker-set-summary"><summary>{i18n.t('casinoFriendsSetEnded')}{ownResult ? i18n.t('casinoFriendsNetAfter', { v0: Number(ownResult.payout - ownResult.buyIn).toLocaleString() }) : i18n.t('casinoFriendsSettlement')}{room.settlementPending ? i18n.t('casinoFriendsSettling') : ''}</summary><div>{room.settlements?.map(row => <p key={row.id}><b>{row.name}</b><span>{i18n.t('casinoFriendsNet')}{row.profit}{i18n.t('casinoFriendsFeeSuffix')}{row.fee}{i18n.t('casinoFriendsRefundSuffix')}{row.payout}{i18n.t('casinoFriendsChips')}</span></p>)}</div></details>}
       <div className="poker-game-layout">
         <div className="cardroom-arena poker-friends-arena">
-          <div className="poker-felt"><div className="poker-pot"><CardroomChip amount={room.pot} label={i18n.t('casinoFriendsPot')} /></div><BoardSlots simple cards={room.board} roundId={roundId} bestCards={best} /><span className="poker-street">{room.phase === 'waiting' ? i18n.t('casinoFriendsWaitingFriends') : room.phase === 'showdown' ? i18n.t('casinoFriendsShowdown') : STREETS[room.street]}</span><span className="poker-table-mark" aria-hidden="true">TEXAS HOLD’EM</span></div>
-          {cardroomSeats(room.players, room.me).filter(({ position }) => position !== 0).map(({ player, position }) => {
+          <div className="poker-felt"><div className="poker-pot"><CardroomChip amount={room.pot} label={i18n.t('casinoFriendsPot')} unit={i18n.t('casinoFriendsChips')} /></div><BoardSlots simple cards={room.board} roundId={roundId} bestCards={best} /><span className="poker-street">{room.phase === 'waiting' ? i18n.t('casinoFriendsWaitingFriends') : room.phase === 'showdown' ? i18n.t('casinoFriendsShowdown') : STREETS[room.street]}</span><span className="poker-table-mark" aria-hidden="true">TEXAS HOLD’EM</span></div>
+          {cardroomSeats(room.players, room.me).filter(({ position }) => room.spectating || position !== 0).map(({ player, position }) => {
             if (!player || player.left) return <div className="poker-empty-seat" data-seat={position} key={position}>{i18n.t('casinoFriendsEmptySeat')}</div>;
             const seat = pokerSeatView(player, room), award = awards.get(player.id);
             return <section key={player.id} data-seat={position} className={`poker-seat${player.id === room.turn ? ' acting' : ''}${award?.winner ? ' winner' : ''}${player.folded ? ' folded' : ''}`}>
@@ -53,7 +53,10 @@ export default function PokerTableView({ room, rooms, name, setName, rounds, set
           })}
           <PokerWinner room={room} />
         </div>
-        <section className="poker-my-dock" aria-label={i18n.t('casinoFriendsOwnDock')}>
+        {room.spectating ? <section className="poker-spectator-dock" aria-label={i18n.t('casinoFriendsSpectating')}>
+          <strong>{i18n.t('casinoFriendsSpectating')}</strong><p>{room.phase === 'playing' ? i18n.t('casinoFriendsSpectatorWait') : room.canTakeSeat ? i18n.t('casinoFriendsSpectatorHint') : i18n.t('casinoFriendsSpectatorUnavailable')}</p>
+          <button className="primary" type="button" disabled={busy || !room.canTakeSeat} onClick={() => perform(() => pokerApi.join(room.id))}>{i18n.t('casinoFriendsJoinNext')}</button>
+        </section> : <section className="poker-my-dock" aria-label={i18n.t('casinoFriendsOwnDock')}>
           <CardroomHand simple className="poker-my-cards" cards={mine?.cards || []} count={2} roundId={roundId} bestCards={best} label={i18n.t('casinoFriendsOwnCards')} />
           <div className="poker-my-info"><small>{i18n.t('casinoFriendsOwnChips')}</small><strong>{mine?.chips.toLocaleString()}<small>{i18n.t('casinoFriendsChips')}</small></strong><div className="poker-my-hand">{hand?.name || i18n.t('casinoFriendsWaitingCards')}{hand?.detail && <small>{hand.detail}</small>}</div>{awards.get(room.me)?.winner && <span className="poker-own-win">♛ +{awards.get(room.me).prize.toLocaleString()}{i18n.t('casinoFriendsChips')}</span>}</div>
           <div className="poker-my-controls">
@@ -64,7 +67,7 @@ export default function PokerTableView({ room, rooms, name, setName, rounds, set
               <div className="poker-raise-control"><label>{i18n.t('casinoFriendsTotalBet')}<input type="number" aria-label={i18n.t('casinoFriendsRaiseTotal')} value={amount} min={Math.min(actions?.min || 0, actions?.max || 0)} max={actions?.max} disabled={busy || !actions?.canRaise} onChange={event => setAmount(event.target.value)} /></label>{[[i18n.t('casinoFriendsMinimum'), actions?.min || 0], [i18n.t('casinoFriendsHalfPot'), Math.ceil(room.pot / 2)], [i18n.t('casinoFriendsPotShortcut'), room.pot]].map(([label, value]) => <button type="button" key={label} disabled={busy || !actions?.canRaise} onClick={() => setAmount(String(Math.min(actions.max, Math.max(actions.min, value))))}>{label}</button>)}<span>{actions?.min}–{actions?.max}{i18n.t('casinoFriendsChips')}</span></div>
             </> : <div className="poker-next-actions"><p>{room.settlementPending ? i18n.t('casinoFriendsSaving') : room.setComplete ? i18n.t('casinoFriendsPrepareSet') : mine?.chips === 0 ? i18n.t('casinoFriendsWaitSet') : host ? room.hand ? i18n.t('casinoFriendsHandEnded') : i18n.t('casinoFriendsReadyFriends') : i18n.t('casinoFriendsWaitHost')}</p>{host && <button className="primary" disabled={busy || room.settlementPending || !room.setComplete && funded < 2} onClick={() => act('start')}>{room.setComplete ? i18n.t('casinoFriendsNewSet', { v0: room.buyIn }) : room.hand ? i18n.t('casinoFriendsNextHand') : i18n.t('casinoFriendsStart')}</button>}</div>}
           </div>
-        </section>
+        </section>}
         <PokerRoomChat room={room} onState={accept} />
       </div>
       <footer className="poker-friends-footer"><span>{i18n.t('casinoFriendsFeeNote')}</span><button disabled={busy} onClick={() => perform(() => pokerApi.leave(room.id), true)}>{i18n.t('casinoFriendsLeave')}</button></footer>

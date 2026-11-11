@@ -1,3 +1,5 @@
+import { createFishingPointerInput } from './fishingPointer.js';
+import { attachMinimapHover } from './minimapHover.js';
 import {ConstructionSoloSession,needsLegacyConstructionWorkshop} from './constructionSoloSession.js';
 // ============================================================
 //  동글서울 게임 엔진 (three.js)
@@ -984,6 +986,16 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     keys.clear();stopNavigation();setMode('constructionEntry');
   }
   function syncWorkshop(session) {
+    if(session?.labGame){
+      const me=session.players?.find(p=>p.playerId===save.playerId);
+      if(me?.left==='NONE'&&['PLAYING','FINISHED'].includes(session.status)&&session.lab&&['world','constructionTeam'].includes(mode)){
+        if(mode!=='constructionTeam'){workshop?.dispose();workshop=null;keys.clear();coop.release();coop.inside=true;setMode('constructionTeam');}
+        ui.set({constructionTeam:{sessionId:session.sessionId,myId:save.playerId,look:structuredClone(S.look),session}});
+      }
+      return;
+    }
+    if(mode==='constructionTeam'){coop.inside=false;keys.clear();setMode('world');ui.set({constructionTeam:null});snapCamera();}
+
     if(needsLegacyConstructionWorkshop(session) && ['world','construction'].includes(mode)) {
       const me=session.players?.find(p=>p.playerId===save.playerId);
       if(!me || me.left!=='NONE')return;
@@ -1458,9 +1470,10 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (m !== 'racing' && racing) closeRacing();
     closeDialog();
     if (cab) closeCab(); // 폰 택시 앱에서 고르던 중이었으면 정리
+    if(m!=='constructionTeam')ui.set({constructionTeam:null});
     if(m!=='constructionSolo'){constructionSolo?.invalidate();ui.set({constructionSolo:null});}
     ui.set({ mode: m, exitConfirm: false, coopExitPrompt:false, prompt:null, result: null, countdown: null, bag: null, aquarium: null, questLog: null, npcBook: null, propertyPanel: null, phone: null, photo: null, casino: null, homeInvite: null, guestbook: null });
-    const flat = m === 'mini' || m === 'interior' || m === 'make' || m === 'construction' || m === 'constructionSolo'; // 섬 밖 장면은 지평선이 안 휨
+    const flat = m === 'mini' || m === 'interior' || m === 'make' || m === 'construction' || m === 'constructionSolo' || m === 'constructionTeam'; // 섬 밖 장면은 지평선이 안 휨
     U.uCurve.value = flat ? 0 : WORLD_CURVE;
     if (flat) { U.stOn.value = 0; U.uDusk.value = 0; }
     U.stR.value = m === 'interior' ? 1 : PERSON; // 가림 뚫기 크기: 건물 안 주민은 섬보다 커서
@@ -1551,11 +1564,11 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const fishingSpaceInput = createFishingSpaceInput({
     context: () => ({ active: mode === 'world' && seaFishing.active, phase: seaFishing.phase,
       blocked: !!(ui.get().authExpired || ui.get().exitConfirm || ui.get().tutorialDialogOpen || firstTut?.phase === 'cutscene' || firstTut?.confirm) }),
-    press: () => seaFishing.press(), release: () => seaFishing.release(),
+    press: () => seaFishing.press('keyboard'), release: () => seaFishing.release('keyboard'),
   });
   function onKeyDown(e) {
     // 네이티브 확인창이 포커스와 Esc 취소를 관리한다. 누르고 있는 Esc는 무시한다.
-    if (mode === 'constructionSolo') return;
+    if (mode === 'constructionSolo' || mode === 'constructionTeam') return;
     if (mode === 'racing') return; // 레이싱 센터가 키를 받음
     if (ui.get().exitConfirm) { if (e.code === 'Escape' && e.repeat) e.preventDefault(); return; }
     if (ui.get().tutorialDialogOpen) { e.preventDefault(); return; }
@@ -1619,7 +1632,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (e.code === 'Enter' && !e.repeat) { e.preventDefault(); openChat(); return; }
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (e.code === 'KeyA' || e.code === 'KeyD') { keys.add(e.code); e.preventDefault(); }
-      if (e.code === 'Space' && !e.repeat) seaFishing.press();
+      if (e.code === 'Space' && !e.repeat) seaFishing.press('keyboard');
       else if ((e.code === 'KeyE' || e.code === 'Escape') && !e.repeat) endSeaFishing(); // E = 낚시 그만하기 (Space · 클릭 = 던지기 · 당기기)
       return;
     }
@@ -1746,7 +1759,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       else if (!e.repeat && !resultOpen && mini.state !== 'choose') mini.keyDown(e.code, e);
     }
   }
-  const onKeyUp = (e) => { keys.delete(e.code); if (ui.get().authExpired) return; if (mode === 'world' && seaFishing.active && !ui.get().chatOpen && !isTextEntry(e.target) && e.code === 'Space') seaFishing.release(); if (mode === 'mini') mini.keyUp(e.code); if (e.code === 'KeyE') coop.release(true); };
+  const onKeyUp = (e) => { keys.delete(e.code); if (ui.get().authExpired) return; if (mode === 'world' && seaFishing.active && !ui.get().chatOpen && !isTextEntry(e.target) && e.code === 'Space') seaFishing.release('keyboard'); if (mode === 'mini') mini.keyUp(e.code); if (e.code === 'KeyE') coop.release(true); };
   const onBlur = () => { worldFocused=false; keys.clear(); stick=null; cancelCanvasDrag(); coop.release(); if (seaFishing.active) seaFishing.cancelInput(); if (mode === 'mini') mini?.cancelInput?.(); };
   const onFocus = () => { worldFocused=true; };
   const onWheel = (e) => {
@@ -1764,11 +1777,11 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     else if (mode === 'interior' && interior?.view && interior.view.wheel(e.deltaY)) ui.set({ firstPerson: interior.view.fp });
   };
   const onPointerMoveWin = (e) => { if (ui.get().authExpired) return; if (mode === 'mini') mini.pointer(e, innerWidth, innerHeight); };
-  const onPointerUpWin = (e) => { if (ui.get().authExpired) return; if (mode === 'world' && seaFishing.active && !ui.get().chatOpen && e.button === 0) seaFishing.release(); if (mode === 'mini') mini.pointerUp(e, innerWidth, innerHeight); };
+  const onPointerUpWin = (e) => { if (ui.get().authExpired) return; if (mode === 'mini') mini.pointerUp(e, innerWidth, innerHeight); };
   // 개발 서버 전용 F8 졸기 미리 보기: 다시 F8 · 아무 키나 누르면 깸 (onKeyDown 은 tests/input-focus 가 소스만 떼어 돌려서 밖에 둠)
   const onDozeKey = (e) => { if (e.code !== 'F8') { devDoze = false; return; } e.preventDefault(); if (!e.repeat) devDoze = !devDoze; };
   if (import.meta.env.DEV) addEventListener('keydown', onDozeKey);
-  // capture: 폰·지도·버튼 포커스의 처리보다 입질 연타를 먼저 받는다. 텍스트 입력은 예외다.
+  // capture: 창을 조작한 뒤에도 연출 스킵·다음 캐스팅까지 받는다. 텍스트 입력은 예외다.
   addEventListener('keydown', fishingSpaceInput.down, true);
   addEventListener('keyup', fishingSpaceInput.up, true);
   addEventListener('blur', fishingSpaceInput.reset);
@@ -3195,7 +3208,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   }
   function endSeaFishing() {
     if (!seaFishing.active) return;
-    fishingSpaceInput.reset();
+    fishingSpaceInput.reset(); fishingPointerInput.reset();
     seaFishing.stop(); keys.clear();
     if (seaFishingView) {
       setFirstPerson(seaFishingView.fp);
@@ -3308,6 +3321,16 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     const shop = ui.get().shop?.kind;
     return shop === 'clinic' || shop === 'salon' ? 'face' : shop === 'wardrobe' ? (ui.get().shop?.zoom === 'face' ? 'face' : 'body') : shop === 'boutique' ? 'body' : null;
   };
+  const fishingPointerInput = createFishingPointerInput({
+    canvas,
+    context: () => ({ active: mode === 'world' && seaFishing.active,
+      blocked: !!(ui.get().authExpired || ui.get().exitConfirm || ui.get().chatOpen || firstTutorialBlocksPointer()) }),
+    press: () => seaFishing.press('pointer'), release: () => seaFishing.release('pointer'), cancel: () => seaFishing.cancelInput(),
+  });
+  addEventListener('pointerup', fishingPointerInput.up, true);
+  addEventListener('pointercancel', fishingPointerInput.cancel, true);
+  addEventListener('blur', fishingPointerInput.cancel);
+  canvas.addEventListener('lostpointercapture', fishingPointerInput.cancel);
   const drag = { on: false, x: 0, y: 0, sx: 0, sy: 0, t: 0, spin: false, mt: 0, pointerId: null };
   function cancelCanvasDrag(stopMirror = true) {
     const pointerId = drag.pointerId, wasSpin = drag.spin;
@@ -3337,7 +3360,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (tryRoom.click((e.clientX - rect.left) / rect.width * 2 - 1, 1 - (e.clientY - rect.top) / rect.height * 2)) { sfx.click(); syncTryRoom(); }
       return;
     }
-    if (mode === 'world' && seaFishing.active) { if (e.button === 0) seaFishing.press(); return; }
+    if (mode === 'world' && seaFishing.active) { fishingPointerInput.down(e); return; }
     if (mode === 'mini' && e.button === 2 && mini.secondaryDown) { mini.secondaryDown(e); return; }
     if (mode === 'mini' && e.button === 0) { mini.pointerDown(e, innerWidth, innerHeight); return; }
     if (mode === 'make') { Object.assign(drag, { on: true, x: e.clientX, y: e.clientY }); makeView.dragging = true; canvas.classList.add('grabbing'); return; }
@@ -3380,7 +3403,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const onUp = (e) => {
     if (ui.get().authExpired) { cancelCanvasDrag(); return; }
     if (firstTutorialBlocksPointer()) { cancelCanvasDrag(); return; }
-    if (mode === 'world' && seaFishing.active) { if (!ui.get().chatOpen && e.button === 0) seaFishing.release(); return; }
+    if (mode === 'world' && seaFishing.active) { fishingPointerInput.up(e); return; }
     if (!drag.on) return;
     const wasSpin = drag.spin;
     cancelCanvasDrag(false);
@@ -4410,6 +4433,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   }
   function toggleMap() {
     const big = !ui.get().mapBig;
+    mapHover.clear();
     if(big) void refreshPropertyBuildings();
     keys.clear(); mmv.target = null; mmv.freeCenter = false; mmTap.cancel(); cancelMapPick();
     ui.set({ mapBig: big, mapSelection: null });
@@ -4486,6 +4510,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   mm.addEventListener('pointermove', mmMove);
   mm.addEventListener('pointerup', mmUp);
   mm.addEventListener('pointercancel', mmCancel);
+  const mapHover = attachMinimapHover(mm);
   // 지도 색(CSS 변수)은 낮·밤에만 바뀜: 매 프레임 getComputedStyle 로 스타일 계산을 부르지 않고 가끔만 읽음
   // 매 프레임 새로 만들지 않고 다시 씀 (달릴 때 GC 로 끊기지 않게)
   const _camGoal = new THREE.Vector3(), _mv = new THREE.Vector3();
@@ -4512,6 +4537,10 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     const { k, cx, cz, zoom, big } = mmView();
     const sx = (x) => W / 2 + (x - cx) * k, sy = (z) => H / 2 + (z - cz) * k;
     const showNames = big || zoom >= 5 * WORLD_SCALE;
+    const hoverMarkers = [];
+    const hover = (name, kind, x, y, radius = 7 * dpr) => {
+      if (x >= 0 && y >= 0 && x <= W && y <= H) hoverMarkers.push({ name, kind, x, y, radius });
+    };
     const css = minimapColors();
     mctx.fillStyle = css.sea; mctx.fillRect(0, 0, W, H);
     // 선명한 그림을 2배 넘게 늘려야 할 만큼 확대하면 흐리게 섞지 않고 또렷하게
@@ -4545,9 +4574,10 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     mctx.textAlign = 'center';
     for (const l of world.landmarkPins) {
       if(ownedMapHomes.some(home=>home.placed&&(l.id===`property-${home.parcelCode}`||(home.buildingCode&&l.id===`residence-${home.buildingCode}`)))) continue;
-      if (!showNames && !l.mapPriority && !l.major) continue; // 작게 · 멀리 볼 땐 큰 랜드마크 · 꼭 보여야 하는 곳만 (미니게임 별은 따로)
+      if (!showNames && !l.mapPriority && !l.major) continue; // 작은 지도는 기존 주요 구조물 표식을 유지
       const x = sx(l.x), y = sy(l.z);
       if (x < -40 || y < -20 || x > W + 40 || y > H + 20) continue;
+      hover(l.name || l.mapLabel, '구조물', x, y);
       const strong = !!l.mapPriority; // 지도에서 꼭 보여야 하는 곳은 점도 조금 크게 · 테두리
       mctx.fillStyle = '#ff8fa3'; mctx.beginPath(); mctx.arc(x, y, (strong ? 4 : 2.6) * dpr, 0, 7); mctx.fill();
       if (strong) { mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr; mctx.stroke(); }
@@ -4567,6 +4597,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (it.kind !== 'minigame') continue;
       const x = sx(it.x), y = sy(it.z);
       if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
+      hover(it.label || it.game, '미니게임', x, y);
       const r = (big ? 7 : 5) * dpr * (mapStarPulse ? 1.35 + Math.sin(mapStarPulse * 5) * 0.2 : 1); // 첫 튜토리얼 지도 장면: 별이 통통
       mctx.globalAlpha = playedGames.has(it.game) ? 0.45 : 1;
       mctx.fillStyle = '#ffd166'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
@@ -4578,6 +4609,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     for (const p of world.piers) {
       const x = sx(p.x), y = sy(p.z), r = (showNames ? 6.5 : 5) * dpr;
       if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
+      hover(`${p.name} 선착장`, '선착장', x, y);
       mctx.fillStyle = '#2f7fd8'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
       mctx.beginPath(); mctx.arc(x, y, r, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
       mctx.save(); mctx.strokeStyle = '#fff'; mctx.lineWidth = Math.max(1, r * 0.17); mctx.lineCap = 'round';
@@ -4590,6 +4622,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     }
     for (const s of world.stations) {
       const x = sx(s.x), y = sy(s.z);
+      hover(`${s.name}역`, '역', x, y);
       mctx.fillStyle = LINE2; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
       mctx.beginPath(); mctx.arc(x, y, (showNames ? 5 : 3.5) * dpr, 0, 7); mctx.fill(); mctx.stroke();
       if (showNames) label(`${s.name}역`, x, y + 16 * labelUnit, '#2f7a3a');
@@ -4656,9 +4689,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     }
     // 다른 주민들: 친구는 민트색 이중 표식과 이름으로 작은 지도에서도 바로 구분한다.
     for (const o of otherDots) {
-      if (!o.friend && !showNames) continue; // 작게 볼 땐 친구만
       const x = sx(o.x), y = sy(o.z);
       if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
+      hover(o.name, o.friend ? '친구' : '플레이어', x, y);
       const radius = (o.friend ? (big ? 6 : 5) : (big ? 4.5 : 3.5)) * dpr;
       if (o.friend) {
         mctx.fillStyle = 'rgba(20,184,166,0.22)'; mctx.beginPath(); mctx.arc(x, y, radius + 4 * dpr, 0, 7); mctx.fill();
@@ -4670,9 +4703,10 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
         o.friend ? '#087F74' : '#6E4A99', { priority: o.friend ? 5 : 0 });
     }
     // 섬 주민(NPC): 초록 사람 모양 (다른 플레이어 보라 점과 구별) · 이름은 큰 지도에서만
-    for (const d of showNames ? npcDots : []) { // 작게 볼 땐 주민 점도 숨김
+    for (const d of npcDots) {
       const x = sx(d.x), y = sy(d.z), r = (big ? 3 : 2.3) * dpr;
       if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
+      hover(d.label, 'NPC', x, y);
       mctx.fillStyle = '#2E9E5B'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
       mctx.beginPath(); mctx.arc(x, y - r * 0.9, r, 0, 7); mctx.fill(); mctx.stroke(); // 머리
       mctx.beginPath(); mctx.ellipse(x, y + r * 1.3, r * 1.25, r * 1.1, 0, Math.PI, 0); mctx.closePath(); mctx.fill(); mctx.stroke(); // 어깨
@@ -4710,6 +4744,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     const meX = sx(player.position.x), meY = sy(player.position.z);
     const meScale = (big ? 1 : 0.8) * Math.pow(zoom, 0.1);
     const meRadius = 13 * meScale * dpr;
+    hover(S.name || '나', '내 위치', meX, meY, meRadius);
+    for (const home of ownedMapHomes) if (home.placed) hover(home.name || '내 집', '내 집', sx(home.x), sy(home.z));
+    mapHover.setMarkers(hoverMarkers, !big);
     // 차도 선 위인지 (차도를 그린 것과 같은 변환 · 두께)
     const onRoad = (px, py) => {
       if (!world.mapRoads) return false;
@@ -5285,6 +5322,21 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   // ---------- React가 부르는 함수들 ----------
   const api = {
     // 🏗️ 협동 건설 퀘스트 창 버튼
+    constructionTeamSession:()=>coop.session,
+    constructionTeamInput:message=>{if(mode==='constructionTeam'&&net.online&&coop.session?.sessionId===message.sessionId)net.send(message);},
+    constructionTeamOnline:()=>net.online,
+    constructionTeamLook:id=>[...others.list.values()].find(p=>p.vk===`player:${id}`)?.look||S.look,
+    constructionTeamClose:async()=>{await coop.leave();if(!coop.session&&mode==='constructionTeam'){coop.inside=false;keys.clear();setMode('world');snapCamera();canvas.focus({preventScroll:true});}save.refreshCoins().catch(()=>{});},
+    constructionTeamFinish:async()=>{
+      const sessionId=coop.session?.sessionId;
+      for(let attempt=0;attempt<20;attempt++){
+        const session=coop.session;if(session?.sessionId!==sessionId)throw Error('공사장에서 나왔어요.');
+        const result=session.results?.find(p=>p.playerId===save.playerId);
+        if(result?.pay==='PAID')return {saved:true,clears:0,xp:0,level:0,coins:S.coins,gain:{total:0},reward:{total:result.amount}};
+        await new Promise(resolve=>setTimeout(resolve,500));
+      }
+      throw Error('정산을 확인하고 있어요. 잠시 후 보상 저장 다시 시도를 눌러 주세요.');
+    },
     constructionSoloStart:enterConstructionSolo,
     constructionChoose:async choice=>{
       if(mode!=='constructionEntry')return;
@@ -6686,13 +6738,16 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       document.removeEventListener('visibilitychange', onHiddenSteps); stopHiddenSteps();
       offRiderVisibility(); net.close(); others.clear(); placeLabels.dispose(); offReviewed();
       removeEventListener('keydown', onKeyDown); removeEventListener('keydown', onDozeKey); removeEventListener('keyup', onKeyUp); removeEventListener('blur', onBlur); removeEventListener('focus', onFocus);
-      fishingSpaceInput.reset();
+      fishingSpaceInput.reset(); fishingPointerInput.reset();
+      removeEventListener('pointerup', fishingPointerInput.up, true); removeEventListener('pointercancel', fishingPointerInput.cancel, true); removeEventListener('blur', fishingPointerInput.cancel);
+      canvas.removeEventListener('lostpointercapture', fishingPointerInput.cancel);
       removeEventListener('keydown', fishingSpaceInput.down, true); removeEventListener('keyup', fishingSpaceInput.up, true); removeEventListener('blur', fishingSpaceInput.reset);
       removeEventListener('wheel', onWheel); removeEventListener('pointermove', onPointerMoveWin); removeEventListener('pointerup', onPointerUpWin);
       removeEventListener('resize', resize);
       canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp);
       offCasinoPointer(); cancelCanvasDrag();
       canvas.removeEventListener('pointercancel', onUp); canvas.removeEventListener('lostpointercapture', cancelCanvasDrag); canvas.removeEventListener('contextmenu', onCtx);
+      mapHover.dispose();
       mm.removeEventListener('wheel', mmWheel); mm.removeEventListener('pointerdown', mmDown); mm.removeEventListener('pointermove', mmMove); mm.removeEventListener('pointerup', mmUp); mm.removeEventListener('pointercancel', mmCancel);
       unguardContext(); renderer.dispose();
       for (const game of Object.values(games)) game.dispose?.();

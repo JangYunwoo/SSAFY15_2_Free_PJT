@@ -39,6 +39,15 @@ test('popup creation sends selected settings without an AI entry point', () => {
   assert.equal(text(tree).includes('AI'), false);
   assert.ok(nodes(tree).some(node => node.type === 'dialog'));
 });
+test('holdem displays the nyang wallet and nyang buy-in', () => {
+  const state = { ...room(), coinBalance: 1234, chipBalance: 99 };
+  const tree = View({ ...props(), room: state });
+  const heading = nodes(tree).find(node => node.props.className === 'poker-table-heading');
+  assert.match(text(heading), /참가200냥/);
+  assert.match(text(heading), /1,234냥/);
+  assert.doesNotMatch(text(heading), /99냥/);
+  assert.equal(nodes(tree).find(node => node.type === 'Chips').props.unit, '냥');
+});
 test('room filters combine chip and round criteria, including empty results and reset', () => {
   const rooms = [{ id: 'a', buyIn: 200, rounds: 3 }, { id: 'b', buyIn: 500, rounds: 3 }, { id: 'c', buyIn: 200, rounds: 5 }];
   assert.deepEqual(filterPokerRooms(rooms, 200, 3).map(row => row.id), ['a']);
@@ -46,11 +55,23 @@ test('room filters combine chip and round criteria, including empty results and 
   assert.deepEqual(filterPokerRooms(rooms, 100, 1), []);
   assert.deepEqual(filterPokerRooms(rooms, 0, 0), rooms);
 });
-test('room list disables full and in-progress entries', () => {
-  const Lobby = compile('PokerLobby', 'PokerLobby', { ...common, createPortal: element => element });
+test('full and in-progress rooms allow watching rather than taking a seat', () => {
+  const calls=[];
+  const Lobby = compile('PokerLobby', 'PokerLobby', { ...common, pokerApi: { join: id=>calls.push(['join',id]), spectate: id=>calls.push(['spectate',id]) }, createPortal: element => element });
   const tree = Lobby({ ...props(), rooms: [{ id: 'a', name: '빈방', count: 2, phase: 'waiting' }, { id: 'b', name: '마감방', count: 6 }, { id: 'c', name: '진행방', count: 2, phase: 'playing' }, { id: 'd', name: '세트방', count: 2, phase: 'showdown', canJoin: false }] });
   const buttons = nodes(tree).filter(node => node.type === 'article').map(row => nodes(row).find(node => node.type === 'button'));
-  assert.deepEqual(buttons.map(button => button.props.disabled), [false, true, true, true]);
+  assert.deepEqual(buttons.map(button => button.props.disabled), [false, false, false, false]);
+  buttons.forEach(button=>button.props.onClick());
+  assert.deepEqual(calls, [['join','a'],['spectate','b'],['spectate','c'],['spectate','d']]);
+});
+test('spectators see six players and can only join after the current round', () => {
+  const state={...room(),me:'watcher',spectating:true,canTakeSeat:false,myHand:null,actions:null};
+  let tree=View({...props(),room:state});
+  assert.equal(nodes(tree).filter(node=>node.props.className?.startsWith?.('poker-seat ' ) || node.props.className==='poker-seat').length,6);
+  let button=nodes(tree).find(node=>node.type==='button'&&text(node)==='다음 라운드 참여');assert.equal(button.props.disabled,true);
+  assert.equal(nodes(tree).filter(node=>node.props.className==='poker-my-dock').length,0);
+  state.phase='showdown';state.canTakeSeat=true;tree=View({...props(),room:state});
+  button=nodes(tree).find(node=>node.type==='button'&&text(node)==='다음 라운드 참여');assert.equal(button.props.disabled,false);
 });
 test('six-player view keeps private cards hidden until showdown and mounts central results', () => {
   const tree = View({ ...props(), room: room() }), hands = nodes(tree).filter(node => node.type === 'Hand');
@@ -75,5 +96,5 @@ test('server split-pot awards are grouped per winner without turning refunds int
 });
 test('own winnings remain visible after the temporary announcement', () => {
   const tree = View({ ...props(), room: { ...room(), phase: 'showdown', awards: [{ id: 'me', winner: true, prize: 120 }] } });
-  const win = nodes(tree).find(node => node.props.className === 'poker-own-win'); assert.ok(win); assert.match(text(win), /120칩/);
+  const win = nodes(tree).find(node => node.props.className === 'poker-own-win'); assert.ok(win); assert.match(text(win), /120냥/);
 });

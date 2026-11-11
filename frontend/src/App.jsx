@@ -12,6 +12,7 @@ import QuestComplete from './components/QuestComplete.jsx';
 import SessionExpired from './components/SessionExpired.jsx';
 import PhotoMode from './components/PhotoMode.jsx';
 import ConstructionHud from './components/ConstructionHud.jsx';
+import ConstructionTeamPanel from './components/ConstructionTeamPanel.jsx';
 import ConstructionSoloPanel from './components/ConstructionSoloPanel.jsx';
 import ConstructionEntry from './components/ConstructionEntry.jsx';
 import ServerStatus from './components/ServerStatus.jsx';
@@ -70,6 +71,7 @@ export default function App() {
       {engine && (mode === 'world' || mode === 'interior') && <PhotoMode engine={engine} />}
       <MiniHud engine={engine} visible={!!engine && mode === 'mini'} />
       {engine && mode === 'construction' && <ConstructionHud engine={engine}/>}
+      {engine && mode === 'constructionTeam' && <ConstructionTeamPanel engine={engine}/>}
       {engine && mode === 'constructionSolo' && <ConstructionSoloPanel engine={engine}/>}
       {engine && mode === 'constructionEntry' && <ConstructionEntry engine={engine}/>}
       {engine && <ResultScreen engine={engine} />}

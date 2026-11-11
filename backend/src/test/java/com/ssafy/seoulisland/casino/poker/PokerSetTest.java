@@ -59,9 +59,9 @@ class PokerSetTest {
     @Test void failedSettlementRetriesAndCannotDebitANewSetUntilThePriorOneIsStored(){
         var island=mock(Island.class);when(island.atPokerCasino(any())).thenReturn(true);
         var service=new PokerService(island);var escrow=mock(com.ssafy.seoulisland.casino.CasinoEscrow.class);
-        service.escrow(escrow,0);service.lounge(mock(com.ssafy.seoulisland.casino.lounge.LoungeService.class));
-        when(escrow.openLounge(anyString(),any(),any(),any(),anyInt())).thenAnswer(call->com.ssafy.seoulisland.casino.CasinoEscrow.key(call.getArgument(1),call.getArgument(2),call.getArgument(3)));
-        when(escrow.loungeBalance(any())).thenReturn(400L);
+        service.escrow(escrow);
+        when(escrow.openPokerCoin(any(),any(),any(),anyInt())).thenAnswer(call->com.ssafy.seoulisland.casino.CasinoEscrow.key(call.getArgument(0),call.getArgument(1),call.getArgument(2)));
+        when(escrow.coinBalance(any())).thenReturn(400L);
         var host=new PlayerPrincipal(UUID.randomUUID(),UUID.randomUUID(),"방장");var guest=new PlayerPrincipal(UUID.randomUUID(),UUID.randomUUID(),"친구");
         service.create(host,"친구",false,1,200);var t=service.rooms.values().iterator().next();service.join(guest,t.id);
         service.action(host,t.id,t.revision,"start",null);
@@ -70,13 +70,13 @@ class PokerSetTest {
         assertThatThrownBy(()->service.action(actor,t.id,t.revision,"fold",null)).hasMessageContaining("DB unavailable");
         assertThat(t.setComplete).isTrue();assertThat(t.seats).anyMatch(p->p.escrow!=null);
         service.state(host,t.id);assertThat(t.seats).allMatch(p->p.escrow==null&&!p.settling);
-        doThrow(new IllegalStateException("reserve failed")).when(escrow).reserveSet(anyList());
+        doThrow(new IllegalStateException("reserve failed")).when(escrow).reserveCoinSet(anyList());
         assertThatThrownBy(()->service.action(host,t.id,t.revision,"start",null)).hasMessageContaining("reserve failed");
         assertThat(t.setNumber).isEqualTo(1);assertThat(t.setComplete).isTrue();
-        doNothing().when(escrow).reserveSet(anyList());
-        when(escrow.loungeBalance(guest.playerId())).thenReturn(0L);
+        doNothing().when(escrow).reserveCoinSet(anyList());
+        when(escrow.coinBalance(guest.playerId())).thenReturn(0L);
         assertThatThrownBy(()->service.action(host,t.id,t.revision,"start",null)).hasMessageContaining("두 명");
-        when(escrow.loungeBalance(guest.playerId())).thenReturn(400L);
+        when(escrow.coinBalance(guest.playerId())).thenReturn(400L);
         long revision=t.revision;service.action(host,t.id,revision,"start",null);
         assertThat(t.setNumber).isEqualTo(2);assertThat(t.roundInSet).isEqualTo(1);
         assertThatThrownBy(()->service.action(host,t.id,revision,"start",null)).isInstanceOf(IllegalArgumentException.class);

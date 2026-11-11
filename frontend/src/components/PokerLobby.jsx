@@ -33,7 +33,7 @@ export default function PokerLobby({ rooms, name, setName, rounds, setRounds, bu
             <span className="poker-lobby-count">{item.count}<small> / {item.capacity || 6}</small><i aria-hidden="true"><em style={{ width: `${Math.min(100, item.count / (item.capacity || 6) * 100)}%` }} /></i></span>
             <span className="poker-lobby-chips">{(item.buyIn || 100).toLocaleString()}<small> {t('casinoFriendsChips')}</small></span>
             <span className="poker-lobby-rounds">{item.rounds || 3}<small> {t('casinoFriendsRounds')}</small></span>
-            <button type="button" disabled={busy || full || playing} aria-label={`${item.name} ${full ? t('casinoFriendsFull') : playing ? t('casinoFriendsPlaying') : t('casinoFriendsJoin')}`} onClick={() => perform(() => pokerApi.join(item.id))}>{full ? t('casinoFriendsFull') : playing ? t('casinoFriendsPlaying') : t('casinoFriendsJoin')}</button>
+            <button type="button" disabled={busy} aria-label={`${item.name} ${full || playing ? t('casinoFriendsSpectate') : t('casinoFriendsJoin')}`} onClick={() => perform(() => full || playing ? pokerApi.spectate(item.id) : pokerApi.join(item.id))}>{full || playing ? t('casinoFriendsSpectate') : t('casinoFriendsJoin')}</button>
           </article>;
         }) : <div className="poker-lobby-empty"><p>{rooms.length ? t('casinoFriendsNoMatch') : t('casinoFriendsNoRooms')}</p><small>{rooms.length ? t('casinoFriendsChangeFilters') : t('casinoFriendsInvite')}</small>{rooms.length > 0 && <button type="button" onClick={reset}>{t('casinoFriendsResetFilters')}</button>}</div>}
       </div>

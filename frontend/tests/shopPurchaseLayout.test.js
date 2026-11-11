@@ -19,9 +19,20 @@ test('purchase details stay outside the scrolling catalog; no empty detail pane'
   } finally { await vite.close(); }
 });
 
-test('desktop has adjacent details and mobile caps the catalog separately', async () => {
+test('compact shops keep the game visible and pin actions below a bounded catalog', async () => {
   const css = await readFile(new URL('../src/components/shopPurchaseLayout.css', import.meta.url), 'utf8');
-  assert.match(css, /grid-template-columns: minmax\(0, 1fr\) 250px/);
+  assert.match(css, /width: min\(470px/);
+  assert.doesNotMatch(css, /850px|250px|shop-character-stage/);
+  assert.match(css, /shop-purchase-details[^}]*position: sticky[^}]*bottom: 0/s);
   assert.match(css, /shop-purchase-catalog[^}]*overflow-y: auto/s);
-  assert.match(css, /@media \(max-width: 640px\)[\s\S]*max-height: 20dvh/);
+  assert.match(css, /@media \(max-width: 640px\)[\s\S]*max-height: 24dvh/);
+});
+
+
+test('item selection previews only on the game character and leaves purchase controls available', async () => {
+  const source = await readFile(new URL('../src/components/CustomizationShop.jsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /ShopCharacterPreview|FurniturePreview|shopPreviewLook/);
+  assert.match(source, /engine.previewLook\(wearPatch/);
+  assert.match(source, /engine.buy\(item.id\)/);
+  assert.match(source, /engine.changeLook\(\{ \[item.slot\]: item.id \}/);
 });

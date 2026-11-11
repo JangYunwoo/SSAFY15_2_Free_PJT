@@ -504,7 +504,8 @@ class NpcRelay implements NpcLlm {
             m.put("model", props.model()); // 기본 이름. 릴레이 NPC_RELAY_MODEL 이 있으면 같은 계열의 다른 판(양자화)을 쓴다
             m.put("modelFamily", family(props.model()));
             m.put("keepAlive", props.keepAlive());
-            if (OllamaNpcLlm.structured(props.model())) {
+            // 생각(think, 낮은 줄) 작업은 NPC 대화 칸 형식을 붙이지 않는다 — AgentMind 는 pick 칸을 찾는다 ({@link OllamaNpcLlm#think})
+            if (!job.low() && OllamaNpcLlm.structured(props.model())) {
                 m.put("format", OllamaNpcLlm.FORMAT);
             }
             m.put("options", OllamaNpcLlm.OPTIONS);
