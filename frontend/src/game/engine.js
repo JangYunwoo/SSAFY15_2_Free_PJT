@@ -1,3 +1,4 @@
+import { createFishingPointerInput } from './fishingPointer.js';
 import {ConstructionSoloSession,needsLegacyConstructionWorkshop} from './constructionSoloSession.js';
 // ============================================================
 //  동글서울 게임 엔진 (three.js)
@@ -1548,8 +1549,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const movementAccess = () => navigationControls(ui.get(), {focused:worldFocused,dialog,subway,cab,tour,seaFishing:seaFishing.active});
   const fishingSpaceInput = createFishingSpaceInput({
     context: () => ({ active: mode === 'world' && seaFishing.active, phase: seaFishing.phase,
+      direct: !['phone', 'mapBig', 'bag', 'questLog', 'shop', 'photo', 'homeInvite', 'guestbook', 'npcLook', 'chatOpen'].some(key => ui.get()[key]),
       blocked: !!(ui.get().authExpired || ui.get().exitConfirm || ui.get().tutorialDialogOpen || firstTut?.phase === 'cutscene' || firstTut?.confirm) }),
-    press: () => seaFishing.press(), release: () => seaFishing.release(),
+    press: () => seaFishing.press('keyboard'), release: () => seaFishing.release('keyboard'),
   });
   function onKeyDown(e) {
     // 네이티브 확인창이 포커스와 Esc 취소를 관리한다. 누르고 있는 Esc는 무시한다.
@@ -1617,7 +1619,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (e.code === 'Enter' && !e.repeat) { e.preventDefault(); openChat(); return; }
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (e.code === 'KeyA' || e.code === 'KeyD') { keys.add(e.code); e.preventDefault(); }
-      if (e.code === 'Space' && !e.repeat) seaFishing.press();
+      if (e.code === 'Space' && !e.repeat) seaFishing.press('keyboard');
       else if ((e.code === 'KeyE' || e.code === 'Escape') && !e.repeat) endSeaFishing(); // E = 낚시 그만하기 (Space · 클릭 = 던지기 · 당기기)
       return;
     }
@@ -1744,7 +1746,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       else if (!e.repeat && !resultOpen && mini.state !== 'choose') mini.keyDown(e.code, e);
     }
   }
-  const onKeyUp = (e) => { keys.delete(e.code); if (ui.get().authExpired) return; if (mode === 'world' && seaFishing.active && !ui.get().chatOpen && !isTextEntry(e.target) && e.code === 'Space') seaFishing.release(); if (mode === 'mini') mini.keyUp(e.code); if (e.code === 'KeyE') coop.release(true); };
+  const onKeyUp = (e) => { keys.delete(e.code); if (ui.get().authExpired) return; if (mode === 'world' && seaFishing.active && !ui.get().chatOpen && !isTextEntry(e.target) && e.code === 'Space') seaFishing.release('keyboard'); if (mode === 'mini') mini.keyUp(e.code); if (e.code === 'KeyE') coop.release(true); };
   const onBlur = () => { worldFocused=false; keys.clear(); stick=null; cancelCanvasDrag(); coop.release(); if (seaFishing.active) seaFishing.cancelInput(); if (mode === 'mini') mini?.cancelInput?.(); };
   const onFocus = () => { worldFocused=true; };
   const onWheel = (e) => {
@@ -1762,11 +1764,11 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     else if (mode === 'interior' && interior?.view && interior.view.wheel(e.deltaY)) ui.set({ firstPerson: interior.view.fp });
   };
   const onPointerMoveWin = (e) => { if (ui.get().authExpired) return; if (mode === 'mini') mini.pointer(e, innerWidth, innerHeight); };
-  const onPointerUpWin = (e) => { if (ui.get().authExpired) return; if (mode === 'world' && seaFishing.active && !ui.get().chatOpen && e.button === 0) seaFishing.release(); if (mode === 'mini') mini.pointerUp(e, innerWidth, innerHeight); };
+  const onPointerUpWin = (e) => { if (ui.get().authExpired) return; if (mode === 'mini') mini.pointerUp(e, innerWidth, innerHeight); };
   // 개발 서버 전용 F8 졸기 미리 보기: 다시 F8 · 아무 키나 누르면 깸 (onKeyDown 은 tests/input-focus 가 소스만 떼어 돌려서 밖에 둠)
   const onDozeKey = (e) => { if (e.code !== 'F8') { devDoze = false; return; } e.preventDefault(); if (!e.repeat) devDoze = !devDoze; };
   if (import.meta.env.DEV) addEventListener('keydown', onDozeKey);
-  // capture: 폰·지도·버튼 포커스의 처리보다 입질 연타를 먼저 받는다. 텍스트 입력은 예외다.
+  // capture: 게임 화면의 낚시 입력 · 다른 창 위의 입질 연타를 먼저 받는다. 텍스트 입력은 예외다.
   addEventListener('keydown', fishingSpaceInput.down, true);
   addEventListener('keyup', fishingSpaceInput.up, true);
   addEventListener('blur', fishingSpaceInput.reset);
@@ -3193,7 +3195,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   }
   function endSeaFishing() {
     if (!seaFishing.active) return;
-    fishingSpaceInput.reset();
+    fishingSpaceInput.reset(); fishingPointerInput.reset();
     seaFishing.stop(); keys.clear();
     if (seaFishingView) {
       setFirstPerson(seaFishingView.fp);
@@ -3306,6 +3308,16 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     const shop = ui.get().shop?.kind;
     return shop === 'clinic' || shop === 'salon' ? 'face' : shop === 'wardrobe' ? (ui.get().shop?.zoom === 'face' ? 'face' : 'body') : shop === 'boutique' ? 'body' : null;
   };
+  const fishingPointerInput = createFishingPointerInput({
+    canvas,
+    context: () => ({ active: mode === 'world' && seaFishing.active,
+      blocked: !!(ui.get().authExpired || ui.get().exitConfirm || ui.get().chatOpen || firstTutorialBlocksPointer()) }),
+    press: () => seaFishing.press('pointer'), release: () => seaFishing.release('pointer'), cancel: () => seaFishing.cancelInput(),
+  });
+  addEventListener('pointerup', fishingPointerInput.up, true);
+  addEventListener('pointercancel', fishingPointerInput.cancel, true);
+  addEventListener('blur', fishingPointerInput.cancel);
+  canvas.addEventListener('lostpointercapture', fishingPointerInput.cancel);
   const drag = { on: false, x: 0, y: 0, sx: 0, sy: 0, t: 0, spin: false, mt: 0, pointerId: null };
   function cancelCanvasDrag(stopMirror = true) {
     const pointerId = drag.pointerId, wasSpin = drag.spin;
@@ -3335,7 +3347,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (tryRoom.click((e.clientX - rect.left) / rect.width * 2 - 1, 1 - (e.clientY - rect.top) / rect.height * 2)) { sfx.click(); syncTryRoom(); }
       return;
     }
-    if (mode === 'world' && seaFishing.active) { if (e.button === 0) seaFishing.press(); return; }
+    if (mode === 'world' && seaFishing.active) { fishingPointerInput.down(e); return; }
     if (mode === 'mini' && e.button === 2 && mini.secondaryDown) { mini.secondaryDown(e); return; }
     if (mode === 'mini' && e.button === 0) { mini.pointerDown(e, innerWidth, innerHeight); return; }
     if (mode === 'make') { Object.assign(drag, { on: true, x: e.clientX, y: e.clientY }); makeView.dragging = true; canvas.classList.add('grabbing'); return; }
@@ -3378,7 +3390,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const onUp = (e) => {
     if (ui.get().authExpired) { cancelCanvasDrag(); return; }
     if (firstTutorialBlocksPointer()) { cancelCanvasDrag(); return; }
-    if (mode === 'world' && seaFishing.active) { if (!ui.get().chatOpen && e.button === 0) seaFishing.release(); return; }
+    if (mode === 'world' && seaFishing.active) { fishingPointerInput.up(e); return; }
     if (!drag.on) return;
     const wasSpin = drag.spin;
     cancelCanvasDrag(false);
@@ -6684,7 +6696,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       document.removeEventListener('visibilitychange', onHiddenSteps); stopHiddenSteps();
       offRiderVisibility(); net.close(); others.clear(); placeLabels.dispose(); offReviewed();
       removeEventListener('keydown', onKeyDown); removeEventListener('keydown', onDozeKey); removeEventListener('keyup', onKeyUp); removeEventListener('blur', onBlur); removeEventListener('focus', onFocus);
-      fishingSpaceInput.reset();
+      fishingSpaceInput.reset(); fishingPointerInput.reset();
+      removeEventListener('pointerup', fishingPointerInput.up, true); removeEventListener('pointercancel', fishingPointerInput.cancel, true); removeEventListener('blur', fishingPointerInput.cancel);
+      canvas.removeEventListener('lostpointercapture', fishingPointerInput.cancel);
       removeEventListener('keydown', fishingSpaceInput.down, true); removeEventListener('keyup', fishingSpaceInput.up, true); removeEventListener('blur', fishingSpaceInput.reset);
       removeEventListener('wheel', onWheel); removeEventListener('pointermove', onPointerMoveWin); removeEventListener('pointerup', onPointerUpWin);
       removeEventListener('resize', resize);
