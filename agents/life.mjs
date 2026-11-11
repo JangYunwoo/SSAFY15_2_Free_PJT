@@ -813,7 +813,8 @@ export class Life {
       return { summary: `집 ${paid}냥에 삼`, count: 1, coins: -paid, price: paid, propertyId: r.json?.propertyId ?? null };
     }
     this.log(`AI 집 구매 실패 ${r?.status ?? 'network'} ${r?.json?.code ?? ''}`);
-    return { ok: false, failure: failureCodeOf(r), summary: `집 구매 실패: ${r?.json?.code ?? r?.status ?? 'network'}`, count: 0 };
+    // failure 는 기존 분류(409 → CONFLICT 등) 그대로, 서버의 원래 코드(PRICE_CHANGED · PARCEL_SOLD …)는 apiCode 로 따로 (6단계 재계획 판단)
+    return { ok: false, failure: failureCodeOf(r), apiCode: r?.json?.code ?? null, summary: `집 구매 실패: ${r?.json?.code ?? r?.status ?? 'network'}`, count: 0 };
   }
 
   // ---------- 팔기 ----------

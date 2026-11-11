@@ -68,7 +68,9 @@ export function shadowConfigOf(env = {}) {
     base: env.AI_CITIZEN_OLLAMA_BASE || DEFAULT_BASE,
     timeoutMs: Number(env.AI_CITIZEN_TIMEOUT_MS) > 0 ? Number(env.AI_CITIZEN_TIMEOUT_MS) : SHADOW_TIMEOUT_MS,
     activeActivity: env.AI_CITIZEN_ACTIVE_ACTIVITY || 'fishing', // one-action 에서 실행할 돈벌이 활동 (active.mjs 가 계획 상한과 대조)
-    activePlan: env.AI_CITIZEN_ACTIVE_PLAN || 'one-action',       // 실험 계획: one-action (4단계) · home-purchase (5단계)
+    activePlan: env.AI_CITIZEN_ACTIVE_PLAN || 'one-action',       // 실험 계획: one-action (4단계) · home-purchase (5 · 6단계)
+    // 6단계: 목표 대신 살 수 있게 허락한 대안 집 parcel (쉼표). 서버 active.alternative-property-ids 와 같아야 실행된다
+    alternativeHomeIds: String(env.AI_CITIZEN_ALT_HOME_IDS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
   };
 }
 

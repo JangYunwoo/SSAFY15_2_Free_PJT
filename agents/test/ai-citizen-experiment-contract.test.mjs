@@ -145,3 +145,28 @@ test('전체 드라이런은 기대한 성공·실패 fixture를 모두 판정�
   assert.ok(result.fixtures.every((item) => item.expectationMet));
   assert.deepEqual(result.sideEffects, { llmCalls: 0, gameApiCalls: 0, databaseWrites: 0, runPodCalls: 0 });
 });
+
+test('experiment-contract-v3 (6단계 재계획): v2 를 바탕으로 · 프롬프트 · 입력은 실행 코드와 같음(바꾸지 않음) · 한도에 재계획 · 원장 version 은 집값을 담지 않음', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join, dirname } = await import('node:path');
+  const { PROMPT_VERSION } = await import('../ai-citizen/local-model.mjs');
+  const { INPUT_SCHEMA } = await import('../ai-citizen/home-planner.mjs');
+  const { PLANS, REPLAN_CAUSES } = await import('../ai-citizen/active.mjs');
+  const v3 = JSON.parse(readFileSync(join(dirname(CONTRACT_V2_PATH), 'experiment-contract-v3.json'), 'utf8'));
+  const v2 = loadContract(CONTRACT_V2_PATH);
+  assert.equal(v3.basedOn, 'experiment-contract-v2');
+  assert.equal(v3.versions.promptVersion, PROMPT_VERSION);
+  assert.equal(v3.versions.inputSchemaVersion, INPUT_SCHEMA);
+  assert.equal(v3.versions.promptVersion, v2.versions.promptVersion, '6단계는 프롬프트를 바꾸지 않음');
+  assert.equal(v3.limits.maxReplans, PLANS['home-purchase'].maxReplans);
+  assert.equal(v3.limits.maxReplansPerChoice, PLANS['home-purchase'].maxReplansPerChoice);
+  assert.equal(v3.limits.maxPurchases, 1);
+  assert.deepEqual(v3.detection.replanCauses, [...REPLAN_CAUSES]);
+  assert.equal(v3.detection.ledgerVersionCoversPropertyPrice, false);
+  const a = v3.scenario.caseA;
+  assert.equal(a.initial.targetPrice - a.initial.coins, a.initial.shortfall);
+  assert.equal(a.afterChange.targetPrice - a.afterChange.coins, a.afterChange.shortfall);
+  assert.deepEqual([a.initial.shortfall, a.afterChange.shortfall], [500, 1100]);
+  assert.equal(v3.successCriteria.length, 7);
+  assert.equal(v2.status, 'STEP5_ISOLATED_HOME_PURCHASE', 'v2 는 그대로');
+});
