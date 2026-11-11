@@ -22,7 +22,8 @@ import org.springframework.stereotype.Component;
  *
  * <ul>
  *   <li>기본 꺼짐 ({@code app.agents.ai-citizen.active.enabled=false}). 운영 프로필(prod)이면 켜져 있어도 거절.</li>
- *   <li>설정한 계정 UUID 하나만 ({@code active.player-id}).</li>
+ *   <li>설정한 계정 UUID 만: 기본 시민 {@code active.player-id} (신일) + 8단계 추가 시민 {@code active.citizens}
+ *       ("UUID=목표parcel|대안parcel|…" 를 쉼표로). 목표 · 대안 집 · 횟수 · 구매는 계정마다 따로 본다 (판단 · 행동 기록이 계정별).</li>
  *   <li>도구: 설정({@code active.actions}, 기본 WORK)과 코드 상한 {@link #CODE_ACTIONS}(WORK · BUY_PROPERTY · REPORT_RESULT)의 교집합.
  *       대출 · 이동 · 상태 확인 도구는 실행 허가 대상이 아니다.</li>
  *   <li>WORK 활동: 설정({@code active.activities}, 기본 낚시)과 코드 상한 {@link #CODE_ACTIVITIES}(낚시 · 물고기 판매)의 교집합.</li>
@@ -53,6 +54,18 @@ public class AgentAiCitizenActive {
     private volatile String targetPropertyId;
     private volatile Set<String> alternativePropertyIds;
     private final int maxRuns;
+    /** 8단계: 추가로 허락한 시민 (계정 UUID → 목표 · 대안 집). 기본 시민(player-id)과 따로 */
+    private volatile Map<UUID, Citizen> citizens = Map.of();
+
+    /** 추가 시민 한 명의 허가 범위 */
+    record Citizen(String targetPropertyId, Set<String> alternativePropertyIds) {
+    }
+
+    /** 9 인자 (6단계까지와 같음, 추가 시민 없음) */
+    public AgentAiCitizenActive(JdbcClient db, Environment env, boolean enabled, String playerId, String activities, int maxRuns,
+            String actions, String targetPropertyId, String alternativePropertyIds) {
+        this(db, env, enabled, playerId, activities, maxRuns, actions, targetPropertyId, alternativePropertyIds, "");
+    }
 
     @Autowired
     public AgentAiCitizenActive(JdbcClient db, Environment env,
@@ -62,7 +75,8 @@ public class AgentAiCitizenActive {
             @Value("${app.agents.ai-citizen.active.max-runs:1}") int maxRuns,
             @Value("${app.agents.ai-citizen.active.actions:WORK}") String actions,
             @Value("${app.agents.ai-citizen.active.target-property-id:}") String targetPropertyId,
-            @Value("${app.agents.ai-citizen.active.alternative-property-ids:}") String alternativePropertyIds) {
+            @Value("${app.agents.ai-citizen.active.alternative-property-ids:}") String alternativePropertyIds,
+            @Value("${app.agents.ai-citizen.active.citizens:}") String citizens) {
         this.db = db;
         this.env = env;
         this.enabled = enabled;
@@ -73,6 +87,34 @@ public class AgentAiCitizenActive {
         this.alternativePropertyIds = Arrays.stream(String.valueOf(alternativePropertyIds).split(",")).map(AgentAiCitizenActive::parse)
                 .filter(java.util.Objects::nonNull).map(UUID::toString).collect(Collectors.toUnmodifiableSet());
         this.maxRuns = Math.max(0, Math.min(CODE_MAX_RUNS, maxRuns));
+        this.citizens = parseCitizens(citizens);
+    }
+
+    /**
+     * "UUID=목표|대안|대안,UUID2=목표2" → 계정별 허가. UUID 가 아니거나 목표가 UUID 가 아닌 항목은 버린다 (조용히 넓어지지 않게).
+     * 기본 시민(player-id)과 같은 UUID 는 무시한다 (기본 설정이 이긴다).
+     */
+    static Map<UUID, Citizen> parseCitizens(String csv) {
+        Map<UUID, Citizen> out = new java.util.LinkedHashMap<>();
+        for (String item : String.valueOf(csv == null ? "" : csv).split(",")) {
+            String[] kv = item.trim().split("=", 2);
+            if (kv.length != 2) continue;
+            UUID id = parse(kv[0]);
+            String[] homes = kv[1].split("\\|");
+            UUID target = parse(homes[0]);
+            if (id == null || target == null) continue;
+            Set<String> alts = Arrays.stream(homes).skip(1).map(AgentAiCitizenActive::parse).filter(java.util.Objects::nonNull)
+                    .map(UUID::toString).collect(Collectors.toUnmodifiableSet());
+            out.put(id, new Citizen(target.toString(), alts));
+        }
+        return Map.copyOf(out);
+    }
+
+    /** 이 계정의 허가 범위 (기본 시민 → 추가 시민 순). 허락 안 된 계정이면 null */
+    Citizen citizenOf(UUID player) {
+        if (player == null) return null;
+        if (playerId != null && playerId.equals(player)) return new Citizen(targetPropertyId, alternativePropertyIds);
+        return citizens.get(player);
     }
 
     /** 4단계 생성자 (도구 WORK · 목표 집 없음) */
@@ -94,11 +136,11 @@ public class AgentAiCitizenActive {
 
     /** 7단계 타임라인(읽기 전용): 이 계정에 서버 ACTIVE 허가가 켜져 있나 · 지정한 목표 집 · 허락한 대안 집 */
     Map<String, Object> statusFor(UUID player) {
-        boolean mine = playerId != null && playerId.equals(player);
+        Citizen c = citizenOf(player);
         Map<String, Object> out = new java.util.LinkedHashMap<>();
-        out.put("activeAllowed", mine && on());
-        out.put("targetPropertyId", mine ? targetPropertyId : null);
-        out.put("alternativePropertyIds", mine ? alternativePropertyIds.stream().sorted().toList() : java.util.List.of());
+        out.put("activeAllowed", c != null && on());
+        out.put("targetPropertyId", c == null ? null : c.targetPropertyId());
+        out.put("alternativePropertyIds", c == null ? java.util.List.of() : c.alternativePropertyIds().stream().sorted().toList());
         return out;
     }
 
@@ -110,7 +152,8 @@ public class AgentAiCitizenActive {
     void check(UUID player, String action, Map<String, Object> args) {
         if (!on())
             throw new ApiProblem(400, "SHADOW_EXECUTION_FORBIDDEN", "ACTIVE 가 꺼져 있습니다 (AI 추천 실행 불가).");
-        if (playerId == null || !playerId.equals(player))
+        Citizen citizen = citizenOf(player);
+        if (citizen == null)
             throw new ApiProblem(403, "ACTIVE_NOT_TARGET", "ACTIVE 실행이 허락된 계정이 아닙니다.");
         if (action == null || !actions.contains(action))
             throw new ApiProblem(400, "ACTIVE_ACTION_NOT_ALLOWED", "ACTIVE 가 허락하지 않은 도구입니다.");
@@ -119,7 +162,8 @@ public class AgentAiCitizenActive {
             throw new ApiProblem(400, "ACTIVE_ACTION_NOT_ALLOWED", "ACTIVE 는 허락된 돈벌이 활동만 실행합니다.");
         if ("BUY_PROPERTY".equals(action)) {
             String id = String.valueOf(args == null ? null : args.get("propertyId"));
-            boolean allowed = (targetPropertyId != null && targetPropertyId.equals(id)) || alternativePropertyIds.contains(id);
+            // 이 계정에 허락한 목표 · 대안 집만 (다른 시민의 목표 집은 안 됨)
+            boolean allowed = (citizen.targetPropertyId() != null && citizen.targetPropertyId().equals(id)) || citizen.alternativePropertyIds().contains(id);
             if (!allowed)
                 throw new ApiProblem(400, "ACTIVE_ACTION_NOT_ALLOWED", "ACTIVE 는 지정한 목표 집 · 허락한 대안 집만 삽니다.");
             String cls = db.sql("SELECT property_class FROM property_parcels WHERE id=?").param(UUID.fromString(id))

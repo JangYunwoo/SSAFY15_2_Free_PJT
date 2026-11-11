@@ -26,7 +26,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildPlannerInput } from './home-planner.mjs';
 import { MAX_RETRIES, askPlanner, plannerClient } from './local-model.mjs';
-import {
+import { citizenConfigOf,
   SHADOW_ALLOWED_CALLS, ShadowObserver, ShadowWriteBlocked, activeEnvOf, decideBodyOf, resolveShadowMode, shadowConfigOf,
   shadowRecordOf, toolOfRule,
 } from './shadow.mjs';
@@ -212,6 +212,11 @@ export class ActiveController {
     if (playerId == null || playerId === '') return this.status.mode === 'ACTIVE';
     this.status = resolveShadowMode({ ...this.config, activeEnv: this.activeEnv, playerId: String(playerId) });
     if (this.status.mode !== 'ACTIVE') this.log(`ACTIVE 꺼짐: ${this.status.code}`);
+    else {
+      // 8단계: 이 계정에 허락한 목표 · 대안 집 (시민마다 따로)
+      this.config = citizenConfigOf(this.config, playerId);
+      this.alternativeHomeIds = this.planName === 'home-purchase' ? [...(this.config.alternativeHomeIds ?? [])].map(String) : [];
+    }
     return this.status.mode === 'ACTIVE';
   }
 

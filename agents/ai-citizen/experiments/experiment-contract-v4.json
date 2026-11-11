@@ -1,0 +1,38 @@
+{
+  "schema": "ai-citizen-experiment-contract-v4",
+  "experimentContractVersion": "experiment-contract-v4",
+  "basedOn": "experiment-contract-v3",
+  "basedOnPreserved": "v3 · v2 · v1 은 고치지 않는다 (당시 프롬프트 v7 · 입력 v2 기록 그대로)",
+  "status": "STEP8_THREE_CITIZENS_ISOLATED",
+  "versions": {
+    "modelVersion": "qwen3:8b",
+    "modelRuntimeVersion": "ollama-0.40.12",
+    "modelOptions": { "format": "json-schema", "think": false, "temperature": 0, "seed": 42, "num_predict": 400 },
+    "promptVersion": "home-planner-prompt-v8",
+    "inputSchemaVersion": "home-planner-input-v3",
+    "outputSchemaVersion": "home-plan-v1",
+    "decisionRecordVersion": "ai-citizen-shadow-v1",
+    "baseCommit": "7a3075758e830905f75f180c51a0f58c433aa4bd",
+    "change": "v8: 시민 이름 · 성격을 고정 문장(신일 · 탐구적 · 독립적 · 책임감)이 아니라 대상 시민 카드(summary · quirk)에서. 입력 v3: citizen.traits = 카드의 summary · quirk · personalityType · economyType · saving · risk (이름별 단어 목록 없음). 그 밖의 규칙 · 후보 · 검증 · 실행은 v7 그대로"
+  },
+  "citizens": [
+    { "displayName": "신일", "card": "agents/prototype/ai-citizen/kangsinil.card.json", "traits": "탐구적 · 독립적 · 책임감", "personalityType": "CURIOUS", "economyType": "BALANCED", "goalType": "HOME_OWNER", "goalKey": "long.home", "account": "기존 내부 식별자 유지 (격리 DB 에서는 로그인 shinil6)" },
+    { "displayName": "세연", "card": "agents/prototype/ai-citizen/seyeon.card.json", "traits": "냉철함 · 실행력 · 빠른 전환", "personalityType": "COMPETITIVE", "economyType": "BALANCED", "goalType": "HOME_OWNER", "goalKey": "long.home", "account": "격리 일회용 DB 에만 새 계정" },
+    { "displayName": "진우", "card": "agents/prototype/ai-citizen/jinwoo.card.json", "traits": "계획적 · 관계 중심 · 신념", "personalityType": "PLANNER", "economyType": "SAVER", "goalType": "HOME_OWNER", "goalKey": "long.home", "account": "격리 일회용 DB 에만 새 계정" }
+  ],
+  "allowlist": {
+    "default": "OFF",
+    "runner": "AI_CITIZEN_PLAYER_ID (기본 시민) + AI_CITIZEN_CITIZENS=\"UUID=목표집|대안|대안,UUID2=목표집2\" — 목록 밖 계정은 OFF (규칙만)",
+    "server": "app.agents.ai-citizen.active.player-id (기본 시민) + app.agents.ai-citizen.active.citizens (같은 모양) — 목록 밖 계정은 403 ACTIVE_NOT_TARGET, 다른 시민의 목표 집 구매 거절",
+    "production": "ACTIVE 차단 (prod 프로필 거절 · 실행기 격리 로컬 확인)",
+    "perCitizen": "판단 수 · 구매 · 거절 · 목표 완료는 계정(player_id)별로 센다"
+  },
+  "compare": {
+    "states": ["short-500", "short-1100", "buy-enough", "sold-out", "no-income"],
+    "repeat": 3,
+    "fixture": "model-check.mjs 고정 Snapshot (같은 playerId · 같은 위치 · 같은 매물) 에서 카드 · 표시 이름만 바꿈",
+    "claim": "다른 행동을 골라야 성공이 아니다. 행동 차이만으로 성격 효과를 주장하지 않는다"
+  },
+  "modelConcurrency": "실행기 한 프로세스의 시민 요청은 모델 서버 주소별로 한 번에 하나 (local-model.mjs serially)",
+  "outOfScope": ["유저 채팅", "클릭 대화", "동행", "공동 미니게임", "RunPod", "운영 DB 시민 생성", "운영 배포"]
+}

@@ -11,7 +11,7 @@
 // ============================================================
 
 /** v2 (5단계): economy.fishOwned · fishValue, recentResults 추가 · WORK 활동 sell (v1 의 칸은 그대로) */
-export const INPUT_SCHEMA = 'home-planner-input-v2';
+export const INPUT_SCHEMA = 'home-planner-input-v3';
 export const PLAN_SCHEMA = 'home-plan-v1';
 export const REASON_MAX = 120;
 export const RESULT_MAX = 120;
@@ -238,9 +238,14 @@ function fallbackOf(input) {
 const goalDone = (input) => (input.economy.homesOwned ?? 0) > 0;
 
 /** 카드 → 성격 특성 (요약에 적힌 말 · 성격 종류). 행동을 정해 두는 표가 아니라 설명용 */
+/**
+ * 성격 (입력 v3, 8단계): 대상 시민 카드의 기존 칸에서만 — summary(성격 한 줄) · quirk(버릇) · personalityType · economyType · saving · risk.
+ * 이름별 분기 없음. 글은 짧게 자른다 (모델 입력 크기 · 숨은 지시 방지).
+ */
 export function traitsOf(card = {}) {
-  const words = ['탐구적', '독립적', '책임감'].filter((w) => String(card.summary ?? '').includes(w));
-  return { words, personalityType: str(card.personalityType), saving: num(card.saving), risk: num(card.risk) };
+  const clip = (s, n) => (s == null ? null : [...String(s).replace(/\s+/g, ' ').trim()].slice(0, n).join('') || null);
+  return { summary: clip(card.summary, 60), quirk: clip(card.quirk, 80), personalityType: str(card.personalityType),
+    economyType: str(card.economyType), saving: num(card.saving), risk: num(card.risk) };
 }
 
 function candidatesOf(input) {
@@ -284,7 +289,7 @@ export function modelViewOf(input) {
   const t = input.targetHome;
   return {
     goal: { type: 'BUY_HOME', contract: 'HOME_OWNER / long.home', display: input.goal.display, done: goalDone(input) },
-    citizen: { name: input.citizen.name, traits: input.citizen.traits.words },
+    citizen: { name: input.citizen.name, personality: input.citizen.traits.summary, habit: input.citizen.traits.quirk },
     coins: input.economy.coins,
     loans: { active: input.economy.activeLoans, owed: input.economy.owed },
     shortfall: input.shortfall,

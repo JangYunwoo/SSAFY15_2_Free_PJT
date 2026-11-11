@@ -295,7 +295,7 @@ function AgentDetail({ item, setError, onChanged, onDeleted }) {
       </div>
       {failed && <p className="error" role="alert">상세를 못 불러왔어요: {failed} <button type="button" className="ghost" onClick={load}>다시 시도</button></p>}
       {id && !obs && !failed && tab !== 'card' && tab !== 'ai' && <p className="muted">불러오는 중…</p>}
-      {tab === 'ai' && id && <AiTimelineTab playerId={id} />}
+      {tab === 'ai' && id && <AiTimelineTab playerId={id} name={nickname} />}
 
       {tab === 'summary' && obs && (
         <div className="ad-summary">

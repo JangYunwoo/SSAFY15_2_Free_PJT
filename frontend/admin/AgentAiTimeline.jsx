@@ -14,7 +14,7 @@ const OUTCOMES = [['all', '전체'], ['success', '성공'], ['failure', '실패'
 const PAGE = 20;
 
 /** 탭: 불러오기 · 필터 · 새로고침 · 쪽 넘기기. 늦게 온 옛 응답은 버리고, 화면이 닫히면 결과를 쓰지 않는다 */
-export function AiTimelineTab({ playerId, load = call }) {
+export function AiTimelineTab({ playerId, name = null, load = call }) {
   const [filters, setFilters] = useState({ policy: 'all', outcome: 'all', order: 'asc', correlationId: '', page: 0 });
   const [state, setState] = useState({ status: 'loading', view: null, error: null });
   const seq = useRef(0);
@@ -25,8 +25,8 @@ export function AiTimelineTab({ playerId, load = call }) {
       correlationId: /^[0-9a-f-]{36}$/i.test(filters.correlationId.trim()) ? filters.correlationId.trim() : '' };
     load('GET', TIMELINE_PATH(playerId, q), null, null, 20_000)
       .then((data) => { if (my === seq.current) setState({ status: 'ready', view: fromTimeline(data), error: null }); })
-      .catch((e) => { if (my === seq.current) setState({ status: 'error', view: null, error: errorState(e) }); });
-  }, [playerId, filters, load]);
+      .catch((e) => { if (my === seq.current) setState({ status: 'error', view: null, error: errorState(e, name) }); });
+  }, [playerId, name, filters, load]);
   useEffect(() => { fetchNow(); return () => { seq.current++; }; }, [fetchNow]);
   const set = (k) => (e) => setFilters((f) => ({ ...f, [k]: e.target.value, page: 0 }));
   return (

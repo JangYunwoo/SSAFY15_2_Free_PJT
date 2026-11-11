@@ -309,7 +309,7 @@ export function DetailPanel({ row, onClose, onChanged, setError }) {
       {obs && tab === 'goals' && <GoalsTab obs={obs} />}
       {obs && tab === 'memory' && <MemoryTab obs={obs} raw={raw} />}
       {obs && tab === 'actions' && <ActionsTab obs={obs} raw={raw} align={align} row={row} setError={setError} />}
-      {tab === 'ai' && <AiTimelineTab playerId={row.playerId} />}
+      {tab === 'ai' && <AiTimelineTab playerId={row.playerId} name={row.nickname} />}
     </aside>
   );
 }
