@@ -419,6 +419,52 @@ const glossStrandMat = (c, line) => canvasMat(`glossStrand${c}`, 512, 256, (g, W
   edge.addColorStop(0, dark + '00'); edge.addColorStop(1, shade(c, -0.1) + 'ee');
   g.fillStyle = edge; g.fillRect(0, H * 0.72, W, H * 0.28);
 });
+//  포마드 가르마: 가르마(POMADE_PART)에서 반대쪽으로 비스듬히 넘겨 빗은 결 + 가르마 쪽은 귀 쪽으로 짧게 내려 빗은 결 · 뒤는 아래로
+//  또렷한 가르마 선 (가장 어두운 그늘) + 넘긴 윗머리 곡선을 따라 길쭉한 광택 띠 세 줄 (밝은 띠 가운데 더 밝은 결) · 머리끝 그늘
+//  그늘 · 광택은 머리색 밝기만 바꿔서 (검정 #1e1c1e → 그늘 #0e0c0e 쯤 · 하이라이트 #4a4448 쯤 · 광택 #6a6468 쯤)
+const POMADE_PART = -0.62; // 가르마 둘레 각도: 보는 사람 기준 왼쪽 (캐릭터 오른쪽) 눈썹 끝 위
+const pomadeStrandMat = (c) => canvasMat(`pomadeStrand${c}`, 512, 256, (g, W, H) => {
+  g.fillStyle = c; g.fillRect(0, 0, W, H);
+  const dark = shade(c, -0.06), light = shade(c, 0.07), hi = shade(c, 0.16), gloss = shade(c, 0.29);
+  const up = (((POMADE_PART + PI / 2) / TAU) % 1 + 1) % 1; // 가르마의 가로 uv (0.25 가 정면)
+  // 한 획을 둘레 이음매 양쪽에 같이 그림 (u 는 0~1 밖으로 나가도 됨)
+  const curve = (u0, v0, u1, v1, bend) => {
+    for (const o of [-1, 0, 1]) {
+      g.beginPath(); g.moveTo((u0 + o) * W, v0 * H);
+      g.quadraticCurveTo(((u0 + u1) / 2 + o) * W, ((v0 + v1) / 2 - bend) * H, (u1 + o) * W, v1 * H); g.stroke();
+    }
+  };
+  g.lineCap = 'round';
+  // 뒤 · 옆: 아래로 빗은 결 (넘긴 쪽 끝에서 가르마 쪽 옆머리까지)
+  for (let i = 0; i < 70; i++) {
+    const u = up + 0.42 + (i / 70) * 0.44;
+    g.strokeStyle = dark; g.lineWidth = 1.6; g.globalAlpha = 0.45; curve(u, 0, u + 0.02, 1, 0);
+    g.strokeStyle = light; g.lineWidth = 1; g.globalAlpha = 0.35; curve(u + 0.006, 0.05, u + 0.026, 0.92, 0);
+  }
+  // 넘긴 쪽: 가르마에서 반대쪽 옆 · 뒤로 비스듬히 내려가며 넘긴 결
+  for (let i = 0; i < 64; i++) {
+    const v0 = 0.04 + (i / 64) * 0.96, u0 = up + 0.004;
+    g.strokeStyle = dark; g.lineWidth = 1.8; g.globalAlpha = 0.5; curve(u0, v0, u0 + 0.52, Math.min(1.05, v0 + 0.32), 0.06);
+    g.strokeStyle = light; g.lineWidth = 1.1; g.globalAlpha = 0.4; curve(u0, v0 + 0.008, u0 + 0.5, Math.min(1.05, v0 + 0.33), 0.06);
+  }
+  // 가르마 쪽: 귀 쪽으로 짧게 내려 빗은 결
+  for (let i = 0; i < 24; i++) {
+    const v0 = 0.25 + (i / 24) * 0.75;
+    g.strokeStyle = dark; g.lineWidth = 1.6; g.globalAlpha = 0.5; curve(up - 0.004, v0, up - 0.14, Math.min(1.05, v0 + 0.45), -0.02);
+  }
+  // 광택 띠: 넘긴 윗머리 곡선을 따라 길쭉하게 (넓고 흐린 하이라이트 → 가운데 가는 광택)
+  for (const [v, w] of [[0.28, 1], [0.4, 0.85], [0.52, 0.7]]) {
+    g.strokeStyle = hi; g.lineWidth = 12 * w; g.globalAlpha = 0.26; curve(up + 0.04, v, up + 0.3, v + 0.16, 0);
+    g.strokeStyle = gloss; g.lineWidth = 4 * w; g.globalAlpha = 0.45; curve(up + 0.06, v, up + 0.26, v + 0.13, 0);
+  }
+  g.strokeStyle = hi; g.lineWidth = 9; g.globalAlpha = 0.28; curve(up - 0.02, 0.45, up - 0.1, 0.8, -0.01); // 가르마 쪽 짧은 광택
+  // 가르마 선
+  g.globalAlpha = 1; g.strokeStyle = dark; g.lineWidth = 3.5; curve(up, 0.24, up, 1.02, 0);
+  g.strokeStyle = shade(c, -0.09); g.lineWidth = 1.6; curve(up, 0.26, up, 1.02, 0);
+  const edge = g.createLinearGradient(0, H * 0.75, 0, H);
+  edge.addColorStop(0, dark + '00'); edge.addColorStop(1, dark + 'dd');
+  g.fillStyle = edge; g.fillRect(0, H * 0.75, W, H * 0.25);
+});
 //  롤 컬: 말린 머리다발이 비스듬히 감겨 도는 결 (구 uv 를 빙 두르는 사선 골) + 윗면 윤기
 const curlStrandMat = (c) => canvasMat(`curlStrand${c}`, 256, 128, (g, W, H) => {
   g.fillStyle = c; g.fillRect(0, 0, W, H);
@@ -1927,15 +1973,26 @@ const HAIR = {
     line: hairLine({ front: 0.48, side: 0.62, back: 0.76, backAt: [1.72, 2.05], tip: 0.035, k: 12, ph: 0 }),
     off: hairOff({ top: 1.45, edgeF: 0.22, edgeS: 0.45, ridge: 0.05, k: 12 }),
   },
+  // 포마드 가르마: 보는 사람 기준 왼쪽에 깊게 탄 2:8 가르마 · 이마를 다 드러낸 깔끔한 헤어라인 · 넘긴 쪽 이마 위만 볼륨을 세움
+  //  옆머리는 귀 위에서 짧게 붙어 귀가 다 보이고 구레나룻은 짧게 · 뒷머리는 뒤통수를 따라 목덜미 위에서 짧게
+  pomade: {
+    line: hairLine({ front: 0.31, side: 0.45, back: 0.63, sideAt: [0.75, 1.3], round: true, burn: 0.05 }),
+    off: (v, a) => {
+      const wS = sstep(0.75, 1.3, Math.abs(a)), base = mix(1.0, mix(0.3, 0.14, wS), v ** 1.5);
+      const quiff = 1.1 * Math.exp(-(((a - 0.15) / 0.7) ** 2)) * sstep(POMADE_PART - 0.05, POMADE_PART + 0.35, a) * sstep(0.15, 0.5, v) * (1 - 0.75 * sstep(0.6, 0.97, v)); // 이마 위 볼륨 (앞으로 튀지 않게 위로)
+      const groove = 0.28 * Math.exp(-(((a - POMADE_PART) / 0.07) ** 2)) * sstep(0.25, 0.5, v); // 가르마 선
+      return base + quiff - groove;
+    },
+  },
   // 롱 스트레이트: 긴 머리처럼 옆으로 넘긴 앞머리 · 뒷머리가 어깨 한참 아래까지
   longStraight: {
     line: hairLine({ front: 0.3, side: 0.86, back: 0.9, sideAt: BOB_SIDE, backAt: [2.0, 2.6], part: 0.5, sweep: 0.18 }),
     off: hairOff({ top: 0.95, edgeF: 0.22, edgeS: 0.75, sideAt: BOB_SIDE, pow: 2, bulge: 0.6, curl: 0.15, ridge: 0 }),
   },
 };
-// 머리결 그림을 입히는 머리 모양 (값: 0 곧은 결 · 1 물결 결 · 'gloss' 가발처럼 반짝이는 결) · 나머지 머리는 색만
-const STRANDS = { rollcurl: 0, bubble: 0, twintail: 0, braidtwin: 0, longStraight: 0, wavy: 1, wavyFull: 1, bowlcut: 'gloss' };
-const strandMat = (c, st) => (STRANDS[st] === 'gloss' ? glossStrandMat(c, HAIR[st].line) : hairStrandMat(c, STRANDS[st]));
+// 머리결 그림을 입히는 머리 모양 (값: 0 곧은 결 · 1 물결 결 · 'gloss' 가발처럼 반짝이는 결 · 'pomade' 가르마에서 넘겨 빗은 윤기 결) · 나머지 머리는 색만
+const STRANDS = { rollcurl: 0, bubble: 0, twintail: 0, braidtwin: 0, pomade: 'pomade', longStraight: 0, wavy: 1, wavyFull: 1, bowlcut: 'gloss' };
+const strandMat = (c, st) => (STRANDS[st] === 'gloss' ? glossStrandMat(c, HAIR[st].line) : STRANDS[st] === 'pomade' ? pomadeStrandMat(c) : hairStrandMat(c, STRANDS[st]));
 // 웨이브 · 롱 스트레이트의 뒷머리 장막 (hairCurtain 옵션 · 긴 머리는 기본값)
 const CURTAINS = {
   wavy: { key: 'curtainWavy', y1: -10.5, wave: 0.65, waveK: 1.6, puff: 0.5, arc: 1.85 },
@@ -4414,6 +4471,7 @@ export function drawPortrait(lookIn, canvas, only = null) {
     if (st === 'bob' || st === 'bowlcut' || st === 'twintail') for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + sx * r * 0.85, cy + r * 0.2, r * 0.3, r * 0.6, 0, 0, 7); ctx.fill(); }
     if (st === 'twintail') for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + sx * r * 1.2, cy - r * 0.15, r * 0.26, r * 0.6, sx * -0.35, 0, 7); ctx.fill(); }
     if (st === 'braidtwin') for (const sx of [-1, 1]) { for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.ellipse(cx + sx * r * (0.88 - i * 0.03), cy + r * (0.35 + i * 0.24), r * 0.17, r * 0.13, sx * 0.5 * (i % 2 ? 1 : -1), 0, 7); ctx.fill(); } }
+    if (st === 'pomade') { ctx.beginPath(); ctx.ellipse(cx + r * 0.2, cy - r * 0.85, r * 0.62, r * 0.28, 0.12, 0, 7); ctx.fill(); } // 넘긴 쪽 이마 위 볼륨
     if (st === 'buns') for (const sx of [-1, 1]) { ctx.beginPath(); ctx.arc(cx + sx * r * 0.7, cy - r * 0.95, r * 0.36, 0, 7); ctx.fill(); }
     if (st === 'ponytail') { ctx.beginPath(); ctx.ellipse(cx + r * 1.0, cy - r * 0.1, r * 0.25, r * 0.55, -0.4, 0, 7); ctx.fill(); }
     if (CURTAINS[st]) { const w = st === 'wavyFull' ? 1.14 : 1.04; ctx.fillRect(cx - r * w, cy - r * 0.1, r * 2 * w, r * (st === 'longStraight' ? 1.5 : 1.35)); }
