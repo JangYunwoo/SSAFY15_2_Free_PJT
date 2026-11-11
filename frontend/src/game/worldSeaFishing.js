@@ -382,7 +382,7 @@ export class WorldSeaFishing {
     if (this.phase === 'caught' && this.showcase) { this.endShowcase(); return; }
     if (this.phase === 'caught') { this.dismiss(); return; }
     if (this.phase === 'ready') {
-      if (this.rodCare && !this.rodCare.canCast()) { this.held = false; return; }
+      if (this.rodCare && !this.rodCare.canCast()) { void this.rodCare.attemptCast?.(); return; }
       this.phase = 'charge'; this.chargeT = 0; this.meter(0);
       this.hideCard();
       this.message('던질 힘을 모으는 중…');

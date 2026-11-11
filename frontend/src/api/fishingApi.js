@@ -6,6 +6,7 @@ export const claimKey = (castId) => `fish-claim:${castId}`;
 
 export const fishingApi = {
   rod: () => call('GET', '/fishing/rod'),
+  rodAttempt: () => call('POST', '/fishing/rod/attempt', null, newKey()),
   repairRod: () => call('POST', '/fishing/rod/repair'),
   finishRodRepair: id => call('POST', `/fishing/rod/repair/${encodeURIComponent(id)}/finish`),
   cancelCast: id => call('POST', `/fishing/casts/${encodeURIComponent(id)}/cancel`),
