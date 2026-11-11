@@ -137,8 +137,9 @@ public class AgentAiTimeline {
         c.put("goalKey", goalKey);
         String policy = "AI".equals(s.get("executedPolicy")) ? "AI" : "RULE";
         c.put("executedPolicy", policy);
-        // AI 정책 판단 = ACTIVE 실행 판단, RULE 정책 + AI 추천 = SHADOW (추천은 실행하지 않음)
-        c.put("mode", "AI".equals(policy) ? "ACTIVE" : "SHADOW");
+        // AI 정책 판단 = ACTIVE 실행 판단. RULE 정책: AI 추천이 실패 · 거절이면 FALLBACK, 아니면 SHADOW (어느 쪽이든 AI 추천은 실행하지 않음)
+        boolean fellBack = s.get("fallback") instanceof Map<?, ?> fb && Boolean.TRUE.equals(fb.get("used"));
+        c.put("mode", "AI".equals(policy) ? "ACTIVE" : fellBack ? "FALLBACK" : "SHADOW");
         c.put("picked", picked);
         c.put("reasonSummary", reasonSummary);
         Map<String, Object> versions = new LinkedHashMap<>();
@@ -332,13 +333,15 @@ public class AgentAiTimeline {
                     + SHADOW + " AND d.evidence->'shadow'->'home'->'target' IS NOT NULL ORDER BY d.created_at DESC, d.id DESC LIMIT 1")
                     .param(playerId).query(String.class).optional().orElse(null);
         }
-        out.put("target", target == null ? null : property(target));
+        out.put("target", target == null ? null : property(playerId, target));
         Long coins = (Long) out.get("coins");
         Map<?, ?> t = (Map<?, ?>) out.get("target");
-        out.put("shortfall", coins == null || t == null || t.get("price") == null ? null : Math.max(((Number) t.get("price")).longValue() - coins, 0));
+        // 이미 사는 집이 있으면(목표 완료) 부족액은 의미 없음 → null ("해당 없음")
+        boolean hasHome = ((Number) out.get("residentialHomes")).longValue() > 0;
+        out.put("shortfall", hasHome || coins == null || t == null || t.get("price") == null ? null : Math.max(((Number) t.get("price")).longValue() - coins, 0));
         List<Map<String, Object>> alts = new ArrayList<>();
         for (Object id : (List<?>) st.get("alternativePropertyIds")) {
-            Map<String, Object> p = property(String.valueOf(id));
+            Map<String, Object> p = property(playerId, String.valueOf(id));
             if (p != null) alts.add(p);
         }
         out.put("alternatives", alts);
@@ -347,19 +350,27 @@ public class AgentAiTimeline {
         return out;
     }
 
-    Map<String, Object> property(String id) {
+    /** 지금 매물 값 + 소유 (MINE · OTHER · NONE) */
+    Map<String, Object> property(UUID playerId, String id) {
         UUID pid;
         try {
             pid = UUID.fromString(id);
         } catch (IllegalArgumentException e) {
             return null;
         }
-        return db.sql("SELECT id, name, base_price, sale_status FROM property_parcels WHERE id=?").param(pid).query((rs, i) -> {
+        return db.sql("""
+                SELECT p.id, p.name, p.base_price, p.sale_status,
+                       (SELECT oa.owner_player_id FROM property_instances pi JOIN owned_assets oa ON oa.id = pi.owned_asset_id
+                        WHERE pi.parcel_id = p.id AND pi.released_at IS NULL LIMIT 1)
+                FROM property_parcels p WHERE p.id=?
+                """).param(pid).query((rs, i) -> {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("propertyId", rs.getObject(1, UUID.class).toString());
             m.put("name", rs.getString(2));
             m.put("price", rs.getLong(3));
             m.put("status", rs.getString(4));
+            UUID owner = rs.getObject(5, UUID.class);
+            m.put("owner", owner == null ? "NONE" : owner.equals(playerId) ? "MINE" : "OTHER");
             return m;
         }).optional().orElse(null);
     }

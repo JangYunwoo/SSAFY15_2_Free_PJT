@@ -236,6 +236,8 @@ class AgentAiTimelineApiTest {
         Map<String, Object> after = items(get(id, "", admin())).get(0);
         assertThat((Map<String, Object>) after.get("purchase")).containsEntry("recorded", true).containsEntry("status", "COMMITTED")
                 .containsEntry("ledgerAmount", -800);
-        assertThat((Map<String, Object>) get(id, "", admin()).body().get("current")).containsEntry("residentialHomes", 1);
+        Map<String, Object> cur = (Map<String, Object>) get(id, "", admin()).body().get("current");
+        assertThat(cur).containsEntry("residentialHomes", 1).containsEntry("shortfall", null);
+        assertThat((Map<String, Object>) cur.get("target")).as("마지막 판단의 목표 집 id (p-a) 는 매물이 아님 → null").isNull();
     }
 }
