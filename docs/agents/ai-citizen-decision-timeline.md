@@ -117,7 +117,7 @@
 
 ## 9. 후속 수정: SHADOW 결과 연결 · 목표 상태 표시 (코드 수정 완료 · 실행 검증 보류)
 
-> 이 절의 수정은 **실행 검증을 하지 않았다.** 부하테스트가 같은 서버 · DB · GPU 를 쓰는 동안이라
+> (작성 당시) 이 절의 수정은 **실행 검증을 하지 않았다.** → 부하테스트 종료 뒤 9-5절에서 검증했다. 부하테스트가 같은 서버 · DB · GPU 를 쓰는 동안이라
 > 사용자 지시로 테스트 · 테스트 선택기 · 빌드 · 서버 · Docker/DB · Ollama · 브라우저를 하나도 실행하지 않았다.
 > 위 1~8절의 확인 결과(실제 화면 · 테스트 수)는 이 수정 **전** 코드 기준이다. 이 수정까지 확인된 것으로 넓혀 읽지 않는다.
 
@@ -168,3 +168,33 @@
 4. `./gradlew test --tests '*AgentAiTimeline*'` → `TEST_BASE_SHA=$(git merge-base HEAD origin/master) bash scripts/run-backend-tests.sh related`
 5. 격리 로컬 화면 확인 (일회용 DB · 로컬 백엔드 · vite): SHADOW 카드에 "실제 실행한 규칙 행동의 결과" 와 상태가 보이는지, 구매 뒤 실행기를 끈 상태에서 "집 소유 조건 충족 · 목표 기록 갱신 대기" 가 보이는지 캡처
 6. 그 뒤에만 Draft 해제 · 파이프라인 (사용자 결정)
+
+### 9-5. 부하테스트 종료 뒤 실행 검증 (2026-11-11)
+
+시험 (커밋 e55e5cff2 기준):
+
+| 검증 | 결과 |
+|---|---|
+| 백엔드 컴파일 (main · test) | 통과 |
+| `node --test agents/test/ai-citizen-shadow.test.mjs` | 41/41 (처음 7-5 하나가 시험 순서 문제로 실패 → 규칙 행동 시작을 기다리게 시험만 고침) |
+| `node --test agents/test/*.test.mjs` | 572/572 |
+| `frontend/tests/aiTimeline.test.js` | 12/12 |
+| `./gradlew test --tests *AgentAiTimeline*` | 9/9 (ApiTest 6 · GoalFactTest 3) |
+| 백엔드 selector `run-backend-tests.sh related` | 252/252 (처음 4개 실패: 새 시험 닉네임이 `AgentGoalsApiTest` 와 같아 같은 시험 DB 에서 충돌 → 닉네임만 바꿈. 기존 master 실패 아님) |
+| 프런트 selector `npm run test:related` | 72/72 |
+
+실제 브라우저 (일회용 DB `ai-citizen-7c-pg` · 로컬 백엔드 · 로컬 vite · 실제 qwen3:8b · Chrome headless, 실제 로그인 폼):
+
+- **실제 기록** `real-followup-shadow-link-and-goal-pending.png`
+  - SHADOW #7: "AI 추천: 돈 벌기: 낚시 — AI 추천은 실행하지 않음" / "실제 실행: 규칙 행동 fishing" /
+    결과 칸 "실제 실행한 규칙 행동의 결과 (AI 추천 결과 아님)" → "⊘ 취소: 낚시 (규칙 실행)", "연결: 같은 실행 묶음(correlationId)의 규칙 행동 기록",
+    서버 원장 도감 보상 +627 (행동이 끝나기 전 SHADOW 실행기 시간 제한 → 다음 실행기 시작 때 같은 키로 취소, RESTARTED).
+    DB 에서도 그 판단의 correlationId 와 같은 행동은 신일의 규칙 행동 하나뿐 (다른 계정 행동 없음).
+  - ACTIVE #11 판매 · #15 정원 주택 2,000 구매 뒤 **실행기를 바로 끔** → 저장된 목표 `long.home` ACTIVE 그대로인데 화면은
+    "저장된 목표 상태: 진행 / 현재 주거용 집 소유: 1채 / 안내: 집 소유 조건 충족 · 목표 기록 갱신 대기", 부족액 "해당 없음".
+  - 화면 조회 전후 DB 비교: 목표 5개 상태 · 진행률 · 갱신 시각, 이벤트 수 · 마지막 id, 잔액, 코인 거래 수, 소유 자산, 판단 · 행동 기록 수와 마지막 시각 **모두 같음**.
+- **실제 기록** `real-followup-farm-not-home.png`: 돼산은 텃밭(FARMTOWER-0001, FARM)만 가짐 → "현재 주거용 집 소유: 0채".
+- **FIXTURE** `FIXTURE-followup-unknown-and-unlinked.png` (화면에 "FIXTURE · 실제 서버 기록 아님", 저장소에 넣지 않은 임시 페이지): 소유 조회 실패 → "확인 불가" (0채 아님),
+  연결 정보 없는 과거 SHADOW 기록 → "결과 기록 없음". 이 둘은 실제 기록으로 만들 수 없어(DB 를 망가뜨리거나 과거 기록을 지어내야 함) fixture 와 자동 시험으로만 확인했다.
+
+남은 한계: 관찰이 겹쳐 판단 기록이 없는 규칙 선택은 이어지지 않는다. 묶음 id 가 없는 예전 기록은 "기록 없음". 저장된 목표 갱신은 여전히 실행기가 목표를 다시 읽을 때(제안: 구매 직후 한 번 읽기).
