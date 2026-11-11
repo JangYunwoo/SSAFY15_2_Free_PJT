@@ -319,6 +319,42 @@ class GameTicketApiTest {
     }
 
     @Test
+    void 티켓_없는_유예_경로도_게임별_절대_상한을_검사한다() throws Exception {
+        service.setLegacyUntil(LocalDate.now().plusDays(3));
+        for (int score : new int[] { 751, 10_000 }) {
+            Res rejected = submit("homerun", null, score, null);
+            assertThat(rejected.body().path("accepted").asBoolean()).isFalse();
+            assertThat(rejected.body().path("reason").asString()).isEqualTo("score_rate");
+            assertThat(rejected.body().path("best").asInt()).isZero();
+        }
+        Res normal = submit("homerun", null, 750, null);
+        assertThat(normal.body().path("accepted").asBoolean()).isTrue();
+        assertThat(normal.body().path("reason").asString()).isEqualTo("legacy");
+        assertThat(normal.body().path("best").asInt()).isEqualTo(750);
+        assertThat(normal.body().path("coins").asInt()).isZero();
+        assertThat(balance()).isEqualTo(100);
+        assertThat(db.sql("SELECT count(*) FROM minigame_runs WHERE player_id=? AND game_id='homerun' AND score>750 AND status='REJECTED'")
+                .param(me.id()).query(Integer.class).single()).isEqualTo(2);
+    }
+
+    @Test
+    void 기존_비정상_인정_기록은_최고점과_재전송_보상에서_제외한다() throws Exception {
+        UUID old = start("homerun");
+        age(old, 60);
+        db.sql("UPDATE minigame_runs SET status='ACCEPTED',score=10000,submitted_at=now() WHERE id=?").param(old).update();
+        Res replay = submit("homerun", old, 10_000, null);
+        assertThat(replay.body().path("accepted").asBoolean()).isFalse();
+        assertThat(replay.body().path("reason").asString()).isEqualTo("score_rate");
+        assertThat(replay.body().path("best").asInt()).isZero();
+        assertThat(balance()).isEqualTo(100);
+        UUID normal = start("homerun"); age(normal, 40);
+        Res result = submit("homerun", normal, 750, null);
+        assertThat(result.body().path("accepted").asBoolean()).isTrue();
+        assertThat(result.body().path("best").asInt()).isEqualTo(750);
+        assertThat(result.body().path("newBest").asBoolean()).isTrue();
+    }
+
+    @Test
     void 하루_게임_보상_한도로_줄인다() throws Exception {
         db.sql("INSERT INTO coin_transactions(id, player_id, amount, balance_after, reason_type) VALUES (?, ?, 2990, 3090, 'GAME_REWARD')")
                 .params(UUID.randomUUID(), me.id()).update();
