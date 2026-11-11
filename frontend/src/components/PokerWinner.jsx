@@ -29,11 +29,12 @@ export default function PokerWinner({ room }) {
     const fit = () => {
       if (!board || !topSeat || !left || !right) return;
       const a = arena.getBoundingClientRect(), b = board.getBoundingClientRect(), t = topSeat.getBoundingClientRect(), l = left.getBoundingClientRect(), r = right.getBoundingClientRect();
-      const mobile = matchMedia('(max-width:650px)').matches;
+      const zoom = a.width / arena.offsetWidth || 1;
+      const mobile = arena.offsetWidth <= 650;
       const top = mobile ? Math.max(l.top + l.height / 2, r.top + r.height / 2) - 40 : t.bottom + 7;
       const bottom = mobile ? top + 80 : b.top - 7;
       const width = mobile ? Math.max(70, r.left - l.right - 12) : Math.min(355, b.width + 24), height = Math.min(90, bottom - top);
-      setPosition({ left: b.left + b.width / 2 - a.left - width / 2, top: top - a.top + (bottom - top - height) / 2, width, height, visibility: height >= 28 ? 'visible' : 'hidden' });
+      setPosition({ left: (b.left + b.width / 2 - a.left - width / 2) / zoom, top: (top - a.top + (bottom - top - height) / 2) / zoom, width: width / zoom, height: height / zoom, visibility: height >= 28 ? 'visible' : 'hidden' });
     };
     fit();
     const observer = new ResizeObserver(fit);
