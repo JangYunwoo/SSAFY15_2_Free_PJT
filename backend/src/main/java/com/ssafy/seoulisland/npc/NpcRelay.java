@@ -271,26 +271,35 @@ class NpcRelay implements NpcLlm {
         return content instanceof String s ? s : "";
     }
 
-    /** 릴레이 PC 가 Planner 작업을 알아보는 표시 (relay.py planner()) */
+    /**
+     * AI 시민 Planner 전용 작업 종류 (docs/agents/ai-citizen-local-qwen-connection.md A안). NPC 작업(chat · stt · tts · embed)과 섞이지 않는다:
+     * 판단 전용 relay.py(NPC_RELAY_PLAN_ONLY)만 kinds=[plan] 으로 가져가고, NPC 릴레이 · 예전 릴레이는 plan 을 달라고 하지 않는다.
+     * plan 만 하는 PC 는 NPC 대화 자리({@link #capacity()}) · NPC 릴레이 연결({@link #online()} · ALL_KINDS)로 세지 않는다.
+     */
+    static final String PLAN_KIND = "plan";
+
+    /** 릴레이 PC 가 Planner 작업을 알아보는 표시 (relay.py planner(), 예전 판 호환) */
     static final String PLAN_PURPOSE = "ai_citizen_planner";
 
     /** Planner 작업이 덮어쓸 수 있는 칸 (그 밖의 칸은 버린다) */
     static final Set<String> PLAN_KEYS = Set.of("model", "modelFamily", "keepAlive", "format", "options");
 
+    /** Planner 줄에 동시에 기다릴 수 있는 작업 수 (넘으면 바로 거절 — 판단 요청이 쌓이지 않게) */
+    static final int PLAN_MAX = 2;
+
     /**
-     * AI 시민 Planner (로컬 Qwen 연결, docs/agents/ai-citizen-local-qwen-connection.md): 낮은 줄로 넣는다 — 플레이어 대화가 줄에 있으면
-     * 릴레이가 그걸 먼저 가져간다. 생각 작업과 같은 낮은 줄 상한(THINK_MAX)을 같이 쓴다 (판단 요청이 쌓이지 않게).
+     * AI 시민 Planner: plan 작업으로 넣는다. plan 을 받는 PC 가 없으면 기다리지 않고 바로 실패.
      * job 의 모델 · 형식 · 옵션이 기본값을 덮는다 ({@link #payload}). 메시지 · 대답은 로그에 남기지 않는다.
      */
     @Override
     public String plan(List<Message> messages, Map<String, Object> job, Duration timeout) {
-        if (!online("chat", null)) {
-            throw new NpcLlmException("NPC 릴레이 PC 가 연결돼 있지 않음 (plan)", null);
+        if (!online(PLAN_KIND, null)) {
+            throw new NpcLlmException("판단 전용 릴레이 PC 가 연결돼 있지 않음 (plan)", null);
         }
         lock.lock();
         try {
-            if (pending.stream().filter(Job::low).count() >= THINK_MAX) {
-                throw new NpcLlmException("생각 줄이 꽉 참", null);
+            if (pending.stream().filter(j -> PLAN_KIND.equals(j.kind())).count() >= PLAN_MAX) {
+                throw new NpcLlmException("판단 줄이 꽉 참", null);
             }
         } finally {
             lock.unlock();
@@ -298,18 +307,15 @@ class NpcRelay implements NpcLlm {
         Map<String, Object> body = new LinkedHashMap<>(job == null ? Map.of() : job);
         body.keySet().retainAll(PLAN_KEYS);
         body.put("messages", List.copyOf(messages));
-        body.put("purpose", PLAN_PURPOSE); // 릴레이가 Planner 시간을 NPC 대화 속도(chatMs)와 따로 잰다
-        Object content = submit("chat", body, timeout, true).get("content");
+        body.put("purpose", PLAN_PURPOSE);
+        Object content = submit(PLAN_KIND, body, timeout).get("content");
         return content instanceof String s ? s : "";
     }
 
-    /**
-     * Planner 를 받을 PC 가 붙어 있나. NPC 대화 자리(capacity · 느림 판정)와 따로 본다 — 느린 Planner 가 NPC 대화 자리를 0 으로 만들거나,
-     * NPC 대화가 붐빈다고 Planner 가 막히지 않게 (격리 검증 2026-11-11 에서 드러남). 줄 상한은 plan() 의 낮은 줄 THINK_MAX.
-     */
+    /** 판단 전용 PC(kinds 에 plan)가 붙어 있나. NPC 대화 PC · 자리 · 느림 판정과 상관없다 */
     @Override
     public boolean planReady() {
-        return online("chat", null);
+        return online(PLAN_KIND, null);
     }
 
     /** 말 벡터 작업 (embed: { text, model } → { vector }). 하는 릴레이가 없거나 실패하면 빈 값 → 모범 대답 없이 대답 */

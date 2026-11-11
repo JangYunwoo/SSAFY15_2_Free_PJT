@@ -50,8 +50,50 @@ class ReconnectTest(unittest.TestCase):
 class PlannerJobTest(unittest.TestCase):
     """AI 시민 Planner 작업 (purpose=ai_citizen_planner): 서버가 준 모델 그대로 · NPC 대화 속도(chatMs) · 표시 모델에 섞이지 않음"""
 
-    JOB = {"jobId": "p1", "kind": "chat", "purpose": "ai_citizen_planner", "model": "qwen3:8b", "modelFamily": "qwen3",
+    JOB = {"jobId": "p1", "kind": "plan", "purpose": "ai_citizen_planner", "model": "qwen3:8b", "modelFamily": "qwen3",
            "format": {"type": "object"}, "options": {"temperature": 0, "seed": 42, "num_predict": 400}, "messages": [{"role": "user", "content": "x"}]}
+
+    def test_plan_only_mode_runs_only_plan_lane_and_hides_npc_slots(self):
+        import threading
+        from unittest.mock import patch
+        r = make(NPC_RELAY_PLAN_ONLY="true")
+        self.assertEqual((r.chat_workers, r.voice_workers, r.embed_workers, r.plan_workers), (0, 0, 0, 1))
+        started = []
+        with patch.object(threading, "Thread") as thread, patch.object(r, "loop", side_effect=lambda lane, n: started.append(lane)):
+            r.run()
+        self.assertEqual(started, ["plan"])
+        thread.assert_not_called()
+        status = r.status()
+        self.assertEqual((status["slots"], status["voiceSlots"]), (0, 0), "판단 전용 PC 는 NPC 대화 · 목소리 자리를 알리지 않는다")
+        with patch.object(relay, "get_json", return_value={"models": []}):
+            self.assertEqual(r.kinds("plan"), ["plan"])
+
+    def test_plan_only_claims_only_plan(self):
+        from unittest.mock import patch
+        r = make(NPC_RELAY_PLAN_ONLY="1")
+        r.kinds = lambda lane: [lane]
+        responses = [(200, dict(self.JOB)), (200, {}), KeyboardInterrupt()]
+        with patch.object(relay, "post", side_effect=responses) as post, patch.object(relay.time, "sleep"), \
+                patch.object(r, "chat", return_value={"content": "{}"}) as chat:
+            with self.assertRaises(KeyboardInterrupt):
+                r.loop("plan", 0)
+        self.assertEqual(post.call_args_list[0].args[1]["kinds"], ["plan"], "판단 전용은 plan 만 달라고 한다")
+        self.assertTrue(post.call_args_list[1].args[0].endswith("/p1/complete"))
+        chat.assert_called_once()
+
+    def test_normal_relay_never_asks_for_plan(self):
+        """기존 NPC 릴레이 (판단 전용 아님): plan 줄이 없어서 신일 판단을 가져가지 않는다 (호환)"""
+        r = make()
+        self.assertFalse(r.plan_only)
+        self.assertEqual(r.plan_workers, 0)
+        lanes = []
+        from unittest.mock import patch
+        with patch.object(relay.threading, "Thread") as thread, patch.object(r, "loop", side_effect=lambda lane, n: lanes.append(lane)):
+            thread.return_value.start = lambda: None
+            r.run()
+        launched = [c.kwargs["args"][0] for c in thread.call_args_list] + lanes
+        self.assertNotIn("plan", launched)
+        self.assertEqual(sorted(set(launched)), ["chat", "embed", "voice"])
 
     def test_planner_uses_server_model_and_keeps_npc_model(self):
         r = make(NPC_RELAY_MODEL=Q3)
@@ -71,15 +113,15 @@ class PlannerJobTest(unittest.TestCase):
     def test_slow_planner_does_not_mark_chat_slow(self):
         import time
         from unittest.mock import patch
-        r = make()
-        r.kinds = lambda lane: ["chat"]
+        r = make(NPC_RELAY_PLAN_ONLY="true")
+        r.kinds = lambda lane: ["plan"]
         clock = iter([100.0, 112.0, 112.0, 112.0])
         responses = [(200, dict(self.JOB)), (200, {}), KeyboardInterrupt()]
         with patch.object(relay, "post", side_effect=responses), patch.object(relay.time, "sleep"), \
                 patch.object(relay.time, "time", side_effect=lambda: next(clock, 112.0)), \
                 patch.object(r, "chat", return_value={"content": "{}"}):
             with self.assertRaises(KeyboardInterrupt):
-                r.loop("chat", 0)
+                r.loop("plan", 0)
         self.assertIn("plan", r.took)
         self.assertNotIn("chat", r.took)
         with patch.object(relay.time, "time", return_value=time.time()):

@@ -312,10 +312,14 @@ class NpcRelayTest {
             "format", Map.of("type", "object"), "options", Map.of("temperature", 0, "seed", 42, "num_predict", 400),
             "secret", "버림", "messages", "덮어쓰기 안 됨");
 
+    static final List<String> PLAN = List.of("plan");
+
     @Test
-    @DisplayName("Planner: 릴레이가 없으면 기다리지 않고 바로 실패 · planReady false")
-    void planOfflineFailsFast() {
+    @DisplayName("Planner(A안): 판단 전용 PC 가 없으면 바로 실패 — NPC 대화 PC 만 있어도 plan 은 받지 않는다 · planReady false")
+    void planOfflineFailsFast() throws Exception {
         NpcRelay r = relay(Duration.ofSeconds(30));
+        assertThat(r.planReady()).isFalse();
+        r.claim("desktop", CHAT, Duration.ZERO, Duration.ZERO); // NPC 대화 PC
         assertThat(r.planReady()).isFalse();
         long started = System.nanoTime();
         assertThatThrownBy(() -> r.plan(ASK, PLAN_JOB, Duration.ofSeconds(10))).isInstanceOf(NpcLlmException.class).hasMessageContaining("연결돼 있지 않음");
@@ -323,23 +327,38 @@ class NpcRelayTest {
     }
 
     @Test
-    @DisplayName("Planner: 작업에는 요청한 모델(qwen3:8b) · JSON Schema · 고정 옵션 · 메시지만 (그 밖의 칸은 버림), 낮은 줄이라 플레이어 대화가 먼저")
-    void planJobCarriesModelFormatOptionsAndYieldsToChat() throws Exception {
+    @DisplayName("Planner(A안): 판단 전용 PC 는 NPC 대화 자리 · NPC 릴레이 연결로 세지 않는다 — NPC 대화는 여전히 PC 없음으로 바로 실패")
+    void planOnlyRelayIsNotCountedAsNpcRelay() throws Exception {
+        NpcRelay r = relay(Duration.ofSeconds(10));
+        r.claim("qwenpc", PLAN, Duration.ZERO, Duration.ZERO, new NpcRelay.Health("RTX", 8000, 1000, 4, 2, null, null, false, "qwen3:8b"));
+        assertThat(r.planReady()).isTrue();
+        assertThat(r.capacity()).isZero();
+        assertThat(r.online()).isFalse();
+        assertThat(r.voiceCapacity()).isZero();
+        assertThatThrownBy(() -> r.complete(ASK)).isInstanceOf(NpcLlmException.class).hasMessageContaining("연결돼 있지 않음");
+        assertThatThrownBy(() -> r.think(ASK)).isInstanceOf(NpcLlmException.class);
+        assertThat(r.embed("안녕")).isEmpty();
+        assertThat(r.relayList()).singleElement().satisfies(m -> assertThat(m).containsEntry("slots", 0).containsEntry("kinds", PLAN));
+    }
+
+    @Test
+    @DisplayName("Planner(A안): plan 작업은 판단 전용 PC 만 가져간다 (NPC PC · 예전 릴레이는 안 가져감) · 작업에는 모델 · JSON Schema · 고정 옵션 · 메시지만")
+    void planJobGoesOnlyToPlanRelay() throws Exception {
         NpcRelay r = relay(Duration.ofSeconds(10));
         r.claim("desktop", CHAT, Duration.ZERO, Duration.ZERO);
-        assertThat(r.planReady()).isTrue();
+        r.claim("qwenpc", PLAN, Duration.ZERO, Duration.ZERO);
         CompletableFuture<String> planned = async(() -> r.plan(ASK, PLAN_JOB, Duration.ofSeconds(5)));
-        Thread.sleep(100);
+        Thread.sleep(150);
+        assertThat(r.claim("desktop", CHAT, Duration.ZERO, Duration.ofMillis(200))).isEmpty(); // NPC 대화 PC 는 plan 을 안 받음
+        assertThat(r.claim(Duration.ofMillis(200))).isEmpty();                                  // 예전 릴레이(종류 없이 claim)도 안 받음
         CompletableFuture<String> chat = async(() -> r.complete(ASK));
-        Thread.sleep(100);
-
-        NpcRelay.Job first = r.claim("desktop", CHAT, Duration.ZERO, Duration.ofSeconds(5)).orElseThrow();
-        assertThat(first.low()).isFalse(); // 플레이어 대화 먼저
-        r.finish(first.id(), "대화");
-        NpcRelay.Job job = r.claim("desktop", CHAT, Duration.ZERO, Duration.ofSeconds(5)).orElseThrow();
-        assertThat(job.low()).isTrue();
+        NpcRelay.Job npc = r.claim("desktop", CHAT, Duration.ZERO, Duration.ofSeconds(5)).orElseThrow();
+        assertThat(npc.kind()).isEqualTo("chat");
+        r.finish(npc.id(), "대화");
+        NpcRelay.Job job = r.claim("qwenpc", PLAN, Duration.ZERO, Duration.ofSeconds(5)).orElseThrow();
+        assertThat(job.kind()).isEqualTo("plan");
         Map<String, Object> payload = r.payload(job);
-        assertThat(payload).containsEntry("model", "qwen3:8b").containsEntry("modelFamily", "qwen3").containsEntry("keepAlive", "10m")
+        assertThat(payload).containsEntry("kind", "plan").containsEntry("model", "qwen3:8b").containsEntry("modelFamily", "qwen3").containsEntry("keepAlive", "10m")
                 .containsEntry("format", Map.of("type", "object")).containsEntry("options", Map.of("temperature", 0, "seed", 42, "num_predict", 400))
                 .containsEntry("messages", ASK).containsEntry("purpose", "ai_citizen_planner").doesNotContainKey("secret");
         r.finish(job.id(), "{\"schema\":\"home-plan-v1\"}");
@@ -348,25 +367,27 @@ class NpcRelayTest {
     }
 
     @Test
-    @DisplayName("Planner: PC 가 '느림'(chatMs > 4초)이라 NPC 대화 자리가 0 이어도 Planner 는 받을 수 있다 (NPC 자리 판정과 따로)")
-    void planReadyIgnoresNpcSlowness() throws Exception {
-        NpcRelay r = relay(Duration.ofSeconds(10));
-        r.claim("desktop", CHAT, Duration.ZERO, Duration.ZERO,
-                new NpcRelay.Health("RTX", 8000, 1000, 4, 2, NpcRelay.SLOW_CHAT_MS + 7000, null, false, "qwen3:8b"));
-        assertThat(r.capacity()).isZero();
-        assertThat(r.planReady()).isTrue();
-    }
-
-    @Test
-    @DisplayName("Planner: 낮은 줄이 꽉 차면(생각 · Planner 합쳐 THINK_MAX) 바로 거절 — 판단 요청이 쌓이지 않는다 · 시간 초과는 시간 초과로")
-    void planQueueIsBoundedAndTimesOut() throws Exception {
+    @DisplayName("Planner(A안): 판단 PC 가 느려 판단이 시간 초과 · 실패해도 NPC 대화는 NPC PC 가 그대로 받는다 · 판단 줄은 PLAN_MAX 에서 바로 거절")
+    void planDelayAndFailureDoNotTouchNpcChat() throws Exception {
         NpcRelay r = relay(Duration.ofSeconds(10));
         r.claim("desktop", CHAT, Duration.ZERO, Duration.ZERO);
+        r.claim("qwenpc", PLAN, Duration.ZERO, Duration.ZERO);
         List<CompletableFuture<String>> waiting = new java.util.ArrayList<>();
-        for (int i = 0; i < NpcRelay.THINK_MAX; i++) waiting.add(async(() -> r.plan(ASK, PLAN_JOB, Duration.ofMillis(800))));
+        for (int i = 0; i < NpcRelay.PLAN_MAX; i++) waiting.add(async(() -> r.plan(ASK, PLAN_JOB, Duration.ofMillis(800))));
         Thread.sleep(150);
         assertThatThrownBy(() -> r.plan(ASK, PLAN_JOB, Duration.ofSeconds(1))).isInstanceOf(NpcLlmException.class).hasMessageContaining("꽉 참");
+        // 판단이 밀린 동안에도 NPC 대화는 바로 처리
+        CompletableFuture<String> chat = async(() -> r.complete(ASK));
+        NpcRelay.Job npc = r.claim("desktop", CHAT, Duration.ZERO, Duration.ofSeconds(5)).orElseThrow();
+        r.finish(npc.id(), "대화");
+        assertThat(chat.get(5, TimeUnit.SECONDS)).isEqualTo("대화");
         for (CompletableFuture<String> w : waiting)
             assertThatThrownBy(() -> w.get(5, TimeUnit.SECONDS)).hasCauseInstanceOf(NpcLlmException.class).hasMessageContaining("시간 초과");
+        // 판단 PC 가 실패를 알려도 NPC 자리 · 연결은 그대로
+        CompletableFuture<String> failing = async(() -> r.plan(ASK, PLAN_JOB, Duration.ofSeconds(5)));
+        NpcRelay.Job p = r.claim("qwenpc", PLAN, Duration.ZERO, Duration.ofSeconds(5)).orElseThrow();
+        r.fail(p.id(), "OllamaDown", "qwenpc");
+        assertThatThrownBy(() -> failing.get(5, TimeUnit.SECONDS)).hasCauseInstanceOf(NpcLlmException.class);
+        assertThat(r.capacity()).isEqualTo(NpcRelay.DEFAULT_SLOTS);
     }
 }

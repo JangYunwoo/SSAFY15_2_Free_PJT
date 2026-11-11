@@ -14,6 +14,7 @@ import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 import com.ssafy.seoulisland.mvp.ApiProblem;
@@ -23,14 +24,15 @@ import com.ssafy.seoulisland.npc.NpcThinkBridge;
  * AI 시민 Planner 의 로컬 Qwen 연결 (docs/agents/ai-citizen-local-qwen-connection.md).
  *
  * <p>운영 실행기(EC2 Docker 안 agents/runner.mjs)는 GPU 가 없다. 실행기는 이미 로그인한 에이전트 세션으로 이 서버에 Planner 질문을 보내고,
- * 서버는 기존 NPC 릴레이 줄(낮은 줄)에 넣는다. GPU PC 의 npc-relay/relay.py 가 기존 worker 인증으로 바깥에서 먼저 연결해(HTTPS) 가져가
- * 그 PC 의 Ollama 에 묻는다. Ollama 포트는 어디에도 열지 않는다.
+ * 서버는 기존 NPC 릴레이의 <b>plan 전용 작업 종류</b>로 넣는다 (A안). 판단 전용 relay.py(NPC_RELAY_PLAN_ONLY)만 그 작업을 가져가
+ * 그 PC 의 Ollama 에 묻는다. Ollama 포트는 어디에도 열지 않는다. NPC 대화 · 다른 시민 판단 · 벡터 · 목소리 작업과 섞이지 않는다.
  *
  * <ul>
  *   <li>기본 꺼짐 ({@code app.agents.ai-citizen.relay.enabled=false}). 켜도 허락한 시민 UUID({@code player-ids})의 에이전트 세션만.</li>
  *   <li>모델 · 옵션은 서버가 고정한다 (qwen3:8b · temperature 0 · seed 42 · think false 는 릴레이가 항상). 형식은 요청의 JSON Schema.</li>
- *   <li>기존 {@link AgentAiGate} 를 지난다: LOW 우선순위(기다리는 호출이 있으면 건너뜀) · 분당 상한 · 장애 차단 · agent_ai_calls 기록.</li>
- *   <li>릴레이 PC 가 없으면 관문을 부르지 않고 바로 503 (PC 꺼짐이 다른 에이전트 AI 의 장애 차단을 열지 않게).</li>
+ *   <li>{@link AgentAiGate} 코드를 그대로 쓰되 <b>Planner 전용 인스턴스</b>를 둔다: LOW 우선순위 · 분당 상한 · 장애 차단 · agent_ai_calls 기록.
+ *       공용 관문(다른 시민 서버 AI)과 상태를 나누지 않는다 → 신일 판단의 지연 · 실패가 다른 시민 판단 · NPC 대화 차단에 닿지 않는다.</li>
+ *   <li>판단 전용 PC 가 없으면 관문을 부르지 않고 바로 503.</li>
  *   <li>메시지 · 대답 원문은 로그 · DB 에 남기지 않는다 (agent_ai_calls 에는 글자 수만).</li>
  * </ul>
  */
@@ -48,19 +50,30 @@ public class AgentAiCitizenPlannerRelay {
     private static final Pattern PROMPT_VERSION = Pattern.compile("[a-z0-9][a-z0-9._-]{0,39}");
 
     private final AgentAccounts accounts;
-    private final AgentAiGate gate;
+    private AgentAiGate gate; // Planner 전용 (시험이 새것으로 바꿀 수 있게 final 아님)
     private final NpcThinkBridge brain;
     private final boolean enabled;
     private Set<UUID> players; // 시험이 바꿀 수 있게 final 아님
     private final String model;
     private final Duration timeout;
 
+    /** Planner 전용 관문: 동시 1 · 대기 2 · 시민마다 분당 6 · 전체 분당 30 (공용 AgentAiGate 빈과 다른 인스턴스) */
+    static AgentAiGate plannerGate(JdbcClient db) {
+        return new AgentAiGate(db, 1, 2, 6, 30);
+    }
+
     @Autowired
-    public AgentAiCitizenPlannerRelay(AgentAccounts accounts, AgentAiGate gate, NpcThinkBridge brain,
+    public AgentAiCitizenPlannerRelay(AgentAccounts accounts, JdbcClient db, NpcThinkBridge brain,
             @Value("${app.agents.ai-citizen.relay.enabled:false}") boolean enabled,
             @Value("${app.agents.ai-citizen.relay.player-ids:}") String playerIds,
             @Value("${app.agents.ai-citizen.relay.model:" + DEFAULT_MODEL + "}") String model,
             @Value("${app.agents.ai-citizen.relay.timeout-ms:15000}") long timeoutMs) {
+        this(accounts, plannerGate(db), brain, enabled, playerIds, model, timeoutMs);
+    }
+
+    /** 시험용: 관문을 직접 준다 */
+    AgentAiCitizenPlannerRelay(AgentAccounts accounts, AgentAiGate gate, NpcThinkBridge brain, boolean enabled, String playerIds, String model,
+            long timeoutMs) {
         this.accounts = accounts;
         this.gate = gate;
         this.brain = brain;

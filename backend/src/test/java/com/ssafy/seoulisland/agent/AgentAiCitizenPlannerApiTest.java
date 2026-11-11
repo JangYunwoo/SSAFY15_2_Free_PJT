@@ -119,4 +119,39 @@ class AgentAiCitizenPlannerApiTest {
         Res bad = api().send("POST", PATH, Map.of("model", "other:1b", "messages", List.of(), "format", Map.of()), shinil);
         assertThat(bad.status()).isEqualTo(400);
     }
+
+    @Autowired
+    private AgentAiGate sharedGate;
+
+    @Test
+    @DisplayName("A안: 신일 판단이 연달아 시간 초과돼 Planner 관문이 RULE 이 돼도, 다른 시민 판단이 쓰는 공용 AI 관문은 그대로")
+    void plannerFailuresDoNotTripSharedGate() {
+        reset(brain);
+        String shinil = login("신일" + UUID.randomUUID().toString().substring(0, 4), true);
+        ReflectionTestUtils.setField(relay, "players", Set.of(player(shinil)));
+        when(brain.planReady()).thenReturn(true);
+        when(brain.plan(any(), any(), any())).thenReturn(new NpcThinkBridge.PlanReply(null, "MODEL_TIMEOUT"));
+        Object original = ReflectionTestUtils.getField(relay, "gate");
+        ReflectionTestUtils.setField(relay, "gate", AgentAiCitizenPlannerRelay.plannerGate(jdbcClient)); // 이 시험만의 새 Planner 관문
+        try {
+        Object sharedMode = sharedGate.status().get("mode");
+        Object sharedFailures = sharedGate.status().get("consecutiveFailures");
+        for (int i = 0; i < AgentAiGate.TRIP_FAILURES; i++) {
+            Res r = api().send("POST", PATH, body(), shinil);
+            assertThat(r.status()).isEqualTo(503);
+            assertThat(r.code()).isEqualTo("MODEL_TIMEOUT");
+        }
+        assertThat(api().send("GET", PATH + "/status", null, shinil).body()).containsEntry("gateMode", "RULE");
+        assertThat(api().send("POST", PATH, body(), shinil).code()).isEqualTo("MODEL_SKIPPED"); // Planner 관문만 쉰다
+        assertThat(sharedGate.status().get("mode")).isEqualTo(sharedMode);
+        assertThat(sharedGate.status().get("consecutiveFailures")).isEqualTo(sharedFailures);
+        assertThat(ReflectionTestUtils.getField(relay, "gate")).isNotSameAs(sharedGate);
+        assertThat(original).isNotSameAs(sharedGate);
+        } finally {
+            ReflectionTestUtils.setField(relay, "gate", original);
+        }
+    }
+
+    @Autowired
+    private org.springframework.jdbc.core.simple.JdbcClient jdbcClient;
 }
