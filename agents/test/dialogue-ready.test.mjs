@@ -138,7 +138,8 @@ test('사람이 들어오면 대화를 시작하지 않고, 나가면 다시 시
   const snapshot = { t: 'players', players: [{ id: 1, name: 'A' }, { id: 2, name: 'B' }] };
   for (const c of Object.values(chats)) c.onMessage(snapshot);
   const sent = [];
-  const board = new Dialogues({ rng: () => 0, now: () => 1000, sleep: async () => {} });
+  let t = 1000;
+  const board = new Dialogues({ rng: () => 0, now: () => t, sleep: async () => {} });
   board.nextAt = 0;
   for (const n of ['A', 'B']) board.register(n, member(n, { ok: () => chats[n].onlyAgentsAround(), log: sent }));
 
@@ -147,6 +148,9 @@ test('사람이 들어오면 대화를 시작하지 않고, 나가면 다시 시
   assert.deepEqual(sent, []);
 
   for (const c of Object.values(chats)) c.onMessage({ t: 'leave', id: 9 });
+  t += board.retryMs - 1;
+  assert.equal(await board.tick('A'), false, '재검사 간격 안에서는 다시 보지 않는다');
+  t += 1;
   assert.equal(await board.tick('A'), true);
   assert.equal(sent.length, 3);
 });
@@ -175,4 +179,98 @@ test('대화 시작 직전(말 걸기 차례 확인 뒤) 상대가 바쁘면 보
   board.register('B', member('B', { ok: () => !busy, log: sent }));
   assert.equal(await board.tick('A'), false); // B 차례 발화 직전 재확인에서 멈춤
   assert.deepEqual(sent, ['A:안녕']);
+});
+
+// ── 상대를 못 찾은 뒤 재검사 간격 (공유 Dialogues 기준) ──
+
+function crowd(board, size, { ok = () => true, checks, log = [] } = {}) {
+  for (let i = 0; i < size; i++) board.register(`m${i}`, member(`m${i}`, { ok: () => ok(i), checks, log }));
+}
+
+test('상대가 없으면 100명이 0.1초마다 불러도 재검사 간격마다 한 번만 전원을 본다', async () => {
+  const checks = { n: 0 };
+  let t = 0;
+  const board = new Dialogues({ rng: () => 0, now: () => t, sleep: async () => {}, retryMs: 1000 });
+  crowd(board, 100, { ok: () => false, checks });
+  board.nextAt = 0;
+  for (let step = 0; step < 50; step++, t += 100) { // 5초
+    for (let i = 0; i < 100; i++) assert.equal(await board.tick(`m${i}`), false);
+  }
+  assert.equal(checks.n, 5 * 100, '1초마다 한 번 × 100명 확인 (간격 없으면 50 × 100 × 100)');
+});
+
+test('첫 번째 가능한 시민 혼자뿐이면(상대 없음) 그 시민도 간격 동안 다시 보지 않는다', async () => {
+  const checks = { n: 0 };
+  let t = 0;
+  const board = new Dialogues({ rng: () => 0, now: () => t, sleep: async () => {}, retryMs: 1000 });
+  crowd(board, 10, { ok: (i) => i === 3, checks });
+  board.nextAt = 0;
+  for (let step = 0; step < 10; step++, t += 100) {
+    for (let i = 0; i < 10; i++) await board.tick(`m${i}`);
+  }
+  assert.equal(checks.n, 4 + 10, '첫 호출 m0 은 m3 까지 4명, 차례인 m3 은 전원 10명 — 그 뒤 1초 동안 아무도 안 본다');
+  assert.equal(board.opener, null);
+});
+
+test('차례가 아닌 시민이 먼저 불러도, 차례인 시민은 간격을 기다리지 않고 바로 시작한다', async () => {
+  const sent = [];
+  let t = 0;
+  const board = new Dialogues({ rng: () => 0, now: () => t, sleep: async () => {}, retryMs: 1000 });
+  crowd(board, 5, { ok: (i) => i >= 2, log: sent });
+  board.nextAt = 0;
+  assert.equal(await board.tick('m4'), false);
+  assert.equal(board.opener, 'm2');
+  assert.equal(await board.tick('m3'), false, '차례 아닌 시민은 간격 동안 쉰다');
+  assert.equal(await board.tick('m2'), true);
+  assert.deepEqual(sent.map((x) => x.split(':')[0]), ['m2', 'm3', 'm2']);
+});
+
+test('차례인 시민도 시작 직전에 다시 검사한다 — 그사이 상대가 바빠졌으면 시작하지 않는다', async () => {
+  const sent = [];
+  const okSet = new Set([2, 3]);
+  const board = new Dialogues({ rng: () => 0, now: () => 0, sleep: async () => {}, retryMs: 1000 });
+  crowd(board, 5, { ok: (i) => okSet.has(i), log: sent });
+  board.nextAt = 0;
+  assert.equal(await board.tick('m4'), false);
+  okSet.delete(3);
+  assert.equal(await board.tick('m2'), false);
+  assert.deepEqual(sent, []);
+});
+
+test('간격 안에 다른 시민이 첫 번째로 가능해지면, 간격이 끝난 뒤 그 시민이 시작한다', async () => {
+  const sent = [];
+  const okSet = new Set();
+  let t = 0;
+  const board = new Dialogues({ rng: () => 0, now: () => t, sleep: async () => {}, retryMs: 500 });
+  crowd(board, 4, { ok: (i) => okSet.has(i), log: sent });
+  board.nextAt = 0;
+  assert.equal(await board.tick('m0'), false);
+  okSet.add(1); okSet.add(2);
+  t = 400;
+  assert.equal(await board.tick('m1'), false);
+  t = 500;
+  assert.equal(await board.tick('m1'), true);
+});
+
+test('시민이 새로 등록(재접속)되면 간격을 기다리지 않고 다음 tick 에 다시 본다', async () => {
+  const board = new Dialogues({ rng: () => 0, now: () => 0, sleep: async () => {}, retryMs: 1000 });
+  board.nextAt = 0;
+  board.register('A', member('A'));
+  assert.equal(await board.tick('A'), false);
+  board.register('B', member('B'));
+  assert.equal(await board.tick('A'), true);
+});
+
+test('대화가 끝나거나 사람이 끼어들면 다음 대화 시각(12~30분)을 예전처럼 다시 잡는다', async () => {
+  for (const r of [0, 0.5]) {
+    let t = 5000;
+    const board = new Dialogues({ rng: () => r, now: () => t, sleep: async () => {}, retryMs: 1000 });
+    board.nextAt = 0;
+    board.register('A', member('A'));
+    board.register('B', member('B'));
+    assert.equal(await board.tick('A'), true);
+    assert.equal(board.nextAt, 5000 + (12 + r * 18) * 60_000);
+    board.interrupt();
+    assert.equal(board.nextAt, 5000 + (12 + r * 18) * 60_000);
+  }
 });

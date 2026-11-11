@@ -4,6 +4,8 @@ import { randomUUID } from 'node:crypto';
 
 const MIN_GAP_MS = 2200;
 const MAX_GAP_MS = 5200;
+/** 대화 시각이 지났는데 상대가 없을 때, 섬 전체(공유 Dialogues)에서 다음 검사까지 기다리는 시간 */
+export const NO_PAIR_RETRY_MS = 500; // 0.5초 · 1초 로컬 비교: CPU · 할당은 둘 다 측정 바닥, 시작 지연은 0.5초가 절반
 
 const persona = (card) => ({
   summary: card.summary, speech: card.speech, risk: card.risk,
@@ -32,17 +34,25 @@ async function legacyScript(first, second) {
 }
 
 export class Dialogues {
-  constructor({ rng = Math.random, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), now = () => Date.now(), log = () => {}, news = null } = {}) {
-    Object.assign(this, { rng, sleep, now, log, news });
+  constructor({ rng = Math.random, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), now = () => Date.now(), log = () => {}, news = null,
+    retryMs = NO_PAIR_RETRY_MS } = {}) {
+    Object.assign(this, { rng, sleep, now, log, news, retryMs });
     this.members = new Map();
     this.active = false;
     this.epoch = 0;
+    // 못 찾은 뒤 재검사 제한: retryAt 전에는 opener(지난 검사에서 첫 번째로 가능했던 시민)만 다시 본다.
+    // 시간만 기억하고 누가 가능한지는 기억하지 않는다 — 시작할 때는 늘 그 순간 다시 검사한다.
+    this.retryAt = 0;
+    this.opener = null;
     this.nextAt = now() + this.interval();
   }
 
   interval() { return (12 + this.rng() * 18) * 60_000; }
 
-  register(name, member) { this.members.set(name, member); }
+  register(name, member) {
+    this.members.set(name, member);
+    this.retryAt = 0; // 새 시민 · 재접속은 다음 tick 에 바로 본다
+  }
 
   interrupt() {
     if (this.active) this.log('사람이 끼어들어 에이전트 대본 중단');
@@ -55,6 +65,7 @@ export class Dialogues {
    * 대화를 열 수 있는 사람 목록 (등록 순서). 첫 번째 가능한 사람이 name 이 아니면 바로 null —
    * 예전처럼 전원 목록을 만든 뒤 ready[0] 을 보던 것과 판정 · 고르는 상대가 같다 (available 은 읽기만 한다).
    * 시민마다 0.1초마다 부르므로, 차례가 아닌 시민은 앞쪽 몇 명만 보고 끝난다.
+   * first: 첫 번째 가능한 시민 (없으면 null)
    */
   readyFor(name) {
     let ready = null;
@@ -62,16 +73,26 @@ export class Dialogues {
       const member = this.members.get(key);
       if (!member.available()) continue;
       if (ready) ready.push([key, member]);
-      else if (key !== name) return null;
+      else if (key !== name) return { first: key, ready: null };
       else ready = [[key, member]];
     }
-    return ready && ready.length >= 2 ? ready : null;
+    return { first: ready ? name : null, ready: ready && ready.length >= 2 ? ready : null };
   }
 
   async tick(name) {
     if (this.active || this.now() < this.nextAt) return false;
-    const ready = this.readyFor(name);
-    if (!ready) return false;
+    const now = this.now();
+    if (now < this.retryAt && name !== this.opener) return false;
+    const { first: firstReady, ready } = this.readyFor(name);
+    if (!ready) {
+      // 상대가 없거나(첫 번째 가능한 시민만 있음 · 아무도 없음) 내 차례가 아니다.
+      // 차례인 시민(opener)은 바로 다시 볼 수 있게 두고, 나머지는 retryMs 동안 섬 전체가 검사를 쉰다.
+      this.retryAt = now + this.retryMs;
+      this.opener = firstReady !== null && firstReady !== name ? firstReady : null;
+      return false;
+    }
+    this.retryAt = 0;
+    this.opener = null;
     const [firstName, first] = ready[0];
     const [secondName, second] = ready[1 + Math.floor(this.rng() * (ready.length - 1))];
     this.active = true;
