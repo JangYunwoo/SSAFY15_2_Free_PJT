@@ -2722,8 +2722,13 @@ body:has(#garage) #phoneBtn { display: none; }
 .fishdex-bar { flex: 1; height: 8px; border-radius: 4px; background: rgba(127, 140, 155, 0.25); overflow: hidden; }
 .fishdex-bar i { display: block; height: 100%; background: #2f7fd6; }
 .fishdex-zones { display: flex; flex-wrap: wrap; gap: 4px; font-size: 12px; color: var(--sub); }
-.fishdex-zones span { padding: 2px 6px; border-radius: 8px; background: rgba(127, 140, 155, 0.15); }
-.fishdex-zones span.done { background: #ffe7a3; color: #6b4b00; }
+.fishdex-zones button { display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 6px 10px; border: 1.5px solid #d6cebd; border-radius: 12px; background: #faf6e9; color: var(--fg); font: inherit; cursor: pointer; }
+.fishdex-zones button.done { background: #fff0c9; color: #6b4b00; }
+.fishdex-zones button[aria-pressed="true"] { border-color: #526d60; background: #526d60; color: #fffdf3; box-shadow: inset 0 0 0 1px #526d60; }
+.fishdex-zones button:hover { border-color: #526d60; }
+.fishdex-zones button:focus-visible { outline: 3px solid #dfac3d; outline-offset: 2px; }
+.fishdex-zones button small { font-size: 11px; opacity: .85; }
+.fishdex-zones { padding: 2px; }
 .fishdex-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; }
 .fishdex-filters select { min-width: 0; font-size: 13px; padding: 4px; }
 .fishdex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
@@ -2731,6 +2736,7 @@ body:has(#garage) #phoneBtn { display: none; }
   border: 1px solid rgba(127, 140, 155, 0.3); background: var(--card, rgba(255, 255, 255, 0.6)); color: var(--fg); cursor: pointer; min-width: 0; }
 .fishdex-card b { font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fishdex-card small { font-size: 11px; color: var(--sub); text-align: center; line-height: 1.3; }
+.fishdex-card .fishdex-habitat { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .fishdex-card.unknown { opacity: 0.85; }
 .fishdex-grade { display: inline-block; padding: 0 5px; border-radius: 6px; color: #fff; font-size: 11px; font-weight: 700; }
 .fishdex-card .fishdex-grade { position: absolute; top: 4px; left: 4px; }

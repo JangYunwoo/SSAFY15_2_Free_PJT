@@ -154,8 +154,8 @@ test('every catalog species has a side picture and a 3D front picture used only 
   const rendered = JSON.parse(read(new URL('../public/fish/rendered-side.json', import.meta.url), 'utf8'));
   assert.equal(rendered.length, 117);
   assert.ok(!rendered.includes('SEA_BREAM') && rendered.includes('SNOW_CRAB'));
-  assert.equal(fishPhotoUrl('SEA_BREAM'), '/fish/SEA_BREAM.webp');
-  assert.equal(fishPhotoUrl('SEA_BREAM', 'front'), '/fish/front/SEA_BREAM.webp');
+  assert.equal(fishPhotoUrl('SEA_BREAM'), '/fish/SEA_BREAM.webp?v=natural-1');
+  assert.equal(fishPhotoUrl('SEA_BREAM', 'front'), '/fish/front/SEA_BREAM.webp?v=natural-1');
   assert.equal(fishPhotoUrl('../x'), null);
   assert.equal(fishPhotoUrl(undefined), null);
   const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
@@ -164,9 +164,9 @@ test('every catalog species has a side picture and a 3D front picture used only 
     const mod = await vite.ssrLoadModule('/src/components/PhoneFishDex.jsx');
     const fish = { code: 'SEA_BREAM', shape: 'deep', name: '참돔', color: '#d67768' };
     const side = renderToStaticMarkup(React.createElement(mod.FishPicture, { species: { ...fish, obtained: true } }));
-    assert.match(side, /<img src="\/fish\/SEA_BREAM\.webp" alt="참돔 옆모습 그림"/);
+    assert.match(side, /<img src="\/fish\/SEA_BREAM\.webp\?v=natural-1" alt="참돔 옆모습 그림"/);
     const front = renderToStaticMarkup(React.createElement(mod.FishPicture, { species: { ...fish, obtained: true }, view: 'front' }));
-    assert.match(front, /<img src="\/fish\/front\/SEA_BREAM\.webp" alt="참돔 앞모습 그림"/);
+    assert.match(front, /<img src="\/fish\/front\/SEA_BREAM\.webp\?v=natural-1" alt="참돔 앞모습 그림"/);
     const unknownFront = renderToStaticMarkup(React.createElement(mod.FishPicture, { species: { ...fish, obtained: false }, view: 'front' }));
     assert.doesNotMatch(unknownFront, /SEA_BREAM|<img/);
     const unknown = renderToStaticMarkup(React.createElement(mod.FishPicture, { species: { ...fish, obtained: false } }));
@@ -195,5 +195,26 @@ test('crustaceans and cephalopods draw their own 2D bodies and the dex filters b
     i18n.set('en');
     assert.equal(i18n.t('fishDexKind_CEPHALOPOD'), 'Cephalopods');
     i18n.set('ko');
+  } finally { await vite.close(); }
+});
+
+
+test('region and water buttons expose their active filter and combine with uncaught species', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
+  try {
+    (await vite.ssrLoadModule('/src/i18n.js')).i18n.set('ko');
+    const { FishZoneFilters, FishWaterFilters } = await vite.ssrLoadModule('/src/components/PhoneFishDex.jsx');
+    const zones = { OFFSHORE: { name: '먼바다', obtained: 2, total: 10 }, JEJU_REEF: { name: '제주 암초', obtained: 3, total: 3 } };
+    const html = renderToStaticMarkup(React.createElement(FishZoneFilters, { zones, value: 'JEJU_REEF', onChange() {} }));
+    assert.match(html, /<button[^>]*aria-pressed="true"[^>]*>제주 암초/);
+    assert.match(html, /<button[^>]*aria-pressed="false"[^>]*>먼바다/);
+    assert.doesNotMatch(html, /role="listitem"/);
+    const water = renderToStaticMarkup(React.createElement(FishWaterFilters, { value: 'FRESH', onChange() {} }));
+    assert.match(water, /aria-pressed="true"[^>]*>민물/);
+    assert.match(water, /aria-pressed="false"[^>]*>바다/);
+    assert.match(water, /aria-pressed="false"[^>]*>바다 · 민물/);
+    assert.deepEqual(filterSpecies(list, { water: 'FRESH', zone: 'HAN_RIVER' }).map(s => s.code), ['D1']);
+    assert.deepEqual(filterSpecies(list, { water: 'FRESH', zone: 'JEJU_REEF' }), []);
+    assert.equal(filterSpecies(list, { water: '', zone: '' }).length, list.length);
   } finally { await vite.close(); }
 });

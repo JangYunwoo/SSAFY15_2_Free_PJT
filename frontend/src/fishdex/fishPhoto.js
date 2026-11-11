@@ -10,5 +10,5 @@ const CODE = /^[A-Z][A-Z0-9_]{1,31}$/;
 export function fishPhotoUrl(code, view = 'side') {
   if (!CODE.test(code || '')) return null;
   const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
-  return `${base}fish/${view === 'front' ? 'front/' : ''}${code}.webp`;
+  return `${base}fish/${view === 'front' ? 'front/' : ''}${code}.webp?v=natural-1`;
 }
