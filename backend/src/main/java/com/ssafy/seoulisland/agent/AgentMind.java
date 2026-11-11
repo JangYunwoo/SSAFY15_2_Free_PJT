@@ -392,7 +392,15 @@ public class AgentMind {
 
     /** 결과 붙이기. outcome(success · failure · skipped) · failureCode 는 판단 설명에만 쓴다 */
     public Map<String, Object> result(UUID playerId, long decisionId, String result, String outcome, String failureCode) {
+        return result(playerId, decisionId, result, outcome, failureCode, null);
+    }
+
+    /**
+     * facts(7단계): AI 시민 판단(evidence.shadow 가 있는 것)에만 evidence.shadow.outcome 으로 붙인다 — 다른 판단 · 다른 계정 판단은 그대로.
+     */
+    public Map<String, Object> result(UUID playerId, long decisionId, String result, String outcome, String failureCode, Map<String, Object> facts) {
         requireAgent(playerId);
+        Map<String, Object> outcomeFacts = AgentShadowRecord.outcomeFacts(facts);
         if (result == null || result.isBlank()) {
             throw new ApiProblem(400, "INVALID_REQUEST", "결과가 비어 있습니다.");
         }
@@ -400,6 +408,12 @@ public class AgentMind {
                 .params(clip(result, 300), decisionId, playerId).update();
         if (n == 0) {
             throw new ApiProblem(404, "NOT_FOUND", "판단 기록이 없습니다.");
+        }
+        if (outcomeFacts != null) {
+            db.sql("""
+                    UPDATE agent_decisions SET evidence = jsonb_set(evidence, '{shadow,outcome}', CAST(? AS jsonb))
+                    WHERE id = ? AND player_id = ? AND evidence->'shadow' IS NOT NULL
+                    """).params(json.writeValueAsString(outcomeFacts), decisionId, playerId).update();
         }
         if (explanations != null) explanations.recordOutcome(playerId, decisionId, outcome, failureCode);
         return Map.of("id", decisionId);

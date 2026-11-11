@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { releaseRenderer } from '../game/webglGuard.js';
 import { Avatar, defaultLook } from '../game/character.js';
 import { useI18n } from '../i18n.js';
 
@@ -12,7 +13,10 @@ export default function ClothingPaintStudio({ look, onReady }) {
   const [mirror, setMirror] = useState(false), [paintMode, setPaintMode] = useState(true), [, redraw] = useState(0);
   settings.current = { color, size, erase, mirror, paintMode };
 
+  // 모습은 값으로 비교 (새 객체가 와도 렌더러 · 그리던 판을 다시 만들지 않게)
+  const lookKey = JSON.stringify(look || {});
   useEffect(() => {
+    const look = JSON.parse(lookKey);
     const canvas = document.createElement('canvas'); canvas.width = canvas.height = 512;
     const ctx = canvas.getContext('2d'); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 512, 512); paint.current = canvas;
     onReady?.({ toBlob: () => new Promise((resolve) => canvas.toBlob(resolve, 'image/png')), isEmpty: () => false,
@@ -50,8 +54,8 @@ export default function ClothingPaintStudio({ look, onReady }) {
     renderer.domElement.addEventListener('pointerdown', down); renderer.domElement.addEventListener('pointermove', move);
     renderer.domElement.addEventListener('pointerup', up); renderer.domElement.addEventListener('pointercancel', up);
     let frame; const tick = () => { frame = requestAnimationFrame(tick); refreshSurfaces(); renderer.render(scene, camera); }; tick();
-    return () => { cancelAnimationFrame(frame); renderer.dispose(); avatar.dispose(); renderer.domElement.remove(); };
-  }, [look, onReady]);
+    return () => { cancelAnimationFrame(frame); releaseRenderer(renderer); avatar.dispose(); };
+  }, [lookKey, onReady]);
 
   const restore = (url) => { const image = new Image(); image.onload = () => { paint.current.getContext('2d').drawImage(image, 0, 0); textures.current.forEach((t) => { t.needsUpdate = true; }); redraw((value) => value + 1); }; image.src = url; };
   const undo = () => { if (!history.current.length) return; future.current.push(paint.current.toDataURL()); restore(history.current.pop()); };

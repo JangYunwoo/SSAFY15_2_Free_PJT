@@ -488,7 +488,7 @@ export class Life {
     await this.api('POST', '/api/v1/agent/journal', { kind: 'did', activity: journalActivity(task.kind), coins: result?.coins ?? null,
       count: result?.count ?? 1, summary }).catch(() => null);
     // 판단 설명의 결과: 성공 · 실패 · 멈춤(더 급한 일). 실패 코드는 정해진 코드만
-    if (task.decisionId) await this.api('POST', `/api/v1/agent/decisions/${task.decisionId}/result`, { result: summary,
+    if (task.decisionId) await this.api('POST', `/api/v1/agent/decisions/${task.decisionId}/result`, { result: summary, ...(result?.facts ? { facts: result.facts } : {}),
       outcome: preempted ? 'skipped' : succeeded ? 'success' : 'failure', failureCode: succeeded ? null : String(result?.failure ?? 'FAILED').toUpperCase().replace(/[^A-Z0-9_]/g, '_').slice(0, 40) }).catch(() => null);
   }
 

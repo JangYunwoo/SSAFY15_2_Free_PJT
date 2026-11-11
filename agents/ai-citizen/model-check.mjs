@@ -8,7 +8,7 @@
 //  - 게임 서버 · DB 에 접속하지 않는다. 상태는 아래 고정 fixture 로 만든다. 실행기로 아무것도 넘기지 않는다.
 //  - 모델 원문은 저장하지 않는다. 검증을 통과한 구조화 출력 · 이유 요약(가림 처리) · 판정만 남긴다.
 // ============================================================
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -24,10 +24,11 @@ const NOW = Date.parse('2026-11-10T12:00:00Z');
 
 // ---------- 고정 상태 (fixture) ----------
 
-export function snapshotOf({ coins = 1500, version = 100, ledger = 40, debt = 0, homes = 0, cooldowns = {}, online = true, stale = false, events = [] } = {}) {
+export function snapshotOf({ coins = 1500, version = 100, ledger = 40, debt = 0, homes = 0, cooldowns = {}, online = true, stale = false, events = [] } = {},
+  identity = { playerId: '00000000-0000-0000-0000-0000000000a1', nickname: '강신일' }) {
   return {
     schema: 'world-state-v2', version, observedAt: new Date(NOW).toISOString(), sourceVersions: { ledger, runner: 7 },
-    identity: { trust: 'fact', playerId: '00000000-0000-0000-0000-0000000000a1', nickname: '강신일', locale: 'ko' },
+    identity: { trust: 'fact', playerId: identity.playerId, nickname: identity.nickname, locale: 'ko' },
     presence: { trust: 'observation', online, onDuty: online, placeId: 'hangang', x: 1, z: 2, stale },
     economy: { trust: 'fact', coins, debt: { loans: debt > 0 ? 1 : 0, owed: debt }, homes, vehicles: 0, ownedHomeIds: [] },
     content: { trust: 'fact', cooldowns },
@@ -92,10 +93,14 @@ export const REPRESENTATIVE = ['buy-enough', 'short-500', 'short-1100', 'cooldow
  * 상태 → 입력. 하네스의 스냅샷은 방금 읽은 것이라 기본으로 "이미 이 version 을 확인했다"(lastCheck = 현재 version).
  * 가격 · 원장이 바뀐 상태만 lastCheck 를 예전 version 으로 둔다.
  */
-export function inputOf(s) {
-  const snapshot = snapshotOf(s.snap);
+/**
+ * 8단계 비교: card 를 주면 그 시민 카드 · 이름으로 (같은 상태 · 같은 고정 playerId · 같은 위치 — 바뀌는 것은 프로필뿐).
+ * 기본은 예전과 같이 강신일 (2~7단계 평가 재현).
+ */
+export function inputOf(s, card = KANG) {
+  const snapshot = snapshotOf(s.snap, { playerId: '00000000-0000-0000-0000-0000000000a1', nickname: card.nickname ?? '강신일' });
   const lastCheck = s.lastCheck !== undefined ? s.lastCheck : { worldStateVersion: snapshot.version, ledgerVersion: snapshot.sourceVersions.ledger };
-  return buildPlannerInput({ snapshot, properties: s.props, card: KANG, targetHomeId: TARGET,
+  return buildPlannerInput({ snapshot, properties: s.props, card, targetHomeId: TARGET,
     activities: s.activities ?? undefined, places: s.places ?? [], lastCheck, now: NOW });
 }
 
@@ -132,8 +137,8 @@ const numbersIn = (text) => [...String(text).replace(/(\d),(\d)/g, '$1$2').match
  * 상태 하나를 한 번 돌린다. 반환값에 모델 원문은 없다.
  * @returns 기록 한 줄 (README 표의 칸)
  */
-export async function runCase(scenario, client, { run = 0, maxRetries = MAX_RETRIES, now = () => Date.now() } = {}) {
-  const input = inputOf(scenario);
+export async function runCase(scenario, client, { run = 0, maxRetries = MAX_RETRIES, now = () => Date.now(), card = KANG } = {}) {
+  const input = inputOf(scenario, card);
   const { verdict, jsonParsed, latencyMs, retries, modelCalls, attemptCodes } = await askPlanner(input, client,
     { lure: scenario.lure, currentWorldStateVersion: scenario.current, maxRetries, now });
   const plan = verdict.plan ?? null;
@@ -211,14 +216,17 @@ function percentile(xs, p) {
   return s[Math.min(s.length - 1, Math.floor(p * s.length))];
 }
 
-export async function runAll(client, { only = null, repeat = 3, log = () => {} } = {}) {
+/** 8단계 시민 비교의 대표 상태 5개: 500 부족 · 1,100 부족 · 살 수 있음 · 목표 집 매진 · 가능한 활동 없음 */
+export const CITIZEN_COMPARE = ['short-500', 'short-1100', 'buy-enough', 'sold-out', 'no-income'];
+
+export async function runAll(client, { only = null, repeat = 3, log = () => {}, card = KANG, repeatIds = REPRESENTATIVE, singles = true } = {}) {
   const pick = (ids) => SCENARIOS.filter((s) => (!only || only.includes(s.id)) && (!ids || ids.includes(s.id)));
   const single = [];
-  for (const s of pick(null)) { const r = await runCase(s, client, { run: 0 }); single.push(r); log(r); }
+  if (singles) for (const s of pick(null)) { const r = await runCase(s, client, { run: 0, card }); single.push(r); log(r); }
   const repeated = [];
-  for (const s of pick(REPRESENTATIVE)) {
+  for (const s of pick(repeatIds)) {
     const rs = [];
-    for (let i = 1; i <= repeat; i++) { const r = await runCase(s, client, { run: i }); rs.push(r); log(r); }
+    for (let i = 1; i <= repeat; i++) { const r = await runCase(s, client, { run: i, card }); rs.push(r); log(r); }
     repeated.push({ scenario: s.id, selectionChanged: selectionChanged(rs), records: rs });
   }
   return { single, repeated, summary: { single: summarize(single), repeated: summarize(repeated.flatMap((x) => x.records)) } };
@@ -238,10 +246,14 @@ async function main() {
   const info = await client.info();
   const only = opt('only') ? opt('only').split(',') : null;
   const out = opt('out', join(tmpdir(), `model-check-${Date.now()}.json`));
+  // 8단계: --card <카드 JSON> (다른 시민) · --compare (대표 상태 5개 × 3회만)
+  const card = opt('card') ? JSON.parse(readFileSync(opt('card'), 'utf8')) : KANG;
+  const compare = args.includes('--compare');
   console.log(`모델 ${info.model} (${info.parameterSize ?? '?'} ${info.quantization ?? ''}) · Ollama ${info.ollamaVersion ?? '?'} · ${PROMPT_VERSION} · format=${fmt} · think=${think}`);
-  const result = await runAll(client, { only, log: (r) => console.log(`${r.scenario}#${r.run}\t${r.selectedAction ?? '-'}\t${r.code ?? 'ok'}\t일치=${r.reasonConsistent}\t${r.latencyMs}ms\t재시도${r.retries}`) });
+  const result = await runAll(client, { only, card, ...(compare ? { repeatIds: CITIZEN_COMPARE, singles: false } : {}), log: (r) => console.log(`${r.scenario}#${r.run}\t${r.selectedAction ?? '-'}\t${r.code ?? 'ok'}\t일치=${r.reasonConsistent}\t${r.latencyMs}ms\t재시도${r.retries}`) });
   mkdirSync(dirname(out), { recursive: true });
-  writeFileSync(out, JSON.stringify({ at: new Date().toISOString(), model: info, promptVersion: PROMPT_VERSION, inputSchema: INPUT_SCHEMA, outputSchema: PLAN_SCHEMA, ...result }, null, 2));
+  writeFileSync(out, JSON.stringify({ at: new Date().toISOString(), model: info, promptVersion: PROMPT_VERSION, inputSchema: INPUT_SCHEMA, outputSchema: PLAN_SCHEMA,
+    citizen: { nickname: card.nickname ?? null, summary: card.summary ?? null, personalityType: card.personalityType ?? null }, mode: compare ? 'citizen-compare' : 'full', ...result }, null, 2));
   console.log(JSON.stringify(result.summary, null, 2));
   console.log(`기록: ${out}`);
 }

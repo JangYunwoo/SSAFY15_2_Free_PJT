@@ -261,7 +261,11 @@ for (const [name, precheck] of [
     const { life, executed } = lifeWith(server, ctl);
     await life.next();
     assert.deepEqual(executed.map((e) => e.source), ['rule']);
-    assert.deepEqual(server.results, [{ id: 1, result: `ACTIVE precheck 거절: ${precheck.code} — 실행하지 않음`, outcome: 'skipped', failureCode: precheck.code }]);
+    const [{ facts, ...res }] = server.results;
+    assert.deepEqual([res], [{ id: 1, result: `ACTIVE precheck 거절: ${precheck.code} — 실행하지 않음`, outcome: 'skipped', failureCode: precheck.code }]);
+    // 7단계: 서버 precheck 검증 사실을 판단 결과에 함께 남김
+    assert.equal(facts.check.verdict, precheck.verdict);
+    assert.equal(facts.check.code, precheck.code);
     assert.equal(ctl.active, false);
     assert.equal(ctl.runs[0].executed, false);
   });

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { releaseRenderer } from '../game/webglGuard.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { DEFAULT_LOOK } from '../game/car.js';
 import { templateWheels } from '../game/myVehicle.js';
@@ -102,8 +103,7 @@ export default function DrawnVehiclePreview({ model, template = null, height = 3
       controls.dispose();
       // 몸통 지오메트리·텍스처는 model 이 주인이라 여기서 놓지 않는다. 미리보기가 만든 바퀴만 놓음
       pivot.children[1]?.traverse((o) => { if (o.isMesh) o.geometry?.dispose?.(); });
-      renderer.dispose();
-      renderer.domElement.remove();
+      releaseRenderer(renderer);
     };
   }, [model, template, height]);
 

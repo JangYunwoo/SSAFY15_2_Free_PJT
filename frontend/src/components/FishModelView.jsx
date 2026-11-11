@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { releaseRenderer } from '../game/webglGuard.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { useI18n } from '../i18n.js';
@@ -57,7 +58,7 @@ export default function FishModelView({ url, name, mobile = false, onFail }) {
         obj.geometry?.dispose();
         (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach((m) => { m?.map?.dispose(); m?.dispose(); });
       });
-      renderer.dispose(); renderer.domElement.remove();
+      releaseRenderer(renderer);
     };
   }, [url, mobile, onFail]);
   return (

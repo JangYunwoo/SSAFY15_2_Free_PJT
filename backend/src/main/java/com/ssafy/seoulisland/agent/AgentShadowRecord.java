@@ -55,6 +55,8 @@ final class AgentShadowRecord {
         out.put("coins", nonNegative(in.get("coins")));
         out.put("rule", rule(map(in.get("rule"), "rule")));
         out.put("ai", ai(map(in.get("ai"), "ai")));
+        // 7단계: 판단 당시 목표 집 · 관찰한 대안 집 · 살 수 있는 집 (없으면 저장 안 함 — 옛 기록은 "기록 없음")
+        if (in.get("home") instanceof Map<?, ?> h) out.put("home", home(cast(h)));
         out.put("candidates", candidates(in.get("candidates")));
         out.put("excluded", excluded(in.get("excluded")));
         out.put("model", text(in.get("model"), 80));
@@ -75,6 +77,66 @@ final class AgentShadowRecord {
         if (in.get("replan") instanceof Map<?, ?> rp) out.put("replan", replan(cast(rp)));
         // 6단계 목표 변경: 목표 대신 허락한 대안 집을 고름
         if (in.get("targetSwitch") instanceof Map<?, ?> ts) out.put("targetSwitch", targetSwitch(cast(ts)));
+        return out;
+    }
+
+    private static Map<String, Object> home(Map<String, Object> h) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("target", h.get("target") instanceof Map<?, ?> t ? homeFact(cast(t), false) : null);
+        List<Map<String, Object>> alts = new ArrayList<>();
+        if (h.get("alternatives") instanceof List<?> l)
+            for (Object o : l.stream().limit(4).toList()) if (o instanceof Map<?, ?> m) alts.add(homeFact(cast(m), true));
+        out.put("alternatives", alts);
+        List<String> buy = new ArrayList<>();
+        if (h.get("buyCandidateIds") instanceof List<?> l)
+            for (Object o : l.stream().limit(4).toList()) if (o instanceof String s && SAFE_ID.matcher(s).matches()) buy.add(s);
+        out.put("buyCandidateIds", buy);
+        return out;
+    }
+
+    private static Map<String, Object> homeFact(Map<String, Object> m, boolean withShortfall) {
+        Map<String, Object> f = new LinkedHashMap<>();
+        f.put("propertyId", m.get("propertyId") instanceof String s && SAFE_ID.matcher(s).matches() ? s : null);
+        f.put("name", AgentMind.summary(text(m.get("name"), 40)));
+        f.put("price", nonNegative(m.get("price")));
+        f.put("status", code(m.get("status")));
+        if (withShortfall) f.put("shortfall", nonNegative(m.get("shortfall")));
+        return f;
+    }
+
+    /**
+     * 7단계: 판단 결과에 붙는 실행 사실 (실행기가 서버 precheck · 스냅샷 · 코인 원장에서 읽은 값). 정해진 칸만, 모르는 키는 버림.
+     * null 이면 저장하지 않는다. 숨은 추론 · 프롬프트 키가 있으면 400.
+     */
+    static Map<String, Object> outcomeFacts(Map<String, Object> in) {
+        if (in == null || in.isEmpty()) return null;
+        if (AgentWorldState.containsForbidden(in))
+            throw new ApiProblem(400, "REASONING_NOT_STORED", "판단 결과에 추론 원문 · 프롬프트는 저장하지 않습니다.");
+        Map<String, Object> out = new LinkedHashMap<>();
+        if (in.get("check") instanceof Map<?, ?> c) {
+            Map<String, Object> m = cast(c), check = new LinkedHashMap<>();
+            check.put("verdict", code(m.get("verdict")));
+            check.put("code", code(m.get("code")));
+            check.put("price", nonNegative(m.get("price")));
+            check.put("priceRevision", nonNegative(m.get("priceRevision")));
+            check.put("saleStatus", code(m.get("saleStatus")));
+            check.put("coins", nonNegative(m.get("coins")));
+            check.put("ledgerVersion", nonNegative(m.get("ledgerVersion")));
+            out.put("check", check);
+        }
+        if (in.get("changes") instanceof List<?>) out.put("changes", replan(Map.of("changes", in.get("changes"))).get("changes"));
+        for (String k : List.of("coinsBefore", "coinsAfter", "fishBefore", "fishAfter", "caught", "sold", "homesBefore", "homesAfter", "paidPrice"))
+            if (in.containsKey(k)) out.put(k, nonNegative(in.get(k)));
+        if (in.get("coinCauses") instanceof Map<?, ?> cc) {
+            Map<String, Object> causes = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> e : cc.entrySet().stream().limit(8).toList())
+                if (e.getKey() instanceof String k && CODE.matcher(k).matches() && e.getValue() instanceof Number n) causes.put(k, n.longValue());
+            out.put("coinCauses", causes);
+        }
+        if (in.containsKey("propertyId"))
+            out.put("propertyId", in.get("propertyId") instanceof String s && SAFE_ID.matcher(s).matches() ? s : null);
+        if (in.containsKey("recovery")) out.put("recovery", code(in.get("recovery")));
+        if (in.containsKey("apiCode")) out.put("apiCode", code(in.get("apiCode")));
         return out;
     }
 

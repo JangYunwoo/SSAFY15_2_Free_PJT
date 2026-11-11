@@ -26,7 +26,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildPlannerInput } from './home-planner.mjs';
 import { MAX_RETRIES, askPlanner, plannerClient } from './local-model.mjs';
-import {
+import { citizenConfigOf,
   SHADOW_ALLOWED_CALLS, ShadowObserver, ShadowWriteBlocked, activeEnvOf, decideBodyOf, resolveShadowMode, shadowConfigOf,
   shadowRecordOf, toolOfRule,
 } from './shadow.mjs';
@@ -212,6 +212,11 @@ export class ActiveController {
     if (playerId == null || playerId === '') return this.status.mode === 'ACTIVE';
     this.status = resolveShadowMode({ ...this.config, activeEnv: this.activeEnv, playerId: String(playerId) });
     if (this.status.mode !== 'ACTIVE') this.log(`ACTIVE 꺼짐: ${this.status.code}`);
+    else {
+      // 8단계: 이 계정에 허락한 목표 · 대안 집 (시민마다 따로)
+      this.config = citizenConfigOf(this.config, playerId);
+      this.alternativeHomeIds = this.planName === 'home-purchase' ? [...(this.config.alternativeHomeIds ?? [])].map(String) : [];
+    }
     return this.status.mode === 'ACTIVE';
   }
 
@@ -286,8 +291,9 @@ export class ActiveController {
   }
 
   /** 버린 판단: 결과(skipped · 원인 코드) · 다음 입력용 결과 · 같은 상태 지문 · 재계획 연결 정보 */
-  async invalidate({ decisionId, correlationId, record, before, input, homesBefore, cause, changes }) {
+  async invalidate({ decisionId, correlationId, record, before, input, homesBefore, cause, changes, check = null }) {
     await this.api('POST', `/api/v1/agent/decisions/${decisionId}/result`, {
+      facts: { check, changes },
       result: `판단 무효: ${cause} (${changes.map((c) => `${c.propertyId} ${c.field} ${c.from}→${c.to}`).join(' · ') || '상태 변경'}) — 실행하지 않고 최신 상태로 다시 판단`,
       outcome: 'skipped', failureCode: cause }).catch(() => null);
     const buy = record.ai.action === 'BUY_PROPERTY';
@@ -396,17 +402,20 @@ export class ActiveController {
       const nowProps = await this.api('GET', '/api/v1/properties').catch(() => null);
       changes = homeChangesOf(homesBefore, homeFactsOf(nowProps?.ok ? (nowProps.json?.items ?? []) : items, this.homeIds));
     }
+    // 7단계 타임라인: 서버 precheck 가 돌려준 검증 사실 (판단 결과에 함께 남김)
+    const check = { verdict: pre?.json?.verdict ?? null, code: pre?.json?.code ?? null, price: priceSeen, priceRevision: num(pre?.json?.property?.priceRevision),
+      saleStatus: pre?.json?.property?.status ?? null, coins: num(pre?.json?.coins), ledgerVersion: num(pre?.json?.ledgerVersion) };
     const preCode = pre?.json?.verdict !== 'READY' ? (pre?.json?.code ?? (pre?.ok === false ? `HTTP_${pre.status}` : 'PRECHECK_UNAVAILABLE'))
       : (buy && priceSeen !== price) ? 'PRICE_CHANGED' : null;
     const staleCode = preCode && REPLAN_CAUSES.includes(preCode) ? preCode : (!preCode && changes.length ? changes[0].code : null);
     if (staleCode && this.planName === 'home-purchase') {
       // 오래된 판단: 실행 권한을 버리고 최신 상태로 다시 판단 (같은 인자로 다시 시도하지 않는다)
-      return { replan: await this.invalidate({ decisionId, correlationId, record, before, input, homesBefore, cause: staleCode, changes }) };
+      return { replan: await this.invalidate({ decisionId, correlationId, record, before, input, homesBefore, cause: staleCode, changes, check }) };
     }
     if (preCode) {
       this.stats.fallbacks++;
       await this.api('POST', `/api/v1/agent/decisions/${decisionId}/result`, { result: `ACTIVE precheck 거절: ${preCode} — 실행하지 않음`,
-        outcome: 'skipped', failureCode: preCode }).catch(() => null);
+        outcome: 'skipped', failureCode: preCode, facts: { check } }).catch(() => null);
       const result = { action: record.ai.action, activity: buy ? null : activity, propertyId: buy ? record.ai.arguments.propertyId : null,
         outcome: 'skipped', failure: preCode, caught: null, sold: null, coinsDelta: 0, coinCauses: {} };
       this.runs.push({ decisionId, correlationId, executed: false, code: preCode, before, result });
@@ -418,7 +427,7 @@ export class ActiveController {
     await this.barrier?.('before-execute', { ...facts, priceSeen });
     // 8~10. 기존 생활 루프 실행 경로로 넘긴다 (출처 ai · 판단 id · correlationId · 끊지 않고 끝까지 한 번)
     this.pending = { decisionId, correlationId, before, input, homesBefore, record, action: record.ai.action, activity: buy ? null : activity,
-      propertyId: buy ? record.ai.arguments.propertyId : null, price, startedIso: this.isoNow(), reason: record.ai.reasonSummary };
+      propertyId: buy ? record.ai.arguments.propertyId : null, price, startedIso: this.isoNow(), reason: record.ai.reasonSummary, check };
     this.log(`ACTIVE: AI 선택 ${buy ? `집 구매 ${price}냥` : activity} 실행 (판단 ${decisionId}, precheck READY${replan ? `, 재계획 ← ${replan.fromDecisionId}` : ''}) — "${record.ai.reasonSummary}"`);
     const why = record.ai.reasonSummary ?? 'AI 선택';
     if (buy) {
@@ -492,7 +501,12 @@ export class ActiveController {
       else { const hit = this.limitHit(); if (hit) this.finish(hit, run); }
     }
     this.log(`ACTIVE 결과: ${summary}`);
-    return { ...result, ok: ok ? result?.ok : false, failure: ok ? null : (result?.failure ?? failure), summary: summary.slice(0, 300) };
+    // 7단계 타임라인: 판단 결과에 붙일 구조화된 사실 (서버 스냅샷 · 코인 원장에서 읽은 값, AI 예상이 아님)
+    const facts = { check: p.check ?? null, coinsBefore: p.before.coins ?? null, coinsAfter: after?.coins ?? null, coinCauses: causes,
+      fishBefore: p.before.fishOwned ?? null, fishAfter: after?.fishOwned ?? null, caught: p.activity === 'fishing' ? count : null,
+      sold: p.activity === 'sell' ? count : null, homesBefore, homesAfter, propertyId: p.propertyId, paidPrice: run.paid,
+      recovery, apiCode: result?.apiCode ?? null };
+    return { ...result, ok: ok ? result?.ok : false, failure: ok ? null : (result?.failure ?? failure), summary: summary.slice(0, 300), facts };
   }
 
   /** 실행했지만 결제 순간 거절된 구매 → 재계획 연결 정보 (결과 글은 Life 가 이 판단 결과로 보냄) */

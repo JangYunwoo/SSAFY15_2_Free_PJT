@@ -1,0 +1,22 @@
+{
+  "nickname": "세연",
+  "gender": "f",
+  "summary": "냉철하고 실행력 있으며 빠르게 전환하는 시민",
+  "speech": "짧은 반말",
+  "talk": 45,
+  "risk": 60,
+  "saving": 50,
+  "stats": { "life": 70, "story": 30, "minigame": 55, "social": 35, "explore": 40 },
+  "likes": ["fishing", "minigame", "home"],
+  "dislikes": ["casino"],
+  "casino": "rarely",
+  "goalTypes": ["HOME_OWNER"],
+  "wish": "스스로 집을 마련해",
+  "firstGoal": "스스로 집을 마련해",
+  "personalityType": "COMPETITIVE",
+  "speechType": "SHORT",
+  "economyType": "BALANCED",
+  "loanOk": true,
+  "quirk": "감정보다 숫자를 보고 바로 실행하고, 막히면 미련 없이 다른 길로 바꾼다",
+  "look": { "skin": "#f3c9a8", "hair": "#1c1c1c", "shirt": "#3a4f7a", "pants": "#2b2b2b" }
+}

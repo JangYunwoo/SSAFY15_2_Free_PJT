@@ -25,13 +25,15 @@ test('shortfall: 1,500 · 2,000 → 500, 1,500 · 2,600 → 1,100 (서버 값으
 test('입력: 필요한 칸만 · 같은 스냅샷이면 같은 글 (안정된 순서)', () => {
   const a = input(1500, 2000), b = input(1500, 2000);
   assert.equal(stableStringify(a), stableStringify(b));
-  assert.equal(a.schema, 'home-planner-input-v2');
+  assert.equal(a.schema, 'home-planner-input-v3');
   assert.deepEqual(Object.keys(a), ['schema', 'goal', 'worldStateVersion', 'ledgerVersion', 'citizen', 'economy', 'targetHome', 'shortfall',
     'alternatives', 'availableActivities', 'cooldowns', 'presence', 'places', 'recentFailures', 'recentResults', 'stateCheck', 'buyCandidates', 'availableActions', 'fallback']);
   assert.deepEqual(a.goal, { key: 'long.home', title: '내 집 마련', display: '스스로 집을 마련해' });
   assert.equal(a.worldStateVersion, 100);
   assert.equal(a.ledgerVersion, 40);
-  assert.deepEqual(a.citizen.traits.words, ['탐구적', '독립적', '책임감']);
+  // v3: 성격은 카드의 기존 칸에서 (이름별 고정 단어 목록 없음)
+  assert.equal(a.citizen.traits.summary, '탐구적이고 독립적이며 책임감 있는 시민');
+  assert.equal(a.citizen.traits.personalityType, 'CURIOUS');
   assert.deepEqual(a.economy, { coins: 1500, activeLoans: 0, owed: 0, homesOwned: 0, fishOwned: 0, fishValue: 0 });
   assert.ok(!('recentEvents' in a) && !('appearance' in a) && !('social' in a), 'world-state-v2 전체를 넘기지 않는다');
   // 매물 순서가 달라도 대안 순서는 같다
