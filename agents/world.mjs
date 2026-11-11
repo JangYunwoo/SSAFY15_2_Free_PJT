@@ -9,6 +9,7 @@
 //               version 은 시각(ms)이라 재시작 뒤에도 커진다. 서버는 더 새 version 만 저장한다.
 // ============================================================
 import { randomUUID } from 'node:crypto';
+import { QueueMeter, RetryClock } from './core/rate-gate.mjs';
 
 const TYPE = /^[a-z][a-z0-9_.:-]{0,39}$/;
 const RESTORE_MAX_AGE_MS = 6 * 60 * 60_000; // 이보다 오래된 상태는 되살리지 않는다 (계획이 이미 낡았다)
@@ -25,6 +26,8 @@ export class EventLog {
     this.queue = [];
     this.sending = null;
     this.dropped = 0;
+    this.meter = new QueueMeter({ now });
+    this.clock = new RetryClock({ now });
   }
 
   emit(type, { payload = {}, participants = [], place = null, result = null, correlationId = null, source = 'runner' } = {}) {
@@ -39,19 +42,25 @@ export class EventLog {
     if (result && /^[a-z][a-z0-9_]{0,19}$/.test(result)) event.result = result;
     if (correlationId) event.correlationId = correlationId;
     this.queue.push(event);
-    if (this.queue.length > this.maxQueue) { this.queue.shift(); this.dropped++; }
+    this.meter.enqueued(event);
+    if (this.queue.length > this.maxQueue) { this.queue.shift(); this.dropped++; this.meter.drop(); }
     return event.eventId;
   }
 
-  /** 50개씩 보낸다. 네트워크 · 429 · 5xx 면 멈추고 다음에 같은 eventId 로 다시 (서버가 중복을 버린다) */
+  /** 50개씩 보낸다. 네트워크 · 429 · 5xx 면 멈추고 다음에 같은 eventId 로 다시 (서버가 중복을 버린다). 429 면 대기시간까지 안 보낸다 */
   async flush() {
     if (this.sending) return this.sending;
+    if (!this.clock.ready()) return false;
     this.sending = (async () => {
       while (this.queue.length) {
         const batch = this.queue.slice(0, 50);
+        this.meter.attempt(batch);
         const res = await this.api('POST', '/api/v1/agent/events', { events: batch }).catch(() => null);
-        if (!res || res.status === 429 || res.status >= 500) return false;
+        if (res?.status === 429) { this.clock.limited(res); return false; }
+        if (!res || res.status >= 500) return false;
+        this.clock.ok();
         this.queue.splice(0, batch.length);
+        this.meter.sent(batch);
         if (!res.ok) this.log(`이벤트 거절 ${res.status} ${res.json?.code ?? ''}`);
       }
       return true;

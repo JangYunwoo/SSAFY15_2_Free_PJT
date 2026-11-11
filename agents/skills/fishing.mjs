@@ -2,7 +2,8 @@
 // ctx 는 Life (wander · api · sleep · rng · now · habits · phase · fish · onEvent · travelAndWait · pickFishSpot).
 // 서버 규칙: 던지기 사이 3초 · 입질 뒤 3초가 지나야 낚기 인정 (FishingMarketService).
 import { failureCodeOf } from '../telemetry.mjs';
-import { SkillError, backoffMs } from './skill.mjs';
+import { SkillError, backoffMs, rateLimitDelayMs } from './skill.mjs';
+import { retryAfterMsOf } from '../core/rate-gate.mjs';
 
 const MIN_CAST_GAP_MS = 3200;
 const MIN_REEL_MS = 3000;
@@ -89,7 +90,7 @@ export const fishingSkill = Object.freeze({
     if (!c?.ok) {
       ctx.log(`낚시: 던지기 실패 ${c?.status} ${c?.json?.code ?? ''}`);
       ctx.phase = 'ready';
-      throw new SkillError(failureCodeOf(c), `던지기 실패 ${c?.status ?? 'network'}`, { retryAfterMs: 3500 });
+      throw new SkillError(failureCodeOf(c), `던지기 실패 ${c?.status ?? 'network'}`, { retryAfterMs: retryAfterMsOf(c) ?? 3500 });
     }
     const biteAt = castAt + (Number(c.json?.biteInMs) || 5000);
     await ctx.sleep(Math.max(0, biteAt - ctx.now()));
@@ -126,7 +127,7 @@ export const fishingSkill = Object.freeze({
 
   /** 429 는 잠깐 쉬고 같은 던지기를 다시 (던진 횟수에 넣지 않음) · 서버/네트워크 오류는 백오프 · 이동 실패는 다른 자리로 한 번 */
   recover(error, ctx, run) {
-    if (error.code === 'RATE_LIMITED') { if (run) run.k--; return { retry: true, delayMs: error.retryAfterMs ?? 3500 }; }
+    if (error.code === 'RATE_LIMITED') { if (run) run.k--; return { retry: true, delayMs: rateLimitDelayMs(error, 3500) }; }
     if (['SERVER_ERROR', 'NETWORK', 'TIMEOUT'].includes(error.code)) {
       const attempt = run ? (run.retries = run.retries + 1) : 1;
       return { retry: true, delayMs: backoffMs(attempt) };

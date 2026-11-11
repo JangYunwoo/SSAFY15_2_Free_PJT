@@ -10,6 +10,7 @@
 //  heartbeatOf    1분마다 서버에 보내는 상태 (POST /api/v1/agent/heartbeat)
 // ============================================================
 import { randomUUID } from 'node:crypto';
+import { QueueMeter, RetryClock } from './core/rate-gate.mjs';
 
 const ID = /^[a-z][a-z0-9_:-]{0,39}$/;
 const RETRYABLE = new Set(['NETWORK', 'TIMEOUT', 'RATE_LIMITED', 'SERVER_ERROR']);
@@ -58,9 +59,11 @@ export function safeSource(source) {
 }
 
 export class ActionTracker {
-  constructor({ api, log = () => {}, uuid = randomUUID, maxQueue = 200, fencingToken = () => null, onAdvice = () => {} } = {}) {
+  constructor({ api, log = () => {}, uuid = randomUUID, maxQueue = 200, fencingToken = () => null, onAdvice = () => {}, now = () => Date.now() } = {}) {
     Object.assign(this, { api, log, uuid, maxQueue, fencingToken, onAdvice });
     this.queue = [];
+    this.meter = new QueueMeter({ now }); // 줄 길이 · 최고 대기시간 · 재전송 · 누락
+    this.clock = new RetryClock({ now }); // 429 뒤 다시 보낼 시각 (새 기록이 와도 앞당기지 않음)
     this.sending = null;
     this.current = null;
     this.progressCount = 0; // 하트비트 진행 카운터: 행동이 한 걸음이라도 나아가면 올라간다
@@ -139,19 +142,25 @@ export class ActionTracker {
     const token = this.fencingToken();
     if (Number.isFinite(token)) body.fencingToken = token;
     this.queue.push(body);
-    if (this.queue.length > this.maxQueue) { this.queue.shift(); this.dropped++; }
+    this.meter.enqueued(body);
+    if (this.queue.length > this.maxQueue) { this.queue.shift(); this.dropped++; this.meter.drop(); }
     this.flush().catch(() => {});
   }
 
   /** 줄 맨 앞부터 차례로 보낸다. 다시 보내도 되는 실패면 멈추고 다음 flush 때 다시 */
   async flush() {
     if (this.sending) return this.sending;
+    if (!this.clock.ready()) return false; // 429 대기 중: 새 기록이 생겨도 기다린 뒤 같은 키로
     this.sending = (async () => {
       while (this.queue.length) {
         const body = this.queue[0];
+        this.meter.attempt([body]);
         const res = await this.api('POST', '/api/v1/agent/actions', body).catch(() => null);
-        if (!res || res.status === 429 || res.status >= 500) return false; // 서버가 돌아오면 같은 키로 다시
+        if (res?.status === 429) { this.clock.limited(res); return false; } // 대기시간 뒤 같은 키 · 같은 순서로
+        if (!res || res.status >= 500) return false; // 서버가 돌아오면 같은 키로 다시
+        this.clock.ok();
         this.queue.shift(); // 2xx 또는 고칠 수 없는 4xx
+        this.meter.sent([body]);
         if (!res.ok) this.log(`행동 기록 거절 ${res.status} ${res.json?.code ?? ''}`);
         else if (res.json?.recovery) this.onAdvice({ activity: body.activity, actionKey: body.actionKey, ...res.json });
       }

@@ -7,6 +7,7 @@
 //  clubsOf      같은 취미(좋아하는 것)를 가진 에이전트끼리 매일 같은 시간에 모이는 취미 모임
 //  Relations    같이 놀기 · 대화 · 경쟁 · 약속을 서버에 남긴다 → 친구 · 단골 · 라이벌 · 팀
 // ============================================================
+import { QueueMeter, RetryClock } from './core/rate-gate.mjs';
 
 const BUDGET_REFRESH_MS = 10 * 60_000;
 const EARNING = new Set(['fishing', 'farming', 'minigame', 'sell']);
@@ -91,9 +92,11 @@ export function stageOf(kinds = []) {
 }
 
 export class Relations {
-  constructor({ api, log = () => {} }) {
+  constructor({ api, log = () => {}, now = () => Date.now() }) {
     Object.assign(this, { api, log });
     this.queue = [];
+    this.meter = new QueueMeter({ now });
+    this.clock = new RetryClock({ now });
   }
 
   /** 14단계: 서버 관계 목록을 읽어 이름 → 관계 단계로 둔다 (감정표현 반응 가중치) */
@@ -108,15 +111,23 @@ export class Relations {
 
   report(otherName, kind, outcome = null) {
     if (!otherName) return;
-    this.queue.push(outcome ? { otherName, kind, outcome } : { otherName, kind });
-    if (this.queue.length > 100) this.queue.shift();
+    const item = outcome ? { otherName, kind, outcome } : { otherName, kind };
+    this.queue.push(item);
+    this.meter.enqueued(item);
+    if (this.queue.length > 100) { this.queue.shift(); this.meter.drop(); }
   }
 
   async flush() {
+    if (!this.clock.ready()) return false; // 429 대기 중
     while (this.queue.length) {
-      const r = await this.api('POST', '/api/v1/agent/relations/interactions', this.queue[0]).catch(() => null);
-      if (!r || r.status === 429 || r.status >= 500) return false;
+      const item = this.queue[0];
+      this.meter.attempt([item]);
+      const r = await this.api('POST', '/api/v1/agent/relations/interactions', item).catch(() => null);
+      if (r?.status === 429) { this.clock.limited(r); return false; }
+      if (!r || r.status >= 500) return false;
+      this.clock.ok();
       this.queue.shift();
+      this.meter.sent([item]);
     }
     return true;
   }

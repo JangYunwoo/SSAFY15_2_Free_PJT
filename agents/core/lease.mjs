@@ -38,6 +38,10 @@ export class LeaseClient {
       if (lost) this.log(`lease token 바뀜 → ${this.token}`);
       return true;
     }
+    if (r.status === 429) { // 요청 제한: 막힌 것이 아니라 못 물어본 것. 기존 만료시각까지는 그대로 (usable() 이 만료 뒤 새 행동을 막는다)
+      if (!this.usable()) this.log(`lease 갱신 요청 제한 · 만료됨 (다시 ${Math.ceil((Number(r.retryAfterMs) || 0) / 1000)}초 뒤)`);
+      return this.degraded();
+    }
     if (r.status === 409) {
       if (this.held) this.log('lease 를 다른 실행기에 넘김 — 이 에이전트 움직임 멈춤');
       this.held = false;
@@ -54,6 +58,16 @@ export class LeaseClient {
   }
 
   renew() { return this.acquire(); }
+
+  /**
+   * 새 상태 변경 행동을 시작해도 되나: 받은 lease 의 만료시각이 지났으면 false (갱신이 요청 제한 · 서버 오류로 막힌 동안).
+   * 아직 lease 를 받은 적이 없거나(옛 서버 · 첫 얻기 전) 옛 서버면 막지 않는다. 서버 검증(fencing token)은 그대로다.
+   */
+  usable() {
+    if (this.unsupported || !this.expiresAt) return true;
+    if (this.heldBy && !this.held) return false;
+    return this.now() < this.expiresAt;
+  }
 
   async release() {
     if (this.unsupported || this.token == null) return;

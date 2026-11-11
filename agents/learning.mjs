@@ -7,6 +7,8 @@
 //  배운 값은 행동 선택 가중치를 0.7~1.3 배 안에서만 바꾼다 — 성격 · 목표 · 안전 규칙보다 앞서지 않는다.
 // ============================================================
 
+import { QueueMeter, RetryClock } from './core/rate-gate.mjs';
+
 const REFRESH_MS = 15 * 60_000;
 const EARNING = ['fishing', 'farming', 'minigame', 'sell'];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -15,6 +17,8 @@ export class Learner {
   constructor({ api, log = () => {}, now = () => Date.now() }) {
     Object.assign(this, { api, log, now });
     this.queue = [];
+    this.meter = new QueueMeter({ now });
+    this.clock = new RetryClock({ now });
     this.params = {};
     this.readAt = 0;
   }
@@ -25,7 +29,8 @@ export class Learner {
     if (weight != null) o.weight = weight;
     if (partnerName) o.partnerName = partnerName;
     this.queue.push(o);
-    if (this.queue.length > 200) this.queue.shift();
+    this.meter.enqueued(o);
+    if (this.queue.length > 200) { this.queue.shift(); this.meter.drop(); }
     return true;
   }
 
@@ -39,11 +44,16 @@ export class Learner {
   }
 
   async flush() {
+    if (!this.clock.ready()) return false; // 429 대기 중
     while (this.queue.length) {
       const batch = this.queue.slice(0, 30);
+      this.meter.attempt(batch);
       const r = await this.api('POST', '/api/v1/agent/learning/observations', { observations: batch }).catch(() => null);
-      if (!r || r.status === 429 || r.status >= 500) return false;
+      if (r?.status === 429) { this.clock.limited(r); return false; }
+      if (!r || r.status >= 500) return false;
+      this.clock.ok();
       this.queue.splice(0, batch.length); // 4xx(금지 키 등)는 버린다
+      this.meter.sent(batch);
       if (!r.ok) this.log(`학습 거절 ${r.status} ${r.json?.code ?? ''}`);
     }
     return true;
