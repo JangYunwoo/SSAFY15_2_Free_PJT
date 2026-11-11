@@ -35,6 +35,24 @@ test('buying and selling update each lounge game wallet without clearing the dra
   }
 });
 
+test('wallet and exchange hide the outcome while each game is revealing it', () => {
+  const Wallet = compile('casinoLounge/CasinoLounge', 'WalletDisplay', { SpecularButton: 'Wallet', ObsidianCard: 'Card' });
+  for (const game of ['sicbo', 'roulette', 'baccarat', 'blackjack']) {
+    for (const phase of ['PLAYING', 'PLAYER_ACTION', 'SETTLED']) {
+      const round = { id: 'r', game, state: phase === 'PLAYER_ACTION' ? 'PLAYING' : 'SETTLED', visible: {} };
+      const states = [{ wallet: { balance: 1234 }, history: {}, activeRound: null }, game, [], 1, round, phase, false, '', null, 1, null, null, { sound: false, fast: false, reduced: false }]; let index = 0;
+      const Lounge = compile('casinoLounge/CasinoLounge', 'CasinoLounge', { useEffect() {}, useRef: value => ({ current: value }), useState: () => [states[index++], () => {}], createPortal: element => element, document: { body: {} }, ObsidianCard: 'Card', ObsidianWheel: 'Wheel', Dice3D: 'Dice', CasinoExchangeButton: 'Exchange' });
+      const exchange = nodes(Lounge({})).find(node => node.type === 'Exchange');
+      assert.equal(exchange.props.disabled, phase === 'PLAYING');
+      const element = exchange.props.renderTrigger({ disabled: exchange.props.disabled });
+      const wallet = Wallet(element.props);
+      assert.equal(wallet.props.disabled, phase === 'PLAYING');
+      assert.equal(wallet.props['aria-label'].includes('1,234'), phase !== 'PLAYING');
+      assert.equal(nodes(wallet).find(node => node.type === 'strong').props.children, phase === 'PLAYING' ? '—' : '1,234');
+    }
+  }
+});
+
 test('an unresolved chip exchange blocks Escape and close without losing its request', () => {
   let closes = 0, hook = 0; const refs = [];
   const Button = compile('CasinoExchangeButton', 'CasinoExchangeButton', { useEffect() {}, useUi: () => ({ id: 'player' }), useState: value => [hook++ === 0 ? true : value, () => {}], useRef: value => { const ref = { current: value === false ? false : { close() { closes++; }, focus() {} } }; refs.push(ref); return ref; }, createPortal: element => element, document: { body: {} }, CasinoExchange: 'Exchange' });
