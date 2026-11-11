@@ -6,9 +6,19 @@ import { BUILDING_ASSETS } from './buildingAssets.js';
 const models = new Map();
 const SHOWROOM_CAR_PART = /^(?:car-(?:silver|pearl|red|tire|window)|vovol-(?:chrome|letter))$/;
 
+// The map already draws these outdoor surfaces. Keep interior floors and steps.
+export function useMapBuildingGround(scene, asset) {
+  const duplicates = new Set(asset.mapGroundMeshes || []);
+  scene.traverse((object) => {
+    if (object.isMesh && duplicates.has(object.name)) object.visible = false;
+  });
+  return scene;
+}
+
 function loadModel(asset) {
   if (!models.has(asset.file)) {
     models.set(asset.file, new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/${asset.file}.glb`).then(({ scene }) => {
+      useMapBuildingGround(scene, asset);
       scene.traverse((object) => {
         if (!object.isMesh) return;
         const materials = [object.material].flat();
