@@ -1,0 +1,79 @@
+{
+  "schema": "ai-citizen-experiment-contract-v3",
+  "experimentContractVersion": "experiment-contract-v3",
+  "basedOn": "experiment-contract-v2",
+  "basedOnPreserved": "experiment-contract-v2 (5단계 실행 · 결과 docs/agents/ai-citizen-home-purchase.md) 와 v1 은 고치지 않는다",
+  "status": "STEP6_ISOLATED_PRICE_REPLAN",
+  "versions": {
+    "modelVersion": "qwen3:8b",
+    "modelRuntimeVersion": "ollama-0.40.12",
+    "modelOptions": { "format": "json-schema", "think": false, "temperature": 0, "seed": 42, "num_predict": 400 },
+    "promptVersion": "home-planner-prompt-v7",
+    "inputSchemaVersion": "home-planner-input-v2",
+    "outputSchemaVersion": "home-plan-v1",
+    "decisionRecordVersion": "ai-citizen-shadow-v1",
+    "activePlan": "home-purchase",
+    "baseCommit": "9c042e9872e8ff29f8e65ac4b98a665ee464638c",
+    "promptAndInputUnchanged": "6단계는 모델 입력 · 프롬프트 · 후보 생성을 바꾸지 않는다 (재계획은 실행기가 최신 스냅샷 · 매물로 같은 입력을 다시 만든다) → v7 35회 평가 그대로"
+  },
+  "detection": {
+    "ledgerVersionCoversPropertyPrice": false,
+    "why": "원장 version(agent_runtime_state.ledger_version)은 신일의 돈 · 대출 · 자산 · 친구 · 퀘스트 요약이 바뀔 때만 오른다. 매물 가격은 들어 있지 않다",
+    "used": [
+      "실행 직전 집 사실 비교: 판단 때 GET /api/v1/properties 의 목표 · 허락한 대안 집 price · status → 지금 (runner homeChangesOf)",
+      "precheck propertyId: 지금 가격 = 판단 가격 아니면 PRICE_CHANGED, 판매 상태 PROPERTY_UNAVAILABLE · PROPERTY_SOLD, 가격 버전 priceRevision (property_price_history 마지막 id, DB 트리거)",
+      "구매 API expectedPrice: 결제 순간 잠근 매물 가격과 다르면 409 PRICE_CHANGED (5단계)"
+    ],
+    "replanCauses": ["PRICE_CHANGED", "PROPERTY_UNAVAILABLE", "PROPERTY_SOLD", "PARCEL_SOLD", "PARCEL_NOT_FOR_SALE", "STALE_WORLD_STATE"],
+    "notReplanCauses": ["TIMEOUT", "NETWORK", "SERVER_ERROR (같은 멱등 키 · 소유권으로 결과부터 확인)"]
+  },
+  "scenario": {
+    "agentKey": "kang-shin-il",
+    "displayName": "신일",
+    "goalKey": "long.home",
+    "homes": {
+      "A": { "role": "target", "parcelCode": "GARDEN-HOME", "initialPrice": 2000, "changedPrice": 2600 },
+      "B": { "role": "allowedAlternative", "parcelCode": "BUKCHON-HOME", "price": 2200 }
+    },
+    "caseA": {
+      "initial": { "coins": 1500, "residentialHomes": 0, "activeLoans": 0, "targetPrice": 2000, "shortfall": 500 },
+      "afterChange": { "coins": 1500, "targetPrice": 2600, "shortfall": 1100, "alternativePrice": 2200, "alternativeShortfall": 700 },
+      "barrier": "before-precheck (첫 AI 판단 기록 뒤 · precheck 전)"
+    },
+    "caseB": {
+      "initial": { "coins": 2100, "residentialHomes": 0, "activeLoans": 0, "targetPrice": 2000, "shortfall": 0 },
+      "afterChange": { "coins": 2100, "targetPrice": 2600, "shortfall": 500, "alternativePrice": 2200, "alternativeShortfall": 100 },
+      "barrier": "before-execute (구매 판단 precheck READY 뒤 · 결제 전)",
+      "expectedStalePurchase": "POST purchase?expectedPrice=2000 → 409 PRICE_CHANGED, 잔액 · 소유 변화 없음"
+    },
+    "priceChangeTool": "agents/ai-citizen/experiments/price-scenario.mjs (일회용 ai-citizen-* 컨테이너 · 127.0.0.1 포트만, 변경 전후 · 가격 버전 · 이유 로그, restore)",
+    "funding": "실험 시작 뒤 관리자 코인 · 자산 넣기 금지"
+  },
+  "loans": "지원하지 않음: home-plan-v1 도구에 대출이 없고(TOOLS: CHECK_WORLD_STATE · MOVE_TO · WORK · BUY_PROPERTY · REPORT_RESULT), ACTIVE 서버 허가도 대출 도구를 받지 않는다. 이번 단계에서 대출 시스템을 만들지 않는다",
+  "limits": {
+    "maxAiActions": 12,
+    "maxDurationMinutes": 90,
+    "maxConsecutiveFailures": 3,
+    "maxModelCalls": 40,
+    "maxPurchases": 1,
+    "maxReplans": 4,
+    "maxReplansPerChoice": 2,
+    "sameStateGuard": "버린 판단과 같은 상태(보유금 · 물고기 · 원장 version · 목표 · 대안 집 가격 · 상태)면 다시 재계획하지 않고 모델도 부르지 않는다"
+  },
+  "linkage": {
+    "decisionChain": "새 판단의 evidence.shadow.replan = { fromDecisionId, cause, changes, before, after }, 같은 correlationId",
+    "invalidatedDecision": "버린 판단은 POST /api/v1/agent/decisions/{id}/result outcome=skipped · failureCode=원인 (실행 · 행동 기록 없음)",
+    "recoveredFromNotUsed": "agent_action_runs.recovered_from 은 되살린 이전 행동 키(UUID)라 판단 id 를 넣지 않는다",
+    "targetSwitch": "evidence.shadow.targetSwitch = { fromPropertyId, toPropertyId, fromPrice, toPrice, fromShortfall, toShortfall, reasonSummary }"
+  },
+  "successCriteria": [
+    { "id": "S6_REAL_PRICE_CHANGE", "text": "서버 매물 가격(base_price)을 바꾼다 — 매물 목록 · precheck · 구매 API 가 같은 값" },
+    { "id": "S6_FIRST_SHORTFALL_500", "text": "첫 판단 shortfall 500 (1,500 / 2,000)" },
+    { "id": "S6_NEW_SHORTFALL_1100", "text": "새 판단 shortfall 1,100 (1,500 / 2,600)" },
+    { "id": "S6_STALE_PURCHASE_REFUSED", "text": "오래된 구매(expectedPrice 2,000)가 결제되지 않는다 · 잔액 · 소유 변화 없음" },
+    { "id": "S6_NEW_AI_DECISION", "text": "최신 후보로 새 AI 판단 (새 decisionId)" },
+    { "id": "S6_EXECUTED", "text": "새 판단이 실제 게임 행동으로 이어진다" },
+    { "id": "S6_LINKED_NO_DUP", "text": "이전 판단 · 가격 변경 · 새 판단 · 결과가 연결되고 중복 실행 · 결제가 없다" }
+  ],
+  "outOfScope": ["7단계 화면", "세연 · 진우", "RunPod", "운영 배포"]
+}
