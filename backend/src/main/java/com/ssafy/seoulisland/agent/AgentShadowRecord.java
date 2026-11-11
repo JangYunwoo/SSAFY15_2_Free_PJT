@@ -71,6 +71,65 @@ final class AgentShadowRecord {
         out.put("sameChoice", Boolean.TRUE.equals(in.get("sameChoice")));
         out.put("executedPolicy", "AI".equals(policy) ? "AI" : "RULE");
         out.put("aiExecuted", false);
+        // 6단계 재계획: 버린 판단 id · 원인 코드 · 바뀐 집 사실 · 판단 전후 숫자 (정해진 칸만)
+        if (in.get("replan") instanceof Map<?, ?> rp) out.put("replan", replan(cast(rp)));
+        // 6단계 목표 변경: 목표 대신 허락한 대안 집을 고름
+        if (in.get("targetSwitch") instanceof Map<?, ?> ts) out.put("targetSwitch", targetSwitch(cast(ts)));
+        return out;
+    }
+
+    private static Map<String, Object> replan(Map<String, Object> r) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("fromDecisionId", nonNegative(r.get("fromDecisionId")));
+        out.put("cause", code(r.get("cause")));
+        List<Map<String, Object>> changes = new ArrayList<>();
+        if (r.get("changes") instanceof List<?> l) {
+            for (Object o : l.stream().limit(4).toList()) {
+                if (!(o instanceof Map<?, ?> m)) continue;
+                Map<String, Object> c = new LinkedHashMap<>();
+                c.put("propertyId", m.get("propertyId") instanceof String s && SAFE_ID.matcher(s).matches() ? s : null);
+                c.put("field", "price".equals(m.get("field")) || "status".equals(m.get("field")) ? m.get("field") : null);
+                c.put("from", changeValue(m.get("from")));
+                c.put("to", changeValue(m.get("to")));
+                c.put("code", code(m.get("code")));
+                changes.add(c);
+            }
+        }
+        out.put("changes", changes);
+        out.put("before", replanFacts(r.get("before")));
+        out.put("after", replanFacts(r.get("after")));
+        return out;
+    }
+
+    /** 바뀐 값: 가격은 숫자 그대로, 판매 상태는 코드 (그 밖은 버림) */
+    private static Object changeValue(Object v) {
+        if (v instanceof Number) return nonNegative(v);
+        if (v instanceof String s) return code(s);
+        return null;
+    }
+
+    private static Map<String, Object> replanFacts(Object v) {
+        Map<String, Object> f = v instanceof Map<?, ?> m ? cast(m) : Map.of();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("targetPropertyId", f.get("targetPropertyId") instanceof String s && SAFE_ID.matcher(s).matches() ? s : null);
+        out.put("targetPrice", nonNegative(f.get("targetPrice")));
+        out.put("targetStatus", code(f.get("targetStatus")));
+        out.put("shortfall", nonNegative(f.get("shortfall")));
+        out.put("coins", nonNegative(f.get("coins")));
+        out.put("ledgerVersion", nonNegative(f.get("ledgerVersion")));
+        out.put("worldStateVersion", nonNegative(f.get("worldStateVersion")));
+        return out;
+    }
+
+    private static Map<String, Object> targetSwitch(Map<String, Object> t) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("fromPropertyId", t.get("fromPropertyId") instanceof String s && SAFE_ID.matcher(s).matches() ? s : null);
+        out.put("toPropertyId", t.get("toPropertyId") instanceof String s && SAFE_ID.matcher(s).matches() ? s : null);
+        out.put("fromPrice", nonNegative(t.get("fromPrice")));
+        out.put("toPrice", nonNegative(t.get("toPrice")));
+        out.put("fromShortfall", nonNegative(t.get("fromShortfall")));
+        out.put("toShortfall", nonNegative(t.get("toShortfall")));
+        out.put("reasonSummary", AgentMind.summary(text(t.get("reasonSummary"), 300)));
         return out;
     }
 

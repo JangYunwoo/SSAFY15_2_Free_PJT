@@ -280,10 +280,10 @@ public class AgentMind {
         // 4단계 ACTIVE: 검증된 AI 추천을 실제로 실행하겠다는 판단. 서버 허가(계정 · 활동 · 환경)를 먼저 보고, 횟수는 기록과 함께 본다
         boolean aiPolicy = shadow != null && "AI".equals(shadow.get("executedPolicy"));
         String aiAction = aiPolicy ? String.valueOf(AgentWorldSnapshot.map(shadow.get("ai")).get("action")) : null;
-        String aiActivity = aiPolicy ? (AgentWorldSnapshot.map(AgentWorldSnapshot.map(shadow.get("ai")).get("arguments")).get("activity") instanceof String s ? s : null) : null;
+        Map<String, Object> aiArgs = aiPolicy ? AgentWorldSnapshot.map(AgentWorldSnapshot.map(shadow.get("ai")).get("arguments")) : Map.of();
         if (aiPolicy) {
             if (active == null) throw new ApiProblem(400, "SHADOW_EXECUTION_FORBIDDEN", "ACTIVE 가 꺼져 있습니다 (AI 추천 실행 불가).");
-            active.check(playerId, aiAction, aiActivity);
+            active.check(playerId, aiAction, aiArgs);
             if (!ids.contains(aiAction.toLowerCase(java.util.Locale.ROOT)))
                 throw new ApiProblem(400, "INVALID_REQUEST", "AI 선택이 판단 후보에 없습니다.");
         }
@@ -355,7 +355,7 @@ public class AgentMind {
                 req.expectedCost(), req.expectedDurationSec(), priority.name())
                 .query(Long.class).single();
         // ACTIVE 판단은 허가 · 횟수 확인과 기록을 한 번에 (한도를 넘으면 기록하지 않고 409)
-        long id = aiPolicy ? active.record(playerId, aiAction, aiActivity, insert) : insert.getAsLong();
+        long id = aiPolicy ? active.record(playerId, aiAction, aiArgs, insert) : insert.getAsLong();
         if (explanations != null) {
             explanations.recordDecision(playerId, id, ids, pick, by, evidence.get("aiFailed") instanceof String f ? f : null,
                     req.explain(), req.persona());

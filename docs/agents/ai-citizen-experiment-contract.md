@@ -100,6 +100,8 @@ ledger/world version 증가
 
 드라이런 보고서(`ai-citizen-experiment-dry-run-report.md`)는 v5 시점 기록이라 그대로 둔다. 계약 · fixture 의 `promptVersion` 은 v6 이며, 테스트가 계약 값과 `local-model.mjs` `PROMPT_VERSION` 이 같은지 확인한다.
 
+5단계(2026-11-11): v1 은 더 고치지 않는다 (DRY_RUN_ONLY · 프롬프트 v6 · `homeCompletion.implementationGate` TBD_BLOCKING 그대로). 격리 집 구매 실험은 새 계약 [experiment-contract-v2](../../agents/ai-citizen/experiments/experiment-contract-v2.json) (프롬프트 v7 · 입력 v2 · 완료는 5단계 격리에서만 `ALLOWED_STEP5_ISOLATED_ONLY`) — 결과: [ai-citizen-home-purchase.md](ai-citizen-home-purchase.md). 테스트는 지금 실행 코드의 프롬프트 · 입력 버전이 v2 계약과 같은지 본다.
+
 ## 5. 실패 분류
 
 고정 코드:

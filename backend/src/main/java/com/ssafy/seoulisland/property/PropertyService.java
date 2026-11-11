@@ -80,8 +80,14 @@ public class PropertyService {
     /** 최초 분양 구매. 결제·자산·소유권·공간 생성을 한 트랜잭션에서 처리하고, 하나라도 실패하면 전부 되돌린다. */
     @Transactional
     public BusinessOperations.Result purchase(UUID account, UUID parcelId, String key) {
+        return purchase(account, parcelId, key, null);
+    }
+
+    /** expectedPrice: 호출자가 판단에 쓴 가격 (선택). 같은 키 재전송은 처음 결과 그대로 (BusinessOperations). 한 트랜잭션 */
+    @Transactional
+    public BusinessOperations.Result purchase(UUID account, UUID parcelId, String key, Long expectedPrice) {
         UUID p = player(account, true);
-        return operations.execute(p, "PROPERTY_BUY", key, "property:" + parcelId, 201, op -> buyParcel(p, parcelId, op));
+        return operations.execute(p, "PROPERTY_BUY", key, "property:" + parcelId, 201, op -> buyParcel(p, parcelId, op, expectedPrice));
     }
 
     /**
@@ -92,10 +98,17 @@ public class PropertyService {
      * 새 공간은 빈 집으로 시작한다.
      */
     public Map<String, Object> buyParcel(UUID p, UUID parcelId, UUID op) {
+        return buyParcel(p, parcelId, op, null);
+    }
+
+    /** expectedPrice 가 있으면 잠근 매물 가격과 같아야 결제한다 (판단 → 결제 사이 가격 변경 차단) */
+    public Map<String, Object> buyParcel(UUID p, UUID parcelId, UUID op, Long expectedPrice) {
         var parcel = db.sql("SELECT base_price, sale_status, property_type, property_class FROM property_parcels WHERE id=? AND property_class NOT IN ('SHOP','FARMLAND') AND parcel_code NOT LIKE 'FARMISLAND-F%' FOR UPDATE")
                 .param(parcelId).query((rs, i) -> new Object[] {rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4)}).optional()
                 .orElseThrow(() -> new ApiProblem(404, "PARCEL_NOT_FOUND", "없는 집입니다."));
         long price = (long) parcel[0];
+        if (expectedPrice != null && expectedPrice != price)
+            throw new ApiProblem(409, "PRICE_CHANGED", "판단 때와 집값이 다릅니다. 최신 가격을 다시 확인해 주세요.", Map.of("price", price, "expectedPrice", expectedPrice));
         var owner = db.sql("""
             SELECT oa.owner_player_id FROM property_instances pi JOIN owned_assets oa ON oa.id = pi.owned_asset_id
             WHERE pi.parcel_id=? AND pi.released_at IS NULL
