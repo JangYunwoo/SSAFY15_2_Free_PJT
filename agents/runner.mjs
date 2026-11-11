@@ -19,6 +19,7 @@
 //    AGENT_ONLY      이 loginId 들만 (쉼표로 구분, 선택)
 //    AGENT_SEA_FISHING_RESIDENTS  바다에서 상주 낚시할 인원 (기본 3, 0~6)
 //    AGENT_SPEEDUP   시험용: 자리 비움 · 친구 수락 시간을 이 배수만큼 빨리 (운영에서는 쓰지 않음)
+//    AGENT_WS_DEFLATE  섬 WebSocket 압축 요청 (기본 on · off 면 압축 안 함, core/ws-deflate.mjs · README)
 // ============================================================
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -64,8 +65,12 @@ import { Home } from './home.mjs';
 import { aiCitizenFor } from './ai-citizen/active.mjs';
 import { RateGate, RequestStats } from './core/rate-gate.mjs';
 import { createHttp, loginOrSignup } from './core/http-client.mjs';
+import { islandSocketConfig } from './core/ws-deflate.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+// 섬 WebSocket 압축 설정 (AGENT_WS_DEFLATE · core/ws-deflate.mjs). main 에서 .env 를 읽은 뒤 한 번 정한다
+let islandSocket = null;
+const islandSocketSettings = () => (islandSocket ??= islandSocketConfig());
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const KEEPALIVE_MS = 2000; // 브라우저와 같음: 위치가 그대로면 2초마다 한 번
 const STABLE_MS = 60_000; // 이만큼 붙어 있었으면 다시 붙기 대기를 처음부터
@@ -454,11 +459,14 @@ class Agent {
     return new Promise((resolve) => {
       const url = this.base.replace(/^http/, 'ws') + '/ws/island';
       let timer = 0, waitHint = null;
-      const ws = new WebSocket(url, { headers: { Cookie: this.jar.header() } });
+      const socketSettings = islandSocketSettings();
+      const ws = new WebSocket(url, socketSettings.init(this.jar.header()));
       this.ws = ws;
       ws.binaryType = 'arraybuffer';
       ws.onopen = () => {
         this.online = true;
+        const mismatch = socketSettings.checkOpened(ws.extensions);
+        if (mismatch) log('실행기', mismatch);
         const w = this.wander;
         ws.send(JSON.stringify({ t: 'hello', name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z, rental: (w.driving && !this.hasOwnCar()) || undefined }));
         if (this.away) ws.send(JSON.stringify({ t: 'away', on: true }));
@@ -993,6 +1001,7 @@ async function main() {
   const residentCount = seaFishingResidentCount(config, process.env.AGENT_SEA_FISHING_RESIDENTS);
   const seaFishingResidents = seaFishingResidentLogins(cards, residentCount);
   console.log(`에이전트 ${cards.length}명 → ${base}`);
+  console.log(islandSocketSettings().notice);
   const grid = WalkGrid.load(join(HERE, 'data', 'walkgrid.json'));
   const news = new NewsBoard();
   const dialogues = new Dialogues({ log: (message) => log('대화', message), news });
