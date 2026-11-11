@@ -1,0 +1,178 @@
+package com.ssafy.seoulisland.agent;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+import com.ssafy.seoulisland.mvp.ApiProblem;
+
+/**
+ * AI 시민 3단계 Shadow Mode 비교 기록 (docs/agents/ai-citizen-shadow-mode.md).
+ * 실행기가 {@code POST /api/v1/agent/decide} 의 {@code shadow} 칸으로 보내는 "규칙 선택 vs AI 추천" 을 정해진 키 · 범위만 남겨
+ * {@code agent_decisions.evidence.shadow} 에 저장한다 (새 테이블 · 마이그레이션 없음).
+ *
+ * <ul>
+ *   <li>숨은 추론 · 프롬프트 · 원문 키({@link AgentWorldState#FORBIDDEN_KEYS})가 어디에든 있으면 400 — 저장하지 않는다.</li>
+ *   <li>실행 정책은 RULE · aiExecuted=false 만 받는다. AI 추천을 실행했다는 기록(ACTIVE)은 4단계 전까지 400.</li>
+ *   <li>모르는 키는 버린다. 글은 길이를 자르고 메일 · 전화 · URL 모양은 가린다.</li>
+ * </ul>
+ */
+final class AgentShadowRecord {
+
+    static final String VERSION = "ai-citizen-shadow-v1";
+    static final Pattern ACTION = Pattern.compile("[A-Z][A-Z0-9_]{0,39}");
+    static final Pattern CODE = Pattern.compile("[A-Z][A-Z0-9_]{0,39}");
+    static final Pattern SAFE_ID = Pattern.compile("[A-Za-z0-9:_.-]{1,80}");
+    static final Set<String> ARG_KEYS = Set.of("activity", "placeId", "propertyId", "status");
+    static final Set<String> SOURCES = Set.of("rule", "ai", "admin", "goal");
+
+    private AgentShadowRecord() {
+    }
+
+    /** null 이면 null (Shadow 아님). 형식이 틀리면 400 */
+    static Map<String, Object> sanitize(Map<String, Object> in) {
+        if (in == null) return null;
+        if (AgentWorldState.containsForbidden(in))
+            throw new ApiProblem(400, "REASONING_NOT_STORED", "Shadow 기록에 추론 원문 · 프롬프트는 저장하지 않습니다.");
+        if (!VERSION.equals(in.get("v"))) throw bad("Shadow 기록 버전은 " + VERSION + " 입니다.");
+        if (!"RULE".equals(in.get("executedPolicy")) || !Boolean.FALSE.equals(in.get("aiExecuted")))
+            throw new ApiProblem(400, "SHADOW_EXECUTION_FORBIDDEN", "Shadow Mode 에서는 규칙 행동만 실행합니다 (AI 추천 실행 불가).");
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("v", VERSION);
+        out.put("correlationId", uuid(in.get("correlationId")));
+        out.put("goalKey", text(in.get("goalKey"), 80));
+        out.put("worldStateVersion", nonNegative(in.get("worldStateVersion")));
+        out.put("ledgerVersion", nonNegative(in.get("ledgerVersion")));
+        out.put("shortfall", nonNegative(in.get("shortfall")));
+        out.put("coins", nonNegative(in.get("coins")));
+        out.put("rule", rule(map(in.get("rule"), "rule")));
+        out.put("ai", ai(map(in.get("ai"), "ai")));
+        out.put("candidates", candidates(in.get("candidates")));
+        out.put("excluded", excluded(in.get("excluded")));
+        out.put("model", text(in.get("model"), 80));
+        out.put("promptVersion", text(in.get("promptVersion"), 40));
+        out.put("inputSchema", text(in.get("inputSchema"), 40));
+        out.put("outputSchema", text(in.get("outputSchema"), 40));
+        out.put("latencyMs", nonNegative(in.get("latencyMs")));
+        Map<String, Object> fb = in.get("fallback") instanceof Map<?, ?> m ? cast(m) : Map.of();
+        Map<String, Object> fallback = new LinkedHashMap<>();
+        fallback.put("used", Boolean.TRUE.equals(fb.get("used")));
+        fallback.put("code", code(fb.get("code")));
+        out.put("fallback", fallback);
+        out.put("sameAction", Boolean.TRUE.equals(in.get("sameAction")));
+        out.put("sameChoice", Boolean.TRUE.equals(in.get("sameChoice")));
+        out.put("executedPolicy", "RULE");
+        out.put("aiExecuted", false);
+        return out;
+    }
+
+    private static Map<String, Object> rule(Map<String, Object> r) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("pick", text(r.get("pick"), 40));
+        out.put("action", action(r.get("action"), true));
+        out.put("arguments", arguments(r.get("arguments")));
+        out.put("source", r.get("source") instanceof String s && SOURCES.contains(s) ? s : "rule");
+        out.put("reasonCode", code(r.get("reasonCode")));
+        out.put("reasonSummary", AgentMind.summary(text(r.get("reasonSummary"), 300)));
+        return out;
+    }
+
+    private static Map<String, Object> ai(Map<String, Object> a) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("action", action(a.get("action"), false));
+        out.put("arguments", a.get("arguments") == null ? null : arguments(a.get("arguments")));
+        out.put("reasonSummary", AgentMind.summary(text(a.get("reasonSummary"), 300)));
+        out.put("valid", Boolean.TRUE.equals(a.get("valid")));
+        out.put("allowed", Boolean.TRUE.equals(a.get("allowed")));
+        out.put("code", code(a.get("code")));
+        out.put("detail", AgentMind.summary(text(a.get("detail"), 300)));
+        out.put("targetChange", Boolean.TRUE.equals(a.get("targetChange")));
+        out.put("jsonParsed", Boolean.TRUE.equals(a.get("jsonParsed")));
+        out.put("retries", nonNegative(a.get("retries")));
+        out.put("modelCalls", nonNegative(a.get("modelCalls")));
+        return out;
+    }
+
+    private static List<Map<String, Object>> candidates(Object v) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (!(v instanceof List<?> l)) return out;
+        for (Object o : l.stream().limit(8).toList()) {
+            if (!(o instanceof Map<?, ?> m)) continue;
+            String a = action(m.get("action"), false);
+            if (a == null) continue;
+            Map<String, Object> c = new LinkedHashMap<>();
+            c.put("action", a);
+            c.put("allowed", Boolean.TRUE.equals(m.get("allowed")));
+            out.add(c);
+        }
+        return out;
+    }
+
+    private static List<Map<String, Object>> excluded(Object v) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (!(v instanceof List<?> l)) return out;
+        for (Object o : l.stream().limit(12).toList()) {
+            if (!(o instanceof Map<?, ?> m) || !(m.get("id") instanceof String id) || !SAFE_ID.matcher(id).matches()) continue;
+            Map<String, Object> e = new LinkedHashMap<>();
+            e.put("id", id);
+            e.put("reason", code(m.get("reason")));
+            out.add(e);
+        }
+        return out;
+    }
+
+    private static Map<String, Object> arguments(Object v) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        if (!(v instanceof Map<?, ?> m)) return out;
+        for (Map.Entry<?, ?> e : m.entrySet()) {
+            if (e.getKey() instanceof String k && ARG_KEYS.contains(k) && e.getValue() instanceof String s && SAFE_ID.matcher(s).matches())
+                out.put(k, s);
+        }
+        return out;
+    }
+
+    private static String action(Object v, boolean required) {
+        if (v instanceof String s && (ACTION.matcher(s).matches())) return s;
+        if (required) throw bad("Shadow 기록의 규칙 행동이 올바르지 않습니다.");
+        return null;
+    }
+
+    private static String code(Object v) {
+        return v instanceof String s && CODE.matcher(s).matches() ? s : null;
+    }
+
+    private static String uuid(Object v) {
+        try {
+            return UUID.fromString(String.valueOf(v)).toString();
+        } catch (IllegalArgumentException e) {
+            throw bad("Shadow 기록의 correlationId 는 UUID 입니다.");
+        }
+    }
+
+    private static String text(Object v, int max) {
+        if (!(v instanceof String s) || s.isBlank()) return null;
+        return AgentMind.clip(s.strip(), max);
+    }
+
+    private static Long nonNegative(Object v) {
+        return v instanceof Number n && n.longValue() >= 0 ? n.longValue() : null;
+    }
+
+    private static Map<String, Object> map(Object v, String name) {
+        if (v instanceof Map<?, ?> m) return cast(m);
+        throw bad("Shadow 기록에 " + name + " 칸이 필요합니다.");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> cast(Map<?, ?> m) {
+        return (Map<String, Object>) m;
+    }
+
+    private static ApiProblem bad(String message) {
+        return new ApiProblem(400, "INVALID_REQUEST", message);
+    }
+}

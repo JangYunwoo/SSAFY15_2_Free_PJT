@@ -1,0 +1,289 @@
+// ============================================================
+//  AI 시민 자율계획 프로토타입 3단계: Shadow Mode (강신일 전용)
+//  설계: docs/agents/ai-citizen-shadow-mode.md
+//
+//  기존 규칙 = 실제 운전자, AI = 옆자리에서 추천만 하는 관찰자.
+//  같은 world-state-v2 스냅샷으로 home-planner-input-v1 을 만들고 로컬 AI 의 추천을 home-plan-v1 검증기로 검사한 뒤,
+//  규칙 선택과 AI 추천을 같은 correlationId 로 기존 판단 기록(POST /api/v1/agent/decide, agent_decisions)에 남긴다.
+//
+//  실행 분리 (코드 구조로 보장):
+//  - 이 모듈은 실행기 · 행동 기록(ActionTracker) · 멱등 키 · 게임 쓰기 API 를 import 하지 않는다.
+//  - 관찰자가 쓰는 API 는 readOnlyApi 로 감싼다: 읽기 2개(world-snapshot · properties) + 판단 기록 1개(decide)만 통과, 나머지는 던진다.
+//  - observe(rule) 는 규칙 선택을 그대로(같은 객체) 돌려주고, AI 판단은 기다리지 않고 뒤에서 돈다 (느려도 규칙 행동을 늦추지 않음).
+//  - ACTIVE 는 이번 단계에서 받지 않는다: 설정에 ACTIVE 가 오면 OFF 로 처리한다 (AI 행동 실행 코드 자체가 없다).
+// ============================================================
+import { randomUUID } from 'node:crypto';
+import { ALLOWED_ACTIONS, INCOME_ACTIVITIES, INPUT_SCHEMA, PLAN_SCHEMA, REASON_MAX, buildPlannerInput } from './home-planner.mjs';
+import { DEFAULT_BASE, DEFAULT_MODEL, MAX_RETRIES, PROMPT_VERSION, askPlanner, plannerClient } from './local-model.mjs';
+
+export const SHADOW_RECORD = 'ai-citizen-shadow-v1';
+export const MODES = Object.freeze(['OFF', 'SHADOW', 'ACTIVE']);
+/** Shadow 관찰 한 번의 모델 호출 시간 제한 (뒤에서 돌기 때문에 규칙 행동은 기다리지 않는다) */
+export const SHADOW_TIMEOUT_MS = 20_000;
+export const GOAL_KEY = 'long.home';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// ---------- 모드: 기본 OFF, 강신일(계정 UUID)에게만 SHADOW ----------
+
+/**
+ * 요청한 모드 → 실제 모드. 결과는 OFF 또는 SHADOW 뿐이다 (ACTIVE 는 4단계 전까지 거절 → OFF).
+ * 강신일 구분은 서버 계정 UUID(players.id, world-snapshot identity.playerId)로만 한다. 닉네임으로는 열지 않는다.
+ * @returns {{ mode: 'OFF'|'SHADOW', code: string }}
+ */
+export function resolveShadowMode({ requested, playerId = null, allowedPlayerId = null } = {}) {
+  const want = String(requested ?? 'OFF').trim().toUpperCase() || 'OFF';
+  if (!MODES.includes(want)) return { mode: 'OFF', code: 'UNKNOWN_MODE' };
+  if (want === 'OFF') return { mode: 'OFF', code: 'MODE_OFF' };
+  if (want === 'ACTIVE') return { mode: 'OFF', code: 'ACTIVE_NOT_ALLOWED' }; // 4단계 전: AI 행동 실행 불가
+  if (!UUID.test(String(allowedPlayerId ?? ''))) return { mode: 'OFF', code: 'NO_TARGET_CITIZEN' };
+  if (playerId === null) return { mode: 'SHADOW', code: 'PENDING_IDENTITY' }; // 첫 스냅샷에서 계정을 확인하기 전
+  if (String(playerId).toLowerCase() !== String(allowedPlayerId).toLowerCase()) return { mode: 'OFF', code: 'NOT_TARGET_CITIZEN' };
+  return { mode: 'SHADOW', code: 'TARGET_CITIZEN' };
+}
+
+/** 실행기 환경변수 → Shadow 설정 (기본 OFF) */
+export function shadowConfigOf(env = {}) {
+  return {
+    requested: env.AI_CITIZEN_MODE ?? 'OFF',
+    allowedPlayerId: env.AI_CITIZEN_PLAYER_ID ?? null,
+    targetHomeId: env.AI_CITIZEN_TARGET_HOME_ID ?? null,
+    model: env.AI_CITIZEN_MODEL || DEFAULT_MODEL,
+    base: env.AI_CITIZEN_OLLAMA_BASE || DEFAULT_BASE,
+    timeoutMs: Number(env.AI_CITIZEN_TIMEOUT_MS) > 0 ? Number(env.AI_CITIZEN_TIMEOUT_MS) : SHADOW_TIMEOUT_MS,
+  };
+}
+
+// ---------- 읽기 전용 API ----------
+
+/** 관찰자가 부를 수 있는 요청 전부. 그 밖(이동 · 일 · 구매 · 대출 · 행동 기록 · 목표)은 던진다 */
+export const SHADOW_ALLOWED_CALLS = Object.freeze([
+  'GET /api/v1/agent/world-snapshot',
+  'GET /api/v1/properties',
+  'POST /api/v1/agent/decide',
+]);
+
+export class ShadowWriteBlocked extends Error {
+  constructor(method, path) { super(`Shadow 관찰자는 ${method} ${path} 를 부를 수 없습니다`); this.code = 'SHADOW_WRITE_BLOCKED'; }
+}
+
+/** api(method, path, body) 를 감싸 허용된 요청만 보낸다. 멱등 키 옵션은 넘기지 않는다 (AI 추천이 키를 쓰지 않게) */
+export function readOnlyApi(api) {
+  return async (method, path, body) => {
+    const call = `${String(method).toUpperCase()} ${String(path).split('?')[0]}`;
+    if (!SHADOW_ALLOWED_CALLS.includes(call)) throw new ShadowWriteBlocked(method, path);
+    return api(method, path, body);
+  };
+}
+
+// ---------- 규칙 선택 → 논리 도구 (비교용) ----------
+
+/**
+ * 기존 실행기의 규칙 선택(life.mjs 활동 id · goals.mjs 큰 결정 id)을 home-plan-v1 도구 이름으로 옮긴다. 비교에만 쓴다.
+ * 낚시 · 물고기 팔기 → WORK fishing, 농사 → WORK farming, 미니게임 → WORK minigame, 필지 집 사기 → BUY_PROPERTY.
+ * 대응하는 도구가 없는 생활 활동(산책 · 쇼핑 · 카지노 …)은 OTHER.
+ */
+export function toolOfRule(pick, args = {}) {
+  const id = String(pick ?? '');
+  if (id === 'fishing' || id === 'sell') return { action: 'WORK', arguments: { activity: 'fishing' } };
+  if (id === 'farming' || id === 'minigame') return { action: 'WORK', arguments: { activity: id } };
+  if (id === 'buy_home' && args?.propertyId) return { action: 'BUY_PROPERTY', arguments: { propertyId: String(args.propertyId) } };
+  if (ALLOWED_ACTIONS.includes(id)) return { action: id, arguments: { ...(args ?? {}) } };
+  return { action: 'OTHER', arguments: { activity: id.replace(/[^a-z0-9_:-]/g, '_').slice(0, 40) || 'unknown' } };
+}
+
+/** 판단 기록 후보 id (서버 형식 [a-z][a-z0-9_:-]{0,39}) */
+const candidateId = (tool) => (tool.action === 'OTHER' ? `other:${tool.arguments.activity}` : tool.action.toLowerCase()).slice(0, 40);
+
+// ---------- 기록 ----------
+
+const clip = (s, n) => (s == null ? null : [...String(s)].slice(0, n).join(''));
+
+/** 고를 수 없게 된 도구 · 집 · 활동과 이유 코드 (입력의 서버 사실로만) */
+export function excludedOf(input) {
+  const out = [];
+  const avail = new Set(input.availableActions);
+  const done = (input.economy.homesOwned ?? 0) > 0;
+  for (const action of ALLOWED_ACTIONS) {
+    if (avail.has(action)) continue;
+    let reason = done ? 'GOAL_DONE' : 'NOT_AVAILABLE';
+    if (!done && action === 'CHECK_WORLD_STATE') reason = 'CHECK_REPEATED';
+    if (!done && action === 'MOVE_TO') reason = input.places.length ? 'PRESENCE_STALE' : 'NO_PLACES';
+    if (!done && action === 'WORK') reason = 'NO_ACTIVITY_AVAILABLE';
+    if (!done && action === 'BUY_PROPERTY') reason = 'NO_AFFORDABLE_HOME';
+    out.push({ id: `tool:${action.toLowerCase()}`, reason });
+  }
+  const buyIds = new Set(input.buyCandidates.map((h) => h.propertyId));
+  for (const h of [input.targetHome, ...input.alternatives].filter(Boolean)) {
+    if (buyIds.has(h.propertyId)) continue;
+    const reason = h.status !== 'AVAILABLE' ? 'PROPERTY_UNAVAILABLE' : h.price > input.economy.coins ? 'INSUFFICIENT_FUNDS' : 'PROPERTY_BLOCKED';
+    out.push({ id: `home:${h.propertyId}`.slice(0, 80), reason });
+  }
+  for (const a of INCOME_ACTIVITIES) {
+    if (!input.availableActivities.includes(a)) out.push({ id: `activity:${a}`, reason: input.cooldowns.some((c) => c.activity === a) ? 'COOLDOWN' : 'NOT_AVAILABLE' });
+  }
+  return out.slice(0, 12);
+}
+
+const sameTool = (a, b) => !!a && !!b && a.action === b.action && JSON.stringify(Object.entries(a.arguments ?? {}).sort()) === JSON.stringify(Object.entries(b.arguments ?? {}).sort());
+
+/**
+ * 규칙 선택 · AI 추천 비교 기록 (서버 decide 의 shadow 칸 · AgentShadowRecord 와 같은 모양).
+ * 저장하는 것: 구조화된 선택 · 검증 코드 · 120자 이유 요약 · 버전 · 시간. 저장하지 않는 것: 모델 원문 · 프롬프트 · 숨은 추론 · 토큰.
+ */
+export function shadowRecordOf({ input, rule, ruleTool, asked, correlationId, model }) {
+  const v = asked.verdict;
+  const valid = v?.code === 'DRY_RUN' && !!v.plan;
+  const aiTool = valid ? { action: v.plan.selectedAction, arguments: { ...v.plan.arguments } }
+    : asked.proposed ? { action: asked.proposed.action, arguments: { ...asked.proposed.arguments } } : null;
+  const targetId = input.targetHome?.propertyId ?? null;
+  const fallbackCode = valid ? null : (v?.code ?? 'MODEL_ERROR');
+  return {
+    v: SHADOW_RECORD,
+    correlationId,
+    goalKey: GOAL_KEY,
+    worldStateVersion: input.worldStateVersion,
+    ledgerVersion: input.ledgerVersion,
+    shortfall: input.shortfall,
+    coins: input.economy.coins,
+    rule: {
+      pick: String(rule.pick).slice(0, 40),
+      action: ruleTool.action,
+      arguments: ruleTool.arguments,
+      source: ['ai', 'admin', 'rule', 'goal'].includes(rule.by) ? rule.by : 'rule',
+      reasonCode: clip(rule.reasonCode ?? 'RULE_SELECTED', 40),
+      reasonSummary: clip(rule.why ?? '규칙', REASON_MAX),
+    },
+    ai: {
+      action: aiTool?.action ?? null,
+      arguments: aiTool?.arguments ?? null,
+      reasonSummary: valid ? clip(v.plan.reasonSummary, REASON_MAX) : null,
+      valid,                                   // home-plan-v1 검증 통과
+      allowed: valid,                          // 서버가 만든 후보 · 사전 조건 안의 추천인가
+      code: valid ? null : fallbackCode,       // 검증 · 호출 실패 코드
+      detail: valid ? null : clip(v?.detail ?? null, 120),
+      targetChange: aiTool?.action === 'BUY_PROPERTY' && !!aiTool.arguments.propertyId && aiTool.arguments.propertyId !== targetId,
+      jsonParsed: asked.jsonParsed,
+      retries: asked.retries,
+      modelCalls: asked.modelCalls,
+    },
+    candidates: ALLOWED_ACTIONS.map((action) => ({ action, allowed: input.availableActions.includes(action) })),
+    excluded: excludedOf(input),
+    model: clip(model, 80),
+    promptVersion: PROMPT_VERSION,
+    inputSchema: INPUT_SCHEMA,
+    outputSchema: PLAN_SCHEMA,
+    latencyMs: Math.max(0, Math.round(asked.latencyMs ?? 0)),
+    fallback: { used: !valid, code: fallbackCode },
+    sameAction: valid && aiTool.action === ruleTool.action,
+    sameChoice: valid && sameTool(aiTool, ruleTool),
+    executedPolicy: 'RULE',
+    aiExecuted: false,
+  };
+}
+
+/** 기존 판단 기록 요청(POST /api/v1/agent/decide) — 규칙 선택이 pick, AI 추천은 shadow 칸. importance low 라 서버 AI 도 부르지 않는다 */
+export function decideBodyOf(record, rule) {
+  const ruleTool = { action: record.rule.action, arguments: record.rule.arguments };
+  const ids = ALLOWED_ACTIONS.map((a) => a.toLowerCase());
+  const ruleId = candidateId(ruleTool);
+  const candidates = [...ids, ...(ids.includes(ruleId) ? [] : [ruleId])].map((id) => ({ id, about: id.startsWith('other:') ? `기존 생활 활동 ${id.slice(6)}` : `home-plan 도구 ${id.toUpperCase()}` }));
+  return {
+    candidates,
+    rulePick: ruleId,
+    ruleWhy: clip(rule.why ?? '규칙', 120),
+    reasonCode: record.rule.reasonCode,
+    goalKey: GOAL_KEY,
+    worldStateVersion: record.worldStateVersion ?? undefined,
+    importance: 'low',
+    policy: 'rule',
+    shadow: record,
+  };
+}
+
+/**
+ * Shadow 판단 한 번 (기다리는 판). 같은 입력으로 AI 에게 묻고 기록을 만든다. 반환값 returned 는 언제나 규칙 선택(같은 객체)이다.
+ * AI 가 무엇을 추천하든 · 실패하든 실행 쪽으로 넘기는 값이 없다 (executor 를 받지 않는다).
+ */
+export async function compareOnce({ input, rule, client, correlationId = randomUUID(), maxRetries = MAX_RETRIES, now = () => Date.now() }) {
+  const ruleTool = toolOfRule(rule.pick, rule.arguments);
+  let asked;
+  try {
+    asked = await askPlanner(input, client, { maxRetries, now });
+  } catch (e) {
+    asked = { verdict: { executed: false, fallback: 'RULE', code: e?.code ?? 'MODEL_ERROR' }, jsonParsed: false, latencyMs: 0, retries: 0, modelCalls: 1, proposed: null };
+  }
+  const record = shadowRecordOf({ input, rule, ruleTool, asked, correlationId, model: client?.model ?? null });
+  return { returned: rule, record };
+}
+
+// ---------- 실행기에 붙는 관찰자 ----------
+
+/**
+ * 실행기 생활 루프에 붙는 관찰자. observe(rule) 는 곧바로 rule 을 돌려주고, 뒤에서 한 번에 하나만 AI 판단을 돌린다
+ * (앞의 판단이 아직 돌면 이번 것은 건너뜀 — 줄이 쌓이지 않음). 강신일 계정이 아니면 첫 스냅샷에서 스스로 꺼진다.
+ */
+export class ShadowObserver {
+  constructor({ api, card = {}, config, client = null, uuid = randomUUID, now = () => Date.now(), log = () => {}, places = [] }) {
+    this.api = readOnlyApi(api);
+    this.card = card;
+    this.config = config;
+    this.client = client ?? plannerClient({ base: config.base, model: config.model, timeoutMs: config.timeoutMs });
+    Object.assign(this, { uuid, now, log, places });
+    this.status = resolveShadowMode(config);   // PENDING_IDENTITY → 첫 스냅샷에서 계정 확인
+    this.inflight = null;
+    this.lastCheck = null;                     // 직전 판단이 확인한 version (CHECK_WORLD_STATE 반복 방지)
+    this.stats = { observed: 0, recorded: 0, skipped: 0, failed: 0 };
+  }
+
+  get enabled() { return this.status.mode === 'SHADOW'; }
+
+  newCorrelationId() { return this.uuid(); }
+
+  /**
+   * 규칙 선택 하나를 관찰한다. 반환값은 언제나 넘겨받은 rule 그대로. AI 판단은 기다리지 않는다.
+   * @param {{pick:string, arguments?:object, why?:string, by?:string, reasonCode?:string}} rule
+   */
+  observe(rule, { correlationId = this.newCorrelationId() } = {}) {
+    if (!this.enabled || !rule?.pick) return rule;
+    if (this.inflight) { this.stats.skipped++; return rule; }
+    this.stats.observed++;
+    this.inflight = this.run(rule, correlationId)
+      .catch((e) => { this.stats.failed++; this.log(`Shadow 관찰 실패 (규칙 행동은 그대로): ${e?.code ?? e?.message ?? e}`); return null; })
+      .finally(() => { this.inflight = null; });
+    return rule;
+  }
+
+  /** 뒤에서 도는 한 번: 스냅샷 · 매물 읽기 → 입력 → AI 추천 · 검증 → 판단 기록. 실행은 없다 */
+  async run(rule, correlationId) {
+    const snap = await this.api('GET', '/api/v1/agent/world-snapshot');
+    if (!snap?.ok || snap.json?.schema !== 'world-state-v2') throw Object.assign(new Error('스냅샷 없음'), { code: 'SNAPSHOT_UNAVAILABLE' });
+    this.status = resolveShadowMode({ ...this.config, playerId: snap.json.identity?.playerId ?? '' });
+    if (!this.enabled) { this.log(`Shadow 꺼짐: ${this.status.code}`); return null; }
+    const props = await this.api('GET', '/api/v1/properties');
+    const input = buildPlannerInput({ snapshot: snap.json, properties: props?.ok ? (props.json?.items ?? []) : [], card: this.card,
+      targetHomeId: this.config.targetHomeId, places: this.places, lastCheck: this.lastCheck, now: this.now() });
+    const { record } = await compareOnce({ input, rule, client: this.client, correlationId, now: this.now });
+    this.lastCheck = { worldStateVersion: input.worldStateVersion, ledgerVersion: input.ledgerVersion };
+    const res = await this.api('POST', '/api/v1/agent/decide', decideBodyOf(record, rule));
+    if (res?.ok) this.stats.recorded++;
+    else this.log(`Shadow 기록 거절 ${res?.status ?? 'network'} ${res?.json?.code ?? ''}`);
+    this.log(`Shadow: 규칙 ${record.rule.action} · AI ${record.ai.action ?? '-'}${record.ai.valid ? '' : ` (${record.ai.code})`} · 실행은 규칙`);
+    return { record, decisionId: res?.json?.id ?? null };
+  }
+}
+
+/** 실행기용: 설정이 OFF · ACTIVE · 잘못된 값이면 관찰자를 만들지 않는다 (null → 기존 동작 그대로) */
+export function shadowObserverFor({ env = process.env, api, card, log = () => {}, client = null, places = [] } = {}) {
+  const config = shadowConfigOf(env);
+  const status = resolveShadowMode(config);
+  if (status.mode !== 'SHADOW') {
+    if (status.code !== 'MODE_OFF') log(`AI 시민 모드 ${String(config.requested)} → OFF (${status.code})`);
+    return null;
+  }
+  try {
+    return new ShadowObserver({ api, card, config, client, log, places });
+  } catch (e) { // 원격 모델 주소 등 → 관찰하지 않고 기존 동작 그대로
+    log(`AI 시민 Shadow 끔: ${e.message}`);
+    return null;
+  }
+}
