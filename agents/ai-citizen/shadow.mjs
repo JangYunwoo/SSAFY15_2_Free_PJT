@@ -67,7 +67,8 @@ export function shadowConfigOf(env = {}) {
     model: env.AI_CITIZEN_MODEL || DEFAULT_MODEL,
     base: env.AI_CITIZEN_OLLAMA_BASE || DEFAULT_BASE,
     timeoutMs: Number(env.AI_CITIZEN_TIMEOUT_MS) > 0 ? Number(env.AI_CITIZEN_TIMEOUT_MS) : SHADOW_TIMEOUT_MS,
-    activeActivity: env.AI_CITIZEN_ACTIVE_ACTIVITY || 'fishing', // ACTIVE 에서 실행할 수 있는 돈벌이 활동 (active.mjs 가 코드 상한과 대조)
+    activeActivity: env.AI_CITIZEN_ACTIVE_ACTIVITY || 'fishing', // one-action 에서 실행할 돈벌이 활동 (active.mjs 가 계획 상한과 대조)
+    activePlan: env.AI_CITIZEN_ACTIVE_PLAN || 'one-action',       // 실험 계획: one-action (4단계) · home-purchase (5단계)
   };
 }
 
@@ -97,12 +98,13 @@ export function readOnlyApi(api) {
 
 /**
  * 기존 실행기의 규칙 선택(life.mjs 활동 id · goals.mjs 큰 결정 id)을 home-plan-v1 도구 이름으로 옮긴다. 비교에만 쓴다.
- * 낚시 · 물고기 팔기 → WORK fishing, 농사 → WORK farming, 미니게임 → WORK minigame, 필지 집 사기 → BUY_PROPERTY.
+ * 낚시 → WORK fishing, 물고기 팔기 → WORK sell (5단계), 농사 → WORK farming, 미니게임 → WORK minigame, 필지 집 사기 → BUY_PROPERTY.
  * 대응하는 도구가 없는 생활 활동(산책 · 쇼핑 · 카지노 …)은 OTHER.
  */
 export function toolOfRule(pick, args = {}) {
   const id = String(pick ?? '');
-  if (id === 'fishing' || id === 'sell') return { action: 'WORK', arguments: { activity: 'fishing' } };
+  if (id === 'fishing') return { action: 'WORK', arguments: { activity: 'fishing' } };
+  if (id === 'sell') return { action: 'WORK', arguments: { activity: 'sell' } }; // 5단계: 판매는 WORK 의 활동 sell
   if (id === 'farming' || id === 'minigame') return { action: 'WORK', arguments: { activity: id } };
   if (id === 'buy_home' && args?.propertyId) return { action: 'BUY_PROPERTY', arguments: { propertyId: String(args.propertyId) } };
   if (ALLOWED_ACTIONS.includes(id)) return { action: id, arguments: { ...(args ?? {}) } };

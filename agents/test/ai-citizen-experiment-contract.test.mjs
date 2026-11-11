@@ -5,7 +5,9 @@ import {
   loadFixture,
   runDryRun,
   validateComparison,
+  CONTRACT_V2_PATH,
   validateContract,
+  validateContractV2,
   validateFixture,
   validateTrace,
 } from '../ai-citizen/experiments/dry-run.mjs';
@@ -22,10 +24,13 @@ test('experiment-contract-v1은 기계 판독 가능하고 성공 기준 7개를
   assert.equal(new Set(contract.successCriteria.map((item) => item.id)).size, 7);
 });
 
-test('계약 프롬프트 버전은 실행 코드(local-model PROMPT_VERSION)와 같고, 시작 전 교체한 v5 평가 기록 위치를 보존한다', async () => {
+test('v1 계약은 보존 (프롬프트 v6 · DRY_RUN_ONLY), 지금 실행 코드의 프롬프트는 v2 계약과 같다', async () => {
   const { PROMPT_VERSION } = await import('../ai-citizen/local-model.mjs');
-  assert.equal(contract.versions.promptVersion, PROMPT_VERSION);
-  assert.equal(contract.versions.promptVersion, 'home-planner-prompt-v6');
+  const { INPUT_SCHEMA } = await import('../ai-citizen/home-planner.mjs');
+  const v2 = loadContract(CONTRACT_V2_PATH);
+  assert.equal(v2.versions.promptVersion, PROMPT_VERSION);
+  assert.equal(v2.versions.inputSchemaVersion, INPUT_SCHEMA);
+  assert.equal(contract.versions.promptVersion, 'home-planner-prompt-v6', 'v1 은 고치지 않는다');
   const v5 = contract.versions.promptVersionHistory?.find((h) => h.promptVersion === 'home-planner-prompt-v5');
   assert.ok(v5, 'v5 이력 보존');
   assert.equal(v5.status, 'SUPERSEDED_BEFORE_START');
@@ -34,8 +39,24 @@ test('계약 프롬프트 버전은 실행 코드(local-model PROMPT_VERSION)와
   assert.equal(contract.status, 'DRY_RUN_ONLY', '실험 시작 뒤에는 v1 을 고치지 않고 v2 를 만든다');
   for (const name of ['fixture-c-replan-trace.json', 'fixture-d-success-trace.json']) {
     const versions = new Set(JSON.stringify(fixture(name)).match(/home-planner-prompt-v\d+/g));
-    assert.deepEqual([...versions], [PROMPT_VERSION], `${name} 은 현재 계약 프롬프트`);
+    assert.deepEqual([...versions], [contract.versions.promptVersion], `${name} 은 v1 계약 프롬프트`);
   }
+});
+
+test('experiment-contract-v2 (5단계 격리 집 구매): 버전 · 허용 범위 · 한도(구매 1) · 완료는 5단계 격리에서만, v1 전역 차단은 그대로', () => {
+  const v2 = loadContract(CONTRACT_V2_PATH);
+  const ok = validateContractV2(v2, contract);
+  assert.equal(ok.valid, true, JSON.stringify(ok.errors));
+  assert.equal(contract.homeCompletion.implementationGate, 'TBD_BLOCKING');
+  const bad = copy(v2);
+  bad.limits.maxPurchases = 2;
+  bad.allowed.workActivities = ['fishing', 'sell', 'farming'];
+  bad.homeCompletion.implementationGate = 'ALLOWED';
+  bad.scenario.initial.shortfall = 400;
+  assert.deepEqual(codes(validateContractV2(bad, contract)).sort(), ['ALLOWED_ACTIVITIES_INVALID', 'HOME_GATE_INVALID', 'LIMIT_INVALID', 'WRONG_SHORTFALL']);
+  const globalOpened = copy(contract);
+  globalOpened.homeCompletion.implementationGate = 'ALLOWED';
+  assert.deepEqual(codes(validateContractV2(v2, globalOpened)), ['GLOBAL_GATE_CHANGED']);
 });
 
 test('주거용 소유권 증명 공백을 실제 E2E 차단 조건으로 기록한다', () => {

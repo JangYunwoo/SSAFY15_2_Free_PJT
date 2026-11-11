@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const CONTRACT_PATH = join(HERE, 'experiment-contract-v1.json');
+/** 5단계 격리 집 구매 계약 (v1 은 그대로 보존) */
+export const CONTRACT_V2_PATH = join(HERE, 'experiment-contract-v2.json');
 export const FIXTURE_DIR = join(HERE, 'fixtures');
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
@@ -48,6 +50,34 @@ export function loadFixture(name, dir = FIXTURE_DIR) {
     expectedCodes: raw.expectedCodes ?? [],
     sourceBaseFixture: raw.baseFixture,
   };
+}
+
+/**
+ * experiment-contract-v2 (5단계 격리 집 구매) 검사: 버전 칸 · 초기 부족액 · 허용 범위 · 한도(구매 1) · 완료 허용 범위.
+ * v1 의 전역 차단(TBD_BLOCKING)을 풀지 않고 5단계 격리에서만 허용하는지 본다.
+ */
+export function validateContractV2(contract, v1 = null) {
+  const errors = [];
+  if (contract.experimentContractVersion !== 'experiment-contract-v2') add(errors, 'CONTRACT_VERSION_INVALID', 'experiment-contract-v2 필요');
+  if (contract.basedOn !== 'experiment-contract-v1') add(errors, 'CONTRACT_BASE_INVALID', 'v1 을 바탕으로');
+  for (const key of ['modelVersion', 'modelRuntimeVersion', 'promptVersion', 'inputSchemaVersion', 'outputSchemaVersion', 'activePlan', 'baseCommit']) {
+    if (!contract.versions?.[key]) add(errors, 'CONTRACT_VERSION_FIELD_MISSING', key);
+  }
+  const i = contract.scenario?.initial ?? {};
+  if (i.targetPrice - i.coins !== i.shortfall) add(errors, 'WRONG_SHORTFALL', '초기 부족액');
+  if (i.residentialHomes !== 0 || i.activeLoans !== 0 || i.cheaperBuyableAlternative !== false) add(errors, 'INITIAL_STATE_INVALID', '사는 집 0 · 대출 0 · 싼 대안 없음');
+  const a = contract.allowed ?? {};
+  if (JSON.stringify(a.workActivities) !== JSON.stringify(['fishing', 'sell'])) add(errors, 'ALLOWED_ACTIVITIES_INVALID', 'fishing · sell 만');
+  if ((a.actions ?? []).some((x) => !['WORK', 'BUY_PROPERTY', 'REPORT_RESULT'].includes(x))) add(errors, 'ALLOWED_ACTIONS_INVALID', 'WORK · BUY_PROPERTY · REPORT_RESULT 만');
+  const l = contract.limits ?? {};
+  for (const key of ['maxAiActions', 'maxDurationMinutes', 'maxConsecutiveFailures', 'maxModelCalls']) {
+    if (!(Number.isInteger(l[key]) && l[key] > 0)) add(errors, 'LIMIT_INVALID', key);
+  }
+  if (l.maxPurchases !== 1) add(errors, 'LIMIT_INVALID', 'maxPurchases 는 1');
+  if (contract.homeCompletion?.implementationGate !== 'ALLOWED_STEP5_ISOLATED_ONLY') add(errors, 'HOME_GATE_INVALID', '5단계 격리에서만');
+  if (v1 && v1.homeCompletion?.implementationGate !== 'TBD_BLOCKING') add(errors, 'GLOBAL_GATE_CHANGED', 'v1 전역 차단은 그대로');
+  if ((contract.successCriteria ?? []).length !== 7) add(errors, 'SUCCESS_CRITERIA_COUNT', '성공 기준 7개');
+  return { valid: errors.length === 0, errors };
 }
 
 export function validateContract(contract) {

@@ -329,6 +329,7 @@ class Agent {
     this.goals = new Goals({ card, planner: this.planner, budget: this.budget, context: () => ({ act: this.world.facts?.story?.act ?? null, dailyIncome: this.learner.dailyIncomeEstimate() }), api,
       log: (m) => log(this.who, m), stopped: () => this.stopped, tracker: this.tracker, locks: this.locks });
     this.goals.shopsInPerson = true;
+    this.goals.hold = () => this.life.shadow?.holdsWallet === true; // 5단계 AI 집 마련 실험 중 큰 결정 쉼
     // 2026-11-07 생활 동선 2: 집은 섬에 직접 세우고(배치형 단독주택) 그 집에 들어가 생활한다
     this.life.home = new Home({ card, api, wander: this.wander, spots: HOME_SPOTS, log: (m) => log(this.who, m), budget: this.budget, coins: () => this.farm.coins });
     this.goals.homesInPerson = true;
@@ -721,9 +722,11 @@ class Agent {
     if (r?.ok) this.ownDrawnId = r.json?.activeDrawnVehicleId ?? null;
     if (this.goals.outfits === null) await this.goals.loadOutfits().catch(() => null);
     // 제작 차 거래: 탈 차가 없으면 가끔 거래소를 보고 산다. 사면 바로 내 차로 바꿔 탄다
-    const bought = await this.carMarket.tick({ hasVehicle: this.hasOwnCar() }).catch(() => null);
+    // 5단계 AI 집 마련 실험 중에는 차를 사고팔지 않는다 (지갑 · 원장 비교를 AI 행동만으로)
+    const walletHeld = this.life.shadow?.holdsWallet === true;
+    const bought = walletHeld ? null : await this.carMarket.tick({ hasVehicle: this.hasOwnCar() }).catch(() => null);
     // 안 타는 차는 가끔 거래소에 내놓는다 (하루 한 번쯤 · 열린 매물은 한 대까지)
-    if (!bought?.ok && Date.now() - (this.sellCheckedAt ?? 0) > 24 * 60 * 60_000 * (0.5 + Math.random())) {
+    if (!walletHeld && !bought?.ok && Date.now() - (this.sellCheckedAt ?? 0) > 24 * 60 * 60_000 * (0.5 + Math.random())) {
       this.sellCheckedAt = Date.now();
       await this.carMarket.sellSpare({ activeIds: [this.ownVehicleId, this.ownDrawnId].filter(Boolean) }).catch(() => null);
     }

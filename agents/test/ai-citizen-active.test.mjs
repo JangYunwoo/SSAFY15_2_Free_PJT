@@ -133,7 +133,7 @@ test('운영 · 미확인 환경은 ACTIVE 거절 → OFF (환경 표시 없음 
   assert.equal(resolveShadowMode({ requested: 'ACTIVE', allowedPlayerId: SHINIL_ID, playerId: SHINIL_ID }).mode, 'OFF', '환경 확인 없이 ACTIVE 없음 (3단계 기본)');
   assert.equal(aiCitizenFor({ env: { ...ENV, AI_CITIZEN_ACTIVE_ACTIVITY: 'farming' }, base: LOCAL, api: async () => assert.fail(), card: SHINIL }), null,
     '코드 상한 밖 활동(농사)은 설정해도 ACTIVE 없음');
-  assert.deepEqual(ACTIVE_ACTIVITIES, ['fishing']);
+  assert.deepEqual(ACTIVE_ACTIVITIES, ['fishing', 'sell'], '5단계까지의 상한 (one-action 계획은 낚시만)');
 });
 
 // ---------- 성공 경로 ----------
