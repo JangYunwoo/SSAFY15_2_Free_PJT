@@ -110,7 +110,10 @@ test('responses from a closed fishing session cannot overwrite a new account sta
 test('world fishing checks rod readiness before charging and cancels abandoned casts', async () => {
   const fishing = Object.create(WorldSeaFishing.prototype);
   Object.assign(fishing, { phase: 'ready', held: false, rodCare: { canCast: () => false } });
-  fishing.press(); assert.equal(fishing.phase, 'ready'); assert.equal(fishing.held, false);
+  let attempts = 0; fishing.rodCare.attemptCast = () => { attempts++; };
+  fishing.press(); fishing.press(); assert.equal(fishing.phase, 'ready'); assert.equal(fishing.held, true);
+  assert.equal(attempts,1,'길게 누른 입력은 새 시도가 아니다');
+  fishing.release(); fishing.press(); assert.equal(attempts,2);
   let cancelled;
   fishing.onCancel = fish => { cancelled = fish.castId; };
   fishing.cancelCast({ castId: 'abandoned' }); await tick();
@@ -118,4 +121,38 @@ test('world fishing checks rod readiness before charging and cancels abandoned c
   const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
   assert.match(engine, /new FishingRodCare/);
   assert.doesNotMatch(engine, /caught\.pace\?\.message/);
+});
+
+
+test('depleted attempt shows a warning and active restriction blocks casting while allowing repair', async () => {
+  let attempts = 0, repairs = 0, finishes = 0;
+  const api = {
+    rod: async () => ({ ...full, durability: 0 }),
+    rodAttempt: async () => { attempts++; return { ...full, durability: 0, restrictionLevel: 1, restrictionRemainingMs: 30000 }; },
+    repairRod: async () => { repairs++; return { ...full, durability: 0, repairing: true, repairId: 'repair', remainingMs: 2000, restrictionRemainingMs: 30000 }; },
+    finishRodRepair: async () => { finishes++; return { ...full, restrictionRemainingMs: 28000 }; },
+  };
+  const h=setup(api); let message=''; h.fishing.message=text=>{message=text;};
+  h.care.open(); await tick(); await h.care.attemptCast();
+  assert.equal(attempts,1); assert.match(message,/낚시 제한/); assert.match(h.view.label.textContent,/30초/);
+  await h.care.attemptCast(); assert.equal(attempts,1,'제한 중 클릭은 추가 단속을 하지 않는다');
+  assert.equal(h.care.canCast(),false); assert.equal(h.view.repair.disabled,false);
+  await h.care.repair(); assert.equal(repairs,1);
+  h.setTime(2000); h.care.update(); await tick(); assert.equal(finishes,1);
+  assert.equal(h.care.state.durability,60); assert.equal(h.care.canCast(),false,'수리해도 제한은 유지');
+  h.setTime(30000); h.care.update(); assert.equal(h.care.canCast(),true);
+});
+
+test('depleted warning reports one fresh request and an old session cannot receive its result', async () => {
+  let resolve;
+  const h=setup({rod:async()=>({...full,durability:0}),rodAttempt:()=>new Promise(done=>{resolve=done;})});
+  let message=''; h.fishing.message=text=>{message=text;}; h.care.open(); await tick();
+  const sent=h.care.attemptCast(); h.care.close(); resolve({...full,durability:0,restrictionRemainingMs:30000}); await sent;
+  assert.equal(message,'');
+});
+
+test('a normal depleted warning does not disable free repair', async () => {
+  const h=setup({rod:async()=>({...full,durability:0}),rodAttempt:async()=>({...full,durability:0,depletedAttempts:0})});
+  let message='';h.fishing.message=text=>{message=text;};h.care.open();await tick();await h.care.attemptCast();
+  assert.match(message,/내구도가 없어요/);assert.match(message,/5회/);assert.equal(h.view.repair.disabled,false);
 });

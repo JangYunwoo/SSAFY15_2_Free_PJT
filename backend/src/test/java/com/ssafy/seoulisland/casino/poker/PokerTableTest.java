@@ -20,8 +20,8 @@ class PokerTableTest {
         assertThatThrownBy(()->t.say(UUID.randomUUID(),"침입",now+1000)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(()->t.say(speaker," ",now+1000)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(()->t.say(speaker,"a".repeat(81),now+1000)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(()->t.say(speaker,"다음",now+999)).isInstanceOf(IllegalArgumentException.class);
-        for(int i=0;i<31;i++)t.say(speaker,"메시지 "+i,now+1000L*(i+1));
+        assertThat(t.say(speaker,"다음",now).get("text")).isEqualTo("다음");
+        for(int i=0;i<31;i++)t.say(speaker,"메시지 "+i,now);
         assertThat(t.chat).hasSize(30);
         assertThat(t.chat).doesNotContain(first);
         assertThat(t.revision).isEqualTo(revision);

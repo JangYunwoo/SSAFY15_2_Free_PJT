@@ -20,7 +20,6 @@ final class PokerTable {
     final Set<UUID> pending=new HashSet<>();
     final List<Map<String,Object>> awards=new ArrayList<>();
     final Deque<Map<String,Object>> chat=new ArrayDeque<>();
-    final Map<UUID,Long> lastChatAt=new HashMap<>();
     long chatSequence;
     UUID host;
     String phase="waiting",street="preflop",message="두 명 이상 모이면 방장이 시작할 수 있어요";
@@ -39,7 +38,6 @@ final class PokerTable {
         /** 칩 escrow (S8): 원장 키 (null = 원장 없음 · 이미 정산) · 마지막 확정 칩 (판이 끝날 때) */
         String escrow;
         boolean settling;
-        final com.ssafy.seoulisland.island.ChatSpamGuard.State chatSpam=new com.ssafy.seoulisland.island.ChatSpamGuard.State();
         int confirmed=STACK;
         final List<Integer> cards=new ArrayList<>();
         Seat(UUID id,String name,long chatJoinedAfter){this.id=id;this.name=name;this.chatJoinedAfter=chatJoinedAfter;}
@@ -58,11 +56,9 @@ final class PokerTable {
         Seat sender=member(who);
         String message=text==null?"":text.strip();
         require(!message.isBlank()&&message.codePointCount(0,message.length())<=80&&!message.contains("\n")&&!message.contains("\r"),"채팅은 한 줄로 1~80자까지 입력해 주세요");
-        require(now-lastChatAt.getOrDefault(who,0L)>=1000,"채팅은 잠시 후 다시 보내 주세요");
         Map<String,Object> line=Map.of("id",UUID.randomUUID(),"playerId",who,"name",sender.name,"text",message,"at",now,"sequence",++chatSequence);
         chat.addLast(line);
         while(chat.size()>30)chat.removeFirst();
-        lastChatAt.put(who,now);
         return line;
     }
     void touch(long now){revision++;lastActivity=now;}

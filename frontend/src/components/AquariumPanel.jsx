@@ -7,6 +7,9 @@ import { newKey } from '../api/v1.js';
 import { GRADE_COLOR, GRADE_LABEL } from '../fishdex/fishDexView.js';
 import { pendingKeys } from '../game/pendingKeys.js';
 import { AQUARIUMS, canAddFish, fishSlots, smallestTankFor, usedSlots } from '../game/aquariumSwim.js';
+import { FishPicture, FishViews } from './PhoneFishDex.jsx';
+import { sortFishInventory } from '../fishdex/fishInventory.js';
+import './aquariumPreview.css';
 
 // 🐠 집 수족관: 수족관 앞에서 E → 수족관 물고기 · 가방 물고기. 주인만 넣기 · 꺼내기, 방문자는 구경만
 //  ui.aquarium = { spaceId, canEdit }. 넣기 · 꺼내기는 같은 물고기에 같은 key 를 다시 써서 (통신 재시도) 한 번만 바뀜
@@ -24,11 +27,24 @@ const tankLabel = (t) => {
 // 가방 물고기 버튼: 넣을 수 있으면 '넣기', 아니면 왜 안 되는지
 const ADD_LABEL = { ok: '넣기', full: '자리 없음', tooBig: '너무 커요', none: '수족관 없음' };
 
-function FishRow({ f, action, busy, title, onClick }) {
+const fishSpecies = (f) => ({ ...f, code: f.speciesCode || f.code, obtained: true });
+
+export function AquariumFishPreview({ fish }) {
+  return <aside className="aquarium-preview" aria-label={`${fish.name} 미리보기`}>
+    <b>{fish.name}</b>
+    <FishViews key={fish.id} species={fishSpecies(fish)} />
+    <p>{fishLabel(fish)}</p>
+    {fish.grade && <span style={{ color: GRADE_COLOR[fish.grade] }}>{GRADE_LABEL[fish.grade] || fish.grade}</span>}
+  </aside>;
+}
+
+export function FishRow({ f, action, busy, title, onClick, onPreview, selected = false }) {
   return (
-    <li className="aquarium-fish">
-      <span className="aquarium-dot" style={{ background: f.color || '#8fd3ff' }} aria-hidden="true" />
-      <span className="aquarium-name">{fishLabel(f)}</span>
+    <li className={`aquarium-fish${selected ? ' selected' : ''}`}>
+      <button type="button" className="aquarium-fish-pick" aria-label={`${fishLabel(f)} 미리보기`} aria-pressed={selected} onClick={onPreview}>
+        <FishPicture key={f.speciesCode || f.code || f.id} species={fishSpecies(f)} />
+        <span className="aquarium-name">{fishLabel(f)}</span>
+      </button>
       {f.grade && <span className="aquarium-grade" style={{ color: GRADE_COLOR[f.grade] }}>{GRADE_LABEL[f.grade] || f.grade}</span>}
       {action && <button type="button" className="btn" disabled={busy} title={title} onClick={onClick}>{action}</button>}
     </li>
@@ -40,6 +56,7 @@ function Aquarium({ engine, spaceId, canEdit }) {
   const [bag, setBag] = useState({ state: canEdit ? 'loading' : 'idle', list: [] });
   const [busy, setBusy] = useState(null);
   const [msg, setMsg] = useState('');
+  const [selectedId, setSelectedId] = useState(null);
   const alive = useRef(true);
   const keys = useRef(pendingKeys(newKey));
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -84,7 +101,9 @@ function Aquarium({ engine, spaceId, canEdit }) {
     }
   }
 
-  const fish = tank.fish || [];
+  const fish = sortFishInventory(tank.fish || []);
+  const bagFish = sortFishInventory(bag.list);
+  const selected = [...fish, ...bagFish].find((f) => f.id === selectedId);
   const tankIds = (tank.tanks || []).map((t) => t.itemId);
   const used = tank.used ?? usedSlots(fish);
   const fit = (f) => canAddFish(tankIds, fish, f);
@@ -100,10 +119,13 @@ function Aquarium({ engine, spaceId, canEdit }) {
       {tank.state === 'ok' && (
         <>
           {!!tank.tanks?.length && <p className="aquarium-note">{tank.tanks.map(tankLabel).join(' / ')}</p>}
+          <p className="aquarium-note">물고기 그림이나 이름을 눌러 생김새를 확인하세요. 희귀도 → 가나다 → 큰 순으로 정렬돼요.</p>
+          <div className={`aquarium-content${selected ? ' has-preview' : ''}`}>
+          <div className="aquarium-fish-lists">
           <h4>수족관 안</h4>
           {fish.length ? (
             <ul className="aquarium-list">
-              {fish.map((f) => <FishRow key={f.id} f={f} busy={!!busy} action={canEdit ? '꺼내기' : null} onClick={() => move('take', f)} />)}
+              {fish.map((f) => <FishRow key={f.id} f={f} selected={f.id === selectedId} onPreview={() => setSelectedId(f.id)} busy={!!busy} action={canEdit ? '꺼내기' : null} onClick={() => move('take', f)} />)}
             </ul>
           ) : <p className="aquarium-empty">{canEdit ? '아직 물고기가 없어요. 가방에서 넣어 보세요.' : '아직 물고기가 없어요.'}</p>}
           {canEdit && (
@@ -114,16 +136,19 @@ function Aquarium({ engine, spaceId, canEdit }) {
               {bag.state === 'ok' && !bag.list.length && <p className="aquarium-empty">가방에 물고기가 없어요. 바다나 한강에서 낚아 오세요.</p>}
               {bag.state === 'ok' && !!bag.list.length && (
                 <ul className="aquarium-list">
-                  {bag.list.map((f) => {
+                  {bagFish.map((f) => {
                     const why = fit(f);
                     const title = why === 'tooBig' ? `${AQUARIUMS[smallestTankFor(Number(f.lengthCm) || 0)].name}이 필요해요.` : undefined;
-                    return <FishRow key={f.id} f={f} busy={!!busy || why !== 'ok'} action={ADD_LABEL[why]} title={title} onClick={() => move('put', f)} />;
+                    return <FishRow key={f.id} f={f} selected={f.id === selectedId} onPreview={() => setSelectedId(f.id)} busy={!!busy || why !== 'ok'} action={ADD_LABEL[why]} title={title} onClick={() => move('put', f)} />;
                   })}
                 </ul>
               )}
               <p className="aquarium-note">큰 물고기는 칸을 더 차지해요 (30cm까지 1칸 · 80cm까지 2칸 · 150cm까지 4칸 · 그보다 크면 6칸). 수족관에 넣은 물고기는 팔 수 없어요. 꺼내면 가방으로 돌아와요.</p>
             </>
           )}
+          </div>
+          {selected && <AquariumFishPreview fish={selected} />}
+          </div>
         </>
       )}
       {msg && <p className="aquarium-msg" role="status">{msg}</p>}

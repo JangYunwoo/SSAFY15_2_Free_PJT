@@ -153,7 +153,7 @@ public class PokerService implements RoomDrain.Part {
     }
     public Map<String,Object> chat(PlayerPrincipal me,UUID id,String raw){
         PokerTable table;String text,name;long now=System.currentTimeMillis();
-        synchronized(this){table=room(id);PokerTable.Seat sender=table.member(me.playerId());name=sender.name;text=chatPolicy.prepare(raw,sender.chatSpam,now);}
+        synchronized(this){table=room(id);PokerTable.Seat sender=table.member(me.playerId());name=sender.name;text=chatPolicy.prepare(raw);}
         String moderated=chatPolicy.moderate(me.playerId(),name,id,text,now);
         synchronized(this){
             PokerTable.require(room(id)==table,"게임방이 종료됐어요");table.member(me.playerId());

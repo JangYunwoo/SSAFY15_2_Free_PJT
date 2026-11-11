@@ -40,13 +40,18 @@ public class FishingRodService {
     Map<String, Object> view(UUID player) {
         ensure(player);
         return db.sql("""
-                SELECT durability,repair_id,repair_ready_at,
+                SELECT durability,repair_id,repair_ready_at,restriction_level,restricted_until,depleted_attempts,
+                       CASE WHEN restricted_until IS NULL THEN 0 ELSE GREATEST(0,CEIL(EXTRACT(EPOCH FROM restricted_until-now())*1000))::bigint END restriction_ms,
                        CASE WHEN repair_ready_at IS NULL THEN 0
                             ELSE GREATEST(0, CEIL(EXTRACT(EPOCH FROM repair_ready_at - now()) * 1000))::bigint END remaining_ms
                 FROM player_fishing_rods WHERE player_id=?
                 """).param(player).query((rs, i) -> {
                     var out = new LinkedHashMap<String, Object>();
                     out.put("durability", rs.getInt("durability"));
+                    out.put("restrictionLevel",rs.getInt("restriction_level"));
+                    out.put("restrictionRemainingMs",rs.getLong("restriction_ms"));
+                    out.put("depletedAttempts",rs.getInt("depleted_attempts"));
+                    if (rs.getObject("restricted_until") != null) out.put("restrictedUntil",rs.getObject("restricted_until",OffsetDateTime.class).toString());
                     out.put("maxDurability", MAX);
                     out.put("repairDurationMs", REPAIR_MS);
                     out.put("repairCost", 0);
@@ -60,6 +65,8 @@ public class FishingRodService {
 
     void requireUsable(UUID player) {
         var state = view(player);
+        if ((long)state.get("restrictionRemainingMs") > 0)
+            throw new ApiProblem(429,"FISH_ROD_RESTRICTED","낚시가 잠시 제한됐어요. 남은 시간을 확인해 주세요. 수리는 할 수 있어요.");
         if (Boolean.TRUE.equals(state.get("repairing")))
             throw new ApiProblem(409, "FISH_ROD_REPAIRING", "낚싯대를 수리하고 있어요. 잠깐 기다려 주세요.");
         if ((int) state.get("durability") < COST)
@@ -102,7 +109,7 @@ public class FishingRodService {
         if (!Boolean.TRUE.equals(state.get("repairing"))) return state;
         if ((long) state.get("remainingMs") > 0)
             throw new ApiProblem(409, "FISH_ROD_REPAIR_WAIT", "수리가 끝날 때까지 잠깐 기다려 주세요.");
-        db.sql("UPDATE player_fishing_rods SET durability=?,repair_ready_at=NULL WHERE player_id=?").params(MAX, player).update();
+        db.sql("UPDATE player_fishing_rods SET durability=?,repair_ready_at=NULL,depleted_warning_at=NULL,depleted_attempts=0 WHERE player_id=?").params(MAX, player).update();
         return view(player);
     }
 

@@ -1,3 +1,4 @@
+import ShopPurchaseLayout from './ShopPurchaseLayout.jsx';
 import { useEffect, useState } from 'react';
 import { useUi } from '../game/ui.js';
 import { isDecoratableHome } from '../game/housing.js';
@@ -166,6 +167,16 @@ function PaintTab({ engine, player, part, homes, onPainted, reload }) {
     <p className="shop-hint">{t('shopDecorRoomHint', { name: home.name })}</p>
     {roomError && <p role="alert">{roomError}</p>}
     {noStairs && <p className="shop-empty">{t('shopDecorNoStairs', { name: home.name, level: STAIRS_MIN_LEVEL })}</p>}
+    <ShopPurchaseLayout details={<>
+      <b>{nameOf(sel)}</b>
+    <div className="shop-foot">
+      {(current.color || current.pattern) && <button type="button" className="btn" disabled={busy} onClick={() => paint({ color: null, pattern: null })}>{t('shopDecorResetFree', { base: baseName })}</button>}
+      <button type="button" className="btn big green" disabled={busy || same || plain || poor || (noStairs && !!sel.pattern)} onClick={() => paint(sel)}>
+        {busy ? t('shopDecorChanging') : same ? t('shopDecorIsCurrent', { part: partName }) : plain ? t('shopDecorPick', { part: partName }) : poor ? t('shopShort') : <><i className="coin" />{num(price)} · {t(sel.color ? 'shopDecorPaintAction' : 'shopDecorChangeAction', { part: partName })}</>}
+      </button>
+    </div>
+    </>}>
+    <div>
     {withColor && <div className="shop-tabs decor-colors" role="radiogroup" aria-label={t('shopDecorColorAria', { part: partName })}>
       {P.colors.map((c) => <button key={c.id} type="button" role="radio" aria-checked={sel.color === c.hex} title={decorName(c, language)} aria-label={decorName(c, language)}
         className={`chip${sel.color === c.hex ? ' on' : ''}`} disabled={busy} onClick={() => { sfx.click(); setPick({ color: c.hex, pattern: null }); }}><i style={{ background: c.hex }} /></button>)}
@@ -183,11 +194,7 @@ function PaintTab({ engine, player, part, homes, onPainted, reload }) {
         <span>{decorName(p, language)}<small><i className="coin" />{num(p.price)}</small></span>
       </button>)}
     </div>
-    <div className="shop-foot">
-      {(current.color || current.pattern) && <button type="button" className="btn" disabled={busy} onClick={() => paint({ color: null, pattern: null })}>{t('shopDecorResetFree', { base: baseName })}</button>}
-      <button type="button" className="btn big green" disabled={busy || same || plain || poor || (noStairs && !!sel.pattern)} onClick={() => paint(sel)}>
-        {busy ? t('shopDecorChanging') : same ? t('shopDecorIsCurrent', { part: partName }) : plain ? t('shopDecorPick', { part: partName }) : poor ? t('shopShort') : <><i className="coin" />{num(price)} · {t(sel.color ? 'shopDecorPaintAction' : 'shopDecorChangeAction', { part: partName })}</>}
-      </button>
     </div>
+    </ShopPurchaseLayout>
   </>;
 }

@@ -94,7 +94,7 @@ function build(g, item) {
         aura = buildAura(size, glowColor);
         holder.add(aura);
       }
-      holder.userData = { id: f.id, size, habit, seed: seedOf(f.id), fallback: !!model.userData.fallback, aura };
+      holder.userData = { id: f.id, size, habit, seed: seedOf(f.id), fallback: !!model.userData.fallback, animateSwim: model.userData.animateSwim, aura };
       school.add(holder);
       return holder;
     });
@@ -110,6 +110,7 @@ function build(g, item) {
       const p = fishPose(h.userData.seed, t, inner, h.userData.size, h.userData.habit, h.userData.lane);
       h.position.set(p.x, p.y, p.z);
       h.rotation.y = p.heading;
+      h.userData.animateSwim?.(t, h.userData.seed);
       if (h.userData.aura) updateAura(h.userData.aura, t, h.userData.seed % 7);
     }
   }
