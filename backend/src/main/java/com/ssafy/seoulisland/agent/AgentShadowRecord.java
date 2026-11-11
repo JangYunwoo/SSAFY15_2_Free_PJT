@@ -89,8 +89,8 @@ final class AgentShadowRecord {
                 Map<String, Object> c = new LinkedHashMap<>();
                 c.put("propertyId", m.get("propertyId") instanceof String s && SAFE_ID.matcher(s).matches() ? s : null);
                 c.put("field", "price".equals(m.get("field")) || "status".equals(m.get("field")) ? m.get("field") : null);
-                c.put("from", m.get("from") instanceof Number || m.get("from") instanceof String ? text(m.get("from"), 20) : null);
-                c.put("to", m.get("to") instanceof Number || m.get("to") instanceof String ? text(m.get("to"), 20) : null);
+                c.put("from", changeValue(m.get("from")));
+                c.put("to", changeValue(m.get("to")));
                 c.put("code", code(m.get("code")));
                 changes.add(c);
             }
@@ -99,6 +99,13 @@ final class AgentShadowRecord {
         out.put("before", replanFacts(r.get("before")));
         out.put("after", replanFacts(r.get("after")));
         return out;
+    }
+
+    /** 바뀐 값: 가격은 숫자 그대로, 판매 상태는 코드 (그 밖은 버림) */
+    private static Object changeValue(Object v) {
+        if (v instanceof Number) return nonNegative(v);
+        if (v instanceof String s) return code(s);
+        return null;
     }
 
     private static Map<String, Object> replanFacts(Object v) {

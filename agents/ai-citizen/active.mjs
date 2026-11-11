@@ -472,6 +472,8 @@ export class ActiveController {
     // 6단계: 결제 순간 오래된 구매가 거절됨 (소유권 없음) → 다음 판단을 재계획으로 (같은 인자 재시도 없음)
     if (p.action === 'BUY_PROPERTY' && !ok && REPLAN_CAUSES.includes(result?.apiCode) && this.planName === 'home-purchase') {
       this.pendingReplan = await this.invalidateExecuted(p, result.apiCode);
+      this.replans++; // 결제 순간 거절도 재계획 한 번 (limitHit 의 maxReplans 로 막힘)
+      this.stats.replanned++;
     }
     let summary;
     if (this.planName === 'one-action') {
@@ -496,7 +498,11 @@ export class ActiveController {
   /** 실행했지만 결제 순간 거절된 구매 → 재계획 연결 정보 (결과 글은 Life 가 이 판단 결과로 보냄) */
   async invalidateExecuted(p, cause) {
     this.invalidatedKeys.add(stateKeyOf(p.input, p.homesBefore));
-    const link = { fromDecisionId: p.decisionId, cause, changes: [{ propertyId: p.propertyId, field: 'price', from: p.price, to: null, code: cause }],
+    // 거절 뒤 서버 매물을 다시 읽어 바뀐 값을 남긴다 (못 읽으면 가격 변화만, 새 값 없이)
+    const props = await this.api('GET', '/api/v1/properties').catch(() => null);
+    const read = props?.ok ? homeChangesOf(p.homesBefore, homeFactsOf(props.json?.items ?? [], this.homeIds)).filter((c) => c.propertyId === p.propertyId) : [];
+    const changes = read.length ? read : [{ propertyId: p.propertyId, field: 'price', from: p.price, to: null, code: cause }];
+    const link = { fromDecisionId: p.decisionId, cause, changes,
       before: { targetPropertyId: this.config.targetHomeId ?? null, targetPrice: p.input.targetHome?.price ?? null, targetStatus: p.input.targetHome?.status ?? null,
         shortfall: p.input.shortfall, coins: p.input.economy.coins, ledgerVersion: p.input.ledgerVersion, worldStateVersion: p.input.worldStateVersion } };
     this.replanLog.push({ ...link, toDecisionId: null });

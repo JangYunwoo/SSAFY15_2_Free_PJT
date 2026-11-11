@@ -41,6 +41,8 @@ public class AgentAiCitizenActive {
     static final Set<String> RESIDENTIAL = Set.of("HOME", "APARTMENT", "OFFICETEL");
     static final int CODE_MAX_RUNS = 20;
     static final int MAX_PURCHASES = 1;
+    /** 결제 순간 낡은 상태로 거절된 구매 시도 허용 수 (6단계 재계획, 실행기 maxReplans 4 보다 작게) */
+    static final int MAX_STALE_PURCHASE_REFUSALS = 2;
 
     private final JdbcClient db;
     private final Environment env;
@@ -147,10 +149,17 @@ public class AgentAiCitizenActive {
         if (used >= maxRuns)
             throw new ApiProblem(409, "ACTIVE_LIMIT_REACHED", "ACTIVE 실행 횟수를 다 썼습니다.");
         if ("BUY_PROPERTY".equals(action)) {
-            // 실제로 실행된 AI 구매 시도 (실행기 Life 할 일 ai_buy_home 의 행동 기록). precheck 에서 멈춘 판단은 세지 않는다
-            long buys = db.sql("SELECT count(*) FROM agent_action_runs WHERE player_id=? AND activity='ai_buy_home'")
-                    .param(player).query(Long.class).single();
-            if (buys >= MAX_PURCHASES)
+            // 실제로 실행된 AI 구매 시도 (실행기 Life 할 일 ai_buy_home 의 행동 기록). precheck 에서 멈춘 판단은 세지 않는다.
+            // 6단계: 결제 순간 낡은 상태로 거절된 시도(STALE_WORLD_STATE: PRICE_CHANGED 등, 돈 · 소유 변화 없음)는 구매로 세지 않되
+            // 그런 거절도 MAX_STALE_PURCHASE_REFUSALS 번까지만. 결과를 모르는 시도(시간 초과 등)는 구매로 센다.
+            // 이미 집이 생겼으면 위 ACTIVE_GOAL_DONE 이 먼저 막는다 (두 번 결제 없음).
+            Map<String, Object> buys = db.sql("""
+                    SELECT count(*) FILTER (WHERE NOT (status='FAILED' AND coalesce(failure_class,'')='STALE_WORLD_STATE')) AS counted,
+                           count(*) FILTER (WHERE status='FAILED' AND failure_class='STALE_WORLD_STATE') AS refused
+                    FROM agent_action_runs WHERE player_id=? AND activity='ai_buy_home'
+                    """).param(player).query().singleRow();
+            if (((Number) buys.get("counted")).longValue() >= MAX_PURCHASES
+                    || ((Number) buys.get("refused")).longValue() >= MAX_STALE_PURCHASE_REFUSALS)
                 throw new ApiProblem(409, "ACTIVE_PURCHASE_LIMIT", "ACTIVE 구매는 한 번만 합니다.");
         }
         return insert.getAsLong();

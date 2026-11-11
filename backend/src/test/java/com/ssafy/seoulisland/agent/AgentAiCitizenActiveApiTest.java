@@ -123,8 +123,8 @@ class AgentAiCitizenActiveApiTest {
         assertThat(r.status()).isEqualTo(200);
         Map<String, Object> saved = jdbc.queryForMap("SELECT evidence->'shadow'->'replan' AS replan FROM agent_decisions WHERE id=?", ((Number) r.body().get("id")).longValue());
         String replan = String.valueOf(saved.get("replan"));
-        assertThat(replan).contains("\"fromDecisionId\": 41", "\"cause\": \"PRICE_CHANGED\"", "\"shortfall\": 500", "\"shortfall\": 1100", "\"targetPrice\": 2600")
-                .doesNotContain("secret");
+        assertThat(replan).contains("\"fromDecisionId\": 41", "\"cause\": \"PRICE_CHANGED\"", "\"shortfall\": 500", "\"shortfall\": 1100", "\"targetPrice\": 2600",
+                "\"from\": 2000", "\"to\": 2600").doesNotContain("secret");
 
         Map<String, Object> buyAlt = record("BUY_PROPERTY", Map.of("propertyId", alt.toString()), true);
         buyAlt.put("targetSwitch", Map.of("fromPropertyId", home.toString(), "toPropertyId", alt.toString(), "fromPrice", 2600, "toPrice", 2200,
@@ -284,6 +284,24 @@ class AgentAiCitizenActiveApiTest {
                 INSERT INTO agent_action_runs(player_id,action_key,activity,source,status) VALUES (?,?, 'ai_buy_home','ai','FAILED')
                 """, id, UUID.randomUUID());
         assertThat(decide(a, "BUY_PROPERTY", Map.of("propertyId", home.toString())).code()).isEqualTo("ACTIVE_PURCHASE_LIMIT");
+
+        // 6단계: 결제 순간 낡은 상태로 거절된 시도(STALE_WORLD_STATE, 돈 · 소유 변화 없음)는 구매로 세지 않는다 — 2번까지만
+        String b = agent("낡은구매거절");
+        UUID idB = player(b);
+        target(idB, home, 20);
+        String stale = "INSERT INTO agent_action_runs(player_id,action_key,activity,source,status,failure_code,failure_class) VALUES (?,?, 'ai_buy_home','ai','FAILED','CONFLICT','STALE_WORLD_STATE')";
+        jdbc.update(stale, idB, UUID.randomUUID());
+        assertThat(decide(b, "BUY_PROPERTY", Map.of("propertyId", home.toString())).status()).as("거절 1번 뒤 새 구매 판단").isEqualTo(200);
+        jdbc.update(stale, idB, UUID.randomUUID());
+        assertThat(decide(b, "BUY_PROPERTY", Map.of("propertyId", home.toString())).code()).as("거절 2번이면 그만").isEqualTo("ACTIVE_PURCHASE_LIMIT");
+        // 결과를 모르는 시도(시간 초과)는 구매로 센다
+        String c = agent("구매결과모름");
+        UUID idC = player(c);
+        target(idC, home, 20);
+        jdbc.update("INSERT INTO agent_action_runs(player_id,action_key,activity,source,status,failure_code,failure_class) VALUES (?,?, 'ai_buy_home','ai','FAILED','TIMEOUT','TRANSIENT_NETWORK')",
+                idC, UUID.randomUUID());
+        assertThat(decide(c, "BUY_PROPERTY", Map.of("propertyId", home.toString())).code()).isEqualTo("ACTIVE_PURCHASE_LIMIT");
+        target(id, home, 20);
 
         for (String[] cls : new String[][] {{"FARM", "FARM"}, {"SMALL_GARAGE", "GARAGE"}}) {
             UUID notHome = parcel(cls[0], cls[1], 500, "AVAILABLE");

@@ -212,6 +212,8 @@ test('사례 B: 2,000 구매 판단 → precheck READY 뒤 정지점에서 2,600
   const [, d2] = aiDecisions(server);
   assert.equal(d2.shadow.replan.fromDecisionId, 1);
   assert.equal(d2.shadow.replan.cause, 'PRICE_CHANGED');
+  assert.deepEqual(d2.shadow.replan.changes, [{ propertyId: A, field: 'price', from: 2000, to: 2600, code: 'PRICE_CHANGED' }], '거절 뒤 다시 읽은 새 가격');
+  assert.equal(ctl.replans, 1, '결제 순간 거절도 재계획 한 번으로 셈');
   assert.equal(model.views[1].shortfall, 500, '2,600 - 2,100');
   assert.deepEqual(model.views[1].buyCandidates, [], '2,100 으로는 A 2,600 · B 2,200 모두 못 삼');
   assert.equal(d2.shadow.ai.action, 'WORK');
