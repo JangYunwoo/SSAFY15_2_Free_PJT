@@ -2992,3 +2992,8 @@ dialog.quest-abandon-dialog { color: var(--fg); border: 2px solid var(--chip); p
 .sea-fishing-rod button { pointer-events: auto; border: 1px solid #b9a784; border-radius: 9px; padding: 6px 10px; background: #f5da77; color: #453d58; font: inherit; cursor: pointer; }
 .sea-fishing-rod button:disabled { opacity: .6; cursor: default; }
 .sea-fishing-rod span { max-width: 100%; overflow-wrap: anywhere; }
+
+/* Hover details do not intercept map clicks, wheel zoom or drag. */
+.mapWrap .minimap-hover { position: absolute; top: calc(100% + 8px); right: 0; width: max-content; max-width: min(230px, 75vw); padding: 9px 12px; border: 1px solid #d8d0b8; border-radius: 12px; background: #fffaf0; color: #453d58; box-shadow: 0 4px 14px #263b3230; font-size: 13px; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; z-index: 12; }
+.mapWrap.big .minimap-hover { top: auto; bottom: 20px; right: auto; left: 20px; }
+.mapWrap .minimap-hover[hidden] { display: none; }

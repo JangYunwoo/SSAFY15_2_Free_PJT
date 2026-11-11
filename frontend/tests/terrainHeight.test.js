@@ -70,3 +70,15 @@ test('slopes slow climbing and speed descending a little; flat ground is unchang
   assert.equal(minimapShade(ter, -HX + 1, -HZ + 1), 1);
   const n = L('namsan'); assert.notEqual(minimapShade(ter, n.x - 5, n.z), 1);
 });
+
+// Relief must read as raised terrain while leaving flat land and the world height unchanged.
+test('minimap relief lights northwest-facing slopes and keeps peaks bright with restrained contrast', () => {
+  const plane = (slope) => ({heightAt:(x,z)=>2+slope*(x+z)});
+  assert.ok(minimapShade(plane(.1),0,0)>minimapShade(plane(-.1),0,0));
+  assert.equal(minimapShade({heightAt:()=>0},0,0),1);
+  assert.ok(minimapShade({heightAt:()=>6},0,0)>1);
+  for(const slope of [-100,-1,0,1,100]) {
+    const shade=minimapShade(plane(slope),0,0);
+    assert.ok(shade>=.84 && shade<=1.17);
+  }
+});
