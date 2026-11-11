@@ -88,7 +88,7 @@ test('casino and minigame screens render English without Korean leakage', async 
       assert.match(english.blackjack, /Loading blackjack\.\.\./);
       assert.match(english.poker, /Texas Hold(&#x27;|')em/);
       assert.match(english.poker, /Loading tables…/);
-      assert.match(english.chat, /<summary>Chat\s*</);
+      assert.match(english.chat, /class="poker-chat-toggle"[^>]*>Chat\s*</);
       assert.match(english.slot, /777 Slot Machine/);
       assert.match(english.slot, /Spin for 10 chips/);
       assert.match(english.exchange, /Loading exchange info…/);
@@ -110,7 +110,7 @@ test('casino and minigame screens render English without Korean leakage', async 
       assert.match(korean.blackjack, /블랙잭 정보를 불러오는 중\.\.\./);
       assert.match(korean.poker, /텍사스 홀덤/);
       assert.match(korean.poker, /테이블을 불러오는 중…/);
-      assert.match(korean.chat, /<summary>방 채팅\s*</);
+      assert.match(korean.chat, /class="poker-chat-toggle"[^>]*>방 채팅\s*</);
       assert.match(korean.slot, /777 슬롯머신/);
       assert.match(korean.slot, /10칩으로 돌리기/);
       assert.match(korean.exchange, /환전 정보를 불러오는 중…/);
