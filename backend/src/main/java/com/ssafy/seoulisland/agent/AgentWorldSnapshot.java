@@ -94,13 +94,7 @@ public class AgentWorldSnapshot {
         economy.put("homes", assets.get("homes"));
         // homes 는 부동산 전체(텃밭 · 가게 · 차고 포함). 사는 집(HOME · APARTMENT · OFFICETEL)만 따로 센다
         // (AI 시민 3B 관찰: 텃밭 하나로 "집 마련 목표 달성" 으로 읽혔다)
-        economy.put("residentialHomes", safe(() -> db.sql("""
-                SELECT count(*) FROM owned_assets oa
-                JOIN property_instances pi ON pi.owned_asset_id=oa.id AND pi.released_at IS NULL
-                JOIN property_parcels pp ON pp.id=pi.parcel_id
-                WHERE oa.owner_player_id=? AND oa.asset_type='PROPERTY' AND oa.lifecycle_status='ACTIVE'
-                  AND pp.property_class IN ('HOME','APARTMENT','OFFICETEL')
-                """).param(playerId).query(Long.class).single()));
+        economy.put("residentialHomes", assets.get("residentialHomes")); // 원장 사실 (AgentWorldState assets)
         economy.put("vehicles", assets.get("vehicles"));
         economy.put("ownedHomeIds", safe(() -> db.sql("""
                 SELECT id::text FROM owned_assets WHERE owner_player_id=? AND asset_type='PROPERTY' AND lifecycle_status='ACTIVE' ORDER BY id LIMIT 20

@@ -1,7 +1,28 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { createServer } from 'vite';
 import { AQUARIUMS, swimPose, fishPose, SAND_M } from '../src/game/aquariumSwim.js';
 import { aquariumFishModel } from '../src/game/aquariumFish.js';
+
+test('tank ticks animate both the fish tail and rarity sparkles after the release backmerge', async () => {
+  const vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
+  try {
+    const { AQUARIUM_MODELS } = await vite.ssrLoadModule('/src/game/furnitureModels/aquarium.js');
+    const tank = new THREE.Group();
+    AQUARIUM_MODELS.aquarium_small(tank, { id: 'aquarium_small' });
+    tank.userData.setFish([{ id: 'fish-1', speciesCode: 'MACKEREL', shape: 'tuna', color: '#5588aa', lengthCm: 15, grade: 'S' }]);
+    let fish; tank.traverse(node => { if (node.userData.id === 'fish-1') fish = node; });
+    assert.equal(typeof fish.userData.animateSwim, 'function');
+    assert.ok(fish.userData.aura);
+    const sparkle = new THREE.Sprite(new THREE.SpriteMaterial()); sparkle.userData.k = 0;
+    fish.userData.aura.userData.sparks.push(sparkle);
+    const tail = fish.getObjectByName('tail').parent, before = tail.rotation.y;
+    tank.userData.tick(2);
+    assert.notEqual(tail.rotation.y, before);
+    assert.ok(sparkle.position.length() > 0);
+  } finally { await vite.close(); }
+});
 test('small fish turn smoothly, follow their heading and remain inside every tank', () => {
   for(const {inner} of Object.values(AQUARIUMS)) for(const seed of [0.1,0.35,0.7,0.95]) {
     const length=0.15, height=0.07;

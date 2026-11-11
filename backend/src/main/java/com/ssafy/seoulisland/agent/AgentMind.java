@@ -57,10 +57,18 @@ public class AgentMind {
     private Clock clock = Clock.systemUTC();
     private AgentDecisionExplanations explanations;
 
+    private AgentAiCitizenActive active;
+
     /** 판단 설명 저장소 (없으면 설명 없이 판단만) */
     @Autowired(required = false)
     void explanations(AgentDecisionExplanations explanations) {
         this.explanations = explanations;
+    }
+
+    /** AI 시민 4단계 ACTIVE 허가 (없으면 AI 실행 정책 판단은 모두 거절) */
+    @Autowired(required = false)
+    void active(AgentAiCitizenActive active) {
+        this.active = active;
     }
 
     @Autowired
@@ -269,6 +277,16 @@ public class AgentMind {
         Map<String, Object> shadow = AgentShadowRecord.sanitize(req.shadow());
         if (shadow != null && !req.rulePick().equals(shadowRuleId(shadow)))
             throw new ApiProblem(400, "INVALID_REQUEST", "Shadow 기록의 규칙 행동과 rulePick 이 다릅니다.");
+        // 4단계 ACTIVE: 검증된 AI 추천을 실제로 실행하겠다는 판단. 서버 허가(계정 · 활동 · 환경)를 먼저 보고, 횟수는 기록과 함께 본다
+        boolean aiPolicy = shadow != null && "AI".equals(shadow.get("executedPolicy"));
+        String aiAction = aiPolicy ? String.valueOf(AgentWorldSnapshot.map(shadow.get("ai")).get("action")) : null;
+        String aiActivity = aiPolicy ? (AgentWorldSnapshot.map(AgentWorldSnapshot.map(shadow.get("ai")).get("arguments")).get("activity") instanceof String s ? s : null) : null;
+        if (aiPolicy) {
+            if (active == null) throw new ApiProblem(400, "SHADOW_EXECUTION_FORBIDDEN", "ACTIVE 가 꺼져 있습니다 (AI 추천 실행 불가).");
+            active.check(playerId, aiAction, aiActivity);
+            if (!ids.contains(aiAction.toLowerCase(java.util.Locale.ROOT)))
+                throw new ApiProblem(400, "INVALID_REQUEST", "AI 선택이 판단 후보에 없습니다.");
+        }
         Map<String, Object> evidence = evidence(playerId);
         if (req.state() != null && !req.state().isEmpty()) {
             evidence.put("state", req.state());
@@ -283,7 +301,14 @@ public class AgentMind {
         Integer latency = null;
         AgentAiGate.Priority priority = priorityOf(req.importance());
         boolean admin = "admin".equals(req.policy());
-        if (shadow != null) {
+        if (aiPolicy) {
+            // ACTIVE: 실행기의 로컬 모델이 고르고 검증기를 통과한 행동을 pick 으로 (서버 AI 는 부르지 않음). 규칙 선택은 evidence.shadow.rule 에
+            evidence.put("shadow", shadow);
+            pick = aiAction.toLowerCase(java.util.Locale.ROOT);
+            Object aiWhy = AgentWorldSnapshot.map(shadow.get("ai")).get("reasonSummary");
+            why = clip(aiWhy instanceof String s && !s.isBlank() ? s : "(이유 없음)", 300);
+            by = "ai";
+        } else if (shadow != null) {
             // Shadow Mode: AI 추천은 실행기가 로컬 모델로 받아 기록만 보낸다. 서버 AI 도 부르지 않고 규칙 선택을 그대로 남긴다
             evidence.put("shadow", shadow);
             evidence.put("aiFailed", "shadow_mode");
@@ -316,17 +341,21 @@ public class AgentMind {
         String policy = admin ? "admin" : by;
         String reasonCode = "ai".equals(by) ? "AI_SELECTED" : req.reasonCode() != null ? req.reasonCode() : admin ? "ADMIN_DIRECTED" : "RULE_SELECTED";
         evidence.put("aiMode", gate.mode().name());
-        long id = db.sql("""
+        final String fPick = pick, fWhy = why, fBy = by;
+        final Integer fLatency = latency;
+        java.util.function.LongSupplier insert = () -> db.sql("""
                 INSERT INTO agent_decisions(player_id, candidates, picked, reason, evidence, decided_by, latency_ms,
                                             world_state_version, goal_key, policy_source, reason_code, reason_summary, scored,
                                             constraints_checked, expected_cost, expected_duration_s, difficulty)
                 VALUES (?, CAST(? AS jsonb), ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), ?, ?, ?) RETURNING id
-                """).params(playerId, json.writeValueAsString(candidates), pick, why, json.writeValueAsString(evidence), by, latency,
-                req.worldStateVersion(), req.goalKey(), policy, reasonCode, summary(why),
+                """).params(playerId, json.writeValueAsString(candidates), fPick, fWhy, json.writeValueAsString(evidence), fBy, fLatency,
+                req.worldStateVersion(), req.goalKey(), policy, reasonCode, summary(fWhy),
                 req.scores() == null ? null : json.writeValueAsString(req.scores()),
                 req.constraintsChecked() == null ? null : json.writeValueAsString(req.constraintsChecked()),
                 req.expectedCost(), req.expectedDurationSec(), priority.name())
                 .query(Long.class).single();
+        // ACTIVE 판단은 허가 · 횟수 확인과 기록을 한 번에 (한도를 넘으면 기록하지 않고 409)
+        long id = aiPolicy ? active.record(playerId, aiAction, aiActivity, insert) : insert.getAsLong();
         if (explanations != null) {
             explanations.recordDecision(playerId, id, ids, pick, by, evidence.get("aiFailed") instanceof String f ? f : null,
                     req.explain(), req.persona());
@@ -342,7 +371,7 @@ public class AgentMind {
         out.put("aiMode", gate.mode().name());
         if (shadow != null) {
             out.put("shadow", true);
-            out.put("executedPolicy", "RULE");
+            out.put("executedPolicy", aiPolicy ? "AI" : "RULE");
         }
         return out;
     }

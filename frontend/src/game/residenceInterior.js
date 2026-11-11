@@ -58,7 +58,7 @@ export class ResidenceInterior extends Interior {
       this.rect(-3.45, -1.75, 1.0, 1.85); this.rect(2.65, 3.15, -2.85, -2.35);
     } else {
       // 위층: 밖으로 나가는 앞 발판 대신 화분 (나가려면 엘리베이터로 1층)
-      this.spots = this.spots.filter((s) => s.kind !== 'exit'); this.exitMat.visible = false;
+      this.spots = this.spots.filter((s) => s.kind !== 'exit'); if (this.exitMat) this.exitMat.visible = false;
       for (const x of [-HX + 0.5, 0]) { box(0.4, 0.4, 0.4, '#c98a5b', x, 0.2, HZ - 0.5, S); box(0.5, 0.55, 0.5, '#5b8f62', x, 0.65, HZ - 0.5, S); }
       this.rect(-HX + 0.25, -HX + 0.75, HZ - 0.75, HZ - 0.25); this.rect(-0.25, 0.25, HZ - 0.75, HZ - 0.25);
     }
