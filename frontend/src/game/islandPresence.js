@@ -13,7 +13,7 @@ export const seenOnIsland = (place) => SEEN_ON_ISLAND.has(place);
 
 /** 섬 화면이 아닌 전체 화면 모드의 장소 (없으면 null → 섬 · 건물 안 규칙으로). */
 export function modePlace(mode, miniGame) {
-  if (mode === 'construction' || mode === 'constructionSolo') return 'mini:construction';
+  if (mode === 'construction' || mode === 'constructionSolo' || mode === 'constructionTeam') return 'mini:construction';
   if (mode === 'racing') return RACING_PLACE; // 레이싱 센터 (트레일러 · 메뉴 · 레이스 · 동네 주민과 한 판 모두)
   if (mode === 'mini') return `mini:${miniGame || 'game'}`;
   return null;

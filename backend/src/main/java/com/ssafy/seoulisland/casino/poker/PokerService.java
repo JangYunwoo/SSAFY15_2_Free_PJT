@@ -3,11 +3,9 @@ package com.ssafy.seoulisland.casino.poker;
 import java.security.SecureRandom;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import com.ssafy.seoulisland.casino.CasinoEscrow;
-import com.ssafy.seoulisland.casino.lounge.LoungeService;
 import com.ssafy.seoulisland.game.room.RoomDrain;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.island.Island;
@@ -16,8 +14,8 @@ import com.ssafy.seoulisland.mvp.ApiProblem;
 /**
  * 포커 테이블 (메모리). S8:
  * <ul>
- *   <li>사람 좌석마다 설정한 카지노 칩을 예치한다. 판이 끝날 때마다 확정 스택을 기록하고
- *       세트 종료나 퇴장 시 공용 지갑으로 정산한다. 새 AI 방은 생성하지 않는다.</li>
+ *   <li>사람 좌석마다 설정한 냥을 예치한다. 판이 끝날 때마다 확정 스택을 기록하고
+ *       세트 종료나 퇴장 시 냥 지갑으로 정산한다. 새 AI 방은 생성하지 않는다.</li>
  *   <li>drain (설계 D-2): 새 테이블 · 참가 · 새 판 거절, 진행 중인 판은 끝까지 (턴 30초 제한이 끝을 보장). 판이 없는 테이블은 닫고 정산</li>
  * </ul>
  */
@@ -34,18 +32,13 @@ public class PokerService implements RoomDrain.Part {
     }
 
     private CasinoEscrow escrow;
-    private LoungeService lounge;
-    private long buyIn;
     private RoomDrain drain;
 
     /** 테스트에서 직접 만든 서비스는 기존 예치 원장 주입을 사용할 수 있다. */
     @Autowired(required = false)
-    void escrow(CasinoEscrow escrow, @Value("${app.casino.poker.buy-in:0}") long buyIn) {
+    void escrow(CasinoEscrow escrow) {
         this.escrow = escrow;
-        this.buyIn = Math.max(0, buyIn);
     }
-    @Autowired(required = false)
-    void lounge(LoungeService lounge) { this.lounge = lounge; }
 
     /** 칩 확정 · 정산(DB)은 tick 밖 한 줄 스레드로 (TickDbGuard). 없으면 = 테스트에서 직접 만듦: 바로 실행 */
     private com.ssafy.seoulisland.ops.OffTickWriter escrowWrites = com.ssafy.seoulisland.ops.OffTickWriter.inline();
@@ -85,7 +78,7 @@ public class PokerService implements RoomDrain.Part {
         return state(me,id,null);
     }
     public synchronized Map<String,Object> state(PlayerPrincipal me,UUID id,String windowId){
-        PokerTable r=room(id);r.member(me.playerId());long now=System.currentTimeMillis();seen.put(me.playerId(),now);
+        PokerTable r=room(id);r.viewerName(me.playerId());long now=System.currentTimeMillis();seen.put(me.playerId(),now);
         if(windowId!=null&&!windowId.isBlank()){
             WindowState previous=windows.get(me.playerId());
             if(previous==null||!previous.token().equals(windowId)||!previous.closed())
@@ -93,7 +86,8 @@ public class PokerService implements RoomDrain.Part {
         }
         r.tick(now);sync(r);
         Map<String,Object> view=r.view(me.playerId(),now);
-        if(lounge!=null){view.put("chipBalance",escrow.loungeBalance(me.playerId()));view.put("buyIn",r.stack);}
+        if(r.spectators.containsKey(me.playerId())&&escrow!=null&&r.hand>r.confirmedHand)view.put("canTakeSeat",false);
+        if(escrow!=null){view.put("coinBalance",escrow.coinBalance(me.playerId()));view.put("buyIn",r.stack);}
         return view;
     }
     public synchronized void closeWindow(PlayerPrincipal me,UUID id,String windowId){
@@ -116,7 +110,6 @@ public class PokerService implements RoomDrain.Part {
     public synchronized Object create(PlayerPrincipal me,String name,boolean solo,int rounds,int stack){
         atCasino(me);PokerTable.require(!solo,"AI 모드는 종료됐어요. 친구들과 게임방을 만들어 주세요");if(membership.containsKey(me.playerId()))return me(me);
         refuseIfDraining();
-        if(lounge!=null)lounge.enter(me,"poker-init-"+me.playerId());
         PokerTable.require(rooms.size()<40,"게임방이 많아요. 잠시 뒤 다시 시도해 주세요");
         String title=name==null||name.isBlank()?me.nickname()+"의 포커":name.strip();PokerTable.require(title.length()<=30,"방 이름은 30자까지 가능해요");
         long now=System.currentTimeMillis();PokerTable r=new PokerTable(title,new SecureRandom(),now,false,rounds,stack);r.join(me.playerId(),me.nickname(),now);
@@ -125,13 +118,22 @@ public class PokerService implements RoomDrain.Part {
     }
     public synchronized Object join(PlayerPrincipal me,UUID id){
         atCasino(me);UUID current=membership.get(me.playerId());PokerTable.require(current==null||current.equals(id),"먼저 참여 중인 방에서 나와 주세요");
-        if(lounge!=null)lounge.enter(me,"poker-init-"+me.playerId());
         PokerTable r=room(id);PokerTable.require(!r.solo||id.equals(current),"싱글 플레이 방에는 다른 사람이 참가할 수 없어요");
         boolean seated=r.seats.stream().anyMatch(p->p.id.equals(me.playerId())&&!p.left);
         if(!seated)refuseIfDraining();
-        long now=System.currentTimeMillis();r.join(me.playerId(),me.nickname(),now);
+        boolean watching=r.spectators.containsKey(me.playerId());
+        if(watching)PokerTable.require(!r.confirming&&(escrow==null||r.hand<=r.confirmedHand),"이전 판을 저장하고 있어요. 잠시 뒤 다시 참가해 주세요");
+        long now=System.currentTimeMillis();r.join(me.playerId(),me.nickname(),now,watching);
         if(!seated&&!r.setComplete){try{sit(r,me.playerId());}catch(RuntimeException e){r.leave(me.playerId(),now);throw e;}}
+        if(watching){r.spectators.remove(me.playerId());r.touch(now);}
         membership.put(me.playerId(),id);return state(me,id);
+    }
+    public synchronized Object spectate(PlayerPrincipal me,UUID id){
+        atCasino(me);UUID current=membership.get(me.playerId());PokerTable.require(current==null||current.equals(id),"먼저 참여 중인 방에서 나와 주세요");
+        PokerTable r=room(id);PokerTable.require(!r.solo,"이 방은 관전할 수 없어요");refuseIfDraining();
+        if(r.seats.stream().anyMatch(p->p.id.equals(me.playerId())&&!p.left))return state(me,id);
+        long now=System.currentTimeMillis();r.spectators.putIfAbsent(me.playerId(),new PokerTable.Spectator(me.playerId(),me.nickname(),r.chatSequence));
+        membership.put(me.playerId(),id);r.touch(now);return state(me,id);
     }
     public synchronized Object action(PlayerPrincipal me,UUID id,long revision,String kind,Integer amount){
         PokerTable r=room(id);r.member(me.playerId());long now=System.currentTimeMillis();r.tick(now);sync(r);
@@ -146,6 +148,7 @@ public class PokerService implements RoomDrain.Part {
     public synchronized void leave(PlayerPrincipal me,UUID id){
         if(!membership.remove(me.playerId(),id))return;
         PokerTable r=rooms.get(id);seen.remove(me.playerId());windows.remove(me.playerId());if(r!=null){
+            if(r.spectators.remove(me.playerId())!=null){r.touch(System.currentTimeMillis());return;}
             r.leave(me.playerId(),System.currentTimeMillis());
             if(r.solo&&r.host==null&&r.phase.equals("playing"))r.finish(false);
             sync(r);if(r.host==null&&!r.phase.equals("playing"))close(r);
@@ -153,10 +156,10 @@ public class PokerService implements RoomDrain.Part {
     }
     public Map<String,Object> chat(PlayerPrincipal me,UUID id,String raw){
         PokerTable table;String text,name;long now=System.currentTimeMillis();
-        synchronized(this){table=room(id);PokerTable.Seat sender=table.member(me.playerId());name=sender.name;text=chatPolicy.prepare(raw);}
+        synchronized(this){table=room(id);name=table.viewerName(me.playerId());text=chatPolicy.prepare(raw);}
         String moderated=chatPolicy.moderate(me.playerId(),name,id,text,now);
         synchronized(this){
-            PokerTable.require(room(id)==table,"게임방이 종료됐어요");table.member(me.playerId());
+            PokerTable.require(room(id)==table,"게임방이 종료됐어요");table.viewerName(me.playerId());
             table.say(me.playerId(),moderated,now);
             return state(me,id);
         }
@@ -178,6 +181,9 @@ public class PokerService implements RoomDrain.Part {
         for(PokerTable r:List.copyOf(rooms.values())){
             if(r.closing){close(r);continue;}
             r.tick(now);
+            for(UUID viewer:List.copyOf(r.spectators.keySet()))if(windowClosed(viewer,now)){
+                r.spectators.remove(viewer);membership.remove(viewer,r.id);seen.remove(viewer);windows.remove(viewer);r.touch(now);
+            }
             // Keep an absent player's hand until it finishes; only then vacate the seat.
             if(!r.phase.equals("playing"))for(PokerTable.Seat p:r.seats)
                 if(!p.bot&&!p.left&&windowClosed(p.id,now)){
@@ -195,24 +201,23 @@ public class PokerService implements RoomDrain.Part {
         PokerTable.require(r.seats.stream().noneMatch(p->p.escrow!=null||p.settling),"정산 중이에요. 잠시 뒤 다시 시작해 주세요");
         Set<UUID> funded=new HashSet<>();List<CasinoEscrow.Reservation> reservations=new ArrayList<>();
         for(PokerTable.Seat p:r.seats)if(!p.left){
-            if(p.bot||escrow==null||lounge==null||escrow.loungeBalance(p.id)>=r.stack){
+            if(p.bot||escrow==null||escrow.coinBalance(p.id)>=r.stack){
                 funded.add(p.id);
-                if(!p.bot&&escrow!=null&&lounge!=null)reservations.add(new CasinoEscrow.Reservation(r.id,p.id,UUID.randomUUID(),r.stack));
+                if(!p.bot&&escrow!=null)reservations.add(new CasinoEscrow.Reservation(r.id,p.id,UUID.randomUUID(),r.stack));
             }
         }
-        PokerTable.require(funded.size()>=2,"참가 칩을 준비한 사람이 두 명 이상 필요해요. 칩 교환 후 다시 시작해 주세요");
-        PokerTable.require(!r.solo||funded.contains(r.host),"참가 칩이 부족해요. 칩 교환 후 다시 시작해 주세요");
-        if(escrow!=null&&!reservations.isEmpty())escrow.reserveSet(reservations);
+        PokerTable.require(funded.size()>=2,"참가할 냥이 있는 사람이 두 명 이상 필요해요.");
+        PokerTable.require(!r.solo||funded.contains(r.host),"참가할 냥이 부족해요.");
+        if(escrow!=null&&!reservations.isEmpty())escrow.reserveCoinSet(reservations);
         r.resetSet(funded,now);
         for(var reservation:reservations){PokerTable.Seat p=r.member(reservation.player());p.session=reservation.session();p.escrow=CasinoEscrow.key(r.id,p.id,p.session);}
-        if(lounge==null)for(PokerTable.Seat p:r.seats)if(!p.left&&!p.bot&&funded.contains(p.id)){p.session=UUID.randomUUID();sit(r,p.id);}
     }
 
-    /** 앉기: 실제 사람 좌석은 싱글 플레이에서도 공용 칩을 예치한다. */
+    /** 앉기: 실제 사람 좌석의 참가 금액을 냥으로 예치한다. */
     private void sit(PokerTable r,UUID player){
-        if(escrow==null||r.solo&&lounge==null)return;
+        if(escrow==null)return;
         PokerTable.Seat s=r.member(player);
-        if(s.escrow==null){s.escrow=lounge==null?escrow.open("poker",r.id,player,s.session,s.chips,buyIn):escrow.openLounge("poker",r.id,player,s.session,s.chips);s.confirmed=s.chips;}
+        if(s.escrow==null){s.escrow=escrow.openPokerCoin(r.id,player,s.session,s.chips);s.confirmed=s.chips;}
     }
 
     /** 판이 끝나면 확정 칩, 나간 사람은 (지금 판에 걸려 있지 않으면) 정산 */
@@ -241,6 +246,8 @@ public class PokerService implements RoomDrain.Part {
     /** Keep closing rooms until every deposit is confirmed and settled, including failed inline writes. */
     private void close(PokerTable r){
         r.closing=true;
+        for(UUID viewer:r.spectators.keySet())if(membership.remove(viewer,r.id)){seen.remove(viewer);windows.remove(viewer);}
+        r.spectators.clear();
         for(PokerTable.Seat p:r.seats)if(membership.remove(p.id,r.id)){seen.remove(p.id);windows.remove(p.id);}
         boolean playing=r.phase.equals("playing");
         if(escrow!=null&&!playing&&r.hand>r.confirmedHand){sync(r);return;}

@@ -19,7 +19,7 @@ export default function PokerRoomChat({ room, onState }) {
     finally { flight.current = false; setSending(false); }
   };
   return <section className="poker-room-chat" data-open={expanded || undefined} aria-label={t('casinoFriendsChatLog')} onKeyDown={event => { if(event.key!=='Tab')event.stopPropagation(); }}>
-    <button type="button" className="poker-chat-toggle" aria-expanded={expanded} aria-controls={`poker-chat-${room.id}`} onClick={() => setExpanded(value => !value)}>{t('casinoFriendsChat')} <span>{(room.players || []).filter(player => !player.left).length}{t('casinoFriendsPeople')}</span></button>
+    <button type="button" className="poker-chat-toggle" aria-expanded={expanded} aria-controls={`poker-chat-${room.id}`} onClick={() => setExpanded(value => !value)}>{t('casinoFriendsChat')} <span>{(room.players || []).filter(player => !player.left).length}{t('casinoFriendsPeople')}{room.spectatorCount ? ` · ${t('casinoFriendsSpectate')} ${room.spectatorCount}${t('casinoFriendsPeople')}` : ''}</span></button>
     <div id={`poker-chat-${room.id}`} className="poker-chat-content">
       <div className="poker-chat-log" ref={log} role="log" aria-label={t('casinoFriendsChatLog')} aria-live="polite" tabIndex={0} onScroll={event => { const el = event.currentTarget; stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48; }}>
         {!room.chat?.length && <p className="poker-chat-empty">{t('casinoFriendsChatEmpty')}</p>}

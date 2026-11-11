@@ -42,7 +42,7 @@ public class CoopController {
     record Ready(Boolean ready) {
     }
     record Shift(Integer minutes) {}
-    record Join(Boolean team) {}
+    record Join(Boolean team, Boolean lab) { Join(Boolean team){this(team,false);} }
 
     @GetMapping("/sites")
     Map<String, List<Map<String, Object>>> sites() {
@@ -59,7 +59,7 @@ public class CoopController {
     Map<String, Object> join(@CurrentPlayer PlayerPrincipal me, @PathVariable String siteId,
             @RequestBody(required = false) Join body) {
         return body != null && Boolean.TRUE.equals(body.team())
-                ? coop.joinTeam(me.playerId(), me.nickname(), siteId)
+                ? coop.joinTeam(me.playerId(), me.nickname(), siteId,Boolean.TRUE.equals(body.lab()))
                 : coop.join(me.playerId(), me.nickname(), siteId,1);
     }
 

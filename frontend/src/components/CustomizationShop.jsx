@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CUSTOM_ITEMS, slotItems, WEAR_SLOTS, SHOP_TABS, SWIM_TAB, tabItems, tabSlot, BARE, CLINIC_PARTS, SLOT_ICON as icons, wearPatch } from '../data/customization.js';
-import FurniturePreview from './FurniturePreview.jsx';
 import ShopPurchaseLayout from './ShopPurchaseLayout.jsx';
-import ShopCharacterPreview from './ShopCharacterPreview.jsx';
-import { shopPreviewLook } from './shopPreviewLook.js';
 import ItemIcon from './ItemIcon.jsx';
 import CATALOG, { furnitureImage, inFurnitureCategory } from '../data/catalog.js';
 import FurnitureCategoryTabs, { useFurnitureCategory } from './FurnitureCategoryTabs.jsx';
@@ -143,8 +140,6 @@ function ItemShop({ engine, player, kind, onTry }) {
       : <div className="shop-tabs">{choices.map((id) => <button key={id} className={`chip${slot === id ? ' on' : ''}`} onClick={() => { setSlot(id); if (face) setSelected(trial[id] || null); else { setSelected(null); engine.previewLook({}); } }}>{t(slotKey(id))}</button>)}</div>}
       {slot === 'hairColor' ? <HairColors engine={engine} player={player} /> : <>
       <ShopPurchaseLayout details={selected && <>
-      {slot !== 'furniture' && <ShopCharacterPreview look={shopPreviewLook(player.look, selected, trial)} closeUp={face || slot === 'hairItem'} />}
-      {slot === 'furniture' && selected && <FurniturePreview itemId={selected} />}
       {selected && (() => {
         const item = CUSTOM_ITEMS[selected], count = player.inventory[selected] || 0;
         const placed = player.house.filter((h) => h.itemId === selected).length;

@@ -215,9 +215,6 @@ app:
   casino:
     # 메인 스토리 3단계부터 선택형 카지노 탐험 미션을 노출한다.
     enabled: ${CASINO_ENABLED:true}
-    poker:
-      # 이전 COIN 예치 경로의 바이인 설정. 현재 포커는 공용 카지노 칩을 사용한다.
-      buy-in: ${POKER_BUY_IN:0}
   island:
     max-players: ${ISLAND_MAX_PLAYERS:100}
     # 섬 tick 일꾼 수 (1 = 한 줄, 예전과 같음 · 최대 4). 운영 중 /actuator/islandtuning 으로도 바꿈 (재시작 때 이 값으로)
