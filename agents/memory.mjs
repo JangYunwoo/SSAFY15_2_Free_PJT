@@ -7,13 +7,17 @@
 //  정확한 사실(돈 · 자산 · 스토리)은 기억에 기대지 않고 원장에서 다시 읽는다. 민감한 말은 서버가 저장하지 않는다.
 // ============================================================
 
+import { QueueMeter, RetryClock } from './core/rate-gate.mjs';
+
 const SUBJECT = /^[a-z][a-z0-9_.:-]{0,79}$/;
 
 export class MemoryClient {
-  constructor({ api, log = () => {}, maxQueue = 200 } = {}) {
+  constructor({ api, log = () => {}, maxQueue = 200, now = () => Date.now() } = {}) {
     Object.assign(this, { api, log, maxQueue });
     this.queue = [];
     this.sending = null;
+    this.meter = new QueueMeter({ now });
+    this.clock = new RetryClock({ now });
   }
 
   remember(kind, { origin = 'direct', subject, content, counterpartName = null, importance = 3, facts = null } = {}) {
@@ -22,17 +26,24 @@ export class MemoryClient {
     if (counterpartName) body.counterpartName = String(counterpartName).slice(0, 30);
     if (facts) body.facts = facts;
     this.queue.push(body);
-    if (this.queue.length > this.maxQueue) this.queue.shift();
+    this.meter.enqueued(body);
+    if (this.queue.length > this.maxQueue) { this.queue.shift(); this.meter.drop(); }
     return true;
   }
 
   async flush() {
     if (this.sending) return this.sending;
+    if (!this.clock.ready()) return false; // 429 대기 중
     this.sending = (async () => {
       while (this.queue.length) {
-        const res = await this.api('POST', '/api/v1/agent/memories', this.queue[0]).catch(() => null);
-        if (!res || res.status === 429 || res.status >= 500) return false;
+        const body = this.queue[0];
+        this.meter.attempt([body]);
+        const res = await this.api('POST', '/api/v1/agent/memories', body).catch(() => null);
+        if (res?.status === 429) { this.clock.limited(res); return false; }
+        if (!res || res.status >= 500) return false;
+        this.clock.ok();
         this.queue.shift();
+        this.meter.sent([body]);
       }
       return true;
     })();

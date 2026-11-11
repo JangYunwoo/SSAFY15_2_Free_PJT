@@ -2,7 +2,8 @@
 // ctx 는 Life (api · wander · travelAndWait · step · log). 시작 인자 plan = { runId, questCode, title, checkpoints:[{ code, position }] }
 // 서버 원장이 진행을 판정한다: 체크포인트 도착 POST · 상세 GET · 보상 받기 POST (모두 멱등 키).
 import { failureCodeOf } from '../telemetry.mjs';
-import { SkillError, backoffMs } from './skill.mjs';
+import { SkillError, backoffMs, rateLimitDelayMs } from './skill.mjs';
+import { retryAfterMsOf } from '../core/rate-gate.mjs';
 
 export const questSkill = Object.freeze({
   id: 'quest',
@@ -32,7 +33,7 @@ export const questSkill = Object.freeze({
       const result = await ctx.api('POST', `/api/v1/quest-runs/${plan.runId}/checkpoints/${encodeURIComponent(checkpoint.code)}`,
         { x: ctx.wander.x, z: ctx.wander.z }, { idem: true });
       // 409: 이미 도착 처리됨 (재시작 · 재전송) → 도착한 것으로 본다
-      if (!result?.ok && result?.status !== 409) throw new SkillError(failureCodeOf(result), `${checkpoint.code} 도착 실패`);
+      if (!result?.ok && result?.status !== 409) throw new SkillError(failureCodeOf(result), `${checkpoint.code} 도착 실패`, { retryAfterMs: retryAfterMsOf(result) });
       run.i++; run.reached++;
       return;
     }
@@ -40,7 +41,7 @@ export const questSkill = Object.freeze({
     if (detail?.json?.status === 'READY_TO_CLAIM') {
       const claimed = await ctx.api('POST', `/api/v1/quest-runs/${plan.runId}/claim`, undefined, { idem: true });
       if (claimed?.ok) { run.coins = Number(claimed.json?.grantedCoins) || 0; run.claimed = true; }
-      else if (claimed?.status !== 409) throw new SkillError(failureCodeOf(claimed), '보상 받기 실패');
+      else if (claimed?.status !== 409) throw new SkillError(failureCodeOf(claimed), '보상 받기 실패', { retryAfterMs: retryAfterMsOf(claimed) });
     }
     run.finished = true;
   },
@@ -51,7 +52,11 @@ export const questSkill = Object.freeze({
   /** 이동 실패는 한 번 다시, 서버 · 네트워크 오류는 백오프. 그 밖(위치 없음 · 조건 바뀜)은 멈추고 다음 확인 때 다시 계획 */
   recover(error, ctx, run) {
     if (!run) return { retry: false };
-    if (['SERVER_ERROR', 'NETWORK', 'TIMEOUT', 'RATE_LIMITED'].includes(error.code)) return { retry: true, delayMs: backoffMs((run.retries = run.retries + 1)) };
+    // 429 는 서버가 준 대기시간보다 일찍 다시 보내지 않는다 (1 · 2 · 4초 재시도가 같은 분 안에 쓰기 제한을 다시 두드렸다)
+    if (['SERVER_ERROR', 'NETWORK', 'TIMEOUT', 'RATE_LIMITED'].includes(error.code)) {
+      const delayMs = backoffMs((run.retries = run.retries + 1));
+      return { retry: true, delayMs: error.code === 'RATE_LIMITED' ? rateLimitDelayMs(error, delayMs) : delayMs };
+    }
     if (error.code === 'TRAVEL_FAILED' && run.retries < 1) { run.retries++; return { retry: true, delayMs: 2000 }; }
     run.failure = error.code;
     return { retry: false };
