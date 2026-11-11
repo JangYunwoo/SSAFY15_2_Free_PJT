@@ -29,15 +29,25 @@ const geoCache = {};
 // 땅에 깐 얇고 넓은 판 (Merger.box 가 윗면을 잘게 나눔): 두께 FLAT_H 이하 · 한 변이 FLAT_SPLIT 칸 넘음 · 밑면이 땅에서 FLAT_GROUND 안
 export const FLAT_H = 0.2, FLAT_SPLIT = 1, FLAT_GROUND = 0.3;
 const niCache = new WeakMap();
-const EMPTY = new Float32Array(0);
+const EMPTY = new Float32Array(0), EMPTY_I = new Uint32Array(0);
 // Float32Array 를 그대로 읽어도 되는 속성 (섞이지 않음 · 정규화 안 됨 · 칸 수 맞음)
 const plainAttr = (a, k) => a && !a.isInterleavedBufferAttribute && !a.normalized && a.itemSize === k && a.array instanceof Float32Array;
 const nonIndexed = (g) => { if (!g.index) return g; let n = niCache.get(g); if (!n) { n = g.toNonIndexed(); niCache.set(g, n); } return n; };
+// 펼친(non-indexed) 도형 + 원래 인덱스 도형을 짝으로 (인덱스 Merger 는 짝을 써서 정점을 공유 · 값은 펼친 것과 같음)
+export const withIndexedTwin = (g) => { const flat = g.toNonIndexed(); flat.userData.indexedTwin = g; return flat; };
+// 인덱스 Merger: 섬을 짓는 동안(World 생성자)만 켬 → 같은 정점을 한 번만 계산 · 저장 (섬 정점의 2/3 가 중복이었음)
+//  건물 안 · 미니게임 · 그 밖의 Merger 는 그대로 펼친 지오메트리 (mergeGeometries 는 인덱스 있는 것 · 없는 것을 섞어 합치지 못함)
+let indexDefault = false;
+export function setMergerIndexing(on) { const was = indexDefault; indexDefault = !!on; return was; }
 export class Merger {
   // round: 상자 모서리를 둥글게 (동글서울 그림체). 아주 많은 작은 조각(다리 상판)은 false
   // 정점은 처음부터 Float32Array 에 씀 (예전 JS 배열 push → 마지막에 Float32Array 로 복사: 섬 짓기의 1/3)
   //  계산 순서는 three 의 applyMatrix4 · applyMatrix3 · normalize 와 같아서 결과 정점이 비트 단위로 같음
-  constructor({ round = true } = {}) { this.n = 0; this.cap = 0; this.P = this.N = this.UV = this.C = this.L = EMPTY; this.anyLit = false; this.round = round; this.litNow = 0; }
+  //  indexed: 같은 정점을 공유하는 인덱스 지오메트리로 (기본은 setMergerIndexing 으로 켠 동안만) · 펼치면 예전과 비트 단위로 같음
+  constructor({ round = true, indexed = indexDefault } = {}) {
+    this.n = 0; this.cap = 0; this.P = this.N = this.UV = this.C = this.L = EMPTY; this.anyLit = false; this.round = round; this.litNow = 0;
+    this.indexed = indexed; this.I = EMPTY_I; this.ni = 0; this.flatN = 0; // flatN: 펼쳤을 때 정점 수 (창문 불빛 난수가 씀 · 인덱스여도 같은 값)
+  }
   get pos() { return this.P.subarray(0, this.n * 3); }
   get lit() { return this.L.subarray(0, this.n); }
   grow(need) {
@@ -45,10 +55,43 @@ export class Merger {
     const cap = Math.max(need, this.cap * 2, 1024), more = (a, k) => { const b = new Float32Array(cap * k); b.set(a.subarray(0, this.n * k)); return b; };
     this.P = more(this.P, 3); this.N = more(this.N, 3); this.UV = more(this.UV, 2); this.C = more(this.C, 3); this.L = more(this.L, 1); this.cap = cap;
   }
+  growIndex(need) {
+    if (need <= this.I.length) return;
+    const b = new Uint32Array(Math.max(need, this.I.length * 2, 1024)); b.set(this.I.subarray(0, this.ni)); this.I = b;
+  }
   add(geom, color, matrix) {
-    const g = nonIndexed(geom);
-    const p = g.attributes.position, nm = g.attributes.normal, u = g.attributes.uv, count = p.count;
-    if (!plainAttr(p, 3) || !plainAttr(nm, 3) || (u && !plainAttr(u, 2))) return this.addSlow(p, nm, u, color, matrix);
+    if (this.indexed) {
+      // 인덱스 도형(또는 펼친 도형의 짝)이면 그 정점만 계산하고 인덱스를 이어 붙임 · 아니면 펼친 그대로 + 차례 인덱스
+      const src = geom.index ? geom : geom.userData.indexedTwin;
+      if (src && src.index) {
+        const sp = src.attributes.position, sn = src.attributes.normal, su = src.attributes.uv;
+        if (plainAttr(sp, 3) && plainAttr(sn, 3) && (!su || plainAttr(su, 2))) {
+          const base = this.n, idx = src.index.array, m = idx.length;
+          this.writeVerts(sp, sn, su, color, matrix);
+          this.growIndex(this.ni + m);
+          const I = this.I; let o = this.ni;
+          for (let i = 0; i < m; i++) I[o++] = idx[i] + base;
+          this.ni = o; this.flatN += m;
+          return this;
+        }
+      }
+      const g = nonIndexed(geom), base = this.n, count = g.attributes.position.count;
+      this.addFlat(g, color, matrix);
+      this.growIndex(this.ni + count);
+      for (let i = 0; i < count; i++) this.I[this.ni++] = base + i;
+      return this;
+    }
+    return this.addFlat(nonIndexed(geom), color, matrix);
+  }
+  addFlat(g, color, matrix) {
+    const p = g.attributes.position, nm = g.attributes.normal, u = g.attributes.uv;
+    if (!plainAttr(p, 3) || !plainAttr(nm, 3) || (u && !plainAttr(u, 2))) { this.flatN += p.count; return this.addSlow(p, nm, u, color, matrix); }
+    this.flatN += p.count;
+    return this.writeVerts(p, nm, u, color, matrix);
+  }
+  // 정점 count 개를 행렬로 옮겨 뒤에 씀 (Float32Array 속성만)
+  writeVerts(p, nm, u, color, matrix) {
+    const count = p.count;
     soft(color, _c);
     _n.getNormalMatrix(matrix);
     this.grow(this.n + count);
@@ -75,11 +118,13 @@ export class Merger {
   }
   // 다른 Merger 의 정점을 뒤에 이어 붙임 (메시 하나로)
   append(o) {
+    if (this.indexed !== o.indexed) throw new Error('Merger.append: indexed 가 같아야 함');
     this.grow(this.n + o.n);
     const n = this.n, k = o.n;
     this.P.set(o.P.subarray(0, k * 3), n * 3); this.N.set(o.N.subarray(0, k * 3), n * 3); this.UV.set(o.UV.subarray(0, k * 2), n * 2);
     this.C.set(o.C.subarray(0, k * 3), n * 3); this.L.set(o.L.subarray(0, k), n);
-    this.n += k; this.anyLit ||= o.anyLit;
+    if (this.indexed) { this.growIndex(this.ni + o.ni); for (let i = 0; i < o.ni; i++) this.I[this.ni++] = o.I[i] + n; }
+    this.n += k; this.flatN += o.flatN; this.anyLit ||= o.anyLit;
     return this;
   }
   // 섞인(interleaved) · 정규화된 속성 같은 드문 경우: three 로 하나씩 읽음
@@ -116,7 +161,7 @@ export class Merger {
   // 밤에 불 켜지는 창 판 (창틀 없음 · 빌딩 유리 커튼월 창 줄): 정점 lit = 1 + 창마다 정한 난수 → 셰이더가 창 하나를 통째로 켜고 끔
   //  (예전엔 셰이더가 월드 좌표 격자 칸마다 켜짐을 정해서 칸 경계에 걸친 창이 중간에 잘려 보였음)
   glow(w, h, d, color, x = 0, y = 0, z = 0, ry = 0) {
-    this.litNow = 1 + litSeed(x, y, z, this.n * 3);
+    this.litNow = 1 + litSeed(x, y, z, this.flatN * 3);
     this.box(w, h, d, color, x, y, z, ry, 0, 0, true);
     this.litNow = 0;
     return this;
@@ -130,7 +175,7 @@ export class Merger {
     //  1칸 격자로 휘는 땅 밑으로 들어감 → 시점을 낮추면 판 위로 땅이 비쳐 보였음 (처짐 ≈ uCurve · (판 깊이 / 2)²)
     if (!rx && !rz && Math.abs(h) <= FLAT_H && Math.max(Math.abs(w), Math.abs(d)) > FLAT_SPLIT && y - Math.abs(h) / 2 < FLAT_GROUND) {
       const sx = Math.max(1, Math.ceil(Math.abs(w) / FLAT_SPLIT)), sz = Math.max(1, Math.ceil(Math.abs(d) / FLAT_SPLIT)), key = `flat${sx}_${sz}`;
-      geoCache[key] ||= new THREE.BoxGeometry(1, 1, 1, sx, 1, sz).toNonIndexed();
+      geoCache[key] ||= withIndexedTwin(new THREE.BoxGeometry(1, 1, 1, sx, 1, sz));
       _m.compose(_v.set(x, y, z), _q, _s.set(w, h, d));
       return this.add(geoCache[key], color, _m);
     }
@@ -138,14 +183,14 @@ export class Merger {
       _m.compose(_v.set(x, y, z), _q, _s.set(1, 1, 1));
       return this.add(rbox(Math.abs(w), Math.abs(h), Math.abs(d)), color, _m);
     }
-    geoCache.box ||= new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
+    geoCache.box ||= withIndexedTwin(new THREE.BoxGeometry(1, 1, 1));
     _m.compose(_v.set(x, y, z), _q, _s.set(w, h, d));
     return this.add(geoCache.box, color, _m);
   }
   cyl(rt, rb, h, color, x = 0, y = 0, z = 0, seg = 8, sx = 1, sz = 1) {
     const sg = seg >= 6 ? Math.max(seg, 18) : seg; // 둥근 기둥은 매끈하게
     const key = `c${rt}_${rb}_${sg}`;
-    geoCache[key] ||= new THREE.CylinderGeometry(rt, rb, 1, sg).toNonIndexed();
+    geoCache[key] ||= withIndexedTwin(new THREE.CylinderGeometry(rt, rb, 1, sg));
     _m.compose(_v.set(x, y, z), _q.identity(), _s.set(sx, h, sz));
     return this.add(geoCache[key], color, _m);
   }
@@ -157,7 +202,7 @@ export class Merger {
   sphere(r, color, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) {
     // 작은 공(화분 꽃 · 장식 구슬)은 성기게: 삼각형 352 → 140
     const small = r * Math.max(sx, sy, sz) < 0.15, key = small ? 'sphS' : 'sph';
-    geoCache[key] ||= (small ? new THREE.SphereGeometry(1, 10, 8) : new THREE.SphereGeometry(1, 16, 12)).toNonIndexed();
+    geoCache[key] ||= withIndexedTwin(small ? new THREE.SphereGeometry(1, 10, 8) : new THREE.SphereGeometry(1, 16, 12));
     _m.compose(_v.set(x, y, z), _q.identity(), _s.set(r * sx, r * sy, r * sz));
     return this.add(geoCache[key], color, _m);
   }
@@ -188,6 +233,7 @@ export class Merger {
     g.setAttribute('uv', new THREE.BufferAttribute(this.UV.slice(0, n * 2), 2));
     g.setAttribute('color', new THREE.BufferAttribute(this.C.slice(0, n * 3), 3));
     if (this.anyLit) g.setAttribute('lit', new THREE.BufferAttribute(this.L.slice(0, n), 1));
+    if (this.indexed) g.setIndex(new THREE.BufferAttribute(n <= 65536 ? Uint16Array.from(this.I.subarray(0, this.ni)) : this.I.slice(0, this.ni), 1));
     g.computeBoundingSphere();
     return g;
   }
