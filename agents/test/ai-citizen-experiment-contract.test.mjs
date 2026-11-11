@@ -1,0 +1,110 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  loadContract,
+  loadFixture,
+  runDryRun,
+  validateComparison,
+  validateContract,
+  validateFixture,
+  validateTrace,
+} from '../ai-citizen/experiments/dry-run.mjs';
+
+const contract = loadContract();
+const fixture = (name) => loadFixture(name);
+const copy = (value) => JSON.parse(JSON.stringify(value));
+const codes = (result) => result.errors.map((error) => error.code);
+
+test('experiment-contract-v1은 기계 판독 가능하고 성공 기준 7개를 고정한다', () => {
+  const result = validateContract(contract);
+  assert.equal(result.valid, true, JSON.stringify(result.errors));
+  assert.equal(contract.successCriteria.length, 7);
+  assert.equal(new Set(contract.successCriteria.map((item) => item.id)).size, 7);
+});
+
+test('주거용 소유권 증명 공백을 실제 E2E 차단 조건으로 기록한다', () => {
+  assert.deepEqual(contract.homeCompletion.acceptedPropertyClasses, ['HOME', 'APARTMENT', 'OFFICETEL']);
+  assert.equal(contract.homeCompletion.implementationGate, 'TBD_BLOCKING');
+  assert.match(contract.homeCompletion.implementationGap, /모든 활성 PROPERTY/);
+});
+
+test('Fixture A와 B의 shortfall은 각각 500과 1100이다', () => {
+  assert.equal(validateFixture(contract, fixture('fixture-a-initial-shortfall.json')).valid, true);
+  assert.equal(validateFixture(contract, fixture('fixture-b-price-shortfall.json')).valid, true);
+});
+
+test('정상 trace는 가격 변경, stale 차단, 새 판단, action→result→nextDecision을 연결한다', () => {
+  const result = validateTrace(contract, fixture('fixture-d-success-trace.json'));
+  assert.equal(result.valid, true, JSON.stringify(result.errors));
+});
+
+test('가격 변경 trace는 첫 판단 뒤 가격 변경, precheck 전 변경, 새 decisionId를 요구한다', () => {
+  const result = validateTrace(contract, fixture('fixture-c-replan-trace.json'));
+  assert.equal(result.valid, true, JSON.stringify(result.errors));
+});
+
+test('잘못된 shortfall을 거절한다', () => {
+  const bad = copy(fixture('fixture-d-success-trace.json'));
+  bad.trace.events.find((event) => event.eventType === 'SNAPSHOT_OBSERVED' && event.targetPrice === 2600).shortfall = 500;
+  assert.ok(codes(validateTrace(contract, bad)).includes('WRONG_SHORTFALL'));
+});
+
+test('필수 이벤트 누락과 결과 없는 성공을 거절한다', () => {
+  const result = validateTrace(contract, fixture('fixture-e-missing-event.json'));
+  assert.equal(result.valid, false);
+  assert.ok(codes(result).includes('ACTION_RESULT_MISSING'));
+});
+
+test('오래된 계획이 ACTION_STARTED 되면 거절한다', () => {
+  const bad = copy(fixture('fixture-d-success-trace.json'));
+  bad.trace.events.push({
+    eventType: 'ACTION_STARTED', eventAt: '2026-11-11T00:00:07.500Z', decisionId: 'decision-old', planId: 'plan-old', actionKey: 'action-old',
+  });
+  bad.trace.events.sort((a, b) => Date.parse(a.eventAt) - Date.parse(b.eventAt));
+  assert.ok(codes(validateTrace(contract, bad)).includes('STALE_PLAN_EXECUTED'));
+});
+
+test('가격 변경 뒤 decisionId 재사용을 거절한다', () => {
+  const bad = copy(fixture('fixture-d-success-trace.json'));
+  const decisions = bad.trace.events.filter((event) => event.eventType === 'DECISION_COMPLETED');
+  decisions[1].decisionId = decisions[0].decisionId;
+  assert.ok(codes(validateTrace(contract, bad)).includes('DECISION_ID_REUSED'));
+});
+
+test('같은 actionKey의 ACTION_STARTED 중복을 거절한다', () => {
+  const result = validateTrace(contract, fixture('fixture-f-duplicate-action.json'));
+  assert.equal(result.valid, false);
+  assert.ok(codes(result).includes('DUPLICATE_ACTION'));
+});
+
+test('next plan 누락을 거절한다', () => {
+  const bad = copy(fixture('fixture-d-success-trace.json'));
+  bad.trace.events = bad.trace.events.filter((event) => event.eventType !== 'NEXT_PLAN_CREATED');
+  assert.ok(codes(validateTrace(contract, bad)).includes('NEXT_PLAN_MISSING'));
+});
+
+test('같은 실험 trace에 다른 모델 조건이 섞이면 거절한다', () => {
+  const bad = copy(fixture('fixture-d-success-trace.json'));
+  bad.trace.events[3].modelVersion = 'different-model';
+  assert.ok(codes(validateTrace(contract, bad)).includes('CONDITION_GROUP_MISMATCH'));
+});
+
+test('local과 RunPod 입력 조건이 다르면 비교 불가능이다', () => {
+  const result = validateComparison(contract, fixture('fixture-g-runpod-mismatch.json'));
+  assert.equal(result.valid, false);
+  assert.ok(codes(result).includes('COMPARISON_CONDITION_MISMATCH'));
+});
+
+test('local과 RunPod가 환경 외 동일 조건이면 비교 가능하다', () => {
+  const comparison = copy(fixture('fixture-g-runpod-mismatch.json'));
+  comparison.comparison.runpod = { ...comparison.comparison.local, executionEnvironment: 'runpod' };
+  const result = validateComparison(contract, comparison);
+  assert.equal(result.valid, true, JSON.stringify(result.errors));
+});
+
+test('전체 드라이런은 기대한 성공·실패 fixture를 모두 판정하고 외부 호출은 0이다', () => {
+  const result = runDryRun();
+  assert.equal(result.verdict, 'PASS', JSON.stringify(result));
+  assert.ok(result.fixtures.every((item) => item.expectationMet));
+  assert.deepEqual(result.sideEffects, { llmCalls: 0, gameApiCalls: 0, databaseWrites: 0, runPodCalls: 0 });
+});

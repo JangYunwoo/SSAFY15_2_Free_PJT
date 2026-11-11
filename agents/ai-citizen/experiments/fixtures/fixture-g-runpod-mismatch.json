@@ -1,0 +1,40 @@
+{
+  "fixtureId": "G",
+  "kind": "environmentComparison",
+  "expectedValid": false,
+  "expectedCodes": [
+    "COMPARISON_CONDITION_MISMATCH"
+  ],
+  "comparison": {
+    "local": {
+      "executionEnvironment": "local",
+      "modelVersion": "qwen3:8b",
+      "snapshotFixtureDigest": "sha256:fixture-d",
+      "promptVersion": "home-planner-prompt-v5",
+      "inputSchemaVersion": "home-planner-input-v1",
+      "outputSchemaVersion": "home-plan-v1",
+      "temperature": 0,
+      "seed": 42,
+      "think": false,
+      "maxOutputTokens": 400,
+      "timeoutMs": 60000,
+      "retryCount": 1,
+      "concurrencyPattern": "1,10,30,100"
+    },
+    "runpod": {
+      "executionEnvironment": "runpod",
+      "modelVersion": "qwen3:8b",
+      "snapshotFixtureDigest": "sha256:different-fixture",
+      "promptVersion": "home-planner-prompt-v5",
+      "inputSchemaVersion": "home-planner-input-v1",
+      "outputSchemaVersion": "home-plan-v1",
+      "temperature": 0,
+      "seed": 42,
+      "think": false,
+      "maxOutputTokens": 400,
+      "timeoutMs": 60000,
+      "retryCount": 1,
+      "concurrencyPattern": "1,10,30,100"
+    }
+  }
+}
