@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { releaseRenderer } from '../game/webglGuard.js';
 import { loadGlb, fitBody, toonify, templateWheels } from '../game/myVehicle.js';
 import { applyWheelChoice } from '../game/wheelChoice.js';
 import { DEFAULT_LOOK } from '../game/car.js';
@@ -122,8 +123,7 @@ export default function VehiclePreview({ url, height = 280, fit = 'car', appeara
           mats.forEach((m) => { m?.map?.dispose?.(); m?.dispose?.(); });
         }
       });
-      renderer.dispose();
-      renderer.domElement.remove();
+      releaseRenderer(renderer);
     };
   }, [url, height, fit, t]);
 

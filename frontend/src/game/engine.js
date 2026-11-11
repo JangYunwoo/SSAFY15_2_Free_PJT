@@ -191,6 +191,7 @@ import { friendMapPlaces, refreshFriendTarget, friendBlink } from './friendMap.j
 import { stickKeys } from './joystick.js';
 import { vehicleCamYaw } from './vehicleCamera.js';
 import { PeopleToasts } from './peopleToasts.js';
+import { guardMainContext } from './webglGuard.js';
 
 // 걸어서 못 건너는 섬 (id = 그 섬 선착장 id) · 섬 ↔ 본토 길 안내는 선착장 · 수상택시를 거친다 (islandRoute.js)
 const NODEUL_SITE = LANDMARKS.find((l) => l.id === 'nodeul');
@@ -233,6 +234,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
 
   // ---------- 렌더러 ----------
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  const unguardContext = guardMainContext(canvas); // WebGL 연결이 끊기면 하얀 화면에 멈추지 않고 다시 불러옴 (webglGuard.js)
   // 고해상도(2배) 화면에서 2배로 그리면 픽셀이 4배 + 안티앨리어싱 → GPU가 버거움. 1.5배면 충분히 선명함
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
   renderer.shadowMap.enabled = true; // 월드: 내 주변(SHADOW_R)만 해 그림자 · 미니게임 무대도 그림자
@@ -6692,7 +6694,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       offCasinoPointer(); cancelCanvasDrag();
       canvas.removeEventListener('pointercancel', onUp); canvas.removeEventListener('lostpointercapture', cancelCanvasDrag); canvas.removeEventListener('contextmenu', onCtx);
       mm.removeEventListener('wheel', mmWheel); mm.removeEventListener('pointerdown', mmDown); mm.removeEventListener('pointermove', mmMove); mm.removeEventListener('pointerup', mmUp); mm.removeEventListener('pointercancel', mmCancel);
-      renderer.dispose();
+      unguardContext(); renderer.dispose();
       for (const game of Object.values(games)) game.dispose?.();
     },
   };
