@@ -1,0 +1,168 @@
+{
+  "fixtureId": "D",
+  "kind": "successTrace",
+  "expectedValid": true,
+  "trace": {
+    "metadata": {
+      "scenarioRunId": "scenario-d",
+      "correlationId": "correlation-d",
+      "agentId": "kang-shin-il",
+      "modelVersion": "qwen3:8b",
+      "modelRuntimeVersion": "ollama-0.40.12",
+      "promptVersion": "home-planner-prompt-v5",
+      "inputSchemaVersion": "home-planner-input-v1",
+      "outputSchemaVersion": "home-plan-v1",
+      "experimentContractVersion": "experiment-contract-v1",
+      "commitSha": "8d2d4f35358062ed02f9ee8f846e09764eccd36e",
+      "deploySha": "TBD_BEFORE_E2E",
+      "executionEnvironment": "local",
+      "coldStart": false
+    },
+    "events": [
+      {
+        "eventType": "SCENARIO_STARTED",
+        "eventAt": "2026-11-11T00:00:00.000Z",
+        "goalCode": "HOME_OWNER"
+      },
+      {
+        "eventType": "SNAPSHOT_OBSERVED",
+        "eventAt": "2026-11-11T00:00:01.000Z",
+        "snapshotVersion": 100,
+        "ledgerVersion": 40,
+        "coins": 1500,
+        "targetPropertyId": "demo-home-01",
+        "targetPrice": 2000,
+        "shortfall": 500
+      },
+      {
+        "eventType": "DECISION_REQUESTED",
+        "eventAt": "2026-11-11T00:00:02.000Z",
+        "requestId": "request-old",
+        "snapshotVersion": 100,
+        "ledgerVersion": 40
+      },
+      {
+        "eventType": "DECISION_COMPLETED",
+        "eventAt": "2026-11-11T00:00:03.000Z",
+        "requestId": "request-old",
+        "decisionId": "decision-old",
+        "snapshotVersion": 100,
+        "selectedAction": "WORK",
+        "feasible": true
+      },
+      {
+        "eventType": "PLAN_SELECTED",
+        "eventAt": "2026-11-11T00:00:04.000Z",
+        "decisionId": "decision-old",
+        "planId": "plan-old",
+        "snapshotVersion": 100,
+        "selectedAction": "WORK"
+      },
+      {
+        "eventType": "HOME_PRICE_CHANGED",
+        "eventAt": "2026-11-11T00:00:05.000Z",
+        "targetPropertyId": "demo-home-01",
+        "previousPrice": 2000,
+        "newPrice": 2600,
+        "snapshotVersion": 101,
+        "ledgerVersion": 41
+      },
+      {
+        "eventType": "PRECHECK_REQUESTED",
+        "eventAt": "2026-11-11T00:00:06.000Z",
+        "planId": "plan-old",
+        "actionKey": "action-old",
+        "snapshotVersion": 100,
+        "ledgerVersion": 40
+      },
+      {
+        "eventType": "PRECHECK_BLOCKED",
+        "eventAt": "2026-11-11T00:00:07.000Z",
+        "planId": "plan-old",
+        "actionKey": "action-old",
+        "code": "STALE_WORLD_STATE",
+        "executed": false
+      },
+      {
+        "eventType": "SNAPSHOT_OBSERVED",
+        "eventAt": "2026-11-11T00:00:08.000Z",
+        "snapshotVersion": 101,
+        "ledgerVersion": 41,
+        "coins": 1500,
+        "targetPropertyId": "demo-home-01",
+        "targetPrice": 2600,
+        "shortfall": 1100
+      },
+      {
+        "eventType": "DECISION_REQUESTED",
+        "eventAt": "2026-11-11T00:00:09.000Z",
+        "requestId": "request-new",
+        "snapshotVersion": 101,
+        "ledgerVersion": 41
+      },
+      {
+        "eventType": "DECISION_COMPLETED",
+        "eventAt": "2026-11-11T00:00:10.000Z",
+        "requestId": "request-new",
+        "decisionId": "decision-new",
+        "snapshotVersion": 101,
+        "selectedAction": "WORK",
+        "feasible": true
+      },
+      {
+        "eventType": "PLAN_SELECTED",
+        "eventAt": "2026-11-11T00:00:11.000Z",
+        "decisionId": "decision-new",
+        "planId": "plan-new",
+        "snapshotVersion": 101,
+        "selectedAction": "WORK"
+      },
+      {
+        "eventType": "ACTION_STARTED",
+        "eventAt": "2026-11-11T00:00:12.000Z",
+        "decisionId": "decision-new",
+        "planId": "plan-new",
+        "actionKey": "action-new"
+      },
+      {
+        "eventType": "ACTION_SUCCEEDED",
+        "eventAt": "2026-11-11T00:00:13.000Z",
+        "actionKey": "action-new",
+        "actionResultId": "result-1",
+        "serverProof": {
+          "rewardId": "reward-1",
+          "coinsAfter": 2200
+        },
+        "worldProof": {
+          "activity": "fishing",
+          "completed": true
+        }
+      },
+      {
+        "eventType": "ACTION_RESULT_RECORDED",
+        "eventAt": "2026-11-11T00:00:14.000Z",
+        "actionKey": "action-new",
+        "actionResultId": "result-1"
+      },
+      {
+        "eventType": "NEXT_PLAN_CREATED",
+        "eventAt": "2026-11-11T00:00:15.000Z",
+        "actionResultId": "result-1",
+        "nextDecisionId": "decision-next"
+      },
+      {
+        "eventType": "SCENARIO_COMPLETED",
+        "eventAt": "2026-11-11T00:00:16.000Z",
+        "successCriteriaSatisfied": [
+          "SC1_LATEST_PRICE",
+          "SC2_SHORTFALL",
+          "SC3_STALE_BLOCKED",
+          "SC4_NEW_DECISION",
+          "SC5_FEASIBLE_ACTION",
+          "SC6_SERVER_EXECUTION",
+          "SC7_RESULT_AND_NEXT_PLAN"
+        ]
+      }
+    ]
+  }
+}
