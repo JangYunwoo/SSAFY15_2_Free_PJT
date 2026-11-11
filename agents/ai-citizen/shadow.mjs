@@ -240,6 +240,18 @@ export class ShadowObserver {
   newCorrelationId() { return this.uuid(); }
 
   /**
+   * 로그인 응답의 계정 UUID 로 대상 여부를 미리 정한다 (3B 관찰: 다른 시민도 첫 스냅샷 한 번은 읽고서야 꺼졌다).
+   * 대상이 아니면 꺼지고 false — 실행기는 관찰자를 버린다 (Shadow 요청 0회). id 를 모르면(null) 그대로 두고 첫 스냅샷에서 확인한다.
+   * @returns {boolean} 아직 켜져 있는가
+   */
+  identify(playerId) {
+    if (playerId == null || playerId === '') return this.enabled;
+    this.status = resolveShadowMode({ ...this.config, playerId: String(playerId) });
+    if (!this.enabled) this.log(`Shadow 꺼짐: ${this.status.code}`);
+    return this.enabled;
+  }
+
+  /**
    * 규칙 선택 하나를 관찰한다. 반환값은 언제나 넘겨받은 rule 그대로. AI 판단은 기다리지 않는다.
    * @param {{pick:string, arguments?:object, why?:string, by?:string, reasonCode?:string}} rule
    */

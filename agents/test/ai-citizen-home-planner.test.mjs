@@ -416,3 +416,25 @@ test('재점검: 이유의 숫자는 입력 값이어야 한다 (돈이 충분�
   assert.equal(reasonGrounded(null, rich), null);
   assert.ok(!messagesOf(input(1500, 2000))[0].content.includes('500냥'), '프롬프트 예시에 베낄 숫자가 없다');
 });
+
+test('3B 관찰 수정: 텃밭 · 가게 같은 부동산만 있으면(residentialHomes 0) 집 마련 목표는 아직 진행 중', () => {
+  const s = snapshotOf({ coins: 1500, homes: 1 });
+  s.economy.residentialHomes = 0;
+  const i = buildPlannerInput({ snapshot: s, properties: [home('T', 2600), home('ALT', 5000)], card, targetHomeId: 'T', now: NOW });
+  assert.equal(i.economy.homesOwned, 0);
+  assert.equal(i.shortfall, 1100);
+  assert.ok(i.availableActions.includes('WORK'));
+  assert.equal(gate(i, plan({ selectedAction: 'REPORT_RESULT', arguments: { status: 'DONE' }, reasonSummary: '목표 집을 이미 마련했다' })).executed, false);
+  assert.notEqual(gate(i, plan({ selectedAction: 'REPORT_RESULT', arguments: { status: 'DONE' }, reasonSummary: '목표 집을 이미 마련했다' })).code, 'DRY_RUN',
+    '사는 집이 없는데 완료 보고는 거절');
+});
+
+test('3B 관찰 수정: 사는 집이 있으면(residentialHomes 1) 완료 · 서버에 칸이 없으면 예전처럼 homes 로 판단', () => {
+  const done = snapshotOf({ coins: 1500, homes: 2 });
+  done.economy.residentialHomes = 1;
+  const a = buildPlannerInput({ snapshot: done, properties: [home('T', 2600)], card, targetHomeId: 'T', now: NOW });
+  assert.equal(a.economy.homesOwned, 1);
+  assert.deepEqual(a.availableActions, ['REPORT_RESULT']);
+  const legacy = buildPlannerInput({ snapshot: snapshotOf({ coins: 1500, homes: 1 }), properties: [home('T', 2600)], card, targetHomeId: 'T', now: NOW });
+  assert.equal(legacy.economy.homesOwned, 1, 'residentialHomes 가 없는 예전 서버');
+});

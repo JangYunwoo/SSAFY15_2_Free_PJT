@@ -424,6 +424,8 @@ class Agent {
       r = await this.http('POST', '/api/v1/auth/login', { loginId, password: this.password });
       if (!r.ok) throw new Error(`로그인 실패 ${r.status}`);
     }
+    // AI 시민 Shadow: 로그인한 계정이 강신일(AI_CITIZEN_PLAYER_ID)이 아니면 관찰자를 버린다 → 다른 시민은 Shadow 요청 0회
+    if (this.life.shadow && !this.life.shadow.identify(r.json?.player?.id ?? null)) this.life.shadow = null;
     const c = await this.http('GET', '/api/v1/auth/csrf');
     if (c.json?.headerName && c.json?.token) this.csrf = c.json;
     // 재시작 · 다시 로그인: 지난 실행에서 못 돌려준 자리 예약을 모두 반납 (자리가 lease 만료까지 묶이지 않게)

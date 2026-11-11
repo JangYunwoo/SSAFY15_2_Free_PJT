@@ -357,6 +357,41 @@ test('15. 강신일 외 시민: 첫 스냅샷에서 계정이 다르면 AI 를 �
   assert.equal(resolveShadowMode({ requested: 'SHADOW', allowedPlayerId: KANG_ID, playerId: KANG_ID.toUpperCase() }).mode, 'SHADOW');
 });
 
+test('15-1. 로그인 계정 id 로 미리 확인: 강신일이 아니면 곧바로 꺼져 Shadow 요청 0회 (3B 관찰 수정)', async () => {
+  const server = gameServer({ playerId: OTHER_ID });
+  const model = fakeModel(plan('WORK', { activity: 'farming' }));
+  const obs = observer(server, model);
+  assert.equal(obs.identify(OTHER_ID), false);
+  assert.equal(obs.status.code, 'NOT_TARGET_CITIZEN');
+  assert.equal(obs.observe(RULE_WORK), RULE_WORK);
+  assert.equal(obs.inflight, null);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(server.calls.length, 0, '스냅샷도 읽지 않는다');
+  assert.equal(model.calls, 0);
+  assert.equal(server.decisions.length, 0);
+});
+
+test('15-2. 로그인 계정 id 가 강신일이면 켜진 채 관찰하고, id 를 모르면(null) 첫 스냅샷에서 확인한다', async () => {
+  const server = gameServer();
+  const model = fakeModel(plan('WORK', { activity: 'fishing' }));
+  const obs = observer(server, model);
+  assert.equal(obs.identify(null), true, 'id 모름 → 그대로 (PENDING_IDENTITY)');
+  assert.equal(obs.status.code, 'PENDING_IDENTITY');
+  assert.equal(obs.identify(KANG_ID.toUpperCase()), true);
+  assert.equal(obs.status.code, 'TARGET_CITIZEN');
+  assert.equal(obs.observe(RULE_WORK), RULE_WORK);
+  await obs.inflight;
+  assert.equal(model.calls, 1);
+  assert.equal(server.decisions.length, 1);
+});
+
+test('15-3. 실행기: 로그인 직후 identify 결과가 false 면 관찰자를 버린다 (다른 시민은 Shadow 없음)', () => {
+  const src = readFileSync(join(ROOT, 'runner.mjs'), 'utf8');
+  const login = src.slice(src.indexOf('async login()'), src.indexOf('async loggedIn()'));
+  assert.match(login, /this\.life\.shadow && !this\.life\.shadow\.identify\(r\.json\?\.player\?\.id \?\? null\)\) this\.life\.shadow = null/);
+  assert.ok(login.indexOf('identify(') > login.lastIndexOf("'/api/v1/auth/login'"), '로그인 응답을 받은 뒤 확인한다');
+});
+
 test('16. ACTIVE 설정은 받지 않는다: OFF 로 처리되어 관찰자도 · AI 실행도 없다', () => {
   assert.deepEqual(resolveShadowMode({ requested: 'ACTIVE', allowedPlayerId: KANG_ID, playerId: KANG_ID }), { mode: 'OFF', code: 'ACTIVE_NOT_ALLOWED' });
   assert.deepEqual(resolveShadowMode({ requested: 'turbo', allowedPlayerId: KANG_ID }), { mode: 'OFF', code: 'UNKNOWN_MODE' });
