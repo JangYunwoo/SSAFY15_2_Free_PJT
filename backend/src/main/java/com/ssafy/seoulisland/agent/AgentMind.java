@@ -109,11 +109,21 @@ public class AgentMind {
      * policy: "admin" 이면 관리자 지시라 AI 를 부르지 않는다.
      * explain: 판단 설명용 구조화된 값 { rule, goal{types,wish}, personality{type,stats,risk,saving}, scores[{id,score,share,factors}],
      * excluded[{id,reason}] }. 서버가 정해진 키 · 범위만 남긴다 ({@link AgentDecisionExplanations}).
+     * shadow: AI 시민 Shadow Mode 비교 기록 (규칙 선택 vs AI 추천, {@link AgentShadowRecord}). 있으면 서버 AI 를 부르지 않고
+     * 언제나 규칙 선택을 pick 으로 남긴다 — AI 추천은 evidence.shadow 에 기록만.
      */
     public record DecideRequest(List<Candidate> candidates, String rulePick, String ruleWhy, Map<String, Object> state,
             Persona persona, String importance, Long worldStateVersion, String goalKey, List<Score> scores, String reasonCode,
             List<String> constraintsChecked, Integer expectedCost, Integer expectedDurationSec, String policy,
-            Map<String, Object> explain) {
+            Map<String, Object> explain, Map<String, Object> shadow) {
+        public DecideRequest(List<Candidate> candidates, String rulePick, String ruleWhy, Map<String, Object> state,
+                Persona persona, String importance, Long worldStateVersion, String goalKey, List<Score> scores, String reasonCode,
+                List<String> constraintsChecked, Integer expectedCost, Integer expectedDurationSec, String policy,
+                Map<String, Object> explain) {
+            this(candidates, rulePick, ruleWhy, state, persona, importance, worldStateVersion, goalKey, scores, reasonCode,
+                    constraintsChecked, expectedCost, expectedDurationSec, policy, explain, null);
+        }
+
         public DecideRequest(List<Candidate> candidates, String rulePick, String ruleWhy, Map<String, Object> state, Persona persona) {
             this(candidates, rulePick, ruleWhy, state, persona, null, null, null, null, null, null, null, null, null, null);
         }
@@ -256,6 +266,9 @@ public class AgentMind {
         if (rejected.contains(req.rulePick()))
             throw new ApiProblem(400, "INVALID_REQUEST", "규칙의 선택이 허용되지 않은 후보입니다.");
         List<String> ids = candidates.stream().map(Candidate::id).filter(id -> !rejected.contains(id)).toList();
+        Map<String, Object> shadow = AgentShadowRecord.sanitize(req.shadow());
+        if (shadow != null && !req.rulePick().equals(shadowRuleId(shadow)))
+            throw new ApiProblem(400, "INVALID_REQUEST", "Shadow 기록의 규칙 행동과 rulePick 이 다릅니다.");
         Map<String, Object> evidence = evidence(playerId);
         if (req.state() != null && !req.state().isEmpty()) {
             evidence.put("state", req.state());
@@ -270,7 +283,11 @@ public class AgentMind {
         Integer latency = null;
         AgentAiGate.Priority priority = priorityOf(req.importance());
         boolean admin = "admin".equals(req.policy());
-        if (admin) {
+        if (shadow != null) {
+            // Shadow Mode: AI 추천은 실행기가 로컬 모델로 받아 기록만 보낸다. 서버 AI 도 부르지 않고 규칙 선택을 그대로 남긴다
+            evidence.put("shadow", shadow);
+            evidence.put("aiFailed", "shadow_mode");
+        } else if (admin) {
             evidence.put("aiFailed", "admin_policy"); // 관리자 지시는 AI 가 바꾸지 않는다
         } else if (priority == AgentAiGate.Priority.LOW) {
             evidence.put("aiFailed", "low_importance_rule"); // 중요하지 않은 판단은 규칙 엔진이 처리
@@ -323,7 +340,21 @@ public class AgentMind {
         out.put("reasonCode", reasonCode);
         out.put("reasonSummary", summary(why));
         out.put("aiMode", gate.mode().name());
+        if (shadow != null) {
+            out.put("shadow", true);
+            out.put("executedPolicy", "RULE");
+        }
         return out;
+    }
+
+    /** Shadow 기록의 규칙 행동 → 판단 후보 id (실행기 shadow.mjs candidateId 와 같음) */
+    static String shadowRuleId(Map<String, Object> shadow) {
+        if (!(shadow.get("rule") instanceof Map<?, ?> rule)) return null;
+        String action = String.valueOf(rule.get("action"));
+        if (!"OTHER".equals(action)) return action.toLowerCase(java.util.Locale.ROOT);
+        Object args = rule.get("arguments");
+        Object activity = args instanceof Map<?, ?> m ? m.get("activity") : null;
+        return clip("other:" + activity, 40);
     }
 
     public Map<String, Object> result(UUID playerId, long decisionId, String result) {

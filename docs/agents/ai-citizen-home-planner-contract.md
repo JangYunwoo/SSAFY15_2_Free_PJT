@@ -12,6 +12,7 @@
 |---|---|
 | `agents/ai-citizen/home-planner.mjs` | 입력 변환 `buildPlannerInput` · 출력 검증 `validatePlan` · 실행 관문 `gate` (실행 없음) · 도구 표 `TOOLS` |
 | `agents/ai-citizen/model-check.mjs` | 점검 하네스 (상태 20개 · 대표 5개 × 3회, 로컬 Ollama 전용) |
+| `agents/ai-citizen/local-model.mjs` | (3단계에서 옮김) 프롬프트 · Ollama 클라이언트 · 검증 루프 `askPlanner` — 하네스와 Shadow Mode 가 같이 쓴다. 3단계: [ai-citizen-shadow-mode.md](ai-citizen-shadow-mode.md) |
 | `agents/test/ai-citizen-home-planner.test.mjs` | 단위 테스트 55개 (모델 없이 가짜 클라이언트, 재점검 12개 추가) |
 
 ## 1. 입력 `home-planner-input-v1`

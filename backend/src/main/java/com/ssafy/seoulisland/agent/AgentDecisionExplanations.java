@@ -118,6 +118,7 @@ public class AgentDecisionExplanations {
         if (aiFailed == null) return "rule_only";
         if (aiFailed.equals("offline")) return "unavailable";
         if (aiFailed.equals("low_importance_rule")) return "low_importance";
+        if (aiFailed.equals("shadow_mode")) return "shadow";
         if (aiFailed.equals("no_answer")) return "no_answer";
         if (aiFailed.startsWith("not_a_candidate")) return "not_candidate";
         return "rule_only";
