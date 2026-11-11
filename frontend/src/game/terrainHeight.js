@@ -156,12 +156,12 @@ export function terrain(map, landmarks) {
   return (map._terrain = { hills, grid, heightAt, vertexAt, maxH });
 }
 
-// 미니맵 언덕 음영: 북서쪽 빛 · 1칸 높이마다 등고선 → 색에 곱할 값 (평지 1)
+// 미니맵 언덕 음영: 북서 사면은 밝게, 높은 곳은 살짝 밝게 (평지·물 색은 유지).
 export function minimapShade(ter, x, z) {
   const h = ter.heightAt(x, z);
   if (!h) return 1;
   const gx = ter.heightAt(x + 1, z) - ter.heightAt(x - 1, z), gz = ter.heightAt(x, z + 1) - ter.heightAt(x, z - 1);
-  let k = 1 - (gx + gz) * 0.35 - h * 0.035;
-  if (Math.floor(h) !== Math.floor(ter.heightAt(x + 1, z)) || Math.floor(h) !== Math.floor(ter.heightAt(x, z + 1))) k *= 0.82; // 등고선
-  return Math.max(0.55, Math.min(1.25, k));
+  let k = 1 + (gx + gz) * 0.25 + Math.min(h, 6) * 0.012;
+  if (h > 0.8 && Math.abs(h / 1.3 - Math.round(h / 1.3)) < 0.075) k *= 0.955;
+  return Math.max(0.84, Math.min(1.17, k));
 }

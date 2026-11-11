@@ -62,6 +62,8 @@ import { PLACES, releaseAllSpots } from './places.mjs';
 import { CarMarket } from './carmarket.mjs';
 import { Home } from './home.mjs';
 import { aiCitizenFor } from './ai-citizen/active.mjs';
+import { RateGate, RequestStats } from './core/rate-gate.mjs';
+import { createHttp, loginOrSignup } from './core/http-client.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -76,6 +78,8 @@ const HTTP_TIMEOUT_MS = 30_000;
 // 10단계 대규모 실행: 실행기 하나가 맡을 최대 인원 · 한 에이전트가 계속 죽으면 그 에이전트만 쉬게
 const MAX_AGENTS = Math.max(1, Number(process.env.AGENT_MAX) || 150); // 운영 안전 상한. 필요하면 AGENT_MAX 로 더 낮출 수 있다.
 const HEARTBEAT_MS = 60_000; // 평가기 상태 보고 (서버는 20초 안의 재전송을 버린다)
+// 요청량 계측 로그: 이 횟수의 상태 보고(1분)마다 시민별 한 줄. 0 이면 끈다 (로컬 집계 · 서버 요청 없음)
+const HTTP_STATS_BEATS = Math.max(0, Math.floor(Number(process.env.AGENT_HTTP_STATS_BEATS ?? 5)));
 const SHOP_OCCUPANCY = new ShopOccupancy();
 const HOME_SPOTS_FILE = join(HERE, 'data', 'homespots.json'); // 2026-11-07 집 지을 자리 (tools/bake-homespots.mjs)
 const HOME_SPOTS = existsSync(HOME_SPOTS_FILE) ? JSON.parse(readFileSync(HOME_SPOTS_FILE, 'utf8')).spots ?? [] : []; // 2026-11-07 같은 실행기 에이전트끼리 가게 수용 인원을 나눠 쓴다
@@ -124,6 +128,11 @@ class Agent {
     this.riding = false;
     this.rideDriver = null;
     this.who = card.nickname; this.jar = new Jar(); this.csrf = null;
+    // 요청 제한(429) 대기는 시민마다 따로: 한 시민이 막혀도 다른 시민은 그대로 보낸다 (core/rate-gate.mjs)
+    this.gate = new RateGate();
+    this.httpStats = new RequestStats();
+    this.send = createHttp({ base, gate: this.gate, stats: this.httpStats, timeoutMs: HTTP_TIMEOUT_MS,
+      cookie: () => this.jar.header(), takeCookies: (res) => this.jar.take(res), csrf: () => this.csrf });
     this.ws = null; this.stopped = false; this.retiring = false;
     this.wander = new Wanderer(grid, card);
     this.routine = new Routine({ minuteMs: MIN, commute: card.commute ? { minute: card.commute.minute, backMinutes: card.commute.backMinutes ?? 1 } : null, profile: card.profile ?? null });
@@ -165,8 +174,10 @@ class Agent {
     this.learner = new Learner({ api: plainApi, log: (m) => log(this.who, m) }); // 9단계: 제한된 경험 학습
     this.farm = new Farm({ card, api, wander: this.wander, log: (m) => log(this.who, m), occupancy: SHOP_OCCUPANCY }); // 농장 빌딩 층 수용 인원도 같은 장부
     this.minigame = new Minigame({ card, api, wander: this.wander, log: (m) => log(this.who, m) });
+    // 쓰기 요청이 막힌 동안 · lease 가 만료된 동안은 새 상태 변경 행동을 고르지 않는다 (막힌 요청으로 바로 실패 → 다시 고르기 반복 방지)
     this.life = new Life({ wander: this.wander, card, log: (m) => log(this.who, m), api, farm: this.farm, minigame: this.minigame,
-      tracker: this.tracker, locks: this.locks, available: () => this.online && !this.leaseLost && !this.routine.atHome() });
+      tracker: this.tracker, locks: this.locks, available: () => this.online && !this.leaseLost && !this.routine.atHome()
+        && !this.gate.writeBlocked() && this.lease.usable() });
     if (seaFishingResident) this.life.residentFishingWater = 'sea';
     this.life.allows = (activity) => this.budget.allows(activity);
     this.life.plans = this.plans;
@@ -403,29 +414,17 @@ class Agent {
     };
   }
 
-  async http(method, path, body, extra = {}) {
-    const headers = { Cookie: this.jar.header(), ...extra };
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
-    if (method !== 'GET' && this.csrf) headers[this.csrf.headerName] = this.csrf.token;
-    const res = await fetch(this.base + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(HTTP_TIMEOUT_MS) });
-    this.jar.take(res);
-    const text = await res.text();
-    let json = null; try { json = JSON.parse(text); } catch { /* 본문이 JSON 이 아님 */ }
-    return { status: res.status, ok: res.ok, json };
+  /** 응답 { status, ok, json } (+ 429 면 retryAfterMs · retryAt · rateLimit, 보류면 held). 통신층은 스스로 다시 보내지 않는다 */
+  http(method, path, body, extra = {}) {
+    return this.send(method, path, body, extra);
   }
 
   async login() {
     this.jar.clear(); this.csrf = null;
     const { loginId, nickname } = this.card;
-    let r = await this.http('POST', '/api/v1/auth/login', { loginId, password: this.password });
-    if (!r.ok) {
-      const s = await this.http('POST', '/api/v1/auth/signup', { loginId, password: this.password, nickname });
-      if (!s.ok) throw new Error(`회원가입 실패 ${s.status} ${JSON.stringify(s.json)?.slice(0, 200)}`);
-      log(this.who, '회원가입 완료');
-      r = await this.http('POST', '/api/v1/auth/login', { loginId, password: this.password });
-      if (!r.ok) throw new Error(`로그인 실패 ${r.status}`);
-    }
+    // POST '/api/v1/auth/login' → 계정이 없을 때(401 · 404)만 회원가입. 429 · 5xx · 네트워크는 LoginError (가입 시도 없음)
+    const r = await loginOrSignup((method, path, body) => this.http(method, path, body),
+      { loginId, password: this.password, nickname, log: (m) => log(this.who, m) });
     // AI 시민 Shadow: 로그인한 계정이 강신일(AI_CITIZEN_PLAYER_ID)이 아니면 관찰자를 버린다 → 다른 시민은 Shadow 요청 0회
     if (this.life.shadow && !this.life.shadow.identify(r.json?.player?.id ?? null)) this.life.shadow = null;
     const c = await this.http('GET', '/api/v1/auth/csrf');
@@ -445,7 +444,8 @@ class Agent {
   async loggedIn() {
     if (!this.jar.header()) return false;
     const r = await this.http('GET', '/api/v1/me').catch(() => null);
-    return !!r?.ok;
+    // 조회 제한(429)은 세션이 풀렸다는 뜻이 아니다: 다시 로그인하면 쓰기 요청만 더 늘어난다
+    return !!r?.ok || r?.status === 429;
   }
 
   /** 섬에 한 번 붙어 있다가 끊기면 돌아온다. 돌려주는 값: 다시 붙기 전 기다릴 시간(ms, 서버가 정해 줬으면) */
@@ -578,10 +578,14 @@ class Agent {
     while (!this.stopped) {
       try {
         if (this.csrf) {
+          // 2026-11-11 부하 실험: 시작하자마자 모든 시민에게 한꺼번에 신청해 계정 쓰기 제한(60회/분)을 혼자 다 썼다.
+          // 사람처럼 한 번 확인에 한 명만 신청한다. 끝난 답(성공 · 400 · 404 · 409 · 422)만 목록에서 빼고,
+          // 429 · 401/403(세션) · 5xx · 네트워크는 다음 확인 때 다시
           for (const nickname of this.agentNames) {
             if (nickname === this.who || this.agentFriendRequests.has(nickname)) continue;
-            const request = await this.http('POST', '/api/v1/me/friends/requests', { nickname });
-            if (request.ok || [404, 409].includes(request.status)) this.agentFriendRequests.add(nickname);
+            const request = await this.http('POST', '/api/v1/me/friends/requests', { nickname }).catch(() => null);
+            if (request && (request.ok || [400, 404, 409, 422].includes(request.status))) this.agentFriendRequests.add(nickname);
+            break;
           }
           const r = await this.http('GET', '/api/v1/me/friends');
           const now = Date.now();
@@ -745,6 +749,8 @@ class Agent {
   /** 장소가 바뀐 상태 보고 (서버는 장소가 바뀐 보고는 20초 안이어도 남긴다) */
   placeBeat() {
     if (!this.csrf || !this.online) return;
+    // 쓰기가 막힌 동안은 보내지 않는다: 1분 상태 보고가 그때의 최신 장소를 대신 보낸다 (최신 상태만 의미가 있는 보고)
+    if (this.gate.writeBlocked()) { this.httpStats.coalesced('POST', '/api/v1/agent/heartbeat'); return; }
     const body = heartbeatOf({ tracker: this.tracker, life: this.life, wander: this.wander, away: this.away, online: this.online,
       forced: this.tracker.current?.source === 'admin', coins: this.farm.coins, waiting: this.life.waiting });
     this.http('POST', '/api/v1/agent/heartbeat', body).catch(() => null);
@@ -791,6 +797,7 @@ class Agent {
           await this.learner.refresh();
           await this.budget.refresh();
           this.beats++;
+          if (HTTP_STATS_BEATS && this.beats % HTTP_STATS_BEATS === 0) this.logRequestStats();
           if (this.beats % 2 === 0) await this.checkpoint.save({ ...this.life.snapshot(), idem: this.idemKeys.export() });
           if (this.beats % 5 === 1) {
             const fixed = await this.world.refresh({ life: this.life, farm: this.farm });
@@ -800,6 +807,18 @@ class Agent {
       } catch (err) { log(this.who, `상태 보고 오류: ${err.message}`); }
       await sleep(HEARTBEAT_MS / SPEEDUP);
     }
+  }
+
+  /** 요청량 계측 한 줄 (로컬 집계 → 로그). 본문 · 쿠키 · 대화는 없다. 줄 길이에 상한 */
+  logRequestStats() {
+    const queues = {
+      actions: this.tracker.meter.snapshot(this.tracker.queue), events: this.events.meter.snapshot(this.events.queue),
+      memories: this.memory.meter.snapshot(this.memory.queue), relations: this.relations.meter.snapshot(this.relations.queue),
+      learning: this.learner.meter.snapshot(this.learner.queue),
+    };
+    const line = JSON.stringify({ ...this.httpStats.snapshot(), queues, waiting: this.gate.snapshot(), idemReused: this.idemKeys.reused });
+    log(this.who, `요청 계측 ${line.slice(0, 4000)}`);
+    this.httpStats.reset();
   }
 
   /** 실제 서버 원장에 운전면허와 게임 플레이가 하나씩 남을 때까지 높은 우선순위로 다시 예약한다. */
@@ -937,7 +956,8 @@ class Agent {
         await sleep(wait + Math.random() * 1000);
       } catch (err) {
         log(this.who, `오류: ${err.message}`);
-        await sleep(backoff);
+        // 로그인 요청 제한: 서버가 준 시간보다 일찍 다시 로그인하지 않는다
+        await sleep(Math.max(backoff, Number.isFinite(err?.retryAfterMs) ? err.retryAfterMs : 0));
         backoff = Math.min(backoff * 2, 60_000);
       }
     }
@@ -946,6 +966,7 @@ class Agent {
   stop() {
     this.stopped = true;
     this.lease.release().catch(() => {});
+    this.gate.clear(); // 대기 상태 정리 (보류는 타이머 없이 바로 응답하므로 남는 작업은 없다)
     this.life.stop();
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'bye' }));
     this.ws?.close();

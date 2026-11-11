@@ -43,6 +43,7 @@ test('first map render shows the whole map even when the server enables discover
     player: { position: { x: 0, z: 0 } }, yaw: 0,
     drawOwnedPropertyMapMarkers() {}, layoutMinimapLabels, nudgeOffRoads, refreshFriendTarget, friendBlink,
     placeDiscovery: discovery, LANDMARKS: [], mapPlaceVisible,
+    mapHover: { setMarkers(markers) { calls.push(['hover', markers]); } }, S: { name: '나' },
     letterMapGoal: () => null, minimapEdgeArrow, VIEW_CONE: 1.2,
   });
   assert.equal(calls.filter(([method]) => method === 'drawImage').length, 1);
@@ -118,6 +119,7 @@ drawMinimap();`, {
     drawOwnedPropertyMapMarkers() {}, layoutMinimapLabels, nudgeOffRoads, refreshFriendTarget, friendBlink,
     performance: { now: () => 225 }, // 가장 밝은 순간
     placeDiscovery: discovery, LANDMARKS: [], mapPlaceVisible: () => true,
+    mapHover: { setMarkers(markers) { calls.push(['hover', markers]); } }, S: { name: '나' },
     letterMapGoal: () => null, minimapEdgeArrow, VIEW_CONE: 1.2,
   });
   assert.deepEqual([target.x, target.z], [120, -80], 'the marker follows the friend');
@@ -130,7 +132,7 @@ drawMinimap();`, {
   assert.ok(labels.includes('수아 · 친구'), 'other friends keep their normal label');
 });
 
-// 작게 · 멀리 보는 작은 지도: 꼭 보여야 하는 핀(mapPriority) · 미니게임 별 · 친구만 · 편지 목적지는 원 밖이면 가장자리 화살표
+// 작은 지도: 주요 장소 및 주민 표식 · 이름은 마우스 안내 · 편지는 원 밖이면 가장자리 화살표
 function drawSmall({ zoom = 1, big = false, goal = null } = {}) {
   const calls = [], context = new Proxy({
     measureText: (text) => ({ width: text.length * 8 }),
@@ -156,19 +158,23 @@ drawMinimap();`, {
     mapNpcDots: () => [{ code: 'npc', label: 'Resident', x: 2, z: -2 }],
     player: { position: { x: 0, z: 0 } }, yaw: 0,
     drawOwnedPropertyMapMarkers() {}, layoutMinimapLabels, nudgeOffRoads, refreshFriendTarget, friendBlink, performance: { now: () => 0 },
+    mapHover: { setMarkers(markers) { calls.push(['hover', markers]); } }, S: { name: '나' },
     letterMapGoal: () => goal, minimapEdgeArrow, VIEW_CONE: 1.2,
   });
   const fills = calls.filter(([m, key]) => m === 'set' && key === 'fillStyle').map(([, , v]) => v);
   return { calls, fills, count: (color) => fills.filter((c) => c === color).length };
 }
 
-test('small zoomed-out minimap keeps only priority pins, stars, friends and piers', () => {
+test('small minimap keeps priority landmarks and shows resident markers for hover without permanent NPC names', () => {
   const small = drawSmall();
   assert.equal(small.count('#ff8fa3'), 2, 'big landmark (major) and mapPriority dots only — plain pins (homes · shops) hidden');
   assert.equal(small.count('#ffd166'), 1, 'minigame star stays');
-  assert.equal(small.count('#B57EDC'), 0, 'non-friend players hidden');
+  assert.equal(small.count('#B57EDC'), 1, 'players remain visible for hover');
   assert.equal(small.count('#14B8A6'), 1, 'friends always shown');
-  assert.equal(small.count('#2E9E5B'), 0, 'residents hidden');
+  assert.equal(small.count('#2E9E5B'), 1, 'NPCs remain visible for hover');
+  const hover = small.calls.find(([method]) => method === 'hover')[1];
+  for (const kind of ['NPC', '플레이어', '친구', '구조물']) assert.ok(hover.some(marker => marker.kind === kind), kind);
+  assert.ok(!small.calls.some(([method,text]) => method === 'fillText' && text === 'Resident'), 'NPC name is reserved for hover at small zoom');
   assert.equal(small.count('#2f7fd8'), 1, 'pier drawn as a blue anchor badge');
   assert.ok(small.calls.some(([m, key, v]) => m === 'set' && key === 'fillStyle' && typeof v === 'object'), 'view cone gradient behind my marker');
   const big = drawSmall({ big: true });

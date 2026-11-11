@@ -6,8 +6,8 @@ const targets = {
   roulette: ['red','black','odd','even','low','high','dozen:1','dozen:2','dozen:3', ...Array.from({length:37},(_,i)=>`number:${i}`)],
   baccarat: ['player','banker','tie'], blackjack: ['hand'],
 };
-// 블랙잭은 1칩부터, 나머지 라운지 게임은 10칩 단위 (서버 LoungeRules.betUnit 과 같음)
-export const betUnit = (game) => game === 'blackjack' ? 1 : 10;
+// 네 싱글 게임은 모두 1칩부터 건다 (서버 LoungeRules.betUnit 과 같음).
+export const betUnit = () => 1;
 export function validateBets(game, bets, balance = Number.MAX_SAFE_INTEGER) {
   const unit = betUnit(game);
   if (!GAMES.includes(game) || !Array.isArray(bets) || !bets.length) throw new Error('베팅 영역을 선택해 주세요.');

@@ -109,10 +109,16 @@ function failed(skill, error, attempts) {
   return { ok: false, failure: code, summary: `${skill.id} 실패: ${error.message}`.slice(0, 200), count: 0, attempts };
 }
 
+/** 429 를 다시 해 볼 때 기다릴 ms: 통신층이 알려 준 대기시간(서버 Retry-After · 보류 남은 시간)보다 짧지 않게 */
+export function rateLimitDelayMs(error, fallbackMs) {
+  const server = Number(error?.retryAfterMs);
+  return Number.isFinite(server) && server > 0 ? Math.max(server, fallbackMs) : fallbackMs;
+}
+
 /** 공통 복구 규칙: 429 는 서버가 준 시간만큼, 서버 · 네트워크 오류는 지수 백오프로 다시, 그 밖은 포기 */
 export function defaultRecover(error, attempt = 1) {
   const code = error?.code;
-  if (code === 'RATE_LIMITED') return { retry: true, delayMs: error.retryAfterMs ?? 3500 };
+  if (code === 'RATE_LIMITED') return { retry: true, delayMs: rateLimitDelayMs(error, 3500) };
   if (['SERVER_ERROR', 'NETWORK', 'TIMEOUT'].includes(code)) return { retry: true, delayMs: backoffMs(attempt) };
   return { retry: false };
 }

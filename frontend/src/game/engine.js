@@ -1,4 +1,5 @@
 import { createFishingPointerInput } from './fishingPointer.js';
+import { attachMinimapHover } from './minimapHover.js';
 import {ConstructionSoloSession,needsLegacyConstructionWorkshop} from './constructionSoloSession.js';
 // ============================================================
 //  동글서울 게임 엔진 (three.js)
@@ -4420,6 +4421,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   }
   function toggleMap() {
     const big = !ui.get().mapBig;
+    mapHover.clear();
     if(big) void refreshPropertyBuildings();
     keys.clear(); mmv.target = null; mmv.freeCenter = false; mmTap.cancel(); cancelMapPick();
     ui.set({ mapBig: big, mapSelection: null });
@@ -4496,6 +4498,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   mm.addEventListener('pointermove', mmMove);
   mm.addEventListener('pointerup', mmUp);
   mm.addEventListener('pointercancel', mmCancel);
+  const mapHover = attachMinimapHover(mm);
   // 지도 색(CSS 변수)은 낮·밤에만 바뀜: 매 프레임 getComputedStyle 로 스타일 계산을 부르지 않고 가끔만 읽음
   // 매 프레임 새로 만들지 않고 다시 씀 (달릴 때 GC 로 끊기지 않게)
   const _camGoal = new THREE.Vector3(), _mv = new THREE.Vector3();
@@ -4522,6 +4525,10 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     const { k, cx, cz, zoom, big } = mmView();
     const sx = (x) => W / 2 + (x - cx) * k, sy = (z) => H / 2 + (z - cz) * k;
     const showNames = big || zoom >= 5 * WORLD_SCALE;
+    const hoverMarkers = [];
+    const hover = (name, kind, x, y, radius = 7 * dpr) => {
+      if (x >= 0 && y >= 0 && x <= W && y <= H) hoverMarkers.push({ name, kind, x, y, radius });
+    };
     const css = minimapColors();
     mctx.fillStyle = css.sea; mctx.fillRect(0, 0, W, H);
     // 선명한 그림을 2배 넘게 늘려야 할 만큼 확대하면 흐리게 섞지 않고 또렷하게
@@ -4555,9 +4562,10 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     mctx.textAlign = 'center';
     for (const l of world.landmarkPins) {
       if(ownedMapHomes.some(home=>home.placed&&(l.id===`property-${home.parcelCode}`||(home.buildingCode&&l.id===`residence-${home.buildingCode}`)))) continue;
-      if (!showNames && !l.mapPriority && !l.major) continue; // 작게 · 멀리 볼 땐 큰 랜드마크 · 꼭 보여야 하는 곳만 (미니게임 별은 따로)
+      if (!showNames && !l.mapPriority && !l.major) continue; // 작은 지도는 기존 주요 구조물 표식을 유지
       const x = sx(l.x), y = sy(l.z);
       if (x < -40 || y < -20 || x > W + 40 || y > H + 20) continue;
+      hover(l.name || l.mapLabel, '구조물', x, y);
       const strong = !!l.mapPriority; // 지도에서 꼭 보여야 하는 곳은 점도 조금 크게 · 테두리
       mctx.fillStyle = '#ff8fa3'; mctx.beginPath(); mctx.arc(x, y, (strong ? 4 : 2.6) * dpr, 0, 7); mctx.fill();
       if (strong) { mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr; mctx.stroke(); }
@@ -4577,6 +4585,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (it.kind !== 'minigame') continue;
       const x = sx(it.x), y = sy(it.z);
       if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
+      hover(it.label || it.game, '미니게임', x, y);
       const r = (big ? 7 : 5) * dpr * (mapStarPulse ? 1.35 + Math.sin(mapStarPulse * 5) * 0.2 : 1); // 첫 튜토리얼 지도 장면: 별이 통통
       mctx.globalAlpha = playedGames.has(it.game) ? 0.45 : 1;
       mctx.fillStyle = '#ffd166'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
@@ -4588,6 +4597,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     for (const p of world.piers) {
       const x = sx(p.x), y = sy(p.z), r = (showNames ? 6.5 : 5) * dpr;
       if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
+      hover(`${p.name} 선착장`, '선착장', x, y);
       mctx.fillStyle = '#2f7fd8'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
       mctx.beginPath(); mctx.arc(x, y, r, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
       mctx.save(); mctx.strokeStyle = '#fff'; mctx.lineWidth = Math.max(1, r * 0.17); mctx.lineCap = 'round';
@@ -4600,6 +4610,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     }
     for (const s of world.stations) {
       const x = sx(s.x), y = sy(s.z);
+      hover(`${s.name}역`, '역', x, y);
       mctx.fillStyle = LINE2; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
       mctx.beginPath(); mctx.arc(x, y, (showNames ? 5 : 3.5) * dpr, 0, 7); mctx.fill(); mctx.stroke();
       if (showNames) label(`${s.name}역`, x, y + 16 * labelUnit, '#2f7a3a');
@@ -4666,9 +4677,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     }
     // 다른 주민들: 친구는 민트색 이중 표식과 이름으로 작은 지도에서도 바로 구분한다.
     for (const o of otherDots) {
-      if (!o.friend && !showNames) continue; // 작게 볼 땐 친구만
       const x = sx(o.x), y = sy(o.z);
       if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
+      hover(o.name, o.friend ? '친구' : '플레이어', x, y);
       const radius = (o.friend ? (big ? 6 : 5) : (big ? 4.5 : 3.5)) * dpr;
       if (o.friend) {
         mctx.fillStyle = 'rgba(20,184,166,0.22)'; mctx.beginPath(); mctx.arc(x, y, radius + 4 * dpr, 0, 7); mctx.fill();
@@ -4680,9 +4691,10 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
         o.friend ? '#087F74' : '#6E4A99', { priority: o.friend ? 5 : 0 });
     }
     // 섬 주민(NPC): 초록 사람 모양 (다른 플레이어 보라 점과 구별) · 이름은 큰 지도에서만
-    for (const d of showNames ? npcDots : []) { // 작게 볼 땐 주민 점도 숨김
+    for (const d of npcDots) {
       const x = sx(d.x), y = sy(d.z), r = (big ? 3 : 2.3) * dpr;
       if (x < -20 || y < -20 || x > W + 20 || y > H + 20) continue;
+      hover(d.label, 'NPC', x, y);
       mctx.fillStyle = '#2E9E5B'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.5 * dpr;
       mctx.beginPath(); mctx.arc(x, y - r * 0.9, r, 0, 7); mctx.fill(); mctx.stroke(); // 머리
       mctx.beginPath(); mctx.ellipse(x, y + r * 1.3, r * 1.25, r * 1.1, 0, Math.PI, 0); mctx.closePath(); mctx.fill(); mctx.stroke(); // 어깨
@@ -4720,6 +4732,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     const meX = sx(player.position.x), meY = sy(player.position.z);
     const meScale = (big ? 1 : 0.8) * Math.pow(zoom, 0.1);
     const meRadius = 13 * meScale * dpr;
+    hover(S.name || '나', '내 위치', meX, meY, meRadius);
+    for (const home of ownedMapHomes) if (home.placed) hover(home.name || '내 집', '내 집', sx(home.x), sy(home.z));
+    mapHover.setMarkers(hoverMarkers, !big);
     // 차도 선 위인지 (차도를 그린 것과 같은 변환 · 두께)
     const onRoad = (px, py) => {
       if (!world.mapRoads) return false;
@@ -6705,6 +6720,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp);
       offCasinoPointer(); cancelCanvasDrag();
       canvas.removeEventListener('pointercancel', onUp); canvas.removeEventListener('lostpointercapture', cancelCanvasDrag); canvas.removeEventListener('contextmenu', onCtx);
+      mapHover.dispose();
       mm.removeEventListener('wheel', mmWheel); mm.removeEventListener('pointerdown', mmDown); mm.removeEventListener('pointermove', mmMove); mm.removeEventListener('pointerup', mmUp); mm.removeEventListener('pointercancel', mmCancel);
       renderer.dispose();
       for (const game of Object.values(games)) game.dispose?.();
