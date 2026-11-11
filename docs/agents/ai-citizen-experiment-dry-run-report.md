@@ -1,6 +1,8 @@
 # AI 시민 실험 계약 드라이런 보고서
 
 > 실제 실험 결과가 아니다. `experiment-contract-v1`의 측정 규칙과 trace 검증 결과다.
+>
+> 보존 기록: 이 보고서는 `home-planner-prompt-v5` 시점의 드라이런이다. 실험 시작 전에 계약 프롬프트가 v6 으로 바뀌었다 ([계약 4절 이력](ai-citizen-experiment-contract.md)). 아래 내용은 고치지 않았다.
 
 ## 1. 작업 기준
 

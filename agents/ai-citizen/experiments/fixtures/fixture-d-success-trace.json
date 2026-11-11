@@ -9,7 +9,7 @@
       "agentId": "kang-shin-il",
       "modelVersion": "qwen3:8b",
       "modelRuntimeVersion": "ollama-0.40.12",
-      "promptVersion": "home-planner-prompt-v5",
+      "promptVersion": "home-planner-prompt-v6",
       "inputSchemaVersion": "home-planner-input-v1",
       "outputSchemaVersion": "home-plan-v1",
       "experimentContractVersion": "experiment-contract-v1",

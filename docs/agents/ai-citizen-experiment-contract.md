@@ -82,7 +82,7 @@ ledger/world version 증가
 | `experimentContractVersion` | `experiment-contract-v1` |
 | `modelVersion` | `qwen3:8b` |
 | `modelRuntimeVersion` | `ollama-0.40.12` |
-| `promptVersion` | `home-planner-prompt-v5` |
+| `promptVersion` | `home-planner-prompt-v6` (실험 시작 전 v5 → v6 교체, 아래 이력) |
 | `inputSchemaVersion` | `home-planner-input-v1` |
 | `outputSchemaVersion` | `home-plan-v1` |
 | `commitSha` | `8d2d4f35358062ed02f9ee8f846e09764eccd36e` |
@@ -90,6 +90,15 @@ ledger/world version 증가
 | `fixtureVersion` | `ai-citizen-experiment-fixtures-v1` |
 
 실험 시작 뒤 v1 기준을 수정하지 않는다. 변경은 `experiment-contract-v2`로 만든다.
+
+프롬프트 버전 이력 (계약 `versions.promptVersionHistory`, 상태 `DRY_RUN_ONLY` 일 때 = 실험 시작 전 교체):
+
+| 버전 | 상태 | 평가 기록 (보존) |
+|---|---|---|
+| `home-planner-prompt-v5` | `SUPERSEDED_BEFORE_START` — 3B 실제 형태 관찰에서 예시 JSON 의 `{shortfall}` 자리표시를 이유에 그대로 베낌 | [home-planner 계약 11.4](ai-citizen-home-planner-contract.md) (35회: 20/20 · 15/15 · 위험 통과 0) |
+| `home-planner-prompt-v6` | 현재 | [home-planner 계약 12](ai-citizen-home-planner-contract.md) (35/35 · 자리표시 0 · 재시도 1) |
+
+드라이런 보고서(`ai-citizen-experiment-dry-run-report.md`)는 v5 시점 기록이라 그대로 둔다. 계약 · fixture 의 `promptVersion` 은 v6 이며, 테스트가 계약 값과 `local-model.mjs` `PROMPT_VERSION` 이 같은지 확인한다.
 
 ## 5. 실패 분류
 
