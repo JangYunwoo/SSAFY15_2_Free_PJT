@@ -2997,3 +2997,8 @@ dialog.quest-abandon-dialog { color: var(--fg); border: 2px solid var(--chip); p
 .mapWrap .minimap-hover { position: absolute; top: calc(100% + 8px); right: 0; width: max-content; max-width: min(230px, 75vw); padding: 9px 12px; border: 1px solid #d8d0b8; border-radius: 12px; background: #fffaf0; color: #453d58; box-shadow: 0 4px 14px #263b3230; font-size: 13px; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; z-index: 12; }
 .mapWrap.big .minimap-hover { top: auto; bottom: 20px; right: auto; left: 20px; }
 .mapWrap .minimap-hover[hidden] { display: none; }
+/* A depleted cast points to the existing free repair action without moving focus. */
+.sea-fishing-rod.repair-required { background: #fff0cc; border-color: #dc982d; }
+.sea-fishing-rod.repair-required button { background: #ffcf55; border: 2px solid #b96c17; font-weight: 800; outline: 3px solid #fff8df; outline-offset: 2px; animation: fishingRepairAttention 1.3s ease-in-out infinite; }
+@keyframes fishingRepairAttention { 0%, 100% { box-shadow: 0 0 0 3px #e8a32e40; } 50% { box-shadow: 0 0 0 7px #e8a32e75; } }
+@media (prefers-reduced-motion: reduce) { .sea-fishing-rod.repair-required button { animation: none; box-shadow: 0 0 0 4px #e8a32e60; } }
