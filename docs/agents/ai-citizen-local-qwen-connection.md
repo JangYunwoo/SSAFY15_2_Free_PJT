@@ -146,3 +146,137 @@ Ollama 를 끌 필요는 없다 (다른 프로그램이 쓸 수 있으니 그대
 1. 실행기 `.env` 에서 `AI_CITIZEN_MODE=OFF` (또는 줄 삭제) → 실행기 재시작. 신일은 규칙 생활 그대로.
 2. 서버 `APP_AGENTS_AI_CITIZEN_RELAY_ENABLED=false` (또는 삭제) → 다음 백엔드 재시작 때 반영 (그 전에도 1 로 요청이 오지 않는다).
 3. PC relay.py 를 끈다. 이미 남은 판단 기록은 타임라인에 그대로 둔다 (지우지 않는다).
+
+운영 PC 주의: **relay.py 를 이 브랜치 판으로 갱신한 뒤** 연결한다. 예전 relay.py 는 Planner(약 11초) 시간을 NPC 대화 속도(`chatMs`)에 섞어
+서버가 그 PC 를 '느림'으로 보고 **플레이어 NPC 대화를 고정 대사로 돌린다** (10-7 발견 2).
+
+## 9. 시험 (코드)
+
+| 시험 | 내용 | 결과 |
+|---|---|---|
+| `agents/test/ai-citizen-local-qwen-connection.test.mjs` (새, 20개) | OFF 호출 0 · 연결 복구로 OFF 가 켜지지 않음 · SHADOW 기록만 · 규칙은 기다리지 않음 · 연결 실패 첫 기록 한 번 · 반복 실패 폭주 방지(백오프 60초→5분, 끊긴 동안 읽기 0) · 모델 오류 3번 · 동시 호출 BUSY · 시간 제한 · 취소 신호 · 늦은 답 폐기 · 계정 변경 시 판단 폐기 · 복구 뒤 최신 스냅샷(잔액 · 위치 · 집값 · version) · 진행 중 행동 안 끊음(Life 실경로) · 목표 완료 뒤 모델 호출 0 · 신일 UUID 만(relay) · relay+ACTIVE=OFF · 격리 ACTIVE 에서 늦은 답이 실행 · precheck 로 안 이어짐 · relay 클라이언트 경로 · 인증 오류 코드 · 설정 없음 = 규칙 · direct 회귀 · askPlanner 회귀 | 20/20 |
+| 기존 AI 시민 시험 (`ai-citizen-*.test.mjs`) | 바뀐 기대 1건: 타임아웃은 같은 판단에서 다시 묻지 않음 (예전 2번 → 1번). import 검사에 `model-link.mjs` 추가 | 201/201 |
+| agents 전체 (`node --test agents/test/*.test.mjs`) | | 619/620 — 실패 1 = `casino.test.mjs` "예전 호출(이동 함수 없음)" (같은 파일만 3번 돌리면 2번 통과 · 1번 실패하는 무작위 흔들림, 이번 변경과 무관) |
+| 백엔드 affected-tests (`scripts/run-backend-tests.sh related` → `agent.*` · `npc.*`) | 새 `AgentAiCitizenPlannerRelayTest`(7) · `AgentAiCitizenPlannerApiTest`(2, 실제 HTTP 인증) · `NpcThinkBridgePlanTest`(3) · `NpcRelayTest` Planner 4개 · `AgentAiTimelineApiTest` modelLink 1개 | 659/659 (skip 6) + 수정 뒤 해당 클래스 재실행 통과 |
+| `npc-relay/test_relay.py` | Planner 작업: 서버 모델 그대로 · NPC 표시 모델 안 바꿈 · Ollama 본문(think false · schema · seed 42) · 느린 Planner 가 chatMs 에 안 섞임 | 23/23 |
+
+## 10. 격리 연결 검증 (2026-11-11, 실제 Qwen)
+
+환경 (모두 이번에만 만들고 끝에 지움 · 저장소 밖 scratch):
+
+| 항목 | 값 |
+|---|---|
+| DB | Docker `postgres:16` 일회용 (`127.0.0.1:55441`, tmpfs, `--rm`) |
+| 게임 서버 | 이 브랜치 jar `127.0.0.1:18090`, `NPC_MODE=relay` · 검증 전용 `WORKER_CREDENTIALS` · `APP_AGENTS_AI_CITIZEN_RELAY_ENABLED=true` · `…_PLAYER_IDS=<격리 신일>` · 차량 worker · PC 릴레이 자동 실행 끔 |
+| 릴레이 PC | 이 브랜치 `relay.py` **복사본** (저장소 `.env` 를 읽지 않게), lock 포트 18792, 대답 줄 1 · 목소리 0 |
+| 끊김 제어 | 검증 전용 TCP 프록시 `127.0.0.1:11500 → 11434` (제어 11501: down · up · 전체 지연 · `/api/chat` 만 지연). **기존 Ollama 프로세스는 끄지 않음** |
+| 모델 | 기존 로컬 Ollama 0.40.12 `qwen3:8b`, 프롬프트 v8 · 입력 v3 · `home-plan-v1` JSON Schema · think false · temperature 0 · seed 42 |
+| 실행기 | `agents/` 복사본, 카드 = `kangsinil.card.json` + `loginId shinilqv` · `spot` 만, `AI_CITIZEN_MODE=SHADOW` · `AI_CITIZEN_MODEL_TRANSPORT=relay` · 복구 확인 20초 → 60초(시험용으로 짧게) |
+| 계측 | `node --import instrument.mjs` (scratch) — 요청 경로 · 상태 · 시간 · "Shadow 안 요청인가" 만 (본문 · 쿠키 · 헤더 없음) |
+| 격리 DB 준비 | 신일 보유금 1,500 · 목표 집 `QV-GARDEN-HOME` 2,000 · 필수 활동(면허 · 첫 게임) 끝남 · 목표 완료 사례만 집 fixture |
+
+격리 신일 UUID `44e48264-611a-40a1-aa03-27f9ecb188a4` (격리 DB 에만 있었고 지워짐). 운영 계정 아님.
+
+### 10-1. 인증 경계 (실제 HTTP)
+
+| 요청 | 결과 |
+|---|---|
+| Planner API · 세션 없음 / 잘못된 세션 | 401 `AUTH_REQUIRED` |
+| 사람 계정 | 403 `NOT_AN_AGENT` |
+| 목록 밖 에이전트 | 403 `AI_CITIZEN_NOT_TARGET` |
+| 신일 · 다른 모델 이름 | 400 `MODEL_NOT_ALLOWED` |
+| 신일 · 릴레이 PC 없음 | 503 `MODEL_UNAVAILABLE` (관문 안 거침) |
+| 릴레이 claim · 인증 없음 / 틀린 비밀 / 틀린 id | 401 / 401 / 401 |
+| 릴레이 claim · 맞는 인증 | 204 (일 없음) |
+
+### 10-2. 정상 → 끊김 → 복구 (실제 Qwen · run2 = 첫 코드, run3 = 최종 코드)
+
+| 시각 (UTC) | 사건 | 근거 |
+|---|---|---|
+| 14:02:44 · 14:08:02 | SHADOW 추천 2건 (WORK · BUY_PROPERTY), 규칙 낚시 실행 | 판단 2 · 3, 행동 `fishing:DONE:rule` (correlationId 연결) |
+| 14:08:12 | 프록시 전체 지연 25초 → relay.py 의 Ollama 확인(3초)이 실패 → PC 가 대답 줄을 내려놓음 | relay 로그 `chat 안 받음` |
+| 14:11:21 | 다음 판단 `MODEL_UNAVAILABLE` 10ms → **연결 끊김** 로그 1줄, 규칙 `sell` 실행 | 판단 5 · `link.state DISCONNECTED` |
+| 14:11:38 ~ 14:18:57 | 프록시 down. 규칙 생활 계속 (낚시 · 건설 · 쇼핑, 보유금 4,339 → 9,196, 위치 이동). 판단 경계 5번은 읽기 · 모델 호출 없이 건너뜀, 복구 확인(status GET 7~10ms)만 백오프 간격에 | 요청 기록 · 판단 기록 없음 |
+| 14:18:35 ~ 14:20:42 | 건설 행동이 끝까지 진행 (복구로 끊기지 않음) | `exec-start/end` |
+| 14:20:42 | 다음 판단 경계에서 복구 확인 → **복구 확인 중** | 로그 |
+| 14:20:53 | 최신 상태로 재개: version 19 · 보유금 9,196 · 추천 BUY_PROPERTY(허용 후보) · **연결 복구 (끊김 560초 · 건너뛴 판단 5)** | 판단 9 `link.resumed=true` `downMs 560340` `skippedWhileDown 5` |
+| 14:23:15 | 프록시 `/api/chat` 만 25초 지연 (relay 상태 확인은 통과) | |
+| 14:27:52 | 서버 15초 제한 → `MODEL_TIMEOUT` 15,032ms → 끊김. 규칙 `explore` 그대로 | 판단 10 |
+| 14:28:28 | 늦게 끝난 relay 답 (36.1초) → 서버에 그 판단이 이미 없음 → 버려짐 (실행기 · 기록에 안 쓰임) | relay 로그 · 판단 기록 없음 |
+| 14:39:28 | 복구 (끊김 683초 · 건너뛴 판단 3) — **같은 순간 다음 판단이 MODEL_UNAVAILABLE** → 발견 2 | 판단 17 · 18 |
+| run3 14:43:57 · 14:44:56 | (수정 뒤) 연속 추천 2건, 둘 다 정상 (느린 Planner 뒤에도 PC 가 '느림' 아님) | 판단 25 · 29 |
+| run3 14:45:10 ~ 14:53:00 | down: 첫 실패 1건(14ms) 뒤 규칙 생활 (보유금 8,825 → 10,368, 미니게임 · 낚시 · 농사) | 판단 30 |
+| run3 14:53:40 ~ 14:55:50 | 농사 행동 진행 중 up → 행동을 끝까지 마친 뒤 | |
+| run3 14:56:02 | 최신 상태 재개 version 42 · 보유금 10,423 · 끊김 572초 · 건너뛴 판단 4 · 다음 판단 14:58:42 정상 | 판단 34 · 35 |
+
+### 10-3. OFF · 목표 완료
+
+- **OFF (run4, 모델 연결 정상인 채로 4분)**: 관찰자 0 · Planner/status 호출 0 · Shadow 기록 0 (13 → 13) · 규칙 행동 3번. 연결이 살아 있어도 OFF 는 OFF.
+- **목표 완료 (run5, 격리 DB fixture 로 사는 집 1)**: 판단 경계 3번 · 스냅샷 읽기 뒤 Planner 호출 0 · 로그 `이미 집을 마련함` 1줄.
+
+### 10-4. AI 추천 실행 0 · 기록
+
+- Shadow 안에서 나간 요청 전부 (run2 · 3 · 5): `GET world-snapshot` 15 · `GET properties` 15 · `POST planner-model` 12 · `POST agent/decide` 12 · `GET planner-model/status` 11. **구매 · 이동 · 수입 활동 · 대출 · 실행용 멱등 키 0.**
+- AI 가 BUY_PROPERTY 를 7번 추천했지만 목표 집은 끝까지 `AVAILABLE`. 신일 소유 자산은 규칙(스토리 준비 농사)이 산 텃밭 하나뿐 (Shadow 밖 요청 `/me/farm-lots`).
+- 판단 기록 13건 모두 `executedPolicy RULE` · `aiExecuted false` · 모델 `qwen3:8b` · 프롬프트 `home-planner-prompt-v8`. 관리자 타임라인(`/admin/agents/{id}/ai-timeline`)에서 모두 `LINKED · CORRELATION` 으로 실제 규칙 행동과 이어짐. 연결 실패는 `mode FALLBACK · ai.code MODEL_*` 로, 게임 행동 실패(`explore:FAILED` 등)와 따로 보임.
+- 실행기 로그의 연결 상태 줄: run2 8줄 · run3 3줄 (상태가 바뀔 때만).
+- 기록 · 로그에 프롬프트 원문 · 모델 원문 · 숨은 추론 · 인증 값 없음 (`agent_ai_calls` 에는 글자 수만).
+
+### 10-5. 성능
+
+| 값 | 결과 |
+|---|---|
+| Planner 응답 (실제 Qwen, relay 경유, 성공 8건) | 10.1 ~ 12.5초 (평균 11.4초) — Ollama 가 NPC 대화 모델과 번갈아 올리는 시간 포함 |
+| 끊김 판정 | PC 없음 6~14ms · 서버 시간 제한 15.0초 (한 판단에 한 번, 다시 묻지 않음) |
+| 규칙 행동 시작 지연 (`observe` 가 규칙을 돌려주기까지) | 33번 중 최대 0.7ms · 중앙값 0.17ms |
+| 복구 확인 | status GET 최대 13ms, 백오프 간격에만 |
+| 끊김 → 재개 | 560초 · 683초 · 572초 (시험에서 일부러 끊은 시간 + 다음 판단 경계까지) |
+
+### 10-6. 실제 모델 vs 가짜
+
+| 구분 | 무엇 |
+|---|---|
+| 실제 Qwen (`qwen3:8b`) | 10-2 의 정상 추천 · 끊김 뒤 복구 · 최신 상태 반영 (판단 2 · 3 · 9 · 17 · 25 · 29 · 34 · 35) |
+| 격리 제어 프록시 (실제 연결 경로 위) | 연결 끊김 · 전체 지연 · `/api/chat` 만 지연(서버 시간 제한) · 늦게 도착한 답 |
+| 가짜 응답 (단위 시험) | 매우 늦은 과거 응답 · 인증 오류 코드 · 깨진 JSON(기존 시험) · 시간 경계 · 동시 요청 · 계정 변경 중 응답 |
+
+특정 행동을 정답으로 강제하지 않았다. 추천 8건 모두 검증기 통과(`valid true`)이고 그 순간 서버가 만든 후보 안이다 (보유금 ≥ 2,000 일 때만 BUY_PROPERTY 후보).
+
+### 10-7. 검증 중 발견해 고친 것
+
+1. **후보가 여럿이면 JSON Schema 가 `{ anyOf: [...] }`** 인데 서버 형식 검사가 `type: object` 만 받아 400 → 첫 판단이 `MODEL_ERROR` (판단 1). `AgentAiCitizenPlannerRelay.schema` 수정 + 시험.
+2. **느린 Planner 가 NPC 대화 속도에 섞임**: relay.py 가 Planner 11초를 `chatMs` 평균에 넣어 서버가 PC 를 '느림'(4초 초과)으로 판정 → NPC 대화 자리 0 → Planner 도 `MODEL_UNAVAILABLE` (판단 18). **운영이었다면 플레이어 NPC 대화가 고정 대사로 바뀌었을 문제.**
+   Planner 작업에 `purpose` 표시 → relay.py 가 따로 잼(`plan`) · Planner 준비 판정은 NPC 자리와 분리. 수정 뒤 run3 에서 연속 추천 정상.
+3. 타임라인에서 연결 상태가 안 보임 → 항목에 `modelLink` 추가.
+
+### 10-8. 재현
+
+1. `docker run -d --rm --name <이름>-pg -e POSTGRES_USER=seoulisland -e POSTGRES_PASSWORD=<임의> -e POSTGRES_DB=seoulisland -p 127.0.0.1:<포트>:5432 --tmpfs /var/lib/postgresql/data postgres:16`
+2. `./gradlew bootJar` → jar 를 **저장소 밖 폴더**에서 실행: `DB_URL` · `SERVER_PORT` · `APP_WORKER_AUTOSTART=false` · `APP_NPC_RELAY_AUTOSTART=false` · `NPC_MODE=relay` · `WORKER_CREDENTIALS=<검증용 id:임의 비밀>` · `APP_AGENTS_AI_CITIZEN_RELAY_ENABLED=true`.
+3. `agent_cards` 에 신일 카드(loginId · spot) → 가입 · 로그인 → `/api/v1/me` 의 player id → `APP_AGENTS_AI_CITIZEN_RELAY_PLAYER_IDS=<그 id>` 로 서버 다시 켬. 격리 DB 에만 목표 집 · 보유금 · 필수 활동.
+4. 프록시(`127.0.0.1:11500 → 11434`, 제어 포트로 down · up · 지연)와 relay.py 복사본 (`NPC_RELAY_SERVER=http://127.0.0.1:<포트>` · 같은 `WORKER_CREDENTIALS` · `NPC_RELAY_OLLAMA=http://127.0.0.1:11500` · `NPC_RELAY_LOCK_PORT` 를 기본과 다르게).
+5. 실행기 복사본: `AGENT_BASE` · `AGENT_ONLY=<신일 loginId>` · `AI_CITIZEN_MODE=SHADOW` · `AI_CITIZEN_PLAYER_ID` · `AI_CITIZEN_TARGET_HOME_ID` · `AI_CITIZEN_MODEL_TRANSPORT=relay` (+ 시험용 `AI_CITIZEN_PROBE_MIN_MS=20000` · `…MAX_MS=60000`).
+6. 추천 2건 → 프록시 down → 규칙 생활 · 건너뜀 확인 → up → `복구 뒤 최신 상태로 재개` 확인 → `/api/chat` 만 25초 지연으로 시간 제한 → OFF 로 다시 켜 호출 0 확인.
+7. 끝나면 실행기 · relay 복사본 · 프록시 · jar 를 끄고 컨테이너를 멈춘다(`--rm` 이라 사라짐).
+
+## 11. 실험 종료 후 검증 순서 · 운영 연결 전 필요한 것
+
+순서: 컴파일 · 관련 테스트 (9절 완료) → 격리 서버와 로컬 Qwen 연결 (10절 완료) → 꺼짐 · 복구 시험 (10절 완료) → SHADOW 기록 확인 (10절 완료) → **사용자 확인 후 운영 연결 (미완)**.
+
+운영 연결 전에 필요한 것 (값 · 비밀은 문서에 쓰지 않는다):
+- 이 MR 머지 · 백엔드 · 실행기 배포 (배포만으로는 동작 변화 없음 — 기본 꺼짐).
+- 운영 서버가 `NPC_MODE=relay` 인지, 지금 붙어 있는 릴레이 PC 가 누구인지 확인. relay 가 아니면 relay 로 바꾸는 것은 **모든 NPC 대화 경로가 바뀌는 변경**이라 별도 판단 필요.
+- 신일을 맡을 릴레이 PC 의 relay.py 를 이 판으로 갱신 (10-7 발견 2). 예전 판 PC 가 같은 서버에 붙어 있으면 그 PC 가 Planner 를 가져갈 수 있다.
+- GPU 8GB 에서 NPC 대화 모델(kanana)과 Qwen 이 번갈아 올라간다: Planner 한 번 뒤 다음 NPC 대화가 5~10초 늦을 수 있다. 운영 관찰 때 NPC 대화 지연을 같이 본다.
+- 운영 신일 계정 · 카드(관리자 카드 등록), UUID 를 서버 `player-ids` 와 실행기 `AI_CITIZEN_PLAYER_ID` 에.
+- 관리자 · EC2 접근 권한 (카드 등록 · `.env` 변경 · 재시작).
+
+## 12. 미검증 · 남은 문제
+
+- **운영 연결 미검증**: 운영 서버 · 운영 nginx(HTTPS) · 운영 릴레이 PC · 운영 실행기 Docker 에서 돌려 보지 않았다. 격리는 HTTP(127.0.0.1)였다 — HTTPS 는 기존 NPC 릴레이 운영 경로와 같다는 것만 근거.
+- SSH 터널은 고르지 않았으므로 검증 대상이 아니다 (1절).
+- relay 전송 + 여러 시민은 막아 두었다 (세연 · 진우 미연결).
+- 서버 `AgentAiGate` 장애 차단은 다른 에이전트 AI 와 공유한다. 릴레이 PC 가 없을 때는 관문을 안 거치게 했지만, PC 가 있는데 Planner 가 연달아 실패(시간 초과 등)하면 다른 에이전트 AI 도 잠깐 RULE 이 될 수 있다 (실행기 쪽이 끊김으로 바로 멈추므로 연속 5번까지 가기는 어렵다 — 단위 시험으로만 확인).
+- `/api/chat` 지연 시험에서 relay.py 는 시간 초과된 Planner 답을 36초까지 기다렸다 (relay.py 대답 제한 120초). 그동안 그 PC 의 대답 줄 하나가 묶인다.
+- 격리 실행기의 규칙 판단 일부는 서버 AI(기존 AgentMind, 로그의 `ai:` 표시)가 골랐다 — 릴레이가 켜지면 기존 기능이 원래 그렇게 동작한다. Planner 추천 실행과는 무관.
+- 기존 카지노 시험 흔들림 (무관).
