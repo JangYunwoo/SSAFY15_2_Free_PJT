@@ -1,0 +1,133 @@
+{
+  "kind": "Production components with fixed API responses; no live backend or real six-client session",
+  "screens": [
+    {
+      "width": 1920,
+      "height": 990,
+      "dpr": 1,
+      "hudScale": 1.5,
+      "state": "playing",
+      "overlaps": [],
+      "overflow": false
+    },
+    {
+      "width": 1920,
+      "height": 990,
+      "dpr": 1,
+      "hudScale": 1.5,
+      "state": "showdown",
+      "overlaps": [],
+      "overflow": false
+    },
+    {
+      "width": 1280,
+      "height": 650,
+      "dpr": 2,
+      "hudScale": 1.5,
+      "state": "playing",
+      "overlaps": [],
+      "overflow": false
+    },
+    {
+      "width": 1280,
+      "height": 650,
+      "dpr": 2,
+      "hudScale": 1.5,
+      "state": "showdown",
+      "overlaps": [],
+      "overflow": false
+    },
+    {
+      "width": 960,
+      "height": 480,
+      "dpr": 2,
+      "hudScale": 1.1,
+      "state": "playing",
+      "overlaps": [],
+      "overflow": false
+    },
+    {
+      "width": 960,
+      "height": 480,
+      "dpr": 2,
+      "hudScale": 1.1,
+      "state": "showdown",
+      "overlaps": [],
+      "overflow": false
+    },
+    {
+      "width": 960,
+      "height": 540,
+      "dpr": 2,
+      "hudScale": 2,
+      "state": "playing",
+      "overlaps": [],
+      "overflow": false
+    },
+    {
+      "width": 960,
+      "height": 540,
+      "dpr": 2,
+      "hudScale": 2,
+      "state": "showdown",
+      "overlaps": [],
+      "overflow": false
+    },
+    {
+      "width": 1280,
+      "height": 720,
+      "dpr": 2,
+      "hudScale": 1.1,
+      "state": "playing",
+      "overlaps": [],
+      "overflow": false
+    },
+    {
+      "width": 1280,
+      "height": 720,
+      "dpr": 2,
+      "hudScale": 1.1,
+      "state": "showdown",
+      "overlaps": [],
+      "overflow": false
+    },
+    {
+      "width": 1440,
+      "height": 1040,
+      "dpr": 1,
+      "hudScale": 1,
+      "state": "playing",
+      "overlaps": [],
+      "overflow": false
+    },
+    {
+      "width": 1440,
+      "height": 1040,
+      "dpr": 1,
+      "hudScale": 1,
+      "state": "showdown",
+      "overlaps": [],
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "dpr": 3,
+      "hudScale": 1,
+      "state": "playing",
+      "overlaps": [],
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "dpr": 3,
+      "hudScale": 1,
+      "state": "showdown",
+      "overlaps": [],
+      "overflow": false
+    }
+  ],
+  "checks": [],
+  "errors": []
+}
