@@ -7,6 +7,9 @@
 .shop-purchase-details .btn { width: 100%; white-space: normal; }
 .shop-purchase-details .furniture-preview-canvas { height: 155px; margin: 8px 0; }
 .shop-purchase-details .furniture-preview small { display: block; }
+.shop-character-stage { height: 220px; overflow: hidden; border-radius: 14px; background: #e6eee6; touch-action: none; display: grid; place-items: center; }
+.shop-character-stage canvas { display: block; }
+.shop-character-preview small { display: block; margin-top: 8px; }
 @media (max-width: 640px) {
   #shopPanel:has(.shop-purchase-layout) { left: 12px; right: 12px; width: auto; max-height: 88dvh; padding: 14px; }
   .shop-purchase-layout.has-selection { grid-template-columns: minmax(0, 1fr); gap: 10px; }
@@ -14,4 +17,5 @@
   .shop-purchase-layout.has-selection .shop-purchase-catalog { max-height: 20dvh; }
   .shop-purchase-details { padding: 12px; order: -1; }
   .shop-purchase-details .furniture-preview-canvas { height: 72px; }
+  .shop-character-stage { height: 140px; }
 }
