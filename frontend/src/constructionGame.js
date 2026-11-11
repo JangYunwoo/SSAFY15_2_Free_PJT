@@ -1,3 +1,5 @@
+import {TEAM_CONSTRUCTION_STAGES} from './game/constructionTeamClient.js';
+import {LAB_TEAM_STEEL_TARGETS} from './game/constructionLabGeometry.js';
 import {moveRoofPiece,rotateRoofPiece} from './game/constructionRoofAssembly.js';
 import {createConstructionResident} from './game/constructionResident.js';
 import {buildLabRoof,LAB_ROOF} from './game/constructionLabRoof.js';
@@ -39,7 +41,8 @@ root.innerHTML = `<main><section class="lab-view" aria-label="건설 현장"><ca
 <details class="lab-touch"><summary>화면 조작 버튼</summary><div class="lab-control"><span>이동</span><button data-key="KeyW">↑</button><button data-key="KeyA">←</button><button data-key="KeyS">↓</button><button data-key="KeyD">→</button></div><div class="lab-control"><span>크레인</span><button data-key="ArrowLeft">회전 ←</button><button data-key="ArrowRight">회전 →</button></div><div class="lab-control"><span>트롤리</span><button data-key="ArrowUp">바깥 ↑</button><button data-key="ArrowDown">안쪽 ↓</button></div><div class="lab-control"><span>와이어</span><button data-key="KeyR">올리기 R</button><button data-key="KeyF">내리기 F</button></div></details>
 <p class="lab-foot">별도 건설 체험 · 실제 게임 진행과 냥 잔액에 영향을 주지 않아요.<br>Tower Building · OpenClonk · Mindustry의 플레이 아이디어 참고</p></div></details></aside></main><div id="lab-dialog" class="lab-dialog-backdrop" hidden><section role="dialog" aria-modal="true" aria-labelledby="lab-dialog-title" tabindex="-1"><span class="lab-badge">SEOUL ARENA · CONSTRUCTION</span><h2 id="lab-dialog-title"></h2><div id="lab-dialog-content"></div><div id="lab-dialog-actions"></div></section></div>`;
 const $ = id => root.querySelector(`#${id}`);
-const integrated=!!options.integrated;
+const integrated=!!options.integrated,network=options.network||null;
+if(network)root.classList.add('construction-team-game');
 let returnToIsland=null;
 let settlementBusy=false,settlementError='';
 const retrySettlement=document.createElement('button');retrySettlement.textContent='보상 저장 다시 시도';retrySettlement.hidden=true;$('result').append(retrySettlement);
@@ -56,13 +59,15 @@ let profile=options.initialProfile||loadLabMastery(masteryStorage),clearResult=n
 let state = createLab(false,profile.clears,profile.xp), previousUi = '', overview=false;
 const cameraFocus=new THREE.Vector3(),cameraGoal=new THREE.Vector3();let cameraReady=false,drag=null;
 const keys = new Set();
+const interact=()=>network?network.interact():labInteract(state);
+const strike=()=>network?network.strike():labDrop(state);
 const panelTools=root.querySelector('.lab-panel-tools');
 panelTools.addEventListener('toggle',()=>keys.clear(),{signal:lifetime.signal});
 panelTools.addEventListener('keydown',e=>{
   if(e.code==='Escape'){e.preventDefault();e.stopPropagation();panelTools.open=false;panelTools.querySelector('summary').focus();}
   else if(e.target.closest('summary')&&(e.code==='Space'||e.code==='Enter'))e.stopPropagation();
 },{signal:lifetime.signal});
-const roofUI=mountRoofAssemblyUI(root.querySelector('.lab-view'),()=>state,index=>{if(labLockRoof(state,index)&&state.roofAssembly.ready){keys.clear();$('site').focus({preventScroll:true});}},()=>screen==='playing',lifetime.signal);
+const roofUI=mountRoofAssemblyUI(root.querySelector('.lab-view'),()=>state,index=>{if(network){network.lockRoof(state,index);return;}if(labLockRoof(state,index)&&state.roofAssembly.ready){keys.clear();$('site').focus({preventScroll:true});}},()=>screen==='playing',lifetime.signal);
 let returnFocus=null,lastTotal=0,feedbackUntil=0;
 function openScreen(next) {
   screen=next;keys.clear();
@@ -72,14 +77,16 @@ function openScreen(next) {
   returnFocus=root.contains(document.activeElement)?document.activeElement:$('site');
   $('lab-dialog-title').textContent=next==='briefing'?'한 조각씩, 우리 손으로 완성':next==='restart'?'새 공사를 시작할까요?':'잠깐 쉬어가세요';
   $('lab-dialog-content').innerHTML=next==='briefing'?`<p>서울아레나 한 동을 완공하는 짧은 건설 체험입니다.<br>시간 제한 없이 네 공정을 차례로 배워 보세요.</p><div class="lab-brief-steps"><article><span>01</span><b>자재 운반</b><p>화살표를 따라 이동하고<br><kbd>E</kbd>로 줍고 내려놓기</p></article><article><span>02</span><b>직접 시공</b><p>기초는 <kbd>E</kbd> 유지<br>유리는 <kbd>Space</kbd> 타이밍</p></article><article><span>03</span><b>크레인 조종</b><p>방향키로 위치 조정<br><kbd>R</kbd> / <kbd>F</kbd> 승강</p></article></div><p class="lab-dialog-note">혼자서 모든 공정을 진행할 수 있어요. 키보드 2인은 같은 화면에서 역할을 나눠요. 실제 게임 보상과 연결되지 않은 테스트입니다.</p>`:next==='restart'?'<p>현재 공사 진행과 점수가 초기화됩니다.<br>취소하면 작업하던 상태에서 계속할 수 있어요.</p>':'<p>진행 시간과 자재, 크레인 움직임이 멈췄어요.<br>준비되면 작업을 이어가세요.</p>';
+  if(network&&next==='briefing'){$('lab-dialog-content').textContent='2~4명이 자재 운반을 나눠 맡고 기초 → 하부 철골 → 상부 철골 → 유리 → 지붕 조립 → 지붕 설치를 함께 완료해요. 크레인·유리·조립은 한 번에 한 명이 작업합니다. 내 도움말을 열어도 다른 주민의 공사는 계속됩니다.';}
+  if(network&&next==='paused')$('lab-dialog-content').textContent='내 조작만 쉬어갑니다. 다른 주민의 공사와 서버 시간은 계속 진행돼요.';
   $('lab-dialog-actions').replaceChildren();
   const add=(text,run,primary=false)=>{const button=document.createElement('button');button.type='button';button.textContent=text;if(primary)button.className='lab-primary';button.onclick=run;$('lab-dialog-actions').append(button);};
-  if(next==='briefing'&&integrated){
+  if(next==='briefing'&&integrated&&!network){
     root.querySelector('.lab-dialog-note').textContent='완공한 공사의 냥과 숙련도는 계정에 저장돼요. 보상은 입장 후 30분 안에 완공한 공사에 지급돼요.';
     $('lab-dialog-content').firstElementChild.innerHTML='서울아레나 한 동을 완공하는 건설 게임입니다.<br>기초·철골·유리·지붕의 네 공정을 차례로 진행해 보세요.';
   }
   if(next==='exit'){ $('lab-dialog-title').textContent='공사를 그만둘까요?';$('lab-dialog-content').textContent=state.done?'완공 기록 저장을 아직 확인하지 못했어요. 돌아가서 저장 결과를 확인하거나 다시 시도해 주세요.':'이번 공사는 보상 없이 끝나고 서울섬 공사장 입구로 돌아가요.';add('계속하기',()=>openScreen('playing'));add('서울섬으로 돌아가기',()=>options.onExit?.(),true);}
-  else if(next==='briefing'){add('혼자 시작하기',()=>{start(false);openScreen('playing');},true);if(!integrated)add('키보드 2인으로 시작',()=>{start(true);openScreen('playing');});else add('서울섬으로 돌아가기',()=>options.onExit?.());}
+  else if(next==='briefing'){add(network?'협동 현장 입장':'혼자 시작하기',()=>{if(!network)start(false);openScreen('playing');},true);if(!integrated)add('키보드 2인으로 시작',()=>{start(true);openScreen('playing');});else add('서울섬으로 돌아가기',()=>options.onExit?.());}
   else if(next==='restart'){add('계속하기',()=>openScreen('playing'));add('새로 시작',()=>{start(restartDuo);openScreen('playing');},true);}
   else {add('이어서 하기',()=>openScreen('playing'),true);if(integrated)add('서울섬으로 돌아가기',()=>state.done&&clearResult?options.onExit?.():openScreen('exit'));else add('처음부터',()=>requestRestart(state.duo));}
   dialog.querySelector('button')?.focus();
@@ -142,8 +149,8 @@ const verticalGuide=new THREE.Line(verticalGeometry,new THREE.LineDashedMaterial
 const cargoProjection=new THREE.Mesh(new THREE.RingGeometry(.36,.43,32),new THREE.MeshBasicMaterial({color:'#ff9c42',side:THREE.DoubleSide,depthTest:false,depthWrite:false}));cargoProjection.rotation.x=-Math.PI/2;cargoProjection.renderOrder=13;scene.add(cargoProjection);
 const rope=box(.025,1,.025,'#57635b',0,7,targetZ);
 const shadow=new THREE.Mesh(new THREE.PlaneGeometry(1,.8),new THREE.MeshBasicMaterial({color:'#354a3b',transparent:true,opacity:.25,side:THREE.DoubleSide}));shadow.rotation.x=-Math.PI/2;shadow.position.y=.12;scene.add(shadow);
-const resident=options.look?createConstructionResident(options.look):null,craneResident=options.look?createConstructionResident(options.look):null;
-const player=resident?.root||buildLabWorker('#ce8957'),operator=craneResident?.root||buildLabWorker('#6c9aa1');scene.add(player,operator);operator.scale.setScalar(.45);operator.position.set(4.45,5.4,1.52);
+const resident=options.look?createConstructionResident(options.look):null;let craneResident=options.look?createConstructionResident(options.look):null;
+const player=resident?.root||buildLabWorker('#ce8957');let operator=craneResident?.root||buildLabWorker('#6c9aa1');scene.add(player,operator);operator.scale.setScalar(.45);operator.position.set(4.45,5.4,1.52);
 const carry=new THREE.Group();carry.position.fromArray(resident?.carryPosition||[0,.9,.38]);player.add(carry);
 const carryModels=new Map(LAB_SUPPLIES.map(s=>{const g=buildLabHeldMaterial(s.kind);carry.add(g);return [s.kind,g];}));
 const tool=new THREE.Group();
@@ -155,7 +162,7 @@ const crack=new THREE.Line(new THREE.BufferGeometry().setFromPoints([[-.5,.65],[
 const glassBolts=[[-.5,-.6],[.5,-.6],[.5,.6],[-.5,.6]].map(([x,y])=>{const b=new THREE.Mesh(new THREE.SphereGeometry(.07,8,6),toonMat('#fff8d2'));b.position.set(x,y,.08);glassPanel.add(b);return b;});
 const shards=Array.from({length:14},(_,i)=>{const mesh=new THREE.Mesh(new THREE.CircleGeometry(.12+(i%3)*.03,3),new THREE.MeshBasicMaterial({color:i%2?'#d8fcff':'#66bfcf',transparent:true,side:THREE.DoubleSide,depthWrite:false}));scene.add(mesh);return mesh;});
 const installed=[];
-for(let i=0;i<LAB_STAGES.length;i++)for(let j=0;j<LAB_STAGES[i].jobs;j++){const [x,z,y]=LAB_STAGES[i].targets[j],p={x,z,y},piece=buildLabInstalled(i,p.y);piece.position.set(p.x,p.y-(i===2?.9:0),p.z);if(i===2)piece.rotation.y=labGlassStation(j).target.yaw;if(i===3)piece.scale.x=.4;piece.visible=false;scene.add(piece);installed.push({piece,stage:i,index:j});}
+for(let i=0;i<LAB_STAGES.length;i++)for(let j=0;j<(network&&i===1?6:LAB_STAGES[i].jobs);j++){const [x,z,y]=(network&&i===1?LAB_TEAM_STEEL_TARGETS:LAB_STAGES[i].targets)[j],p={x,z,y},piece=buildLabInstalled(i,p.y);piece.position.set(p.x,p.y-(i===2?.9:0),p.z);if(i===2)piece.rotation.y=labGlassStation(j).target.yaw;if(i===3)piece.scale.x=.4;piece.visible=false;scene.add(piece);installed.push({piece,stage:i,index:j});}
 scene.traverse(o=>{if(o.isMesh&&o.material?.depthWrite!==false){o.castShadow=true;o.receiveShadow=true;}});
 function settleProduction(){
   if(settlementBusy||clearResult||!state.done)return;
@@ -168,19 +175,19 @@ function settleProduction(){
 }
 function start(duo) { root.querySelector('.lab-panel-tools').open=false; const stored=loadLabMastery(masteryStorage);profile={...labMastery(Math.max(profile.clears,stored.clears),Math.max(profile.xp,stored.xp)),coins:Math.max(profile.coins||0,stored.coins||0)};state=createLab(duo,profile.clears,profile.xp);state.masteryCoins=profile.coins;clearResult=null;keys.clear();lastTotal=0;feedbackUntil=0; tourTime=0;tourAngle=0;tourZoom=1;overview=duo;previousUi='';cameraReady=false;screen='playing';$('interact').focus(); }
 $('solo').onclick=()=>requestRestart(false);$('duo').onclick=()=>requestRestart(true);
-$('practice').onclick=()=>{start(false);state.practice=true;state.stage=1;state.total=lastTotal=labStage(state).jobs;state.stock=2;state.operating=true;state.player={...labPad(state)};labDrop(state);};
-$('glass-practice').onclick=()=>{start(false);state.practice=true;state.stage=2;state.total=lastTotal=labStage(state).jobs*2;state.stock=2;state.player={...labPad(state)};labInteract(state);};
+$('practice').onclick=()=>{start(false);state.practice=true;state.stage=1;state.total=lastTotal=labStage(state).jobs;state.stock=2;state.operating=true;state.player={...labPad(state)};strike();};
+$('glass-practice').onclick=()=>{start(false);state.practice=true;state.stage=2;state.total=lastTotal=labStage(state).jobs*2;state.stock=2;state.player={...labPad(state)};interact();};
 $('finish-preview').onclick=()=>{start(false);state.stage=3;state.built=labStage(state).jobs;state.total=lastTotal=labTotalJobs(state);state.done=true;state.preview=true;state.message='완공 연출 미리보기 · 6초 감상 후 드래그로 둘러보세요.';};
-$('roof-practice').onclick=()=>{start(false);state.practice=true;state.stage=3;state.total=lastTotal=labTotalJobs(state)-1;state.stock=3;state.player={...labPad(state)};labInteract(state);keys.clear();};
+$('roof-practice').onclick=()=>{start(false);state.practice=true;state.stage=3;state.total=lastTotal=labTotalJobs(state)-1;state.stock=3;state.player={...labPad(state)};interact();keys.clear();};
 $('assembled-roof-preview').onclick=()=>{ $('roof-practice').onclick();for(const [i,p]of state.roofAssembly.pieces.entries()){moveRoofPiece(state.roofAssembly,i,p.targetX,p.targetY);rotateRoofPiece(state.roofAssembly,i,p.targetAngle-p.angle);labLockRoof(state,i);}state.message='조립 완료 지붕 미리보기 · E로 크레인에 연결해 올려 보세요.';};
 $('reset-mastery').onclick=()=>{const reset=resetLabMasteryXP(masteryStorage);if(!reset){state.message='경험치 저장소에 접근할 수 없어 초기화하지 못했어요.';return;}profile=reset;start(state.duo);state.message='경험치 0 XP로 초기화했어요. 기본 능력으로 시간 테스트를 시작하세요.';};
 $('crane-view').onclick=()=>overview=!overview;
-$('lab-strike').onclick=()=>{if(screen==='playing')labDrop(state);};
-$('interact').onpointerdown=e=>{e.preventDefault();if(screen!=='playing')return;e.currentTarget.setPointerCapture(e.pointerId);labInteract(state);keys.add('KeyE');};
+$('lab-strike').onclick=()=>{if(screen==='playing')strike();};
+$('interact').onpointerdown=e=>{e.preventDefault();if(screen!=='playing')return;e.currentTarget.setPointerCapture(e.pointerId);interact();keys.add('KeyE');};
 $('interact').onpointerup=$('interact').onpointercancel=$('interact').onlostpointercapture=()=>keys.delete('KeyE');
-$('interact').onclick=e=>{if(e.detail===0)labInteract(state);};$('drop').onclick=()=>{if(screen==='playing')labDrop(state);};
+$('interact').onclick=e=>{if(e.detail===0)interact();};$('drop').onclick=()=>{if(screen==='playing')strike();};
 const controlled=new Set(['KeyW','KeyA','KeyS','KeyD','KeyR','KeyF','KeyV','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyE','Space']);
-root.addEventListener('keydown',e=>{if(e.code==='Escape'){e.preventDefault();e.stopPropagation();togglePause();return;}if(screen!=='playing')return;if(!controlled.has(e.code)||e.ctrlKey||e.altKey||e.metaKey)return;e.preventDefault();e.stopPropagation();if(!keys.has(e.code)){if(e.code==='KeyE')labInteract(state);if(e.code==='Space')labDrop(state);if(e.code==='KeyV')overview=!overview;}keys.add(e.code);},{signal:lifetime.signal});
+root.addEventListener('keydown',e=>{if(e.code==='Escape'){e.preventDefault();e.stopPropagation();togglePause();return;}if(screen!=='playing')return;if(!controlled.has(e.code)||e.ctrlKey||e.altKey||e.metaKey)return;e.preventDefault();e.stopPropagation();if(!keys.has(e.code)){if(e.code==='KeyE')interact();if(e.code==='Space')strike();if(e.code==='KeyV')overview=!overview;}keys.add(e.code);},{signal:lifetime.signal});
 root.addEventListener('keyup',e=>{keys.delete(e.code);if(controlled.has(e.code))e.stopPropagation();},{signal:lifetime.signal});
 window.addEventListener('blur',()=>{keys.clear();if(screen==='playing'&&!state.done)openScreen('paused');},{signal:lifetime.signal});
 document.addEventListener('visibilitychange',()=>{keys.clear();if(document.hidden&&screen==='playing'&&!state.done)openScreen('paused');},{signal:lifetime.signal});
@@ -193,7 +200,7 @@ function ui() {
   returnToIsland?.classList.toggle('lab-exit-complete',state.done);
   roofUI.update();root.classList.toggle('roof-assembling',!!state.roofAssembly?.active);
   const stage=labStage(state),task=labTaskView(state);
-  if(state.total>lastTotal){$('lab-feedback').innerHTML=`<small>작업 완료</small><b>${state.message.startsWith('PERFECT')?'PERFECT':'GOOD'}</b><span>${state.combo>1?`연속 퍼펙트 ×${state.combo}`:`${state.total} / ${labTotalJobs(state)} 설치`}</span>`;feedbackUntil=performance.now()+1900;lastTotal=state.total;}
+  if(state.total>lastTotal){$('lab-feedback').innerHTML=`<small>작업 완료</small><b>${network?'팀 작업 완료':state.message.startsWith('PERFECT')?'PERFECT':'GOOD'}</b><span>${state.combo>1?`연속 퍼펙트 ×${state.combo}`:`${state.total} / ${labTotalJobs(state)} 설치`}</span>`;feedbackUntil=performance.now()+1900;lastTotal=state.total;}
   $('lab-feedback').hidden=performance.now()>feedbackUntil;
   $('crane-hud').hidden=!state.operating||stage.method!=='crane';
   if(state.operating){const p=labHook(state),goal=labTarget(state);$('crane-readout').textContent=`하중 높이 ${p.height.toFixed(1)}m · 건물 착지면 ${goal.y.toFixed(1)}m · 목표 거리 ${Math.hypot(p.x,p.z).toFixed(1)}m · 흔들림 ${p.sway.toFixed(2)}m · ${state.crane?.loaded?'부품 연결됨':'빈 후크 · Space로 자재 연결'}`;drawCraneMonitor($('crane-monitor').getContext('2d'),{x:goal.x+p.x,z:goal.z+p.z,height:p.height},goal);}
@@ -217,6 +224,7 @@ function ui() {
   const steps=[['collect','자재 모으기'],['deliver','작업 구역에 납품'],['install','직접 시공 / 설치']],current=steps.findIndex(([id])=>id===task.step);
   $('lab-checklist').innerHTML=steps.map(([id,name],i)=>`<li class="${state.done||i<current?'done':id===task.step?'current':''}"><span>${state.done||i<current?'✓':i+1}</span>${name}</li>`).join('');
   $('stages').innerHTML=LAB_STAGES.map((s,i)=>`<li class="${i<state.stage||state.done?'done':i===state.stage?'active':''}"${!state.done&&i===state.stage?' aria-current="step"':''}><span class="lab-stage-number">${i<state.stage||state.done?'✓':String(i+1).padStart(2,'0')}</span><b>${s.name}</b><small>${i===3?'조립 후 1':mastery.jobs}회</small></li>`).join('');
+  if(network){const index=state.teamStage||0;$('stages').innerHTML=TEAM_CONSTRUCTION_STAGES.map((name,i)=>`<li class="${i<index||state.done?'done':i===index?'active':''}"${!state.done&&i===index?' aria-current="step"':''}><span class="lab-stage-number">${i<index||state.done?'✓':String(i+1).padStart(2,'0')}</span><b>${name}</b></li>`).join('');$('lab-mastery-title').textContent='협동 공사 · 6단계';$('lab-mastery-detail').textContent='기초 3회 · 철골 6회 · 유리 3회 · 지붕 3조각 + 설치 1회';$('lab-mastery-extra').textContent='함께 완성하는 공정입니다. 싱글 숙련도에 따라 공정 수가 줄어들지 않아요.';$('lab-replay').hidden=true;}
   $('result').hidden=!state.done;$('actions').hidden=state.done||!!state.roofAssembly?.active;
   const report=labReport(state);$('lab-medal').textContent=state.preview?'':('★'.repeat(report.stars)+'☆'.repeat(3-report.stars));$('lab-result-title').textContent=state.preview?'완공 연출 미리보기':report.title;
   $('summary').textContent=state.preview?'외관과 카메라만 확인하는 미리보기입니다. 플레이 기록과 점수는 계산하지 않아요.':`${state.score}점 · ${report.time} · 시공 성공률 ${report.accuracy}% · PERFECT ${state.perfect} / GOOD ${state.good} · 유리 파손 ${state.brokenGlass}회`;
@@ -225,9 +233,16 @@ function ui() {
     $('lab-mastery-result').textContent=clearResult?`숙련도 +${clearResult.gain.total} XP · 이번 보상 ${clearResult.reward.total}냥 · ${clearResult.message||'계정에 저장했어요.'}`:settlementBusy?'완공 기록과 보상을 저장하고 있어요.':settlementError||'';
     $('lab-replay').disabled=!clearResult;retrySettlement.hidden=!settlementError||settlementBusy;
   }
+  if(network)$('lab-mastery-result').textContent=clearResult?`협동 보상 ${clearResult.reward.total}냥 · 서버 정산 완료`:settlementBusy?'서버의 협동 공사 정산을 기다리고 있어요.':settlementError||'';
   $('interact').disabled=!task.enabled;$('interact').textContent=task.action;
   $('drop').textContent=state.manual?.kind==='bolt'?'볼트 고정 · Space':state.crane?.loaded?'후크 분리 · Space':'자재 연결 · Space';
   $('drop').disabled=state.done||!(state.manual?.kind==='bolt'||state.operating&&!state.drop&&(state.stock>=stage.cost||state.crane?.loaded));
+}
+const crew=new Map();let displayedOperator=null;
+function disposeCrew(remote){
+  remote.tag.material.map?.dispose();remote.tag.material.dispose();
+  remote.carried.traverse(o=>{o.geometry?.dispose();o.material?.dispose?.();});
+  remote.avatar.dispose();remote.avatar.root.removeFromParent();
 }
 let last=performance.now();
 // 완공 감상 이후에만 드래그와 확대를 허용해 시공 중 시점을 실수로 바꾸지 않게 한다.
@@ -240,7 +255,9 @@ renderer.setAnimationLoop(time=>{
   if(disposed)return;const dt=Math.min(.05,(time-last)/1000);last=time;
 const active=screen==='playing'&&!document.hidden;
 if(state.done&&active)tourTime+=dt;
-  if(!document.hidden&&screen==='playing')labStep(state,dt,{walkX:Number(keys.has('KeyD'))-Number(keys.has('KeyA')),walkZ:Number(keys.has('KeyS'))-Number(keys.has('KeyW')),hookX:Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')),hookZ:Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp')),hoist:Number(keys.has('KeyR'))-Number(keys.has('KeyF')),work:keys.has('KeyE')});
+  const wasRoofActive=state.roofAssembly?.active;
+  if(network){const snapshot=network.update(keys,screen==='playing'&&!document.hidden,dt);if(snapshot)state=snapshot;if(wasRoofActive&&!state.roofAssembly?.active&&screen==='playing')$('site').focus({preventScroll:true});}
+  if(!network&&!document.hidden&&screen==='playing')labStep(state,dt,{walkX:Number(keys.has('KeyD'))-Number(keys.has('KeyA')),walkZ:Number(keys.has('KeyS'))-Number(keys.has('KeyW')),hookX:Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')),hookZ:Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp')),hoist:Number(keys.has('KeyR'))-Number(keys.has('KeyF')),work:keys.has('KeyE')});
   if(state.done&&!state.masteryAwarded&&!state.practice&&!state.preview){if(integrated){state.masteryAwarded=true;settleProduction();}else{clearResult=recordLabClear(state,masteryStorage);if(clearResult)profile=clearResult;}}
   const rect=$('site').getBoundingClientRect();if(renderer.domElement.width!==Math.round(rect.width*renderer.getPixelRatio())||renderer.domElement.height!==Math.round(rect.height*renderer.getPixelRatio())){renderer.setSize(rect.width,rect.height,false);camera.aspect=rect.width/rect.height;camera.updateProjectionMatrix();}
   const dx=state.player.x-player.position.x,dz=state.player.z-player.position.z,moving=Math.hypot(dx,dz)>.002;
@@ -266,7 +283,7 @@ if(state.done&&active)tourTime+=dt;
   shards.forEach((m,i)=>{m.visible=breakAge<1.3;if(!m.visible)return;const a=i*Math.PI*2/14,speed=.7+(i%4)*.3;m.position.set(state.glassBreak.x+Math.cos(a)*speed*breakAge,Math.max(.12,(state.glassBreak.y||1.3)+Math.sin(a)*breakAge-2.8*breakAge*breakAge),state.glassBreak.z+Math.sin(a)*speed*breakAge);m.rotation.set(breakAge*(i+1),breakAge*4,breakAge*3);m.material.opacity=1-breakAge/1.3;});
   const masteryForFrame=labMastery(state.masteryClears,state.masteryXP);
   installed.forEach(({piece,stage,index})=>{
-    const slots=stage===3?[0]:labJobIndices(masteryForFrame.jobs);
+    const slots=stage===3?[0]:labJobIndices(network?(stage===1?6:3):masteryForFrame.jobs);
     const count=stage<state.stage?slots.length:stage===state.stage?state.built:0;
     piece.visible=!state.done&&slots.slice(0,count).includes(index);
   });
@@ -306,8 +323,28 @@ if(state.done&&active)tourTime+=dt;
   if(!supplyLabel.hidden){if(supplyLabel.textContent!==needed.label)supplyLabel.textContent=needed.label;const projected=new THREE.Vector3(needed.supply.x,2,needed.supply.z).project(camera),position=labWorkMarkerScreenPosition(projected,rect.width,rect.height,supplyLabel.offsetWidth);supplyLabel.style.left=`${position.left}px`;supplyLabel.style.top=`${position.top}px`;
     if(!workLabelNode.hidden){const local=element=>{const b=element.getBoundingClientRect();return {left:b.left-rect.left,right:b.right-rect.left,top:b.top-rect.top,bottom:b.bottom-rect.top};};supplyLabel.style.top=`${labSupplyLabelBottom(local(supplyLabel),local(workLabelNode),rect.height)}px`;}
   }
+  if(network){
+    const members=network.session?.lab?.workers||[],keep=new Set();
+    for(const member of members){
+      if(member.id===network.myId||!member.online)continue;keep.add(member.id);
+      let remote=crew.get(member.id);
+      if(!remote){const avatar=createConstructionResident(options.peerLook?.(member.id)||options.look);const tag=sign(member.nickname);tag.scale.set(2.3,.42,1);scene.remove(tag);tag.position.set(0,2.05,0);avatar.root.add(tag);const carried=buildLabHeldMaterial('steel');carried.position.fromArray(avatar.carryPosition);avatar.root.add(carried);remote={avatar,tag,carried,kind:'steel'};crew.set(member.id,remote);scene.add(avatar.root);}
+      const pos=remote.avatar.root.position,moving=Math.hypot(pos.x-member.x,pos.z-member.z)>.03;
+      const peerState={...state,player:member,onFoundation:member.foundation,onFacade:member.facade};
+      pos.lerp(new THREE.Vector3(member.x,labGroundHeight(peerState),member.z),1-Math.exp(-dt*14));remote.avatar.root.rotation.y=member.yaw;remote.avatar.root.visible=!state.done&&state.operator!==member.id;
+      if(member.carry[0]&&remote.kind!==member.carry[0]){remote.carried.traverse(o=>{o.geometry?.dispose();o.material?.dispose?.();});remote.carried.removeFromParent();remote.carried=buildLabHeldMaterial(member.carry[0]);remote.carried.position.fromArray(remote.avatar.carryPosition);remote.avatar.root.add(remote.carried);remote.kind=member.carry[0];}
+      remote.carried.visible=member.carry.length>0;remote.avatar.animate(dt,state.elapsed,{moving,working:state.manualBy===member.id,carrying:member.carry.length>0});
+    }
+    for(const[id,remote]of crew)if(!keep.has(id)){disposeCrew(remote);crew.delete(id);}
+    if(state.operator&&state.operator!==displayedOperator){
+      displayedOperator=state.operator;const look=state.operator===network.myId?options.look:options.peerLook?.(state.operator)||options.look;
+      if(look){operator.removeFromParent();craneResident?.dispose();craneResident=createConstructionResident(look);operator=craneResident.root;operator.scale.setScalar(.45);operator.position.set(4.45,5.4,1.52);scene.add(operator);}
+    }
+    operator.visible=!!state.operator&&!state.done;
+root.querySelector('.lab-reward-note').textContent='협동 완공 보상 · 서버가 기여도에 따라 정산';
+  }
   ui();renderer.render(scene,camera);
 });
 
-return {dispose(){if(disposed)return;disposed=true;keys.clear();lifetime.abort();renderer.setAnimationLoop(null);if(resident){scene.add(carry,tool);resident.dispose();craneResident.dispose();}dome.dispose();const geometries=new Set(),materials=new Set(),textures=new Set();scene.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of [o.material].flat().filter(Boolean)){materials.add(m);for(const value of Object.values(m))if(value?.isTexture&&value!==gradientMap())textures.add(value);}});geometries.forEach(g=>g.dispose());textures.forEach(t=>t.dispose());materials.forEach(m=>m.dispose());sun.shadow.dispose();renderer.dispose();root.replaceChildren();root.classList.remove('construction-game','crane-driving','roof-assembling');root.removeAttribute('tabindex');}};
+return {dispose(){if(disposed)return;disposed=true;keys.clear();network?.dispose();for(const remote of crew.values())disposeCrew(remote);crew.clear();lifetime.abort();renderer.setAnimationLoop(null);if(resident){scene.add(carry,tool);resident.dispose();craneResident.dispose();}dome.dispose();const geometries=new Set(),materials=new Set(),textures=new Set();scene.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of [o.material].flat().filter(Boolean)){materials.add(m);for(const value of Object.values(m))if(value?.isTexture&&value!==gradientMap())textures.add(value);}});geometries.forEach(g=>g.dispose());textures.forEach(t=>t.dispose());materials.forEach(m=>m.dispose());sun.shadow.dispose();renderer.dispose();root.replaceChildren();root.classList.remove('construction-game','construction-team-game','crane-driving','roof-assembling');root.removeAttribute('tabindex');}};
 }

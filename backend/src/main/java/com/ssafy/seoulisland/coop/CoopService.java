@@ -96,7 +96,13 @@ public class CoopService implements IslandListener {
         return join(playerId,nickname,siteId,0,true);
     }
 
+    public Map<String,Object> joinTeam(UUID playerId,String nickname,String siteId,boolean lab){
+        return join(playerId,nickname,siteId,0,true,lab);
+    }
     private Map<String,Object> join(UUID playerId,String nickname,String siteId,int minutes,boolean team){
+        return join(playerId,nickname,siteId,minutes,team,false);
+    }
+    private Map<String,Object> join(UUID playerId,String nickname,String siteId,int minutes,boolean team,boolean lab){
         if(minutes!=0)CoopShifts.validate(minutes);
         Site site = settings.site(siteId);
         if (site == null) {
@@ -117,11 +123,11 @@ public class CoopService implements IslandListener {
             }
             session = active(siteId);
             if (session == null) {
-                session = new CoopSession(site, settings, now,team);
+                session = new CoopSession(site, settings, now,team,lab);
                 sessions.add(session);
                 created = true;
             }
-            if(session.team()!=team)throw new ApiProblem(409,"SESSION_MODE_MISMATCH","다른 방식의 공사가 대기 중이에요. 해당 공사가 끝난 뒤 참여해 주세요.");
+            if(session.team()!=team||session.labGame()!=(team&&lab))throw new ApiProblem(409,"SESSION_MODE_MISMATCH","다른 방식의 공사가 대기 중이에요. 해당 공사가 끝난 뒤 참여해 주세요.");
             session.join(playerId, nickname, true, at[0], at[1], now);
             if(created&&minutes!=0)session.selectShift(playerId,minutes,now);
         }
@@ -234,6 +240,7 @@ public class CoopService implements IslandListener {
         long now = now();
         if (!s.id.toString().equals(m.path("sessionId").asText())) return;
         switch (type) {
+            case "coop.labInput" -> s.labInput(playerId,m,now);
             case "coop.move" -> {
                 Map<String,Object> pose=s.workshopMove(playerId,m.path("x").asDouble(Double.NaN),
                         m.path("z").asDouble(Double.NaN),m.path("yaw").asDouble(0),now);
