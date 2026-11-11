@@ -16,6 +16,14 @@ const compile = (file, name, bindings) => {
 };
 const nodes = element => !React.isValidElement(element) ? [] : [element, ...React.Children.toArray(element.props.children).flatMap(nodes)];
 
+test('chip selection carries over when switching between solo games', () => {
+  const states = [{ wallet: { balance: 200 }, history: {}, activeRound: null }, 'sicbo', [], 1, null, 'BETTING', false, '', null, 1, null, null, { sound: false, fast: true, reduced: true }]; let index = 0;
+  const Lounge = compile('casinoLounge/CasinoLounge', 'CasinoLounge', { useEffect() {}, useRef: value => ({ current: value }), useState: () => { const own = index++; return [states[own], value => { states[own] = typeof value === 'function' ? value(states[own]) : value; }]; }, createPortal: element => element, document: { body: {} }, ObsidianCard: 'Card', CasinoExchangeButton: 'Exchange', canChooseLoungeGame: () => true });
+  let tree = Lounge({}); nodes(tree).find(node => node.type?.name === 'ChipSelector').props.onSelect(50); assert.equal(states[3], 50);
+  states[1] = null; index = 0; tree = Lounge({}); nodes(tree).find(node => node.type?.name === 'CasinoLobby').props.onChoose('baccarat');
+  assert.equal(states[1], 'baccarat'); assert.equal(states[3], 50);
+});
+
 test('buying and selling update each lounge game wallet without clearing the draft or active hand', () => {
   for (const game of ['sicbo', 'roulette', 'baccarat', 'blackjack']) {
     const activeRound = { id: 'active', state: 'PLAYING' }, draft = [{ target: 'hand', amount: 100 }];

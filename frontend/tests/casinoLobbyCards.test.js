@@ -110,14 +110,22 @@ const ChipSelector = new Function('React', 'ObsidianCard', 'i18n', 'useI18n', `$
 test('chip selector offers the requested denominations and reports the selected amount', () => {
   const chosen=[];
   const buttons=descendants(ChipSelector({selected:100,onSelect:value=>chosen.push(value),disabled:false})).filter(e=>e.type==='button');
-  assert.deepEqual(buttons.map(button=>textOf(button).replace(' ✓','')),['10','50','100','1,000']);
-  assert.deepEqual(buttons.map(button=>button.props['aria-pressed']),[false,false,true,false]);
+  assert.deepEqual(buttons.map(button=>textOf(button).replace(' ✓','')),['1','10','50','100','1,000']);
+  assert.deepEqual(buttons.map(button=>button.props['aria-pressed']),[false,false,false,true,false]);
   buttons.forEach(button=>button.props.onClick());
-  assert.deepEqual(chosen,[10,50,100,1000]);
+  assert.deepEqual(chosen,[1,10,50,100,1000]);
   assert.ok(descendants(ChipSelector({selected:10,onSelect(){},disabled:true})).filter(e=>e.type==='button').every(button=>button.props.disabled));
   const blackjack=descendants(ChipSelector({chips:[1,10,50,100,1000],selected:10,onSelect(){},disabled:false})).filter(e=>e.type==='button');
   assert.deepEqual(blackjack.map(button=>textOf(button).replace(' ✓','')),['1','10','50','100','1,000'],'blackjack adds a single chip');
   assert.deepEqual(blackjack.map(button=>button.props['aria-pressed']),[false,true,false,false,false],'blackjack starts on the 10 chip');
   assert.match(blackjack[0].props.className,/chip-one/);
   assert.match(blackjack[1].props.className,/chip-0/,'existing chips keep their colours');
+});
+
+test('chosen chip survives reopening and invalid or inaccessible storage falls back to one', () => {
+  const {loadSelectedChip,saveSelectedChip}=new Function('React','ObsidianCard','i18n','useI18n',`${code}; return {loadSelectedChip,saveSelectedChip};`)(React,null,i18n,()=>({t:i18n.t}));
+  let value=null; const storage={getItem:()=>value,setItem:(_key,v)=>{value=v;}};
+  assert.equal(loadSelectedChip(storage),1); saveSelectedChip(storage,500); assert.equal(loadSelectedChip(storage),1);
+  saveSelectedChip(storage,50); assert.equal(loadSelectedChip(storage),50); value='999'; assert.equal(loadSelectedChip(storage),1);
+  const blocked={getItem(){throw Error('blocked');},setItem(){throw Error('blocked');}}; assert.equal(loadSelectedChip(blocked),1); assert.doesNotThrow(()=>saveSelectedChip(blocked,10));
 });

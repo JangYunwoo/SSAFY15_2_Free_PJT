@@ -8,8 +8,8 @@ public final class LoungeRules {
     public record Bet(String target, long amount) {}
     public static final List<Integer> WHEEL = List.of(0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26);
     public static final Set<Integer> RED = Set.of(1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36);
-    /** 베팅 단위: 블랙잭은 1칩부터, 나머지 라운지 게임은 10칩 단위. */
-    public static long betUnit(String game) { return "blackjack".equals(game) ? 1 : 10; }
+    /** 모든 싱글 라운지 게임은 1칩부터 베팅할 수 있다. */
+    public static long betUnit(String game) { return 1; }
     public static List<Bet> validate(String game, List<Bet> bets) {
         long unit=betUnit(game);
         if (bets == null || bets.isEmpty() || bets.size()>100) throw new IllegalArgumentException("베팅 영역을 선택해 주세요.");
