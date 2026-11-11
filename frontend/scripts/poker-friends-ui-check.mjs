@@ -88,6 +88,9 @@ try {
     await waitFor(`document.querySelector(${JSON.stringify(selector)})?.getAttribute('aria-disabled')==='false'`, 'lounge ready');
     await evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
     await waitFor('!!document.querySelector(".cl-controls")', 'game controls');
+    assert.ok(await evaluate("(()=>{const buttons=document.querySelectorAll('.casino-quick-exchange-trigger');return buttons.length===1&&buttons[0].matches('button.cl-wallet')&&!!buttons[0].querySelector('canvas')&&!!buttons[0].getAttribute('aria-label')})()"), 'wallet is the only exchange button');
+    if(game==='sicbo') await capture('wallet-sicbo');
+    await evaluate("document.querySelector('.cl-wallet').focus()");
     await evaluate("document.querySelector('.casino-quick-exchange-trigger').click()");
     await waitFor(`!!document.querySelector('[aria-label="카지노 칩 교환 수량"]')`, 'buy input');
     await setInput('[aria-label="카지노 칩 교환 수량"]', '100'); await pause(60);
@@ -95,7 +98,7 @@ try {
     await waitFor(`document.querySelector('[aria-label="칩 교환 닫기"]')?.disabled`, 'exchange busy');
     await key('Escape'); assert.ok(await evaluate('document.querySelector(".casino-quick-exchange").open')); await evaluate('window.casinoFixture.releaseExchange()');
     await waitFor('document.querySelector(".cl-wallet strong").textContent==="150"', 'bought chips visible');
-    await key('Escape'); await pause(80); assert.equal(await evaluate('!!document.querySelector(".casino-quick-exchange")'), false);
+    await key('Escape'); await pause(80); assert.equal(await evaluate('!!document.querySelector(".casino-quick-exchange")'), false); assert.ok(await evaluate("document.activeElement.matches('.cl-wallet')"));
     await evaluate("document.querySelector('[data-testid=\"chip-100\"]').click()"); await pause(60);
     await evaluate("document.querySelector('.cl-bet:not(:disabled)').click()");
     assert.equal(await evaluate("document.querySelector('.cl-draft strong').textContent"), '100');
@@ -110,7 +113,7 @@ try {
     assert.ok(await evaluate(`document.querySelector('[data-testid="bet-start"]').disabled`));
     assert.deepEqual(await evaluate('window.casinoFixture.blocked'), []);
   }
-  report.checks.push('all four lounge games refresh buy/sell balances without clearing drafts; unresolved exchange blocks Escape');
+  report.checks.push('four lounge games use the animated wallet as the only exchange button, restore focus and refresh balances without clearing drafts');
 
   for (const [width, height] of [[1440,1040],[1280,800],[1024,768],[768,1024],[390,844],[360,800]]) {
     await load(width,height);
