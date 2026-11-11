@@ -41,8 +41,8 @@ test('pointer capture, release outside canvas, cancellation and blocked focus do
  state.blocked=false;fish.run.hookMs+=100;keyboard.down(key());keyboard.up(key());assert.equal(fish.held,false);
  assert.equal(pointer.down({pointerId:7,button:2}),false);assert.equal(pointer.down({pointerId:8,button:0,isPrimary:false}),false);
 });
-test('Space on other windows still cannot cast, while game canvas Space is captured outside bite',()=>{
+test('text entry keeps Space while focused buttons can continue fishing outside bite',()=>{
  const {fish,keyboard}=fixture();fish.phase='ready';
- assert.equal(keyboard.down({...key(),target:{tagName:'BUTTON'}}),false);
+ assert.equal(keyboard.down({...key(),target:{tagName:'INPUT'}}),false);
  assert.equal(keyboard.down(key()),true);assert.equal(fish.phase,'charge');fish.cancelInput();keyboard.up(key());
 });

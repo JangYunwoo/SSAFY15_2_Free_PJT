@@ -1550,7 +1550,6 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const movementAccess = () => navigationControls(ui.get(), {focused:worldFocused,dialog,subway,cab,tour,seaFishing:seaFishing.active});
   const fishingSpaceInput = createFishingSpaceInput({
     context: () => ({ active: mode === 'world' && seaFishing.active, phase: seaFishing.phase,
-      direct: !['phone', 'mapBig', 'bag', 'questLog', 'shop', 'photo', 'homeInvite', 'guestbook', 'npcLook', 'chatOpen'].some(key => ui.get()[key]),
       blocked: !!(ui.get().authExpired || ui.get().exitConfirm || ui.get().tutorialDialogOpen || firstTut?.phase === 'cutscene' || firstTut?.confirm) }),
     press: () => seaFishing.press('keyboard'), release: () => seaFishing.release('keyboard'),
   });
@@ -1769,7 +1768,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   // 개발 서버 전용 F8 졸기 미리 보기: 다시 F8 · 아무 키나 누르면 깸 (onKeyDown 은 tests/input-focus 가 소스만 떼어 돌려서 밖에 둠)
   const onDozeKey = (e) => { if (e.code !== 'F8') { devDoze = false; return; } e.preventDefault(); if (!e.repeat) devDoze = !devDoze; };
   if (import.meta.env.DEV) addEventListener('keydown', onDozeKey);
-  // capture: 게임 화면의 낚시 입력 · 다른 창 위의 입질 연타를 먼저 받는다. 텍스트 입력은 예외다.
+  // capture: 창을 조작한 뒤에도 연출 스킵·다음 캐스팅까지 받는다. 텍스트 입력은 예외다.
   addEventListener('keydown', fishingSpaceInput.down, true);
   addEventListener('keyup', fishingSpaceInput.up, true);
   addEventListener('blur', fishingSpaceInput.reset);
