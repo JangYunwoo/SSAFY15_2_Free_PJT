@@ -341,10 +341,20 @@ class NpcRelayTest {
         Map<String, Object> payload = r.payload(job);
         assertThat(payload).containsEntry("model", "qwen3:8b").containsEntry("modelFamily", "qwen3").containsEntry("keepAlive", "10m")
                 .containsEntry("format", Map.of("type", "object")).containsEntry("options", Map.of("temperature", 0, "seed", 42, "num_predict", 400))
-                .containsEntry("messages", ASK).doesNotContainKey("secret");
+                .containsEntry("messages", ASK).containsEntry("purpose", "ai_citizen_planner").doesNotContainKey("secret");
         r.finish(job.id(), "{\"schema\":\"home-plan-v1\"}");
         assertThat(planned.get(5, TimeUnit.SECONDS)).isEqualTo("{\"schema\":\"home-plan-v1\"}");
         assertThat(chat.get(5, TimeUnit.SECONDS)).isEqualTo("대화");
+    }
+
+    @Test
+    @DisplayName("Planner: PC 가 '느림'(chatMs > 4초)이라 NPC 대화 자리가 0 이어도 Planner 는 받을 수 있다 (NPC 자리 판정과 따로)")
+    void planReadyIgnoresNpcSlowness() throws Exception {
+        NpcRelay r = relay(Duration.ofSeconds(10));
+        r.claim("desktop", CHAT, Duration.ZERO, Duration.ZERO,
+                new NpcRelay.Health("RTX", 8000, 1000, 4, 2, NpcRelay.SLOW_CHAT_MS + 7000, null, false, "qwen3:8b"));
+        assertThat(r.capacity()).isZero();
+        assertThat(r.planReady()).isTrue();
     }
 
     @Test

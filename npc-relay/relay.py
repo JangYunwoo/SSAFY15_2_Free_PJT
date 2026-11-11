@@ -71,6 +71,11 @@ KEYS = ("NPC_RELAY_SERVER", "WORKER_CREDENTIALS", "NPC_RELAY_OLLAMA", "NPC_RELAY
         "NPC_RELAY_MODEL", "NPC_RELAY_LOCK_PORT")
 
 
+def planner(job: dict) -> bool:
+    """AI 시민 Planner 작업인가 (서버 NpcRelay.plan 이 purpose 를 붙인다, docs/agents/ai-citizen-local-qwen-connection.md)"""
+    return job.get("purpose") == "ai_citizen_planner"
+
+
 def load_env() -> dict[str, str]:
     env: dict[str, str] = {}
     path = ROOT / ".env"
@@ -186,6 +191,8 @@ class Relay:
     # ---------- 작업 ----------
     def pick_model(self, job: dict) -> str:
         """NPC_RELAY_MODEL 이 있고 서버가 보낸 모델 계열과 맞으면 그 판, 아니면 서버가 준 이름 (계열이 없는 예전 서버면 그대로 씀)"""
+        if planner(job):  # AI 시민 Planner: 서버가 정한 모델(qwen3:8b) 그대로. NPC 대화 판(model_used · 관리자 표시)은 바꾸지 않는다
+            return job["model"]
         family = str(job.get("modelFamily") or "").lower()
         override = self.model_override
         model = override if override and (not family or family in override.lower()) else job["model"]
@@ -373,7 +380,8 @@ class Relay:
             try:
                 result = handlers[kind](job)
                 post(f"{self.base}/{job['jobId']}/complete", result, self.headers, 30)
-                self.record(kind, time.time() - started)
+                # AI 시민 Planner 는 따로 잰다: 느린 Planner(약 10초)가 NPC 대화 속도(chatMs)에 섞이면 서버가 이 PC 를 '느림'으로 보고 NPC 대화를 안 준다
+                self.record("plan" if planner(job) else kind, time.time() - started)
                 log.info("[%s] %s 보냄 (%.1fs)", tag, kind, time.time() - started)  # 대사 · 녹음 내용은 남기지 않음
             except Exception as e:  # noqa: BLE001 — 실패를 알려야 서버가 다른 PC 에 맡기거나 고정 대사 · 브라우저 목소리로 대신한다
                 log.warning("[%s] %s 실패: %s", tag, kind, e)

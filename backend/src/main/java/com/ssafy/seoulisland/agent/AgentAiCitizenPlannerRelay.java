@@ -161,9 +161,19 @@ public class AgentAiCitizenPlannerRelay {
             out.add(new String[] {m.role(), m.content()});
         }
         if (chars > MAX_CHARS) throw bad("messages 가 너무 깁니다.");
-        Map<String, Object> f = req.format();
-        if (f == null || !"object".equals(f.get("type")) || String.valueOf(f).length() > MAX_FORMAT_CHARS) throw bad("format 은 JSON Schema 객체입니다.");
+        if (!schema(req.format())) throw bad("format 은 JSON Schema 객체입니다.");
         return out;
+    }
+
+    /**
+     * home-plan-v1 JSON Schema 모양: 후보가 하나면 { type: object, … }, 여럿이면 { anyOf: [ { type: object, … }, … ] } (planSchemaOf).
+     * 그 밖의 값 · 너무 긴 형식은 거절한다.
+     */
+    static boolean schema(Map<String, Object> f) {
+        if (f == null || String.valueOf(f).length() > MAX_FORMAT_CHARS) return false;
+        if ("object".equals(f.get("type"))) return true;
+        return f.get("anyOf") instanceof List<?> l && !l.isEmpty() && l.size() <= 32
+                && l.stream().allMatch(b -> b instanceof Map<?, ?> m && "object".equals(m.get("type")));
     }
 
     private static ApiProblem bad(String message) {

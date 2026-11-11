@@ -271,6 +271,9 @@ class NpcRelay implements NpcLlm {
         return content instanceof String s ? s : "";
     }
 
+    /** 릴레이 PC 가 Planner 작업을 알아보는 표시 (relay.py planner()) */
+    static final String PLAN_PURPOSE = "ai_citizen_planner";
+
     /** Planner 작업이 덮어쓸 수 있는 칸 (그 밖의 칸은 버린다) */
     static final Set<String> PLAN_KEYS = Set.of("model", "modelFamily", "keepAlive", "format", "options");
 
@@ -295,13 +298,18 @@ class NpcRelay implements NpcLlm {
         Map<String, Object> body = new LinkedHashMap<>(job == null ? Map.of() : job);
         body.keySet().retainAll(PLAN_KEYS);
         body.put("messages", List.copyOf(messages));
+        body.put("purpose", PLAN_PURPOSE); // 릴레이가 Planner 시간을 NPC 대화 속도(chatMs)와 따로 잰다
         Object content = submit("chat", body, timeout, true).get("content");
         return content instanceof String s ? s : "";
     }
 
+    /**
+     * Planner 를 받을 PC 가 붙어 있나. NPC 대화 자리(capacity · 느림 판정)와 따로 본다 — 느린 Planner 가 NPC 대화 자리를 0 으로 만들거나,
+     * NPC 대화가 붐빈다고 Planner 가 막히지 않게 (격리 검증 2026-11-11 에서 드러남). 줄 상한은 plan() 의 낮은 줄 THINK_MAX.
+     */
     @Override
     public boolean planReady() {
-        return online("chat", null) && capacity() > 0;
+        return online("chat", null);
     }
 
     /** 말 벡터 작업 (embed: { text, model } → { vector }). 하는 릴레이가 없거나 실패하면 빈 값 → 모범 대답 없이 대답 */

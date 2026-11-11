@@ -131,6 +131,22 @@ class AgentAiCitizenPlannerRelayTest {
     }
 
     @Test
+    @DisplayName("형식: 후보가 여럿인 planSchemaOf 모양 { anyOf: [object…] } 도 받는다 (격리 실검증에서 400 으로 드러난 경우) · 엉뚱한 anyOf 는 거절")
+    void acceptsAnyOfSchema() {
+        Map<String, Object> branch = Map.of("type", "object", "properties", Map.of());
+        assertThat(AgentAiCitizenPlannerRelay.schema(Map.of("anyOf", List.of(branch, branch)))).isTrue();
+        assertThat(AgentAiCitizenPlannerRelay.schema(SCHEMA)).isTrue();
+        assertThat(AgentAiCitizenPlannerRelay.schema(Map.of("anyOf", List.of()))).isFalse();
+        assertThat(AgentAiCitizenPlannerRelay.schema(Map.of("anyOf", List.of(Map.of("type", "string"))))).isFalse();
+        assertThat(AgentAiCitizenPlannerRelay.schema(Map.of("type", "array"))).isFalse();
+        assertThat(AgentAiCitizenPlannerRelay.schema(null)).isFalse();
+        var r = relay(true);
+        when(brain.planReady()).thenReturn(true);
+        when(brain.plan(any(), any(), any())).thenReturn(new NpcThinkBridge.PlanReply("{}", null));
+        assertThat(r.ask(SHINIL, req(null, ask(), Map.of("anyOf", List.of(branch, branch))))).containsEntry("content", "{}");
+    }
+
+    @Test
     @DisplayName("실패 코드 구분: 시간 초과 MODEL_TIMEOUT · 줄 꽉 참 MODEL_BUSY · 도중에 PC 끊김 MODEL_UNAVAILABLE · 관문 차단 MODEL_SKIPPED")
     void failureCodes() {
         var r = relay(true);

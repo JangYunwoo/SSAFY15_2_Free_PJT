@@ -47,6 +47,45 @@ class ReconnectTest(unittest.TestCase):
         self.assertTrue(post.call_args_list[2].args[0].endswith("/reconnected/complete"))
 
 
+class PlannerJobTest(unittest.TestCase):
+    """AI 시민 Planner 작업 (purpose=ai_citizen_planner): 서버가 준 모델 그대로 · NPC 대화 속도(chatMs) · 표시 모델에 섞이지 않음"""
+
+    JOB = {"jobId": "p1", "kind": "chat", "purpose": "ai_citizen_planner", "model": "qwen3:8b", "modelFamily": "qwen3",
+           "format": {"type": "object"}, "options": {"temperature": 0, "seed": 42, "num_predict": 400}, "messages": [{"role": "user", "content": "x"}]}
+
+    def test_planner_uses_server_model_and_keeps_npc_model(self):
+        r = make(NPC_RELAY_MODEL=Q3)
+        self.assertEqual(r.pick_model(self.JOB), "qwen3:8b")
+        self.assertEqual(r.model_used, "", "Planner 는 NPC 대화 판 표시를 바꾸지 않는다")
+        self.assertEqual(r.pick_model({"model": Q4, "modelFamily": "kakaocorp.kanana-1.5-8b-instruct-2505"}), Q3)
+
+    def test_planner_body_is_passed_to_ollama(self):
+        from unittest.mock import patch
+        r = make()
+        with patch.object(relay, "post", return_value=(200, {"message": {"content": "{}"}})) as post:
+            self.assertEqual(r.chat(self.JOB), {"content": "{}"})
+        body = post.call_args.args[1]
+        self.assertEqual((body["model"], body["think"], body["format"], body["options"]),
+                         ("qwen3:8b", False, {"type": "object"}, {"temperature": 0, "seed": 42, "num_predict": 400}))
+
+    def test_slow_planner_does_not_mark_chat_slow(self):
+        import time
+        from unittest.mock import patch
+        r = make()
+        r.kinds = lambda lane: ["chat"]
+        clock = iter([100.0, 112.0, 112.0, 112.0])
+        responses = [(200, dict(self.JOB)), (200, {}), KeyboardInterrupt()]
+        with patch.object(relay, "post", side_effect=responses), patch.object(relay.time, "sleep"), \
+                patch.object(relay.time, "time", side_effect=lambda: next(clock, 112.0)), \
+                patch.object(r, "chat", return_value={"content": "{}"}):
+            with self.assertRaises(KeyboardInterrupt):
+                r.loop("chat", 0)
+        self.assertIn("plan", r.took)
+        self.assertNotIn("chat", r.took)
+        with patch.object(relay.time, "time", return_value=time.time()):
+            self.assertNotIn("chatMs", r.status(), "Planner 시간은 NPC 대화 속도로 알리지 않는다")
+
+
 class PickModelTest(unittest.TestCase):
     def test_server_name_without_override(self):
         r = make()
