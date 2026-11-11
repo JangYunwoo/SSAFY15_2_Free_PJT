@@ -12,6 +12,11 @@ const lobbyRooms=[{id:"fixture-room",name:"오현민의 포커",count:3,buyIn:20
 const fixture={requests:[],blocked:[],state:'playing',api:'Fixture responses only; real backend requests are blocked.',setState(state){
   fixture.state=state;room=state==='lobby'?null:structuredClone(base);
   if(!room)return;room.revision=++revision;room.hand=hand;
+  if(state==='spectating'||state==='spectating-showdown'){
+    room.me='watcher';room.host='p0';room.players[0].id='p0';room.players[0].name='방장';room.players.forEach(p=>{p.cards=[];});
+    room.spectating=true;room.spectatorCount=1;room.myHand=null;room.actions=null;room.canTakeSeat=state==='spectating-showdown';
+    if(room.canTakeSeat){room.phase='showdown';room.players.pop();room.turn=null;}
+  }
   if(state==='waiting'){room.phase='waiting';room.hand=0;room.roundInSet=0;room.board=[];room.myHand=null;room.players.forEach(p=>{p.cards=[];p.inHand=false});}
   if(state==='showdown'||state==='settled'||state==='won'||state==='split'){room.phase='showdown';room.turn=null;room.actions.own=false;room.board.push(44);room.players.forEach((p,i)=>{if(i>0){p.cards=i===2?[]:[i+2,15+i];p.folded=i===2;p.showdownHand=i===2?null:{name:i===3?'포카드':'원 페어',detail:'7'}}});room.myHand={name:'투 페어',detail:'A · 7',complete:true,cards:[51,38,5,44,11]};room.awards=[{id:'p3',name:names[3],winner:true,prize:120,refund:0,pots:['메인 팟 승리'],hand:'포카드'}];}
   if(state==='split')room.awards=[{id:'p3',name:names[3],winner:true,prize:80,hand:'포카드'},{id:'p1',name:names[1],winner:true,prize:40,hand:'풀 하우스'}];
@@ -36,8 +41,9 @@ window.fetch=async(input,init={})=>{
   else if(method==='GET'&&path.endsWith('/poker/rooms'))result={items:lobbyRooms};
   else if(method==='GET'&&(path.endsWith('/poker/me')||path.endsWith('/poker/rooms/fixture-room')))result=room?{...room,chipBalance:wallets.chipBalance}:null;
   else if(path.endsWith('/window/close'))result={ok:true};
+  else if(path.endsWith('/spectate')){fixture.setState('spectating');result=room;}
   else if(path.endsWith('/poker/rooms')||path.endsWith('/join')){fixture.setState('waiting');if(body?.rounds)room.rounds=body.rounds;if(body?.buyIn)room.buyIn=body.buyIn;result=room;}
-  else if(path.endsWith('/chat')){room.chat.push({id:crypto.randomUUID(),playerId:'me',name:'나',sequence:room.chat.length+1,text:body.text,at:Date.now()});if(room.chat.length>30)room.chat.shift();result=structuredClone(room);if(fixture.chatDelay)await new Promise(resolve=>setTimeout(resolve,fixture.chatDelay));}
+  else if(path.endsWith('/chat')){room.chat.push({id:crypto.randomUUID(),playerId:room.me,name:'나',sequence:room.chat.length+1,text:body.text,at:Date.now()});if(room.chat.length>30)room.chat.shift();result=structuredClone(room);if(fixture.chatDelay)await new Promise(resolve=>setTimeout(resolve,fixture.chatDelay));}
   else if(path.endsWith('/actions')){fixture.setState('playing');result=room;}
   else if(path.endsWith('/leave')){room=null;result={ok:true};}
   else if(path==='/api/v1/casino/chips')result=wallets;

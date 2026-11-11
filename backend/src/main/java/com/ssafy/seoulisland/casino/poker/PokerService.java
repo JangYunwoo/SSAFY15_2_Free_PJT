@@ -85,7 +85,7 @@ public class PokerService implements RoomDrain.Part {
         return state(me,id,null);
     }
     public synchronized Map<String,Object> state(PlayerPrincipal me,UUID id,String windowId){
-        PokerTable r=room(id);r.member(me.playerId());long now=System.currentTimeMillis();seen.put(me.playerId(),now);
+        PokerTable r=room(id);r.viewerName(me.playerId());long now=System.currentTimeMillis();seen.put(me.playerId(),now);
         if(windowId!=null&&!windowId.isBlank()){
             WindowState previous=windows.get(me.playerId());
             if(previous==null||!previous.token().equals(windowId)||!previous.closed())
@@ -93,6 +93,7 @@ public class PokerService implements RoomDrain.Part {
         }
         r.tick(now);sync(r);
         Map<String,Object> view=r.view(me.playerId(),now);
+        if(r.spectators.containsKey(me.playerId())&&escrow!=null&&r.hand>r.confirmedHand)view.put("canTakeSeat",false);
         if(lounge!=null){view.put("chipBalance",escrow.loungeBalance(me.playerId()));view.put("buyIn",r.stack);}
         return view;
     }
@@ -129,9 +130,20 @@ public class PokerService implements RoomDrain.Part {
         PokerTable r=room(id);PokerTable.require(!r.solo||id.equals(current),"싱글 플레이 방에는 다른 사람이 참가할 수 없어요");
         boolean seated=r.seats.stream().anyMatch(p->p.id.equals(me.playerId())&&!p.left);
         if(!seated)refuseIfDraining();
-        long now=System.currentTimeMillis();r.join(me.playerId(),me.nickname(),now);
+        boolean watching=r.spectators.containsKey(me.playerId());
+        if(watching)PokerTable.require(!r.confirming&&(escrow==null||r.hand<=r.confirmedHand),"이전 판을 저장하고 있어요. 잠시 뒤 다시 참가해 주세요");
+        long now=System.currentTimeMillis();r.join(me.playerId(),me.nickname(),now,watching);
         if(!seated&&!r.setComplete){try{sit(r,me.playerId());}catch(RuntimeException e){r.leave(me.playerId(),now);throw e;}}
+        if(watching){r.spectators.remove(me.playerId());r.touch(now);}
         membership.put(me.playerId(),id);return state(me,id);
+    }
+    public synchronized Object spectate(PlayerPrincipal me,UUID id){
+        atCasino(me);UUID current=membership.get(me.playerId());PokerTable.require(current==null||current.equals(id),"먼저 참여 중인 방에서 나와 주세요");
+        PokerTable r=room(id);PokerTable.require(!r.solo,"이 방은 관전할 수 없어요");refuseIfDraining();
+        if(r.seats.stream().anyMatch(p->p.id.equals(me.playerId())&&!p.left))return state(me,id);
+        if(lounge!=null)lounge.enter(me,"poker-init-"+me.playerId());
+        long now=System.currentTimeMillis();r.spectators.putIfAbsent(me.playerId(),new PokerTable.Spectator(me.playerId(),me.nickname(),r.chatSequence));
+        membership.put(me.playerId(),id);r.touch(now);return state(me,id);
     }
     public synchronized Object action(PlayerPrincipal me,UUID id,long revision,String kind,Integer amount){
         PokerTable r=room(id);r.member(me.playerId());long now=System.currentTimeMillis();r.tick(now);sync(r);
@@ -146,6 +158,7 @@ public class PokerService implements RoomDrain.Part {
     public synchronized void leave(PlayerPrincipal me,UUID id){
         if(!membership.remove(me.playerId(),id))return;
         PokerTable r=rooms.get(id);seen.remove(me.playerId());windows.remove(me.playerId());if(r!=null){
+            if(r.spectators.remove(me.playerId())!=null){r.touch(System.currentTimeMillis());return;}
             r.leave(me.playerId(),System.currentTimeMillis());
             if(r.solo&&r.host==null&&r.phase.equals("playing"))r.finish(false);
             sync(r);if(r.host==null&&!r.phase.equals("playing"))close(r);
@@ -153,10 +166,10 @@ public class PokerService implements RoomDrain.Part {
     }
     public Map<String,Object> chat(PlayerPrincipal me,UUID id,String raw){
         PokerTable table;String text,name;long now=System.currentTimeMillis();
-        synchronized(this){table=room(id);PokerTable.Seat sender=table.member(me.playerId());name=sender.name;text=chatPolicy.prepare(raw);}
+        synchronized(this){table=room(id);name=table.viewerName(me.playerId());text=chatPolicy.prepare(raw);}
         String moderated=chatPolicy.moderate(me.playerId(),name,id,text,now);
         synchronized(this){
-            PokerTable.require(room(id)==table,"게임방이 종료됐어요");table.member(me.playerId());
+            PokerTable.require(room(id)==table,"게임방이 종료됐어요");table.viewerName(me.playerId());
             table.say(me.playerId(),moderated,now);
             return state(me,id);
         }
@@ -178,6 +191,9 @@ public class PokerService implements RoomDrain.Part {
         for(PokerTable r:List.copyOf(rooms.values())){
             if(r.closing){close(r);continue;}
             r.tick(now);
+            for(UUID viewer:List.copyOf(r.spectators.keySet()))if(windowClosed(viewer,now)){
+                r.spectators.remove(viewer);membership.remove(viewer,r.id);seen.remove(viewer);windows.remove(viewer);r.touch(now);
+            }
             // Keep an absent player's hand until it finishes; only then vacate the seat.
             if(!r.phase.equals("playing"))for(PokerTable.Seat p:r.seats)
                 if(!p.bot&&!p.left&&windowClosed(p.id,now)){
@@ -241,6 +257,8 @@ public class PokerService implements RoomDrain.Part {
     /** Keep closing rooms until every deposit is confirmed and settled, including failed inline writes. */
     private void close(PokerTable r){
         r.closing=true;
+        for(UUID viewer:r.spectators.keySet())if(membership.remove(viewer,r.id)){seen.remove(viewer);windows.remove(viewer);}
+        r.spectators.clear();
         for(PokerTable.Seat p:r.seats)if(membership.remove(p.id,r.id)){seen.remove(p.id);windows.remove(p.id);}
         boolean playing=r.phase.equals("playing");
         if(escrow!=null&&!playing&&r.hand>r.confirmedHand){sync(r);return;}

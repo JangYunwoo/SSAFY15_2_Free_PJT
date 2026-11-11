@@ -46,11 +46,23 @@ test('room filters combine chip and round criteria, including empty results and 
   assert.deepEqual(filterPokerRooms(rooms, 100, 1), []);
   assert.deepEqual(filterPokerRooms(rooms, 0, 0), rooms);
 });
-test('room list disables full and in-progress entries', () => {
-  const Lobby = compile('PokerLobby', 'PokerLobby', { ...common, createPortal: element => element });
+test('full and in-progress rooms allow watching rather than taking a seat', () => {
+  const calls=[];
+  const Lobby = compile('PokerLobby', 'PokerLobby', { ...common, pokerApi: { join: id=>calls.push(['join',id]), spectate: id=>calls.push(['spectate',id]) }, createPortal: element => element });
   const tree = Lobby({ ...props(), rooms: [{ id: 'a', name: '빈방', count: 2, phase: 'waiting' }, { id: 'b', name: '마감방', count: 6 }, { id: 'c', name: '진행방', count: 2, phase: 'playing' }, { id: 'd', name: '세트방', count: 2, phase: 'showdown', canJoin: false }] });
   const buttons = nodes(tree).filter(node => node.type === 'article').map(row => nodes(row).find(node => node.type === 'button'));
-  assert.deepEqual(buttons.map(button => button.props.disabled), [false, true, true, true]);
+  assert.deepEqual(buttons.map(button => button.props.disabled), [false, false, false, false]);
+  buttons.forEach(button=>button.props.onClick());
+  assert.deepEqual(calls, [['join','a'],['spectate','b'],['spectate','c'],['spectate','d']]);
+});
+test('spectators see six players and can only join after the current round', () => {
+  const state={...room(),me:'watcher',spectating:true,canTakeSeat:false,myHand:null,actions:null};
+  let tree=View({...props(),room:state});
+  assert.equal(nodes(tree).filter(node=>node.props.className?.startsWith?.('poker-seat ' ) || node.props.className==='poker-seat').length,6);
+  let button=nodes(tree).find(node=>node.type==='button'&&text(node)==='다음 라운드 참여');assert.equal(button.props.disabled,true);
+  assert.equal(nodes(tree).filter(node=>node.props.className==='poker-my-dock').length,0);
+  state.phase='showdown';state.canTakeSeat=true;tree=View({...props(),room:state});
+  button=nodes(tree).find(node=>node.type==='button'&&text(node)==='다음 라운드 참여');assert.equal(button.props.disabled,false);
 });
 test('six-player view keeps private cards hidden until showdown and mounts central results', () => {
   const tree = View({ ...props(), room: room() }), hands = nodes(tree).filter(node => node.type === 'Hand');
