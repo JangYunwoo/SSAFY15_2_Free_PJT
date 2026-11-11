@@ -90,19 +90,50 @@ test('member economy never falls back and member data lives on the server', asyn
   prefs.set('cam.fishing', true);
   await save.flush();
   assert.deepEqual(server.get('A').position, { x: 33, z: -8, ry: 1 });
-  assert.equal(server.get('A').best.fruit, 20);
+  assert.equal(server.get('A').best?.fruit, undefined, '서버 제출에 실패한 점수는 프로필에 저장하지 않는다');
   assert.deepEqual(server.get('A').settings, { 'cam.fishing': true });
 
   await signIn(save, 'B', '회원B');
   assert.equal(save.lastPosition(), null); assert.equal(save.data.coins, 0);
   assert.equal(prefs.get('cam.fishing'), undefined);
   await signIn(save, 'A', '회원A', 100);
-  assert.equal(save.lastPosition().x, 33); assert.equal(save.data.best.fruit, 20);
+  assert.equal(save.lastPosition().x, 33); assert.equal(save.data.best.fruit, undefined);
   assert.equal(prefs.get('cam.fishing'), true);
 
   save.expire(); assert.equal(save.member, true); assert.equal(save.data.coins, 0);
   save.guest(); assert.equal(save.data, stable); assert.equal(save.data.coins, 777); assert.equal(save.data.name, '손님');
   assert.ok(patches.every((p) => p.player === 'A'));
+});
+
+test('member scores wait for server acceptance and an old invalid best can decrease', async () => {
+  server.clear(); patches = [];
+  server.set('score-owner', { best: { homerun: 10000 } });
+  const save = new Save(); await signIn(save, 'score-owner', '타자', 100);
+  let resolve;
+  save.tickets.submit = () => new Promise(done => { resolve = done; });
+  const pending = save.submit('homerun', 15000, 99999);
+  assert.equal(save.data.best.homerun, 10000, '서버 응답 전에 점수를 기록하지 않는다');
+  resolve({ accepted: false, reason: 'score_rate', best: 650, newBest: false, coins: 0, coinBalance: 100 });
+  const rejected = await pending;
+  assert.equal(rejected.best, 650); assert.equal(save.data.best.homerun, 650);
+  assert.equal(rejected.isBest, false); assert.equal(rejected.grantedCoins, 0);
+  await save.flush(); assert.equal(patches.some(p => p.fields.best), false);
+  save.tickets.submit = async () => ({ accepted: true, best: 750, newBest: true, coins: 750, coinBalance: 850 });
+  const valid = await save.submit('homerun', 750, 99999);
+  assert.equal(valid.best, 750); assert.equal(valid.isBest, true); assert.equal(valid.grantedCoins, 750);
+  save.reset();
+});
+
+test('failed or taste submissions never promote a client score to a member best', async () => {
+  const save = new Save(); await signIn(save, 'score-other', '타자', 100);
+  save.data.best.homerun = 650;
+  save.tickets.submit = async () => { throw new Error('network'); };
+  assert.equal((await save.submit('homerun',10000,10000)).isBest, false);
+  assert.equal(save.data.best.homerun,650);
+  save.tickets.submit = async () => ({ accepted: true, reason: 'taste', taste: true, best: 650, newBest: false, coins: 0, coinBalance: 100 });
+  const taste = await save.submit('homerun',750,750);
+  assert.equal(taste.best,650); assert.equal(taste.isBest,false);
+  save.reset();
 });
 
 test('member can edit the prefilled resident name', async () => {

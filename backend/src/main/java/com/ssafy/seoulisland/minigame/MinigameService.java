@@ -169,11 +169,12 @@ public class MinigameService {
             // 등급 게이트가 켜졌을 때 잠긴 게임(맛보기 거절 · 티켓 거절)은 티켓 없는 점수도 남기지 않는다 (랭킹에 들어가지 않게)
             if (!tierGate.freelyPlayable(playerId, game.id())) return rejected("locked", score, playerId, game, balance);
             boolean grace = legacyOpen(now);
+            String reason = !grace ? "no_ticket" : !MinigameScoreRules.valid(game, score) ? "score_rate" : null;
             db.sql("""
                     INSERT INTO minigame_runs(id, player_id, game_id, seed, started_at, status, submitted_at, score, reject_reason)
                     VALUES (?, ?, ?, 0, ?, ?, ?, ?, ?)
-                    """).params(UUID.randomUUID(), playerId, game.id(), at, grace ? "LEGACY" : "REJECTED", at, score, grace ? null : "no_ticket").update();
-            if (!grace) return rejected("no_ticket", score, playerId, game, balance);
+                    """).params(UUID.randomUUID(), playerId, game.id(), at, reason == null ? "LEGACY" : "REJECTED", at, score, reason).update();
+            if (reason != null) return rejected(reason, score, playerId, game, balance);
             int best = best(playerId, game.id());
             return new SubmitResult(true, "legacy", "화면을 새로 고치면 미니게임 냥을 받을 수 있어요. 이번 판은 점수만 기록했어요.",
                     score, best, best == score && score > 0, 0, false, balance);
@@ -185,6 +186,7 @@ public class MinigameService {
             return rejected("bad_ticket", score, playerId, game, balance);
         Run run = found.get();
         if (!"OPEN".equals(run.status())) {
+            if (!MinigameScoreRules.valid(game, score)) return rejected("score_rate", score, playerId, game, balance);
             // 응답을 못 받고 같은 판을 다시 보낸 경우: 처음 결과 그대로 (냥은 다시 주지 않음)
             if ("ACCEPTED".equals(run.status()) && run.score() != null && run.score() == score) {
                 int best = best(playerId, game.id());
@@ -261,7 +263,7 @@ public class MinigameService {
             WITH best AS (
                 SELECT DISTINCT ON (r.player_id) r.player_id, r.score, r.submitted_at
                   FROM minigame_runs r
-                 WHERE r.game_id = :game AND r.status IN ('ACCEPTED', 'LEGACY') AND r.score > 0
+                 WHERE r.game_id = :game AND r.status IN ('ACCEPTED', 'LEGACY') AND r.score > 0 AND %s
                  ORDER BY r.player_id, r.score DESC, r.submitted_at ASC
             ), ranked AS (
                 SELECT b.player_id, p.nickname, b.score,
@@ -272,7 +274,7 @@ public class MinigameService {
                    AND NOT EXISTS (SELECT 1 FROM auth_identities ai JOIN agent_cards c ON c.login_id = ai.provider_subject
                                     WHERE ai.account_id = a.id AND ai.provider = 'LOCAL' AND c.enabled)
             )
-            """;
+            """.formatted(MinigameScoreRules.VALID_RUN_SQL);
 
     /** 미니게임 랭킹 (손님도). me: 로그인한 주민이면 그 사람 순위도 같이 */
     public Ranking ranking(String gameId, int size, UUID me) {
@@ -309,7 +311,7 @@ public class MinigameService {
     }
 
     private int best(UUID playerId, String gameId) {
-        return db.sql("SELECT COALESCE(MAX(score), 0) FROM minigame_runs WHERE player_id=? AND game_id=? AND status IN ('ACCEPTED', 'LEGACY')")
+        return db.sql("SELECT COALESCE(MAX(r.score), 0) FROM minigame_runs r WHERE r.player_id=? AND r.game_id=? AND r.status IN ('ACCEPTED', 'LEGACY') AND " + MinigameScoreRules.VALID_RUN_SQL)
                 .params(playerId, gameId).query(Integer.class).single();
     }
 

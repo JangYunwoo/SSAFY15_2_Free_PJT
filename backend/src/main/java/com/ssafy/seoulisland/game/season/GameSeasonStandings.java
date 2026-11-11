@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.ssafy.seoulisland.minigame.MinigameScoreRules;
+
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -57,7 +59,7 @@ public class GameSeasonStandings {
             WITH runs AS (
                 SELECT r.game_id, r.player_id, r.score, r.submitted_at AS at, r.id::text AS ref
                   FROM minigame_runs r
-                 WHERE r.status = 'ACCEPTED' AND r.score > 0 AND r.submitted_at >= :start AND r.submitted_at < :end
+                 WHERE r.status = 'ACCEPTED' AND r.score > 0 AND %s AND r.submitted_at >= :start AND r.submitted_at < :end
                 UNION ALL
                 SELECT CASE WHEN s.mode = 'coop' THEN 'survivalcoop' ELSE 'survival' END, sp.player_id, s.score, s.finished_at, s.id::text
                   FROM survival_runs s JOIN survival_run_players sp ON sp.run_id = s.id
@@ -88,7 +90,7 @@ public class GameSeasonStandings {
                   FROM scored b JOIN players p ON p.id = b.player_id JOIN accounts a ON a.id = p.account_id
                  WHERE a.status = 'ACTIVE'
             )
-            """;
+            """.formatted(MinigameScoreRules.VALID_RUN_SQL);
 
     private final JdbcClient db;
 
