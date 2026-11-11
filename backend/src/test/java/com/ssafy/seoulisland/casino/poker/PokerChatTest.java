@@ -11,6 +11,12 @@ import com.ssafy.seoulisland.admin.report.AutomaticChatReportService;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 
 class PokerChatTest {
+    @Test void acceptsRapidRepeatedMessagesThroughTheRoomService(){
+        var island=mock(Island.class);when(island.atPokerCasino(any())).thenReturn(true);var service=new PokerService(island);
+        var me=new com.ssafy.seoulisland.identity.auth.PlayerPrincipal(UUID.randomUUID(),UUID.randomUUID(),"나");service.create(me,"친구");var table=service.rooms.values().iterator().next();
+        for(int i=0;i<12;i++)service.chat(me,table.id,"반가워요");
+        assertThat(table.chat).hasSize(12).allSatisfy(line->assertThat(line.get("text")).isEqualTo("반가워요"));
+    }
     @Test void roomHistoryRetainsOnlyTheLatestThirtyMessages(){
         var island=mock(Island.class);when(island.atPokerCasino(any())).thenReturn(true);var service=new PokerService(island);
         var me=new com.ssafy.seoulisland.identity.auth.PlayerPrincipal(UUID.randomUUID(),UUID.randomUUID(),"나");service.create(me,"친구");var table=service.rooms.values().iterator().next();
@@ -28,7 +34,7 @@ class PokerChatTest {
     @Test void reusesSensitiveMaskingAndRecordsOnlyCensoredTextWithRoomScope(){
         ObjectProvider<IslandChatGate> gates=mock(ObjectProvider.class);when(gates.orderedStream()).thenAnswer(call->Stream.empty());
         var log=mock(IslandChatLog.class);var reports=mock(AutomaticChatReportService.class);var chat=new PokerChat(gates,log,reports);UUID player=UUID.randomUUID(),room=UUID.randomUUID();
-        String prepared=chat.prepare("연락 010-1234-5678",new ChatSpamGuard.State(),1000);assertThat(prepared).doesNotContain("1234");
+        String prepared=chat.prepare("연락 010-1234-5678");assertThat(prepared).doesNotContain("1234");
         String censored=chat.moderate(player,"나",room,"씨발",1000);assertThat(censored).doesNotContain("씨발");
         verify(reports).report(any(),any(),eq(censored));verify(log).record(argThat(line->line.place().equals("poker:"+room)&&line.text().equals(censored)));
         assertThat(chat.moderate(player,"나",room,"반가워요",2000)).isEqualTo("반가워요");

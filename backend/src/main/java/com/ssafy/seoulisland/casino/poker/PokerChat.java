@@ -13,20 +13,16 @@ public class PokerChat {
     private final ObjectProvider<IslandChatGate> gates;
     private final IslandChatLog log;
     private final AutomaticChatReportService reports;
-    private final ChatSpamGuard spam=ChatSpamGuard.islandDefaults();
 
     @org.springframework.beans.factory.annotation.Autowired
     public PokerChat(ObjectProvider<IslandChatGate> gates,IslandChatLog log,AutomaticChatReportService reports){this.gates=gates;this.log=log;this.reports=reports;}
     PokerChat(){this.gates=null;this.log=null;this.reports=null;}
 
-    String prepare(String raw,ChatSpamGuard.State state,long now){
+    String prepare(String raw){
         String text=raw==null?"":Normalizer.normalize(raw,Normalizer.Form.NFKC).strip();
         if(text.isEmpty()||text.codePointCount(0,text.length())>80||text.codePoints().anyMatch(Character::isISOControl))
             throw new ApiProblem(422,"POKER_CHAT_INVALID","채팅은 1~80자로 입력해 주세요");
-        text=ChatSensitive.mask(text);
-        String refusal=spam.check(state,text,now);
-        if(refusal!=null)throw new ApiProblem(429,"CHAT_SPAM",refusal);
-        return text;
+        return ChatSensitive.mask(text);
     }
 
     String moderate(UUID player,String name,UUID room,String text,long now){
