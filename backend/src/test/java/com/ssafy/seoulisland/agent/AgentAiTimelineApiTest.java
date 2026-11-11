@@ -236,7 +236,7 @@ class AgentAiTimelineApiTest {
     @SuppressWarnings("unchecked")
     void 목표_상태와_소유_사실() {
         // ACTIVE + 사는 집 1채 → 조건 충족 · 갱신 대기
-        String a = agent("목표하나");
+        String a = agent("타임목표일");
         UUID ida = player(a);
         goal(ida, "ACTIVE");
         own(ida, "HOME", "HANOK");
@@ -253,20 +253,20 @@ class AgentAiTimelineApiTest {
         assertThat((Map<String, Object>) cur.get("goal")).containsEntry("status", "ACTIVE");
 
         // DONE + 1채
-        String b = agent("목표둘");
+        String b = agent("타임목표이");
         UUID idb = player(b);
         goal(idb, "DONE");
         own(idb, "HOME", "HANOK");
         assertThat(goalFact(idb)).containsEntry("code", "DONE_AND_OWNED");
 
         // ACTIVE + 0채
-        String c = agent("목표셋");
+        String c = agent("타임목표삼");
         UUID idc = player(c);
         goal(idc, "ACTIVE");
         assertThat(goalFact(idc)).containsEntry("code", "IN_PROGRESS").containsEntry("residentialHomes", 0);
 
         // 텃밭 · 차고만 → 집 아님
-        String d = agent("목표넷");
+        String d = agent("타임목표사");
         UUID idd = player(d);
         goal(idd, "ACTIVE");
         own(idd, "FARM", "FARM");
@@ -274,7 +274,7 @@ class AgentAiTimelineApiTest {
         assertThat(goalFact(idd)).containsEntry("code", "IN_PROGRESS").containsEntry("residentialHomes", 0);
 
         // 과거 DONE + 지금 0채 → 과거 완료는 그대로, 지금 소유 없음을 따로
-        String e = agent("목표다섯");
+        String e = agent("타임목표오");
         UUID ide = player(e);
         goal(ide, "DONE");
         assertThat(goalFact(ide)).containsEntry("storedStatus", "DONE").containsEntry("code", "DONE_BUT_NOT_OWNED_NOW");

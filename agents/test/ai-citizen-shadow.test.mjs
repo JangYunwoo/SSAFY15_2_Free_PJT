@@ -697,9 +697,11 @@ test('7-5. 진행 중: 규칙 행동이 끝나기 전에도 판단 기록과 진
   const server = gameServer();
   const obs = observer(server, fakeModel(plan('WORK', { activity: 'fishing' })));
   const { life, tracker } = lifeWith(server, obs, { pick: 'fishing', why: '규칙', by: 'rule' });
-  let finish;
-  life.perform = () => new Promise((r) => { finish = r; });
+  let finish, started;
+  const begun = new Promise((r) => { started = r; });
+  life.perform = () => new Promise((r) => { finish = r; started(); });
   const running = life.next();
+  await begun;                       // 규칙 행동이 시작됨 (관찰도 이미 시작됨)
   await obs.inflight;
   await tracker.flush();
   const open = runsOf(server).filter((r) => ['SELECTED', 'STARTED', 'RUNNING'].includes(r.status));
