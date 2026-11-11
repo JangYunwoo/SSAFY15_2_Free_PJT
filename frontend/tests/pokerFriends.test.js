@@ -39,6 +39,15 @@ test('popup creation sends selected settings without an AI entry point', () => {
   assert.equal(text(tree).includes('AI'), false);
   assert.ok(nodes(tree).some(node => node.type === 'dialog'));
 });
+test('holdem displays the nyang wallet and nyang buy-in', () => {
+  const state = { ...room(), coinBalance: 1234, chipBalance: 99 };
+  const tree = View({ ...props(), room: state });
+  const heading = nodes(tree).find(node => node.props.className === 'poker-table-heading');
+  assert.match(text(heading), /참가200냥/);
+  assert.match(text(heading), /1,234냥/);
+  assert.doesNotMatch(text(heading), /99냥/);
+  assert.equal(nodes(tree).find(node => node.type === 'Chips').props.unit, '냥');
+});
 test('room filters combine chip and round criteria, including empty results and reset', () => {
   const rooms = [{ id: 'a', buyIn: 200, rounds: 3 }, { id: 'b', buyIn: 500, rounds: 3 }, { id: 'c', buyIn: 200, rounds: 5 }];
   assert.deepEqual(filterPokerRooms(rooms, 200, 3).map(row => row.id), ['a']);
@@ -87,5 +96,5 @@ test('server split-pot awards are grouped per winner without turning refunds int
 });
 test('own winnings remain visible after the temporary announcement', () => {
   const tree = View({ ...props(), room: { ...room(), phase: 'showdown', awards: [{ id: 'me', winner: true, prize: 120 }] } });
-  const win = nodes(tree).find(node => node.props.className === 'poker-own-win'); assert.ok(win); assert.match(text(win), /120칩/);
+  const win = nodes(tree).find(node => node.props.className === 'poker-own-win'); assert.ok(win); assert.match(text(win), /120냥/);
 });

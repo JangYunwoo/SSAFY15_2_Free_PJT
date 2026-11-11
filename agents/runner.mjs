@@ -19,6 +19,7 @@
 //    AGENT_ONLY      이 loginId 들만 (쉼표로 구분, 선택)
 //    AGENT_SEA_FISHING_RESIDENTS  바다에서 상주 낚시할 인원 (기본 3, 0~6)
 //    AGENT_SPEEDUP   시험용: 자리 비움 · 친구 수락 시간을 이 배수만큼 빨리 (운영에서는 쓰지 않음)
+//    AGENT_WS_DEFLATE  섬 WebSocket 압축 요청 (기본 on · off 면 압축 안 함, core/ws-deflate.mjs · README)
 // ============================================================
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -64,8 +65,12 @@ import { Home } from './home.mjs';
 import { aiCitizenFor } from './ai-citizen/active.mjs';
 import { RateGate, RequestStats } from './core/rate-gate.mjs';
 import { createHttp, loginOrSignup } from './core/http-client.mjs';
+import { islandSocketConfig } from './core/ws-deflate.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+// 섬 WebSocket 압축 설정 (AGENT_WS_DEFLATE · core/ws-deflate.mjs). main 에서 .env 를 읽은 뒤 한 번 정한다
+let islandSocket = null;
+const islandSocketSettings = () => (islandSocket ??= islandSocketConfig());
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const KEEPALIVE_MS = 2000; // 브라우저와 같음: 위치가 그대로면 2초마다 한 번
 const STABLE_MS = 60_000; // 이만큼 붙어 있었으면 다시 붙기 대기를 처음부터
@@ -246,7 +251,7 @@ class Agent {
       card,
       api: (method, path, body) => this.http(method, path, body),
       available: () => this.online && !this.away && !this.life.busy && this.ws?.readyState === WebSocket.OPEN
-        && [...this.chat.people.values()].every((name) => this.chat.agentNames.has(name)),
+        && this.chat.onlyAgentsAround(),
       send: (text) => {
         if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'chat', text }));
         this.chat.sentToday++;
@@ -329,6 +334,7 @@ class Agent {
     this.goals = new Goals({ card, planner: this.planner, budget: this.budget, context: () => ({ act: this.world.facts?.story?.act ?? null, dailyIncome: this.learner.dailyIncomeEstimate() }), api,
       log: (m) => log(this.who, m), stopped: () => this.stopped, tracker: this.tracker, locks: this.locks });
     this.goals.shopsInPerson = true;
+    this.goals.hold = () => this.life.shadow?.holdsWallet === true; // 5단계 AI 집 마련 실험 중 큰 결정 쉼
     // 2026-11-07 생활 동선 2: 집은 섬에 직접 세우고(배치형 단독주택) 그 집에 들어가 생활한다
     this.life.home = new Home({ card, api, wander: this.wander, spots: HOME_SPOTS, log: (m) => log(this.who, m), budget: this.budget, coins: () => this.farm.coins });
     this.goals.homesInPerson = true;
@@ -453,11 +459,14 @@ class Agent {
     return new Promise((resolve) => {
       const url = this.base.replace(/^http/, 'ws') + '/ws/island';
       let timer = 0, waitHint = null;
-      const ws = new WebSocket(url, { headers: { Cookie: this.jar.header() } });
+      const socketSettings = islandSocketSettings();
+      const ws = new WebSocket(url, socketSettings.init(this.jar.header()));
       this.ws = ws;
       ws.binaryType = 'arraybuffer';
       ws.onopen = () => {
         this.online = true;
+        const mismatch = socketSettings.checkOpened(ws.extensions);
+        if (mismatch) log('실행기', mismatch);
         const w = this.wander;
         ws.send(JSON.stringify({ t: 'hello', name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z, rental: (w.driving && !this.hasOwnCar()) || undefined }));
         if (this.away) ws.send(JSON.stringify({ t: 'away', on: true }));
@@ -721,9 +730,11 @@ class Agent {
     if (r?.ok) this.ownDrawnId = r.json?.activeDrawnVehicleId ?? null;
     if (this.goals.outfits === null) await this.goals.loadOutfits().catch(() => null);
     // 제작 차 거래: 탈 차가 없으면 가끔 거래소를 보고 산다. 사면 바로 내 차로 바꿔 탄다
-    const bought = await this.carMarket.tick({ hasVehicle: this.hasOwnCar() }).catch(() => null);
+    // 5단계 AI 집 마련 실험 중에는 차를 사고팔지 않는다 (지갑 · 원장 비교를 AI 행동만으로)
+    const walletHeld = this.life.shadow?.holdsWallet === true;
+    const bought = walletHeld ? null : await this.carMarket.tick({ hasVehicle: this.hasOwnCar() }).catch(() => null);
     // 안 타는 차는 가끔 거래소에 내놓는다 (하루 한 번쯤 · 열린 매물은 한 대까지)
-    if (!bought?.ok && Date.now() - (this.sellCheckedAt ?? 0) > 24 * 60 * 60_000 * (0.5 + Math.random())) {
+    if (!walletHeld && !bought?.ok && Date.now() - (this.sellCheckedAt ?? 0) > 24 * 60 * 60_000 * (0.5 + Math.random())) {
       this.sellCheckedAt = Date.now();
       await this.carMarket.sellSpare({ activeIds: [this.ownVehicleId, this.ownDrawnId].filter(Boolean) }).catch(() => null);
     }
@@ -990,6 +1001,7 @@ async function main() {
   const residentCount = seaFishingResidentCount(config, process.env.AGENT_SEA_FISHING_RESIDENTS);
   const seaFishingResidents = seaFishingResidentLogins(cards, residentCount);
   console.log(`에이전트 ${cards.length}명 → ${base}`);
+  console.log(islandSocketSettings().notice);
   const grid = WalkGrid.load(join(HERE, 'data', 'walkgrid.json'));
   const news = new NewsBoard();
   const dialogues = new Dialogues({ log: (message) => log('대화', message), news });

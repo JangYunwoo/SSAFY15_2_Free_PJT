@@ -4,11 +4,12 @@
 //   그림은 scripts/render-fish-art.mjs 가 caughtFishMesh.js 로 찍는다 → 2D 그림과 낚아 올린 3D 생김새가 같다.
 //  어종 code 가 없거나 그림을 못 불러오면 fishArt.js 코드 그림으로 돌아간다.
 
+const OCTOPUS_ART = new Set(['GIANT_PACIFIC_OCTOPUS', 'COMMON_OCTOPUS', 'LONGARM_OCTOPUS', 'WEBFOOT_OCTOPUS']);
 const CODE = /^[A-Z][A-Z0-9_]{1,31}$/;
 
 /** 어종 code → 그림 주소 (code 가 이상하면 null). view = 'side' | 'front' */
 export function fishPhotoUrl(code, view = 'side') {
   if (!CODE.test(code || '')) return null;
   const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
-  return `${base}fish/${view === 'front' ? 'front/' : ''}${code}.webp`;
+  return `${base}fish/${view === 'front' ? 'front/' : ''}${code}.webp${OCTOPUS_ART.has(code) ? '?v=arm-web-1' : ''}`;
 }

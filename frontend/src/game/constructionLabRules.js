@@ -1,6 +1,6 @@
 import {createRoofAssembly,lockRoofPiece} from './constructionRoofAssembly.js';
 import { createCrane, cranePose, stepCrane } from './constructionCrane.js';
-import {labJobSlots,LAB_ROOF} from './constructionLabGeometry.js';
+import {labJobSlots,LAB_ROOF,LAB_TEAM_STEEL_TARGETS} from './constructionLabGeometry.js';
 import { labMastery } from './constructionLabMastery.js';
 import {cargoSupport,constrainCraneCargo,LAB_STEEL_PADS,LAB_STEEL_TARGETS} from './constructionCargoCollision.js';
 import {LAB_GLASS_STATIONS,labFacadeDeckInside,labFacadeRampInside,labFacadeHeight,labFacadeWaypoint} from './constructionGlassSite.js';
@@ -45,7 +45,7 @@ export function labWaypoint(player, goal, foundation=false) {
   }
   return labBuildingWaypoint(player,goal);
 }
-export function labWorkProgress(s) { return s.manual?.kind==='tamp'?Math.min(1,s.manual.progress/labMastery(s.masteryClears,s.masteryXP).workSeconds):(Math.sin((s.elapsed-(s.manual?.since||0))*3)+1)/2; }
+export function labWorkProgress(s) { return s.manual?.kind==='tamp'?Math.min(1,s.manual.progress/(s.team?3.6:labMastery(s.masteryClears,s.masteryXP).workSeconds)):(Math.sin((s.elapsed-(s.manual?.since||0))*3)+1)/2; }
 export function nextGlassZone(previous=null,randomValue=Math.random(),width=.16) {
   width=Math.max(.16,Math.min(.22,Number.isFinite(width)?width:.16));
   const value=Number.isFinite(randomValue)?Math.max(0,Math.min(1,randomValue)):.5;
@@ -60,12 +60,13 @@ export function createLab(duo = false, masteryClears = 0, masteryXP = undefined)
     message: '먼저 노란 자재 적치장에서 콘크리트를 모으세요.' };
 }
 export const labStage = s => {
-  const stage=LAB_STAGES[s.stage],jobs=s.stage===3?1:labMastery(s.masteryClears,s.masteryXP).jobs;
+  const stage=LAB_STAGES[s.stage],jobs=s.stage===3?1:s.team?(s.stage===1?6:3):labMastery(s.masteryClears,s.masteryXP).jobs;
+  if(s.team&&s.stage===1)return {...stage,jobs,points:Array.from({length:6},(_,i)=>stage.points[i%3]),targets:LAB_TEAM_STEEL_TARGETS};
   const indices=s.stage===3?[0]:labJobIndices(jobs);
   return {...stage,jobs,points:indices.map(i=>stage.points[i]),targets:indices.map(i=>stage.targets[i])};
 };
 export const labJobIndices = labJobSlots;
-export const labTotalJobs = s => labMastery(s.masteryClears,s.masteryXP).jobs*3+1;
+export const labTotalJobs = s => s.team?13:labMastery(s.masteryClears,s.masteryXP).jobs*3+1;
 export const labCapacity = s => labMastery(s.masteryClears,s.masteryXP).capacity;
 const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) < 1.9;
 export function labAtWork(s){return labStage(s).method==='bolt'?labFacadeDeckInside(s.player)&&Math.hypot(s.player.x-labPad(s).x,s.player.z-labPad(s).z)<.8:near(s.player,labPad(s));}

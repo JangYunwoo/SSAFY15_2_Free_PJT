@@ -350,6 +350,25 @@ dialog.admin-dialog .dialog-actions { justify-content: flex-end; margin-top: 14p
 .agent-table tbody tr { cursor: pointer; }
 .agent-table tbody tr.on { background: var(--accent-soft); }
 .agent-detail { width: 420px; flex-shrink: 0; position: sticky; top: 8px; max-height: calc(100vh - 80px); overflow-y: auto; }
+/* AI 시민 판단 타임라인 (7단계): 상세 패널을 넓히고 카드마다 글 · 아이콘으로 상태 (색만으로 구분하지 않음) */
+.agent-detail.wide { width: 680px; }
+.ai-timeline-filters { flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.ai-timeline-filters label { display: inline-flex; flex-direction: column; font-size: 12px; color: var(--muted); }
+.ai-timeline-grid { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 6px 0 0; }
+.ai-timeline-grid dt { color: var(--muted); }
+.ai-timeline-grid dd { margin: 0; overflow-wrap: anywhere; }
+.ai-timeline-list { list-style: none; padding: 0; margin: 8px 0; display: flex; flex-direction: column; gap: 8px; }
+.ai-timeline-card { border-left: 4px solid var(--line-strong); overflow-wrap: anywhere; }
+.ai-timeline-card.mode-active { border-left-color: var(--accent); }
+.ai-timeline-card.mode-fallback { border-left-color: var(--warn-line); }
+.ai-timeline-card h5 { margin: 8px 0 2px; font-size: 12px; color: var(--muted); }
+.ai-timeline-card p, .ai-timeline-card ul { margin: 2px 0; }
+.ai-timeline-card ul { padding-left: 18px; }
+.ai-timeline-badge { padding: 1px 8px; border-radius: 10px; border: 1px solid var(--line-strong); font-size: 12px; }
+.ai-timeline-replan, .ai-timeline-switch { margin: 6px 0; padding: 6px 9px; border-radius: 6px; background: var(--warn); border: 1px solid var(--warn-line); }
+.ai-timeline-next { color: var(--accent); font-weight: 700; }
+.mono { font-family: ui-monospace, Consolas, monospace; }
+@media (max-width: 1100px) { .agent-detail.wide { width: 100%; } }
 .warn-chip { display: inline-block; margin: 1px 2px; padding: 1px 6px; border-radius: 10px; background: var(--warn); border: 1px solid var(--warn-line); font-size: 12px; }
 .command-bar { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px;
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); margin-top: 8px; }

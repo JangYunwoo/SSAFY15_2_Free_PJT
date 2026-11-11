@@ -21,6 +21,12 @@ export function labTaskView(state) {
     enabled = labAtWork(state) || state.operating && !state.duo;
   }
   if(state.stage===3&&!state.roofAssembly?.ready&&(ready||state.roofAssembly?.active)){step='install';target=pad;title='지붕 패널 조립';detail='패널을 드래그하고 R로 회전 · Space로 잠금 고정 · 조립 후 크레인 1회';action=state.roofAssembly?.active?'조립판에서 패널을 맞춰 주세요':'지붕 조립 시작 · E';enabled=!state.roofAssembly?.active&&nearPad;}
+  const assigned=state.operator||state.manualBy||state.roofBy;
+  if(state.team&&assigned&&assigned!==state.workerId){
+    if(state.carry.length){step='deliver';target=pad;title='다음 시공 자재 운반';detail='담당자가 작업하는 동안 모은 자재를 납품하세요';action='자재 내려놓기 · E';enabled=nearPad;}
+    else if(state.stage===3){step='install';target=pad;title=state.roofBy?'다른 주민이 지붕 조립 중':'다른 주민이 크레인 조종 중';detail='완성한 지붕은 함께 볼 수 있어요';action='담당 주민 작업 중';enabled=false;}
+    else{step='collect';target=supply;title='작업을 나눠 도와주세요';detail='다른 주민이 시공 중이에요. 다음 시공 자재를 운반할 수 있어요';action=`${supply.name} 줍기 · E`;enabled=nearSupply;}
+  }
   if (state.done) { step = 'complete'; title = '서울아레나 완공'; detail = '완공 감상 후 화면을 드래그해 둘러보세요'; target = null; }
   return { step, title, detail, target, action, enabled: !!enabled && !state.done, supply,
     progress: Math.min(1, state.total / labTotalJobs(state)), landing: labTarget(state) };

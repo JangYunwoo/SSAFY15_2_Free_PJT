@@ -123,9 +123,10 @@ public class PropertyController {
 
     @PostMapping("/property-parcels/{parcelId}/purchase")
     ResponseEntity<?> purchase(Authentication auth, @PathVariable UUID parcelId, @RequestHeader("Idempotency-Key") String key,
-            @RequestBody(required = false) String body) {
+            @RequestParam(required = false) Long expectedPrice, @RequestBody(required = false) String body) {
         if (body != null && !body.isBlank()) throw new ApiProblem(400, "INVALID_REQUEST", "구매 요청에는 본문을 보내지 않습니다. 가격은 서버가 정합니다.");
-        var r = properties.purchase(account(auth), parcelId, key);
+        // expectedPrice (선택): 판단 때 본 가격. 결제 순간 서버 가격과 다르면 409 PRICE_CHANGED (가격은 여전히 서버가 정함)
+        var r = properties.purchase(account(auth), parcelId, key, expectedPrice);
         return ResponseEntity.status(r.status()).body(r.body());
     }
 

@@ -335,8 +335,7 @@ span.fishdex-pic { display: block; }
 .gi-bonus { display: inline-block; margin-top: 4px; padding: 1px 7px; border-radius: 999px; background: #d6336c; color: #fff; font-size: 11px; font-style: normal; font-weight: 700; }
 .game-intro .btn[disabled] { opacity: .45; cursor: not-allowed; }
 #dialogName .cam-bonus-tag { display: inline-block; margin-left: 8px; padding: 0 6px; border-radius: 999px; font-size: 10px; font-style: normal; vertical-align: middle; background: #d6336c; color: #fff; }
-/* ============================================================
-   동글서울 — 원래 동글서울의 크림색 알약 · 말풍선 · Jua 글씨
+/* =====================================================   동글서울 — 원래 동글서울의 크림색 알약 · 말풍선 · Jua 글씨
    낮: Jua / 노을(해 질 녘~새벽): 같은 Jua 글씨 + 보랏빛 (body.dusk)
    ============================================================ */
 :root {
@@ -1916,8 +1915,7 @@ button.lotto-ball:hover { opacity: 0.85; }
 .market-camera button:focus-visible { outline: 3px solid #db9b35; outline-offset: 2px; }
 .plabel-leader { position: absolute; top: 100%; left: calc(50% - 1px); width: 2px; background: rgba(255,255,255,.85); box-shadow: 0 0 2px rgba(55,69,75,.5); pointer-events: none; }
 
-/* ============================================================
-   📱 폰 (P) — 노란 테두리 · 크림 화면 · 동글동글 앱 아이콘
+/* =====================================================   📱 폰 (P) — 노란 테두리 · 크림 화면 · 동글동글 앱 아이콘
    ============================================================ */
 .phone-pill.on { background: var(--accent); color: var(--accentFg); }
 /* 오른쪽 아래 휴대폰 버튼 */
@@ -2997,3 +2995,15 @@ dialog.quest-abandon-dialog { color: var(--fg); border: 2px solid var(--chip); p
 .mapWrap .minimap-hover { position: absolute; top: calc(100% + 8px); right: 0; width: max-content; max-width: min(230px, 75vw); padding: 9px 12px; border: 1px solid #d8d0b8; border-radius: 12px; background: #fffaf0; color: #453d58; box-shadow: 0 4px 14px #263b3230; font-size: 13px; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; z-index: 12; }
 .mapWrap.big .minimap-hover { top: auto; bottom: 20px; right: auto; left: 20px; }
 .mapWrap .minimap-hover[hidden] { display: none; }
+
+.construction-team-crew { position:absolute;left:16px;bottom:16px;display:flex;flex-wrap:wrap;gap:5px;max-width:calc(100% - 370px);pointer-events:none;color:#3b493b;font-size:12px; }
+.construction-team-crew span { background:#fff8e9eb;border:1px solid #d5c6a6;border-radius:12px;padding:6px 10px; }
+.construction-team-crew span.me { border-color:#668d6a; }
+.construction-team-notice { position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff7eae8;padding:24px;text-align:center; }
+@media(max-width:800px){.construction-team-crew{bottom:auto;top:58px;left:8px;max-width:calc(100% - 16px);font-size:10px}.construction-team-crew span{padding:3px 6px}}
+.construction-team-connection { position:absolute;top:65px;left:50%;transform:translateX(-50%);padding:10px 15px;background:#fff0c7;border:1px solid #d5b573;border-radius:12px;color:#72522b; }
+/* A depleted cast points to the existing free repair action without moving focus. */
+.sea-fishing-rod.repair-required { background: #fff0cc; border-color: #dc982d; }
+.sea-fishing-rod.repair-required button { background: #ffcf55; border: 2px solid #b96c17; font-weight: 800; outline: 3px solid #fff8df; outline-offset: 2px; animation: fishingRepairAttention 1.3s ease-in-out infinite; }
+@keyframes fishingRepairAttention { 0%, 100% { box-shadow: 0 0 0 3px #e8a32e40; } 50% { box-shadow: 0 0 0 7px #e8a32e75; } }
+@media (prefers-reduced-motion: reduce) { .sea-fishing-rod.repair-required button { animation: none; box-shadow: 0 0 0 4px #e8a32e60; } }

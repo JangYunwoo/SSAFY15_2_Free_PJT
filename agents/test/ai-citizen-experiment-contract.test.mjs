@@ -5,7 +5,9 @@ import {
   loadFixture,
   runDryRun,
   validateComparison,
+  CONTRACT_V2_PATH,
   validateContract,
+  validateContractV2,
   validateFixture,
   validateTrace,
 } from '../ai-citizen/experiments/dry-run.mjs';
@@ -22,10 +24,15 @@ test('experiment-contract-v1은 기계 판독 가능하고 성공 기준 7개를
   assert.equal(new Set(contract.successCriteria.map((item) => item.id)).size, 7);
 });
 
-test('계약 프롬프트 버전은 실행 코드(local-model PROMPT_VERSION)와 같고, 시작 전 교체한 v5 평가 기록 위치를 보존한다', async () => {
+test('v1 계약은 보존 (프롬프트 v6 · DRY_RUN_ONLY), 지금 실행 코드의 프롬프트는 v2 계약과 같다', async () => {
   const { PROMPT_VERSION } = await import('../ai-citizen/local-model.mjs');
-  assert.equal(contract.versions.promptVersion, PROMPT_VERSION);
-  assert.equal(contract.versions.promptVersion, 'home-planner-prompt-v6');
+  const { INPUT_SCHEMA } = await import('../ai-citizen/home-planner.mjs');
+  const v2 = loadContract(CONTRACT_V2_PATH);
+  // 8단계(v4) 부터 실행 코드는 v8 · 입력 v3. v2 계약은 5단계 당시 값(v7 · 입력 v2) 그대로 보존
+  assert.equal(v2.versions.promptVersion, 'home-planner-prompt-v7');
+  assert.equal(v2.versions.inputSchemaVersion, 'home-planner-input-v2');
+  assert.ok(PROMPT_VERSION && INPUT_SCHEMA);
+  assert.equal(contract.versions.promptVersion, 'home-planner-prompt-v6', 'v1 은 고치지 않는다');
   const v5 = contract.versions.promptVersionHistory?.find((h) => h.promptVersion === 'home-planner-prompt-v5');
   assert.ok(v5, 'v5 이력 보존');
   assert.equal(v5.status, 'SUPERSEDED_BEFORE_START');
@@ -34,8 +41,24 @@ test('계약 프롬프트 버전은 실행 코드(local-model PROMPT_VERSION)와
   assert.equal(contract.status, 'DRY_RUN_ONLY', '실험 시작 뒤에는 v1 을 고치지 않고 v2 를 만든다');
   for (const name of ['fixture-c-replan-trace.json', 'fixture-d-success-trace.json']) {
     const versions = new Set(JSON.stringify(fixture(name)).match(/home-planner-prompt-v\d+/g));
-    assert.deepEqual([...versions], [PROMPT_VERSION], `${name} 은 현재 계약 프롬프트`);
+    assert.deepEqual([...versions], [contract.versions.promptVersion], `${name} 은 v1 계약 프롬프트`);
   }
+});
+
+test('experiment-contract-v2 (5단계 격리 집 구매): 버전 · 허용 범위 · 한도(구매 1) · 완료는 5단계 격리에서만, v1 전역 차단은 그대로', () => {
+  const v2 = loadContract(CONTRACT_V2_PATH);
+  const ok = validateContractV2(v2, contract);
+  assert.equal(ok.valid, true, JSON.stringify(ok.errors));
+  assert.equal(contract.homeCompletion.implementationGate, 'TBD_BLOCKING');
+  const bad = copy(v2);
+  bad.limits.maxPurchases = 2;
+  bad.allowed.workActivities = ['fishing', 'sell', 'farming'];
+  bad.homeCompletion.implementationGate = 'ALLOWED';
+  bad.scenario.initial.shortfall = 400;
+  assert.deepEqual(codes(validateContractV2(bad, contract)).sort(), ['ALLOWED_ACTIVITIES_INVALID', 'HOME_GATE_INVALID', 'LIMIT_INVALID', 'WRONG_SHORTFALL']);
+  const globalOpened = copy(contract);
+  globalOpened.homeCompletion.implementationGate = 'ALLOWED';
+  assert.deepEqual(codes(validateContractV2(v2, globalOpened)), ['GLOBAL_GATE_CHANGED']);
 });
 
 test('주거용 소유권 증명 공백을 실제 E2E 차단 조건으로 기록한다', () => {
@@ -123,4 +146,47 @@ test('전체 드라이런은 기대한 성공·실패 fixture를 모두 판정�
   assert.equal(result.verdict, 'PASS', JSON.stringify(result));
   assert.ok(result.fixtures.every((item) => item.expectationMet));
   assert.deepEqual(result.sideEffects, { llmCalls: 0, gameApiCalls: 0, databaseWrites: 0, runPodCalls: 0 });
+});
+
+test('experiment-contract-v3 (6단계 재계획): v2 를 바탕으로 · 프롬프트 · 입력은 실행 코드와 같음(바꾸지 않음) · 한도에 재계획 · 원장 version 은 집값을 담지 않음', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join, dirname } = await import('node:path');
+  const { PROMPT_VERSION } = await import('../ai-citizen/local-model.mjs');
+  const { INPUT_SCHEMA } = await import('../ai-citizen/home-planner.mjs');
+  const { PLANS, REPLAN_CAUSES } = await import('../ai-citizen/active.mjs');
+  const v3 = JSON.parse(readFileSync(join(dirname(CONTRACT_V2_PATH), 'experiment-contract-v3.json'), 'utf8'));
+  const v2 = loadContract(CONTRACT_V2_PATH);
+  assert.equal(v3.basedOn, 'experiment-contract-v2');
+  assert.equal(v3.versions.promptVersion, 'home-planner-prompt-v7', 'v3 은 6단계 당시 값 그대로 보존');
+  assert.equal(v3.versions.inputSchemaVersion, 'home-planner-input-v2');
+  assert.notEqual(PROMPT_VERSION, v3.versions.promptVersion, '8단계에서 프롬프트가 바뀌어 새 계약(v4)을 쓴다');
+  assert.equal(v3.versions.promptVersion, v2.versions.promptVersion, '6단계는 프롬프트를 바꾸지 않음');
+  assert.equal(v3.limits.maxReplans, PLANS['home-purchase'].maxReplans);
+  assert.equal(v3.limits.maxReplansPerChoice, PLANS['home-purchase'].maxReplansPerChoice);
+  assert.equal(v3.limits.maxPurchases, 1);
+  assert.deepEqual(v3.detection.replanCauses, [...REPLAN_CAUSES]);
+  assert.equal(v3.detection.ledgerVersionCoversPropertyPrice, false);
+  const a = v3.scenario.caseA;
+  assert.equal(a.initial.targetPrice - a.initial.coins, a.initial.shortfall);
+  assert.equal(a.afterChange.targetPrice - a.afterChange.coins, a.afterChange.shortfall);
+  assert.deepEqual([a.initial.shortfall, a.afterChange.shortfall], [500, 1100]);
+  assert.equal(v3.successCriteria.length, 7);
+  assert.equal(v2.status, 'STEP5_ISOLATED_HOME_PURCHASE', 'v2 는 그대로');
+});
+
+test('experiment-contract-v4 (8단계 세 시민): v3 를 바탕으로 · 실행 코드의 프롬프트 v8 · 입력 v3 · 시민 셋 · 허락 계정 목록 · 기본 OFF', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join, dirname } = await import('node:path');
+  const { PROMPT_VERSION } = await import('../ai-citizen/local-model.mjs');
+  const { INPUT_SCHEMA } = await import('../ai-citizen/home-planner.mjs');
+  const v4 = JSON.parse(readFileSync(join(dirname(CONTRACT_V2_PATH), 'experiment-contract-v4.json'), 'utf8'));
+  assert.equal(v4.basedOn, 'experiment-contract-v3');
+  assert.equal(v4.versions.promptVersion, PROMPT_VERSION);
+  assert.equal(v4.versions.inputSchemaVersion, INPUT_SCHEMA);
+  assert.deepEqual(v4.citizens.map((c) => c.displayName), ['신일', '세연', '진우']);
+  assert.ok(v4.citizens.every((c) => c.goalType === 'HOME_OWNER' && c.goalKey === 'long.home'));
+  assert.equal(v4.allowlist.default, 'OFF');
+  assert.equal(v4.allowlist.production, 'ACTIVE 차단 (prod 프로필 거절 · 실행기 격리 로컬 확인)');
+  assert.deepEqual(v4.compare.states, ['short-500', 'short-1100', 'buy-enough', 'sold-out', 'no-income']);
+  assert.equal(v4.compare.repeat, 3);
 });

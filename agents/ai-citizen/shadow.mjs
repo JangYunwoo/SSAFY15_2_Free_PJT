@@ -47,15 +47,47 @@ export function activeEnvOf({ env = {}, base = '' } = {}) {
  * 신일 구분은 서버 계정 UUID(players.id, world-snapshot identity.playerId)로만 한다. 닉네임으로는 열지 않는다.
  * @returns {{ mode: 'OFF'|'SHADOW'|'ACTIVE', code: string }}
  */
-export function resolveShadowMode({ requested, playerId = null, allowedPlayerId = null, activeEnv = null } = {}) {
+export function resolveShadowMode({ requested, playerId = null, allowedPlayerId = null, citizens = null, activeEnv = null } = {}) {
   const want = String(requested ?? 'OFF').trim().toUpperCase() || 'OFF';
   if (!MODES.includes(want)) return { mode: 'OFF', code: 'UNKNOWN_MODE' };
   if (want === 'OFF') return { mode: 'OFF', code: 'MODE_OFF' };
   if (want === 'ACTIVE' && !activeEnv?.ok) return { mode: 'OFF', code: activeEnv?.code ?? 'ACTIVE_NOT_ALLOWED' };
-  if (!UUID.test(String(allowedPlayerId ?? ''))) return { mode: 'OFF', code: 'NO_TARGET_CITIZEN' };
+  // 허락한 계정: 기본 시민(AI_CITIZEN_PLAYER_ID) + 8단계 추가 시민(AI_CITIZEN_CITIZENS). UUID 가 아닌 값은 없는 것으로
+  const allowed = allowedIdsOf({ allowedPlayerId, citizens });
+  if (!allowed.length) return { mode: 'OFF', code: 'NO_TARGET_CITIZEN' };
   if (playerId === null) return { mode: want, code: 'PENDING_IDENTITY' }; // 첫 스냅샷 · 로그인에서 계정을 확인하기 전
-  if (String(playerId).toLowerCase() !== String(allowedPlayerId).toLowerCase()) return { mode: 'OFF', code: 'NOT_TARGET_CITIZEN' };
+  if (!allowed.includes(String(playerId).toLowerCase())) return { mode: 'OFF', code: 'NOT_TARGET_CITIZEN' };
   return { mode: want, code: 'TARGET_CITIZEN' };
+}
+
+/** 허락한 계정 UUID 목록 (소문자) */
+export function allowedIdsOf({ allowedPlayerId = null, citizens = null } = {}) {
+  const ids = [allowedPlayerId, ...Object.keys(citizens ?? {})].filter((v) => UUID.test(String(v ?? ''))).map((v) => String(v).toLowerCase());
+  return [...new Set(ids)];
+}
+
+/**
+ * 8단계 추가 시민: "UUID=목표집|대안|대안,UUID2=목표집2" → { uuid: { targetHomeId, alternativeHomeIds } }.
+ * UUID 가 아닌 계정은 버린다. 서버 app.agents.ai-citizen.active.citizens 와 같은 모양.
+ */
+export function citizensOf(raw) {
+  const out = {};
+  for (const item of String(raw ?? '').split(',')) {
+    const [id, homes = ''] = item.trim().split('=');
+    if (!UUID.test(String(id ?? '').trim())) continue;
+    const [target, ...alts] = homes.split('|').map((s) => s.trim()).filter(Boolean);
+    if (!target) continue;
+    out[id.trim().toLowerCase()] = { targetHomeId: target, alternativeHomeIds: alts };
+  }
+  return out;
+}
+
+/** 확인된 계정에 맞춘 설정: 기본 시민이면 그대로, 추가 시민이면 그 시민의 목표 · 대안 집 */
+export function citizenConfigOf(config, playerId) {
+  const id = String(playerId ?? '').toLowerCase();
+  if (UUID.test(String(config.allowedPlayerId ?? '')) && String(config.allowedPlayerId).toLowerCase() === id) return config;
+  const c = config.citizens?.[id];
+  return c ? { ...config, targetHomeId: c.targetHomeId, alternativeHomeIds: [...c.alternativeHomeIds] } : config;
 }
 
 /** 실행기 환경변수 → Shadow 설정 (기본 OFF) */
@@ -67,7 +99,12 @@ export function shadowConfigOf(env = {}) {
     model: env.AI_CITIZEN_MODEL || DEFAULT_MODEL,
     base: env.AI_CITIZEN_OLLAMA_BASE || DEFAULT_BASE,
     timeoutMs: Number(env.AI_CITIZEN_TIMEOUT_MS) > 0 ? Number(env.AI_CITIZEN_TIMEOUT_MS) : SHADOW_TIMEOUT_MS,
-    activeActivity: env.AI_CITIZEN_ACTIVE_ACTIVITY || 'fishing', // ACTIVE 에서 실행할 수 있는 돈벌이 활동 (active.mjs 가 코드 상한과 대조)
+    activeActivity: env.AI_CITIZEN_ACTIVE_ACTIVITY || 'fishing', // one-action 에서 실행할 돈벌이 활동 (active.mjs 가 계획 상한과 대조)
+    activePlan: env.AI_CITIZEN_ACTIVE_PLAN || 'one-action',       // 실험 계획: one-action (4단계) · home-purchase (5 · 6단계)
+    // 6단계: 목표 대신 살 수 있게 허락한 대안 집 parcel (쉼표). 서버 active.alternative-property-ids 와 같아야 실행된다
+    alternativeHomeIds: String(env.AI_CITIZEN_ALT_HOME_IDS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+    // 8단계: 추가 시민 (계정마다 목표 · 대안 집). 기본 시민 설정은 위 세 칸 그대로
+    citizens: citizensOf(env.AI_CITIZEN_CITIZENS),
   };
 }
 
@@ -97,12 +134,13 @@ export function readOnlyApi(api) {
 
 /**
  * 기존 실행기의 규칙 선택(life.mjs 활동 id · goals.mjs 큰 결정 id)을 home-plan-v1 도구 이름으로 옮긴다. 비교에만 쓴다.
- * 낚시 · 물고기 팔기 → WORK fishing, 농사 → WORK farming, 미니게임 → WORK minigame, 필지 집 사기 → BUY_PROPERTY.
+ * 낚시 → WORK fishing, 물고기 팔기 → WORK sell (5단계), 농사 → WORK farming, 미니게임 → WORK minigame, 필지 집 사기 → BUY_PROPERTY.
  * 대응하는 도구가 없는 생활 활동(산책 · 쇼핑 · 카지노 …)은 OTHER.
  */
 export function toolOfRule(pick, args = {}) {
   const id = String(pick ?? '');
-  if (id === 'fishing' || id === 'sell') return { action: 'WORK', arguments: { activity: 'fishing' } };
+  if (id === 'fishing') return { action: 'WORK', arguments: { activity: 'fishing' } };
+  if (id === 'sell') return { action: 'WORK', arguments: { activity: 'sell' } }; // 5단계: 판매는 WORK 의 활동 sell
   if (id === 'farming' || id === 'minigame') return { action: 'WORK', arguments: { activity: id } };
   if (id === 'buy_home' && args?.propertyId) return { action: 'BUY_PROPERTY', arguments: { propertyId: String(args.propertyId) } };
   if (ALLOWED_ACTIONS.includes(id)) return { action: id, arguments: { ...(args ?? {}) } };
@@ -184,6 +222,8 @@ export function shadowRecordOf({ input, rule, ruleTool, asked, correlationId, mo
       retries: asked.retries,
       modelCalls: asked.modelCalls,
     },
+    // 7단계 타임라인: 판단 당시 목표 집 · 관찰한 대안 집 · 지금 살 수 있는 집 (나중의 현재 값으로 채우지 않게 판단 때 남긴다)
+    home: homeAtDecision(input),
     candidates: ALLOWED_ACTIONS.map((action) => ({ action, allowed: input.availableActions.includes(action) })),
     excluded: excludedOf(input),
     model: clip(model, 80),
@@ -196,6 +236,17 @@ export function shadowRecordOf({ input, rule, ruleTool, asked, correlationId, mo
     sameChoice: valid && sameTool(aiTool, ruleTool),
     executedPolicy: 'RULE',
     aiExecuted: false,
+  };
+}
+
+/** 판단 당시 집 사실 (목표 · 대안 최대 4 · 살 수 있는 집 id) */
+export function homeAtDecision(input) {
+  const t = input.targetHome;
+  const h = (x) => ({ propertyId: x.propertyId, name: clip(x.name ?? null, 40), price: x.price ?? null, status: x.status ?? null });
+  return {
+    target: t ? h(t) : null,
+    alternatives: (input.alternatives ?? []).slice(0, 4).map((a) => ({ ...h(a), shortfall: a.shortfall ?? null })),
+    buyCandidateIds: (input.buyCandidates ?? []).slice(0, 4).map((b) => b.propertyId),
   };
 }
 
@@ -266,6 +317,7 @@ export class ShadowObserver {
     if (playerId == null || playerId === '') return this.enabled;
     this.status = resolveShadowMode({ ...this.config, playerId: String(playerId) });
     if (!this.enabled) this.log(`Shadow 꺼짐: ${this.status.code}`);
+    else this.config = citizenConfigOf(this.config, playerId);
     return this.enabled;
   }
 
@@ -289,6 +341,7 @@ export class ShadowObserver {
     if (!snap?.ok || snap.json?.schema !== 'world-state-v2') throw Object.assign(new Error('스냅샷 없음'), { code: 'SNAPSHOT_UNAVAILABLE' });
     this.status = resolveShadowMode({ ...this.config, playerId: snap.json.identity?.playerId ?? '' });
     if (!this.enabled) { this.log(`Shadow 꺼짐: ${this.status.code}`); return null; }
+    this.config = citizenConfigOf(this.config, snap.json.identity?.playerId);
     const props = await this.api('GET', '/api/v1/properties');
     const input = buildPlannerInput({ snapshot: snap.json, properties: props?.ok ? (props.json?.items ?? []) : [], card: this.card,
       targetHomeId: this.config.targetHomeId, places: this.places, lastCheck: this.lastCheck, now: this.now() });

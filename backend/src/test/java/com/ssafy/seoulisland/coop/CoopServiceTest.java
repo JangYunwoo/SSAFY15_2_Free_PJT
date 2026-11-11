@@ -271,4 +271,15 @@ class CoopServiceTest {
             throw new IllegalStateException(e);
         }
     }
+    @Test
+    void 새_멀티_작업장은_프로토콜을_명시하고_이전_작업장과_섞이지_않는다(){
+        UUID a=at(0,0),b=at(0,0);
+        assertThat(coop.joinTeam(a,"가","s",true)).containsEntry("labGame",true);
+        assertThatThrownBy(()->coop.joinTeam(b,"나","s")).extracting("code").isEqualTo("SESSION_MODE_MISMATCH");
+        assertThat(coop.joinTeam(b,"나","s",true)).containsEntry("labGame",true);
+        coop.ready(a,true);var ready=coop.ready(b,true);coop.tick(((Number)ready.get("startAt")).longValue());
+        assertThat(coop.me(a)).containsKey("lab").containsEntry("status","PLAYING");
+        assertThat(((Map<?,?>)coop.me(a).get("lab")).containsKey("workers")).isTrue();
+    }
+
 }

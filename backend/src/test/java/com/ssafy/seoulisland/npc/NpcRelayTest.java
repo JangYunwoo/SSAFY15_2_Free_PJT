@@ -101,6 +101,38 @@ class NpcRelayTest {
     }
 
     @Test
+    @DisplayName("생각(think) 작업은 qwen3 여도 NPC 대화 형식을 안 붙인다 → AgentMind 가 pick 을 읽는다 (대화 작업은 그대로 형식 있음)")
+    void thinkHasNoNpcFormat() throws Exception {
+        NpcRelay r = new NpcRelay(new NpcProperties(true, null, "qwen3:8b", Duration.ofSeconds(10), 20, null, null, false));
+        r.claim(Duration.ZERO);
+        CompletableFuture<String> thought = async(() -> r.think(ASK));
+        NpcRelay.Job job = r.claim(Duration.ofSeconds(5)).orElseThrow();
+        assertThat(job.low()).isTrue();
+        assertThat(r.payload(job)).containsEntry("model", "qwen3:8b").containsEntry("messages", ASK).doesNotContainKey("format");
+        r.finish(job.id(), "{\"pick\": \"fish\", \"why\": \"배고파서\"}");
+        String raw = thought.get(5, TimeUnit.SECONDS);
+        assertThat(tools.jackson.databind.json.JsonMapper.builder().build().readTree(raw).path("pick").asString()).isEqualTo("fish");
+
+        CompletableFuture<String> asked = async(() -> r.complete(ASK));
+        NpcRelay.Job chat = r.claim(Duration.ofSeconds(5)).orElseThrow();
+        assertThat(r.payload(chat)).containsEntry("format", OllamaNpcLlm.FORMAT);
+        r.finish(chat.id(), "{}");
+        asked.get(5, TimeUnit.SECONDS);
+    }
+
+    @Test
+    @DisplayName("kanana 는 대화 · 생각 작업 모두 형식을 안 붙인다 (기존 동작)")
+    void kananaNeverFormats() throws Exception {
+        NpcRelay r = relay(Duration.ofSeconds(10));
+        r.claim(Duration.ZERO);
+        CompletableFuture<String> thought = async(() -> r.think(ASK));
+        NpcRelay.Job job = r.claim(Duration.ofSeconds(5)).orElseThrow();
+        assertThat(r.payload(job)).containsEntry("model", NpcProperties.DEFAULT_MODEL).doesNotContainKey("format");
+        r.finish(job.id(), "{\"pick\": \"rest\"}");
+        thought.get(5, TimeUnit.SECONDS);
+    }
+
+    @Test
     @DisplayName("릴레이가 실패를 알리거나 시간 안에 못 답하면 실패, 끝난 작업은 다음 claim 에서 건너뛴다")
     void failAndTimeout() throws Exception {
         NpcRelay r = relay(Duration.ofMillis(300));

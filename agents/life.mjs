@@ -27,6 +27,11 @@ import { profileMultiplier } from './population.mjs';
 import { goalTypeMultiplier } from './planner.mjs';
 import { randomUUID } from 'node:crypto';
 
+/** 서버 판단 기록이 받는 후보 수 (backend AgentMind.MAX_CANDIDATES) */
+export const MAX_DECIDE_CANDIDATES = 6;
+/** 지갑을 쓰는 생활 활동 — 5단계 집 마련 실험 중 규칙 폴백으로는 하지 않는다 (AI 구매 · 원장 비교와 섞이지 않게) */
+export const WALLET_PICKS = Object.freeze(['farming', 'shopping', 'home_buy', 'home_life', 'casino', 'casino_fund']);
+
 const MIN_CAST_GAP_MS = 3200;  // 서버: 던지기 사이 3초 (FISH_CAST_COOLDOWN)
 const MIN_REEL_MS = 3000;      // 서버: 입질 뒤 3초가 지나야 낚기 인정
 const MIND_TIMEOUT_MS = 20_000;
@@ -189,6 +194,18 @@ export class Life {
    * 판단 설명 (2026-11-07): 목표 · 성격 · 후보별 점수 · 빠진 후보와 이유. 실제 선택에 쓴 숫자 · 코드만 — 문장 · 대화 · 프롬프트는 없다.
    * rule 은 고른 방법: must_sell(팔 만큼 모임) · weighted(점수 비율로 뽑기)
    */
+  /**
+   * 판단 기록으로 보낼 후보: 서버는 1~MAX_DECIDE_CANDIDATES 개만 받는다 (AgentMind.MAX_CANDIDATES).
+   * 규칙 선택은 꼭 넣고 나머지는 점수 순. 넘치면 전에는 400 INVALID_REQUEST 로 판단 기록이 빠졌다 (4단계 격리 실행에서 관찰).
+   */
+  forDecide(candidates, rulePick) {
+    if (candidates.length <= MAX_DECIDE_CANDIDATES) return candidates;
+    const pick = candidates.find((c) => c.id === rulePick);
+    const rest = candidates.filter((c) => c.id !== rulePick).map((c) => ({ c, s: this.scoreOf(c.id, c).score }))
+      .sort((a, b) => b.s - a.s || a.c.id.localeCompare(b.c.id)).map((x) => x.c);
+    return [...(pick ? [pick] : []), ...rest].slice(0, MAX_DECIDE_CANDIDATES);
+  }
+
   explain(candidates, rule = 'weighted') {
     const round = (v) => Math.round(Number(v) * 1000) / 1000;
     const scored = candidates.filter((c) => c.id !== 'sell' || rule !== 'must_sell').map((c) => ({ id: c.id, ...this.scoreOf(c.id, c) }));
@@ -225,9 +242,10 @@ export class Life {
       const rulePick = this.rulePick(candidates);
       const score = activityWeight(this.card, rulePick);
       const ruleWhy = rulePick === 'sell' ? '팔 만큼 물고기가 모였다' : `${rulePick} 성향 ${score}/100을 반영했다`;
+      const sent = this.forDecide(candidates, rulePick);
       const r = await this.mind('/api/v1/agent/decide', {
-        candidates: plain(candidates), rulePick, ruleWhy,
-        explain: this.explain(candidates, rulePick === 'sell' ? 'must_sell' : 'weighted'),
+        candidates: plain(sent), rulePick, ruleWhy,
+        explain: this.explain(sent, rulePick === 'sell' ? 'must_sell' : 'weighted'),
         state: { fish: this.fish, sellAt: this.sellAt, planSlot: slot + 1 },
         persona: this.persona(), importance: 'normal', // 2~4시간 계획: AI 가 자리 있으면
       }).catch(() => null);
@@ -251,8 +269,9 @@ export class Life {
     if (candidates.some((c) => c.id === 'sell')) {
       this.remember('sell');
       const why = '팔 만큼 물고기가 모였다';
-      const r = await this.mind('/api/v1/agent/decide', { candidates: plain(candidates), rulePick: 'sell', ruleWhy: why,
-        explain: this.explain(candidates, 'must_sell'),
+      const sent = this.forDecide(candidates, 'sell');
+      const r = await this.mind('/api/v1/agent/decide', { candidates: plain(sent), rulePick: 'sell', ruleWhy: why,
+        explain: this.explain(sent, 'must_sell'),
         state: { fish: this.fish, sellAt: this.sellAt, mustSell: true }, persona: this.persona(), importance: 'low' }).catch(() => null); // 기록만, AI 안 부름
       return { pick: 'sell', decisionId: r?.ok ? r.json?.id : null, why, by: 'rule' }; // 관리자 화면에 남기되 선택은 규칙
     }
@@ -413,11 +432,16 @@ export class Life {
       const correlationId = this.shadow ? this.shadow.newCorrelationId() : null;
       if (this.shadow?.active) choice = await this.shadow.choose(choice, { correlationId });
       else if (this.shadow) choice = this.shadow.observe(choice, { correlationId });
+      // 5단계 집 마련 실험 중: 규칙 쪽(폴백 포함)이 지갑을 쓰는 활동을 고르면 산책으로 (AI 가 고른 일은 그대로)
+      if (this.shadow?.holdsWallet && choice.by !== 'ai' && WALLET_PICKS.includes(choice.pick)) {
+        this.log(`할 일 ${choice.pick}: AI 집 마련 실험 중이라 지갑을 쓰지 않는 산책으로`);
+        choice = { pick: 'explore', by: 'rule', why: `AI 집 마련 실험 중 지갑 보류 (${choice.pick} 대신)`, decisionId: null };
+      }
       this.log(`할 일: ${choice.pick} (${choice.by}: ${choice.why})`);
-      task = { kind: choice.pick, correlationId, priority: choice.pick === 'explore' ? PRIORITY.FREE : PRIORITY.DAILY, args: {}, key: null,
+      task = { kind: choice.pick, correlationId, priority: choice.pick === 'explore' ? PRIORITY.FREE : PRIORITY.DAILY, args: choice.args ?? {}, key: null,
         source: ['ai', 'admin'].includes(choice.by) ? choice.by : 'rule', attempts: 0, maxAttempts: 1,
         // AI 할 일은 끊지 않고 한 번 끝까지 (중간에 다시 이어 실행되며 두 번 세지지 않게)
-        interruptible: !choice.active && ['fishing', 'explore'].includes(choice.pick), resources: ['farming', 'shopping', 'home_buy', 'home_life', 'casino', 'casino_fund'].includes(choice.pick) ? ['body', 'wallet'] : ['body'],
+        interruptible: !choice.active && ['fishing', 'explore'].includes(choice.pick), resources: [...WALLET_PICKS, 'ai_buy_home'].includes(choice.pick) ? ['body', 'wallet'] : ['body'],
         timeoutMs: TIMEOUT_MS[choice.pick] ?? 30 * 60_000, decisionId: choice.decisionId, active: choice.active === true };
     } else {
       this.log(`할 일(줄): ${task.kind}${task.why ? ` — ${task.why}` : ''}${task.attempts ? ` · ${task.attempts + 1}번째` : ''}`);
@@ -464,7 +488,7 @@ export class Life {
     await this.api('POST', '/api/v1/agent/journal', { kind: 'did', activity: journalActivity(task.kind), coins: result?.coins ?? null,
       count: result?.count ?? 1, summary }).catch(() => null);
     // 판단 설명의 결과: 성공 · 실패 · 멈춤(더 급한 일). 실패 코드는 정해진 코드만
-    if (task.decisionId) await this.api('POST', `/api/v1/agent/decisions/${task.decisionId}/result`, { result: summary,
+    if (task.decisionId) await this.api('POST', `/api/v1/agent/decisions/${task.decisionId}/result`, { result: summary, ...(result?.facts ? { facts: result.facts } : {}),
       outcome: preempted ? 'skipped' : succeeded ? 'success' : 'failure', failureCode: succeeded ? null : String(result?.failure ?? 'FAILED').toUpperCase().replace(/[^A-Z0-9_]/g, '_').slice(0, 40) }).catch(() => null);
   }
 
@@ -486,6 +510,7 @@ export class Life {
       case 'casino_fund': return this.casino ? this.goCasinoFund() : this.explore();
       case 'shopping': return this.shopping ? this.goShopping() : this.explore();
       case 'home_buy': return this.home ? this.goHome('buy') : this.explore();
+      case 'ai_buy_home': return this.aiBuyHome(task.args);
       case 'home_life': return this.home ? this.goHome('live') : this.explore();
       case 'battle': return this.battle ? this.battle.session(this) : this.explore();
       default: return this.explore();
@@ -768,6 +793,29 @@ export class Life {
 
   /** 이미 낚시 자리에 서 있을 때 한 자리 낚시 (skills/fishing.mjs) */
   async fishSession(spot) { return this.runSkill(fishingSkill, { spot }); }
+
+  // ---------- AI 집 구매 (5단계 ACTIVE) ----------
+  /**
+   * 기존 필지 구매 API (goals.mjs buy_home 과 같은 길): POST /api/v1/property-parcels/{id}/purchase?expectedPrice=…
+   * 서버가 결제 순간 가격 · 판매 상태 · 소유 · 보유 한도 · 잔액을 다시 보고, 판단 때 가격과 다르면 409 PRICE_CHANGED.
+   * 멱등 키는 판단마다 고정(args.idemKey): 응답을 못 받으면 같은 키로 한 번만 다시 물어 서버의 처음 결과를 받는다 (새 키로 재구매 없음).
+   */
+  async aiBuyHome({ parcelId, expectedPrice, idemKey } = {}) {
+    if (!parcelId || !Number.isFinite(Number(expectedPrice)) || !idemKey) return { ok: false, failure: 'INVALID_ARGUMENTS', summary: 'AI 집 구매 인자 없음', count: 0 };
+    const path = `/api/v1/property-parcels/${encodeURIComponent(parcelId)}/purchase?expectedPrice=${Number(expectedPrice)}`;
+    const ask = () => this.api('POST', path, undefined, { idem: true, key: idemKey }).catch((e) => ({ ok: false, status: 0, error: e }));
+    let r = await ask();
+    if (!r?.ok && (!r?.status || r.status >= 500)) { this.log('AI 집 구매: 응답 불명 → 같은 키로 결과 확인'); r = await ask(); }
+    if (r?.ok) {
+      const paid = Number(r.json?.price);
+      this.log(`AI 집 구매: ${paid}냥 결제 (지갑 ${r.json?.coinBalance ?? '?'}냥)`);
+      if (this.farm && Number.isFinite(Number(r.json?.coinBalance))) this.farm.coins = Number(r.json.coinBalance);
+      return { summary: `집 ${paid}냥에 삼`, count: 1, coins: -paid, price: paid, propertyId: r.json?.propertyId ?? null };
+    }
+    this.log(`AI 집 구매 실패 ${r?.status ?? 'network'} ${r?.json?.code ?? ''}`);
+    // failure 는 기존 분류(409 → CONFLICT 등) 그대로, 서버의 원래 코드(PRICE_CHANGED · PARCEL_SOLD …)는 apiCode 로 따로 (6단계 재계획 판단)
+    return { ok: false, failure: failureCodeOf(r), apiCode: r?.json?.code ?? null, summary: `집 구매 실패: ${r?.json?.code ?? r?.status ?? 'network'}`, count: 0 };
+  }
 
   // ---------- 팔기 ----------
   async sell() {

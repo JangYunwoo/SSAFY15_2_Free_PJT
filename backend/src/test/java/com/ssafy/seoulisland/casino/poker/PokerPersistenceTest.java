@@ -8,7 +8,6 @@ import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import com.ssafy.seoulisland.casino.CasinoEscrow;
-import com.ssafy.seoulisland.casino.lounge.LoungeService;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.ops.OffTickWriter;
@@ -20,9 +19,9 @@ class PokerPersistenceTest {
     final PlayerPrincipal host=player("방장"),guest=player("친구");
     PlayerPrincipal player(String name){return new PlayerPrincipal(UUID.randomUUID(),UUID.randomUUID(),name);}
     PokerTable create(){
-        when(island.atPokerCasino(any())).thenReturn(true);service.escrow(escrow,0);service.lounge(mock(LoungeService.class));
-        when(escrow.openLounge(anyString(),any(),any(),any(),anyInt())).thenAnswer(call->CasinoEscrow.key(call.getArgument(1),call.getArgument(2),call.getArgument(3)));
-        when(escrow.loungeBalance(any())).thenReturn(400L);
+        when(island.atPokerCasino(any())).thenReturn(true);service.escrow(escrow);
+        when(escrow.openPokerCoin(any(),any(),any(),anyInt())).thenAnswer(call->CasinoEscrow.key(call.getArgument(0),call.getArgument(1),call.getArgument(2)));
+        when(escrow.coinBalance(any())).thenReturn(400L);
         service.create(host,"친구",false,1,200);var table=service.rooms.values().iterator().next();service.join(guest,table.id);return table;
     }
     void finishOnTick(PokerTable table) throws Exception {

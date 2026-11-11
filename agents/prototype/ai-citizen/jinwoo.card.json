@@ -1,0 +1,22 @@
+{
+  "nickname": "진우",
+  "gender": "m",
+  "summary": "계획적이고 관계를 중시하며 신념이 있는 시민",
+  "speech": "부드러운 존댓말",
+  "talk": 60,
+  "risk": 25,
+  "saving": 85,
+  "stats": { "life": 65, "story": 55, "minigame": 25, "social": 75, "explore": 40 },
+  "likes": ["fishing", "chat", "home"],
+  "dislikes": ["casino"],
+  "casino": "never",
+  "goalTypes": ["HOME_OWNER"],
+  "wish": "스스로 집을 마련해",
+  "firstGoal": "스스로 집을 마련해",
+  "personalityType": "PLANNER",
+  "speechType": "SOFT_POLITE",
+  "economyType": "SAVER",
+  "loanOk": false,
+  "quirk": "세운 계획과 사람 사이의 약속을 지키고, 원칙에 어긋나는 지름길은 택하지 않는다",
+  "look": { "skin": "#eec29c", "hair": "#3b2a1e", "shirt": "#7a5b3a", "pants": "#3d4f6b" }
+}

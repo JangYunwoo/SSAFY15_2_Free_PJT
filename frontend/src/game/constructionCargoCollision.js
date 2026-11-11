@@ -1,7 +1,7 @@
 import {LAB_ROOF} from './constructionLabGeometry.js';
 import {roofCraneContact,constrainRoofHoist} from './constructionCraneCollision.js';
 import {cranePose} from './constructionCrane.js';
-import {LAB_ROUNDNESS,LAB_FOUNDATION_TOP,LAB_COLUMN_HEIGHT,labColumnPosition,labFrameHeight,labJobSlots} from './constructionLabGeometry.js';
+import {LAB_TEAM_STEEL_TARGETS,LAB_ROUNDNESS,LAB_FOUNDATION_TOP,LAB_COLUMN_HEIGHT,labColumnPosition,labFrameHeight,labJobSlots} from './constructionLabGeometry.js';
 
 export const LAB_STEEL_PADS=[[-1.8,4.2],[0,4.2],[1.8,4.2]];
 export const LAB_STEEL_TARGETS=[[-1.8,-2.3,1.45],[0,-2.3,2.2],[1.8,-2.3,2.9]];
@@ -14,7 +14,7 @@ export function labSteelObstacles(built,jobs=3){
     const p=labColumnPosition(i);add(p.x,LAB_FOUNDATION_TOP+LAB_COLUMN_HEIGHT/2,p.z,.055*1.25,LAB_COLUMN_HEIGHT,.055*1.25*LAB_ROUNDNESS);
   }
   for(const i of labJobSlots(jobs).slice(0,built)){
-    const [x,z,y]=LAB_STEEL_TARGETS[i],height=labFrameHeight(y);
+    const [x,z,y]=(jobs===6?LAB_TEAM_STEEL_TARGETS:LAB_STEEL_TARGETS)[i],height=labFrameHeight(y);
     for(const dx of [-.65,.65]){add(x+dx,y+.06,z,.24,.055,.3);add(x+dx,LAB_FOUNDATION_TOP+height/2,z,.07,height,.09);add(x+dx,LAB_FOUNDATION_TOP,z,.24,.06,.3);}
     for(const dy of [-.1,.1])add(x,y+dy,z,1.65,.045,.35);
     add(x,y,z,1.65,.2,.045);
