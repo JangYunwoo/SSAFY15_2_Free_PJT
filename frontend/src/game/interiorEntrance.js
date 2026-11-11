@@ -51,7 +51,7 @@ export function entranceWall(S, { halfX, halfZ, wallH = 3.4, wall, accent, front
   box(halfX * 2 + 0.6, wallH, 0.3, wall, 0, wallH / 2, z, S);
   // 걸레받이: 문 자리는 비움
   const x0 = -halfX - 0.3, x1 = halfX + 0.3;
-  for (const [a, b] of hasDoor ? [[x0, -dw], [dw, x1]] : [[x0, x1]]) box(b - a, 0.25, 0.32, accent, (a + b) / 2, 0.12, halfZ + 0.32, S);
+  if (accent) for (const [a, b] of hasDoor ? [[x0, -dw], [dw, x1]] : [[x0, x1]]) box(b - a, 0.25, 0.32, accent, (a + b) / 2, 0.12, halfZ + 0.32, S); // 걸레받이 (집 기본 벽은 없음)
 
   // 문 · 창: 겉모습 부품 그대로, 안쪽(-z)을 보게 돌려서 벽 안쪽 면에
   const g = new THREE.Group(); g.position.set(0, 0, halfZ + 0.2); g.rotation.y = Math.PI; S.add(g);

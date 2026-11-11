@@ -22,6 +22,7 @@ import { InteriorView } from './interiorCamera.js';
 import { spinMirror, releaseMirror, faceFront, stepMirror } from './mirrorSpin.js';
 import { moveDir } from './followCamera.js';
 import { entranceWall } from './interiorEntrance.js';
+import { homeCloset, woodStairs, railing, newelPost } from './homeFixtures.js';
 import { FRONTS } from './shopFront.js';
 import { fittingBooth, boothBackground } from './fittingBooth.js';
 import { homeLevel as levelOf, homeRoom, stairsRect } from './homeSites.js';
@@ -205,7 +206,8 @@ export class Interior {
       if (this.decor.wallpaper) this.info.wall = this.decor.wallpaper.swatch; // 무늬 판 뒤 벽 상자 (윗면 테두리 · 바깥) 도 무늬 대표색
     }
     this.decor ||= {};
-    this.baseboard = this.decor.wallpaper?.baseboard ? decorMat(null, { color: this.decor.wallpaper.baseboard }) : this.info.accent; // 무늬 벽지는 걸레받이 띠 색도 같이 (빛 없이 그 색 그대로)
+    // 무늬 벽지는 걸레받이 띠 색도 같이 (빛 없이 그 색 그대로) · 집은 기본 벽에 걸레받이 없음 (가게는 대표색 띠)
+    this.baseboard = this.decor.wallpaper?.baseboard ? decorMat(null, { color: this.decor.wallpaper.baseboard }) : kind === 'home' ? null : this.info.accent;
     this.onLayout = onLayout;
     this.front = front === undefined ? this.info.front : front; // 입구 벽 문·창 (없으면 벽을 세우지 않음 — 카메라는 그대로 열린 앞)
     const S = (this.scene = new THREE.Scene());
@@ -268,9 +270,12 @@ export class Interior {
 
   buildEntrance() {
     const S = this.scene;
-    // 문 앞 발판 = 나가기
-    const mat = (this.exitMat = box(1.6, 0.04, 0.8, this.info.accent, 0, 0.03, this.halfZ - 0.1, S));
-    mat.receiveShadow = false;
+    // 문 앞 발판 = 나가기 (집은 발판 없이 문 앞에 서면 나가기 · 가게는 대표색 발판)
+    this.exitMat = null;
+    if (this.kind !== 'home') {
+      const mat = (this.exitMat = box(1.6, 0.04, 0.8, this.info.accent, 0, 0.03, this.halfZ - 0.1, S));
+      mat.receiveShadow = false;
+    }
     this.spots.push({ kind: 'exit', x: 0, z: this.halfZ - 0.2, r: 1.0, label: '밖으로 나가기' });
   }
 
@@ -332,8 +337,10 @@ export class Interior {
     for (const sx of [-1, 1]) box(0.3, WALL_H, hz * 2 + 0.6, wallColor, cx + sx * (hx + 0.35), WALL_H / 2, 0, S);
     this.wallpaper(cx, -hz - 0.199, hx * 2 + 0.4, 0);
     for (const sx of [-1, 1]) this.wallpaper(cx + sx * (hx + 0.199), 0, hz * 2 + 0.4, -sx * Math.PI / 2);
-    box(hx * 2 + 0.6, 0.25, 0.32, accent, cx, 0.12, -hz - 0.32, S);
-    for (const sx of [-1, 1]) box(0.32, 0.25, hz * 2 + 0.6, accent, cx + sx * (hx + 0.32), 0.12, 0, S);
+    if (accent) { // 걸레받이 (없으면 벽이 바닥까지 그대로)
+      box(hx * 2 + 0.6, 0.25, 0.32, accent, cx, 0.12, -hz - 0.32, S);
+      for (const sx of [-1, 1]) box(0.32, 0.25, hz * 2 + 0.6, accent, cx + sx * (hx + 0.32), 0.12, 0, S);
+    }
     // 뒷벽 창문 (넓은 방은 양끝에 하나씩 더 — 2층집은 오른쪽 끝이 계단이라 왼쪽만) · 논현 홈데코 창문이면 그 그림으로 바꿔 끼움
     const wins = hx > HALF_X + 0.5 ? [-2.6, 2.6, -(hx - 1.3), ...(this.floors > 1 ? [] : [hx - 1.3])] : [-2.6, 2.6];
     for (const sx of wins) {
@@ -353,7 +360,7 @@ export class Interior {
   }
   // ---------- 2층집 (4단계부터): 1층 뒷벽 오른쪽 계단 · 2층 방 (옆으로 FLOOR2_X) ----------
   buildUpstairs() {
-    const S = this.scene, info = this.info, hx = this.halfX, hz = this.halfZ, st = stairsRect(hx, hz), wood = '#c99468', rail = '#a8743f';
+    const S = this.scene, info = this.info, hx = this.halfX, hz = this.halfZ, st = stairsRect(hx, hz), rail = '#a8743f';
     // 1층: 뒤로 올라가는 나무 계단 (뒷벽에 닿는 끝이 2층) · 옆 난간
     const steps = 8, run = (st.z1 - st.z0) / steps, w = st.x1 - st.x0 - 0.1, sx = (st.x0 + st.x1) / 2 - 0.05, rise = WALL_H / steps, lit = this.decor.stairs;
     if (lit) {
@@ -367,13 +374,8 @@ export class Interior {
         for (const wx of [st.x0 - 0.04, st.x1 - 0.06]) box(0.08, h + 0.02, run, side, wx, (h + 0.02) / 2, z, S);
       }
     } else {
-      for (let i = 0; i < steps; i++) {
-        const h = (i + 1) * rise, z = st.z1 - (i + 0.5) * run;
-        box(w, h, run, i % 2 ? wood : '#d6a678', sx, h / 2, z, S);
-      }
-      const len = st.z1 - st.z0, slope = Math.atan2(WALL_H, len); // 손잡이: 계단 따라 앞(+z)이 낮게
-      box(0.07, 0.07, Math.hypot(len, WALL_H), rail, st.x0 + 0.04, WALL_H / 2 + 0.9, (st.z0 + st.z1) / 2, S).rotation.x = slope;
-      box(0.1, 1.3, 0.1, rail, st.x0 + 0.04, 0.65, st.z1 - 0.06, S);
+      // 기본 나무 계단: 앞판 · 앞으로 나온 디딤판 · 옆판 · 손잡이 + 살 · 아래 기둥 (homeFixtures.js)
+      woodStairs(S, st, { steps, wallH: WALL_H, rail });
     }
     this.rect(st.x0, st.x1, st.z0, st.z1);
     this.spots.push({ kind: 'stairs', to: 1, x: sx, z: st.z1 + 0.55, r: 1.1, label: '⬆ 2층으로 올라가기' });
@@ -383,7 +385,7 @@ export class Interior {
     const frontFrom = S.children.length; // 2층 앞 벽 · 걸레받이 · 창 (꾸미기 중에는 숨김)
     box(hx * 2 + 0.6, WALL_H, 0.3, wall2, cx, WALL_H / 2, hz + 0.35, S);
     this.wallpaper(cx, hz + 0.199, hx * 2 + 0.4, Math.PI);
-    box(hx * 2 + 0.6, 0.25, 0.32, this.baseboard, cx, 0.12, hz + 0.32, S);
+    if (this.baseboard) box(hx * 2 + 0.6, 0.25, 0.32, this.baseboard, cx, 0.12, hz + 0.32, S);
     for (const fx of [-2.2, 2.2]) {
       if (this.decor.window) this.decorWindow(cx + fx, hz + 0.17, -1);
       else { box(1.6, 1.1, 0.1, '#ffffff', cx + fx, 1.9, hz + 0.18, S); box(1.42, 0.92, 0.08, '#bfe6f7', cx + fx, 1.9, hz + 0.12, S); }
@@ -391,9 +393,10 @@ export class Interior {
     this.frontParts.push(...S.children.slice(frontFrom));
     const hole = new THREE.Mesh(new THREE.PlaneGeometry(st.x1 - st.x0, st.z1 - st.z0), toonMat('#7a5a3c'));
     hole.rotation.x = -Math.PI / 2; hole.position.set(cx + (st.x0 + st.x1) / 2, 0.01, (st.z0 + st.z1) / 2); S.add(hole);
-    box(0.08, 0.9, st.z1 - st.z0, rail, cx + st.x0, 0.45, (st.z0 + st.z1) / 2, S);
-    box(st.x1 - st.x0 - 1.0, 0.9, 0.08, rail, cx + (st.x0 + st.x1 + 1.0) / 2, 0.45, st.z1, S); // 앞 난간 (왼쪽 1m 는 내려가는 입구)
-    for (const [x, z] of [[st.x0, st.z0], [st.x0, st.z1], [st.x1, st.z1]]) box(0.12, 1.0, 0.12, rail, cx + x, 0.5, z, S);
+    // 계단 구멍 난간: 손잡이 · 살 · 둥근 머리 기둥 (앞 난간 왼쪽 1m 는 내려가는 입구)
+    railing(S, cx + st.x0, st.z0, cx + st.x0, st.z1, { rail });
+    railing(S, cx + st.x0 + 1.0, st.z1, cx + st.x1, st.z1, { rail });
+    for (const [x, z] of [[st.x0, st.z0], [st.x0, st.z1], [st.x0 + 1.0, st.z1], [st.x1, st.z1]]) newelPost(S, cx + x, z, { color: rail });
     this.rect(cx + st.x0, cx + st.x1, st.z0, st.z1);
     this.spots.push({ kind: 'stairs', to: 0, x: cx + st.x0 + 0.5, z: st.z1 + 0.55, r: 1.1, label: '⬇ 1층으로 내려가기' });
   }
@@ -546,9 +549,7 @@ export class Interior {
     // 옷장 (뒷벽 왼쪽) — E: 옷 갈아입기
     // 넓힌 방도 뒷벽 왼쪽 구석 그대로 (1단계: x -3.5 · z -3.1)
     const cx = -this.halfX + 1.1, cz = -this.halfZ + 0.5;
-    box(1.4, 2.1, 0.7, '#e9b98f', cx, 1.05, cz, S);
-    box(0.02, 1.9, 0.02, '#a8743f', cx, 1.05, cz + 0.36, S);
-    for (const sx of [-0.12, 0.12]) box(0.05, 0.3, 0.05, '#ffd166', cx + sx, 1.1, cz + 0.38, S);
+    homeCloset(S, cx, cz); // 받침 · 몰딩 · 문 두 짝 · 놋쇠 손잡이 · 위 상자 (homeFixtures.js)
     this.rect(cx - 0.75, cx + 0.75, -this.halfZ, cz + 0.4);
     // 남의 집(친구 집)은 옷장을 열 수 없음 — 내 집에서만 E 지점
     if (this.canEdit) this.spots.push({ kind: 'closet', x: cx, z: cz + 0.9, r: 1.2, label: '옷장 열기 (옷 갈아입기)' });
