@@ -5,7 +5,7 @@ import { useI18n } from '../i18n.js';
 import CasinoExchange from './CasinoExchange.jsx';
 import '../styles/casino-quick-exchange.css';
 
-export default function CasinoExchangeButton({ engine, onExchanged, disabled = false }) {
+export default function CasinoExchangeButton({ engine, onExchanged, disabled = false, renderTrigger }) {
   const { t } = useI18n();
   const player = useUi(state => state.player);
   const [open, setOpen] = useState(false), [exchanging, setExchanging] = useState(false);
@@ -19,7 +19,7 @@ export default function CasinoExchangeButton({ engine, onExchanged, disabled = f
     return () => document.removeEventListener('keydown', escape, true);
   }, [open]);
   const close = () => { if (exchangeBusy.current) return; dialog.current?.close(); setOpen(false); trigger.current?.focus(); };
-  return <><button ref={trigger} type="button" className="casino-quick-exchange-trigger" disabled={disabled} onClick={() => setOpen(true)}>{t('casinoFriendsExchangeAction')}</button>
+  return <>{renderTrigger ? renderTrigger({ trigger, disabled, open: () => setOpen(true) }) : <button ref={trigger} type="button" className="casino-quick-exchange-trigger" disabled={disabled} onClick={() => setOpen(true)}>{t('casinoFriendsExchangeAction')}</button>}
     {open && createPortal(<dialog ref={dialog} className="casino-quick-exchange casino-enamel-ui" onKeyDown={event => { event.stopPropagation(); if(event.key === 'Escape'){event.preventDefault();close();} }} onCancel={event => { event.preventDefault(); close(); }} onClick={event => { if (event.target === event.currentTarget) close(); }}>
       <header><h2>{t('casinoFriendsExchange')}</h2><button type="button" onClick={close} disabled={exchanging} aria-label={t('casinoFriendsCloseExchange')}>×</button></header>
       <p>{t('casinoFriendsExchangeHint')}</p>
