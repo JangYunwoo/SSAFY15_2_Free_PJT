@@ -237,6 +237,13 @@ export class Chat {
 
   event(kind) { this.lastEvent = kind; }
 
+  /** 지금 섬에서 보이는 사람이 모두 에이전트인가 (사람이 있으면 에이전트끼리 대본을 시작하지 않는다).
+   *  0.1초마다 시민 수만큼 불리므로 목록을 배열로 복사하지 않고 처음 만난 사람에서 바로 멈춘다. */
+  onlyAgentsAround() {
+    for (const name of this.people.values()) if (!this.agentNames.has(name)) return false;
+    return true;
+  }
+
   tick({ away = false, place = 'world' } = {}) {
     const now = this.now();
     if (now - this.dayStarted >= DAY_MS) { this.dayStarted = now; this.sentToday = 0; }
