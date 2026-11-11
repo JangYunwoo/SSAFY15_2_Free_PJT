@@ -159,11 +159,11 @@ test('지정 계정 · 허용 활동(낚시): 판단(AI) → precheck → Life �
   assert.ok(runs.length >= 1 && runs.every((c) => c.body.activity === 'fishing' && c.body.source === 'ai' && c.body.decisionId === 1
     && c.body.correlationId === d.shadow.correlationId), JSON.stringify(runs.map((c) => c.body)));
   assert.equal(new Set(runs.map((c) => c.body.actionKey)).size, 1, '행동 키 하나');
-  // 판단 결과: 실제 서버 사실 (물고기 0→2, 돈은 판매 전이라 그대로)
+  // 판단 결과: 실제 서버 사실 (물고기 0→2, 보유금은 원장 그대로 — 판매 수익으로 세지 않음)
   assert.equal(server.results.length, 1);
   assert.equal(server.results[0].id, 1);
   assert.equal(server.results[0].outcome, 'success');
-  assert.match(server.results[0].result, /잡은 물고기 2마리 · 서버 보유 물고기 0→2 · 보유금 1500→1500 \(판매 전, 돈벌이 아님\) · version 100→101/);
+  assert.match(server.results[0].result, /잡은 물고기 2마리 · 서버 보유 물고기 0→2 · 보유금 1500→1500 \(판매 아님 · 서버 원장 변화 \+0, 도감 보상 등\) · version 100→101/);
   assert.equal(ctl.runs[0].fishMatch, true);
   assert.equal(ctl.active, false, '한 번 실행 뒤 자동으로 꺼짐');
   assert.equal(ctl.status.code, 'ACTIVE_RUN_USED');

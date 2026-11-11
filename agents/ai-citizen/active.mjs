@@ -181,7 +181,8 @@ export class ActiveController {
 
   /**
    * Life.execute 가 AI 할 일을 끝낸 뒤 부른다. 새 스냅샷을 읽어 전후를 비교하고, 판단 결과 글을 만든다 (Life 가 판단 결과로 보냄).
-   * 실행 권한은 여기서 끈다. 돈은 판매 전이라 낚시 결과로 세지 않는다 (물고기 획득만 결과).
+   * 실행 권한은 여기서 끈다. 낚시의 결과는 물고기 획득이다. 보유금은 판매가 아니라 서버 원장 그대로 적는다
+   * (격리 실행에서 첫 포획 도감 보상 FISH_COLLECTION_REWARD 가 claim 마다 들어옴 — 실행기가 판매 수익으로 세지 않는다).
    */
   async settle(task, result) {
     const p = this.pending;
@@ -201,7 +202,7 @@ export class ActiveController {
     this.runs.push(run);
     this.stop('ACTIVE_RUN_USED');
     const fact = after
-      ? ` · 서버 보유 물고기 ${p.before.fishOwned}→${after.fishOwned} · 보유금 ${p.before.coins}→${after.coins} (판매 전, 돈벌이 아님) · version ${p.before.version}→${after.version}`
+      ? ` · 서버 보유 물고기 ${p.before.fishOwned}→${after.fishOwned} · 보유금 ${p.before.coins}→${after.coins} (판매 아님 · 서버 원장 변화 ${after.coins - p.before.coins >= 0 ? '+' : ''}${after.coins - p.before.coins}, 도감 보상 등) · version ${p.before.version}→${after.version}`
       : ' · 새 스냅샷 없음';
     const summary = `AI 낚시 ${ok ? '완료' : `실패(${result?.failure})`}: 잡은 물고기 ${caught}마리${fact}${run.fishMatch === false ? ' · 물고기 수 불일치' : ''}`;
     this.log(`ACTIVE 결과: ${summary}`);
