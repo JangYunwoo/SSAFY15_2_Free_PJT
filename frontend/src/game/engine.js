@@ -983,6 +983,16 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     keys.clear();stopNavigation();setMode('constructionEntry');
   }
   function syncWorkshop(session) {
+    if(session?.labGame){
+      const me=session.players?.find(p=>p.playerId===save.playerId);
+      if(me?.left==='NONE'&&['PLAYING','FINISHED'].includes(session.status)&&session.lab&&['world','constructionTeam'].includes(mode)){
+        if(mode!=='constructionTeam'){workshop?.dispose();workshop=null;keys.clear();coop.release();coop.inside=true;setMode('constructionTeam');}
+        ui.set({constructionTeam:{sessionId:session.sessionId,myId:save.playerId,look:structuredClone(S.look),session}});
+      }
+      return;
+    }
+    if(mode==='constructionTeam'){coop.inside=false;keys.clear();setMode('world');ui.set({constructionTeam:null});snapCamera();}
+
     if(needsLegacyConstructionWorkshop(session) && ['world','construction'].includes(mode)) {
       const me=session.players?.find(p=>p.playerId===save.playerId);
       if(!me || me.left!=='NONE')return;
@@ -1457,9 +1467,10 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (m !== 'racing' && racing) closeRacing();
     closeDialog();
     if (cab) closeCab(); // 폰 택시 앱에서 고르던 중이었으면 정리
+    if(m!=='constructionTeam')ui.set({constructionTeam:null});
     if(m!=='constructionSolo'){constructionSolo?.invalidate();ui.set({constructionSolo:null});}
     ui.set({ mode: m, exitConfirm: false, coopExitPrompt:false, prompt:null, result: null, countdown: null, bag: null, aquarium: null, questLog: null, npcBook: null, propertyPanel: null, phone: null, photo: null, casino: null, homeInvite: null, guestbook: null });
-    const flat = m === 'mini' || m === 'interior' || m === 'make' || m === 'construction' || m === 'constructionSolo'; // 섬 밖 장면은 지평선이 안 휨
+    const flat = m === 'mini' || m === 'interior' || m === 'make' || m === 'construction' || m === 'constructionSolo' || m === 'constructionTeam'; // 섬 밖 장면은 지평선이 안 휨
     U.uCurve.value = flat ? 0 : WORLD_CURVE;
     if (flat) { U.stOn.value = 0; U.uDusk.value = 0; }
     U.stR.value = m === 'interior' ? 1 : PERSON; // 가림 뚫기 크기: 건물 안 주민은 섬보다 커서
@@ -1554,7 +1565,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   });
   function onKeyDown(e) {
     // 네이티브 확인창이 포커스와 Esc 취소를 관리한다. 누르고 있는 Esc는 무시한다.
-    if (mode === 'constructionSolo') return;
+    if (mode === 'constructionSolo' || mode === 'constructionTeam') return;
     if (mode === 'racing') return; // 레이싱 센터가 키를 받음
     if (ui.get().exitConfirm) { if (e.code === 'Escape' && e.repeat) e.preventDefault(); return; }
     if (ui.get().tutorialDialogOpen) { e.preventDefault(); return; }
@@ -5298,6 +5309,21 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   // ---------- React가 부르는 함수들 ----------
   const api = {
     // 🏗️ 협동 건설 퀘스트 창 버튼
+    constructionTeamSession:()=>coop.session,
+    constructionTeamInput:message=>{if(mode==='constructionTeam'&&net.online&&coop.session?.sessionId===message.sessionId)net.send(message);},
+    constructionTeamOnline:()=>net.online,
+    constructionTeamLook:id=>[...others.list.values()].find(p=>p.vk===`player:${id}`)?.look||S.look,
+    constructionTeamClose:async()=>{await coop.leave();if(!coop.session&&mode==='constructionTeam'){coop.inside=false;keys.clear();setMode('world');snapCamera();canvas.focus({preventScroll:true});}save.refreshCoins().catch(()=>{});},
+    constructionTeamFinish:async()=>{
+      const sessionId=coop.session?.sessionId;
+      for(let attempt=0;attempt<20;attempt++){
+        const session=coop.session;if(session?.sessionId!==sessionId)throw Error('공사장에서 나왔어요.');
+        const result=session.results?.find(p=>p.playerId===save.playerId);
+        if(result?.pay==='PAID')return {saved:true,clears:0,xp:0,level:0,coins:S.coins,gain:{total:0},reward:{total:result.amount}};
+        await new Promise(resolve=>setTimeout(resolve,500));
+      }
+      throw Error('정산을 확인하고 있어요. 잠시 후 보상 저장 다시 시도를 눌러 주세요.');
+    },
     constructionSoloStart:enterConstructionSolo,
     constructionChoose:async choice=>{
       if(mode!=='constructionEntry')return;

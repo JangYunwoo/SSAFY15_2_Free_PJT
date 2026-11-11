@@ -2997,3 +2997,10 @@ dialog.quest-abandon-dialog { color: var(--fg); border: 2px solid var(--chip); p
 .mapWrap .minimap-hover { position: absolute; top: calc(100% + 8px); right: 0; width: max-content; max-width: min(230px, 75vw); padding: 9px 12px; border: 1px solid #d8d0b8; border-radius: 12px; background: #fffaf0; color: #453d58; box-shadow: 0 4px 14px #263b3230; font-size: 13px; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; z-index: 12; }
 .mapWrap.big .minimap-hover { top: auto; bottom: 20px; right: auto; left: 20px; }
 .mapWrap .minimap-hover[hidden] { display: none; }
+
+.construction-team-crew { position:absolute;left:16px;bottom:16px;display:flex;flex-wrap:wrap;gap:5px;max-width:calc(100% - 370px);pointer-events:none;color:#3b493b;font-size:12px; }
+.construction-team-crew span { background:#fff8e9eb;border:1px solid #d5c6a6;border-radius:12px;padding:6px 10px; }
+.construction-team-crew span.me { border-color:#668d6a; }
+.construction-team-notice { position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff7eae8;padding:24px;text-align:center; }
+@media(max-width:800px){.construction-team-crew{bottom:auto;top:58px;left:8px;max-width:calc(100% - 16px);font-size:10px}.construction-team-crew span{padding:3px 6px}}
+.construction-team-connection { position:absolute;top:65px;left:50%;transform:translateX(-50%);padding:10px 15px;background:#fff0c7;border:1px solid #d5b573;border-radius:12px;color:#72522b; }
