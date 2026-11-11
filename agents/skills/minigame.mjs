@@ -2,7 +2,8 @@
 // ctx 는 Minigame (api · wander · card · pick · available · cappedUntil · lastGame · sleep · now · rng · log).
 // 서버 규칙 (MinigameController · GameCatalog): 시작 티켓 → 한 판 → 결과 { ticketId, score }. 냥은 서버가 정한다.
 import { failureCodeOf } from '../telemetry.mjs';
-import { SkillError, backoffMs } from './skill.mjs';
+import { SkillError, backoffMs, rateLimitDelayMs } from './skill.mjs';
+import { retryAfterMsOf } from '../core/rate-gate.mjs';
 import { GAMES } from '../minigame.mjs';
 
 const CAPPED_REST_MS = 6 * 60 * 60_000; // 하루 한도 · 잠김이면 한참 쉰다
@@ -57,7 +58,7 @@ export const minigameSkill = Object.freeze({
     const r = await ctx.api('POST', `/api/v1/games/${game.id}/results`, { ticketId: run.ticketId, score }, { idem: true });
     if (!r?.ok) {
       ctx.log(`${game.name} 결과 보내기 실패 (${r?.status})`);
-      throw new SkillError(failureCodeOf(r), `${game.name} 결과 실패`);
+      throw new SkillError(failureCodeOf(r), `${game.name} 결과 실패`, { retryAfterMs: retryAfterMsOf(r) });
     }
     ctx.played++;
     run.done = true;
@@ -84,7 +85,8 @@ export const minigameSkill = Object.freeze({
   recover(error, ctx, run) {
     if (error.code === 'TRAVEL_FAILED' && !run) return { retry: true, delayMs: 1000 };
     if (run && ['SERVER_ERROR', 'NETWORK', 'TIMEOUT', 'RATE_LIMITED'].includes(error.code)) {
-      return { retry: true, delayMs: backoffMs((run.retries = run.retries + 1)) };
+      const delayMs = backoffMs((run.retries = run.retries + 1));
+      return { retry: true, delayMs: error.code === 'RATE_LIMITED' ? rateLimitDelayMs(error, delayMs) : delayMs };
     }
     return { retry: false };
   },

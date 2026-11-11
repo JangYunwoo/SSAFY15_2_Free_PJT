@@ -24,6 +24,7 @@ export class IdempotencyKeys {
   constructor({ now = () => Date.now(), uuid = randomUUID, ttlMs = TTL_MS } = {}) {
     Object.assign(this, { now, uuid, ttlMs });
     this.pending = new Map(); // 지문 → { key, at }
+    this.reused = 0; // 결과를 모르는 요청을 같은 키로 다시 보낸 횟수 (요청 계측)
   }
 
   /** 이 요청에 쓸 키: 결과를 모르는 같은 요청이 있으면 그 키, 아니면 explicit 또는 새 키 */
@@ -31,7 +32,7 @@ export class IdempotencyKeys {
     this.prune();
     const fp = requestFingerprint(method, path, body);
     const hit = this.pending.get(fp);
-    if (hit) return { key: hit.key, fp, reused: true };
+    if (hit) { this.reused++; return { key: hit.key, fp, reused: true }; }
     return { key: explicit ?? this.uuid(), fp, reused: false };
   }
 
