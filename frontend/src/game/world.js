@@ -1,3 +1,5 @@
+import { makePigeon, updatePigeon } from './plazaPigeon.js';
+export { makePigeon } from './plazaPigeon.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { spotRng } from './rng.js';
@@ -107,19 +109,6 @@ export function makeChicken() {
   sph(0.1, '#f1e6d0', 0, 0.48, -0.28, body, 0.8, 1.2, 1);
   for (const sx of [-1, 1]) box(0.05, 0.2, 0.05, '#ffb347', sx * 0.1, 0.1, 0, g);
   blobShadow(g, 0.3);
-  g.userData.body = body;
-  return g;
-}
-
-export function makePigeon() {
-  const g = new THREE.Group();
-  const body = new THREE.Group(); g.add(body);
-  sph(0.16, '#b9c1d0', 0, 0.22, 0, body, 0.85, 0.75, 1.25);
-  sph(0.11, '#a3acbf', 0, 0.38, 0.16, body);
-  sph(0.09, '#8fcfb5', 0, 0.3, 0.12, body, 1, 0.5, 0.9);
-  for (const sx of [-1, 1]) sph(0.02, '#2b1d14', sx * 0.06, 0.41, 0.25, body);
-  for (const sx of [-1, 1]) box(0.03, 0.12, 0.03, '#ff9a9a', sx * 0.06, 0.06, 0, g);
-  blobShadow(g, 0.22);
   g.userData.body = body;
   return g;
 }
@@ -1149,33 +1138,9 @@ export class World {
         if (this.canWalk(away.x, away.z, 0.3)) ud.target.copy(away);
       }
     }
-    // 비둘기
-    for (const p of this.pigeons) {
-      const ud = p.userData;
-      if (ud.fly > 0) {
-        ud.fly -= dt;
-        const dir = _animalDir.copy(ud.target).sub(p.position).setY(0);
-        const d = dir.length();
-        if (d > 0.05) { p.position.addScaledVector(dir.normalize(), Math.min(d, dt * 4)); p.rotation.y = Math.atan2(dir.x, dir.z); }
-        p.position.y = Math.max(0, Math.sin(Math.min(1, 1 - ud.fly / 1.4) * Math.PI) * 1.6);
-        ud.body.rotation.z = Math.sin(t * 40) * 0.3;
-        if (ud.fly <= 0) { p.position.y = this.groundY(p.position.x, p.position.z); ud.body.rotation.z = 0; }
-        continue;
-      }
-      ud.wait -= dt;
-      ud.body.rotation.x = Math.max(0, Math.sin(t * 7 + p.id)) * 0.5;
-      if (ud.wait < 0) {
-        ud.wait = 0.6 + Math.random() * 2;
-        const nx = p.position.x + (Math.random() - 0.5) * 1.2, nz = p.position.z + (Math.random() - 0.5) * 1.2;
-        if (this.canWalk(nx, nz, 0.2) && Math.hypot(nx - ud.home.x, nz - ud.home.z) < 2.5) { p.position.set(nx, this.groundY(nx, nz), nz); p.rotation.y = Math.random() * 6; }
-      }
-      if (playerPos && p.position.distanceTo(playerPos) < 1.6) {
-        for (let k = 0; k < 6; k++) {
-          const nx = ud.home.x + (Math.random() - 0.5) * 4, nz = ud.home.z + (Math.random() - 0.5) * 4;
-          if (this.canWalk(nx, nz, 0.2) && Math.hypot(nx - playerPos.x, nz - playerPos.z) > 2.5) { ud.target.set(nx, 0, nz); ud.fly = 1.4; break; }
-        }
-      }
-    }
+    // 비둘기: 걸어서 이동 · 접힌 날개 · 이륙/착지 (지면 높이를 기준으로).
+    const pigeonContext = { playerPos, groundY: (x, z) => this.groundY(x, z), canWalk: (x, z, r) => this.canWalk(x, z, r) };
+    for (const p of this.pigeons) updatePigeon(p, dt, t, pigeonContext);
     // 냥시장: 광장을 느긋하게 산책, 플레이어가 오면 멈춰서 손 흔듦
     const cat = this.cat, cu = cat.userData;
     const near = playerPos && cat.position.distanceTo(playerPos) < 2.6;
