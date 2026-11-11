@@ -51,10 +51,27 @@ export class Dialogues {
     this.nextAt = this.now() + this.interval();
   }
 
+  /**
+   * 대화를 열 수 있는 사람 목록 (등록 순서). 첫 번째 가능한 사람이 name 이 아니면 바로 null —
+   * 예전처럼 전원 목록을 만든 뒤 ready[0] 을 보던 것과 판정 · 고르는 상대가 같다 (available 은 읽기만 한다).
+   * 시민마다 0.1초마다 부르므로, 차례가 아닌 시민은 앞쪽 몇 명만 보고 끝난다.
+   */
+  readyFor(name) {
+    let ready = null;
+    for (const key of this.members.keys()) { // entries() 는 사람마다 [이름, 멤버] 배열을 새로 만든다
+      const member = this.members.get(key);
+      if (!member.available()) continue;
+      if (ready) ready.push([key, member]);
+      else if (key !== name) return null;
+      else ready = [[key, member]];
+    }
+    return ready && ready.length >= 2 ? ready : null;
+  }
+
   async tick(name) {
     if (this.active || this.now() < this.nextAt) return false;
-    const ready = [...this.members.entries()].filter(([, member]) => member.available());
-    if (ready.length < 2 || ready[0][0] !== name) return false;
+    const ready = this.readyFor(name);
+    if (!ready) return false;
     const [firstName, first] = ready[0];
     const [secondName, second] = ready[1 + Math.floor(this.rng() * (ready.length - 1))];
     this.active = true;

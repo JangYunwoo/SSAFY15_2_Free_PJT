@@ -251,7 +251,7 @@ class Agent {
       card,
       api: (method, path, body) => this.http(method, path, body),
       available: () => this.online && !this.away && !this.life.busy && this.ws?.readyState === WebSocket.OPEN
-        && [...this.chat.people.values()].every((name) => this.chat.agentNames.has(name)),
+        && this.chat.onlyAgentsAround(),
       send: (text) => {
         if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'chat', text }));
         this.chat.sentToday++;
