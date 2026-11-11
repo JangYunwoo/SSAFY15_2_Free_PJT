@@ -461,7 +461,7 @@ test('18. 기록 보안: 원문 · 프롬프트 · 숨은 추론이 기록에 �
   assert.ok(!JSON.stringify(server3.decisions[0]).includes('010-1234-5678'), '전화번호 기록 없음');
   assert.ok([...body.shadow.ai.reasonSummary].length <= 120);
   assert.equal(body.shadow.promptVersion, PROMPT_VERSION);
-  assert.equal(body.shadow.inputSchema, 'home-planner-input-v1');
+  assert.equal(body.shadow.inputSchema, 'home-planner-input-v2');
   assert.equal(body.shadow.outputSchema, 'home-plan-v1');
   assert.equal(body.shadow.model, 'qwen3:8b');
   // 숨은 추론 칸이 붙은 답은 검증기가 거절 → 기록에도 남지 않는다
@@ -516,7 +516,7 @@ test('19-1. 더 싼 대안 주택 추천: 서버 후보 · AVAILABLE · 최신 �
 
 test('20. 규칙 선택 → 도구 이름 대응과 판단 기록 요청 모양 (기존 decide 계약)', () => {
   assert.deepEqual(toolOfRule('fishing'), { action: 'WORK', arguments: { activity: 'fishing' } });
-  assert.deepEqual(toolOfRule('sell'), { action: 'WORK', arguments: { activity: 'fishing' } });
+  assert.deepEqual(toolOfRule('sell'), { action: 'WORK', arguments: { activity: 'sell' } }, '5단계: 판매는 WORK sell');
   assert.deepEqual(toolOfRule('farming'), { action: 'WORK', arguments: { activity: 'farming' } });
   assert.deepEqual(toolOfRule('buy_home', { propertyId: TARGET }), { action: 'BUY_PROPERTY', arguments: { propertyId: TARGET } });
   assert.deepEqual(toolOfRule('explore'), { action: 'OTHER', arguments: { activity: 'explore' } });
@@ -604,7 +604,7 @@ test('15-5. v6: 이유의 부족 금액이 서버 shortfall 과 다르면 한 �
   assert.equal(server2.writes().length, 0);
 });
 
-test('15-6. v6 프롬프트: 복사할 수 있는 예시 JSON · 자리표시가 없고, 숫자는 입력 칸(shortfall)으로만 준다', () => {
+test('15-6. v6 · v7 프롬프트: 복사할 수 있는 예시 JSON · 자리표시가 없고, 숫자는 입력 칸(shortfall)으로만 준다', () => {
   for (const [coins, price] of [[1500, 2000], [1500, 2600], [2500, 2000]]) {
     const [system, user] = messagesOf(inputFor({ coins, props: [home(TARGET, price)] }));
     const rules = system.content.split('\ntools: ')[0];
@@ -612,5 +612,5 @@ test('15-6. v6 프롬프트: 복사할 수 있는 예시 JSON · 자리표시가
     assert.ok(!/예시|"reasonSummary"\s*:/.test(rules), '예시 문장 · 예시 JSON 없음');
     assert.equal(JSON.parse(user.content.slice('input: '.length)).shortfall, Math.max(price - coins, 0), '서버 계산 shortfall 은 입력 칸으로');
   }
-  assert.equal(PROMPT_VERSION, 'home-planner-prompt-v6');
+  assert.equal(PROMPT_VERSION, 'home-planner-prompt-v7');
 });
