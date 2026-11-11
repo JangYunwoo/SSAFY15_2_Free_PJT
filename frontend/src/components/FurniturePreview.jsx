@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { releaseRenderer } from '../game/webglGuard.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ITEMS } from '../data/catalog.js';
 import { makeFurniture } from '../game/furniture.js';
@@ -64,7 +65,7 @@ export default function FurniturePreview({ itemId }) {
         obj.geometry.dispose();
         (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach((m) => m.dispose());
       });
-      renderer.dispose(); renderer.domElement.remove();
+      releaseRenderer(renderer);
     };
   }, [item]);
   if (!item) return null;
