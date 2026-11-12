@@ -548,7 +548,7 @@ export class Wanderer {
     const car = this.carrier?.();
     if (car) { // 지하철 안: 열차 칸 가운데에 서서 같이 간다 (서버는 타는 동안 이동 판정을 하지 않음)
       this.x = car.x; this.z = car.z; this.yaw = car.yaw;
-      return { x: +car.x.toFixed(2), y: +(car.h + 0.3).toFixed(2), z: +car.z.toFixed(2), yaw: +car.yaw.toFixed(2), a: 'idle' };
+      return { x: +car.x.toFixed(2), y: +(car.h + 0.3).toFixed(2), z: +car.z.toFixed(2), yaw: +car.yaw.toFixed(2), a: 'idle', pl: 'train' };
     }
     const x0 = this.x, z0 = this.z;
     const drove = this.driving;

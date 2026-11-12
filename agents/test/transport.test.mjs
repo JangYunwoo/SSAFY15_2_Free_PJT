@@ -15,6 +15,22 @@ const stations = [
   { id: 'b', name: 'B', x: 200, z: 0, exit: { x: 200, z: 1 } },
 ];
 
+test('tram carrier publishes train presence only while actually aboard and restores the outdoor place on exit',()=>{
+  const w=new Wanderer(grid,cards[0],{rng:()=>.5});
+  w.place='world';
+  let seat={x:50,z:-30,h:4,yaw:.7};
+  w.carrier=()=>seat;
+  const boarded=w.step(.1);
+  assert.equal(boarded.pl,'train');
+  assert.equal(boarded.y,4.3);
+  assert.equal(boarded.a,'idle');
+  assert.equal(w.place,'world','underlying walking destination is preserved');
+  seat={...seat,x:55};
+  assert.equal(w.step(.1).x,55,'position follows the moving train');
+  seat=null;
+  assert.equal(w.step(.1).pl??w.place,'world','alighting restores outdoor presence');
+});
+
 test('역 자리를 읽고, 모든 역 출구에서 걷기 칸을 찾는다', () => {
   assert.ok(grid.stations.length >= 4, `쓸 수 있는 역 ${grid.stations.map((s) => s.id).join(',')}`);
   for (const s of grid.stations) {

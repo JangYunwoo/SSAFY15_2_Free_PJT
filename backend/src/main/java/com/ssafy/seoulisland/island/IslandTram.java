@@ -114,11 +114,21 @@ final class IslandTram {
         }
         waiting.remove(r);
         riders.put(r, new Ride(k, to));
+        trainPresence(r);
     }
 
     /** 이 열차를 타고 있음 (이동 판정은 재지 않음, 14번 T4) */
     boolean riding(Resident r) {
         return riders.containsKey(r);
+    }
+
+    /** 탑승 사실은 서버가 확정한다. 늦게 온 world 자세로 열차 뒤에 몸이 다시 나타나지 않게 한다. */
+    private static void trainPresence(Resident r) {
+        if (!"train".equals(r.place)) {
+            r.place = "train";
+            r.spaceAuthorization = null;
+            r.dirty = true;
+        }
     }
 
     void cancel(Resident r) {
@@ -175,6 +185,10 @@ final class IslandTram {
 
     /** 0.1초마다 (섬 tick): 열차를 움직이고, 타고 내린 사람에게 알리고, 몇 tick 에 한 번 모두에게 자리를 보낸다 */
     void tick(double dt) {
+        // Island는 이동 요청을 적용한 다음 이 tick을 실행하고, 이후 관심 영역과 state를 계산한다.
+        for (Resident r : riders.keySet()) {
+            trainPresence(r);
+        }
         for (int k = 0; k < trains.size(); k++) {
             step(k, trains.get(k), dt);
         }
@@ -247,6 +261,7 @@ final class IslandTram {
             }
             it.remove();
             riders.put(e.getKey(), new Ride(k, e.getValue().to()));
+            trainPresence(e.getKey());
             t.dwell = Math.max(t.dwell, BOARD_HOLD);
             out.send(e.getKey(), Map.of("t", "tram.board", "train", k));
         }
