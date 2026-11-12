@@ -7,10 +7,12 @@ final class PokerTable {
     static final int STACK=100, SMALL=1, BIG=2;
     static final long TURN_MS=30_000;
     final UUID id=UUID.randomUUID();
-    final String name;
+    String name;
     final Random random;
     final boolean solo;
-    final int rounds, stack;
+    int rounds, stack;
+    record Settings(String name,int rounds,int buyIn) {}
+    Settings nextSettings;
     int setNumber=1, roundInSet;
     boolean setComplete;
     boolean confirming, closing;
@@ -54,6 +56,17 @@ final class PokerTable {
     }
     void addBot(String name,long now){require(solo&&phase.equals("waiting")&&seats.size()<6,"AI를 추가할 수 없어요");Seat bot=new Seat(UUID.randomUUID(),name,chatSequence);bot.bot=true;bot.chips=stack;bot.confirmed=stack;seats.add(bot);touch(now);}
     static void require(boolean value,String message){if(!value)throw new IllegalArgumentException(message);}
+    void scheduleSettings(UUID who,String name,int rounds,int buyIn,long now){
+        member(who);require(who.equals(host),"방장만 방 설정을 변경할 수 있어요");
+        String title=name==null?"":name.strip();require(!title.isEmpty()&&title.length()<=30,"방 이름은 1~30자까지 가능해요");
+        require(List.of(1,3,5).contains(rounds),"라운드는 1, 3, 5 중 선택해 주세요");
+        require(List.of(100,200,500,1000).contains(buyIn),"참가 금액은 100, 200, 500, 1000냥 중 선택해 주세요");
+        nextSettings=new Settings(title,rounds,buyIn);touch(now);applySettingsIfSettled(now);
+    }
+    void applySettingsIfSettled(long now){
+        if(nextSettings==null||!setComplete||confirming||seats.stream().anyMatch(p->p.escrow!=null||p.settling))return;
+        name=nextSettings.name();rounds=nextSettings.rounds();stack=nextSettings.buyIn();nextSettings=null;touch(now);
+    }
     Seat member(UUID id){return seats.stream().filter(p->p.id.equals(id)&&!p.left).findFirst().orElseThrow(()->new IllegalArgumentException("먼저 게임방에 참가해 주세요"));}
     String viewerName(UUID id){Spectator spectator=spectators.get(id);return spectator!=null?spectator.name():member(id).name;}
     Map<String,Object> say(UUID who,String text,long now){
@@ -224,6 +237,7 @@ final class PokerTable {
         result.put("turn",turn<0?null:seats.get(turn).id);result.put("seconds",Math.max(0,(deadline-now+999)/1000));
         result.put("message",message);result.put("awards",List.copyOf(awards));
         result.put("setNumber",setNumber);result.put("roundInSet",roundInSet);result.put("setComplete",setComplete);result.put("settlements",List.copyOf(settlements));
+        result.put("nextSettings",nextSettings==null?null:Map.of("name",nextSettings.name(),"rounds",nextSettings.rounds(),"buyIn",nextSettings.buyIn()));
         result.put("settlementPending",confirming||seats.stream().anyMatch(p->p.settling||(setComplete||p.left)&&p.escrow!=null));
         long joinedAfter=me==null?spectator.chatJoinedAfter():me.chatJoinedAfter;
         result.put("chat",chat.stream().filter(line->(Long)line.get("sequence")>joinedAfter).toList());

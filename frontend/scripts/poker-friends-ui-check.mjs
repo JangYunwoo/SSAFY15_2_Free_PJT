@@ -53,12 +53,22 @@ try {
     await capture(`${width}x${height}-chat-anchor`);
     if(!wasOpen){await evaluate('document.querySelector(".poker-chat-toggle").click()');assert.ok(await evaluate('document.querySelector(".poker-chat-toggle").getAttribute("aria-expanded")==="false"&&getComputedStyle(document.querySelector(".poker-chat-toggle span"),"::after").content.includes("펼치기")'),'closed chat offers expand');}
     let check = await inspect(); checkLayout(check); assert.equal(check.opponentCards, 0); await capture(`${width}x${height}-playing`); report.screens.push({ width, height, state: 'playing', ...check });
+    await evaluate(`document.querySelector('.poker-settings-trigger').click()`);
+    await waitFor('document.querySelector("#pokerSettingsTitle")?.closest("dialog")?.open','settings popup');
+    assert.ok(await evaluate(`(()=>{const r=document.querySelector('#pokerSettingsTitle').closest('dialog').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight})()`),'settings dialog fits viewport');
+    await setInput('.poker-create-dialog input','새로운 방');
+    await evaluate(`Array.from(document.querySelectorAll('.poker-create-dialog fieldset:nth-of-type(1) button')).find(b=>b.textContent==='5').click()`);
+    await evaluate(`Array.from(document.querySelectorAll('.poker-create-dialog fieldset:nth-of-type(2) button')).find(b=>b.textContent==='500').click()`);
+    await capture(`${width}x${height}-settings`);await evaluate(`document.querySelector('.poker-create-dialog form').requestSubmit()`);
+    await waitFor(`document.querySelector('.poker-settings-pending')?.textContent.includes('새로운 방')`,'pending settings visible');
+    checkLayout(await inspect());
     await evaluate("window.pokerFixture.nextHand('showdown')"); await waitFor('!!document.querySelector(".poker-winner-flash")', 'winner appears'); await pause(450);
     assert.equal(await evaluate("getComputedStyle(document.querySelector('.poker-winner-flash')).visibility"), 'visible'); assert.equal(await evaluate("getComputedStyle(document.querySelector('.poker-winner-flash')).pointerEvents"), 'none');
     check = await inspect(); checkLayout(check); assert.equal(check.opponentCards, 8); await capture(`${width}x${height}-showdown`); report.screens.push({ width, height, state: 'showdown-winner', ...check });
     await waitFor('!document.querySelector(".poker-winner-flash")', 'winner disappears');
   }
   report.checks.push('six screen sizes show all six seats without overlap, including the central winner');
+  report.checks.push('settings popup fits and pending settings preserve six-player layout');
   report.checks.push('at six sizes, empty/one/30-message chat, send failure and retry preserve the composer above leave and keep drafts');
   await evaluate("window.pokerFixture.nextHand('won')"); await waitFor('!!document.querySelector(".poker-winner-flash")', 'own win'); await pause(400); checkLayout(await inspect()); await capture('mobile-own-win'); assert.ok(await evaluate("document.querySelector('.poker-own-win').textContent.includes('120냥')"));
   await waitFor('!document.querySelector(".poker-winner-flash")', 'own win expires'); await evaluate("window.pokerFixture.setState('won')"); await pause(1000); assert.equal(await evaluate('!!document.querySelector(".poker-winner-flash")'), false); report.checks.push('2200 ms announcement does not replay when the same hand is polled again');
