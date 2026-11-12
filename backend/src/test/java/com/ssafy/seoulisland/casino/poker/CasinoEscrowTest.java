@@ -30,6 +30,45 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = PostgresInitializer.class)
 class CasinoEscrowTest {
+    @Test void 칩_방에서_냥으로_변경하면_칩을_돌려주고_냥을_예치한다(){
+        var service=service();var host=player(1000);var guest=player(1000);
+        for(var p:java.util.List.of(host,guest)){lounge.enter(p,"reverse-"+p.playerId());jdbc.update("UPDATE casino_lounge_wallets SET balance=500 WHERE player_id=?",p.playerId());}
+        service.create(host,"칩 방",false,3,200,"LOUNGE_CHIP");var table=service.rooms.values().iterator().next();service.join(guest,table.id);
+        assertThat(escrow.loungeBalance(host.playerId())).isEqualTo(300);assertThat(coins(host)).isEqualTo(1000);
+        service.settings(host,table.id,"냥 방",3,200,"COIN");
+        assertThat(table.currency).isEqualTo("COIN");
+        for(var p:java.util.List.of(host,guest)){assertThat(escrow.loungeBalance(p.playerId())).isEqualTo(500);assertThat(coins(p)).isEqualTo(800);}
+        service.leave(guest,table.id);service.leave(host,table.id);
+    }
+    @Test void 카지노_지갑이_없으면_잔액은_0이고_칩_방을_만들수_없다(){
+        var service=service();var host=player(1000);
+        assertThat(escrow.loungeBalance(host.playerId())).isZero();
+        assertThatThrownBy(()->service.create(host,"칩 방",false,3,200,"LOUNGE_CHIP")).isInstanceOf(ApiProblem.class);
+        assertThat(service.rooms).isEmpty();assertThat(coins(host)).isEqualTo(1000);
+    }
+    @Test void 재화_변경은_기존_세트_정산_후_새_지갑에서_예치한다(){
+        var service=service();var host=player(1000);var guest=player(1000);
+        for(var p:java.util.List.of(host,guest)){lounge.enter(p,"currency-"+p.playerId());jdbc.update("UPDATE casino_lounge_wallets SET balance=800 WHERE player_id=?",p.playerId());}
+        service.create(host,"냥 방",false,1,200,"COIN");var table=service.rooms.values().iterator().next();service.join(guest,table.id);
+        service.action(host,table.id,table.revision,"start",null);service.settings(host,table.id,"칩 방",3,500,"LOUNGE_CHIP");
+        assertThat(table.currency).isEqualTo("COIN");assertThat(table.nextSettings.currency()).isEqualTo("LOUNGE_CHIP");
+        var actor=table.seats.get(table.turn).id.equals(host.playerId())?host:guest;service.action(actor,table.id,table.revision,"fold",null);
+        assertThat(table.currency).isEqualTo("LOUNGE_CHIP");assertThat(table.handCurrency).isEqualTo("COIN");
+        assertThat(table.settlements).allMatch(row->row.get("currency").equals("COIN")&&row.get("buyIn").equals(200));
+        assertThat(escrow.loungeBalance(host.playerId())).isEqualTo(800);service.action(host,table.id,table.revision,"start",null);
+        assertThat(table.handCurrency).isEqualTo("LOUNGE_CHIP");assertThat(escrow.loungeBalance(host.playerId())).isEqualTo(300);assertThat(escrow.loungeBalance(guest.playerId())).isEqualTo(300);
+        service.leave(guest,table.id);service.leave(host,table.id);
+    }
+    @Test void 첫_게임_전_재화_전환은_잔액_부족시_모든_예치를_보존한다(){
+        var service=service();var host=player(1000);var guest=player(1000);
+        for(var p:java.util.List.of(host,guest)){lounge.enter(p,"replace-"+p.playerId());jdbc.update("UPDATE casino_lounge_wallets SET balance=? WHERE player_id=?",p==host?500:99,p.playerId());}
+        service.create(host,"기존",false,3,200,"COIN");var table=service.rooms.values().iterator().next();service.join(guest,table.id);
+        assertThatThrownBy(()->service.settings(host,table.id,"칩",3,100,"LOUNGE_CHIP")).isInstanceOf(ApiProblem.class);
+        assertThat(table.currency).isEqualTo("COIN");assertThat(coins(host)).isEqualTo(800);assertThat(coins(guest)).isEqualTo(800);assertThat(escrow.loungeBalance(host.playerId())).isEqualTo(500);
+        jdbc.update("UPDATE casino_lounge_wallets SET balance=100 WHERE player_id=?",guest.playerId());service.settings(host,table.id,"칩",3,100,"LOUNGE_CHIP");
+        assertThat(table.currency).isEqualTo("LOUNGE_CHIP");assertThat(coins(host)).isEqualTo(1000);assertThat(coins(guest)).isEqualTo(1000);assertThat(escrow.loungeBalance(host.playerId())).isEqualTo(400);assertThat(escrow.loungeBalance(guest.playerId())).isZero();
+        service.leave(guest,table.id);service.leave(host,table.id);
+    }
     @Test void 대기중_변경은_예치금을_함께_바꾸고_잔액_부족시_모두_유지한다(){
         PokerService service=service();var host=player(1000);var guest=player(300);
         service.create(host,"기존",false,3,200);var table=service.rooms.values().iterator().next();service.join(guest,table.id);
