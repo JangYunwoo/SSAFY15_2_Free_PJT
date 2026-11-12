@@ -202,3 +202,43 @@ test('C: 다른 계정 응답이면 통계도 버린다 (계정별 기록 분리
   const r = experienceRecordOf({ ...other, now: NOW });
   assert.deepEqual([r.source, r.provided, r.serverFinished, r.fetched], ['UNAVAILABLE', 0, null, null]);
 });
+
+// ---------- 한계 확인 (재계획 시연 전) ----------
+
+test('한계 1: AI 할 일 안에서 시작된 비동기 작업이 할 일이 끝난 뒤 보낸 지출은 규칙 지출로 막힌다 (AI 범위 = 그 할 일)', async () => {
+  const calls = [];
+  const http = async (m, p) => { calls.push(p); return { ok: true, status: 200, json: {} }; };
+  const keys = new IdempotencyKeys();
+  let current = null;
+  const api = walletGuardApi(idempotentApi(http, keys), { held: () => true, keys, aiTask: () => current });
+  const task = { kind: 'ai_buy_home', source: 'ai' };
+  let late;
+  current = task;
+  const during = await runAsAi({ task }, async () => {
+    late = new Promise((r) => setTimeout(() => r(api('POST', '/api/v1/shop/buy', { x: 1 }, { idem: true })), 5)); // 할 일 안에서 띄운 작업
+    return api('POST', '/api/v1/property-parcels/p/purchase', undefined, { idem: true });
+  });
+  current = null; // 할 일 끝
+  const after = await late;
+  assert.equal(during.ok, true, '할 일 실행 중 AI 지출은 통과');
+  assert.equal(after.json.code, WALLET_HELD, '할 일이 끝난 뒤 남은 작업의 지출은 막힘');
+  current = { kind: 'ai_buy_home', source: 'ai' }; // 다른 AI 할 일이 실행 중이어도
+  const stale = await runAsAi({ task }, () => api('POST', '/api/v1/shop/buy', { y: 1 }, { idem: true }));
+  assert.equal(stale.json.code, WALLET_HELD, '예전 할 일의 범위로는 지출 못 함');
+  assert.deepEqual(calls, ['/api/v1/property-parcels/p/purchase']);
+});
+
+test('한계 2: 지갑 잠금(큰 결정 루프 사용 중)으로 못 한 할 일은 실제로 30초 뒤에 다시 (즉시 반복 없음, 그 사이 요청 0)', async () => {
+  const now = { value: NOW };
+  const { l, performed } = life({ held: false, now });
+  let requests = 0;
+  l.api = async () => { requests++; return { ok: true, status: 200, json: {} }; };
+  l.locks.acquireAll(['wallet'], 'goals');
+  l.agenda.submit({ kind: 'shopping', source: 'rule', resources: ['body', 'wallet'], key: 'k-lock' });
+  await l.execute(l.agenda.take(now.value));
+  for (let s = 0; s < 29; s += 3) { now.value = NOW + s * 1000; assert.equal(l.agenda.take(now.value), null, `${s}초에는 아직`); }
+  now.value = NOW + 30_000;
+  const again = l.agenda.take(now.value);
+  assert.equal(again.kind, 'shopping');
+  assert.deepEqual([performed.length, requests], [0, 0]);
+});

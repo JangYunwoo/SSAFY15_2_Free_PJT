@@ -479,7 +479,8 @@ export class Life {
     }
     const owner = `life:${task.kind}:${task.seq ?? 'choice'}`;
     if (!this.locks.acquireAll(task.resources ?? ['body'], owner)) {
-      this.agenda.requeue({ ...task, notBefore: this.now() + 30_000 }); // 지갑을 큰 결정 루프가 쓰는 중: 조금 뒤에
+      // 지갑을 큰 결정 루프가 쓰는 중: 30초 뒤에 (예전에는 requeue 가 notBefore 를 0 으로 덮어 쉬는 3~8초마다 다시 시도했다 — 한계 2)
+      this.agenda.requeue(task, null, { notBefore: this.now() + 30_000 });
       this.wander.rest = this.rand(3, 8);
       return;
     }
@@ -491,7 +492,7 @@ export class Life {
       const run = () => this.tracked(activity, task.source ?? 'rule', () => this.perform(task),
         { decisionId: task.decisionId ?? null, recoveredFrom: task.recoveredFrom ?? null, correlationId: task.correlationId ?? null });
       // 승인된 AI 할 일 안의 요청은 지출 보류(core/wallet-guard.mjs)를 지나간다 (자기 지갑 잠금으로 AI 구매를 막지 않음)
-      result = task.source === 'ai' ? await runAsAi({ decisionId: task.decisionId ?? null }, run) : await run();
+      result = task.source === 'ai' ? await runAsAi({ decisionId: task.decisionId ?? null, task }, run) : await run();
     } finally {
       this.task = null;
       this.deadline = Infinity;

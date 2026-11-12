@@ -40,9 +40,17 @@ export function isSpend(method, path) {
   return SPEND_RULES.some((r) => r.method === m && r.path.test(p));
 }
 
-/** 승인된 AI 할 일 실행 범위 (Life.execute 가 task.source === 'ai' 일 때만 연다) */
+/**
+ * 승인된 AI 할 일 실행 범위 (Life.execute 가 task.source === 'ai' 일 때만 연다).
+ * 범위는 그 할 일(task 객체)에 묶인다: 할 일 안에서 시작된 비동기 작업이 할 일이 끝난 뒤에도 남아 지출을 보내면,
+ * 그때 실행 중인 AI 할 일이 다르므로(aiTask() 와 다름) 규칙 지출로 막힌다 (한계 1 보강).
+ */
 export const aiScope = new AsyncLocalStorage();
-export const inAiScope = () => aiScope.getStore()?.ai === true;
+export const inAiScope = (aiTask = null) => {
+  const store = aiScope.getStore();
+  if (store?.ai !== true) return false;
+  return typeof aiTask === 'function' ? !!store.task && store.task === aiTask() : true;
+};
 export function runAsAi(info, fn) { return aiScope.run({ ai: true, ...info }, fn); }
 
 /**
@@ -53,9 +61,10 @@ export function runAsAi(info, fn) { return aiScope.run({ ai: true, ...info }, fn
  * @param {(msg:string) => void} [p.log]
  * @param {(info:object) => void} [p.onHeld] 막은 요청 (계측)
  */
-export function walletGuardApi(api, { held = () => false, keys = null, log = () => {}, onHeld = () => {} } = {}) {
+export function walletGuardApi(api, { held = () => false, keys = null, log = () => {}, onHeld = () => {}, aiTask = null } = {}) {
   return async (method, path, body, opts) => {
-    if (!isSpend(method, path) || !held() || inAiScope()) return api(method, path, body, opts);
+    // aiTask: 지금 실행 중인 AI 할 일 (실행기는 life.task). 주면 범위가 그 할 일과 같을 때만 AI 지출로 본다
+    if (!isSpend(method, path) || !held() || inAiScope(aiTask)) return api(method, path, body, opts);
     const started = !!keys?.pending?.has(requestFingerprint(method, path, body));
     if (started) return api(method, path, body, opts); // 결과를 모르는 같은 요청: 같은 키로 결과 확인
     onHeld({ method, path: String(path).split('?')[0] });
