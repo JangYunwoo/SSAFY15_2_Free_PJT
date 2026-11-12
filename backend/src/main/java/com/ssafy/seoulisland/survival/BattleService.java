@@ -301,8 +301,46 @@ public class BattleService {
             }
         }
     }
-    /** AI로 채우기 후보에서 뺄 에이전트: 이미 방에 있음 */
-    boolean agentUnavailable(UUID agent){return agentBusy(agent);}
+    /** AI로 채우기 후보에서 뺄 에이전트: 이미 방에 있음 · 가상 경기 뒤 교대 쉬는 중 */
+    boolean agentUnavailable(UUID agent){return agentBusy(agent)||resting(agent,System.currentTimeMillis());}
+
+    // ---------- 사람이 안 오면 에이전트끼리 가상 경기 · 교대 ----------
+    private long simulateAfterMs=600_000,rotationCooldownMs=1_800_000;
+    @org.springframework.beans.factory.annotation.Value("${app.agents.battle.simulate-after-minutes:10}") void simulateAfter(int minutes){simulateAfterMs=Math.max(1,minutes)*60_000L;}
+    @org.springframework.beans.factory.annotation.Value("${app.agents.battle.rotation-cooldown-minutes:30}") void rotationCooldown(int minutes){rotationCooldownMs=Math.max(0,minutes)*60_000L;}
+    /** 가상 경기를 마친 에이전트 → 다시 상주 방 · 채우기에 앉을 수 있는 시각 */
+    final Map<UUID,Long> restingUntil=new ConcurrentHashMap<>();
+    /** 가상 경기 결과 (에이전트가 GET me 로 한 번 본다, 나가기 · 새로 앉기에서 지움) */
+    final Map<UUID,Map<String,Object>> simulatedResults=new ConcurrentHashMap<>();
+    boolean resting(UUID agent,long now){Long until=restingUntil.get(agent);if(until==null)return false;if(until>now)return true;restingUntil.remove(agent,until);return false;}
+    /** 방 잠금 안 (tick): 사람 없는 상주 방 타이머. 사람이 한 명이라도 있으면 멈추고, 다 차면 가상 경기 */
+    private void residentTimer(BattleMatch r,Lifecycle state,long now){
+        if(!r.resident||!r.phase.equals("waiting")||state.start!=null||state.inFlight!=null||state.abortRequired)return;
+        if(r.humans()>0||r.agentSeats()<2){r.humanlessSince=0;return;}
+        if(r.humanlessSince==0){r.humanlessSince=now;return;}
+        if(now-r.humanlessSince>=simulateAfterMs)simulate(r,now);
+    }
+    /** 에이전트끼리 가상 경기: 숙련도 + 운으로 결과를 만들어 보통 경기처럼 저장 (보상 절반), 에이전트는 방을 비우고 교대 쉼 */
+    private void simulate(BattleMatch r,long now){
+        List<BattleMatch.Fighter> agents=r.players.values().stream().filter(p->p.agent&&!p.left).toList();
+        BattleStore.Result result=BattleSimulation.simulate(UUID.randomUUID(),agents,r.random);
+        Set<UUID> ids=new HashSet<>();
+        for(BattleStore.Row row:result.rows()){
+            BattleMatch.Fighter p=r.players.remove(row.playerId());ids.add(row.playerId());
+            membership.remove(row.playerId(),r.id);restingUntil.put(row.playerId(),now+rotationCooldownMs);
+            Map<String,Object> v=new LinkedHashMap<>();
+            v.put("roomId",r.id);v.put("phase","finished");v.put("resident",true);v.put("simulated",true);
+            v.put("players",result.rows().size());v.put("humans",0);v.put("agents",result.rows().size());
+            v.put("alive",row.placement()==1);v.put("placement",row.placement());v.put("kills",row.kills());v.put("skill",p==null?null:p.skill);
+            simulatedResults.put(row.playerId(),v);
+        }
+        r.humanlessSince=0;r.rosterVersion++;
+        String mode=r.gameMode;
+        try{persistence.execute(()->{
+            try{store.simulatedSnapshot(result,mode);observeAgents(result,ids);}
+            catch(Exception ex){persistenceFailure(r,ex);}
+        });}catch(RejectedExecutionException ex){persistenceFailure(r,ex);}
+    }
 
     /** 사람이 상주 방에 들어옴: 처음 들어온 시각 (시작은 방장인 사람이 직접) */
     private void humanJoined(BattleMatch r,long now){
@@ -317,6 +355,8 @@ public class BattleService {
             return residentView(old,agent);}leave(agent,existing);}
         refuseIfDraining();
         long now=System.currentTimeMillis();
+        if(resting(agent,now))throw new ApiProblem(409,"ARENA_FULL","방금 한 판 하고 교대 쉬는 중이에요");
+        simulatedResults.remove(agent);
         Map<String,Object> skill=agentSkill(agent);JsonNode look=agentLook(agent);
         BattleMatch r=rooms.values().stream().filter(v->{synchronized(v){return v.resident&&v.phase.equals("waiting")&&v.agentSeats()<RESIDENTS_PER_ROOM&&v.players.size()<8;}})
             .min(Comparator.comparingLong(v->v.created)).orElse(null);
@@ -333,7 +373,7 @@ public class BattleService {
     /** 에이전트가 보는 자기 상주 방 상태 (없으면 null) */
     public Map<String,Object> residentState(UUID agent){
         UUID id=membership.get(agent);BattleMatch r=id==null?null:rooms.get(id);
-        if(r==null)return null;
+        if(r==null)return simulatedResults.get(agent);
         synchronized(r){return r.resident&&r.players.containsKey(agent)?residentView(r,agent):null;}
     }
 
@@ -378,6 +418,7 @@ public class BattleService {
     }
     public Object mine(UUID player){UUID id=membership.get(player);BattleMatch r=id==null?null:rooms.get(id);return r==null?null:addressed(r,r.view(player,System.currentTimeMillis(),true));}
     public synchronized void leave(UUID player,UUID expected){
+        simulatedResults.remove(player);
         if(!membership.remove(player,expected))return;BattleMatch r=rooms.get(expected);
         if(r!=null)synchronized(r){freezeResult(r);r.leave(player,System.currentTimeMillis());}
         for(Connection c:new ArrayList<>(connections.values()))if(c.player.equals(player)&&c.room==r){connections.remove(c.socket.getId());outbound.closeConnection(c.socket,1000,"경기에서 나갔어요");}
@@ -589,6 +630,7 @@ public class BattleService {
                 if(state.abortRequired)submitAbort(r,state);
                 else activateStart(r,state,now);
                 if(state.start==null&&!state.abortRequired&&state.inFlight==null&&!expiredWaiting(r,now)&&r.practice&&r.canStart())start(r,now);
+                residentTimer(r,state,now);
                 freezeResult(r,state);
                 String previous=r.phase;r.tick(now);
                 if(r.fps!=null&&Set.of("loading","countdown","playing").contains(r.phase))fpsBridge.poll(r,now);

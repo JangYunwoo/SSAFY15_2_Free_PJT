@@ -25,6 +25,8 @@ final class BattleMatch {
     /** 상주 에이전트 방 (작업지시 3번): 에이전트가 실제 자리 · 준비 상태로 기다리다 사람이 들어오면 함께 시작 */
     boolean resident;
     long firstHumanAt;
+    /** 상주 방에 사람 없이 에이전트만 (2명 이상) 앉아 있기 시작한 시각 (0 = 아님). 가상 경기 타이머 */
+    long humanlessSince;
     /** AI로 채우기 (방장이 정함, 0~7): 방장이 시작을 누르면 쉬는 에이전트를 이만큼 앉힌다 */
     int aiFill;
     String lobbyMode="queue",roomName="그림 총 배틀로얄",visibility="public",joinCode,gameMode="solo";
