@@ -43,10 +43,11 @@ public class F1GrandPrixController {
         return laps.report(me.playerId(), raceId, body);
     }
 
-    /** 판 끝 (방장 · 혼자): 끝난 시각을 서버 시계로 적고 서버 인정 결과(순위 · 포인트)를 돌려준다. 다시 보내도 같은 결과. */
+    /** 판 끝 (방장 · 혼자): 끝난 시각을 서버 시계로 적고 서버 인정 결과(순위 · 포인트)를 돌려준다. 다시 보내도 같은 결과. body.agents = 에이전트 자리 순위 (처음 한 번만). */
     @PostMapping("/races/{raceId}/finish")
-    List<F1RaceResultService.Result> finishRace(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID raceId) {
-        return laps.finish(me.playerId(), raceId);
+    List<F1RaceResultService.Result> finishRace(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID raceId,
+            @RequestBody(required = false) F1LapCheckService.FinishReport body) {
+        return laps.finish(me.playerId(), raceId, body);
     }
 
     /** 판 서버 결과 (포인트 · 시즌 · 보상은 이것만 쓴다) */

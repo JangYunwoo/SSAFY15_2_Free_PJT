@@ -22,6 +22,10 @@ export interface Racer {
   penalty?: number;
   /** PeerJS id of the human driving it (network races), for lap reports. */
   peerId?: string;
+  /** 이 AI 자리에 앉은 에이전트 (플레이어 id): 판 끝에 순위를 서버에 보낸다. */
+  agentId?: string;
+  /** 섬 생김새 (나 · 에이전트): 출전 카드 · 포디움 */
+  look?: unknown;
   /** Start/finish lines crossed (0 = first crossing) and the race time of the last one. */
   linesCrossed?: number;
   lineAt?: number;
