@@ -98,6 +98,14 @@ final class AgentShadowRecord {
         out.put("rule", nonNegative(e.get("rule")));
         out.put("whileDown", nonNegative(e.get("whileDown")));
         out.put("chars", nonNegative(e.get("chars")));
+        // 문제 C: 조회 통계 (없으면 null = "기록 없음", 0 으로 채우지 않음)
+        out.put("windowHours", nonNegative(e.get("windowHours")));
+        out.put("serverFinished", nonNegative(e.get("serverFinished")));
+        out.put("serverReturned", nonNegative(e.get("serverReturned")));
+        out.put("fetched", nonNegative(e.get("fetched")));
+        out.put("relevant", nonNegative(e.get("relevant")));
+        out.put("capped", e.get("capped") instanceof Boolean b ? b : null);
+        out.put("limitReached", e.get("limitReached") instanceof Boolean b ? b : null);
         List<String> keys = new ArrayList<>();
         if (e.get("actionKeys") instanceof List<?> l)
             for (Object o : l.stream().limit(5).toList()) if (o instanceof String s && UUID_TEXT.matcher(s).matches()) keys.add(s.toLowerCase());

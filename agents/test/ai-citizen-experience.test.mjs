@@ -259,7 +259,9 @@ test('Shadow: 판단마다 경험을 읽어 모델 입력 experiences 에 · 기
   assert.doesNotMatch(qwen.system, /다시 하지 마/);
   const e = srv.decisions[0].shadow.experience;
   assert.deepEqual({ ...e, actionKeys: undefined }, { v: 'ai-citizen-experience-v1', source: 'SERVER', provided: 1, ai: 0, rule: 1, whileDown: null, chars: e.chars,
-    actionKeys: undefined, blocked: [] });
+    actionKeys: undefined, blocked: [],
+    // 조회 통계: 이 가짜 서버(v2 초판 모양)는 stats 가 없어 서버 값은 null(기록 없음), 실행기가 센 값만
+    windowHours: 24, serverFinished: null, serverReturned: 2, fetched: 2, relevant: 1, capped: null, limitReached: null });
   assert.deepEqual(e.actionKeys, [a.actionKey]);
   assert.ok(srv.calls.every((c) => SHADOW_ALLOWED_CALLS.includes(`${c.method} ${c.path.split("?")[0]}`)), 'Shadow 는 읽기 · 판단 기록만');
 });

@@ -51,6 +51,7 @@ import { Construction } from './construction.mjs';
 import { BattleResident } from './battle.mjs';
 import { LeaseClient } from './core/lease.mjs';
 import { IdempotencyKeys, idempotentApi } from './core/idempotency.mjs';
+import { walletGuardApi } from './core/wallet-guard.mjs';
 import { Checkpoint, EventLog, LIFE_EVENT_TYPES, WorldModel } from './world.mjs';
 import { PRIORITY, ResourceLocks } from './scheduler.mjs';
 import { requiredActivityTask } from './required-activities.mjs';
@@ -156,7 +157,10 @@ class Agent {
     this.operators = new Set(config.operators ?? []);
     // 돈 · 보상 요청의 멱등 키: 같은 일은 같은 키(opts.key), 결과를 모르고 끝난 같은 요청은 그 키를 다시 쓴다 (core/idempotency.mjs)
     this.idemKeys = new IdempotencyKeys();
-    const api = idempotentApi((method, path, body, headers) => this.http(method, path, body, headers), this.idemKeys);
+    // 문제 A: AI 실험 중 규칙 지출은 실제 지출 요청 직전에 한 번 더 막는다 (대기열 · 큰 결정 · 차 거래 등 모든 경로). AI 할 일 · 이미 시작한 거래는 통과
+    const api = walletGuardApi(idempotentApi((method, path, body, headers) => this.http(method, path, body, headers), this.idemKeys),
+      { held: () => this.life?.shadow?.holdsWallet === true, keys: this.idemKeys, log: (m) => log(this.who, m),
+        aiTask: () => (this.life?.task?.source === 'ai' ? this.life.task : null) }); // AI 범위는 지금 실행 중인 그 AI 할 일에만
     // lease: 한 에이전트는 한 실행기만 움직인다. token 을 행동 기록 · 체크포인트에 실어 오래된 실행기를 막는다
     this.lease = new LeaseClient({ api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m) });
     this.leaseLost = false;

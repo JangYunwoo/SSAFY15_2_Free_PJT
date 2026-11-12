@@ -76,7 +76,8 @@ export const BARRIER_STAGES = Object.freeze(['before-precheck', 'before-execute'
 
 /** ACTIVE 관찰자가 부를 수 있는 요청: Shadow 의 읽기 · 판단 기록 + precheck + 판단 결과 + 결과 정리용 읽기 (실행 자체는 Life 가 기존 API 로) */
 export const ACTIVE_ALLOWED_CALLS = Object.freeze([...SHADOW_ALLOWED_CALLS, 'POST /api/v1/agent/actions/precheck',
-  'GET /api/v1/fishing/catches', 'GET /api/v1/me/coin-transactions', 'GET /api/v1/fishing/rod', 'GET /api/v1/agent/ai-citizen/prod-run']);
+  'GET /api/v1/fishing/catches', 'GET /api/v1/me/coin-transactions', 'GET /api/v1/fishing/rod', 'GET /api/v1/agent/ai-citizen/prod-run',
+  'GET /api/v1/agent/goals']); // 구매로 사는 집이 생기면 기존 목표 판정(서버가 원장으로 완료 저장)을 바로 한 번
 
 /**
  * 낚싯대 상태 → 낚시 후보 차단 (없으면 null). 내구도 0 · 제한 중 · 수리 중 · 조회 실패는 낚시를 후보에서 뺀다 (운영에서 모르는 장비로 던지지 않는다).
@@ -594,7 +595,12 @@ export class ActiveController {
       summary = `AI ${what} ${ok ? '완료' : `실패(${result?.apiCode ?? failure})`}${recovery ? ` [${recovery}]` : ''}`
         + (after ? ` · 보유금 ${p.before.coins}→${after.coins} (${causeText}) · 물고기 ${p.before.fishOwned}→${after.fishOwned} · 사는 집 ${homesBefore}→${homesAfter} · version ${p.before.version}→${after.version}` : ' · 새 스냅샷 없음')
         + (this.pendingReplan ? ' · 다음 판단은 최신 상태로 재계획' : '');
-      if ((homesAfter ?? 0) > 0) this.finish('GOAL_DONE', run);
+      if ((homesAfter ?? 0) > 0) {
+        // 기존 목표 갱신 절차: GET /api/v1/agent/goals 가 원장(사는 집 수)으로 long.home 을 DONE 으로 저장한다 (실행기 재시작 · 15분 주기 기다림 없이)
+        const g = await this.api('GET', '/api/v1/agent/goals').catch(() => null);
+        run.goal = (Array.isArray(g?.json?.goals) ? g.json.goals : []).filter((x) => x?.key === 'long.home').map((x) => ({ key: x.key, status: x.status ?? null, progress: x.progress ?? null }))[0] ?? null;
+        this.finish('GOAL_DONE', run);
+      }
       else if (this.planName === 'prod-sell' || (this.planName === 'prod-buy' && !this.pendingReplan)) this.finish('ACTIVE_RUN_USED', run);
       else { const hit = this.limitHit(); if (hit) this.finish(hit, run); }
     }
