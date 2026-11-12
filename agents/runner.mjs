@@ -25,6 +25,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadCards, lookOf, validateCards } from './card.mjs';
+import { sameMove, snapshot } from './core/move-pose.mjs';
 import { HELLO_SKIP } from './core/island-skip.mjs';
 import { ISLAND_WIRE_VERSION, StateTable } from './core/island-wire.mjs';
 import { WalkGrid, Wanderer, idleHabits } from './walk.mjs';
@@ -197,6 +198,14 @@ class Agent {
     this.beatStuck = null; // 마지막으로 보고한 막힘 이유 (바뀌면 바로 상태 보고)
     this.life.occupants = () => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === 'world').map((o) => ({ x: o.x, z: o.z, name: o.name, agent: this.agentNames.has(o.name) }));
     this.wander.bodies = this.life.occupants;
+    // 이웃 목록용: occupants 중 r 미터 안만 같은 순서 · 같은 모양으로 (0.2초마다 전원 객체를 새로 만들지 않게)
+    this.wander.bodiesNear = (x, z, r) => {
+      const out = [];
+      for (const o of this.social?.others?.values() ?? []) {
+        if (o.pl === 'world' && Math.hypot(o.x - x, o.z - z) < r) out.push({ x: o.x, z: o.z, name: o.name, agent: this.agentNames.has(o.name) });
+      }
+      return out;
+    };
     this.wander.canDrive = () => this.hasOwnCar(); // 산 차가 있을 때만 스스로 차를 탄다 (없으면 연습차 대신 걷기 · 지하철) // 몸끼리 비켜 가기 · 겹쳐 서지 않기 (walk.mjs blockStep · separate)
     // 지하철 진짜로 타기 (tram.mjs): 서버 열차에 tram.wait → tram.board → (열차 칸 자리로 같이 감) → tram.alight
     this.tram = new TramRider({ send: (m) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); } });
@@ -478,7 +487,7 @@ class Agent {
         if (this.away) ws.send(JSON.stringify({ t: 'away', on: true }));
         if (this.statusNow) ws.send(JSON.stringify({ t: 'status', s: this.statusNow })); // 운전면허 진행 배지 다시 알림
         this.tram.resync(); // 기다리던 · 타고 있던 열차를 서버에 다시 알림
-        let last = '', lastAt = 0, prevDest = null, sentPhase = 'off', phaseAt = 0, sentRental = !!w.driving;
+        let last = null, lastAt = 0, prevDest = null, sentPhase = 'off', phaseAt = 0, sentRental = !!w.driving;
         timer = setInterval(() => {
           if (ws.readyState !== WebSocket.OPEN) return;
           const now = Date.now();
@@ -524,10 +533,9 @@ class Agent {
             if (stuckNow) log(this.who, `막힘: ${stuckNow} → ${w.trip?.why ?? '?'}`);
             this.placeBeat();
           }
-          const msg = JSON.stringify({ t: 'move', ...pose, pl: w.place });
-          // 브라우저 net.js 와 같음: 바뀌면 바로, 그대로면 2초마다 한 번
-          if (msg === last && now - lastAt < KEEPALIVE_MS) return;
-          ws.send(msg); last = msg; lastAt = now;
+          // 브라우저 net.js 와 같음: 바뀌면 바로, 그대로면 2초마다 한 번 (비교는 값으로 · JSON 은 보낼 때만)
+          if (sameMove(last, pose, w.place) && now - lastAt < KEEPALIVE_MS) return;
+          ws.send(JSON.stringify({ t: 'move', ...pose, pl: w.place })); last = snapshot(pose, w.place); lastAt = now;
         }, TICK_MS);
       };
       ws.onmessage = (e) => {
