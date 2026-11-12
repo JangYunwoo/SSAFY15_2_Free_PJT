@@ -41,7 +41,11 @@ import { DebrisMesh } from '../render/DebrisMesh';
 import { AIDriver } from '../race/AIDriver';
 import { LapTimer } from '../race/LapTimer';
 import { RaceManager, type Racer } from '../race/RaceManager';
-import { createRace, finishRace, reportLap } from '../lapCheck';
+import { createRace, finishRace, reportLap, type AgentPlace } from '../lapCheck';
+import { fetchAgentDrivers, fetchMyLook, type AgentDriver } from '../../agentDrivers';
+import { isMember } from '../store';
+import { GridIntro } from '../ui/GridIntro';
+import { dressPodium } from '../race/podiumAvatars';
 import { Penalties, WARNINGS } from '../race/Penalties';
 import { RaceControl, VSC_SPEED } from '../race/RaceControl';
 import { SafetyCar } from '../race/SafetyCar';
@@ -78,6 +82,12 @@ const TEAM_ABBR: Record<string, string> = {
   'f1-ferrari': 'FER', 'f1-mercedes': 'MER', 'f1-redbull': 'RBR', 'f1-mclaren': 'MCL', 'f1-aston': 'AMR',
   'f1-alpine': 'ALP', 'f1-williams': 'WIL', 'f1-racingbulls': 'RB', 'f1-haas': 'HAA', 'f1-audi': 'AUD',
 };
+/** AI 자리에 앉는 에이전트 · 내 섬 생김새 */
+interface RacePeople {
+  agents: AgentDriver[];
+  myLook: unknown;
+}
+
 function carLabel(def: CarDefinition, driver: number): string {
   const real = driverOf(def.id, driver);
   if (real) return real.code;
@@ -198,6 +208,8 @@ export class Game {
   private soloRaceId: string | null = null;
   /** 서버에 판 끝을 알렸나 (maybeFinishServerRace) */
   private serverRaceFinished = false;
+  /** 출발 전 출전 선수 카드 (섬 옷 그림) */
+  private gridIntro: GridIntro | null = null;
   private readonly audio: AudioSystem | null = null;
   private carAudio: CarAudio | null = null;
   /** 3D engine sounds of the opponents. */
@@ -260,6 +272,8 @@ export class Game {
     private readonly net: NetRace | null = null,
     /** 관중 · 피트 크루 = 동글서울 주민 외형 (create 가 받아 둠, 못 받으면 빈 배열 → 예전 모습). */
     private readonly residents: NpcLookLite[] = [],
+    /** AI 자리에 앉는 에이전트 · 내 섬 생김새 (create 가 받아 둠, 손님 · 실패면 비어 있음 → 예전 AI 이름) */
+    private readonly people: RacePeople = { agents: [], myLook: null },
   ) {
     // --- renderer -----------------------------------------------------
     // With post-processing, SMAA in the chain replaces the canvas MSAA.
@@ -397,14 +411,22 @@ export class Game {
           lane: (rand - 0.5) * 2.4,
           aggression: rand,
         });
-        racers.push(this.racer(carLabel(def, driver), vehicle, ai, false, liveryFor(def.id, def.spec.color, def.spec.accent ?? 0xffffff).primary));
+        // AI 자리 = 에이전트 (이름 · 섬 옷 · 기록), 모자라면 예전 주민 이름
+        const agent = this.people.agents[rivalIndex - 1];
+        const racer = this.racer(agent ? agent.name : carLabel(def, driver), vehicle, ai, false, liveryFor(def.id, def.spec.color, def.spec.accent ?? 0xffffff).primary);
+        racers.push(agent ? { ...racer, agentId: agent.id, look: agent.look } : racer);
       }
       this.race = new RaceManager(this.track, racers, Math.max(1, Math.round(config.laps)));
+      if (this.race.player) this.race.player.look = this.people.myLook;
+      if (this.people.agents.length || this.people.myLook) this.gridIntro = new GridIntro(this.race.racers);
     }
     // 혼자 판: 출발할 때 서버에서 판(티켓)을 받아 둔다 — 랩을 낼 때 서버 시간으로 검증 (손님 · 실패면 null).
     // 레이스(상대 있음)면 랩 수를 실어 끝날 때 서버가 완주를 인정한다.
     if (!net && config.bench <= 0)
-      void createRace(layout.id, { hostPeerId: 'solo', ...(this.race ? { laps: this.race.laps } : {}) }).then((id) => { this.soloRaceId = id; });
+      void createRace(layout.id, {
+        hostPeerId: 'solo',
+        ...(this.race ? { laps: this.race.laps, agents: this.race.racers.flatMap((r) => (r.agentId ? [r.agentId] : [])) } : {}),
+      }).then((id) => { this.soloRaceId = id; });
     if (qualifying) this.quali = this.qualifying(field, myDriver);
     if (this.race && diff.penalties) {
       this.penalties = new Penalties(this.track);
@@ -590,7 +612,20 @@ export class Game {
       // 관중 6가지 · 피트 크루 4가지 = 동글서울 주민 (섬 코드는 쓸 때만 받음)
       racingNpcRoster().then((list) => pickNpcs(list, 10, layout.id.length * 31).map((n) => n.look as NpcLookLite)).catch(() => [] as NpcLookLite[]),
     ]);
-    return new Game(container, config, physics, car, layout, realTerrain, net, residents);
+    return new Game(container, config, physics, car, layout, realTerrain, net, residents, await Game.people(config, net));
+  }
+
+  /**
+   * AI로 채우기 = 쉬는 에이전트 (혼자 레이스만: 시즌은 이름으로 포인트표를 쌓아 늘 같은 주민, 예선 · 연습 · 포디움 미리보기는 기록이 없어 빼고).
+   * 내 섬 생김새는 포디움 · 출전 카드에 (회원만).
+   */
+  private static async people(config: SimConfig, net: NetRace | null): Promise<RacePeople> {
+    if (net || config.bench > 0 || !isMember()) return { agents: [], myLook: null };
+    const podiumOnly = new URLSearchParams(window.location.search).get('podium') === 'only';
+    const field = Math.max(0, Math.min(19, Math.round(config.ai)));
+    const race = field > 0 && !config.quali && !config.season && !podiumOnly;
+    const [agents, myLook] = await Promise.all([race ? fetchAgentDrivers(field) : Promise.resolve([]), fetchMyLook()]);
+    return { agents, myLook };
   }
 
   /** Forest positions, minus the ground landmarks stand on (Monza's old bankings). */
@@ -880,12 +915,14 @@ export class Game {
       const time = t === null ? '' : k === 0 || t0 === null ? formatLapTime(t) : `+${(t - t0).toFixed(3)}s`;
       // Full name on the podium (the timing tower shows the code).
       const name = DRIVERS[def.id]?.find((d) => d.code === r.name)?.name ?? r.name;
-      return { name, team: def.spec.brand ?? def.id, primary: livery.primary, secondary: livery.secondary, accent: livery.accent, time, isPlayer: r.isPlayer };
+      return { name, team: def.spec.brand ?? def.id, primary: livery.primary, secondary: livery.secondary, accent: livery.accent, time, isPlayer: r.isPlayer, look: r.look };
     });
     const sounds = this.audio?.ctx && this.audio.master ? new PodiumSounds(this.audio.ctx, this.audio.master) : null;
     this.podiumSounds = sounds;
     const onCue = (cue: PodiumCue) => (cue === 'pop' ? sounds?.pop() : sounds?.cheer(cue === 'cheer' && this.podium && this.podium.time > 20 ? 8 : 6));
     this.podium = new PodiumCeremony(this.track, entries, this.trackTitle, () => this.podium?.skip(), onCue);
+    // 섬 옷을 입은 선수 (생김새가 있는 자리만, 못 받으면 레이스 슈트 그대로)
+    void dressPodium(this.podium, entries);
     // Engines down while the ceremony runs (the cheer and the cork carry it).
     this.audio?.setDuck(true);
     this.scene.add(this.podium.group);
@@ -1062,12 +1099,22 @@ export class Game {
       return;
     }
     this.serverRaceFinished = true;
-    finishRace(raceId);
+    finishRace(raceId, me?.finished ? this.agentPlaces() : []);
+  }
+
+  /** 에이전트 자리의 순위 (내가 들어온 순간의 순위표: 아직 달리는 차는 그 자리로 들어온다고 본다). */
+  private agentPlaces(): AgentPlace[] {
+    const race = this.race;
+    if (!race) return [];
+    return race.standings().flatMap((r, i) =>
+      r.agentId ? [{ playerId: r.agentId, position: i + 1, finished: true, ...(r.finished ? { time: Math.round(race.resultTime(r) * 1000) / 1000 } : {}) }] : [],
+    );
   }
 
   dispose(): void {
     // 방장이 결과 전에 나가도 판은 닫는다 (그때까지 들어온 사람만 완주)
     this.maybeFinishServerRace(true);
+    this.gridIntro?.dispose();
     this.loop.stop();
     this.net?.dispose();
     window.removeEventListener('resize', this.onResize);
@@ -1182,6 +1229,10 @@ export class Game {
       if (!frozen) this.penalties?.update(this.race.racers, dt, (r) => this.pitStops?.driving(r.vehicle) ?? false);
       if (!frozen) this.applyRaceControl(dt);
       if (this.race.state === 'finished' && !this.seasonScored) this.scoreSeason();
+      if (this.gridIntro && this.race.state !== 'countdown') {
+        this.gridIntro.dispose();
+        this.gridIntro = null;
+      }
       this.maybeFinishServerRace();
       this.maybeStartPodium();
     }

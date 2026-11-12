@@ -492,6 +492,40 @@ const ribStripeMat = ([base, , a = '#27315a', b = '#ffffff'], cuff = false) => c
 //  아랫선 바로 아래는 밴드 가장자리로 부드럽게 이어지게 조금씩 좁힘 (그 아래 앞머리 · 옆머리 · 뒷머리는 그대로)
 // 사람 모자 묶음 자리 (buildHat): 머리 중심 위 HAT_Y · 앞으로 HAT_TILT 기울임 · 배율 HAT_K (머리가 크고 머리숱이 있어서 크게)
 const HAT_Y = 0.02 * 11.3 + 0.6, HAT_TILT = -0.12, HAT_K = [1.22, 1.15, 1.22];
+// 챙 모자는 둘레·깊이·기울기를 함께 맞춘다. 볼캡은 옆 폭을 줄이고 챙 앞이 살짝 내려오게 쓴다.
+const hatPose = (key, drop, tilt, k = HAT_K) => ({ key, drop, tilt, k, cos: Math.cos(tilt), sin: Math.sin(tilt) });
+const HAT_POSE = {
+  base: hatPose('base', 0, HAT_TILT),
+  cap: hatPose('cap', 1.2, 0.045, [1.14, 1.09, 1.17]),
+  brim: hatPose('brim', 1.15, -0.025, [1.18, 1.15, 1.2]),
+  newsboy: hatPose('newsboy', 1.0, HAT_TILT),
+};
+const hatWearingPose = (it) => it?.style === 'cap' ? HAT_POSE.cap
+  : ['straw', 'boater'].includes(it?.style) ? HAT_POSE.brim
+  : it?.style === 'beret' && it.brim ? HAT_POSE.newsboy : HAT_POSE.base;
+// 원반 대신 크라운 앞면을 감싸는 얇은 챙. 가운데는 둥글고 끝은 살짝 아래로 휜다.
+function capVisorGeo() {
+  return (GC.capVisor ||= (() => {
+    const shape = new THREE.Shape();
+    shape.moveTo(-3.4, 4.25);
+    shape.bezierCurveTo(-3.1, 6.3, -1.8, 7.2, 0, 7.2);
+    shape.bezierCurveTo(1.8, 7.2, 3.1, 6.3, 3.4, 4.25);
+    shape.quadraticCurveTo(0, 6.5, -3.4, 4.25);
+    const g = new THREE.ExtrudeGeometry(shape, { depth: 0.12, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.025, bevelSegments: 2, steps: 1, curveSegments: 12 });
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), z = p.getY(i), thickness = p.getZ(i);
+      const bend = 0.1 * Math.max(0, 1 - (x / 3.4) ** 2) - 0.3 * THREE.MathUtils.clamp((z - 5.4) / 1.8, 0, 1);
+      p.setXYZ(i, x, 2.6 + thickness + bend, z);
+    }
+    // (x,y,z) → (x,z,y) 는 좌표축 반사이므로 앞뒤 면 방향도 되돌린다.
+    for (const a of Object.values(g.attributes)) for (let i = 0; i < a.count; i += 3) {
+      for (let k = 0; k < a.itemSize; k++) { const at = (i + 1) * a.itemSize + k, bt = (i + 2) * a.itemSize + k, v = a.array[at]; a.array[at] = a.array[bt]; a.array[bt] = v; }
+    }
+    g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere();
+    return g;
+  })());
+}
 // 모자 모양 → 모자 묶음 기준 { cut: 아랫선 높이, r(y): 그 높이의 안쪽 반지름, cz: 모자 가운데 앞뒤 } (buildHat 의 치수와 같음)
 const dome = (r0, y0, ry) => (y) => (y <= y0 ? r0 : r0 * Math.sqrt(Math.max(0, 1 - ((y - y0) / ry) ** 2)));
 const FUR_BEANIE = { cut: 0.62, r: dome(5.42, 2.45, 5.55), cz: -0.2 }; // 동물 귀 비니: 한 겹 밴드 아랫단 · 반구 몸통
@@ -553,28 +587,31 @@ function sportShadesGeo() {
     return g;
   })());
 }
-const HAT_COS = Math.cos(HAT_TILT), HAT_SIN = Math.sin(HAT_TILT), _hl = new THREE.Vector3();
+const _hl = new THREE.Vector3();
 // 머리 중심 기준 점 → 모자 묶음 기준 (기울임 · 배율을 되돌림)
-function hatLocal(x, y, z, out = _hl) {
-  const py = y - HAT_Y;
-  return out.set(x / HAT_K[0], (py * HAT_COS + z * HAT_SIN) / HAT_K[1], (-py * HAT_SIN + z * HAT_COS) / HAT_K[2]);
+function hatLocal(x, y, z, out = _hl, pose = HAT_POSE.base) {
+  const py = y - (HAT_Y - pose.drop), { k, cos, sin } = pose;
+  return out.set(x / k[0], (py * cos + z * sin) / k[1], (-py * sin + z * cos) / k[2]);
 }
 const HAT_MARGIN = 0.15, HAT_BLEND = 1.1; // 모자 안쪽에서 띄울 틈 · 아랫선 아래로 이어 좁히는 높이 (모자 묶음 기준)
-function hatHair(key, src, fit) {
-  return (GC[`hatHair_${key}`] ||= (() => {
+function hatHair(key, src, fit, pose = HAT_POSE.base) {
+  return (GC[`hatHair_${key}_${pose.key}`] ||= (() => {
+    const { k, cos, sin, drop } = pose;
     const g = src.clone(), p = g.attributes.position, v = new THREE.Vector3();
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-      hatLocal(x, y, z, v);
-      if (v.y < fit.cut - HAT_BLEND) continue;
+      hatLocal(x, y, z, v, pose);
+      // 깊게 쓴 볼캡의 뒤통수는 표면에 너무 붙지 않게 여유를 주고, 목덜미 쪽으로 완만하게 풀어 준다.
+      const rear = pose.key === 'cap' ? sstep(-0.1, -2.8, v.z) : 0;
+      if (v.y < fit.cut - HAT_BLEND - rear * 0.7) continue;
       const dz = v.z - fit.cz, d = Math.hypot(v.x, dz), a = Math.atan2(v.x, dz); // a: 둘레 각도 (0 = 정면 · 두건처럼 아랫선이 비스듬한 모자)
-      const lim = (v.y >= fit.cut ? fit.r(v.y, a) : fit.r(fit.cut, a) + (fit.cut - v.y) * 1.4) - HAT_MARGIN;
+      const lim = (v.y >= fit.cut ? fit.r(v.y, a) : fit.r(fit.cut, a) + (fit.cut - v.y) * (1.4 - rear * 0.5)) - HAT_MARGIN - rear * 0.18;
       if (d <= lim) continue;
       const f = Math.max(0, lim) / d;
       v.x *= f; v.z = fit.cz + dz * f;
       // 모자 묶음 기준 → 머리 중심 기준
-      const ly = v.y * HAT_K[1], lz = v.z * HAT_K[2];
-      p.setXYZ(i, v.x * HAT_K[0], HAT_Y + ly * HAT_COS - lz * HAT_SIN, ly * HAT_SIN + lz * HAT_COS);
+      const ly = v.y * k[1], lz = v.z * k[2];
+      p.setXYZ(i, v.x * k[0], HAT_Y - drop + ly * cos - lz * sin, ly * sin + lz * cos);
     }
     p.needsUpdate = true; g.computeVertexNormals();
     return g;
@@ -3611,9 +3648,9 @@ export class Avatar {
   buildHair(head, hc, look) {
     const st = HAIR[look.hairStyle] ? look.hairStyle : 'short', h = look.hair || '#6b4226', add = this.add;
     // 머리를 덮는 모자를 쓰면 위로 솟는 머리 장식(양쪽 번 · 곱슬 윗머리 · 단발 핀)은 모자 속에 넣음
-    const hatStyle = wear('hat', look.hat, look)?.style, covered = COVER_HATS.has(hatStyle), fit = HAT_FIT[hatStyle];
+    const hatItem = wear('hat', look.hat, look), hatStyle = hatItem?.style, covered = COVER_HATS.has(hatStyle), fit = HAT_FIT[hatStyle], pose = hatWearingPose(hatItem);
     // 모자를 쓰면 모자 속(아랫선 위) 머리카락을 모자 안쪽으로 눌러 넣은 '모자용 머리' (모자 모양 × 머리 모양마다 한 번 만들어 씀 · uv 그대로라 칠한 머리도 같이)
-    const geo = fit ? hatHair(`${st}_${hatStyle}`, (GC[`hair_${st}`] ||= hairGeometry(HAIR[st])), fit) : (GC[`hair_${st}`] ||= hairGeometry(HAIR[st]));
+    const geo = fit ? hatHair(`${st}_${hatStyle}`, (GC[`hair_${st}`] ||= hairGeometry(HAIR[st])), fit, pose) : (GC[`hair_${st}`] ||= hairGeometry(HAIR[st]));
     const shell = add(head, geo, st in STRANDS ? strandMat(h, st) : h, 0, hc, 0, 1); shell.userData.hairPaint = true;
     add(head, geo, hairInside(h), 0, hc, 0, 1);
     // 미용실 거래소 헤어 작품(hairPrint): 머리 겉면 그림 = 그 디자인 버전의 미리보기 PNG (미용실 헤어를 입어 보는 중이면 안 씌움)
@@ -3630,7 +3667,7 @@ export class Avatar {
     const drawnSource = typeof look.drawnHairArt === 'string' && look.drawnHairArt.startsWith('data:image/png;base64,') ? look.drawnHairArt
       : look.drawnHairMode !== 'surface' && DRAWN_HAIR_ID.test(look.drawnHair || '') ? `${import.meta.env?.VITE_API_BASE || ''}/api/v1/appearance/drawn-hair/${look.drawnHair}.png` : null;
     if (drawnSource) {
-      const custom = add(head, fit ? hatHair(`drawn_${hatStyle}`, drawnHairGeo(), fit) : drawnHairGeo(), h, 0, hc, 0, 1); custom.visible = false; custom.userData.drawnHair = true;
+      const custom = add(head, fit ? hatHair(`drawn_${hatStyle}`, drawnHairGeo(), fit, pose) : drawnHairGeo(), h, 0, hc, 0, 1); custom.visible = false; custom.userData.drawnHair = true;
       drawnHairMaterial(drawnSource).then((material) => { if (material) { custom.material = material; custom.visible = true; } });
     }
     const [rx, , rz] = PROP.human.head3;
@@ -3723,7 +3760,7 @@ export class Avatar {
       // 곱슬 뭉치: 아랫선 위로 올라가 모자 몸통 밖으로 비어져 나올 뭉치는 빼고 (모자 속), 밴드 아래 뭉치만
       const shown = (x, y, z, r) => {
         if (!fit) return true;
-        const v = hatLocal(x, y, z), top = v.y + r / HAT_K[1], out = Math.hypot(v.x, v.z - fit.cz) + r / HAT_K[0];
+        const v = hatLocal(x, y, z, _hl, pose), top = v.y + r / pose.k[1], out = Math.hypot(v.x, v.z - fit.cz) + r / pose.k[0];
         return top < fit.cut || out < fit.r(fit.cut) - HAT_MARGIN;
       };
       for (let i = 0; i < 14; i++) {
@@ -3791,9 +3828,10 @@ export class Avatar {
     if (it.style === 'headband') { this.hatRoot = null; this.buildHeadband(head, hc, look, it); return; }
     const add = this.add, c = it.colors || ['#f2d38a'], K = 11.3;
     const human = look.type === 'human';
-    const h = new THREE.Group(); h.position.set(0, (hc + (human ? HAT_Y : 0.02 * K)) * this.s, 0); h.rotation.x = HAT_TILT; head.add(h);
+    const pose = hatWearingPose(it);
+    const h = new THREE.Group(); h.position.set(0, (hc + (human ? HAT_Y : 0.02 * K) - pose.drop) * this.s, 0); h.rotation.x = pose.tilt; head.add(h);
     this.hatRoot = h;
-    if (human) h.scale.set(...HAT_K); // 사람 머리가 크고 머리숱이 있어서 크게
+    if (human) h.scale.set(...pose.k); // 모자 종류별 머리 둘레 맞춤
     const lift = human ? 0 : 0.6;
     if (it.style === 'straw') {
       add(h, cyl(1, 1, 28), c[0], 0, 0.26 * K + lift, 0, 0.78 * K, 0.04 * K, 0.78 * K);
@@ -3812,9 +3850,11 @@ export class Avatar {
       //  crown: 크라운 높이 배율 (트러커 캡 · 머리 맞춤은 볼캡 그대로) · colors[2]: 챙 아랫면 · 가장자리 (흰 테처럼 보임)
       const ch = 4.2 * (it.crown || 1);
       add(h, it.png ? uvShiftGeo('capCrown', halfSph(), 0.25) : halfSph(), it.png ? pngMat(it.png, c[0]) : c[0], 0, 2.6 + lift, -0.2, 5.6, ch, 5.6);
-      const visor = add(h, cyl(1, 1, 20), it.png ? shade(c[0], -0.06) : c[0], 0, 2.7 + lift, 4.4, 3.4, 0.3, 2.6);
-      if (it.png) visor.rotation.x = 0.12;
-      if (c[2]) { const under = add(h, cyl(1, 1, 20), c[2], 0, 2.6 + lift, 4.45, 3.5, 0.22, 2.7); under.rotation.x = visor.rotation.x; }
+      // 얇고 둥근 접힌 단으로 열린 크라운의 아랫선과 머리카락 경계를 마감한다.
+      const band = add(h, torus(Math.PI * 2, 0.018), shade(c[0], -0.04), 0, 2.63 + lift, -0.2, 5.55, 5.55, 5.55);
+      band.rotation.x = Math.PI / 2;
+      const visor = add(h, capVisorGeo(), shade(c[0], -0.06), 0, lift, 0, 1); visor.userData.capVisor = true;
+      if (c[2]) { const under = add(h, capVisorGeo(), c[2], 0, lift - 0.17, 0, 1); under.userData.capVisor = true; }
       add(h, sph(6, 6), it.png ? shade(c[0], -0.08) : '#ffffff', 0, 2.6 + ch + lift, -0.2, 0.6);
     } else if (it.style === 'beanie') {
       add(h, halfSph(), c[0], 0, 2.2 + lift, -0.2, 5.7, 5.2, 5.7);

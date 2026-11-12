@@ -280,10 +280,10 @@ public class AgentMind {
         // 4단계 ACTIVE: 검증된 AI 추천을 실제로 실행하겠다는 판단. 서버 허가(계정 · 활동 · 환경)를 먼저 보고, 횟수는 기록과 함께 본다
         boolean aiPolicy = shadow != null && "AI".equals(shadow.get("executedPolicy"));
         String aiAction = aiPolicy ? String.valueOf(AgentWorldSnapshot.map(shadow.get("ai")).get("action")) : null;
-        String aiActivity = aiPolicy ? (AgentWorldSnapshot.map(AgentWorldSnapshot.map(shadow.get("ai")).get("arguments")).get("activity") instanceof String s ? s : null) : null;
+        Map<String, Object> aiArgs = aiPolicy ? AgentWorldSnapshot.map(AgentWorldSnapshot.map(shadow.get("ai")).get("arguments")) : Map.of();
         if (aiPolicy) {
             if (active == null) throw new ApiProblem(400, "SHADOW_EXECUTION_FORBIDDEN", "ACTIVE 가 꺼져 있습니다 (AI 추천 실행 불가).");
-            active.check(playerId, aiAction, aiActivity);
+            active.check(playerId, aiAction, aiArgs);
             if (!ids.contains(aiAction.toLowerCase(java.util.Locale.ROOT)))
                 throw new ApiProblem(400, "INVALID_REQUEST", "AI 선택이 판단 후보에 없습니다.");
         }
@@ -355,7 +355,7 @@ public class AgentMind {
                 req.expectedCost(), req.expectedDurationSec(), priority.name())
                 .query(Long.class).single();
         // ACTIVE 판단은 허가 · 횟수 확인과 기록을 한 번에 (한도를 넘으면 기록하지 않고 409)
-        long id = aiPolicy ? active.record(playerId, aiAction, aiActivity, insert) : insert.getAsLong();
+        long id = aiPolicy ? active.record(playerId, aiAction, aiArgs, insert) : insert.getAsLong();
         if (explanations != null) {
             explanations.recordDecision(playerId, id, ids, pick, by, evidence.get("aiFailed") instanceof String f ? f : null,
                     req.explain(), req.persona());
@@ -392,7 +392,15 @@ public class AgentMind {
 
     /** 결과 붙이기. outcome(success · failure · skipped) · failureCode 는 판단 설명에만 쓴다 */
     public Map<String, Object> result(UUID playerId, long decisionId, String result, String outcome, String failureCode) {
+        return result(playerId, decisionId, result, outcome, failureCode, null);
+    }
+
+    /**
+     * facts(7단계): AI 시민 판단(evidence.shadow 가 있는 것)에만 evidence.shadow.outcome 으로 붙인다 — 다른 판단 · 다른 계정 판단은 그대로.
+     */
+    public Map<String, Object> result(UUID playerId, long decisionId, String result, String outcome, String failureCode, Map<String, Object> facts) {
         requireAgent(playerId);
+        Map<String, Object> outcomeFacts = AgentShadowRecord.outcomeFacts(facts);
         if (result == null || result.isBlank()) {
             throw new ApiProblem(400, "INVALID_REQUEST", "결과가 비어 있습니다.");
         }
@@ -400,6 +408,12 @@ public class AgentMind {
                 .params(clip(result, 300), decisionId, playerId).update();
         if (n == 0) {
             throw new ApiProblem(404, "NOT_FOUND", "판단 기록이 없습니다.");
+        }
+        if (outcomeFacts != null) {
+            db.sql("""
+                    UPDATE agent_decisions SET evidence = jsonb_set(evidence, '{shadow,outcome}', CAST(? AS jsonb))
+                    WHERE id = ? AND player_id = ? AND evidence->'shadow' IS NOT NULL
+                    """).params(json.writeValueAsString(outcomeFacts), decisionId, playerId).update();
         }
         if (explanations != null) explanations.recordOutcome(playerId, decisionId, outcome, failureCode);
         return Map.of("id", decisionId);

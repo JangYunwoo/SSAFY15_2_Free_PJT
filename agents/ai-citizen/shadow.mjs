@@ -14,7 +14,8 @@
 // ============================================================
 import { randomUUID } from 'node:crypto';
 import { ALLOWED_ACTIONS, INCOME_ACTIVITIES, INPUT_SCHEMA, PLAN_SCHEMA, REASON_MAX, buildPlannerInput } from './home-planner.mjs';
-import { DEFAULT_BASE, DEFAULT_MODEL, MAX_RETRIES, PROMPT_VERSION, askPlanner, plannerClient } from './local-model.mjs';
+import { DEFAULT_BASE, DEFAULT_MODEL, MAX_RETRIES, MODEL_TRANSPORTS, PROMPT_VERSION, askPlanner, plannerClient, relayPlannerClient } from './local-model.mjs';
+import { ModelLink, PROBE_MAX_MS, PROBE_MIN_MS } from './model-link.mjs';
 
 export const SHADOW_RECORD = 'ai-citizen-shadow-v1';
 export const MODES = Object.freeze(['OFF', 'SHADOW', 'ACTIVE']);
@@ -47,15 +48,52 @@ export function activeEnvOf({ env = {}, base = '' } = {}) {
  * 신일 구분은 서버 계정 UUID(players.id, world-snapshot identity.playerId)로만 한다. 닉네임으로는 열지 않는다.
  * @returns {{ mode: 'OFF'|'SHADOW'|'ACTIVE', code: string }}
  */
-export function resolveShadowMode({ requested, playerId = null, allowedPlayerId = null, activeEnv = null } = {}) {
+export function resolveShadowMode({ requested, playerId = null, allowedPlayerId = null, citizens = null, activeEnv = null, transport = 'direct' } = {}) {
   const want = String(requested ?? 'OFF').trim().toUpperCase() || 'OFF';
   if (!MODES.includes(want)) return { mode: 'OFF', code: 'UNKNOWN_MODE' };
   if (want === 'OFF') return { mode: 'OFF', code: 'MODE_OFF' };
+  if (!MODEL_TRANSPORTS.includes(transport)) return { mode: 'OFF', code: 'UNKNOWN_TRANSPORT' };
+  // 운영 연결(relay)은 SHADOW 까지만: ACTIVE 는 격리 로컬(direct + isolated-local)에서만 — 운영 ACTIVE 차단 유지
+  if (want === 'ACTIVE' && transport === 'relay') return { mode: 'OFF', code: 'ACTIVE_RELAY_FORBIDDEN' };
   if (want === 'ACTIVE' && !activeEnv?.ok) return { mode: 'OFF', code: activeEnv?.code ?? 'ACTIVE_NOT_ALLOWED' };
-  if (!UUID.test(String(allowedPlayerId ?? ''))) return { mode: 'OFF', code: 'NO_TARGET_CITIZEN' };
+  // 운영 연결(relay)은 기본 시민(AI_CITIZEN_PLAYER_ID) 한 명만. 추가 시민(AI_CITIZEN_CITIZENS)은 이번 연결 대상이 아니다
+  if (transport === 'relay') citizens = null;
+  // 허락한 계정: 기본 시민(AI_CITIZEN_PLAYER_ID) + 8단계 추가 시민(AI_CITIZEN_CITIZENS). UUID 가 아닌 값은 없는 것으로
+  const allowed = allowedIdsOf({ allowedPlayerId, citizens });
+  if (!allowed.length) return { mode: 'OFF', code: 'NO_TARGET_CITIZEN' };
   if (playerId === null) return { mode: want, code: 'PENDING_IDENTITY' }; // 첫 스냅샷 · 로그인에서 계정을 확인하기 전
-  if (String(playerId).toLowerCase() !== String(allowedPlayerId).toLowerCase()) return { mode: 'OFF', code: 'NOT_TARGET_CITIZEN' };
+  if (!allowed.includes(String(playerId).toLowerCase())) return { mode: 'OFF', code: 'NOT_TARGET_CITIZEN' };
   return { mode: want, code: 'TARGET_CITIZEN' };
+}
+
+/** 허락한 계정 UUID 목록 (소문자) */
+export function allowedIdsOf({ allowedPlayerId = null, citizens = null } = {}) {
+  const ids = [allowedPlayerId, ...Object.keys(citizens ?? {})].filter((v) => UUID.test(String(v ?? ''))).map((v) => String(v).toLowerCase());
+  return [...new Set(ids)];
+}
+
+/**
+ * 8단계 추가 시민: "UUID=목표집|대안|대안,UUID2=목표집2" → { uuid: { targetHomeId, alternativeHomeIds } }.
+ * UUID 가 아닌 계정은 버린다. 서버 app.agents.ai-citizen.active.citizens 와 같은 모양.
+ */
+export function citizensOf(raw) {
+  const out = {};
+  for (const item of String(raw ?? '').split(',')) {
+    const [id, homes = ''] = item.trim().split('=');
+    if (!UUID.test(String(id ?? '').trim())) continue;
+    const [target, ...alts] = homes.split('|').map((s) => s.trim()).filter(Boolean);
+    if (!target) continue;
+    out[id.trim().toLowerCase()] = { targetHomeId: target, alternativeHomeIds: alts };
+  }
+  return out;
+}
+
+/** 확인된 계정에 맞춘 설정: 기본 시민이면 그대로, 추가 시민이면 그 시민의 목표 · 대안 집 */
+export function citizenConfigOf(config, playerId) {
+  const id = String(playerId ?? '').toLowerCase();
+  if (UUID.test(String(config.allowedPlayerId ?? '')) && String(config.allowedPlayerId).toLowerCase() === id) return config;
+  const c = config.citizens?.[id];
+  return c ? { ...config, targetHomeId: c.targetHomeId, alternativeHomeIds: [...c.alternativeHomeIds] } : config;
 }
 
 /** 실행기 환경변수 → Shadow 설정 (기본 OFF) */
@@ -67,8 +105,30 @@ export function shadowConfigOf(env = {}) {
     model: env.AI_CITIZEN_MODEL || DEFAULT_MODEL,
     base: env.AI_CITIZEN_OLLAMA_BASE || DEFAULT_BASE,
     timeoutMs: Number(env.AI_CITIZEN_TIMEOUT_MS) > 0 ? Number(env.AI_CITIZEN_TIMEOUT_MS) : SHADOW_TIMEOUT_MS,
-    activeActivity: env.AI_CITIZEN_ACTIVE_ACTIVITY || 'fishing', // ACTIVE 에서 실행할 수 있는 돈벌이 활동 (active.mjs 가 코드 상한과 대조)
+    activeActivity: env.AI_CITIZEN_ACTIVE_ACTIVITY || 'fishing', // one-action 에서 실행할 돈벌이 활동 (active.mjs 가 계획 상한과 대조)
+    activePlan: env.AI_CITIZEN_ACTIVE_PLAN || 'one-action',       // 실험 계획: one-action (4단계) · home-purchase (5 · 6단계)
+    // 6단계: 목표 대신 살 수 있게 허락한 대안 집 parcel (쉼표). 서버 active.alternative-property-ids 와 같아야 실행된다
+    alternativeHomeIds: String(env.AI_CITIZEN_ALT_HOME_IDS ?? '').split(',').map((s) => s.trim()).filter(Boolean),
+    // 8단계: 추가 시민 (계정마다 목표 · 대안 집). 기본 시민 설정은 위 세 칸 그대로
+    citizens: citizensOf(env.AI_CITIZEN_CITIZENS),
+    // 로컬 Qwen 연결 (docs/agents/ai-citizen-local-qwen-connection.md): direct = 이 PC 의 Ollama, relay = 게임 서버 → NPC 릴레이 → GPU PC
+    transport: String(env.AI_CITIZEN_MODEL_TRANSPORT || 'direct').trim().toLowerCase(),
+    probeMinMs: Number(env.AI_CITIZEN_PROBE_MIN_MS) > 0 ? Number(env.AI_CITIZEN_PROBE_MIN_MS) : PROBE_MIN_MS,
+    probeMaxMs: Number(env.AI_CITIZEN_PROBE_MAX_MS) > 0 ? Number(env.AI_CITIZEN_PROBE_MAX_MS) : PROBE_MAX_MS,
   };
+}
+
+/**
+ * 설정 → 모델 연결 (ModelLink). relay 면 게임 서버 Planner 연결(실행기 로그인 세션), 아니면 이 PC 의 Ollama (원격 주소 거절).
+ * 이미 만든 클라이언트(시험의 가짜 · ModelLink)를 받으면 그것을 쓴다.
+ */
+export function modelLinkOf(config, { api = null, client = null, log = () => {}, now = () => Date.now(), random = Math.random } = {}) {
+  if (client instanceof ModelLink) return client;
+  const raw = client ?? (config.transport === 'relay'
+    ? relayPlannerClient({ api, model: config.model })
+    : plannerClient({ base: config.base, model: config.model, timeoutMs: config.timeoutMs }));
+  return new ModelLink({ client: raw, transport: config.transport ?? 'direct', deadlineMs: config.timeoutMs ?? SHADOW_TIMEOUT_MS,
+    probeMinMs: config.probeMinMs ?? PROBE_MIN_MS, probeMaxMs: config.probeMaxMs ?? PROBE_MAX_MS, log, now, random });
 }
 
 // ---------- 읽기 전용 API ----------
@@ -97,12 +157,13 @@ export function readOnlyApi(api) {
 
 /**
  * 기존 실행기의 규칙 선택(life.mjs 활동 id · goals.mjs 큰 결정 id)을 home-plan-v1 도구 이름으로 옮긴다. 비교에만 쓴다.
- * 낚시 · 물고기 팔기 → WORK fishing, 농사 → WORK farming, 미니게임 → WORK minigame, 필지 집 사기 → BUY_PROPERTY.
+ * 낚시 → WORK fishing, 물고기 팔기 → WORK sell (5단계), 농사 → WORK farming, 미니게임 → WORK minigame, 필지 집 사기 → BUY_PROPERTY.
  * 대응하는 도구가 없는 생활 활동(산책 · 쇼핑 · 카지노 …)은 OTHER.
  */
 export function toolOfRule(pick, args = {}) {
   const id = String(pick ?? '');
-  if (id === 'fishing' || id === 'sell') return { action: 'WORK', arguments: { activity: 'fishing' } };
+  if (id === 'fishing') return { action: 'WORK', arguments: { activity: 'fishing' } };
+  if (id === 'sell') return { action: 'WORK', arguments: { activity: 'sell' } }; // 5단계: 판매는 WORK 의 활동 sell
   if (id === 'farming' || id === 'minigame') return { action: 'WORK', arguments: { activity: id } };
   if (id === 'buy_home' && args?.propertyId) return { action: 'BUY_PROPERTY', arguments: { propertyId: String(args.propertyId) } };
   if (ALLOWED_ACTIONS.includes(id)) return { action: id, arguments: { ...(args ?? {}) } };
@@ -184,6 +245,8 @@ export function shadowRecordOf({ input, rule, ruleTool, asked, correlationId, mo
       retries: asked.retries,
       modelCalls: asked.modelCalls,
     },
+    // 7단계 타임라인: 판단 당시 목표 집 · 관찰한 대안 집 · 지금 살 수 있는 집 (나중의 현재 값으로 채우지 않게 판단 때 남긴다)
+    home: homeAtDecision(input),
     candidates: ALLOWED_ACTIONS.map((action) => ({ action, allowed: input.availableActions.includes(action) })),
     excluded: excludedOf(input),
     model: clip(model, 80),
@@ -196,6 +259,17 @@ export function shadowRecordOf({ input, rule, ruleTool, asked, correlationId, mo
     sameChoice: valid && sameTool(aiTool, ruleTool),
     executedPolicy: 'RULE',
     aiExecuted: false,
+  };
+}
+
+/** 판단 당시 집 사실 (목표 · 대안 최대 4 · 살 수 있는 집 id) */
+export function homeAtDecision(input) {
+  const t = input.targetHome;
+  const h = (x) => ({ propertyId: x.propertyId, name: clip(x.name ?? null, 40), price: x.price ?? null, status: x.status ?? null });
+  return {
+    target: t ? h(t) : null,
+    alternatives: (input.alternatives ?? []).slice(0, 4).map((a) => ({ ...h(a), shortfall: a.shortfall ?? null })),
+    buyCandidateIds: (input.buyCandidates ?? []).slice(0, 4).map((b) => b.propertyId),
   };
 }
 
@@ -245,12 +319,15 @@ export class ShadowObserver {
     this.api = readOnlyApi(api);
     this.card = card;
     this.config = config;
-    this.client = client ?? plannerClient({ base: config.base, model: config.model, timeoutMs: config.timeoutMs });
+    // 모델 연결 (상태: 사용 가능 · 끊김 · 복구 확인 중). 설정 모드와 따로 — 연결이 바뀌어도 this.status(모드)는 그대로
+    this.link = modelLinkOf(config, { api, client, log, now });
+    this.client = this.link;
     Object.assign(this, { uuid, now, log, places });
     this.status = resolveShadowMode(config);   // PENDING_IDENTITY → 첫 스냅샷에서 계정 확인
     this.inflight = null;
+    this.epoch = 0;                            // 모드 · 계정이 바뀌면 +1 → 그 전에 시작한 판단의 결과는 버린다
     this.lastCheck = null;                     // 직전 판단이 확인한 version (CHECK_WORLD_STATE 반복 방지)
-    this.stats = { observed: 0, recorded: 0, skipped: 0, failed: 0 };
+    this.stats = { observed: 0, recorded: 0, skipped: 0, failed: 0, linkSkipped: 0, staleDropped: 0, goalDone: 0 };
   }
 
   get enabled() { return this.status.mode === 'SHADOW'; }
@@ -265,7 +342,8 @@ export class ShadowObserver {
   identify(playerId) {
     if (playerId == null || playerId === '') return this.enabled;
     this.status = resolveShadowMode({ ...this.config, playerId: String(playerId) });
-    if (!this.enabled) this.log(`Shadow 꺼짐: ${this.status.code}`);
+    if (!this.enabled) { this.log(`Shadow 꺼짐: ${this.status.code}`); this.epoch++; this.link.cancel(); }
+    else this.config = citizenConfigOf(this.config, playerId);
     return this.enabled;
   }
 
@@ -276,6 +354,8 @@ export class ShadowObserver {
   observe(rule, { correlationId = this.newCorrelationId() } = {}) {
     if (!this.enabled || !rule?.pick) return rule;
     if (this.inflight) { this.stats.skipped++; return rule; }
+    // 모델 연결이 끊겼고 복구 확인 때도 아니면: 읽기 · 모델 호출 없이 건너뜀 (규칙 행동은 그대로, 로그 없이 숫자만)
+    if (!this.link.ready() && !this.link.probeDue()) { this.link.skip(); this.stats.linkSkipped++; return rule; }
     this.stats.observed++;
     this.inflight = this.run(rule, correlationId)
       .catch((e) => { this.stats.failed++; this.log(`Shadow 관찰 실패 (규칙 행동은 그대로): ${e?.code ?? e?.message ?? e}`); return null; })
@@ -285,19 +365,38 @@ export class ShadowObserver {
 
   /** 뒤에서 도는 한 번: 스냅샷 · 매물 읽기 → 입력 → AI 추천 · 검증 → 판단 기록. 실행은 없다 */
   async run(rule, correlationId) {
+    // 판단 경계: 끊김이면 여기서만 복구 확인 (진행 중 행동은 규칙대로 계속 — 끊지 않는다)
+    if (!this.link.ready() && !(await this.link.check())) { this.link.skip(); this.stats.linkSkipped++; return null; }
+    const epoch = this.epoch;
+    // 복구 뒤에도 예전 입력 · 답을 쓰지 않는다: 매번 최신 스냅샷 · 매물로 새 입력을 만든다
     const snap = await this.api('GET', '/api/v1/agent/world-snapshot');
     if (!snap?.ok || snap.json?.schema !== 'world-state-v2') throw Object.assign(new Error('스냅샷 없음'), { code: 'SNAPSHOT_UNAVAILABLE' });
     this.status = resolveShadowMode({ ...this.config, playerId: snap.json.identity?.playerId ?? '' });
-    if (!this.enabled) { this.log(`Shadow 꺼짐: ${this.status.code}`); return null; }
+    if (!this.enabled) { this.log(`Shadow 꺼짐: ${this.status.code}`); this.epoch++; return null; }
+    this.config = citizenConfigOf(this.config, snap.json.identity?.playerId);
     const props = await this.api('GET', '/api/v1/properties');
     const input = buildPlannerInput({ snapshot: snap.json, properties: props?.ok ? (props.json?.items ?? []) : [], card: this.card,
       targetHomeId: this.config.targetHomeId, places: this.places, lastCheck: this.lastCheck, now: this.now() });
+    // 목표(집 마련)가 이미 끝났으면 모델을 부르지 않는다 (불필요한 판단 없음). 처음 한 번만 로그
+    if ((input.economy.homesOwned ?? 0) > 0) {
+      if (!this.stats.goalDone++) this.log('Shadow: 이미 집을 마련함 (목표 완료) → 모델 판단 없이 규칙 생활');
+      return null;
+    }
     const { record } = await compareOnce({ input, rule, client: this.client, correlationId, now: this.now });
+    // 늦게 온 답 · 그 사이 모드 · 계정이 바뀐 판단은 기록하지 않고 버린다
+    if (record.ai.code === 'STALE_RESPONSE' || epoch !== this.epoch || !this.enabled) {
+      this.stats.staleDropped++;
+      this.log(`Shadow: 오래된 판단 버림 (${record.ai.code === 'STALE_RESPONSE' ? 'STALE_RESPONSE' : 'MODE_CHANGED'})`);
+      return null;
+    }
+    // 끊긴 동안은 첫 실패 한 번만 기록 (이후 판단은 위에서 건너뜀). 연결 사실(상태 · 복구 뒤 첫 판단)을 기록에 붙인다
+    record.link = this.link.takeRecord(record.ai.code);
     this.lastCheck = { worldStateVersion: input.worldStateVersion, ledgerVersion: input.ledgerVersion };
     const res = await this.api('POST', '/api/v1/agent/decide', decideBodyOf(record, rule));
     if (res?.ok) this.stats.recorded++;
     else this.log(`Shadow 기록 거절 ${res?.status ?? 'network'} ${res?.json?.code ?? ''}`);
-    this.log(`Shadow: 규칙 ${record.rule.action} · AI ${record.ai.action ?? '-'}${record.ai.valid ? '' : ` (${record.ai.code})`} · 실행은 규칙`);
+    this.log(`Shadow: 규칙 ${record.rule.action} · AI ${record.ai.action ?? '-'}${record.ai.valid ? '' : ` (${record.ai.code})`} · 실행은 규칙`
+      + ` · ${record.latencyMs}ms · v${input.worldStateVersion}${record.link.resumed ? ` · 복구 뒤 최신 상태로 재개 (끊김 ${Math.round((record.link.downMs ?? 0) / 1000)}초 · 건너뛴 판단 ${record.link.skippedWhileDown})` : ''}`);
     return { record, decisionId: res?.json?.id ?? null };
   }
 }

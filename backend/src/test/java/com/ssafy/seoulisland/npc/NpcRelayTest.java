@@ -101,6 +101,38 @@ class NpcRelayTest {
     }
 
     @Test
+    @DisplayName("생각(think) 작업은 qwen3 여도 NPC 대화 형식을 안 붙인다 → AgentMind 가 pick 을 읽는다 (대화 작업은 그대로 형식 있음)")
+    void thinkHasNoNpcFormat() throws Exception {
+        NpcRelay r = new NpcRelay(new NpcProperties(true, null, "qwen3:8b", Duration.ofSeconds(10), 20, null, null, false));
+        r.claim(Duration.ZERO);
+        CompletableFuture<String> thought = async(() -> r.think(ASK));
+        NpcRelay.Job job = r.claim(Duration.ofSeconds(5)).orElseThrow();
+        assertThat(job.low()).isTrue();
+        assertThat(r.payload(job)).containsEntry("model", "qwen3:8b").containsEntry("messages", ASK).doesNotContainKey("format");
+        r.finish(job.id(), "{\"pick\": \"fish\", \"why\": \"배고파서\"}");
+        String raw = thought.get(5, TimeUnit.SECONDS);
+        assertThat(tools.jackson.databind.json.JsonMapper.builder().build().readTree(raw).path("pick").asString()).isEqualTo("fish");
+
+        CompletableFuture<String> asked = async(() -> r.complete(ASK));
+        NpcRelay.Job chat = r.claim(Duration.ofSeconds(5)).orElseThrow();
+        assertThat(r.payload(chat)).containsEntry("format", OllamaNpcLlm.FORMAT);
+        r.finish(chat.id(), "{}");
+        asked.get(5, TimeUnit.SECONDS);
+    }
+
+    @Test
+    @DisplayName("kanana 는 대화 · 생각 작업 모두 형식을 안 붙인다 (기존 동작)")
+    void kananaNeverFormats() throws Exception {
+        NpcRelay r = relay(Duration.ofSeconds(10));
+        r.claim(Duration.ZERO);
+        CompletableFuture<String> thought = async(() -> r.think(ASK));
+        NpcRelay.Job job = r.claim(Duration.ofSeconds(5)).orElseThrow();
+        assertThat(r.payload(job)).containsEntry("model", NpcProperties.DEFAULT_MODEL).doesNotContainKey("format");
+        r.finish(job.id(), "{\"pick\": \"rest\"}");
+        thought.get(5, TimeUnit.SECONDS);
+    }
+
+    @Test
     @DisplayName("릴레이가 실패를 알리거나 시간 안에 못 답하면 실패, 끝난 작업은 다음 claim 에서 건너뛴다")
     void failAndTimeout() throws Exception {
         NpcRelay r = relay(Duration.ofMillis(300));
@@ -304,5 +336,90 @@ class NpcRelayTest {
         NpcRelay.Job only = solo.claim("desktop", CHAT, Duration.ZERO, Duration.ofSeconds(5)).orElseThrow();
         solo.fail(only.id(), "OllamaDown", "desktop");
         assertThatThrownBy(() -> alone.get(2, TimeUnit.SECONDS)).hasCauseInstanceOf(NpcLlmException.class);
+    }
+
+    // ---------- AI 시민 Planner (로컬 Qwen 연결, docs/agents/ai-citizen-local-qwen-connection.md) ----------
+
+    static final Map<String, Object> PLAN_JOB = Map.of("model", "qwen3:8b", "modelFamily", "qwen3", "keepAlive", "10m",
+            "format", Map.of("type", "object"), "options", Map.of("temperature", 0, "seed", 42, "num_predict", 400),
+            "secret", "버림", "messages", "덮어쓰기 안 됨");
+
+    static final List<String> PLAN = List.of("plan");
+
+    @Test
+    @DisplayName("Planner(A안): 판단 전용 PC 가 없으면 바로 실패 — NPC 대화 PC 만 있어도 plan 은 받지 않는다 · planReady false")
+    void planOfflineFailsFast() throws Exception {
+        NpcRelay r = relay(Duration.ofSeconds(30));
+        assertThat(r.planReady()).isFalse();
+        r.claim("desktop", CHAT, Duration.ZERO, Duration.ZERO); // NPC 대화 PC
+        assertThat(r.planReady()).isFalse();
+        long started = System.nanoTime();
+        assertThatThrownBy(() -> r.plan(ASK, PLAN_JOB, Duration.ofSeconds(10))).isInstanceOf(NpcLlmException.class).hasMessageContaining("연결돼 있지 않음");
+        assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(1));
+    }
+
+    @Test
+    @DisplayName("Planner(A안): 판단 전용 PC 는 NPC 대화 자리 · NPC 릴레이 연결로 세지 않는다 — NPC 대화는 여전히 PC 없음으로 바로 실패")
+    void planOnlyRelayIsNotCountedAsNpcRelay() throws Exception {
+        NpcRelay r = relay(Duration.ofSeconds(10));
+        r.claim("qwenpc", PLAN, Duration.ZERO, Duration.ZERO, new NpcRelay.Health("RTX", 8000, 1000, 4, 2, null, null, false, "qwen3:8b"));
+        assertThat(r.planReady()).isTrue();
+        assertThat(r.capacity()).isZero();
+        assertThat(r.online()).isFalse();
+        assertThat(r.voiceCapacity()).isZero();
+        assertThatThrownBy(() -> r.complete(ASK)).isInstanceOf(NpcLlmException.class).hasMessageContaining("연결돼 있지 않음");
+        assertThatThrownBy(() -> r.think(ASK)).isInstanceOf(NpcLlmException.class);
+        assertThat(r.embed("안녕")).isEmpty();
+        assertThat(r.relayList()).singleElement().satisfies(m -> assertThat(m).containsEntry("slots", 0).containsEntry("kinds", PLAN));
+    }
+
+    @Test
+    @DisplayName("Planner(A안): plan 작업은 판단 전용 PC 만 가져간다 (NPC PC · 예전 릴레이는 안 가져감) · 작업에는 모델 · JSON Schema · 고정 옵션 · 메시지만")
+    void planJobGoesOnlyToPlanRelay() throws Exception {
+        NpcRelay r = relay(Duration.ofSeconds(10));
+        r.claim("desktop", CHAT, Duration.ZERO, Duration.ZERO);
+        r.claim("qwenpc", PLAN, Duration.ZERO, Duration.ZERO);
+        CompletableFuture<String> planned = async(() -> r.plan(ASK, PLAN_JOB, Duration.ofSeconds(5)));
+        Thread.sleep(150);
+        assertThat(r.claim("desktop", CHAT, Duration.ZERO, Duration.ofMillis(200))).isEmpty(); // NPC 대화 PC 는 plan 을 안 받음
+        assertThat(r.claim(Duration.ofMillis(200))).isEmpty();                                  // 예전 릴레이(종류 없이 claim)도 안 받음
+        CompletableFuture<String> chat = async(() -> r.complete(ASK));
+        NpcRelay.Job npc = r.claim("desktop", CHAT, Duration.ZERO, Duration.ofSeconds(5)).orElseThrow();
+        assertThat(npc.kind()).isEqualTo("chat");
+        r.finish(npc.id(), "대화");
+        NpcRelay.Job job = r.claim("qwenpc", PLAN, Duration.ZERO, Duration.ofSeconds(5)).orElseThrow();
+        assertThat(job.kind()).isEqualTo("plan");
+        Map<String, Object> payload = r.payload(job);
+        assertThat(payload).containsEntry("kind", "plan").containsEntry("model", "qwen3:8b").containsEntry("modelFamily", "qwen3").containsEntry("keepAlive", "10m")
+                .containsEntry("format", Map.of("type", "object")).containsEntry("options", Map.of("temperature", 0, "seed", 42, "num_predict", 400))
+                .containsEntry("messages", ASK).containsEntry("purpose", "ai_citizen_planner").doesNotContainKey("secret");
+        r.finish(job.id(), "{\"schema\":\"home-plan-v1\"}");
+        assertThat(planned.get(5, TimeUnit.SECONDS)).isEqualTo("{\"schema\":\"home-plan-v1\"}");
+        assertThat(chat.get(5, TimeUnit.SECONDS)).isEqualTo("대화");
+    }
+
+    @Test
+    @DisplayName("Planner(A안): 판단 PC 가 느려 판단이 시간 초과 · 실패해도 NPC 대화는 NPC PC 가 그대로 받는다 · 판단 줄은 PLAN_MAX 에서 바로 거절")
+    void planDelayAndFailureDoNotTouchNpcChat() throws Exception {
+        NpcRelay r = relay(Duration.ofSeconds(10));
+        r.claim("desktop", CHAT, Duration.ZERO, Duration.ZERO);
+        r.claim("qwenpc", PLAN, Duration.ZERO, Duration.ZERO);
+        List<CompletableFuture<String>> waiting = new java.util.ArrayList<>();
+        for (int i = 0; i < NpcRelay.PLAN_MAX; i++) waiting.add(async(() -> r.plan(ASK, PLAN_JOB, Duration.ofMillis(800))));
+        Thread.sleep(150);
+        assertThatThrownBy(() -> r.plan(ASK, PLAN_JOB, Duration.ofSeconds(1))).isInstanceOf(NpcLlmException.class).hasMessageContaining("꽉 참");
+        // 판단이 밀린 동안에도 NPC 대화는 바로 처리
+        CompletableFuture<String> chat = async(() -> r.complete(ASK));
+        NpcRelay.Job npc = r.claim("desktop", CHAT, Duration.ZERO, Duration.ofSeconds(5)).orElseThrow();
+        r.finish(npc.id(), "대화");
+        assertThat(chat.get(5, TimeUnit.SECONDS)).isEqualTo("대화");
+        for (CompletableFuture<String> w : waiting)
+            assertThatThrownBy(() -> w.get(5, TimeUnit.SECONDS)).hasCauseInstanceOf(NpcLlmException.class).hasMessageContaining("시간 초과");
+        // 판단 PC 가 실패를 알려도 NPC 자리 · 연결은 그대로
+        CompletableFuture<String> failing = async(() -> r.plan(ASK, PLAN_JOB, Duration.ofSeconds(5)));
+        NpcRelay.Job p = r.claim("qwenpc", PLAN, Duration.ZERO, Duration.ofSeconds(5)).orElseThrow();
+        r.fail(p.id(), "OllamaDown", "qwenpc");
+        assertThatThrownBy(() -> failing.get(5, TimeUnit.SECONDS)).hasCauseInstanceOf(NpcLlmException.class);
+        assertThat(r.capacity()).isEqualTo(NpcRelay.DEFAULT_SLOTS);
     }
 }

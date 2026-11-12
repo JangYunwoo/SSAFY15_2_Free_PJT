@@ -331,6 +331,7 @@ export class WorldSeaFishing {
     this.pendingResult = null;
     this.hookPromise = null;
     this.held = false;
+    this.heldInputs?.clear();
     this.holding = false;
     this.caught = 0;
     this.arm = this.armX = -0.9;
@@ -354,6 +355,7 @@ export class WorldSeaFishing {
     this.pendingResult = null;
     this.run = null;
     this.held = false;
+    this.heldInputs?.clear();
     this.holding = false;
     this.hideHeldFish();
     this.rod.removeFromParent();
@@ -375,8 +377,11 @@ export class WorldSeaFishing {
   }
 
   // Space · 마우스: 꾹 눌러 힘 모으기 / 찌가 물에 있으면 당기기(연타)
-  press() {
-    if (!this.active || this.held) return;
+  press(source = 'legacy') {
+    if (!this.active || (source === 'legacy' && this.held)) return;
+    this.heldInputs ||= new Set();
+    if (this.heldInputs.has(source)) return;
+    this.heldInputs.add(source);
     this.held = true;
     // 결과를 보는 중: 보여 주기 중이면 건너뛰기, 낚아 든 물고기면 내려놓기만 한다 (이 누름으로 던지지 않음 — 떼고 다시 눌러야 힘 모으기)
     if (this.phase === 'caught' && this.showcase) { this.endShowcase(); return; }
@@ -415,6 +420,7 @@ export class WorldSeaFishing {
   // 채팅·창 전환으로 포커스를 넘길 때 누르기는 해제하되, 충전 중인 찌를 던지지는 않는다.
   cancelInput() {
     this.held = false;
+    this.heldInputs?.clear();
     if (this.phase !== 'charge') return;
     this.phase = 'ready';
     this.chargeT = this.power = 0;
@@ -423,8 +429,10 @@ export class WorldSeaFishing {
     this.message(READY_TEXT);
   }
 
-  release() {
-    this.held = false;
+  release(source = 'legacy') {
+    this.heldInputs?.delete(source);
+    this.held = !!this.heldInputs?.size;
+    if (this.held) return;
     if (this.phase !== 'charge') return;
     this.phase = 'fly'; this.flyT = 0;
     this.castToken = (this.castToken || 0) + 1;

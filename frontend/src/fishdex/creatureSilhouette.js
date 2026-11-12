@@ -70,7 +70,7 @@ function squidSide(round) {
 }
 
 function octopusSide() {
-  const body = 'M58 28 C58 14 72 8 88 9 C104 10 114 18 114 28 C114 38 104 44 88 44 C76 44 66 40 62 36 C58 34 58 31 58 28 Z';
+  const body = 'M58 28 C58 14 72 8 88 9 C104 10 114 18 114 28 C114 38 104 44 88 44 C76 44 66 40 62 36 C58 34 58 31 58 28 Z M54 22 Q64 19 73 25 L73 44 Q63 49 54 44 Z';
   const back = 'M58 28 C58 14 72 8 88 9 C104 10 114 18 114 28 C100 22 76 22 58 28 Z';
   const arms = [];
   for (let i = 0; i < 5; i++) {

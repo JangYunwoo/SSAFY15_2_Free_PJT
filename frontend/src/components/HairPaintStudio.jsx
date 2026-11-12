@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { releaseRenderer } from '../game/webglGuard.js';
 import { Avatar, defaultLook } from '../game/character.js';
 import { useI18n } from '../i18n.js';
 
@@ -33,7 +34,7 @@ export default function HairPaintStudio({ look, onReady }) {
     const up=()=>{drawing=false;rotating=false;lastUv=null;redraw((n)=>n+1);};
     renderer.domElement.addEventListener('pointerdown',down);renderer.domElement.addEventListener('pointermove',move);renderer.domElement.addEventListener('pointerup',up);renderer.domElement.addEventListener('pointercancel',up);
     let frame; const tick=()=>{frame=requestAnimationFrame(tick);renderer.render(scene,camera);};tick();
-    return()=>{cancelAnimationFrame(frame);renderer.dispose();avatar.dispose();renderer.domElement.remove();};
+    return()=>{cancelAnimationFrame(frame);releaseRenderer(renderer);avatar.dispose();};
   }, [look?.hair, look?.hairStyle, onReady]);
 
   const restore=(url)=>{const image=new Image();image.onload=()=>{paint.current.getContext('2d').drawImage(image,0,0);if(texture.current)texture.current.needsUpdate=true;redraw((n)=>n+1);};image.src=url;};

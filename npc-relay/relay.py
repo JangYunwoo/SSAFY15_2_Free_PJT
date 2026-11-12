@@ -29,6 +29,9 @@
   NPC_RELAY_SLOTS          이 PC 가 감당하는 동시 대화 수 (부하 테스트로 정함, tools/npc-load-test.py · 기본 4, 데스크탑 RTX 4060 도 4)
   NPC_RELAY_VOICE_SLOTS    서버 목소리를 붙일 동시 대화 수 (CPU 목소리는 2, 넘으면 브라우저 목소리)
   NPC_RELAY_LOCK_PORT      한 PC 에 릴레이 하나만 (이 로컬 포트를 잡는다, 기본 8792). 이미 켜져 있으면 새로 켠 것은 바로 끝난다
+  NPC_RELAY_PLAN_ONLY      true 면 AI 시민 판단(plan) 전용 PC: plan 작업만 가져가고 NPC 대화 · 말 벡터 · 목소리는 받지 않는다
+                           (서버도 이 PC 를 NPC 대화 PC 로 세지 않음, docs/agents/ai-citizen-local-qwen-connection.md). 아니면 plan 을 안 가져간다
+  NPC_RELAY_PLAN_WORKERS   판단 전용일 때 동시에 몇 개 (기본 1)
   NPC_RELAY_MODEL          이 PC 의 Ollama 에서 부를 대화 모델 (같은 계열의 다른 판, 예: 노트북 6GB 는 작은 양자화 판).
                            비어 있으면 서버가 준 이름. 서버가 보낸 모델 계열(modelFamily)과 다르면 무시한다 (docs/ops/npc-quant-2026-10-25.md)
 
@@ -68,7 +71,12 @@ GPU_BUSY_STALE = 60    # ai-worker 는 10초마다 갱신한다. 이보다 오�
 GPU_WAIT_SECONDS = 2
 KEYS = ("NPC_RELAY_SERVER", "WORKER_CREDENTIALS", "NPC_RELAY_OLLAMA", "NPC_RELAY_VOICE", "NPC_RELAY_TTS", "NPC_RELAY_CHAT_WORKERS",
         "NPC_RELAY_VOICE_WORKERS", "NPC_RELAY_EMBED_WORKERS", "NPC_RELAY_SLOTS", "NPC_RELAY_VOICE_SLOTS", "NPC_RELAY_BACKUP", "NPC_RELAY_BACKUP_DELAY_MS", "NPC_RELAY_NAME",
-        "NPC_RELAY_MODEL", "NPC_RELAY_LOCK_PORT")
+        "NPC_RELAY_MODEL", "NPC_RELAY_LOCK_PORT", "NPC_RELAY_PLAN_ONLY", "NPC_RELAY_PLAN_WORKERS")
+
+
+def planner(job: dict) -> bool:
+    """AI 시민 Planner 작업인가 (서버 NpcRelay.plan 이 purpose 를 붙인다, docs/agents/ai-citizen-local-qwen-connection.md)"""
+    return job.get("purpose") == "ai_citizen_planner"
 
 
 def load_env() -> dict[str, str]:
@@ -160,6 +168,11 @@ class Relay:
         self.chat_workers = max(0, int(env.get("NPC_RELAY_CHAT_WORKERS", "1")))
         self.voice_workers = max(0, int(env.get("NPC_RELAY_VOICE_WORKERS", "1")))
         self.embed_workers = max(0, int(env.get("NPC_RELAY_EMBED_WORKERS", "1")))
+        # 판단 전용: plan 줄만 돈다 (대답 · 목소리 · 말 벡터 줄 0). 판단 전용이 아니면 plan 줄이 없다 → 두 일이 한 PC 에서 섞이지 않는다
+        self.plan_only = env.get("NPC_RELAY_PLAN_ONLY", "").strip().lower() in ("1", "true", "yes")
+        self.plan_workers = max(1, int(env.get("NPC_RELAY_PLAN_WORKERS", "1"))) if self.plan_only else 0
+        if self.plan_only:
+            self.chat_workers = self.voice_workers = self.embed_workers = 0
         backup = env.get("NPC_RELAY_BACKUP", "").strip().lower() in ("1", "true", "yes")
         self.min_age_ms = max(0, int(env.get("NPC_RELAY_BACKUP_DELAY_MS", "500"))) if backup else 0
         # PC 마다 다른 이름: 서버가 실패한 작업을 이 PC 에 다시 안 주고, 로그에 어느 PC 인지 남긴다 (헤더라 ASCII 만)
@@ -180,12 +193,16 @@ class Relay:
         log.info("NPC 릴레이 시작: 이름=%s 서버=%s worker=%s*** ollama=%s voice=%s 대답 %d · 목소리 %d · 말 벡터 %d%s",
                  self.relay_id, self.server, worker_id[:3], self.ollama, self.voice, self.chat_workers, self.voice_workers, self.embed_workers,
                  f" · 보조(+{self.min_age_ms}ms)" if backup else "")
+        if self.plan_only:
+            log.info("AI 시민 판단(plan) 전용: 판단 %d · NPC 대화 · 말 벡터 · 목소리는 받지 않음", self.plan_workers)
         if self.model_override:
             log.info("대화 모델: %s (NPC_RELAY_MODEL, 서버 모델과 같은 계열일 때)", self.model_override)
 
     # ---------- 작업 ----------
     def pick_model(self, job: dict) -> str:
         """NPC_RELAY_MODEL 이 있고 서버가 보낸 모델 계열과 맞으면 그 판, 아니면 서버가 준 이름 (계열이 없는 예전 서버면 그대로 씀)"""
+        if planner(job) or job.get("kind") == "plan":  # AI 시민 Planner: 서버가 정한 모델(qwen3:8b) 그대로. NPC 대화 판(model_used · 관리자 표시)은 바꾸지 않는다
+            return job["model"]
         family = str(job.get("modelFamily") or "").lower()
         override = self.model_override
         model = override if override and (not family or family in override.lower()) else job["model"]
@@ -267,8 +284,9 @@ class Relay:
 
     def status(self) -> dict:
         s = dict(self.gpu_info())
-        s["slots"] = self.slots
-        s["voiceSlots"] = self.voice_slots
+        # 판단 전용 PC 는 NPC 대화 · 목소리 자리를 알리지 않는다 (서버도 plan 만 하는 PC 를 NPC 자리로 세지 않지만 한 번 더 막음)
+        s["slots"] = 0 if self.plan_only else self.slots
+        s["voiceSlots"] = 0 if self.plan_only else self.voice_slots
         # 1분 넘게 일이 없었으면 예전 느린 값은 안 보낸다 (안 그러면 '느림'으로 새 대화를 못 받아서 영영 안 풀림)
         fresh = lambda k: k in self.took and time.time() - self.took_at.get(k, 0) < 60  # noqa: E731
         if fresh("chat"):
@@ -295,7 +313,7 @@ class Relay:
             checked = self.ready.get(lane)
             if checked and time.time() - checked[0] < CHECK_SECONDS:
                 return checked[1]
-            if lane in ("chat", "embed"):
+            if lane in ("chat", "embed", "plan"):
                 now = [lane] if get_json(f"{self.ollama}/api/tags") is not None else []
             else:
                 health = get_json(f"{self.voice}/health") or {}
@@ -313,15 +331,15 @@ class Relay:
 
     def yield_gpu(self, lane: str) -> bool:
         """대답 줄이고 3D 가 GPU 를 쓰는 중이면 True (바뀔 때 로그). 목소리는 CPU 라 계속 받는다"""
-        busy = lane == "chat" and gpu_busy()
-        if lane == "chat" and busy != self.yielding:
+        busy = lane in ("chat", "plan") and gpu_busy()
+        if lane in ("chat", "plan") and busy != self.yielding:
             self.yielding = busy
             log.info("3D 생성 중 → 대답은 다른 PC 에 맡김" if busy else "3D 생성 끝 → 대답 다시 받음")
         return busy
 
     # ---------- 줄 ----------
     def loop(self, lane: str, n: int) -> None:
-        handlers = {"chat": self.chat, "embed": self.embed, "stt": self.stt, "tts": self.tts, "tts-omnivoice": self.tts}
+        handlers = {"chat": self.chat, "plan": self.chat, "embed": self.embed, "stt": self.stt, "tts": self.tts, "tts-omnivoice": self.tts}
         tag = f"{lane}{n}"
         backoff = Backoff()
         while True:
@@ -363,7 +381,7 @@ class Relay:
                 continue
             kind = job.get("kind", "chat")  # kind 가 없으면 예전 서버 (대화만)
             started = time.time()
-            if (kind == "chat" and self.yield_gpu("chat")) or ((kind == "tts-omnivoice" or (kind == "tts" and self.tts_url != self.voice)) and gpu_busy()):
+            if (kind in ("chat", "plan") and self.yield_gpu(lane)) or ((kind == "tts-omnivoice" or (kind == "tts" and self.tts_url != self.voice)) and gpu_busy()):
                 # 기다리는 동안 3D 가 시작됐다 → 바로 돌려줘서 서버가 다른 PC 에 맡기게
                 try:
                     post(f"{self.base}/{job['jobId']}/fail", {"error": "GpuBusy"}, self.headers, 15)
@@ -373,7 +391,8 @@ class Relay:
             try:
                 result = handlers[kind](job)
                 post(f"{self.base}/{job['jobId']}/complete", result, self.headers, 30)
-                self.record(kind, time.time() - started)
+                # AI 시민 Planner 는 따로 잰다: 느린 Planner(약 10초)가 NPC 대화 속도(chatMs)에 섞이면 서버가 이 PC 를 '느림'으로 보고 NPC 대화를 안 준다
+                self.record("plan" if planner(job) or kind == "plan" else kind, time.time() - started)
                 log.info("[%s] %s 보냄 (%.1fs)", tag, kind, time.time() - started)  # 대사 · 녹음 내용은 남기지 않음
             except Exception as e:  # noqa: BLE001 — 실패를 알려야 서버가 다른 PC 에 맡기거나 고정 대사 · 브라우저 목소리로 대신한다
                 log.warning("[%s] %s 실패: %s", tag, kind, e)
@@ -388,7 +407,7 @@ class Relay:
 
     def run(self) -> None:
         lanes = ([("chat", n) for n in range(self.chat_workers)] + [("voice", n) for n in range(self.voice_workers)]
-                 + [("embed", n) for n in range(self.embed_workers)])
+                 + [("embed", n) for n in range(self.embed_workers)] + [("plan", n) for n in range(self.plan_workers)])
         if not lanes:
             raise SystemExit("NPC_RELAY_CHAT_WORKERS · VOICE_WORKERS · EMBED_WORKERS 가 모두 0 이에요")
         for lane, n in lanes[1:]:

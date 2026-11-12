@@ -17,6 +17,29 @@ class PokerSetTest {
         assertThatThrownBy(()->table(2,100)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(()->table(3,101)).isInstanceOf(IllegalArgumentException.class);
     }
+    @Test void settingsWaitForSettlementAndKeepTheFinishedSetReceipt(){
+        var t=table(3,200);var host=t.host;var other=t.seats.getLast().id;
+        t.start(host,t.revision,1000);
+        assertThatThrownBy(()->t.scheduleSettings(other,"새 방",5,500,1001)).hasMessageContaining("방장");
+        assertThatThrownBy(()->t.scheduleSettings(host," ",5,500,1001)).hasMessageContaining("방 이름");
+        assertThatThrownBy(()->t.scheduleSettings(host,"새 방",2,500,1001)).hasMessageContaining("라운드");
+        assertThatThrownBy(()->t.scheduleSettings(host,"새 방",5,501,1001)).hasMessageContaining("참가 금액");
+        t.scheduleSettings(host,"새 방",5,500,1001);assertThat(t.rounds).isEqualTo(3);assertThat(t.stack).isEqualTo(200);
+        finish(t);t.start(host,t.revision,1002);finish(t);t.start(host,t.revision,1003);
+        t.seats.getFirst().escrow="pending";finish(t);
+        assertThat(t.setComplete).isTrue();assertThat(t.settlements).allMatch(row->row.get("buyIn").equals(200));
+        t.applySettingsIfSettled(1004);assertThat(t.stack).isEqualTo(200);
+        t.seats.getFirst().escrow=null;t.applySettingsIfSettled(1005);
+        assertThat(t.name).isEqualTo("새 방");assertThat(t.rounds).isEqualTo(5);assertThat(t.stack).isEqualTo(500);assertThat(t.nextSettings).isNull();
+        assertThat(t.settlements).allMatch(row->row.get("buyIn").equals(200));
+        t.resetSet(Set.of(host,other),1006);assertThat(t.seats).allMatch(p->p.chips==500);
+    }
+    @Test void hostCanReplacePendingSettingsAndCompletedSetUpdatesImmediately(){
+        var t=table(1,100);t.scheduleSettings(t.host,"처음",3,200,1000);t.scheduleSettings(t.host,"나중",5,1000,1001);
+        t.start(t.host,t.revision,1002);finish(t);t.applySettingsIfSettled(1003);
+        assertThat(t.name).isEqualTo("나중");assertThat(t.stack).isEqualTo(1000);assertThat(t.rounds).isEqualTo(5);
+        t.scheduleSettings(t.host,"완료 후",1,500,1004);assertThat(t.name).isEqualTo("완료 후");assertThat(t.stack).isEqualTo(500);
+    }
     @Test void carriesStacksBetweenHandsAndSettlesOnlyAtTheSetBoundary(){
         var t=table(3,200);
         for(int round=1;round<=3;round++){
@@ -59,24 +82,26 @@ class PokerSetTest {
     @Test void failedSettlementRetriesAndCannotDebitANewSetUntilThePriorOneIsStored(){
         var island=mock(Island.class);when(island.atPokerCasino(any())).thenReturn(true);
         var service=new PokerService(island);var escrow=mock(com.ssafy.seoulisland.casino.CasinoEscrow.class);
-        service.escrow(escrow,0);service.lounge(mock(com.ssafy.seoulisland.casino.lounge.LoungeService.class));
-        when(escrow.openLounge(anyString(),any(),any(),any(),anyInt())).thenAnswer(call->com.ssafy.seoulisland.casino.CasinoEscrow.key(call.getArgument(1),call.getArgument(2),call.getArgument(3)));
-        when(escrow.loungeBalance(any())).thenReturn(400L);
+        service.escrow(escrow);
+        when(escrow.openPokerCoin(any(),any(),any(),anyInt())).thenAnswer(call->com.ssafy.seoulisland.casino.CasinoEscrow.key(call.getArgument(0),call.getArgument(1),call.getArgument(2)));
+        when(escrow.coinBalance(any())).thenReturn(400L);
         var host=new PlayerPrincipal(UUID.randomUUID(),UUID.randomUUID(),"방장");var guest=new PlayerPrincipal(UUID.randomUUID(),UUID.randomUUID(),"친구");
         service.create(host,"친구",false,1,200);var t=service.rooms.values().iterator().next();service.join(guest,t.id);
         service.action(host,t.id,t.revision,"start",null);
+        service.settings(host,t.id,"새 설정",3,200);
         when(escrow.settle(anyString(),anyInt())).thenThrow(new IllegalStateException("DB unavailable")).thenReturn(200L);
         var actor=t.seats.get(t.turn).id.equals(host.playerId())?host:guest;
         assertThatThrownBy(()->service.action(actor,t.id,t.revision,"fold",null)).hasMessageContaining("DB unavailable");
-        assertThat(t.setComplete).isTrue();assertThat(t.seats).anyMatch(p->p.escrow!=null);
+        assertThat(t.setComplete).isTrue();assertThat(t.seats).anyMatch(p->p.escrow!=null);assertThat(t.name).isEqualTo("친구");assertThat(t.nextSettings).isNotNull();
         service.state(host,t.id);assertThat(t.seats).allMatch(p->p.escrow==null&&!p.settling);
-        doThrow(new IllegalStateException("reserve failed")).when(escrow).reserveSet(anyList());
+        assertThat(t.name).isEqualTo("새 설정");assertThat(t.rounds).isEqualTo(3);assertThat(t.nextSettings).isNull();
+        doThrow(new IllegalStateException("reserve failed")).when(escrow).reserveCoinSet(anyList());
         assertThatThrownBy(()->service.action(host,t.id,t.revision,"start",null)).hasMessageContaining("reserve failed");
         assertThat(t.setNumber).isEqualTo(1);assertThat(t.setComplete).isTrue();
-        doNothing().when(escrow).reserveSet(anyList());
-        when(escrow.loungeBalance(guest.playerId())).thenReturn(0L);
+        doNothing().when(escrow).reserveCoinSet(anyList());
+        when(escrow.coinBalance(guest.playerId())).thenReturn(0L);
         assertThatThrownBy(()->service.action(host,t.id,t.revision,"start",null)).hasMessageContaining("두 명");
-        when(escrow.loungeBalance(guest.playerId())).thenReturn(400L);
+        when(escrow.coinBalance(guest.playerId())).thenReturn(400L);
         long revision=t.revision;service.action(host,t.id,revision,"start",null);
         assertThat(t.setNumber).isEqualTo(2);assertThat(t.roundInSet).isEqualTo(1);
         assertThatThrownBy(()->service.action(host,t.id,revision,"start",null)).isInstanceOf(IllegalArgumentException.class);

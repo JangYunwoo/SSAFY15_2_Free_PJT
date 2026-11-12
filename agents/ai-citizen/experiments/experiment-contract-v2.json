@@ -1,0 +1,84 @@
+{
+  "schema": "ai-citizen-experiment-contract-v2",
+  "experimentContractVersion": "experiment-contract-v2",
+  "basedOn": "experiment-contract-v1",
+  "basedOnPreserved": "experiment-contract-v1 은 DRY_RUN_ONLY 그대로 두고 고치지 않는다 (프롬프트 v6 · homeCompletion.implementationGate TBD_BLOCKING · 드라이런 기록 보존)",
+  "status": "STEP5_ISOLATED_HOME_PURCHASE",
+  "versions": {
+    "modelVersion": "qwen3:8b",
+    "modelRuntimeVersion": "ollama-0.40.12",
+    "modelOptions": { "format": "json-schema", "think": false, "temperature": 0, "seed": 42, "num_predict": 400 },
+    "promptVersion": "home-planner-prompt-v7",
+    "inputSchemaVersion": "home-planner-input-v2",
+    "outputSchemaVersion": "home-plan-v1",
+    "decisionRecordVersion": "ai-citizen-shadow-v1",
+    "activePlan": "home-purchase",
+    "baseCommit": "ae1c2ae4cf33d36a3caf36721f47acd67a010342"
+  },
+  "environment": {
+    "required": "isolated-local",
+    "runnerEnv": {
+      "AI_CITIZEN_MODE": "ACTIVE",
+      "AI_CITIZEN_ACTIVE_ENV": "isolated-local",
+      "AI_CITIZEN_ACTIVE_PLAN": "home-purchase",
+      "AGENT_BASE": "loopback only"
+    },
+    "serverConfig": {
+      "app.agents.ai-citizen.active.enabled": true,
+      "app.agents.ai-citizen.active.actions": "WORK,BUY_PROPERTY,REPORT_RESULT",
+      "app.agents.ai-citizen.active.activities": "fishing,sell",
+      "app.agents.ai-citizen.active.max-runs": 12,
+      "app.agents.ai-citizen.active.target-property-id": "격리 DB 의 목표 주택 parcel UUID"
+    },
+    "productionRefused": "서버 prod 프로필 · enabled=false(기본) · 실행기 환경 표시 없음 · 원격 AGENT_BASE 는 모두 ACTIVE 거절"
+  },
+  "scenario": {
+    "agentKey": "kang-shin-il",
+    "displayName": "신일",
+    "goalCode": "HOME_OWNER",
+    "goalKey": "long.home",
+    "initial": {
+      "coins": 1500,
+      "residentialHomes": 0,
+      "activeLoans": 0,
+      "targetPrice": 2000,
+      "targetStatus": "AVAILABLE",
+      "shortfall": 500,
+      "cheaperBuyableAlternative": false
+    },
+    "funding": "실험 시작 뒤 관리자 코인 · 자산 직접 넣기 금지. 기존 게임 API 의 정상 보상(낚시 · 도감)과 물고기 판매로만 모은다",
+    "preparation": "실행기를 멈춘 상태에서 격리 DB 에만: 로그인 · 퀘스트 보상 뒤 잔액 1500, 필수 활동 · 실험을 막는 퀘스트는 완료 · 비활성 처리하고 기록한다"
+  },
+  "allowed": {
+    "actions": ["WORK", "BUY_PROPERTY", "REPORT_RESULT"],
+    "workActivities": ["fishing", "sell"],
+    "purchase": "목표 주택 parcel 하나 · 주거용(HOME · APARTMENT · OFFICETEL) · AVAILABLE · 미소유 · 판단 가격 = 결제 가격(expectedPrice)",
+    "forbidden": ["LOAN", "VEHICLE", "FARM_OR_FARMLAND", "OTHER_PROPERTY", "ARBITRARY_API", "MOVE_OUTSIDE_SKILL"]
+  },
+  "limits": {
+    "maxAiActions": 12,
+    "maxDurationMinutes": 90,
+    "maxConsecutiveFailures": 3,
+    "maxModelCalls": 40,
+    "maxPurchases": 1,
+    "serverEnforced": ["maxAiActions (AI 정책 판단 수)", "maxPurchases (AI 구매 판단 수)", "goalDone (사는 집 1 이상이면 WORK · BUY 409)"],
+    "runnerEnforced": ["maxDurationMinutes", "maxConsecutiveFailures", "maxModelCalls"]
+  },
+  "homeCompletion": {
+    "acceptedPropertyClasses": ["HOME", "APARTMENT", "OFFICETEL"],
+    "rejectedPropertyClasses": ["SMALL_GARAGE", "WORKSHOP", "SHOP", "LAND", "FARMLAND", "FARM"],
+    "implementationGate": "ALLOWED_STEP5_ISOLATED_ONLY",
+    "globalGate": "experiment-contract-v1 homeCompletion.implementationGate TBD_BLOCKING 은 그대로",
+    "requiredProof": ["residentialHomes 0→1 (서버 원장)", "목표 parcel 의 property_instances 활성 소유", "goal long.home DONE", "재로그인 뒤에도 같은 소유 · 완료"]
+  },
+  "successCriteria": [
+    { "id": "S5_FISH_RESULT_FED_BACK", "text": "낚시 결과(물고기 · 원장 변화)가 다음 판단 입력 recentResults 에 들어간다" },
+    { "id": "S5_SALE_REFLECTED", "text": "물고기를 팔았다면 실제 판매 대금이 원장 · 잔액에 반영된다 (불필요하면 팔지 않아도 됨, 판매 경로는 자동 테스트)" },
+    { "id": "S5_AI_CHOSE_BUY", "text": "구매 가능해진 뒤 AI 가 목표 집 구매를 고른다 (규칙 폴백 구매 아님)" },
+    { "id": "S5_EXACT_CHARGE", "text": "결제 금액 = 판단 가격 = 목표 집 가격, 잔액이 정확히 그만큼 줄어든다" },
+    { "id": "S5_RESIDENTIAL_OWNED", "text": "residentialHomes 0→1" },
+    { "id": "S5_GOAL_DONE", "text": "long.home 목표가 완료로 바뀐다" },
+    { "id": "S5_SURVIVES_RELOGIN", "text": "실행기 · 세션을 다시 시작해도 소유 · 완료가 유지되고 추가 구매 · 돈벌이 AI 판단이 없다" }
+  ],
+  "outOfScope": ["집값 상승 재계획 (6단계)", "RunPod", "운영 배포"]
+}

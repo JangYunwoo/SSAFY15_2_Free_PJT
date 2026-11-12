@@ -10,6 +10,7 @@ import {
   lastFailureText, locationText, movementText, pageButtons, presenceText, progressCell, waitText, problemText, profileChangeLines, progressText, readListPrefs, saveListPrefs, talkLevel, validationLine,
 } from './agentAdminUx.js';
 import { PHASE_LABEL, actionsByPhase, loadObservation } from './agentObservation.js';
+import { AiTimelineTab } from './AgentAiTimeline.jsx';
 import { DUTY_ACTIONS, DUTY_POLL_MS, dutyActionLabel, dutyChip, dutyLines, dutyRequestState, offDutyCommandHint } from './agentDutyUx.js';
 
 // ============================================================
@@ -276,7 +277,7 @@ function CommandBar({ ids, agents, onDone, onClear, setError }) {
   );
 }
 
-const DETAIL_TABS = [['summary', '요약'], ['goals', '목표'], ['memory', '기억'], ['actions', '행동 기록']];
+const DETAIL_TABS = [['summary', '요약'], ['goals', '목표'], ['memory', '기억'], ['actions', '행동 기록'], ['ai', 'AI 판단 타임라인']];
 
 /** 오른쪽 상세: 요약 · 목표 · 기억 · 행동 기록. 데이터는 관측 어댑터(agentObservation.js) 한 모양만 읽는다 */
 export function DetailPanel({ row, onClose, onChanged, setError }) {
@@ -295,7 +296,7 @@ export function DetailPanel({ row, onClose, onChanged, setError }) {
   useEffect(() => { load(); }, [load]);
   const changed = () => { load(); onChanged?.(); };
   return (
-    <aside className="agent-detail card" aria-label={`${row.nickname} 상세`}>
+    <aside className={`agent-detail card${tab === 'ai' ? ' wide' : ''}`} aria-label={`${row.nickname} 상세`}>
       <div className="row"><h3 style={{ margin: 0 }}>{row.nickname}</h3><span className="muted">{presenceText(row)} · {placeLabel(row.place)}</span>
         <OpsMenu row={row} raw={raw} onChanged={changed} setError={setError} />
         <button type="button" className="ghost" onClick={onClose}>닫기</button></div>
@@ -308,6 +309,7 @@ export function DetailPanel({ row, onClose, onChanged, setError }) {
       {obs && tab === 'goals' && <GoalsTab obs={obs} />}
       {obs && tab === 'memory' && <MemoryTab obs={obs} raw={raw} />}
       {obs && tab === 'actions' && <ActionsTab obs={obs} raw={raw} align={align} row={row} setError={setError} />}
+      {tab === 'ai' && <AiTimelineTab playerId={row.playerId} name={row.nickname} />}
     </aside>
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { releaseRenderer } from '../game/webglGuard.js';
 import { CHASSIS, makeChassisModel } from '../game/vehicleChassis.js';
 import { DEFAULT_BODY_COLOR } from '../game/myVehicle.js';
 import { disposeCustomizedBody } from '../vehicle/vehicleAppearance.js';
@@ -97,8 +98,7 @@ export default function ChassisPreview({ bodyClass = 'OPEN', grade = 'COMMON', r
       const car = stageRef.current?.car;
       if (car) release(car);
       stageRef.current = null;
-      renderer.dispose();
-      renderer.domElement.remove();
+      releaseRenderer(renderer);
     };
   }, [height, interactive]); // eslint-disable-line react-hooks/exhaustive-deps -- 카메라 조작 함수는 ref 만 바꾼다
 

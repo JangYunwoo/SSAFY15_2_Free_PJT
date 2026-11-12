@@ -61,6 +61,14 @@ public class CasinoEscrow {
 
     /** 앉기: 바이인을 잡아 둔다. 냥이 모자라면 422 INSUFFICIENT_COIN */
     public String open(String game, UUID table, UUID player, UUID session, int chips, long buyIn) {
+        return openCoin(game, table, player, session, chips, buyIn, false);
+    }
+
+    public String openPokerCoin(UUID table, UUID player, UUID session, int amount) {
+        return openCoin("poker", table, player, session, amount, amount, true);
+    }
+
+    private String openCoin(String game, UUID table, UUID player, UUID session, int chips, long buyIn, boolean fee) {
         String key = key(table, player, session);
         tx.executeWithoutResult(status -> {
             long balance = db.sql("SELECT coin_balance FROM players WHERE id=? FOR UPDATE").param(player).query(Long.class).single();
@@ -72,9 +80,9 @@ public class CasinoEscrow {
             }
             UUID id = UUID.randomUUID();
             db.sql("""
-                    INSERT INTO casino_escrows(id,idempotency_key,game,table_id,player_id,session_id,instance,buy_in,buy_in_chips,confirmed_chips)
-                    VALUES(?,?,?,?,?,?,?,?,?,?)
-                    """).params(id, key, game, table, player, session, drain.instance(), buyIn, chips, chips).update();
+                    INSERT INTO casino_escrows(id,idempotency_key,game,table_id,player_id,session_id,instance,buy_in,buy_in_chips,confirmed_chips,poker_coin_fee)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?)
+                    """).params(id, key, game, table, player, session, drain.instance(), buyIn, chips, chips, fee).update();
             if (buyIn > 0) {
                 long after = balance - buyIn;
                 db.sql("UPDATE players SET coin_balance=?,row_version=row_version+1,updated_at=now() WHERE id=?").params(after, player).update();
@@ -120,12 +128,21 @@ public class CasinoEscrow {
         return db.sql("SELECT balance FROM casino_lounge_wallets WHERE player_id=?").param(player).query(Long.class).single();
     }
 
+    public long coinBalance(UUID player) {
+        return db.sql("SELECT coin_balance FROM players WHERE id=?").param(player).query(Long.class).single();
+    }
+
     public record Reservation(UUID table, UUID player, UUID session, int chips) {}
 
     /** A new set reserves every eligible human atomically; a concurrent exchange cannot partially seat a set. */
     public void reserveSet(List<Reservation> seats) {
         tx.executeWithoutResult(status -> seats.stream().sorted(java.util.Comparator.comparing(Reservation::player))
             .forEach(s -> openLounge("poker",s.table(),s.player(),s.session(),s.chips())));
+    }
+
+    public void reserveCoinSet(List<Reservation> seats) {
+        tx.executeWithoutResult(status -> seats.stream().sorted(java.util.Comparator.comparing(Reservation::player))
+            .forEach(s -> openPokerCoin(s.table(), s.player(), s.session(), s.chips())));
     }
 
     /** 판이 끝남: 확정 칩 */
@@ -196,14 +213,16 @@ public class CasinoEscrow {
         var row = db.sql("""
                 UPDATE casino_escrows SET status=?,final_chips=?,payout=0,settled_at=now(),updated_at=now()
                 WHERE idempotency_key=? AND status='OPEN'
-                RETURNING id,player_id,buy_in,buy_in_chips
+                RETURNING id,player_id,buy_in,buy_in_chips,poker_coin_fee
                 """).params(to, Math.max(0, chips), key).query(new ColumnMapRowMapper()).optional();
         if (row.isEmpty()) {
             return null;
         }
         UUID id = (UUID) row.get().get("id");
         UUID player = (UUID) row.get().get("player_id");
-        long payout = value(((Number) row.get().get("buy_in")).longValue(), ((Number) row.get().get("buy_in_chips")).intValue(), chips);
+        long buyIn = ((Number) row.get().get("buy_in")).longValue();
+        long gross = value(buyIn, ((Number) row.get().get("buy_in_chips")).intValue(), chips);
+        long payout = gross - (Boolean.TRUE.equals(row.get().get("poker_coin_fee")) ? CasinoDealerFee.amount(buyIn, gross) : 0);
         if (payout > 0) {
             db.sql("UPDATE casino_escrows SET payout=? WHERE id=?").params(payout, id).update();
             long after = db.sql("UPDATE players SET coin_balance=coin_balance+?,row_version=row_version+1,updated_at=now() WHERE id=? RETURNING coin_balance")

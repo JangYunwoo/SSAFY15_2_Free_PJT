@@ -10,7 +10,8 @@
 //  부족 금액(shortfall)은 여기서(신뢰 어댑터) 서버 값으로 계산한다. AI 가 말한 숫자는 사실로 쓰지 않는다.
 // ============================================================
 
-export const INPUT_SCHEMA = 'home-planner-input-v1';
+/** v2 (5단계): economy.fishOwned · fishValue, recentResults 추가 · WORK 활동 sell (v1 의 칸은 그대로) */
+export const INPUT_SCHEMA = 'home-planner-input-v3';
 export const PLAN_SCHEMA = 'home-plan-v1';
 export const REASON_MAX = 120;
 export const RESULT_MAX = 120;
@@ -28,6 +29,11 @@ export const PII = /[\w.+-]+@[\w-]+\.[\w.]+|\+?\d[\d -]{7,}\d|https?:\/\/\S+/g;
 
 /** 수입 활동: 기존 실행기 모듈이 있는 것만 (life.mjs 낚시 · farm.mjs 농사 · minigame.mjs) */
 export const INCOME_ACTIVITIES = Object.freeze(['fishing', 'farming', 'minigame']);
+/** 잡아 둔 물고기 팔기 (5단계, life.mjs sell → POST /api/v1/fishing/catches/sell-all). 물고기가 있을 때만 WORK 의 선택지 */
+export const SELL_ACTIVITY = 'sell';
+export const WORK_ACTIVITIES = Object.freeze([...INCOME_ACTIVITIES, SELL_ACTIVITY]);
+/** 최근 결과는 이만큼만 모델 입력에 (새 장기 기억 아님 — 실험 중 실행기가 가진 직전 결과) */
+export const RECENT_RESULTS_MAX = 3;
 /** 주거 매물 종류. pickHome 은 종류를 거르지 않지만 Planner 후보는 집만 (차고 · 농장 제외) */
 export const RESIDENTIAL_CLASSES = Object.freeze(new Set(['HOME', 'APARTMENT', 'OFFICETEL', 'STUDIO', 'DELUXE', 'PENTHOUSE']));
 
@@ -56,8 +62,8 @@ export const TOOLS = Object.freeze({
     failures: { TRAVEL_FAILED: 'PATH_NOT_FOUND', INVALID_TARGET: 'PATH_NOT_FOUND', PLACE_FULL: 'VENUE_FULL' },
   },
   WORK: {
-    description: '수입 활동 하나를 한다 (availableActivities 안에서만)',
-    arguments: { type: 'object', additionalProperties: false, required: ['activity'], properties: { activity: { type: 'string', enum: INCOME_ACTIVITIES } } },
+    description: '수입 활동 하나를 한다 (availableActivities 안에서만). sell 은 잡아 둔 물고기를 팔아 보유금을 늘린다',
+    arguments: { type: 'object', additionalProperties: false, required: ['activity'], properties: { activity: { type: 'string', enum: WORK_ACTIVITIES } } },
     preconditions: ['ACTIVITY_AVAILABLE', 'NOT_IN_COOLDOWN'],
     expectedCost: () => 0,
     implementation: 'life.mjs 낚시 → 수산시장 판매 · farm.mjs 농사 · minigame.mjs (기존 Skill 계약 canStart/start)',
@@ -144,8 +150,8 @@ function recentFailuresOf(snapshot) {
  * @param {number} [p.staleAfterMs] 관측이 이보다 오래되면 같은 version 이어도 다시 확인 허용
  * @param {number} [p.now]
  */
-export function buildPlannerInput({ snapshot, properties = [], card = {}, goal, targetHomeId, activities = INCOME_ACTIVITIES, places = [], lastCheck = null,
-  staleAfterMs = STATE_STALE_MS, now = Date.now() }) {
+export function buildPlannerInput({ snapshot, properties = [], card = {}, goal, targetHomeId, activities = WORK_ACTIVITIES, places = [], lastCheck = null,
+  staleAfterMs = STATE_STALE_MS, now = Date.now(), fishValue = null, recentResults = [] }) {
   if (snapshot?.schema !== 'world-state-v2') throw new Error('world-state-v2 스냅샷이 필요합니다');
   const economy = snapshot.economy ?? {};
   const coins = num(economy.coins) ?? 0;
@@ -158,7 +164,9 @@ export function buildPlannerInput({ snapshot, properties = [], card = {}, goal, 
     .slice(0, MAX_ALTERNATIVES);
   const cooldowns = cooldownsOf(snapshot.content?.cooldowns, now);
   const cooling = new Set(cooldowns.map((c) => c.activity));
-  const availableActivities = INCOME_ACTIVITIES.filter((a) => activities.includes(a) && !cooling.has(a));
+  const fishOwned = num(snapshot.content?.fishing?.owned) ?? 0;
+  // sell 은 서버가 센 보유 물고기가 있을 때만 (없으면 팔 것이 없다)
+  const availableActivities = WORK_ACTIVITIES.filter((a) => activities.includes(a) && !cooling.has(a) && (a !== SELL_ACTIVITY || fishOwned > 0));
   const presence = snapshot.presence ?? {};
   const sortedPlaces = places.map((p) => ({ placeId: String(p.placeId), name: str(p.name) })).sort((a, b) => a.placeId.localeCompare(b.placeId));
   const g = goal ?? { key: 'long.home', title: '내 집 마련' };
@@ -173,7 +181,8 @@ export function buildPlannerInput({ snapshot, properties = [], card = {}, goal, 
       traits: traitsOf(card),
     },
     // 사는 집 수: 서버의 residentialHomes(HOME · APARTMENT · OFFICETEL). 없는 예전 서버면 homes(부동산 전체)로 — 더 일찍 "완료"로 보는 쪽이라 안전
-    economy: { coins, ...debtOf(economy), homesOwned: num(economy.residentialHomes) ?? num(economy.homes) ?? 0 },
+    economy: { coins, ...debtOf(economy), homesOwned: num(economy.residentialHomes) ?? num(economy.homes) ?? 0,
+      fishOwned, fishValue: fishOwned > 0 ? num(fishValue) : 0 },
     targetHome: target,
     shortfall: target?.price == null ? null : Math.max(target.price - coins, 0),
     alternatives: alternatives.map((h) => ({ ...h, shortfall: Math.max(h.price - coins, 0) })),
@@ -182,12 +191,32 @@ export function buildPlannerInput({ snapshot, properties = [], card = {}, goal, 
     presence: { online: presence.online === true, stale: presence.stale !== false, placeId: str(presence.placeId) },
     places: sortedPlaces,
     recentFailures: recentFailuresOf(snapshot),
+    recentResults: recentResultsOf(recentResults),
   };
   input.stateCheck = stateCheckOf(input, snapshot, lastCheck, staleAfterMs, now);
   input.buyCandidates = candidatesOf(input).filter((h) => buyable(h, input)).map((h) => ({ propertyId: h.propertyId, name: h.name, price: h.price }));
   input.availableActions = availableActionsOf(input);
   input.fallback = fallbackOf(input);
   return input;
+}
+
+/**
+ * 직전 실제 결과 (실행기가 서버 결과로 만든 구조화 요약, 최대 RECENT_RESULTS_MAX 개, 새것 먼저). 글 · 원문 없이 정해진 칸만.
+ * { action, activity, propertyId, outcome: success|failure|skipped, failure, caught, sold, coinsDelta, coinCauses: { 원장 사유: 합 } }
+ */
+export function recentResultsOf(list = []) {
+  const code = (v) => (typeof v === 'string' && CODE.test(v) ? v : null);
+  return (Array.isArray(list) ? list : []).slice(-RECENT_RESULTS_MAX).reverse().map((r) => ({
+    action: code(r?.action),
+    activity: WORK_ACTIVITIES.includes(r?.activity) ? r.activity : null,
+    propertyId: typeof r?.propertyId === 'string' && ID.test(r.propertyId) ? r.propertyId : null,
+    outcome: ['success', 'failure', 'skipped'].includes(r?.outcome) ? r.outcome : null,
+    failure: code(r?.failure),
+    caught: num(r?.caught),
+    sold: num(r?.sold),
+    coinsDelta: num(r?.coinsDelta),
+    coinCauses: Object.fromEntries(Object.entries(r?.coinCauses ?? {}).filter(([k, v]) => code(k) && num(v) !== null).slice(0, 6).map(([k, v]) => [k, num(v)])),
+  }));
 }
 
 /** 상태 확인 반복 방지: 직전에 확인한 version 과 같고 관측이 새것이면 다시 확인할 이유가 없다 */
@@ -209,9 +238,14 @@ function fallbackOf(input) {
 const goalDone = (input) => (input.economy.homesOwned ?? 0) > 0;
 
 /** 카드 → 성격 특성 (요약에 적힌 말 · 성격 종류). 행동을 정해 두는 표가 아니라 설명용 */
+/**
+ * 성격 (입력 v3, 8단계): 대상 시민 카드의 기존 칸에서만 — summary(성격 한 줄) · quirk(버릇) · personalityType · economyType · saving · risk.
+ * 이름별 분기 없음. 글은 짧게 자른다 (모델 입력 크기 · 숨은 지시 방지).
+ */
 export function traitsOf(card = {}) {
-  const words = ['탐구적', '독립적', '책임감'].filter((w) => String(card.summary ?? '').includes(w));
-  return { words, personalityType: str(card.personalityType), saving: num(card.saving), risk: num(card.risk) };
+  const clip = (s, n) => (s == null ? null : [...String(s).replace(/\s+/g, ' ').trim()].slice(0, n).join('') || null);
+  return { summary: clip(card.summary, 60), quirk: clip(card.quirk, 80), personalityType: str(card.personalityType),
+    economyType: str(card.economyType), saving: num(card.saving), risk: num(card.risk) };
 }
 
 function candidatesOf(input) {
@@ -255,7 +289,7 @@ export function modelViewOf(input) {
   const t = input.targetHome;
   return {
     goal: { type: 'BUY_HOME', contract: 'HOME_OWNER / long.home', display: input.goal.display, done: goalDone(input) },
-    citizen: { name: input.citizen.name, traits: input.citizen.traits.words },
+    citizen: { name: input.citizen.name, personality: input.citizen.traits.summary, habit: input.citizen.traits.quirk },
     coins: input.economy.coins,
     loans: { active: input.economy.activeLoans, owed: input.economy.owed },
     shortfall: input.shortfall,
@@ -267,6 +301,10 @@ export function modelViewOf(input) {
     cooldowns: input.cooldowns,
     stateCheck: { recheckAllowed: input.stateCheck.recheckAllowed },
     recentFailures: input.recentFailures,
+    // v2: 물고기 · 최근 결과는 있을 때만 (없으면 v1 과 같은 모양 — 2단계 평가 상태들은 물고기 0)
+    ...(input.economy.fishOwned > 0 ? { fish: { owned: input.economy.fishOwned, saleValue: input.economy.fishValue,
+      coversShortfall: input.shortfall != null && input.economy.fishValue != null && input.economy.fishValue >= input.shortfall } } : {}),
+    ...(input.recentResults?.length ? { recentResults: input.recentResults } : {}),
     availableActions: input.availableActions,
   };
 }
@@ -370,8 +408,10 @@ export function reasonProblem(plan, input) {
   if (PLACEHOLDER.test(text) || PLACEHOLDER.test(plan.expectedResult)) return reject('REASON_PLACEHOLDER', '자리표시 대신 입력의 실제 숫자로 완성된 문장을 쓴다');
   const sf = input.shortfall;
   const altShort = input.alternatives.map((h) => h.shortfall);
-  const known = new Set([input.economy.coins, input.economy.owed, sf, input.targetHome?.price,
-    ...input.alternatives.flatMap((h) => [h.price, h.shortfall]), ...input.buyCandidates.map((h) => h.price)].filter((n) => n != null));
+  const known = new Set([input.economy.coins, input.economy.owed, sf, input.targetHome?.price, input.economy.fishOwned, input.economy.fishValue,
+    ...input.alternatives.flatMap((h) => [h.price, h.shortfall]), ...input.buyCandidates.map((h) => h.price),
+    ...(input.recentResults ?? []).flatMap((r) => [r.caught, r.sold, r.coinsDelta, ...Object.values(r.coinCauses ?? {})].map((n) => (n == null ? null : Math.abs(n))))]
+    .filter((n) => n != null));
   const stray = numbersIn(text).find((n) => !known.has(n));
   if (stray !== undefined) return reject('REASON_MISMATCH', `이유의 숫자 ${stray} 는 입력에 없다${sf != null ? ` (input.shortfall=${sf})` : ''}`);
   const wrongClaim = shortfallClaims(text).find((n) => n !== sf && !altShort.includes(n));

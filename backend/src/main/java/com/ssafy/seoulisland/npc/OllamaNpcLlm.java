@@ -105,6 +105,20 @@ class OllamaNpcLlm implements NpcLlm {
 
     @Override
     public String complete(List<Message> messages) {
+        return chat(messages, true);
+    }
+
+    /**
+     * 한가할 때 하는 생각 (AgentMind 판단 등). NPC 대화 칸(emotion · speech · memory) 형식을 붙이지 않는다 —
+     * 부르는 쪽이 프롬프트로 정한 다른 JSON(예: {@code pick})을 내야 하는데 대화 형식을 강제하면 그 칸이 사라진다
+     */
+    @Override
+    public String think(List<Message> messages) {
+        return chat(messages, false);
+    }
+
+    /** npcFormat: NPC 대화 칸 형식을 강제하나 (형식을 강제할 수 있는 모델일 때만) */
+    private String chat(List<Message> messages, boolean npcFormat) {
         Map<String, Object> body = new java.util.HashMap<>(Map.of(
                 "model", props.model(),
                 "stream", false,
@@ -112,7 +126,7 @@ class OllamaNpcLlm implements NpcLlm {
                 "keep_alive", props.keepAlive(),
                 "options", OPTIONS,
                 "messages", messages));
-        if (structured(props.model())) {
+        if (npcFormat && structured(props.model())) {
             body.put("format", FORMAT);
         }
         JsonNode content = json.readTree(post("/api/chat", body, props.timeout())).path("message").path("content");

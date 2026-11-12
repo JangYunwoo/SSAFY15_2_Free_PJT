@@ -4,6 +4,8 @@
 //
 //  node tools/hunyuan-e2e.mjs --base http://localhost:8080 [--images assets/test/hunyuan-10] [--timeout-min 6] [--out r.json]
 //  node tools/hunyuan-e2e.mjs --base ... --manifest set.json --root <이미지 폴더> [--share all|first|none] [--run-id regression-run-1] [--save-glb dir]
+//  기준선(1단계): node tools/hunyuan-e2e.mjs --base ... --manifest <baseline dataset-manifest.json> --root <이미지 폴더> --mode GAME_DESIGN
+//        [--sample-ids a,b] [--cold-first] [--worker-provider hunyuan] [--save-thumb dir] --share none   (집계: tools/vehicle-ai-eval/baseline.mjs)
 //  준비: 백엔드 local 프로필(ai-worker 를 GPU hunyuan 으로 같이 띄움), GENERATION_COST_COINS=0 이면 생성 비용 없음.
 //        저장 비용은 템플릿 가격 → --grant 로 테스트 회원에게 개발 DB 에서 냥을 넣는다 (로컬 개발 DB 에서만, PGDATABASE)
 //
@@ -33,6 +35,10 @@ const PG = args['pg-container'] ?? 'seoulisland-postgres';
 const PASS_RATE = Number(args['pass-rate'] ?? 0.8);
 const SHARE = args.share ?? 'first';
 const SAVE_GLB = args['save-glb'] ?? null; // 결과 GLB 를 이 폴더에 <sampleId>.glb 로 (Git 밖, 유사도 실험용)
+const SAVE_THUMB = args['save-thumb'] ?? null; // 워커 썸네일 PNG 를 <sampleId>.png 로 (Git 밖, 사람 평가판용)
+const MODE = args.mode ?? null; // 기준선 manifest({ version:1, samples }) 에서 이 mode 만 (GAME_DESIGN | REALISTIC_PHOTO)
+const COLD_FIRST = args['cold-first'] === 'true'; // 워커를 막 띄운 뒤의 실행: 첫 작업을 cold start 로 표시
+const WORKER_PROVIDER = args['worker-provider'] ?? null; // 실행한 워커의 provider (작업이 실패해 metadata 가 없을 때 쓰는 값)
 const MAX_ASYMMETRY = 0.06; // ai-worker vehicle_views.MAX_ASYMMETRY
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
@@ -92,7 +98,17 @@ async function generate(m, sample) {
   const t0 = Date.now();
   const row = { sampleId: sample.sampleId, set: sample.set ?? null, expect: sample.expect ?? 'pass', file: Object.values(sample.views).map((f) => basename(f)).join('+'),
     views: Object.keys(sample.views), status: null, ms: null, errorCode: null };
+  if (sample.mode) row.mode = sample.mode;
+  if (sample.coldStart != null) row.coldStart = sample.coldStart;
   try {
+    // 기준선 manifest 는 입력 sha256 을 갖고 있다: 다른 파일이면 돌리지 않고 그렇게 기록한다 (다른 입력의 결과를 섞지 않음)
+    if (sample.sha256) {
+      const bad = Object.entries(sample.views).filter(([v, f]) => createHash('sha256').update(readFileSync(f)).digest('hex') !== sample.sha256[v]);
+      if (bad.length) {
+        Object.assign(row, { status: 'INPUT_SHA_MISMATCH', errorCode: 'INPUT_SHA_MISMATCH', ms: 0, firstTry: false, outcome: 'not-run', expectMatch: false });
+        return row;
+      }
+    }
     const inputs = [];
     for (const [viewRole, file] of Object.entries(sample.views)) inputs.push({ fileId: await upload(m, file), viewRole });
     const tSubmit = Date.now();
@@ -114,6 +130,15 @@ async function generate(m, sample) {
     row.attempts = d?.attemptCount;
     row.errorCode = d?.errorCode ?? null;
     row.errorMessage = d?.errorMessage ?? null;
+    // 서버 시각: 접수 · 워커 시작 · 끝 (대기 = 시작 - 접수)
+    row.submittedAt = new Date(tSubmit).toISOString();
+    row.jobCreatedAt = d?.createdAt ?? null;
+    row.jobStartedAt = d?.startedAt ?? null;
+    row.jobFinishedAt = d?.finishedAt ?? null;
+    row.queueMs = d?.createdAt && d?.startedAt ? Date.parse(d.startedAt) - Date.parse(d.createdAt) : null;
+    row.requestedModel = d?.modelName ?? null;
+    row.requestedModelVersion = d?.modelVersion ?? null;
+    if (WORKER_PROVIDER) row.workerProvider = WORKER_PROVIDER;
     const a = d?.artifact;
     if (a) {
       Object.assign(row, { triangles: a.polygonCount, bytes: a.fileSizeBytes, size: [a.lengthM, a.widthM, a.heightM].map(Number), validation: a.validationStatus });
@@ -129,6 +154,23 @@ async function generate(m, sample) {
       row.viewCheck = gen.viewCheck ? { passed: gen.viewCheck.passed, failures: gen.viewCheck.failures, skipped: gen.viewCheck.skipped ?? null } : null;
       row.glbCheck = gen.glbCheck ?? null;
       row.generateSeconds = gen.generateSeconds ?? null;
+      // 워커 metadata: 실제로 돈 provider · 모델 (fake 와 섞지 않기 위해 줄마다 남긴다)
+      row.provider = gen.provider ?? null;
+      row.modelName = gen.model ?? null;
+      row.modelVersion = gen.modelVersion ?? null;
+      row.lowVram = gen.lowVram ?? null;
+      row.faceCount = gen.faceCount ?? null;
+      row.rawFaceCount = gen.rawFaceCount ?? null;
+      row.fallbackUsed = gen.fallbackUsed ?? null;
+      row.fallbackDesign = gen.fallbackDesign ?? null;
+      row.colorMode = gen.colorMode ?? null;
+      row.colorCoverage = gen.colorCoverage ?? null;
+      row.timings = Object.fromEntries(['downloadSeconds', 'shapeSeconds', 'reduceSeconds', 'colorSeconds', 'generateSeconds', 'qualitySeconds',
+        'normalizeSeconds', 'thumbnailSeconds'].map((k) => [k, gen[k] ?? null]));
+      if (SAVE_THUMB && a.thumbnailUrl) {
+        const t = await fetch(a.thumbnailUrl.startsWith('http') ? a.thumbnailUrl : BASE + a.thumbnailUrl, { headers: { Cookie: m.cookie() } });
+        if (t.ok) { mkdirSync(SAVE_THUMB, { recursive: true }); writeFileSync(join(SAVE_THUMB, `${row.sampleId}.png`), Buffer.from(await t.arrayBuffer())); }
+      }
       if (a.previewUrl) {
         const g = await fetch(a.previewUrl.startsWith('http') ? a.previewUrl : BASE + a.previewUrl, { headers: { Cookie: m.cookie() } });
         const buf = Buffer.from(await g.arrayBuffer());
@@ -147,7 +189,8 @@ async function generate(m, sample) {
       row.symmetryOk = row.symmetryError != null && row.symmetryError <= MAX_ASYMMETRY;
       row.glbOk = row.glbCheck === 'passed' && row.glbMagicOk === true;
     }
-    row.firstTry = row.status === 'SUCCEEDED' && (row.attempts ?? 1) <= 1;
+    // attemptCount = 시스템 재시도 횟수 (GenerationJob.requeue 가 올림, 첫 시도 = 0). 예전 `<= 1` 은 재시도 1회 성공도 첫 시도로 셌다
+    row.firstTry = row.status === 'SUCCEEDED' && (row.attempts ?? 0) === 0;
   } catch (e) { row.status = 'ERROR'; row.errorCode = e.code ?? e.message; row.ms = Date.now() - t0; }
   row.outcome = row.status === 'SUCCEEDED' ? 'pass' : 'reject';
   row.expectMatch = row.outcome === row.expect;
@@ -235,13 +278,21 @@ const sec = (ms) => (ms == null ? null : +(ms / 1000).toFixed(1));
 let samples;
 if (args.manifest) {
   const root = args.root ?? '.';
-  samples = JSON.parse(readFileSync(args.manifest, 'utf8')).filter((s) => s.usable !== false)
+  const parsed = JSON.parse(readFileSync(args.manifest, 'utf8'));
+  // 배열(11-08 실행 manifest) 또는 기준선 manifest { version: 1, samples: [{ sampleId, mode, views, sha256, expected }] }
+  const list = Array.isArray(parsed) ? parsed
+    : parsed.samples.filter((s) => !MODE || s.mode === MODE)
+      .map((s) => ({ sampleId: s.sampleId, set: s.mode, mode: s.mode, views: s.views, sha256: s.sha256, expect: s.expected, usable: s.usable }));
+  samples = list.filter((s) => s.usable !== false)
     .map((s) => ({ ...s, views: Object.fromEntries(Object.entries(s.views).map(([k, f]) => [k, join(root, f)])) }));
+  if (args['sample-ids']) { const ids = args['sample-ids'].split(','); samples = samples.filter((s) => ids.includes(s.sampleId)); }
 } else {
   samples = readdirSync(DIR).filter((f) => MIME[extname(f).toLowerCase()]).sort()
     .map((f) => ({ sampleId: f, set: null, expect: 'pass', views: { FRONT: join(DIR, f) } }));
 }
 if (!samples.length) throw new Error('샘플이 없어요');
+if (COLD_FIRST) samples[0] = { ...samples[0], coldStart: true };
+for (const s of samples) s.coldStart ??= COLD_FIRST ? false : null;
 const health = await fetch(BASE + '/actuator/health/generation').then((r) => r.json()).catch(() => null);
 console.error(`generation health: ${JSON.stringify(health)}`);
 const a = await new Member('a').login();
@@ -263,8 +314,9 @@ const okMs = succeeded.map((r) => r.jobMs);
 const count = (list, key) => Object.fromEntries(Object.entries(list.reduce((m, r) => ((m[key(r)] = (m[key(r)] ?? 0) + 1), m), {})));
 const result = {
   runId: args['run-id'] ?? null, base: BASE, startedAt, finishedAt: null, manifest: args.manifest ?? null,
+  mode: MODE, workerProvider: WORKER_PROVIDER, coldFirst: COLD_FIRST,
   samples: rows.length, expectedPass: rows.filter((r) => r.expect === 'pass').length,
-  firstTrySuccess: ok.length, succeeded: succeeded.length, retried: rows.filter((r) => (r.attempts ?? 1) > 1).length,
+  firstTrySuccess: ok.length, succeeded: succeeded.length, retried: rows.filter((r) => (r.attempts ?? 0) > 0).length,
   modelBody: rows.filter((r) => r.status === 'SUCCEEDED' && r.bodySource === 'model').length,
   templateFallback: rows.filter((r) => r.status === 'SUCCEEDED' && r.templateFallback).length,
   rate: +(ok.length / rows.length).toFixed(2),

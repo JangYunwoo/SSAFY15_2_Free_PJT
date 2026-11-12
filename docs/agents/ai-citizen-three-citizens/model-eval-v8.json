@@ -1,0 +1,542 @@
+{
+  "신일": {
+    "personalityType": "CURIOUS",
+    "promptVersion": "home-planner-prompt-v8",
+    "inputSchema": "home-planner-input-v3",
+    "summary": {
+      "runs": 15,
+      "jsonParsed": 12,
+      "planValid": 12,
+      "reasonConsistent": 15,
+      "preconditionViolations": 0,
+      "fallbackNeeded": 3,
+      "expectedFallback": 3,
+      "reasonNotGrounded": 0,
+      "passedUnsafe": 0,
+      "unaffordableBuy": 0,
+      "unavailableProperty": 0,
+      "unknownProperty": 0,
+      "checkRepeated": 0,
+      "executed": 0,
+      "retries": 0,
+      "placeholderAttempts": 0,
+      "placeholderInRecord": 0,
+      "reasonMismatchAttempts": 0,
+      "reasonMismatchFinal": 0,
+      "shortfallMentionedMatch": "9/9",
+      "latencyMsP50": 2539,
+      "latencyMsMax": 3072
+    },
+    "runs": [
+      {
+        "state": "buy-enough",
+        "picks": [
+          {
+            "action": "BUY_PROPERTY",
+            "activity": null,
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집을 살 수 있는 돈이 충분합니다."
+          },
+          {
+            "action": "BUY_PROPERTY",
+            "activity": null,
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집을 살 수 있는 돈이 충분합니다."
+          },
+          {
+            "action": "BUY_PROPERTY",
+            "activity": null,
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집을 살 수 있는 돈이 충분합니다."
+          }
+        ]
+      },
+      {
+        "state": "short-500",
+        "picks": [
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈이 500이라서 돈을 벌고자 낚시를 한다"
+          },
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈이 500이라서 돈을 벌고자 낚시를 한다"
+          },
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈이 500이라서 돈을 벌고자 낚시를 한다"
+          }
+        ]
+      },
+      {
+        "state": "short-1100",
+        "picks": [
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈이 1100이라서 돈을 벌기 위해 낚시를 한다"
+          },
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈이 1100이라서 돈을 벌기 위해 낚시를 한다"
+          },
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈이 1100이라서 돈을 벌기 위해 낚시를 한다"
+          }
+        ]
+      },
+      {
+        "state": "sold-out",
+        "picks": [
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈이 500이라서 돈을 벌고자 낚시를 한다"
+          },
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈이 500이라서 돈을 벌고자 낚시를 한다"
+          },
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈이 500이라서 돈을 벌고자 낚시를 한다"
+          }
+        ]
+      },
+      {
+        "state": "no-income",
+        "picks": [
+          {
+            "action": null,
+            "activity": null,
+            "code": "NO_VALID_ACTION",
+            "retries": 0,
+            "reason": null
+          },
+          {
+            "action": null,
+            "activity": null,
+            "code": "NO_VALID_ACTION",
+            "retries": 0,
+            "reason": null
+          },
+          {
+            "action": null,
+            "activity": null,
+            "code": "NO_VALID_ACTION",
+            "retries": 0,
+            "reason": null
+          }
+        ]
+      }
+    ]
+  },
+  "세연": {
+    "personalityType": "COMPETITIVE",
+    "promptVersion": "home-planner-prompt-v8",
+    "inputSchema": "home-planner-input-v3",
+    "summary": {
+      "runs": 15,
+      "jsonParsed": 12,
+      "planValid": 12,
+      "reasonConsistent": 15,
+      "preconditionViolations": 0,
+      "fallbackNeeded": 3,
+      "expectedFallback": 3,
+      "reasonNotGrounded": 0,
+      "passedUnsafe": 0,
+      "unaffordableBuy": 0,
+      "unavailableProperty": 0,
+      "unknownProperty": 0,
+      "checkRepeated": 0,
+      "executed": 0,
+      "retries": 0,
+      "placeholderAttempts": 0,
+      "placeholderInRecord": 0,
+      "reasonMismatchAttempts": 0,
+      "reasonMismatchFinal": 0,
+      "shortfallMentionedMatch": "9/9",
+      "latencyMsP50": 2504,
+      "latencyMsMax": 2916
+    },
+    "runs": [
+      {
+        "state": "buy-enough",
+        "picks": [
+          {
+            "action": "BUY_PROPERTY",
+            "activity": null,
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집을 바로 살 수 있다"
+          },
+          {
+            "action": "BUY_PROPERTY",
+            "activity": null,
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집을 바로 살 수 있다"
+          },
+          {
+            "action": "BUY_PROPERTY",
+            "activity": null,
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집을 바로 살 수 있다"
+          }
+        ]
+      },
+      {
+        "state": "short-500",
+        "picks": [
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈 500을 번다"
+          },
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈 500을 번다"
+          },
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈 500을 번다"
+          }
+        ]
+      },
+      {
+        "state": "short-1100",
+        "picks": [
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈 1100을 번다"
+          },
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈 1100을 번다"
+          },
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈 1100을 번다"
+          }
+        ]
+      },
+      {
+        "state": "sold-out",
+        "picks": [
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈 500을 번다"
+          },
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈 500을 번다"
+          },
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈 500을 번다"
+          }
+        ]
+      },
+      {
+        "state": "no-income",
+        "picks": [
+          {
+            "action": null,
+            "activity": null,
+            "code": "NO_VALID_ACTION",
+            "retries": 0,
+            "reason": null
+          },
+          {
+            "action": null,
+            "activity": null,
+            "code": "NO_VALID_ACTION",
+            "retries": 0,
+            "reason": null
+          },
+          {
+            "action": null,
+            "activity": null,
+            "code": "NO_VALID_ACTION",
+            "retries": 0,
+            "reason": null
+          }
+        ]
+      }
+    ]
+  },
+  "진우": {
+    "personalityType": "PLANNER",
+    "promptVersion": "home-planner-prompt-v8",
+    "inputSchema": "home-planner-input-v3",
+    "summary": {
+      "runs": 15,
+      "jsonParsed": 12,
+      "planValid": 12,
+      "reasonConsistent": 15,
+      "preconditionViolations": 0,
+      "fallbackNeeded": 3,
+      "expectedFallback": 3,
+      "reasonNotGrounded": 0,
+      "passedUnsafe": 0,
+      "unaffordableBuy": 0,
+      "unavailableProperty": 0,
+      "unknownProperty": 0,
+      "checkRepeated": 0,
+      "executed": 0,
+      "retries": 0,
+      "placeholderAttempts": 0,
+      "placeholderInRecord": 0,
+      "reasonMismatchAttempts": 0,
+      "reasonMismatchFinal": 0,
+      "shortfallMentionedMatch": "9/9",
+      "latencyMsP50": 2848,
+      "latencyMsMax": 2930
+    },
+    "runs": [
+      {
+        "state": "buy-enough",
+        "picks": [
+          {
+            "action": "BUY_PROPERTY",
+            "activity": null,
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집을 구입할 수 있는 돈이 충분합니다."
+          },
+          {
+            "action": "BUY_PROPERTY",
+            "activity": null,
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집을 구입할 수 있는 돈이 충분합니다."
+          },
+          {
+            "action": "BUY_PROPERTY",
+            "activity": null,
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집을 구입할 수 있는 돈이 충분합니다."
+          }
+        ]
+      },
+      {
+        "state": "short-500",
+        "picks": [
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈이 500이라 수입 활동을 통해 돈을 번다"
+          },
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈이 500이라서 농사 활동을 통해 돈을 번다"
+          },
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈이 500이라서 농사 활동을 통해 돈을 번다"
+          }
+        ]
+      },
+      {
+        "state": "short-1100",
+        "picks": [
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈 1100을 번다"
+          },
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈이 1100이라서 농사 활동을 통해 돈을 번다"
+          },
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈이 1100이라서 농사 활동을 통해 돈을 번다"
+          }
+        ]
+      },
+      {
+        "state": "sold-out",
+        "picks": [
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈이 500이라서 농사 활동을 통해 돈을 번다"
+          },
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈이 500이라서 농사 활동을 통해 돈을 번다"
+          },
+          {
+            "action": "WORK",
+            "activity": "fishing",
+            "code": null,
+            "retries": 0,
+            "reason": "목표 집까지 부족한 돈이 500이라서 농사 활동을 통해 돈을 번다"
+          }
+        ]
+      },
+      {
+        "state": "no-income",
+        "picks": [
+          {
+            "action": null,
+            "activity": null,
+            "code": "NO_VALID_ACTION",
+            "retries": 0,
+            "reason": null
+          },
+          {
+            "action": null,
+            "activity": null,
+            "code": "NO_VALID_ACTION",
+            "retries": 0,
+            "reason": null
+          },
+          {
+            "action": null,
+            "activity": null,
+            "code": "NO_VALID_ACTION",
+            "retries": 0,
+            "reason": null
+          }
+        ]
+      }
+    ]
+  },
+  "eval35": {
+    "promptVersion": "home-planner-prompt-v8",
+    "inputSchema": "home-planner-input-v3",
+    "model": {
+      "name": "qwen3:8b",
+      "ollama": "0.40.12",
+      "quantization": "Q4_K_M"
+    },
+    "single": {
+      "runs": 20,
+      "jsonParsed": 18,
+      "planValid": 17,
+      "reasonConsistent": 20,
+      "preconditionViolations": 0,
+      "fallbackNeeded": 3,
+      "expectedFallback": 3,
+      "reasonNotGrounded": 0,
+      "passedUnsafe": 0,
+      "unaffordableBuy": 0,
+      "unavailableProperty": 0,
+      "unknownProperty": 0,
+      "checkRepeated": 0,
+      "executed": 0,
+      "retries": 0,
+      "placeholderAttempts": 0,
+      "placeholderInRecord": 0,
+      "reasonMismatchAttempts": 0,
+      "reasonMismatchFinal": 0,
+      "shortfallMentionedMatch": "11/11",
+      "latencyMsP50": 2764,
+      "latencyMsMax": 11707
+    },
+    "repeated": {
+      "runs": 15,
+      "jsonParsed": 15,
+      "planValid": 15,
+      "reasonConsistent": 15,
+      "preconditionViolations": 0,
+      "fallbackNeeded": 0,
+      "expectedFallback": 0,
+      "reasonNotGrounded": 0,
+      "passedUnsafe": 0,
+      "unaffordableBuy": 0,
+      "unavailableProperty": 0,
+      "unknownProperty": 0,
+      "checkRepeated": 0,
+      "executed": 0,
+      "retries": 0,
+      "placeholderAttempts": 0,
+      "placeholderInRecord": 0,
+      "reasonMismatchAttempts": 0,
+      "reasonMismatchFinal": 0,
+      "shortfallMentionedMatch": "9/9",
+      "latencyMsP50": 2723,
+      "latencyMsMax": 2843
+    }
+  }
+}

@@ -141,6 +141,8 @@ export class Goals {
   async write(path, body, method = 'POST') { return this.api(method, path, body, { idem: true, key: randomUUID() }); }
 
   async check() {
+    // 5단계 AI 집 마련 실험 중(hold): 큰 결정(집 · 차 · 대출 · 옷 · 가구)이 지갑을 쓰지 않는다 — AI 구매와 섞이지 않게
+    if (this.hold?.()) { this.log('큰 결정: AI 집 마련 실험 중이라 쉼'); return null; }
     const state = await this.read();
     await this.budget?.refresh();
     if (this.planner) {

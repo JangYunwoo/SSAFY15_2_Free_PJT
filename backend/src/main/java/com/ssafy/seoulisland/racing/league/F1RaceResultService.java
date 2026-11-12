@@ -63,7 +63,7 @@ public class F1RaceResultService {
         if (race.laps() == null || race.endedAt() == null) return;
         BigDecimal limit = BigDecimal.valueOf(Duration.between(race.createdAt(), race.endedAt()).toMillis()).movePointLeft(3)
                 .add(F1LapCheckService.CLOCK_SLACK);
-        List<Entry> entries = db.sql("SELECT player_id, peer_id FROM f1_race_entries WHERE race_id=? AND player_id IS NOT NULL ORDER BY peer_id")
+        List<Entry> entries = db.sql("SELECT player_id, peer_id FROM f1_race_entries WHERE race_id=? AND player_id IS NOT NULL AND NOT agent ORDER BY peer_id")
                 .param(raceId).query((rs, i) -> new Entry(rs.getObject(1, UUID.class), rs.getString(2))).list();
         List<Scored> scored = new ArrayList<>();
         for (Entry e : entries) {
@@ -94,15 +94,38 @@ public class F1RaceResultService {
                     """).params(raceId, s.entry().player(), s.entry().peer(), race.track(), s.finished(), s.count(), s.total(), position,
                     finishers.size(), points, race.endedAt()).update();
         }
+        settleAgents(raceId, race.track(), race.laps(), finishers.size(), race.endedAt());
         log.info("f1 race settled race={} entries={} finishers={}", raceId, entries.size(), finishers.size());
     }
 
-    /** 판 결과 (서버 순위 → 미완주). 다음 단계(공통 경험치 · 시즌)가 이 결과만 쓴다. */
+    /**
+     * 에이전트 결과 줄 (agent=true): 방장이 끝날 때 보낸 그리드 순위 그대로. 사람 순위 · 포인트와 섞지 않고 포인트는 0.
+     * finishers = 사람 + 에이전트 완주 수 (에이전트 경험치는 같이 달린 차 수로). 순위를 못 받은 에이전트는 미완주.
+     */
+    private void settleAgents(UUID raceId, String track, int laps, int humanFinishers, OffsetDateTime endedAt) {
+        record AgentRow(UUID player, String peer, Integer position, boolean finished, BigDecimal time) {
+        }
+        List<AgentRow> rows = db.sql("SELECT player_id, peer_id, agent_position, coalesce(agent_finished, false), agent_time FROM f1_race_entries WHERE race_id=? AND agent")
+                .param(raceId).query((rs, i) -> new AgentRow(rs.getObject(1, UUID.class), rs.getString(2), (Integer) rs.getObject(3, Integer.class),
+                        rs.getBoolean(4), rs.getBigDecimal(5))).list();
+        if (rows.isEmpty()) return;
+        int finishers = humanFinishers + (int) rows.stream().filter(r -> r.finished() && r.position() != null && r.time() != null).count();
+        for (AgentRow r : rows) {
+            boolean finished = r.finished() && r.position() != null && r.time() != null;
+            db.sql("""
+                    INSERT INTO f1_race_results(race_id, player_id, peer_id, track_id, finished, verified_laps, total_time, position, finishers, points, created_at, agent)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, true)
+                    """).params(raceId, r.player(), r.peer(), track, finished, finished ? laps : 0, finished ? r.time() : null, finished ? r.position() : null,
+                    finishers, endedAt).update();
+        }
+    }
+
+    /** 판 결과 (서버 순위 → 미완주). 다음 단계(공통 경험치 · 시즌)가 이 결과만 쓴다. 에이전트 줄은 빼고 사람만. */
     public List<Result> results(UUID raceId) {
         return db.sql("""
                 SELECT r.player_id, p.nickname, r.finished, r.verified_laps, r.total_time, r.position, r.finishers, r.points
                 FROM f1_race_results r JOIN players p ON p.id = r.player_id
-                WHERE r.race_id=? ORDER BY r.position NULLS LAST, r.verified_laps DESC, p.nickname
+                WHERE r.race_id=? AND NOT r.agent ORDER BY r.position NULLS LAST, r.verified_laps DESC, p.nickname
                 """).param(raceId).query((rs, i) -> new Result(rs.getObject(1, UUID.class), rs.getString(2), rs.getBoolean(3), rs.getInt(4),
                         rs.getBigDecimal(5), (Integer) rs.getObject(6, Integer.class), rs.getInt(7), rs.getInt(8))).list();
     }

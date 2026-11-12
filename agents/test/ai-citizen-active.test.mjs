@@ -133,7 +133,7 @@ test('운영 · 미확인 환경은 ACTIVE 거절 → OFF (환경 표시 없음 
   assert.equal(resolveShadowMode({ requested: 'ACTIVE', allowedPlayerId: SHINIL_ID, playerId: SHINIL_ID }).mode, 'OFF', '환경 확인 없이 ACTIVE 없음 (3단계 기본)');
   assert.equal(aiCitizenFor({ env: { ...ENV, AI_CITIZEN_ACTIVE_ACTIVITY: 'farming' }, base: LOCAL, api: async () => assert.fail(), card: SHINIL }), null,
     '코드 상한 밖 활동(농사)은 설정해도 ACTIVE 없음');
-  assert.deepEqual(ACTIVE_ACTIVITIES, ['fishing']);
+  assert.deepEqual(ACTIVE_ACTIVITIES, ['fishing', 'sell'], '5단계까지의 상한 (one-action 계획은 낚시만)');
 });
 
 // ---------- 성공 경로 ----------
@@ -261,7 +261,11 @@ for (const [name, precheck] of [
     const { life, executed } = lifeWith(server, ctl);
     await life.next();
     assert.deepEqual(executed.map((e) => e.source), ['rule']);
-    assert.deepEqual(server.results, [{ id: 1, result: `ACTIVE precheck 거절: ${precheck.code} — 실행하지 않음`, outcome: 'skipped', failureCode: precheck.code }]);
+    const [{ facts, ...res }] = server.results;
+    assert.deepEqual([res], [{ id: 1, result: `ACTIVE precheck 거절: ${precheck.code} — 실행하지 않음`, outcome: 'skipped', failureCode: precheck.code }]);
+    // 7단계: 서버 precheck 검증 사실을 판단 결과에 함께 남김
+    assert.equal(facts.check.verdict, precheck.verdict);
+    assert.equal(facts.check.code, precheck.code);
     assert.equal(ctl.active, false);
     assert.equal(ctl.runs[0].executed, false);
   });

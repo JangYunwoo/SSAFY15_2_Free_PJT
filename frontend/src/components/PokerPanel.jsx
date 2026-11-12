@@ -49,11 +49,12 @@ export default function PokerPanel({ engine, onBackToGames }) {
   const perform = async (work, leave = false) => {
     if (flight.current) return;
     flight.current = true; generation.current++; pollError.current = false; setBusy(true); setError('');
-    try { const value = await work(); accept(leave ? null : value); }
+    try { const value = await work(); accept(leave ? null : value); return true; }
     catch (e) {
       if (active.current) setError(casinoErrorText(e, t));
       // A lost action response is reconciled from server state, never replayed as a new bet.
       if (current.current) { try { accept(await pokerApi.state(current.current.id)); } catch { /* next poll retries */ } }
+      return false;
     } finally { flight.current = false; if (active.current) setBusy(false); }
   };
   const backToGames = () => room ? perform(() => leaveCardroom(async () => { await pokerApi.leave(room.id); accept(null); }, onBackToGames), true) : onBackToGames?.();

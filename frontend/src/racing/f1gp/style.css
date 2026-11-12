@@ -565,3 +565,13 @@ body.podium-on > :not(#app):not(.podium-ui) { visibility: hidden !important; }
 .podium-ui .podium-skip { bottom: calc(8vh + 14px); z-index: 1; }
 .podium-third li.you { background: rgba(255, 210, 63, 0.12); }
 .podium-third li u { margin-left: 8px; padding: 1px 6px; border-radius: 3px; background: #ffd23f; color: #111; font-size: 10px; font-weight: 900; text-decoration: none; vertical-align: 2px; }
+
+/* 출발 전 출전 선수 카드 (ui/GridIntro.ts): 나 · 에이전트의 섬 얼굴 */
+.grid-intro { position: fixed; top: 72px; left: 50%; transform: translateX(-50%); width: min(720px, calc(100vw - 32px)); padding: 10px 14px; border-radius: 12px; background: rgba(12, 13, 18, 0.82); color: #fff; font: 13px system-ui, sans-serif; z-index: 20; pointer-events: none; }
+.grid-intro > b { display: block; margin-bottom: 8px; font-size: 12px; letter-spacing: 0.08em; color: #ffd166; }
+.grid-intro ol { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.grid-intro li { display: flex; flex-direction: column; align-items: center; width: 64px; gap: 2px; }
+.grid-intro li.me span { color: #ffd166; font-weight: 700; }
+.grid-intro canvas { width: 48px; height: 48px; border-radius: 50%; background: rgba(255, 255, 255, 0.12); }
+.grid-intro span { max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+body.podium-on .grid-intro { display: none; }

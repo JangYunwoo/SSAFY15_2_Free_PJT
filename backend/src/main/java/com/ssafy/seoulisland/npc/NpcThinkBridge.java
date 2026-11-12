@@ -1,6 +1,8 @@
 package com.ssafy.seoulisland.npc;
 
+import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import org.springframework.stereotype.Component;
@@ -36,6 +38,49 @@ public class NpcThinkBridge {
         } catch (RuntimeException e) {
             return Optional.empty();
         }
+    }
+
+    /**
+     * AI 시민 Planner 한 번의 결과. content 가 있으면 성공, 아니면 code 가 실패 이유
+     * (RELAY_OFFLINE · MODEL_TIMEOUT · MODEL_BUSY · MODEL_ERROR). 메시지 · 대답 원문은 로그에 남기지 않는다.
+     */
+    public record PlanReply(String content, String code) {
+        public boolean ok() {
+            return content != null && code == null;
+        }
+    }
+
+    /** Planner 작업을 받을 GPU PC(릴레이)가 붙어 있나. relay 모드가 아니면 false */
+    public boolean planReady() {
+        try {
+            return llm.planReady();
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /**
+     * AI 시민 Planner (docs/agents/ai-citizen-local-qwen-connection.md): messages = {role, content} 목록, job = 모델 · 형식 · 옵션.
+     * 연결 실패와 모델 실패를 코드로 나눠 돌려준다 (던지지 않음).
+     */
+    public PlanReply plan(List<String[]> messages, Map<String, Object> job, Duration timeout) {
+        try {
+            String out = llm.plan(messages.stream().map(m -> new NpcLlm.Message(m[0], m[1])).toList(), job, timeout);
+            return out == null || out.isBlank() ? new PlanReply(null, "MODEL_ERROR") : new PlanReply(out, null);
+        } catch (NpcLlm.NpcLlmException e) {
+            return new PlanReply(null, planCode(e));
+        } catch (RuntimeException e) {
+            return new PlanReply(null, "MODEL_ERROR");
+        }
+    }
+
+    /** 릴레이 예외 → 코드 (연결 · 시간 · 줄 · 그 밖) */
+    static String planCode(NpcLlm.NpcLlmException e) {
+        String m = e.getMessage() == null ? "" : e.getMessage();
+        if (e.getCause() instanceof java.util.concurrent.TimeoutException || m.contains("시간 초과")) return "MODEL_TIMEOUT";
+        if (m.contains("연결돼 있지 않음") || m.contains("받지 않음")) return "RELAY_OFFLINE";
+        if (m.contains("꽉 참")) return "MODEL_BUSY";
+        return "MODEL_ERROR";
     }
 
     /** 말의 뜻 벡터 (bge-m3, 에이전트 대사 후보 검색 · 의미 중복용). 못 만들면 비어 있음 — 조건 검색으로 대신한다 */

@@ -13,7 +13,7 @@ const profileOf=(progress,coins)=>({...labMastery(progress.plays||0,progress.xp|
 const soloLegacySession=session=>!!session&&!session.team&&['WAITING','READY','PLAYING','FINISHED'].includes(session.status)
   &&session.players?.filter(p=>p.left==='NONE').length===1;
 export function needsLegacyConstructionWorkshop(session){
-  return !!session&&!soloLegacySession(session);
+  return !!session&&!session.labGame&&!soloLegacySession(session);
 }
 export class ConstructionSoloSession {
   constructor({api,progressApi,save,getLobby,onEnter,onExit,leaveLobby}){

@@ -249,20 +249,16 @@ public class BattleService {
     }
 
     // ---------- 상주 에이전트 (작업지시 3번 "배틀그라운드 상시 매칭 인원") ----------
-    /** 상주 방 하나에 앉는 에이전트 수: 사람 한 명이 들어오면 4명이 되어 바로 시작할 수 있다 */
+    /** 상주 방 하나에 앉는 에이전트 수. 에이전트는 방이 꽉 찼을 때만 사람에게 자리를 비켜 준다 */
     static final int RESIDENTS_PER_ROOM=3;
-    /** 사람이 이만큼 모이면 에이전트는 한 명만 남기고 비켜 준다 */
-    static final int HUMANS_ENOUGH=4;
     private int residentRooms=2;
     @org.springframework.beans.factory.annotation.Value("${app.agents.battle.resident-rooms:2}") void residentRooms(int rooms){this.residentRooms=Math.max(0,Math.min(6,rooms));}
     private org.springframework.beans.factory.ObjectProvider<com.ssafy.seoulisland.agent.AgentGameSkill> skills;
     @Autowired(required=false) void gameSkill(org.springframework.beans.factory.ObjectProvider<com.ssafy.seoulisland.agent.AgentGameSkill> skills){this.skills=skills;}
 
-    /** 사람이 상주 방에 들어옴: 처음 들어온 시각 · 사람이 충분하면 에이전트가 자리를 비켜 준다 */
+    /** 사람이 상주 방에 들어옴: 처음 들어온 시각 (시작은 방장인 사람이 직접) */
     private void humanJoined(BattleMatch r,long now){
-        if(!r.resident)return;
-        if(r.firstHumanAt==0)r.firstHumanAt=now;
-        while(r.humans()>=HUMANS_ENOUGH&&r.agentSeats()>1){UUID out=r.yieldAgent();if(out==null)break;membership.remove(out,r.id);}
+        if(r.resident&&r.firstHumanAt==0)r.firstHumanAt=now;
     }
 
     /** 에이전트 한 명을 상주 방에 앉힌다 (빈자리 있는 상주 방 → 없으면 상한 안에서 새 공개 방). 이미 앉아 있으면 그 방 */
@@ -527,7 +523,8 @@ public class BattleService {
         synchronized(c.room){if(!closing&&rooms.get(c.room.id)==c.room&&connections.get(c.socket.getId())==c)send(c.socket,BattleMatch.map("t","denied","message","경기 시작을 저장하지 못했어요. 다시 시도해 주세요"));}
     }
     private static void persistenceFailure(BattleMatch r,Exception ex){org.slf4j.LoggerFactory.getLogger(BattleService.class).warn("Battle room {} persistence failed",r.id,ex);}
-    private static boolean expiredWaiting(BattleMatch r,long now){return r.phase.equals("waiting")&&now-r.created>600_000;}
+    /** 10분 넘게 시작하지 않은 대기실은 닫는다. 상주 방은 사람을 기다리는 방이라 닫지 않는다 */
+    private static boolean expiredWaiting(BattleMatch r,long now){return !r.resident&&r.phase.equals("waiting")&&now-r.created>600_000;}
     @Scheduled(fixedRate=50, scheduler=com.ssafy.seoulisland.ops.TickSchedulers.GAME_TICKS)
     public void tick(){long started=tickMeter.begin();try{tickAt(System.currentTimeMillis());}finally{tickMeter.end(started);}}
     void tickAt(long now){
@@ -540,8 +537,6 @@ public class BattleService {
                 if(state.abortRequired)submitAbort(r,state);
                 else activateStart(r,state,now);
                 if(state.start==null&&!state.abortRequired&&state.inFlight==null&&!expiredWaiting(r,now)&&r.practice&&r.canStart())start(r,now);
-                // 상주 방: 사람이 들어와 모두 준비되면 (에이전트는 늘 준비) 방장을 기다리지 않고 시작
-                if(state.start==null&&!state.abortRequired&&state.inFlight==null&&!expiredWaiting(r,now)&&r.resident&&r.humans()>0&&r.canStart())start(r,now);
                 freezeResult(r,state);
                 String previous=r.phase;r.tick(now);
                 if(r.fps!=null&&Set.of("loading","countdown","playing").contains(r.phase))fpsBridge.poll(r,now);
