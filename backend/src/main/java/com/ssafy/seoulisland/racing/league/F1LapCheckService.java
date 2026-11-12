@@ -10,7 +10,9 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.HashSet;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -72,21 +74,40 @@ public class F1LapCheckService {
     private final JdbcClient db;
     private final TransactionTemplate tx;
     private final F1RaceResultService results;
+    private final RacingAgentDrivers agentDrivers;
 
-    public F1LapCheckService(JdbcClient db, PlatformTransactionManager txManager, F1RaceResultService results) {
+    public F1LapCheckService(JdbcClient db, PlatformTransactionManager txManager, F1RaceResultService results, RacingAgentDrivers agentDrivers) {
         this.db = db;
         this.tx = new TransactionTemplate(txManager);
         this.results = results;
+        this.agentDrivers = agentDrivers;
+    }
+
+    /** 에이전트 자리 피어 (화면 AI 차) */
+    static String agentPeer(UUID agent) {
+        return "agent-" + agent;
     }
 
     /**
      * 판 만들기. laps 가 있으면 끝날 때 서버 결과를 낸다. hostPeerId · peers 를 주면 참가 피어 목록을 고정한다
      * (방장 피어는 방장에게 묶이고, 다른 피어는 처음 SELF 보고한 회원에게 묶인다. 목록 밖 피어 보고는 거절).
      */
-    public record NewRace(String trackId, Integer laps, String hostPeerId, List<String> peers) {
+    public record NewRace(String trackId, Integer laps, String hostPeerId, List<String> peers, List<UUID> agents) {
         public NewRace(String trackId) {
-            this(trackId, null, null, null);
+            this(trackId, null, null, null, null);
         }
+
+        public NewRace(String trackId, Integer laps, String hostPeerId, List<String> peers) {
+            this(trackId, laps, hostPeerId, peers, null);
+        }
+    }
+
+    /** 판 끝 보고 (방장 · 혼자): 에이전트 자리의 화면 순위. 사람 결과는 서버가 랩으로 따로 매긴다. */
+    public record FinishReport(List<AgentPlace> agents) {
+    }
+
+    /** position: 그리드 전체에서의 순위 (1~), time: 화면이 잰 완주 시간 (초, 없으면 판 시간) */
+    public record AgentPlace(UUID playerId, Integer position, Boolean finished, BigDecimal time) {
     }
 
     public record Race(UUID raceId, String trackId) {
@@ -135,6 +156,10 @@ public class F1LapCheckService {
         if (!peers.isEmpty() && body.hostPeerId() == null) throw invalid("hostPeerId", "참가 피어를 보내면 방장 피어도 필요합니다.");
         if (peers.size() > MAX_ENTRIES) throw invalid("peers", MAX_ENTRIES + "명까지입니다.");
         for (String p : peers) if (p == null || !PEER.matcher(p).matches()) throw invalid("peers", "올바르지 않은 피어입니다.");
+        List<UUID> agents = body.agents() == null ? List.of()
+                : body.agents().stream().filter(a -> a != null && !a.equals(host)).distinct().toList();
+        if (!agents.isEmpty() && (laps == null || peers.isEmpty())) throw invalid("agents", "랩 수 · 방장 피어가 있는 레이스에만 넣습니다.");
+        if (peers.size() + agents.size() > MAX_ENTRIES) throw invalid("agents", MAX_ENTRIES + "대까지입니다.");
         UUID id = UUID.randomUUID();
         return tx.execute(status -> {
             db.sql("INSERT INTO f1_races(id, host_player_id, track_id, created_at, laps, fixed_entries) VALUES (?, ?, ?, ?, ?, ?)")
@@ -142,6 +167,13 @@ public class F1LapCheckService {
             for (String p : peers)
                 db.sql("INSERT INTO f1_race_entries(race_id, peer_id, player_id) VALUES (?, ?, ?)")
                         .params(id, p, p.equals(body.hostPeerId()) ? host : null).update();
+            // 에이전트: 이 회원이 받아 간 에이전트만 (아니면 판은 그대로, 에이전트 없이)
+            if (!agents.isEmpty()) {
+                if (agentDrivers.claim(host, agents)) {
+                    for (UUID a : agents)
+                        db.sql("INSERT INTO f1_race_entries(race_id, peer_id, player_id, agent) VALUES (?, ?, ?, true)").params(id, agentPeer(a), a).update();
+                } else log.warn("f1 agents rejected race={} host={} agents={}", id, host, agents.size());
+            }
             return new Race(id, track);
         });
     }
@@ -168,17 +200,56 @@ public class F1LapCheckService {
      * 다시 보내도 끝난 시각은 그대로, 결과도 같은 판 + 회원 한 줄씩 (멱등).
      */
     public List<F1RaceResultService.Result> finish(UUID me, UUID raceId) {
+        return finish(me, raceId, null);
+    }
+
+    /** 에이전트 순위는 처음 끝낼 때 한 번만 받는다 (그 뒤 보고는 무시). 받든 안 받든 에이전트는 풀려 쉬는 시간에 들어간다. */
+    public List<F1RaceResultService.Result> finish(UUID me, UUID raceId, FinishReport report) {
         return tx.execute(status -> {
             RaceRow race = lockRace(raceId);
             if (!race.host().equals(me)) throw invalid("raceId", "방장만 판을 끝냅니다.");
             if (race.endedAt() == null) {
                 if (Duration.between(race.createdAt().toInstant(), Instant.now()).compareTo(RACE_TTL) > 0) throw invalid("raceId", "끝난 판입니다.");
-                db.sql("UPDATE f1_races SET ended_at=? WHERE id=?")
-                        .params(Instant.now().truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC), raceId).update();
+                OffsetDateTime ended = Instant.now().truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
+                db.sql("UPDATE f1_races SET ended_at=? WHERE id=?").params(ended, raceId).update();
+                List<UUID> agents = db.sql("SELECT player_id FROM f1_race_entries WHERE race_id=? AND agent").param(raceId).query(UUID.class).list();
+                if (!agents.isEmpty()) {
+                    placeAgents(raceId, race, ended, agents, report);
+                    agentDrivers.release(agents, agentDrivers.raceCooldown());
+                }
             }
             results.settle(raceId);
             return results.results(raceId);
         });
+    }
+
+    /**
+     * 에이전트 순위 적기: 판에 넣은 에이전트만, 순위는 1~그리드 대수 안에서 겹치지 않게.
+     * 판 시간이 이 서킷 최소 랩 × 랩 수보다 짧으면(바로 끝낸 판) 아무것도 적지 않는다. 시간은 최소 ~ 판 시간 + 여유 밖이면 판 시간.
+     */
+    private void placeAgents(UUID raceId, RaceRow race, OffsetDateTime ended, List<UUID> agents, FinishReport report) {
+        if (report == null || report.agents() == null || report.agents().isEmpty()) return;
+        Integer laps = db.sql("SELECT laps FROM f1_races WHERE id=?").param(raceId).query(Integer.class).optional().orElse(null);
+        BigDecimal min = minLap(race.track());
+        if (laps == null || min == null) return;
+        BigDecimal elapsed = BigDecimal.valueOf(Duration.between(race.createdAt(), ended).toMillis()).movePointLeft(3);
+        BigDecimal fastest = min.multiply(BigDecimal.valueOf(laps));
+        if (elapsed.add(CLOCK_SLACK).compareTo(fastest) < 0) {
+            log.warn("f1 agent places rejected race={} elapsed={} fastest={}", raceId, elapsed, fastest);
+            return;
+        }
+        int cars = db.sql("SELECT count(*) FROM f1_race_entries WHERE race_id=?").param(raceId).query(Integer.class).single();
+        Set<Integer> used = new HashSet<>();
+        Set<UUID> seen = new HashSet<>();
+        for (AgentPlace p : report.agents()) {
+            if (p == null || p.playerId() == null || !agents.contains(p.playerId()) || !seen.add(p.playerId())) continue;
+            boolean finished = Boolean.TRUE.equals(p.finished()) && p.position() != null && p.position() >= 1 && p.position() <= cars
+                    && used.add(p.position());
+            BigDecimal time = p.time() != null && p.time().compareTo(fastest) >= 0 && p.time().compareTo(elapsed.add(CLOCK_SLACK)) <= 0
+                    ? p.time().setScale(3, RoundingMode.HALF_UP) : elapsed.max(fastest);
+            db.sql("UPDATE f1_race_entries SET agent_position=?, agent_finished=?, agent_time=? WHERE race_id=? AND player_id=? AND agent")
+                    .params(finished ? p.position() : null, finished, finished ? time : null, raceId, p.playerId()).update();
+        }
     }
 
     public List<F1RaceResultService.Result> results(UUID raceId) {

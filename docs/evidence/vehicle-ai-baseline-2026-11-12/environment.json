@@ -1,0 +1,127 @@
+{
+  "collectedAt": "2026-11-12T01:54:21.052Z",
+  "os": {
+    "platform": "win32",
+    "release": "10.0.26200",
+    "version": "Windows 11 Enterprise"
+  },
+  "cpu": {
+    "model": "Intel(R) Core(TM) Ultra 7 155H",
+    "logicalCores": 22
+  },
+  "ramGiB": 31.5,
+  "gpu": {
+    "name": "NVIDIA GeForce RTX 4050 Laptop GPU",
+    "vramMiB": 6141,
+    "driver": "591.74"
+  },
+  "nvidiaSmiCudaVersion": "13.1",
+  "pytorch": {
+    "torch": "2.6.0+cu124",
+    "cuda": "12.4",
+    "cudaAvailable": true,
+    "device": "NVIDIA GeForce RTX 4050 Laptop GPU"
+  },
+  "hunyuan": {
+    "repo": "Hunyuan3D-2",
+    "commit": "f8db63096c8282cb27354314d896feba5ba6ff8a",
+    "model": "Hunyuan3D-2mv",
+    "subfolder": "hunyuan3d-dit-v2-mv-turbo",
+    "checkpoint": {
+      "file": "Hunyuan3D-2mv/hunyuan3d-dit-v2-mv-turbo/model.fp16.safetensors",
+      "bytes": 4930777530,
+      "sha256": "172d7a989b99f66af760da0080d8c6f6350c72609536cf0c55b87a4afa574e45"
+    }
+  },
+  "settings": {
+    "LOW_VRAM": {
+      "value": "true",
+      "source": ".env → LocalWorkerLauncher"
+    },
+    "STEPS": {
+      "value": "5",
+      "source": "worker default (config.py)"
+    },
+    "OCTREE": {
+      "value": "256",
+      "source": "worker default (config.py)"
+    },
+    "GUIDANCE": {
+      "value": "5.0",
+      "source": "worker default (config.py)"
+    },
+    "MAX_FACES": {
+      "value": "40000",
+      "source": "worker default (config.py)"
+    },
+    "SEED": {
+      "value": "1234",
+      "source": "worker default (config.py)"
+    },
+    "SEED_PER_INPUT": {
+      "value": "true",
+      "source": "worker default (config.py)"
+    },
+    "CHUNKS": {
+      "value": "8000",
+      "source": "worker default (config.py)"
+    },
+    "PHOTO_SEGMENTER": {
+      "value": "auto",
+      "source": "worker default (config.py)"
+    },
+    "INCLUDE_COLOR": {
+      "value": "True",
+      "source": "worker default (config.py)"
+    }
+  },
+  "launcherPassThrough": [
+    "LOW_VRAM",
+    "MAX_FACES",
+    "MAX_WIDTH_RATIO",
+    "LOG_LEVEL",
+    "HF_HOME",
+    "HY3DGEN_MODELS",
+    "U2NET_HOME"
+  ],
+  "seedPolicy": "SEED_PER_INPUT=true: 입력 checksum · 설정으로 seed 를 정한다 (같은 입력 = 같은 seed)",
+  "workers": 1,
+  "workerProviderFromLog": {
+    "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU",
+    "provider": "hunyuan"
+  },
+  "ollamaRunning": true,
+  "ollamaLoadedModels": [
+    "hf.co/DevQuasar/kakaocorp.kanana-1.5-8b-instruct-2505-GGUF:Q4_K_M",
+    "bge-m3:latest"
+  ],
+  "backendCommit": "35f83d1c47891e4316c8541cc78603c17bd08854",
+  "measurement": {
+    "backendStartedAt": "2026-11-12T01:41:31Z",
+    "workerLaunchedAt": "2026-11-12T01:42:47.997Z",
+    "modelLoad": {
+      "startedAt": "2026-11-12T01:42:59.481Z",
+      "readyAt": "2026-11-12T01:44:08.197Z",
+      "seconds": 68.7,
+      "source": "worker log (providers.hunyuan loading → pipeline ready)"
+    },
+    "runs": {
+      "baseline-run-1": "환경 실패 (업로드 PUT 404 × 10, 로컬 오브젝트 스토리지 버킷 없음) — 작업 접수 전이라 집계 제외",
+      "baseline-run-2": "측정 실행 (2026-11-12T01:43:28Z ~ 01:52:39Z)",
+      "baseline-run-3": "Commons 공개 이미지 12샘플 (워커 재기동 뒤, 첫 작업 cold) 2026-11-12T02:20:41.973Z ~ 2026-11-12T02:31:01.837Z"
+    },
+    "backend": "이 worktree 백엔드 local 프로필 · 포트 8091 · 새 로컬 DB seoulisland_baseline1112 (같은 postgres 컨테이너) · 로컬 s3mock · GENERATION_COST_COINS=0",
+    "workerCode": "app.worker.autostart-dir=C:/S15P31B206/ai-worker (venv 가 그 폴더에만 있음). 실행 직전 `git diff --quiet origin/develop -- ai-worker` 와 untracked 없음 확인 → develop 35f83d1c4 의 ai-worker 와 같음",
+    "fakeProvider": "사용 안 함. local 프로필 LocalWorkerPreflight 가 provider=hunyuan 만 허용 (로그: AI Worker 사전 점검 통과 provider=hunyuan). 모든 성공 줄 metadata.provider=hunyuan",
+    "gpuSharing": "Ollama 서버(11434) 켜짐. 다른 프로세스가 작업 사이마다 kanana-1.5-8b(Q4_K_M) · bge-m3 를 다시 올렸고, 워커 gpu_share 가 생성마다 내림 (10작업 중 9번 로그). 시간에 섞인 오염 요인 · run-3 에서도 12작업 중 9번 gpu_share 가 Ollama 모델을 내림",
+    "gpuSampler": "baseline.mjs gpu-sample (nvidia-smi 1초 간격, GPU 전체 값 — 프로세스별 아님. 브라우저 등 다른 프로세스 포함)",
+    "seed": "SEED_PER_INPUT=true → seed 는 입력 checksum · 설정에서 결정 (raw-results.json 줄마다 seed · buildId)",
+    "modelLoadSecondLaunch": {
+      "startedAt": "2026-11-12T02:20:41.758Z",
+      "readyAt": "2026-11-12T02:21:36.776Z",
+      "seconds": 55,
+      "source": "worker log (재기동)"
+    },
+    "commonsData": "11-08 manifest 출처 17장을 같은 제목 · 같은 폭(단일 1024px, 쌍 360px 썸네일)으로 다시 받음 (사용자 승인). 13장 sha256 이 11-08 과 같고 4장(c05 · c11 · pair-s6-04 · pair-s4-02)은 다른 바이트. 번호판이 읽히는 3장(pair-s3-14 · s4-02 · s6-02)은 제외. 이미지는 Git 밖"
+  }
+}

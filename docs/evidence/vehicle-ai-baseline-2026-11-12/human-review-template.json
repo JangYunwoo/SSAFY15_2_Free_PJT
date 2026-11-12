@@ -1,0 +1,209 @@
+{
+  "version": 1,
+  "instructions": "샘플마다 1~5점(1 매우 나쁨 · 5 매우 좋음). 치명적 결함은 해당하는 것만 critical 배열에. 모델 내부 정보(본체 종류 · fallback)는 평가 전에 보지 않는다.",
+  "questions": {
+    "GAME_DESIGN": [
+      [
+        "looksLikeCar",
+        "자동차로 보이나"
+      ],
+      [
+        "keepsOriginalFeatures",
+        "원본 특징 유지"
+      ],
+      [
+        "naturalProportions",
+        "비율 자연스러움"
+      ],
+      [
+        "noBrokenParts",
+        "바퀴·창문·차체 깨짐 없음"
+      ],
+      [
+        "wantInGame",
+        "게임에 넣고 싶나"
+      ],
+      [
+        "overall",
+        "전체 만족도"
+      ]
+    ],
+    "REALISTIC_PHOTO": [
+      [
+        "similarToOriginal",
+        "원본과 비슷"
+      ],
+      [
+        "naturalShape",
+        "형태 자연스러움"
+      ],
+      [
+        "visibleSideFeatures",
+        "보이는 면 색상·특징 유지"
+      ],
+      [
+        "hiddenSidesNatural",
+        "반대편·뒤쪽 자연스러움"
+      ],
+      [
+        "realisticMaterial",
+        "재질 사실적"
+      ],
+      [
+        "overall",
+        "전체 만족도"
+      ]
+    ]
+  },
+  "criticalDefects": [
+    [
+      "NOT_A_CAR",
+      "자동차로 안 보임"
+    ],
+    [
+      "MELTED_OR_TORN",
+      "녹거나 찢어짐"
+    ],
+    [
+      "WHEEL_ERROR",
+      "바퀴 위치·개수 오류"
+    ],
+    [
+      "SEVERE_ASYMMETRY",
+      "심각한 좌우 비대칭"
+    ],
+    [
+      "DIFFERENT_VEHICLE",
+      "원본과 전혀 다른 차량"
+    ],
+    [
+      "TOY_LIKE_FOR_PHOTO",
+      "실사인데 장난감 같음"
+    ],
+    [
+      "GAME_STYLE_MISMATCH",
+      "게임 모드인데 게임 디자인과 심하게 불일치"
+    ]
+  ],
+  "csvColumns": [
+    "raterId",
+    "sampleId",
+    "mode",
+    "looksLikeCar",
+    "keepsOriginalFeatures",
+    "naturalProportions",
+    "noBrokenParts",
+    "wantInGame",
+    "overall",
+    "similarToOriginal",
+    "naturalShape",
+    "visibleSideFeatures",
+    "hiddenSidesNatural",
+    "realisticMaterial",
+    "critical",
+    "notes"
+  ],
+  "acceptance": {
+    "minSamples": 30,
+    "minRaters": 3,
+    "satisfiedScore": 4,
+    "satisfiedShare": 0.8,
+    "minMeanOverall": 4,
+    "maxCriticalShare": 0.1,
+    "maxFailureRate": 0.05,
+    "maxWarmP95Sec": 120,
+    "glbStructureShare": 1,
+    "criticalConfirmVotes": 2
+  },
+  "example": {
+    "version": 1,
+    "raterId": "rater-1",
+    "reviews": []
+  },
+  "samples": [
+    {
+      "sampleId": "G-syn-colourful",
+      "mode": "GAME_DESIGN"
+    },
+    {
+      "sampleId": "G-syn-colourful-right",
+      "mode": "GAME_DESIGN"
+    },
+    {
+      "sampleId": "G-syn-outline",
+      "mode": "GAME_DESIGN"
+    },
+    {
+      "sampleId": "G-syn-solid-red",
+      "mode": "GAME_DESIGN"
+    },
+    {
+      "sampleId": "G-syn-solid-red-right",
+      "mode": "GAME_DESIGN"
+    },
+    {
+      "sampleId": "P-syn-red-car",
+      "mode": "REALISTIC_PHOTO"
+    },
+    {
+      "sampleId": "P-syn-yellow-stripe",
+      "mode": "REALISTIC_PHOTO"
+    },
+    {
+      "sampleId": "P-syn-blue-highlight-shadow",
+      "mode": "REALISTIC_PHOTO"
+    },
+    {
+      "sampleId": "P-syn-green-on-orange",
+      "mode": "REALISTIC_PHOTO"
+    },
+    {
+      "sampleId": "P-syn-small-car",
+      "mode": "REALISTIC_PHOTO"
+    },
+    {
+      "sampleId": "P-cms-c02",
+      "mode": "REALISTIC_PHOTO"
+    },
+    {
+      "sampleId": "P-cms-c04",
+      "mode": "REALISTIC_PHOTO"
+    },
+    {
+      "sampleId": "P-cms-c05",
+      "mode": "REALISTIC_PHOTO"
+    },
+    {
+      "sampleId": "P-cms-c06",
+      "mode": "REALISTIC_PHOTO"
+    },
+    {
+      "sampleId": "P-cms-c08",
+      "mode": "REALISTIC_PHOTO"
+    },
+    {
+      "sampleId": "P-cms-c07",
+      "mode": "REALISTIC_PHOTO"
+    },
+    {
+      "sampleId": "P-cms-s6-04",
+      "mode": "REALISTIC_PHOTO"
+    },
+    {
+      "sampleId": "G-cms-c09",
+      "mode": "GAME_DESIGN"
+    },
+    {
+      "sampleId": "G-cms-c10",
+      "mode": "GAME_DESIGN"
+    },
+    {
+      "sampleId": "G-cms-c11",
+      "mode": "GAME_DESIGN"
+    },
+    {
+      "sampleId": "P-cms-pair-nash600",
+      "mode": "REALISTIC_PHOTO"
+    }
+  ]
+}

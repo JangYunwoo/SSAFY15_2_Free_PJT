@@ -97,7 +97,28 @@ export function FishDexMilestones({ milestones }) {
   </ul>;
 }
 
-function FishDex({ engine }) {
+export function FishWaterFilters({ value, onChange }) {
+  const { t } = useI18n();
+  return <div className="fishdex-zones fishdex-waters" role="group" aria-label={t('fishDexWater')}>
+    {['', 'SEA', 'FRESH'].map((code) => <button key={code} type="button" aria-pressed={value === code}
+      onClick={() => onChange(value === code ? '' : code)}>{code ? water(t, code) : t('fishDexAllWaters')}</button>)}
+  </div>;
+}
+
+/** 지역별 수집 현황을 눌러 같은 지역의 물고기만 확인한다. */
+export function FishZoneFilters({ zones, value, onChange }) {
+  const { t } = useI18n();
+  return <div className="fishdex-zones" role="group" aria-label={t('fishDexZone')}>
+    <button type="button" aria-pressed={!value} onClick={() => onChange('')}>{t('fishDexAllZones')}</button>
+    {Object.entries(zones || {}).map(([code, z]) => <button key={code} type="button"
+      aria-pressed={value === code} className={z.total > 0 && z.obtained >= z.total ? 'done' : ''}
+      onClick={() => onChange(value === code ? '' : code)}>
+      {z.name} <small>{z.obtained}/{z.total}</small>
+    </button>)}
+  </div>;
+}
+
+export function FishDex({ engine }) {
   const { language, t } = useI18n();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -125,24 +146,12 @@ function FishDex({ engine }) {
         <span className="fishdex-bar"><i style={{ width: `${total.pct}%` }} /></span>
         <small>{total.pct}%</small>
       </div>
-      <div className="fishdex-zones" role="list" aria-label={t('fishDexZoneRates')}>
-        {Object.entries(data.zones || {}).map(([code, z]) => (
-          <span key={code} role="listitem" className={z.obtained >= z.total ? 'done' : ''}>{z.name} {z.obtained}/{z.total}</span>
-        ))}
-      </div>
+      <FishZoneFilters zones={data.zones} value={filter.zone} onChange={(zone) => { sfx.click(); setFilter((f) => ({ ...f, zone })); }} />
+      <FishWaterFilters value={filter.water} onChange={(water) => { sfx.click(); setFilter((f) => ({ ...f, water })); }} />
       <div className="fishdex-filters">
         <select aria-label={t('fishDexGrade')} value={filter.grade} onChange={set('grade')}>
           <option value="">{t('fishDexAllGrades')}</option>
           {GRADES.map((g) => <option key={g} value={g}>{g} {grade(t, g)}</option>)}
-        </select>
-        <select aria-label={t('fishDexZone')} value={filter.zone} onChange={set('zone')}>
-          <option value="">{t('fishDexAllZones')}</option>
-          {Object.entries(data.zones || {}).map(([code, z]) => <option key={code} value={code}>{z.name}</option>)}
-        </select>
-        <select aria-label={t('fishDexWater')} value={filter.water} onChange={set('water')}>
-          <option value="">{t('fishDexAllWaters')}</option>
-          <option value="SEA">{water(t, 'SEA')}</option>
-          <option value="FRESH">{water(t, 'FRESH')}</option>
         </select>
         <select aria-label={t('fishDexKind')} value={filter.kind} onChange={set('kind')}>
           <option value="">{t('fishDexAllKinds')}</option>
@@ -157,6 +166,7 @@ function FishDex({ engine }) {
           {SORTS.map((s) => <option key={s.id} value={s.id}>{lbl(t, `fishDexSort_${s.id}`, s.label)}</option>)}
         </select>
       </div>
+      <small role="status" aria-live="polite">{t('fishDexSpecies', { count: shown.length })}</small>
       {!shown.length && <p className="phone-empty">{t('fishDexNoMatch')}</p>}
       <div className="fishdex-grid" role="list" aria-label={t('fishDexList')}>
         {shown.map((s) => (
@@ -165,7 +175,8 @@ function FishDex({ engine }) {
             <span className="fishdex-grade" style={{ background: GRADE_COLOR[s.grade] }}>{s.grade}</span>
             <FishPicture species={s} />
             <b>{fishName(s, language)}</b>
-            <small>{s.obtained ? t('fishDexCardBest', { cm: s.bestCm, count: s.count }) : hint(s, data.zones, t, language)}</small>
+            <small className="fishdex-habitat" title={(s.zones || []).map((z) => data.zones?.[z]?.name || z).join(' · ')}>{water(t, s.water)} · {(s.zones || []).map((z) => data.zones?.[z]?.name || z).join(' · ')}</small>
+            {s.obtained && <small>{t('fishDexCardBest', { cm: s.bestCm, count: s.count })}</small>}
           </button>
         ))}
       </div>

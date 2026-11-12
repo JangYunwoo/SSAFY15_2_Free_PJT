@@ -32,6 +32,8 @@ final class Resident {
     String status;
     /** 차에 탄 내 캐릭터를 숨길지 (차량과 이름표는 계속 보임) */
     boolean riderHidden;
+    /** hello.skip 에 "fishing": 다른 사람 낚시 단계 중계를 받지 않는 접속 (쓰지 않는 시민 실행기 · 메시지 수를 줄여 압축 해제 부담을 던다) */
+    boolean skipFishing;
     long awaySince;
     /** 마지막으로 WS ping 을 보낸 시각 */
     long lastPing;

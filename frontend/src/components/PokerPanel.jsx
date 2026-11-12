@@ -19,6 +19,7 @@ export default function PokerPanel({ engine, onBackToGames }) {
   const { t } = useI18n();
   const [room, setRoom] = useState(null), [rooms, setRooms] = useState([]);
   const [name, setName] = useState(''), [amount, setAmount] = useState('4');
+  const [multiplier, setMultiplier] = useState(null);
   const [busy, setBusy] = useState(false), [loading, setLoading] = useState(true), [error, setError] = useState('');
   const flight = useRef(false), pollFlight = useRef(false), active = useRef(true), current = useRef(null), generation = useRef(0), pollError = useRef(false);
   const accept = (value) => {
@@ -46,6 +47,8 @@ export default function PokerPanel({ engine, onBackToGames }) {
     return () => { active.current = false; clearInterval(timer); if (current.current) void pokerApi.closeWindow(current.current.id, windowId).catch(() => {}); };
   }, []);
   useEffect(() => { if (room?.actions) setAmount(String(Math.min(room.actions.min, room.actions.max))); }, [room?.revision, room?.id]);
+  useEffect(() => { setMultiplier(null); }, [room?.id]);
+  const selectedAmount = multiplier === null ? amount : String((room?.actions?.minimumBet ?? 0) * multiplier);
   const perform = async (work, leave = false) => {
     if (flight.current) return;
     flight.current = true; generation.current++; pollError.current = false; setBusy(true); setError('');
@@ -58,5 +61,5 @@ export default function PokerPanel({ engine, onBackToGames }) {
     } finally { flight.current = false; if (active.current) setBusy(false); }
   };
   const backToGames = () => room ? perform(() => leaveCardroom(async () => { await pokerApi.leave(room.id); accept(null); }, onBackToGames), true) : onBackToGames?.();
-  return <PokerTableView {...{ room, rooms, name, setName, rounds, setRounds, buyIn, setBuyIn, amount, setAmount, busy, loading, error, perform, act: kind => perform(() => pokerApi.action(room.id, room.revision, kind, kind === 'raise' ? Number(amount) : undefined)), accept: value => { if(current.current?.id === value?.id) accept(value); }, engine, onBackToGames, backToGames }} />;
+  return <PokerTableView {...{ room, rooms, name, setName, rounds, setRounds, buyIn, setBuyIn, amount: selectedAmount, setAmount: value => { setMultiplier(null); setAmount(value); }, multiplier, setMultiplier, busy, loading, error, perform, act: kind => perform(() => pokerApi.action(room.id, room.revision, kind, kind === 'raise' ? Number(selectedAmount) : undefined)), accept: value => { if(current.current?.id === value?.id) accept(value); }, engine, onBackToGames, backToGames }} />;
 }

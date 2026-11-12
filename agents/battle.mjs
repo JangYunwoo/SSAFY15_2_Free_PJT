@@ -2,15 +2,16 @@
 //  배틀그라운드 상주 (작업지시 3번 "배틀그라운드 상시 매칭 인원" · "실력 성장")
 //
 //  홍대 놀이터 배틀로얄 앞까지 걸어가서 → 서버 상주 방(공개 빠른 매칭 방)에 실제로 앉는다 (준비 완료).
-//  사람이 빠른 매칭을 누르면 상주 방에 먼저 들어오고, 사람이 준비하면 방장을 기다리지 않고 시작한다 (서버).
+//  사람이 빠른 매칭을 누르면 상주 방에 먼저 들어오고, 방장(처음 들어온 사람)이 시작을 누르면 시작한다 (서버).
 //  경기 중 내 자리는 FPS 워커가 내 숙련도(반응 · 조준 · 사격 리듬)로 움직이고, 끝난 성적으로 서버가 숙련도를 바꾼다.
-//  사람이 오래 안 오면(8분) 일어나서 다른 콘텐츠로 순환, 경기가 끝나면 나간다 (가끔 한 판 더 기다림).
+//  사람 없이 10분이 지나면 서버가 에이전트끼리 가상 경기를 돌리고 방을 비운다 (결과는 GET me 의 finished · simulated).
+//  그래도 끝나지 않으면(12분, 사람이 있으면 계속 기다림) 일어나서 다른 콘텐츠로 순환, 경기가 끝나면 나간다.
 //  상태(대기 · 매칭 · 경기 중 · 끝 · 다시 대기)는 life.state 로 하트비트에 남아 관리자 화면에 보인다.
 // ============================================================
 
 export const BATTLE_SPOT = 'hongdaePark';
 const BASE = '/api/v1/survival/battle/agent';
-const WAIT_MAX_MS = 8 * 60_000;
+const WAIT_MAX_MS = 12 * 60_000;
 const PLAY_MAX_MS = 15 * 60_000;
 const POLL_MS = 4000;
 const REST_AFTER_FULL_MS = 20 * 60_000;
@@ -50,7 +51,7 @@ export class BattleResident {
     const prevPlace = life.wander?.place;
     if (life.wander) life.wander.place = 'mini:battleroyale'; // 같은 놀이터 사람 화면: 게임장 안에 있음
     let phase = seat.json?.phase ?? 'waiting', result = null;
-    const waitUntil = this.now() + WAIT_MAX_MS;
+    let waitUntil = this.now() + WAIT_MAX_MS;
     let playUntil = 0;
     try {
       this.log(`🎯 배틀 상주 방에 앉음 (사람 ${seat.json?.humans ?? 0} · 에이전트 ${seat.json?.agents ?? 1})`);
@@ -65,6 +66,7 @@ export class BattleResident {
         const me = await this.api('GET', `${BASE}/me`).catch(() => null);
         if (!me || me.status === 204 || !me.ok) { phase = playUntil ? 'finished' : 'gone'; break; } // 사람에게 자리를 비켜 줌 · 방이 사라짐
         phase = me.json?.phase ?? phase;
+        if (phase === 'waiting' && Number(me.json?.humans) > 0) waitUntil = this.now() + WAIT_MAX_MS; // 사람이 있으면 방장이 시작할 때까지
         if (phase === 'finished') result = me.json;
       }
     } finally {
@@ -76,7 +78,7 @@ export class BattleResident {
     if (result || playUntil) {
       const placement = Number(result?.placement) || 0;
       this.last = { played: true, placement, kills: Number(result?.kills) || 0 };
-      return { summary: `배틀로얄 한 판${placement ? ` ${placement}등` : ''} (킬 ${this.last.kills})`, count: 1,
+      return { summary: `배틀로얄 ${result?.simulated ? '에이전트끼리 ' : ''}한 판${placement ? ` ${placement}등` : ''} (킬 ${this.last.kills})`, count: 1,
         serverProof: { battle: true, placement, kills: this.last.kills }, worldProof: { place: 'mini:battleroyale' } };
     }
     this.last = { played: false, reason: phase === 'gone' ? 'yielded' : 'no_humans' };

@@ -21,6 +21,15 @@ export interface PodiumEntry {
   time: string;
   /** The player's driver: tagged in the lower-third and given a close-up. */
   isPlayer?: boolean;
+  /** 섬 생김새: 있으면 podiumAvatars 가 그 옷을 입힌다 */
+  look?: unknown;
+}
+
+/** 섬 캐릭터 (game/character.js Avatar): 관절 이름은 그쪽 그대로 */
+export interface DressAvatar {
+  root: THREE.Object3D;
+  torso?: THREE.Object3D;
+  joints: Record<string, THREE.Object3D | undefined>;
 }
 
 /** Sound cues the game plays: crowd cheer swells, the champagne cork. */
@@ -159,6 +168,8 @@ export class PodiumCeremony {
   time = 0;
   private readonly owned: { dispose(): void }[] = [];
   private readonly figures: Figure[] = [];
+  /** 섬 옷을 입힌 선수: (슈트 몸 관절, 캐릭터 관절) 짝 */
+  private readonly dressed = new Map<number, [THREE.Object3D, THREE.Object3D][]>();
   /** Local z of the step row (front of the deck is -depth/2). */
   private readonly stepZ: number;
   private readonly deckY = DECK_BOTTOM + DECK_THICK;
@@ -255,6 +266,8 @@ export class PodiumCeremony {
     cue(SPRAY[0], 'pop');
     cue(SPRAY[0] + 0.15, 'cheer');
     this.figures.forEach((f, k) => this.animateFigure(f, k, T));
+    for (const pairs of this.dressed.values())
+      for (const [from, to] of pairs) to.rotation.set(-from.rotation.x, from.rotation.y, -from.rotation.z, from.rotation.order);
     this.group.updateMatrixWorld(true);
 
     // Champagne: each bottle sprays along its neck.
@@ -279,6 +292,43 @@ export class PodiumCeremony {
 
   skip(): void {
     this.time = PODIUM_DURATION;
+  }
+
+  /**
+   * 섬 옷 입히기: k 번째 선수의 슈트 몸을 숨기고 섬 캐릭터를 그 자리에 세운다. 걷기 · 점프 · 팔 동작은 숨긴 슈트 몸의 관절을
+   * 매 프레임 따라 한다 (섬 캐릭터는 +z, 슈트 몸은 -z 를 봐서 반 바퀴 돌린 묶음에 넣고 x · z 회전을 뒤집고 좌우를 바꾼다).
+   * 샴페인 병은 캐릭터 손으로 옮긴다.
+   */
+  dress(k: number, avatar: DressAvatar): void {
+    const f = this.figures[k];
+    if (!f || this.dressed.has(k)) return;
+    const keep = new Set<THREE.Object3D>([f.trophy, f.bottle]);
+    const kept = (o: THREE.Object3D): boolean => {
+      for (let p: THREE.Object3D | null = o; p; p = p.parent) if (keep.has(p)) return true;
+      return false;
+    };
+    f.root.traverse((o) => {
+      if (o instanceof THREE.Mesh && !kept(o)) o.visible = false;
+    });
+    const turn = new THREE.Group();
+    turn.rotation.y = Math.PI;
+    turn.add(avatar.root);
+    avatar.root.traverse((o) => {
+      if (o instanceof THREE.Mesh) o.castShadow = true;
+    });
+    f.root.add(turn);
+    const hand = avatar.joints.handL;
+    if (hand) {
+      hand.add(f.bottle);
+      f.bottle.position.set(0, 0, 0);
+    }
+    const J = avatar.joints;
+    const pairs: [THREE.Object3D, THREE.Object3D | undefined][] = [
+      [f.legL, J.legR], [f.legR, J.legL], [f.kneeL, J.kneeR], [f.kneeR, J.kneeL],
+      [f.armL, J.armR], [f.armR, J.armL], [f.elbowL, J.elbowR], [f.elbowR, J.elbowL],
+      [f.head, J.head], [f.spine, avatar.torso],
+    ];
+    this.dressed.set(k, pairs.filter((p): p is [THREE.Object3D, THREE.Object3D] => !!p[1]));
   }
 
   dispose(): void {

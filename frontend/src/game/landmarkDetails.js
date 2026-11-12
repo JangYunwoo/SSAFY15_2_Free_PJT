@@ -10,6 +10,7 @@ import { gardenShapes } from './roseGarden.js';
 import { signTexture } from './textures.js';
 import { ddpClear, DDP_ROSE_BEDS } from './ddpBuilding.js';
 import { createWavingFlagGeometry } from './wavingFlag.js';
+import { buildGoldTower, buildMokdongApartments } from './residentialLandmarkDesign.js';
 
 const WIN = '#b9e2f5';
 // 글씨판 (판 크기 w×h · 글씨 크기는 판 높이에 맞춤)
@@ -267,31 +268,8 @@ export function gangnamTower({ M, add }) {
   for (let i = 0; i < 4; i++) M.box(0.45, 0.04, 0.3, i % 2 ? '#ffffff' : '#ff8fa3', -0.85 + i * 0.5, 0.9, 0.95, 0, -0.3, 0);
 }
 
-// ── 63빌딩: 금빛 유리, 앞이 좁은 사다리꼴 평면 한 덩어리 · 층 띠 · 꼭대기 계단식 + 안테나 ──
-export function b63Building({ M }) {
-  const plan = (back, front, d) => { const s = new THREE.Shape(); s.moveTo(-back / 2, d / 2); s.quadraticCurveTo(0, d / 2 + 0.12, back / 2, d / 2); s.lineTo(front / 2, -d / 2); s.quadraticCurveTo(0, -d / 2 - 0.18, -front / 2, -d / 2); s.closePath(); return s; };
-  const prism = (back, front, d, h) => new THREE.ExtrudeGeometry(plan(back, front, d), { depth: h, bevelEnabled: false, curveSegments: 6 }).toNonIndexed();
-  // 아래 → 위 세 단 (실제 63빌딩처럼 위로 갈수록 뒤쪽이 계단처럼 줄어듦) · 모양은 x-y 평면 · 세우면 앞(-y)이 +z 쪽
-  let y = 0.25;
-  for (const [back, front, d, h, c] of [[2.6, 1.9, 1.6, 7.0, '#e8bf55'], [2.2, 1.65, 1.4, 5.0, '#eac45e'], [1.75, 1.35, 1.1, 3.4, '#ecc966']]) {
-    M.geom(prism(back, front, d, h), c, 0, y, 0, 0, 1, 1, 1, -Math.PI / 2);
-    for (let k = 0.5; k < h; k += 0.5) M.geom(prism(back + 0.04, front + 0.04, d + 0.04, 0.04), '#b98f2a', 0, y + k, 0, 0, 1, 1, 1, -Math.PI / 2);
-    for (const sg of [-1, 1]) M.box(0.1, h, 0.1, '#fbe7a6', sg * front * 0.48, y + h / 2, d / 2 + 0.05); // 앞 모서리 반짝임
-    M.geom(prism(back + 0.08, front + 0.08, d + 0.08, 0.1), '#c99f3a', 0, y + h, 0, 0, 1, 1, 1, -Math.PI / 2); // 단 띠
-    // 밤 야경: 층 띠 사이 창 줄 (앞 · 뒤 면 · 볼록한 면을 따라) → 노을이 지면 창마다 켜짐 (city.js Merger.glow)
-    for (let k = 0.25; k < h - 0.1; k += 0.5) for (const [wd, bulge, sz] of [[front, 0.09, 1], [back, 0.06, -1]]) {
-      const n = Math.max(2, Math.floor((wd - 0.25) / 0.3));
-      for (let i = 0; i < n; i++) {
-        const x = (i - (n - 1) / 2) * 0.3, zf = sz * (d / 2 + bulge * (1 - (2 * x / wd) ** 2) + 0.015);
-        M.glow(0.2, 0.28, 0.03, '#d6a947', x, y + k, zf, -sz * Math.atan(bulge * 8 * x / (wd * wd)));
-      }
-    }
-    y += h;
-  }
-  M.geom(prism(1.2, 0.95, 0.75, 0.55), '#c99f3a', 0, y, 0, 0, 1, 1, 1, -Math.PI / 2);
-  M.cyl(0.04, 0.05, 1.4, '#ffffff', 0, y + 1.25, 0, 6); M.sphere(0.07, '#ff4a3a', 0, y + 2.0, 0);
-  M.box(2.9, 0.25, 1.9, '#e9e1cd', 0, 0.12, 0); // 받침
-}
+// ── 63빌딩: 상단으로 좁아지는 금빛 유리 외관 ──
+export function b63Building(ctx) { buildGoldTower(ctx); }
 
 // ── 국회의사당: 두 단 기단 · 정면 큰 계단 · 네 면을 두른 네모 열주 24개(주춧돌 · 머리 받침) · 안쪽 벽 창 두 줄(밤 야경)
 //    · 두꺼운 처마 지붕 · 계단식 돔 받침 · 열주 두른 드럼 · 청동 녹색 돔(갈빗살 · 꼭대기 탑) · 해태상 둘 · 태극기 · 국회 깃발 ──
@@ -381,28 +359,8 @@ export function assemblyHall({ M, add, world, l }) {
   });
 }
 
-// ── 목동 아파트: 동마다 베란다 줄 · 창 · 옥상 기계실 · 동 번호 + 앞 놀이터 ──
-export function mokdongApts({ M, add }) {
-  for (let i = 0; i < 3; i++) {
-    const x = -1.8 + i * 1.8, h = 7.5 + i * 0.6;
-    M.box(1.2, h, 1.0, '#f4f1e8', x, h / 2, -0.4);
-    for (let f = 0; f < Math.floor((h - 0.6) / 0.5); f++) {
-      const y = 0.6 + f * 0.5;
-      M.box(1.24, 0.06, 0.16, '#e6e0d2', x, y, 0.16); // 베란다 바닥
-      M.box(1.22, 0.12, 0.02, '#cfd9e2', x, y + 0.1, 0.24); // 난간
-      for (const dx of [-0.3, 0.3]) M.glow(0.36, 0.3, 0.03, WIN, x + dx, y + 0.24, 0.1); // 층마다 베란다 창 (밤 야경 · city.js Merger.glow)
-      if (f % 2 === 0) for (const sx of [-1, 1]) M.glow(0.03, 0.26, 0.3, WIN, x + sx * 0.615, y + 0.24, -0.4); // 옆면 창 (한 층 걸러)
-    }
-    M.box(0.5, 0.45, 0.4, '#d8d2c4', x, h + 0.22, -0.5); // 옥상 기계실
-    board(add, `${10 + i}${i + 1}`, 0.5, 0.3, x, h - 0.45, 0.11, { bg: '#f4f1e8', fg: '#3f6f98' });
-  }
-  // 놀이터 (단지 앞)
-  M.box(1.4, 0.04, 0.8, '#f2cf86', 0, 0.02, 1.0);
-  M.box(0.08, 0.45, 0.08, '#e8413a', -0.35, 0.22, 0.8); M.box(0.3, 0.06, 0.3, '#e8413a', -0.35, 0.47, 0.8);
-  M.box(0.18, 0.04, 0.6, '#ffd23f', -0.35, 0.25, 1.1, 0, 0.6, 0); // 미끄럼틀
-  for (const x of [0.25, 0.55]) M.box(0.05, 0.55, 0.05, '#5bc0eb', x, 0.27, 1.0);
-  M.box(0.36, 0.05, 0.05, '#5bc0eb', 0.4, 0.55, 1.0); M.box(0.14, 0.03, 0.08, '#9b5de5', 0.4, 0.2, 1.0); // 그네
-}
+// ── 목동 아파트: 크림색 동별 외관 · 발코니 · 단지 조경 ──
+export function mokdongApts(ctx) { buildMokdongApartments(ctx); }
 
 // ── 가산디지털단지: 유리 커튼월 탑 셋 (세로 날개·층 띠) · 옥상 · G밸리 글씨 ──
 export function gasanTowers({ M, add }, towers) {

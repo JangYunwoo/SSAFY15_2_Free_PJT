@@ -25,6 +25,10 @@ final class BattleMatch {
     /** 상주 에이전트 방 (작업지시 3번): 에이전트가 실제 자리 · 준비 상태로 기다리다 사람이 들어오면 함께 시작 */
     boolean resident;
     long firstHumanAt;
+    /** 상주 방에 사람 없이 에이전트만 (2명 이상) 앉아 있기 시작한 시각 (0 = 아님). 가상 경기 타이머 */
+    long humanlessSince;
+    /** AI로 채우기 (방장이 정함, 0~7): 방장이 시작을 누르면 쉬는 에이전트를 이만큼 앉힌다 */
+    int aiFill;
     String lobbyMode="queue",roomName="그림 총 배틀로얄",visibility="public",joinCode,gameMode="solo";
     String difficulty="normal";
     BattleFpsBridge.Match fps;
@@ -86,6 +90,8 @@ final class BattleMatch {
         boolean alive=true,left,fire,bot,crouched,prone,sprintWanted,aim,autoAmmo,ready;
         /** 상주 에이전트 자리: 실제 에이전트 계정 · 경기 중에는 FPS 워커 두뇌가 이 에이전트의 숙련도(skill)로 움직인다 */
         boolean agent;
+        /** AI로 채우기로 앉은 에이전트 (경기가 끝나면 방에서 풀어 준다) */
+        boolean fill;
         Map<String,Object> skill;
         FireAim fireIntent;
         double lift,vaultReady;
@@ -134,12 +140,33 @@ final class BattleMatch {
     }
     synchronized void addPracticeBots(long now){addPracticeBots(now,null);}
     /** 상주 에이전트 앉히기: 실제 계정 id · 이름, 연결된 것으로 · 준비 완료. 경기 중 입력은 FPS 워커 두뇌(skill) */
-    synchronized void seatAgent(UUID id,String name,Map<String,Object> skill,long now){
+    synchronized void seatAgent(UUID id,String name,Map<String,Object> skill,long now){seatAgent(id,name,skill,null,now);}
+    /** look = 그 에이전트가 섬에서 입는 생김새 (사람과 같은 방식으로 화면에 보인다) */
+    synchronized Fighter seatAgent(UUID id,String name,Map<String,Object> skill,JsonNode look,long now){
         require(phase.equals("waiting")&&players.size()<8,"참가할 수 없는 방이에요");
-        if(players.containsKey(id)){Fighter p=players.get(id);if(!p.left)return;players.remove(id);}
-        Fighter fighter=new Fighter(id,name,null,null,now);fighter.bot=true;fighter.agent=true;fighter.ready=true;fighter.skill=skill;
+        if(players.containsKey(id)){Fighter p=players.get(id);if(!p.left)return p;players.remove(id);}
+        Fighter fighter=new Fighter(id,name,null,look,now);fighter.bot=true;fighter.agent=true;fighter.ready=true;fighter.skill=skill;
         if(gameMode.equals("team")){long one=players.values().stream().filter(p->!p.left&&p.team==1).count(),two=players.values().stream().filter(p->!p.left&&p.team==2).count();fighter.team=one<=two?1:2;}
-        players.put(id,fighter);if(host==null)host=id;rosterVersion++;
+        players.put(id,fighter);rosterVersion++; // 에이전트는 방장이 되지 않는다 (방장 = 처음 들어온 사람)
+        return fighter;
+    }
+    /** 아직 앉지 않은 AI로 채우기 자리 수 (빈자리까지만) */
+    int pendingFill(){
+        if(practice||!phase.equals("waiting"))return 0;
+        long seated=players.values().stream().filter(p->p.fill&&!p.left).count();
+        return (int)Math.max(0,Math.min(aiFill-seated,8-players.size()));
+    }
+    /** 방장이 AI로 채우기 수를 바꾼다. 줄이면 이미 앉은 채우기 에이전트를 내보낸다 (나간 id) */
+    synchronized List<UUID> setAiFill(UUID by,int count){
+        require(!practice,"연습 경기에서는 바꿀 수 없어요");
+        require(phase.equals("waiting"),"대기실에서만 바꿀 수 있어요");
+        require(Objects.equals(host,by),"방장만 바꿀 수 있어요");
+        require(count>=0&&count<=7,"AI는 0~7명까지 채울 수 있어요");
+        List<UUID> out=new ArrayList<>();
+        if(aiFill!=count){aiFill=count;rosterVersion++;}
+        List<Fighter> seated=players.values().stream().filter(p->p.fill&&!p.left).toList();
+        for(int i=seated.size()-1;i>=count;i--){players.remove(seated.get(i).id);out.add(seated.get(i).id);rosterVersion++;}
+        return out;
     }
     long humans(){return players.values().stream().filter(p->!p.bot&&!p.left).count();}
     long agentSeats(){return players.values().stream().filter(p->p.agent&&!p.left).count();}
@@ -180,7 +207,8 @@ final class BattleMatch {
         if(phase.equals("waiting")){players.remove(id);if(Objects.equals(host,id)||!players.containsKey(host))host=nextHost();rosterVersion++;}
         else {p.eliminationCause="leave";eliminate(p);resolveDeaths(now);if(Objects.equals(host,id))host=nextHost();}
     }
-    UUID nextHost(){return players.values().stream().filter(p->!p.left&&p.connected()).map(p->p.id).findFirst().orElseGet(()->players.values().stream().filter(p->!p.left).map(p->p.id).findFirst().orElse(null));}
+    /** 다음 방장: 들어온 순서대로 연결된 사람 → 연결이 끊긴 사람. 봇 · 에이전트는 방장이 되지 않는다 (사람이 없으면 null) */
+    UUID nextHost(){return players.values().stream().filter(p->!p.bot&&!p.left&&p.connected()).map(p->p.id).findFirst().orElseGet(()->players.values().stream().filter(p->!p.bot&&!p.left).map(p->p.id).findFirst().orElse(null));}
     synchronized void ready(UUID id,boolean ready){Fighter p=member(id);require(phase.equals("waiting")&&!p.left&&p.connected(),"연결된 대기실에서 준비를 바꿀 수 있어요");if(p.ready!=ready){p.ready=ready;rosterVersion++;}}
     synchronized void team(UUID id,int team){
         Fighter p=member(id);require(gameMode.equals("team"),"팀전에서만 팀을 바꿀 수 있어요");
@@ -213,15 +241,23 @@ final class BattleMatch {
     }
     boolean chatVisible(Map<String,Object> message,Fighter recipient){return ((Number)message.get("team")).intValue()==0||((Number)message.get("team")).intValue()==recipient.team;}
     static String cleanChat(String value){return value==null?"":Normalizer.normalize(value,Normalizer.Form.NFKC).strip().replaceAll("\\s+"," ");}
-    boolean teamsReady(){return !gameMode.equals("team")||players.values().stream().filter(p->!p.left).map(p->p.team).collect(java.util.stream.Collectors.toSet()).containsAll(Set.of(1,2));}
-    boolean canStart(){int minimum=manualStart?2:4;return phase.equals("waiting")&&players.size()>=minimum&&teamsReady()&&players.values().stream().allMatch(p->p.connected()&&!p.left&&(!manualStart||p.ready));}
-    String startReason(){
+    boolean teamsReady(){return teamsReady(0);}
+    /** extra = 시작할 때 더 앉을 에이전트 수 (적은 팀부터 채워지므로 빈 팀 수만큼이면 된다) */
+    boolean teamsReady(int extra){
+        if(!gameMode.equals("team"))return true;
+        Set<Integer> teams=players.values().stream().filter(p->!p.left).map(p->p.team).collect(java.util.stream.Collectors.toSet());
+        return 2-(int)Set.of(1,2).stream().filter(teams::contains).count()<=extra;
+    }
+    boolean canStart(){return canStart(0);}
+    boolean canStart(int extra){int minimum=manualStart?2:4;return phase.equals("waiting")&&players.size()+extra>=minimum&&teamsReady(extra)&&players.values().stream().allMatch(p->p.connected()&&!p.left&&(!manualStart||p.ready));}
+    String startReason(){return startReason(0);}
+    String startReason(int extra){
         if(!phase.equals("waiting"))return "이미 시작한 경기예요";
-        int minimum=manualStart?2:4;if(players.size()<minimum)return minimum+"명 이상 모이면 시작할 수 있어요";
-        if(!teamsReady())return "1팀과 2팀에 최소 1명씩 있어야 시작할 수 있어요";
+        int minimum=manualStart?2:4;if(players.size()+extra<minimum)return minimum+"명 이상 모이면 시작할 수 있어요";
+        if(!teamsReady(extra))return "1팀과 2팀에 최소 1명씩 있어야 시작할 수 있어요";
         if(players.values().stream().anyMatch(p->!p.connected()||p.left))return "참가자의 연결을 기다리고 있어요";
-        if(manualStart&&players.values().stream().anyMatch(p->!p.ready))return "모두 준비를 완료하면 방장이 시작할 수 있어요";
-        return "방장이 경기를 시작할 수 있어요";
+        if(manualStart&&players.values().stream().anyMatch(p->!p.ready))return "모두 준비되면 방장이 시작을 눌러 주세요";
+        return "모두 준비됐어요. 방장이 시작을 눌러 주세요";
     }
     synchronized void start(long now){
         require(canStart(),startReason());
@@ -342,7 +378,7 @@ final class BattleMatch {
         if(fps!=null&&(phase.equals("loading")||phase.equals("countdown"))){
             if(fps.loadingFailed||now>=fps.loadingDeadline||players.values().stream().anyMatch(p->!p.bot&&(p.left||!p.connected()))){
                 phase="waiting";startsAt=0;players.values().removeIf(p->p.left);if(host==null||!players.containsKey(host))host=nextHost();
-                for(Fighter p:players.values()){p.ready=false;p.hp=100;p.alive=true;stop(p);}rosterVersion++;
+                for(Fighter p:players.values()){p.ready=p.agent;p.hp=100;p.alive=true;stop(p);}rosterVersion++;
             }
             return;
         }
@@ -354,7 +390,7 @@ final class BattleMatch {
         }else for(Fighter p:expired)leave(p.id,now);
         int minimum=manualStart?2:4;
         if(phase.equals("countdown")&&(players.values().stream().filter(p->p.connected()&&!p.left).count()<minimum||manualStart&&players.values().stream().anyMatch(p->p.left||!p.connected()||!p.ready))){
-            phase="waiting";startsAt=0;loot.clear();clearBullets();players.values().removeIf(p->p.left);if(host==null||!players.containsKey(host)||!players.get(host).connected())host=nextHost();rosterVersion++;for(Fighter p:players.values()){p.alive=true;p.hp=100;p.ready=false;}return;
+            phase="waiting";startsAt=0;loot.clear();clearBullets();players.values().removeIf(p->p.left);if(host==null||!players.containsKey(host)||!players.get(host).connected())host=nextHost();rosterVersion++;for(Fighter p:players.values()){p.alive=true;p.hp=100;p.ready=p.agent;}return;
         }
         if(phase.equals("countdown")&&now>=startsAt){phase="playing";lastStep=startsAt;}
         if(fps!=null)return;
@@ -528,7 +564,7 @@ final class BattleMatch {
         result.putAll(lobbyDetails());if(joinCode!=null)result.put("joinCode",joinCode);return result;
     }
     Map<String,Object> lobbyDetails(){
-        var lobby=map("roomName",roomName,"lobbyMode",lobbyMode,"gameMode",gameMode,"visibility",visibility,"minPlayers",manualStart?2:4,"maxPlayers",8,"capacity",8,"connectedCount",players.values().stream().filter(Fighter::connected).count(),"readyCount",players.values().stream().filter(p->p.connected()&&p.ready&&!p.left).count(),"canStart",canStart(),"startReason",startReason(),"reconnectGraceSeconds",30);
+        var lobby=map("roomName",roomName,"lobbyMode",lobbyMode,"gameMode",gameMode,"visibility",visibility,"minPlayers",manualStart?2:4,"maxPlayers",8,"capacity",8,"connectedCount",players.values().stream().filter(Fighter::connected).count(),"readyCount",players.values().stream().filter(p->p.connected()&&p.ready&&!p.left).count(),"canStart",canStart(pendingFill()),"startReason",startReason(pendingFill()),"reconnectGraceSeconds",30,"aiFill",aiFill);
         if(fps!=null){lobby.put("combatEngine","fps");lobby.put("mapId",fps.mapId);lobby.put("loadingId",fps.loadingId);lobby.put("loadedCount",fps.loadedCount);lobby.put("loadingTotal",players.values().stream().filter(p->!p.bot).count());}
         return lobby;
     }

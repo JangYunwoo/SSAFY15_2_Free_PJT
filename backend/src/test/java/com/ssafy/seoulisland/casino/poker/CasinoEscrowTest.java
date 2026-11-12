@@ -30,6 +30,18 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = PostgresInitializer.class)
 class CasinoEscrowTest {
+    @Test void 대기중_변경은_예치금을_함께_바꾸고_잔액_부족시_모두_유지한다(){
+        PokerService service=service();var host=player(1000);var guest=player(300);
+        service.create(host,"기존",false,3,200);var table=service.rooms.values().iterator().next();service.join(guest,table.id);
+        assertThatThrownBy(()->service.settings(host,table.id,"변경",5,500)).isInstanceOf(ApiProblem.class);
+        assertThat(table.stack).isEqualTo(200);assertThat(coins(host)).isEqualTo(800);assertThat(coins(guest)).isEqualTo(100);
+        service.settings(host,table.id,"변경",5,100);
+        assertThat(table.stack).isEqualTo(100);assertThat(table.seats).allMatch(p->p.chips==100);
+        assertThat(coins(host)).isEqualTo(900);assertThat(coins(guest)).isEqualTo(200);
+        service.settings(host,table.id,"증액",1,200);
+        assertThat(table.stack).isEqualTo(200);assertThat(coins(host)).isEqualTo(800);assertThat(coins(guest)).isEqualTo(100);
+        service.leave(host,table.id);service.leave(guest,table.id);
+    }
     @Test void 예약_설정은_기존_냥_정산_뒤_반영되고_잔액이_부족하면_다음_세트에서_대기한다(){
         PokerService service=service();var host=player(1000);var guest=player(1000);var poor=player(300);
         service.create(host,"기존 방",false,1,200);var table=service.rooms.values().iterator().next();

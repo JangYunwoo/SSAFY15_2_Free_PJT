@@ -63,6 +63,11 @@ class IslandInterestTest {
         }
 
         Guest(double x, double z, boolean riderHidden) throws Exception {
+            this(x, z, riderHidden, Map.of());
+        }
+
+        /** hello 에 더 넣을 값 (예: skip) */
+        Guest(double x, double z, boolean riderHidden, Map<String, Object> extraHello) throws Exception {
             WebSocketSession s = mock(WebSocketSession.class);
             when(s.getId()).thenReturn(sid);
             when(s.isOpen()).thenReturn(true);
@@ -73,7 +78,9 @@ class IslandInterestTest {
                 return null;
             }).when(s).sendMessage(any());
             island.connect(s);
-            island.receive(sid, mapper.valueToTree(Map.of("t", "hello", "name", "g" + sid, "look", Map.of(), "x", x, "z", z, "riderHidden", riderHidden)));
+            Map<String, Object> hello = new java.util.HashMap<>(Map.of("t", "hello", "name", "g" + sid, "look", Map.of(), "x", x, "z", z, "riderHidden", riderHidden));
+            hello.putAll(extraHello);
+            island.receive(sid, mapper.valueToTree(hello));
             welcome = got.stream().filter(m -> "welcome".equals(m.path("t").stringValue())).findFirst().orElseThrow();
             id = welcome.path("you").stringValue();
             got.clear();
@@ -178,6 +185,42 @@ class IslandInterestTest {
         angler.move(0, 0, "shop:cafe");
         island.receive(angler.sid, mapper.valueToTree(Map.of("t", "fishing", "phase", "reel")));
         assertThat(watcher.got).noneMatch(m -> "fishing".equals(m.path("t").stringValue()));
+    }
+
+    @Test
+    @DisplayName("hello.skip 에 fishing 을 넣은 접속(시민 실행기)만 낚시 단계 중계를 받지 않고, 다른 사건은 그대로 받는다")
+    void 낚시_중계_건너뛰기() throws Exception {
+        Guest angler = new Guest(0, 0);
+        Guest viewer = new Guest(1, 0);
+        Guest runner = new Guest(2, 0, false, Map.of("skip", List.of("fishing")));
+        Guest odd = new Guest(3, 0, false, Map.of("skip", "fishing")); // 배열이 아니면 무시 (예전처럼 받음)
+        Guest other = new Guest(4, 0, false, Map.of("skip", List.of("emote", 7))); // fishing 이 없으면 무시
+        for (Guest g : List.of(angler, viewer, runner, odd, other)) {
+            g.got.clear();
+        }
+
+        island.receive(angler.sid, mapper.valueToTree(Map.of("t", "fishing", "phase", "wait")));
+        island.receive(angler.sid, mapper.valueToTree(Map.of("t", "emote", "e", "wave")));
+
+        java.util.function.Predicate<JsonNode> fishing = m -> "fishing".equals(m.path("t").stringValue())
+                && angler.id.equals(m.path("id").stringValue()) && "wait".equals(m.path("phase").stringValue());
+        java.util.function.Predicate<JsonNode> emote = m -> "emote".equals(m.path("t").stringValue()) && angler.id.equals(m.path("id").stringValue());
+        assertThat(viewer.got).anyMatch(fishing).anyMatch(emote);
+        assertThat(odd.got).anyMatch(fishing);
+        assertThat(other.got).anyMatch(fishing);
+        assertThat(runner.got).noneMatch(m -> "fishing".equals(m.path("t").stringValue())).anyMatch(emote);
+        assertThat(angler.got).noneMatch(m -> "fishing".equals(m.path("t").stringValue()));
+    }
+
+    @Test
+    @DisplayName("낚시 중계를 건너뛰는 접속도 자기 낚시 단계는 다른 사람에게 그대로 전한다")
+    void 건너뛰는_접속의_낚시도_전달() throws Exception {
+        Guest runner = new Guest(0, 0, false, Map.of("skip", List.of("fishing")));
+        Guest viewer = new Guest(1, 0);
+        viewer.got.clear();
+        island.receive(runner.sid, mapper.valueToTree(Map.of("t", "fishing", "phase", "reel")));
+        assertThat(viewer.got).anyMatch(m -> "fishing".equals(m.path("t").stringValue())
+                && runner.id.equals(m.path("id").stringValue()) && "reel".equals(m.path("phase").stringValue()));
     }
 
     @Test

@@ -56,12 +56,15 @@ final class PokerTable {
     }
     void addBot(String name,long now){require(solo&&phase.equals("waiting")&&seats.size()<6,"AI를 추가할 수 없어요");Seat bot=new Seat(UUID.randomUUID(),name,chatSequence);bot.bot=true;bot.chips=stack;bot.confirmed=stack;seats.add(bot);touch(now);}
     static void require(boolean value,String message){if(!value)throw new IllegalArgumentException(message);}
-    void scheduleSettings(UUID who,String name,int rounds,int buyIn,long now){
+    void validateSettings(UUID who,String name,int rounds,int buyIn){
         member(who);require(who.equals(host),"방장만 방 설정을 변경할 수 있어요");
         String title=name==null?"":name.strip();require(!title.isEmpty()&&title.length()<=30,"방 이름은 1~30자까지 가능해요");
         require(List.of(1,3,5).contains(rounds),"라운드는 1, 3, 5 중 선택해 주세요");
         require(List.of(100,200,500,1000).contains(buyIn),"참가 금액은 100, 200, 500, 1000냥 중 선택해 주세요");
-        nextSettings=new Settings(title,rounds,buyIn);touch(now);applySettingsIfSettled(now);
+    }
+    void scheduleSettings(UUID who,String name,int rounds,int buyIn,long now){
+        validateSettings(who,name,rounds,buyIn);
+        nextSettings=new Settings(name.strip(),rounds,buyIn);touch(now);applySettingsIfSettled(now);
     }
     void applySettingsIfSettled(long now){
         if(nextSettings==null||!setComplete||confirming||seats.stream().anyMatch(p->p.escrow!=null||p.settling))return;
@@ -248,7 +251,7 @@ final class PokerTable {
             row.put("showdownHand",open?PokerHand.describe(board,p.cards):null);return row;}).toList());
         if(me==null){result.put("actions",null);return result;}
         boolean own=phase.equals("playing")&&turn>=0&&seats.get(turn)==me;
-        int call=Math.max(0,currentBet-me.bet);result.put("actions",Map.of("own",own,"call",Math.min(call,me.chips),"check",call==0,"canRaise",own&&canRaise(me)&&me.chips+me.bet>currentBet,"allin",own&&(me.chips+me.bet<=currentBet||canRaise(me)),"min",currentBet+minRaise,"max",me.chips+me.bet));
+        int call=Math.max(0,currentBet-me.bet);result.put("actions",Map.of("own",own,"call",Math.min(call,me.chips),"check",call==0,"canRaise",own&&canRaise(me)&&me.chips+me.bet>currentBet,"allin",own&&(me.chips+me.bet<=currentBet||canRaise(me)),"min",currentBet+minRaise,"max",me.chips+me.bet,"minimumBet",BIG));
         return result;
     }
 }

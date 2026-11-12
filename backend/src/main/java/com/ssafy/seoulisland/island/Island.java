@@ -263,6 +263,12 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     }
 
     private com.ssafy.seoulisland.admin.report.AutomaticChatReportService automaticReports;
+    private com.ssafy.seoulisland.admin.AdminGuard teleportAdmins;
+
+    @Autowired(required = false)
+    void teleportAdmins(com.ssafy.seoulisland.admin.AdminGuard admins) {
+        this.teleportAdmins = admins;
+    }
     private final Set<Resident> pendingProfanityReports = new java.util.HashSet<>();
     private final ExecutorService profanityReports = new ThreadPoolExecutor(2, 2, 0, TimeUnit.MILLISECONDS,
             new ArrayBlockingQueue<>(100), task -> {
@@ -552,6 +558,10 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     }
 
     void receive(String sessionId, JsonNode m) {
+        if ("admin.teleport".equals(text(m, "t"))) {
+            receiveAdminTeleport(sessionId, m);
+            return;
+        }
         if ("move".equals(text(m, "t"))) {
             rideCarJson(sessionId, m, seqOf(m), System.nanoTime());
         }
@@ -580,6 +590,42 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             return;
         }
         receiveNow(sessionId, m, null);
+    }
+
+    /** 관리자 DB 권한 확인은 섬 잠금 밖에서 수행하며, 확인한 접속이 그대로일 때만 위치를 변경한다. */
+    private void receiveAdminTeleport(String sessionId, JsonNode m) {
+        Resident expected;
+        synchronized (this) {
+            expected = residents.get(sessionId);
+            if (expected == null || !expected.joined) return;
+        }
+        boolean allowed = false;
+        try {
+            allowed = expected.member != null && teleportAdmins != null
+                    && teleportAdmins.isActiveAdminPlayer(expected.member.playerId());
+        } catch (RuntimeException e) {
+            log.warn("관리자 지도 이동 권한 확인 실패");
+        }
+        synchronized (this) {
+            Resident r = residents.get(sessionId);
+            if (r != expected || !r.joined) return;
+            String requestId = text(m, "requestId");
+            if (requestId.isBlank() || requestId.length() > 80) return;
+            String reason = !allowed ? "forbidden" : !"world".equals(r.place) || r.seatOf != null || r.carDriving || tram.riding(r) ? "busy" : null;
+            double x = m.path("x").asDouble(Double.NaN), y = m.path("y").asDouble(Double.NaN), z = m.path("z").asDouble(Double.NaN);
+            if (reason == null && (!m.path("x").isNumber() || !m.path("y").isNumber() || !m.path("z").isNumber()
+                    || !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z) || Math.abs(x) > 1000 || Math.abs(z) > 1000 || y < -8 || y > 128)) reason = "invalid";
+            if (reason != null) {
+                send(r, Map.of("t", "admin.teleport", "requestId", requestId, "ok", false, "reason", reason));
+                return;
+            }
+            pendingMoves.remove(sessionId);
+            r.x = x; r.y = y; r.z = z; r.anim = "idle";
+            r.speed = 0; r.speedX = 0; r.speedZ = 0; r.fastAt = 0;
+            r.guardAt = 0; r.freeUntil = 0; r.dirty = true;
+            log.info("관리자 지도 이동: player={} x={} y={} z={}", r.member.playerId(), x, y, z);
+            send(r, Map.of("t", "admin.teleport", "requestId", requestId, "ok", true, "x", x, "y", y, "z", z));
+        }
     }
 
     /**
@@ -746,6 +792,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             firstHelloAt = moveClock.millis(); // 기동 뒤 첫 hello (섬 유실 · 넘기기 창의 시작, 14번 T8)
         }
         boolean resume = m.path("resume").asBoolean(false);
+        r.skipFishing = skips(m.path("skip"), "fishing");
         if (r.member != null) {
             r.tabId = tabKey(m);
         }
@@ -917,6 +964,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         old.v2 = wantsV2(m);
         old.v3 = wantsV3(m);
         old.v4 = wantsV4(m);
+        old.skipFishing = fresh.skipFishing; // 받지 않을 사건도 접속(hello)마다 다시 정한다
         old.swaps = m.path("swap").asBoolean(false);
         riderVisibility(old, m.path("riderHidden").asBoolean(false));
         helloPose(old, m);
@@ -2169,7 +2217,26 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         msg.put("phase", phase);
         Map<String, Object> fish = "caught".equals(phase) ? caughtFishLook(m.path("fish")) : null;
         if (fish != null) msg.put("fish", fish);
-        broadcast(msg, r);
+        // broadcast 와 같고, hello 에서 낚시 중계를 받지 않겠다고 한 접속(시민 실행기)만 뺀다
+        TextMessage text = new TextMessage(mapper.writeValueAsString(msg));
+        for (Resident o : List.copyOf(residents.values())) {
+            if (o != r && o.joined && !o.skipFishing) {
+                send(o, text);
+            }
+        }
+    }
+
+    /** hello.skip 배열에 그 사건 이름이 있나 (배열이 아니거나 없으면 false) */
+    private static boolean skips(JsonNode skip, String type) {
+        if (skip == null || !skip.isArray()) {
+            return false;
+        }
+        for (JsonNode v : skip) {
+            if (v.isString() && type.equals(v.stringValue())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static final java.util.regex.Pattern FISH_CODE = java.util.regex.Pattern.compile("[A-Za-z0-9_-]{1,40}");

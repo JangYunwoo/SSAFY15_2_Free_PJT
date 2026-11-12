@@ -495,7 +495,7 @@ export class Others {
       g.rod.removeFromParent();
       g.bobber.visible = g.line.visible = false;
       if (!r.catchMesh) {
-        r.catchMesh = buildCaughtFish(r.catchLook, { lite: true });
+        r.catchMesh = buildCaughtFish(r.catchLook, { lite: true, natural: true });
         const inner = r.catchMesh.userData?.inner;
         if (inner) { inner.rotation.z = 0; inner.position.y = 0; } // 매달린 자세(머리 위) → 옆으로 누운 자세
         this.world.scene.add(r.catchMesh);

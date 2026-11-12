@@ -44,6 +44,16 @@ class BattlePostgresTest {
         assertThat(sql.queryForObject("SELECT status FROM battle_matches WHERE id=?",String.class,r.id)).isEqualTo("finished");
         assertThatThrownBy(()->store.startedSnapshot(BattleStore.startOf(r))).isInstanceOf(IllegalArgumentException.class);
     }
+    @Test void simulatedAgentMatchIsMarkedAndPaysHalfWithoutSeasonCredit(){
+        List<UUID> ids=List.of(player(),player(),player());UUID match=UUID.randomUUID();
+        List<BattleStore.Row> rows=new ArrayList<>();for(int i=0;i<3;i++)rows.add(new BattleStore.Row(ids.get(i),i+1,i==0?2:0,i==0?250:40,i==0?300:200-i*10,false,true));
+        store.simulatedSnapshot(new BattleStore.Result(match,rows,300,"last_standing",true),"team");
+        assertThat(sql.queryForObject("SELECT simulated FROM battle_matches WHERE id=? AND status='finished'",Boolean.class,match)).isTrue();
+        assertThat(sql.queryForObject("SELECT COUNT(*) FROM battle_results WHERE match_id=?",Integer.class,match)).isEqualTo(3);
+        assertThat(sql.queryForObject("SELECT COUNT(*) FROM game_xp_grants WHERE source_id=? AND source_type='BATTLE_SIM'",Integer.class,match.toString())).isEqualTo(3);
+        long coins=sql.queryForObject("SELECT coin_balance FROM players WHERE id=?",Long.class,ids.get(0));
+        assertThat(coins).isPositive().isLessThanOrEqualTo(BattleRewards.coins(rows.get(0),3)/2);
+    }
     @Test void resultsKeepLeftAndIdleSignalsForStoryCredit(){
         BattleMatch r=match();store.startedSnapshot(BattleStore.startOf(r));var fighters=new ArrayList<>(r.players.values());
         for(var p:fighters)p.placement=2;fighters.get(0).placement=1;fighters.get(0).damage=40;fighters.get(1).left=true;fighters.get(2).telemetry.armed(3,"rifle");

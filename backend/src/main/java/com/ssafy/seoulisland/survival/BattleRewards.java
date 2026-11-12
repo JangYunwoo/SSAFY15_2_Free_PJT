@@ -60,15 +60,27 @@ public class BattleRewards {
         return PARTICIPATION + rank + Math.min(KILL_CAP, (long) Math.max(0, p.kills()) * PER_KILL);
     }
 
+    /** 실제 지급 몫: 에이전트끼리 가상 경기(half)는 절반 */
+    static long payout(BattleStore.Row p, int participants, boolean half) {
+        long amount = coins(p, participants);
+        return half ? amount / 2 : amount;
+    }
+
     /** 확정된 경기의 냥 지급. {@code finishedSnapshot} 트랜잭션 안 (경기 행을 잠근 뒤)에서만 부른다. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void pay(UUID matchId, List<BattleStore.Row> rows) {
+        pay(matchId, rows, false);
+    }
+
+    /** half = 에이전트끼리 가상 경기 (절반) */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void pay(UUID matchId, List<BattleStore.Row> rows, boolean half) {
         if (!enabled || rows.isEmpty()) return;
         Instant now = Instant.now();
         int participants = rows.size();
         // 같은 순서로 잠가 동시에 끝난 두 경기가 서로 기다리지 않게. 봇 · 손님 번호는 players 에 없다
         for (BattleStore.Row p : rows.stream().sorted(Comparator.comparing(r -> r.playerId().toString())).toList()) {
-            long amount = coins(p, participants);
+            long amount = payout(p, participants, half);
             if (amount <= 0) continue;
             if (db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(p.playerId()).query(UUID.class).optional().isEmpty()) continue;
             UUID op = UUID.randomUUID();

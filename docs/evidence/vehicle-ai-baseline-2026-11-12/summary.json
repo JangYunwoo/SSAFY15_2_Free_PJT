@@ -1,0 +1,723 @@
+{
+  "version": 1,
+  "generatedAt": "2026-11-12T02:32:10.781Z",
+  "model": {
+    "name": "Hunyuan3D-2mv",
+    "version": "hunyuan3d-dit-v2-mv-turbo"
+  },
+  "acceptance": {
+    "minSamples": 30,
+    "minRaters": 3,
+    "satisfiedScore": 4,
+    "satisfiedShare": 0.8,
+    "minMeanOverall": 4,
+    "maxCriticalShare": 0.1,
+    "maxFailureRate": 0.05,
+    "maxWarmP95Sec": 120,
+    "glbStructureShare": 1,
+    "criticalConfirmVotes": 2
+  },
+  "dataset": {
+    "GAME_DESIGN": {
+      "samples": 8,
+      "targetEligible": 3,
+      "byDifficulty": {
+        "DETAILED": 3,
+        "NORMAL": 3,
+        "ROUGH": 2
+      },
+      "bySource": {
+        "synthetic": 5,
+        "licensed-public": 3
+      },
+      "multiView": 0
+    },
+    "REALISTIC_PHOTO": {
+      "samples": 14,
+      "targetEligible": 9,
+      "byDifficulty": {
+        "OUTDOOR": 8,
+        "HARD": 5,
+        "FAILURE_INPUT": 1
+      },
+      "bySource": {
+        "synthetic": 5,
+        "licensed-public": 9
+      },
+      "multiView": 2
+    }
+  },
+  "byMode": {
+    "GAME_DESIGN": {
+      "samples": 8,
+      "targetEligibleSamples": 3,
+      "expectedPassSamples": 8,
+      "failureInputSamples": 0,
+      "measured": 8,
+      "missingResults": [],
+      "firstTrySuccess": {
+        "n": 8,
+        "of": 8,
+        "rate": 1
+      },
+      "serviceSuccess": {
+        "n": 8,
+        "of": 8,
+        "rate": 1
+      },
+      "hunyuanBody": {
+        "n": 4,
+        "of": 8,
+        "rate": 0.5
+      },
+      "templateFallback": {
+        "n": 4,
+        "of": 8,
+        "rate": 0.5
+      },
+      "unknownBody": 0,
+      "failure": {
+        "n": 0,
+        "of": 8,
+        "rate": 0
+      },
+      "retried": {
+        "n": 0,
+        "of": 8,
+        "rate": 0
+      },
+      "jobSec": {
+        "p50": 49.3,
+        "p95": 98.3,
+        "max": 98.3,
+        "n": 8
+      },
+      "warmSec": {
+        "p50": 49.3,
+        "p95": 59.6,
+        "max": 59.6,
+        "n": 7
+      },
+      "coldSec": {
+        "p50": 98.3,
+        "max": 98.3,
+        "n": 1
+      },
+      "glbAvgBytes": 825543,
+      "avgFaces": 32064,
+      "glbStructureOk": {
+        "n": 8,
+        "of": 8,
+        "rate": 1
+      },
+      "symmetryOk": {
+        "n": 8,
+        "of": 8,
+        "rate": 1
+      },
+      "wheelMaskOk": {
+        "n": 2,
+        "of": 4,
+        "rate": 0.5
+      },
+      "qualityFailureReasons": {
+        "TOO_THIN": 1,
+        "TOO_TALL": 2,
+        "NO_WHEELS": 2
+      },
+      "errorCodes": {},
+      "failureInputs": {
+        "measured": 0,
+        "correctlyRejected": 0,
+        "wronglyAccepted": [],
+        "notJudged": [],
+        "errorCodes": {}
+      }
+    },
+    "REALISTIC_PHOTO": {
+      "samples": 14,
+      "targetEligibleSamples": 9,
+      "expectedPassSamples": 13,
+      "failureInputSamples": 1,
+      "measured": 14,
+      "missingResults": [],
+      "firstTrySuccess": {
+        "n": 13,
+        "of": 13,
+        "rate": 1
+      },
+      "serviceSuccess": {
+        "n": 13,
+        "of": 13,
+        "rate": 1
+      },
+      "hunyuanBody": {
+        "n": 11,
+        "of": 13,
+        "rate": 0.8462
+      },
+      "templateFallback": {
+        "n": 2,
+        "of": 13,
+        "rate": 0.1538
+      },
+      "unknownBody": 0,
+      "failure": {
+        "n": 0,
+        "of": 13,
+        "rate": 0
+      },
+      "retried": {
+        "n": 0,
+        "of": 13,
+        "rate": 0
+      },
+      "jobSec": {
+        "p50": 51.3,
+        "p95": 91,
+        "max": 91,
+        "n": 13
+      },
+      "warmSec": {
+        "p50": 47.7,
+        "p95": 59.9,
+        "max": 59.9,
+        "n": 12
+      },
+      "coldSec": {
+        "p50": 91,
+        "max": 91,
+        "n": 1
+      },
+      "glbAvgBytes": 925074,
+      "avgFaces": 37558,
+      "glbStructureOk": {
+        "n": 13,
+        "of": 13,
+        "rate": 1
+      },
+      "symmetryOk": {
+        "n": 13,
+        "of": 13,
+        "rate": 1
+      },
+      "wheelMaskOk": {
+        "n": 2,
+        "of": 11,
+        "rate": 0.1818
+      },
+      "qualityFailureReasons": {
+        "TOO_WIDE": 1,
+        "OUT_OF_BOUNDS": 1
+      },
+      "errorCodes": {},
+      "failureInputs": {
+        "measured": 1,
+        "correctlyRejected": 0,
+        "wronglyAccepted": [
+          "P-cms-fail-diffcar"
+        ],
+        "notJudged": [],
+        "errorCodes": {}
+      }
+    }
+  },
+  "bySource": {
+    "GAME_DESIGN": {
+      "synthetic": {
+        "samples": 5,
+        "targetEligibleSamples": 0,
+        "expectedPassSamples": 5,
+        "failureInputSamples": 0,
+        "measured": 5,
+        "missingResults": [],
+        "firstTrySuccess": {
+          "n": 5,
+          "of": 5,
+          "rate": 1
+        },
+        "serviceSuccess": {
+          "n": 5,
+          "of": 5,
+          "rate": 1
+        },
+        "hunyuanBody": {
+          "n": 4,
+          "of": 5,
+          "rate": 0.8
+        },
+        "templateFallback": {
+          "n": 1,
+          "of": 5,
+          "rate": 0.2
+        },
+        "unknownBody": 0,
+        "failure": {
+          "n": 0,
+          "of": 5,
+          "rate": 0
+        },
+        "retried": {
+          "n": 0,
+          "of": 5,
+          "rate": 0
+        },
+        "jobSec": {
+          "p50": 49.7,
+          "p95": 98.3,
+          "max": 98.3,
+          "n": 5
+        },
+        "warmSec": {
+          "p50": 47.7,
+          "p95": 51.5,
+          "max": 51.5,
+          "n": 4
+        },
+        "coldSec": {
+          "p50": 98.3,
+          "max": 98.3,
+          "n": 1
+        },
+        "glbAvgBytes": 931070,
+        "avgFaces": 36826,
+        "glbStructureOk": {
+          "n": 5,
+          "of": 5,
+          "rate": 1
+        },
+        "symmetryOk": {
+          "n": 5,
+          "of": 5,
+          "rate": 1
+        },
+        "wheelMaskOk": {
+          "n": 2,
+          "of": 4,
+          "rate": 0.5
+        },
+        "qualityFailureReasons": {
+          "TOO_THIN": 1
+        },
+        "errorCodes": {},
+        "failureInputs": {
+          "measured": 0,
+          "correctlyRejected": 0,
+          "wronglyAccepted": [],
+          "notJudged": [],
+          "errorCodes": {}
+        }
+      },
+      "licensed-public": {
+        "samples": 3,
+        "targetEligibleSamples": 3,
+        "expectedPassSamples": 3,
+        "failureInputSamples": 0,
+        "measured": 3,
+        "missingResults": [],
+        "firstTrySuccess": {
+          "n": 3,
+          "of": 3,
+          "rate": 1
+        },
+        "serviceSuccess": {
+          "n": 3,
+          "of": 3,
+          "rate": 1
+        },
+        "hunyuanBody": {
+          "n": 0,
+          "of": 3,
+          "rate": 0
+        },
+        "templateFallback": {
+          "n": 3,
+          "of": 3,
+          "rate": 1
+        },
+        "unknownBody": 0,
+        "failure": {
+          "n": 0,
+          "of": 3,
+          "rate": 0
+        },
+        "retried": {
+          "n": 0,
+          "of": 3,
+          "rate": 0
+        },
+        "jobSec": {
+          "p50": 49.3,
+          "p95": 59.6,
+          "max": 59.6,
+          "n": 3
+        },
+        "warmSec": {
+          "p50": 49.3,
+          "p95": 59.6,
+          "max": 59.6,
+          "n": 3
+        },
+        "coldSec": {
+          "p50": null,
+          "max": null,
+          "n": 0
+        },
+        "glbAvgBytes": 649664,
+        "avgFaces": 24128,
+        "glbStructureOk": {
+          "n": 3,
+          "of": 3,
+          "rate": 1
+        },
+        "symmetryOk": {
+          "n": 3,
+          "of": 3,
+          "rate": 1
+        },
+        "wheelMaskOk": {
+          "n": 0,
+          "of": 0,
+          "rate": null
+        },
+        "qualityFailureReasons": {
+          "TOO_TALL": 2,
+          "NO_WHEELS": 2
+        },
+        "errorCodes": {},
+        "failureInputs": {
+          "measured": 0,
+          "correctlyRejected": 0,
+          "wronglyAccepted": [],
+          "notJudged": [],
+          "errorCodes": {}
+        }
+      }
+    },
+    "REALISTIC_PHOTO": {
+      "synthetic": {
+        "samples": 5,
+        "targetEligibleSamples": 0,
+        "expectedPassSamples": 5,
+        "failureInputSamples": 0,
+        "measured": 5,
+        "missingResults": [],
+        "firstTrySuccess": {
+          "n": 5,
+          "of": 5,
+          "rate": 1
+        },
+        "serviceSuccess": {
+          "n": 5,
+          "of": 5,
+          "rate": 1
+        },
+        "hunyuanBody": {
+          "n": 5,
+          "of": 5,
+          "rate": 1
+        },
+        "templateFallback": {
+          "n": 0,
+          "of": 5,
+          "rate": 0
+        },
+        "unknownBody": 0,
+        "failure": {
+          "n": 0,
+          "of": 5,
+          "rate": 0
+        },
+        "retried": {
+          "n": 0,
+          "of": 5,
+          "rate": 0
+        },
+        "jobSec": {
+          "p50": 51.5,
+          "p95": 59.9,
+          "max": 59.9,
+          "n": 5
+        },
+        "warmSec": {
+          "p50": 51.5,
+          "p95": 59.9,
+          "max": 59.9,
+          "n": 5
+        },
+        "coldSec": {
+          "p50": null,
+          "max": null,
+          "n": 0
+        },
+        "glbAvgBytes": 961220,
+        "avgFaces": 40000,
+        "glbStructureOk": {
+          "n": 5,
+          "of": 5,
+          "rate": 1
+        },
+        "symmetryOk": {
+          "n": 5,
+          "of": 5,
+          "rate": 1
+        },
+        "wheelMaskOk": {
+          "n": 0,
+          "of": 5,
+          "rate": 0
+        },
+        "qualityFailureReasons": {},
+        "errorCodes": {},
+        "failureInputs": {
+          "measured": 0,
+          "correctlyRejected": 0,
+          "wronglyAccepted": [],
+          "notJudged": [],
+          "errorCodes": {}
+        }
+      },
+      "licensed-public": {
+        "samples": 9,
+        "targetEligibleSamples": 9,
+        "expectedPassSamples": 8,
+        "failureInputSamples": 1,
+        "measured": 9,
+        "missingResults": [],
+        "firstTrySuccess": {
+          "n": 8,
+          "of": 8,
+          "rate": 1
+        },
+        "serviceSuccess": {
+          "n": 8,
+          "of": 8,
+          "rate": 1
+        },
+        "hunyuanBody": {
+          "n": 6,
+          "of": 8,
+          "rate": 0.75
+        },
+        "templateFallback": {
+          "n": 2,
+          "of": 8,
+          "rate": 0.25
+        },
+        "unknownBody": 0,
+        "failure": {
+          "n": 0,
+          "of": 8,
+          "rate": 0
+        },
+        "retried": {
+          "n": 0,
+          "of": 8,
+          "rate": 0
+        },
+        "jobSec": {
+          "p50": 47.4,
+          "p95": 91,
+          "max": 91,
+          "n": 8
+        },
+        "warmSec": {
+          "p50": 47.4,
+          "p95": 53.4,
+          "max": 53.4,
+          "n": 7
+        },
+        "coldSec": {
+          "p50": 91,
+          "max": 91,
+          "n": 1
+        },
+        "glbAvgBytes": 902482,
+        "avgFaces": 36032,
+        "glbStructureOk": {
+          "n": 8,
+          "of": 8,
+          "rate": 1
+        },
+        "symmetryOk": {
+          "n": 8,
+          "of": 8,
+          "rate": 1
+        },
+        "wheelMaskOk": {
+          "n": 2,
+          "of": 6,
+          "rate": 0.3333
+        },
+        "qualityFailureReasons": {
+          "TOO_WIDE": 1,
+          "OUT_OF_BOUNDS": 1
+        },
+        "errorCodes": {},
+        "failureInputs": {
+          "measured": 1,
+          "correctlyRejected": 0,
+          "wronglyAccepted": [
+            "P-cms-fail-diffcar"
+          ],
+          "notJudged": [],
+          "errorCodes": {}
+        }
+      }
+    }
+  },
+  "gpuByMode": {
+    "GAME_DESIGN": {
+      "jobs": 8,
+      "maxMemUsedMiB": 5865,
+      "avgUtilPct": 62.3
+    },
+    "REALISTIC_PHOTO": {
+      "jobs": 14,
+      "maxMemUsedMiB": 5892,
+      "avgUtilPct": 53.6
+    }
+  },
+  "excludedRows": 10,
+  "excludedReasons": {
+    "NOT_SUBMITTED_ERROR": 10
+  },
+  "humanReview": {
+    "raters": [],
+    "byMode": null,
+    "errors": [],
+    "status": "NOT_MEASURED"
+  },
+  "verdicts": {
+    "GAME_DESIGN": {
+      "verdict": "INCOMPLETE",
+      "items": [
+        {
+          "id": "samples",
+          "status": "INSUFFICIENT",
+          "value": {
+            "measured": 8,
+            "targetEligible": 3
+          },
+          "target": ">= 30"
+        },
+        {
+          "id": "raters",
+          "status": "INSUFFICIENT",
+          "value": {
+            "ratedSamples": 0,
+            "minRatersPerSample": 0
+          },
+          "target": ">= 3"
+        },
+        {
+          "id": "satisfiedShare",
+          "status": "NOT_MEASURED",
+          "value": null,
+          "target": ">= 0.8"
+        },
+        {
+          "id": "meanOverall",
+          "status": "NOT_MEASURED",
+          "value": null,
+          "target": ">= 4"
+        },
+        {
+          "id": "criticalShare",
+          "status": "NOT_MEASURED",
+          "value": null,
+          "target": "< 0.1"
+        },
+        {
+          "id": "failureRate",
+          "status": "PASS",
+          "value": 0,
+          "target": "< 0.05"
+        },
+        {
+          "id": "warmP95Sec",
+          "status": "PASS",
+          "value": 59.6,
+          "target": "<= 120"
+        },
+        {
+          "id": "glbStructure",
+          "status": "PASS",
+          "value": 1,
+          "target": "= 1.0"
+        },
+        {
+          "id": "templateFallback",
+          "status": "REPORTED",
+          "value": 0.5,
+          "target": "공개만 (합격 조건 아님)"
+        }
+      ]
+    },
+    "REALISTIC_PHOTO": {
+      "verdict": "INCOMPLETE",
+      "items": [
+        {
+          "id": "samples",
+          "status": "INSUFFICIENT",
+          "value": {
+            "measured": 13,
+            "targetEligible": 9
+          },
+          "target": ">= 30"
+        },
+        {
+          "id": "raters",
+          "status": "INSUFFICIENT",
+          "value": {
+            "ratedSamples": 0,
+            "minRatersPerSample": 0
+          },
+          "target": ">= 3"
+        },
+        {
+          "id": "satisfiedShare",
+          "status": "NOT_MEASURED",
+          "value": null,
+          "target": ">= 0.8"
+        },
+        {
+          "id": "meanOverall",
+          "status": "NOT_MEASURED",
+          "value": null,
+          "target": ">= 4"
+        },
+        {
+          "id": "criticalShare",
+          "status": "NOT_MEASURED",
+          "value": null,
+          "target": "< 0.1"
+        },
+        {
+          "id": "failureRate",
+          "status": "PASS",
+          "value": 0,
+          "target": "< 0.05"
+        },
+        {
+          "id": "warmP95Sec",
+          "status": "PASS",
+          "value": 59.9,
+          "target": "<= 120"
+        },
+        {
+          "id": "glbStructure",
+          "status": "PASS",
+          "value": 1,
+          "target": "= 1.0"
+        },
+        {
+          "id": "templateFallback",
+          "status": "REPORTED",
+          "value": 0.1538,
+          "target": "공개만 (합격 조건 아님)"
+        }
+      ]
+    }
+  }
+}

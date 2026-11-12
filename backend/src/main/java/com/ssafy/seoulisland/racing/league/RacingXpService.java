@@ -125,6 +125,11 @@ public class RacingXpService {
         return change;
     }
 
+    /** 이미 정한 점수를 쌓는다 (에이전트 결과 · 가상 경주: RacingAgentResults 가 상한 · 절반을 정함). 같은 트랜잭션에서. */
+    public XpChange addPoints(UUID playerId, int pts, boolean win) {
+        return add(playerId, Math.max(0, pts), win, null);
+    }
+
     /** 오늘(KST) 혼자 하기(기본 레이스 · 아케이드)로 받은 경험치. */
     public int soloXpToday(UUID playerId, Instant now) {
         OffsetDateTime dayStart = LocalDate.ofInstant(now, RacingLeagueService.KST).atStartOfDay(RacingLeagueService.KST).toInstant().atOffset(ZoneOffset.UTC);

@@ -13,8 +13,8 @@ export default function PokerSettingsDialog({ room, busy, error, onClose, onSave
       <label>{t('casinoFriendsRoomName')}<input value={name} maxLength={30} required disabled={busy} onChange={event => setName(event.target.value)} /></label>
       <fieldset><legend>{t('casinoFriendsRoundCount')}</legend><div>{[1, 3, 5].map(value => <button key={value} type="button" disabled={busy} aria-pressed={rounds === value} onClick={() => setRounds(value)}>{value}</button>)}</div></fieldset>
       <fieldset><legend>{t('casinoFriendsBuyIn')} ({t('casinoFriendsChips')})</legend><div>{[100, 200, 500, 1000].map(value => <button key={value} type="button" disabled={busy} aria-pressed={buyIn === value} onClick={() => setBuyIn(value)}>{value.toLocaleString()}</button>)}</div></fieldset>
-      <small>{t('pokerSettingsAfterSet')}</small>{error && <p className="poker-error" role="alert">{error}</p>}
-      <footer><button type="button" disabled={busy} onClick={onClose}>{t('casinoFriendsCancel')}</button><button className="primary" disabled={busy || !name.trim()}>{t('pokerSettingsSave')}</button></footer>
+      {(room.roundInSet > 0 && !room.setComplete || room.settlementPending) && <small>{t('pokerSettingsAfterSet')}</small>}{error && <p className="poker-error" role="alert">{error}</p>}
+      <footer><button type="button" disabled={busy} onClick={onClose}>{t('casinoFriendsCancel')}</button><button className="primary" disabled={busy || !name.trim()}>{t(room.roundInSet > 0 && !room.setComplete || room.settlementPending ? 'pokerSettingsSave' : 'pokerSettingsSaveNow')}</button></footer>
     </form>
   </dialog>, document.body);
 }
