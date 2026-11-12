@@ -179,3 +179,25 @@ test('engine preserves guided automatic travel, pauses it for overlays, and yiel
   assert.equal(automaticCalls, 0);
   assert.ok(manual.v > 0 && manual.heading < 0);
 });
+
+
+test('Space brakes forward and reverse to a complete stop without reversing, even with throttle and boost held', () => {
+  for (const throttle of ['KeyW', 'KeyS']) {
+    const b = boat(); drive(b, [throttle, 'ShiftLeft'], 180);
+    const start = b.v;
+    const first = drive(b, ['Space', throttle, 'ShiftLeft']);
+    assert.ok(Math.abs(first.speed) < Math.abs(start)); assert.ok(first.speed * start >= 0);
+    drive(b, ['Space', throttle, 'ShiftRight'], 180); assert.equal(Math.abs(b.v), 0);
+    const pos = b.pos.clone(); drive(b, ['Space', throttle], 60); assert.ok(b.pos.equals(pos));
+    assert.ok(Math.abs(drive(b, [throttle], 60).speed) > 0, 'throttle resumes after brake release');
+  }
+});
+
+test('Space cancels a pending sailing goal and takes over an automatic route before braking', () => {
+  const b = boat(); drive(b, ['KeyW'], 60); b.sailTo(0, 30);
+  const speed = b.v; drive(b, ['Space']); assert.equal(b.goal, null); assert.ok(b.v < speed);
+  let manual = 0, auto = 0; b.sailTo(0, 30);
+  engineStep(b, { keys: ['Space'], automatic: true, onManual: () => manual++, onAuto: () => auto++ });
+  assert.equal(manual, 1); assert.equal(auto, 0); assert.equal(b.goal, null);
+  assert.match(engine, /Space 제동/);
+});

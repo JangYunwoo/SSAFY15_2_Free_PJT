@@ -171,7 +171,8 @@ export class WaterTaxi {
     const right = keys.has('KeyD') || keys.has('ArrowRight');
     const thr = Number(forward) - Number(back), r = Number(right) - Number(left);
     const boost = keys.has('ShiftLeft') || keys.has('ShiftRight');
-    if (forward || back || left || right) this.goal = null;
+    const brake = keys.has('Space');
+    if (brake || forward || back || left || right) this.goal = null;
     let want = false;
     if (this.goal) {
       const wx = this.goal.x - this.pos.x, wz = this.goal.z - this.pos.z;
@@ -187,7 +188,8 @@ export class WaterTaxi {
       }
     }
     if (!want) {
-      if (thr > 0) this.v += ((boost ? BOOST_V : MAX_V) - this.v) * Math.min(1, dt * 1.3);
+      if (brake) this.v = Math.sign(this.v) * Math.max(0, Math.abs(this.v) - dt * 32 * WORLD_SCALE);
+      else if (thr > 0) this.v += ((boost ? BOOST_V : MAX_V) - this.v) * Math.min(1, dt * 1.3);
       else if (thr < 0) this.v = this.v > 0.2 ? Math.max(0, this.v - dt * 20) : Math.max(-4 * WORLD_SCALE, this.v - dt * 6 * WORLD_SCALE);
       else this.v *= Math.exp(-dt * 0.9);
       const grip = Math.min(1, Math.abs(this.v) / 3) * Math.sign(this.v || 1);
