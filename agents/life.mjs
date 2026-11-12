@@ -442,7 +442,7 @@ export class Life {
         source: ['ai', 'admin'].includes(choice.by) ? choice.by : 'rule', attempts: 0, maxAttempts: 1,
         // AI 할 일은 끊지 않고 한 번 끝까지 (중간에 다시 이어 실행되며 두 번 세지지 않게)
         interruptible: !choice.active && ['fishing', 'explore'].includes(choice.pick), resources: [...WALLET_PICKS, 'ai_buy_home'].includes(choice.pick) ? ['body', 'wallet'] : ['body'],
-        timeoutMs: TIMEOUT_MS[choice.pick] ?? 30 * 60_000, decisionId: choice.decisionId, active: choice.active === true };
+        timeoutMs: choice.timeoutMs ?? TIMEOUT_MS[choice.pick] ?? 30 * 60_000, decisionId: choice.decisionId, active: choice.active === true };
     } else {
       this.log(`할 일(줄): ${task.kind}${task.why ? ` — ${task.why}` : ''}${task.attempts ? ` · ${task.attempts + 1}번째` : ''}`);
     }
