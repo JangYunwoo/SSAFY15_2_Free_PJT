@@ -30,7 +30,7 @@ function oval(parent, side, windowZ) {
   const openingX = -side * windowZ;
   const opening = (clockwise) => {
     const path = new THREE.Path();
-    path.absellipse(openingX, 0, 0.44, 0.29, 0, Math.PI * 2, clockwise);
+    path.absellipse(openingX, 0, 0.47, 0.32, 0, Math.PI * 2, clockwise);
     return path;
   };
   const wallShape = new THREE.Shape();
@@ -40,6 +40,14 @@ function oval(parent, side, windowZ) {
   wallShape.lineTo(-1.35, 0.47);
   wallShape.closePath();
   wallShape.holes.push(opening(true));
+  // 기존 열차 중앙 문이 촬영용 객실 벽에 가리지 않도록 문 자리만 비운다.
+  const doorway = new THREE.Path();
+  doorway.moveTo(-0.31, -0.46);
+  doorway.lineTo(-0.31, 0.40);
+  doorway.lineTo(0.31, 0.40);
+  doorway.lineTo(0.31, -0.46);
+  doorway.closePath();
+  wallShape.holes.push(doorway);
   const wall = new THREE.Mesh(new THREE.ShapeGeometry(wallShape, 32), material('#e9dfc5'));
   wall.material.side = THREE.DoubleSide;
   wall.position.set(side * 0.69, 1.16, 0);
@@ -47,7 +55,7 @@ function oval(parent, side, windowZ) {
   parent.add(wall);
 
   const trimShape = new THREE.Shape();
-  trimShape.absellipse(openingX, 0, 0.485, 0.335, 0, Math.PI * 2, false);
+  trimShape.absellipse(openingX, 0, 0.50, 0.35, 0, Math.PI * 2, false);
   trimShape.holes.push(opening(true));
   const trim = new THREE.Mesh(new THREE.ShapeGeometry(trimShape, 32), material('#c5b27a'));
   trim.material.side = THREE.DoubleSide;
@@ -111,7 +119,7 @@ export function createFilmingSubway({ world, camera, player }) {
   const focus = new THREE.Vector3();
   const target = new THREE.Vector3();
   const localEye = new THREE.Vector3(seatX, 1.16, windowZ);
-  const localLook = new THREE.Vector3(side * 4, 1.16, windowZ);
+  const localLook = new THREE.Vector3(side * 4, 1.16, windowZ + 0.15);
   camera.fov = 58;
   camera.near = 0.015;
   camera.updateProjectionMatrix();

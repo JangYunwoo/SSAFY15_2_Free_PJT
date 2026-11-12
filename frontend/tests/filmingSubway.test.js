@@ -49,13 +49,15 @@ test('촬영은 기존 방향으로 시청역에 들어오며 카메라만 분�
   const filmingPanels = [];
   cars[1].traverse((object) => { if (object.geometry?.type === 'ShapeGeometry') filmingPanels.push(object); });
   assert.equal(filmingPanels.length, 2, '객실 벽과 창틀을 따로 그린다');
-  assert.ok(filmingPanels.every((object) => object.geometry.parameters.shapes.holes.length === 1));
+  assert.equal(filmingPanels[0].geometry.parameters.shapes.holes.length, 2, '창문과 기존 열차 문 자리를 비운다');
+  assert.equal(filmingPanels[1].geometry.parameters.shapes.holes.length, 1, '창틀 안쪽은 비어 있다');
   film.resize(4 / 3);
   film.update(0);
   const wall = filmingPanels[0];
   const rayTo = (point) => new THREE.Raycaster(camera.position, cars[1].localToWorld(point).sub(camera.position).normalize());
   assert.equal(rayTo(new THREE.Vector3(0.69, 1.16, -0.85)).intersectObject(wall).length, 0, '창문 가운데는 밖이 보여야 한다');
-  assert.equal(rayTo(new THREE.Vector3(0.69, 1.16, 0)).intersectObject(wall).length, 1, '창문 바깥은 객실 벽이 보여야 한다');
+  assert.equal(rayTo(new THREE.Vector3(0.69, 1.16, 0)).intersectObject(wall).length, 0, '중앙 열차 문이 객실 벽에 가리지 않아야 한다');
+  assert.equal(rayTo(new THREE.Vector3(0.69, 1.16, 0.6)).intersectObject(wall).length, 1, '창문과 문 바깥은 객실 벽이 보여야 한다');
   film.seek(17);
   assert.equal(film.update(1), false);
   assert.ok(cars[0].position.x < stop);
