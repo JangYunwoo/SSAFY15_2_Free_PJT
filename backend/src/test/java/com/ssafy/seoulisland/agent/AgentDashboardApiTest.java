@@ -60,8 +60,8 @@ class AgentDashboardApiTest {
         String tag = UUID.randomUUID().toString().substring(0, 3);
         agent("대시한" + tag, "{\"locale\":\"ko-KR\",\"stats\":{\"life\":70,\"minigame\":20}}");
         String foreign = agent("Dash" + tag + "7", "{\"locale\":\"en-US\",\"stats\":{\"life\":10,\"minigame\":80}}");
-        api().send("POST", "/api/v1/agent/actions", Map.of("actionKey", UUID.randomUUID().toString(), "activity", "farming", "source", "rule",
-                "status", "FAILED", "failureCode", "TRAVEL_FAILED"), foreign);
+        assertThat(api().send("POST", "/api/v1/agent/actions", Map.of("actionKey", UUID.randomUUID().toString(), "activity", "farming", "source", "rule",
+                "status", "FAILED", "failureCode", "TRAVEL_FAILED"), foreign).status()).isBetween(200, 299);
 
         Who admin = new AdminFixtures(api(), jdbc).admin();
         Res res = new AdminFixtures(api(), jdbc).call(admin, "GET", "/api/v1/admin/dashboard", null);
@@ -81,7 +81,13 @@ class AgentDashboardApiTest {
 
         Map<String, Object> failures = (Map<String, Object>) ops.get("failures");
         assertThat(((Number) failures.get("lastHour")).longValue()).isPositive();
-        assertThat((List<Map<String, Object>>) failures.get("top")).anySatisfy(t -> assertThat(t).containsEntry("failure", "TRAVEL_FAILED"));
+        // 다른 클래스도 같은 DB 에 실패를 남긴다. 방금 만든 1건이 전체 상위 5개라는 보장은 없다.
+        // 이 에이전트의 TRAVEL_FAILED 는 아래 board 의 lastFailure 로 별도 검증한다.
+        assertThat((List<Map<String, Object>>) failures.get("top")).isNotEmpty().hasSizeLessThanOrEqualTo(5)
+                .allSatisfy(t -> {
+                    assertThat(t).containsKeys("activity", "failure", "count");
+                    assertThat(((Number) t.get("count")).longValue()).isPositive();
+                });
         assertThat((Map<String, Object>) ops.get("progress")).containsKeys("licensed", "homeOwners", "carOwners", "listedCars", "storyChapters");
 
         Map<String, Object> server = (Map<String, Object>) res.body().get("server");
