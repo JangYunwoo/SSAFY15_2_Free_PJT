@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { transformSync } from 'esbuild';
 import React from 'react';
-import { betUnit } from '../src/game/casinoLounge/rules.js';
+import { betUnit, removeBet, rouletteColor } from '../src/game/casinoLounge/rules.js';
 import { i18n } from '../src/i18n.js';
 i18n.set('ko');
 
@@ -32,6 +32,28 @@ test('buying and selling update each lounge game wallet without clearing the dra
     const exchange = nodes(Lounge({})).find(node => node.type === 'Exchange'); assert.ok(exchange); assert.equal(exchange.props.disabled, false);
     exchange.props.onExchanged({ chipBalance: 500 }); assert.equal(states[0].wallet.balance, 500); assert.equal(states[0].activeRound, activeRound); assert.equal(states[2], draft); assert.equal(states[4], activeRound);
     exchange.props.onExchanged({ chipBalance: 50 }); assert.equal(states[0].wallet.balance, 50); assert.equal(states[2], draft);
+  }
+});
+
+test('right click removes the selected amount in each solo game even when the wallet is fully staked', () => {
+  for (const [game, target, other] of [['sicbo','small','big'], ['roulette','red','black'], ['baccarat','player','banker'], ['blackjack','hand',null]]) {
+    const draft = other ? [{ target, amount: 60 }, { target: other, amount: 40 }] : [{ target, amount: 100 }];
+    const states = [{ wallet: { balance: 100 }, history: {}, activeRound: null }, game, draft, 10, null, 'BETTING', false, '', null, 1, null, null, { sound: false, fast: true, reduced: true }]; let index = 0;
+    const Lounge = compile('casinoLounge/CasinoLounge', 'CasinoLounge', { removeBet, rouletteColor, cardPose: () => ({ visible: true }), useEffect() {}, useRef: value => ({ current: value }), useState: () => { const own = index++; return [states[own], value => { states[own] = typeof value === 'function' ? value(states[own]) : value; }]; }, createPortal: element => element, document: { body: {} }, ObsidianCard: 'Card', ObsidianWheel: 'Wheel', Dice3D: 'Dice', CasinoExchangeButton: 'Exchange' });
+    const table = nodes(Lounge({})).find(node => node.type?.name === ({ sicbo: 'SicBoTable', roulette: 'RouletteTable', baccarat: 'BaccaratTable', blackjack: 'BlackjackTable' })[game]);
+    assert.equal(table.props.disabled, false);
+    const area = nodes(table.type(table.props)).find(node => node.type?.name === 'BetArea' && node.props.target === target);
+    const button = area.type(area.props); let prevented = false;
+    button.props.onContextMenu({ preventDefault() { prevented = true; } });
+    assert.equal(prevented, true);
+    assert.equal(states[2].filter(row => row.target === target).reduce((sum, row) => sum + row.amount, 0), other ? 50 : 90);
+    if (other) assert.deepEqual(states[2].find(row => row.target === other), { target: other, amount: 40 });
+    states[6] = true; index = 0;
+    const locked = nodes(Lounge({})).find(node => node.type?.name === table.type.name);
+    assert.equal(locked.props.disabled, true);
+    const lockedArea = nodes(locked.type(locked.props)).find(node => node.type?.name === 'BetArea' && node.props.target === target);
+    const before = states[2]; lockedArea.type(lockedArea.props).props.onContextMenu({ preventDefault() {} });
+    assert.equal(states[2], before);
   }
 });
 
