@@ -145,6 +145,16 @@ public class CasinoEscrow {
             .forEach(s -> openPokerCoin(s.table(), s.player(), s.session(), s.chips())));
     }
 
+    public void replacePokerCoinSet(Map<String,Integer> previous,List<Reservation> replacements) {
+        tx.executeWithoutResult(status -> {
+            previous.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(row -> {
+                if (close(row.getKey(), "SETTLED", row.getValue()) == null) throw new IllegalStateException("포커 예치를 찾을 수 없어요");
+            });
+            replacements.stream().sorted(java.util.Comparator.comparing(Reservation::player))
+                .forEach(s -> openPokerCoin(s.table(), s.player(), s.session(), s.chips()));
+        });
+    }
+
     /** 판이 끝남: 확정 칩 */
     public void confirm(String key, int chips) {
         db.sql("UPDATE casino_escrows SET confirmed_chips=?,updated_at=now() WHERE idempotency_key=? AND status='OPEN'")
