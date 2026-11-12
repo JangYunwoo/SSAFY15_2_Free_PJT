@@ -964,6 +964,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         old.v2 = wantsV2(m);
         old.v3 = wantsV3(m);
         old.v4 = wantsV4(m);
+        old.skipFishing = fresh.skipFishing; // 받지 않을 사건도 접속(hello)마다 다시 정한다
         old.swaps = m.path("swap").asBoolean(false);
         riderVisibility(old, m.path("riderHidden").asBoolean(false));
         helloPose(old, m);
