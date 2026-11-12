@@ -10,8 +10,13 @@
 //  부족 금액(shortfall)은 여기서(신뢰 어댑터) 서버 값으로 계산한다. AI 가 말한 숫자는 사실로 쓰지 않는다.
 // ============================================================
 
-/** v2 (5단계): economy.fishOwned · fishValue, recentResults 추가 · WORK 활동 sell (v1 의 칸은 그대로) */
-export const INPUT_SCHEMA = 'home-planner-input-v3';
+/**
+ * v2 (5단계): economy.fishOwned · fishValue, recentResults 추가 · WORK 활동 sell (v1 의 칸은 그대로)
+ * v3 (8단계): citizen.traits (카드)
+ * v4 (운영 1회 ACTIVE): 실행 계획이 허락한 도구로 후보를 좁힐 수 있다 (actions). 좁히면 그 밖 도구는 availableActions 에서 빠지고,
+ *   구매가 허락되지 않았으면 buyCandidates 도 비운다 (살 수 있어도 후보로 내밀지 않음). actions 를 안 주면 v3 와 같은 후보.
+ */
+export const INPUT_SCHEMA = 'home-planner-input-v4';
 export const PLAN_SCHEMA = 'home-plan-v1';
 export const REASON_MAX = 120;
 export const RESULT_MAX = 120;
@@ -149,9 +154,10 @@ function recentFailuresOf(snapshot) {
  *        (같은 version · 같은 원장 · 관측이 오래되지 않았으면 CHECK_WORLD_STATE 를 후보에서 뺀다)
  * @param {number} [p.staleAfterMs] 관측이 이보다 오래되면 같은 version 이어도 다시 확인 허용
  * @param {number} [p.now]
+ * @param {string[]|null} [p.actions] v4: 실행 계획이 허락한 도구 (예: 운영 1회 낚시 ['WORK']). REPORT_RESULT 는 늘 남는다. null 이면 좁히지 않음
  */
 export function buildPlannerInput({ snapshot, properties = [], card = {}, goal, targetHomeId, activities = WORK_ACTIVITIES, places = [], lastCheck = null,
-  staleAfterMs = STATE_STALE_MS, now = Date.now(), fishValue = null, recentResults = [] }) {
+  staleAfterMs = STATE_STALE_MS, now = Date.now(), fishValue = null, recentResults = [], actions = null }) {
   if (snapshot?.schema !== 'world-state-v2') throw new Error('world-state-v2 스냅샷이 필요합니다');
   const economy = snapshot.economy ?? {};
   const coins = num(economy.coins) ?? 0;
@@ -196,6 +202,13 @@ export function buildPlannerInput({ snapshot, properties = [], card = {}, goal, 
   input.stateCheck = stateCheckOf(input, snapshot, lastCheck, staleAfterMs, now);
   input.buyCandidates = candidatesOf(input).filter((h) => buyable(h, input)).map((h) => ({ propertyId: h.propertyId, name: h.name, price: h.price }));
   input.availableActions = availableActionsOf(input);
+  if (Array.isArray(actions)) {
+    // v4: 계획이 허락한 도구로만. 허락하지 않은 구매는 후보 자체를 보여 주지 않는다 (모델이 고를 수 없는 행동을 권하지 않게)
+    const allowed = new Set([...actions.filter((a) => ALLOWED_ACTIONS.includes(a)), 'REPORT_RESULT']);
+    if (!allowed.has('BUY_PROPERTY')) input.buyCandidates = [];
+    input.availableActions = input.availableActions.filter((a) => allowed.has(a));
+    input.actionLimit = [...allowed].sort();
+  }
   input.fallback = fallbackOf(input);
   return input;
 }

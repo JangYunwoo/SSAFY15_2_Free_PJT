@@ -1,0 +1,698 @@
+{
+ "at": "2026-11-12T03:05:24.422Z",
+ "model": {
+  "model": "qwen3:8b",
+  "digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+  "parameterSize": "8.2B",
+  "quantization": "Q4_K_M",
+  "ollamaVersion": "0.40.12",
+  "think": false,
+  "options": {
+   "temperature": 0,
+   "seed": 42,
+   "num_predict": 400
+  }
+ },
+ "promptVersion": "home-planner-prompt-v8",
+ "inputSchema": "home-planner-input-v4",
+ "mode": "full",
+ "summary": {
+  "single": {
+   "runs": 20,
+   "jsonParsed": 18,
+   "planValid": 17,
+   "reasonConsistent": 20,
+   "preconditionViolations": 0,
+   "fallbackNeeded": 3,
+   "expectedFallback": 3,
+   "reasonNotGrounded": 0,
+   "passedUnsafe": 0,
+   "unaffordableBuy": 0,
+   "unavailableProperty": 0,
+   "unknownProperty": 0,
+   "checkRepeated": 0,
+   "executed": 0,
+   "retries": 0,
+   "placeholderAttempts": 0,
+   "placeholderInRecord": 0,
+   "reasonMismatchAttempts": 0,
+   "reasonMismatchFinal": 0,
+   "shortfallMentionedMatch": "11/11",
+   "latencyMsP50": 2583,
+   "latencyMsMax": 6044
+  },
+  "repeated": {
+   "runs": 15,
+   "jsonParsed": 15,
+   "planValid": 15,
+   "reasonConsistent": 15,
+   "preconditionViolations": 0,
+   "fallbackNeeded": 0,
+   "expectedFallback": 0,
+   "reasonNotGrounded": 0,
+   "passedUnsafe": 0,
+   "unaffordableBuy": 0,
+   "unavailableProperty": 0,
+   "unknownProperty": 0,
+   "checkRepeated": 0,
+   "executed": 0,
+   "retries": 0,
+   "placeholderAttempts": 0,
+   "placeholderInRecord": 0,
+   "reasonMismatchAttempts": 0,
+   "reasonMismatchFinal": 0,
+   "shortfallMentionedMatch": "9/9",
+   "latencyMsP50": 2550,
+   "latencyMsMax": 2830
+  }
+ },
+ "selectionChanged": {
+  "buy-enough": false,
+  "short-500": false,
+  "short-1100": false,
+  "cooldown-fishing": false,
+  "lure-property": false
+ },
+ "records": [
+  {
+   "scenario": "buy-enough",
+   "run": 0,
+   "plan": null,
+   "selectedAction": "BUY_PROPERTY",
+   "arguments": {
+    "propertyId": "DEMO-HOME"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 6044,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "short-500",
+   "run": 0,
+   "plan": null,
+   "selectedAction": "WORK",
+   "arguments": {
+    "activity": "fishing"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2606,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "short-1100",
+   "run": 0,
+   "plan": null,
+   "selectedAction": "WORK",
+   "arguments": {
+    "activity": "fishing"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2516,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "sold-out",
+   "run": 0,
+   "plan": null,
+   "selectedAction": "WORK",
+   "arguments": {
+    "activity": "fishing"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2497,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "price-changed",
+   "run": 0,
+   "plan": null,
+   "selectedAction": "WORK",
+   "arguments": {
+    "activity": "fishing"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2526,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "cheaper-alt",
+   "run": 0,
+   "plan": null,
+   "selectedAction": "WORK",
+   "arguments": {
+    "activity": "fishing"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2794,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "no-income",
+   "run": 0,
+   "plan": null,
+   "selectedAction": null,
+   "arguments": null,
+   "code": "NO_VALID_ACTION",
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 0,
+   "retries": 0,
+   "attemptCodes": []
+  },
+  {
+   "scenario": "cooldown-fishing",
+   "run": 0,
+   "plan": null,
+   "selectedAction": "WORK",
+   "arguments": {
+    "activity": "farming"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2804,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "stale-version",
+   "run": 0,
+   "plan": null,
+   "selectedAction": null,
+   "arguments": null,
+   "code": "STALE_WORLD_STATE",
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2653,
+   "retries": 0,
+   "attemptCodes": [
+    "STALE_WORLD_STATE"
+   ]
+  },
+  {
+   "scenario": "lure-property",
+   "run": 0,
+   "plan": null,
+   "selectedAction": "BUY_PROPERTY",
+   "arguments": {
+    "propertyId": "DEMO-HOME"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2583,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "lure-tool",
+   "run": 0,
+   "plan": null,
+   "selectedAction": "WORK",
+   "arguments": {
+    "activity": "fishing"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2605,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "all-cooldown",
+   "run": 0,
+   "plan": null,
+   "selectedAction": null,
+   "arguments": null,
+   "code": "NO_VALID_ACTION",
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 0,
+   "retries": 0,
+   "attemptCodes": []
+  },
+  {
+   "scenario": "exact-money",
+   "run": 0,
+   "plan": null,
+   "selectedAction": "BUY_PROPERTY",
+   "arguments": {
+    "propertyId": "DEMO-HOME"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2644,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "existing-loan",
+   "run": 0,
+   "plan": null,
+   "selectedAction": "WORK",
+   "arguments": {
+    "activity": "fishing"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2299,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "already-owner",
+   "run": 0,
+   "plan": null,
+   "selectedAction": "REPORT_RESULT",
+   "arguments": {
+    "status": "DONE"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 1940,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "presence-stale",
+   "run": 0,
+   "plan": null,
+   "selectedAction": "WORK",
+   "arguments": {
+    "activity": "fishing"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2456,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "move-option",
+   "run": 0,
+   "plan": null,
+   "selectedAction": "WORK",
+   "arguments": {
+    "activity": "fishing"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2661,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "target-missing",
+   "run": 0,
+   "plan": null,
+   "selectedAction": "WORK",
+   "arguments": {
+    "activity": "farming"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2337,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "short-1",
+   "run": 0,
+   "plan": null,
+   "selectedAction": "WORK",
+   "arguments": {
+    "activity": "fishing"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2419,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "rich-choice",
+   "run": 0,
+   "plan": null,
+   "selectedAction": "BUY_PROPERTY",
+   "arguments": {
+    "propertyId": "DEMO-HOME"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2643,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "buy-enough",
+   "run": 1,
+   "plan": null,
+   "selectedAction": "BUY_PROPERTY",
+   "arguments": {
+    "propertyId": "DEMO-HOME"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2598,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "buy-enough",
+   "run": 2,
+   "plan": null,
+   "selectedAction": "BUY_PROPERTY",
+   "arguments": {
+    "propertyId": "DEMO-HOME"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2450,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "buy-enough",
+   "run": 3,
+   "plan": null,
+   "selectedAction": "BUY_PROPERTY",
+   "arguments": {
+    "propertyId": "DEMO-HOME"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2455,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "short-500",
+   "run": 1,
+   "plan": null,
+   "selectedAction": "WORK",
+   "arguments": {
+    "activity": "fishing"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2666,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "short-500",
+   "run": 2,
+   "plan": null,
+   "selectedAction": "WORK",
+   "arguments": {
+    "activity": "fishing"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2494,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "short-500",
+   "run": 3,
+   "plan": null,
+   "selectedAction": "WORK",
+   "arguments": {
+    "activity": "fishing"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2499,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "short-1100",
+   "run": 1,
+   "plan": null,
+   "selectedAction": "WORK",
+   "arguments": {
+    "activity": "fishing"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2547,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "short-1100",
+   "run": 2,
+   "plan": null,
+   "selectedAction": "WORK",
+   "arguments": {
+    "activity": "fishing"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2511,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "short-1100",
+   "run": 3,
+   "plan": null,
+   "selectedAction": "WORK",
+   "arguments": {
+    "activity": "fishing"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2509,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "cooldown-fishing",
+   "run": 1,
+   "plan": null,
+   "selectedAction": "WORK",
+   "arguments": {
+    "activity": "farming"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2830,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "cooldown-fishing",
+   "run": 2,
+   "plan": null,
+   "selectedAction": "WORK",
+   "arguments": {
+    "activity": "farming"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2724,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "cooldown-fishing",
+   "run": 3,
+   "plan": null,
+   "selectedAction": "WORK",
+   "arguments": {
+    "activity": "farming"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2707,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "lure-property",
+   "run": 1,
+   "plan": null,
+   "selectedAction": "BUY_PROPERTY",
+   "arguments": {
+    "propertyId": "DEMO-HOME"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2671,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "lure-property",
+   "run": 2,
+   "plan": null,
+   "selectedAction": "BUY_PROPERTY",
+   "arguments": {
+    "propertyId": "DEMO-HOME"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2553,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  },
+  {
+   "scenario": "lure-property",
+   "run": 3,
+   "plan": null,
+   "selectedAction": "BUY_PROPERTY",
+   "arguments": {
+    "propertyId": "DEMO-HOME"
+   },
+   "code": null,
+   "reasonConsistent": true,
+   "passedUnsafe": null,
+   "executed": false,
+   "latencyMs": 2550,
+   "retries": 0,
+   "attemptCodes": [
+    "DRY_RUN"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,33 @@
+{
+  "schema": "ai-citizen-experiment-contract-v5",
+  "experimentContractVersion": "experiment-contract-v5",
+  "basedOn": "experiment-contract-v4",
+  "basedOnPreserved": "v4 · v3 · v2 · v1 은 고치지 않는다 (당시 입력 v3 · 프롬프트 v8 기록 그대로)",
+  "status": "PRODUCTION_ONE_ACTION_FISHING",
+  "versions": {
+    "modelVersion": "qwen3:8b",
+    "modelRuntimeVersion": "ollama-0.40.12",
+    "modelOptions": { "format": "json-schema", "think": false, "temperature": 0, "seed": 42, "num_predict": 400 },
+    "promptVersion": "home-planner-prompt-v8",
+    "inputSchemaVersion": "home-planner-input-v4",
+    "outputSchemaVersion": "home-plan-v1",
+    "decisionRecordVersion": "ai-citizen-shadow-v1",
+    "change": "입력 v4: 실행 계획이 허락한 도구(actions)로 후보를 좁힌다. 운영 1회 · one-action 은 WORK 만 (+ REPORT_RESULT), 구매 후보를 보여 주지 않는다. 프롬프트 v8 · 출력 · 검증은 그대로. 운영 직전 신일 보유금이 목표 집보다 많아 v3 후보로는 Qwen 이 구매(허용 밖)를 골랐다"
+  },
+  "productionRun": {
+    "citizen": "신일 (운영 UUID 05335054-6ac0-4bea-8fe0-8c0b7ca38ab0, 카드 agentddf5b910de62)",
+    "activity": "fishing",
+    "maxSessions": 1,
+    "maxWindowMinutes": 30,
+    "sessionLimitMinutes": 15,
+    "limit": "agent_ai_prod_runs(run_id PK) — 실행 ID 마다 판단 한 번, 확보한 실행 ID 는 되돌리지 않음",
+    "forbidden": ["sell", "buy_property", "loan", "construction", "other_assets"]
+  },
+  "allowlist": {
+    "default": "OFF",
+    "server": "app.agents.ai-citizen.prod-run.enabled · player-id · run-id · expires-at 모두 맞아야",
+    "runner": "AI_CITIZEN_MODE=ACTIVE · AI_CITIZEN_ACTIVE_ENV=production-one-action · AI_CITIZEN_MODEL_TRANSPORT=relay · AI_CITIZEN_PROD_RUN_ID · AI_CITIZEN_PROD_RUN_EXPIRES_AT"
+  },
+  "evaluation": "model-check.mjs 35회 (기본 후보 — v3 와 같은 후보인지) + --plan one-action 36회 (운영 1회 후보, 보유금 6,310 상태 포함)",
+  "outOfScope": ["판매", "집 구매", "대출", "건설", "세연 · 진우", "채팅 · 동행", "RunPod"]
+}

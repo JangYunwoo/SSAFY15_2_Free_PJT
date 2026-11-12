@@ -25,7 +25,7 @@ test('shortfall: 1,500 · 2,000 → 500, 1,500 · 2,600 → 1,100 (서버 값으
 test('입력: 필요한 칸만 · 같은 스냅샷이면 같은 글 (안정된 순서)', () => {
   const a = input(1500, 2000), b = input(1500, 2000);
   assert.equal(stableStringify(a), stableStringify(b));
-  assert.equal(a.schema, 'home-planner-input-v3');
+  assert.equal(a.schema, 'home-planner-input-v4'); // v4: 계획 도구 제한(actions) 을 받을 수 있음 — 안 주면 v3 와 같은 후보 · 같은 칸
   assert.deepEqual(Object.keys(a), ['schema', 'goal', 'worldStateVersion', 'ledgerVersion', 'citizen', 'economy', 'targetHome', 'shortfall',
     'alternatives', 'availableActivities', 'cooldowns', 'presence', 'places', 'recentFailures', 'recentResults', 'stateCheck', 'buyCandidates', 'availableActions', 'fallback']);
   assert.deepEqual(a.goal, { key: 'long.home', title: '내 집 마련', display: '스스로 집을 마련해' });

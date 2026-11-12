@@ -51,7 +51,10 @@ Life.next → 규칙 선택 → ActiveController.choose (만료 확인)
   → settle: 새 스냅샷 · 결과 기록 → ACTIVE 끔 (ACTIVE_RUN_USED)
 ```
 
-프롬프트 · 입력 · 후보 정책은 바꾸지 않았다 (v8 · 입력 v3 · 4단계 one-action 의 낚시 후보 그대로) → 35회 재평가 대상 아님.
+**입력 v4 (머지 뒤 운영 직전 추가)**: 운영 신일 보유금(6,310)이 목표 집(5,000)보다 많아, 입력 v3 후보로는 Qwen 이 허용 밖 구매를 골랐다 (로컬 확인, 실행 없음).
+one-action 은 후보를 계획의 도구(WORK)로 좁힌다 — 구매 후보를 보여 주지 않는다 (`buildPlannerInput({ actions })`). 프롬프트 v8 · 출력 · 검증은 그대로.
+후보 정책이 바뀌어 재평가: `model-check.mjs` 기본 **35/35** (위험 통과 0 · 실행 0 · 반복 선택 변화 0) · `--plan one-action` **36/36** (보유금 6,310 상태 4회 모두 낚시).
+결과: `docs/agents/ai-citizen-production-one-action/model-check-v4-*.json` (원문 없음). 실험 계약 v5 (v4 보존).
 
 ## 4. 시험
 
@@ -77,6 +80,9 @@ Life.next → 규칙 선택 → ActiveController.choose (만료 확인)
 
 DB: `agent_ai_prod_runs` 1행(run → decision 1) · AI 판단 1 · 출처 ai 행동 1(fishing DONE, decision 1, 같은 correlationId). 끝에 이번 서버 · relay · 실행기 · DB 를 모두 끔.
 
+입력 v4 뒤 다시 (보유금 6,310 · 목표 5,000, 실행 ID `iso-shinil-fish-02`): 03:09:28 Qwen 낚시 선택 → precheck READY → 낚시 한 세션 7마리 → 보유금 6,380→6,984
+(판매 아님, 도감 보상 +604) · `ACTIVE_RUN_USED`. 이유 문장이 "보유금이 충분하여 목표 집을 살 수 있다" 로 고른 행동과 맞지 않음 (검증 통과 · 품질 문제, 7절).
+
 ## 6. 운영 실행 절차 (이 MR 배포 뒤)
 
 1. 확인: 부하 시험 · 다른 실험 없음 · 실행기 정식 설정 · 신일 계정/카드/개별 출근 · 진행 중 행동 · 보유금 · 물고기 · 사는 집 · 대출 · 목표.
@@ -90,6 +96,8 @@ DB: `agent_ai_prod_runs` 1행(run → decision 1) · AI 판단 1 · 출처 ai �
    실행 ID 는 DB 에 남아 다시 쓸 수 없다.
 
 ## 7. 남은 문제
+
+- 구매가 후보에 없을 때 Qwen 의 이유 문장이 '집을 살 수 있다' 처럼 고른 행동(낚시)과 어긋날 수 있다. 검증기는 숫자 · 자리표시만 본다 (실행에는 영향 없음).
 
 - worker 키는 키별 권한 제한이 없다 (전용 키도 내부 API 전체에 유효) — 연결 문서 5-1 그대로.
 - 실행 ID 확보 뒤 precheck 거절이면 낚시 0번으로 그 실행 ID 가 끝난다 (보수적 선택). 다시 하려면 새 실행 ID 승인.

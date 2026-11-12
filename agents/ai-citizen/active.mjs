@@ -341,7 +341,9 @@ export class ActiveController {
       fishValue = list.reduce((a, f) => a + (Number(f?.salePrice) || 0), 0);
     }
     // 2. 계획의 후보만 · 방금 읽은 version 은 확인한 것으로 · 이동 후보 없음 · 직전 실제 결과 (버린 판단 포함)
+    // 운영 1회 · 4단계 one-action: 후보를 계획의 도구(WORK)로 좁힌다 (입력 v4) — 살 수 있어도 구매를 후보로 내밀지 않음
     const input = buildPlannerInput({ snapshot: snap.json, properties: items, card: this.card,
+      actions: this.planName === 'one-action' ? [...this.plan.actions] : null,
       targetHomeId: this.config.targetHomeId, activities: this.activities, places: [], fishValue, recentResults: this.runs.map((r) => r.result),
       lastCheck: { worldStateVersion: before.version, ledgerVersion: before.ledgerVersion }, now: this.now() });
     // 같은 상태로 다시 재계획하지 않는다 (가격이 그대로면 버린 판단과 같은 판단이 된다)
