@@ -12,6 +12,7 @@ import { canvasTexture } from './textures.js';
 import { Merger, vcMat } from './city.js';
 import { ROSE_TUNNEL } from '../data/roseTunnel.js';
 import { benchSpot, BENCH_W, BENCH_SEAT_H, BENCH_SEATS } from './props.js';
+import { fetchBaked } from './bakedAsset.js';
 
 export const GARDEN = Object.freeze({
   half: 9,            // 부지 반폭 (칸)
@@ -202,18 +203,13 @@ export function borderHedge() {
 //  부지 전체를 덮는 판 한 장 (캔버스 위 = 북쪽) · 돌이 없는 자리는 투명 (alphaTest)
 const STONE_COLORS = ['#d7d0c3', '#cbc4b8', '#ddd6c9', '#c2bcb2', '#d2c9b8', '#bfb8ad', '#e2dbcd'];
 const PATH_PX = 2048;
-function pathTexture() {
-  const N = PATH_PX, S = (2 * G.half) / N, c = document.createElement('canvas'); c.width = c.height = N;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#a59d90'; ctx.fillRect(0, 0, N, N); // 줄눈
-  const H = 0.34 / S, WID = [0.34, 0.5, 0.66, 0.82].map((w) => w / S);
-  for (let row = 0, y = 0; y < N; row++, y += H) for (let x = -hash(row, 0, 1) * WID[3], i = 0; x < N; i++) {
-    const w = WID[(hash(row, i, 2) * WID.length) | 0], col = new THREE.Color(STONE_COLORS[(hash(row, i, 3) * STONE_COLORS.length) | 0]).multiplyScalar(0.96 + hash(row, i, 4) * 0.08);
-    ctx.fillStyle = '#' + col.getHexString(); ctx.fillRect(x + 1.5, y + 1.5, w - 3, H - 3);
-    x += w;
-  }
-  // 돌 자리 → 가장자리에서 안쪽으로 깎아(erode) 끝선·경계석·줄눈 띠를 정함
-  const mask = new Uint8Array(N * N);
+const PATH_CURB = 0.12; // 경계석 띠 폭 (칸)
+
+// 돌길 픽셀 종류 (N×N · 캔버스 위 = 북쪽): 0 돌 없음 · 1 끝선 · 2 경계석 · 3 줄눈 띠 · 4 판석 그대로
+//  돌 자리(paved) → 가장자리에서 안쪽으로 깎아(erode) 끝선·경계석·줄눈 띠를 정함
+//  픽셀 400만 개라 섬 짓기에서 무거운 편 → 배포 빌드 때 구워 둠 (scripts/bake-rose-path.mjs · 못 받으면 그 자리에서 계산)
+export function rosePathKinds(N = PATH_PX) {
+  const S = (2 * G.half) / N, mask = new Uint8Array(N * N);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) mask[j * N + i] = paved(-G.half + (i + 0.5) * S, -G.half + (j + 0.5) * S) ? 1 : 0;
   const erode = (src, r) => {
     const tmp = new Uint8Array(N * N), out = new Uint8Array(N * N), run = new Int32Array(N + 1);
@@ -227,15 +223,68 @@ function pathTexture() {
     }
     return out;
   };
-  const CURB = Math.round(0.12 / S), edge = erode(mask, 1), curb = erode(mask, CURB), gap = erode(mask, CURB + 2);
+  const CURB = Math.round(PATH_CURB / S), edge = erode(mask, 1), curb = erode(mask, CURB), gap = erode(mask, CURB + 2), out = new Uint8Array(N * N);
+  for (let k = 0; k < N * N; k++) out[k] = !mask[k] ? 0 : !edge[k] ? 1 : !curb[k] ? 2 : !gap[k] ? 3 : 4;
+  return out;
+}
+
+// 구운 돌길 종류: 머리(16바이트: RSP1 · 한 변 픽셀 · 정원 치수 지문 · 0) + 픽셀 값
+const PATH_MAGIC = 0x31505352; // 'RSP1'
+const PATH_HEAD = 16;
+export function rosePathFingerprint(N = PATH_PX) {
+  let h = 0x811c9dc5;
+  for (const v of [N, PATH_CURB, G.half, ...G.ring, G.plaza, ...G.loop, G.cross, ...G.pad]) for (const c of String(v)) { h ^= c.charCodeAt(0); h = Math.imul(h, 0x01000193); }
+  return h >>> 0;
+}
+export function packRosePath(kinds, N = PATH_PX) {
+  const out = new Uint8Array(PATH_HEAD + kinds.length), v = new DataView(out.buffer);
+  v.setUint32(0, PATH_MAGIC, true); v.setUint32(4, N, true); v.setUint32(8, rosePathFingerprint(N), true);
+  out.set(kinds, PATH_HEAD);
+  return out;
+}
+// 머리가 다르거나 · 돌 자리 판정(paved)이 바뀌어 띄엄띄엄 다시 잰 값과 어긋나면 null → 그 자리에서 계산
+export function unpackRosePath(bytes, N = PATH_PX) {
+  if (!bytes || bytes.length !== PATH_HEAD + N * N) return null;
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (v.getUint32(0, true) !== PATH_MAGIC || v.getUint32(4, true) !== N || v.getUint32(8, true) !== rosePathFingerprint(N)) return null;
+  const kinds = bytes.subarray(PATH_HEAD), S = (2 * G.half) / N;
+  for (let k = 0; k < N * N; k += 61) {
+    if (kinds[k] > 4 || (kinds[k] !== 0) !== paved(-G.half + ((k % N) + 0.5) * S, -G.half + (Math.floor(k / N) + 0.5) * S)) return null;
+  }
+  return kinds;
+}
+let pathBake = null;
+export async function preloadRosePathBake(url) {
+  pathBake = await fetchBaked(url);
+  return !!pathBake;
+}
+// 한 번만 씀 (4MB · 장미공원은 한 번만 지음)
+export function takeRosePathBake(N = PATH_PX) {
+  const b = pathBake; pathBake = null;
+  return b ? unpackRosePath(b, N) : null;
+}
+
+function pathTexture() {
+  const N = PATH_PX, S = (2 * G.half) / N, c = document.createElement('canvas'); c.width = c.height = N;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#a59d90'; ctx.fillRect(0, 0, N, N); // 줄눈
+  const H = 0.34 / S, WID = [0.34, 0.5, 0.66, 0.82].map((w) => w / S);
+  for (let row = 0, y = 0; y < N; row++, y += H) for (let x = -hash(row, 0, 1) * WID[3], i = 0; x < N; i++) {
+    const w = WID[(hash(row, i, 2) * WID.length) | 0], col = new THREE.Color(STONE_COLORS[(hash(row, i, 3) * STONE_COLORS.length) | 0]).multiplyScalar(0.96 + hash(row, i, 4) * 0.08);
+    ctx.fillStyle = '#' + col.getHexString(); ctx.fillRect(x + 1.5, y + 1.5, w - 3, H - 3);
+    x += w;
+  }
+  // 픽셀 종류 (rosePathKinds): 배포 빌드가 구워 둔 값 · 없으면(개발 서버 · 정원이 바뀜) 그 자리에서 계산
+  const t0 = performance.now(), baked = takeRosePathBake(N), kinds = baked || rosePathKinds(N);
+  try { performance.measure(baked ? 'boot:rose-path:baked' : 'boot:rose-path', { start: t0, end: performance.now() }); } catch { /* measure 를 못 쓰는 브라우저 */ }
   const img = ctx.getImageData(0, 0, N, N), d = img.data, curbC = [228, 221, 208], edgeC = [150, 142, 130], gapC = [165, 157, 144];
   for (let k = 0; k < N * N; k++) {
-    const o = k * 4;
-    if (!mask[k]) { d[o + 3] = 0; continue; }
+    const o = k * 4, kind = kinds[k];
+    if (!kind) { d[o + 3] = 0; continue; }
     const set = (cc, f = 1) => { d[o] = d[o] * (1 - f) + cc[0] * f; d[o + 1] = d[o + 1] * (1 - f) + cc[1] * f; d[o + 2] = d[o + 2] * (1 - f) + cc[2] * f; };
-    if (!edge[k]) set(edgeC);
-    else if (!curb[k]) set(curbC, 0.7); // 경계석: 밑의 판석 줄눈이 비쳐 마디가 생김
-    else if (!gap[k]) set(gapC);
+    if (kind === 1) set(edgeC);
+    else if (kind === 2) set(curbC, 0.7); // 경계석: 밑의 판석 줄눈이 비쳐 마디가 생김
+    else if (kind === 3) set(gapC);
   }
   ctx.putImageData(img, 0, 0);
   const tex = canvasTexture(c); tex.anisotropy = 8;
