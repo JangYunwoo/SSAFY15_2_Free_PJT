@@ -51,6 +51,24 @@ test('holdem displays the nyang wallet and nyang buy-in', () => {
   assert.ok(nodes(tree).some(node => node.props.className === 'coin poker-pot-coin'));
   assert.match(text(nodes(tree).find(node => node.props.className === 'poker-pot')), /20 냥/);
 });
+test('poker keyboard focus includes the existing island chat', () => {
+  const previous = globalThis.document;
+  const focused = [];
+  const control = name => ({ getClientRects: () => [1], focus: () => focused.push(name) });
+  const first = control('poker-first'), last = control('poker-last'), chatFirst = control('chat-first'), chatLast = control('chat-last');
+  globalThis.document = { activeElement: last, querySelectorAll: () => [chatFirst, chatLast] };
+  try {
+    const tree = View({ ...props(), room: room() });
+    const panel = nodes(tree).find(node => node.props.className?.includes?.('poker-friends') && node.props.role === 'dialog');
+    assert.equal(panel.props['aria-modal'], 'false');
+    let prevented = false;
+    panel.props.onKeyDown({ key: 'Tab', currentTarget: { querySelectorAll: () => [first, last] }, preventDefault: () => { prevented = true; } });
+    assert.equal(prevented, true); assert.deepEqual(focused, ['chat-first']);
+    globalThis.document.activeElement = first;
+    panel.props.onKeyDown({ key: 'Tab', shiftKey: true, currentTarget: { querySelectorAll: () => [first, last] }, preventDefault() {} });
+    assert.deepEqual(focused, ['chat-first', 'chat-last']);
+  } finally { globalThis.document = previous; }
+});
 test('chip room shows its own wallet and pot, while the previous settlement keeps its currency', () => {
   const state = { ...room(), currency: 'LOUNGE_CHIP', handCurrency: 'COIN', coinBalance: 1234, chipBalance: 99, setComplete: true, settlements: [{ id: 'me', name: '나', buyIn: 200, gross: 240, profit: 40, fee: 4, payout: 236, currency: 'COIN' }] };
   let tree = View({ ...props(), room: state });
