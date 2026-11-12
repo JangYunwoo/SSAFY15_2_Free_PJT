@@ -437,7 +437,7 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
   const blocks = RESIDENCES.map(residenceLotBounds), inBlock = ([x, z]) => blocks.some((r) => x > r.x0 - RESIDENCE_BLOCK_PAD && x < r.x1 + RESIDENCE_BLOCK_PAD && z > r.z0 - RESIDENCE_BLOCK_PAD && z < r.z1 + RESIDENCE_BLOCK_PAD);
   for (let i = roads.length - 1; i >= 0; i--) if ((roads[i].kind === 'link' || roads[i].kind === 'connector') && roads[i].points.some(inBlock)) { report.deadLog.push(`단지 블록 ${roads[i].name}#${roads[i].id} 뺌`); roads.splice(i, 1); }
   roads.forEach((rd, i) => { rd.id = i; });
-  if (!trunkOnly) for (const l of FIXED_ROADS) push({ priority: 0, fixed: true, kind: 'local', name: l.name, grade: 'local', lanes: 2, halfWidth: HALF[RC.LOCAL], points: l.points.map((p) => p.slice()) }); // 직접 놓는 길 (src/data/roadCuts.js)
+  if (!trunkOnly) for (const l of FIXED_ROADS) push({ priority: 0, fixed: true, ...(l.keepCurve ? { keepCurve: true } : {}), kind: 'local', name: l.name, grade: 'local', lanes: 2, halfWidth: HALF[RC.LOCAL], points: l.points.map((p) => p.slice()) }); // 직접 놓는 길 (src/data/roadCuts.js)
   for (const l of residenceLanes) push({ priority: 0, kind: 'local', name: l.name, grade: 'local', lanes: 2, halfWidth: HALF[RC.LOCAL], points: l.points.map((p) => p.slice()) });
   joinBridgeEnds(roads, map, report);
   fixDeadEnds();
@@ -477,7 +477,7 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
   };
   report.smoothed = 0;
   for (const r of roads) {
-    if (r.kind === 'bridge') continue;
+    if (r.kind === 'bridge' || r.keepCurve) continue;
     for (const eps of [0.3, 0.5, 0.8, 1.2]) {
       const bad = wavy([r]).length || (r.kind === 'link' || r.kind === 'connector' ? linkTurns([r]).sharp.length + linkTurns([r]).zigzag.length : 0);
       if (!bad) break;
@@ -1024,7 +1024,7 @@ function snapNodes(roads, map, report, pass = '') {
   const cosMax = Math.cos((OVERLAP_DEG * Math.PI) / 180), drop = new Set();
   let merged = 0;
   for (const a of roads) for (const first of [true, false]) {
-    if (a.kind === 'bridge' || drop.has(a)) continue;
+    if (a.kind === 'bridge' || a.keepCurve || drop.has(a)) continue; // 수동 곡선 합류는 수직 T자로 다시 자르지 않음
     const pa = first ? a.points[0] : a.points.at(-1), qa = first ? a.points[1] : a.points.at(-2), la = d2(pa, qa) || 1, ua = [(qa[0] - pa[0]) / la, (qa[1] - pa[1]) / la];
     for (const b of roads) {
       if (b === a || drop.has(b) || nodeRank(b) < nodeRank(a) || (nodeRank(b) === nodeRank(a) && len(b.points) <= len(a.points))) continue;

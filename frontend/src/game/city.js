@@ -700,17 +700,18 @@ export function buildBridges(world, map) {
   for (const rb of world.roadBridges?.bridges || []) {
     const { pts, hw } = rb, seg = (i) => { const p = pts[i], q = pts[i + 1]; return { x: (p.x + q.x) / 2, z: (p.z + q.z) / 2, len: Math.hypot(q.x - p.x, q.z - p.z), ry: Math.atan2(q.x - p.x, q.z - p.z), nx: (p.nx + q.nx) / 2, nz: (p.nz + q.nz) / 2 }; };
     for (let i = rb.deck[0]; i < rb.deck[1]; i++) { const g = seg(i); small.box((hw + DECK_PAD) * 2, 0.32, g.len + 0.03, BRICK_DK, g.x, -0.175, g.z, g.ry); }
-    rb.sides.forEach((sd, n) => {
-      if (!sd) return;
-      const sg = n ? 1 : -1, off = sg * (hw + RAIL_OUT);
-      for (let i = sd[0]; i < sd[1]; i++) {
-        const g = seg(i), x = g.x + g.nx * off, z = g.z + g.nz * off;
-        small.box(0.16, 0.4, g.len + 0.04, i % 4 < 2 ? BRICK : BRICK_DK, x, 0.2, z, g.ry);
-        small.box(0.24, 0.08, g.len + 0.05, STONE, x, 0.44, z, g.ry);
-      }
-      for (const i of [sd[0], sd[1]]) {
-        const p = pts[i], x = p.x + p.nx * off, z = p.z + p.nz * off, ry = Math.atan2(p.nz, -p.nx); // 차도 진행 방향
-        if (!posts.some((q) => Math.hypot(q.x - x, q.z - z) < POST_MERGE)) posts.push({ x, z, ry });
+    rb.railRuns.forEach((runs, n) => {
+      for (const sd of runs) {
+        const sg = n ? 1 : -1, off = sg * (hw + RAIL_OUT);
+        for (let i = sd[0]; i < sd[1]; i++) {
+          const g = seg(i), x = g.x + g.nx * off, z = g.z + g.nz * off;
+          small.box(0.16, 0.4, g.len + 0.04, i % 4 < 2 ? BRICK : BRICK_DK, x, 0.2, z, g.ry);
+          small.box(0.24, 0.08, g.len + 0.05, STONE, x, 0.44, z, g.ry);
+        }
+        for (const i of [sd[0], sd[1]]) {
+          const p = pts[i], x = p.x + p.nx * off, z = p.z + p.nz * off, ry = Math.atan2(p.nz, -p.nx); // 차도 진행 방향
+          if (!posts.some((q) => Math.hypot(q.x - x, q.z - z) < POST_MERGE)) posts.push({ x, z, ry });
+        }
       }
     });
   }

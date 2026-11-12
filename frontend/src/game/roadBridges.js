@@ -7,10 +7,31 @@
 // ============================================================
 import { T, WK } from './mapConst.js';
 import { visibleTerrain } from './terrainSurface.js';
+import { segDist } from './roadData.js';
 
 export const ROAD_BRIDGE_STEP = 0.25, DECK_PAD = 0.22, RAIL_OUT = 0.12; // 따라가는 간격 · 상판이 차도 밖으로 나온 폭 · 난간 가운데가 차도 가장자리 밖으로
 const CROSS_WIN = 12;   // 건너는 자리 앞뒤로 가장자리 물을 찾는 범위 (마디 · 3칸)
 const RAIL_EXT = 2;     // 난간 끝을 둑 쪽으로 더 (마디 · 0.5칸) → 둑에 붙음
+export const RAIL_JOIN_PAD = 0.3; // 접속 도로 바깥까지 기둥·갓돌 여유
+
+// 다리 끝에 다른 길이 합류하면 난간·끝기둥이 차도를 가로막지 않도록 그 부분만 연다.
+export function bridgeRailRuns(bridge, roads) {
+  const others = roads.filter(r => r.id !== bridge.roadId);
+  return bridge.sides.map((side,n) => {
+    if (!side) return [];
+    const off = (n ? 1 : -1) * (bridge.hw + RAIL_OUT);
+    const point = i => { const p=bridge.pts[i]; return [p.x+p.nx*off,p.z+p.nz*off]; };
+    const blocked = p => others.some(r => r.curve.some((q,j) => j>0 && segDist(...p,...r.curve[j-1],...q) <= r.halfWidth+RAIL_JOIN_PAD));
+    const runs=[];let start=null;
+    for(let i=side[0];i<side[1];i++){
+      const a=point(i),b=point(i+1),open=!blocked(a)&&!blocked(b)&&!blocked([(a[0]+b[0])/2,(a[1]+b[1])/2]);
+      if(open&&start===null)start=i;
+      if(!open&&start!==null){if(i-start>=3)runs.push([start,i]);start=null;}
+    }
+    if(start!==null&&side[1]-start>=3)runs.push([start,side[1]]);
+    return runs;
+  });
+}
 
 // 곡선을 0.25칸 마디로 다시 뽑음: [{ x, z, nx, nz }] (n: 진행 방향 왼쪽 법선)
 function resample(curve) {
@@ -56,12 +77,13 @@ export function roadBridges(map, curves, land, stream) {
       if (last && lo <= last.deck[1] + 1) { // 앞 다리와 겹치면 하나로
         last.deck[1] = Math.max(last.deck[1], hi);
         last.sides = last.sides.map((s, n) => (!s ? sides[n] : !sides[n] ? s : [Math.min(s[0], sides[n][0]), Math.max(s[1], sides[n][1])]));
-      } else out.push((last = { road: r.name, hw, pts, deck: [lo, hi], sides }));
+      } else out.push((last = { road: r.name, roadId: r.id, hw, pts, deck: [lo, hi], sides }));
       i = j;
     }
   }
   // 상판 위인지: 상판 마디 선분까지 거리 ≤ 차도 반폭 + DECK_PAD (묶음 상자로 먼저 거름)
   for (const b of out) {
+    b.railRuns = bridgeRailRuns(b, curves);
     const s = b.pts.slice(b.deck[0], b.deck[1] + 1), R = b.hw + DECK_PAD;
     b.box = [Math.min(...s.map((p) => p.x)) - R, Math.max(...s.map((p) => p.x)) + R, Math.min(...s.map((p) => p.z)) - R, Math.max(...s.map((p) => p.z)) + R];
   }
