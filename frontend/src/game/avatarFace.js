@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Avatar, normalizeLook, charTexturesSettled } from './character.js';
+import { renderOffWorld } from './toon.js';
 
 // 프로필 얼굴: 실제 3D 캐릭터를 정면에서 찍은 동그란 얼굴 그림 (data URL) · 이름 옆 · 이어하기 카드 · 주민 목록
 //  머리(머리카락 · 모자 · 소품까지)를 가운데 두고 어깨가 살짝 보이게 · 같은 생김새는 한 번만 찍음
@@ -43,7 +44,8 @@ function shoot(look) {
   c.y += r * 0.06;
   camera.position.set(c.x, c.y + r * 0.1, c.z + dist); camera.lookAt(c);
   camera.near = dist / 20; camera.far = dist * 4; camera.updateProjectionMatrix();
-  renderer.render(scene, camera);
+  // 섬 · 건물 안 효과(거리 숨김 · 가림 뚫기 체크무늬 · 휘는 지평선)는 끄고 찍음 · 원점에 놓인 아바타가 잘려 찍히던 문제
+  renderOffWorld(renderer, scene, camera);
   const url = renderer.domElement.toDataURL('image/png');
   scene.remove(av.root);
   return url;
@@ -84,7 +86,8 @@ function shootBody(look) {
   renderer.setSize(BODY_W, BODY_H, false);
   camera.aspect = aspect; camera.position.set(c.x, c.y, c.z + dist); camera.lookAt(c);
   camera.near = dist / 20; camera.far = dist * 4; camera.updateProjectionMatrix();
-  renderer.render(scene, camera);
+  // 섬 · 건물 안 효과(거리 숨김 · 가림 뚫기 체크무늬 · 휘는 지평선)는 끄고 찍음 · 원점에 놓인 아바타가 잘려 찍히던 문제
+  renderOffWorld(renderer, scene, camera);
   const url = renderer.domElement.toDataURL('image/png');
   scene.remove(av.root);
   // 얼굴 찍기가 쓰는 정사각 무대로 되돌림
