@@ -60,9 +60,10 @@ test('수영복을 입으면 모자 · 얼굴 소품 · 얼굴 꾸밈만 두고 
   assert.equal(wearPatch('top', 'hoodie_yellow').shoes, undefined, '일상복은 다른 부위를 안 벗김');
 });
 
-test('수영 반바지: 남자는 기본 티(= 상의 안 입음) 면 맨 상체 · 여자는 기본 티 그대로 · 다른 상의를 입으면 그대로 · 짧은 무늬 반바지 메시', () => {
+test('수영 반바지: 기본 티(= 상의 안 입음) 면 남자는 맨 상체 · 여자는 브라탑 · 다른 상의를 입으면 그대로 · 짧은 무늬 반바지 메시', () => {
   assert.equal(outfitOf(man({ bottom: 'swim_trunks_palm_teal' })).top.style, 'bare');
-  assert.equal(outfitOf(woman({ bottom: 'swim_trunks_palm_teal' })).top.style, 'tee', '여자 캐릭터는 맨 상체 아님');
+  assert.equal(outfitOf(woman({ bottom: 'swim_trunks_palm_teal' })).top.style, 'bratop', '여자 캐릭터는 브라탑');
+  assert.equal(outfitOf(woman({ top: 'hoodie_yellow', bottom: 'swim_trunks_palm_teal' })).top.style, 'hoodie', '여자도 다른 상의는 그대로');
   assert.ok(new Avatar(woman({ bottom: 'swim_trunks_sunset' })).meshes.some((m) => m.userData.part === 'bottom'), '여자도 반바지 메시');
   assert.equal(outfitOf(man({ top: 'hoodie_yellow', bottom: 'swim_trunks_palm_teal' })).top.style, 'hoodie');
   assert.equal(outfitOf(man({ bottom: 'jeans_light' })).top.style, 'tee', '다른 하의는 기본 티 그대로');

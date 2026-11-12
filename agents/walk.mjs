@@ -259,6 +259,8 @@ export class Wanderer {
   constructor(grid, card, { rng = Math.random } = {}) {
     this.grid = grid; this.rng = rng;
     this.habits = walkHabits(card);
+    // 2026-11-12: 산 차(거래소 · 섬 차)가 있을 때만 스스로 차를 탄다. 없으면 걷거나 지하철 (runner 가 hasOwnCar 로 바꿔 끼움)
+    this.canDrive = () => true;
     const home = grid.nearest(card.spot.x, card.spot.z);
     this.home = home;
     this.x = home.x; this.z = home.z;
@@ -412,7 +414,8 @@ export class Wanderer {
 
   /** 걷기 · 차 중 고르기 (길이 · 버릇). drive: true 면 꼭 차, false 면 꼭 걷기 */
   chooseVehicle(drive, run = null) {
-    this.driving = drive === true || (drive == null && this.length >= CAR_MIN_PATH && this.rng() < this.habits.carChance);
+    // drive:true (운전면허 시험처럼 꼭 차가 필요한 일)는 그대로. 버릇으로 고르는 차는 산 차가 있을 때만
+    this.driving = drive === true || (drive == null && this.length >= CAR_MIN_PATH && this.canDrive() && this.rng() < this.habits.carChance);
     this.running = !this.driving && run !== false; // 유저처럼 늘 달린다 (run:false 는 시험용)
     this.speed = this.driving ? CAR_SPEED : this.running ? PLAYER_RUN_SPEED : PLAYER_WALK_SPEED;
   }

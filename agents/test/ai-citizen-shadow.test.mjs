@@ -464,7 +464,7 @@ test('18. 기록 보안: 원문 · 프롬프트 · 숨은 추론이 기록에 �
   assert.ok(!JSON.stringify(server3.decisions[0]).includes('010-1234-5678'), '전화번호 기록 없음');
   assert.ok([...body.shadow.ai.reasonSummary].length <= 120);
   assert.equal(body.shadow.promptVersion, PROMPT_VERSION);
-  assert.equal(body.shadow.inputSchema, 'home-planner-input-v3');
+  assert.equal(body.shadow.inputSchema, 'home-planner-input-v4');
   assert.equal(body.shadow.outputSchema, 'home-plan-v1');
   assert.equal(body.shadow.model, 'qwen3:8b');
   // 숨은 추론 칸이 붙은 답은 검증기가 거절 → 기록에도 남지 않는다

@@ -6,6 +6,7 @@ import { NX, NZ, HX, HZ } from './mapConst.js';
 import { T, ZN } from './seoulMap.js';
 import { field, groundMasks, sample, visibleTerrain } from './terrainSurface.js';
 import { inYeouidoOutline } from './yeouidoFloor.js';
+import { fetchBaked } from './bakedAsset.js';
 
 export const GROUND_P = 8; // 땅 그림 픽셀 수 (1칸)
 // 픽셀 값: 아래 4비트 = 종류 번호 (0: 땅이 안 보임 · 물 · 다리 상판) · 16 = 차도 겉면을 막음
@@ -82,19 +83,11 @@ export function unpackGround(bytes, fingerprint) {
   return bytes.subarray(HEAD);
 }
 
-// 로딩: engine.js 가 섬 짓기 전에 받아 둠 (gzip · 브라우저 DecompressionStream) · 못 받으면 null → 그 자리에서 계산
+// 로딩: engine.js 가 섬 짓기 전에 받아 둠 (bakedAsset.fetchBaked · gzip) · 못 받으면 null → 그 자리에서 계산
 let baked = null;
 export async function preloadGroundBake(url) {
-  baked = null;
-  if (!url || typeof DecompressionStream === 'undefined' || typeof fetch === 'undefined') return false;
-  try {
-    const res = await fetch(url);
-    if (!res.ok) return false;
-    const raw = new Uint8Array(await res.arrayBuffer());
-    // 서버가 gzip 을 벗겨서 줄 수도 있음 (Content-Encoding) → gzip 머리(1f 8b)가 있을 때만 풂
-    baked = raw[0] === 0x1f && raw[1] === 0x8b ? new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()) : raw;
-    return true;
-  } catch { baked = null; return false; }
+  baked = await fetchBaked(url);
+  return !!baked;
 }
 // 한 번만 씀 (11MB · 섬을 다시 지을 일은 없음)
 export function takeGroundBake(m) {

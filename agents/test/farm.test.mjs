@@ -41,8 +41,12 @@ function server({ coins = 2000, farm = null, inventory = {} } = {}) {
   return { api, calls, st: () => st, ripen: () => st.farm.plots.forEach((p) => { if (p.cropCode) p.harvestable = true; }) };
 }
 
-function fakeWander() {
-  const w = { x: 0, z: 0, warps: [], teleportRaw(x, z, why) { w.x = x; w.z = z; if (why) w.warps.push(why); }, teleport(t, why) { w.x = t.x; w.z = t.z; w.warps.push(why); } };
+/** 가짜 걷기: walkNear 는 길이 있으면(canWalk) 그 근처까지 걸어간 것으로 (path 없음 = 도착). 순간이동한 자리는 jumps 에 남긴다 */
+function fakeWander({ canWalk = true } = {}) {
+  const w = { x: 0, z: 0, path: null, warps: [], jumps: [], walks: [],
+    teleportRaw(x, z, why) { w.x = x; w.z = z; if (why) w.warps.push(why); else w.jumps.push(w.place ?? 'world'); },
+    teleport(t, why) { w.x = t.x; w.z = t.z; w.warps.push(why); },
+    walkNear([x, z]) { if (!canWalk) return false; w.walks.push([x, z]); w.x = x; w.z = z; return true; } };
   return w;
 }
 
@@ -107,4 +111,26 @@ test('선착장까지 못 가면 아무것도 안 한다', async () => {
   const r = await farm.session({ travel: async () => false });
   assert.equal(r.count, 0);
   assert.equal(s.calls.filter((c) => c.method === 'POST').length, 0);
+});
+
+test('길이 없으면 순간이동하지 않는다: 농장 빌딩 앞까지 못 걸어가면 그만두고 수상택시로 돌아온다 (2026-11-12)', async () => {
+  const s = server({ coins: 500, farm: { farmId: 'f1', name: '101호', plotCount: 1, plots: [{ slot: 1, cropCode: 'LETTUCE', needsWater: false, harvestable: true }] } });
+  const w = fakeWander({ canWalk: false });
+  const farm = new Farm({ card, api: s.api, wander: w, ...quick });
+  await farm.refresh(true);
+  const r = await farm.session({ travel: async () => true });
+  assert.equal(r.ok, false);
+  assert.equal(r.failure, 'TRAVEL_FAILED');
+  assert.ok(!w.jumps.includes('world'), '섬 위에서 순간이동 없음');
+  assert.deepEqual(w.warps, ['taxi', 'taxi'], '갈 때 · 올 때 수상택시만');
+  assert.equal(s.calls.filter((c) => c.path.includes('/harvest')).length, 0, '빌딩에 안 들어갔으니 수확도 없음');
+});
+
+test('밭은 걸어서 가고, 섬 위 순간이동은 없다 (건물 문 · 엘리베이터 출입만 자리 이동)', async () => {
+  const s = server({ coins: 500, farm: { farmId: 'f1', name: '101호', plotCount: 1, plots: [{ slot: 1, cropCode: 'LETTUCE', needsWater: false, harvestable: true }] } });
+  const w = fakeWander();
+  const farm = new Farm({ card, api: s.api, wander: w, ...quick });
+  await farm.refresh(true);
+  await farm.session({ travel: async () => true });
+  assert.deepEqual(w.walks, [[FARM.field.x, FARM.field.z], [FARM.shop.x, FARM.shop.z]], '빌딩 앞 · 가게 앞까지 걸어감 (순간이동 대신)');
 });

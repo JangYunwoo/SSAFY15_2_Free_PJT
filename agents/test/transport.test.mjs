@@ -74,3 +74,51 @@ test('지하철: 내릴 역 출구로 옮겨 가고 순간이동 알림을 한 �
   assert.equal(w.path, null);
   assert.ok(grid.canWalk(w.x, w.z));
 });
+
+// ---------- 2026-11-12: 산 차가 있을 때만 차 · 연습차를 택시처럼 타지 않음 ----------
+
+test('산 차가 없으면(canDrive false) 먼 길도 차를 고르지 않는다 — 걷기나 지하철', () => {
+  for (let i = 0; i < 50; i++) {
+    const plan = planTrip(stations, { x: 0, z: 0 }, { x: CAR_MIN + 5, z: 0 }, { rng: () => 0, habits: { carChance: 1, subwayChance: 0 }, canDrive: false });
+    assert.notEqual(plan.mode, 'car');
+  }
+  assert.equal(planTrip(stations, { x: 0, z: 0 }, { x: CAR_MIN + 5, z: 0 }, { rng: () => 0, habits: { carChance: 1, subwayChance: 0 }, canDrive: true }).mode, 'car', '산 차가 있으면 예전처럼');
+});
+
+test('Wanderer: 산 차가 없으면 버릇으로 차를 타지 않는다 · drive:true (운전면허처럼 꼭 필요한 일)는 그대로', () => {
+  const w = new Wanderer(grid, cards[0], { rng: () => 0 });
+  w.habits = { ...w.habits, carChance: 1 };
+  w.canDrive = () => false;
+  w.length = 999;
+  w.chooseVehicle(null);
+  assert.equal(w.driving, false);
+  w.chooseVehicle(true);
+  assert.equal(w.driving, true, '운전면허 시험은 연습차');
+  w.canDrive = () => true;
+  w.chooseVehicle(null);
+  assert.equal(w.driving, true, '산 차가 있으면 예전처럼 버릇대로');
+});
+
+test('지하철 열차가 안 오면 역 사이 순간이동 대신 걸어간다 (2026-11-12)', async () => {
+  const { Life } = await import('../life.mjs');
+  const [a, b] = grid.stations;
+  const w = new Wanderer(grid, cards[0], { rng: () => 0 });
+  w.x = a.exit.x; w.z = a.exit.z;
+  w.habits = { ...w.habits, subwayChance: 1, carChance: 0 };
+  const teleports = [];
+  w.teleport = (t, why) => teleports.push(why);
+  const life = new Life({ wander: w, card: cards[0], api: async () => ({ ok: true, json: {} }), sleep: async () => {}, now: () => 0 });
+  life.rng = () => 0;
+  life.grid = grid;
+  life.tram = { track: true, go: async () => ({ ok: false, reason: 'no_track' }) };
+  const walked = [];
+  life.walkAndWait = async (target, why) => { walked.push(why); return true; };
+  const events = [];
+  life.onEvent = (type, data) => events.push({ type, ...data });
+  const target = { x: b.exit.x + 1, z: b.exit.z + 1 };
+  const ok = await life.travelAndWait(target, 'far-goal');
+  assert.equal(ok, true);
+  assert.deepEqual(teleports, [], '순간이동 없음');
+  assert.equal(walked.at(-1), 'far-goal', '목적지까지 걸어감');
+  assert.equal(events.find((e) => e.type === 'subway')?.mode, 'walk');
+});

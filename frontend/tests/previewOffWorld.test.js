@@ -28,3 +28,11 @@ test('vehicle previews draw through renderOffWorld (not the raw renderer)', () =
     assert.doesNotMatch(src, /renderer\.render\(/, f);
   }
 });
+
+// 봇이 많이 들어온 날 주민 목록 프로필 얼굴이 반쯤 잘리고 체크무늬로 찍히던 문제 (2026-11-11):
+//  얼굴 찍기가 renderer.render 로 바로 그려 거리 숨김(uRenderRadius) · 가림 뚫기(stOn)가 원점의 아바타에 걸렸다
+test('profile face / finale body shots draw through renderOffWorld', () => {
+  const src = readFileSync(new URL('../src/game/avatarFace.js', import.meta.url), 'utf8');
+  assert.equal(src.match(/renderOffWorld\(renderer, scene, camera\)/g)?.length, 2, 'shoot · shootBody');
+  assert.doesNotMatch(src, /renderer\.render\(/);
+});
