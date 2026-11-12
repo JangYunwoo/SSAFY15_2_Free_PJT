@@ -57,10 +57,12 @@ export function createFilmingSubway({ world, camera, player }) {
   player.visible = false;
   const cab = new THREE.Group();
   car.add(cab);
-  // 좌석은 기존 열차 안쪽에만 놓이는 촬영 소품이다. 원형 창틀은 시야를 막지 않도록 카메라를 창 가까이에 둔다.
+  // 반대편 좌석에서 창문을 보는 구도: 카메라가 창틀 앞에 붙지 않도록 눈 자리를 좌석 위에 둔다.
+  const windowZ = -0.85;
+  const seatX = -side * 0.22;
   box(cab, '#655e57', [1.4, 0.04, 2.7], [0, 0.45, 0]);
-  box(cab, '#a4957b', [0.42, 0.15, 0.42], [-side * 0.22, 0.64, 0.18]);
-  box(cab, '#a4957b', [0.12, 0.48, 0.42], [-side * 0.42, 0.91, 0.18]);
+  box(cab, '#a4957b', [0.42, 0.15, 0.42], [seatX, 0.64, windowZ]);
+  box(cab, '#a4957b', [0.12, 0.48, 0.42], [-side * 0.42, 0.91, windowZ]);
 
   const phone = new THREE.Group();
   world.scene.add(camera); // 카메라 자식 소품도 실제 월드 렌더러가 그리도록 한다.
@@ -74,8 +76,8 @@ export function createFilmingSubway({ world, camera, player }) {
   let time = 0;
   const focus = new THREE.Vector3();
   const target = new THREE.Vector3();
-  const localEye = new THREE.Vector3(side * 0.6, 1.16, -0.85);
-  const localLook = new THREE.Vector3(side * 4, 1.16, -0.85);
+  const localEye = new THREE.Vector3(seatX, 1.16, windowZ);
+  const localLook = new THREE.Vector3(side * 4, 1.16, windowZ);
   camera.fov = 58;
   camera.near = 0.015;
   camera.updateProjectionMatrix();
@@ -92,7 +94,7 @@ export function createFilmingSubway({ world, camera, player }) {
       eye.y += Math.sin(time * 8) * 0.003 * pose.speed;
       camera.position.copy(car.localToWorld(eye));
       target.copy(localLook);
-      target.z += pose.look * 1.3;
+      target.z += pose.look * 0.45;
       camera.lookAt(car.localToWorld(target));
       phone.visible = pose.phone > 0;
       phone.position.set(0.18, -0.96 + pose.phone * 0.62, -0.78);

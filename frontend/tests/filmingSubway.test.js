@@ -49,6 +49,9 @@ test('촬영은 기존 방향으로 시청역에 들어오며 카메라만 분�
   assert.ok(cars[0].position.x > cars[1].position.x);
   assert.ok(cars[0].rotation.y > 0);
   assert.ok(camera.getWorldDirection(new THREE.Vector3()).z < -0.9);
+  const eyeInCar = cars[1].worldToLocal(camera.position.clone());
+  assert.ok(eyeInCar.x * windowPanel.position.x < 0, '눈 위치는 창문 반대편 좌석이다');
+  assert.ok(Math.abs(eyeInCar.z + 0.85) < 0.01, '좌석과 창문 중심이 정렬된다');
   film.seek(24);
   assert.equal(film.update(0), true);
   assert.equal(cars[0].position.x, stop);
