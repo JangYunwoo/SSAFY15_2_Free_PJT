@@ -283,7 +283,7 @@ export class IslandNet {
       const requestId = randomId();
       const timer = setTimeout(() => this.finishAdminTeleport({ ok: false, reason: 'timeout' }), 7000);
       this.adminTeleportRequest = { requestId, resolve, timer };
-      this.send({ t: 'admin.teleport', requestId, x: spot.x, y: spot.y, z: spot.z });
+      this.send({ t: 'admin.teleport', requestId, x: spot.x, y: spot.y, z: spot.z, sea: !!spot.sea });
     });
   }
 
