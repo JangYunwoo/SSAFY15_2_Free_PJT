@@ -21,8 +21,8 @@ export function battleLobbyModel(room={},connection='online'){
     else if(!waiting)startReason='경기를 준비하고 있어요.';
     else if(players.length<minPlayers)startReason=`${minPlayers-players.length}명이 더 모이면 시작할 수 있어요.`;
     else if(connected<players.length)startReason='모든 참가자의 연결을 기다리고 있어요.';
-    else if(ready<players.length)startReason='모두 준비를 완료하면 방장이 시작할 수 있어요.';
-    else startReason='모두 준비됐어요. 방장이 시작할 수 있어요.';
+    else if(ready<players.length)startReason='모두 준비되면 방장이 시작을 눌러 주세요.';
+    else startReason='모두 준비됐어요. 방장이 시작을 눌러 주세요.';
   }
   return {id:String(room.id??''),name:String(room.roomName||room.name||(custom?'동글서울 대기실':'빠른 매칭 대기실')),code:String(room.joinCode||room.code||''),visibility:room.visibility||'public',custom,gameMode:room.gameMode==='team'?'team':'solo',players,you,host,me,isHost:host===you,capacity,minPlayers,connected,ready,isOnline,waiting,canReady:isOnline&&waiting&&!!me?.connected,canStart:isOnline&&waiting&&(room.canStart??(players.length>=minPlayers&&connected===players.length&&ready===players.length)),startReason,queueSeconds:Math.max(0,Math.ceil(room.queueIn||0)),graceSeconds:Math.max(0,Number(room.reconnectGraceSeconds)||30)};
 }

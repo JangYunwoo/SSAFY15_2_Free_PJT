@@ -57,7 +57,7 @@ class BattleResidentTest {
     }
 
     @Test
-    void 사람이_빠른_매칭을_누르면_상주_방에_먼저_들어오고_사람이_충분하면_에이전트가_비켜_준다() {
+    void 사람이_빠른_매칭을_누르면_상주_방에_먼저_들어오고_에이전트는_꽉_찰_때만_비켜_준다() {
         UUID a = UUID.randomUUID();
         Map<String, Object> seat = service.seatResident(a, "가");
         service.seatResident(UUID.randomUUID(), "나");
@@ -70,8 +70,105 @@ class BattleResidentTest {
         assertThat(room.firstHumanAt).isPositive();
         for (int i = 0; i < 3; i++) service.queue(human(), null, "garden");
         assertThat(room.humans()).isEqualTo(4);
-        assertThat(room.agentSeats()).as("사람이 넷이면 에이전트는 하나만 남김").isEqualTo(1);
-        assertThat(service.residentState(a) == null || service.residentState(a).get("roomId").equals(roomId)).isTrue();
+        assertThat(room.agentSeats()).as("자리가 남으면 에이전트는 그대로").isEqualTo(3);
+        for (int i = 0; i < 4; i++) service.queue(human(), null, "garden");
+        assertThat(room.humans()).as("사람 8명이면 에이전트는 모두 비켜 줌").isEqualTo(8);
+        assertThat(room.agentSeats()).isZero();
+        assertThat(service.residentState(a)).isNull();
+    }
+
+    void connectAndReady(BattleMatch room, UUID player, long now) {
+        synchronized (room) {
+            room.attach(player, "s-" + player, now);
+            room.ready(player, true);
+        }
+    }
+
+    @Test
+    void 상주_방에서_사람이_준비해도_바로_시작하지_않고_방장인_사람이_시작을_눌러야_시작한다() throws Exception {
+        long now = System.currentTimeMillis();
+        UUID roomId = (UUID) service.seatResident(UUID.randomUUID(), "가").get("roomId");
+        service.seatResident(UUID.randomUUID(), "나");
+        service.seatResident(UUID.randomUUID(), "다");
+        BattleMatch room = service.room(roomId);
+        assertThat(room.host).as("에이전트는 방장이 되지 않는다").isNull();
+        PlayerPrincipal me = human();
+        service.queue(me, null, "garden");
+        assertThat(room.host).as("처음 들어온 사람이 방장").isEqualTo(me.playerId());
+        connectAndReady(room, me.playerId(), now);
+        assertThat(room.canStart()).isTrue();
+        assertThat(room.startReason()).isEqualTo("모두 준비됐어요. 방장이 시작을 눌러 주세요");
+        for (int i = 0; i < 20; i++) service.tickAt(now + 60_000L * i);
+        assertThat(room.phase).as("방장이 오래 가만히 있어도 자동 시작 없음").isEqualTo("waiting");
+        assertThat(room.member(me.playerId()).left).isFalse();
+        org.mockito.Mockito.verify(store, org.mockito.Mockito.never()).startedSnapshot(org.mockito.ArgumentMatchers.any());
+
+        var started = service.start(room, now);
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(3);
+        while (!started.isDone() && System.nanoTime() < deadline) {
+            service.tickAt(now);
+            Thread.sleep(1);
+        }
+        started.get(1, java.util.concurrent.TimeUnit.SECONDS);
+        assertThat(room.phase).as("방장이 시작하면 FPS 준비 단계로").isEqualTo("loading");
+    }
+
+    @Test
+    void 방장은_사람끼리만_넘어가고_사람이_없으면_방장이_없다() {
+        long now = System.currentTimeMillis();
+        UUID roomId = (UUID) service.seatResident(UUID.randomUUID(), "가").get("roomId");
+        BattleMatch room = service.room(roomId);
+        PlayerPrincipal first = human(), second = human();
+        service.queue(first, null, "garden");
+        service.queue(second, null, "garden");
+        connectAndReady(room, first.playerId(), now);
+        connectAndReady(room, second.playerId(), now);
+        synchronized (room) { room.detach(first.playerId(), "s-" + first.playerId(), now); }
+        assertThat(room.host).as("방장 연결이 끊기면 다음 사람").isEqualTo(second.playerId());
+        service.leave(second.playerId(), roomId);
+        assertThat(room.host).as("연결이 끊긴 사람이라도 사람에게").isEqualTo(first.playerId());
+        service.leave(first.playerId(), roomId);
+        assertThat(room.host).as("사람이 없으면 에이전트에게 넘기지 않는다").isNull();
+        service.seatResident(UUID.randomUUID(), "나");
+        assertThat(room.host).isNull();
+    }
+
+    @Test
+    void 상주_방은_10분이_지나도_닫히지_않고_사람을_기다린다() {
+        long now = System.currentTimeMillis();
+        UUID roomId = (UUID) service.seatResident(UUID.randomUUID(), "가").get("roomId");
+        PlayerPrincipal me = human();
+        service.queue(me, null, "garden");
+        connectAndReady(service.room(roomId), me.playerId(), now);
+        service.tickAt(now + 3_600_000L);
+        assertThat(service.rooms).containsKey(roomId);
+        assertThat(service.membership.get(me.playerId())).isEqualTo(roomId);
+
+        PlayerPrincipal other = human();
+        UUID custom = UUID.fromString(mapper.valueToTree(service.create(other, null, "보통 방", "public")).path("id").asText());
+        service.tickAt(System.currentTimeMillis() + 601_000L);
+        assertThat(service.rooms).as("보통 대기실은 10분이 지나면 닫힘").doesNotContainKey(custom);
+        assertThat(service.rooms).containsKey(roomId);
+    }
+
+    @Test
+    void 카운트다운이_취소돼도_에이전트는_준비_상태로_남는다() {
+        long now = System.currentTimeMillis();
+        BattleMatch room = new BattleMatch(now, new java.util.Random(3));
+        room.manualStart = true;
+        room.resident = true;
+        room.seatAgent(UUID.randomUUID(), "가", null, now);
+        PlayerPrincipal me = human();
+        room.join(me.playerId(), "사람", null, null, now);
+        room.attach(me.playerId(), "s", now);
+        room.ready(me.playerId(), true);
+        room.start(now);
+        assertThat(room.phase).isEqualTo("countdown");
+        room.detach(me.playerId(), "s", now + 10);
+        room.tick(now + 20);
+        assertThat(room.phase).isEqualTo("waiting");
+        assertThat(room.players.values().stream().filter(p -> p.agent)).allSatisfy(p -> assertThat(p.ready).isTrue());
+        assertThat(room.host).isEqualTo(me.playerId());
     }
 
     @Test
