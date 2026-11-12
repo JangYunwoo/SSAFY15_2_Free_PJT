@@ -109,6 +109,54 @@ public class RacingLeagueService {
         this.onboarding = onboarding;
     }
 
+    /** AI 자리에 앉는 에이전트 · 그 결과 (없으면 예전 이름만 있는 서버 AI) */
+    private RacingAgentDrivers agentDrivers;
+    private RacingAgentResults agentResults;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void agents(RacingAgentDrivers agentDrivers, RacingAgentResults agentResults) {
+        this.agentDrivers = agentDrivers;
+        this.agentResults = agentResults;
+    }
+
+    /** 쉬는 에이전트를 이 판 동안(티켓 시간) 묶는다. */
+    private List<RacingAgentDrivers.AgentDriver> seatAgents(UUID playerId, int count) {
+        return agentDrivers == null || count <= 0 ? List.of() : agentDrivers.assign(playerId, count, Duration.ofSeconds(TICKET_TTL_SECONDS));
+    }
+
+    /** 서버 AI 기록의 앞 자리부터 에이전트 이름 · id 로 (기록 시간은 그대로). */
+    static List<AiEntry> withAgents(List<AiEntry> ai, List<RacingAgentDrivers.AgentDriver> agents) {
+        List<AiEntry> out = new ArrayList<>(ai);
+        for (int i = 0; i < out.size() && i < agents.size(); i++)
+            out.set(i, new AiEntry(agents.get(i).name(), out.get(i).time(), agents.get(i).id()));
+        return out;
+    }
+
+    /** 저장된 서버 AI 기록의 에이전트 (같은 판 재요청 · 결과) */
+    private List<RacingAgentDrivers.AgentDriver> agentsOf(List<AiEntry> ai) {
+        if (agentDrivers == null || ai == null) return List.of();
+        return ai.stream().filter(a -> a.agent() != null).map(a -> agentDrivers.driver(a.agent(), a.name())).toList();
+    }
+
+    /**
+     * 에이전트 결과: 서버 AI 기록 시간 그대로 완주, 순위 = 더 빠른 AI 수 + (내가 더 빨리 들어왔으면 1) + 1.
+     * 랭크전 에이전트는 기록 · 경험치만 (RP 없음). 끝나면 쉬는 시간.
+     */
+    private void settleAgents(UUID raceId, Ticket t, List<AiEntry> ai, BigDecimal finish) {
+        if (agentResults == null || ai == null) return;
+        List<UUID> seated = new ArrayList<>();
+        for (AiEntry a : ai) {
+            if (a.agent() == null) continue;
+            int place = 1;
+            for (AiEntry o : ai) if (o != a && o.time().compareTo(a.time()) < 0) place++;
+            if (finish != null && finish.compareTo(a.time()) < 0) place++;
+            agentResults.record(new RacingAgentResults.Entry(a.agent(), raceId, t.ranked() ? RacingAgentResults.RANKED : RacingAgentResults.SOLO,
+                    t.tier(), t.mapId(), t.laps(), place, ai.size() + 1, true, a.time(), false));
+            seated.add(a.agent());
+        }
+        agentDrivers.release(seated, agentDrivers.raceCooldown());
+    }
+
     public RacingLeagueService(JdbcClient db, JsonMapper json, PlatformTransactionManager txManager, RacingRankService rank) {
         this.db = db;
         this.json = json;
@@ -201,6 +249,9 @@ public class RacingLeagueService {
             // 화면 속 AI 도 이 기록대로 들어오게 클라이언트에 내려 준다 (눈으로 본 순위 = 서버 순위)
             // 아케이드: 아이템으로 순위가 흔들려 서버 AI 기록을 두지 않는다 (순위 없음 → 완주 경험치)
             List<AiEntry> aiField = req.aiCount() > 0 && "record".equals(mode) ? RacingRank.aiField(tier.id(), ref.aiLap(), ref.aiStart(), req.laps(), req.aiCount(), random.nextLong()) : null;
+            // AI 자리 = 쉬는 에이전트 (이름 · 섬 옷 · 기록). 아케이드는 서버 AI 기록이 없어 순위를 낼 수 없으니 예전 주민 AI 그대로
+            List<RacingAgentDrivers.AgentDriver> agents = aiField != null ? seatAgents(playerId, aiField.size()) : List.of();
+            if (aiField != null) aiField = withAgents(aiField, agents);
             String field = aiField != null ? json.writeValueAsString(new AiField(random.nextLong(), aiField)) : null;
             db.sql("""
                     INSERT INTO racing_race_tickets(race_id, player_id, tier, car_id, car_key, stats, map_id, laps, ai_count, started_at, mode, ai_field)
@@ -208,7 +259,7 @@ public class RacingLeagueService {
                     """).params(req.raceId(), playerId, tier.id(), req.carId(), req.carKey(), stats, req.mapId(),
                     req.laps(), req.aiCount(), at, mode, field).update();
             return new StartResponse(req.raceId(), at.toInstant().toString(), ref.refLap(), mode, tier.id(), req.mapId(), req.laps(), req.aiCount(), aiField,
-                    ref.aiLap(), ref.aiStart());
+                    ref.aiLap(), ref.aiStart(), agents);
         });
     }
 
@@ -249,14 +300,15 @@ public class RacingLeagueService {
             Ref ref = RacingLeagueData.resolve(tier, mapId, LocalDate.now(KST));
             int laps = req.laps() != null && req.laps() >= 1 && req.laps() <= MAX_LAPS ? req.laps() : RacingRank.RANKED_LAPS, ai = RacingRank.RANKED_AI;
             long seed = random.nextLong();
-            AiField field = new AiField(seed, RacingRank.aiField(tier, ref.aiLap(), ref.aiStart(), laps, ai, seed));
+            AiField field = new AiField(seed, withAgents(RacingRank.aiField(tier, ref.aiLap(), ref.aiStart(), laps, ai, seed), seatAgents(playerId, ai)));
             OffsetDateTime at = Instant.now().truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
             db.sql("""
                     INSERT INTO racing_race_tickets(race_id, player_id, tier, car_id, car_key, stats, map_id, laps, ai_count, started_at, mode, ai_field)
                     VALUES (?, ?, ?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, 'ranked', CAST(? AS jsonb))
                     """).params(req.raceId(), playerId, tier, req.carId(), req.carKey(), stats, mapId, laps, ai, at,
                     json.writeValueAsString(field)).update();
-            return new StartResponse(req.raceId(), at.toInstant().toString(), ref.refLap(), "ranked", tier, mapId, laps, ai, field.ai(), ref.aiLap(), ref.aiStart());
+            return new StartResponse(req.raceId(), at.toInstant().toString(), ref.refLap(), "ranked", tier, mapId, laps, ai, field.ai(), ref.aiLap(), ref.aiStart(),
+                    agentsOf(field.ai()));
         });
     }
 
@@ -271,7 +323,7 @@ public class RacingLeagueService {
     private StartResponse startResponse(Ticket t, UUID raceId, Ref ref) {
         List<AiEntry> ai = t.aiField() != null ? aiField(t).ai() : null;
         return new StartResponse(raceId, t.startedAt().toInstant().toString(), ref == null ? null : ref.refLap(), t.mode(),
-                t.tier(), t.mapId(), t.laps(), t.aiCount(), ai, ref == null ? null : ref.aiLap(), ref == null ? null : ref.aiStart());
+                t.tier(), t.mapId(), t.laps(), t.aiCount(), ai, ref == null ? null : ref.aiLap(), ref == null ? null : ref.aiStart(), agentsOf(ai));
     }
 
     private AiField aiField(Ticket t) {
@@ -283,12 +335,21 @@ public class RacingLeagueService {
         List<UUID> open = db.sql("SELECT race_id FROM racing_race_tickets WHERE player_id=? AND used_at IS NULL AND mode='ranked'")
                 .param(playerId).query(UUID.class).list();
         for (UUID raceId : open) forfeit(playerId, ticket(raceId, true).orElseThrow(), raceId);
+        // 안 쓴 판의 에이전트는 기록 없이 풀어 준다
+        if (agentDrivers != null) {
+            List<UUID> seated = new ArrayList<>();
+            for (String f : db.sql("SELECT ai_field::text FROM racing_race_tickets WHERE player_id=? AND used_at IS NULL AND ai_field IS NOT NULL")
+                    .param(playerId).query(String.class).list())
+                for (AiEntry a : json.readValue(f, AiField.class).ai()) if (a.agent() != null) seated.add(a.agent());
+            agentDrivers.release(seated, Duration.ZERO);
+        }
         db.sql("DELETE FROM racing_race_tickets WHERE player_id=? AND used_at IS NULL").param(playerId).update();
     }
 
     private void forfeit(UUID playerId, Ticket t, UUID raceId) {
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         Ranked r = applyRanked(playerId, t, null);
+        settleAgents(raceId, t, aiField(t).ai(), null);
         ResultResponse response = new ResultResponse(raceId, false, t.tier(), t.mapId(), t.laps(), true, r.rank(), null, null, List.of(),
                 new Records(null, null, false, false), now.toString(), "ranked", r.change(), r.standings(), null);
         db.sql("""
@@ -390,6 +451,7 @@ public class RacingLeagueService {
         if (ranked != null) rank = ranked.rank();
         // AI 레이스(기록하는 판): 순위도 서버 AI 기록으로 (RP 없음) → 경험치. 브라우저가 보낸 순위는 여전히 쓰지 않음
         else if (t.aiField() != null) rank = RacingRank.rankAgainst(aiField(t).ai(), finish);
+        if (t.aiField() != null) settleAgents(req.raceId(), t, aiField(t).ai(), finish);
         BigDecimal bestLap = laps.stream().min(BigDecimal::compareTo).orElse(null);
         db.sql("UPDATE racing_race_tickets SET used_at=? WHERE race_id=?").params(now.atOffset(ZoneOffset.UTC), req.raceId()).update();
 

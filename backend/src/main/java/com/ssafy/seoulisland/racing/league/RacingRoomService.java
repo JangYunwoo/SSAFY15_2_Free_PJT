@@ -1,7 +1,9 @@
 package com.ssafy.seoulisland.racing.league;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -186,7 +188,16 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         if (title.length() > 30) throw RacingLeagueException.invalid(List.of(new FieldError("name", "30자까지예요.")));
         hub.requireSlot(RacingLeagueException::roomBusy);
         long now = System.currentTimeMillis();
-        RacingRoomMatch r = new RacingRoomMatch(newCode(), title, kind, tier, mapId, ref, laps, capacity, !ranked && Boolean.TRUE.equals(body.get("aiFill")), now);
+        boolean aiFill = !ranked && Boolean.TRUE.equals(body.get("aiFill"));
+        // 빈자리 AI 수: 없으면 정원까지, 있으면 0 ~ 정원-1
+        int aiCount = body.get("aiCount") instanceof Number n ? n.intValue() : -1;
+        if (aiCount < -1 || aiCount > capacity - 1)
+            throw RacingLeagueException.invalid(List.of(new FieldError("aiCount", "0~" + (capacity - 1) + " 대입니다.")));
+        RacingRoomMatch r = new RacingRoomMatch(newCode(), title, kind, tier, mapId, ref, laps, capacity, aiFill, aiCount, now);
+        // 빈자리에 앉을 에이전트를 방이 열려 있는 동안 묶어 둔다 (출발은 소켓에서라 DB 를 안 부르게 미리)
+        if (aiFill && agentDrivers != null)
+            r.agentPool.addAll(agentDrivers.assign(me.playerId(), aiCount < 0 ? capacity - 1 : aiCount,
+                    Duration.ofMillis(RacingRoomMatch.WAIT_MS).plus(AGENT_RACE_HOLD)));
         r.join(me.playerId(), me.nickname(), car.carId(), car.carKey(), car.stats(), now).livery = car.livery();
         hub.opened(r, me.playerId());
         return hub.addressed(r.id, r.view(me.playerId(), now));
@@ -363,16 +374,19 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
 
     // --- 정산 ---------------------------------------------------------------
 
-    /** 끝난 방: 사람마다 결과 한 줄 + 랭크방 RP (한 방 한 사람 한 번 = race_id 유일). */
+    /** 끝난 방: 사람마다 결과 한 줄 + 랭크방 RP (한 방 한 사람 한 번 = race_id 유일). 에이전트 AI 는 에이전트 결과 · 경험치 (RP 없음). */
     void settle(RacingRoomMatch r) {
         List<RacingRoomMatch.Racer> people;
+        List<RacingRoomMatch.Racer> agents;
         int field;
         synchronized (r) {
             if (r.settled) return;
             r.settled = true;
             people = r.players.values().stream().filter(p -> p.slot >= 0).toList();
+            agents = r.ai.stream().filter(b -> b.id != null).toList();
             field = r.grid().size();
         }
+        settleAgents(r, agents, field);
         for (RacingRoomMatch.Racer p : people) {
             int place = p.finished ? p.rank : field;
             Map<String, Object> result = new LinkedHashMap<>();
@@ -387,6 +401,27 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
                 log.warn("racing room result failed room={} player={}", r.id, p.id, e);
             }
             synchronized (r) { r.results.put(p.key(), result); r.rosterVersion++; }
+        }
+    }
+
+    private void settleAgents(RacingRoomMatch r, List<RacingRoomMatch.Racer> agents, int field) {
+        if (agentDrivers == null) return;
+        for (RacingRoomMatch.Racer b : agents) {
+            int place = b.finished ? b.rank : field;
+            try {
+                if (tx != null && agentResults != null)
+                    tx.execute(status -> agentResults.record(new RacingAgentResults.Entry(b.id, raceId(r.id, b.id), RacingAgentResults.ROOM, r.tier, r.mapId,
+                            r.laps, place, field, b.finished, b.finished ? BigDecimal.valueOf(b.finishTime) : null, false)));
+            } catch (RuntimeException e) {
+                log.warn("racing room agent result failed room={} agent={}", r.id, b.id, e);
+            }
+        }
+        List<UUID> pool;
+        synchronized (r) { pool = r.agentPool.stream().map(RacingAgentDrivers.AgentDriver::id).toList(); }
+        try {
+            agentDrivers.release(pool, agentDrivers.raceCooldown());
+        } catch (RuntimeException e) {
+            log.warn("racing room agent release failed room={}", r.id, e);
         }
     }
 
@@ -419,6 +454,18 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void xpService(RacingXpService xp) {
         this.xp = xp;
+    }
+
+    /** 빈자리 AI 에 앉는 에이전트 · 그 결과 (없으면 이름만 있는 AI) */
+    private RacingAgentDrivers agentDrivers;
+    private RacingAgentResults agentResults;
+    /** 방이 출발한 뒤 경주 · 정산까지 에이전트를 묶어 두는 여유 */
+    static final Duration AGENT_RACE_HOLD = Duration.ofMinutes(40);
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void agents(RacingAgentDrivers agentDrivers, RacingAgentResults agentResults) {
+        this.agentDrivers = agentDrivers;
+        this.agentResults = agentResults;
     }
 
     private Map<String, Object> record(RacingRoomMatch r, RacingRoomMatch.Racer p, int place, int field, Map<String, Object> result) {
