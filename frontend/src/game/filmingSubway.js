@@ -8,6 +8,11 @@ import { FILM_DURATION, filmPose } from './filmingTimeline.js';
 const CITYHALL = LINE.stations.find((station) => station.id === 'cityhall');
 const APPROACH_DISTANCE = 76;
 const MOVE_SPEED = APPROACH_DISTANCE / 19;
+// tramLook의 차체 팔레트와 맞춘 촬영용 객실 색상.
+const TRAM = {
+  body: '#f7efd8', panel: '#ece0c0', green: '#5cb848',
+  under: '#5b5650', brass: '#c9a24a', wood: '#c98c5a', woodDk: '#a86f45',
+};
 
 // 선로 위 실제 열차가 시청 정류장에 들어와 멈추는 촬영용 이동 거리.
 export function filmingTrainHead(time) {
@@ -34,10 +39,10 @@ function oval(parent, side, windowZ) {
     return path;
   };
   const wallShape = new THREE.Shape();
-  wallShape.moveTo(-1.35, -0.47);
-  wallShape.lineTo(1.35, -0.47);
-  wallShape.lineTo(1.35, 0.47);
-  wallShape.lineTo(-1.35, 0.47);
+  wallShape.moveTo(-1.4, -0.47);
+  wallShape.lineTo(1.4, -0.47);
+  wallShape.lineTo(1.4, 0.47);
+  wallShape.lineTo(-1.4, 0.47);
   wallShape.closePath();
   wallShape.holes.push(opening(true));
   // 기존 열차 중앙 문이 촬영용 객실 벽에 가리지 않도록 문 자리만 비운다.
@@ -48,7 +53,7 @@ function oval(parent, side, windowZ) {
   doorway.lineTo(0.31, -0.46);
   doorway.closePath();
   wallShape.holes.push(doorway);
-  const wall = new THREE.Mesh(new THREE.ShapeGeometry(wallShape, 32), material('#e9dfc5'));
+  const wall = new THREE.Mesh(new THREE.ShapeGeometry(wallShape, 32), material(TRAM.body));
   wall.material.side = THREE.DoubleSide;
   wall.position.set(side * 0.69, 1.16, 0);
   wall.rotation.y = side * Math.PI / 2;
@@ -57,11 +62,34 @@ function oval(parent, side, windowZ) {
   const trimShape = new THREE.Shape();
   trimShape.absellipse(openingX, 0, 0.50, 0.35, 0, Math.PI * 2, false);
   trimShape.holes.push(opening(true));
-  const trim = new THREE.Mesh(new THREE.ShapeGeometry(trimShape, 32), material('#c5b27a'));
+  const trim = new THREE.Mesh(new THREE.ShapeGeometry(trimShape, 32), material(TRAM.brass));
   trim.material.side = THREE.DoubleSide;
   trim.position.set(side * 0.685, 1.16, 0);
   trim.rotation.y = side * Math.PI / 2;
   parent.add(trim);
+
+  // 차체의 초록 띠와 금색 모서리를 객실 안쪽까지 이어 준다. 문짝은 원래 열차의 것을 쓴다.
+  const innerX = side * 0.675;
+  box(parent, TRAM.green, [0.025, 0.035, 2.76], [innerX, 1.605, 0]);
+  box(parent, TRAM.brass, [0.027, 0.012, 2.76], [innerX - side * 0.002, 1.578, 0]);
+  for (const z of [-0.32, 0.32]) {
+    box(parent, TRAM.green, [0.03, 0.86, 0.024], [innerX, 1.13, z]);
+    box(parent, TRAM.brass, [0.032, 0.86, 0.008], [innerX - side * 0.004, 1.13, z]);
+  }
+  box(parent, TRAM.green, [0.03, 0.035, 0.66], [innerX, 1.57, 0]);
+  box(parent, TRAM.brass, [0.03, 0.022, 0.66], [innerX, 0.705, 0]);
+  for (const [z, length] of [[-0.87, 1.06], [0.87, 1.06]]) {
+    box(parent, TRAM.panel, [0.035, 0.21, length], [innerX, 0.575, z]);
+    box(parent, TRAM.green, [0.038, 0.025, length], [innerX - side * 0.003, 0.675, z]);
+  }
+}
+
+function grabHandle(parent, x, z) {
+  box(parent, TRAM.brass, [0.025, 0.16, 0.025], [x, 1.49, z]);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.016, 6, 12), material(TRAM.green));
+  handle.position.set(x, 1.355, z);
+  handle.rotation.y = Math.PI / 2;
+  parent.add(handle);
 }
 
 // 실제 world.scene, 실제 Railway.trains 의 차체와 시청역을 촬영한다.
@@ -98,12 +126,27 @@ export function createFilmingSubway({ world, camera, player }) {
   car.add(cab);
   // 반대편 좌석에서 창문을 보는 구도: 카메라가 창틀 앞에 붙지 않도록 눈 자리를 좌석 위에 둔다.
   const windowZ = -0.85;
-  const seatX = -side * 0.22;
-  box(cab, '#655e57', [1.4, 0.04, 2.7], [0, 0.45, 0]);
-  box(cab, '#a4957b', [0.42, 0.15, 0.42], [seatX, 0.64, windowZ]);
-  box(cab, '#a4957b', [0.12, 0.48, 0.42], [-side * 0.42, 0.91, windowZ]);
-  box(cab, '#e9dfc5', [1.4, 0.04, 2.7], [0, 1.63, 0]);
-  for (const z of [-1.36, 1.36]) box(cab, '#e9dfc5', [1.4, 1.14, 0.04], [0, 1.04, z]);
+  const seatX = -side * 0.35;
+  box(cab, TRAM.under, [1.4, 0.04, 2.76], [0, 0.45, 0]);
+  box(cab, TRAM.wood, [1.2, 0.008, 2.7], [0, 0.475, 0]);
+  // 카메라는 실제로 앉아 있는 위치에 두되 좌석의 등받이와 팔걸이로 객실 크기를 읽히게 한다.
+  box(cab, TRAM.woodDk, [0.46, 0.08, 0.6], [seatX, 0.56, windowZ]);
+  box(cab, '#b56f69', [0.43, 0.11, 0.55], [seatX, 0.64, windowZ]);
+  box(cab, '#b56f69', [0.1, 0.42, 0.54], [-side * 0.43, 0.88, windowZ]);
+  for (const z of [windowZ - 0.31, windowZ + 0.31]) {
+    box(cab, TRAM.woodDk, [0.36, 0.045, 0.045], [seatX, 0.79, z]);
+  }
+  box(cab, TRAM.body, [1.4, 0.045, 2.76], [0, 1.635, 0]);
+  for (const z of [-1.39, 1.39]) box(cab, TRAM.body, [1.4, 1.14, 0.025], [0, 1.04, z]);
+  for (const x of [-0.62, 0.62]) {
+    box(cab, TRAM.green, [0.028, 0.025, 2.76], [x, 1.6, 0]);
+  }
+  box(cab, TRAM.brass, [0.024, 0.024, 2.3], [0, 1.59, 0]);
+  grabHandle(cab, side * 0.1, 0.38);
+  grabHandle(cab, side * 0.1, 0.9);
+  const lamp = new THREE.PointLight('#fff1d8', 0.35, 2.5);
+  lamp.position.set(0, 1.56, 0);
+  cab.add(lamp);
   oval(cab, side, windowZ);
 
   const phone = new THREE.Group();
@@ -119,7 +162,7 @@ export function createFilmingSubway({ world, camera, player }) {
   const focus = new THREE.Vector3();
   const target = new THREE.Vector3();
   const localEye = new THREE.Vector3(seatX, 1.16, windowZ);
-  const localLook = new THREE.Vector3(side * 4, 1.16, windowZ + 0.15);
+  const localLook = new THREE.Vector3(side * 0.69, 1.16, windowZ + 0.39);
   camera.fov = 58;
   camera.near = 0.015;
   camera.updateProjectionMatrix();
@@ -136,7 +179,7 @@ export function createFilmingSubway({ world, camera, player }) {
       eye.y += Math.sin(time * 8) * 0.003 * pose.speed;
       camera.position.copy(car.localToWorld(eye));
       target.copy(localLook);
-      target.z += pose.look * 0.45;
+      target.z += pose.look * 0.1;
       camera.lookAt(car.localToWorld(target));
       phone.visible = pose.phone > 0;
       phone.position.set(0.18, -0.96 + pose.phone * 0.62, -0.78);

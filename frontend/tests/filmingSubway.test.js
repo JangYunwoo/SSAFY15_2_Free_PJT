@@ -58,6 +58,9 @@ test('촬영은 기존 방향으로 시청역에 들어오며 카메라만 분�
   assert.equal(rayTo(new THREE.Vector3(0.69, 1.16, -0.85)).intersectObject(wall).length, 0, '창문 가운데는 밖이 보여야 한다');
   assert.equal(rayTo(new THREE.Vector3(0.69, 1.16, 0)).intersectObject(wall).length, 0, '중앙 열차 문이 객실 벽에 가리지 않아야 한다');
   assert.equal(rayTo(new THREE.Vector3(0.69, 1.16, 0.6)).intersectObject(wall).length, 1, '창문과 문 바깥은 객실 벽이 보여야 한다');
+  camera.updateMatrixWorld(true);
+  const doorOnScreen = cars[1].localToWorld(new THREE.Vector3(0.75, 1.16, 0)).project(camera);
+  assert.ok(Math.abs(doorOnScreen.x) < 1 && Math.abs(doorOnScreen.y) < 1, `원래 열차 문이 촬영 화면 안에 보여야 한다: ${doorOnScreen.toArray()}`);
   film.seek(17);
   assert.equal(film.update(1), false);
   assert.ok(cars[0].position.x < stop);
