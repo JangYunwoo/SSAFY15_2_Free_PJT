@@ -198,7 +198,7 @@ body:has(.battle-multiplayer) #miniHud>.mini-top,body:has(.battle-multiplayer) #
 .battle-multiplayer-lobby .battle-multi-section-head { margin-bottom:14px; flex-wrap:wrap; align-items:baseline; gap:8px; }
 .battle-multiplayer-lobby .battle-multi-section-head h3 { font-size:1.35em; }
 .battle-multiplayer-lobby .battle-multi-section-head p { font:.9em/1.6 var(--battle-font-body); }
-.battle-multiplayer-lobby .battle-multi-roster { grid-template-columns:repeat(auto-fit,minmax(min(100%,16em),1fr)); gap:10px; margin:0; }
+.battle-multiplayer-lobby .battle-multi-roster { grid-template-columns:repeat(auto-fit,minmax(min(100%,12em),1fr)); gap:10px; margin:0; }
 .battle-multiplayer-lobby .battle-multi-roster[data-mode="team"] { grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-flow:row dense; padding:10px; border-radius:var(--battle-radius-panel); background:linear-gradient(90deg,#fff0ed 0 calc(50% - 1px),#e9f3ff calc(50% + 1px) 100%); box-shadow:var(--battle-shadow-panel); }
 .battle-multiplayer-lobby .battle-multi-roster[data-mode="team"]::before,.battle-multiplayer-lobby .battle-multi-roster[data-mode="team"]::after { grid-row:1; min-width:0; padding:5px 10px; border-radius:var(--battle-radius-panel); color:var(--battle-surface); font-size:.9em; text-align:center; letter-spacing:.04em; }
 .battle-multiplayer-lobby .battle-multi-roster[data-mode="team"]::before { content:'레드팀'; grid-column:1; background:#c94b49; }
@@ -237,6 +237,15 @@ body:has(.battle-multiplayer) #miniHud>.mini-top,body:has(.battle-multiplayer) #
 .battle-multi-lobby-actions { display:flex; flex:0 1 auto; flex-wrap:wrap; gap:10px; }
 .battle-multiplayer-lobby>.battle-multi-footer .battle-multi-button { min-height:48px; min-width:0; padding:10px 16px; font-size:.95em; margin:0; order:0; }
 .battle-multiplayer-lobby>.battle-multi-footer [data-request=start] { min-width:140px; }
+/* Roster uses the full width when the side column is empty (quick match has no invite code). */
+.battle-multi-lobby-split:not(:has(>.battle-multi-lobby-aside>:not([hidden]))) { grid-template-columns:minmax(0,1fr); }
+.battle-multi-lobby-split:not(:has(>.battle-multi-lobby-aside>:not([hidden])))>.battle-multi-lobby-aside { display:none; }
+/* Player card: avatar | one-line name + subline | ready badge + team select. Controls wrap below instead of crushing the name. */
+.battle-multiplayer-lobby .battle-multi-roster>li:not(.battle-multi-open-slot) { flex-wrap:wrap; row-gap:6px; }
+.battle-multiplayer-lobby .battle-multi-roster>li>div { flex:1 1 7.5em; min-width:0; }
+.battle-multiplayer-lobby .battle-multi-roster>li>div>:is(strong,.battle-multi-role) { display:block; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; overflow-wrap:normal; }
+.battle-multiplayer-lobby .battle-multi-player-status { flex:0 0 auto; margin-left:auto; white-space:nowrap; }
+.battle-multiplayer-lobby .battle-multi-team { flex:0 0 auto; max-width:100%; }
 @media(max-width:760px) {
   #miniOverlay>.battle-multiplayer-lobby { height:calc(100dvh - var(--multi-safe)*2); }
   .battle-multiplayer-lobby>.battle-multi-header { padding:14px 16px; gap:12px; min-height:80px; max-height:30%; overflow:auto; }
@@ -251,6 +260,7 @@ body:has(.battle-multiplayer) #miniHud>.mini-top,body:has(.battle-multiplayer) #
   .battle-multiplayer-lobby .battle-multi-roster[data-mode="team"]>li>div { flex:none; width:100%; text-align:center; }
   .battle-multiplayer-lobby .battle-multi-roster[data-mode="team"] .battle-multi-avatar { width:42px; height:42px; flex-basis:42px; }
   .battle-multiplayer-lobby .battle-multi-roster[data-mode="team"] .battle-multi-player-status,.battle-multiplayer-lobby .battle-multi-roster[data-mode="team"] .battle-multi-team { width:100%; text-align:center; }
+  .battle-multiplayer-lobby .battle-multi-roster[data-mode="team"] .battle-multi-player-status { margin-left:0; white-space:normal; }
   .battle-multiplayer-lobby>.battle-multi-footer { padding:12px 16px; gap:10px; }
   .battle-multi-wait-copy { flex-basis:100%; }
   .battle-multiplayer-lobby .battle-multi-start-help { display:none; }
@@ -272,4 +282,4 @@ body:has(.battle-multiplayer) #miniHud>.mini-top,body:has(.battle-multiplayer) #
 .battle-map-picker{display:grid;gap:5px;font-weight:600}
 .battle-map-picker select{font:inherit;color:var(--battle-ink);padding:6px 10px;background:var(--battle-surface-soft);border:1px solid var(--battle-line);border-radius:var(--battle-radius-control);width:100%}
 .battle-multi-quick>.battle-map-picker{margin:8px 0}
-.battle-multi-ai-fill{display:flex;align-items:center;gap:.5em;margin:.5em 0}.battle-multi-ai-fill>span{color:var(--battle-muted)}.battle-multi-ai-fill>strong{min-width:2.5em;text-align:center}.battle-multi-ai-fill .battle-multi-button{min-width:2.4em;padding-inline:.6em}
+.battle-multi-ai-fill{display:flex;flex-wrap:wrap;align-items:center;gap:.5em;margin:.5em 0}.battle-multi-ai-fill>span{color:var(--battle-muted)}.battle-multi-ai-fill>strong{min-width:2.5em;text-align:center}.battle-multi-ai-fill .battle-multi-button{min-width:2.4em;padding-inline:.6em}
