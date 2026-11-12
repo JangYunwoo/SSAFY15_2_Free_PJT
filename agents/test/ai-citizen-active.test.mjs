@@ -169,7 +169,7 @@ test('지정 계정 · 허용 활동(낚시): 판단(AI) → precheck → Life �
   assert.equal(ctl.status.code, 'ACTIVE_RUN_USED');
   assert.deepEqual(server.forbidden(), []);
   assert.ok(server.calls.filter((c) => !['/api/v1/agent/actions', '/api/v1/agent/journal'].includes(c.path))
-    .every((c) => ACTIVE_ALLOWED_CALLS.includes(`${c.method} ${c.path}`) || /\/decisions\/\d+\/result$/.test(c.path)));
+    .every((c) => ACTIVE_ALLOWED_CALLS.includes(`${c.method} ${c.path.split("?")[0]}`) || /\/decisions\/\d+\/result$/.test(c.path)));
 });
 
 test('실행 한 번 뒤 두 번째 AI 실행 차단: 다음 판단은 모델을 부르지 않고 규칙 행동', async () => {

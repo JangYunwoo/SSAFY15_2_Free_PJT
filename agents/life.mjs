@@ -433,6 +433,11 @@ export class Life {
       if (this.shadow?.active) choice = await this.shadow.choose(choice, { correlationId });
       else if (this.shadow) choice = this.shadow.observe(choice, { correlationId });
       // 5단계 집 마련 실험 중: 규칙 쪽(폴백 포함)이 지갑을 쓰는 활동을 고르면 산책으로 (AI 가 고른 일은 그대로)
+      // 운영 단계 실험 실행기: 규칙 쪽 물고기 판매도 쉰다 (이번 낚시 물고기를 규칙의 전체 판매가 팔지 않게)
+      if (this.shadow?.holdsFish && choice.by !== 'ai' && choice.pick === 'sell') {
+        this.log('할 일 sell: AI 운영 단계 실험 중이라 규칙 판매 대신 산책으로');
+        choice = { pick: 'explore', by: 'rule', why: 'AI 운영 단계 실험 중 물고기 보류 (sell 대신)', decisionId: null };
+      }
       if (this.shadow?.holdsWallet && choice.by !== 'ai' && WALLET_PICKS.includes(choice.pick)) {
         this.log(`할 일 ${choice.pick}: AI 집 마련 실험 중이라 지갑을 쓰지 않는 산책으로`);
         choice = { pick: 'explore', by: 'rule', why: `AI 집 마련 실험 중 지갑 보류 (${choice.pick} 대신)`, decisionId: null };
@@ -501,7 +506,7 @@ export class Life {
       case 'place': return this.goPlace(task.args.placeId);
       case 'unstick': return this.unstick(task.args.reason);
       case 'story_obj': return this.storyRunner ? this.storyRunner(task) : { ok: false, failure: 'UNSUPPORTED_OBJECTIVE', summary: '스토리 실행기 없음' };
-      case 'sell': return this.sell();
+      case 'sell': return this.sell(task.args ?? {});
       case 'fishing': return this.goFish(task.args.resume);
       case 'farming': return this.goFarm();
       case 'minigame': return this.goMinigame();
@@ -817,7 +822,11 @@ export class Life {
   }
 
   // ---------- 팔기 ----------
-  async sell() {
+  /**
+   * 물고기 팔기. 기본은 기존대로 전체 판매(sell-all). fishIds 를 주면(AI 운영 판매 단계) 그 물고기만 한 마리씩 POST /catches/{id}/sell —
+   * 멱등 키는 idemPrefix + 물고기 id 로 고정 (응답이 끊겨 다시 보내도 서버가 처음 결과를 돌려준다, 새 키로 다시 팔지 않음).
+   */
+  async sell({ fishIds = null, idemPrefix = null } = {}) {
     const m = this.grid.markets[0];
     this.state = 'toMarket';
     const ok = await this.travelAndWait(m, m.id, { look: { x: m.lx, z: m.lz } });
@@ -827,6 +836,7 @@ export class Life {
     try {
       w.place = m.place;                       // 가게 안으로 (다른 화면에서는 사라짐)
       await this.sleep(this.rand(5000, 15000)); // 둘러보기
+      if (Array.isArray(fishIds) && fishIds.length) return await this.sellEach(fishIds, idemPrefix);
       const r = await this.api('POST', '/api/v1/fishing/catches/sell-all', undefined, { idem: true });
       if (r.ok) {
         this.log(`팔기: ${r.json?.soldCount ?? '?'}마리 → +${r.json?.paidCoins ?? r.json?.totalPrice ?? '?'}냥 (지갑 ${r.json?.coinBalance ?? '?'}냥)`);
@@ -845,6 +855,33 @@ export class Life {
       this.state = 'free';
       w.rest = this.rand(3, 12);
     }
+  }
+
+  /**
+   * 정해진 물고기만 한 마리씩 판다 (시장 안에서 sell 이 부른다). 하나라도 실패하면 거기서 멈추고 실패로 끝낸다 (나머지를 새 키로 다시 팔지 않음).
+   * 결과: 판 마릿수 · 서버가 돌려준 판매 대금 합 · 판 물고기 id (serverProof). 이미 판 물고기는 같은 키라 서버가 처음 결과를 돌려준다.
+   */
+  async sellEach(fishIds, idemPrefix) {
+    const sold = [];
+    let paid = 0, balance = null;
+    for (const id of fishIds) {
+      const key = idemPrefix ? `${idemPrefix}-${id}`.slice(0, 120) : null;
+      const r = await this.api('POST', `/api/v1/fishing/catches/${encodeURIComponent(id)}/sell`, undefined, { idem: true, ...(key ? { key } : {}) })
+        .catch((e) => ({ ok: false, status: 0, error: e }));
+      if (!r?.ok) {
+        this.log(`팔기(한 마리) 실패 ${r?.status ?? 0} ${r?.json?.code ?? ''} — ${sold.length}마리 판 뒤 멈춤`);
+        return { summary: `물고기 ${sold.length}마리 판 뒤 실패: ${r?.json?.code ?? r?.status ?? 'NETWORK'}`, count: sold.length, coins: paid, ok: false,
+          failure: failureCodeOf(r), serverProof: { soldFishIds: sold } };
+      }
+      sold.push(String(id));
+      paid += Number(r.json?.paidCoins ?? r.json?.salePrice) || 0;
+      if (Number.isFinite(Number(r.json?.coinBalance))) balance = Number(r.json.coinBalance);
+    }
+    this.fish = Math.max(0, (this.fish ?? 0) - sold.length);
+    if (this.farm && balance !== null) this.farm.coins = balance;
+    this.onEvent('sold', { coins: paid });
+    this.log(`팔기(정한 물고기): ${sold.length}마리 → +${paid}냥 (지갑 ${balance ?? '?'}냥)`);
+    return { summary: `물고기 ${sold.length}마리를 팔아 ${paid}냥 벌음`, coins: paid, count: sold.length, serverProof: { soldFishIds: sold } };
   }
 }
 
