@@ -405,7 +405,9 @@ export class ActiveController {
     const targetHomeId = this.planName === 'prod-buy' ? (prodStatus?.property?.propertyId ?? null) : this.config.targetHomeId;
     // 2. 계획의 후보만 · 방금 읽은 version 은 확인한 것으로 · 이동 후보 없음 · 직전 실제 결과 (버린 판단 포함)
     // 운영 1회 · 4단계 one-action: 후보를 계획의 도구(WORK)로 좁힌다 (입력 v4) — 살 수 있어도 구매를 후보로 내밀지 않음
-    const input = buildPlannerInput({ snapshot: snapshotForInput, properties: items, card: this.card,
+    // 운영 구매: 매물은 승인 주택 하나만 (대안 · 다른 집은 후보로도 · 참고로도 보이지 않게)
+    const planItems = this.planName === 'prod-buy' ? items.filter((p) => String(p?.parcelId ?? p?.propertyId) === String(targetHomeId)) : items;
+    const input = buildPlannerInput({ snapshot: snapshotForInput, properties: planItems, card: this.card,
       actions: NARROW_PLANS.has(this.planName) ? [...this.plan.actions] : null,
       targetHomeId, activities: this.activities, places: [], fishValue, recentResults, fishScope: sessionFish ? 'session' : 'owned',
       experiences: exp.experiences, blockedActivities: blocks,
@@ -625,9 +627,9 @@ export class ActiveController {
  * ACTIVE 인데 환경 확인(AI_CITIZEN_ACTIVE_ENV=isolated-local · 로컬 게임 서버)이 실패하면 OFF.
  * 시험 정지점(AI_CITIZEN_TEST_BARRIER · AI_CITIZEN_TEST_BARRIER_DIR)은 그 확인이 통과한 ACTIVE 에서만 만든다.
  */
-export function aiCitizenFor({ env = process.env, api, card, base = '', log = () => {}, client = null, places = [], fencingToken = () => null } = {}) {
+export function aiCitizenFor({ env = process.env, api, card, base = '', log = () => {}, client = null, places = [], fencingToken = () => null, now = () => Date.now() } = {}) {
   const config = shadowConfigOf(env);
-  const activeEnv = activeEnvOf({ env, base });
+  const activeEnv = activeEnvOf({ env, base, now: now() });
   // 운영 1회: 계획 · 활동을 코드로 고정 (낚시 한 번). 환경변수로 넓힐 수 없다
   // 운영 단계별: 계획 · 활동을 코드로 고정 (낚시 한 번 · 이번 낚시 물고기 판매 한 번 · 승인 주택 구매 한 번). 환경변수로 넓힐 수 없다
   if (activeEnv.code === 'ACTIVE_ENV_PROD_ONE_ACTION') {
@@ -644,7 +646,7 @@ export function aiCitizenFor({ env = process.env, api, card, base = '', log = ()
     const stage = env.AI_CITIZEN_TEST_BARRIER;
     const barrier = activeEnv.code === 'ACTIVE_ENV_LOCAL' && BARRIER_STAGES.includes(stage) && env.AI_CITIZEN_TEST_BARRIER_DIR
       ? fileBarrier({ stage, dir: env.AI_CITIZEN_TEST_BARRIER_DIR }) : null;
-    const c = new ActiveController({ api, card, config, activeEnv, client, log, fencingToken, barrier });
+    const c = new ActiveController({ api, card, config, activeEnv, client, log, fencingToken, barrier, now });
     if (c.status.mode !== 'ACTIVE') { log(`AI 시민 ACTIVE → OFF (${c.status.code})`); return null; }
     log(`AI 시민 ACTIVE (${c.prodRun ? `운영 1회 ${c.prodRun.id} · 만료 ${new Date(c.prodRun.expiresAt).toISOString()}` : '격리 로컬'} · ${c.planName} · ${c.activities.join(',')}${c.alternativeHomeIds.length ? ` · 대안 집 ${c.alternativeHomeIds.length}` : ''}${barrier ? ` · 시험 정지점 ${stage}` : ''})`);
     return c;
