@@ -1,16 +1,14 @@
 import * as THREE from 'three';
-import { rbox, toonMat } from '../toon.js';
 import { box } from '../world.js';
-import { signTexture, canvasTexture, rng } from '../textures.js';
+import { canvasTexture, rng } from '../textures.js';
 import { sfx } from '../sfx.js';
 import { MiniGame } from './base.js';
 import { i18n } from '../../i18n.js';
+import { stairLayout, buildStairMeshes, TOP, SY } from './stairsLayout.js';
 
 const $ = (id) => document.getElementById(id);
-const TOP = 63;                 // 63층에 닿으면 끝
-const SX = 1.0, SY = 0.5;       // 계단 한 칸: 옆으로 / 위로
 const ME = 0.5;                 // 캐릭터 크기 (두 칸 위 계단에 머리가 닿지 않게: 키 0.8 < 2×SY − 계단 두께)
-const GOLD = '#e2b94e', GOLD2 = '#f6dc8a', GOLD3 = '#b98f2a', WALL = '#b98f2a', STEP = '#ffd86a';
+const GOLD = '#e2b94e', WALL = '#b98f2a';
 // 키보드는 두 개만: Space = 오르기 · F = 방향 바꾸기 (방향키 · A · D · J 는 쓰지 않음)
 const CLIMB_KEYS = ['Space'];
 const TURN_KEYS = ['KeyF'];
@@ -72,34 +70,20 @@ export class StairsGame extends MiniGame {
 
   onAvatar() { this.player.position.set(0, 0, 0); this.player.scale.setScalar(ME); }
 
-  // 계단 만들기: 같은 방향으로 1~5칸씩 가다가 꺾임 (너무 멀리 가면 돌아옴)
+  // 설명 화면: 혼자 하기 옆에 '팀 이어달리기' — 누르면 engine 이 계단 이어달리기(stairsRelay.js)로 바꿔 줌
+  showIntro() {
+    super.showIntro();
+    const buttons = document.querySelector('#miniOverlay .gi-ctrl + .btn-row');
+    if (!buttons || !this.ctx?.stairsRelay || this.constructor !== StairsGame) return;
+    const relay = document.createElement('button'); relay.type = 'button'; relay.className = 'btn big';
+    relay.textContent = i18n.t('miniStairsPlayTogether'); relay.onclick = () => this.ctx.stairsRelay(); buttons.append(relay);
+  }
+
+  // 계단 만들기: 같은 방향으로 1~5칸씩 가다가 꺾임 (너무 멀리 가면 돌아옴) · 혼자 하기는 판마다 아무렇게나 (stairsLayout.js)
   makeStairs() {
     this.stairGroup.clear();
-    this.stairs = [{ x: 0, y: 0, dir: 0 }];
-    let dir = Math.random() < 0.5 ? 1 : -1, run = 0, runLen = 1 + ((Math.random() * 3) | 0);
-    for (let i = 1; i <= TOP; i++) {
-      const prev = this.stairs[i - 1];
-      if (run >= runLen || Math.abs(prev.x + dir * SX) > 5) { dir = -dir; run = 0; runLen = 1 + ((Math.random() * 5) | 0); }
-      run++;
-      this.stairs.push({ x: prev.x + dir * SX, y: i * SY, dir });
-    }
-    const glass = toonMat({ color: '#fff3c4', emissive: '#5a4210' });
-    this.stairs.forEach((st, i) => {
-      if (i === TOP) { // 63층 전망대 발판
-        box(2.6, 0.3, 1.4, GOLD, st.x, st.y - 0.15, 0, this.stairGroup);
-        for (const dx of [-1.25, 1.25]) box(0.08, 0.6, 0.08, '#ffffff', st.x + dx, st.y + 0.3, 0.6, this.stairGroup);
-        box(2.6, 0.06, 0.06, '#ffffff', st.x, st.y + 0.6, 0.6, this.stairGroup);
-        const sg = new THREE.Mesh(rbox(1.8, 0.45, 0.06), new THREE.MeshBasicMaterial({ map: signTexture('63 전망대', { w: 80, h: 20, size: 12, bg: '#fff8e6' }) }));
-        sg.position.set(st.x, st.y + 2.0, -1.35); this.stairGroup.add(sg);
-        return;
-      }
-      box(1.1, 0.16, 1.0, i === 0 ? '#c9c4b8' : STEP, st.x, st.y - 0.08, 0, this.stairGroup);
-      if (i > 0) box(1.12, 0.04, 1.02, glass, st.x, st.y + 0.005, 0, this.stairGroup);
-      if (i > 0 && i % 10 === 0) { // 10층마다 층 표시
-        const sg = new THREE.Mesh(rbox(0.9, 0.4, 0.05), new THREE.MeshBasicMaterial({ map: signTexture(`${i}F`, { w: 40, h: 18, size: 12, bg: '#2a2a2e', fg: '#ffe14f' }) }));
-        sg.position.set(st.x, st.y + 1.0, -1.35); this.stairGroup.add(sg);
-      }
-    });
+    this.stairs = stairLayout(Math.random);
+    buildStairMeshes(this.stairs, this.stairGroup);
   }
 
   reset() {
