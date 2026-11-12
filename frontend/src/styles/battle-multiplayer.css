@@ -272,3 +272,4 @@ body:has(.battle-multiplayer) #miniHud>.mini-top,body:has(.battle-multiplayer) #
 .battle-map-picker{display:grid;gap:5px;font-weight:600}
 .battle-map-picker select{font:inherit;color:var(--battle-ink);padding:6px 10px;background:var(--battle-surface-soft);border:1px solid var(--battle-line);border-radius:var(--battle-radius-control);width:100%}
 .battle-multi-quick>.battle-map-picker{margin:8px 0}
+.battle-multi-ai-fill{display:flex;align-items:center;gap:.5em;margin:.5em 0}.battle-multi-ai-fill>span{color:var(--battle-muted)}.battle-multi-ai-fill>strong{min-width:2.5em;text-align:center}.battle-multi-ai-fill .battle-multi-button{min-width:2.4em;padding-inline:.6em}

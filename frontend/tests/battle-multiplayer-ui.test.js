@@ -36,3 +36,9 @@ test('connection state labels explain automatic recovery without technical jargo
 test('participant recovery countdown rounds up the server grace window and clears on reconnect',()=>{
   assert.equal(battleLobbyPlayerStatus({connected:false,reconnectMs:29100}),'다시 연결 중 · 30초');assert.equal(battleLobbyPlayerStatus({connected:false,reconnectMs:0}),'연결 확인 중');assert.equal(battleLobbyPlayerStatus({connected:true,ready:true,reconnectMs:1000}),'준비 완료');
 });
+test('AI 채우기 수는 0~7, 사람 수를 뺀 빈자리까지만 늘릴 수 있다',()=>{
+  const r={id:'r',you:'a',host:'a',phase:'waiting',aiFill:3,players:[{id:'a',ready:true,connected:true},{id:'b',ready:true,connected:true},{id:'x',bot:true,ready:true,connected:true}]};
+  let m=battleLobbyModel(r);assert.equal(m.aiFill,3);assert.equal(m.maxAiFill,6);assert.equal(m.isHost,true);
+  m=battleLobbyModel({...r,aiFill:99,players:[r.players[0]]});assert.equal(m.aiFill,7);assert.equal(m.maxAiFill,7);
+  assert.equal(battleLobbyModel({...r,aiFill:undefined}).aiFill,0);
+});
