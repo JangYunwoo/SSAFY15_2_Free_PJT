@@ -79,8 +79,40 @@ final class AgentShadowRecord {
         if (in.get("targetSwitch") instanceof Map<?, ?> ts) out.put("targetSwitch", targetSwitch(cast(ts)));
         // 로컬 Qwen 연결: 판단 때 모델 연결 상태 (설정 모드와 별개) · 복구 뒤 첫 판단인지 · 끊긴 동안 건너뛴 판단 수
         if (in.get("link") instanceof Map<?, ?> lk) out.put("link", link(cast(lk)));
+        // 경험 활용 (agent-experience-v1): 모델 입력에 보여 준 경험의 행동 키 · AI/RULE 수 · 끊긴 동안 결과 수 · 하네스가 막은 활동 (정해진 칸만)
+        if (in.get("experience") instanceof Map<?, ?> ex) out.put("experience", experience(cast(ex)));
         // 운영 1회 ACTIVE 실행 ID (형식이 맞을 때만, AgentAiCitizenProdRun 이 허가한 ID 와 대조)
         if (in.get("prodRunId") instanceof String rid && AgentAiCitizenProdRun.RUN_ID.matcher(rid).matches()) out.put("prodRunId", rid);
+        return out;
+    }
+
+    static final Pattern UUID_TEXT = Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+    static final Pattern ACTIVITY = Pattern.compile("[a-z][a-z0-9_:-]{0,39}");
+
+    private static Map<String, Object> experience(Map<String, Object> e) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("v", text(e.get("v"), 40));
+        out.put("source", code(e.get("source")));
+        out.put("provided", nonNegative(e.get("provided")));
+        out.put("ai", nonNegative(e.get("ai")));
+        out.put("rule", nonNegative(e.get("rule")));
+        out.put("whileDown", nonNegative(e.get("whileDown")));
+        out.put("chars", nonNegative(e.get("chars")));
+        List<String> keys = new ArrayList<>();
+        if (e.get("actionKeys") instanceof List<?> l)
+            for (Object o : l.stream().limit(5).toList()) if (o instanceof String s && UUID_TEXT.matcher(s).matches()) keys.add(s.toLowerCase());
+        out.put("actionKeys", keys);
+        List<Map<String, Object>> blocked = new ArrayList<>();
+        if (e.get("blocked") instanceof List<?> l)
+            for (Object o : l.stream().limit(4).toList())
+                if (o instanceof Map<?, ?> m && m.get("activity") instanceof String a && ACTIVITY.matcher(a).matches()) {
+                    Map<String, Object> b = new LinkedHashMap<>();
+                    b.put("activity", a);
+                    b.put("code", code(m.get("code")));
+                    b.put("until", text(m.get("until"), 40));
+                    blocked.add(b);
+                }
+        out.put("blocked", blocked);
         return out;
     }
 

@@ -228,7 +228,7 @@ test('입력 v4: actions=[WORK] 면 살 수 있어도 구매 후보를 내밀지
   assert.deepEqual(open.availableActions, ['WORK', 'BUY_PROPERTY', 'REPORT_RESULT']);
   assert.equal(open.actionLimit, undefined);
   const limited = buildPlannerInput({ ...base, actions: ['WORK'] });
-  assert.equal(INPUT_SCHEMA, 'home-planner-input-v4');
+  assert.equal(INPUT_SCHEMA, 'home-planner-input-v5'); // v5 도 actions 제한은 v4 와 같다
   assert.deepEqual(limited.availableActions, ['WORK', 'REPORT_RESULT']);
   assert.deepEqual(limited.buyCandidates, []);
   assert.deepEqual(limited.actionLimit, ['REPORT_RESULT', 'WORK']);
@@ -248,5 +248,5 @@ test('운영 1회 실행기는 one-action 후보(WORK 만)로 묻는다 — 보�
   assert.deepEqual(seen.availableActions, ['WORK', 'REPORT_RESULT']);
   assert.deepEqual(seen.buyCandidates, []);
   assert.equal(task.pick, 'fishing');
-  assert.equal(server.aiDecisions()[0].shadow.inputSchema, 'home-planner-input-v4');
+  assert.equal(server.aiDecisions()[0].shadow.inputSchema, 'home-planner-input-v5');
 });

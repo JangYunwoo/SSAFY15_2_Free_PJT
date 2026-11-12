@@ -1,0 +1,221 @@
+{
+  "at": "2026-11-12T05:12:27.749Z",
+  "base": "isolated-local",
+  "model": "qwen3:8b",
+  "steps": [
+    {
+      "step": "A-experience-read",
+      "items": 0
+    },
+    {
+      "step": "A-no-experience",
+      "decisionId": 11,
+      "ai": "WORK",
+      "args": {
+        "activity": "fishing"
+      },
+      "valid": true,
+      "code": null,
+      "reason": "보유금이 0이므로 목표 집까지 부족한 돈을 벌기 위해 낚시를 한다",
+      "latencyMs": 10320,
+      "experience": {
+        "v": "ai-citizen-experience-v1",
+        "source": "SERVER",
+        "provided": 0,
+        "ai": 0,
+        "rule": 0,
+        "whileDown": null,
+        "chars": 0,
+        "actionKeys": [],
+        "blocked": []
+      },
+      "link": {
+        "state": "AVAILABLE",
+        "resumed": false,
+        "skippedWhileDown": null
+      },
+      "excludedActivities": [],
+      "worldStateVersion": 1,
+      "coins": 0
+    },
+    {
+      "step": "B-rod-failure-held",
+      "decisionId": 12,
+      "ai": "WORK",
+      "args": {
+        "activity": "farming"
+      },
+      "valid": true,
+      "code": null,
+      "reason": "보유금이 0으로 목표 집까지 부족한 돈이 5000이라 농사를 통해 돈을 번다",
+      "latencyMs": 3448,
+      "experience": {
+        "v": "ai-citizen-experience-v1",
+        "source": "SERVER",
+        "provided": 1,
+        "ai": 1,
+        "rule": 0,
+        "whileDown": null,
+        "chars": 118,
+        "actionKeys": [
+          "b9b19b92-5e52-45a0-a45a-8137b442282e"
+        ],
+        "blocked": [
+          {
+            "activity": "fishing",
+            "code": "FISH_ROD_WORN",
+            "until": "2026-11-12T05:42:07.211Z"
+          }
+        ]
+      },
+      "link": {
+        "state": "AVAILABLE",
+        "resumed": false,
+        "skippedWhileDown": null
+      },
+      "excludedActivities": [
+        {
+          "id": "activity:fishing",
+          "reason": "RECENT_FAILURE"
+        }
+      ],
+      "worldStateVersion": 1,
+      "coins": 0
+    },
+    {
+      "step": "C-rod-recovered",
+      "decisionId": 13,
+      "ai": "WORK",
+      "args": {
+        "activity": "fishing"
+      },
+      "valid": true,
+      "code": null,
+      "reason": "보유금이 0으로 목표 집까지 부족한 돈이 5000이라 빚을 지어도 살 수 없어서 돈을 벌어야 한다",
+      "latencyMs": 6501,
+      "experience": {
+        "v": "ai-citizen-experience-v1",
+        "source": "SERVER",
+        "provided": 2,
+        "ai": 1,
+        "rule": 1,
+        "whileDown": null,
+        "chars": 226,
+        "actionKeys": [
+          "b9b19b92-5e52-45a0-a45a-8137b442282e",
+          "345d15ab-282b-42f0-b4e5-0ebe1fa50031"
+        ],
+        "blocked": []
+      },
+      "link": {
+        "state": "AVAILABLE",
+        "resumed": false,
+        "skippedWhileDown": null
+      },
+      "excludedActivities": [],
+      "worldStateVersion": 1,
+      "coins": 0
+    },
+    {
+      "step": "D1-down-first-failure",
+      "decisionId": 14,
+      "ai": null,
+      "args": null,
+      "valid": false,
+      "code": "MODEL_UNAVAILABLE",
+      "reason": null,
+      "latencyMs": 0,
+      "experience": {
+        "v": "ai-citizen-experience-v1",
+        "source": "SERVER",
+        "provided": 2,
+        "ai": 1,
+        "rule": 1,
+        "whileDown": null,
+        "chars": 226,
+        "actionKeys": [
+          "b9b19b92-5e52-45a0-a45a-8137b442282e",
+          "345d15ab-282b-42f0-b4e5-0ebe1fa50031"
+        ],
+        "blocked": []
+      },
+      "link": {
+        "state": "DISCONNECTED",
+        "resumed": false,
+        "skippedWhileDown": null
+      },
+      "excludedActivities": [],
+      "worldStateVersion": 1,
+      "coins": 0
+    },
+    {
+      "step": "D2-down-skip",
+      "skipped": true,
+      "link": "DISCONNECTED"
+    },
+    {
+      "step": "D2-down-skip",
+      "skipped": true,
+      "link": "DISCONNECTED"
+    },
+    {
+      "step": "D2-down-skip",
+      "skipped": true,
+      "link": "DISCONNECTED"
+    },
+    {
+      "step": "D3-down-summary",
+      "linkState": "DISCONNECTED",
+      "skippedWhileDown": 3,
+      "stepsWhileDown": 3
+    },
+    {
+      "step": "E-resumed",
+      "decisionId": 15,
+      "ai": "WORK",
+      "args": {
+        "activity": "fishing"
+      },
+      "valid": true,
+      "code": null,
+      "reason": "보유금이 0으로 목표 집까지 부족한 돈이 5000이라 돈을 벌기 위해 낚시를 한다",
+      "latencyMs": 6592,
+      "experience": {
+        "v": "ai-citizen-experience-v1",
+        "source": "SERVER",
+        "provided": 5,
+        "ai": 1,
+        "rule": 4,
+        "whileDown": 3,
+        "chars": 547,
+        "actionKeys": [
+          "b9b19b92-5e52-45a0-a45a-8137b442282e",
+          "71d968da-040d-4c54-9103-57ca95c485d2",
+          "9e686968-1519-438d-8723-aef783e68ab1",
+          "8731f743-2035-4d3d-ad85-4c42fa41d71f",
+          "345d15ab-282b-42f0-b4e5-0ebe1fa50031"
+        ],
+        "blocked": []
+      },
+      "link": {
+        "state": "AVAILABLE",
+        "resumed": true,
+        "skippedWhileDown": 3
+      },
+      "excludedActivities": [],
+      "worldStateVersion": 1,
+      "coins": 0
+    },
+    {
+      "step": "F-experience-after",
+      "items": 5,
+      "policies": [
+        "fishing:RULE:DONE",
+        "sell:RULE:DONE",
+        "fishing:RULE:DONE",
+        "fishing:RULE:DONE",
+        "fishing:AI:FAILED:FISH_ROD_WORN"
+      ]
+    }
+  ]
+}

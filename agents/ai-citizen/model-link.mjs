@@ -42,6 +42,7 @@ export class ModelLink {
     this.since = now();
     this.downSince = null;
     this.lastDownMs = null;        // 직전 끊김이 이어진 시간 (복구 때)
+    this.lastDownSince = null;     // 직전 끊김이 시작된 시각 (경험 활용: 끊긴 동안 끝난 행동 세기)
     this.failures = 0;             // 끊긴 뒤 probe 실패 포함 연속 실패 (백오프 단계)
     this.modelErrors = 0;          // 연속 모델 오류
     this.nextProbeAt = 0;
@@ -116,6 +117,7 @@ export class ModelLink {
         const ok = this.client.probe ? await this.client.probe({ signal: ctl.signal }) : true;
         if (!ok) throw codeError('MODEL_UNAVAILABLE');
         this.lastDownMs = this.downSince === null ? null : this.now() - this.downSince;
+        this.lastDownSince = this.downSince;
         this.resumePending = true;
         this.setState(LINK.RECOVERING);
         return true;
