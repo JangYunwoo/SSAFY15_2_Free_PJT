@@ -20,6 +20,7 @@ import { buildSubway, STATIONS, LINE2 } from './subway.js';
 import { buildPiers, WaterTaxi, makeTaxiBoat } from './watertaxi.js';
 import { OwnBoat } from './ownBoat.js';
 import { canFollow, followStep, followStopReason, pickNearest, screenOf } from './adminFollow.js';
+import { canAdminMapTeleport, adminMapDestination } from './adminMapTeleport.js';
 import { SurvivalSoloGame } from './minigames/survivalSolo.js';
 import { GAMES } from './minigames/index.js';
 import { enterDedicatedBattle } from './battleEntryRoute.js';
@@ -4475,7 +4476,16 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   // 큰 지도에서 누른 자리 → 걸을 수 있는 가까운 곳으로 맞춘 목적지 후보 (확인 전에는 안내하지 않음)
   //  둘레에 땅이 없는 바다 한가운데면 그 자리 그대로 · 수상택시로 가는 목적지 (mapPick.js isSeaPick)
   function pickMapPoint(clientX, clientY) {
+    if (net.adminTeleportRequest) return;
     const at = mapToWorld(mmView(), mm, mm.getBoundingClientRect(), clientX, clientY);
+    if (ui.get().account?.role === 'ADMIN') {
+      const spot = adminTeleportAllowed() ? adminMapDestination(at, navigationCanWalk) : null;
+      mmv.target = null; mapFocus = null; keys.clear(); stick = null;
+      mmv.pick = { clicked: at, spot, adminTeleport: true };
+      ui.set({ mapSelection: null, mapPick: { adminTeleport: true, ...spot,
+        error: !adminTeleportAllowed() ? i18n.t('adminMapTeleportBusy') : !spot ? i18n.t('adminMapTeleportNoLand') : null } });
+      return;
+    }
     const rect = mm.getBoundingClientRect();
     const place = pickMapPlace(currentMapPlaces(), at, 18 * mm.width / rect.width / mmView().k);
     if (place) { api.focusMapPlace(place.id); return; }
@@ -4487,6 +4497,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       : { error: '그 근처에는 걸어갈 수 있는 길이 없어요. 도로나 공원 쪽을 눌러 주세요' } });
   }
   function confirmMapPick(automatic = false) {
+    if (mmv.pick?.adminTeleport) return false;
     const spot = mmv.pick?.spot;
     if (!spot) return false;
     const result = startNavigationTo({ x: spot.x, z: spot.z, name: spot.sea ? SEA_SPOT_NAME : '선택한 위치', sea: !!spot.sea }, automatic);
@@ -4495,6 +4506,36 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     return result.ok;
   }
   const mmDown = (e) => { if (mmTap.down(e)) { try { mm.setPointerCapture(e.pointerId); } catch { /* 무시 */ } } };
+  function adminTeleportAllowed() {
+    return canAdminMapTeleport({ role: ui.get().account?.role, mode,
+      blocked: !!(homePlacing || car.driving || ride.riding || taxi.riding || trainRide || subway || seaFishing.active || seated || standSlide || tour || cab || dialog || ride.asking) });
+  }
+  async function confirmAdminMapTeleport() {
+    const pick = mmv.pick;
+    if (!pick?.adminTeleport || !pick.spot || !adminTeleportAllowed() || net.adminTeleportRequest) return false;
+    const spot = adminMapDestination(pick.spot, navigationCanWalk);
+    if (!spot || spot.snapped) {
+      ui.set({ mapPick: { ...ui.get().mapPick, error: i18n.t('adminMapTeleportNoLand') } });
+      return false;
+    }
+    const session = save.playerId, actor = player;
+    const y = world.walkY ? world.walkY(spot.x, spot.z, world.groundY(spot.x, spot.z)) : world.groundY(spot.x, spot.z);
+    keys.clear(); stick = null; stopFollow(); stopNavigation();
+    ui.set({ mapPick: { ...ui.get().mapPick, busy: true, error: null } });
+    const result = await net.adminTeleport({ x: spot.x, y, z: spot.z });
+    if (session !== save.playerId || actor !== player || mode !== 'world') return false;
+    if (!result.ok || ![result.x, result.y, result.z].every(Number.isFinite)) {
+      if (mmv.pick === pick) ui.set({ mapPick: { ...ui.get().mapPick, busy: false, error: i18n.t('adminMapTeleportFailed') } });
+      return false;
+    }
+    player.position.set(result.x, result.y, result.z); airborne = false; vy = 0;
+    keys.clear(); stick = null; nearest = null;
+    cancelMapPick();
+    if (ui.get().mapBig) toggleMap();
+    snapCamera(); net.forget(); net.forcePose();
+    canvas.focus({ preventScroll: true }); sfx.open(); toast(i18n.t('adminMapTeleportDone'));
+    return true;
+  }
   const mmMove = (e) => {
     const d = mmTap.move(e); if (!d) return;
     if (ui.get().mapBig) { const v = mmView(), r = mm.getBoundingClientRect(); mmv.cx -= d.dx * (mm.width / r.width) / v.k; mmv.cz -= d.dy * (mm.height / r.height) / v.k; }
@@ -5398,6 +5439,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     startNavigationTo,
     stopNavigation() { stopNavigation(); }, // HUD 「안내 종료」
     confirmMapPick,
+    confirmAdminMapTeleport,
     cancelMapPick,
     toggleMap,
     centerMapOnPlayer() {

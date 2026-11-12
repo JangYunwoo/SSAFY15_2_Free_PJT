@@ -133,6 +133,7 @@ export class IslandNet {
   }
 
   close() {
+    this.finishAdminTeleport({ ok: false, reason: 'offline' });
     this.want = false; this.wasIn = false; this.sleeping = false;
     clearTimeout(this.awayT); this.awayT = 0; this.away = false; this.background = false;
     globalThis.document?.removeEventListener('visibilitychange', this.onVisibility);
@@ -177,6 +178,7 @@ export class IslandNet {
     };
     ws.onclose = () => {
       if (this.ws !== ws) return;
+      this.finishAdminTeleport({ ok: false, reason: 'offline' });
       const was = !!this.me;
       this.ws = null; this.me = null;
       // reset(why): 'kicked' · 'away' = 서버가 나를 내보냄 (동승도 끝) · 'lost' = 잠깐 끊김이 길어짐 (서버는 20초 자리 유지 → 다시 붙은 welcome 로 확인)
@@ -272,8 +274,28 @@ export class IslandNet {
 
   send(m) { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); }
 
+  // 관리자 위치 변경은 서버의 승인 응답이 올 때까지 일반 자세 전송을 멈춘다.
+  adminTeleport(spot) {
+    if (!this.online) return Promise.resolve({ ok: false, reason: 'offline' });
+    if (this.adminTeleportRequest) return Promise.resolve({ ok: false, reason: 'busy' });
+    if (![spot?.x, spot?.y, spot?.z].every(Number.isFinite)) return Promise.resolve({ ok: false, reason: 'invalid' });
+    return new Promise(resolve => {
+      const requestId = randomId();
+      const timer = setTimeout(() => this.finishAdminTeleport({ ok: false, reason: 'timeout' }), 7000);
+      this.adminTeleportRequest = { requestId, resolve, timer };
+      this.send({ t: 'admin.teleport', requestId, x: spot.x, y: spot.y, z: spot.z });
+    });
+  }
+
+  finishAdminTeleport(result) {
+    const request = this.adminTeleportRequest;
+    if (!request || (result.requestId && result.requestId !== request.requestId)) return;
+    clearTimeout(request.timer); this.adminTeleportRequest = null;
+    request.resolve(result);
+  }
+
   tick() {
-    if (!this.online || (this.hidden && !this.background)) return; // 숨은 탭은 보내지 않음 (서버 ping/pong 으로 살아 있음) · 자동이동 중이면 보냄
+    if (!this.online || this.adminTeleportRequest || (this.hidden && !this.background)) return; // 순간이동 승인 대기 중에는 이전 위치를 보내지 않음
     const p = this.pose();
     if (!p) return;
     const r = (v) => Math.round(v * 100) / 100;
@@ -329,6 +351,7 @@ export class IslandNet {
         break;
       case 'rc': this.rideLag.add(m, performance.now(), this.clock.rtt); this.on.rc?.(m); break;
       case 'pose.fix': this.forget(); this.on.poseFix?.(m); break; // 서버가 내 move 를 버림 (이동 판정 enforce) → 서버 자리로 // 같은 차 빠른 길 (v3 가 아닌 접속은 JSON)
+      case 'admin.teleport': if (m.requestId === this.adminTeleportRequest?.requestId) this.finishAdminTeleport(m); break;
       case 'roster': this.on.roster?.(m.ps); break; // 먼 주민의 대강 자리 (5초마다, 서버 다듬기 S5) → 사람은 숨기고 미니맵 · 목록만
       case 'look': this.on.look?.(m.id, m.look); break;
       case 'name': { // 닉네임 변경 (서버가 커밋 뒤 알림 · 본인 포함): 이름표와 이미 받은 채팅 줄 이름도 바로 바꿈
