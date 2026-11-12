@@ -5,22 +5,48 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ssafy.seoulisland.agent.AgentAccounts;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 
-/** 계정별 낚싯대. 모든 변경은 players 행 잠금을 공유해 포획·수리·동시 요청을 직렬화한다. */
+/**
+ * 계정별 낚싯대. 모든 변경은 players 행 잠금을 공유해 포획·수리·동시 요청을 직렬화한다.
+ * <p>AI 에이전트 계정({@link AgentAccounts#isAgent})의 낚싯대는 닳지 않는다 (2026-11-12 사용자 결정): 잡아도 내구도를 깎지 않고,
+ * 예전에 닳았거나 수리 중 · 제한 중이던 낚싯대는 다음 사용 때 최대로 되돌린다. 사람 계정은 그대로 닳는다.
+ */
 @Service
 public class FishingRodService {
     static final int MAX = 60;
     static final int COST = 2;
     static final int REPAIR_MS = 2000;
     private final JdbcClient db;
+    private ObjectProvider<AgentAccounts> agents;
 
     public FishingRodService(JdbcClient db) { this.db = db; }
+
+    @Autowired
+    void agents(ObjectProvider<AgentAccounts> agents) { this.agents = agents; }
+
+    /** AI 에이전트 계정인가 (에이전트 기능이 없으면 사람으로 본다) */
+    boolean agent(UUID player) {
+        AgentAccounts a = agents == null ? null : agents.getIfAvailable();
+        return a != null && a.isAgent(player);
+    }
+
+    /** 에이전트 낚싯대를 최대로 (닳음 · 수리 중 · 고갈 경고 · 고갈 반복 제한을 지움). 바꿀 것이 없으면 아무것도 안 함 */
+    static void restoreAgentRod(JdbcClient db, UUID player) {
+        db.sql("""
+                UPDATE player_fishing_rods SET durability=?,repair_id=NULL,repair_ready_at=NULL,depleted_warning_at=NULL,depleted_attempts=0,
+                       restricted_until=NULL,restriction_level=0
+                 WHERE player_id=? AND (durability<? OR repair_ready_at IS NOT NULL OR restricted_until IS NOT NULL OR depleted_attempts>0)
+                """).params(MAX, player, MAX).update();
+    }
 
     private UUID lock(PlayerPrincipal me) {
         UUID player = db.sql("SELECT id FROM players WHERE id=? AND account_id=? FOR UPDATE")
@@ -34,6 +60,7 @@ public class FishingRodService {
         db.sql("INSERT INTO player_fishing_rods(player_id) VALUES(?) ON CONFLICT DO NOTHING").param(player).update();
         // 배포 전환 중 이전 앱이 복구한 100점도 새 최대값으로 제한한다.
         db.sql("UPDATE player_fishing_rods SET durability=? WHERE player_id=? AND durability>?").params(MAX, player, MAX).update();
+        if (agent(player)) restoreAgentRod(db, player);
     }
 
     /** 호출자는 players 잠금을 이미 가지고 있어야 한다. */
@@ -76,7 +103,7 @@ public class FishingRodService {
     /** CASTING → OWNED 성공 뒤 같은 트랜잭션에서만 차감한다. */
     Map<String, Object> caught(UUID player) {
         requireUsable(player);
-        db.sql("UPDATE player_fishing_rods SET durability=durability-? WHERE player_id=?").params(COST, player).update();
+        if (!agent(player)) db.sql("UPDATE player_fishing_rods SET durability=durability-? WHERE player_id=?").params(COST, player).update();
         return view(player);
     }
 
