@@ -140,10 +140,21 @@ export class Home {
     const look = { roof: ROOFS[Math.floor(taste(this.name, 'roof') * ROOFS.length)], wall: WALLS[Math.floor(taste(this.name, 'wall') * WALLS.length)],
       style: STYLES[Math.floor(taste(this.name, 'style') * STYLES.length)] };
     let tried = 0, last = null;
-    for (const spot of this.freeSpots()) {
+    const free = this.freeSpots();
+    // 빈 자리가 없으면 사지 않고 보류 (돈 · 자리 시도 없음, 다음엔 backoff 뒤에)
+    if (!free.length) return this.fail('NO_HOME_SPOT', '집 놓을 빈 자리가 없어 보류');
+    for (const spot of free) {
       if (tried >= MAX_SPOT_TRIES || stop()) break;
       tried++;
+      // 걸어가기 전 · 사기 전에 서버에 같은 규칙(선로 · 장애물 · 간격)으로 물어봄 — 최종 판정은 놓을 때 서버가 다시
+      const ask = async () => {
+        const c = await this.api('GET', `/api/v1/home-sites/spot-check?x=${spot.x}&z=${spot.z}&rot=${spot.rot}${this.mine?.propertyId ? `&ignore=${encodeURIComponent(this.mine.propertyId)}` : ''}`).catch(() => null);
+        if (c?.ok && c.json?.ok === false) { this.badSpots.add(`${spot.x},${spot.z}`); last = c.json.reason === 'TAKEN' ? 'HOME_SPOT_TAKEN' : 'HOME_SPOT_BLOCKED'; return false; }
+        return true; // 물어보기 실패(옛 서버 · 네트워크)는 놓기에서 서버가 막음
+      };
+      if (!(await ask())) continue;
       if (!(await this.goToDoor({ walk: spot.walk, ret: spot.ret }, travel, stop))) { last = 'TRAVEL_FAILED'; continue; }
+      if (!this.mine && !(await ask())) continue; // 걷는 동안 누가 지었으면 사지 않음
       if (!this.mine) {
         const r = await this.api('POST', '/api/v1/home-sites/purchase', { roof: look.roof, wall: look.wall }, { idem: true }).catch(() => null);
         if (!r?.ok) return this.fail(failureCodeOf(r), `집 사기 실패 (${r?.json?.code ?? r?.status ?? 'network'})`);
