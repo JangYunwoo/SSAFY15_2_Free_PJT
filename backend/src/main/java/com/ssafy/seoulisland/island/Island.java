@@ -593,6 +593,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     }
 
     /** 관리자 DB 권한 확인은 섬 잠금 밖에서 수행하며, 확인한 접속이 그대로일 때만 위치를 변경한다. */
+    private static final AdminTeleportTerrain ADMIN_TELEPORT_TERRAIN = new AdminTeleportTerrain();
+
     private void receiveAdminTeleport(String sessionId, JsonNode m) {
         Resident expected;
         synchronized (this) {
@@ -613,18 +615,23 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             if (requestId.isBlank() || requestId.length() > 80) return;
             String reason = !allowed ? "forbidden" : !"world".equals(r.place) || r.seatOf != null || r.carDriving || tram.riding(r) ? "busy" : null;
             double x = m.path("x").asDouble(Double.NaN), y = m.path("y").asDouble(Double.NaN), z = m.path("z").asDouble(Double.NaN);
+            boolean sea = m.path("sea").asBoolean(false);
             if (reason == null && (!m.path("x").isNumber() || !m.path("y").isNumber() || !m.path("z").isNumber()
                     || !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z) || Math.abs(x) > 1000 || Math.abs(z) > 1000 || y < -8 || y > 128)) reason = "invalid";
+            if (reason == null && (m.has("sea") && !m.path("sea").isBoolean())) reason = "invalid";
+            if (reason == null && !ADMIN_TELEPORT_TERRAIN.allows(x,z,sea)) reason = "terrain";
             if (reason != null) {
                 send(r, Map.of("t", "admin.teleport", "requestId", requestId, "ok", false, "reason", reason));
                 return;
             }
             pendingMoves.remove(sessionId);
+            if (sea) y = -0.42;
             r.x = x; r.y = y; r.z = z; r.anim = "idle";
+            r.place = sea ? "boat" : "world";
             r.speed = 0; r.speedX = 0; r.speedZ = 0; r.fastAt = 0;
             r.guardAt = 0; r.freeUntil = 0; r.dirty = true;
             log.info("관리자 지도 이동: player={} x={} y={} z={}", r.member.playerId(), x, y, z);
-            send(r, Map.of("t", "admin.teleport", "requestId", requestId, "ok", true, "x", x, "y", y, "z", z));
+            send(r, Map.of("t", "admin.teleport", "requestId", requestId, "ok", true, "x", x, "y", y, "z", z, "sea", sea));
         }
     }
 

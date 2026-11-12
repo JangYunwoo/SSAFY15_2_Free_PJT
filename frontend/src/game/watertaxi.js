@@ -135,6 +135,13 @@ export class WaterTaxi {
     if (!own) pier.moored.visible = false; // 내 보트는 선착장 수상택시를 그대로 둠
     this.update(0, 0, new Set());
   }
+  // 관리자 수상 이동: 선착장의 정박 배를 숨기지 않고 별도 수상택시로 출발한다.
+  boardAt(x, z) {
+    this.pos.set(x, 0, z); this.heading = 0;
+    this.v = 0; this.sink = 0; this.riding = true; this.boat.visible = true;
+    this.from = null; this.goal = null; this.own = null;
+    return this.update(0, 0, new Set());
+  }
   // 가까운 선착장: 뱃머리를 접안점에 정밀하게 맞추지 않아도 내릴 수 있게 한다.
   nearPier() {
     let best = null, bd = 4.5;
@@ -146,7 +153,7 @@ export class WaterTaxi {
   }
   leave(pier) {
     this.riding = false; this.boat.visible = false; this.goal = null; this.own = null;
-    this.from.moored.visible = true;
+    if (this.from?.moored) this.from.moored.visible = true;
     for (const w of this.wake) w.m.visible = false;
     return [pier.x - pier.dir[0] * 0.3, pier.z - pier.dir[1] * 0.3];
   }

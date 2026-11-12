@@ -4596,7 +4596,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (net.adminTeleportRequest) return;
     const at = mapToWorld(mmView(), mm, mm.getBoundingClientRect(), clientX, clientY);
     if (ui.get().account?.role === 'ADMIN') {
-      const spot = adminTeleportAllowed() ? adminMapDestination(at, navigationCanWalk) : null;
+      const spot = adminTeleportAllowed() ? adminMapDestination(at, navigationCanWalk, adminBoatDestination) : null;
       mmv.target = null; mapFocus = null; keys.clear(); stick = null;
       mmv.pick = { clicked: at, spot, adminTeleport: true };
       ui.set({ mapSelection: null, mapPick: { adminTeleport: true, ...spot,
@@ -4627,25 +4627,33 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     return canAdminMapTeleport({ role: ui.get().account?.role, mode,
       blocked: !!(homePlacing || car.driving || ride.riding || taxi.riding || trainRide || subway || seaFishing.active || seated || standSlide || tour || cab || dialog || ride.asking) });
   }
+  function adminBoatDestination(x, z) {
+    const open = (px,pz) => !!world.boatNav?.(px,pz) && world.map.tile[world.map.i(...world.map.t(px,pz))] !== TILE.BRIDGE;
+    return roomyWater(open,1.4)(x,z) && !taxi.underLow(x,z) && !(world.bridgePiers || []).some(p => Math.hypot(p.x-x,p.z-z)<p.r+1.5);
+  }
   async function confirmAdminMapTeleport() {
     const pick = mmv.pick;
     if (!pick?.adminTeleport || !pick.spot || !adminTeleportAllowed() || net.adminTeleportRequest) return false;
-    const spot = adminMapDestination(pick.spot, navigationCanWalk);
-    if (!spot || spot.snapped) {
+    const spot = adminMapDestination(pick.spot, navigationCanWalk, adminBoatDestination);
+    if (!spot || spot.snapped || !!spot.sea !== !!pick.spot.sea) {
       ui.set({ mapPick: { ...ui.get().mapPick, error: i18n.t('adminMapTeleportNoLand') } });
       return false;
     }
     const session = save.playerId, actor = player;
-    const y = world.walkY ? world.walkY(spot.x, spot.z, world.groundY(spot.x, spot.z)) : world.groundY(spot.x, spot.z);
+    const y = spot.sea ? -0.42 : world.walkY ? world.walkY(spot.x, spot.z, world.groundY(spot.x, spot.z)) : world.groundY(spot.x, spot.z);
     keys.clear(); stick = null; stopFollow(); stopNavigation();
     ui.set({ mapPick: { ...ui.get().mapPick, busy: true, error: null } });
-    const result = await net.adminTeleport({ x: spot.x, y, z: spot.z });
+    const result = await net.adminTeleport({ x: spot.x, y, z: spot.z, sea: !!spot.sea });
     if (session !== save.playerId || actor !== player || mode !== 'world') return false;
-    if (!result.ok || ![result.x, result.y, result.z].every(Number.isFinite)) {
+    if (!result.ok || ![result.x, result.y, result.z].every(Number.isFinite) || !!result.sea !== !!spot.sea) {
       if (mmv.pick === pick) ui.set({ mapPick: { ...ui.get().mapPick, busy: false, error: i18n.t('adminMapTeleportFailed') } });
       return false;
     }
     player.position.set(result.x, result.y, result.z); airborne = false; vy = 0;
+    if (result.sea) {
+      taxi.setHull(null); const b = taxi.boardAt(result.x,result.z);
+      player.position.set(b.x, b.y, b.z - 0.55); player.scale.setScalar(ACTOR); yaw = b.heading;
+    }
     keys.clear(); stick = null; nearest = null;
     cancelMapPick();
     if (ui.get().mapBig) toggleMap();

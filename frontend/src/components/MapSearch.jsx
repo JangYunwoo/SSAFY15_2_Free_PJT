@@ -67,7 +67,7 @@ export default function MapSearch({ engine }) {
       {mapPick && <div className={`map-search-selected map-pick${mapPick.error ? ' error' : ''}`}
         role={teleportPrompt ? 'alertdialog' : undefined} aria-labelledby={teleportPrompt ? 'map-teleport-title' : undefined}>
         <div role="status" aria-live="polite">
-          {teleportPrompt && <strong id="map-teleport-title">{t('adminMapTeleportTitle')}</strong>}
+            {teleportPrompt && <strong id="map-teleport-title">{t(mapPick.sea ? 'adminMapTeleportBoatTitle' : 'adminMapTeleportTitle')}</strong>}
           {Number.isFinite(mapPick.x) && <>{teleportPrompt ? `📍 ${mapPick.x.toFixed(1)}, ${mapPick.z.toFixed(1)}` : <>📍 {localizePlace({ name: mapPick.name, cat: '', id: mapPick.name }, language).name}</>} {mapPick.snapped && <span>{t('mapSnapped')}</span>}{mapPick.sea && <span>{t('mapSeaPick')}</span>}</>}
           {mapPick.error && <em>{englishContent(mapPick.error, { language, fallback: t('mapNavigationFailed') })}</em>}
         </div>
