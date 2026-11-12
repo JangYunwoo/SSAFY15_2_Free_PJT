@@ -56,6 +56,13 @@ public class AgentAiCitizenActive {
     private final int maxRuns;
     /** 8단계: 추가로 허락한 시민 (계정 UUID → 목표 · 대안 집). 기본 시민(player-id)과 따로 */
     private volatile Map<UUID, Citizen> citizens = Map.of();
+    /** 운영 1회 예외 (docs/agents/ai-citizen-production-one-action.md). 없거나 꺼져 있으면 기존 규칙 그대로 */
+    private AgentAiCitizenProdRun prodRun;
+
+    @Autowired(required = false)
+    void prodRun(AgentAiCitizenProdRun prodRun) {
+        this.prodRun = prodRun;
+    }
 
     /** 추가 시민 한 명의 허가 범위 */
     record Citizen(String targetPropertyId, Set<String> alternativePropertyIds) {
@@ -171,6 +178,22 @@ public class AgentAiCitizenActive {
             if (cls == null || !RESIDENTIAL.contains(cls))
                 throw new ApiProblem(400, "ACTIVE_ACTION_NOT_ALLOWED", "주거용 집만 삽니다 (텃밭 · 차고 · 가게 아님).");
         }
+    }
+
+    /**
+     * 판단 기록의 실행 ID(shadow.prodRunId)가 있고 운영 1회 예외가 켜져 있으면 그 예외의 좁은 허가만 본다 (계정 · 실행 ID · 만료 · 낚시).
+     * 아니면 기존 허가 (운영 프로필이면 거절).
+     */
+    void check(UUID player, String action, Map<String, Object> args, String prodRunId) {
+        if (prodRun != null && prodRun.applies(prodRunId)) prodRun.check(player, action, args, prodRunId);
+        else check(player, action, args);
+    }
+
+    /** 운영 1회 예외면 DB 로 실행 ID 를 원자적으로 확보하며 기록, 아니면 기존 {@link #record} */
+    long record(UUID player, String action, Map<String, Object> args, String prodRunId, LongSupplier insert) {
+        if (prodRun != null && prodRun.applies(prodRunId))
+            return prodRun.claim(player, action, args, prodRunId, residentialHomes(player), insert);
+        return record(player, action, args, insert);
     }
 
     /** 4단계 호환: WORK 활동 하나 */

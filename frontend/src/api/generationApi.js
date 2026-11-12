@@ -8,6 +8,7 @@ import { call, newKey } from './v1.js';
 import { nextPollDelay } from './pollPolicy.js';
 import { sha256Hex } from '../lib/secureCrypto.js';
 import { gaEvent, gaOnSuccess } from '../lib/ga.js';
+import { modeParams } from '../vehicle/generationModes.js';
 
 export { nextPollDelay };
 
@@ -51,10 +52,12 @@ export async function uploadImage(blob, onStep) {
 
 // 기존 한 장 호출도 유지한다. 여러 장이면 FRONT + RIGHT 등의 입력을 한 작업으로 접수한다.
 // 코인이 빠지는 요청이라 키가 필요하다. 같은 키로 다시 보내면 한 번만 빠진다
-export function createJob(source, key = newKey()) {
+// mode: AI 자동차 2단계 베타 모드(GAME_DESIGN · REALISTIC_PHOTO). 없으면 보내지 않는다 (서버가 LEGACY 로 둠)
+export function createJob(source, key = newKey(), mode) {
   const inputs = Array.isArray(source) ? source.map(({ fileId, viewRole }) => ({ fileId, viewRole })) : [{ fileId: source, viewRole: 'FRONT' }];
-  return gaOnSuccess(call('POST', '/generation-jobs', { inputs }, key),
-    (r) => gaEvent('car_generation_start', {}, `car_generation_start:${r?.jobId || key}`));
+  const body = mode ? { inputs, mode } : { inputs };
+  return gaOnSuccess(call('POST', '/generation-jobs', body, key),
+    (r) => gaEvent('car_generation_start', modeParams(r?.mode ?? mode), `car_generation_start:${r?.jobId || key}`));
 }
 
 export const getJob = (jobId) => call('GET', `/generation-jobs/${jobId}`);
@@ -87,8 +90,8 @@ export function watchJob(jobId, onTick, { maxErrors = 5, get = getJob, wait = (m
       if (job) {
         onTick?.(job);
         if (isDone(job.status)) {
-          if (job.status === 'SUCCEEDED') gaEvent('car_generation_success', {}, `car_generation_end:${jobId}`);
-          else gaEvent('car_generation_fail', { result: job.status.toLowerCase() }, `car_generation_end:${jobId}`);
+          if (job.status === 'SUCCEEDED') gaEvent('car_generation_success', modeParams(job.mode), `car_generation_end:${jobId}`);
+          else gaEvent('car_generation_fail', { result: job.status.toLowerCase(), ...modeParams(job.mode) }, `car_generation_end:${jobId}`);
           return job;
         }
         const key = `${job.status}:${job.progressPercent ?? ''}`;

@@ -64,6 +64,8 @@ class VehicleCreationOptionsApiTest {
                 .containsEntry("costCoins", (int) generation.costCoins())
                 .containsEntry("estimatedSeconds", 60);
         assertThat(ai).as("운영 상세는 내보내지 않는다").doesNotContainKeys("workers", "aliveWorkers", "reason");
+        // AI 자동차 2단계 베타는 기본으로 꺼져 있다 (VEHICLE_AI_V2_ENABLED=false) — 기존 화면 그대로
+        assertThat(res.child("ai").get("v2")).isEqualTo(Map.of("enabled", false, "modes", java.util.List.of()));
     }
 
     @Test

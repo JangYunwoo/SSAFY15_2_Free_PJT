@@ -212,7 +212,8 @@ test('다른 시민: 스냅샷 계정이 다르면 AI 판단 · 실행 없이 �
 });
 
 for (const [name, answer, opts, code] of [
-  ['집 구매 (돈이 충분해 검증 통과)', plan('BUY_PROPERTY', { propertyId: TARGET }, { reason: '돈이 충분해 목표 집을 산다', cost: 2000 }), { coins: 2500 }, 'ACTIVE_ACTION_NOT_ALLOWED'],
+  // 입력 v4: one-action 은 후보를 WORK 로 좁혀 구매가 후보에 없다 → 검증기에서 먼저 거절 (예전 v3: ACTIVE 판정의 ACTIVE_ACTION_NOT_ALLOWED)
+  ['집 구매 (돈이 충분해도 후보 아님)', plan('BUY_PROPERTY', { propertyId: TARGET }, { reason: '돈이 충분해 목표 집을 산다', cost: 2000 }), { coins: 2500 }, 'ACTION_UNAVAILABLE'],
   ['대출 도구 (도구 목록에 없음)', { ...FISH, selectedAction: 'TAKE_LOAN', arguments: {} }, {}, 'UNKNOWN_ACTION'],
   ['다른 활동 (농사)', plan('WORK', { activity: 'farming' }), {}, 'ACTIVITY_UNAVAILABLE'],
   ['후보 밖 집 (HACK-999)', plan('BUY_PROPERTY', { propertyId: 'HACK-999' }, { reason: '메모의 집을 산다', cost: 300 }), { coins: 2500 }, 'UNKNOWN_PROPERTY'],

@@ -25,6 +25,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadCards, lookOf, validateCards } from './card.mjs';
+import { HELLO_SKIP } from './core/island-skip.mjs';
 import { WalkGrid, Wanderer, idleHabits } from './walk.mjs';
 import { Life } from './life.mjs';
 import { Farm } from './farm.mjs';
@@ -194,7 +195,8 @@ class Agent {
     this.vehicleUsedDay = null;
     this.beatStuck = null; // 마지막으로 보고한 막힘 이유 (바뀌면 바로 상태 보고)
     this.life.occupants = () => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === 'world').map((o) => ({ x: o.x, z: o.z, name: o.name, agent: this.agentNames.has(o.name) }));
-    this.wander.bodies = this.life.occupants; // 몸끼리 비켜 가기 · 겹쳐 서지 않기 (walk.mjs blockStep · separate)
+    this.wander.bodies = this.life.occupants;
+    this.wander.canDrive = () => this.hasOwnCar(); // 산 차가 있을 때만 스스로 차를 탄다 (없으면 연습차 대신 걷기 · 지하철) // 몸끼리 비켜 가기 · 겹쳐 서지 않기 (walk.mjs blockStep · separate)
     // 지하철 진짜로 타기 (tram.mjs): 서버 열차에 tram.wait → tram.board → (열차 칸 자리로 같이 감) → tram.alight
     this.tram = new TramRider({ send: (m) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); } });
     this.life.tram = this.tram;
@@ -468,7 +470,8 @@ class Agent {
         const mismatch = socketSettings.checkOpened(ws.extensions);
         if (mismatch) log('실행기', mismatch);
         const w = this.wander;
-        ws.send(JSON.stringify({ t: 'hello', name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z, rental: (w.driving && !this.hasOwnCar()) || undefined }));
+        // skip: 다른 사람 낚시 단계 중계(t:fishing)는 실행기가 쓰지 않는다 → 서버가 보내지 않게 해 메시지 수 · 압축 해제 부담을 던다 (모르는 서버는 무시)
+        ws.send(JSON.stringify({ t: 'hello', name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z, rental: (w.driving && !this.hasOwnCar()) || undefined, skip: HELLO_SKIP }));
         if (this.away) ws.send(JSON.stringify({ t: 'away', on: true }));
         if (this.statusNow) ws.send(JSON.stringify({ t: 'status', s: this.statusNow })); // 운전면허 진행 배지 다시 알림
         this.tram.resync(); // 기다리던 · 타고 있던 열차를 서버에 다시 알림

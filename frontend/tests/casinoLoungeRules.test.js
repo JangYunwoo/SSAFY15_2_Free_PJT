@@ -1,8 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WHEEL_ORDER, rouletteColor, validateBets } from '../src/game/casinoLounge/rules.js';
+import { WHEEL_ORDER, removeBet, rouletteColor, validateBets } from '../src/game/casinoLounge/rules.js';
 
 const bet=(target,amount=100)=>({target,amount});
+test('removing a selected amount affects only its target, even across mixed chips',()=>{
+  const draft=[bet('red',100),bet('black',50),bet('red',10),bet('red',50)];
+  assert.deepEqual(removeBet(draft,'red',70),[bet('red',90),bet('black',50)]);
+  assert.deepEqual(removeBet(draft,'red',1000),[bet('black',50)]);
+  assert.deepEqual(removeBet(draft,'odd',50),draft);
+  assert.deepEqual(draft,[bet('red',100),bet('black',50),bet('red',10),bet('red',50)]);
+  assert.deepEqual(validateBets('roulette',removeBet(draft,'red',70),140),[bet('red',90),bet('black',50)]);
+});
 test('European wheel contains each number once and canonical colors',()=>{
   assert.deepEqual([...WHEEL_ORDER].sort((a,b)=>a-b),Array.from({length:37},(_,i)=>i));
   assert.equal(rouletteColor(0),'green');

@@ -186,6 +186,27 @@ class IslandRideResumeTest {
     }
 
     @Test
+    @DisplayName("낚시 중계 건너뛰기(hello.skip)는 다시 붙은 접속의 hello 를 따른다 — 실행기로 다시 붙으면 계속 빼고, 화면으로 다시 붙으면 다시 받는다")
+    void 다시_붙으면_낚시_건너뛰기도_새_hello() {
+        Member angler = new Member(10, 10);
+        Member runner = new Member(this.island, 11, 10, new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "agent" + seq),
+                Map.of("skip", List.of("fishing")));
+        java.util.function.Predicate<JsonNode> fishing = m -> "fishing".equals(m.path("t").stringValue()) && angler.id.equals(m.path("id").stringValue());
+
+        island.disconnect(runner.sessionId);
+        Member runnerAgain = new Member(runner, 11, 10, Map.of("skip", List.of("fishing")));
+        assertThat(runnerAgain.id).isEqualTo(runner.id);
+        angler.send(Map.of("t", "fishing", "phase", "wait"));
+        assertThat(runnerAgain.got).noneMatch(fishing);
+
+        island.disconnect(runnerAgain.sessionId);
+        Member browser = new Member(runner, 11, 10, Map.of()); // 같은 계정을 화면으로 다시 열면 skip 이 없다
+        assertThat(browser.id).isEqualTo(runner.id);
+        angler.send(Map.of("t", "fishing", "phase", "bite"));
+        assertThat(browser.got).anyMatch(fishing.and(m -> "bite".equals(m.path("phase").stringValue())));
+    }
+
+    @Test
     @DisplayName("동승자가 끊겼다가 유예 안에 다시 붙으면 welcome.ride 에 같은 운전자 · 같은 좌석, 운전자에게는 ride 알림 0번")
     void 동승자_끊김_같은_좌석() {
         Member driver = new Member(10, 10);

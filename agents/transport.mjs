@@ -23,7 +23,7 @@ export function nearestStation(stations, p) {
  * 가는 길 계획. 돌려주는 값: { mode: 'walk' } · { mode: 'car' } · { mode: 'subway', from, to }
  * habits: { carChance, subwayChance } (walkHabits). rng: 0~1 난수
  */
-export function planTrip(stations, from, to, { rng = Math.random, habits = {} } = {}) {
+export function planTrip(stations, from, to, { rng = Math.random, habits = {}, canDrive = true } = {}) {
   const d = dist(from, to);
   if (d >= SUBWAY_MIN && (stations || []).length >= 2 && rng() < (habits.subwayChance ?? 0.6)) {
     const a = nearestStation(stations, from), b = nearestStation(stations, to);
@@ -31,6 +31,7 @@ export function planTrip(stations, from, to, { rng = Math.random, habits = {} } 
       return { mode: 'subway', from: a.station, to: b.station };
     }
   }
-  if (d >= CAR_MIN && rng() < (habits.carChance ?? 0.4)) return { mode: 'car' };
+  // 차는 산 차가 있을 때만 (2026-11-12: 연습차를 택시처럼 타고 다니지 않게)
+  if (canDrive && d >= CAR_MIN && rng() < (habits.carChance ?? 0.4)) return { mode: 'car' };
   return { mode: 'walk' };
 }

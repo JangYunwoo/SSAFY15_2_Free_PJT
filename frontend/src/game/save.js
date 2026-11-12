@@ -16,6 +16,7 @@ import { prefs } from './prefs.js';
 import { ui, toast } from './ui.js';
 import { customizationApi } from '../api/customizationApi.js';
 import { isSwim } from '../data/customization.js';
+import { rememberSwim } from './swimChange.js';
 
 const LIMITED = '회원의 미니게임 보상은 아직 연결 중이에요. 과일 퀘스트로 냥을 모아 주세요.';
 const SUBMIT_FAILED = '이번 판 기록을 서버에 보내지 못했어요. 잠시 뒤 다시 해 주세요.';
@@ -370,13 +371,17 @@ export class Save {
   // 서버가 거절하면 { ok:false, message }, 성공하면 { ok:true }
   buy(itemId, count = 1) {
     if (!this.member) return Promise.resolve({ ok: false, message: '로그인해 주세요.' });
-    return this.memberAction(`buy:${itemId}:${count}`, (key) => customizationApi.buy(itemId, count, key));
+    return this.memberAction(`buy:${itemId}:${count}`, (key) => customizationApi.buy(itemId, count, key)).then((result) => {
+      if (result.ok) rememberSwim(this.data.playerId, itemId); // 수영장 자동 갈아입기: 마지막에 산 수영복
+      return result;
+    });
   }
   // 👗 피팅룸 한 번에 구매 (회원): 없는 것을 사고 착장 그대로 장착 · 냥이 모자라면 서버가 아무것도 안 바꾸고 부족한 냥을 알려 줌
   checkout(outfit) {
     if (!this.member) return Promise.resolve({ ok: false, message: '피팅룸 구매는 회원만 할 수 있어요.' });
     const sorted = Object.fromEntries(Object.entries(outfit).sort(([a], [b]) => a.localeCompare(b)));
     return this.memberAction(`checkout:${JSON.stringify(sorted)}`, (key) => customizationApi.checkout(sorted, key)).then((result) => {
+      if (result.ok) for (const id of Object.values(outfit)) rememberSwim(this.data.playerId, id);
       if (result.ok && (('top' in outfit && outfit.top !== 'tee') || ('onepiece' in outfit && outfit.onepiece !== 'none') || Object.values(outfit).some(isSwim))) {
         this.printLook = null; this.data.look = { ...this.customLook }; this.store('look'); this.publish();
       }
@@ -391,6 +396,7 @@ export class Save {
     if (entries.length !== 1 || service !== 'wear') return Promise.resolve({ ok: false, message: '상점에서 아이템을 구매한 뒤 장착해 주세요.' });
     const [slot, itemId] = entries[0];
     return this.memberAction(`equip:${slot}:${itemId}`, (key) => customizationApi.equip(slot, itemId, key)).then((result) => {
+      if (result.ok) rememberSwim(this.data.playerId, itemId); // 수영장 자동 갈아입기: 마지막에 입은 수영복
       if (result.ok && (slot === 'top' || slot === 'onepiece' || isSwim(itemId))) { // 그려 입던 앞판(반팔 티)은 다른 윗옷 · 한벌옷 · 수영복을 입으면 벗음
         this.printLook = null; d.look = { ...this.customLook }; this.store('look'); this.publish();
       }

@@ -7,8 +7,9 @@ import { planTransport } from './transportPlan.js';
 import { isRoadSpeedTile, surfaceKind } from './roadPlan.js';
 import { LANDMARK_SITES, BUILDING_SCALE } from '../data/landmarkSites.js';
 import { paintFarmIsland } from './farmIsland.js';
-import { HAN_PARKS, VIADUCT_MIN_D, hanParkAt, hanRoadDist, inParkFill } from './hanParks.js';
+import { HAN_PARKS, HAN_ROAD_D, VIADUCT_MIN_D, hanParkAt, hanRoadDist, inParkFill } from './hanParks.js';
 import { paintDowntown } from './gangnamCity.js';
+import { TANCHEON_POINTS } from '../data/tancheon.js';
 import { paintIndustrial } from './gasanIndustrial.js';
 import { paintYeouidoFloor } from './yeouidoFloor.js';
 import { paintChangpowon } from './changpowonGarden.js';
@@ -51,7 +52,7 @@ const STREAMS = [
   { name: '청계천', w: 1.05, xz: [[-3.9, -0.5], ...[[20, -0.2], [30, 0.1], [37, 0.4], [42.4, 0.8], [43.6, 0.6]].map(WXZ)] }, // 마지막 점: 넓힌 칸에서도 중랑천에 닿게 // 광화문광장 앞(x −5)에서 시작해 3칸 폭(z −2~1) 곧은 물길로 청계광장 남쪽을 지나 동쪽으로 (첫 점은 섬 좌표 · 광장 돌다리는 gwanghwamunPlaza.js 걷는 판)
   { name: '안양천', w: 0.9, pts: [[126.889, 37.432], [126.888, 37.455], [126.884, 37.478], [126.878, 37.497], [126.873, 37.515], [126.872, 37.530], [126.869, 37.545], [126.862, 37.558]] },
   // 탄천: 잠실야구장 북쪽에서 서쪽으로 꺾어 잠실한강공원 서쪽 끝(코엑스 동쪽)으로 한강에 들어감 — 공원을 가로지르지 않게 (실제보다 서쪽 · 섬 좌표 · 예전 경위도 [127.112, 37.468] [127.103, 37.483] [127.091, 37.497] [127.078, 37.509] [127.071, 37.520] [127.068, 37.530])
-  { name: '탄천', w: 0.9, xz: [[122.6, 131.1], [114.5, 114], [103.7, 98.1], [95, 88.3], [87, 86.6], [84.2, 84.6], [83.6, 78], [83.2, 70], [82.9, 36.6]] },
+  { name: '탄천', w: 0.9, xz: TANCHEON_POINTS },
   { name: '양재천', w: 0.6, pts: [[127.020, 37.469], [127.040, 37.476], [127.058, 37.484], [127.076, 37.493], [127.090, 37.497]] },
   // 샛강: 여의도를 넓히려고 가운데를 남쪽으로 6칸 (양 끝 한강 하구는 그대로 · 섬 좌표 · 예전 경위도 [126.951, 37.5185] [126.938, 37.5148] [126.927, 37.5178] [126.917, 37.5238] [126.906, 37.5325])
   { name: '샛강', w: 1.0, xz: [[-22.6, 63.1], [-27.5, 75], [-34.3, 83.8], [-44.2, 80.4], [-53.2, 73.6], [-60, 64], [-63.1, 57.7]] },
@@ -802,10 +803,20 @@ export class SeoulMap {
   expressways() {
     const n = NX * NZ, band = new Uint8Array(n);
     this.express = new Uint8Array(n);
+    // 강변도로 거리(hanRoadDist)는 칸마다 한 번만 재 둠 (이웃 다섯 칸이 같이 씀) · 늘 [dLo, dHi] 안이라 그 밖 칸은 재지 않고 건너뜀
+    const dLo = Math.min(HAN_ROAD_D, ...HAN_PARKS.map((p) => p.depth)), dHi = Math.max(HAN_ROAD_D, ...HAN_PARKS.map((p) => p.depth));
+    const roadD = new Float64Array(n).fill(NaN);
+    const roadDist = (tx, tz) => {
+      if (tx < 0 || tz < 0 || tx >= NX || tz >= NZ) return hanRoadDist(tx + 0.5 - HX, tz + 0.5 - HZ);
+      const k = tz * NX + tx;
+      if (Number.isNaN(roadD[k])) roadD[k] = hanRoadDist(tx + 0.5 - HX, tz + 0.5 - HZ);
+      return roadD[k];
+    };
     for (let k = 0; k < n; k++) {
       const d = this.dHan[k], t = this.tile[k];
+      if (d < dLo || d > dHi + 1) continue;
       // 한강공원 자리는 공원 너머로 (hanParks.js) · 깊이가 바뀌는 곳은 이웃 칸 깊이까지 띠를 두껍게 (네 방향으로 끊기지 않게)
-      const tx = k % NX, tz = (k / NX) | 0, Ds = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => hanRoadDist(tx + dx + 0.5 - HX, tz + dz + 0.5 - HZ));
+      const tx = k % NX, tz = (k / NX) | 0, Ds = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => roadDist(tx + dx, tz + dz));
       if (d < Math.min(...Ds) || d > Math.max(...Ds) + 1 || this.wk[k] === WK.HAN || this.wk[k] === WK.OUT || this.zone[k] === ZN.LANDMARK) continue;
       if (t === T.WATER && (this.wk[k] !== WK.STREAM || this.nextToHanBridge(k))) continue;
       band[k] = 1;

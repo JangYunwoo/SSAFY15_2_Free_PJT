@@ -66,6 +66,14 @@ class PokerTableTest {
         act(t,"raise",6);assertThat(t.currentBet).isEqualTo(6);assertThat(t.minRaise).isEqualTo(4);
         assertThatThrownBy(()->t.act(actor,rev,"raise",6,now)).isInstanceOf(IllegalArgumentException.class);assertThat(total(t)).isEqualTo(300);
     }
+    @Test void minimumBetRemainsSeparateFromTheMinimumRaiseTarget(){
+        PokerTable t=table(3);start(t);
+        var actions=(Map<?,?>)t.view(t.seats.get(t.turn).id,now).get("actions");
+        assertThat(actions.get("minimumBet")).isEqualTo(2);assertThat(actions.get("min")).isEqualTo(4);
+        act(t,"raise",6);
+        actions=(Map<?,?>)t.view(t.seats.get(t.turn).id,now).get("actions");
+        assertThat(actions.get("minimumBet")).isEqualTo(2);assertThat(actions.get("min")).isEqualTo(10);
+    }
     @Test void shortAllinDoesNotReopenRaiseButCumulativeFullRaiseDoes(){
         PokerTable t=table(4);t.seats.get(2).chips=3;start(t);
         act(t,"call",null);act(t,"call",null);act(t,"call",null); // BB short all-in from 2 to 3

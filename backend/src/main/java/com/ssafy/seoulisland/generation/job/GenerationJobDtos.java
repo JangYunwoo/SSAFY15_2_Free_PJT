@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.ssafy.seoulisland.economy.GenerationChargeStatus;
+import com.ssafy.seoulisland.generation.GenerationMode;
 import com.ssafy.seoulisland.generation.JobStatus;
 import com.ssafy.seoulisland.generation.ValidationStatus;
 import com.ssafy.seoulisland.generation.ViewRole;
@@ -31,6 +32,9 @@ public final class GenerationJobDtos {
      * @param vehicleTemplateCode 비우면 서버 기본 템플릿. <b>버전은 받지 않는다</b> —
      *                            서버가 ACTIVE 중 최신 버전을 골라 작업에 못 박는다.
      * @param inputs              FRONT 1장 필수, BACK·LEFT·RIGHT 선택 (최대 4장)
+     * @param mode                생성 모드 ({@link GenerationMode}). 비우면 LEGACY (기존 클라이언트).
+     *                            GAME_DESIGN · REALISTIC_PHOTO 는 베타 대상만 (아니면 403), 모르는 값은 400.
+     *                            문자열로 받아 서버가 직접 해석한다 — worker 에는 해석한 enum 만 간다.
      */
     public record CreateJobRequest(
             @Size(max = 60, message = "vehicleTemplateCode 가 너무 깁니다.")
@@ -38,7 +42,15 @@ public final class GenerationJobDtos {
 
             @NotEmpty(message = "이미지를 최소 1장 넣어 주세요.")
             @Size(max = 4, message = "이미지는 최대 4장까지 넣을 수 있습니다.")
-            List<@Valid JobInput> inputs) {
+            List<@Valid JobInput> inputs,
+
+            @Size(max = 30, message = "mode 가 너무 깁니다.")
+            String mode) {
+
+        /** mode 를 보내지 않는 기존 요청 (LEGACY) */
+        public CreateJobRequest(String vehicleTemplateCode, List<JobInput> inputs) {
+            this(vehicleTemplateCode, inputs, null);
+        }
     }
 
     public record JobInput(
@@ -54,6 +66,7 @@ public final class GenerationJobDtos {
      *
      * @param chargedCoins 이번 접수로 차감한 코인 (무료 설정이면 0). 서버 설정에서 온 값이다.
      * @param coinBalance  차감 직후 잔액. 같은 키 재요청이면 처음 응답 시점의 값이다.
+     * @param mode         작업에 못 박은 생성 모드. 이 필드 전에 남긴 재요청 응답이면 null 일 수 있다.
      */
     public record JobAcceptedResponse(
             UUID jobId,
@@ -62,13 +75,15 @@ public final class GenerationJobDtos {
             int userRetryCount,
             Instant createdAt,
             long chargedCoins,
-            long coinBalance) {
+            long coinBalance,
+            GenerationMode mode) {
     }
 
     /**
      * 작업 상태 조회 응답.
      *
      * @param artifact 검사 결과. 5단계 전까지는 항상 null 이다.
+     * @param mode     생성 모드 (기존 작업은 LEGACY). 새로고침 · 재로그인 뒤 복구도 같은 값을 본다.
      */
     public record JobDetailResponse(
             UUID jobId,
@@ -87,7 +102,8 @@ public final class GenerationJobDtos {
             Instant startedAt,
             Instant finishedAt,
             ArtifactView artifact,
-            ChargeView charge) {
+            ChargeView charge,
+            GenerationMode mode) {
     }
 
     /**

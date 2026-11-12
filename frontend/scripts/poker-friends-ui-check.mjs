@@ -77,6 +77,9 @@ try {
   await evaluate("window.pokerFixture.nextHand('playing')"); await waitFor('!!document.querySelector(".poker-actions")', 'playing again'); await evaluate("document.querySelector('.poker-chat-toggle[aria-expanded=\"false\"]')?.click()"); await pause(900); checkLayout(await inspect()); await capture('mobile-chat-open');
   await setInput('.poker-room-chat input', '친구들 안녕'); await pause(60); await evaluate("document.querySelector('.poker-room-chat form').requestSubmit()"); await waitFor("document.querySelector('.poker-chat-log').textContent.includes('친구들 안녕')", 'chat sends'); report.checks.push('production room chat sends and stays inside its row');
   await evaluate("document.querySelector('.casino-quick-exchange-trigger').focus();document.querySelector('.casino-quick-exchange-trigger').click()"); await waitFor('document.querySelector(".casino-quick-exchange")?.open', 'exchange'); await capture('mobile-exchange');
+  await waitFor('!!document.querySelector(".casino-exchange-row .casino-exchange-button:not(:disabled)")', 'exchange ready');
+  await evaluate('document.querySelector(".casino-exchange-row .casino-exchange-button").click()');
+  await waitFor('document.querySelector(".poker-chip-wallet")?.textContent.includes("2,401")', 'chip wallet refresh');
   const key = async (name, shift = false) => { await send('Input.dispatchKeyEvent', { type: 'keyDown', key: name, code: name, windowsVirtualKeyCode: name === 'Escape' ? 27 : name === 'Tab' ? 9 : 0, modifiers: shift ? 8 : 0 }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: name, code: name, windowsVirtualKeyCode: name === 'Escape' ? 27 : name === 'Tab' ? 9 : 0, modifiers: shift ? 8 : 0 }); };
   await key('Escape'); assert.equal(await evaluate('!!document.querySelector(".casino-quick-exchange")'), false); assert.ok(await evaluate("document.activeElement.classList.contains('casino-quick-exchange-trigger')")); assert.ok(await evaluate('!!document.querySelector(".poker-my-dock")')); report.checks.push('chip exchange closes with Escape and restores focus while retaining the table');
   await evaluate("document.querySelector('.poker-friends-footer button').focus()"); await key('Tab'); assert.ok(await evaluate("document.activeElement.classList.contains('casino-quick-exchange-trigger')")); report.checks.push('keyboard focus wraps inside the game');
@@ -130,6 +133,12 @@ try {
     await evaluate("document.querySelector('[data-testid=\"chip-100\"]').click()"); await pause(60);
     await evaluate("document.querySelector('.cl-bet:not(:disabled)').click()");
     assert.equal(await evaluate("document.querySelector('.cl-draft strong').textContent"), '100');
+    await evaluate("document.querySelector('[data-testid=chip-10]').click()");
+    await waitFor("document.querySelector('[data-testid=chip-10]').getAttribute('aria-pressed')==='true'", 'chip selection');
+    assert.equal(await evaluate("document.querySelector('.cl-bet:not(:disabled)').dispatchEvent(new MouseEvent('contextmenu',{button:2,bubbles:true,cancelable:true}))"), false);
+    await waitFor("document.querySelector('.cl-draft strong').textContent==='90'", 'right click decreases bet');
+    await evaluate("document.querySelector('.cl-bet:not(:disabled)').click()");
+    await waitFor("document.querySelector('.cl-draft strong').textContent==='100'", 'left click restores bet');
     await evaluate("document.querySelector('.casino-quick-exchange-trigger').click()");
     await waitFor(`!!document.querySelector('[aria-label="냥 교환 수량"]')`, 'sell input');
     await setInput('[aria-label="냥 교환 수량"]', '100'); await pause(60);
@@ -139,6 +148,10 @@ try {
     await key('Escape'); await pause(80);
     assert.equal(await evaluate("document.querySelector('.cl-draft strong').textContent"), '100');
     assert.ok(await evaluate(`document.querySelector('[data-testid="bet-start"]').disabled`));
+    await evaluate("document.querySelector('[data-testid=chip-100]').click()");
+    await waitFor("document.querySelector('[data-testid=chip-100]').getAttribute('aria-pressed')==='true'", 'chip selection');
+    await evaluate("document.querySelector('.cl-bet:not(:disabled)').dispatchEvent(new MouseEvent('contextmenu',{button:2,bubbles:true,cancelable:true}))");
+    await waitFor("document.querySelector('.cl-draft strong').textContent==='0'", 'right click works with insufficient balance');
     assert.deepEqual(await evaluate('window.casinoFixture.blocked'), []);
   }
   report.checks.push('four lounge games use the animated wallet as the only exchange button, restore focus and refresh balances without clearing drafts');

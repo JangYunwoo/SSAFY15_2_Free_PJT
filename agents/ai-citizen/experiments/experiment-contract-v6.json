@@ -1,0 +1,36 @@
+{
+  "schema": "ai-citizen-experiment-contract-v6",
+  "experimentContractVersion": "experiment-contract-v6",
+  "basedOn": "experiment-contract-v5",
+  "basedOnPreserved": "v5 · v4 · v3 · v2 · v1 은 고치지 않는다 (당시 입력 v4 · 프롬프트 v8 기록 그대로)",
+  "status": "EXPERIENCE_RESUME_ISOLATED",
+  "design": "docs/agents/ai-citizen-experience-resume.md",
+  "versions": {
+    "modelVersion": "qwen3:8b",
+    "modelRuntimeVersion": "ollama-0.40.12",
+    "modelOptions": { "format": "json-schema", "think": false, "temperature": 0, "seed": 42, "num_predict": 400 },
+    "promptVersion": "home-planner-prompt-v9",
+    "inputSchemaVersion": "home-planner-input-v5",
+    "outputSchemaVersion": "home-plan-v1",
+    "decisionRecordVersion": "ai-citizen-shadow-v1",
+    "experienceSchemaVersion": "agent-experience-v1",
+    "experienceRecordVersion": "ai-citizen-experience-v1",
+    "change": "입력 v5: 서버 행동 기록(agent_action_runs)에서 고른 관련 경험 experiences(최대 5 · 24시간 · 900자) · 같은 조건 실패로 하네스가 잠시 뺀 활동 experienceBlocks. 프롬프트 v9: 경험이 있을 때만 설명 한 줄. 경험이 없으면 v4 · v8 과 같은 모델 입력 · 같은 글"
+  },
+  "experience": {
+    "source": "GET /api/v1/agent/experiences (자기 계정 · DONE/FAILED 만 · 행동 시간 안 원장 사유)",
+    "windowHours": 24,
+    "maxItems": 5,
+    "maxChars": 900,
+    "dedupe": "actionKey 하나씩 · 같은 (활동 · 출처 · 실패 코드) 실패는 하나로 묶고 times",
+    "blockMinutes": { "PATH_NOT_FOUND": 10, "VENUE_FULL": 10, "UNCLASSIFIED": 30, "CONTENT_LOCKED": 360, "PERMANENT_INVALID": 360 },
+    "noBlock": ["TRANSIENT_NETWORK", "RATE_LIMITED", "STALE_WORLD_STATE", "INSUFFICIENT_FUNDS", "AI_UNAVAILABLE"],
+    "reopen": "같은 활동의 더 새 성공(규칙 포함) 또는 기간 경과"
+  },
+  "allowlist": {
+    "default": "OFF",
+    "production": "변경 없음 (운영 ACTIVE 1회 계약 · 서버 prod-run 한도 그대로, 이번 계약으로 운영 실행 안 함)"
+  },
+  "evaluation": "model-check.mjs 35회 (기본 후보) + --plan one-action 36회 + experience-compare.mjs (같은 상태 · 경험 미제공/제공)",
+  "outOfScope": ["운영 낚시 재시험", "판매 · 구매 권한 확대", "세연 · 진우 운영 연결", "채팅 · 동행", "낚싯대 내구도 · 수리", "RunPod"]
+}

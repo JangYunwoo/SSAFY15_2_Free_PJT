@@ -25,9 +25,10 @@ test('shortfall: 1,500 · 2,000 → 500, 1,500 · 2,600 → 1,100 (서버 값으
 test('입력: 필요한 칸만 · 같은 스냅샷이면 같은 글 (안정된 순서)', () => {
   const a = input(1500, 2000), b = input(1500, 2000);
   assert.equal(stableStringify(a), stableStringify(b));
-  assert.equal(a.schema, 'home-planner-input-v3');
+  assert.equal(a.schema, 'home-planner-input-v5'); // v5: 경험(experiences) · 경험 차단(experienceBlocks) 칸 — 안 주면 v4 와 같은 후보
   assert.deepEqual(Object.keys(a), ['schema', 'goal', 'worldStateVersion', 'ledgerVersion', 'citizen', 'economy', 'targetHome', 'shortfall',
-    'alternatives', 'availableActivities', 'cooldowns', 'presence', 'places', 'recentFailures', 'recentResults', 'stateCheck', 'buyCandidates', 'availableActions', 'fallback']);
+    'alternatives', 'availableActivities', 'cooldowns', 'presence', 'places', 'recentFailures', 'recentResults', 'experiences', 'experienceBlocks',
+    'stateCheck', 'buyCandidates', 'availableActions', 'fallback']);
   assert.deepEqual(a.goal, { key: 'long.home', title: '내 집 마련', display: '스스로 집을 마련해' });
   assert.equal(a.worldStateVersion, 100);
   assert.equal(a.ledgerVersion, 40);
@@ -128,7 +129,7 @@ for (const [name, text, code] of rejects) {
 test('거절: 이용할 수 없는 활동 (쿨다운 중 낚시)', () => {
   const i = buildPlannerInput({ snapshot: snapshotOf({ cooldowns: { fishing: NOW + 60_000 } }), properties: [home('T', 2000)], card, targetHomeId: 'T', now: NOW });
   assert.equal(validatePlan(plan(), i).code, 'ACTIVITY_UNAVAILABLE');
-  assert.equal(validatePlan(plan({ arguments: { activity: 'farming' } }), i).ok, true, '다른 활동은 된다');
+  assert.equal(validatePlan(plan({ arguments: { activity: 'farming' }, reasonSummary: '500냥이 부족해 농사로 번다' }), i).ok, true, '다른 활동은 된다');
 });
 
 test('거절: 수입 활동이 하나도 없으면 WORK 자체가 불가', () => {

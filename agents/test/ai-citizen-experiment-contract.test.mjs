@@ -181,12 +181,55 @@ test('experiment-contract-v4 (8단계 세 시민): v3 를 바탕으로 · 실행
   const { INPUT_SCHEMA } = await import('../ai-citizen/home-planner.mjs');
   const v4 = JSON.parse(readFileSync(join(dirname(CONTRACT_V2_PATH), 'experiment-contract-v4.json'), 'utf8'));
   assert.equal(v4.basedOn, 'experiment-contract-v3');
-  assert.equal(v4.versions.promptVersion, PROMPT_VERSION);
-  assert.equal(v4.versions.inputSchemaVersion, INPUT_SCHEMA);
+  assert.equal(v4.versions.promptVersion, 'home-planner-prompt-v8', 'v4 는 8단계 당시 값 그대로 보존 (경험 활용부터 프롬프트 v9 → 계약 v6)');
+  assert.notEqual(PROMPT_VERSION, v4.versions.promptVersion);
+  assert.equal(v4.versions.inputSchemaVersion, 'home-planner-input-v3', 'v4 는 8단계 당시 값 그대로 보존 (운영 1회부터 입력 v4 → 계약 v5)');
+  assert.notEqual(INPUT_SCHEMA, v4.versions.inputSchemaVersion);
   assert.deepEqual(v4.citizens.map((c) => c.displayName), ['신일', '세연', '진우']);
   assert.ok(v4.citizens.every((c) => c.goalType === 'HOME_OWNER' && c.goalKey === 'long.home'));
   assert.equal(v4.allowlist.default, 'OFF');
   assert.equal(v4.allowlist.production, 'ACTIVE 차단 (prod 프로필 거절 · 실행기 격리 로컬 확인)');
   assert.deepEqual(v4.compare.states, ['short-500', 'short-1100', 'buy-enough', 'sold-out', 'no-income']);
   assert.equal(v4.compare.repeat, 3);
+});
+
+test('experiment-contract-v5 (운영 1회 ACTIVE): v4 를 바탕으로 · 실행 코드의 프롬프트 v8 · 입력 v4 · 신일 · 낚시 한 세션 · 실행 ID · 만료 30분', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join, dirname } = await import('node:path');
+  const { PROMPT_VERSION } = await import('../ai-citizen/local-model.mjs');
+  const { INPUT_SCHEMA } = await import('../ai-citizen/home-planner.mjs');
+  const { PROD_RUN_MAX_WINDOW_MS, PROD_RUN_SESSION_MS } = await import('../ai-citizen/shadow.mjs');
+  const v5 = JSON.parse(readFileSync(join(dirname(CONTRACT_V2_PATH), 'experiment-contract-v5.json'), 'utf8'));
+  assert.equal(v5.basedOn, 'experiment-contract-v4');
+  assert.equal(v5.versions.promptVersion, 'home-planner-prompt-v8', 'v5 는 운영 1회 당시 값 그대로 보존 (경험 활용부터 계약 v6)');
+  assert.notEqual(PROMPT_VERSION, v5.versions.promptVersion);
+  assert.equal(v5.versions.inputSchemaVersion, 'home-planner-input-v4');
+  assert.notEqual(INPUT_SCHEMA, v5.versions.inputSchemaVersion);
+  assert.equal(v5.productionRun.activity, 'fishing');
+  assert.equal(v5.productionRun.maxSessions, 1);
+  assert.equal(v5.productionRun.maxWindowMinutes * 60_000, PROD_RUN_MAX_WINDOW_MS);
+  assert.equal(v5.productionRun.sessionLimitMinutes * 60_000, PROD_RUN_SESSION_MS);
+  assert.deepEqual(v5.productionRun.forbidden, ['sell', 'buy_property', 'loan', 'construction', 'other_assets']);
+  assert.equal(v5.allowlist.default, 'OFF');
+});
+
+test('experiment-contract-v6 (경험 활용 · 목표 이어가기): v5 를 바탕으로 · 실행 코드의 프롬프트 v9 · 입력 v5 · 경험 한도가 코드와 같다 · 기본 OFF', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join, dirname } = await import('node:path');
+  const { PROMPT_VERSION } = await import('../ai-citizen/local-model.mjs');
+  const { INPUT_SCHEMA } = await import('../ai-citizen/home-planner.mjs');
+  const X = await import('../ai-citizen/experience.mjs');
+  const v6 = JSON.parse(readFileSync(join(dirname(CONTRACT_V2_PATH), 'experiment-contract-v6.json'), 'utf8'));
+  assert.equal(v6.basedOn, 'experiment-contract-v5');
+  assert.equal(v6.versions.promptVersion, PROMPT_VERSION);
+  assert.equal(v6.versions.inputSchemaVersion, INPUT_SCHEMA);
+  assert.equal(v6.versions.experienceSchemaVersion, X.EXPERIENCE_SCHEMA);
+  assert.equal(v6.versions.experienceRecordVersion, X.EXPERIENCE_RECORD);
+  assert.deepEqual(v6.versions.modelOptions, { format: 'json-schema', think: false, temperature: 0, seed: 42, num_predict: 400 });
+  assert.equal(v6.experience.windowHours * 3_600_000, X.EXPERIENCE_WINDOW_MS);
+  assert.equal(v6.experience.maxItems, X.EXPERIENCE_MAX);
+  assert.equal(v6.experience.maxChars, X.EXPERIENCE_MAX_CHARS);
+  for (const [cls, min] of Object.entries(v6.experience.blockMinutes)) assert.equal(X.BLOCK_MS[cls], min * 60_000, cls);
+  for (const cls of v6.experience.noBlock) assert.equal(X.BLOCK_MS[cls], 0, cls);
+  assert.equal(v6.allowlist.default, 'OFF');
 });

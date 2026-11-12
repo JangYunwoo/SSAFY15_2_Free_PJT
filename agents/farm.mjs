@@ -132,6 +132,17 @@ export class Farm {
 
   async walkRoute(points) { for (const p of points) await this.walkTo(p); }
 
+  /**
+   * 섬 위 [x, z] 근처(maxDistance)까지 걸어가 실제로 닿았는가. 길이 없거나 15초 안에 못 닿으면 false — 순간이동하지 않는다 (2026-11-12).
+   */
+  async walkArrive([x, z], maxDistance) {
+    const w = this.wander;
+    if (!w.walkNear?.([x, z], maxDistance)) return false;
+    const until = this.now() + 15_000;
+    while (w.path && this.now() < until) await this.sleep(200);
+    return Math.hypot(w.x - x, w.z - z) <= maxDistance + 2;
+  }
+
   /** 층 바꾸기: 엘리베이터 앞에서 기다렸다가 다른 층 엘리베이터 앞에 선다 */
   async ride(floor) {
     const w = this.wander;
@@ -278,9 +289,10 @@ export class Farm {
         this.log(`텃밭 분양 ${r.json.farm?.name ?? ''} (-${r.json.price ?? LOT_PRICE}냥)`);
         done.push('텃밭 분양');
       }
-      // 광장에서 농장 빌딩 문 앞까지 걸어가서 들어간다 (층이 꽉 찼으면 다른 일로)
-      if (!w.walkNear?.([FARM.field.x, FARM.field.z], 14)) w.teleportRaw(FARM.field.x, FARM.field.z, null);
-      else { const until = this.now() + 15_000; while (w.path && this.now() < until) await this.sleep(200); }
+      // 광장에서 농장 빌딩 문 앞까지 걸어가서 들어간다 (층이 꽉 찼으면 다른 일로). 못 걸어가면 순간이동하지 않고 그만둔다 (돌아갈 때는 수상택시)
+      if (!(await this.walkArrive([FARM.field.x, FARM.field.z], 14))) {
+        return { summary: '농장 빌딩 앞까지 못 걸어감 (순간이동 없이 그만둠)', count: 0, ok: false, failure: 'TRAVEL_FAILED' };
+      }
       if (!this.enterTower()) {
         this.fullUntil = this.now() + FULL_RETRY_MS;
         return { summary: '농장 빌딩 내 텃밭 층이 꽉 차서 다음에', count: 0, ok: false, failure: 'FARM_FULL' };
@@ -309,9 +321,9 @@ export class Farm {
       }
       // 거둔 작물은 농장 가게에 판다 (가게 안 방 좌표)
       const toSell = Object.entries(this.inventory).filter(([item, q]) => SELLABLE.includes(item) && Number(q) > 0);
-      if (toSell.length) {
-        if (!w.walkNear?.([FARM.shop.x, FARM.shop.z], 25)) w.teleportRaw(FARM.shop.x, FARM.shop.z, null);
-        else { const until = this.now() + 15_000; while (w.path && this.now() < until) await this.sleep(200); }
+      if (toSell.length && !(await this.walkArrive([FARM.shop.x, FARM.shop.z], 25))) {
+        done.push('농장 가게까지 못 걸어가 판매는 다음에'); // 순간이동하지 않는다 (작물은 그대로 들고 있음)
+      } else if (toSell.length) {
         w.place = 'shop:farmshop'; // 농장 상점 안 (다른 화면: "🛍️ 농장 상점 안")
         w.teleportRaw(0, 2.4, null);
         await this.walkTo({ x: 0, z: -1.25 }); // 주인 앞 계산대

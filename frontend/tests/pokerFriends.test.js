@@ -22,7 +22,8 @@ const compile = (file, returned, bindings) => {
   return new Function('React', 'i18n', 'useI18n', ...Object.keys(bindings), `${transformSync(source, { loader: 'jsx', jsx: 'transform' }).code};return ${returned};`)(React, i18n, () => ({ t: i18n.t }), ...Object.values(bindings));
 };
 const createCalls = [], common = { useEffect() {}, useRef: () => ({ current: null }), useState: value => [value, () => {}], pokerApi: { create: (...args) => createCalls.push(args) } };
-const View = compile('PokerTableView', 'PokerTableView', { ...common, POKER_RANK_EXAMPLES, pokerRankCardsText, pokerSeatView, BoardSlots: 'Board', CardroomHand: 'Hand', CardroomChip: 'Chips', ChipTransfer: 'Transfer', cardroomSeats, CasinoExchangeButton: 'Exchange', PokerRoomChat: 'Chat', PokerLobby: 'Lobby', PokerWinner: 'Winner', PokerSettingsDialog: 'Settings' });
+let casinoChips = null;
+const View = compile('PokerTableView', 'PokerTableView', { ...common, useUi: selector => selector({ casinoChips }), SpecularButton: 'Wallet', POKER_RANK_EXAMPLES, pokerRankCardsText, pokerSeatView, BoardSlots: 'Board', CardroomHand: 'Hand', CardroomChip: 'Chips', ChipTransfer: 'Transfer', cardroomSeats, CasinoExchangeButton: 'Exchange', PokerRoomChat: 'Chat', PokerLobby: 'Lobby', PokerWinner: 'Winner', PokerSettingsDialog: 'Settings' });
 const { filterPokerRooms } = compile('PokerLobby', '{filterPokerRooms}', {});
 const { pokerWinners } = compile('PokerWinner', '{pokerWinners}', {});
 const nodes = element => !element || typeof element !== 'object' ? [] : [element, ...React.Children.toArray(element.props?.children).flatMap(nodes)];
@@ -47,7 +48,19 @@ test('holdem displays the nyang wallet and nyang buy-in', () => {
   assert.match(text(heading), /참가200냥/);
   assert.match(text(heading), /1,234냥/);
   assert.doesNotMatch(text(heading), /99냥/);
-  assert.equal(nodes(tree).find(node => node.type === 'Chips').props.unit, '냥');
+  assert.ok(nodes(tree).some(node => node.props.className === 'coin poker-pot-coin'));
+  assert.match(text(nodes(tree).find(node => node.props.className === 'poker-pot')), /20 냥/);
+});
+test('poker chip wallet opens exchange and reflects current chip balance', () => {
+  let opened = false;
+  casinoChips = 96772;
+  const renderWallet = () => nodes(View({ ...props(), room: room() })).find(node => node.type === 'Exchange').props.renderTrigger({ trigger: {}, disabled: false, open: () => { opened = true; } });
+  let wallet = renderWallet();
+  assert.match(text(wallet), /카지노 칩96,772/);
+  assert.match(wallet.props['aria-label'], /칩 교환.*96,772/);
+  wallet.props.onClick(); assert.equal(opened, true);
+  casinoChips = 42; wallet = renderWallet(); assert.match(text(wallet), /카지노 칩42/);
+  casinoChips = null; wallet = renderWallet(); assert.match(text(wallet), /카지노 칩—/);
 });
 test('only the host can open settings and everyone sees pending values', () => {
   const state = { ...room(), nextSettings: { name: '새 방', rounds: 5, buyIn: 500 } };
@@ -61,9 +74,17 @@ test('settings dialog submits the pending settings and allows editing', () => {
   const Dialog = compile('PokerSettingsDialog', 'PokerSettingsDialog', { ...common, createPortal: element => element, document: { body: {} } });
   const saved = [];
   const tree = Dialog({ room: { ...room(), nextSettings: { name: '예약 방', rounds: 5, buyIn: 500 } }, busy: false, onSave: value => saved.push(value), onClose() {} });
+  assert.match(text(tree), /변경 예약/);
+  assert.match(text(tree), /현재 세트 정산/);
   assert.equal(nodes(tree).find(node => node.type === 'input').props.value, '예약 방');
   nodes(tree).find(node => node.type === 'form').props.onSubmit({ preventDefault() {} });
   assert.deepEqual(saved, [{ name: '예약 방', rounds: 5, buyIn: 500 }]);
+});
+test('waiting room settings apply immediately', () => {
+  const Dialog = compile('PokerSettingsDialog', 'PokerSettingsDialog', { ...common, createPortal: element => element, document: { body: {} } });
+  const tree = Dialog({ room: { ...room(), phase: 'waiting', roundInSet: 0 }, busy: false, onSave() {}, onClose() {} });
+  assert.match(text(tree), /변경 적용/);
+  assert.doesNotMatch(text(tree), /현재 세트 정산/);
 });
 test('room filters combine chip and round criteria, including empty results and reset', () => {
   const rooms = [{ id: 'a', buyIn: 200, rounds: 3 }, { id: 'b', buyIn: 500, rounds: 3 }, { id: 'c', buyIn: 200, rounds: 5 }];
@@ -98,6 +119,36 @@ test('six-player view keeps private cards hidden until showdown and mounts centr
   assert.equal(actions.find(node => text(node) === '레이즈').props.disabled, true);
   assert.equal(actions.find(node => text(node) === '올인').props.disabled, true);
   for (const type of ['Exchange', 'Chat', 'Winner']) assert.ok(nodes(tree).some(node => node.type === type));
+});
+test('raise multiples display exact totals and disable illegal or unaffordable raises', () => {
+  const state = { ...room(), actions: { ...room().actions, own: true, canRaise: true, minimumBet: 200, min: 400, max: 1000 } };
+  let selected;
+  let tree = View({ ...props(), room: state, amount: '1000', multiplier: 5, setMultiplier: value => { selected = value; } });
+  let buttons = nodes(tree).filter(node => node.type === 'button' && node.props['aria-pressed'] !== undefined);
+  assert.deepEqual(buttons.map(text), ['×1200 냥', '×2400 냥', '×51,000 냥', '×102,000 냥']);
+  assert.deepEqual(buttons.map(button => button.props.disabled), [true, false, false, true]);
+  assert.equal(buttons[2].props['aria-pressed'], true);
+  buttons[1].props.onClick(); assert.equal(selected, 2);
+  state.actions = { ...state.actions, minimumBet: 100, min: 600, max: 700 };
+  tree = View({ ...props(), room: state, amount: '600', setMultiplier() {} });
+  buttons = nodes(tree).filter(node => node.type === 'button' && node.props['aria-pressed'] !== undefined);
+  assert.deepEqual(buttons.map(button => button.props.disabled), [true, true, true, true]);
+});
+test('selected multiple follows the server minimum and sends the displayed total', async () => {
+  const states = [], calls = []; let hook = 0;
+  const Panel = compile('PokerPanel', 'PokerPanel', {
+    useEffect() {}, useRef: value => ({ current: value }),
+    useState: value => { const index = hook++; if (!(index in states)) states[index] = value; return [states[index], next => { states[index] = next; }]; },
+    pokerApi: { action: (...args) => { calls.push(args); return Promise.resolve(null); } },
+    newKey() {}, casinoErrorText() {}, leaveCardroom() {}, PokerTableView: 'Table',
+  });
+  const render = () => { hook = 0; return Panel({}); };
+  render(); states[2] = { ...room(), actions: { ...room().actions, minimumBet: 100 } };
+  let table = render(); table.props.setMultiplier(5); table = render();
+  assert.equal(table.props.amount, '500');
+  states[2] = { ...states[2], actions: { ...states[2].actions, minimumBet: 200 } };
+  table = render(); assert.equal(table.props.amount, '1000');
+  await table.props.act('raise'); assert.equal(calls[0][3], 1000);
 });
 test('next-set start waits for settlement and delegates to the server', () => {
   const state = { ...room(), phase: 'showdown', setComplete: true, settlementPending: true, settlements: [] }, calls = [];

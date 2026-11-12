@@ -114,3 +114,30 @@ button.garage-grade { cursor: pointer; font: inherit; font-size: 13px; color: in
   .garage-target-btn { flex-basis: 40%; padding: 6px 10px; }
   .garage-target-btn small { display: none; }
 }
+
+/* ---------- AI 자동차 2단계 베타: 만들기 방식 (게임 디자인 / 실제 자동차) ---------- */
+.ai-mode-pick { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ai-mode-pick h3 { margin: 0; font-size: 18px; }
+.ai-mode-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; min-width: 0; }
+.ai-mode-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; text-align: left;
+  background: var(--chip); color: var(--fg); border: 2.5px solid var(--line); border-radius: var(--r-md);
+  padding: 16px; cursor: pointer; font: inherit; box-shadow: var(--shadow-sm); overflow-wrap: anywhere;
+}
+.ai-mode-card:hover { border-color: var(--greenDk); }
+.ai-mode-card:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.ai-mode-card small { color: var(--sub); }
+.ai-mode-icon { font-size: 28px; line-height: 1; }
+.ai-mode-tag { display: inline-block; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 800; background: var(--green); color: #fff; vertical-align: middle; }
+.ai-mode-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.ai-mode-bar .garage-note { flex: 1 1 200px; min-width: 0; }
+.ai-mode-badge { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.ai-photo-slot {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 180px;
+  background: #fff; color: var(--fg); border: 2.5px dashed var(--line); border-radius: var(--r-md); cursor: pointer; font: inherit; padding: 16px;
+}
+.ai-photo-slot > span { font-size: 34px; line-height: 1; }
+.ai-photo-slot small { color: var(--sub); }
+.ai-photo-slot:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.ai-photo-tips { font-size: 13px; min-width: 0; }
+.ai-photo-tips ul { margin: 4px 0 0; padding-left: 18px; }
