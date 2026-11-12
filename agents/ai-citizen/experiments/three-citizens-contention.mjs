@@ -2,7 +2,9 @@
 //  세 시민 모두 목표 진행 중 · 동시 판단 격리 시험 (docs/agents/ai-citizen-three-citizens-operations.md 7-4절)
 //
 //  node agents/ai-citizen/experiments/three-citizens-contention.mjs --base http://127.0.0.1:18086 --password <비번> \
-//       --env <AI_CITIZEN_* JSON> --logins a,b,c [--rounds 3] [--hook 파일.mjs] [--out 파일]
+//       --env <AI_CITIZEN_* JSON> --logins a,b,c [--cards a=카드.json,…] [--rounds 3] [--hook 파일.mjs] [--out 파일]
+//
+//  --cards: 로그인 id → 시민 카드 파일 (운영 실행기처럼 전체 카드 = 성격 줄 포함). 없으면 이름 · 로그인 id 만 (7-4절 첫 실행 조건 — 성격 줄 없음).
 //
 //  - 일회용 로컬 서버(127.0.0.1)만. 실행기 하나 = 이 프로세스의 공용 판단 차례(PlanScheduler 기본값 그대로) 하나.
 //  - 실제 로그인 세션 · 실제 ShadowObserver · relay 경로 (AI_CITIZEN_MODEL_TRANSPORT=relay → 서버 Planner → plan 전용 relay → Ollama).
@@ -66,15 +68,18 @@ async function main() {
   const scheduler = new GatedPlanScheduler(schedulerConfig);
   const logs = [];
   const citizens = [];
+  const cards = new Map((opt('cards') ?? '').split(',').filter(Boolean).map((kv) => kv.split('=')));
   for (const login of opt('logins').split(',')) {
     const s = session();
     const me = await s.login(login, opt('password'));
     const events = [];
     const api = tracedApi(s.http, { events });
-    const obs = new ShadowObserver({ api, card: { nickname: me.nickname, loginId: login }, config: shadowConfigOf(env), scheduler,
+    const cardFile = cards.get(login);
+    const card = cardFile ? { ...JSON.parse(readFileSync(cardFile, 'utf8')), loginId: login } : { nickname: me.nickname, loginId: login };
+    const obs = new ShadowObserver({ api, card, config: shadowConfigOf(env), scheduler,
       log: (m) => logs.push(`${new Date().toISOString()} [${me.nickname}] ${m}`) });
     obs.identify(me.id);
-    citizens.push({ login, name: me.nickname, id: String(me.id).toLowerCase(), http: s.http, obs, events });
+    citizens.push({ login, name: me.nickname, id: String(me.id).toLowerCase(), http: s.http, obs, events, card: cardFile ? 'full' : 'name-only' });
   }
 
   const before = [];
@@ -129,6 +134,7 @@ async function main() {
   const after = [];
   for (const c of citizens) after.push(await precheck(c));
   const out = { at: new Date().toISOString(), base: 'isolated-local', transport: env.AI_CITIZEN_MODEL_TRANSPORT ?? 'direct', schedulerConfig,
+    cards: Object.fromEntries(citizens.map((c) => [c.name, c.card])),
     precheck: before, postcheck: after, rounds, schedulerTrace: scheduler.trace.map((t) => ({ ...t, at: iso(t.at), name: citizens.find((c) => c.id === t.citizen)?.name ?? t.citizen })),
     logs: logs.filter((l) => /판단 차례|Shadow:/.test(l)) };
   if (opt('out')) writeFileSync(opt('out'), JSON.stringify(out, null, 2));

@@ -108,7 +108,7 @@ const props = [{ parcelId: HOME.a, name: '정원 주택', propertyClass: 'HOME',
 const inputFor = (c) => buildPlannerInput({ snapshot: snapshot(c.nickname), properties: props, card: c, targetHomeId: HOME.a, now: Date.parse('2026-11-11T00:00:00Z') });
 
 test('프롬프트 v8 · 입력 v3: 대상 시민 카드의 이름 · 성격이 그 시민의 AI 입력에 (신일 고정 문장 없음)', () => {
-  assert.equal(PROMPT_VERSION, 'home-planner-prompt-v9'); // v9 도 시민 줄은 v8 그대로
+  assert.equal(PROMPT_VERSION, 'home-planner-prompt-v10'); // v9 · v10 도 시민 줄은 v8 그대로
   for (const c of [SHINIL, SEYEON, JINWOO]) {
     const input = inputFor(c);
     assert.equal(input.citizen.name, c.nickname);
