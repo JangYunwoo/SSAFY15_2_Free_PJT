@@ -15,7 +15,7 @@ import '../styles/poker-friends.css';
 import '../styles/poker-lobby.css';
 
 export default function PokerPanel({ engine, onBackToGames }) {
-  const [rounds, setRounds] = useState(3), [buyIn, setBuyIn] = useState(200);
+  const [rounds, setRounds] = useState(3), [buyIn, setBuyIn] = useState(200), [currency, setCurrency] = useState('COIN');
   const { t } = useI18n();
   const [room, setRoom] = useState(null), [rooms, setRooms] = useState([]);
   const [name, setName] = useState(''), [amount, setAmount] = useState('4');
@@ -61,5 +61,5 @@ export default function PokerPanel({ engine, onBackToGames }) {
     } finally { flight.current = false; if (active.current) setBusy(false); }
   };
   const backToGames = () => room ? perform(() => leaveCardroom(async () => { await pokerApi.leave(room.id); accept(null); }, onBackToGames), true) : onBackToGames?.();
-  return <PokerTableView {...{ room, rooms, name, setName, rounds, setRounds, buyIn, setBuyIn, amount: selectedAmount, setAmount: value => { setMultiplier(null); setAmount(value); }, multiplier, setMultiplier, busy, loading, error, perform, act: kind => perform(() => pokerApi.action(room.id, room.revision, kind, kind === 'raise' ? Number(selectedAmount) : undefined)), accept: value => { if(current.current?.id === value?.id) accept(value); }, engine, onBackToGames, backToGames }} />;
+  return <PokerTableView {...{ room, rooms, name, setName, rounds, setRounds, buyIn, setBuyIn, currency, setCurrency, amount: selectedAmount, setAmount: value => { setMultiplier(null); setAmount(value); }, multiplier, setMultiplier, busy, loading, error, perform, act: kind => perform(() => pokerApi.action(room.id, room.revision, kind, kind === 'raise' ? Number(selectedAmount) : undefined)), accept: value => { if(current.current?.id === value?.id) accept(value); }, engine, onBackToGames, backToGames }} />;
 }
