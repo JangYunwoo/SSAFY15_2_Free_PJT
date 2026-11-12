@@ -42,6 +42,7 @@ window.fetch=async(input,init={})=>{
   else if(method==='GET'&&(path.endsWith('/poker/me')||path.endsWith('/poker/rooms/fixture-room')))result=room?{...room,coinBalance:wallets.coinBalance}:null;
   else if(path.endsWith('/window/close'))result={ok:true};
   else if(path.endsWith('/spectate')){fixture.setState('spectating');result=room;}
+  else if(path.endsWith('/settings')){room.nextSettings=body;room.revision=++revision;result=structuredClone(room);}
   else if(path.endsWith('/poker/rooms')||path.endsWith('/join')){fixture.setState('waiting');if(body?.rounds)room.rounds=body.rounds;if(body?.buyIn)room.buyIn=body.buyIn;result=room;}
   else if(path.endsWith('/chat')){room.chat.push({id:crypto.randomUUID(),playerId:room.me,name:'나',sequence:room.chat.length+1,text:body.text,at:Date.now()});if(room.chat.length>30)room.chat.shift();result=structuredClone(room);if(fixture.chatDelay)await new Promise(resolve=>setTimeout(resolve,fixture.chatDelay));}
   else if(path.endsWith('/actions')){fixture.setState('playing');result=room;}

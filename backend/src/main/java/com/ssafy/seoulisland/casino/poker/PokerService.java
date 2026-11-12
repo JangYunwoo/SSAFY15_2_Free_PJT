@@ -135,6 +135,10 @@ public class PokerService implements RoomDrain.Part {
         long now=System.currentTimeMillis();r.spectators.putIfAbsent(me.playerId(),new PokerTable.Spectator(me.playerId(),me.nickname(),r.chatSequence));
         membership.put(me.playerId(),id);r.touch(now);return state(me,id);
     }
+    public synchronized Object settings(PlayerPrincipal me,UUID id,String name,Integer rounds,Integer buyIn){
+        PokerTable r=room(id);PokerTable.require(rounds!=null&&buyIn!=null,"방 설정을 확인해 주세요");
+        r.scheduleSettings(me.playerId(),name,rounds,buyIn,System.currentTimeMillis());return state(me,id);
+    }
     public synchronized Object action(PlayerPrincipal me,UUID id,long revision,String kind,Integer amount){
         PokerTable r=room(id);r.member(me.playerId());long now=System.currentTimeMillis();r.tick(now);sync(r);
         if("start".equals(kind)){
@@ -222,7 +226,7 @@ public class PokerService implements RoomDrain.Part {
 
     /** 판이 끝나면 확정 칩, 나간 사람은 (지금 판에 걸려 있지 않으면) 정산 */
     private void sync(PokerTable r){
-        if(escrow==null)return;
+        if(escrow==null){r.applySettingsIfSettled(System.currentTimeMillis());return;}
         boolean playing=r.phase.equals("playing");
         if(!playing&&r.hand>r.confirmedHand&&!r.confirming){
             int hand=r.hand;r.confirming=true;Map<String,Integer> stacks=new LinkedHashMap<>();
@@ -241,6 +245,7 @@ public class PokerService implements RoomDrain.Part {
         // A REST poll must not overtake a queued or failed atomic hand confirmation.
         if(!playing&&r.hand>r.confirmedHand)return;
         for(PokerTable.Seat p:r.seats)if(p.escrow!=null&&(p.left||r.setComplete)&&!playing)settleSeat(r,p,p.chips);
+        r.applySettingsIfSettled(System.currentTimeMillis());
     }
 
     /** Keep closing rooms until every deposit is confirmed and settled, including failed inline writes. */
@@ -262,7 +267,7 @@ public class PokerService implements RoomDrain.Part {
         escrowWrites.run(()->{
             try{
                 escrow.settle(key,chips);
-                synchronized(this){if(key.equals(seat.escrow))seat.escrow=null;seat.settling=false;pendingSettlements.remove(key);room.touch(System.currentTimeMillis());}
+                synchronized(this){if(key.equals(seat.escrow))seat.escrow=null;seat.settling=false;pendingSettlements.remove(key);room.touch(System.currentTimeMillis());room.applySettingsIfSettled(System.currentTimeMillis());}
             }catch(RuntimeException failure){synchronized(this){seat.settling=false;}throw failure;}
         });
     }

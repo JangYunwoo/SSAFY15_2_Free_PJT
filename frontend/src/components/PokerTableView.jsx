@@ -8,12 +8,13 @@ import CasinoExchangeButton from './CasinoExchangeButton.jsx';
 import PokerRoomChat from './PokerRoomChat.jsx';
 import PokerLobby from './PokerLobby.jsx';
 import PokerWinner from './PokerWinner.jsx';
+import PokerSettingsDialog from './PokerSettingsDialog.jsx';
 import { POKER_RANK_EXAMPLES, pokerRankCardsText } from '../game/pokerRankExamples.js';
 
 export default function PokerTableView({ room, rooms, name, setName, rounds, setRounds, buyIn, setBuyIn, amount, setAmount, busy, loading, error, perform, act, accept, engine, onBackToGames, backToGames }) {
   useI18n();
   const STREETS = { preflop: i18n.t('casinoFriendsPreflop'), flop: i18n.t('casinoFriendsFlop'), turn: i18n.t('casinoFriendsTurn'), river: i18n.t('casinoFriendsRiver') };
-  const [help, setHelp] = useState(false), helpButton = useRef(null), panel = useRef(null);
+  const [help, setHelp] = useState(false), [settingsOpen, setSettingsOpen] = useState(false), helpButton = useRef(null), panel = useRef(null);
   useEffect(() => {
     const target = room ? panel.current?.querySelector('.poker-actions .primary:not(:disabled),.poker-next-actions .primary:not(:disabled)') || panel.current?.querySelector('.casino-quick-exchange-trigger') : panel.current?.querySelector('.poker-create-trigger');
     target?.focus();
@@ -24,6 +25,8 @@ export default function PokerTableView({ room, rooms, name, setName, rounds, set
   const target = Number(amount), validRaise = Number.isSafeInteger(target) && target <= actions?.max && (target >= actions?.min || target === actions?.max);
   const funded = room?.players.filter(player => !player.left && player.chips > 0).length || 0;
   const host = room?.host === room?.me, ownResult = room?.settlements?.find(row => row.id === room.me);
+  const pendingSettingsText = room?.nextSettings && i18n.t('pokerSettingsPending', { name: room.nextSettings.name, rounds: room.nextSettings.rounds, buyIn: room.nextSettings.buyIn.toLocaleString() });
+  useEffect(() => { setSettingsOpen(false); }, [room?.id, host]);
   const closeHelp = () => { setHelp(false); helpButton.current?.focus(); };
   const onKeyDown = event => {
     if (help && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeHelp(); }
@@ -34,10 +37,12 @@ export default function PokerTableView({ room, rooms, name, setName, rounds, set
     }
   };
   return <><div id="casinoScrim" aria-hidden="true" /><section ref={panel} className="poker-panel casino-enamel-ui cardroom-panel poker-friends" data-spectating={room?.spectating || undefined} role="dialog" aria-modal="true" aria-label={i18n.t('casinoFriendsAria')} onKeyDown={onKeyDown}>
-    <header className="poker-header"><div><small>CRIMSON CASINO · CARD ROOM</small><h2>{i18n.t('casinoFriendsTitle')}</h2></div><div className="poker-header-buttons"><CasinoExchangeButton engine={engine} /><button ref={helpButton} type="button" aria-expanded={help} onClick={() => setHelp(value => !value)}>{i18n.t('casinoFriendsHelp')}</button>{onBackToGames && <button type="button" disabled={busy} onClick={backToGames}>{i18n.t('casinoFriendsGames')}</button>}<button type="button" className="poker-close" onClick={() => engine?.closeCasino()} aria-label={i18n.t('casinoFriendsClose')}>×</button></div></header>
+    <header className="poker-header"><div><small>CRIMSON CASINO · CARD ROOM</small><h2>{i18n.t('casinoFriendsTitle')}</h2></div><div className="poker-header-buttons"><CasinoExchangeButton engine={engine} />{room && host && <button type="button" className="poker-settings-trigger" aria-label={i18n.t('pokerSettingsTitle')} disabled={busy} onClick={() => setSettingsOpen(true)}>⚙</button>}<button ref={helpButton} type="button" aria-expanded={help} onClick={() => setHelp(value => !value)}>{i18n.t('casinoFriendsHelp')}</button>{onBackToGames && <button type="button" disabled={busy} onClick={backToGames}>{i18n.t('casinoFriendsGames')}</button>}<button type="button" className="poker-close" onClick={() => engine?.closeCasino()} aria-label={i18n.t('casinoFriendsClose')}>×</button></div></header>
     {error && <p className="poker-error" role="alert">{error}</p>}
     {!room ? <PokerLobby {...{ rooms, name, setName, rounds, setRounds, buyIn, setBuyIn, busy, loading, error, perform }} /> : <>
       <div className="poker-table-heading"><b title={room.name}>{room.name}</b><span><strong>{room.roundInSet || 0} / {room.rounds || 3}</strong>{i18n.t('casinoFriendsRoundEntry')}{room.buyIn || 100}{i18n.t('casinoFriendsChips')}</span><span>{i18n.t('casinoFriendsWallet')}{Number(room.coinBalance || 0).toLocaleString()}{i18n.t('casinoFriendsChips')}</span></div>
+      {pendingSettingsText && <p className="poker-settings-pending" role="status" title={pendingSettingsText}>{pendingSettingsText}</p>}
+      {settingsOpen && host && <PokerSettingsDialog room={room} busy={busy} error={error} onClose={() => setSettingsOpen(false)} onSave={settings => perform(() => pokerApi.settings(room.id, settings)).then(saved => { if (saved) setSettingsOpen(false); })} />}
       {room.setComplete && <details className="poker-set-summary"><summary>{i18n.t('casinoFriendsSetEnded')}{ownResult ? i18n.t('casinoFriendsNetAfter', { v0: Number(ownResult.payout - ownResult.buyIn).toLocaleString() }) : i18n.t('casinoFriendsSettlement')}{room.settlementPending ? i18n.t('casinoFriendsSettling') : ''}</summary><div>{room.settlements?.map(row => <p key={row.id}><b>{row.name}</b><span>{i18n.t('casinoFriendsNet')}{row.profit}{i18n.t('casinoFriendsFeeSuffix')}{row.fee}{i18n.t('casinoFriendsRefundSuffix')}{row.payout}{i18n.t('casinoFriendsChips')}</span></p>)}</div></details>}
       <div className="poker-game-layout">
         <div className="cardroom-arena poker-friends-arena">

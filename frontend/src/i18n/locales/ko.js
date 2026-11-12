@@ -4040,6 +4040,10 @@ export default Object.freeze({
   miniDuckboatExtraMulti: '{rank}위 / {boats}척 · 사람 {people}명',
 
   casinoFriendsRooms: "대기실 목록",
+  pokerSettingsTitle: "방 설정",
+  pokerSettingsAfterSet: "현재 세트 정산이 끝나면 적용돼요.",
+  pokerSettingsSave: "변경 예약",
+  pokerSettingsPending: "다음 세트 · {rounds}라운드 · {buyIn}냥 · {name}",
   casinoFriendsCount: "개",
   casinoFriendsRoomName: "방 이름",
   casinoFriendsPlayers: "인원",
