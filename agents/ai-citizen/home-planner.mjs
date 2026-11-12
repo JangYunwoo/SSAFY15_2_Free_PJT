@@ -15,8 +15,10 @@
  * v3 (8단계): citizen.traits (카드)
  * v4 (운영 1회 ACTIVE): 실행 계획이 허락한 도구로 후보를 좁힐 수 있다 (actions). 좁히면 그 밖 도구는 availableActions 에서 빠지고,
  *   구매가 허락되지 않았으면 buyCandidates 도 비운다 (살 수 있어도 후보로 내밀지 않음). actions 를 안 주면 v3 와 같은 후보.
+ * v5 (경험 활용 · docs/agents/ai-citizen-experience-resume.md): experiences(서버 행동 기록에서 고른 관련 경험, 최대 5건 · 있을 때만 모델에) ·
+ *   experienceBlocks(같은 조건 반복 실패로 하네스가 잠시 뺀 활동 — availableActivities 에서 빠진다). 둘 다 안 주면 v4 와 같은 후보 · 같은 모델 입력.
  */
-export const INPUT_SCHEMA = 'home-planner-input-v4';
+export const INPUT_SCHEMA = 'home-planner-input-v5';
 export const PLAN_SCHEMA = 'home-plan-v1';
 export const REASON_MAX = 120;
 export const RESULT_MAX = 120;
@@ -157,7 +159,7 @@ function recentFailuresOf(snapshot) {
  * @param {string[]|null} [p.actions] v4: 실행 계획이 허락한 도구 (예: 운영 1회 낚시 ['WORK']). REPORT_RESULT 는 늘 남는다. null 이면 좁히지 않음
  */
 export function buildPlannerInput({ snapshot, properties = [], card = {}, goal, targetHomeId, activities = WORK_ACTIVITIES, places = [], lastCheck = null,
-  staleAfterMs = STATE_STALE_MS, now = Date.now(), fishValue = null, recentResults = [], actions = null }) {
+  staleAfterMs = STATE_STALE_MS, now = Date.now(), fishValue = null, recentResults = [], actions = null, experiences = null, blockedActivities = [] }) {
   if (snapshot?.schema !== 'world-state-v2') throw new Error('world-state-v2 스냅샷이 필요합니다');
   const economy = snapshot.economy ?? {};
   const coins = num(economy.coins) ?? 0;
@@ -170,9 +172,13 @@ export function buildPlannerInput({ snapshot, properties = [], card = {}, goal, 
     .slice(0, MAX_ALTERNATIVES);
   const cooldowns = cooldownsOf(snapshot.content?.cooldowns, now);
   const cooling = new Set(cooldowns.map((c) => c.activity));
+  // v5: 같은 조건으로 실패한 활동 (experience.mjs blockedActivitiesOf, 실패 종류별 기간 · 더 새 성공이면 이미 빠져 있음)
+  const blocks = (Array.isArray(blockedActivities) ? blockedActivities : []).filter((b) => b && WORK_ACTIVITIES.includes(b.activity))
+    .map((b) => ({ activity: b.activity, code: str(b.code), until: str(b.until) })).sort((a, b) => a.activity.localeCompare(b.activity));
+  const blocked = new Set(blocks.map((b) => b.activity));
   const fishOwned = num(snapshot.content?.fishing?.owned) ?? 0;
   // sell 은 서버가 센 보유 물고기가 있을 때만 (없으면 팔 것이 없다)
-  const availableActivities = WORK_ACTIVITIES.filter((a) => activities.includes(a) && !cooling.has(a) && (a !== SELL_ACTIVITY || fishOwned > 0));
+  const availableActivities = WORK_ACTIVITIES.filter((a) => activities.includes(a) && !cooling.has(a) && !blocked.has(a) && (a !== SELL_ACTIVITY || fishOwned > 0));
   const presence = snapshot.presence ?? {};
   const sortedPlaces = places.map((p) => ({ placeId: String(p.placeId), name: str(p.name) })).sort((a, b) => a.placeId.localeCompare(b.placeId));
   const g = goal ?? { key: 'long.home', title: '내 집 마련' };
@@ -198,6 +204,8 @@ export function buildPlannerInput({ snapshot, properties = [], card = {}, goal, 
     places: sortedPlaces,
     recentFailures: recentFailuresOf(snapshot),
     recentResults: recentResultsOf(recentResults),
+    experiences: experiencesOf(experiences),
+    experienceBlocks: blocks,
   };
   input.stateCheck = stateCheckOf(input, snapshot, lastCheck, staleAfterMs, now);
   input.buyCandidates = candidatesOf(input).filter((h) => buyable(h, input)).map((h) => ({ propertyId: h.propertyId, name: h.name, price: h.price }));
@@ -230,6 +238,23 @@ export function recentResultsOf(list = []) {
     coinsDelta: num(r?.coinsDelta),
     coinCauses: Object.fromEntries(Object.entries(r?.coinCauses ?? {}).filter(([k, v]) => code(k) && num(v) !== null).slice(0, 6).map(([k, v]) => [k, num(v)])),
   }));
+}
+
+/**
+ * v5: 모델에게 보여 줄 경험 (experience.mjs selectExperiences 의 experiences, 이미 최대 5건 · 크기 상한 적용). 정해진 칸만 다시 거른다.
+ * { activity, by: AI|RULE, outcome: success|failure, failure, times, minutesAgo, rewards: { 원장 사유: 금액 } }
+ */
+export function experiencesOf(list) {
+  const code = (v) => (typeof v === 'string' && CODE.test(v) ? v : null);
+  return (Array.isArray(list) ? list : []).slice(0, 5).map((e) => ({
+    activity: typeof e?.activity === 'string' && /^[a-z][a-z0-9_:-]{0,39}$/.test(e.activity) ? e.activity : null,
+    by: e?.by === 'AI' ? 'AI' : 'RULE',
+    outcome: e?.outcome === 'success' ? 'success' : 'failure',
+    failure: code(e?.failure),
+    times: num(e?.times) ?? 1,
+    minutesAgo: num(e?.minutesAgo),
+    rewards: Object.fromEntries(Object.entries(e?.rewards ?? {}).filter(([k, v]) => code(k) && num(v) !== null).slice(0, 4).map(([k, v]) => [k, num(v)])),
+  })).filter((e) => e.activity);
 }
 
 /** 상태 확인 반복 방지: 직전에 확인한 version 과 같고 관측이 새것이면 다시 확인할 이유가 없다 */
@@ -318,6 +343,8 @@ export function modelViewOf(input) {
     ...(input.economy.fishOwned > 0 ? { fish: { owned: input.economy.fishOwned, saleValue: input.economy.fishValue,
       coversShortfall: input.shortfall != null && input.economy.fishValue != null && input.economy.fishValue >= input.shortfall } } : {}),
     ...(input.recentResults?.length ? { recentResults: input.recentResults } : {}),
+    // v5: 관련 경험은 있을 때만 (없으면 v4 와 같은 모양)
+    ...(input.experiences?.length ? { experiences: input.experiences } : {}),
     availableActions: input.availableActions,
   };
 }
@@ -423,7 +450,8 @@ export function reasonProblem(plan, input) {
   const altShort = input.alternatives.map((h) => h.shortfall);
   const known = new Set([input.economy.coins, input.economy.owed, sf, input.targetHome?.price, input.economy.fishOwned, input.economy.fishValue,
     ...input.alternatives.flatMap((h) => [h.price, h.shortfall]), ...input.buyCandidates.map((h) => h.price),
-    ...(input.recentResults ?? []).flatMap((r) => [r.caught, r.sold, r.coinsDelta, ...Object.values(r.coinCauses ?? {})].map((n) => (n == null ? null : Math.abs(n))))]
+    ...(input.recentResults ?? []).flatMap((r) => [r.caught, r.sold, r.coinsDelta, ...Object.values(r.coinCauses ?? {})].map((n) => (n == null ? null : Math.abs(n)))),
+    ...(input.experiences ?? []).flatMap((e) => [e.times, e.minutesAgo, ...Object.values(e.rewards ?? {}).map((n) => Math.abs(n))])]
     .filter((n) => n != null));
   const stray = numbersIn(text).find((n) => !known.has(n));
   if (stray !== undefined) return reject('REASON_MISMATCH', `이유의 숫자 ${stray} 는 입력에 없다${sf != null ? ` (input.shortfall=${sf})` : ''}`);
