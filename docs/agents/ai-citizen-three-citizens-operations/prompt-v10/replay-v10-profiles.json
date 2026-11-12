@@ -1,0 +1,178 @@
+{
+  "at": "2026-11-12T21:40:46.519Z",
+  "promptVersion": "home-planner-prompt-v10",
+  "input": "C:/Users/jngbn/AppData/Local/Temp/claude/76ed5fcb4f99039c/9df9ad58-69af-46e0-bc11-a3fe62386852/scratchpad/contend/seyeon-input-name-only.json",
+  "results": [
+    {
+      "card": "신일",
+      "run": 1,
+      "code": "DRY_RUN",
+      "attempts": [
+        "DRY_RUN"
+      ],
+      "detail": null,
+      "seen": [
+        {
+          "action": "WORK",
+          "activity": "fishing",
+          "reason": "목표 집까지 부족한 돈은 3307으로, 돈을 벌어 집을 마련하려 한다"
+        }
+      ],
+      "latencyMs": 3819
+    },
+    {
+      "card": "신일",
+      "run": 2,
+      "code": "DRY_RUN",
+      "attempts": [
+        "DRY_RUN"
+      ],
+      "detail": null,
+      "seen": [
+        {
+          "action": "WORK",
+          "activity": "fishing",
+          "reason": "목표 집까지 부족한 돈은 3307으로, 돈을 벌어 집을 살 계획입니다."
+        }
+      ],
+      "latencyMs": 2888
+    },
+    {
+      "card": "신일",
+      "run": 3,
+      "code": "DRY_RUN",
+      "attempts": [
+        "DRY_RUN"
+      ],
+      "detail": null,
+      "seen": [
+        {
+          "action": "WORK",
+          "activity": "fishing",
+          "reason": "목표 집까지 부족한 돈은 3307으로, 돈을 벌어 집을 살 계획입니다."
+        }
+      ],
+      "latencyMs": 2843
+    },
+    {
+      "card": "세연",
+      "run": 1,
+      "code": "DRY_RUN",
+      "attempts": [
+        "DRY_RUN"
+      ],
+      "detail": null,
+      "seen": [
+        {
+          "action": "WORK",
+          "activity": "fishing",
+          "reason": "목표 집까지 부족한 돈은 3307, 빠르게 돈을 벌어 집을 살 계획"
+        }
+      ],
+      "latencyMs": 3509
+    },
+    {
+      "card": "세연",
+      "run": 2,
+      "code": "DRY_RUN",
+      "attempts": [
+        "DRY_RUN"
+      ],
+      "detail": null,
+      "seen": [
+        {
+          "action": "WORK",
+          "activity": "fishing",
+          "reason": "목표 집까지 부족한 돈은 3307, 빠르게 돈을 벌어 집을 살 계획"
+        }
+      ],
+      "latencyMs": 2930
+    },
+    {
+      "card": "세연",
+      "run": 3,
+      "code": "DRY_RUN",
+      "attempts": [
+        "DRY_RUN"
+      ],
+      "detail": null,
+      "seen": [
+        {
+          "action": "WORK",
+          "activity": "fishing",
+          "reason": "목표 집까지 부족한 돈은 3307, 빠르게 돈을 벌어 집을 살 계획"
+        }
+      ],
+      "latencyMs": 2935
+    },
+    {
+      "card": "진우",
+      "run": 1,
+      "code": "DRY_RUN",
+      "attempts": [
+        "REASON_MISMATCH",
+        "DRY_RUN"
+      ],
+      "detail": null,
+      "seen": [
+        {
+          "action": "WORK",
+          "activity": "fishing",
+          "reason": "목표 집까지 부족한 돈은 3307, 농사나 낚시를 통해 돈을 번다"
+        },
+        {
+          "action": "WORK",
+          "activity": "fishing",
+          "reason": "목표 집까지 부족한 돈은 3307, 빚을 지지 않고 계획에 따라 돈을 번다"
+        }
+      ],
+      "latencyMs": 6495
+    },
+    {
+      "card": "진우",
+      "run": 2,
+      "code": "DRY_RUN",
+      "attempts": [
+        "REASON_MISMATCH",
+        "DRY_RUN"
+      ],
+      "detail": null,
+      "seen": [
+        {
+          "action": "WORK",
+          "activity": "fishing",
+          "reason": "목표 집까지 부족한 돈은 3307, 농사나 낚시를 통해 돈을 번다"
+        },
+        {
+          "action": "WORK",
+          "activity": "fishing",
+          "reason": "목표 집까지 부족한 돈은 3307, 빚을 지지 않고 계획에 따라 돈을 번다"
+        }
+      ],
+      "latencyMs": 5783
+    },
+    {
+      "card": "진우",
+      "run": 3,
+      "code": "DRY_RUN",
+      "attempts": [
+        "REASON_MISMATCH",
+        "DRY_RUN"
+      ],
+      "detail": null,
+      "seen": [
+        {
+          "action": "WORK",
+          "activity": "fishing",
+          "reason": "목표 집까지 부족한 돈은 3307, 농사나 낚시를 통해 돈을 번다"
+        },
+        {
+          "action": "WORK",
+          "activity": "fishing",
+          "reason": "목표 집까지 부족한 돈은 3307, 빚을 지지 않고 계획에 따라 돈을 번다"
+        }
+      ],
+      "latencyMs": 5770
+    }
+  ]
+}

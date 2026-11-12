@@ -1,0 +1,58 @@
+{
+  "at": "2026-11-12T21:39:10.135Z",
+  "promptVersion": "home-planner-prompt-v9",
+  "input": "C:/Users/jngbn/AppData/Local/Temp/claude/76ed5fcb4f99039c/9df9ad58-69af-46e0-bc11-a3fe62386852/scratchpad/contend/seyeon-input-full.json",
+  "results": [
+    {
+      "card": "agents/prototype/ai-citizen/seyeon.card.json",
+      "run": 1,
+      "code": "DRY_RUN",
+      "attempts": [
+        "DRY_RUN"
+      ],
+      "detail": null,
+      "seen": [
+        {
+          "action": "WORK",
+          "activity": "fishing",
+          "reason": "목표 집까지 부족한 돈은 3307, 빠르게 돈을 벌어 집을 살 계획"
+        }
+      ],
+      "latencyMs": 3770
+    },
+    {
+      "card": "agents/prototype/ai-citizen/seyeon.card.json",
+      "run": 2,
+      "code": "DRY_RUN",
+      "attempts": [
+        "DRY_RUN"
+      ],
+      "detail": null,
+      "seen": [
+        {
+          "action": "WORK",
+          "activity": "fishing",
+          "reason": "목표 집까지 부족한 돈은 3307, 빠르게 돈을 벌어 집을 살 계획"
+        }
+      ],
+      "latencyMs": 3016
+    },
+    {
+      "card": "agents/prototype/ai-citizen/seyeon.card.json",
+      "run": 3,
+      "code": "DRY_RUN",
+      "attempts": [
+        "DRY_RUN"
+      ],
+      "detail": null,
+      "seen": [
+        {
+          "action": "WORK",
+          "activity": "fishing",
+          "reason": "목표 집까지 부족한 돈은 3307, 빠르게 돈을 벌어 집을 살 계획"
+        }
+      ],
+      "latencyMs": 3068
+    }
+  ]
+}

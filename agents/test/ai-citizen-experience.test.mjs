@@ -1,6 +1,10 @@
 // AI 시민 경험 활용 · 목표 이어가기 (docs/agents/ai-citizen-experience-resume.md)
 // 모의 시험: 가짜 격리 서버 · 가짜 모델. 실제 Qwen · 실제 서버 확인은 문서 9 · 10절.
 import { test } from 'node:test';
+import { beforeEach } from 'node:test';
+import { resetSharedPlanScheduler } from '../ai-citizen/plan-scheduler.mjs';
+// aiCitizenFor 는 실행기 공용 판단 차례를 쓴다 — 시험마다 새로 (같은 시민을 여러 번 만드는 시험이 최소 간격에 걸리지 않게)
+beforeEach(() => resetSharedPlanScheduler());
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -426,7 +430,9 @@ test('이유의 활동 이름이 고른 활동과 다르면 REASON_MISMATCH (낚
   assert.doesNotMatch(messagesOf(input)[0].content, /fishing=낚시/, '경험이 없으면 v8 과 같은 글 (이름 짝 줄은 경험이 있을 때만)');
   const withExp = buildPlannerInput({ snapshot: snapshotOf({ coins: 1500 }), properties: PROPS(2000), card: SHINIL, targetHomeId: TARGET, now: NOW,
     experiences: [{ activity: 'fishing', by: 'RULE', outcome: 'success', failure: null, times: 1, minutesAgo: 3, rewards: {} }] });
-  assert.match(messagesOf(withExp)[0].content, /고른 활동의 이름만 쓴다 \(fishing=낚시, sell=물고기 팔기, farming=농사, minigame=미니게임\)/);
+  // v10: 활동 이름 목록을 통째로 주면 그대로 베껴 "농사, 낚시, 미니게임을 통해" · "농사를 통해" 라고 썼다 (세연 격리 · 문서 12절) → 목록 없이 고른 활동 하나만
+  assert.match(messagesOf(withExp)[0].content, /arguments\.activity 로 고른 활동 하나의 한국어 이름만 쓰고, 고르지 않은 활동의 이름은 쓰지 않는다/);
+  assert.doesNotMatch(messagesOf(withExp)[0].content, /fishing=낚시/, 'v10: 이름 짝 목록 없음');
   assert.match(messagesOf(input)[0].content, /낚시 · 물고기 팔기 · 농사 · 미니게임 · 보유금처럼 한국어로 쓴다/, 'v8 문장은 그대로');
 });
 
@@ -436,4 +442,23 @@ test('끊긴 동안 결과 수는 끊긴 시각 기준: 복구 뒤 모델이 오
   const downSince = NOW - 7_000, recordAt = NOW + 17_000; // 7초 끊김 → 복구 확인 → 모델 응답 17초 뒤 기록
   assert.equal(experienceRecordOf({ ok: true, picked, downSince, downMs: 7_000, now: recordAt }).whileDown, 2);
   assert.equal(experienceRecordOf({ ok: true, picked, downMs: 7_000, now: recordAt }).whileDown, 0, '예전 계산(기록 시각 - 끊김 길이)은 0 으로 틀린다');
+});
+
+test('회귀 seyeon-reason-mismatch (세연 · 프롬프트 v10): v9 의 "농사" 이유는 여전히 REASON_MISMATCH (검증기 그대로) · v10 의 "낚시" 이유는 통과 · v10 프롬프트에는 이름 목록이 없다', async () => {
+  const { readFileSync } = await import('node:fs');
+  const fx = JSON.parse(readFileSync(new URL('../ai-citizen/experiments/regression/seyeon-reason-mismatch.json', import.meta.url), 'utf8'));
+  for (const input of [fx.inputNameOnlyCard, fx.inputFullCard]) {
+    assert.equal(input.experiences.length > 0, true, '경험이 있는 상태 (바뀐 줄이 붙는 경우)');
+    const check = (o) => validatePlan(plan(o.selectedAction, { activity: o.activity }, o.reasonSummary), input);
+    for (const o of fx.observedV9) assert.equal(check(o).code, 'REASON_MISMATCH', o.reasonSummary);
+    for (const o of fx.observedV10) assert.equal(check(o).ok, true, o.reasonSummary);
+    // 정상 한국어는 그대로 통과 · 다른 활동을 함께 쓰면 그대로 거절 (약하게 만들지 않음)
+    assert.equal(check({ selectedAction: 'WORK', activity: 'fishing', reasonSummary: `목표 집까지 부족한 돈 ${input.shortfall}냥을 낚시로 번다` }).ok, true);
+    assert.equal(check({ selectedAction: 'WORK', activity: 'fishing', reasonSummary: `목표 집까지 부족한 돈 ${input.shortfall}냥, 농사나 낚시로 번다` }).code, 'REASON_MISMATCH');
+    const system = messagesOf(input)[0].content;
+    assert.doesNotMatch(system, /farming=농사/);
+    assert.match(system, /고르지 않은 활동의 이름은 쓰지 않는다/);
+  }
+  assert.equal(fx.inputNameOnlyCard.citizen.traits.summary ?? null, null, '이름만 카드: 성격 줄 없음 (예전 시험 스크립트 조건)');
+  assert.ok(fx.inputFullCard.citizen.traits.summary, '전체 카드: 운영 실행기와 같은 성격 줄');
 });
