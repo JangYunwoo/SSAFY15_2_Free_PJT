@@ -2,7 +2,7 @@
 
 > 상태: 구현 · 시험 · 격리 검증 (2026-11-12). 운영 실행 결과는 이 MR 머지 · 배포 뒤 따로 기록한다 (문서 때문에 머지 · 배포를 다시 하지 않음).
 >
-> 기준: `origin/master` `e85a26cf6` (운영 배포 `20261112-100021-e85a26cf6`) · 브랜치 `codex/ai-citizen-production-one-action` · worktree `C:\S15P31B206-qwen`… 아님 `C:\S15P31B206-oneact`
+> 기준: `origin/master` `e85a26cf6` (운영 배포 `20261112-100021-e85a26cf6`) · 브랜치 `codex/ai-citizen-production-one-action` · worktree `C:\S15P31B206-oneact`
 >
 > 앞 단계: [ai-citizen-local-qwen-connection.md](ai-citizen-local-qwen-connection.md) (운영 SHADOW · plan 전용 relay) · [ai-citizen-active-one-action.md](ai-citizen-active-one-action.md) (격리 ACTIVE 낚시 한 번)
 
