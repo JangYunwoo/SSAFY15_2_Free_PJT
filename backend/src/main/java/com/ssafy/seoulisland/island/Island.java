@@ -222,7 +222,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             @Override public void broadcast(Map<String, Object> msg) { // 열차가 보이는 사람(바깥 · 열차 안)에게만
                 TextMessage text = new TextMessage(mapper.writeValueAsString(msg));
                 for (Resident r : List.copyOf(residents.values())) {
-                    if (r.joined && IslandAoi.seesOutdoor(r.place)) {
+                    // hello.skip 에 tram (시민 실행기): 기다리거나 타고 있을 때만 (그때만 열차 자리를 씀)
+                    if (r.joined && IslandAoi.seesOutdoor(r.place) && (!r.skipTram || Island.this.tram.involved(r))) {
                         Island.this.send(r, text);
                     }
                 }
@@ -793,6 +794,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
         boolean resume = m.path("resume").asBoolean(false);
         r.skipFishing = skips(m.path("skip"), "fishing");
+        r.skipRoster = skips(m.path("skip"), "roster");
+        r.skipTram = skips(m.path("skip"), "tram");
         if (r.member != null) {
             r.tabId = tabKey(m);
         }
@@ -965,6 +968,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         old.v3 = wantsV3(m);
         old.v4 = wantsV4(m);
         old.skipFishing = fresh.skipFishing; // 받지 않을 사건도 접속(hello)마다 다시 정한다
+        old.skipRoster = fresh.skipRoster;
+        old.skipTram = fresh.skipTram;
         old.swaps = m.path("swap").asBoolean(false);
         riderVisibility(old, m.path("riderHidden").asBoolean(false));
         helloPose(old, m);
@@ -2526,6 +2531,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
      * 미니맵 · 주민 목록 자리만 고친다 (퇴장 알림 없음). 위치는 1m 단위.
      */
     private void roster(Resident to, List<Resident> joined, Map<Resident, IslandAoi.Level> set, Map<Resident, String> coarse) {
+        if (to.skipRoster) {
+            return; // hello.skip 에 roster (읽지 않는 시민 실행기): 만들지도 보내지도 않는다
+        }
         StringBuilder ps = new StringBuilder();
         for (Resident o : joined) {
             IslandAoi.Level level = set.get(o);
