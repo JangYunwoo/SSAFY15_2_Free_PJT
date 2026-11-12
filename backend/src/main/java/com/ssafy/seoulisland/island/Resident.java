@@ -38,6 +38,11 @@ final class Resident {
     boolean skipRoster;
     /** hello.skip 에 "tram": 열차를 기다리거나 타고 있을 때만 열차 자리(tram)를 받는 접속 (시민 실행기는 그때만 씀) */
     boolean skipTram;
+    /**
+     * 위치 state 를 몇 tick 마다 보낼지 (hello.stateMs: 200 → 2, 없거나 다른 값 → 1 = 예전처럼 0.1초마다). 시민 실행기만 2.
+     * 건너뛴 tick 에는 묶음을 만들지 않고(보낸 값 · 보낸 tick 그대로), 다음 차례에 그동안 바뀐 칸이 모인다.
+     */
+    int stateEvery = 1;
     long awaySince;
     /** 마지막으로 WS ping 을 보낸 시각 */
     long lastPing;
