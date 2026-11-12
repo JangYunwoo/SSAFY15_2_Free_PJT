@@ -20,8 +20,43 @@ import { createAuroraView } from './aurora-view.js';
 import { createFarmScarecrow } from '../scarecrow.js';
 import { battleAllies } from './battle-play-state.js';
 import { BattleFieldView, createCoverKit } from './battle-field-view.js';
+import { AvatarCache, lookKey, syncAvatarFromTemplate } from './avatar-cache.js';
 
 const MAP_VIEWS = { garden: createGardenView, aurora: createAuroraView };
+const INITIAL_BATTLE_WEAPONS = ['rifle'];
+// Shadow map and pixel ratio follow the battle graphics setting (선명함 · 균형 · 가벼움).
+export const FPS_QUALITY = Object.freeze({
+  high: { ratio: 1.25, shadow: 1024, antialias: true },
+  balanced: { ratio: 1, shadow: 1024, antialias: true },
+  low: { ratio: 1, shadow: 512, antialias: false },
+});
+const NO_ENTRIES = Object.freeze([]);
+const TEMP_DIRECTION = new THREE.Vector3();
+const COMPILE_SLICE_MS = 8;
+const COMPILE_UNIT_MESHES = 48;
+const yieldToBrowser = () => new Promise(resolve => setTimeout(resolve, 0));
+const renderable = node => node.isMesh || node.isPoints || node.isLine || node.isSprite;
+function meshCount(node) { let count = 0; node.traverse(child => { if (renderable(child)) count++; }); return count; }
+// Splits a scene into subtrees of at most ~COMPILE_UNIT_MESHES renderables for sliced shader compiles.
+export function compileUnits(root, limit = COMPILE_UNIT_MESHES) {
+  const units = [];
+  for (const child of root.children || []) {
+    if (!renderable(child) && child.children.length && meshCount(child) > limit) units.push(...compileUnits(child, limit));
+    else units.push(child);
+  }
+  return units;
+}
+function sceneTextures(scene) {
+  const textures = new Set(), materials = new Set();
+  scene.traverse?.(node => {
+    for (const mat of [].concat(node.material || [])) {
+      if (materials.has(mat)) continue;
+      materials.add(mat);
+      for (const value of Object.values(mat)) if (value?.isTexture) textures.add(value);
+    }
+  });
+  return textures;
+}
 
 const PALETTE = { cream: '#f4e7cb', green: '#769783', dark: '#344c44', wood: '#a57651', peach: '#d89778' };
 const anchorHeight = (stance, part) => part === 'head' ? (stance === 'crouched' ? .9 : 1.55) : (stance === 'crouched' ? .57 : .95);
@@ -37,9 +72,12 @@ export function projectContactToGeometry(mesh, matrix, contact, incoming) {
 }
 
 export class FpsPresentation {
-  static async create(canvas, arena, {yardWorld,battle=false,motionEnabled=loadBattleControls(globalThis.localStorage).motionEnabled}={}) {
-    const view=new FpsPresentation(canvas, arena, await loadWeaponAssets(battle?BATTLE_WEAPON_IDS:undefined),motionEnabled);
-    if(battle){const chars=await import('../character.js');view.AvatarCtor=chars.Avatar;view.charTexturesSettled=chars.charTexturesSettled;}
+  static async create(canvas, arena, {yardWorld,battle=false,motionEnabled,graphics}={}) {
+    const controls=motionEnabled===undefined||graphics===undefined?loadBattleControls(globalThis.localStorage):null;
+    // Battle loads only the default weapon up front; the rest stream in on pickup/first sight.
+    const weapons=battle?await loadWeaponAssets(INITIAL_BATTLE_WEAPONS,{lazy:BATTLE_WEAPON_IDS}):await loadWeaponAssets();
+    const view=new FpsPresentation(canvas, arena, weapons,motionEnabled??controls.motionEnabled,graphics??controls.graphics);
+    if(battle){const chars=await import('../character.js');view.AvatarCtor=chars.Avatar;view.avatarCache=new AvatarCache(chars.Avatar,{height:1.8});view.charTexturesSettled=chars.charTexturesSettled;}
     if(arena.theme==='yard'){
       try {
         const world=yardWorld || await (await import('../../review/world.js')).createWorld(view.renderer,undefined,{populateLoot:false,sceneryOnly:true});
@@ -48,6 +86,33 @@ export class FpsPresentation {
       }catch(error){view.dispose();throw error;}
     }
     return view;
+  }
+  // Compiles shaders in small slices (yielding between them) and only for objects not compiled before,
+  // so a later call (after players join) adds just the new avatars instead of recompiling the scene.
+  async compileScene(scene,camera){
+    const {renderer}=this,compiled=this.compiledUnits??=new WeakSet(),pending=[],added=[];
+    let slice=performance.now();
+    try{
+      for(const unit of compileUnits(scene)){
+        if(compiled.has(unit))continue;
+        compiled.add(unit);added.push(unit);
+        // compileAsync does its CPU work synchronously here, so the slice timer below measures it.
+        let job;try{job=Promise.resolve(renderer.compileAsync(unit,camera,scene));}catch(error){job=Promise.reject(error);}
+        job.catch(()=>{});pending.push(job);
+        if(performance.now()-slice>COMPILE_SLICE_MS){await yieldToBrowser();slice=performance.now();if(this.disposed)break;}
+      }
+      await Promise.all(pending);
+    }catch(error){for(const unit of added)compiled.delete(unit);throw error;}
+  }
+  async uploadTextures(...scenes){
+    const {renderer}=this;if(!renderer.initTexture)return;
+    const uploaded=this.uploadedTextures??=new WeakSet();
+    let slice=performance.now();
+    for(const scene of scenes)for(const texture of sceneTextures(scene)){
+      if(uploaded.has(texture)||!texture.image)continue;
+      uploaded.add(texture);renderer.initTexture(texture);
+      if(performance.now()-slice>COMPILE_SLICE_MS){await yieldToBrowser();slice=performance.now();if(this.disposed)return;}
+    }
   }
   async prepare() {
     await this.charTexturesSettled?.();
@@ -58,8 +123,10 @@ export class FpsPresentation {
     for(const node of variants)node.visible=true;
     this.rig?.traverse(node=>{if(node.isMesh){culled.push([node,node.frustumCulled]);node.frustumCulled=false;}});
     try{
-    await renderer.compileAsync(this.scene,this.camera);
-    await renderer.compileAsync(this.weaponScene,this.weaponCamera);
+    await this.compileScene(this.scene,this.camera);
+    await this.compileScene(this.weaponScene,this.weaponCamera);
+    await this.uploadTextures(this.scene,this.weaponScene);
+    if(this.disposed)return;
     renderer.render(this.scene,this.camera);renderer.autoClear=false;renderer.clearDepth();renderer.render(this.weaponScene,this.weaponCamera);renderer.autoClear=true;
     const gl=renderer.getContext(),sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();
     if(!sync)throw new Error('화면 준비를 확인하지 못했어요.');
@@ -71,20 +138,27 @@ export class FpsPresentation {
     }finally{gl.deleteSync(sync);}
     }finally{variants.forEach((node,i)=>{node.visible=visible[i];});for(const [node,value]of culled)node.frustumCulled=value;}
   }
+  createAvatar(look,key=lookKey(look)){
+    return this.avatarCache?this.avatarCache.create(look,key):new this.AvatarCtor(look,{height:1.8});
+  }
   setAvatarLook(look) {
     if(!this.AvatarCtor)return;
-    const key=JSON.stringify(look||{});if(key===this.avatarLookKey)return;
+    // Called every frame: only re-key when the look object itself changes.
+    if(this.localAvatar&&look===this.avatarLookRef)return;
+    this.avatarLookRef=look;
+    const key=lookKey(look);if(key===this.avatarLookKey)return;
     this.localAvatar?.dispose();this.avatarLookKey=key;
-    this.localAvatar=new this.AvatarCtor(look,{height:1.8});this.localAvatar.setFirstPerson(true);this.scene.add(this.localAvatar.root);
+    this.localAvatar=this.createAvatar(look,key);this.localAvatar.setFirstPerson(true);this.scene.add(this.localAvatar.root);
   }
-  constructor(canvas, arena, rifleAsset, motionEnabled=true) {
+  constructor(canvas, arena, rifleAsset, motionEnabled=true, graphics='high') {
     this.spawn=arena.spawn;
     const outdoor = arena.size > 100;
     const aurora = arena.theme === 'aurora';
+    const quality = FPS_QUALITY[graphics] || FPS_QUALITY.high;
     this.rifleAsset = rifleAsset;
     this.audioSolids = arena.solids;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.antialias, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, quality.ratio));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -100,7 +174,7 @@ export class FpsPresentation {
     const sun = outdoor ? new THREE.DirectionalLight('#fffaf2', aurora ? 2 : 1.6) : new THREE.DirectionalLight('#ffe6ba', 3.5);
     sun.position.set(-12, 25, 14);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(quality.shadow, quality.shadow);
     Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: .5, far: 80 });
     if (outdoor) {
       sun.position.set(-70, 150, 70);
@@ -376,6 +450,14 @@ export class FpsPresentation {
     if(!this.battleField)this.battleField=new BattleFieldView(this.scene);
     this.battleField.sync(room);
   }
+  // Starts downloading weapon models as soon as anyone carries them (no-op once loaded).
+  preloadWeapons(player){
+    const assets=this.rifleAsset;if(!assets.preload)return;
+    if(player.weaponIds)assets.preload(player.weaponIds);
+    if(player.weaponSlots)assets.preload(player.weaponSlots);
+    const rifle=player.actor?.rifle;
+    if(rifle){if(rifle.weaponId&&!assets.loaded(rifle.weaponId))assets.preload([rifle.weaponId]);const next=rifle.transition?.toId;if(next&&!assets.loaded(next))assets.preload([next]);}
+  }
   removeBattleWalls(walls){
     for(const wall of walls){
       const model=this.destruction.models.get(wall.id);
@@ -391,8 +473,12 @@ export class FpsPresentation {
   syncDuelPlayers(players, selfId, dt, battle = null) {
     this.audioPlayers = battle ? players.filter(player=>player.actor) : players;
     const viewer = battle && players.find(player => player.id === battle.viewerId);
-    const present = new Set();
+    const present = this.presentPlayers ??= new Set();
+    present.clear();
+    const syncTemplates = (this.templateSyncFrame = (this.templateSyncFrame || 0) + 1) % 10 === 0;
+    if (syncTemplates) syncAvatarFromTemplate(this.localAvatar);
     for (const player of players) {
+      if (battle) this.preloadWeapons(player);
       if (player.id === selfId) continue;
       present.add(player.id);
       let model = this.duelActors.get(player.id);
@@ -415,10 +501,15 @@ export class FpsPresentation {
         weapon.position.set(.23, 1.05, -.28);
         root.add(weapon); this.scene.add(root);
         model = { root, torso, head, hat, legs, hands, weapon, rifleView, resources, life: null, flashUntil: 0, target: new THREE.Vector3() };
-        if(battle&&this.AvatarCtor){for(const part of [torso,head,hat,...legs,...hands])part.visible=false;model.avatar=new this.AvatarCtor(player.look,{height:1.8});model.lookKey=JSON.stringify(player.look||{});root.add(model.avatar.root);}
+        if(battle&&this.AvatarCtor){for(const part of [torso,head,hat,...legs,...hands])part.visible=false;model.lookRef=player.look;model.lookKey=lookKey(player.look);model.avatar=this.createAvatar(player.look,model.lookKey);root.add(model.avatar.root);}
         this.duelActors.set(player.id, model);
       }
-      if(model.avatar&&model.lookKey!==JSON.stringify(player.look||{})){for(const rim of model.outline||[])rim.removeFromParent();model.outline=null;model.avatar.dispose();model.avatar=new this.AvatarCtor(player.look,{height:1.8});model.lookKey=JSON.stringify(player.look||{});model.root.add(model.avatar.root);}
+      // The look key is only recomputed when the look object changes, not every frame.
+      if(model.avatar&&model.lookRef!==player.look){
+        model.lookRef=player.look;const key=lookKey(player.look);
+        if(model.lookKey!==key){for(const rim of model.outline||[])rim.removeFromParent();model.outline=null;model.avatar.dispose();model.avatar=this.createAvatar(player.look,key);model.lookKey=key;model.root.add(model.avatar.root);}
+      }
+      if(syncTemplates)syncAvatarFromTemplate(model.avatar);
       const pose = player.actor.player;
       model.root.visible = player.hp > 0 && player.connected !== false;
       if (battle) {
@@ -464,7 +555,7 @@ export class FpsPresentation {
       else if(battle)model.root.position.copy(target);else model.root.position.lerp(target, 1 - Math.exp(-18 * dt));
       const delta = Math.atan2(Math.sin(pose.yaw - model.root.rotation.y), Math.cos(pose.yaw - model.root.rotation.y));
       model.root.rotation.y += delta * (1 - Math.exp(-20 * dt));
-      if(model.avatar){animateFpsAvatar(model.avatar,{...pose,yaw:0},dt,performance.now()/1000,this.motionEnabled);model.avatar.root.rotation.y=Math.PI;}
+      if(model.avatar){const local=Object.assign(model.avatarPose??={},pose);local.yaw=0;animateFpsAvatar(model.avatar,local,dt,performance.now()/1000,this.motionEnabled);model.avatar.root.rotation.y=Math.PI;}
       const crouched = pose.stance === 'crouched';
       model.torso.position.y = anchorHeight(pose.stance, 'torso');
       model.head.position.y = anchorHeight(pose.stance, 'head');
@@ -499,8 +590,14 @@ export class FpsPresentation {
       this.sfx.setActive(active && effectsActive);
       this.sfx.syncActor(snapshot, { id: selfId, local: true, input, active });
       for (const player of this.audioPlayers || []) if (player.id !== selfId) this.sfx.syncActor(player.actor, { id: player.id, local: false, active: effectsActive && player.hp > 0 && player.connected !== false });
-      this.sfx.retainActors(new Set([selfId, ...(this.audioPlayers || []).map(player => player.id)]));
-      this.sfx.syncWorld(snapshot, { ...snapshot.player, y: snapshot.player.y + snapshot.player.eyeHeight });
+      const retained = this.retainedAudio ??= new Set();
+      retained.clear(); retained.add(selfId);
+      for (const player of this.audioPlayers || []) retained.add(player.id);
+      this.sfx.retainActors(retained);
+      // The listener is read as "current pose" only, so one object is reused.
+      const listener = Object.assign(this.audioListener ??= {}, snapshot.player);
+      listener.y = snapshot.player.y + snapshot.player.eyeHeight;
+      this.sfx.syncWorld(snapshot, listener);
     }
     this.destruction.sync(snapshot.destruction, snapshot.epoch, { animate: effectsActive });
     this.destruction.update(effectsActive ? dt : 0);
@@ -520,10 +617,10 @@ export class FpsPresentation {
     this.rifleView.flash.visible = now < this.flashUntil && !this.reducedMotion && (weapon?.attackType === 'ray' || weapon?.attackType === 'pellets') && getFirearmAppearance(weapon.id)?.kind !== 'pulse-beam';
     this.blood.update(dt);
     this.flames.update(effectsActive ? dt : 0, { camera: this.camera, weaponCamera: this.weaponCamera });
-    this.shots.setBeams(effectsActive ? [
+    this.shots.setBeams(effectsActive && (active && localBeam || remoteBeams.length) ? [
       ...(active && localBeam ? [{ actorId: selfId, beam: localBeam, source: { kind: 'local', view: this.rifleView } }] : []),
       ...remoteBeams.filter(({ actorId }) => this.duelActors.get(actorId)?.root.visible).map(entry => ({ ...entry, source: { kind: 'remote', view: this.duelActors.get(entry.actorId).rifleView } })),
-    ] : []);
+    ] : NO_ENTRIES);
     this.shots.update(effectsActive ? dt : 0, { camera: this.camera, weaponCamera: this.weaponCamera });
     this.penetrations.update(effectsActive ? dt : 0, { epoch: snapshot.epoch });
     for (const target of snapshot.targets) {
@@ -533,38 +630,53 @@ export class FpsPresentation {
       model.root.rotation.z = now < model.hitUntil && !this.reducedMotion ? Math.sin(now * .05) * .06 : 0;
       model.body.material.color.set(now < model.hitUntil ? '#fff0d0' : model.color);
     }
-    const burning = snapshot.targets.map(target => ({ ...target, id: `target:${target.id}`, y: target.y - .75, height: 1.7, radius: .36 }));
-    for (const [id, model] of this.duelActors) burning.push({ id: `player:${id}`, generation: model.generation, burn: model.burn,
-      alive: model.root.visible, ...model.root.position, height: model.stance === 'crouched' ? 1.15 : 1.8, radius: .33 });
-    if (snapshot.burn && p.alive !== false) for (const side of [-1, 1]) {
-      const position = this.camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(.65).add(this.camera.position);
-      position.x += Math.cos(p.yaw) * side * .37;
-      position.z -= Math.sin(p.yaw) * side * .37;
-      position.y -= .38;
-      burning.push({ id: `local:${side}`, generation: p.generation, burn: snapshot.burn, ...position, height: .28, radius: .07 });
+    // BurningEffects.sync copies its entries, so the array and per-actor entries are reused each frame.
+    const burning = this.burningEntries ??= [];
+    burning.length = 0;
+    if (effectsActive) {
+      for (const target of snapshot.targets) burning.push({ ...target, id: `target:${target.id}`, y: target.y - .75, height: 1.7, radius: .36 });
+      for (const [id, model] of this.duelActors) {
+        const entry = model.burnEntry ??= { id: `player:${id}`, radius: .33 }, position = model.root.position;
+        entry.generation = model.generation; entry.burn = model.burn; entry.alive = model.root.visible;
+        entry.x = position.x; entry.y = position.y; entry.z = position.z; entry.height = model.stance === 'crouched' ? 1.15 : 1.8;
+        burning.push(entry);
+      }
+      if (snapshot.burn && p.alive !== false) for (const side of [-1, 1]) {
+        const position = this.camera.getWorldDirection(TEMP_DIRECTION).multiplyScalar(.65).add(this.camera.position);
+        position.x += Math.cos(p.yaw) * side * .37;
+        position.z -= Math.sin(p.yaw) * side * .37;
+        position.y -= .38;
+        burning.push({ id: `local:${side}`, generation: p.generation, burn: snapshot.burn, x: position.x, y: position.y, z: position.z, height: .28, radius: .07 });
+      }
     }
-    this.burning.sync(effectsActive ? burning : []);
+    this.burning.sync(burning);
     this.burning.update(effectsActive ? dt : 0);
-    const frames = [];
+    // Contact frames are cached per model; only generation/alive change between frames.
+    const frames = this.contactFrames ??= [];
+    frames.length = 0;
     for (const target of snapshot.targets) {
       const model = this.targets.get(target.id);
       if (!model) continue;
       model.root.updateWorldMatrix(true, true);
-      frames.push({ type: 'target', id: target.id, generation: target.generation, alive: model.root.visible,
+      const frame = model.contactFrame ??= { type: 'target', id: target.id,
         hitAnchor: pose => new THREE.Matrix4().makeTranslation(pose.x, pose.y, pose.z),
         renderAnchor: () => model.root.matrixWorld,
-        projectContact: (contact, incoming, anchor) => projectContactToGeometry(model.body, anchor.clone().multiply(model.body.matrix), contact, incoming) });
+        projectContact: (contact, incoming, anchor) => projectContactToGeometry(model.body, anchor.clone().multiply(model.body.matrix), contact, incoming) };
+      frame.generation = target.generation; frame.alive = model.root.visible;
+      frames.push(frame);
     }
     for (const [id, model] of this.duelActors) {
       model.root.updateWorldMatrix(true, true);
-      frames.push({ type: 'player', id, generation: model.generation, alive: model.root.visible,
+      const frame = model.contactFrame ??= { type: 'player', id,
         hitAnchor: (pose, contact) => {
           const part = contact.y - pose.y > (pose.stance === 'crouched' ? .78 : 1.3) ? 'head' : 'torso';
           const matrix = new THREE.Matrix4().compose(new THREE.Vector3(pose.x, pose.y, pose.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), pose.yaw), new THREE.Vector3(1, 1, 1));
           matrix.multiply(new THREE.Matrix4().makeTranslation(0, anchorHeight(pose.stance, part), 0)); matrix.userDataPart = part; return matrix;
         },
         renderAnchor: part => model[part || 'torso'].matrixWorld,
-        projectContact: (contact, incoming, anchor) => projectContactToGeometry(model[anchor.userDataPart], anchor, contact, incoming) });
+        projectContact: (contact, incoming, anchor) => projectContactToGeometry(model[anchor.userDataPart], anchor, contact, incoming) };
+      frame.generation = model.generation; frame.alive = model.root.visible;
+      frames.push(frame);
     }
     this.projectiles.sync(snapshot.projectiles || [], snapshot.epoch, frames);
     this.projectiles.update(effectsActive ? dt : 0);
