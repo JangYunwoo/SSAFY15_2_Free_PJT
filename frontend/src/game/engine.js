@@ -3793,7 +3793,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       others.me.away = devDoze;
     }
     player.position.y += avatar.emotePose(dt, t, em) * player.scale.x; // 감정 표현 (폴짝 뛰는 만큼 · 다음 프레임에 땅 높이로 돌아옴)
-    fishShowcase.update(avatar, dt, t, player.visible, moving || airborne || inCar || !!seated || seaFishing.active || taxi.riding);
+    fishShowcase.update(avatar, dt, t, player.visible, airborne || inCar || !!seated || seaFishing.active || taxi.riding);
     const homeFocus = homePlacing?.focus;
     world.update(dt, t, player.position, camera, homeFocus || player.position);
     pollDuckDock();
@@ -5987,7 +5987,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       try {
         const fish = await fishingApi.showcase(id);
         if (request !== fishShowRequest || save.playerId !== owner || !canShow()) return false;
-        stopNavigation(); keys.clear(); ui.set({ bag: null }); focusGame(canvas);
+        stopNavigation(); keys.clear(); ui.set({ bag: null, phone: null }); focusGame(canvas);
         fishShowcase.show(fish); toast(fish.name + ' ' + fish.lengthCm + 'cm! 주변에 자랑하고 있어요.');
         return true;
       } catch (e) { if (request === fishShowRequest) toast(e.message || '물고기를 꺼내지 못했어요.'); return false; }

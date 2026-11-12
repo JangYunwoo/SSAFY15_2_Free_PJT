@@ -7,7 +7,7 @@ import { fishPhotoUrl } from '../fishdex/fishPhoto.js';
 
 export { Fish3D } from './Fish3D.jsx'; // 관리자 낚시 화면이 여기서 가져다 쓴다 (도감은 쓰지 않음)
 import {
-  ACCESS_LABEL, GRADES, GRADE_COLOR, GRADE_LABEL, KINDS, KIND_LABEL, SIZE_LABEL, SORTS, WATER_LABEL,
+  ACCESS_LABEL, GRADE_COLOR, GRADE_LABEL, KIND_LABEL, SIZE_LABEL, WATER_LABEL,
   cardTitle, filterSpecies, hintText, kindOf, rate, sortSpecies,
 } from '../fishdex/fishDexView.js';
 import { i18n, localizedErrorMessage, useI18n } from '../i18n.js';
@@ -118,12 +118,21 @@ export function FishZoneFilters({ zones, value, onChange }) {
   </div>;
 }
 
+export function FishCatchFilters({ value, onChange }) {
+  const { t } = useI18n();
+  return <div className="fishdex-zones fishdex-caught" role="group" aria-label={t('fishDexOwned')}>
+    {['all', 'yes', 'no'].map((owned) => <button key={owned} type="button"
+      aria-pressed={value === owned} onClick={() => onChange(owned)}>
+      {t({ all: 'fishDexOwnedAll', yes: 'fishDexOwnedYes', no: 'fishDexOwnedNo' }[owned])}
+    </button>)}
+  </div>;
+}
+
 export function FishDex({ engine }) {
   const { language, t } = useI18n();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  const [filter, setFilter] = useState({ grade: '', zone: '', water: '', kind: '', owned: 'all' });
-  const [sort, setSort] = useState('price');
+  const [filter, setFilter] = useState({ zone: '', water: '', owned: 'all' });
   const [open, setOpen] = useState(null);
 
   useEffect(() => {
@@ -132,13 +141,12 @@ export function FishDex({ engine }) {
     return () => { alive = false; };
   }, []);
 
-  const shown = useMemo(() => sortSpecies(filterSpecies(data?.species, filter), sort), [data, filter, sort]);
+  const shown = useMemo(() => sortSpecies(filterSpecies(data?.species, filter)), [data, filter]);
   if (error && !data) return <p className="phone-empty">{error}</p>;
   if (!data) return <p className="phone-empty">{t('phoneLoading')}</p>;
   if (open) return <FishDetail engine={engine} code={open} zones={data.zones} onBack={() => setOpen(null)} />;
 
   const total = rate(data.obtained, data.total);
-  const set = (k) => (e) => { sfx.click(); setFilter((f) => ({ ...f, [k]: e.target.value })); };
   return (
     <div className="fishdex">
       <div className="fishdex-rate" aria-label={t('fishDexTotalRate', { pct: total.pct })}>
@@ -148,24 +156,7 @@ export function FishDex({ engine }) {
       </div>
       <FishZoneFilters zones={data.zones} value={filter.zone} onChange={(zone) => { sfx.click(); setFilter((f) => ({ ...f, zone })); }} />
       <FishWaterFilters value={filter.water} onChange={(water) => { sfx.click(); setFilter((f) => ({ ...f, water })); }} />
-      <div className="fishdex-filters">
-        <select aria-label={t('fishDexGrade')} value={filter.grade} onChange={set('grade')}>
-          <option value="">{t('fishDexAllGrades')}</option>
-          {GRADES.map((g) => <option key={g} value={g}>{g} {grade(t, g)}</option>)}
-        </select>
-        <select aria-label={t('fishDexKind')} value={filter.kind} onChange={set('kind')}>
-          <option value="">{t('fishDexAllKinds')}</option>
-          {KINDS.map((k) => <option key={k} value={k}>{kind(t, { kind: k })}</option>)}
-        </select>
-        <select aria-label={t('fishDexOwned')} value={filter.owned} onChange={set('owned')}>
-          <option value="all">{t('fishDexOwnedAll')}</option>
-          <option value="yes">{t('fishDexOwnedYes')}</option>
-          <option value="no">{t('fishDexOwnedNo')}</option>
-        </select>
-        <select aria-label={t('fishDexSort')} value={sort} onChange={(e) => { sfx.click(); setSort(e.target.value); }}>
-          {SORTS.map((s) => <option key={s.id} value={s.id}>{lbl(t, `fishDexSort_${s.id}`, s.label)}</option>)}
-        </select>
-      </div>
+      <FishCatchFilters value={filter.owned} onChange={(owned) => { sfx.click(); setFilter((f) => ({ ...f, owned })); }} />
       <small role="status" aria-live="polite">{t('fishDexSpecies', { count: shown.length })}</small>
       {!shown.length && <p className="phone-empty">{t('fishDexNoMatch')}</p>}
       <div className="fishdex-grid" role="list" aria-label={t('fishDexList')}>
@@ -194,7 +185,7 @@ export function FishDex({ engine }) {
 // toLocaleString() 기본값과 같은 날짜 · 시각 칸
 const FULL_TIME = { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' };
 
-export function FishDetail({ code, zones, onBack }) {
+export function FishDetail({ engine, code, zones, onBack }) {
   const { language, t, formatDate } = useI18n();
   const [d, setD] = useState(null);
   const [error, setError] = useState(null);
@@ -226,6 +217,8 @@ export function FishDetail({ code, zones, onBack }) {
       {d.sci && <p className="fishdex-sci"><i>{d.sci}</i></p>}
       {d.traits && <p>{d.traits}</p>}
       {d.toxic && <p className="phone-hint">{t('fishDexToxic')}</p>}
+      {d.showcaseCatchId && <button type="button" className="btn" onClick={() => engine?.showFish(d.showcaseCatchId)}>{t('fishDexShowRecord')}</button>}
+      <p className="phone-hint">{t('fishDexRecordHint')}</p>
       <dl className="fishdex-facts">
         <dt>{t('fishDexHabitat')}</dt><dd>{(d.zones || []).map((z) => zones?.[z]?.name || z).join(' · ')} ({water(t, d.water)} · {kind(t, d)})</dd>
         <dt>{t('fishDexRecommended')}</dt><dd>{t('fishDexFrom', { access: access(t, d.minAccess) })}</dd>

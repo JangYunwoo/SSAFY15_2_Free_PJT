@@ -1196,6 +1196,8 @@ export default Object.freeze({
   fishDexKind_CRUSTACEAN: 'Crustaceans',
   fishDexKind_CEPHALOPOD: 'Cephalopods',
   fishDexOwned: 'Caught',
+  fishDexShowRecord: 'Show off fish',
+  fishDexRecordHint: 'Catch history and best length remain after selling. Display sold catch records in your home aquarium.',
   fishDexOwnedAll: 'All',
   fishDexOwnedYes: 'Caught',
   fishDexOwnedNo: 'Not caught',
