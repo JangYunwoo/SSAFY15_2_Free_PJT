@@ -1,0 +1,118 @@
+{
+  "at": "2026-11-12T11:00:54.843Z",
+  "base": "isolated-local",
+  "rounds": [
+    {
+      "round": 1,
+      "results": [
+        {
+          "name": "신일",
+          "at": 30,
+          "decisionId": null,
+          "ai": null,
+          "valid": null,
+          "coins": null,
+          "experienceKeys": null,
+          "skipped": "GOAL_DONE"
+        },
+        {
+          "name": "세연",
+          "at": 16475,
+          "decisionId": 11,
+          "ai": "BUY_PROPERTY",
+          "valid": false,
+          "coins": 5464,
+          "experienceKeys": [
+            "fc2156f5-926b-4f18-98ff-097914371e95",
+            "90d12428-151f-4cbc-9e6f-90af4fc27f3f",
+            "5552eb2b-c54a-4c3c-b155-f66ebfb4a0af",
+            "81af12de-3058-45ee-928f-ee0746fd21f8"
+          ],
+          "skipped": null
+        },
+        {
+          "name": "진우",
+          "at": 40195,
+          "decisionId": 12,
+          "ai": "BUY_PROPERTY",
+          "valid": false,
+          "coins": 7042,
+          "experienceKeys": [
+            "7d26c09b-16eb-4a54-a3ee-8494f1e6cc65",
+            "23c2500b-bdbf-4f6f-a952-092b40bd72a4",
+            "e6cabd76-ae97-4851-b8a4-beeb4dc4e088",
+            "3941f8e8-0890-4392-a471-05daa678d016"
+          ],
+          "skipped": null
+        }
+      ],
+      "scheduler": {
+        "active": [],
+        "waiting": [],
+        "granted": 3,
+        "superseded": 0,
+        "expired": 0,
+        "budget": 0,
+        "maxActive": 1
+      }
+    },
+    {
+      "round": 2,
+      "results": [
+        {
+          "name": "신일",
+          "at": 0,
+          "decisionId": null,
+          "ai": null,
+          "valid": null,
+          "coins": null,
+          "experienceKeys": null,
+          "skipped": "GOAL_DONE"
+        },
+        {
+          "name": "세연",
+          "at": 24178,
+          "decisionId": 13,
+          "ai": "BUY_PROPERTY",
+          "valid": false,
+          "coins": 5464,
+          "experienceKeys": [
+            "fc2156f5-926b-4f18-98ff-097914371e95",
+            "90d12428-151f-4cbc-9e6f-90af4fc27f3f",
+            "5552eb2b-c54a-4c3c-b155-f66ebfb4a0af",
+            "81af12de-3058-45ee-928f-ee0746fd21f8"
+          ],
+          "skipped": null
+        },
+        {
+          "name": "진우",
+          "at": 20004,
+          "decisionId": null,
+          "ai": null,
+          "valid": null,
+          "coins": null,
+          "experienceKeys": null,
+          "skipped": "EXPIRED"
+        }
+      ],
+      "scheduler": {
+        "active": [],
+        "waiting": [],
+        "granted": 4,
+        "superseded": 0,
+        "expired": 1,
+        "budget": 0,
+        "maxActive": 1
+      }
+    }
+  ],
+  "logs": [
+    "2026-11-12T10:59:50.499Z [신일] Shadow: 이미 집을 마련함 (목표 완료) → 모델 판단 없이 규칙 생활",
+    "2026-11-12T10:59:50.500Z [세연] Shadow: 판단 차례 30ms 기다림 (다른 시민 판단 중)",
+    "2026-11-12T11:00:06.945Z [세연] Shadow: 규칙 WORK · AI BUY_PROPERTY (REASON_MISMATCH) · 실행은 규칙 · 16347ms · v18",
+    "2026-11-12T11:00:06.945Z [진우] Shadow: 판단 차례 16474ms 기다림 (다른 시민 판단 중)",
+    "2026-11-12T11:00:30.665Z [진우] Shadow: 규칙 WORK · AI BUY_PROPERTY (REASON_MISMATCH) · 실행은 규칙 · 23639ms · v17",
+    "2026-11-12T11:00:50.669Z [진우] Shadow: 판단 차례 없음 (EXPIRED) → 규칙 그대로",
+    "2026-11-12T11:00:54.843Z [세연] Shadow: 규칙 WORK · AI BUY_PROPERTY (REASON_MISMATCH) · 실행은 규칙 · 24111ms · v18"
+  ]
+}

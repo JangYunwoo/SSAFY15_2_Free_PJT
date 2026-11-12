@@ -18,7 +18,7 @@ export const PLAN_SLOT_CODES = Object.freeze(['SUPERSEDED', 'EXPIRED', 'BUDGET_I
 /** 기본값과 근거 (문서 6절): 서버 Planner 관문 동시 1 · 시민마다 분당 6 · 전체 분당 30 · Planner 시간 제한 15초(relay) / 20초(Shadow) */
 export const PLAN_DEFAULTS = Object.freeze({
   maxConcurrent: 1,
-  maxWaitMs: 20_000,             // 대기 만료 = Shadow 판단 시간 제한(SHADOW_TIMEOUT_MS)과 같게: 그보다 오래 기다린 요청은 낡은 판단
+  maxWaitMs: 45_000,             // 대기 만료: 세 시민 격리 실측 판단 한 번 4~20초(처음 로딩 19.5초) → 앞 판단 둘을 기다릴 만큼. 20초로는 세 번째가 만료됐다
   minIntervalMs: 30_000,         // 시민별 최소 간격: 판단 경계는 보통 몇 분 — 짧은 실패 반복만 막는다
   perCitizenHourly: 60,          // 서버 시민 분당 6 보다 훨씬 아래 (판단 1번 = 모델 1~2번)
   totalHourly: 150,              // 세 시민 × 60 보다 조금 아래 · 서버 전체 분당 30 보다 훨씬 아래

@@ -148,10 +148,21 @@ export function ollamaClient({ base = DEFAULT_BASE, model, timeoutMs = TIMEOUT_M
         return text;
       } catch (e) {
         if (e.name === 'AbortError') throw Object.assign(new Error('timeout'), { code: 'MODEL_TIMEOUT' });
+        // 세 시민 격리 확인에서 발견: 연결 거절 · 끊김(fetch 실패)이 MODEL_ERROR(모델 답 오류)로 세어져 3번 실패 뒤에야 끊김으로 봤다.
+        // 네트워크 실패는 연결 실패(MODEL_UNAVAILABLE)로 — ModelLink 가 바로 끊김 · 백오프로 다루고, 모델 출력 오류와 섞지 않는다
+        if (!e.code && isNetworkError(e)) throw Object.assign(e, { code: 'MODEL_UNAVAILABLE' });
         throw Object.assign(e, { code: e.code ?? 'MODEL_ERROR' });
       } finally { clearTimeout(timer); }
     },
   };
+}
+
+/** fetch 의 네트워크 실패 (응답 자체가 없음): 연결 거절 · 끊김 · DNS · 소켓 */
+export function isNetworkError(e) {
+  const cause = e?.cause ?? {};
+  const code = String(cause.code ?? e?.errno ?? '');
+  return (e?.name === 'TypeError' && /fetch failed|network|terminated/i.test(String(e?.message)))
+    || /^(ECONNREFUSED|ECONNRESET|EPIPE|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|UND_ERR_SOCKET|UND_ERR_CONNECT_TIMEOUT|UND_ERR_CLOSED)$/.test(code);
 }
 
 /** 같은 모델 서버로 가는 요청 줄 (주소별 하나). 앞 요청이 실패해도 다음 요청은 돈다 */

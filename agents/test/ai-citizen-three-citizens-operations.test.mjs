@@ -242,3 +242,20 @@ test('판단 차례를 못 받으면(예산 · 만료) 규칙 그대로 · 기�
   assert.equal(model.calls, 3);
   assert.ok(Object.values(obs).every((o) => o.lastSlotCode === 'BUDGET_INTERVAL' && o.stats.failed === 0 && o.link.ready()));
 });
+
+test('연결 장애 분류: Ollama 연결 거절 · 끊김(fetch 실패)은 MODEL_UNAVAILABLE (바로 끊김 처리), HTTP 오류 응답은 MODEL_ERROR', async () => {
+  const { ollamaClient, isNetworkError } = await import('../ai-citizen/local-model.mjs');
+  const refused = Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } });
+  const reset = Object.assign(new TypeError('fetch failed'), { cause: { code: 'UND_ERR_SOCKET' } });
+  assert.equal(isNetworkError(refused), true);
+  assert.equal(isNetworkError(reset), true);
+  assert.equal(isNetworkError(new Error('JSON 깨짐')), false);
+  const down = ollamaClient({ base: 'http://127.0.0.1:1', model: 'qwen3:8b', fetchImpl: async () => { throw refused; } });
+  await assert.rejects(down.chatNow([]), { code: 'MODEL_UNAVAILABLE' });
+  const http500 = ollamaClient({ base: 'http://127.0.0.1:1', model: 'qwen3:8b', fetchImpl: async () => ({ ok: false, status: 500 }) });
+  await assert.rejects(http500.chatNow([]), { code: 'MODEL_ERROR' });
+  // ModelLink: 연결 실패 한 번이면 바로 끊김 (모델 오류는 3번)
+  const link = new ModelLink({ client: { model: 'q', chat: async () => { throw Object.assign(new Error('x'), { code: 'MODEL_UNAVAILABLE' }); } }, deadlineMs: 1000 });
+  await assert.rejects(link.chat([]));
+  assert.equal(link.ready(), false);
+});
