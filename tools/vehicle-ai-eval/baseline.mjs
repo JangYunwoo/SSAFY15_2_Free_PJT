@@ -8,7 +8,7 @@
 //  node tools/vehicle-ai-eval/baseline.mjs summarize --manifest m.json --runs a.json,b.json --out-dir <evidence>
 //        [--gpu gpu.jsonl] [--reviews r1.json,r2.csv] [--env environment.json]
 //  node tools/vehicle-ai-eval/baseline.mjs review-template --manifest m.json --out human-review-template.json
-//  node tools/vehicle-ai-eval/baseline.mjs review-board --manifest m.json --raw raw-results.json --images <dir> --glb <dir>
+//  node tools/vehicle-ai-eval/baseline.mjs review-board --manifest m.json --raw raw-results.json --images <dir[,dir]> --glb <dir>
 //        [--thumbs <dir>] --out <board dir (Git 밖)> [--three frontend/node_modules/three] [--serve 8765]
 //
 //  실제 GPU 실행은 tools/hunyuan-e2e.mjs (--manifest <기준선 manifest> --mode ...). 이 CLI 는 그 결과를 모드별로 집계한다.
@@ -22,7 +22,7 @@ import { basename, dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   ACCEPTANCE, CRITICAL_DEFECTS, MODEL, MODES, REVIEW_CSV_COLUMNS, REVIEW_QUESTIONS, aggregateReviews, collectRows, gpuWindow,
-  judgeMode, parseGpuSamples, parseReviewCsv, summarizeByMode, validateManifest, validateReview,
+  judgeMode, modeMetrics, parseGpuSamples, parseReviewCsv, summarizeByMode, validateManifest, validateReview,
 } from './baseline-lib.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -186,6 +186,9 @@ function cmdSummarize() {
   }
   const review = reviewFiles.length ? aggregateReviews(reviewFiles, manifest) : null;
   const byMode = summarizeByMode(manifest, rows);
+  // 모드 × 출처 (합성과 실제 데이터를 한 숫자로 섞어 읽지 않게)
+  const bySource = Object.fromEntries(MODES.map((m) => [m, Object.fromEntries([...new Set(manifest.samples.filter((s) => s.mode === m).map((s) => s.source))]
+    .map((src) => [src, modeMetrics(manifest.samples.filter((s) => s.mode === m && s.source === src), rows)]))]));
   const verdicts = Object.fromEntries(MODES.map((m) => [m, judgeMode(byMode[m], review?.byMode[m] ?? null)]));
   const gpuByMode = Object.fromEntries(MODES.map((m) => {
     const g = rows.filter((r) => r.mode === m && r.gpu);
@@ -210,7 +213,7 @@ function cmdSummarize() {
       return [m, { samples: s.length, targetEligible: s.filter((x) => x.targetEligible !== false).length, byDifficulty: by('difficulty'), bySource: by('source'),
         multiView: s.filter((x) => Object.keys(x.views).length > 1).length }];
     })),
-    byMode, gpuByMode, excludedRows: excluded.length, excludedReasons: excluded.reduce((o, e) => ((o[e.reason] = (o[e.reason] ?? 0) + 1), o), {}),
+    byMode, bySource, gpuByMode, excludedRows: excluded.length, excludedReasons: excluded.reduce((o, e) => ((o[e.reason] = (o[e.reason] ?? 0) + 1), o), {}),
     humanReview: review ? { raters: review.raters, byMode: review.byMode, errors: reviewErrors } : { raters: [], byMode: null, errors: reviewErrors, status: 'NOT_MEASURED' },
     verdicts,
   };
@@ -251,10 +254,15 @@ function cmdSummarize() {
   rowMd('휠 마스크 ok (모델 본체 중)', (x) => pctText(x.wheelMaskOk));
   rowMd('품질 실패 사유 (fallback)', (x) => objText(x.qualityFailureReasons));
   rowMd('오류 코드 (실패)', (x) => objText(x.errorCodes));
-  rowMd('실패 입력 거절', (x) => `${x.failureInputs.correctlyRejected}/${x.failureInputs.measured} ${objText(x.failureInputs.errorCodes)}`);
+  rowMd('실패 입력 거절', (x) => `${x.failureInputs.correctlyRejected}/${x.failureInputs.measured} ${objText(x.failureInputs.errorCodes)}${x.failureInputs.wronglyAccepted.length ? ` · **잘못 통과: ${x.failureInputs.wronglyAccepted.join(', ')}**` : ''}`);
   rowMd('GPU 최대 메모리 / 평균 사용률 (GPU 전체)', (_x, m) => (gpuByMode[m] ? `${gpuByMode[m].maxMemUsedMiB} MiB / ${gpuByMode[m].avgUtilPct}%` : '미측정'));
   rowMd('사람 평가', (_x, m) => (review?.byMode[m]?.ratedSamples ? `${review.byMode[m].ratedSamples}건 · 평균 ${review.byMode[m].meanOverall}` : '미측정'));
   rowMd('**합격선 판정**', (_x, m) => `**${verdicts[m].verdict}**`);
+  md.push('', '## 모드 × 출처', '', '| 모드 | 출처 | 샘플 | 서비스 성공 | Hunyuan 본체 | 템플릿 fallback | warm p50 / p95 (s) | 품질 실패 사유 | 실패 입력 |',
+    '|---|---|---:|---|---|---|---|---|---|');
+  for (const m of MODES) for (const [src, x] of Object.entries(bySource[m])) {
+    md.push(`| ${m} | ${src} | ${x.samples} | ${pctText(x.serviceSuccess)} | ${pctText(x.hunyuanBody)} | ${pctText(x.templateFallback)} | ${x.warmSec.p50 ?? '-'} / ${x.warmSec.p95 ?? '-'} | ${objText(x.qualityFailureReasons)} | ${x.failureInputs.measured ? `${x.failureInputs.correctlyRejected}/${x.failureInputs.measured} 거절` : '-'} |`);
+  }
   md.push('', '## 합격선 항목별', '', '| 모드 | 항목 | 상태 | 값 | 기준 |', '|---|---|---|---|---|');
   for (const m of MODES) for (const it of verdicts[m].items) md.push(`| ${m} | ${it.id} | ${it.status} | ${JSON.stringify(it.value)} | ${it.target} |`);
   if (excluded.length) md.push('', `제외한 줄 ${excluded.length}개 (작업 미접수 · fake · provider 불명 · manifest 밖): ${objText(summary.excludedReasons)}`);
@@ -307,7 +315,10 @@ function cmdReviewBoard() {
     if (!s) continue;
     const inputs = Object.entries(s.views).map(([view, f]) => {
       const name = `${s.sampleId}-${view}${extname(f)}`;
-      copyFileSync(join(opts.images, f), join(out, 'inputs', name));
+      // --images 는 쉼표로 여러 폴더 (저장소 루트 · Git 밖 데이터 폴더): 파일이 있는 첫 폴더
+      const root = list(opts.images).find((d) => existsSync(join(d, f)));
+      if (!root) throw new Error(`입력 이미지가 없어요: ${f} (--images ${opts.images})`);
+      copyFileSync(join(root, f), join(out, 'inputs', name));
       return { view, src: `inputs/${name}` };
     });
     const glb = opts.glb && existsSync(join(opts.glb, `${s.sampleId}.glb`)) ? `glb/${s.sampleId}.glb` : null;

@@ -260,6 +260,10 @@ test('CLI: validate · summarize · review-template · review-board 가 파일�
     assert.equal(summary.excludedRows, 1);
     assert.equal(summary.byMode.REALISTIC_PHOTO.hunyuanBody.n, 0);
     assert.equal(summary.verdicts.GAME_DESIGN.verdict, 'INCOMPLETE');
+    // 모드 × 출처 분리: 합성 줄만 있는 실사 모드 (fake p2 는 제외돼 측정 1)
+    assert.deepEqual(Object.keys(summary.bySource.REALISTIC_PHOTO), ['synthetic']);
+    assert.equal(summary.bySource.REALISTIC_PHOTO.synthetic.measured, 1);
+    assert.match(readFileSync(join(dir, 'out', 'summary.md'), 'utf8'), /## 모드 × 출처/);
     for (const f of ['raw-results.json', 'summary.csv', 'summary.md', 'failures/failures.json']) assert.ok(existsSync(join(dir, 'out', f)), f);
     const failures = JSON.parse(readFileSync(join(dir, 'out', 'failures', 'failures.json'), 'utf8')).failures;
     assert.deepEqual(failures.map((f) => [f.sampleId, f.kind]), [['p1', 'TEMPLATE_FALLBACK']]);

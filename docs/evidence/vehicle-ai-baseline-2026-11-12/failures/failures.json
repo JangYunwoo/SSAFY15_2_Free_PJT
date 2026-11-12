@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-11-12T01:54:46.514Z",
+  "generatedAt": "2026-11-12T02:32:10.781Z",
   "failures": [
     {
       "runId": "baseline-run-2",
@@ -25,6 +25,149 @@
         "skipped": "single-view"
       },
       "symmetryError": 0.0131
+    },
+    {
+      "runId": "baseline-run-3",
+      "sampleId": "P-cms-c08",
+      "mode": "REALISTIC_PHOTO",
+      "difficulty": "OUTDOOR",
+      "expected": "pass",
+      "jobId": "c190f154-68ae-406b-ba17-bc8ccc613d58",
+      "status": "SUCCEEDED",
+      "attempts": 0,
+      "errorCode": null,
+      "errorMessage": null,
+      "kind": "TEMPLATE_FALLBACK",
+      "bodySource": "template",
+      "fallbackReason": "MODEL_QUALITY",
+      "qualityFailures": [
+        "TOO_WIDE"
+      ],
+      "viewCheck": {
+        "passed": true,
+        "failures": [],
+        "skipped": "single-view"
+      },
+      "symmetryError": 0.0138
+    },
+    {
+      "runId": "baseline-run-3",
+      "sampleId": "P-cms-c07",
+      "mode": "REALISTIC_PHOTO",
+      "difficulty": "HARD",
+      "expected": "pass",
+      "jobId": "a5a1dbbd-4a78-4b19-bb57-f47cea40f0cf",
+      "status": "SUCCEEDED",
+      "attempts": 0,
+      "errorCode": null,
+      "errorMessage": null,
+      "kind": "TEMPLATE_FALLBACK",
+      "bodySource": "template",
+      "fallbackReason": "MODEL_QUALITY",
+      "qualityFailures": [
+        "OUT_OF_BOUNDS"
+      ],
+      "viewCheck": {
+        "passed": true,
+        "failures": [],
+        "skipped": "single-view"
+      },
+      "symmetryError": 0.0138
+    },
+    {
+      "runId": "baseline-run-3",
+      "sampleId": "G-cms-c09",
+      "mode": "GAME_DESIGN",
+      "difficulty": "DETAILED",
+      "expected": "pass",
+      "jobId": "0d232088-4e28-45d9-8bd8-7c829abdf7fc",
+      "status": "SUCCEEDED",
+      "attempts": 0,
+      "errorCode": null,
+      "errorMessage": null,
+      "kind": "TEMPLATE_FALLBACK",
+      "bodySource": "template",
+      "fallbackReason": "MODEL_QUALITY",
+      "qualityFailures": [
+        "TOO_TALL",
+        "NO_WHEELS"
+      ],
+      "viewCheck": {
+        "passed": true,
+        "failures": [],
+        "skipped": "single-view"
+      },
+      "symmetryError": 0.0138
+    },
+    {
+      "runId": "baseline-run-3",
+      "sampleId": "G-cms-c10",
+      "mode": "GAME_DESIGN",
+      "difficulty": "ROUGH",
+      "expected": "pass",
+      "jobId": "f3126bbb-2032-483c-9e8d-05240bf154ef",
+      "status": "SUCCEEDED",
+      "attempts": 0,
+      "errorCode": null,
+      "errorMessage": null,
+      "kind": "TEMPLATE_FALLBACK",
+      "bodySource": "template",
+      "fallbackReason": "MODEL_QUALITY",
+      "qualityFailures": [
+        "NO_WHEELS"
+      ],
+      "viewCheck": {
+        "passed": true,
+        "failures": [],
+        "skipped": "single-view"
+      },
+      "symmetryError": 0.0138
+    },
+    {
+      "runId": "baseline-run-3",
+      "sampleId": "G-cms-c11",
+      "mode": "GAME_DESIGN",
+      "difficulty": "ROUGH",
+      "expected": "pass",
+      "jobId": "2db540ea-6988-46ef-a6e2-dad5d64ea813",
+      "status": "SUCCEEDED",
+      "attempts": 0,
+      "errorCode": null,
+      "errorMessage": null,
+      "kind": "TEMPLATE_FALLBACK",
+      "bodySource": "template",
+      "fallbackReason": "MODEL_QUALITY",
+      "qualityFailures": [
+        "TOO_TALL"
+      ],
+      "viewCheck": {
+        "passed": true,
+        "failures": [],
+        "skipped": "single-view"
+      },
+      "symmetryError": 0.0138
+    },
+    {
+      "runId": "baseline-run-3",
+      "sampleId": "P-cms-fail-diffcar",
+      "mode": "REALISTIC_PHOTO",
+      "difficulty": "FAILURE_INPUT",
+      "expected": "reject",
+      "jobId": "e4a947bc-2ced-4a2f-9545-3438b62dcedb",
+      "status": "SUCCEEDED",
+      "attempts": 0,
+      "errorCode": null,
+      "errorMessage": null,
+      "kind": "WRONGLY_ACCEPTED",
+      "bodySource": "model",
+      "fallbackReason": null,
+      "qualityFailures": [],
+      "viewCheck": {
+        "passed": true,
+        "failures": [],
+        "skipped": null
+      },
+      "symmetryError": 0.0116
     }
   ]
 }

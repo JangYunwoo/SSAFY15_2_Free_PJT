@@ -1,3 +1,3 @@
 mode,samples,targetEligible,measured,missing,firstTrySuccess,serviceSuccess,hunyuanBody,templateFallback,failure,retried,p50s,p95s,maxs,warmP50s,warmP95s,coldMaxs,glbAvgBytes,avgFaces,glbStructureOk,failureInputsRejected,qualityFailureReasons,errorCodes,verdict
-GAME_DESIGN,5,0,5,0,1,1,0.8,0.2,0,0,49.7,98.3,98.3,47.7,51.5,98.3,931070,36826,1,0/0,"{""TOO_THIN"":1}",{},INCOMPLETE
-REALISTIC_PHOTO,5,0,5,0,1,1,1,0,0,0,51.5,59.9,59.9,51.5,59.9,,961220,40000,1,0/0,{},{},INCOMPLETE
+GAME_DESIGN,8,3,8,0,1,1,0.5,0.5,0,0,49.3,98.3,98.3,49.3,59.6,98.3,825543,32064,1,0/0,"{""TOO_THIN"":1,""TOO_TALL"":2,""NO_WHEELS"":2}",{},INCOMPLETE
+REALISTIC_PHOTO,14,9,14,0,1,1,0.8462,0.1538,0,0,51.3,91,91,47.7,59.9,91,925074,37558,1,0/1,"{""TOO_WIDE"":1,""OUT_OF_BOUNDS"":1}",{},INCOMPLETE

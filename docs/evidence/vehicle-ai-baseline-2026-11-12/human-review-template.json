@@ -160,6 +160,50 @@
     {
       "sampleId": "P-syn-small-car",
       "mode": "REALISTIC_PHOTO"
+    },
+    {
+      "sampleId": "P-cms-c02",
+      "mode": "REALISTIC_PHOTO"
+    },
+    {
+      "sampleId": "P-cms-c04",
+      "mode": "REALISTIC_PHOTO"
+    },
+    {
+      "sampleId": "P-cms-c05",
+      "mode": "REALISTIC_PHOTO"
+    },
+    {
+      "sampleId": "P-cms-c06",
+      "mode": "REALISTIC_PHOTO"
+    },
+    {
+      "sampleId": "P-cms-c08",
+      "mode": "REALISTIC_PHOTO"
+    },
+    {
+      "sampleId": "P-cms-c07",
+      "mode": "REALISTIC_PHOTO"
+    },
+    {
+      "sampleId": "P-cms-s6-04",
+      "mode": "REALISTIC_PHOTO"
+    },
+    {
+      "sampleId": "G-cms-c09",
+      "mode": "GAME_DESIGN"
+    },
+    {
+      "sampleId": "G-cms-c10",
+      "mode": "GAME_DESIGN"
+    },
+    {
+      "sampleId": "G-cms-c11",
+      "mode": "GAME_DESIGN"
+    },
+    {
+      "sampleId": "P-cms-pair-nash600",
+      "mode": "REALISTIC_PHOTO"
     }
   ]
 }
