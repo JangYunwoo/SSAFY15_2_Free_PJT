@@ -33,8 +33,12 @@ export default function ChatBox({ engine }) {
 
   useEffect(() => {
     if (!open) return;
+    const poker = ui.get().casino?.kind === 'poker';
     const timer = setTimeout(() => inputRef.current?.focus(), 0);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      if (poker && ui.get().casino?.kind === 'poker') requestAnimationFrame(() => document.querySelector('#chatBox button')?.focus());
+    };
   }, [open]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   useEffect(() => {
@@ -89,6 +93,12 @@ export default function ChatBox({ engine }) {
 
   return (
     <div id="chatBox" className={open ? 'open' : ''} onKeyDown={(e) => {
+      if (e.key === 'Tab' && ui.get().casino?.kind === 'poker') {
+        const chatControls = [...e.currentTarget.querySelectorAll('button:not(:disabled),input:not(:disabled),[tabindex="0"]')].filter(el => el.getClientRects().length);
+        const pokerControls = [...document.querySelectorAll('.poker-friends button:not(:disabled),.poker-friends input:not(:disabled),.poker-friends summary,.poker-friends [tabindex="0"]')].filter(el => el.getClientRects().length);
+        if (!e.shiftKey && document.activeElement === chatControls.at(-1) && pokerControls.length) { e.preventDefault(); pokerControls[0].focus(); }
+        else if (e.shiftKey && document.activeElement === chatControls[0] && pokerControls.length) { e.preventDefault(); pokerControls.at(-1).focus(); }
+      }
       if (!open) return;
       e.stopPropagation();
       if (e.key === 'Escape' && !e.defaultPrevented && !e.nativeEvent.isComposing) {
