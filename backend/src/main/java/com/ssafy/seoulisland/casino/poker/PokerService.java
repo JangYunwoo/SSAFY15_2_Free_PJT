@@ -137,7 +137,24 @@ public class PokerService implements RoomDrain.Part {
     }
     public synchronized Object settings(PlayerPrincipal me,UUID id,String name,Integer rounds,Integer buyIn){
         PokerTable r=room(id);PokerTable.require(rounds!=null&&buyIn!=null,"방 설정을 확인해 주세요");
-        r.scheduleSettings(me.playerId(),name,rounds,buyIn,System.currentTimeMillis());return state(me,id);
+        r.validateSettings(me.playerId(),name,rounds,buyIn);
+        long now=System.currentTimeMillis();
+        if(r.roundInSet==0&&!r.setComplete){
+            PokerTable.require(!r.confirming&&r.seats.stream().noneMatch(p->p.settling||p.left&&p.escrow!=null),"정산 중이에요. 잠시 뒤 다시 시도해 주세요");
+            if(escrow!=null&&r.stack!=buyIn){
+                Map<String,Integer> previous=new LinkedHashMap<>();List<CasinoEscrow.Reservation> replacements=new ArrayList<>();
+                for(var p:r.seats)if(!p.left&&!p.bot){
+                    PokerTable.require(p.escrow!=null,"참가 금액을 확인해 주세요");
+                    previous.put(p.escrow,p.chips);replacements.add(new CasinoEscrow.Reservation(r.id,p.id,UUID.randomUUID(),buyIn));
+                }
+                escrow.replacePokerCoinSet(previous,replacements);
+                for(var reservation:replacements){var p=r.member(reservation.player());p.session=reservation.session();p.escrow=CasinoEscrow.key(r.id,p.id,p.session);}
+            }
+            r.name=name.strip();r.rounds=rounds;r.stack=buyIn;r.nextSettings=null;
+            for(var p:r.seats)if(!p.left){p.chips=buyIn;p.confirmed=buyIn;}
+            r.touch(now);
+        }else r.scheduleSettings(me.playerId(),name,rounds,buyIn,now);
+        return state(me,id);
     }
     public synchronized Object action(PlayerPrincipal me,UUID id,long revision,String kind,Integer amount){
         PokerTable r=room(id);r.member(me.playerId());long now=System.currentTimeMillis();r.tick(now);sync(r);

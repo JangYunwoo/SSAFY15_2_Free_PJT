@@ -65,9 +65,9 @@ class PokerControllerTest {
         request(watcher,post(path+"/settings").contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isConflict());
         request(host,post(path+"/settings").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"오류\",\"rounds\":2,\"buyIn\":500}")).andExpect(status().isConflict());
         var changed=body(request(host,post(path+"/settings").contentType(MediaType.APPLICATION_JSON).content(payload)));
-        assertThat(changed.path("name").asText()).isEqualTo("기존");assertThat(changed.path("buyIn").asInt()).isEqualTo(200);
-        assertThat(body(request(guest,get(path))).path("nextSettings").path("buyIn").asInt()).isEqualTo(500);
-        assertThat(body(request(watcher,get(path))).path("nextSettings").path("rounds").asInt()).isEqualTo(5);
+        assertThat(changed.path("name").asText()).isEqualTo("다음");assertThat(changed.path("buyIn").asInt()).isEqualTo(500);
+        assertThat(body(request(guest,get(path))).path("buyIn").asInt()).isEqualTo(500);
+        assertThat(body(request(watcher,get(path))).path("rounds").asInt()).isEqualTo(5);
     }
     @Test void twoAccountsShareBoardButOnlyOwnHoleCardsAndServerTurnAcceptsActions() throws Exception {
         var a=player();var b=player();String root="/api/v1/casino/poker";

@@ -4327,6 +4327,7 @@ export default Object.freeze({
   miniDuckboatExtraMulti: '#{rank} / {boats} boats · {people} players',
 
   casinoFriendsRooms: "Room list",
+  pokerSettingsSaveNow: "Apply changes",
   pokerSettingsTitle: "Room settings",
   pokerSettingsAfterSet: "Changes apply after the current set is settled.",
   pokerSettingsSave: "Schedule changes",
