@@ -5,6 +5,8 @@ import { pokerSeatView } from '../game/pokerSeatView.js';
 import { BoardSlots, CardroomHand, ChipTransfer } from './cardroom/LiveCards.jsx';
 import { cardroomSeats } from './cardroom/motion.js';
 import CasinoExchangeButton from './CasinoExchangeButton.jsx';
+import SpecularButton from './SpecularButton.jsx';
+import { useUi } from '../game/ui.js';
 import PokerRoomChat from './PokerRoomChat.jsx';
 import PokerLobby from './PokerLobby.jsx';
 import PokerWinner from './PokerWinner.jsx';
@@ -13,6 +15,8 @@ import { POKER_RANK_EXAMPLES, pokerRankCardsText } from '../game/pokerRankExampl
 
 export default function PokerTableView({ room, rooms, name, setName, rounds, setRounds, buyIn, setBuyIn, amount, setAmount, multiplier, setMultiplier, busy, loading, error, perform, act, accept, engine, onBackToGames, backToGames }) {
   useI18n();
+  const chipBalance = useUi(state => state.casinoChips);
+  const chipText = chipBalance == null ? '—' : chipBalance.toLocaleString();
   const STREETS = { preflop: i18n.t('casinoFriendsPreflop'), flop: i18n.t('casinoFriendsFlop'), turn: i18n.t('casinoFriendsTurn'), river: i18n.t('casinoFriendsRiver') };
   const [help, setHelp] = useState(false), [settingsOpen, setSettingsOpen] = useState(false), helpButton = useRef(null), panel = useRef(null);
   useEffect(() => {
@@ -37,7 +41,7 @@ export default function PokerTableView({ room, rooms, name, setName, rounds, set
     }
   };
   return <><div id="casinoScrim" aria-hidden="true" /><section ref={panel} className="poker-panel casino-enamel-ui cardroom-panel poker-friends" data-spectating={room?.spectating || undefined} role="dialog" aria-modal="true" aria-label={i18n.t('casinoFriendsAria')} onKeyDown={onKeyDown}>
-    <header className="poker-header"><div><small>CRIMSON CASINO · CARD ROOM</small><h2>{i18n.t('casinoFriendsTitle')}</h2></div><div className="poker-header-buttons"><CasinoExchangeButton engine={engine} />{room && host && <button type="button" className="poker-settings-trigger" aria-label={i18n.t('pokerSettingsTitle')} disabled={busy} onClick={() => setSettingsOpen(true)}>⚙</button>}<button ref={helpButton} type="button" aria-expanded={help} onClick={() => setHelp(value => !value)}>{i18n.t('casinoFriendsHelp')}</button>{onBackToGames && <button type="button" disabled={busy} onClick={backToGames}>{i18n.t('casinoFriendsGames')}</button>}<button type="button" className="poker-close" onClick={() => engine?.closeCasino()} aria-label={i18n.t('casinoFriendsClose')}>×</button></div></header>
+    <header className="poker-header"><div><small>CRIMSON CASINO · CARD ROOM</small><h2>{i18n.t('casinoFriendsTitle')}</h2></div><div className="poker-header-buttons"><CasinoExchangeButton engine={engine} renderTrigger={({ trigger, disabled, open }) => <SpecularButton buttonRef={trigger} disabled={disabled} onClick={open} className="poker-chip-wallet casino-quick-exchange-trigger" aria-label={`${i18n.t('casinoFriendsExchangeAction')} · ${i18n.t('casinoChips')} ${chipText}`} radius={4} lineColor="#f0d28e" baseColor="#77643d" textColor="#ead8ad" tintOpacity={0}><img src="/assets/casino-chip-red-45deg.png" alt="" /><span><small>{i18n.t('casinoChips')}</small><strong>{chipText}</strong></span></SpecularButton>} />{room && host && <button type="button" className="poker-settings-trigger" aria-label={i18n.t('pokerSettingsTitle')} disabled={busy} onClick={() => setSettingsOpen(true)}>⚙</button>}<button ref={helpButton} type="button" aria-expanded={help} onClick={() => setHelp(value => !value)}>{i18n.t('casinoFriendsHelp')}</button>{onBackToGames && <button type="button" disabled={busy} onClick={backToGames}>{i18n.t('casinoFriendsGames')}</button>}<button type="button" className="poker-close" onClick={() => engine?.closeCasino()} aria-label={i18n.t('casinoFriendsClose')}>×</button></div></header>
     {error && <p className="poker-error" role="alert">{error}</p>}
     {!room ? <PokerLobby {...{ rooms, name, setName, rounds, setRounds, buyIn, setBuyIn, busy, loading, error, perform }} /> : <>
       <div className="poker-table-heading"><b title={room.name}>{room.name}</b><span>{room.setComplete ? room.settlementPending ? i18n.t('casinoFriendsSaving') : i18n.t('pokerSettingsNextSet', { rounds: room.rounds, buyIn: (room.buyIn || 100).toLocaleString() }) : <><strong>{room.roundInSet || 0} / {room.rounds || 3}</strong>{i18n.t('casinoFriendsRoundEntry')}{room.buyIn || 100}{i18n.t('casinoFriendsChips')}</>}</span><span>{i18n.t('casinoFriendsWallet')}{Number(room.coinBalance || 0).toLocaleString()}{i18n.t('casinoFriendsChips')}</span></div>

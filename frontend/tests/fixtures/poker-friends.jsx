@@ -6,7 +6,7 @@ import '../../src/styles/style.css';
 
 const names=['나','오현민','타도재욱','서울섬최강의포커플레이어','고양이딜러','금요일의에이스'];
 const wallets={coinBalance:1000000,chipBalance:2400};
-const base={id:'fixture-room',name:'친구들과 반복 플레이하는 홀덤',me:'me',host:'me',solo:false,phase:'playing',rounds:3,buyIn:200,setNumber:1,roundInSet:2,hand:2,street:'turn',revision:1,turn:'me',seconds:21,pot:120,board:[51,33,5,13],coinBalance:1000000,setComplete:false,settlementPending:false,settlements:[],awards:[],myHand:{name:'원 페어',detail:'A',complete:true,cards:[38,51,33,11,5]},actions:{own:true,call:20,check:false,canRaise:true,allin:true,min:40,max:240},message:'내 차례',chat:[{id:'message1',playerId:'p1',sequence:1,name:'오현민',text:'이번엔 좋은 패다 ㅋㅋ',at:1},{id:'message2',playerId:'p2',sequence:2,name:'타도재욱',text:'안 속아!',at:2},{id:'message3',playerId:'me',sequence:3,name:'나',text:'리버까지 가보자!',at:3}],players:names.map((name,i)=>({id:i===0?'me':`p${i}`,name,chips:i===0?240:180-i*10,bet:20,inHand:true,folded:false,left:false,dealer:i===1,cards:i===0?[38,11]:[],lastAction:'call',actionAmount:20,showdownHand:null}))};
+const base={id:'fixture-room',name:'친구들과 반복 플레이하는 홀덤',me:'me',host:'me',solo:false,phase:'playing',rounds:3,buyIn:200,setNumber:1,roundInSet:2,hand:2,street:'turn',revision:1,turn:'me',seconds:21,pot:120,board:[51,33,5,13],coinBalance:1000000,setComplete:false,settlementPending:false,settlements:[],awards:[],myHand:{name:'원 페어',detail:'A',complete:true,cards:[38,51,33,11,5]},actions:{own:true,call:20,check:false,canRaise:true,allin:true,min:40,max:240,minimumBet:2},message:'내 차례',chat:[{id:'message1',playerId:'p1',sequence:1,name:'오현민',text:'이번엔 좋은 패다 ㅋㅋ',at:1},{id:'message2',playerId:'p2',sequence:2,name:'타도재욱',text:'안 속아!',at:2},{id:'message3',playerId:'me',sequence:3,name:'나',text:'리버까지 가보자!',at:3}],players:names.map((name,i)=>({id:i===0?'me':`p${i}`,name,chips:i===0?240:180-i*10,bet:20,inHand:true,folded:false,left:false,dealer:i===1,cards:i===0?[38,11]:[],lastAction:'call',actionAmount:20,showdownHand:null}))};
 let room=structuredClone(base), revision=1, hand=2;
 const lobbyRooms=[{id:"fixture-room",name:"오현민의 포커",count:3,buyIn:200,rounds:3,phase:"waiting",canJoin:true},{id:"r2",name:"가볍게 한 판",count:2,buyIn:100,rounds:1,phase:"waiting",canJoin:true},{id:"r3",name:"오늘은 올인",count:5,buyIn:500,rounds:5,phase:"waiting",canJoin:true},{id:"r4",name:"퇴근 후 홀덤",count:4,buyIn:200,rounds:3,phase:"playing",canJoin:false},{id:"r5",name:"우리끼리 한 테이블",count:6,buyIn:1000,rounds:5,phase:"waiting",canJoin:true}];
 const fixture={requests:[],blocked:[],state:'playing',api:'Fixture responses only; real backend requests are blocked.',setState(state){
@@ -52,7 +52,7 @@ window.fetch=async(input,init={})=>{
   else{fixture.blocked.push(method+' '+path);return new Response(JSON.stringify({message:'Fixture blocks unknown API'}),{status:409});}
   return new Response(result==null?null:JSON.stringify(result),{status:result==null?204:200,headers:{'Content-Type':'application/json'}});
 };
-ui.set({player:{id:'me'},account:{authenticated:true,id:'fixture-account'},casino:{kind:'poker'}});
+ui.set({player:{id:'me'},account:{authenticated:true,id:'fixture-account'},casino:{kind:'poker'},casinoChips:wallets.chipBalance});
 const engine={closeCasino(){},marketWallet(){},openCasinoLounge(){}};
 const hudScale=Number(new URLSearchParams(location.search).get('hudScale'));
 const panel=<PokerPanel engine={engine} onBackToGames={()=>{}} />;

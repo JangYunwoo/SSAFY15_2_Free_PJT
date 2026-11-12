@@ -22,7 +22,8 @@ const compile = (file, returned, bindings) => {
   return new Function('React', 'i18n', 'useI18n', ...Object.keys(bindings), `${transformSync(source, { loader: 'jsx', jsx: 'transform' }).code};return ${returned};`)(React, i18n, () => ({ t: i18n.t }), ...Object.values(bindings));
 };
 const createCalls = [], common = { useEffect() {}, useRef: () => ({ current: null }), useState: value => [value, () => {}], pokerApi: { create: (...args) => createCalls.push(args) } };
-const View = compile('PokerTableView', 'PokerTableView', { ...common, POKER_RANK_EXAMPLES, pokerRankCardsText, pokerSeatView, BoardSlots: 'Board', CardroomHand: 'Hand', CardroomChip: 'Chips', ChipTransfer: 'Transfer', cardroomSeats, CasinoExchangeButton: 'Exchange', PokerRoomChat: 'Chat', PokerLobby: 'Lobby', PokerWinner: 'Winner', PokerSettingsDialog: 'Settings' });
+let casinoChips = null;
+const View = compile('PokerTableView', 'PokerTableView', { ...common, useUi: selector => selector({ casinoChips }), SpecularButton: 'Wallet', POKER_RANK_EXAMPLES, pokerRankCardsText, pokerSeatView, BoardSlots: 'Board', CardroomHand: 'Hand', CardroomChip: 'Chips', ChipTransfer: 'Transfer', cardroomSeats, CasinoExchangeButton: 'Exchange', PokerRoomChat: 'Chat', PokerLobby: 'Lobby', PokerWinner: 'Winner', PokerSettingsDialog: 'Settings' });
 const { filterPokerRooms } = compile('PokerLobby', '{filterPokerRooms}', {});
 const { pokerWinners } = compile('PokerWinner', '{pokerWinners}', {});
 const nodes = element => !element || typeof element !== 'object' ? [] : [element, ...React.Children.toArray(element.props?.children).flatMap(nodes)];
@@ -49,6 +50,17 @@ test('holdem displays the nyang wallet and nyang buy-in', () => {
   assert.doesNotMatch(text(heading), /99냥/);
   assert.ok(nodes(tree).some(node => node.props.className === 'coin poker-pot-coin'));
   assert.match(text(nodes(tree).find(node => node.props.className === 'poker-pot')), /20 냥/);
+});
+test('poker chip wallet opens exchange and reflects current chip balance', () => {
+  let opened = false;
+  casinoChips = 96772;
+  const renderWallet = () => nodes(View({ ...props(), room: room() })).find(node => node.type === 'Exchange').props.renderTrigger({ trigger: {}, disabled: false, open: () => { opened = true; } });
+  let wallet = renderWallet();
+  assert.match(text(wallet), /카지노 칩96,772/);
+  assert.match(wallet.props['aria-label'], /칩 교환.*96,772/);
+  wallet.props.onClick(); assert.equal(opened, true);
+  casinoChips = 42; wallet = renderWallet(); assert.match(text(wallet), /카지노 칩42/);
+  casinoChips = null; wallet = renderWallet(); assert.match(text(wallet), /카지노 칩—/);
 });
 test('only the host can open settings and everyone sees pending values', () => {
   const state = { ...room(), nextSettings: { name: '새 방', rounds: 5, buyIn: 500 } };
