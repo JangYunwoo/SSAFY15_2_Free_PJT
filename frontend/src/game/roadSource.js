@@ -18,6 +18,7 @@ import { simplify, rasterizeRoad, segDist } from './roadData.js';
 import { RESIDENCE_LANES, ROAD_PLAN_RESIDENCES as RESIDENCES, residenceLotBounds } from '../data/residences.js'; // 철거한 단독주택 자리도 도로 계획엔 그대로
 import { inRoadCut, STREAM_ROAD_CROSSINGS, FIXED_ROADS, LATE_CUTS, LATE_CLIPS, LATE_MERGES } from '../data/roadCuts.js';
 import { ROSE_TUNNEL } from '../data/roseTunnel.js';
+import { alignSongpaResidentialRoads } from './songpaRoads.js';
 
 // 원본이 바뀌었는지 알아보는 지문 (FNV-1a, 원본 JSON 문자열)
 export function roadsSourceHash(...parts) {
@@ -533,6 +534,7 @@ export function buildFromSource(map, src, { skyway = null, minor = [], residence
   if (!trunkOnly) lateMerge(roads); // 다 만든 뒤 갈림목을 합침 (src/data/roadCuts.js LATE_MERGES)
   if (!trunkOnly) mergeWedges(roads, report);
   if (!trunkOnly) trimStationStubs(roads, map.transport?.stationAnchors || [], report);
+  if (!trunkOnly) alignSongpaResidentialRoads(roads);
   // 자르고 꺾은 뒤의 끝점으로 번호·이음 이름을 다시
   roads.forEach((r, i) => { r.points = r.points.map(([x, z]) => [Math.round(x * 1000) / 1000, Math.round(z * 1000) / 1000]); r.id = i; r.from = key(r.points[0]); r.to = key(r.points.at(-1)); });
   return { roads, report };
