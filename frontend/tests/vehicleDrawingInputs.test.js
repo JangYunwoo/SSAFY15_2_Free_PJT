@@ -99,7 +99,8 @@ test('확인창은 두 그림을 보여 주고 AI 실패 시 두 그림으로 �
   assert.match(panel, /loadSide: blobImage\(side\), sideBlob: side/);
   assert.match(panel, /view: lastAiView/);
   assert.match(panel, /URL.revokeObjectURL\(aiAsk.sideUrl\)/);
-  assert.match(panel, /const views = TARGET_VIEWS\[target\];/);
+  // 베타 실제 자동차(사진) 모드만 AI 로 못 만드는 앞모습 한 장을 뺀다. 그 밖은 기존 보는 방향 그대로
+  assert.match(panel, /const views = photo \? TARGET_VIEWS\[target\]\.filter\(supportsAiDrawing\) : TARGET_VIEWS\[target\];/);
   assert.doesNotMatch(panel, /starterRequired|CREATE_STARTER_VEHICLE/, '옛 메인 스토리 첫 차 강제(앞+옆)는 없음');
 });
 
