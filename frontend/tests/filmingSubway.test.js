@@ -23,6 +23,9 @@ test('촬영은 기존 방향으로 시청역에 들어오며 카메라만 분�
   windowPanel.position.x = 0.75;
   windowPanel.userData.filmingSidePanel = true;
   cars[1].add(windowPanel);
+  const oldWindowRim = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.035, 6, 20), new THREE.MeshBasicMaterial());
+  oldWindowRim.position.x = 0.75;
+  cars[1].add(oldWindowRim);
   let restored = false;
   const railway = {
     trains: [{ cars }],
@@ -42,7 +45,17 @@ test('촬영은 기존 방향으로 시청역에 들어오며 카메라만 분�
   assert.equal(player.visible, false);
   assert.equal(shell.visible, false);
   assert.equal(windowPanel.visible, false);
+  assert.equal(oldWindowRim.visible, false);
+  const filmingPanels = [];
+  cars[1].traverse((object) => { if (object.geometry?.type === 'ShapeGeometry') filmingPanels.push(object); });
+  assert.equal(filmingPanels.length, 2, '객실 벽과 창틀을 따로 그린다');
+  assert.ok(filmingPanels.every((object) => object.geometry.parameters.shapes.holes.length === 1));
   film.resize(4 / 3);
+  film.update(0);
+  const wall = filmingPanels[0];
+  const rayTo = (point) => new THREE.Raycaster(camera.position, cars[1].localToWorld(point).sub(camera.position).normalize());
+  assert.equal(rayTo(new THREE.Vector3(0.69, 1.16, -0.85)).intersectObject(wall).length, 0, '창문 가운데는 밖이 보여야 한다');
+  assert.equal(rayTo(new THREE.Vector3(0.69, 1.16, 0)).intersectObject(wall).length, 1, '창문 바깥은 객실 벽이 보여야 한다');
   film.seek(17);
   assert.equal(film.update(1), false);
   assert.ok(cars[0].position.x < stop);
@@ -59,6 +72,7 @@ test('촬영은 기존 방향으로 시청역에 들어오며 카메라만 분�
   assert.equal(restored, true);
   assert.equal(shell.visible, true);
   assert.equal(windowPanel.visible, true);
+  assert.equal(oldWindowRim.visible, true);
   assert.equal(player.visible, true);
   assert.equal(camera.fov, 46);
   assert.equal(camera.parent, null);

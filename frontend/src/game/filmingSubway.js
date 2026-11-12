@@ -26,6 +26,36 @@ function box(parent, color, size, position) {
   return mesh;
 }
 
+function oval(parent, side, windowZ) {
+  const openingX = -side * windowZ;
+  const opening = (clockwise) => {
+    const path = new THREE.Path();
+    path.absellipse(openingX, 0, 0.44, 0.29, 0, Math.PI * 2, clockwise);
+    return path;
+  };
+  const wallShape = new THREE.Shape();
+  wallShape.moveTo(-1.35, -0.47);
+  wallShape.lineTo(1.35, -0.47);
+  wallShape.lineTo(1.35, 0.47);
+  wallShape.lineTo(-1.35, 0.47);
+  wallShape.closePath();
+  wallShape.holes.push(opening(true));
+  const wall = new THREE.Mesh(new THREE.ShapeGeometry(wallShape, 32), material('#e9dfc5'));
+  wall.material.side = THREE.DoubleSide;
+  wall.position.set(side * 0.69, 1.16, 0);
+  wall.rotation.y = side * Math.PI / 2;
+  parent.add(wall);
+
+  const trimShape = new THREE.Shape();
+  trimShape.absellipse(openingX, 0, 0.485, 0.335, 0, Math.PI * 2, false);
+  trimShape.holes.push(opening(true));
+  const trim = new THREE.Mesh(new THREE.ShapeGeometry(trimShape, 32), material('#c5b27a'));
+  trim.material.side = THREE.DoubleSide;
+  trim.position.set(side * 0.685, 1.16, 0);
+  trim.rotation.y = side * Math.PI / 2;
+  parent.add(trim);
+}
+
 // 실제 world.scene, 실제 Railway.trains 의 차체와 시청역을 촬영한다.
 // 서버 열차 위치는 바꾸지 않는다. 화면에서만 차체를 잠시 선로 위 연출 위치로 옮긴다.
 export function createFilmingSubway({ world, camera, player }) {
@@ -49,7 +79,8 @@ export function createFilmingSubway({ world, camera, player }) {
   const hidden = [];
   car.traverse((object) => {
     if (object.userData.filmingShell || (object.isMesh && object.position.x * side > 0
-      && (object.geometry?.type === 'CircleGeometry' || object.userData.filmingSidePanel))) {
+      && (object.geometry?.type === 'CircleGeometry' || object.geometry?.type === 'TorusGeometry'
+        || object.userData.filmingSidePanel))) {
       hidden.push([object, object.visible]);
       object.visible = false;
     }
@@ -63,6 +94,9 @@ export function createFilmingSubway({ world, camera, player }) {
   box(cab, '#655e57', [1.4, 0.04, 2.7], [0, 0.45, 0]);
   box(cab, '#a4957b', [0.42, 0.15, 0.42], [seatX, 0.64, windowZ]);
   box(cab, '#a4957b', [0.12, 0.48, 0.42], [-side * 0.42, 0.91, windowZ]);
+  box(cab, '#e9dfc5', [1.4, 0.04, 2.7], [0, 1.63, 0]);
+  for (const z of [-1.36, 1.36]) box(cab, '#e9dfc5', [1.4, 1.14, 0.04], [0, 1.04, z]);
+  oval(cab, side, windowZ);
 
   const phone = new THREE.Group();
   world.scene.add(camera); // 카메라 자식 소품도 실제 월드 렌더러가 그리도록 한다.
