@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import PokerPanel from '../../src/components/PokerPanel.jsx';
+import ChatBox from '../../src/components/ChatBox.jsx';
 import { ui } from '../../src/game/ui.js';
 import '../../src/styles/style.css';
 
@@ -53,8 +54,9 @@ window.fetch=async(input,init={})=>{
   else{fixture.blocked.push(method+' '+path);return new Response(JSON.stringify({message:'Fixture blocks unknown API'}),{status:409});}
   return new Response(result==null?null:JSON.stringify(result),{status:result==null?204:200,headers:{'Content-Type':'application/json'}});
 };
-ui.set({player:{id:'me'},account:{authenticated:true,id:'fixture-account'},casino:{kind:'poker'},casinoChips:wallets.chipBalance});
-const engine={closeCasino(){},marketWallet(){},openCasinoLounge(){}};
+ui.set({player:{id:'me'},account:{authenticated:true,id:'fixture-account'},casino:{kind:'poker'},casinoChips:wallets.chipBalance,net:{status:'online'},chat:[{key:'global-1',id:'m1',name:'서울 주민',text:'전체 채팅입니다',at:Date.now(),got:Date.now()}]});
+const engine={closeCasino(){},marketWallet(){},openCasinoLounge(){},openChat(){ui.set({chatOpen:true,chatHidden:false});},closeChat(){ui.set({chatOpen:false});},hideChat(){ui.set({chatOpen:false,chatHidden:true});},say(text){fixture.globalSent=text;},emote(){}};
 const hudScale=Number(new URLSearchParams(location.search).get('hudScale'));
 const panel=<PokerPanel engine={engine} onBackToGames={()=>{}} />;
-createRoot(document.getElementById('root')).render(hudScale ? <section id="hud" style={{'--hud-scale':hudScale}}>{panel}</section> : panel);
+const globalChat=new URLSearchParams(location.search).has('globalChat');
+createRoot(document.getElementById('root')).render(hudScale || globalChat ? <section id="hud" style={{'--hud-scale':hudScale || 1}}>{panel}{globalChat && <ChatBox engine={engine} />}</section> : panel);
