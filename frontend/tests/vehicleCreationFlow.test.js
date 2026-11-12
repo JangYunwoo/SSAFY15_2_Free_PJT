@@ -85,7 +85,7 @@ test('customize card offers the free base car when the player has nothing custom
 
 test('normalizeOptions rejects bad numbers and the modes map to existing garage tabs', () => {
   const n = normalizeOptions({ flowEnabled: true, ai: { available: 1, costCoins: -5, estimatedSeconds: 'x' } });
-  assert.deepEqual(n.ai, { available: false, costCoins: null, estimatedSeconds: null });
+  assert.deepEqual(n.ai, { available: false, costCoins: null, estimatedSeconds: null, v2: { enabled: false, modes: [] } });
   assert.equal(formatDuration(45), '약 45초');
   assert.equal(formatDuration(150), '약 3분');
   assert.equal(formatDuration(null), null);
