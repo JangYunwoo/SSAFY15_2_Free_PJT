@@ -50,6 +50,7 @@ export class BattleClient extends SurvivalClient {
   joinCode(code,{look}={}) { return this.enter('/survival/join',{code:String(code||'').normalize('NFKC').trim().toUpperCase(),look}); }
   setReady(ready) { this.send({t:'ready',ready:!!ready}); }
   setTeam(team) { this.send({t:'team',team:Number(team)}); }
+  setAiFill(count) { this.send({t:'aiFill',count:Number(count)}); }
   chat(text) { const value=Array.from(String(text||'').trim()).slice(0,80).join('');if(value)this.send({t:'chat',text:value}); }
   startRound() { this.send({t:'start'}); }
 }

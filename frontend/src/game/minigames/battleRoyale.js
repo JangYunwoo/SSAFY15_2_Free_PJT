@@ -244,6 +244,7 @@ export class BattleRoyaleGame extends SurvivalGame {
       onRefresh:()=>this.refreshMultiplayer(),onResume:()=>this.enterMultiplayer('resume'),
       onReady:ready=>{if(this.connection==='online')this.client?.setReady(ready);},
       onTeam:team=>{if(this.connection==='online')this.client?.setTeam(team);},
+      onAiFill:count=>{if(this.connection==='online')this.client?.setAiFill(count);},
       onChat:text=>{if(this.connection==='online'&&this.snapshot?.phase==='waiting')this.client?.chat(text);},
       onStart:()=>{if(this.connection==='online')this.client?.startRound();},
       onLeave:()=>this.leaveMultiplayer(),onReconnect:()=>this.reconnectBattle(),onBack:()=>this.openWorkshop(),onEntryEscape:()=>this.multiplayerView?.root?.focus({preventScroll:true})});

@@ -24,7 +24,7 @@ export function battleLobbyModel(room={},connection='online'){
     else if(ready<players.length)startReason='모두 준비되면 방장이 시작을 눌러 주세요.';
     else startReason='모두 준비됐어요. 방장이 시작을 눌러 주세요.';
   }
-  return {id:String(room.id??''),name:String(room.roomName||room.name||(custom?'동글서울 대기실':'빠른 매칭 대기실')),code:String(room.joinCode||room.code||''),visibility:room.visibility||'public',custom,gameMode:room.gameMode==='team'?'team':'solo',players,you,host,me,isHost:host===you,capacity,minPlayers,connected,ready,isOnline,waiting,canReady:isOnline&&waiting&&!!me?.connected,canStart:isOnline&&waiting&&(room.canStart??(players.length>=minPlayers&&connected===players.length&&ready===players.length)),startReason,queueSeconds:Math.max(0,Math.ceil(room.queueIn||0)),graceSeconds:Math.max(0,Number(room.reconnectGraceSeconds)||30)};
+  return {id:String(room.id??''),name:String(room.roomName||room.name||(custom?'동글서울 대기실':'빠른 매칭 대기실')),code:String(room.joinCode||room.code||''),visibility:room.visibility||'public',custom,gameMode:room.gameMode==='team'?'team':'solo',players,you,host,me,isHost:host===you,capacity,minPlayers,connected,ready,isOnline,waiting,canReady:isOnline&&waiting&&!!me?.connected,canStart:isOnline&&waiting&&(room.canStart??(players.length>=minPlayers&&connected===players.length&&ready===players.length)),startReason,aiFill:Math.max(0,Math.min(7,Number(room.aiFill)||0)),maxAiFill:Math.max(0,Math.min(7,capacity-players.filter(p=>!p.bot).length)),queueSeconds:Math.max(0,Math.ceil(room.queueIn||0)),graceSeconds:Math.max(0,Number(room.reconnectGraceSeconds)||30)};
 }
 export function battleConnectionCopy(connection='online',graceSeconds=30){
   if(connection==='online')return {kind:'online',label:'연결됨',detail:'친구들과 같은 경기장에 있어요.'};

@@ -256,6 +256,54 @@ public class BattleService {
     private org.springframework.beans.factory.ObjectProvider<com.ssafy.seoulisland.agent.AgentGameSkill> skills;
     @Autowired(required=false) void gameSkill(org.springframework.beans.factory.ObjectProvider<com.ssafy.seoulisland.agent.AgentGameSkill> skills){this.skills=skills;}
 
+    private com.ssafy.seoulisland.agent.IdleAgentPicker idleAgents;
+    @Autowired(required=false) void idleAgents(com.ssafy.seoulisland.agent.IdleAgentPicker idleAgents){this.idleAgents=idleAgents;}
+    private com.ssafy.seoulisland.mvp.CustomizationService looks;
+    @Autowired(required=false) void looks(com.ssafy.seoulisland.mvp.CustomizationService looks){this.looks=looks;}
+    /** 에이전트가 섬에서 입는 생김새 (사람이 보내는 look 과 같은 정리를 거친다). 없거나 실패하면 null */
+    JsonNode agentLook(UUID agent){
+        if(looks==null)return null;
+        try{JsonNode look=looks.lookOf(agent);return look==null?null:SurvivalService.cleanLook(look);}
+        catch(RuntimeException ex){return null;}
+    }
+    private Map<String,Object> agentSkill(UUID agent){
+        var skill=skills==null?null:skills.getIfAvailable();
+        try{return skill==null?null:skill.battleProfile(agent);}catch(RuntimeException ex){return null;}
+    }
+    /** 이 에이전트가 지금 다른 방에 앉아 있거나 앉을 수 없음 */
+    boolean agentBusy(UUID agent){
+        UUID id=membership.get(agent);if(id==null)return false;
+        BattleMatch r=rooms.get(id);if(r==null)return false;
+        synchronized(r){return r.players.containsKey(agent)&&!r.member(agent).left;}
+    }
+    /** 방장이 AI로 채우기 수를 바꿈 (대기실 메시지 aiFill) */
+    private synchronized void setAiFill(Connection connection,int count){
+        List<UUID> out;
+        synchronized(connection.room){
+            try{out=connection.room.setAiFill(connection.player,count);}
+            catch(IllegalArgumentException ex){send(connection.socket,BattleMatch.map("t","denied","message",ex.getMessage()));return;}
+        }
+        for(UUID agent:out)membership.remove(agent,connection.room.id);
+    }
+    /** 방장이 시작을 누름: AI로 채우기 수만큼 쉬는 에이전트를 실제로 앉힌다 (모자라면 있는 만큼). 시작 검사는 그다음 */
+    synchronized void fillAgents(BattleMatch r,UUID by,long now){
+        int need;
+        synchronized(r){if(!Objects.equals(r.host,by)||rooms.get(r.id)!=r)return;need=r.pendingFill();}
+        if(need<=0||idleAgents==null)return;
+        List<com.ssafy.seoulisland.agent.IdleAgentPicker.Pick> picks;
+        try{picks=idleAgents.pick(need,this::agentUnavailable);}
+        catch(RuntimeException ex){org.slf4j.LoggerFactory.getLogger(BattleService.class).warn("battle ai fill failed: {}",ex.toString());return;}
+        for(var pick:picks){
+            Map<String,Object> skill=agentSkill(pick.playerId());JsonNode look=agentLook(pick.playerId());
+            synchronized(r){
+                if(r.pendingFill()<=0||!r.phase.equals("waiting"))break;
+                r.seatAgent(pick.playerId(),pick.nickname(),skill,look,now).fill=true;membership.put(pick.playerId(),r.id);
+            }
+        }
+    }
+    /** AI로 채우기 후보에서 뺄 에이전트: 이미 방에 있음 */
+    boolean agentUnavailable(UUID agent){return agentBusy(agent);}
+
     /** 사람이 상주 방에 들어옴: 처음 들어온 시각 (시작은 방장인 사람이 직접) */
     private void humanJoined(BattleMatch r,long now){
         if(r.resident&&r.firstHumanAt==0)r.firstHumanAt=now;
@@ -264,10 +312,12 @@ public class BattleService {
     /** 에이전트 한 명을 상주 방에 앉힌다 (빈자리 있는 상주 방 → 없으면 상한 안에서 새 공개 방). 이미 앉아 있으면 그 방 */
     public synchronized Map<String,Object> seatResident(UUID agent,String name){
         UUID existing=membership.get(agent);
-        if(existing!=null){BattleMatch old=rooms.get(existing);if(old!=null&&old.players.containsKey(agent)&&!old.member(agent).left&&!old.phase.equals("finished"))return residentView(old,agent);leave(agent,existing);}
+        if(existing!=null){BattleMatch old=rooms.get(existing);if(old!=null&&old.players.containsKey(agent)&&!old.member(agent).left&&!old.phase.equals("finished")){
+            if(!old.resident)throw new ApiProblem(409,"ARENA_FULL","다른 경기방에 이미 앉아 있어요");
+            return residentView(old,agent);}leave(agent,existing);}
         refuseIfDraining();
         long now=System.currentTimeMillis();
-        Map<String,Object> skill=skills==null||skills.getIfAvailable()==null?null:skills.getIfAvailable().battleProfile(agent);
+        Map<String,Object> skill=agentSkill(agent);JsonNode look=agentLook(agent);
         BattleMatch r=rooms.values().stream().filter(v->{synchronized(v){return v.resident&&v.phase.equals("waiting")&&v.agentSeats()<RESIDENTS_PER_ROOM&&v.players.size()<8;}})
             .min(Comparator.comparingLong(v->v.created)).orElse(null);
         if(r==null){
@@ -277,14 +327,14 @@ public class BattleService {
             r=new BattleMatch(now,new Random());r.manualStart=true;r.gameMode="team";r.resident=true;r.fps=new BattleFpsBridge.Match("garden");
             rooms.put(r.id,r);
         }
-        synchronized(r){r.seatAgent(agent,name,skill,now);membership.put(agent,r.id);return residentView(r,agent);}
+        synchronized(r){r.seatAgent(agent,name,skill,look,now);membership.put(agent,r.id);return residentView(r,agent);}
     }
 
     /** 에이전트가 보는 자기 상주 방 상태 (없으면 null) */
     public Map<String,Object> residentState(UUID agent){
         UUID id=membership.get(agent);BattleMatch r=id==null?null:rooms.get(id);
         if(r==null)return null;
-        synchronized(r){return r.players.containsKey(agent)?residentView(r,agent):null;}
+        synchronized(r){return r.resident&&r.players.containsKey(agent)?residentView(r,agent):null;}
     }
 
     private static Map<String,Object> residentView(BattleMatch r,UUID agent){
@@ -370,6 +420,8 @@ public class BattleService {
         if(m.path("t").asText().equals("leave")){leave(c.player,c.room.id);return;}
         if(m.path("t").asText().equals("chat")){chat(c,m.path("text").asText(""),now);return;}
         if(m.path("t").asText().equals("team")){changeTeam(c,m.path("team").asInt());return;}
+        if(m.path("t").asText().equals("aiFill")){setAiFill(c,m.path("count").asInt(-1));return;}
+        if(m.path("t").asText().equals("start"))fillAgents(c.room,c.player,now);
         synchronized(c.room){try{
             switch(m.path("t").asText()){
                 case "input" -> {if(numericInput(m))c.room.input(c.player,m.path("seq").asLong(-1),SurvivalService.num(m,"x"),SurvivalService.num(m,"z"),SurvivalService.num(m,"yaw"),SurvivalService.num(m,"pitch"),m.path("fire").asBoolean(),m.path("sprint").asBoolean(),m.path("crouch").asBoolean(),m.path("aim").asBoolean(),m.path("autoAmmo").asBoolean(),m.path("prone").asBoolean(),m.path("cancelFire").asBoolean(),now);}
@@ -558,7 +610,11 @@ public class BattleService {
                     r.lastBroadcast+=(now-r.lastBroadcast)/100*100;
                     for(Connection c:connections.values())if(c.room==r)send(c.socket,BattleMatch.map("t","state","room",r.view(c.player,now,false),"resultSaved",resultSaved(r)));
                 }
-                membership.entrySet().removeIf(e->e.getValue().equals(r.id)&&(!r.players.containsKey(e.getKey())||r.players.get(e.getKey()).left));
+                // 사람이 다 나간 보통 대기실: 채우기 에이전트도 내보내 방이 닫히게
+                if(!r.resident&&!r.practice&&r.phase.equals("waiting")&&r.humans()==0&&r.agentSeats()>0)r.players.values().removeIf(p->p.agent);
+                // 끝난 판의 채우기 에이전트는 바로 다른 방에 앉을 수 있게 풀어 준다
+                boolean over=r.phase.equals("finished");
+                membership.entrySet().removeIf(e->e.getValue().equals(r.id)&&(!r.players.containsKey(e.getKey())||r.players.get(e.getKey()).left||over&&r.players.get(e.getKey()).fill));
                 // A-3 6단계: 강제 종료 기록이 저장되면 60초 기다리지 않고 바로 정리
                 boolean adminSettled=r.adminEnd!=null&&state.adminAuditSaved.isDone();
                 boolean emptyPractice=r.practice&&(r.fps==null||!r.phase.equals("playing"))&&r.players.values().stream().noneMatch(p->!p.bot&&!p.left);
