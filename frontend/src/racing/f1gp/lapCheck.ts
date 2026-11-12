@@ -14,6 +14,16 @@ export interface RaceEntry {
   hostPeerId?: string;
   /** 다른 사람 피어 (AI 제외). 이 목록 밖 피어의 랩은 서버가 받지 않는다. */
   peers?: string[];
+  /** AI 자리에 앉힌 에이전트 id (agentDrivers.ts 로 받아 간 것만 서버가 받는다) */
+  agents?: string[];
+}
+
+/** 에이전트 자리의 화면 순위 (판 끝에 방장 · 혼자가 보냄). position 은 그리드 전체 순위, time 은 완주 시간(초). */
+export interface AgentPlace {
+  playerId: string;
+  position: number;
+  finished: boolean;
+  time?: number;
 }
 
 export async function createRace(trackId: string, entry: RaceEntry = {}): Promise<string | null> {
@@ -42,7 +52,7 @@ export function reportLap(raceId: string | undefined, report: LapReport): void {
 }
 
 /** 판 끝 (방장 · 혼자만): 서버가 끝난 시각을 적고 서버 인정 결과를 낸다. 다시 보내도 같은 결과. */
-export function finishRace(raceId: string | null | undefined): void {
+export function finishRace(raceId: string | null | undefined, agents: AgentPlace[] = []): void {
   if (!raceId || !isMember()) return;
-  call('POST', `/racing/f1/races/${raceId}/finish`, null, null, 8000).catch(() => {});
+  call('POST', `/racing/f1/races/${raceId}/finish`, agents.length ? { agents } : null, null, 8000).catch(() => {});
 }
