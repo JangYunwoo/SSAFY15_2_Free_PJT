@@ -102,3 +102,37 @@ DB: `agent_ai_prod_runs` 1행(run → decision 1) · AI 판단 1 · 출처 ai �
 - worker 키는 키별 권한 제한이 없다 (전용 키도 내부 API 전체에 유효) — 연결 문서 5-1 그대로.
 - 실행 ID 확보 뒤 precheck 거절이면 낚시 0번으로 그 실행 ID 가 끝난다 (보수적 선택). 다시 하려면 새 실행 ID 승인.
 - 낚시 도중 서버 · 실행기가 죽으면 그 세션은 기존 Life 회복 규칙을 따른다. AI 쪽은 다시 열리지 않는다.
+
+## 8. 운영 1회 실행 결과 (2026-11-12 12:16~12:33 KST)
+
+| 항목 | 값 |
+|---|---|
+| 머지 · 배포 | !2096 `e8713ca28` (MR 파이프라인 290409 · master 290431 · deploy-ec2 932241 · deploy-agents 932242) → !2100 입력 v4 `0955b66b2` (290729 · 290731 · 933330 · 933331). 백엔드 jar `20261112-105214-e8713ca28`, 실행기 v4 |
+| 실행 ID | `prod-shinil-fish-20261112-01` · 만료 12:45:08 KST (29분) |
+| 바꾼 설정 (비밀 값 없이) | 백엔드 `.env.runtime`: 전용 worker 키 `qwen-citizen` 추가 · `APP_AGENTS_AI_CITIZEN_RELAY_*` · `APP_AGENTS_AI_CITIZEN_PROD_RUN_*` → blue/green 활성화. 실행기 `.env`: `AI_CITIZEN_MODE=ACTIVE` · `production-one-action` · relay · 신일 UUID · 목표 집 · 실행 ID · 만료 → 재시작. 이 PC: 판단 전용 relay.py |
+| 시작 전 신일 | 보유금 2,870 · 물고기 보유 3 (누적 34) · 사는 집 0 · 자산 1(텃밭) · 대출 0 · 목표 long.home ACTIVE · 개별 출근 |
+
+| 시각 (KST) | 사건 |
+|---|---|
+| 12:17:00 | 판단 전용 relay 연결 — 서버 로그 `kind=plan` 만 |
+| 12:17:24 | 실행기 재시작. 다른 시민 5명 `ACTIVE 꺼짐: NOT_TARGET_CITIZEN` |
+| 12:19 ~ 12:28 | 판단 7번 `NO_VALID_ACTION` (모델 호출 없음): 실행기 반복 실패 방지가 낚시를 30분 쉬게 해 둔 상태(`agent_runtime_state.blocked.fishing` → 12:28:33 까지). 앞서 규칙 낚시가 같은 이유로 3번 실패했기 때문 |
+| 12:29:52 | Qwen(입력 v4 · 8.8초): WORK fishing ("목표 집까지 부족한 돈은 2610") → 서버 확보(`agent_ai_prod_runs` 1행, 판단 77569) → precheck READY → 낚시 할 일 (출처 ai) |
+| 12:29:57 | 첫 던지기 `409 FISH_ROD_WORN` (낚싯대 내구도 0) → 세션 종료 0마리 → `ACTIVE 끔: ACTIVE_RUN_USED` |
+| 12:30:12 | 실행기 `.env` 백업 복원 · 재시작 (OFF) |
+| 12:30 | relay 종료 |
+| 12:31 | 백엔드 `.env.runtime` 백업 복원 · 활성화 (전용 키 · 운영 1회 허가 해제) |
+
+- **AI 실행 세션 1** · 세부 게임 API: 던지기 시도 1 (`fishing_rod_attempt_receipts` 1, 거절) · 끌어올리기 0. 행동 기록 `fishing · ai · FAILED · decision 77569` (같은 correlationId).
+- 결과: 물고기 3→3 (새로 잡은 것 0) · 판매 0 · 도감 보상 0 · AI 원장 변화 0. 같은 시간 원장은 규칙 농사의 씨앗 구매 −480 (3건) 뿐 → 보유금 2,870→2,390.
+- 중복: 운영 전체 AI 판단 1 · AI 행동 1 · 실행 ID 확보 1. 재시도 · 새 실행 ID 없음.
+- 다른 시민: 설정 변경 없음 · 모두 스스로 꺼짐 · 실행기 재시작 2번(켤 때 · 끌 때) 뒤 로그인 · lease 인계로 생활 재개. NPC 대화 PC 0 그대로.
+- 끝 상태: 신일 AI OFF · 운영 1회 허가 · 전용 키 해제 · relay 종료 · 운영 ACTIVE 차단 · 개별 출근 유지 · 규칙 생활 재개(12:30 로그인 · 산책 · 전투).
+- 타임라인: 관리자 화면은 못 봄. 판단 기록 · 행동 기록(correlationId)은 서버 DB 로 확인.
+
+**판정: RETRY** — 안전 조건(Qwen 낚시 선택 · 서버 허가 · 세션 정확히 1 · 추가 실행 차단 · 중복 없음 · OFF 복귀)은 운영에서 확인됐지만,
+낚싯대가 닳아 첫 던지기에서 게임이 거절해 **물고기 획득 결과는 확인하지 못했다**.
+
+원인 · 다음에 필요한 것:
+- 스냅샷 · precheck 가 낚싯대 상태를 보지 않는다 → 낚시를 후보로 내밀고 precheck 도 READY. 다음 운영 시험 전에 낚싯대 내구도를 활동 가능 조건에 넣거나(precheck `FISH_ROD_WORN`), 신일의 규칙 생활이 낚싯대를 정상 경로로 마련한 뒤 진행.
+- 실행 ID `prod-shinil-fish-20261112-01` 는 다시 쓸 수 없다. 재시험은 사용자 승인 뒤 새 실행 ID 로.
