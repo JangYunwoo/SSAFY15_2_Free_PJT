@@ -102,8 +102,10 @@ test('six-player view keeps private cards hidden until showdown and mounts centr
 test('next-set start waits for settlement and delegates to the server', () => {
   const state = { ...room(), phase: 'showdown', setComplete: true, settlementPending: true, settlements: [] }, calls = [];
   let tree = View({ ...props(), room: state, act: kind => calls.push(kind) });
+  assert.match(text(nodes(tree).find(node => node.props.className === 'poker-table-heading')), /정산을 저장/);
   assert.equal(nodes(tree).find(node => node.type === 'button' && text(node).includes('새 세트')).props.disabled, true);
   state.settlementPending = false; tree = View({ ...props(), room: state, act: kind => calls.push(kind) });
+  assert.match(text(nodes(tree).find(node => node.props.className === 'poker-table-heading')), /다음 세트 · 3라운드 · 참가 200냥/);
   const start = nodes(tree).find(node => node.type === 'button' && text(node).includes('새 세트')); assert.equal(start.props.disabled, false); start.props.onClick(); assert.deepEqual(calls, ['start']);
 });
 test('server split-pot awards are grouped per winner without turning refunds into wins', () => {
