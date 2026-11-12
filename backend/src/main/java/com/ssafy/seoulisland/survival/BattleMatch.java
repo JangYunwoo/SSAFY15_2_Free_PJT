@@ -139,7 +139,7 @@ final class BattleMatch {
         if(players.containsKey(id)){Fighter p=players.get(id);if(!p.left)return;players.remove(id);}
         Fighter fighter=new Fighter(id,name,null,null,now);fighter.bot=true;fighter.agent=true;fighter.ready=true;fighter.skill=skill;
         if(gameMode.equals("team")){long one=players.values().stream().filter(p->!p.left&&p.team==1).count(),two=players.values().stream().filter(p->!p.left&&p.team==2).count();fighter.team=one<=two?1:2;}
-        players.put(id,fighter);if(host==null)host=id;rosterVersion++;
+        players.put(id,fighter);rosterVersion++; // 에이전트는 방장이 되지 않는다 (방장 = 처음 들어온 사람)
     }
     long humans(){return players.values().stream().filter(p->!p.bot&&!p.left).count();}
     long agentSeats(){return players.values().stream().filter(p->p.agent&&!p.left).count();}
@@ -180,7 +180,8 @@ final class BattleMatch {
         if(phase.equals("waiting")){players.remove(id);if(Objects.equals(host,id)||!players.containsKey(host))host=nextHost();rosterVersion++;}
         else {p.eliminationCause="leave";eliminate(p);resolveDeaths(now);if(Objects.equals(host,id))host=nextHost();}
     }
-    UUID nextHost(){return players.values().stream().filter(p->!p.left&&p.connected()).map(p->p.id).findFirst().orElseGet(()->players.values().stream().filter(p->!p.left).map(p->p.id).findFirst().orElse(null));}
+    /** 다음 방장: 들어온 순서대로 연결된 사람 → 연결이 끊긴 사람. 봇 · 에이전트는 방장이 되지 않는다 (사람이 없으면 null) */
+    UUID nextHost(){return players.values().stream().filter(p->!p.bot&&!p.left&&p.connected()).map(p->p.id).findFirst().orElseGet(()->players.values().stream().filter(p->!p.bot&&!p.left).map(p->p.id).findFirst().orElse(null));}
     synchronized void ready(UUID id,boolean ready){Fighter p=member(id);require(phase.equals("waiting")&&!p.left&&p.connected(),"연결된 대기실에서 준비를 바꿀 수 있어요");if(p.ready!=ready){p.ready=ready;rosterVersion++;}}
     synchronized void team(UUID id,int team){
         Fighter p=member(id);require(gameMode.equals("team"),"팀전에서만 팀을 바꿀 수 있어요");
@@ -220,8 +221,8 @@ final class BattleMatch {
         int minimum=manualStart?2:4;if(players.size()<minimum)return minimum+"명 이상 모이면 시작할 수 있어요";
         if(!teamsReady())return "1팀과 2팀에 최소 1명씩 있어야 시작할 수 있어요";
         if(players.values().stream().anyMatch(p->!p.connected()||p.left))return "참가자의 연결을 기다리고 있어요";
-        if(manualStart&&players.values().stream().anyMatch(p->!p.ready))return "모두 준비를 완료하면 방장이 시작할 수 있어요";
-        return "방장이 경기를 시작할 수 있어요";
+        if(manualStart&&players.values().stream().anyMatch(p->!p.ready))return "모두 준비되면 방장이 시작을 눌러 주세요";
+        return "모두 준비됐어요. 방장이 시작을 눌러 주세요";
     }
     synchronized void start(long now){
         require(canStart(),startReason());
@@ -342,7 +343,7 @@ final class BattleMatch {
         if(fps!=null&&(phase.equals("loading")||phase.equals("countdown"))){
             if(fps.loadingFailed||now>=fps.loadingDeadline||players.values().stream().anyMatch(p->!p.bot&&(p.left||!p.connected()))){
                 phase="waiting";startsAt=0;players.values().removeIf(p->p.left);if(host==null||!players.containsKey(host))host=nextHost();
-                for(Fighter p:players.values()){p.ready=false;p.hp=100;p.alive=true;stop(p);}rosterVersion++;
+                for(Fighter p:players.values()){p.ready=p.agent;p.hp=100;p.alive=true;stop(p);}rosterVersion++;
             }
             return;
         }
@@ -354,7 +355,7 @@ final class BattleMatch {
         }else for(Fighter p:expired)leave(p.id,now);
         int minimum=manualStart?2:4;
         if(phase.equals("countdown")&&(players.values().stream().filter(p->p.connected()&&!p.left).count()<minimum||manualStart&&players.values().stream().anyMatch(p->p.left||!p.connected()||!p.ready))){
-            phase="waiting";startsAt=0;loot.clear();clearBullets();players.values().removeIf(p->p.left);if(host==null||!players.containsKey(host)||!players.get(host).connected())host=nextHost();rosterVersion++;for(Fighter p:players.values()){p.alive=true;p.hp=100;p.ready=false;}return;
+            phase="waiting";startsAt=0;loot.clear();clearBullets();players.values().removeIf(p->p.left);if(host==null||!players.containsKey(host)||!players.get(host).connected())host=nextHost();rosterVersion++;for(Fighter p:players.values()){p.alive=true;p.hp=100;p.ready=p.agent;}return;
         }
         if(phase.equals("countdown")&&now>=startsAt){phase="playing";lastStep=startsAt;}
         if(fps!=null)return;
