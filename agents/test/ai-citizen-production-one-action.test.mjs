@@ -215,3 +215,38 @@ test('Life 는 AI 할 일의 세션 한도(timeoutMs)를 그대로 쓰고 끊지
   assert.equal(seen[1].source, 'rule', '두 번째는 규칙');
   assert.equal(seen.filter((s) => s.source === 'ai').length, 1);
 });
+
+// ---------- 입력 v4: 계획 도구로 후보 좁히기 ----------
+
+test('입력 v4: actions=[WORK] 면 살 수 있어도 구매 후보를 내밀지 않는다 (WORK · REPORT_RESULT 만) · 안 주면 v3 와 같은 후보', async () => {
+  const { buildPlannerInput, modelViewOf, INPUT_SCHEMA } = await import('../ai-citizen/home-planner.mjs');
+  const snapshot = { schema: 'world-state-v2', version: 50, observedAt: new Date(NOW).toISOString(), sourceVersions: { ledger: 30 }, identity: { playerId: SHINIL_ID },
+    presence: { online: true, stale: false, placeId: 'hangang' }, economy: { coins: 6310, debt: { loans: 0, owed: 0 }, homes: 1, residentialHomes: 0 }, content: { cooldowns: {} } };
+  const props = [{ parcelId: TARGET, name: '송파 별빛오피스텔 3401호', propertyClass: 'OFFICETEL', price: 5000, status: 'AVAILABLE', requirements: { blockers: [] } }];
+  const base = { snapshot, properties: props, card: SHINIL, targetHomeId: TARGET, activities: ['fishing'], now: NOW, lastCheck: { worldStateVersion: 50, ledgerVersion: 30 } };
+  const open = buildPlannerInput(base);
+  assert.deepEqual(open.availableActions, ['WORK', 'BUY_PROPERTY', 'REPORT_RESULT']);
+  assert.equal(open.actionLimit, undefined);
+  const limited = buildPlannerInput({ ...base, actions: ['WORK'] });
+  assert.equal(INPUT_SCHEMA, 'home-planner-input-v4');
+  assert.deepEqual(limited.availableActions, ['WORK', 'REPORT_RESULT']);
+  assert.deepEqual(limited.buyCandidates, []);
+  assert.deepEqual(limited.actionLimit, ['REPORT_RESULT', 'WORK']);
+  assert.equal(limited.fallback, null);
+  const view = modelViewOf(limited);
+  assert.deepEqual(view.buyCandidates, []);
+  assert.equal(view.targetHome.buyable, false, '모델에는 목표 집이 살 수 있는 후보로 보이지 않는다');
+  assert.deepEqual(buildPlannerInput({ ...base, actions: ['WORK', 'TAKE_LOAN'] }).availableActions, ['WORK', 'REPORT_RESULT'], '없는 도구는 무시');
+});
+
+test('운영 1회 실행기는 one-action 후보(WORK 만)로 묻는다 — 보유금이 집값보다 많아도 모델 입력에 구매 후보 없음', async () => {
+  const server = gameServer({ coins: 6310 });
+  let seen = null;
+  const model = fakeModel((v) => { seen = v; return plan('WORK', { activity: 'fishing' }, '돈은 충분하지만 지금은 낚시로 물고기를 모은다'); });
+  const ctl = controller(server, model);
+  const task = await ctl.choose(RULE);
+  assert.deepEqual(seen.availableActions, ['WORK', 'REPORT_RESULT']);
+  assert.deepEqual(seen.buyCandidates, []);
+  assert.equal(task.pick, 'fishing');
+  assert.equal(server.aiDecisions()[0].shadow.inputSchema, 'home-planner-input-v4');
+});
