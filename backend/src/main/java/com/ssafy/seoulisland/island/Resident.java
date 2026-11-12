@@ -34,6 +34,10 @@ final class Resident {
     boolean riderHidden;
     /** hello.skip 에 "fishing": 다른 사람 낚시 단계 중계를 받지 않는 접속 (쓰지 않는 시민 실행기 · 메시지 수를 줄여 압축 해제 부담을 던다) */
     boolean skipFishing;
+    /** hello.skip 에 "roster": 먼 주민 대강 자리(roster)를 받지 않는 접속 (쓰지 않는 시민 실행기) */
+    boolean skipRoster;
+    /** hello.skip 에 "tram": 열차를 기다리거나 타고 있을 때만 열차 자리(tram)를 받는 접속 (시민 실행기는 그때만 씀) */
+    boolean skipTram;
     long awaySince;
     /** 마지막으로 WS ping 을 보낸 시각 */
     long lastPing;

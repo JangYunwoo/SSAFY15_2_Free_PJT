@@ -25,7 +25,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadCards, lookOf, validateCards } from './card.mjs';
+import { sameMove, snapshot } from './core/move-pose.mjs';
 import { HELLO_SKIP } from './core/island-skip.mjs';
+import { ISLAND_WIRE_VERSION, StateTable } from './core/island-wire.mjs';
 import { WalkGrid, Wanderer, idleHabits } from './walk.mjs';
 import { Life } from './life.mjs';
 import { Farm } from './farm.mjs';
@@ -196,6 +198,14 @@ class Agent {
     this.beatStuck = null; // 마지막으로 보고한 막힘 이유 (바뀌면 바로 상태 보고)
     this.life.occupants = () => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === 'world').map((o) => ({ x: o.x, z: o.z, name: o.name, agent: this.agentNames.has(o.name) }));
     this.wander.bodies = this.life.occupants;
+    // 이웃 목록용: occupants 중 r 미터 안만 같은 순서 · 같은 모양으로 (0.2초마다 전원 객체를 새로 만들지 않게)
+    this.wander.bodiesNear = (x, z, r) => {
+      const out = [];
+      for (const o of this.social?.others?.values() ?? []) {
+        if (o.pl === 'world' && Math.hypot(o.x - x, o.z - z) < r) out.push({ x: o.x, z: o.z, name: o.name, agent: this.agentNames.has(o.name) });
+      }
+      return out;
+    };
     this.wander.canDrive = () => this.hasOwnCar(); // 산 차가 있을 때만 스스로 차를 탄다 (없으면 연습차 대신 걷기 · 지하철) // 몸끼리 비켜 가기 · 겹쳐 서지 않기 (walk.mjs blockStep · separate)
     // 지하철 진짜로 타기 (tram.mjs): 서버 열차에 tram.wait → tram.board → (열차 칸 자리로 같이 감) → tram.alight
     this.tram = new TramRider({ send: (m) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); } });
@@ -462,6 +472,7 @@ class Agent {
       const url = this.base.replace(/^http/, 'ws') + '/ws/island';
       let timer = 0, waitHint = null;
       const socketSettings = islandSocketSettings();
+      const wire = new StateTable(); // v2 바이너리 state 의 짧은 번호표 (접속마다 새로)
       const ws = new WebSocket(url, socketSettings.init(this.jar.header()));
       this.ws = ws;
       ws.binaryType = 'arraybuffer';
@@ -470,12 +481,13 @@ class Agent {
         const mismatch = socketSettings.checkOpened(ws.extensions);
         if (mismatch) log('실행기', mismatch);
         const w = this.wander;
-        // skip: 다른 사람 낚시 단계 중계(t:fishing)는 실행기가 쓰지 않는다 → 서버가 보내지 않게 해 메시지 수 · 압축 해제 부담을 던다 (모르는 서버는 무시)
-        ws.send(JSON.stringify({ t: 'hello', name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z, rental: (w.driving && !this.hasOwnCar()) || undefined, skip: HELLO_SKIP }));
+        // skip: 실행기가 쓰지 않는 사건(낚시 단계 중계 · 먼 주민 대강 자리)은 서버가 보내지 않게 한다 (모르는 서버는 무시)
+        // v:2: 위치 state 를 브라우저처럼 바이너리(바뀐 칸만)로 받는다 — JSON 보다 작고 JSON.parse 가 없다 (옛 서버는 JSON 그대로)
+        ws.send(JSON.stringify({ t: 'hello', v: ISLAND_WIRE_VERSION, name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z, rental: (w.driving && !this.hasOwnCar()) || undefined, skip: HELLO_SKIP }));
         if (this.away) ws.send(JSON.stringify({ t: 'away', on: true }));
         if (this.statusNow) ws.send(JSON.stringify({ t: 'status', s: this.statusNow })); // 운전면허 진행 배지 다시 알림
         this.tram.resync(); // 기다리던 · 타고 있던 열차를 서버에 다시 알림
-        let last = '', lastAt = 0, prevDest = null, sentPhase = 'off', phaseAt = 0, sentRental = !!w.driving;
+        let last = null, lastAt = 0, prevDest = null, sentPhase = 'off', phaseAt = 0, sentRental = !!w.driving;
         timer = setInterval(() => {
           if (ws.readyState !== WebSocket.OPEN) return;
           const now = Date.now();
@@ -521,15 +533,20 @@ class Agent {
             if (stuckNow) log(this.who, `막힘: ${stuckNow} → ${w.trip?.why ?? '?'}`);
             this.placeBeat();
           }
-          const msg = JSON.stringify({ t: 'move', ...pose, pl: w.place });
-          // 브라우저 net.js 와 같음: 바뀌면 바로, 그대로면 2초마다 한 번
-          if (msg === last && now - lastAt < KEEPALIVE_MS) return;
-          ws.send(msg); last = msg; lastAt = now;
+          // 브라우저 net.js 와 같음: 바뀌면 바로, 그대로면 2초마다 한 번 (비교는 값으로 · JSON 은 보낼 때만)
+          if (sameMove(last, pose, w.place) && now - lastAt < KEEPALIVE_MS) return;
+          ws.send(JSON.stringify({ t: 'move', ...pose, pl: w.place })); last = snapshot(pose, w.place); lastAt = now;
         }, TICK_MS);
       };
       ws.onmessage = (e) => {
-        if (typeof e.data !== 'string') return;
+        if (typeof e.data !== 'string') { // v2 바이너리 state → JSON state 와 같은 모양으로 Social 에
+          if (!(e.data instanceof ArrayBuffer)) return;
+          const ps = wire.decode(e.data);
+          if (ps.length) this.social.onMessage({ t: 'state', ps }, { x: this.wander.x, z: this.wander.z });
+          return;
+        }
         let m; try { m = JSON.parse(e.data); } catch { return; }
+        wire.onMessage(m);
         this.social.onMessage(m, { x: this.wander.x, z: this.wander.z });
         this.chat.onMessage(m);
         this.tram.onMessage(m);

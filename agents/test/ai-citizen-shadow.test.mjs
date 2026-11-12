@@ -196,7 +196,7 @@ for (const [n, title, answer, serverOpts, places] of [
     assert.equal(server.decisions[0].shadow.ai.valid, true, '검증은 통과한 유효한 추천이어도');
     assert.deepEqual(server.writes(), []);
     assert.deepEqual(server.state, before);
-    assert.ok(server.calls.every((c) => SHADOW_ALLOWED_CALLS.includes(`${c.method} ${c.path}`)), '관찰자는 읽기 2개 + 판단 기록만');
+    assert.ok(server.calls.every((c) => SHADOW_ALLOWED_CALLS.includes(`${c.method} ${c.path.split("?")[0]}`)), '관찰자는 읽기 2개 + 판단 기록만');
   });
 }
 
@@ -468,7 +468,7 @@ test('18. 기록 보안: 원문 · 프롬프트 · 숨은 추론이 기록에 �
   assert.ok(!JSON.stringify(server3.decisions[0]).includes('010-1234-5678'), '전화번호 기록 없음');
   assert.ok([...body.shadow.ai.reasonSummary].length <= 120);
   assert.equal(body.shadow.promptVersion, PROMPT_VERSION);
-  assert.equal(body.shadow.inputSchema, 'home-planner-input-v5');
+  assert.equal(body.shadow.inputSchema, 'home-planner-input-v6');
   assert.equal(body.shadow.outputSchema, 'home-plan-v1');
   assert.equal(body.shadow.model, 'qwen3:8b');
   // 숨은 추론 칸이 붙은 답은 검증기가 거절 → 기록에도 남지 않는다

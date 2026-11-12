@@ -17,8 +17,11 @@
  *   구매가 허락되지 않았으면 buyCandidates 도 비운다 (살 수 있어도 후보로 내밀지 않음). actions 를 안 주면 v3 와 같은 후보.
  * v5 (경험 활용 · docs/agents/ai-citizen-experience-resume.md): experiences(서버 행동 기록에서 고른 관련 경험, 최대 5건 · 있을 때만 모델에) ·
  *   experienceBlocks(같은 조건 반복 실패로 하네스가 잠시 뺀 활동 — availableActivities 에서 빠진다). 둘 다 안 주면 v4 와 같은 후보 · 같은 모델 입력.
+ * v6 (운영 단계 · ai-citizen-experience-home-production.md): experienceBlocks 는 그 판단의 후보였고 실제로 뺀 활동만 (후보 밖 실패 없음) ·
+ *   economy.fishScope = owned(보유 전체, 예전과 같음) | session(운영 판매 단계: 서버가 정한 이번 낚시 물고기만 fishOwned · fishValue 에).
+ *   모델에게 보이는 모양은 v5 와 같다 (fish 칸 값만 범위가 다름).
  */
-export const INPUT_SCHEMA = 'home-planner-input-v5';
+export const INPUT_SCHEMA = 'home-planner-input-v6';
 export const PLAN_SCHEMA = 'home-plan-v1';
 export const REASON_MAX = 120;
 export const RESULT_MAX = 120;
@@ -159,7 +162,7 @@ function recentFailuresOf(snapshot) {
  * @param {string[]|null} [p.actions] v4: 실행 계획이 허락한 도구 (예: 운영 1회 낚시 ['WORK']). REPORT_RESULT 는 늘 남는다. null 이면 좁히지 않음
  */
 export function buildPlannerInput({ snapshot, properties = [], card = {}, goal, targetHomeId, activities = WORK_ACTIVITIES, places = [], lastCheck = null,
-  staleAfterMs = STATE_STALE_MS, now = Date.now(), fishValue = null, recentResults = [], actions = null, experiences = null, blockedActivities = [] }) {
+  staleAfterMs = STATE_STALE_MS, now = Date.now(), fishValue = null, recentResults = [], actions = null, experiences = null, blockedActivities = [], fishScope = 'owned' }) {
   if (snapshot?.schema !== 'world-state-v2') throw new Error('world-state-v2 스냅샷이 필요합니다');
   const economy = snapshot.economy ?? {};
   const coins = num(economy.coins) ?? 0;
@@ -178,7 +181,9 @@ export function buildPlannerInput({ snapshot, properties = [], card = {}, goal, 
   const blocked = new Set(blocks.map((b) => b.activity));
   const fishOwned = num(snapshot.content?.fishing?.owned) ?? 0;
   // sell 은 서버가 센 보유 물고기가 있을 때만 (없으면 팔 것이 없다)
-  const availableActivities = WORK_ACTIVITIES.filter((a) => activities.includes(a) && !cooling.has(a) && !blocked.has(a) && (a !== SELL_ACTIVITY || fishOwned > 0));
+  // 차단 전 후보 (계획이 허락 · 쿨다운 아님 · 판매면 물고기 있음). 실제 차단 기록은 이 중에서만 (후보 밖 실패를 '막았다' 고 적지 않음)
+  const beforeBlock = WORK_ACTIVITIES.filter((a) => activities.includes(a) && !cooling.has(a) && (a !== SELL_ACTIVITY || fishOwned > 0));
+  const availableActivities = beforeBlock.filter((a) => !blocked.has(a));
   const presence = snapshot.presence ?? {};
   const sortedPlaces = places.map((p) => ({ placeId: String(p.placeId), name: str(p.name) })).sort((a, b) => a.placeId.localeCompare(b.placeId));
   const g = goal ?? { key: 'long.home', title: '내 집 마련' };
@@ -194,7 +199,7 @@ export function buildPlannerInput({ snapshot, properties = [], card = {}, goal, 
     },
     // 사는 집 수: 서버의 residentialHomes(HOME · APARTMENT · OFFICETEL). 없는 예전 서버면 homes(부동산 전체)로 — 더 일찍 "완료"로 보는 쪽이라 안전
     economy: { coins, ...debtOf(economy), homesOwned: num(economy.residentialHomes) ?? num(economy.homes) ?? 0,
-      fishOwned, fishValue: fishOwned > 0 ? num(fishValue) : 0 },
+      fishOwned, fishValue: fishOwned > 0 ? num(fishValue) : 0, fishScope: fishScope === 'session' ? 'session' : 'owned' },
     targetHome: target,
     shortfall: target?.price == null ? null : Math.max(target.price - coins, 0),
     alternatives: alternatives.map((h) => ({ ...h, shortfall: Math.max(h.price - coins, 0) })),
@@ -205,7 +210,7 @@ export function buildPlannerInput({ snapshot, properties = [], card = {}, goal, 
     recentFailures: recentFailuresOf(snapshot),
     recentResults: recentResultsOf(recentResults),
     experiences: experiencesOf(experiences),
-    experienceBlocks: blocks,
+    experienceBlocks: blocks.filter((b) => beforeBlock.includes(b.activity)),
   };
   input.stateCheck = stateCheckOf(input, snapshot, lastCheck, staleAfterMs, now);
   input.buyCandidates = candidatesOf(input).filter((h) => buyable(h, input)).map((h) => ({ propertyId: h.propertyId, name: h.name, price: h.price }));

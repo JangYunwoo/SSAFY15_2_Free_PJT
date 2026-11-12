@@ -27,7 +27,8 @@ public class AgentExperienceController {
 
     @GetMapping("/api/v1/agent/experiences")
     public Map<String, Object> mine(@CurrentPlayer PlayerPrincipal me, @RequestParam(defaultValue = "24") int hours,
-            @RequestParam(defaultValue = "40") int limit) {
-        return experience.mine(me.playerId(), hours, limit);
+            @RequestParam(defaultValue = "60") int limit, @RequestParam(required = false) String activities,
+            @RequestParam(required = false) String goalKey) {
+        return experience.mine(me.playerId(), hours, limit, activities, goalKey);
     }
 }
