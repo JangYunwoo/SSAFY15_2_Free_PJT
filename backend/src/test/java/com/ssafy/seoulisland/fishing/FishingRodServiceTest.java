@@ -166,4 +166,37 @@ class FishingRodServiceTest {
         try { return fishing.claim(me,id,"concurrent-"+id).status(); }
         catch(ApiProblem e) { assertThat(e.code()).isEqualTo("FISH_ROD_WORN"); return e.status(); }
     }
+
+    /** AI 에이전트 계정 (agent_cards 의 켜진 카드 · LOCAL 로그인) */
+    PlayerPrincipal agentPlayer() {
+        var me = player();
+        String login = "rodag" + me.playerId().toString().substring(0, 8);
+        db.update("INSERT INTO auth_identities(id, account_id, provider, provider_subject, password_hash) VALUES (?, ?, 'LOCAL', ?, 'test')",
+                UUID.randomUUID(), me.accountId(), login);
+        db.update("INSERT INTO agent_cards(login_id,nickname,card) VALUES (?,?,CAST('{}' AS jsonb))", login, "낚" + me.playerId().toString().substring(0, 6));
+        return me;
+    }
+
+    @Test void agent_rods_never_wear_and_humans_still_do() {
+        var agent = agentPlayer(); var human = player();
+        for (int i = 0; i < 35; i++) { // 사람이면 30번째에 다 닳는다
+            UUID c = cast(agent);
+            assertThat(fishing.claim(agent, c, "agent-rod-" + c).body().path("rod").path("durability").asInt()).isEqualTo(60);
+        }
+        UUID h = cast(human);
+        assertThat(fishing.claim(human, h, "human-rod-" + h).body().path("rod").path("durability").asInt()).isEqualTo(58);
+    }
+
+    @Test void a_worn_or_restricted_agent_rod_is_restored_on_next_use() {
+        var agent = agentPlayer();
+        wear(agent, 0);
+        db.update("UPDATE player_fishing_rods SET depleted_attempts=3,restricted_until=now()+interval '30 minutes',restriction_level=2 WHERE player_id=?", agent.playerId());
+        assertThat(rods.state(agent)).containsEntry("durability", 60).containsEntry("repairing", false).containsEntry("restrictionRemainingMs", 0L)
+                .containsEntry("depletedAttempts", 0);
+        wear(agent, 0); // 예전 앱이 남긴 닳은 낚싯대도 던질 때 바로 (경고 · 단속 없이)
+        UUID c = cast(agent);
+        assertThat(fishing.claim(agent, c, "restored-" + c).status()).isEqualTo(201);
+        var human = player(); wear(human, 0);
+        assertThat(rods.state(human)).containsEntry("durability", 0); // 사람은 그대로
+    }
 }
