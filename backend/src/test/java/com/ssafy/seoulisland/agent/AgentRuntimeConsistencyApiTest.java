@@ -228,4 +228,33 @@ class AgentRuntimeConsistencyApiTest {
         assertThat(o.get("fetched")).isNull();
         assertThat(o.get("capped")).isNull();
     }
+
+    @Test
+    @DisplayName("A(시연 마무리): long.home(homesAtLeast 1) 을 올리면 구매 전 ACTIVE · 실제 주거 매물 구매 뒤 GET 목표 한 번으로 DONE 저장 (실행기 재시작 없이)")
+    @SuppressWarnings("unchecked")
+    void homeGoalCompletesAfterPurchase() {
+        String s = agent("목표시민");
+        UUID me = player(s);
+        Map<String, Object> goal = new HashMap<>();
+        goal.put("key", "long.home");
+        goal.put("level", "long");
+        goal.put("kind", "own_home");
+        goal.put("title", "내 집 마련");
+        goal.put("params", Map.of());
+        goal.put("doneWhen", Map.of("homesAtLeast", 1));
+        goal.put("abandonWhen", Map.of());
+        assertThat(api().send("PUT", "/api/v1/agent/goals", Map.of("goals", List.of(goal)), s).status()).isEqualTo(200);
+        java.util.function.Supplier<Map<String, Object>> home = () -> ((List<Map<String, Object>>) api().send("GET", "/api/v1/agent/goals", null, s).body().get("goals"))
+                .stream().filter(g -> "long.home".equals(g.get("key"))).findFirst().orElseThrow();
+        assertThat(home.get()).containsEntry("status", "ACTIVE");
+        String parcel = (String) freeHomes().get(0).get("id");
+        long price = jdbc.queryForObject("SELECT base_price FROM property_parcels WHERE id=CAST(? AS uuid)", Long.class, parcel);
+        jdbc.update("UPDATE players SET coin_balance=? WHERE id=?", price + 10, me);
+        assertThat(jdbc.queryForObject("SELECT status FROM agent_goals WHERE player_id=? AND goal_key='long.home'", String.class, me)).isEqualTo("ACTIVE");
+        assertThat(buy(s, parcel, price).status()).isEqualTo(201);
+        assertThat(jdbc.queryForObject("SELECT status FROM agent_goals WHERE player_id=? AND goal_key='long.home'", String.class, me))
+                .as("구매만으로는 저장된 목표가 아직 그대로 (판정 전)").isEqualTo("ACTIVE");
+        assertThat(home.get()).containsEntry("status", "DONE");
+        assertThat(jdbc.queryForObject("SELECT status FROM agent_goals WHERE player_id=? AND goal_key='long.home'", String.class, me)).isEqualTo("DONE");
+    }
 }

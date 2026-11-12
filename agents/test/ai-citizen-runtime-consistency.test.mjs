@@ -242,3 +242,42 @@ test('한계 2: 지갑 잠금(큰 결정 루프 사용 중)으로 못 한 할 �
   assert.equal(again.kind, 'shopping');
   assert.deepEqual([performed.length, requests], [0, 0]);
 });
+
+// ---------- A(시연 마무리): 목표 기록 ----------
+
+test('A: 실험 보류 중에도 목표 나무 올리기 · 서버 판정(PUT/GET goals)은 하고, 큰 결정(판단 · 지출)은 쉰다', async () => {
+  const { Goals } = await import('../goals.mjs');
+  const { Planner } = await import('../planner.mjs');
+  const calls = [];
+  const api = async (method, path) => { calls.push(`${method} ${path.split('?')[0]}`);
+    if (path.startsWith('/api/v1/agent/goals') && method === 'GET') return { ok: true, status: 200, json: { goals: [{ key: 'long.home', status: 'ACTIVE' }] } };
+    return { ok: true, status: 200, json: { items: [], coinBalance: 1500 } }; };
+  const card = { ...SHINIL, goalTypes: ['HOME_OWNER'] };
+  const goals = new Goals({ card, api, planner: new Planner({ card, api }) });
+  goals.hold = () => true;
+  assert.equal(await goals.check(), null);
+  assert.ok(calls.includes('PUT /api/v1/agent/goals'), '목표 올림');
+  assert.ok(calls.includes('GET /api/v1/agent/goals'), '서버 판정');
+  assert.ok(!calls.some((c) => c.startsWith('POST /api/v1/agent/decide') || isSpend(...c.split(' '))), '큰 결정 · 지출 없음');
+});
+
+test('A: AI 구매로 사는 집이 생기면 기존 목표 판정(GET /api/v1/agent/goals)을 바로 한 번 부르고 결과를 남긴다', async () => {
+  const { ActiveController } = await import('../ai-citizen/active.mjs');
+  const { activeEnvOf, shadowConfigOf } = await import('../ai-citizen/shadow.mjs');
+  const env = { AI_CITIZEN_MODE: 'ACTIVE', AI_CITIZEN_PLAYER_ID: ME, AI_CITIZEN_TARGET_HOME_ID: 'H1', AI_CITIZEN_ACTIVE_ENV: 'isolated-local', AI_CITIZEN_ACTIVE_PLAN: 'home-purchase' };
+  const calls = [];
+  const api = async (method, path) => {
+    calls.push(`${method} ${path.split('?')[0]}`);
+    if (path === '/api/v1/agent/world-snapshot') return { ok: true, status: 200, json: { schema: 'world-state-v2', version: 9, sourceVersions: { ledger: 5 },
+      identity: { playerId: ME }, economy: { coins: 100, residentialHomes: 1 }, content: { fishing: { owned: 0 } } } };
+    if (path.startsWith('/api/v1/agent/goals')) return { ok: true, status: 200, json: { goals: [{ key: 'long.home', status: 'DONE', progress: 1 }] } };
+    return { ok: true, status: 200, json: { items: [] } };
+  };
+  const c = new ActiveController({ api, card: SHINIL, config: shadowConfigOf(env), activeEnv: activeEnvOf({ env, base: 'http://127.0.0.1:1' }), client: { model: 'x', chat: async () => '' } });
+  c.pending = { decisionId: 4, correlationId: 'c', action: 'BUY_PROPERTY', activity: null, propertyId: 'H1', price: 2600, startedIso: new Date().toISOString(),
+    before: { coins: 2700, fishOwned: 0, residentialHomes: 0, version: 8 }, input: {}, homesBefore: {} };
+  await c.settle({ active: true, decisionId: 4 }, { ok: true });
+  assert.ok(calls.includes('GET /api/v1/agent/goals'));
+  assert.equal(c.finished.code, 'GOAL_DONE');
+  assert.deepEqual(c.runs.at(-1).goal, { key: 'long.home', status: 'DONE', progress: 1 });
+});
