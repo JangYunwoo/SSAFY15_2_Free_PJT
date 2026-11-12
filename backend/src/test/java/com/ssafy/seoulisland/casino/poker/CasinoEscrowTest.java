@@ -30,6 +30,21 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = PostgresInitializer.class)
 class CasinoEscrowTest {
+    @Test void 예약_설정은_기존_냥_정산_뒤_반영되고_잔액이_부족하면_다음_세트에서_대기한다(){
+        PokerService service=service();var host=player(1000);var guest=player(1000);var poor=player(300);
+        service.create(host,"기존 방",false,1,200);var table=service.rooms.values().iterator().next();
+        service.join(guest,table.id);service.join(poor,table.id);service.action(host,table.id,table.revision,"start",null);
+        service.settings(host,table.id,"새 방",3,500);
+        assertThat(table.stack).isEqualTo(200);assertThat(table.rounds).isEqualTo(1);
+        var people=java.util.List.of(host,guest,poor);
+        while(table.phase.equals("playing")){UUID actor=table.seats.get(table.turn).id;var principal=people.stream().filter(p->p.playerId().equals(actor)).findFirst().orElseThrow();service.action(principal,table.id,table.revision,"fold",null);}
+        assertThat(table.settlements).allMatch(row->row.get("buyIn").equals(200));
+        assertThat(table.name).isEqualTo("새 방");assertThat(table.stack).isEqualTo(500);assertThat(table.rounds).isEqualTo(3);
+        assertThat(coins(poor)).isLessThan(500);service.action(host,table.id,table.revision,"start",null);
+        assertThat(table.member(poor.playerId()).chips).isZero();assertThat(table.member(poor.playerId()).inHand).isFalse();
+        assertThat(table.member(host.playerId()).escrow).isNotNull();assertThat(table.member(guest.playerId()).escrow).isNotNull();
+        for(var person:people)service.leave(person,table.id);
+    }
     @Test void 여섯_명이_세트를_끝내면_정산하고_새_세트는_재예치하며_잔액_부족은_대기한다(){
         PokerService service=service();
         java.util.List<PlayerPrincipal> people=new java.util.ArrayList<>();

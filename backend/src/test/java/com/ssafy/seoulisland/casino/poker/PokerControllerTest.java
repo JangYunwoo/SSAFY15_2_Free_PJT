@@ -56,6 +56,19 @@ class PokerControllerTest {
         assertThat(room.path("solo").asBoolean()).isFalse();assertThat(room.path("rounds").asInt()).isEqualTo(5);assertThat(room.path("buyIn").asInt()).isEqualTo(500);
         assertThat(room.path("players").size()).isEqualTo(1);assertThat(room.path("phase").asText()).isEqualTo("waiting");
     }
+    @Test void onlyHostCanScheduleValidSettingsAndEveryoneSeesThem() throws Exception {
+        var host=player();var guest=player();var watcher=player();String root="/api/v1/casino/poker";
+        var created=body(request(host,post(root+"/rooms").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"기존\",\"rounds\":3,\"buyIn\":200}")));
+        String path=root+"/rooms/"+created.path("id").asText();body(request(guest,post(path+"/join")));body(request(watcher,post(path+"/spectate")));
+        String payload="{\"name\":\"다음\",\"rounds\":5,\"buyIn\":500}";
+        request(guest,post(path+"/settings").contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isConflict());
+        request(watcher,post(path+"/settings").contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isConflict());
+        request(host,post(path+"/settings").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"오류\",\"rounds\":2,\"buyIn\":500}")).andExpect(status().isConflict());
+        var changed=body(request(host,post(path+"/settings").contentType(MediaType.APPLICATION_JSON).content(payload)));
+        assertThat(changed.path("name").asText()).isEqualTo("기존");assertThat(changed.path("buyIn").asInt()).isEqualTo(200);
+        assertThat(body(request(guest,get(path))).path("nextSettings").path("buyIn").asInt()).isEqualTo(500);
+        assertThat(body(request(watcher,get(path))).path("nextSettings").path("rounds").asInt()).isEqualTo(5);
+    }
     @Test void twoAccountsShareBoardButOnlyOwnHoleCardsAndServerTurnAcceptsActions() throws Exception {
         var a=player();var b=player();String root="/api/v1/casino/poker";
         request(null,get(root+"/rooms")).andExpect(status().isUnauthorized());
