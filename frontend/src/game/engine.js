@@ -27,7 +27,7 @@ import { GAMES } from './minigames/index.js';
 import { enterDedicatedBattle } from './battleEntryRoute.js';
 import {renderMinigameScene} from './minigameRendering.js';
 import { handleBattleKeyDown } from './minigames/battleKeyboard.js';
-import { createFishingSpaceInput } from './fishingKeyboard.js';
+import { createFishingSpaceInput, createFishingTurnInput } from './fishingKeyboard.js';
 import { sfx } from './sfx.js';
 import { sampleWorldResolution } from './worldResolution.js';
 import { getBgm, bgmTrackFor, bgmPlaceFor } from './bgm.js';
@@ -1594,6 +1594,11 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       blocked: !!(ui.get().authExpired || ui.get().exitConfirm || ui.get().tutorialDialogOpen || firstTut?.phase === 'cutscene' || firstTut?.confirm) }),
     press: () => seaFishing.press('keyboard'), release: () => seaFishing.release('keyboard'),
   });
+  const fishingDirectionInput = createFishingTurnInput({
+    context: () => ({ active: mode === 'world' && seaFishing.active,
+      blocked: !!(ui.get().chatOpen || ui.get().authExpired || ui.get().exitConfirm || ui.get().tutorialDialogOpen || firstTut?.phase === 'cutscene' || firstTut?.confirm) }),
+    keys,
+  });
   function onKeyDown(e) {
     // 네이티브 확인창이 포커스와 Esc 취소를 관리한다. 누르고 있는 Esc는 무시한다.
     if (mode === 'constructionSolo' || mode === 'constructionTeam') return;
@@ -1810,6 +1815,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const onDozeKey = (e) => { if (e.code !== 'F8') { devDoze = false; return; } e.preventDefault(); if (!e.repeat) devDoze = !devDoze; };
   if (import.meta.env.DEV) addEventListener('keydown', onDozeKey);
   // capture: 창을 조작한 뒤에도 연출 스킵·다음 캐스팅까지 받는다. 텍스트 입력은 예외다.
+  addEventListener('keydown', fishingDirectionInput.down, true);
+  addEventListener('keyup', fishingDirectionInput.up, true);
+  addEventListener('blur', fishingDirectionInput.reset);
   addEventListener('keydown', fishingSpaceInput.down, true);
   addEventListener('keyup', fishingSpaceInput.up, true);
   addEventListener('blur', fishingSpaceInput.reset);
@@ -3638,7 +3646,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     let autoStep = false;
     if (taxi.riding) {
       const still = dialog || ui.get().tutorialDialogOpen || seaFishing.active; // 배낚시 중에는 배를 조종하지 않음 (A/D 는 낚싯대 방향)
-      if (boatGuide?.automatic && stick) boatAutoManual();
+      if (boatGuide?.automatic && (stick || (!still && keys.has('Space')))) boatAutoManual();
       if (boatGuide?.automatic) { if (still) { taxi.goal = null; boatPilot.reset(); } else boatAutoSteer(dt); }
       if (still) taxi.goal = null;
       const b = taxi.update(dt, t, still ? new Set() : stickKeys(keys, stick));
@@ -4418,7 +4426,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     const leg = pending?.sea ? { pier: seaSpotPier(pending.sea), final: null }
       : boatLegFor({ piers: world.piers, from: pier, place: walkGuide.current?.place || null, ...(pending ? { hint: pending.pier, final: pending.final } : {}) });
     if (!leg) {
-      toast(coarsePointer() ? '수상택시 출발! 조이스틱 위/아래 가속·브레이크/후진, 좌/우 조향 · ⚡ 가속 · 선착장 앞에서 내리기' : '수상택시 출발! W/S 가속·브레이크/후진 · A/D 조향 · Shift 가속 · 선착장 앞에서 E 내리기');
+      toast(coarsePointer() ? '수상택시 출발! 조이스틱 위/아래 가속·브레이크/후진, 좌/우 조향 · ⚡ 가속 · 선착장 앞에서 내리기' : '수상택시 출발! W/S 가속·브레이크/후진 · A/D 조향 · Shift 가속 · Space 제동 · 선착장 앞에서 E 내리기');
       return;
     }
     stopNavigation(); startBoatGuide(leg);
@@ -6017,7 +6025,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       save.savePosition(pier.land[0], pier.land[1], yaw); // 끊기면 이 선착장에서 다시 시작 (보트도 서버가 선착장에 둠)
       taxi.setHull(r.hull);
       boardTaxi(pier, false, { boatId: r.boat.id, name: r.boat.name });
-      toast(`${r.boat.name} 출발! 멈추면 낚시할 수 있어요 · 선착장 앞에서 E 로 내려요`);
+      toast(`${r.boat.name} 출발! Space 제동 · 멈추면 E로 낚시 · 선착장 앞에서 E로 내려요`);
       return r;
     },
     async boatDockRecall() {
@@ -6898,9 +6906,10 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       document.removeEventListener('visibilitychange', onHiddenSteps); stopHiddenSteps();
       offRiderVisibility(); net.close(); others.clear(); placeLabels.dispose(); offReviewed();
       removeEventListener('keydown', onKeyDown); removeEventListener('keydown', onDozeKey); removeEventListener('keyup', onKeyUp); removeEventListener('blur', onBlur); removeEventListener('focus', onFocus);
-      fishingSpaceInput.reset(); fishingPointerInput.reset();
+      fishingSpaceInput.reset(); fishingDirectionInput.reset(); fishingPointerInput.reset();
       removeEventListener('pointerup', fishingPointerInput.up, true); removeEventListener('pointercancel', fishingPointerInput.cancel, true); removeEventListener('blur', fishingPointerInput.cancel);
       canvas.removeEventListener('lostpointercapture', fishingPointerInput.cancel);
+      removeEventListener('keydown', fishingDirectionInput.down, true); removeEventListener('keyup', fishingDirectionInput.up, true); removeEventListener('blur', fishingDirectionInput.reset);
       removeEventListener('keydown', fishingSpaceInput.down, true); removeEventListener('keyup', fishingSpaceInput.up, true); removeEventListener('blur', fishingSpaceInput.reset);
       removeEventListener('wheel', onWheel); removeEventListener('pointermove', onPointerMoveWin); removeEventListener('pointerup', onPointerUpWin);
       removeEventListener('resize', resize);
