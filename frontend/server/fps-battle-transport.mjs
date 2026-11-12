@@ -50,10 +50,12 @@ export async function startBattleBridge({rooms,remove,maxRooms,internalHost,inte
       let room=rooms.get(code);
       if(operation==='release'&&!room&&pending.has(code))room=await pending.get(code);
       if(!operation && !room) {
-        if(!validBattle(body))return json(res,400,{error:'Invalid battle roster or rules'});
+        if(!validBattle(body)){console.warn(`[fps] provision rejected: room=${id} reason=invalid-roster`);return json(res,400,{error:'Invalid battle roster or rules'});}
         if(!pending.has(code)) {
-          if(rooms.size+pending.size>=maxRooms)return json(res,503,{error:'Room limit reached'});
+          if(rooms.size+pending.size>=maxRooms){console.warn(`[fps] provision rejected: room=${id} reason=room-limit rooms=${rooms.size} pending=${pending.size}`);return json(res,503,{error:'Room limit reached'});}
+          const started=Date.now();
           const preparing=createFpsBattle({...body,code,arena:getFpsMap(body.mapId)}).then(duel=>{
+            const took=Date.now()-started;if(took>=3000)console.warn(`[fps] slow provision: room=${id} map=${body.mapId} ms=${took}`);
             const value={code,duel,key,players:new Map(),tickets:new Map(),battle:true,active:Date.now(),contact:Date.now(),roster:body.roster};
             rooms.set(code,value);
             return value;
@@ -69,26 +71,29 @@ export async function startBattleBridge({rooms,remove,maxRooms,internalHost,inte
       if(operation==='status') {
         if(!Array.isArray(body.left) || !body.left.every(id=>room.roster.some(p=>p.id===id)))return json(res,400,{error:'Invalid roster'});
         if(body.left.length)room.duel.leaveMany(body.left);
-        return json(res,200,room.duel.report());
+        const report=room.duel.report();
+        if(report.phase==='cancelled'&&!room.cancelLogged){room.cancelLogged=true;console.warn(`[fps] loading cancelled: room=${id} loaded=${report.loadedCount} left=${body.left.length}`);}
+        return json(res,200,report);
       }
       const seat=room.roster.find(p=>p.id===body.playerId&&!p.bot);
-      if(!seat || room.duel.report().players.find(p=>p.id===seat.id)?.left)return json(res,403,{error:'Not admitted'});
+      if(!seat || room.duel.report().players.find(p=>p.id===seat.id)?.left){console.warn(`[fps] ticket refused: room=${id} reason=not-admitted`);return json(res,403,{error:'Not admitted'});}
       const ticket=token();
       room.tickets.set(seat.id,{ticket,expires:Date.now()+30_000});
       return json(res,200,{ticket});
-    } catch(error) {return json(res,error.status || 400,{error:'Battle request rejected'});}
+    } catch(error) {console.warn(`[fps] bridge request failed: room=${id} op=${operation||'provision'} error=${error?.message||error}`);return json(res,error.status || 400,{error:'Battle request rejected'});}
   });
   if(internalPort!=null) await new Promise((resolve,reject)=>{internal.once('error',reject);internal.listen(internalPort,internalHost,resolve);});
   return { address:internal.address(), close:async()=>{
     if(internal.listening)await new Promise(resolve=>internal.close(resolve));
   }, exchange(body,res){
-    if(!uuid.test(body.roomId || '') || typeof body.ticket!=='string')return json(res,403,{error:'Invalid ticket'});
+    const refuse=(status,error)=>{console.warn(`[fps] session exchange failed: room=${uuid.test(body.roomId||'')?body.roomId:'invalid'} reason=${error}`);return json(res,status,{error});};
+    if(!uuid.test(body.roomId || '') || typeof body.ticket!=='string')return refuse(403,'Invalid ticket');
     const room=rooms.get(roomCode(body.roomId));
-    if(!room?.battle)return json(res,404,{error:'Battle not found'});
+    if(!room?.battle)return refuse(404,'Battle not found');
     const entry=[...room.tickets.entries()].find(([,v])=>v.expires>Date.now()&&equal(body.ticket,v.ticket));
-    if(!entry)return json(res,403,{error:'Invalid or expired ticket'});
+    if(!entry)return refuse(403,'Invalid or expired ticket');
     const [id]=entry;room.tickets.delete(id);
-    if(room.duel.report().players.find(p=>p.id===id)?.left)return json(res,403,{error:'Seat left'});
+    if(room.duel.report().players.find(p=>p.id===id)?.left)return refuse(403,'Seat left');
     const previous=room.players.get(id);
     const player={token:token(),stream:null};
     room.players.set(id,player);
