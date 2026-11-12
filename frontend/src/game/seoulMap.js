@@ -7,7 +7,7 @@ import { planTransport } from './transportPlan.js';
 import { isRoadSpeedTile, surfaceKind } from './roadPlan.js';
 import { LANDMARK_SITES, BUILDING_SCALE } from '../data/landmarkSites.js';
 import { paintFarmIsland } from './farmIsland.js';
-import { HAN_PARKS, VIADUCT_MIN_D, hanParkAt, hanRoadDist, inParkFill } from './hanParks.js';
+import { HAN_PARKS, HAN_ROAD_D, VIADUCT_MIN_D, hanParkAt, hanRoadDist, inParkFill } from './hanParks.js';
 import { paintDowntown } from './gangnamCity.js';
 import { paintIndustrial } from './gasanIndustrial.js';
 import { paintYeouidoFloor } from './yeouidoFloor.js';
@@ -802,10 +802,20 @@ export class SeoulMap {
   expressways() {
     const n = NX * NZ, band = new Uint8Array(n);
     this.express = new Uint8Array(n);
+    // 강변도로 거리(hanRoadDist)는 칸마다 한 번만 재 둠 (이웃 다섯 칸이 같이 씀) · 늘 [dLo, dHi] 안이라 그 밖 칸은 재지 않고 건너뜀
+    const dLo = Math.min(HAN_ROAD_D, ...HAN_PARKS.map((p) => p.depth)), dHi = Math.max(HAN_ROAD_D, ...HAN_PARKS.map((p) => p.depth));
+    const roadD = new Float64Array(n).fill(NaN);
+    const roadDist = (tx, tz) => {
+      if (tx < 0 || tz < 0 || tx >= NX || tz >= NZ) return hanRoadDist(tx + 0.5 - HX, tz + 0.5 - HZ);
+      const k = tz * NX + tx;
+      if (Number.isNaN(roadD[k])) roadD[k] = hanRoadDist(tx + 0.5 - HX, tz + 0.5 - HZ);
+      return roadD[k];
+    };
     for (let k = 0; k < n; k++) {
       const d = this.dHan[k], t = this.tile[k];
+      if (d < dLo || d > dHi + 1) continue;
       // 한강공원 자리는 공원 너머로 (hanParks.js) · 깊이가 바뀌는 곳은 이웃 칸 깊이까지 띠를 두껍게 (네 방향으로 끊기지 않게)
-      const tx = k % NX, tz = (k / NX) | 0, Ds = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => hanRoadDist(tx + dx + 0.5 - HX, tz + dz + 0.5 - HZ));
+      const tx = k % NX, tz = (k / NX) | 0, Ds = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => roadDist(tx + dx, tz + dz));
       if (d < Math.min(...Ds) || d > Math.max(...Ds) + 1 || this.wk[k] === WK.HAN || this.wk[k] === WK.OUT || this.zone[k] === ZN.LANDMARK) continue;
       if (t === T.WATER && (this.wk[k] !== WK.STREAM || this.nextToHanBridge(k))) continue;
       band[k] = 1;

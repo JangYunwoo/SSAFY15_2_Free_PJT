@@ -66,5 +66,5 @@ test('island build uses the bake and boot loads it before building', () => {
   const load = engine.indexOf("import('virtual:ground-bake')"), wait = engine.indexOf('await groundBake;'), build = engine.indexOf('const world = new World();');
   assert.ok(load > 0 && load < wait && wait < build, 'bake is fetched during the font wait and awaited before new World()');
   const vite = readFileSync(new URL('../vite.config.js', import.meta.url), 'utf8');
-  assert.ok(/plugins: \[react\(\), groundBakePlugin\(\)\]/.test(vite), 'vite build bakes the ground');
+  assert.ok(/plugins: \[react\(\), groundBakePlugin\(\), roseBakePlugin\(\)\]/.test(vite), 'vite build bakes the ground');
 });
