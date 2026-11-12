@@ -1,8 +1,8 @@
 {
   "stage": "before-precheck",
-  "at": "2026-11-12T09:50:58.323Z",
+  "at": "2026-11-12T10:23:49.068Z",
   "decisionId": 1,
-  "correlationId": "514c9755-f888-4146-9d58-bd9d0e2ff339",
+  "correlationId": "e5a11a77-a271-4aac-8da7-015decfd9546",
   "action": "WORK",
   "arguments": {
     "activity": "fishing"
@@ -16,5 +16,5 @@
     }
   },
   "ledgerVersion": 1,
-  "worldStateVersion": 1
+  "worldStateVersion": 2
 }
