@@ -145,6 +145,7 @@ import { NpcBodies, characterBody } from './npcLookBody.js';
 import { loadSavedModel } from '../vehicle/drawing3d/savedModel.js';
 import { STARTER as STARTER_MODEL } from './vehicleModels.js';
 import { CUSTOM_ITEMS, wearingSwim } from '../data/customization.js';
+import { SwimChanger, POOL_AREA_R, AUTO_SWIM_TOAST, RESTORED_TOAST } from './swimChange.js';
 import { prefs } from './prefs.js';
 import { riderShown } from './riderVisibility.js';
 import { marketApi, MarketSession } from '../api/marketApi.js';
@@ -229,6 +230,8 @@ export async function createEngine({ canvas, minimap: mm, floaters, tags }) {
 
 async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const save = new Save();
+  const swimChanger = new SwimChanger(save); // 🏊 수영장 자동 갈아입기 (swimChange.js · enterWater · checkSwimRestore)
+  let swimCheckAt = 0;
   const S = save.data; // 미니게임이 ctx.save로 그대로 씀
   const tutorial = new Tutorial({
     touch: coarsePointer,
@@ -1177,10 +1180,29 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     sfx.click();
   }
   // 수영장 · 온탕 들어가기 (물가에서 E): 수영복 (category 'swim') 을 입었으면 물속 자리에 몸을 담금 (벤치 앉기와 같음 · WASD 로 헤엄 · E 로 나옴)
-  function enterWater(it) {
-    if (!wearingSwim(S.look) || !it.water) { sfx.click(); toast(it.message || POOL_MESSAGE); return; } // message: 한강공원 물놀이장은 상점 위치 안내가 다름 (hanParkScene.hanPool)
+  //  안 입었으면 가진 수영복으로 자동으로 갈아입고 들어감 (swimChange.js · 회원) · 수영장 둘레를 나가면 원래 옷으로
+  async function enterWater(it) {
+    if (!it.water) { sfx.click(); toast(it.message || POOL_MESSAGE); return; }
+    if (!wearingSwim(S.look)) {
+      if (swimChanger.busy) return;
+      if (!(await swimChanger.change())) { sfx.click(); toast(it.message || POOL_MESSAGE); return; } // message: 한강공원 물놀이장은 상점 위치 안내가 다름 (hanParkScene.hanPool)
+      swimLookChanged(); toast(AUTO_SWIM_TOAST);
+      if (seated || mode !== 'world' || Math.hypot(player.position.x - it.x, player.position.z - it.z) > it.r + 1) return; // 갈아입는 사이 자리를 떴으면 들어가지 않음
+    }
     sitOnBench({ ...it.water, water: true });
   }
+  // 자동으로 갈아입힌 수영복: 물 밖에서 수영장 · 온탕 둘레(POOL_AREA_R)를 벗어나거나 섬 밖 화면(건물 · 미니게임)이면 원래 옷으로 (1초마다 봄)
+  function checkSwimRestore(now) {
+    if (now < swimCheckAt) return;
+    swimCheckAt = now + 1000;
+    if (!swimChanger.state) return;
+    const onIsland = mode === 'world', p = onIsland ? player.position : null;
+    const nearPool = !!p && world.interactables.some((i) => i.kind === 'pool' && Math.hypot(p.x - i.x, p.z - i.z) < POOL_AREA_R);
+    if (!swimChanger.shouldRestore({ inWater: onIsland && !!seated?.water, nearPool, onIsland })) return;
+    void swimChanger.restore().then((ok) => { if (ok) { swimLookChanged(); toast(RESTORED_TOAST); } });
+  }
+  // 옷장에서 입을 때와 같이: 집 안 거울 · 섬 위 내 주민을 다시 그리고 다른 주민에게도 알림
+  function swimLookChanged() { interior?.setLook(S.look); if (mode === 'world') rebuildPlayer(); net.lookChanged(S.look); }
   // 다른 주민이 (x, z) 가까이 서 있나 (일어설 자리 고르기)
   function personNear(x, z) {
     for (const r of others.list.values()) {
@@ -1470,6 +1492,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     const prev = mode;
     mode = m;
     if (m !== 'world') stopNearbyNpcVoice();
+    if (m !== 'world' && save.member) { swimCheckAt = 0; checkSwimRestore(performance.now()); } // 건물 · 미니게임으로 가면 자동으로 갈아입힌 수영복은 원래 옷으로
     if (m === 'world' && prev !== 'world') void progressWatch?.settle(); // 판 뒤 경험치 · 레벨 · 칭호 · 시즌 순위 변화 (3번 작업 6단계)
     if (m !== 'racing' && racing) closeRacing();
     closeDialog();
@@ -3689,6 +3712,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     placedHomes.update(dt, player.position.x, player.position.z);
     updateHomePlacement(dt);
     if (performance.now() > homeSitesAt) void refreshHomeSites();
+    if (save.member) checkSwimRestore(performance.now()); // 자동으로 갈아입힌 수영복 → 수영장을 나가면 원래 옷
 
     if (homeFocus) cam.target.set(homeFocus.x, world.groundY(homeFocus.x, homeFocus.z) + PERSON, homeFocus.z);
     else cam.target.lerp(_camGoal.set(player.position.x, player.position.y + PERSON, player.position.z), 1 - Math.exp(-dt * 6));
