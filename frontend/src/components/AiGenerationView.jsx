@@ -4,6 +4,8 @@ import WheelChoicePanel from './WheelChoicePanel.jsx';
 import { AI_RULES, cancelView, failureView, progressNotes, progressView, refundRule, resultView } from '../vehicle/generationUx.js';
 import { useI18n } from '../i18n.js';
 import { durationText, shownMessage } from './creatorText.js';
+import { AiModeBadge, AiPhotoTips } from './AiModePicker.jsx';
+import { isPhotoMode } from '../vehicle/generationModes.js';
 
 // ============================================================
 //  AI로 새 자동차 만들기 화면 (새 진입 화면이 켜졌을 때 · 차고 "그리기" 탭)
@@ -11,26 +13,30 @@ import { durationText, shownMessage } from './creatorText.js';
 //  문구 · 단계 계산은 vehicle/generationUx.js (테스트), 작업 상태는 game/garageJob.js
 // ============================================================
 
-/** 만들기 전 확인: 그림 · 비용 · 예상 시간 · 지원 형식 · 권장/피할 그림 · 환불 규칙 */
-export function AiConfirm({ preview, sidePreview, cost, seconds, coins, busy, onCancel, onConfirm }) {
+/** 만들기 전 확인: 그림 · 비용 · 예상 시간 · 지원 형식 · 권장/피할 그림 · 환불 규칙. mode: 베타 만들기 방식 (없으면 예전 화면 그대로) */
+export function AiConfirm({ preview, sidePreview, cost, seconds, coins, busy, mode, onCancel, onConfirm }) {
   const { t, formatNumber } = useI18n();
   const short = cost > 0 && coins < cost;
+  const photo = isPhotoMode(mode);
   return (
     <div className="ai-confirm" role="group" aria-labelledby="ai-confirm-title">
-      <h3 id="ai-confirm-title">{t('aiGenConfirmTitle')}</h3>
+      <h3 id="ai-confirm-title">{photo ? t('aiModePhotoConfirmTitle') : t('aiGenConfirmTitle')}</h3>
+      <AiModeBadge mode={mode} />
       <div className="ai-confirm-body">
         {sidePreview ? <div className="ai-input-pair">
           <figure><img className="ai-original" src={preview} alt={t('aiGenFrontAlt')} /><figcaption>{t('aiGenFront')}</figcaption></figure>
           <figure><img className="ai-original" src={sidePreview} alt={t('aiGenSideAlt')} /><figcaption>{t('aiGenSide')}</figcaption></figure>
-        </div> : preview ? <img className="ai-original" src={preview} alt={t('aiGenDrawingAlt')} /> : <p className="garage-note">{t('aiGenPreparing')}</p>}
+        </div> : preview ? <img className="ai-original" src={preview} alt={photo ? t('aiModePhotoAlt') : t('aiGenDrawingAlt')} /> : <p className="garage-note">{t('aiGenPreparing')}</p>}
         <div className="ai-facts">
           <p><b>💰 {cost > 0 ? t('aiGenCost', { amount: formatNumber(cost) }) : t('aiGenFree')}</b> · ⏱ {t('aiGenTakes', { time: durationText(seconds) })}</p>
           <p className="garage-note">{refundRule(cost)}</p>
-          <p className="garage-note">{t('aiGenFormats', { formats: AI_RULES.formats })}</p>
-          <div className="ai-tips">
-            <div><b>{t('aiGenGoodTitle')}</b><ul>{AI_RULES.good.map((t) => <li key={t}>{t}</li>)}</ul></div>
-            <div><b>{t('aiGenAvoidTitle')}</b><ul>{AI_RULES.avoid.map((t) => <li key={t}>{t}</li>)}</ul></div>
-          </div>
+          {photo ? <AiPhotoTips /> : <>
+            <p className="garage-note">{t('aiGenFormats', { formats: AI_RULES.formats })}</p>
+            <div className="ai-tips">
+              <div><b>{t('aiGenGoodTitle')}</b><ul>{AI_RULES.good.map((t) => <li key={t}>{t}</li>)}</ul></div>
+              <div><b>{t('aiGenAvoidTitle')}</b><ul>{AI_RULES.avoid.map((t) => <li key={t}>{t}</li>)}</ul></div>
+            </div>
+          </>}
           {short && <p className="garage-note" role="alert">{t('aiGenShort', { amount: formatNumber(cost - coins) })}</p>}
         </div>
       </div>
@@ -45,14 +51,15 @@ export function AiConfirm({ preview, sidePreview, cost, seconds, coins, busy, on
 }
 
 /** 만드는 중: 5단계 · 서버 진행률 · 자동 재시도 · 오래 걸림 · 취소 가능 여부 */
-export function AiProgress({ phase, job, note, cancelling, onCancel, onClose }) {
+export function AiProgress({ phase, job, note, mode, cancelling, onCancel, onClose }) {
   const { t } = useI18n();
   if (phase === 'uploading') {
-    return <div className="ai-progress" role="status"><b>{note || t('aiGenUploading')}</b><small>{t('aiGenNoCoinsYet')}</small></div>;
+    return <div className="ai-progress" role="status"><AiModeBadge mode={mode} /><b>{note || t('aiGenUploading')}</b><small>{t('aiGenNoCoinsYet')}</small></div>;
   }
   const v = progressView(job), notes = progressNotes(job), c = cancelView(cancelling ? { ...job, cancelRequested: true } : job);
   return (
     <div className="ai-progress">
+      <AiModeBadge mode={job?.mode ?? mode} />
       <ol className="ai-steps" aria-label={t('aiGenStepsAria')}>
         {v.steps.map((s, i) => (
           <li key={s.label} className={s.state} aria-current={s.state === 'now' ? 'step' : undefined}>
@@ -78,12 +85,13 @@ export function AiProgress({ phase, job, note, cancelling, onCancel, onClose }) 
 }
 
 /** 끝났는데 차가 없음: 무엇이 문제였는지 · 다음 행동 · 환불 */
-export function AiFailure({ job, note, notice, retryable, onRedraw, onRetry, onCustomize, onDrawn }) {
+export function AiFailure({ job, note, notice, retryable, mode, onRedraw, onRetry, onCustomize, onDrawn }) {
   // 작업 상세가 없으면(그림 올리기 실패 · 접수 거절) 받은 안내를 그대로. 아직 냥을 쓰지 않았다
   const { t } = useI18n();
   const f = job?.status ? failureView(job) : { kind: 'request', title: shownMessage(note, 'aiGenSendFailed'), hint: '', refund: null, canRetry: false };
   return (
     <div className="ai-failure" role="alert">
+      <AiModeBadge mode={job?.mode ?? mode} />
       <b>{f.title}</b>
       {f.hint && <small>{f.hint}</small>}
       {f.refund && <small className={f.refund.done ? 'ai-refund done' : 'ai-refund'}>{f.refund.done ? '✓ ' : '⏳ '}{f.refund.text}</small>}
@@ -107,6 +115,7 @@ export function AiResult({ job, localOriginal, phase, note, onRemake, onSave, on
   const fmt = (v) => (v == null ? '?' : Number(v).toFixed(2));
   return (
     <div className="ai-result">
+      <AiModeBadge mode={job?.mode} />
       <div className="ai-compare">
         <figure>
           {original ? <img className="ai-original" src={original} alt={t('aiGenOriginal')} /> : <span className="garage-noimg" aria-hidden="true">🖼</span>}

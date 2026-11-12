@@ -8,6 +8,18 @@ const targets = {
 };
 // 네 싱글 게임은 모두 1칩부터 건다 (서버 LoungeRules.betUnit 과 같음).
 export const betUnit = () => 1;
+export function removeBet(bets, target, amount) {
+  let remaining = amount;
+  const result = bets.slice();
+  for (let i = result.length - 1; i >= 0 && remaining > 0; i--) {
+    if (result[i].target !== target) continue;
+    const removed = Math.min(result[i].amount, remaining);
+    remaining -= removed;
+    if (removed === result[i].amount) result.splice(i, 1);
+    else result[i] = { ...result[i], amount: result[i].amount - removed };
+  }
+  return result;
+}
 export function validateBets(game, bets, balance = Number.MAX_SAFE_INTEGER) {
   const unit = betUnit(game);
   if (!GAMES.includes(game) || !Array.isArray(bets) || !bets.length) throw new Error('베팅 영역을 선택해 주세요.');
