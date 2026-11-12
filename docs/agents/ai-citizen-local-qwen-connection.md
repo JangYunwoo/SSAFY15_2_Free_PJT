@@ -1,6 +1,6 @@
 # AI 시민 로컬 Qwen 연결 · 끊김 · 복구 (신일 SHADOW)
 
-> 상태: 코드 · 시험 · 격리 연결 검증 (2026-11-11), **A안(plan 전용 작업 분리) 반영 · 격리 재검증 (2026-11-12, 13절)**. **운영 연결은 미검증.**
+> 상태: 코드 · 시험 · 격리 연결 검증 (2026-11-11), A안(plan 전용 작업 분리) 격리 재검증 (2026-11-12, 13절), **운영 SHADOW 연결 · 끊김 · 복구 검증 (2026-11-12 09:16~09:33 KST, 14절)**. 지금 운영은 OFF.
 >
 > 기준: `origin/master` `95eedae4a6e5b0a60f9eae5be71d1790418ef10a` (8단계 !2079 포함) · 브랜치 `codex/ai-citizen-local-qwen-connection` · worktree `C:\S15P31B206-qwen`
 >
@@ -372,3 +372,86 @@ NPC 동작은 바뀌지 않는다. 판단 전용 표시 없이 새 판을 켜면
 
 **격리 연결 검증 PASS (A안), 운영 연결 미검증.** 판단 전용 PC 는 plan 만 가져가고 NPC 용 PC 로 세지 않으며, 신일 판단의 지연 · 실패 · 끊김이 NPC 대화 차단기와 공용 AI 관문에 닿지 않았다.
 같은 GPU 공유는 운영 절차로 막는다 (13-3).
+
+## 14. 운영 SHADOW 검증 (2026-11-12, 실제 운영)
+
+### 14-1. 버전 · 등록
+
+| 항목 | 값 |
+|---|---|
+| MR | !2081 — 검사 커밋 `a99b963c4` (최신 master 반영) · MR 파이프라인 289724 성공 · 같은 SHA 로 머지 (자동 머지 안 씀) |
+| 머지 · 배포 | 머지 `3e2888a84` · master 파이프라인 289726 · deploy-ec2 928866 · deploy-agents 928867 성공. 운영 backend · arena · racing 모두 `20261112-071737-3e2888a84` |
+| 신일 등록 | 사용자가 관리자 화면 "JSON으로 여러 명 가져오기"로 `kangsinil.card.json` 그대로. 카드 `agentddf5b910de62` · 표시 이름 신일 · `HOME_OWNER` · UUID `05335054-6ac0-4bea-8fe0-8c0b7ca38ab0` (08:10 KST 첫 가입 · 로그인) |
+| 개별 출근 | 08:13 관리자 [출근] (`agent_runtime_controls.forceDuty=true`). 전체 교대(auto · 4명 · 3시간)는 그대로 |
+| 대기 | 08:14~08:56 다른 작업의 운영 부하 시험이 실행기를 `AGENT_ONLY`(신일 없음)로 띄워 신일이 실행되지 않음 → 부하 시험이 끝나 정식 설정(`node runner.mjs` · `AGENT_MAX=10`)으로 원복된 뒤 진행 |
+
+개별 출근의 영향: 신일은 강제 출근이지만 자동 교대 순번 계산(4명)에는 남는다. 3시간마다 약 4/301 확률로 신일이 4자리 중 하나에 뽑히면 그 교대 동안 다른 시민 한 명이 쉰다 (기존 개별 출근 동작).
+
+### 14-2. OFF 규칙 생활 (SHADOW 전)
+
+로그인 · 섬 입장 · lease 요청 전부 200 · 실행기 1개(중복 실행 없음) · 목표 `long.home` ACTIVE · 규칙 행동(이야기 · 전투 · 미니게임 · 낚시 등) · 판단 기록 0 · 다른 시민 정상.
+필수 활동(면허 · 첫 게임)은 운영 정상 흐름으로 진행 (조작 없음). 09:14 규칙(스토리 준비)이 텃밭 1칸(-500)을 분양받음 — SHADOW 켜기 전, AI 와 무관.
+
+### 14-3. 바꾼 설정 (비밀 값 없이)
+
+| 위치 | 변경 | 적용 | 복구 |
+|---|---|---|---|
+| EC2 `/srv/s15p31b206/backend/.env.runtime` | `APP_AGENTS_AI_CITIZEN_RELAY_ENABLED=true` · `…_PLAYER_IDS=<신일 UUID>` · `WORKER_CREDENTIALS` 끝에 `,qwen-citizen:<새 비밀>` (기존 4개 그대로) | `seoulisland-activate.sh 20261112-071737-3e2888a84` (blue → green, 무중단) | 09:33 백업 `.env.runtime.bak-qwen-20261112-091450` 으로 되돌리고 다시 활성화 (green → blue). **전용 키 폐기됨** |
+| EC2 `/srv/seoulisland-agents/.env` | `AI_CITIZEN_MODE=SHADOW` · `AI_CITIZEN_PLAYER_ID=<신일 UUID>` · `AI_CITIZEN_TARGET_HOME_ID=1a590974-…` (송파 별빛오피스텔 3401호 5,000 — 그 시각 판매 중 가장 싼 주거) · `AI_CITIZEN_MODEL_TRANSPORT=relay` | `docker restart seoulisland-agents` | 09:32 백업 `.env.bak-qwen-20261112-091644` 으로 되돌리고 재시작 → OFF |
+| 이 PC | 판단 전용 relay.py (master 판, `NPC_RELAY_PLAN_ONLY=true` · 이름 `qwen-citizen` · lock 포트 18794 · Ollama `127.0.0.1:11434`) | 수동 실행 | 종료 · 로컬 키 파일 삭제 |
+
+전용 키는 PC 에서 `secrets.token_hex(32)` 로 만들어 파일 · ssh 표준입력으로만 옮겼다 (화면 · 로그 · 문서 · 커밋에 없음, relay 로그에 0회). **이 키는 plan 만 허락하는 권한 제한 키가 아니다** — 같은 worker 목록이라 내부 API 전체에 유효했다 (5-1). 지금은 폐기 상태.
+
+### 14-4. 결과 (운영 판단 기록 · 실행기 로그 · nginx · 서버 로그)
+
+| 시각 (KST) | 사건 | 기록 |
+|---|---|---|
+| 09:16:17 | 판단 전용 relay 연결 — 서버 로그 `NPC 릴레이 연결됨: qwen-citizen-… kind=plan` (chat · embed · voice 없음) | |
+| 09:16:44 | 실행기 SHADOW 로 재시작. 다른 시민 13건 `Shadow 꺼짐: NOT_TARGET_CITIZEN` | |
+| 09:18:08 | 추천 WORK sell (검증 통과) · 규칙 낚시 · 10.4초 · v16 · 보유금 379 · 목표 5,000 · 부족 4,621 | 77275 |
+| 09:23:47 | 추천 WORK sell · 규칙 판매 · 5.5초 (구조 오류 1번 재질문 포함) · v21 · 1,142 · 부족 3,858 | 77283 |
+| 09:24:06 | **판단 전용 relay 만 끔** | |
+| 09:24:16 | 나가 있던 판단이 서버 15초 제한 → `MODEL_TIMEOUT` (15,013ms) · 끊김 1줄 · 규칙 낚시는 09:24:01 에 이미 시작 (기다리지 않음) | 77284 |
+| 09:24 ~ 09:31 | 규칙 생활 계속 (낚시 · 판매 · 전투, 보유금 2,925 → 4,409). Planner 호출 0 · status 확인 1 (백오프 51초 → 2분) · 판단 3번 건너뜀 | nginx |
+| 09:29:17 | relay 다시 켬 | |
+| 09:30:10 ~ 09:31:18 | 진행 중이던 낚시를 마친 뒤 다음 판단 경계에서 복구 확인 | |
+| 09:31:21 | 최신 상태 재개 v28 · 보유금 4,409 · 부족 591 · 추천 WORK sell · 3.0초 · `끊김 422초 · 건너뛴 판단 3` | 77292 `resumed` |
+| 09:32:34 | 실행기 OFF 로 되돌림 → 신일 다시 로그인 · 규칙 낚시, 이후 판단 기록 0 | |
+| 09:33 | relay 종료 · 서버 설정 원복(전용 키 폐기) | |
+
+- **유효 SHADOW 판단 3건** (정상 2 + 복구 뒤 1) + 연결 실패 기록 1건. 모두 `executedPolicy RULE` · `aiExecuted false` · `qwen3:8b` · `home-planner-prompt-v8` · 실제 규칙 행동과 correlationId 로 연결 (`fishing` · `sell` · `minigame`, 출처 rule).
+- 부족액 = 목표 집값 5,000 − 판단 때 보유금 (네 기록 모두 일치). 목표 집은 끝까지 5,000 `AVAILABLE`.
+- **AI 추천 실행 0**: 최근 1시간 `executedPolicy=AI` 또는 `aiExecuted=true` 0건 · 신일 행동 출처는 rule · quest · story 뿐 (ai 0) · 대출 0 · 집 구매 0 (소유 자산은 SHADOW 전 규칙이 산 텃밭 1). 이동 · 낚시 · 판매 · 구매 · 대출 · 실행 키는 Shadow 관찰자 코드가 부를 수 없다 (`readOnlyApi`).
+- Planner 호출 (`agent_ai_calls` purpose `ai_citizen_planner`): 성공 4 (한 판단의 재질문 포함, 2.6~10.3초) · 실패 1 (15초). **다른 목적의 AI 호출 0** (공용 관문 · 다른 시민 판단 영향 없음).
+- NPC 대화: 붙은 NPC 대화 PC 는 처음부터 끝까지 0 — 서버 로그의 릴레이 연결은 `kind=plan` 두 번뿐. NPC 대화 제공 방식(고정 대사) 그대로.
+- 규칙 행동 시작 지연: SHADOW 관찰은 규칙 선택을 바로 돌려준다 (09:24:01 낚시 시작 → 판단 실패 기록은 15초 뒤). 운영 실행기에 따로 시간 계측은 붙이지 않았다 (격리 계측 0.7ms 이하 · 10절).
+- 다른 시민: 설정 변경 없음 · 실행기 재시작 두 번(SHADOW 켤 때 · 끌 때)으로 다시 로그인 · lease 인계 뒤 생활 재개.
+
+### 14-5. 미확인
+
+- 관리자 타임라인 **화면**은 보지 못했다 (관리자 로그인 없음). 같은 데이터(판단 기록 + correlationId 로 이어진 행동 기록)를 서버 DB 에서 확인했다.
+- 운영 실행기에서 `observe` 시간 계측은 하지 않았다.
+- 신일이 집을 사는 상황(보유금 ≥ 5,000)의 추천은 관찰 시간 안에 오지 않았다.
+- relay 를 GPU 를 같이 쓰는 NPC 용 PC 와 함께 운영에서 돌리는 경우는 시험하지 않았다 (지금 운영에는 NPC 용 PC 가 없다).
+
+### 14-6. 판정
+
+**운영 SHADOW PASS (관찰 범위 안)** — 운영 스냅샷 · 실제 매물로 추천 3건 · 끊김 중 규칙 생활 · 복구 뒤 최신 상태 재개 · AI 실행 0 · 다른 시민 · NPC 대화 영향 없음을 운영 기록으로 확인. 화면 확인 등 14-5 는 미확인.
+
+## 15. 운영에서 다시 켜기 · 끄기 · 원상복구
+
+지금 상태: 신일 카드 · 계정 · 개별 출근 유지, 신일 AI 모드 OFF, 서버 planner 연결 꺼짐, 전용 키 없음, 판단 relay 꺼짐, 운영 ACTIVE 차단.
+
+켜기 (순서대로, 비밀 값은 출력하지 않는다):
+1. 전용 키: PC 에서 `py -3.11 -c "import secrets;print(secrets.token_hex(32))" > <비공개 파일>` (화면에 띄우지 말고 바로 파일로).
+2. EC2 `/srv/s15p31b206/backend/.env.runtime` 백업 → `WORKER_CREDENTIALS` 끝에 `,qwen-citizen:<키>` · `APP_AGENTS_AI_CITIZEN_RELAY_ENABLED=true` · `APP_AGENTS_AI_CITIZEN_RELAY_PLAYER_IDS=05335054-6ac0-4bea-8fe0-8c0b7ca38ab0`
+   → `sudo /usr/local/bin/seoulisland-activate.sh <지금 배포된 TAG>` (무중단 blue/green). TAG 는 `/srv/releases/backend/` 의 지금 jar 이름.
+3. PC: 저장소 master 판 relay.py 를 쓰는 폴더의 `.env` 에 `NPC_RELAY_SERVER=https://k15b206.p.ssafy.io` · `WORKER_CREDENTIALS=qwen-citizen:<키>` · `NPC_RELAY_PLAN_ONLY=true` · `NPC_RELAY_NAME=qwen-citizen` · `NPC_RELAY_LOCK_PORT=18794`
+   → `ollama ps` 에 qwen3:8b (없으면 첫 판단이 몇 초 더 걸림) → `py -3.11 npc-relay/relay.py`. 로그 `plan 받을 수 있음: plan`.
+4. EC2 `/srv/seoulisland-agents/.env` 백업 → `AI_CITIZEN_MODE=SHADOW` · `AI_CITIZEN_PLAYER_ID=05335054-…` · `AI_CITIZEN_TARGET_HOME_ID=<목표 집 parcel id>` · `AI_CITIZEN_MODEL_TRANSPORT=relay` → `sudo docker restart -t 30 seoulisland-agents`.
+5. 확인: 실행기 로그 `[신일] Shadow: 규칙 … · AI …` · 다른 시민 `Shadow 꺼짐: NOT_TARGET_CITIZEN`.
+
+끄기 (반대 순서): 4 의 백업으로 실행기 `.env` 되돌리고 재시작 (= OFF) → relay.py 종료 → 2 의 백업으로 `.env.runtime` 되돌리고 activate (전용 키 폐기).
+잠깐만 끊을 때는 relay.py 만 끄면 된다 (신일은 규칙 생활, 다시 켜면 다음 판단 경계에서 재개).
+
+신일 개별 출근 해제: 관리자 에이전트 목록에서 신일 → "자동 교대로 되돌리기" (`POST /api/v1/admin/agents/duty { playerIds:[신일], onDuty:null }`). 신일 계정 · 카드는 지우지 않는다.
