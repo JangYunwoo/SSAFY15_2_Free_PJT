@@ -792,6 +792,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             firstHelloAt = moveClock.millis(); // 기동 뒤 첫 hello (섬 유실 · 넘기기 창의 시작, 14번 T8)
         }
         boolean resume = m.path("resume").asBoolean(false);
+        r.skipFishing = skips(m.path("skip"), "fishing");
         if (r.member != null) {
             r.tabId = tabKey(m);
         }
@@ -2215,7 +2216,26 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         msg.put("phase", phase);
         Map<String, Object> fish = "caught".equals(phase) ? caughtFishLook(m.path("fish")) : null;
         if (fish != null) msg.put("fish", fish);
-        broadcast(msg, r);
+        // broadcast 와 같고, hello 에서 낚시 중계를 받지 않겠다고 한 접속(시민 실행기)만 뺀다
+        TextMessage text = new TextMessage(mapper.writeValueAsString(msg));
+        for (Resident o : List.copyOf(residents.values())) {
+            if (o != r && o.joined && !o.skipFishing) {
+                send(o, text);
+            }
+        }
+    }
+
+    /** hello.skip 배열에 그 사건 이름이 있나 (배열이 아니거나 없으면 false) */
+    private static boolean skips(JsonNode skip, String type) {
+        if (skip == null || !skip.isArray()) {
+            return false;
+        }
+        for (JsonNode v : skip) {
+            if (v.isString() && type.equals(v.stringValue())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static final java.util.regex.Pattern FISH_CODE = java.util.regex.Pattern.compile("[A-Za-z0-9_-]{1,40}");
