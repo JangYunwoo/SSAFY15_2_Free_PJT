@@ -112,6 +112,17 @@ management:
           DEGRADED: 200
 
 app:
+  agents:
+    racing:
+      # 레이싱 "AI로 채우기" 에이전트: 한 판 뒤 쉬는 시간 (다른 에이전트가 돌아가며 나감)
+      race-cooldown: ${AGENTS_RACING_RACE_COOLDOWN:PT2M}
+      # 사람이 달리지 않을 때 에이전트끼리 가상 경주 (결과만 · 경험치 절반, RacingVirtualRaces). 사람이 달리는 중이면 그 차례는 건너뜀
+      virtual:
+        enabled: ${AGENTS_RACING_VIRTUAL_ENABLED:true}
+        interval-ms: ${AGENTS_RACING_VIRTUAL_INTERVAL_MS:600000}
+        initial-delay-ms: 180000
+        size: ${AGENTS_RACING_VIRTUAL_SIZE:6}
+        cooldown: ${AGENTS_RACING_VIRTUAL_COOLDOWN:PT30M}
   richest-title:
     # "동글서울 1등부자" 자동 칭호: 실제 유저 보유 냥 1등을 다시 계산하는 주기 (RichestTitleService). 서버 뜬 뒤 1분에 처음 계산
     interval-ms: ${RICHEST_TITLE_INTERVAL_MS:3600000}
