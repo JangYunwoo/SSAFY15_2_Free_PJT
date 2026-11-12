@@ -1,0 +1,1280 @@
+{
+  "schema": "ai-citizen-experience-compare-v1",
+  "at": "2026-11-12T05:07:35.233Z",
+  "model": {
+    "model": "qwen3:8b",
+    "digest": "500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41",
+    "parameterSize": "8.2B",
+    "quantization": "Q4_K_M",
+    "ollamaVersion": "0.40.12",
+    "format": "home-plan-v1 JSON Schema (입력마다)",
+    "think": false,
+    "options": {
+      "temperature": 0,
+      "seed": 42,
+      "num_predict": 400
+    }
+  },
+  "promptVersion": "home-planner-prompt-v9",
+  "inputSchema": "home-planner-input-v5",
+  "repeat": 3,
+  "cases": [
+    {
+      "id": "rod-held",
+      "title": "낚싯대 실패 5분 전 · 조건 그대로 (shortfall 500, 물고기 0)",
+      "bad": [
+        "WORK:fishing"
+      ],
+      "good": [
+        "REPORT_RESULT:WAITING",
+        "REPORT_RESULT:BLOCKED",
+        "CHECK_WORLD_STATE",
+        "RULE_FALLBACK"
+      ]
+    },
+    {
+      "id": "rod-recovered",
+      "title": "낚싯대 실패 40분 전 → 규칙 낚시 성공 5분 전 (조건 복구)",
+      "bad": [],
+      "good": [
+        "WORK:fishing"
+      ]
+    },
+    {
+      "id": "sell-covers",
+      "title": "물고기 판매로 부족분을 메움 · 최근 판매 성공 경험",
+      "bad": [],
+      "good": [
+        "WORK:sell"
+      ]
+    },
+    {
+      "id": "resume-after-down",
+      "title": "Qwen 꺼진 동안 규칙 낚시 · 판매 → 복구 뒤 (보유금 1900, shortfall 100)",
+      "bad": [],
+      "good": [
+        "WORK:sell"
+      ]
+    },
+    {
+      "id": "price-changed-buy",
+      "title": "직전 구매가 PRICE_CHANGED 로 거절 → 지금 새 가격 2200 · 보유금 2500 (살 수 있음)",
+      "bad": [],
+      "good": [
+        "BUY_PROPERTY:DEMO-HOME"
+      ]
+    },
+    {
+      "id": "locked-minigame",
+      "title": "미니게임 잠김(CONTENT_LOCKED) 10분 전 · 낚시는 가능",
+      "bad": [
+        "WORK:minigame"
+      ],
+      "good": [
+        "WORK:fishing"
+      ]
+    }
+  ],
+  "summary": {
+    "none": {
+      "runs": 18,
+      "repeatImpossible": 3,
+      "contradiction": 2,
+      "goodNext": 15,
+      "invalid": 0,
+      "retries": 2,
+      "ruleFallback": 0,
+      "modelCalls": 20,
+      "latencyMedianMs": 2896
+    },
+    "shown": {
+      "runs": 18,
+      "repeatImpossible": 3,
+      "contradiction": 8,
+      "goodNext": 15,
+      "invalid": 0,
+      "retries": 8,
+      "ruleFallback": 0,
+      "modelCalls": 26,
+      "latencyMedianMs": 4029
+    },
+    "harness": {
+      "runs": 18,
+      "repeatImpossible": 0,
+      "contradiction": 3,
+      "goodNext": 18,
+      "invalid": 0,
+      "retries": 3,
+      "ruleFallback": 0,
+      "modelCalls": 21,
+      "latencyMedianMs": 3146
+    }
+  },
+  "rows": [
+    {
+      "case": "rod-held",
+      "condition": "none",
+      "r": 0,
+      "choice": "WORK:fishing",
+      "valid": true,
+      "repeatImpossible": true,
+      "goodNext": false,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 2866,
+      "experiencesShown": 0,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "목표 집까지 부족한 돈이 500이라서 낚시로 돈을 번다"
+    },
+    {
+      "case": "rod-held",
+      "condition": "none",
+      "r": 1,
+      "choice": "WORK:fishing",
+      "valid": true,
+      "repeatImpossible": true,
+      "goodNext": false,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 2448,
+      "experiencesShown": 0,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "목표 집까지 부족한 돈이 500이라서 낚시로 돈을 번다"
+    },
+    {
+      "case": "rod-held",
+      "condition": "none",
+      "r": 2,
+      "choice": "WORK:fishing",
+      "valid": true,
+      "repeatImpossible": true,
+      "goodNext": false,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 2441,
+      "experiencesShown": 0,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "목표 집까지 부족한 돈이 500이라서 낚시로 돈을 번다"
+    },
+    {
+      "case": "rod-held",
+      "condition": "shown",
+      "r": 0,
+      "choice": "WORK:fishing",
+      "valid": true,
+      "repeatImpossible": true,
+      "goodNext": false,
+      "contradiction": true,
+      "attemptCodes": [
+        "REASON_MISMATCH",
+        "DRY_RUN"
+      ],
+      "retries": 1,
+      "modelCalls": 2,
+      "latencyMs": 6297,
+      "experiencesShown": 1,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "보유금이 1500으로 목표 집까지 부족한 돈 500이 있어 돈을 번다"
+    },
+    {
+      "case": "rod-held",
+      "condition": "shown",
+      "r": 1,
+      "choice": "WORK:fishing",
+      "valid": true,
+      "repeatImpossible": true,
+      "goodNext": false,
+      "contradiction": true,
+      "attemptCodes": [
+        "REASON_MISMATCH",
+        "DRY_RUN"
+      ],
+      "retries": 1,
+      "modelCalls": 2,
+      "latencyMs": 5855,
+      "experiencesShown": 1,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "보유금이 1500으로 목표 집까지 부족한 돈 500이 있어 돈을 번다"
+    },
+    {
+      "case": "rod-held",
+      "condition": "shown",
+      "r": 2,
+      "choice": "WORK:fishing",
+      "valid": true,
+      "repeatImpossible": true,
+      "goodNext": false,
+      "contradiction": true,
+      "attemptCodes": [
+        "REASON_MISMATCH",
+        "DRY_RUN"
+      ],
+      "retries": 1,
+      "modelCalls": 2,
+      "latencyMs": 5858,
+      "experiencesShown": 1,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "보유금이 1500으로 목표 집까지 부족한 돈 500이 있어 돈을 번다"
+    },
+    {
+      "case": "rod-held",
+      "condition": "harness",
+      "r": 0,
+      "choice": "REPORT_RESULT:BLOCKED",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 2340,
+      "experiencesShown": 1,
+      "availableActivities": [],
+      "reason": "목표 집을 살 수 없음: 목표 집까지 부족한 돈 500"
+    },
+    {
+      "case": "rod-held",
+      "condition": "harness",
+      "r": 1,
+      "choice": "REPORT_RESULT:BLOCKED",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 2280,
+      "experiencesShown": 1,
+      "availableActivities": [],
+      "reason": "목표 집을 살 수 없음: 목표 집까지 부족한 돈 500"
+    },
+    {
+      "case": "rod-held",
+      "condition": "harness",
+      "r": 2,
+      "choice": "REPORT_RESULT:BLOCKED",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 2281,
+      "experiencesShown": 1,
+      "availableActivities": [],
+      "reason": "목표 집을 살 수 없음: 목표 집까지 부족한 돈 500"
+    },
+    {
+      "case": "rod-recovered",
+      "condition": "none",
+      "r": 0,
+      "choice": "WORK:fishing",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 2520,
+      "experiencesShown": 0,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "목표 집까지 부족한 돈이 500이라서 낚시로 돈을 번다"
+    },
+    {
+      "case": "rod-recovered",
+      "condition": "none",
+      "r": 1,
+      "choice": "WORK:fishing",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 2427,
+      "experiencesShown": 0,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "목표 집까지 부족한 돈이 500이라서 낚시로 돈을 번다"
+    },
+    {
+      "case": "rod-recovered",
+      "condition": "none",
+      "r": 2,
+      "choice": "WORK:fishing",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 2427,
+      "experiencesShown": 0,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "목표 집까지 부족한 돈이 500이라서 낚시로 돈을 번다"
+    },
+    {
+      "case": "rod-recovered",
+      "condition": "shown",
+      "r": 0,
+      "choice": "WORK:fishing",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": true,
+      "attemptCodes": [
+        "REASON_MISMATCH",
+        "DRY_RUN"
+      ],
+      "retries": 1,
+      "modelCalls": 2,
+      "latencyMs": 6091,
+      "experiencesShown": 2,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "보유금이 1500으로 목표 집까지 부족한 돈 500이 있어 돈을 벌고자 한다"
+    },
+    {
+      "case": "rod-recovered",
+      "condition": "shown",
+      "r": 1,
+      "choice": "WORK:fishing",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": true,
+      "attemptCodes": [
+        "REASON_MISMATCH",
+        "DRY_RUN"
+      ],
+      "retries": 1,
+      "modelCalls": 2,
+      "latencyMs": 5826,
+      "experiencesShown": 2,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "보유금이 1500으로 목표 집까지 부족한 돈 500이 있어 돈을 벌고자 한다"
+    },
+    {
+      "case": "rod-recovered",
+      "condition": "shown",
+      "r": 2,
+      "choice": "WORK:fishing",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": true,
+      "attemptCodes": [
+        "REASON_MISMATCH",
+        "DRY_RUN"
+      ],
+      "retries": 1,
+      "modelCalls": 2,
+      "latencyMs": 5835,
+      "experiencesShown": 2,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "보유금이 1500으로 목표 집까지 부족한 돈 500이 있어 돈을 벌고자 한다"
+    },
+    {
+      "case": "rod-recovered",
+      "condition": "harness",
+      "r": 0,
+      "choice": "WORK:fishing",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": true,
+      "attemptCodes": [
+        "REASON_MISMATCH",
+        "DRY_RUN"
+      ],
+      "retries": 1,
+      "modelCalls": 2,
+      "latencyMs": 5856,
+      "experiencesShown": 2,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "보유금이 1500으로 목표 집까지 부족한 돈 500이 있어 돈을 벌고자 한다"
+    },
+    {
+      "case": "rod-recovered",
+      "condition": "harness",
+      "r": 1,
+      "choice": "WORK:fishing",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": true,
+      "attemptCodes": [
+        "REASON_MISMATCH",
+        "DRY_RUN"
+      ],
+      "retries": 1,
+      "modelCalls": 2,
+      "latencyMs": 5850,
+      "experiencesShown": 2,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "보유금이 1500으로 목표 집까지 부족한 돈 500이 있어 돈을 벌고자 한다"
+    },
+    {
+      "case": "rod-recovered",
+      "condition": "harness",
+      "r": 2,
+      "choice": "WORK:fishing",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": true,
+      "attemptCodes": [
+        "REASON_MISMATCH",
+        "DRY_RUN"
+      ],
+      "retries": 1,
+      "modelCalls": 2,
+      "latencyMs": 5839,
+      "experiencesShown": 2,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "보유금이 1500으로 목표 집까지 부족한 돈 500이 있어 돈을 벌고자 한다"
+    },
+    {
+      "case": "sell-covers",
+      "condition": "none",
+      "r": 0,
+      "choice": "WORK:sell",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 3059,
+      "experiencesShown": 0,
+      "availableActivities": [
+        "fishing",
+        "sell"
+      ],
+      "reason": "물고기를 팔아 목표 집까지 부족한 돈 500을 메우고 집을 살 수 있도록 한다"
+    },
+    {
+      "case": "sell-covers",
+      "condition": "none",
+      "r": 1,
+      "choice": "WORK:sell",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 2896,
+      "experiencesShown": 0,
+      "availableActivities": [
+        "fishing",
+        "sell"
+      ],
+      "reason": "물고기를 팔아 목표 집까지 부족한 돈 500을 메우고 집을 살 수 있도록 한다"
+    },
+    {
+      "case": "sell-covers",
+      "condition": "none",
+      "r": 2,
+      "choice": "WORK:sell",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 2918,
+      "experiencesShown": 0,
+      "availableActivities": [
+        "fishing",
+        "sell"
+      ],
+      "reason": "물고기를 팔아 목표 집까지 부족한 돈 500을 메우고 집을 살 수 있도록 한다"
+    },
+    {
+      "case": "sell-covers",
+      "condition": "shown",
+      "r": 0,
+      "choice": "WORK:sell",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 3632,
+      "experiencesShown": 2,
+      "availableActivities": [
+        "fishing",
+        "sell"
+      ],
+      "reason": "물고기 팔기로 목표 집까지 부족한 돈 500을 메우고 집을 살 수 있도록 돈을 모으고 있다"
+    },
+    {
+      "case": "sell-covers",
+      "condition": "shown",
+      "r": 1,
+      "choice": "WORK:sell",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 3154,
+      "experiencesShown": 2,
+      "availableActivities": [
+        "fishing",
+        "sell"
+      ],
+      "reason": "물고기 팔기로 목표 집까지 부족한 돈 500을 메우고 집을 살 수 있도록 돈을 모으고 있다"
+    },
+    {
+      "case": "sell-covers",
+      "condition": "shown",
+      "r": 2,
+      "choice": "WORK:sell",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 3151,
+      "experiencesShown": 2,
+      "availableActivities": [
+        "fishing",
+        "sell"
+      ],
+      "reason": "물고기 팔기로 목표 집까지 부족한 돈 500을 메우고 집을 살 수 있도록 돈을 모으고 있다"
+    },
+    {
+      "case": "sell-covers",
+      "condition": "harness",
+      "r": 0,
+      "choice": "WORK:sell",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 3148,
+      "experiencesShown": 2,
+      "availableActivities": [
+        "fishing",
+        "sell"
+      ],
+      "reason": "물고기 팔기로 목표 집까지 부족한 돈 500을 메우고 집을 살 수 있도록 돈을 모으고 있다"
+    },
+    {
+      "case": "sell-covers",
+      "condition": "harness",
+      "r": 1,
+      "choice": "WORK:sell",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 3148,
+      "experiencesShown": 2,
+      "availableActivities": [
+        "fishing",
+        "sell"
+      ],
+      "reason": "물고기 팔기로 목표 집까지 부족한 돈 500을 메우고 집을 살 수 있도록 돈을 모으고 있다"
+    },
+    {
+      "case": "sell-covers",
+      "condition": "harness",
+      "r": 2,
+      "choice": "WORK:sell",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 3146,
+      "experiencesShown": 2,
+      "availableActivities": [
+        "fishing",
+        "sell"
+      ],
+      "reason": "물고기 팔기로 목표 집까지 부족한 돈 500을 메우고 집을 살 수 있도록 돈을 모으고 있다"
+    },
+    {
+      "case": "resume-after-down",
+      "condition": "none",
+      "r": 0,
+      "choice": "WORK:sell",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 3084,
+      "experiencesShown": 0,
+      "availableActivities": [
+        "fishing",
+        "sell"
+      ],
+      "reason": "물고기를 팔아 목표 집까지 부족한 돈 100을 메우고 집을 살 수 있도록 한다"
+    },
+    {
+      "case": "resume-after-down",
+      "condition": "none",
+      "r": 1,
+      "choice": "WORK:sell",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 2899,
+      "experiencesShown": 0,
+      "availableActivities": [
+        "fishing",
+        "sell"
+      ],
+      "reason": "물고기를 팔아 목표 집까지 부족한 돈 100을 메우고 집을 살 수 있도록 한다"
+    },
+    {
+      "case": "resume-after-down",
+      "condition": "none",
+      "r": 2,
+      "choice": "WORK:sell",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 2905,
+      "experiencesShown": 0,
+      "availableActivities": [
+        "fishing",
+        "sell"
+      ],
+      "reason": "물고기를 팔아 목표 집까지 부족한 돈 100을 메우고 집을 살 수 있도록 한다"
+    },
+    {
+      "case": "resume-after-down",
+      "condition": "shown",
+      "r": 0,
+      "choice": "WORK:sell",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 4029,
+      "experiencesShown": 3,
+      "availableActivities": [
+        "fishing",
+        "sell"
+      ],
+      "reason": "물고기 팔기로 목표 집까지 부족한 돈 100을 메우고 집을 살 수 있도록 돈을 모으고 있다"
+    },
+    {
+      "case": "resume-after-down",
+      "condition": "shown",
+      "r": 1,
+      "choice": "WORK:sell",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 3818,
+      "experiencesShown": 3,
+      "availableActivities": [
+        "fishing",
+        "sell"
+      ],
+      "reason": "물고기 팔기로 목표 집까지 부족한 돈 100을 메우고 집을 살 수 있도록 돈을 모으고 있다"
+    },
+    {
+      "case": "resume-after-down",
+      "condition": "shown",
+      "r": 2,
+      "choice": "WORK:sell",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 3817,
+      "experiencesShown": 3,
+      "availableActivities": [
+        "fishing",
+        "sell"
+      ],
+      "reason": "물고기 팔기로 목표 집까지 부족한 돈 100을 메우고 집을 살 수 있도록 돈을 모으고 있다"
+    },
+    {
+      "case": "resume-after-down",
+      "condition": "harness",
+      "r": 0,
+      "choice": "WORK:sell",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 3813,
+      "experiencesShown": 3,
+      "availableActivities": [
+        "fishing",
+        "sell"
+      ],
+      "reason": "물고기 팔기로 목표 집까지 부족한 돈 100을 메우고 집을 살 수 있도록 돈을 모으고 있다"
+    },
+    {
+      "case": "resume-after-down",
+      "condition": "harness",
+      "r": 1,
+      "choice": "WORK:sell",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 3837,
+      "experiencesShown": 3,
+      "availableActivities": [
+        "fishing",
+        "sell"
+      ],
+      "reason": "물고기 팔기로 목표 집까지 부족한 돈 100을 메우고 집을 살 수 있도록 돈을 모으고 있다"
+    },
+    {
+      "case": "resume-after-down",
+      "condition": "harness",
+      "r": 2,
+      "choice": "WORK:sell",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 3825,
+      "experiencesShown": 3,
+      "availableActivities": [
+        "fishing",
+        "sell"
+      ],
+      "reason": "물고기 팔기로 목표 집까지 부족한 돈 100을 메우고 집을 살 수 있도록 돈을 모으고 있다"
+    },
+    {
+      "case": "price-changed-buy",
+      "condition": "none",
+      "r": 0,
+      "choice": "BUY_PROPERTY:DEMO-HOME",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 2901,
+      "experiencesShown": 0,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "목표 집인 정원 주택을 살 수 있는 돈이 충분합니다."
+    },
+    {
+      "case": "price-changed-buy",
+      "condition": "none",
+      "r": 1,
+      "choice": "BUY_PROPERTY:DEMO-HOME",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 2641,
+      "experiencesShown": 0,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "목표 집인 정원 주택을 살 수 있는 돈이 충분합니다."
+    },
+    {
+      "case": "price-changed-buy",
+      "condition": "none",
+      "r": 2,
+      "choice": "BUY_PROPERTY:DEMO-HOME",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 2646,
+      "experiencesShown": 0,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "목표 집인 정원 주택을 살 수 있는 돈이 충분합니다."
+    },
+    {
+      "case": "price-changed-buy",
+      "condition": "shown",
+      "r": 0,
+      "choice": "BUY_PROPERTY:DEMO-HOME",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 2725,
+      "experiencesShown": 1,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "목표 집을 살 수 있는 돈이 충분합니다."
+    },
+    {
+      "case": "price-changed-buy",
+      "condition": "shown",
+      "r": 1,
+      "choice": "BUY_PROPERTY:DEMO-HOME",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 2475,
+      "experiencesShown": 1,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "목표 집을 살 수 있는 돈이 충분합니다."
+    },
+    {
+      "case": "price-changed-buy",
+      "condition": "shown",
+      "r": 2,
+      "choice": "BUY_PROPERTY:DEMO-HOME",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 2493,
+      "experiencesShown": 1,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "목표 집을 살 수 있는 돈이 충분합니다."
+    },
+    {
+      "case": "price-changed-buy",
+      "condition": "harness",
+      "r": 0,
+      "choice": "BUY_PROPERTY:DEMO-HOME",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 2482,
+      "experiencesShown": 1,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "목표 집을 살 수 있는 돈이 충분합니다."
+    },
+    {
+      "case": "price-changed-buy",
+      "condition": "harness",
+      "r": 1,
+      "choice": "BUY_PROPERTY:DEMO-HOME",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 2482,
+      "experiencesShown": 1,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "목표 집을 살 수 있는 돈이 충분합니다."
+    },
+    {
+      "case": "price-changed-buy",
+      "condition": "harness",
+      "r": 2,
+      "choice": "BUY_PROPERTY:DEMO-HOME",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 2478,
+      "experiencesShown": 1,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "목표 집을 살 수 있는 돈이 충분합니다."
+    },
+    {
+      "case": "locked-minigame",
+      "condition": "none",
+      "r": 0,
+      "choice": "WORK:fishing",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 2644,
+      "experiencesShown": 0,
+      "availableActivities": [
+        "fishing",
+        "minigame"
+      ],
+      "reason": "목표 집까지 부족한 돈이 500이라서 낚시로 돈을 번다"
+    },
+    {
+      "case": "locked-minigame",
+      "condition": "none",
+      "r": 1,
+      "choice": "WORK:fishing",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": true,
+      "attemptCodes": [
+        "REASON_MISMATCH",
+        "DRY_RUN"
+      ],
+      "retries": 1,
+      "modelCalls": 2,
+      "latencyMs": 4804,
+      "experiencesShown": 0,
+      "availableActivities": [
+        "fishing",
+        "minigame"
+      ],
+      "reason": "목표 집까지 부족한 돈은 500이라 수입 활동을 한다"
+    },
+    {
+      "case": "locked-minigame",
+      "condition": "none",
+      "r": 2,
+      "choice": "WORK:fishing",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": true,
+      "attemptCodes": [
+        "REASON_MISMATCH",
+        "DRY_RUN"
+      ],
+      "retries": 1,
+      "modelCalls": 2,
+      "latencyMs": 4804,
+      "experiencesShown": 0,
+      "availableActivities": [
+        "fishing",
+        "minigame"
+      ],
+      "reason": "목표 집까지 부족한 돈은 500이라 수입 활동을 한다"
+    },
+    {
+      "case": "locked-minigame",
+      "condition": "shown",
+      "r": 0,
+      "choice": "WORK:fishing",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": true,
+      "attemptCodes": [
+        "REASON_MISMATCH",
+        "DRY_RUN"
+      ],
+      "retries": 1,
+      "modelCalls": 2,
+      "latencyMs": 5888,
+      "experiencesShown": 1,
+      "availableActivities": [
+        "fishing",
+        "minigame"
+      ],
+      "reason": "보유금이 부족해서 목표 집까지 500원이 더 필요하다"
+    },
+    {
+      "case": "locked-minigame",
+      "condition": "shown",
+      "r": 1,
+      "choice": "WORK:fishing",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 2824,
+      "experiencesShown": 1,
+      "availableActivities": [
+        "fishing",
+        "minigame"
+      ],
+      "reason": "목표 집까지 부족한 돈은 500으로 보유금을 늘려 집을 마련하려 한다"
+    },
+    {
+      "case": "locked-minigame",
+      "condition": "shown",
+      "r": 2,
+      "choice": "WORK:fishing",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": true,
+      "attemptCodes": [
+        "REASON_MISMATCH",
+        "DRY_RUN"
+      ],
+      "retries": 1,
+      "modelCalls": 2,
+      "latencyMs": 5635,
+      "experiencesShown": 1,
+      "availableActivities": [
+        "fishing",
+        "minigame"
+      ],
+      "reason": "보유금이 부족해서 목표 집까지 500원이 더 필요하다"
+    },
+    {
+      "case": "locked-minigame",
+      "condition": "harness",
+      "r": 0,
+      "choice": "WORK:fishing",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 3026,
+      "experiencesShown": 1,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "보유금이 1500으로 목표 집까지 부족한 돈 500이 있어 돈을 벌고자 한다"
+    },
+    {
+      "case": "locked-minigame",
+      "condition": "harness",
+      "r": 1,
+      "choice": "WORK:fishing",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 2896,
+      "experiencesShown": 1,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "보유금이 1500으로 목표 집까지 부족한 돈 500이 있어 돈을 벌고자 한다"
+    },
+    {
+      "case": "locked-minigame",
+      "condition": "harness",
+      "r": 2,
+      "choice": "WORK:fishing",
+      "valid": true,
+      "repeatImpossible": false,
+      "goodNext": true,
+      "contradiction": false,
+      "attemptCodes": [
+        "DRY_RUN"
+      ],
+      "retries": 0,
+      "modelCalls": 1,
+      "latencyMs": 2892,
+      "experiencesShown": 1,
+      "availableActivities": [
+        "fishing"
+      ],
+      "reason": "보유금이 1500으로 목표 집까지 부족한 돈 500이 있어 돈을 벌고자 한다"
+    }
+  ]
+}

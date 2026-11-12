@@ -208,7 +208,11 @@ test('4-1. 실행 분리 구조: 관찰자의 API 는 쓰기 요청을 던진다
   }
   for (const file of ['shadow.mjs', 'local-model.mjs']) {
     const imports = importsOf(file);
-    assert.ok(imports.every((m) => ['node:crypto', './home-planner.mjs', './local-model.mjs', './model-link.mjs'].includes(m)), `${file} imports: ${imports}`);
+    assert.ok(imports.every((m) => ['node:crypto', './home-planner.mjs', './local-model.mjs', './model-link.mjs', './experience.mjs'].includes(m)), `${file} imports: ${imports}`);
+  }
+  // 경험 활용: 경험 선택기는 실패 분류 표 · 입력 정렬만 가져온다 (실행기 · 행동 기록 · 게임 API 없음)
+  assert.deepEqual(importsOf('experience.mjs').sort(), ['../core/failures.mjs', './home-planner.mjs']);
+  {
   }
   // 로컬 Qwen 연결: 연결 관리자는 순수 백오프 계산만 가져온다 (실행기 · 게임 API 없음)
   assert.deepEqual(importsOf('model-link.mjs'), ['../core/rate-gate.mjs']);
@@ -464,7 +468,7 @@ test('18. 기록 보안: 원문 · 프롬프트 · 숨은 추론이 기록에 �
   assert.ok(!JSON.stringify(server3.decisions[0]).includes('010-1234-5678'), '전화번호 기록 없음');
   assert.ok([...body.shadow.ai.reasonSummary].length <= 120);
   assert.equal(body.shadow.promptVersion, PROMPT_VERSION);
-  assert.equal(body.shadow.inputSchema, 'home-planner-input-v4');
+  assert.equal(body.shadow.inputSchema, 'home-planner-input-v5');
   assert.equal(body.shadow.outputSchema, 'home-plan-v1');
   assert.equal(body.shadow.model, 'qwen3:8b');
   // 숨은 추론 칸이 붙은 답은 검증기가 거절 → 기록에도 남지 않는다
@@ -615,7 +619,7 @@ test('15-6. v6 ~ v8 프롬프트: 복사할 수 있는 예시 JSON · 자리표�
     assert.ok(!/예시|"reasonSummary"\s*:/.test(rules), '예시 문장 · 예시 JSON 없음');
     assert.equal(JSON.parse(user.content.slice('input: '.length)).shortfall, Math.max(price - coins, 0), '서버 계산 shortfall 은 입력 칸으로');
   }
-  assert.equal(PROMPT_VERSION, 'home-planner-prompt-v8');
+  assert.equal(PROMPT_VERSION, 'home-planner-prompt-v9'); // v9 = v8 + 경험 설명 한 줄(경험이 있을 때만)
 });
 
 // ---------- 7단계 타임라인: SHADOW 판단 ↔ 실제 규칙 행동 연결 (correlationId) ----------

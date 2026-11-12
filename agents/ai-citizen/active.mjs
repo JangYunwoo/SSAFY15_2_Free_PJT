@@ -27,6 +27,7 @@ import { join } from 'node:path';
 import { buildPlannerInput } from './home-planner.mjs';
 import { MAX_RETRIES, askPlanner } from './local-model.mjs';
 import { LINK_CODES } from './model-link.mjs';
+import { experienceRecordOf, loadExperience } from './experience.mjs';
 import { PROD_RUN_SESSION_MS, citizenConfigOf,
   SHADOW_ALLOWED_CALLS, ShadowObserver, ShadowWriteBlocked, activeEnvOf, decideBodyOf, modelLinkOf, resolveShadowMode, shadowConfigOf,
   shadowRecordOf, toolOfRule,
@@ -340,11 +341,16 @@ export class ActiveController {
       const list = Array.isArray(c?.json?.items) ? c.json.items : [];
       fishValue = list.reduce((a, f) => a + (Number(f?.salePrice) || 0), 0);
     }
+    // 경험 활용 (입력 v5): 서버 행동 기록에서 이 계정의 최근 끝난 행동 (끊긴 동안 규칙 결과 · 재시작 전 결과 포함) → 관련 경험 · 같은 조건 실패 차단
+    const exp = await loadExperience(this.api, { playerId: snap.json.identity?.playerId ?? null, activities: this.activities, now: this.now() });
+    // 서버 경험을 읽었으면 실행된 결과는 거기 있다 → 메모리에서는 실행 안 한 판단(precheck 거절 · 재계획으로 버림)만. 못 읽으면 예전처럼 전부
+    const recentResults = (exp.ok ? this.runs.filter((r) => !r.executed) : this.runs).map((r) => r.result);
     // 2. 계획의 후보만 · 방금 읽은 version 은 확인한 것으로 · 이동 후보 없음 · 직전 실제 결과 (버린 판단 포함)
     // 운영 1회 · 4단계 one-action: 후보를 계획의 도구(WORK)로 좁힌다 (입력 v4) — 살 수 있어도 구매를 후보로 내밀지 않음
     const input = buildPlannerInput({ snapshot: snap.json, properties: items, card: this.card,
       actions: this.planName === 'one-action' ? [...this.plan.actions] : null,
-      targetHomeId: this.config.targetHomeId, activities: this.activities, places: [], fishValue, recentResults: this.runs.map((r) => r.result),
+      targetHomeId: this.config.targetHomeId, activities: this.activities, places: [], fishValue, recentResults,
+      experiences: exp.experiences, blockedActivities: exp.blocked,
       lastCheck: { worldStateVersion: before.version, ledgerVersion: before.ledgerVersion }, now: this.now() });
     // 같은 상태로 다시 재계획하지 않는다 (가격이 그대로면 버린 판단과 같은 판단이 된다)
     if (replan && this.invalidatedKeys.has(stateKeyOf(input, homesBefore))) {
@@ -368,6 +374,7 @@ export class ActiveController {
     // 모델 연결 실패는 기존처럼 RULE 폴백 기록 · 연속 실패로 센다 (6단계 계약). 끊긴 뒤에는 위 choose 에서 모델 · 스냅샷 없이 건너뛴다
     if (LINK_CODES.includes(record.ai.code)) this.stats.linkFailures++;
     record.link = this.link.takeRecord(record.ai.code);
+    record.experience = experienceRecordOf({ ...exp, downSince: record.link.resumed ? this.link.lastDownSince : null, downMs: record.link.resumed ? record.link.downMs : null, now: this.now() });
     if (replan) record.replan = { ...replan, after: { targetPropertyId: this.config.targetHomeId ?? null, targetPrice: input.targetHome?.price ?? null,
       targetStatus: input.targetHome?.status ?? null, shortfall: input.shortfall, coins: input.economy.coins, ledgerVersion: input.ledgerVersion,
       worldStateVersion: input.worldStateVersion } };

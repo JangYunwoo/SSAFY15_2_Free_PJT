@@ -13,9 +13,10 @@
 //  - ACTIVE 는 이번 단계에서 받지 않는다: 설정에 ACTIVE 가 오면 OFF 로 처리한다 (AI 행동 실행 코드 자체가 없다).
 // ============================================================
 import { randomUUID } from 'node:crypto';
-import { ALLOWED_ACTIONS, INCOME_ACTIVITIES, INPUT_SCHEMA, PLAN_SCHEMA, REASON_MAX, buildPlannerInput } from './home-planner.mjs';
+import { ALLOWED_ACTIONS, INCOME_ACTIVITIES, INPUT_SCHEMA, PLAN_SCHEMA, REASON_MAX, WORK_ACTIVITIES, buildPlannerInput } from './home-planner.mjs';
 import { DEFAULT_BASE, DEFAULT_MODEL, MAX_RETRIES, MODEL_TRANSPORTS, PROMPT_VERSION, askPlanner, plannerClient, relayPlannerClient } from './local-model.mjs';
 import { ModelLink, PROBE_MAX_MS, PROBE_MIN_MS } from './model-link.mjs';
+import { EXPERIENCE_PATH, experienceRecordOf, loadExperience } from './experience.mjs';
 
 export const SHADOW_RECORD = 'ai-citizen-shadow-v1';
 export const MODES = Object.freeze(['OFF', 'SHADOW', 'ACTIVE']);
@@ -159,6 +160,7 @@ export const SHADOW_ALLOWED_CALLS = Object.freeze([
   'GET /api/v1/agent/world-snapshot',
   'GET /api/v1/properties',
   'POST /api/v1/agent/decide',
+  `GET ${EXPERIENCE_PATH}`, // 경험 활용: 자기 계정의 끝난 행동 기록 읽기 (쓰기 아님)
 ]);
 
 export class ShadowWriteBlocked extends Error {
@@ -219,7 +221,8 @@ export function excludedOf(input) {
     out.push({ id: `home:${h.propertyId}`.slice(0, 80), reason });
   }
   for (const a of INCOME_ACTIVITIES) {
-    if (!input.availableActivities.includes(a)) out.push({ id: `activity:${a}`, reason: input.cooldowns.some((c) => c.activity === a) ? 'COOLDOWN' : 'NOT_AVAILABLE' });
+    if (!input.availableActivities.includes(a)) out.push({ id: `activity:${a}`, reason: input.cooldowns.some((c) => c.activity === a) ? 'COOLDOWN'
+      : (input.experienceBlocks ?? []).some((b) => b.activity === a) ? 'RECENT_FAILURE' : 'NOT_AVAILABLE' });
   }
   return out.slice(0, 12);
 }
@@ -395,10 +398,18 @@ export class ShadowObserver {
     this.status = resolveShadowMode({ ...this.config, playerId: snap.json.identity?.playerId ?? '' });
     if (!this.enabled) { this.log(`Shadow 꺼짐: ${this.status.code}`); this.epoch++; return null; }
     this.config = citizenConfigOf(this.config, snap.json.identity?.playerId);
+    // 목표(집 마련)가 이미 끝났으면 모델 · 경험 읽기를 하지 않는다 (불필요한 판단 없음). 서버 사는 집 수 기준. 처음 한 번만 로그
+    const eco = snap.json.economy ?? {};
+    if ((Number(eco.residentialHomes ?? eco.homes) || 0) > 0) {
+      if (!this.stats.goalDone++) this.log('Shadow: 이미 집을 마련함 (목표 완료) → 모델 판단 없이 규칙 생활');
+      return null;
+    }
     const props = await this.api('GET', '/api/v1/properties');
+    // 경험 활용: 자기 계정의 최근 끝난 행동 (끊긴 동안 규칙 결과 포함) → 관련 경험 · 같은 조건 실패 차단. 못 읽으면 경험 없이
+    const exp = await loadExperience(this.api, { playerId: snap.json.identity?.playerId ?? null, activities: WORK_ACTIVITIES, now: this.now() });
     const input = buildPlannerInput({ snapshot: snap.json, properties: props?.ok ? (props.json?.items ?? []) : [], card: this.card,
-      targetHomeId: this.config.targetHomeId, places: this.places, lastCheck: this.lastCheck, now: this.now() });
-    // 목표(집 마련)가 이미 끝났으면 모델을 부르지 않는다 (불필요한 판단 없음). 처음 한 번만 로그
+      targetHomeId: this.config.targetHomeId, places: this.places, lastCheck: this.lastCheck, now: this.now(),
+      experiences: exp.experiences, blockedActivities: exp.blocked });
     if ((input.economy.homesOwned ?? 0) > 0) {
       if (!this.stats.goalDone++) this.log('Shadow: 이미 집을 마련함 (목표 완료) → 모델 판단 없이 규칙 생활');
       return null;
@@ -412,7 +423,8 @@ export class ShadowObserver {
     }
     // 끊긴 동안은 첫 실패 한 번만 기록 (이후 판단은 위에서 건너뜀). 연결 사실(상태 · 복구 뒤 첫 판단)을 기록에 붙인다
     record.link = this.link.takeRecord(record.ai.code);
-    this.lastCheck = { worldStateVersion: input.worldStateVersion, ledgerVersion: input.ledgerVersion };
+    record.experience = experienceRecordOf({ ...exp, downSince: record.link.resumed ? this.link.lastDownSince : null, downMs: record.link.resumed ? record.link.downMs : null, now: this.now() });
+    this.lastCheck ={ worldStateVersion: input.worldStateVersion, ledgerVersion: input.ledgerVersion };
     const res = await this.api('POST', '/api/v1/agent/decide', decideBodyOf(record, rule));
     if (res?.ok) this.stats.recorded++;
     else this.log(`Shadow 기록 거절 ${res?.status ?? 'network'} ${res?.json?.code ?? ''}`);
