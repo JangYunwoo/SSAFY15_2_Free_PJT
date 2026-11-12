@@ -47,7 +47,7 @@ window.fetch = async (input, init = {}) => {
     const { game, bets } = JSON.parse(init.body);
     const wagerTotal = bets.reduce((sum, bet) => sum + bet.amount, 0);
     snapshot.wallet.balance -= wagerTotal;
-    snapshot.lastRound = { id: 'fixture-round', game, state: 'SETTLED', bets, wagerTotal, payoutTotal: 0, net: -wagerTotal, balanceAfter: snapshot.wallet.balance, visible: { number: 0 }, settlement: bets.map(bet => ({ target: bet.target, wager: bet.amount, payout: 0, net: -bet.amount })) };
+    snapshot.lastRound = { id: 'fixture-round', game, state: 'SETTLED', bets, wagerTotal, payoutTotal: 0, net: -wagerTotal, balanceAfter: snapshot.wallet.balance, visible: { number: 0, dice: [1, 2, 3], playerCards: [0, 1], bankerCards: [13, 14], dealerCards: [13, 14] }, settlement: bets.map(bet => ({ target: bet.target, wager: bet.amount, payout: 0, net: -bet.amount })) };
     settledCommands.set(requestKey, structuredClone(snapshot));
     if (fixtureParams.has('retry') && window.casinoFixture.commands.length === 1) return new Response(JSON.stringify({ message: '응답을 다시 확인해 주세요.' }), { status: 503, headers: { 'Content-Type': 'application/json' } });
     return new Response(JSON.stringify(snapshot), { status: 200, headers: { 'Content-Type': 'application/json' } });
