@@ -1,0 +1,203 @@
+{
+  "runId": "baseline-run-1",
+  "base": "http://localhost:8091",
+  "startedAt": "2026-11-12T01:42:49.631Z",
+  "finishedAt": "2026-11-12T01:42:52.377Z",
+  "manifest": "docs/evidence/vehicle-ai-baseline-2026-11-12/dataset-manifest.json",
+  "mode": null,
+  "workerProvider": "hunyuan",
+  "coldFirst": true,
+  "samples": 10,
+  "expectedPass": 10,
+  "firstTrySuccess": 0,
+  "succeeded": 0,
+  "retried": 0,
+  "modelBody": 0,
+  "templateFallback": 0,
+  "rate": 0,
+  "expectMatch": 0,
+  "jobSec": {
+    "p50": null,
+    "p95": null,
+    "max": null,
+    "avg": null
+  },
+  "checks": {
+    "glbOk": 0,
+    "symmetryOk": 0,
+    "wheelOk": 0,
+    "wheelMaskOk": 0,
+    "defaultWheelSelectable": 0,
+    "modelBodies": 0,
+    "of": 0
+  },
+  "errorCodes": {
+    "업로드 PUT 404": 10
+  },
+  "fallbackReasons": {},
+  "rows": [
+    {
+      "sampleId": "G-syn-colourful",
+      "set": "GAME_DESIGN",
+      "expect": "pass",
+      "file": "drawing-colourful.png",
+      "views": [
+        "FRONT"
+      ],
+      "status": "ERROR",
+      "ms": 2037,
+      "errorCode": "업로드 PUT 404",
+      "mode": "GAME_DESIGN",
+      "coldStart": true,
+      "outcome": "reject",
+      "expectMatch": false
+    },
+    {
+      "sampleId": "G-syn-colourful-right",
+      "set": "GAME_DESIGN",
+      "expect": "pass",
+      "file": "drawing-colourful-right.png",
+      "views": [
+        "FRONT"
+      ],
+      "status": "ERROR",
+      "ms": 82,
+      "errorCode": "업로드 PUT 404",
+      "mode": "GAME_DESIGN",
+      "coldStart": false,
+      "outcome": "reject",
+      "expectMatch": false
+    },
+    {
+      "sampleId": "G-syn-outline",
+      "set": "GAME_DESIGN",
+      "expect": "pass",
+      "file": "drawing-outline.png",
+      "views": [
+        "FRONT"
+      ],
+      "status": "ERROR",
+      "ms": 88,
+      "errorCode": "업로드 PUT 404",
+      "mode": "GAME_DESIGN",
+      "coldStart": false,
+      "outcome": "reject",
+      "expectMatch": false
+    },
+    {
+      "sampleId": "G-syn-solid-red",
+      "set": "GAME_DESIGN",
+      "expect": "pass",
+      "file": "drawing-solid-red.png",
+      "views": [
+        "FRONT"
+      ],
+      "status": "ERROR",
+      "ms": 77,
+      "errorCode": "업로드 PUT 404",
+      "mode": "GAME_DESIGN",
+      "coldStart": false,
+      "outcome": "reject",
+      "expectMatch": false
+    },
+    {
+      "sampleId": "G-syn-solid-red-right",
+      "set": "GAME_DESIGN",
+      "expect": "pass",
+      "file": "drawing-solid-red-right.png",
+      "views": [
+        "FRONT"
+      ],
+      "status": "ERROR",
+      "ms": 82,
+      "errorCode": "업로드 PUT 404",
+      "mode": "GAME_DESIGN",
+      "coldStart": false,
+      "outcome": "reject",
+      "expectMatch": false
+    },
+    {
+      "sampleId": "P-syn-red-car",
+      "set": "REALISTIC_PHOTO",
+      "expect": "pass",
+      "file": "photo-red-car.jpg",
+      "views": [
+        "FRONT"
+      ],
+      "status": "ERROR",
+      "ms": 84,
+      "errorCode": "업로드 PUT 404",
+      "mode": "REALISTIC_PHOTO",
+      "coldStart": false,
+      "outcome": "reject",
+      "expectMatch": false
+    },
+    {
+      "sampleId": "P-syn-yellow-stripe",
+      "set": "REALISTIC_PHOTO",
+      "expect": "pass",
+      "file": "photo-yellow-stripe.png",
+      "views": [
+        "FRONT"
+      ],
+      "status": "ERROR",
+      "ms": 76,
+      "errorCode": "업로드 PUT 404",
+      "mode": "REALISTIC_PHOTO",
+      "coldStart": false,
+      "outcome": "reject",
+      "expectMatch": false
+    },
+    {
+      "sampleId": "P-syn-blue-highlight-shadow",
+      "set": "REALISTIC_PHOTO",
+      "expect": "pass",
+      "file": "photo-blue-highlight-shadow.jpg",
+      "views": [
+        "FRONT"
+      ],
+      "status": "ERROR",
+      "ms": 74,
+      "errorCode": "업로드 PUT 404",
+      "mode": "REALISTIC_PHOTO",
+      "coldStart": false,
+      "outcome": "reject",
+      "expectMatch": false
+    },
+    {
+      "sampleId": "P-syn-green-on-orange",
+      "set": "REALISTIC_PHOTO",
+      "expect": "pass",
+      "file": "photo-green-on-orange.jpg",
+      "views": [
+        "FRONT"
+      ],
+      "status": "ERROR",
+      "ms": 62,
+      "errorCode": "업로드 PUT 404",
+      "mode": "REALISTIC_PHOTO",
+      "coldStart": false,
+      "outcome": "reject",
+      "expectMatch": false
+    },
+    {
+      "sampleId": "P-syn-small-car",
+      "set": "REALISTIC_PHOTO",
+      "expect": "pass",
+      "file": "photo-small-car.jpg",
+      "views": [
+        "FRONT"
+      ],
+      "status": "ERROR",
+      "ms": 79,
+      "errorCode": "업로드 PUT 404",
+      "mode": "REALISTIC_PHOTO",
+      "coldStart": false,
+      "outcome": "reject",
+      "expectMatch": false
+    }
+  ],
+  "share": [],
+  "shareOk": 0,
+  "pass": false
+}

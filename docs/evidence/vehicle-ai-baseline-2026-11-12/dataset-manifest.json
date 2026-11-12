@@ -1,0 +1,688 @@
+{
+  "version": 1,
+  "createdAt": "2026-11-12",
+  "model": {
+    "name": "Hunyuan3D-2mv",
+    "version": "hunyuan3d-dit-v2-mv-turbo"
+  },
+  "dataRoot": "views 경로 기준: assets/... = 저장소 루트, commons/... = Git 밖 데이터 폴더 (실행할 때 --root 를 각각 지정)",
+  "imagesInGit": "assets/test/hunyuan-10 만 저장소에 있음. Commons 이미지는 커밋하지 않음 (sha256 · 출처 · 라이선스만)",
+  "previousManifest": "docs/evidence/vehicle-ai-2026-11-08/dataset-manifest.json (형식: {sets, samples:{A,B,C}} — 실행용 배열은 따로)",
+  "target": {
+    "GAME_DESIGN": {
+      "ROUGH": 10,
+      "NORMAL": 10,
+      "DETAILED": 10
+    },
+    "REALISTIC_PHOTO": {
+      "SIMPLE_BACKGROUND": 10,
+      "OUTDOOR": 10,
+      "HARD": 10
+    },
+    "multiViewSets": 10,
+    "failureInputs": 10
+  },
+  "samples": [
+    {
+      "sampleId": "G-syn-colourful",
+      "mode": "GAME_DESIGN",
+      "difficulty": "DETAILED",
+      "views": {
+        "FRONT": "assets/test/hunyuan-10/drawing-colourful.png"
+      },
+      "sha256": {
+        "FRONT": "3056ed8994743c0a64d023110a34ac1782c691fa120007a766246f12f6f556d1"
+      },
+      "viewRole": {
+        "FRONT": "SIDE"
+      },
+      "source": "synthetic",
+      "license": "저장소 테스트 자산 (프로젝트 자체 합성, assets/test/hunyuan-10)",
+      "location": "repo",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": false,
+      "targetIneligibleReason": "합성 벡터 그림 (사람 손그림 아님)",
+      "vehicleType": "hatchback",
+      "note": "색 · 창문 · 문 · 띠가 있는 깔끔한 벡터 옆모습"
+    },
+    {
+      "sampleId": "G-syn-colourful-right",
+      "mode": "GAME_DESIGN",
+      "difficulty": "DETAILED",
+      "views": {
+        "FRONT": "assets/test/hunyuan-10/drawing-colourful-right.png"
+      },
+      "sha256": {
+        "FRONT": "a3f670efe4c6d0c03553bf4611a37c5d355eeafcb46ba146c3eca0d0d2df080f"
+      },
+      "viewRole": {
+        "FRONT": "SIDE"
+      },
+      "source": "synthetic",
+      "license": "저장소 테스트 자산 (프로젝트 자체 합성, assets/test/hunyuan-10)",
+      "location": "repo",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": false,
+      "targetIneligibleReason": "합성 벡터 그림 (사람 손그림 아님)",
+      "vehicleType": "hatchback",
+      "note": "위와 같은 차, 반대 방향"
+    },
+    {
+      "sampleId": "G-syn-outline",
+      "mode": "GAME_DESIGN",
+      "difficulty": "NORMAL",
+      "views": {
+        "FRONT": "assets/test/hunyuan-10/drawing-outline.png"
+      },
+      "sha256": {
+        "FRONT": "8fc88975eea5df841acf0db46736b2aa254a74d6538675be6aab81f55d87e589"
+      },
+      "viewRole": {
+        "FRONT": "SIDE"
+      },
+      "source": "synthetic",
+      "license": "저장소 테스트 자산 (프로젝트 자체 합성, assets/test/hunyuan-10)",
+      "location": "repo",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": false,
+      "targetIneligibleReason": "합성 벡터 그림 (사람 손그림 아님)",
+      "vehicleType": "hatchback",
+      "note": "선만 있는 옆모습 (채색 없음)"
+    },
+    {
+      "sampleId": "G-syn-solid-red",
+      "mode": "GAME_DESIGN",
+      "difficulty": "NORMAL",
+      "views": {
+        "FRONT": "assets/test/hunyuan-10/drawing-solid-red.png"
+      },
+      "sha256": {
+        "FRONT": "b54b87fae077752851d11f5554d67c34a7b05b90739e50994deb4e0016e4be16"
+      },
+      "viewRole": {
+        "FRONT": "SIDE"
+      },
+      "source": "synthetic",
+      "license": "저장소 테스트 자산 (프로젝트 자체 합성, assets/test/hunyuan-10)",
+      "location": "repo",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": false,
+      "targetIneligibleReason": "합성 벡터 그림 (사람 손그림 아님)",
+      "vehicleType": "sedan",
+      "note": "단색 실루엣 + 바퀴"
+    },
+    {
+      "sampleId": "G-syn-solid-red-right",
+      "mode": "GAME_DESIGN",
+      "difficulty": "NORMAL",
+      "views": {
+        "FRONT": "assets/test/hunyuan-10/drawing-solid-red-right.png"
+      },
+      "sha256": {
+        "FRONT": "b9b4e23ace4f6bfc10dfed0cebcaf028f5f2c859e7c7c6aa1a0af3fd41a14451"
+      },
+      "viewRole": {
+        "FRONT": "SIDE"
+      },
+      "source": "synthetic",
+      "license": "저장소 테스트 자산 (프로젝트 자체 합성, assets/test/hunyuan-10)",
+      "location": "repo",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": false,
+      "targetIneligibleReason": "합성 벡터 그림 (사람 손그림 아님)",
+      "vehicleType": "sedan",
+      "note": "위와 같은 차, 반대 방향"
+    },
+    {
+      "sampleId": "P-syn-red-car",
+      "mode": "REALISTIC_PHOTO",
+      "difficulty": "OUTDOOR",
+      "views": {
+        "FRONT": "assets/test/hunyuan-10/photo-red-car.jpg"
+      },
+      "sha256": {
+        "FRONT": "7e388a11794bb2aa17da23d90d903dc233710ae74f1d5cdf4c7b3d9aeea4b5ad"
+      },
+      "viewRole": {
+        "FRONT": "SIDE"
+      },
+      "source": "synthetic",
+      "license": "저장소 테스트 자산 (프로젝트 자체 합성, assets/test/hunyuan-10)",
+      "location": "repo",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": false,
+      "targetIneligibleReason": "합성 일러스트 (실제 카메라 사진 아님)",
+      "vehicleType": "compact",
+      "note": "하늘 · 도로 배경 합성 일러스트"
+    },
+    {
+      "sampleId": "P-syn-yellow-stripe",
+      "mode": "REALISTIC_PHOTO",
+      "difficulty": "OUTDOOR",
+      "views": {
+        "FRONT": "assets/test/hunyuan-10/photo-yellow-stripe.png"
+      },
+      "sha256": {
+        "FRONT": "ec287fb497e993a7fe7e8fada998b3cc2ddb58b5cc87ee0386843263293ccaf3"
+      },
+      "viewRole": {
+        "FRONT": "SIDE"
+      },
+      "source": "synthetic",
+      "license": "저장소 테스트 자산 (프로젝트 자체 합성, assets/test/hunyuan-10)",
+      "location": "repo",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": false,
+      "targetIneligibleReason": "합성 일러스트 (실제 카메라 사진 아님)",
+      "vehicleType": "taxi-like compact",
+      "note": "하늘 · 도로 배경, 검은 띠"
+    },
+    {
+      "sampleId": "P-syn-blue-highlight-shadow",
+      "mode": "REALISTIC_PHOTO",
+      "difficulty": "HARD",
+      "views": {
+        "FRONT": "assets/test/hunyuan-10/photo-blue-highlight-shadow.jpg"
+      },
+      "sha256": {
+        "FRONT": "07f01ce19005f903b10681c101276c59e82658af9b96597c6385b5ba004f6f86"
+      },
+      "viewRole": {
+        "FRONT": "SIDE"
+      },
+      "source": "synthetic",
+      "license": "저장소 테스트 자산 (프로젝트 자체 합성, assets/test/hunyuan-10)",
+      "location": "repo",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": false,
+      "targetIneligibleReason": "합성 일러스트 (실제 카메라 사진 아님)",
+      "vehicleType": "compact",
+      "note": "반사광 · 그림자 조건 흉내"
+    },
+    {
+      "sampleId": "P-syn-green-on-orange",
+      "mode": "REALISTIC_PHOTO",
+      "difficulty": "HARD",
+      "views": {
+        "FRONT": "assets/test/hunyuan-10/photo-green-on-orange.jpg"
+      },
+      "sha256": {
+        "FRONT": "62d1c5979e874324393273c3263f334d7a5e0c5508eba276060a197e3ee45d46"
+      },
+      "viewRole": {
+        "FRONT": "SIDE"
+      },
+      "source": "synthetic",
+      "license": "저장소 테스트 자산 (프로젝트 자체 합성, assets/test/hunyuan-10)",
+      "location": "repo",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": false,
+      "targetIneligibleReason": "합성 일러스트 (실제 카메라 사진 아님)",
+      "vehicleType": "compact",
+      "note": "주황 배경 (낮은 대비 · 강한 색 번짐)"
+    },
+    {
+      "sampleId": "P-syn-small-car",
+      "mode": "REALISTIC_PHOTO",
+      "difficulty": "HARD",
+      "views": {
+        "FRONT": "assets/test/hunyuan-10/photo-small-car.jpg"
+      },
+      "sha256": {
+        "FRONT": "f211f17c7db0afe5a50a83067ac99ced236a4f4948f104fb7bf5ca769b351c98"
+      },
+      "viewRole": {
+        "FRONT": "SIDE"
+      },
+      "source": "synthetic",
+      "license": "저장소 테스트 자산 (프로젝트 자체 합성, assets/test/hunyuan-10)",
+      "location": "repo",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": false,
+      "targetIneligibleReason": "합성 일러스트 (실제 카메라 사진 아님)",
+      "vehicleType": "compact",
+      "note": "화면의 아주 작은 차 (저해상도 대상)"
+    },
+    {
+      "sampleId": "P-cms-c02",
+      "mode": "REALISTIC_PHOTO",
+      "difficulty": "OUTDOOR",
+      "views": {
+        "FRONT": "commons/real-c02.jpg"
+      },
+      "sha256": {
+        "FRONT": "b9a8bdb9c9404e83e9fe3d2df041f4be74ee38e9e9a7d158275fe6eb3e0b8af3"
+      },
+      "viewRole": {
+        "FRONT": "SIDE"
+      },
+      "source": "licensed-public",
+      "license": "CC BY-SA 4.0",
+      "origin": [
+        {
+          "file": "real-c02.jpg",
+          "title": "File:1951 Hudson Hornet sedan at 2015 Shenandoah AACA meet 4of7.jpg",
+          "license": "CC BY-SA 4.0",
+          "page": "https://commons.wikimedia.org/wiki/File:1951_Hudson_Hornet_sedan_at_2015_Shenandoah_AACA_meet_4of7.jpg",
+          "sameBytesAs1108": true
+        }
+      ],
+      "location": "local-only (Git 밖, <data root>/commons/)",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": true,
+      "vehicleType": "1951 sedan",
+      "note": "잔디 · 나무 배경 옆모습"
+    },
+    {
+      "sampleId": "P-cms-c04",
+      "mode": "REALISTIC_PHOTO",
+      "difficulty": "OUTDOOR",
+      "views": {
+        "FRONT": "commons/real-c04.jpg"
+      },
+      "sha256": {
+        "FRONT": "a49e10a939b3e1d8a5a04eac0b21fb0528fec6e084dedac04a48245debc86489"
+      },
+      "viewRole": {
+        "FRONT": "SIDE"
+      },
+      "source": "licensed-public",
+      "license": "CC BY-SA 4.0",
+      "origin": [
+        {
+          "file": "real-c04.jpg",
+          "title": "File:1962 Rambler American 400 2-door sedan gold-white at 2021 AMO meet 05of15.jpg",
+          "license": "CC BY-SA 4.0",
+          "page": "https://commons.wikimedia.org/wiki/File:1962_Rambler_American_400_2-door_sedan_gold-white_at_2021_AMO_meet_05of15.jpg",
+          "sameBytesAs1108": true
+        }
+      ],
+      "location": "local-only (Git 밖, <data root>/commons/)",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": true,
+      "vehicleType": "1962 2-door sedan",
+      "note": "주차장 · 다른 차 배경 옆모습"
+    },
+    {
+      "sampleId": "P-cms-c05",
+      "mode": "REALISTIC_PHOTO",
+      "difficulty": "OUTDOOR",
+      "views": {
+        "FRONT": "commons/real-c05.jpg"
+      },
+      "sha256": {
+        "FRONT": "8e620dc50875cf99339b5aed27ce9f67f7ebe45f052aead9a2b01c7a88558797"
+      },
+      "viewRole": {
+        "FRONT": "SIDE"
+      },
+      "source": "licensed-public",
+      "license": "CC0",
+      "origin": [
+        {
+          "file": "real-c05.jpg",
+          "title": "File:1954 Hudson Jet two-door sedan in blue and white at 2021 Doc's meet Virginia 3of5.jpg",
+          "license": "CC0",
+          "page": "https://commons.wikimedia.org/wiki/File:1954_Hudson_Jet_two-door_sedan_in_blue_and_white_at_2021_Doc%27s_meet_Virginia_3of5.jpg",
+          "sameBytesAs1108": false
+        }
+      ],
+      "location": "local-only (Git 밖, <data root>/commons/)",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": true,
+      "vehicleType": "1954 2-door sedan",
+      "note": "울타리 · 나무 배경 옆모습 (11-08 과 바이트 다름: Commons 썸네일 재생성 추정)"
+    },
+    {
+      "sampleId": "P-cms-c06",
+      "mode": "REALISTIC_PHOTO",
+      "difficulty": "OUTDOOR",
+      "views": {
+        "FRONT": "commons/real-c06.jpg"
+      },
+      "sha256": {
+        "FRONT": "b1433dc58435ec32170ae12d2fe1c1711aa21827e718a51389c87ac98f3c0d66"
+      },
+      "viewRole": {
+        "FRONT": "SIDE"
+      },
+      "source": "licensed-public",
+      "license": "CC0",
+      "origin": [
+        {
+          "file": "real-c06.jpg",
+          "title": "File:1949 Nash 600 four-door sedan in green and black at 2017 Rockville Maryland show 08of16.jpg",
+          "license": "CC0",
+          "page": "https://commons.wikimedia.org/wiki/File:1949_Nash_600_four-door_sedan_in_green_and_black_at_2017_Rockville_Maryland_show_08of16.jpg",
+          "sameBytesAs1108": true
+        }
+      ],
+      "location": "local-only (Git 밖, <data root>/commons/)",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": true,
+      "vehicleType": "1949 4-door sedan",
+      "note": "잔디 · 행사장 배경 옆모습"
+    },
+    {
+      "sampleId": "P-cms-c08",
+      "mode": "REALISTIC_PHOTO",
+      "difficulty": "OUTDOOR",
+      "views": {
+        "FRONT": "commons/real-c08.jpg"
+      },
+      "sha256": {
+        "FRONT": "b7d77bba9bb100b552a731a087234cbe2a723459596dcb3bf977763a745c0616"
+      },
+      "viewRole": {
+        "FRONT": "SIDE"
+      },
+      "source": "licensed-public",
+      "license": "CC BY-SA 4.0",
+      "origin": [
+        {
+          "file": "real-c08.jpg",
+          "title": "File:1953 Nash Rambler Custom station wagon at 2025 AMO show 03of32.jpg",
+          "license": "CC BY-SA 4.0",
+          "page": "https://commons.wikimedia.org/wiki/File:1953_Nash_Rambler_Custom_station_wagon_at_2025_AMO_show_03of32.jpg",
+          "sameBytesAs1108": true
+        }
+      ],
+      "location": "local-only (Git 밖, <data root>/commons/)",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": true,
+      "vehicleType": "1953 station wagon",
+      "note": "주차장 · 건물 배경 옆모습"
+    },
+    {
+      "sampleId": "P-cms-c07",
+      "mode": "REALISTIC_PHOTO",
+      "difficulty": "HARD",
+      "views": {
+        "FRONT": "commons/real-c07.jpg"
+      },
+      "sha256": {
+        "FRONT": "54190f1cd397b574075aa238df054a384a2eb9a6193bb13880fb28aba72515ca"
+      },
+      "viewRole": {
+        "FRONT": "FRONT_THREE_QUARTER"
+      },
+      "source": "licensed-public",
+      "license": "CC BY-SA 4.0",
+      "origin": [
+        {
+          "file": "real-c07.jpg",
+          "title": "File:Smart Fortwo Coupé (1st gen) dumped Broadwater Farm Tottenham 2024 1 Jan.jpg",
+          "license": "CC BY-SA 4.0",
+          "page": "https://commons.wikimedia.org/wiki/File:Smart_Fortwo_Coup%C3%A9_(1st_gen)_dumped_Broadwater_Farm_Tottenham_2024_1_Jan.jpg",
+          "sameBytesAs1108": true
+        }
+      ],
+      "location": "local-only (Git 밖, <data root>/commons/)",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": true,
+      "vehicleType": "Smart Fortwo (microcar)",
+      "note": "고가 아래 그늘 · 다른 차와 겹침 · 파손 · 짧고 높은 차"
+    },
+    {
+      "sampleId": "P-cms-s6-04",
+      "mode": "REALISTIC_PHOTO",
+      "difficulty": "HARD",
+      "views": {
+        "FRONT": "commons/pair-s6-04.jpg"
+      },
+      "sha256": {
+        "FRONT": "9f4517cb6352bb9ed37d431ec8eb839750e1f398706a4c1c52b16d9d511cd0af"
+      },
+      "viewRole": {
+        "FRONT": "SIDE"
+      },
+      "source": "licensed-public",
+      "license": "CC BY-SA 4.0",
+      "origin": [
+        {
+          "file": "pair-s6-04.jpg",
+          "title": "File:1953 Husdon Hornet four-door sedan two-tone at 2021 Doc's meet Virginia 05of10.jpg",
+          "license": "CC BY-SA 4.0",
+          "page": "https://commons.wikimedia.org/wiki/File%3A1953_Husdon_Hornet_four-door_sedan_two-tone_at_2021_Doc's_meet_Virginia_05of10.jpg",
+          "sameBytesAs1108": false
+        }
+      ],
+      "location": "local-only (Git 밖, <data root>/commons/)",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": true,
+      "vehicleType": "1953 4-door sedan",
+      "note": "검은 광택 차체 반사 · 360px 저해상도 (11-08 과 바이트 다름)"
+    },
+    {
+      "sampleId": "G-cms-c09",
+      "mode": "GAME_DESIGN",
+      "difficulty": "DETAILED",
+      "views": {
+        "FRONT": "commons/real-c09.jpg"
+      },
+      "sha256": {
+        "FRONT": "ed33543eda8aa1b94ff8a56a15114f3726152ef7c8ce784f776556f8352d0a08"
+      },
+      "viewRole": {
+        "FRONT": "FRONT_THREE_QUARTER"
+      },
+      "source": "licensed-public",
+      "license": "CC BY-SA 4.0",
+      "origin": [
+        {
+          "file": "real-c09.jpg",
+          "title": "File:Day 02 - Khan Estes's old drawing car.jpg",
+          "license": "CC BY-SA 4.0",
+          "page": "https://commons.wikimedia.org/wiki/File:Day_02_-_Khan_Estes%27s_old_drawing_car.jpg",
+          "sameBytesAs1108": true
+        }
+      ],
+      "location": "local-only (Git 밖, <data root>/commons/)",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": true,
+      "vehicleType": "fantasy car sketch",
+      "note": "연필 스케치 · 장식 많음 · 비스듬한 앞모습 (옆모습 아님)"
+    },
+    {
+      "sampleId": "G-cms-c10",
+      "mode": "GAME_DESIGN",
+      "difficulty": "ROUGH",
+      "views": {
+        "FRONT": "commons/real-c10.jpg"
+      },
+      "sha256": {
+        "FRONT": "968aabd74afa41f26b3f44144791f33e92008a774226906057eb7b34dbde1833"
+      },
+      "viewRole": {
+        "FRONT": "FRONT"
+      },
+      "source": "licensed-public",
+      "license": "CC BY-SA 4.0",
+      "origin": [
+        {
+          "file": "real-c10.jpg",
+          "title": "File:Day 03 - Khan Estes's old drawing car.jpg",
+          "license": "CC BY-SA 4.0",
+          "page": "https://commons.wikimedia.org/wiki/File:Day_03_-_Khan_Estes%27s_old_drawing_car.jpg",
+          "sameBytesAs1108": true
+        }
+      ],
+      "location": "local-only (Git 밖, <data root>/commons/)",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": true,
+      "vehicleType": "small car sketch",
+      "note": "거친 연필 낙서 · 정면 · 배경 낙서"
+    },
+    {
+      "sampleId": "G-cms-c11",
+      "mode": "GAME_DESIGN",
+      "difficulty": "ROUGH",
+      "views": {
+        "FRONT": "commons/real-c11.jpg"
+      },
+      "sha256": {
+        "FRONT": "4d6a49932cbb5c5e7bcd0e7b4488583c61e70a53dc46164092cb0f4bef24f94e"
+      },
+      "viewRole": {
+        "FRONT": "BACK"
+      },
+      "source": "licensed-public",
+      "license": "CC BY-SA 4.0",
+      "origin": [
+        {
+          "file": "real-c11.jpg",
+          "title": "File:Day 04 - A car - Old drawings by Khan Estes.jpg",
+          "license": "CC BY-SA 4.0",
+          "page": "https://commons.wikimedia.org/wiki/File:Day_04_-_A_car_-_Old_drawings_by_Khan_Estes.jpg",
+          "sameBytesAs1108": false
+        }
+      ],
+      "location": "local-only (Git 밖, <data root>/commons/)",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": true,
+      "vehicleType": "small car sketch",
+      "note": "거친 연필 낙서 · 뒷모습 (11-08 과 바이트 다름)"
+    },
+    {
+      "sampleId": "P-cms-pair-nash600",
+      "mode": "REALISTIC_PHOTO",
+      "difficulty": "OUTDOOR",
+      "views": {
+        "FRONT": "commons/pair-s2-03.jpg",
+        "RIGHT": "commons/pair-s2-07.jpg"
+      },
+      "sha256": {
+        "FRONT": "b303f0247bbcb58164464374fdaca04984050e2cfe383769fea213b7119378e0",
+        "RIGHT": "351577cf9ae23dc86d7130d63fd34661063ee67b258a1571204387044141a4bc"
+      },
+      "viewRole": {
+        "FRONT": "FRONT",
+        "RIGHT": "SIDE"
+      },
+      "source": "licensed-public",
+      "license": "CC0",
+      "origin": [
+        {
+          "file": "pair-s2-03.jpg",
+          "title": "File:1949 Nash 600 four-door sedan in green and black at 2017 Rockville Maryland show 04of16.jpg",
+          "license": "CC0",
+          "page": "https://commons.wikimedia.org/wiki/File%3A1949_Nash_600_four-door_sedan_in_green_and_black_at_2017_Rockville_Maryland_show_04of16.jpg",
+          "sameBytesAs1108": true
+        },
+        {
+          "file": "pair-s2-07.jpg",
+          "title": "File:1949 Nash 600 four-door sedan in green and black at 2017 Rockville Maryland show 08of16.jpg",
+          "license": "CC0",
+          "page": "https://commons.wikimedia.org/wiki/File%3A1949_Nash_600_four-door_sedan_in_green_and_black_at_2017_Rockville_Maryland_show_08of16.jpg",
+          "sameBytesAs1108": true
+        }
+      ],
+      "location": "local-only (Git 밖, <data root>/commons/)",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": true,
+      "vehicleType": "1949 4-door sedan",
+      "note": "같은 차 정면 + 옆 (다중 시점). 정면 사진 오른쪽 끝에 사람 몸통 일부(얼굴 없음)"
+    },
+    {
+      "sampleId": "P-cms-fail-diffcar",
+      "mode": "REALISTIC_PHOTO",
+      "difficulty": "FAILURE_INPUT",
+      "views": {
+        "FRONT": "commons/pair-s2-03.jpg",
+        "RIGHT": "commons/pair-s4-03.jpg"
+      },
+      "sha256": {
+        "FRONT": "b303f0247bbcb58164464374fdaca04984050e2cfe383769fea213b7119378e0",
+        "RIGHT": "98440d81c6a21f1bcc8cc6092acef9250ad3b45e5c1625a77afe91e82db5a6c8"
+      },
+      "viewRole": {
+        "FRONT": "FRONT",
+        "RIGHT": "SIDE"
+      },
+      "source": "licensed-public",
+      "license": "CC0 + CC BY-SA 4.0",
+      "origin": [
+        {
+          "file": "pair-s2-03.jpg",
+          "title": "File:1949 Nash 600 four-door sedan in green and black at 2017 Rockville Maryland show 04of16.jpg",
+          "license": "CC0",
+          "page": "https://commons.wikimedia.org/wiki/File%3A1949_Nash_600_four-door_sedan_in_green_and_black_at_2017_Rockville_Maryland_show_04of16.jpg",
+          "sameBytesAs1108": true
+        },
+        {
+          "file": "pair-s4-03.jpg",
+          "title": "File:1962 Rambler American 400 2-door sedan gold-white at 2021 AMO meet 04of15.jpg",
+          "license": "CC BY-SA 4.0",
+          "page": "https://commons.wikimedia.org/wiki/File%3A1962_Rambler_American_400_2-door_sedan_gold-white_at_2021_AMO_meet_04of15.jpg",
+          "sameBytesAs1108": true
+        }
+      ],
+      "location": "local-only (Git 밖, <data root>/commons/)",
+      "userProvided": false,
+      "expected": "reject",
+      "targetEligible": true,
+      "vehicleType": "mismatch",
+      "note": "정면과 옆이 다른 차 → INPUT_VIEW_MISMATCH 기대",
+      "expectedErrorCode": "INPUT_VIEW_MISMATCH"
+    }
+  ],
+  "excludedCandidates": [
+    {
+      "file": "pair-s3-14.jpg",
+      "reason": "번호판 읽힘",
+      "origin": {
+        "file": "pair-s3-14.jpg",
+        "title": "File:1953 Nash Rambler Custom station wagon at 2025 AMO show 15of32.jpg",
+        "license": "CC BY-SA 4.0",
+        "page": "https://commons.wikimedia.org/wiki/File%3A1953_Nash_Rambler_Custom_station_wagon_at_2025_AMO_show_15of32.jpg",
+        "sameBytesAs1108": true
+      }
+    },
+    {
+      "file": "pair-s4-02.jpg",
+      "reason": "번호판 읽힘",
+      "origin": {
+        "file": "pair-s4-02.jpg",
+        "title": "File:1962 Rambler American 400 2-door sedan gold-white at 2021 AMO meet 03of15.jpg",
+        "license": "CC BY-SA 4.0",
+        "page": "https://commons.wikimedia.org/wiki/File%3A1962_Rambler_American_400_2-door_sedan_gold-white_at_2021_AMO_meet_03of15.jpg",
+        "sameBytesAs1108": false
+      }
+    },
+    {
+      "file": "pair-s6-02.jpg",
+      "reason": "번호판 읽힘",
+      "origin": {
+        "file": "pair-s6-02.jpg",
+        "title": "File:1953 Husdon Hornet four-door sedan two-tone at 2021 Doc's meet Virginia 03of10.jpg",
+        "license": "CC BY-SA 4.0",
+        "page": "https://commons.wikimedia.org/wiki/File%3A1953_Husdon_Hornet_four-door_sedan_two-tone_at_2021_Doc's_meet_Virginia_03of10.jpg",
+        "sameBytesAs1108": true
+      }
+    },
+    {
+      "note": "pair-s2-07 · pair-s3-02 · pair-s4-03 은 단일 샘플로 따로 넣지 않음 (c06 · c08 · c04 와 같은 차 · 거의 같은 각도 → 중복)"
+    }
+  ]
+}
