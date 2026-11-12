@@ -27,7 +27,7 @@ test('침착 패치 캡: 모자 부위 · 개별 판매 (세트 · 희귀도 없
 test('크라운이 그린 볼캡보다 높고 · 챙 아랫면 흰 판이 붙음 · 그린 볼캡은 그대로', () => {
   const tall = new Avatar(look({ hat: 'cap_chimchak_patch' })), green = new Avatar(look({ hat: 'cap_green' }));
   assert.ok(hatBox(tall).max.y > hatBox(green).max.y + 0.03, '더 높은 크라운');
-  const visors = (av) => av.meshes.filter((m) => m.userData.part === 'hat' && m.geometry.type === 'CylinderGeometry').length;
+  const visors = (av) => av.meshes.filter((m) => m.userData.part === 'hat' && m.userData.capVisor).length;
   assert.equal(visors(tall), visors(green) + 1, '흰 챙 아랫면 하나 더');
 });
 
