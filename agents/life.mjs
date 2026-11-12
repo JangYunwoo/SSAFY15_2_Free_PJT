@@ -748,7 +748,7 @@ export class Life {
   /** 걷기 · 연습차 · 지하철 중 골라서 간다 (transport.mjs). 지하철은 역까지 걷고 → 잠깐 기다리고 → 내릴 역으로 옮겨 가 → 마저 걷는다 */
   async travelAndWait(target, why, opts = {}) {
     const w = this.wander;
-    const plan = planTrip(this.grid.stations, w, target, { rng: this.rng, habits: w.habits });
+    const plan = planTrip(this.grid.stations, w, target, { rng: this.rng, habits: w.habits, canDrive: w.canDrive?.() !== false });
     if (plan.mode === 'subway') {
       // 이동 관측: 역까지 → 타고 감 → 마지막 걸음 (heartbeat travelPhase 로 관리자에게 보임)
       try {
@@ -766,12 +766,11 @@ export class Life {
             w.teleport(plan.to.exit, 'subway'); // 내린 칸 → 출구 (서버가 알린 순간이동 한 번으로 받음)
             this.onEvent('subway', { from: plan.from.id, to: plan.to.id, mode: 'train', waitedMs: ride.waitedMs, rideMs: ride.rideMs });
           } else {
-            // 열차가 안 옴 (옛 서버 · 끊김): 예전처럼 옮겨 가되 기록에 남긴다 (관리자: 지하철 실패 이유)
-            this.log(`지하철 열차 못 탐 (${ride.reason}) → 역 사이 이동으로 대신`);
-            w.tripPhase = 'riding';
-            await this.sleep(this.rand(1500, 3000));
-            w.teleport(plan.to.exit, 'subway');
-            this.onEvent('subway', { from: plan.from.id, to: plan.to.id, mode: 'fallback', reason: ride.reason });
+            // 열차가 안 옴 (옛 서버 · 끊김): 순간이동하지 않고 역에서부터 걸어간다 (2026-11-12). 기록에 남긴다 (관리자: 지하철 실패 이유)
+            this.log(`지하철 열차 못 탐 (${ride.reason}) → 걸어서`);
+            this.onEvent('subway', { from: plan.from.id, to: plan.to.id, mode: 'walk', reason: ride.reason });
+            w.tripPhase = 'final';
+            return await this.walkAndWait(target, why, { ...opts, drive: false });
           }
           await this.sleep(this.rand(800, 1600));
         }
