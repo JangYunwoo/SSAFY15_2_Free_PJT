@@ -111,7 +111,7 @@ class AgentExperienceApiTest {
 
         Res r = api().send("GET", "/api/v1/agent/experiences", null, a);
         assertThat(r.status()).isEqualTo(200);
-        assertThat(r.body()).containsEntry("schema", "agent-experience-v1").containsEntry("playerId", me.toString())
+        assertThat(r.body()).containsEntry("schema", "agent-experience-v2").containsEntry("playerId", me.toString())
                 .containsEntry("openActions", 1).containsEntry("cancelledActions", 1);
         List<Map<String, Object>> items = (List<Map<String, Object>>) r.body().get("items");
         assertThat(items).extracting(i -> i.get("actionKey")).containsExactly(rod.toString(), sell.toString(), fish.toString());
@@ -139,5 +139,52 @@ class AgentExperienceApiTest {
         assertThat((List<Object>) capped.body().get("items")).hasSize(2);
         String person = api().newSession();
         assertThat(api().send("GET", "/api/v1/agent/experiences", null, person).status()).isEqualTo(403);
+    }
+
+    /** 행동 기록 한 줄을 바로 넣는다 (많은 행동을 빠르게) */
+    private UUID run(UUID player, String activity, String source, String status, String failure, Instant end) {
+        UUID key = UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO agent_action_runs(player_id,action_key,activity,source,status,failure_code,failure_class,selected_at,started_at,finished_at,updated_at)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?)
+                """, player, key, activity, source, status, failure, failure == null ? null : "UNCLASSIFIED",
+                Timestamp.from(end.minusSeconds(120)), Timestamp.from(end.minusSeconds(60)), Timestamp.from(end), Timestamp.from(end));
+        return key;
+    }
+
+    @Test
+    @DisplayName("v2: 하루 180건 넘게 움직인 시민도 최근 40건 밖(3시간 전)의 낚시 실패를 찾는다 · 24시간 밖 · 다른 시민 제외 · 스캔 정보")
+    @SuppressWarnings("unchecked")
+    void findsOlderRelevantFailureForBusyCitizen() {
+        String a = agent("바쁜시민");
+        String b = agent("옆시민");
+        UUID me = player(a), other = player(b);
+        Instant now = Instant.now();
+        UUID rod = run(me, "fishing", "ai", "FAILED", "FISH_ROD_WORN", now.minus(3, ChronoUnit.HOURS));
+        UUID oldDone = run(me, "fishing", "rule", "DONE", null, now.minus(4, ChronoUnit.HOURS));
+        run(me, "fishing", "rule", "FAILED", "FISH_ROD_WORN", now.minus(25, ChronoUnit.HOURS)); // 24시간 밖
+        run(other, "fishing", "rule", "FAILED", "OTHER_FAIL", now.minus(1, ChronoUnit.HOURS));  // 다른 시민
+        for (int i = 0; i < 180; i++) run(me, "farming", "rule", "DONE", null, now.minus(30L * (i + 1), ChronoUnit.SECONDS));
+
+        List<Map<String, Object>> recentOnly = (List<Map<String, Object>>) api().send("GET", "/api/v1/agent/experiences", null, a).body().get("items");
+        assertThat(recentOnly).hasSize(20).allSatisfy(i -> assertThat(i).containsEntry("activity", "farming"));
+
+        Res r = api().send("GET", "/api/v1/agent/experiences?activities=fishing,sell,ai_buy_home&goalKey=long.home", null, a);
+        assertThat(r.body()).containsEntry("schema", "agent-experience-v2");
+        List<Map<String, Object>> items = (List<Map<String, Object>>) r.body().get("items");
+        assertThat(items).extracting(i -> i.get("actionKey")).contains(rod.toString(), oldDone.toString());
+        assertThat(items).filteredOn(i -> "fishing".equals(i.get("activity"))).hasSize(2);
+        assertThat(items.size()).isLessThanOrEqualTo(60);
+        Map<String, Object> scan = (Map<String, Object>) r.body().get("scan");
+        assertThat(((Number) scan.get("rows")).longValue()).isEqualTo(182);
+        assertThat(scan).containsEntry("capped", false);
+        assertThat((List<String>) scan.get("activities")).containsExactly("fishing", "sell", "ai_buy_home");
+        // 정렬: 끝난 시각 최신순
+        List<String> ends = items.stream().map(i -> (String) i.get("finishedAt")).toList();
+        assertThat(ends).isSortedAccordingTo(java.util.Comparator.reverseOrder());
+        // 형식이 틀린 활동 · 목표는 무시 (SQL 에 들어가지 않음)
+        Res weird = api().send("GET", "/api/v1/agent/experiences?activities=fishing');DROP%20TABLE%20x;--,FISHING&goalKey=X%27", null, a);
+        assertThat(weird.status()).isEqualTo(200);
+        assertThat((List<String>) ((Map<String, Object>) weird.body().get("scan")).get("activities")).isEmpty();
     }
 }

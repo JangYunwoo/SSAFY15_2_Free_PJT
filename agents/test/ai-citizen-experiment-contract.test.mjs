@@ -222,8 +222,9 @@ test('experiment-contract-v6 (경험 활용 · 목표 이어가기): v5 를 바�
   const v6 = JSON.parse(readFileSync(join(dirname(CONTRACT_V2_PATH), 'experiment-contract-v6.json'), 'utf8'));
   assert.equal(v6.basedOn, 'experiment-contract-v5');
   assert.equal(v6.versions.promptVersion, PROMPT_VERSION);
-  assert.equal(v6.versions.inputSchemaVersion, INPUT_SCHEMA);
-  assert.equal(v6.versions.experienceSchemaVersion, X.EXPERIENCE_SCHEMA);
+  assert.equal(v6.versions.inputSchemaVersion, 'home-planner-input-v5', 'v6 는 경험 활용 당시 값 그대로 보존 (운영 단계부터 입력 v6 → 계약 v7)');
+  assert.notEqual(INPUT_SCHEMA, v6.versions.inputSchemaVersion);
+  assert.equal(v6.versions.experienceSchemaVersion, 'agent-experience-v1'); // v6 당시 (v7 부터 v2)
   assert.equal(v6.versions.experienceRecordVersion, X.EXPERIENCE_RECORD);
   assert.deepEqual(v6.versions.modelOptions, { format: 'json-schema', think: false, temperature: 0, seed: 42, num_predict: 400 });
   assert.equal(v6.experience.windowHours * 3_600_000, X.EXPERIENCE_WINDOW_MS);
@@ -232,4 +233,30 @@ test('experiment-contract-v6 (경험 활용 · 목표 이어가기): v5 를 바�
   for (const [cls, min] of Object.entries(v6.experience.blockMinutes)) assert.equal(X.BLOCK_MS[cls], min * 60_000, cls);
   for (const cls of v6.experience.noBlock) assert.equal(X.BLOCK_MS[cls], 0, cls);
   assert.equal(v6.allowlist.default, 'OFF');
+});
+
+test('experiment-contract-v7 (운영 단계 · 경험 v2): v6 를 바탕으로 · 코드의 프롬프트 v9 · 입력 v6 · 경험 v2 · 단계 계획 · 기본 OFF', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { join, dirname } = await import('node:path');
+  const { PROMPT_VERSION } = await import('../ai-citizen/local-model.mjs');
+  const { INPUT_SCHEMA } = await import('../ai-citizen/home-planner.mjs');
+  const X = await import('../ai-citizen/experience.mjs');
+  const A = await import('../ai-citizen/active.mjs');
+  const S = await import('../ai-citizen/shadow.mjs');
+  const v7 = JSON.parse(readFileSync(join(dirname(CONTRACT_V2_PATH), 'experiment-contract-v7.json'), 'utf8'));
+  assert.equal(v7.basedOn, 'experiment-contract-v6');
+  assert.equal(v7.versions.promptVersion, PROMPT_VERSION);
+  assert.equal(v7.versions.inputSchemaVersion, INPUT_SCHEMA);
+  assert.equal(v7.versions.experienceSchemaVersion, X.EXPERIENCE_SCHEMA);
+  assert.equal(v7.experience.maxItems, X.EXPERIENCE_MAX);
+  assert.equal(v7.experience.maxChars, X.EXPERIENCE_MAX_CHARS);
+  assert.equal(v7.experience.server.maxLimit, X.EXPERIENCE_FETCH_LIMIT);
+  assert.deepEqual(Object.keys(A.PROD_STAGE_PLANS).sort(), ['buy', 'fishing', 'sell']);
+  assert.deepEqual([...S.PROD_STAGES].sort(), ['buy', 'fishing', 'sell']);
+  assert.equal(A.PLANS[v7.productionStages.sell.plan].maxActions, v7.productionStages.sell.maxSales);
+  assert.equal(A.PLANS[v7.productionStages.buy.plan].maxPurchases, v7.productionStages.buy.maxPurchases);
+  assert.equal(v7.productionStages.maxWindowMinutes * 60_000, S.PROD_RUN_MAX_WINDOW_MS);
+  assert.equal(v7.productionStages.fishing.sessionLimitMinutes * 60_000, S.PROD_RUN_SESSION_MS);
+  assert.equal(v7.productionStages.buy.defaultOff, true);
+  assert.equal(v7.allowlist.default, 'OFF');
 });

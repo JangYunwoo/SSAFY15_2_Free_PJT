@@ -135,7 +135,7 @@ test('다른 시민 기록 제외: 응답 계정이 지금 계정과 다르면 �
   assert.deepEqual(exp.blocked, []);
   // 응답의 playerId 가 다르면 (서버 오류 · 잘못된 세션) 경험 없이
   const wrong = { api: async () => ({ ok: true, status: 200, json: response([run('fishing', 'FAILED', 1, { failureCode: 'FISH_ROD_WORN' })], OTHER) }) };
-  assert.deepEqual(await fetchExperiences(wrong.api, { playerId: ME, now: NOW }), { ok: false, items: [], openActions: null });
+  assert.deepEqual(await fetchExperiences(wrong.api, { playerId: ME, now: NOW }), { ok: false, items: [], openActions: null, scan: null });
 });
 
 test('한도: 최대 5건 · 24시간 · 900자 · 같은 actionKey 는 하나 · 같은 실패는 묶어서 times', () => {
@@ -261,7 +261,7 @@ test('Shadow: 판단마다 경험을 읽어 모델 입력 experiences 에 · 기
   assert.deepEqual({ ...e, actionKeys: undefined }, { v: 'ai-citizen-experience-v1', source: 'SERVER', provided: 1, ai: 0, rule: 1, whileDown: null, chars: e.chars,
     actionKeys: undefined, blocked: [] });
   assert.deepEqual(e.actionKeys, [a.actionKey]);
-  assert.ok(srv.calls.every((c) => SHADOW_ALLOWED_CALLS.includes(`${c.method} ${c.path}`)), 'Shadow 는 읽기 · 판단 기록만');
+  assert.ok(srv.calls.every((c) => SHADOW_ALLOWED_CALLS.includes(`${c.method} ${c.path.split("?")[0]}`)), 'Shadow 는 읽기 · 판단 기록만');
 });
 
 test('경험이 없으면 v4 와 같은 모델 입력 · v8 과 같은 프롬프트 글 (경험 칸 · 설명 줄 없음)', () => {

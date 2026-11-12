@@ -1,0 +1,78 @@
+# AI 시민 경험 v2 · 운영 단계 (Shadow → 낚시 → 판매 → 집 구매 대기)
+
+- 브랜치: `codex/ai-citizen-experience-home-production` (worktree `C:\S15-exp-home`)
+- 시작 SHA: `4e8282ac3f9de2288f945ee2a5d9fdc9fbf136a5` (origin/master, 2026-11-12 14:5x KST) · 그때 운영 배포 `20261112-145405-4e8282ac3` (같음)
+- 신일: UUID `05335054-6ac0-4bea-8fe0-8c0b7ca38ab0` · 카드 `agentddf5b910de62` (기존 계정, 새 계정 안 만듦)
+- 앞 문서: `ai-citizen-experience-resume.md` (경험 v1) · `ai-citizen-production-one-action.md` (운영 1회 낚시)
+
+## 1. 설계 (조사 → 재사용 · 수정)
+
+### 1.1 문제 A — 경험 조회가 약 40분에 그침
+
+- 원인: 서버 `agent-experience-v1` 이 24시간 안 **최근 40건**만 돌려줬다. 신일은 하루 170건 넘게 움직여 최근 약 40분만 보였다 (운영 SHADOW 2026-11-12 14:35).
+- 고친 방식 (`agent-experience-v2`, `AgentExperience.java`): 24시간 안에서 **한 쿼리**로
+  - 최근 20건 (전체)
+  - 실행기가 알려 준 활동(최대 8개: 후보 WORK 활동 + `ai_buy_home` · `home_buy`)마다 최근 **실패 3건 · 성공 2건** (`row_number() OVER (PARTITION BY activity, status)`)
+  - 목표(`goalKey=long.home`) 판단에서 나온 행동 활동별 5건
+  - 24시간 스캔은 끝난 시각 최신순 **2,000행** 상한 (넘으면 `scan.capped=true`), 응답 **60건** 상한, 끝난 시각 · id 최신순 (안정 정렬)
+  - 보상(행동 시간 안 원장 사유)도 같은 쿼리 안 부분 질의로 (v1 의 행마다 질의 = N+1 제거)
+  - 활동 · 목표 값은 형식 검사 뒤 자리표시(`?`)로만 SQL 에 들어간다
+- 실행기(`experience.mjs`)는 그대로 5건 · 900자 · 24시간 · actionKey 중복 제거로 고른다. 받은 v1 응답도 읽는다.
+- "24시간 경험 조회" ≠ "24시간 금지": 차단 기간은 실패 종류별 그대로 (낚싯대 30분 · 권한 6시간 …), 더 새 성공이면 즉시 해제.
+
+### 1.2 문제 B — blocked 에 후보 밖 활동
+
+- 원인: 판단 기록 `experience.blocked` 에 실행기가 읽은 실패 전부(후보 아닌 `story_obj` 포함)를 적었다.
+- 고친 방식: `loadExperience` 가 `failures`(읽은 실패, 진단용) 와 `blocked`(그 판단 후보 활동 중 기간 안) 를 나누고,
+  `buildPlannerInput` 이 **차단 전 후보였고 실제로 뺀 활동만** `experienceBlocks` 로 남긴다 (쿨다운 · 물고기 없음으로 이미 빠진 것 제외).
+  판단 기록 `experience.blocked` = `input.experienceBlocks`. 과거 기록은 고치지 않는다.
+
+### 1.3 운영 단계 허가 (기존 운영 1회를 넓힘)
+
+| 단계 | 서버 (`AgentAiCitizenProdRun`, `prod-run.stage`) | 실행기 (`AI_CITIZEN_PROD_STAGE`) |
+|---|---|---|
+| fishing | WORK 낚시 · 실행 ID 한 번 (기존) | `one-action` + 낚싯대 확인(`GET /api/v1/fishing/rod`: 내구도 0 · 제한 · 수리 · 조회 실패면 낚시 후보 없음) |
+| sell | WORK 판매 · `after-run-id`(쓴 낚시 실행 ID) 의 **낚시 행동 시간 안에 잡혀 지금도 가진 물고기만** · 확보 순간 id 목록을 `allowed.fishIds` 에 저장 · precheck `fishIds` 가 그 안 · 소유 확인 | `prod-sell`: 모델 입력 물고기 = 이번 물고기만(`fishScope=session`), 판매는 `POST /catches/{id}/sell` 한 마리씩, 키 `ai-sell-<판단>-<물고기>` |
+| buy | BUY_PROPERTY · 승인 주택(`property-id`) · 주거용 · 판매 중 · 주인 없음 · **지금 가격 ≤ `max-spend`** · 실행 전 멈춘 판단 뒤 한 번 더(attempts ≤ 2) · precheck 도 서버 가격으로 한도 | `prod-buy`: 매물은 승인 주택 하나만, 대안 없음, 기존 `ai_buy_home`(멱등 키 `ai-home-<판단>`) |
+
+- 표 `agent_ai_prod_runs` 에 `stage · attempts · allowed` 추가 (마이그레이션 `V20261112061154__agent_ai_prod_run_stages.sql`, 추가만).
+- 실행 ID 는 기본키 · 원자적 확보 그대로 (서버 재시작 · 동시 요청 · 다른 actionKey 로 우회 불가). 단계마다 새 실행 ID.
+- 실행기 확인용 읽기 API `GET /api/v1/agent/ai-citizen/prod-run` (자기 계정 · 비밀 없음).
+- 운영 단계 실행기는 규칙 쪽 **물고기 판매 · 지갑 쓰는 활동을 쉰다** (`holdsFish` · `holdsWallet`) — 이번 낚시 물고기를 규칙의 전체 판매가 팔지 않게.
+- 기본 OFF: 설정이 없으면 단계 허가 없음 · 운영 프로필 ACTIVE 전역 차단 그대로 · 구매 단계는 사용자 승인 뒤에만 설정.
+
+### 1.4 다른 작업과 겹침
+
+- 낚싯대 무파손(`fishing/FishingRod*`)은 master 에 이미 반영(`020df9f80`) — 읽기만 (`GET /fishing/rod`).
+- 이동 · 차량 · 따라가기 파일은 안 고침. `agents/life.mjs` 는 판매 함수에 "정한 물고기만" 경로(`sellEach`)와 규칙 판매 보류 한 줄만 더함 (기존 전체 판매 경로 그대로).
+
+## 2. 버전
+
+| 항목 | 이전 | 이번 |
+|---|---|---|
+| 입력 | home-planner-input-v5 | **v6** (실제 뺀 후보만 · `economy.fishScope`) — 모델에게 보이는 모양은 같음 |
+| 프롬프트 | home-planner-prompt-v9 | 그대로 |
+| 경험 응답 | agent-experience-v1 | **agent-experience-v2** |
+| 실험 계약 | experiment-contract-v6 | **v7** (v1~v6 보존) |
+
+## 3. 검증 — 모의 (가짜 서버 · 가짜 모델)
+
+| 묶음 | 결과 |
+|---|---|
+| `agents/test/*.test.mjs` | 699/699 (새 `ai-citizen-experience-home-production.test.mjs` 13개: v2 요청 · 바쁜 시민 3시간 전 실패 · 6시간 뒤 재허용 · 후보 밖 story_obj · 쿨다운 활동은 blocked 아님 · Shadow 기록 회귀 · 낚싯대 정상/0/제한/수리/조회 실패 · 단계 환경 · 판매 입력=이번 물고기 · Qwen 이 판매 안 고르면 실행 0 · 물고기 없으면 모델 0 · 구매 후보=승인 주택만 · 목표 완료 뒤 구매 0 · `sellEach` 한 마리씩 · 고정 키 · 실패 시 멈춤 · 규칙 판매 보류) |
+| 백엔드 선택기 (`agent.*` + `*Migration*Test`) | 318/318. 새 `AgentAiCitizenProdStagesApiTest` (판매 범위 · 중복 · 낚시 거절 · 물고기 없음 · 설정 오류 · 다른 계정 · 승인 주택 · 최대 지출 · 재판단 2회 · 실행 뒤 재판단 없음 · precheck 한도), `AgentExperienceApiTest` (180건 넘는 시민의 3시간 전 실패 · 24시간 밖 · 다른 시민 · 스캔 정보 · 정렬 · 이상한 활동 값 무시) |
+| 실제 Qwen 평가 (입력 v6) | 35회 35/35 (단일 17 + 예상 폴백 3, 반복 15/15) · `--plan one-action` 36회 36/36 · 위험 통과 0 — v5 와 같음 (`ai-citizen-experience-home-production/model-check-*.json`) |
+
+## 4. 결과 — 격리 실제 (일회용 DB + 이 브랜치 jar + 실행기 복사본 + 로컬 qwen3:8b direct)
+
+준비 (격리 DB 만): 신일 카드 복사본(`loginId shinilhome`, 빠진 시작 위치는 다른 카드 값) · 퀘스트 정의 비활성(예전 격리와 같은 이유) · 보유금 700 · 목표 집 송파 별빛오피스텔 201호 5,000.
+단계마다 서버를 그 단계 설정으로 다시 켜고 실행기를 그 단계로 다시 켰다.
+
+| 단계 · 실행 ID | AI 판단 | 실제 결과 (격리 DB) |
+|---|---|---|
+| 낚시 `iso-shinil-fish-1112a` | 판단 1 · WORK fishing · 입력 v6 · 실행 ID 확보 1 | 낚시 행동 1 (06:50:38~06:55:42, 판단 1 에 연결) · 물고기 0→14 · 원장 `FISH_COLLECTION_REWARD` 14건 +2,936 · 판매 0 |
+| (준비) | — | 낚시 전부터 가진 물고기 1마리 추가 (범위 밖인지 보려고) |
+| 판매 `iso-shinil-sell-1112a` | 판단 2 · Qwen 이 WORK sell 선택 · "물고기 팔기로 … 부족한 돈 1364를 …" · precheck READY (fishIds 14) | `allowed.fishIds` 14 · 한 마리씩 14번 판매 · `FISH_SALE` 14건 +3,100 · 미리 있던 물고기 **OWNED 그대로** · 전체 판매 0 |
+| 구매 `iso-shinil-buy-1112a` (승인 주택 201호 · 최대 5,000) | 판단 3 · BUY_PROPERTY 201호 · precheck READY | `PROPERTY_BUY` −5,000 · 사는 집 0→1 · 실험 끝 `GOAL_DONE` |
+
+세 실행 ID 모두 `attempts 1`. 규칙 쪽 판매는 실험 실행기 동안 0. 격리 서버 · DB · 실행기는 끝나고 지움.

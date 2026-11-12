@@ -53,10 +53,24 @@ public class AgentWorldSnapshot {
      * propertyId(필지 parcel UUID, 선택 · 5단계): 집 구매면 서버가 실제 매물(주거용 · 판매 중 · 소유자 · 지금 가격 · 잔액)을 다시 보고,
      * cost 가 지금 가격과 다르면 BLOCKED PRICE_CHANGED. 결제는 구매 API 가 다시 최종 검사한다.
      */
-    public record PrecheckRequest(String activity, Long ledgerVersion, Integer cost, String dedupeKey, Long fencingToken, String propertyId) {
+    /** fishIds: 운영 판매 단계에서 팔려는 물고기 (서버가 허용 범위 · 소유를 다시 본다) */
+    public record PrecheckRequest(String activity, Long ledgerVersion, Integer cost, String dedupeKey, Long fencingToken, String propertyId,
+            java.util.List<String> fishIds) {
         public PrecheckRequest(String activity, Long ledgerVersion, Integer cost, String dedupeKey, Long fencingToken) {
-            this(activity, ledgerVersion, cost, dedupeKey, fencingToken, null);
+            this(activity, ledgerVersion, cost, dedupeKey, fencingToken, null, null);
         }
+
+        public PrecheckRequest(String activity, Long ledgerVersion, Integer cost, String dedupeKey, Long fencingToken, String propertyId) {
+            this(activity, ledgerVersion, cost, dedupeKey, fencingToken, propertyId, null);
+        }
+    }
+
+    /** 운영 단계별 허가 (없거나 꺼져 있으면 precheck 는 예전 그대로) */
+    private AgentAiCitizenProdRun prodRun;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void prodRun(AgentAiCitizenProdRun prodRun) {
+        this.prodRun = prodRun;
     }
 
     // ---------- 스냅샷 ----------
@@ -289,6 +303,20 @@ public class AgentWorldSnapshot {
             if (code == null && blocked != null) {
                 verdict = "BLOCKED";
                 code = blocked;
+            }
+            // 운영 구매 단계: 승인 주택 · 최대 지출 (실행기가 보낸 cost 가 아니라 서버 가격으로)
+            String limit = property == null || prodRun == null ? null : prodRun.buyCheck(playerId, parcelId, ((Number) property.get("price")).longValue());
+            if (code == null && limit != null) {
+                verdict = "BLOCKED";
+                code = limit;
+            }
+        }
+        // 운영 판매 단계: 팔려는 물고기가 이번 낚시 허용 목록 안이고 지금도 가진 것인가 (전체 판매 · 다른 물고기 거절)
+        if (code == null && req.fishIds() != null) {
+            String fish = prodRun == null ? "PROD_RUN_NOT_SELL" : prodRun.sellCheck(playerId, req.fishIds());
+            if (fish != null) {
+                verdict = "BLOCKED";
+                code = fish;
             }
         }
         if (code == null && req.cost() != null && req.cost() > coins) {

@@ -250,6 +250,9 @@ export function walkHabits(card) {
   };
 }
 
+/** 이웃 목록 반경 (m): 겹쳐 서기 · 앞 막힘을 볼 사람 */
+const NEIGHBOUR_M = 6;
+
 /**
  * 사람처럼 돌아다니는 자세 계산기.
  * step(dt) → { x, y, z, yaw, a: 'walk' | 'idle' }
@@ -279,6 +282,7 @@ export class Wanderer {
     this.pendingWarp = null; // 순간이동 알림 (teleport 뒤 runner 가 { t:warp, why } 를 한 번 보냄)
     // 이동 관측: 어디로 · 무엇으로 가는지 · 막혔는지 (heartbeat 로 서버에 남음)
     this.bodies = () => [];  // 주변 사람 · 에이전트 [{x,z}] (runner 가 섬 소식으로 채움 · 나는 빠져 있음)
+    this.bodiesNear = null;  // (x, z, r) → bodies() 중 r 미터 안만 같은 순서로 (있으면 이웃 목록에 씀 · 0.2초마다 전원 목록을 만들지 않게)
     this.isIdle = () => true;  // 할 일 없이 쉬는 중인가 (life 가 정함) — 그때만 차도에서 인도로 비켜 선다
     this.carrier = () => null; // 지하철을 타고 있으면 열차 칸 자리 { x, z, h, yaw } (tram.mjs) — 그동안 내 자리는 열차를 따라간다
     this.trip = null;        // { why, x, z, startedAt } 지금 가는 곳
@@ -330,8 +334,8 @@ export class Wanderer {
     if (this.bodyCheckIn <= 0) {
       this.bodyCheckIn = BODY_CHECK_S;
       let list = [];
-      if (!this.indoors) { try { list = this.bodies() || []; } catch { list = []; } }
-      this.nearBodies = list.filter((b) => Number.isFinite(b?.x) && Number.isFinite(b?.z) && Math.hypot(b.x - this.x, b.z - this.z) < 6);
+      if (!this.indoors) { try { list = (this.bodiesNear ? this.bodiesNear(this.x, this.z, NEIGHBOUR_M) : this.bodies()) || []; } catch { list = []; } }
+      this.nearBodies = list.filter((b) => Number.isFinite(b?.x) && Number.isFinite(b?.z) && Math.hypot(b.x - this.x, b.z - this.z) < NEIGHBOUR_M);
       const seen = new Map();
       for (const b of this.nearBodies) {
         if (!b.name) continue;

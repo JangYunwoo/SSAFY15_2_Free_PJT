@@ -2,7 +2,7 @@
 //  AI 시민 경험 활용 (docs/agents/ai-citizen-experience-resume.md)
 //
 //  새 기억 시스템이 아니다. 서버가 이미 가진 행동 기록(agent_action_runs) · 판단 기록 · 코인 원장을
-//  GET /api/v1/agent/experiences (agent-experience-v1, 자기 계정 · 끝난 행동만) 로 읽어
+//  GET /api/v1/agent/experiences (agent-experience-v2, 자기 계정 · 끝난 행동만 · 24시간 안 활동별 실패/성공 몫) 로 읽어
 //   1) 다음 판단과 관련 있는 최근 경험만 골라 모델 입력(experiences)에 넣고 (최대 5건 · 24시간 · 900자)
 //   2) 같은 조건으로 실패한 활동을 실패 종류별 기간 동안 후보에서 뺀다 (Qwen 에게 말로 막지 않고 하네스가 막는다).
 //
@@ -14,7 +14,9 @@
 import { classify } from '../core/failures.mjs';
 import { stableStringify } from './home-planner.mjs';
 
-export const EXPERIENCE_SCHEMA = 'agent-experience-v1';
+export const EXPERIENCE_SCHEMA = 'agent-experience-v2';
+/** 받을 수 있는 응답 (v1 = 최근 40건만, 예전 서버) */
+export const EXPERIENCE_SCHEMAS = Object.freeze(['agent-experience-v1', 'agent-experience-v2']);
 export const EXPERIENCE_RECORD = 'ai-citizen-experience-v1';
 export const EXPERIENCE_PATH = '/api/v1/agent/experiences';
 /** 끝난 시각 기준 이 기간 안 경험만 */
@@ -23,8 +25,10 @@ export const EXPERIENCE_WINDOW_MS = 24 * 60 * 60_000;
 export const EXPERIENCE_MAX = 5;
 /** 모델 입력 experiences 칸 크기 상한 (stableStringify 글자 수) */
 export const EXPERIENCE_MAX_CHARS = 900;
-/** 서버에서 읽는 건수 (선택 · 차단 판단용, 서버 상한 40) */
-export const EXPERIENCE_FETCH_LIMIT = 40;
+/** 서버에서 받는 최대 건수 (v2 서버 상한 60 — 최근 20 + 활동별 실패 3 · 성공 2 + 목표 판단 몫) */
+export const EXPERIENCE_FETCH_LIMIT = 60;
+/** 서버에 알려 주는 활동에 늘 붙이는 집 구매 기록. 서버가 이 활동마다 24시간 안 최근 실패 · 성공을 따로 찾는다 */
+export const BUY_ACTIVITY_NAMES = Object.freeze(['ai_buy_home', 'home_buy']);
 
 /**
  * 실패 종류(failure-v1) → 후보에서 빼는 기간. 0 이면 막지 않는다 (기존 재시도 · 백오프 · 최신 스냅샷 · precheck 가 판단).
@@ -59,7 +63,7 @@ const code = (v) => (typeof v === 'string' && CODE.test(v) ? v : null);
  * 응답의 playerId 가 지금 계정과 다르면 빈 목록 (다른 시민 기록을 섞지 않는다).
  */
 export function normalizeExperiences(json, { playerId = null, now = Date.now(), windowMs = EXPERIENCE_WINDOW_MS } = {}) {
-  if (json?.schema !== EXPERIENCE_SCHEMA || !Array.isArray(json.items)) return [];
+  if (!EXPERIENCE_SCHEMAS.includes(json?.schema) || !Array.isArray(json.items)) return [];
   if (playerId && String(json.playerId ?? '').toLowerCase() !== String(playerId).toLowerCase()) return [];
   const seen = new Set();
   const out = [];
@@ -148,32 +152,37 @@ export function selectExperiences(items = [], { activities = [], goalKey = 'long
  * 서버에서 자기 경험을 읽는다. 실패해도 던지지 않는다 (경험 없이 판단 — 예전 동작).
  * @returns {Promise<{ ok: boolean, items: object[], openActions: number|null }>}
  */
-export async function fetchExperiences(api, { playerId = null, now = Date.now() } = {}) {
+export async function fetchExperiences(api, { playerId = null, now = Date.now(), activities = [], goalKey = 'long.home' } = {}) {
   try {
-    // 쿼리 없이: 서버 기본값(24시간 · 40건)이 EXPERIENCE_WINDOW_MS · EXPERIENCE_FETCH_LIMIT 와 같다 (읽기 허용 목록과 정확히 같은 경로)
-    const res = await api('GET', EXPERIENCE_PATH);
-    if (!res?.ok || res.json?.schema !== EXPERIENCE_SCHEMA) return { ok: false, items: [], openActions: null };
-    if (playerId && String(res.json.playerId ?? '').toLowerCase() !== String(playerId).toLowerCase()) return { ok: false, items: [], openActions: null };
-    return { ok: true, items: normalizeExperiences(res.json, { playerId, now }), openActions: num(res.json.openActions) };
-  } catch { return { ok: false, items: [], openActions: null }; }
+    const acts = [...new Set([...activities, ...BUY_ACTIVITY_NAMES])].filter((a) => ACTIVITY.test(a)).slice(0, 8);
+    const q = new URLSearchParams({ hours: '24', limit: String(EXPERIENCE_FETCH_LIMIT), activities: acts.join(','), goalKey });
+    const res = await api('GET', `${EXPERIENCE_PATH}?${q}`);
+    if (!res?.ok || !EXPERIENCE_SCHEMAS.includes(res.json?.schema)) return { ok: false, items: [], openActions: null, scan: null };
+    if (playerId && String(res.json.playerId ?? '').toLowerCase() !== String(playerId).toLowerCase()) return { ok: false, items: [], openActions: null, scan: null };
+    const scan = res.json.scan && typeof res.json.scan === 'object' ? { rows: num(res.json.scan.rows), capped: res.json.scan.capped === true } : null;
+    return { ok: true, items: normalizeExperiences(res.json, { playerId, now }), openActions: num(res.json.openActions), schema: res.json.schema, scan };
+  } catch { return { ok: false, items: [], openActions: null, scan: null }; }
 }
 
 /**
- * 판단 하나에 쓸 경험 (Shadow · ACTIVE 공통): 서버에서 읽기 → 차단 활동 → 관련 경험 고르기.
+ * 판단 하나에 쓸 경험 (Shadow · ACTIVE 공통): 서버에서 읽기 → 차단 후보(그 판단의 후보 활동 중 실패 기간 안인 것) → 관련 경험 고르기.
+ * failures = 후보 밖 활동까지 포함한 "읽은 실패 (기간 안)" — 진단용이지 차단이 아니다.
+ * 실제로 후보에서 뺀 활동은 buildPlannerInput 의 input.experienceBlocks (후보였고 쿨다운 · 물고기 조건으로 이미 빠지지 않은 것만).
  * 못 읽으면 경험 없이 (ok:false, 차단 없음 — 예전 동작).
  */
 export async function loadExperience(api, { playerId = null, activities = [], goalKey = 'long.home', now = Date.now() } = {}) {
-  const read = await fetchExperiences(api, { playerId, now });
-  const blocked = read.ok ? blockedActivitiesOf(read.items, { now }) : [];
+  const read = await fetchExperiences(api, { playerId, now, activities, goalKey });
+  const failures = read.ok ? blockedActivitiesOf(read.items, { now }) : [];
+  const blocked = failures.filter((b) => activities.includes(b.activity));
   const sel = read.ok ? selectExperiences(read.items, { activities, goalKey, now }) : { experiences: [], picked: [], chars: 0 };
-  return { ok: read.ok, blocked, ...sel, openActions: read.openActions };
+  return { ok: read.ok, blocked, failures, ...sel, openActions: read.openActions, schema: read.schema ?? null, scan: read.scan ?? null };
 }
 
 /**
  * 판단 기록 experience 칸 (서버 AgentShadowRecord.experience 와 같은 모양): 보여 준 경험의 행동 키 · AI/RULE 수 ·
  * 끊긴 동안 끝난 경험 수(복구 뒤 첫 판단에서만) · 하네스가 막은 활동.
  */
-export function experienceRecordOf({ ok, picked = [], blocked = [], chars = 0, downSince = null, downMs = null, now = Date.now() }) {
+export function experienceRecordOf({ ok, picked = [], blocked = [], chars = 0, downSince = null, downMs = null, now = Date.now(), scan = null }) {
   // 끊긴 시각 그대로 (모델 응답을 기다린 시간만큼 밀리지 않게). 없으면 끊김 길이로 (예전 호출)
   const downFrom = Number.isFinite(downSince) ? downSince : Number.isFinite(downMs) && downMs > 0 ? now - downMs : null;
   return {
@@ -181,6 +190,8 @@ export function experienceRecordOf({ ok, picked = [], blocked = [], chars = 0, d
     ai: picked.filter((e) => e.policy === 'AI').length, rule: picked.filter((e) => e.policy === 'RULE').length,
     whileDown: downFrom === null ? null : picked.filter((e) => e.finishedAt >= downFrom).length,
     chars, actionKeys: picked.map((e) => e.actionKey).slice(0, 5),
+    // 실제로 그 판단의 후보에서 뺀 활동만 (Shadow · ACTIVE 는 input.experienceBlocks 를 넘긴다 — 후보 밖 실패는 여기 없다)
     blocked: blocked.slice(0, 4).map((b) => ({ activity: b.activity, code: b.code, until: b.until })),
+    ...(scan ? { scanRows: scan.rows, scanCapped: scan.capped } : {}),
   };
 }

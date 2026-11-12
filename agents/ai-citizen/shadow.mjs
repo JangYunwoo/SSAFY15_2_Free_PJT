@@ -50,6 +50,8 @@ export const PROD_RUN_ID = /^[a-z0-9][a-z0-9-]{5,63}$/;
 export const PROD_RUN_MAX_WINDOW_MS = 30 * 60_000;
 /** 운영 1회 실행의 낚시 세션 시간 한도 (기존 낚시 30분보다 짧게) */
 export const PROD_RUN_SESSION_MS = 15 * 60_000;
+/** 운영 단계 (서버 app.agents.ai-citizen.prod-run.stage 와 같은 값) */
+export const PROD_STAGES = Object.freeze(['fishing', 'sell', 'buy']);
 
 /**
  * 운영 1회 ACTIVE 환경: AI_CITIZEN_PROD_RUN_ID(형식) · AI_CITIZEN_PROD_RUN_EXPIRES_AT(ISO, 지금부터 30분 안) 이 모두 맞아야 ok.
@@ -61,7 +63,10 @@ export function prodRunOf(env = {}, now = Date.now()) {
   if (!PROD_RUN_ID.test(id) || !Number.isFinite(expiresAt)) return { ok: false, code: 'PROD_RUN_MISCONFIGURED' };
   if (now >= expiresAt) return { ok: false, code: 'PROD_RUN_EXPIRED' };
   if (expiresAt - now > PROD_RUN_MAX_WINDOW_MS) return { ok: false, code: 'PROD_RUN_WINDOW_TOO_LONG' };
-  return { ok: true, code: 'ACTIVE_ENV_PROD_ONE_ACTION', prodRun: { id, expiresAt } };
+  // 단계 (docs/agents/ai-citizen-experience-home-production.md): fishing(기본) · sell · buy. 모르는 값은 설정 오류 (낚시로 바꾸지 않음)
+  const stage = String(env.AI_CITIZEN_PROD_STAGE ?? 'fishing').trim().toLowerCase() || 'fishing';
+  if (!PROD_STAGES.includes(stage)) return { ok: false, code: 'PROD_RUN_MISCONFIGURED' };
+  return { ok: true, code: 'ACTIVE_ENV_PROD_ONE_ACTION', prodRun: { id, expiresAt, stage } };
 }
 
 /**
@@ -423,7 +428,7 @@ export class ShadowObserver {
     }
     // 끊긴 동안은 첫 실패 한 번만 기록 (이후 판단은 위에서 건너뜀). 연결 사실(상태 · 복구 뒤 첫 판단)을 기록에 붙인다
     record.link = this.link.takeRecord(record.ai.code);
-    record.experience = experienceRecordOf({ ...exp, downSince: record.link.resumed ? this.link.lastDownSince : null, downMs: record.link.resumed ? record.link.downMs : null, now: this.now() });
+    record.experience = experienceRecordOf({ ...exp, blocked: input.experienceBlocks, downSince: record.link.resumed ? this.link.lastDownSince : null, downMs: record.link.resumed ? record.link.downMs : null, now: this.now() });
     this.lastCheck ={ worldStateVersion: input.worldStateVersion, ledgerVersion: input.ledgerVersion };
     const res = await this.api('POST', '/api/v1/agent/decide', decideBodyOf(record, rule));
     if (res?.ok) this.stats.recorded++;
