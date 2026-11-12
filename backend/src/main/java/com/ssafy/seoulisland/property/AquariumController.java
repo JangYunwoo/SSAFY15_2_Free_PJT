@@ -42,6 +42,9 @@ public class AquariumController {
     @GetMapping
     Map<String, Object> view(Authentication auth, @PathVariable UUID spaceId) { return service.view(account(auth), spaceId); }
 
+    @GetMapping("/records")
+    Map<String, Object> records(Authentication auth, @PathVariable UUID spaceId) { return service.records(account(auth), spaceId); }
+
     @PostMapping("/fish")
     ResponseEntity<Object> put(Authentication auth, @PathVariable UUID spaceId, @RequestHeader("Idempotency-Key") String key,
             @RequestBody(required = false) AquariumService.PutRequest body) {

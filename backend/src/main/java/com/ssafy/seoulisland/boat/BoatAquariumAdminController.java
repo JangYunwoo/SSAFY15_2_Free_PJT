@@ -42,7 +42,7 @@ public class BoatAquariumAdminController {
         String aquariumCodes = String.join(",", AquariumRules.CAPACITY.keySet().stream().sorted().map(c -> "'" + c + "'").toList());
         out.put("aquariumsPlaced", count("SELECT count(*) FROM placed_assets WHERE item_code IN (" + aquariumCodes + ")"));
         out.put("aquariumHomes", count("SELECT count(DISTINCT space_id) FROM placed_assets WHERE item_code IN (" + aquariumCodes + ")"));
-        out.put("fishInAquariums", count("SELECT count(*) FROM sea_fish_catches WHERE status = 'AQUARIUM'"));
+        out.put("fishInAquariums", count("SELECT count(*) FROM sea_fish_catches WHERE aquarium_space_id IS NOT NULL AND status IN ('AQUARIUM','SOLD')"));
         out.put("events24h", db.sql("""
             SELECT action, outcome, COALESCE(code, '') AS code, count(*) AS n FROM boat_aquarium_events
             WHERE created_at > now() - interval '24 hours' GROUP BY 1, 2, 3 ORDER BY n DESC, 1, 2, 3 LIMIT 50

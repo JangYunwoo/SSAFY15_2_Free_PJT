@@ -368,7 +368,11 @@ public class FishingMarketService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> showcase(PlayerPrincipal me, UUID id) {
-        Catch fish = owned(me.playerId(), id);
+        Catch fish = db.sql("""
+                SELECT %s FROM sea_fish_catches f JOIN fish_species s ON s.code=f.species_code
+                WHERE f.id=? AND f.player_id=? AND f.status IN ('OWNED','SOLD','AQUARIUM')
+                """.formatted(CATCH_COLUMNS)).params(id, me.playerId()).query(FishingMarketService::readCatch).optional()
+                .orElseThrow(() -> new ApiProblem(404, "FISH_NOT_OWNED", "직접 잡은 물고기 기록을 찾을 수 없어요."));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", fish.id()); out.put("speciesCode", fish.code()); out.put("name", fish.name());
         out.put("lengthCm", fish.lengthCm()); out.put("color", fish.color()); out.put("shape", fish.shape());
