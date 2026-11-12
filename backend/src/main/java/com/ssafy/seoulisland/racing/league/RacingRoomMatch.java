@@ -39,6 +39,10 @@ final class RacingRoomMatch {
     final TierRule rule;
     final int laps, capacity;
     final boolean aiFill;
+    /** 빈자리 AI 수 (-1 = 정원까지 다 채움). 방장이 방을 만들 때 정한다. */
+    final int aiCount;
+    /** 빈자리에 앉을 에이전트 (방을 만들 때 서버가 묶어 둠, 모자라면 이름만 있는 AI) */
+    final List<RacingAgentDrivers.AgentDriver> agentPool = new ArrayList<>();
     final long created;
     final Map<UUID, Racer> players = new LinkedHashMap<>();
     final List<Racer> ai = new ArrayList<>();
@@ -52,7 +56,7 @@ final class RacingRoomMatch {
     final Map<String, Map<String, Object>> results = new LinkedHashMap<>();
 
     static final class Racer {
-        final UUID id; // AI 는 null
+        final UUID id; // AI 는 null (에이전트가 앉은 AI 는 그 플레이어 id)
         final String nickname;
         String carId, carKey;
         Map<String, Integer> stats;
@@ -79,8 +83,12 @@ final class RacingRoomMatch {
     }
 
     RacingRoomMatch(String code, String name, String kind, String tier, String mapId, Ref ref, int laps, int capacity, boolean aiFill, long now) {
+        this(code, name, kind, tier, mapId, ref, laps, capacity, aiFill, -1, now);
+    }
+
+    RacingRoomMatch(String code, String name, String kind, String tier, String mapId, Ref ref, int laps, int capacity, boolean aiFill, int aiCount, long now) {
         this.code = code; this.name = name; this.kind = kind; this.tier = tier; this.mapId = mapId; this.ref = ref;
-        this.rule = RacingLeagueData.tier(tier); this.laps = laps; this.capacity = capacity; this.aiFill = aiFill; this.created = now;
+        this.rule = RacingLeagueData.tier(tier); this.laps = laps; this.capacity = capacity; this.aiFill = aiFill; this.aiCount = aiCount; this.created = now;
     }
 
     boolean ranked() { return "RANKED".equals(kind); }
@@ -174,9 +182,14 @@ final class RacingRoomMatch {
         int slot = 0;
         for (Racer r : rs) r.slot = slot++;
         for (Racer r : players.values()) if (r.left) r.slot = -1;
+        int last = aiCount < 0 ? capacity : Math.min(capacity, slot + aiCount);
+        int seat = 0;
         if (!ranked() && aiFill)
-            while (slot < capacity) {
-                Racer bot = new Racer(null, RacingRank.NAMES.get(slot % RacingRank.NAMES.size()), null, "default", null, true, speedCap(tier, null), now);
+            while (slot < last) {
+                // 빈자리 = 에이전트 (이름 · 기록 · 경험치), 모자라면 이름만 있는 AI
+                RacingAgentDrivers.AgentDriver agent = seat < agentPool.size() ? agentPool.get(seat++) : null;
+                Racer bot = new Racer(agent == null ? null : agent.id(), agent == null ? RacingRank.NAMES.get(slot % RacingRank.NAMES.size()) : agent.name(),
+                        null, "default", null, true, speedCap(tier, null), now);
                 bot.slot = slot++;
                 bot.loaded = true;
                 ai.add(bot);
@@ -349,7 +362,7 @@ final class RacingRoomMatch {
     synchronized Map<String, Object> summary() {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", id); m.put("code", code); m.put("name", name); m.put("kind", kind); m.put("tier", tier); m.put("mapId", mapId);
-        m.put("laps", laps); m.put("players", racers().size()); m.put("capacity", capacity); m.put("aiFill", aiFill); m.put("phase", phase);
+        m.put("laps", laps); m.put("players", racers().size()); m.put("capacity", capacity); m.put("aiFill", aiFill); m.put("aiCount", aiCount); m.put("phase", phase);
         return m;
     }
 

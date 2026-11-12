@@ -77,6 +77,25 @@ public class RacingAgentDrivers {
         return out;
     }
 
+    /** 서버가 판에 바로 앉힐 때 (레이싱 센터 혼자 하기 · 방): 쉬는 에이전트 최대 count 명을 ttl 동안 holder 에게 묶는다. */
+    public List<AgentDriver> assign(UUID holder, int count, Duration ttl) {
+        int n = Math.max(0, Math.min(count, MAX_COUNT));
+        if (n == 0) return List.of();
+        Instant now = Instant.now();
+        List<AgentDriver> out = new ArrayList<>();
+        for (Map.Entry<UUID, String> a : idle(now, n * 2 + 4)) {
+            if (out.size() >= n) break;
+            if (a.getKey().equals(holder) || !lease(a.getKey(), holder, now, ttl)) continue;
+            out.add(new AgentDriver(a.getKey(), a.getValue(), lookOf(a.getKey())));
+        }
+        return out;
+    }
+
+    /** 이미 판에 넣은 에이전트 다시 보여 주기 (같은 판 재요청): 이름 · 생김새 */
+    public AgentDriver driver(UUID id, String name) {
+        return new AgentDriver(id, name, lookOf(id));
+    }
+
     /** 지금 쉬는 에이전트 (은퇴 · 꺼진 카드 · 묶임 · 쉬는 시간 제외), 무작위 순서로 최대 limit 명. */
     public List<Map.Entry<UUID, String>> idle(Instant now, int limit) {
         List<Map.Entry<UUID, String>> all = new ArrayList<>();

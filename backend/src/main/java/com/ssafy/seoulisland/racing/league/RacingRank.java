@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
+import java.util.UUID;
 
 import org.springframework.core.io.ClassPathResource;
 
@@ -47,7 +48,11 @@ public final class RacingRank {
     public record Outcome(Profile before, Profile after, int delta, String event) {
     }
 
-    public record AiEntry(String name, BigDecimal time) {
+    /** agent = 이 AI 자리에 앉은 에이전트 (플레이어 id, 없으면 이름만 있는 서버 AI) */
+    public record AiEntry(String name, BigDecimal time, UUID agent) {
+        public AiEntry(String name, BigDecimal time) {
+            this(name, time, null);
+        }
     }
 
     static final int SEASON;
