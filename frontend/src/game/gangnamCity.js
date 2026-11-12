@@ -7,6 +7,7 @@
 import { NX, NZ, HX, HZ, T, ZN, EX } from './mapConst.js';
 import { overlapsMulticampusLot } from './multicampusSite.js';
 import { stripNear, lotOnStrip } from './railStrip.js';
+import { westOfTancheon } from '../data/tancheon.js';
 
 export const DOWNTOWN_RECTS = Object.freeze([
   Object.freeze([36, 100, 74, 113]), // 강남구 · 서초구 북쪽 (올림픽대로 남쪽 ~ 강남역·코엑스 블록)
@@ -28,7 +29,8 @@ export function paintDowntown(map) {
   const down = new Uint8Array(NX * NZ), floor = new Uint8Array(NX * NZ), rail = new Set(map.transport?.railTiles || []);
   for (let k = 0; k < NX * NZ; k++) {
     const x = (k % NX) + 0.5 - HX, z = ((k / NX) | 0) + 0.5 - HZ;
-    if (!inDowntownRect(x, z) || map.gu[k] < 0) continue;
+    // 사각형 범위가 탄천 건너편 공원까지 걸쳐도 도심 포장은 코엑스 쪽 강둑에서 끝낸다.
+    if (!inDowntownRect(x, z) || !westOfTancheon(x,z) || map.gu[k] < 0) continue;
     if (map.tile[k] === T.PLAZA) { floor[k] = 1; continue; }
     if ((map.tile[k] === T.ROAD || map.roadClass?.[k]) && map.express[k] === EX.NONE) { floor[k] = 1; continue; }
     if (map.tile[k] !== T.GRASS || map.zone[k] !== ZN.NONE || map.roadClass?.[k] || map.express[k] !== EX.NONE || map.railReserve?.[k]) continue;
