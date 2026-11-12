@@ -34,12 +34,33 @@ export const ACTIVE_ENV = 'isolated-local';
  * 게임 서버 주소(AGENT_BASE)가 이 PC(127.0.0.1 · localhost · ::1)다. 운영 주소 · 값 없음 · 형식 오류는 거절.
  * @returns {{ ok: boolean, code: string }}
  */
-export function activeEnvOf({ env = {}, base = '' } = {}) {
+export function activeEnvOf({ env = {}, base = '', now = Date.now() } = {}) {
+  if (env.AI_CITIZEN_ACTIVE_ENV === PROD_ACTIVE_ENV) return prodRunOf(env, now);
   if (env.AI_CITIZEN_ACTIVE_ENV !== ACTIVE_ENV) return { ok: false, code: 'ACTIVE_ENV_UNCONFIRMED' };
   let host;
   try { host = new URL(String(base)).hostname.replace(/^\[|\]$/g, ''); } catch { return { ok: false, code: 'ACTIVE_ENV_UNCONFIRMED' }; }
   if (!['127.0.0.1', 'localhost', '::1'].includes(host)) return { ok: false, code: 'ACTIVE_ENV_NOT_LOCAL' };
   return { ok: true, code: 'ACTIVE_ENV_LOCAL' };
+}
+
+/** 운영 1회 ACTIVE 표시 (docs/agents/ai-citizen-production-one-action.md). 서버 prod-run 허가와 같은 실행 ID · 만료가 있어야 한다 */
+export const PROD_ACTIVE_ENV = 'production-one-action';
+export const PROD_RUN_ID = /^[a-z0-9][a-z0-9-]{5,63}$/;
+export const PROD_RUN_MAX_WINDOW_MS = 30 * 60_000;
+/** 운영 1회 실행의 낚시 세션 시간 한도 (기존 낚시 30분보다 짧게) */
+export const PROD_RUN_SESSION_MS = 15 * 60_000;
+
+/**
+ * 운영 1회 ACTIVE 환경: AI_CITIZEN_PROD_RUN_ID(형식) · AI_CITIZEN_PROD_RUN_EXPIRES_AT(ISO, 지금부터 30분 안) 이 모두 맞아야 ok.
+ * 실제 실행 허가 · 한도는 서버가 다시 본다 (여기 값만으로 열리지 않는다).
+ */
+export function prodRunOf(env = {}, now = Date.now()) {
+  const id = String(env.AI_CITIZEN_PROD_RUN_ID ?? '').trim();
+  const expiresAt = Date.parse(String(env.AI_CITIZEN_PROD_RUN_EXPIRES_AT ?? ''));
+  if (!PROD_RUN_ID.test(id) || !Number.isFinite(expiresAt)) return { ok: false, code: 'PROD_RUN_MISCONFIGURED' };
+  if (now >= expiresAt) return { ok: false, code: 'PROD_RUN_EXPIRED' };
+  if (expiresAt - now > PROD_RUN_MAX_WINDOW_MS) return { ok: false, code: 'PROD_RUN_WINDOW_TOO_LONG' };
+  return { ok: true, code: 'ACTIVE_ENV_PROD_ONE_ACTION', prodRun: { id, expiresAt } };
 }
 
 /**
@@ -53,8 +74,8 @@ export function resolveShadowMode({ requested, playerId = null, allowedPlayerId 
   if (!MODES.includes(want)) return { mode: 'OFF', code: 'UNKNOWN_MODE' };
   if (want === 'OFF') return { mode: 'OFF', code: 'MODE_OFF' };
   if (!MODEL_TRANSPORTS.includes(transport)) return { mode: 'OFF', code: 'UNKNOWN_TRANSPORT' };
-  // 운영 연결(relay)은 SHADOW 까지만: ACTIVE 는 격리 로컬(direct + isolated-local)에서만 — 운영 ACTIVE 차단 유지
-  if (want === 'ACTIVE' && transport === 'relay') return { mode: 'OFF', code: 'ACTIVE_RELAY_FORBIDDEN' };
+  // 운영 연결(relay)은 SHADOW 까지만 — 예외는 운영 1회 ACTIVE(production-one-action, 서버 prod-run 허가가 따로 필요) 하나
+  if (want === 'ACTIVE' && transport === 'relay' && activeEnv?.code !== 'ACTIVE_ENV_PROD_ONE_ACTION') return { mode: 'OFF', code: 'ACTIVE_RELAY_FORBIDDEN' };
   if (want === 'ACTIVE' && !activeEnv?.ok) return { mode: 'OFF', code: activeEnv?.code ?? 'ACTIVE_NOT_ALLOWED' };
   // 운영 연결(relay)은 기본 시민(AI_CITIZEN_PLAYER_ID) 한 명만. 추가 시민(AI_CITIZEN_CITIZENS)은 이번 연결 대상이 아니다
   if (transport === 'relay') citizens = null;

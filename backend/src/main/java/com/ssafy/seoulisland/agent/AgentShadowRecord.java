@@ -79,6 +79,8 @@ final class AgentShadowRecord {
         if (in.get("targetSwitch") instanceof Map<?, ?> ts) out.put("targetSwitch", targetSwitch(cast(ts)));
         // 로컬 Qwen 연결: 판단 때 모델 연결 상태 (설정 모드와 별개) · 복구 뒤 첫 판단인지 · 끊긴 동안 건너뛴 판단 수
         if (in.get("link") instanceof Map<?, ?> lk) out.put("link", link(cast(lk)));
+        // 운영 1회 ACTIVE 실행 ID (형식이 맞을 때만, AgentAiCitizenProdRun 이 허가한 ID 와 대조)
+        if (in.get("prodRunId") instanceof String rid && AgentAiCitizenProdRun.RUN_ID.matcher(rid).matches()) out.put("prodRunId", rid);
         return out;
     }
 
