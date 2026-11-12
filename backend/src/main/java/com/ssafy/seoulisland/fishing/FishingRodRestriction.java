@@ -19,7 +19,8 @@ public class FishingRodRestriction {
     static final int REPEAT_LIMIT = 5;
     private final JdbcClient db;
 
-    public FishingRodRestriction(JdbcClient db) { this.db = db; }
+    private final FishingRodService rods;
+    public FishingRodRestriction(JdbcClient db, FishingRodService rods) { this.db = db; this.rods = rods; }
 
     public record Denial(boolean restricted) {
         ApiProblem problem() {
@@ -40,6 +41,8 @@ public class FishingRodRestriction {
                 .params(me.playerId(),me.accountId()).query(UUID.class).optional()
                 .orElseThrow(() -> new ApiProblem(401,"AUTH_REQUIRED","다시 로그인해 주세요."));
         db.sql("INSERT INTO player_fishing_rods(player_id) VALUES(?) ON CONFLICT DO NOTHING").param(player).update();
+        // 에이전트 낚싯대는 닳지 않는다: 예전에 닳은 · 제한된 낚싯대도 여기서 최대로 (고갈 경고 · 단속으로 이어지지 않게)
+        if (rods.agent(player)) FishingRodService.restoreAgentRod(db, player);
         record State(int durability, boolean repairing, boolean restricted, boolean windowOpen, int attempts, int level, boolean recent) {}
         State state = db.sql("""
                 SELECT durability, repair_ready_at IS NOT NULL, COALESCE(restricted_until>now(),false),
