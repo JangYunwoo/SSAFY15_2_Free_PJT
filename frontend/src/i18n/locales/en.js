@@ -1,4 +1,12 @@
 export default Object.freeze({
+  adminMapTeleportTitle: 'Move to the selected location?',
+  adminMapTeleportMove: 'Move',
+  adminMapTeleportPending: 'Confirming move…',
+  adminMapTeleportHint: 'Admin: select a point on the map to teleport there.',
+  adminMapTeleportBusy: 'Leave your vehicle and finish your current activity first.',
+  adminMapTeleportNoLand: 'No walkable ground nearby, or the location has changed. Select another point.',
+  adminMapTeleportFailed: 'Could not move. Check your connection and admin access, then try again.',
+  adminMapTeleportDone: 'Moved to the selected location.',
   errorOutstandingLoan: "Repay your outstanding loans before buying another resident’s vehicle or design.",
   errorCurrentPassword: "Your current password is incorrect.",
   errorWithdrawalConfirmation: "Type DELETE to confirm.",

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useUi } from '../game/ui.js';
 import { useI18n } from '../i18n.js';
 import { englishContent, localizePlace } from '../i18n/content.js';
@@ -9,6 +9,10 @@ export default function MapSearch({ engine }) {
   const selected = useUi((state) => state.mapSelection);
   const [active, setActive] = useState(-1);
   const mapPick = useUi((s) => s.mapPick);
+  const admin = useUi((s) => s.account?.role === 'ADMIN');
+  const teleportPrompt = admin && !!mapPick?.adminTeleport;
+  const cancelTeleport = useRef(null);
+  useEffect(() => { if (teleportPrompt) cancelTeleport.current?.focus({ preventScroll: true }); }, [teleportPrompt, mapPick?.x, mapPick?.z]);
   const results = engine?.searchMap(query) || [];
   const searching = !!query.trim() && !selected && !mapPick;
   const choose = (place) => {
@@ -60,18 +64,21 @@ export default function MapSearch({ engine }) {
         <button type="button" className="btn green" onClick={() => engine.startNavigation(selected.id)}>{t('mapGuideSelected')}</button>
         <button type="button" className="btn green" onClick={() => engine.startAutoWalk(selected.id)}>{t('mapAutoMoveSelected')}</button>
       </div>}
-      {mapPick && <div className={`map-search-selected map-pick${mapPick.error ? ' error' : ''}`}>
+      {mapPick && <div className={`map-search-selected map-pick${mapPick.error ? ' error' : ''}`}
+        role={teleportPrompt ? 'alertdialog' : undefined} aria-labelledby={teleportPrompt ? 'map-teleport-title' : undefined}>
         <div role="status" aria-live="polite">
-          {Number.isFinite(mapPick.x) && <>📍 {localizePlace({ name: mapPick.name, cat: '', id: mapPick.name }, language).name} {mapPick.snapped && <span>{t('mapSnapped')}</span>}{mapPick.sea && <span>{t('mapSeaPick')}</span>}</>}
+          {teleportPrompt && <strong id="map-teleport-title">{t('adminMapTeleportTitle')}</strong>}
+          {Number.isFinite(mapPick.x) && <>{teleportPrompt ? `📍 ${mapPick.x.toFixed(1)}, ${mapPick.z.toFixed(1)}` : <>📍 {localizePlace({ name: mapPick.name, cat: '', id: mapPick.name }, language).name}</>} {mapPick.snapped && <span>{t('mapSnapped')}</span>}{mapPick.sea && <span>{t('mapSeaPick')}</span>}</>}
           {mapPick.error && <em>{englishContent(mapPick.error, { language, fallback: t('mapNavigationFailed') })}</em>}
         </div>
         <div className="map-pick-actions">
-          {Number.isFinite(mapPick.x) && <button type="button" className="btn green" onClick={() => engine.confirmMapPick()}>{t('mapGuideHere')}</button>}
-          {Number.isFinite(mapPick.x) && <button type="button" className="btn green" onClick={() => engine.confirmMapPick(true)}>{t('mapAutoMoveHere')}</button>}
-          <button type="button" className="btn" onClick={() => engine.cancelMapPick()}>{t('cancel')}</button>
+          {teleportPrompt && Number.isFinite(mapPick.x) && <button type="button" className="btn green" disabled={mapPick.busy} onClick={() => engine.confirmAdminMapTeleport()}>{t(mapPick.busy ? 'adminMapTeleportPending' : 'adminMapTeleportMove')}</button>}
+          {!mapPick.adminTeleport && Number.isFinite(mapPick.x) && <button type="button" className="btn green" onClick={() => engine.confirmMapPick()}>{t('mapGuideHere')}</button>}
+          {!mapPick.adminTeleport && Number.isFinite(mapPick.x) && <button type="button" className="btn green" onClick={() => engine.confirmMapPick(true)}>{t('mapAutoMoveHere')}</button>}
+          <button ref={cancelTeleport} type="button" className="btn" disabled={mapPick.busy} onClick={() => engine.cancelMapPick()}>{t('cancel')}</button>
         </div>
       </div>}
-      {!mapPick && !selected && !searching && <p className="map-pick-hint">{t('mapPickHint')}</p>}
+      {!mapPick && !selected && !searching && <p className="map-pick-hint">{t(admin ? 'adminMapTeleportHint' : 'mapPickHint')}</p>}
     </div>
   );
 }

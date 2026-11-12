@@ -158,6 +158,46 @@ class IslandForgeryTest {
         }
     }
 
+    @Test
+    void admin_map_teleport_requires_current_server_role_and_updates_broadcast() {
+        var admins = mock(com.ssafy.seoulisland.admin.AdminGuard.class);
+        island.teleportAdmins(admins);
+        Member admin = new Member(0, 0, 1), watcher = new Member(1, 1, 1);
+        when(admins.isActiveAdminPlayer(admin.me.playerId())).thenReturn(true);
+        admin.send(Map.of("t", "move", "x", 2, "y", 0, "z", 2, "a", "idle", "pl", "world"));
+        admin.send(Map.of("t", "admin.teleport", "requestId", "first", "x", 30, "y", 2.5, "z", -20));
+        assertThat(admin.last("admin.teleport").path("ok").asBoolean()).isTrue();
+        ticks(1);
+        assertThat(watcher.stateOf(admin).path("x").asDouble()).isEqualTo(30);
+        assertThat(watcher.stateOf(admin).path("y").asDouble()).isEqualTo(2.5);
+        assertThat(watcher.count("admin.teleport")).isZero();
+        when(admins.isActiveAdminPlayer(admin.me.playerId())).thenReturn(false);
+        admin.send(Map.of("t", "admin.teleport", "requestId", "revoked", "x", 90, "y", 0, "z", -60));
+        assertThat(admin.last("admin.teleport").path("reason").asText()).isEqualTo("forbidden");
+        ticks(1);
+        assertThat(watcher.stateOf(admin).path("x").asDouble()).isEqualTo(30);
+    }
+
+    @Test
+    void admin_map_teleport_rejects_members_guests_and_invalid_destinations() {
+        var admins = mock(com.ssafy.seoulisland.admin.AdminGuard.class);
+        island.teleportAdmins(admins);
+        Member user = new Member(0, 0, 1), guest = new Member(0, 0, 1, null);
+        for (Member member : List.of(user, guest)) {
+            member.send(Map.of("t", "admin.teleport", "requestId", "bad-role", "x", 80, "y", 0, "z", -50, "role", "ADMIN"));
+            assertThat(member.last("admin.teleport").path("reason").asText()).isEqualTo("forbidden");
+        }
+        when(admins.isActiveAdminPlayer(user.me.playerId())).thenReturn(true);
+        for (Object x : List.of(1001, "80")) {
+            user.send(Map.of("t", "admin.teleport", "requestId", "bad-position", "x", x, "y", 0, "z", -50));
+            assertThat(user.last("admin.teleport").path("reason").asText()).isEqualTo("invalid");
+        }
+        user.send(Map.of("t", "move", "x", 0, "y", 0, "z", 0, "a", "idle", "pl", "boat"));
+        ticks(1);
+        user.send(Map.of("t", "admin.teleport", "requestId", "boat", "x", 80, "y", 0, "z", -50));
+        assertThat(user.last("admin.teleport").path("reason").asText()).isEqualTo("busy");
+    }
+
     String ask(Member rider, Member driver) {
         driver.got.clear();
         rider.send(Map.of("t", "ride.ask", "to", driver.id));

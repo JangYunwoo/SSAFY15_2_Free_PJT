@@ -1,4 +1,12 @@
 export default Object.freeze({
+  adminMapTeleportTitle: '선택한 위치로 이동할까요?',
+  adminMapTeleportMove: '이동',
+  adminMapTeleportPending: '이동 확인 중…',
+  adminMapTeleportHint: '관리자: 지도를 누르면 선택한 위치로 순간이동할 수 있어요.',
+  adminMapTeleportBusy: '탈것에서 내리고 진행 중인 행동을 마친 뒤 이동해 주세요.',
+  adminMapTeleportNoLand: '근처에 이동 가능한 땅이 없거나 위치가 바뀌었어요. 다른 곳을 선택해 주세요.',
+  adminMapTeleportFailed: '이동하지 못했어요. 서버 연결과 관리자 권한을 확인한 뒤 다시 시도해 주세요.',
+  adminMapTeleportDone: '선택한 위치로 이동했어요.',
   errorOutstandingLoan: "남은 대출을 모두 갚은 뒤 다른 주민의 차량이나 디자인을 구매할 수 있어요.",
   errorCurrentPassword: "지금 비밀번호가 올바르지 않아요.",
   errorWithdrawalConfirmation: "확인란에 DELETE를 입력해 주세요.",
