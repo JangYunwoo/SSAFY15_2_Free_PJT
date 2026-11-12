@@ -84,7 +84,8 @@ export function makeTramCar(front, win) {
     const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.14, 12), toonMat('#4a4a4a'));
     wh.rotation.z = Math.PI / 2; wh.position.set(sx, 0.24, sz); g.add(wh);
   }
-  box(CAR_W, 1.3, CAR_L, TRAM.body, 0, 1.0, 0, g);                     // 차체 (0.35 ~ 1.65)
+  const shell = box(CAR_W, 1.3, CAR_L, TRAM.body, 0, 1.0, 0, g);        // 차체 (0.35 ~ 1.65)
+  shell.userData.filmingShell = true; // 탑승 시점에서는 카메라 앞의 불투명 차체만 잠시 숨김
   box(CAR_W + 0.02, 0.16, CAR_L + 0.02, TRAM.green, 0, 0.47, 0, g);    // 아래 초록 띠
   box(CAR_W + 0.02, 0.05, CAR_L + 0.02, TRAM.lime, 0, 0.66, 0, g);     // 창 아래 연두 줄
   box(1.42, 0.18, CAR_L + 0.08, TRAM.roof, 0, 1.72, 0, g);             // 연두 지붕
@@ -96,7 +97,7 @@ export function makeTramCar(front, win) {
   const leaves = {}, paneGeo = new THREE.PlaneGeometry(0.16, 0.34);
   const glass = new THREE.CircleGeometry(WIN_R, 20), rim = new THREE.TorusGeometry(WIN_R, 0.035, 6, 20), rimMat = toonMat(TRAM.panelLine);
   for (const sx of [-1, 1]) {
-    const p = new THREE.Mesh(sideGeo, sideMat); p.position.set(sx * (CAR_W / 2 + 0.006), 1.11, 0); p.rotation.y = sx * Math.PI / 2; g.add(p);
+    const p = new THREE.Mesh(sideGeo, sideMat); p.position.set(sx * (CAR_W / 2 + 0.006), 1.11, 0); p.rotation.y = sx * Math.PI / 2; p.userData.filmingSidePanel = true; g.add(p);
     for (const z of WIN_Z) {
       if (z === 0) continue; // 가운데는 문
       const w = new THREE.Mesh(glass, win); w.position.set(sx * (CAR_W / 2 + 0.012), WIN_Y, z); w.rotation.y = sx * Math.PI / 2; g.add(w);

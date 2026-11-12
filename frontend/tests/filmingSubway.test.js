@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import * as THREE from 'three';
+import LINE from '../../shared/tram-line.json' with { type: 'json' };
+import { createFilmingSubway, filmingTrainHead } from '../src/game/filmingSubway.js';
+import { LANDMARKS, SeoulMap } from '../src/game/seoulMap.js';
+import { plazaLayout } from '../src/game/gwanghwamunPlaza.js';
+import { TRAM_STEP } from '../src/game/tramPlan.js';
+import { CAR_GAP } from '../src/game/tramLine.js';
+
+test('촬영은 기존 방향으로 시청역에 들어오며 카메라만 분수 쪽을 보고 종료 시 복원한다', () => {
+  const stop = LINE.stations.find((station) => station.id === 'cityhall').d;
+  assert.ok(filmingTrainHead(0) < stop);
+  assert.ok(filmingTrainHead(17) > filmingTrainHead(0));
+  assert.equal(filmingTrainHead(22), stop);
+  assert.equal(filmingTrainHead(24), stop);
+
+  const cars = [new THREE.Group(), new THREE.Group(), new THREE.Group()];
+  const shell = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial());
+  shell.userData.filmingShell = true;
+  cars[1].add(shell);
+  const windowPanel = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 0.98), new THREE.MeshBasicMaterial());
+  windowPanel.position.x = 0.75;
+  windowPanel.userData.filmingSidePanel = true;
+  cars[1].add(windowPanel);
+  let restored = false;
+  const railway = {
+    trains: [{ cars }],
+    at: (distance) => ({ x: distance, h: 0, z: 0 }),
+    placeCars: (placed, head) => placed.forEach((car, index) => {
+      car.position.set(head - index * 3.1, 0, 0);
+      car.rotation.y = Math.PI / 2;
+    }),
+    update: () => { restored = true; cars.forEach((car) => car.position.set(0, 0, 0)); },
+  };
+  const world = { scene: new THREE.Scene(), railway, stations: [{ id: 'cityhall', x: stop, z: 2 }] };
+  const camera = new THREE.PerspectiveCamera(46, 16 / 9);
+  camera.position.set(2, 3, 4);
+  const player = new THREE.Group();
+  const film = createFilmingSubway({ world, camera, player });
+  assert.equal(camera.parent, world.scene);
+  assert.equal(player.visible, false);
+  assert.equal(shell.visible, false);
+  assert.equal(windowPanel.visible, false);
+  film.resize(4 / 3);
+  film.seek(17);
+  assert.equal(film.update(1), false);
+  assert.ok(cars[0].position.x < stop);
+  assert.ok(cars[0].position.x > cars[1].position.x);
+  assert.ok(cars[0].rotation.y > 0);
+  assert.ok(camera.getWorldDirection(new THREE.Vector3()).z < -0.9);
+  film.seek(24);
+  assert.equal(film.update(0), true);
+  assert.equal(cars[0].position.x, stop);
+  film.dispose();
+  assert.equal(restored, true);
+  assert.equal(shell.visible, true);
+  assert.equal(windowPanel.visible, true);
+  assert.equal(player.visible, true);
+  assert.equal(camera.fov, 46);
+  assert.equal(camera.parent, null);
+  assert.deepEqual(camera.position.toArray(), [2, 3, 4]);
+});
+
+test('촬영에 필요한 실제 열차나 시청역이 없으면 시작하지 않는다', () => {
+  const camera = new THREE.PerspectiveCamera();
+  const player = new THREE.Group();
+  assert.throws(() => createFilmingSubway({ world: { scene: new THREE.Scene(), railway: { trains: [] }, stations: [] }, camera, player }), /인게임 지하철/);
+});
+
+test('실제 시청 선로 위치에서 카메라는 광화문광장 분수를 향한다', () => {
+  const map = new SeoulMap();
+  const samples = map.transport.railSamples;
+  const at = (distance) => {
+    const f = ((distance % LINE.len) + LINE.len) % LINE.len / TRAM_STEP;
+    const i = Math.floor(f), next = samples[(i + 1) % samples.length], current = samples[i], u = f - i;
+    return { x: current.x + (next.x - current.x) * u, z: current.z + (next.z - current.z) * u, h: current.h + (next.h - current.h) * u };
+  };
+  const cars = [new THREE.Group(), new THREE.Group(), new THREE.Group()];
+  const railway = {
+    trains: [{ cars }], at,
+    placeCars: (placed, head) => placed.forEach((car, index) => {
+      const p = at(head - index * CAR_GAP), q = at(head - index * CAR_GAP + 0.6);
+      car.position.set(p.x, p.h + 0.04, p.z);
+      car.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
+    }),
+    update: () => {},
+  };
+  const cityhall = map.transport.stationAnchors.find((entry) => entry.id === 'cityhall');
+  const world = { scene: new THREE.Scene(), railway, stations: [{ id: 'cityhall', x: cityhall.platformX, z: cityhall.platformZ }] };
+  const camera = new THREE.PerspectiveCamera();
+  const film = createFilmingSubway({ world, camera, player: new THREE.Group() });
+  film.seek(22);
+  film.update(0);
+  const plaza = LANDMARKS.find((entry) => entry.id === 'gwanghwamun');
+  const [fx, fz] = plazaLayout(plaza.hd).fountain;
+  const fountain = new THREE.Vector3(plaza.x + fx, camera.position.y, plaza.z + fz);
+  const towardFountain = fountain.sub(camera.position).normalize();
+  assert.ok(camera.getWorldDirection(new THREE.Vector3()).dot(towardFountain) > 0.95);
+  assert.ok(cars[0].position.x < cars[1].position.x);
+  film.dispose();
+});

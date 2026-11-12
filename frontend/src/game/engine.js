@@ -43,6 +43,10 @@ import { logoutFromWorld } from './logoutFromWorld.js';
 import { authApi } from '../api/authApi.js';
 import { Save } from './save.js';
 import { buildRailway } from './railway.js';
+import { createFilmingSubway } from './filmingSubway.js';
+import { filmSavepointTime } from './filmingTimeline.js';
+import { filmingCommand } from './filmingControls.js';
+import { FILMING_ENABLED } from './filmingEnabled.js';
 import { buildResidences } from './residenceBuildings.js';
 import { PlacedHomes } from './placedHomes.js';
 import { HOME_RULES, HOME_SPOT_REASONS, homeLevel, homeRect, moveHomePlacementFocus } from './homeSites.js';
@@ -303,6 +307,33 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const taxi = new WaterTaxi(world);
   const ownBoat = new OwnBoat({ world }); // 내가 그린 보트 (운전은 taxi 그대로 · 모습만 그린 몸통)
   const stage = new MakeStage(); // 주민 만들기 무대 (섬과 따로)
+  let filming = null;
+  let filmingUiHidden = false;
+  function stopFilming(focus = true) {
+    filming?.dispose();
+    filming = null;
+    filmingUiHidden = false;
+    document.body.classList.remove('film-ui-hidden');
+    ui.set({ filming: { ...ui.get().filming, playing: false, hidden: false } });
+    keys.clear();
+    if (focus) canvas.focus({ preventScroll: true });
+  }
+  function toggleFilmingUi() {
+    if (mode !== 'world' || !FILMING_ENABLED) return;
+    filmingUiHidden = !filmingUiHidden;
+    document.body.classList.toggle('film-ui-hidden', filmingUiHidden);
+    ui.set({ filming: { ...ui.get().filming, hidden: filmingUiHidden } });
+    canvas.focus({ preventScroll: true });
+  }
+  function startFilming() {
+    if (!FILMING_ENABLED || mode !== 'world' || !filmingUiHidden || filming || tour || trainRide || firstTut || dialog || seaFishing.active || ui.get().casino || ui.get().mapBig || ui.get().phone || ui.get().shop) return;
+    keys.clear();
+    filming = createFilmingSubway({ world, camera, player });
+    filming.resize(innerWidth / innerHeight);
+    filming.seek(filmSavepointTime(ui.get().filming?.savepoint));
+    ui.set({ filming: { ...ui.get().filming, playing: true } });
+    canvas.focus({ preventScroll: true });
+  }
   const quest = new FruitQuest(world); // MVP 2 과일 심부름 (농부의마켓 청과상)
   const story = new StoryQuests(world); // 12/12 안내원 이야기 퀘스트 (명소 찾아가기 체인)
   // 로컬 LLM NPC: 광화문광장 김싸피 (대답은 서버가 이 PC 의 Ollama 로 만듦). 따라가기는 섬 주민 id 로 자리를 찾음 (내 id 면 내 캐릭터)
@@ -1485,6 +1516,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   }
 
   function setMode(m) {
+    if (m !== 'world' && (filming || filmingUiHidden)) stopFilming(false);
     if (ui.get().casino?.kind === 'slot') closeSlotSession();
     if (m !== 'interior' || interior !== floorRouletteRoom) stopFloorRoulette();
     if (m !== 'world' && seaFishing.active) endSeaFishing();
@@ -1598,6 +1630,18 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     // 네이티브 확인창이 포커스와 Esc 취소를 관리한다. 누르고 있는 Esc는 무시한다.
     if (mode === 'constructionSolo' || mode === 'constructionTeam') return;
     if (mode === 'racing') return; // 레이싱 센터가 키를 받음
+    if (typeof FILMING_ENABLED !== 'undefined' && FILMING_ENABLED && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      const action = filmingCommand({ enabled: !!filming || (!ui.get().authExpired && !ui.get().exitConfirm && !ui.get().mapBig && !ui.get().phone && !ui.get().casino), mode, editing: isTextEntry(e.target), playing: !!filming, hidden: filmingUiHidden }, e.code);
+      if (action) {
+        e.preventDefault();
+        if (!e.repeat) {
+          if (action === 'toggle-ui') toggleFilmingUi();
+          else if (action === 'start') startFilming();
+          else if (action === 'stop') stopFilming();
+        }
+        return;
+      }
+    }
     if (ui.get().exitConfirm) { if (e.code === 'Escape' && e.repeat) e.preventDefault(); return; }
     if (ui.get().tutorialDialogOpen) { e.preventDefault(); return; }
     if (e.defaultPrevented || (e.code === 'Escape' && e.repeat)) return;
@@ -1791,6 +1835,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const onBlur = () => { worldFocused=false; keys.clear(); stick=null; cancelCanvasDrag(); coop.release(); if (seaFishing.active) seaFishing.cancelInput(); if (mode === 'mini') mini?.cancelInput?.(); };
   const onFocus = () => { worldFocused=true; };
   const onWheel = (e) => {
+    if (typeof filming !== 'undefined' && filming) return;
     if (ui.get().authExpired) return;
     if (e.target !== canvas) return;
     if (mode === 'world') {
@@ -3372,6 +3417,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   });
   const firstTutorialBlocksPointer = () => firstTut?.phase === 'cutscene' || !!firstTut?.confirm;
   const onDown = (e) => {
+    if (typeof filming !== 'undefined' && filming) { e.preventDefault(); return; }
     if (ui.get().authExpired || ui.get().exitConfirm || ui.get().casino || firstTutorialBlocksPointer()) return;
     if (mode === 'world' && homePlacing?.preparing) return;
     if (mode === 'world' && seaFishing.active && ui.get().chatOpen) { api.closeChat(); return; }
@@ -3409,6 +3455,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     hideHint();
   };
   const onMove = (e) => {
+    if (typeof filming !== 'undefined' && filming) return;
     if (ui.get().authExpired) { cancelCanvasDrag(); return; }
     if (ui.get().casino) { cancelCanvasDrag(); return; }
     if (!drag.on || firstTutorialBlocksPointer()) return;
@@ -3429,6 +3476,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     drag.x = e.clientX; drag.y = e.clientY;
   };
   const onUp = (e) => {
+    if (typeof filming !== 'undefined' && filming) return;
     if (ui.get().authExpired) { cancelCanvasDrag(); return; }
     if (firstTutorialBlocksPointer()) { cancelCanvasDrag(); return; }
     if (mode === 'world' && seaFishing.active) { fishingPointerInput.up(e); return; }
@@ -5000,6 +5048,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (decorRoom) { decorRoom.resize(w / h); decorRoom.aim(shopInset()); }
     workshop?.resize(w / h);
     stage.resize(w / h);
+    filming?.resize(w / h);
     sizeMinimap();
   }
   addEventListener('resize', resize);
@@ -5056,7 +5105,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   // 섬 그리기 (타이틀 · 월드): 해 그림자 패스는 4프레임에 한 번 · 그림자 상자가 옮겨 가면 바로
   // 이동 중 그림자 상자는 약 1m 격자로만 옮겨 매 프레임 전체 shadow pass를 반복하지 않음
   //  지하철이 그림자 상자 근처를 지나가는 동안도 매 프레임: 빠른 열차 몸 · 땅 그림자가 한 프레임씩 옛 자리라 번쩍였음 (역에 들어올 때)
-  function renderIsland() {
+  function renderIsland(focusOverride = null) {
     const sk = world.sun.target.position.x * 7919 + world.sun.target.position.z; // 해 방향은 하루 동안 천천히 돌아서 빼고, 상자 자리만 봄
     renderer.shadowMap.autoUpdate = false;
     const train = mode === 'world' && !!world.railway?.near(world.sun.target.position, SHADOW_TRAIN_R);
@@ -5065,7 +5114,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     camera.updateMatrixWorld();
     world.bendChunks(camera); // 쪼갠 큰 메시(강둑 · 다리) · 나무 구역의 경계 구를 휘는 지평선만큼 늘림 (world.js splitBigMeshes · cullTreeCells)
     const horizonEnabled = usesWorldHorizon(mode, firstTut?.phase, !!tour);
-    const focus = homePlacing?.focus || player?.position;
+    const focus = focusOverride || homePlacing?.focus || player?.position;
     if (horizonEnabled) refreshHorizonCandidates(focus);
     U.uRenderCenter.value.set(focus?.x || 0, focus?.z || 0);
     U.uRenderRadius.value = horizonEnabled ? WORLD_RENDER_DISTANCE : 0;
@@ -5110,6 +5159,17 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   }
   // 한 박자: draw=false 면 섬을 그리지 않음 (숨은 탭 자동이동, hiddenStep)
   function stepFrame(dt, t, draw) {
+    if (filming) {
+      const focus = filming.focus();
+      world.update(dt, t, null, null, focus);
+      const done = filming.update(dt);
+      tickClock(dt);
+      dayNight.update(gameMinutes / 60, t, camera, snowIntensity);
+      world.followSun(focus);
+      if (draw) renderIsland(focus);
+      if (done) stopFilming();
+      return;
+    }
     snowIntensity = snowWeatherAt(serverNow());
     snow.setIntensity(snowIntensity);
     snow.setEnabled(snowIntensity > 0 && mode === 'world');
@@ -5480,6 +5540,14 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
 
   // ---------- React가 부르는 함수들 ----------
   const api = {
+    selectFilmingSavepoint(id) {
+      if (!FILMING_ENABLED || mode !== 'world' || filming) return;
+      ui.set({ filming: { ...ui.get().filming, savepoint: id } });
+      canvas.focus({ preventScroll: true });
+    },
+    startFilming,
+    stopFilming,
+    toggleFilmingUi,
     // 🏗️ 협동 건설 퀘스트 창 버튼
     constructionTeamSession:()=>coop.session,
     constructionTeamInput:message=>{if(mode==='constructionTeam'&&net.online&&coop.session?.sessionId===message.sessionId)net.send(message);},
@@ -6881,6 +6949,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     padKey(code, down) { if (ui.get().casino) return; if (down) { if (navigation?.automatic && MOVE_KEYS.includes(code)) manualTakeover(); if (boatGuide?.automatic && MOVE_KEYS.includes(code)) boatAutoManual(); keys.add(code); hideHint(); } else keys.delete(code); },
     dispose() {
       closeSlotSession();
+      if (filming || filmingUiHidden) stopFilming(false);
       stopNearbyNpcVoice(); npcSpeaker.stop();
       stopFloorRoulette();
       bgm.play(null, null); // 배경음악 플레이어는 페이지에 남김 (다음 엔진이 이어서 씀) · 이 엔진의 곡만 내림
@@ -6916,6 +6985,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const offExpired = onSessionExpired((reason) => {
     if (!save.member) return;
     closeSlotSession();
+    if (filming || filmingUiHidden) stopFilming(false);
     cancelCanvasDrag();
     stopFloorRoulette();
     if (ui.get().casino?.kind === 'roulette') stopRoulette();
