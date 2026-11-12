@@ -2,6 +2,10 @@
 // node --test agents/test/ai-citizen-local-qwen-connection.test.mjs
 // 실제 모델 · 네트워크 없이: 가짜 게임 서버 · 가짜 모델(지연 · 오류 주입) · 조절 가능한 시계
 import { test } from 'node:test';
+import { beforeEach } from 'node:test';
+import { resetSharedPlanScheduler } from '../ai-citizen/plan-scheduler.mjs';
+// aiCitizenFor 는 실행기 공용 판단 차례를 쓴다 — 시험마다 새로 (같은 시민을 여러 번 만드는 시험이 최소 간격에 걸리지 않게)
+beforeEach(() => resetSharedPlanScheduler());
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -345,11 +349,15 @@ test('목표 완료 후 불필요한 판단 방지: 끊긴 동안 집을 샀으�
 
 // ---------- 대상 · 운영 ACTIVE 차단 ----------
 
-test('운영 연결(relay)은 명시한 신일 UUID 만 — 추가 시민(세연 · 진우)은 대상 아님', () => {
+test('운영 연결(relay): SHADOW 는 명시한 추가 시민(세연 · 진우)도 대상 (세 시민 운영 준비) · ACTIVE 는 기본 시민 한 명만 · 목록 밖은 OFF', () => {
   const env = { ...RELAY_ENV, AI_CITIZEN_CITIZENS: `${SEYEON_ID}=HOME-B` };
   const config = shadowConfigOf(env);
   assert.equal(resolveShadowMode({ ...config, playerId: SHINIL_ID }).mode, 'SHADOW');
-  assert.deepEqual(resolveShadowMode({ ...config, playerId: SEYEON_ID }), { mode: 'OFF', code: 'NOT_TARGET_CITIZEN' });
+  assert.equal(resolveShadowMode({ ...config, playerId: SEYEON_ID }).mode, 'SHADOW', '세 시민 운영 준비 (서버 relay.player-ids 가 따로 허락해야 열림)');
+  assert.deepEqual(resolveShadowMode({ ...config, playerId: '00000000-0000-0000-0000-0000000000ff' }), { mode: 'OFF', code: 'NOT_TARGET_CITIZEN' });
+  const prodActive = { ...config, requested: 'ACTIVE', activeEnv: { ok: true, code: 'ACTIVE_ENV_PROD_ONE_ACTION' } };
+  assert.equal(resolveShadowMode({ ...prodActive, playerId: SHINIL_ID }).mode, 'ACTIVE');
+  assert.deepEqual(resolveShadowMode({ ...prodActive, playerId: SEYEON_ID }), { mode: 'OFF', code: 'NOT_TARGET_CITIZEN' }, 'ACTIVE 는 추가 시민에게 자동으로 열리지 않음');
   // 기존 direct(격리 로컬)는 8단계처럼 추가 시민도 대상 (회귀)
   assert.equal(resolveShadowMode({ ...config, transport: 'direct', playerId: SEYEON_ID }).mode, 'SHADOW');
   assert.deepEqual(resolveShadowMode({ ...config, transport: 'tunnel' }), { mode: 'OFF', code: 'UNKNOWN_TRANSPORT' });

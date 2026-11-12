@@ -2,6 +2,10 @@
 // Value: protects=허락한 UUID 만 · 시민별 목표 집 · 카드에서 온 이름 · 성격 · 운영/OFF 차단 · 시민별 모델 요청 순차; fails_when=모든 계정에 ACTIVE 가 열리거나 다른 시민 집을 삼;
 //   why_new=8단계 세 시민; seam=shadow.mjs citizensOf · resolveShadowMode · citizenConfigOf, home-planner traitsOf, local-model citizenLine · serially
 import { test } from 'node:test';
+import { beforeEach } from 'node:test';
+import { resetSharedPlanScheduler } from '../ai-citizen/plan-scheduler.mjs';
+// aiCitizenFor 는 실행기 공용 판단 차례를 쓴다 — 시험마다 새로 (같은 시민을 여러 번 만드는 시험이 최소 간격에 걸리지 않게)
+beforeEach(() => resetSharedPlanScheduler());
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';

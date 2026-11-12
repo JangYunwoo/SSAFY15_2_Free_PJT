@@ -1,6 +1,10 @@
 // AI 시민 경험 활용 · 목표 이어가기 (docs/agents/ai-citizen-experience-resume.md)
 // 모의 시험: 가짜 격리 서버 · 가짜 모델. 실제 Qwen · 실제 서버 확인은 문서 9 · 10절.
 import { test } from 'node:test';
+import { beforeEach } from 'node:test';
+import { resetSharedPlanScheduler } from '../ai-citizen/plan-scheduler.mjs';
+// aiCitizenFor 는 실행기 공용 판단 차례를 쓴다 — 시험마다 새로 (같은 시민을 여러 번 만드는 시험이 최소 간격에 걸리지 않게)
+beforeEach(() => resetSharedPlanScheduler());
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

@@ -1,6 +1,10 @@
 // AI 시민 경험 v2 · blocked 수정 · 운영 단계(낚시 → 이번 낚시 물고기 판매 → 승인 주택 구매)
 // docs/agents/ai-citizen-experience-home-production.md — 모의 시험 (가짜 서버 · 가짜 모델)
 import { test } from 'node:test';
+import { beforeEach } from 'node:test';
+import { resetSharedPlanScheduler } from '../ai-citizen/plan-scheduler.mjs';
+// aiCitizenFor 는 실행기 공용 판단 차례를 쓴다 — 시험마다 새로 (같은 시민을 여러 번 만드는 시험이 최소 간격에 걸리지 않게)
+beforeEach(() => resetSharedPlanScheduler());
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -156,7 +160,7 @@ const model = (answer) => {
 };
 const plan = (action, args, reason, cost = 0) => JSON.stringify({ schema: 'home-plan-v1', selectedAction: action, arguments: args, reasonSummary: reason,
   expectedCost: cost, expectedResult: '목표에 가까워진다', constraintsChecked: ['OK'] });
-const controller = (srv, client, stage) => aiCitizenFor({ env: ENV(stage), api: srv.api, card: SHINIL, base: 'https://example.invalid', client, now: () => NOW });
+const controller = (srv, client, stage) => resetSharedPlanScheduler() ?? aiCitizenFor({ env: ENV(stage), api: srv.api, card: SHINIL, base: 'https://example.invalid', client, now: () => NOW });
 
 test('운영 단계 환경: AI_CITIZEN_PROD_STAGE 로 계획이 정해진다 (fishing = one-action · sell = prod-sell · buy = prod-buy) · 모르는 값은 설정 오류', () => {
   assert.equal(prodRunOf(ENV('sell'), NOW).prodRun.stage, 'sell');
