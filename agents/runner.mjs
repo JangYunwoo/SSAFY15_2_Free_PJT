@@ -26,6 +26,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadCards, lookOf, validateCards } from './card.mjs';
 import { HELLO_SKIP } from './core/island-skip.mjs';
+import { ISLAND_WIRE_VERSION, StateTable } from './core/island-wire.mjs';
 import { WalkGrid, Wanderer, idleHabits } from './walk.mjs';
 import { Life } from './life.mjs';
 import { Farm } from './farm.mjs';
@@ -462,6 +463,7 @@ class Agent {
       const url = this.base.replace(/^http/, 'ws') + '/ws/island';
       let timer = 0, waitHint = null;
       const socketSettings = islandSocketSettings();
+      const wire = new StateTable(); // v2 바이너리 state 의 짧은 번호표 (접속마다 새로)
       const ws = new WebSocket(url, socketSettings.init(this.jar.header()));
       this.ws = ws;
       ws.binaryType = 'arraybuffer';
@@ -470,8 +472,9 @@ class Agent {
         const mismatch = socketSettings.checkOpened(ws.extensions);
         if (mismatch) log('실행기', mismatch);
         const w = this.wander;
-        // skip: 다른 사람 낚시 단계 중계(t:fishing)는 실행기가 쓰지 않는다 → 서버가 보내지 않게 해 메시지 수 · 압축 해제 부담을 던다 (모르는 서버는 무시)
-        ws.send(JSON.stringify({ t: 'hello', name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z, rental: (w.driving && !this.hasOwnCar()) || undefined, skip: HELLO_SKIP }));
+        // skip: 실행기가 쓰지 않는 사건(낚시 단계 중계 · 먼 주민 대강 자리)은 서버가 보내지 않게 한다 (모르는 서버는 무시)
+        // v:2: 위치 state 를 브라우저처럼 바이너리(바뀐 칸만)로 받는다 — JSON 보다 작고 JSON.parse 가 없다 (옛 서버는 JSON 그대로)
+        ws.send(JSON.stringify({ t: 'hello', v: ISLAND_WIRE_VERSION, name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z, rental: (w.driving && !this.hasOwnCar()) || undefined, skip: HELLO_SKIP }));
         if (this.away) ws.send(JSON.stringify({ t: 'away', on: true }));
         if (this.statusNow) ws.send(JSON.stringify({ t: 'status', s: this.statusNow })); // 운전면허 진행 배지 다시 알림
         this.tram.resync(); // 기다리던 · 타고 있던 열차를 서버에 다시 알림
@@ -528,8 +531,14 @@ class Agent {
         }, TICK_MS);
       };
       ws.onmessage = (e) => {
-        if (typeof e.data !== 'string') return;
+        if (typeof e.data !== 'string') { // v2 바이너리 state → JSON state 와 같은 모양으로 Social 에
+          if (!(e.data instanceof ArrayBuffer)) return;
+          const ps = wire.decode(e.data);
+          if (ps.length) this.social.onMessage({ t: 'state', ps }, { x: this.wander.x, z: this.wander.z });
+          return;
+        }
         let m; try { m = JSON.parse(e.data); } catch { return; }
+        wire.onMessage(m);
         this.social.onMessage(m, { x: this.wander.x, z: this.wander.z });
         this.chat.onMessage(m);
         this.tram.onMessage(m);
