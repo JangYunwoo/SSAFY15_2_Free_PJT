@@ -334,7 +334,10 @@ public class AgentWorldSnapshot {
         return out;
     }
 
-    /** 구매 precheck 용 매물 사실: 종류 · 판매 상태 · 지금 가격(base_price, 구매 API 가 결제하는 값) · 소유(MINE · OTHER · NONE) */
+    /**
+     * 구매 precheck 용 매물 사실: 종류 · 지금 가격(base_price, 구매 API 가 결제하는 값) · 소유(MINE · OTHER · NONE) ·
+     * status = 실제 상태(소유 반영, {@link AgentParcelStatus}) · saleStatus = 저장된 판매 상태 칸 그대로 (팔려도 AVAILABLE 로 남을 수 있음)
+     */
     private Map<String, Object> parcelFacts(UUID playerId, UUID parcelId) {
         Map<String, Object> m = db.sql("SELECT property_class, sale_status, base_price FROM property_parcels WHERE id=?").param(parcelId)
                 .query((rs, i) -> {
@@ -342,7 +345,7 @@ public class AgentWorldSnapshot {
                     r.put("propertyId", parcelId.toString());
                     r.put("propertyClass", rs.getString(1));
                     r.put("residential", java.util.Set.of("HOME", "APARTMENT", "OFFICETEL").contains(rs.getString(1)));
-                    r.put("status", rs.getString(2));
+                    r.put("saleStatus", rs.getString(2));
                     r.put("price", rs.getLong(3));
                     return r;
                 }).optional().orElse(null);
@@ -352,6 +355,7 @@ public class AgentWorldSnapshot {
                 WHERE pi.parcel_id=? AND pi.released_at IS NULL
                 """).param(parcelId).query(UUID.class).optional().orElse(null);
         m.put("owner", owner == null ? "NONE" : owner.equals(playerId) ? "MINE" : "OTHER");
+        m.put("status", AgentParcelStatus.of((String) m.get("saleStatus"), owner, playerId));
         // 6단계: 가격 버전 = 가격 이력(property_price_history, base_price 가 바뀌면 DB 트리거가 한 줄)의 마지막 id · 시각.
         // 원장 version 은 매물 가격을 담지 않으므로 집값 변경은 이것과 가격으로 본다
         db.sql("SELECT id, recorded_at FROM property_price_history WHERE parcel_id=? ORDER BY recorded_at DESC, id DESC LIMIT 1").param(parcelId)
