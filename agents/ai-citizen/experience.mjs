@@ -173,8 +173,9 @@ export async function loadExperience(api, { playerId = null, activities = [], go
  * 판단 기록 experience 칸 (서버 AgentShadowRecord.experience 와 같은 모양): 보여 준 경험의 행동 키 · AI/RULE 수 ·
  * 끊긴 동안 끝난 경험 수(복구 뒤 첫 판단에서만) · 하네스가 막은 활동.
  */
-export function experienceRecordOf({ ok, picked = [], blocked = [], chars = 0, downMs = null, now = Date.now() }) {
-  const downFrom = Number.isFinite(downMs) && downMs > 0 ? now - downMs : null;
+export function experienceRecordOf({ ok, picked = [], blocked = [], chars = 0, downSince = null, downMs = null, now = Date.now() }) {
+  // 끊긴 시각 그대로 (모델 응답을 기다린 시간만큼 밀리지 않게). 없으면 끊김 길이로 (예전 호출)
+  const downFrom = Number.isFinite(downSince) ? downSince : Number.isFinite(downMs) && downMs > 0 ? now - downMs : null;
   return {
     v: EXPERIENCE_RECORD, source: ok ? 'SERVER' : 'UNAVAILABLE', provided: picked.length,
     ai: picked.filter((e) => e.policy === 'AI').length, rule: picked.filter((e) => e.policy === 'RULE').length,

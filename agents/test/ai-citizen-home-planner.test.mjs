@@ -129,7 +129,7 @@ for (const [name, text, code] of rejects) {
 test('거절: 이용할 수 없는 활동 (쿨다운 중 낚시)', () => {
   const i = buildPlannerInput({ snapshot: snapshotOf({ cooldowns: { fishing: NOW + 60_000 } }), properties: [home('T', 2000)], card, targetHomeId: 'T', now: NOW });
   assert.equal(validatePlan(plan(), i).code, 'ACTIVITY_UNAVAILABLE');
-  assert.equal(validatePlan(plan({ arguments: { activity: 'farming' } }), i).ok, true, '다른 활동은 된다');
+  assert.equal(validatePlan(plan({ arguments: { activity: 'farming' }, reasonSummary: '500냥이 부족해 농사로 번다' }), i).ok, true, '다른 활동은 된다');
 });
 
 test('거절: 수입 활동이 하나도 없으면 WORK 자체가 불가', () => {

@@ -409,3 +409,29 @@ test('experienceRecordOf: 끊김 시간이 없으면 whileDown null · 키는 5�
   assert.equal(r.actionKeys.length, 5);
   assert.equal(experienceRecordOf({ ok: true, picked, downMs: 2.5 * MIN, now: NOW }).whileDown, 3, '0 · 1 · 2분 전');
 });
+
+test('이유의 활동 이름이 고른 활동과 다르면 REASON_MISMATCH (낚시를 고르고 "농사") · 낚시 ↔ 물고기 팔기는 이어진 일이라 허용', () => {
+  const input = buildPlannerInput({ snapshot: snapshotOf({ coins: 1500, fish: 3 }), properties: PROPS(2000), card: SHINIL, targetHomeId: TARGET,
+    activities: ['fishing', 'sell', 'farming', 'minigame'], fishValue: 300, now: NOW });
+  const v = (activity, reason) => validatePlan(plan('WORK', { activity }, reason), input);
+  assert.equal(v('fishing', '목표 집까지 부족한 돈은 500냥이므로 농사를 통해 돈을 번다').code, 'REASON_MISMATCH');
+  assert.equal(v('farming', '목표 집까지 부족한 돈 500냥을 낚시로 번다').code, 'REASON_MISMATCH');
+  assert.equal(v('fishing', '목표 집까지 부족한 돈 500냥을 미니 게임으로 번다').code, 'REASON_MISMATCH');
+  assert.equal(v('fishing', '목표 집까지 부족한 돈 500냥을 낚시로 번다').ok, true);
+  assert.equal(v('fishing', '목표 집까지 부족한 돈 500냥을 낚시로 잡아 팔아 번다').ok, true, '낚시 → 팔기는 이어진 일');
+  assert.equal(v('sell', '물고기를 팔아 목표 집까지 부족한 돈 500냥을 메운다').ok, true);
+  assert.equal(v('minigame', '목표 집까지 부족한 돈 500냥을 미니게임으로 번다').ok, true);
+  assert.doesNotMatch(messagesOf(input)[0].content, /fishing=낚시/, '경험이 없으면 v8 과 같은 글 (이름 짝 줄은 경험이 있을 때만)');
+  const withExp = buildPlannerInput({ snapshot: snapshotOf({ coins: 1500 }), properties: PROPS(2000), card: SHINIL, targetHomeId: TARGET, now: NOW,
+    experiences: [{ activity: 'fishing', by: 'RULE', outcome: 'success', failure: null, times: 1, minutesAgo: 3, rewards: {} }] });
+  assert.match(messagesOf(withExp)[0].content, /고른 활동의 이름만 쓴다 \(fishing=낚시, sell=물고기 팔기, farming=농사, minigame=미니게임\)/);
+  assert.match(messagesOf(input)[0].content, /낚시 · 물고기 팔기 · 농사 · 미니게임 · 보유금처럼 한국어로 쓴다/, 'v8 문장은 그대로');
+});
+
+test('끊긴 동안 결과 수는 끊긴 시각 기준: 복구 뒤 모델이 오래 답해도(17초) 그만큼 밀려 빠지지 않는다 (격리 실제 검증에서 발견)', () => {
+  const picked = normalizeExperiences(response([run('fishing', 'DONE', 0, { finishedAt: new Date(NOW - 5_000).toISOString() }),
+    run('sell', 'DONE', 0, { finishedAt: new Date(NOW - 3_000).toISOString() }), run('fishing', 'DONE', 30)]), { playerId: ME, now: NOW });
+  const downSince = NOW - 7_000, recordAt = NOW + 17_000; // 7초 끊김 → 복구 확인 → 모델 응답 17초 뒤 기록
+  assert.equal(experienceRecordOf({ ok: true, picked, downSince, downMs: 7_000, now: recordAt }).whileDown, 2);
+  assert.equal(experienceRecordOf({ ok: true, picked, downMs: 7_000, now: recordAt }).whileDown, 0, '예전 계산(기록 시각 - 끊김 길이)은 0 으로 틀린다');
+});

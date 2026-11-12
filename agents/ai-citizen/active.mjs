@@ -374,7 +374,7 @@ export class ActiveController {
     // 모델 연결 실패는 기존처럼 RULE 폴백 기록 · 연속 실패로 센다 (6단계 계약). 끊긴 뒤에는 위 choose 에서 모델 · 스냅샷 없이 건너뛴다
     if (LINK_CODES.includes(record.ai.code)) this.stats.linkFailures++;
     record.link = this.link.takeRecord(record.ai.code);
-    record.experience = experienceRecordOf({ ...exp, downMs: record.link.resumed ? record.link.downMs : null, now: this.now() });
+    record.experience = experienceRecordOf({ ...exp, downSince: record.link.resumed ? this.link.lastDownSince : null, downMs: record.link.resumed ? record.link.downMs : null, now: this.now() });
     if (replan) record.replan = { ...replan, after: { targetPropertyId: this.config.targetHomeId ?? null, targetPrice: input.targetHome?.price ?? null,
       targetStatus: input.targetHome?.status ?? null, shortfall: input.shortfall, coins: input.economy.coins, ledgerVersion: input.ledgerVersion,
       worldStateVersion: input.worldStateVersion } };

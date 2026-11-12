@@ -423,7 +423,7 @@ export class ShadowObserver {
     }
     // 끊긴 동안은 첫 실패 한 번만 기록 (이후 판단은 위에서 건너뜀). 연결 사실(상태 · 복구 뒤 첫 판단)을 기록에 붙인다
     record.link = this.link.takeRecord(record.ai.code);
-    record.experience = experienceRecordOf({ ...exp, downMs: record.link.resumed ? record.link.downMs : null, now: this.now() });
+    record.experience = experienceRecordOf({ ...exp, downSince: record.link.resumed ? this.link.lastDownSince : null, downMs: record.link.resumed ? record.link.downMs : null, now: this.now() });
     this.lastCheck ={ worldStateVersion: input.worldStateVersion, ledgerVersion: input.ledgerVersion };
     const res = await this.api('POST', '/api/v1/agent/decide', decideBodyOf(record, rule));
     if (res?.ok) this.stats.recorded++;

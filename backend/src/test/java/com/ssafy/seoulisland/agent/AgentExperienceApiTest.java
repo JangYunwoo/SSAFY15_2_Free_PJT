@@ -130,7 +130,7 @@ class AgentExperienceApiTest {
     @SuppressWarnings("unchecked")
     void limitsAndAgentOnly() {
         String a = agent("한도시민");
-        for (int i = 0; i < 3; i++) action(a, "fishing", "rule", "DONE", null, 60L * (i + 1));
+        for (int i = 0; i < 3; i++) action(a, "fishing", "rule", "DONE", null, 30L + 60L * i); // 30 · 90 · 150분 전
         Res one = api().send("GET", "/api/v1/agent/experiences?hours=1&limit=999", null, a);
         assertThat(one.body()).containsEntry("windowHours", 1);
         assertThat((List<Object>) one.body().get("items")).hasSize(1);

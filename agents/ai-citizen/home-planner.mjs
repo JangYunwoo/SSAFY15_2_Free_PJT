@@ -460,7 +460,25 @@ export function reasonProblem(plan, input) {
   if (sf === 0 && /부족/.test(text)) return reject('REASON_MISMATCH', 'input.shortfall 이 0 이다: "부족" 대신 돈이 충분하다고 쓴다');
   if (sf > 0 && plan.selectedAction === 'WORK' && !numbersIn(text).includes(sf))
     return reject('REASON_MISMATCH', `WORK 이유에 input.shortfall ${sf} 를 숫자 그대로 쓴다`);
+  // 입력 v5 (경험 비교에서 발견): 낚시를 고르고 이유에 "농사" 라고 쓰는 일 → 고른 활동과 다른 활동 이름은 모순
+  const other = plan.selectedAction === 'WORK' ? otherActivityIn(text, plan.arguments?.activity) : null;
+  if (other) return reject('REASON_MISMATCH', `이유의 활동 "${ACTIVITY_WORDS[other].label}" 이 고른 활동 ${plan.arguments.activity} 와 다르다 (고른 활동 이름을 쓴다)`);
   return null;
+}
+
+/** 활동 → 이유에서 그 활동을 가리키는 한국어 낱말 (낚시 · 물고기 팔기는 서로 이어지는 일이라 서로 모순으로 보지 않는다) */
+export const ACTIVITY_WORDS = Object.freeze({
+  fishing: { label: '낚시', re: /낚시/, linked: ['sell'] },
+  sell: { label: '물고기 팔기', re: /판매|팔아|팔기|판다/, linked: ['fishing'] },
+  farming: { label: '농사', re: /농사|농장|밭/, linked: [] },
+  minigame: { label: '미니게임', re: /미니\s*게임/, linked: [] },
+});
+
+/** 이유 글에 고른 활동이 아닌 (이어지지도 않는) 활동 이름이 있으면 그 활동 */
+export function otherActivityIn(text, chosen) {
+  const mine = ACTIVITY_WORDS[chosen];
+  if (!mine) return null;
+  return Object.keys(ACTIVITY_WORDS).find((a) => a !== chosen && !mine.linked.includes(a) && ACTIVITY_WORDS[a].re.test(String(text))) ?? null;
 }
 
 /**
