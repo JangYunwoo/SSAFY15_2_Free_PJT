@@ -44,7 +44,9 @@ function trace(x, z, dx, dz, steps, step = 0.25) {
       const c = Math.cos(-turn), sn = Math.sin(-turn); [dx, dz] = [dx * c - dz * sn, dx * sn + dz * c];
     } else if (kind === 'S') {
       const L = a, A = b, n = Math.round(L / step), px = -dz, pz = dx; // 진행 방향 오른쪽 (화면) 으로 먼저 휨
-      for (let i = 1; i <= n; i++) { const t = i / n, off = A * Math.sin(t * Math.PI * 2); push(x + dx * L * t + px * off, z + dz * L * t + pz * off, tag); }
+      // 양 끝의 옆 방향 변화율을 0으로 맞춰 앞뒤 곡선과 꺾임 없이 이어진다.
+      // 정규화해 기존 S자 최대 폭과 코스 양 끝 위치는 유지한다.
+      for (let i = 1; i <= n; i++) { const t = i / n, off = A * Math.sin(t * Math.PI * 2) * Math.sin(t * Math.PI) ** 2 / (3 * Math.sqrt(3) / 8); push(x + dx * L * t + px * off, z + dz * L * t + pz * off, tag); }
       x += dx * L; z += dz * L;
     }
   }
@@ -63,9 +65,14 @@ export const FORK_W = 3.7;
 export const FORK = Object.freeze({ x: forkPts[0][0], s0: forkPts[0][2], s1: forkPts.at(-1)[2], z0: forkPts[0][1], z1: forkPts.at(-1)[1], taper: 1 });
 export const ISLAND = Object.freeze({ x: FORK.x, z0: (FORK.z0 + FORK.z1) / 2 - 1.3, z1: (FORK.z0 + FORK.z1) / 2 + 1.3, hw: 0.3 });
 export const onIsland = (x, z) => Math.abs(x - ISLAND.x) <= ISLAND.hw && z >= ISLAND.z0 && z <= ISLAND.z1;
-// 코스 폭: S자는 좁게 · 갈림길은 양 끝 1칸에서 넓어짐
+const S_START = COURSE[COURSE.findIndex(p => p[3] === 's') - 1][2];
+const S_END = COURSE.findLast(p => p[3] === 's')[2];
+// 코스 폭: S자 양 끝은 1.5칸에 걸쳐 완만하게 좁아짐 · 갈림길은 양 끝 1칸에서 넓어짐
 export function widthAt(tag, s = 0) {
-  if (tag === 's') return S_W;
+  if (tag === 's') {
+    const k = Math.max(0, Math.min(1, (s - S_START) / 1.5, (S_END - s) / 1.5));
+    return ROAD_W + (S_W - ROAD_W) * k * k * (3 - 2 * k);
+  }
   if (tag !== 'fork') return ROAD_W;
   const k = Math.max(0, Math.min(1, Math.min(s - FORK.s0, FORK.s1 - s) / FORK.taper));
   return ROAD_W + (FORK_W - ROAD_W) * k;

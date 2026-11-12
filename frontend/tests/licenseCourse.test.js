@@ -1,6 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COURSE, COURSE_LEN, ROAD_W, S_W, STOP_SIGN, CROSS, PARKING, YARD, FORK, FORK_W, ISLAND, CROSSWALKS, onCourse, onIsland, courseNearest } from '../src/game/licenseYard.js';
+import { COURSE, COURSE_LEN, ROAD_W, S_W, STOP_SIGN, CROSS, PARKING, YARD, FORK, FORK_W, ISLAND, CROSSWALKS, onCourse, onIsland, courseNearest, pointWidth } from '../src/game/licenseYard.js';
+import { LANDMARK_SITES } from '../src/data/landmarkSites.js';
+import ROADS from '../src/data/roads.json' with {type:'json'};
+
+test('license entrance has no diagonal generated road to the outer street',()=>{
+  assert(!LANDMARK_SITES.license.carDoor);
+  assert(!ROADS.roads.some(r=>r.name==='연결로 (출입구 license)'));
+});
+
+test('S bend joins the preceding and following course without a sharp tangent change',()=>{
+  const start=COURSE.findIndex(p=>p[3]==='s'),end=COURSE.findLastIndex(p=>p[3]==='s');
+  for(const i of [start-1,end]){
+    const a=COURSE[i-1],b=COURSE[i],c=COURSE[i+1];
+    const u=[b[0]-a[0],b[1]-a[1]],v=[c[0]-b[0],c[1]-b[1]];
+    const angle=Math.acos(Math.max(-1,Math.min(1,(u[0]*v[0]+u[1]*v[1])/(Math.hypot(...u)*Math.hypot(...v)))));
+    assert(angle<.12,`S bend connection angle ${angle}`);
+  }
+});
+
+test('S bend narrows gradually without abrupt road-edge shoulders at either end',()=>{
+  const start=COURSE.findIndex(p=>p[3]==='s'),end=COURSE.findLastIndex(p=>p[3]==='s');
+  assert(Math.abs(pointWidth(start)-ROAD_W)<.03);
+  assert.equal(pointWidth(end),ROAD_W);
+  assert.equal(pointWidth(Math.floor((start+end)/2)),S_W);
+  for(let i=start;i<=end+1;i++)assert(Math.abs(pointWidth(i)-pointWidth(i-1))<.1);
+});
 
 test('tree clearance covers the driving course, entrance and parking without covering the garden', () => {
   for (const [x, z] of COURSE) assert.ok(onCourse(x, z, 0.5), `${x},${z}`);
