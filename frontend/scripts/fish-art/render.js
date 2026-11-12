@@ -4,6 +4,7 @@
 //  카메라 · 빛 값은 fishArtCamera.js 에 있다 (테스트가 같은 값을 검사).
 import * as THREE from 'three';
 import { buildCaughtFish } from '../../src/game/caughtFishMesh.js';
+import { prepareFishArt } from '../../src/fishdex/fishArtPresentation.js';
 import { FISH_ART_SIZE, fishArtCamera } from '../../src/fishdex/fishArtCamera.js';
 
 const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
@@ -49,7 +50,7 @@ function crop(canvas, outW, outH, pad) {
 
 /** species: 카탈로그 한 줄 (code · shape · color …), view: 'side' | 'front' → data:image/webp */
 window.renderFish = (species, view = 'side') => {
-  const pivot = buildCaughtFish({ ...species, speciesCode: species.code, lengthCm: 40 });
+  const pivot = buildCaughtFish({ ...species, speciesCode: species.code, lengthCm: 40 }, { natural: false });
   const fish = pivot.userData.inner;
   fish.removeFromParent();
   fish.rotation.set(0, 0, 0);
@@ -57,6 +58,7 @@ window.renderFish = (species, view = 'side') => {
   fish.scale.setScalar(1);
   const sp = fish.getObjectByName('sparkle');
   if (sp) sp.removeFromParent();
+  if ((species.kind || 'FISH') === 'FISH') prepareFishArt(fish);
   const sc = scene();
   sc.add(fish);
   const box = new THREE.Box3().setFromObject(fish);

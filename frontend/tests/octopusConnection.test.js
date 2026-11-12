@@ -17,7 +17,8 @@ test('all octopus bodies bridge their mantle and animated arm roots with a conti
   disposeCaughtFish(fish);
  }
 });
-test('updated octopus images get a cache version while other fish retain their URLs',()=>{
+test('octopus cache versions coexist with refreshed general fish images in both views',()=>{
  for(const code of codes)for(const view of ['side','front'])assert.match(fishPhotoUrl(code,view),/\.webp\?v=arm-web-1$/);
- assert.equal(fishPhotoUrl('MACKEREL'),'/fish/MACKEREL.webp');
+ assert.equal(fishPhotoUrl('MACKEREL'),'/fish/MACKEREL.webp?v=natural-1');
+ assert.equal(fishPhotoUrl('MACKEREL','front'),'/fish/front/MACKEREL.webp?v=natural-1');
 });

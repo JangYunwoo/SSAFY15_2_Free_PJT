@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fishArt } from '../fishdex/fishArt.js';
-import { basic, toonMat } from './toon.js';
+import { prepareFishArt } from '../fishdex/fishArtPresentation.js';
+import { basic, toonMat, stylize } from './toon.js';
 import { FISH_SPECIES } from './caughtFishSpecies.js';
 import { CREATURE_SHAPES, CREATURE_SPEC, buildCreatureParts } from './caughtCreatureMesh.js';
 
@@ -375,7 +376,7 @@ const merged = (parts) => mergeGeometries(parts.map((g) => {
 /** 원점 = 입(줄이 걸린 곳). 몸은 그 아래로 머리를 위로 한 채 매달린다
  *  lite: 여러 마리를 한꺼번에 놓는 곳(수산시장 진열)용 — 몸통 해상도와 비늘 수를 줄임
  *   lite = 'pile': 수십 마리를 쌓아 두는 얼음 진열대용 — 비늘 없이 더 성기게 (한 마리 약 1천 삼각형) */
-export function buildCaughtFish(fish, { lite = false } = {}) {
+export function buildCaughtFish(fish, { lite = false, natural = !lite } = {}) {
   const creature = !!CREATURE_SPEC[fish?.shape];
   const shape = SPEC[fish?.shape] || creature ? fish.shape : 'stream';
   // 체형 위에 어종별 생김새를 덮어씀 (서버 어획은 speciesCode, 도감은 code)
@@ -485,6 +486,7 @@ export function buildCaughtFish(fish, { lite = false } = {}) {
   group.rotation.z = Math.PI / 2;
   group.position.y = -0.5 * length;
   pivot.add(group);
+  if (natural) prepareFishArt(group, stylize);
   pivot.userData = { length, shape, inner: group, tail: tailPivot, pectorals, sparkle };
   return pivot;
 }

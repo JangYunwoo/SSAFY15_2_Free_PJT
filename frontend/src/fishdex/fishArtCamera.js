@@ -13,7 +13,10 @@ const ARMS_FIRST = new Set(['squid', 'octopus']);
 /** 앞모습 카메라 방향 (모델 중심에서 카메라 쪽, 단위 벡터) */
 export function frontDirection(shape) {
   if (shape === 'crab') return new THREE.Vector3(0.8, 0.62, 0.3).normalize(); // 게: 앞 위에서 (넓은 등딱지 · 집게가 보이게)
-  return (ARMS_FIRST.has(shape) ? new THREE.Vector3(-0.62, 0.34, 0.71) : new THREE.Vector3(0.72, 0.3, 0.62)).normalize();
+  if (ARMS_FIRST.has(shape)) return new THREE.Vector3(-0.62, 0.34, 0.71).normalize();
+  if (shape === 'shrimp') return new THREE.Vector3(0.72, 0.3, 0.62).normalize();
+  // 몸 옆을 넓게 보여 주고 머리가 과장되는 원근감을 줄인다.
+  return new THREE.Vector3(0.48, 0.18, 0.86).normalize();
 }
 
 // 게는 옆에서 보면 다리만 보여 등딱지가 보이게 비스듬히 위에서 (도감 옆모습 칸)
