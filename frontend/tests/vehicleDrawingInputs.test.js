@@ -92,14 +92,15 @@ test('두 그림 업로드를 끝낸 뒤 한 번만 접수하고 옆그림 업�
 test('확인창은 두 그림을 보여 주고 AI 실패 시 두 그림으로 브라우저 3D 생성에 이어간다', () => {
   const panel = readFileSync(new URL('../src/components/GaragePanel.jsx', import.meta.url), 'utf8');
   const confirm = readFileSync(new URL('../src/components/AiGenerationView.jsx', import.meta.url), 'utf8');
-  assert.match(panel, /captureVehicleDrawings\(view, \{ board, upload, sideBoard, sideUpload \}\)/);
+  assert.match(panel, /captureVehicleDrawings\(view, \{ board, upload, sideBoard, sideUpload, photoOnly: photo \}\)/);
   assert.match(panel, /sidePreview=\{aiAsk.sideUrl\}/);
   assert.match(confirm, /src=\{sidePreview\} alt=\{t\('aiGenSideAlt'\)\}/);
   assert.equal(ko.aiGenSideAlt, 'AI로 만들 자동차 옆모습');
   assert.match(panel, /loadSide: blobImage\(side\), sideBlob: side/);
   assert.match(panel, /view: lastAiView/);
   assert.match(panel, /URL.revokeObjectURL\(aiAsk.sideUrl\)/);
-  assert.match(panel, /const views = TARGET_VIEWS\[target\];/);
+  // 베타 실제 자동차(사진) 모드만 AI 로 못 만드는 앞모습 한 장을 뺀다. 그 밖은 기존 보는 방향 그대로
+  assert.match(panel, /const views = photo \? TARGET_VIEWS\[target\]\.filter\(supportsAiDrawing\) : TARGET_VIEWS\[target\];/);
   assert.doesNotMatch(panel, /starterRequired|CREATE_STARTER_VEHICLE/, '옛 메인 스토리 첫 차 강제(앞+옆)는 없음');
 });
 

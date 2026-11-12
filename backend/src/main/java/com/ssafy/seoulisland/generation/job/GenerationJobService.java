@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HexFormat;
@@ -41,6 +42,7 @@ import com.ssafy.seoulisland.generation.GenerationJob;
 import com.ssafy.seoulisland.generation.GenerationJobInput;
 import com.ssafy.seoulisland.generation.GenerationJobInputRepository;
 import com.ssafy.seoulisland.generation.GenerationJobRepository;
+import com.ssafy.seoulisland.generation.GenerationMode;
 import com.ssafy.seoulisland.generation.JobStatus;
 import com.ssafy.seoulisland.generation.JobType;
 import com.ssafy.seoulisland.generation.UploadedFile;
@@ -67,6 +69,7 @@ import com.ssafy.seoulisland.outbox.OutboxEvent;
 import com.ssafy.seoulisland.outbox.OutboxEventRepository;
 import com.ssafy.seoulisland.storage.ObjectStorage;
 import com.ssafy.seoulisland.storage.StorageProperties;
+import com.ssafy.seoulisland.vehicle.VehicleAiV2Access;
 
 import tools.jackson.databind.ObjectMapper;
 
@@ -121,6 +124,7 @@ public class GenerationJobService {
     private final GenerationChargeRepository charges;
     private final BusinessOperationRepository operations;
     private final VehicleGradeLimits gradeLimits;
+    private final VehicleAiV2Access v2Access;
     /** 운영 기능 스위치. 없으면(직접 만든 테스트) 늘 켜짐 */
     private FeatureSwitches switches;
 
@@ -137,8 +141,10 @@ public class GenerationJobService {
             GenerationProperties generation, StorageProperties storageProperties,
             AnalyticsRecorder analytics,
             GenerationChargeService billing, GenerationChargeRepository charges,
-            BusinessOperationRepository operations, VehicleGradeLimits gradeLimits) {
+            BusinessOperationRepository operations, VehicleGradeLimits gradeLimits,
+            VehicleAiV2Access v2Access) {
         this.gradeLimits = gradeLimits;
+        this.v2Access = v2Access;
         this.jobs = jobs;
         this.jobInputs = jobInputs;
         this.files = files;
@@ -174,6 +180,8 @@ public class GenerationJobService {
     public JobAcceptedResponse create(UUID playerId, CreateJobRequest request, String idempotencyKey) {
         List<JobInput> inputs = request.inputs();
         validateViewSet(inputs);
+        // 모드는 코인 · 잠금보다 먼저 본다: 모르는 값은 400, 베타 대상이 아닌데 V2 모드면 403 (화면에서 숨긴 것과 별개로 서버가 막는다)
+        GenerationMode mode = resolveMode(playerId, request.mode());
         if (generation.paid() && idempotencyKey == null) {
             throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST,
                     "코인이 드는 요청이라 Idempotency-Key 헤더가 필요합니다.");
@@ -212,7 +220,7 @@ public class GenerationJobService {
                 : startOperation(requester, idempotencyKey, requestHash);
 
         GenerationJob job = new GenerationJob(requester, MVP3_JOB_TYPE, template, style,
-                generation.modelName(), generation.modelVersion(), operation);
+                generation.modelName(), generation.modelVersion(), operation).withGenerationMode(mode);
         saveJob(job);
         Optional<GenerationCharge> charge = billing.hold(requester, job, operation);
 
@@ -301,7 +309,8 @@ public class GenerationJobService {
                 job.getFinishedAt(),
                 artifacts.findWithFilesByJobId(jobId).map(this::toArtifactView).orElse(null),
                 charges.findFirstByGenerationJobIdOrderByChargeSeqDesc(jobId)
-                        .map(GenerationJobService::toChargeView).orElse(null));
+                        .map(GenerationJobService::toChargeView).orElse(null),
+                job.getGenerationMode());
     }
 
     private static ChargeView toChargeView(GenerationCharge charge) {
@@ -423,6 +432,23 @@ public class GenerationJobService {
     }
 
     // --- 검증 --------------------------------------------------------------
+
+    /**
+     * 요청 모드 해석. 비우면 LEGACY (기존 클라이언트 · 비베타 화면).
+     * 베타 모드는 {@link VehicleAiV2Access} 가 허용한 플레이어만 — 꺼졌거나 목록에 없으면 403.
+     * 재시도는 이 검사를 다시 하지 않는다: 이미 받은 작업은 원래 모드를 지킨다 (롤백해도 만들던 차는 끝낸다).
+     */
+    private GenerationMode resolveMode(UUID playerId, String requested) {
+        GenerationMode mode = GenerationMode.parse(requested)
+                .orElseThrow(() -> ApiV1Exception.detailed(ErrorCode.INVALID_REQUEST,
+                        "알 수 없는 생성 모드입니다.", "allowedModes",
+                        Arrays.stream(GenerationMode.values()).map(Enum::name).toList()));
+        if (mode.isV2() && !v2Access.allows(playerId)) {
+            throw ApiV1Exception.detailed(ErrorCode.GENERATION_MODE_NOT_ALLOWED,
+                    ErrorCode.GENERATION_MODE_NOT_ALLOWED.defaultMessage(), "mode", mode.name());
+        }
+        return mode;
+    }
 
     /** FRONT 정확히 1장, 방향 중복 금지, 같은 파일 두 번 금지. */
     private void requireCommonRoom(UUID playerId) {
@@ -573,8 +599,9 @@ public class GenerationJobService {
     private void publishQueued(GenerationJob job) {
         outbox.save(new OutboxEvent(null, "GENERATION_JOB_QUEUED", "GENERATION_JOB", job.getId(),
                 """
-                {"jobId":"%s","jobType":"%s","modelName":"%s","modelVersion":"%s"}"""
-                        .formatted(job.getId(), job.getJobType(), job.getModelName(), job.getModelVersion())));
+                {"jobId":"%s","jobType":"%s","modelName":"%s","modelVersion":"%s","generationMode":"%s"}"""
+                        .formatted(job.getId(), job.getJobType(), job.getModelName(), job.getModelVersion(),
+                                job.getGenerationMode())));
     }
 
     /** 상태를 바꾸고 코인을 움직이는 경로용. 잠근 뒤 소유자를 확인하고, 남의 작업은 없는 것처럼 답한다. */
@@ -590,7 +617,8 @@ public class GenerationJobService {
             GamePlayer wallet) {
         return new JobAcceptedResponse(job.getId(), job.getStatus(),
                 job.getAttemptCount(), job.getUserRetryCount(), job.getCreatedAt(),
-                charge.map(GenerationCharge::getAmount).orElse(0L), wallet.getCoinBalance());
+                charge.map(GenerationCharge::getAmount).orElse(0L), wallet.getCoinBalance(),
+                job.getGenerationMode());
     }
 
     // --- 멱등성 -------------------------------------------------------------
@@ -634,8 +662,10 @@ public class GenerationJobService {
     /**
      * 요청 본문의 정규형. 입력 순서가 달라도 같은 요청으로 본다.
      * 템플릿 코드는 서버가 해석하는 방식({@link #resolveTemplate})과 똑같이 기본값을 채운다.
+     * LEGACY 는 모드를 붙이지 않는다 — 모드가 생기기 전에 남긴 키와 같은 해시가 나와야 재전송이 그대로 맞는다.
      */
     private static String canonical(CreateJobRequest request) {
+        GenerationMode mode = GenerationMode.parse(request.mode()).orElse(GenerationMode.LEGACY);
         String template = request.vehicleTemplateCode() == null || request.vehicleTemplateCode().isBlank()
                 ? DEFAULT_TEMPLATE_CODE
                 : request.vehicleTemplateCode().trim();
@@ -643,7 +673,8 @@ public class GenerationJobService {
                 .sorted(Comparator.comparing((JobInput input) -> input.viewRole().name()))
                 .map(input -> input.viewRole().name() + ":" + input.fileId())
                 .collect(Collectors.joining(","));
-        return "template=" + template + ";inputs=" + inputs;
+        String base = "template=" + template + ";inputs=" + inputs;
+        return mode == GenerationMode.LEGACY ? base : base + ";mode=" + mode.name();
     }
 
     private static String hash(String value) {

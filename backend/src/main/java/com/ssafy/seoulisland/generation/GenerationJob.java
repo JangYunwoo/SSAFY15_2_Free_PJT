@@ -136,6 +136,14 @@ public class GenerationJob {
     @JoinColumn(name = "request_operation_id")
     private BusinessOperation requestOperation;
 
+    /**
+     * 생성 모드 (AI 자동차 2단계). 접수 때 정하고 바꾸지 않는다 — 재시도 · 복구 · 저장이 모두 같은 값을 본다.
+     * 이 컬럼 전 행과 mode 를 보내지 않은 요청 · 운영자 작업은 LEGACY 다 (ck_generation_job_mode).
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "generation_mode", nullable = false, length = 20)
+    private GenerationMode generationMode = GenerationMode.LEGACY;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -456,4 +464,19 @@ public class GenerationJob {
     public Instant getCreatedAt() { return createdAt; }
     public Instant getStartedAt() { return startedAt; }
     public Instant getFinishedAt() { return finishedAt; }
+    public GenerationMode getGenerationMode() { return generationMode; }
+
+    /**
+     * 접수 직후(저장 전)에만 모드를 정한다. 저장된 작업의 모드는 바꾸지 않는다 — 재시도가 원래 모드를 지키게.
+     */
+    public GenerationJob withGenerationMode(GenerationMode mode) {
+        if (mode == null) {
+            throw new IllegalArgumentException("generationMode 는 필수다");
+        }
+        if (id != null) {
+            throw new IllegalStateException("이미 저장된 작업의 모드는 바꿀 수 없다");
+        }
+        this.generationMode = mode;
+        return this;
+    }
 }

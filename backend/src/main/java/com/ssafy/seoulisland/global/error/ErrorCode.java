@@ -35,6 +35,8 @@ public enum ErrorCode {
     NOT_OWNER(HttpStatus.FORBIDDEN, "권한이 없습니다."),
     /** 운영 정책 위반으로 이용이 정지된 계정 (관리자 제재 GAME_BAN). details: endsAt(없으면 영구) · reason */
     ACCOUNT_BANNED(HttpStatus.FORBIDDEN, "이용이 제한된 계정이에요."),
+    /** AI 자동차 2단계 베타 모드(GAME_DESIGN · REALISTIC_PHOTO)는 베타 대상만 고를 수 있다. details: mode */
+    GENERATION_MODE_NOT_ALLOWED(HttpStatus.FORBIDDEN, "아직 쓸 수 없는 생성 모드예요."),
 
     /* 404 — 대상 없음 또는 타인 리소스 숨김 */
     RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "대상을 찾을 수 없습니다."),

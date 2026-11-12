@@ -19,6 +19,8 @@ import { markTutorialSeen, shouldShowTutorial } from '../vehicle/showroomTutoria
 import { createCreationOptions, flowOn } from '../vehicle/creationFlow.js';
 import { gaEvent } from '../lib/ga.js';
 import { AiConfirm, AiFailure, AiProgress, AiResult } from './AiGenerationView.jsx';
+import { AiModeBar, AiModePicker, AiPhotoSlot, AiPhotoTips } from './AiModePicker.jsx';
+import { currentMode, isPhotoMode, isV2Mode, requestMode, v2On } from '../vehicle/generationModes.js';
 import { singleFlight } from '../vehicle/singleFlight.js';
 import { captureVehicleDrawings, submitVehicleDrawings, supportsAiDrawing } from '../vehicle/drawingInputs.js';
 import { walletApi } from '../api/walletApi.js';
@@ -44,7 +46,14 @@ import { useI18n } from '../i18n.js';
 const garageJob = createGarageJob({ recover: recoverJob, getJob, cancel: cancelJob, retry: retryJob });
 const accountKey = (s) => (s.account?.authenticated ? s.account.id : null);
 garageJob.setAccount(accountKey(ui.get()));
-ui.subscribe(() => garageJob.setAccount(accountKey(ui.get())));
+// AI 자동차 2단계 베타: 고른 만들기 방식 (창을 닫았다 열어도 · 다시 만들기에도 남는다). 계정이 바뀌면 지운다
+let lastAiMode = null;
+let modeAccount = accountKey(ui.get());
+ui.subscribe(() => {
+  const account = accountKey(ui.get());
+  garageJob.setAccount(account);
+  if (account !== modeAccount) { modeAccount = account; lastAiMode = null; }
+});
 // 진입 화면 설정(새 화면 켜짐 · AI 비용 · 쓸 수 있는지). 창을 열 때마다 다시 묻고, 그동안은 지난 값을 보여 준다
 const creationOptions = createCreationOptions(vehicleCreationOptions);
 // 처음 그리기 탭을 열 때 한 번만 보여 주는 짧은 안내 (이 브라우저에 기록)
@@ -103,6 +112,12 @@ export default function GaragePanel({ engine }) {
   const [tour, setTour] = useState(false);        // 자동차 매장 안내 (입장 시 그림판 우선 · 매장 안내 단추로 다시 보기)
   const opts = useSyncExternalStore(creationOptions.subscribe, creationOptions.get);
   const flow = flowOn(opts) === true && !garage?.phone; // 새 진입 화면 (feature flag)
+  // AI 자동차 2단계 베타 (서버가 켜 준 사람만): 게임 디자인 / 실제 자동차. 아니면 예전 화면 그대로
+  const v2 = v2On(opts, flow);
+  const [chosenMode, setChosenModeState] = useState(() => lastAiMode);
+  const setChosenMode = (m) => { lastAiMode = m; setChosenModeState(m); };
+  const aiMode = currentMode(chosenMode, phase !== 'idle' ? job : null, v2, opts.ai?.v2?.modes);
+  const photo = v2 && isPhotoMode(aiMode);
   const showroom = !!garage?.showroom; // 매장 입장·직원 대화로 연 차고 — 그림판 직행과 매장 안내 다시 보기를 제공한다.
   const note = hint || jobNote;
   const viewLabel = (id) => t(`garageView${id[0].toUpperCase()}${id.slice(1)}`);
@@ -119,6 +134,7 @@ export default function GaragePanel({ engine }) {
     const first = garage.directDraw ? 'draw' : firstGarageTab(garage.tab);
     setTab(first);
     setShowJob(false);
+    setChosenModeState(lastAiMode); // 계정이 바뀌었으면 이전 계정이 고른 방식은 지워져 있다
     creationOptions.refresh(accountKey(ui.get()));
     if (first === 'draw') gaEvent('vehicle_creation_opened', {});
     setAiAsk(null);
@@ -139,6 +155,11 @@ export default function GaragePanel({ engine }) {
 
   // 작업이 끝나 비워지면(다시 그리기 · 저장 뒤 한 대 더) 다음 작업 전까지 그림판으로
   useEffect(() => { if (phase === 'idle') setShowJob(false); }, [phase]);
+  // 되찾은 작업(새로고침 · 재로그인)이 베타 모드면 그 모드로 이어 간다 — 다시 만들기도 같은 모드
+  const jobMode = job?.mode;
+  useEffect(() => {
+    if (v2 && isV2Mode(jobMode) && jobMode !== lastAiMode) setChosenMode(jobMode);
+  }, [v2, jobMode]); // eslint-disable-line react-hooks/exhaustive-deps -- 작업 모드가 바뀔 때만
   // 처음 그리기 탭을 열면 짧은 안내를 판 위에 한 번만 (그림판을 가리지 않음)
   useEffect(() => { if (open && tab === 'draw' && !coachSeen()) setCoach(true); }, [open, tab]);
 
@@ -192,19 +213,20 @@ export default function GaragePanel({ engine }) {
   async function make(anyway = false) {
     if (!supportsAiDrawing(view)) { setHint(t('garageAiViewRequired')); return; }
     let drawings;
-    try { drawings = await captureVehicleDrawings(view, { board, upload, sideBoard, sideUpload }); }
+    try { drawings = await captureVehicleDrawings(view, { board, upload, sideBoard, sideUpload, photoOnly: photo }); }
     catch (error) { setHint(error.message); if (error.slot) setSlot(error.slot); return; }
     const smallDrawing = drawings.find(d => d.tooSmall);
     if (!anyway && smallDrawing) { setSlot(smallDrawing.slot); setSmall(true); setHint(''); return; }
     setSmall(false); setHint('');
     if (flow) { // 새 화면: 비용 · 예상 시간 · 환불 규칙을 보여 주고 한 번 더 확인
       setAiAsk({ drawings, url: URL.createObjectURL(drawings[0].blob),
-        sideUrl: drawings[1] ? URL.createObjectURL(drawings[1].blob) : null });
+        sideUrl: drawings[1] ? URL.createObjectURL(drawings[1].blob) : null, mode: requestMode(aiMode, v2) });
       return;
     }
     await submitAi(drawings);
   }
-  const submitAi = submitOnce(async (drawings) => {
+  // mode: 베타 만들기 방식. 베타 화면이 아니면 undefined -> 요청에 넣지 않는다 (서버 LEGACY)
+  const submitAi = submitOnce(async (drawings, mode) => {
     if (garageJob.get().phase !== 'idle') { setShowJob(true); return; } // 이미 보낸 작업이 있음 → 그 작업 화면을 보여 줌
     const account = accountKey(ui.get()), epoch = sessionVersion();
     setShowJob(true); // 만들기를 누른 뒤에만 5단계 진행 화면
@@ -214,7 +236,7 @@ export default function GaragePanel({ engine }) {
       lastAiSideSource = drawings[1]?.blob ?? null;
       lastAiView = drawings.length === 2 ? 'both' : 'side';
       const created = await submitVehicleDrawings(drawings, {
-        upload: uploadImage, create: createJob,
+        upload: uploadImage, create: (inputs) => createJob(inputs, undefined, mode),
         isCurrent: () => accountKey(ui.get()) === account && sessionVersion() === epoch,
         onStep: (drawing, step) => garageJob.uploadNote(g, `${drawings.length > 1 ? viewLabel(drawing.slot) + ' · ' : ''}${t(STEP_KEYS[step] || 'garageUploading')}`),
       });
@@ -231,8 +253,14 @@ export default function GaragePanel({ engine }) {
     // 확인창의 URL은 effect가 회수한다. 결과 비교용은 수명을 따로 둔다.
     lastAiUrl = URL.createObjectURL(ask.drawings[0].blob);
     setAiAsk(null);
-    submitAi(ask.drawings);
+    submitAi(ask.drawings, ask.mode);
   }
+  // 만들기 방식 고르기 · 바꾸기 (베타). 실제 자동차는 사진 한 장(옆) 또는 앞+옆만 — 앞모습 한 장은 AI 로 못 만든다
+  function pickMode(m) {
+    setChosenMode(m); setHint(''); setSmall(false);
+    if (isPhotoMode(m) && !supportsAiDrawing(view)) setView('side');
+  }
+  function changeMode() { setAiAsk(null); setHint(''); setSmall(false); setChosenMode(null); }
   function cancelAsk() { setAiAsk(null); }
   // 새 화면 실패: 같은 그림으로 브라우저에서 바로 3D 탈것 (냥 없음)
   const drawnFromAi = lastAiSource ? () => { const src = lastAiSource, side = lastAiSideSource;
@@ -303,7 +331,10 @@ export default function GaragePanel({ engine }) {
   const drawFit = tab === 'draw' && !drawn && !jobOn;
   const cells = view === 'both' ? ['front', 'side'] : ['front'];
   const tabs = garageTabs();
-  const views = TARGET_VIEWS[target];
+  const views = photo ? TARGET_VIEWS[target].filter(supportsAiDrawing) : TARGET_VIEWS[target];
+  // 베타: 방식을 아직 안 골랐으면 카드 두 장만 (판은 숨기기만 해서 그림이 남는다)
+  const picking = v2 && !aiMode && !jobOn;
+  const pickPhoto = (sl) => { if (view === 'both') setSlot(sl); fileRef.current?.click(); };
   const jobBanner = phase !== 'idle' && !jobOn && (
     <p className="garage-note garage-job-banner" role="status">
       {phase === 'ready' || phase === 'saved' ? t('garageAiReady') : phase === 'error' || phase === 'cancelled' ? t('garageAiFailed') : t('garageAiWorking')}
@@ -348,7 +379,9 @@ export default function GaragePanel({ engine }) {
             {!jobOn && (
               <div className="garage-draw-head">
             {jobBanner}
-            {!aiAsk && coach && (
+            {picking && <AiModePicker modes={opts.ai.v2.modes} onPick={pickMode} />}
+            {v2 && aiMode && !aiAsk && <AiModeBar mode={aiMode} onChange={changeMode} />}
+            {!aiAsk && !picking && !photo && coach && (
               <div className="garage-coach" role="note" aria-label={t('garageDrawGuide')}>
                 <p className="garage-coach-line">{t('garageDrawCoach')}</p>
                 <button type="button" className="btn green" onClick={closeCoach}>{t('garageGotIt')}</button>
@@ -358,10 +391,10 @@ export default function GaragePanel({ engine }) {
             )}
             {!jobOn && aiAsk && (
               <AiConfirm preview={aiAsk.url} sidePreview={aiAsk.sideUrl} cost={opts.ai?.costCoins ?? 0} seconds={opts.ai?.estimatedSeconds} coins={coins}
-                onCancel={cancelAsk} onConfirm={confirmAi} />
+                mode={aiAsk.mode} onCancel={cancelAsk} onConfirm={confirmAi} />
             )}
             {!jobOn && (
-              <div className={`garage-draw-boards${cells.length > 1 ? ' two' : ''}${aiAsk ? ' hidden' : ''}`}><div className="garage-draw-cells">
+              <div className={`garage-draw-boards${cells.length > 1 ? ' two' : ''}${aiAsk || picking ? ' hidden' : ''}`}><div className="garage-draw-cells">
                 {cells.map((sl) => {
                   const up = sl === 'side' ? sideUpload : upload;
                   const on = view !== 'both' || slot === sl;
@@ -373,9 +406,11 @@ export default function GaragePanel({ engine }) {
                           <button type="button" className="btn" onClick={() => (sl === 'side' ? setSideUpload(null) : setUpload(null))}>{t('garageRemoveUpload')}</button>
                         </div>
                       )}
-                      <div className={up ? 'hidden' : 'garage-draw-pad'}>
+                      {photo && !up && <AiPhotoSlot side={sl === 'side'} onPick={() => pickPhoto(sl)} />}
+                      {/* 실제 자동차(사진) 모드는 그림판을 보여 주지 않는다 (숨기기만 해서 게임 디자인으로 돌아오면 그림이 그대로) */}
+                      <div className={up || photo ? 'hidden' : 'garage-draw-pad'}>
                         <DrawCanvas onReady={sl === 'side' ? setSideBoard : setBoard} view={sl === 'side' ? 'side' : view === 'both' ? 'front' : view}
-                          subject={target} label={target === 'ride' ? t('garageVehicle') : t('garageCar')} toolsTo={toolsEl} active={on && !up} />
+                          subject={target} label={target === 'ride' ? t('garageVehicle') : t('garageCar')} toolsTo={toolsEl} active={on && !up && !photo} />
                       </div>
                     </div>
                   );
@@ -383,7 +418,7 @@ export default function GaragePanel({ engine }) {
               </div></div>
             )}
             {!jobOn && !aiAsk && (
-              <div className="garage-draw-side">
+              <div className={`garage-draw-side${picking ? ' hidden' : ''}`}>
                 {views.length > 1 && (
                   <div className="vc-chips drawn-view" role="radiogroup" aria-label={t('garageWhichView')}>
                     <span className="drawn-view-q">{t('garageWhichView')}</span>
@@ -396,13 +431,14 @@ export default function GaragePanel({ engine }) {
                   <div className="vc-chips drawn-view" role="radiogroup" aria-label={t('garageCurrentCanvas')}>
                     {['front', 'side'].map((sl) => (
                       <button key={sl} type="button" role="radio" aria-checked={slot === sl} className={`vc-chip${slot === sl ? ' sel' : ''}`} onClick={() => setSlot(sl)}>
-                        {viewLabel(sl)}{(sl === 'front' ? upload || (board && !board.isEmpty()) : sideUpload || (sideBoard && !sideBoard.isEmpty())) ? ' ✓' : ''}
+                        {viewLabel(sl)}{(sl === 'front' ? upload || (!photo && board && !board.isEmpty()) : sideUpload || (!photo && sideBoard && !sideBoard.isEmpty())) ? ' ✓' : ''}
                       </button>
                     ))}
                     <span className="vc-cap">{t('garageBothViewsHelp')}</span>
                   </div>
                 )}
-                <div ref={setToolsEl} className="garage-draw-tools" />
+                <div ref={setToolsEl} className={`garage-draw-tools${photo ? ' hidden' : ''}`} />
+                {photo && <AiPhotoTips />}
                 {small && (
                   <div className="draw-warn" role="alert">
                     <p>{t('garageSmallDrawing')}</p>
@@ -414,10 +450,10 @@ export default function GaragePanel({ engine }) {
                 )}
                 <div className="garage-actions">
                   <input ref={fileRef} type="file" accept={ACCEPT} className="hidden" onChange={pickFile} aria-label={t('garageChooseFile')} />
-                  <button type="button" className="btn" onClick={() => fileRef.current?.click()}>📁 {t('garageUploadDrawing')}</button>
+                  <button type="button" className="btn" onClick={() => fileRef.current?.click()}>{photo ? `📷 ${t('aiModePhotoUpload')}` : `📁 ${t('garageUploadDrawing')}`}</button>
                   {target === 'car' && <button type="button" className="btn" disabled={aiOff || !supportsAiDrawing(view)} onClick={() => make()}>{t('garageCreateWithAi')}</button>}
                   {target === 'car' && !supportsAiDrawing(view) && <p className="garage-note">{t('garageAiViewRequired')}</p>}
-                  <button type="button" className="btn green big" onClick={buildDrawn}>{target === 'car' ? t('garageCreate3dCar') : t('garageCreate3dVehicle')}</button>
+                  {!photo && <button type="button" className="btn green big" onClick={buildDrawn}>{target === 'car' ? t('garageCreate3dCar') : t('garageCreate3dVehicle')}</button>}
                 </div>
                 {target === 'car' && aiOff && <p className="garage-note" role="status">{t('garageAiUnavailable')}</p>}
                 {note && <p className="garage-note">{note}</p>}
@@ -425,11 +461,11 @@ export default function GaragePanel({ engine }) {
             )}
 
             {jobOn && flow && (phase === 'uploading' || phase === 'working') && (
-              <AiProgress phase={phase} job={job} note={note} cancelling={cancelling} onCancel={() => garageJob.cancel()} onClose={close} />
+              <AiProgress phase={phase} job={job} note={note} mode={v2 ? aiMode : null} cancelling={cancelling} onCancel={() => garageJob.cancel()} onClose={close} />
             )}
             {jobOn && flow && phase === 'working' && notice && <p className="garage-note" role="alert">{notice}</p>}
             {jobOn && flow && (phase === 'error' || phase === 'cancelled') && (
-              <AiFailure job={job} note={jobNote} notice={notice} retryable={retryable} onRedraw={reset} onRetry={() => garageJob.retry()}
+              <AiFailure job={job} note={jobNote} notice={notice} retryable={retryable} mode={v2 ? aiMode : null} onRedraw={reset} onRetry={() => garageJob.retry()}
                 onDrawn={drawnFromAi && (() => { reset(); drawnFromAi(); })} />
             )}
             {jobOn && flow && (phase === 'ready' || phase === 'saving' || phase === 'saved') && artifact?.previewUrl && (

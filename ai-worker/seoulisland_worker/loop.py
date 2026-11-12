@@ -113,6 +113,32 @@ class TemplateFailed(Exception):
     code = "VEHICLE_TEMPLATE_FAILED"
 
 
+class UnsupportedMode(Exception):
+    """The claim names a generation mode this worker does not know (a newer
+    backend). A worker contract error, not a player or model fault: reported
+    retryable so an up-to-date worker can take the job."""
+
+    code = "WORKER_CONTRACT_MODE"
+
+
+#: Which pipeline each generation mode runs (AI 자동차 2단계). Every mode still
+#: goes through the one configured provider (Hunyuan in production); a later
+#: stage swaps in per-mode models here. Keep in step with
+#: `backend.GENERATION_MODES`.
+MODE_PIPELINE: dict[str, str] = {
+    "LEGACY": "shared",
+    "GAME_DESIGN": "shared",
+    "REALISTIC_PHOTO": "shared",
+}
+
+
+def require_known_mode(job: ClaimedJob) -> str:
+    """The job's mode, or `UnsupportedMode` before any download or GPU work."""
+    if job.generation_mode not in MODE_PIPELINE:
+        raise UnsupportedMode(f"unsupported generationMode {job.generation_mode!r}")
+    return job.generation_mode
+
+
 class DrawingRejected(ContentError):
     """The lone garage drawing has no car in it."""
 
@@ -161,6 +187,7 @@ class JobTrace:
             "jobId": self._job.job_id,
             "provider": self._provider,
             "attempt": self._job.attempt_count,
+            "mode": self._job.generation_mode,
             "stage": self.stage,
         }
         line = " ".join(f"{key}={_field(value)}" for key, value in {**base, **fields}.items())
@@ -357,7 +384,7 @@ class WorkerLoop:
         except (ContentError, MeshRejected, RejectedOutput, storage.ChecksumMismatch,
                 storage.PayloadTooLarge, MeshError, TemplateFailed, FishRejected) as error:
             outcome = self._report_failure(job, heartbeat, error, retryable=False, trace=trace)
-        except (JobTimeout, ProviderError, storage.StorageError, BackendUnavailable) as error:
+        except (JobTimeout, ProviderError, storage.StorageError, BackendUnavailable, UnsupportedMode) as error:
             outcome = self._report_failure(job, heartbeat, error, retryable=True, trace=trace)
         except Exception as error:  # provider crash, unexpected library fault
             LOGGER.exception("unexpected failure on job %s", job.job_id)
@@ -372,6 +399,7 @@ class WorkerLoop:
     def _execute(
         self, job: ClaimedJob, heartbeat: Heartbeat, deadline: float, trace: JobTrace
     ) -> _Outcome:
+        mode = require_known_mode(job)
         if job.job_type == "IMAGE_TO_FISH":
             return self._execute_fish(job, heartbeat, deadline, trace)
         timings: dict[str, float] = {}
@@ -389,7 +417,8 @@ class WorkerLoop:
         # 정면 + 옆면: 같은 차인지 · 잘리거나 가려지지 않았는지 먼저 본다 (아니면 INPUT_VIEW_MISMATCH, GPU 를 쓰지 않음)
         trace.enter("VIEW_CHECK")
         view_report = require_consistent(views, self._saliency_for(views))
-        # 같은 입력 + 같은 설정 = 같은 제작 id · 같은 seed (다시 불러와도 같은 몸통)
+        # 같은 입력 + 같은 설정 = 같은 제작 id · 같은 seed (다시 불러와도 같은 몸통).
+        # 생성 모드는 넣지 않는다: 지금은 모든 모드가 같은 파이프라인이라 같은 입력이면 같은 몸통이어야 한다.
         params = GenerationParams.from_config(self._config)
         build, seed = build_id((item.checksum for item in job.inputs), job.profile_code, params.as_metadata(), VIEW_CHECK_VERSION)
         if self._config.seed_per_input:
@@ -496,6 +525,8 @@ class WorkerLoop:
                 "workerId": self._config.worker_id,
                 "attemptCount": job.attempt_count,
                 "jobType": job.job_type,
+                "generationMode": mode,
+                "modePipeline": MODE_PIPELINE[mode],
                 "requestedModel": job.model_name,
                 "requestedModelVersion": job.model_version,
                 "vehicleTemplate": _reference(job.vehicle_template),

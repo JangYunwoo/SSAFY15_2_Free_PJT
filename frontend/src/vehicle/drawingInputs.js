@@ -1,11 +1,16 @@
+import { i18n } from '../i18n.js';
+
 // 두 판 모두 먼저 확인하고 캡처한다. 한쪽이 비어 있으면 업로드·유료 접수를 시작하지 않는다.
-export async function captureVehicleDrawings(view, { board, upload, sideBoard, sideUpload }) {
-  const sources = [{ slot: 'front', board, upload, viewRole: 'FRONT' }];
+// photoOnly: 실제 자동차(사진) 모드 — 그림판은 쓰지 않고 올린 사진만 받는다
+export async function captureVehicleDrawings(view, { board, upload, sideBoard, sideUpload, photoOnly = false }) {
+  const sources = [{ slot: 'front', board: photoOnly ? null : board, upload, viewRole: 'FRONT' }];
   // 왼쪽을 바라보는 옆그림은 차량의 오른쪽 면이다 (Worker: RIGHT → Hunyuan left).
-  if (view === 'both') sources.push({ slot: 'side', board: sideBoard, upload: sideUpload, viewRole: 'RIGHT' });
+  if (view === 'both') sources.push({ slot: 'side', board: photoOnly ? null : sideBoard, upload: sideUpload, viewRole: 'RIGHT' });
   for (const source of sources) {
     if (!source.upload && (!source.board || source.board.isEmpty())) {
-      const error = new Error(view === 'both' ? '앞모습과 옆모습을 둘 다 그리거나 올려 주세요.' : '먼저 자동차를 그리거나 그림을 올려 주세요.');
+      const error = new Error(photoOnly
+        ? i18n.t(view === 'both' ? 'aiModePhotoBothRequired' : 'aiModePhotoRequired')
+        : view === 'both' ? '앞모습과 옆모습을 둘 다 그리거나 올려 주세요.' : '먼저 자동차를 그리거나 그림을 올려 주세요.');
       error.slot = source.slot;
       throw error;
     }
