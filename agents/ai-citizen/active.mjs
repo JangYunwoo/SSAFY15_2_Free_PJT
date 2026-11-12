@@ -27,7 +27,7 @@ import { join } from 'node:path';
 import { buildPlannerInput } from './home-planner.mjs';
 import { MAX_RETRIES, askPlanner } from './local-model.mjs';
 import { LINK_CODES } from './model-link.mjs';
-import { citizenConfigOf,
+import { PROD_RUN_SESSION_MS, citizenConfigOf,
   SHADOW_ALLOWED_CALLS, ShadowObserver, ShadowWriteBlocked, activeEnvOf, decideBodyOf, modelLinkOf, resolveShadowMode, shadowConfigOf,
   shadowRecordOf, toolOfRule,
 } from './shadow.mjs';
@@ -181,7 +181,9 @@ export class ActiveController {
     this.link = modelLinkOf(config, { api, client, log, now });
     this.client = this.link;
     // 시험 정지점은 격리 로컬 환경이 확인됐을 때만 (운영 · 미확인 환경에서는 버린다)
-    this.barrier = activeEnv?.ok ? barrier : null;
+    this.barrier = activeEnv?.code === 'ACTIVE_ENV_LOCAL' ? barrier : null;
+    // 운영 1회 ACTIVE (production-one-action): 실행 ID · 만료. 낚시 한 세션 (one-action) 만
+    this.prodRun = activeEnv?.code === 'ACTIVE_ENV_PROD_ONE_ACTION' ? activeEnv.prodRun : null;
     Object.assign(this, { uuid, now, log, fencingToken, maxRetries, isoNow });
     this.status = this.activity ? resolveShadowMode({ ...config, activeEnv }) : { mode: 'OFF', code: 'ACTIVE_ACTIVITY_NOT_ALLOWED' };
     this.remaining = this.plan.maxActions;
@@ -259,6 +261,8 @@ export class ActiveController {
    */
   async choose(rule, { correlationId = this.newCorrelationId() } = {}) {
     if (!this.active || !rule?.pick) return rule;
+    // 운영 1회: 만료 뒤에는 새 AI 실행을 시작하지 않는다 (이미 시작한 낚시는 기존 종료 절차)
+    if (this.prodRun && this.now() >= this.prodRun.expiresAt) { this.stop('PROD_RUN_EXPIRED'); return rule; }
     this.busy = true;
     try {
       // 모델 연결이 끊겼으면 판단 경계에서만 복구 확인. 아직이면 규칙 행동 (진행 중 행동 · 모드는 그대로)
@@ -337,7 +341,9 @@ export class ActiveController {
       fishValue = list.reduce((a, f) => a + (Number(f?.salePrice) || 0), 0);
     }
     // 2. 계획의 후보만 · 방금 읽은 version 은 확인한 것으로 · 이동 후보 없음 · 직전 실제 결과 (버린 판단 포함)
+    // 운영 1회 · 4단계 one-action: 후보를 계획의 도구(WORK)로 좁힌다 (입력 v4) — 살 수 있어도 구매를 후보로 내밀지 않음
     const input = buildPlannerInput({ snapshot: snap.json, properties: items, card: this.card,
+      actions: this.planName === 'one-action' ? [...this.plan.actions] : null,
       targetHomeId: this.config.targetHomeId, activities: this.activities, places: [], fishValue, recentResults: this.runs.map((r) => r.result),
       lastCheck: { worldStateVersion: before.version, ledgerVersion: before.ledgerVersion }, now: this.now() });
     // 같은 상태로 다시 재계획하지 않는다 (가격이 그대로면 버린 판단과 같은 판단이 된다)
@@ -387,12 +393,13 @@ export class ActiveController {
     // 6. AI 실행 판단 기록 (서버가 계정 · 행동 · 횟수 · 구매 · 목표 완료 · 환경을 다시 확인). 남는 순간 횟수를 쓴다
     record.executedPolicy = 'AI';
     record.fallback = { used: false, code: null };
+    if (this.prodRun) record.prodRunId = this.prodRun.id; // 운영 1회: 서버가 이 실행 ID 를 DB 로 한 번만 확보
     const res = await this.api('POST', '/api/v1/agent/decide', decideBodyOf(record, rule));
     if (!res?.ok || !res.json?.id || res.json.executedPolicy !== 'AI') {
       const code = res?.json?.code ?? `HTTP_${res?.status ?? 'NETWORK'}`;
       this.stats.fallbacks++;
       if (['ACTIVE_LIMIT_REACHED', 'ACTIVE_NOT_TARGET', 'SHADOW_EXECUTION_FORBIDDEN', 'ACTIVE_ACTION_NOT_ALLOWED', 'ACTIVE_GOAL_DONE',
-        'ACTIVE_PURCHASE_LIMIT'].includes(code)) {
+        'ACTIVE_PURCHASE_LIMIT', 'PROD_RUN_EXPIRED', 'PROD_RUN_MISMATCH', 'PROD_RUN_MISCONFIGURED', 'PROD_RUN_WINDOW_TOO_LONG'].includes(code)) {
         if (this.planName === 'home-purchase') this.finish(code === 'ACTIVE_GOAL_DONE' ? 'GOAL_DONE' : code); else this.stop(code);
       } else this.failed();
       this.log(`ACTIVE: 서버가 AI 실행 판단을 받지 않음 (${code}) → 규칙 ${rule.pick}`);
@@ -451,7 +458,9 @@ export class ActiveController {
         // 판단마다 고정한 멱등 키: 응답이 끊겨도 새 키로 다시 사지 않는다 (같은 키 → 서버가 처음 결과를 돌려줌)
         args: { parcelId: record.ai.arguments.propertyId, expectedPrice: price, idemKey: `ai-home-${decisionId}` } };
     }
-    return { pick: PICK_OF[activity], by: 'ai', why, reasonCode: 'AI_SELECTED', decisionId, active: true };
+    // 운영 1회: 낚시 세션 시간 한도 15분 (넘으면 Life 의 기존 시간 초과 · 취소 절차)
+    return { pick: PICK_OF[activity], by: 'ai', why, reasonCode: 'AI_SELECTED', decisionId, active: true,
+      ...(this.prodRun ? { timeoutMs: PROD_RUN_SESSION_MS } : {}) };
   }
 
   /**
@@ -548,6 +557,8 @@ export class ActiveController {
 export function aiCitizenFor({ env = process.env, api, card, base = '', log = () => {}, client = null, places = [], fencingToken = () => null } = {}) {
   const config = shadowConfigOf(env);
   const activeEnv = activeEnvOf({ env, base });
+  // 운영 1회: 계획 · 활동을 코드로 고정 (낚시 한 번). 환경변수로 넓힐 수 없다
+  if (activeEnv.code === 'ACTIVE_ENV_PROD_ONE_ACTION') Object.assign(config, { activePlan: 'one-action', activeActivity: 'fishing' });
   const status = resolveShadowMode({ ...config, activeEnv });
   if (status.mode === 'OFF') {
     if (status.code !== 'MODE_OFF') log(`AI 시민 모드 ${String(config.requested)} → OFF (${status.code})`);
@@ -556,11 +567,11 @@ export function aiCitizenFor({ env = process.env, api, card, base = '', log = ()
   try {
     if (status.mode === 'SHADOW') return new ShadowObserver({ api, card, config, client, log, places });
     const stage = env.AI_CITIZEN_TEST_BARRIER;
-    const barrier = activeEnv.ok && BARRIER_STAGES.includes(stage) && env.AI_CITIZEN_TEST_BARRIER_DIR
+    const barrier = activeEnv.code === 'ACTIVE_ENV_LOCAL' && BARRIER_STAGES.includes(stage) && env.AI_CITIZEN_TEST_BARRIER_DIR
       ? fileBarrier({ stage, dir: env.AI_CITIZEN_TEST_BARRIER_DIR }) : null;
     const c = new ActiveController({ api, card, config, activeEnv, client, log, fencingToken, barrier });
     if (c.status.mode !== 'ACTIVE') { log(`AI 시민 ACTIVE → OFF (${c.status.code})`); return null; }
-    log(`AI 시민 ACTIVE (격리 로컬 · ${c.planName} · ${c.activities.join(',')}${c.alternativeHomeIds.length ? ` · 대안 집 ${c.alternativeHomeIds.length}` : ''}${barrier ? ` · 시험 정지점 ${stage}` : ''})`);
+    log(`AI 시민 ACTIVE (${c.prodRun ? `운영 1회 ${c.prodRun.id} · 만료 ${new Date(c.prodRun.expiresAt).toISOString()}` : '격리 로컬'} · ${c.planName} · ${c.activities.join(',')}${c.alternativeHomeIds.length ? ` · 대안 집 ${c.alternativeHomeIds.length}` : ''}${barrier ? ` · 시험 정지점 ${stage}` : ''})`);
     return c;
   } catch (e) { // 원격 모델 주소 등 → 기존 동작 그대로
     log(`AI 시민 ${status.mode} 끔: ${e.message}`);
