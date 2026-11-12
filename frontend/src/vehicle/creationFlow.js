@@ -5,6 +5,8 @@
 //  화면 없이 테스트하려고 상태 · 카드 계산을 컴포넌트 밖에 둔다
 // ============================================================
 
+import { normalizeV2 } from './generationModes.js';
+
 export const MODE = { AI: 'ai', CUSTOMIZE: 'customize' };
 // 카드를 누르면 여는 차고 탭
 export const MODE_TAB = { [MODE.AI]: 'draw', [MODE.CUSTOMIZE]: 'custom' };
@@ -22,6 +24,8 @@ export function normalizeOptions(raw) {
       available: ai.available === true,
       costCoins: Number.isFinite(cost) && cost >= 0 ? cost : null,
       estimatedSeconds: Number.isFinite(secs) && secs > 0 ? secs : null,
+      // AI 자동차 2단계 베타 (게임 디자인 · 실사). 구버전 응답이면 꺼짐
+      v2: normalizeV2(ai.v2),
     },
   };
 }

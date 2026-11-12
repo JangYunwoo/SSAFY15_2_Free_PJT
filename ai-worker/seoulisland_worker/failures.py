@@ -57,6 +57,10 @@ _SPECS = (
     FailureSpec("STORAGE_UNAVAILABLE", True, "파일 저장소에 연결하지 못했어요. 잠시 뒤 자동으로 다시 시도해요."),
     FailureSpec("BACKEND_UNAVAILABLE", True, "서버에 연결하지 못했어요. 잠시 뒤 자동으로 다시 시도해요."),
     FailureSpec("WORKER_INTERNAL_ERROR", True, "생성 중 알 수 없는 문제가 생겼어요. 잠시 뒤 자동으로 다시 시도해요."),
+    # A backend newer than this worker sent a generation mode it does not know.
+    # Not the player's input and not a model fault: retry so an up-to-date
+    # worker can take it (within the backend's budget).
+    FailureSpec("WORKER_CONTRACT_MODE", True, "생성 서버가 아직 이 만들기 방식을 지원하지 않아요. 잠시 뒤 자동으로 다시 시도해요."),
 )
 
 CATALOG: dict[str, FailureSpec] = {spec.code: spec for spec in _SPECS}

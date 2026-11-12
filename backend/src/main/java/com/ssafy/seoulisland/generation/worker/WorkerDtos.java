@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.ssafy.seoulisland.generation.GenerationMode;
 import com.ssafy.seoulisland.generation.JobStatus;
 import com.ssafy.seoulisland.generation.JobType;
 import com.ssafy.seoulisland.generation.ValidationStatus;
@@ -53,7 +54,12 @@ public final class WorkerDtos {
             Object shaderConfig, Object materialConfig, Object paletteConfig) {
     }
 
-    /** claim 성공 응답. 큐가 비면 `204 No Content` 라 본문이 없다. */
+    /**
+     * claim 성공 응답. 큐가 비면 `204 No Content` 라 본문이 없다.
+     *
+     * @param generationMode 생성 모드 (LEGACY · GAME_DESIGN · REALISTIC_PHOTO). 서버가 enum 으로 정한 값만 나간다.
+     *                       예전 worker 는 무시해도 된다 (지금은 모든 모드가 같은 파이프라인).
+     */
     public record ClaimResponse(
             UUID jobId,
             String leaseToken,
@@ -62,6 +68,7 @@ public final class WorkerDtos {
             String modelName,
             String modelVersion,
             int attemptCount,
+            GenerationMode generationMode,
             ClaimedTemplate vehicleTemplate,
             ClaimedStyle styleProfile,
             List<ClaimedInput> inputs,

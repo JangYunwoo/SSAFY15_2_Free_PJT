@@ -145,6 +145,7 @@ public class WorkerJobService {
                 job.getModelName(),
                 job.getModelVersion(),
                 job.getAttemptCount(),
+                job.getGenerationMode(),
                 template(job.getVehicleTemplate()),
                 style(job.getStyleProfile()),
                 inputs(job),
@@ -259,7 +260,7 @@ public class WorkerJobService {
                 .orElseGet(() -> artifacts.save(new GenerationArtifact(job, model, thumbnail, artifactExpiresAt)));
         artifact.markValidated(
                 report.passed() ? ValidationStatus.PASSED : ValidationStatus.FAILED,
-                reportJson(report, request),
+                reportJson(report, request, job),
                 request.polygonCount(), (long) glb.length,
                 request.widthM(), request.heightM(), request.lengthM());
 
@@ -386,7 +387,7 @@ public class WorkerJobService {
         }
     }
 
-    private String reportJson(GlbValidator.Report report, CompleteRequest request) {
+    private String reportJson(GlbValidator.Report report, CompleteRequest request, GenerationJob job) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("passed", report.passed());
         body.put("checked", report.checked());
@@ -402,7 +403,11 @@ public class WorkerJobService {
                 "heightM", request.heightM(),
                 "lengthM", request.lengthM()));
         // 모델·설정·입력 계보. 나중에 "이 차가 어떻게 만들어졌나"를 설명할 수 있어야 한다.
-        body.put("generation", request.metadata() == null ? Map.of() : request.metadata());
+        // 생성 모드는 서버가 작업에 못 박은 값이 정본이다 (worker 가 다른 값을 적어 보내도 덮어쓴다).
+        Map<String, Object> lineage = new LinkedHashMap<>(request.metadata() == null ? Map.of() : request.metadata());
+        lineage.put("generationMode", job.getGenerationMode().name());
+        body.put("generationMode", job.getGenerationMode().name());
+        body.put("generation", lineage);
         return json.writeValueAsString(body);
     }
 

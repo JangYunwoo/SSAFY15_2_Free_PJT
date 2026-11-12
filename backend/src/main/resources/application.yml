@@ -509,6 +509,14 @@ app:
     # AI 제작 카드에 적는 예상 시간 (안내 문구용, 진행률 아님)
     estimated-time: ${VEHICLE_CREATION_ESTIMATED_TIME:60s}
 
+  # AI 자동차 2단계 베타: "게임 디자인" · "실사 자동차" 두 모드 (지금은 둘 다 기존 Hunyuan 파이프라인)
+  #  enabled=false 면 모두 예전 화면 · API. true 여도 player-ids 에 든 플레이어만 (비우면 아무도 아님, 관리자 자동 허용 없음)
+  #  롤백: VEHICLE_AI_V2_ENABLED=false + 재시작. 이미 만든 작업의 generation_mode 는 그대로 남는다
+  vehicle-ai-v2:
+    enabled: ${VEHICLE_AI_V2_ENABLED:false}
+    # 쉼표로 나눈 플레이어 UUID
+    player-ids: ${VEHICLE_AI_V2_PLAYER_IDS:}
+
   vehicle-customization:
     # 사진 분석 작업 timeout 회수 주기 (밀리초). QUEUED 15분·lease 120초 기준은 shared contract.v1.json 에서 읽는다
     recovery-interval-ms: ${VEHICLE_IMAGE_RECOVERY_INTERVAL_MS:15000}

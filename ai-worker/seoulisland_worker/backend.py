@@ -115,6 +115,14 @@ class JobInput:
         )
 
 
+#: Generation modes this worker understands (AI 자동차 2단계). The backend
+#: owns the value (`generation_jobs.generation_mode`); every mode still runs
+#: the same Hunyuan pipeline — the field only marks the path a later stage
+#: will route to a different model.
+GENERATION_MODES: tuple[str, ...] = ("LEGACY", "GAME_DESIGN", "REALISTIC_PHOTO")
+DEFAULT_GENERATION_MODE = "LEGACY"
+
+
 @dataclass(frozen=True)
 class ClaimedJob:
     """A job this worker now holds a lease on."""
@@ -137,6 +145,10 @@ class ClaimedJob:
     lod_upload: UploadTicket | None = None
     #: Operator content metadata (species code, prompt, display length…).
     content: dict[str, Any] = field(default_factory=dict)
+    #: `generationMode` in the claim. Old backends send none → LEGACY. An
+    #: unknown value is kept as-is (parsing never fails, so the lease can be
+    #: answered) and rejected by `require_known_mode` before any work runs.
+    generation_mode: str = DEFAULT_GENERATION_MODE
 
     @classmethod
     def from_json(cls, raw: dict[str, Any]) -> "ClaimedJob":
@@ -157,11 +169,26 @@ class ClaimedJob:
             profile=dict(raw.get("profile") or {}),
             lod_upload=UploadTicket.from_json(upload["lod"]) if upload.get("lod") else None,
             content=dict(raw.get("content") or {}),
+            generation_mode=_mode(raw.get("generationMode")),
         )
+
+    @property
+    def mode_known(self) -> bool:
+        return self.generation_mode in GENERATION_MODES
 
     @property
     def profile_code(self) -> str:
         return str(self.profile.get("code") or ("FISH" if self.job_type == "IMAGE_TO_FISH" else "VEHICLE"))
+
+
+def _mode(raw: Any) -> str:
+    """Claim value → mode name. Missing/blank → LEGACY; anything else is kept
+    (trimmed, capped) so the contract error can name it without echoing an
+    unbounded string into the log."""
+    if raw is None:
+        return DEFAULT_GENERATION_MODE
+    value = str(raw).strip()
+    return value[:40] if value else DEFAULT_GENERATION_MODE
 
 
 class BackendClient:
@@ -285,9 +312,10 @@ class BackendClient:
         job = ClaimedJob.from_json(payload)
         self._lease_token = job.lease_token
         LOGGER.info(
-            "claimed job %s (type=%s model=%s/%s attempt=%d lease=%s)",
+            "claimed job %s (type=%s mode=%s model=%s/%s attempt=%d lease=%s)",
             job.job_id,
             job.job_type,
+            job.generation_mode,
             job.model_name,
             job.model_version,
             job.attempt_count,
