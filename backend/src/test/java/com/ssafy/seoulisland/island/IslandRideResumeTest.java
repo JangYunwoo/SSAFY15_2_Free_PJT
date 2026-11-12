@@ -186,6 +186,35 @@ class IslandRideResumeTest {
     }
 
     @Test
+    @DisplayName("위치 묶음(hello.stateMs)은 다시 붙은 접속의 hello 를 따른다 — 실행기로 다시 붙으면 2 tick 마다, 화면으로 다시 열면 매 tick")
+    void 다시_붙으면_위치_묶음도_새_hello() {
+        Member mover = new Member(10, 10);
+        Member runner = new Member(this.island, 11, 10, new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "agent" + seq),
+                Map.of("stateMs", 200));
+        island.disconnect(runner.sessionId);
+        Member runnerAgain = new Member(runner, 11, 10, Map.of("stateMs", 200));
+        assertThat(runnerAgain.id).isEqualTo(runner.id);
+        ticks(1);
+        long before = runnerAgain.count("state");
+        for (int i = 1; i <= 6; i++) {
+            mover.send(Map.of("t", "move", "x", 10 + i, "y", 0, "z", 10, "yaw", 0, "a", "walk", "pl", "world"));
+            ticks(1);
+        }
+        assertThat(runnerAgain.count("state") - before).as("실행기로 다시 붙음: 2 tick 마다").isEqualTo(3);
+
+        island.disconnect(runnerAgain.sessionId);
+        Member browser = new Member(runner, 11, 10, Map.of());
+        assertThat(browser.id).isEqualTo(runner.id);
+        ticks(1);
+        before = browser.count("state");
+        for (int i = 1; i <= 6; i++) {
+            mover.send(Map.of("t", "move", "x", 20 + i, "y", 0, "z", 10, "yaw", 0, "a", "walk", "pl", "world"));
+            ticks(1);
+        }
+        assertThat(browser.count("state") - before).as("화면으로 다시 열면 예전처럼 매 tick (설정 누수 없음)").isEqualTo(6);
+    }
+
+    @Test
     @DisplayName("낚시 중계 건너뛰기(hello.skip)는 다시 붙은 접속의 hello 를 따른다 — 실행기로 다시 붙으면 계속 빼고, 화면으로 다시 붙으면 다시 받는다")
     void 다시_붙으면_낚시_건너뛰기도_새_hello() {
         Member angler = new Member(10, 10);
