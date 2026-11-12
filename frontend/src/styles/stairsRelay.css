@@ -1,0 +1,36 @@
+/* 63빌딩 계단 이어달리기 (stairsRelay.js): 대기실 · 위쪽 팀 진행 막대 · 주자 이름표 · 지금 할 일 */
+.sr-lobby, .sr-result { max-width: 640px; }
+.sr-lobby .btn-row, .sr-result .btn-row { flex-wrap: wrap; }
+.sr-note { opacity: 0.8; font-size: 0.9em; }
+.sr-error { color: #d23a4a; font-weight: 700; }
+.sr-wait { font-weight: 700; }
+.sr-reward { font-weight: 800; color: #b07a00; }
+.sr-rooms { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 6px; max-height: 200px; overflow: auto; }
+.sr-rooms li { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: space-between; padding: 6px 8px; border-radius: 10px; background: rgba(255, 255, 255, 0.55); }
+.sr-rooms li.sr-empty { justify-content: center; opacity: 0.7; }
+.sr-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0; }
+.sr-team { border: 3px solid var(--team); border-radius: 12px; padding: 6px 10px; background: rgba(255, 255, 255, 0.6); }
+.sr-team.mine { box-shadow: 0 0 0 3px rgba(255, 225, 79, 0.7); }
+.sr-team h3 { margin: 0 0 4px; color: var(--team); font-size: 1em; }
+.sr-team ol { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 3px; text-align: left; }
+.sr-team li.bot { opacity: 0.6; }
+.sr-team li.me { font-weight: 800; }
+@media (max-width: 560px) { .sr-teams { grid-template-columns: 1fr; } }
+
+/* 경기 화면 */
+.sr-race { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); width: min(560px, calc(100% - 32px)); display: grid; gap: 5px; pointer-events: none;
+  padding: 8px 12px; border-radius: 14px; background: rgba(20, 24, 40, 0.55); color: #fff; font-weight: 700; }
+.sr-row { display: grid; grid-template-columns: 64px 1fr 44px; gap: 8px; align-items: center; font-size: 0.85em; }
+.sr-row.me span { color: #ffe14f; }
+.sr-bar { position: relative; height: 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.25); overflow: hidden; }
+.sr-bar i { position: absolute; inset: 0 auto 0 0; background: var(--team); border-radius: 6px; transition: width 0.15s linear; }
+.sr-bar b { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; opacity: 0.9; }
+.sr-row em { font-style: normal; text-align: right; }
+.sr-status { position: absolute; top: 140px; left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.85);
+  color: #2a2a2e; font-weight: 800; pointer-events: none; white-space: nowrap; max-width: calc(100% - 32px); overflow: hidden; text-overflow: ellipsis; }
+.sr-status.go { background: #ffe14f; animation: sr-pulse 0.9s ease-in-out infinite alternate; }
+@keyframes sr-pulse { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.06); } }
+.sr-names { position: absolute; inset: 0; pointer-events: none; }
+.sr-name { position: absolute; transform: translate(-50%, -100%); padding: 2px 8px; border-radius: 999px; background: var(--team); color: #fff; font-size: 0.75em; font-weight: 800; white-space: nowrap; }
+.sr-name.me { box-shadow: 0 0 0 2px #ffe14f; }
+.sr-name.bot { opacity: 0.85; }

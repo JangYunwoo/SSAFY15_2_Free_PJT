@@ -796,6 +796,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         r.skipFishing = skips(m.path("skip"), "fishing");
         r.skipRoster = skips(m.path("skip"), "roster");
         r.skipTram = skips(m.path("skip"), "tram");
+        r.stateEvery = stateEveryOf(m.path("stateMs"));
         if (r.member != null) {
             r.tabId = tabKey(m);
         }
@@ -970,6 +971,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         old.skipFishing = fresh.skipFishing; // 받지 않을 사건도 접속(hello)마다 다시 정한다
         old.skipRoster = fresh.skipRoster;
         old.skipTram = fresh.skipTram;
+        old.stateEvery = fresh.stateEvery; // 위치 묶음 주기도 새 접속의 hello 대로 (화면으로 다시 열면 0.1초)
         old.swaps = m.path("swap").asBoolean(false);
         riderVisibility(old, m.path("riderHidden").asBoolean(false));
         helloPose(old, m);
@@ -2231,6 +2233,26 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
     }
 
+    /** hello.stateMs → 위치 state 묶음 주기(tick). 200 만 2 (시민 실행기), 그 밖 · 없음 · 잘못된 값은 1 (예전 그대로) */
+    static int stateEveryOf(JsonNode stateMs) {
+        return stateMs != null && stateMs.isIntegralNumber() && stateMs.asInt() == 200 ? 2 : 1;
+    }
+
+    /** 이 tick 이 그 접속의 위치 state 차례인가. 짧은 번호로 나눠 접속들이 같은 tick 에 몰리지 않게 */
+    static boolean stateTurn(long now, int sid, int every) {
+        return every <= 1 || Math.floorMod(now + sid, every) == 0;
+    }
+
+    /** 지난 차례 뒤(이번 tick 포함 every 개 tick) 중간 거리 차례가 있었나 — 묶어 보내도 중간 거리 2Hz 를 지킨다 */
+    static boolean midDue(long now, int aoiPhase, int every) {
+        for (int k = 0; k < Math.max(1, every); k++) {
+            if ((now - k + aoiPhase) % MID_EVERY == 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** hello.skip 배열에 그 사건 이름이 있나 (배열이 아니거나 없으면 false) */
     private static boolean skips(JsonNode skip, String type) {
         if (skip == null || !skip.isArray()) {
@@ -2476,8 +2498,11 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         if (out == null) {
             return;
         }
+        if (!stateTurn(now, to.sid, to.stateEvery)) {
+            return; // 묶음 차례가 아님 (시민 실행기 0.2초): 만들지 않는다 — 보낸 값 · 보낸 tick 이 그대로라 다음 차례에 그동안 바뀐 칸이 다 간다
+        }
         aoi.around(to, set);
-        boolean midTurn = (now + to.aoiPhase) % MID_EVERY == 0;
+        boolean midTurn = midDue(now, to.aoiPhase, to.stateEvery);
         boolean resync = to.aoiResync;
         to.aoiResync = false;
         Map<Resident, Long> sent = to.aoiSent;
