@@ -65,6 +65,11 @@ class IslandProtoV2Test {
 
         /** v: 1 (JSON) · 2 (바이너리) · 3 (바이너리 + 보낸 시각 ts) */
         Guest(double x, double z, int v) throws Exception {
+            this(x, z, v, Map.of());
+        }
+
+        /** hello 에 더 넣을 값 (예: stateMs) */
+        Guest(double x, double z, int v, Map<String, Object> extraHello) throws Exception {
             this.v = v;
             this.v2 = v >= 2;
             WebSocketSession s = mock(WebSocketSession.class);
@@ -99,6 +104,7 @@ class IslandProtoV2Test {
             if (v2) {
                 hello.put("v", v);
             }
+            hello.putAll(extraHello);
             island.receive(sessionId, mapper.valueToTree(hello));
             welcome = got.stream().filter(m -> "welcome".equals(m.path("t").stringValue())).findFirst().orElseThrow();
             id = welcome.path("you").stringValue();
@@ -493,5 +499,175 @@ class IslandProtoV2Test {
         @SuppressWarnings("unchecked")
         Map<String, Resident> all = (Map<String, Resident>) f.get(island);
         return all.get(g.sessionId);
+    }
+
+    // ---------- 시민 실행기 위치 묶음 (hello.stateMs: 200 → 0.2초마다) ----------
+
+    static double num(Map<String, Object> p, String k) {
+        return ((Number) p.get(k)).doubleValue();
+    }
+
+    @Test
+    @DisplayName("묶음: 실행기는 2 tick 마다 받고 브라우저는 그대로 매 tick, 끝 상태는 서버 · 브라우저와 같다")
+    void 묶음_주기와_끝_상태() throws Exception {
+        Guest browser = new Guest(0, 0, 2);
+        Guest runner = new Guest(1, 0, 2, Map.of("stateMs", 200));
+        Guest mover = new Guest(5, 0, true);
+        ticks(2);
+        int b0 = browser.frames.size(), r0 = runner.frames.size();
+        for (int i = 1; i <= 10; i++) {
+            mover.moveBinary(5 + i * 0.5, 0, i * 0.25, 0.1 * i);
+            ticks(1);
+        }
+        assertThat(browser.frames.size() - b0).as("브라우저 매 tick").isEqualTo(10);
+        assertThat(runner.frames.size() - r0).as("실행기 2 tick 마다").isEqualTo(5);
+        ticks(1); // 마지막 이동이 건너뛴 tick 이었으면 다음 차례에
+        Map<String, Object> r = runner.lastOf(mover), b = browser.lastOf(mover);
+        assertThat(num(r, "x")).isCloseTo(10.0, within(0.02));
+        assertThat(num(r, "z")).isCloseTo(2.5, within(0.02));
+        assertThat(num(r, "x")).isEqualTo(num(b, "x"));
+        assertThat(num(r, "z")).isEqualTo(num(b, "z"));
+        assertThat(num(r, "yaw")).isEqualTo(num(b, "yaw"));
+    }
+
+    @Test
+    @DisplayName("묶음: 건너뛴 tick 에만 바뀐 칸(방향 · 자리)도 다음 묶음에 간다 — 보낸 값 기준이 실제로 보낸 값과 같다")
+    void 건너뛴_tick_변경분() throws Exception {
+        Guest runner = new Guest(0, 0, 2, Map.of("stateMs", 200));
+        Guest browser = new Guest(0, 1, 2);
+        Guest mover = new Guest(5, 0, true);
+        ticks(3);
+        boolean skippedFound = false;
+        for (int i = 0; i < 4 && !skippedFound; i++) {
+            int before = runner.frames.size();
+            mover.moveBinary(6 + i, 0, 1, 0.5 + i);
+            ticks(1);
+            if (runner.frames.size() == before) {
+                skippedFound = true;
+                ticks(1); // 다음 차례 (그사이 움직임 없음)
+                assertThat(runner.frames.size()).as("다음 차례에 한 묶음").isEqualTo(before + 1);
+                Map<String, Object> got = runner.lastOf(mover), seen = browser.lastOf(mover);
+                assertThat(num(got, "x")).isCloseTo(6 + i, within(0.02));
+                assertThat(num(got, "yaw")).isEqualTo(num(seen, "yaw"));
+            }
+        }
+        assertThat(skippedFound).isTrue();
+        // 방향만 건너뛴 tick 에 바꾸고 → 다음 차례에는 자리도 바뀜: 둘 다 반영 (브라우저가 본 값과 같음)
+        for (int i = 0; i < 4; i++) {
+            int before = runner.frames.size();
+            mover.moveBinary(20, 0, 1, 2.0 + i * 0.3);
+            ticks(1);
+            if (runner.frames.size() == before) {
+                mover.moveBinary(21, 0, 1, 2.0 + i * 0.3);
+                ticks(1);
+                Map<String, Object> got = runner.lastOf(mover), seen = browser.lastOf(mover);
+                assertThat(num(got, "x")).isCloseTo(21, within(0.02));
+                assertThat(num(got, "yaw")).isEqualTo(num(seen, "yaw"));
+                assertThat(num(got, "z")).isEqualTo(num(seen, "z"));
+                return;
+            }
+        }
+        throw new AssertionError("건너뛴 tick 을 찾지 못함");
+    }
+
+    @Test
+    @DisplayName("묶음: 범위 밖 → 안 들어오면 다음 차례에 전체 자세, 나가면 마지막 자세 한 번, 장소 사건 · 퇴장은 빠지지 않음")
+    void 등장_이탈_장소_퇴장() throws Exception {
+        Guest runner = new Guest(0, 0, 2, Map.of("stateMs", 200));
+        Guest browser = new Guest(0, 1, 2);
+        Guest far = new Guest(400, 0, true);
+        ticks(4);
+        far.moveBinary(10, 0, 0, 0.3); // 범위 안으로
+        ticks(2);
+        assertThat(runner.lastOf(far)).as("들어오면 다음 차례에 전체 자세").isNotNull();
+        assertThat(num(runner.lastOf(far), "x")).isCloseTo(10, within(0.02));
+        far.moveJson(12, 0, "shop:cafe"); // 장소 바뀜: pl 사건 + 자세
+        ticks(2);
+        assertThat(runner.placeOf.get(far.id)).isEqualTo("shop:cafe");
+        assertThat(num(runner.lastOf(far), "x")).isCloseTo(12, within(0.02));
+        far.moveJson(12, 0, "world"); // 다시 밖(범위 안)으로
+        ticks(2);
+        assertThat(runner.placeOf.get(far.id)).isEqualTo("world");
+        far.moveBinary(400, 0, 0, 0.3); // 걸어서 범위 밖으로: 마지막 자세 한 번
+        ticks(2);
+        assertThat(num(runner.lastOf(far), "x")).isCloseTo(400, within(0.02));
+        assertThat(runner.placeOf.get(far.id)).isEqualTo(browser.placeOf.get(far.id));
+        assertThat(num(runner.lastOf(far), "x")).isEqualTo(num(browser.lastOf(far), "x"));
+        int seen = runner.statesOf(far).size();
+        ticks(6);
+        assertThat(runner.statesOf(far)).as("범위 밖이면 더 안 감").hasSize(seen);
+        island.receive(far.sessionId, mapper.valueToTree(Map.of("t", "bye")));
+        assertThat(runner.got).as("퇴장은 tick 을 기다리지 않는 사건").anyMatch(m -> "leave".equals(m.path("t").stringValue())
+                && far.id.equals(m.path("id").stringValue()));
+    }
+
+    @Test
+    @DisplayName("묶음: 중간 거리 주민도 브라우저와 같은 빈도 (묶음 차례와 엇갈려도 0.5초마다 유지)")
+    void 중간_거리_주기() throws Exception {
+        Guest runner = new Guest(0, 0, 2, Map.of("stateMs", 200));
+        Guest browser = new Guest(0, 0.5, 2);
+        Guest mid = new Guest(150, 0, true);
+        ticks(3);
+        int r0 = runner.statesOf(mid).size(), b0 = browser.statesOf(mid).size();
+        for (int i = 1; i <= 40; i++) {
+            mid.moveBinary(150 + i * 0.1, 0, 0, 0);
+            ticks(1);
+        }
+        int r = runner.statesOf(mid).size() - r0, b = browser.statesOf(mid).size() - b0;
+        assertThat(b).isBetween(7, 9);
+        assertThat(r).as("4초에 약 8번 (브라우저와 같은 빈도)").isBetween(7, 9);
+    }
+
+    @Test
+    @DisplayName("묶음 옵션: 200(정수) 만. 없음 · 문자열 · 다른 수 · 음수 · 소수 · null 이면 예전처럼 매 tick")
+    void 잘못된_옵션은_예전대로() throws Exception {
+        List<Object> bad = new ArrayList<>(java.util.Arrays.asList("200", 150, 100, 0, -200, 400, 200.5, true));
+        Guest mover = new Guest(5, 0, true);
+        List<Guest> guests = new ArrayList<>();
+        for (Object v : bad) {
+            guests.add(new Guest(0, 1, 2, Map.of("stateMs", v)));
+        }
+        Map<String, Object> nullHello = new HashMap<>();
+        nullHello.put("stateMs", null);
+        guests.add(new Guest(0, 2, 2, nullHello));
+        ticks(2);
+        int[] before = guests.stream().mapToInt(g -> g.frames.size()).toArray();
+        for (int i = 1; i <= 6; i++) {
+            mover.moveBinary(5 + i, 0, 0, 0);
+            ticks(1);
+        }
+        for (int k = 0; k < guests.size(); k++) {
+            assertThat(guests.get(k).frames.size() - before[k]).as("옵션 " + k).isEqualTo(6);
+        }
+        assertThat(Island.stateEveryOf(mapper.valueToTree(200))).isEqualTo(2);
+        assertThat(Island.stateEveryOf(null)).isEqualTo(1);
+        assertThat(Island.stateEveryOf(mapper.valueToTree("200"))).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("묶음 차례는 접속마다 나뉜다 (짧은 번호 홀짝) — 한 tick 에 몰아 보내지 않음 · 중간 차례 판정 단위")
+    void 차례_분산() throws Exception {
+        Guest a = new Guest(0, 0, 2, Map.of("stateMs", 200));
+        Guest b = new Guest(0, 1, 2, Map.of("stateMs", 200));
+        Guest mover = new Guest(5, 0, true);
+        ticks(2);
+        List<Integer> aTicks = new ArrayList<>(), bTicks = new ArrayList<>();
+        for (int i = 1; i <= 8; i++) {
+            int fa = a.frames.size(), fb = b.frames.size();
+            mover.moveBinary(5 + i, 0, 0, 0);
+            ticks(1);
+            if (a.frames.size() > fa) aTicks.add(i);
+            if (b.frames.size() > fb) bTicks.add(i);
+        }
+        assertThat(aTicks).hasSize(4);
+        assertThat(bTicks).hasSize(4);
+        assertThat(aTicks).as("홀짝이 다른 두 접속은 서로 다른 tick").doesNotContainAnyElementsOf(bTicks);
+        assertThat(Island.stateTurn(10, 3, 1)).isTrue();
+        assertThat(Island.stateTurn(10, 3, 2)).isFalse();
+        assertThat(Island.stateTurn(11, 3, 2)).isTrue();
+        assertThat(Island.midDue(10, 0, 1)).isTrue();
+        assertThat(Island.midDue(11, 0, 1)).isFalse();
+        assertThat(Island.midDue(11, 0, 2)).as("지난 tick(10)이 중간 차례").isTrue();
+        assertThat(Island.midDue(12, 0, 2)).isFalse();
     }
 }
