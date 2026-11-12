@@ -208,8 +208,10 @@ test('4-1. 실행 분리 구조: 관찰자의 API 는 쓰기 요청을 던진다
   }
   for (const file of ['shadow.mjs', 'local-model.mjs']) {
     const imports = importsOf(file);
-    assert.ok(imports.every((m) => ['node:crypto', './home-planner.mjs', './local-model.mjs'].includes(m)), `${file} imports: ${imports}`);
+    assert.ok(imports.every((m) => ['node:crypto', './home-planner.mjs', './local-model.mjs', './model-link.mjs'].includes(m)), `${file} imports: ${imports}`);
   }
+  // 로컬 Qwen 연결: 연결 관리자는 순수 백오프 계산만 가져온다 (실행기 · 게임 API 없음)
+  assert.deepEqual(importsOf('model-link.mjs'), ['../core/rate-gate.mjs']);
 });
 
 // ---------- 7 ~ 10. 실패 → 규칙 유지 ----------
@@ -231,7 +233,8 @@ for (const [n, title, answer, code] of [
     assert.equal(r.ai.code, code);
     assert.deepEqual(r.fallback, { used: true, code });
     assert.equal(r.executedPolicy, 'RULE');
-    assert.equal(model.calls, 2, '구조 오류 · 호출 실패는 2단계와 같이 1번만 더 묻는다');
+    // 로컬 Qwen 연결: 타임아웃은 연결 끊김으로 보고 같은 판단에서 다시 묻지 않는다 (긴 타임아웃을 두 번 기다리지 않음)
+    assert.equal(model.calls, code === 'MODEL_TIMEOUT' ? 1 : 2, '구조 오류 · 모델 오류는 2단계와 같이 1번만 더, 타임아웃은 다시 묻지 않는다');
     assert.deepEqual(server.writes(), []);
   });
 }

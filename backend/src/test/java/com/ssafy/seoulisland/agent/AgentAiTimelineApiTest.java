@@ -141,6 +141,30 @@ class AgentAiTimelineApiTest {
     }
 
     @Test
+    @DisplayName("로컬 Qwen 연결: 판단 기록의 모델 연결 상태(link)가 정해진 칸만 저장되고 타임라인 modelLink 로 보인다 · 옛 기록은 null")
+    @SuppressWarnings("unchecked")
+    void 모델_연결_상태() {
+        String a = agent("타임모델");
+        UUID id = player(a);
+        Map<String, Object> body = new java.util.LinkedHashMap<>(Map.of("v", "ai-citizen-shadow-v1", "correlationId", UUID.randomUUID().toString(),
+                "executedPolicy", "RULE", "aiExecuted", false, "coins", 1500, "shortfall", 500, "worldStateVersion", 19,
+                "rule", Map.of("pick", "fishing", "action", "WORK"),
+                "ai", Map.of("action", "WORK", "arguments", Map.of("activity", "fishing"), "reasonSummary", "부족한 돈 500을 번다", "valid", true)));
+        body.put("link", Map.of("transport", "RELAY", "state", "AVAILABLE", "resumed", true, "downMs", 560340, "skippedWhileDown", 5,
+                "staleDiscarded", 0, "secret", "버린다"));
+        Map<String, Object> clean = AgentShadowRecord.sanitize(body);
+        assertThat((Map<String, Object>) clean.get("link")).containsEntry("transport", "RELAY").containsEntry("state", "AVAILABLE")
+                .containsEntry("resumed", true).containsEntry("downMs", 560340L).containsEntry("skippedWhileDown", 5L).doesNotContainKey("secret");
+        String json = "\"link\":{\"transport\":\"RELAY\",\"state\":\"AVAILABLE\",\"resumed\":true,\"downMs\":560340,\"skippedWhileDown\":5,\"failureCode\":null,\"staleDiscarded\":0}";
+        decision(id, "RULE", Instant.now().minusSeconds(60), json);
+        decision(id, "RULE", Instant.now().minusSeconds(120), null);
+        List<Map<String, Object>> list = items(get(id, "?order=desc", admin()));
+        assertThat((Map<String, Object>) list.get(0).get("modelLink")).containsEntry("state", "AVAILABLE").containsEntry("resumed", true)
+                .containsEntry("skippedWhileDown", 5);
+        assertThat(list.get(1).get("modelLink")).isNull();
+    }
+
+    @Test
     @DisplayName("관리자만 · 에이전트만 · 정해진 값만: 비관리자 403, 에이전트 아님 404, 잘못된 필터 400")
     void 권한과_검증() {
         String a = agent("타임권한");
