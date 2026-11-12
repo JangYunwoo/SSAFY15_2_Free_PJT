@@ -30,8 +30,10 @@ public class BattleStore {
     static boolean engaged(BattleMatch.Fighter p){return p.telemetry.firstWeaponAt!=null||p.telemetry.shotsFired>0||p.damage>0||p.kills>0;}
     static Row rowOf(BattleMatch.Fighter p){return new Row(p.id,Math.max(1,p.placement),p.kills,Math.round(p.damage),p.survived,p.left,engaged(p));}
     /** elapsedSeconds = 서버가 센 경기 초 (match.elapsed), endReason = 서버가 정한 끝난 이유 (match.endReason) */
-    public record Result(UUID id,List<Row> rows,double elapsedSeconds,String endReason) {
+    /** simulated = 사람이 안 와서 에이전트끼리 돌린 가상 경기 (경험치 · 냥 절반, 시즌 순위 제외) */
+    public record Result(UUID id,List<Row> rows,double elapsedSeconds,String endReason,boolean simulated) {
         public Result { rows=List.copyOf(rows); }
+        public Result(UUID id,List<Row> rows,double elapsedSeconds,String endReason){this(id,rows,elapsedSeconds,endReason,false);}
         public Result(UUID id,List<Row> rows){this(id,rows,0,null);}
     }
     static Start startOf(BattleMatch match){
@@ -150,12 +152,20 @@ public class BattleStore {
         for(Row p:match.rows()){
             db.sql("INSERT INTO battle_results(match_id,player_id,placement,kills,damage,survived,left_match,engaged) VALUES(:m,:p,:rank,:kills,:damage,:time,:left,:engaged) ON CONFLICT DO NOTHING")
               .param("m",match.id()).param("p",p.playerId()).param("rank",p.placement()).param("kills",p.kills()).param("damage",p.damage()).param("time",p.survived()).param("left",p.left()).param("engaged",p.engaged()).update();
-            if(gameXp!=null)gameXp.grant(BattleXp.award(match.id(),p,match.rows().size()));
+            if(gameXp!=null)gameXp.grant(match.simulated()?BattleXp.simulated(match.id(),p,match.rows().size()):BattleXp.award(match.id(),p,match.rows().size()));
         }
         db.sql("UPDATE battle_matches SET status='finished',finished_at=now(),elapsed_seconds=:elapsed,end_reason=:reason WHERE id=:id")
           .param("id",match.id()).param("elapsed",match.elapsedSeconds()).param("reason",match.endReason()).update();
         // 13번 7장: 확정된(finished) 경기만 순위 코인 — 같은 트랜잭션 · 경기 행 잠금 뒤 (두 번 확정돼도 위에서 돌아감)
-        if(rewards!=null)rewards.pay(match.id(),match.rows());
+        if(rewards!=null)rewards.pay(match.id(),match.rows(),match.simulated());
+    }
+    /** 에이전트끼리 가상 경기: 경기 행을 simulated 로 만들고 보통 끝난 경기와 같은 길로 결과 · 경험치 · 냥 (절반) */
+    @Transactional
+    public void simulatedSnapshot(Result match,String gameMode){
+        BattleMatch.require(match.simulated(),"가상 경기만 저장해요");
+        db.sql("INSERT INTO battle_matches(id,rule_version,server_run_id,status,game_mode,humans,simulated) VALUES(:id,:v,:run,'playing',:mode,0,true)")
+          .param("id",match.id()).param("v",BattleRules.DATA.path("version").asText()).param("run",runId).param("mode",gameMode).update();
+        finishedSnapshot(match);
     }
     /** 봇 연습 경기 결과: 사람 줄만, 같은 경기는 한 번만. 경험치 · 시즌 점수 · 냥은 없다 */
     @Transactional

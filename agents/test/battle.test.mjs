@@ -48,7 +48,28 @@ test('상주: 앉아서 기다리다 사람이 와 시작 → 경기 → 끝 →
   assert.equal(r.candidate(), null, '바로 또 가지 않고 순환');
 });
 
-test('사람이 8분 안에 안 오면 일어나 다른 콘텐츠로 · 사람에게 자리를 비켜 주면(204) 경기 없이 끝', async () => {
+test('사람 없이 서버가 에이전트끼리 가상 경기를 돌리면 그 결과로 한 판 · 사람이 있으면 12분이 지나도 기다린다', async () => {
+  let t = 0;
+  const sim = async (method, path) => path.endsWith('/me')
+    ? { ok: true, status: 200, json: { phase: 'finished', simulated: true, placement: 1, kills: 3 } }
+    : path.endsWith('/seat') ? { ok: true, json: { phase: 'waiting', humans: 0, agents: 3 } } : { ok: true, json: {} };
+  const r = new BattleResident({ card: {}, api: sim, sleep: async (ms) => { t += ms; }, now: () => t, rng: () => 0.5 });
+  const res = await r.session(fakeLife().life);
+  assert.equal(res.count, 1);
+  assert.match(res.summary, /에이전트끼리 한 판 1등/);
+  t = 0;
+  let polls = 0;
+  const human = async (method, path) => {
+    if (path.endsWith('/seat')) return { ok: true, json: { phase: 'waiting', humans: 0, agents: 1 } };
+    if (path.endsWith('/me')) return ++polls < 300 ? { ok: true, status: 200, json: { phase: 'waiting', humans: 1 } } : { ok: true, status: 200, json: { phase: 'finished', placement: 4, kills: 0 } };
+    return { ok: true, json: {} };
+  };
+  const waited = await new BattleResident({ card: {}, api: human, sleep: async (ms) => { t += ms; }, now: () => t, rng: () => 0.5 }).session(fakeLife().life);
+  assert.ok(t > 12 * 60_000);
+  assert.equal(waited.count, 1);
+});
+
+test('사람이 12분 안에 안 오면 일어나 다른 콘텐츠로 · 사람에게 자리를 비켜 주면(204) 경기 없이 끝', async () => {
   let t = 0;
   const a = new BattleResident({ card: {}, api: server([]).api, sleep: async (ms) => { t += ms; }, now: () => t, rng: () => 0.5 });
   const waited = await a.session(fakeLife().life);

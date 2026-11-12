@@ -40,6 +40,13 @@ public final class BattleXp {
         return new Award(SOURCE, id, p.playerId(), GAME, outcome, xp, null, seasonScore(p, participants), seconds);
     }
 
+    /** 에이전트끼리 가상 경기: 경험치 절반 · 시즌 점수 없음 · 출처 {@value #SIMULATED} (시즌 순위에서 뺀다) */
+    public static final String SIMULATED = "BATTLE_SIM";
+    public static Award simulated(UUID matchId, BattleStore.Row p, int participants) {
+        Award a = award(matchId, p, participants);
+        return new Award(SIMULATED, a.sourceId(), a.playerId(), a.gameId(), a.outcome(), a.xp() / 2, a.reason(), null, a.seconds());
+    }
+
     /** 시즌 점수: (참가자 - 순위 + 1) × 100 + 처치 × 50 + 생존 초(최대 600). */
     public static int seasonScore(BattleStore.Row p, int participants) {
         return Math.max(0, participants - p.placement() + 1) * 100 + p.kills() * 50 + (int) Math.min(600, p.survived());

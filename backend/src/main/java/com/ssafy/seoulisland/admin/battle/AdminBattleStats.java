@@ -42,7 +42,7 @@ public class AdminBattleStats {
                   FROM battle_matches bm
                   LEFT JOIN LATERAL (SELECT count(*)::int AS n, max(survived) AS mx
                                        FROM battle_results WHERE match_id = bm.id) r ON true
-                 WHERE bm.status IN ('finished', 'aborted')
+                 WHERE bm.status IN ('finished', 'aborted') AND NOT bm.simulated
                    AND COALESCE(bm.finished_at, bm.started_at) >= now() - make_interval(days => :days)
             ), f AS (
                 SELECT * FROM m WHERE status = 'finished' AND elapsed IS NOT NULL
