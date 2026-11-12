@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "generatedAt": "2026-11-12T01:54:46.514Z",
+  "failures": [
+    {
+      "runId": "baseline-run-2",
+      "sampleId": "G-syn-outline",
+      "mode": "GAME_DESIGN",
+      "difficulty": "NORMAL",
+      "expected": "pass",
+      "jobId": "0b85f40c-197c-4633-9dfe-7154d06143ec",
+      "status": "SUCCEEDED",
+      "attempts": 0,
+      "errorCode": null,
+      "errorMessage": null,
+      "kind": "TEMPLATE_FALLBACK",
+      "bodySource": "template",
+      "fallbackReason": "MODEL_QUALITY",
+      "qualityFailures": [
+        "TOO_THIN"
+      ],
+      "viewCheck": {
+        "passed": true,
+        "failures": [],
+        "skipped": "single-view"
+      },
+      "symmetryError": 0.0131
+    }
+  ]
+}

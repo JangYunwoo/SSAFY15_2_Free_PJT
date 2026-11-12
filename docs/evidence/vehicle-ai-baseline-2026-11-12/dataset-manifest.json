@@ -1,0 +1,257 @@
+{
+  "version": 1,
+  "createdAt": "2026-11-12",
+  "model": {
+    "name": "Hunyuan3D-2mv",
+    "version": "hunyuan3d-dit-v2-mv-turbo"
+  },
+  "dataRoot": "저장소 루트 (views 경로는 저장소 기준)",
+  "imagesInGit": "assets/test/hunyuan-10 은 이미 저장소에 있음. 새 이미지는 커밋하지 않음",
+  "previousManifest": "docs/evidence/vehicle-ai-2026-11-08/dataset-manifest.json (형식: {sets, samples:{A,B,C}} — 실행용 배열은 따로)",
+  "target": {
+    "GAME_DESIGN": {
+      "ROUGH": 10,
+      "NORMAL": 10,
+      "DETAILED": 10
+    },
+    "REALISTIC_PHOTO": {
+      "SIMPLE_BACKGROUND": 10,
+      "OUTDOOR": 10,
+      "HARD": 10
+    },
+    "multiViewSets": 10,
+    "failureInputs": 10
+  },
+  "samples": [
+    {
+      "sampleId": "G-syn-colourful",
+      "mode": "GAME_DESIGN",
+      "difficulty": "DETAILED",
+      "views": {
+        "FRONT": "assets/test/hunyuan-10/drawing-colourful.png"
+      },
+      "sha256": {
+        "FRONT": "3056ed8994743c0a64d023110a34ac1782c691fa120007a766246f12f6f556d1"
+      },
+      "viewRole": {
+        "FRONT": "SIDE"
+      },
+      "source": "synthetic",
+      "license": "저장소 테스트 자산 (프로젝트 자체 합성, assets/test/hunyuan-10)",
+      "location": "repo",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": false,
+      "targetIneligibleReason": "합성 벡터 그림 (사람 손그림 아님)",
+      "vehicleType": "hatchback",
+      "note": "색 · 창문 · 문 · 띠가 있는 깔끔한 벡터 옆모습"
+    },
+    {
+      "sampleId": "G-syn-colourful-right",
+      "mode": "GAME_DESIGN",
+      "difficulty": "DETAILED",
+      "views": {
+        "FRONT": "assets/test/hunyuan-10/drawing-colourful-right.png"
+      },
+      "sha256": {
+        "FRONT": "a3f670efe4c6d0c03553bf4611a37c5d355eeafcb46ba146c3eca0d0d2df080f"
+      },
+      "viewRole": {
+        "FRONT": "SIDE"
+      },
+      "source": "synthetic",
+      "license": "저장소 테스트 자산 (프로젝트 자체 합성, assets/test/hunyuan-10)",
+      "location": "repo",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": false,
+      "targetIneligibleReason": "합성 벡터 그림 (사람 손그림 아님)",
+      "vehicleType": "hatchback",
+      "note": "위와 같은 차, 반대 방향"
+    },
+    {
+      "sampleId": "G-syn-outline",
+      "mode": "GAME_DESIGN",
+      "difficulty": "NORMAL",
+      "views": {
+        "FRONT": "assets/test/hunyuan-10/drawing-outline.png"
+      },
+      "sha256": {
+        "FRONT": "8fc88975eea5df841acf0db46736b2aa254a74d6538675be6aab81f55d87e589"
+      },
+      "viewRole": {
+        "FRONT": "SIDE"
+      },
+      "source": "synthetic",
+      "license": "저장소 테스트 자산 (프로젝트 자체 합성, assets/test/hunyuan-10)",
+      "location": "repo",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": false,
+      "targetIneligibleReason": "합성 벡터 그림 (사람 손그림 아님)",
+      "vehicleType": "hatchback",
+      "note": "선만 있는 옆모습 (채색 없음)"
+    },
+    {
+      "sampleId": "G-syn-solid-red",
+      "mode": "GAME_DESIGN",
+      "difficulty": "NORMAL",
+      "views": {
+        "FRONT": "assets/test/hunyuan-10/drawing-solid-red.png"
+      },
+      "sha256": {
+        "FRONT": "b54b87fae077752851d11f5554d67c34a7b05b90739e50994deb4e0016e4be16"
+      },
+      "viewRole": {
+        "FRONT": "SIDE"
+      },
+      "source": "synthetic",
+      "license": "저장소 테스트 자산 (프로젝트 자체 합성, assets/test/hunyuan-10)",
+      "location": "repo",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": false,
+      "targetIneligibleReason": "합성 벡터 그림 (사람 손그림 아님)",
+      "vehicleType": "sedan",
+      "note": "단색 실루엣 + 바퀴"
+    },
+    {
+      "sampleId": "G-syn-solid-red-right",
+      "mode": "GAME_DESIGN",
+      "difficulty": "NORMAL",
+      "views": {
+        "FRONT": "assets/test/hunyuan-10/drawing-solid-red-right.png"
+      },
+      "sha256": {
+        "FRONT": "b9b4e23ace4f6bfc10dfed0cebcaf028f5f2c859e7c7c6aa1a0af3fd41a14451"
+      },
+      "viewRole": {
+        "FRONT": "SIDE"
+      },
+      "source": "synthetic",
+      "license": "저장소 테스트 자산 (프로젝트 자체 합성, assets/test/hunyuan-10)",
+      "location": "repo",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": false,
+      "targetIneligibleReason": "합성 벡터 그림 (사람 손그림 아님)",
+      "vehicleType": "sedan",
+      "note": "위와 같은 차, 반대 방향"
+    },
+    {
+      "sampleId": "P-syn-red-car",
+      "mode": "REALISTIC_PHOTO",
+      "difficulty": "OUTDOOR",
+      "views": {
+        "FRONT": "assets/test/hunyuan-10/photo-red-car.jpg"
+      },
+      "sha256": {
+        "FRONT": "7e388a11794bb2aa17da23d90d903dc233710ae74f1d5cdf4c7b3d9aeea4b5ad"
+      },
+      "viewRole": {
+        "FRONT": "SIDE"
+      },
+      "source": "synthetic",
+      "license": "저장소 테스트 자산 (프로젝트 자체 합성, assets/test/hunyuan-10)",
+      "location": "repo",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": false,
+      "targetIneligibleReason": "합성 일러스트 (실제 카메라 사진 아님)",
+      "vehicleType": "compact",
+      "note": "하늘 · 도로 배경 합성 일러스트"
+    },
+    {
+      "sampleId": "P-syn-yellow-stripe",
+      "mode": "REALISTIC_PHOTO",
+      "difficulty": "OUTDOOR",
+      "views": {
+        "FRONT": "assets/test/hunyuan-10/photo-yellow-stripe.png"
+      },
+      "sha256": {
+        "FRONT": "ec287fb497e993a7fe7e8fada998b3cc2ddb58b5cc87ee0386843263293ccaf3"
+      },
+      "viewRole": {
+        "FRONT": "SIDE"
+      },
+      "source": "synthetic",
+      "license": "저장소 테스트 자산 (프로젝트 자체 합성, assets/test/hunyuan-10)",
+      "location": "repo",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": false,
+      "targetIneligibleReason": "합성 일러스트 (실제 카메라 사진 아님)",
+      "vehicleType": "taxi-like compact",
+      "note": "하늘 · 도로 배경, 검은 띠"
+    },
+    {
+      "sampleId": "P-syn-blue-highlight-shadow",
+      "mode": "REALISTIC_PHOTO",
+      "difficulty": "HARD",
+      "views": {
+        "FRONT": "assets/test/hunyuan-10/photo-blue-highlight-shadow.jpg"
+      },
+      "sha256": {
+        "FRONT": "07f01ce19005f903b10681c101276c59e82658af9b96597c6385b5ba004f6f86"
+      },
+      "viewRole": {
+        "FRONT": "SIDE"
+      },
+      "source": "synthetic",
+      "license": "저장소 테스트 자산 (프로젝트 자체 합성, assets/test/hunyuan-10)",
+      "location": "repo",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": false,
+      "targetIneligibleReason": "합성 일러스트 (실제 카메라 사진 아님)",
+      "vehicleType": "compact",
+      "note": "반사광 · 그림자 조건 흉내"
+    },
+    {
+      "sampleId": "P-syn-green-on-orange",
+      "mode": "REALISTIC_PHOTO",
+      "difficulty": "HARD",
+      "views": {
+        "FRONT": "assets/test/hunyuan-10/photo-green-on-orange.jpg"
+      },
+      "sha256": {
+        "FRONT": "62d1c5979e874324393273c3263f334d7a5e0c5508eba276060a197e3ee45d46"
+      },
+      "viewRole": {
+        "FRONT": "SIDE"
+      },
+      "source": "synthetic",
+      "license": "저장소 테스트 자산 (프로젝트 자체 합성, assets/test/hunyuan-10)",
+      "location": "repo",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": false,
+      "targetIneligibleReason": "합성 일러스트 (실제 카메라 사진 아님)",
+      "vehicleType": "compact",
+      "note": "주황 배경 (낮은 대비 · 강한 색 번짐)"
+    },
+    {
+      "sampleId": "P-syn-small-car",
+      "mode": "REALISTIC_PHOTO",
+      "difficulty": "HARD",
+      "views": {
+        "FRONT": "assets/test/hunyuan-10/photo-small-car.jpg"
+      },
+      "sha256": {
+        "FRONT": "f211f17c7db0afe5a50a83067ac99ced236a4f4948f104fb7bf5ca769b351c98"
+      },
+      "viewRole": {
+        "FRONT": "SIDE"
+      },
+      "source": "synthetic",
+      "license": "저장소 테스트 자산 (프로젝트 자체 합성, assets/test/hunyuan-10)",
+      "location": "repo",
+      "userProvided": false,
+      "expected": "pass",
+      "targetEligible": false,
+      "targetIneligibleReason": "합성 일러스트 (실제 카메라 사진 아님)",
+      "vehicleType": "compact",
+      "note": "화면의 아주 작은 차 (저해상도 대상)"
+    }
+  ]
+}
