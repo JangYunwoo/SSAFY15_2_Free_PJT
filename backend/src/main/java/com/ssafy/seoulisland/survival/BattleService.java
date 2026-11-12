@@ -351,18 +351,18 @@ public class BattleService {
     public synchronized Map<String,Object> seatResident(UUID agent,String name){
         UUID existing=membership.get(agent);
         if(existing!=null){BattleMatch old=rooms.get(existing);if(old!=null&&old.players.containsKey(agent)&&!old.member(agent).left&&!old.phase.equals("finished")){
-            if(!old.resident)throw new ApiProblem(409,"ARENA_FULL","다른 경기방에 이미 앉아 있어요");
+            if(!old.resident)throw new ApiProblem(409,"ARENA_FULL","다른 경기방에 이미 앉아 있어요",Map.of("reason","SEATED_ELSEWHERE"));
             return residentView(old,agent);}leave(agent,existing);}
         refuseIfDraining();
         long now=System.currentTimeMillis();
-        if(resting(agent,now))throw new ApiProblem(409,"ARENA_FULL","방금 한 판 하고 교대 쉬는 중이에요");
+        if(resting(agent,now))throw new ApiProblem(409,"ARENA_FULL","방금 한 판 하고 교대 쉬는 중이에요",Map.of("reason","RESTING"));
         simulatedResults.remove(agent);
         Map<String,Object> skill=agentSkill(agent);JsonNode look=agentLook(agent);
         BattleMatch r=rooms.values().stream().filter(v->{synchronized(v){return v.resident&&v.phase.equals("waiting")&&v.agentSeats()<RESIDENTS_PER_ROOM&&v.players.size()<8;}})
             .min(Comparator.comparingLong(v->v.created)).orElse(null);
         if(r==null){
             long open=rooms.values().stream().filter(v->v.resident&&!v.phase.equals("finished")).count();
-            if(open>=residentRooms)throw new ApiProblem(409,"ARENA_FULL","상주 방이 이미 다 찼어요");
+            if(open>=residentRooms)throw new ApiProblem(409,"ARENA_FULL","상주 방이 이미 다 찼어요",Map.of("reason","ROOMS_FULL"));
             requireRoomCapacity(1);
             r=new BattleMatch(now,new Random());r.manualStart=true;r.gameMode="team";r.resident=true;r.fps=new BattleFpsBridge.Match("garden");
             rooms.put(r.id,r);

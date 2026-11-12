@@ -27,7 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { loadCards, lookOf, validateCards } from './card.mjs';
 import { sameMove, snapshot } from './core/move-pose.mjs';
 import { HELLO_SKIP } from './core/island-skip.mjs';
-import { ISLAND_WIRE_VERSION, StateTable } from './core/island-wire.mjs';
+import { ISLAND_STATE_MS, ISLAND_WIRE_VERSION, StateTable } from './core/island-wire.mjs';
 import { WalkGrid, Wanderer, idleHabits } from './walk.mjs';
 import { Life } from './life.mjs';
 import { Farm } from './farm.mjs';
@@ -486,8 +486,9 @@ class Agent {
         if (mismatch) log('실행기', mismatch);
         const w = this.wander;
         // skip: 실행기가 쓰지 않는 사건(낚시 단계 중계 · 먼 주민 대강 자리)은 서버가 보내지 않게 한다 (모르는 서버는 무시)
+        // stateMs: 위치 state 를 0.2초마다 묶어 받는다 (core/island-wire.mjs ISLAND_STATE_MS)
         // v:2: 위치 state 를 브라우저처럼 바이너리(바뀐 칸만)로 받는다 — JSON 보다 작고 JSON.parse 가 없다 (옛 서버는 JSON 그대로)
-        ws.send(JSON.stringify({ t: 'hello', v: ISLAND_WIRE_VERSION, name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z, rental: (w.driving && !this.hasOwnCar()) || undefined, skip: HELLO_SKIP }));
+        ws.send(JSON.stringify({ t: 'hello', v: ISLAND_WIRE_VERSION, stateMs: ISLAND_STATE_MS, name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z, rental: (w.driving && !this.hasOwnCar()) || undefined, skip: HELLO_SKIP }));
         if (this.away) ws.send(JSON.stringify({ t: 'away', on: true }));
         if (this.statusNow) ws.send(JSON.stringify({ t: 'status', s: this.statusNow })); // 운전면허 진행 배지 다시 알림
         this.tram.resync(); // 기다리던 · 타고 있던 열차를 서버에 다시 알림
