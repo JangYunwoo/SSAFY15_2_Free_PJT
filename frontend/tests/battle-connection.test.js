@@ -331,3 +331,16 @@ test('battle room replacement cannot send to the old room during the new REST ro
   h.sockets[1].message({ t: 'welcome', room: room('new') }); assert.equal(h.sockets[1].sent.length, 1);
   h.client.close();
 });
+
+test('battle loading keeps the lobby socket through a long main-thread freeze, then resumes the same room', () => {
+  const h = battle(); h.client.connect(room()); const socket = h.sockets[0];
+  socket.message({ t: 'state', room: { ...room(), phase: 'loading' } });
+  h.time.advance(19_999); assert.equal(socket.closed, undefined); assert.equal(h.client.net.connected, true);
+  h.time.advance(1); assert.equal(socket.closed, true);
+  h.time.advance(500); const recovered = h.sockets[1];
+  assert.equal(recovered.url, 'ws://test/battle/room');
+  recovered.message({ t: 'welcome', room: { ...room(), phase: 'waiting' } });
+  h.time.advance(4999); assert.equal(recovered.closed, undefined);
+  h.time.advance(1); assert.equal(recovered.closed, true);
+  h.client.close();
+});

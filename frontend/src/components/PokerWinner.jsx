@@ -42,8 +42,9 @@ export default function PokerWinner({ room }) {
     return () => observer.disconnect();
   }, [result?.key]);
   if (!result || result.key !== key) return null;
+  const unit = t((room.handCurrency || room.currency) === 'LOUNGE_CHIP' ? 'casinoChipUnit' : 'currencyNyang');
   const { winners } = result, names = winners.map(winner => winner.name).join(' · '), total = winners.reduce((sum, winner) => sum + winner.prize, 0);
-  return <aside ref={element} key={result.key} className={`poker-winner-flash${position?.height < 70 ? ' compact' : ''}`} style={position || { visibility: 'hidden' }} role="status" aria-label={winners.map(winner => t('casinoFriendsWinnerAria', { v0: winner.name, v1: winner.hand || '', v2: winner.prize.toLocaleString() })).join('. ')}>
-    <span className="poker-victory">♛ {winners.length > 1 ? 'WINNERS' : 'WINNER'}</span><strong className="poker-winner-name" title={names}>{names}</strong><span className="poker-winner-prize">{winners.length > 1 ? t('casinoFriendsTotal') : '+'}{total.toLocaleString()}{t('casinoFriendsChips')}{winners.length === 1 && <small>{winners[0].hand}</small>}</span>
+  return <aside ref={element} key={result.key} className={`poker-winner-flash${position?.height < 70 ? ' compact' : ''}`} style={position || { visibility: 'hidden' }} role="status" aria-label={winners.map(winner => t('casinoFriendsWinnerAria', { v0: winner.name, v1: winner.hand || '', v2: winner.prize.toLocaleString(), unit })).join('. ')}>
+    <span className="poker-victory">♛ {winners.length > 1 ? 'WINNERS' : 'WINNER'}</span><strong className="poker-winner-name" title={names}>{names}</strong><span className="poker-winner-prize">{winners.length > 1 ? t('casinoFriendsTotal') : '+'}{total.toLocaleString()}{unit}{winners.length === 1 && <small>{winners[0].hand}</small>}</span>
   </aside>;
 }

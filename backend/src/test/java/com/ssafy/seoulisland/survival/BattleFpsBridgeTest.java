@@ -45,7 +45,8 @@ class BattleFpsBridgeTest {
             if(cause.equals("failure"))room.fps.loadingFailed=true;
             if(cause.equals("disconnect"))room.detach(b,b.toString(),10_000);
             if(cause.equals("leave"))room.leave(b,10_000);
-            room.tick(cause.equals("timeout")?90_100:10_050);
+            if(cause.equals("disconnect")){room.tick(10_050);assertThat(room.phase).as("다시 붙기 유예 안에서는 로딩 유지").isEqualTo("loading");}
+            room.tick(cause.equals("timeout")?90_100:cause.equals("disconnect")?10_000+BattleMatch.LOADING_RECONNECT_GRACE_MS:10_050);
             assertThat(room.phase).isEqualTo("waiting");assertThat(room.elapsed).isZero();assertThat(room.finishedAt).isZero();
             assertThat(room.players.values()).allSatisfy(p->{assertThat(p.ready).isFalse();assertThat(p.placement).isZero();});
             if(!cause.equals("leave"))assertThat(room.players).hasSize(2);
