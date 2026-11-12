@@ -24,14 +24,18 @@ export function unpackBattleArt(value) {
   if(encoded?.body){const body=unpackPixelRuns(encoded.body,[64*40]);if(body)scope.bodyPixels=body;}
   return {pixels,grip:value.grip,muzzle:value.muzzle,scope};
 }
+/** 로비 소켓 상태 수신 기한: 보통 5초, 경기 준비(로딩 · 카운트다운) 중에는 20초 — 맵 · 아바타를 읽느라 화면이 멈춰도 소켓을 끊지 않는다 */
+export const BATTLE_STATE_TIMEOUT_MS = 5000, BATTLE_LOADING_STATE_TIMEOUT_MS = 20000;
+export function battleStateTimeout(room) { return ['loading', 'countdown'].includes(room?.phase) ? BATTLE_LOADING_STATE_TIMEOUT_MS : BATTLE_STATE_TIMEOUT_MS; }
 export class BattleClient extends SurvivalClient {
   constructor(options = {}) {
     const request = options.request || call;
     super({ ...options, request: (method, path, ...args) => request(method, path.replace(/^\/survival(?=\/)/, '/survival/battle'), ...args),
-      url: options.url || ((id) => survivalSocketUrl(id).replace('/ws/survival/', '/ws/battle/')), stateTimeoutMs: 5000 });
+      url: options.url || ((id) => survivalSocketUrl(id).replace('/ws/survival/', '/ws/battle/')), stateTimeoutMs: BATTLE_STATE_TIMEOUT_MS });
     this.inputSequence = 0;
     this.shotInputSequences = false;
   }
+  stateTimeoutFor(room) { return battleStateTimeout(room); }
   accept(message) {
     if (message.t === 'welcome') this.shotInputSequences = message.shotInputSequences === true;
     const players = message.room.players.map((p) => p.art ? { ...p, art: Object.fromEntries(Object.entries(p.art).map(([key, entry]) => [key, { ...entry, art: unpackBattleArt(entry.art) }])) } : p);
