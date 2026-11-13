@@ -22,7 +22,7 @@
 
 사용자 UUID는 인증, AI UUID는 계정/카드 연결, 대화 sessionId는 양쪽 접속과 장소에 묶는다. requestId는 재전송 구분, 기존 약속 correlationId/planId와 실행기 actionKey는 실제 실행 식별자다. 수락 전에 현재 접속·거리·권한·실행기 소유권·활동의 중단 가능 여부를 확인한다. API의 의도 이해를 행동 수락으로 표시하지 않는다.
 
-기존 약속 상태 PROPOSED → ACCEPTED → MEETING/ACTIVE → DONE을 사용하며 DECLINED/CANCELLED/FAILED는 종결이다. 새 세션·대상 전환·취소·재접속으로 무효화된 요청은 실행 직전에도 거부한다. 실행기 재시작 뒤에는 상대 접속·권한·현재 단계부터 재검증하며 과거 수락을 무조건 재개하지 않는다.
+기존 일반 약속의 PROPOSED → ACCEPTED → MEETING/ACTIVE → DONE 상태 집합을 재사용하지만, 7단계 대화 동행의 실제 경로는 PROPOSED → ACTIVE → DONE이다. DECLINED/CANCELLED/FAILED는 종결이며, 취소 후 실행기 정지 확인 전에는 CANCEL_REQUESTED로 표시한다. 새 세션·대상 전환·취소·재접속으로 무효화된 미수락 요청은 실행 직전에도 거부한다. 이미 ACTIVE인 동행은 창을 닫거나 새 대화 세션을 열었다는 이유만으로 중단하지 않으며 명시적 종료·이탈·실패 정책을 따른다. 실행기 재시작 뒤에는 과거 수락을 무조건 재개하지 않는다.
 
 중단 지점은 기존 scheduler의 interruptible 정책을 따른다. 낚시는 한 번의 서버 결괏값을 정리한 뒤 castsLeft로 재개한다. 산책/이동은 길을 다시 계산한다. 판매·구매·수확·티켓 사용 중에는 거래 완료까지 기다리고, 기존 멱등 키를 보존한다. 재개 불가능하면 이유를 기록하고 정상적인 다음 활동을 선택한다. 별도 body 소유자 없이 대화 API가 동시에 위치를 갱신하지 않는다.
 
