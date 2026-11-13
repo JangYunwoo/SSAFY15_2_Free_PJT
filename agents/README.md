@@ -35,6 +35,7 @@
 - **평가기** (`telemetry.mjs`): 행동마다 고름 → 시작 → 끝/실패를 멱등 키로 서버에 남기고, 1분마다 상태를 보낸다. 같은 이유로 3번 연달아 실패한 활동은 30분 쉰다 (지표 정의 [docs/designs/agent-evaluation.md](../docs/designs/agent-evaluation.md))
 - **장소 분산 · 자리 · 제작 차** (`places.mjs` · `carmarket.mjs`): 서버 장소 목록(사람 · 에이전트 수 · 수용 · 사람 몫)으로 비어 있는 매장 · 카지노 · 게임장을 더 고르고, 사람이 몰리면 먼저 나간다. 카지노 슬롯 · 계산대 · 진열대는 서버 자리 예약으로 한 명만, 사람이 오면 양보, 재시작 때 모두 반납. 차 목표가 있으면 사람이 만든 차를 거래소에서 사서 내 차로 탄다 (서버 정책 안에서) ([docs/designs/agent-visible-life.md](../docs/designs/agent-visible-life.md))
 걷기 지도는 `data/walkgrid.json` (지도가 바뀌면 `node agents/tools/bake-walkgrid.mjs` 로 다시 굽기).
+마지막 접근의 물 통과를 막는 지형 마스크는 `data/approachgrid.json`이다. 지형 변경 시 `node agents/tools/bake-approachgrid.mjs`로 별도 생성한다. 길찾기는 기존 도로·산책로를 우선하고, 가까운 목적지의 마지막 접근만 마른 땅으로 우회한다. 마스크가 없거나 지도 크기가 다르면 기존 걷기 칸 밖 접근은 허용하지 않는다. 이 정적 마스크는 동적으로 놓인 3D 소품의 충돌체까지 포함하지 않는다.
 
 ## 실행
 

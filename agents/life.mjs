@@ -66,6 +66,7 @@ export class Life {
     this.habits = lifeHabits(card);
     this.state = 'free';   // free · toFish · fishing · toMarket · market · farming · minigame
     this.phase = 'off';    // 낚시 단계 (다른 화면에 보낼 것)
+    this.catchLook = null;
     this.waiting = null;   // 14단계: 서 있는 이유 (npc · friend · game_entry · spot · sightseeing · plan) → 하트비트
     this.occupants = () => []; // 주변 사람 · 에이전트 자리 [{x,z}] (runner 가 섬 소식으로 채움)
     this.heldSpot = null;  // 지금 예약해 둔 활동 자리 id
@@ -757,8 +758,7 @@ export class Life {
     const arrived = await this.gridWalkAndWait(why);
     if (!arrived) return false;
     if (Math.hypot(target.x - this.wander.x, target.z - this.wander.z) <= ARRIVE_M) return true;
-    await this.straightAndWait(target, why, FINAL_APPROACH_M, walkOpts); // 못 가도 걷기 칸 끝까지는 왔다 (예전과 같음)
-    return true;
+    return this.straightAndWait(target, why, FINAL_APPROACH_M, walkOpts);
   }
 
   /** 곧장 걷기(차): 실내 · 너무 멀면 false. 끝나면 arrived = why */

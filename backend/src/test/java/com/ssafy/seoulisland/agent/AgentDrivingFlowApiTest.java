@@ -110,7 +110,9 @@ class AgentDrivingFlowApiTest {
     @org.junit.jupiter.api.Timeout(value=3,unit=java.util.concurrent.TimeUnit.MINUTES)
     void realAgentDriverIsObservedByTwoWebSocketClientsAndReceivesALicense() throws Exception {
         var a=actor();positions.put(a.player,47.5,-98.1);exams.profile(a.player);
-        db.update("UPDATE agent_driving_skills SET steering=1,braking=1,parking=1,reaction=1,speed_control=1 WHERE player_id=?",a.player);
+        // Low braking used to stop beyond the accepted zone and wait until timeout.
+        // Keep the real server examiner and both WebSocket observers in this regression.
+        db.update("UPDATE agent_driving_skills SET steering=1,braking=.15,parking=1,reaction=1,speed_control=1 WHERE player_id=?",a.player);
         var script=java.nio.file.Path.of("../agents/tools/live-license-smoke.mjs").toAbsolutePath().normalize();
         var builder=new ProcessBuilder("node",script.toString()).redirectErrorStream(true);
         builder.environment().put("DRIVING_SMOKE_BASE","http://127.0.0.1:"+port);

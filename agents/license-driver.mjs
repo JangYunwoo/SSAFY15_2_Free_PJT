@@ -18,7 +18,12 @@ export class LicenseDriver {
     let target = coursePoint(p + 0.8), speed = 1.7 + (1 - this.skills.speedControl) * 0.9, reverse = false;
     if (s.mission === 0 || s.mission === 1 && s.light !== 'green') {
       const line = STOP_LINES[s.mission === 0 ? 'stop' : 'light'];
-      const remain = line.p - p - 0.65 + (1 - this.skills.braking) * 2.8;
+      // Brake variation must target the examiner's stop zone. Previously some
+      // skills targeted the gap between accepted stopping and a missed-line retry,
+      // leaving the car motionless for the entire 180-second exam.
+      const over = s.mission === 0 ? RULES.stopOver : 0.15;
+      const offset = Math.min(-0.65 + (1 - this.skills.braking) * 2.8, over - 0.3);
+      const remain = line.p - p + offset;
       speed = remain <= 0.12 ? 0 : Math.min(speed, Math.sqrt(2 * 6 * Math.max(0, remain)));
     }
     if (s.mission === 2 && this.park === 'approach' && c.z < PARKING.zs[s.bay] + 2.4 && c.x < 44.6) {

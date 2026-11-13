@@ -39,6 +39,7 @@ import { Meetups, acceptChance } from './together.mjs';
 import { SocialPlans } from './plans.mjs';
 import { Population } from './population.mjs';
 import { seaFishingDuty, seaFishingResidentCount, seaFishingResidentLogins } from './sea-fishing-residents.mjs';
+import { fishingMessage } from './skills/fishing.mjs';
 import { Rides } from './ride.mjs';
 import { Questing } from './quest.mjs';
 import { Goals } from './goals.mjs';
@@ -542,7 +543,7 @@ class Agent {
           // 낚시 단계: 바뀌면 바로, 낚시 중이면 2초마다 다시 (브라우저 engine.js 와 같음)
           const phase = this.life.phase;
           if (phase !== sentPhase || (phase !== 'off' && now - phaseAt >= KEEPALIVE_MS)) {
-            ws.send(JSON.stringify({ t: 'fishing', phase })); sentPhase = phase; phaseAt = now;
+            ws.send(JSON.stringify(fishingMessage(this.life))); sentPhase = phase; phaseAt = now;
           }
           this.social.tick({ ...pose, pl: pose.pl ?? w.place }, { busy: this.life.busy, away: this.away });
           this.chat.tick({ busy: this.life.busy, away: this.away, place: w.place });
