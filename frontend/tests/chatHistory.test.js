@@ -65,13 +65,13 @@ test('아래 근처일 때만 새 말을 따라간다', () => {
   assert.equal(nearBottom({ scrollHeight: 1000, scrollTop: 100, clientHeight: 200 }), false);
 });
 
-test('ChatBox: 열 때 맨 아래 · 읽는 중이면 강제 스크롤 안 함 · 닫힌 HUD 8줄 1분', () => {
+test('ChatBox: 열 때 맨 아래 · 읽는 중이면 강제 스크롤 안 함 · 닫힌 HUD는 유휴 미리보기', () => {
   assert.match(chatBox, /useLayoutEffect\(\(\) => \{ stick\.current = true; \}, \[open\]\);/);
   assert.match(chatBox, /if \(el && \(stick\.current \|\| !open\)\) el\.scrollTop = el\.scrollHeight;/);
   assert.match(chatBox, /onScroll=\{\(e\) => \{ if \(open\) stick\.current = nearBottom\(e\.currentTarget\); \}\}/);
-  assert.match(chatBox, /const FADE_MS = 60000;/);
-  assert.match(chatBox, /const SHOWN_LINES = 8;/);
-  assert.match(chatBox, /chat\.filter\(\(c\) => !c\.old && now - c\.got < FADE_MS\)\.slice\(-SHOWN_LINES\)/);
+  assert.match(chatBox, /const lines = open \? chat : preview.lines;/);
+  assert.match(chatBox, /!open && preview.fading/);
+  assert.doesNotMatch(chatBox, /setInterval/);
 });
 
 test('ChatBox: 숨기면 메시지 대신 다시 켜기 버튼만 표시한다', () => {

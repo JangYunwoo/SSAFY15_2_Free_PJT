@@ -1,14 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ui, useUi } from '../game/ui.js';
 import { nearBottom } from '../game/chatScroll.js';
+import { chatPreview } from '../game/chatPreview.js';
 import { EMOTE_LIST } from '../game/emotes.js';
 import { browserStorage, loadEmoteOrder, saveEmoteOrder, swapEmoteOrder } from '../game/emoteLayout.js';
 import { canReport, chatLineReport } from '../api/playerReportApi.js';
 import { openReport, reportHandlers } from '../game/reportTarget.js';
 import { useI18n } from '../i18n.js';
 
-const FADE_MS = 60000; // 닫힌 채팅: 최근 말을 1분 동안 보여 줌
-const SHOWN_LINES = 8; // 닫힌 채팅에 보이는 줄 수
 const QUICK_COUNT = EMOTE_LIST.filter((e) => e.main).length; // 기본 4칸. 배치 편집 후에도 첫 4개가 빠른 버튼
 const EMOTE_IDS = EMOTE_LIST.map((e) => e.id), EMOTE_BY_ID = new Map(EMOTE_LIST.map((e) => [e.id, e]));
 // 감정 표현 이름 (emotes.js 의 한국어 이름 → 고른 언어)
@@ -29,6 +28,7 @@ export default function ChatBox({ engine }) {
   const [emoteOrder, setEmoteOrder] = useState(() => loadEmoteOrder(browserStorage(), accountId, EMOTE_IDS));
   const [arranging, setArranging] = useState(false), [pickedEmote, setPickedEmote] = useState(null);
   const [now, setNow] = useState(() => Date.now());
+  const preview = chatPreview(chat, Math.max(now, Date.now()));
   const inputRef = useRef(null), logRef = useRef(null), stick = useRef(true), emoteHold = useRef({ timer: null, suppressClick: false });
 
   useEffect(() => {
@@ -40,7 +40,11 @@ export default function ChatBox({ engine }) {
       if (poker && ui.get().casino?.kind === 'poker') requestAnimationFrame(() => document.querySelector('#chatBox button')?.focus());
     };
   }, [open]);
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  useEffect(() => {
+    if (open || preview.nextAt == null) return;
+    const timer = setTimeout(() => setNow(Date.now()), Math.max(0, preview.nextAt - Date.now()));
+    return () => clearTimeout(timer);
+  }, [chat, open, now, preview.nextAt]);
   useEffect(() => {
     setEmoteOrder(loadEmoteOrder(browserStorage(), accountId, EMOTE_IDS));
     setArranging(false); setPickedEmote(null);
@@ -55,7 +59,7 @@ export default function ChatBox({ engine }) {
 
   if ((status !== 'online' || busy) && !open) return null;
   if (hidden) return <div id="chatBox" className="hidden"><button type="button" className="pill btn-pill" onClick={() => engine.openChat()}>{t('chatShow')} <small>Enter</small></button></div>;
-  const lines = open ? chat : chat.filter((c) => !c.old && now - c.got < FADE_MS).slice(-SHOWN_LINES);
+  const lines = open ? chat : preview.lines;
 
   const send = () => { if (text.trim()) engine.say(text); setText(''); engine.closeChat(); };
   // 빈 입력창에서 포커스가 나가면 닫는다. 채팅창 안 버튼(신고 · 보내기)으로 옮기거나 신고 창이 열릴 때는 그대로 둔다
@@ -113,7 +117,7 @@ export default function ChatBox({ engine }) {
       </div>}
       {open && lines.length === 0 && <p className="chat-history-empty">{t('chatEmpty')}</p>}
       {lines.length > 0 && (
-        <ul className="chat-log" ref={logRef} aria-live="polite" aria-label={t('chatLogLabel')} tabIndex={open ? 0 : -1} onScroll={(e) => { if (open) stick.current = nearBottom(e.currentTarget); }}>
+        <ul className={`chat-log${!open && preview.fading ? ' chat-fading' : ''}`} ref={logRef} aria-live="polite" aria-label={t('chatLogLabel')} tabIndex={open ? 0 : -1} onScroll={(e) => { if (open) stick.current = nearBottom(e.currentTarget); }}>
           {lines.map((c) => {
             // 남의 줄: 오른쪽 클릭 · 길게 누르기 → 🚨 신고. 열린 창에서는 [신고] 버튼도 (닫힌 HUD 에는 없음)
             const pick = chatLineReport(c, { open, member });
