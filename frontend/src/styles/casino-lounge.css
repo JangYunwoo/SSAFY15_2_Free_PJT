@@ -42,3 +42,7 @@ body:has(.casino-lounge) #toast{display:none}
 @media(max-width:700px){.casino-lounge{padding:8px}.casino-lounge .cl-modal-window{width:calc(var(--hud-width,100vw) - 16px);max-height:calc(var(--hud-height,100dvh) - 16px);padding:12px 14px 16px}}
 @media(max-width:1150px){.casino-lounge .cl-six-games{grid-template-columns:repeat(3,minmax(0,1fr));max-width:900px}.cl-six-games .cl-game-art{aspect-ratio:1.6}.cl-six-games .cl-game-copy h2{min-height:0}.cl-six-games .cl-game-copy p{min-height:46px}.cl-game-currency{min-height:0}}
 @media(max-width:700px){.casino-lounge .cl-six-games{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.cl-six-games .cl-game-copy{padding:13px 10px 6px}.cl-six-games .cl-game-copy h2{font-size:21px;min-height:58px}.cl-six-games .cl-game-copy p{font-size:14px;min-height:62px}.cl-game-currency{min-height:36px}.cl-six-games .cl-game-art>b{font-size:9px;letter-spacing:.5px}.cl-six-games .cl-game-copy>small{font-size:10px}.cl-six-games .cl-card-table-mark{width:27px;height:27px;font-size:17px;right:8px;top:8px}}
+
+.cl-six-games .marble .cl-game-art{background:radial-gradient(ellipse at 50% 72%,#456052,#172e34 70%);padding-bottom:16px}
+.cl-six-games .marble .oa-game-icon{width:96%;height:calc(100% - 18px);aspect-ratio:auto}
+.cl-six-games .marble .cl-game-art>b{bottom:0}

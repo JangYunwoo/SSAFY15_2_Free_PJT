@@ -21,7 +21,7 @@ test('each lobby card is the only game control and selects its game by click or 
   const cards = elements.filter(element => element.props.role === 'button');
   assert.equal(cards.length, 6);
   assert.equal(elements.filter(element => element.type === 'button').length, 0);
-  for (const [index, game] of ['sicbo', 'roulette', 'baccarat', 'blackjack', 'poker', 'blackjack-table'].entries()) {
+  for (const [index, game] of ['sicbo', 'roulette', 'baccarat', 'blackjack', 'poker', 'marble'].entries()) {
     const card = cards[index];
     assert.equal(card.props['data-testid'], `game-${game}`);
     assert.equal(card.props.tabIndex, 0);
@@ -57,7 +57,7 @@ test('each lobby card is the only game control and selects its game by click or 
   const cards=descendants(CasinoLobby({snapshot:null,onChoose:id=>solo.push(id),onChooseExternal:id=>tables.push(id)})).filter(e=>e.props.role==='button');
   cards.forEach(card=>card.props.onClick());
   assert.deepEqual(solo,[]);
-  assert.deepEqual(tables,['poker','blackjack-table']);
+  assert.deepEqual(tables,['poker','marble']);
  });
 
  test('standalone lobby explains that table destinations require the casino building',()=>{
@@ -77,7 +77,7 @@ test('each lobby card is the only game control and selects its game by click or 
   const cards=descendants(CasinoLobby({snapshot:{},onChoose:id=>solo.push(id),onChooseExternal:id=>tables.push(id)})).filter(e=>e.props.role==='button');
   cards.forEach(card=>card.props.onClick());
   assert.deepEqual(solo,['sicbo','roulette','baccarat','blackjack']);
-  assert.deepEqual(tables,['poker','blackjack-table']);
+  assert.deepEqual(tables,['poker','marble']);
  });
 
 function textOf(element) {
@@ -90,9 +90,10 @@ test('image-first lobby omits history and wallet footer while describing table c
   const text = textOf(lobby);
   assert.doesNotMatch(text, /6 · 6 · 6|아직 기록|참가 시|공통 지갑|현금 구매|돌려받아요/);
   assert.equal(descendants(lobby).filter(e=>e.props.className==='cl-game-art').length,6);
-  assert.equal((text.match(/최대 6명/g)||[]).length,2);
+  assert.equal((text.match(/최대 6명/g)||[]).length,1);
   assert.match(text,/약 60~180초 · 제한 시간 30초/);
-  assert.match(text,/약 30~90초 · 제한 시간 25초/);
+  assert.match(text,/2~4명 · 냥 \/ 칩 선택/);
+  assert.match(text,/약 4~8분 · 제한 시간 10초/);
 });
 const ResultPanel = new Function('React', 'ObsidianCard', 'i18n', 'useI18n', `${code}; return ResultPanel;`)(React, null, i18n, () => ({ t: i18n.t }));
 test('settlement actions share a footer with the optional per-area breakdown', () => {
@@ -128,4 +129,15 @@ test('chosen chip survives reopening and invalid or inaccessible storage falls b
   assert.equal(loadSelectedChip(storage),1); saveSelectedChip(storage,500); assert.equal(loadSelectedChip(storage),1);
   saveSelectedChip(storage,50); assert.equal(loadSelectedChip(storage),50); value='999'; assert.equal(loadSelectedChip(storage),1);
   const blocked={getItem(){throw Error('blocked');},setItem(){throw Error('blocked');}}; assert.equal(loadSelectedChip(blocked),1); assert.doesNotThrow(()=>saveSelectedChip(blocked,10));
+});
+
+
+test('marble card uses the supplied Seoul illustration without cropping', async () => {
+  const tree = CasinoLobby({ snapshot: {}, onChoose() {}, onChooseExternal() {} });
+  const card = descendants(tree).find(e => e.props['data-testid'] === 'game-marble');
+  const art = descendants(card).find(e => e.props.className === 'oa-game-icon');
+  assert.equal(art.props.style.backgroundSize, 'contain');
+  assert.equal(art.props.style.backgroundImage, 'url(/assets/casino-obsidian/marble-seoul.webp)');
+  const asset = await readFile(new URL('../public/assets/casino-obsidian/marble-seoul.webp', import.meta.url));
+  assert.equal(asset.toString('ascii', 8, 12), 'WEBP');
 });

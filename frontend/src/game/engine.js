@@ -6259,6 +6259,11 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (mode !== 'interior' || interior?.kind !== 'casino') return;
       keys.clear(); hideHint(); ui.set({ casino: { kind: 'poker' } });
     },
+    openMarble() {
+      if (!save.member || !save.authenticated) { toast('동글마블은 로그인한 주민만 이용할 수 있어요'); return; }
+      if (mode !== 'interior' || interior?.kind !== 'casino') return;
+      keys.clear(); hideHint(); ui.set({ casino: { kind: 'marble', look: structuredClone(S.look) } });
+    },
     openBlackjack() {
       if (!save.member || !save.authenticated) { toast('블랙잭은 로그인한 주민만 이용할 수 있어요'); return; }
       if (mode !== 'interior' || interior?.kind !== 'casino') return;
