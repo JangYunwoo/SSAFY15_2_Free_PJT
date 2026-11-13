@@ -31,7 +31,7 @@ import { randomUUID } from 'node:crypto';
 /** 서버 판단 기록이 받는 후보 수 (backend AgentMind.MAX_CANDIDATES) */
 export const MAX_DECIDE_CANDIDATES = 6;
 /** 지갑을 쓰는 생활 활동 — 5단계 집 마련 실험 중 규칙 폴백으로는 하지 않는다 (AI 구매 · 원장 비교와 섞이지 않게) */
-export const WALLET_PICKS = Object.freeze(['farming', 'shopping', 'home_buy', 'home_life', 'casino', 'casino_fund']);
+export const WALLET_PICKS = Object.freeze(['farming', 'shopping', 'car_shop', 'home_buy', 'home_life', 'casino', 'casino_fund']);
 /** AI 실험 중 지갑을 쓰는 규칙 할 일(대기열 포함)을 미루는 간격 · 최대 보류 시간 (넘으면 버림 — 풀린 뒤 계획이 최신 상태로 다시 정한다) */
 export const WALLET_HOLD_RETRY_MS = 60_000;
 export const WALLET_HOLD_MAX_MS = 30 * 60_000;
@@ -121,6 +121,7 @@ export class Life {
       await this.farm?.refresh().catch(() => null); // 5분에 한 번 텃밭 · 지갑
       await this.shopping?.refresh().catch(() => null); // 10분에 한 번 가게 상품 · 집 가구
       await this.home?.refresh().catch(() => null);     // 10분에 한 번 내 집 · 섬 위 집 목록
+      await this.showroom?.refresh().catch(() => null);
       await this.next();
     }
   }
@@ -133,6 +134,8 @@ export class Life {
   /** 지금 가능한 후보 전부 (경제 한도 · 반복 실패 쉼으로 거르기 전) */
   rawCandidates() {
     const out = [];
+    const car = this.showroom?.candidate();
+    if (car) out.push(car);
     if (this.fish >= this.sellAt && this.grid.markets.length) out.push({ id: 'sell', about: `물고기 ${this.fish}마리를 노량진에서 팔기` });
     if (this.grid.fishSpots.length) out.push({ id: 'fishing', about: `한강에서 낚시하기 (현재 ${this.fish}마리)` });
     const farming = this.farm?.candidate();
@@ -316,7 +319,7 @@ export class Life {
   /** 재시작 뒤: 계획 · 최근 활동 · 쉬는 활동을 되살리고, 하다 만 행동은 취소로 닫는다. 돌려주는 값: 되살린 것 설명 */
   restore(saved) {
     if (!saved || typeof saved !== 'object') return null;
-    const ids = new Set(['sell', 'fishing', 'farming', 'minigame', 'explore', 'shopping', 'home_buy', 'home_life', 'casino', 'casino_fund', 'battle']);
+    const ids = new Set(['sell', 'fishing', 'farming', 'minigame', 'explore', 'shopping', 'car_shop', 'home_buy', 'home_life', 'casino', 'casino_fund', 'battle']);
     if (Array.isArray(saved.plan) && Number(saved.planUntil) > this.now()) {
       this.plan = saved.plan.filter((item) => ids.has(item?.pick)).map((item) => ({ pick: item.pick, decisionId: item.decisionId ?? null, why: '재시작 전 계획', by: item.by ?? 'rule' }));
       this.planUntil = Number(saved.planUntil);
@@ -539,6 +542,7 @@ export class Life {
       case 'casino': return this.casino ? this.casino.session(this) : this.explore();
       case 'casino_fund': return this.casino ? this.goCasinoFund() : this.explore();
       case 'shopping': return this.shopping ? this.goShopping() : this.explore();
+      case 'car_shop': return this.showroom ? this.showroom.session(this) : this.explore();
       case 'home_buy': return this.home ? this.goHome('buy') : this.explore();
       case 'ai_buy_home': return this.aiBuyHome(task.args);
       case 'home_life': return this.home ? this.goHome('live') : this.explore();

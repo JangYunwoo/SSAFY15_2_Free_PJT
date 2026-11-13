@@ -74,7 +74,7 @@ stages:
   image: node:22-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd
   variables:
     # Some frontend tests read backend SQL, YAML and Java files directly.
-    PASS_INPUTS: "frontend shared assets backend scripts/ci-pass-cache.sh scripts/ci-diff-base.sh scripts/test-parallel.mjs scripts/ci-report.mjs scripts/test-ci-report.mjs"
+    PASS_INPUTS: "frontend shared assets backend agents/license scripts/ci-pass-cache.sh scripts/ci-diff-base.sh scripts/test-parallel.mjs scripts/ci-report.mjs scripts/test-ci-report.mjs"
     npm_config_cache: "$CI_PROJECT_DIR/.npm"
     TEST_CONCURRENCY: "2"
     # 테스트(파일) 하나의 상한. casinoCutover.test.js 는 로컬 42초지만 백엔드 전체 2분할과 같은 3코어에서 120초를 넘었다(!1253 · !1255).
@@ -333,6 +333,7 @@ frontend-test:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes:
         - frontend/**/*
+        - agents/license/**/*
         # scripts-only MRs still need one job so they can satisfy "pipeline must succeed".
         - scripts/**/*
         - shared/**/*
@@ -362,7 +363,7 @@ frontend-test:
     - if [ -f ../scripts/test-ci-report.mjs ]; then node --test ../scripts/test-ci-report.mjs; fi
     # 10번 E 프론트 빌드(npm run build)를 같은 칸 · 같은 npm ci 로. 경고 단계 — 실패해도 잡은 통과, 로그에 ⚠️.
     - |
-      if [ -z "${TEST_BASE_SHA:-}" ] || git diff --name-only "$TEST_BASE_SHA" HEAD | grep -qE '^(frontend|shared|assets)/'; then
+      if [ -z "${TEST_BASE_SHA:-}" ] || git diff --name-only "$TEST_BASE_SHA" HEAD | grep -qE '^((frontend|shared|assets)/|agents/license/)'; then
         mkdir -p ../ci-report; started=$SECONDS
         if npm run build; then r=passed; else r=failed; echo "⚠️ frontend-build 실패 (경고 단계, 머지는 막지 않음)"; fi
         printf '{"job":"frontend-build","result":"%s","seconds":%s}\n' "$r" "$((SECONDS - started))" > ../ci-report/frontend-build.json
@@ -512,6 +513,23 @@ deploy-ec2:
 
 # AI 에이전트 실행기 (agents/): master 에 agents/ 가 바뀌어 들어오면 같은 EC2 러너가 바로 갱신한다.
 # agents/ops/install-ec2.sh 가 이 커밋의 agents/ 만 /srv/seoulisland-agents 에 두고 Docker 를 다시 켠다 (게임 서버는 안 건드림).
+agents-test:
+  extends: .test
+  image: node:22-bookworm@sha256:18a6d90fd60542269850c80ca03b29b1d9b14d6b221ac7ee8e35b0d33ef904bd
+  rules:
+    - if: '$CI_MERGE_REQUEST_DRAFT == "true"'
+      when: never
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      changes:
+        - agents/**/*
+        - shared/island-movement.json
+        - shared/license-exam.json
+        - frontend/src/game/licenseTest.js
+        - frontend/src/game/licenseYard.js
+  script:
+    - node --test --test-concurrency=2 agents/test/*.test.mjs
+    - node scripts/generate-agent-exam.mjs --check
+
 deploy-agents:
   stage: deploy
   interruptible: false

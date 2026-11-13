@@ -72,9 +72,12 @@ public class AgentPopulationController {
 
     Map<String, Object> lifestyleOf(UUID id) {
         Map<String, Object> out = new LinkedHashMap<>();
+        out.put("drivingLicense", db.sql("SELECT EXISTS(SELECT 1 FROM player_driving_licenses WHERE player_id=?)").param(id).query(Boolean.class).single());
         out.put("activeVehicleId", db.sql("""
                 SELECT s.vehicle_asset_id FROM player_vehicle_selections s JOIN worlds w ON w.id=s.world_id JOIN owned_assets a ON a.id=s.vehicle_asset_id
-                WHERE s.player_id=? AND w.code='seoul-island' AND a.owner_player_id=? AND a.lifecycle_status='ACTIVE' LIMIT 1
+                JOIN vehicle_instances v ON v.owned_asset_id=a.id
+                WHERE s.player_id=? AND w.code='seoul-island' AND a.owner_player_id=? AND a.lifecycle_status='ACTIVE'
+                  AND v.procedural_creator_player_id IS NULL LIMIT 1
                 """).params(id, id).query(UUID.class).optional().orElse(null));
         // 거래소에서 산 그린 차는 owned_assets 유형이 DRAWN_VEHICLE 이라 위 선택에 없다 → 그린 차 소환 선택을 따로 본다
         out.put("activeDrawnVehicleId", db.sql("""

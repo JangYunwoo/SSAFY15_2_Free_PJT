@@ -5,7 +5,7 @@
 //   T.X(d, y): 정면 가운데에서 겉면 따라 d 칸 · T.XA(a): 둘레 각도 a · T.Y(y): 높이 · T.dx(d, y): 겉면 d 칸의 가로 픽셀
 //   셔츠 소매는 아래 띠 (v 0 ~ 0.14 · 왼쪽 절반 = 왼팔 · 오른쪽 절반 = 오른팔 · 아래 절반 = 아래팔 · 위 절반 = 위팔)
 // ============================================================
-import { HOOD, HOOD_EDGE, TEDDY_UV as U, FISH, BACKPACK, BANDANA, SPORT_SHADES, sportShadesPath, LEG_PNG } from '../../src/game/character.js';
+import { HOOD, HOOD_EDGE, TEDDY_UV as U, FISH, ANIMAL_HOOD, BACKPACK, BANDANA, SPORT_SHADES, sportShadesPath, LEG_PNG } from '../../src/game/character.js';
 
 import { SWIM_TRUNK_JOBS } from './swimTrunks.js';
 const TAU = Math.PI * 2;
@@ -817,6 +817,48 @@ function fishHood(g, T, { base, shade, light, brow, spot }) {
   for (let i = 0; i < 9000; i++) { g.fillStyle = rgba(rnd(i, 1) > 0.5 ? '#ffffff' : shade, 0.04); g.beginPath(); g.arc(rnd(i, 3) * W, rnd(i, 4) * H, 1 + rnd(i, 5) * 1.5, 0, TAU); g.fill(); } // 천 결
 }
 
+// ---------- 동물 털 후드 (character.js ANIMAL_HOOD 둥근 껍질: 가로 = 둘레 각도 (가운데 = 정면 · + = 보는 사람 오른쪽 · 양 끝 = 뒤) · 세로 = 높이 (아래 목 y0 → 꼭대기)) ----------
+//  ram: 촘촘하게 겹친 작은 곱슬 동그라미 양털 (밝은 앞 위 · 뒤 · 아래 음영) · 얼굴 구멍 둘레 그늘 · 뿔 밑동 둘레 그늘
+//  bear: 짧고 보송한 털결 (잔잔한 짧은 털 획) · 정수리 빛 · 얼굴 구멍 둘레 짙은 그늘 · 귀 밑동 그늘 (무늬 · 점 없음)
+function animalHood(g, T, { key, base, shade, deep, light }) {
+  const S = ANIMAL_HOOD[key], { W, H } = T, [, cy] = S.c, [rx, ry] = S.r, top = cy + ry, X = (phi) => W * (0.5 + phi / TAU), Y = (y) => H * (1 - (y - S.y0) / (top - S.y0));
+  const R = (y) => rx * Math.sqrt(Math.max(0.05, 1 - ((y - cy) / ry) ** 2));
+  const at = (phi, y, draw) => { g.save(); g.translate(X(phi), Y(y)); g.scale(W / (TAU * R(y)), H / (top - S.y0)); draw(); g.restore(); }; // 칸 단위 (아래가 +)
+  const twiceX = (x, draw) => { draw(x); draw(x - W); draw(x + W); };
+  g.fillStyle = base; g.fillRect(0, 0, W, H);
+  let gr = g.createRadialGradient(X(0), Y(4.2), 10, X(0), Y(4.2), W * 0.32); gr.addColorStop(0, rgba(light, 0.55)); gr.addColorStop(1, rgba(light, 0));
+  g.fillStyle = gr; g.fillRect(0, 0, W, H); // 앞 위 넓은 빛
+  gr = g.createLinearGradient(0, Y(-1.0), 0, H); gr.addColorStop(0, rgba(shade, 0)); gr.addColorStop(1, rgba(shade, 0.75)); g.fillStyle = gr; g.fillRect(0, Y(-1.0), W, H - Y(-1.0)); // 아래 · 목덜미 그늘
+  for (const x0 of [0, W]) { gr = g.createLinearGradient(x0, 0, x0 ? x0 - W * 0.3 : W * 0.3, 0); gr.addColorStop(0, rgba(shade, 0.5)); gr.addColorStop(1, rgba(shade, 0)); g.fillStyle = gr; g.fillRect(x0 ? x0 - W * 0.3 : 0, 0, W * 0.3, H); } // 뒤쪽
+  // 얼굴 구멍 둘레 그늘 (테두리 뒤로 살짝 패인 느낌)
+  const { cy: hy, rx: hx, ry: hh } = S.hole;
+  at(0, hy, () => { g.scale(1, hh / hx); const rg = g.createRadialGradient(0, 0, hx * 0.95, 0, 0, hx * 1.4); rg.addColorStop(0, rgba(deep, key === 'ramhood' ? 0.45 : 0.7)); rg.addColorStop(1, rgba(deep, 0)); g.fillStyle = rg; g.beginPath(); g.arc(0, 0, hx * 1.4, 0, TAU); g.fill(); });
+  if (key === 'ramhood') {
+    // 뿔 밑동 그늘 (머리 양옆 위)
+    for (const s of [-1, 1]) at(s * 1.33, 4.4, () => { const rg = g.createRadialGradient(0, 0, 0.4, 0, 0, 2.6); rg.addColorStop(0, rgba(deep, 0.55)); rg.addColorStop(1, rgba(deep, 0)); g.fillStyle = rg; g.beginPath(); g.arc(0, 0, 2.6, 0, TAU); g.fill(); });
+    // 곱슬 양털: 작은 동그라미 (속은 밝게 · 가장자리 음영 고리 · 아래쪽 반달 그늘) 를 촘촘히 겹침 · 큰 뭉치 → 작은 뭉치 순
+    for (const [n, r0, r1, seed] of [[1500, 15, 22, 1], [3400, 9, 14, 11], [2600, 5, 8, 21]]) for (let i = 0; i < n; i++) {
+      const x = rnd(i, seed) * W, y = rnd(i, seed + 1) * H, r = r0 + rnd(i, seed + 2) * (r1 - r0), lit = rnd(i, seed + 3);
+      twiceX(x, (px) => {
+        g.fillStyle = lit > 0.6 ? rgba('#ffffff', 0.32) : rgba(shade, 0.22); g.beginPath(); g.arc(px, y, r, 0, TAU); g.fill();
+        g.strokeStyle = rgba(deep, 0.32); g.lineWidth = 1.4; g.beginPath(); g.arc(px, y, r * 0.92, 0.15 * Math.PI, 0.95 * Math.PI); g.stroke(); // 아래쪽 그늘 고리
+        g.strokeStyle = rgba('#ffffff', 0.35); g.lineWidth = 1.2; g.beginPath(); g.arc(px - r * 0.15, y - r * 0.15, r * 0.5, 1.1 * Math.PI, 1.75 * Math.PI); g.stroke(); // 안쪽 작은 곱슬
+      });
+    }
+  } else {
+    gr = g.createLinearGradient(0, 0, 0, Y(top - 2.2)); gr.addColorStop(0, rgba(light, 0.5)); gr.addColorStop(1, rgba(light, 0)); g.fillStyle = gr; g.fillRect(0, 0, W, Y(top - 2.2)); // 정수리 빛
+    for (const s of [-1, 1]) at(s * 0.82, 6.2, () => { g.scale(1, 0.6); const rg = g.createRadialGradient(0, 0, 0.3, 0, 0, 2.6); rg.addColorStop(0, rgba(deep, 0.55)); rg.addColorStop(1, rgba(deep, 0)); g.fillStyle = rg; g.beginPath(); g.arc(0, 0, 2.6, 0, TAU); g.fill(); }); // 귀 밑동 그늘
+    // 보송한 털결: 잔점 + 짧은 털 획 (아래로 살짝 휘며 결이 정수리 → 목 방향)
+    for (let i = 0; i < 20000; i++) { g.fillStyle = rgba(rnd(i, 1) > 0.5 ? light : deep, 0.05 + rnd(i, 2) * 0.05); g.beginPath(); g.arc(rnd(i, 3) * W, rnd(i, 4) * H, 1 + rnd(i, 5) * 1.6, 0, TAU); g.fill(); }
+    g.lineCap = 'round';
+    for (let i = 0; i < 9000; i++) {
+      const x = rnd(i, 6) * W, y = rnd(i, 7) * H, l = 6 + rnd(i, 8) * 8, a = Math.PI / 2 + (rnd(i, 9) - 0.5) * 0.9;
+      g.strokeStyle = rgba(rnd(i, 10) > 0.55 ? light : deep, 0.16); g.lineWidth = 1.6;
+      twiceX(x, (px) => { g.beginPath(); g.moveTo(px, y); g.quadraticCurveTo(px + Math.cos(a) * l * 0.5 + 2, y + Math.sin(a) * l * 0.5, px + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); });
+    }
+  }
+}
+
 // ---------- ⑪ 앵클부츠 윗부분 (반구 uv · 가운데 = 앞코 · 세로 = 밑창 쪽 0 → 발등 꼭대기 1): 부드러운 스웨이드 결 · 앞코 박음질 · 옆 이음선 · 끈 없음 ----------
 function bootie(g, T, { base, dark, stitch }) {
   const { W, H } = T, cx = W / 2;
@@ -1366,6 +1408,8 @@ export const JOBS = [
   { file: 'dress-sailor-duck-tail-blue', frame: 'cropdress', paint: cropSailor, opts: { shirt: '#fbf8f2', shirtShade: '#dcd8d0', navy: '#2e4a8a', stripe: '#fbf8f2', scarf: '#fbf8f2', scarfShade: '#dcd8d0', skirt: '#f6f6f2', wave: '#2e5aa8', waveShade: '#1e3e7e', frillC: '#f6f6f2', star: '#f2d45a' } },
   { file: 'hat-hood-bear-gray', paint: bearHood, opts: { base: '#aaa6c6', shade: '#8985a8', light: '#cfcde4' } },
   { file: 'hat-hood-fish-blue', paint: fishHood, opts: { base: '#4e7398', shade: '#3a5878', light: '#6a8cb0', brow: '#7a4a2e', spot: '#34506e' } },
+  { file: 'hat-white-ram-hood', paint: animalHood, opts: { key: 'ramhood', base: '#f6f2e6', shade: '#ded6c2', deep: '#c8bea8', light: '#ffffff' } },
+  { file: 'hat-brown-bear-hood', paint: animalHood, opts: { key: 'bearfurhood', base: '#8a4a2a', shade: '#6a3418', deep: '#5a2c14', light: '#a8643e' } },
   { file: 'shoes-bootie-beige', paint: bootie, opts: { base: '#c4b48f', dark: '#8a7a58', stitch: '#e8dfc8' } },
   { file: 'acc-teddy-bear-beige', paint: teddy, opts: { base: '#d8c1ad', shade: '#bba08b', cream: '#f0e5da', pad: '#c6a797', eye: '#3a3036' } },
   { file: 'acc-crystal-pendant', paint: crystal, opts: { base: '#e6ecf4', shade: '#b7c3d6', violet: '#d7cde5', spark: '#ffffff' } },
