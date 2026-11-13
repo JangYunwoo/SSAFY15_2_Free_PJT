@@ -211,7 +211,8 @@ class FishingMarketServiceTest {
         assertThat(db.queryForObject("SELECT status FROM sea_fish_catches WHERE id=?", String.class, id)).isEqualTo("OWNED");
         assertThatThrownBy(() -> fishing.showcase(player(), id)).isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_NOT_OWNED");
         db.update("UPDATE sea_fish_catches SET status='SOLD',sold_at=now(),sold_price=1 WHERE id=?", id);
-        assertThatThrownBy(() -> fishing.showcase(me, id)).isInstanceOf(ApiProblem.class).hasFieldOrPropertyWithValue("code", "FISH_NOT_OWNED");
+        assertThat(fishing.showcase(me, id)).containsEntry("lengthCm", 42);
+        assertThat(db.queryForObject("SELECT status FROM sea_fish_catches WHERE id=?", String.class, id)).isEqualTo("SOLD");
     }
 
 }

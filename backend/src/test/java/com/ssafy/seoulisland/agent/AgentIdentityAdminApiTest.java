@@ -44,7 +44,11 @@ class AgentIdentityAdminApiTest {
     @DisplayName("미리보기 → 적용: 끝 숫자를 떼고, id · 로그인 id 그대로, 카드 닉네임도 같이, 감사 1행 · 정체성 요약")
     void 정리() {
         ApiClient api = new ApiClient(port);
-        String base = "숫" + UUID.randomUUID().toString().replaceAll("[^a-f]", "").substring(0, 3);
+        // 짧은 무작위 이름은 공유 DB 의 기존 이름과 비슷해 strip 대신 new 가 될 수 있다.
+        String base = "정리회귀검증";
+        List<String> existingNames = jdbc.queryForList(
+                "SELECT nickname FROM players UNION SELECT nickname FROM agent_cards", String.class);
+        assertThat(AgentNicknames.rejection(base, existingNames)).as("숫자를 뗀 이름은 충돌 없이 쓸 수 있어야 한다").isNull();
         String nick = base + "77";
         String loginId = "nc" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         jdbc.update("INSERT INTO agent_cards(login_id,nickname,card) VALUES (?,?,CAST(? AS jsonb))", loginId, nick, "{\"nickname\":\"" + nick + "\"}");

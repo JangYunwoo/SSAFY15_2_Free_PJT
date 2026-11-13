@@ -83,6 +83,23 @@ test('fish bag offers a showcase button per owned individual and disables it dur
     assert.doesNotMatch(render({state:'guest',list:[]}),/bagShowOff/);
   } finally {await server.close();}
 });
+
+
+test('showcase follows a walking player without cancelling, but still stops on an incompatible action', () => {
+  const root = new THREE.Group(), armL = new THREE.Group(), armR = new THREE.Group(), head = new THREE.Group();
+  root.add(armL, armR, head);
+  const avatar = { root, joints: { armL, armR, head } };
+  const show = new FishShowcase(new THREE.Scene()); show.show(small);
+  show.update(avatar, .1, 0); const start = show.fish.position.clone();
+  root.position.set(3, 0, 4); show.update(avatar, .1, .1);
+  assert.equal(show.fish.position.x - start.x, 3);
+  assert.equal(show.fish.position.z - start.z, 4);
+  const source = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  const cancel = source.match(/fishShowcase\.update\(avatar[^;]+;/)[0];
+  assert.doesNotMatch(cancel, /moving/);
+  assert.match(cancel, /airborne.*inCar.*seaFishing.active/);
+  show.update(avatar, .1, .2, true, true); assert.equal(show.fish, null);
+});
 test('showcase works on the island and inside homes, and the fish follows the avatar into the room scene',()=>{
   assert.equal(fishShowPlace('world'),'outdoor');assert.equal(fishShowPlace('boat'),'outdoor');
   assert.equal(fishShowPlace('shop:home'),'shop:home');

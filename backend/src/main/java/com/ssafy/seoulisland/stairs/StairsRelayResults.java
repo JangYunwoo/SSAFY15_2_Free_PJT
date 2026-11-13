@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import com.ssafy.seoulisland.economy.CoinLegType;
+import com.ssafy.seoulisland.economy.CoinLedger;
 import com.ssafy.seoulisland.economy.CoinReasonType;
 import com.ssafy.seoulisland.economy.DailyGameRewardCap;
 import com.ssafy.seoulisland.economy.IncomeSource;
@@ -24,8 +25,8 @@ import com.ssafy.seoulisland.economy.IncomeSource;
 public class StairsRelayResults {
     private static final Logger log=LoggerFactory.getLogger(StairsRelayResults.class);
     public static final String OPERATION_TYPE="STAIRS_RELAY_ROOM";
-    private final JdbcClient db; private final TransactionTemplate tx; private final DailyGameRewardCap rewardCap;
-    public StairsRelayResults(JdbcClient db,PlatformTransactionManager txManager,DailyGameRewardCap rewardCap){this.db=db;this.tx=new TransactionTemplate(txManager);this.rewardCap=rewardCap;}
+    private final JdbcClient db; private final TransactionTemplate tx; private final DailyGameRewardCap rewardCap; private final CoinLedger ledger;
+    public StairsRelayResults(JdbcClient db,PlatformTransactionManager txManager,DailyGameRewardCap rewardCap,CoinLedger ledger){this.db=db;this.tx=new TransactionTemplate(txManager);this.rewardCap=rewardCap;this.ledger=ledger;}
 
     void settle(StairsRelayMatch r){
         List<Map<String,Object>> rows;UUID room;
@@ -47,11 +48,7 @@ public class StairsRelayResults {
                 """).params(op,player,OPERATION_TYPE,"stairs-relay:"+room,"0".repeat(64),at).update();
         long coins=rewardCap.clamp(player,IncomeSource.MINIGAME,want,now);
         if(coins<=0)return 0;
-        long total=db.sql("UPDATE players SET coin_balance = coin_balance + ?, row_version = row_version + 1, updated_at = now() WHERE id = ? RETURNING coin_balance").params(coins,player).query(Long.class).single();
-        db.sql("""
-                INSERT INTO coin_transactions(id, player_id, amount, balance_after, reason_type, reason_id, business_operation_id, leg_type, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """).params(UUID.randomUUID(),player,coins,total,CoinReasonType.GAME_REWARD.name(),op,op,CoinLegType.PRIMARY.name(),at).update();
+        ledger.credit(player,coins,CoinReasonType.GAME_REWARD,op,op,CoinLegType.PRIMARY);
         return coins;
     }
 }

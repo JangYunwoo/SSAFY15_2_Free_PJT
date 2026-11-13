@@ -198,6 +198,30 @@ class IslandForgeryTest {
         assertThat(user.last("admin.teleport").path("reason").asText()).isEqualTo("busy");
     }
 
+    @Test
+    void admin_water_teleport_requires_boat_mode_and_sets_authoritative_boat_presence() {
+        var admins=mock(com.ssafy.seoulisland.admin.AdminGuard.class);
+        island.teleportAdmins(admins);
+        Member admin=new Member(0,0,1);
+        when(admins.isActiveAdminPlayer(admin.me.playerId())).thenReturn(true);
+        double[] p=AdminTeleportTerrainTest.openWater();
+        Member watcher=new Member(p[0],p[1],1);
+        admin.send(Map.of("t","admin.teleport","requestId","invalid-mode","x",p[0],"y",0,"z",p[1],"sea","true"));
+        assertThat(admin.last("admin.teleport").path("reason").asText()).isEqualTo("invalid");
+        admin.send(Map.of("t","admin.teleport","requestId","land-boat","x",30,"y",0,"z",-20,"sea",true));
+        assertThat(admin.last("admin.teleport").path("reason").asText()).isEqualTo("terrain");
+        admin.send(Map.of("t","admin.teleport","requestId","foot-water","x",p[0],"y",0,"z",p[1]));
+        assertThat(admin.last("admin.teleport").path("reason").asText()).isEqualTo("terrain");
+        admin.send(Map.of("t","admin.teleport","requestId","outside","x",999,"y",0,"z",0));
+        assertThat(admin.last("admin.teleport").path("reason").asText()).isEqualTo("terrain");
+        admin.send(Map.of("t","admin.teleport","requestId","boat-water","x",p[0],"y",99,"z",p[1],"sea",true));
+        assertThat(admin.last("admin.teleport").path("ok").asBoolean()).isTrue();
+        assertThat(admin.last("admin.teleport").path("sea").asBoolean()).isTrue();
+        assertThat(admin.last("admin.teleport").path("y").asDouble()).isEqualTo(-.42);
+        ticks(1);
+        assertThat(watcher.stateOf(admin).path("pl").asText()).isEqualTo("boat");
+    }
+
     String ask(Member rider, Member driver) {
         driver.got.clear();
         rider.send(Map.of("t", "ride.ask", "to", driver.id));
