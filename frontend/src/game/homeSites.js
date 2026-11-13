@@ -2,16 +2,20 @@
 //  배치형 단독주택 — 자리 계산 (순수: three · DOM 없음, node 테스트 · 칸 지도 생성 스크립트도 씀)
 //  규칙은 shared/home-sites.json (서버 HomeSiteRules 와 같은 파일)
 //  - 집 한 채 = 로컬 사각형(footprint, 문 = +z) 을 90° 단위(rot 0~3)로 돌려 세움 → 차지 영역은 늘 축에 맞는 사각형
-//  - "지을 수 있는 칸" 지도(buildableMask): 빈 잔디 · 차도에서 1칸 띄움 · 문 · 역 출구 · 매물 부지 · 주거 단지 · 섬(농장 · 강원) 제외
+//  - "지을 수 있는 칸" 지도(buildableMask): 빈 잔디 · 차도에서 1칸 띄움 · 2호선 선로 · 승강장 · 문 · 역 출구 · 매물 부지 · 주거 단지 · 섬(농장 · 강원) 제외
 //    → scripts/export-home-buildable.mjs 가 shared/home-buildable.json 으로 굽고, 서버가 같은 칸 지도로 다시 확인한다
-//  - spotError: 칸 지도 + 다른 집과의 간격 (서버 HomeSiteService 와 같은 규칙). 나무 · 벤치 · 건물 충돌체는 화면이 따로 봄
+//  - 사람 화면이 막는 장애물(건물 · 가로등 · 벤치 충돌체 · 문 · 입구)도 shared/home-obstacles.json(scripts/bake-home-obstacles.mjs)으로 칸 지도에 섞음
+//    → 서버 · 에이전트도 같은 장애물을 봄. 화면은 그 뒤 움직이는 것(다른 집 · NPC)만 더 봄 (placedHomes.placementError)
+//  - spotError: 칸 지도 + 다른 집과의 간격 (서버 HomeSiteService 와 같은 규칙)
 // ============================================================
 import RULES from '../../../shared/home-sites.json' with { type: 'json' };
+import OBSTACLES from '../../../shared/home-obstacles.json' with { type: 'json' };
 import { NX, NZ, HX, HZ, T, ZN, EX, LANDMARKS, onGangwonIsland, nearLandmark } from './seoulMap.js';
 import { onFarmIsland } from './farmIsland.js';
 import { PROPERTY_CLEAR } from '../data/propertyLots.js';
 import { RESIDENCE_CLEAR } from '../data/residences.js';
 import { REALTY_OFFICE, REALTY_DOOR } from './realtyOfficeSite.js';
+import { TRACK_PROP_CLEAR, STOP_HALF_L, STAIR_RUN } from './tramPlan.js';
 
 export const HOME_RULES = RULES;
 
@@ -77,21 +81,50 @@ const overlaps = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a
 // ---------- 지을 수 있는 칸 지도 ----------
 const SPAWN = (() => { const [x, z] = nearLandmark('gwanghwamun', 0.5, 1); return { x, z }; })();
 /** 칸 지도에서 뺄 곳 (사각형 · 원) — 지도(map)의 문 · 역 출구와 데이터 표의 부지 */
-export function homeBlockers(map) {
+export function homeBlockers(map, obstacles = OBSTACLES) {
   const hall = LANDMARKS.find((l) => l.id === 'cityhall');
   const rects = [...PROPERTY_CLEAR, ...RESIDENCE_CLEAR,
     // 서울시청 남쪽 보도블럭 · 선로 옆 미니 정원 (부지 남쪽 끝 ~ 2호선 선로 · 부지 밖이라 따로 · cityHall.js railEdge)
     ...(hall ? [{ x0: hall.x - hall.hw, x1: hall.x + hall.hw, z0: hall.z + hall.hd, z1: hall.z + hall.hd + 6 }] : []),
     { x0: REALTY_OFFICE.x - REALTY_OFFICE.w / 2 - 1.5, x1: REALTY_OFFICE.x + REALTY_OFFICE.w / 2 + 1.5, z0: REALTY_OFFICE.z - REALTY_OFFICE.d / 2 - 1.5, z1: REALTY_DOOR.retZ + 1.5 }];
+  const stops = map.transport?.stationAnchors || [];
   const circles = [{ x: SPAWN.x, z: SPAWN.z, r: 8 },
     ...(map.doors || []).map((d) => ({ x: d.x, z: d.z, r: 3 })),
-    ...(map.transport?.stationAnchors || []).map((s) => ({ x: s.exitX, z: s.exitZ, r: 3 }))];
-  return { rects, circles };
+    ...stops.map((s) => ({ x: s.exitX, z: s.exitZ, r: 3 })),
+    // 승강장 판 · 고가 계단 (승강장 가운데에서 반길이 + 계단 길이 + 1칸)
+    ...stops.filter((s) => Number.isFinite(s.platformX)).map((s) => ({ x: s.platformX, z: s.platformZ, r: STOP_HALF_L + (s.h > 0 ? s.h * STAIR_RUN : 0) + 1 }))];
+  // 2호선 선로: 트램이 된 뒤 map.railReserve 가 비어 있어(transportPlan.js) 칸 지도가 선로를 몰랐음 → 선로 중심선(0.5칸 샘플)에서
+  //  TRACK_PROP_CLEAR(선로 바닥 반폭 1.1 + 소품 여유) 안에 걸치는 칸은 못 지음. 고가 구간도 같음 (기둥 · 밑 통로)
+  const rail = { samples: map.transport?.railSamples || map.transport?.tram?.samples || [], clear: HOME_RAIL_CLEAR };
+  return { rects, circles, rail, obstacles };
+}
+/** 장애물(충돌체 ['c', x, z, r] | ['r', x0, z0, x1, z1] · 상호작용 자리 ['p', x, z])이 칸 사각형에 걸리나 — placedHomes.placementError 와 같은 판정 */
+export function obstacleHitsCell(o, cell) {
+  if (o[0] === 'c') return Math.hypot(Math.max(cell.x0 - o[1], 0, o[1] - cell.x1), Math.max(cell.z0 - o[2], 0, o[2] - cell.z1)) < o[3];
+  if (o[0] === 'r') return cell.x0 < o[3] && o[1] < cell.x1 && cell.z0 < o[4] && o[2] < cell.z1;
+  return o[1] >= cell.x0 - 1 && o[1] <= cell.x1 + 1 && o[2] >= cell.z0 - 1 && o[2] <= cell.z1 + 1; // 문 · 입구: 집 자리에서 1 안 (inRect pad 1)
+}
+/** 선로 중심선에서 이 거리 안에 걸치는 칸은 집을 못 지음 (칸 가장자리 기준) */
+export const HOME_RAIL_CLEAR = TRACK_PROP_CLEAR;
+/** 선로 가까운 칸 (1 = 칸 사각형 어딘가가 선로 중심선에서 clear 안) */
+export function railNearMask(samples, clear = HOME_RAIL_CLEAR) {
+  const near = new Uint8Array(NX * NZ), reach = Math.ceil(clear) + 1;
+  for (const s of samples) {
+    const ctx = Math.floor(s.x + HX), ctz = Math.floor(s.z + HZ);
+    for (let tz = ctz - reach; tz <= ctz + reach; tz++) for (let tx = ctx - reach; tx <= ctx + reach; tx++) {
+      if (tx < 0 || tz < 0 || tx >= NX || tz >= NZ) continue;
+      const x0 = tx - HX, z0 = tz - HZ;
+      if (Math.hypot(Math.max(x0 - s.x, 0, s.x - (x0 + 1)), Math.max(z0 - s.z, 0, s.z - (z0 + 1))) < clear) near[tz * NX + tx] = 1;
+    }
+  }
+  return near;
 }
 /** 칸마다 1 = 집을 지을 수 있음 */
 export function buildableMask(map, blockers = homeBlockers(map)) {
   const n = NX * NZ, mask = new Uint8Array(n);
-  const open = (k) => map.tile[k] === T.GRASS && map.zone[k] === ZN.NONE && !map.roadClass[k] && map.express[k] === EX.NONE && !map.railReserve[k] && map.gu[k] >= 0;
+  const obstacleList = [...(blockers.obstacles?.colliders || []), ...(blockers.obstacles?.points || [])];
+  const railNear = blockers.rail ? railNearMask(blockers.rail.samples, blockers.rail.clear) : null;
+  const open = (k) => !railNear?.[k] && map.tile[k] === T.GRASS && map.zone[k] === ZN.NONE && !map.roadClass[k] && map.express[k] === EX.NONE && !map.railReserve[k] && map.gu[k] >= 0;
   for (let tz = 0; tz < NZ; tz++) for (let tx = 0; tx < NX; tx++) {
     const k = tz * NX + tx;
     if (!open(k)) continue;
@@ -106,6 +139,7 @@ export function buildableMask(map, blockers = homeBlockers(map)) {
     const cell = { x0, x1: x0 + 1, z0, z1: z0 + 1 };
     if (blockers.rects.some((r) => overlaps(cell, r))) continue;
     if (blockers.circles.some((c) => Math.hypot(Math.max(x0 - c.x, 0, c.x - (x0 + 1)), Math.max(z0 - c.z, 0, c.z - (z0 + 1))) < c.r)) continue;
+    if (obstacleList.some((o) => obstacleHitsCell(o, cell))) continue;
     mask[k] = 1;
   }
   return mask;

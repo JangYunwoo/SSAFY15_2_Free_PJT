@@ -1,0 +1,104 @@
+{
+  "sourceRevision": "70b83b897160dc53314d627efa5dab50015c4253",
+  "samples": [
+    {
+      "bridge": "양화대교",
+      "first": false,
+      "end": [
+        -72.421,
+        62.826
+      ],
+      "hash": "806c87ad1d2a3d8d7dd22b1ec0c829344ee46c84965e755adfb1ff2b0df494d7"
+    },
+    {
+      "bridge": "마포대교",
+      "first": true,
+      "end": [
+        -29.762,
+        24.124
+      ],
+      "hash": "7bcb55fbafc49e94729517ee290b34a2db0c520be28b6c0a0f5d497f241cb5e2"
+    },
+    {
+      "bridge": "마포대교",
+      "first": false,
+      "end": [
+        -46.071,
+        65.528
+      ],
+      "hash": "94d18533f3f6d923a67e112f708673dc78568de2c27a4d80f7c87d549e875681"
+    },
+    {
+      "bridge": "한강대교",
+      "first": true,
+      "end": [
+        -4.682,
+        49.017
+      ],
+      "hash": "36cb4f6ad36211cc1d9f6ba1ed5ad10310194ad1860da9c716d723bc6cbfa3d5"
+    },
+    {
+      "bridge": "한강대교",
+      "first": false,
+      "end": [
+        -11.997,
+        94.178
+      ],
+      "hash": "4968030dcf3a72534715090c0cdd04d0b950d3531925092a5bfb9194be3fb24b"
+    },
+    {
+      "bridge": "반포대교",
+      "first": true,
+      "end": [
+        15.481,
+        46.03
+      ],
+      "hash": "262b911220e7e411e0ebe90f18601221d4f5e2c88e7205e8071dc24bb04b9cab"
+    },
+    {
+      "bridge": "성수대교",
+      "first": true,
+      "end": [
+        53,
+        19
+      ],
+      "hash": "509c25d062272098d71c35c0a0b7a5a6b9141e64536a7f507223bc5ab48e8e2b"
+    },
+    {
+      "bridge": "잠실대교",
+      "first": true,
+      "end": [
+        101.843,
+        33.125
+      ],
+      "hash": "fa648a2231163732b1134ff90b5d760ac7e2edbebdfa1e88b41240ca343a3b5c"
+    },
+    {
+      "bridge": "잠실대교",
+      "first": false,
+      "end": [
+        109.978,
+        77.891
+      ],
+      "hash": "4ba38fb36f854ca7258c7cc8f57a7d17a3f6e8db3b24975e2d7ca1e07b0cdce6"
+    },
+    {
+      "bridge": "천호대교",
+      "first": true,
+      "end": [
+        112.442,
+        18.038
+      ],
+      "hash": "3417a70e10b0d0fd0d7b8bc55edea15d1d2be277c5f24f0b0dc1445a72a95532"
+    },
+    {
+      "bridge": "천호대교",
+      "first": false,
+      "end": [
+        136.259,
+        37.881
+      ],
+      "hash": "5c7680d4542d059eabf4caa1367ac2e09aaf779c24a6251b399a6a1fc09a39c7"
+    }
+  ]
+}

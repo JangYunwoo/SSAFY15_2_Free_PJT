@@ -47,7 +47,9 @@ import jakarta.validation.Valid;
  * worker 가 살아서 요청을 보냈다는 사실은 남긴다. 기록은 작업 처리와 별개라 실패해도 응답에 영향이 없다.
  */
 @RestController
-@RequestMapping("/internal/v1/generation-jobs")
+// 운영 nginx 는 /api/** 만 백엔드로 넘기고 /api 를 떼지 않는다. worker 의 BACKEND_URL 이 .../api 면
+// /api/internal/v1/... 로 오므로 두 경로를 모두 받는다 (NpcRelayController 와 같음, 인증은 WorkerAuthFilter).
+@RequestMapping({"/internal/v1/generation-jobs", "/api/internal/v1/generation-jobs"})
 public class WorkerJobController {
 
     private static final Logger log = LoggerFactory.getLogger(WorkerJobController.class);

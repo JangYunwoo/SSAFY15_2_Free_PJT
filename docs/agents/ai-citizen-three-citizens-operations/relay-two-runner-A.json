@@ -1,0 +1,96 @@
+{
+  "at": "2026-11-12T11:54:00.719Z",
+  "base": "isolated-local",
+  "transport": "relay",
+  "rounds": [
+    {
+      "round": 1,
+      "label": null,
+      "results": [
+        {
+          "name": "세연",
+          "at": 101,
+          "decisionId": 23,
+          "ai": null,
+          "valid": false,
+          "coins": 1400,
+          "code": "MODEL_BUSY",
+          "link": "AVAILABLE",
+          "resumed": false,
+          "experienceKeys": [],
+          "skipped": null
+        }
+      ],
+      "scheduler": {
+        "active": [],
+        "waiting": [],
+        "granted": 1,
+        "superseded": 0,
+        "expired": 0,
+        "budget": 0,
+        "maxActive": 1
+      }
+    },
+    {
+      "round": 2,
+      "label": null,
+      "results": [
+        {
+          "name": "세연",
+          "at": 99,
+          "decisionId": 24,
+          "ai": null,
+          "valid": false,
+          "coins": 1400,
+          "code": "MODEL_BUSY",
+          "link": "AVAILABLE",
+          "resumed": false,
+          "experienceKeys": [],
+          "skipped": null
+        }
+      ],
+      "scheduler": {
+        "active": [],
+        "waiting": [],
+        "granted": 2,
+        "superseded": 0,
+        "expired": 0,
+        "budget": 0,
+        "maxActive": 1
+      }
+    },
+    {
+      "round": 3,
+      "label": null,
+      "results": [
+        {
+          "name": "세연",
+          "at": 81,
+          "decisionId": 25,
+          "ai": null,
+          "valid": false,
+          "coins": 1400,
+          "code": "MODEL_BUSY",
+          "link": "AVAILABLE",
+          "resumed": false,
+          "experienceKeys": [],
+          "skipped": null
+        }
+      ],
+      "scheduler": {
+        "active": [],
+        "waiting": [],
+        "granted": 3,
+        "superseded": 0,
+        "expired": 0,
+        "budget": 0,
+        "maxActive": 1
+      }
+    }
+  ],
+  "logs": [
+    "2026-11-12T11:54:00.538Z [세연] Shadow: 규칙 WORK · AI - (MODEL_BUSY) · 실행은 규칙 · 13ms · v2",
+    "2026-11-12T11:54:00.638Z [세연] Shadow: 규칙 WORK · AI - (MODEL_BUSY) · 실행은 규칙 · 15ms · v2",
+    "2026-11-12T11:54:00.719Z [세연] Shadow: 규칙 WORK · AI - (MODEL_BUSY) · 실행은 규칙 · 8ms · v2"
+  ]
+}

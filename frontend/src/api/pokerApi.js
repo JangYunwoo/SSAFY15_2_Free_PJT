@@ -7,7 +7,7 @@ const path = '/casino/poker';
 export const pokerApi = {
   rooms: () => call('GET', `${path}/rooms`),
   me: (windowId) => call('GET', `${path}/me`, null, null, 5000, windowId ? { headers: { 'X-Casino-Window': windowId } } : {}),
-  create: (name, rounds = 3, buyIn = 200) => call('POST', `${path}/rooms`, { name, rounds, buyIn }),
+  create: (name, rounds = 3, buyIn = 200, currency = 'COIN') => call('POST', `${path}/rooms`, { name, rounds, buyIn, currency }),
   join: (id) => call('POST', `${path}/rooms/${id}/join`),
   spectate: (id) => call('POST', `${path}/rooms/${id}/spectate`),
   settings: (id, settings) => call('POST', `${path}/rooms/${id}/settings`, settings),

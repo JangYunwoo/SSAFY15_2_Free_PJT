@@ -63,6 +63,11 @@ public class WaterMask {
 
     private static double[] point(JsonNode n) { return new double[] {n.path(0).asDouble(), n.path(1).asDouble()}; }
 
+    /** 유한한 좌표가 공유 지도 경계 안에 있는지. */
+    public boolean contains(double x, double z) {
+        return Double.isFinite(x) && Double.isFinite(z) && x >= -hx && z >= -hz && x < nx-hx && z < nz-hz;
+    }
+
     /** 월드 좌표 칸의 종류 문자 ('.' = 땅 · 지도 밖) */
     public char at(double x, double z) {
         int tx = (int) Math.floor(x + hx), tz = (int) Math.floor(z + hz);

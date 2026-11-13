@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import * as THREE from 'three';
-import { createFishingSpaceInput } from '../src/game/fishingKeyboard.js';
+import { createFishingSpaceInput, createFishingTurnInput } from '../src/game/fishingKeyboard.js';
 import { WorldSeaFishing } from '../src/game/worldSeaFishing.js';
 import { createBite, hookResult } from '../src/game/fishingBite.js';
 
@@ -82,7 +82,7 @@ test('actual engine captures bite input before phone/map guards and unregisters 
   const begin = engine.indexOf('  const fishingSpaceInput = createFishingSpaceInput(');
   const binding = engine.slice(begin, engine.indexOf('  function onKeyDown(e)', begin));
   const state = { phone: { app: 'mail' } }, actions = [], registrations = [];
-  const context = { createFishingSpaceInput, mode: 'world', firstTut: null, ui: { get: () => state },
+  const context = { createFishingSpaceInput, createFishingTurnInput, keys: new Set(), mode: 'world', firstTut: null, ui: { get: () => state },
     seaFishing: { active: true, phase: 'bite', press: () => actions.push('press'), release: () => actions.push('release') },
     addEventListener: (...args) => registrations.push(args) };
   vm.createContext(context);
@@ -128,4 +128,74 @@ test('text entry and composition keep Space throughout results and casting', () 
     const h = fixture(); h.state.phase = phase;
     assert.equal(h.input.down(event({target})), false); assert.deepEqual(h.actions, []);
   }
+});
+
+
+test('fishing A/D works over phone buttons and other keys retain their existing handlers', () => {
+  const keys = new Set(), state = { active: true, blocked: false };
+  const input = createFishingTurnInput({ context: () => state, keys });
+  for (const tagName of ['BUTTON', 'SUMMARY', 'DIV', 'CANVAS']) {
+    for (const code of ['KeyA', 'KeyD']) {
+      assert.equal(input.down(event({ code, target: { tagName } })), true);
+      assert.ok(keys.has(code));
+      assert.equal(input.up(event({ code })), true); assert.equal(keys.size, 0);
+    }
+  }
+  for (const code of ['Space', 'KeyE', 'Escape', 'Enter', 'KeyP', 'KeyW', 'KeyS'])
+    assert.equal(input.down(event({ code })), false, code);
+});
+
+test('fishing direction protects text entry, chat, dialogs and OS shortcuts; releases do not get stuck', () => {
+  const keys = new Set(), state = { active: true, blocked: false };
+  const input = createFishingTurnInput({ context: () => state, keys });
+  for (const target of [{ tagName: 'INPUT' }, { tagName: 'TEXTAREA' }, { tagName: 'SELECT' }, { isContentEditable: true }])
+    assert.equal(input.down(event({ code: 'KeyA', target })), false);
+  for (const flag of ['ctrlKey', 'altKey', 'metaKey', 'isComposing', 'defaultPrevented'])
+    assert.equal(input.down(event({ code: 'KeyA', [flag]: true })), false);
+  input.down(event({ code: 'KeyA' })); state.blocked = true;
+  assert.equal(input.down(event({ code: 'KeyD' })), false);
+  assert.equal(input.up(event({ code: 'KeyA' })), true); assert.equal(keys.size, 0);
+  state.blocked = false; input.down(event({ code: 'KeyD' })); input.reset(); assert.equal(keys.size, 0);
+  state.active = false; assert.equal(input.down(event({ code: 'KeyA' })), false);
+});
+
+test('captured A/D changes the actual fishing aim while ready and charging, without rotating a cast already in water', () => {
+  const keys = new Set(); const input = createFishingTurnInput({ context: () => ({ active: true }), keys });
+  const fishing = Object.create(WorldSeaFishing.prototype); fishing.spot = { dx: 0, dz: 1 };
+  for (const phase of ['ready', 'charge']) {
+    fishing.phase = phase;
+    input.down(event({ code: 'KeyA' })); assert.ok(fishing.turn(Number(keys.has('KeyA')) - Number(keys.has('KeyD')), .1) > 0); input.up(event({ code: 'KeyA' }));
+    input.down(event({ code: 'KeyD' })); assert.ok(fishing.turn(Number(keys.has('KeyA')) - Number(keys.has('KeyD')), .1) < 0); input.up(event({ code: 'KeyD' }));
+  }
+  fishing.phase = 'bite'; assert.equal(fishing.turn(1, .1), undefined);
+  assert.match(engine, /addEventListener\('keydown', fishingDirectionInput.down, true\)/);
+  assert.match(engine, /removeEventListener\('keyup', fishingDirectionInput.up, true\)/);
+});
+
+test('fishing E/Escape stops, Enter chats, Space reels, and chatting keeps gameplay keys out', () => {
+  const start = engine.indexOf("    if (mode === 'world' && seaFishing.active) {");
+  const branch = engine.slice(start, engine.indexOf("    if(mode==='world' && MOVE_KEYS.includes", start));
+  for (const [code, action] of [['KeyE', 'stop'], ['Escape', 'stop'], ['Enter', 'chat'], ['Space', 'press']]) {
+    const actions = [], state = { chatOpen: false };
+    const ctx = { event: event({ code, target: { tagName: 'CANVAS' } }), mode: 'world', keys: new Set(),
+      ui: { get: () => state }, seaFishing: { active: true, press: () => actions.push('press') },
+      endSeaFishing: () => actions.push('stop'), openChat: () => actions.push('chat') };
+    vm.runInNewContext(`(function(e){${branch}})(event)`, ctx); assert.deepEqual(actions, [action]);
+    actions.length = 0; state.chatOpen = true;
+    vm.runInNewContext(`(function(e){${branch}})(event)`, ctx); assert.deepEqual(actions, []);
+  }
+});
+
+// @covers ../src/components/Phone.jsx
+test('phone keeps P/Escape close and app-back shortcuts while fishing controls capture only A/D and Space', () => {
+  const source = readFileSync(new URL('../src/components/Phone.jsx', import.meta.url), 'utf8');
+  const start = source.indexOf('    const onKey = (e) => {');
+  const binding = source.slice(start, source.indexOf("    addEventListener('keydown', onKey)", start));
+  const actions = [], phone = { app: null };
+  const ctx = { phone, sfx: { click() {} }, engine: { closePhone: () => actions.push('close'), phoneApp: app => actions.push(app) } };
+  const onKey = vm.runInNewContext(binding + '\nonKey;', ctx);
+  onKey(event({ code: 'KeyP' })); assert.deepEqual(actions, ['close']); actions.length = 0;
+  onKey(event({ key: 'Escape' })); assert.deepEqual(actions, ['close']); actions.length = 0;
+  phone.app = 'fishdex'; onKey(event({ key: 'Escape' })); assert.deepEqual(actions, [null]); actions.length = 0;
+  onKey(event({ code: 'KeyP', target: { tagName: 'INPUT' } })); assert.deepEqual(actions, []);
 });

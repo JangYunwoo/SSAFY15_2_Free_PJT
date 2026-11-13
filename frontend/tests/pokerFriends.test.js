@@ -37,7 +37,7 @@ test('popup creation sends selected settings without an AI entry point', () => {
   createCalls.length = 0;
   const tree = Lobby(props());
   nodes(tree).find(node => node.type === 'form').props.onSubmit({ preventDefault() {} });
-  assert.deepEqual(createCalls, [['친구방', 3, 200]]);
+  assert.deepEqual(createCalls, [['친구방', 3, 200, 'COIN']]);
   assert.equal(text(tree).includes('AI'), false);
   assert.ok(nodes(tree).some(node => node.type === 'dialog'));
 });
@@ -50,6 +50,36 @@ test('holdem displays the nyang wallet and nyang buy-in', () => {
   assert.doesNotMatch(text(heading), /99냥/);
   assert.ok(nodes(tree).some(node => node.props.className === 'coin poker-pot-coin'));
   assert.match(text(nodes(tree).find(node => node.props.className === 'poker-pot')), /20 냥/);
+});
+test('poker keyboard focus includes the existing island chat', () => {
+  const previous = globalThis.document;
+  const focused = [];
+  const control = name => ({ getClientRects: () => [1], focus: () => focused.push(name) });
+  const first = control('poker-first'), last = control('poker-last'), chatFirst = control('chat-first'), chatLast = control('chat-last');
+  globalThis.document = { activeElement: last, querySelectorAll: () => [chatFirst, chatLast] };
+  try {
+    const tree = View({ ...props(), room: room() });
+    const panel = nodes(tree).find(node => node.props.className?.includes?.('poker-friends') && node.props.role === 'dialog');
+    assert.equal(panel.props['aria-modal'], 'false');
+    let prevented = false;
+    panel.props.onKeyDown({ key: 'Tab', currentTarget: { querySelectorAll: () => [first, last] }, preventDefault: () => { prevented = true; } });
+    assert.equal(prevented, true); assert.deepEqual(focused, ['chat-first']);
+    globalThis.document.activeElement = first;
+    panel.props.onKeyDown({ key: 'Tab', shiftKey: true, currentTarget: { querySelectorAll: () => [first, last] }, preventDefault() {} });
+    assert.deepEqual(focused, ['chat-first', 'chat-last']);
+  } finally { globalThis.document = previous; }
+});
+test('chip room shows its own wallet and pot, while the previous settlement keeps its currency', () => {
+  const state = { ...room(), currency: 'LOUNGE_CHIP', handCurrency: 'COIN', coinBalance: 1234, chipBalance: 99, setComplete: true, settlements: [{ id: 'me', name: '나', buyIn: 200, gross: 240, profit: 40, fee: 4, payout: 236, currency: 'COIN' }] };
+  let tree = View({ ...props(), room: state });
+  assert.match(text(nodes(tree).find(node => node.props.className === 'poker-table-heading')), /99칩/);
+  assert.match(text(nodes(tree).find(node => node.props.className === 'poker-pot')), /20 냥/);
+  assert.ok(nodes(tree).some(node => node.props.className === 'coin poker-pot-coin'));
+  state.handCurrency = 'LOUNGE_CHIP'; tree = View({ ...props(), room: state });
+  const pot = nodes(tree).find(node => node.props.className === 'poker-pot');
+  assert.match(text(pot), /20 칩/);
+  assert.ok(nodes(pot).some(node => node.type === 'img' && node.props.src.includes('casino-chip')));
+  assert.equal(nodes(tree).find(node => node.type === 'Transfer').props.unit, '칩');
 });
 test('poker chip wallet opens exchange and reflects current chip balance', () => {
   let opened = false;
@@ -78,7 +108,7 @@ test('settings dialog submits the pending settings and allows editing', () => {
   assert.match(text(tree), /현재 세트 정산/);
   assert.equal(nodes(tree).find(node => node.type === 'input').props.value, '예약 방');
   nodes(tree).find(node => node.type === 'form').props.onSubmit({ preventDefault() {} });
-  assert.deepEqual(saved, [{ name: '예약 방', rounds: 5, buyIn: 500 }]);
+  assert.deepEqual(saved, [{ name: '예약 방', rounds: 5, buyIn: 500, currency: 'COIN' }]);
 });
 test('waiting room settings apply immediately', () => {
   const Dialog = compile('PokerSettingsDialog', 'PokerSettingsDialog', { ...common, createPortal: element => element, document: { body: {} } });
@@ -143,10 +173,10 @@ test('selected multiple follows the server minimum and sends the displayed total
     newKey() {}, casinoErrorText() {}, leaveCardroom() {}, PokerTableView: 'Table',
   });
   const render = () => { hook = 0; return Panel({}); };
-  render(); states[2] = { ...room(), actions: { ...room().actions, minimumBet: 100 } };
+  render(); states[3] = { ...room(), actions: { ...room().actions, minimumBet: 100 } };
   let table = render(); table.props.setMultiplier(5); table = render();
   assert.equal(table.props.amount, '500');
-  states[2] = { ...states[2], actions: { ...states[2].actions, minimumBet: 200 } };
+  states[3] = { ...states[3], actions: { ...states[3].actions, minimumBet: 200 } };
   table = render(); assert.equal(table.props.amount, '1000');
   await table.props.act('raise'); assert.equal(calls[0][3], 1000);
 });

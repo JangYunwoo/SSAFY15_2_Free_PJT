@@ -26,6 +26,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.ssafy.seoulisland.game.season.GameSeasonService;
+import com.ssafy.seoulisland.game.GameCatalog;
+import com.ssafy.seoulisland.minigame.MinigameScoreRules;
 import com.ssafy.seoulisland.game.season.GameSeasonStandings;
 import com.ssafy.seoulisland.game.title.GameTitles;
 import com.ssafy.seoulisland.game.title.PlayerTitleService;
@@ -60,6 +62,8 @@ class ProgressionLocalChecksPostgresTest {
     }
 
     void run(UUID player, String game, int score, Instant at) {
+        assertThat(MinigameScoreRules.valid(GameCatalog.all().get(game), score))
+                .as("시즌 보상 픽스처도 게임별 유효 점수여야 한다").isTrue();
         db.sql("""
                 INSERT INTO minigame_runs(id, player_id, game_id, seed, started_at, status, submitted_at, score)
                 VALUES (?, ?, ?, 1, ?, 'ACCEPTED', ?, ?)
@@ -82,7 +86,8 @@ class ProgressionLocalChecksPostgresTest {
         for (int i = 0; i < n; i++) {
             UUID p = player();
             out.add(p);
-            for (int k = 0; k < GameSeasonService.MIN_PLAYS; k++) run(p, game, 900_000_000 - i * 1000, now.minusSeconds(600 - k));
+            for (int k = 0; k < GameSeasonService.MIN_PLAYS; k++)
+                run(p, game, GameCatalog.all().get(game).scoreCap() - 1 - i, now.minusSeconds(600 - k));
         }
         return out;
     }
@@ -114,7 +119,7 @@ class ProgressionLocalChecksPostgresTest {
         Instant now = Instant.now();
         List<UUID> ps = seasonWithPlayers("parade", 11, now);
         UUID once = player(); // 1판뿐 → 순위표에는 있지만 보상 없음
-        run(once, "parade", 999_999_999, now.minusSeconds(30));
+        run(once, "parade", GameCatalog.all().get("parade").scoreCap(), now.minusSeconds(30));
         UUID operator = player();
         int season = standings.current().id();
 

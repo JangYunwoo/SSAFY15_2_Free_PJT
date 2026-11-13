@@ -99,6 +99,8 @@ class AgentAiCitizenProdRunApiTest {
         ReflectionTestUtils.setField(prodRun, "enabled", true);
         ReflectionTestUtils.setField(prodRun, "playerId", null);
         prodRun.clock(Clock.systemUTC());
+        prodRun.purpose("home");
+        prodRun.configure("fishing", null, null, null);
     }
 
     private static Map<String, Object> record(String action, Map<String, Object> args, String runId) {
@@ -249,5 +251,86 @@ class AgentAiCitizenProdRunApiTest {
         fresh.clock(Clock.fixed(Instant.parse(expires).plusSeconds(1), ZoneOffset.UTC));
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> fresh.claim(id, "WORK", Map.of("activity", "fishing"), run, 0, () -> 1L))
                 .hasMessageContaining("시간이 지났습니다");
+    }
+
+    @Test
+    @DisplayName("활동 검증은 실제 주택·완료 목표를 보존하고 무료 낚시 판단 한 번만 받는다; 집 마련 계약은 계속 거절")
+    void activityTrialPreservesCompletedHomeAndClaimsOnce() {
+        String session = agent("활동주택" + UUID.randomUUID().toString().substring(0, 2));
+        UUID id = player(session), parcel = UUID.randomUUID(), asset = UUID.randomUUID();
+        jdbc.update("INSERT INTO property_parcels(id,parcel_code,name,district,property_type,base_price,property_class) VALUES (?,?,'검증 주택','TEST','STUDIO',500,'HOME')",
+                parcel, "trial-" + parcel.toString().substring(0, 12));
+        jdbc.update("INSERT INTO owned_assets(id,asset_type,owner_player_id,lifecycle_status) VALUES (?,'PROPERTY',?,'ACTIVE')", asset, id);
+        jdbc.update("INSERT INTO property_instances(owned_asset_id,parcel_id,property_type,purchase_price) VALUES (?,?,'STUDIO',500)", asset, parcel);
+        jdbc.update("INSERT INTO agent_goals(player_id,goal_key,level,kind,title,status,progress,finished_at) VALUES (?,'long.home','long','HOME_OWNER','완료 목표','DONE',1,now())", id);
+        Map<String, Object> before = jdbc.queryForMap("SELECT status,progress,finished_at FROM agent_goals WHERE player_id=? AND goal_key='long.home'", id);
+        String run = newRunId();
+        Instant expiry = Instant.now().plus(Duration.ofMinutes(19));
+        permit(id, run, expiry);
+        assertThat(fish(session, run).code()).isEqualTo("ACTIVE_GOAL_DONE");
+        assertThat(claims(run)).isZero();
+
+        prodRun.purpose("activity-trial");
+        Map<String, Object> shadow = record("WORK", Map.of("activity", "fishing"), run);
+        shadow.put("goalKey", "trial.fishing");
+        shadow.put("inputSchema", "activity-trial-input-v1");
+        Map<String, Object> request = body(shadow);
+        request.put("goalKey", "trial.fishing");
+        Res first = api().send("POST", "/api/v1/agent/decide", request, session);
+        assertThat(first.status()).isEqualTo(200);
+        assertThat(first.body()).containsEntry("executedPolicy", "AI");
+        assertThat(api().send("POST", "/api/v1/agent/decide", request, session).code()).isEqualTo("ACTIVE_LIMIT_REACHED");
+        assertThat(claims(run)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT allowed->>'purpose' FROM agent_ai_prod_runs WHERE run_id=?", String.class, run)).isEqualTo("activity-trial");
+        assertThat(jdbc.queryForObject("SELECT (allowed->>'maxSpend')::integer FROM agent_ai_prod_runs WHERE run_id=?", Integer.class, run)).isZero();
+        assertThat(jdbc.queryForObject("SELECT (allowed->>'residentialHomesAtClaim')::integer FROM agent_ai_prod_runs WHERE run_id=?", Integer.class, run)).isEqualTo(1);
+        assertThat(jdbc.queryForMap("SELECT status,progress,finished_at FROM agent_goals WHERE player_id=? AND goal_key='long.home'", id)).isEqualTo(before);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_goals WHERE player_id=? AND goal_key='trial.fishing'", Long.class, id)).isZero();
+        assertThat(prodRun.statusFor(id)).containsEntry("purpose", "activity-trial").containsEntry("maxSpend", 0).containsEntry("used", true);
+    }
+
+    @Test
+    @DisplayName("활동 검증도 다른 계정·다른 실행 ID·판매·구매·만료를 거절하며 실행 ID를 소비하지 않는다")
+    void activityTrialRejectsUnapprovedScope() {
+        String session = agent("활동허가" + UUID.randomUUID().toString().substring(0, 2));
+        UUID id = player(session);
+        String run = newRunId();
+        permit(id, run, Instant.now().plus(Duration.ofMinutes(19)));
+        prodRun.purpose("activity-trial");
+        // A legacy HOME runner must not consume a zero-spend activity grant, even without a home.
+        assertThat(fish(session, run).code()).isEqualTo("PROD_RUN_PURPOSE_MISMATCH");
+        Map<String, Object> trial = record("WORK", Map.of("activity", "fishing"), run);
+        trial.put("goalKey", "trial.fishing");
+        trial.put("inputSchema", "activity-trial-input-v1");
+        prodRun.purpose("home");
+        assertThat(api().send("POST", "/api/v1/agent/decide", body(trial), session).code()).isEqualTo("PROD_RUN_PURPOSE_MISMATCH");
+        prodRun.purpose("activity-trial");
+        assertThat(fish(agent("다른활동" + UUID.randomUUID().toString().substring(0, 2)), run).code()).isEqualTo("ACTIVE_NOT_TARGET");
+        assertThat(fish(session, newRunId()).code()).isEqualTo("PROD_RUN_MISMATCH");
+        assertThat(api().send("POST", "/api/v1/agent/decide", body(record("WORK", Map.of("activity", "sell"), run)), session).code()).isEqualTo("ACTIVE_ACTION_NOT_ALLOWED");
+        assertThat(api().send("POST", "/api/v1/agent/decide", body(record("BUY_PROPERTY", Map.of("propertyId", UUID.randomUUID().toString()), run)), session).code()).isEqualTo("ACTIVE_ACTION_NOT_ALLOWED");
+        permit(id, run, Instant.now().minusSeconds(1));
+        assertThat(fish(session, run).code()).isEqualTo("PROD_RUN_EXPIRED");
+        assertThat(claims(run)).isZero();
+    }
+
+    @Test
+    @DisplayName("활동 검증은 20분·낚시만 허용; 잘못된 목적을 집 마련으로 조용히 바꾸지 않는다")
+    void activityTrialRejectsMisconfiguration() {
+        String session = agent("활동설정" + UUID.randomUUID().toString().substring(0, 2));
+        UUID id = player(session);
+        String run = newRunId();
+        permit(id, run, Instant.now().plus(Duration.ofMinutes(21)));
+        prodRun.purpose("activity-trial");
+        assertThat(fish(session, run).code()).isEqualTo("PROD_RUN_MISCONFIGURED");
+        permit(id, run, Instant.now().plus(Duration.ofMinutes(19)));
+        prodRun.configure("sell", null, null, null);
+        assertThat(fish(session, run).code()).isEqualTo("PROD_RUN_MISCONFIGURED");
+        prodRun.configure("fishing", null, null, null);
+        prodRun.purpose("unknown");
+        assertThat(fish(session, run).code()).isEqualTo("PROD_RUN_MISCONFIGURED");
+        prodRun.purpose(null);
+        assertThat(fish(session, run).code()).isEqualTo("PROD_RUN_MISCONFIGURED");
+        assertThat(claims(run)).isZero();
     }
 }

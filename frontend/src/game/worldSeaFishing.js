@@ -269,6 +269,12 @@ export class WorldSeaFishing {
   showCard(caught) {
     if (!this.cardEl) return;
     this.cardEl.innerHTML = catchCardHtml(caught, this.caught) + `<p class="sea-fishing-card-hint">${CATCH_DISMISS_HINT}</p>`;
+    const photo = this.cardEl.querySelector?.('[data-catch-photo]');
+    photo?.addEventListener('error', () => {
+      photo.hidden = true;
+      const fallback = photo.nextElementSibling;
+      if (fallback) fallback.hidden = false;
+    }, { once: true });
     this.cardEl.hidden = false;
   }
   hideCard() { if (this.cardEl) this.cardEl.hidden = true; }

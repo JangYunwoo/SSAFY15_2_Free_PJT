@@ -307,6 +307,9 @@ public class LoanService {
         });
     }
 
+    /** 정산 전에 이자를 오늘까지 반영 (에이전트 집 철거 정산 · AgentHomeDemolitionService). 호출자 트랜잭션 안에서. */
+    public void accrueForSettlement(UUID loanId) { accrue(loanId); }
+
     /** 이자 반영. 같은 시점에 두 번 더해지지 않게 accrued_until 이 그대로일 때만 바꾼다. */
     private void accrue(UUID loanId) {
         var row = db.sql("SELECT principal_left, daily_rate_bps, accrued_until, foreclose_at FROM loans WHERE id=? AND status='ACTIVE'")

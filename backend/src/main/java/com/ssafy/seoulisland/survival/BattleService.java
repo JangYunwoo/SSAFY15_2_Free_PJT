@@ -351,18 +351,18 @@ public class BattleService {
     public synchronized Map<String,Object> seatResident(UUID agent,String name){
         UUID existing=membership.get(agent);
         if(existing!=null){BattleMatch old=rooms.get(existing);if(old!=null&&old.players.containsKey(agent)&&!old.member(agent).left&&!old.phase.equals("finished")){
-            if(!old.resident)throw new ApiProblem(409,"ARENA_FULL","다른 경기방에 이미 앉아 있어요");
+            if(!old.resident)throw new ApiProblem(409,"ARENA_FULL","다른 경기방에 이미 앉아 있어요",Map.of("reason","SEATED_ELSEWHERE"));
             return residentView(old,agent);}leave(agent,existing);}
         refuseIfDraining();
         long now=System.currentTimeMillis();
-        if(resting(agent,now))throw new ApiProblem(409,"ARENA_FULL","방금 한 판 하고 교대 쉬는 중이에요");
+        if(resting(agent,now))throw new ApiProblem(409,"ARENA_FULL","방금 한 판 하고 교대 쉬는 중이에요",Map.of("reason","RESTING"));
         simulatedResults.remove(agent);
         Map<String,Object> skill=agentSkill(agent);JsonNode look=agentLook(agent);
         BattleMatch r=rooms.values().stream().filter(v->{synchronized(v){return v.resident&&v.phase.equals("waiting")&&v.agentSeats()<RESIDENTS_PER_ROOM&&v.players.size()<8;}})
             .min(Comparator.comparingLong(v->v.created)).orElse(null);
         if(r==null){
             long open=rooms.values().stream().filter(v->v.resident&&!v.phase.equals("finished")).count();
-            if(open>=residentRooms)throw new ApiProblem(409,"ARENA_FULL","상주 방이 이미 다 찼어요");
+            if(open>=residentRooms)throw new ApiProblem(409,"ARENA_FULL","상주 방이 이미 다 찼어요",Map.of("reason","ROOMS_FULL"));
             requireRoomCapacity(1);
             r=new BattleMatch(now,new Random());r.manualStart=true;r.gameMode="team";r.resident=true;r.fps=new BattleFpsBridge.Match("garden");
             rooms.put(r.id,r);
@@ -433,7 +433,14 @@ public class BattleService {
             connections.put(raw.getId(),new Connection(me.playerId(),r,socket));send(socket,BattleMatch.map("t","welcome","room",r.view(me.playerId(),System.currentTimeMillis(),true),"chatMessages",r.chatHistory(me.playerId())));
         }
     }
-    public void detach(String socket){outbound.forget(socket);Connection c=connections.remove(socket);if(c!=null)c.room.detach(c.player,socket,System.currentTimeMillis());}
+    public void detach(String socket){
+        outbound.forget(socket);Connection c=connections.remove(socket);if(c==null)return;
+        BattleMatch r=c.room;
+        synchronized(r){
+            r.detach(c.player,socket,System.currentTimeMillis());
+            if(r.fpsStarting())org.slf4j.LoggerFactory.getLogger(BattleService.class).info("Battle socket detached while starting: room={} phase={} player={} graceMs={}",r.id,r.phase,c.player,BattleMatch.LOADING_RECONNECT_GRACE_MS);
+        }
+    }
     /** 버린 입력 수 (C-1). 직접 만든 테스트에서는 지표 없이 null */
     private io.micrometer.core.instrument.Counter inputDropped;
     /** tick 계측 (A-1): tick.lag/tick.time{game=battle} · room.tick.errors{game=battle} · room.count/players{game=battle}. 직접 만든 테스트에서는 NOOP */
@@ -468,7 +475,9 @@ public class BattleService {
                 case "input" -> {if(numericInput(m))c.room.input(c.player,m.path("seq").asLong(-1),SurvivalService.num(m,"x"),SurvivalService.num(m,"z"),SurvivalService.num(m,"yaw"),SurvivalService.num(m,"pitch"),m.path("fire").asBoolean(),m.path("sprint").asBoolean(),m.path("crouch").asBoolean(),m.path("aim").asBoolean(),m.path("autoAmmo").asBoolean(),m.path("prone").asBoolean(),m.path("cancelFire").asBoolean(),now);}
                 case "start" -> {BattleMatch.require(c.player.equals(c.room.host),"방장만 시작할 수 있어요");start(c.room,now).whenComplete((ignored,error)->{if(error!=null)startDenied(c);});}
                 case "ready" -> c.room.ready(c.player,m.path("ready").asBoolean());
-                case "load-failed" -> {if(c.room.fps!=null&&c.room.fps.loadingId.equals(m.path("loadingId").asText())&&Set.of("loading","countdown").contains(c.room.phase))c.room.fps.loadingFailed=true;}
+                case "load-failed" -> {if(c.room.fps!=null&&c.room.fps.loadingId.equals(m.path("loadingId").asText())&&Set.of("loading","countdown").contains(c.room.phase)){
+                    if(!c.room.fps.loadingFailed){c.room.fps.failReason="client-load-failed:"+c.player;org.slf4j.LoggerFactory.getLogger(BattleService.class).warn("Battle load-failed from client: room={} phase={} player={}",c.room.id,c.room.phase,c.player);}
+                    c.room.fps.loadingFailed=true;}}
                 case "action" -> c.room.action(c.player,m.path("kind").asText(),m.path("target").asInt(-1),m.path("token").asText(""),m.path("choice").asText(""),now);
                 case "roster" -> send(c.socket,BattleMatch.map("t","roster","room",c.room.view(c.player,now,true)));
                 default -> {}
@@ -635,6 +644,8 @@ public class BattleService {
                 String previous=r.phase;r.tick(now);
                 if(r.fps!=null&&Set.of("loading","countdown","playing").contains(r.phase))fpsBridge.poll(r,now);
                 if(Set.of("loading","countdown").contains(previous)&&r.phase.equals("waiting")){
+                    org.slf4j.LoggerFactory.getLogger(BattleService.class).warn("Battle start cancelled back to waiting: room={} phase={} reason={} resident={}",r.id,previous,r.cancelReason==null?"countdown-roster":r.cancelReason,r.resident);
+                    r.cancelReason=null;
                     if(r.fps!=null)fpsBridge.reset(r);
                     if(!r.practice){state.abortRequired=true;submitAbort(r,state);}
                 }

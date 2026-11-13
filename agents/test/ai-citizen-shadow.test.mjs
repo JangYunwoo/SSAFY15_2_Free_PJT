@@ -208,8 +208,10 @@ test('4-1. 실행 분리 구조: 관찰자의 API 는 쓰기 요청을 던진다
   }
   for (const file of ['shadow.mjs', 'local-model.mjs']) {
     const imports = importsOf(file);
-    assert.ok(imports.every((m) => ['node:crypto', './home-planner.mjs', './local-model.mjs', './model-link.mjs', './experience.mjs'].includes(m)), `${file} imports: ${imports}`);
+    assert.ok(imports.every((m) => ['node:crypto', './home-planner.mjs', './local-model.mjs', './model-link.mjs', './experience.mjs', './activity-trial.mjs'].includes(m)), `${file} imports: ${imports}`);
   }
+  // The additional contract is also pure input/prompt construction, with no execution or game API imports.
+  assert.deepEqual(importsOf('activity-trial.mjs'), ['./home-planner.mjs']);
   // 경험 활용: 경험 선택기는 실패 분류 표 · 입력 정렬만 가져온다 (실행기 · 행동 기록 · 게임 API 없음)
   assert.deepEqual(importsOf('experience.mjs').sort(), ['../core/failures.mjs', './home-planner.mjs']);
   {
@@ -619,7 +621,7 @@ test('15-6. v6 ~ v8 프롬프트: 복사할 수 있는 예시 JSON · 자리표�
     assert.ok(!/예시|"reasonSummary"\s*:/.test(rules), '예시 문장 · 예시 JSON 없음');
     assert.equal(JSON.parse(user.content.slice('input: '.length)).shortfall, Math.max(price - coins, 0), '서버 계산 shortfall 은 입력 칸으로');
   }
-  assert.equal(PROMPT_VERSION, 'home-planner-prompt-v9'); // v9 = v8 + 경험 설명 한 줄(경험이 있을 때만)
+  assert.equal(PROMPT_VERSION, 'home-planner-prompt-v10'); // v9 = v8 + 경험 설명 한 줄(경험이 있을 때만) · v10 = 그 줄의 활동 이름 목록 → 고른 활동 하나만
 });
 
 // ---------- 7단계 타임라인: SHADOW 판단 ↔ 실제 규칙 행동 연결 (correlationId) ----------

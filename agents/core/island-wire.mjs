@@ -8,6 +8,12 @@
 // 옛 서버(v2 를 모름)는 JSON state 를 그대로 보낸다 → 실행기는 두 모양을 다 받는다.
 
 export const ISLAND_WIRE_VERSION = 2;
+/**
+ * hello.stateMs: 위치 state 를 0.2초마다 묶어 받는다 (서버가 이 접속에만 2 tick 마다 보냄 · 그동안 바뀐 칸이 다음 묶음에 모임).
+ * 실행기는 이웃 목록을 0.2초마다 새로 만든다. 다른 주민 자리는 최대 0.1초 더 늦게 보일 수 있다 (감정표현 인사 · 동승 끝 자리 · 이웃).
+ * 모르는 서버는 무시하고 0.1초마다 보낸다.
+ */
+export const ISLAND_STATE_MS = 200;
 const KIND_STATE = 1;
 const XZ = 0.02, Y_UNIT = 0.25, Y_BASE = -8, Y_FINE = 0.01, Y_OUT = 255, TURN = Math.PI * 2;
 const F = { POS: 1, Y: 2, YAW: 4, STATUS: 8, CAR: 16, PLACE: 32, MID: 64, TS: 128 };

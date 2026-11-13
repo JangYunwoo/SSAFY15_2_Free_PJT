@@ -43,7 +43,7 @@ export function FishRow({ f, action, busy, title, onClick, onPreview, selected =
     <li className={`aquarium-fish${selected ? ' selected' : ''}`}>
       <button type="button" className="aquarium-fish-pick" aria-label={`${fishLabel(f)} 미리보기`} aria-pressed={selected} onClick={onPreview}>
         <FishPicture key={f.speciesCode || f.code || f.id} species={fishSpecies(f)} />
-        <span className="aquarium-name">{fishLabel(f)}</span>
+        <span className="aquarium-name">{fishLabel(f)}{f.recordOnly ? ' · 기록' : ''}</span>
       </button>
       {f.grade && <span className="aquarium-grade" style={{ color: GRADE_COLOR[f.grade] }}>{GRADE_LABEL[f.grade] || f.grade}</span>}
       {action && <button type="button" className="btn" disabled={busy} title={title} onClick={onClick}>{action}</button>}
@@ -68,8 +68,8 @@ function Aquarium({ engine, spaceId, canEdit }) {
   }, [engine]);
 
   const show = (r) => { if (!alive.current) return; setTank({ state: 'ok', ...r }); engine.aquariumChanged(r.fish || []); };
-  const loadBag = () => fishingApi.inventory()
-    .then((r) => alive.current && setBag({ state: 'ok', list: r?.items || [] }))
+  const loadBag = () => Promise.all([fishingApi.inventory(), aquariumApi.records(spaceId)])
+    .then(([r, records]) => alive.current && setBag({ state: 'ok', list: [...(r?.items || []), ...(records?.items || [])] }))
     .catch((e) => alive.current && setBag({ state: 'error', list: [], error: friendlyError(e, '가방을 불러오지 못했어요.') }));
 
   useEffect(() => {
@@ -87,7 +87,7 @@ function Aquarium({ engine, spaceId, canEdit }) {
       if (kind === 'put') show(r);
       else show({ ...tank, fish: r.fish, capacity: r.capacity ?? tank.capacity, used: r.used });
       await loadBag();
-      if (alive.current) setMsg(kind === 'put' ? `${f.name}을(를) 수족관에 넣었어요.` : `${f.name}을(를) 가방에 넣었어요.`);
+      if (alive.current) setMsg(kind === 'put' ? `${f.name}을(를) 수족관에 넣었어요.` : f.recordOnly ? `${f.name} 기록 전시를 해제했어요.` : `${f.name}을(를) 가방에 넣었어요.`);
     } catch (e) {
       // 통신이 끊긴 경우만 같은 key 를 남겨 다시 누르면 같은 요청이 됨. 서버가 거절했으면 새 key
       if (e?.status && e.status < 500) keys.current.done(`${kind}:${f.id}`);
@@ -125,12 +125,12 @@ function Aquarium({ engine, spaceId, canEdit }) {
           <h4>수족관 안</h4>
           {fish.length ? (
             <ul className="aquarium-list">
-              {fish.map((f) => <FishRow key={f.id} f={f} selected={f.id === selectedId} onPreview={() => setSelectedId(f.id)} busy={!!busy} action={canEdit ? '꺼내기' : null} onClick={() => move('take', f)} />)}
+              {fish.map((f) => <FishRow key={f.id} f={f} selected={f.id === selectedId} onPreview={() => setSelectedId(f.id)} busy={!!busy} action={canEdit ? (f.recordOnly ? '전시 해제' : '꺼내기') : null} onClick={() => move('take', f)} />)}
             </ul>
           ) : <p className="aquarium-empty">{canEdit ? '아직 물고기가 없어요. 가방에서 넣어 보세요.' : '아직 물고기가 없어요.'}</p>}
           {canEdit && (
             <>
-              <h4>가방 물고기</h4>
+              <h4>가방 물고기 · 판매한 물고기 기록</h4>
               {bag.state === 'loading' && <p>불러오는 중…</p>}
               {bag.state === 'error' && <p role="alert">{bag.error}</p>}
               {bag.state === 'ok' && !bag.list.length && <p className="aquarium-empty">가방에 물고기가 없어요. 바다나 한강에서 낚아 오세요.</p>}
@@ -139,11 +139,11 @@ function Aquarium({ engine, spaceId, canEdit }) {
                   {bagFish.map((f) => {
                     const why = fit(f);
                     const title = why === 'tooBig' ? `${AQUARIUMS[smallestTankFor(Number(f.lengthCm) || 0)].name}이 필요해요.` : undefined;
-                    return <FishRow key={f.id} f={f} selected={f.id === selectedId} onPreview={() => setSelectedId(f.id)} busy={!!busy || why !== 'ok'} action={ADD_LABEL[why]} title={title} onClick={() => move('put', f)} />;
+                    return <FishRow key={f.id} f={f} selected={f.id === selectedId} onPreview={() => setSelectedId(f.id)} busy={!!busy || why !== 'ok'} action={why === 'ok' && f.recordOnly ? '기록 전시' : ADD_LABEL[why]} title={title} onClick={() => move('put', f)} />;
                   })}
                 </ul>
               )}
-              <p className="aquarium-note">큰 물고기는 칸을 더 차지해요 (30cm까지 1칸 · 80cm까지 2칸 · 150cm까지 4칸 · 그보다 크면 6칸). 수족관에 넣은 물고기는 팔 수 없어요. 꺼내면 가방으로 돌아와요.</p>
+              <p className="aquarium-note">큰 물고기는 칸을 더 차지해요 (30cm까지 1칸 · 80cm까지 2칸 · 150cm까지 4칸 · 그보다 크면 6칸). 가방 물고기는 꺼내면 가방으로 돌아와요. 판매 기록은 전시만 하며 해제해도 가방에 생기거나 다시 팔 수 없어요.</p>
             </>
           )}
           </div>

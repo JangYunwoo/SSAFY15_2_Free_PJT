@@ -93,6 +93,39 @@ class AquariumServiceTest {
     @SuppressWarnings("unchecked")
     List<Map<String, Object>> bag(Who w) { return (List<Map<String, Object>>) market.inventory(w.me()).get("items"); }
 
+    @Test void soldRecordDisplaysWithoutReturningToBagOrPayingTwice() {
+        Who w = member(), other = member();
+        UUID space = home(w);
+        place(w, space, "aquarium_small");
+        UUID f = fish(w, 12);
+        db.sql("UPDATE sea_fish_catches SET status='SOLD', sold_at=now(), sold_price=20, sale_price=20 WHERE id=?").param(f).update();
+        assertThat(aquarium.records(w.account, space).get("items").toString()).contains(f.toString());
+        assertThat(code(() -> aquarium.records(other.account, space))).isNotNull();
+        put(w, space, f);
+        assertThat(status(f)).isEqualTo("SOLD");
+        assertThat(fishIn(w, space)).singleElement().satisfies(m -> assertThat(m.get("recordOnly")).isEqualTo(true));
+        assertThat(bag(w)).isEmpty();
+        assertThat(market.showcase(w.me(), f).get("lengthCm")).isEqualTo(12);
+        assertThat(code(() -> market.showcase(other.me(), f))).isEqualTo("FISH_NOT_OWNED");
+        assertThat(aquarium.put(w.account, space, "record-repeat", new AquariumService.PutRequest(f)).duplicate()).isTrue();
+        assertThat(fishIn(w, space)).hasSize(1);
+        assertThat(code(() -> properties.saveLayout(w.account, space, version(w, space), List.of()))).isEqualTo("AQUARIUM_NOT_EMPTY");
+        aquarium.take(w.account, space, f, "record-take");
+        assertThat(status(f)).isEqualTo("SOLD");
+        assertThat(bag(w)).isEmpty();
+        assertThat(fishIn(w, space)).isEmpty();
+        assertThat(aquarium.take(w.account, space, f, "record-take-again").duplicate()).isTrue();
+        assertThat(db.sql("SELECT sold_price FROM sea_fish_catches WHERE id=?").param(f).query(Integer.class).single()).isEqualTo(20);
+    }
+
+    @Test void soldRecordStillRespectsTankSizeAndCapacity() {
+        Who w = member(); UUID space = home(w); place(w, space, "aquarium_small");
+        UUID f = fish(w, 300);
+        db.sql("UPDATE sea_fish_catches SET status='SOLD', sold_at=now(), sold_price=20 WHERE id=?").param(f).update();
+        assertThat(putCode(w, space, f)).isEqualTo("AQUARIUM_TOO_SMALL");
+        assertThat(status(f)).isEqualTo("SOLD");
+    }
+
     @Test void putAndTakeMoveTheFishExactlyOnce() {
         Who w = member();
         UUID space = home(w);

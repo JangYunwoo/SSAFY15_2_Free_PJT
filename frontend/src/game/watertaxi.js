@@ -135,6 +135,13 @@ export class WaterTaxi {
     if (!own) pier.moored.visible = false; // 내 보트는 선착장 수상택시를 그대로 둠
     this.update(0, 0, new Set());
   }
+  // 관리자 수상 이동: 선착장의 정박 배를 숨기지 않고 별도 수상택시로 출발한다.
+  boardAt(x, z) {
+    this.pos.set(x, 0, z); this.heading = 0;
+    this.v = 0; this.sink = 0; this.riding = true; this.boat.visible = true;
+    this.from = null; this.goal = null; this.own = null;
+    return this.update(0, 0, new Set());
+  }
   // 가까운 선착장: 뱃머리를 접안점에 정밀하게 맞추지 않아도 내릴 수 있게 한다.
   nearPier() {
     let best = null, bd = 4.5;
@@ -146,7 +153,7 @@ export class WaterTaxi {
   }
   leave(pier) {
     this.riding = false; this.boat.visible = false; this.goal = null; this.own = null;
-    this.from.moored.visible = true;
+    if (this.from?.moored) this.from.moored.visible = true;
     for (const w of this.wake) w.m.visible = false;
     return [pier.x - pier.dir[0] * 0.3, pier.z - pier.dir[1] * 0.3];
   }
@@ -164,7 +171,8 @@ export class WaterTaxi {
     const right = keys.has('KeyD') || keys.has('ArrowRight');
     const thr = Number(forward) - Number(back), r = Number(right) - Number(left);
     const boost = keys.has('ShiftLeft') || keys.has('ShiftRight');
-    if (forward || back || left || right) this.goal = null;
+    const brake = keys.has('Space');
+    if (brake || forward || back || left || right) this.goal = null;
     let want = false;
     if (this.goal) {
       const wx = this.goal.x - this.pos.x, wz = this.goal.z - this.pos.z;
@@ -180,7 +188,8 @@ export class WaterTaxi {
       }
     }
     if (!want) {
-      if (thr > 0) this.v += ((boost ? BOOST_V : MAX_V) - this.v) * Math.min(1, dt * 1.3);
+      if (brake) this.v = Math.sign(this.v) * Math.max(0, Math.abs(this.v) - dt * 32 * WORLD_SCALE);
+      else if (thr > 0) this.v += ((boost ? BOOST_V : MAX_V) - this.v) * Math.min(1, dt * 1.3);
       else if (thr < 0) this.v = this.v > 0.2 ? Math.max(0, this.v - dt * 20) : Math.max(-4 * WORLD_SCALE, this.v - dt * 6 * WORLD_SCALE);
       else this.v *= Math.exp(-dt * 0.9);
       const grip = Math.min(1, Math.abs(this.v) / 3) * Math.sign(this.v || 1);

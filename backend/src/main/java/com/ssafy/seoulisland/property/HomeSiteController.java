@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
  * <pre>
  * GET  /api/v1/home-sites                                  섬에 선 집 전부 [{ propertyId, spaceId, ownerName, x, z, rot, style, roof, wall, revision, level }] (손님도)
  *                                                          spaceId 로 로그인한 누구나 들어가 구경 (POST /spaces/{spaceId}/enter · 가구는 주인만)
+ * GET  /api/v1/home-sites/spot-check?x&z&rot&ignore?        { ok, reason } 놓기와 같은 자리 판정 (잠금 · 돈 없음, 로그인 필요)
  * POST /api/v1/home-sites/purchase                         Idempotency-Key, { roof, wall } → 201 { propertyId, spaceId, price, coinBalance, look, placement:null }
  *                                                          409 HOME_LIMIT_REACHED | PROPERTY_LIMIT_REACHED · 422 INSUFFICIENT_COIN · 400 INVALID_HOME_LOOK
  * PUT  /api/v1/me/properties/{propertyId}/home-placement   Idempotency-Key, { x, z, rot, style?, roof, wall } → 200 { propertyId, placement, fee, coinBalance }
@@ -57,6 +59,12 @@ public class HomeSiteController {
 
     @GetMapping("/home-sites")
     Map<String, Object> list() { return homes.list(); }
+
+    /** 자리 미리 보기 (놓기와 같은 판정 · 잠금 · 돈 없음) → { ok, reason } */
+    @GetMapping("/home-sites/spot-check")
+    Map<String, Object> spotCheck(@RequestParam double x, @RequestParam double z, @RequestParam int rot, @RequestParam(required = false) UUID ignore) {
+        return homes.checkSpot(x, z, rot, ignore);
+    }
 
     @PostMapping("/home-sites/purchase")
     ResponseEntity<?> purchase(Authentication auth, @RequestHeader("Idempotency-Key") String key, @RequestBody Look body) {

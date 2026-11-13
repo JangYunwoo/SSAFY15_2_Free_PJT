@@ -1,0 +1,401 @@
+{
+  "at": "2026-11-12T11:51:41.282Z",
+  "base": "isolated-local",
+  "transport": "relay",
+  "rounds": [
+    {
+      "round": 1,
+      "label": "normal",
+      "results": [
+        {
+          "name": "신일",
+          "at": 35,
+          "decisionId": null,
+          "ai": null,
+          "valid": null,
+          "coins": null,
+          "code": null,
+          "link": "AVAILABLE",
+          "resumed": null,
+          "experienceKeys": null,
+          "skipped": "GOAL_DONE"
+        },
+        {
+          "name": "세연",
+          "at": 15169,
+          "decisionId": 7,
+          "ai": null,
+          "valid": false,
+          "coins": 900,
+          "code": "MODEL_TIMEOUT",
+          "link": "DISCONNECTED",
+          "resumed": false,
+          "experienceKeys": [],
+          "skipped": null
+        },
+        {
+          "name": "진우",
+          "at": 30273,
+          "decisionId": 8,
+          "ai": null,
+          "valid": false,
+          "coins": 1200,
+          "code": "MODEL_TIMEOUT",
+          "link": "DISCONNECTED",
+          "resumed": false,
+          "experienceKeys": [],
+          "skipped": null
+        }
+      ],
+      "scheduler": {
+        "active": [],
+        "waiting": [],
+        "granted": 3,
+        "superseded": 0,
+        "expired": 0,
+        "budget": 0,
+        "maxActive": 1
+      }
+    },
+    {
+      "round": 2,
+      "label": "slow-11s (server relay timeout 15s 안)",
+      "results": [
+        {
+          "name": "신일",
+          "at": 0,
+          "decisionId": null,
+          "ai": null,
+          "valid": null,
+          "coins": null,
+          "code": null,
+          "link": "AVAILABLE",
+          "resumed": null,
+          "experienceKeys": null,
+          "skipped": "GOAL_DONE"
+        },
+        {
+          "name": "세연",
+          "at": 0,
+          "decisionId": null,
+          "ai": null,
+          "valid": null,
+          "coins": null,
+          "code": null,
+          "link": "DISCONNECTED",
+          "resumed": null,
+          "experienceKeys": null,
+          "skipped": "NONE"
+        },
+        {
+          "name": "진우",
+          "at": 0,
+          "decisionId": null,
+          "ai": null,
+          "valid": null,
+          "coins": null,
+          "code": null,
+          "link": "DISCONNECTED",
+          "resumed": null,
+          "experienceKeys": null,
+          "skipped": "NONE"
+        }
+      ],
+      "scheduler": {
+        "active": [],
+        "waiting": [],
+        "granted": 3,
+        "superseded": 0,
+        "expired": 0,
+        "budget": 0,
+        "maxActive": 1
+      }
+    },
+    {
+      "round": 3,
+      "label": "slow-17s (server relay timeout 15s 넘음)",
+      "results": [
+        {
+          "name": "신일",
+          "at": 1,
+          "decisionId": null,
+          "ai": null,
+          "valid": null,
+          "coins": null,
+          "code": null,
+          "link": "AVAILABLE",
+          "resumed": null,
+          "experienceKeys": null,
+          "skipped": "GOAL_DONE"
+        },
+        {
+          "name": "세연",
+          "at": 1,
+          "decisionId": null,
+          "ai": null,
+          "valid": null,
+          "coins": null,
+          "code": null,
+          "link": "DISCONNECTED",
+          "resumed": null,
+          "experienceKeys": null,
+          "skipped": "NONE"
+        },
+        {
+          "name": "진우",
+          "at": 1,
+          "decisionId": null,
+          "ai": null,
+          "valid": null,
+          "coins": null,
+          "code": null,
+          "link": "DISCONNECTED",
+          "resumed": null,
+          "experienceKeys": null,
+          "skipped": "NONE"
+        }
+      ],
+      "scheduler": {
+        "active": [],
+        "waiting": [],
+        "granted": 3,
+        "superseded": 0,
+        "expired": 0,
+        "budget": 0,
+        "maxActive": 1
+      }
+    },
+    {
+      "round": 4,
+      "label": "relay-stopped",
+      "results": [
+        {
+          "name": "신일",
+          "at": 1,
+          "decisionId": null,
+          "ai": null,
+          "valid": null,
+          "coins": null,
+          "code": null,
+          "link": "AVAILABLE",
+          "resumed": null,
+          "experienceKeys": null,
+          "skipped": "GOAL_DONE"
+        },
+        {
+          "name": "세연",
+          "at": 30204,
+          "decisionId": 10,
+          "ai": null,
+          "valid": false,
+          "coins": 900,
+          "code": "MODEL_TIMEOUT",
+          "link": "DISCONNECTED",
+          "resumed": false,
+          "experienceKeys": [],
+          "skipped": null
+        },
+        {
+          "name": "진우",
+          "at": 15104,
+          "decisionId": 9,
+          "ai": null,
+          "valid": false,
+          "coins": 1200,
+          "code": "MODEL_TIMEOUT",
+          "link": "DISCONNECTED",
+          "resumed": false,
+          "experienceKeys": [],
+          "skipped": null
+        }
+      ],
+      "scheduler": {
+        "active": [],
+        "waiting": [],
+        "granted": 5,
+        "superseded": 0,
+        "expired": 0,
+        "budget": 0,
+        "maxActive": 1
+      }
+    },
+    {
+      "round": 5,
+      "label": "relay-stopped-2 (세연 코인 바뀜)",
+      "results": [
+        {
+          "name": "신일",
+          "at": 0,
+          "decisionId": null,
+          "ai": null,
+          "valid": null,
+          "coins": null,
+          "code": null,
+          "link": "AVAILABLE",
+          "resumed": null,
+          "experienceKeys": null,
+          "skipped": "GOAL_DONE"
+        },
+        {
+          "name": "세연",
+          "at": 0,
+          "decisionId": null,
+          "ai": null,
+          "valid": null,
+          "coins": null,
+          "code": null,
+          "link": "DISCONNECTED",
+          "resumed": null,
+          "experienceKeys": null,
+          "skipped": "NONE"
+        },
+        {
+          "name": "진우",
+          "at": 0,
+          "decisionId": null,
+          "ai": null,
+          "valid": null,
+          "coins": null,
+          "code": null,
+          "link": "DISCONNECTED",
+          "resumed": null,
+          "experienceKeys": null,
+          "skipped": "NONE"
+        }
+      ],
+      "scheduler": {
+        "active": [],
+        "waiting": [],
+        "granted": 5,
+        "superseded": 0,
+        "expired": 0,
+        "budget": 0,
+        "maxActive": 1
+      }
+    },
+    {
+      "round": 6,
+      "label": "relay-restarted (+45s, probe due)",
+      "results": [
+        {
+          "name": "신일",
+          "at": 1,
+          "decisionId": null,
+          "ai": null,
+          "valid": null,
+          "coins": null,
+          "code": null,
+          "link": "AVAILABLE",
+          "resumed": null,
+          "experienceKeys": null,
+          "skipped": "GOAL_DONE"
+        },
+        {
+          "name": "세연",
+          "at": 6408,
+          "decisionId": 12,
+          "ai": "WORK",
+          "valid": true,
+          "coins": 1400,
+          "code": null,
+          "link": "AVAILABLE",
+          "resumed": true,
+          "experienceKeys": [],
+          "skipped": null
+        },
+        {
+          "name": "진우",
+          "at": 3494,
+          "decisionId": 11,
+          "ai": "WORK",
+          "valid": true,
+          "coins": 1200,
+          "code": null,
+          "link": "AVAILABLE",
+          "resumed": true,
+          "experienceKeys": [],
+          "skipped": null
+        }
+      ],
+      "scheduler": {
+        "active": [],
+        "waiting": [],
+        "granted": 7,
+        "superseded": 0,
+        "expired": 0,
+        "budget": 0,
+        "maxActive": 1
+      }
+    },
+    {
+      "round": 7,
+      "label": "normal-after",
+      "results": [
+        {
+          "name": "신일",
+          "at": 0,
+          "decisionId": null,
+          "ai": null,
+          "valid": null,
+          "coins": null,
+          "code": null,
+          "link": "AVAILABLE",
+          "resumed": null,
+          "experienceKeys": null,
+          "skipped": "GOAL_DONE"
+        },
+        {
+          "name": "세연",
+          "at": 3135,
+          "decisionId": 13,
+          "ai": "WORK",
+          "valid": true,
+          "coins": 1400,
+          "code": null,
+          "link": "AVAILABLE",
+          "resumed": false,
+          "experienceKeys": [],
+          "skipped": null
+        },
+        {
+          "name": "진우",
+          "at": 6111,
+          "decisionId": 14,
+          "ai": "WORK",
+          "valid": true,
+          "coins": 1200,
+          "code": null,
+          "link": "AVAILABLE",
+          "resumed": false,
+          "experienceKeys": [],
+          "skipped": null
+        }
+      ],
+      "scheduler": {
+        "active": [],
+        "waiting": [],
+        "granted": 9,
+        "superseded": 0,
+        "expired": 0,
+        "budget": 0,
+        "maxActive": 1
+      }
+    }
+  ],
+  "logs": [
+    "2026-11-12T11:48:52.789Z [신일] Shadow: 이미 집을 마련함 (목표 완료) → 모델 판단 없이 규칙 생활",
+    "2026-11-12T11:48:52.789Z [세연] Shadow: 판단 차례 33ms 기다림 (다른 시민 판단 중)",
+    "2026-11-12T11:49:07.924Z [세연] Shadow: 규칙 WORK · AI - (MODEL_TIMEOUT) · 실행은 규칙 · 15032ms · v1",
+    "2026-11-12T11:49:07.924Z [진우] Shadow: 판단 차례 15168ms 기다림 (다른 시민 판단 중)",
+    "2026-11-12T11:49:23.028Z [진우] Shadow: 규칙 WORK · AI - (MODEL_TIMEOUT) · 실행은 규칙 · 15025ms · v1",
+    "2026-11-12T11:50:05.917Z [진우] Shadow: 규칙 WORK · AI - (MODEL_TIMEOUT) · 실행은 규칙 · 15014ms · v1",
+    "2026-11-12T11:50:05.917Z [세연] Shadow: 판단 차례 15092ms 기다림 (다른 시민 판단 중)",
+    "2026-11-12T11:50:21.018Z [세연] Shadow: 규칙 WORK · AI - (MODEL_TIMEOUT) · 실행은 규칙 · 15026ms · v1",
+    "2026-11-12T11:51:32.256Z [진우] Shadow: 규칙 WORK · AI WORK · 실행은 규칙 · 3402ms · v1 · 복구 뒤 최신 상태로 재개 (끊김 83초 · 건너뛴 판단 3)",
+    "2026-11-12T11:51:32.256Z [세연] Shadow: 판단 차례 3484ms 기다림 (다른 시민 판단 중)",
+    "2026-11-12T11:51:35.170Z [세연] Shadow: 규칙 WORK · AI WORK · 실행은 규칙 · 2840ms · v2 · 복구 뒤 최신 상태로 재개 (끊김 68초 · 건너뛴 판단 3)",
+    "2026-11-12T11:51:38.305Z [세연] Shadow: 규칙 WORK · AI WORK · 실행은 규칙 · 3051ms · v2",
+    "2026-11-12T11:51:38.305Z [진우] Shadow: 판단 차례 3135ms 기다림 (다른 시민 판단 중)",
+    "2026-11-12T11:51:41.281Z [진우] Shadow: 규칙 WORK · AI WORK · 실행은 규칙 · 2894ms · v1"
+  ]
+}

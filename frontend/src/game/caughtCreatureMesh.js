@@ -425,22 +425,22 @@ function buildOctopus(s, colors, add, wiggle, eyes) {
   };
   const ring = (u) => { const r = rad(u); return { x: xAt(u), y: 0, ry: r, rz: r }; };
   add.body(revolve(32, 22, ring, tint));
-  // A continuous arm crown bridges the mantle and all eight roots, including
-  // when the arm group sways. Without this web the hollow ring looks detached.
+  // 팔 뿌리를 감싸는 살막은 팔과 함께 움직인다. 고정된 몸통 쪽으로 충분히 겹쳐
+  // 팔이 흔들려도 접합부가 벌어지거나 서로 다른 부품처럼 보이지 않게 한다.
   const rootRadius = rad(0);
-  add.part('arm-web', revolve(12, 22, (u) => ({
-    x: XH - 0.085 + u * 0.13, y: 0,
-    ry: rootRadius * (0.82 + 0.18 * u), rz: rootRadius * (0.82 + 0.18 * u),
-  }), tint));
+  const crown = revolve(16, 24, (u) => {
+    const radius = rootRadius * (0.08 + 0.92 * Math.sin(u * Math.PI / 2));
+    return { x: XH - 0.10 + u * 0.18, y: 0, ry: radius, rz: radius };
+  }, tint);
   const arms = [], armC = colors.base.clone().lerp(colors.back, 0.1), under = colors.belly.clone().lerp(new C('#ffd8d0'), 0.2);
-  const r0 = s.thin ? 0.024 : 0.036, base = rad(0) * 0.75;
+  const r0 = s.thin ? 0.024 : 0.036, base = rad(0) * 0.65;
   for (let i = 0; i < 8; i++) {
     const angle = ((i + 0.5) / 8) * Math.PI * 2, dir = new V(0, Math.cos(angle), Math.sin(angle));
     const len = s.armLen * (0.86 + 0.14 * Math.sin(i * 2.3)), pts = [];
     const swirl = (i % 2 ? 1 : -1) * (0.6 + 0.3 * Math.cos(i));
     for (let k = 0; k <= 16; k++) {
       const t = k / 16, curl = Math.max(0, t - 0.65) / 0.35;
-      const p = new V(XH + 0.02 - len * 0.82 * t + len * 0.1 * curl * curl, 0, 0)
+      const p = new V(XH + 0.04 - len * 0.82 * t + len * 0.1 * curl * curl, 0, 0)
         .addScaledVector(dir, base + len * 0.16 * Math.sin(t * Math.PI * 0.8) + len * 0.06 * Math.sin(curl * Math.PI) * swirl);
       p.add(new V(0, 0, 0).addScaledVector(new V(0, -dir.z, dir.y), len * 0.07 * Math.sin(curl * Math.PI * 1.2) * swirl));
       pts.push(p);
@@ -459,7 +459,7 @@ function buildOctopus(s, colors, add, wiggle, eyes) {
     extras.push(blob(new V(XH - 0.01, -0.01, side * (base + 0.016)), 0.016, 0.016, 0.004, new C('#3a2a1a')));
   }
   if (extras.length) add.part('details', mergeAll(extras));
-  add.tail(mergeAll(arms), new V(XH, 0, 0), { axis: 'y', amp: 0.1, speed: 1.8 });
+  add.tail(mergeAll(arms), new V(XH, 0, 0), { axis: 'y', amp: 0.1, speed: 1.8 }, crown);
   for (const side of [-1, 1]) {
     const x = (XH + XM) / 2 + 0.01, r = rad((x - XH) / (XT - XH));
     add.extra(blob(new V(x, r * 0.35, side * r * 0.82), r * 0.36, r * 0.3, r * 0.28, colors.base.clone().lerp(colors.belly, 0.3)));
@@ -484,11 +484,12 @@ export function buildCreatureParts(shape, s, colors, group, { bodyMat, finMat, b
       group.add(m);
       if (opts.wiggle) wiggle.push({ obj: m, ...opts.wiggle, phase: wiggle.length * 0.7 });
     },
-    tail: (geo, pivotAt, sway = null) => {
+    tail: (geo, pivotAt, sway = null, crown = null) => {
       tail = new THREE.Group();
       tail.position.copy(pivotAt);
       const m = mesh('tail', geo.translate(-pivotAt.x, -pivotAt.y, -pivotAt.z), finMat);
       tail.add(m);
+      if (crown) tail.add(mesh('arm-web', crown.translate(-pivotAt.x, -pivotAt.y, -pivotAt.z), bodyMat));
       tail.userData.sway = sway;
       group.add(tail);
     },

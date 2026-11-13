@@ -112,9 +112,11 @@ test('property lot overlay does not change the real-road, east-expanded, wide-ri
   //  · 잠실야구장을 롯데월드 동쪽 잔디로 (옛 자리로 남부순환로가 하나로 이어짐)
   //  · 성수대교 남단: 다리 끝에서 강가를 돌아 도산대로와 고리를 만들던 올림픽대로 토막을 뺌 (도산대로가 올림픽대로로 곧게)
   //  · 한강대교 남단 · 관악구: 남서쪽으로 비스듬히 남부순환로까지 가던 연결로를 빼고 다리에서 곧게 내려가는 한강대로로 (2026-11-06)
-  //  · 코엑스 동쪽 잠실로를 남부순환로까지 연결 (도로 좌표와 이동 판정 동시 반영)
-  // 송파 주거단지 사이 연결로를 남북 직선으로 정리한 교통 계획.
-  assert.equal(planHash(map.transport), '6264abf5');
+  // 송파 보행교·주거단지 직선 도로와 develop의 최신 도로 수정을 함께 반영.
+  // 운전면허시험장 대각선 연결로 제거·S자 완만한 접속을 최신 도로에 함께 반영.
+  // 성수대교 남단 언주로 우측 이동 · 가양대교 북단 강변북로 곡선 접속.
+  // develop의 코엑스 동쪽 잠실로 합류와 탄천 주변 수정도 함께 반영.
+  assert.equal(planHash(map.transport), '965429fb');
 });
 
 test('status maps only available and mine parcels to visible markers', () => {
