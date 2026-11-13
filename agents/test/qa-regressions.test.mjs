@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { WalkGrid, Wanderer } from '../walk.mjs';
 import { Life } from '../life.mjs';
 import { LicenseDriver } from '../license-driver.mjs';
+import { runLicenseExam } from '../license-run.mjs';
 import { createLicenseTest, stepLicenseTest } from '../license/exam.mjs';
 import * as fishing from '../skills/fishing.mjs';
 import { simulateExam } from './license-network-simulation.mjs';
@@ -131,4 +132,24 @@ test('stale cancellation or observation cannot clear a newer catch', async () =>
   await assert.rejects(fishing.fishingSkill.observe(ctx, { generation: 1, spot: {} }), { code: 'PRECONDITION_FAILED' });
   assert.equal(ctx.catchLook, catchLook);
   assert.equal(ctx.phase, 'caught');
+});
+
+test('failed exam badges expire without an earlier attempt clearing a newer result', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const statuses = [];
+  const o = { now: () => 0, stopped: () => false, travel: async () => true,
+    sleep: async () => {}, status: s => statuses.push(s),
+    life: { wander: {}, walkAndWait: async () => true },
+    api: async (method, path) => ({ ok: true, json: path.endsWith('/profile') ? { attempts: 1 }
+      : method === 'POST' ? { attemptId: 'a', exam: {} }
+      : { committed: true, exam: { status: 'failed', reason: 'off_course', score: 0 } } }),
+  };
+  await runLicenseExam(o);
+  assert.equal(statuses.at(-1), 'license_failed');
+  t.mock.timers.tick(30_000);
+  await runLicenseExam(o);
+  t.mock.timers.tick(30_000);
+  assert.equal(statuses.at(-1), 'license_failed');
+  t.mock.timers.tick(30_000);
+  assert.equal(statuses.at(-1), '');
 });
