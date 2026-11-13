@@ -350,12 +350,10 @@ export class WorldSeaFishing {
     this.showMark(false);
     this.meter(null);
     this.message(READY_TEXT);
-    this.rodCare?.open();
   }
 
   stop() {
     this.cancelCast();
-    this.rodCare?.close();
     this.phase = 'off';
     this.castToken = (this.castToken || 0) + 1;
     this.pendingResult = null;
@@ -393,7 +391,6 @@ export class WorldSeaFishing {
     if (this.phase === 'caught' && this.showcase) { this.endShowcase(); return; }
     if (this.phase === 'caught') { this.dismiss(); return; }
     if (this.phase === 'ready') {
-      if (this.rodCare && !this.rodCare.canCast()) { void this.rodCare.attemptCast?.(); return; }
       this.phase = 'charge'; this.chargeT = 0; this.meter(0);
       this.hideCard();
       this.message('던질 힘을 모으는 중…');
@@ -550,7 +547,6 @@ export class WorldSeaFishing {
 
   update(dt, t) {
     if (!this.active) return;
-    this.rodCare?.update();
     const b = this.bobber;
     if (this.phase === 'charge') {
       this.chargeT += dt;

@@ -3000,13 +3000,6 @@ dialog.quest-abandon-dialog { color: var(--fg); border: 2px solid var(--chip); p
 .boat-draw { display: grid; gap: 8px; }
 .boat-draw-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 
-/* 무료 제자리 낚싯대 수리: 기존 크림색 낚시 안내와 같은 작은 조작 줄 */
-.sea-fishing-rod { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; margin: 8px auto 0; width: fit-content; max-width: 100%; padding: 8px 12px; border: var(--edge); border-radius: var(--r-md); background: var(--panel); box-shadow: var(--shadow-md); color: var(--ink); font-size: 13px; font-weight: 700; }
-.sea-fishing-rod progress { width: 76px; height: 10px; accent-color: #659d59; }
-.sea-fishing-rod.low progress { accent-color: #d28c34; }
-.sea-fishing-rod button { pointer-events: auto; border: 1px solid #b9a784; border-radius: 9px; padding: 6px 10px; background: #f5da77; color: #453d58; font: inherit; cursor: pointer; }
-.sea-fishing-rod button:disabled { opacity: .6; cursor: default; }
-.sea-fishing-rod span { max-width: 100%; overflow-wrap: anywhere; }
 
 /* Hover details do not intercept map clicks, wheel zoom or drag. */
 .mapWrap .minimap-hover { position: absolute; top: calc(100% + 8px); right: 0; width: max-content; max-width: min(230px, 75vw); padding: 9px 12px; border: 1px solid #d8d0b8; border-radius: 12px; background: #fffaf0; color: #453d58; box-shadow: 0 4px 14px #263b3230; font-size: 13px; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; z-index: 12; }
@@ -3019,8 +3012,3 @@ dialog.quest-abandon-dialog { color: var(--fg); border: 2px solid var(--chip); p
 .construction-team-notice { position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff7eae8;padding:24px;text-align:center; }
 @media(max-width:800px){.construction-team-crew{bottom:auto;top:58px;left:8px;max-width:calc(100% - 16px);font-size:10px}.construction-team-crew span{padding:3px 6px}}
 .construction-team-connection { position:absolute;top:65px;left:50%;transform:translateX(-50%);padding:10px 15px;background:#fff0c7;border:1px solid #d5b573;border-radius:12px;color:#72522b; }
-/* A depleted cast points to the existing free repair action without moving focus. */
-.sea-fishing-rod.repair-required { background: #fff0cc; border-color: #dc982d; }
-.sea-fishing-rod.repair-required button { background: #ffcf55; border: 2px solid #b96c17; font-weight: 800; outline: 3px solid #fff8df; outline-offset: 2px; animation: fishingRepairAttention 1.3s ease-in-out infinite; }
-@keyframes fishingRepairAttention { 0%, 100% { box-shadow: 0 0 0 3px #e8a32e40; } 50% { box-shadow: 0 0 0 7px #e8a32e75; } }
-@media (prefers-reduced-motion: reduce) { .sea-fishing-rod.repair-required button { animation: none; box-shadow: 0 0 0 4px #e8a32e60; } }
