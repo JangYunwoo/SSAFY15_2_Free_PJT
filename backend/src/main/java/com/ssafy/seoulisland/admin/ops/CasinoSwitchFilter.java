@@ -25,7 +25,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class CasinoSwitchFilter extends OncePerRequestFilter {
 
     static final Pattern NEW_GAME = Pattern.compile(
-            "/api/v1/casino/(?:(?:blackjack|roulette|poker)/rooms(?:/[^/]+/join)?"
+            "/api/v1/casino/(?:(?:blackjack|roulette|poker|marble)/rooms(?:/[^/]+/join)?"
                     + "|spins|slots/spins|lounge/(?:enter|rounds)|roulette/wheel/(?:seat|bets))/?");
 
     private final FeatureSwitches switches;

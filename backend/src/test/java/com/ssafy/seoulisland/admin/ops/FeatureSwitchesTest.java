@@ -98,6 +98,10 @@ class FeatureSwitchesTest {
     void 카지노_입구() {
         assertThat(CasinoSwitchFilter.newGame("POST", "/api/v1/casino/blackjack/rooms")).isTrue();
         assertThat(CasinoSwitchFilter.newGame("POST", "/api/v1/casino/poker/rooms/abc/join")).isTrue();
+        assertThat(CasinoSwitchFilter.newGame("POST", "/api/v1/casino/marble/rooms")).isTrue();
+        assertThat(CasinoSwitchFilter.newGame("POST", "/api/v1/casino/marble/rooms/abc/join")).isTrue();
+        assertThat(CasinoSwitchFilter.newGame("POST", "/api/v1/casino/marble/rooms/abc/actions")).isFalse();
+        assertThat(CasinoSwitchFilter.newGame("POST", "/api/v1/casino/marble/rooms/abc/leave")).isFalse();
         assertThat(CasinoSwitchFilter.newGame("POST", "/api/v1/casino/slots/spins")).isTrue();
         assertThat(CasinoSwitchFilter.newGame("POST", "/api/v1/casino/spins")).isTrue();
         assertThat(CasinoSwitchFilter.newGame("POST", "/api/v1/casino/lounge/enter")).isTrue();
