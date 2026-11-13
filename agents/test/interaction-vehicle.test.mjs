@@ -18,6 +18,7 @@ function fixture({aiDrives=true,board=true,cancel=false,network=false,prepare=tr
     if(!path.includes('/agent/interactions/'))return {ok:true,status:200,json:{}};
     calls.push({method,body,path:!!wander.path,seated:state.vehicle.agentSeated});
     if(broken)return {ok:false,status:503,json:{}};
+    if(body?.action==='STOP')state.stopped=true;
     if(body?.action==='START'){state.status='ACTIVE';state.state='ACTIVE';}
     if(body?.action==='FAIL' && state.status==='ACTIVE'){state.status='FAILED';state.reason=body.reason;}
     if(body?.action==='DONE')state.status='DONE';

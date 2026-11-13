@@ -14,6 +14,7 @@ function fixture({failure=null,apartment=false}={}){
   const api=async(method,path,body)=>{
     calls.push({action:body?.action,place:wander.place,registered,path:!!wander.path,at:now});
     if(broken)return {ok:false,status:503,json:{}};
+    if(body?.action==='STOP')state.stopped=true;
     if(body?.action==='START')state.status='ACTIVE';
     if(body?.action==='ENTER_HOME'){
       assert.equal(wander.place,'world');assert.ok(Math.hypot(wander.x-door.x,wander.z-door.z)<=2);registered=true;

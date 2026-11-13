@@ -44,8 +44,9 @@ public class AgentInteractions {
     AgentInteractionHomes.Resolution resolveHome(UUID user,UUID agent,String text,UUID owner){return homes.resolve(user,agent,text,owner);}
     Map<String,Object> homeDestination(Map<String,Object> home){return homes.destination(home);}
     private boolean homeMode(Row r){return "home".equals(r.meta().get("mode"));}
-    private boolean cleanupMode(Row r){return homeMode(r) || AgentInteractionVehicles.ride(r.meta().get("mode").toString());}
-    private boolean stopped(Row r){return homeMode(r)?homes.stopped(r.agent(),r.meta()):!AgentInteractionVehicles.ride(r.meta().get("mode").toString()) || transport.stopped(r.user(),r.agent(),r.meta());}
+    private boolean conversationMode(Row r){return "conversation".equals(r.meta().get("mode"));}
+    private boolean cleanupMode(Row r){return conversationMode(r) || homeMode(r) || AgentInteractionVehicles.ride(r.meta().get("mode").toString());}
+    private boolean stopped(Row r){if(conversationMode(r))return Boolean.TRUE.equals(r.meta().get("stopped"));return homeMode(r)?homes.stopped(r.agent(),r.meta()):!AgentInteractionVehicles.ride(r.meta().get("mode").toString()) || transport.stopped(r.user(),r.agent(),r.meta());}
     void clock(Clock value){clock=value;}
     public record Report(Long fencingToken,String action,String reason) {}
     record Row(UUID id,UUID user,UUID agent,String status,Instant expires,Map<String,Object> meta) {}
@@ -86,6 +87,10 @@ public class AgentInteractions {
         if(!r.expires().isAfter(clock.instant()))return "EXPIRED";
         if(r.status().equals("ACTIVE") && r.meta().get("seenAt")!=null && Instant.parse(r.meta().get("seenAt").toString()).isBefore(clock.instant().minusSeconds(10)))return "NETWORK";
         if(starting && Instant.parse(r.meta().get("admitUntil").toString()).isBefore(clock.instant()))return "REQUEST_EXPIRED";
+        if(conversationMode(r)){
+            if(!conversations.getObject().pendingCurrent(r.user(),UUID.fromString(r.meta().get("sessionId").toString()),r.agent()))return "SESSION_CHANGED";
+            if(Instant.parse(r.meta().get("conversationSeenAt").toString()).isBefore(clock.instant().minusSeconds(30)))return "NETWORK";
+        }
         if(!available(r.agent()))return "STOPPED";
         long current;
         try{current=token(r.agent());}catch(ApiProblem absent){return "LEASE_CHANGED";}
@@ -98,7 +103,7 @@ public class AgentInteractions {
         if(!island.conversationAllowed(r.user()) || !island.conversationAllowed(r.agent()) || turns.relation(r.agent(),r.user(),false).tone().equals("none"))return "PERMISSION_CHANGED";
         // A pending invitation must be accepted before leaving the conversation. Never compare room/world coordinates.
         if(starting && homeMode(r) && (!user.get().place().equals("world") || !agent.get().place().equals("world")))return "SESSION_CHANGED";
-        if((starting || !homeMode(r)) && Math.hypot(user.get().x()-agent.get().x(),user.get().z()-agent.get().z())>(starting?12:80))return "TOO_FAR";
+        if((starting || !homeMode(r)) && Math.hypot(user.get().x()-agent.get().x(),user.get().z()-agent.get().z())>(starting || conversationMode(r)?12:80))return "TOO_FAR";
         if(starting && !conversations.getObject().pendingCurrent(r.user(),UUID.fromString(r.meta().get("sessionId").toString()),r.agent()))return "SESSION_CHANGED";
         if(homeMode(r))return homes.invalid(r.user(),r.agent(),r.meta(),user.get(),agent.get(),clock.instant());
         if(AgentInteractionVehicles.ride(r.meta().get("mode").toString())){
@@ -139,7 +144,7 @@ public class AgentInteractions {
     }
     private UUID latest(UUID user,UUID agent,boolean open){
         return db.sql("SELECT id FROM agent_social_plans WHERE creator_player_id=? AND interaction->>'agentId'=?"+
-                (open?" AND (status IN ('PROPOSED','ACCEPTED','MEETING','ACTIVE') OR (status='CANCELLED' AND interaction->>'stopped'='false') OR (status='FAILED' AND (interaction->>'mode' LIKE 'ride_%' OR interaction->>'mode'='home') AND interaction->>'stopped'='false'))":"")+" ORDER BY created_at DESC,id DESC LIMIT 1")
+                (open?" AND (status IN ('PROPOSED','ACCEPTED','MEETING','ACTIVE') OR (status='CANCELLED' AND interaction->>'stopped'='false') OR (status='FAILED' AND (interaction->>'mode' LIKE 'ride_%' OR interaction->>'mode' IN ('home','conversation')) AND interaction->>'stopped'='false'))":"")+" ORDER BY created_at DESC,id DESC LIMIT 1")
                 .params(user,agent.toString()).query(UUID.class).optional().orElse(null);
     }
     /** Only the server gazetteer resolves names; no user/model coordinate or identifier is accepted. */
@@ -153,26 +158,41 @@ public class AgentInteractions {
     }
     @Transactional
     public Map<String,Object> propose(UUID user,UUID agent,UUID session,UUID request,ConversationResident u,ConversationResident a,Map<String,Object> destination,Runnable authorize){
-        return proposeInternal(user,agent,session,request,u,a,destination,null,null,authorize);
+        return proposeInternal(user,agent,session,request,u,a,destination,null,null,false,authorize);
     }
     @Transactional
     public Map<String,Object> proposeVehicle(UUID user,UUID agent,UUID session,UUID request,ConversationResident u,ConversationResident a,Map<String,Object> destination,String role,Runnable authorize){
         if("user_passenger".equals(role) && destination==null)throw problem(409,"DESTINATION_REQUIRED","어디로 갈지 먼저 알려 주세요.");
-        return proposeInternal(user,agent,session,request,u,a,destination,role,null,authorize);
+        return proposeInternal(user,agent,session,request,u,a,destination,role,null,false,authorize);
     }
     @Transactional
     public Map<String,Object> proposeHome(UUID user,UUID agent,UUID session,UUID request,ConversationResident u,ConversationResident a,Map<String,Object> home,Runnable authorize){
-        return proposeInternal(user,agent,session,request,u,a,homes.destination(home),null,home,authorize);
+        return proposeInternal(user,agent,session,request,u,a,homes.destination(home),null,home,false,authorize);
     }
-    private Map<String,Object> proposeInternal(UUID user,UUID agent,UUID session,UUID request,ConversationResident u,ConversationResident a,Map<String,Object> destination,String vehicleRole,Map<String,Object> home,Runnable authorize){
+    @Transactional
+    public Map<String,Object> pause(UUID user,UUID agent,UUID session,ConversationResident u,ConversationResident a,Runnable authorize){
+        return proposeInternal(user,agent,session,session,u,a,null,null,null,true,authorize);
+    }
+    @Transactional
+    public void touchConversation(UUID user,UUID agent,UUID session,Runnable authorize){
+        agentLock(agent);authorize.run();UUID id=latest(user,agent,true);if(id==null)return;
+        Row r=check(row(id,true));
+        if(conversationMode(r) && OPEN.contains(r.status()) && session.toString().equals(r.meta().get("sessionId"))){
+            r.meta().put("conversationSeenAt",clock.instant().toString());save(r,r.status(),null,false);
+        }
+    }
+    private Map<String,Object> proposeInternal(UUID user,UUID agent,UUID session,UUID request,ConversationResident u,ConversationResident a,Map<String,Object> destination,String vehicleRole,Map<String,Object> home,boolean conversation,Runnable authorize){
         requireEnabled();agentLock(agent);authorize.run();
         if(accounts.isAgent(user) || !available(agent))throw problem(409,"RUNNER_UNAVAILABLE","지금은 함께 움직이기 어려워요.");
         UUID correlation=UUID.nameUUIDFromBytes(("interaction:"+user+":"+session+":"+request).getBytes(StandardCharsets.UTF_8));
         UUID old=db.sql("SELECT id FROM agent_social_plans WHERE correlation_id=? AND creator_player_id=?").params(correlation,user).query(UUID.class).optional().orElse(null);
         if(old!=null)return view(check(row(old,true)),!turns.relation(agent,user,false).tone().equals("casual"));
-        List<UUID> open=db.sql("SELECT id FROM agent_social_plans WHERE interaction->>'agentId'=? AND (status IN ('PROPOSED','ACCEPTED','MEETING','ACTIVE') OR (status IN ('CANCELLED','FAILED') AND (interaction->>'mode' LIKE 'ride_%' OR interaction->>'mode'='home') AND interaction->>'stopped'='false'))")
+        List<UUID> open=db.sql("SELECT id FROM agent_social_plans WHERE interaction->>'agentId'=? AND (status IN ('PROPOSED','ACCEPTED','MEETING','ACTIVE') OR (status IN ('CANCELLED','FAILED') AND (interaction->>'mode' LIKE 'ride_%' OR interaction->>'mode' IN ('home','conversation')) AND interaction->>'stopped'='false'))")
                 .param(agent.toString()).query(UUID.class).list();
-        for(UUID id:open){Row existing=check(row(id,true));if(OPEN.contains(existing.status()) || !Boolean.TRUE.equals(existing.meta().get("stopped")))throw problem(409,"INTERACTION_BUSY","이미 함께하는 일이 있어요. 먼저 그 일을 마쳐요.");}
+        Row handoff=null;
+        for(UUID id:open){Row existing=check(row(id,true));
+            if(!conversation && conversationMode(existing) && OPEN.contains(existing.status()) && existing.user().equals(user) && session.toString().equals(existing.meta().get("sessionId"))){handoff=existing;continue;}
+            if(OPEN.contains(existing.status()) || !Boolean.TRUE.equals(existing.meta().get("stopped")))throw problem(409,"INTERACTION_BUSY","이미 함께하는 일이 있어요. 먼저 그 일을 마쳐요.");}
         long fence=token(agent);
         boolean observed=db.sql("""
                 SELECT EXISTS(SELECT 1 FROM agent_heartbeats h JOIN agent_leases l ON l.player_id=h.player_id
@@ -185,12 +205,18 @@ public class AgentInteractions {
         Map<String,Object> meta=new LinkedHashMap<>();
         meta.put("agentId",agent.toString());meta.put("sessionId",session.toString());meta.put("requestId",request.toString());
         meta.put("userConnection",u.connection());meta.put("agentConnection",a.connection());meta.put("token",fence);
-        meta.put("mode",destination==null?"follow":"destination");meta.put("admitUntil",clock.instant().plusSeconds(45).toString());
+        meta.put("mode",conversation?"conversation":destination==null?"follow":"destination");if(conversation)meta.put("conversationSeenAt",clock.instant().toString());meta.put("admitUntil",clock.instant().plusSeconds(45).toString());
         meta.put("destination",destination);meta.put("stopped",false);
         if(vehicleRole!=null)meta.putAll(transport.proposal(user,agent,vehicleRole));
         if(home!=null){
             if(!homes.available(agent) || !homes.valid(user,agent,home))throw problem(409,"HOME_UNAVAILABLE","지금은 집 입장을 이어가기 어려워요.");
             meta.put("mode","home");meta.put("home",home);meta.put("homePhase","OUTSIDE");
+        }
+        if(handoff!=null){
+            String reason=invalid(handoff,handoff.status().equals("PROPOSED"));if(reason!=null)throw problem(409,"INTERACTION_CLOSED",reason);
+            Map<String,Object> next=new LinkedHashMap<>(handoff.meta());next.putAll(meta);next.remove("conversationSeenAt");
+            Row transferred=new Row(handoff.id(),user,agent,handoff.status(),handoff.expires(),next);
+            save(transferred,handoff.status(),null,false);wake(agent,handoff.id());return view(row(handoff.id(),false),!turns.relation(agent,user,false).tone().equals("casual"));
         }
         UUID id=db.sql("INSERT INTO agent_social_plans(creator_player_id,activity,place,expires_at,correlation_id,interaction) VALUES (?,'interaction','world',?,?,CAST(? AS jsonb)) RETURNING id")
                 .params(user,Timestamp.from(clock.instant().plusSeconds(900)),correlation,json.writeValueAsString(meta)).query(UUID.class).single();
@@ -199,9 +225,9 @@ public class AgentInteractions {
     }
     @Transactional
     public void cancelPending(UUID user,UUID session){
-        var ids=db.sql("SELECT id FROM agent_social_plans WHERE creator_player_id=? AND interaction->>'sessionId'=? AND status='PROPOSED' ORDER BY interaction->>'agentId'")
+        var ids=db.sql("SELECT id FROM agent_social_plans WHERE creator_player_id=? AND interaction->>'sessionId'=? AND (status='PROPOSED' OR (status='ACTIVE' AND interaction->>'mode'='conversation')) ORDER BY interaction->>'agentId'")
                 .params(user,session.toString()).query(UUID.class).list();
-        for(UUID id:ids){Row r=locked(id);if(r.status().equals("PROPOSED")){save(r,"CANCELLED","SESSION_CHANGED",true);wake(r.agent(),id);}}
+        for(UUID id:ids){Row r=locked(id);if(r.status().equals("PROPOSED") || r.status().equals("ACTIVE") && conversationMode(r)){save(r,"CANCELLED","SESSION_CHANGED",r.status().equals("PROPOSED"));wake(r.agent(),id);}}
     }
     @Transactional
     public Map<String,Object> cancel(UUID user,UUID agent,Runnable authorize){
@@ -320,10 +346,15 @@ public class AgentInteractions {
             if(state.equals("ACTIVE"))reply="INSIDE".equals(r.meta().get("homePhase"))?"같은 집 안에 있어요.":"ENTERING".equals(r.meta().get("homePhase"))?"집 입장을 확인하고 있어요.":"집 앞까지 같이 가요. 먼저 들어가면 따라 들어갈게요.";
             if(state.equals("CLEANUP_REQUIRED"))reply="집에서 나오는 걸 확인하고 있어요.";
         }
+        if(conversationMode(r)){
+            if(state.equals("ACTIVE"))reply="하던 일을 잠시 멈추고 이야기하고 있어요.";
+            if(state.equals("CLEANUP_REQUIRED"))reply="대화 정지 정리를 확인하고 있어요.";
+            if(state.equals("CANCELLED"))reply="대화를 마치고 원래 하던 일로 돌아갈게요.";
+        }
         if(!polite)reply=reply.replace("확인할게요","확인할게").replace("좋아요. 같이 가요","좋아. 같이 가자").replace("도착했어요","도착했어")
                 .replace("있어요","있어").replace("알겠어요","알겠어").replace("함께할게요","함께할게").replace("어려워요","어려워");
         if(!polite)reply=reply.replace("눌러 주세요","눌러 줘").replace("수락해 주세요","수락해 줘").replace("출발할게요","출발할게")
                 .replace("보낼게요","보낼게").replace("내렸어요","내렸어").replace("고마워요","고마워").replace("중이에요","중이야");
-        Map<String,Object> out=new LinkedHashMap<>();out.put("id",r.id());out.put("targetId",r.agent());out.put("state",state);out.put("status",r.status());out.put("reply",reply);out.put("reason",r.meta().get("reason"));out.put("revision",r.meta().getOrDefault("revision",0));out.put("mode",r.meta().get("mode"));return out;
+        Map<String,Object> out=new LinkedHashMap<>();out.put("id",r.id());out.put("targetId",r.agent());out.put("state",state);out.put("status",r.status());out.put("reply",reply);out.put("reason",r.meta().get("reason"));out.put("revision",r.meta().getOrDefault("revision",0));out.put("mode",r.meta().get("mode"));out.put("stopped",Boolean.TRUE.equals(r.meta().get("stopped")));return out;
     }
 }

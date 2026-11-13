@@ -17,6 +17,7 @@ function fixture({cancelAt=7,timeoutMs=2500}={}) {
   const api=async(method,path,body)=>{
     calls.push({method,path,body:body?structuredClone(body):body,pathAtCall:!!wander.path});
     if(path.startsWith('/api/v1/agent/interactions/')){
+      if(body?.action==='STOP')state.stopped=true;
       if(custom){const result=await custom(method,path,body);if(result!==undefined)return result;}
       if(method==='GET' && state.status==='ACTIVE' && ++reads===cancelAt){state.status='CANCELLED';state.state='CANCEL_REQUESTED';}
       if(body?.action==='START'){state.status='ACTIVE';state.state='ACTIVE';}
@@ -126,4 +127,28 @@ test('noninterruptible wallet work completes once before an invitation can own t
   f.life.farm={session:async()=>{paid++;assert.equal(await f.client.offer({id,interaction:true},f.life),false);return {ok:true,count:1,summary:'harvest'};}};
   await f.life.execute({kind:'farming',args:{},priority:5,interruptible:false,resources:['body','wallet'],maxAttempts:1});
   assert.equal(paid,1);assert.equal(f.life.locks.held.size,0);assert.equal(f.life.agenda.has('interaction'),false);
+});
+
+test('conversation holds position then transfers the same body plan to follow without a second START',async()=>{
+  const f=fixture({cancelAt:9});f.state.mode='conversation';const start={x:f.wander.x,z:f.wander.z};let reads=0;
+  f.custom(async(method,path,body)=>{
+    if(method==='GET' && f.state.status==='ACTIVE'){
+      if(++reads<=3){assert.equal(f.wander.x,start.x);assert.equal(f.wander.z,start.z);assert.equal(f.wander.path,null);}
+      if(reads===4)f.state.mode='follow';
+    }
+  });
+  f.life.forceInteraction(id);await f.life.execute(f.life.agenda.take());
+  assert.ok(Math.hypot(f.wander.x-start.x,f.wander.z-start.z)>1);
+  assert.equal(f.calls.filter(c=>c.body?.action==='START').length,1);
+  assert.equal(f.calls.filter(c=>c.body?.action==='STOP').length,1);
+  assert.equal(f.life.locks.held.size,0);assert.equal(f.client.blockedInteraction,undefined);
+});
+
+test('lost STOP acknowledgment holds normal life until cleanup is confirmed',async()=>{
+  const f=fixture({cancelAt:3});f.state.mode='conversation';let failed=true;
+  f.custom(async(method,path,body)=>{if(body?.action==='STOP' && failed)return {ok:false,status:503,json:{}};});
+  f.life.forceInteraction(id);await f.life.execute(f.life.agenda.take());
+  assert.equal(f.client.blockedInteraction,true);assert.equal(f.wander.rest,Infinity);assert.equal(f.life.state,'cleanup_required');
+  failed=false;await f.client.reconcile(f.life);
+  assert.equal(f.client.blockedInteraction,false);assert.equal(f.wander.rest,0);assert.equal(f.life.state,'free');
 });

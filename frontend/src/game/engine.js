@@ -6976,6 +6976,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       try {
         const targets=await nearbyAgents();
         if(agentConversation.state?.sessionId===session.sessionId && !targets.some(t=>t.playerId===session.playerId))agentConversation.invalidate('상대가 멀어졌거나 다른 공간으로 이동했어요.');
+        else if(agentConversation.state?.sessionId===session.sessionId){
+          await agentConversation.keepalive();
+        }
       } catch(error) {if(agentConversation.state?.sessionId===session.sessionId)agentConversation.invalidate(error.message);}
     },
     closeAgentConversation() { agentSelectionEpoch++; void agentConversation.close(); },

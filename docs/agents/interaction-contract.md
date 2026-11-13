@@ -4,6 +4,14 @@
 
 ## 단일 실행 주체
 
+### 대화 정지 전이 (MR 2)
+
+대상 선택은 대화 세션이다. interactions-enabled인 격리 환경에서만 기존 약속에 `mode=conversation` 정지를 제안한다. PROPOSED는 정지 미확인, 기존 Life가 안전하게 body를 넘겨받아 START한 ACTIVE만 제자리 대화다. 판매·수확·열차 등 기존 비중단 구간은 거절한다. 기존 ACTIVE 행동이 있으면 정지를 덮어쓰지 않는다. 다른 사용자의 소유권도 빼앗지 않는다.
+
+정지는 기존 45초 수락 기한·10초 실행기 keepalive·15분 최대 수명을 유지하고, 사용자 세션 keepalive가 30초 끊기거나 세션·접속·공간·거리·권한·토큰이 달라지면 종료한다. UI는 2초마다 세션 keepalive를 보낸다. 모델 12초 timeout과 정지 수명은 독립이다. 닫기·해제는 해당 세션의 conversation 정지만 취소하고, 실제 STOP 확인 전에는 CANCEL_REQUESTED/CLEANUP_REQUIRED다. 확인 못 한 실행기는 생활을 보류하고 재조정한다.
+
+행동 요청은 같은 세션 소유의 conversation 약속을 검증한 뒤 같은 planId/body 안에서 follow·차량·집 모드로 전환한다. 원래 작업은 재개 큐와 멱등 키를 유지한다. 전환된 행동은 이후의 채팅 종료로 취소하지 않는다. 이전 세션/planId의 종료·늦은 응답은 새 작업을 해제하지 못한다. 재시작은 과거 ACTIVE 작업을 채택하지 않고 미확인 정리만 기존 body 작업으로 확인한다.
+
 게임 행동 소유자는 기존 `AgentLeases`의 현재 holder/fencing token을 가진 runner 하나다. 대화 API는 이동 루프를 만들지 않는다. 실행은 기존 `Life.execute` → `Agenda`/`ResourceLocks`의 body 자원과 `ActionTracker`를 사용한다. 기존 약속은 `AgentSocialPlans`/`SocialPlans`를 재사용한다. 새 Gateway·실행기·독립 명령 큐를 추가하지 않는다.
 
 ## 정보·기억 (6단계)
