@@ -6956,6 +6956,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     nearbyAgents,
     openAgentConversation,
     sendAgentConversation: text => agentConversation.send(text),
+    refreshAgentInteraction: () => agentConversation.refreshInteraction(),
+    cancelAgentInteraction: () => agentConversation.cancelInteraction(),
     async validateAgentConversation() {
       const session=agentConversation.state;
       if(!session?.sessionId)return;

@@ -1,0 +1,129 @@
+import {test} from 'node:test';
+import {fileURLToPath} from 'node:url';
+import assert from 'node:assert/strict';
+import {WalkGrid,Wanderer} from '../walk.mjs';
+import {Life} from '../life.mjs';
+import {ActionTracker} from '../telemetry.mjs';
+import {PRIORITY} from '../scheduler.mjs';
+import {ConversationInteractions,stopInteractionTravel} from '../interaction.mjs';
+const grid=WalkGrid.load(fileURLToPath(new URL('../data/walkgrid.json',import.meta.url)));
+const id='00000000-0000-4000-8000-000000000007';
+function fixture({cancelAt=7,timeoutMs=2500}={}) {
+  let now=0,reads=0;
+  const card={loginId:'interactiontest',nickname:'동행검증',spot:{x:6,z:4},stats:{life:50,story:50,explore:50},likes:['fishing']};
+  const wander=new Wanderer(grid,card,{rng:()=>0.5}),calls=[],logs=[];
+  const point=grid.nearest(wander.x+18,wander.z,24),state={id,status:'PROPOSED',state:'PROPOSED',mode:'follow',target:{...point,place:'world'},reason:null};
+  let active=true,custom=null;
+  const api=async(method,path,body)=>{
+    calls.push({method,path,body:body?structuredClone(body):body,pathAtCall:!!wander.path});
+    if(path.startsWith('/api/v1/agent/interactions/')){
+      if(custom){const result=await custom(method,path,body);if(result!==undefined)return result;}
+      if(method==='GET' && state.status==='ACTIVE' && ++reads===cancelAt){state.status='CANCELLED';state.state='CANCEL_REQUESTED';}
+      if(body?.action==='START'){state.status='ACTIVE';state.state='ACTIVE';}
+      if(body?.action==='DECLINE'){state.status='DECLINED';state.reason='BUSY';}
+      if(body?.action==='FAIL'){state.status='FAILED';state.reason=body.reason;}
+      if(body?.action==='DONE')state.status='DONE';
+      return {ok:true,status:200,json:structuredClone({...state,self:{x:wander.x,z:wander.z}})};
+    }
+    return {ok:true,status:200,json:{}};
+  };
+  const sleep=async ms=>{for(let left=ms;left>0;left-=100){const dt=Math.min(left,100);now+=dt;wander.step(dt/1000);}await Promise.resolve();};
+  const tracker=new ActionTracker({api,now:()=>now,fencingToken:()=>1});
+  const life=new Life({wander,card,api,tracker,now:()=>now,sleep,rng:()=>0.5,log:m=>logs.push(m)});
+  const client=new ConversationInteractions({api,fencingToken:()=>1,active:()=>active,timeoutMs});life.interactions=client;
+  return {life,wander,client,calls,state,logs,active:v=>active=v,custom:f=>custom=f};
+}
+test('movement cleanup retains coordinates and releases driving/path state',()=>{
+  let ended=0;const w={x:9,z:11,path:[1],destination:'x',driving:true,keepCar:true,endTrip:()=>ended++};
+  stopInteractionTravel(w);assert.equal(w.x,9);assert.equal(w.z,11);assert.equal(w.path,null);assert.equal(w.driving,false);assert.equal(w.carOff,true);assert.equal(ended,1);
+});
+test('invitation queues once; a noninterruptible transaction is declined, paused body never queues',async()=>{
+  const f=fixture();assert.equal(await f.client.offer({id,interaction:true},f.life),true);
+  assert.equal(await f.client.offer({id,interaction:true},f.life),false);assert.equal(f.life.agenda.size,1);
+  const busy=fixture();busy.life.task={kind:'sell',interruptible:false};assert.equal(await busy.client.offer({id,interaction:true},busy.life),false);
+  assert.equal(busy.calls.at(-1).body.action,'DECLINE');assert.equal(busy.life.agenda.size,0);
+  const paused=fixture();paused.active(false);assert.equal(await paused.client.offer({id,interaction:true},paused.life),false);assert.equal(paused.calls.length,0);
+  for(const kind of ['promise','waiting','riding']){
+    const committed=fixture();committed.life.task={kind:kind==='promise'?'together':'story',interruptible:true};
+    if(kind!=='promise')committed.wander.tripPhase=kind;
+    assert.equal(await committed.client.offer({id,interaction:true},committed.life),false);assert.equal(committed.state.status,'DECLINED');assert.equal(committed.life.agenda.size,0);
+  }
+});
+test('actual Wanderer moves under the sole Life body; cancellation clears movement before stop ACK',async()=>{
+  const f=fixture(),start={x:f.wander.x,z:f.wander.z};
+  f.life.forceInteraction(id);await f.life.execute(f.life.agenda.take());
+  assert.ok(Math.hypot(f.wander.x-start.x,f.wander.z-start.z)>1);
+  assert.equal(f.wander.path,null);assert.equal(f.life.locks.held.size,0);assert.equal(f.life.state,'free');
+  assert.equal(f.calls.filter(c=>c.body?.action==='START').length,1);
+  assert.equal(f.calls.find(c=>c.body?.action==='STOP').pathAtCall,false);
+  assert.equal(f.life.forceInteraction(id),false);
+  const actions=f.calls.filter(c=>c.path==='/api/v1/agent/actions');assert.ok(actions.length>0);
+  assert.ok(actions.every(c=>c.body.correlationId===id));
+});
+test('failed admission and a hanging network never leave a moving body',async()=>{
+  for(const hanging of [false,true]){
+    const f=fixture({timeoutMs:5});
+    f.custom(async(method,path,body)=>{
+      if(!hanging && body?.action==='START')return {ok:false,status:409,json:{}};
+      if(hanging && method==='GET' && f.state.status==='ACTIVE')return new Promise(()=>{});
+    });
+    const start={x:f.wander.x,z:f.wander.z};f.life.forceInteraction(id);await f.life.execute(f.life.agenda.take());
+    assert.equal(f.wander.path,null);assert.equal(f.life.locks.held.size,0);assert.equal(f.wander.x,start.x);assert.equal(f.wander.z,start.z);
+  }
+});
+test('unreachable route fails without teleport or repeated adoption of an active task',async()=>{
+  const f=fixture();f.wander.walkTo=()=>false;f.wander.walkNear=()=>false;
+  f.life.forceInteraction(id);await f.life.execute(f.life.agenda.take());assert.equal(f.state.reason,'PATH_FAILED');
+  const stale=fixture();stale.state.status='ACTIVE';stale.life.forceInteraction(id);await stale.life.execute(stale.life.agenda.take());
+  assert.equal(stale.calls.some(c=>c.body?.action==='START'),false);assert.equal(stale.wander.path,null);
+});
+test('nearby companion waits at conversational distance rather than forcing an occupied off-grid point',async()=>{
+  const f=fixture({cancelAt:4});f.state.target={x:f.wander.x+3.5,z:f.wander.z,place:'world'};
+  f.wander.walkTo=()=>assert.fail('already close enough');f.wander.walkNear=()=>assert.fail('no forced approach');
+  f.life.forceInteraction(id);await f.life.execute(f.life.agenda.take());assert.equal(f.state.status,'CANCELLED');assert.equal(f.wander.path,null);
+});
+test('actual dry off-grid target gets a last approach after a zero-length snapped road route',async()=>{
+  const f=fixture({cancelAt:10});f.wander.x=-19.9;f.wander.z=-18.7;f.state.target={x:-17.9,z:-26.118,place:'world'};
+  f.life.forceInteraction(id);await f.life.execute(f.life.agenda.take());
+  assert.equal(f.state.status,'CANCELLED');assert.ok(Math.hypot(f.wander.x-f.state.target.x,f.wander.z-f.state.target.z)<=4);
+});
+
+test('a named destination completes only with the companion actually there',async()=>{
+  for(const companionArrived of [true,false]){
+    const f=fixture({cancelAt:20});f.state.mode='destination';
+    f.state.destination={x:f.wander.x,z:f.wander.z,radius:4,name:'검증 장소'};
+    f.state.target=companionArrived?{x:f.wander.x+1,z:f.wander.z,place:'world'}:{...f.state.target};
+    f.life.forceInteraction(id);await f.life.execute(f.life.agenda.take());
+    assert.equal(f.calls.some(c=>c.body?.action==='DONE'),companionArrived);
+    assert.equal(f.wander.path,null);assert.equal(f.life.locks.held.size,0);
+  }
+});
+test('a travel task yields safely, resumes its old destination, and clears its interruption flag',async()=>{
+  const f=fixture({cancelAt:2}),spot=grid.spots.find(s=>Math.hypot(s.x-f.wander.x,s.z-f.wander.z)>8);
+  f.life.agenda.submit({kind:'place',priority:PRIORITY.GOAL,args:{placeId:spot.id},interruptible:true,key:'original-place'});
+  const original=f.life.agenda.take();f.life.forceInteraction(id);
+  await f.life.execute(original);
+  assert.ok(f.life.agenda.peek('place'));assert.equal(f.wander.path,null);
+  assert.equal(f.life.agenda.peek('place').args.placeId,spot.id);
+  await f.life.execute(f.life.agenda.take());const resume=f.life.agenda.take();assert.equal(resume.kind,'place');
+  await f.life.execute(resume);assert.equal(resume.travelPreempted,false);assert.equal(f.life.agenda.has('place'),false);
+  assert.ok(f.logs.some(x=>x.includes('잠깐 멈춤')));
+});
+test('restart drops conversation commands while retaining ordinary resumable work',()=>{
+  const f=fixture();f.life.restore({agenda:[{kind:'interaction',args:{planId:id},priority:2},{kind:'explore',args:{},priority:6}]});
+  assert.equal(f.life.agenda.has('interaction'),false);assert.equal(f.life.agenda.has('explore'),true);
+});
+test('a preempted station walk cannot continue the final subway leg',async()=>{
+  const f=fixture(),[from,to]=grid.stations;
+  assert.ok(to);f.wander.x=from.exit.x;f.wander.z=from.exit.z;f.wander.habits={...f.wander.habits,subwayChance:1,carChance:0};
+  f.life.task={kind:'story',priority:4,interruptible:true};f.life.forceInteraction(id);let legs=0,phase;
+  f.life.walkAndWait=async()=>{legs++;phase=f.wander.tripPhase;f.life.task.travelPreempted=true;return false;};
+  f.life.tram={track:true,go:async()=>assert.fail('preempted task must not board')};
+  assert.equal(await f.life.travelAndWait(to.exit,'original'),false);assert.equal(phase,'to_station');assert.equal(legs,1);assert.equal(f.wander.tripPhase,null);
+});
+test('noninterruptible wallet work completes once before an invitation can own the body',async()=>{
+  const f=fixture();let paid=0;
+  f.life.farm={session:async()=>{paid++;assert.equal(await f.client.offer({id,interaction:true},f.life),false);return {ok:true,count:1,summary:'harvest'};}};
+  await f.life.execute({kind:'farming',args:{},priority:5,interruptible:false,resources:['body','wallet'],maxAttempts:1});
+  assert.equal(paid,1);assert.equal(f.life.locks.held.size,0);assert.equal(f.life.agenda.has('interaction'),false);
+});

@@ -32,13 +32,13 @@ class AgentConversationTest {
         when(accounts.isAgent(any())).thenAnswer(i -> Set.of(a,b).contains(i.getArgument(0)));
         when(accounts.agentIdsAmong(any())).thenReturn(Set.of(a,b));
         when(turns.relation(any(),any(),anyBoolean())).thenReturn(new AgentChatTurns.Relation("stranger","polite"));
-        service=new AgentConversation(island,accounts,turns,visits,model,mock(JdbcClient.class),JsonMapper.builder().build(),knowledge);
+        service=new AgentConversation(island,accounts,turns,visits,model,mock(JdbcClient.class),JsonMapper.builder().build(),knowledge,mock(AgentInteractions.class));
     }
     UUID open(UUID user,UUID agent){return (UUID)service.open(user,new AgentConversation.Open(agent)).get("sessionId");}
     void useModelFixture() {
         var db=mock(JdbcClient.class,RETURNS_DEEP_STUBS);
         when(db.sql(anyString()).param(any()).query(String.class).optional()).thenReturn(Optional.of("{}"));
-        service=new AgentConversation(island,accounts,turns,visits,model,db,JsonMapper.builder().build(),knowledge);
+        service=new AgentConversation(island,accounts,turns,visits,model,db,JsonMapper.builder().build(),knowledge,mock(AgentInteractions.class));
     }
     @Test void recentContextBelongsOnlyToItsUserAndTarget() throws Exception {
         useModelFixture();UUID first=open(u,a),other=open(v,a);
@@ -109,7 +109,7 @@ class AgentConversationTest {
         // No DB access is needed for a missing card; mock the fluent query used for persona.
         var db=mock(JdbcClient.class,RETURNS_DEEP_STUBS);
         when(db.sql(anyString()).param(any()).query(String.class).optional()).thenReturn(Optional.of("{}"));
-        service=new AgentConversation(island,accounts,turns,visits,model,db,JsonMapper.builder().build(),knowledge);
+        service=new AgentConversation(island,accounts,turns,visits,model,db,JsonMapper.builder().build(),knowledge,mock(AgentInteractions.class));
         CountDownLatch entered=new CountDownLatch(1),release=new CountDownLatch(1);
         when(model.answer(anyString(),anyString(),anyList(),anyBoolean())).thenAnswer(i -> {entered.countDown();release.await(3,TimeUnit.SECONDS);return new AgentConversationModel.Answer("그 생각도 괜찮네요.","CHAT",null);});
         UUID s=open(u,a);ExecutorService executor=Executors.newSingleThreadExecutor();

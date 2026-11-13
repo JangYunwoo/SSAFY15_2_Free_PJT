@@ -20,7 +20,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** Opt-in owned local QA fixture. Real server, auth, WebSockets and plan-worker/Ollama path. */
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.DEFINED_PORT, properties={
-        "server.port=18145","app.npc.enabled=false","app.npc.mode=direct","app.agents.conversation.relay-enabled=true",
+        "server.port=18145","app.npc.enabled=false","app.npc.mode=direct","app.agents.conversation.relay-enabled=true","app.agents.conversation.interactions-enabled=true",
         "app.cors.allowed-origins=http://127.0.0.1:5179,http://localhost:5179","app.worker.autostart=false","app.npc.relay-autostart=false",
         "app.worker.credentials=conversation-fixture:local-fixture-not-production-secret"})
 @ActiveProfiles({"test","local"})
@@ -29,6 +29,8 @@ import tools.jackson.databind.json.JsonMapper;
 class AgentConversationPlaygroundTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired Island island;
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean AgentAccounts accounts;
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean AgentStoryPlan storyPlan;
     @Value("${local.server.port}") int port;
     final JsonMapper json=JsonMapper.builder().build();
     final HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
@@ -91,6 +93,12 @@ class AgentConversationPlaygroundTest {
             Files.writeString(cards.resolve(user.get("login")+".json"),card);
         }
         Thread worker=new Thread(this::worker,"conversation-local-fixture-worker");worker.setDaemon(true);worker.start();
+        // The owned QA accounts skip mandatory noninterruptible story objectives so a real interruptible life task can be observed.
+        for(var agent:List.of(a,b)){
+            UUID id=UUID.fromString(agent.get("id").toString());
+            org.mockito.Mockito.doReturn(Map.of("complete",true)).when(accounts).requiredActivities(id);
+            org.mockito.Mockito.doReturn(Map.of("execution",Map.of("paused",true))).when(storyPlan).plan(id);
+        }
         var ready=Map.of("port",port,"login",u.get("login"),"otherLogin",v.get("login"),"password","testpassword1","agents",List.of(Map.of("id",a.get("id"),"name",a.get("name")),Map.of("id",b.get("id"),"name",b.get("name"))));
         Files.writeString(dir.resolve("ready.json"),json.writeValueAsString(ready));
         try {

@@ -58,7 +58,7 @@ export class AgentConversationClient {
       const r = await this.call('POST', '/agent-conversations/turn', { sessionId: s.sessionId, requestId, text }, 16000);
       if (token !== this.epoch || owner !== this.account() || r.sessionId !== s.sessionId) return false;
       this.failedTurn=null;
-      this.update({ ...s, lines: [...lines, { id: `${requestId}:reply`, mine: false, text: r.reply, by: r.by }].slice(-40), pending: false, error:null, retryText:null }); return true;
+      this.update({ ...s, interaction:r.interaction??this.state?.interaction, lines: [...lines, { id: `${requestId}:reply`, mine: false, text: r.reply, by: r.by }].slice(-40), pending: false, error:null, retryText:null }); return true;
     } catch (e) {
       if(e.code==='REQUEST_EXPIRED' && token===this.epoch && owner===this.account())this.failedTurn=null;
       if (token === this.epoch && owner === this.account()) this.update({ ...s, lines, pending: false, error: e.message, retryText:text,
@@ -66,5 +66,27 @@ export class AgentConversationClient {
         ...(['SESSION_EXPIRED','AGENT_NOT_NEAR','NOT_ON_ISLAND','AGENT_NOT_FOUND','CHAT_NOT_ALLOWED','SPACE_NOT_ALLOWED'].includes(e.code) ? { sessionId: null } : {}) });
       return false;
     }
+  }
+  async refreshInteraction() {
+    const s=this.state,id=s?.interaction?.id,token=this.epoch,owner=this.account();
+    if(!id || this.pollingInteraction===id || !['PROPOSED','ACCEPTED','MEETING','ACTIVE','CANCEL_REQUESTED'].includes(s.interaction.state))return;
+    this.pollingInteraction=id;
+    try {
+      const result=await this.call('GET',`/agent-conversations/interactions/${id}`);
+      if(token===this.epoch && owner===this.account() && this.state?.interaction?.id===id && result.targetId===s.playerId && Number(result.revision??0)>=Number(this.state.interaction.revision??0))
+        this.update({...this.state,interaction:result,interactionError:null});
+    } catch(e){if(token===this.epoch && owner===this.account() && this.state?.interaction?.id===id)this.update({...this.state,interactionError:e.message});}
+    finally{if(this.pollingInteraction===id)this.pollingInteraction=null;}
+  }
+  async cancelInteraction() {
+    const s=this.state,id=s?.interaction?.id,token=this.epoch,owner=this.account();
+    if(!id || this.cancellingInteraction===id)return;
+    this.cancellingInteraction=id;
+    try {
+      const result=await this.call('POST',`/agent-conversations/interactions/${id}/cancel`,{});
+      if(token===this.epoch && owner===this.account() && this.state?.interaction?.id===id && result.targetId===s.playerId && Number(result.revision??0)>=Number(this.state.interaction.revision??0))
+        this.update({...this.state,interaction:result,interactionError:null});
+    } catch(e){if(token===this.epoch && owner===this.account() && this.state?.interaction?.id===id)this.update({...this.state,interactionError:e.message});}
+    finally{if(this.cancellingInteraction===id)this.cancellingInteraction=null;}
   }
 }

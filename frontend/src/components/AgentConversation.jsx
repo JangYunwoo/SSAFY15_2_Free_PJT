@@ -16,6 +16,11 @@ export default function AgentConversation({ engine }) {
     const timer=setInterval(()=>void engine.validateAgentConversation(),2000);
     return ()=>clearInterval(timer);
   },[conversation?.sessionId,engine]);
+  useEffect(()=>{
+    if(!conversation?.interaction?.id)return;
+    const timer=setInterval(()=>void engine.refreshAgentInteraction(),1000);
+    return ()=>clearInterval(timer);
+  },[conversation?.interaction?.id,engine]);
   useLayoutEffect(() => { if (log.current && stick.current) log.current.scrollTop = log.current.scrollHeight; }, [conversation?.lines, conversation?.pending]);
   const close = () => { setTargets(null); setText(''); engine.closeAgentConversation(); };
   const send = () => { if (text.trim() && !conversation?.pending && conversation?.sessionId) { void engine.sendAgentConversation(text); setText(''); } };
@@ -49,6 +54,11 @@ export default function AgentConversation({ engine }) {
         {conversation.lines?.map(line => <li key={line.id} className={line.mine ? 'mine' : 'agent'}><b>{line.mine ? '나' : conversation.name}</b><p>{line.text}</p></li>)}
         {conversation.pending && <li role="status" className="agent-conversation-empty">답을 기다리고 있어요…</li>}
       </ol>
+      {conversation.interaction?.id && <div role="status" className="agent-conversation-interaction">
+        <b>동행 상태 · 나에게만 표시</b><p>{conversation.interaction.reply}</p>
+        {['PROPOSED','ACCEPTED','MEETING','ACTIVE'].includes(conversation.interaction.state) && <button type="button" onClick={()=>void engine.cancelAgentInteraction()}>동행 취소</button>}
+        {conversation.interactionError && <p>{conversation.interactionError}</p>}
+      </div>}
       {conversation.error && <div role="alert" className="agent-conversation-error">{conversation.error}
         {conversation.retryText && conversation.sessionId && <button disabled={conversation.pending} onClick={()=>void engine.sendAgentConversation(conversation.retryText)}>다시 확인</button>}
       </div>}

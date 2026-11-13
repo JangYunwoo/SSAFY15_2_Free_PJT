@@ -19,7 +19,7 @@ public class AgentConversationKnowledge {
     static final Map<String,String> ACTIVITIES=Map.ofEntries(Map.entry("fishing","낚시"),Map.entry("farming","농사"),
             Map.entry("sell","물고기 판매"),Map.entry("explore","산책"),Map.entry("shopping","쇼핑"),Map.entry("home_life","집에서 생활"),
             Map.entry("minigame","게임"),Map.entry("battle","대전 게임"),Map.entry("together","약속 활동"),Map.entry("story","이야기 진행"),Map.entry("story_obj","이야기 진행"),Map.entry("place","장소 이동"),
-            Map.entry("idle","다음 활동 준비"),Map.entry("ride","차량 탑승"));
+            Map.entry("idle","다음 활동 준비"),Map.entry("ride","차량 탑승"),Map.entry("interaction","동행"));
     static Query parse(String raw){
         boolean question=raw.strip().matches(".*[?？]$");
         String t=raw.strip().replaceFirst("^(?:아니[,，.]?\\s*|정정할게[,，.]?\\s*)","").replaceAll("[.!?？]+$","").strip();
@@ -102,7 +102,7 @@ public class AgentConversationKnowledge {
             String state=observation[1],travel=observation[2];
             if("ride".equals(state))label="차량 탑승";
             else if("travel".equals(state) || state.matches("to[A-Z].*") || (travel!=null && !Set.of("idle","arrived","done").contains(travel)))label="이동";
-            else if(!Set.of("free","fishing","farming","market","minigame","home","shopping","together","story").contains(state))label=null;
+            else if(!Set.of("free","fishing","farming","market","minigame","home","shopping","together","story","interaction").contains(state))label=null;
         }
         return new Answer(label==null?(polite?"지금 하는 일을 정확히 확인하기 어려워요.":"지금 하는 일을 정확히 확인하기 어려워.")
                 :"최근 확인할 때는 "+label+" 중이었"+(polite?"어요.":"어."),"CURRENT_ACTIVITY",label==null?"none":"observation","runner_heartbeat");

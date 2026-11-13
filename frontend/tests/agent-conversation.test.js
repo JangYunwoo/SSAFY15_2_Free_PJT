@@ -10,6 +10,32 @@ function fixture() {
     emit:s=>states.push(s),id:()=>`request-${++seq}`,account:()=>owner});
   return {client,requests,states,owner:v=>{owner=v;}};
 }
+
+test('interaction state waits for runner evidence; late active poll cannot undo acknowledged cancellation',async()=>{
+  const f=fixture();f.client.update({sessionId:'s',playerId:'a',name:'A',lines:[],interaction:{id:'p',state:'PROPOSED',revision:0}});
+  const poll=f.client.refreshInteraction();assert.equal(f.requests.length,1);
+  const cancel=f.client.cancelInteraction();assert.equal(f.requests.length,2);
+  f.requests[1].resolve({id:'p',targetId:'a',state:'CANCEL_REQUESTED',revision:2,reply:'정지 확인 중'});await cancel;
+  f.requests[0].resolve({id:'p',targetId:'a',state:'ACTIVE',revision:1,reply:'같이 가자'});await poll;
+  assert.equal(f.client.state.interaction.state,'CANCEL_REQUESTED');assert.equal(f.client.state.lines.length,0,'private state is not a public chat utterance');
+  const stopped=f.client.refreshInteraction();f.requests.at(-1).resolve({id:'p',targetId:'a',state:'CANCELLED',revision:3,reply:'종료'});await stopped;
+  assert.equal(f.client.state.interaction.state,'CANCELLED');
+});
+test('switching accounts/targets rejects old interaction replies and permits the new target to poll',async()=>{
+  const f=fixture();f.client.update({sessionId:'s',playerId:'a',lines:[],interaction:{id:'p',state:'ACTIVE',revision:1}});
+  const old=f.client.refreshInteraction();f.client.epoch++;f.client.update({sessionId:'t',playerId:'b',lines:[],interaction:{id:'q',state:'PROPOSED',revision:0}});
+  const next=f.client.refreshInteraction();assert.equal(f.requests.length,2);
+  f.requests[0].resolve({id:'p',targetId:'a',state:'DONE',revision:9});await old;assert.equal(f.client.state.playerId,'b');assert.equal(f.client.state.interaction.id,'q');
+  f.owner('user-b');f.requests[1].resolve({id:'q',targetId:'b',state:'ACTIVE',revision:1});await next;assert.equal(f.client.state.interaction.state,'PROPOSED');
+});
+test('interaction polling failures stay visible, retry once at a time, and cannot invent completion',async()=>{
+  const f=fixture();f.client.update({sessionId:'s',playerId:'a',lines:[],interaction:{id:'p',state:'ACTIVE',revision:1}});
+  const pending=f.client.refreshInteraction();await f.client.refreshInteraction();assert.equal(f.requests.length,1);
+  f.requests[0].reject(new Error('연결 확인 필요'));await pending;
+  assert.equal(f.client.state.interaction.state,'ACTIVE');assert.equal(f.client.state.interactionError,'연결 확인 필요');
+  const cancel=f.client.cancelInteraction();await f.client.cancelInteraction();assert.equal(f.requests.length,2);
+  f.requests[1].reject(new Error('취소 확인 필요'));await cancel;assert.equal(f.client.state.interaction.state,'ACTIVE');
+});
 test('double activation keeps only the newest target and retires late sessions',async()=>{
   const f=fixture(),a=f.client.open('a'),b=f.client.open('b');
   await tick();assert.equal(f.requests.length,1);
