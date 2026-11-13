@@ -1,0 +1,58 @@
+{
+  "at": "2026-11-12T21:40:02.086Z",
+  "promptVersion": "home-planner-prompt-v10",
+  "input": "C:/Users/jngbn/AppData/Local/Temp/claude/76ed5fcb4f99039c/9df9ad58-69af-46e0-bc11-a3fe62386852/scratchpad/contend/seyeon-input-name-only.json",
+  "results": [
+    {
+      "card": "name-only",
+      "run": 1,
+      "code": "DRY_RUN",
+      "attempts": [
+        "DRY_RUN"
+      ],
+      "detail": null,
+      "seen": [
+        {
+          "action": "WORK",
+          "activity": "fishing",
+          "reason": "목표 집까지 부족한 돈은 3307으로, 물고기 낚시로 돈을 번다"
+        }
+      ],
+      "latencyMs": 3745
+    },
+    {
+      "card": "name-only",
+      "run": 2,
+      "code": "DRY_RUN",
+      "attempts": [
+        "DRY_RUN"
+      ],
+      "detail": null,
+      "seen": [
+        {
+          "action": "WORK",
+          "activity": "fishing",
+          "reason": "목표 집까지 부족한 돈은 3307으로, 물고기 낚시로 돈을 번다"
+        }
+      ],
+      "latencyMs": 3191
+    },
+    {
+      "card": "name-only",
+      "run": 3,
+      "code": "DRY_RUN",
+      "attempts": [
+        "DRY_RUN"
+      ],
+      "detail": null,
+      "seen": [
+        {
+          "action": "WORK",
+          "activity": "fishing",
+          "reason": "목표 집까지 부족한 돈은 3307으로, 물고기 낚시로 돈을 번다"
+        }
+      ],
+      "latencyMs": 3232
+    }
+  ]
+}

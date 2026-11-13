@@ -13,7 +13,7 @@ import { englishContent } from '../i18n/content.js';
 //  외관: 내 단독주택 모양 · 지붕 · 벽 색 (색칠비 shared/home-sites.json recolorFee · engine.recolorHome) — 지은 뒤 외관 바꾸기는 여기서만 (부동산은 처음 지을 때 고르기 · 옮기기)
 //  벽지 · 바닥: 내 집을 고르고 → 추천 색 · 직접 고른 색 · 무늬 → 냥을 내고 칠하기 (shared/home-decor.json · engine.paintHome) — 기본으로 되돌리기는 무료
 //  문 · 계단 · 창문: 실내 입구 문 · 계단 · 방에 원래 있는 창문 모양 (무늬만 · 하나씩 따로 팖 · 계단은 2층집부터) — 무늬 그림은 public/textures/homedecor (homeDecor.js)
-//   창문은 가구처럼 더 거는 게 아니라 그 집 창문(뒷벽 · 2층 앞벽)이 모두 그 모양으로 바뀜 (그림은 가구 창문 PNG 를 같이 씀)
+//   창문은 가구처럼 더 거는 게 아니라 그 집 창문(뒷벽 · 1층 입구 벽 · 2층 앞벽)이 모두 그 모양으로 바뀜 (그림은 가구 창문 PNG 를 같이 씀)
 //  내 방 미리보기: 벽지 · 바닥 · 문 · 계단 · 창문 탭에서는 게임 화면이 고른 집을 본뜬 방으로 바뀌고 고른 색 · 무늬가 바로 칠해짐 (engine.decorRoom · decorTryRoom.js)
 //  값 · 소유는 서버가 정함. 결과 안내(토스트) · 냥 잔액은 engine(homeResult) 이 맞춤
 const num = (n) => (Number(n) || 0).toLocaleString();

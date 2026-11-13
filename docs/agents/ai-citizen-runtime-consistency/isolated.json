@@ -1,0 +1,76 @@
+{
+  "at": "2026-11-12T08:45:52.696Z",
+  "base": "isolated-local",
+  "A-queued-held": {
+    "performed": 0,
+    "queueLeft": 1,
+    "directSeeds": [
+      423,
+      "WALLET_HELD"
+    ],
+    "sentToServer": []
+  },
+  "A-ai-scope-spend": {
+    "status": 201,
+    "held": true,
+    "parcel": "송파 별빛오피스텔 301호",
+    "price": 5000
+  },
+  "B-sold-home": {
+    "parcel": "송파 별빛오피스텔 302호",
+    "precheckBefore": "READY",
+    "otherBought": 201,
+    "listingStatus": "SOLD",
+    "precheckAfter": [
+      "BLOCKED",
+      "PROPERTY_SOLD",
+      "SOLD",
+      "AVAILABLE",
+      "OTHER"
+    ],
+    "inBuyCandidates": false,
+    "targetHomeStatus": "SOLD",
+    "lateBuy": [
+      409,
+      "PARCEL_SOLD"
+    ]
+  },
+  "C-experience": {
+    "decisionId": 1,
+    "record": {
+      "v": "ai-citizen-experience-v1",
+      "source": "SERVER",
+      "provided": 4,
+      "ai": 0,
+      "rule": 4,
+      "whileDown": null,
+      "chars": 444,
+      "actionKeys": [
+        "cc667c43-31d8-4a09-8379-6e2cb246435d",
+        "b7e96954-4993-41a5-9ba1-948818792f9e",
+        "e6b70011-e3e3-43e5-aea3-e03d963950c5",
+        "6bc1b525-a191-473a-a496-266439128dc2"
+      ],
+      "blocked": [],
+      "windowHours": 24,
+      "serverFinished": 5,
+      "serverReturned": 5,
+      "fetched": 5,
+      "relevant": 4,
+      "capped": false,
+      "limitReached": false
+    },
+    "apiStats": {
+      "windowHours": 24,
+      "windowFrom": "2026-11-11T08:45:52.689577400Z",
+      "windowTo": "2026-11-12T08:45:52.689577400Z",
+      "finishedInWindow": 5,
+      "finishedCap": 2000,
+      "capped": false,
+      "returned": 5,
+      "limit": 60,
+      "limitReached": false
+    },
+    "ai": "WORK"
+  }
+}

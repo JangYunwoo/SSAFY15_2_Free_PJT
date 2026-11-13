@@ -14,6 +14,7 @@
 // ============================================================
 
 import { activityWeight, weightedPick } from './personality.mjs';
+import { runAsAi } from './core/wallet-guard.mjs';
 import { ARRIVE_M, FINAL_APPROACH_M } from './walk.mjs';
 import { planTrip } from './transport.mjs';
 import { contextMultiplier, repetitionMultiplier } from './routine.mjs';
@@ -31,6 +32,11 @@ import { randomUUID } from 'node:crypto';
 export const MAX_DECIDE_CANDIDATES = 6;
 /** 지갑을 쓰는 생활 활동 — 5단계 집 마련 실험 중 규칙 폴백으로는 하지 않는다 (AI 구매 · 원장 비교와 섞이지 않게) */
 export const WALLET_PICKS = Object.freeze(['farming', 'shopping', 'home_buy', 'home_life', 'casino', 'casino_fund']);
+/** AI 실험 중 지갑을 쓰는 규칙 할 일(대기열 포함)을 미루는 간격 · 최대 보류 시간 (넘으면 버림 — 풀린 뒤 계획이 최신 상태로 다시 정한다) */
+export const WALLET_HOLD_RETRY_MS = 60_000;
+export const WALLET_HOLD_MAX_MS = 30 * 60_000;
+/** 지갑을 쓰는 할 일인가: 자원에 wallet 이 있거나 지갑 활동 */
+export const needsWallet = (task) => (task?.resources ?? []).includes('wallet') || WALLET_PICKS.includes(task?.kind);
 
 const MIN_CAST_GAP_MS = 3200;  // 서버: 던지기 사이 3초 (FISH_CAST_COOLDOWN)
 const MIN_REEL_MS = 3000;      // 서버: 입질 뒤 3초가 지나야 낚기 인정
@@ -459,9 +465,22 @@ export class Life {
 
   /** 일 하나 실행: 자원 잡기 → 시간 제한 → 기록 → 끝나면 다시/대체/포기를 스케줄러가 정한다 */
   async execute(task) {
+    // 문제 A (운영 구매 검증에서 발견): 즉시 선택만 보던 지갑 보류를 대기열 할 일에도. AI 할 일은 보류하지 않는다
+    if (this.shadow?.holdsWallet && task.source !== 'ai' && needsWallet(task)) {
+      const since = task.heldSince ?? this.now();
+      if (this.now() - since >= WALLET_HOLD_MAX_MS) {
+        this.log(`할 일 ${task.kind}: AI 실험 중 지갑 보류가 ${Math.round((this.now() - since) / 60_000)}분 넘어 버림 (풀린 뒤 계획이 다시 정함)`);
+        return;
+      }
+      this.agenda.requeue({ ...task, heldSince: since }, null, { notBefore: this.now() + WALLET_HOLD_RETRY_MS });
+      this.log(`할 일 ${task.kind}: AI 실험 중이라 규칙 지출 보류 (${WALLET_HOLD_RETRY_MS / 1000}초 뒤 최신 상태로 다시)`);
+      this.wander.rest = this.rand(3, 8);
+      return;
+    }
     const owner = `life:${task.kind}:${task.seq ?? 'choice'}`;
     if (!this.locks.acquireAll(task.resources ?? ['body'], owner)) {
-      this.agenda.requeue({ ...task, notBefore: this.now() + 30_000 }); // 지갑을 큰 결정 루프가 쓰는 중: 조금 뒤에
+      // 지갑을 큰 결정 루프가 쓰는 중: 30초 뒤에 (예전에는 requeue 가 notBefore 를 0 으로 덮어 쉬는 3~8초마다 다시 시도했다 — 한계 2)
+      this.agenda.requeue(task, null, { notBefore: this.now() + 30_000 });
       this.wander.rest = this.rand(3, 8);
       return;
     }
@@ -470,8 +489,10 @@ export class Life {
     const activity = task.kind === 'place' ? 'place' : task.kind;
     let result;
     try {
-      result = await this.tracked(activity, task.source ?? 'rule', () => this.perform(task),
+      const run = () => this.tracked(activity, task.source ?? 'rule', () => this.perform(task),
         { decisionId: task.decisionId ?? null, recoveredFrom: task.recoveredFrom ?? null, correlationId: task.correlationId ?? null });
+      // 승인된 AI 할 일 안의 요청은 지출 보류(core/wallet-guard.mjs)를 지나간다 (자기 지갑 잠금으로 AI 구매를 막지 않음)
+      result = task.source === 'ai' ? await runAsAi({ decisionId: task.decisionId ?? null, task }, run) : await run();
     } finally {
       this.task = null;
       this.deadline = Infinity;

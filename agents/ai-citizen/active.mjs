@@ -28,6 +28,7 @@ import { buildPlannerInput } from './home-planner.mjs';
 import { MAX_RETRIES, askPlanner } from './local-model.mjs';
 import { LINK_CODES } from './model-link.mjs';
 import { experienceRecordOf, loadExperience } from './experience.mjs';
+import { sharedPlanScheduler } from './plan-scheduler.mjs';
 import { PROD_RUN_SESSION_MS, citizenConfigOf,
   SHADOW_ALLOWED_CALLS, ShadowObserver, ShadowWriteBlocked, activeEnvOf, decideBodyOf, modelLinkOf, resolveShadowMode, shadowConfigOf,
   shadowRecordOf, toolOfRule,
@@ -76,7 +77,8 @@ export const BARRIER_STAGES = Object.freeze(['before-precheck', 'before-execute'
 
 /** ACTIVE 관찰자가 부를 수 있는 요청: Shadow 의 읽기 · 판단 기록 + precheck + 판단 결과 + 결과 정리용 읽기 (실행 자체는 Life 가 기존 API 로) */
 export const ACTIVE_ALLOWED_CALLS = Object.freeze([...SHADOW_ALLOWED_CALLS, 'POST /api/v1/agent/actions/precheck',
-  'GET /api/v1/fishing/catches', 'GET /api/v1/me/coin-transactions', 'GET /api/v1/fishing/rod', 'GET /api/v1/agent/ai-citizen/prod-run']);
+  'GET /api/v1/fishing/catches', 'GET /api/v1/me/coin-transactions', 'GET /api/v1/fishing/rod', 'GET /api/v1/agent/ai-citizen/prod-run',
+  'GET /api/v1/agent/goals']); // 구매로 사는 집이 생기면 기존 목표 판정(서버가 원장으로 완료 저장)을 바로 한 번
 
 /**
  * 낚싯대 상태 → 낚시 후보 차단 (없으면 null). 내구도 0 · 제한 중 · 수리 중 · 조회 실패는 낚시를 후보에서 뺀다 (운영에서 모르는 장비로 던지지 않는다).
@@ -193,7 +195,8 @@ export function fileBarrier({ stage, dir, times = 1, timeoutMs = 15 * 60_000, po
 
 export class ActiveController {
   constructor({ api, card = {}, config, activeEnv, client = null, uuid = randomUUID, now = () => Date.now(), log = () => {},
-    fencingToken = () => null, maxRetries = MAX_RETRIES, isoNow = () => new Date().toISOString(), barrier = null }) {
+    fencingToken = () => null, maxRetries = MAX_RETRIES, isoNow = () => new Date().toISOString(), barrier = null, scheduler = null }) {
+    this.scheduler = scheduler; // 세 시민 판단 차례 (plan-scheduler.mjs). 없으면 예전처럼 바로
     this.api = activeApi(api);
     this.card = card;
     this.config = config;
@@ -254,6 +257,7 @@ export class ActiveController {
     else {
       // 8단계: 이 계정에 허락한 목표 · 대안 집 (시민마다 따로)
       this.config = citizenConfigOf(this.config, playerId);
+      this.playerId = String(playerId).toLowerCase(); // 판단 차례 · 예산의 시민 열쇠 (기본 시민 UUID 로 묶지 않음)
       this.alternativeHomeIds = this.planName === 'home-purchase' ? [...(this.config.alternativeHomeIds ?? [])].map(String) : [];
     }
     return this.status.mode === 'ACTIVE';
@@ -301,7 +305,10 @@ export class ActiveController {
     try {
       // 모델 연결이 끊겼으면 판단 경계에서만 복구 확인. 아직이면 규칙 행동 (진행 중 행동 · 모드는 그대로)
       if (!this.link.ready() && !(await this.link.check())) { this.link.skip(); this.stats.linkSkipped++; return rule; }
-      return await this.decide(rule, correlationId);
+      // 세 시민 판단 차례: 차례가 와야 최신 스냅샷을 읽는다. 못 받으면 규칙 그대로 (실패로 세지 않음 — 모델 · 게임 문제가 아님)
+      const slot = this.scheduler ? await this.scheduler.acquire(this.playerId ?? this.card?.loginId ?? this.card?.nickname ?? 'citizen') : null;
+      if (slot && !slot.ok) { this.stats.slotSkipped = (this.stats.slotSkipped ?? 0) + 1; this.lastSlotCode = slot.code; return rule; }
+      try { return await this.decide(rule, correlationId); } finally { slot?.release(); }
     }
     catch (e) { this.stats.fallbacks++; this.failed(); this.log(`ACTIVE 판단 실패 → 규칙 행동 (${e?.code ?? e?.message ?? e})`); return rule; }
     finally { this.busy = false; }
@@ -594,7 +601,12 @@ export class ActiveController {
       summary = `AI ${what} ${ok ? '완료' : `실패(${result?.apiCode ?? failure})`}${recovery ? ` [${recovery}]` : ''}`
         + (after ? ` · 보유금 ${p.before.coins}→${after.coins} (${causeText}) · 물고기 ${p.before.fishOwned}→${after.fishOwned} · 사는 집 ${homesBefore}→${homesAfter} · version ${p.before.version}→${after.version}` : ' · 새 스냅샷 없음')
         + (this.pendingReplan ? ' · 다음 판단은 최신 상태로 재계획' : '');
-      if ((homesAfter ?? 0) > 0) this.finish('GOAL_DONE', run);
+      if ((homesAfter ?? 0) > 0) {
+        // 기존 목표 갱신 절차: GET /api/v1/agent/goals 가 원장(사는 집 수)으로 long.home 을 DONE 으로 저장한다 (실행기 재시작 · 15분 주기 기다림 없이)
+        const g = await this.api('GET', '/api/v1/agent/goals').catch(() => null);
+        run.goal = (Array.isArray(g?.json?.goals) ? g.json.goals : []).filter((x) => x?.key === 'long.home').map((x) => ({ key: x.key, status: x.status ?? null, progress: x.progress ?? null }))[0] ?? null;
+        this.finish('GOAL_DONE', run);
+      }
       else if (this.planName === 'prod-sell' || (this.planName === 'prod-buy' && !this.pendingReplan)) this.finish('ACTIVE_RUN_USED', run);
       else { const hit = this.limitHit(); if (hit) this.finish(hit, run); }
     }
@@ -642,11 +654,13 @@ export function aiCitizenFor({ env = process.env, api, card, base = '', log = ()
     return null;
   }
   try {
-    if (status.mode === 'SHADOW') return new ShadowObserver({ api, card, config, client, log, places });
+    // 세 시민이 한 실행기에서 로컬 Qwen 한 대를 나눠 쓰는 판단 차례 (같은 실행기 안 공용 하나)
+    const scheduler = sharedPlanScheduler(env);
+    if (status.mode === 'SHADOW') return new ShadowObserver({ api, card, config, client, log, places, scheduler });
     const stage = env.AI_CITIZEN_TEST_BARRIER;
     const barrier = activeEnv.code === 'ACTIVE_ENV_LOCAL' && BARRIER_STAGES.includes(stage) && env.AI_CITIZEN_TEST_BARRIER_DIR
       ? fileBarrier({ stage, dir: env.AI_CITIZEN_TEST_BARRIER_DIR }) : null;
-    const c = new ActiveController({ api, card, config, activeEnv, client, log, fencingToken, barrier, now });
+    const c = new ActiveController({ api, card, config, activeEnv, client, log, fencingToken, barrier, now, scheduler });
     if (c.status.mode !== 'ACTIVE') { log(`AI 시민 ACTIVE → OFF (${c.status.code})`); return null; }
     log(`AI 시민 ACTIVE (${c.prodRun ? `운영 1회 ${c.prodRun.id} · 만료 ${new Date(c.prodRun.expiresAt).toISOString()}` : '격리 로컬'} · ${c.planName} · ${c.activities.join(',')}${c.alternativeHomeIds.length ? ` · 대안 집 ${c.alternativeHomeIds.length}` : ''}${barrier ? ` · 시험 정지점 ${stage}` : ''})`);
     return c;

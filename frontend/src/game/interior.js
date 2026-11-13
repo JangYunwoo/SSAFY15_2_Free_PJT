@@ -294,7 +294,8 @@ export class Interior {
     const frontFrom = S.children.length;
     if (this.front) {
       this.colliders.push(...entranceWall(S, { halfX: this.halfX, halfZ: this.halfZ, wall: info.wall, accent: this.baseboard, front: this.front,
-        doorArt: this.decor.door ? decorMat(this.decor.door) : null }));
+        doorArt: this.decor.door ? decorMat(this.decor.door) : null,
+        decorWindow: this.decor.window ? (x) => this.decorWindow(x, this.halfZ + 0.17, -1) : null }));
       this.wallpaper(0, this.halfZ + 0.199, this.halfX * 2 + 0.4, Math.PI); // 입구 벽 안쪽 면 (문 · 창은 그 앞)
     }
     this.frontParts = S.children.slice(frontFrom); // 꾸미기(앞 위 45도 시점) 중에는 숨김 — 앞 벽이 방 앞쪽 바닥 · 가구를 가림

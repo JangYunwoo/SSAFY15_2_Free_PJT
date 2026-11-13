@@ -1,0 +1,140 @@
+{
+  "at": "2026-11-12T21:16:38.566Z",
+  "base": "isolated-local",
+  "transport": "relay",
+  "schedulerConfig": {
+    "maxConcurrent": 1,
+    "maxWaitMs": 45000,
+    "minIntervalMs": 30000,
+    "perCitizenHourly": 60,
+    "totalHourly": 150
+  },
+  "precheck": [
+    {
+      "login": "threejinwoo",
+      "name": "진우",
+      "playerId": "8c4644b2-4d82-4c28-abdc-b05e24985d2f",
+      "goal": {
+        "key": "long.home",
+        "status": "ACTIVE"
+      },
+      "coins": 1200,
+      "debt": {
+        "loans": 0,
+        "owed": 0,
+        "nextDueAt": null
+      },
+      "residentialHomes": 0
+    }
+  ],
+  "postcheck": [
+    {
+      "login": "threejinwoo",
+      "name": "진우",
+      "playerId": "8c4644b2-4d82-4c28-abdc-b05e24985d2f",
+      "goal": {
+        "key": "long.home",
+        "status": "ACTIVE"
+      },
+      "coins": 1200,
+      "debt": {
+        "loans": 0,
+        "owed": 0,
+        "nextDueAt": null
+      },
+      "residentialHomes": 0
+    }
+  ],
+  "rounds": [
+    {
+      "round": 1,
+      "order": [
+        "진우"
+      ],
+      "enqueueOrder": [
+        "진우"
+      ],
+      "allQueued": true,
+      "leftoverBefore": {
+        "active": 0,
+        "waiting": 0,
+        "inflight": 0
+      },
+      "budgetWaitMs": 0,
+      "openedAt": "2026-11-12T21:16:27.575Z",
+      "hook": [],
+      "results": [
+        {
+          "name": "진우",
+          "playerId": "8c4644b2-4d82-4c28-abdc-b05e24985d2f",
+          "sentCorrelationId": "cfecb441-fb92-45e0-8fd9-d23eb2b670ce",
+          "skipped": null,
+          "citizen": "8c4644b2-4d82-4c28-abdc-b05e24985d2f",
+          "requestAt": "2026-11-12T21:16:27.574Z",
+          "enqueuedAt": "2026-11-12T21:16:27.575Z",
+          "grantedAt": "2026-11-12T21:16:27.575Z",
+          "snapshotAt": "2026-11-12T21:16:27.576Z",
+          "snapshotCoins": 1200,
+          "snapshotPlayerId": "8c4644b2-4d82-4c28-abdc-b05e24985d2f",
+          "model": [
+            {
+              "start": "2026-11-12T21:16:27.675Z",
+              "end": "2026-11-12T21:16:38.474Z",
+              "ms": 10799,
+              "status": 200,
+              "code": null
+            }
+          ],
+          "releasedAt": "2026-11-12T21:16:38.505Z",
+          "queueWaitMs": 0,
+          "modelMs": 10799,
+          "totalMs": 10931,
+          "outcome": "VALID",
+          "retries": 0,
+          "modelCalls": 1,
+          "correlationId": "cfecb441-fb92-45e0-8fd9-d23eb2b670ce",
+          "decisionId": 1,
+          "ai": "WORK",
+          "coins": 1200,
+          "shortfall": 3800,
+          "target": "50000000-0000-0000-0000-000000000911",
+          "experienceKeys": []
+        }
+      ],
+      "scheduler": {
+        "active": 0,
+        "waiting": 0,
+        "granted": 1,
+        "superseded": 0,
+        "expired": 0,
+        "budget": 0,
+        "maxActive": 1
+      }
+    }
+  ],
+  "schedulerTrace": [
+    {
+      "citizen": "8c4644b2-4d82-4c28-abdc-b05e24985d2f",
+      "event": "enqueue",
+      "at": "2026-11-12T21:16:27.575Z",
+      "name": "진우"
+    },
+    {
+      "citizen": "8c4644b2-4d82-4c28-abdc-b05e24985d2f",
+      "event": "grant",
+      "at": "2026-11-12T21:16:27.575Z",
+      "waitedMs": 0,
+      "waitingAfter": [],
+      "name": "진우"
+    },
+    {
+      "citizen": "8c4644b2-4d82-4c28-abdc-b05e24985d2f",
+      "event": "release",
+      "at": "2026-11-12T21:16:38.505Z",
+      "name": "진우"
+    }
+  ],
+  "logs": [
+    "2026-11-12T21:16:38.504Z [진우] Shadow: 규칙 WORK · AI WORK · 실행은 규칙 · 10800ms · v2"
+  ]
+}

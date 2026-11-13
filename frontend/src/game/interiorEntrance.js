@@ -45,8 +45,9 @@ function singleDoor(M, { w, h, color, frame, knob = '#ffd166' }) {
 
 // 입구 벽 한 채. front: { door(색, null 이면 문 없음), doorStyle, single, trim, glass, awnings, flowers, windows, facade, wx, ww }
 //  doorArt: 문 그림 재질 (논현 홈데코 무늬 문 · homeDecor.decorMat) — 있으면 외문 대신 문틀 크기 그림 한 장 (출입은 문 앞 발판 그대로)
+//  decorWindow: (x) => void — 논현 홈데코 창문이면 겉모습 창 대신 그 창을 방 x 자리(입구 벽 안쪽)에 끼우는 함수 (Interior.decorWindow)
 //  반환: 걷기 막는 상자 [{ x0, x1, z0, z1 }] (창턱 꽃 상자)
-export function entranceWall(S, { halfX, halfZ, wallH = 3.4, wall, accent, front, doorArt = null }) {
+export function entranceWall(S, { halfX, halfZ, wallH = 3.4, wall, accent, front, doorArt = null, decorWindow = null }) {
   const z = halfZ + 0.35, hasDoor = !!front.door, dw = ENTRANCE_DOOR.w / 2 + 0.1;
   box(halfX * 2 + 0.6, wallH, 0.3, wall, 0, wallH / 2, z, S);
   // 걸레받이: 문 자리는 비움
@@ -75,6 +76,7 @@ export function entranceWall(S, { halfX, halfZ, wallH = 3.4, wall, accent, front
   }
   const blocks = [];
   if (front.windows !== false) for (const { x, w } of entranceWindows(front, halfX)) {
+    if (decorWindow) { decorWindow(-x); continue; } // 무늬 창: 꽃 상자 · 차양 없이 그 그림 한 장 (돌려서 x 가 뒤집힘)
     const flowers = front.flowers !== false;
     shopWindow(M, { x, y: WIN.y, z: 0.01, w, h: WIN.h, frame, glass, flowers });
     if (front.awnings) awningEdge(M, { x, top: WIN.y + WIN.h / 2, z: 0.092, w, colors: front.awnings });

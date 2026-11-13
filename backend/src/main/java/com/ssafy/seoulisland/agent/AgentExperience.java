@@ -155,9 +155,25 @@ public class AgentExperience {
                 FROM agent_action_runs WHERE player_id = ? AND selected_at >= ?
                 """).params(since, playerId, since).query((rs, i) -> Map.<String, Object>of("open", rs.getLong(1), "cancelled", rs.getLong(2)))
                 .single();
+        // 문제 C: 24시간 안 끝난 행동 수 (상한 SCAN_CAP 까지 센 값). 고른 항목이 없어도 정확하게 (DB 내부 스캔 행 수가 아님)
+        long finished = db.sql("""
+                SELECT count(*) FROM (SELECT 1 FROM agent_action_runs WHERE player_id = ? AND status IN ('DONE','FAILED')
+                  AND finished_at IS NOT NULL AND finished_at >= ? AND finished_at <= ? LIMIT ?) x
+                """).params(playerId, since, Timestamp.from(now), SCAN_CAP).query(Long.class).single();
+        Map<String, Object> stats = new LinkedHashMap<>();
+        stats.put("windowHours", h);
+        stats.put("windowFrom", since.toInstant());
+        stats.put("windowTo", now);
+        stats.put("finishedInWindow", finished);
+        stats.put("finishedCap", SCAN_CAP);
+        stats.put("capped", finished >= SCAN_CAP);
+        stats.put("returned", items.size());
+        stats.put("limit", n);
+        stats.put("limitReached", items.size() >= n);
+        // 예전 이름 (v2 초판 호환): rows = finishedInWindow
         Map<String, Object> scan = new LinkedHashMap<>();
-        scan.put("rows", scanned[0]);
-        scan.put("capped", scanned[0] >= SCAN_CAP);
+        scan.put("rows", finished);
+        scan.put("capped", finished >= SCAN_CAP);
         scan.put("activities", acts);
         scan.put("goalKey", goal);
         scan.put("elapsedMs", (System.nanoTime() - t0) / 1_000_000);
@@ -168,6 +184,7 @@ public class AgentExperience {
         out.put("windowHours", h);
         out.put("items", items);
         out.put("scan", scan);
+        out.put("stats", stats);
         out.put("openActions", counts.get("open"));
         out.put("cancelledActions", counts.get("cancelled"));
         return out;
