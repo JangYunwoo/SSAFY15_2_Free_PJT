@@ -547,6 +547,42 @@
       "slot": "hat"
     },
     {
+      "id": "hood_ram_white",
+      "kind": "hat",
+      "name": "화이트 양 뿔 모자",
+      "price": 900,
+      "style": "ramhood",
+      "colors": [
+        "#f6f2e6",
+        "#f2ecd0",
+        "#dcd2b0",
+        "#c8864a",
+        "#9a5e2e",
+        "#e0a468",
+        "#a8703a",
+        "#f2c4c0",
+        "#d8a09c"
+      ],
+      "png": "hat-white-ram-hood",
+      "slot": "hat"
+    },
+    {
+      "id": "hood_bear_brown",
+      "kind": "hat",
+      "name": "브라운 곰 모자",
+      "price": 900,
+      "style": "bearfurhood",
+      "colors": [
+        "#8a4a2a",
+        "#5a2c14",
+        "#e8c890",
+        "#c8a470",
+        "#a8643e"
+      ],
+      "png": "hat-brown-bear-hood",
+      "slot": "hat"
+    },
+    {
       "id": "halo_angel",
       "kind": "hat",
       "name": "천사의 링",
