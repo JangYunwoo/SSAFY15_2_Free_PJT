@@ -52,7 +52,8 @@ public class AgentConversationKnowledge {
         return null;
     }
     private static Query preference(String value,boolean disliked){
-        if(Set.of("네","너","니","너희","여기","거기","저기","이게","그게","저게","이거","그거","저거","이것","그것","저것","이쪽","그쪽","저쪽").contains(value))return null;
+        // Deictic affection/location is conversation, not a stable preference. Include attached particles/modifiers.
+        if(value.matches("^(?:(?:너|네|니)(?:(?:을|를|이|가|은|는|도|만|랑|와|과|에게|한테).*|\\s.*|$)|(?:당신|너희|여기|거기|저기|이게|그게|저게|이거|그거|저거|이것|그것|저것|이쪽|그쪽|저쪽).*)"))return null;
         return new Query("write","preference",value+(disliked?" (좋아하지 않음)":""));
     }
     boolean supports(String text){return parse(text)!=null;}
