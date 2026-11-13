@@ -22,7 +22,7 @@ function ledger({ coins = 30_000, others = [], blocked = new Set() } = {}) {
   return { coins, mine: null, others: [...others], blocked, presence: null, inventory: {}, layout: { layoutVersion: 1, items: [] }, purchases: 0 };
 }
 
-function serverApi(db, wander, { failEnter = false, ownerName = card.nickname, purchaseFails = null } = {}) {
+function serverApi(db, wander, { failEnter = false, ownerName = card.nickname, purchaseFails = null, spotCheck = 'on' } = {}) {
   const calls = [];
   const api = async (method, path, body) => {
     calls.push({ method, path, body, place: wander.place, x: wander.x, z: wander.z });
@@ -31,6 +31,12 @@ function serverApi(db, wander, { failEnter = false, ownerName = card.nickname, p
     if (path === '/api/v1/home-sites') {
       const mine = db.mine?.placement ? [{ propertyId: db.mine.propertyId, spaceId: db.mine.spaceId, ownerName, ...db.mine.placement }] : [];
       return ok({ items: [...db.others, ...mine] });
+    }
+    if (path.startsWith('/api/v1/home-sites/spot-check?')) {
+      if (spotCheck === 'down') return { ok: false, status: 503, json: { code: 'SERVER_ERROR' } };
+      const q = new URLSearchParams(path.split('?')[1]), x = +q.get('x'), z = +q.get('z');
+      const reason = db.blocked.has(`${x},${z}`) ? 'NOT_BUILDABLE' : db.others.some((o) => Math.hypot(o.x - x, o.z - z) < 7) ? 'TAKEN' : null;
+      return ok({ ok: reason === null, reason });
     }
     if (path === '/api/v1/home-sites/purchase') {
       if (purchaseFails) return purchaseFails();
@@ -148,13 +154,20 @@ test('자리 실패: 막힌 자리 · 남이 먼저 지은 자리는 건너뛰�
   await a0.home.refresh(true);
   const order = a0.home.freeSpots();
   const blocked = new Set(order.slice(0, 2).map((s) => `${s.x},${s.z}`));
+  // 미리 묻기가 안 되는(옛 서버) 경우: 놓을 때 서버가 막고 다음 자리로
   const db = ledger({ blocked });
-  const a = setup(db);
+  const a = setup(db, { spotCheck: 'down' });
   const r = await a.home.buy({ travel: a.travel });
   assert.notEqual(r.ok, false, r.summary);
   assert.equal(a.calls.filter((c) => c.path.endsWith('/home-placement')).length, 3, '두 곳 실패 뒤 세 번째 자리');
   assert.equal(db.purchases, 1, '집은 한 번만 삼');
-  const all = setup(ledger({ blocked: new Set(SPOTS.map((s) => `${s.x},${s.z}`)) }));
+  // 미리 묻기가 되면: 막힌 두 곳은 걷지도 놓지도 않고 세 번째에 바로
+  const db2 = ledger({ blocked });
+  const a2 = setup(db2);
+  assert.notEqual((await a2.home.buy({ travel: a2.travel })).ok, false);
+  assert.equal(a2.calls.filter((c) => c.path.endsWith('/home-placement')).length, 1);
+  assert.equal(a2.trips.length, 1, '통과한 자리로만 걸어감');
+  const all = setup(ledger({ blocked: new Set(SPOTS.map((s) => `${s.x},${s.z}`)) }), { spotCheck: 'down' });
   const bad = await all.home.buy({ travel: all.travel });
   assert.equal(bad.failure, 'NO_HOME_SPOT');
   assert.equal(all.calls.filter((c) => c.path.endsWith('/home-placement')).length, MAX_SPOT_TRIES);
@@ -163,7 +176,7 @@ test('자리 실패: 막힌 자리 · 남이 먼저 지은 자리는 건너뛰�
 
 test('재시작 복원: 사기만 하고 못 세운 집은 새 실행기가 원장을 읽고 놓기부터 이어서 (다시 사지 않음)', async () => {
   const db = ledger({ blocked: new Set(SPOTS.map((s) => `${s.x},${s.z}`)) });
-  const a = setup(db);
+  const a = setup(db, { spotCheck: 'down' }); // 묻기는 통과했는데 놓기 직전에 막힌 경우와 같음
   await a.home.buy({ travel: a.travel });
   assert.equal(db.purchases, 1);
   assert.equal(db.mine.placement, null);
@@ -276,4 +289,38 @@ test('Wanderer: 걷기 칸 밖 몇 걸음(walkNear)만 곧장, 칸 밖에서 출
   assert.equal(w.walkTo(target, { why: 'next', drive: false }), true, '문 앞(칸 밖)에서도 다음 목적지로 출발');
   w.place = 'shop:furniture';
   assert.equal(w.walkNear([0, 0]), false, '실내에서는 walkInside 로');
+});
+
+// ---------- 2026-11-13 사람과 같은 자리 규칙 (선로 · 장애물 · 간격): 걷기 · 사기 전에 서버에 묻고, 자리가 없으면 사지 않음 ----------
+test('서버가 막은 자리(선로 · 장애물)는 걸어가지도 사지도 않고 다음 자리로, 시도 횟수 제한 뒤 backoff', async () => {
+  const db = ledger({ blocked: new Set(SPOTS.map((s) => `${s.x},${s.z}`)) });
+  const s = setup(db);
+  const r = await s.home.buy({ travel: s.travel });
+  assert.equal(r.ok, false);
+  assert.equal(r.failure, 'NO_HOME_SPOT');
+  assert.equal(db.purchases, 0, '자리가 없으면 사지 않음 (돈 그대로)');
+  assert.equal(db.coins, 30_000);
+  assert.equal(s.trips.length, 0, '막힌 자리로 걸어가지 않음');
+  assert.equal(s.calls.filter((c) => c.path.startsWith('/api/v1/home-sites/spot-check?')).length, MAX_SPOT_TRIES, '시도 횟수 제한');
+  assert.ok(s.home.blockedUntil > s.now(), '다음 시도는 쉬었다가');
+});
+
+test('빈 자리가 하나도 없으면(다른 집이 다 차지) 묻지도 사지도 않고 보류', async () => {
+  const db = ledger({ others: SPOTS.map((sp, i) => ({ propertyId: `o${i}`, ownerName: '남', x: sp.x, z: sp.z, rot: sp.rot })) });
+  const s = setup(db);
+  const r = await s.home.buy({ travel: s.travel });
+  assert.equal(r.failure, 'NO_HOME_SPOT');
+  assert.equal(db.purchases, 0);
+  assert.equal(s.calls.filter((c) => c.path.startsWith('/api/v1/home-sites/spot-check?')).length, 0);
+});
+
+test('미리 묻기가 실패해도(옛 서버) 놓을 때 서버 판정으로 막히고, 통과한 자리에만 집이 선다', async () => {
+  const bad = SPOTS.slice(0, 1).map((sp) => `${sp.x},${sp.z}`);
+  const db = ledger({ blocked: new Set(bad) });
+  const s = setup(db, { spotCheck: 'down' });
+  await s.home.refresh(true);
+  const r = await s.home.buy({ travel: s.travel });
+  assert.equal(r.count, 1);
+  assert.ok(!bad.includes(`${db.mine.placement.x},${db.mine.placement.z}`));
+  assert.equal(db.purchases, 1, '한 번만 삼');
 });

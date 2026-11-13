@@ -11,6 +11,10 @@ import tools.jackson.databind.json.JsonMapper;
 
 /** Java owns admission and persistence. Only the private FPS worker supplies combat results. */
 final class BattleFpsBridge {
+    private static final org.slf4j.Logger log=org.slf4j.LoggerFactory.getLogger(BattleFpsBridge.class);
+    /** 경기 만들기(provision) · 입장표(ticket): 배포 직후 첫 맵 준비가 느려 넉넉히 기다린다 */
+    static final Duration SLOW_TIMEOUT=Duration.ofSeconds(15);
+    static final Duration FAST_TIMEOUT=Duration.ofSeconds(4);
     static final class Match {
         final String mapId;
         final String key = UUID.randomUUID().toString();
@@ -19,6 +23,9 @@ final class BattleFpsBridge {
         Match predecessor;
         long loadingDeadline;
         boolean loadingFailed;
+        /** 경기 준비가 실패한 이유 (로그용) */
+        String failReason;
+        long pollErrorLoggedAt;
         int loadedCount;
         CompletableFuture<JsonNode> provision;
         long nextPoll, lastContact;
@@ -48,7 +55,7 @@ final class BattleFpsBridge {
     private CompletableFuture<JsonNode> post(BattleMatch room,String path,Object data) { return post(room,path,data,room.fps); }
     private CompletableFuture<JsonNode> post(BattleMatch room,String path,Object data,Match match) {
         var request=HttpRequest.newBuilder(URI.create(base+"/rooms/"+room.id+path))
-            .timeout(Duration.ofSeconds(4)).header("Content-Type","application/json")
+            .timeout(path.isEmpty()||path.equals("/ticket")?SLOW_TIMEOUT:FAST_TIMEOUT).header("Content-Type","application/json")
             .header("X-Fps-Room-Key",match.key);
         if(!secret.isEmpty())request.header("Authorization","Bearer "+secret);
         return http.sendAsync(request.POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(data))).build(),
@@ -69,7 +76,8 @@ final class BattleFpsBridge {
                 Match match=r.fps;
                 if(match.predecessor!=null&&match.cleanup.isCompletedExceptionally())match.cleanup=release(r,match.predecessor);
                 r.fps.provision=match.cleanup.thenCompose(ignored->post(r,"",Map.of("mapId",match.mapId,"gameMode",r.gameMode,"practice",r.practice,
-                    "difficulty",r.difficulty,"roster",roster,"zones",BattleRules.DATA.path("zone"),"loadingId",match.loadingId),match));
+                    "difficulty",r.difficulty,"roster",roster,"zones",BattleRules.DATA.path("zone"),"loadingId",match.loadingId),match))
+                    .whenComplete((ignored,error)->{if(error!=null)log.warn("FPS provision failed: room={} map={} phase={} error={}",r.id,match.mapId,r.phase,cause(error).toString());});
             }
             return r.fps.provision;
         }
@@ -77,20 +85,35 @@ final class BattleFpsBridge {
 
     Object ticket(BattleMatch r,UUID player,String loadingId) {
         Match match=r.fps;
-        try {
-            JsonNode issued=provision(r).thenCompose(ignored->{
-                synchronized(r){BattleMatch.require(r.fps==match&&match.loadingId.equals(loadingId)&&Set.of("loading","countdown","playing").contains(r.phase)&&!r.member(player).left,"종료된 경기예요");}
-                return post(r,"/ticket",Map.of("playerId",player),match);
-            }).join();
-            return Map.of("roomId",r.id,"ticket",issued.required("ticket").asText());
-        }catch(CompletionException ex){throw new ApiProblem(503,"FPS_UNAVAILABLE","FPS 경기 서버에 연결하지 못했어요. 잠시 후 다시 입장해 주세요");}
+        // 첫 시도가 실패하면 한 번 더 (실패한 provision 은 provision() 이 새로 만든다)
+        for(int attempt=1;attempt<=2;attempt++){
+            try {
+                JsonNode issued=provision(r).thenCompose(ignored->{
+                    synchronized(r){BattleMatch.require(r.fps==match&&match.loadingId.equals(loadingId)&&Set.of("loading","countdown","playing").contains(r.phase)&&!r.member(player).left,"종료된 경기예요");}
+                    return post(r,"/ticket",Map.of("playerId",player),match);
+                }).join();
+                return Map.of("roomId",r.id,"ticket",issued.required("ticket").asText());
+            }catch(CompletionException ex){
+                log.warn("FPS ticket failed: room={} player={} phase={} attempt={} error={}",r.id,player,r.phase,attempt,cause(ex).toString());
+                if(cause(ex) instanceof IllegalArgumentException)break; // 끝난 경기 · 나간 자리: 다시 해도 같다
+            }
+        }
+        throw new ApiProblem(503,"FPS_UNAVAILABLE","FPS 경기 서버에 연결하지 못했어요. 잠시 후 다시 입장해 주세요");
+    }
+    static Throwable cause(Throwable error){
+        while((error instanceof CompletionException||error instanceof ExecutionException)&&error.getCause()!=null)error=error.getCause();
+        return error;
     }
 
     void poll(BattleMatch r,long now) {
         Match match=r.fps;
         if(match.lastContact==0)match.lastContact=now;
         if(now-match.lastContact>=45_000){
-            if(!r.phase.equals("playing")){match.loadingFailed=true;return;}
+            if(!r.phase.equals("playing")){
+                if(!match.loadingFailed){match.loadingFailed=true;match.failReason="fps-no-contact";log.warn("FPS worker silent for 45s: room={} phase={}",r.id,r.phase);}
+                return;
+            }
+            log.warn("FPS worker silent for 45s, stopping match: room={} phase={}",r.id,r.phase);
             r.phase="finished";r.endReason=BattleStore.SERVER_STOP;r.finishedAt=now;
             return;
         }
@@ -100,13 +123,20 @@ final class BattleFpsBridge {
         provision(r).thenCompose(ignored->post(r,"/status",Map.of("left",left),match)).whenComplete((report,error)->{
             synchronized(r){
                 match.polling=false;
+                if(error!=null&&r.fps==match&&now-match.pollErrorLoggedAt>=10_000){
+                    match.pollErrorLoggedAt=now;
+                    log.warn("FPS status poll failed: room={} phase={} error={}",r.id,r.phase,cause(error).toString());
+                }
                 if(error!=null||r.fps!=match||!Set.of("loading","countdown","playing").contains(r.phase))return;
                 long received=System.currentTimeMillis();
                 String phase=report.path("phase").asText();
                 if(!r.phase.equals("playing")&&Set.of("loading","countdown","cancelled","playing").contains(phase)){
                     if(!match.loadingId.equals(report.path("loadingId").asText()))return;
                     match.loadedCount=report.path("loadedCount").asInt();match.lastContact=received;
-                    if(phase.equals("cancelled")){match.loadingFailed=true;return;}
+                    if(phase.equals("cancelled")){
+                        if(!match.loadingFailed){match.failReason="fps-cancelled";log.warn("FPS worker cancelled loading: room={} phase={} loaded={}",r.id,r.phase,match.loadedCount);}
+                        match.loadingFailed=true;return;
+                    }
                     r.phase=phase;r.startsAt=received+(long)(report.path("countdown").asDouble()*1000);
                     if(!phase.equals("playing"))return;
                 }

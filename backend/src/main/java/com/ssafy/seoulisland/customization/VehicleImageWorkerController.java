@@ -37,7 +37,8 @@ import com.ssafy.seoulisland.global.error.ApiV1Exception;
  * 서비스 자격이 맡는다. 로그에는 lease token·signed URL 을 남기지 않는다.
  */
 @RestController
-@RequestMapping("/internal/v1/vehicle-image-jobs")
+// /api/internal/v1/... 도 받는다 (WorkerJobController 와 같은 이유).
+@RequestMapping({"/internal/v1/vehicle-image-jobs", "/api/internal/v1/vehicle-image-jobs"})
 public class VehicleImageWorkerController {
 
     private static final Logger log = LoggerFactory.getLogger(VehicleImageWorkerController.class);

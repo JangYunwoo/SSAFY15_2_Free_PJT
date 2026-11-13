@@ -68,6 +68,24 @@ class FishCollectionServiceTest {
     }
 
     @Test
+    void sellingKeepsCatchHistoryBestLengthAndShowcaseRecord() {
+        PlayerPrincipal me = player();
+        UUID id = readyCast(me, "SEA_BREAM", 55);
+        fishing.claim(me, id, "record-claim-" + id);
+        Map<String, Object> before = collection.detail(me.playerId(), "SEA_BREAM");
+        when(island.atNoryangjinMarket(me.accountId())).thenReturn(true);
+        fishing.sell(me, id, "record-sale-" + id);
+        Map<String, Object> after = collection.detail(me.playerId(), "SEA_BREAM");
+        assertThat(after.get("obtained")).isEqualTo(true);
+        for (String key : List.of("bestCm", "count", "firstCaughtAt", "lastCaughtAt"))
+            assertThat(after.get(key)).as(key).isEqualTo(before.get(key));
+        assertThat(after.get("showcaseCatchId")).isEqualTo(id);
+        assertThat(fishing.showcase(me, id).get("lengthCm")).isEqualTo(55);
+        assertThat((List<?>) fishing.inventory(me).get("items")).isEmpty();
+        assertThatThrownBy(() -> fishing.sell(me, id, "record-resale-" + id)).isInstanceOf(ApiProblem.class);
+    }
+
+    @Test
     void first_catch_registers_once_and_pays_first_reward_xp_and_beginner_title_once() {
         PlayerPrincipal me = player();
         UUID cast = readyCast(me, "SEA_BREAM", 40);

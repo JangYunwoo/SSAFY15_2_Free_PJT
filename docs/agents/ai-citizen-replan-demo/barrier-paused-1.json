@@ -1,0 +1,20 @@
+{
+  "stage": "before-precheck",
+  "at": "2026-11-12T10:23:49.068Z",
+  "decisionId": 1,
+  "correlationId": "e5a11a77-a271-4aac-8da7-015decfd9546",
+  "action": "WORK",
+  "arguments": {
+    "activity": "fishing"
+  },
+  "shortfall": 500,
+  "coins": 1500,
+  "homes": {
+    "50000000-0000-0000-0000-000000000909": {
+      "price": 2000,
+      "status": "AVAILABLE"
+    }
+  },
+  "ledgerVersion": 1,
+  "worldStateVersion": 2
+}

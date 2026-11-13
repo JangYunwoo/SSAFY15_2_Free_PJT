@@ -11,6 +11,6 @@ const CODE = /^[A-Z][A-Z0-9_]{1,31}$/;
 export function fishPhotoUrl(code, view = 'side') {
   if (!CODE.test(code || '')) return null;
   const base = (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
-  const version = OCTOPUS_ART.has(code) ? 'arm-web-1' : 'natural-1';
+  const version = OCTOPUS_ART.has(code) ? 'arm-crown-2' : 'natural-1';
   return `${base}fish/${view === 'front' ? 'front/' : ''}${code}.webp?v=${version}`;
 }

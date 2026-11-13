@@ -331,6 +331,10 @@ public class FishCollectionService {
             return m;
         }).single();
         row.put("sales", sales);
+        row.put("showcaseCatchId", db.sql("""
+                SELECT id FROM sea_fish_catches WHERE player_id=? AND species_code=?
+                AND status IN ('OWNED','SOLD','AQUARIUM') ORDER BY length_cm DESC, caught_at DESC, id LIMIT 1
+                """).params(player, code).query(UUID.class).optional().orElse(null));
         row.put("bestByBait", db.sql("""
                 SELECT COALESCE(bait,'BASIC') AS bait, max(length_cm) AS best FROM sea_fish_catches
                 WHERE player_id=? AND species_code=? AND status IN ('OWNED','SOLD','BUSINESS','AQUARIUM') GROUP BY 1 ORDER BY 1

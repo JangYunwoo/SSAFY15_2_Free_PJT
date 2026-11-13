@@ -5,6 +5,7 @@ import java.util.Map;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -67,6 +68,19 @@ public class BattleAgentController {
         Map<String, Object> state = battle.residentState(me.playerId());
         if (state != null) battle.leave(me.playerId(), (java.util.UUID) state.get("roomId"));
         return Map.of("left", state != null);
+    }
+
+    /**
+     * 정상 참여 거절(상주 방 만석 · 교대 쉼 · 다른 방에 앉음 409 ARENA_FULL, 에이전트 아님 403 …)은 선언한 상태 그대로 { code, message[, details] }.
+     * 화면용 BattleController 와 같은 모양. 처리 못 한 예외(진짜 장애)는 여기서 잡지 않으므로 공통 처리기가 그대로 5xx 로 낸다.
+     */
+    @ExceptionHandler(ApiProblem.class)
+    ResponseEntity<Map<String, Object>> problem(ApiProblem error) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("code", error.code());
+        body.put("message", error.getMessage());
+        if (error.details() != null && !error.details().isEmpty()) body.put("details", error.details());
+        return ResponseEntity.status(error.status()).body(body);
     }
 
     @GetMapping("/admin")

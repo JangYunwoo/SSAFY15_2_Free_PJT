@@ -236,6 +236,33 @@ class IslandChatPersistenceTest {
         assertThat(draft.getValue().place()).isEqualTo("space:" + space);
     }
 
+    @Test void fishShowcaseInsideHomeReachesOnlyResidentsOfThatHome() throws Exception {
+        Member owner = new Member(island), guest = new Member(island), otherHome = new Member(island), outside = new Member(island);
+        UUID space = UUID.randomUUID(), elsewhere = UUID.randomUUID();
+        when(visits.present(any(), any())).thenReturn(true);
+        owner.move("space:" + space);
+        guest.move("space:" + space);
+        otherHome.move("space:" + elsewhere);
+        var fish = Map.<String, Object>of("speciesCode", "MINNOW", "name", "피라미", "lengthCm", 42);
+        await().atMost(Duration.ofSeconds(3)).untilAsserted(() -> {
+            try { island.showFish(owner.me.playerId(), fish); } catch (com.ssafy.seoulisland.mvp.ApiProblem busy) { /* 아직 집에 들어가는 중 · 1.5초 간격 */ }
+            assertThat(guest.of("fish-showcase")).isNotEmpty();
+        });
+        assertThat(guest.of("fish-showcase").getFirst().path("fish").path("lengthCm").asInt()).isEqualTo(42);
+        assertThat(owner.of("fish-showcase")).isEmpty();
+        assertThat(otherHome.of("fish-showcase")).as("다른 집 안 주민").isEmpty();
+        assertThat(outside.of("fish-showcase")).as("집 밖 섬 주민 (같은 x, z 라도)").isEmpty();
+    }
+
+    @Test void fishShowcaseInSoloHomeIsAllowedButSentToNobody() throws Exception {
+        Member owner = new Member(island), outside = new Member(island);
+        owner.move("shop:home");
+        await().atMost(Duration.ofSeconds(3)).untilAsserted(() ->
+                island.showFish(owner.me.playerId(), Map.of("speciesCode", "MINNOW", "name", "피라미", "lengthCm", 42)));
+        assertThat(outside.of("fish-showcase")).isEmpty();
+        assertThat(owner.of("fish-showcase")).isEmpty();
+    }
+
     @Test void deniedPrivateAuthorIsNotArchived() throws Exception {
         Member author = new Member(island);
         UUID space = UUID.randomUUID();

@@ -20,6 +20,8 @@ export class SurvivalClient {
         if (m.room) {
           if (this.net.stateTimeoutMs && (!['welcome', 'state', 'roster'].includes(m.t) || m.room.id !== this.net.roomId ||
             !Array.isArray(m.room.players) || m.room.players.some(p => !p || typeof p !== 'object' || typeof p.id !== 'string'))) return;
+          // 방 단계마다 상태 수신 기한을 바꿀 수 있다 (배틀: 경기 준비 중에는 브라우저가 맵을 읽느라 몇 초 멈춰도 끊지 않게)
+          if (this.stateTimeoutFor) this.net.stateTimeoutMs = this.stateTimeoutFor(m.room) || this.net.stateTimeoutMs;
           if (this.net.online()) this.accept(m);
         }
         else this.onMessage?.(m);

@@ -297,9 +297,13 @@ function mouseUp(event) { if (event.button===0) fireHeld=false; if (event.button
 function context(event) { event.preventDefault(); }
 function visibility() { if (document.hidden) pause(); }
 function resize() { presentation?.resize(); }
+// Per-frame scratch objects: the render loop fills these instead of allocating new ones every frame.
+const NO_PAD=Object.freeze({}),NO_PLAYERS=Object.freeze([]);
+const frameInput={},stepInput={},battleFrame={viewerId:undefined,gameMode:undefined},renderOptions={};
+function firstGamepad(){const pads=navigator.getGamepads?.();if(pads)for(const pad of pads)if(pad)return pad;return null;}
 function gamepad(dt) {
-  const pad = [...(navigator.getGamepads?.()||[])].find(Boolean);
-  if (!pad) { if (inputMode==='gamepad' && ui.mode==='playing') { inputMode='mouse'; pause(); } lastPad={}; return {}; }
+  const pad = firstGamepad();
+  if (!pad) { if (inputMode==='gamepad' && ui.mode==='playing') { inputMode='mouse'; pause(); } lastPad=NO_PAD; return NO_PAD; }
   const buttons = Object.fromEntries(pad.buttons.map((button,index)=>[index,button.pressed]));
   const edge = index => buttons[index]&&!lastPad[index];
   if(battleId&&ui.mode==='spectating'){
@@ -335,20 +339,27 @@ function frame(now) {
   if (!presentation) { previous=undefined; requestAnimationFrame(frame); return; }
   const dt=previous===undefined?0:Math.min(.05,(now-previous)/1000); previous=now;
   const pad=gamepad(dt), own=me(), active=ui.mode==='playing'&&interactive()&&own?.hp>0&&status==='online'&&!room.pausedForReconnect;
-  const input={kitHeld:active && kitHeld,fireCancelled:!active,moveX:active?Number(keys.has('KeyD'))-Number(keys.has('KeyA'))+(pad.moveX||0):0,moveZ:active?Number(keys.has('KeyW'))-Number(keys.has('KeyS'))+(pad.moveZ||0):0,yaw,pitch,fireHeld:active&&(fireHeld||pad.fireHeld),aimHeld:active&&(aimHeld||pad.aimHeld),pronePressed:active&&(pronePressed||pad.pronePressed),crouchHeld:active&&((!battleId&&keys.has('KeyC'))||keys.has('ControlLeft')||keys.has('ControlRight')||pad.crouchHeld),sprintHeld:active&&(keys.has('ShiftLeft')||pad.sprintHeld),jumpPressed:active&&(jumpPressed||pad.jumpPressed),reloadPressed:active&&(reloadPressed||pad.reloadPressed)};
+  const input=frameInput;
+  input.kitHeld=active && kitHeld;input.fireCancelled=!active;
+  input.moveX=active?Number(keys.has('KeyD'))-Number(keys.has('KeyA'))+(pad.moveX||0):0;input.moveZ=active?Number(keys.has('KeyW'))-Number(keys.has('KeyS'))+(pad.moveZ||0):0;
+  input.yaw=yaw;input.pitch=pitch;input.fireHeld=active&&(fireHeld||pad.fireHeld);input.aimHeld=active&&(aimHeld||pad.aimHeld);input.pronePressed=active&&(pronePressed||pad.pronePressed);
+  input.crouchHeld=active&&((!battleId&&keys.has('KeyC'))||keys.has('ControlLeft')||keys.has('ControlRight')||pad.crouchHeld);input.sprintHeld=active&&(keys.has('ShiftLeft')||pad.sprintHeld);
+  input.jumpPressed=active&&(jumpPressed||pad.jumpPressed);input.reloadPressed=active&&(reloadPressed||pad.reloadPressed);input.weaponSlot=undefined;input.weaponId=undefined;
   if (kitHeld || battleId&&!own?.weaponSlots?.[selectedSlot]) { input.fireCancelled = true; input.aimHeld = input.fireHeld = input.reloadPressed = false; }
   if(pickupOffer()){input.fireCancelled=true;input.aimHeld=input.fireHeld=input.reloadPressed=false;}
   if (room && status==='online') {
     if(battleId)input.weaponSlot=selectedSlot;
     input.weaponId = active ? wantedWeaponId : (own?.actor.rifle.transition?.toId || own?.actor.rifle.weaponId || 'rifle');
     accumulator+=dt;
-    while(accumulator>=FIXED_DT) { client.advance({...input,fireHeld:input.fireHeld||(active&&firePressed),jumpPressed:input.jumpPressed,reloadPressed:input.reloadPressed}); firePressed=jumpPressed=reloadPressed=pronePressed=false; input.jumpPressed=input.reloadPressed=input.pronePressed=false; accumulator-=FIXED_DT; }
+    // advance() copies the fields it needs, so one scratch object serves every fixed step.
+    while(accumulator>=FIXED_DT) { Object.assign(stepInput,input);stepInput.fireHeld=input.fireHeld||(active&&firePressed);client.advance(stepInput); firePressed=jumpPressed=reloadPressed=pronePressed=false; input.jumpPressed=input.reloadPressed=input.pronePressed=false; accumulator-=FIXED_DT; }
   } else accumulator=0;
   const spectator=observed(),actor=spectator?.actor||client.localActor()||own?.actor||preview;
   const eyeId=spectator?.id||client.session?.playerId;
   const view={...actor,armed:!battleId||(spectator?spectator.armed:!!own?.weaponSlots?.[selectedSlot]),player:{...actor.player,yaw:spectator?actor.player.yaw:yaw,pitch:spectator?actor.player.pitch:pitch,alive:spectator||!own?true:own.hp>0},time:room?.time||0,targets:[],epoch:room?.epoch,destruction:room?.destruction,projectiles:status==='online'?room?.projectiles||[]:[]};
-  const players=(room?.players||[]).map(p=>{const pose=battleId&&remoteTimeline.sample(p.id);return pose&&p.actor?{...p,actor:{...p.actor,player:{...p.actor.player,...pose,y:pose.lift}}}:p;});
-  presentation.syncDuelPlayers(players,eyeId,status==='online' && room?.phase==='playing' && !room.pausedForReconnect ? dt : 0,battleId?{viewerId:own?.id,gameMode:room?.gameMode}:null);
+  const players=!room?.players?NO_PLAYERS:battleId?room.players.map(p=>{const pose=remoteTimeline.sample(p.id);return pose&&p.actor?{...p,actor:{...p.actor,player:{...p.actor.player,...pose,y:pose.lift}}}:p;}):room.players;
+  if(battleId){battleFrame.viewerId=own?.id;battleFrame.gameMode=room?.gameMode;}
+  presentation.syncDuelPlayers(players,eyeId,status==='online' && room?.phase==='playing' && !room.pausedForReconnect ? dt : 0,battleId?battleFrame:null);
   if(battleId && room) {
     presentation.setAvatarLook?.(spectator?.look||own?.look);presentation.syncBattleField(room);
     const previewWall = active && kitHeld && kitPreview ? wallCandidate() : null;
@@ -357,7 +368,8 @@ function frame(now) {
   }
   const localBeam = active ? client.previewBeam(input, presentation.queryPlayers()) : null;
   ui.root.dataset.motion=presentation.motionEnabled?'on':'off';
-  presentation.render(view,dt,input,{active,localBeam,remoteBeams:client.remoteBeams(),selfId:eyeId,effectsActive:status==='online'&&room?.phase==='playing'&&!room.pausedForReconnect}); ui.setAim(!!input.aimHeld&&view.armed&&!['reloading','switching'].includes(actor.rifle.phase));
+  renderOptions.active=active;renderOptions.localBeam=localBeam;renderOptions.remoteBeams=client.remoteBeams();renderOptions.selfId=eyeId;renderOptions.effectsActive=status==='online'&&room?.phase==='playing'&&!room.pausedForReconnect;
+  presentation.render(view,dt,input,renderOptions); ui.setAim(!!input.aimHeld&&view.armed&&!['reloading','switching'].includes(actor.rifle.phase));
   if(battleId&&graphicsPrepared&&own&&!scenePresented&&!firstScenePreparing){
     firstScenePreparing=true;
     void presentation.prepare().then(()=>{if(!disposed){scenePresented=true;reportLoaded();}}).catch(error=>{if(!disposed){loading?.fail(error.message);reportLoadFailure();}});

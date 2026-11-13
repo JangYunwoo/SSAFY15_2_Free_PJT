@@ -395,7 +395,7 @@ export function buildCaughtFish(fish, { lite = false, natural = !lite } = {}) {
   const group = new THREE.Group();
   const bodyMat = toonMat({ vertexColors: true });
   const finMat = toonMat({ vertexColors: true });
-  if (creature) return finishCreature(fish, shape, s, colors, pivot, group, { bodyMat, finMat, lite });
+  if (creature) return finishCreature(fish, shape, s, colors, pivot, group, { bodyMat, finMat, lite, natural });
 
   const body = new THREE.Mesh(bodyGeometry(s, colors, lite), bodyMat);
   body.name = 'body';
@@ -492,7 +492,7 @@ export function buildCaughtFish(fish, { lite = false, natural = !lite } = {}) {
 }
 
 // 갑각류 · 두족류: 몸 · 다리 · 팔은 caughtCreatureMesh.js, 매달기 · 크기 · 반짝이는 물고기와 같게
-function finishCreature(fish, shape, s, colors, pivot, group, { bodyMat, finMat, lite }) {
+function finishCreature(fish, shape, s, colors, pivot, group, { bodyMat, finMat, lite, natural }) {
   const beadMat = toonMat({ color: '#1f2226' });
   const glintMat = basic({ color: '#ffffff' });
   const beadGeo = lite === 'pile' ? new THREE.SphereGeometry(1, 8, 6) : new THREE.SphereGeometry(1, 12, 9), glintGeo = new THREE.SphereGeometry(1, 6, 4);
@@ -504,6 +504,7 @@ function finishCreature(fish, shape, s, colors, pivot, group, { bodyMat, finMat,
   group.rotation.z = Math.PI / 2;
   group.position.y = -0.5 * length;
   pivot.add(group);
+  if (natural) prepareFishArt(group, stylize);
   pivot.userData = { length, shape, creature: true, inner: group, tail, pectorals: [], wiggle, sparkle };
   return pivot;
 }

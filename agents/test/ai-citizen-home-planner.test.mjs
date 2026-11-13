@@ -25,7 +25,7 @@ test('shortfall: 1,500 · 2,000 → 500, 1,500 · 2,600 → 1,100 (서버 값으
 test('입력: 필요한 칸만 · 같은 스냅샷이면 같은 글 (안정된 순서)', () => {
   const a = input(1500, 2000), b = input(1500, 2000);
   assert.equal(stableStringify(a), stableStringify(b));
-  assert.equal(a.schema, 'home-planner-input-v5'); // v5: 경험(experiences) · 경험 차단(experienceBlocks) 칸 — 안 주면 v4 와 같은 후보
+  assert.equal(a.schema, 'home-planner-input-v6'); // v6: 차단은 실제로 뺀 후보만 · economy.fishScope (안 주면 v4 · v5 와 같은 후보)
   assert.deepEqual(Object.keys(a), ['schema', 'goal', 'worldStateVersion', 'ledgerVersion', 'citizen', 'economy', 'targetHome', 'shortfall',
     'alternatives', 'availableActivities', 'cooldowns', 'presence', 'places', 'recentFailures', 'recentResults', 'experiences', 'experienceBlocks',
     'stateCheck', 'buyCandidates', 'availableActions', 'fallback']);
@@ -35,7 +35,7 @@ test('입력: 필요한 칸만 · 같은 스냅샷이면 같은 글 (안정된 �
   // v3: 성격은 카드의 기존 칸에서 (이름별 고정 단어 목록 없음)
   assert.equal(a.citizen.traits.summary, '탐구적이고 독립적이며 책임감 있는 시민');
   assert.equal(a.citizen.traits.personalityType, 'CURIOUS');
-  assert.deepEqual(a.economy, { coins: 1500, activeLoans: 0, owed: 0, homesOwned: 0, fishOwned: 0, fishValue: 0 });
+  assert.deepEqual(a.economy, { coins: 1500, activeLoans: 0, owed: 0, homesOwned: 0, fishOwned: 0, fishValue: 0, fishScope: 'owned' });
   assert.ok(!('recentEvents' in a) && !('appearance' in a) && !('social' in a), 'world-state-v2 전체를 넘기지 않는다');
   // 매물 순서가 달라도 대안 순서는 같다
   const shuffled = buildPlannerInput({ snapshot: snapshotOf(), properties: [home('Z', 3000), home('T', 2000), home('A', 3000)], card, targetHomeId: 'T', now: NOW });
@@ -52,7 +52,7 @@ test('입력: 대안은 판매 중 주거 매물만 · 쿨다운 활동은 빠�
   assert.equal(i.alternatives[0].shortfall, 0);
   assert.deepEqual(i.availableActivities, ['farming', 'minigame'], '쿨다운 지난 농사는 다시 가능');
   assert.deepEqual(i.cooldowns.map((c) => c.activity), ['fishing']);
-  assert.deepEqual(i.economy, { coins: 1500, activeLoans: 1, owed: 3000, homesOwned: 0, fishOwned: 0, fishValue: 0 });
+  assert.deepEqual(i.economy, { coins: 1500, activeLoans: 1, owed: 3000, homesOwned: 0, fishOwned: 0, fishValue: 0, fishScope: 'owned' });
   assert.ok(i.availableActions.includes('BUY_PROPERTY'), '1,200 대안은 살 수 있다');
   assert.throws(() => buildPlannerInput({ snapshot: { schema: 'world-state-v1' }, card }), /world-state-v2/);
 });

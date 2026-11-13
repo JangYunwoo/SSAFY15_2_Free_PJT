@@ -334,6 +334,46 @@ class IslandInterestTest {
     }
 
     @Test
+    @DisplayName("hello.skip 에 roster 를 넣은 접속(시민 실행기)만 먼 주민 대강 자리를 받지 않고, 가까운 주민 state 는 그대로 받는다")
+    void roster_건너뛰기() throws Exception {
+        Guest me = new Guest(0, 0);
+        Guest runner = new Guest(1, 0, false, Map.of("skip", List.of("fishing", "roster")));
+        Guest wrong = new Guest(2, 0, false, Map.of("skip", "roster")); // 배열이 아니면 무시 (예전처럼 받음)
+        Guest far = new Guest(-190, 170);
+        Guest near = new Guest(3, 0);
+        far.move(-190.4, 170.6, "world");
+        near.move(3.5, 0, "world");
+        ticks(10);
+        assertThat(me.rosters()).hasSize(1);
+        assertThat(wrong.rosters()).hasSize(1);
+        assertThat(runner.rosters()).isEmpty();
+        assertThat(runner.statesOf(near)).isNotEmpty();
+        ticks(50);
+        assertThat(me.rosters()).hasSize(2);
+        assertThat(runner.rosters()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("hello.skip 에 tram 을 넣은 접속은 열차를 기다리거나 탈 때만 열차 자리를 받는다 — 다른 접속은 예전처럼 0.2초마다")
+    void 열차_자리_필요할_때만() throws Exception {
+        Guest me = new Guest(0, 0);
+        Guest runner = new Guest(1, 0, false, Map.of("skip", List.of("tram")));
+        ticks(10);
+        long mine = me.got.stream().filter(m -> "tram".equals(m.path("t").stringValue())).count();
+        assertThat(mine).isGreaterThanOrEqualTo(4);
+        assertThat(runner.got).noneMatch(m -> "tram".equals(m.path("t").stringValue()));
+
+        island.receive(runner.sid, mapper.valueToTree(Map.of("t", "tram.wait", "from", "cityhall", "to", "gangnam")));
+        ticks(10);
+        assertThat(runner.got.stream().filter(m -> "tram".equals(m.path("t").stringValue())).count()).isGreaterThanOrEqualTo(4);
+
+        island.receive(runner.sid, mapper.valueToTree(Map.of("t", "tram.cancel")));
+        runner.got.clear();
+        ticks(10);
+        assertThat(runner.got).noneMatch(m -> "tram".equals(m.path("t").stringValue()));
+    }
+
+    @Test
     @DisplayName("거리 거르기를 끄면 예전처럼 움직인 주민을 모두에게")
     void 끄면_예전처럼() throws Exception {
         island.interest(false, 80, 200, Duration.ofSeconds(5));

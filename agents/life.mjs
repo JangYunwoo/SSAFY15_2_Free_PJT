@@ -14,6 +14,7 @@
 // ============================================================
 
 import { activityWeight, weightedPick } from './personality.mjs';
+import { runAsAi } from './core/wallet-guard.mjs';
 import { ARRIVE_M, FINAL_APPROACH_M } from './walk.mjs';
 import { planTrip } from './transport.mjs';
 import { contextMultiplier, repetitionMultiplier } from './routine.mjs';
@@ -31,6 +32,11 @@ import { randomUUID } from 'node:crypto';
 export const MAX_DECIDE_CANDIDATES = 6;
 /** 지갑을 쓰는 생활 활동 — 5단계 집 마련 실험 중 규칙 폴백으로는 하지 않는다 (AI 구매 · 원장 비교와 섞이지 않게) */
 export const WALLET_PICKS = Object.freeze(['farming', 'shopping', 'home_buy', 'home_life', 'casino', 'casino_fund']);
+/** AI 실험 중 지갑을 쓰는 규칙 할 일(대기열 포함)을 미루는 간격 · 최대 보류 시간 (넘으면 버림 — 풀린 뒤 계획이 최신 상태로 다시 정한다) */
+export const WALLET_HOLD_RETRY_MS = 60_000;
+export const WALLET_HOLD_MAX_MS = 30 * 60_000;
+/** 지갑을 쓰는 할 일인가: 자원에 wallet 이 있거나 지갑 활동 */
+export const needsWallet = (task) => (task?.resources ?? []).includes('wallet') || WALLET_PICKS.includes(task?.kind);
 
 const MIN_CAST_GAP_MS = 3200;  // 서버: 던지기 사이 3초 (FISH_CAST_COOLDOWN)
 const MIN_REEL_MS = 3000;      // 서버: 입질 뒤 3초가 지나야 낚기 인정
@@ -433,6 +439,11 @@ export class Life {
       if (this.shadow?.active) choice = await this.shadow.choose(choice, { correlationId });
       else if (this.shadow) choice = this.shadow.observe(choice, { correlationId });
       // 5단계 집 마련 실험 중: 규칙 쪽(폴백 포함)이 지갑을 쓰는 활동을 고르면 산책으로 (AI 가 고른 일은 그대로)
+      // 운영 단계 실험 실행기: 규칙 쪽 물고기 판매도 쉰다 (이번 낚시 물고기를 규칙의 전체 판매가 팔지 않게)
+      if (this.shadow?.holdsFish && choice.by !== 'ai' && choice.pick === 'sell') {
+        this.log('할 일 sell: AI 운영 단계 실험 중이라 규칙 판매 대신 산책으로');
+        choice = { pick: 'explore', by: 'rule', why: 'AI 운영 단계 실험 중 물고기 보류 (sell 대신)', decisionId: null };
+      }
       if (this.shadow?.holdsWallet && choice.by !== 'ai' && WALLET_PICKS.includes(choice.pick)) {
         this.log(`할 일 ${choice.pick}: AI 집 마련 실험 중이라 지갑을 쓰지 않는 산책으로`);
         choice = { pick: 'explore', by: 'rule', why: `AI 집 마련 실험 중 지갑 보류 (${choice.pick} 대신)`, decisionId: null };
@@ -454,19 +465,38 @@ export class Life {
 
   /** 일 하나 실행: 자원 잡기 → 시간 제한 → 기록 → 끝나면 다시/대체/포기를 스케줄러가 정한다 */
   async execute(task) {
+    // 문제 A (운영 구매 검증에서 발견): 즉시 선택만 보던 지갑 보류를 대기열 할 일에도. AI 할 일은 보류하지 않는다
+    if (this.shadow?.holdsWallet && task.source !== 'ai' && needsWallet(task)) {
+      const since = task.heldSince ?? this.now();
+      if (this.now() - since >= WALLET_HOLD_MAX_MS) {
+        this.log(`할 일 ${task.kind}: AI 실험 중 지갑 보류가 ${Math.round((this.now() - since) / 60_000)}분 넘어 버림 (풀린 뒤 계획이 다시 정함)`);
+        return;
+      }
+      this.agenda.requeue({ ...task, heldSince: since }, null, { notBefore: this.now() + WALLET_HOLD_RETRY_MS });
+      this.log(`할 일 ${task.kind}: AI 실험 중이라 규칙 지출 보류 (${WALLET_HOLD_RETRY_MS / 1000}초 뒤 최신 상태로 다시)`);
+      this.wander.rest = this.rand(3, 8);
+      return;
+    }
     const owner = `life:${task.kind}:${task.seq ?? 'choice'}`;
     if (!this.locks.acquireAll(task.resources ?? ['body'], owner)) {
-      this.agenda.requeue({ ...task, notBefore: this.now() + 30_000 }); // 지갑을 큰 결정 루프가 쓰는 중: 조금 뒤에
+      // 지갑을 큰 결정 루프가 쓰는 중: 30초 뒤에 (예전에는 requeue 가 notBefore 를 0 으로 덮어 쉬는 3~8초마다 다시 시도했다 — 한계 2)
+      this.agenda.requeue(task, null, { notBefore: this.now() + 30_000 });
       this.wander.rest = this.rand(3, 8);
       return;
     }
     this.task = task;
     this.deadline = this.now() + (task.timeoutMs ?? 30 * 60_000);
+    const trialDeadline = task.source === 'ai' && task.active ? task.args?.activityTrialExpiresAt : null;
+    if (Number.isFinite(trialDeadline)) this.deadline = Math.min(this.deadline, trialDeadline);
     const activity = task.kind === 'place' ? 'place' : task.kind;
     let result;
     try {
-      result = await this.tracked(activity, task.source ?? 'rule', () => this.perform(task),
+      const run = () => this.tracked(activity, task.source ?? 'rule', () => Number.isFinite(trialDeadline) && this.now() >= trialDeadline
+        ? { ok: false, failure: 'PROD_RUN_EXPIRED', summary: '활동 검증 허가 만료 — 실행하지 않음', count: 0 }
+        : this.perform(task),
         { decisionId: task.decisionId ?? null, recoveredFrom: task.recoveredFrom ?? null, correlationId: task.correlationId ?? null });
+      // 승인된 AI 할 일 안의 요청은 지출 보류(core/wallet-guard.mjs)를 지나간다 (자기 지갑 잠금으로 AI 구매를 막지 않음)
+      result = task.source === 'ai' ? await runAsAi({ decisionId: task.decisionId ?? null, task }, run) : await run();
     } finally {
       this.task = null;
       this.deadline = Infinity;
@@ -501,7 +531,7 @@ export class Life {
       case 'place': return this.goPlace(task.args.placeId);
       case 'unstick': return this.unstick(task.args.reason);
       case 'story_obj': return this.storyRunner ? this.storyRunner(task) : { ok: false, failure: 'UNSUPPORTED_OBJECTIVE', summary: '스토리 실행기 없음' };
-      case 'sell': return this.sell();
+      case 'sell': return this.sell(task.args ?? {});
       case 'fishing': return this.goFish(task.args.resume);
       case 'farming': return this.goFarm();
       case 'minigame': return this.goMinigame();
@@ -817,7 +847,11 @@ export class Life {
   }
 
   // ---------- 팔기 ----------
-  async sell() {
+  /**
+   * 물고기 팔기. 기본은 기존대로 전체 판매(sell-all). fishIds 를 주면(AI 운영 판매 단계) 그 물고기만 한 마리씩 POST /catches/{id}/sell —
+   * 멱등 키는 idemPrefix + 물고기 id 로 고정 (응답이 끊겨 다시 보내도 서버가 처음 결과를 돌려준다, 새 키로 다시 팔지 않음).
+   */
+  async sell({ fishIds = null, idemPrefix = null } = {}) {
     const m = this.grid.markets[0];
     this.state = 'toMarket';
     const ok = await this.travelAndWait(m, m.id, { look: { x: m.lx, z: m.lz } });
@@ -827,6 +861,7 @@ export class Life {
     try {
       w.place = m.place;                       // 가게 안으로 (다른 화면에서는 사라짐)
       await this.sleep(this.rand(5000, 15000)); // 둘러보기
+      if (Array.isArray(fishIds) && fishIds.length) return await this.sellEach(fishIds, idemPrefix);
       const r = await this.api('POST', '/api/v1/fishing/catches/sell-all', undefined, { idem: true });
       if (r.ok) {
         this.log(`팔기: ${r.json?.soldCount ?? '?'}마리 → +${r.json?.paidCoins ?? r.json?.totalPrice ?? '?'}냥 (지갑 ${r.json?.coinBalance ?? '?'}냥)`);
@@ -845,6 +880,33 @@ export class Life {
       this.state = 'free';
       w.rest = this.rand(3, 12);
     }
+  }
+
+  /**
+   * 정해진 물고기만 한 마리씩 판다 (시장 안에서 sell 이 부른다). 하나라도 실패하면 거기서 멈추고 실패로 끝낸다 (나머지를 새 키로 다시 팔지 않음).
+   * 결과: 판 마릿수 · 서버가 돌려준 판매 대금 합 · 판 물고기 id (serverProof). 이미 판 물고기는 같은 키라 서버가 처음 결과를 돌려준다.
+   */
+  async sellEach(fishIds, idemPrefix) {
+    const sold = [];
+    let paid = 0, balance = null;
+    for (const id of fishIds) {
+      const key = idemPrefix ? `${idemPrefix}-${id}`.slice(0, 120) : null;
+      const r = await this.api('POST', `/api/v1/fishing/catches/${encodeURIComponent(id)}/sell`, undefined, { idem: true, ...(key ? { key } : {}) })
+        .catch((e) => ({ ok: false, status: 0, error: e }));
+      if (!r?.ok) {
+        this.log(`팔기(한 마리) 실패 ${r?.status ?? 0} ${r?.json?.code ?? ''} — ${sold.length}마리 판 뒤 멈춤`);
+        return { summary: `물고기 ${sold.length}마리 판 뒤 실패: ${r?.json?.code ?? r?.status ?? 'NETWORK'}`, count: sold.length, coins: paid, ok: false,
+          failure: failureCodeOf(r), serverProof: { soldFishIds: sold } };
+      }
+      sold.push(String(id));
+      paid += Number(r.json?.paidCoins ?? r.json?.salePrice) || 0;
+      if (Number.isFinite(Number(r.json?.coinBalance))) balance = Number(r.json.coinBalance);
+    }
+    this.fish = Math.max(0, (this.fish ?? 0) - sold.length);
+    if (this.farm && balance !== null) this.farm.coins = balance;
+    this.onEvent('sold', { coins: paid });
+    this.log(`팔기(정한 물고기): ${sold.length}마리 → +${paid}냥 (지갑 ${balance ?? '?'}냥)`);
+    return { summary: `물고기 ${sold.length}마리를 팔아 ${paid}냥 벌음`, coins: paid, count: sold.length, serverProof: { soldFishIds: sold } };
   }
 }
 

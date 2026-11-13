@@ -174,8 +174,8 @@ test('every catalog species has a side picture and a 3D front picture used only 
   } finally { await vite.close(); }
 });
 
-// Value: protects=새우 · 게 · 오징어 · 문어도 2D 코드 그림(가방 · 포획 카드 · 못 낚은 실루엣)이 물고기 아닌 제 모양으로 그려지고 도감 화면에 구분 필터가 있음; fails_when=갑각류 · 두족류가 물고기 모양으로 빠지거나 경로가 NaN · 구분 필터가 사라짐; why_new=수산생물 200종; seam=fishSilhouette(shape) · PhoneFishDex 필터; no_claim=그림이 보기 좋음
-test('crustaceans and cephalopods draw their own 2D bodies and the dex filters by group', async () => {
+// Value: protects=새우 · 게 · 오징어 · 문어도 2D 코드 그림(가방 · 포획 카드 · 못 낚은 실루엣)이 물고기 아닌 제 모양으로 그려지고 도감 상세에서 종류 이름을 표시함; fails_when=갑각류 · 두족류가 물고기 모양으로 빠지거나 경로가 NaN · 종류 이름이 사라짐; why_new=수산생물 200종; seam=fishSilhouette(shape) · PhoneFishDex 필터; no_claim=그림이 보기 좋음
+test('crustaceans and cephalopods draw their own 2D bodies and the dex keeps their kind labels', async () => {
   for (const shape of ['shrimp', 'crab', 'squid', 'octopus']) {
     assert.ok(FISH_SHAPES.includes(shape));
     const side = fishSilhouette(shape), front = fishFront(shape);
@@ -189,7 +189,7 @@ test('crustaceans and cephalopods draw their own 2D bodies and the dex filters b
     const { i18n } = await vite.ssrLoadModule('/src/i18n.js');
     i18n.set('ko');
     const dex = readFileSync(new URL('../src/components/PhoneFishDex.jsx', import.meta.url), 'utf8');
-    assert.match(dex, /aria-label=\{t\('fishDexKind'\)\}/);
+    assert.doesNotMatch(dex, /<select[^>]*aria-label=\{t\('fishDexKind'\)\}/);
     assert.equal(i18n.t('fishDexKind_CRUSTACEAN'), '갑각류');
     assert.equal(i18n.t('fishDexKind_CEPHALOPOD'), '두족류');
     i18n.set('en');
@@ -217,4 +217,28 @@ test('region and water buttons expose their active filter and combine with uncau
     assert.deepEqual(filterSpecies(list, { water: 'FRESH', zone: 'JEJU_REEF' }), []);
     assert.equal(filterSpecies(list, { water: '', zone: '' }).length, list.length);
   } finally { await vite.close(); }
+});
+
+
+test('caught filter uses historical discovery, including sold catches, and combines with habitat', () => {
+  const records = [{ code: 'sold', obtained: true, count: 2, bestCm: 55, water: 'SEA', zones: ['SOUTH_COAST'] },
+    { code: 'unknown', obtained: false, water: 'SEA', zones: ['SOUTH_COAST'] }];
+  assert.deepEqual(filterSpecies(records, { owned: 'yes', zone: 'SOUTH_COAST' }).map(s => s.code), ['sold']);
+  assert.deepEqual(filterSpecies(records, { owned: 'no', water: 'SEA' }).map(s => s.code), ['unknown']);
+  assert.equal(filterSpecies(records, { owned: 'yes', water: 'FRESH' }).length, 0);
+});
+
+test('encyclopedia exposes caught and uncaught buttons and removes grade, kind and sorting controls', async () => {
+  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { FishCatchFilters } = await server.ssrLoadModule('/src/components/PhoneFishDex.jsx');
+    const html = renderToStaticMarkup(React.createElement(FishCatchFilters, { value: 'no', onChange() {} }));
+    assert.equal((html.match(/<button/g) || []).length, 3);
+    assert.equal((html.match(/aria-pressed="true"/g) || []).length, 1);
+    assert.match(html, /잡지 않은 물고기/);
+    const source = readFileSync(new URL('../src/components/PhoneFishDex.jsx', import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /<select/);
+    assert.match(source, /FishZoneFilters.*value={filter.zone}/);
+    assert.match(source, /FishWaterFilters.*value={filter.water}/);
+  } finally { await server.close(); }
 });
