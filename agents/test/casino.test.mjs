@@ -268,7 +268,7 @@ test('예전 호출(이동 함수 없음)도 그대로: 체험 성향은 1판만
     if (path === '/api/v1/casino/chips') return { ok: true, json: { balance: 20 } };
     return { ok: true, json: {} };
   };
-  const c = new Casino({ card: { casino: 'rarely' }, api, coins: () => 99999, now: () => t, sleep: async () => {} });
+  const c = new Casino({ card: { casino: 'rarely' }, api, coins: () => 99999, now: () => t, sleep: async () => {}, rng: () => 0.5 });
   const w = { place: 'world' };
   const r = await c.session({ wander: w, shown: () => {} });
   assert.equal(r.count, 1);

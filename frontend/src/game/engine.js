@@ -113,6 +113,7 @@ import { npcOnboarding } from './npcOnboarding.js';
 import { placeDiscovery } from './placeDiscovery.js';
 import { mainStory } from './mainStory.js';
 import { createLicenseTestRun, LICENSE_KIOSK } from './licenseTestRun.js';
+import { createAgentExamView } from './agentExamView.js';
 import { LICENSE_RENTAL_COLOR } from './licenseTest.js';
 import { createLicenseRental } from './licenseRental.js';
 import { playedGames, minigameName } from './cameraGames.js';
@@ -440,6 +441,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     },
     returnCar() { returnLicenseRentalCar(); },
     rejoinIsland: () => net.moveLater(0) }); // 합격 신고에 서버가 위치를 모른다고 답함 (배포 전환 직후) → 섬 소켓을 새 서버로
+  const agentExamView = createAgentExamView({ world, ui, playerPos: () => player.position, playerExamActive: () => licenseRun.active() });
   // 1103: 반납 때 시작한 내 차 끼우기(equipMyCar)가 [다시 도전]으로 다시 빌린 뒤에 끝나도 노란 차 그대로 (licenseRental.js keep)
   const licenseRentalCar = createLicenseRental({
     wear: () => equipChassis(car, { bodyClass: 'KEI', grade: 'COMMON', color: LICENSE_RENTAL_COLOR, physics: { ...DEFAULT_TEMPLATE.physics } }),
@@ -3861,6 +3863,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     }
     if (dialog) typeDialog(dt);
     licenseRun.tick(dt);
+    agentExamView.tick(dt, mode === 'world');
 
     updateZone(dt);
     updateNavigation(dt);
@@ -5537,6 +5540,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     guideMainStoryJob,
     guideCityHallFund: () => guideCityHallFund(),
     claimCityHallFund: (mailId) => claimCityHallFund(mailId),
+    selectAgentExam: (id) => agentExamView.select(id),
     licenseTest: () => licenseRun.begin(),
     zoomMinimap: (dir) => zoomMinimap(dir),
     letters: letterQuest,
@@ -6895,6 +6899,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       workshop?.dispose();constructionSolo?.invalidate();
       fishShowRequest++; fishShowcase.clear();
       seaFishing.dispose();
+      agentExamView.dispose();
       dayNight.dispose();
       snow.dispose();
       if (ui.get().casino?.kind === 'roulette') stopRoulette();

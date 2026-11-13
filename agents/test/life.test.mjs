@@ -90,7 +90,8 @@ test('낚시: 서버 규칙을 지키고(3초 간격 · 입질+3초), 유저처�
   assert.ok(life.fish === claims.length, '낚은 수 = 들고 있는 물고기');
   assert.ok([...casts, ...claims].every((c) => c.idem), 'Idempotency-Key');
   for (const p of ['ready', 'charge', 'fly', 'wait', 'bite', 'reel', 'claim', 'caught']) assert.ok(phases.includes(p), `단계 ${p}`);
-  assert.equal(anims[0], 'fish', '낚시 중 자세');
+  assert.equal(anims[0], null, '먼저 탑승 자세를 해제');
+  assert.equal(anims[1], 'fish', '하차 뒤 낚시 자세');
   assert.equal(wander.anim, null, '끝나면 자세를 정리한다 (기술 계약 cancel)');
   for (let i = 1; i < casts.length; i++) assert.ok(casts[i].t - casts[i - 1].t >= 3000, '던지기 3초 간격');
 });

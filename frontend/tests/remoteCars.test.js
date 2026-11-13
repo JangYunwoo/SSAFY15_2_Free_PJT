@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Car } from '../src/game/car.js';
 import { DrawnCache, ModelCache, RemoteCar, lerpCar, usableModel } from '../src/game/remoteCars.js';
 import { passengerSeat } from '../src/game/rideAlong.js';
+import { makeChassisBody } from '../src/game/vehicleChassis.js';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const carMesh = () => new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.45, 4.3));
@@ -194,4 +195,17 @@ test('a remote car shows the yellow license rental car while renting and goes ba
   assert.deepEqual(primaryPaints(remote.body), ['#ffd21f']);
   remote.setRental(false);
   assert.deepEqual(primaryPaints(remote.body), before);
+});
+
+test('purchased procedural cars use saved paint, update it and restore it after an exam rental', () => {
+  const remote = new RemoteCar(new THREE.Scene(), new ModelCache());
+  remote.setVehicle({ id: 'bought', tpl: { bodyClass: 'KEI', grade: 'COMMON' }, app: { v: 1, r: 0, p: '#4B83C4' } });
+  assert.deepEqual(primaryPaints(remote.body), primaryPaints(makeChassisBody('KEI', '#4B83C4')));
+  remote.setAppearance('bought', { v: 1, r: 1, p: '#65A477' });
+  assert.deepEqual(primaryPaints(remote.body), primaryPaints(makeChassisBody('KEI', '#65A477')));
+  remote.setRental(true);
+  assert.deepEqual(primaryPaints(remote.body), ['#ffd21f']);
+  remote.setRental(false);
+  assert.deepEqual(primaryPaints(remote.body), primaryPaints(makeChassisBody('KEI', '#65A477')));
+  remote.dispose();
 });

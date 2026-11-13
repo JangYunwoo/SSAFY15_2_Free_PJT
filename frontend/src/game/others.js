@@ -399,7 +399,7 @@ export class Others {
         }
       }
       r.tag.zzz.hidden = !r.away;
-      this.fishFor(r, root.visible && r.anim === 'fish', s, t, now);
+      this.fishFor(r, root.visible && r.anim === 'fish' && !drivingCar && !r.on, s, t, now);
       r.showcase?.update(r.av, dt, t, root.visible && ['world', 'boat'].includes(r.place), !['world', 'boat'].includes(r.place));
       this.boatFor(r, root.visible && !!boat, boat);
       this.carFor(r, show && !room, shownCar, me);

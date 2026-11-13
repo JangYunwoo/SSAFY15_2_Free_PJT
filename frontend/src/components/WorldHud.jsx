@@ -47,6 +47,7 @@ import QuestBang from './QuestBang.jsx';
 import AttendanceBang from './AttendanceBang.jsx';
 import { storyReview } from '../game/storyReview.js';
 import LicenseTestHud from './LicenseTestHud.jsx';
+import AgentExamHud from './AgentExamHud.jsx';
 import '../styles/world-battle-entry.css';
 import { useI18n } from '../i18n.js';
 import { localizeShopTitle, localizeZone } from '../i18n/content.js';
@@ -380,6 +381,7 @@ export default function WorldHud({ engine, mapRef, canvasRef, visible, inside })
       {!inside && <Speedo />}
       {!inside && <CoffeeBadge />}
       {!inside && <LicenseTestHud engine={engine} />}
+      {show && !inside && <AgentExamHud engine={engine} />}
       {!inside && <CarRidePanel engine={engine} />}
       {ride && <div id="ride" className="pill">{t('hudLoopTrain')} <span>{ride.wait !== undefined ? t('hudTrainWaiting', { station: ride.to, arrival: ride.wait ? t('hudTrainArrival', { seconds: ride.wait }) : t('hudBoardSoon') }) : t('hudTrainRiding', { station: ride.to })}</span></div>}
       <PromptOrDialog engine={engine} />

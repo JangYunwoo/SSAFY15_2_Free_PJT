@@ -24,6 +24,8 @@ public class DrivingLicenseService {
 
     private final JdbcClient db;
     private final IslandPositions positions;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.ssafy.seoulisland.agent.AgentAccounts agents;
 
     public DrivingLicenseService(JdbcClient db, IslandPositions positions) {
         this.db = db;
@@ -35,6 +37,7 @@ public class DrivingLicenseService {
     /** 장내기능시험 시작: 시험장 마당 안에서만 · 아직 안 끝낸 판은 ABANDONED 로 닫고 새 판(서버 시각)을 연다. */
     @Transactional
     public LicenseTest startLicenseTest(UUID playerId) {
+        requirePlayerExam(playerId);
         requireInLicenseYard(playerId, "운전면허시험장 출발선 앞에서 시험을 시작해 주세요.");
         db.sql("UPDATE driving_license_tests SET status='ABANDONED',finished_at=now() WHERE player_id=? AND status='OPEN'").param(playerId).update();
         UUID id = UUID.randomUUID();
@@ -51,6 +54,7 @@ public class DrivingLicenseService {
      */
     @Transactional(noRollbackFor = ApiV1Exception.class)
     public void passLicenseTest(UUID playerId, UUID attemptId) {
+        requirePlayerExam(playerId);
         if (attemptId == null) throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "운전면허시험장 코스를 완주해야 면허를 받을 수 있어요.");
         record Attempt(UUID player, String status, double elapsed) {}
         Attempt a = db.sql("SELECT player_id,status,EXTRACT(EPOCH FROM clock_timestamp()-started_at) FROM driving_license_tests WHERE id=? FOR UPDATE")
@@ -81,6 +85,11 @@ public class DrivingLicenseService {
         db.sql("UPDATE driving_license_tests SET status='PASSED',finished_at=now() WHERE id=?").param(attemptId).update();
         db.sql("INSERT INTO player_driving_licenses(player_id) VALUES (?) ON CONFLICT(player_id) DO NOTHING")
                 .param(playerId).update();
+    }
+
+    private void requirePlayerExam(UUID playerId) {
+        if (agents != null && agents.isAgent(playerId))
+            throw ApiV1Exception.of(ErrorCode.INVALID_STATE_TRANSITION, "에이전트는 실제 주행 시험을 완료해야 해요.");
     }
 
     private static boolean inLicenseYard(double[] at) {

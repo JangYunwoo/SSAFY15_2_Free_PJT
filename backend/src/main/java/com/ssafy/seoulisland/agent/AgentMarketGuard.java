@@ -119,6 +119,8 @@ public class AgentMarketGuard implements HandlerInterceptor, WebMvcConfigurer {
     }
 
     String vehicleBuyBlock(UUID buyer, UUID listing) {
+        if (!db.sql("SELECT EXISTS(SELECT 1 FROM player_driving_licenses WHERE player_id=?)").param(buyer).query(Boolean.class).single())
+            return "차량 구매 전에 운전면허를 취득해 주세요.";
         Instant now = clock.instant();
         var row = db.sql("SELECT seller_player_id, price, created_at FROM vehicle_listings WHERE id=? AND status='ACTIVE'").param(listing)
                 .query((rs, i) -> new Object[] {rs.getObject(1, UUID.class), rs.getLong(2), rs.getTimestamp(3).toInstant()}).optional();

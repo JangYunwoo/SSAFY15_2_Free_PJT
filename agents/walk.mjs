@@ -568,6 +568,7 @@ export class Wanderer {
 
   step(dt) {
     this.clock += dt;
+    if (this.externalDrive) return this.externalDrive(dt);
     const car = this.carrier?.();
     if (car) { // 지하철 안: 열차 칸 가운데에 서서 같이 간다 (서버는 타는 동안 이동 판정을 하지 않음)
       this.x = car.x; this.z = car.z; this.yaw = car.yaw;
@@ -585,7 +586,7 @@ export class Wanderer {
     const pose = { x: +this.x.toFixed(2), y: this.indoors ? 0 : this.grid.heightAt(this.x, this.z), z: +this.z.toFixed(2), yaw: +this.yaw.toFixed(2), a };
     // 차를 타고 가는 동안: 브라우저처럼 move.car { x, z, h, d:true } (운전자는 차 자리에 앉음)
     if (drove && this.driving) pose.car = { x: pose.x, z: pose.z, h: pose.yaw, d: true };
-    else if (this.carOff) { pose.car = null; this.carOff = false; } // 내렸다: 서버가 car 칸이 있을 때만 갱신하므로 한 번 null 을 보낸다
+    else { pose.car = null; this.carOff = false; } // 이동 묶음에서 하차 틱이 합쳐져도 다음 자세로 하차를 복구한다.
     return pose;
   }
 
