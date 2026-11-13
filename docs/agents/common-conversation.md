@@ -54,6 +54,17 @@
 
 재현: `AgentConversationPlaygroundTest`는 `CONVERSATION_PLAYGROUND=1`, `CONVERSATION_QA_DIR=<개인 임시 폴더>`일 때만 18145 포트의 격리 서버를 연다. 로컬 Ollama가 필요하다. 프런트는 `BACKEND_PORT=18145 npm run dev -- --host 127.0.0.1 --port 5179`. 임시 폴더의 ready.json은 격리 전용 계정이다. 검증 후 같은 폴더에 stop 파일을 만들어 종료하고 자신이 띄운 포트·브라우저만 정리한다. 테스트의 자원은 운영 자원과 공유하지 않는다.
 
+Windows PowerShell에서는 저장소 루트의 첫 터미널에서 다음처럼 연다. 매번 새 임시 폴더를 써서 이전 stop 파일과 섞이지 않게 한다.
+
+```powershell
+$env:CONVERSATION_PLAYGROUND = '1'
+$env:CONVERSATION_QA_DIR = Join-Path $env:TEMP ('seoulisland-conversation-' + (Get-Date -Format yyyyMMddHHmmss))
+cd backend
+.\gradlew.bat test --tests '*AgentConversationPlaygroundTest'
+```
+
+두 번째 터미널은 저장소의 `frontend`에서 `$env:BACKEND_PORT = '18145'`를 지정한 뒤 `npm run dev -- --host 127.0.0.1 --port 5179`를 실행한다. `http://127.0.0.1:5179`에 접속해 첫 터미널의 QA 폴더에 생성된 ready.json의 격리 계정으로 로그인한다. 종료할 때는 다른 터미널에서 `Set-Content -LiteralPath '<QA 폴더>\stop' -Value done`을 실행한다. 서버는 ready 파일 생성 후 최대 15분이면 자동 종료한다. 테스트 종료와 18145 포트 해제를 확인하고, 프런트 개발 서버는 해당 터미널에서 Ctrl+C로 종료한다.
+
 ## 후속 범위
 
 6번 장기 이름·취향 기억과 실제 활동 답변은 별도 계약/검증 후 진행한다. 동행·차량·공동 게임은 서버 허가와 실제 도구 결과를 연결하는 별도 단계다. 이 변경만으로 시연 전체가 완성되는 것은 아니다. develop 병합과 운영 배포를 구분한다.
