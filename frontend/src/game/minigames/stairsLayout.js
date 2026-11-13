@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { rbox, toonMat } from '../toon.js';
 import { signTexture } from '../textures.js';
+export { stairLayout } from '../../../../agents/core/stairs-layout.mjs';
 
 // 63빌딩 무한의 계단: 계단 배치 · 계단 메시 (혼자 하기 stairs.js · 팀 이어달리기 stairsRelay.js 가 같이 씀)
 //  이어달리기는 서버가 준 seed 로 두 팀이 똑같은 계단을 오름 (rand = textures.rng(seed))
@@ -16,17 +17,6 @@ function box(w, h, d, color, x, y, z, parent) {
 
 // 같은 방향으로 1~3칸 가다가 꺾이고, 그다음부터는 1~5칸씩 (가운데에서 limit 칸 넘게 멀어지면 돌아옴)
 //  [{ x, y, dir }] · dir = 그 칸으로 가는 방향 (+1 오른쪽 · -1 왼쪽 · 0 = 바닥)
-export function stairLayout(rand, { limit = 5, top = TOP } = {}) {
-  const stairs = [{ x: 0, y: 0, dir: 0 }];
-  let dir = rand() < 0.5 ? 1 : -1, run = 0, runLen = 1 + ((rand() * 3) | 0);
-  for (let i = 1; i <= top; i++) {
-    const prev = stairs[i - 1];
-    if (run >= runLen || Math.abs(prev.x + dir * SX) > limit) { dir = -dir; run = 0; runLen = 1 + ((rand() * 5) | 0); }
-    run++;
-    stairs.push({ x: prev.x + dir * SX, y: i * SY, dir });
-  }
-  return stairs;
-}
 
 // 계단 메시: 금빛 발판 + 유리 윗면 · 10층마다 층 표시 · 맨 위 63 전망대 발판 (group 에 넣음)
 //  marks: 바통 넘기는 층 [{ floor, color }] (이어달리기) → 그 칸에 색 띠 · 깃발

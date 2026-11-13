@@ -10,6 +10,13 @@ export class StairsRelayClient extends SurvivalClient {
   constructor(options) { super({ ...options, basePath: '/stairs', url: options.url || stairsSocketUrl }); this.stepSeq = 0; }
   // 빠른 참가: 기다리는 방에 들어가고, 없으면 새 3:3 방 (이미 방에 있으면 그 방)
   async quick(payload) { return this.enter(`${this.basePath}/quick`, payload); }
+  async residents() { return (await this.request('GET', `${this.basePath}/rooms/${this.room.id}/agents`)).items; }
+  async inviteResidents(agents, requestId) {
+    const id = this.room?.id, operation = this.operation;
+    const room = await this.request('POST', `${this.basePath}/rooms/${id}/agents`, { agents, requestId });
+    if (this.current() && operation === this.operation && this.room?.id === id) this.accept({ t: 'roster', room });
+    return room;
+  }
   step() { this.send({ t: 'step', seq: ++this.stepSeq }); }
   start() { this.send({ t: 'start' }); }
   switchTeam() { this.send({ t: 'team' }); }
