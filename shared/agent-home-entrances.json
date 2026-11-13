@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "buildings": [
+    {
+      "code": "SONGPA-APT1",
+      "name": "송파 햇살아파트",
+      "x": 124.5,
+      "z": 119.7,
+      "yaw": 0
+    },
+    {
+      "code": "SONGPA-OFT1",
+      "name": "송파 별빛오피스텔",
+      "x": 135,
+      "z": 119.7,
+      "yaw": 0
+    }
+  ]
+}

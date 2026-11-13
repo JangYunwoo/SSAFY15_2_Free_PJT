@@ -18,6 +18,7 @@ function fixture({aiDrives=true,board=true,cancel=false,network=false,prepare=tr
     if(!path.includes('/agent/interactions/'))return {ok:true,status:200,json:{}};
     calls.push({method,body,path:!!wander.path,seated:state.vehicle.agentSeated});
     if(broken)return {ok:false,status:503,json:{}};
+    if(body?.action==='STOP')state.stopped=true;
     if(body?.action==='START'){state.status='ACTIVE';state.state='ACTIVE';}
     if(body?.action==='FAIL' && state.status==='ACTIVE'){state.status='FAILED';state.reason=body.reason;}
     if(body?.action==='DONE')state.status='DONE';
@@ -58,13 +59,13 @@ test('boarding timeout and unavailable owned car never start a driving route',as
 });
 test('vehicle cancellation cleans the official seat before STOP and releases the sole body',async()=>{
   const f=fixture({aiDrives:false,cancel:true});await f.run();assert.equal(f.state.status,'CANCELLED');
-  const stop=f.calls.find(c=>c.body?.action==='STOP');assert.equal(stop.seated,false);assert.equal(stop.path,false);assert.equal(f.client.blockedRide,false);assert.equal(f.life.locks.held.size,0);
+  const stop=f.calls.find(c=>c.body?.action==='STOP');assert.equal(stop.seated,false);assert.equal(stop.path,false);assert.equal(f.client.blockedInteraction,false);assert.equal(f.life.locks.held.size,0);
   assert.equal(f.wander.rest,0);
 });
 test('network loss holds ordinary work until the existing heartbeat reconciles actual seat cleanup',async()=>{
-  const f=fixture({aiDrives:false,network:true});await f.run();assert.equal(f.client.blockedRide,true);assert.equal(f.wander.rest,Infinity);
+  const f=fixture({aiDrives:false,network:true});await f.run();assert.equal(f.client.blockedInteraction,true);assert.equal(f.wander.rest,Infinity);
   assert.equal(f.calls.some(c=>c.body?.action==='STOP'),false);
-  f.recover();await f.client.reconcile(f.life);assert.equal(f.client.blockedRide,false);assert.equal(f.wander.rest,0);assert.ok(f.calls.some(c=>c.body?.action==='STOP'));
+  f.recover();await f.client.reconcile(f.life);assert.equal(f.client.blockedInteraction,false);assert.equal(f.wander.rest,0);assert.ok(f.calls.some(c=>c.body?.action==='STOP'));
 });
 test('ride acceptance is restricted to the active exact counterpart and current server state',async()=>{
   const f=fixture();f.client.activePlan=id;f.client.vehicleMode='ride_agent_driver';f.state.status='ACTIVE';f.state.vehicle.driving=true;

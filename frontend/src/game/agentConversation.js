@@ -4,6 +4,12 @@ export class AgentConversationClient {
     Object.assign(this, { call, emit, id, account }); this.epoch = 0; this.state = null;
   }
   update(value) { this.state = value; this.emit(value); }
+  mergeInteraction(candidate, atRequest) {
+    const current=this.state?.interaction;
+    if(!candidate?.id)return current;
+    if(candidate.id===current?.id)return Number(candidate.revision??0)>=Number(current.revision??0)?candidate:current;
+    return current?.id===atRequest?.id?candidate:current;
+  }
   invalidate(message) {
     const s=this.state;if(!s?.sessionId)return;
     this.epoch++;this.update({...s,sessionId:null,pending:false,error:message});
@@ -46,6 +52,14 @@ export class AgentConversationClient {
       throw e;
     } finally { this.addressing = false; }
   }
+  // Once a target is selected, failures never fall through to public WebSocket chat.
+  async say(text, publicSay) {
+    if (this.state) return this.send(text);
+    const token = this.epoch, owner = this.account();
+    if (await this.address(text)) return true;
+    if (token !== this.epoch || owner !== this.account()) return false;
+    publicSay(text); return true;
+  }
   async send(raw) {
     const s = this.state, text = raw.trim();
     if (!s?.sessionId || s.pending || !text || text.length > 300) return false;
@@ -58,7 +72,7 @@ export class AgentConversationClient {
       const r = await this.call('POST', '/agent-conversations/turn', { sessionId: s.sessionId, requestId, text }, 16000);
       if (token !== this.epoch || owner !== this.account() || r.sessionId !== s.sessionId) return false;
       this.failedTurn=null;
-      this.update({ ...s, interaction:r.interaction??this.state?.interaction, lines: [...lines, { id: `${requestId}:reply`, mine: false, text: r.reply, by: r.by }].slice(-40), pending: false, error:null, retryText:null }); return true;
+      this.update({ ...s, interaction:this.mergeInteraction(r.interaction,s.interaction), lines: [...lines, { id: `${requestId}:reply`, mine: false, text: r.reply, by: r.by }].slice(-40), pending: false, error:null, retryText:null }); return true;
     } catch (e) {
       if(e.code==='REQUEST_EXPIRED' && token===this.epoch && owner===this.account())this.failedTurn=null;
       if (token === this.epoch && owner === this.account()) this.update({ ...s, interaction:this.state?.interaction, lines, pending: false, error: e.message, retryText:text,
@@ -66,6 +80,20 @@ export class AgentConversationClient {
         ...(['SESSION_EXPIRED','AGENT_NOT_NEAR','NOT_ON_ISLAND','AGENT_NOT_FOUND','CHAT_NOT_ALLOWED','SPACE_NOT_ALLOWED'].includes(e.code) ? { sessionId: null } : {}) });
       return false;
     }
+  }
+  async keepalive() {
+    const s=this.state, token=this.epoch, owner=this.account();
+    if(!s?.sessionId || this.keepingAlive===s.sessionId)return;
+    this.keepingAlive=s.sessionId;
+    try {
+      const result=await this.call('POST','/agent-conversations/keepalive',{sessionId:s.sessionId});
+      if(token!==this.epoch || owner!==this.account() || this.state?.sessionId!==s.sessionId || result.sessionId!==s.sessionId)return;
+      const next=result.interaction;
+      const interaction=next?.targetId===s.playerId?this.mergeInteraction(next,s.interaction):this.state.interaction;
+      this.update({...this.state,interaction,pauseError:result.pauseError??null});
+    } catch(e) {
+      if(token===this.epoch && owner===this.account() && this.state?.sessionId===s.sessionId)this.invalidate(e.message);
+    } finally {if(this.keepingAlive===s.sessionId)this.keepingAlive=null;}
   }
   async refreshInteraction() {
     const s=this.state,id=s?.interaction?.id,token=this.epoch,owner=this.account();

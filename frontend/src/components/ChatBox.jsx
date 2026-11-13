@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import AgentConversation, { useAgentConversationLifecycle } from './AgentConversation.jsx';
 import { ui, useUi } from '../game/ui.js';
 import { nearBottom } from '../game/chatScroll.js';
 import { chatPreview } from '../game/chatPreview.js';
@@ -15,6 +16,7 @@ const emoteLabel = (t, { id, label }) => { const key = `chatEmote_${id}`; const 
 
 // 섬 채팅: Enter로 열고 보내기 · 최근 말은 잠깐 보였다가 사라짐 · 감정 표현 버튼
 export default function ChatBox({ engine }) {
+  useAgentConversationLifecycle(engine);
   const chat = useUi((s) => s.chat);
   const agentConversation = useUi((s) => s.agentConversation);
   const { t } = useI18n();
@@ -41,7 +43,7 @@ export default function ChatBox({ engine }) {
       clearTimeout(timer);
       if (poker && ui.get().casino?.kind === 'poker') requestAnimationFrame(() => document.querySelector('#chatBox button')?.focus());
     };
-  }, [open]);
+  }, [open, agentConversation?.sessionId]);
   useEffect(() => {
     if (open || preview.nextAt == null) return;
     const timer = setTimeout(() => setNow(Date.now()), Math.max(0, preview.nextAt - Date.now()));
@@ -51,6 +53,7 @@ export default function ChatBox({ engine }) {
     setEmoteOrder(loadEmoteOrder(browserStorage(), accountId, EMOTE_IDS));
     setArranging(false); setPickedEmote(null);
   }, [accountId]);
+  useEffect(() => { setText(''); }, [accountId, agentConversation?.playerId]);
   useEffect(() => () => clearTimeout(emoteHold.current.timer), []);
   // 열 때 · 닫힌 HUD 는 늘 최신(맨 아래). 열린 창에서는 아래 근처일 때만 새 말을 따라감 (위 기록 읽는 중이면 그대로)
   useLayoutEffect(() => { stick.current = true; }, [open]);
@@ -59,14 +62,15 @@ export default function ChatBox({ engine }) {
     if (el && (stick.current || !open)) el.scrollTop = el.scrollHeight;
   }, [chat, open]);
 
-  if (agentConversation || ((status !== 'online' || busy) && !open)) return null;
+  if ((status !== 'online' || busy) && !open) return null;
   if (hidden) return <div id="chatBox" className="hidden"><button type="button" className="pill btn-pill" onClick={() => engine.openChat()}>{t('chatShow')} <small>Enter</small></button></div>;
   const lines = open ? chat : preview.lines;
 
   const send = async () => {
     if (sending || !text.trim()) return;
+    const submitted = text;
     setSending(true);
-    try { if (await engine.say(text) !== false) {setText(''); if(!ui.get().agentConversation) engine.closeChat();} }
+    try { if (await engine.say(submitted) !== false) {setText(current => current === submitted ? '' : current); if(!ui.get().agentConversation) engine.closeChat();} }
     finally {setSending(false);}
   };
   // 빈 입력창에서 포커스가 나가면 닫는다. 채팅창 안 버튼(신고 · 보내기)으로 옮기거나 신고 창이 열릴 때는 그대로 둔다
@@ -75,7 +79,7 @@ export default function ChatBox({ engine }) {
     engine.closeChat();
   };
   const onKey = (e) => {
-    if (e.nativeEvent.isComposing) return; // 한글 입력 중 Enter는 글자 확정
+    if (e.nativeEvent.isComposing || e.keyCode === 229) { if (e.key === 'Enter') e.preventDefault(); return; } // 한글 입력 중 Enter는 글자 확정
     if (e.key === 'Enter') { e.preventDefault(); send(); }
     else if (e.key === 'Escape') { e.preventDefault(); setText(''); engine.closeChat(); }
   };
@@ -122,6 +126,7 @@ export default function ChatBox({ engine }) {
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5 L15 15 M15 5 L5 15" /></svg>
         </button>
       </div>}
+      {open && <AgentConversation engine={engine} />}
       {open && lines.length === 0 && <p className="chat-history-empty">{t('chatEmpty')}</p>}
       {lines.length > 0 && (
         <ul className={`chat-log${!open && preview.fading ? ' chat-fading' : ''}`} ref={logRef} aria-live="polite" aria-label={t('chatLogLabel')} tabIndex={open ? 0 : -1} onScroll={(e) => { if (open) stick.current = nearBottom(e.currentTarget); }}>
@@ -145,9 +150,9 @@ export default function ChatBox({ engine }) {
       )}
       {open ? (
         <div className="chat-input pill">
-          <input ref={inputRef} type="text" maxLength={80} placeholder={t('chatPlaceholder')} autoComplete="off" spellCheck={false}
+          <input ref={inputRef} type="text" maxLength={agentConversation ? 300 : 80} placeholder={agentConversation ? `${agentConversation.name}에게 할 말` : t('chatPlaceholder')} autoComplete="off" spellCheck={false}
             value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} onBlur={onBlur} />
-          <button type="button" className="chat-send-btn" aria-label={t('chatSend')} title={t('chatSend')} onMouseDown={(e) => e.preventDefault()} onClick={send}>
+          <button type="button" className="chat-send-btn" aria-label={t('chatSend')} title={t('chatSend')} disabled={sending || !!agentConversation?.pending || !!agentConversation && !agentConversation.sessionId} onMouseDown={(e) => e.preventDefault()} onClick={send}>
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10 L16 4 L12 17 L10 11 Z" /></svg>
           </button>
         </div>

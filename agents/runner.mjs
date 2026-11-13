@@ -195,7 +195,7 @@ class Agent {
     // 쓰기 요청이 막힌 동안 · lease 가 만료된 동안은 새 상태 변경 행동을 고르지 않는다 (막힌 요청으로 바로 실패 → 다시 고르기 반복 방지)
     this.life = new Life({ wander: this.wander, card, log: (m) => log(this.who, m), api, farm: this.farm, minigame: this.minigame,
       tracker: this.tracker, locks: this.locks, available: () => this.online && !this.leaseLost && !this.routine.atHome()
-        && !this.riding && !this.interactions?.blockedRide && !this.gate.writeBlocked() && this.lease.usable() });
+        && !this.riding && !this.interactions?.blockedInteraction && !this.gate.writeBlocked() && this.lease.usable() });
     if (seaFishingResident) this.life.residentFishingWater = 'sea';
     this.life.allows = (activity) => this.budget.allows(activity);
     this.life.plans = this.plans;

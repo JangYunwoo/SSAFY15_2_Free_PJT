@@ -26,7 +26,7 @@ class IslandAppearanceRelay {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     void onAppearanceChanged(AppearanceChanged event) {
-        island.appearanceChanged(event.vehicleAssetId(), event.appearanceRevision(), event.primary(), event.wheels());
+        island.appearanceChanged(event.vehicleAssetId(), event.appearanceRevision(), event.primary(), event.wheels(), event.seat());
     }
 
     /** 성능 모델(차종 · 등급) 적용도 커밋 뒤에만: 롤백된 차종이 다른 주민 화면에 남지 않게 */

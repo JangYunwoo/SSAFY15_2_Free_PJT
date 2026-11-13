@@ -1,0 +1,11 @@
+.seat-editor { padding: 12px; border: 2px solid #bdd7cd; border-radius: 14px; width: 100%; box-sizing: border-box; }
+.seat-preview { width: 100%; height: 340px; overflow: hidden; background: #e9f3ee; border-radius: 12px; }
+.seat-preview canvas { display: block; }
+.seat-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 16px 0; }
+.seat-field { display: flex; flex-direction: column; gap: 8px; }
+.seat-field > div { display: flex; gap: 6px; }
+.seat-field input[type=number] { width: 88px; min-height: 44px; font-size: 16px; }
+.seat-editor .btn { min-width: 44px; min-height: 44px; }
+.seat-field input[type=range] { min-height: 36px; width: 100%; }
+.seat-editor p { overflow-wrap: anywhere; }
+@media (max-width: 600px) { .seat-preview { height: 280px; } .seat-fields { grid-template-columns: 1fr; } }

@@ -1,3 +1,4 @@
+import { applySeat, driverNetworkPose, registerSeatAvatar } from './seatEdit.js';
 import { createFishingPointerInput } from './fishingPointer.js';
 import { attachMinimapHover } from './minimapHover.js';
 import {ConstructionSoloSession,needsLegacyConstructionWorkshop} from './constructionSoloSession.js';
@@ -1258,11 +1259,12 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       return { x:p.x,y:p.y,z:p.z,yaw:interior.yaw,a,pl:myPlace(),car:parked };
     }
     const p = player.position;
+    const networkPosition = driverNetworkPose(car, p);
     const a = seaFishing.active ? 'fish' : taxi.riding || car.driving || ride.riding || follow?.boat ? 'sit' : seated ? (swimming ? 'walk' : 'bench') : motion.air ? 'air' : motion.moving ? (motion.run ? 'run' : 'walk') : 'idle';
     const c = car.root.visible && (car.parked || car.driving) ? { x: car.pos.x, z: car.pos.z, h: car.heading, d: car.driving } : null;
     if (seated?.swim) return { x: seated.x, y: world.groundY(seated.x, seated.z), z: seated.z, yaw, a, pl: myPlace(), car: c }; // 물 안: 몸은 엎드려 비켜 놓았으니 몸 가운데 (다른 화면이 물 안 'walk' 를 헤엄으로 그림)
     if (seated?.lie) return { x: seated.x, y: world.groundY(seated.x, seated.z), z: seated.z, yaw, a, pl: myPlace(), car: c }; // 선베드: 몸은 발끝 기준으로 눕혔으니 자리 가운데를 보냄 (다른 화면이 선베드를 찾음)
-    return { x: p.x, y: p.y, z: p.z, yaw, a, pl: myPlace(), car: c };
+    return { x: networkPosition.x, y: networkPosition.y, z: networkPosition.z, yaw, a, pl: myPlace(), car: c };
   }
   // 주민 목록에 보여 줄 "어디 있는지"
   function where(place, x, z) {
@@ -1333,7 +1335,11 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   }
   const agentConversation = new AgentConversationClient({
     call: (method, path, body, timeout) => call(method, path, body, undefined, timeout ?? 5000),
-    emit: state => ui.set({ agentConversation: state, chatOpen: !!state }),
+    emit: state => {
+      const previous = ui.get().agentConversation;
+      ui.set({ agentConversation: state });
+      if (state && !previous) openChat();
+    },
     id: randomId, account: () => ui.get().account?.id ?? ui.get().player?.id,
   });
   async function openAgentConversation(targetId) {
@@ -1343,12 +1349,14 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     await agentConversation.open(targetId);
   }
   const nearbyAgents = async () => (await call('GET','/agent-conversations/nearby')).items;
-  let followClickTimer;
+  let followClickTimer, agentSelectionEpoch = 0;
   async function agentAtPointer(e) {
     clearTimeout(followClickTimer);
-    if (e.button !== 0 || !['world','interior'].includes(mode) || ui.get().agentConversation || ui.get().dialog || ui.get().shop || ui.get().casino) return;
+    if (e.button !== 0 || !['world','interior'].includes(mode) || ui.get().dialog || ui.get().shop || ui.get().casino) return;
+    const selectionEpoch = ++agentSelectionEpoch;
     try {
       const candidates = await nearbyAgents(), rc = canvas.getBoundingClientRect(), points = [];
+      if (selectionEpoch !== agentSelectionEpoch) return;
       camera.updateMatrixWorld();
       for (const target of candidates) {
         const r = others.list.get(target.publicId);
@@ -1514,6 +1522,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     const ry = player ? player.rotation.y : 0;
     if (avatar) avatar.dispose();
     avatar = new Avatar(mode === 'make' ? makeLook : look, { height: 1.7 });
+    registerSeatAvatar(avatar);
     player = avatar.root;
     player.position.copy(pos); player.rotation.y = ry;
     if (mode !== 'make') player.scale.setScalar(PERSON); // 섬 위 몸 크기 (updateWorld 가 탈것에 맞춰 바꿈)
@@ -3384,7 +3393,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     posT -= dt;
     if ((!now && posT > 0) || mode !== 'world' || !player || !S.name || trainRide || taxi.riding || tour || airborne) return;
     posT = 2;
-    const p = player.position, last = save.lastPosition();
+    const p = driverNetworkPose(car, player.position), last = save.lastPosition();
     if (last && Math.abs(last.x - p.x) < 0.05 && Math.abs(last.z - p.z) < 0.05) return;
     save.savePosition(p.x, p.z, yaw);
   }
@@ -3845,6 +3854,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       const scale = PERSON + (k - PERSON) * sw;
       player.scale.setScalar(scale);
       player.position.y -= hip * scale * sw;
+      if (car.driving) applySeat(avatar, car, body?.userData?.driverSeat, { hip, height: top });
     }
     if (import.meta.env.DEV) { // F8 졸기 미리 보기: 다른 사람 화면의 자리 비움과 같은 계산 (others.js)
       player.position.y -= avatar.dozePose(dt, t, devDoze, seated || inCar || seaFishing.active ? 'seat' : 'ground') * player.scale.x;
@@ -5993,12 +6003,13 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       localModel = { modelCode: m.modelCode, physics: m.physics, bodyClass: m.bodyClass, grade: m.grade?.code, realModel: m.appearance?.realModel ?? null };
       return { applied: true, target: 'local', chassis: useLocalChassis() };
     },
+    get seatPreviewLook() { return S.look; },
     get drawnVehicle() { return drawnRide?.model ?? null; },
     // 차고에서 색을 저장함: 지금 타는 그 차면 바로 입힘 (GLB 다시 안 받음). 다른 주민에게는 서버가 알림
     myCarAppearanceSaved(vehicleAssetId, appearance) {
       if (!vehicleAssetId || vehicleAssetId !== myVehicleAssetId) return false;
       if (myVehicleDetail) myVehicleDetail = { ...myVehicleDetail, appearance };
-      return setMyVehicleAppearance(car, appearance);
+      return setMyVehicleAppearance(car, appearance, { isBorrowed: !!ride.lent, isRental: !!licenseRentalCar.active, isDrawn: !!drawnRide });
     },
     async chooseMyCar(assetId, announce = true) {
       if (!myWorldId) { const w = await findWorld(); myWorldId = w?.id ?? null; }
@@ -6947,11 +6958,11 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     homeLayout: () => (interior?.kind === 'home' ? interior.layout.map((h) => ({ ...h })) : []),
     // 멀티플레이: 채팅 · 감정 표현
     openChat,
-    closeChat() { ui.set({ chatOpen: false }); canvas.focus({ preventScroll: true }); },
-    hideChat() { prefs.set(CHAT_HIDDEN, true); ui.set({ chatOpen: false, chatHidden: true }); canvas.focus({ preventScroll: true }); },
+    closeChat() { agentSelectionEpoch++; void agentConversation.close(); ui.set({ chatOpen: false }); canvas.focus({ preventScroll: true }); },
+    hideChat() { agentSelectionEpoch++; void agentConversation.close(); prefs.set(CHAT_HIDDEN, true); ui.set({ chatOpen: false, chatHidden: true }); canvas.focus({ preventScroll: true }); },
     async say(text) {
-      try { if (!await agentConversation.address(text)) net.say(text); return true; }
-      catch(error) { if(error.status===404) {net.say(text); return true;} toast(error.message); return false; }
+      try { return await agentConversation.say(text, value => net.say(value)); }
+      catch(error) { toast(error.message); return false; }
     },
     nearbyAgents,
     openAgentConversation,
@@ -6965,9 +6976,12 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       try {
         const targets=await nearbyAgents();
         if(agentConversation.state?.sessionId===session.sessionId && !targets.some(t=>t.playerId===session.playerId))agentConversation.invalidate('상대가 멀어졌거나 다른 공간으로 이동했어요.');
+        else if(agentConversation.state?.sessionId===session.sessionId){
+          await agentConversation.keepalive();
+        }
       } catch(error) {if(agentConversation.state?.sessionId===session.sessionId)agentConversation.invalidate(error.message);}
     },
-    closeAgentConversation() { void agentConversation.close(); ui.set({chatOpen:false}); canvas.focus({preventScroll:true}); },
+    closeAgentConversation() { agentSelectionEpoch++; void agentConversation.close(); },
     emote(e) {
       if (!net.online) { toast('서버와 연결되어 있을 때만 쓸 수 있어요'); return; }
       if (!EMOTES[e]) return;

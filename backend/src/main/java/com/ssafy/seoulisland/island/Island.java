@@ -1856,6 +1856,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         app.put("v", 1);
         app.put("r", card.appearanceRevision());
         app.put("p", card.primary());
+        if (card.seat() != null) app.put("s", card.seat());
         if (card.wheels() != null && !VehicleAppearance.WHEELS_AUTO.equals(card.wheels())) {
             app.put("w", card.wheels());
         }
@@ -1870,13 +1871,18 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
      * 보는 쪽은 가진 모델 그대로 색만 바꾼다.
      */
     public synchronized void appearanceChanged(UUID vehicleAssetId, long revision, String primary, String wheels) {
+        appearanceChanged(vehicleAssetId, revision, primary, wheels, null);
+    }
+
+    public synchronized void appearanceChanged(UUID vehicleAssetId, long revision, String primary, String wheels,
+            com.ssafy.seoulisland.vehicle.VehicleSeat.Config seat) {
         for (Resident r : List.copyOf(residents.values())) {
             IslandVehicles.Card card = r.vehicle;
             if (!r.joined || card == null || !card.assetId().equals(vehicleAssetId)
                     || revision <= card.appearanceRevision()) {
                 continue;
             }
-            r.vehicle = card.withAppearance(revision, primary, wheels);
+            r.vehicle = card.withSeatAppearance(revision, primary, wheels, seat);
             Map<String, Object> msg = new LinkedHashMap<>();
             msg.put("t", "vehicle-appearance");
             msg.put("residentId", r.id);

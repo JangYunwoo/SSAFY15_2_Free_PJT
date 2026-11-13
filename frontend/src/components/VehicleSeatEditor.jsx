@@ -1,0 +1,70 @@
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { getVehicleSeat, saveVehicleSeat } from '../api/vehicleApi.js';
+import { sessionVersion } from '../api/v1.js';
+import { createSeatSession, SEAT_LIMITS, SEAT_STEP } from '../game/seatEdit.js';
+import VehicleSeatPreview from './VehicleSeatPreview.jsx';
+import '../styles/vehicleSeat.css';
+
+export default function VehicleSeatEditor({ item, engine, onClose, onSaved }) {
+  const [loaded, setLoaded] = useState(null), [error, setError] = useState('');
+  const epoch = sessionVersion();
+  useEffect(() => {
+    let active = true; setLoaded(null); setError('');
+    getVehicleSeat(item.assetId).then(result => { if (active && epoch === sessionVersion()) setLoaded(result); })
+      .catch(e => { if (active && epoch === sessionVersion()) setError(e.message || '불러오지 못했습니다.'); });
+    return () => { active = false; };
+  }, [item.assetId, epoch]);
+  if (!loaded) return <div><p role="status">{error || '착석 설정을 불러오는 중…'}</p><button className="btn" onClick={onClose}>닫기</button></div>;
+  return <SeatControls key={`${epoch}:${item.assetId}`} item={item} loaded={loaded} epoch={epoch} engine={engine} onClose={onClose} onSaved={onSaved} />;
+}
+
+function SeatControls({ item, loaded, epoch, engine, onClose, onSaved }) {
+  const session = useMemo(() => createSeatSession({ assetId: item.assetId, revision: loaded.appearanceRevision, seat: loaded.appearance?.seat }, saveVehicleSeat, () => epoch === sessionVersion()), [item.assetId, epoch, loaded]);
+  useEffect(() => { session.activate(); return () => session.dispose(); }, [session]);
+  const state = useSyncExternalStore(session.subscribe, session.get);
+  const [pickMode, setPickMode] = useState(false), [ready, setReady] = useState(false), [inputError, setInputError] = useState('');
+  const dirty = JSON.stringify(state.draft) !== JSON.stringify(state.baseline);
+  const value = state.draft;
+  const locked = state.saving || !ready;
+  const change = next => { try { session.change(next); setInputError(''); } catch (e) { setInputError(e.message); } };
+  const modify = (field, n, axis) => {
+    if (!value || !Number.isFinite(n)) return;
+    change(axis === undefined ? { ...value, [field]: n } : { ...value, position: value.position.map((x, i) => i === axis ? n : x) });
+  };
+  const save = async () => {
+    const result = await session.save();
+    if (result && epoch === sessionVersion()) { engine?.myCarAppearanceSaved?.(item.assetId, result.appearance); onSaved?.(); }
+  };
+  const requery = async () => {
+    try { session.rebase(await getVehicleSeat(item.assetId)); } catch (e) { setInputError(e.message); }
+  };
+  const field = (label, n, limits, step, set) => <label className="seat-field">{label}
+    <div><button type="button" className="btn" aria-label={`${label} 줄이기`} disabled={locked || !value || n <= limits[0]} onClick={() => set(Number(Math.max(limits[0], n - step).toFixed(4)))}>−</button>
+      <input aria-label={label} type="number" min={limits[0]} max={limits[1]} step={step} value={n ?? ''} disabled={locked || !value} onChange={e => { if (e.target.value !== '') set(Number(e.target.value)); }} />
+      <button type="button" className="btn" aria-label={`${label} 늘리기`} disabled={locked || !value || n >= limits[1]} onClick={() => set(Number(Math.min(limits[1], n + step).toFixed(4)))}>＋</button></div>
+    <input aria-label={`${label} 슬라이더`} type="range" min={limits[0]} max={limits[1]} step={step} value={n ?? 0} disabled={locked || !value} onChange={e => set(Number(e.target.value))} />
+  </label>;
+  return <section className="seat-editor" aria-label="착석 위치 편집" onKeyDown={e => e.stopPropagation()} onKeyUp={e => e.stopPropagation()}>
+    <h3>착석 위치·방향·캐릭터 크기</h3>
+    <VehicleSeatPreview item={{ ...item, appearance: loaded.appearance }} seat={value} look={engine?.seatPreviewLook} pickMode={pickMode && !locked} onPick={change} onReady={() => setReady(true)} />
+    <div className="vc-row"><button className="btn" aria-pressed={!pickMode} onClick={() => setPickMode(false)}>카메라 회전</button><button className="btn" aria-pressed={pickMode} disabled={locked} onClick={() => setPickMode(true)}>차체 표면 선택</button></div>
+    <p>{pickMode ? '차체를 눌러 엉덩이 기준점을 선택하세요. 확대·축소는 가능합니다.' : '드래그로 회전하고 확대·축소하세요. 표면 선택 모드에서 착석점을 찍을 수 있습니다.'}</p>
+    <p role="status">{value ? `선택점: ${value.position.map(x => x.toFixed(3)).join(', ')} / ${value.yawDegrees}° / 크기 ${value.avatarScale}배` : '기존 자동 착석 사용 — 표면을 선택하면 수동 조절을 시작합니다.'} · {dirty ? '저장 전 변경 있음' : '저장된 상태'}</p>
+    <p>위치는 차체 폭·높이·길이의 배수입니다. 운전자가 앞(+Z)을 볼 때 +X 왼쪽 · +Y 위 · −X 오른쪽입니다. 실제 cm가 아닙니다. 크기 1배는 서 있는 캐릭터 키가 차체 최대 치수의 절반인 기준입니다.</p>
+    <div className="seat-fields">
+      {['좌/우 (폭 배수)', '위/아래 (높이 배수)', '앞/뒤 (길이 배수)'].map((label, i) => <div key={label}>{field(label, value?.position[i], SEAT_LIMITS.position[i], SEAT_STEP, n => modify('position', n, i))}</div>)}
+      {field('방향 (도, +는 왼쪽 회전)', value?.yawDegrees, SEAT_LIMITS.yawDegrees, 5, n => modify('yawDegrees', n))}
+      {field('캐릭터 크기 (배)', value?.avatarScale, SEAT_LIMITS.avatarScale, .05, n => modify('avatarScale', n))}
+    </div>
+    <div className="vc-row">
+      <button className="btn" disabled={locked || !state.past.length} onClick={() => session.undo()}>실행 취소</button>
+      <button className="btn" disabled={locked || !state.future.length} onClick={() => session.redo()}>다시 적용</button>
+      <button className="btn" disabled={locked || !value} onClick={() => session.reset()}>자동 착석으로 초기화</button>
+      <button className="btn" disabled={state.saving} onClick={() => { session.cancel(); onClose(); }}>취소·닫기</button>
+      <button className="btn green" disabled={locked || !dirty || state.conflict} onClick={save}>{state.saving ? '저장 중…' : '저장'}</button>
+      {state.conflict && <button className="btn" onClick={requery}>최신 상태 다시 조회</button>}
+    </div>
+    {(inputError || state.error) && <p role="alert">{inputError || state.error}</p>}
+    {state.note && <p role="status">{state.note}</p>}
+  </section>;
+}

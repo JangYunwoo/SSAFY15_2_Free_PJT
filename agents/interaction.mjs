@@ -45,21 +45,96 @@ export class ConversationInteractions {
           // Official server disembark position, not a route correction or teleport command.
           life.wander.x=current.self.x;life.wander.z=current.self.z;
         }
-        this.cleanupId=null;this.blockedRide=false;return true;
+        this.cleanupId=null;this.blockedInteraction=false;return true;
       }
       await life.sleep(250);
     }while(life.now()<until);
-    this.cleanupId=id;this.cleanupMode=mode;this.blockedRide=true;return false;
+    this.cleanupId=id;this.cleanupMode=mode;this.blockedInteraction=true;return false;
   }
   async reconcile(life){
-    if(!this.blockedRide || !this.cleanupId)return;
+    if(!this.blockedInteraction || !this.cleanupId)return;
+    const id=this.cleanupId;
+    if(this.cleanupMode==='home'){
+      if(!await this.stopHome(life,id)){return;}
+      const ack=await this.request(id,'STOP');if(ack?.stopped){life.wander.rest=0;life.state='free';}else{this.cleanupId=id;this.cleanupMode='home';this.blockedInteraction=true;life.wander.rest=Infinity;}return;
+    }else if(!['ride_agent_driver','ride_user_driver'].includes(this.cleanupMode)){
+      stopInteractionTravel(life.wander);
+      const ack=await this.request(id,'STOP');
+      if(ack?.stopped){this.cleanupId=null;this.blockedInteraction=false;life.wander.rest=0;life.state='free';}return;
+    }
     const current=await this.request(this.cleanupId),v=current?.vehicle;
     if(v && !v.agentSeated && (this.cleanupMode!=='ride_agent_driver' || !v.driving)){
       if(this.cleanupMode==='ride_user_driver' && Number.isFinite(current.self?.x) && Number.isFinite(current.self?.z)){
         life.wander.x=current.self.x;life.wander.z=current.self.z;
       }
-      await this.request(this.cleanupId,'STOP');this.cleanupId=null;this.blockedRide=false;life.wander.rest=0;
+      const ack=await this.request(id,'STOP');if(ack?.stopped){this.cleanupId=null;this.blockedInteraction=false;life.wander.rest=0;life.state='free';}else{this.cleanupId=id;this.blockedInteraction=true;}
     }
+  }
+  async stopHome(life,id){
+    const w=life.wander;stopInteractionTravel(w);w.rest=Infinity;
+    let state=await this.request(id);
+    if(w.place==='world' && state?.homeState?.agentHasPresence===false && state.homeState.agentWorld){this.cleanupId=null;this.blockedInteraction=false;return true;}
+    const result=await this.request(id,'EXIT_HOME');
+    const position=result?.returnPosition??state?.returnPosition;
+    if(position && Number.isFinite(position.x) && Number.isFinite(position.z)){
+      // A completed normal space exit changes coordinate frames; this never repairs a failed world route.
+      w.place='world';w.teleportRaw(position.x,position.z,null);w.yaw=Number(position.ry)||0;await life.syncPlace?.();
+    }
+    const until=life.now()+5000;
+    do{
+      state=await this.request(id);
+      if(state?.homeState?.agentHasPresence===false && state.homeState.agentWorld && w.place==='world'){
+        this.cleanupId=null;this.blockedInteraction=false;return true;
+      }
+      await life.sleep(250);
+    }while(life.now()<until);
+    this.cleanupId=id;this.cleanupMode='home';this.blockedInteraction=true;return false;
+  }
+  async performHome(life,id,initial,finish){
+    const w=life.wander,h=initial.home,place=`space:${h?.spaceId}`;
+    if(!UUID.test(h?.spaceId??'') || ![h.x,h.z,h.halfX,h.halfZ].every(Number.isFinite)){
+      await finish('FAIL','INVALID_TARGET');return {ok:false,failure:'INVALID_TARGET',count:0};
+    }
+    let entered=false,last={x:w.x,z:w.z},progressAt=life.now();
+    while(this.active() && !life.shouldYield()){
+      const state=await this.request(id);
+      if(!state){await finish('FAIL','NETWORK');break;}
+      if(state.status!=='ACTIVE')return {ok:state.status==='CANCELLED',failure:state.status==='CANCELLED'?null:state.reason??'STOPPED',count:0,summary:'집 방문 종료',interactionId:id};
+      life.step?.();const inside=state.homeState;
+      if(!inside){await finish('FAIL','ENTRY_FAILED');break;}
+      if(!entered && inside.agentRegistered){
+        entered=true;stopInteractionTravel(w);w.place=place;w.teleportRaw(0,h.halfZ-1.2,null);w.yaw=Math.PI;await life.syncPlace?.();
+      }
+      if(entered){
+        if(inside.inside && state.target?.place===place){
+          const target=state.target,x=Math.max(-h.halfX+.8,Math.min(h.halfX-.8,target.x)),z=Math.max(-h.halfZ+.8,Math.min(h.halfZ-.8,target.z));
+          if(Math.hypot(w.x-x,w.z-z)>1.3){if(!w.path)w.walkInside([x,z]);}
+          else{w.path=null;w.destination=null;w.rest=Infinity;}
+        }
+      }else{
+        const distance=Math.hypot(w.x-h.x,w.z-h.z);
+        if(distance<=1.5){
+          stopInteractionTravel(w);w.rest=Infinity;progressAt=life.now();
+          if(inside.userInside && state.self && Math.hypot(state.self.x-h.x,state.self.z-h.z)<=2){
+            // Server revalidates connection/fence/door and invokes the existing entry service atomically with cancellation.
+            await this.request(id,'ENTER_HOME');
+          }
+        }else{
+          if(Math.hypot(w.x-last.x,w.z-last.z)>.5){last={x:w.x,z:w.z};progressAt=life.now();}
+          if(life.now()-progressAt>20_000){await finish('FAIL','PATH_FAILED');break;}
+          if(!w.path){
+            const why=`interaction-home:${id}`,roadReached=w.arrived===why;
+            if(roadReached || !w.walkTo(h,{why,drive:false,run:true}) || w.length<=.05){
+              // Songpa residential entrances sit ~34m beyond the baked main road component.
+              // Reuse the bounded dry-ground route; never snap/warp across that gap.
+              if(!w.walkNear([h.x,h.z],48,{why,drive:false})){await finish('FAIL','PATH_FAILED');break;}
+            }
+          }
+        }
+      }
+      await life.sleep(500);
+    }
+    const ended=await finish('FAIL',this.active()?'PREEMPTED':'STOPPED');return {ok:false,failure:ended?.reason??'STOPPED',count:0,summary:'집 방문 중단',interactionId:id};
   }
   async performVehicle(life,id,initial,finish){
     const w=life.wander,aiDrives=initial.mode==='ride_agent_driver';
@@ -139,6 +214,7 @@ export class ConversationInteractions {
         if(check?.status!=='ACTIVE')return {ok:false,failure:'INTERACTION_CLOSED',count:0,summary:'동행 수락을 확인하지 못함'};
       }
       this.activePlan=id;life.state='interaction';stopInteractionTravel(w);w.rest=Infinity;w.anim=null;
+      if(first.mode==='home'){this.homeMode=true;return await this.performHome(life,id,first,finish);}
       if(['ride_agent_driver','ride_user_driver'].includes(first.mode)){
         this.vehicleMode=first.mode;return await this.performVehicle(life,id,first,finish);
       }
@@ -147,6 +223,13 @@ export class ConversationInteractions {
         const state=await this.request(id);
         if(!state){await finish('FAIL','NETWORK');break;}
         if(!OPEN.has(state.status)){outcome=state;break;}
+        if(state.mode==='home'){this.homeMode=true;return await this.performHome(life,id,state,finish);}
+        if(['ride_agent_driver','ride_user_driver'].includes(state.mode)){
+          this.vehicleMode=state.mode;return await this.performVehicle(life,id,state,finish);
+        }
+        if(state.mode==='conversation'){
+          stopInteractionTravel(w);w.rest=Infinity;life.step?.();await life.sleep(500);continue;
+        }
         if(state.status!=='ACTIVE' || !state.target || state.target.place!=='world' || w.place!=='world'){
           await finish('FAIL','SPACE_CHANGED');break;
         }
@@ -186,10 +269,12 @@ export class ConversationInteractions {
         : {ok:false,failure:outcome?.reason??'STOPPED',count:0,summary:'동행 중단',interactionId:id};
     } finally {
       stopInteractionTravel(w);
-      const clean=!this.vehicleMode || await this.stopVehicle(life,id,this.vehicleMode);
+      const clean=this.homeMode?await this.stopHome(life,id):!this.vehicleMode || await this.stopVehicle(life,id,this.vehicleMode);
       // Stop acknowledgement follows actual movement cleanup, never just a chat cancellation.
-      if(clean){await this.request(id,'STOP');w.rest=0;}else w.rest=Infinity;
-      this.activePlan=null;this.vehicleMode=null;life.state='free';
+      const ack=clean?await this.request(id,'STOP'):null;
+      if(clean && ack?.stopped){w.rest=0;life.state='free';}
+      else{this.cleanupId=id;this.cleanupMode=this.homeMode?'home':this.vehicleMode??'conversation';this.blockedInteraction=true;w.rest=Infinity;life.state='cleanup_required';}
+      this.activePlan=null;this.vehicleMode=null;this.homeMode=false;
     }
   }
 }

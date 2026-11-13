@@ -87,10 +87,19 @@ class AgentConversationPlaygroundTest {
         Path cards=dir.resolve("cards");Files.createDirectories(cards);
         for(var user:List.of(a,b)){
             String card=json.writeValueAsString(Map.of("loginId",user.get("login"),"nickname",user.get("name"),"gender","m",
-                    "look",Map.of("skin","#e7ab7c","hair","#452e2c","shirt","#aaccdd","pants","#334466"),"spot",Map.of("x",user==a?0:2,"z",0),
+                    "look",Map.of("skin","#e7ab7c","hair","#452e2c","shirt","#aaccdd","pants","#334466"),"spot","1".equals(System.getenv("CONVERSATION_QA_HOME"))?Map.of("x",124.5,"z",124):Map.of("x",user==a?0:2,"z",0),
                     "summary",user==a?"차분함":"밝고 친근함","speech",user==a?"짧고 깔끔한 말투":"친근하고 따뜻한 말투","likes",List.of("fishing")));
             jdbc.update("INSERT INTO agent_cards(login_id,nickname,card) VALUES (?,?,CAST(? AS jsonb))",user.get("login"),user.get("name"),card);
             Files.writeString(cards.resolve(user.get("login")+".json"),card);
+        }
+        if("1".equals(System.getenv("CONVERSATION_QA_HOME"))){
+            // Owned disposable fixture: a pre-owned real residential unit and a catch, never a gameplay purchase/catch claim.
+            UUID parcel=jdbc.queryForObject("SELECT id FROM property_parcels WHERE parcel_code='SONGPA-APT1-301'",UUID.class),asset=UUID.randomUUID(),space=UUID.randomUUID();
+            jdbc.update("INSERT INTO owned_assets(id,asset_type,owner_player_id,lifecycle_status) VALUES (?,'PROPERTY',?::uuid,'ACTIVE')",asset,u.get("id").toString());
+            jdbc.update("INSERT INTO property_instances(owned_asset_id,parcel_id,property_type,purchase_price) SELECT ?,id,property_type,base_price FROM property_parcels WHERE id=?",asset,parcel);
+            jdbc.update("INSERT INTO space_instances(id,property_asset_id) VALUES (?,?)",space,asset);
+            jdbc.update("INSERT INTO sea_fish_catches(player_id,species_code,length_cm,status,caught_at) VALUES (?::uuid,(SELECT code FROM fish_species WHERE code='SEA_BASS' UNION ALL SELECT code FROM fish_species WHERE code<>'SEA_BASS' ORDER BY code LIMIT 1),27,'OWNED',now())",a.get("id").toString());
+            Files.writeString(dir.resolve("home.json"),json.writeValueAsString(Map.of("asset",asset,"space",space,"parcel",parcel,"owner",u.get("id"))));
         }
         if("1".equals(System.getenv("CONVERSATION_QA_TRANSPORT"))){
             // Owned disposable fixture only: pre-existing cars/licenses/friendship, not gameplay acquisition.
