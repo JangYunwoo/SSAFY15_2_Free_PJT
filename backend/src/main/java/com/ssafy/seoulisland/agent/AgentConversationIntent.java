@@ -8,9 +8,15 @@ import java.util.regex.Pattern;
 public final class AgentConversationIntent {
     private AgentConversationIntent() {}
     public record Meaning(String intent, String role, String activity, String state) {}
+    static boolean explicitFollow(String text){
+        return text.strip().replaceAll("[.!?~]+$","").matches("(?:나(?:를|랑)?\\s*)?(?:따라와(?:줘)?|같이\\s*(?:갈래|가자|ㄱ|가|가줄래)|너도\\s*올래)(?:요)?");
+    }
+    static boolean physicalCancel(String text){
+        return text.strip().replaceAll("[.!?~]+$","").matches("(?:아니[,，]?\\s*)?(?:따라오지\\s*마|가지\\s*마|같이\\s*가지\\s*말자|동행(?:은|을)?\\s*(?:취소|그만(?:하자)?|끝내자)|그만(?:하자)?|됐어|취소(?:해(?:줘)?)?|헤어지자|나중에\\s*봐|여기까지\\s*(?:하자|같이(?:가자)?))");
+    }
     public static Meaning of(String raw) {
         String t = raw.strip().toLowerCase(Locale.ROOT).replaceAll("[!?.,~]", " ").replaceAll("\\s+", " ");
-        if (t.matches(".*(하지\\s*마|가지\\s*마|타지\\s*마|따라오지\\s*마|말자|그만|됐어|취소).*"))
+        if (t.matches(".*(하지\\s*마|가지\\s*마|타지\\s*마|따라오지\\s*마|말자|그만|됐어|취소|헤어지자|여기까지\\s*(하자|같이)|나중에\\s*봐).*"))
             return new Meaning("CANCEL", "none", "none", "UNDERSTOOD");
         if (t.matches(".*(뭐\\s*해|뭐하고|어디\\s*살|집.*어디|잔액|얼마.*있|지금.*(활동|작업)).*"))
             return new Meaning("UNSUPPORTED", "none", "none", "UNAVAILABLE");

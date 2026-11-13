@@ -41,6 +41,7 @@ import { Population } from './population.mjs';
 import { seaFishingDuty, seaFishingResidentCount, seaFishingResidentLogins } from './sea-fishing-residents.mjs';
 import { fishingMessage } from './skills/fishing.mjs';
 import { Rides } from './ride.mjs';
+import { ConversationInteractions } from './interaction.mjs';
 import { Questing } from './quest.mjs';
 import { Goals } from './goals.mjs';
 import { Showroom } from './showroom.mjs';
@@ -198,6 +199,10 @@ class Agent {
     if (seaFishingResident) this.life.residentFishingWater = 'sea';
     this.life.allows = (activity) => this.budget.allows(activity);
     this.life.plans = this.plans;
+    this.interactions=new ConversationInteractions({api:plainApi,fencingToken:()=>this.lease.fencingToken(),
+      active:()=>!this.stopped && this.online && this.onDuty!==false && !this.paused && !this.away && !this.riding && !this.leaseLost && this.lease.usable(),
+      log:m=>log(this.who,m)});
+    this.life.interactions=this.interactions;
     // 15단계: 사람 집단 패턴(보조 신호) · 내 차(산 차를 실제로 탄다)
     this.population = new Population({ api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m) });
     this.life.population = this.population;
@@ -575,6 +580,7 @@ class Agent {
         wire.onMessage(m);
         this.social.onMessage(m, { x: this.wander.x, z: this.wander.z });
         this.chat.onMessage(m);
+        if(m.t==='agent-interaction')void this.syncPromises().catch(error=>log(this.who,`동행 요청 확인 실패: ${error.message}`));
         this.tram.onMessage(m);
         this.life.construction?.onMessage(m);
         if (m.t === 'ride.req' && m.kind === 'ride' && this.agentNames.has(m.name)) {
@@ -910,6 +916,7 @@ class Agent {
     const rows = await this.plans.mine();
     if (!Array.isArray(rows)) return false;
     for (const original of rows) {
+      if(original.interaction){await this.interactions.offer(original,this.life);continue;}
       let plan = original;
       let me = (plan.members ?? []).find((member) => member.nickname === this.card.nickname);
       if (!me) continue;

@@ -2,7 +2,7 @@
 
 설계: [docs/designs/ai-agent-users.md](../docs/designs/ai-agent-users.md)
 
-공통 호출·집중 대화: [연결 설정·의도 계약·검증 범위](../docs/agents/common-conversation.md). 캐릭터 더블클릭/이름 호출로 여는 공개 대화이며, 새 대화 API가 실제 동행·탑승·게임 행동을 수락하거나 실행하지는 않는다.
+공통 호출·집중 대화: [연결 설정·의도 계약·검증 범위](../docs/agents/common-conversation.md). 캐릭터 더블클릭/이름 호출로 여는 공개 대화다. 7단계 실외 동행·복귀는 기본 OFF인 `app.agents.conversation.interactions-enabled`를 격리 환경에서 켰을 때 기존 실행기가 검증 후 수행한다. 차량 탑승·공동 게임은 아직 연결하지 않는다.
 
 화면 없는 브라우저다. `cards/` 의 카드(에이전트 설정표)마다 보통 유저처럼 로그인해서 섬에 들어간다.
 
