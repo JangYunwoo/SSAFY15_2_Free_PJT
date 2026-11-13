@@ -72,6 +72,7 @@ class NoDirectCoinBalanceWriteTest {
             "racing/league/RacingRewardService.java",
             "game/season/GameSeasonService.java",
             "game/room/RoomDrainRewards.java",
+            "stairs/StairsRelayResults.java",
             // 10장 #4 (하루 전체 활동 수입 소프트캡)
             "fishing/FishingMarketService.java",
             "fishing/FishingBoatService.java",

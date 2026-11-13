@@ -8,9 +8,11 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Parameter;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.DriverManager;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -18,6 +20,9 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationContextInitializer;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.core.env.MapPropertySource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -44,8 +49,26 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @SpringBootTest
 @ActiveProfiles("test")
-@ContextConfiguration(initializers = PostgresInitializer.class)
+@ContextConfiguration(initializers = EconomyModelConsistencyTest.SeedDatabase.class)
 class EconomyModelConsistencyTest {
+    /** 가격은 다른 테스트의 매물 픽스처가 아니라, Flyway만 적용한 독립 DB와 비교한다. */
+    static class SeedDatabase implements ApplicationContextInitializer<ConfigurableApplicationContext> {
+        @Override
+        public void initialize(ConfigurableApplicationContext context) {
+            new PostgresInitializer().initialize(context);
+            var container = PostgresInitializer.container();
+            String database = "economy_seed_" + UUID.randomUUID().toString().replace("-", "");
+            try (var connection = DriverManager.getConnection(container.getJdbcUrl(), container.getUsername(), container.getPassword());
+                    var statement = connection.createStatement()) {
+                statement.execute("CREATE DATABASE " + database);
+            } catch (java.sql.SQLException e) {
+                throw new IllegalStateException("경제 모델 검증용 독립 DB 생성 실패", e);
+            }
+            context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("economy-seed-database",
+                    Map.of("spring.datasource.url", container.getJdbcUrl().replace("/" + container.getDatabaseName(), "/" + database))));
+        }
+    }
+
     static final String MODEL = "../shared/economy/economy-model.v1.json";
     static final JsonMapper JSON = JsonMapper.builder().build();
     static JsonNode model;
