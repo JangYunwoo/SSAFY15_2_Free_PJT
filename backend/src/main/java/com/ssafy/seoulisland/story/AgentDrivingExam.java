@@ -44,7 +44,11 @@ public final class AgentDrivingExam {
             if(d<best) {
                 best=d;at=a.get(2).asDouble()+(b.get(2).asDouble()-a.get(2).asDouble())*q;
                 String tag=b.get(3).asText(); width=number(SPEC,"roadWidth");
-                if(tag.equals("s")) width=number(SPEC,"sWidth");
+                if(tag.equals("s")) {
+                    var curve=SPEC.path("sCurve");
+                    double k=Math.max(0,Math.min(1,Math.min((at-number(curve,"start"))/1.5,(number(curve,"end")-at)/1.5)));
+                    width+=(number(SPEC,"sWidth")-width)*k*k*(3-2*k);
+                }
                 if(tag.equals("fork")) { var f=SPEC.path("fork"); double k=Math.max(0,Math.min(1,Math.min(at-number(f,"s0"),number(f,"s1")-at)/number(f,"taper"))); width+=(3.7-width)*k; }
                 cx=px;cz=pz;double len=Math.hypot(vx,vz);dx=vx/len;dz=vz/len;
             }
