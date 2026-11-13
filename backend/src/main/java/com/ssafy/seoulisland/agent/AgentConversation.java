@@ -22,6 +22,7 @@ public class AgentConversation {
     private final AgentConversationModel model;
     private final JdbcClient db;
     private final JsonMapper json;
+    private final AgentConversationKnowledge knowledge;
     private final Map<UUID,Session> sessions = new LinkedHashMap<>();
     private final Map<UUID,Long> lastTurn = new HashMap<>();
     private final Semaphore modelSlot = new Semaphore(1,true);
@@ -36,10 +37,11 @@ public class AgentConversation {
         boolean busy;
         List<String> recent=new ArrayList<>();
         LinkedHashMap<UUID,Map<String,Object>> replies=new LinkedHashMap<>();
+        Set<UUID> processed=new HashSet<>();
     }
     public AgentConversation(Island island, AgentAccounts accounts, AgentChatTurns turns, PropertyVisits visits,
-            AgentConversationModel model, JdbcClient db, JsonMapper json) {
-        this.island=island;this.accounts=accounts;this.turns=turns;this.visits=visits;this.model=model;this.db=db;this.json=json;
+            AgentConversationModel model, JdbcClient db, JsonMapper json, AgentConversationKnowledge knowledge) {
+        this.island=island;this.accounts=accounts;this.turns=turns;this.visits=visits;this.model=model;this.db=db;this.json=json;this.knowledge=knowledge;
     }
     public record Open(UUID targetId) {}
     public record Address(String text) {}
@@ -130,6 +132,8 @@ public class AgentConversation {
                 if(!cached.get("text").equals(text)) throw fail(409,"REQUEST_MISMATCH","이미 보낸 요청이에요.");
                 return cached;
             }
+            if(s.processed.contains(request.requestId()))throw fail(409,"REQUEST_EXPIRED","지난 요청은 다시 실행할 수 없어요. 새로 입력해 주세요.");
+            if(s.processed.size()>=512)throw fail(409,"SESSION_EXPIRED","대화 상대를 다시 선택해 주세요.");
             if(s.busy || System.currentTimeMillis()-lastTurn.getOrDefault(me,0L)<700) throw fail(429,"CHAT_BUSY","답을 듣고 다시 말해 주세요.");
             s.busy=true;s.touched=System.currentTimeMillis();lastTurn.put(me,s.touched);
         }
@@ -138,8 +142,11 @@ public class AgentConversation {
             var pair=validate(me,s.agent);current(me,s,pair);
             String body=text.replaceFirst("^\\s*@?"+java.util.regex.Pattern.quote(pair[1].name())+"(?:아|야|님)?(?=$|[\\s,!?~.:])","").strip();
             var meaning=AgentConversationIntent.of(body);boolean polite=!turns.relation(s.agent,me,false).tone().equals("casual");
+            boolean grounded=knowledge.supports(body);
+            String trust="none",source="prepared";
             String reply;
-            if(body.isBlank() || !meaning.intent().equals("CHAT")) reply=AgentConversationIntent.prepared(meaning,polite,s.variant++);
+            if(grounded)reply="";
+            else if(body.isBlank() || !meaning.intent().equals("CHAT")) reply=AgentConversationIntent.prepared(meaning,polite,s.variant++);
             else {
                 if(System.currentTimeMillis()<modelBackoffUntil || !modelSlot.tryAcquire()) throw fail(503,"MODEL_BUSY","잠시 뒤 다시 얘기해 주세요.");
                 AgentConversationModel.Answer answer;
@@ -156,12 +163,29 @@ public class AgentConversation {
             }
             reply=Island.cleanConversationText(reply);
             pair=validate(me,s.agent);current(me,s,pair);
+            if(grounded){
+                synchronized(this){current(me,s,pair);if(knowledge.mutates(body))s.processed.add(request.requestId());}
+                UUID event=UUID.nameUUIDFromBytes((me+":"+s.id+":"+request.requestId()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                var answer=knowledge.answer(s.agent,me,event,body,polite,persona(s.agent),s.variant++,pair[1].place(),()->current(me,s,validate(me,s.agent)));
+                reply=Island.cleanConversationText(answer.reply());
+                meaning=new AgentConversationIntent.Meaning(answer.intent(),"none","none","UNDERSTOOD");
+                trust=answer.trust();source=answer.source();by="grounded-prepared";
+                pair=validate(me,s.agent);current(me,s,pair);
+            }
             synchronized(this) {
                 current(me,s,pair);
+                if(grounded){
+                    if(Set.of("MEMORY_WRITE","MEMORY_FORGET","MEMORY_CORRECT").contains(meaning.intent())){
+                        s.recent.clear();s.replies.entrySet().removeIf(e->"grounded-prepared".equals(e.getValue().get("by")));
+                    }
+                }
                 if(!island.conversationExchange(pair[0],pair[1],request.requestId(),text,reply))throw fail(409,"SESSION_EXPIRED","대화 상대를 다시 선택해 주세요.");
-                s.recent.add("상대: "+body);s.recent.add("나: "+reply);while(s.recent.size()>8)s.recent.removeFirst();
-                Map<String,Object> result=Map.ofEntries(Map.entry("contract","agent-conversation-v1"),Map.entry("sessionId",s.id),Map.entry("requestId",request.requestId()),Map.entry("targetId",s.agent),Map.entry("text",text),Map.entry("reply",reply),Map.entry("intent",meaning.intent()),Map.entry("role",meaning.role()),Map.entry("activity",meaning.activity()),Map.entry("state",meaning.state()),Map.entry("by",by),Map.entry("latencyMs",System.currentTimeMillis()-started));
-                s.replies.put(request.requestId(),result);while(s.replies.size()>20)s.replies.remove(s.replies.keySet().iterator().next());
+                if(!grounded){s.recent.add("상대: "+body);s.recent.add("나: "+reply);while(s.recent.size()>8)s.recent.removeFirst();}
+                Map<String,Object> result=Map.ofEntries(Map.entry("contract","agent-conversation-v1"),Map.entry("sessionId",s.id),Map.entry("requestId",request.requestId()),Map.entry("targetId",s.agent),Map.entry("text",text),Map.entry("reply",reply),Map.entry("intent",meaning.intent()),Map.entry("role",meaning.role()),Map.entry("activity",meaning.activity()),Map.entry("state",meaning.state()),Map.entry("by",by),Map.entry("trust",trust),Map.entry("source",source),Map.entry("latencyMs",System.currentTimeMillis()-started));
+                s.processed.add(request.requestId());
+                // Grounded lookups must be read anew after correction/admin deletion, not replayed from a text cache.
+                if(!grounded)s.replies.put(request.requestId(),result);
+                while(s.replies.size()>20)s.replies.remove(s.replies.keySet().iterator().next());
                 log.info("agent.conversation request={} target={} intent={} by={} ms={}",request.requestId(),s.agent,meaning.intent(),by,System.currentTimeMillis()-started);
                 return result;
             }

@@ -50,6 +50,8 @@ node agents/runner.mjs              # 카드 전부
 AGENT_ONLY=daesan01 node agents/runner.mjs   # 한 명만 (loginId)
 ```
 
+격리 검증용 카드는 `AGENT_CARDS_DIR=<개인 카드 폴더>`로 지정할 수 있다. 기본은 기존 `agents/cards`다. 격리 서버 검증 시 `AGENT_BASE`, `AGENT_ONLY`, `AGENT_MAX`, 격리 계정 비밀번호도 명시해 운영 계정과 섞이지 않게 한다. 대화의 현재 활동은 유효한 lease 토큰이 붙은 최신 heartbeat만 사용한다. 상세 계약·검증은 [공통 대화 문서](../docs/agents/common-conversation.md)를 참조한다.
+
 - 계정이 없으면 회원가입하고, 외모는 처음 캐릭터 만들기와 같은 API로 카드 값을 넣는다.
 - 끄기: Ctrl+C (섬에 `bye` 를 보내고 나감).
 

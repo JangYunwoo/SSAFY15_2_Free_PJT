@@ -39,7 +39,7 @@ export default function AgentConversation({ engine }) {
           else if(!e.shiftKey && document.activeElement===last){e.preventDefault();first?.focus();}
         }
       }}>
-      <header><div><h2 id="agent-conversation-title">{conversation.name} <small>AI</small></h2><p>같은 공간의 가까운 사람들에게 공개되는 대화예요.</p></div>
+      <header><div><h2 id="agent-conversation-title">{conversation.name} <small>AI</small></h2><p>같은 공간의 가까운 사람들에게 공개되는 대화예요.</p><p>직접 알려준 이름·호칭·취향을 기억해요. “내 기억 지워줘”로 삭제할 수 있어요.</p></div>
         <button onClick={async()=>{try{setTargets(await engine.nearbyAgents());setError('');}catch(e){setError(e.message);}}}>상대 변경</button>
         <button onClick={close} aria-label="대화 닫기">×</button></header>
       {targets && <div className="agent-conversation-targets"><button onClick={()=>setTargets(null)}>목록 닫기</button>{targets.map(t=><button key={t.playerId} onClick={()=>{setTargets(null);engine.openAgentConversation(t.playerId);}}>{t.name} · AI</button>)}{!targets.length&&<p>가까운 AI 캐릭터가 없어요.</p>}</div>}

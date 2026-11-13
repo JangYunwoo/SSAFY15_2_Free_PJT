@@ -15,6 +15,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.ContextConfiguration;
 import com.ssafy.seoulisland.support.*;
+import com.ssafy.seoulisland.island.Island;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Opt-in owned local QA fixture. Real server, auth, WebSockets and plan-worker/Ollama path. */
@@ -27,11 +28,13 @@ import tools.jackson.databind.json.JsonMapper;
 @EnabledIfEnvironmentVariable(named="CONVERSATION_PLAYGROUND",matches="1")
 class AgentConversationPlaygroundTest {
     @Autowired JdbcTemplate jdbc;
+    @Autowired Island island;
     @Value("${local.server.port}") int port;
     final JsonMapper json=JsonMapper.builder().build();
     final HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
     final List<WebSocket> sockets=new ArrayList<>();
     volatile boolean running=true;
+    volatile Path qaDir;
     final Map<String,String> workerHeaders=Map.of("X-Worker-Id","conversation-fixture","X-Worker-Secret","local-fixture-not-production-secret","X-Relay-Id","conversation-local-fixture");
     Map<String,Object> account(String login,String name) {
         ApiClient api=new ApiClient(port);
@@ -56,26 +59,67 @@ class AgentConversationPlaygroundTest {
             Map<String,Object> payload=new LinkedHashMap<>();
             for(String key:List.of("model","messages","format","options","keep_alive"))if(job.body().containsKey(key))payload.put(key,job.body().get(key));
             payload.put("think",false);payload.put("stream",false);
+            payload.put("keep_alive",job.body().getOrDefault("keepAlive","10m"));
+            String loaded="unknown";
+            try{
+                var ps=http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:11434/api/ps")).timeout(Duration.ofSeconds(3)).GET().build(),HttpResponse.BodyHandlers.ofString());
+                loaded="no";for(var item:json.readTree(ps.body()).path("models"))if("qwen3:8b".equals(item.path("name").asString()))loaded="yes";
+            }catch(Exception ignored){}
+            long start=System.nanoTime();
             var response=http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:11434/api/chat")).timeout(Duration.ofSeconds(30)).header("Content-Type","application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload))).build(),HttpResponse.BodyHandlers.ofString());
             String content=json.readTree(response.body()).path("message").path("content").asString();
+            var metrics=json.readTree(response.body());
+            Files.writeString(qaDir.resolve("model-metrics.jsonl"),json.writeValueAsString(Map.of("httpMs",(System.nanoTime()-start)/1_000_000,
+                    "loadMs",metrics.path("load_duration").asLong(0)/1_000_000,"totalMs",metrics.path("total_duration").asLong(0)/1_000_000,"wasLoadedBefore",loaded,"at",System.currentTimeMillis()))+"\n",StandardOpenOption.CREATE,StandardOpenOption.APPEND);
             api.sendWithHeaders("POST","/api/internal/v1/npc-llm/"+job.body().get("jobId")+"/complete",Map.of("content",content),workerHeaders);
         } catch(Exception error) {if(running)System.out.println("CONVERSATION_FIXTURE_WORKER "+error.getClass().getSimpleName());}
     }
-    @Test @org.junit.jupiter.api.Timeout(value=20,unit=TimeUnit.MINUTES)
+    @Test @org.junit.jupiter.api.Timeout(value=40,unit=TimeUnit.MINUTES)
     void ownedBrowserFixture() throws Exception {
-        Path dir=Path.of(System.getenv("CONVERSATION_QA_DIR"));Files.createDirectories(dir);
-        var u=account("convfixtureuser","대화검증자");
+        Path dir=Path.of(System.getenv("CONVERSATION_QA_DIR"));Files.createDirectories(dir);qaDir=dir;
+        var u=account("convfixtureuser","대화검증자");var v=account("convfixtureuser2","대화검증둘");
         var a=account("convfixturea","다온");var b=account("convfixtureb","누리");
         // Connect as normal members, then use the supported live card registration path.
         resident(a,0,0);resident(b,2,0);Thread.sleep(1000);
-        for(var user:List.of(a,b))jdbc.update("INSERT INTO agent_cards(login_id,nickname,card) VALUES (?,?,CAST(? AS jsonb))",user.get("login"),user.get("name"),"{\"summary\":\"차분하고 친근함\",\"speech\":\"짧고 깔끔한 말투\"}");
+        Path cards=dir.resolve("cards");Files.createDirectories(cards);
+        for(var user:List.of(a,b)){
+            String card=json.writeValueAsString(Map.of("loginId",user.get("login"),"nickname",user.get("name"),"gender","m",
+                    "look",Map.of("skin","#e7ab7c","hair","#452e2c","shirt","#aaccdd","pants","#334466"),"spot",Map.of("x",user==a?0:2,"z",0),
+                    "summary",user==a?"차분함":"밝고 친근함","speech",user==a?"짧고 깔끔한 말투":"친근하고 따뜻한 말투","likes",List.of("fishing")));
+            jdbc.update("INSERT INTO agent_cards(login_id,nickname,card) VALUES (?,?,CAST(? AS jsonb))",user.get("login"),user.get("name"),card);
+            Files.writeString(cards.resolve(user.get("login")+".json"),card);
+        }
         Thread worker=new Thread(this::worker,"conversation-local-fixture-worker");worker.setDaemon(true);worker.start();
-        var ready=Map.of("port",port,"login",u.get("login"),"password","testpassword1","agents",List.of(Map.of("id",a.get("id"),"name",a.get("name")),Map.of("id",b.get("id"),"name",b.get("name"))));
+        var ready=Map.of("port",port,"login",u.get("login"),"otherLogin",v.get("login"),"password","testpassword1","agents",List.of(Map.of("id",a.get("id"),"name",a.get("name")),Map.of("id",b.get("id"),"name",b.get("name"))));
         Files.writeString(dir.resolve("ready.json"),json.writeValueAsString(ready));
         try {
-            long until=System.currentTimeMillis()+15*60_000;
-            while(System.currentTimeMillis()<until && !Files.exists(dir.resolve("stop")))Thread.sleep(250);
+            long seconds=Math.max(60,Math.min(1800,Long.parseLong(System.getenv().getOrDefault("CONVERSATION_QA_SECONDS","900"))));
+            long until=System.currentTimeMillis()+seconds*1000;
+            long nextBeat=0;String lastActivity="";
+            while(System.currentTimeMillis()<until && !Files.exists(dir.resolve("stop"))){
+                String activity=Files.exists(dir.resolve("activity"))?Files.readString(dir.resolve("activity")).strip():"fishing";
+                if("runner".equals(activity)){
+                    if(!"runner".equals(lastActivity)){
+                        for(var s:sockets)s.sendClose(WebSocket.NORMAL_CLOSURE,"real runner takeover");
+                        for(var agent:List.of(a,b))jdbc.update("UPDATE agent_leases SET expires_at=now()-interval '1 second' WHERE player_id=? AND holder='conversation-qa'",UUID.fromString(agent.get("id").toString()));
+                        lastActivity="runner";
+                    }
+                    var positions=island.conversationResidents().stream().filter(r->r.playerId().toString().equals(a.get("id").toString())||r.playerId().toString().equals(b.get("id").toString()))
+                            .map(r->Map.of("id",r.playerId(),"name",r.name(),"x",r.x(),"z",r.z(),"place",r.place())).toList();
+                    Files.writeString(dir.resolve("positions.json"),json.writeValueAsString(positions));Thread.sleep(250);continue;
+                }
+                if(!Set.of("fishing","explore","idle").contains(activity))activity="idle";
+                if(System.currentTimeMillis()>nextBeat || !activity.equals(lastActivity)){
+                    for(var agent:List.of(a,b)){
+                        var api=new ApiClient(port);String cookie=agent.get("cookie").toString();
+                        var lease=api.send("POST","/api/v1/agent/lease",Map.of("holder","conversation-qa","ttlSeconds",600),cookie);
+                        api.send("POST","/api/v1/agent/heartbeat",Map.of("activity",activity,"state",activity.equals("fishing")?"fishing":"free","place","world","fencingToken",lease.body().get("token")),cookie);
+                    }
+                    nextBeat=System.currentTimeMillis()+30_000;lastActivity=activity;
+                }
+                Thread.sleep(250);
+            }
         } finally {
             running=false;for(var s:sockets)s.sendClose(WebSocket.NORMAL_CLOSURE,"fixture done");worker.interrupt();
             Files.deleteIfExists(dir.resolve("ready.json"));

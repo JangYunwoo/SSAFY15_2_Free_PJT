@@ -50,6 +50,11 @@ export function safeActivity(activity) {
   return ID.test(a) ? a : 'unknown';
 }
 
+/** A changed main activity/state needs an immediate observation, independently of movement. */
+export function activityBeatKey({tracker,life,away=false}) {
+  return `${tracker?.current?.activity ?? 'idle'}:${life?.state ?? 'free'}:${away}`;
+}
+
 /** 서버가 받는 행동 출처 (AgentEvaluation.SOURCES · ck_agent_action_source). 밖의 값은 400 으로 기록이 통째로 버려진다 */
 export const ACTION_SOURCES = Object.freeze(new Set(['rule', 'ai', 'plan', 'admin', 'goal', 'quest', 'together', 'story', 'social', 'recovery']));
 /** 스케줄러 출처 → 서버 출처. 필수 활동(required)은 서버가 정한 계획이라 plan, 모르는 값은 rule */
@@ -259,7 +264,7 @@ export function travelOf(wander) {
 }
 
 /** 서버에 보내는 1분 상태. 상태 글자는 서버 형식([a-zA-Z][a-zA-Z0-9_]{0,19})에 맞춘다 */
-export function heartbeatOf({ tracker, life, wander, away = false, online = true, forced = false, waiting = null, coins = null }) {
+export function heartbeatOf({ tracker, life, wander, away = false, online = true, forced = false, waiting = null, coins = null, fencingToken=null }) {
   const state = !online ? 'offline' : away ? 'away' : String(life?.state ?? 'free').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 20) || 'free';
   const body = {
     activity: tracker?.current?.activity ?? 'idle',
@@ -271,6 +276,7 @@ export function heartbeatOf({ tracker, life, wander, away = false, online = true
     forced: !!forced,
   };
   if (waiting && ID.test(waiting)) body.waiting = waiting;
+  if(Number.isSafeInteger(fencingToken) && fencingToken>0)body.fencingToken=fencingToken;
   Object.assign(body, travelOf(wander));
   if (Number.isFinite(coins)) body.beliefCoins = coins;
   if (Number.isFinite(life?.fish)) body.beliefFish = life.fish;

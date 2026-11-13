@@ -60,7 +60,9 @@ export class AgentConversationClient {
       this.failedTurn=null;
       this.update({ ...s, lines: [...lines, { id: `${requestId}:reply`, mine: false, text: r.reply, by: r.by }].slice(-40), pending: false, error:null, retryText:null }); return true;
     } catch (e) {
+      if(e.code==='REQUEST_EXPIRED' && token===this.epoch && owner===this.account())this.failedTurn=null;
       if (token === this.epoch && owner === this.account()) this.update({ ...s, lines, pending: false, error: e.message, retryText:text,
+        ...(e.code==='REQUEST_EXPIRED'?{retryText:null}:{}),
         ...(['SESSION_EXPIRED','AGENT_NOT_NEAR','NOT_ON_ISLAND','AGENT_NOT_FOUND','CHAT_NOT_ALLOWED','SPACE_NOT_ALLOWED'].includes(e.code) ? { sessionId: null } : {}) });
       return false;
     }

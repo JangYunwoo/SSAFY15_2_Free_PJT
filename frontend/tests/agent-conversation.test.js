@@ -81,3 +81,12 @@ test('loss of target invalidates pending reply and closes its server session',as
   assert.equal(f.client.state.sessionId,null);assert.ok(f.client.state.error);await tick();
   assert.ok(f.requests.some(r=>r.path.endsWith('/close')&&r.body.sessionId==='sa'));
 });
+
+test('expired mutation attempt cannot be retried as an old request after correction or deletion',async()=>{
+  const f=fixture(),o=f.client.open('a');await tick();f.requests[0].resolve({sessionId:'sa',name:'A'});await o;
+  const sent=f.client.send('remember');const old=f.requests[1].body.requestId;
+  f.requests[1].reject(Object.assign(new Error('enter again'),{code:'REQUEST_EXPIRED'}));await sent;
+  assert.equal(f.client.state.retryText,null);
+  const fresh=f.client.send('remember');assert.notEqual(f.requests[2].body.requestId,old);
+  f.requests[2].resolve({sessionId:'sa',reply:'ok'});await fresh;
+});

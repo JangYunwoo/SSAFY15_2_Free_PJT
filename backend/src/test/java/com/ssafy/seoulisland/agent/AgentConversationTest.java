@@ -19,6 +19,7 @@ class AgentConversationTest {
     final AgentAccounts accounts=mock(AgentAccounts.class);
     final AgentChatTurns turns=mock(AgentChatTurns.class);
     final AgentConversationModel model=mock(AgentConversationModel.class);
+    final AgentConversationKnowledge knowledge=mock(AgentConversationKnowledge.class);
     final PropertyVisits visits=mock(PropertyVisits.class);
     final AtomicReference<List<ConversationResident>> present=new AtomicReference<>();
     AgentConversation service;
@@ -31,13 +32,13 @@ class AgentConversationTest {
         when(accounts.isAgent(any())).thenAnswer(i -> Set.of(a,b).contains(i.getArgument(0)));
         when(accounts.agentIdsAmong(any())).thenReturn(Set.of(a,b));
         when(turns.relation(any(),any(),anyBoolean())).thenReturn(new AgentChatTurns.Relation("stranger","polite"));
-        service=new AgentConversation(island,accounts,turns,visits,model,mock(JdbcClient.class),JsonMapper.builder().build());
+        service=new AgentConversation(island,accounts,turns,visits,model,mock(JdbcClient.class),JsonMapper.builder().build(),knowledge);
     }
     UUID open(UUID user,UUID agent){return (UUID)service.open(user,new AgentConversation.Open(agent)).get("sessionId");}
     void useModelFixture() {
         var db=mock(JdbcClient.class,RETURNS_DEEP_STUBS);
         when(db.sql(anyString()).param(any()).query(String.class).optional()).thenReturn(Optional.of("{}"));
-        service=new AgentConversation(island,accounts,turns,visits,model,db,JsonMapper.builder().build());
+        service=new AgentConversation(island,accounts,turns,visits,model,db,JsonMapper.builder().build(),knowledge);
     }
     @Test void recentContextBelongsOnlyToItsUserAndTarget() throws Exception {
         useModelFixture();UUID first=open(u,a),other=open(v,a);
@@ -108,7 +109,7 @@ class AgentConversationTest {
         // No DB access is needed for a missing card; mock the fluent query used for persona.
         var db=mock(JdbcClient.class,RETURNS_DEEP_STUBS);
         when(db.sql(anyString()).param(any()).query(String.class).optional()).thenReturn(Optional.of("{}"));
-        service=new AgentConversation(island,accounts,turns,visits,model,db,JsonMapper.builder().build());
+        service=new AgentConversation(island,accounts,turns,visits,model,db,JsonMapper.builder().build(),knowledge);
         CountDownLatch entered=new CountDownLatch(1),release=new CountDownLatch(1);
         when(model.answer(anyString(),anyString(),anyList(),anyBoolean())).thenAnswer(i -> {entered.countDown();release.await(3,TimeUnit.SECONDS);return new AgentConversationModel.Answer("그 생각도 괜찮네요.","CHAT",null);});
         UUID s=open(u,a);ExecutorService executor=Executors.newSingleThreadExecutor();
@@ -128,5 +129,23 @@ class AgentConversationTest {
         for(String line:List.of("지금 뭐해?","네 집은 어디에 있어?"))assertThat(AgentConversationIntent.of(line).intent()).isEqualTo("UNSUPPORTED");
         assertThat(AgentConversationIntent.of("같이 낚시하자").activity()).isEqualTo("fishing");
         assertThat(AgentConversationIntent.of("내 집으로 가자").intent()).isEqualTo("DESTINATION");
+    }
+    @Test void blockedKnowledgeDoesNotBlockOtherUsersAndRechecksSessionBeforeWriting() throws Exception {
+        useModelFixture();CountDownLatch entered=new CountDownLatch(1),release=new CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger writes=new java.util.concurrent.atomic.AtomicInteger();
+        when(knowledge.supports(anyString())).thenReturn(true);when(knowledge.mutates(anyString())).thenReturn(true);
+        when(knowledge.answer(any(),any(),any(),anyString(),anyBoolean(),anyString(),anyInt(),anyString(),any())).thenAnswer(call->{
+            entered.countDown();release.await(3,TimeUnit.SECONDS);
+            ((Runnable)call.getArgument(8)).run();writes.incrementAndGet();
+            return new AgentConversationKnowledge.Answer("기억했어요.","MEMORY_WRITE","claim","user_statement");
+        });
+        UUID s=open(u,a);ExecutorService executor=Executors.newSingleThreadExecutor();
+        try {
+            Future<?> pending=executor.submit(()->service.turn(u,new AgentConversation.Turn(s,UUID.randomUUID(),"내 이름은 다영이야")));
+            assertThat(entered.await(2,TimeUnit.SECONDS)).isTrue();
+            org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(1),()->open(v,b));
+            open(u,b);release.countDown();assertThatThrownBy(pending::get).hasCauseInstanceOf(com.ssafy.seoulisland.mvp.ApiProblem.class);
+            assertThat(writes).hasValue(0);verify(island,never()).conversationExchange(any(),any(),any(),any(),any());
+        } finally {release.countDown();executor.shutdownNow();}
     }
 }

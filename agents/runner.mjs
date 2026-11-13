@@ -48,7 +48,7 @@ import { Routine } from './routine.mjs';
 import { dutyFrom, homeWaitMs, leaveReason } from './duty.mjs';
 import { clearAutomaticAway, continuousActivityAllowed, continuousActivityFor } from './continuous-activity.mjs';
 import { applyRosterStops, loginForDuty, rosterPlan, singleFlight } from './runner-roster.mjs';
-import { ActionTracker, StallDetector, dedupeControl, heartbeatOf } from './telemetry.mjs';
+import { ActionTracker, StallDetector, dedupeControl, heartbeatOf, activityBeatKey } from './telemetry.mjs';
 import { TramRider } from './tram.mjs';
 import { Construction } from './construction.mjs';
 import { BattleResident } from './battle.mjs';
@@ -550,6 +550,8 @@ class Agent {
           this.meetups?.tick(this.who).catch((error) => log(this.who, `같이놀기 오류: ${error.message}`));
           this.rides?.tick(this.who);
           if (w.place !== this.beatPlace) { this.beatPlace = w.place; this.placeBeat(); } // 장소가 바뀌면 상태 보고를 바로
+          const activityKey=activityBeatKey({tracker:this.tracker,life:this.life,away:this.away});
+          if(activityKey!==this.beatActivity){this.beatActivity=activityKey;this.placeBeat();}
           const stuckNow = w.stuck?.reason ?? null;
           if (stuckNow !== this.beatStuck) { // 막힘이 생기거나 풀리면 상태 보고를 바로 (서버도 20초 간격 예외)
             this.beatStuck = stuckNow;
@@ -812,10 +814,11 @@ class Agent {
   /** 장소가 바뀐 상태 보고 (서버는 장소가 바뀐 보고는 20초 안이어도 남긴다) */
   placeBeat() {
     if (!this.csrf || !this.online) return;
+    if(this.leaseLost || this.lease?.usable?.()===false)return;
     // 쓰기가 막힌 동안은 보내지 않는다: 1분 상태 보고가 그때의 최신 장소를 대신 보낸다 (최신 상태만 의미가 있는 보고)
     if (this.gate.writeBlocked()) { this.httpStats.coalesced('POST', '/api/v1/agent/heartbeat'); return; }
     const body = heartbeatOf({ tracker: this.tracker, life: this.life, wander: this.wander, away: this.away, online: this.online,
-      forced: this.tracker.current?.source === 'admin', coins: this.farm.coins, waiting: this.life.waiting });
+      forced: this.tracker.current?.source === 'admin', coins: this.farm.coins, waiting: this.life.waiting,fencingToken:this.lease?.fencingToken?.() });
     this.http('POST', '/api/v1/agent/heartbeat', body).catch(() => null);
   }
 
@@ -834,13 +837,16 @@ class Agent {
       try {
         if (this.csrf && this.online) {
           // lease 갱신: 다른 실행기에 넘어갔으면(인계) 이 실행기는 섬에서 나가 움직이지 않는다
-          if (!(await this.lease.renew()) && !this.leaseLost) {
+          if (!(await this.lease.renew())) {
+            if(!this.leaseLost){
             this.leaseLost = true;
             log(this.who, 'lease 없음: 다른 실행기가 움직이는 중 — 섬에서 나감');
             if (this.ws?.readyState === WebSocket.OPEN) { this.ws.send(JSON.stringify({ t: 'bye' })); this.ws.close(); }
+            }
+            await sleep(5000);continue;
           }
           const body = heartbeatOf({ tracker: this.tracker, life: this.life, wander: this.wander, away: this.away,
-            online: this.online, forced: this.tracker.current?.source === 'admin', coins: this.farm.coins, waiting: this.life.waiting });
+            online: this.online, forced: this.tracker.current?.source === 'admin', coins: this.farm.coins, waiting: this.life.waiting,fencingToken:this.lease.fencingToken() });
           if (this.stall.observe({ state: body.state, progress: body.progress, x: body.x ?? 0, z: body.z ?? 0, waiting: body.waiting })) {
             log(this.who, `멈춤 감지: ${body.state} (${body.activity}) 진행 없음 → 멈춤 풀기`);
             this.life.recoverStall(`${body.state}:${body.activity}`);
@@ -1048,7 +1054,7 @@ async function main() {
   if (!password || password.length < 8) throw new Error('AGENT_PASSWORD (8자 이상) 를 환경변수나 agents/.env 에 넣어 주세요');
   const only = (process.env.AGENT_ONLY || '').split(',').map((s) => s.trim()).filter(Boolean);
   const config = existsSync(join(HERE, 'config.json')) ? JSON.parse(readFileSync(join(HERE, 'config.json'), 'utf8')) : {};
-  const allCards = loadCards(join(HERE, 'cards'));
+  const allCards = loadCards(process.env.AGENT_CARDS_DIR || join(HERE, 'cards'));
   const cards = allCards.filter((c) => !only.length || only.includes(c.loginId));
   const residentCount = seaFishingResidentCount(config, process.env.AGENT_SEA_FISHING_RESIDENTS);
   const seaFishingResidents = seaFishingResidentLogins(cards, residentCount);
