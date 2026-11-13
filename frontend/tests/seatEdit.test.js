@@ -6,6 +6,11 @@ import { fitBody, equipMyVehicle, setMyVehicleAppearance } from '../src/game/myV
 import { Car } from '../src/game/car.js';
 import { RemoteCar, ModelCache } from '../src/game/remoteCars.js';
 import { passengerSeat } from '../src/game/rideAlong.js';
+import { registerHooks } from 'node:module';
+// Isolate the unrelated water-taxi world module, as riderHidden.test.js does under Node.
+const boat = `data:text/javascript,import { Group } from '${import.meta.resolve('three')}'; export const makeTaxiBoat = () => new Group();`;
+registerHooks({ resolve: (spec, ctx, next) => spec === './watertaxi.js' && ctx.parentURL?.endsWith('/others.js') ? { url: boat, shortCircuit: true } : next(spec, ctx) });
+const { Others } = await import('../src/game/others.js');
 import { readAppView, normalizeVehicleAppearance } from '../src/game/vehicleAppearance.js';
 
 const seat = { schemaVersion: 1, position: [0, 0, 0], yawDegrees: 0, avatarScale: 1 };
@@ -140,4 +145,31 @@ test('late-joining seated avatars use captured standing hip and height instead o
   assert.equal(avatar.root.position.y + .8, -.5); // bottom anchor, measured hip .8
   assert.deepEqual(avatar.lodProxy.position.toArray(), avatar.root.position.toArray());
   assert.deepEqual(avatar.lodProxy.scale.toArray(), avatar.root.scale.toArray());
+});
+test('the actual remote update applies a distant driver seat to its FAR proxy, leaving passengers unchanged', () => {
+  const scene = new THREE.Scene(), world = { scene, groundY: () => 0 };
+  const others = new Others(world, null, { where: () => '' });
+  const root = new THREE.Group(), proxy = new THREE.Group(); root.position.x = 70;
+  const shape = new THREE.Mesh(new THREE.BoxGeometry(1, 1.7, 1)); shape.position.y = .85; root.add(shape); scene.add(root, proxy);
+  const av = { root, lodProxy: proxy, lodParts: [shape], lodPartVisibility: [true], setRiderHidden() {}, headTopY: () => 1.7, hipHeight: () => .5 };
+  registerSeatAvatar(av);
+  const car = new RemoteCar(scene, new ModelCache());
+  car.modelId = 'far-seat'; car.body = new THREE.Mesh(new THREE.BoxGeometry(2, 1, 4)); car.root.add(car.body);
+  car.app = { appearance: { seat: { ...seat, position: [.3, 1.2, .2], avatarScale: .5 } } };
+  const resident = { id: 'far', av, car, place: 'world', anim: 'sit', name: 'fixture', tag: { label: {}, zzz: {} } };
+  others.list.set('far', resident); others.listT = 1;
+  const pose = { x: 70, y: 0, z: 0, yaw: .5, c: { x: 70, z: 0, h: .5, d: true } };
+  others.sample = () => pose;
+  for (const method of ['renderNameTag', 'styleTitle', 'placeTag', 'fishFor', 'boatFor']) others[method] = () => {};
+  others.update(.016, 0, new THREE.PerspectiveCamera(), { show: true, me: { x: 0, y: 0, z: 0 } });
+  const expected = car.root.localToWorld(seatAnchor(car.body, car.app.appearance.seat));
+  assert.equal(proxy.visible, true);
+  assert.ok(Math.abs(proxy.position.x - expected.x) < 1e-9);
+  assert.ok(Math.abs(proxy.position.z - expected.z) < 1e-9);
+  assert.ok(Math.abs(proxy.position.y + .5 * proxy.scale.y - expected.y) < 1e-9);
+  resident.on = 'another-driver';
+  others.update(.016, 0, new THREE.PerspectiveCamera(), { show: true, me: { x: 0, y: 0, z: 0 } });
+  assert.equal(proxy.visible, false);
+  assert.equal(root.position.x, pose.x);
+  assert.equal(root.position.z, pose.z);
 });

@@ -405,6 +405,11 @@ export class Others {
           root.position.y += r.av.emotePose(animationDt || dt, t, em) * root.scale.x;
         }
       }
+      // FAR skips full avatar animation, but its proxy still needs the same visual driver anchor.
+      if (root.visible && lod === REMOTE_LOD.FAR && drivingCar && !r.on && r.car.modelId) {
+        const { top, hip } = sizeOf(r.av);
+        applySeat(r.av, r.car, r.car.app?.appearance?.seat, { hip, height: top });
+      }
       r.tag.zzz.hidden = !r.away;
       this.fishFor(r, root.visible && r.anim === 'fish' && !drivingCar && !r.on, s, t, now);
       const showPlace = fishShowPlace(r.place); // 섬 · 배 · 집 안 (집에서 나가거나 들어가면 내림)
