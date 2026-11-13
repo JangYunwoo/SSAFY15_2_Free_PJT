@@ -272,7 +272,8 @@ test('재시작 뒤: 서버 실행 상태가 없거나 형식이 틀려도 죽�
   }
 });
 
-test('운전면허 진행이 머리 위 상태로 보인다 (작업지시 4번): 첫 시도는 연습 → 시험 → 합격, 떨어진 뒤엔 재도전 → 불합격', async () => {
+test('운전면허 결과는 합격·불합격 모두 60초 뒤 지우고 이전 타이머는 재도전을 지우지 않는다', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const { StoryOrchestrator } = await import('../story-orchestrator.mjs');
   const make = (passOk) => {
     const statuses = [];
@@ -293,10 +294,35 @@ test('운전면허 진행이 머리 위 상태로 보인다 (작업지시 4번):
   const r = await pass.o.license({}, () => {});
   assert.equal(r.summary, '운전면허 합격');
   assert.deepEqual(pass.statuses.slice(0, 3), ['license_training', 'license_testing', 'license_done']);
+  t.mock.timers.tick(59_999);
+  assert.equal(pass.statuses.at(-1), 'license_done');
+  t.mock.timers.tick(1);
+  assert.equal(pass.statuses.at(-1), '');
   const fail = make(false);
   await fail.o.license({}, () => {});
+  t.mock.timers.tick(30_000);
   await fail.o.license({}, () => {});
   assert.deepEqual(fail.statuses, ['license_training', 'license_testing', 'license_failed', 'license_retry', 'license_testing', 'license_failed']);
+  t.mock.timers.tick(30_000);
+  assert.equal(fail.statuses.at(-1), 'license_failed', '이전 시험의 타이머는 새 결과를 지우지 않는다');
+  t.mock.timers.tick(29_999);
+  assert.equal(fail.statuses.at(-1), 'license_failed');
+  t.mock.timers.tick(1);
+  assert.equal(fail.statuses.at(-1), '');
+
+  const retry = make(false);
+  await retry.o.license({}, () => {});
+  t.mock.timers.tick(30_000);
+  let resume;
+  const waiting = new Promise(resolve => { resume = resolve; });
+  retry.o.sleep = async () => waiting;
+  const attempt = retry.o.license({}, () => {});
+  await Promise.resolve();
+  assert.equal(retry.statuses.at(-1), 'license_retry');
+  t.mock.timers.tick(30_000);
+  assert.equal(retry.statuses.at(-1), 'license_retry', '이전 시험의 타이머는 진행 중인 재도전을 지우지 않는다');
+  resume();
+  await attempt;
 });
 
 // 2026-11-13: 예전엔 모서리 넷을 찍으며 3초마다 내렸다 타서, 보는 사람에겐 차가 깜빡이다 바로 합격으로 보였다
