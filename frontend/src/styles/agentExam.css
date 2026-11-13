@@ -1,0 +1,5 @@
+.agent-exam-hud { position: absolute; right: 16px; top: 135px; z-index: 12; width: min(260px, calc(100vw - 32px)); padding: 12px; border-radius: 14px; background: rgba(255, 253, 245, .96); color: #293544; box-shadow: 0 3px 14px #18273624; pointer-events: auto; }
+.agent-exam-hud label, .agent-exam-hud div { display: grid; gap: 7px; }
+.agent-exam-hud select { min-width: 0; width: 100%; padding: 7px; border: 1px solid #c6d3d9; border-radius: 8px; background: white; color: inherit; font: inherit; }
+.agent-exam-hud div { margin-top: 10px; }
+.agent-exam-hud small { color: #a33d2a; }

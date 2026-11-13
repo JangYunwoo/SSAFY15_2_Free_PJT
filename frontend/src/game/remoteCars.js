@@ -210,10 +210,14 @@ export class RemoteCar {
     if (!vehicleAssetId || vehicleAssetId !== this.vehicleId) return false;
     const next = readAppView(app);
     if (!next || (this.app && next.revision <= this.app.revision)) return false;
+    const previousColor = this.app?.appearance?.paint?.primary ?? DEFAULT_CAR_COLOR;
     this.app = next;
+    if (this.lastV) this.lastV = { ...this.lastV, app };
     if (this.modelId) {
       applyVehicleAppearance(this.body, next.appearance);
       showTemplateWheels(this.wheels, applyWheelChoice(this.body, wheelsOf(next.appearance)).templateWheels);
+    } else if (!this.rental && !this.drawn && previousColor !== (next.appearance?.paint?.primary ?? DEFAULT_CAR_COLOR)) {
+      this.useDefault(this.tpl);
     }
     return true;
   }
@@ -222,7 +226,8 @@ export class RemoteCar {
   //  주인이 장착한 꾸미기 색(tpl.look)이 있으면 그 차체색·보조색·마감, 없으면 주인 화면과 같은 기본색
   useDefault(tpl) {
     const { bodyClass, grade, realModel } = chassisOf(tpl), look = readLook(tpl?.look);
-    this.swapBody(look ? buildChassisColoredBody(bodyClass, grade, look, realModel) : makeChassisBody(bodyClass, DEFAULT_CAR_COLOR, { grade, realModel }));
+    const color = this.app?.appearance?.paint?.primary ?? DEFAULT_CAR_COLOR;
+    this.swapBody(look ? buildChassisColoredBody(bodyClass, grade, look, realModel) : makeChassisBody(bodyClass, color, { grade, realModel }));
     const a = chassisTemplate(bodyClass, DEFAULT_TEMPLATE, grade, realModel).attachment;
     this.setWheels(a.wheels, a.wheelRadius, a.hub);
     if (look?.art) this.artReady = this.useArt(bodyClass, grade, look, this.token, realModel);

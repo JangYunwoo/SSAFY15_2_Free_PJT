@@ -157,7 +157,9 @@ const OVER_K = 1.08, KNIT_K = 1.13;
 const topHem = (it) => it?.len ?? -0.12;
 // 목까지 지퍼를 잠근 아우터 (숏패딩 · 크롭 집업 · 싸피 후드): 목 소품은 그 속에 가려져 그리지 않음 (깃 사이로 비치지 않게)
 const CLOSED_NECK = new Set(['puffer', 'zipcrop', 'ssafyhood', 'raincoat']);
-const COVER_HATS = new Set(['fishhood', 'bandana', 'earflapknit', 'knitbeanie', 'cap', 'beanie', 'helmet', 'straw', 'boater', 'beret', 'catbeanie', 'stripecat', 'bunnybeanie', 'bearbeanie', 'bearhood']);
+// 머리 전체를 감싸는 탈 · 털 후드: 양갈래도 모자 속으로 (그리지 않음)
+const FULL_HOODS = new Set(['fishhood', 'ramhood', 'bearfurhood']);
+const COVER_HATS = new Set(['fishhood', 'ramhood', 'bearfurhood', 'bandana', 'earflapknit', 'knitbeanie', 'cap', 'beanie', 'helmet', 'straw', 'boater', 'beret', 'catbeanie', 'stripecat', 'bunnybeanie', 'bearbeanie', 'bearhood']);
 
 // ---------- 공용 지오메트리 ----------
 const GC = {};
@@ -538,6 +540,8 @@ export const HAT_FIT = {
   catbeanie: FUR_BEANIE, stripecat: FUR_BEANIE, bunnybeanie: FUR_BEANIE, bearbeanie: FUR_BEANIE, knitbeanie: FUR_BEANIE, earflapknit: FUR_BEANIE,
   bearhood: { cut: -6.0, r: (y) => hoodR(y), cz: -0.3 }, // 껍질 안쪽 (HOOD.c · 얼굴 앞은 열려 있어 앞머리는 그대로)
   fishhood: { cut: -6.0, r: (y) => fishInnerR(y), cz: -0.2 }, // 물고기 탈: 큰 달걀형 껍질 안쪽 (얼굴 구멍으로 앞머리만 보임)
+  ramhood: { cut: -6.3, r: (y, a) => animalHoodInnerR('ramhood', y, a), cz: -0.3 }, // 양 뿔 · 곰 털 후드: 둥근 껍질 안쪽 (앞은 납작 · 얼굴 구멍으로 앞머리만 보임)
+  bearfurhood: { cut: -6.3, r: (y, a) => animalHoodInnerR('bearfurhood', y, a), cz: -0.3 },
   boater: { cut: 0.26 * 11.3, r: (y) => (y > 0.53 * 11.3 ? 0 : 0.4 * 11.3), cz: 0 }, // 곧은 원통 몸통 · 평평한 윗면 아래
   // 두건: 아랫선 (둘레 각도마다) 위는 몸통 속 · 그 아래 이마 쪽 (정면 ±0.7 ~ 1.3) 은 머리 속으로 (앞머리를 숨김) · 옆 · 뒤는 그대로 두건 아래로
   bandana: { cut: -0.9, r: (y, a = 0) => (y >= BANDANA.edge(a) + 0.15 ? bandanaR(y) - 0.08 : 3.5 + 4 * sstep(0.7, 1.3, Math.abs(a))), cz: -0.2 }, // 정면 → 옆으로 갈수록 덜 넣음
@@ -702,6 +706,94 @@ function fishFinGeo(kind) {
     return g;
   })());
 }
+// 동물 털 후드 (화이트 양 뿔 모자 · 브라운 곰 모자 · 모자 묶음 기준 칸): 머리를 감싸는 둥근 털 껍질 · 앞에 얼굴 구멍 (구멍 아래도 턱 아래까지 감쌈) · 아래는 목에서 열림
+//  c · r: 껍질 가운데 · 반지름 (r[2] = 뒤쪽 앞뒤 반지름) · rf: 앞쪽 앞뒤 반지름 (얼굴 깊이에 맞춰 납작 · 얼굴과 테두리 사이에 빈 공간이 안 보이게)
+//  hole: 앞에서 본 얼굴 구멍 (가운데 높이 cy · 가로 · 세로 반지름 · 얼굴 윤곽에 맞춰 볼까지 다 보임) · y0: 목 쪽 아랫단 · rim: 얼굴 테두리 굵기
+//  uv: 가로 = 둘레 (가운데 = 정면 · 양 끝 = 뒤) · 세로 = 높이 (y0 → 꼭대기) → 그림 PNG 한 장 (painters.js animalHood)
+export const ANIMAL_HOOD = {
+  ramhood: { c: [0, 0.9, -0.3], r: [6.8, 7.4, 6.5], rf: 4.5, hole: { cy: -1.3, rx: 5.15, ry: 4.25 }, y0: -6.3, rim: 0.85 },
+  bearfurhood: { c: [0, 0.9, -0.3], r: [6.7, 7.4, 6.4], rf: 4.5, hole: { cy: -1.25, rx: 5.0, ry: 4.5 }, y0: -6.3, rim: 0.8 },
+};
+export const animalHoodTop = (key) => ANIMAL_HOOD[key].c[1] + ANIMAL_HOOD[key].r[1];
+// 껍질 겉면 점: 둘레 각도 phi (0 = 정면) · 높이 y · 배율 k
+export function animalHoodPoint(key, phi, y, k = 1, out = new THREE.Vector3()) {
+  const { c: [cx, cy, cz], r: [rx, ry, rz], rf } = ANIMAL_HOOD[key], f = Math.sqrt(Math.max(0, 1 - ((y - cy) / ry) ** 2)), cp = Math.cos(phi);
+  return out.set(cx + rx * k * f * Math.sin(phi), y, cz + (cp > 0 ? rf : rz) * k * f * cp);
+}
+// 앞에서 본 얼굴 구멍 둘레 a (0 = 오른쪽 · π/2 = 위) → 껍질 겉면 점 (앞쪽) · grow: 구멍보다 이만큼 바깥
+function animalHoodHolePoint(key, a, grow = 0, out = new THREE.Vector3()) {
+  const S = ANIMAL_HOOD[key], { cy, rx, ry } = S.hole, x = (rx + grow) * Math.cos(a), y = cy + (ry + grow) * Math.sin(a);
+  const z = S.c[2] + S.rf * Math.sqrt(Math.max(0.0025, 1 - (x / S.r[0]) ** 2 - ((y - S.c[1]) / S.r[1]) ** 2));
+  return out.set(x, y, z);
+}
+const inAnimalHoodHole = (key, x, y, z) => { const { hole, c } = ANIMAL_HOOD[key]; return z > c[2] && (x / hole.rx) ** 2 + ((y - hole.cy) / hole.ry) ** 2 < 1; };
+// 머리카락 누르기: 그 높이 · 둘레 각도 a (0 = 정면) 의 껍질 안쪽 반지름 (앞은 납작한 rf · 틈)
+//  얼굴 구멍 안 (앞에서 봐서 구멍 높이 · 폭 안) 은 열려 있어 누르지 않음 → 앞머리가 그대로 보임
+const ANIMAL_HOOD_BANG_Y = -1.1; // 눈썹까지 내려오는 일자 앞머리 (버블 양갈래 뱅) 아랫단 바로 아래
+function animalHoodInnerR(key, y, a = Math.PI) {
+  const { c, r, rf, hole } = ANIMAL_HOOD[key], f = Math.sqrt(Math.max(0, 1 - ((y - c[1]) / r[1]) ** 2)), ca = Math.cos(a), sa = Math.sin(a);
+  if (ca <= 0) return Math.max(1.2, f / Math.hypot(sa / r[0], ca / r[2]) - 0.35);
+  //  xs: 그 각도로 납작한 앞면에 닿는 점의 가로 위치 · hw: 그 높이 구멍 반폭 (+ 테두리 밑 여유)
+  const xs = Math.abs(sa) * f / Math.hypot(sa / r[0], ca / rf), g = 0.45, hw = (hole.rx + g) * Math.sqrt(Math.max(0, 1 - ((y - hole.cy) / (hole.ry + g)) ** 2));
+  const shell = Math.max(1.2, f / Math.hypot(sa / r[0], ca / rf) - 0.35);
+  if (xs >= hw) return shell; // 구멍 밖: 납작한 앞 껍질 안으로
+  //  구멍 안: 앞머리 높이 (BANG_Y 위) 는 테두리까지 다 열어 앞머리가 옆까지 일자로 꽉 차 보이게
+  //  그 아래 (얼굴 옆) 는 가운데만 열고 옆머리는 머리 속으로 부드럽게 넣어 안 보이게 (열린 폭 · 넣는 깊이 모두 이어지게 바꿔 뾰족하게 튀지 않음)
+  const w = hw - 2.6 * (1 - sstep(ANIMAL_HOOD_BANG_Y - 0.35, ANIMAL_HOOD_BANG_Y, y)), t = sstep(w, w + 0.7, xs);
+  const open = Math.max(1.2, f / Math.hypot(sa / r[0], ca / r[2]) - 0.35);
+  return open + (2.2 - open) * t;
+}
+function animalHoodGeo(key, k = 1) {
+  return (GC[`animalHood_${key}_${k}`] ||= (() => {
+    const S = ANIMAL_HOOD[key], nu = 96, nv = 64, top = animalHoodTop(key), pos = [], uv = [], idx = [], q = new THREE.Vector3();
+    for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+      const phi = -Math.PI + (i / nu) * TAU, t = j / nv, y = S.y0 + (top - S.y0) * (1 - (1 - t) ** 1.15);
+      animalHoodPoint(key, phi, Math.min(y, top - 1e-3), k, q); pos.push(q.x, q.y, q.z); uv.push(i / nu, (q.y - S.y0) / (top - S.y0));
+    }
+    for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+      const a = j * (nu + 1) + i, b = a + nu + 1, m = [a, a + 1, b, b + 1].reduce((s, n) => [s[0] + pos[n * 3] / 4, s[1] + pos[n * 3 + 1] / 4, s[2] + pos[n * 3 + 2] / 4], [0, 0, 0]);
+      if (inAnimalHoodHole(key, m[0] / k, m[1], m[2])) continue; // 얼굴 구멍 (가장자리는 털 테두리가 덮음)
+      idx.push(a, a + 1, b, a + 1, b + 1, b); // 겉면이 바깥을 봄
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  })());
+}
+// 얼굴 구멍 둘레 두툼한 털 테두리 (한 바퀴) · grow: 구멍보다 바깥 · dz: 앞뒤로 · r: 굵기
+const animalHoodRimGeo = (key, grow = 0.1, dz = 0, r = ANIMAL_HOOD[key].rim) => (GC[`animalHoodRim_${key}_${grow}_${dz}_${r}`] ||= new THREE.TubeGeometry(new THREE.CatmullRomCurve3(Array.from({ length: 72 }, (_, i) => animalHoodHolePoint(key, (i / 72) * TAU, grow).add(new THREE.Vector3(0, 0, dz))), true), 180, r, 12, true));
+// 양 뿔 (모자 묶음 기준 칸 · sx = 오른쪽 +1 / 왼쪽 -1): 머리 양옆 위에서 뒤로 돌아 아래 · 앞으로 동그랗게 말려 올라옴 (옆에서 보면 C 자 소용돌이)
+//  밑동은 껍질 속에서 시작 · 굵기는 끝으로 가늘어짐 · 소용돌이 면은 앞쪽으로 turn 만큼 돌림 (앞에서도 말린 뿔이 보임) · uv 세로 = 뿔 길이 (마디 홈 무늬가 가로로 감김)
+export const RAM_HORN = { c: [6.95, 2.35, 0.9], start: 100, end: 430, r0: 2.65, r1: 0.75, turn: 0.7 };
+const ramHornSpin = (sx) => { const { c: [hx, , hz], turn } = RAM_HORN, cs = Math.cos(-sx * turn), sn = Math.sin(-sx * turn); return ([x, y, z]) => { const dx = x - sx * hx, dz = z - hz; return [sx * hx + dx * cs + dz * sn, y, hz - dx * sn + dz * cs]; }; };
+// 뿔 중심선 한 점 (t: 0 밑동 → 1 끝 · k: 소용돌이 반지름 배율)
+const ramHornPoint = (sx, t, k = 1) => {
+  const { c: [hx, hy, hz], start, end, r0, r1 } = RAM_HORN, th = THREE.MathUtils.degToRad(mix(start, end, t)), R = mix(r0, r1, t ** 0.9) * k;
+  return ramHornSpin(sx)([sx * (hx - 1.1 * (1 - t) ** 3 + 0.55 * Math.sin(t * Math.PI)), hy + R * Math.sin(th), hz + R * Math.cos(th)]);
+};
+// 소용돌이 안쪽 막 (sx): 소용돌이 가운데에서 뿔 중심선까지 부채꼴로 메운 얇은 면 · 뿔 관 뒤에 숨어 앞 모양은 그대로 · 옆에서 봐도 털이 비치는 구멍이 없음
+function ramHornWebGeo(sx) {
+  return GC[`ramHornWeb${sx}`] ||= (() => {
+    const { c: [hx, hy, hz] } = RAM_HORN, n = 64, pos = [...ramHornSpin(sx)([sx * (hx + 0.2), hy, hz])], idx = [];
+    for (let i = 0; i <= n; i++) { pos.push(...ramHornPoint(sx, i / n, 0.97)); if (i) idx.push(0, i, i + 1); }
+    idx.push(0, n + 1, 1); // 끝 → 밑동 사이 쐐기도 메움 (안쪽 감김과 바깥 줄 사이 틈)
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  })();
+}
+function ramHornGeo(sx) {
+  const { c: [hx, hy, hz], start, r0 } = RAM_HORN, n = 16, pts = [], rs = [], th = THREE.MathUtils.degToRad(start);
+  for (let i = 0; i <= n; i++) { pts.push(ramHornPoint(sx, i / n)); rs.push(mix(1.2, 0.45, (i / n) ** 1.1)); }
+  pts.unshift(ramHornSpin(sx)([sx * (hx - 2.4), hy + r0 * Math.sin(th) - 0.3, hz + r0 * Math.cos(th) + 0.2])); rs.unshift(1.2); // 밑동 (껍질 속)
+  return taperTube(`ramHorn${sx}`, pts, rs, 90, 16, true);
+}
+const hornWebMats = new Map();
+const hornWebMat = (c) => { if (!hornWebMats.has(c)) hornWebMats.set(c, charMat({ color: c, side: THREE.DoubleSide })); return hornWebMats.get(c); };
+// 뿔 마디 홈 결 (가로 = 뿔 둘레 · 세로 = 길이 · 세로로 여러 번 반복): 바탕 · 한쪽 빛 · 반대쪽 그늘 · 가로 홈 줄
+const ramHornMat = ([base, shadeC, light, groove]) => canvasMat(`ramHorn${base}${groove}`, 64, 64, (g, w, h) => {
+  const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, shadeC); gr.addColorStop(0.3, light); gr.addColorStop(0.55, base); gr.addColorStop(0.85, shadeC); gr.addColorStop(1, shadeC);
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = groove; g.fillRect(0, 0, w, 9); g.globalAlpha = 0.45; g.fillRect(0, 9, w, 5); g.globalAlpha = 0.35; g.fillStyle = light; g.fillRect(0, 14, w, 4); g.globalAlpha = 1;
+}, [1, 13]);
 // 테디베어 그림 PNG 칸 (세로 v 범위 · 아래 0 → 위 1): 조각마다 아래 끝 → 위 끝을 그 칸에 펼침 (painters.js teddy 와 같은 값)
 export const TEDDY_UV = { limb: [0, 0.12], ear: [0.12, 0.22], muzzle: [0.22, 0.32], body: [0.32, 0.55], head: [0.55, 1] };
 // 크리스탈 펜던트 (목걸이 묶음 · 고리 아래): 위가 짧고 아래로 길쭉한 6면 물방울 · 회전체 uv (둘레 0 = 정면 → 가운데로 밀어 그림 가운데 = 정면 · 세로 = 아래 끝 0 → 위 끝 1)
@@ -3724,7 +3816,7 @@ export class Avatar {
       // 일자뱅 양갈래: 귀보다 높은 머리 양옆에서 묶어(끈은 머리색 매듭 속) 바깥 위로 뻗었다가 아래로 떨어지는 짧은 다발 · 끝은 셋으로 갈라져 뾰족
       //  물고기 모자 (머리 전체를 감싸는 탈) 를 쓰면 양갈래는 모자 속으로 (그리지 않음)
       const strands = hairStrandMat(h);
-      if (hatStyle !== 'fishhood') for (const sx of [-1, 1]) {
+      if (!FULL_HOODS.has(hatStyle)) for (const sx of [-1, 1]) {
         add(head, sph(18, 12), strands, sx * 5.0, hc + 3.0, -0.8, 1.35, 1.3, 1.3); // 묶은 자리 (머리 겉면에서 살짝 솟은 매듭)
         [[0, 0, 1.0], [-0.6, -0.4, 0.8], [0.55, 0.45, 0.76]].forEach(([dx, dz, k], i) => add(head, taperTube(`twintail${sx}_${i}`, [
           [sx * 5.3, hc + 3.1, -0.8], [sx * 7.4, hc + 4.0, -0.9 + dz * 0.3], [sx * 9.2, hc + 3.0, -1.0 + dz * 0.6],
@@ -4029,6 +4121,46 @@ export class Avatar {
         const p = fishPoint(sx * Math.PI / 2, -1.2, 0.97), rot = sx > 0 ? -0.25 : Math.PI + 0.25;
         add(h, fishFinGeo('pectoral'), fin, p.x, p.y + lift, p.z, 1.25).rotation.y = rot;
         add(h, fishFinGeo('pectoralRays'), finShade, p.x, p.y + lift, p.z, 1.25).rotation.y = rot;
+      }
+    } else if (it.style === 'ramhood' || it.style === 'bearfurhood') {
+      // 동물 털 후드: 둥근 털 껍질 (그림 PNG: 양털 곱슬 · 곰 털결 · 음영 · 흰 점 · 가운데 = 정면) + 안쪽 면 · 얼굴 구멍 둘레 두툼한 털 테두리
+      const key = it.style, ram = key === 'ramhood';
+      add(h, animalHoodGeo(key), it.png ? pngMat(it.png, c[0]) : c[0], 0, lift, 0, 1);
+      add(h, animalHoodGeo(key, 0.985), hairInside(shade(c[0], -0.08)), 0, lift, 0, 1);
+      if (ram) {
+        // 화이트 양 뿔 모자 (colors: 양털 · 테두리 · 테두리 음영 · 뿔 · 뿔 음영 · 뿔 빛 · 마디 홈 · 귀 안쪽 · 귀 안쪽 음영)
+        const [wool, rimC = '#f2ecd0', rimShade = '#dcd2b0', horn = '#c8864a', hornShade = '#9a5e2e', hornLight = '#e0a468', groove = '#a8703a', earIn = '#f2c4c0', earInShade = '#d8a09c'] = c;
+        add(h, animalHoodRimGeo(key, 0.25, -0.1, 0.7), rimShade, 0, lift, 0, 1);
+        add(h, animalHoodRimGeo(key), rimC, 0, lift, 0, 1);
+        const q = new THREE.Vector3();
+        for (let i = 0; i < 44; i++) { // 도톰한 테두리 위 잔잔한 양털 뭉치 (크기 · 높이 조금씩 다르게 · 테에 반쯤 묻힘)
+          const a = (i / 44) * TAU, k = 0.58 + 0.12 * Math.abs(Math.sin(i * 2.7));
+          animalHoodHolePoint(key, a, 0.15 + 0.15 * Math.sin(i * 1.9) ** 2, q);
+          add(h, sph(12, 10), [rimC, shade(rimC, 0.02), shade(rimC, -0.025)][i % 3], q.x, q.y + lift, q.z + 0.42, k, k, k * 0.7);
+        }
+        const hornMat = ramHornMat([horn, hornShade, hornLight, groove]);
+        for (const sx of [-1, 1]) {
+          add(h, ramHornGeo(sx), hornMat, 0, lift, 0, 1);
+          add(h, ramHornWebGeo(sx), hornWebMat(hornShade), 0, lift, 0, 1); // 소용돌이 안쪽 막 (양면)
+          // 처진 양 귀: 뿔 아래 볼 옆에서 바깥 아래로 (바깥 양털 · 안쪽 분홍)
+          const p = animalHoodPoint(key, sx * 1.32, -2.1, 0.96), ear = new THREE.Group();
+          ear.position.set(p.x * this.s, (p.y + lift) * this.s, p.z * this.s); ear.rotation.set(0.05, sx * 0.45, -sx * 1.95); h.add(ear);
+          add(ear, sph(16, 12), wool, 0, 1.45, 0, 1.0, 1.9, 0.55);
+          add(ear, sph(14, 10), earInShade, 0, 1.55, 0.36, 0.66, 1.42, 0.24);
+          add(ear, sph(14, 10), earIn, 0, 1.65, 0.5, 0.5, 1.15, 0.2);
+        }
+      } else {
+        // 브라운 곰 모자 (colors: 털 · 테두리 안쪽 음영 · 귀 안쪽 · 귀 안쪽 음영 · 털 빛)
+        const [fur, rimDeep = '#5a2c14', earIn = '#e8c890', earInShade = '#c8a470'] = c;
+        add(h, animalHoodRimGeo(key, -0.15, -0.35, 0.62), rimDeep, 0, lift, 0, 1); // 안쪽으로 말려 들어간 짙은 음영
+        add(h, animalHoodRimGeo(key), shade(fur, 0.01), 0, lift, 0, 1);
+        for (const sx of [-1, 1]) {
+          const p = animalHoodPoint(key, sx * 0.82, 6.45, 0.96), e = add(h, sph(18, 14), fur, p.x, p.y + lift, p.z, 2.05, 2.0, 1.05);
+          e.rotation.set(-0.15, sx * 0.55, -sx * 0.45);
+          const front = new THREE.Vector3(0, 0, 0.7).multiplyScalar(this.s).applyEuler(e.rotation).add(e.position);
+          const ring = add(h, sph(16, 12), earInShade, 0, 0, 0, 1.38, 1.33, 0.36); ring.position.copy(front); ring.rotation.copy(e.rotation);
+          const inner = add(h, sph(16, 12), earIn, 0, 0, 0, 1.12, 1.07, 0.34); inner.position.copy(new THREE.Vector3(0, 0.05, 0.92).multiplyScalar(this.s).applyEuler(e.rotation).add(e.position)); inner.rotation.copy(e.rotation);
+        }
       }
     } else if (it.style === 'bearbeanie') {
       // 곰돌이 비니 (단색 · 한 겹 접힌 밴드): 위 양쪽에 동그란 곰 귀 · 귀 안쪽은 더 연한 분홍
@@ -4543,12 +4675,12 @@ export function drawPortrait(lookIn, canvas, only = null) {
     else if (hat.style === 'bigbow') { for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(cx + sx * r * 0.36, cy - r * 1.12, r * 0.36, r * 0.24, sx * 0.3, 0, 7); ctx.fill(); } ctx.beginPath(); ctx.arc(cx, cy - r * 1.1, r * 0.15, 0, 7); ctx.fill(); }
     else if (hat.style === 'bow') { ctx.beginPath(); ctx.ellipse(cx + r * 0.55, cy - r * 0.85, r * 0.3, r * 0.18, 0.4, 0, 7); ctx.ellipse(cx + r * 0.95, cy - r * 0.65, r * 0.3, r * 0.18, 0.4, 0, 7); ctx.fill(); }
     else if (hat.style === 'crown') for (let i = 0; i < 7; i++) { ctx.fillStyle = c[i % c.length]; ctx.beginPath(); ctx.arc(cx + (i - 3) * r * 0.3, cy - r * 0.92 + Math.abs(i - 3) * r * 0.07, r * 0.14, 0, 7); ctx.fill(); }
-    else if (['catbeanie', 'stripecat', 'bunnybeanie', 'bearbeanie', 'bearhood'].includes(hat.style)) {
+    else if (['catbeanie', 'stripecat', 'bunnybeanie', 'bearbeanie', 'bearhood', 'bearfurhood'].includes(hat.style)) {
       // 퍼 비니 + 고양이 귀 / 옆으로 뻗은 귀 / 늘어진 리본
       for (const sx of [-1, 1]) {
         ctx.fillStyle = hat.style === 'bunnybeanie' ? c[1] || c[0] : c[0];
         ctx.beginPath();
-        if (hat.style === 'bearbeanie' || hat.style === 'bearhood') ctx.arc(cx + sx * r * 0.72, cy - r * 1.2, r * 0.26, 0, 7);
+        if (hat.style === 'bearbeanie' || hat.style === 'bearhood' || hat.style === 'bearfurhood') ctx.arc(cx + sx * r * 0.72, cy - r * 1.2, r * 0.26, 0, 7);
         else if (hat.style === 'catbeanie') { ctx.moveTo(cx + sx * r * 0.85, cy - r * 0.95); ctx.lineTo(cx + sx * r * 0.62, cy - r * 1.6); ctx.lineTo(cx + sx * r * 0.25, cy - r * 1.15); }
         else if (hat.style === 'stripecat') { ctx.moveTo(cx + sx * r * 0.85, cy - r * 0.95); ctx.lineTo(cx + sx * r * 0.62, cy - r * 1.6); ctx.lineTo(cx + sx * r * 0.25, cy - r * 1.15); }
         else ctx.ellipse(cx + sx * r * 0.45, cy - r * 1.5, r * 0.2, r * 0.55, -sx * 0.28, 0, 7);

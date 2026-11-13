@@ -278,7 +278,7 @@ test('CLI: validate · summarize · review-template · review-board 가 파일�
     const html = readFileSync(join(dir, 'board', 'index.html'), 'utf8');
     assert.ok(html.includes('"sampleId":"g1"') && html.includes('"sampleId":"p1"'));
     // 평가 전에는 모델 내부 정보(본체 종류 · fallback · provider)를 숨긴다
-    const data = html.match(/const DATA = (.*);\n/)[1];
+    const data = html.match(/const DATA = (.*);\r?\n/)[1];
     for (const hidden of ['bodySource', 'template', 'fallback', 'hunyuan', 'provider', 'TOO_WIDE']) assert.ok(!data.toLowerCase().includes(hidden.toLowerCase()), hidden);
     assert.ok(!data.includes('"p2"'), 'fake 줄은 평가판에 없음');
     assert.ok(!/https?:\/\/(?!127\.0\.0\.1)/.test(html.replace(/http:\/\/www\.w3\.org[^"]*/g, '')), '외부 주소 없음');

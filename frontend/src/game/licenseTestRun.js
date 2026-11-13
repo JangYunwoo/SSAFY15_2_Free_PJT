@@ -155,7 +155,7 @@ function buildKiosk(scene) {
 const HAZARD_WALK_IN = 0.6, HAZARD_WALK_OUT = 1.6;
 
 // ---------- 시험 중에만 보이는 표시: 신호등 불 · 정지선 빨간 띠 · 주차 칸 ★ ----------
-function buildEffects(scene) {
+export function buildEffects(scene) {
   const group = new THREE.Group(); group.visible = false; scene.add(group);
   // 신호등 (licenseYardScene.js 5) 머리 앞: 빨강 · 노랑 · 초록 (켠 불만 밝게)
   const lx = CROSS.x + ROAD_W / 2 + 0.45 - 0.75, lz = CROSS.z + ROAD_W / 2 + 1.35 + 0.15;
@@ -178,6 +178,14 @@ function buildEffects(scene) {
   group.add(bayFloor, star);
   // 무작위 사건 소품 (판의 사건 객체마다 하나 · 판이 바뀌면 새로)
   const props = new Map();
+  const eventKey = (e) => `${e.id}:${e.spot ?? ''}:${e.who ?? e.thing ?? e.dir ?? ''}:${e.p}`;
+  const disposeOwned = (root) => {
+    const geometries = new Set(), materials = new Set();
+    root.traverse((obj) => { if (obj.geometry) geometries.add(obj.geometry); if (obj.material) for (const mat of Array.isArray(obj.material) ? obj.material : [obj.material]) materials.add(mat); });
+    for (const geo of geometries) geo.dispose();
+    // Colour-only toon materials belong to the shared cache. Sign textures/basic materials are ours.
+    for (const mat of materials) if (mat.map || mat.isMeshBasicMaterial) { mat.map?.dispose(); mat.dispose(); }
+  };
   const turnSign = (dir) => {
     if (typeof document === 'undefined') return new THREE.Object3D();
     const m = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.46), toonMat({ map: signTexture(dir === 'left' ? '← 왼쪽 길' : '오른쪽 길 →', { w: 110, h: 46, size: 20, bg: '#ffd23f', fg: '#1f2226' }), transparent: true, side: THREE.DoubleSide }));
@@ -185,16 +193,17 @@ function buildEffects(scene) {
     return m;
   };
   const propFor = (e) => {
-    if (props.has(e)) return props.get(e);
+    const key = eventKey(e);
+    if (props.has(key)) return props.get(key);
     const kind = e.id === 'crosswalk' ? e.who : e.id === 'hazard' ? e.thing : null;
     const obj = kind ? buildCritter(kind) : turnSign(e.dir);
     if (kind) obj.scale.setScalar(1.5);
-    group.add(obj); props.set(e, obj);
+    group.add(obj); props.set(key, obj);
     return obj;
   };
   function placeEvents(s) {
-    const live = new Set(s.events);
-    for (const [e, obj] of props) if (!live.has(e)) { group.remove(obj); props.delete(e); }
+    const live = new Set(s.events.map(eventKey));
+    for (const [key, obj] of props) if (!live.has(key)) { group.remove(obj); disposeOwned(obj); props.delete(key); }
     for (const e of s.events) {
       const obj = propFor(e);
       if (e.id === 'crosswalk') {
@@ -244,6 +253,10 @@ function buildEffects(scene) {
       line.material.opacity = 0.55 + 0.4 * Math.abs(Math.sin(t * 4));
       star.rotation.y = Math.PI / 2 + Math.sin(t) * 0.3; // 동쪽(길)에서 읽힘
       for (const obj of props.values()) if (obj.visible) animateCritter(obj, t, obj.userData.moving);
+    },
+    dispose() {
+      group.removeFromParent();
+      disposeOwned(group); props.clear();
     },
   };
 }

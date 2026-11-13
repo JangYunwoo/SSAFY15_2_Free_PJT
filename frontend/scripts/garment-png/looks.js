@@ -26,6 +26,10 @@ export const LOOKS = {
   // 파랑 물고기 모자: 머리 · 모자 크게 (갈색 머리 + 동그란 안경 · 양갈래)
   fishHood: { view: 'hat', hat: 'hood_fish_blue', faceAcc: 'glasses_round', hairStyle: 'short', hair: '#6b4226' },
   fishHoodTwin: { view: 'hat', hat: 'hood_fish_blue', hairStyle: 'twintail', hair: '#6b4226' },
+  // 화이트 양 뿔 모자 · 브라운 곰 모자 (참고 사진: 금발 앞머리 · 갈색 재킷은 빼고 모자만)
+  ramHood: { view: 'hat', hat: 'hood_ram_white', hairStyle: 'short', hair: '#e8cf86' },
+  bearHood: { view: 'hat', hat: 'hood_bear_brown', hairStyle: 'short', hair: '#e8cf86' },
+  ramHoodLong: { view: 'hat', hat: 'hood_ram_white', hairStyle: 'twintail', hair: '#e8cf86' },
   // 체리 티 코디: 전체 · 아이템마다 (검은 단발 · 백팩은 긴 머리로 헤어 겹침도)
   cherry: { top: 'tee_cherry_yellow', bottom: 'skirt_denim_mini', shoes: 'shoes_canvas_black', bag: 'backpack_charcoal', hairStyle: 'bob', hair: '#1f1d1f' },
   cherryTee: { top: 'tee_cherry_yellow', hairStyle: 'bob', hair: '#1f1d1f' },
