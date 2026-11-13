@@ -108,7 +108,13 @@ export class Life {
     const list = Array.isArray(r?.json) ? r.json : r?.json?.items ?? r?.json?.catches ?? [];
     this.fish = list.length;
     await this.farm?.refresh(true).catch(() => null);
-    await this.home?.recover().catch(() => null); // 집 안에서 꺼졌으면 먼저 나가기
+    // No body task may start until the old room presence has been read and officially cleared.
+    let recoveryDelay=1000;
+    while(!this.stopped && this.home){
+      try{await this.home.recover();break;}
+      catch{this.log('이전 집 퇴장을 확인한 뒤 생활 재개');await this.sleep(recoveryDelay);recoveryDelay=Math.min(30_000,recoveryDelay*2);}
+    }
+    if(this.stopped)return;
     await this.home?.refresh(true).catch(() => null);
     this.loop().catch((err) => this.log(`생활 오류: ${err.message}`));
   }

@@ -21,6 +21,7 @@ public class AgentConversationKnowledge {
             Map.entry("minigame","게임"),Map.entry("battle","대전 게임"),Map.entry("together","약속 활동"),Map.entry("story","이야기 진행"),Map.entry("story_obj","이야기 진행"),Map.entry("place","장소 이동"),
             Map.entry("idle","다음 활동 준비"),Map.entry("ride","차량 탑승"),Map.entry("interaction","동행"));
     static Query parse(String raw){
+        if(raw.strip().replaceAll("\\s+","").matches("(?:네가|너가|너의|네|지금|가지고있는|보유한|잡은)*(?:물고기|생선)(?:좀|를|는|가|도)?(?:보여줘|보여줄래|자랑해줘|자랑해봐|뭐있어|뭐있니|있어|있니)[.!?~]*"))return new Query("fish",null,null);
         boolean question=raw.strip().matches(".*[?？]$");
         String t=raw.strip().replaceFirst("^(?:아니[,，.]?\\s*|정정할게[,，.]?\\s*)","").replaceAll("[.!?？]+$","").strip();
         if(t.matches("내\\s*(?:이름|호칭|별명).*(?:뭐|무엇|누구|기억해|알아).*"))
@@ -66,6 +67,7 @@ public class AgentConversationKnowledge {
         authorize.run();
         String ending=polite?"요":"";
         if(q.operation().equals("activity"))return activity(agent,place,polite);
+        if(q.operation().equals("fish"))return fish(agent,polite);
         String label=switch(q.slot()){case "name"->"이름";case "address"->"호칭";case "all"->"기억";default->"취향";};
         if(q.operation().equals("deny")){
             boolean matches=q.value().equals(memory.profileValue(agent,user,q.slot()));
@@ -84,6 +86,17 @@ public class AgentConversationKnowledge {
         }
         String value=memory.profileValue(agent,user,q.slot());
         return new Answer(value==null?"지금 기억해 둔 "+label+"은 없어"+ending+".":"말해준 "+label+"을 기억하고 있어"+ending+". ‘"+value+"’.","MEMORY_READ",value==null?"none":"claim","user_statement");
+    }
+    private Answer fish(UUID agent,boolean polite){
+        // One fresh statement/snapshot. Sold, displayed and business-owned catches never enter this answer.
+        var fish=db.sql("""
+            SELECT s.name,f.length_cm,count(*) OVER() AS total
+            FROM sea_fish_catches f JOIN fish_species s ON s.code=f.species_code
+            WHERE f.player_id=? AND f.status='OWNED' ORDER BY f.length_cm DESC,f.id LIMIT 3
+            """).param(agent).query((rs,i)->Map.<String,Object>of("name",rs.getString(1),"length",rs.getBigDecimal(2).stripTrailingZeros().toPlainString(),"total",rs.getLong(3))).list();
+        String reply=fish.isEmpty()?(polite?"지금 가지고 있는 물고기는 없어요.":"지금 가지고 있는 물고기는 없어.")
+            :"지금 가지고 있는 물고기는 "+fish.getFirst().get("total")+"마리"+(polite?"예요. ":"야. ")+String.join(", ",fish.stream().map(f->f.get("name")+" "+f.get("length")+"cm").toList())+".";
+        return new Answer(reply,"FISH_INVENTORY","observation","inventory_ledger");
     }
     private Answer activity(UUID agent,String place,boolean polite){
         Instant now=clock.instant();
