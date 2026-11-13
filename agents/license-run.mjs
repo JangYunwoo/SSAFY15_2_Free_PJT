@@ -64,6 +64,6 @@ export async function runLicenseExam(o, note = () => {}) {
     w.path = null; w.destination = null; w.anim = null; w.rest = 3;
     await o.life.syncPlace?.();
     o.status(passed ? 'license_done' : result?.status === 'failed' ? 'license_failed' : '');
-    if (passed) setTimeout(() => { if (o.licenseBadgeGeneration === badge) o.status(''); }, 60_000).unref?.();
+    if (passed || result?.status === 'failed') setTimeout(() => { if (o.licenseBadgeGeneration === badge) o.status(''); }, 60_000).unref?.();
   }
 }

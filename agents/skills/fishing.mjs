@@ -11,6 +11,12 @@ const AVG_PRICE = 80;
 
 const rand = (ctx, a, b) => a + (b - a) * ctx.rng();
 
+/** Same appearance-only wire contract as the player client; never send inventory/reward data. */
+export function fishingMessage(ctx) {
+  return { t: 'fishing', phase: ctx.phase,
+    ...(ctx.phase === 'caught' && ctx.catchLook ? { fish: ctx.catchLook } : {}) };
+}
+
 /** 서버가 예약해 준 자리 → 낚시 목표 (물 방향 · 물 종류는 가장 가까운 물가 자리에서) */
 export function fishTargetOf(fishSpots, r) {
   const base = [...(fishSpots ?? [])].sort((a, b) => Math.hypot(a.x - r.x, a.z - r.z) - Math.hypot(b.x - r.x, b.z - r.z))[0] ?? {};
@@ -47,6 +53,7 @@ export const fishingSkill = Object.freeze({
 
   /** 낚시터까지 간다 (spot 을 주면 이미 그 자리에 있는 것으로 보고 이동하지 않는다) */
   async start(ctx, { spot = null, castsLeft = null } = {}) {
+    ctx.catchLook = null;
     const generation = ctx.fishingGeneration = (ctx.fishingGeneration ?? 0) + 1;
     let target = spot ?? await reserveFishing(ctx);
     if (!target) throw new SkillError('NOT_AVAILABLE', '낚시 자리 없음');
@@ -92,6 +99,7 @@ export const fishingSkill = Object.freeze({
     };
     const pause = async (ms) => { ensure(); await ctx.sleep(ms); ensure(); };
     ensure();
+    ctx.catchLook = null;
     run.k++;
     const gap = ctx.lastCastAt + MIN_CAST_GAP_MS - ctx.now();
     if (gap > 0) await pause(gap);
@@ -126,6 +134,8 @@ export const fishingSkill = Object.freeze({
       ctx.fish++; run.caught++; run.earned += Number(r.json?.salePrice) || 0;
       ensure(); // 서버가 지급한 보상은 반영하되 취소된 낚시 자세는 되살리지 않는다.
       ctx.log(`낚시: ${r.json?.name ?? '물고기'} ${r.json?.lengthCm ?? '?'}cm (${r.json?.salePrice ?? '?'}냥짜리)`);
+      const { speciesCode, shape, color, grade, lengthCm } = r.json ?? {};
+      ctx.catchLook = { speciesCode, shape, color, grade, lengthCm };
       ctx.phase = 'caught'; ctx.onEvent('caught', { price: Number(r.json?.salePrice) || 0 });
       await pause(rand(ctx, 3000, 4500));
     } else {
@@ -133,6 +143,7 @@ export const fishingSkill = Object.freeze({
       ctx.log(`낚시: 끌어올리기 실패 ${r?.status} ${r?.json?.code ?? ''}`);
       ctx.phase = 'retrieve'; await pause(1500);
     }
+    ctx.catchLook = null;
     ctx.phase = 'ready'; await pause(rand(ctx, 1500, 5000));
   },
 
@@ -141,6 +152,7 @@ export const fishingSkill = Object.freeze({
   cancel(ctx, run) {
     if (run?.generation != null && run.generation !== ctx.fishingGeneration) return;
     ctx.fishingGeneration = (ctx.fishingGeneration ?? 0) + 1;
+    ctx.catchLook = null;
     ctx.phase = 'off';
     ctx.wander.anim = null;
     ctx.releaseSpot?.();
