@@ -145,7 +145,8 @@ export function selectExperiences(items = [], { activities = [], goalKey = 'long
     picked = picked.slice(0, -1);
     experiences = experiences.slice(0, -1);
   }
-  return { experiences, picked: picked.map((g) => g.e), chars: experiences.length ? stableStringify(experiences).length : 0 };
+  // relevant = 관련성 필터(점수 > 0) · 같은 실패 묶기 뒤 후보 수 (최대 건수 · 글자 수로 자르기 전)
+  return { experiences, picked: picked.map((g) => g.e), chars: experiences.length ? stableStringify(experiences).length : 0, relevant: groups.size };
 }
 
 /**
@@ -160,7 +161,13 @@ export async function fetchExperiences(api, { playerId = null, now = Date.now(),
     if (!res?.ok || !EXPERIENCE_SCHEMAS.includes(res.json?.schema)) return { ok: false, items: [], openActions: null, scan: null };
     if (playerId && String(res.json.playerId ?? '').toLowerCase() !== String(playerId).toLowerCase()) return { ok: false, items: [], openActions: null, scan: null };
     const scan = res.json.scan && typeof res.json.scan === 'object' ? { rows: num(res.json.scan.rows), capped: res.json.scan.capped === true } : null;
-    return { ok: true, items: normalizeExperiences(res.json, { playerId, now }), openActions: num(res.json.openActions), schema: res.json.schema, scan };
+    // 문제 C: 서버 조회 통계 (없는 예전 서버면 null — 0 으로 채우지 않음)
+    const st = res.json.stats && typeof res.json.stats === 'object' ? res.json.stats : null;
+    const stats = { windowHours: num(st?.windowHours ?? res.json.windowHours), serverFinished: num(st?.finishedInWindow ?? scan?.rows),
+      serverReturned: Array.isArray(res.json.items) ? res.json.items.length : null,
+      capped: typeof st?.capped === 'boolean' ? st.capped : (typeof res.json.scan?.capped === 'boolean' ? res.json.scan.capped : null),
+      limitReached: typeof st?.limitReached === 'boolean' ? st.limitReached : null };
+    return { ok: true, items: normalizeExperiences(res.json, { playerId, now }), openActions: num(res.json.openActions), schema: res.json.schema, scan, stats };
   } catch { return { ok: false, items: [], openActions: null, scan: null }; }
 }
 
@@ -174,15 +181,17 @@ export async function loadExperience(api, { playerId = null, activities = [], go
   const read = await fetchExperiences(api, { playerId, now, activities, goalKey });
   const failures = read.ok ? blockedActivitiesOf(read.items, { now }) : [];
   const blocked = failures.filter((b) => activities.includes(b.activity));
-  const sel = read.ok ? selectExperiences(read.items, { activities, goalKey, now }) : { experiences: [], picked: [], chars: 0 };
-  return { ok: read.ok, blocked, failures, ...sel, openActions: read.openActions, schema: read.schema ?? null, scan: read.scan ?? null };
+  const sel = read.ok ? selectExperiences(read.items, { activities, goalKey, now }) : { experiences: [], picked: [], chars: 0, relevant: null };
+  return { ok: read.ok, blocked, failures, ...sel, fetched: read.ok ? read.items.length : null, stats: read.stats ?? null,
+    openActions: read.openActions, schema: read.schema ?? null, scan: read.scan ?? null };
 }
 
 /**
  * 판단 기록 experience 칸 (서버 AgentShadowRecord.experience 와 같은 모양): 보여 준 경험의 행동 키 · AI/RULE 수 ·
  * 끊긴 동안 끝난 경험 수(복구 뒤 첫 판단에서만) · 하네스가 막은 활동.
  */
-export function experienceRecordOf({ ok, picked = [], blocked = [], chars = 0, downSince = null, downMs = null, now = Date.now(), scan = null }) {
+export function experienceRecordOf({ ok, picked = [], blocked = [], chars = 0, downSince = null, downMs = null, now = Date.now(), scan = null,
+  fetched = null, relevant = null, stats = null }) {
   // 끊긴 시각 그대로 (모델 응답을 기다린 시간만큼 밀리지 않게). 없으면 끊김 길이로 (예전 호출)
   const downFrom = Number.isFinite(downSince) ? downSince : Number.isFinite(downMs) && downMs > 0 ? now - downMs : null;
   return {
@@ -192,6 +201,8 @@ export function experienceRecordOf({ ok, picked = [], blocked = [], chars = 0, d
     chars, actionKeys: picked.map((e) => e.actionKey).slice(0, 5),
     // 실제로 그 판단의 후보에서 뺀 활동만 (Shadow · ACTIVE 는 input.experienceBlocks 를 넘긴다 — 후보 밖 실패는 여기 없다)
     blocked: blocked.slice(0, 4).map((b) => ({ activity: b.activity, code: b.code, until: b.until })),
-    ...(scan ? { scanRows: scan.rows, scanCapped: scan.capped } : {}),
+    // 문제 C: 조회 통계 (모르는 값은 null = 기록 없음). 서버 판단 기록 정리기(AgentShadowRecord.experience)가 같은 칸을 남긴다
+    windowHours: stats?.windowHours ?? null, serverFinished: stats?.serverFinished ?? null, serverReturned: stats?.serverReturned ?? null,
+    fetched: ok ? fetched : null, relevant: ok ? relevant : null, capped: stats?.capped ?? null, limitReached: stats?.limitReached ?? null,
   };
 }

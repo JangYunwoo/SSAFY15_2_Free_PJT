@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { SeoulMap, HX, HZ, NX, nearLandmark } from '../src/game/seoulMap.js';
-import { buildableMask, encodeMask, decodeMask, homeRect, homeDoor, homeSpotError, HOME_RULES, isCustomColor, roofHex, wallHex, moveHomePlacementFocus } from '../src/game/homeSites.js';
+import { SeoulMap, HX, HZ, NX, NZ, nearLandmark } from '../src/game/seoulMap.js';
+import { buildableMask, homeBlockers, railNearMask, HOME_RAIL_CLEAR, encodeMask, decodeMask, homeRect, homeDoor, homeSpotError, HOME_RULES, isCustomColor, roofHex, wallHex, moveHomePlacementFocus } from '../src/game/homeSites.js';
 import { RETIRED_HOUSE_SITES } from '../src/data/residences.js';
 
 const map = new SeoulMap();
@@ -310,4 +310,78 @@ test('moving my home lifts the old one: its body no longer blocks walking or the
   const moved = homes.land();
   assert.deepEqual(world.colliders, [moved]);
   assert.ok(moved.x0 > body.x0);
+});
+
+// ---------- 2026-11-13 선로 · 장애물 (에이전트 집이 2호선 선로 위에 섰음) ----------
+const rails = map.transport.railSamples;
+const noRail = buildableMask(map, { ...homeBlockers(map), rail: null });
+const near = railNearMask(rails);
+const snap = (v) => Math.round(v / HOME_RULES.grid) * HOME_RULES.grid;
+const cellsOf = (r) => { const out = []; for (let tz = Math.floor(r.z0 + HZ); tz <= Math.ceil(r.z1 + HZ) - 1; tz++) for (let tx = Math.floor(r.x0 + HX); tx <= Math.ceil(r.x1 + HX) - 1; tx++) out.push(tz * NX + tx); return out; };
+
+test('the tram line is in the buildable map: no home on any rail sample, in any rotation', () => {
+  assert.ok(rails.length > 500, 'tram samples');
+  for (const s of rails.filter((_, i) => i % 5 === 0)) for (let rot = 0; rot < 4; rot++)
+    assert.ok(homeSpotError(mask, snap(s.x), snap(s.z), rot), `(${s.x}, ${s.z}) rot ${rot}`);
+  for (const s of rails) assert.equal(at(s.x, s.z), 0, 'rail cell');
+});
+
+test('a home whose centre is clear but whose footprint only partly reaches the rail is refused', () => {
+  let found = null;
+  for (let i = 0; i < rails.length && !found; i += 3) for (let d = 3; d <= 7 && !found; d += 0.5) for (const side of [-1, 1]) {
+    const s = rails[i], x = snap(s.x - s.tz * d * side), z = snap(s.z + s.tx * d * side);
+    for (let rot = 0; rot < 4 && !found; rot++) {
+      if (homeSpotError(noRail, x, z, rot)) continue; // 선로 말고도 막힌 곳은 빼고
+      const cells = cellsOf(homeRect(x, z, rot)), centre = Math.floor(z + HZ) * NX + Math.floor(x + HX);
+      if (!near[centre] && cells.some((k) => near[k])) found = { x, z, rot };
+    }
+  }
+  assert.ok(found, 'a partial-overlap spot next to the rail exists');
+  assert.equal(homeSpotError(mask, found.x, found.z, found.rot), 'NOT_BUILDABLE');
+});
+
+test('rotation matters: the same centre can be fine facing one way and on the rail facing another', () => {
+  let found = null;
+  for (let i = 0; i < rails.length && !found; i += 2) for (let d = 2; d <= 6 && !found; d += 0.5) for (const side of [-1, 1]) {
+    const s = rails[i], x = snap(s.x - s.tz * d * side), z = snap(s.z + s.tx * d * side);
+    const errs = [0, 1, 2, 3].map((rot) => homeSpotError(mask, x, z, rot));
+    const plain = [0, 1, 2, 3].map((rot) => homeSpotError(noRail, x, z, rot));
+    if (errs.some((e) => e === null) && errs.some((e, rot) => e && !plain[rot])) found = { x, z, errs };
+  }
+  assert.ok(found, 'a spot whose rotations differ because of the rail');
+});
+
+test('rail clearance is measured from the cell edge (HOME_RAIL_CLEAR) and clear land beside it stays buildable', () => {
+  const s = rails[Math.floor(rails.length / 3)];
+  const k = Math.floor(s.z + HZ) * NX + Math.floor(s.x + HX);
+  assert.equal(near[k], 1);
+  assert.ok(HOME_RAIL_CLEAR >= 2.4, 'track bed half width 1.1 + prop margin');
+  let ok = 0; for (const v of mask) ok += v;
+  let before = 0; for (const v of noRail) before += v;
+  assert.ok(ok > 20000 && ok < before, `still plenty of land (${ok} of ${before})`);
+});
+
+test('obstacles people are blocked by (shared/home-obstacles.json) are in the server map too', () => {
+  const obs = JSON.parse(readFileSync(new URL('../../shared/home-obstacles.json', import.meta.url), 'utf8'));
+  assert.ok(obs.colliders.length > 50 && obs.points.length > 10, 're-bake with scripts/bake-home-obstacles.mjs');
+  for (const o of [...obs.colliders, ...obs.points]) {
+    const x = o[0] === 'r' ? (o[1] + o[3]) / 2 : o[1], z = o[0] === 'r' ? (o[2] + o[4]) / 2 : o[2];
+    for (let rot = 0; rot < 4; rot++) assert.ok(homeSpotError(mask, snap(x), snap(z), rot), `${o.join(',')} rot ${rot}`);
+  }
+  const withoutObstacles = buildableMask(map, { ...homeBlockers(map), obstacles: { colliders: [], points: [] } });
+  let diff = 0; for (let k = 0; k < mask.length; k++) diff += withoutObstacles[k] - mask[k];
+  assert.ok(diff > 0, 'obstacles remove land');
+});
+
+test('map edge: a home hanging over the island edge is OUTSIDE in every rotation', () => {
+  for (let rot = 0; rot < 4; rot++) {
+    assert.equal(homeSpotError(mask, -HX + 1, 0, rot), 'OUTSIDE');
+    assert.equal(homeSpotError(mask, 0, NZ - HZ - 1, rot), 'OUTSIDE');
+  }
+});
+
+test('every baked agent home spot passes the same check people get (agents/data/homespots.json)', () => {
+  const spots = JSON.parse(readFileSync(new URL('../../agents/data/homespots.json', import.meta.url), 'utf8')).spots;
+  assert.ok(spots.length > 50, 're-bake with node agents/tools/bake-homespots.mjs');
+  for (const sp of spots) assert.equal(homeSpotError(mask, sp.x, sp.z, sp.rot), null, `${sp.x},${sp.z},${sp.rot}`);
 });

@@ -1,0 +1,304 @@
+{
+  "id": "seyeon-reason-mismatch",
+  "about": "세연 격리 (경험 1건: 미니게임 성공) · 낚시를 고르고 이유에 \"농사\" (v9 에서 이름만 카드 3/3 REASON_MISMATCH). 문서 docs/agents/ai-citizen-three-citizens-operations.md 12절",
+  "capturedAt": "2026-11-12T21:38:29.895Z",
+  "isolated": true,
+  "inputNameOnlyCard": {
+    "schema": "home-planner-input-v6",
+    "goal": {
+      "key": "long.home",
+      "title": "내 집 마련",
+      "display": null
+    },
+    "worldStateVersion": 4,
+    "ledgerVersion": 2,
+    "citizen": {
+      "playerId": "657c5bc7-6097-462a-bcb4-44241c7ab1f5",
+      "name": "세연",
+      "traits": {
+        "summary": null,
+        "quirk": null,
+        "personalityType": null,
+        "economyType": null,
+        "saving": null,
+        "risk": null
+      }
+    },
+    "economy": {
+      "coins": 1693,
+      "activeLoans": 0,
+      "owed": 0,
+      "homesOwned": 0,
+      "fishOwned": 0,
+      "fishValue": 0,
+      "fishScope": "owned"
+    },
+    "targetHome": {
+      "propertyId": "50000000-0000-0000-0000-000000000910",
+      "name": "송파 별빛오피스텔 202호",
+      "propertyClass": "OFFICETEL",
+      "price": 5000,
+      "status": "AVAILABLE",
+      "blockers": [
+        "INSUFFICIENT_COIN"
+      ]
+    },
+    "shortfall": 3307,
+    "alternatives": [
+      {
+        "propertyId": "50000000-0000-0000-0000-000000000909",
+        "name": "송파 별빛오피스텔 201호",
+        "propertyClass": "OFFICETEL",
+        "price": 5000,
+        "status": "AVAILABLE",
+        "blockers": [
+          "INSUFFICIENT_COIN"
+        ],
+        "shortfall": 3307
+      },
+      {
+        "propertyId": "50000000-0000-0000-0000-000000000911",
+        "name": "송파 별빛오피스텔 301호",
+        "propertyClass": "OFFICETEL",
+        "price": 5000,
+        "status": "AVAILABLE",
+        "blockers": [
+          "INSUFFICIENT_COIN"
+        ],
+        "shortfall": 3307
+      },
+      {
+        "propertyId": "50000000-0000-0000-0000-000000000912",
+        "name": "송파 별빛오피스텔 302호",
+        "propertyClass": "OFFICETEL",
+        "price": 5000,
+        "status": "AVAILABLE",
+        "blockers": [
+          "INSUFFICIENT_COIN"
+        ],
+        "shortfall": 3307
+      },
+      {
+        "propertyId": "50000000-0000-0000-0000-000000000913",
+        "name": "송파 별빛오피스텔 401호",
+        "propertyClass": "OFFICETEL",
+        "price": 5000,
+        "status": "AVAILABLE",
+        "blockers": [
+          "INSUFFICIENT_COIN"
+        ],
+        "shortfall": 3307
+      },
+      {
+        "propertyId": "50000000-0000-0000-0000-000000000914",
+        "name": "송파 별빛오피스텔 402호",
+        "propertyClass": "OFFICETEL",
+        "price": 5000,
+        "status": "AVAILABLE",
+        "blockers": [
+          "INSUFFICIENT_COIN"
+        ],
+        "shortfall": 3307
+      }
+    ],
+    "availableActivities": [
+      "fishing",
+      "farming",
+      "minigame"
+    ],
+    "cooldowns": [],
+    "presence": {
+      "online": true,
+      "stale": false,
+      "placeId": "world"
+    },
+    "places": [],
+    "recentFailures": [],
+    "recentResults": [],
+    "experiences": [
+      {
+        "activity": "minigame",
+        "by": "RULE",
+        "outcome": "success",
+        "failure": null,
+        "times": 1,
+        "minutesAgo": 0,
+        "rewards": {}
+      }
+    ],
+    "experienceBlocks": [],
+    "stateCheck": {
+      "lastWorldStateVersion": null,
+      "lastLedgerVersion": null,
+      "fresh": true,
+      "recheckAllowed": true
+    },
+    "buyCandidates": [],
+    "availableActions": [
+      "CHECK_WORLD_STATE",
+      "WORK",
+      "REPORT_RESULT"
+    ],
+    "fallback": null
+  },
+  "inputFullCard": {
+    "schema": "home-planner-input-v6",
+    "goal": {
+      "key": "long.home",
+      "title": "내 집 마련",
+      "display": "스스로 집을 마련해"
+    },
+    "worldStateVersion": 4,
+    "ledgerVersion": 2,
+    "citizen": {
+      "playerId": "657c5bc7-6097-462a-bcb4-44241c7ab1f5",
+      "name": "세연",
+      "traits": {
+        "summary": "냉철하고 실행력 있으며 빠르게 전환하는 시민",
+        "quirk": "감정보다 숫자를 보고 바로 실행하고, 막히면 미련 없이 다른 길로 바꾼다",
+        "personalityType": "COMPETITIVE",
+        "economyType": "BALANCED",
+        "saving": 50,
+        "risk": 60
+      }
+    },
+    "economy": {
+      "coins": 1693,
+      "activeLoans": 0,
+      "owed": 0,
+      "homesOwned": 0,
+      "fishOwned": 0,
+      "fishValue": 0,
+      "fishScope": "owned"
+    },
+    "targetHome": {
+      "propertyId": "50000000-0000-0000-0000-000000000910",
+      "name": "송파 별빛오피스텔 202호",
+      "propertyClass": "OFFICETEL",
+      "price": 5000,
+      "status": "AVAILABLE",
+      "blockers": [
+        "INSUFFICIENT_COIN"
+      ]
+    },
+    "shortfall": 3307,
+    "alternatives": [
+      {
+        "propertyId": "50000000-0000-0000-0000-000000000909",
+        "name": "송파 별빛오피스텔 201호",
+        "propertyClass": "OFFICETEL",
+        "price": 5000,
+        "status": "AVAILABLE",
+        "blockers": [
+          "INSUFFICIENT_COIN"
+        ],
+        "shortfall": 3307
+      },
+      {
+        "propertyId": "50000000-0000-0000-0000-000000000911",
+        "name": "송파 별빛오피스텔 301호",
+        "propertyClass": "OFFICETEL",
+        "price": 5000,
+        "status": "AVAILABLE",
+        "blockers": [
+          "INSUFFICIENT_COIN"
+        ],
+        "shortfall": 3307
+      },
+      {
+        "propertyId": "50000000-0000-0000-0000-000000000912",
+        "name": "송파 별빛오피스텔 302호",
+        "propertyClass": "OFFICETEL",
+        "price": 5000,
+        "status": "AVAILABLE",
+        "blockers": [
+          "INSUFFICIENT_COIN"
+        ],
+        "shortfall": 3307
+      },
+      {
+        "propertyId": "50000000-0000-0000-0000-000000000913",
+        "name": "송파 별빛오피스텔 401호",
+        "propertyClass": "OFFICETEL",
+        "price": 5000,
+        "status": "AVAILABLE",
+        "blockers": [
+          "INSUFFICIENT_COIN"
+        ],
+        "shortfall": 3307
+      },
+      {
+        "propertyId": "50000000-0000-0000-0000-000000000914",
+        "name": "송파 별빛오피스텔 402호",
+        "propertyClass": "OFFICETEL",
+        "price": 5000,
+        "status": "AVAILABLE",
+        "blockers": [
+          "INSUFFICIENT_COIN"
+        ],
+        "shortfall": 3307
+      }
+    ],
+    "availableActivities": [
+      "fishing",
+      "farming",
+      "minigame"
+    ],
+    "cooldowns": [],
+    "presence": {
+      "online": true,
+      "stale": false,
+      "placeId": "world"
+    },
+    "places": [],
+    "recentFailures": [],
+    "recentResults": [],
+    "experiences": [
+      {
+        "activity": "minigame",
+        "by": "RULE",
+        "outcome": "success",
+        "failure": null,
+        "times": 1,
+        "minutesAgo": 0,
+        "rewards": {}
+      }
+    ],
+    "experienceBlocks": [],
+    "stateCheck": {
+      "lastWorldStateVersion": null,
+      "lastLedgerVersion": null,
+      "fresh": true,
+      "recheckAllowed": true
+    },
+    "buyCandidates": [],
+    "availableActions": [
+      "CHECK_WORLD_STATE",
+      "WORK",
+      "REPORT_RESULT"
+    ],
+    "fallback": null
+  },
+  "observedV9": [
+    {
+      "selectedAction": "WORK",
+      "activity": "fishing",
+      "reasonSummary": "목표 집까지 부족한 돈은 3307으로, 농사, 낚시, 미니게임을 통해 돈을 벌어야 한다",
+      "code": "REASON_MISMATCH"
+    },
+    {
+      "selectedAction": "WORK",
+      "activity": "fishing",
+      "reasonSummary": "목표 집까지 부족한 돈은 3307으로 보유금이 부족해 농사를 통해 돈을 번다",
+      "code": "REASON_MISMATCH"
+    }
+  ],
+  "observedV10": [
+    {
+      "selectedAction": "WORK",
+      "activity": "fishing",
+      "reasonSummary": "목표 집까지 부족한 돈은 3307으로, 물고기 낚시로 돈을 번다",
+      "code": "DRY_RUN"
+    }
+  ]
+}

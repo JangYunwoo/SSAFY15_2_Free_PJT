@@ -221,7 +221,7 @@ public class AgentAiCitizenProdRun {
                     r.put("name", rs.getString(4));
                     r.put("propertyClass", rs.getString(1));
                     r.put("residential", RESIDENTIAL.contains(rs.getString(1)));
-                    r.put("status", rs.getString(2));
+                    r.put("saleStatus", rs.getString(2));
                     r.put("price", rs.getLong(3));
                     return r;
                 }).optional().orElse(null);
@@ -231,6 +231,8 @@ public class AgentAiCitizenProdRun {
                 WHERE pi.parcel_id=? AND pi.released_at IS NULL
                 """).param(propertyId).query(UUID.class).optional().orElse(null);
         m.put("owner", owner == null ? "NONE" : owner.equals(player) ? "MINE" : "OTHER");
+        // 실제 상태 (소유 반영). 판매 상태 칸만 보고 팔린 집을 판매 중으로 보지 않는다 (문제 B)
+        m.put("status", AgentParcelStatus.of((String) m.get("saleStatus"), owner, player));
         return m;
     }
 

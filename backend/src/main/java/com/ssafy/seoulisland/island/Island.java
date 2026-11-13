@@ -3026,20 +3026,33 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         return sent;
     }
 
-    /** DB에서 확인한 보유 물고기만 주변 주민에게 잠깐 보여 준다. 클라이언트 외형 값은 받지 않는다. */
+    /**
+     * DB에서 확인한 보유 물고기만 주변 주민에게 잠깐 보여 준다. 클라이언트 외형 값은 받지 않는다.
+     * 섬 · 배: 70m 안의 섬 · 배 주민. 집 안: 회원 집(space:)은 같은 집 안 주민만 · 혼자 쓰는 집(shop:home)은 아무에게도 안 보냄.
+     */
     public synchronized void showFish(UUID playerId, Map<String, Object> fish) {
         Resident owner = residents.values().stream().filter(r -> r.joined && r.member != null
-                && playerId.equals(r.member.playerId()) && Set.of("world", "boat").contains(r.place)).findFirst()
-                .orElseThrow(() -> new com.ssafy.seoulisland.mvp.ApiProblem(409, "FISH_SHOW_LOCATION", "섬에서 물고기를 자랑해 주세요."));
+                && playerId.equals(r.member.playerId()) && fishShowPlace(r.place)).findFirst()
+                .orElseThrow(() -> new com.ssafy.seoulisland.mvp.ApiProblem(409, "FISH_SHOW_LOCATION", "섬이나 집 안에서 물고기를 자랑해 주세요."));
         long now = System.currentTimeMillis();
         if (now - owner.lastFishShow < 1500) throw new com.ssafy.seoulisland.mvp.ApiProblem(429, "FISH_SHOW_BUSY", "잠시 뒤 다시 자랑해 주세요.");
         owner.lastFishShow = now;
         TextMessage message = new TextMessage(mapper.writeValueAsString(Map.of(
                 "t", "fish-showcase", "id", owner.id, "fish", fish, "durationMs", 8000)));
+        boolean outdoor = Set.of("world", "boat").contains(owner.place);
         for (Resident viewer : List.copyOf(residents.values())) {
-            if (viewer != owner && viewer.joined && Set.of("world", "boat").contains(viewer.place)
-                    && Math.pow(viewer.x - owner.x, 2) + Math.pow(viewer.z - owner.z, 2) <= 70 * 70) send(viewer, message);
+            if (viewer == owner || !viewer.joined) continue;
+            boolean sees = outdoor
+                    ? Set.of("world", "boat").contains(viewer.place)
+                            && Math.pow(viewer.x - owner.x, 2) + Math.pow(viewer.z - owner.z, 2) <= 70 * 70
+                    : owner.place.startsWith("space:") && owner.place.equals(viewer.place);
+            if (sees) send(viewer, message);
         }
+    }
+
+    /** 물고기를 자랑할 수 있는 자리: 섬 · 배 · 회원 집 안(space:, 들어갈 때 방문 권한을 확인한 자리) · 혼자 쓰는 집(shop:home). */
+    static boolean fishShowPlace(String place) {
+        return "world".equals(place) || "boat".equals(place) || "shop:home".equals(place) || place.startsWith("space:");
     }
 
     /**

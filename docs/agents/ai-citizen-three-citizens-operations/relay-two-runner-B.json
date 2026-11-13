@@ -1,0 +1,96 @@
+{
+  "at": "2026-11-12T11:54:09.868Z",
+  "base": "isolated-local",
+  "transport": "relay",
+  "rounds": [
+    {
+      "round": 1,
+      "label": null,
+      "results": [
+        {
+          "name": "진우",
+          "at": 3414,
+          "decisionId": 26,
+          "ai": "WORK",
+          "valid": true,
+          "coins": 1200,
+          "code": null,
+          "link": "AVAILABLE",
+          "resumed": false,
+          "experienceKeys": [],
+          "skipped": null
+        }
+      ],
+      "scheduler": {
+        "active": [],
+        "waiting": [],
+        "granted": 1,
+        "superseded": 0,
+        "expired": 0,
+        "budget": 0,
+        "maxActive": 1
+      }
+    },
+    {
+      "round": 2,
+      "label": null,
+      "results": [
+        {
+          "name": "진우",
+          "at": 3104,
+          "decisionId": 27,
+          "ai": "WORK",
+          "valid": true,
+          "coins": 1200,
+          "code": null,
+          "link": "AVAILABLE",
+          "resumed": false,
+          "experienceKeys": [],
+          "skipped": null
+        }
+      ],
+      "scheduler": {
+        "active": [],
+        "waiting": [],
+        "granted": 2,
+        "superseded": 0,
+        "expired": 0,
+        "budget": 0,
+        "maxActive": 1
+      }
+    },
+    {
+      "round": 3,
+      "label": null,
+      "results": [
+        {
+          "name": "진우",
+          "at": 2912,
+          "decisionId": 28,
+          "ai": "WORK",
+          "valid": true,
+          "coins": 1200,
+          "code": null,
+          "link": "AVAILABLE",
+          "resumed": false,
+          "experienceKeys": [],
+          "skipped": null
+        }
+      ],
+      "scheduler": {
+        "active": [],
+        "waiting": [],
+        "granted": 3,
+        "superseded": 0,
+        "expired": 0,
+        "budget": 0,
+        "maxActive": 1
+      }
+    }
+  ],
+  "logs": [
+    "2026-11-12T11:54:03.850Z [진우] Shadow: 규칙 WORK · AI WORK · 실행은 규칙 · 3325ms · v1",
+    "2026-11-12T11:54:06.955Z [진우] Shadow: 규칙 WORK · AI WORK · 실행은 규칙 · 3035ms · v1",
+    "2026-11-12T11:54:09.868Z [진우] Shadow: 규칙 WORK · AI WORK · 실행은 규칙 · 2843ms · v1"
+  ]
+}

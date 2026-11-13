@@ -16,7 +16,7 @@
 //    내 화면의 그 차 모습이 같은 값을 쓰게 한 프레임 안에서는 한 번 잰 값을 같이 씀. 다른 주민 화면은 예전 tick 길 그대로
 // ============================================================
 import * as THREE from 'three';
-import { FishShowcase } from './fishShowcase.js';
+import { FishShowcase, fishShowPlace } from './fishShowcase.js';
 import { Avatar } from './character.js';
 import { createAvatarLodProxy } from './avatarLodProxy.js';
 import { makeTaxiBoat } from './watertaxi.js';
@@ -166,7 +166,8 @@ export class Others {
     const r = this.list.get(message?.id);
     if (!r) return;
     r.showcase ||= new FishShowcase(this.world.scene);
-    if (r.showcase.show(message.fish)) this.chat(r.id, message.fish.name + ' ' + message.fish.lengthCm + 'cm!');
+    r.showcasePlace = fishShowPlace(r.place);
+    if (r.showcasePlace && r.showcase.show(message.fish)) this.chat(r.id, message.fish.name + ' ' + message.fish.lengthCm + 'cm!');
   }
   fishing(id, phase, fish) {
     const r = this.list.get(id);
@@ -400,7 +401,8 @@ export class Others {
       }
       r.tag.zzz.hidden = !r.away;
       this.fishFor(r, root.visible && r.anim === 'fish', s, t, now);
-      r.showcase?.update(r.av, dt, t, root.visible && ['world', 'boat'].includes(r.place), !['world', 'boat'].includes(r.place));
+      const showPlace = fishShowPlace(r.place); // 섬 · 배 · 집 안 (집에서 나가거나 들어가면 내림)
+      r.showcase?.update(r.av, dt, t, root.visible && !!showPlace, !showPlace || showPlace !== r.showcasePlace);
       this.boatFor(r, root.visible && !!boat, boat);
       this.carFor(r, show && !room, shownCar, me);
       const { text: baseTitle, style: racingTitle } = nameTagTitle(r.member); // 내 이름표와 같은 계산

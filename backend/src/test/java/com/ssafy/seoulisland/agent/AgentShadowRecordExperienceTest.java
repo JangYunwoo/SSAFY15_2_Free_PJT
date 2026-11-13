@@ -47,7 +47,8 @@ class AgentShadowRecordExperienceTest {
         exp.put("extra", "버림");
         in.put("experience", exp);
         Map<String, Object> out = (Map<String, Object>) AgentShadowRecord.sanitize(in).get("experience");
-        assertThat(out).containsOnlyKeys("v", "source", "provided", "ai", "rule", "whileDown", "chars", "actionKeys", "blocked");
+        assertThat(out).containsOnlyKeys("v", "source", "provided", "ai", "rule", "whileDown", "chars", "actionKeys", "blocked",
+                "windowHours", "serverFinished", "serverReturned", "fetched", "relevant", "capped", "limitReached"); // 통계 칸은 없으면 null (기록 없음)
         assertThat(out).containsEntry("provided", 2L).containsEntry("whileDown", 1L).containsEntry("source", "SERVER");
         assertThat((List<String>) out.get("actionKeys")).hasSize(4).first().isEqualTo("aaaaaaaa-bbbb-4ccc-8ddd-000000000001");
         assertThat((List<Map<String, Object>>) out.get("blocked")).containsExactly(

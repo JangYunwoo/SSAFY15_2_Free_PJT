@@ -1,0 +1,12 @@
+{
+  "top": 63,
+  "legs": { "2": [32, 31], "3": [21, 21, 21] },
+  "countdown": 3,
+  "duration": 240,
+  "batonSeconds": 0.6,
+  "graceSeconds": 6,
+  "maxStepsPerSecond": 12,
+  "bot": { "stepMin": 0.2, "stepMax": 0.32, "slipChance": 0.06, "slipSeconds": 0.5 },
+  "room": { "maxRooms": 40, "fillSeconds": 20, "fullSeconds": 5, "reconnectSeconds": 15, "waitingLeaveSeconds": 30 },
+  "rewards": { "minHumans": 2, "win": 150, "lose": 50 }
+}

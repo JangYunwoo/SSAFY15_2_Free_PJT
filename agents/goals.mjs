@@ -141,16 +141,19 @@ export class Goals {
   async write(path, body, method = 'POST') { return this.api(method, path, body, { idem: true, key: randomUUID() }); }
 
   async check() {
-    // 5단계 AI 집 마련 실험 중(hold): 큰 결정(집 · 차 · 대출 · 옷 · 가구)이 지갑을 쓰지 않는다 — AI 구매와 섞이지 않게
-    if (this.hold?.()) { this.log('큰 결정: AI 집 마련 실험 중이라 쉼'); return null; }
+    // 5단계 AI 집 마련 실험 중(hold): 큰 결정(집 · 차 · 대출 · 옷 · 가구)이 지갑을 쓰지 않는다 — AI 구매와 섞이지 않게.
+    // 목표 나무 올리기 · 서버 판정(PUT/GET /api/v1/agent/goals)은 돈을 쓰지 않으므로 보류 중에도 한다 (2026-11-12: 실험을 처음부터
+    // 보류 상태로 켜면 목표 기록이 아예 안 생겨 관리자 화면이 "저장된 목표 상태: 기록 없음" 이었다)
+    const held = this.hold?.() === true;
     const state = await this.read();
-    await this.budget?.refresh();
+    if (!held) await this.budget?.refresh();
     if (this.planner) {
       const ctx = this.context() ?? {};
       const synced = await this.planner.sync({ coins: state.coin, homes: state.properties, models: state.vehicles, act: ctx.act ?? null,
         dailyIncome: ctx.dailyIncome ?? null }).catch(() => null);
       if (synced?.changed) this.log(`목표 다시 계획: ${synced.changed}개 가지 바뀜`);
     }
+    if (held) { this.log('큰 결정: AI 집 마련 실험 중이라 쉼 (목표 판정만)'); return null; }
     // 8단계 경제 한도: 오늘 쓸 수 있는 돈 · 큰 구매 횟수 안에서만
     const actions = this.actions(state).filter((a) => !this.budget || (this.budget.canSpend(a.price ?? 0)
       && (!['buy_home', 'buy_car', 'mortgage_home'].includes(a.id) || this.budget.canBigPurchase())));

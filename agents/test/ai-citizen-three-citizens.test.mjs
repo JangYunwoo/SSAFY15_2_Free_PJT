@@ -2,6 +2,10 @@
 // Value: protects=허락한 UUID 만 · 시민별 목표 집 · 카드에서 온 이름 · 성격 · 운영/OFF 차단 · 시민별 모델 요청 순차; fails_when=모든 계정에 ACTIVE 가 열리거나 다른 시민 집을 삼;
 //   why_new=8단계 세 시민; seam=shadow.mjs citizensOf · resolveShadowMode · citizenConfigOf, home-planner traitsOf, local-model citizenLine · serially
 import { test } from 'node:test';
+import { beforeEach } from 'node:test';
+import { resetSharedPlanScheduler } from '../ai-citizen/plan-scheduler.mjs';
+// aiCitizenFor 는 실행기 공용 판단 차례를 쓴다 — 시험마다 새로 (같은 시민을 여러 번 만드는 시험이 최소 간격에 걸리지 않게)
+beforeEach(() => resetSharedPlanScheduler());
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -104,7 +108,7 @@ const props = [{ parcelId: HOME.a, name: '정원 주택', propertyClass: 'HOME',
 const inputFor = (c) => buildPlannerInput({ snapshot: snapshot(c.nickname), properties: props, card: c, targetHomeId: HOME.a, now: Date.parse('2026-11-11T00:00:00Z') });
 
 test('프롬프트 v8 · 입력 v3: 대상 시민 카드의 이름 · 성격이 그 시민의 AI 입력에 (신일 고정 문장 없음)', () => {
-  assert.equal(PROMPT_VERSION, 'home-planner-prompt-v9'); // v9 도 시민 줄은 v8 그대로
+  assert.equal(PROMPT_VERSION, 'home-planner-prompt-v10'); // v9 · v10 도 시민 줄은 v8 그대로
   for (const c of [SHINIL, SEYEON, JINWOO]) {
     const input = inputFor(c);
     assert.equal(input.citizen.name, c.nickname);
