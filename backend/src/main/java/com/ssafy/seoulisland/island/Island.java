@@ -2855,6 +2855,28 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
 
     public record ConversationResident(UUID playerId, String publicId, String name, String place, double x, double z, String connection) {}
 
+    /** Joined transport facts include disconnect-grace seats; DB checks stay outside the island monitor. */
+    public record ConversationVehicle(UUID playerId,String publicId,String connection,String place,double x,double z,double heading,
+            UUID vehicleId,UUID drawnId,boolean rental,boolean on,boolean driving,UUID driver,UUID owner,List<UUID> riders) {}
+
+    public synchronized ConversationVehicle conversationVehicle(UUID player) {
+        for(Resident r:residents.values())if(r.joined && r.member!=null && player.equals(r.member.playerId())){
+            Resident owner=r.lentBy==null?r:r.lentBy;
+            return new ConversationVehicle(player,r.id,r.session.getId(),r.place,r.x,r.z,r.carHeading,
+                    r.vehicle==null?null:r.vehicle.assetId(),r.drawn==null?null:r.drawn.id(),r.rental,r.carOn,r.carDriving,
+                    r.seatOf==null?null:r.seatOf.member.playerId(),owner.member.playerId(),
+                    r.riders.stream().filter(p->p.member!=null).map(p->p.member.playerId()).toList());
+        }
+        return null;
+    }
+
+    /** Both seats belong to the same monitor snapshot, including during board/alight. */
+    public synchronized Map<UUID,ConversationVehicle> conversationVehicles(UUID a,UUID b){
+        Map<UUID,ConversationVehicle> out=new LinkedHashMap<>();
+        for(UUID id:List.of(a,b)){var v=conversationVehicle(id);if(v!=null)out.put(id,v);}
+        return Map.copyOf(out);
+    }
+
     /** Immutable connected identities; callers filter agent membership outside the island monitor. */
     public synchronized List<ConversationResident> conversationResidents() {
         return residents.values().stream().filter(r -> r.joined && r.member != null && !r.detached())

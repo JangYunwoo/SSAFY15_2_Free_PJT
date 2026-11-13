@@ -116,3 +116,13 @@ test('expired mutation attempt cannot be retried as an old request after correct
   const fresh=f.client.send('remember');assert.notEqual(f.requests[2].body.requestId,old);
   f.requests[2].resolve({sessionId:'sa',reply:'ok'});await fresh;
 });
+
+test('late model failure retains newer vehicle state and cleanup continues to poll',async()=>{
+  const f=fixture(),o=f.client.open('a');await tick();f.requests[0].resolve({sessionId:'sa',playerId:'a',name:'A',interaction:{id:'plan',targetId:'a',state:'ACTIVE',mode:'ride_agent_driver',revision:1}});await o;
+  const pending=f.client.send('hello');const refresh=f.client.refreshInteraction();
+  f.requests[2].resolve({id:'plan',targetId:'a',state:'CLEANUP_REQUIRED',mode:'ride_agent_driver',revision:3});await refresh;
+  f.requests[1].reject(new Error('model timeout'));await pending;
+  assert.equal(f.client.state.interaction.state,'CLEANUP_REQUIRED');assert.equal(f.client.state.interaction.revision,3);
+  const next=f.client.refreshInteraction();f.requests.at(-1).resolve({id:'plan',targetId:'a',state:'FAILED',revision:4});await next;
+  assert.equal(f.client.state.interaction.state,'FAILED');
+});

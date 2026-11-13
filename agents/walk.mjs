@@ -412,7 +412,7 @@ export class Wanderer {
 
   /** 서 있는데 누가 겹쳐 서 있으면 한 걸음 비켜 선다 (걷기 칸 위로만). 비켜 섰으면 true */
   separate() {
-    if (this.indoors) return false;
+    if (this.indoors || this.driving) return false;
     const close = this.nearBodies.filter((b) => Math.hypot(b.x - this.x, b.z - this.z) < OVERLAP_M);
     if (!close.length) return false;
     let ax = 0, az = 0;

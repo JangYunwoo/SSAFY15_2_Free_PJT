@@ -55,7 +55,7 @@ export default function AgentConversation({ engine }) {
         {conversation.pending && <li role="status" className="agent-conversation-empty">답을 기다리고 있어요…</li>}
       </ol>
       {conversation.interaction?.id && <div role="status" className="agent-conversation-interaction">
-        <b>동행 상태 · 나에게만 표시</b><p>{conversation.interaction.reply}</p>
+        <b>{conversation.interaction.mode?.startsWith('ride_')?'차량 동행':'동행'} 상태 · 나에게만 표시</b><p>{conversation.interaction.reply}</p>
         {['PROPOSED','ACCEPTED','MEETING','ACTIVE'].includes(conversation.interaction.state) && <button type="button" onClick={()=>void engine.cancelAgentInteraction()}>동행 취소</button>}
         {conversation.interactionError && <p>{conversation.interactionError}</p>}
       </div>}
