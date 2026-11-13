@@ -31,11 +31,12 @@ class AgentInteractionsApiTest {
     @MockitoBean NpcThinkBridge brain;
     final AtomicReference<List<Island.ConversationResident>> live=new AtomicReference<>();
     final AtomicReference<Map<UUID,Island.ConversationVehicle>> vehicleLive=new AtomicReference<>(Map.of());
+    final List<String> createdAgentLogins=new ArrayList<>();
     record User(UUID id,String login,String cookie) {}
     ApiClient api(){return new ApiClient(port);}
     User create(boolean agent){
         String login="ix"+UUID.randomUUID().toString().replace("-","").substring(0,12),name="동행"+login.substring(2,6);
-        if(agent)jdbc.update("INSERT INTO agent_cards(login_id,nickname,card) VALUES (?,?,CAST(? AS jsonb))",login,name,"{}");
+        if(agent){jdbc.update("INSERT INTO agent_cards(login_id,nickname,card) VALUES (?,?,CAST(? AS jsonb))",login,name,"{}");createdAgentLogins.add(login);}
         assertThat(api().send("POST","/api/v1/auth/signup",Map.of("loginId",login,"password","testpassword1","nickname",name),null).status()).isBetween(200,299);
         String cookie=api().send("POST","/api/v1/auth/login",Map.of("loginId",login,"password","testpassword1"),null).cookie();
         return new User(UUID.fromString(api().send("GET","/api/v1/me",null,cookie).child("player").get("id").toString()),login,cookie);
@@ -60,6 +61,10 @@ class AgentInteractionsApiTest {
         when(island.conversationVehicle(any())).thenAnswer(x->{UUID id=x.getArgument(0);return vehicleLive.get().get(id);});
         when(island.conversationAllowed(any())).thenReturn(true);when(island.conversationExchange(any(),any(),any(),any(),any())).thenReturn(true);
         when(roster.dutyOf(any())).thenReturn(new AgentRoster.Duty(true,null,"test"));
+    }
+    @AfterEach void retireFixtureCards(){
+        // Shared test DB: fixture residents must not consume a later roster test's population quota.
+        for(String login:createdAgentLogins)jdbc.update("UPDATE agent_cards SET enabled=false WHERE login_id=?",login);
     }
     UUID pause(User u,User a){
         var opened=post(u,"/api/v1/agent-conversations/session",Map.of("targetId",a.id()));
@@ -327,6 +332,8 @@ class AgentInteractionsApiTest {
     }
     @Test void revokedHomePermissionAndUserExitDoNotLeaveAnUncancelableVisit()throws Exception{
         User u=create(false),a=create(true);ready(u,a);Home h=home(u,"권한 집",true);position(u,a,"world","world",124.5,119.7);
+        // Exercise permission/exit state, independently of host load and the separate network timeout tests.
+        interactions.clock(Clock.fixed(Instant.now(),ZoneOffset.UTC));
         var p=say(u,open(u,a),"내 집 가자");UUID id=UUID.fromString(p.child("interaction").get("id").toString());report(a,id,"START",1);
         userEnters(u,h);position(u,a,"space:"+h.space(),"world",124.5,119.7);report(a,id,"ENTER_HOME",1);position(u,a,"space:"+h.space(),"space:"+h.space(),0,0);
         get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1");
