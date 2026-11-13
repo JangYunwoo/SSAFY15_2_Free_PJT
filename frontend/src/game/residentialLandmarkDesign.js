@@ -30,12 +30,14 @@ function shaft(w,d,h){
   s.moveTo(-w/2+r,-d/2);s.lineTo(w/2-r,-d/2);s.quadraticCurveTo(w/2,-d/2,w/2,-d/2+r);
   s.lineTo(w/2,d/2-r);s.quadraticCurveTo(w/2,d/2,w/2-r,d/2);s.lineTo(-w/2+r,d/2);
   s.quadraticCurveTo(-w/2,d/2,-w/2,d/2-r);s.lineTo(-w/2,-d/2+r);s.quadraticCurveTo(-w/2,-d/2,-w/2+r,-d/2);
-  return new THREE.ExtrudeGeometry(s,{depth:h,bevelEnabled:false,curveSegments:3});
+  // 약 두 층 간격으로 분할해 지평선 곡률을 적용해도 외벽이 창을 덮지 않게 한다.
+  return new THREE.ExtrudeGeometry(s,{depth:h,steps:Math.max(1,Math.ceil(h/.8)),bevelEnabled:false,curveSegments:3});
 }
 
 export function buildGoldTower({M}){
   const base=.7,roof=15.4,w=2.5,d=1.55;
-  const T=new Merger({indexed:M.indexed});
+  // 모서리 곡면은 shaft가 만들고, 얇은 금속 띠·옥상 설비는 단순 상자로 합쳐 분할 비용을 상쇄한다.
+  const T=new Merger({indexed:M.indexed,round:false});
   M.box(2.95,.22,2.25,'#d4cabc',0,.11,0);
   M.box(2.85,.48,2.0,'#eee6d7',0,.45,0);
   T.geom(shaft(w,d,roof-base),'#dfb34f',0,base,0,0,1,1,1,-Math.PI/2);
