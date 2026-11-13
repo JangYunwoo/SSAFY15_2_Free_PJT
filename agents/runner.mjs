@@ -44,6 +44,7 @@ import { Questing } from './quest.mjs';
 import { Goals } from './goals.mjs';
 import { Routine } from './routine.mjs';
 import { dutyFrom, homeWaitMs, leaveReason } from './duty.mjs';
+import { clearAutomaticAway, continuousActivityAllowed, continuousActivityFor } from './continuous-activity.mjs';
 import { applyRosterStops, loginForDuty, rosterPlan, singleFlight } from './runner-roster.mjs';
 import { ActionTracker, StallDetector, dedupeControl, heartbeatOf } from './telemetry.mjs';
 import { TramRider } from './tram.mjs';
@@ -130,6 +131,7 @@ class Jar {
 class Agent {
   constructor(card, base, password, grid, config = {}, agentNames = [], dialogues = null, meetups = null, rides = null, news = null, seaFishingResident = false) {
     this.card = card; this.base = base; this.password = password;
+    this.continuousActivity = continuousActivityFor(card, config);
     this.meetups = meetups;
     this.rides = rides;
     this.agentNames = new Set(agentNames);
@@ -496,7 +498,8 @@ class Agent {
             ws.send(JSON.stringify({ t: 'bye' })); ws.close(); return;
           }
           // 교대 퇴근 · 모두 퇴근: 하던 일(낚시 · 이동 …)을 끝내면 나간다. 모두 출근이면 어떤 자동 퇴장도 없다 (duty.mjs)
-          const leave = leaveReason({ duty: this.duty, busy: this.life.busy, walking: !!this.wander.path, routine: this.routine, now });
+          const continuous = continuousActivityAllowed(this.continuousActivity, this.duty, this.paused);
+          const leave = leaveReason({ duty: this.duty, busy: this.life.busy, walking: !!this.wander.path, routine: this.routine, continuous, now });
           if (leave === 'shift') {
             ws.send(JSON.stringify({ t: 'bye' })); ws.close(); return;
           }
@@ -506,7 +509,7 @@ class Agent {
             log(this.who, this.routine.why === 'commute' ? `퇴근 (${mins}분 뒤 출근)` : `집으로 감 (${mins}분 뒤 섬에 돌아옴)`);
             ws.send(JSON.stringify({ t: 'bye' })); ws.close(); return;
           }
-          if (!this.life.busy) this.awayTick(ws, now); // 낚시 · 장보기 중에는 자리 비움 안 함
+          if (continuous || !this.life.busy) this.awayTick(ws, now); // 상시 활동은 기존 away도 해제, 다른 시민은 활동 중 자리 비움 안 함
           const pose = this.away ? w.step(0) : w.step(TICK_MS / 1000);
           if (w.destination && w.destination !== prevDest) log(this.who, `${w.driving ? '운전' : '걷기'} → ${w.destination}`);
           prevDest = w.destination;
@@ -589,6 +592,13 @@ class Agent {
 
   /** 자리 비움 💤: 가끔, 서 있을 때만. 브라우저처럼 { t:away, on } 을 보낸다 */
   awayTick(ws, now) {
+    if (continuousActivityAllowed(this.continuousActivity, this.duty, this.paused)) {
+      if (clearAutomaticAway(this, now)) {
+        ws.send(JSON.stringify({ t: 'away', on: false }));
+        log(this.who, '상시 활동: 자리 비움 해제');
+      }
+      return;
+    }
     if (!this.away && now >= this.nextAwayAt && !this.wander.path) {
       this.away = true;
       this.awayUntil = now + rand(...this.habits.awayForMin) * MIN;
@@ -978,7 +988,7 @@ class Agent {
         if (this.retiring) { this.stop(); break; }
         if (this.routine.atHome()) {
           // 집에서 쉬는 중에도 15초마다 확인: 모두 출근이 켜지면 바로 돌아온다
-          for (let wait = homeWaitMs(this.duty, this.routine); wait > 0 && !this.stopped; wait = homeWaitMs(this.duty, this.routine)) await sleep(Math.min(wait, 15_000));
+          for (let wait = homeWaitMs(this.duty, this.routine, Date.now(), continuousActivityAllowed(this.continuousActivity, this.duty, this.paused)); wait > 0 && !this.stopped; wait = homeWaitMs(this.duty, this.routine, Date.now(), continuousActivityAllowed(this.continuousActivity, this.duty, this.paused))) await sleep(Math.min(wait, 15_000));
           log(this.who, this.duty?.forced ? '모두 출근: 섬으로 돌아옴' : this.routine.why === 'commute' ? '출근' : '집에서 쉬고 섬에 다시 놀러 옴');
           continue;
         }
