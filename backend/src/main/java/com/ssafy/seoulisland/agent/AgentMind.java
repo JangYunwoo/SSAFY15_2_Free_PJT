@@ -269,6 +269,12 @@ public class AgentMind {
         return shadow != null && shadow.get("prodRunId") instanceof String s && !s.isBlank() ? s : null;
     }
 
+    /** Harness-owned contract metadata, separate from the model's selected action. */
+    static String prodRunPurpose(Map<String, Object> shadow) {
+        return shadow != null && "activity-trial-input-v1".equals(shadow.get("inputSchema"))
+                && "trial.fishing".equals(shadow.get("goalKey")) ? "activity-trial" : "home";
+    }
+
     public Map<String, Object> decide(UUID playerId, DecideRequest req) {
         requireAgent(playerId);
         List<Candidate> candidates = validate(req);
@@ -288,7 +294,7 @@ public class AgentMind {
         Map<String, Object> aiArgs = aiPolicy ? AgentWorldSnapshot.map(AgentWorldSnapshot.map(shadow.get("ai")).get("arguments")) : Map.of();
         if (aiPolicy) {
             if (active == null) throw new ApiProblem(400, "SHADOW_EXECUTION_FORBIDDEN", "ACTIVE 가 꺼져 있습니다 (AI 추천 실행 불가).");
-            active.check(playerId, aiAction, aiArgs, prodRunId(shadow));
+            active.check(playerId, aiAction, aiArgs, prodRunId(shadow), prodRunPurpose(shadow));
             if (!ids.contains(aiAction.toLowerCase(java.util.Locale.ROOT)))
                 throw new ApiProblem(400, "INVALID_REQUEST", "AI 선택이 판단 후보에 없습니다.");
         }
@@ -360,7 +366,7 @@ public class AgentMind {
                 req.expectedCost(), req.expectedDurationSec(), priority.name())
                 .query(Long.class).single();
         // ACTIVE 판단은 허가 · 횟수 확인과 기록을 한 번에 (한도를 넘으면 기록하지 않고 409)
-        long id = aiPolicy ? active.record(playerId, aiAction, aiArgs, prodRunId(shadow), insert) : insert.getAsLong();
+        long id = aiPolicy ? active.record(playerId, aiAction, aiArgs, prodRunId(shadow), prodRunPurpose(shadow), insert) : insert.getAsLong();
         if (explanations != null) {
             explanations.recordDecision(playerId, id, ids, pick, by, evidence.get("aiFailed") instanceof String f ? f : null,
                     req.explain(), req.persona());

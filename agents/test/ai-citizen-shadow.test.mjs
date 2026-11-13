@@ -208,8 +208,10 @@ test('4-1. 실행 분리 구조: 관찰자의 API 는 쓰기 요청을 던진다
   }
   for (const file of ['shadow.mjs', 'local-model.mjs']) {
     const imports = importsOf(file);
-    assert.ok(imports.every((m) => ['node:crypto', './home-planner.mjs', './local-model.mjs', './model-link.mjs', './experience.mjs'].includes(m)), `${file} imports: ${imports}`);
+    assert.ok(imports.every((m) => ['node:crypto', './home-planner.mjs', './local-model.mjs', './model-link.mjs', './experience.mjs', './activity-trial.mjs'].includes(m)), `${file} imports: ${imports}`);
   }
+  // The additional contract is also pure input/prompt construction, with no execution or game API imports.
+  assert.deepEqual(importsOf('activity-trial.mjs'), ['./home-planner.mjs']);
   // 경험 활용: 경험 선택기는 실패 분류 표 · 입력 정렬만 가져온다 (실행기 · 행동 기록 · 게임 API 없음)
   assert.deepEqual(importsOf('experience.mjs').sort(), ['../core/failures.mjs', './home-planner.mjs']);
   {

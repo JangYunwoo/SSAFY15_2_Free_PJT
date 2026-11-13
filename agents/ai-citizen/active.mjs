@@ -25,6 +25,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildPlannerInput } from './home-planner.mjs';
+import { buildActivityTrialInput, ACTIVITY_TRIAL_PROMPT } from './activity-trial.mjs';
 import { MAX_RETRIES, askPlanner } from './local-model.mjs';
 import { LINK_CODES } from './model-link.mjs';
 import { experienceRecordOf, loadExperience } from './experience.mjs';
@@ -40,6 +41,8 @@ import { PROD_RUN_SESSION_MS, citizenConfigOf,
  * 재계획(6단계)은 실험 전체 maxReplans 번 · 한 판단 안에서 maxReplansPerChoice 번까지.
  */
 export const PLANS = Object.freeze({
+  'activity-trial': Object.freeze({ activities: ['fishing'], actions: ['WORK'], maxActions: 1, maxDurationMs: 20 * 60_000,
+    maxConsecutiveFailures: 1, maxModelCalls: 4, maxPurchases: 0, maxReplans: 0, maxReplansPerChoice: 0 }),
   'one-action': Object.freeze({ activities: ['fishing'], actions: ['WORK'], maxActions: 1, maxDurationMs: 60 * 60_000,
     maxConsecutiveFailures: 1, maxModelCalls: 4, maxPurchases: 0, maxReplans: 0, maxReplansPerChoice: 0 }),
   'home-purchase': Object.freeze({ activities: ['fishing', 'sell'], actions: ['WORK', 'BUY_PROPERTY', 'REPORT_RESULT'], maxActions: 12,
@@ -54,9 +57,9 @@ export const PLANS = Object.freeze({
 /** 운영 단계 → 계획 */
 export const PROD_STAGE_PLANS = Object.freeze({ fishing: 'one-action', sell: 'prod-sell', buy: 'prod-buy' });
 /** 후보를 계획 도구로 좁히는 계획 (입력 v4 actions) */
-const NARROW_PLANS = new Set(['one-action', 'prod-sell', 'prod-buy']);
+const NARROW_PLANS = new Set(['one-action', 'activity-trial', 'prod-sell', 'prod-buy']);
 /** 한 번 실행하면 끝나는 계획 */
-const SINGLE_PLANS = new Set(['one-action', 'prod-sell']);
+const SINGLE_PLANS = new Set(['one-action', 'activity-trial', 'prod-sell']);
 /** 낚싯대 상태 (기존 API, 운영 낚시 전 장비 확인) */
 export const ROD_PATH = '/api/v1/fishing/rod';
 export const PROD_RUN_PATH = '/api/v1/agent/ai-citizen/prod-run';
@@ -202,12 +205,13 @@ export class ActiveController {
     this.config = config;
     this.activeEnv = activeEnv;
     this.planName = PLANS[config.activePlan] ? config.activePlan : 'one-action';
+    this.activityTrial = this.planName === 'activity-trial';
     this.plan = PLANS[this.planName];
     // 4단계 호환: one-action 은 설정한 활동 하나 (계획 상한 안), home-purchase 는 계획의 활동 전부
-    this.activity = this.planName === 'one-action'
+    this.activity = (this.planName === 'one-action' || this.activityTrial)
       ? (this.plan.activities.includes(config.activeActivity) ? config.activeActivity : null)
       : (this.plan.activities[0] ?? (this.planName === 'prod-buy' ? 'buy' : null)); // 구매 단계는 WORK 활동 없음 (켜짐 판정용 표시만)
-    this.activities = this.planName === 'one-action' ? (this.activity ? [this.activity] : []) : [...this.plan.activities];
+    this.activities = (this.planName === 'one-action' || this.activityTrial) ? (this.activity ? [this.activity] : []) : [...this.plan.activities];
     this.alternativeHomeIds = this.planName === 'home-purchase' ? [...(config.alternativeHomeIds ?? [])].map(String) : [];
     // 모델 연결 (사용 가능 · 끊김 · 복구 확인 중). 끊긴 동안은 모델 · 스냅샷을 부르지 않고 규칙 행동 (실패로 세지 않음)
     this.link = modelLinkOf(config, { api, client, log, now });
@@ -218,6 +222,8 @@ export class ActiveController {
     this.prodRun = activeEnv?.code === 'ACTIVE_ENV_PROD_ONE_ACTION' ? activeEnv.prodRun : null;
     Object.assign(this, { uuid, now, log, fencingToken, maxRetries, isoNow });
     this.status = this.activity ? resolveShadowMode({ ...config, activeEnv }) : { mode: 'OFF', code: 'ACTIVE_ACTIVITY_NOT_ALLOWED' };
+    if (this.activityTrial && this.prodRun?.purpose !== 'activity-trial')
+      this.status = { mode: 'OFF', code: 'TRIAL_GRANT_REQUIRED' };
     this.remaining = this.plan.maxActions;
     this.startedAt = null;
     this.modelCalls = 0;
@@ -238,7 +244,11 @@ export class ActiveController {
   get active() { return this.status.mode === 'ACTIVE' && !this.finished && this.remaining > 0 && !this.busy && !this.pending; }
   get enabled() { return this.active; }
   /** 집 마련 실험 · 운영 단계 실험 중: 규칙 쪽 지갑 사용(큰 결정 · 차 거래 · 지갑 쓰는 생활 활동)을 쉬게 한다 */
-  get holdsWallet() { return (this.planName === 'home-purchase' || !!this.prodRun) && this.status.mode === 'ACTIVE' && !this.finished; }
+  get holdsWallet() {
+    if (this.activityTrial && this.prodRun) return !!this.pending || this.busy || this.now() < this.prodRun.expiresAt;
+    return (this.planName === 'home-purchase' || !!this.prodRun) && this.status.mode === 'ACTIVE' && !this.finished;
+  }
+  get aiSpendAllowed() { return !this.activityTrial; }
   /**
    * 운영 단계 실험 실행기: 규칙 쪽 물고기 판매를 쉬게 한다 (이번 낚시 물고기를 규칙이 전체 판매로 팔아 버리지 않게).
    * 실험이 끝나도 이 실행기가 사는 동안은 유지 — 다음 단계(판매)로 넘어가는 사이에도. 운영 OFF 로 실행기를 다시 켜면 풀린다.
@@ -366,7 +376,17 @@ export class ActiveController {
     if (!snap?.ok || snap.json?.schema !== 'world-state-v2') throw Object.assign(new Error('스냅샷 없음'), { code: 'SNAPSHOT_UNAVAILABLE' });
     if (!this.identify(snap.json.identity?.playerId ?? '')) return rule;
     const before = factsOf(snap.json);
-    if (this.planName !== 'one-action' || (before.residentialHomes ?? 0) > 0) {
+    if (this.activityTrial) {
+      const st = await this.api('GET', PROD_RUN_PATH).catch(() => null);
+      const grant = st?.ok ? st.json : null;
+      if (!grant?.enabled || grant.purpose !== 'activity-trial' || grant.stage !== 'fishing'
+        || grant.runId !== this.prodRun?.id || grant.used || grant.maxSpend !== 0
+        || Date.parse(grant.expiresAt) !== this.prodRun?.expiresAt || this.now() >= this.prodRun.expiresAt) {
+        this.stop('TRIAL_GRANT_REQUIRED'); return rule;
+      }
+      const hit = this.limitHit();
+      if (hit) { this.finish(hit); return rule; }
+    } else if (this.planName !== 'one-action' || (before.residentialHomes ?? 0) > 0) {
       if ((before.residentialHomes ?? 0) > 0) { this.finish('GOAL_DONE'); return rule; } // 서버 소유권 기준 (재시작해도 같음)
       const hit = this.limitHit();
       if (hit) { this.finish(hit); return rule; }
@@ -414,7 +434,7 @@ export class ActiveController {
     // 운영 1회 · 4단계 one-action: 후보를 계획의 도구(WORK)로 좁힌다 (입력 v4) — 살 수 있어도 구매를 후보로 내밀지 않음
     // 운영 구매: 매물은 승인 주택 하나만 (대안 · 다른 집은 후보로도 · 참고로도 보이지 않게)
     const planItems = this.planName === 'prod-buy' ? items.filter((p) => String(p?.parcelId ?? p?.propertyId) === String(targetHomeId)) : items;
-    const input = buildPlannerInput({ snapshot: snapshotForInput, properties: planItems, card: this.card,
+    const input = (this.activityTrial ? buildActivityTrialInput : buildPlannerInput)({ snapshot: snapshotForInput, properties: planItems, card: this.card,
       actions: NARROW_PLANS.has(this.planName) ? [...this.plan.actions] : null,
       targetHomeId, activities: this.activities, places: [], fishValue, recentResults, fishScope: sessionFish ? 'session' : 'owned',
       experiences: exp.experiences, blockedActivities: blocks,
@@ -525,6 +545,13 @@ export class ActiveController {
     }
     this.stats.prechecked++;
     await this.barrier?.('before-execute', { ...facts, priceSeen });
+    if (this.activityTrial && this.now() >= this.prodRun.expiresAt) {
+      await this.api('POST', '/api/v1/agent/decisions/' + decisionId + '/result', {
+        result: '활동 검증 허가 만료 — 실행하지 않음', outcome: 'skipped', failureCode: 'PROD_RUN_EXPIRED', facts: { check },
+      }).catch(() => null);
+      this.stop('PROD_RUN_EXPIRED');
+      return rule;
+    }
     // 8~10. 기존 생활 루프 실행 경로로 넘긴다 (출처 ai · 판단 id · correlationId · 끊지 않고 끝까지 한 번)
     this.pending = { decisionId, correlationId, before, input, homesBefore, record, action: record.ai.action, activity: buy ? null : activity,
       propertyId: buy ? record.ai.arguments.propertyId : null, price, startedIso: this.isoNow(), reason: record.ai.reasonSummary, check };
@@ -539,7 +566,8 @@ export class ActiveController {
     if (fishIds) return { pick: 'sell', by: 'ai', why, reasonCode: 'AI_SELECTED', decisionId, active: true, args: { fishIds, idemPrefix: `ai-sell-${decisionId}` } };
     // 운영 1회: 낚시 세션 시간 한도 15분 (넘으면 Life 의 기존 시간 초과 · 취소 절차)
     return { pick: PICK_OF[activity], by: 'ai', why, reasonCode: 'AI_SELECTED', decisionId, active: true,
-      ...(this.prodRun ? { timeoutMs: PROD_RUN_SESSION_MS } : {}) };
+      ...(this.activityTrial ? { args: { activityTrialExpiresAt: this.prodRun.expiresAt } } : {}),
+      ...(this.prodRun ? { timeoutMs: this.activityTrial ? Math.max(1, Math.min(PROD_RUN_SESSION_MS, this.prodRun.expiresAt - this.now())) : PROD_RUN_SESSION_MS } : {}) };
   }
 
   /**
@@ -589,7 +617,7 @@ export class ActiveController {
       this.stats.replanned++;
     }
     let summary;
-    if (this.planName === 'one-action') {
+    if (this.planName === 'one-action' || this.activityTrial) {
       const fact = after
         ? ` · 서버 보유 물고기 ${p.before.fishOwned}→${after.fishOwned} · 보유금 ${p.before.coins}→${after.coins} (판매 아님 · 서버 원장 변화 ${coinsDelta >= 0 ? '+' : ''}${coinsDelta}, 도감 보상 등) · version ${p.before.version}→${after.version}`
         : ' · 새 스냅샷 없음';
@@ -645,8 +673,10 @@ export function aiCitizenFor({ env = process.env, api, card, base = '', log = ()
   // 운영 1회: 계획 · 활동을 코드로 고정 (낚시 한 번). 환경변수로 넓힐 수 없다
   // 운영 단계별: 계획 · 활동을 코드로 고정 (낚시 한 번 · 이번 낚시 물고기 판매 한 번 · 승인 주택 구매 한 번). 환경변수로 넓힐 수 없다
   if (activeEnv.code === 'ACTIVE_ENV_PROD_ONE_ACTION') {
-    const plan = PROD_STAGE_PLANS[activeEnv.prodRun?.stage ?? 'fishing'];
-    Object.assign(config, { activePlan: plan, activeActivity: plan === 'one-action' ? 'fishing' : 'sell', alternativeHomeIds: [] });
+    const trial = activeEnv.prodRun?.purpose === 'activity-trial';
+    const plan = trial ? 'activity-trial' : PROD_STAGE_PLANS[activeEnv.prodRun?.stage ?? 'fishing'];
+    Object.assign(config, { activePlan: plan, activeActivity: (plan === 'one-action' || trial) ? 'fishing' : 'sell', alternativeHomeIds: [],
+      ...(trial ? { promptVersion: ACTIVITY_TRIAL_PROMPT } : {}) });
   }
   const status = resolveShadowMode({ ...config, activeEnv });
   if (status.mode === 'OFF') {

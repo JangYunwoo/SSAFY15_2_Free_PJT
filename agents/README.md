@@ -93,6 +93,8 @@ cd /srv/s15p31b206 && git fetch origin +master:refs/remotes/origin/master && git
 
 ## 테스트
 
+집 마련 완료 시민의 제한된 무료 낚시 검증은 [activity-trial 계약](../docs/agents/ai-citizen-activity-trial.md)을 따른다. 기본 OFF이며 운영 실행은 별도 대상·한도 승인이 필요하다. [2026-11-13 운영 SHADOW 관찰](../docs/agents/ai-citizen-shadow-20261113.md)은 실제 모델 지연과 복원 상태를 구분해 기록했다.
+
 ```bash
 node --test agents/test/*.test.mjs
 ```

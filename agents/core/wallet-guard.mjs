@@ -61,10 +61,14 @@ export function runAsAi(info, fn) { return aiScope.run({ ai: true, ...info }, fn
  * @param {(msg:string) => void} [p.log]
  * @param {(info:object) => void} [p.onHeld] 막은 요청 (계측)
  */
-export function walletGuardApi(api, { held = () => false, keys = null, log = () => {}, onHeld = () => {}, aiTask = null } = {}) {
+export function walletGuardApi(api, { held = () => false, keys = null, log = () => {}, onHeld = () => {}, aiTask = null,
+  aiSpendAllowed = () => true } = {}) {
   return async (method, path, body, opts) => {
     // aiTask: 지금 실행 중인 AI 할 일 (실행기는 life.task). 주면 범위가 그 할 일과 같을 때만 AI 지출로 본다
-    if (!isSpend(method, path) || !held() || inAiScope(aiTask)) return api(method, path, body, opts);
+    const ai = inAiScope(aiTask);
+    const deniedAi = inAiScope() && !aiSpendAllowed();
+    // A zero-spend AI task cannot acquire spending permission merely because its grant expired.
+    if (!isSpend(method, path) || (!deniedAi && (!held() || ai))) return api(method, path, body, opts);
     const started = !!keys?.pending?.has(requestFingerprint(method, path, body));
     if (started) return api(method, path, body, opts); // 결과를 모르는 같은 요청: 같은 키로 결과 확인
     onHeld({ method, path: String(path).split('?')[0] });

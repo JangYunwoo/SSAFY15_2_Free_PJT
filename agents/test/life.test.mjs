@@ -12,6 +12,22 @@ const grid = WalkGrid.load(join(ROOT, 'data', 'walkgrid.json'));
 const cards = loadCards(join(ROOT, 'cards'));
 const daesan = cards.find((c) => c.loginId === 'daesan01');
 
+test('activity trial expires while queued: no game action; live task keeps absolute deadline', async () => {
+  for (const expiresAt of [99, 5100]) {
+    const { life } = world(daesan);
+    life.now = () => 100;
+    let performed = 0, settled = null;
+    life.perform = async () => { performed++; assert.equal(life.deadline, expiresAt); return { ok: true }; };
+    life.tracked = async (_activity, _source, run) => run();
+    life.shadow = { settle: async (_task, result) => { settled = result; return result; } };
+    await life.execute({ kind: 'fishing', source: 'ai', active: true, decisionId: 1, priority: 50,
+      args: { activityTrialExpiresAt: expiresAt }, timeoutMs: 900000 });
+    assert.equal(performed, expiresAt < 100 ? 0 : 1);
+    if (expiresAt < 100) assert.equal(settled.failure, 'PROD_RUN_EXPIRED');
+    assert.equal(life.task, null);
+  }
+});
+
 function seeded(seed) {
   let h = seed >>> 0 || 1;
   return () => { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h / 4294967296; };

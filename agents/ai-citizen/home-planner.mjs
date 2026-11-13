@@ -454,6 +454,7 @@ export function reasonProblem(plan, input) {
   const sf = input.shortfall;
   const altShort = input.alternatives.map((h) => h.shortfall);
   const known = new Set([input.economy.coins, input.economy.owed, sf, input.targetHome?.price, input.economy.fishOwned, input.economy.fishValue,
+    ...(input.activityTrial ? [input.activityTrial.maxActions, input.activityTrial.maxSpend, input.economy.homesOwned] : []),
     ...input.alternatives.flatMap((h) => [h.price, h.shortfall]), ...input.buyCandidates.map((h) => h.price),
     ...(input.recentResults ?? []).flatMap((r) => [r.caught, r.sold, r.coinsDelta, ...Object.values(r.coinCauses ?? {})].map((n) => (n == null ? null : Math.abs(n)))),
     ...(input.experiences ?? []).flatMap((e) => [e.times, e.minutesAgo, ...Object.values(e.rewards ?? {}).map((n) => Math.abs(n))])]
@@ -527,6 +528,7 @@ export function validatePlan(text, input, { currentWorldStateVersion } = {}) {
     return reject('INVALID_FIELD', 'constraintsChecked 는 대문자 코드 목록 (12개 이하)');
 
   // 사전 조건 (입력의 서버 사실로만 판정)
+  if (input.activityTrial && plan.expectedCost !== 0) return reject('COST_MISMATCH', '무료 활동 검증은 expectedCost 0만 허용');
   if (action === 'BUY_PROPERTY') {
     const home = candidatesOf(input).find((h) => h.propertyId === plan.arguments.propertyId);
     if (!home) return reject('UNKNOWN_PROPERTY', `후보에 없는 propertyId ${plan.arguments.propertyId}`);
