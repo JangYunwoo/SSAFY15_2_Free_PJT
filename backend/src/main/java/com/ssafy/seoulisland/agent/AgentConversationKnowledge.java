@@ -34,21 +34,26 @@ public class AgentConversationKnowledge {
         if(!question && denied.matches())return new Query("deny",denied.group(1).equals("취향")?"preference":denied.group(1).equals("이름")?"name":"address",denied.group(2).strip());
         Matcher m=Pattern.compile("^내\\s*이름은\\s*(?:.{1,30}?아니라\\s*)?([\\p{L}\\p{N} _-]{1,24}?)(?:이야|야|입니다|이에요|예요)$").matcher(t);
         if(!question && m.matches())return new Query("write","name",m.group(1).strip());
-        m=Pattern.compile("^(?:나를\\s*)?(?:.{1,24}?\\s*말고\\s*)?([\\p{L}\\p{N}_-]{1,24}?)(?:이라고|라고|으로|로)\\s*불러(?:줘|주세요)?$").matcher(t);
+        m=Pattern.compile("^(?:나를\\s*)?(?:.{1,24}?\\s*말고\\s*)?([\\p{L}\\p{N}_-]{1,24}?)(이라고|라고|으로|로)\\s*불러(?:줘|주세요)?$").matcher(t);
         if(!question && m.matches()){
+            if(!t.startsWith("나를") && !m.group(2).endsWith("라고"))return null;
             if(!t.startsWith("나를") && m.group(1).matches(".*(?:이를|을|를).+"))return null;
             return new Query("write","address",m.group(1).strip());
         }
         m=Pattern.compile("^(?:나는|난)\\s*([\\p{L}\\p{N} ·,_-]{1,40}?)(?:을|를|이|가)?\\s*(?:안\\s*좋아(?:해|요)?|좋아하지\\s*않아(?:요)?|싫어(?:해|요)?)$").matcher(t);
-        if(!question && m.matches())return new Query("write","preference",m.group(1).strip()+" (좋아하지 않음)");
+        if(!question && m.matches())return preference(m.group(1).strip(),true);
         m=Pattern.compile("^(?:나는|난|내\\s*취향은)\\s*(?:.{1,60}?\\s*말고\\s*)?([\\p{L}\\p{N} ·,_-]{1,60}?)(?:이|가)?\\s*좋아(?:해|요)?$").matcher(t);
-        if(!question && m.matches())return new Query("write","preference",m.group(1).strip());
+        if(!question && m.matches())return preference(m.group(1).strip(),false);
         m=Pattern.compile("^내\\s*취향은\\s*([\\p{L}\\p{N} ·,_-]{1,60}?)(?:이야|야|이에요|예요)$").matcher(t);
-        if(!question && m.matches())return new Query("write","preference",m.group(1).strip());
-        if(t.matches("내.*(?:취향|좋아하는|뭘\\s*좋아|뭐\\s*좋아).*"))return new Query("read","preference",null);
+        if(!question && m.matches())return preference(m.group(1).strip(),false);
+        if(t.matches("(?:내\\s*취향(?:은|을|이)?\\s*(?:기억해|알아)|내가\\s*좋아하는\\s*(?:건|것|거)\\s*(?:뭐야|기억해|알아))"))return new Query("read","preference",null);
         if(t.matches("내.*(?:이름|호칭|별명).*(?:뭐|기억|알아).*"))return new Query("read",t.matches(".*(?:호칭|별명).*")?"address":"name",null);
-        if(t.matches("(?:너(?:는|도)?\\s*)?(?:(?:지금|현재)\\s*)?(?:뭐\\s*해|뭐\\s*하고\\s*있어|뭐\\s*하는\\s*중|무슨\\s*(?:일|활동)\\s*(?:해|중)).*"))return new Query("activity",null,null);
+        if(t.matches("(?:너(?:는|도)?\\s*)?(?:(?:지금|현재)\\s*)?(?:뭐\\s*해(?:요)?|뭐\\s*하고\\s*있어(?:요)?|뭐\\s*하는\\s*중(?:이야|이에요)?|무슨\\s*(?:일|활동)\\s*(?:해(?:요)?|중(?:이야|이에요)?))"))return new Query("activity",null,null);
         return null;
+    }
+    private static Query preference(String value,boolean disliked){
+        if(Set.of("네","너","니","너희","여기","거기","저기","이게","그게","저게","이거","그거","저거","이것","그것","저것","이쪽","그쪽","저쪽").contains(value))return null;
+        return new Query("write","preference",value+(disliked?" (좋아하지 않음)":""));
     }
     boolean supports(String text){return parse(text)!=null;}
     boolean mutates(String text){var q=parse(text);return q!=null && Set.of("write","forget","deny").contains(q.operation());}

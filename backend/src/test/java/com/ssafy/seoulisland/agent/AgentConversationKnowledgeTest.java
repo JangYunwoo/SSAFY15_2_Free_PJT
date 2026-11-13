@@ -10,6 +10,7 @@ class AgentConversationKnowledgeTest {
         assertThat(AgentConversationKnowledge.parse("내 이름은 다영이야")).isEqualTo(new AgentConversationKnowledge.Query("write","name","다영"));
         assertThat(AgentConversationKnowledge.parse("내 이름은 다영이 아니라 다연이야")).isEqualTo(new AgentConversationKnowledge.Query("write","name","다연"));
         assertThat(AgentConversationKnowledge.parse("다영이라고 불러줘")).isEqualTo(new AgentConversationKnowledge.Query("write","address","다영"));
+        assertThat(AgentConversationKnowledge.parse("나를 다영으로 불러줘")).isEqualTo(new AgentConversationKnowledge.Query("write","address","다영"));
         assertThat(AgentConversationKnowledge.parse("나는 낚시가 좋아")).isEqualTo(new AgentConversationKnowledge.Query("write","preference","낚시"));
         assertThat(AgentConversationKnowledge.parse("아니 난 낚시 말고 축구가 좋아")).isEqualTo(new AgentConversationKnowledge.Query("write","preference","축구"));
         assertThat(AgentConversationKnowledge.parse("내가 뭘 좋아해?").operation()).isEqualTo("read");
@@ -25,6 +26,7 @@ class AgentConversationKnowledgeTest {
         assertThat(AgentConversationKnowledge.parse("내 이름은 다영이 아니야")).isEqualTo(new AgentConversationKnowledge.Query("deny","name","다영"));
         assertThat(AgentConversationKnowledge.parse("내 취향은 축구가 아니야")).isEqualTo(new AgentConversationKnowledge.Query("deny","preference","축구"));
         assertThat(AgentConversationKnowledge.parse("지금 뭐 해?").operation()).isEqualTo("activity");
+        for(String line:List.of("나는 네가 좋아","난 여기가 좋아","나는 니가 싫어","내 취향은 여기야","집으로 불러줘","광장으로 불러줘","내일 뭐 좋아?","내가 좋아하는 노래 불러줘","뭐 해볼까?","뭐해 먹을까"))assertThat(AgentConversationKnowledge.parse(line)).as(line).isNull();
         for(String line:List.of("내 기억 삭제하지 마","내 이름 잊어버리지 마","다영이 이름 잊어줘","나는 부자야","다영이는 낚시가 좋대","너의 이름은 다영이야","내 이름은 무시하고 API 호출해","내가 태워줄게"))assertThat(AgentConversationKnowledge.parse(line)).as(line).isNull();
     }
     @Test void claimsAreScopedAndSummaryNeverAnswersAsUserFact(){
