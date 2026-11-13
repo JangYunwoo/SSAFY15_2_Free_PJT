@@ -486,10 +486,14 @@ export class Life {
     }
     this.task = task;
     this.deadline = this.now() + (task.timeoutMs ?? 30 * 60_000);
+    const trialDeadline = task.source === 'ai' && task.active ? task.args?.activityTrialExpiresAt : null;
+    if (Number.isFinite(trialDeadline)) this.deadline = Math.min(this.deadline, trialDeadline);
     const activity = task.kind === 'place' ? 'place' : task.kind;
     let result;
     try {
-      const run = () => this.tracked(activity, task.source ?? 'rule', () => this.perform(task),
+      const run = () => this.tracked(activity, task.source ?? 'rule', () => Number.isFinite(trialDeadline) && this.now() >= trialDeadline
+        ? { ok: false, failure: 'PROD_RUN_EXPIRED', summary: '활동 검증 허가 만료 — 실행하지 않음', count: 0 }
+        : this.perform(task),
         { decisionId: task.decisionId ?? null, recoveredFrom: task.recoveredFrom ?? null, correlationId: task.correlationId ?? null });
       // 승인된 AI 할 일 안의 요청은 지출 보류(core/wallet-guard.mjs)를 지나간다 (자기 지갑 잠금으로 AI 구매를 막지 않음)
       result = task.source === 'ai' ? await runAsAi({ decisionId: task.decisionId ?? null, task }, run) : await run();

@@ -185,14 +185,22 @@ public class AgentAiCitizenActive {
      * 아니면 기존 허가 (운영 프로필이면 거절).
      */
     void check(UUID player, String action, Map<String, Object> args, String prodRunId) {
-        if (prodRun != null && prodRun.applies(prodRunId)) prodRun.check(player, action, args, prodRunId);
+        check(player, action, args, prodRunId, "home");
+    }
+
+    void check(UUID player, String action, Map<String, Object> args, String prodRunId, String purpose) {
+        if (prodRun != null && prodRun.applies(prodRunId)) prodRun.check(player, action, args, prodRunId, purpose);
         else check(player, action, args);
     }
 
     /** 운영 1회 예외면 DB 로 실행 ID 를 원자적으로 확보하며 기록, 아니면 기존 {@link #record} */
     long record(UUID player, String action, Map<String, Object> args, String prodRunId, LongSupplier insert) {
+        return record(player, action, args, prodRunId, "home", insert);
+    }
+
+    long record(UUID player, String action, Map<String, Object> args, String prodRunId, String purpose, LongSupplier insert) {
         if (prodRun != null && prodRun.applies(prodRunId))
-            return prodRun.claim(player, action, args, prodRunId, residentialHomes(player), insert);
+            return prodRun.claim(player, action, args, prodRunId, purpose, residentialHomes(player), insert);
         return record(player, action, args, insert);
     }
 
