@@ -2,7 +2,7 @@
 
 설계: [docs/designs/ai-agent-users.md](../docs/designs/ai-agent-users.md)
 
-공통 호출·집중 대화: [연결 설정·의도 계약·검증 범위](../docs/agents/common-conversation.md). 캐릭터 더블클릭/이름 호출로 여는 공개 대화다. 7단계 실외 동행·복귀는 기본 OFF인 `app.agents.conversation.interactions-enabled`를 격리 환경에서 켰을 때 기존 실행기가 검증 후 수행한다. 차량 탑승·공동 게임은 아직 연결하지 않는다.
+공통 호출·집중 대화: [연결 설정·의도 계약·검증 범위](../docs/agents/common-conversation.md). 캐릭터 더블클릭/이름 호출로 여는 공개 대화다. 7단계 실외 동행·복귀와 8단계 사용자/AI 운전 차량 동승은 기본 OFF인 `app.agents.conversation.interactions-enabled`를 격리 환경에서 켰을 때 기존 실행기가 검증 후 수행한다. 차량은 한 사용자·한 AI와 운전자 본인 소유 차량으로 제한하며, 정리를 확인하지 못하면 생활 복귀를 보류한다. 집 입장·공동 게임은 아직 연결하지 않는다.
 
 화면 없는 브라우저다. `cards/` 의 카드(에이전트 설정표)마다 보통 유저처럼 로그인해서 섬에 들어간다.
 

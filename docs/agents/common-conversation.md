@@ -1,4 +1,4 @@
-# 공통 AI 호출·대화·기억·실외 동행 (4~7단계)
+# 공통 AI 호출·대화·기억·동행·차량 (4~8단계)
 
 ## 구현 범위
 
@@ -6,19 +6,19 @@
 
 대화는 개인 메시지가 아니다. 같은 공간의 가까운 주민에게 기존 채팅 HUD와 말풍선으로 공개된다. 새 창에도 공개 범위를 표시한다. 대화 시작·매 요청·응답 직전에 거리 12, 같은 장소, 양쪽 채팅 제한, 관계 차단, 실내 입장 권한을 검증한다. 공개 수신자도 같은 장소·거리 70·실내 권한을 확인한다. 클라이언트가 발화자의 UUID를 지정할 수 없다.
 
-6단계에서 본인이 직접 알려준 이름·호칭·취향의 저장·정정·조회·삭제와 실행기 관측에 근거한 현재 활동 답변을 연결했다. 7단계는 명시적 초대의 실외 동행·종료 후 기존 작업 복귀를 기존 생활 실행기에 연결했다. `app.agents.conversation.interactions-enabled=false`가 기본이며, 기본 상태에서는 이전처럼 물리 동행을 수락하지 않는다. 공동 낚시·탑승·운전·게임 참여·구매·집 입장은 이번 대화 경로에 연결하지 않았다. 운영 설정·Planner 모드는 변경하지 않는다.
+6단계에서 본인이 직접 알려준 이름·호칭·취향의 저장·정정·조회·삭제와 실행기 관측에 근거한 현재 활동 답변을 연결했다. 7단계는 명시적 초대의 실외 동행·복귀, 8단계는 사용자 운전 차량에 AI 동승과 AI 소유 차량 운전·사용자 동승을 같은 생활 실행기에 연결했다. `app.agents.conversation.interactions-enabled=false`가 기본이며, 기본 상태에서는 물리 동행·차량 행동을 수락하지 않는다. 공동 낚시·게임 참여·구매·집 입장은 이번 대화 경로에 연결하지 않았다. 운영 설정·Planner 모드는 변경하지 않는다.
 
 ## 입력과 응답 계약
 
 `GET /api/v1/agent-conversations/nearby`, `POST /session`, `/address`, `/turn`, `/close`를 사용한다. POST에는 기존 인증 쿠키와 CSRF가 필요하다.
 
-7단계 사용자 상태 조회는 `GET /api/v1/agent-conversations/interactions/{id}`, 취소는 `POST /api/v1/agent-conversations/interactions/{id}/cancel`이다. 현재 실행기는 `GET /api/v1/agent/interactions/{id}?fencingToken=<현재 토큰>`으로 검증된 상대·목적지를 받고, 같은 경로의 POST에 `fencingToken`, `action`(START·DECLINE·STOP·FAIL·DONE), 필요 시 `reason`을 보고한다. 사용자가 실행기 수락·완료를 대신 보고할 수 없다.
+7·8단계 사용자 상태 조회는 `GET /api/v1/agent-conversations/interactions/{id}`, 취소는 `POST /api/v1/agent-conversations/interactions/{id}/cancel`이다. 현재 실행기는 `GET /api/v1/agent/interactions/{id}?fencingToken=<현재 토큰>`으로 검증된 상대·목적지·차량 상태를 받고, 같은 경로의 POST에 `fencingToken`, `action`(START·DECLINE·STOP·FAIL·DONE), 필요 시 `reason`을 보고한다. 사용자가 실행기 수락·완료를 대신 보고할 수 없다.
 
 `session` 입력은 `targetId`(플레이어 UUID), `turn`은 `sessionId`, `requestId`(UUID), `text`(1~300자)다. `agent-conversation-v1` 결과는 대상·의도·역할·활동·상태·처리 방식·지연을 포함한다. 클라이언트는 API URL, 이동 좌표, 실행 도구를 선택하지 않는다.
 
 일반 대화 의도: CHAT, GREETING, FOLLOW, ACTIVITY, VEHICLE, DESTINATION, CANCEL, CLARIFY, UNSUPPORTED. 6단계의 근거 기반 응답 의도는 MEMORY_WRITE, MEMORY_READ, MEMORY_FORGET, MEMORY_CORRECT, MEMORY_REJECTED, CURRENT_ACTIVITY다. 이름 호출은 별도 `/address` 계약이다. 명시적 표현·부정·취소·차량 탑승 역할을 규칙으로 먼저 판정한다. 여러 이름이나 동명이인은 임의로 고르지 않는다. 간접 언급은 호출하지 않는다.
 
-기본 대화 상태는 UNDERSTOOD, NEEDS_CONFIRMATION, UNAVAILABLE다. 7단계를 켠 경우 동행 의도는 서버의 PROPOSED 제안이 되며, 실제 실행기 검증 뒤 ACTIVE로 수락한다. `interaction` 상태로 DONE·DECLINED·FAILED와 취소 대기 CANCEL_REQUESTED·정지 확인 뒤 CANCELLED를 구분한다. 진행 중 동행이 없으면 NONE이다. 기능이 꺼졌거나 물리 취소 표현이 아닌 경우 기존 취소 대사는 제안/대화 종료만 뜻한다. 실제 중단·도착은 실행기·서버 결과 없이 표시하지 않는다.
+기본 대화 상태는 UNDERSTOOD, NEEDS_CONFIRMATION, UNAVAILABLE다. 7·8단계를 켠 경우 동행·차량 의도는 서버의 PROPOSED 제안이 되며, 실제 실행기 검증 뒤 ACTIVE로 수락한다. `interaction` 상태로 DONE·DECLINED·FAILED와 취소 대기 CANCEL_REQUESTED·정지 확인 뒤 CANCELLED를 구분한다. 차량 실패 후 정리가 확인되지 않으면 CLEANUP_REQUIRED이며 완료·생활 복귀로 표시하지 않는다. 진행 중 동행이 없으면 NONE이다. 기능이 꺼졌거나 물리 취소 표현이 아닌 경우 기존 취소 대사는 제안/대화 종료만 뜻한다. 실제 탑승·중단·도착은 실행기·서버 결과 없이 표시하지 않는다.
 
 ## 대사와 모델 경로
 
@@ -64,10 +64,12 @@ Windows PowerShell에서는 저장소 루트의 첫 터미널에서 다음처럼
 $env:CONVERSATION_PLAYGROUND = '1'
 $env:CONVERSATION_QA_DIR = Join-Path $env:TEMP ('seoulisland-conversation-' + (Get-Date -Format yyyyMMddHHmmss))
 cd backend
-.\gradlew.bat test --tests '*AgentConversationPlaygroundTest'
+.\gradlew.bat test --tests '*AgentConversationPlaygroundTest' --rerun-tasks
 ```
 
-두 번째 터미널은 저장소의 `frontend`에서 `$env:BACKEND_PORT = '18145'`를 지정한 뒤 `npm run dev -- --host 127.0.0.1 --port 5179`를 실행한다. `http://127.0.0.1:5179`에 접속해 첫 터미널의 QA 폴더에 생성된 ready.json의 격리 계정으로 로그인한다. 종료할 때는 다른 터미널에서 `Set-Content -LiteralPath '<QA 폴더>\stop' -Value done`을 실행한다. 서버는 ready 파일 생성 후 최대 15분이면 자동 종료한다. 테스트 종료와 18145 포트 해제를 확인하고, 프런트 개발 서버는 해당 터미널에서 Ctrl+C로 종료한다.
+환경변수로 QA 폴더만 바꾸면 Gradle이 UP-TO-DATE로 시험을 건너뛰고 서버를 열지 않을 수 있어 `--rerun-tasks`를 명시한다. 차량 시험용 면허·소유 차·친구 관계를 일회용 DB에 미리 넣으려면 첫 터미널에서 실행 전에 `$env:CONVERSATION_QA_TRANSPORT = '1'`을 지정한다. 이 데이터는 차량 획득이나 운영 구매의 증거가 아니다.
+
+두 번째 터미널은 저장소의 `frontend`에서 `$env:BACKEND_PORT = '18145'`를 지정한 뒤 `npm run dev -- --host 127.0.0.1 --port 5179`를 실행한다. `http://127.0.0.1:5179`에 접속해 첫 터미널의 QA 폴더에 생성된 ready.json의 격리 계정으로 로그인한다. 종료할 때는 다른 터미널에서 `Set-Content -LiteralPath '<QA 폴더>\stop' -Value done`을 실행한다. 서버는 ready 파일 생성 후 기본 15분이며 `CONVERSATION_QA_SECONDS`로 60~1,800초 범위에서 바꿀 수 있다. 테스트 종료와 18145 포트 해제를 확인하고, 프런트 개발 서버는 해당 터미널에서 Ctrl+C로 종료한다.
 
 ## 6단계 기억·현재 활동
 
@@ -93,10 +95,6 @@ cd backend
 
 위 성공 UI 흐름의 새 모델 3표본: HTTP 17,328 / 4,015 / 5,071ms, 모델 내부 17,326 / 4,013 / 5,069ms. 첫 호출은 사전 로드 없음(로드 14,809ms), 이후 로드 17/16ms. 브라우저는 12,088ms timeout 후 4,105 / 5,145ms 정상 복구했다. 동행은 모델 실패 중에도 기존 body에서 계속됐다. 이전 이동 수정 전 UI 시도의 콜드 모델 표본 1개(HTTP 18,717ms)는 이 성공 흐름 3개와 분리한다. 5초 목표 달성을 주장하지 않으며 6단계·4~5단계 표본을 재사용하지 않는다.
 
-## 후속 범위
-
-8번 차량, 9번 집 상호작용은 별도 MR이다. 연결 계약은 [interaction-contract.md](interaction-contract.md)에 기록한다. 이 변경만으로 시연 전체가 완성되는 것은 아니다. develop 병합과 운영 배포를 구분한다.
-
 ## 8단계 차량 동행
 
 같은 interaction 약속과 Life body 안에서 `ride_user_driver`(사용자 운전·AI 동승), `ride_agent_driver`(AI 소유 차량 운전·사용자 동승)를 구분한다. `내 차 타`·`태워줄게`와 `나 좀 태워줘`·`태워줄래?`는 역할이 다르다. `같이 타자`는 운전자를 확인하고, AI 운전에는 서버 장소 원장에서 찾은 목적지를 먼저 묻는다. 확인 문맥은 같은 세션의 다음 발화, 최대 30초만 유지한다. 이름·좌표·차량 ID를 모델이 만들어 실행하지 않는다.
@@ -112,3 +110,7 @@ cd backend
 최종 격리 UI에서는 실제 Node 생활 실행기의 이야기 진행(story) → 사용자 운전 차량에 AI 탑승 → 키보드 주행·하차 → 이야기 진행 복귀 → AI 소유 차량의 목적지 확인·사용자 E 탑승 → 63빌딩까지 주행·주차·하차 → 이야기 진행 복귀를 확인했다. 최종 실행기 token 5의 다섯 ActionRun 구간은 순서대로 겹치지 않았다. 6개 대화 요청(준비 3개, 모델 3개), pageerror 0. 시험 전에 사용자와 사용자 차만 가까이 배치하고 ACTIVE 뒤에는 V/E/Y/W 입력과 실제 서버 이동만 사용했다. AI 순간이동·직접 좌석 수정은 없다. 차량·면허·친구 관계는 일회용 DB의 선행 시험 데이터이며 획득 기능 검증이나 운영 변경이 아니다.
 
 최종 복귀 UI의 새 모델 3표본: HTTP 15,236 / 2,418 / 2,476ms, 모델 내부 15,233 / 2,416 / 2,473ms, 사전 로드 없음/있음/있음(로드 12,881 / 15 / 17ms). 브라우저 왕복은 12,083ms timeout, 2,521 / 2,555ms 성공이다. 모델 실패 동안 공식 동승은 유지됐고 이후 답변이 복구됐다. 앞선 주행 시도의 3표본과 복귀 보완 전 주행 성공의 2표본은 이 최종 3표본과 구분한다. 8단계에서 새로 측정한 총 8표본이며 이전 단계의 표본은 재사용하지 않는다. 콜드 호출을 포함한 5초 목표 달성·장기 안정성은 주장하지 않는다.
+
+## 후속 범위
+
+9번 집 상호작용은 별도 MR이다. 연결 계약은 [interaction-contract.md](interaction-contract.md)에 기록한다. 이 변경만으로 시연 전체가 완성되는 것은 아니다. develop 병합과 운영 배포를 구분한다.
