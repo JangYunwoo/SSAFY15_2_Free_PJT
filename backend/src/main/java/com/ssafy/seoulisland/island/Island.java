@@ -222,7 +222,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             @Override public void broadcast(Map<String, Object> msg) { // 열차가 보이는 사람(바깥 · 열차 안)에게만
                 TextMessage text = new TextMessage(mapper.writeValueAsString(msg));
                 for (Resident r : List.copyOf(residents.values())) {
-                    if (r.joined && IslandAoi.seesOutdoor(r.place)) {
+                    // hello.skip 에 tram (시민 실행기): 기다리거나 타고 있을 때만 (그때만 열차 자리를 씀)
+                    if (r.joined && IslandAoi.seesOutdoor(r.place) && (!r.skipTram || Island.this.tram.involved(r))) {
                         Island.this.send(r, text);
                     }
                 }
@@ -593,6 +594,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     }
 
     /** 관리자 DB 권한 확인은 섬 잠금 밖에서 수행하며, 확인한 접속이 그대로일 때만 위치를 변경한다. */
+    private static final AdminTeleportTerrain ADMIN_TELEPORT_TERRAIN = new AdminTeleportTerrain();
+
     private void receiveAdminTeleport(String sessionId, JsonNode m) {
         Resident expected;
         synchronized (this) {
@@ -613,18 +616,23 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             if (requestId.isBlank() || requestId.length() > 80) return;
             String reason = !allowed ? "forbidden" : !"world".equals(r.place) || r.seatOf != null || r.carDriving || tram.riding(r) ? "busy" : null;
             double x = m.path("x").asDouble(Double.NaN), y = m.path("y").asDouble(Double.NaN), z = m.path("z").asDouble(Double.NaN);
+            boolean sea = m.path("sea").asBoolean(false);
             if (reason == null && (!m.path("x").isNumber() || !m.path("y").isNumber() || !m.path("z").isNumber()
                     || !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z) || Math.abs(x) > 1000 || Math.abs(z) > 1000 || y < -8 || y > 128)) reason = "invalid";
+            if (reason == null && (m.has("sea") && !m.path("sea").isBoolean())) reason = "invalid";
+            if (reason == null && !ADMIN_TELEPORT_TERRAIN.allows(x,z,sea)) reason = "terrain";
             if (reason != null) {
                 send(r, Map.of("t", "admin.teleport", "requestId", requestId, "ok", false, "reason", reason));
                 return;
             }
             pendingMoves.remove(sessionId);
+            if (sea) y = -0.42;
             r.x = x; r.y = y; r.z = z; r.anim = "idle";
+            r.place = sea ? "boat" : "world";
             r.speed = 0; r.speedX = 0; r.speedZ = 0; r.fastAt = 0;
             r.guardAt = 0; r.freeUntil = 0; r.dirty = true;
             log.info("관리자 지도 이동: player={} x={} y={} z={}", r.member.playerId(), x, y, z);
-            send(r, Map.of("t", "admin.teleport", "requestId", requestId, "ok", true, "x", x, "y", y, "z", z));
+            send(r, Map.of("t", "admin.teleport", "requestId", requestId, "ok", true, "x", x, "y", y, "z", z, "sea", sea));
         }
     }
 
@@ -793,6 +801,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
         boolean resume = m.path("resume").asBoolean(false);
         r.skipFishing = skips(m.path("skip"), "fishing");
+        r.skipRoster = skips(m.path("skip"), "roster");
+        r.skipTram = skips(m.path("skip"), "tram");
+        r.stateEvery = stateEveryOf(m.path("stateMs"));
         if (r.member != null) {
             r.tabId = tabKey(m);
         }
@@ -965,6 +976,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         old.v3 = wantsV3(m);
         old.v4 = wantsV4(m);
         old.skipFishing = fresh.skipFishing; // 받지 않을 사건도 접속(hello)마다 다시 정한다
+        old.skipRoster = fresh.skipRoster;
+        old.skipTram = fresh.skipTram;
+        old.stateEvery = fresh.stateEvery; // 위치 묶음 주기도 새 접속의 hello 대로 (화면으로 다시 열면 0.1초)
         old.swaps = m.path("swap").asBoolean(false);
         riderVisibility(old, m.path("riderHidden").asBoolean(false));
         helloPose(old, m);
@@ -2226,6 +2240,26 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         }
     }
 
+    /** hello.stateMs → 위치 state 묶음 주기(tick). 200 만 2 (시민 실행기), 그 밖 · 없음 · 잘못된 값은 1 (예전 그대로) */
+    static int stateEveryOf(JsonNode stateMs) {
+        return stateMs != null && stateMs.isIntegralNumber() && stateMs.asInt() == 200 ? 2 : 1;
+    }
+
+    /** 이 tick 이 그 접속의 위치 state 차례인가. 짧은 번호로 나눠 접속들이 같은 tick 에 몰리지 않게 */
+    static boolean stateTurn(long now, int sid, int every) {
+        return every <= 1 || Math.floorMod(now + sid, every) == 0;
+    }
+
+    /** 지난 차례 뒤(이번 tick 포함 every 개 tick) 중간 거리 차례가 있었나 — 묶어 보내도 중간 거리 2Hz 를 지킨다 */
+    static boolean midDue(long now, int aoiPhase, int every) {
+        for (int k = 0; k < Math.max(1, every); k++) {
+            if ((now - k + aoiPhase) % MID_EVERY == 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** hello.skip 배열에 그 사건 이름이 있나 (배열이 아니거나 없으면 false) */
     private static boolean skips(JsonNode skip, String type) {
         if (skip == null || !skip.isArray()) {
@@ -2471,8 +2505,11 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         if (out == null) {
             return;
         }
+        if (!stateTurn(now, to.sid, to.stateEvery)) {
+            return; // 묶음 차례가 아님 (시민 실행기 0.2초): 만들지 않는다 — 보낸 값 · 보낸 tick 이 그대로라 다음 차례에 그동안 바뀐 칸이 다 간다
+        }
         aoi.around(to, set);
-        boolean midTurn = (now + to.aoiPhase) % MID_EVERY == 0;
+        boolean midTurn = midDue(now, to.aoiPhase, to.stateEvery);
         boolean resync = to.aoiResync;
         to.aoiResync = false;
         Map<Resident, Long> sent = to.aoiSent;
@@ -2526,6 +2563,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
      * 미니맵 · 주민 목록 자리만 고친다 (퇴장 알림 없음). 위치는 1m 단위.
      */
     private void roster(Resident to, List<Resident> joined, Map<Resident, IslandAoi.Level> set, Map<Resident, String> coarse) {
+        if (to.skipRoster) {
+            return; // hello.skip 에 roster (읽지 않는 시민 실행기): 만들지도 보내지도 않는다
+        }
         StringBuilder ps = new StringBuilder();
         for (Resident o : joined) {
             IslandAoi.Level level = set.get(o);
@@ -2986,20 +3026,33 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         return sent;
     }
 
-    /** DB에서 확인한 보유 물고기만 주변 주민에게 잠깐 보여 준다. 클라이언트 외형 값은 받지 않는다. */
+    /**
+     * DB에서 확인한 보유 물고기만 주변 주민에게 잠깐 보여 준다. 클라이언트 외형 값은 받지 않는다.
+     * 섬 · 배: 70m 안의 섬 · 배 주민. 집 안: 회원 집(space:)은 같은 집 안 주민만 · 혼자 쓰는 집(shop:home)은 아무에게도 안 보냄.
+     */
     public synchronized void showFish(UUID playerId, Map<String, Object> fish) {
         Resident owner = residents.values().stream().filter(r -> r.joined && r.member != null
-                && playerId.equals(r.member.playerId()) && Set.of("world", "boat").contains(r.place)).findFirst()
-                .orElseThrow(() -> new com.ssafy.seoulisland.mvp.ApiProblem(409, "FISH_SHOW_LOCATION", "섬에서 물고기를 자랑해 주세요."));
+                && playerId.equals(r.member.playerId()) && fishShowPlace(r.place)).findFirst()
+                .orElseThrow(() -> new com.ssafy.seoulisland.mvp.ApiProblem(409, "FISH_SHOW_LOCATION", "섬이나 집 안에서 물고기를 자랑해 주세요."));
         long now = System.currentTimeMillis();
         if (now - owner.lastFishShow < 1500) throw new com.ssafy.seoulisland.mvp.ApiProblem(429, "FISH_SHOW_BUSY", "잠시 뒤 다시 자랑해 주세요.");
         owner.lastFishShow = now;
         TextMessage message = new TextMessage(mapper.writeValueAsString(Map.of(
                 "t", "fish-showcase", "id", owner.id, "fish", fish, "durationMs", 8000)));
+        boolean outdoor = Set.of("world", "boat").contains(owner.place);
         for (Resident viewer : List.copyOf(residents.values())) {
-            if (viewer != owner && viewer.joined && Set.of("world", "boat").contains(viewer.place)
-                    && Math.pow(viewer.x - owner.x, 2) + Math.pow(viewer.z - owner.z, 2) <= 70 * 70) send(viewer, message);
+            if (viewer == owner || !viewer.joined) continue;
+            boolean sees = outdoor
+                    ? Set.of("world", "boat").contains(viewer.place)
+                            && Math.pow(viewer.x - owner.x, 2) + Math.pow(viewer.z - owner.z, 2) <= 70 * 70
+                    : owner.place.startsWith("space:") && owner.place.equals(viewer.place);
+            if (sees) send(viewer, message);
         }
+    }
+
+    /** 물고기를 자랑할 수 있는 자리: 섬 · 배 · 회원 집 안(space:, 들어갈 때 방문 권한을 확인한 자리) · 혼자 쓰는 집(shop:home). */
+    static boolean fishShowPlace(String place) {
+        return "world".equals(place) || "boat".equals(place) || "shop:home".equals(place) || place.startsWith("space:");
     }
 
     /**

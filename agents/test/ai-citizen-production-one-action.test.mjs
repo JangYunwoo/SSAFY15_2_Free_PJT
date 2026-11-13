@@ -2,6 +2,10 @@
 // node --test agents/test/ai-citizen-production-one-action.test.mjs
 // 가짜 게임 서버 · 가짜 모델 (네트워크 · GPU 없음). 서버의 원자적 1회 확보는 백엔드 AgentAiCitizenProdRunApiTest 가 본다.
 import { test } from 'node:test';
+import { beforeEach } from 'node:test';
+import { resetSharedPlanScheduler } from '../ai-citizen/plan-scheduler.mjs';
+// aiCitizenFor 는 실행기 공용 판단 차례를 쓴다 — 시험마다 새로 (같은 시민을 여러 번 만드는 시험이 최소 간격에 걸리지 않게)
+beforeEach(() => resetSharedPlanScheduler());
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -52,6 +56,8 @@ function gameServer({ playerId = SHINIL_ID, coins = 400, homes = 0, precheck = '
       }
       return { ok: true, status: 200, json: { id: decisions.length, pick: ai ? 'work' : body.rulePick, by: ai ? 'ai' : 'rule', executedPolicy: ai ? 'AI' : 'RULE' } };
     }
+    // 낚싯대 (기존 API): 운영 에이전트 낚싯대는 닳지 않는다 (master 낚시 담당 계약) — 정상 상태
+    if (method === 'GET' && p === '/api/v1/fishing/rod') return { ok: true, status: 200, json: { durability: 100, maxDurability: 100, restrictionRemainingMs: 0, repairing: false } };
     if (method === 'POST' && p === '/api/v1/agent/actions/precheck') return { ok: true, status: 200, json: { verdict: precheck, code: precheck === 'READY' ? null : 'STALE_WORLD_STATE', ledgerVersion: 40 } };
     const m = p.match(/^\/api\/v1\/agent\/decisions\/(\d+)\/result$/);
     if (m) { results.push({ id: Number(m[1]), ...body }); return { ok: true, status: 200, json: {} }; }
@@ -90,7 +96,7 @@ test('운영 1회 환경: 실행 ID · 만료(지금부터 30분 안)가 모두 
   assert.equal(prodRunOf({ AI_CITIZEN_PROD_RUN_ID: RUN, AI_CITIZEN_PROD_RUN_EXPIRES_AT: new Date(NOW + 31 * 60_000).toISOString() }, NOW).code, 'PROD_RUN_WINDOW_TOO_LONG');
   const ok = prodRunOf({ AI_CITIZEN_PROD_RUN_ID: RUN, AI_CITIZEN_PROD_RUN_EXPIRES_AT: new Date(NOW + 20 * 60_000).toISOString() }, NOW);
   assert.equal(ok.ok, true);
-  assert.deepEqual(ok.prodRun, { id: RUN, expiresAt: NOW + 20 * 60_000 });
+  assert.deepEqual(ok.prodRun, { id: RUN, expiresAt: NOW + 20 * 60_000, stage: 'fishing' });
 });
 
 test('기본 OFF · 설정 누락은 실행기를 만들지 않는다 · relay + ACTIVE 는 운영 1회 환경에서만 (격리 표시로는 여전히 OFF)', () => {
@@ -228,7 +234,7 @@ test('입력 v4: actions=[WORK] 면 살 수 있어도 구매 후보를 내밀지
   assert.deepEqual(open.availableActions, ['WORK', 'BUY_PROPERTY', 'REPORT_RESULT']);
   assert.equal(open.actionLimit, undefined);
   const limited = buildPlannerInput({ ...base, actions: ['WORK'] });
-  assert.equal(INPUT_SCHEMA, 'home-planner-input-v5'); // v5 도 actions 제한은 v4 와 같다
+  assert.equal(INPUT_SCHEMA, 'home-planner-input-v6'); // v5 도 actions 제한은 v4 와 같다
   assert.deepEqual(limited.availableActions, ['WORK', 'REPORT_RESULT']);
   assert.deepEqual(limited.buyCandidates, []);
   assert.deepEqual(limited.actionLimit, ['REPORT_RESULT', 'WORK']);
@@ -248,5 +254,5 @@ test('운영 1회 실행기는 one-action 후보(WORK 만)로 묻는다 — 보�
   assert.deepEqual(seen.availableActions, ['WORK', 'REPORT_RESULT']);
   assert.deepEqual(seen.buyCandidates, []);
   assert.equal(task.pick, 'fishing');
-  assert.equal(server.aiDecisions()[0].shadow.inputSchema, 'home-planner-input-v5');
+  assert.equal(server.aiDecisions()[0].shadow.inputSchema, 'home-planner-input-v6');
 });

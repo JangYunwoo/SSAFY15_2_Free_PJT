@@ -25,7 +25,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadCards, lookOf, validateCards } from './card.mjs';
+import { sameMove, snapshot } from './core/move-pose.mjs';
 import { HELLO_SKIP } from './core/island-skip.mjs';
+import { ISLAND_STATE_MS, ISLAND_WIRE_VERSION, StateTable } from './core/island-wire.mjs';
 import { WalkGrid, Wanderer, idleHabits } from './walk.mjs';
 import { Life } from './life.mjs';
 import { Farm } from './farm.mjs';
@@ -42,6 +44,7 @@ import { Questing } from './quest.mjs';
 import { Goals } from './goals.mjs';
 import { Routine } from './routine.mjs';
 import { dutyFrom, homeWaitMs, leaveReason } from './duty.mjs';
+import { clearAutomaticAway, continuousActivityAllowed, continuousActivityFor } from './continuous-activity.mjs';
 import { applyRosterStops, loginForDuty, rosterPlan, singleFlight } from './runner-roster.mjs';
 import { ActionTracker, StallDetector, dedupeControl, heartbeatOf } from './telemetry.mjs';
 import { TramRider } from './tram.mjs';
@@ -49,6 +52,7 @@ import { Construction } from './construction.mjs';
 import { BattleResident } from './battle.mjs';
 import { LeaseClient } from './core/lease.mjs';
 import { IdempotencyKeys, idempotentApi } from './core/idempotency.mjs';
+import { walletGuardApi } from './core/wallet-guard.mjs';
 import { Checkpoint, EventLog, LIFE_EVENT_TYPES, WorldModel } from './world.mjs';
 import { PRIORITY, ResourceLocks } from './scheduler.mjs';
 import { requiredActivityTask } from './required-activities.mjs';
@@ -128,6 +132,7 @@ class Jar {
 class Agent {
   constructor(card, base, password, grid, config = {}, agentNames = [], dialogues = null, meetups = null, rides = null, news = null, seaFishingResident = false) {
     this.card = card; this.base = base; this.password = password;
+    this.continuousActivity = continuousActivityFor(card, config);
     this.meetups = meetups;
     this.rides = rides;
     this.agentNames = new Set(agentNames);
@@ -154,7 +159,11 @@ class Agent {
     this.operators = new Set(config.operators ?? []);
     // 돈 · 보상 요청의 멱등 키: 같은 일은 같은 키(opts.key), 결과를 모르고 끝난 같은 요청은 그 키를 다시 쓴다 (core/idempotency.mjs)
     this.idemKeys = new IdempotencyKeys();
-    const api = idempotentApi((method, path, body, headers) => this.http(method, path, body, headers), this.idemKeys);
+    // 문제 A: AI 실험 중 규칙 지출은 실제 지출 요청 직전에 한 번 더 막는다 (대기열 · 큰 결정 · 차 거래 등 모든 경로). AI 할 일 · 이미 시작한 거래는 통과
+    const api = walletGuardApi(idempotentApi((method, path, body, headers) => this.http(method, path, body, headers), this.idemKeys),
+      { held: () => this.life?.shadow?.holdsWallet === true, keys: this.idemKeys, log: (m) => log(this.who, m),
+        aiTask: () => (this.life?.task?.source === 'ai' ? this.life.task : null),
+        aiSpendAllowed: () => this.life?.shadow?.aiSpendAllowed !== false }); // 무료 검증은 승인된 AI 할 일도 지출 금지
     // lease: 한 에이전트는 한 실행기만 움직인다. token 을 행동 기록 · 체크포인트에 실어 오래된 실행기를 막는다
     this.lease = new LeaseClient({ api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m) });
     this.leaseLost = false;
@@ -196,6 +205,14 @@ class Agent {
     this.beatStuck = null; // 마지막으로 보고한 막힘 이유 (바뀌면 바로 상태 보고)
     this.life.occupants = () => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === 'world').map((o) => ({ x: o.x, z: o.z, name: o.name, agent: this.agentNames.has(o.name) }));
     this.wander.bodies = this.life.occupants;
+    // 이웃 목록용: occupants 중 r 미터 안만 같은 순서 · 같은 모양으로 (0.2초마다 전원 객체를 새로 만들지 않게)
+    this.wander.bodiesNear = (x, z, r) => {
+      const out = [];
+      for (const o of this.social?.others?.values() ?? []) {
+        if (o.pl === 'world' && Math.hypot(o.x - x, o.z - z) < r) out.push({ x: o.x, z: o.z, name: o.name, agent: this.agentNames.has(o.name) });
+      }
+      return out;
+    };
     this.wander.canDrive = () => this.hasOwnCar(); // 산 차가 있을 때만 스스로 차를 탄다 (없으면 연습차 대신 걷기 · 지하철) // 몸끼리 비켜 가기 · 겹쳐 서지 않기 (walk.mjs blockStep · separate)
     // 지하철 진짜로 타기 (tram.mjs): 서버 열차에 tram.wait → tram.board → (열차 칸 자리로 같이 감) → tram.alight
     this.tram = new TramRider({ send: (m) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); } });
@@ -462,6 +479,7 @@ class Agent {
       const url = this.base.replace(/^http/, 'ws') + '/ws/island';
       let timer = 0, waitHint = null;
       const socketSettings = islandSocketSettings();
+      const wire = new StateTable(); // v2 바이너리 state 의 짧은 번호표 (접속마다 새로)
       const ws = new WebSocket(url, socketSettings.init(this.jar.header()));
       this.ws = ws;
       ws.binaryType = 'arraybuffer';
@@ -470,12 +488,14 @@ class Agent {
         const mismatch = socketSettings.checkOpened(ws.extensions);
         if (mismatch) log('실행기', mismatch);
         const w = this.wander;
-        // skip: 다른 사람 낚시 단계 중계(t:fishing)는 실행기가 쓰지 않는다 → 서버가 보내지 않게 해 메시지 수 · 압축 해제 부담을 던다 (모르는 서버는 무시)
-        ws.send(JSON.stringify({ t: 'hello', name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z, rental: (w.driving && !this.hasOwnCar()) || undefined, skip: HELLO_SKIP }));
+        // skip: 실행기가 쓰지 않는 사건(낚시 단계 중계 · 먼 주민 대강 자리)은 서버가 보내지 않게 한다 (모르는 서버는 무시)
+        // stateMs: 위치 state 를 0.2초마다 묶어 받는다 (core/island-wire.mjs ISLAND_STATE_MS)
+        // v:2: 위치 state 를 브라우저처럼 바이너리(바뀐 칸만)로 받는다 — JSON 보다 작고 JSON.parse 가 없다 (옛 서버는 JSON 그대로)
+        ws.send(JSON.stringify({ t: 'hello', v: ISLAND_WIRE_VERSION, stateMs: ISLAND_STATE_MS, name: this.card.nickname, look: lookOf(this.card), x: w.x, z: w.z, rental: (w.driving && !this.hasOwnCar()) || undefined, skip: HELLO_SKIP }));
         if (this.away) ws.send(JSON.stringify({ t: 'away', on: true }));
         if (this.statusNow) ws.send(JSON.stringify({ t: 'status', s: this.statusNow })); // 운전면허 진행 배지 다시 알림
         this.tram.resync(); // 기다리던 · 타고 있던 열차를 서버에 다시 알림
-        let last = '', lastAt = 0, prevDest = null, sentPhase = 'off', phaseAt = 0, sentRental = !!w.driving;
+        let last = null, lastAt = 0, prevDest = null, sentPhase = 'off', phaseAt = 0, sentRental = !!w.driving;
         timer = setInterval(() => {
           if (ws.readyState !== WebSocket.OPEN) return;
           const now = Date.now();
@@ -483,7 +503,8 @@ class Agent {
             ws.send(JSON.stringify({ t: 'bye' })); ws.close(); return;
           }
           // 교대 퇴근 · 모두 퇴근: 하던 일(낚시 · 이동 …)을 끝내면 나간다. 모두 출근이면 어떤 자동 퇴장도 없다 (duty.mjs)
-          const leave = leaveReason({ duty: this.duty, busy: this.life.busy, walking: !!this.wander.path, routine: this.routine, now });
+          const continuous = continuousActivityAllowed(this.continuousActivity, this.duty, this.paused);
+          const leave = leaveReason({ duty: this.duty, busy: this.life.busy, walking: !!this.wander.path, routine: this.routine, continuous, now });
           if (leave === 'shift') {
             ws.send(JSON.stringify({ t: 'bye' })); ws.close(); return;
           }
@@ -493,7 +514,7 @@ class Agent {
             log(this.who, this.routine.why === 'commute' ? `퇴근 (${mins}분 뒤 출근)` : `집으로 감 (${mins}분 뒤 섬에 돌아옴)`);
             ws.send(JSON.stringify({ t: 'bye' })); ws.close(); return;
           }
-          if (!this.life.busy) this.awayTick(ws, now); // 낚시 · 장보기 중에는 자리 비움 안 함
+          if (continuous || !this.life.busy) this.awayTick(ws, now); // 상시 활동은 기존 away도 해제, 다른 시민은 활동 중 자리 비움 안 함
           const pose = this.away ? w.step(0) : w.step(TICK_MS / 1000);
           if (w.destination && w.destination !== prevDest) log(this.who, `${w.driving ? '운전' : '걷기'} → ${w.destination}`);
           prevDest = w.destination;
@@ -521,15 +542,21 @@ class Agent {
             if (stuckNow) log(this.who, `막힘: ${stuckNow} → ${w.trip?.why ?? '?'}`);
             this.placeBeat();
           }
-          const msg = JSON.stringify({ t: 'move', ...pose, pl: pose.pl ?? w.place });
-          // 브라우저 net.js 와 같음: 바뀌면 바로, 그대로면 2초마다 한 번
-          if (msg === last && now - lastAt < KEEPALIVE_MS) return;
-          ws.send(msg); last = msg; lastAt = now;
+          // 브라우저 net.js 와 같음: 바뀌면 바로, 그대로면 2초마다 한 번 (비교는 값으로 · JSON 은 보낼 때만)
+          const place = pose.pl ?? w.place;
+          if (sameMove(last, pose, place) && now - lastAt < KEEPALIVE_MS) return;
+          ws.send(JSON.stringify({ t: 'move', ...pose, pl: place })); last = snapshot(pose, place); lastAt = now;
         }, TICK_MS);
       };
       ws.onmessage = (e) => {
-        if (typeof e.data !== 'string') return;
+        if (typeof e.data !== 'string') { // v2 바이너리 state → JSON state 와 같은 모양으로 Social 에
+          if (!(e.data instanceof ArrayBuffer)) return;
+          const ps = wire.decode(e.data);
+          if (ps.length) this.social.onMessage({ t: 'state', ps }, { x: this.wander.x, z: this.wander.z });
+          return;
+        }
         let m; try { m = JSON.parse(e.data); } catch { return; }
+        wire.onMessage(m);
         this.social.onMessage(m, { x: this.wander.x, z: this.wander.z });
         this.chat.onMessage(m);
         this.tram.onMessage(m);
@@ -571,6 +598,13 @@ class Agent {
 
   /** 자리 비움 💤: 가끔, 서 있을 때만. 브라우저처럼 { t:away, on } 을 보낸다 */
   awayTick(ws, now) {
+    if (continuousActivityAllowed(this.continuousActivity, this.duty, this.paused)) {
+      if (clearAutomaticAway(this, now)) {
+        ws.send(JSON.stringify({ t: 'away', on: false }));
+        log(this.who, '상시 활동: 자리 비움 해제');
+      }
+      return;
+    }
     if (!this.away && now >= this.nextAwayAt && !this.wander.path) {
       this.away = true;
       this.awayUntil = now + rand(...this.habits.awayForMin) * MIN;
@@ -960,7 +994,7 @@ class Agent {
         if (this.retiring) { this.stop(); break; }
         if (this.routine.atHome()) {
           // 집에서 쉬는 중에도 15초마다 확인: 모두 출근이 켜지면 바로 돌아온다
-          for (let wait = homeWaitMs(this.duty, this.routine); wait > 0 && !this.stopped; wait = homeWaitMs(this.duty, this.routine)) await sleep(Math.min(wait, 15_000));
+          for (let wait = homeWaitMs(this.duty, this.routine, Date.now(), continuousActivityAllowed(this.continuousActivity, this.duty, this.paused)); wait > 0 && !this.stopped; wait = homeWaitMs(this.duty, this.routine, Date.now(), continuousActivityAllowed(this.continuousActivity, this.duty, this.paused))) await sleep(Math.min(wait, 15_000));
           log(this.who, this.duty?.forced ? '모두 출근: 섬으로 돌아옴' : this.routine.why === 'commute' ? '출근' : '집에서 쉬고 섬에 다시 놀러 옴');
           continue;
         }

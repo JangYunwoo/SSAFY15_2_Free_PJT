@@ -11,7 +11,8 @@ final class PokerTable {
     final Random random;
     final boolean solo;
     int rounds, stack;
-    record Settings(String name,int rounds,int buyIn) {}
+    String currency="COIN",handCurrency="COIN";
+    record Settings(String name,int rounds,int buyIn,String currency) {}
     Settings nextSettings;
     int setNumber=1, roundInSet;
     boolean setComplete;
@@ -51,7 +52,7 @@ final class PokerTable {
     PokerTable(String name,Random random,long now,boolean solo){this(name,random,now,solo,3,STACK);}
     PokerTable(String name,Random random,long now,boolean solo,int rounds,int stack){
         require(List.of(1,3,5).contains(rounds),"라운드는 1, 3, 5 중 선택해 주세요");
-        require(List.of(100,200,500,1000).contains(stack),"참가 금액은 100, 200, 500, 1000냥 중 선택해 주세요");
+        require(List.of(100,200,500,1000).contains(stack),"참가 금액은 100, 200, 500, 1000 중 선택해 주세요");
         this.name=name;this.random=random;this.solo=solo;this.rounds=rounds;this.stack=stack;lastActivity=now;
     }
     void addBot(String name,long now){require(solo&&phase.equals("waiting")&&seats.size()<6,"AI를 추가할 수 없어요");Seat bot=new Seat(UUID.randomUUID(),name,chatSequence);bot.bot=true;bot.chips=stack;bot.confirmed=stack;seats.add(bot);touch(now);}
@@ -60,15 +61,19 @@ final class PokerTable {
         member(who);require(who.equals(host),"방장만 방 설정을 변경할 수 있어요");
         String title=name==null?"":name.strip();require(!title.isEmpty()&&title.length()<=30,"방 이름은 1~30자까지 가능해요");
         require(List.of(1,3,5).contains(rounds),"라운드는 1, 3, 5 중 선택해 주세요");
-        require(List.of(100,200,500,1000).contains(buyIn),"참가 금액은 100, 200, 500, 1000냥 중 선택해 주세요");
+        require(List.of(100,200,500,1000).contains(buyIn),"참가 금액은 100, 200, 500, 1000 중 선택해 주세요");
     }
     void scheduleSettings(UUID who,String name,int rounds,int buyIn,long now){
+        scheduleSettings(who,name,rounds,buyIn,currency,now);
+    }
+    void scheduleSettings(UUID who,String name,int rounds,int buyIn,String currency,long now){
         validateSettings(who,name,rounds,buyIn);
-        nextSettings=new Settings(name.strip(),rounds,buyIn);touch(now);applySettingsIfSettled(now);
+        require(List.of("COIN","LOUNGE_CHIP").contains(currency),"재화를 선택해 주세요");
+        nextSettings=new Settings(name.strip(),rounds,buyIn,currency);touch(now);applySettingsIfSettled(now);
     }
     void applySettingsIfSettled(long now){
         if(nextSettings==null||!setComplete||confirming||seats.stream().anyMatch(p->p.escrow!=null||p.settling))return;
-        name=nextSettings.name();rounds=nextSettings.rounds();stack=nextSettings.buyIn();nextSettings=null;touch(now);
+        name=nextSettings.name();rounds=nextSettings.rounds();stack=nextSettings.buyIn();currency=nextSettings.currency();nextSettings=null;touch(now);
     }
     Seat member(UUID id){return seats.stream().filter(p->p.id.equals(id)&&!p.left).findFirst().orElseThrow(()->new IllegalArgumentException("먼저 게임방에 참가해 주세요"));}
     String viewerName(UUID id){Spectator spectator=spectators.get(id);return spectator!=null?spectator.name():member(id).name;}
@@ -116,7 +121,7 @@ final class PokerTable {
         pay(seats.get(sb),SMALL);pay(seats.get(bb),BIG);currentBet=BIG;minRaise=BIG;
         seats.get(sb).lastAction="smallblind";seats.get(sb).actionAmount=seats.get(sb).bet;
         seats.get(bb).lastAction="bigblind";seats.get(bb).actionAmount=seats.get(bb).bet;
-        phase="playing";street="preflop";hand++;roundInSet++;message="새 판이 시작됐어요 · 블라인드 "+SMALL+" / "+BIG;
+        phase="playing";street="preflop";handCurrency=currency;hand++;roundInSet++;message="새 판이 시작됐어요 · 블라인드 "+SMALL+" / "+BIG;
         for(Seat p:seats)if(actionable(p))pending.add(p.id);
         turn=bb;advance(now);touch(now);
     }
@@ -206,11 +211,11 @@ final class PokerTable {
         if(setComplete)return;
         setComplete=true;settlements.clear();
         for(Seat p:seats)if(!p.left){long fee=com.ssafy.seoulisland.casino.CasinoDealerFee.amount(stack,p.chips);
-            settlements.add(Map.of("id",p.id,"name",p.name,"buyIn",stack,"gross",p.chips,"profit",p.chips-stack,"fee",fee,"payout",p.chips-fee));}
+            settlements.add(Map.of("id",p.id,"name",p.name,"buyIn",stack,"gross",p.chips,"profit",p.chips-stack,"fee",fee,"payout",p.chips-fee,"currency",currency));}
     }
     void resetSet(Set<UUID> funded,long now){
         require(setComplete,"아직 세트가 끝나지 않았어요");
-        setNumber++;roundInSet=0;setComplete=false;settlements.clear();setEntrants.clear();
+        setNumber++;roundInSet=0;setComplete=false;handCurrency=currency;settlements.clear();setEntrants.clear();
         for(Seat p:seats)if(!p.left){p.chips=funded.contains(p.id)?stack:0;p.confirmed=p.chips;p.inHand=false;p.cards.clear();p.bet=0;p.total=0;}
         board.clear();awards.clear();phase="waiting";touch(now);
     }
@@ -229,7 +234,7 @@ final class PokerTable {
             act(p.id,revision,choice.kind(),choice.amount(),now);
         }
     }
-    Map<String,Object> summary(){return Map.of("id",id,"name",name,"count",seats.stream().filter(p->!p.left).count(),"capacity",6,"phase",phase,"solo",solo,"rounds",rounds,"buyIn",stack,"setComplete",setComplete,"canJoin",!confirming&&!phase.equals("playing")&&(roundInSet==0||setComplete)&&seats.stream().noneMatch(p->p.left&&(p.escrow!=null||p.settling)));}
+    Map<String,Object> summary(){Map<String,Object> out=new LinkedHashMap<>(Map.of("id",id,"name",name,"count",seats.stream().filter(p->!p.left).count(),"capacity",6,"phase",phase,"solo",solo,"rounds",rounds,"buyIn",stack,"setComplete",setComplete,"canJoin",!confirming&&!phase.equals("playing")&&(roundInSet==0||setComplete)&&seats.stream().noneMatch(p->p.left&&(p.escrow!=null||p.settling))));out.put("currency",currency);return out;}
     Map<String,Object> view(UUID who,long now){
         Spectator spectator=spectators.get(who);Seat me=spectator==null?member(who):null;Map<String,Object> result=new LinkedHashMap<>(summary());
         result.put("spectating",spectator!=null);result.put("spectatorCount",spectators.size());
@@ -240,7 +245,8 @@ final class PokerTable {
         result.put("turn",turn<0?null:seats.get(turn).id);result.put("seconds",Math.max(0,(deadline-now+999)/1000));
         result.put("message",message);result.put("awards",List.copyOf(awards));
         result.put("setNumber",setNumber);result.put("roundInSet",roundInSet);result.put("setComplete",setComplete);result.put("settlements",List.copyOf(settlements));
-        result.put("nextSettings",nextSettings==null?null:Map.of("name",nextSettings.name(),"rounds",nextSettings.rounds(),"buyIn",nextSettings.buyIn()));
+        result.put("handCurrency",hand>0?handCurrency:currency);
+        result.put("nextSettings",nextSettings==null?null:Map.of("name",nextSettings.name(),"rounds",nextSettings.rounds(),"buyIn",nextSettings.buyIn(),"currency",nextSettings.currency()));
         result.put("settlementPending",confirming||seats.stream().anyMatch(p->p.settling||(setComplete||p.left)&&p.escrow!=null));
         long joinedAfter=me==null?spectator.chatJoinedAfter():me.chatJoinedAfter;
         result.put("chat",chat.stream().filter(line->(Long)line.get("sequence")>joinedAfter).toList());

@@ -427,6 +427,39 @@ class VehicleImageJobApiTest {
         assertThat(fail(running, token, 1, "WORKER_INTERNAL", true, null).code()).isEqualTo("JOB_LEASE_LOST");
     }
 
+    @Test
+    @DisplayName("/api/internal/v1 별칭: 인증 없으면 401, 빈 대기열 204, claim 200 → heartbeat → fail, 기존 경로도 유지")
+    void api_별칭_경로() {
+        String alias = "/api/internal/v1/vehicle-image-jobs";
+        fx().drainImageJobs();
+        assertThat(api.sendWithHeaders("POST", alias + "/claim", Map.of(), Map.of()).status()).isEqualTo(401);
+        assertThat(api.sendWithHeaders("POST", alias + "/claim", Map.of(),
+                Map.of("X-Worker-Id", "test-worker", "X-Worker-Secret", "wrong")).status()).isEqualTo(401);
+        assertThat(api.sendWithHeaders("POST", alias + "/claim", Map.of(), CustomizationFixtures.workerHeaders(null))
+                .status()).isEqualTo(204);
+
+        Setup s = setup();
+        String jobId = queued(s);
+        Res claim = api.sendWithHeaders("POST", alias + "/claim", Map.of(), CustomizationFixtures.workerHeaders(null));
+        assertThat(claim.status()).as(claim.body().toString()).isEqualTo(200);
+        assertThat(claim.body()).containsEntry("jobId", jobId).containsEntry("attempt", 1);
+        String token = (String) claim.body().get("leaseToken");
+
+        Res hb = api.sendWithHeaders("POST", alias + "/" + jobId + "/heartbeat",
+                Map.of("attempt", 1, "status", "REMOVING_BACKGROUND"), CustomizationFixtures.workerHeaders(token));
+        assertThat(hb.status()).as(hb.body().toString()).isEqualTo(200);
+        assertThat(hb.body()).containsEntry("status", "REMOVING_BACKGROUND");
+
+        Res failed = api.sendWithHeaders("POST", alias + "/" + jobId + "/fail",
+                Map.of("attempt", 1, "errorCode", "WORKER_INTERNAL", "errorMessage", "alias", "retryable", true),
+                CustomizationFixtures.workerHeaders(token));
+        assertThat(failed.status()).as(failed.body().toString()).isEqualTo(200);
+        assertThat(failed.body()).containsEntry("status", "FAILED");
+
+        // 기존 /internal/v1 경로: 남은 QUEUED 가 없으면 204
+        assertThat(fx().worker("/claim", Map.of(), null).status()).isEqualTo(204);
+    }
+
     // --- 도움 -----------------------------------------------------------------
 
     private String queued(Setup s) {

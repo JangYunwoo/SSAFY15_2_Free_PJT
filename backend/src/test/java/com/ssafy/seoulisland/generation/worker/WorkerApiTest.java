@@ -173,6 +173,71 @@ class WorkerApiTest {
         }
     }
 
+    // --- /api/internal/v1 별칭 (운영 BACKEND_URL 이 .../api 일 때) ---------------
+
+    private static final String API_ALIAS = "/api/internal/v1/generation-jobs";
+
+    @Test
+    @DisplayName("/api 별칭도 worker 자격 없이는 401, 틀린 비밀값도 401, 사용자 세션도 401")
+    void api_별칭_인증() {
+        Res noHeaders = api().send("POST", API_ALIAS + "/claim", Map.of(), null);
+        assertThat(noHeaders.status()).isEqualTo(401);
+        assertThat(noHeaders.code()).isEqualTo("AUTH_REQUIRED");
+
+        assertThat(worker("POST", API_ALIAS + "/claim", Map.of(), WORKER_ID, "wrong-secret", null).status())
+                .isEqualTo(401);
+        assertThat(api().send("POST", API_ALIAS + "/claim", Map.of(), api().newSession()).status())
+                .isEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("/api 별칭: 빈 대기열은 404 가 아니라 204")
+    void api_별칭_빈_대기열_204() {
+        drainQueue();
+
+        Res claimed = worker("POST", API_ALIAS + "/claim", Map.of(), WORKER_ID, WORKER_SECRET, null);
+
+        assertThat(claimed.status()).isEqualTo(204);
+    }
+
+    @Test
+    @DisplayName("/api 별칭: 작업을 집고 heartbeat·fail 까지 하며 worker 생존 기록을 남긴다")
+    void api_별칭_claim_heartbeat_fail() {
+        drainQueue();
+        String jobId = queueJob();
+
+        Res claimed = worker("POST", API_ALIAS + "/claim", Map.of(), WORKER_ID, WORKER_SECRET, null);
+
+        assertThat(claimed.status()).isEqualTo(200);
+        assertThat(claimed.body().get("jobId")).isEqualTo(jobId);
+        String token = (String) claimed.body().get("leaseToken");
+        assertThat(token).isNotBlank();
+        assertThat(statusOf(jobId)).isEqualTo("PREPROCESSING");
+        Map<String, Object> presence = jdbc.queryForMap(
+                "SELECT last_action, current_job_id::text AS job FROM worker_heartbeats WHERE worker_id = ?", WORKER_ID);
+        assertThat(presence).containsEntry("last_action", "CLAIM").containsEntry("job", jobId);
+
+        Res beat = worker("POST", API_ALIAS + "/" + jobId + "/heartbeat",
+                Map.of("status", "GENERATING", "progressPercent", 30), WORKER_ID, WORKER_SECRET, token);
+        assertThat(beat.status()).isEqualTo(200);
+        assertThat(beat.body().get("status")).isEqualTo("GENERATING");
+
+        Res failed = worker("POST", API_ALIAS + "/" + jobId + "/fail",
+                Map.of("errorCode", "WORKER_INTERNAL", "errorMessage", "alias", "retryable", false),
+                WORKER_ID, WORKER_SECRET, token);
+        assertThat(failed.status()).isEqualTo(200);
+        assertThat(statusOf(jobId)).isEqualTo("FAILED");
+    }
+
+    @Test
+    @DisplayName("기존 /internal/v1 경로도 그대로 동작한다")
+    void 기존_내부_경로_유지() {
+        drainQueue();
+        assertThat(claim().status()).isEqualTo(204);
+        String jobId = queueJob();
+        assertThat(claim().body().get("jobId")).isEqualTo(jobId);
+    }
+
     // --- heartbeat ---------------------------------------------------------
 
     @Test

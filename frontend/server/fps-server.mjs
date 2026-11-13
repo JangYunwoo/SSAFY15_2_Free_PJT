@@ -5,6 +5,7 @@ import { createFpsDuel } from '../src/game/fps/duel.js';
 import { WEAPON_IDS } from '../src/game/fps/weapons.js';
 import { getFpsMap } from '../src/game/fps/maps.js';
 import { startBattleBridge, readBody } from './fps-battle-transport.mjs';
+import { createFpsBattle } from '../src/game/fps/battle-match.js';
 
 const defaults = ['http://127.0.0.1:5277', 'http://localhost:5277', 'http://127.0.0.1:5278', 'http://localhost:5278', 'http://127.0.0.1:5173', 'http://localhost:5173'];
 const secret = () => randomBytes(24).toString('base64url');
@@ -18,7 +19,7 @@ const validFrame = f => f && Number.isSafeInteger(f.epoch) && f.epoch >= 0 && Nu
   ['jumpPressed', 'crouchHeld', 'sprintHeld', 'aimHeld', 'fireHeld', 'reloadPressed'].every(k => typeof f[k] === 'boolean');
 
 export async function startFpsServer({ port = 0, host = '127.0.0.1', allowedOrigins = defaults, maxRooms = 100, idleMs = 120000,
-  internalHost = process.env.FPS_INTERNAL_HOST || '127.0.0.1', internalPort = null, bridgeSecret = process.env.FPS_BRIDGE_SECRET || '' } = {}) {
+  internalHost = process.env.FPS_INTERNAL_HOST || '127.0.0.1', internalPort = null, bridgeSecret = process.env.FPS_BRIDGE_SECRET || '', prewarm = false } = {}) {
   const rooms = new Map();
   let last = performance.now(), accumulator = 0, ticks = 0, creating = 0;
   function remove(room) {
@@ -135,11 +136,24 @@ export async function startFpsServer({ port = 0, host = '127.0.0.1', allowedOrig
   try {await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, resolve); });}
   catch(error){clearInterval(timer);await bridge.close();throw error;}
   const address = server.address();
+  if (prewarm) prewarmBattle();
   return { server, address, internalAddress:bridge.address, url: `http://${host.includes(':') ? `[${host}]` : host}:${address.port}/fps-api`, close: async () => { clearInterval(timer); await bridge.close(); for (const room of [...rooms.values()]) remove(room); await new Promise(resolve => server.close(resolve)); } };
+}
+
+/** 배포 직후 첫 경기 만들기가 느리지 않게 정원 맵 물리 · 경기를 한 번 만들어 버린다 (실패해도 서버는 그대로) */
+export async function prewarmBattle(mapId = 'garden') {
+  const started = Date.now();
+  try {
+    const roster = [{ id: '00000000-0000-4000-8000-000000000001', name: 'warm', team: 0, bot: false }, { id: '00000000-0000-4000-8000-000000000002', name: 'warm-bot', team: 0, bot: true }];
+    const duel = await createFpsBattle({ code: 'PREWARM', arena: getFpsMap(mapId), roster, gameMode: 'solo', zones: [{ start: 0, end: 60, from: 100, to: 50, damage: 1 }], loadingId: '00000000-0000-4000-8000-000000000003' });
+    duel.dispose();
+    console.log(`[fps] prewarmed ${mapId} in ${Date.now() - started}ms`);
+    return true;
+  } catch (error) { console.warn(`[fps] prewarm ${mapId} failed: ${error?.message || error}`); return false; }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const instance = await startFpsServer({ port: Number(process.env.FPS_PORT || 5280), host: process.env.FPS_HOST || '127.0.0.1',
-    allowedOrigins:[...defaults,...(process.env.FPS_ALLOWED_ORIGINS || '').split(',').filter(Boolean)],internalPort:Number(process.env.FPS_INTERNAL_PORT || 5281) });
+    allowedOrigins:[...defaults,...(process.env.FPS_ALLOWED_ORIGINS || '').split(',').filter(Boolean)],internalPort:Number(process.env.FPS_INTERNAL_PORT || 5281), prewarm: true });
   console.log(`FPS server listening at ${instance.url}`);
 }

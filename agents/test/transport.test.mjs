@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { loadCards } from '../card.mjs';
 import { CAR_SPEED, PLAYER_RUN_SPEED, PLAYER_WALK_SPEED, PARK_BEFORE_M, WalkGrid, Wanderer } from '../walk.mjs';
 import { planTrip, nearestStation, CAR_MIN, SUBWAY_MIN } from '../transport.mjs';
+import { sameMove, snapshot } from '../core/move-pose.mjs';
+import { readFileSync } from 'node:fs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const grid = WalkGrid.load(join(ROOT, 'data', 'walkgrid.json'));
@@ -38,6 +40,22 @@ test('역 자리를 읽고, 모든 역 출구에서 걷기 칸을 찾는다', ()
     const c = grid.nearest(s.exit.x, s.exit.z);
     assert.ok(Math.hypot(c.x - s.exit.x, c.z - s.exit.z) < 1, `${s.id} 출구는 걷기 칸`);
   }
+});
+
+test('train presence is used consistently by move comparison, sending and snapshots', () => {
+  const pose = { x: 50, y: 4.3, z: -30, yaw: .7, a: 'idle', pl: 'train' };
+  const walkingPlace = 'world', place = pose.pl ?? walkingPlace;
+  const sent = JSON.parse(JSON.stringify({ t: 'move', ...pose, pl: place }));
+  const last = snapshot(pose, place);
+  assert.equal(sent.pl, 'train');
+  assert.equal(sameMove(last, pose, place), true, 'identical riding poses keep deduplication');
+  const alighted = { ...pose }; delete alighted.pl;
+  assert.equal(sameMove(last, alighted, alighted.pl ?? walkingPlace), false, 'alighting must send even with unchanged coordinates');
+  const runner = readFileSync(new URL('../runner.mjs', import.meta.url), 'utf8');
+  assert.match(runner, /const place = pose\.pl \?\? w\.place;/);
+  assert.match(runner, /sameMove\(last, pose, place\)/);
+  assert.match(runner, /snapshot\(pose, place\)/);
+  assert.match(runner, /t: 'move', \.\.\.pose, pl: place/);
 });
 
 test('가까우면 걷고, 멀면 차, 아주 멀고 역이 양쪽에 가까우면 지하철', () => {

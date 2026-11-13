@@ -1,0 +1,108 @@
+/* 동글마블 — 창 틀 · 머리 · 방 목록 · 오류 줄은 홀덤(poker-friends) 것을 그대로 쓰고, 여기는 대기실 좌석과 경기 화면만 */
+.marble-panel { display: flex; flex-direction: column; }
+.marble-wallet { align-self: center; padding: 6px 12px; border: 1px solid #88744666; border-radius: 6px; color: #efd295; font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.marble-warning { margin: 0; color: #ffb4a8; font-size: 16px; }
+.marble-stake-note { margin: 0; padding: 12px 14px 12px 30px; border: 1px solid #88744666; border-radius: 6px; background: #262a21; font-size: 16px; line-height: 1.6; color: #d9d2b8; }
+.marble-stake-note li:first-child { color: #efd295; font-size: 19px; list-style: none; margin-left: -16px; }
+.marble-settings fieldset input { flex: 1 1 96px; min-width: 0; min-height: 44px; font-size: 17px; }
+.marble-settings fieldset > div { display: contents; }
+.marble-create-dialog fieldset > div { flex-wrap: wrap; }
+.marble-create-dialog fieldset input { flex: 1 0 100%; margin-top: 4px; }
+.marble-create-dialog .marble-warning { margin-top: 12px; }
+
+/* 대기실 */
+.marble-waiting { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+.marble-seat-avatars { height: 150px; flex-shrink: 0; border-radius: 8px 8px 0 0; background: radial-gradient(ellipse at 50% 100%, #3d4a38, #20251f 75%); }
+.marble-seats { display: grid; grid-template-columns: repeat(var(--seats), minmax(0, 1fr)); gap: 8px; margin: -10px 0 0; padding: 0; list-style: none; flex-shrink: 0; }
+.marble-seat { display: grid; gap: 4px; padding: 10px; border: 1px solid #88744666; border-top: 4px solid var(--seat); border-radius: 0 0 6px 6px; background: #20251f; text-align: center; min-width: 0; }
+.marble-seat.empty { border-top-color: #55503e; color: #9d9b88; align-content: center; min-height: 68px; }
+.marble-seat.ready { background: #2a3324; }
+.marble-seat b { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.marble-seat i, .marble-players i { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 6px; border-radius: 50%; background: var(--seat); color: #201a14; font-style: normal; font-size: 14px; }
+.marble-seat span { font-size: 15px; color: #c9c1a7; }
+.marble-seat em, .marble-players em { font-style: normal; margin-right: 6px; padding: 1px 7px; border-radius: 10px; background: #d9af71; color: #231d15; font-size: 13px; }
+.marble-waiting-body { display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px; flex: 1; }
+.marble-waiting-body > section { display: grid; gap: 12px; align-content: start; padding: 16px; border: 1px solid #88744666; border-radius: 6px; background: #20251f; min-width: 0; }
+.marble-waiting-body h3 { margin: 0; font-size: 20px; }
+.marble-waiting-body p { margin: 0; font-size: 16px; color: #c9c1a7; }
+.marble-settings fieldset { display: flex; flex-wrap: wrap; gap: 8px; border: 0; margin: 0; padding: 0; }
+.marble-settings legend { margin-bottom: 8px; font-size: 17px; }
+.marble-settings fieldset button { flex: 1; min-width: 56px; font-size: 17px; }
+/* 고른 값 표시는 홀덤 방 만들기와 같은 금색 테두리 */
+.marble-settings [aria-pressed="true"] { outline: 2px solid #d6b570; outline-offset: 1px; }
+.marble-panel button.primary { font-size: 19px; }
+
+/* 경기 */
+.marble-table { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.marble-top { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; padding: 8px 12px; border: 1px solid #9f825044; border-radius: 6px; background: #20251f; font-size: 17px; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+.marble-top b { font-size: 20px; color: #efd295; }
+.marble-top span { color: #d2bc8c; }
+.marble-table.fever .marble-top { border-color: #ff9d5c; background: linear-gradient(90deg, #4a2a1c, #20251f); }
+.marble-table.fever .marble-fever-tag { color: #ffb37a; }
+.marble-main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; }
+.marble-board-wrap { position: relative; min-height: 0; border-radius: 8px; overflow: hidden; background: #cfeaf5; }
+.marble-board { position: absolute; inset: 0; }
+.marble-dice { position: absolute; left: 50%; bottom: 10px; width: min(420px, 80%); transform: translateX(-50%); padding: 8px; border-radius: 16px; background: #201a1cd9; text-align: center; }
+.marble-dice b { display: block; padding-top: 4px; font-size: 20px; color: #efd295; }
+.marble-flash { position: absolute; left: 50%; top: 14px; max-width: 90%; margin: 0; padding: 10px 18px; transform: translateX(-50%); border-radius: 24px; background: #201a1ce6; border: 2px solid #e6c36a; color: #fff3d2; font-size: 19px; text-align: center; animation: marble-flash-in 2200ms ease-out both; pointer-events: none; }
+.marble-flash.fever { border-color: #ff9d5c; font-size: 24px; }
+.marble-flash.bankrupt { border-color: #ff8b8b; }
+@keyframes marble-flash-in { 0% { opacity: 0; transform: translate(-50%, -8px) scale(.94); } 10%, 85% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, 0) scale(1); } }
+.marble-side { display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: auto; }
+.marble-players { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.marble-players li { display: grid; gap: 2px; padding: 7px 10px; border: 1px solid #88744655; border-left: 5px solid var(--seat); border-radius: 6px; background: #20251f; font-size: 14px; color: #c9c1a7; font-variant-numeric: tabular-nums; }
+.marble-players li.me { background: #2a2d24; border-color: #bc9e60; border-left-color: var(--seat); }
+.marble-players li.out { opacity: .55; }
+.marble-players b { display: flex; align-items: center; font-size: 17px; color: #f3e9d2; min-width: 0; }
+.marble-players b span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.marble-players em { margin: 0; background: #3b3a2c; color: #d9cfae; }
+.marble-players strong { color: #efd295; font-weight: 400; }
+.marble-action { display: grid; gap: 8px; padding: 12px; border: 1px solid #bc9e60; border-radius: 7px; background: linear-gradient(120deg, #322a29, #24271f); }
+.marble-action h3 { margin: 0; font-size: 19px; color: #efd295; }
+.marble-action p { margin: 0; font-size: 15px; line-height: 1.5; color: #d9d2b8; }
+.marble-action .marble-wait { color: #a9a48e; }
+.marble-buttons { display: flex; gap: 8px; }
+.marble-buttons button { flex: 1; min-width: 0; font-size: 17px; }
+.marble-log, .marble-lots { border: 1px solid #7d704b80; border-radius: 7px; background: #1e231e; padding: 10px 12px; }
+.marble-log h3 { margin: 0 0 6px; font-size: 16px; color: #c7bd9a; }
+.marble-log ol, .marble-highlights { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.4; color: #cfc9b3; }
+.marble-log small, .marble-highlights small { margin-right: 6px; color: #8f8a74; }
+.marble-log li:is(.steal, .jackpot, .fever) { color: #efd295; }
+.marble-log li:is(.bankrupt, .liquidate) { color: #ffb4a8; }
+.marble-lots summary { cursor: pointer; font-size: 16px; color: #c7bd9a; }
+.marble-lots table, .marble-result table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.marble-lots :is(th, td), .marble-result :is(th, td) { padding: 5px 6px; text-align: left; border-bottom: 1px solid #6d624444; }
+.marble-result { position: absolute; inset: 0; display: grid; place-items: center; background: #100c0dcc; border-radius: 8px; }
+.marble-result > section { display: grid; gap: 12px; width: min(620px, 94%); max-height: 94%; overflow: auto; padding: 20px; border: 1px solid #bc9e60; border-radius: 8px; background: #24271f; }
+.marble-result h3 { margin: 0; font-size: 24px; color: #efd295; }
+.marble-result table { font-size: 17px; }
+.marble-result tr.me { background: #33301f; }
+.marble-result .plus { color: #9be0a8; }
+.marble-result .minus { color: #ffb4a8; }
+.marble-result p { margin: 0; font-size: 15px; color: #c9c1a7; }
+
+@media (max-width: 900px) {
+  .marble-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(240px, 46%) minmax(0, 1fr); }
+  .marble-waiting-body { grid-template-columns: minmax(0, 1fr); }
+  .marble-seats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .marble-seat-avatars { display: none; }
+  .marble-seats { margin-top: 0; }
+  .marble-top { font-size: 14px; gap: 2px 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .marble-flash { animation: none; } }
+
+.marble-top .marble-phase {
+  padding: 3px 10px;
+  border-radius: 4px;
+  background: #314945;
+  color: #e1fff0;
+  font-weight: 700;
+}
+.marble-board-wrap {
+  border: 2px solid #ad925b;
+  box-shadow: 0 3px 12px #10171466;
+}
+.marble-panel .marble-action {
+  border-top: 3px solid #dcc181;
+  background: linear-gradient(130deg, #313b30, #232923);
+}

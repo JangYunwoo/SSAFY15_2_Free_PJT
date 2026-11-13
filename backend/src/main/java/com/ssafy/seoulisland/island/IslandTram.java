@@ -131,6 +131,11 @@ final class IslandTram {
         }
     }
 
+    /** 승강장에서 기다리거나 타고 있음 — 열차 자리(tram)를 꼭 받아야 하는 사람 */
+    boolean involved(Resident r) {
+        return waiting.containsKey(r) || riders.containsKey(r);
+    }
+
     void cancel(Resident r) {
         waiting.remove(r);
     }

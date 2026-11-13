@@ -16,6 +16,7 @@ export const boatApi = {
 };
 
 export const aquariumApi = {
+  records: (spaceId) => call('GET', `/spaces/${enc(spaceId)}/aquarium/records`),
   /** { spaceId, canEdit, capacity, tanks[{itemId,capacity}], fish[{id,speciesCode,name,lengthCm,color,shape,grade,sizeClass}] } */
   view: (spaceId) => call('GET', `/spaces/${enc(spaceId)}/aquarium`),
   put: (spaceId, catchId, key = newKey()) => call('POST', `/spaces/${enc(spaceId)}/aquarium/fish`, { catchId }, key),

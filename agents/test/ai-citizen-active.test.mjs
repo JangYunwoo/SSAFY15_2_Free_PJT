@@ -1,5 +1,9 @@
 // AI 시민 4단계: ACTIVE 한 번 실행 (docs/agents/ai-citizen-active-one-action.md)
 import { test } from 'node:test';
+import { beforeEach } from 'node:test';
+import { resetSharedPlanScheduler } from '../ai-citizen/plan-scheduler.mjs';
+// aiCitizenFor 는 실행기 공용 판단 차례를 쓴다 — 시험마다 새로 (같은 시민을 여러 번 만드는 시험이 최소 간격에 걸리지 않게)
+beforeEach(() => resetSharedPlanScheduler());
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -169,7 +173,7 @@ test('지정 계정 · 허용 활동(낚시): 판단(AI) → precheck → Life �
   assert.equal(ctl.status.code, 'ACTIVE_RUN_USED');
   assert.deepEqual(server.forbidden(), []);
   assert.ok(server.calls.filter((c) => !['/api/v1/agent/actions', '/api/v1/agent/journal'].includes(c.path))
-    .every((c) => ACTIVE_ALLOWED_CALLS.includes(`${c.method} ${c.path}`) || /\/decisions\/\d+\/result$/.test(c.path)));
+    .every((c) => ACTIVE_ALLOWED_CALLS.includes(`${c.method} ${c.path.split("?")[0]}`) || /\/decisions\/\d+\/result$/.test(c.path)));
 });
 
 test('실행 한 번 뒤 두 번째 AI 실행 차단: 다음 판단은 모델을 부르지 않고 규칙 행동', async () => {

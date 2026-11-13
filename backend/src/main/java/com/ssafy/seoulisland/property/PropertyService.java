@@ -425,7 +425,7 @@ public class PropertyService {
 
     /** 수족관을 치우거나 작은 것으로 바꿔 넣어 둔 물고기가 (칸 · 길이 제한으로) 다 못 들어가면 저장하지 않는다 (물고기가 갈 곳이 없어짐) */
     private void requireAquariumRoom(UUID spaceId, List<Placement> items) {
-        List<AquariumRules.Fish> fish = db.sql("SELECT id, length_cm FROM sea_fish_catches WHERE aquarium_space_id=? AND status='AQUARIUM'")
+        List<AquariumRules.Fish> fish = db.sql("SELECT id, length_cm FROM sea_fish_catches WHERE aquarium_space_id=? AND status IN ('AQUARIUM','SOLD')")
                 .param(spaceId).query((rs, i) -> new AquariumRules.Fish(rs.getString("id"), rs.getDouble("length_cm"))).list();
         if (fish.isEmpty()) return;
         List<String> tanks = items.stream().map(Placement::itemId).filter(AquariumRules::isAquarium).toList();

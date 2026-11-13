@@ -60,6 +60,26 @@ class IslandTramTest {
     }
 
     @Test
+    @DisplayName("involved: 기다리는 동안 · 타고 있는 동안만 참, 취소 · 내림 · 떠남이면 거짓")
+    void 기다리거나_탄_사람() {
+        Resident me = resident();
+        Resident other = resident();
+        assertThat(tram.involved(me)).isFalse();
+        waitAt(me, "cityhall", "gangnam");
+        assertThat(tram.involved(me)).isTrue();
+        assertThat(tram.involved(other)).isFalse();
+        tram.cancel(me);
+        assertThat(tram.involved(me)).isFalse();
+        waitAt(me, "cityhall", "gangnam");
+        run(600);
+        assertThat(types(me)).contains("tram.board", "tram.alight");
+        assertThat(tram.involved(me)).isFalse();
+        waitAt(other, "cityhall", "gangnam");
+        tram.gone(other);
+        assertThat(tram.involved(other)).isFalse();
+    }
+
+    @Test
     @DisplayName("shared/tram-line.json: 역 7곳")
     void 노선() {
         assertThat(line.stations()).extracting(IslandTram.Station::id).contains("hongdae").hasSize(7);

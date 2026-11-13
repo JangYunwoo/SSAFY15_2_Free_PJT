@@ -1,0 +1,845 @@
+{
+  "at": "2026-11-12T21:54:53.148Z",
+  "base": "isolated-local",
+  "transport": "relay",
+  "schedulerConfig": {
+    "maxConcurrent": 1,
+    "maxWaitMs": 45000,
+    "minIntervalMs": 30000,
+    "perCitizenHourly": 60,
+    "totalHourly": 150
+  },
+  "cards": {
+    "신일": "full",
+    "세연": "full",
+    "진우": "full"
+  },
+  "precheck": [
+    {
+      "login": "threeshinil",
+      "name": "신일",
+      "playerId": "d4c0d5f4-d75c-4e26-8c57-841efb166c8f",
+      "goal": {
+        "key": "long.home",
+        "status": "ACTIVE"
+      },
+      "coins": 9245,
+      "debt": {
+        "loans": 0,
+        "owed": 0,
+        "nextDueAt": null
+      },
+      "residentialHomes": 0
+    },
+    {
+      "login": "threeseyeon",
+      "name": "세연",
+      "playerId": "657c5bc7-6097-462a-bcb4-44241c7ab1f5",
+      "goal": {
+        "key": "long.home",
+        "status": "ACTIVE"
+      },
+      "coins": 10623,
+      "debt": {
+        "loans": 0,
+        "owed": 0,
+        "nextDueAt": null
+      },
+      "residentialHomes": 0
+    },
+    {
+      "login": "threejinwoo",
+      "name": "진우",
+      "playerId": "6f1ccc55-43d8-4a4f-b6f2-7ac3fa34a004",
+      "goal": {
+        "key": "long.home",
+        "status": "ACTIVE"
+      },
+      "coins": 9676,
+      "debt": {
+        "loans": 0,
+        "owed": 0,
+        "nextDueAt": null
+      },
+      "residentialHomes": 0
+    }
+  ],
+  "postcheck": [
+    {
+      "login": "threeshinil",
+      "name": "신일",
+      "playerId": "d4c0d5f4-d75c-4e26-8c57-841efb166c8f",
+      "goal": {
+        "key": "long.home",
+        "status": "ACTIVE"
+      },
+      "coins": 9670,
+      "debt": {
+        "loans": 0,
+        "owed": 0,
+        "nextDueAt": null
+      },
+      "residentialHomes": 0
+    },
+    {
+      "login": "threeseyeon",
+      "name": "세연",
+      "playerId": "657c5bc7-6097-462a-bcb4-44241c7ab1f5",
+      "goal": {
+        "key": "long.home",
+        "status": "ACTIVE"
+      },
+      "coins": 12513,
+      "debt": {
+        "loans": 0,
+        "owed": 0,
+        "nextDueAt": null
+      },
+      "residentialHomes": 0
+    },
+    {
+      "login": "threejinwoo",
+      "name": "진우",
+      "playerId": "6f1ccc55-43d8-4a4f-b6f2-7ac3fa34a004",
+      "goal": {
+        "key": "long.home",
+        "status": "ACTIVE"
+      },
+      "coins": 10042,
+      "debt": {
+        "loans": 0,
+        "owed": 0,
+        "nextDueAt": null
+      },
+      "residentialHomes": 0
+    }
+  ],
+  "rounds": [
+    {
+      "round": 1,
+      "order": [
+        "신일",
+        "세연",
+        "진우"
+      ],
+      "enqueueOrder": [
+        "신일",
+        "세연",
+        "진우"
+      ],
+      "allQueued": true,
+      "leftoverBefore": {
+        "active": 0,
+        "waiting": 0,
+        "inflight": 0
+      },
+      "budgetWaitMs": 0,
+      "openedAt": "2026-11-12T21:53:15.434Z",
+      "hook": [
+        {
+          "round": 1,
+          "target": "6f1ccc55-43d8-4a4f-b6f2-7ac3fa34a004",
+          "delta": 111,
+          "setAt": "2026-11-12T21:53:15.434Z",
+          "doneAt": "2026-11-12T21:53:15.595Z",
+          "coinsAfter": 9787
+        }
+      ],
+      "results": [
+        {
+          "name": "신일",
+          "playerId": "d4c0d5f4-d75c-4e26-8c57-841efb166c8f",
+          "sentCorrelationId": "c4546e03-9098-42f3-9cc5-045ac04f755a",
+          "skipped": null,
+          "citizen": "d4c0d5f4-d75c-4e26-8c57-841efb166c8f",
+          "requestAt": "2026-11-12T21:53:15.433Z",
+          "enqueuedAt": "2026-11-12T21:53:15.434Z",
+          "grantedAt": "2026-11-12T21:53:15.434Z",
+          "snapshotAt": "2026-11-12T21:53:15.445Z",
+          "snapshotCoins": 9245,
+          "snapshotPlayerId": "d4c0d5f4-d75c-4e26-8c57-841efb166c8f",
+          "model": [
+            {
+              "start": "2026-11-12T21:53:15.574Z",
+              "end": "2026-11-12T21:53:21.098Z",
+              "ms": 5524,
+              "status": 200,
+              "code": null
+            },
+            {
+              "start": "2026-11-12T21:53:21.100Z",
+              "end": "2026-11-12T21:53:25.364Z",
+              "ms": 4264,
+              "status": 200,
+              "code": null
+            }
+          ],
+          "releasedAt": "2026-11-12T21:53:25.387Z",
+          "queueWaitMs": 0,
+          "modelMs": 9788,
+          "totalMs": 9954,
+          "outcome": "REASON_MISMATCH",
+          "retries": 1,
+          "modelCalls": 2,
+          "correlationId": "c4546e03-9098-42f3-9cc5-045ac04f755a",
+          "decisionId": 8,
+          "ai": "BUY_PROPERTY",
+          "coins": 9245,
+          "shortfall": 0,
+          "target": "50000000-0000-0000-0000-000000000909",
+          "experienceKeys": [
+            "4eb153bd-4da3-4b1b-98d6-91e5ed832426",
+            "6ae10579-85fa-4f5a-be9c-8ba00f136183",
+            "00b428a3-4256-4f71-8865-35eb6bce624f",
+            "b2ac3334-89dc-4246-af54-7c9e1fa9de9c",
+            "af336bd9-d9ae-4b0c-bdc9-76e56a1d871e"
+          ]
+        },
+        {
+          "name": "세연",
+          "playerId": "657c5bc7-6097-462a-bcb4-44241c7ab1f5",
+          "sentCorrelationId": "38551b0c-4b48-4929-9681-fda63973b102",
+          "skipped": null,
+          "citizen": "657c5bc7-6097-462a-bcb4-44241c7ab1f5",
+          "requestAt": "2026-11-12T21:53:15.434Z",
+          "enqueuedAt": "2026-11-12T21:53:15.434Z",
+          "grantedAt": "2026-11-12T21:53:25.387Z",
+          "snapshotAt": "2026-11-12T21:53:25.387Z",
+          "snapshotCoins": 10623,
+          "snapshotPlayerId": "657c5bc7-6097-462a-bcb4-44241c7ab1f5",
+          "model": [
+            {
+              "start": "2026-11-12T21:53:25.462Z",
+              "end": "2026-11-12T21:53:30.362Z",
+              "ms": 4900,
+              "status": 200,
+              "code": null
+            }
+          ],
+          "releasedAt": "2026-11-12T21:53:30.383Z",
+          "queueWaitMs": 9953,
+          "modelMs": 4900,
+          "totalMs": 14949,
+          "outcome": "VALID",
+          "retries": 0,
+          "modelCalls": 1,
+          "correlationId": "38551b0c-4b48-4929-9681-fda63973b102",
+          "decisionId": 9,
+          "ai": "BUY_PROPERTY",
+          "coins": 10623,
+          "shortfall": 0,
+          "target": "50000000-0000-0000-0000-000000000910",
+          "experienceKeys": [
+            "b12c3412-dfb3-4cce-b192-78befbad9553",
+            "23fc036f-31e3-48bd-9214-9372303ccd80",
+            "edb79c19-e78c-41bd-8d5d-80b648f1d7dc",
+            "55e24d7f-245e-40ef-9cf2-b097088e8f95",
+            "74fd1cf0-857a-4506-aedb-1e0399ced43d"
+          ]
+        },
+        {
+          "name": "진우",
+          "playerId": "6f1ccc55-43d8-4a4f-b6f2-7ac3fa34a004",
+          "sentCorrelationId": "4ba235f0-6e79-4054-b24a-e3ace1637970",
+          "skipped": null,
+          "citizen": "6f1ccc55-43d8-4a4f-b6f2-7ac3fa34a004",
+          "requestAt": "2026-11-12T21:53:15.434Z",
+          "enqueuedAt": "2026-11-12T21:53:15.434Z",
+          "grantedAt": "2026-11-12T21:53:30.383Z",
+          "snapshotAt": "2026-11-12T21:53:30.383Z",
+          "snapshotCoins": 9787,
+          "snapshotPlayerId": "6f1ccc55-43d8-4a4f-b6f2-7ac3fa34a004",
+          "model": [
+            {
+              "start": "2026-11-12T21:53:30.457Z",
+              "end": "2026-11-12T21:53:35.002Z",
+              "ms": 4545,
+              "status": 200,
+              "code": null
+            }
+          ],
+          "releasedAt": "2026-11-12T21:53:35.022Z",
+          "queueWaitMs": 14949,
+          "modelMs": 4545,
+          "totalMs": 19588,
+          "outcome": "VALID",
+          "retries": 0,
+          "modelCalls": 1,
+          "correlationId": "4ba235f0-6e79-4054-b24a-e3ace1637970",
+          "decisionId": 10,
+          "ai": "BUY_PROPERTY",
+          "coins": 9787,
+          "shortfall": 0,
+          "target": "50000000-0000-0000-0000-000000000911",
+          "experienceKeys": [
+            "7969edfe-1cd6-48d8-894d-cb6f8dd4fca3",
+            "15ca7caf-cbe9-4199-a7eb-a29f442c7564",
+            "bb0175d3-908c-410d-9879-5192a550f34a",
+            "a18b5dcf-35df-42b0-83f0-23a23feb5643",
+            "188464eb-14b4-48f9-8d7e-e5773cb8294a"
+          ]
+        }
+      ],
+      "scheduler": {
+        "active": 0,
+        "waiting": 0,
+        "granted": 3,
+        "superseded": 0,
+        "expired": 0,
+        "budget": 0,
+        "maxActive": 1
+      }
+    },
+    {
+      "round": 2,
+      "order": [
+        "세연",
+        "진우",
+        "신일"
+      ],
+      "enqueueOrder": [
+        "세연",
+        "진우",
+        "신일"
+      ],
+      "allQueued": true,
+      "leftoverBefore": {
+        "active": 0,
+        "waiting": 0,
+        "inflight": 0
+      },
+      "budgetWaitMs": 25360,
+      "openedAt": "2026-11-12T21:54:00.435Z",
+      "hook": [
+        {
+          "round": 2,
+          "target": "d4c0d5f4-d75c-4e26-8c57-841efb166c8f",
+          "delta": 222,
+          "setAt": "2026-11-12T21:54:00.435Z",
+          "doneAt": "2026-11-12T21:54:00.572Z",
+          "coinsAfter": 9637
+        }
+      ],
+      "results": [
+        {
+          "name": "세연",
+          "playerId": "657c5bc7-6097-462a-bcb4-44241c7ab1f5",
+          "sentCorrelationId": "eec2d265-8707-49b4-96b6-8e4a84495240",
+          "skipped": null,
+          "citizen": "657c5bc7-6097-462a-bcb4-44241c7ab1f5",
+          "requestAt": "2026-11-12T21:54:00.435Z",
+          "enqueuedAt": "2026-11-12T21:54:00.435Z",
+          "grantedAt": "2026-11-12T21:54:00.435Z",
+          "snapshotAt": "2026-11-12T21:54:00.442Z",
+          "snapshotCoins": 10623,
+          "snapshotPlayerId": "657c5bc7-6097-462a-bcb4-44241c7ab1f5",
+          "model": [
+            {
+              "start": "2026-11-12T21:54:00.509Z",
+              "end": "2026-11-12T21:54:04.753Z",
+              "ms": 4244,
+              "status": 200,
+              "code": null
+            }
+          ],
+          "releasedAt": "2026-11-12T21:54:04.770Z",
+          "queueWaitMs": 0,
+          "modelMs": 4244,
+          "totalMs": 4335,
+          "outcome": "VALID",
+          "retries": 0,
+          "modelCalls": 1,
+          "correlationId": "eec2d265-8707-49b4-96b6-8e4a84495240",
+          "decisionId": 11,
+          "ai": "BUY_PROPERTY",
+          "coins": 10623,
+          "shortfall": 0,
+          "target": "50000000-0000-0000-0000-000000000910",
+          "experienceKeys": [
+            "b12c3412-dfb3-4cce-b192-78befbad9553",
+            "23fc036f-31e3-48bd-9214-9372303ccd80",
+            "edb79c19-e78c-41bd-8d5d-80b648f1d7dc",
+            "55e24d7f-245e-40ef-9cf2-b097088e8f95",
+            "74fd1cf0-857a-4506-aedb-1e0399ced43d"
+          ]
+        },
+        {
+          "name": "진우",
+          "playerId": "6f1ccc55-43d8-4a4f-b6f2-7ac3fa34a004",
+          "sentCorrelationId": "4ac89823-3080-4a32-8d0a-2a5f8e701a22",
+          "skipped": null,
+          "citizen": "6f1ccc55-43d8-4a4f-b6f2-7ac3fa34a004",
+          "requestAt": "2026-11-12T21:54:00.435Z",
+          "enqueuedAt": "2026-11-12T21:54:00.435Z",
+          "grantedAt": "2026-11-12T21:54:04.770Z",
+          "snapshotAt": "2026-11-12T21:54:04.770Z",
+          "snapshotCoins": 9904,
+          "snapshotPlayerId": "6f1ccc55-43d8-4a4f-b6f2-7ac3fa34a004",
+          "model": [
+            {
+              "start": "2026-11-12T21:54:04.845Z",
+              "end": "2026-11-12T21:54:09.943Z",
+              "ms": 5098,
+              "status": 200,
+              "code": null
+            }
+          ],
+          "releasedAt": "2026-11-12T21:54:09.968Z",
+          "queueWaitMs": 4335,
+          "modelMs": 5098,
+          "totalMs": 9533,
+          "outcome": "VALID",
+          "retries": 0,
+          "modelCalls": 1,
+          "correlationId": "4ac89823-3080-4a32-8d0a-2a5f8e701a22",
+          "decisionId": 12,
+          "ai": "BUY_PROPERTY",
+          "coins": 9904,
+          "shortfall": 0,
+          "target": "50000000-0000-0000-0000-000000000911",
+          "experienceKeys": [
+            "7969edfe-1cd6-48d8-894d-cb6f8dd4fca3",
+            "15ca7caf-cbe9-4199-a7eb-a29f442c7564",
+            "bb0175d3-908c-410d-9879-5192a550f34a",
+            "a18b5dcf-35df-42b0-83f0-23a23feb5643",
+            "188464eb-14b4-48f9-8d7e-e5773cb8294a"
+          ]
+        },
+        {
+          "name": "신일",
+          "playerId": "d4c0d5f4-d75c-4e26-8c57-841efb166c8f",
+          "sentCorrelationId": "bdcdbde2-2405-4c3d-8647-e99ed1eff035",
+          "skipped": null,
+          "citizen": "d4c0d5f4-d75c-4e26-8c57-841efb166c8f",
+          "requestAt": "2026-11-12T21:54:00.435Z",
+          "enqueuedAt": "2026-11-12T21:54:00.435Z",
+          "grantedAt": "2026-11-12T21:54:09.968Z",
+          "snapshotAt": "2026-11-12T21:54:09.968Z",
+          "snapshotCoins": 9637,
+          "snapshotPlayerId": "d4c0d5f4-d75c-4e26-8c57-841efb166c8f",
+          "model": [
+            {
+              "start": "2026-11-12T21:54:10.030Z",
+              "end": "2026-11-12T21:54:14.325Z",
+              "ms": 4295,
+              "status": 200,
+              "code": null
+            }
+          ],
+          "releasedAt": "2026-11-12T21:54:14.339Z",
+          "queueWaitMs": 9533,
+          "modelMs": 4295,
+          "totalMs": 13904,
+          "outcome": "VALID",
+          "retries": 0,
+          "modelCalls": 1,
+          "correlationId": "bdcdbde2-2405-4c3d-8647-e99ed1eff035",
+          "decisionId": 13,
+          "ai": "BUY_PROPERTY",
+          "coins": 9637,
+          "shortfall": 0,
+          "target": "50000000-0000-0000-0000-000000000909",
+          "experienceKeys": [
+            "812e2baf-6d9a-4d19-a3b0-f33ca0ccdf54",
+            "4eb153bd-4da3-4b1b-98d6-91e5ed832426",
+            "6ae10579-85fa-4f5a-be9c-8ba00f136183",
+            "00b428a3-4256-4f71-8865-35eb6bce624f",
+            "b2ac3334-89dc-4246-af54-7c9e1fa9de9c"
+          ]
+        }
+      ],
+      "scheduler": {
+        "active": 0,
+        "waiting": 0,
+        "granted": 6,
+        "superseded": 0,
+        "expired": 0,
+        "budget": 0,
+        "maxActive": 1
+      }
+    },
+    {
+      "round": 3,
+      "order": [
+        "진우",
+        "신일",
+        "세연"
+      ],
+      "enqueueOrder": [
+        "진우",
+        "신일",
+        "세연"
+      ],
+      "allQueued": true,
+      "leftoverBefore": {
+        "active": 0,
+        "waiting": 0,
+        "inflight": 0
+      },
+      "budgetWaitMs": 25629,
+      "openedAt": "2026-11-12T21:54:40.023Z",
+      "hook": [
+        {
+          "round": 3,
+          "target": "657c5bc7-6097-462a-bcb4-44241c7ab1f5",
+          "delta": 333,
+          "setAt": "2026-11-12T21:54:40.023Z",
+          "doneAt": "2026-11-12T21:54:40.223Z",
+          "coinsAfter": 12513
+        }
+      ],
+      "results": [
+        {
+          "name": "진우",
+          "playerId": "6f1ccc55-43d8-4a4f-b6f2-7ac3fa34a004",
+          "sentCorrelationId": "b0c259ba-3072-4de5-aee0-b6518880225b",
+          "skipped": null,
+          "citizen": "6f1ccc55-43d8-4a4f-b6f2-7ac3fa34a004",
+          "requestAt": "2026-11-12T21:54:40.022Z",
+          "enqueuedAt": "2026-11-12T21:54:40.022Z",
+          "grantedAt": "2026-11-12T21:54:40.023Z",
+          "snapshotAt": "2026-11-12T21:54:40.031Z",
+          "snapshotCoins": 10028,
+          "snapshotPlayerId": "6f1ccc55-43d8-4a4f-b6f2-7ac3fa34a004",
+          "model": [
+            {
+              "start": "2026-11-12T21:54:40.099Z",
+              "end": "2026-11-12T21:54:44.415Z",
+              "ms": 4316,
+              "status": 200,
+              "code": null
+            }
+          ],
+          "releasedAt": "2026-11-12T21:54:44.438Z",
+          "queueWaitMs": 1,
+          "modelMs": 4316,
+          "totalMs": 4416,
+          "outcome": "VALID",
+          "retries": 0,
+          "modelCalls": 1,
+          "correlationId": "b0c259ba-3072-4de5-aee0-b6518880225b",
+          "decisionId": 14,
+          "ai": "BUY_PROPERTY",
+          "coins": 10028,
+          "shortfall": 0,
+          "target": "50000000-0000-0000-0000-000000000911",
+          "experienceKeys": [
+            "7969edfe-1cd6-48d8-894d-cb6f8dd4fca3",
+            "15ca7caf-cbe9-4199-a7eb-a29f442c7564",
+            "bb0175d3-908c-410d-9879-5192a550f34a",
+            "a18b5dcf-35df-42b0-83f0-23a23feb5643",
+            "188464eb-14b4-48f9-8d7e-e5773cb8294a"
+          ]
+        },
+        {
+          "name": "신일",
+          "playerId": "d4c0d5f4-d75c-4e26-8c57-841efb166c8f",
+          "sentCorrelationId": "90e76533-e358-4134-bf24-27a07a9bf20a",
+          "skipped": null,
+          "citizen": "d4c0d5f4-d75c-4e26-8c57-841efb166c8f",
+          "requestAt": "2026-11-12T21:54:40.023Z",
+          "enqueuedAt": "2026-11-12T21:54:40.023Z",
+          "grantedAt": "2026-11-12T21:54:44.438Z",
+          "snapshotAt": "2026-11-12T21:54:44.438Z",
+          "snapshotCoins": 9670,
+          "snapshotPlayerId": "d4c0d5f4-d75c-4e26-8c57-841efb166c8f",
+          "model": [
+            {
+              "start": "2026-11-12T21:54:44.498Z",
+              "end": "2026-11-12T21:54:48.681Z",
+              "ms": 4183,
+              "status": 200,
+              "code": null
+            }
+          ],
+          "releasedAt": "2026-11-12T21:54:48.695Z",
+          "queueWaitMs": 4415,
+          "modelMs": 4183,
+          "totalMs": 8672,
+          "outcome": "VALID",
+          "retries": 0,
+          "modelCalls": 1,
+          "correlationId": "90e76533-e358-4134-bf24-27a07a9bf20a",
+          "decisionId": 15,
+          "ai": "BUY_PROPERTY",
+          "coins": 9670,
+          "shortfall": 0,
+          "target": "50000000-0000-0000-0000-000000000909",
+          "experienceKeys": [
+            "812e2baf-6d9a-4d19-a3b0-f33ca0ccdf54",
+            "4eb153bd-4da3-4b1b-98d6-91e5ed832426",
+            "6ae10579-85fa-4f5a-be9c-8ba00f136183",
+            "00b428a3-4256-4f71-8865-35eb6bce624f",
+            "b2ac3334-89dc-4246-af54-7c9e1fa9de9c"
+          ]
+        },
+        {
+          "name": "세연",
+          "playerId": "657c5bc7-6097-462a-bcb4-44241c7ab1f5",
+          "sentCorrelationId": "295e0b43-3c14-4d61-aeac-07cc13ce4ef7",
+          "skipped": null,
+          "citizen": "657c5bc7-6097-462a-bcb4-44241c7ab1f5",
+          "requestAt": "2026-11-12T21:54:40.023Z",
+          "enqueuedAt": "2026-11-12T21:54:40.023Z",
+          "grantedAt": "2026-11-12T21:54:48.695Z",
+          "snapshotAt": "2026-11-12T21:54:48.695Z",
+          "snapshotCoins": 12513,
+          "snapshotPlayerId": "657c5bc7-6097-462a-bcb4-44241c7ab1f5",
+          "model": [
+            {
+              "start": "2026-11-12T21:54:48.768Z",
+              "end": "2026-11-12T21:54:52.942Z",
+              "ms": 4174,
+              "status": 200,
+              "code": null
+            }
+          ],
+          "releasedAt": "2026-11-12T21:54:52.955Z",
+          "queueWaitMs": 8672,
+          "modelMs": 4174,
+          "totalMs": 12932,
+          "outcome": "VALID",
+          "retries": 0,
+          "modelCalls": 1,
+          "correlationId": "295e0b43-3c14-4d61-aeac-07cc13ce4ef7",
+          "decisionId": 16,
+          "ai": "BUY_PROPERTY",
+          "coins": 12513,
+          "shortfall": 0,
+          "target": "50000000-0000-0000-0000-000000000910",
+          "experienceKeys": [
+            "f975b697-b41f-42d4-89eb-7b94922f74a9",
+            "b12c3412-dfb3-4cce-b192-78befbad9553",
+            "23fc036f-31e3-48bd-9214-9372303ccd80",
+            "edb79c19-e78c-41bd-8d5d-80b648f1d7dc",
+            "55e24d7f-245e-40ef-9cf2-b097088e8f95"
+          ]
+        }
+      ],
+      "scheduler": {
+        "active": 0,
+        "waiting": 0,
+        "granted": 9,
+        "superseded": 0,
+        "expired": 0,
+        "budget": 0,
+        "maxActive": 1
+      }
+    }
+  ],
+  "schedulerTrace": [
+    {
+      "citizen": "d4c0d5f4-d75c-4e26-8c57-841efb166c8f",
+      "event": "enqueue",
+      "at": "2026-11-12T21:53:15.434Z",
+      "name": "신일"
+    },
+    {
+      "citizen": "657c5bc7-6097-462a-bcb4-44241c7ab1f5",
+      "event": "enqueue",
+      "at": "2026-11-12T21:53:15.434Z",
+      "name": "세연"
+    },
+    {
+      "citizen": "6f1ccc55-43d8-4a4f-b6f2-7ac3fa34a004",
+      "event": "enqueue",
+      "at": "2026-11-12T21:53:15.434Z",
+      "name": "진우"
+    },
+    {
+      "citizen": "d4c0d5f4-d75c-4e26-8c57-841efb166c8f",
+      "event": "grant",
+      "at": "2026-11-12T21:53:15.434Z",
+      "waitedMs": 0,
+      "waitingAfter": [
+        "657c5bc7-6097-462a-bcb4-44241c7ab1f5",
+        "6f1ccc55-43d8-4a4f-b6f2-7ac3fa34a004"
+      ],
+      "name": "신일"
+    },
+    {
+      "citizen": "d4c0d5f4-d75c-4e26-8c57-841efb166c8f",
+      "event": "release",
+      "at": "2026-11-12T21:53:25.387Z",
+      "name": "신일"
+    },
+    {
+      "citizen": "657c5bc7-6097-462a-bcb4-44241c7ab1f5",
+      "event": "grant",
+      "at": "2026-11-12T21:53:25.387Z",
+      "waitedMs": 9953,
+      "waitingAfter": [
+        "6f1ccc55-43d8-4a4f-b6f2-7ac3fa34a004"
+      ],
+      "name": "세연"
+    },
+    {
+      "citizen": "657c5bc7-6097-462a-bcb4-44241c7ab1f5",
+      "event": "release",
+      "at": "2026-11-12T21:53:30.383Z",
+      "name": "세연"
+    },
+    {
+      "citizen": "6f1ccc55-43d8-4a4f-b6f2-7ac3fa34a004",
+      "event": "grant",
+      "at": "2026-11-12T21:53:30.383Z",
+      "waitedMs": 14949,
+      "waitingAfter": [],
+      "name": "진우"
+    },
+    {
+      "citizen": "6f1ccc55-43d8-4a4f-b6f2-7ac3fa34a004",
+      "event": "release",
+      "at": "2026-11-12T21:53:35.022Z",
+      "name": "진우"
+    },
+    {
+      "citizen": "657c5bc7-6097-462a-bcb4-44241c7ab1f5",
+      "event": "enqueue",
+      "at": "2026-11-12T21:54:00.435Z",
+      "name": "세연"
+    },
+    {
+      "citizen": "6f1ccc55-43d8-4a4f-b6f2-7ac3fa34a004",
+      "event": "enqueue",
+      "at": "2026-11-12T21:54:00.435Z",
+      "name": "진우"
+    },
+    {
+      "citizen": "d4c0d5f4-d75c-4e26-8c57-841efb166c8f",
+      "event": "enqueue",
+      "at": "2026-11-12T21:54:00.435Z",
+      "name": "신일"
+    },
+    {
+      "citizen": "657c5bc7-6097-462a-bcb4-44241c7ab1f5",
+      "event": "grant",
+      "at": "2026-11-12T21:54:00.435Z",
+      "waitedMs": 0,
+      "waitingAfter": [
+        "6f1ccc55-43d8-4a4f-b6f2-7ac3fa34a004",
+        "d4c0d5f4-d75c-4e26-8c57-841efb166c8f"
+      ],
+      "name": "세연"
+    },
+    {
+      "citizen": "657c5bc7-6097-462a-bcb4-44241c7ab1f5",
+      "event": "release",
+      "at": "2026-11-12T21:54:04.770Z",
+      "name": "세연"
+    },
+    {
+      "citizen": "6f1ccc55-43d8-4a4f-b6f2-7ac3fa34a004",
+      "event": "grant",
+      "at": "2026-11-12T21:54:04.770Z",
+      "waitedMs": 4335,
+      "waitingAfter": [
+        "d4c0d5f4-d75c-4e26-8c57-841efb166c8f"
+      ],
+      "name": "진우"
+    },
+    {
+      "citizen": "6f1ccc55-43d8-4a4f-b6f2-7ac3fa34a004",
+      "event": "release",
+      "at": "2026-11-12T21:54:09.968Z",
+      "name": "진우"
+    },
+    {
+      "citizen": "d4c0d5f4-d75c-4e26-8c57-841efb166c8f",
+      "event": "grant",
+      "at": "2026-11-12T21:54:09.968Z",
+      "waitedMs": 9533,
+      "waitingAfter": [],
+      "name": "신일"
+    },
+    {
+      "citizen": "d4c0d5f4-d75c-4e26-8c57-841efb166c8f",
+      "event": "release",
+      "at": "2026-11-12T21:54:14.339Z",
+      "name": "신일"
+    },
+    {
+      "citizen": "6f1ccc55-43d8-4a4f-b6f2-7ac3fa34a004",
+      "event": "enqueue",
+      "at": "2026-11-12T21:54:40.022Z",
+      "name": "진우"
+    },
+    {
+      "citizen": "d4c0d5f4-d75c-4e26-8c57-841efb166c8f",
+      "event": "enqueue",
+      "at": "2026-11-12T21:54:40.023Z",
+      "name": "신일"
+    },
+    {
+      "citizen": "657c5bc7-6097-462a-bcb4-44241c7ab1f5",
+      "event": "enqueue",
+      "at": "2026-11-12T21:54:40.023Z",
+      "name": "세연"
+    },
+    {
+      "citizen": "6f1ccc55-43d8-4a4f-b6f2-7ac3fa34a004",
+      "event": "grant",
+      "at": "2026-11-12T21:54:40.023Z",
+      "waitedMs": 1,
+      "waitingAfter": [
+        "d4c0d5f4-d75c-4e26-8c57-841efb166c8f",
+        "657c5bc7-6097-462a-bcb4-44241c7ab1f5"
+      ],
+      "name": "진우"
+    },
+    {
+      "citizen": "6f1ccc55-43d8-4a4f-b6f2-7ac3fa34a004",
+      "event": "release",
+      "at": "2026-11-12T21:54:44.438Z",
+      "name": "진우"
+    },
+    {
+      "citizen": "d4c0d5f4-d75c-4e26-8c57-841efb166c8f",
+      "event": "grant",
+      "at": "2026-11-12T21:54:44.438Z",
+      "waitedMs": 4415,
+      "waitingAfter": [
+        "657c5bc7-6097-462a-bcb4-44241c7ab1f5"
+      ],
+      "name": "신일"
+    },
+    {
+      "citizen": "d4c0d5f4-d75c-4e26-8c57-841efb166c8f",
+      "event": "release",
+      "at": "2026-11-12T21:54:48.695Z",
+      "name": "신일"
+    },
+    {
+      "citizen": "657c5bc7-6097-462a-bcb4-44241c7ab1f5",
+      "event": "grant",
+      "at": "2026-11-12T21:54:48.695Z",
+      "waitedMs": 8672,
+      "waitingAfter": [],
+      "name": "세연"
+    },
+    {
+      "citizen": "657c5bc7-6097-462a-bcb4-44241c7ab1f5",
+      "event": "release",
+      "at": "2026-11-12T21:54:52.955Z",
+      "name": "세연"
+    }
+  ],
+  "logs": [
+    "2026-11-12T21:53:25.387Z [신일] Shadow: 규칙 WORK · AI BUY_PROPERTY (REASON_MISMATCH) · 실행은 규칙 · 9789ms · v14",
+    "2026-11-12T21:53:25.387Z [세연] Shadow: 판단 차례 9953ms 기다림 (다른 시민 판단 중)",
+    "2026-11-12T21:53:30.383Z [세연] Shadow: 규칙 WORK · AI BUY_PROPERTY · 실행은 규칙 · 4900ms · v15",
+    "2026-11-12T21:53:30.383Z [진우] Shadow: 판단 차례 14949ms 기다림 (다른 시민 판단 중)",
+    "2026-11-12T21:53:35.022Z [진우] Shadow: 규칙 WORK · AI BUY_PROPERTY · 실행은 규칙 · 4545ms · v15",
+    "2026-11-12T21:54:04.770Z [세연] Shadow: 규칙 WORK · AI BUY_PROPERTY · 실행은 규칙 · 4245ms · v16",
+    "2026-11-12T21:54:04.770Z [진우] Shadow: 판단 차례 4335ms 기다림 (다른 시민 판단 중)",
+    "2026-11-12T21:54:09.968Z [진우] Shadow: 규칙 WORK · AI BUY_PROPERTY · 실행은 규칙 · 5099ms · v17",
+    "2026-11-12T21:54:09.968Z [신일] Shadow: 판단 차례 9533ms 기다림 (다른 시민 판단 중)",
+    "2026-11-12T21:54:14.339Z [신일] Shadow: 규칙 WORK · AI BUY_PROPERTY · 실행은 규칙 · 4295ms · v16",
+    "2026-11-12T21:54:40.031Z [진우] Shadow: 판단 차례 1ms 기다림 (다른 시민 판단 중)",
+    "2026-11-12T21:54:44.438Z [진우] Shadow: 규칙 WORK · AI BUY_PROPERTY · 실행은 규칙 · 4316ms · v18",
+    "2026-11-12T21:54:44.438Z [신일] Shadow: 판단 차례 4415ms 기다림 (다른 시민 판단 중)",
+    "2026-11-12T21:54:48.695Z [신일] Shadow: 규칙 WORK · AI BUY_PROPERTY · 실행은 규칙 · 4183ms · v17",
+    "2026-11-12T21:54:48.695Z [세연] Shadow: 판단 차례 8672ms 기다림 (다른 시민 판단 중)",
+    "2026-11-12T21:54:52.955Z [세연] Shadow: 규칙 WORK · AI BUY_PROPERTY · 실행은 규칙 · 4174ms · v18"
+  ]
+}

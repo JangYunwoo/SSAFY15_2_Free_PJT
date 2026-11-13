@@ -182,6 +182,26 @@ public class HomeSiteService {
         });
     }
 
+    /**
+     * 자리 미리 보기 (2026-11-13): 실제 놓기(place)와 같은 칸 지도(선로 · 장애물 포함) · 간격 판정을 잠금 · 돈 없이.
+     * 에이전트가 걸어가거나 집을 사기 전에 묻는다. 최종 판정은 여전히 place 가 잠금 안에서 다시 한다.
+     * ignore: 옮기는 내 집 (간격에서 뺌) · 결과 reason: null(지을 수 있음) | INVALID | OUTSIDE | NOT_BUILDABLE | TAKEN
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Object> checkSpot(double x, double z, int rot, UUID ignore) {
+        String spot = rules.spotError(x, z, rot);
+        if (spot == null) {
+            var r = rules.spacedRect(x, z, rot);
+            boolean taken = db.sql("SELECT EXISTS(SELECT 1 FROM home_placements WHERE property_asset_id IS DISTINCT FROM ? AND x0 < ? AND ? < x1 AND z0 < ? AND ? < z1)")
+                    .params(ignore, r.x1(), r.x0(), r.z1(), r.z0()).query(Boolean.class).single();
+            if (taken) spot = "TAKEN";
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("ok", spot == null);
+        m.put("reason", spot);
+        return m;
+    }
+
     private static Map<String, Object> view(UUID propertyId, double x, double z, int rot, String style, String roof, String wall, long revision, long fee, long balance) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("propertyId", propertyId);

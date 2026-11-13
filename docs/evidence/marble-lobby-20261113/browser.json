@@ -1,0 +1,28 @@
+{
+  "kind": "Actual React components with local intercepted API fixtures; no live accounts or bets",
+  "checks": [
+    "1440x900: list, unavailable rooms, modal sizing, settings and keyboard focus",
+    "768x1024: list, unavailable rooms, modal sizing, settings and keyboard focus",
+    "390x844: list, unavailable rooms, modal sizing, settings and keyboard focus",
+    "Filters reset without changing create settings",
+    "Invalid settings blocked; failed API creation preserves dialog inputs",
+    "Successful API fixture submits exact chip settings and enters waiting screen; pending dialog cannot close"
+  ],
+  "errors": [],
+  "requests": [
+    {
+      "name": "주말 친구방",
+      "capacity": 4,
+      "rounds": 12,
+      "stake": 7000,
+      "currency": "LOUNGE_CHIP"
+    },
+    {
+      "name": "주말 친구방",
+      "capacity": 4,
+      "rounds": 12,
+      "stake": 7000,
+      "currency": "LOUNGE_CHIP"
+    }
+  ]
+}
