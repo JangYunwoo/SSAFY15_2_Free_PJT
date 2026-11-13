@@ -61,7 +61,7 @@ export class AgentConversationClient {
       this.update({ ...s, interaction:r.interaction??this.state?.interaction, lines: [...lines, { id: `${requestId}:reply`, mine: false, text: r.reply, by: r.by }].slice(-40), pending: false, error:null, retryText:null }); return true;
     } catch (e) {
       if(e.code==='REQUEST_EXPIRED' && token===this.epoch && owner===this.account())this.failedTurn=null;
-      if (token === this.epoch && owner === this.account()) this.update({ ...s, lines, pending: false, error: e.message, retryText:text,
+      if (token === this.epoch && owner === this.account()) this.update({ ...s, interaction:this.state?.interaction, lines, pending: false, error: e.message, retryText:text,
         ...(e.code==='REQUEST_EXPIRED'?{retryText:null}:{}),
         ...(['SESSION_EXPIRED','AGENT_NOT_NEAR','NOT_ON_ISLAND','AGENT_NOT_FOUND','CHAT_NOT_ALLOWED','SPACE_NOT_ALLOWED'].includes(e.code) ? { sessionId: null } : {}) });
       return false;
@@ -69,7 +69,7 @@ export class AgentConversationClient {
   }
   async refreshInteraction() {
     const s=this.state,id=s?.interaction?.id,token=this.epoch,owner=this.account();
-    if(!id || this.pollingInteraction===id || !['PROPOSED','ACCEPTED','MEETING','ACTIVE','CANCEL_REQUESTED'].includes(s.interaction.state))return;
+    if(!id || this.pollingInteraction===id || !['PROPOSED','ACCEPTED','MEETING','ACTIVE','CANCEL_REQUESTED','CLEANUP_REQUIRED'].includes(s.interaction.state))return;
     this.pollingInteraction=id;
     try {
       const result=await this.call('GET',`/agent-conversations/interactions/${id}`);

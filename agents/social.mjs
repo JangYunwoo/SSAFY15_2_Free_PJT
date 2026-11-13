@@ -108,6 +108,7 @@ export class Social {
     if (Number.isFinite(p.x)) o.x = p.x;
     if (Number.isFinite(p.z)) o.z = p.z;
     if (p.pl) o.pl = p.pl;
+    if (Object.hasOwn(p,'on')) o.on=p.on??null;
     this.others.set(p.id, o);
   }
 

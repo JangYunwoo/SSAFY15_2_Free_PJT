@@ -92,6 +92,23 @@ class AgentConversationPlaygroundTest {
             jdbc.update("INSERT INTO agent_cards(login_id,nickname,card) VALUES (?,?,CAST(? AS jsonb))",user.get("login"),user.get("name"),card);
             Files.writeString(cards.resolve(user.get("login")+".json"),card);
         }
+        if("1".equals(System.getenv("CONVERSATION_QA_TRANSPORT"))){
+            // Owned disposable fixture only: pre-existing cars/licenses/friendship, not gameplay acquisition.
+            for(var owner:List.of(a,u)){
+                UUID player=UUID.fromString(owner.get("id").toString()),op=UUID.randomUUID(),car=UUID.randomUUID();
+                jdbc.update("INSERT INTO business_operations(id,actor_player_id,operation_type,idempotency_key,request_hash,status) VALUES (?,?,'SEED',?,?,'COMMITTED')",op,player,"seed-"+op,"0".repeat(64));
+                String mesh="""
+                    {"version":1,"aspect":2.0,"source":"silhouette","reason":null,"parts":[{"polygon":[[0,1],[0,0],[1,0],[1,1]]}],
+                    "paint":{"width":4,"height":2,"edge":0,"regions":[{"id":0,"color":"#ff0000","soft":"#ee6666"},{"id":1,"color":"#0000ff","soft":"#6666ee"}],"labels":[0,4,1,4],"mask":[0,8]}}
+                    """;
+                String look="{\"version\":1,\"regions\":{\"0\":\"#ff0000\",\"1\":\"#00ff00\"},\"edge\":null,\"pattern\":null,\"stickers\":[],\"finish\":\"glossy\"}";
+                jdbc.update("INSERT INTO drawn_vehicles(id,owner_player_id,name,generator_version,mesh_json,look_json,model_code,business_operation_id) VALUES (?,?,'QA car',1,CAST(? AS jsonb),CAST(? AS jsonb),'open-common',?)",car,player,mesh,look,op);
+                jdbc.update("INSERT INTO player_driving_licenses(player_id) VALUES (?)",player);
+                var active=new ApiClient(port).send("PUT","/api/v1/me/drawn-vehicles/"+car+"/active",null,owner.get("cookie").toString());
+                org.junit.jupiter.api.Assertions.assertEquals(200,active.status());
+            }
+            jdbc.update("INSERT INTO friendships(requester_id,addressee_id,status,accepted_at) VALUES (?,?,'ACCEPTED',now())",UUID.fromString(u.get("id").toString()),UUID.fromString(a.get("id").toString()));
+        }
         Thread worker=new Thread(this::worker,"conversation-local-fixture-worker");worker.setDaemon(true);worker.start();
         // The owned QA accounts skip mandatory noninterruptible story objectives so a real interruptible life task can be observed.
         for(var agent:List.of(a,b)){
@@ -115,7 +132,9 @@ class AgentConversationPlaygroundTest {
                     }
                     var positions=island.conversationResidents().stream().filter(r->r.playerId().toString().equals(a.get("id").toString())||r.playerId().toString().equals(b.get("id").toString()))
                             .map(r->Map.of("id",r.playerId(),"name",r.name(),"x",r.x(),"z",r.z(),"place",r.place())).toList();
-                    Files.writeString(dir.resolve("positions.json"),json.writeValueAsString(positions));Thread.sleep(250);continue;
+                    Files.writeString(dir.resolve("positions.json"),json.writeValueAsString(positions));
+                    Map<String,Object> transport=new LinkedHashMap<>();transport.put("agent",island.conversationVehicle(UUID.fromString(a.get("id").toString())));transport.put("user",island.conversationVehicle(UUID.fromString(u.get("id").toString())));
+                    Files.writeString(dir.resolve("transport.json"),json.writeValueAsString(transport));Thread.sleep(250);continue;
                 }
                 if(!Set.of("fishing","explore","idle").contains(activity))activity="idle";
                 if(System.currentTimeMillis()>nextBeat || !activity.equals(lastActivity)){

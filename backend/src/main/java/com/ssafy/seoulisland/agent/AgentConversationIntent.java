@@ -12,17 +12,30 @@ public final class AgentConversationIntent {
         return text.strip().replaceAll("[.!?~]+$","").matches("(?:나(?:를|랑)?\\s*)?(?:따라와(?:줘)?|같이\\s*(?:갈래|가자|ㄱ|가|가줄래)|너도\\s*올래)(?:요)?");
     }
     static boolean physicalCancel(String text){
-        return text.strip().replaceAll("[.!?~]+$","").matches("(?:아니[,，]?\\s*)?(?:따라오지\\s*마|가지\\s*마|같이\\s*가지\\s*말자|동행(?:은|을)?\\s*(?:취소|그만(?:하자)?|끝내자)|그만(?:하자)?|됐어|취소(?:해(?:줘)?)?|헤어지자|나중에\\s*봐|여기까지\\s*(?:하자|같이(?:가자)?))");
+        return text.strip().replaceAll("[.!?~]+$","").matches("(?:아니[,，]?\\s*)?(?:따라오지\\s*마|가지\\s*마|같이\\s*가지\\s*말자|(?:동행|동승|운전)(?:은|을)?\\s*(?:취소|그만(?:하자)?|끝내자)|차에서\\s*내리자|내려\\s*줘|그만(?:하자)?|됐어|취소(?:해(?:줘)?)?|헤어지자|나중에\\s*봐|여기까지\\s*(?:하자|같이(?:가자)?))");
+    }
+    static boolean explicitVehicle(String text){
+        return text.strip().replaceAll("[.!?~]+$","").matches("(?:(?:[\\p{L}\\p{N} ]{1,30}?)(?:으로|로|까지)\\s*)?(?:나(?:를|도)?\\s*)?(?:좀\\s*)?(?:태워\\s*줘|태워\\s*줄래|내가\\s*탈게|타도\\s*돼)|(?:내\\s*차\\s*타(?:자)?|태워\\s*줄게|같이\\s*타(?:자)?)");
+    }
+    static String vehicleRoleAnswer(String text){
+        String t=text.strip().replaceAll("[.!?~]+$","");
+        if(t.matches("(?:네가|너가|너)(?:\\s*운전(?:해|해줘|할래))?"))return "user_passenger";
+        if(t.matches("내가(?:\\s*운전(?:할게|해|해줄게))?"))return "agent_passenger";
+        return null;
+    }
+    static String vehicleDestination(String text){
+        var m=Pattern.compile("^([\\p{L}\\p{N} ]{1,30}?)(?:으로|로|까지)\\s*(?:나(?:를|도)?\\s*)?(?:좀\\s*)?태워\\s*(?:줘|줄래)[.!?~]*$").matcher(text.strip());
+        return m.matches()?m.group(1).strip():text;
     }
     public static Meaning of(String raw) {
         String t = raw.strip().toLowerCase(Locale.ROOT).replaceAll("[!?.,~]", " ").replaceAll("\\s+", " ");
-        if (t.matches(".*(하지\\s*마|가지\\s*마|타지\\s*마|따라오지\\s*마|말자|그만|됐어|취소|헤어지자|여기까지\\s*(하자|같이)|나중에\\s*봐).*"))
+        if (physicalCancel(raw) || t.matches(".*(하지\\s*마|가지\\s*마|타지\\s*마|따라오지\\s*마|말자|그만|됐어|취소|헤어지자|여기까지\\s*(하자|같이)|나중에\\s*봐).*"))
             return new Meaning("CANCEL", "none", "none", "UNDERSTOOD");
         if (t.matches(".*(뭐\\s*해|뭐하고|어디\\s*살|집.*어디|잔액|얼마.*있|지금.*(활동|작업)).*"))
             return new Meaning("UNSUPPORTED", "none", "none", "UNAVAILABLE");
-        if (t.matches(".*(태워\\s*줘|태워줄|같이\\s*타|차\\s*타|내가\\s*탈|타도\\s*돼).*"))
-            return new Meaning("VEHICLE", t.matches(".*(태워\\s*줘|내가\\s*탈|타도\\s*돼).*" ) ? "user_passenger"
-                    : t.matches(".*(태워줄|내\\s*차\\s*타).*" ) ? "agent_passenger" : "unspecified", "ride", "UNAVAILABLE");
+        if (t.matches(".*(태워\\s*(?:줘|줄래|줄게)|같이\\s*타|차\\s*타|내가\\s*탈|타도\\s*돼).*"))
+            return new Meaning("VEHICLE", t.matches(".*(태워\\s*(?:줘|줄래)|내가\\s*탈|타도\\s*돼).*" ) ? "user_passenger"
+                    : t.matches(".*(태워\\s*줄게|내\\s*차\\s*타).*" ) ? "agent_passenger" : "unspecified", "ride", "UNAVAILABLE");
         if (t.matches(".*(낚시|물고기\\s*잡으러).*(하자|갈래|가자|같이|ㄱ).*" ) || t.matches(".*같이.*낚시.*"))
             return new Meaning("ACTIVITY", "companion", "fishing", "UNAVAILABLE");
         if (t.matches(".*(집|빌딩|공원|광장|역)(으로|로|에)?\\s*(가자|가줘|가 줘|갈래).*"))
