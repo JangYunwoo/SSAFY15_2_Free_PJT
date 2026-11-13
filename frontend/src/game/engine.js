@@ -104,7 +104,6 @@ import { FishShowcase } from './fishShowcase.js';
 import { WorldSeaFishing, fishingTurnInput, fishingGiftCard } from './worldSeaFishing.js';
 import { pickGuestSeaFish } from './seaFishCatalog.js';
 import { fishingApi } from '../api/fishingApi.js';
-import { FishingRodCare } from './fishingRodCare.js';
 import { cabPlaces, cabPlacesForProperties } from './cabDestinations.js';
 import { FruitQuest } from './quest.js';
 import { StoryQuests } from './storyQuest.js';
@@ -587,7 +586,6 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const seaFishing = new WorldSeaFishing(world.scene, floaters, async (fish, hook) => {
     const owner = save.playerId, castToken = seaFishing.castToken;
     const caught = save.member ? await fishingApi.claim(fish.castId, hook, fish.challenge) : fish; // hook: "!" 연타 결과 (서버가 다시 검증)
-    if (save.playerId === owner && seaFishing.castToken === castToken) seaFishing.rodCare.caught(caught);
     const dex = (S.dex ||= {});
     dex[caught.name] = Math.max(dex[caught.name] || 0, caught.lengthCm);
     save.persist();
@@ -601,7 +599,6 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (save.member && !save.authenticated) throw new Error('다시 로그인하면 생선을 보관할 수 있어요');
     return save.member ? fishingApi.cast(spot ? { x: spot.x, z: spot.z, water: spot.water || 'sea' } : null) : pickGuestSeaFish();
   }, world.map, () => world.piers);
-  seaFishing.rodCare = new FishingRodCare(seaFishing, () => save.member ? fishingApi : null);
   seaFishing.onCancel = fish => save.member && fish?.castId ? fishingApi.cancelCast(fish.castId) : null;
   // 실시간 입질: 처음 당기기 기록 · 신호를 놓쳤을 때 확인 (회원만 — 손님 체험은 화면 안에서 끝남)
   seaFishing.onHook = fish => (save.member && fish?.liveBite ? fishingApi.hook(fish.castId) : null);

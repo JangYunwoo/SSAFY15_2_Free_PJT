@@ -21,10 +21,8 @@ public class FishingMarketController {
     private final FishingMarketService fishing;
     private final FishingLiveBite live;
     private final FishingRodService rods;
-    private final FishingRodRestriction restriction;
 
-    public FishingMarketController(FishingMarketService fishing, FishingLiveBite live, FishingRodService rods, FishingRodRestriction restriction) {
-        this.restriction = restriction;
+    public FishingMarketController(FishingMarketService fishing, FishingLiveBite live, FishingRodService rods) {
         this.rods = rods;
         this.fishing = fishing;
         this.live = live;
@@ -35,7 +33,6 @@ public class FishingMarketController {
 
     @PostMapping("/rod/attempt")
     public Map<String, Object> rodAttempt(@CurrentPlayer PlayerPrincipal me, @RequestHeader("Idempotency-Key") String key) {
-        restriction.attempt(me,key);
         return rods.state(me);
     }
 
