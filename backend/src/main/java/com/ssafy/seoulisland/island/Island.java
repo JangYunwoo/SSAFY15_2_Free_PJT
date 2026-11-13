@@ -1666,7 +1666,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     }
 
     /** 머리 위 상태 표시로 쓸 수 있는 값 (그 밖은 무시). 빈 값 = 지움 */
-    static final java.util.Set<String> STATUSES = java.util.Set.of("license_training", "license_testing", "license_failed", "license_retry", "license_done");
+    static final java.util.Set<String> STATUSES = java.util.Set.of("license_training", "license_testing", "license_failed", "license_retry", "license_done", "casino_playing");
 
     /** { t:status, s } → 모두에게 { t:status, id, s|null }. 회원만 · 아는 값만 · 같으면 보내지 않음 */
     private void status(Resident r, String s) {

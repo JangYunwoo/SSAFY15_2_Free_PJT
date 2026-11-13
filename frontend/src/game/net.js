@@ -329,6 +329,7 @@ export class IslandNet {
         ui.set({ chat: this.chat });
         titlesChanged(); // 끊긴 동안 바뀐 칭호도 다시 받기 (재접속 · 배포 전환)
         this.status('online', { max: m.max });
+        if (this.activityState !== undefined) this.send({ t: 'status', s: this.activityState || '' });
         { // boot: 서버(섬 프로세스)마다 다른 번호 → 바뀌었으면 배포 · 재시작으로 새 서버에 붙은 것 (동승 중단 안내 문구, 14번 T3)
           const moved = !!(m.restarted || (this.boot && m.boot && m.boot !== this.boot));
           if (m.boot) this.boot = m.boot;

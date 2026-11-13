@@ -56,6 +56,7 @@ export class StoryOrchestrator {
     this.failures = new Map();  // objective code → 연속 실패 수
     this.status = () => {};     // 머리 위 상태 (runner 가 섬에 { t:status } 로 보냄): 면허 연습 · 시험 · 불합격 · 재도전 · 합격
     this.licenseTries = 0;
+    this.licenseStatusVersion = 0;
     this.retryAt = new Map();   // objective code → 다시 할 시각
     this.lastEvidenceAt = now();
     this.completedSeen = 0;
@@ -272,6 +273,7 @@ export class StoryOrchestrator {
     const w = this.life.wander;
     w.driving = true; // 섬에 연습차 탐을 알린다 (runner 가 rental on 을 보냄)
     let passed = false;
+    const statusVersion = ++this.licenseStatusVersion;
     // 작업지시 4번: 면허 진행이 월드에서 보인다 — 처음은 연습(교육) → 시험, 떨어진 뒤 다시 오면 재도전
     this.status(this.licenseTries > 0 ? 'license_retry' : 'license_training');
     this.licenseTries++;
@@ -300,9 +302,9 @@ export class StoryOrchestrator {
       return { ok: false, failure: 'EVIDENCE_NOT_CREATED', summary: '면허 채점 대기' };
     } finally {
       w.driving = false;
-      // 합격은 잠깐 보여 주고 지움 · 떨어지면 다시 올 때까지 '불합격'
+      // 합격·불합격 모두 60초 뒤 지움. 이전 시험 타이머가 재도전 상태를 지우지 않게 한다.
       this.status(passed ? 'license_done' : 'license_failed');
-      if (passed) setTimeout(() => this.status(''), 60_000).unref?.();
+      setTimeout(() => { if (this.licenseStatusVersion === statusVersion) this.status(''); }, 60_000).unref?.();
     }
   }
 
