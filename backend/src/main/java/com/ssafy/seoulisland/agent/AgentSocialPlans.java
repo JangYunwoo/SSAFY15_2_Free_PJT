@@ -222,7 +222,7 @@ public class AgentSocialPlans {
                 .params(now, now).update();
         List<UUID> ids = db.sql("""
                 SELECT p.id FROM agent_social_plans p JOIN agent_social_plan_members m ON m.plan_id=p.id
-                WHERE m.player_id=? AND p.status IN ('PROPOSED','ACCEPTED','MEETING','ACTIVE') ORDER BY p.created_at
+                WHERE m.player_id=? AND (p.status IN ('PROPOSED','ACCEPTED','MEETING','ACTIVE') OR (p.interaction->>'mode'='conversation' AND p.interaction->>'stopped'='false' AND p.status IN ('CANCELLED','FAILED'))) ORDER BY p.created_at
                 """).param(me).query(UUID.class).list();
         return Map.of("plans", ids.stream().map(this::view).toList());
     }

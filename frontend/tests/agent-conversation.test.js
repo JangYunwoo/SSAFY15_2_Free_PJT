@@ -183,3 +183,38 @@ test('unhandled lookup cannot publish an old account or selection input after cl
     assert.equal(await pending,false);assert.deepEqual(publicLines,[]);
   }
 });
+
+test('keepalive is single flight and an older response cannot undo newer action state',async()=>{
+  const f=fixture();f.client.update({sessionId:'s',playerId:'a',lines:[],interaction:{id:'p',revision:1,state:'ACTIVE'}});
+  const pending=f.client.keepalive();await f.client.keepalive();assert.equal(f.requests.length,1);
+  f.client.update({...f.client.state,interaction:{id:'p',revision:4,state:'CANCEL_REQUESTED'}});
+  f.requests[0].resolve({sessionId:'s',interaction:{id:'p',targetId:'a',revision:2,state:'ACTIVE'}});await pending;
+  assert.equal(f.client.state.interaction.revision,4);
+  const fresh=f.client.keepalive();f.requests[1].resolve({sessionId:'s',interaction:{id:'new',targetId:'a',revision:0,state:'PROPOSED'}});await fresh;
+  assert.equal(f.client.state.interaction.id,'new');
+});
+
+test('late keepalive errors cannot close a new selection or another account',async()=>{
+  for(const change of ['selection','account']){
+    const f=fixture();f.client.update({sessionId:'old',playerId:'a',lines:[]});const pending=f.client.keepalive();
+    if(change==='selection'){f.client.epoch++;f.client.update({sessionId:'new',playerId:'b',lines:[]});}else f.owner('other');
+    f.requests[0].reject(new Error('old failure'));await pending;
+    assert.ok(f.client.state.sessionId);assert.equal(f.requests.length,1);
+  }
+});
+
+test('late keepalive cannot replace a new plan created by a turn in the same session',async()=>{
+  const f=fixture();f.client.update({sessionId:'s',playerId:'a',lines:[],interaction:{id:'old',revision:3,state:'CANCELLED'}});
+  const pending=f.client.keepalive();
+  f.client.update({...f.client.state,interaction:{id:'new',revision:1,state:'PROPOSED'}});
+  f.requests[0].resolve({sessionId:'s',interaction:{id:'old',targetId:'a',revision:9,state:'CANCELLED'}});await pending;
+  assert.equal(f.client.state.interaction.id,'new');
+});
+
+test('turn response cannot undo a newer poll revision',async()=>{
+  const f=fixture();f.client.update({sessionId:'s',playerId:'a',lines:[],interaction:{id:'p',revision:1,state:'ACTIVE'}});
+  const pending=f.client.send('hello');
+  f.client.update({...f.client.state,interaction:{id:'p',revision:4,state:'CLEANUP_REQUIRED'}});
+  f.requests[0].resolve({sessionId:'s',reply:'hello',interaction:{id:'p',revision:2,state:'ACTIVE'}});await pending;
+  assert.equal(f.client.state.interaction.revision,4);
+});

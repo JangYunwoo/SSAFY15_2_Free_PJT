@@ -103,7 +103,17 @@ public class AgentConversation {
         if(previous!=null && interactions.enabled())interactions.cancelPending(me,previous.id);
         if(interactions.enabled()){
             var active=interactions.current(me,request.targetId());
-            if(active!=null){result=new LinkedHashMap<>(result);result.put("interaction",active);}
+            result=new LinkedHashMap<>(result);
+            if(active!=null)result.put("interaction",active);
+            else {
+                UUID session=UUID.fromString(result.get("sessionId").toString());
+                try {result.put("interaction",interactions.pause(me,request.targetId(),session,pair[0],pair[1],()->{
+                    Session current; synchronized(this){current=sessions.get(me);}
+                    if(current==null || !current.id.equals(session))throw fail(409,"SESSION_EXPIRED","대화 상대를 다시 선택해 주세요.");
+                    current(me,current,validate(me,current.agent));
+                }));}
+                catch(ApiProblem unavailable){result.put("pauseError",unavailable.getMessage());}
+            }
         }
         return result;
     }
@@ -126,6 +136,22 @@ public class AgentConversation {
             if(s!=null && request!=null && s.id.equals(request.sessionId())){sessions.remove(me);removed=s.id;}
         }
         if(removed!=null && interactions.enabled())interactions.cancelPending(me,removed);
+    }
+    public Map<String,Object> keepalive(UUID me,Close request){
+        Session s; synchronized(this){s=sessions.get(me);}
+        if(s==null || request==null || !s.id.equals(request.sessionId()))throw fail(409,"SESSION_EXPIRED","대화 상대를 다시 선택해 주세요.");
+        current(me,s,validate(me,s.agent));
+        if(interactions.enabled())interactions.touchConversation(me,s.agent,s.id,()->current(me,s,validate(me,s.agent)));
+        Map<String,Object> result=new LinkedHashMap<>();result.put("sessionId",s.id);
+        if(interactions.enabled()){
+            var action=interactions.current(me,s.agent);
+            if(action!=null)result.put("interaction",action);
+            else try {
+                var pair=validate(me,s.agent);
+                result.put("interaction",interactions.pause(me,s.agent,s.id,pair[0],pair[1],()->current(me,s,validate(me,s.agent))));
+            } catch(ApiProblem unavailable){result.put("pauseError",unavailable.getMessage());}
+        }
+        return result;
     }
     synchronized boolean pendingCurrent(UUID user,UUID session,UUID agent){
         Session s=sessions.get(user);return s!=null && s.id.equals(session) && s.agent.equals(agent) && System.currentTimeMillis()-s.touched<TTL;

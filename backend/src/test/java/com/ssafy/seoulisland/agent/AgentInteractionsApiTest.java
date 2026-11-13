@@ -61,6 +61,89 @@ class AgentInteractionsApiTest {
         when(island.conversationAllowed(any())).thenReturn(true);when(island.conversationExchange(any(),any(),any(),any(),any())).thenReturn(true);
         when(roster.dutyOf(any())).thenReturn(new AgentRoster.Duty(true,null,"test"));
     }
+    UUID pause(User u,User a){
+        var opened=post(u,"/api/v1/agent-conversations/session",Map.of("targetId",a.id()));
+        assertThat(opened.status()).as(opened.body().toString()).isEqualTo(200);
+        assertThat(opened.child("interaction")).containsEntry("mode","conversation").containsEntry("state","PROPOSED");
+        return UUID.fromString(opened.child("interaction").get("id").toString());
+    }
+    String session(User u){return jdbc.queryForObject("SELECT interaction->>'sessionId' FROM agent_social_plans WHERE creator_player_id=? ORDER BY created_at DESC LIMIT 1",String.class,u.id());}
+    @Test void conversationCloseWaitsForActualStopAndDoesNotClaimEarlyResume(){
+        User u=create(false),a=create(true);ready(u,a);UUID id=pause(u,a);String s=session(u);
+        assertThat(report(a,id,"START",1).body()).containsEntry("state","ACTIVE").containsEntry("stopped",false);
+        assertThat(post(u,"/api/v1/agent-conversations/close",Map.of("sessionId",s)).status()).isEqualTo(200);
+        assertThat(get(u,"/api/v1/agent-conversations/interactions/"+id).body()).containsEntry("state","CANCEL_REQUESTED").containsEntry("stopped",false);
+        assertThat(report(a,id,"STOP",1).body()).containsEntry("state","CANCELLED").containsEntry("stopped",true);
+        assertThat(post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s)).status()).isEqualTo(409);
+    }
+    @Test void conversationTransfersSameBodyPlanToFollowAndOldClosePreservesIt(){
+        User u=create(false),a=create(true);ready(u,a);UUID id=pause(u,a);String s=session(u);
+        report(a,id,"START",1);
+        var action=post(u,"/api/v1/agent-conversations/turn",Map.of("sessionId",s,"requestId",UUID.randomUUID(),"text","따라와"));
+        assertThat(action.status()).as(action.body().toString()).isEqualTo(200);
+        assertThat(action.child("interaction")).containsEntry("id",id.toString()).containsEntry("mode","follow").containsEntry("status","ACTIVE");
+        post(u,"/api/v1/agent-conversations/close",Map.of("sessionId",s));
+        assertThat(get(u,"/api/v1/agent-conversations/interactions/"+id).body()).containsEntry("state","ACTIVE");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_social_plans WHERE creator_player_id=?",Integer.class,u.id())).isEqualTo(1);
+    }
+    @Test void anotherUserCannotTakePauseOrRefreshItAndOldCloseCannotStopNewSession(){
+        User u=create(false),v=create(false),a=create(true);ready(u,a);live.set(List.of(resident(u,0,0),resident(v,1,0),resident(a,2,0)));
+        UUID id=pause(u,a);String old=session(u);report(a,id,"START",1);
+        var other=post(v,"/api/v1/agent-conversations/session",Map.of("targetId",a.id()));
+        assertThat(other.status()).isEqualTo(200);assertThat(other.body()).containsKey("pauseError").doesNotContainKey("interaction");
+        assertThat(post(v,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",old)).status()).isEqualTo(409);
+        post(v,"/api/v1/agent-conversations/close",Map.of("sessionId",other.body().get("sessionId")));
+        assertThat(get(u,"/api/v1/agent-conversations/interactions/"+id).body()).containsEntry("state","ACTIVE");
+        post(u,"/api/v1/agent-conversations/close",Map.of("sessionId",old));report(a,id,"STOP",1);
+        UUID next=pause(u,a);report(a,next,"START",1);post(u,"/api/v1/agent-conversations/close",Map.of("sessionId",old));
+        assertThat(get(u,"/api/v1/agent-conversations/interactions/"+next).body()).containsEntry("state","ACTIVE");
+    }
+    @Test void missingConversationKeepaliveExpiresWithControlledClockAndRequiresCleanup(){
+        User u=create(false),a=create(true);ready(u,a);UUID id=pause(u,a);String s=session(u);
+        Instant initial=Instant.now();interactions.clock(Clock.fixed(initial.plusSeconds(20),ZoneOffset.UTC));
+        assertThat(post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s)).status()).isEqualTo(200);
+        interactions.clock(Clock.fixed(initial.plusSeconds(46),ZoneOffset.UTC));
+        // Admission itself remains bounded to 45 seconds even while the user is connected.
+        assertThat(get(u,"/api/v1/agent-conversations/interactions/"+id).body()).containsEntry("state","FAILED").containsEntry("reason","REQUEST_EXPIRED");
+        assertThat(report(a,id,"START",1).status()).isEqualTo(409);
+        interactions.clock(Clock.systemUTC());
+        id=pause(u,a);s=session(u);report(a,id,"START",1);
+        Instant now=Instant.now();
+        for(int seconds:List.of(8,16,24)){
+            interactions.clock(Clock.fixed(now.plusSeconds(seconds),ZoneOffset.UTC));
+            assertThat(get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1").body()).containsEntry("status","ACTIVE");
+        }
+        interactions.clock(Clock.fixed(now.plusSeconds(31),ZoneOffset.UTC));
+        var result=get(u,"/api/v1/agent-conversations/interactions/"+id).body();
+        assertThat(result).containsEntry("state","CLEANUP_REQUIRED").containsEntry("stopped",false);
+        assertThat(report(a,id,"STOP",1).body()).containsEntry("stopped",true);
+    }
+
+    @Test void activeConversationCanTransferAfterAdmissionWindowWithKeepalives(){
+        User u=create(false),a=create(true);ready(u,a);UUID id=pause(u,a);String s=session(u);report(a,id,"START",1);
+        Instant start=Instant.now();
+        for(int seconds=8;seconds<=64;seconds+=8){
+            interactions.clock(Clock.fixed(start.plusSeconds(seconds),ZoneOffset.UTC));
+            assertThat(get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1").body()).containsEntry("status","ACTIVE");
+            assertThat(post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s)).status()).isEqualTo(200);
+        }
+        var action=post(u,"/api/v1/agent-conversations/turn",Map.of("sessionId",s,"requestId",UUID.randomUUID(),"text","따라와"));
+        assertThat(action.status()).as(action.body().toString()).isEqualTo(200);
+        assertThat(action.child("interaction")).containsEntry("id",id.toString()).containsEntry("status","ACTIVE").containsEntry("mode","follow");
+    }
+    @Test void reselectWaitsForOldStopThenCreatesNewSessionPause(){
+        User u=create(false),a=create(true);ready(u,a);UUID old=pause(u,a);String previous=session(u);report(a,old,"START",1);
+        String next=open(u,a);assertThat(next).isNotEqualTo(previous);
+        assertThat(get(u,"/api/v1/agent-conversations/interactions/"+old).body()).containsEntry("state","CANCEL_REQUESTED");
+        assertThat(post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",next)).child("interaction")).containsEntry("id",old.toString());
+        report(a,old,"STOP",1);
+        var refreshed=post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",next));
+        assertThat(refreshed.child("interaction")).containsEntry("mode","conversation").containsEntry("state","PROPOSED");
+        UUID current=UUID.fromString(refreshed.child("interaction").get("id").toString());assertThat(current).isNotEqualTo(old);
+        report(a,current,"START",1);post(u,"/api/v1/agent-conversations/close",Map.of("sessionId",previous));
+        assertThat(get(u,"/api/v1/agent-conversations/interactions/"+current).body()).containsEntry("state","ACTIVE");
+    }
+
     UUID car(User owner){
         UUID op=UUID.randomUUID(),id=UUID.randomUUID();
         jdbc.update("INSERT INTO business_operations(id,actor_player_id,operation_type,idempotency_key,request_hash,status) VALUES (?,?,'SEED',?,?,'COMMITTED')",op,owner.id(),"seed-"+op,"0".repeat(64));

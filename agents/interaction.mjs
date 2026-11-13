@@ -53,15 +53,21 @@ export class ConversationInteractions {
   }
   async reconcile(life){
     if(!this.blockedInteraction || !this.cleanupId)return;
+    const id=this.cleanupId;
     if(this.cleanupMode==='home'){
-      const id=this.cleanupId;if(await this.stopHome(life,id)){await this.request(id,'STOP');life.wander.rest=0;}return;
+      if(!await this.stopHome(life,id)){return;}
+      const ack=await this.request(id,'STOP');if(ack?.stopped){life.wander.rest=0;life.state='free';}else{this.cleanupId=id;this.cleanupMode='home';this.blockedInteraction=true;life.wander.rest=Infinity;}return;
+    }else if(!['ride_agent_driver','ride_user_driver'].includes(this.cleanupMode)){
+      stopInteractionTravel(life.wander);
+      const ack=await this.request(id,'STOP');
+      if(ack?.stopped){this.cleanupId=null;this.blockedInteraction=false;life.wander.rest=0;life.state='free';}return;
     }
     const current=await this.request(this.cleanupId),v=current?.vehicle;
     if(v && !v.agentSeated && (this.cleanupMode!=='ride_agent_driver' || !v.driving)){
       if(this.cleanupMode==='ride_user_driver' && Number.isFinite(current.self?.x) && Number.isFinite(current.self?.z)){
         life.wander.x=current.self.x;life.wander.z=current.self.z;
       }
-      await this.request(this.cleanupId,'STOP');this.cleanupId=null;this.blockedInteraction=false;life.wander.rest=0;
+      const ack=await this.request(id,'STOP');if(ack?.stopped){this.cleanupId=null;this.blockedInteraction=false;life.wander.rest=0;life.state='free';}else{this.cleanupId=id;this.blockedInteraction=true;}
     }
   }
   async stopHome(life,id){
@@ -217,6 +223,13 @@ export class ConversationInteractions {
         const state=await this.request(id);
         if(!state){await finish('FAIL','NETWORK');break;}
         if(!OPEN.has(state.status)){outcome=state;break;}
+        if(state.mode==='home'){this.homeMode=true;return await this.performHome(life,id,state,finish);}
+        if(['ride_agent_driver','ride_user_driver'].includes(state.mode)){
+          this.vehicleMode=state.mode;return await this.performVehicle(life,id,state,finish);
+        }
+        if(state.mode==='conversation'){
+          stopInteractionTravel(w);w.rest=Infinity;life.step?.();await life.sleep(500);continue;
+        }
         if(state.status!=='ACTIVE' || !state.target || state.target.place!=='world' || w.place!=='world'){
           await finish('FAIL','SPACE_CHANGED');break;
         }
@@ -258,8 +271,10 @@ export class ConversationInteractions {
       stopInteractionTravel(w);
       const clean=this.homeMode?await this.stopHome(life,id):!this.vehicleMode || await this.stopVehicle(life,id,this.vehicleMode);
       // Stop acknowledgement follows actual movement cleanup, never just a chat cancellation.
-      if(clean){await this.request(id,'STOP');w.rest=0;}else w.rest=Infinity;
-      this.activePlan=null;this.vehicleMode=null;this.homeMode=false;life.state='free';
+      const ack=clean?await this.request(id,'STOP'):null;
+      if(clean && ack?.stopped){w.rest=0;life.state='free';}
+      else{this.cleanupId=id;this.cleanupMode=this.homeMode?'home':this.vehicleMode??'conversation';this.blockedInteraction=true;w.rest=Infinity;life.state='cleanup_required';}
+      this.activePlan=null;this.vehicleMode=null;this.homeMode=false;
     }
   }
 }
