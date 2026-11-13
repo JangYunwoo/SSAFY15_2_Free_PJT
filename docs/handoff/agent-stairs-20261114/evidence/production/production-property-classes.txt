@@ -1,0 +1,12 @@
+BEGIN
+SET
+           owner_player_id            | property_class | count 
+--------------------------------------+----------------+-------
+ 05335054-6ac0-4bea-8fe0-8c0b7ca38ab0 | FARM           |     1
+ 05335054-6ac0-4bea-8fe0-8c0b7ca38ab0 | OFFICETEL      |     1
+ 25964b26-6f15-4dcd-8a58-181791b5e00e | FARM           |     1
+ 25964b26-6f15-4dcd-8a58-181791b5e00e | HOME           |     1
+ c5e4aaf7-c7c6-4a7a-95e3-65be9bd6add7 | FARM           |     1
+(5 rows)
+
+COMMIT
