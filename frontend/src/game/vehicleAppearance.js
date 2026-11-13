@@ -1,3 +1,4 @@
+import { readSeat } from './seatEdit.js';
 import * as THREE from 'three';
 import { soft } from './toon.js';
 
@@ -31,6 +32,8 @@ export function normalizeVehicleAppearance(raw) {
   const primary = raw?.paint?.primary, wheels = wheelOf(raw?.wheels);
   if (raw?.schemaVersion !== SCHEMA_VERSION) return ORIGINAL;
   const paint = typeof primary === 'string' && HEX.test(primary) ? { primary: primary.toUpperCase() } : { primary: null };
+  const seat = readSeat(raw.seat);
+  if (seat) return { schemaVersion: SCHEMA_VERSION, paint, ...(wheels ? { wheels } : {}), seat };
   if (!wheels && !paint.primary) return ORIGINAL;
   return wheels ? { schemaVersion: SCHEMA_VERSION, paint, wheels } : { schemaVersion: SCHEMA_VERSION, paint };
 }
@@ -40,7 +43,7 @@ export const wheelsOf = (appearance) => wheelOf(appearance?.wheels) ?? 'auto';
 export function readAppView(app) {
   if (!app || app.v !== SCHEMA_VERSION || !Number.isInteger(app.r) || app.r < 0) return null;
   if (app.p !== null && (typeof app.p !== 'string' || !HEX.test(app.p))) return null;
-  return { revision: app.r, appearance: normalizeVehicleAppearance({ schemaVersion: SCHEMA_VERSION, paint: { primary: app.p }, wheels: app.w }) };
+  return { revision: app.r, appearance: normalizeVehicleAppearance({ schemaVersion: SCHEMA_VERSION, paint: { primary: app.p }, wheels: app.w, seat: app.s }) };
 }
 
 // ---------- 칠할 수 있는 모델인지 ----------

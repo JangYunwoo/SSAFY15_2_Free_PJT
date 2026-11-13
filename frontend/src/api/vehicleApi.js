@@ -60,3 +60,8 @@ export const vehicleDurability = () => call('GET', '/me/vehicles/durability');
 // 차 수리: 본문 없음 (금액 · 내구도는 서버가 정함). 같은 key 재전송 = 같은 응답 · 한 번만 차감
 export const repairVehicle = (vehicleAssetId, key = newKey()) =>
   call('POST', `/me/vehicles/${encodeURIComponent(vehicleAssetId)}/repair`, null, key);
+
+// Manual seat editing never submits a generation job.
+export const seatEditorOptions = () => call('GET', '/me/vehicles/seat-editor');
+export const getVehicleSeat = id => call('GET', `/me/vehicles/${encodeURIComponent(id)}/seat`);
+export const saveVehicleSeat = (id, expectedRevision, seat) => call('PUT', `/me/vehicles/${encodeURIComponent(id)}/seat`, { expectedRevision, seat });

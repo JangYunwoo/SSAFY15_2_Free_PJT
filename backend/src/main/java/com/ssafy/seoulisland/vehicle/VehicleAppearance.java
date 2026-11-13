@@ -46,7 +46,7 @@ public final class VehicleAppearance {
     public static final int MAX_BYTES = 2048;
 
     private static final Pattern HEX = Pattern.compile("^#[0-9A-Fa-f]{6}$");
-    private static final Set<String> ROOT_KEYS = Set.of("schemaVersion", "paint", "wheels");
+    private static final Set<String> ROOT_KEYS = Set.of("schemaVersion", "paint", "wheels", "seat");
     /** 바퀴 방식: auto(자동 선택) · generated(생성된 바퀴 유지) · default(안정적인 기본 바퀴). 겉모습만 바꾼다 */
     public static final String WHEELS_AUTO = "auto";
     private static final Set<String> WHEELS = Set.of(WHEELS_AUTO, "generated", "default");
@@ -56,12 +56,16 @@ public final class VehicleAppearance {
     }
 
     /** 정규화된 외형. {@code primary} 가 null 이면 원본 색. {@code wheels} 는 바퀴 방식 (기본 auto) */
-    public record Appearance(String primary, String wheels) {
+    public record Appearance(String primary, String wheels, VehicleSeat.Config seat) {
 
         public static final Appearance ORIGINAL = new Appearance(null);
 
         public Appearance {
             wheels = wheels == null || !WHEELS.contains(wheels) ? WHEELS_AUTO : wheels;
+        }
+
+        public Appearance(String primary, String wheels) {
+            this(primary, wheels, null);
         }
 
         public Appearance(String primary) {
@@ -79,6 +83,7 @@ public final class VehicleAppearance {
             if (!WHEELS_AUTO.equals(wheels)) {
                 out.put("wheels", wheels);
             }
+            if (seat != null) out.put("seat", seat);
             return out;
         }
     }
@@ -121,12 +126,12 @@ public final class VehicleAppearance {
             JsonNode wheels = root.path("wheels");
             String wheel = wheels.isString() ? wheels.stringValue() : WHEELS_AUTO; // 모르는 값은 auto (생성자가 거름)
             if (primary.isString() && HEX.matcher(primary.stringValue()).matches()) {
-                return new Appearance(primary.stringValue().toUpperCase(Locale.ROOT), wheel);
+                return new Appearance(primary.stringValue().toUpperCase(Locale.ROOT), wheel, VehicleSeat.read(root.path("seat")));
             }
             if (!primary.isMissingNode() && !primary.isNull()) {
                 log.warn("외형 JSON 의 paint.primary 가 올바르지 않아 원본 색으로 봅니다: {}", shorten(raw));
             }
-            return new Appearance(null, wheel);
+            return new Appearance(null, wheel, VehicleSeat.read(root.path("seat")));
         } catch (JacksonException e) {
             log.warn("외형 JSON 을 읽을 수 없어 원본 색으로 봅니다: {}", shorten(raw));
             return Appearance.ORIGINAL;
@@ -224,17 +229,18 @@ public final class VehicleAppearance {
             }
             wheel = wheels.stringValue();
         }
+        VehicleSeat.Config seat = appearance.has("seat") ? VehicleSeat.parse(appearance.get("seat")) : null;
         JsonNode primary = paint.path("primary");
         if (primary.isMissingNode()) {
             throw invalid("appearance.paint.primary", "paint.primary 가 필요합니다 (원본 색은 null).");
         }
         if (primary.isNull()) {
-            return new Appearance(null, wheel);
+            return new Appearance(null, wheel, seat);
         }
         if (!primary.isString() || !HEX.matcher(primary.stringValue()).matches()) {
             throw invalid("appearance.paint.primary", "색은 #RRGGBB 형식이어야 합니다.");
         }
-        return new Appearance(primary.stringValue().toUpperCase(Locale.ROOT), wheel);
+        return new Appearance(primary.stringValue().toUpperCase(Locale.ROOT), wheel, seat);
     }
 
     private static ApiV1Exception invalid(String field, String message) {

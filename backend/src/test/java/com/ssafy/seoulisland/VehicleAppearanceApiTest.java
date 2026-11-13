@@ -65,6 +65,91 @@ class VehicleAppearanceApiTest {
     @Autowired
     JdbcTemplate jdbc;
 
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.ssafy.seoulisland.vehicle.VehicleSeatAccess seatAccess;
+
+    private Map<String, Object> seat() {
+        return Map.of("schemaVersion", 1, "position", List.of(0, 1.2, 0), "yawDegrees", 0, "avatarScale", .7);
+    }
+
+    private Member seatMember(String mode) {
+        Member member = memberWithVehicle(GlbFixtures.paintedCar());
+        // Isolated Testcontainers fixture, never an operational vehicle or a GPU result.
+        jdbc.update("UPDATE generation_jobs SET generation_mode=? WHERE id=(SELECT generation_job_id FROM generated_assets WHERE owned_asset_id=?::uuid)", mode, member.assetId());
+        org.mockito.Mockito.when(seatAccess.allows(UUID.fromString(member.id()))).thenReturn(true);
+        return member;
+    }
+
+    private Res putSeat(Member who, String asset, long revision, Object seat) {
+        Map<String, Object> body = new HashMap<>(); body.put("expectedRevision", revision); body.put("seat", seat);
+        return api().send("PUT", "/api/v1/me/vehicles/" + asset + "/seat", body, who.session());
+    }
+
+    @Test void seatSaveRestoreConflictAndLegacyPaintPreservesSeat() {
+        for (String mode : List.of("GAME_DESIGN", "REALISTIC_PHOTO")) {
+            Member a = seatMember(mode);
+            Res saved = putSeat(a, a.assetId(), 0, seat());
+            assertThat(saved.status()).as("%s", saved.body()).isEqualTo(200);
+            assertThat(((Number) asMap(saved.child("appearance").get("seat")).get("yawDegrees")).doubleValue()).isZero();
+            assertThat(myVehicle(a.session(), a.assetId()).get("appearance")).isEqualTo(saved.body().get("appearance"));
+            Res read = api().send("GET", "/api/v1/me/vehicles/" + a.assetId() + "/seat", null, a.session());
+            assertThat(read.body()).isEqualTo(saved.body());
+            assertThat(putSeat(a, a.assetId(), 0, null).code()).isEqualTo("APPEARANCE_REVISION_CONFLICT");
+            assertThat(put(a, a.assetId(), 1, "#112233").child("appearance").get("seat")).isEqualTo(saved.child("appearance").get("seat"));
+            String again = login(a.loginId());
+            Map<String, Object> restored = myVehicle(again, a.assetId());
+            assertThat(asMap(restored.get("appearance")).get("seat")).isEqualTo(saved.child("appearance").get("seat"));
+            assertThat(api().send("GET", "/api/v1/me/worlds/" + worldId() + "/active-vehicle", null, again).body().get("appearance")).isEqualTo(restored.get("appearance"));
+            assertThat(putSeat(new Member(again, a.id(), a.assetId(), a.loginId()), a.assetId(), 2, null).child("appearance")).doesNotContainKey("seat");
+        }
+    }
+
+    @Test void seatAdmissionOwnershipAndStrictValidation() {
+        Member a = seatMember("GAME_DESIGN"), other = member();
+        org.mockito.Mockito.when(seatAccess.allows(UUID.fromString(other.id()))).thenReturn(true);
+        assertThat(putSeat(other, a.assetId(), 0, seat()).code()).isEqualTo("VEHICLE_NOT_FOUND");
+        org.mockito.Mockito.when(seatAccess.allows(UUID.fromString(a.id()))).thenReturn(false);
+        assertThat(putSeat(a, a.assetId(), 0, seat()).status()).isEqualTo(403);
+        org.mockito.Mockito.when(seatAccess.allows(UUID.fromString(a.id()))).thenReturn(true);
+        for (Map<String, Object> bad : List.of(Map.<String, Object>of("schemaVersion", 2),
+                Map.<String, Object>of("schemaVersion", 1, "position", List.of(0, 99, 0), "yawDegrees", 0, "avatarScale", 1))) {
+            assertThat(putSeat(a, a.assetId(), 0, bad).code()).isEqualTo("INVALID_APPEARANCE");
+        }
+        assertThat(revision(a.assetId())).isZero();
+        Member legacy = seatMember("LEGACY");
+        assertThat(putSeat(legacy, legacy.assetId(), 0, seat()).code()).isEqualTo("INVALID_APPEARANCE");
+        Res options = api().send("GET", "/api/v1/me/vehicles/seat-editor", null, a.session());
+        assertThat(options.list("assetIds")).contains(a.assetId()).doesNotContain(legacy.assetId());
+    }
+
+    @Test void seatBroadcastAndLateJoinUseSavedMetadata() throws Exception {
+        Member a = seatMember("GAME_DESIGN");
+        Client ca = open(a.session()); ca.send(hello(a.assetId()));
+        String aid = ca.await("welcome").path("you").stringValue();
+        Client watcher = open(member().session()); watcher.send(hello(null)); watcher.await("welcome");
+        assertThat(putSeat(a, a.assetId(), 0, seat()).status()).isEqualTo(200);
+        JsonNode changed = watcher.await("vehicle-appearance");
+        assertThat(changed.path("app").path("s").path("position").get(1).asDouble()).isEqualTo(1.2);
+        Client late = open(member().session()); late.send(hello(null));
+        JsonNode seen = find(late.await("welcome").path("players"), aid);
+        assertThat(seen.path("v").path("app").path("s")).isEqualTo(changed.path("app").path("s"));
+        assertThat(putSeat(a, a.assetId(), 1, null).status()).isEqualTo(200);
+        assertThat(watcher.await("vehicle-appearance").path("app").has("s")).isFalse();
+    }
+
+    @Test void simultaneousSeatSavesHaveOneWinner() throws Exception {
+        Member a = seatMember("REALISTIC_PHOTO");
+        var start = new java.util.concurrent.CountDownLatch(1);
+        try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            var first = pool.submit(() -> { start.await(); return putSeat(a, a.assetId(), 0, seat()); });
+            var second = pool.submit(() -> { start.await(); return putSeat(a, a.assetId(), 0, seat()); });
+            start.countDown();
+            var outcomes = List.of(first.get(15, TimeUnit.SECONDS), second.get(15, TimeUnit.SECONDS));
+            assertThat(outcomes.stream().map(Res::status).sorted().toList()).containsExactly(200, 409);
+            assertThat(revision(a.assetId())).isEqualTo(1);
+        }
+    }
+
     private ApiClient api;
     private final List<Client> clients = new ArrayList<>();
 
