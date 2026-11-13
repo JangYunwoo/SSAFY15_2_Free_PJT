@@ -37,6 +37,8 @@ import { WORLD_RENDER_DISTANCE, beyondDistance, isWorldSkyObject, usesWorldHoriz
 import { shownOnlyWhenBent, worldBoundingSphere } from './bentCulling.js';
 import { FP_CURVE, FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
 import { ui, toast, mailPopup, questCompleted } from './ui.js';
+import { AgentConversationClient } from './agentConversation.js';
+import { randomId } from '../lib/secureCrypto.js';
 import { focusGame, isTextEntry, leaveDialogOnMove, reclaimHudInput } from './inputFocus.js';
 import { openAuthShortcut } from './authShortcut.js';
 import { logoutFromWorld } from './logoutFromWorld.js';
@@ -1329,6 +1331,38 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (requestMarkAgain) { requestMarkAgain = false; refreshRequestMarks(true); }
     });
   }
+  const agentConversation = new AgentConversationClient({
+    call: (method, path, body, timeout) => call(method, path, body, undefined, timeout ?? 5000),
+    emit: state => ui.set({ agentConversation: state, chatOpen: !!state }),
+    id: randomId, account: () => ui.get().account?.id ?? ui.get().player?.id,
+  });
+  async function openAgentConversation(targetId) {
+    if (!['world','interior'].includes(mode) || !net.online) return;
+    keys.clear(); stick = null; stopFollow();
+    if (seaFishing.active) seaFishing.cancelInput();
+    await agentConversation.open(targetId);
+  }
+  const nearbyAgents = async () => (await call('GET','/agent-conversations/nearby')).items;
+  let followClickTimer;
+  async function agentAtPointer(e) {
+    clearTimeout(followClickTimer);
+    if (e.button !== 0 || !['world','interior'].includes(mode) || ui.get().agentConversation || ui.get().dialog || ui.get().shop || ui.get().casino) return;
+    try {
+      const candidates = await nearbyAgents(), rc = canvas.getBoundingClientRect(), points = [];
+      camera.updateMatrixWorld();
+      for (const target of candidates) {
+        const r = others.list.get(target.publicId);
+        if (!r?.av.root.visible) continue;
+        for (const h of [0.5,1.2,2]) {
+          const p = screenOf(r.av.root.position,h*PERSON,camera,U.uCurve.value,rc.width,rc.height);
+          if(p) points.push({id:target.playerId,sx:p.sx+rc.left,sy:p.sy+rc.top});
+        }
+      }
+      const targetId=pickNearest(points,e.clientX,e.clientY);
+      if(targetId) await openAgentConversation(targetId);
+    } catch(error) { toast(error.message); }
+  }
+  canvas.addEventListener('dblclick',agentAtPointer);
   function openChat() {
     if (!net.online) { toast(net.kicked ? '연결이 끊겼어요. 새로고침하면 다시 들어갈 수 있어요' : '서버와 연결되어 있을 때만 채팅할 수 있어요'); return; }
     keys.clear(); hideHint();
@@ -1601,7 +1635,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const movementAccess = () => navigationControls(ui.get(), {focused:worldFocused,dialog,subway,cab,tour,seaFishing:seaFishing.active});
   const fishingSpaceInput = createFishingSpaceInput({
     context: () => ({ active: mode === 'world' && seaFishing.active, phase: seaFishing.phase,
-      blocked: !!(ui.get().authExpired || ui.get().exitConfirm || ui.get().tutorialDialogOpen || firstTut?.phase === 'cutscene' || firstTut?.confirm) }),
+      blocked: !!(ui.get().agentConversation || ui.get().authExpired || ui.get().exitConfirm || ui.get().tutorialDialogOpen || firstTut?.phase === 'cutscene' || firstTut?.confirm) }),
     press: () => seaFishing.press('keyboard'), release: () => seaFishing.release('keyboard'),
   });
   const fishingDirectionInput = createFishingTurnInput({
@@ -3459,7 +3493,11 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (wasSpin) { interior?.releaseMirror(performance.now() - drag.mt > 100); return; }
     if (mode === 'world' && e.type === 'pointerup' && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6 && performance.now() - drag.t < 500) {
       if (dialog) interact();
-      else if (!taxi.riding) followAtPointer(e.clientX, e.clientY);
+      else if (!taxi.riding) {
+        clearTimeout(followClickTimer);
+        const {clientX,clientY}=e;
+        followClickTimer=setTimeout(()=>{if(!ui.get().agentConversation && !keys.size)followAtPointer(clientX,clientY);},300);
+      }
     }
   };
   const onCtx = (e) => e.preventDefault();
@@ -6911,7 +6949,23 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     openChat,
     closeChat() { ui.set({ chatOpen: false }); canvas.focus({ preventScroll: true }); },
     hideChat() { prefs.set(CHAT_HIDDEN, true); ui.set({ chatOpen: false, chatHidden: true }); canvas.focus({ preventScroll: true }); },
-    say(text) { net.say(text); },
+    async say(text) {
+      try { if (!await agentConversation.address(text)) net.say(text); return true; }
+      catch(error) { if(error.status===404) {net.say(text); return true;} toast(error.message); return false; }
+    },
+    nearbyAgents,
+    openAgentConversation,
+    sendAgentConversation: text => agentConversation.send(text),
+    async validateAgentConversation() {
+      const session=agentConversation.state;
+      if(!session?.sessionId)return;
+      if(!net.online){agentConversation.invalidate('연결이 끊겼어요. 다시 연결한 뒤 상대를 선택해 주세요.');return;}
+      try {
+        const targets=await nearbyAgents();
+        if(agentConversation.state?.sessionId===session.sessionId && !targets.some(t=>t.playerId===session.playerId))agentConversation.invalidate('상대가 멀어졌거나 다른 공간으로 이동했어요.');
+      } catch(error) {if(agentConversation.state?.sessionId===session.sessionId)agentConversation.invalidate(error.message);}
+    },
+    closeAgentConversation() { void agentConversation.close(); ui.set({chatOpen:false}); canvas.focus({preventScroll:true}); },
     emote(e) {
       if (!net.online) { toast('서버와 연결되어 있을 때만 쓸 수 있어요'); return; }
       if (!EMOTES[e]) return;
@@ -6952,6 +7006,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       removeEventListener('keydown', fishingSpaceInput.down, true); removeEventListener('keyup', fishingSpaceInput.up, true); removeEventListener('blur', fishingSpaceInput.reset);
       removeEventListener('wheel', onWheel); removeEventListener('pointermove', onPointerMoveWin); removeEventListener('pointerup', onPointerUpWin);
       removeEventListener('resize', resize);
+      clearTimeout(followClickTimer); canvas.removeEventListener('dblclick',agentAtPointer); void agentConversation.close();
       canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp);
       offCasinoPointer(); cancelCanvasDrag();
       canvas.removeEventListener('pointercancel', onUp); canvas.removeEventListener('lostpointercapture', cancelCanvasDrag); canvas.removeEventListener('contextmenu', onCtx);

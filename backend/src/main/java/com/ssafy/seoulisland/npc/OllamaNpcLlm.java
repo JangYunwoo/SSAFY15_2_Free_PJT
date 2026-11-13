@@ -24,6 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
 /** 기본(direct): 서버와 같은 PC 의 Ollama 를 직접 부른다. EC2 처럼 GPU 가 없는 서버는 relay 모드({@link NpcRelay})를 쓴다 */
 @Component
 @ConditionalOnProperty(name = "app.npc.mode", havingValue = "direct", matchIfMissing = true)
+@org.springframework.context.annotation.Primary
 class OllamaNpcLlm implements NpcLlm {
 
     /** 모델이 반드시 지켜야 하는 응답 모양 (서버가 한 번 더 검사한다) */

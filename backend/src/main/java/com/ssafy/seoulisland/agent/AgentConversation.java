@@ -1,0 +1,178 @@
+package com.ssafy.seoulisland.agent;
+
+import java.util.*;
+import java.util.concurrent.Semaphore;
+import org.springframework.stereotype.Service;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import com.ssafy.seoulisland.island.Island;
+import com.ssafy.seoulisland.island.Island.ConversationResident;
+import com.ssafy.seoulisland.mvp.ApiProblem;
+import com.ssafy.seoulisland.property.PropertyVisits;
+import tools.jackson.databind.json.JsonMapper;
+
+/** Ephemeral explicitly addressed public conversation. It cannot execute game actions. */
+@Service
+public class AgentConversation {
+    static final double RANGE = 12;
+    static final long TTL = 10 * 60_000;
+    private final Island island;
+    private final AgentAccounts accounts;
+    private final AgentChatTurns turns;
+    private final PropertyVisits visits;
+    private final AgentConversationModel model;
+    private final JdbcClient db;
+    private final JsonMapper json;
+    private final Map<UUID,Session> sessions = new LinkedHashMap<>();
+    private final Map<UUID,Long> lastTurn = new HashMap<>();
+    private final Semaphore modelSlot = new Semaphore(1,true);
+    private volatile long modelBackoffUntil;
+    private static final org.slf4j.Logger log=org.slf4j.LoggerFactory.getLogger(AgentConversation.class);
+    static final class Session {
+        UUID id=UUID.randomUUID();
+        UUID agent;
+        String userConnection, agentConnection, place;
+        long touched=System.currentTimeMillis();
+        int variant;
+        boolean busy;
+        List<String> recent=new ArrayList<>();
+        LinkedHashMap<UUID,Map<String,Object>> replies=new LinkedHashMap<>();
+    }
+    public AgentConversation(Island island, AgentAccounts accounts, AgentChatTurns turns, PropertyVisits visits,
+            AgentConversationModel model, JdbcClient db, JsonMapper json) {
+        this.island=island;this.accounts=accounts;this.turns=turns;this.visits=visits;this.model=model;this.db=db;this.json=json;
+    }
+    public record Open(UUID targetId) {}
+    public record Address(String text) {}
+    public record Turn(UUID sessionId, UUID requestId, String text) {}
+    public record Close(UUID sessionId) {}
+    private ApiProblem fail(int status,String code,String message) { return new ApiProblem(status,code,message); }
+    private List<ConversationResident> agents(List<ConversationResident> all) {
+        Set<UUID> ids=accounts.agentIdsAmong(all.stream().map(ConversationResident::playerId).toList());
+        return all.stream().filter(r -> ids.contains(r.playerId())).toList();
+    }
+    private ConversationResident user(UUID id,List<ConversationResident> all) {
+        return all.stream().filter(r -> r.playerId().equals(id)).findFirst().orElseThrow(() -> fail(409,"NOT_ON_ISLAND","섬 연결을 다시 확인해 주세요."));
+    }
+    private boolean near(ConversationResident u,ConversationResident a) {
+        return !u.playerId().equals(a.playerId()) && u.place().equals(a.place()) && (u.place().equals("world") || u.place().startsWith("space:"))
+                && Math.hypot(u.x()-a.x(),u.z()-a.z())<=RANGE;
+    }
+    private ConversationResident[] validate(UUID me,UUID target) {
+        if (target==null || !accounts.isAgent(target)) throw fail(404,"AGENT_NOT_FOUND","대화할 AI를 찾지 못했어요.");
+        List<ConversationResident> all=island.conversationResidents();
+        ConversationResident u=user(me,all),a=user(target,all);
+        if (!near(u,a)) throw fail(409,"AGENT_NOT_NEAR","가까운 같은 공간에서 말해 주세요.");
+        if (!island.conversationAllowed(me) || !island.conversationAllowed(target)) throw fail(403,"CHAT_NOT_ALLOWED","지금은 대화할 수 없어요.");
+        if (u.place().startsWith("space:")) {
+            UUID space=UUID.fromString(u.place().substring(6));
+            if (!visits.present(me,space) || !visits.present(target,space)) throw fail(403,"SPACE_NOT_ALLOWED","공간 입장을 다시 확인해 주세요.");
+        }
+        if (turns.relation(target,me,false).tone().equals("none")) throw fail(403,"CHAT_NOT_ALLOWED","지금은 대화할 수 없어요.");
+        return new ConversationResident[]{u,a};
+    }
+    public List<Map<String,Object>> nearby(UUID me) {
+        var all=island.conversationResidents();var u=user(me,all);
+        UUID space=u.place().startsWith("space:")?UUID.fromString(u.place().substring(6)):null;
+        if(space!=null && !visits.present(me,space))throw fail(403,"SPACE_NOT_ALLOWED","공간 입장을 다시 확인해 주세요.");
+        return agents(all).stream().filter(a -> near(u,a)).filter(a -> space==null || visits.present(a.playerId(),space))
+                .map(a -> Map.<String,Object>of("playerId",a.playerId(),"publicId",a.publicId(),"name",a.name())).toList();
+    }
+    private synchronized void expire() {
+        long now=System.currentTimeMillis();sessions.entrySet().removeIf(e -> now-e.getValue().touched>TTL);
+        lastTurn.entrySet().removeIf(e -> now-e.getValue()>TTL);
+    }
+    public Map<String,Object> open(UUID me,Open request) {
+        if (request==null) throw fail(400,"INVALID_REQUEST","대상을 선택해 주세요.");
+        var pair=validate(me,request.targetId());
+        synchronized(this) {
+            expire();
+            if (!sessions.containsKey(me) && sessions.size()>=1024) throw fail(429,"CHAT_BUSY","잠시 뒤 다시 말해 주세요.");
+            Session s=new Session();s.agent=pair[1].playerId();s.userConnection=pair[0].connection();s.agentConnection=pair[1].connection();s.place=pair[0].place();sessions.put(me,s);
+            return Map.of("sessionId",s.id,"playerId",s.agent,"publicId",pair[1].publicId(),"name",pair[1].name(),"visibility","nearby-public");
+        }
+    }
+    public Map<String,Object> address(UUID me,Address request) {
+        if (request==null || request.text()==null || request.text().length()>300) throw fail(400,"INVALID_REQUEST","말은 300자 이내로 입력해 주세요.");
+        String text=request.text().strip();
+        var all=island.conversationResidents();var u=user(me,all);
+        var candidates=agents(all).stream().filter(a -> near(u,a))
+                .filter(a -> !u.place().startsWith("space:") || (visits.present(me,UUID.fromString(u.place().substring(6))) && visits.present(a.playerId(),UUID.fromString(u.place().substring(6))))).toList();
+        var called=candidates.stream().filter(a -> AgentConversationIntent.addressed(text,a.name())).toList();
+        if (called.isEmpty()) return Map.of("handled",false);
+        long mentioned=candidates.stream().filter(a -> AgentConversationIntent.mentions(text,a.name())).count();
+        if (called.size()!=1 || mentioned!=1) throw fail(409,"AMBIGUOUS_AGENT","대화할 AI 한 명을 선택해 주세요.");
+        Map<String,Object> result=new LinkedHashMap<>(open(me,new Open(called.getFirst().playerId())));result.put("handled",true);return result;
+    }
+    public synchronized void close(UUID me,Close request) {
+        Session s=sessions.get(me);
+        if(s!=null && request!=null && s.id.equals(request.sessionId())) sessions.remove(me);
+    }
+    private void current(UUID me,Session s,ConversationResident[] pair) {
+        synchronized(this) {
+            if(sessions.get(me)!=s || System.currentTimeMillis()-s.touched>TTL
+                    || !s.userConnection.equals(pair[0].connection()) || !s.agentConnection.equals(pair[1].connection()) || !s.place.equals(pair[0].place()))
+                throw fail(409,"SESSION_EXPIRED","대화 상대를 다시 선택해 주세요.");
+        }
+    }
+    public Map<String,Object> turn(UUID me,Turn request) {
+        if(request==null || request.sessionId()==null || request.requestId()==null || request.text()==null || request.text().isBlank() || request.text().length()>300)
+            throw fail(400,"INVALID_REQUEST","말은 1~300자로 입력해 주세요.");
+        String text=Island.cleanConversationText(request.text());
+        Session s;
+        synchronized(this) { s=sessions.get(me); }
+        if(s==null || !s.id.equals(request.sessionId())) throw fail(409,"SESSION_EXPIRED","대화 상대를 다시 선택해 주세요.");
+        current(me,s,validate(me,s.agent));
+        synchronized(this) {
+            expire();
+            if(sessions.get(me)!=s) throw fail(409,"SESSION_EXPIRED","대화 상대를 다시 선택해 주세요.");
+            var cached=s.replies.get(request.requestId());
+            if(cached!=null) {
+                if(!cached.get("text").equals(text)) throw fail(409,"REQUEST_MISMATCH","이미 보낸 요청이에요.");
+                return cached;
+            }
+            if(s.busy || System.currentTimeMillis()-lastTurn.getOrDefault(me,0L)<700) throw fail(429,"CHAT_BUSY","답을 듣고 다시 말해 주세요.");
+            s.busy=true;s.touched=System.currentTimeMillis();lastTurn.put(me,s.touched);
+        }
+        long started=System.currentTimeMillis();String by="prepared";
+        try {
+            var pair=validate(me,s.agent);current(me,s,pair);
+            String body=text.replaceFirst("^\\s*@?"+java.util.regex.Pattern.quote(pair[1].name())+"(?:아|야|님)?(?=$|[\\s,!?~.:])","").strip();
+            var meaning=AgentConversationIntent.of(body);boolean polite=!turns.relation(s.agent,me,false).tone().equals("casual");
+            String reply;
+            if(body.isBlank() || !meaning.intent().equals("CHAT")) reply=AgentConversationIntent.prepared(meaning,polite,s.variant++);
+            else {
+                if(System.currentTimeMillis()<modelBackoffUntil || !modelSlot.tryAcquire()) throw fail(503,"MODEL_BUSY","잠시 뒤 다시 얘기해 주세요.");
+                AgentConversationModel.Answer answer;
+                try { answer=model.answer(body,persona(s.agent),List.copyOf(s.recent),polite); }
+                finally { modelSlot.release(); }
+                if(answer.code()!=null) { modelBackoffUntil=System.currentTimeMillis()+5000;throw fail(503,answer.code(),"답이 늦어지고 있어요. 잠시 뒤 다시 말해 주세요."); }
+                if(!List.of("CHAT","GREETING","CLARIFY").contains(answer.intent())) {
+                    meaning=new AgentConversationIntent.Meaning(answer.intent(),"none","none","UNAVAILABLE");reply=AgentConversationIntent.prepared(meaning,polite,s.variant++);by="model-classified-prepared";
+                } else {
+                    meaning=new AgentConversationIntent.Meaning(answer.intent(),"none","none",answer.intent().equals("CLARIFY")?"NEEDS_CONFIRMATION":"UNDERSTOOD");
+                    reply=answer.reply();by="model-selected-prepared";
+                }
+                if(reply==null || reply.isBlank()) throw fail(503,"INVALID_OUTPUT","잠시 뒤 다시 얘기해 주세요.");
+            }
+            reply=Island.cleanConversationText(reply);
+            pair=validate(me,s.agent);current(me,s,pair);
+            synchronized(this) {
+                current(me,s,pair);
+                if(!island.conversationExchange(pair[0],pair[1],request.requestId(),text,reply))throw fail(409,"SESSION_EXPIRED","대화 상대를 다시 선택해 주세요.");
+                s.recent.add("상대: "+body);s.recent.add("나: "+reply);while(s.recent.size()>8)s.recent.removeFirst();
+                Map<String,Object> result=Map.ofEntries(Map.entry("contract","agent-conversation-v1"),Map.entry("sessionId",s.id),Map.entry("requestId",request.requestId()),Map.entry("targetId",s.agent),Map.entry("text",text),Map.entry("reply",reply),Map.entry("intent",meaning.intent()),Map.entry("role",meaning.role()),Map.entry("activity",meaning.activity()),Map.entry("state",meaning.state()),Map.entry("by",by),Map.entry("latencyMs",System.currentTimeMillis()-started));
+                s.replies.put(request.requestId(),result);while(s.replies.size()>20)s.replies.remove(s.replies.keySet().iterator().next());
+                log.info("agent.conversation request={} target={} intent={} by={} ms={}",request.requestId(),s.agent,meaning.intent(),by,System.currentTimeMillis()-started);
+                return result;
+            }
+        } catch(ApiProblem problem) {
+            log.info("agent.conversation request={} target={} result={} ms={}",request.requestId(),s.agent,problem.code(),System.currentTimeMillis()-started);
+            throw problem;
+        } finally { synchronized(this){s.busy=false;} }
+    }
+    private String persona(UUID id) {
+        String raw=db.sql("SELECT c.card::text FROM agent_cards c JOIN auth_identities ai ON ai.provider='LOCAL' AND ai.provider_subject=c.login_id JOIN players p ON p.account_id=ai.account_id WHERE p.id=? AND c.enabled")
+                .param(id).query(String.class).optional().orElse("{}");
+        var node=json.readTree(raw);return node.path("summary").asString("")+" / "+node.path("speech").asString("");
+    }
+}

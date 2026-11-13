@@ -91,7 +91,7 @@ test('actual engine captures bite input before phone/map guards and unregisters 
     state[panel] = true; assert.equal(input.down(event()), true); input.up(event()); state[panel] = false;
   }
   assert.equal(actions.length, 12);
-  for (const block of ['authExpired', 'exitConfirm', 'tutorialDialogOpen']) {
+  for (const block of ['agentConversation', 'authExpired', 'exitConfirm', 'tutorialDialogOpen']) {
     state[block] = true; assert.equal(input.down(event()), false); state[block] = false;
   }
   const adds = engine.split('\n').filter(line => /^\s+addEventListener\(/.test(line) && line.includes('fishingSpaceInput.')).join('\n');

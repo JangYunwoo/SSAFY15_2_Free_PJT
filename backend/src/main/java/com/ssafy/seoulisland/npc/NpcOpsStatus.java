@@ -16,6 +16,10 @@ public class NpcOpsStatus {
 
     private final NpcChatService chat;
     private final ObjectProvider<NpcRelay> relay;
+    private String mode = "relay";
+
+    @org.springframework.beans.factory.annotation.Value("${app.npc.mode:direct}")
+    void mode(String value) { mode = value; }
 
     public NpcOpsStatus(NpcChatService chat, ObjectProvider<NpcRelay> relay) {
         this.chat = chat;
@@ -27,8 +31,8 @@ public class NpcOpsStatus {
         s.put("breakerDetail", chat.breakerStatus());
         s.put("model", chat.model());
         NpcRelay r = relay.getIfAvailable();
-        s.put("relayMode", r != null);
-        if (r != null) {
+        s.put("relayMode", r != null && "relay".equals(mode));
+        if (r != null && "relay".equals(mode)) {
             List<Map<String, Object>> list = r.relayList();
             s.put("relayCount", list.size());
             s.put("queue", r.pendingCount());

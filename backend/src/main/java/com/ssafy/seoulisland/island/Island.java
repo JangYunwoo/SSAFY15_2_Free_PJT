@@ -2853,6 +2853,50 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     public record PlaceSample(UUID playerId, String place, double x, double z) {
     }
 
+    public record ConversationResident(UUID playerId, String publicId, String name, String place, double x, double z, String connection) {}
+
+    /** Immutable connected identities; callers filter agent membership outside the island monitor. */
+    public synchronized List<ConversationResident> conversationResidents() {
+        return residents.values().stream().filter(r -> r.joined && r.member != null && !r.detached())
+                .map(r -> new ConversationResident(r.member.playerId(),r.id,r.name,r.place,r.x,r.z,r.session.getId())).toList();
+    }
+
+    public synchronized boolean conversationAllowed(UUID player) {
+        return residents.values().stream().anyMatch(r -> r.joined && !r.detached() && r.member != null
+                && player.equals(r.member.playerId()) && chatRefusal(r) == null);
+    }
+
+    public static String cleanConversationText(String text) {
+        String line = ChatSensitive.mask(clean(text, 300));
+        var filtered = ChatProfanity.censor(line);
+        if (filtered.abusive()) throw new com.ssafy.seoulisland.mvp.ApiProblem(400,"CHAT_NOT_ALLOWED","표현을 바꿔서 말해 주세요.");
+        return filtered.censored();
+    }
+
+    /** Validate both current connections and publish the exchange under one island lock. */
+    public boolean conversationExchange(ConversationResident user,ConversationResident agent,UUID requestId,String text,String reply) {
+        var viewers=conversationResidents().stream().filter(r -> user.place().equals(r.place()))
+                .filter(r -> !user.place().startsWith("space:") || propertyVisits.present(r.playerId(),UUID.fromString(user.place().substring(6)))).toList();
+        synchronized(this) {
+            var current=conversationResidents();
+            var u=current.stream().filter(r -> r.playerId().equals(user.playerId()) && r.connection().equals(user.connection())).findFirst();
+            var a=current.stream().filter(r -> r.playerId().equals(agent.playerId()) && r.connection().equals(agent.connection())).findFirst();
+            if(u.isEmpty() || a.isEmpty() || !user.place().equals(u.get().place()) || !user.place().equals(a.get().place())
+                    || Math.hypot(u.get().x()-a.get().x(),u.get().z()-a.get().z())>12) return false;
+            for(int n=0;n<2;n++) {
+                var actor=n==0?u.get():a.get();String line=n==0?text:reply;
+                UUID id=UUID.nameUUIDFromBytes(("agent-conversation:"+user.playerId()+":"+requestId+":"+n).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                var msg=Map.of("t","agent-chat","id",actor.publicId(),"name",actor.name(),"text",line,"messageId",id.toString(),"targetAgentId",agent.playerId().toString(),"at",System.currentTimeMillis());
+                var wire=new TextMessage(mapper.writeValueAsString(msg));
+                for(var viewer:residents.values())if(viewer.joined && !viewer.detached() && viewer.member!=null && actor.place().equals(viewer.place)
+                        && Math.hypot(viewer.x-actor.x(),viewer.z-actor.z())<=70
+                        && viewers.stream().anyMatch(r -> r.playerId().equals(viewer.member.playerId()) && r.connection().equals(viewer.session.getId())))send(viewer,wire);
+                chatLog.record(new IslandChatLog.Line(actor.playerId(),actor.publicId(),actor.name(),actor.place(),line,System.currentTimeMillis()));
+            }
+            return true;
+        }
+    }
+
     /** 공개 번호(m…) → 회원 playerId. 지금 섬에 있는 회원만 (번호에서 거꾸로는 못 구함). 없으면 null */
     public synchronized UUID playerIdByPublicId(String publicId) {
         for (Resident r : residents.values()) {

@@ -17,6 +17,21 @@ import org.springframework.stereotype.Component;
 public class NpcThinkBridge {
 
     private final NpcLlm llm;
+    private org.springframework.beans.factory.ObjectProvider<NpcRelay> conversationRelay;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void conversationRelay(org.springframework.beans.factory.ObjectProvider<NpcRelay> relay) { this.conversationRelay = relay; }
+
+    /** Explicit interactive requests use plan workers without switching the ordinary NPC LLM. */
+    public PlanReply converse(List<String[]> messages, Map<String,Object> job, Duration timeout) {
+        NpcRelay relay = conversationRelay == null ? null : conversationRelay.getIfAvailable();
+        if (relay == null || !relay.planReady()) return new PlanReply(null, "RELAY_OFFLINE");
+        try {
+            String content=relay.converse(messages.stream().map(m -> new NpcLlm.Message(m[0],m[1])).toList(),job,timeout);
+            return content==null || content.isBlank() ? new PlanReply(null,"MODEL_ERROR") : new PlanReply(content,null);
+        } catch (NpcLlm.NpcLlmException e) { return new PlanReply(null,planCode(e)); }
+        catch (RuntimeException e) { return new PlanReply(null,"MODEL_ERROR"); }
+    }
 
     NpcThinkBridge(NpcLlm llm) {
         this.llm = llm;
