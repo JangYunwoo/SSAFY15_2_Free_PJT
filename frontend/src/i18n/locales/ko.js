@@ -1,4 +1,10 @@
 export default Object.freeze({
+  activityPlaying: '{game} 중',
+  activityFishing: '낚시',
+  activityCasino: '카지노 게임 중',
+  activityLicenseTest: '운전 면허 시험 보는 중',
+  activityLicensePractice: '운전면허 연습',
+  activityLicenseRetry: '운전면허 재도전',
   aiModePickTitle: 'AI 로 어떤 자동차를 만들까요?',
   aiModePickAria: 'AI 자동차 만들기 방식',
   aiModeGameTitle: '게임 디자인 자동차',
