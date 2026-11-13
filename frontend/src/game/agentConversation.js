@@ -46,6 +46,14 @@ export class AgentConversationClient {
       throw e;
     } finally { this.addressing = false; }
   }
+  // Once a target is selected, failures never fall through to public WebSocket chat.
+  async say(text, publicSay) {
+    if (this.state) return this.send(text);
+    const token = this.epoch, owner = this.account();
+    if (await this.address(text)) return true;
+    if (token !== this.epoch || owner !== this.account()) return false;
+    publicSay(text); return true;
+  }
   async send(raw) {
     const s = this.state, text = raw.trim();
     if (!s?.sessionId || s.pending || !text || text.length > 300) return false;

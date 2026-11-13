@@ -126,3 +126,60 @@ test('late model failure retains newer vehicle state and cleanup continues to po
   const next=f.client.refreshInteraction();f.requests.at(-1).resolve({id:'plan',targetId:'a',state:'FAILED',revision:4});await next;
   assert.equal(f.client.state.interaction.state,'FAILED');
 });
+
+test('selected target uses only turn API, including timeout and retry', async () => {
+  const f=fixture(), publicLines=[];
+  f.client.update({sessionId:'s',name:'A',lines:[]});
+  const first=f.client.say('hello',t=>publicLines.push(t));
+  const requestId=f.requests[0].body.requestId;
+  f.requests[0].reject(Object.assign(new Error('timeout'),{status:0}));
+  assert.equal(await first,false);assert.deepEqual(publicLines,[]);
+  const retry=f.client.say('hello',t=>publicLines.push(t));
+  assert.equal(f.requests[1].body.requestId,requestId);
+  f.requests[1].resolve({sessionId:'s',reply:'ok'});assert.equal(await retry,true);
+  assert.deepEqual(publicLines,[]);assert.ok(f.requests.every(r=>r.path.endsWith('/turn')));
+});
+
+test('pending or expired target never leaks input into public chat', async () => {
+  for(const state of [{pending:true,lines:[]},{sessionId:null,error:'too far',lines:[]}]) {
+    const f=fixture(),publicLines=[];f.client.update(state);
+    assert.equal(await f.client.say('hello',t=>publicLines.push(t)),false);
+    assert.deepEqual(publicLines,[]);assert.equal(f.requests.length,0);
+  }
+});
+
+test('ordinary and name-addressed inputs each choose one transport', async () => {
+  const f=fixture(),publicLines=[];
+  const ordinary=f.client.say('hello',t=>publicLines.push(t));await tick();
+  f.requests[0].resolve({handled:false});assert.equal(await ordinary,true);
+  assert.deepEqual(publicLines,['hello']);
+  const named=f.client.say('A hello',t=>publicLines.push(t));await tick();
+  f.requests[1].resolve({handled:true,sessionId:'s',name:'A'});await tick();
+  f.requests[2].resolve({sessionId:'s',reply:'ok'});assert.equal(await named,true);
+  assert.deepEqual(publicLines,['hello']);
+});
+
+test('deselect closes conversation without cancelling active action or falling back after a late reply', async () => {
+  const f=fixture(),publicLines=[];
+  f.client.update({sessionId:'s',name:'A',lines:[],interaction:{id:'p',state:'ACTIVE'}});
+  const pending=f.client.say('hello',t=>publicLines.push(t));
+  await f.client.close();await tick();
+  assert.equal(f.requests.filter(r=>r.path.endsWith('/close')).length,1);
+  assert.ok(!f.requests.some(r=>r.path.endsWith('/cancel')));
+  f.requests[0].resolve({sessionId:'s',reply:'late'});
+  assert.equal(await pending,false);assert.equal(f.client.state,null);assert.deepEqual(publicLines,[]);
+  const ordinary=f.client.say('public',t=>publicLines.push(t));await tick();
+  f.requests.at(-1).resolve({handled:false});await ordinary;assert.deepEqual(publicLines,['public']);
+});
+
+test('unhandled lookup cannot publish an old account or selection input after close', async () => {
+  for (const change of ['account','selection','close']) {
+    const f=fixture(),publicLines=[];
+    const pending=f.client.say('old text',t=>publicLines.push(t));await tick();
+    if(change==='account')f.owner('new-user');
+    else if(change==='selection'){f.client.epoch++;f.client.update({sessionId:'new',lines:[]});}
+    else await f.client.close();
+    f.requests[0].resolve({handled:false});
+    assert.equal(await pending,false);assert.deepEqual(publicLines,[]);
+  }
+});

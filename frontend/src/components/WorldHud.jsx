@@ -29,7 +29,6 @@ import { OSM_ATTRIBUTION, OSM_LICENSE, OSM_COPYRIGHT_URL } from '../data/mapAttr
 import CasinoPanel from './CasinoPanel.jsx';
 import ExitConfirm from './ExitConfirm.jsx';
 import ChatBox from './ChatBox.jsx';
-import AgentConversation from './AgentConversation.jsx';
 import ReportDialog from './ReportDialog.jsx';
 import { MARKET_CAMERAS } from '../game/marketCamera.js';
 import Phone from './Phone.jsx';
@@ -418,7 +417,6 @@ export default function WorldHud({ engine, mapRef, canvasRef, visible, inside })
       {show && marketTutorialOpen && <CasinoTutorial content={MARKET_TUTORIAL} onClose={closeMarketTutorial} />}
       <ReportDialog />
       {visible && engine && <ChatBox engine={engine} />}
-      {visible && engine && <AgentConversation engine={engine} />}
       {placing?.kind === 'home' && (
         <div id="placingBar" className={`pill home-placing${placing.ok ? ' ok' : ''}`} role="group" aria-label={placing.name}>
           <span className="home-placing-text" role="status"><b>{placing.name}</b> {placing.preparing ? t('hudPreparingMap') : placing.ok ? t('hudCanBuildHere', { fee: placing.fee ? t('hudMovingFee', { amount: placing.fee.toLocaleString() }) : t('hudFree') }) : placing.reason}</span>
