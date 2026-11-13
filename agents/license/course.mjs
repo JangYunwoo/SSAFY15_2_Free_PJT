@@ -94,4 +94,3 @@ export function onCourse(x, z, clearance = 0) {
   const { d, w } = courseNearest(x, z);
   return d <= w / 2 + 0.05 + clearance;
 }
-
