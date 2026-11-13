@@ -4,8 +4,11 @@
 .marble-warning { margin: 0; color: #ffb4a8; font-size: 16px; }
 .marble-stake-note { margin: 0; padding: 12px 14px 12px 30px; border: 1px solid #88744666; border-radius: 6px; background: #262a21; font-size: 16px; line-height: 1.6; color: #d9d2b8; }
 .marble-stake-note li:first-child { color: #efd295; font-size: 19px; list-style: none; margin-left: -16px; }
-.marble-lobby fieldset { flex-wrap: wrap; }
-.marble-lobby fieldset input, .marble-settings fieldset input { flex: 1 1 96px; min-width: 0; min-height: 44px; font-size: 17px; }
+.marble-settings fieldset input { flex: 1 1 96px; min-width: 0; min-height: 44px; font-size: 17px; }
+.marble-settings fieldset > div { display: contents; }
+.marble-create-dialog fieldset > div { flex-wrap: wrap; }
+.marble-create-dialog fieldset input { flex: 1 0 100%; margin-top: 4px; }
+.marble-create-dialog .marble-warning { margin-top: 12px; }
 
 /* 대기실 */
 .marble-waiting { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
@@ -88,17 +91,6 @@
 }
 @media (prefers-reduced-motion: reduce) { .marble-flash { animation: none; } }
 
-.marble-lobby .marble-rooms {
-  background: radial-gradient(ellipse at top right, #345047, transparent 60%), #1c2725;
-}
-.marble-rooms h3 {
-  display: flex;
-  align-items: end;
-  min-height: clamp(80px, 14vh, 156px);
-  padding-bottom: 12px;
-  border-bottom: 1px solid #a991604d;
-  background: url('/assets/casino-obsidian/marble-seoul.webp') right center / auto 96% no-repeat;
-}
 .marble-top .marble-phase {
   padding: 3px 10px;
   border-radius: 4px;

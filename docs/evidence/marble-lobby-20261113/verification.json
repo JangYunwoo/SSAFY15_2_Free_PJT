@@ -1,0 +1,10 @@
+{
+  "branch": "feat/marble-holdem-lobby",
+  "target": "develop",
+  "prerequisite": "Existing production marble commit 30a05f660 applied as 41fe29155 because develop did not contain it",
+  "frontend": { "command": "npm run test:related", "files": 81, "tests": 595, "failed": 0, "skipped": 0, "localTimeoutMs": 120000, "localConcurrency": 1 },
+  "backend": { "command": "bash scripts/run-backend-tests.sh related", "patterns": ["com.ssafy.seoulisland.admin.*", "com.ssafy.seoulisland.casino.*"], "tests": 456, "failed": 0, "skipped": 0 },
+  "build": { "command": "npm run build", "passed": true },
+  "browser": { "components": "Actual React components using intercepted local API fixtures", "resolutions": ["1440x900", "768x1024", "390x844"], "checks": 6, "uncaughtErrors": 0, "detail": "browser.json" },
+  "limitations": ["Initial local frontend run exceeded 60-second file timeouts in two existing SSR test files; the complete selected suite passed with the local settings above", "No production deployment or real-account game was performed for this UI change"]
+}

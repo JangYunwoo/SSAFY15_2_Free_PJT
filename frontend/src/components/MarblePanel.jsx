@@ -10,6 +10,7 @@ import '../styles/casino-obsidian.css';
 import '../styles/cardroom.css';
 import '../styles/cardroom-premium.css';
 import '../styles/poker-friends.css';
+import '../styles/poker-lobby.css';
 import '../styles/marble.css';
 
 // 동글마블 창. 방 상태 받기(750ms 폴링 · 창 토큰 · 한 번에 요청 하나 · 오류 뒤 서버 상태로 맞춤)는 홀덤 PokerPanel 과 같은 방식이다.
@@ -67,7 +68,7 @@ export default function MarblePanel({ engine, look, onBackToGames }) {
       {onBackToGames && !playing && <button type="button" disabled={busy} onClick={back}>‹ 게임 목록</button>}
       <button type="button" className="poker-close" onClick={() => engine?.closeCasino()} aria-label="동글마블 창 닫기">×</button></div></header>
     {error && <p className="poker-error" role="alert">{error}</p>}
-    {!room ? <MarbleLobby {...{ rooms, config, busy, loading }} onCreate={(settings) => perform(() => marbleApi.create(settings, look))} onJoin={(id) => perform(() => marbleApi.join(id, look))} />
+    {!room ? <MarbleLobby {...{ rooms, config, busy, loading, error }} onCreate={(settings) => perform(() => marbleApi.create(settings, look))} onJoin={(id) => perform(() => marbleApi.join(id, look))} />
       : showTable ? <MarbleTable {...{ room, busy, act }} onCloseResult={() => setClosedResult(resultKey)} />
         : <MarbleWaiting {...{ room, busy, act }} onLeave={leave} />}
     {help && <aside className="poker-help-drawer"><header><h3>게임 방법</h3><button autoFocus onClick={() => setHelp(false)} aria-label="도움말 닫기">×</button></header><div className="poker-help-body">
