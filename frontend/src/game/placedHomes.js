@@ -187,7 +187,9 @@ function scallopHouse(M, R, Wc, lift = 0) {
   }
   // 문 위 아치 (갈색 테 + 벽)
   arch(M, trim, ax, ay, (hd + af) / 2 - 0.02, aw + 0.17, af - hd - 0.04);
-  arch(M, Wc, ax, ay, (hd + af) / 2, aw, af - hd);
+  // 정면은 af에 그대로 두고 뒤쪽 벽만 연장: 테두리와 뒷면이 같은 hd에 놓이면 깊이 충돌로 깨져 보인다.
+  const archBackOverlap = 0.04;
+  arch(M, Wc, ax, ay, (hd + af - archBackOverlap) / 2, aw, af - hd + archBackOverlap);
   for (const s of [-1, 1]) {                                                // 통나무 기둥 (아치 양끝)
     M.cyl(0.15, 0.17, ay + 0.05, log, ax + s * (aw + 0.1), (ay + 0.05) / 2, af + 0.02, 12);
     M.sphere(0.07, tone(log, -0.06), ax + s * (aw + 0.27), 1.9, af + 0.02, 1.4, 0.8, 0.8);
