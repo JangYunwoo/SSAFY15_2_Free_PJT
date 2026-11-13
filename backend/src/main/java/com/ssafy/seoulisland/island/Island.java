@@ -2883,9 +2883,10 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             var a=current.stream().filter(r -> r.playerId().equals(agent.playerId()) && r.connection().equals(agent.connection())).findFirst();
             if(u.isEmpty() || a.isEmpty() || !user.place().equals(u.get().place()) || !user.place().equals(a.get().place())
                     || Math.hypot(u.get().x()-a.get().x(),u.get().z()-a.get().z())>12) return false;
+            UUID exchangeId=UUID.randomUUID(); // A fresh session may legitimately reuse a caller request ID.
             for(int n=0;n<2;n++) {
                 var actor=n==0?u.get():a.get();String line=n==0?text:reply;
-                UUID id=UUID.nameUUIDFromBytes(("agent-conversation:"+user.playerId()+":"+requestId+":"+n).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                UUID id=UUID.nameUUIDFromBytes((exchangeId+":"+user.playerId()+":"+requestId+":"+n).getBytes(java.nio.charset.StandardCharsets.UTF_8));
                 var msg=Map.of("t","agent-chat","id",actor.publicId(),"name",actor.name(),"text",line,"messageId",id.toString(),"targetAgentId",agent.playerId().toString(),"at",System.currentTimeMillis());
                 var wire=new TextMessage(mapper.writeValueAsString(msg));
                 for(var viewer:residents.values())if(viewer.joined && !viewer.detached() && viewer.member!=null && actor.place().equals(viewer.place)

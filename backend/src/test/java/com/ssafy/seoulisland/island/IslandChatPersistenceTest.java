@@ -326,6 +326,7 @@ class IslandChatPersistenceTest {
         UUID sameRequest=UUID.randomUUID();
         assertThat(island.conversationExchange(first,target,sameRequest,"hello","hi")).isTrue();
         assertThat(island.conversationExchange(second,target,sameRequest,"hello","hi")).isTrue();
-        assertThat(agent.of("agent-chat").stream().map(m -> m.path("messageId").asString()).distinct()).hasSize(4);
+        assertThat(island.conversationExchange(first,target,sameRequest,"a new session","hi again")).isTrue();
+        assertThat(agent.of("agent-chat").stream().map(m -> m.path("messageId").asString()).distinct()).hasSize(6);
     }
 }
