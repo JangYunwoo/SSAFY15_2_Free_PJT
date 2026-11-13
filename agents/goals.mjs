@@ -87,7 +87,7 @@ export class Goals {
     // 15단계: 최종 목표 등급 · 중간 차 · 취향으로 고른다 (모두 같은 최고가 차로 몰리지 않게)
     const dailyIncome = Number(this.context?.()?.dailyIncome) || 0;
     const carPick = cooled(this.lastBig.car, this.now()) ? chooseCar({ models: state.vehicles, card: this.card, coin: state.coin, dailyIncome }) : null;
-    if (carPick) {
+    if (carPick && !this.carsInPerson) {
       const car = carPick.car;
       out.push({ id: 'buy_car', kind: 'car', price: Number(car.price), dedupe: `buy_car:${car.modelCode}`,
         about: `${car.name ?? car.modelCode} 차종 ${car.price}냥에 사기 (${carPick.stage === 'final' ? '최종 목표' : '중간 차'} · ${carPick.reason})`,

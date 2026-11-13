@@ -400,7 +400,7 @@ export class Others {
         }
       }
       r.tag.zzz.hidden = !r.away;
-      this.fishFor(r, root.visible && r.anim === 'fish', s, t, now);
+      this.fishFor(r, root.visible && r.anim === 'fish' && !drivingCar && !r.on, s, t, now);
       const showPlace = fishShowPlace(r.place); // 섬 · 배 · 집 안 (집에서 나가거나 들어가면 내림)
       r.showcase?.update(r.av, dt, t, root.visible && !!showPlace, !showPlace || showPlace !== r.showcasePlace);
       this.boatFor(r, root.visible && !!boat, boat);

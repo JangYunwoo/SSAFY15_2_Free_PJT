@@ -54,7 +54,7 @@ changed() {
 
 FRONT=build
 BACK=build
-if [ -n "$PREV" ] && [ -d "$R/frontend/$PREV" ] && ! changed frontend shared; then FRONT=reuse; fi
+if [ -n "$PREV" ] && [ -d "$R/frontend/$PREV" ] && ! changed frontend shared agents/license; then FRONT=reuse; fi
 if [ -n "$PREV" ] && [ -f "$R/backend/$PREV.jar" ] && ! changed backend shared ':(exclude)backend/src/test'; then BACK=reuse; fi
 echo "프론트: $FRONT / 백엔드: $BACK (이전: ${PREV:-없음})"
 

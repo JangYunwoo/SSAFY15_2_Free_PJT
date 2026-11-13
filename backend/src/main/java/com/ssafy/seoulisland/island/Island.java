@@ -1246,6 +1246,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         });
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<IslandDrivingObserver> drivingObservers;
+
     private void pose(Resident r, Runnable read) {
         Map<String, Object> before = r.state();
         String beforePlace = r.place;
@@ -1276,6 +1279,11 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         if (!before.equals(r.state())) {
             r.dirty = true;
             memberMoved(r);
+        }
+        if (r.member != null && "world".equals(r.place) && drivingObservers != null) {
+            long at = System.currentTimeMillis();
+            drivingObservers.orderedStream().forEach(o -> o.moved(r.member.playerId(), r.carDriving ? r.carX : r.x,
+                    r.carDriving ? r.carZ : r.z, r.carDriving ? r.carHeading : r.yaw, r.carDriving, at));
         }
         rides.moved(r); // 운전자면 동승자도 따라옴 · 내렸거나 섬을 떠났으면 같이 타기 끝
     }
