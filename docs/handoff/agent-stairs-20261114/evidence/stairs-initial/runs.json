@@ -1,0 +1,101 @@
+[
+  {
+    "player_id": "83d19fc8-c4a9-4707-a879-93069256e48b",
+    "activity": "minigame",
+    "status": "DONE",
+    "correlation_id": "df830545-6fc9-4cc2-8b0e-3558a9d20049",
+    "failure_code": null,
+    "detail": "63빌딩 공동 경기 종료",
+    "selected_at": "2026-11-13T20:20:04.567Z",
+    "started_at": "2026-11-13T20:20:04.720Z",
+    "finished_at": "2026-11-13T20:21:09.699Z"
+  },
+  {
+    "player_id": "ac77aeca-6c5d-4e17-9e1e-fde7776a741a",
+    "activity": "minigame",
+    "status": "DONE",
+    "correlation_id": "df830545-6fc9-4cc2-8b0e-3558a9d20049",
+    "failure_code": null,
+    "detail": "63빌딩 공동 경기 종료",
+    "selected_at": "2026-11-13T20:20:11.323Z",
+    "started_at": "2026-11-13T20:20:11.436Z",
+    "finished_at": "2026-11-13T20:21:09.728Z"
+  },
+  {
+    "player_id": "f9dd0e6a-41d8-42ef-8f5f-bea6b260f77f",
+    "activity": "minigame",
+    "status": "DONE",
+    "correlation_id": "df830545-6fc9-4cc2-8b0e-3558a9d20049",
+    "failure_code": null,
+    "detail": "63빌딩 공동 경기 종료",
+    "selected_at": "2026-11-13T20:20:16.445Z",
+    "started_at": "2026-11-13T20:20:16.545Z",
+    "finished_at": "2026-11-13T20:21:09.663Z"
+  },
+  {
+    "player_id": "f9dd0e6a-41d8-42ef-8f5f-bea6b260f77f",
+    "activity": "story",
+    "status": "DONE",
+    "correlation_id": "e8794966-a5f9-4bee-86f3-e427e17081a3",
+    "failure_code": null,
+    "detail": "국회의사당 둘러보기 1/1곳 진행 · 60냥",
+    "selected_at": "2026-11-13T20:21:09.872Z",
+    "started_at": "2026-11-13T20:21:09.979Z",
+    "finished_at": "2026-11-13T20:21:14.707Z"
+  },
+  {
+    "player_id": "ac77aeca-6c5d-4e17-9e1e-fde7776a741a",
+    "activity": "story",
+    "status": "DONE",
+    "correlation_id": "5ea22269-928c-4bef-b7ac-f38ce564c65d",
+    "failure_code": null,
+    "detail": "강남 거리 산책 2/2곳 진행 · 80냥",
+    "selected_at": "2026-11-13T20:21:09.920Z",
+    "started_at": "2026-11-13T20:21:10.105Z",
+    "finished_at": "2026-11-13T20:21:39.011Z"
+  },
+  {
+    "player_id": "83d19fc8-c4a9-4707-a879-93069256e48b",
+    "activity": "story",
+    "status": "DONE",
+    "correlation_id": "68e25686-63fd-452c-b31d-51ab644eb79d",
+    "failure_code": null,
+    "detail": "국회의사당 둘러보기 1/1곳 진행 · 60냥",
+    "selected_at": "2026-11-13T20:21:10.013Z",
+    "started_at": "2026-11-13T20:21:10.153Z",
+    "finished_at": "2026-11-13T20:21:12.832Z"
+  },
+  {
+    "player_id": "83d19fc8-c4a9-4707-a879-93069256e48b",
+    "activity": "fishing",
+    "status": "RUNNING",
+    "correlation_id": "a98715ea-75af-497f-8d73-8eccc7e62738",
+    "failure_code": null,
+    "detail": null,
+    "selected_at": "2026-11-13T20:21:41.735Z",
+    "started_at": "2026-11-13T20:21:42.790Z",
+    "finished_at": null
+  },
+  {
+    "player_id": "f9dd0e6a-41d8-42ef-8f5f-bea6b260f77f",
+    "activity": "fishing",
+    "status": "RUNNING",
+    "correlation_id": "3a97c7b8-4d0c-4013-98e4-ce3a635f3d6e",
+    "failure_code": null,
+    "detail": null,
+    "selected_at": "2026-11-13T20:21:43.288Z",
+    "started_at": "2026-11-13T20:21:43.412Z",
+    "finished_at": null
+  },
+  {
+    "player_id": "ac77aeca-6c5d-4e17-9e1e-fde7776a741a",
+    "activity": "fishing",
+    "status": "RUNNING",
+    "correlation_id": "0bf7c45b-79aa-4bfc-a317-682779157144",
+    "failure_code": null,
+    "detail": null,
+    "selected_at": "2026-11-13T20:21:56.581Z",
+    "started_at": "2026-11-13T20:21:56.683Z",
+    "finished_at": null
+  }
+]

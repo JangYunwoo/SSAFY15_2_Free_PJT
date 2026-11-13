@@ -1,0 +1,153 @@
+{
+  "at": "2026-11-13T20:21:09.228Z",
+  "ids": [
+    "f5d6b958-f185-461d-8e94-748056c9df0f",
+    "83d19fc8-c4a9-4707-a879-93069256e48b",
+    "ac77aeca-6c5d-4e17-9e1e-fde7776a741a",
+    "f9dd0e6a-41d8-42ef-8f5f-bea6b260f77f"
+  ],
+  "room": {
+    "id": "df830545-6fc9-4cc2-8b0e-3558a9d20049",
+    "size": 2,
+    "phase": "finished",
+    "teams": [
+      2,
+      2
+    ],
+    "count": 4,
+    "name": "실제 AI 3명 격리 검증",
+    "capacity": 4,
+    "cohort": {
+      "owner": "f5d6b958-f185-461d-8e94-748056c9df0f",
+      "ready": true,
+      "agents": [
+        "f9dd0e6a-41d8-42ef-8f5f-bea6b260f77f",
+        "83d19fc8-c4a9-4707-a879-93069256e48b",
+        "ac77aeca-6c5d-4e17-9e1e-fde7776a741a"
+      ],
+      "requestId": "8f07c9e2-0f04-421d-b991-255292b1a4fd"
+    },
+    "you": "f5d6b958-f185-461d-8e94-748056c9df0f",
+    "host": "f5d6b958-f185-461d-8e94-748056c9df0f",
+    "rosterVersion": 4,
+    "eventId": 7,
+    "fillIn": null,
+    "countdown": 0,
+    "remaining": 190.773,
+    "elapsed": 49.227,
+    "seed": 873751,
+    "legs": [
+      32,
+      63
+    ],
+    "players": [
+      {
+        "id": "f5d6b958-f185-461d-8e94-748056c9df0f",
+        "name": "계단검증0",
+        "team": 0,
+        "leg": 0,
+        "connected": true,
+        "bot": false,
+        "agent": false,
+        "acceptedSteps": 32,
+        "left": false
+      },
+      {
+        "id": "83d19fc8-c4a9-4707-a879-93069256e48b",
+        "name": "계단검증1",
+        "team": 1,
+        "leg": 0,
+        "connected": true,
+        "bot": false,
+        "agent": true,
+        "acceptedSteps": 32,
+        "left": false
+      },
+      {
+        "id": "ac77aeca-6c5d-4e17-9e1e-fde7776a741a",
+        "name": "계단검증2",
+        "team": 0,
+        "leg": 1,
+        "connected": true,
+        "bot": false,
+        "agent": true,
+        "acceptedSteps": 31,
+        "left": false
+      },
+      {
+        "id": "f9dd0e6a-41d8-42ef-8f5f-bea6b260f77f",
+        "name": "계단검증3",
+        "team": 1,
+        "leg": 1,
+        "connected": true,
+        "bot": false,
+        "agent": true,
+        "acceptedSteps": 31,
+        "left": false
+      }
+    ],
+    "race": [
+      {
+        "floor": 63,
+        "leg": 1,
+        "done": true,
+        "time": 49.163,
+        "baton": 0
+      },
+      {
+        "floor": 63,
+        "leg": 1,
+        "done": true,
+        "time": 46.783,
+        "baton": 0
+      }
+    ],
+    "winner": 1,
+    "results": [
+      {
+        "player": "f5d6b958-f185-461d-8e94-748056c9df0f",
+        "name": "계단검증0",
+        "team": 0,
+        "leg": 0,
+        "won": false,
+        "bot": false,
+        "agent": false,
+        "acceptedSteps": 32,
+        "coins": 50
+      },
+      {
+        "player": "83d19fc8-c4a9-4707-a879-93069256e48b",
+        "name": "계단검증1",
+        "team": 1,
+        "leg": 0,
+        "won": true,
+        "bot": false,
+        "agent": true,
+        "acceptedSteps": 32,
+        "coins": 150
+      },
+      {
+        "player": "ac77aeca-6c5d-4e17-9e1e-fde7776a741a",
+        "name": "계단검증2",
+        "team": 0,
+        "leg": 1,
+        "won": false,
+        "bot": false,
+        "agent": true,
+        "acceptedSteps": 31,
+        "coins": 50
+      },
+      {
+        "player": "f9dd0e6a-41d8-42ef-8f5f-bea6b260f77f",
+        "name": "계단검증3",
+        "team": 1,
+        "leg": 1,
+        "won": true,
+        "bot": false,
+        "agent": true,
+        "acceptedSteps": 31,
+        "coins": 150
+      }
+    ]
+  }
+}

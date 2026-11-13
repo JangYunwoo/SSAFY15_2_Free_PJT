@@ -41,6 +41,27 @@ test('client talks to /stairs and only sends step · start · team', () => {
   assert.deepEqual(sent, [{ t: 'step', seq: 1 }, { t: 'step', seq: 2 }, { t: 'start' }, { t: 'team' }]);
 });
 
+test('resident invitation uses one request identity and ignores late room/account changes', async () => {
+  let owner=1,resolve;const calls=[],rooms=[];
+  const client=new StairsRelayClient({epoch:()=>owner,Socket:class{},onRoom:r=>rooms.push(r),request:async(method,path,body)=>{calls.push({method,path,body});return new Promise(r=>resolve=r);}});
+  client.room={id:'old'};
+  const pending=client.inviteResidents(['a','b','c'],'same-request');
+  owner=2;resolve({id:'old',players:[]});await pending;
+  assert.equal(rooms.length,0);
+  assert.deepEqual(calls[0],{method:'POST',path:'/stairs/rooms/old/agents',body:{agents:['a','b','c'],requestId:'same-request'}});
+});
+
+test('lobby request completion re-enables controls, including empty results and errors; stale completion preserves new lobby',async()=>{
+  // Execute the actual method without importing the renderer/CSS in Node.
+  const source=read('../src/game/minigames/stairsRelay.js'),start=source.indexOf('  async enter(action) {'),end=source.indexOf('  // ---------- 대기실',start);
+  const enter=Function('sfx',`return ({${source.slice(start,end)}}).enter`)({click(){}});
+  const paints=[],ctx={epoch:1,busy:false,ctx:{save:{look:{}}},paintLobby(){paints.push(this.busy);}};
+  await enter.call(ctx,async()=>[]);assert.deepEqual(paints,[false]);assert.equal(ctx.busy,false);
+  await enter.call(ctx,async()=>{throw Error('retry');});assert.equal(ctx.error,'retry');assert.deepEqual(paints,[false,false]);
+  let resolve;const pending=enter.call(ctx,()=>new Promise(r=>resolve=r));ctx.epoch=2;ctx.busy=true;resolve();await pending;
+  assert.equal(ctx.busy,true);assert.deepEqual(paints,[false,false]);
+});
+
 test('solo intro offers the relay · engine switches only from the stairs intro for signed-in players', () => {
   const stairs = read('../src/game/minigames/stairs.js'), engine = read('../src/game/engine.js'), index = read('../src/game/minigames/index.js');
   assert.match(stairs, /this\.ctx\?\.stairsRelay && this\.constructor === StairsGame|!this\.ctx\?\.stairsRelay \|\| this\.constructor !== StairsGame/);

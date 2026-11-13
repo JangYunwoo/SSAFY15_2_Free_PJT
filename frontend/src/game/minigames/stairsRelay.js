@@ -45,6 +45,7 @@ export class StairsRelayGame extends StairsGame {
   start() { void this.openLobby(); }
   async openLobby() {
     const epoch = this.epoch = (this.epoch || 0) + 1;
+    this.busy=false;
     this.state = 'lobby'; this.snapshot = null; this.error = ''; this.status = 'off'; this.signature = ''; this.raceSeed = null; this.rooms = null;
     this.clearRace(); countdown(null);
     this.setupHud(); miniHud({ title: i18n.t('miniTitle_stairsrelay'), showTimer: false, maxHearts: 0, score: 0, combo: '', hint: i18n.t('miniHint_stairsrelay') });
@@ -64,7 +65,8 @@ export class StairsRelayGame extends StairsGame {
   }
   async enter(action) {
     if (this.busy) return; this.busy = true; this.error = ''; sfx.click();
-    try { await action({ look: this.ctx.save.look }); } catch (e) { this.error = e.message; this.paintLobby(true); } finally { this.busy = false; }
+    const epoch=this.epoch;
+    try { await action({ look: this.ctx.save.look }); } catch (e) { if(epoch===this.epoch)this.error=e.message; } finally { if(epoch===this.epoch){this.busy=false;this.paintLobby(true);} }
   }
 
   // ---------- 대기실 ----------
@@ -118,14 +120,38 @@ export class StairsRelayGame extends StairsGame {
       col.append(ol); cols.append(col);
     });
     panel.append(cols);
+    if (room.cohort) panel.append(node('p', room.cohort.ready ? 'AI 주민 세 명이 접속했어요.' : '초대한 AI 주민 세 명의 접속을 기다리고 있어요.', 'sr-note'));
+    else if (room.host === room.you && room.size === 2 && room.players.filter(p=>!p.left).length === 1) this.paintResidents(panel, room);
     panel.append(node('p', wait != null ? t('miniStairsRelayStartIn', { seconds: wait }) : t('miniStairsRelayStartWhenOneMore'), 'sr-wait'));
     const row = node('div', '', 'btn-row');
     const swap = node('button', t('miniStairsRelaySwitchTeam'), 'btn'); swap.disabled = this.status !== 'online'; swap.onclick = () => { sfx.click(); this.client.switchTeam(); }; row.append(swap);
-    if (room.host === room.you) { const go = node('button', t('miniStairsRelayStartNow'), 'btn green'); go.disabled = this.status !== 'online'; go.onclick = () => { sfx.click(); this.client.start(); }; row.append(go); }
+    if (room.host === room.you) { const go = node('button', t('miniStairsRelayStartNow'), 'btn green'); go.disabled = this.status !== 'online' || room.cohort && !room.cohort.ready; go.onclick = () => { sfx.click(); this.client.start(); }; row.append(go); }
     const leave = node('button', t('miniStairsRelayLeaveRoom'), 'btn'); leave.onclick = () => void this.openLobby(); row.append(leave);
     panel.append(row);
     if (room.players.filter((p) => !p.left).length < 2) panel.append(node('p', t('miniStairsRelayPracticeNote'), 'sr-note'));
     panel.append(node('p', this.status === 'online' ? t('miniStairsRelayLobbyNote') : t('miniStairsRelayConnectingServer'), 'sr-note'));
+  }
+
+  paintResidents(panel, room) {
+    const refresh = node('button', '가까운 AI 주민 찾기', 'btn');
+    refresh.disabled = this.busy;
+    refresh.onclick = () => this.enter(async () => {
+      const epoch=this.epoch, id=room.id, residents=await this.client.residents();
+      if(this.epoch!==epoch || this.snapshot?.id!==id)return;
+      this.residentRoom=id;this.residents=residents;this.residentSelection=new Set();this.residentRequest=null;this.paintLobby(true);
+    });
+    panel.append(refresh);
+    if(this.residentRoom!==room.id || !this.residents)return;
+    panel.append(node('p', this.residents.length < 3 ? '가까운 AI 주민이 세 명 필요해요. 진행 중인 동행은 먼저 종료해 주세요.' : '함께할 AI 주민 세 명을 선택해 주세요.', 'sr-note'));
+    const field=node('fieldset');field.append(node('legend','AI 주민 초대'));
+    for(const resident of this.residents){
+      const label=node('label'), check=node('input');check.type='checkbox';check.checked=this.residentSelection.has(resident.playerId);
+      check.onchange=()=>{if(check.checked)this.residentSelection.add(resident.playerId);else this.residentSelection.delete(resident.playerId);this.residentRequest=null;this.paintLobby(true);};
+      label.append(check,document.createTextNode(resident.name));field.append(label);
+    }
+    const invite=node('button','선택한 세 명 초대','btn green');invite.disabled=this.busy || this.residentSelection.size!==3 || this.status!=='online';
+    invite.onclick=()=>this.enter(async()=>{this.residentRequest??=crypto.randomUUID();await this.client.inviteResidents([...this.residentSelection],this.residentRequest);});
+    field.append(invite);panel.append(field);
   }
 
   // ---------- 서버 상태 받기 ----------

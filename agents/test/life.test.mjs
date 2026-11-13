@@ -12,6 +12,19 @@ const grid = WalkGrid.load(join(ROOT, 'data', 'walkgrid.json'));
 const cards = loadCards(join(ROOT, 'cards'));
 const daesan = cards.find((c) => c.loginId === 'daesan01');
 
+test('stairs body task preserves interrupted work identity and resume data; stale room queues are not restored',async()=>{
+  const {life}=world(daesan);life.wander.place='world';life.stairs={blocked:false};
+  assert.equal(life.forceStairs('room-a'),true);assert.equal(life.forceStairs('room-b'),false);
+  const game=life.agenda.peek('minigame');assert.deepEqual(game.resources,['body']);assert.equal(game.interruptible,false);
+  assert.equal(life.forceInteraction('conversation'),false);
+  life.tracked=async(_activity,_source,run)=>run();
+  life.perform=async()=>({cancelled:'PREEMPTED',resume:{target:'old-target',actionKey:'same-game-key'}});
+  await life.execute({kind:'explore',priority:6,interruptible:true,key:'original-work',args:{},source:'rule'});
+  const resumed=life.agenda.peek('explore');assert.equal(resumed.key,'original-work');assert.equal(resumed.args.resume.actionKey,'same-game-key');
+  const saved=life.snapshot();const other=world(daesan).life;other.restore(saved);
+  assert.equal(other.agenda.queue.some(t=>t.args?.stairsRoom),false);
+});
+
 test('activity trial expires while queued: no game action; live task keeps absolute deadline', async () => {
   for (const expiresAt of [99, 5100]) {
     const { life } = world(daesan);

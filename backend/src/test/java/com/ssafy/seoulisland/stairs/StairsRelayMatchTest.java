@@ -5,6 +5,24 @@ import java.util.*;
 import org.junit.jupiter.api.Test;
 
 class StairsRelayMatchTest {
+    @Test void expiredFullCohortCannotEscapeAdmissionDeadlineByAutoOrManualStart(){
+        var r=room(2);UUID owner=add(r,"owner",0),a=add(r,"a",1),b=add(r,"b",0),c=add(r,"c",1);
+        r.cohort=new StairsRelayMatch.Cohort(owner,UUID.randomUUID(),Map.of(a,1L,b,1L,c,1L),"session",now+1000);
+        r.fillAt=now+2000;r.tick(now+2001);assertThat(r.phase).isEqualTo("waiting");
+        assertThatThrownBy(()->r.start(owner,now+2001)).isInstanceOf(IllegalArgumentException.class);
+    }
+    @Test void cohortCannotStartWithMissingSocketsAndBotStepsAreNeverResidentInputs(){
+        StairsRelayMatch r=room(2);UUID owner=add(r,"owner",0),a=add(r,"a",1),b=add(r,"b",0),c=add(r,"c",1);
+        r.cohort=new StairsRelayMatch.Cohort(owner,UUID.randomUUID(),Map.of(a,1L,b,1L,c,1L),"session",now+45_000);
+        r.detach(c,r.players.get(c).socket,now);
+        assertThatThrownBy(()->r.start(owner,now)).isInstanceOf(IllegalArgumentException.class);
+        r.tick(now+21_000);assertThat(r.phase).isEqualTo("waiting");
+        r.attach(c,"back",now);toPlaying(r);
+        assertThat(r.step(a,1,now+100)).isTrue();assertThat(r.players.get(a).acceptedSteps).isEqualTo(1);
+        assertThat(r.step(a,1,now+200)).isFalse();assertThat(r.players.get(a).acceptedSteps).isEqualTo(1);
+        r.leave(c,now);assertThat(r.cohortFailure).isNotNull();
+        int before=r.players.get(c).acceptedSteps;r.tick(now+100_000);assertThat(r.players.get(c).acceptedSteps).isEqualTo(before);
+    }
     long now=1000;
     StairsRelayMatch room(int size){return new StairsRelayMatch("테스트 계단",size,now,new Random(42));}
     UUID add(StairsRelayMatch r,String name,int team){UUID id=UUID.randomUUID();r.join(id,name,null,team,now);r.attach(id,"s-"+id,now);now+=10;return id;}

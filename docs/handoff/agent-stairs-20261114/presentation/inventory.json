@@ -1,0 +1,49 @@
+{
+  "requestedOriginal": "C:/Users/SSAFY/Downloads/동글서울_발표장표_텍스트구성.html",
+  "requestedOriginalExists": false,
+  "candidates": [
+    {
+      "file": "candidates/dongle-seoul-presentation.html",
+      "originalUnmodified": true,
+      "confirmedRequestedOriginal": false,
+      "size": 29286,
+      "sha256": "519a17f4238d70b9364fe14eb30b6d78f2247ad6861dfb26ba6b9c6ff9ed1c15",
+      "sections": 24,
+      "references": []
+    },
+    {
+      "file": "candidates/동글서울_최종_스타일.html",
+      "originalUnmodified": true,
+      "confirmedRequestedOriginal": false,
+      "size": 10073171,
+      "sha256": "c15b5687b1897aa8c0c1a08855b63f2513496809a15348a855dbf9a4aa8b661c",
+      "sections": 22,
+      "references": [
+        {
+          "reference": "https://fonts.googleapis.com",
+          "external": true,
+          "existsLocally": null,
+          "copied": false
+        },
+        {
+          "reference": "https://fonts.gstatic.com",
+          "external": true,
+          "existsLocally": null,
+          "copied": false
+        },
+        {
+          "reference": "https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap",
+          "external": true,
+          "existsLocally": null,
+          "copied": false
+        },
+        {
+          "reference": "trailer.mp4",
+          "external": false,
+          "existsLocally": false,
+          "copied": false
+        }
+      ]
+    }
+  ]
+}

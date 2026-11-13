@@ -23,11 +23,14 @@ final class StairsRelayMatch {
     final int[] legEnds; // 구간 끝 층 (누적) · 3명: 21 · 42 · 63
     final Team[] teams={new Team(),new Team()};
     UUID host; String phase="waiting"; long fillAt,startsAt,endsAt,finishedAt,firstDoneAt,lastTick; int seed,humansAtStart,rosterVersion,eventId,winner=-1;
+    record Cohort(UUID owner,UUID request,Map<UUID,Long> agents,String ownerConnection,long deadline){}
+    Cohort cohort;String cohortFailure;
+    boolean cohortReady(){return cohort==null || active().size()==4 && active().stream().allMatch(p->p.socket!=null && !p.bot && (p.id.equals(cohort.owner()) || cohort.agents().containsKey(p.id)));}
     List<Map<String,Object>> results=List.of(); boolean settled; // settled: 보상을 한 번 줬는지 (StairsRelayResults)
 
     static final class Player {
         final UUID id; final String name; final JsonNode look; int team, leg=-1; long joinedAt;
-        String socket; boolean left,bot; long detachedAt,seq=-1; final ArrayDeque<Long> recent=new ArrayDeque<>();
+        String socket; boolean left,bot,agent; int acceptedSteps; long detachedAt,seq=-1; final ArrayDeque<Long> recent=new ArrayDeque<>();
         Player(UUID id,String name,JsonNode look,int team,long now){this.id=id;this.name=name;this.look=look;this.team=team;joinedAt=detachedAt=now;}
     }
     /** 팀 진행: floor = 지금 층 · leg = 지금 달리는 구간 · batonUntil 까지는 다음 주자가 바통을 받는 중 · 봇 주자는 nextBotAt 마다 한 칸 */
@@ -75,6 +78,8 @@ final class StairsRelayMatch {
     synchronized void start(UUID id,long now){require(id.equals(host),"방장만 출발시킬 수 있어요");require(phase.equals("waiting"),"이미 출발한 판이에요");begin(now);}
     /** 출발: 팀마다 들어온 순서대로 1구간 · 2구간 · 3구간 (남는 구간은 봇) */
     void begin(long now){
+        require(cohort==null || cohortFailure==null && now<=cohort.deadline(),"AI 주민 초대가 종료됐어요");
+        require(cohortReady(),"초대한 AI 주민 세 명의 접속을 기다리고 있어요");
         List<Player> list=active();if(list.isEmpty())return;
         for(int t=0;t<2;t++){List<Player> mates=new ArrayList<>(team(t));mates.sort(Comparator.comparingLong(p->p.joinedAt));for(int i=0;i<mates.size();i++)mates.get(i).leg=i;}
         humansAtStart=list.size();seed=random.nextInt(1_000_000);
@@ -87,6 +92,7 @@ final class StairsRelayMatch {
     synchronized void detach(UUID id,String socket,long now){Player p=players.get(id);if(p!=null&&Objects.equals(p.socket,socket)){p.socket=null;p.detachedAt=now;}}
     synchronized void leave(UUID id,long now){
         Player p=players.get(id);if(p==null||p.left)return;p.left=true;p.socket=null;if(p.leg>=0)p.bot=true;
+        if(cohort!=null && !phase.equals("finished"))cohortFailure="공동 경기 참가자가 나갔어요";
         if(id.equals(host))host=active().stream().map(q->q.id).findFirst().orElse(null);
         roster(now);
         if(!phase.equals("waiting")&&!phase.equals("finished")&&players.values().stream().noneMatch(q->!q.left&&!q.bot))finish(now);
@@ -105,7 +111,7 @@ final class StairsRelayMatch {
         p.seq=seq;
         while(!p.recent.isEmpty()&&now-p.recent.peekFirst()>=1000)p.recent.pollFirst();
         if(p.recent.size()>=MAX_STEPS)return false;
-        p.recent.addLast(now);advance(p.team,now);return true;
+        p.recent.addLast(now);p.acceptedSteps++;advance(p.team,now);return true;
     }
     void advance(int t,long now){
         Team tm=teams[t];if(tm.done)return;tm.floor++;
@@ -117,8 +123,9 @@ final class StairsRelayMatch {
     // ---------- 진행 ----------
     synchronized void tick(long now){
         if(phase.equals("waiting")){
+            if(cohort!=null && (cohortFailure!=null || now>cohort.deadline()))return;
             for(Player p:List.copyOf(players.values()))if(!p.left&&p.socket==null&&now-p.detachedAt>ROOM.path("waitingLeaveSeconds").asLong()*1000)leave(p.id,now);
-            if(fillAt>0&&now>=fillAt)begin(now);
+            if(fillAt>0&&now>=fillAt&&cohortReady())begin(now);
             lastTick=now;return;
         }
         if(phase.equals("finished"))return;
@@ -146,7 +153,7 @@ final class StairsRelayMatch {
         List<Map<String,Object>> out=new ArrayList<>();
         for(Player p:players.values()){
             if(p.leg<0)continue;boolean won=p.team==winner,earned=paid&&!p.bot&&!p.left;
-            Map<String,Object> row=new LinkedHashMap<>();row.put("player",p.id);row.put("name",p.name);row.put("team",p.team);row.put("leg",p.leg);row.put("won",won);row.put("bot",p.bot);
+            Map<String,Object> row=new LinkedHashMap<>();row.put("player",p.id);row.put("name",p.name);row.put("team",p.team);row.put("leg",p.leg);row.put("won",won);row.put("bot",p.bot);row.put("agent",p.agent);row.put("acceptedSteps",p.acceptedSteps);
             row.put("coins",earned?(won?REWARDS.path("win").asLong():REWARDS.path("lose").asLong()):0L);out.add(row);
         }
         results=List.copyOf(out);
@@ -156,13 +163,14 @@ final class StairsRelayMatch {
     synchronized Map<String,Object> summary(){return Map.of("id",id,"name",name,"size",size,"capacity",capacity,"count",active().size(),"phase",phase,"teams",List.of(team(0).size(),team(1).size()));}
     synchronized Map<String,Object> view(UUID who,long now,boolean full){
         member(who);Map<String,Object> r=new LinkedHashMap<>(summary());
+        if(cohort!=null)r.put("cohort",Map.of("owner",cohort.owner(),"agents",cohort.agents().keySet(),"ready",cohortReady(),"requestId",cohort.request()));
         r.put("you",who);r.put("host",host);r.put("rosterVersion",rosterVersion);r.put("eventId",eventId);
         r.put("fillIn",phase.equals("waiting")&&fillAt>0?Math.max(0,(fillAt-now)/1000.0):null);
         r.put("countdown",phase.equals("countdown")?Math.max(0,(startsAt-now)/1000.0):0);
         r.put("remaining",phase.equals("waiting")?RULES.path("duration").asDouble():Math.max(0,(endsAt-Math.max(startsAt,now))/1000.0));
         r.put("elapsed",phase.equals("playing")||phase.equals("finished")?Math.max(0,((phase.equals("finished")?finishedAt:now)-startsAt)/1000.0):0);
         r.put("seed",phase.equals("waiting")?null:seed);r.put("legs",Arrays.stream(legEnds).boxed().toList());
-        r.put("players",players.values().stream().filter(p->!p.left||p.leg>=0).map(p->{Map<String,Object> row=new LinkedHashMap<>();row.put("id",p.id);row.put("name",p.name);row.put("team",p.team);row.put("leg",p.leg);row.put("connected",p.socket!=null);row.put("bot",p.bot);row.put("left",p.left);if(full)row.put("look",p.look);return row;}).toList());
+        r.put("players",players.values().stream().filter(p->!p.left||p.leg>=0).map(p->{Map<String,Object> row=new LinkedHashMap<>();row.put("id",p.id);row.put("name",p.name);row.put("team",p.team);row.put("leg",p.leg);row.put("connected",p.socket!=null);row.put("bot",p.bot);row.put("agent",p.agent);row.put("acceptedSteps",p.acceptedSteps);row.put("left",p.left);if(full)row.put("look",p.look);return row;}).toList());
         r.put("race",Arrays.stream(teams).map(tm->{Map<String,Object> row=new LinkedHashMap<>();row.put("floor",tm.floor);row.put("leg",tm.leg);row.put("done",tm.done);row.put("time",tm.done?tm.finishT:null);row.put("baton",Math.max(0,(tm.batonUntil-now)/1000.0));return row;}).toList());
         if(phase.equals("finished")){r.put("winner",winner);r.put("results",results);}
         return r;

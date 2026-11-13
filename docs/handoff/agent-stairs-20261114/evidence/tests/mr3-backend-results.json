@@ -1,0 +1,145 @@
+{
+  "scope": "com.ssafy.seoulisland.stairs.*",
+  "results": [
+    {
+      "name": "com.ssafy.seoulisland.stairs.StairsAgentCohortsTest",
+      "tests": "4",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.262",
+      "timestamp": "2026-11-13T20:27:49.644Z",
+      "cases": [
+        {
+          "name": "staleCommandCannotCancelCurrentReservationButLeaseChangeClosesIt()",
+          "time": "0.205",
+          "status": "passed"
+        },
+        {
+          "name": "expiredInvitationAndSecondRoomAndBlockedRelationAreRejected()",
+          "time": "0.016",
+          "status": "passed"
+        },
+        {
+          "name": "rejectsDuplicatesNormalPlayersAndOrdinaryJoinBypass()",
+          "time": "0.008",
+          "status": "passed"
+        },
+        {
+          "name": "invitationIsIdempotentAndReservesThreeAuthenticatedAccounts()",
+          "time": "0.026",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "name": "com.ssafy.seoulisland.stairs.StairsPlaygroundTest",
+      "tests": "1",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "1",
+      "time": "0.0",
+      "timestamp": "2026-11-13T20:27:49.924Z",
+      "cases": [
+        {
+          "name": "ownedRealRunnerFixture()",
+          "time": "0.0",
+          "status": "skipped"
+        }
+      ]
+    },
+    {
+      "name": "com.ssafy.seoulisland.stairs.StairsRelayMatchTest",
+      "tests": "11",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.028",
+      "timestamp": "2026-11-13T20:27:49.926Z",
+      "cases": [
+        {
+          "name": "expiredFullCohortCannotEscapeAdmissionDeadlineByAutoOrManualStart()",
+          "time": "0.001",
+          "status": "passed"
+        },
+        {
+          "name": "cohortCannotStartWithMissingSocketsAndBotStepsAreNeverResidentInputs()",
+          "time": "0.004",
+          "status": "passed"
+        },
+        {
+          "name": "viewShowsRaceForEveryone()",
+          "time": "0.001",
+          "status": "passed"
+        },
+        {
+          "name": "legsSplitSixtyThreeFloors()",
+          "time": "0.005",
+          "status": "passed"
+        },
+        {
+          "name": "onlyTheCurrentRunnerMayStepAndBatonPausesTheNextOne()",
+          "time": "0.001",
+          "status": "passed"
+        },
+        {
+          "name": "firstTeamToTopWinsAndHumansInTwoPlayerGamesEarnCoins()",
+          "time": "0.004",
+          "status": "passed"
+        },
+        {
+          "name": "soloWithBotsIsPracticeWithoutCoins()",
+          "time": "0.004",
+          "status": "passed"
+        },
+        {
+          "name": "disconnectedRunnerIsReplacedByBotAndLeavingEndsAllHumanGame()",
+          "time": "0.003",
+          "status": "passed"
+        },
+        {
+          "name": "teamsFillEvenlyAndPlayersCanPickOrSwitch()",
+          "time": "0.002",
+          "status": "passed"
+        },
+        {
+          "name": "legsGoInJoinOrderAndBotsRunEmptyLegs()",
+          "time": "0.001",
+          "status": "passed"
+        },
+        {
+          "name": "tooManyStepsPerSecondAreDropped()",
+          "time": "0.0",
+          "status": "passed"
+        }
+      ]
+    },
+    {
+      "name": "com.ssafy.seoulisland.stairs.StairsRelayResultsTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0",
+      "time": "0.3",
+      "timestamp": "2026-11-13T20:30:09.513Z",
+      "cases": [
+        {
+          "name": "exhaustedCapCreatesNoCoinTransaction()",
+          "time": "0.145",
+          "status": "passed"
+        },
+        {
+          "name": "cappedRewardUpdatesBalanceAndLedgerExactlyOnce()",
+          "time": "0.133",
+          "status": "passed"
+        },
+        {
+          "name": "missingPlayerFailsWithoutPayingOrCommittingOperation()",
+          "time": "0.019",
+          "status": "passed"
+        }
+      ]
+    }
+  ],
+  "rawSystemOutputExcluded": true
+}

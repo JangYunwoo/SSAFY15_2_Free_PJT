@@ -1,0 +1,42 @@
+{
+  "mergeRequests": [
+    {
+      "iid": 2184,
+      "state": "merged",
+      "source_branch": "feat/agent-common-chat-v2",
+      "target_branch": "develop",
+      "sha": "f95dbdb71bcbe910a244255af579c2eefd53b16d",
+      "merge_commit_sha": "c1bd7a66c88e45e12d5c2ff1843dbbd77d078e1b",
+      "merged_at": "2026-11-14T04:21:53.870+09:00",
+      "web_url": "https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/2184",
+      "head_pipeline": {
+        "id": 296583,
+        "sha": "f95dbdb71bcbe910a244255af579c2eefd53b16d",
+        "status": "success",
+        "web_url": "https://lab.ssafy.com/s15-final/S15P31B206/-/pipelines/296583"
+      }
+    },
+    {
+      "iid": 2186,
+      "state": "merged",
+      "source_branch": "feat/agent-conversation-pause",
+      "target_branch": "develop",
+      "sha": "4c3824824b36e82074fe06ecbb8c4d0ec5f01cbf",
+      "merge_commit_sha": "3df47ec8f72b1476cbf58cd926b1042255024514",
+      "merged_at": "2026-11-14T04:58:12.967+09:00",
+      "web_url": "https://lab.ssafy.com/s15-final/S15P31B206/-/merge_requests/2186",
+      "head_pipeline": {
+        "id": 296614,
+        "sha": "4c3824824b36e82074fe06ecbb8c4d0ec5f01cbf",
+        "status": "success",
+        "web_url": "https://lab.ssafy.com/s15-final/S15P31B206/-/pipelines/296614"
+      }
+    }
+  ],
+  "stairsBranchMergeRequests": [],
+  "develop": "3df47ec8f72b1476cbf58cd926b1042255024514",
+  "master": "ac14615027bbd3f05052aa8040d5535a69de0d37",
+  "bothMergedCommitsInDevelop": true,
+  "bothMergedCommitsInMaster": false,
+  "deploymentChecked": false
+}
