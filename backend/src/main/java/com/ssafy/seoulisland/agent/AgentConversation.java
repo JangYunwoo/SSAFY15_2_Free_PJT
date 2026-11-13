@@ -39,6 +39,8 @@ public class AgentConversation {
         boolean destinationQuestion,confirmFollow;
         boolean vehicleRoleQuestion;
         String vehicleRole;
+        boolean homeQuestion;
+        UUID homeOwner;
         long questionAt;
         List<String> recent=new ArrayList<>();
         LinkedHashMap<UUID,Map<String,Object>> replies=new LinkedHashMap<>();
@@ -164,11 +166,14 @@ public class AgentConversation {
             boolean grounded=knowledge.supports(body);
             boolean commandsEnabled=interactions.enabled();
             boolean confirmFollow,destinationQuestion;
-            boolean vehicleRoleQuestion;String pendingVehicleRole;
-            synchronized(this){current(me,s,pair);boolean fresh=System.currentTimeMillis()-s.questionAt<30_000;confirmFollow=fresh && s.confirmFollow;destinationQuestion=fresh && s.destinationQuestion;vehicleRoleQuestion=fresh && s.vehicleRoleQuestion;pendingVehicleRole=fresh?s.vehicleRole:null;s.confirmFollow=false;s.destinationQuestion=false;s.vehicleRoleQuestion=false;s.vehicleRole=null;}
+            boolean vehicleRoleQuestion,homeQuestion;String pendingVehicleRole;UUID homeOwner;
+            synchronized(this){current(me,s,pair);boolean fresh=System.currentTimeMillis()-s.questionAt<30_000;confirmFollow=fresh && s.confirmFollow;destinationQuestion=fresh && s.destinationQuestion;vehicleRoleQuestion=fresh && s.vehicleRoleQuestion;pendingVehicleRole=fresh?s.vehicleRole:null;homeQuestion=fresh && s.homeQuestion;homeOwner=fresh?s.homeOwner:null;s.confirmFollow=false;s.destinationQuestion=false;s.vehicleRoleQuestion=false;s.vehicleRole=null;s.homeQuestion=false;s.homeOwner=null;}
             boolean confirmed=commandsEnabled && confirmFollow && body.matches("(?:응|그래|좋아|맞아|네|예)[.!?~]*");
+            // A new unambiguous server-known destination replaces a pending house clarification.
+            if(commandsEnabled && homeQuestion && interactions.destination(AgentConversationIntent.vehicleDestination(body))!=null){homeQuestion=false;homeOwner=null;destinationQuestion=true;}
             if(confirmed)meaning=new AgentConversationIntent.Meaning("FOLLOW","companion","follow","REQUESTED");
             if(commandsEnabled && destinationQuestion && !grounded && meaning.intent().equals("CHAT"))meaning=new AgentConversationIntent.Meaning("DESTINATION","companion","travel","NEEDS_CONFIRMATION");
+            if(commandsEnabled && !grounded && (AgentInteractionHomes.request(body) || homeQuestion && Set.of("CHAT","DESTINATION").contains(meaning.intent())))meaning=new AgentConversationIntent.Meaning("DESTINATION","companion","home","REQUESTED");
             String answeredRole=commandsEnabled && vehicleRoleQuestion?AgentConversationIntent.vehicleRoleAnswer(body):null;
             boolean vehicleFollowup=commandsEnabled && pendingVehicleRole!=null && !grounded && Set.of("CHAT","DESTINATION").contains(meaning.intent());
             if(answeredRole!=null || vehicleFollowup)meaning=new AgentConversationIntent.Meaning("VEHICLE",answeredRole!=null?answeredRole:pendingVehicleRole,"ride","REQUESTED");
@@ -216,18 +221,29 @@ public class AgentConversation {
                 synchronized(this){current(me,s,pair);s.processed.add(request.requestId());s.confirmFollow=false;}
                 if(meaning.intent().equals("CANCEL"))interaction=interactions.cancel(me,s.agent,()->current(me,s,validate(me,s.agent)));
                 else if(meaning.intent().equals("VEHICLE")){
-                    String role=meaning.role();var destination="user_passenger".equals(role)?interactions.destination(AgentConversationIntent.vehicleDestination(body)):null;
+                    String role=meaning.role(),location=AgentConversationIntent.vehicleDestination(body);
+                    boolean home="user_passenger".equals(role) && (AgentInteractionHomes.phrase(location) || homeQuestion);
+                    var house=home?interactions.resolveHome(me,s.agent,location,homeOwner):null;
+                    var destination="user_passenger".equals(role)?(house==null?interactions.destination(location):house.home()==null?null:interactions.homeDestination(house.home())):null;
                     if(!Set.of("user_passenger","agent_passenger").contains(role)){
                         reply=polite?"누가 운전할까요?":"누가 운전할까?";
                         synchronized(this){current(me,s,pair);s.vehicleRoleQuestion=true;s.questionAt=System.currentTimeMillis();}
                         meaning=new AgentConversationIntent.Meaning("CLARIFY","none","ride","NEEDS_CONFIRMATION");
                     }else if("user_passenger".equals(role) && destination==null){
-                        reply=polite?"어디로 갈까요?":"어디로 갈까?";
-                        synchronized(this){current(me,s,pair);s.vehicleRole=role;s.questionAt=System.currentTimeMillis();}
-                        meaning=new AgentConversationIntent.Meaning("CLARIFY",role,"ride","NEEDS_CONFIRMATION");
+                        reply=house==null?(polite?"어디로 갈까요?":"어디로 갈까?"):house.reply();
+                        synchronized(this){current(me,s,pair);if(house==null || house.state().equals("NEEDS_CONFIRMATION")){s.vehicleRole=role;s.homeQuestion=house!=null;s.homeOwner=house==null?null:house.owner();s.questionAt=System.currentTimeMillis();}}
+                        meaning=new AgentConversationIntent.Meaning("CLARIFY",role,"ride",house==null?"NEEDS_CONFIRMATION":house.state());
                     }else interaction=interactions.proposeVehicle(me,s.agent,s.id,request.requestId(),pair[0],pair[1],destination,role,()->current(me,s,validate(me,s.agent)));
                 }
                 else{
+                    boolean home=AgentInteractionHomes.request(body) || homeQuestion && meaning.intent().equals("DESTINATION");
+                    if(home){
+                        var house=interactions.resolveHome(me,s.agent,body,homeOwner);
+                        if(house.home()==null){
+                            reply=house.reply();meaning=new AgentConversationIntent.Meaning("CLARIFY","companion","home",house.state());
+                            synchronized(this){current(me,s,pair);s.homeQuestion=house.state().equals("NEEDS_CONFIRMATION");s.homeOwner=house.owner();s.questionAt=System.currentTimeMillis();}
+                        }else interaction=interactions.proposeHome(me,s.agent,s.id,request.requestId(),pair[0],pair[1],house.home(),()->current(me,s,validate(me,s.agent)));
+                    }else{
                     Map<String,Object> destination=meaning.intent().equals("DESTINATION")?interactions.destination(body):null;
                     if(meaning.intent().equals("DESTINATION") && destination==null){
                         reply=polite?"어느 장소로 갈까요?":"어느 장소로 갈까?";
@@ -236,6 +252,7 @@ public class AgentConversation {
                     }else{
                         interaction=interactions.propose(me,s.agent,s.id,request.requestId(),pair[0],pair[1],destination,()->current(me,s,validate(me,s.agent)));
                         synchronized(this){current(me,s,pair);s.destinationQuestion=false;}
+                    }
                     }
                 }
                 if(interaction!=null){reply=interaction.get("reply").toString();meaning=new AgentConversationIntent.Meaning(meaning.intent(),meaning.intent().equals("VEHICLE")?meaning.role():"companion",meaning.intent().equals("VEHICLE")?"ride":"follow",interaction.get("state").toString());}

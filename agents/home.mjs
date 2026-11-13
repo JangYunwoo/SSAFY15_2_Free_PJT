@@ -78,9 +78,13 @@ export class Home {
   /** 집 안에서 꺼졌으면(재시작) 먼저 나간다 — 서버 기록이 남아 있으면 다음 입장이 꼬이지 않게 */
   async recover() {
     const r = await this.api('GET', '/api/v1/me/space-presence').catch(() => null);
+    if(!r?.ok)throw new Error('SPACE_RECOVERY_UNCONFIRMED');
     const spaceId = r?.ok ? r.json?.spaceId : null;
     if (!spaceId) return null;
-    await this.api('POST', `/api/v1/spaces/${encodeURIComponent(spaceId)}/exit`).catch(() => null);
+    const exit=await this.api('POST', `/api/v1/spaces/${encodeURIComponent(spaceId)}/exit`).catch(() => null);
+    if(!exit?.ok)throw new Error('SPACE_RECOVERY_UNCONFIRMED');
+    const check=await this.api('GET','/api/v1/me/space-presence').catch(()=>null);
+    if(!check?.ok || check.json?.spaceId)throw new Error('SPACE_RECOVERY_UNCONFIRMED');
     this.log('재시작: 들어가 있던 집에서 나옴');
     return spaceId;
   }

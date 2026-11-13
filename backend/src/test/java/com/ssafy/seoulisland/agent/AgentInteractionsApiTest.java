@@ -24,6 +24,8 @@ class AgentInteractionsApiTest {
     @Value("${local.server.port}") int port;
     @Autowired JdbcTemplate jdbc;
     @Autowired AgentInteractions interactions;
+    @Autowired AgentInteractionHomes homes;
+    @Autowired AgentConversationKnowledge knowledge;
     @MockitoBean Island island;
     @MockitoBean AgentRoster roster;
     @MockitoBean NpcThinkBridge brain;
@@ -55,6 +57,7 @@ class AgentInteractionsApiTest {
         interactions.clock(Clock.systemUTC());
         when(island.conversationResidents()).thenAnswer(x->live.get()==null?List.of():live.get());
         when(island.conversationVehicles(any(),any())).thenAnswer(x->vehicleLive.get());
+        when(island.conversationVehicle(any())).thenAnswer(x->{UUID id=x.getArgument(0);return vehicleLive.get().get(id);});
         when(island.conversationAllowed(any())).thenReturn(true);when(island.conversationExchange(any(),any(),any(),any(),any())).thenReturn(true);
         when(roster.dutyOf(any())).thenReturn(new AgentRoster.Duty(true,null,"test"));
     }
@@ -161,13 +164,144 @@ class AgentInteractionsApiTest {
     }
     @Test void namedDestinationClarifiesAndCompletionRequiresBothActualPositions()throws Exception{
         User u=create(false),a=create(true);ready(u,a);String s=open(u,a);
-        assertThat(say(u,s,"우리 집 가자").body()).containsEntry("state","NEEDS_CONFIRMATION");
+        assertThat(say(u,s,"집 가자").body()).containsEntry("state","NEEDS_CONFIRMATION");
         var proposal=say(u,s,"경복궁");assertThat(proposal.status()).isEqualTo(200);UUID id=UUID.fromString(proposal.child("interaction").get("id").toString());
         assertThat(report(a,id,"START",1).body()).containsEntry("status","ACTIVE");
         assertThat(report(a,id,"DONE",1).body()).containsEntry("code","NOT_ARRIVED");
         live.set(List.of(resident(u,1,-23),resident(a,1,-23)));
         assertThat(report(a,id,"DONE",1).body()).containsEntry("status","DONE");
         assertThat(get(u,"/api/v1/agent-conversations/interactions/"+id).body().get("reply").toString()).contains("도착");
+    }
+
+    record Home(UUID asset,UUID space){}
+    Home home(User owner,String name,boolean publicEntry){
+        UUID parcel=UUID.randomUUID(),asset=UUID.randomUUID(),space=UUID.randomUUID();
+        String code="SONGPA-APT1-"+parcel.toString().substring(0,8);
+        jdbc.update("INSERT INTO property_parcels(id,parcel_code,name,district,property_type,property_class,base_price,sort_order,building_code,unit_label) VALUES (?,?,?,'송파구','STUDIO','APARTMENT',2000,2000,'SONGPA-APT1',?)",parcel,code,name,parcel.toString().substring(0,8));
+        jdbc.update("INSERT INTO owned_assets(id,asset_type,owner_player_id,lifecycle_status) VALUES (?,'PROPERTY',?,'ACTIVE')",asset,owner.id());
+        jdbc.update("INSERT INTO property_instances(owned_asset_id,parcel_id,property_type,purchase_price) VALUES (?,?,'STUDIO',2000)",asset,parcel);
+        jdbc.update("INSERT INTO space_instances(id,property_asset_id) VALUES (?,?)",space,asset);
+        if(!publicEntry)jdbc.update("UPDATE property_parcels SET property_class='WORKSHOP' WHERE id=?",parcel);
+        return new Home(asset,space);
+    }
+    void position(User u,User a,String userPlace,String agentPlace,double x,double z){
+        live.set(List.of(new Island.ConversationResident(u.id(),"m"+u.id(),"사용자",userPlace,x,z,u.login()),
+            new Island.ConversationResident(a.id(),"m"+a.id(),"시민",agentPlace,x,z,a.login())));
+        vehicleLive.set(Map.of(u.id(),vehicle(u,null,false,null,List.of()),a.id(),vehicle(a,null,false,null,List.of())));
+    }
+    void userEnters(User u,Home h){
+        var result=post(u,"/api/v1/spaces/"+h.space()+"/enter",Map.of("returnPosition",Map.of("x",124.5,"z",119.7,"ry",0)));
+        assertThat(result.status()).as(result.body().toString()).isEqualTo(200);
+    }
+    @Test void homeResolutionRequiresOwnerPermissionUniqueCurrentHomeAndTrustedDoor()throws Exception{
+        User u=create(false),a=create(true),v=create(false);ready(u,a);String session=open(u,a);
+        assertThat(say(u,session,"집 가자").body()).containsEntry("state","NEEDS_CONFIRMATION");
+        assertThat(say(u,session,"내 집").body()).containsEntry("state","UNAVAILABLE");
+        Home first=home(u,"햇살 101호",false);
+        assertThat(homes.resolve(u.id(),a.id(),"내 집",null).home()).isNull();
+        jdbc.update("UPDATE property_parcels SET property_class='APARTMENT' WHERE id=(SELECT parcel_id FROM property_instances WHERE owned_asset_id=(SELECT property_asset_id FROM space_instances WHERE id=?))",first.space());
+        var selected=homes.resolve(u.id(),a.id(),"내 집",null).home();
+        assertThat(selected).containsEntry("spaceId",first.space().toString()).containsEntry("x",124.5).containsEntry("z",119.7);
+        Home second=home(u,"햇살 102호",true);home(v,"다른 사람 집",true);
+        assertThat(homes.resolve(u.id(),a.id(),"내 집",null).state()).isEqualTo("NEEDS_CONFIRMATION");
+        assertThat(homes.resolve(u.id(),a.id(),"102호",u.id()).home()).containsEntry("spaceId",second.space().toString());
+        assertThat(homes.resolve(u.id(),a.id(),"너의 집",null).home()).isNull();
+        jdbc.update("UPDATE owned_assets SET owner_player_id=? WHERE id=?",v.id(),second.asset());
+        assertThat(homes.valid(u.id(),a.id(),selected)).isTrue();
+        assertThat(homes.resolve(u.id(),a.id(),"102호",u.id()).home()).isNull();
+        for(String text:List.of("집값 올려","내 집 가지 마","남의 집 가자","내 집 가자 그리고 구매해"))assertThat(AgentInteractionHomes.request(text)).as(text).isFalse();
+    }
+    @Test void homeVisitUsesExistingEntryAndExactRegistrationThenExitBeforeResume()throws Exception{
+        User u=create(false),a=create(true);ready(u,a);Home h=home(u,"검증 집",true);
+        position(u,a,"world","world",124.5,119.7);
+        var proposal=say(u,open(u,a),"우리 집 가자");assertThat(proposal.status()).as(proposal.body().toString()).isEqualTo(200);
+        UUID id=UUID.fromString(proposal.child("interaction").get("id").toString());assertThat(proposal.child("interaction")).containsEntry("mode","home");
+        assertThat(report(a,id,"START",1).status()).isEqualTo(200);
+        assertThat(report(a,id,"ENTER_HOME",1).body()).containsEntry("code","HOME_ENTRY_NOT_READY");
+        position(u,a,"shop:residence:SONGPA-APT1-1","world",124.5,119.7);
+        assertThat(get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1").body()).containsEntry("status","ACTIVE");
+        position(u,a,"shop:residence:SONGPA-APT1-5","world",124.5,119.7);
+        assertThat(get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1").body()).containsEntry("status","ACTIVE");
+        userEnters(u,h);position(u,a,"space:"+h.space(),"world",124.5,119.7);
+        assertThat(report(a,id,"ENTER_HOME",1).status()).isEqualTo(200);
+        var entered=jdbc.queryForObject("SELECT entered_at FROM player_space_presence WHERE player_id=?",java.sql.Timestamp.class,a.id());
+        assertThat(report(a,id,"ENTER_HOME",1).status()).isEqualTo(200);
+        assertThat(jdbc.queryForObject("SELECT entered_at FROM player_space_presence WHERE player_id=?",java.sql.Timestamp.class,a.id())).isEqualTo(entered);
+        position(u,a,"space:"+h.space(),"space:"+h.space(),0,0);
+        var indoor=get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1");assertThat(indoor.child("homeState")).containsEntry("inside",true);assertThat(indoor.child("self")).containsEntry("place","space:"+h.space());
+        assertThat(report(a,id,"DONE",1).status()).isEqualTo(409);
+        // UI close/reopen creates a fresh conversation, never a second movement owner.
+        assertThat(open(u,a)).isNotBlank();
+        assertThat(say(u,open(u,a),"물고기 보여줘").body()).containsEntry("source","inventory_ledger");
+        post(u,"/api/v1/agent-conversations/interactions/"+id+"/cancel",Map.of());
+        assertThat(report(a,id,"ENTER_HOME",1).body()).containsEntry("code","INTERACTION_CLOSED");
+        assertThat(report(a,id,"STOP",1).body()).containsEntry("code","NOT_STOPPED");
+        var exit=report(a,id,"EXIT_HOME",1);assertThat(exit.status()).as(exit.body().toString()).isEqualTo(200);assertThat(exit.child("returnPosition")).containsEntry("x",124.5);
+        position(u,a,"space:"+h.space(),"world",124.5,119.7);assertThat(report(a,id,"STOP",1).body()).containsEntry("state","CANCELLED");
+        // A late exit from this old visit cannot erase a new visit to the same room.
+        userEnters(a,h);assertThat(report(a,id,"EXIT_HOME",1).body()).containsEntry("code","HOME_ENTRY_CHANGED");
+        assertThat(jdbc.queryForObject("SELECT space_id FROM player_space_presence WHERE player_id=?",UUID.class,a.id())).isEqualTo(h.space());
+    }
+    @Test void revokedHomePermissionAndUserExitDoNotLeaveAnUncancelableVisit()throws Exception{
+        User u=create(false),a=create(true);ready(u,a);Home h=home(u,"권한 집",true);position(u,a,"world","world",124.5,119.7);
+        var p=say(u,open(u,a),"내 집 가자");UUID id=UUID.fromString(p.child("interaction").get("id").toString());report(a,id,"START",1);
+        userEnters(u,h);position(u,a,"space:"+h.space(),"world",124.5,119.7);report(a,id,"ENTER_HOME",1);position(u,a,"space:"+h.space(),"space:"+h.space(),0,0);
+        get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1");
+        jdbc.update("UPDATE property_parcels SET property_class='WORKSHOP' WHERE id=(SELECT parcel_id FROM property_instances WHERE owned_asset_id=(SELECT property_asset_id FROM space_instances WHERE id=?))",h.space());
+        assertThat(get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1").body()).containsEntry("reason","PERMISSION_CHANGED").containsEntry("state","CLEANUP_REQUIRED");
+        assertThat(report(a,id,"EXIT_HOME",1).status()).isEqualTo(200);position(u,a,"world","world",124.5,119.7);
+        assertThat(report(a,id,"STOP",1).body()).containsEntry("status","FAILED");
+        jdbc.update("UPDATE property_parcels SET property_class='APARTMENT' WHERE id=(SELECT parcel_id FROM property_instances WHERE owned_asset_id=(SELECT property_asset_id FROM space_instances WHERE id=?))",h.space());
+        UUID next=UUID.fromString(say(u,open(u,a),"내 집 가자").child("interaction").get("id").toString());report(a,next,"START",1);
+        position(u,a,"space:"+h.space(),"world",124.5,119.7);report(a,next,"ENTER_HOME",1);position(u,a,"space:"+h.space(),"space:"+h.space(),0,0);get(a,"/api/v1/agent/interactions/"+next+"?fencingToken=1");
+        position(u,a,"shop:home","space:"+h.space(),0,0);
+        assertThat(get(a,"/api/v1/agent/interactions/"+next+"?fencingToken=1").body()).containsEntry("reason","USER_LEFT").containsEntry("status","CANCELLED");
+        assertThat(report(a,next,"EXIT_HOME",1).status()).isEqualTo(200);
+    }
+    @Test void fishSpeechReadsOnlyThisAisCurrentOwnedInventory(){
+        User u=create(false),a=create(true),b=create(true);
+        java.util.function.BiFunction<User,String,UUID> fish=(owner,status)->{
+            UUID id=UUID.randomUUID();jdbc.update("INSERT INTO sea_fish_catches(id,player_id,species_code,length_cm,status,caught_at,sold_at,sold_price) VALUES (?, ?, (SELECT code FROM fish_species ORDER BY code LIMIT 1), 17, ?,now(),CASE WHEN ?='SOLD' THEN now() END,CASE WHEN ?='SOLD' THEN 10 END)",id,owner.id(),status,status,status);return id;};
+        fish.apply(b,"OWNED");fish.apply(u,"OWNED");
+        var none=knowledge.answer(a.id(),u.id(),UUID.randomUUID(),"물고기 보여줘",false,"",0,"world");assertThat(none.reply()).contains("없어");
+        UUID own=fish.apply(a,"OWNED");fish.apply(a,"SOLD");
+        var yes=knowledge.answer(a.id(),u.id(),UUID.randomUUID(),"물고기 자랑해봐",true,"",0,"world");assertThat(yes.reply()).contains("1마리","17cm");assertThat(yes.source()).isEqualTo("inventory_ledger");
+        Home storage=home(a,"수족관 집",true);jdbc.update("UPDATE sea_fish_catches SET status='AQUARIUM',aquarium_space_id=? WHERE id=?",storage.space(),own);
+        assertThat(knowledge.answer(a.id(),u.id(),UUID.randomUUID(),"물고기 보여줘",true,"",0,"world").reply()).contains("없어요");
+        jdbc.update("UPDATE sea_fish_catches SET status='OWNED',aquarium_space_id=NULL WHERE id=?",own);
+        jdbc.update("UPDATE sea_fish_catches SET status='SOLD',sold_at=now(),sold_price=10 WHERE id=?",own);
+        assertThat(knowledge.answer(a.id(),u.id(),UUID.randomUUID(),"물고기 보여줘",true,"",0,"world").reply()).contains("없어요");
+    }
+    @Test void homeMoveAndResizeInvalidateTheCapturedDoorBeforeEntry(){
+        User u=create(false),a=create(true);Home h=home(u,"움직일 집",true);
+        jdbc.update("INSERT INTO home_placements(property_asset_id,x,z,rot,roof_color,wall_color,x0,z0,x1,z1) VALUES (?,1000,1000,0,'red','white',999,999,1001,1001)",h.asset());
+        var captured=homes.resolve(u.id(),a.id(),"내 집",null).home();assertThat(homes.valid(u.id(),a.id(),captured)).isTrue();
+        jdbc.update("UPDATE home_placements SET x=1003,rot=1,revision=revision+1 WHERE property_asset_id=?",h.asset());assertThat(homes.valid(u.id(),a.id(),captured)).isFalse();
+        var moved=homes.resolve(u.id(),a.id(),"내 집",null).home();assertThat(homes.valid(u.id(),a.id(),moved)).isTrue();
+        jdbc.update("UPDATE space_instances SET home_level=2 WHERE id=?",h.space());assertThat(homes.valid(u.id(),a.id(),moved)).isFalse();
+    }
+    @Test void earlyUserEntryWaitsForWalkingAiAndEachReentryHasItsOwnBoundedWindow(){
+        User u=create(false),a=create(true);Home h=home(u,"입장 대기 집",true);
+        Map<String,Object> meta=new LinkedHashMap<>();meta.put("home",homes.resolve(u.id(),a.id(),"내 집",null).home());
+        var now=Instant.now();var walking=resident(a,90,100);
+        var corridor=new Island.ConversationResident(u.id(),"u","사용자","shop:residence:SONGPA-APT1-3",0,0,u.login());
+        assertThat(homes.invalid(u.id(),a.id(),meta,corridor,walking,now)).isNull();
+        assertThat(homes.invalid(u.id(),a.id(),meta,corridor,walking,now.plusSeconds(121))).isEqualTo("ENTRY_FAILED");
+        assertThat(homes.invalid(u.id(),a.id(),meta,resident(u,91,100),walking,now.plusSeconds(122))).isNull();assertThat(meta).doesNotContainKey("homeTransitionAt");
+        assertThat(homes.invalid(u.id(),a.id(),meta,corridor,walking,now.plusSeconds(123))).isNull();
+        assertThat(meta).containsEntry("homeTransitionAt",now.plusSeconds(123).toString());
+        var other=new Island.ConversationResident(u.id(),"u","사용자","shop:residence:SONGPA-OFT1-3",0,0,u.login());
+        assertThat(homes.invalid(u.id(),a.id(),meta,other,walking,now)).isEqualTo("SPACE_CHANGED");
+    }
+    @Test void aiDrivingResolvesMyHomeThroughCurrentOwnershipAndRechecksItDuringTheRide()throws Exception{
+        User u=create(false),a=create(true),v=create(false);ready(u,a);Home h=home(u,"차량 목적지 집",true);friends(u,a);UUID c=car(a);
+        vehicleLive.set(Map.of(u.id(),vehicle(u,null,false,null,List.of()),a.id(),vehicle(a,c,false,null,List.of())));
+        String session=open(u,a);assertThat(say(u,session,"나 좀 태워줘").body()).containsEntry("state","NEEDS_CONFIRMATION");
+        var p=say(u,session,"내 집");assertThat(p.status()).as(p.body().toString()).isEqualTo(200);UUID id=UUID.fromString(p.child("interaction").get("id").toString());
+        var runner=get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1");assertThat(runner.child("destination")).containsEntry("code","home:"+h.asset());assertThat(runner.body()).containsEntry("mode","ride_agent_driver");
+        assertThat(report(a,id,"START",1).status()).isEqualTo(200);
+        jdbc.update("UPDATE owned_assets SET owner_player_id=? WHERE id=?",v.id(),h.asset());
+        assertThat(get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1").body()).containsEntry("reason","PERMISSION_CHANGED");
     }
 
     @Test void racingUsersCannotOwnTheSameBodyOrCancelEachOthersInvitation()throws Exception{

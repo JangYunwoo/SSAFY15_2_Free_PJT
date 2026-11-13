@@ -21,7 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class AgentInteractions {
     static final Set<String> OPEN=Set.of("PROPOSED","ACCEPTED","MEETING","ACTIVE");
     static final Set<String> FAILURES=Set.of("REQUEST_EXPIRED","EXPIRED","DISCONNECTED","SPACE_CHANGED","PERMISSION_CHANGED",
-            "LEASE_CHANGED","SESSION_CHANGED","BUSY","PATH_FAILED","TOO_FAR","PREEMPTED","NETWORK","INVALID_TARGET","STOPPED","VEHICLE_CHANGED","BOARDING_FAILED");
+            "LEASE_CHANGED","SESSION_CHANGED","BUSY","PATH_FAILED","TOO_FAR","PREEMPTED","NETWORK","INVALID_TARGET","STOPPED","VEHICLE_CHANGED","BOARDING_FAILED","ENTRY_FAILED","EXIT_FAILED","USER_LEFT");
     private final JdbcClient db;
     private final Island island;
     private final AgentAccounts accounts;
@@ -31,14 +31,21 @@ public class AgentInteractions {
     private final ObjectProvider<AgentConversation> conversations;
     private final JsonMapper json;
     private final AgentInteractionVehicles transport;
+    private final AgentInteractionHomes homes;
     @Value("${app.agents.conversation.interactions-enabled:false}") private boolean enabled;
     private Clock clock=Clock.systemUTC();
     public AgentInteractions(JdbcClient db,Island island,AgentAccounts accounts,AgentLeases leases,AgentRoster roster,
-            AgentChatTurns turns,ObjectProvider<AgentConversation> conversations,JsonMapper json,AgentInteractionVehicles transport){
+            AgentChatTurns turns,ObjectProvider<AgentConversation> conversations,JsonMapper json,AgentInteractionVehicles transport,AgentInteractionHomes homes){
         this.db=db;this.island=island;this.accounts=accounts;this.leases=leases;this.roster=roster;this.turns=turns;this.conversations=conversations;this.json=json;
         this.transport=transport;
+        this.homes=homes;
     }
     boolean enabled(){return enabled;}
+    AgentInteractionHomes.Resolution resolveHome(UUID user,UUID agent,String text,UUID owner){return homes.resolve(user,agent,text,owner);}
+    Map<String,Object> homeDestination(Map<String,Object> home){return homes.destination(home);}
+    private boolean homeMode(Row r){return "home".equals(r.meta().get("mode"));}
+    private boolean cleanupMode(Row r){return homeMode(r) || AgentInteractionVehicles.ride(r.meta().get("mode").toString());}
+    private boolean stopped(Row r){return homeMode(r)?homes.stopped(r.agent(),r.meta()):!AgentInteractionVehicles.ride(r.meta().get("mode").toString()) || transport.stopped(r.user(),r.agent(),r.meta());}
     void clock(Clock value){clock=value;}
     public record Report(Long fencingToken,String action,String reason) {}
     record Row(UUID id,UUID user,UUID agent,String status,Instant expires,Map<String,Object> meta) {}
@@ -87,21 +94,37 @@ public class AgentInteractions {
         var user=live.stream().filter(x->x.playerId().equals(r.user()) && x.connection().equals(r.meta().get("userConnection"))).findFirst();
         var agent=live.stream().filter(x->x.playerId().equals(r.agent()) && x.connection().equals(r.meta().get("agentConnection"))).findFirst();
         if(user.isEmpty() || agent.isEmpty())return "DISCONNECTED";
-        if(!"world".equals(user.get().place()) || !user.get().place().equals(agent.get().place()))return "SPACE_CHANGED";
+        if(!homeMode(r) && (!"world".equals(user.get().place()) || !user.get().place().equals(agent.get().place())))return "SPACE_CHANGED";
         if(!island.conversationAllowed(r.user()) || !island.conversationAllowed(r.agent()) || turns.relation(r.agent(),r.user(),false).tone().equals("none"))return "PERMISSION_CHANGED";
-        if(Math.hypot(user.get().x()-agent.get().x(),user.get().z()-agent.get().z())>(starting?12:80))return "TOO_FAR";
+        // A pending invitation must be accepted before leaving the conversation. Never compare room/world coordinates.
+        if(starting && homeMode(r) && (!user.get().place().equals("world") || !agent.get().place().equals("world")))return "SESSION_CHANGED";
+        if((starting || !homeMode(r)) && Math.hypot(user.get().x()-agent.get().x(),user.get().z()-agent.get().z())>(starting?12:80))return "TOO_FAR";
         if(starting && !conversations.getObject().pendingCurrent(r.user(),UUID.fromString(r.meta().get("sessionId").toString()),r.agent()))return "SESSION_CHANGED";
-        if(AgentInteractionVehicles.ride(r.meta().get("mode").toString()))return transport.invalid(r.user(),r.agent(),r.meta());
+        if(homeMode(r))return homes.invalid(r.user(),r.agent(),r.meta(),user.get(),agent.get(),clock.instant());
+        if(AgentInteractionVehicles.ride(r.meta().get("mode").toString())){
+            String reason=transport.invalid(r.user(),r.agent(),r.meta());if(reason!=null)return reason;
+            Object destination=r.meta().get("destination");
+            if(destination instanceof Map<?,?> d && d.get("home") instanceof Map<?,?> h){
+                @SuppressWarnings("unchecked") Map<String,Object> home=(Map<String,Object>)h;
+                if(!homes.valid(r.user(),r.agent(),home))return "PERMISSION_CHANGED";
+            }
+        }
         return null;
     }
     private Row check(Row r){
-        if(Set.of("CANCELLED","FAILED").contains(r.status()) && AgentInteractionVehicles.ride(r.meta().get("mode").toString())
-                && !Boolean.TRUE.equals(r.meta().get("stopped")) && transport.stopped(r.user(),r.agent(),r.meta())){
+        if(Set.of("CANCELLED","FAILED").contains(r.status()) && cleanupMode(r)
+                && !Boolean.TRUE.equals(r.meta().get("stopped")) && stopped(r)){
             save(r,r.status(),Objects.toString(r.meta().get("reason"),"STOPPED"),true);r=row(r.id(),false);
         }
         if(OPEN.contains(r.status())){
+            Object transitionBefore=r.meta().get("homeTransitionAt");
             String reason=invalid(r,r.status().equals("PROPOSED"));
-            if(reason!=null){save(r,"FAILED",reason,r.status().equals("PROPOSED"));wake(r.agent(),r.id());return row(r.id(),false);}
+            if(reason!=null){save(r,reason.equals("USER_LEFT")?"CANCELLED":"FAILED",reason,r.status().equals("PROPOSED"));wake(r.agent(),r.id());return row(r.id(),false);}
+            if(!Objects.equals(transitionBefore,r.meta().get("homeTransitionAt"))){save(r,r.status(),null,false);r=row(r.id(),false);}
+            if(r.status().equals("ACTIVE") && homeMode(r)){
+                var state=homes.state(r.user(),r.agent(),r.meta());String phase=Boolean.TRUE.equals(state.get("inside"))?"INSIDE":Boolean.TRUE.equals(state.get("userInside"))?"ENTERING":"OUTSIDE";
+                if(!phase.equals(r.meta().get("homePhase"))){r.meta().put("homePhase",phase);if(phase.equals("INSIDE"))r.meta().put("homeEntered",true);save(r,r.status(),null,false);r=row(r.id(),false);}
+            }
             if(r.status().equals("ACTIVE") && AgentInteractionVehicles.ride(r.meta().get("mode").toString())){
                 boolean seated=Boolean.TRUE.equals(transport.state(r.user(),r.agent(),r.meta()).get("seated"));
                 String phase=seated?"BOARDED":Boolean.TRUE.equals(r.meta().get("boarded"))?"ALIGHTED":"WAITING";
@@ -109,14 +132,14 @@ public class AgentInteractions {
             }
             if(r.status().equals("ACTIVE") && db.sql("SELECT EXISTS(SELECT 1 FROM agent_action_runs WHERE player_id=? AND correlation_id=? AND activity='interaction' AND status IN ('DONE','FAILED','CANCELLED'))")
                     .params(r.agent(),r.id()).query(Boolean.class).single()){
-                save(r,"FAILED","STOPPED",!AgentInteractionVehicles.ride(r.meta().get("mode").toString()) || transport.stopped(r.user(),r.agent(),r.meta()));return row(r.id(),false);
+                save(r,"FAILED","STOPPED",stopped(r));return row(r.id(),false);
             }
         }
         return r;
     }
     private UUID latest(UUID user,UUID agent,boolean open){
         return db.sql("SELECT id FROM agent_social_plans WHERE creator_player_id=? AND interaction->>'agentId'=?"+
-                (open?" AND (status IN ('PROPOSED','ACCEPTED','MEETING','ACTIVE') OR (status='CANCELLED' AND interaction->>'stopped'='false') OR (status='FAILED' AND interaction->>'mode' LIKE 'ride_%' AND interaction->>'stopped'='false'))":"")+" ORDER BY created_at DESC,id DESC LIMIT 1")
+                (open?" AND (status IN ('PROPOSED','ACCEPTED','MEETING','ACTIVE') OR (status='CANCELLED' AND interaction->>'stopped'='false') OR (status='FAILED' AND (interaction->>'mode' LIKE 'ride_%' OR interaction->>'mode'='home') AND interaction->>'stopped'='false'))":"")+" ORDER BY created_at DESC,id DESC LIMIT 1")
                 .params(user,agent.toString()).query(UUID.class).optional().orElse(null);
     }
     /** Only the server gazetteer resolves names; no user/model coordinate or identifier is accepted. */
@@ -130,20 +153,24 @@ public class AgentInteractions {
     }
     @Transactional
     public Map<String,Object> propose(UUID user,UUID agent,UUID session,UUID request,ConversationResident u,ConversationResident a,Map<String,Object> destination,Runnable authorize){
-        return proposeInternal(user,agent,session,request,u,a,destination,null,authorize);
+        return proposeInternal(user,agent,session,request,u,a,destination,null,null,authorize);
     }
     @Transactional
     public Map<String,Object> proposeVehicle(UUID user,UUID agent,UUID session,UUID request,ConversationResident u,ConversationResident a,Map<String,Object> destination,String role,Runnable authorize){
         if("user_passenger".equals(role) && destination==null)throw problem(409,"DESTINATION_REQUIRED","어디로 갈지 먼저 알려 주세요.");
-        return proposeInternal(user,agent,session,request,u,a,destination,role,authorize);
+        return proposeInternal(user,agent,session,request,u,a,destination,role,null,authorize);
     }
-    private Map<String,Object> proposeInternal(UUID user,UUID agent,UUID session,UUID request,ConversationResident u,ConversationResident a,Map<String,Object> destination,String vehicleRole,Runnable authorize){
+    @Transactional
+    public Map<String,Object> proposeHome(UUID user,UUID agent,UUID session,UUID request,ConversationResident u,ConversationResident a,Map<String,Object> home,Runnable authorize){
+        return proposeInternal(user,agent,session,request,u,a,homes.destination(home),null,home,authorize);
+    }
+    private Map<String,Object> proposeInternal(UUID user,UUID agent,UUID session,UUID request,ConversationResident u,ConversationResident a,Map<String,Object> destination,String vehicleRole,Map<String,Object> home,Runnable authorize){
         requireEnabled();agentLock(agent);authorize.run();
         if(accounts.isAgent(user) || !available(agent))throw problem(409,"RUNNER_UNAVAILABLE","지금은 함께 움직이기 어려워요.");
         UUID correlation=UUID.nameUUIDFromBytes(("interaction:"+user+":"+session+":"+request).getBytes(StandardCharsets.UTF_8));
         UUID old=db.sql("SELECT id FROM agent_social_plans WHERE correlation_id=? AND creator_player_id=?").params(correlation,user).query(UUID.class).optional().orElse(null);
         if(old!=null)return view(check(row(old,true)),!turns.relation(agent,user,false).tone().equals("casual"));
-        List<UUID> open=db.sql("SELECT id FROM agent_social_plans WHERE interaction->>'agentId'=? AND (status IN ('PROPOSED','ACCEPTED','MEETING','ACTIVE') OR (status IN ('CANCELLED','FAILED') AND interaction->>'mode' LIKE 'ride_%' AND interaction->>'stopped'='false'))")
+        List<UUID> open=db.sql("SELECT id FROM agent_social_plans WHERE interaction->>'agentId'=? AND (status IN ('PROPOSED','ACCEPTED','MEETING','ACTIVE') OR (status IN ('CANCELLED','FAILED') AND (interaction->>'mode' LIKE 'ride_%' OR interaction->>'mode'='home') AND interaction->>'stopped'='false'))")
                 .param(agent.toString()).query(UUID.class).list();
         for(UUID id:open){Row existing=check(row(id,true));if(OPEN.contains(existing.status()) || !Boolean.TRUE.equals(existing.meta().get("stopped")))throw problem(409,"INTERACTION_BUSY","이미 함께하는 일이 있어요. 먼저 그 일을 마쳐요.");}
         long fence=token(agent);
@@ -161,6 +188,10 @@ public class AgentInteractions {
         meta.put("mode",destination==null?"follow":"destination");meta.put("admitUntil",clock.instant().plusSeconds(45).toString());
         meta.put("destination",destination);meta.put("stopped",false);
         if(vehicleRole!=null)meta.putAll(transport.proposal(user,agent,vehicleRole));
+        if(home!=null){
+            if(!homes.available(agent) || !homes.valid(user,agent,home))throw problem(409,"HOME_UNAVAILABLE","지금은 집 입장을 이어가기 어려워요.");
+            meta.put("mode","home");meta.put("home",home);meta.put("homePhase","OUTSIDE");
+        }
         UUID id=db.sql("INSERT INTO agent_social_plans(creator_player_id,activity,place,expires_at,correlation_id,interaction) VALUES (?,'interaction','world',?,?,CAST(? AS jsonb)) RETURNING id")
                 .params(user,Timestamp.from(clock.instant().plusSeconds(900)),correlation,json.writeValueAsString(meta)).query(UUID.class).single();
         db.sql("INSERT INTO agent_social_plan_members(plan_id,player_id,role,response) VALUES (?,?,'host','ACCEPTED'),(?,?,'guest','PENDING')").params(id,user,id,agent).update();
@@ -202,6 +233,7 @@ public class AgentInteractions {
         Map<String,Object> out=new LinkedHashMap<>(view(r,false));out.put("mode",r.meta().get("mode"));out.put("destination",r.meta().get("destination"));
         out.put("expiresAt",r.expires());
         if(AgentInteractionVehicles.ride(r.meta().get("mode").toString()))out.put("vehicle",transport.state(r.user(),r.agent(),r.meta()));
+        if(homeMode(r)){out.put("home",r.meta().get("home"));out.put("homeState",homes.state(r.user(),r.agent(),r.meta()));out.put("returnPosition",r.meta().get("homeReturn"));}
         if(AgentInteractionVehicles.ride(r.meta().get("mode").toString()))island.conversationResidents().stream().filter(a->a.playerId().equals(agent)).findFirst()
                 .ifPresent(a->out.put("self",Map.of("x",a.x(),"z",a.z(),"place",a.place())));
         if(OPEN.contains(r.status())){
@@ -228,7 +260,16 @@ public class AgentInteractions {
                 }else if(!r.status().equals("ACTIVE"))throw problem(409,"INTERACTION_CLOSED","이미 끝난 동행이에요.");
             }
             case "DECLINE"->{if(r.status().equals("PROPOSED"))save(r,"DECLINED","BUSY",true);}
+            case "ENTER_HOME"->{
+                if(!homeMode(r) || !r.status().equals("ACTIVE"))throw problem(409,"INTERACTION_CLOSED","이미 끝난 집 방문이에요.");
+                homes.enter(r.user(),agent,r.meta());save(r,r.status(),null,false);
+            }
+            case "EXIT_HOME"->{
+                if(!homeMode(r))throw problem(409,"INVALID_TARGET","집 방문 요청이 아니에요.");
+                var position=homes.exit(agent,r.meta());if(position!=null)r.meta().put("homeReturn",position);save(r,r.status(),Objects.toString(r.meta().get("reason"),null),false);
+            }
             case "STOP"->{
+                if(homeMode(r) && !homes.stopped(agent,r.meta()))throw problem(409,"NOT_STOPPED","집에서 나오는 걸 확인하고 있어요.");
                 if(AgentInteractionVehicles.ride(r.meta().get("mode").toString())){
                     var state=transport.state(r.user(),r.agent(),r.meta());
                     if(Boolean.TRUE.equals(state.get("agentSeated")) || "ride_agent_driver".equals(r.meta().get("mode")) && Boolean.TRUE.equals(state.get("driving")))
@@ -236,7 +277,7 @@ public class AgentInteractions {
                 }
                 if(!OPEN.contains(r.status()))save(r,r.status(),r.status().equals("DONE")?null:Objects.toString(r.meta().get("reason"),"STOPPED"),true);else save(r,"FAILED","STOPPED",true);
             }
-            case "FAIL"->{if(OPEN.contains(r.status()))save(r,"FAILED",FAILURES.contains(Objects.toString(request.reason(),""))?request.reason():"STOPPED",!AgentInteractionVehicles.ride(r.meta().get("mode").toString()) || transport.stopped(r.user(),r.agent(),r.meta()));}
+            case "FAIL"->{if(OPEN.contains(r.status()))save(r,"FAILED",FAILURES.contains(Objects.toString(request.reason(),""))?request.reason():"STOPPED",stopped(r));}
             case "DONE"->{
                 boolean complete="destination".equals(r.meta().get("mode")) && atDestination(r);
                 if(AgentInteractionVehicles.ride(r.meta().get("mode").toString())){
@@ -249,7 +290,7 @@ public class AgentInteractions {
             }
             default->throw problem(400,"INVALID_REQUEST","모르는 실행 상태예요.");
         }
-        return view(row(id,false),false);
+        Row result=row(id,false);Map<String,Object> out=new LinkedHashMap<>(view(result,false));if(homeMode(result))out.put("returnPosition",result.meta().get("homeReturn"));return out;
     }
     @SuppressWarnings("unchecked")
     private boolean atDestination(Row r){
@@ -260,7 +301,7 @@ public class AgentInteractions {
         return present.contains(r.user()) && present.contains(r.agent());
     }
     Map<String,Object> view(Row r,boolean polite){
-        String state=r.status().equals("CANCELLED") && !Boolean.TRUE.equals(r.meta().get("stopped"))?"CANCEL_REQUESTED":r.status().equals("FAILED") && !Boolean.TRUE.equals(r.meta().get("stopped")) && AgentInteractionVehicles.ride(r.meta().get("mode").toString())?"CLEANUP_REQUIRED":r.status();
+        String state=r.status().equals("CANCELLED") && !Boolean.TRUE.equals(r.meta().get("stopped"))?"CANCEL_REQUESTED":r.status().equals("FAILED") && !Boolean.TRUE.equals(r.meta().get("stopped")) && cleanupMode(r)?"CLEANUP_REQUIRED":r.status();
         String reply=switch(state){
             case "PROPOSED"->"하던 일을 정리할 수 있는지 확인할게요.";
             case "ACTIVE"->"좋아요. 같이 가요.";
@@ -274,6 +315,10 @@ public class AgentInteractions {
         if(AgentInteractionVehicles.ride(r.meta().get("mode").toString())){
             if(state.equals("ACTIVE"))reply="BOARDED".equals(r.meta().get("ridePhase"))?"같은 차에 타고 있어요.":"ALIGHTED".equals(r.meta().get("ridePhase"))?"차에서 내린 걸 확인하고 있어요.":"ride_agent_driver".equals(r.meta().get("mode"))?"차 옆에서 타기를 눌러 주세요. 타면 출발할게요.":"차에 타기 요청을 보낼게요. 수락해 주세요.";
             if(state.equals("DONE") && "ride_user_driver".equals(r.meta().get("mode")))reply="차에서 내렸어요. 함께 태워 줘서 고마워요.";
+        }
+        if(homeMode(r)){
+            if(state.equals("ACTIVE"))reply="INSIDE".equals(r.meta().get("homePhase"))?"같은 집 안에 있어요.":"ENTERING".equals(r.meta().get("homePhase"))?"집 입장을 확인하고 있어요.":"집 앞까지 같이 가요. 먼저 들어가면 따라 들어갈게요.";
+            if(state.equals("CLEANUP_REQUIRED"))reply="집에서 나오는 걸 확인하고 있어요.";
         }
         if(!polite)reply=reply.replace("확인할게요","확인할게").replace("좋아요. 같이 가요","좋아. 같이 가자").replace("도착했어요","도착했어")
                 .replace("있어요","있어").replace("알겠어요","알겠어").replace("함께할게요","함께할게").replace("어려워요","어려워");
