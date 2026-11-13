@@ -68,7 +68,13 @@ export function prodRunOf(env = {}, now = Date.now()) {
   // 단계 (docs/agents/ai-citizen-experience-home-production.md): fishing(기본) · sell · buy. 모르는 값은 설정 오류 (낚시로 바꾸지 않음)
   const stage = String(env.AI_CITIZEN_PROD_STAGE ?? 'fishing').trim().toLowerCase() || 'fishing';
   if (!PROD_STAGES.includes(stage)) return { ok: false, code: 'PROD_RUN_MISCONFIGURED' };
-  return { ok: true, code: 'ACTIVE_ENV_PROD_ONE_ACTION', prodRun: { id, expiresAt, stage } };
+  const purpose = String(env.AI_CITIZEN_PROD_PURPOSE ?? 'home').trim();
+  if (!['home', 'activity-trial'].includes(purpose) || (purpose === 'activity-trial' && stage !== 'fishing'))
+    return { ok: false, code: 'PROD_RUN_MISCONFIGURED' };
+  if (purpose === 'activity-trial' && expiresAt - now > 20 * 60_000)
+    return { ok: false, code: 'PROD_RUN_WINDOW_TOO_LONG' };
+  return { ok: true, code: 'ACTIVE_ENV_PROD_ONE_ACTION', prodRun: { id, expiresAt, stage,
+    ...(purpose === 'activity-trial' ? { purpose } : {}) } };
 }
 
 /**
@@ -155,7 +161,7 @@ export function shadowConfigOf(env = {}) {
 export function modelLinkOf(config, { api = null, client = null, log = () => {}, now = () => Date.now(), random = Math.random } = {}) {
   if (client instanceof ModelLink) return client;
   const raw = client ?? (config.transport === 'relay'
-    ? relayPlannerClient({ api, model: config.model })
+    ? relayPlannerClient({ api, model: config.model, promptVersion: config.promptVersion })
     : plannerClient({ base: config.base, model: config.model, timeoutMs: config.timeoutMs }));
   return new ModelLink({ client: raw, transport: config.transport ?? 'direct', deadlineMs: config.timeoutMs ?? SHADOW_TIMEOUT_MS,
     probeMinMs: config.probeMinMs ?? PROBE_MIN_MS, probeMaxMs: config.probeMaxMs ?? PROBE_MAX_MS, log, now, random });
@@ -251,7 +257,7 @@ export function shadowRecordOf({ input, rule, ruleTool, asked, correlationId, mo
   return {
     v: SHADOW_RECORD,
     correlationId,
-    goalKey: GOAL_KEY,
+    goalKey: input.goal?.purpose === 'ACTIVITY_TRIAL' ? input.goal.key : GOAL_KEY,
     worldStateVersion: input.worldStateVersion,
     ledgerVersion: input.ledgerVersion,
     shortfall: input.shortfall,
@@ -282,8 +288,8 @@ export function shadowRecordOf({ input, rule, ruleTool, asked, correlationId, mo
     candidates: ALLOWED_ACTIONS.map((action) => ({ action, allowed: input.availableActions.includes(action) })),
     excluded: excludedOf(input),
     model: clip(model, 80),
-    promptVersion: PROMPT_VERSION,
-    inputSchema: INPUT_SCHEMA,
+    promptVersion: input.promptVersion ?? PROMPT_VERSION,
+    inputSchema: input.schema ?? INPUT_SCHEMA,
     outputSchema: PLAN_SCHEMA,
     latencyMs: Math.max(0, Math.round(asked.latencyMs ?? 0)),
     fallback: { used: !valid, code: fallbackCode },
@@ -316,7 +322,7 @@ export function decideBodyOf(record, rule) {
     rulePick: ruleId,
     ruleWhy: clip(rule.why ?? '규칙', 120),
     reasonCode: record.rule.reasonCode,
-    goalKey: GOAL_KEY,
+    goalKey: record.goalKey ?? GOAL_KEY,
     worldStateVersion: record.worldStateVersion ?? undefined,
     importance: 'low',
     policy: 'rule',
