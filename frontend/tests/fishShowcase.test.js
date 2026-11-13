@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { FishShowcase, showcaseFishLength } from '../src/game/fishShowcase.js';
+import { FishShowcase, showcaseFishLength, fishShowPlace } from '../src/game/fishShowcase.js';
 import { buildCaughtFish, disposeCaughtFish } from '../src/game/caughtFishMesh.js';
 import { fishingApi } from '../src/api/fishingApi.js';
 import { invalidateSession } from '../src/api/v1.js';
@@ -82,4 +82,24 @@ test('fish bag offers a showcase button per owned individual and disables it dur
     assert.match(render({state:'ok',list:[{...small,id:'catch-a',salePrice:100}]},'catch-a'),/disabled=""/);
     assert.doesNotMatch(render({state:'guest',list:[]}),/bagShowOff/);
   } finally {await server.close();}
+});
+test('showcase works on the island and inside homes, and the fish follows the avatar into the room scene',()=>{
+  assert.equal(fishShowPlace('world'),'outdoor');assert.equal(fishShowPlace('boat'),'outdoor');
+  assert.equal(fishShowPlace('shop:home'),'shop:home');
+  assert.equal(fishShowPlace('space:3f1c2b4a-0000-4000-8000-000000000000'),'space:3f1c2b4a-0000-4000-8000-000000000000');
+  for (const place of ['shop:cafe','shop:casino','mini:race','train',undefined,null]) assert.equal(fishShowPlace(place),null);
+  const island=new THREE.Scene(),room=new THREE.Scene(),show=new FishShowcase(island);
+  const avatar={root:new THREE.Group(),joints:{head:new THREE.Object3D(),armL:new THREE.Object3D(),armR:new THREE.Object3D()}};
+  avatar.root.add(avatar.joints.head);room.add(avatar.root);
+  show.show(small);assert.equal(show.fish.parent,island);
+  show.update(avatar,.1,0,true);assert.equal(show.fish.parent,room);assert.equal(island.children.length,0);
+  show.clear();assert.equal(room.children.length,1);
+});
+test('engine lets members show fish inside their home and drops it when moving between island and home',()=>{
+  const engine=readFileSync(new URL('../src/game/engine.js',import.meta.url),'utf8');
+  assert.match(engine,/function fishShowAt\(\)/);
+  assert.match(engine,/interior\?\.kind !== 'home'/);
+  assert.match(engine,/const canShow = \(\) => !!fishShowAt\(\)/);
+  assert.match(engine,/fishShowcase\.update\(interior\.avatar/);
+  assert.match(engine,/fishShowAt\(\) !== fishShownAt\) fishShowcase\.clear\(\)/);
 });

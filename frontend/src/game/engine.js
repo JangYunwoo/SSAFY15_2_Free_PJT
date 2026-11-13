@@ -1159,6 +1159,13 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (interior?.residence) return `shop:${kind}:${interior.residence.code}-${interior.residence.floor}`;
     return `shop:${kind}`;
   }
+  // 물고기 자랑을 하는 자리: 섬 'world' · 집 안 'home' (회원 집 · 혼자 쓰는 집 · 가구 놓기 · 미리보기 중은 빼고) · 그 밖은 null
+  function fishShowAt() {
+    if (mode === 'world') return 'world';
+    if (mode !== 'interior' || interior?.kind !== 'home' || !interior.avatar || tryRoom || decorRoom) return null;
+    return interior.editMode || interior.placing || interior.fitting ? null : 'home';
+  }
+  let fishShownAt = null; // 자랑을 시작한 자리 (바뀌면 물고기를 내림)
   // 같이 들어가는 방: 방 안 자리를 보내고 같은 방(같은 장소 문자열) 주민을 방 안에 그림
   //  손님 집(home)은 사람마다 다른 방이라 혼자 (회원 집 방문은 space: 로 같이)
   function sharedRoom() {
@@ -5184,6 +5191,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       const mirror = mirrorView();
       if (follow) updateFollowInside(dt); // 따라가기: 건물 안에서도 그 사람을 따라 걷고 · 층 · 집을 옮김
       insideNearest = interior.update(dt, t, keys, busy, mirror, stick);
+      if (fishShownAt === 'home' && fishShowAt() === 'home') fishShowcase.update(interior.avatar, dt, t, interior.player.visible, !!interior.homeSeat); // 집 안 물고기 자랑 (앉으면 내림)
       if (interior.farmTower) farm.tick(); // 다음 단계 시각이 지나면 내 텃밭 다시 부르기 (→ changed → 방 다시 그림)
       ui.set({ prompt: insideNearest && !busy && !interior.placing ? insideNearest.label : null });
       if (dialog) typeDialog(dt);
@@ -5213,7 +5221,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       sentFishingPhase = fishingPhase;
       sentFishingAt = fishNow;
     }
-    if (mode !== 'world') fishShowcase.clear();
+    if (fishShowcase.fish && fishShowAt() !== fishShownAt) fishShowcase.clear(); // 섬 ↔ 집 안을 오가면 내림
     net.pump(); // 내 자세 보내기: 이번 프레임에 움직인 자리로, 0.1초마다 (보낸 시각 ts 는 그 순간)
     pumpNpcPoses(); // 내가 같이 다니는 동행 주민 자세 (S6)
   }
@@ -5981,14 +5989,14 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       mapFocus = { x, z, label }; mmv.big = Math.max(mmv.big, 2.5 * WORLD_SCALE); mmv.cx = x; mmv.cz = z; // 그 자리를 가운데에 크게
     },
     async showFish(id) {
-      const canShow = () => mode === 'world' && save.authenticated && !seaFishing.active && !car.driving && !taxi.riding && !ride.riding && !firstTut && !homePlacing;
-      if (!canShow()) { toast('섬에서 서 있는 상태로 물고기를 자랑해 주세요.'); return false; }
+      const canShow = () => !!fishShowAt() && save.authenticated && !seaFishing.active && !car.driving && !taxi.riding && !ride.riding && !firstTut && !homePlacing && !interior?.homeSeat;
+      if (!canShow()) { toast('섬이나 집 안에서 서 있는 상태로 물고기를 자랑해 주세요.'); return false; }
       const request = ++fishShowRequest, owner = save.playerId;
       try {
         const fish = await fishingApi.showcase(id);
         if (request !== fishShowRequest || save.playerId !== owner || !canShow()) return false;
         stopNavigation(); keys.clear(); ui.set({ bag: null }); focusGame(canvas);
-        fishShowcase.show(fish); toast(fish.name + ' ' + fish.lengthCm + 'cm! 주변에 자랑하고 있어요.');
+        fishShownAt = fishShowAt(); fishShowcase.show(fish); toast(fish.name + ' ' + fish.lengthCm + 'cm! 주변에 자랑하고 있어요.');
         return true;
       } catch (e) { if (request === fishShowRequest) toast(e.message || '물고기를 꺼내지 못했어요.'); return false; }
     },
