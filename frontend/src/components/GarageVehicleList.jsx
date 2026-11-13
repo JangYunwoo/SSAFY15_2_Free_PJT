@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { deleteDrawnVehicle, getDrawnVehicle, listDrawnVehicles, SAVE_ERROR } from '../api/drawnVehicleApi.js';
-import { deleteVehicle } from '../api/vehicleApi.js';
+import { deleteVehicle, seatEditorOptions } from '../api/vehicleApi.js';
+import { sessionVersion } from '../api/v1.js';
+import { useUi } from '../game/ui.js';
+import VehicleSeatEditor from './VehicleSeatEditor.jsx';
 import { loadSavedModel } from '../vehicle/drawing3d/savedModel.js';
 import { GRADES } from '../game/vehicleModels.js';
 import { countByGrade, filterByGrade, garageItems, gradeSummary, tierSpeed, toggleGradeFilter } from '../vehicle/ownership.js';
@@ -31,6 +34,17 @@ export default function GarageVehicleList({ engine, cars, member, onCarsChanged,
   const [busy, setBusy] = useState(null);
   const [note, setNote] = useState(null);
   const [grade, setGrade] = useState(null);   // 등급 칩 필터 (null = 전체)
+  const account = useUi(s => s.account?.id);
+  const [seatIds, setSeatIds] = useState([]), [seatItem, setSeatItem] = useState(null);
+  useEffect(() => {
+    let active = true; const epoch = sessionVersion();
+    setSeatIds([]);
+    if (member) seatEditorOptions().then(result => {
+      if (active && epoch === sessionVersion()) setSeatIds(result.enabled ? result.assetIds : []);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [member, account, cars]);
+  useEffect(() => { setSeatItem(null); }, [account, member]);
 
   const loadDrawn = useCallback(async () => {
     if (!member) { setDrawn([]); return; }
@@ -101,6 +115,7 @@ export default function GarageVehicleList({ engine, cars, member, onCarsChanged,
       )}
       {member && <RepairShop nameOf={(id) => market.carName(id) || t('vehicleMyCar')} onRepaired={() => engine?.refreshMyCar?.()} />}
       {note && <p className={`vc-notice ${note.kind}`} role="status">{note.text}</p>}
+      {seatItem && <VehicleSeatEditor key={`${account}:${seatItem.assetId}`} item={seatItem} engine={engine} onClose={() => setSeatItem(null)} onSaved={onCarsChanged} />}
       {!items && <p className="garage-note">{t('vehicleLoading')}</p>}
       {items?.length === 0 && (
         <p className="garage-note">{t('vehicleGarageEmpty')} <button type="button" className="btn green" onClick={onDraw}>{t('vehicleDraw')}</button></p>
@@ -130,6 +145,7 @@ export default function GarageVehicleList({ engine, cars, member, onCarsChanged,
               </div>
               <div className="vc-row">
                 <button type="button" className="btn green" disabled={on} onClick={() => ride(it)}>{t(on ? 'vehicleLoading' : 'vehicleRide')}</button>
+                {it.kind === 'car' && seatIds.includes(it.id) && <button type="button" className="btn" disabled={on} onClick={() => setSeatItem(v)}>착석 편집</button>}
                 {it.sellable && <button type="button" className="btn" disabled={on} onClick={sell}>{t('vehicleSell')}</button>}
                 {!it.sellable && it.deletable && <button type="button" className="btn" disabled={on} onClick={() => remove(it, name)}>{t('vehicleDelete')}</button>}
               </div>

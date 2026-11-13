@@ -34,16 +34,22 @@ public class VehicleAppearanceService {
     }
 
     /** 저장이 커밋된 뒤 섬(WebSocket)에 알릴 일 */
-    public record AppearanceChanged(UUID vehicleAssetId, long appearanceRevision, String primary, String wheels) {
+    public record AppearanceChanged(UUID vehicleAssetId, long appearanceRevision, String primary, String wheels, VehicleSeat.Config seat) {
+        public AppearanceChanged(UUID id, long revision, String primary, String wheels) { this(id, revision, primary, wheels, null); }
     }
 
     private final OwnedAssetRepository ownedAssets;
     private final VehicleInstanceRepository vehicleInstances;
     private final ApplicationEventPublisher events;
     private final ObjectMapper json;
+    private final VehicleSeatAccess seatAccess;
+    private final com.ssafy.seoulisland.generation.GeneratedAssetRepository generatedAssets;
 
     public VehicleAppearanceService(OwnedAssetRepository ownedAssets, VehicleInstanceRepository vehicleInstances,
-            ApplicationEventPublisher events, ObjectMapper json) {
+            ApplicationEventPublisher events, ObjectMapper json, VehicleSeatAccess seatAccess,
+            com.ssafy.seoulisland.generation.GeneratedAssetRepository generatedAssets) {
+        this.seatAccess = seatAccess;
+        this.generatedAssets = generatedAssets;
         this.ownedAssets = ownedAssets;
         this.vehicleInstances = vehicleInstances;
         this.events = events;
@@ -58,6 +64,45 @@ public class VehicleAppearanceService {
         // 칠하기는 검증된 마스크가 있는 차만. 바퀴 방식만 바꾸는 저장(색 null)은 칠할 수 없는 차도 된다 (AI 차체가 그런 차)
         boolean paints = appearance.primary() != null;
         VehicleInstance instance = requireEditable(playerId, vehicleAssetId, paints);
+        // Legacy paint/wheel clients must preserve the seat; only /seat may change it.
+        Appearance current = VehicleAppearance.read(instance.getAppearanceConfigJson(), json);
+        if (body.path("appearance").has("seat") && !java.util.Objects.equals(appearance.seat(), current.seat())) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_APPEARANCE);
+        }
+        appearance = new Appearance(appearance.primary(), appearance.wheels(), current.seat());
+        return persist(playerId, vehicleAssetId, expectedRevision, appearance, instance, paints);
+    }
+
+    @Transactional(readOnly = true)
+    public AppearanceState readSeat(UUID playerId, UUID vehicleAssetId) {
+        VehicleInstance instance = requireSeatEditable(playerId, vehicleAssetId);
+        return new AppearanceState(vehicleAssetId, instance.getAppearanceRevision(),
+                VehicleAppearance.read(instance.getAppearanceConfigJson(), json));
+    }
+
+    @Transactional
+    public AppearanceState saveSeat(UUID playerId, UUID vehicleAssetId, JsonNode body) {
+        VehicleInstance instance = requireSeatEditable(playerId, vehicleAssetId);
+        if (body == null || !body.isObject() || body.size() != 2 || !body.has("seat") || !body.has("expectedRevision")) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_APPEARANCE);
+        }
+        long revision = expectedRevision(body);
+        VehicleSeat.Config seat = VehicleSeat.parse(body.get("seat"));
+        Appearance current = VehicleAppearance.read(instance.getAppearanceConfigJson(), json);
+        return persist(playerId, vehicleAssetId, revision, new Appearance(current.primary(), current.wheels(), seat), instance, false);
+    }
+
+    private VehicleInstance requireSeatEditable(UUID playerId, UUID id) {
+        VehicleInstance instance = requireEditable(playerId, id, false);
+        if (!seatAccess.allows(playerId)) throw ApiV1Exception.of(ErrorCode.NOT_OWNER);
+        boolean supported = generatedAssets.findById(id).filter(a -> !a.isDisabled())
+                .map(a -> VehicleAiV2Access.V2_MODES.contains(a.getGenerationJob().getGenerationMode())).orElse(false);
+        if (!supported || instance.isProcedural()) throw ApiV1Exception.of(ErrorCode.INVALID_APPEARANCE);
+        return instance;
+    }
+
+    private AppearanceState persist(UUID playerId, UUID vehicleAssetId, long expectedRevision,
+            Appearance appearance, VehicleInstance instance, boolean paints) {
         if (instance.getAppearanceRevision() != expectedRevision) {
             throw conflict(instance);
         }
@@ -68,7 +113,7 @@ public class VehicleAppearanceService {
             throw conflict(requireEditable(playerId, vehicleAssetId, paints));
         }
         long revision = expectedRevision + 1;
-        events.publishEvent(new AppearanceChanged(vehicleAssetId, revision, appearance.primary(), appearance.wheels()));
+        events.publishEvent(new AppearanceChanged(vehicleAssetId, revision, appearance.primary(), appearance.wheels(), appearance.seat()));
         return new AppearanceState(vehicleAssetId, revision, appearance);
     }
 

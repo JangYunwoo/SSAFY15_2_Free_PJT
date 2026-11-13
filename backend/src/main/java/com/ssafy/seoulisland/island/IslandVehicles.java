@@ -56,11 +56,19 @@ public class IslandVehicles {
      * @param wheels     바퀴 방식 auto · generated · default (겉모습만)
      */
     public record Card(UUID assetId, String glbKey, Map<String, Object> template,
-            long appearanceRevision, String primary, String wheels, Map<String, Artifact> artifacts) {
+            long appearanceRevision, String primary, String wheels, Map<String, Artifact> artifacts, com.ssafy.seoulisland.vehicle.VehicleSeat.Config seat) {
+        public Card(UUID assetId, String glbKey, Map<String, Object> template, long revision, String primary,
+                String wheels, Map<String, Artifact> artifacts) {
+            this(assetId, glbKey, template, revision, primary, wheels, artifacts, null);
+        }
 
         /** 같은 차의 새 외형 (모델·템플릿은 그대로 → 보는 쪽이 GLB 를 다시 받지 않는다) */
+        Card withSeatAppearance(long revision, String primary, String wheels, com.ssafy.seoulisland.vehicle.VehicleSeat.Config seat) {
+            return new Card(assetId, glbKey, template, revision, primary, wheels, artifacts, seat);
+        }
+
         Card withAppearance(long revision, String primary, String wheels) {
-            return new Card(assetId, glbKey, template, revision, primary, wheels, artifacts);
+            return withSeatAppearance(revision, primary, wheels, seat);
         }
     }
 
@@ -134,7 +142,7 @@ public class IslandVehicles {
             }
         }
         return new Card(asset.getId(), verifiedModelKey(asset), template,
-                instance == null ? 0 : instance.getAppearanceRevision(), appearance.primary(), appearance.wheels(), artifacts);
+                instance == null ? 0 : instance.getAppearanceRevision(), appearance.primary(), appearance.wheels(), artifacts, appearance.seat());
     }
 
     /**

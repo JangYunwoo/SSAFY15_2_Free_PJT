@@ -1,3 +1,4 @@
+import { applySeat, registerSeatAvatar } from './seatEdit.js';
 // ============================================================
 //  다른 주민들 (멀티플레이)
 //  - 서버가 0.1초마다 보내 주는 위치를 0.25초 늦게 따라가며 부드럽게 보여 줌 (보간)
@@ -194,6 +195,7 @@ export class Others {
   // ---------- 그리기 ----------
   makeAvatar(look) {
     const av = new Avatar(look, { height: 1.7 });
+    registerSeatAvatar(av);
     av.root.visible = false;
     av.root.scale.setScalar(PERSON); // 내 캐릭터와 같은 크기
     av.lodParts = [...av.root.children];
@@ -340,6 +342,7 @@ export class Others {
         const y = this.world.levelY ? this.world.levelY(drivingCar.x, drivingCar.z, root.position.y) : this.world.groundY(drivingCar.x, drivingCar.z);
         root.position.set(drivingCar.x, y, drivingCar.z);
       }
+      this.carFor(r, show && !room, shownCar, me);
       const driver = r.on ? this.list.get(r.on) : null;
       const ownDriverCar = r.on === this.me.id ? localCar : null;
       const driverCar = ownDriverCar || driver?.frameCar;
@@ -395,6 +398,7 @@ export class Others {
         //  seatHAt: 그 자리에서 가장 가까운 내 집 좌석 높이 (해바라기 방석처럼 낮은 좌석) · 모르면 소파 · 의자 높이
         else if (r.anim === 'bench' && room) { r.av.homeDrop ??= r.av.seatDrop(); root.position.y = ((seatHAt?.(s.x, s.z) ?? HOME_SEAT_H) - r.av.homeDrop) * sw; }
         // 자리 비움 졸기: 서 있었으면 털썩 주저앉고, 이미 앉아 있으면(벤치 · 소파 · 의자 · 차 · 배 · 낚시) 고개와 눈만
+        if (drivingCar && !r.on && r.car.modelId) { const { top, hip } = sizeOf(r.av); applySeat(r.av, r.car, r.car.app?.appearance?.seat, { hip, height: top }); }
         const seated = r.anim === 'bench' || r.anim === 'sit' || study || r.anim === 'fish' || r.place === 'boat';
         if (animateNow) {
           root.position.y -= r.av.dozePose(animationDt || dt, t, r.away, seated ? 'seat' : 'ground') * root.scale.x;
@@ -406,7 +410,6 @@ export class Others {
       const showPlace = fishShowPlace(r.place); // 섬 · 배 · 집 안 (집에서 나가거나 들어가면 내림)
       r.showcase?.update(r.av, dt, t, root.visible && !!showPlace, !showPlace || showPlace !== r.showcasePlace);
       this.boatFor(r, root.visible && !!boat, boat);
-      this.carFor(r, show && !room, shownCar, me);
       const { text: baseTitle, style: racingTitle } = nameTagTitle(r.member); // 내 이름표와 같은 계산
       const activity = visibleGameActivity({ place: r.place, anim: r.anim, status: r.status });
       const title = activity ? baseTitle : withStatus(baseTitle, r.status);
