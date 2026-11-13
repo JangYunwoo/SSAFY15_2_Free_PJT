@@ -107,6 +107,14 @@ test('양 뿔: 처음 정면 모양 그대로 C 자로 말린 뿔 (튀어나온 
   const fit = HAT_FIT.ramhood;
   assert.ok(fit.r(0, 0) > ANIMAL_HOOD.ramhood.rf, '얼굴 구멍 안 (정면) 은 앞쪽 반지름보다 넓게 → 앞머리 그대로');
   assert.ok(fit.r(6.5, 0) < ANIMAL_HOOD.ramhood.rf, '구멍 위 정수리 앞은 껍질 안으로 누름');
+  for (const key of ['ramhood', 'bearfurhood']) { // 앞머리 높이: 구멍 테두리까지 누르지 않음 → 앞머리가 옆까지 일자로 꽉 참
+    const x = 3.5, dz = 4.3, d = Math.hypot(x, dz);
+    assert.ok(HAT_FIT[key].r(1.5, Math.atan2(x, dz)) - 0.15 > d, key + ': 구멍 가장자리 앞머리 그대로');
+    assert.ok(HAT_FIT[key].r(-0.8, Math.atan2(4.2, 3.6)) - 0.15 > Math.hypot(4.2, 3.6), key + ': 버블 양갈래 뱅처럼 눈썹까지 내려오는 일자 앞머리도 옆 끝까지 그대로 (옆 공백 없음)');
+    assert.ok(HAT_FIT[key].r(1.5, Math.atan2(7, dz)) - 0.15 < Math.hypot(7, dz), key + ': 구멍 밖 옆머리는 껍질 안으로 누름');
+    assert.ok(HAT_FIT[key].r(-2, Math.atan2(4.4, 3.6)) < 3, key + ': 앞머리 아래 얼굴 옆으로 내려오는 옆머리는 머리 속으로 (앞머리만 일자로 보임)');
+    assert.ok(HAT_FIT[key].r(-2, 0) > 5.5, key + ': 얼굴 가운데는 열림');
+  }
 });
 
 test('양 뿔 · 양 귀는 후드에 붙어 있음 (떠 있지 않음): 뿔 · 귀 상자가 후드 껍질 상자와 맞닿음 · 귀 뿌리는 껍질 옆면 안', () => {

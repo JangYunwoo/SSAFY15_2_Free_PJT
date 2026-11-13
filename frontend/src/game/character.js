@@ -729,11 +729,19 @@ function animalHoodHolePoint(key, a, grow = 0, out = new THREE.Vector3()) {
 const inAnimalHoodHole = (key, x, y, z) => { const { hole, c } = ANIMAL_HOOD[key]; return z > c[2] && (x / hole.rx) ** 2 + ((y - hole.cy) / hole.ry) ** 2 < 1; };
 // 머리카락 누르기: 그 높이 · 둘레 각도 a (0 = 정면) 의 껍질 안쪽 반지름 (앞은 납작한 rf · 틈)
 //  얼굴 구멍 안 (앞에서 봐서 구멍 높이 · 폭 안) 은 열려 있어 누르지 않음 → 앞머리가 그대로 보임
+const ANIMAL_HOOD_BANG_Y = -1.1; // 눈썹까지 내려오는 일자 앞머리 (버블 양갈래 뱅) 아랫단 바로 아래
 function animalHoodInnerR(key, y, a = Math.PI) {
-  const { c, r, rf, hole } = ANIMAL_HOOD[key], f = Math.sqrt(Math.max(0, 1 - ((y - c[1]) / r[1]) ** 2)), ca = Math.cos(a);
-  const hw = hole.rx * Math.sqrt(Math.max(0, 1 - ((y - hole.cy) / (hole.ry + 0.6)) ** 2)), open = ca > 0 && Math.abs(Math.sin(a)) * r[0] * f < hw - 0.6;
-  const rz = ca > 0 && !open ? rf : r[2];
-  return Math.max(1.2, f / Math.hypot(Math.sin(a) / r[0], ca / rz) - 0.35);
+  const { c, r, rf, hole } = ANIMAL_HOOD[key], f = Math.sqrt(Math.max(0, 1 - ((y - c[1]) / r[1]) ** 2)), ca = Math.cos(a), sa = Math.sin(a);
+  if (ca <= 0) return Math.max(1.2, f / Math.hypot(sa / r[0], ca / r[2]) - 0.35);
+  //  xs: 그 각도로 납작한 앞면에 닿는 점의 가로 위치 · hw: 그 높이 구멍 반폭 (+ 테두리 밑 여유)
+  const xs = Math.abs(sa) * f / Math.hypot(sa / r[0], ca / rf), g = 0.45, hw = (hole.rx + g) * Math.sqrt(Math.max(0, 1 - ((y - hole.cy) / (hole.ry + g)) ** 2));
+  const shell = Math.max(1.2, f / Math.hypot(sa / r[0], ca / rf) - 0.35);
+  if (xs >= hw) return shell; // 구멍 밖: 납작한 앞 껍질 안으로
+  //  구멍 안: 앞머리 높이 (BANG_Y 위) 는 테두리까지 다 열어 앞머리가 옆까지 일자로 꽉 차 보이게
+  //  그 아래 (얼굴 옆) 는 가운데만 열고 옆머리는 머리 속으로 부드럽게 넣어 안 보이게 (열린 폭 · 넣는 깊이 모두 이어지게 바꿔 뾰족하게 튀지 않음)
+  const w = hw - 2.6 * (1 - sstep(ANIMAL_HOOD_BANG_Y - 0.35, ANIMAL_HOOD_BANG_Y, y)), t = sstep(w, w + 0.7, xs);
+  const open = Math.max(1.2, f / Math.hypot(sa / r[0], ca / r[2]) - 0.35);
+  return open + (2.2 - open) * t;
 }
 function animalHoodGeo(key, k = 1) {
   return (GC[`animalHood_${key}_${k}`] ||= (() => {
