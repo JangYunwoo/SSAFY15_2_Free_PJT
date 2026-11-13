@@ -4,7 +4,8 @@ import * as y from '../agents/license/course.mjs';
 import { simulateExam } from '../agents/test/license-network-simulation.mjs';
 
 const spec = { version: 'agent-license-v1', course: y.COURSE, courseLength: y.COURSE_LEN, roadWidth: y.ROAD_W,
-  sWidth: y.S_W, fork: y.FORK, island: y.ISLAND, yard: y.YARD, cross: y.CROSS, parking: y.PARKING,
+  sWidth: y.S_W, sCurve: { start: y.COURSE[y.COURSE.findIndex(p => p[3] === 's') - 1][2], end: y.COURSE.findLast(p => p[3] === 's')[2] },
+  fork: y.FORK, island: y.ISLAND, yard: y.YARD, cross: y.CROSS, parking: y.PARKING,
   start: t.START_POSE, startS: y.courseNearest(y.LINES.start.x, y.LINES.start.z).s, stopLines: t.STOP_LINES,
   landmarks: t.LANDMARKS, rules: t.RULES, passScore: t.PASS_SCORE, speedLimit: y.SPEED_LIMIT_KMH, eventSpots: t.EVENT_SPOTS };
 const fixtures = [1, 2, 3].map((seed) => ({ name: `passed-${seed}`, expectedStatus: 'passed', seed, bay: seed % 3, events: t.planLicenseEvents(seed),

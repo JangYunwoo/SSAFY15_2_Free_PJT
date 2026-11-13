@@ -39,7 +39,9 @@ import { Meetups, acceptChance } from './together.mjs';
 import { SocialPlans } from './plans.mjs';
 import { Population } from './population.mjs';
 import { seaFishingDuty, seaFishingResidentCount, seaFishingResidentLogins } from './sea-fishing-residents.mjs';
-import { Rides } from './ride.mjs';
+import { fishingMessage } from './skills/fishing.mjs';
+import { Rides, isWalkingObstacle } from './ride.mjs';
+import { ConversationInteractions } from './interaction.mjs';
 import { Questing } from './quest.mjs';
 import { Goals } from './goals.mjs';
 import { Showroom } from './showroom.mjs';
@@ -47,7 +49,7 @@ import { Routine } from './routine.mjs';
 import { dutyFrom, homeWaitMs, leaveReason } from './duty.mjs';
 import { clearAutomaticAway, continuousActivityAllowed, continuousActivityFor } from './continuous-activity.mjs';
 import { applyRosterStops, loginForDuty, rosterPlan, singleFlight } from './runner-roster.mjs';
-import { ActionTracker, StallDetector, dedupeControl, heartbeatOf } from './telemetry.mjs';
+import { ActionTracker, StallDetector, dedupeControl, heartbeatOf, activityBeatKey } from './telemetry.mjs';
 import { TramRider } from './tram.mjs';
 import { Construction } from './construction.mjs';
 import { BattleResident } from './battle.mjs';
@@ -163,7 +165,8 @@ class Agent {
     // 문제 A: AI 실험 중 규칙 지출은 실제 지출 요청 직전에 한 번 더 막는다 (대기열 · 큰 결정 · 차 거래 등 모든 경로). AI 할 일 · 이미 시작한 거래는 통과
     const api = walletGuardApi(idempotentApi((method, path, body, headers) => this.http(method, path, body, headers), this.idemKeys),
       { held: () => this.life?.shadow?.holdsWallet === true, keys: this.idemKeys, log: (m) => log(this.who, m),
-        aiTask: () => (this.life?.task?.source === 'ai' ? this.life.task : null) }); // AI 범위는 지금 실행 중인 그 AI 할 일에만
+        aiTask: () => (this.life?.task?.source === 'ai' ? this.life.task : null),
+        aiSpendAllowed: () => this.life?.shadow?.aiSpendAllowed !== false }); // 무료 검증은 승인된 AI 할 일도 지출 금지
     // lease: 한 에이전트는 한 실행기만 움직인다. token 을 행동 기록 · 체크포인트에 실어 오래된 실행기를 막는다
     this.lease = new LeaseClient({ api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m) });
     this.leaseLost = false;
@@ -192,10 +195,22 @@ class Agent {
     // 쓰기 요청이 막힌 동안 · lease 가 만료된 동안은 새 상태 변경 행동을 고르지 않는다 (막힌 요청으로 바로 실패 → 다시 고르기 반복 방지)
     this.life = new Life({ wander: this.wander, card, log: (m) => log(this.who, m), api, farm: this.farm, minigame: this.minigame,
       tracker: this.tracker, locks: this.locks, available: () => this.online && !this.leaseLost && !this.routine.atHome()
-        && !this.gate.writeBlocked() && this.lease.usable() });
+        && !this.riding && !this.interactions?.blockedRide && !this.gate.writeBlocked() && this.lease.usable() });
     if (seaFishingResident) this.life.residentFishingWater = 'sea';
     this.life.allows = (activity) => this.budget.allows(activity);
     this.life.plans = this.plans;
+    this.interactions=new ConversationInteractions({api:plainApi,fencingToken:()=>this.lease.fencingToken(),
+      active:()=>!this.stopped && this.online && this.onDuty!==false && !this.paused && !this.away && (!this.riding || !!this.interactions?.activePlan) && !this.leaseLost && this.lease.usable(),
+      send:message=>{if(this.ws?.readyState!==WebSocket.OPEN)return false;this.ws.send(JSON.stringify(message));return true;},
+      prepareVehicle:state=>{
+        const vehicle=state.vehicle;if(!vehicle?.vehicleId && !vehicle?.drawnId)return false;
+        // These IDs came from the fenced server's current ownership/license check, never from model output.
+        this.ownVehicleId=vehicle.vehicleId??null;this.ownDrawnId=vehicle.drawnId??null;this.drivingLicensed=true;
+        if(this.ownVehicleId && this.ws?.readyState===WebSocket.OPEN)this.ws.send(JSON.stringify({t:'vehicle',id:this.ownVehicleId}));
+        return this.hasOwnCar();
+      },
+      log:m=>log(this.who,m)});
+    this.life.interactions=this.interactions;
     // 15단계: 사람 집단 패턴(보조 신호) · 내 차(산 차를 실제로 탄다)
     this.population = new Population({ api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m) });
     this.life.population = this.population;
@@ -203,13 +218,13 @@ class Agent {
     this.ownDrawnId = null; // 거래소에서 산 그린 차 (소환 선택은 서버 DB 기준 → 섬이 dv 로 모두에게 보여 줌. 따로 t:vehicle 을 보내지 않는다)
     this.vehicleUsedDay = null;
     this.beatStuck = null; // 마지막으로 보고한 막힘 이유 (바뀌면 바로 상태 보고)
-    this.life.occupants = () => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === 'world').map((o) => ({ x: o.x, z: o.z, name: o.name, agent: this.agentNames.has(o.name) }));
+    this.life.occupants = () => [...(this.social?.others?.values() ?? [])].filter((o) => o.pl === 'world' && isWalkingObstacle(o,this.social.me)).map((o) => ({ x: o.x, z: o.z, name: o.name, agent: this.agentNames.has(o.name) }));
     this.wander.bodies = this.life.occupants;
     // 이웃 목록용: occupants 중 r 미터 안만 같은 순서 · 같은 모양으로 (0.2초마다 전원 객체를 새로 만들지 않게)
     this.wander.bodiesNear = (x, z, r) => {
       const out = [];
       for (const o of this.social?.others?.values() ?? []) {
-        if (o.pl === 'world' && Math.hypot(o.x - x, o.z - z) < r) out.push({ x: o.x, z: o.z, name: o.name, agent: this.agentNames.has(o.name) });
+        if (o.pl === 'world' && isWalkingObstacle(o,this.social.me) && Math.hypot(o.x - x, o.z - z) < r) out.push({ x: o.x, z: o.z, name: o.name, agent: this.agentNames.has(o.name) });
       }
       return out;
     };
@@ -522,6 +537,11 @@ class Agent {
             ws.send(JSON.stringify({ t: 'bye' })); ws.close(); return;
           }
           if (continuous || !this.life.busy) this.awayTick(ws, now); // 상시 활동은 기존 away도 해제, 다른 시민은 활동 중 자리 비움 안 함
+          if(this.riding){
+            const driver=this.social.others.get(this.rideDriver);
+            if(driver){w.x=driver.x;w.z=driver.z;} // Official ride state follows its server-selected driver; no walking while seated.
+            w.path=null;w.rest=Infinity;return;
+          }
           const pose = this.away ? w.step(0) : w.step(TICK_MS / 1000);
           if (w.destination && w.destination !== prevDest) log(this.who, `${w.driving ? '운전' : '걷기'} → ${w.destination}`);
           prevDest = w.destination;
@@ -541,13 +561,15 @@ class Agent {
           // 낚시 단계: 바뀌면 바로, 낚시 중이면 2초마다 다시 (브라우저 engine.js 와 같음)
           const phase = this.life.phase;
           if (phase !== sentPhase || (phase !== 'off' && now - phaseAt >= KEEPALIVE_MS)) {
-            ws.send(JSON.stringify({ t: 'fishing', phase })); sentPhase = phase; phaseAt = now;
+            ws.send(JSON.stringify(fishingMessage(this.life))); sentPhase = phase; phaseAt = now;
           }
-          this.social.tick({ ...pose, pl: w.place }, { busy: this.life.busy, away: this.away });
+          this.social.tick({ ...pose, pl: pose.pl ?? w.place }, { busy: this.life.busy, away: this.away });
           this.chat.tick({ busy: this.life.busy, away: this.away, place: w.place });
           this.meetups?.tick(this.who).catch((error) => log(this.who, `같이놀기 오류: ${error.message}`));
           this.rides?.tick(this.who);
           if (w.place !== this.beatPlace) { this.beatPlace = w.place; this.placeBeat(); } // 장소가 바뀌면 상태 보고를 바로
+          const activityKey=activityBeatKey({tracker:this.tracker,life:this.life,away:this.away});
+          if(activityKey!==this.beatActivity){this.beatActivity=activityKey;this.placeBeat();}
           const stuckNow = w.stuck?.reason ?? null;
           if (stuckNow !== this.beatStuck) { // 막힘이 생기거나 풀리면 상태 보고를 바로 (서버도 20초 간격 예외)
             this.beatStuck = stuckNow;
@@ -555,8 +577,9 @@ class Agent {
             this.placeBeat();
           }
           // 브라우저 net.js 와 같음: 바뀌면 바로, 그대로면 2초마다 한 번 (비교는 값으로 · JSON 은 보낼 때만)
-          if (!w.externalDrive && sameMove(last, pose, w.place) && now - lastAt < KEEPALIVE_MS) return;
-          ws.send(JSON.stringify({ t: 'move', ...pose, pl: w.place })); last = snapshot(pose, w.place); lastAt = now;
+          const place = pose.pl ?? w.place;
+          if (!w.externalDrive && sameMove(last, pose, place) && now - lastAt < KEEPALIVE_MS) return;
+          ws.send(JSON.stringify({ t: 'move', ...pose, pl: place })); last = snapshot(pose, place); lastAt = now;
         }, TICK_MS);
       };
       ws.onmessage = (e) => {
@@ -570,10 +593,16 @@ class Agent {
         wire.onMessage(m);
         this.social.onMessage(m, { x: this.wander.x, z: this.wander.z });
         this.chat.onMessage(m);
+        this.interactions.onMessage(m);
+        if(m.t==='agent-interaction')void this.syncPromises().catch(error=>log(this.who,`동행 요청 확인 실패: ${error.message}`));
         this.tram.onMessage(m);
         this.life.construction?.onMessage(m);
-        if (m.t === 'ride.req' && m.kind === 'ride' && this.agentNames.has(m.name)) {
-          ws.send(JSON.stringify({ t: 'ride.answer', req: m.req, ok: !this.life.busy && !this.wander.driving && !this.riding }));
+        if (m.t === 'ride.req' && m.kind === 'ride') {
+          void this.interactions.answerRide(m).then(answer=>{
+            const legacy=answer===null && this.agentNames.has(m.name);
+            if((answer!==null || legacy) && this.ws===ws && ws.readyState===WebSocket.OPEN && this.lease.usable())
+              ws.send(JSON.stringify({t:'ride.answer',req:m.req,ok:answer===true || legacy && !this.life.busy && !this.wander.driving && !this.riding}));
+          }).catch(error=>log(this.who,`동승 요청 확인 실패: ${error.message}`));
         } else if (m.t === 'ride') {
           const me = this.chat.me;
           const nowRiding = Array.isArray(m.riders) && m.riders.includes(me);
@@ -592,6 +621,8 @@ class Agent {
           }
         }
         if (m.t === 'welcome') {
+          this.riding=!!m.ride?.driver;this.rideDriver=m.ride?.driver??null;
+          if(this.riding && !this.interactions.activePlan)ws.send(JSON.stringify({t:'ride.leave'})); // Restart cleans old seating, never resumes an old invitation.
           log(this.who, `섬 입장 (${this.wander.x.toFixed(0)}, ${this.wander.z.toFixed(0)})`);
           if (this.ownVehicleId && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'vehicle', id: this.ownVehicleId })); // 섬에 내 차를 꺼내 둔다
           if (!this.lifeStarted) { this.lifeStarted = true; this.restore().finally(() => this.life.start()); }
@@ -801,7 +832,7 @@ class Agent {
   /** 실내 입장 직후: 지금 자세 · 장소를 바로 보내고 서버가 받을 시간(약 3틱)을 기다린다 */
   async syncPlace() {
     const w = this.wander;
-    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'move', ...w.step(0), pl: w.place }));
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'move', pl: w.place, ...w.step(0) }));
     if (w.place !== this.beatPlace) { this.beatPlace = w.place; this.placeBeat(); }
     await sleep(Math.max(300, 3 * TICK_MS));
   }
@@ -809,10 +840,11 @@ class Agent {
   /** 장소가 바뀐 상태 보고 (서버는 장소가 바뀐 보고는 20초 안이어도 남긴다) */
   placeBeat() {
     if (!this.csrf || !this.online) return;
+    if(this.leaseLost || this.lease?.usable?.()===false)return;
     // 쓰기가 막힌 동안은 보내지 않는다: 1분 상태 보고가 그때의 최신 장소를 대신 보낸다 (최신 상태만 의미가 있는 보고)
     if (this.gate.writeBlocked()) { this.httpStats.coalesced('POST', '/api/v1/agent/heartbeat'); return; }
     const body = heartbeatOf({ tracker: this.tracker, life: this.life, wander: this.wander, away: this.away, online: this.online,
-      forced: this.tracker.current?.source === 'admin', coins: this.farm.coins, waiting: this.life.waiting });
+      forced: this.tracker.current?.source === 'admin', coins: this.farm.coins, waiting: this.life.waiting,fencingToken:this.lease?.fencingToken?.() });
     this.http('POST', '/api/v1/agent/heartbeat', body).catch(() => null);
   }
 
@@ -831,13 +863,16 @@ class Agent {
       try {
         if (this.csrf && this.online) {
           // lease 갱신: 다른 실행기에 넘어갔으면(인계) 이 실행기는 섬에서 나가 움직이지 않는다
-          if (!(await this.lease.renew()) && !this.leaseLost) {
+          if (!(await this.lease.renew())) {
+            if(!this.leaseLost){
             this.leaseLost = true;
             log(this.who, 'lease 없음: 다른 실행기가 움직이는 중 — 섬에서 나감');
             if (this.ws?.readyState === WebSocket.OPEN) { this.ws.send(JSON.stringify({ t: 'bye' })); this.ws.close(); }
+            }
+            await sleep(5000);continue;
           }
           const body = heartbeatOf({ tracker: this.tracker, life: this.life, wander: this.wander, away: this.away,
-            online: this.online, forced: this.tracker.current?.source === 'admin', coins: this.farm.coins, waiting: this.life.waiting });
+            online: this.online, forced: this.tracker.current?.source === 'admin', coins: this.farm.coins, waiting: this.life.waiting,fencingToken:this.lease.fencingToken() });
           if (this.stall.observe({ state: body.state, progress: body.progress, x: body.x ?? 0, z: body.z ?? 0, waiting: body.waiting })) {
             log(this.who, `멈춤 감지: ${body.state} (${body.activity}) 진행 없음 → 멈춤 풀기`);
             this.life.recoverStall(`${body.state}:${body.activity}`);
@@ -845,6 +880,7 @@ class Agent {
           }
           await this.http('POST', '/api/v1/agent/heartbeat', body);
           await this.tracker.flush(); // 서버가 잠깐 죽었던 동안 쌓인 행동 기록을 같은 키로 다시
+          await this.interactions.reconcile(this.life);
           await this.events.flush();
           await this.memory.flush();
           await this.relations.flush();
@@ -901,6 +937,7 @@ class Agent {
     const rows = await this.plans.mine();
     if (!Array.isArray(rows)) return false;
     for (const original of rows) {
+      if(original.interaction){await this.interactions.offer(original,this.life);continue;}
       let plan = original;
       let me = (plan.members ?? []).find((member) => member.nickname === this.card.nickname);
       if (!me) continue;
@@ -1045,7 +1082,7 @@ async function main() {
   if (!password || password.length < 8) throw new Error('AGENT_PASSWORD (8자 이상) 를 환경변수나 agents/.env 에 넣어 주세요');
   const only = (process.env.AGENT_ONLY || '').split(',').map((s) => s.trim()).filter(Boolean);
   const config = existsSync(join(HERE, 'config.json')) ? JSON.parse(readFileSync(join(HERE, 'config.json'), 'utf8')) : {};
-  const allCards = loadCards(join(HERE, 'cards'));
+  const allCards = loadCards(process.env.AGENT_CARDS_DIR || join(HERE, 'cards'));
   const cards = allCards.filter((c) => !only.length || only.includes(c.loginId));
   const residentCount = seaFishingResidentCount(config, process.env.AGENT_SEA_FISHING_RESIDENTS);
   const seaFishingResidents = seaFishingResidentLogins(cards, residentCount);

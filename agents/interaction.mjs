@@ -1,0 +1,195 @@
+// Conversation admission uses existing social plans. All movement runs inside Life.execute's body lock.
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const OPEN=new Set(['PROPOSED','ACCEPTED','MEETING','ACTIVE']);
+const FOLLOW_DISTANCE=4; // Keep conversational distance without forcing the exact occupied/off-grid human point.
+
+export function stopInteractionTravel(w) {
+  w.path=null;w.destination=null;w.arrived=null;w.running=false;w.rest=0;
+  if(w.driving){w.driving=false;w.carOff=true;}
+  w.keepCar=false;w.courseStops=null;w.endTrip?.();
+}
+
+export class ConversationInteractions {
+  constructor({api,fencingToken,active=()=>true,send=()=>false,prepareVehicle=()=>false,log=()=>{},timeoutMs=2500}) {Object.assign(this,{api,fencingToken,active,send,prepareVehicle,log,timeoutMs});}
+  async request(id,action=null,reason=null) {
+    const fence=this.fencingToken();
+    if(!UUID.test(id??'') || !Number.isSafeInteger(fence) || fence<=0)return null;
+    const url=`/api/v1/agent/interactions/${id}`;
+    let timer;
+    const operation=Promise.resolve().then(()=>this.api(action?'POST':'GET',action?url:`${url}?fencingToken=${fence}`,
+      action?{fencingToken:fence,action,reason}:undefined)).catch(()=>null);
+    const r=await Promise.race([operation,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),this.timeoutMs);})]).finally(()=>clearTimeout(timer));
+    return r?.ok?r.json:null;
+  }
+  async offer(plan,life) {
+    if(!plan?.interaction || !UUID.test(plan.id??'') || !this.active())return false;
+    if(life.task?.kind==='interaction' || life.agenda.has('interaction'))return false;
+    // Existing promises and a train wait/ride have no resumable handoff contract; honor them first.
+    if(life.task?.kind==='together' || ['waiting','riding'].includes(life.wander.tripPhase) || life.task && !life.task.interruptible){await this.request(plan.id,'DECLINE','BUSY');return false;}
+    return life.forceInteraction(plan.id);
+  }
+  async answerRide(message){
+    if(!this.activePlan || this.vehicleMode!=='ride_agent_driver')return null;
+    const current=await this.request(this.activePlan);
+    return this.active() && current?.status==='ACTIVE' && current.mode==='ride_agent_driver'
+      && current.target?.publicId===message.from && current.vehicle?.driving===true && !current.vehicle.seated;
+  }
+  onMessage(message){if(message.t==='ride.denied' && this.vehicleMode==='ride_user_driver')this.rideError='BOARDING_FAILED';}
+  async stopVehicle(life,id,mode){
+    this.send({t:'ride.cancel'});this.send({t:'ride.leave'});stopInteractionTravel(life.wander);life.wander.rest=Infinity;
+    const until=life.now()+5000;
+    do{
+      const current=await this.request(id),v=current?.vehicle;
+      if(v && !v.agentSeated && (mode!=='ride_agent_driver' || !v.driving)){
+        if(mode==='ride_user_driver' && Number.isFinite(current.self?.x) && Number.isFinite(current.self?.z)){
+          // Official server disembark position, not a route correction or teleport command.
+          life.wander.x=current.self.x;life.wander.z=current.self.z;
+        }
+        this.cleanupId=null;this.blockedRide=false;return true;
+      }
+      await life.sleep(250);
+    }while(life.now()<until);
+    this.cleanupId=id;this.cleanupMode=mode;this.blockedRide=true;return false;
+  }
+  async reconcile(life){
+    if(!this.blockedRide || !this.cleanupId)return;
+    const current=await this.request(this.cleanupId),v=current?.vehicle;
+    if(v && !v.agentSeated && (this.cleanupMode!=='ride_agent_driver' || !v.driving)){
+      if(this.cleanupMode==='ride_user_driver' && Number.isFinite(current.self?.x) && Number.isFinite(current.self?.z)){
+        life.wander.x=current.self.x;life.wander.z=current.self.z;
+      }
+      await this.request(this.cleanupId,'STOP');this.cleanupId=null;this.blockedRide=false;life.wander.rest=0;
+    }
+  }
+  async performVehicle(life,id,initial,finish){
+    const w=life.wander,aiDrives=initial.mode==='ride_agent_driver';
+    let boarded=false,departed=false,parking=false,asked=false,progressAt=life.now(),last={x:w.x,z:w.z},approach=null;
+    this.rideError=null;
+    if(aiDrives){
+      if(!this.prepareVehicle(initial)){await finish('FAIL','VEHICLE_CHANGED');return {ok:false,failure:'VEHICLE_CHANGED',count:0};}
+      w.chooseVehicle(true);w.keepCar=true;w.rest=Infinity;
+    }else if(!initial.vehicle?.driverPublicId){
+      await finish('FAIL','NETWORK');return {ok:false,failure:'NETWORK',count:0};
+    }
+    const boardingUntil=life.now()+45_000;
+    while(this.active() && !life.shouldYield()){
+      const state=await this.request(id);
+      if(!state){await finish('FAIL','NETWORK');break;}
+      if(state.status!=='ACTIVE')return {ok:state.status==='CANCELLED',failure:state.status==='CANCELLED'?null:state.reason??'STOPPED',count:0,summary:'차량 동행 종료',interactionId:id};
+      life.step?.();const v=state.vehicle;
+      if(!v || this.rideError){await finish('FAIL',this.rideError??'VEHICLE_CHANGED');break;}
+      if(v.seated)boarded=true;
+      if(!boarded && life.now()>boardingUntil){await finish('FAIL','BOARDING_FAILED');break;}
+      if(!aiDrives){
+        if(!boarded && !asked){
+          const target=state.target,distance=Math.hypot(w.x-target.x,w.z-target.z);
+          if(distance>4.5){
+            if(!approach || !w.path){
+              const why=`interaction-board:${id}`,roadReached=w.arrived===why;
+              if(roadReached || !w.walkTo(target,{why,drive:false,run:true}) || w.length<=.05){
+                if(!w.walkNear([target.x,target.z],24,{why,drive:false})){await finish('FAIL','PATH_FAILED');break;}
+              }
+              approach={x:target.x,z:target.z};
+            }
+          }else{
+            stopInteractionTravel(w);w.rest=Infinity;
+            if(!this.send({t:'ride.ask',to:v.driverPublicId})){await finish('FAIL','NETWORK');break;}asked=true;
+          }
+        }
+        if(boarded){
+          stopInteractionTravel(w);w.rest=Infinity;
+          if(Number.isFinite(state.self?.x) && Number.isFinite(state.self?.z)){w.x=state.self.x;w.z=state.self.z;}
+        }
+        if(boarded && !v.agentSeated){const done=await finish('DONE');return {ok:done?.status==='DONE',count:0,summary:'동승 후 하차',interactionId:id};}
+      }else if(boarded){
+        const target=state.destination,radius=Math.max(.5,(Number(target?.radius)||3)-2.5); // Leave room for the normal passenger exit spot.
+        if(!Number.isFinite(target?.x) || !Number.isFinite(target?.z)){await finish('FAIL','INVALID_TARGET');break;}
+        const selfNear=state.self && Math.hypot(state.self.x-target.x,state.self.z-target.z)<=radius;
+        const userNear=state.target && Math.hypot(state.target.x-target.x,state.target.z-target.z)<=radius;
+        if(selfNear && userNear && !parking){stopInteractionTravel(w);w.rest=Infinity;parking=true;}
+        if(parking){if(!v.seated && !v.driving){const done=await finish('DONE');return {ok:done?.status==='DONE',count:0,summary:'차량 목적지 도착·하차',interactionId:id};}}
+        else if(!v.seated){await finish('FAIL','STOPPED');break;}
+        else{
+          if(Math.hypot(w.x-last.x,w.z-last.z)>.5){last={x:w.x,z:w.z};progressAt=life.now();}
+          if(life.now()-progressAt>15_000){await finish('FAIL','PATH_FAILED');break;}
+          if(!departed){
+            if(!w.walkTo(target,{why:`interaction-ride:${id}`,drive:true,run:false})){await finish('FAIL','PATH_FAILED');break;}
+            w.keepCar=true;departed=true;
+          }else if(!w.path && !selfNear){await finish('FAIL','PATH_FAILED');break;}
+        }
+      }
+      await life.sleep(500);
+    }
+    const ended=await finish('FAIL',this.active()?'PREEMPTED':'STOPPED');
+    return {ok:false,failure:ended?.reason??'STOPPED',count:0,summary:'차량 동행 중단',interactionId:id};
+  }
+  async perform(life,id) {
+    const w=life.wander;
+    let outcome=null;
+    const finish=async(action,reason=null)=>{const result=await this.request(id,action,reason);if(result)outcome=result;return result;};
+    try {
+      if(!this.active())return {ok:false,failure:'STOPPED',count:0,summary:'동행 실행기 정지'};
+      const first=await this.request(id);
+      // A restarted/requeued task cannot adopt an already active interaction.
+      if(!first || first.status!=='PROPOSED')return {ok:false,failure:'INTERACTION_CLOSED',count:0,summary:'새 동행 요청이 아님'};
+      const accepted=await finish('START');
+      if(!accepted || accepted.status!=='ACTIVE'){
+        // START may have committed even if its HTTP reply was lost. Only this same attempt can recover that ACK.
+        const check=await this.request(id);
+        if(check?.status!=='ACTIVE')return {ok:false,failure:'INTERACTION_CLOSED',count:0,summary:'동행 수락을 확인하지 못함'};
+      }
+      this.activePlan=id;life.state='interaction';stopInteractionTravel(w);w.rest=Infinity;w.anim=null;
+      if(['ride_agent_driver','ride_user_driver'].includes(first.mode)){
+        this.vehicleMode=first.mode;return await this.performVehicle(life,id,first,finish);
+      }
+      let last={x:w.x,z:w.z},progressAt=life.now(),lastTarget=null;
+      while(this.active() && !life.shouldYield()) {
+        const state=await this.request(id);
+        if(!state){await finish('FAIL','NETWORK');break;}
+        if(!OPEN.has(state.status)){outcome=state;break;}
+        if(state.status!=='ACTIVE' || !state.target || state.target.place!=='world' || w.place!=='world'){
+          await finish('FAIL','SPACE_CHANGED');break;
+        }
+        life.step?.();
+        const target=state.mode==='destination'?state.destination:state.target;
+        if(!Number.isFinite(target?.x) || !Number.isFinite(target?.z)){await finish('FAIL','INVALID_TARGET');break;}
+        const distance=Math.hypot(w.x-target.x,w.z-target.z);
+        if(state.mode==='destination') {
+          const radius=Number(target.radius)||3;
+          const userNear=Math.hypot(state.target.x-target.x,state.target.z-target.z)<=radius;
+          const selfNear=state.self && Math.hypot(state.self.x-target.x,state.self.z-target.z)<=radius;
+          if(userNear && selfNear){stopInteractionTravel(w);if(await finish('DONE'))break;}
+        } else if(distance<=FOLLOW_DISTANCE) {
+          stopInteractionTravel(w);w.rest=Infinity;lastTarget=null;progressAt=life.now();
+        }
+        if(distance>(state.mode==='destination'?(Number(target.radius)||3):FOLLOW_DISTANCE)) {
+          const moved=Math.hypot(w.x-last.x,w.z-last.z)>0.5;
+          if(moved){last={x:w.x,z:w.z};progressAt=life.now();}
+          if(life.now()-progressAt>15_000){await finish('FAIL','PATH_FAILED');break;}
+          const changed=!lastTarget || Math.hypot(lastTarget.x-target.x,lastTarget.z-target.z)>1.5;
+          if(changed || !w.path){
+            const why=`interaction:${id}`;
+            const roadReached=!changed && w.arrived===why;
+            const routed=roadReached?false:w.walkTo(target,{why,drive:false,run:true});
+            // A snapped road target may yield two identical points. Finish on the existing dry-ground approach route.
+            if(roadReached || !routed || ((!w.path || w.length<=0.05) && distance>FOLLOW_DISTANCE)){
+              if(!w.walkNear([target.x,target.z],24,{why,drive:false})){await finish('FAIL','PATH_FAILED');break;}
+            }
+            lastTarget={x:target.x,z:target.z};
+          }
+        }
+        await life.sleep(750);
+      }
+      if(!outcome || OPEN.has(outcome.status))await finish('FAIL',this.active()?'PREEMPTED':'STOPPED');
+      return outcome?.status==='DONE' || outcome?.status==='CANCELLED'
+        ? {ok:true,count:0,summary:'동행 종료',interactionId:id}
+        : {ok:false,failure:outcome?.reason??'STOPPED',count:0,summary:'동행 중단',interactionId:id};
+    } finally {
+      stopInteractionTravel(w);
+      const clean=!this.vehicleMode || await this.stopVehicle(life,id,this.vehicleMode);
+      // Stop acknowledgement follows actual movement cleanup, never just a chat cancellation.
+      if(clean){await this.request(id,'STOP');w.rest=0;}else w.rest=Infinity;
+      this.activePlan=null;this.vehicleMode=null;life.state='free';
+    }
+  }
+}

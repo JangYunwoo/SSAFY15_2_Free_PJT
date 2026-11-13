@@ -136,8 +136,25 @@ class AgentEvaluationApiTest {
         assertThat(((Number) row.get("actual_coins")).longValue()).isEqualTo(1234L);
         assertThat(((Number) row.get("belief_coins")).longValue()).isEqualTo(1000L);
         assertThat(((Number) row.get("actual_fish")).intValue()).isZero();
+        body.put("activity","explore");body.put("state","free");
+        assertThat(api().send("POST", "/api/v1/agent/heartbeat", body, a).body()).as("same-place activity changes are immediately observed").containsEntry("stored",true);
         body.put("state", "bad state!");
         assertThat(api().send("POST", "/api/v1/agent/heartbeat", body, a).status()).isEqualTo(400);
+    }
+
+    @Test void heartbeatFromPreviousLeaseCannotOverrideCurrentRunnerObservation(){
+        String a=agent("관측세대");UUID id=player(a);
+        var old=api().send("POST","/api/v1/agent/lease",Map.of("holder","old","ttlSeconds",30),a);
+        long token=((Number)old.body().get("token")).longValue();
+        Map<String,Object> beat=new HashMap<>(Map.of("activity","fishing","state","fishing","place","world","fencingToken",token));
+        assertThat(api().send("POST","/api/v1/agent/heartbeat",beat,a).body()).containsEntry("stored",true);
+        jdbc.update("UPDATE agent_leases SET expires_at=now()-interval '1 second' WHERE player_id=?",id);
+        var next=api().send("POST","/api/v1/agent/lease",Map.of("holder","new","ttlSeconds",30),a);
+        assertThat(api().send("POST","/api/v1/agent/heartbeat",beat,a).status()).isEqualTo(409);
+        beat.put("fencingToken",next.body().get("token"));
+        assertThat(api().send("POST","/api/v1/agent/heartbeat",beat,a).body()).containsEntry("stored",true);
+        assertThat(jdbc.queryForObject("SELECT fencing_token FROM agent_heartbeats WHERE player_id=? ORDER BY at DESC,id DESC LIMIT 1",Long.class,id))
+                .isEqualTo(((Number)next.body().get("token")).longValue());
     }
 
     @Test

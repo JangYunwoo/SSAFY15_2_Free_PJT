@@ -329,6 +329,7 @@ export class IslandNet {
         ui.set({ chat: this.chat });
         titlesChanged(); // 끊긴 동안 바뀐 칭호도 다시 받기 (재접속 · 배포 전환)
         this.status('online', { max: m.max });
+        if (this.activityState !== undefined) this.send({ t: 'status', s: this.activityState || '' });
         { // boot: 서버(섬 프로세스)마다 다른 번호 → 바뀌었으면 배포 · 재시작으로 새 서버에 붙은 것 (동승 중단 안내 문구, 14번 T3)
           const moved = !!(m.restarted || (this.boot && m.boot && m.boot !== this.boot));
           if (m.boot) this.boot = m.boot;
@@ -381,6 +382,7 @@ export class IslandNet {
       case 'dm': this.on.dm?.(m); break;         // 1:1 메시지 (나에게만)
       case 'mail': this.on.mail?.(m); break;     // 📱 메일 (나에게만)
       case 'ride': case 'ride.req': case 'ride.req.gone': case 'ride.denied': case 'ride.hold': case 'ride.car': case 'ride.own': this.on.ride?.(m); break; // 🚗 같이 타기 · 운전 바꾸기
+      case 'agent-chat':
       case 'chat': {
         this.chat = mergeChat(this.chat, [this.chatLine(m, false)], CHAT_KEEP); // 같은 messageId 는 한 번만 · 서버 시각 순
         ui.set({ chat: this.chat });

@@ -142,5 +142,6 @@ test('engine: 배를 따라가면 내 장소가 boat 이고 앉은 동작으로 
   const src = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
   assert.match(src, /taxi\.riding \|\| follow\?\.boat\) return 'boat'/);
   assert.match(src, /ride\.riding \|\| follow\?\.boat \? 'sit'/);
-  assert.match(src, /else if \(!taxi\.riding\) followAtPointer\(e\.clientX, e\.clientY\)/);
+  assert.match(src, /else if \(!taxi\.riding\) \{\s*clearTimeout\(followClickTimer\)/);
+  assert.match(src, /setTimeout\(\(\)=>\{if\(!ui\.get\(\)\.agentConversation && !keys\.size\)followAtPointer\(clientX,clientY\);\},300\)/);
 });

@@ -122,6 +122,25 @@ class IslandRenameTest {
     }
 
     @Test
+    @DisplayName("카지노 활동은 다른 주민·새 접속에 전달되고 중복·임의 상태는 무시하며 종료 시 지운다")
+    void casinoActivityStatus() throws Exception {
+        Member a = new Member("플레이어"), b = new Member("친구");
+        island.receive(a.sessionId, mapper.valueToTree(Map.of("t", "status", "s", "casino_playing")));
+        assertThat(b.last("status").path("s").asString()).isEqualTo("casino_playing");
+        int count = b.got.size();
+        island.receive(a.sessionId, mapper.valueToTree(Map.of("t", "status", "s", "casino_playing")));
+        island.receive(a.sessionId, mapper.valueToTree(Map.of("t", "status", "s", "unknown_activity")));
+        assertThat(b.got).hasSize(count);
+        Member c = new Member("늦게옴");
+        assertThat(c.last("welcome").path("players")).anySatisfy(p -> {
+            assertThat(p.path("id").asString()).isEqualTo(a.id);
+            assertThat(p.path("st").asString()).isEqualTo("casino_playing");
+        });
+        island.receive(a.sessionId, mapper.valueToTree(Map.of("t", "status", "s", "")));
+        assertThat(b.last("status").path("s").isNull()).isTrue();
+    }
+
+    @Test
     @DisplayName("다른 프로세스가 이름을 바꿔도 본인이 { t:name } 를 보내면 DB 이름으로 모두에게 알림 (배포 전환 중)")
     void selfReportedRenameUsesDatabaseName() throws Exception {
         Member a = new Member("옛이름"), b = new Member("친구");

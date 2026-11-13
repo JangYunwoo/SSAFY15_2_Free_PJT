@@ -7,6 +7,16 @@ import tools.jackson.databind.json.JsonMapper;
 
 class AgentDrivingExamTest {
     private final JsonMapper json=JsonMapper.builder().build();
+    @Test void sBendRetainsDevelopTaperOnTheServer() {
+        var spec=AgentDrivingExam.SPEC;
+        double start=spec.path("sCurve").path("start").asDouble(),end=spec.path("sCurve").path("end").asDouble();
+        for(var point:spec.path("course")) {
+            if(!point.get(3).asText().equals("s"))continue;
+            double at=point.get(2).asDouble(),k=Math.max(0,Math.min(1,Math.min((at-start)/1.5,(end-at)/1.5)));
+            double expected=2.2+(1.9-2.2)*k*k*(3-2*k);
+            assertThat(AgentDrivingExam.nearest(point.get(0).asDouble(),point.get(1).asDouble())[2]).isCloseTo(expected,org.assertj.core.data.Offset.offset(.000001));
+        }
+    }
     @Test void playerExamParityForEveryRoundedNetworkFrame() throws Exception {
         try(var in=getClass().getResourceAsStream("/driving/player-parity.json")){
             for(var fixture:json.readTree(in)){

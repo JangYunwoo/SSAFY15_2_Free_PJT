@@ -55,6 +55,7 @@ export class StoryOrchestrator {
     this.failures = new Map();  // objective code → 연속 실패 수
     this.status = () => {};     // 머리 위 상태 (runner 가 섬에 { t:status } 로 보냄): 면허 연습 · 시험 · 불합격 · 재도전 · 합격
     this.licenseTries = 0;
+    this.licenseStatusVersion = 0;
     this.retryAt = new Map();   // objective code → 다시 할 시각
     this.lastEvidenceAt = now();
     this.completedSeen = 0;

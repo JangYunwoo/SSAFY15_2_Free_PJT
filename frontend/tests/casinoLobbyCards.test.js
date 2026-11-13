@@ -15,6 +15,11 @@ function descendants(element) {
   return [element, ...React.Children.toArray(element.props.children).flatMap(descendants)];
 }
 
+test('holdem and marble cards omit decorative suit and numbered badges', () => {
+  const cards = descendants(CasinoLobby({ snapshot: {}, onChoose() {}, onChooseExternal() {} }));
+  assert.equal(cards.filter(element => element.props.className === 'cl-card-table-mark').length, 0);
+});
+
 test('each lobby card is the only game control and selects its game by click or keyboard', () => {
   const chosen = [];
   const elements = descendants(CasinoLobby({ snapshot: {}, onChoose: game => chosen.push(game), onChooseExternal: game => chosen.push(game) }));

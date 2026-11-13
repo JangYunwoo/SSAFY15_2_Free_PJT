@@ -74,7 +74,7 @@ public class SecurityConfig {
             paths.matcher("/api/v1/market/**"), paths.matcher("/api/v1/designs/**"), paths.matcher("/api/v1/casino/**"), paths.matcher("/api/v1/fishing/**"), paths.matcher("/api/v1/survival/**"), paths.matcher("/api/v1/soccer/**"), paths.matcher("/api/v1/duckboat/**"), paths.matcher("/api/v1/racing/**"), paths.matcher("/api/v1/games/**"),
             paths.matcher("/api/v1/me/account"), paths.matcher("/api/v1/me/onboarding/**"), paths.matcher("/api/v1/me/nickname"), paths.matcher("/api/v1/me/design-applications/**"),
             paths.matcher("/api/v1/me/design-targets/**"), paths.matcher("/api/v1/reports"),
-            paths.matcher("/api/v1/admin/**"),
+            paths.matcher("/api/v1/admin/**"), paths.matcher("/api/v1/agent-conversations/**"),
             paths.matcher("/api/v1/property-visits"),
             paths.matcher("/api/v1/spaces/{spaceId}/invitations"), paths.matcher("/api/v1/me/properties/{propertyId}/build"),
             paths.matcher("/api/v1/home-sites/purchase"), paths.matcher("/api/v1/me/properties/{propertyId}/home-placement"), paths.matcher("/api/v1/me/spaces/{spaceId}/wallpaper"), paths.matcher("/api/v1/me/spaces/{spaceId}/floor"),

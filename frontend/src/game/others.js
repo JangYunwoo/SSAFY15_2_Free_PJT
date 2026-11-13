@@ -30,6 +30,8 @@ import { ui } from './ui.js';
 import { ModelCache, RemoteCar } from './remoteCars.js';
 import { pushPose, samplePose, markFar, pushFastCar, sampleFastCar } from './remoteMotion.js';
 import { nameTagTitle, withStatus } from './titleSync.js';
+import { visibleGameActivity } from './visibleGameActivity.js';
+const FISHING_ACTIVITY_ICON = new URL('../assets/fishing-activity.svg', import.meta.url).href;
 import { bindReport } from './reportTarget.js';
 import { passengerSeat, seatOf } from './rideAlong.js';
 import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
@@ -406,12 +408,13 @@ export class Others {
       this.boatFor(r, root.visible && !!boat, boat);
       this.carFor(r, show && !room, shownCar, me);
       const { text: baseTitle, style: racingTitle } = nameTagTitle(r.member); // 내 이름표와 같은 계산
-      const title = withStatus(baseTitle, r.status); // 운전면허 교육 · 시험 · 불합격 · 재도전 · 합격 배지
+      const activity = visibleGameActivity({ place: r.place, anim: r.anim, status: r.status });
+      const title = activity ? baseTitle : withStatus(baseTitle, r.status);
       const heart = isMapFriend(r.member, this.bestFriends) ? '💗 ' : '';
       // 이름: 회원은 서버가 준 전체 닉네임(m) — 공개 이름(name)은 8자로 잘려 와서 내 화면의 내 이름표와 달라 보였다
       const fullName = r.member || r.name;
       const shownName = heart + (riders.has(r.id) ? `🚗 ${fullName} · ${riders.get(r.id)}` : fullName);
-      this.renderNameTag(r.tag.label, title, shownName, !!racingTitle?.custom);
+      this.renderNameTag(r.tag.label, title, shownName, !!racingTitle?.custom, activity);
       this.styleTitle(r.tag.label, racingTitle);
       // 숨긴 운전자의 이름·대화는 차량 지붕 중앙에. 동승자 이름과 대화도 이 이름표에 합쳐진다.
       const carTag = !!drivingCar && r.riderHidden && r.car.root.visible;
@@ -421,8 +424,9 @@ export class Others {
     }
     if (this.me.tag) {
       const { text: ownTitle, style: ownStyle } = nameTagTitle(this.me.name);
-      this.renderNameTag(this.me.tag.label, ownTitle, this.me.name, !!ownStyle?.custom);
-      this.me.tag.label.hidden = !localRiderHidden && !(ownTitle || ownStyle?.custom);
+      const activity = visibleGameActivity(me);
+      this.renderNameTag(this.me.tag.label, ownTitle, this.me.name, !!ownStyle?.custom, activity);
+      this.me.tag.label.hidden = !localRiderHidden && !(ownTitle || ownStyle?.custom || activity);
       this.styleTitle(this.me.tag.label, ownStyle);
       this.me.tag.zzz.hidden = !this.me.away; // 개발 서버 F8 졸기 미리 보기 (engine)
       this.placeTag(this.me.tag, localRiderHidden ? localCar : me, camera, show && (meVisible || localRiderHidden), now, me, !!room,
@@ -444,19 +448,30 @@ export class Others {
     label.dataset.effect = tinted ? title.effect || 'NONE' : '';
   }
 
-  renderNameTag(label, title, name, custom = false) {
-    const key = `${title}\0${name}\0${custom}`;
+  renderNameTag(label, title, name, custom = false, activity = '') {
+    const key = `${title}\0${name}\0${custom}\0${activity}`;
     if (label.dataset.contentKey === key) return;
     label.dataset.contentKey = key;
+    label.classList.toggle('has-activity', !!activity);
     const namePart = document.createElement('span'); namePart.className = 'n-player-name'; namePart.textContent = name;
-    if (!title) {
+    if (!title && !activity) {
       if (custom) label.replaceChildren(namePart);
       else label.textContent = name;
       return;
     }
     const titlePart = document.createElement('span'); titlePart.className = 'n-title'; titlePart.textContent = title;
     const separator = document.createElement('span'); separator.textContent = ' · ';
-    label.replaceChildren(titlePart, separator, namePart);
+    const parts = title ? [titlePart, separator, namePart] : [namePart];
+    if (activity) {
+      const statusPart = document.createElement('span'); statusPart.className = 'n-game-activity'; statusPart.textContent = activity;
+      if (activity.startsWith('🎣 ')) {
+        const icon = document.createElement('img'); icon.className = 'n-activity-icon'; icon.src = FISHING_ACTIVITY_ICON; icon.alt = ''; icon.width = 18; icon.height = 18;
+        const caption = document.createElement('span'); caption.textContent = activity.slice(3);
+        statusPart.replaceChildren(icon, caption);
+      }
+      parts.unshift(statusPart);
+    }
+    label.replaceChildren(...parts);
   }
 
   // 수영장 · 온탕 (물가 E 자리 · water 영역) 목록 — 섬 소품이 다 놓인 뒤 처음 쓸 때 모음 (benchSeatAt 과 같음)

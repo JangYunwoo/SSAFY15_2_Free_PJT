@@ -1239,6 +1239,16 @@ button.lotto-ball:hover { opacity: 0.85; }
 #nameTags { position: fixed; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; }
 .ntag { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; will-change: transform; }
 .nname { background: rgba(255,250,234,.92); color: var(--fg); border-radius: 999px; padding: 1px 10px; font-size: 14px; box-shadow: var(--shadow-sm); white-space: nowrap; max-width: min(88vw, 420px); overflow: hidden; text-overflow: ellipsis; }
+.nname.has-activity { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px 0 0; max-width: min(94vw, 640px); }
+.nname.has-activity .n-title { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.nname.has-activity .n-player-name { flex-shrink: 0; }
+.nname .n-game-activity { flex-shrink: 0; align-self: stretch; display: inline-flex; align-items: center; padding: 2px 10px; color: var(--fg); font-weight: 700; }
+.nname .n-game-activity { gap: 4px; }
+.nname .n-activity-icon { display: block; width: 18px; height: 18px; flex-shrink: 0; object-fit: contain; }
+@media (max-width: 480px) {
+  .nname.has-activity { flex-wrap: wrap; justify-content: center; padding: 0 6px 2px; max-width: min(90vw, 340px); border-radius: 14px; }
+  .nname.has-activity .n-game-activity { border-radius: 10px; max-width: 100%; white-space: normal; }
+}
 .nname.racing-title { color: #6f4300; border: 1px solid rgba(255,205,71,.9); background: linear-gradient(110deg, rgba(255,250,221,.96), rgba(255,220,102,.98), rgba(255,250,221,.96)); background-size: 220% 100%; box-shadow: 0 0 7px rgba(255,205,71,.72), 0 0 15px rgba(255,241,170,.5); animation: racingTitleShine 1.8s linear infinite, racingTitleGlow 1.2s ease-in-out infinite alternate; }
 .nname.racing-title::before, .nname.racing-title::after { content: '✦'; color: #fff4a8; text-shadow: 0 0 5px #ffbd29; margin: 0 4px; }
 .nname.custom-title { border: 1px solid color-mix(in srgb, var(--title-color, #6f4300) 72%, white); background: color-mix(in srgb, var(--title-color, #6f4300) 12%, rgba(255,250,234,.96)); box-shadow: 0 0 8px color-mix(in srgb, var(--title-color, #6f4300) 32%, transparent); font-weight: 700; }
@@ -1321,6 +1331,9 @@ button.lotto-ball:hover { opacity: 0.85; }
 .battle-floating-chat .chat-history-heading button:focus-visible, #chatBox .chat-history-heading button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .battle-floating-chat .chat-history-empty, #chatBox .chat-history-empty { margin: 0; padding: 12px 14px; border-radius: 14px; background: rgba(255,250,234,.95); font-size: 14px; color: var(--fg); }
 .battle-floating-chat .chat-log, #chatBox .chat-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; }
+#chatBox:not(.open) .chat-log { opacity: 1; transition: opacity .4s ease-out; }
+#chatBox:not(.open) .chat-log.chat-fading { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { #chatBox:not(.open) .chat-log { transition: none; } }
 .battle-floating-chat .chat-log li, #chatBox .chat-log li { flex: none; align-self: flex-start; max-width: 100%; background: rgba(255,250,234,.9); border-radius: 14px; padding: 4px 12px; font-size: 15px; line-height: 1.4; box-shadow: var(--shadow-sm); overflow-wrap: anywhere; }
 .battle-floating-chat .chat-log li b, #chatBox .chat-log li b { font-weight: var(--weight); color: var(--sub); margin-right: 6px; }
 .battle-floating-chat .chat-log li.mine, #chatBox .chat-log li.mine { background: #FFE7A0; }
@@ -2990,13 +3003,6 @@ dialog.quest-abandon-dialog { color: var(--fg); border: 2px solid var(--chip); p
 .boat-draw { display: grid; gap: 8px; }
 .boat-draw-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 
-/* 무료 제자리 낚싯대 수리: 기존 크림색 낚시 안내와 같은 작은 조작 줄 */
-.sea-fishing-rod { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; margin: 8px auto 0; width: fit-content; max-width: 100%; padding: 8px 12px; border: var(--edge); border-radius: var(--r-md); background: var(--panel); box-shadow: var(--shadow-md); color: var(--ink); font-size: 13px; font-weight: 700; }
-.sea-fishing-rod progress { width: 76px; height: 10px; accent-color: #659d59; }
-.sea-fishing-rod.low progress { accent-color: #d28c34; }
-.sea-fishing-rod button { pointer-events: auto; border: 1px solid #b9a784; border-radius: 9px; padding: 6px 10px; background: #f5da77; color: #453d58; font: inherit; cursor: pointer; }
-.sea-fishing-rod button:disabled { opacity: .6; cursor: default; }
-.sea-fishing-rod span { max-width: 100%; overflow-wrap: anywhere; }
 
 /* Hover details do not intercept map clicks, wheel zoom or drag. */
 .mapWrap .minimap-hover { position: absolute; top: calc(100% + 8px); right: 0; width: max-content; max-width: min(230px, 75vw); padding: 9px 12px; border: 1px solid #d8d0b8; border-radius: 12px; background: #fffaf0; color: #453d58; box-shadow: 0 4px 14px #263b3230; font-size: 13px; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; pointer-events: none; z-index: 12; }
@@ -3009,8 +3015,3 @@ dialog.quest-abandon-dialog { color: var(--fg); border: 2px solid var(--chip); p
 .construction-team-notice { position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff7eae8;padding:24px;text-align:center; }
 @media(max-width:800px){.construction-team-crew{bottom:auto;top:58px;left:8px;max-width:calc(100% - 16px);font-size:10px}.construction-team-crew span{padding:3px 6px}}
 .construction-team-connection { position:absolute;top:65px;left:50%;transform:translateX(-50%);padding:10px 15px;background:#fff0c7;border:1px solid #d5b573;border-radius:12px;color:#72522b; }
-/* A depleted cast points to the existing free repair action without moving focus. */
-.sea-fishing-rod.repair-required { background: #fff0cc; border-color: #dc982d; }
-.sea-fishing-rod.repair-required button { background: #ffcf55; border: 2px solid #b96c17; font-weight: 800; outline: 3px solid #fff8df; outline-offset: 2px; animation: fishingRepairAttention 1.3s ease-in-out infinite; }
-@keyframes fishingRepairAttention { 0%, 100% { box-shadow: 0 0 0 3px #e8a32e40; } 50% { box-shadow: 0 0 0 7px #e8a32e75; } }
-@media (prefers-reduced-motion: reduce) { .sea-fishing-rod.repair-required button { animation: none; box-shadow: 0 0 0 4px #e8a32e60; } }

@@ -37,6 +37,8 @@ import { WORLD_RENDER_DISTANCE, beyondDistance, isWorldSkyObject, usesWorldHoriz
 import { shownOnlyWhenBent, worldBoundingSphere } from './bentCulling.js';
 import { FP_CURVE, FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
 import { ui, toast, mailPopup, questCompleted } from './ui.js';
+import { AgentConversationClient } from './agentConversation.js';
+import { randomId } from '../lib/secureCrypto.js';
 import { focusGame, isTextEntry, leaveDialogOnMove, reclaimHudInput } from './inputFocus.js';
 import { openAuthShortcut } from './authShortcut.js';
 import { logoutFromWorld } from './logoutFromWorld.js';
@@ -104,7 +106,6 @@ import { FishShowcase } from './fishShowcase.js';
 import { WorldSeaFishing, fishingTurnInput, fishingGiftCard } from './worldSeaFishing.js';
 import { pickGuestSeaFish } from './seaFishCatalog.js';
 import { fishingApi } from '../api/fishingApi.js';
-import { FishingRodCare } from './fishingRodCare.js';
 import { cabPlaces, cabPlacesForProperties } from './cabDestinations.js';
 import { FruitQuest } from './quest.js';
 import { StoryQuests } from './storyQuest.js';
@@ -113,6 +114,7 @@ import { npcOnboarding } from './npcOnboarding.js';
 import { placeDiscovery } from './placeDiscovery.js';
 import { mainStory } from './mainStory.js';
 import { createLicenseTestRun, LICENSE_KIOSK } from './licenseTestRun.js';
+import { activityStatusChanged, localGameStatus } from './visibleGameActivity.js';
 import { createAgentExamView } from './agentExamView.js';
 import { LICENSE_RENTAL_COLOR } from './licenseTest.js';
 import { createLicenseRental } from './licenseRental.js';
@@ -589,7 +591,6 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const seaFishing = new WorldSeaFishing(world.scene, floaters, async (fish, hook) => {
     const owner = save.playerId, castToken = seaFishing.castToken;
     const caught = save.member ? await fishingApi.claim(fish.castId, hook, fish.challenge) : fish; // hook: "!" 연타 결과 (서버가 다시 검증)
-    if (save.playerId === owner && seaFishing.castToken === castToken) seaFishing.rodCare.caught(caught);
     const dex = (S.dex ||= {});
     dex[caught.name] = Math.max(dex[caught.name] || 0, caught.lengthCm);
     save.persist();
@@ -603,7 +604,6 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (save.member && !save.authenticated) throw new Error('다시 로그인하면 생선을 보관할 수 있어요');
     return save.member ? fishingApi.cast(spot ? { x: spot.x, z: spot.z, water: spot.water || 'sea' } : null) : pickGuestSeaFish();
   }, world.map, () => world.piers);
-  seaFishing.rodCare = new FishingRodCare(seaFishing, () => save.member ? fishingApi : null);
   seaFishing.onCancel = fish => save.member && fish?.castId ? fishingApi.cancelCast(fish.castId) : null;
   // 실시간 입질: 처음 당기기 기록 · 신호를 놓쳤을 때 확인 (회원만 — 손님 체험은 화면 안에서 끝남)
   seaFishing.onHook = fish => (save.member && fish?.liveBite ? fishingApi.hook(fish.castId) : null);
@@ -1295,7 +1295,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       localCarFrame.y = car.root.position.y; localCarFrame.body = car.body; localCarFrame.tpl = car.tpl;
       localCar = localCarFrame;
     }
-    others.update(dt, t, camera, { show, me: { x: p.x, y: p.y, z: p.z, place: myPlace() }, meVisible: player.visible && !ride.riding && cam.fpT < 0.5, localCar, localRiderHidden: !!localCar && !riderShown(), fps });
+    const activityStatus = localGameStatus({ place: myPlace(), casino: ui.get().casino, licenseActive: licenseRun.active() });
+    activityStatusChanged(net, activityStatus);
+    others.update(dt, t, camera, { show, me: { x: p.x, y: p.y, z: p.z, place: myPlace(), anim: seaFishing.active ? 'fish' : 'idle', status: activityStatus }, meVisible: player.visible && !ride.riding && cam.fpT < 0.5, localCar, localRiderHidden: !!localCar && !riderShown(), fps });
     placeLabels.update(camera, { show, me: p, others });
     if (mode === 'world') {
       const talking = dialog?.talk?.def.code;
@@ -1329,6 +1331,38 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (requestMarkAgain) { requestMarkAgain = false; refreshRequestMarks(true); }
     });
   }
+  const agentConversation = new AgentConversationClient({
+    call: (method, path, body, timeout) => call(method, path, body, undefined, timeout ?? 5000),
+    emit: state => ui.set({ agentConversation: state, chatOpen: !!state }),
+    id: randomId, account: () => ui.get().account?.id ?? ui.get().player?.id,
+  });
+  async function openAgentConversation(targetId) {
+    if (!['world','interior'].includes(mode) || !net.online) return;
+    keys.clear(); stick = null; stopFollow();
+    if (seaFishing.active) seaFishing.cancelInput();
+    await agentConversation.open(targetId);
+  }
+  const nearbyAgents = async () => (await call('GET','/agent-conversations/nearby')).items;
+  let followClickTimer;
+  async function agentAtPointer(e) {
+    clearTimeout(followClickTimer);
+    if (e.button !== 0 || !['world','interior'].includes(mode) || ui.get().agentConversation || ui.get().dialog || ui.get().shop || ui.get().casino) return;
+    try {
+      const candidates = await nearbyAgents(), rc = canvas.getBoundingClientRect(), points = [];
+      camera.updateMatrixWorld();
+      for (const target of candidates) {
+        const r = others.list.get(target.publicId);
+        if (!r?.av.root.visible) continue;
+        for (const h of [0.5,1.2,2]) {
+          const p = screenOf(r.av.root.position,h*PERSON,camera,U.uCurve.value,rc.width,rc.height);
+          if(p) points.push({id:target.playerId,sx:p.sx+rc.left,sy:p.sy+rc.top});
+        }
+      }
+      const targetId=pickNearest(points,e.clientX,e.clientY);
+      if(targetId) await openAgentConversation(targetId);
+    } catch(error) { toast(error.message); }
+  }
+  canvas.addEventListener('dblclick',agentAtPointer);
   function openChat() {
     if (!net.online) { toast(net.kicked ? '연결이 끊겼어요. 새로고침하면 다시 들어갈 수 있어요' : '서버와 연결되어 있을 때만 채팅할 수 있어요'); return; }
     keys.clear(); hideHint();
@@ -1601,7 +1635,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const movementAccess = () => navigationControls(ui.get(), {focused:worldFocused,dialog,subway,cab,tour,seaFishing:seaFishing.active});
   const fishingSpaceInput = createFishingSpaceInput({
     context: () => ({ active: mode === 'world' && seaFishing.active, phase: seaFishing.phase,
-      blocked: !!(ui.get().authExpired || ui.get().exitConfirm || ui.get().tutorialDialogOpen || firstTut?.phase === 'cutscene' || firstTut?.confirm) }),
+      blocked: !!(ui.get().agentConversation || ui.get().authExpired || ui.get().exitConfirm || ui.get().tutorialDialogOpen || firstTut?.phase === 'cutscene' || firstTut?.confirm) }),
     press: () => seaFishing.press('keyboard'), release: () => seaFishing.release('keyboard'),
   });
   const fishingDirectionInput = createFishingTurnInput({
@@ -3459,7 +3493,11 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (wasSpin) { interior?.releaseMirror(performance.now() - drag.mt > 100); return; }
     if (mode === 'world' && e.type === 'pointerup' && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6 && performance.now() - drag.t < 500) {
       if (dialog) interact();
-      else if (!taxi.riding) followAtPointer(e.clientX, e.clientY);
+      else if (!taxi.riding) {
+        clearTimeout(followClickTimer);
+        const {clientX,clientY}=e;
+        followClickTimer=setTimeout(()=>{if(!ui.get().agentConversation && !keys.size)followAtPointer(clientX,clientY);},300);
+      }
     }
   };
   const onCtx = (e) => e.preventDefault();
@@ -5222,7 +5260,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (room) {
         const p=interior.player.position;
         placeLabels.update(camera,{show:false,me:player.position,others});
-        others.update(dt,t,interior.camera,{seatHAt:(x,z)=>nearestSeatH(x,z),show:!interior.fitting,me:p,meVisible:interior.player.visible&&!interior.fpSeen,room,scene:interior.scene,fps}); // 피팅룸 탈의실이면 다른 주민 · 이름표 · 말풍선 숨김
+        const activityStatus = localGameStatus({ place: room, casino: ui.get().casino });
+        activityStatusChanged(net, activityStatus);
+        others.update(dt,t,interior.camera,{seatHAt:(x,z)=>nearestSeatH(x,z),show:!interior.fitting,me:{x:p.x,y:p.y,z:p.z,place:room,status:activityStatus},meVisible:interior.player.visible&&!interior.fpSeen,room,scene:interior.scene,fps}); // 피팅룸 탈의실이면 다른 주민 · 이름표 · 말풍선 숨김
         if (housing.active) pollHome();
       }
       if (tryRoom) { tryRoom.update(dt, t, keys); renderer.render(tryRoom.room.scene, tryRoom.room.camera); } // 가구점 놓아 보기: 가게 대신 내 집
@@ -6909,7 +6949,25 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     openChat,
     closeChat() { ui.set({ chatOpen: false }); canvas.focus({ preventScroll: true }); },
     hideChat() { prefs.set(CHAT_HIDDEN, true); ui.set({ chatOpen: false, chatHidden: true }); canvas.focus({ preventScroll: true }); },
-    say(text) { net.say(text); },
+    async say(text) {
+      try { if (!await agentConversation.address(text)) net.say(text); return true; }
+      catch(error) { if(error.status===404) {net.say(text); return true;} toast(error.message); return false; }
+    },
+    nearbyAgents,
+    openAgentConversation,
+    sendAgentConversation: text => agentConversation.send(text),
+    refreshAgentInteraction: () => agentConversation.refreshInteraction(),
+    cancelAgentInteraction: () => agentConversation.cancelInteraction(),
+    async validateAgentConversation() {
+      const session=agentConversation.state;
+      if(!session?.sessionId)return;
+      if(!net.online){agentConversation.invalidate('연결이 끊겼어요. 다시 연결한 뒤 상대를 선택해 주세요.');return;}
+      try {
+        const targets=await nearbyAgents();
+        if(agentConversation.state?.sessionId===session.sessionId && !targets.some(t=>t.playerId===session.playerId))agentConversation.invalidate('상대가 멀어졌거나 다른 공간으로 이동했어요.');
+      } catch(error) {if(agentConversation.state?.sessionId===session.sessionId)agentConversation.invalidate(error.message);}
+    },
+    closeAgentConversation() { void agentConversation.close(); ui.set({chatOpen:false}); canvas.focus({preventScroll:true}); },
     emote(e) {
       if (!net.online) { toast('서버와 연결되어 있을 때만 쓸 수 있어요'); return; }
       if (!EMOTES[e]) return;
@@ -6950,6 +7008,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       removeEventListener('keydown', fishingSpaceInput.down, true); removeEventListener('keyup', fishingSpaceInput.up, true); removeEventListener('blur', fishingSpaceInput.reset);
       removeEventListener('wheel', onWheel); removeEventListener('pointermove', onPointerMoveWin); removeEventListener('pointerup', onPointerUpWin);
       removeEventListener('resize', resize);
+      clearTimeout(followClickTimer); canvas.removeEventListener('dblclick',agentAtPointer); void agentConversation.close();
       canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp);
       offCasinoPointer(); cancelCanvasDrag();
       canvas.removeEventListener('pointercancel', onUp); canvas.removeEventListener('lostpointercapture', cancelCanvasDrag); canvas.removeEventListener('contextmenu', onCtx);

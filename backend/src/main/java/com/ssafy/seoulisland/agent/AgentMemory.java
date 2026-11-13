@@ -79,6 +79,8 @@ public class AgentMemory {
     public Map<String, Object> remember(UUID playerId, MemoryRequest req) {
         requireAgent(playerId);
         validate(req);
+        if(req.subject().startsWith("conversation.profile."))
+            throw new ApiProblem(400,"RESERVED_MEMORY","사용자가 직접 알려준 기억만 이 항목에 저장합니다.");
         if (sensitive(req.content()) || sensitive(req.subject())) {
             return Map.of("stored", false, "reason", "sensitive");
         }
@@ -121,6 +123,53 @@ public class AgentMemory {
         return SENSITIVE.stream().anyMatch(p -> p.matcher(text).find());
     }
 
+    /** Authenticated conversation only: identity comes from the session, never a nickname or model. */
+    @org.springframework.transaction.annotation.Transactional
+    public boolean profileClaim(UUID agent, UUID user, String slot, String value, UUID event) {
+        return profileClaim(agent,user,slot,value,event,()->{});
+    }
+
+    @org.springframework.transaction.annotation.Transactional
+    public boolean profileClaim(UUID agent, UUID user, String slot, String value, UUID event,Runnable authorize) {
+        requireAgent(agent);
+        if(!Set.of("name","address","preference").contains(slot) || value==null || value.isBlank() || value.length()>60 || sensitive(value)) return false;
+        db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(agent).query(UUID.class).single();
+        authorize.run();
+        String subject="conversation.profile."+slot;
+        db.sql("DELETE FROM agent_memories WHERE player_id=? AND counterpart_id=? AND subject=?")
+                .params(agent,user,subject).update();
+        db.sql("""
+                INSERT INTO agent_memories(player_id,kind,origin,subject,counterpart_id,content,facts,importance,source_event_id,created_at,expires_at)
+                VALUES (?,'relation','claim',?,?,?,CAST(? AS jsonb),5,?,?,NULL)
+                """).params(agent,subject,user,value,json.writeValueAsString(Map.of("value",value,"source","user_statement")),event,Timestamp.from(clock.instant())).update();
+        return true;
+    }
+
+    public String profileValue(UUID agent, UUID user, String slot) {
+        if(!Set.of("name","address","preference").contains(slot))return null;
+        return db.sql("""
+                SELECT content FROM agent_memories WHERE player_id=? AND counterpart_id=? AND subject=?
+                AND kind='relation' AND origin='claim' AND (expires_at IS NULL OR expires_at>?)
+                ORDER BY created_at DESC,id DESC LIMIT 1
+                """).params(agent,user,"conversation.profile."+slot,Timestamp.from(clock.instant())).query(String.class).optional().orElse(null);
+    }
+
+    @org.springframework.transaction.annotation.Transactional
+    public void forgetProfile(UUID agent, UUID user, String slot) {
+        forgetProfile(agent,user,slot,()->{});
+    }
+
+    @org.springframework.transaction.annotation.Transactional
+    public void forgetProfile(UUID agent, UUID user, String slot,Runnable authorize) {
+        requireAgent(agent);
+        db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(agent).query(UUID.class).single();
+        authorize.run();
+        if("all".equals(slot)) { forgetCounterpart(agent,user); return; }
+        if(!Set.of("name","address","preference").contains(slot))return;
+        db.sql("DELETE FROM agent_memories WHERE player_id=? AND counterpart_id=? AND subject=?")
+                .params(agent,user,"conversation.profile."+slot).update();
+    }
+
     /** 사소한 대화는 빨리, 사건은 오래, 사실 · 관계 · 절차는 만료 없음 (사실은 회상 때 원장으로 다시 확인) */
     static Instant expiry(String kind, int importance, Instant now) {
         return switch (kind) {
@@ -152,7 +201,7 @@ public class AgentMemory {
         Instant now = clock.instant();
         List<Memory> candidates = db.sql("""
                 SELECT id,kind,origin,subject,counterpart_id,content,facts::text,importance,created_at,last_recalled_at,recall_count
-                FROM agent_memories WHERE player_id=? AND (expires_at IS NULL OR expires_at > ?)
+                FROM agent_memories WHERE player_id=? AND subject NOT LIKE 'conversation.profile.%' AND (expires_at IS NULL OR expires_at > ?)
                 ORDER BY (counterpart_id IS NOT DISTINCT FROM ?) DESC, created_at DESC LIMIT ?
                 """).params(playerId, Timestamp.from(now), counterpart, MAX_CANDIDATES).query((rs, i) -> new Memory(rs.getLong(1),
                 rs.getString(2), rs.getString(3), rs.getString(4), rs.getObject(5, UUID.class), rs.getString(6),
@@ -304,8 +353,10 @@ public class AgentMemory {
     }
 
     /** 특정 상대에 대한 기억을 전부 지운다 (개인정보 · 요청 대응) */
+    @org.springframework.transaction.annotation.Transactional
     public Map<String, Object> forgetCounterpart(UUID playerId, UUID counterpartId) {
         if (!accounts.isAgent(playerId)) throw new ApiProblem(404, "NOT_FOUND", "에이전트가 아닙니다.");
+        db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(playerId).query(UUID.class).single();
         int n = db.sql("DELETE FROM agent_memories WHERE player_id=? AND counterpart_id=?").params(playerId, counterpartId).update();
         return Map.of("deleted", n);
     }

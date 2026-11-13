@@ -36,11 +36,12 @@ const FAR_CHECKPOINTS = [
 
 for (const cp of FAR_CHECKPOINTS) {
   test(`1108 회귀: 체크포인트 ${cp.code} 는 걷기 칸 밖이라 예전엔 판정 거리 밖에 섰다 → 마지막 몇 걸음을 곧장 가서 반경 안에 선다`, async () => {
-    const { life, wander } = world();
+    const { life, wander, poses } = world();
     const ok = await life.travelAndWait({ x: cp.x, z: cp.z }, `quest:${cp.code}`);
     assert.equal(ok, true);
     const d = Math.hypot(wander.x - cp.x, wander.z - cp.z);
     assert.ok(d <= cp.radius, `${cp.code} 반경 ${cp.radius}m 안 (${d.toFixed(1)}m)`);
+    for (const pose of poses) assert.ok(grid.clear(pose, pose, grid.approachBits), `${cp.code}: no water at ${pose.x},${pose.z}`);
   });
 }
 

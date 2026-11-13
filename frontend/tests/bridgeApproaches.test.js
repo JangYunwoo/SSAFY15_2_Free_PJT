@@ -50,7 +50,7 @@ test('all real Han bridge ends are classified, including the furniture-shop fork
 });
 test('every stream bridge and pedestrian bridge still reaches walkable banks',()=>{
   const map=new SeoulMap(),{land,stream}=groundMasks(map),small=roadBridges(map,smoothRoads(R.roads),land,stream).bridges,foot=footBridges(map).strips;
-  assert.equal(small.length,15);assert.equal(foot.length,5);
+  assert.equal(small.length,15);assert.equal(foot.length,6); // 송파 하천 보행교 추가. 아래에서 여섯 다리의 양 끝 연결을 모두 검사한다.
   for(const b of small)for(const i of b.deck){const p=b.pts[i];assert(visibleTerrain(map,land,stream,p.x,p.z)||map.roadClass[map.i(...map.t(p.x,p.z))]);}
   for(const b of foot)for(const [x,z,s]of[[b.ax,b.az,-1],[b.bx,b.bz,1]])assert([.25,.5,.75,1,1.5].some(d=>visibleTerrain(map,land,stream,x+b.ux*s*d,z+b.uz*s*d)),'footbridge bank connection');
 });

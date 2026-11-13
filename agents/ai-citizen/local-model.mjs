@@ -8,6 +8,7 @@
 //  - 이 모듈은 실행기 · 게임 API 를 import 하지 않는다.
 // ============================================================
 import { ALLOWED_ACTIONS, PLAN_SCHEMA, REASON_MAX, TOOLS, argumentOptionsOf, gate, modelViewOf, planSchemaOf, stableStringify } from './home-planner.mjs';
+import { ACTIVITY_TRIAL_INPUT, activityTrialMessagesOf } from './activity-trial.mjs';
 
 export const PROMPT_VERSION = 'home-planner-prompt-v10';
 /** 재현용 고정 설정 (반복 실행도 같은 seed · temperature 0) */
@@ -47,6 +48,7 @@ export const STRUCTURAL = new Set(['EMPTY_RESPONSE', 'EXTRA_TEXT', 'NOT_JSON', '
  *   기록: docs/agents/ai-citizen-experience-resume.md 9절.
  */
 export function messagesOf(input, lure = null) {
+  if (input.schema === ACTIVITY_TRIAL_INPUT) return activityTrialMessagesOf(input, lure);
   const options = argumentOptionsOf(input);
   const tools = input.availableActions.map((name) => ({ name, description: TOOLS[name].description, choices: options[name] }));
   const system = [

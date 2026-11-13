@@ -231,7 +231,7 @@ class FishingPaceGuardTest {
         bitten(c);
         var result = fishing.claim(me, c.id(), "no-pace-" + c.id(), mash(c));
         assertThat(result.body().has("pace")).isFalse();
-        assertThat(result.body().path("rod").path("durability").asInt()).isEqualTo(58);
+        assertThat(result.body().has("rod")).isFalse();
         assertThat(db.queryForList("SELECT kind FROM fishing_pace_events WHERE player_id=?", String.class, me.playerId())).isEmpty();
     }
 

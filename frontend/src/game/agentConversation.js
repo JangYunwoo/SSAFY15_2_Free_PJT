@@ -1,0 +1,92 @@
+/** Explicit target, request epoch and bounded transcript. No game actions are dispatched here. */
+export class AgentConversationClient {
+  constructor({ call, emit, id, account = () => null }) {
+    Object.assign(this, { call, emit, id, account }); this.epoch = 0; this.state = null;
+  }
+  update(value) { this.state = value; this.emit(value); }
+  invalidate(message) {
+    const s=this.state;if(!s?.sessionId)return;
+    this.epoch++;this.update({...s,sessionId:null,pending:false,error:message});
+    void this.mutate(() => this.call('POST','/agent-conversations/close',{sessionId:s.sessionId}).catch(()=>{}));
+  }
+  mutate(fn) {
+    const next = (this.mutations ?? Promise.resolve()).catch(() => {}).then(fn);
+    this.mutations = next.catch(() => {}); return next;
+  }
+  async close() {
+    const s = this.state; this.epoch++; this.update(null);
+    if (s?.sessionId) await this.mutate(() => this.call('POST', '/agent-conversations/close', { sessionId: s.sessionId }).catch(() => {}));
+  }
+  async open(targetId) {
+    const token = ++this.epoch, owner = this.account(), previous = this.state;
+    this.update({ pending: true, lines: [], name: 'AI 캐릭터' });
+    return this.mutate(async () => { try {
+      if (previous?.sessionId) await this.call('POST', '/agent-conversations/close', { sessionId: previous.sessionId }).catch(() => {});
+      const s = await this.call('POST', '/agent-conversations/session', { targetId });
+      if (token !== this.epoch || owner !== this.account()) {
+        await this.call('POST', '/agent-conversations/close', { sessionId: s.sessionId }).catch(() => {}); return;
+      }
+      this.update({ ...s, lines: [], pending: false });
+    } catch (e) { if (token === this.epoch && owner === this.account()) this.update({ name: 'AI 캐릭터', lines: [], error: e.message, pending: false }); } });
+  }
+  async address(text) {
+    if (this.addressing) throw new Error('앞선 말을 확인하고 있어요. 잠시 뒤 보내 주세요.');
+    this.addressing = true;
+    const token = this.epoch, owner = this.account();
+    try {
+      const r = await this.mutate(() => this.call('POST', '/agent-conversations/address', { text }));
+      if (!r.handled) return false;
+      if (token !== this.epoch || owner !== this.account()) {
+        await this.mutate(() => this.call('POST', '/agent-conversations/close', { sessionId: r.sessionId }).catch(() => {})); return true;
+      }
+      this.epoch++; this.update({ ...r, lines: [], pending: false }); await this.send(text); return true;
+    } catch(e) {
+      // A failed optional lookup must not take down the healthy public-chat WebSocket.
+      if(owner===this.account() && token===this.epoch && (e.status===0 || e.status===404 || e.status>=500)) return false;
+      throw e;
+    } finally { this.addressing = false; }
+  }
+  async send(raw) {
+    const s = this.state, text = raw.trim();
+    if (!s?.sessionId || s.pending || !text || text.length > 300) return false;
+    const token = this.epoch, owner = this.account(), old = this.failedTurn;
+    const requestId = old?.token===token && old.owner===owner && old.sessionId===s.sessionId && old.text===text ? old.requestId : this.id();
+    this.failedTurn={token,owner,sessionId:s.sessionId,requestId,text};
+    const lines = [...s.lines.filter(line=>line.id!==requestId), { id: requestId, mine: true, text }].slice(-40);
+    this.update({ ...s, lines, pending: true, error: null });
+    try {
+      const r = await this.call('POST', '/agent-conversations/turn', { sessionId: s.sessionId, requestId, text }, 16000);
+      if (token !== this.epoch || owner !== this.account() || r.sessionId !== s.sessionId) return false;
+      this.failedTurn=null;
+      this.update({ ...s, interaction:r.interaction??this.state?.interaction, lines: [...lines, { id: `${requestId}:reply`, mine: false, text: r.reply, by: r.by }].slice(-40), pending: false, error:null, retryText:null }); return true;
+    } catch (e) {
+      if(e.code==='REQUEST_EXPIRED' && token===this.epoch && owner===this.account())this.failedTurn=null;
+      if (token === this.epoch && owner === this.account()) this.update({ ...s, interaction:this.state?.interaction, lines, pending: false, error: e.message, retryText:text,
+        ...(e.code==='REQUEST_EXPIRED'?{retryText:null}:{}),
+        ...(['SESSION_EXPIRED','AGENT_NOT_NEAR','NOT_ON_ISLAND','AGENT_NOT_FOUND','CHAT_NOT_ALLOWED','SPACE_NOT_ALLOWED'].includes(e.code) ? { sessionId: null } : {}) });
+      return false;
+    }
+  }
+  async refreshInteraction() {
+    const s=this.state,id=s?.interaction?.id,token=this.epoch,owner=this.account();
+    if(!id || this.pollingInteraction===id || !['PROPOSED','ACCEPTED','MEETING','ACTIVE','CANCEL_REQUESTED','CLEANUP_REQUIRED'].includes(s.interaction.state))return;
+    this.pollingInteraction=id;
+    try {
+      const result=await this.call('GET',`/agent-conversations/interactions/${id}`);
+      if(token===this.epoch && owner===this.account() && this.state?.interaction?.id===id && result.targetId===s.playerId && Number(result.revision??0)>=Number(this.state.interaction.revision??0))
+        this.update({...this.state,interaction:result,interactionError:null});
+    } catch(e){if(token===this.epoch && owner===this.account() && this.state?.interaction?.id===id)this.update({...this.state,interactionError:e.message});}
+    finally{if(this.pollingInteraction===id)this.pollingInteraction=null;}
+  }
+  async cancelInteraction() {
+    const s=this.state,id=s?.interaction?.id,token=this.epoch,owner=this.account();
+    if(!id || this.cancellingInteraction===id)return;
+    this.cancellingInteraction=id;
+    try {
+      const result=await this.call('POST',`/agent-conversations/interactions/${id}/cancel`,{});
+      if(token===this.epoch && owner===this.account() && this.state?.interaction?.id===id && result.targetId===s.playerId && Number(result.revision??0)>=Number(this.state.interaction.revision??0))
+        this.update({...this.state,interaction:result,interactionError:null});
+    } catch(e){if(token===this.epoch && owner===this.account() && this.state?.interaction?.id===id)this.update({...this.state,interactionError:e.message});}
+    finally{if(this.cancellingInteraction===id)this.cancellingInteraction=null;}
+  }
+}

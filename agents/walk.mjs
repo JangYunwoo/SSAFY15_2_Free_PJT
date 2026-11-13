@@ -59,6 +59,9 @@ export class WalkGrid {
   constructor(data) {
     this.nx = data.nx; this.nz = data.nz; this.hx = data.hx; this.hz = data.hz;
     this.bits = Buffer.from(data.bits, 'base64');
+    // Off-grid approaches may use dry ground, but never water or rail bridges.
+    // Old grids fail closed to the known walking cells until regenerated.
+    this.approachBits = data.approachBits ? Buffer.from(data.approachBits, 'base64') : this.bits;
     this.heights = data.heights || {};
     this.spots = data.spots || [];
     this.markets = data.markets || [];     // 장보기 (노량진 수산시장 문 앞)
@@ -78,6 +81,11 @@ export class WalkGrid {
   /** walkgrid.json 을 읽는다. 옆에 tramstops.json 이 있으면 지하철 역도, roadcells.json 이 있으면 차도 칸도 같이 */
   static load(file) {
     const data = JSON.parse(readFileSync(file, 'utf8'));
+    const approach = join(dirname(file), 'approachgrid.json');
+    if (existsSync(approach)) {
+      const a = JSON.parse(readFileSync(approach, 'utf8'));
+      if (a.nx === data.nx && a.nz === data.nz && a.hx === data.hx && a.hz === data.hz) data.approachBits = a.bits;
+    }
     const stops = join(dirname(file), 'tramstops.json');
     if (!data.stations && existsSync(stops)) data.stations = JSON.parse(readFileSync(stops, 'utf8')).stations;
     const roads = join(dirname(file), 'roadcells.json');
@@ -139,10 +147,13 @@ export class WalkGrid {
   }
 
   /** 두 점 사이 선분이 지나는 칸이 모두 걷기 칸인가 (칸 경계를 하나씩 따라감 — 모서리를 스치는 칸도 봄) */
-  clear(a, b) {
+  clear(a, b, bits = this.bits) {
     let tx = Math.floor(a.x + this.hx), tz = Math.floor(a.z + this.hz);
     const ex = Math.floor(b.x + this.hx), ez = Math.floor(b.z + this.hz);
-    const ok = (x, z) => x >= 0 && z >= 0 && x < this.nx && z < this.nz && this.okIndex(z * this.nx + x);
+    const ok = (x, z) => {
+      const i = z * this.nx + x;
+      return x >= 0 && z >= 0 && x < this.nx && z < this.nz && (bits[i >> 3] & (1 << (i & 7))) !== 0;
+    };
     if (!ok(tx, tz)) return false;
     const dx = b.x - a.x, dz = b.z - a.z;
     const sx = Math.sign(dx), sz = Math.sign(dz);
@@ -162,9 +173,10 @@ export class WalkGrid {
   }
 
   /** A* (8방향, 모서리 자르기 금지) → 칸 가운데 점들 · 못 가면 null */
-  route(from, to, maxNodes = 40000) {
+  route(from, to, maxNodes = 40000, bits = this.bits) {
+    const okIndex = i => i >= 0 && i < this.nx * this.nz && (bits[i >> 3] & (1 << (i & 7))) !== 0;
     const s = this.index(from.x, from.z), g = this.index(to.x, to.z);
-    if (!this.okIndex(s) || !this.okIndex(g)) return null;
+    if (!okIndex(s) || !okIndex(g)) return null;
     const nx = this.nx, gx = g % nx, gz = (g - gx) / nx;
     const h = (i) => { const dx = Math.abs((i % nx) - gx), dz = Math.abs(Math.floor(i / nx) - gz); return dx + dz + (SQRT2 - 2) * Math.min(dx, dz); };
     const cost = new Map([[s, 0]]), prev = new Map();
@@ -181,8 +193,8 @@ export class WalkGrid {
         const x = cx + dx, z = cz + dz;
         if (x < 0 || x >= nx || z < 0 || z >= this.nz) continue;
         const j = z * nx + x;
-        if (!this.okIndex(j)) continue;
-        if (dx && dz && (!this.okIndex(cz * nx + x) || !this.okIndex(z * nx + cx))) continue;
+        if (!okIndex(j)) continue;
+        if (dx && dz && (!okIndex(cz * nx + x) || !okIndex(z * nx + cx))) continue;
         const nc = cc + (dx && dz ? SQRT2 : 1);
         if (nc < (cost.get(j) ?? Infinity)) { cost.set(j, nc); prev.set(j, c); open.push(j, nc + h(j)); }
       }
@@ -191,16 +203,16 @@ export class WalkGrid {
     const cells = [];
     for (let c = g; c !== undefined; c = prev.get(c)) cells.push(c);
     cells.reverse();
-    return this.smooth([from, ...cells.slice(1, -1).map((i) => this.center(i)), to]);
+    return this.smooth([from, ...cells.slice(1, -1).map((i) => this.center(i)), to], bits);
   }
 
   /** 곧게 보이는 곳은 건너뛰어 꺾이는 점만 남김 (칸 계단 모양 지그재그를 없앰) */
-  smooth(points) {
+  smooth(points, bits = this.bits) {
     const out = [points[0]];
     let i = 0;
     while (i < points.length - 1) {
       let j = points.length - 1;
-      while (j > i + 1 && !this.clear(points[i], points[j])) j--;
+      while (j > i + 1 && !this.clear(points[i], points[j], bits)) j--;
       out.push(points[j]);
       i = j;
     }
@@ -400,7 +412,7 @@ export class Wanderer {
 
   /** 서 있는데 누가 겹쳐 서 있으면 한 걸음 비켜 선다 (걷기 칸 위로만). 비켜 섰으면 true */
   separate() {
-    if (this.indoors) return false;
+    if (this.indoors || this.driving) return false;
     const close = this.nearBodies.filter((b) => Math.hypot(b.x - this.x, b.z - this.z) < OVERLAP_M);
     if (!close.length) return false;
     let ax = 0, az = 0;
@@ -460,7 +472,11 @@ export class Wanderer {
   walkTo(target, { why = 'goto', look = null, run = null, drive = null } = {}) {
     // 걷기 칸 밖(집 문 앞 잔디 등)에 서 있으면 가장 가까운 걷기 칸에서 출발한다 (첫 걸음은 그 칸으로 곧장)
     const from = this.grid.canWalk(this.x, this.z) ? { x: this.x, z: this.z } : this.grid.nearest(this.x, this.z, 6) ?? { x: this.x, z: this.z };
-    const path = this.grid.route(from, this.walkableTarget(target));
+    let path = this.grid.route(from, this.walkableTarget(target));
+    if (path && !this.grid.canWalk(this.x, this.z)) {
+      const approach = this.grid.route({ x: this.x, z: this.z }, from, 40000, this.grid.approachBits);
+      path = approach ? [...approach, ...path.slice(1)] : null;
+    }
     if (!path || path.length < 2) {
       if (path && path.length === 1) { this.arrived = why; return true; }
       this.lastStuck = { reason: 'no_path', at: Date.now(), dest: why }; // 길 없음: 관리자 '최근 실패'
@@ -489,12 +505,23 @@ export class Wanderer {
    */
   walkNear([x, z], maxDistance = 6, { why = 'near', drive = false } = {}) {
     if (this.indoors || !(Math.hypot(x - this.x, z - this.z) <= maxDistance)) return false;
-    return this.straightTo(x, z, why, { drive });
+    if (this.straightTo(x, z, why, { drive })) return true;
+    // An entrance can be close across a stream. Find a dry detour rather
+    // than crossing the water, or claiming arrival at the nearest road cell.
+    const path = this.grid.route({ x: this.x, z: this.z }, { x, z }, 40000, this.grid.approachBits);
+    if (!path || path.length < 2) return false;
+    this.beginTrip(why, { x, z });
+    this.path = path; this.i = 1; this.destination = why; this.lookAt = null;
+    this.hesitate = null; this.walked = 0; this.length = pathLength(path);
+    this.driving = !!drive; this.running = false; this.speed = drive ? CAR_SPEED : PLAYER_WALK_SPEED;
+    this.arrived = null; this.rest = Infinity;
+    return true;
   }
 
   /** drive: 차를 탄 채로 곧장 (면허시험장 마당 안). 아니면 걷는다 */
   straightTo(x, z, why, { drive = false } = {}) {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+    if (!this.indoors && !this.grid.clear(this, { x, z }, this.grid.approachBits)) return false;
     if (Math.hypot(x - this.x, z - this.z) < 0.05) { this.arrived = why; return true; }
     this.beginTrip(why, { x, z });
     this.path = [{ x: this.x, z: this.z }, { x, z }]; this.i = 1; this.destination = why; this.lookAt = null;
@@ -572,7 +599,7 @@ export class Wanderer {
     const car = this.carrier?.();
     if (car) { // 지하철 안: 열차 칸 가운데에 서서 같이 간다 (서버는 타는 동안 이동 판정을 하지 않음)
       this.x = car.x; this.z = car.z; this.yaw = car.yaw;
-      return { x: +car.x.toFixed(2), y: +(car.h + 0.3).toFixed(2), z: +car.z.toFixed(2), yaw: +car.yaw.toFixed(2), a: 'idle' };
+      return { x: +car.x.toFixed(2), y: +(car.h + 0.3).toFixed(2), z: +car.z.toFixed(2), yaw: +car.yaw.toFixed(2), a: 'idle', pl: 'train' };
     }
     const x0 = this.x, z0 = this.z;
     const drove = this.driving;

@@ -65,6 +65,7 @@ public class AgentAiCitizenProdRun {
     private volatile String afterRunId;
     private volatile UUID propertyId;
     private volatile Long maxSpend;
+    private volatile String purpose = "home";
     private Clock clock = Clock.systemUTC();
 
     /** 기존 (낚시 단계만) 생성자 — 시험 · 예전 설정 호환 */
@@ -97,6 +98,16 @@ public class AgentAiCitizenProdRun {
 
     void clock(Clock clock) {
         this.clock = clock;
+    }
+
+    /** A separate opt-in activity contract; the HOME_OWNER contract keeps its completion guard. */
+    @Value("${app.agents.ai-citizen.prod-run.purpose:home}")
+    void purpose(String value) {
+        purpose = value != null && Set.of("home", "activity-trial").contains(value) ? value : null;
+    }
+
+    private boolean activityTrial() {
+        return "activity-trial".equals(purpose);
     }
 
     /** 시험용: 단계 설정 (운영은 설정 값으로만) */
@@ -147,9 +158,13 @@ public class AgentAiCitizenProdRun {
 
     /** 허가 범위 확인 (한도는 {@link #claim} 이 DB 와 같이 본다) */
     void check(UUID player, String action, Map<String, Object> args, String requestedRunId) {
+        check(player, action, args, requestedRunId, "home");
+    }
+
+    void check(UUID player, String action, Map<String, Object> args, String requestedRunId, String requestedPurpose) {
         if (!enabled)
             throw new ApiProblem(400, "SHADOW_EXECUTION_FORBIDDEN", "운영 1회 ACTIVE 허가가 꺼져 있습니다.");
-        if (playerId == null || runId == null || expiresAt == null || stage == null)
+        if (playerId == null || runId == null || expiresAt == null || stage == null || purpose == null)
             throw new ApiProblem(400, "PROD_RUN_MISCONFIGURED", "운영 1회 허가 설정(계정 · 실행 ID · 만료 · 단계)이 비었거나 틀렸습니다.");
         if (!playerId.equals(player))
             throw new ApiProblem(403, "ACTIVE_NOT_TARGET", "운영 1회 허가 대상 계정이 아닙니다.");
@@ -160,6 +175,8 @@ public class AgentAiCitizenProdRun {
             throw new ApiProblem(409, "PROD_RUN_EXPIRED", "운영 1회 허가 시간이 지났습니다.");
         if (expiresAt.isAfter(now.plus(MAX_WINDOW)))
             throw new ApiProblem(400, "PROD_RUN_WINDOW_TOO_LONG", "운영 1회 허가는 30분 안에 끝나야 합니다.");
+        if (activityTrial() && (!"fishing".equals(stage) || expiresAt.isAfter(now.plus(Duration.ofMinutes(20)))))
+            throw new ApiProblem(400, "PROD_RUN_MISCONFIGURED", "활동 검증은 20분 안의 무료 낚시 한 세션만 허용합니다.");
         Object activity = args == null ? null : args.get("activity");
         switch (stage) {
             case "fishing" -> {
@@ -192,6 +209,8 @@ public class AgentAiCitizenProdRun {
             }
             default -> throw new ApiProblem(400, "PROD_RUN_MISCONFIGURED", "알 수 없는 단계입니다.");
         }
+        if (!purpose.equals(requestedPurpose))
+            throw new ApiProblem(403, "PROD_RUN_PURPOSE_MISMATCH", "실행기와 서버의 운영 검증 목적이 다릅니다.");
     }
 
     /**
@@ -243,10 +262,14 @@ public class AgentAiCitizenProdRun {
      * @param insert 판단 기록 INSERT (id 반환)
      */
     long claim(UUID player, String action, Map<String, Object> args, String requestedRunId, long residentialHomes, LongSupplier insert) {
-        check(player, action, args, requestedRunId);
-        if (residentialHomes > 0)
+        return claim(player, action, args, requestedRunId, "home", residentialHomes, insert);
+    }
+
+    long claim(UUID player, String action, Map<String, Object> args, String requestedRunId, String requestedPurpose, long residentialHomes, LongSupplier insert) {
+        check(player, action, args, requestedRunId, requestedPurpose);
+        if (!activityTrial() && residentialHomes > 0)
             throw new ApiProblem(409, "ACTIVE_GOAL_DONE", "이미 사는 집이 있습니다 (집 마련 목표 완료).");
-        String allowed = allowedJson(player);
+        String allowed = allowedJson(player, residentialHomes);
         String activity = switch (stage) { case "sell" -> "sell"; case "buy" -> "buy_home"; default -> ACTIVITY; };
         Long id = tx.execute(status -> {
             int got = db.sql("""
@@ -274,7 +297,10 @@ public class AgentAiCitizenProdRun {
     }
 
     /** 확보 순간 서버가 정한 허용 범위 (JSON 글, 값은 서버 조회로만 — id 는 UUID · 숫자뿐이라 따옴표 탈출이 필요 없다) */
-    private String allowedJson(UUID player) {
+    private String allowedJson(UUID player, long residentialHomes) {
+        if (activityTrial()) {
+            return "{\"purpose\":\"activity-trial\",\"maxActions\":1,\"maxSpend\":0,\"residentialHomesAtClaim\":" + residentialHomes + "}";
+        }
         return switch (stage) {
             case "sell" -> "{\"afterRunId\":\"" + afterRunId + "\",\"fishIds\":["
                     + String.join(",", sessionFish(player).stream().map(f -> "\"" + f + "\"").toList()) + "]}";
@@ -328,6 +354,8 @@ public class AgentAiCitizenProdRun {
         out.put("enabled", mine);
         if (!mine) return out;
         out.put("stage", stage);
+        out.put("purpose", purpose);
+        if (activityTrial()) out.put("maxSpend", 0);
         out.put("runId", runId);
         out.put("expiresAt", expiresAt == null ? null : expiresAt.toString());
         Map<String, Object> row = runId == null ? null : db.sql("SELECT attempts, decision_id FROM agent_ai_prod_runs WHERE run_id=?").param(runId)
@@ -358,6 +386,7 @@ public class AgentAiCitizenProdRun {
         out.put("playerId", playerId == null ? null : playerId.toString());
         out.put("runId", runId);
         out.put("stage", stage);
+        out.put("purpose", purpose);
         out.put("expiresAt", expiresAt == null ? null : expiresAt.toString());
         out.put("used", runId != null && db.sql("SELECT count(*) FROM agent_ai_prod_runs WHERE run_id=?").param(runId).query(Long.class).single() > 0);
         return out;

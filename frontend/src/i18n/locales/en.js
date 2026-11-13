@@ -1,4 +1,10 @@
 export default Object.freeze({
+  activityPlaying: 'Playing {game}',
+  activityFishing: 'Fishing',
+  activityCasino: 'Playing casino games',
+  activityLicenseTest: 'Taking a driving test',
+  activityLicensePractice: 'Driving practice',
+  activityLicenseRetry: 'Driving test retry',
   aiModePickTitle: 'What kind of AI car do you want to make?',
   aiModePickAria: 'AI car creation mode',
   aiModeGameTitle: 'Game design car',

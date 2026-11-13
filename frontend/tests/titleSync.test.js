@@ -116,7 +116,7 @@ test('다른 주민 이름표 · 섬 메시지 · 관리자: 상태를 받아 �
   const others = readFileSync(new URL('../src/game/others.js', import.meta.url), 'utf8');
   const net = readFileSync(new URL('../src/game/net.js', import.meta.url), 'utf8');
   const agents = readFileSync(new URL('../admin/Agents.jsx', import.meta.url), 'utf8');
-  assert.match(others, /withStatus\(baseTitle, r\.status\)/);
+  assert.match(others, /: withStatus\(baseTitle, r\.status\)/);
   assert.match(others, /r\.status = p\.st \?\? null/);
   assert.match(net, /case 'status': this\.on\.status/);
   assert.match(agents, /\/admin\/agents\/licenses/);

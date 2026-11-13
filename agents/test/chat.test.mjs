@@ -9,6 +9,10 @@ const cards = {
   polite: { summary: '성실한 저축러', talk: 50, speech: '존댓말, 이모티콘', wish: '2층 집' },
 };
 
+test('indirect self references never become follow-up calls',()=>{
+  assert.equal(directedAt('신일이가 뭐해?', '신일', {lastReplyAt:1000,now:2000}),false);
+});
+
 /** 가짜 서버: 답변권(한 메시지 한 명) · LLM 켜짐/꺼짐 */
 function fakeServer({ llm = true, replies = ['낚시 중이야 ㅋㅋ'] } = {}) {
   const claims = new Set();
@@ -66,16 +70,27 @@ test('LLM 이 실패(네트워크 · 5xx)해도 침묵하고 예외를 내지 �
   assert.deepEqual(reasons, ['LLM_FAILED', 'CLAIM_FAILED']);
 });
 
-test('같은 사람 메시지에 에이전트 두 명이 동시에 답하지 않는다 (답변권은 먼저 얻은 한 명)', async () => {
+test('여러 에이전트 이름을 부른 모호한 말에는 임의로 답하지 않는다', async () => {
   const server = fakeServer();
   const a = agent(server, cards.loud, '돼산');
   const b = agent(server, cards.quiet, '산돼');
+  a.c.agentNames.add('산돼'); b.c.agentNames.add('돼산');
   const msg = { t: 'chat', id: 'u', text: '돼산 산돼 뭐해?', messageId: 'msg-1' };
   a.c.onMessage(msg);
   b.c.onMessage(msg);
   for (let k = 0; k < 6; k++) await flush();
-  assert.equal(a.sent.length + b.sent.length, 1);
-  assert.deepEqual([...a.reasons, ...b.reasons], ['TAKEN']);
+  assert.equal(a.sent.length + b.sent.length, 0);
+  assert.deepEqual([...a.reasons, ...b.reasons], []);
+});
+
+test('서버가 처리한 대상 대화는 기존 실행기가 중복 답하지 않는다; 간접 언급은 호출이 아니다', async () => {
+  const server=fakeServer(), { c, sent }=agent(server,cards.loud,'돼산');
+  c.onMessage({t:'agent-chat',id:'u',text:'돼산아 같이 가자',messageId:'targeted'});
+  for(let n=0;n<6;n++) await flush();
+  assert.equal(sent.length,0);
+  assert.equal(directedAt('돼산이가 말했다','돼산'),false);
+  assert.equal(directedAt('돼산아 안녕','돼산'),true);
+  assert.equal(directedAt('산돼산 안녕','돼산'),false);
 });
 
 test('부르지 않은 말에는 답하지 않고, 이름을 부르거나 방금 대화한 사람이 이어 물으면 답한다', async () => {
@@ -269,5 +284,5 @@ test('다른 에이전트 이름을 부른 말에는 이어지는 질문이어�
   const now = 10_000_000;
   assert.equal(directedAt('와카치카 어디야?', '돼산', { lastReplyAt: now - 1000, now, otherNames: ['돼산', '와카치카'] }), false);
   assert.equal(directedAt('어디야?', '돼산', { lastReplyAt: now - 1000, now, otherNames: ['돼산', '와카치카'] }), true);
-  assert.equal(directedAt('돼산 와카치카 뭐해?', '돼산', { otherNames: ['와카치카'] }), true);
+  assert.equal(directedAt('돼산 와카치카 뭐해?', '돼산', { otherNames: ['와카치카'] }), false);
 });

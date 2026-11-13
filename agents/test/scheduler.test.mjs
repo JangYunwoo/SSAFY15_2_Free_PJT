@@ -9,6 +9,7 @@ import { Life } from '../life.mjs';
 import { Goals } from '../goals.mjs';
 import { ActionTracker } from '../telemetry.mjs';
 import { Agenda, PRIORITY, ResourceLocks } from '../scheduler.mjs';
+import { ConversationInteractions } from '../interaction.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const grid = WalkGrid.load(join(ROOT, 'data', 'walkgrid.json'));
@@ -98,7 +99,7 @@ test('자원 잠금: 같은 지갑을 두 곳에서 동시에 쓰지 않는다',
 });
 
 /** 가상 시계 세계 (sleep 하면 걸음도 진행) */
-function world({ onCast = () => {} } = {}) {
+function world({ onCast = () => {},apiOverride=()=>undefined } = {}) {
   let t = 0, casts = 0, castId = 0;
   const wander = new Wanderer(grid, card, { rng: () => 0.5 });
   const sleep = async (ms) => { for (let left = ms; left > 0; left -= 100) { t += Math.min(100, left); wander.step(Math.min(100, left) / 1000); } };
@@ -108,6 +109,7 @@ function world({ onCast = () => {} } = {}) {
   const life = new Life({ wander, card, sleep, now: () => t, rng: () => 0.5, tracker,
     api: async (method, path, body) => {
       calls.push(path);
+      const override=apiOverride(method,path,body,{life,wander});if(override!==undefined)return override;
       if (path === '/api/v1/fishing/casts') { casts++; onCast(casts, life); return { ok: true, json: { castId: `c${++castId}`, biteInMs: 4000 } }; }
       if (path.endsWith('/claim')) return { ok: true, json: { salePrice: 80 } };
       if (path === '/api/v1/agent/decide') return { ok: true, json: { id: 1, pick: body.rulePick, by: 'rule' } };
@@ -140,6 +142,23 @@ test('시간 제한을 넘기면 TIMEOUT 으로 끝나고 대체 기술(산책)�
   assert.equal(end.status, 'FAILED');
   assert.equal(end.failureCode, 'TIMEOUT');
   assert.equal(w.life.agenda.peek('explore')?.source, 'recovery');
+});
+test('conversation follows after a completed cast, then resumes only remaining casts without duplicate claims',async()=>{
+  const id='00000000-0000-4000-8000-000000000017';let status='PROPOSED',reads=0,target;
+  const w=world({onCast:(n,life)=>{if(n===2)life.forceInteraction(id);},apiOverride:(method,path,body,{wander})=>{
+    if(!path.startsWith('/api/v1/agent/interactions/'))return undefined;
+    target??=grid.nearest(wander.x+6,wander.z,10);
+    if(body?.action==='START')status='ACTIVE';
+    if(method==='GET' && status==='ACTIVE' && ++reads===3)status='CANCELLED';
+    if(body?.action==='FAIL')status='FAILED';
+    return {ok:true,status:200,json:{id,status,mode:'follow',target:{...target,place:'world'},self:{x:wander.x,z:wander.z}}};
+  }});
+  w.life.interactions=new ConversationInteractions({api:w.life.api,fencingToken:()=>1});w.life.forcedNext='fishing';
+  await w.life.next();assert.equal(w.casts(),2);assert.equal(w.life.agenda.peek('fishing').args.resume.castsLeft,4);
+  await w.life.next();assert.equal(status,'CANCELLED');assert.equal(w.wander.path,null);
+  await w.life.next();assert.equal(w.casts(),6);
+  const claims=w.calls.filter(p=>p.endsWith('/claim'));assert.equal(claims.length,6);assert.equal(new Set(claims).size,6);
+  assert.equal(w.life.locks.held.size,0);
 });
 
 test('멈춤 풀기는 가장 급한 일로 먼저 하고, 가까운 명소까지 실제로 이동한다', async () => {

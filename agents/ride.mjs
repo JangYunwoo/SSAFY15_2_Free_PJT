@@ -2,6 +2,9 @@
 const ASK_NEAR = 5.5;
 const RETRY_MS = 60_000;
 
+/** A server-seated passenger belongs to this car, not an obstacle in front of it. */
+export function isWalkingObstacle(person,driverId){return !driverId || person?.on!==driverId;}
+
 export class Rides {
   constructor({ rng = Math.random, now = () => Date.now(), log = () => {} } = {}) {
     Object.assign(this, { rng, now, log });
