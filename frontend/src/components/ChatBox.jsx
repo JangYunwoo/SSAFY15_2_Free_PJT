@@ -16,6 +16,7 @@ const emoteLabel = (t, { id, label }) => { const key = `chatEmote_${id}`; const 
 // 섬 채팅: Enter로 열고 보내기 · 최근 말은 잠깐 보였다가 사라짐 · 감정 표현 버튼
 export default function ChatBox({ engine }) {
   const chat = useUi((s) => s.chat);
+  const agentConversation = useUi((s) => s.agentConversation);
   const { t } = useI18n();
   const open = useUi((s) => s.chatOpen);
   const hidden = useUi((s) => s.chatHidden);
@@ -25,6 +26,7 @@ export default function ChatBox({ engine }) {
   const accountId = useUi((s) => s.account?.id || null);
   const [text, setText] = useState('');
   const [more, setMore] = useState(false); // 감정 표현 더보기 펼침
+  const [sending, setSending] = useState(false);
   const [emoteOrder, setEmoteOrder] = useState(() => loadEmoteOrder(browserStorage(), accountId, EMOTE_IDS));
   const [arranging, setArranging] = useState(false), [pickedEmote, setPickedEmote] = useState(null);
   const [now, setNow] = useState(() => Date.now());
@@ -57,11 +59,16 @@ export default function ChatBox({ engine }) {
     if (el && (stick.current || !open)) el.scrollTop = el.scrollHeight;
   }, [chat, open]);
 
-  if ((status !== 'online' || busy) && !open) return null;
+  if (agentConversation || ((status !== 'online' || busy) && !open)) return null;
   if (hidden) return <div id="chatBox" className="hidden"><button type="button" className="pill btn-pill" onClick={() => engine.openChat()}>{t('chatShow')} <small>Enter</small></button></div>;
   const lines = open ? chat : preview.lines;
 
-  const send = () => { if (text.trim()) engine.say(text); setText(''); engine.closeChat(); };
+  const send = async () => {
+    if (sending || !text.trim()) return;
+    setSending(true);
+    try { if (await engine.say(text) !== false) {setText(''); if(!ui.get().agentConversation) engine.closeChat();} }
+    finally {setSending(false);}
+  };
   // 빈 입력창에서 포커스가 나가면 닫는다. 채팅창 안 버튼(신고 · 보내기)으로 옮기거나 신고 창이 열릴 때는 그대로 둔다
   const onBlur = (e) => {
     if (text.trim() || e.currentTarget.closest('#chatBox')?.contains(e.relatedTarget) || ui.get().report) return;

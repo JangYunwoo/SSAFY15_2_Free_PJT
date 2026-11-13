@@ -305,4 +305,27 @@ class IslandChatPersistenceTest {
         await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> verify(history, times(101)).append(any()));
         assertThat(new Member(island).of("welcome").getFirst().path("chat").toString()).doesNotContain("거절 대화");
     }
+    @Test void targetedConversationDoesNotReachRevokedSpaceGuest() throws Exception {
+        Member user=new Member(island),agent=new Member(island),revoked=new Member(island);
+        UUID space=UUID.randomUUID();
+        when(visits.present(any(),eq(space))).thenReturn(true);
+        for(Member m:List.of(user,agent,revoked))island.receive(m.session,mapper.valueToTree(Map.of("t","move","pl","space:"+space,"x",0,"z",0)));
+        when(visits.present(revoked.me.playerId(),space)).thenReturn(false);
+        var residents=island.conversationResidents();
+        var from=residents.stream().filter(r -> r.playerId().equals(user.me.playerId())).findFirst().orElseThrow();
+        var to=residents.stream().filter(r -> r.playerId().equals(agent.me.playerId())).findFirst().orElseThrow();
+        assertThat(island.conversationExchange(from,to,UUID.randomUUID(),"안녕","반가워요")).isTrue();
+        assertThat(user.of("agent-chat")).hasSize(2);assertThat(agent.of("agent-chat")).hasSize(2);assertThat(revoked.of("agent-chat")).isEmpty();
+    }
+    @Test void conversationMessageIdsAreNamespacedAcrossUsersAndReplySides() throws Exception {
+        Member one=new Member(island),two=new Member(island),agent=new Member(island);
+        var residents=island.conversationResidents();
+        var first=residents.stream().filter(r -> r.playerId().equals(one.me.playerId())).findFirst().orElseThrow();
+        var second=residents.stream().filter(r -> r.playerId().equals(two.me.playerId())).findFirst().orElseThrow();
+        var target=residents.stream().filter(r -> r.playerId().equals(agent.me.playerId())).findFirst().orElseThrow();
+        UUID sameRequest=UUID.randomUUID();
+        assertThat(island.conversationExchange(first,target,sameRequest,"hello","hi")).isTrue();
+        assertThat(island.conversationExchange(second,target,sameRequest,"hello","hi")).isTrue();
+        assertThat(agent.of("agent-chat").stream().map(m -> m.path("messageId").asString()).distinct()).hasSize(4);
+    }
 }

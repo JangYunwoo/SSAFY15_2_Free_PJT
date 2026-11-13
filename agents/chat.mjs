@@ -46,7 +46,11 @@ export function normalizeLine(text) {
 /** 이 메시지가 나에게 한 말인가: 이름을 불렀거나, 방금 답한 사람이 이어서 묻는 말. 다른 에이전트 이름을 불렀으면 내 차례가 아니다 */
 export function directedAt(text, nickname, { lastReplyAt = 0, now = Date.now(), otherNames = [] } = {}) {
   const t = String(text ?? '');
-  if (nickname && t.includes(nickname)) return true;
+  const names = [...new Set([nickname, ...otherNames].filter(Boolean))];
+  const called = names.filter(n => new RegExp('(?<![\\p{L}\\p{N}])@?' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:아|야|님)?(?=$|[\\s,!?~.:])', 'u').test(t));
+  if (called.length > 1) return false;
+  if (nickname && called.includes(nickname) && new RegExp('^\\s*@?' + nickname.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:아|야|님)?(?=$|[\\s,!?~.:])', 'u').test(t)) return true;
+  if (nickname && t.includes(nickname)) return false;
   if (otherNames.some((n) => n && n !== nickname && t.includes(n))) return false;
   const question = /\?|？|뭐|어디|왜|어떻게|언제|어때/.test(t);
   return question && lastReplyAt > 0 && now - lastReplyAt <= FOLLOW_UP_MS;

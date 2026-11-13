@@ -45,7 +45,7 @@ import org.springframework.stereotype.Component;
  * 목소리는 브라우저 목소리로 대신한다. 줄과 작업은 서버 메모리에 있다 (백엔드 한 대 전제, 다시 켜면 비어 있음).
  */
 @Component
-@ConditionalOnProperty(name = "app.npc.mode", havingValue = "relay")
+@org.springframework.boot.autoconfigure.condition.ConditionalOnExpression("'${app.npc.mode:direct}' == 'relay' || ${app.agents.conversation.relay-enabled:false}")
 class NpcRelay implements NpcLlm {
 
     private static final Logger log = LoggerFactory.getLogger(NpcRelay.class);
@@ -293,6 +293,15 @@ class NpcRelay implements NpcLlm {
      */
     @Override
     public String plan(List<Message> messages, Map<String, Object> job, Duration timeout) {
+        return planRequest(messages, job, timeout, PLAN_PURPOSE);
+    }
+
+    /** Same bounded plan transport; a separate audit purpose, never a Planner prompt. */
+    public String converse(List<Message> messages, Map<String, Object> job, Duration timeout) {
+        return planRequest(messages, job, timeout, "agent_conversation_v1");
+    }
+
+    private String planRequest(List<Message> messages, Map<String, Object> job, Duration timeout, String purpose) {
         if (!online(PLAN_KIND, null)) {
             throw new NpcLlmException("판단 전용 릴레이 PC 가 연결돼 있지 않음 (plan)", null);
         }
@@ -307,7 +316,7 @@ class NpcRelay implements NpcLlm {
         Map<String, Object> body = new LinkedHashMap<>(job == null ? Map.of() : job);
         body.keySet().retainAll(PLAN_KEYS);
         body.put("messages", List.copyOf(messages));
-        body.put("purpose", PLAN_PURPOSE);
+        body.put("purpose", purpose);
         Object content = submit(PLAN_KIND, body, timeout).get("content");
         return content instanceof String s ? s : "";
     }

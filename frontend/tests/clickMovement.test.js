@@ -27,9 +27,11 @@ test('이동 원은 언덕 높이와 휘어진 지면 셰이더를 따르고 배
 test('world taps cannot steer a boat, while dialogue and on-foot resident selection still work', () => {
   const source = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
   const start = source.indexOf('  const onUp = (e) =>');
-  const calls = [], follows = [];
+  const calls = [], follows = [], timers = new Map();
   const context = {
     mode: 'world', drag: { on: true, sx: 5, sy: 6, t: 0 }, dialog: null,
+    followClickTimer: null, keys: new Set(),
+    setTimeout: fn => { timers.set(1, fn); return 1; }, clearTimeout: id => timers.delete(id),
     taxi: { riding: false }, seaFishing: { active: false }, performance: { now: () => 20 },
     ui: { get: () => ({}) }, firstTutorialBlocksPointer: () => false, cancelCanvasDrag() {},
     sailToPointer: (x, y) => calls.push([x, y]), interact: () => calls.push('dialog'),
@@ -39,7 +41,17 @@ test('world taps cannot steer a boat, while dialogue and on-foot resident select
   const click = { type: 'pointerup', clientX: 5, clientY: 6 };
   onUp(click);
   assert.deepEqual(calls, []);
+  assert.deepEqual(follows, []); // A single click waits for a possible double click.
+  timers.get(1)(); timers.clear();
   assert.deepEqual(follows, [[5, 6]]);
+  onUp(click);
+  context.clearTimeout(context.followClickTimer); // dblclick cancels the single-click follow.
+  assert.equal(timers.size, 0);
+  onUp(click);
+  context.ui.get = () => ({ agentConversation: {} });
+  timers.get(1)(); timers.clear();
+  assert.deepEqual(follows, [[5, 6]]); // Opening the conversation never starts following.
+  context.ui.get = () => ({});
   context.taxi.riding = true;
   onUp({ ...click, clientX: 25 });
   assert.deepEqual(calls, []);
