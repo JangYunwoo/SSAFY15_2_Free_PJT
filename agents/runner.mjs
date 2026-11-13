@@ -531,7 +531,7 @@ class Agent {
           if (phase !== sentPhase || (phase !== 'off' && now - phaseAt >= KEEPALIVE_MS)) {
             ws.send(JSON.stringify({ t: 'fishing', phase })); sentPhase = phase; phaseAt = now;
           }
-          this.social.tick({ ...pose, pl: w.place }, { busy: this.life.busy, away: this.away });
+          this.social.tick({ ...pose, pl: pose.pl ?? w.place }, { busy: this.life.busy, away: this.away });
           this.chat.tick({ busy: this.life.busy, away: this.away, place: w.place });
           this.meetups?.tick(this.who).catch((error) => log(this.who, `같이놀기 오류: ${error.message}`));
           this.rides?.tick(this.who);
@@ -543,8 +543,9 @@ class Agent {
             this.placeBeat();
           }
           // 브라우저 net.js 와 같음: 바뀌면 바로, 그대로면 2초마다 한 번 (비교는 값으로 · JSON 은 보낼 때만)
-          if (sameMove(last, pose, w.place) && now - lastAt < KEEPALIVE_MS) return;
-          ws.send(JSON.stringify({ t: 'move', ...pose, pl: w.place })); last = snapshot(pose, w.place); lastAt = now;
+          const place = pose.pl ?? w.place;
+          if (sameMove(last, pose, place) && now - lastAt < KEEPALIVE_MS) return;
+          ws.send(JSON.stringify({ t: 'move', ...pose, pl: place })); last = snapshot(pose, place); lastAt = now;
         }, TICK_MS);
       };
       ws.onmessage = (e) => {
@@ -788,7 +789,7 @@ class Agent {
   /** 실내 입장 직후: 지금 자세 · 장소를 바로 보내고 서버가 받을 시간(약 3틱)을 기다린다 */
   async syncPlace() {
     const w = this.wander;
-    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'move', ...w.step(0), pl: w.place }));
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'move', pl: w.place, ...w.step(0) }));
     if (w.place !== this.beatPlace) { this.beatPlace = w.place; this.placeBeat(); }
     await sleep(Math.max(300, 3 * TICK_MS));
   }
