@@ -50,7 +50,11 @@ try {
     });
     await page.locator('#chatBox li').last().waitFor();
     assert.equal(await page.locator('#chatBox li').count(), 8);
-    await page.clock.fastForward(61000);
+    await page.clock.fastForward(4999);
+    assert.equal(await page.locator('#chatBox li').count(), 8);
+    await page.clock.fastForward(1);
+    await page.locator('#chatBox .chat-fading').waitFor();
+    await page.clock.fastForward(400);
     assert.equal(await page.locator('#chatBox li').count(), 0);
     await page.keyboard.press('Enter');
     await page.locator('#chatBox.open input').waitFor();
