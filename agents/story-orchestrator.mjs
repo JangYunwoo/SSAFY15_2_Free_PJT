@@ -11,6 +11,7 @@
 //  NPC 대화는 대화 → 행동 → 결과 보고를 한 묶음(correlationId)으로 남기고, LLM 추론 원문은 남기지 않는다.
 // ============================================================
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { failureCodeOf } from './telemetry.mjs';
 import { PRIORITY } from './scheduler.mjs';
 
@@ -18,7 +19,9 @@ export const STORY_CHECK_MS = 5 * 60_000;
 const STAGNANT_MS = 24 * 60 * 60_000;
 export const PASS_RETRY_MS = 6 * 60 * 60_000; // 막혀서 건너뛴 단계를 다시 해 볼 때까지
 const LICENSE_YARD = { x0: 27, x1: 55.5, z0: -129.5, z1: -89 };
-const LICENSE_DRIVE_MS = 25_000; // 서버: 시작 뒤 15초 ~ 10분 사이에 합격 신고
+const LICENSE_DRIVE_MS = 25_000; // 서버: 시작 뒤 15초 ~ 10분 사이에 합격 신고 → 코스 한 바퀴가 이보다 짧으면 차에 앉아 기다림
+// 사람과 같은 장내기능시험 코스 (tools/bake-license-course.mjs): 출발선 → 일시정지 · 신호 → 종료선 (2026-11-13: 예전엔 모서리만 찍고 내렸다 탔다)
+export const LICENSE_COURSE = JSON.parse(readFileSync(new URL('./data/license-course.json', import.meta.url), 'utf8')).points;
 
 /** 실패 원인 → 다시 할 때까지 기다릴 시간 (분). null 이면 바로 다른 준비 행동 */
 export const RETRY_MINUTES = Object.freeze({
@@ -262,7 +265,7 @@ export class StoryOrchestrator {
     return this.life.fish > 0 ? this.life.sell() : this.life.goFish();
   }
 
-  /** 운전면허: 시험장 마당 안에서 연습차를 타고 시작 → 마당 안을 15초 넘게 달리고 → 합격 신고 */
+  /** 운전면허: 시험장 마당에서 연습차를 타고 시작 → 사람과 같은 코스를 한 바퀴 (15초 넘게) → 차에 앉은 채 합격 신고 */
   async license(objective, note) {
     const yard = { x: (LICENSE_YARD.x0 + LICENSE_YARD.x1) / 2, z: (LICENSE_YARD.z0 + LICENSE_YARD.z1) / 2 };
     if (!(await this.travel(yard, 'story:license'))) return { ok: false, failure: 'TRAVEL_FAILED', summary: '면허시험장 이동 실패' };
@@ -278,17 +281,14 @@ export class StoryOrchestrator {
       note('license.start', start?.ok ? 'ok' : 'failed');
       if (!start?.ok || !start.json?.attemptId) return { ok: false, failure: storyFailure(start), summary: '면허 시험 시작 실패' };
       this.status('license_testing');
-      const corners = [[LICENSE_YARD.x0 + 4, LICENSE_YARD.z0 + 4], [LICENSE_YARD.x1 - 4, LICENSE_YARD.z0 + 4], [LICENSE_YARD.x1 - 4, LICENSE_YARD.z1 - 4], [LICENSE_YARD.x0 + 4, LICENSE_YARD.z1 - 4]];
       const until = this.now() + LICENSE_DRIVE_MS;
-      for (let i = 0; this.now() < until && i < 8; i++) {
-        const [x, z] = corners[i % corners.length];
-        // 마당 안은 걷기 지도 밖(막힌 것 없는 시험장) → 길 찾기 없이 곧장 몬다 (1108: 예전엔 모서리마다 길 없음)
-        await this.life.walkAndWait({ x, z }, `license:${i}`, { drive: true, straightMax: 60 });
-      }
+      // 마당 가운데에서 출발선으로 → 코스 한 바퀴 (내리지 않고 · 일시정지 · 신호에서 섬) → 차에 앉은 채 합격 신고
+      w.driveCourse(LICENSE_COURSE, 'license:course');
+      const drove = await this.life.gridWalkAndWait('license:course');
+      note('license.course', drove ? 'ok' : 'failed');
+      if (!drove) return { ok: false, failure: 'TRAVEL_FAILED', summary: '면허 코스를 다 돌지 못함' };
       while (this.now() < until) await this.sleep(1000);
-      // 모서리에 닿을 때 차를 세우며 내린다 → 서버 채점(직접 운전 중)에 걸린다 (1108 실측: not_driving 13번).
-      // 다시 운전석에 앉아 섬에 알린 뒤 신고
-      w.driving = true;
+      w.driving = true; // 코스 끝에서도 운전석 그대로 (서버 채점: 직접 운전 중)
       await this.sleep(1500);
       for (let attempt = 0; attempt < 3; attempt++) {
         const pass = await this.api('POST', '/api/v1/me/main-story/license', { attemptId: start.json.attemptId }).catch(() => null);

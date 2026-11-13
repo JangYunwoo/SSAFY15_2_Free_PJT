@@ -23,6 +23,8 @@ export const CAR_MIN_PATH = 35; // 산책 목적지가 이보다 멀면 (버릇�
 // 유저는 늘 Shift 로 달린다. 걷는 건 목적지 코앞뿐 · 차는 목적지 좀 전에 세우고 내려서 간다 (가게 · 좌판 안으로 차가 들어가지 않게)
 export const WALK_LAST_M = 3;
 export const PARK_BEFORE_M = 9;
+export const COURSE_SPEED = 3.5; // 면허 코스: 사람이 시험 볼 때처럼 천천히 (m/s)
+export const COURSE_STOP_S = 2.5; // 일시정지 · 신호에서 서 있는 시간
 export const STATION_REACH = 14; // 역 출구에서 걷기 칸까지 이 안이어야 그 역을 쓴다
 
 // 몸끼리 비켜 가기 (작업지시 1번 · 이동 관측 단계). 사람은 밀지 않고 에이전트만 양보한다.
@@ -391,6 +393,7 @@ export class Wanderer {
     this.lastStuck = { reason, at: Date.now(), dest: this.trip?.why ?? null };
     this.path = null; this.destination = null; this.running = false;
     if (this.driving) { this.driving = false; this.carOff = true; }
+    this.keepCar = false; this.courseStops = null;
     this.endTrip();
     this.rest = this.rand(2, 6);
   }
@@ -427,13 +430,14 @@ export class Wanderer {
   /** 목적지가 가까워지면: 차에서 내려 달리고, 코앞에서는 걷는다 */
   nearEndStep() {
     const left = this.length - this.walked;
+    if (this.keepCar) return; // 면허 코스: 끝까지 차를 탄 채
     if (this.driving && left <= PARK_BEFORE_M) { this.driving = false; this.running = true; this.speed = PLAYER_RUN_SPEED; this.carOff = true; }
     if (!this.driving && this.running && left <= WALK_LAST_M) { this.running = false; this.speed = PLAYER_WALK_SPEED; }
   }
 
   /** 걷기 지도 밖(농장섬 등)으로 옮겨 감: 자리를 그대로 쓰고, why 가 있으면 runner 가 순간이동을 알린다 */
   teleportRaw(x, z, why = null) {
-    this.x = x; this.z = z; this.path = null; this.destination = null; this.driving = false; this.endTrip();
+    this.x = x; this.z = z; this.path = null; this.destination = null; this.driving = false; this.keepCar = false; this.endTrip();
     if (why) this.pendingWarp = why;
     this.rest = Infinity; this.lookIn = this.rand(2, 6);
   }
@@ -441,7 +445,7 @@ export class Wanderer {
   /** 지하철로 옮겨 감: 그 자리에 바로 서고, runner 가 서버에 순간이동을 알린다 */
   teleport(target, why = 'subway') {
     const c = this.grid.nearest(target.x, target.z);
-    this.x = c.x; this.z = c.z; this.path = null; this.destination = null; this.driving = false; this.endTrip();
+    this.x = c.x; this.z = c.z; this.path = null; this.destination = null; this.driving = false; this.keepCar = false; this.endTrip();
     this.pendingWarp = why; this.rest = this.rand(2, 5); this.lookIn = this.rand(2, 6);
   }
 
@@ -496,6 +500,21 @@ export class Wanderer {
     this.path = [{ x: this.x, z: this.z }, { x, z }]; this.i = 1; this.destination = why; this.lookAt = null;
     this.hesitate = null; this.walked = 0; this.length = pathLength(this.path);
     this.driving = !!drive; this.running = false; this.speed = drive ? CAR_SPEED : PLAYER_WALK_SPEED; // 가게 안 · 마지막 몇 걸음은 걷는다
+    this.arrived = null; this.rest = Infinity;
+    return true;
+  }
+
+  /**
+   * 면허 시험 코스 한 바퀴 (2026-11-13): 정해 준 점들을 차를 탄 채 차례로 (중간에 내리지 않음 · 길 찾기 없음 — 시험장 마당 안).
+   * stop 이 붙은 점(일시정지 · 신호)에서는 stopSecs 동안 차에 앉은 채로 선다. 끝나도 차에서 내리지 않는다 (합격 신고는 운전 중에).
+   */
+  driveCourse(points, why, { speed = COURSE_SPEED, stopSecs = COURSE_STOP_S } = {}) {
+    if (this.indoors || !Array.isArray(points) || points.length < 2) return false;
+    this.beginTrip(why, points.at(-1));
+    this.path = [{ x: this.x, z: this.z }, ...points.map((p) => ({ x: p.x, z: p.z }))]; this.i = 1; this.destination = why; this.lookAt = null;
+    this.courseStops = new Set(points.map((p, i) => (p.stop ? i + 1 : -1)).filter((i) => i > 0)); this.courseStopSecs = stopSecs;
+    this.hesitate = null; this.walked = 0; this.length = pathLength(this.path);
+    this.driving = true; this.keepCar = true; this.running = false; this.speed = speed;
     this.arrived = null; this.rest = Infinity;
     return true;
   }
@@ -612,6 +631,9 @@ export class Wanderer {
       if (d > 1e-6) this.yaw = Math.atan2(dx, dz);
       if (d <= move) {
         this.x = t.x; this.z = t.z; move -= d; this.walked += d;
+        if (this.keepCar && this.courseStops?.has(this.i) && this.i + 1 < this.path.length) { // 일시정지 · 신호: 차에 앉은 채 잠깐 섬
+          this.courseStops.delete(this.i); this.i++; this.pausing = this.courseStopSecs; break;
+        }
         if (++this.i >= this.path.length) {
           this.arrived = this.destination;
           this.endTrip();
@@ -620,6 +642,7 @@ export class Wanderer {
             break;
           }
           this.path = null; this.destination = null; this.running = false;
+          if (this.keepCar) { this.keepCar = false; this.courseStops = null; this.rest = Infinity; break; } // 코스 끝: 차에 앉은 채 (합격 신고 뒤 내림)
           if (this.driving) { this.driving = false; this.carOff = true; }
           if (this.lookAt) {
             // 명소 앞: 건물 쪽을 보고 좀 오래 (구경 · 콘텐츠 앞에 선 유저처럼)
