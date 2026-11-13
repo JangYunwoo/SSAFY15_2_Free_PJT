@@ -1,4 +1,4 @@
-# 공통 AI 호출·대화·기억·동행·차량 (4~8단계)
+# 공통 AI 호출·대화·기억·동행·차량·집 방문 (4~9단계)
 
 ## 구현 범위
 
@@ -6,19 +6,19 @@
 
 대화는 개인 메시지가 아니다. 같은 공간의 가까운 주민에게 기존 채팅 HUD와 말풍선으로 공개된다. 새 창에도 공개 범위를 표시한다. 대화 시작·매 요청·응답 직전에 거리 12, 같은 장소, 양쪽 채팅 제한, 관계 차단, 실내 입장 권한을 검증한다. 공개 수신자도 같은 장소·거리 70·실내 권한을 확인한다. 클라이언트가 발화자의 UUID를 지정할 수 없다.
 
-6단계에서 본인이 직접 알려준 이름·호칭·취향의 저장·정정·조회·삭제와 실행기 관측에 근거한 현재 활동 답변을 연결했다. 7단계는 명시적 초대의 실외 동행·복귀, 8단계는 사용자 운전 차량에 AI 동승과 AI 소유 차량 운전·사용자 동승을 같은 생활 실행기에 연결했다. `app.agents.conversation.interactions-enabled=false`가 기본이며, 기본 상태에서는 물리 동행·차량 행동을 수락하지 않는다. 공동 낚시·게임 참여·구매·집 입장은 이번 대화 경로에 연결하지 않았다. 운영 설정·Planner 모드는 변경하지 않는다.
+6단계에서 직접 알려준 이름·호칭·취향과 실행기 관측 기반 현재 활동 답변을 연결했다. 7단계 실외 동행·복귀, 8단계 사용자/AI 운전 차량 동승, 9단계 권한 있는 집 방문·실내 동행·현재 보유 물고기 답변은 같은 생활 실행기와 서버 원장을 사용한다. `app.agents.conversation.interactions-enabled=false`가 기본이며, 기본 상태에서는 물리 동행·차량·집 방문을 수락하지 않는다. 공동 낚시·게임 참여·구매는 이번 대화 경로에 연결하지 않았다. 이번 작업에서 운영 설정·Planner 모드는 변경하지 않았다.
 
 ## 입력과 응답 계약
 
 `GET /api/v1/agent-conversations/nearby`, `POST /session`, `/address`, `/turn`, `/close`를 사용한다. POST에는 기존 인증 쿠키와 CSRF가 필요하다.
 
-7·8단계 사용자 상태 조회는 `GET /api/v1/agent-conversations/interactions/{id}`, 취소는 `POST /api/v1/agent-conversations/interactions/{id}/cancel`이다. 현재 실행기는 `GET /api/v1/agent/interactions/{id}?fencingToken=<현재 토큰>`으로 검증된 상대·목적지·차량 상태를 받고, 같은 경로의 POST에 `fencingToken`, `action`(START·DECLINE·STOP·FAIL·DONE), 필요 시 `reason`을 보고한다. 사용자가 실행기 수락·완료를 대신 보고할 수 없다.
+7~9단계 사용자 상태 조회는 `GET /api/v1/agent-conversations/interactions/{id}`, 취소는 `POST /api/v1/agent-conversations/interactions/{id}/cancel`이다. 현재 실행기는 `GET /api/v1/agent/interactions/{id}?fencingToken=<현재 토큰>`으로 검증된 상대·목적지·차량·집 상태를 받고, 같은 경로의 POST에 `fencingToken`, `action`(START·DECLINE·STOP·FAIL·DONE·ENTER_HOME·EXIT_HOME), 필요 시 `reason`을 보고한다. 집 입장·퇴장은 기존 PropertyService를 거쳐 처리하며 사용자가 실행기 수락·입장·완료를 대신 보고할 수 없다.
 
 `session` 입력은 `targetId`(플레이어 UUID), `turn`은 `sessionId`, `requestId`(UUID), `text`(1~300자)다. `agent-conversation-v1` 결과는 대상·의도·역할·활동·상태·처리 방식·지연을 포함한다. 클라이언트는 API URL, 이동 좌표, 실행 도구를 선택하지 않는다.
 
-일반 대화 의도: CHAT, GREETING, FOLLOW, ACTIVITY, VEHICLE, DESTINATION, CANCEL, CLARIFY, UNSUPPORTED. 6단계의 근거 기반 응답 의도는 MEMORY_WRITE, MEMORY_READ, MEMORY_FORGET, MEMORY_CORRECT, MEMORY_REJECTED, CURRENT_ACTIVITY다. 이름 호출은 별도 `/address` 계약이다. 명시적 표현·부정·취소·차량 탑승 역할을 규칙으로 먼저 판정한다. 여러 이름이나 동명이인은 임의로 고르지 않는다. 간접 언급은 호출하지 않는다.
+일반 대화 의도: CHAT, GREETING, FOLLOW, ACTIVITY, VEHICLE, DESTINATION, CANCEL, CLARIFY, UNSUPPORTED. 근거 기반 응답 의도는 MEMORY_WRITE, MEMORY_READ, MEMORY_FORGET, MEMORY_CORRECT, MEMORY_REJECTED, CURRENT_ACTIVITY, FISH_INVENTORY다. 집 방문은 DESTINATION과 home 모드로 처리한다. 이름 호출은 별도 `/address` 계약이다. 명시적 표현·부정·취소·차량 탑승 역할을 규칙으로 먼저 판정한다. 여러 이름이나 동명이인은 임의로 고르지 않는다. 간접 언급은 호출하지 않는다.
 
-기본 대화 상태는 UNDERSTOOD, NEEDS_CONFIRMATION, UNAVAILABLE다. 7·8단계를 켠 경우 동행·차량 의도는 서버의 PROPOSED 제안이 되며, 실제 실행기 검증 뒤 ACTIVE로 수락한다. `interaction` 상태로 DONE·DECLINED·FAILED와 취소 대기 CANCEL_REQUESTED·정지 확인 뒤 CANCELLED를 구분한다. 차량 실패 후 정리가 확인되지 않으면 CLEANUP_REQUIRED이며 완료·생활 복귀로 표시하지 않는다. 진행 중 동행이 없으면 NONE이다. 기능이 꺼졌거나 물리 취소 표현이 아닌 경우 기존 취소 대사는 제안/대화 종료만 뜻한다. 실제 탑승·중단·도착은 실행기·서버 결과 없이 표시하지 않는다.
+기본 대화 상태는 UNDERSTOOD, NEEDS_CONFIRMATION, UNAVAILABLE다. 7~9단계를 켠 경우 동행·차량·집 방문은 서버의 PROPOSED 제안이 되며, 실제 실행기 검증 뒤 ACTIVE로 수락한다. `interaction` 상태로 DONE·DECLINED·FAILED와 취소 대기 CANCEL_REQUESTED·정지 확인 뒤 CANCELLED를 구분한다. 차량·집 실패 후 정리가 확인되지 않으면 CLEANUP_REQUIRED이며 완료·생활 복귀로 표시하지 않는다. 진행 중 동행이 없으면 NONE이다. 기능이 꺼졌거나 물리 취소 표현이 아닌 경우 기존 취소 대사는 제안/대화 종료만 뜻한다. 실제 탑승·입장·중단·도착은 실행기·서버 결과 없이 표시하지 않는다.
 
 ## 대사와 모델 경로
 
@@ -26,6 +26,7 @@
 - `model-classified-prepared`: Qwen이 복잡한 요청의 의도를 분류하고 서버가 실행 불가 대사를 선택한다.
 - `model-selected-prepared`: Qwen이 카드의 성격·말투와 최근 대화를 보고 허용된 응답 키를 선택한다.
 - `grounded-prepared`: 모델을 부르지 않고 인증된 본인의 프로필 주장 또는 검증된 실행기 관측을 준비 대사로 답한다. `trust/source`는 각각 `claim/user_statement`, `observation/runner_heartbeat`로 구분하며, 정보 없음·정책 거부는 `trust:none`이다.
+- 9단계의 물고기 조회도 `grounded-prepared`이며 `trust:observation`, `source:inventory_ledger`다. 프로필 주장이나 모델 선택을 보유 원장으로 취급하지 않는다.
 - `interaction-prepared`: 동행 제안·취소 결과를 서버 상태에서 고른다. `source:server_interaction`이며, 실제 interaction 결과가 있을 때 `trust:observation`, 장소 확인 질문만 필요하면 `trust:none`이다. 모델이 만든 수락·완료 문장을 쓰지 않는다.
 
 **모델 자유 문장을 그대로 발화하지 않는다.** JSON Schema `{intent, replyKey}`만 허용한다. 최근에 쓴 준비 대사 키는 후보에서 제외한다. 후보 밖 키·추가 필드·잘못된 JSON은 실패 처리한다. 따라서 자유 대화의 풍부함과 캐릭터별 표현 차이는 제한적이다. 카드 정보가 선택에 제공되지만 성격 효과를 입증한 것은 아니다. 6단계의 프로필·현재 활동은 별도 근거 경로로 답하며, 모델 경로의 사실 질문에는 확인 불가 응답을 쓴다. 행동 수락·완료 문장은 허용 후보에 없다.
@@ -69,6 +70,8 @@ cd backend
 
 환경변수로 QA 폴더만 바꾸면 Gradle이 UP-TO-DATE로 시험을 건너뛰고 서버를 열지 않을 수 있어 `--rerun-tasks`를 명시한다. 차량 시험용 면허·소유 차·친구 관계를 일회용 DB에 미리 넣으려면 첫 터미널에서 실행 전에 `$env:CONVERSATION_QA_TRANSPORT = '1'`을 지정한다. 이 데이터는 차량 획득이나 운영 구매의 증거가 아니다.
 
+집 방문 시험용 아파트·물고기를 일회용 DB에 미리 넣으려면 `$env:CONVERSATION_QA_HOME = '1'`을 지정한다. 이 역시 실제 집 구매·낚시 검증이 아니다.
+
 두 번째 터미널은 저장소의 `frontend`에서 `$env:BACKEND_PORT = '18145'`를 지정한 뒤 `npm run dev -- --host 127.0.0.1 --port 5179`를 실행한다. `http://127.0.0.1:5179`에 접속해 첫 터미널의 QA 폴더에 생성된 ready.json의 격리 계정으로 로그인한다. 종료할 때는 다른 터미널에서 `Set-Content -LiteralPath '<QA 폴더>\stop' -Value done`을 실행한다. 서버는 ready 파일 생성 후 기본 15분이며 `CONVERSATION_QA_SECONDS`로 60~1,800초 범위에서 바꿀 수 있다. 테스트 종료와 18145 포트 해제를 확인하고, 프런트 개발 서버는 해당 터미널에서 Ctrl+C로 종료한다.
 
 ## 6단계 기억·현재 활동
@@ -111,6 +114,24 @@ cd backend
 
 최종 복귀 UI의 새 모델 3표본: HTTP 15,236 / 2,418 / 2,476ms, 모델 내부 15,233 / 2,416 / 2,473ms, 사전 로드 없음/있음/있음(로드 12,881 / 15 / 17ms). 브라우저 왕복은 12,083ms timeout, 2,521 / 2,555ms 성공이다. 모델 실패 동안 공식 동승은 유지됐고 이후 답변이 복구됐다. 앞선 주행 시도의 3표본과 복귀 보완 전 주행 성공의 2표본은 이 최종 3표본과 구분한다. 8단계에서 새로 측정한 총 8표본이며 이전 단계의 표본은 재사용하지 않는다. 콜드 호출을 포함한 5초 목표 달성·장기 안정성은 주장하지 않는다.
 
+## 9단계 집 방문·실내 동행·물고기 답변
+
+`내 집`·`우리 집`은 인증된 사용자의 UUID, `네 집`은 선택된 AI UUID의 현재 소유 원장에서 찾는다. 누구 집인지 없거나 여러 집이면 같은 세션의 다음 발화에서 한 번 확인하며 문맥은 최대 30초다. 새로 지정한 명확한 서버 장소는 이전 집 질문을 대체한다. 차량의 집 목적지도 같은 해석·권한 검증을 사용한다. 초대는 PROPOSED만으로 수락되지 않으므로 ACTIVE 확인 후 사용자가 건물·집으로 이동해야 한다.
+
+배치형 집의 문·방 크기는 HomeSiteRules를 사용한다. 아파트·오피스텔 공용 입구의 정본은 프런트 `residences.js`이며, 서버는 여기서 생성한 `shared/agent-home-entrances.json`을 읽는다. 재생성은 `node scripts/export-agent-home-entrances.mjs`, 일치 검사는 같은 명령에 `--check`다. 현재 소유권·PropertyVisits·배치 revision·방 크기를 재검사하며 좌표를 모델이나 새 위치 DB에서 만들지 않는다. 기존 도로와 마지막 마른 땅 접근 경로(최대 48월드 단위)로 실제 문 앞까지 걷고 정상 enter/exit API 결과로 공간 좌표계를 바꾼다. 월드 경로 실패를 순간이동으로 복구하지 않는다.
+
+ACTIVE인 대상 건물의 로비·층 이동은 사용자가 진입한 뒤 최대 120초 기다리며 양쪽이 world로 돌아오면 대기 시각을 초기화한다. 실내는 같은 허가된 space에서 따라간다. 실제 입장의 `entered_at`을 약속에 묶어 오래된 EXIT가 이후 다른 입장을 건드리지 못하게 한다. 입장 완료 후 사용자가 그 방을 벗어나면 정상 퇴장의 임시 `shop:home` 상태도 USER_LEFT로 종료한다. AI는 정상 퇴장·presence 제거·world 복귀가 확인돼야 STOP과 기존 작업 재개가 가능하다. 정리 실패는 body를 보류하고 heartbeat로 재확인한다. 재시작의 Home.recover도 조회·퇴장·재확인이 실패하면 생활 시작을 막고 1~30초 backoff로 재시도하며 예전 방문을 되살리지 않는다.
+
+`물고기 보여줘` 같은 명시적 요청은 AI UUID의 최신 `OWNED` 원장을 한 번 조회해 총 마릿수와 큰 순서 최대 3마리의 이름·길이를 준비 대사로 답한다. SOLD·수족관 보관은 제외한다. 이는 현재 보유 조회이며 직접 잡았다는 경험·판매 성공·모델 생성 사실을 주장하지 않는다.
+
+최종 격리 UI는 5개 대화 요청(준비 3개, 실제 Qwen의 허용 대사 키 선택 2개), pageerror 0으로 확인했다. 실제 Node 실행기 lease token 2의 이야기 진행 ActionRun(UTC 16:49:01.150646Z~16:49:04.646993Z, 취소) → 집 방문 ActionRun(16:49:08.750644Z~16:50:04.103934Z) → 같은 이야기 진행 재개(16:50:04.194721Z)의 세 구간은 겹치지 않았다. 사용자는 ACTIVE 전에만 안전한 위치에 배치했고 이후 기존 엔진의 자동 경로 helper로 실제 월드를 이동한 뒤 E·3층 버튼·호실 E로 정상 입장했다. AI는 실제 마른 땅 우회와 PropertyService 입장 후 같은 3층 호실에서 대화·실내 키보드 동행을 수행했다. 시험용 AI warp·직접 presence 등록은 사용하지 않았다. 사용자 정상 호실 퇴장 뒤 AI의 world·presence 0·USER_LEFT 종료와 원래 작업 복귀, 사용자의 1층 이동·건물 퇴장도 확인했다.
+
+아파트·27cm 물고기는 미리 넣은 일회용 DB 데이터이며 게임으로 마련한 집·낚시 성과가 아니다. 이후 fixture에서 해당 물고기를 SOLD로 바꿔 보유 없음 응답을 확인했으며 게임 판매 API 검증이 아니다. 초기 펜스/사용자 배치 실패 두 시도는 모델 요청 0개였고, 정상 퇴장의 SPACE_CHANGED 분류를 수정하기 전 UI 시도도 전체 PASS로 세지 않는다. 최종 성공 증거는 `agent-stage9-ui-20261114-0146/ui-results.json`의 5건이다.
+
+9단계 신규 모델 표본은 총 5개다. 최종 UI의 로드된 모델 2개는 HTTP 2,343 / 4,188ms, 내부 2,340 / 4,186ms, 로드 19/17ms, 브라우저 2,417 / 4,246ms였다. 출구 수정 전 별도 UI 3개는 HTTP 14,210 / 4,668 / 4,103ms, 내부 14,208 / 4,666 / 4,100ms, 로드 11,814 / 18 / 18ms였고 브라우저는 첫 요청 12,063ms MODEL_TIMEOUT 후 4,733 / 4,211ms 응답했다. 최종 2개와 이전 3개를 구분하며 이전 단계 표본을 재사용하지 않는다. 자유 문장 생성·P95 5초 달성·장기 안정성을 주장하지 않는다.
+
+로컬 검증은 Node 848/848 통과, 프런트 선택기의 기존 origin/main 기준 전체 선택 714파일·4,223건 중 4,209 통과/14 제외/실패 0과 빌드 18.93초 통과다. 백엔드 최신 develop 기준 agent.* 선택은 333건 중 330 통과/2 조건부 제외/기존 AgentDrivingFlowApiTest 1건 timeout(실제 Node 대기 170초 제한)이었다. 같은 코드의 해당 시험만 격리 재실행해 1건 통과(시험 98.07초, Gradle 2분 18초)했으며 **로컬 백엔드 전체 통과라고 보고하지 않는다.** 신규 집 API 15건은 모두 통과했다. 선택 감사·새 마이그레이션 0건 검사·입구 artifact 드리프트·diff 검사는 통과했고 CI·병합 판단은 MR 결과로 별도 확인한다.
+
 ## 후속 범위
 
-9번 집 상호작용은 별도 MR이다. 연결 계약은 [interaction-contract.md](interaction-contract.md)에 기록한다. 이 변경만으로 시연 전체가 완성되는 것은 아니다. develop 병합과 운영 배포를 구분한다.
+연결 계약은 [interaction-contract.md](interaction-contract.md)에 기록한다. 게임 초대·공동 게임 등 10단계 이후는 이번 변경에 포함하지 않는다. 이번 작업에서 운영 배포·운영 모드 조회/변경은 하지 않았으며 기본 코드의 OFF 값으로 실제 운영 모드를 단정하지 않는다. develop 구현·병합과 운영 반영을 구분한다.
