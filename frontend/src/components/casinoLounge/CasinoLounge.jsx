@@ -29,7 +29,7 @@ const loungeGames = (t = i18n.t) => ({
 const lobbyGames = (t = i18n.t) => ({
   ...Object.fromEntries(Object.entries(loungeGames(t)).map(([id, info], sprite) => [id, { ...info, sprite, currency: t('casinoLoungeSoloChips') }])),
   poker: game(t, 'poker', 'Poker', 'TEXAS HOLD’EM', '60~180', '#deb578', { timeout: t('casinoSeconds', { count: 30 }), sprite: 2, external: true, currency: t('casinoLoungeMaxSix') }),
-  marble: { name: '동글마블', en: 'DONGGLE MARBLE', description: '주사위를 굴려 땅을 사고 통행료를 받으세요.', time: '4~8분', timeout: t('casinoSeconds', { count: 10 }), color: '#8fce6b', art: '/assets/casino-obsidian/marble-seoul.webp', artFit: 'contain', external: true, mark: '16', currency: '2~4명 · 냥 / 칩 선택' },
+  marble: { name: t('casinoLoungeMarbleName'), en: 'DONGGLE MARBLE', description: t('casinoLoungeMarbleDesc'), time: t('casinoLoungeMinutes', { range: '4~8' }), timeout: t('casinoSeconds', { count: 10 }), color: '#8fce6b', art: '/assets/casino-obsidian/marble-seoul.webp', artFit: 'contain', external: true, mark: '16', currency: t('casinoLoungeMarblePlayers') },
 });
 const CHIPS = [10, 50, 100, 1000];
 const ALL_CHIPS = [1, ...CHIPS];

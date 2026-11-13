@@ -198,6 +198,7 @@ import { stickKeys } from './joystick.js';
 import { vehicleCamYaw } from './vehicleCamera.js';
 import { PeopleToasts } from './peopleToasts.js';
 import { guardMainContext } from './webglGuard.js';
+import { miniQuitAction } from './miniQuit.js';
 
 // 걸어서 못 건너는 섬 (id = 그 섬 선착장 id) · 섬 ↔ 본토 길 안내는 선착장 · 수상택시를 거친다 (islandRoute.js)
 const NODEUL_SITE = LANDMARKS.find((l) => l.id === 'nodeul');
@@ -531,7 +532,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   void loadPlayedGames();
 
   const games = {};
-  let mini = null, miniEntry = null;
+  let mini = null, miniEntry = null, leavingMini = false; // leavingMini: 나가기를 눌러 섬으로 돌아가는 중 (여러 번 눌러도 한 번만)
   const getGame = (id) => {
     const key = id === 'survival' && save.member && save.authenticated ? 'survival-verified' : id;
     const Game = key === 'survival-verified' ? SurvivalSoloGame : GAMES[id];
@@ -1500,7 +1501,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (ui.get().casino?.kind === 'roulette') stopRoulette();
     if (m !== 'world') { stopNavigation(); cancelMapPick(); cancelHomePlacement(); }
     const prev = mode;
-    mode = m;
+    mode = m; leavingMini = false;
     if (m !== 'world') stopNearbyNpcVoice();
     if (m !== 'world' && save.member) { swimCheckAt = 0; checkSwimRestore(performance.now()); } // 건물 · 미니게임으로 가면 자동으로 갈아입힌 수영복은 원래 옷으로
     if (m === 'world' && prev !== 'world') void progressWatch?.settle(); // 판 뒤 경험치 · 레벨 · 칭호 · 시즌 순위 변화 (3번 작업 6단계)
@@ -3227,10 +3228,12 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     mini.start();
   }
   function exitMini() { sfx.click(); backToIsland(); }
+  // ✕ 나가기 · Esc: 하는 중이면 보상 없이 그만두고, 이미 끝난 판(결과 창을 기다리는 중 포함)이면 그냥 섬으로
   function quitMini() {
-    if (mode !== 'mini' || mini.state === 'done') return;
-    sfx.click(); mini.quit();
-    toast('게임을 그만뒀어요. 이번 판 보상은 없어요');
+    const action = miniQuitAction({ mode, state: mini?.state, leaving: leavingMini });
+    if (!action) return;
+    leavingMini = true; sfx.click();
+    if (action === 'abandon') { mini.quit(); toast('게임을 그만뒀어요. 이번 판 보상은 없어요'); }
     backToIsland();
   }
 
