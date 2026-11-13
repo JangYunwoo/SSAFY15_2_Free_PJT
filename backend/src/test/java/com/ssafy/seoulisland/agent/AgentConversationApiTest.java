@@ -22,6 +22,7 @@ import com.ssafy.seoulisland.support.*;
 class AgentConversationApiTest {
     @Value("${local.server.port}") int port;
     @Autowired JdbcTemplate jdbc;
+    @Autowired AgentMemory memory;
     @MockitoBean Island island;
     @MockitoBean NpcThinkBridge brain;
     record User(String cookie,UUID id,String login) {}
@@ -38,6 +39,63 @@ class AgentConversationApiTest {
         return Map.of("Cookie",user.cookie(),(String)c.body().get("headerName"),(String)c.body().get("token"));
     }
     Island.ConversationResident r(User user,double x) {return new Island.ConversationResident(user.id(),"m"+user.id(),"대화"+user.login().substring(2,6),"world",x,0,user.login());}
+    String open(User u,User a){return (String)api().sendWithHeaders("POST","/api/v1/agent-conversations/session",Map.of("targetId",a.id()),headers(u)).body().get("sessionId");}
+    ApiClient.Res say(User u,String session,String text) throws Exception {
+        Thread.sleep(710);
+        var r=api().sendWithHeaders("POST","/api/v1/agent-conversations/turn",Map.of("sessionId",session,"requestId",UUID.randomUUID(),"text",text),headers(u));
+        assertThat(r.status()).as(r.body().toString()).isEqualTo(200);return r;
+    }
+    @Test void groundedMemorySurvivesSessionsCorrectsAndDeletesWithoutCrossAccountRecall() throws Exception {
+        User u=create(false),v=create(false),a=create(true),b=create(true);
+        when(island.conversationResidents()).thenReturn(List.of(r(u,0),r(v,1),r(a,2),r(b,3)));
+        when(island.conversationAllowed(any())).thenReturn(true);when(island.conversationExchange(any(),any(),any(),any(),any())).thenReturn(true);
+        String s=open(u,a);
+        assertThat(say(u,s,"나는 낚시가 좋아").body()).containsEntry("trust","claim").containsEntry("by","grounded-prepared");
+        assertThat(memory.profileValue(a.id(),u.id(),"preference")).isEqualTo("낚시");
+        assertThat(memory.linesFor(a.id(),r(v,0).name(),"취향 이름")).noneMatch(line->line.contains("낚시"));
+        s=open(u,a);assertThat(say(u,s,"내 취향 기억해?").body().get("reply").toString()).contains("낚시");
+        say(u,s,"아니 난 낚시 말고 축구가 좋아");
+        assertThat(say(u,s,"내가 뭘 좋아해?").body().get("reply").toString()).contains("축구").doesNotContain("낚시");
+        assertThat(say(v,open(v,a),"내 취향 기억해?").body().get("reply").toString()).contains("없어");
+        assertThat(say(u,open(u,b),"내 취향 기억해?").body().get("reply").toString()).contains("없어");
+        memory.forgetCounterpart(a.id(),u.id());
+        assertThat(say(u,open(u,a),"내 취향 기억해?").body().get("reply").toString()).contains("없어");
+        assertThat(say(u,open(u,a),"지금 뭐 해?").body().get("reply").toString()).contains("확인하기 어려워");
+        verify(brain,never()).converse(anyList(),anyMap(),any());
+    }
+    @Test void activityChangesFreshnessLeaseAndRoomAreCheckedAtAnswerTime() throws Exception {
+        User u=create(false),a=create(true);
+        when(island.conversationResidents()).thenReturn(List.of(r(u,0),r(a,2)));
+        when(island.conversationAllowed(any())).thenReturn(true);when(island.conversationExchange(any(),any(),any(),any(),any())).thenReturn(true);
+        jdbc.update("INSERT INTO agent_leases(player_id,holder,token,acquired_at,renewed_at,expires_at) VALUES (?,'test',1,now()-interval '5 minutes',now(),now()+interval '5 minutes')",a.id());
+        jdbc.update("INSERT INTO agent_heartbeats(player_id,activity,state,place,fencing_token) VALUES (?,'fishing','fishing','world',1)",a.id());
+        String s=open(u,a);assertThat(say(u,s,"지금 뭐 해?").body().get("reply").toString()).contains("낚시");
+        for(String activity:List.of("story_obj","battle")){
+            jdbc.update("INSERT INTO agent_heartbeats(player_id,activity,state,place,fencing_token) VALUES (?,?,'free','world',1)",a.id(),activity);
+            assertThat(say(u,s,"지금 뭐 해?").body()).containsEntry("trust","observation");
+        }
+        jdbc.update("INSERT INTO agent_heartbeats(player_id,activity,state,place,fencing_token) VALUES (?,'fishing','travel','world',1)",a.id());
+        assertThat(say(u,s,"지금 뭐 해?").body().get("reply").toString()).contains("이동").doesNotContain("낚시 중");
+        jdbc.update("INSERT INTO agent_heartbeats(player_id,activity,state,place,fencing_token) VALUES (?,'explore','free','world',1)",a.id());
+        assertThat(say(u,s,"지금 뭐 해?").body().get("reply").toString()).contains("산책").doesNotContain("낚시");
+        jdbc.update("UPDATE agent_heartbeats SET at=now()-interval '4 minutes' WHERE player_id=?",a.id());
+        assertThat(say(u,s,"지금 뭐 해?").body().get("reply").toString()).contains("확인하기 어려워");
+        jdbc.update("UPDATE agent_heartbeats SET at=now(),place='shop:home' WHERE player_id=?",a.id());
+        assertThat(say(u,s,"지금 뭐 해?").body().get("reply").toString()).contains("확인하기 어려워");
+    }
+    @Test void publicationFailureCannotReplayAnOldClaimAfterDeletion() throws Exception {
+        User u=create(false),a=create(true);
+        when(island.conversationResidents()).thenReturn(List.of(r(u,0),r(a,2)));
+        when(island.conversationAllowed(any())).thenReturn(true);when(island.conversationExchange(any(),any(),any(),any(),any())).thenReturn(false);
+        String s=open(u,a);var original=Map.of("sessionId",s,"requestId",UUID.randomUUID(),"text","내 이름은 다영이야");
+        var first=api().sendWithHeaders("POST","/api/v1/agent-conversations/turn",original,headers(u));
+        assertThat(first.status()).isEqualTo(409);assertThat(memory.profileValue(a.id(),u.id(),"name")).isEqualTo("다영");
+        when(island.conversationExchange(any(),any(),any(),any(),any())).thenReturn(true);
+        say(u,s,"내 기억 지워줘");
+        assertThat(memory.profileValue(a.id(),u.id(),"name")).isNull();
+        assertThat(api().sendWithHeaders("POST","/api/v1/agent-conversations/turn",original,headers(u)).body()).containsEntry("code","REQUEST_EXPIRED");
+        assertThat(memory.profileValue(a.id(),u.id(),"name")).isNull();
+    }
     @Test void authenticatedPublicTargetedConversationCannotSpoofOrExecute() {
         User u=create(false),a=create(true),other=create(false);
         when(island.conversationResidents()).thenReturn(List.of(r(u,0),r(a,2),r(other,1)));
