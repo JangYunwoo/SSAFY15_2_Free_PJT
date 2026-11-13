@@ -202,7 +202,7 @@ public class CasinoEscrow {
 
     /** OPEN → SETTLED | REFUNDED 한 번만. 바뀌었으면 지급액, 이미 닫혔으면 null */
     private Long close(String key, String to, int chips) {
-        var kind = db.sql("SELECT currency,player_id,status FROM casino_escrows WHERE idempotency_key=?").param(key).query(new ColumnMapRowMapper()).optional();
+        var kind = db.sql("SELECT currency,player_id,status,game FROM casino_escrows WHERE idempotency_key=?").param(key).query(new ColumnMapRowMapper()).optional();
         if (kind.isPresent() && "LOUNGE_CHIP".equals(kind.get().get("currency"))) {
             if (!"OPEN".equals(kind.get().get("status"))) return null;
             UUID player = (UUID) kind.get().get("player_id");
@@ -217,7 +217,7 @@ public class CasinoEscrow {
                 if (row.isEmpty()) return Map.of("paid",0L);
                 UUID id = (UUID) row.get().get("id");
                 long gross = value(((Number)row.get().get("buy_in")).longValue(),((Number)row.get().get("buy_in_chips")).intValue(),chips);
-                long fee = CasinoDealerFee.amount(((Number)row.get().get("buy_in_chips")).longValue(),gross);
+                long fee = "marble".equals(kind.get().get("game")) ? 0 : CasinoDealerFee.amount(((Number)row.get().get("buy_in_chips")).longValue(),gross);
                 long payout = gross-fee;
                 db.sql("UPDATE casino_escrows SET payout=? WHERE id=?").params(payout,id).update();
                 if (gross > 0) changeLounge(player,gross,op,"POKER_SETTLEMENT");
