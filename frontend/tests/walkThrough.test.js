@@ -231,9 +231,10 @@ test('same seed gives the same benches, bushes and planters as before (golden)',
   // 홍대 미용실을 1.5배 → 1.0배 · 부지 8×7 → 6×7칸으로 (옷가게 · 가구점과 같은 크기 · 양옆 1칸씩 잔디로 · 같은 시드 차례가 밀림): 길가 장식 426 → 466개
   // 은행 광장 덤불 울타리 · 노량진수산시장 동쪽 3칸 (울타리 띠는 비우고 같은 시드 차례가 밀림): 길가 장식 466 → 465개
   // 장미터널을 차도에서 띄워 예약 영역이 이동하면서 잔디 칸의 난수 소비 순서가 달라짐.
+  // 운전면허시험장 대각선 연결로 제거·S자 완만한 접속을 최신 도로에 함께 반영.
   // 성수대교 남단 오른쪽 도로의 경계를 다리 오른쪽에 맞춘 뒤의 배치.
-  assert.equal(props.length, 421);
-  assert.equal((h >>> 0).toString(16), '1a43a664');
+  assert.equal(props.length, 429);
+  assert.equal((h >>> 0).toString(16), 'b9dff110');
 });
 
 // 길가 벤치·덤불·화분은 장미공원 안에 들어가지 않음 (정원 안 벤치·가로등은 roseGarden.js 가 따로 놓음)
