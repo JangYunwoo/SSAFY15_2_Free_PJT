@@ -145,7 +145,7 @@ export default function GarageVehicleList({ engine, cars, member, onCarsChanged,
               </div>
               <div className="vc-row">
                 <button type="button" className="btn green" disabled={on} onClick={() => ride(it)}>{t(on ? 'vehicleLoading' : 'vehicleRide')}</button>
-                {it.kind === 'car' && seatIds.includes(it.id) && <button type="button" className="btn" disabled={on} onClick={() => setSeatItem(v)}>착석 편집</button>}
+                {it.kind === 'car' && seatIds.includes(it.id) && <button type="button" className="btn" disabled={on} onClick={() => setSeatItem(v)}>{t('vehicleSeatEdit')}</button>}
                 {it.sellable && <button type="button" className="btn" disabled={on} onClick={sell}>{t('vehicleSell')}</button>}
                 {!it.sellable && it.deletable && <button type="button" className="btn" disabled={on} onClick={() => remove(it, name)}>{t('vehicleDelete')}</button>}
               </div>

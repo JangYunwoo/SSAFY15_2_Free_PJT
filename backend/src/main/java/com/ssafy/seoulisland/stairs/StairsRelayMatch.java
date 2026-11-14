@@ -78,8 +78,8 @@ final class StairsRelayMatch {
     synchronized void start(UUID id,long now){require(id.equals(host),"방장만 출발시킬 수 있어요");require(phase.equals("waiting"),"이미 출발한 판이에요");begin(now);}
     /** 출발: 팀마다 들어온 순서대로 1구간 · 2구간 · 3구간 (남는 구간은 봇) */
     void begin(long now){
-        require(cohort==null || cohortFailure==null && now<=cohort.deadline(),"AI 주민 초대가 종료됐어요");
-        require(cohortReady(),"초대한 AI 주민 세 명의 접속을 기다리고 있어요");
+        require(cohort==null || cohortFailure==null && now<=cohort.deadline(),"친구 초대가 종료됐어요");
+        require(cohortReady(),"초대한 친구 세 명의 접속을 기다리고 있어요");
         List<Player> list=active();if(list.isEmpty())return;
         for(int t=0;t<2;t++){List<Player> mates=new ArrayList<>(team(t));mates.sort(Comparator.comparingLong(p->p.joinedAt));for(int i=0;i<mates.size();i++)mates.get(i).leg=i;}
         humansAtStart=list.size();seed=random.nextInt(1_000_000);

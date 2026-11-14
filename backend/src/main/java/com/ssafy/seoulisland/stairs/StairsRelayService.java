@@ -30,7 +30,7 @@ public class StairsRelayService implements RoomSocketHandler.Endpoint {
     @Autowired void agentCohorts(org.springframework.beans.factory.ObjectProvider<StairsAgentCohorts> provider){agentCohorts=provider;}
     private void agentFence(StairsRelayMatch room,UUID player,String value){
         if(room.cohort!=null && room.cohort.agents().containsKey(player)){
-            if(agentCohorts==null)throw new IllegalArgumentException("AI 참가 확인이 필요해요");
+            if(agentCohorts==null)throw new IllegalArgumentException("친구의 참가 확인이 필요해요");
             agentCohorts.getObject().requireFence(room,player,value);
         }
     }
@@ -55,7 +55,7 @@ public class StairsRelayService implements RoomSocketHandler.Endpoint {
     private Map<String,Object> joinInternal(PlayerPrincipal me,UUID id,int team,JsonNode look,boolean invited){
         UUID current=membership.get(me.playerId());if(id.equals(current)){Map<String,Object> old=me(me.playerId());if(old!=null)return old;}
         hub.requireOpen();StairsRelayMatch.require(me(me.playerId())==null,"참여 중인 방에서 먼저 나와 주세요");StairsRelayMatch r=room(id);long now=System.currentTimeMillis();synchronized(r){
-        StairsRelayMatch.require(r.cohort==null || r.cohort.owner().equals(me.playerId()) || invited && r.cohort.agents().containsKey(me.playerId()),"초대한 AI 주민의 실행기 참가가 필요해요");
+        StairsRelayMatch.require(r.cohort==null || r.cohort.owner().equals(me.playerId()) || invited && r.cohort.agents().containsKey(me.playerId()),"초대한 친구의 참가를 기다려 주세요");
         r.join(me.playerId(),me.nickname(),cleanLook(look),team,now);if(invited)r.players.get(me.playerId()).agent=true;
         }hub.joined(me.playerId(),id);return hub.addressed(r.id,r.view(me.playerId(),now,true));
     }
@@ -71,7 +71,7 @@ public class StairsRelayService implements RoomSocketHandler.Endpoint {
     public synchronized void userLeave(UUID player,UUID id){
         var r=rooms.get(id);
         if(r!=null)synchronized(r){
-            if(r.cohort!=null && r.cohort.agents().containsKey(player))throw new ApiProblem(409,"STALE_LEASE","AI 주민은 현재 실행기의 종료 확인이 필요해요.");
+            if(r.cohort!=null && r.cohort.agents().containsKey(player))throw new ApiProblem(409,"STALE_LEASE","친구의 경기 종료를 확인하고 있어요.");
             leave(player,id);return;
         }
         leave(player,id);
@@ -118,6 +118,6 @@ public class StairsRelayService implements RoomSocketHandler.Endpoint {
         @Override public boolean resultPending(StairsRelayMatch r){return results!=null&&!r.settled&&"finished".equals(r.summary().get("phase"));}
         @Override public void result(StairsRelayMatch r){if(results!=null&&!r.settled&&"finished".equals(r.summary().get("phase")))results.settle(r);}
         @Override public Object snapshot(StairsRelayMatch r,UUID player,long now){return Map.of("t","state","room",r.view(player,now,false));}
-        @Override public String closeReason(StairsRelayMatch r,long now){return r.cohortFailure!=null?r.cohortFailure:r.cohort!=null && r.phase.equals("waiting") && now>r.cohort.deadline()?"AI 주민 모집 시간이 끝났어요":r.host==null||r.phase.equals("finished")&&now-r.finishedAt>60_000||r.phase.equals("waiting")&&now-r.created>600_000?"계단 이어달리기 방이 끝났어요":null;}
+        @Override public String closeReason(StairsRelayMatch r,long now){return r.cohortFailure!=null?r.cohortFailure:r.cohort!=null && r.phase.equals("waiting") && now>r.cohort.deadline()?"친구 초대 시간이 끝났어요":r.host==null||r.phase.equals("finished")&&now-r.finishedAt>60_000||r.phase.equals("waiting")&&now-r.created>600_000?"계단 이어달리기 방이 끝났어요":null;}
     }
 }

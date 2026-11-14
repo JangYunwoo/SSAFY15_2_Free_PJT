@@ -1,3 +1,5 @@
+import { i18n } from '../i18n.js';
+
 /** Explicit target, request epoch and bounded transcript. No game actions are dispatched here. */
 export class AgentConversationClient {
   constructor({ call, emit, id, account = () => null }) {
@@ -25,7 +27,7 @@ export class AgentConversationClient {
   }
   async open(targetId) {
     const token = ++this.epoch, owner = this.account(), previous = this.state;
-    this.update({ pending: true, lines: [], name: 'AI 캐릭터' });
+    this.update({ pending: true, lines: [], name: i18n.t('chatFriendName') });
     return this.mutate(async () => { try {
       if (previous?.sessionId) await this.call('POST', '/agent-conversations/close', { sessionId: previous.sessionId }).catch(() => {});
       const s = await this.call('POST', '/agent-conversations/session', { targetId });
@@ -33,7 +35,7 @@ export class AgentConversationClient {
         await this.call('POST', '/agent-conversations/close', { sessionId: s.sessionId }).catch(() => {}); return;
       }
       this.update({ ...s, lines: [], pending: false });
-    } catch (e) { if (token === this.epoch && owner === this.account()) this.update({ name: 'AI 캐릭터', lines: [], error: e.message, pending: false }); } });
+    } catch (e) { if (token === this.epoch && owner === this.account()) this.update({ name: i18n.t('chatFriendName'), lines: [], error: e.message, pending: false }); } });
   }
   async address(text) {
     if (this.addressing) throw new Error('앞선 말을 확인하고 있어요. 잠시 뒤 보내 주세요.');

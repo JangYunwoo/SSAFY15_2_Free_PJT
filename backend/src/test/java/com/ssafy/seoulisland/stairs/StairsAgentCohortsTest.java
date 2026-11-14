@@ -48,9 +48,9 @@ class StairsAgentCohortsTest {
     StairsAgentCohorts.Invite invite(){return new StairsAgentCohorts.Invite(UUID.randomUUID(),agents);}
     @Test void separateFlagBlocksNewInvitationsEvenWhenConversationInteractionsAreEnabled(){
         cohorts.cohortEnabled=false;
-        assertThatThrownBy(()->cohorts.eligible(user,room)).hasMessageContaining("초대할 수 없어요");
-        assertThatThrownBy(()->cohorts.invite(user,room,invite())).hasMessageContaining("초대할 수 없어요");
-        assertThatThrownBy(()->cohorts.join(principal(agents.getFirst()),room,new StairsAgentCohorts.Join(1L,null))).hasMessageContaining("초대할 수 없어요");
+        assertThatThrownBy(()->cohorts.eligible(user,room)).hasMessage("지금은 친구를 초대할 수 없어요.");
+        assertThatThrownBy(()->cohorts.invite(user,room,invite())).hasMessage("지금은 친구를 초대할 수 없어요.");
+        assertThatThrownBy(()->cohorts.join(principal(agents.getFirst()),room,new StairsAgentCohorts.Join(1L,null))).hasMessage("지금은 친구를 초대할 수 없어요.");
         assertThat(cohorts.invitations(agents.getFirst(),1)).isEmpty();
         assertThat(service.room(room).cohort).isNull();
         assertThat(service.me(user)).isNotNull();
@@ -58,7 +58,7 @@ class StairsAgentCohortsTest {
     }
     @Test void commonInteractionGateStillAppliesWhenCohortFlagIsEnabled(){
         cohorts.enabled=false;
-        assertThatThrownBy(()->cohorts.invite(user,room,invite())).hasMessageContaining("초대할 수 없어요");
+        assertThatThrownBy(()->cohorts.invite(user,room,invite())).hasMessage("지금은 친구를 초대할 수 없어요.");
         assertThat(cohorts.invitations(agents.getFirst(),1)).isEmpty();
         assertThat(service.room(room).cohort).isNull();
     }
@@ -76,7 +76,7 @@ class StairsAgentCohortsTest {
     @Test void rejectsDuplicatesNormalPlayersAndOrdinaryJoinBypass(){
         assertThatThrownBy(()->cohorts.invite(user,room,new StairsAgentCohorts.Invite(UUID.randomUUID(),List.of(agents.getFirst(),agents.getFirst(),agents.getLast())))).hasMessageContaining("서로 다른");
         when(accounts.isAgent(agents.getFirst())).thenReturn(false);
-        assertThatThrownBy(()->cohorts.invite(user,room,invite())).hasMessageContaining("실행기");
+        assertThatThrownBy(()->cohorts.invite(user,room,invite())).hasMessage("친구의 접속 상태를 확인하지 못했어요.");
         when(accounts.isAgent(agents.getFirst())).thenReturn(true);cohorts.invite(user,room,invite());
         assertThatThrownBy(()->service.join(principal(agents.getFirst()),room,-1,null)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(()->cohorts.join(principal(UUID.randomUUID()),room,new StairsAgentCohorts.Join(1L,null))).isInstanceOf(RuntimeException.class);
@@ -87,16 +87,16 @@ class StairsAgentCohortsTest {
         assertThatThrownBy(()->cohorts.leave(id,room,0L)).isInstanceOf(RuntimeException.class);assertThat(r.cohortFailure).isNull();
         assertThatThrownBy(()->service.userLeave(id,room)).isInstanceOf(RuntimeException.class);assertThat(r.cohortFailure).isNull();
         when(leases.view(id)).thenReturn(Map.of("active",true,"token",2L));
-        assertThatThrownBy(()->cohorts.requireFence(r,id,"2")).isInstanceOf(RuntimeException.class);assertThat(r.cohortFailure).isNotNull();
+        assertThatThrownBy(()->cohorts.requireFence(r,id,"2")).isInstanceOf(RuntimeException.class);assertThat(r.cohortFailure).isEqualTo("초대한 친구의 접속 상태가 바뀌었어요");
     }
     @Test void uninvitedJoinCannotInvalidateSomeoneElsesCohort(){
         cohorts.invite(user,room,invite());var r=service.room(room);
-        assertThatThrownBy(()->cohorts.join(principal(user),room,new StairsAgentCohorts.Join(1L,null))).hasMessageContaining("초대된 AI");
+        assertThatThrownBy(()->cohorts.join(principal(user),room,new StairsAgentCohorts.Join(1L,null))).hasMessage("초대된 친구만 참가할 수 있어요.");
         UUID outsider=UUID.randomUUID();
         when(accounts.isAgent(outsider)).thenReturn(true);
         when(leases.view(outsider)).thenReturn(Map.of("active",true,"token",1L));
         when(roster.dutyOf(outsider)).thenReturn(new AgentRoster.Duty(true,null,"test"));
-        assertThatThrownBy(()->cohorts.join(principal(outsider),room,new StairsAgentCohorts.Join(1L,null))).hasMessageContaining("초대된 AI");
+        assertThatThrownBy(()->cohorts.join(principal(outsider),room,new StairsAgentCohorts.Join(1L,null))).hasMessage("초대된 친구만 참가할 수 있어요.");
         assertThat(r.cohortFailure).isNull();
         verify(leases,never()).view(outsider);
         for(UUID id:agents){cohorts.join(principal(id),room,new StairsAgentCohorts.Join(1L,null));r.attach(id,id.toString(),System.currentTimeMillis());}

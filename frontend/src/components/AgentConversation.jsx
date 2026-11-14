@@ -29,7 +29,7 @@ export default function AgentConversation({ engine }) {
   const conversation = useUi(s => s.agentConversation);
   if (!conversation) return null;
   return <div className="chat-agent-status">
-    <div><b>{conversation.name} · AI</b> · 가까운 사람에게 공개
+    <div><b>{conversation.name}</b> · 가까운 사람에게 공개
       <button type="button" onClick={() => engine.closeAgentConversation()}>선택 해제</button>
     </div>
     {conversation.pauseError && <p role="status">정지하지 못했어요: {conversation.pauseError}</p>}
