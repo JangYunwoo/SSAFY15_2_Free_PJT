@@ -21,20 +21,42 @@ export class ConversationInteractions {
     const r=await Promise.race([operation,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),this.timeoutMs);})]).finally(()=>clearTimeout(timer));
     return r?.ok?r.json:null;
   }
+  /** Every ignored or refused call leaves its reason in the log (once per plan and reason). */
+  skip(plan,why){
+    const key=`${plan?.id}:${why}`;
+    if(this.skipped===key)return false;
+    this.skipped=key;this.log(`동행 요청 ${plan?.id??'?'} 보류: ${why}`);return false;
+  }
   async offer(plan,life) {
-    if(!plan?.interaction || !UUID.test(plan.id??'') || !this.active())return false;
-    if(life.task?.kind==='interaction' || life.agenda.has('interaction'))return false;
+    if(!plan?.interaction || !UUID.test(plan.id??''))return false;
+    if(!this.active())return this.skip(plan,'runner_inactive');
+    if(life.task?.kind==='interaction' && life.task.args?.planId===plan.id || life.agenda.peek('interaction')?.args?.planId===plan.id)return false;
     const state=await this.request(plan.id);
-    if(state?.status==='PROPOSED' && state.mode==='conversation')return life.forceInteraction(plan.id,{conversation:true});
+    if(!state)return this.skip(plan,'state_unreadable');
+    if(state.status!=='PROPOSED')return false;
+    // A call (and "같이 가자" after it) comes now: the body drops what it is doing except a moment that cannot be cut.
+    if(['conversation','follow'].includes(state.mode)){
+      if(life.task?.kind==='interaction'){this.deferred=plan;return this.skip(plan,'after_current_interaction');}
+      const queued=life.forceInteraction(plan.id,{conversation:true});
+      if(!queued)return this.skip(plan,life.interactionRefusal??'not_queued');
+      if(life.hardToStop?.())this.log(`동행 요청 ${plan.id}: 지금은 바로 못 끊는 중 (${life.wander.tripPhase??life.wander.place}) — 끝나는 대로 감`);
+      return true;
+    }
+    if(life.task?.kind==='interaction' || life.agenda.has('interaction'))return this.skip(plan,'interaction_busy');
     // Existing promises and a train wait/ride have no resumable handoff contract; honor them first.
-    if(life.task?.kind==='together' || ['waiting','riding'].includes(life.wander.tripPhase) || life.task && !life.task.interruptible){await this.request(plan.id,'DECLINE','BUSY');return false;}
-    return life.forceInteraction(plan.id);
+    if(life.task?.kind==='together' || ['waiting','riding'].includes(life.wander.tripPhase) || life.task && !life.task.interruptible){this.skip(plan,'declined_busy');await this.request(plan.id,'DECLINE','BUSY');return false;}
+    return life.forceInteraction(plan.id) || this.skip(plan,life.interactionRefusal??'not_queued');
   }
   async answerRide(message){
     if(!this.activePlan || this.vehicleMode!=='ride_agent_driver')return null;
     const current=await this.request(this.activePlan);
     return this.active() && current?.status==='ACTIVE' && current.mode==='ride_agent_driver'
       && current.target?.publicId===message.from && current.vehicle?.driving===true && !current.vehicle.seated;
+  }
+  /** Life calls this once the body is free again: a call that arrived while the previous one was finishing (switching residents) is taken at once. */
+  async afterInteraction(life){
+    const next=this.deferred;this.deferred=null;
+    if(next)await this.offer(next,life).catch(()=>false);
   }
   onMessage(message){if(message.t==='ride.denied' && this.vehicleMode==='ride_user_driver')this.rideError='BOARDING_FAILED';}
   async stopVehicle(life,id,mode){

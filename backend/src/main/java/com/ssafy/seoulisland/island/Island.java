@@ -2895,6 +2895,13 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 .map(r -> new ConversationResident(r.member.playerId(),r.id,r.name,r.place,r.x,r.z,r.session.getId())).toList();
     }
 
+    /** When this player went away (tab hidden, 💤), or 0 when present. Conversation safety net only. */
+    public synchronized long awaySince(UUID player) {
+        for (Resident r : residents.values())
+            if (r.joined && !r.detached() && r.member != null && player.equals(r.member.playerId())) return r.away ? Math.max(1, r.awaySince) : 0;
+        return 0;
+    }
+
     public synchronized boolean conversationAllowed(UUID player) {
         return residents.values().stream().anyMatch(r -> r.joined && !r.detached() && r.member != null
                 && player.equals(r.member.playerId()) && chatRefusal(r) == null);

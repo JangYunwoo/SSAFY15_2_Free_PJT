@@ -49,9 +49,15 @@ export class AgentConversationClient {
     const s = this.state; this.epoch++; this.update(null);
     if (s?.sessionId) await this.mutate(() => this.call('POST', '/agent-conversations/close', { sessionId: s.sessionId }).catch(() => {}));
   }
-  async open(targetId) {
+  /**
+   * Double-click: talk to this resident. The same resident again keeps the conversation (and its follow) as it is;
+   * another resident switches the partner (the old one goes back to its work and its late replies are dropped).
+   */
+  async open(targetId, name = null) {
+    const current = this.state;
+    if (current?.sessionId && !current.pending && current.playerId === targetId) { this.update({ ...current }); return; }
     const token = ++this.epoch, owner = this.account(), previous = this.state;
-    this.update({ pending: true, lines: [], awaiting: [], name: i18n.t('chatFriendName') });
+    this.update({ pending: true, lines: [], awaiting: [], name: name || i18n.t('chatFriendName') });
     return this.mutate(async () => { try {
       if (previous?.sessionId) await this.call('POST', '/agent-conversations/close', { sessionId: previous.sessionId }).catch(() => {});
       const s = await this.call('POST', '/agent-conversations/session', { targetId });
@@ -59,7 +65,13 @@ export class AgentConversationClient {
         await this.call('POST', '/agent-conversations/close', { sessionId: s.sessionId }).catch(() => {}); return;
       }
       this.update({ ...s, lines: [], awaiting: [], pending: false });this.announceStatus();
-    } catch (e) { if (token === this.epoch && owner === this.account()){this.update(null);this.notify(e.message);} } });
+    } catch (e) {
+      if (token === this.epoch && owner === this.account()){
+        this.update(null);this.notify(e.message);
+        // "지금 다른 사람이랑 얘기 중이에요" is said in the chat, in that resident's name.
+        if (e.code === 'AGENT_BUSY') this.notice({ name: name || i18n.t('chatFriendName'), text: e.message, playerId: targetId, sessionId: null });
+      }
+    } });
   }
   async address(text) {
     const token = this.epoch, owner = this.account();
