@@ -23,7 +23,7 @@ function SeatControls({ item, loaded, epoch, engine, onClose, onSaved }) {
   useEffect(() => { session.activate(); return () => session.dispose(); }, [session]);
   const state = useSyncExternalStore(session.subscribe, session.get);
   const [pickMode, setPickMode] = useState(false), [ready, setReady] = useState(false), [inputError, setInputError] = useState('');
-  const [automatic, setAutomatic] = useState(null), [selected, setSelected] = useState(null), [text, setText] = useState('');
+  const [automatic, setAutomatic] = useState(null), [text, setText] = useState('');
   const dirty = JSON.stringify(state.draft) !== JSON.stringify(state.baseline);
   const value = state.draft;
   const locked = state.saving || !ready;
@@ -47,7 +47,7 @@ function SeatControls({ item, loaded, epoch, engine, onClose, onSaved }) {
   </label>;
   return <section className="seat-editor" aria-label="착석 위치 편집" onKeyDown={e => e.stopPropagation()} onKeyUp={e => e.stopPropagation()}>
     <h3>착석 위치·방향·캐릭터 크기</h3>
-    <VehicleSeatPreview item={{ ...item, appearance: loaded.appearance }} seat={value} look={engine?.seatPreviewLook} pickMode={pickMode && !locked} onPick={next => { setSelected(next); change(next); }} onReady={seat => { setAutomatic(seat); setReady(true); }} />
+    <VehicleSeatPreview item={{ ...item, appearance: loaded.appearance }} seat={value} look={engine?.seatPreviewLook} pickMode={pickMode && !locked} onPick={next => { try { session.select(next); setInputError(''); } catch (e) { setInputError(e.message); } }} onReady={seat => { setAutomatic(seat); setReady(true); }} />
     <div className="vc-row"><button className="btn" aria-pressed={!pickMode} onClick={() => setPickMode(false)}>카메라 회전</button><button className="btn" aria-pressed={pickMode} disabled={locked} onClick={() => setPickMode(true)}>차체 표면 선택</button></div>
     <p>{pickMode ? '차체를 눌러 엉덩이 기준점을 선택하세요. 확대·축소는 가능합니다.' : '드래그로 회전하고 확대·축소하세요. 표면 선택 모드에서 착석점을 찍을 수 있습니다.'}</p>
     <p role="status">{value ? `선택점: ${value.position.map(x => x.toFixed(3)).join(', ')} / ${value.yawDegrees}° / 크기 ${value.avatarScale}배` : '기존 자동 착석 사용 — 표면을 선택하면 수동 조절을 시작합니다.'} · {dirty ? '저장 전 변경 있음' : '저장된 상태'}</p>
@@ -57,10 +57,11 @@ function SeatControls({ item, loaded, epoch, engine, onClose, onSaved }) {
       {field('방향 (도, +는 왼쪽 회전)', value?.yawDegrees, SEAT_LIMITS.yawDegrees, 5, n => modify('yawDegrees', n))}
       {field('캐릭터 크기 (배)', value?.avatarScale, SEAT_LIMITS.avatarScale, .05, n => modify('avatarScale', n))}
     </div>
-    {loaded.chatEnabled && <form onSubmit={e => { e.preventDefault(); session.chat(text, interpretVehicleSeat, automatic, selected).catch(e => setInputError(e.message)); }}>
+    {loaded.chatEnabled && <form onSubmit={e => { e.preventDefault(); session.chat(text, interpretVehicleSeat, automatic).catch(e => setInputError(e.message)); }}>
       <label>채팅으로 착석 수정 <input aria-label="착석 수정 명령" maxLength={400} value={text} onChange={e => setText(e.target.value)} placeholder="조금 높여줘 / 오른쪽으로 30도" disabled={locked} /></label>
       <button className="btn" disabled={locked || state.chatPending || !text.trim()}>{state.chatPending ? '해석 중…' : '미리보기 적용'}</button>
       <p>위치·방향·캐릭터 크기·초기화·실행 취소·다시 적용만 지원합니다. 조금 이동 = 차체 치수의 0.05배. 색상·바퀴·차체 수정과 실제 cm는 지원하지 않습니다.</p>
+      <p>{state.selected ? `마지막으로 찍은 표면: ${state.selected.position.map(n => n.toFixed(3)).join(', ')}` : '아직 찍은 표면이 없습니다.'}</p>
       {state.chatNote && <p role="status">{state.chatNote}</p>}
     </form>}
     <div className="vc-row">

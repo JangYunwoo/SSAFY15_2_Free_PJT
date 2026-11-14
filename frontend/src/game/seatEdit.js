@@ -121,8 +121,11 @@ export function seatCommandValue(command, current, selected) {
 export function createSeatSession({ assetId, revision, seat }, saveRequest, isCurrent = () => true) {
   const listeners = new Set();
   let active = true, flight = false;
-  let state = { assetId, revision, baseline: readSeat(seat), draft: readSeat(seat), past: [], future: [], saving: false, conflict: false, error: '', note: '' };
-  const emit = (patch) => { state = { ...state, ...patch }; listeners.forEach(fn => fn()); };
+  let state = { assetId, revision, baseline: readSeat(seat), draft: readSeat(seat), selected: null, past: [], future: [], saving: false, conflict: false, error: '', note: '' };
+  const emit = (patch) => {
+    const edits = ['draft','baseline','saving','revision','selected'].some(k => Object.hasOwn(patch,k));
+    state = { ...state, ...(edits ? { chatNote: '' } : {}), ...patch }; listeners.forEach(fn => fn());
+  };
   const current = () => active && isCurrent();
   const change = (value) => {
     if (!current() || state.saving || same(value, state.draft)) return;
@@ -133,13 +136,21 @@ export function createSeatSession({ assetId, revision, seat }, saveRequest, isCu
     activate() { active = true; },
     subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn); },
     change,
-    command(command, automatic = null, selected = null) {
+    select(value) {
+      if (!current() || state.saving) return;
+      const selected = validateSeat(value);
+      // A new surface selection invalidates an in-flight interpretation even
+      // when it equals the current draft (the previous selected target may differ).
+      emit({ selected });
+      change(selected);
+    },
+    command(command, automatic = null, selected = state.selected) {
       const next = seatCommandValue(command, state.draft ?? automatic, selected);
       if (command.type === 'undo') api.undo();
       else if (command.type === 'redo') api.redo();
       else if (command.type !== 'clarify') change(next);
     },
-    async chat(text, request, automatic = null, selected = null) {
+    async chat(text, request, automatic = null, selected = state.selected) {
       if (!current() || state.saving || flight) return null;
       if (!text.trim() || text.length > 400) throw new Error('명령은 1~400자로 입력하세요.');
       flight = true;
@@ -149,7 +160,7 @@ export function createSeatSession({ assetId, revision, seat }, saveRequest, isCu
         const reply = await request(assetId, { requestId: id, text, current: state.draft ?? automatic, selected });
         if (!current()) return null;
         if (state !== snapshot) { emit({ chatNote: '편집 상태가 바뀌어 이전 채팅 응답을 적용하지 않았습니다.' }); return null; }
-        if (reply.vehicleAssetId !== assetId || reply.requestId !== id) throw new Error('채팅 응답 대상을 확인하지 못했습니다.');
+        if (!reply || reply.vehicleAssetId !== assetId || reply.requestId !== id) throw new Error('채팅 응답 대상을 확인하지 못했습니다.');
         if (reply.status !== 'ok') throw new Error('LLM 연결 또는 응답을 확인하지 못했습니다. 수동 편집은 계속 사용할 수 있습니다.');
         api.command(reply.command, automatic, selected);
         emit({ chatNote: reply.command.type === 'clarify' ? '위치가 모호하거나 지원하지 않는 요청입니다. 차체 표면을 선택하고 착석 위치·방향·크기로 요청하세요. 실제 cm는 지원하지 않습니다.' : '미리보기에 적용했습니다. 확정하려면 저장하세요.' });

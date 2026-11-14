@@ -28,10 +28,21 @@ test('chat and controls share history; no server save before explicit save; canc
   e.command({type:'reset'}); assert.equal(e.get().draft,null);
   e.undo(); e.cancel(); assert.deepEqual(e.get().draft,seat);
   e.command(move); await e.save(); assert.equal(saves,1); assert.equal(e.get().past.length,0);
+  assert.equal(e.get().chatNote,'');
   e.reset(); e.cancel(); assert.equal(e.get().draft.position[1],.05);
 });
+test('selected surface is session-owned and preserves later direction/size',async()=>{
+  const e=createSeatSession({assetId:'a',revision:0,seat},async()=>{});
+  e.select({...seat,position:[.2,1,.1]});
+  e.change({...seat,yawDegrees:90,avatarScale:.5});
+  await e.chat('지금 찍은 곳에 앉혀줘',async(id,b)=>{
+    assert.deepEqual(b.selected.position,[.2,1,.1]);
+    return reply(id,b,{type:'select'});
+  });
+  assert.deepEqual(e.get().draft,{...seat,position:[.2,1,.1],yawDegrees:90,avatarScale:.5});
+});
 test('late, duplicate, manual race, switch, logout, undo round trip and save invalidate pending answer',async()=>{
-  for(const action of ['manual','switch','logout','save','roundtrip','cancel']) {
+  for(const action of ['manual','selection','switch','logout','save','roundtrip','cancel']) {
     let release, calls=0, current=true;
     const e=createSeatSession({assetId:'a',revision:0,seat},async(id,r,s)=>({vehicleAssetId:id,appearanceRevision:r+1,appearance:{seat:s}}),()=>current);
     e.change({...seat,avatarScale:.9});
@@ -39,6 +50,7 @@ test('late, duplicate, manual race, switch, logout, undo round trip and save inv
     const p=e.chat('높여',request);
     await e.chat('높여',request); assert.equal(calls,1);
     if(action==='manual') e.command({type:'move',axis:'x',value:.2});
+    if(action==='selection') e.select(e.get().draft);
     if(action==='switch') e.dispose();
     if(action==='logout') current=false;
     if(action==='save') await e.save();
@@ -49,7 +61,7 @@ test('late, duplicate, manual race, switch, logout, undo round trip and save inv
   }
 });
 test('provider error, malformed/wrong target, timeout preserve draft; manual/save remain available',async()=>{
-  for(const response of [()=>{throw new Error('timeout');}, (id,b)=>({...reply(id,b),status:'unavailable'}), (id,b)=>reply('other',b), (id,b)=>reply(id,b,{type:'shell',value:'bad'})]) {
+  for(const response of [()=>null, ()=>{throw new Error('timeout');}, (id,b)=>({...reply(id,b),status:'unavailable'}), (id,b)=>reply('other',b), (id,b)=>reply(id,b,{type:'shell',value:'bad'})]) {
     const e=createSeatSession({assetId:'a',revision:0,seat},async()=>{throw Object.assign(new Error('conflict'),{code:'APPEARANCE_REVISION_CONFLICT'});});
     assert.equal(await e.chat('높여',response),null); assert.deepEqual(e.get().draft,seat);
     assert.ok(e.get().chatNote); e.command(move); await e.save(); assert.equal(e.get().draft.position[1],.05); assert.equal(e.get().conflict,true);
