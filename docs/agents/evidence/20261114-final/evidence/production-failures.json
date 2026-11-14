@@ -1,0 +1,46 @@
+[
+  {
+    "player_id": "05335054-6ac0-4bea-8fe0-8c0b7ca38ab0",
+    "activity": "battle",
+    "source": "rule",
+    "status": "FAILED",
+    "failure_code": "NOT_AVAILABLE",
+    "failure_class": "PERMANENT_INVALID",
+    "evidence_level": "none",
+    "started_at": "2026-11-14T00:12:57.532161+00:00",
+    "finished_at": "2026-11-14T00:13:10.757143+00:00"
+  },
+  {
+    "player_id": "05335054-6ac0-4bea-8fe0-8c0b7ca38ab0",
+    "activity": "home_buy",
+    "source": "rule",
+    "status": "FAILED",
+    "failure_code": "NO_HOME_SPOT",
+    "failure_class": "UNCLASSIFIED",
+    "evidence_level": "none",
+    "started_at": "2026-11-14T00:14:03.49054+00:00",
+    "finished_at": "2026-11-14T00:14:03.514528+00:00"
+  },
+  {
+    "player_id": "25964b26-6f15-4dcd-8a58-181791b5e00e",
+    "activity": "explore",
+    "source": "rule",
+    "status": "CANCELLED",
+    "failure_code": "PREEMPTED",
+    "failure_class": null,
+    "evidence_level": "none",
+    "started_at": "2026-11-14T00:09:32.555152+00:00",
+    "finished_at": "2026-11-14T00:09:47.235695+00:00"
+  },
+  {
+    "player_id": "c5e4aaf7-c7c6-4a7a-95e3-65be9bd6add7",
+    "activity": "home_buy",
+    "source": "rule",
+    "status": "FAILED",
+    "failure_code": "NO_HOME_SPOT",
+    "failure_class": "UNCLASSIFIED",
+    "evidence_level": "none",
+    "started_at": "2026-11-14T00:13:39.374319+00:00",
+    "finished_at": "2026-11-14T00:13:39.407435+00:00"
+  }
+]

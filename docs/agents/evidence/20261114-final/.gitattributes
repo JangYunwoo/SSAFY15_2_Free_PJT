@@ -1,0 +1,2 @@
+* text eol=lf
+presentation-source-17-slides.html filter=lfs diff=lfs merge=lfs -text

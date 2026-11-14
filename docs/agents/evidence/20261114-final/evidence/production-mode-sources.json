@@ -1,0 +1,15 @@
+{
+  "cwd": "/app",
+  "environment": {
+    "AI_CITIZEN_MODE": null,
+    "AI_CITIZEN_PLAYER_ID": null,
+    "AI_CITIZEN_CITIZENS": null
+  },
+  "configurationFiles": [
+    {
+      "path": "/app/.env",
+      "sha256": "a7b7fe04b1ac2ef6c703825f3872392dad3c85f46bba4b69059808ce83b30bc7",
+      "values": {}
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "url": "https://lab.ssafy.com/s15-final/S15P31B206/-/pipelines/296720",
+  "sha": "60760152df3eae93638bdaa55e6fa416fea8b341",
+  "jobs": [
+    {
+      "allowFailure": true,
+      "status": "skipped",
+      "name": "ci-report",
+      "id": 959575
+    },
+    {
+      "allowFailure": false,
+      "status": "success",
+      "name": "agents-test",
+      "id": 959574,
+      "testSummary": [
+        "2026-11-14T00:06:01.056497Z 01O # tests 860",
+        "2026-11-14T00:06:01.056848Z 01O # pass 860",
+        "2026-11-14T00:06:01.056851Z 01O # fail 0"
+      ]
+    },
+    {
+      "allowFailure": false,
+      "status": "success",
+      "name": "checks",
+      "id": 959573
+    },
+    {
+      "allowFailure": false,
+      "status": "success",
+      "name": "frontend-test",
+      "id": 959572,
+      "testSummary": [
+        "2026-11-14T00:07:47.380904Z 01O ℹ tests 557",
+        "2026-11-14T00:07:47.381048Z 01O ℹ pass 557",
+        "2026-11-14T00:07:47.381049Z 01O ℹ fail 0",
+        "2026-11-14T00:07:47.889778Z 01O # tests 5",
+        "2026-11-14T00:07:47.891183Z 01O # pass 5",
+        "2026-11-14T00:07:47.891184Z 01O # fail 0",
+        "2026-11-14T00:09:15.596298Z 01O ✓ built in 1m 26s"
+      ]
+    },
+    {
+      "allowFailure": false,
+      "status": "success",
+      "name": "backend-test",
+      "id": 959571,
+      "testSummary": [
+        "2026-11-14T00:09:03.599336Z 01O Backend tests: executed=34 skipped=0 failed=0 (changed files map to selected tests)"
+      ]
+    }
+  ],
+  "finishedAt": "2026-11-14T09:09:19.934+09:00",
+  "pipelineId": 296720,
+  "status": "success"
+}
