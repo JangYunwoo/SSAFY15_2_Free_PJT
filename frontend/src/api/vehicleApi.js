@@ -65,3 +65,4 @@ export const repairVehicle = (vehicleAssetId, key = newKey()) =>
 export const seatEditorOptions = () => call('GET', '/me/vehicles/seat-editor');
 export const getVehicleSeat = id => call('GET', `/me/vehicles/${encodeURIComponent(id)}/seat`);
 export const saveVehicleSeat = (id, expectedRevision, seat) => call('PUT', `/me/vehicles/${encodeURIComponent(id)}/seat`, { expectedRevision, seat });
+export const interpretVehicleSeat = (id, body) => call('POST', `/me/vehicles/${encodeURIComponent(id)}/seat/interpret`, body, undefined, 20000);
