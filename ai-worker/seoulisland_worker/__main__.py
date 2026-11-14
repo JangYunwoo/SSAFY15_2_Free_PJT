@@ -35,6 +35,22 @@ def main() -> int:
 
     # Safe: WorkerConfig.__repr__ masks the secret.
     logger.info("starting with %s", config)
+    if config.game_input_only:
+        from .game_input_runner import GameInputRunner
+        import time
+        runner = GameInputRunner(config)
+        runner.load()
+        if not runner.ready:
+            return 2
+        try:
+            while True:
+                try:
+                    runner.poll()
+                except Exception:
+                    logger.warning("correction service connection unavailable")
+                time.sleep(config.poll_interval_seconds)
+        except KeyboardInterrupt:
+            return 0
     try:
         loop = WorkerLoop(config)
     except ContractUnavailable as error:

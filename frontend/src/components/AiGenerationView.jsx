@@ -15,7 +15,7 @@ import { VehicleQualitySummary } from './VehicleQualityPanel.jsx';
 // ============================================================
 
 /** 만들기 전 확인: 그림 · 비용 · 예상 시간 · 지원 형식 · 권장/피할 그림 · 환불 규칙. mode: 베타 만들기 방식 (없으면 예전 화면 그대로) */
-export function AiConfirm({ preview, sidePreview, cost, seconds, coins, busy, mode, onCancel, onConfirm }) {
+export function AiConfirm({ preview, sidePreview, cost, seconds, coins, busy, mode, onCancel, onConfirm, children, confirmDisabled = false }) {
   const { t, formatNumber } = useI18n();
   const short = cost > 0 && coins < cost;
   const photo = isPhotoMode(mode);
@@ -41,9 +41,10 @@ export function AiConfirm({ preview, sidePreview, cost, seconds, coins, busy, mo
           {short && <p className="garage-note" role="alert">{t('aiGenShort', { amount: formatNumber(cost - coins) })}</p>}
         </div>
       </div>
+      {children}
       <div className="garage-actions">
         <button type="button" className="btn" onClick={onCancel}>{t('aiGenFix')}</button>
-        <button type="button" className="btn green big" disabled={busy || short || !preview} onClick={onConfirm}>
+        <button type="button" className="btn green big" disabled={busy || short || !preview || confirmDisabled} onClick={onConfirm}>
           {busy ? t('aiGenSending') : cost > 0 ? t('aiGenMakeCost', { amount: formatNumber(cost) }) : t('aiGenMake')}
         </button>
       </div>

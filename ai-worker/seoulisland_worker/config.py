@@ -146,6 +146,10 @@ class WorkerConfig:
     #: ``auto`` | ``border`` | ``u2net`` (`vehicle_image.saliency`). A directly built config
     #: (tests) keeps the dependency-free border model; ``from_env`` defaults to ``auto``.
     photo_segmenter: str = "border"
+    game_input_enabled: bool = False
+    game_input_sdxl_path: str = ""
+    game_input_controlnet_path: str = ""
+    game_input_only: bool = False
 
     @property
     def internal_base(self) -> str:
@@ -164,7 +168,7 @@ class WorkerConfig:
                 f"GENERATION_PROVIDER must be 'hunyuan' or 'fake', got {provider!r}"
             )
         hunyuan_repo = _raw("HUNYUAN_REPO", "") or ""
-        if provider == "hunyuan" and not hunyuan_repo:
+        if provider == "hunyuan" and not hunyuan_repo and not _as_bool("GAME_INPUT_ONLY", False):
             raise ConfigError(
                 "HUNYUAN_REPO must point at a Hunyuan3D-2 checkout "
                 "(it supplies the hy3dgen package) when GENERATION_PROVIDER=hunyuan"
@@ -197,6 +201,10 @@ class WorkerConfig:
             photo_analysis_enabled=_as_bool("PHOTO_ANALYSIS_ENABLED", True),
             photo_analysis_timeout_seconds=_as_float("PHOTO_ANALYSIS_TIMEOUT_SECONDS", 60.0),
             photo_segmenter=(_raw("PHOTO_SEGMENTER", "auto") or "auto").strip().lower(),
+            game_input_enabled=_as_bool("GAME_INPUT_ENABLED", False),
+            game_input_sdxl_path=_raw("GAME_INPUT_SDXL_PATH", "") or "",
+            game_input_controlnet_path=_raw("GAME_INPUT_CONTROLNET_PATH", "") or "",
+            game_input_only=_as_bool("GAME_INPUT_ONLY", False),
         )
 
     def __repr__(self) -> str:
