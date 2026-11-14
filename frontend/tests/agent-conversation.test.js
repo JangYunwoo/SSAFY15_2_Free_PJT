@@ -37,10 +37,10 @@ function fixture() {
   return {client,requests,states,notifications,notices,timers,owner:v=>{owner=v;}};
 }
 
-test('pending uses localized friend names; failed opening clears selection and notifies; success keeps the actual name', async () => {
+test('pending uses a localized resident name (never "friend"); failed opening clears selection and notifies; success keeps the actual name', async () => {
   const previous = i18n.get();
   try {
-    for (const [locale, label] of [['ko', '친구'], ['en', 'Friend']]) {
+    for (const [locale, label] of [['ko', '주민'], ['en', 'Resident']]) {
       i18n.set(locale);
       const f = fixture(), failed = f.client.open('friend');
       assert.equal(f.client.state.name, label);

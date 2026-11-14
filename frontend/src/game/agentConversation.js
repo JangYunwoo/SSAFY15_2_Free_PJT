@@ -57,7 +57,7 @@ export class AgentConversationClient {
     const current = this.state;
     if (current?.sessionId && !current.pending && current.playerId === targetId) { this.update({ ...current }); return; }
     const token = ++this.epoch, owner = this.account(), previous = this.state;
-    this.update({ pending: true, lines: [], awaiting: [], name: name || i18n.t('chatFriendName') });
+    this.update({ pending: true, lines: [], awaiting: [], name: name || i18n.t('agentChatFallbackName') });
     return this.mutate(async () => { try {
       if (previous?.sessionId) await this.call('POST', '/agent-conversations/close', { sessionId: previous.sessionId }).catch(() => {});
       const s = await this.call('POST', '/agent-conversations/session', { targetId });
@@ -69,7 +69,7 @@ export class AgentConversationClient {
       if (token === this.epoch && owner === this.account()){
         this.update(null);this.notify(e.message);
         // "지금 다른 사람이랑 얘기 중이에요" is said in the chat, in that resident's name.
-        if (e.code === 'AGENT_BUSY') this.notice({ name: name || i18n.t('chatFriendName'), text: e.message, playerId: targetId, sessionId: null });
+        if (e.code === 'AGENT_BUSY') this.notice({ name: name || i18n.t('agentChatFallbackName'), text: e.message, playerId: targetId, sessionId: null });
       }
     } });
   }

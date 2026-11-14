@@ -4268,7 +4268,7 @@ export default Object.freeze({
   miniStairsRelayInviteSelected: "선택한 친구 세 명 초대",
   chatFriendPlaceholder: "{name}에게 할 말",
   vehicleSeatEdit: "착석 편집",
-  chatFriendName: "친구",
+  agentChatFallbackName: "주민",
   chatTyping: "입력 중…",
   casinoFriendsMode: "친구와 플레이",
 });

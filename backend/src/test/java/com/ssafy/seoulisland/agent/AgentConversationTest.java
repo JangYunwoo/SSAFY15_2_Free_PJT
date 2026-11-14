@@ -406,4 +406,69 @@ class AgentConversationTest {
         present.set(List.of(resident(u,"다영",room,0,"u1"),resident(a,"신일",room,2,"a1")));
         assertThatThrownBy(()->service.keepalive(u,new AgentConversation.Close(s))).hasMessageContaining("다시 선택");
     }
+    Island.ConversationVehicle myCar(boolean driving){return new Island.ConversationVehicle(u,"m"+u,"u1","world",0,0,0,UUID.randomUUID(),null,false,driving,driving,null,u,List.of());}
+    Map<String,Object> rideProposal(){return Map.of("id",UUID.randomUUID(),"reply","차에 타기 요청을 보낼게요. 수락해 주세요.","state","PROPOSED","status","PROPOSED","mode","ride_user_driver");}
+    @Test void myCarWordsInEverydayFormsStartTheRealRide() throws Exception {
+        for(String line:List.of("내 차 타","내 차에 타","내 차 타고 가자","차 타자 ㅋㅋ")){
+            var interactions=enabledInteractions();UUID s=open(u,a);
+            when(island.conversationVehicle(u)).thenReturn(myCar(true));
+            when(interactions.proposeVehicle(any(),any(),any(),any(),any(),any(),any(),any(),any())).thenReturn(rideProposal());
+            var result=service.turn(u,new AgentConversation.Turn(s,UUID.randomUUID(),line));
+            assertThat(result).as(line).containsEntry("intent","VEHICLE").containsEntry("role","agent_passenger");
+            assertThat(result.get("reply").toString()).as(line).doesNotContain("어려워").doesNotContain("친구");
+            verify(interactions).proposeVehicle(eq(u),eq(a),eq(s),any(),any(),any(),isNull(),eq("agent_passenger"),any());
+            verify(model,never()).answer(anyString(),anyString(),anyList(),anyBoolean());
+            service.close(u,new AgentConversation.Close(s));
+        }
+    }
+    @Test void aRideWithoutSayingWhoDrivesIsAskedBackWhenIAmNotInMyCar() throws Exception {
+        var interactions=enabledInteractions();UUID s=open(u,a);
+        when(island.conversationVehicle(u)).thenReturn(myCar(false));
+        var asked=service.turn(u,new AgentConversation.Turn(s,UUID.randomUUID(),"차 타자 ㅋㅋ"));
+        assertThat(asked).containsEntry("state","NEEDS_CONFIRMATION");assertThat(asked.get("reply").toString()).contains("누가 운전");
+        verify(interactions,never()).proposeVehicle(any(),any(),any(),any(),any(),any(),any(),any(),any());
+    }
+    @Test void modelHeardARideAndTheRealRideStepsFollowNotAPreparedRefusal() throws Exception {
+        var interactions=enabledInteractions();UUID s=open(u,a);
+        when(island.conversationVehicle(u)).thenReturn(myCar(true));
+        when(interactions.proposeVehicle(any(),any(),any(),any(),any(),any(),any(),any(),any())).thenReturn(rideProposal());
+        when(model.answer(anyString(),anyString(),anyList(),anyBoolean())).thenReturn(new AgentConversationModel.Answer("지금은 함께 움직이기 어려워요.","VEHICLE",null));
+        var heard=service.turn(u,new AgentConversation.Turn(s,UUID.randomUUID(),"오늘 내 붕붕이로 한 바퀴 어때"));
+        assertThat(heard).containsEntry("intent","VEHICLE").containsEntry("role","agent_passenger").containsEntry("by","interaction-prepared");
+        assertThat(heard.get("reply").toString()).doesNotContain("어려워");
+        verify(interactions).proposeVehicle(eq(u),eq(a),eq(s),any(),any(),any(),isNull(),eq("agent_passenger"),any());
+    }
+    @Test void missingCarLicenseOrSeatIsSaidBrieflyInsteadOfFailing() throws Exception {
+        Map<String,String> lines=Map.of("VEHICLE_NONE","차가 아직 없네요.","VEHICLE_NO_LICENSE","면허가 있어야 운전할 수 있어요.","VEHICLE_FULL","자리가 꽉 찼어요.","VEHICLE_NOT_READY","먼저 차에 타서");
+        for(var e:lines.entrySet()){
+            var interactions=enabledInteractions();UUID s=open(u,a);
+            when(interactions.proposeVehicle(any(),any(),any(),any(),any(),any(),any(),any(),any())).thenThrow(new com.ssafy.seoulisland.mvp.ApiProblem(409,e.getKey(),"x"));
+            var said=service.turn(u,new AgentConversation.Turn(s,UUID.randomUUID(),"내 차 타"));
+            assertThat(said).as(e.getKey()).containsEntry("intent","VEHICLE").containsEntry("state","UNAVAILABLE");
+            assertThat(said.get("reply").toString()).as(e.getKey()).contains(e.getValue()).doesNotContain("친구");
+            service.close(u,new AgentConversation.Close(s));
+        }
+        var interactions=enabledInteractions();UUID s=open(u,a);
+        when(interactions.proposeVehicle(any(),any(),any(),any(),any(),any(),any(),any(),any())).thenThrow(new com.ssafy.seoulisland.mvp.ApiProblem(409,"INTERACTION_BUSY","이미 함께하는 일이 있어요."));
+        assertThatThrownBy(()->service.turn(u,new AgentConversation.Turn(s,UUID.randomUUID(),"내 차 타"))).hasMessageContaining("이미 함께하는 일");
+    }
+    @Test void askingAgainWhileGoingHomeTogetherGetsAShortYesNotARefusal() throws Exception {
+        var interactions=enabledInteractions();UUID s=open(u,a);
+        when(interactions.current(u,a)).thenReturn(Map.of("status","ACTIVE","mode","home"));
+        for(String line:List.of("우리 집 가자","빨리 와","집에 가자 ㅋㅋ")){
+            Thread.sleep(710);
+            var again=service.turn(u,new AgentConversation.Turn(s,UUID.randomUUID(),line));
+            assertThat(again.get("reply")).as(line).isEqualTo("네, 가고 있어요.");
+        }
+        verify(interactions,never()).proposeHome(any(),any(),any(),any(),any(),any(),any(),any());
+        verify(interactions,never()).propose(any(),any(),any(),any(),any(),any(),any(),any());
+    }
+    @Test void outOfTheCarTheConversationCallsTheResidentAgainQuietly(){
+        var interactions=enabledInteractions();UUID s=open(u,a);var keep=new AgentConversation.Close(s);
+        when(interactions.current(u,a)).thenReturn(Map.of("id",UUID.randomUUID(),"status","DONE","mode","ride_user_driver","stopped",true));
+        when(interactions.pause(any(),any(),any(),any(),any(),any())).thenThrow(new com.ssafy.seoulisland.mvp.ApiProblem(409,"RUNNER_UNAVAILABLE","지금은 함께 움직이기 어려워요."))
+                .thenReturn(Map.of("id",UUID.randomUUID(),"status","PROPOSED","mode","conversation"));
+        assertThat(service.keepalive(u,keep)).as("still getting out of the car: retried quietly").doesNotContainKey("pauseError");
+        assertThat(service.keepalive(u,keep).get("interaction").toString()).contains("mode=conversation","status=PROPOSED");
+    }
 }

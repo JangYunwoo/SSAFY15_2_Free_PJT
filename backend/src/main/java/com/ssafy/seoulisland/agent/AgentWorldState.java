@@ -55,9 +55,11 @@ public class AgentWorldState {
     private final JsonMapper json;
     private final AgentAiGate gate;
     private final AgentLeases leases;
+    private final AgentAcquaintance acquaintance;
     private Clock clock = Clock.systemUTC();
 
-    public AgentWorldState(JdbcClient db, AgentAccounts accounts, JsonMapper json, AgentAiGate gate, AgentLeases leases) {
+    public AgentWorldState(JdbcClient db, AgentAccounts accounts, JsonMapper json, AgentAiGate gate, AgentLeases leases, AgentAcquaintance acquaintance) {
+        this.acquaintance = acquaintance;
         this.db = db;
         this.accounts = accounts;
         this.json = json;
@@ -225,18 +227,8 @@ public class AgentWorldState {
         }));
         out.put("fish", section(() -> Map.of("owned", db.sql(
                 "SELECT count(*) FROM sea_fish_catches WHERE player_id=? AND status='OWNED'").param(playerId).query(Long.class).single())));
-        out.put("friends", section(() -> {
-            List<String> names = db.sql("""
-                    SELECT p.nickname FROM friendships f
-                    JOIN players p ON p.id = CASE WHEN f.requester_id=? THEN f.addressee_id ELSE f.requester_id END
-                    WHERE f.status='ACCEPTED' AND (f.requester_id=? OR f.addressee_id=?)
-                    ORDER BY f.accepted_at DESC LIMIT 20
-                    """).params(playerId, playerId, playerId).query(String.class).list();
-            long count = db.sql("""
-                    SELECT count(*) FROM friendships WHERE status='ACCEPTED' AND (requester_id=? OR addressee_id=?)
-                    """).params(playerId, playerId).query(Long.class).single();
-            return Map.of("count", count, "names", names);
-        }));
+        // 사람 친구 + 아는 AI (AI끼리는 친구 목록 대신 같이 논 기록) — 친구 수 목표(friendsAtLeast)가 이 값을 본다
+        out.put("friends", section(() -> acquaintance.circle(playerId, clock.instant(), 20)));
         out.put("quests", section(() -> db.sql("""
                 SELECT count(*) FILTER (WHERE status IN ('ACCEPTED','IN_PROGRESS')) AS active,
                        count(*) FILTER (WHERE status='READY_TO_CLAIM') AS ready,

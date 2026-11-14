@@ -65,7 +65,8 @@ class AgentSocietyApiTest {
         Res r = null;
         for (int i = 0; i < 5; i++) r = api().send("POST", "/api/v1/agent/relations/interactions", Map.of("otherName", "사회둘", "kind", "together"), a);
         assertThat(r.status()).isEqualTo(200);
-        assertThat(r.list("kinds")).containsExactlyInAnyOrder("regular", "rival", "team");
+        // AI끼리는 친구 목록 대신 같이 논 기록이 friend 단계 (3묶음 13-a: 아는 사이)
+        assertThat(r.list("kinds")).containsExactlyInAnyOrder("friend", "regular", "rival", "team");
         Res promise = api().send("POST", "/api/v1/agent/relations/interactions",
                 Map.of("otherName", "사회둘", "kind", "promise", "outcome", "completed"), a);
         assertThat(promise.status()).isEqualTo(200);

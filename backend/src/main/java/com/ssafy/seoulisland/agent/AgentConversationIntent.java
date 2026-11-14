@@ -63,8 +63,34 @@ public final class AgentConversationIntent {
     static boolean physicalCancel(String text){
         return text.strip().replaceAll("[.!?~]+$","").matches("(?:아니[,，]?\\s*)?(?:따라오지\\s*마|가지\\s*마|같이\\s*가지\\s*말자|(?:동행|동승|운전)(?:은|을)?\\s*(?:취소|그만(?:하자)?|끝내자)|차에서\\s*내리자|내려\\s*줘|그만(?:하자)?|됐어|취소(?:해(?:줘)?)?|헤어지자|나중에\\s*봐|여기까지\\s*(?:하자|같이(?:가자)?))");
     }
+    private static String rideText(String text){
+        return text.strip().toLowerCase(Locale.ROOT).replaceAll("[\\s.,!?？~ㅋㅎ^♡♥ㅠㅜ]+$","").replaceAll("\\s+"," ").strip();
+    }
+    /** Words that only talk about a ride (past, refusal, thanks, someone else's words) are not a request. */
+    private static final Pattern NOT_RIDE_REQUEST=Pattern.compile(".*(?:지\\s*마|지\\s*말|안\\s*탈|안\\s*타|못\\s*타|탔어|탔니|탔냐|탔지|탔잖|태워\\s*줘서|태워\\s*줬|태워\\s*준|라고|자고|라는|란\\s*말|뜻이야).*");
+    /** The resident drives me: "태워 줘", "경복궁으로 태워 줄래", "네 차 타자", "내가 탈게". */
+    private static final Pattern RIDE_USER_PASSENGER=Pattern.compile(".*(?:태워\\s*(?:줘|줄래|주라|주세요|줄\\s*수\\s*있어)|내가\\s*탈게|타도\\s*돼"
+            + "|(?<!\\p{L})(?:네|너|니|너의|당신)\\s*차(?:에|를)?\\s*(?:같이\\s*|좀\\s*)?(?:타|탈래|탈게|태워)|(?:네가|너가)\\s*운전\\s*해).*");
+    /** I drive and the resident gets in my car: "내 차 타", "내 차에 타", "내 차 타고 가자", "태워 줄게". */
+    private static final Pattern RIDE_AGENT_PASSENGER=Pattern.compile(".*(?:(?<!\\p{L})(?:내|우리|제|나의)\\s*차(?:에|를|로|에다)?\\s*(?:같이\\s*|좀\\s*|얼른\\s*|빨리\\s*|한번\\s*|어서\\s*)?(?:타|탈래|탑승|올라타)"
+            + "|태워\\s*(?:줄게|드릴게)|(?:내가|제가)\\s*운전\\s*(?:할게|해\\s*줄게)).*");
+    /** A ride without saying who drives: "차 타자", "같이 타자", "드라이브 가자". */
+    private static final Pattern RIDE_UNSPECIFIED=Pattern.compile("(?:.*\\s)?(?:(?:우리\\s*)?(?:같이\\s*)?차\\s*(?:에\\s*)?(?:같이\\s*)?(?:타|탈래|타러)|같이\\s*(?:차\\s*)?타(?:자|요|고|$)|드라이브\\s*(?:가자|하자|갈래|ㄱ)).*");
+    /**
+     * Who drives when the user asks to ride together: "agent_passenger" (the resident gets in my car), "user_passenger"
+     * (the resident drives me), "unspecified", or null when the words are not a ride request. Small variations count
+     * ("내 차에 타", "차 타자 ㅋㅋ", "내 차 타고 가자").
+     */
+    static String vehicleRole(String text){
+        String t=rideText(text);
+        if(t.isEmpty() || NOT_RIDE_REQUEST.matcher(t).matches())return null;
+        if(RIDE_USER_PASSENGER.matcher(t).matches())return "user_passenger";
+        if(RIDE_AGENT_PASSENGER.matcher(t).matches())return "agent_passenger";
+        if(RIDE_UNSPECIFIED.matcher(t).matches())return "unspecified";
+        return null;
+    }
     static boolean explicitVehicle(String text){
-        return text.strip().replaceAll("[.!?~]+$","").matches("(?:(?:[\\p{L}\\p{N} ]{1,30}?)(?:으로|로|까지)\\s*)?(?:나(?:를|도)?\\s*)?(?:좀\\s*)?(?:태워\\s*줘|태워\\s*줄래|내가\\s*탈게|타도\\s*돼)|(?:내\\s*차\\s*타(?:자)?|태워\\s*줄게|같이\\s*타(?:자)?)");
+        return vehicleRole(text)!=null;
     }
     static String vehicleRoleAnswer(String text){
         String t=text.strip().replaceAll("[.!?~]+$","");
@@ -87,9 +113,8 @@ public final class AgentConversationIntent {
                 || t.matches(".*친구.*(누구|몇|있어|있니|있어요|많아).*")
                 || t.matches(".*(어디야|어디에\\s*있|어디\\s*있어|위치).*"))
             return new Meaning("UNSUPPORTED", "none", "none", "UNAVAILABLE");
-        if (t.matches(".*(태워\\s*(?:줘|줄래|줄게)|같이\\s*타|차\\s*타|내가\\s*탈|타도\\s*돼).*"))
-            return new Meaning("VEHICLE", t.matches(".*(태워\\s*(?:줘|줄래)|내가\\s*탈|타도\\s*돼).*" ) ? "user_passenger"
-                    : t.matches(".*(태워\\s*줄게|내\\s*차\\s*타).*" ) ? "agent_passenger" : "unspecified", "ride", "UNAVAILABLE");
+        String ride = vehicleRole(raw);
+        if (ride != null) return new Meaning("VEHICLE", ride, "ride", "UNAVAILABLE");
         if (t.matches(".*(낚시|물고기\\s*잡으러).*(하자|갈래|가자|같이|ㄱ).*" ) || t.matches(".*같이.*낚시.*"))
             return new Meaning("ACTIVITY", "companion", "fishing", "UNAVAILABLE");
         if (t.matches(".*(집|빌딩|공원|광장|역)(으로|로|에)?\\s*(가자|가줘|가 줘|갈래).*"))

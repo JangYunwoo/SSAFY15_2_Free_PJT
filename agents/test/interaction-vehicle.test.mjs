@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 import {WalkGrid,Wanderer} from '../walk.mjs';
 import {Life} from '../life.mjs';
-import {ConversationInteractions} from '../interaction.mjs';
+import {ConversationInteractions,HOME_REJOIN_WAIT_MS} from '../interaction.mjs';
 import {isWalkingObstacle} from '../ride.mjs';
 import {Social} from '../social.mjs';
 const grid=WalkGrid.load(fileURLToPath(new URL('../data/walkgrid.json',import.meta.url)));
@@ -86,4 +86,27 @@ test('rounded server passenger poses do not block their own car; alighting resto
   const f=fixture();f.wander.bodies=()=>[...s.others.values()].filter(p=>isWalkingObstacle(p,s.me));await f.run();assert.equal(f.state.status,'DONE');
   s.onMessage({t:'state',ps:[{id:'rider',on:null}]});assert.equal(isWalkingObstacle(s.others.get('rider'),s.me),true);
   assert.equal(isWalkingObstacle({on:'another-car'},s.me),true);assert.equal(isWalkingObstacle({on:null},null),true);
+});
+
+test('after getting out of the user\'s car the resident takes the conversation\'s next call at once and follows again',async()=>{
+  const next='00000000-0000-4000-8000-000000000031';let offered=null,stopAt=null;
+  const f=fixture({aiDrives:false});
+  const request=f.client.request.bind(f.client);
+  f.client.request=async(planId,action,reason)=>{const r=await request(planId,action,reason);if(action==='STOP'){stopAt=f.life.now();f.client.deferred={id:next,interaction:true};}return r;};
+  f.client.offer=async(plan)=>{offered={plan,at:f.life.now()};return true;};
+  await f.run();
+  assert.equal(f.state.status,'DONE');assert.ok(offered,'the new call after the ride is taken');assert.equal(offered.plan.id,next);
+  assert.ok(offered.at-stopAt<1000,'right away, no walk back to old work first');
+});
+test('without a new call after the ride the resident waits beside the car only a bounded moment; a failed ride does not wait',async()=>{
+  const f=fixture({aiDrives:false});let stopAt=null;
+  const request=f.client.request.bind(f.client);
+  f.client.request=async(planId,action,reason)=>{const r=await request(planId,action,reason);if(action==='STOP')stopAt=f.life.now();return r;};
+  await f.run();
+  assert.ok(f.life.now()-stopAt>=HOME_REJOIN_WAIT_MS-100,'waits for the conversation to call it again');
+  assert.ok(f.life.now()-stopAt<HOME_REJOIN_WAIT_MS+1000,'but not forever');assert.equal(f.wander.rest,0);
+  const failed=fixture({aiDrives:false,board:false});let failedStop=null;
+  const r2=failed.client.request.bind(failed.client);
+  failed.client.request=async(planId,action,reason)=>{const r=await r2(planId,action,reason);if(action==='STOP')failedStop=failed.life.now();return r;};
+  await failed.run();assert.equal(failed.state.status,'FAILED');assert.ok(failed.life.now()-failedStop<1000,'a failed ride goes straight back to its work');
 });
