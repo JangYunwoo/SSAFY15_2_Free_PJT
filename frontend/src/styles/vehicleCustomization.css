@@ -100,6 +100,11 @@
 .drawn-stepper { display: inline-flex; align-items: center; gap: 8px; }
 .drawn-stepper .btn { min-width: 44px; font-size: 20px; line-height: 1; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .drawn-stepper output { min-width: 52px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.drawn-wheel-fit { display: grid; gap: 6px; margin-top: 4px; }
+.drawn-gauge { display: grid; grid-template-columns: minmax(64px, auto) minmax(0, 1fr) 52px; align-items: center; gap: 8px; }
+.drawn-gauge input[type="range"] { width: 100%; min-width: 0; touch-action: pan-y; }
+.drawn-gauge output { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.drawn-wheel-fit .btn { justify-self: start; }
 .vc-stock-item:disabled { opacity: .5; cursor: not-allowed; }
 
 /* 🏁 성능 상점 (스펙 §5.3) — .vc-* 위에 카드 · 등급 배지 · 능력치 막대만 */

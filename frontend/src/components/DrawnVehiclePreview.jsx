@@ -13,12 +13,14 @@ import { useI18n } from '../i18n.js';
 //  - 섬에서 탈 때와 같은 몸통(mountBody) · 같은 섀시 바퀴(templateWheels) · 같은 툰 재질
 //  - 가만히 두면 천천히 돈다. 한 번 만지면 멈춘다
 //  - model.texture 를 꾸미기가 바꾸면 다음 프레임에 그대로 보인다 (모델을 다시 만들지 않음)
+//  - refit 이 바뀌면 렌더러는 그대로 두고 몸통 · 바퀴만 다시 얹는다 (두께 · 바퀴 맞춤 게이지 → 바퀴 자리 · 띄움)
 // ============================================================
-export default function DrawnVehiclePreview({ model, template = null, height = 300, label = null, onPick = null }) {
+export default function DrawnVehiclePreview({ model, template = null, height = 300, label = null, onPick = null, refit = 0 }) {
   const { t } = useI18n();
   const hostRef = useRef(null);
   const onPickRef = useRef(onPick);
   onPickRef.current = onPick;
+  const remountRef = useRef(null), refitSeen = useRef(refit);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -36,10 +38,15 @@ export default function DrawnVehiclePreview({ model, template = null, height = 3
     scene.add(sun);
     scene.add(new THREE.GridHelper(8, 16, '#bcd7c6', '#e2efe7'));
 
-    const tpl = template ?? chassisFor(model);
     const pivot = new THREE.Group();
-    pivot.add(mountBody(model, tpl));
-    pivot.add(templateWheels(tpl));
+    const dropWheels = () => pivot.children[1]?.traverse((o) => { if (o.isMesh) o.geometry?.dispose?.(); });
+    const mount = () => {
+      const tpl = template ?? chassisFor(model);
+      pivot.add(mountBody(model, tpl));
+      pivot.add(templateWheels(tpl));
+    };
+    mount();
+    remountRef.current = () => { dropWheels(); pivot.clear(); mount(); };
     scene.add(pivot);
 
     const reach = Math.max(DEFAULT_LOOK.width, DEFAULT_LOOK.height, DEFAULT_LOOK.length, model.size?.height ?? 0);
@@ -102,10 +109,17 @@ export default function DrawnVehiclePreview({ model, template = null, height = 3
       renderer.domElement.removeEventListener('pointerup', onUp);
       controls.dispose();
       // 몸통 지오메트리·텍스처는 model 이 주인이라 여기서 놓지 않는다. 미리보기가 만든 바퀴만 놓음
-      pivot.children[1]?.traverse((o) => { if (o.isMesh) o.geometry?.dispose?.(); });
+      dropWheels();
+      remountRef.current = null;
       releaseRenderer(renderer);
     };
   }, [model, template, height]);
+
+  useEffect(() => {
+    if (refitSeen.current === refit) return;
+    refitSeen.current = refit;
+    remountRef.current?.();
+  }, [refit]);
 
   return <div className="veh-preview drawn-preview" ref={hostRef} style={{ height }} role="img" aria-label={label ?? t('drawn3dPreview')} data-testid="drawn-preview" />;
 }
