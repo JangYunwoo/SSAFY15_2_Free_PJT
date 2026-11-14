@@ -414,6 +414,8 @@ public class WorkerJobService {
         // 생성 모드는 서버가 작업에 못 박은 값이 정본이다 (worker 가 다른 값을 적어 보내도 덮어쓴다).
         Map<String, Object> lineage = new LinkedHashMap<>(request.metadata() == null ? Map.of() : request.metadata());
         lineage.put("generationMode", job.getGenerationMode().name());
+        lineage.remove("sameSubjectConfirmed");
+        if (job.getSameSubjectConfirmed() != null) lineage.put("sameSubjectConfirmed", job.getSameSubjectConfirmed());
         body.put("generationMode", job.getGenerationMode().name());
         body.put("generation", lineage);
         return json.writeValueAsString(body);

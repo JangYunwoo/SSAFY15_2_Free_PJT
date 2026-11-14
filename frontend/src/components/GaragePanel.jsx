@@ -227,7 +227,7 @@ export default function GaragePanel({ engine }) {
     await submitAi(drawings);
   }
   // mode: 베타 만들기 방식. 베타 화면이 아니면 undefined -> 요청에 넣지 않는다 (서버 LEGACY)
-  const submitAi = submitOnce(async (drawings, mode) => {
+  const submitAi = submitOnce(async (drawings, mode, sameSubjectConfirmed) => {
     if (garageJob.get().phase !== 'idle') { setShowJob(true); return; } // 이미 보낸 작업이 있음 → 그 작업 화면을 보여 줌
     const account = accountKey(ui.get()), epoch = sessionVersion();
     setShowJob(true); // 만들기를 누른 뒤에만 5단계 진행 화면
@@ -237,7 +237,7 @@ export default function GaragePanel({ engine }) {
       lastAiSideSource = drawings[1]?.blob ?? null;
       lastAiView = drawings.length === 2 ? 'both' : 'side';
       const created = await submitVehicleDrawings(drawings, {
-        upload: uploadImage, create: (inputs) => createJob(inputs, undefined, mode),
+        upload: uploadImage, create: (inputs) => createJob(inputs, undefined, mode, sameSubjectConfirmed),
         isCurrent: () => accountKey(ui.get()) === account && sessionVersion() === epoch,
         onStep: (drawing, step) => garageJob.uploadNote(g, `${drawings.length > 1 ? viewLabel(drawing.slot) + ' · ' : ''}${t(STEP_KEYS[step] || 'garageUploading')}`),
       });
@@ -247,14 +247,14 @@ export default function GaragePanel({ engine }) {
       garageJob.fail(g, e?.code === 'INSUFFICIENT_COIN' ? t('garageInsufficientCoin') : t('garageGenericError'));
     }
   });
-  function confirmAi(selectedDrawings) {
+  function confirmAi(selectedDrawings, sameSubjectConfirmed) {
     const ask = aiAsk && { ...aiAsk, drawings: Array.isArray(selectedDrawings) ? selectedDrawings : aiAsk.drawings };
     if (!ask) return;
     if (lastAiUrl) URL.revokeObjectURL(lastAiUrl);
     // 확인창의 URL은 effect가 회수한다. 결과 비교용은 수명을 따로 둔다.
     lastAiUrl = URL.createObjectURL(ask.drawings[0].blob);
     setAiAsk(null);
-    submitAi(ask.drawings, ask.mode);
+    submitAi(ask.drawings, ask.mode, sameSubjectConfirmed);
   }
   // 만들기 방식 고르기 · 바꾸기 (베타). 실제 자동차는 사진 한 장(옆) 또는 앞+옆만 — 앞모습 한 장은 AI 로 못 만든다
   function pickMode(m) {

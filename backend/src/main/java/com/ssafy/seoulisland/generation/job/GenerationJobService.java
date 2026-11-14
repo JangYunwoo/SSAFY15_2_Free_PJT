@@ -184,6 +184,7 @@ public class GenerationJobService {
         validateViewSet(inputs);
         // 모드는 코인 · 잠금보다 먼저 본다: 모르는 값은 400, 베타 대상이 아닌데 V2 모드면 403 (화면에서 숨긴 것과 별개로 서버가 막는다)
         GenerationMode mode = resolveMode(playerId, request.mode());
+        Boolean confirmedSubject = request.subjectConfirmation();
         if (generation.paid() && idempotencyKey == null) {
             throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST,
                     "코인이 드는 요청이라 Idempotency-Key 헤더가 필요합니다.");
@@ -203,6 +204,11 @@ public class GenerationJobService {
             switches.require(FeatureSwitch.GENERATION_SUBMIT);
         }
         List<UploadedFile> sources = loadOwnedCleanFiles(playerId, inputs);
+        // New multiview V2 requests require an explicit user declaration. This
+        // is after idempotent replay so old successful requests remain replayable.
+        if (mode != GenerationMode.LEGACY && inputs.size() > 1 && !Boolean.TRUE.equals(confirmedSubject)) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "두 입력이 같은 탈것의 다른 모습인지 확인해 주세요. 자동으로 같은 대상을 판별하지 않습니다.");
+        }
 
         enforceActiveJobLimit(playerId);
         enforceDailyLimit(playerId);
@@ -222,7 +228,8 @@ public class GenerationJobService {
                 : startOperation(requester, idempotencyKey, requestHash);
 
         GenerationJob job = new GenerationJob(requester, MVP3_JOB_TYPE, template, style,
-                generation.modelName(), generation.modelVersion(), operation).withGenerationMode(mode);
+                generation.modelName(), generation.modelVersion(), operation).withGenerationMode(mode)
+                .withSameSubjectConfirmation(confirmedSubject);
         saveJob(job);
         Optional<GenerationCharge> charge = billing.hold(requester, job, operation);
 
@@ -312,7 +319,7 @@ public class GenerationJobService {
                 artifacts.findWithFilesByJobId(jobId).map(this::toArtifactView).orElse(null),
                 charges.findFirstByGenerationJobIdOrderByChargeSeqDesc(jobId)
                         .map(GenerationJobService::toChargeView).orElse(null),
-                job.getGenerationMode());
+                job.getGenerationMode(), job.getSameSubjectConfirmed());
     }
 
     private static ChargeView toChargeView(GenerationCharge charge) {
@@ -678,7 +685,8 @@ public class GenerationJobService {
                 .map(input -> input.viewRole().name() + ":" + input.fileId())
                 .collect(Collectors.joining(","));
         String base = "template=" + template + ";inputs=" + inputs;
-        return mode == GenerationMode.LEGACY ? base : base + ";mode=" + mode.name();
+        String canonical = mode == GenerationMode.LEGACY ? base : base + ";mode=" + mode.name();
+        return request.subjectConfirmation() == null ? canonical : canonical + ";sameSubject=" + request.subjectConfirmation();
     }
 
     private static String hash(String value) {

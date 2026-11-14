@@ -150,6 +150,8 @@ class WorkerConfig:
     game_input_sdxl_path: str = ""
     game_input_controlnet_path: str = ""
     game_input_only: bool = False
+    photo_texture_enabled: bool = False
+    photo_texture_path: str = ""
 
     @property
     def internal_base(self) -> str:
@@ -205,6 +207,8 @@ class WorkerConfig:
             game_input_sdxl_path=_raw("GAME_INPUT_SDXL_PATH", "") or "",
             game_input_controlnet_path=_raw("GAME_INPUT_CONTROLNET_PATH", "") or "",
             game_input_only=_as_bool("GAME_INPUT_ONLY", False),
+            photo_texture_enabled=_as_bool("PHOTO_TEXTURE_ENABLED", False),
+            photo_texture_path=_raw("PHOTO_TEXTURE_PATH", "") or "",
         )
 
     def __repr__(self) -> str:

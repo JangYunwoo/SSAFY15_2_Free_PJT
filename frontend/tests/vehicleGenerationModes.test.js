@@ -170,9 +170,9 @@ test('차고: 베타만 카드 · 실사는 그림판 숨김 · 접수에 mode �
   assert.match(garage, /className=\{up \|\| photo \? 'hidden' : 'garage-draw-pad'\}/, '실사 모드는 그림판을 숨긴다');
   assert.match(garage, /garage-draw-tools\$\{photo \? ' hidden' : ''\}/, '그림판 도구도 숨긴다');
   assert.match(garage, /captureVehicleDrawings\(view, \{[^}]*photoOnly: photo \}\)/);
-  assert.match(garage, /create: \(inputs\) => createJob\(inputs, undefined, mode\)/);
+  assert.match(garage, /create: \(inputs\) => createJob\(inputs, undefined, mode, sameSubjectConfirmed\)/);
   assert.match(garage, /mode: requestMode\(aiMode, v2\)/, '비베타는 mode 를 보내지 않는다');
-  assert.match(garage, /submitAi\(ask\.drawings, ask\.mode\)/);
+  assert.match(garage, /submitAi\(ask\.drawings, ask\.mode, sameSubjectConfirmed\)/);
   assert.match(garage, /currentMode\(chosenMode, phase !== 'idle' \? job : null, v2/, '복구한 작업 모드');
   assert.match(garage, /if \(account !== modeAccount\) \{ modeAccount = account; lastAiMode = null; \}/, '계정이 바뀌면 고른 모드를 지운다');
   assert.match(garage, /<AiResult job=\{job\}/);

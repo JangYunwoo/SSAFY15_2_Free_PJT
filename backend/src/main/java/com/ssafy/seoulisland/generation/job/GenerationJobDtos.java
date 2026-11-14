@@ -45,11 +45,25 @@ public final class GenerationJobDtos {
             List<@Valid JobInput> inputs,
 
             @Size(max = 30, message = "mode 가 너무 깁니다.")
-            String mode) {
+            String mode,
+            tools.jackson.databind.JsonNode sameSubjectConfirmed) {
+
+        public Boolean subjectConfirmation() {
+            if (sameSubjectConfirmed == null || sameSubjectConfirmed.isNull()) return null;
+            if (!sameSubjectConfirmed.isBoolean()) {
+                throw com.ssafy.seoulisland.global.error.ApiV1Exception.of(
+                        com.ssafy.seoulisland.global.error.ErrorCode.INVALID_REQUEST, "sameSubjectConfirmed 는 boolean 이어야 합니다.");
+            }
+            return sameSubjectConfirmed.booleanValue();
+        }
+
+        public CreateJobRequest(String vehicleTemplateCode, List<JobInput> inputs, String mode) {
+            this(vehicleTemplateCode, inputs, mode, null);
+        }
 
         /** mode 를 보내지 않는 기존 요청 (LEGACY) */
         public CreateJobRequest(String vehicleTemplateCode, List<JobInput> inputs) {
-            this(vehicleTemplateCode, inputs, null);
+            this(vehicleTemplateCode, inputs, null, null);
         }
     }
 
@@ -103,7 +117,8 @@ public final class GenerationJobDtos {
             Instant finishedAt,
             ArtifactView artifact,
             ChargeView charge,
-            GenerationMode mode) {
+            GenerationMode mode,
+            Boolean sameSubjectConfirmed) {
     }
 
     /**

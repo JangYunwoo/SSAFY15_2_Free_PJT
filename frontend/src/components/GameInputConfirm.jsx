@@ -9,7 +9,7 @@ import { AiConfirm } from './AiGenerationView.jsx';
 export default function GameInputConfirm({ ask, onConfirm, ...props }) {
   const [options, setOptions] = useState(null);
   const [sameSubject, setSameSubject] = useState(false);
-  const confirmationNeeded = ask.mode === 'GAME_DESIGN' && ask.drawings.length > 1;
+  const confirmationNeeded = ['GAME_DESIGN', 'REALISTIC_PHOTO'].includes(ask.mode) && ask.drawings.length > 1;
   const epoch = useRef(sessionVersion());
   const current = () => sessionVersion() === epoch.current;
   const session = useMemo(() => createInputCorrection({ drawings: ask.drawings,
@@ -25,9 +25,10 @@ export default function GameInputConfirm({ ask, onConfirm, ...props }) {
       .then(v => { if (live && current()) setOptions(v); }).catch(() => {});
     return () => { live = false; session.dispose(); };
   }, [ask, session]);
-  const confirm = () => { if (confirmationNeeded && !sameSubject) return; const selected = session.selected(); if (selected) onConfirm(selected); };
+  const confirm = () => { if (confirmationNeeded && !sameSubject) return; const selected = session.selected(); if (selected) onConfirm(selected, confirmationNeeded ? sameSubject : undefined); };
   return <AiConfirm {...props} preview={ask.url} sidePreview={ask.sideUrl} mode={ask.mode} busy={busy} confirmDisabled={confirmationNeeded && !sameSubject} onConfirm={confirm}>
     {confirmationNeeded && <label><input type="checkbox" checked={sameSubject} onChange={event => setSameSubject(event.target.checked)} />두 입력은 같은 탈것의 서로 다른 모습입니다. 자동으로 같은 대상인지 판별하지 않습니다.</label>}
+    {ask.mode === 'REALISTIC_PHOTO' && <p role="note">사진의 배경과 색상 프로필을 확인한 뒤 형상을 생성합니다. 한 장은 앞이 왼쪽인 옆모습을 사용해 주세요. 색 투영과 선택 설치하는 색상 texture 모델을 지원하며, 금속성·거칠기나 보이지 않는 면을 정확히 복원하지 않습니다. 모델 실행과 품질은 아직 검증되지 않았습니다.</p>}
     {ask.mode === 'GAME_DESIGN' && <section aria-label="손그림 입력 보정">
       <p>원본을 보존하며 게임 스타일 입력을 제안합니다. 자유로운 탈것 형태를 허용합니다.</p>
       {!options?.available && <p role="status">보정 모델이 준비되지 않았습니다. 원본으로 진행할 수 있습니다.</p>}

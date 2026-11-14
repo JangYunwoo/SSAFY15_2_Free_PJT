@@ -80,7 +80,7 @@ from .vehicle_image.contract import load_contract
 from .vehicle_image.runner import AnalysisRunner
 from .vehicle_image.saliency import make_saliency
 from .vehicle_quality import evaluate
-from .vehicle_views import MAX_ASYMMETRY, VIEW_CHECK_VERSION, build_id, require_consistent, require_game_views, symmetry_error
+from .vehicle_views import MAX_ASYMMETRY, VIEW_CHECK_VERSION, ViewReport, build_id, require_consistent, require_game_views, symmetry_error
 from .vehicle_template import build_template_car
 from .wheel_mask import wheel_zone
 
@@ -128,7 +128,7 @@ class UnsupportedMode(Exception):
 MODE_PIPELINE: dict[str, str] = {
     "LEGACY": "shared",
     "GAME_DESIGN": "game-input-v1",
-    "REALISTIC_PHOTO": "shared",
+    "REALISTIC_PHOTO": "photo-input-v2",
 }
 
 
@@ -431,16 +431,24 @@ class WorkerLoop:
         views, input_info = self._download_inputs(job, trace)
         # A lone FRONT image is the garage drawing: read it before the GPU
         # runs, so an empty board fails fast and the fallback has its design.
-        drawing, drawing_info = self._read_drawing(views)
+        drawing, drawing_info = (None, {"drawingCutout": "not-used-for-photo"}) if mode == "REALISTIC_PHOTO" else self._read_drawing(views)
         timings["downloadSeconds"] = round(self._clock() - started, 3)
         self._check_deadline(deadline, heartbeat)
 
         # 정면 + 옆면: 같은 차인지 · 잘리거나 가려지지 않았는지 먼저 본다 (아니면 INPUT_VIEW_MISMATCH, GPU 를 쓰지 않음)
         trace.enter("VIEW_CHECK")
-        view_report = require_game_views(views) if mode == "GAME_DESIGN" else require_consistent(views, self._saliency_for(views))
+        if mode == "GAME_DESIGN":
+            view_report = require_game_views(views)
+        elif mode == "REALISTIC_PHOTO":
+            # Photo foreground/crop checks run in the provider before shape
+            # inference. User confirms multi-view identity at admission.
+            view_report = ViewReport(True, metrics={"policy":"photo-input-v2", "semanticIdentity":"NOT_VERIFIED"})
+        else:
+            view_report = require_consistent(views, self._saliency_for(views))
         # 같은 입력 + 같은 설정 = 같은 제작 id · 같은 seed (다시 불러와도 같은 몸통).
         # 생성 모드는 넣지 않는다: 지금은 모든 모드가 같은 파이프라인이라 같은 입력이면 같은 몸통이어야 한다.
-        params = dataclasses.replace(GenerationParams.from_config(self._config), generation_mode=mode)
+        params = dataclasses.replace(GenerationParams.from_config(self._config), generation_mode=mode,
+                                     checkpoint=lambda: self._check_deadline(deadline, heartbeat))
         build, seed = build_id((item.checksum for item in job.inputs), job.profile_code, params.as_metadata(), VIEW_CHECK_VERSION)
         if self._config.seed_per_input:
             params = dataclasses.replace(params, seed=seed)
@@ -466,7 +474,7 @@ class WorkerLoop:
 
         trace.enter("NORMALIZE")
         started = self._clock()
-        if mode == "GAME_DESIGN":
+        if mode in ("GAME_DESIGN", "REALISTIC_PHOTO"):
             mesh, dimensions = self._normalize_game(job, generated.mesh)
         else:
             mesh, dimensions = normalize_vehicle(
@@ -478,12 +486,12 @@ class WorkerLoop:
         heartbeat.check()
 
         trace.enter("CONVENTION_CHECK")
-        violations = assert_conventions(mesh, target_length_m=dimensions.length_m if mode == "GAME_DESIGN" else self._config.target_car_length_m)
+        violations = assert_conventions(mesh, target_length_m=dimensions.length_m if mode in ("GAME_DESIGN", "REALISTIC_PHOTO") else self._config.target_car_length_m)
         if violations:
             raise MeshRejected("; ".join(violations))
         # 좌우 대칭: 모델 몸통은 _choose_body 에서 이미 걸렀다. 여기는 내보낼 몸통의 마지막 안전장치
         asymmetry = symmetry_error(mesh)
-        if mode != "GAME_DESIGN" and asymmetry > MAX_ASYMMETRY:
+        if mode == "LEGACY" and asymmetry > MAX_ASYMMETRY:
             raise MeshRejected(f"body is not left/right symmetric (error {asymmetry:.3f} > {MAX_ASYMMETRY})")
         body_info["symmetryError"] = round(asymmetry, 4)
         body_info["viewCheck"] = view_report.as_metadata()
@@ -500,11 +508,13 @@ class WorkerLoop:
             "wheels": "embedded",
             "body": generated.body_source,
         }
+        if mode == "REALISTIC_PHOTO":
+            vehicle_extras.update(generationMode=mode, materialMode=generated.metadata.get("materialMode", "vertex-color-projection-v2"))
         if paint is not None:
             vehicle_extras["appearance"] = appearance_extras()
         # A model body's wheels are fused into it: mark them so the game can swap in stable default wheels.
         # The template body already carries the default wheels, so it needs no mask.
-        zone = wheel_zone(mesh) if generated.body_source == "model" and mode != "GAME_DESIGN" else None
+        zone = wheel_zone(mesh) if generated.body_source == "model" and mode == "LEGACY" else None
         if zone is not None:
             vehicle_extras["wheelMask"] = zone.as_extras()
         glb = export_color_glb(mesh, colors, extras={"seoulislandVehicle": vehicle_extras}, paint_weights=paint,
@@ -523,7 +533,14 @@ class WorkerLoop:
         # Same colours as the GLB, so the list thumbnail shows the same car.
         trace.enter("THUMBNAIL")
         started = self._clock()
-        png = render_thumbnail(mesh, vertex_colors=colors)
+        thumbnail_colors = colors
+        if mode == "REALISTIC_PHOTO" and generated.metadata.get("materialMode") == "hunyuan-paint-albedo-v1":
+            try:
+                thumbnail_colors = srgb_to_linear(np.asarray(mesh.visual.to_color().vertex_colors)[:, :3] / 255.0)
+                color_info["thumbnailMode"] = "uv-texture-vertex-sampling"
+            except Exception:
+                color_info["thumbnailMode"] = "unavailable-grey"
+        png = render_thumbnail(mesh, vertex_colors=thumbnail_colors, stylize=False) if mode == "REALISTIC_PHOTO" else render_thumbnail(mesh, vertex_colors=colors)
         timings["thumbnailSeconds"] = round(self._clock() - started, 3)
         self._check_deadline(deadline, heartbeat)
 
@@ -739,9 +756,9 @@ class WorkerLoop:
         self, job: ClaimedJob, generated: GeneratedMesh, drawing: Drawing | None, *, single_view: bool
     ) -> tuple[GeneratedMesh, dict[str, Any]]:
         """Keep a free-form mesh that reads as a car; otherwise switch to the template."""
-        if job.generation_mode == "GAME_DESIGN" and generated.body_source == "model":
+        if job.generation_mode in ("GAME_DESIGN", "REALISTIC_PHOTO") and generated.body_source == "model":
             return generated, {"bodySource": "model", "fallbackUsed": False,
-                               "qualityGate": {"skipped": "free-form-game-design"}}
+                               "qualityGate": {"skipped": "free-form-game-design" if job.generation_mode == "GAME_DESIGN" else "native-photo-geometry"}}
         if generated.body_source == "template":
             return generated, {
                 "bodySource": "template",
@@ -816,6 +833,13 @@ class WorkerLoop:
         palette_config = palette_config if isinstance(palette_config, dict) else None
 
         colors = generated.vertex_colors
+        if job.generation_mode == "REALISTIC_PHOTO":
+            if generated.metadata.get("materialMode") == "hunyuan-paint-albedo-v1":
+                return None, {"colorMode":"uv-albedo-texture", "paletteMode":"not-applied-photo", "pbrReconstruction":False}
+            if colors is None or len(colors) != len(generated.mesh.vertices) or not np.isfinite(colors).all():
+                from .photo_input import PhotoInputError
+                raise PhotoInputError("INPUT_PHOTO_COLOR_UNAVAILABLE", "사진의 색 정보를 적용하지 못했습니다. 다른 사진을 사용해 주세요.")
+            return np.asarray(colors,dtype=np.float32), {"colorMode":"photo-projection", "paletteMode":"not-applied-photo", "pbrReconstruction":False}
         reason = None
         if colors is not None and len(colors) != len(generated.mesh.vertices):
             reason = "vertex-count-mismatch"
@@ -861,7 +885,8 @@ class WorkerLoop:
                 timeout=self._config.http_timeout_seconds,
             )
             trace.enter("INPUT_CHECK")
-            prepared = prepare_image(data, item.mime_type, max_bytes=self._config.max_input_bytes)
+            options = {"normalize_colors": True} if job.generation_mode == "REALISTIC_PHOTO" else {}
+            prepared = prepare_image(data, item.mime_type, max_bytes=self._config.max_input_bytes, **options)
             views[item.view_role] = prepared.image
             # Shape only — never the pixels, never the URL.
             info[item.view_role] = prepared.as_metadata()

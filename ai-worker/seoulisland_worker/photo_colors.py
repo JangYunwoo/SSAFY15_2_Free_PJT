@@ -14,7 +14,7 @@ import json
 import struct
 
 import numpy as np
-from scipy.ndimage import map_coordinates, maximum_filter
+from scipy.ndimage import map_coordinates, maximum_filter, minimum_filter
 from scipy.spatial import cKDTree
 
 from .appearance import PAINT_ATTRIBUTE, WHEEL_ATTRIBUTE
@@ -67,7 +67,7 @@ def srgb_to_linear(colors):
     return np.where(colors <= 0.04045, colors / 12.92, ((colors + 0.055) / 1.055) ** 2.4)
 
 
-def project_colors(mesh, images, fill=None):
+def project_colors(mesh, images, fill=None, *, strict_mask=False):
     """Per-vertex linear colour from role-named images.
 
     Unobserved vertices take `fill` (a linear RGB triple) when given — the
@@ -85,6 +85,11 @@ def project_colors(mesh, images, fill=None):
         if name not in BASES:
             continue
         rgba = np.asarray(image.convert("RGBA"), dtype=np.float32) / 255
+        if strict_mask:
+            clean = minimum_filter((rgba[:, :, 3] > .98).astype(np.float32), size=3, mode="constant", cval=0)
+            rgba = rgba.copy()
+            rgba[:, :, :3] *= clean[:, :, None]
+            rgba[:, :, 3] = clean
         rows, columns = np.where(rgba[:, :, 3] > 0.5)
         if len(rows) == 0:
             continue
@@ -117,6 +122,10 @@ def project_colors(mesh, images, fill=None):
         if not np.any(weight):
             continue
         color = np.column_stack([map_coordinates(rgba[:, :, c], [coords[:, 1], coords[:, 0]], order=1, mode="nearest") for c in range(3)])
+        if strict_mask:
+            # Premultiplied sampling: transparent background RGB cannot tint
+            # an observed vertex at the foreground boundary.
+            color = color / np.maximum(alpha[:, None], 1e-20)
         accumulated += srgb_to_linear(color) * weight[:, None]
         total += weight
         used_views.append(name)
