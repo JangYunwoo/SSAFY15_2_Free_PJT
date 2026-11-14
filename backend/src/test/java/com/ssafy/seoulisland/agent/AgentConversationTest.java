@@ -369,6 +369,28 @@ class AgentConversationTest {
         verify(interactions).cancelPending(u,s);
         assertThat(open(v,a)).as("another user can call the resident again").isNotNull();
     }
+    /** 4-2 (item 7): the 10-minute idle end runs through the scheduler; the 2-second keepalive alone does not keep it, a sentence does. */
+    @SuppressWarnings("unchecked")
+    @Test void cleanupEndsTenMinutesWithoutWordsOrStepsAndKeepaliveAloneDoesNotCountButASentenceDoes(){
+        var interactions=enabledInteractions();UUID s=open(u,a);var keep=new AgentConversation.Close(s);
+        var live=(Map<UUID,AgentConversation.Session>)org.springframework.test.util.ReflectionTestUtils.getField(service,"sessions");
+        var session=live.get(u);
+        service.cleanupDisconnected();
+        session.activeAt=System.currentTimeMillis()-AgentConversation.SAFETY_IDLE_END_MS+60_000;
+        service.turn(u,new AgentConversation.Turn(s,UUID.randomUUID(),"안녕"));
+        assertThat(System.currentTimeMillis()-session.activeAt).as("a sentence restarts the 10 minutes").isLessThan(30_000);
+        session.activeAt=System.currentTimeMillis()-AgentConversation.SAFETY_IDLE_END_MS+5_000;
+        service.keepalive(u,keep);
+        service.cleanupDisconnected();
+        verify(interactions,never()).cancelPending(any(),any());
+        session.activeAt=System.currentTimeMillis()-AgentConversation.SAFETY_IDLE_END_MS-1;
+        service.keepalive(u,keep);
+        assertThat(System.currentTimeMillis()-session.activeAt).as("keepalive is not talking or walking").isGreaterThanOrEqualTo(AgentConversation.SAFETY_IDLE_END_MS);
+        service.cleanupDisconnected();
+        verify(interactions).cancelPending(u,s);
+        assertThatThrownBy(()->service.keepalive(u,keep)).hasMessageContaining("다시 선택");
+        assertThat(open(v,a)).as("another user can call the resident again").isNotNull();
+    }
     @Test void aHomeVisitedTogetherCarriesTheConversationInAndOutThenCallsTheResidentAgain(){
         var interactions=enabledInteractions();UUID s=open(u,a),space=UUID.randomUUID();String room="space:"+space;
         when(visits.present(any(),eq(space))).thenReturn(true);
