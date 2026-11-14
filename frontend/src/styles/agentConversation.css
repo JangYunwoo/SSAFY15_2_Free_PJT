@@ -1,4 +1,2 @@
-﻿#chatBox .chat-agent-status{padding:8px 12px;border-radius:12px;background:#fffaf0;color:#243d33;font-size:13px;overflow-wrap:anywhere}
-#chatBox .chat-agent-status p{margin:4px 0}
-#chatBox .chat-agent-status button{margin-left:8px;padding:4px 8px;border:1px solid #a8c2b0;border-radius:8px;background:#e5f0e5;color:#244d35;cursor:pointer;font:inherit}
-#chatBox .chat-agent-status button:disabled{opacity:.5;cursor:default}
+﻿/* "입력 중…": the agent is answering. Lighter than a real line so it never reads as something said. */
+#chatBox .chat-log li.chat-typing .chat-say{opacity:.65;font-style:italic}
