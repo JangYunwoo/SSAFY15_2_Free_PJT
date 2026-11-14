@@ -79,6 +79,7 @@ export default function DrawnVehicleCustomizer({ model, onDone, doneLabel = null
 
   const pick = useCallback((p) => {
     if (p.side === 'edge') { setTarget('edge'); setTab('color'); return; }
+    if (p.side === 'region') { if (Number.isInteger(p.region)) { setTarget(p.region); setTab('color'); } return; }   // 앞+옆 몸 (지붕 포함 · twoViewRegionAt)
     if (p.side === 'slot') { const id = p.slot === 'secondary' ? model.slots.secondary : model.slots.body; if (id !== null) { setTarget(id); setTab('color'); } return; }
     const { width: w, height: h } = model.paint;
     const labels = p.side === 'back' ? model.back.labels : model.paint.labels;   // 뒤 장은 작은 무늬를 지운 지도
