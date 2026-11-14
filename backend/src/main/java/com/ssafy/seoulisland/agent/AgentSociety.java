@@ -41,19 +41,21 @@ public class AgentSociety {
 
     private final JdbcClient db;
     private final AgentAccounts accounts;
+    private final AgentAcquaintance acquaintance;
     private final long dailyEarnCap;
     private final long weeklyEarnCap;
     private final long dailySpendCap;
     private final int dailyBigPurchases;
     private Clock clock = Clock.systemUTC();
 
-    public AgentSociety(JdbcClient db, AgentAccounts accounts,
+    public AgentSociety(JdbcClient db, AgentAccounts accounts, AgentAcquaintance acquaintance,
             @Value("${app.agents.economy.daily-earn-cap:12000}") long dailyEarnCap,
             @Value("${app.agents.economy.weekly-earn-cap:50000}") long weeklyEarnCap,
             @Value("${app.agents.economy.daily-spend-cap:30000}") long dailySpendCap,
             @Value("${app.agents.economy.daily-big-purchases:1}") int dailyBigPurchases) {
         this.db = db;
         this.accounts = accounts;
+        this.acquaintance = acquaintance;
         this.dailyEarnCap = dailyEarnCap;
         this.weeklyEarnCap = weeklyEarnCap;
         this.dailySpendCap = dailySpendCap;
@@ -112,10 +114,8 @@ public class AgentSociety {
                 SELECT outcome, count(*) FROM agent_interactions
                 WHERE agent_id=? AND other_id=? AND kind='promise' AND created_at>=? AND outcome IS NOT NULL GROUP BY outcome
                 """).params(agentId, other, since).query((rs, i) -> promiseOutcomes.put(rs.getString(1), rs.getLong(2))).list();
-        boolean friend = db.sql("""
-                SELECT EXISTS(SELECT 1 FROM friendships WHERE status='ACCEPTED'
-                  AND ((requester_id=? AND addressee_id=?) OR (requester_id=? AND addressee_id=?)))
-                """).params(agentId, other, other, agentId).query(Boolean.class).single();
+        // 사람은 친구 목록, AI끼리는 같이 논 기록("아는 사이")이 friend 단계
+        boolean friend = acquaintance.close(agentId, other, clock.instant());
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("otherId", other);
         out.put("nickname", db.sql("SELECT nickname FROM players WHERE id=?").param(other).query(String.class).optional().orElse(null));

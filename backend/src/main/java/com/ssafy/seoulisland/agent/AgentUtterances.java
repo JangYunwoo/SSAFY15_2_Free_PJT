@@ -62,8 +62,10 @@ public class AgentUtterances {
     private final AgentAiGate gate;
     private final JsonMapper json;
     private Clock clock = Clock.systemUTC();
+    private final AgentAcquaintance acquaintance;
 
-    public AgentUtterances(JdbcClient db, AgentAccounts accounts, NpcThinkBridge brain, AgentAiGate gate, JsonMapper json) {
+    public AgentUtterances(JdbcClient db, AgentAccounts accounts, NpcThinkBridge brain, AgentAiGate gate, JsonMapper json, AgentAcquaintance acquaintance) {
+        this.acquaintance = acquaintance;
         this.db = db;
         this.accounts = accounts;
         this.brain = brain;
@@ -244,9 +246,7 @@ public class AgentUtterances {
                 """).params(agentId, counterpart, Timestamp.from(now.minus(Duration.ofMinutes(2)))).query(Long.class).single();
         Random rng = new Random(req.seed() != null ? req.seed() : (messageId == null ? now.toEpochMilli() : messageId.hashCode()));
         String style = req.speechStyle() != null && STYLES.contains(req.speechStyle()) ? req.speechStyle() : "casual";
-        boolean friend = counterpart != null && db.sql("""
-                SELECT EXISTS(SELECT 1 FROM friendships WHERE status='ACCEPTED' AND ((requester_id=? AND addressee_id=?) OR (requester_id=? AND addressee_id=?)))
-                """).params(agentId, counterpart, counterpart, agentId).query(Boolean.class).single();
+        boolean friend = counterpart != null && acquaintance.close(agentId, counterpart, now); // AI끼리는 아는 사이
         String relation = relationOf(friend, state == null ? 0 : ((Number) state.get("turns")).longValue());
 
         Map<String, Object> out = new LinkedHashMap<>();

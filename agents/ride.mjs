@@ -1,4 +1,5 @@
-// 가까운 친구 에이전트가 차로 출발하면, 쉬고 있던 에이전트가 가끔 동승을 요청한다.
+// 가까운 아는 사이(같이 논 기록이 있는) 에이전트가 차로 출발하면, 쉬고 있던 에이전트가 가끔 동승을 요청한다.
+// AI끼리는 친구 목록을 쓰지 않는다 (3묶음 13-a): member.knows(운전자 이름)가 false 면 요청하지 않는다.
 const ASK_NEAR = 5.5;
 const RETRY_MS = 60_000;
 
@@ -20,7 +21,7 @@ export class Rides {
     const from = driver.pos();
     // 운전 중이면 0.1초마다 부른다: 목록을 만들지 않고 세기만 → 65% 는 여기서 끝 → 고를 때만 한 번 더 (판정 · 고르는 사람 · 난수 사용은 예전과 같음)
     const fits = (name, member) => {
-      if (name === driverName || !member.free()) return false;
+      if (name === driverName || !member.free() || member.knows?.(driverName) === false) return false;
       const p = member.pos();
       return Math.hypot(p.x - from.x, p.z - from.z) <= ASK_NEAR;
     };

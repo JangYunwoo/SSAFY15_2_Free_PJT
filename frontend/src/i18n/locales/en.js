@@ -4553,7 +4553,7 @@ export default Object.freeze({
   miniStairsRelayInviteSelected: "Invite the three selected friends",
   chatFriendPlaceholder: "Message to {name}",
   vehicleSeatEdit: "Edit seating",
-  chatFriendName: "Friend",
+  agentChatFallbackName: "Resident",
   chatTyping: "Typing…",
   casinoFriendsMode: "WITH FRIENDS",
 });

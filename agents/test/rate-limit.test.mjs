@@ -421,10 +421,11 @@ test('실행기: 로그인 흐름 · 세션 확인 · 오류 대기가 요청 �
   assert.match(RUNNER, /sleep\(Math\.max\(backoff, Number\.isFinite\(err\?\.retryAfterMs\) \? err\.retryAfterMs : 0\)\)/, '로그인 429 대기시간 이전 재로그인 없음');
 });
 
-test('실행기: 친구 신청은 한 번 확인에 한 명 · 429 는 다음 확인 때 · 끝난 4xx 는 다시 안 보냄', () => {
+test('실행기: AI 는 AI 에게 친구 신청을 보내지 않고, AI 가 보낸 신청은 받지 않는다 (사람 신청만 수락)', () => {
   const loop = RUNNER.slice(RUNNER.indexOf('async friendsLoop()'), RUNNER.indexOf('async messagesLoop()'));
-  assert.match(loop, /friends\/requests'[\s\S]*?\[400, 404, 409, 422\]\.includes\(request\.status\)\)\) this\.agentFriendRequests\.add\(nickname\);\s*break;/,
-    '한 명 보내고 멈춘다 · 429 · 세션 오류 · 5xx 는 다시 보낼 목록에 남긴다');
+  assert.doesNotMatch(loop, /friends\/requests/, 'AI 끼리 친구 신청을 보내지 않는다');
+  assert.match(loop, /for \(const f of r\.json\?\.incoming \?\? \[\]\) \{\s*if \(this\.agentNames\.has\(f\.nickname\)\) continue;/, 'AI 가 보낸 신청은 건너뛴다');
+  assert.match(loop, /friends\/\$\{id\}\/accept/, '사람이 보낸 신청은 그대로 수락');
 });
 
 test('실행기: 쓰기가 막힌 동안 · lease 만료 뒤에는 새 행동을 고르지 않고, 장소 보고는 1분 보고로 합친다', () => {

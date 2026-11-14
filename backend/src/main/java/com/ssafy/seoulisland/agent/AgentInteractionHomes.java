@@ -26,13 +26,15 @@ public class AgentInteractionHomes {
         this.rules=rules;
     }
     public record Resolution(Map<String,Object> home,String reply,String state,UUID owner) {}
-    static boolean phrase(String text){return text.strip().replaceAll("\\s+","").matches("(?:같이)?(?:내|우리|나의|네|너네|너희|너의)?집(?:으로|에)?(?:가자|갈래|들어가자|들어갈래|구경가자)?[.!?~]*");}
-    static boolean request(String text){return phrase(text) && text.matches(".*(?:가자|갈래)[.!?~]*$");}
+    /** Without spaces and a trailing laugh/punctuation ("우리 집 가자 ㅋㅋ", "우리 집으로 같이 가자!"). */
+    private static String compact(String text){return text.strip().replaceAll("\\s+","").replaceAll("[.,!?？~ㅋㅎ^♡♥ㅠㅜ]+$","");}
+    static boolean phrase(String text){return compact(text).matches("(?:같이|함께)?(?:내|우리|나의|네|너네|너희|너의)?집(?:으로|에)?(?:같이|함께|빨리|얼른|이제)?(?:가자|갈래|갈까|가요|ㄱ+|들어가자|들어갈래|구경가자|놀러가자|놀러갈래)?");}
+    static boolean request(String text){return phrase(text) && compact(text).matches(".*(?:가자|갈래|갈까|가요|ㄱ)$");}
     record Candidate(UUID property,UUID space,UUID owner,String name,String parcel,Double x,Double z,Integer rot,int level,long revision){}
     Resolution resolve(UUID user,UUID agent,String text,UUID hint){
         String t=text.replaceAll("[\\s.!?~]","");UUID owner=hint;
-        if(t.matches("(?:같이)?(?:내|우리|나의)집.*"))owner=user;
-        else if(t.matches("(?:같이)?(?:네|너네|너희|너의)집.*"))owner=agent;
+        if(t.matches("(?:같이|함께)?(?:내|우리|나의)집.*"))owner=user;
+        else if(t.matches("(?:같이|함께)?(?:네|너네|너희|너의)집.*"))owner=agent;
         if(owner==null)return new Resolution(null,"누구 집으로 갈까요?","NEEDS_CONFIRMATION",null);
         if(!Set.of(user,agent).contains(owner))throw new ApiProblem(400,"INVALID_TARGET","집 주인을 다시 확인해 주세요.");
         var candidates=db.sql("""
@@ -101,7 +103,8 @@ public class AgentInteractionHomes {
             return transitionExpired(meta,now)?"ENTRY_FAILED":null;
         }
         if((!u.place().equals("world")&&!u.place().equals(room)) || (!a.place().equals("world")&&!a.place().equals(room)))return "SPACE_CHANGED";
-        if(u.place().equals("world") && a.place().equals("world")){meta.remove("homeTransitionAt");return Math.hypot(u.x()-a.x(),u.z()-a.z())>80?"TOO_FAR":null;}
+        // Both outside: no distance limit (a far resident walks to the user first, like following).
+        if(u.place().equals("world") && a.place().equals("world")){meta.remove("homeTransitionAt");return null;}
         if(u.place().equals(room) && a.place().equals(room))return visits.present(user,UUID.fromString(h.get("spaceId").toString())) && ownRegistration(agent,meta)?null:"PERMISSION_CHANGED";
         if(u.place().equals(room) && a.place().equals("world") && !Boolean.TRUE.equals(meta.get("homeEntered"))){
             return transitionExpired(meta,now)?"ENTRY_FAILED":null;

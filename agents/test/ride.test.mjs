@@ -24,3 +24,14 @@ test('멀리 있거나 운전 중이 아니면 동승 요청하지 않는다', (
   rides.register('B', { free: () => true, pos: () => ({ x: 20, z: 20 }), residentId: () => 'a', ask: () => assert.fail() });
   assert.equal(rides.tick('A'), false);
 });
+
+test('AI끼리 동승은 아는 사이만: 모르는 AI 차에는 요청하지 않고, 아는 AI 차에는 요청한다 (친구 목록 아님)', () => {
+  const asked = [];
+  const rides = new Rides({ rng: () => 0, now: () => 1000 });
+  rides.register('운전자', { driving: () => true, free: () => false, pos: () => ({ x: 0, z: 0 }) });
+  rides.register('모르는AI', { free: () => true, pos: () => ({ x: 1, z: 1 }), knows: () => false, residentId: () => 'x', ask: () => assert.fail('모르는 사이') });
+  assert.equal(rides.tick('운전자'), false);
+  rides.register('아는AI', { free: () => true, pos: () => ({ x: 2, z: 1 }), knows: (name) => name === '운전자', residentId: () => 'driver-id', ask: (id) => asked.push(id) });
+  assert.equal(rides.tick('운전자'), true);
+  assert.deepEqual(asked, ['driver-id']);
+});

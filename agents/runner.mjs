@@ -158,7 +158,6 @@ class Agent {
     this.away = false; this.awayUntil = 0;
     this.nextAwayAt = Date.now() + rand(this.habits.awayEveryMin, this.habits.awayEveryMin * 2) * MIN;
     this.accepts = new Map(); // 친구 신청한 사람 playerId → 수락할 시각
-    this.agentFriendRequests = new Set();
     this.dmSeen = new Map();
     this.operators = new Set(config.operators ?? []);
     // 돈 · 보상 요청의 멱등 키: 같은 일은 같은 키(opts.key), 결과를 모르고 끝난 같은 요청은 그 키를 다시 쓴다 (core/idempotency.mjs)
@@ -375,6 +374,8 @@ class Agent {
       free: () => this.online && !this.riding && !this.life.busy && !this.wander.path && this.wander.place === 'world',
       pos: () => ({ x: this.wander.x, z: this.wander.z }),
       residentId: (name) => [...this.chat.people].find(([, value]) => value === name)?.[0],
+      // AI끼리 동승은 아는 사이(같이 논 기록)만 — 서버도 같은 기준이라 모르는 AI 차에는 헛요청을 보내지 않는다
+      knows: (name) => this.relations.stageOf(name) !== 'stranger',
       ask: (to) => this.ws?.readyState === WebSocket.OPEN && this.ws.send(JSON.stringify({ t: 'ride.ask', to })),
     });
     // 목표 관리자 (6단계): 꿈 → 장기 · 중기 · 단기 목표, 서버가 원장으로 완료 판정
@@ -675,24 +676,20 @@ class Agent {
     }
   }
 
-  /** 친구 신청: 15~25초마다 목록을 보고, 운영자(config.json operators)는 바로 · 다른 사람은 성격만큼 뜸 들인 뒤 수락 */
+  /**
+   * 친구 신청: 15~25초마다 받은 신청 목록을 보고, 운영자(config.json operators)는 바로 · 다른 사람은 성격만큼 뜸 들인 뒤 수락.
+   * AI 는 사람하고만 친구가 된다 (3묶음 13-a): AI 에게 신청을 보내지 않고, AI 가 보낸 신청은 받지 않는다 (서버도 막음).
+   * AI끼리의 차 동승 · 말투 · 관계는 같이 논 기록("아는 사이")으로 정해진다.
+   */
   async friendsLoop() {
     await sleep(rand(5, 15) * 1000 / SPEEDUP);
     while (!this.stopped) {
       try {
         if (this.csrf) {
-          // 2026-11-11 부하 실험: 시작하자마자 모든 시민에게 한꺼번에 신청해 계정 쓰기 제한(60회/분)을 혼자 다 썼다.
-          // 사람처럼 한 번 확인에 한 명만 신청한다. 끝난 답(성공 · 400 · 404 · 409 · 422)만 목록에서 빼고,
-          // 429 · 401/403(세션) · 5xx · 네트워크는 다음 확인 때 다시
-          for (const nickname of this.agentNames) {
-            if (nickname === this.who || this.agentFriendRequests.has(nickname)) continue;
-            const request = await this.http('POST', '/api/v1/me/friends/requests', { nickname }).catch(() => null);
-            if (request && (request.ok || [400, 404, 409, 422].includes(request.status))) this.agentFriendRequests.add(nickname);
-            break;
-          }
           const r = await this.http('GET', '/api/v1/me/friends');
           const now = Date.now();
           for (const f of r.json?.incoming ?? []) {
+            if (this.agentNames.has(f.nickname)) continue; // AI끼리는 친구가 되지 않음
             if (!this.accepts.has(f.playerId)) {
               const operator = this.operators.has(f.nickname);
               const at = operator ? now : now + rand(...this.habits.acceptDelayMin) * MIN;

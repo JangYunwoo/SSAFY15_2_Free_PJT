@@ -62,7 +62,7 @@ import { ITEMS, itemsOf } from '../data/catalog.js';
 import { market, onReviewed, edgeColor } from './market.js';
 import { IslandNet } from './net.js';
 import { wrapTs } from './netWire.js';
-import { RideAlong, friendCarNear, dropSpot, rideCamYaw, passengerSeat, SEAT_Y } from './rideAlong.js';
+import { RideAlong, friendCarNear, conversationRideIds, dropSpot, rideCamYaw, passengerSeat, SEAT_Y } from './rideAlong.js';
 import { bodyTop, hipOf, seatScale, sizeOf } from './driverSeat.js';
 import { PERSON_CLEAR, pickStandSpot, seatAway, slideStep } from './seatStand.js';
 import { applyLie, lieTransform } from './lieSeat.js';
@@ -3919,7 +3919,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     }
     // 운전 중인 친구 차 옆(4m): 타기 요청이 다른 상호작용보다 먼저
     if (!firstTut && !seaFishing.active && !taxi.riding && !car.driving && !ride.riding && !ride.asking && mode === 'world') {
-      const fc = friendCarNear(others.rideCandidates(), player.position, ride.friends);
+      const fc = friendCarNear(others.rideCandidates(), player.position, ride.friends, conversationRideIds(ui.get().agentConversation));
       if (fc) nearest = { x: fc.x, z: fc.z, label: `🚗 ${fc.name}님 차에 타기`, kind: 'askRide', id: fc.id, name: fc.name };
     }
     ui.set({ prompt: nearest && !homePlacing && !dialog && !subway && !cab ? nearest.label : null, driving: car.driving });

@@ -50,13 +50,20 @@ const SWAP_DENIED = {
 export const deniedText = (reason, name = '친구', swap = false) =>
   ((swap && SWAP_DENIED[reason]) || DENIED[reason] || DENIED.busy).replace('{name}', name);
 
+// 대화 중인 AI 주민이 나를 태우러 온 차 (ride_agent_driver 동행이 진행 중일 때만): 그 주민 id 를 담은 Set, 아니면 null
+export function conversationRideIds(conversation) {
+  const it = conversation?.interaction;
+  return conversation?.publicId && it?.mode === 'ride_agent_driver' && it.state === 'ACTIVE' ? new Set([conversation.publicId]) : null;
+}
+
 // 걷는 나(me) 옆 ASK_NEAR 안에서, 친구(friends: 닉네임 Set)가 운전 중인 차 중 가장 가까운 것 (자리가 찼는지는 서버가 full 로). 없으면 null
 // residents: [{ id, name, member, place, car: { x, z, h, d } | null, riding }] · riding: 그 주민이 남의 차에 타는 중
-export function friendCarNear(residents, me, friends) {
+// allowIds: 친구가 아니어도 탈 수 있는 차 (AI 주민과 대화로 "태워 줘" 한 그 AI 의 차, 주민 id) — 3묶음 7번
+export function friendCarNear(residents, me, friends, allowIds = null) {
   let best = null, bestD = ASK_NEAR;
   for (const r of residents) {
     const c = r.car;
-    if (!c?.d || r.place !== 'world' || r.riding || !r.member || !friends.has(r.member)) continue;
+    if (!c?.d || r.place !== 'world' || r.riding || !r.member || !(friends.has(r.member) || allowIds?.has(r.id))) continue;
     const d = Math.hypot(c.x - me.x, c.z - me.z);
     if (d <= bestD) { best = { id: r.id, name: r.name, x: c.x, z: c.z }; bestD = d; }
   }

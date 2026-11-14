@@ -20,6 +20,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ssafy.seoulisland.agent.AgentAccounts;
 import com.ssafy.seoulisland.booth.MarketBoothCatalog;
 import com.ssafy.seoulisland.farm.FarmInventory;
 import com.ssafy.seoulisland.island.Island;
@@ -61,6 +62,7 @@ public class SocialService {
     private final FarmInventory inventory;
     private final MarketBoothCatalog booths;
     private final CustomizationService looks;
+    private final AgentAccounts agents;
     private final Map<UUID, Long> lastSend = new ConcurrentHashMap<>();
     /** 친한 친구 점수의 하루 경계 */
     static final ZoneId BOND_ZONE = ZoneId.of("Asia/Seoul");
@@ -69,9 +71,16 @@ public class SocialService {
 
     public SocialService(JdbcClient db, Island island, ApplicationEventPublisher events, MailService mail,
                          BusinessOperations operations, FarmInventory inventory, MarketBoothCatalog booths,
-                         CustomizationService looks) {
+                         CustomizationService looks, AgentAccounts agents) {
         this.db = db; this.island = island; this.events = events; this.mail = mail;
         this.operations = operations; this.inventory = inventory; this.booths = booths; this.looks = looks;
+        this.agents = agents;
+    }
+
+    /** AI 주민끼리는 친구 신청 · 수락을 하지 않는다 (사람의 친구 칸을 채우지 않게). AI 는 사람하고만 친구가 된다 (3묶음 13-a) */
+    private void requireNotAgentPair(UUID me, UUID them) {
+        if (agents.isAgent(me) && agents.isAgent(them))
+            throw new ApiProblem(422, "AGENT_PAIR", "AI 주민끼리는 친구 신청을 하지 않아요.");
     }
 
     // --- 친구 -----------------------------------------------------------------
@@ -166,6 +175,7 @@ public class SocialService {
                 .orElseThrow(() -> new ApiProblem(404, "PLAYER_NOT_FOUND", "'" + name + "' 이름의 회원 주민이 없어요. 손님은 친구로 신청할 수 없어요."));
         UUID them = (UUID) other.get("id");
         if (them.equals(me)) throw new ApiProblem(422, "SELF_FRIEND", "나 자신은 친구로 신청할 수 없어요.");
+        requireNotAgentPair(me, them);
         Map<String, Object> friend = Map.of("playerId", them, "nickname", other.get("nickname"));
 
         var existing = pair(me, them);
@@ -199,6 +209,7 @@ public class SocialService {
     }
 
     private void accept(UUID me, UUID them, String myName) {
+        requireNotAgentPair(me, them);
         // 신청이 쌓일 때는 한도 안이었어도, 수락으로 친구가 한도를 넘지 않게 양쪽 다 본다
         if (links(me, true) >= MAX_FRIENDS) throw new ApiProblem(422, "FRIEND_LIMIT", "친구는 " + MAX_FRIENDS + "명까지예요.");
         if (links(them, true) >= MAX_FRIENDS) throw new ApiProblem(422, "FRIEND_LIMIT_OTHER", "상대의 친구 자리가 꽉 찼어요.");
