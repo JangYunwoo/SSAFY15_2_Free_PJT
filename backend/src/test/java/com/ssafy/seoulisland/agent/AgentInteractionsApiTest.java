@@ -436,6 +436,41 @@ class AgentInteractionsApiTest {
         userEnters(a,h);assertThat(report(a,id,"EXIT_HOME",1).body()).containsEntry("code","HOME_ENTRY_CHANGED");
         assertThat(jdbc.queryForObject("SELECT space_id FROM player_space_presence WHERE player_id=?",UUID.class,a.id())).isEqualTo(h.space());
     }
+    @Test void followGoesHomeTogetherAndTheConversationOutlivesTheVisitThenTheResidentFollowsAgain()throws Exception{
+        User u=create(false),a=create(true);ready(u,a);Home h=home(u,"같이 집",true);position(u,a,"world","world",124.5,119.7);
+        UUID id=pause(u,a);String s=session(u);report(a,id,"START",1);
+        var follow=say(u,s,"같이 가자");assertThat(follow.child("interaction")).containsEntry("id",id.toString()).containsEntry("mode","follow");
+        // "우리 집 가자" while following takes over the same body plan (no "이미 함께하는 일이 있어요").
+        var visit=say(u,s,"우리 집 가자");assertThat(visit.status()).as(visit.body().toString()).isEqualTo(200);
+        assertThat(visit.child("interaction")).containsEntry("id",id.toString()).containsEntry("mode","home");
+        assertThat(interactions.sharedPlaces(u.id(),a.id(),UUID.fromString(s))).containsExactlyInAnyOrder("world","space:"+h.space());
+        ApiClient.Res keepalive;
+        // The user walks in first: the conversation waits for the resident instead of ending.
+        userEnters(u,h);position(u,a,"space:"+h.space(),"world",124.5,119.7);
+        keepalive=post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s));assertThat(keepalive.status()).as(keepalive.body().toString()).isEqualTo(200);
+        assertThat(say(u,s,"들어와").body()).containsEntry("code","AGENT_MOVING");
+        assertThat(report(a,id,"ENTER_HOME",1).status()).isEqualTo(200);position(u,a,"space:"+h.space(),"space:"+h.space(),0,0);
+        keepalive=post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s));assertThat(keepalive.status()).as(keepalive.body().toString()).isEqualTo(200);
+        assertThat(say(u,s,"안녕").status()).isEqualTo(200);
+        // The user walks out: the visit ends, the conversation does not.
+        position(u,a,"world","space:"+h.space(),124.5,119.7);
+        assertThat(get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1").body()).containsEntry("reason","USER_LEFT").containsEntry("status","CANCELLED");
+        assertThat(post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s)).status()).isEqualTo(200);
+        assertThat(report(a,id,"EXIT_HOME",1).status()).isEqualTo(200);position(u,a,"world","world",124.5,119.7);
+        assertThat(report(a,id,"STOP",1).body()).containsEntry("stopped",true);
+        assertThat(post(a,"/api/v1/agent/heartbeat",Map.of("activity","explore","state","free","place","world","fencingToken",1)).status()).isEqualTo(200);
+        keepalive=post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s));assertThat(keepalive.status()).as(keepalive.body().toString()).isEqualTo(200);
+        // Outside again the same conversation calls the resident once more, so it follows the user (not the door).
+        assertThat(keepalive.child("interaction")).containsEntry("mode","conversation").containsEntry("state","PROPOSED");
+        assertThat(keepalive.child("interaction").get("id")).isNotEqualTo(id.toString());
+    }
+    @Test void anotherPlaceWithoutAVisitTogetherStillEndsTheConversation()throws Exception{
+        User u=create(false),a=create(true);ready(u,a);Home h=home(u,"혼자 집",true);position(u,a,"world","world",124.5,119.7);
+        pause(u,a);String s=session(u);
+        assertThat(interactions.sharedPlaces(u.id(),a.id(),UUID.fromString(s))).isEmpty();
+        userEnters(u,h);position(u,a,"space:"+h.space(),"world",124.5,119.7);
+        assertThat(post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s)).body()).containsEntry("code","AGENT_NOT_NEAR");
+    }
     @Test void revokedHomePermissionAndUserExitDoNotLeaveAnUncancelableVisit()throws Exception{
         User u=create(false),a=create(true);ready(u,a);Home h=home(u,"권한 집",true);position(u,a,"world","world",124.5,119.7);
         // Exercise permission/exit state, independently of host load and the separate network timeout tests.
