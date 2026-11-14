@@ -369,4 +369,41 @@ class AgentConversationTest {
         verify(interactions).cancelPending(u,s);
         assertThat(open(v,a)).as("another user can call the resident again").isNotNull();
     }
+    @Test void aHomeVisitedTogetherCarriesTheConversationInAndOutThenCallsTheResidentAgain(){
+        var interactions=enabledInteractions();UUID s=open(u,a),space=UUID.randomUUID();String room="space:"+space;
+        when(visits.present(any(),eq(space))).thenReturn(true);
+        when(interactions.sharedPlaces(u,a,s)).thenReturn(Set.of("world",room));
+        Map<String,Object> visit=Map.of("id",UUID.randomUUID(),"status","ACTIVE","mode","home","stopped",false);
+        when(interactions.current(u,a)).thenReturn(visit);
+        var keep=new AgentConversation.Close(s);
+        // The user walks in first: the conversation waits for the resident, and words wait a moment.
+        present.set(List.of(resident(u,"다영",room,0,"u1"),resident(a,"신일","world",2,"a1")));
+        assertThat(service.keepalive(u,keep)).containsEntry("sessionId",s).containsEntry("interaction",visit);
+        assertThatThrownBy(()->service.turn(u,new AgentConversation.Turn(s,UUID.randomUUID(),"들어와"))).hasMessageContaining("이동하는 중");
+        // Both inside: they keep talking in the home.
+        present.set(List.of(resident(u,"다영",room,0,"u1"),resident(a,"신일",room,2,"a1")));
+        assertThat(service.keepalive(u,keep)).containsEntry("interaction",visit);
+        assertThat(service.turn(u,new AgentConversation.Turn(s,UUID.randomUUID(),"안녕"))).doesNotContainKey("ended");
+        // The user walks out first, then the resident: the conversation goes on and calls the resident to follow again.
+        present.set(List.of(resident(u,"다영","world",0,"u1"),resident(a,"신일",room,2,"a1")));
+        assertThat(service.keepalive(u,keep)).containsEntry("sessionId",s);
+        when(interactions.current(u,a)).thenReturn(Map.of("status","CANCELLED","mode","home","stopped",true,"reason","USER_LEFT"));
+        when(interactions.pause(any(),any(),any(),any(),any(),any())).thenThrow(new com.ssafy.seoulisland.mvp.ApiProblem(409,"RUNNER_UNAVAILABLE","지금은 함께 움직이기 어려워요."))
+                .thenReturn(Map.of("id",UUID.randomUUID(),"status","PROPOSED","mode","conversation"));
+        present.set(List.of(resident(u,"다영","world",0,"u1"),resident(a,"신일","world",2,"a1")));
+        assertThat(service.keepalive(u,keep)).as("still leaving the home: retried quietly").doesNotContainKey("pauseError");
+        assertThat(service.keepalive(u,keep).get("interaction").toString()).contains("mode=conversation","status=PROPOSED");
+        verify(interactions,atLeast(2)).pause(eq(u),eq(a),eq(s),any(),any(),any());
+        verify(interactions,never()).cancelPending(any(),any());
+    }
+    @Test void withoutAHomeVisitTogetherAnotherPlaceStillEndsTheConversation(){
+        var interactions=enabledInteractions();UUID s=open(u,a),space=UUID.randomUUID();String room="space:"+space;
+        when(visits.present(any(),eq(space))).thenReturn(true);
+        when(interactions.sharedPlaces(u,a,s)).thenReturn(Set.of());
+        present.set(List.of(resident(u,"다영",room,0,"u1"),resident(a,"신일","world",2,"a1")));
+        assertThatThrownBy(()->service.keepalive(u,new AgentConversation.Close(s))).hasMessageContaining("가까운 같은 공간");
+        assertThatThrownBy(()->service.turn(u,new AgentConversation.Turn(s,UUID.randomUUID(),"안녕"))).hasMessageContaining("가까운 같은 공간");
+        present.set(List.of(resident(u,"다영",room,0,"u1"),resident(a,"신일",room,2,"a1")));
+        assertThatThrownBy(()->service.keepalive(u,new AgentConversation.Close(s))).hasMessageContaining("다시 선택");
+    }
 }

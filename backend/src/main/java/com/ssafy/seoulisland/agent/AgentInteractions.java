@@ -209,7 +209,7 @@ public class AgentInteractions {
     private Map<String,Object> proposeInternal(UUID user,UUID agent,UUID session,UUID request,ConversationResident u,ConversationResident a,Map<String,Object> destination,String vehicleRole,Map<String,Object> home,boolean conversation,Runnable authorize){
         requireEnabled();agentLock(agent);authorize.run();
         // A resident this user already called stays with them through a shift change; the roster applies after the goodbye.
-        boolean called=!conversation && db.sql("SELECT EXISTS(SELECT 1 FROM agent_social_plans WHERE creator_player_id=? AND interaction->>'agentId'=? AND interaction->>'sessionId'=? AND interaction->>'mode'='conversation' AND status IN ('PROPOSED','ACCEPTED','MEETING','ACTIVE'))")
+        boolean called=!conversation && db.sql("SELECT EXISTS(SELECT 1 FROM agent_social_plans WHERE creator_player_id=? AND interaction->>'agentId'=? AND interaction->>'sessionId'=? AND interaction->>'mode' IN ('conversation','follow') AND status IN ('PROPOSED','ACCEPTED','MEETING','ACTIVE'))")
                 .params(user,agent.toString(),session.toString()).query(Boolean.class).single();
         if(accounts.isAgent(user) || !available(agent,conversation || called))throw problem(409,"RUNNER_UNAVAILABLE","지금은 함께 움직이기 어려워요.");
         UUID correlation=UUID.nameUUIDFromBytes(("interaction:"+user+":"+session+":"+request).getBytes(StandardCharsets.UTF_8));
@@ -219,7 +219,8 @@ public class AgentInteractions {
                 .param(agent.toString()).query(UUID.class).list();
         Row handoff=null;
         for(UUID id:open){Row existing=check(row(id,true));
-            if(!conversation && conversationMode(existing) && OPEN.contains(existing.status()) && existing.user().equals(user) && session.toString().equals(existing.meta().get("sessionId"))){handoff=existing;continue;}
+            // The call (or "같이 가자" after it) hands its plan over to the next thing done together, e.g. "우리 집 가자".
+            if(!conversation && (conversationMode(existing) || followMode(existing) && home!=null) && OPEN.contains(existing.status()) && existing.user().equals(user) && session.toString().equals(existing.meta().get("sessionId"))){handoff=existing;continue;}
             if(OPEN.contains(existing.status()) || !Boolean.TRUE.equals(existing.meta().get("stopped")))throw problem(409,"INTERACTION_BUSY","이미 함께하는 일이 있어요. 먼저 그 일을 마쳐요.");}
         long fence=token(agent);
         boolean observed=db.sql("""
@@ -252,6 +253,17 @@ public class AgentInteractions {
                 .params(user,Timestamp.from(clock.instant().plusSeconds(900)),correlation,json.writeValueAsString(meta)).query(UUID.class).single();
         db.sql("INSERT INTO agent_social_plan_members(plan_id,player_id,role,response) VALUES (?,?,'host','ACCEPTED'),(?,?,'guest','PENDING')").params(id,user,id,agent).update();
         wake(agent,id);return view(row(id,false),!turns.relation(agent,user,false).tone().equals("casual"));
+    }
+    /**
+     * Places a conversation may move between: the world and every home visited together in it.
+     * Entering that home with the user and walking out again keeps the conversation (and the follow after it).
+     */
+    public Set<String> sharedPlaces(UUID user,UUID agent,UUID session){
+        Set<String> places=new LinkedHashSet<>();
+        db.sql("SELECT interaction->'home'->>'spaceId' FROM agent_social_plans WHERE creator_player_id=? AND interaction->>'agentId'=? AND interaction->>'sessionId'=? AND interaction->>'mode'='home'")
+                .params(user,agent.toString(),session.toString()).query(String.class).list().stream().filter(Objects::nonNull).forEach(space->places.add("space:"+space));
+        if(!places.isEmpty())places.add("world");
+        return places;
     }
     @Transactional
     public void cancelPending(UUID user,UUID session){

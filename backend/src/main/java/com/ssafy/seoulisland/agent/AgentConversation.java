@@ -71,6 +71,10 @@ public class AgentConversation {
         boolean homeQuestion;
         UUID homeOwner;
         long questionAt;
+        /** Home visit: when the user and the resident stopped being in one place (one already inside / outside), 0 when together. */
+        long apartSince;
+        /** When the conversation came out of a visited home with the user (the resident's call may briefly be unavailable then). */
+        long homeLeftAt;
         List<String> recent=new ArrayList<>();
         LinkedHashMap<UUID,Map<String,Object>> replies=new LinkedHashMap<>();
         Set<UUID> processed=new HashSet<>();
@@ -210,10 +214,15 @@ public class AgentConversation {
     public Map<String,Object> keepalive(UUID me,Close request){
         Session s; synchronized(this){s=sessions.get(me);}
         if(s==null || request==null || !s.id.equals(request.sessionId()))throw fail(409,"SESSION_EXPIRED","대화 상대를 다시 선택해 주세요.");
-        current(me,s,validate(me,s.agent));
+        var together=together(me,s);
         synchronized(this){s.touched=System.currentTimeMillis();}
-        if(interactions.enabled())interactions.touchConversation(me,s.agent,s.id,()->current(me,s,validate(me,s.agent)));
         Map<String,Object> result=new LinkedHashMap<>();result.put("sessionId",s.id);
+        if(together==null){
+            // One of them already went into (or out of) the home: the conversation waits for the other a moment.
+            if(interactions.enabled()){var action=interactions.current(me,s.agent);if(action!=null)result.put("interaction",action);}
+            return result;
+        }
+        if(interactions.enabled())interactions.touchConversation(me,s.agent,s.id,()->current(me,s,validate(me,s.agent)));
         if(interactions.enabled()){
             var action=interactions.current(me,s.agent);
             if(action!=null && !(Boolean.TRUE.equals(action.get("stopped")) && Set.of("CANCELLED","DONE","DECLINED").contains(action.get("status")))){
@@ -224,9 +233,59 @@ public class AgentConversation {
             else try {
                 var pair=validate(me,s.agent);
                 result.put("interaction",interactions.pause(me,s.agent,s.id,pair[0],pair[1],()->current(me,s,validate(me,s.agent))));
-            } catch(ApiProblem unavailable){result.put("pauseError",unavailable.getMessage());}
+            } catch(ApiProblem unavailable){
+                // Right after walking out of a home the resident is still leaving it: call again on the next keepalive without a notice.
+                boolean leavingHome;synchronized(this){leavingHome=s.homeLeftAt>0 && System.currentTimeMillis()-s.homeLeftAt<HOME_REJOIN_QUIET_MS;}
+                if(!leavingHome)result.put("pauseError",unavailable.getMessage());
+            }
         }
         return result;
+    }
+    /** A home visit may leave the user and the resident in different places this long (one walks in or out first). */
+    static final long HOME_TRANSIT_MS=60_000;
+    /** After coming out of a home together, a failed re-call is retried quietly this long. */
+    static final long HOME_REJOIN_QUIET_MS=30_000;
+    /**
+     * validate + current for a turn or keepalive. A home visited together in this conversation carries the conversation
+     * between the world and that home: once both stand in the same one of those places the session moves there,
+     * and while one of them is still on the way in or out (null, at most HOME_TRANSIT_MS) the conversation waits instead of ending.
+     */
+    private ConversationResident[] together(UUID me,Session s){
+        ConversationResident[] pair;
+        try{pair=validate(me,s.agent);}
+        catch(ApiProblem apart){
+            if(!"AGENT_NOT_NEAR".equals(apart.code()) || !inTransit(me,s))throw apart;
+            return null;
+        }
+        String place;synchronized(this){place=s.place;}
+        if(!place.equals(pair[0].place()) && interactions.enabled()){
+            var shared=interactions.sharedPlaces(me,s.agent,s.id);
+            if(shared.contains(place) && shared.contains(pair[0].place()))synchronized(this){
+                if(sessions.get(me)==s && s.place.equals(place)){
+                    s.place=pair[0].place();
+                    if(place.startsWith("space:") && "world".equals(s.place))s.homeLeftAt=System.currentTimeMillis();
+                    log.info("agent.conversation session={} target={} moved={}→{} (home visit)",s.id,s.agent,place,s.place);
+                }
+            }
+        }
+        current(me,s,pair);
+        synchronized(this){s.apartSince=0;}
+        return pair;
+    }
+    private boolean inTransit(UUID me,Session s){
+        if(!interactions.enabled())return false;
+        var live=island.conversationResidents();
+        var u=live.stream().filter(r->r.playerId().equals(me) && r.connection().equals(s.userConnection)).findFirst().orElse(null);
+        var a=live.stream().filter(r->r.playerId().equals(s.agent) && r.connection().equals(s.agentConnection)).findFirst().orElse(null);
+        if(u==null || a==null)return false;
+        var shared=interactions.sharedPlaces(me,s.agent,s.id);
+        if(!shared.contains(u.place()) || !shared.contains(a.place()))return false;
+        long now=System.currentTimeMillis();
+        synchronized(this){
+            if(sessions.get(me)!=s || !shared.contains(s.place))return false;
+            if(s.apartSince==0)s.apartSince=now;
+            return now-s.apartSince<=HOME_TRANSIT_MS;
+        }
     }
     synchronized boolean pendingCurrent(UUID user,UUID session,UUID agent){
         Session s=sessions.get(user);return s!=null && s.id.equals(session) && s.agent.equals(agent) && System.currentTimeMillis()-s.touched<TTL;
@@ -245,7 +304,8 @@ public class AgentConversation {
         if(request.requestId()==null || request.text()==null || request.text().isBlank() || request.text().length()>300)
             throw fail(400,"INVALID_REQUEST","말은 1~300자로 입력해 주세요.");
         String text=Island.cleanConversationText(request.text());
-        var pair=validate(me,s.agent);current(me,s,pair);
+        var pair=together(me,s);
+        if(pair==null)throw fail(409,"AGENT_MOVING","같이 이동하는 중이에요. 잠깐 뒤에 말해 주세요.");
         String body=AgentConversationIntent.withoutVocative(text,pair[1].name());
         UUID requestId=request.requestId();
         CompletableFuture<Map<String,Object>> work;
