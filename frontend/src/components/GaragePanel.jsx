@@ -18,7 +18,8 @@ import ShowroomTutorial from './ShowroomTutorial.jsx';
 import { markTutorialSeen, shouldShowTutorial } from '../vehicle/showroomTutorial.js';
 import { createCreationOptions, flowOn } from '../vehicle/creationFlow.js';
 import { gaEvent } from '../lib/ga.js';
-import { AiConfirm, AiFailure, AiProgress, AiResult } from './AiGenerationView.jsx';
+import { AiFailure, AiProgress, AiResult } from './AiGenerationView.jsx';
+import GameInputConfirm from './GameInputConfirm.jsx';
 import { AiModeBar, AiModePicker, AiPhotoSlot, AiPhotoTips } from './AiModePicker.jsx';
 import { currentMode, isPhotoMode, isV2Mode, requestMode, v2On } from '../vehicle/generationModes.js';
 import { singleFlight } from '../vehicle/singleFlight.js';
@@ -246,8 +247,8 @@ export default function GaragePanel({ engine }) {
       garageJob.fail(g, e?.code === 'INSUFFICIENT_COIN' ? t('garageInsufficientCoin') : t('garageGenericError'));
     }
   });
-  function confirmAi() {
-    const ask = aiAsk;
+  function confirmAi(selectedDrawings) {
+    const ask = aiAsk && { ...aiAsk, drawings: Array.isArray(selectedDrawings) ? selectedDrawings : aiAsk.drawings };
     if (!ask) return;
     if (lastAiUrl) URL.revokeObjectURL(lastAiUrl);
     // 확인창의 URL은 effect가 회수한다. 결과 비교용은 수명을 따로 둔다.
@@ -390,8 +391,8 @@ export default function GaragePanel({ engine }) {
               </div>
             )}
             {!jobOn && aiAsk && (
-              <AiConfirm preview={aiAsk.url} sidePreview={aiAsk.sideUrl} cost={opts.ai?.costCoins ?? 0} seconds={opts.ai?.estimatedSeconds} coins={coins}
-                mode={aiAsk.mode} onCancel={cancelAsk} onConfirm={confirmAi} />
+              <GameInputConfirm ask={aiAsk} cost={opts.ai?.costCoins ?? 0} seconds={opts.ai?.estimatedSeconds} coins={coins}
+                onCancel={cancelAsk} onConfirm={confirmAi} />
             )}
             {!jobOn && (
               <div className={`garage-draw-boards${cells.length > 1 ? ' two' : ''}${aiAsk || picking ? ' hidden' : ''}`}><div className="garage-draw-cells">

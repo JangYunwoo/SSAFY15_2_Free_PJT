@@ -122,12 +122,12 @@ class UnsupportedMode(Exception):
 
 
 #: Which pipeline each generation mode runs (AI 자동차 2단계). Every mode still
-#: goes through the one configured provider (Hunyuan in production); a later
-#: stage swaps in per-mode models here. Keep in step with
+#: uses the configured shape provider; GAME_DESIGN has a free-form cleanup
+#: and normalization policy. Keep in step with
 #: `backend.GENERATION_MODES`.
 MODE_PIPELINE: dict[str, str] = {
     "LEGACY": "shared",
-    "GAME_DESIGN": "shared",
+    "GAME_DESIGN": "game-input-v1",
     "REALISTIC_PHOTO": "shared",
 }
 
@@ -244,6 +244,10 @@ class WorkerLoop:
         self._analysis_rejected_logged = False
         self._view_saliency: Any = None  # 앞 · 옆 판정용 분할기 (첫 두 장 작업에서 한 번 불러옴)
         self._view_saliency_loaded = False
+        self._game_input = None
+        if config.game_input_enabled:
+            from .game_input_runner import GameInputRunner
+            self._game_input = GameInputRunner(config)
 
     # ------------------------------------------------------------------ boot
 
@@ -279,6 +283,8 @@ class WorkerLoop:
         can bound the loop without faking the production path.
         """
         self._provider.load()
+        if self._game_input is not None:
+            self._game_input.load()
         LOGGER.info(
             "worker ready: id=%s provider=%s backend=%s secret=%s",
             self._config.worker_id,
@@ -294,6 +300,16 @@ class WorkerLoop:
             if max_polls is not None and polls >= max_polls:
                 break
             polls += 1
+            if self._game_input is not None:
+                try:
+                    if self._game_input.poll():
+                        processed += 1
+                        if max_jobs is not None and processed >= max_jobs:
+                            break
+                        continue
+                except (BackendUnavailable, BackendRejected, LeaseLost):
+                    # Independent feature: generation/analysis can keep polling.
+                    LOGGER.warning("game input correction backend unavailable")
             if self._analysis is not None:
                 analysis = self._poll_analysis()
                 if analysis == "ran":
@@ -419,7 +435,7 @@ class WorkerLoop:
         view_report = require_consistent(views, self._saliency_for(views))
         # 같은 입력 + 같은 설정 = 같은 제작 id · 같은 seed (다시 불러와도 같은 몸통).
         # 생성 모드는 넣지 않는다: 지금은 모든 모드가 같은 파이프라인이라 같은 입력이면 같은 몸통이어야 한다.
-        params = GenerationParams.from_config(self._config)
+        params = dataclasses.replace(GenerationParams.from_config(self._config), generation_mode=mode)
         build, seed = build_id((item.checksum for item in job.inputs), job.profile_code, params.as_metadata(), VIEW_CHECK_VERSION)
         if self._config.seed_per_input:
             params = dataclasses.replace(params, seed=seed)
@@ -445,22 +461,24 @@ class WorkerLoop:
 
         trace.enter("NORMALIZE")
         started = self._clock()
-        mesh, dimensions = normalize_vehicle(
-            generated.mesh,
-            self._config.target_car_length_m,
-            max_width_ratio=self._config.max_width_ratio,
-        )
+        if mode == "GAME_DESIGN":
+            mesh, dimensions = self._normalize_game(job, generated.mesh)
+        else:
+            mesh, dimensions = normalize_vehicle(
+                generated.mesh, self._config.target_car_length_m,
+                max_width_ratio=self._config.max_width_ratio,
+            )
         timings["normalizeSeconds"] = round(self._clock() - started, 3)
         heartbeat.beat("OPTIMIZING")
         heartbeat.check()
 
         trace.enter("CONVENTION_CHECK")
-        violations = assert_conventions(mesh, target_length_m=self._config.target_car_length_m)
+        violations = assert_conventions(mesh, target_length_m=dimensions.length_m if mode == "GAME_DESIGN" else self._config.target_car_length_m)
         if violations:
             raise MeshRejected("; ".join(violations))
         # 좌우 대칭: 모델 몸통은 _choose_body 에서 이미 걸렀다. 여기는 내보낼 몸통의 마지막 안전장치
         asymmetry = symmetry_error(mesh)
-        if asymmetry > MAX_ASYMMETRY:
+        if mode != "GAME_DESIGN" and asymmetry > MAX_ASYMMETRY:
             raise MeshRejected(f"body is not left/right symmetric (error {asymmetry:.3f} > {MAX_ASYMMETRY})")
         body_info["symmetryError"] = round(asymmetry, 4)
         body_info["viewCheck"] = view_report.as_metadata()
@@ -481,7 +499,7 @@ class WorkerLoop:
             vehicle_extras["appearance"] = appearance_extras()
         # A model body's wheels are fused into it: mark them so the game can swap in stable default wheels.
         # The template body already carries the default wheels, so it needs no mask.
-        zone = wheel_zone(mesh) if generated.body_source == "model" else None
+        zone = wheel_zone(mesh) if generated.body_source == "model" and mode != "GAME_DESIGN" else None
         if zone is not None:
             vehicle_extras["wheelMask"] = zone.as_extras()
         glb = export_color_glb(mesh, colors, extras={"seoulislandVehicle": vehicle_extras}, paint_weights=paint,
@@ -656,6 +674,19 @@ class WorkerLoop:
 
     # ---------------------------------------------------------- body/colour
 
+    def _normalize_game(self, job: ClaimedJob, mesh: Any) -> tuple[Any, Any]:
+        """Uniform fit to the existing technical envelope, never car proportions."""
+        result, size = normalize_vehicle(mesh, self._config.target_car_length_m, preserve_proportions=True)
+        bounds = resolve_limits((job.vehicle_template or {}).get("limitConfig"))["bounds"]
+        factor = 1.0
+        for key, extent in (("widthM", size.width_m), ("heightM", size.height_m), ("lengthM", size.length_m)):
+            maximum = (bounds.get(key) or {}).get("max")
+            if maximum is not None and extent > 0:
+                factor = min(factor, float(maximum) / extent)
+        if factor < 1:
+            result, size = normalize_vehicle(mesh, self._config.target_car_length_m * factor, preserve_proportions=True)
+        return result, size
+
     @staticmethod
     def _paint_weights(generated: GeneratedMesh, mesh: Any) -> Any:
         """Exact primary-paint weights, or None (no contract) for anything but the template car.
@@ -703,6 +734,9 @@ class WorkerLoop:
         self, job: ClaimedJob, generated: GeneratedMesh, drawing: Drawing | None, *, single_view: bool
     ) -> tuple[GeneratedMesh, dict[str, Any]]:
         """Keep a free-form mesh that reads as a car; otherwise switch to the template."""
+        if job.generation_mode == "GAME_DESIGN" and generated.body_source == "model":
+            return generated, {"bodySource": "model", "fallbackUsed": False,
+                               "qualityGate": {"skipped": "free-form-game-design"}}
         if generated.body_source == "template":
             return generated, {
                 "bodySource": "template",

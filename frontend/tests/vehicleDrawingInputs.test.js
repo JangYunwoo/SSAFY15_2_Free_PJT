@@ -12,6 +12,21 @@ import ko from '../src/i18n/locales/ko.js';
 const blob = name => new Blob([name], { type: 'image/png' });
 const board = (image, small = false) => ({ isEmpty: () => false, toBlob: async () => image, measure: () => ({ tooSmall: small }) });
 
+test('명시적으로 선택한 보정 파일은 재업로드 없이 생성 입력으로 전달하고 원본 선택은 원본을 유지한다', async () => {
+  let uploads=0;
+  for (const selected of ['original-file','corrected-file']) {
+    const result = await submitVehicleDrawings([{fileId:selected, viewRole:'FRONT', blob:blob('original')}], {
+      upload: async () => { uploads++; throw new Error('must not replace selected input'); },
+      create: async inputs => inputs,
+    });
+    assert.deepEqual(result,[{fileId:selected,viewRole:'FRONT'}]);
+  }
+  assert.equal(uploads,0);
+  await assert.rejects(submitVehicleDrawings([{fileId:'corrected-file',viewRole:'FRONT'}], {
+    isCurrent:()=>false, upload:async()=>{}, create:async()=>assert.fail('old account must not submit'),
+  }),{code:'SESSION_CHANGED'});
+});
+
 test('앞+옆은 각 판 또는 업로드에서 그림을 모으고 Worker의 정면·왼쪽을 바라보는 옆면으로 전달한다', async () => {
   const front = blob('front'), side = blob('side');
   for (const sources of [
@@ -93,7 +108,9 @@ test('확인창은 두 그림을 보여 주고 AI 실패 시 두 그림으로 �
   const panel = readFileSync(new URL('../src/components/GaragePanel.jsx', import.meta.url), 'utf8');
   const confirm = readFileSync(new URL('../src/components/AiGenerationView.jsx', import.meta.url), 'utf8');
   assert.match(panel, /captureVehicleDrawings\(view, \{ board, upload, sideBoard, sideUpload, photoOnly: photo \}\)/);
-  assert.match(panel, /sidePreview=\{aiAsk.sideUrl\}/);
+  assert.match(panel, /<GameInputConfirm ask=\{aiAsk\}/);
+  const corrected = readFileSync(new URL('../src/components/GameInputConfirm.jsx', import.meta.url), 'utf8');
+  assert.match(corrected, /sidePreview=\{ask.sideUrl\}/);
   assert.match(confirm, /src=\{sidePreview\} alt=\{t\('aiGenSideAlt'\)\}/);
   assert.equal(ko.aiGenSideAlt, 'AI로 만들 자동차 옆모습');
   assert.match(panel, /loadSide: blobImage\(side\), sideBlob: side/);

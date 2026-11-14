@@ -143,7 +143,7 @@ class HunyuanProvider:
         return self._device
 
     @staticmethod
-    def _cleanup(mesh: Any, max_faces: int) -> tuple[Any, dict[str, Any]]:
+    def _cleanup(mesh: Any, max_faces: int, *, preserve_components: bool = False) -> tuple[Any, dict[str, Any]]:
         """Drop floaters (keeping wheels), then upstream's sliver removal and decimation.
 
         Upstream's `FloaterRemover` deletes every component under 0.5 % of the
@@ -154,7 +154,10 @@ class HunyuanProvider:
 
         from ..vehicle_quality import remove_floaters
 
-        mesh, info = remove_floaters(mesh)
+        if preserve_components:
+            info = {"cleanupPolicy": "preserve-free-form-components"}
+        else:
+            mesh, info = remove_floaters(mesh)
         mesh = DegenerateFaceRemover()(mesh)
         if len(mesh.faces) > max_faces:
             mesh = FaceReducer()(mesh, max_facenum=max_faces)
@@ -162,7 +165,7 @@ class HunyuanProvider:
 
     # ----------------------------------------------------------------- views
 
-    def decode_views(self, views: "dict[str, Image]") -> "dict[str, Image]":
+    def decode_views(self, views: "dict[str, Image]", *, generation_mode: str = "LEGACY") -> "dict[str, Image]":
         """Map backend roles onto Hunyuan's names and cut out opaque photos.
 
         An image that already carries an alpha cut-out is passed through; a
@@ -190,6 +193,8 @@ class HunyuanProvider:
             # car the backend rejects. As the side view it invents the width.
             # In that view image-left becomes the front (+Z), so a drawing
             # whose nose points right is mirrored first (see `heading`).
+            if generation_mode == "GAME_DESIGN":
+                return {"left": images["front"]}
             drawing, self._heading = orient_drawing(images["front"])
             return {"left": drawing}
         # Preserve the model's preferred ordering for reproducibility.
@@ -204,7 +209,7 @@ class HunyuanProvider:
             raise ProviderError("provider.load() has not run")
         import torch
 
-        images = self.decode_views(views)
+        images = self.decode_views(views, generation_mode=params.generation_mode)
         started = time.time()
         try:
             mesh = self._pipeline(
@@ -232,7 +237,8 @@ class HunyuanProvider:
         # because the colour array is indexed by the final vertex set.
         raw_faces = int(len(mesh.faces))
         started = time.time()
-        mesh, floaters = self._cleanup(mesh, int(params.max_faces))
+        mesh, floaters = self._cleanup(mesh, int(params.max_faces),
+                                       preserve_components=params.generation_mode == "GAME_DESIGN")
         reduce_seconds = time.time() - started
 
         # A lone garage drawing: turn the mesh so the drawing faces the "left"

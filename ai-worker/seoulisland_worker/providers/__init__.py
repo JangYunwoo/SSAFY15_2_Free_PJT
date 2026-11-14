@@ -66,6 +66,7 @@ class GenerationParams:
     guidance: float = 5.0
     include_color: bool = True
     max_faces: int = 40000
+    generation_mode: str = "LEGACY"
 
     @classmethod
     def from_config(cls, config: "WorkerConfig") -> "GenerationParams":
@@ -87,6 +88,7 @@ class GenerationParams:
             "numChunks": self.chunks,
             "guidanceScale": self.guidance,
             "maxFaces": self.max_faces,
+            **({"inputPolicy": "freeform-game-v1"} if self.generation_mode == "GAME_DESIGN" else {}),
         }
 
 
