@@ -173,7 +173,8 @@ public class AgentConversation {
             var action=interactions.current(me,s.agent);
             if(action!=null && !(Boolean.TRUE.equals(action.get("stopped")) && Set.of("CANCELLED","DONE","DECLINED").contains(action.get("status")))){
                 result.put("interaction",action);
-                if("FAILED".equals(action.get("status")))result.put("pauseError","가까이 가는 중 문제가 생겼어요. 다시 부르면 한 번 더 시도할게요.");
+                if("FAILED".equals(action.get("status")))result.put("pauseError","REQUEST_EXPIRED".equals(action.get("reason"))
+                        ?"지금은 바로 올 수 없대요. 잠시 뒤 다시 불러 주세요.":"가까이 가는 중 문제가 생겼어요. 다시 부르면 한 번 더 시도할게요.");
             }
             else try {
                 var pair=validate(me,s.agent);
