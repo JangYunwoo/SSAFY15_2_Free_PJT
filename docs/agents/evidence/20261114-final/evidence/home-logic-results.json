@@ -1,0 +1,13 @@
+{
+  "schema": "mock-api-logic-regression-v1",
+  "codeCommit": "60760152df3eae93638bdaa55e6fa416fea8b341",
+  "command": "node --test agents/test/ai-citizen-home-price-replan.test.mjs agents/test/ai-citizen-home-purchase.test.mjs agents/test/ai-citizen-home-planner.test.mjs",
+  "environment": "Node test runner, mock game API/model; not live Qwen or production",
+  "counts": {
+    "tests": 102,
+    "pass": 102,
+    "fail": 0,
+    "skipped": 0,
+    "cancelled": 0
+  }
+}

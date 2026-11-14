@@ -1,0 +1,20 @@
+{
+  "staticOnly": true,
+  "browserExecuted": false,
+  "proposalSections": 1,
+  "proposalH1": 1,
+  "observedActions": {
+    "FAILED": 3,
+    "DONE": 47,
+    "CANCELLED": 1
+  },
+  "apiCases": 12,
+  "logicCounts": {
+    "tests": 102,
+    "pass": 102,
+    "fail": 0,
+    "skipped": 0,
+    "cancelled": 0
+  },
+  "originalPresentation": "17 sections; AI is section11, section12 is loading; awaiting user choice"
+}

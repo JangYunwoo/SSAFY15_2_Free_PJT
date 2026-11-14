@@ -1,0 +1,22 @@
+{
+  "sourcePath": "C:\\Users\\SSAFY\\Downloads\\동글서울_발표장표_텍스트구성.html",
+  "sha256": "88e0d8c00d3486f0ed6a8ff72c8513932eae39150d95eb0310c7bcc33d4e4ab6",
+  "slides": 17,
+  "aiSlide": 11,
+  "loadingSlide": 12,
+  "originalModified": false,
+  "copy": "presentation-source-17-slides.html",
+  "localReferences": [
+    {
+      "reference": "docs/동글서울_아키텍처/동글서울_실제구성_아키텍처.svg",
+      "existsBesideOriginal": true,
+      "bundled": false
+    },
+    {
+      "reference": "docs/동글서울_아키텍처/아키텍처_분석과_발표스크립트.md",
+      "existsBesideOriginal": true,
+      "bundled": false
+    }
+  ],
+  "status": "original target choice pending; standalone proposal provided; no browser verification"
+}
