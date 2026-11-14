@@ -60,6 +60,7 @@ class PreparedImage:
     original_size: tuple[int, int]
     transposed: bool
     resized: bool
+    color_space: str | None = None
 
     def as_metadata(self) -> dict[str, Any]:
         return {
@@ -70,6 +71,7 @@ class PreparedImage:
             "heightPx": self.image.height,
             "exifTransposed": self.transposed,
             "resized": self.resized,
+            **({"colorSpace": self.color_space} if self.color_space else {}),
         }
 
 
@@ -96,6 +98,7 @@ def prepare_image(
     min_side_px: int = MIN_IMAGE_SIDE_PX,
     max_pixels: int = MAX_IMAGE_PIXELS,
     max_working_side_px: int = MAX_WORKING_SIDE_PX,
+    normalize_colors: bool = False,
 ) -> PreparedImage:
     """Validate and normalise one input image, or raise `RejectedInput`."""
     if not data:
@@ -147,6 +150,18 @@ def prepare_image(
     transposed = _has_orientation(image)
     if transposed:
         image = ImageOps.exif_transpose(image)
+    color_space = "srgb-assumed" if normalize_colors else None
+    if normalize_colors and image.info.get("icc_profile"):
+        try:
+            from PIL import ImageCms
+            profile = ImageCms.ImageCmsProfile(io.BytesIO(image.info["icc_profile"]))
+            alpha = image.convert("RGBA").getchannel("A")
+            source = image if image.mode in ("RGB", "CMYK", "LAB", "L") else image.convert("RGB")
+            image = ImageCms.profileToProfile(source, profile, ImageCms.createProfile("sRGB"), outputMode="RGB")
+            image.putalpha(alpha)
+            color_space = "icc-to-srgb"
+        except Exception as error:
+            raise RejectedInput("INPUT_COLOR_PROFILE_INVALID", "사진 색상 프로필을 읽지 못했습니다. sRGB 사진으로 다시 저장해 주세요.") from error
     rgba = image.convert("RGBA")
 
     resized = False
@@ -160,6 +175,7 @@ def prepare_image(
         original_size=(width, height),
         transposed=transposed,
         resized=resized,
+        color_space=color_space,
     )
 
 

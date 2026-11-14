@@ -159,7 +159,7 @@ def soften(srgb: tuple[float, float, float]) -> tuple[float, float, float]:
     return colorsys.hls_to_rgb(h, l, s)
 
 
-def face_albedo(faces: np.ndarray, vertex_count: int, vertex_colors: np.ndarray | None) -> np.ndarray | None:
+def face_albedo(faces: np.ndarray, vertex_count: int, vertex_colors: np.ndarray | None, *, stylize: bool = True) -> np.ndarray | None:
     """Per-face linear albedo from per-vertex linear colour, or None when unusable."""
     if vertex_colors is None:
         return None
@@ -170,6 +170,8 @@ def face_albedo(faces: np.ndarray, vertex_count: int, vertex_colors: np.ndarray 
     if not np.isfinite(colors).all():
         return None
     per_face = np.clip(colors[faces].mean(axis=1), 0.0, 1.0)
+    if not stylize:
+        return per_face
     # Soften each distinct colour once (a palette-reduced car has a handful).
     unique, inverse = np.unique(np.round(per_face, 4), axis=0, return_inverse=True)
     softened = np.array([soften(tuple(linear_to_srgb(c))) for c in unique])
@@ -183,6 +185,7 @@ def render_thumbnail(
     vertex_colors: np.ndarray | None = None,
     yaw_degrees: float = YAW_DEGREES,
     pitch_degrees: float = PITCH_DEGREES,
+    stylize: bool = True,
 ) -> bytes:
     """Render `mesh` to a transparent-background PNG and return its bytes.
 
@@ -193,7 +196,7 @@ def render_thumbnail(
     faces = np.asarray(mesh.faces, dtype=np.int64)
     if len(vertices) == 0 or len(faces) == 0 or not np.isfinite(vertices).all():
         return _blank()
-    albedo = face_albedo(faces, len(vertices), vertex_colors)
+    albedo = face_albedo(faces, len(vertices), vertex_colors, stylize=stylize)
 
     right, up, forward = camera_basis(yaw_degrees, pitch_degrees)
     screen_u = vertices @ right

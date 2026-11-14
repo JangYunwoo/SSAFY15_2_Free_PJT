@@ -40,6 +40,12 @@ _SPECS = (
     FailureSpec("INPUT_CHECKSUM_MISMATCH", False, "올린 그림이 전송 중에 바뀌었어요. 다시 올려 주세요."),
     FailureSpec("INPUT_DRAWING_EMPTY", False, "그림에서 자동차를 찾지 못했어요. 흰 판에 자동차 옆모습을 크게 그려 주세요."),
     FailureSpec("INPUT_VIEW_MISMATCH", False, "정면과 옆면이 같은 자동차 같지 않거나 잘렸어요. 같은 차의 정면 · 옆면 사진을 다시 올려 주세요."),
+    FailureSpec("INPUT_BACKGROUND_REMOVAL_FAILED", False, "사진 배경을 분리하지 못했어요. 배경과 차량이 구분되는 사진을 사용해 주세요."),
+    FailureSpec("INPUT_PHOTO_SUBJECT_TOO_SMALL", False, "차량이 충분히 보이지 않아요. 더 크고 선명한 사진을 사용해 주세요."),
+    FailureSpec("INPUT_PHOTO_EDGE_CONTACT", False, "피사체가 테두리에 걸려 전체 모습을 확인하기 어려워요. 여백을 두고 촬영해 주세요."),
+    FailureSpec("INPUT_PHOTO_COLOR_UNAVAILABLE", False, "사진 색을 적용할 표면을 확인하지 못했어요. 다른 사진을 사용해 주세요."),
+    FailureSpec("INPUT_COLOR_PROFILE_INVALID", False, "사진 색상 프로필을 읽지 못했어요. sRGB 사진으로 다시 저장해 주세요."),
+    FailureSpec("PHOTO_TEXTURE_NOT_READY", True, "사진 texture 모델이 준비되지 않았어요. 생성 서버 상태를 확인해 주세요."),
     # --- output (never retryable) -----------------------------------------
     FailureSpec("MESH_INVALID", False, "차 모양을 만들지 못했어요. 다른 그림으로 다시 시도해 주세요."),
     FailureSpec("MESH_CONVENTION_VIOLATION", False, "차 모양을 바닥에 맞추지 못했어요. 다른 그림으로 다시 시도해 주세요."),

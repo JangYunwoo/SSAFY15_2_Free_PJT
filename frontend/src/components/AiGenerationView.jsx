@@ -130,6 +130,7 @@ export function AiResult({ job, localOriginal, phase, note, onRemake, onSave, on
         </figure>
       </div>
       {r.templateNote && <p className="garage-note" role="status">ℹ️ {r.templateNote}</p>}
+      {r.photoNote && <p className="garage-note" role="status">{r.photoNote}</p>}
       {job?.artifact?.validationReport?.qualityWarnings && <VehicleQualitySummary report={job.artifact.validationReport.qualityWarnings} />}
       {r.size && <p className="garage-size">{t('aiGenSize', { length: fmt(r.size.length), width: fmt(r.size.width), height: fmt(r.size.height) })}</p>}
       <WheelChoicePanel resolved={resolved} value={wheel} disabled={phase !== 'ready'} onChange={setWheel} />

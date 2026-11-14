@@ -144,6 +144,9 @@ public class GenerationJob {
     @Column(name = "generation_mode", nullable = false, length = 20)
     private GenerationMode generationMode = GenerationMode.LEGACY;
 
+    @Column(name = "same_subject_confirmed")
+    private Boolean sameSubjectConfirmed;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -465,6 +468,13 @@ public class GenerationJob {
     public Instant getStartedAt() { return startedAt; }
     public Instant getFinishedAt() { return finishedAt; }
     public GenerationMode getGenerationMode() { return generationMode; }
+    public Boolean getSameSubjectConfirmed() { return sameSubjectConfirmed; }
+
+    public GenerationJob withSameSubjectConfirmation(Boolean value) {
+        if (id != null) throw new IllegalStateException("이미 저장된 입력 확인은 바꿀 수 없습니다");
+        sameSubjectConfirmed = value;
+        return this;
+    }
 
     /**
      * 접수 직후(저장 전)에만 모드를 정한다. 저장된 작업의 모드는 바꾸지 않는다 — 재시도가 원래 모드를 지키게.

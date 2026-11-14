@@ -53,9 +53,10 @@ export async function uploadImage(blob, onStep) {
 // 기존 한 장 호출도 유지한다. 여러 장이면 FRONT + RIGHT 등의 입력을 한 작업으로 접수한다.
 // 코인이 빠지는 요청이라 키가 필요하다. 같은 키로 다시 보내면 한 번만 빠진다
 // mode: AI 자동차 2단계 베타 모드(GAME_DESIGN · REALISTIC_PHOTO). 없으면 보내지 않는다 (서버가 LEGACY 로 둠)
-export function createJob(source, key = newKey(), mode) {
+export function createJob(source, key = newKey(), mode, sameSubjectConfirmed) {
   const inputs = Array.isArray(source) ? source.map(({ fileId, viewRole }) => ({ fileId, viewRole })) : [{ fileId: source, viewRole: 'FRONT' }];
   const body = mode ? { inputs, mode } : { inputs };
+  if (sameSubjectConfirmed !== undefined) body.sameSubjectConfirmed = sameSubjectConfirmed;
   return gaOnSuccess(call('POST', '/generation-jobs', body, key),
     (r) => gaEvent('car_generation_start', modeParams(r?.mode ?? mode), `car_generation_start:${r?.jobId || key}`));
 }

@@ -269,7 +269,7 @@ class GenerationModeApiTest {
                 "thumbnailFileId", ticket(claimed, "thumbnail").get("fileId"),
                 "polygonCount", 1000, "fileSizeBytes", glb.length,
                 "widthM", "1.80", "heightM", "1.45", "lengthM", "4.30",
-                "metadata", Map.of("seed", 1234, "generationMode", "GAME_DESIGN")), token);
+                "metadata", Map.of("seed", 1234, "generationMode", "GAME_DESIGN", "sameSubjectConfirmed",true)), token);
 
         assertThat(done.status()).isEqualTo(200);
         assertThat(done.body().get("status")).isEqualTo("SUCCEEDED");
@@ -281,6 +281,7 @@ class GenerationModeApiTest {
         @SuppressWarnings("unchecked")
         Map<String, Object> generation = (Map<String, Object>) ((Map<String, Object>) artifact.get("validationReport")).get("generation");
         assertThat(generation).containsEntry("generationMode", "REALISTIC_PHOTO").containsEntry("seed", 1234);
+        assertThat(generation).doesNotContainKey("sameSubjectConfirmed");
     }
 
     @Test
@@ -295,6 +296,33 @@ class GenerationModeApiTest {
     }
 
     // --- 도우미 -------------------------------------------------------------
+
+    @Test
+    void multiviewV2NeedsBooleanConfirmationBeforeCreatingAndRestoresItOnRead() {
+        doReturn(true).when(access).allows(any());
+        for (String mode : List.of("GAME_DESIGN","REALISTIC_PHOTO")) {
+            String session=api.newSession();
+            var request=new LinkedHashMap<String,Object>();
+            request.put("mode",mode);
+            request.put("inputs",List.of(Map.of("fileId",uploadClean(session),"viewRole","FRONT"),
+                    Map.of("fileId",uploadClean(session),"viewRole","RIGHT")));
+            assertThat(api.send("POST","/api/v1/generation-jobs",request,session).status()).isEqualTo(400);
+            for(Object invalid : List.of(false,"true",1)) {
+                request.put("sameSubjectConfirmed",invalid);
+                assertThat(api.send("POST","/api/v1/generation-jobs",request,session).status()).isEqualTo(400);
+            }
+            request.put("sameSubjectConfirmed",true);
+            var headers=Map.of("Cookie",session,"Idempotency-Key",java.util.UUID.randomUUID().toString());
+            var accepted=api.sendWithHeaders("POST","/api/v1/generation-jobs",request,headers);
+            assertThat(accepted.status()).isEqualTo(202);
+            String id=(String)accepted.body().get("jobId");
+            assertThat(api.sendWithHeaders("POST","/api/v1/generation-jobs",request,headers).body().get("jobId")).isEqualTo(id);
+            request.put("sameSubjectConfirmed",false);
+            assertThat(api.sendWithHeaders("POST","/api/v1/generation-jobs",request,headers).status()).isEqualTo(409);
+            assertThat(api.send("GET","/api/v1/generation-jobs/"+id,null,session).body()).containsEntry("sameSubjectConfirmed",true);
+            assertThat(jdbc.queryForObject("SELECT same_subject_confirmed FROM generation_jobs WHERE id=?::uuid",Boolean.class,id)).isTrue();
+        }
+    }
 
     private Res create(String session, String mode) {
         return api.send("POST", "/api/v1/generation-jobs", body(uploadClean(session), mode), session);
