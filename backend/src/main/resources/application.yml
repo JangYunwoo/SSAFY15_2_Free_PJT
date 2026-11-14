@@ -510,12 +510,14 @@ app:
     estimated-time: ${VEHICLE_CREATION_ESTIMATED_TIME:60s}
 
   # AI 자동차 2단계 베타: "게임 디자인" · "실사 자동차" 두 모드 (지금은 둘 다 기존 Hunyuan 파이프라인)
-  #  enabled=false 면 모두 예전 화면 · API. true 여도 player-ids 에 든 플레이어만 (비우면 아무도 아님, 관리자 자동 허용 없음)
+  #  enabled=false 면 모두 예전 화면 · API. public-enabled 를 명시하지 않으면 player-ids 대상만 (빈 목록은 비공개)
   #  롤백: VEHICLE_AI_V2_ENABLED=false + 재시작. 이미 만든 작업의 generation_mode 는 그대로 남는다
   vehicle-input:
     correction-enabled: ${VEHICLE_INPUT_CORRECTION_ENABLED:false}
 
   vehicle-seat:
+    public-enabled: ${VEHICLE_SEAT_PUBLIC_ENABLED:false}
+    appearance-enabled: ${VEHICLE_APPEARANCE_CHAT_ENABLED:false}
     chat-enabled: ${VEHICLE_SEAT_CHAT_ENABLED:false}
     chat-model: ${VEHICLE_SEAT_CHAT_MODEL:qwen3:8b}
     chat-timeout-ms: ${VEHICLE_SEAT_CHAT_TIMEOUT_MS:12000}
@@ -523,10 +525,12 @@ app:
     player-ids: ${VEHICLE_SEAT_PLAYER_IDS:}
 
   vehicle-quality:
+    public-enabled: ${VEHICLE_QUALITY_PUBLIC_ENABLED:false}
     warnings-enabled: ${VEHICLE_QUALITY_WARNINGS_ENABLED:false}
     player-ids: ${VEHICLE_QUALITY_PLAYER_IDS:}
 
   vehicle-ai-v2:
+    public-enabled: ${VEHICLE_AI_V2_PUBLIC_ENABLED:false}
     enabled: ${VEHICLE_AI_V2_ENABLED:false}
     # 쉼표로 나눈 플레이어 UUID
     player-ids: ${VEHICLE_AI_V2_PLAYER_IDS:}

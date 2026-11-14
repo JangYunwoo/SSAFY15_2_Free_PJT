@@ -36,7 +36,7 @@ public class NpcThinkBridge {
     /** Seat intent uses the existing private plan transport, with its own purpose. */
     public PlanReply seat(List<String[]> messages, Map<String,Object> job, Duration timeout) {
         NpcRelay relay = conversationRelay == null ? null : conversationRelay.getIfAvailable();
-        if (relay == null || !relay.seatReady()) return new PlanReply(null, "RELAY_OFFLINE");
+        if (relay == null || !relay.seatReady(job == null ? null : (String) job.get("model"))) return new PlanReply(null, "RELAY_OFFLINE");
         try {
             String content = relay.seat(messages.stream().map(m -> new NpcLlm.Message(m[0],m[1])).toList(), job, timeout);
             return content == null || content.isBlank() ? new PlanReply(null,"MODEL_ERROR") : new PlanReply(content,null);

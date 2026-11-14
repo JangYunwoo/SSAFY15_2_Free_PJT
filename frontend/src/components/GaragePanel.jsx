@@ -209,7 +209,7 @@ export default function GaragePanel({ engine }) {
 
   const reset = () => { setHint(''); setShowJob(false); garageJob.dismiss(); };
   const choose = (t) => setTab(t);
-  const aiOff = flow && opts.status === 'ready' && !opts.ai.available;
+  const aiOff = flow && opts.status === 'ready' && !opts.ai.available && !v2;
 
   async function make(anyway = false) {
     if (!supportsAiDrawing(view)) { setHint(t('garageAiViewRequired')); return; }
@@ -244,7 +244,7 @@ export default function GaragePanel({ engine }) {
       engine?.coinsChanged?.(created?.coinBalance); // 접수 때 빠진 냥을 바로 보여 줌
       garageJob.start(g, created);
     } catch (e) {
-      garageJob.fail(g, e?.code === 'INSUFFICIENT_COIN' ? t('garageInsufficientCoin') : t('garageGenericError'));
+      garageJob.fail(g, e?.code === 'INSUFFICIENT_COIN' ? t('garageInsufficientCoin') : e?.code==='GENERATION_WORKER_UNAVAILABLE' ? e.message : t('garageGenericError'));
     }
   });
   function confirmAi(selectedDrawings, sameSubjectConfirmed) {
@@ -380,7 +380,7 @@ export default function GaragePanel({ engine }) {
             {!jobOn && (
               <div className="garage-draw-head">
             {jobBanner}
-            {picking && <AiModePicker modes={opts.ai.v2.modes} onPick={pickMode} />}
+            {picking && <AiModePicker modes={opts.ai.v2.modes} availability={opts.ai.modeAvailability} onPick={pickMode} />}
             {v2 && aiMode && !aiAsk && <AiModeBar mode={aiMode} onChange={changeMode} />}
             {!aiAsk && !picking && !photo && coach && (
               <div className="garage-coach" role="note" aria-label={t('garageDrawGuide')}>
@@ -392,6 +392,8 @@ export default function GaragePanel({ engine }) {
             )}
             {!jobOn && aiAsk && (
               <GameInputConfirm ask={aiAsk} cost={opts.ai?.costCoins ?? 0} seconds={opts.ai?.estimatedSeconds} coins={coins}
+                generationAvailable={opts.ai?.modeAvailability?.[aiAsk.mode ?? 'LEGACY']===true} unavailableReason={opts.ai?.unavailableReason}
+                onRefreshAvailability={()=>creationOptions.refresh(accountKey(ui.get()))}
                 onCancel={cancelAsk} onConfirm={confirmAi} />
             )}
             {!jobOn && (

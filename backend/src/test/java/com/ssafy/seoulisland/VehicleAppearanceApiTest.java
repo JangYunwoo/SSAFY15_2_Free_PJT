@@ -93,6 +93,12 @@ class VehicleAppearanceApiTest {
     @Test void explicitVisualGlbSaveReadReconnectOwnershipConflictAndLegacyClientPreservation() throws Exception {
         for(String mode:List.of("GAME_DESIGN","REALISTIC_PHOTO")) {
             Member a=visualMember(mode), b=member();
+            org.mockito.Mockito.doReturn(true).when(quality).allows(UUID.fromString(a.id()));
+            String qualityPath="/api/v1/me/vehicles/"+a.assetId()+"/quality";
+            var originalQuality=api().send("GET",qualityPath,null,a.session());
+            assertThat(originalQuality.status()).isEqualTo(200);
+            assertThat(originalQuality.child("inspectionTarget").get("source")).isEqualTo("ORIGINAL_GLB");
+            assertThat(((Number)originalQuality.child("inspectionTarget").get("appearanceRevision")).longValue()).isZero();
             var before=api().send("GET","/api/v1/me/vehicles/"+a.assetId()+"/seat",null,a.session());
             assertThat(before.body().get("appearanceEnabled")).isEqualTo(true);
             assertThat(before.child("appearanceCapability").get("primaryPaint")).isEqualTo("material-role-v1");
@@ -100,6 +106,13 @@ class VehicleAppearanceApiTest {
             assertThat(revision(a.assetId())).isZero();
             var saved=putFull(a,a.assetId(),0,visualAppearance());assertThat(saved.status()).as("%s",saved.body()).isEqualTo(200);
             assertThat(saved.child("appearance").get("visual")).isEqualTo(visualAppearance().get("visual"));
+            var editedQuality=api().send("GET",qualityPath,null,a.session());
+            assertThat(editedQuality.status()).isEqualTo(200);
+            assertThat(editedQuality.child("inspectionTarget").get("modelFileId")).isEqualTo(originalQuality.child("inspectionTarget").get("modelFileId"));
+            assertThat(((Number)editedQuality.child("inspectionTarget").get("appearanceRevision")).longValue()).isEqualTo(1);
+            assertThat(editedQuality.child("visual").get("status")).isEqualTo("UNAVAILABLE");
+            assertThat(editedQuality.child("visual").get("codes")).isEqualTo(List.of("VISUAL_EDITS_NOT_INSPECTED"));
+            assertThat(editedQuality.child("dimensions")).isEqualTo(originalQuality.child("dimensions"));
             assertThat(putFull(a,a.assetId(),0,visualAppearance()).code()).isEqualTo("APPEARANCE_REVISION_CONFLICT");
             String again=login(a.loginId());
             var read=api().send("GET","/api/v1/me/vehicles/"+a.assetId()+"/seat",null,again);
@@ -624,15 +637,14 @@ class VehicleAppearanceApiTest {
                 (Map<String, String>) presign.body().get("requiredHeaders"), png);
         String fileId = (String) presign.body().get("fileId");
         api().send("POST", "/api/v1/uploads/" + fileId + "/finalize", null, buyer.session());
-        Res created = api().send("POST", "/api/v1/generation-jobs",
-                Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), buyer.session());
+        Res created = com.ssafy.seoulisland.support.GenerationFixtures.submit(api(), Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), buyer.session());
         assertThat(created.status()).as("작업 생성: %s", created.body()).isEqualTo(202);
         String jobId = (String) created.body().get("jobId");
 
         // Isolated fixture: exercise both modes without a GPU or enabling generation admission.
         if (!"LEGACY".equals(fixtureMode)) jdbc.update("UPDATE generation_jobs SET generation_mode=? WHERE id=?::uuid",fixtureMode,jobId);
 
-        Res claimed = api().sendWithHeaders("POST", "/internal/v1/generation-jobs/claim", Map.of(), workerHeaders(null));
+        Res claimed = api().sendWithHeaders("POST", "/internal/v1/generation-jobs/claim", com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(), workerHeaders(null));
         Map<String, Object> model = (Map<String, Object>) claimed.child("upload").get("model");
         Map<String, Object> thumbnail = (Map<String, Object>) claimed.child("upload").get("thumbnail");
         api().uploadTo((String) model.get("url"), (String) model.get("method"),

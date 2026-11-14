@@ -71,6 +71,25 @@ class PhotoFidelityTest(unittest.TestCase):
         # LEGACY does not acquire a new ICC failure policy.
         self.assertEqual(prepare_image(out.getvalue(),'image/png').image.size,(128,128))
 
+    def test_linear_rgb_icc_is_converted_to_nonidentical_srgb_pixels(self):
+        import struct
+        # A valid matrix RGB ICC with linear transfer curves: no downloaded
+        # profile and no identity/sRGB-to-sRGB assertion.
+        profile=bytearray(ImageCms.ImageCmsProfile(ImageCms.createProfile('sRGB')).tobytes())
+        count=struct.unpack_from('>I',profile,128)[0]
+        found=set()
+        for index in range(count):
+            signature,offset,size=struct.unpack_from('>4sII',profile,132+12*index)
+            if signature in (b'rTRC',b'gTRC',b'bTRC'):
+                self.assertEqual(profile[offset:offset+4],b'para')
+                struct.pack_into('>HHI',profile,offset+8,0,0,65536) # gamma 1.0
+                found.add(signature)
+        self.assertEqual(found,{b'rTRC',b'gTRC',b'bTRC'})
+        out=io.BytesIO();Image.new('RGB',(128,128),(64,128,192)).save(out,format='PNG',icc_profile=bytes(profile))
+        result=prepare_image(out.getvalue(),'image/png',normalize_colors=True)
+        np.testing.assert_allclose(result.image.getpixel((0,0)),(137,188,225,255),atol=1)
+        self.assertEqual(result.as_metadata()['colorSpace'],'icc-to-srgb')
+
     def test_masked_background_cannot_change_observed_colours_or_linear_glb_values(self):
         mesh=trimesh.creation.icosphere(subdivisions=2)
         first=subject();second=subject()

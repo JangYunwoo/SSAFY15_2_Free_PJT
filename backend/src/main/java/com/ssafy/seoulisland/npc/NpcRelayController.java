@@ -50,6 +50,25 @@ public class NpcRelayController {
     record Claim(List<String> kinds, Long minAgeMs, NpcRelay.Health status) {
     }
 
+    @PostMapping("/seat-readiness")
+    public ResponseEntity<Void> seatReadiness(@RequestHeader("X-Relay-Id") String relayId,
+            jakarta.servlet.http.HttpServletRequest request) {
+        NpcRelay r = relay.getIfAvailable();
+        if (r == null) return ResponseEntity.notFound().build();
+        try {
+            byte[] raw = request.getInputStream().readNBytes(1025);
+            if (raw.length > 1024) return ResponseEntity.badRequest().build();
+            var mapper = tools.jackson.databind.json.JsonMapper.builder()
+                    .enable(tools.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS).build();
+            var body = mapper.readTree(raw);
+            if (!body.isObject() || body.size() != 3 || !body.path("protocolVersion").isInt()
+                    || body.path("protocolVersion").asInt() != 1 || !body.path("ready").isBoolean()
+                    || !body.path("model").isString()) return ResponseEntity.badRequest().build();
+            r.seatReadiness(relayId, body.path("model").asText(), body.path("ready").asBoolean());
+            return ResponseEntity.noContent().build();
+        } catch (RuntimeException | java.io.IOException e) { return ResponseEntity.badRequest().build(); }
+    }
+
     @PostMapping("/claim")
     public ResponseEntity<Map<String, Object>> claim(@RequestHeader(value = "X-Relay-Id", required = false) String relayId,
             @RequestBody(required = false) Claim body) throws InterruptedException {

@@ -71,7 +71,7 @@ class VehicleInputCorrectionApiTest {
         UUID output=UUID.fromString((String)saved.body().get("outputFileId"));
         assertThat(db.queryForObject("SELECT uploader_player_id FROM uploaded_files WHERE id=?",UUID.class,output)).isEqualTo(UUID.fromString(owner.id()));
         assertThat(db.queryForObject("SELECT count(*) FROM generation_jobs WHERE requester_player_id=?",Long.class,UUID.fromString(owner.id()))).isZero();
-        var generation = api.send("POST","/api/v1/generation-jobs", Map.of("mode","GAME_DESIGN",
+        var generation = com.ssafy.seoulisland.support.GenerationFixtures.submit(api, Map.of("mode","GAME_DESIGN",
                 "inputs",java.util.List.of(Map.of("fileId",output.toString(),"viewRole","FRONT"))),owner.session());
         assertThat(generation.status()).isEqualTo(202);
         UUID generationId=UUID.fromString((String)generation.body().get("jobId"));

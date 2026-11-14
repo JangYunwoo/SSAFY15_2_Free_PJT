@@ -153,7 +153,7 @@ class HunyuanProvider:
     def vehicle_capabilities(self) -> dict[str, Any]:
         ready = self._pipeline is not None and self._remove_background is not None
         photo = ready and (self._photo_texture is not None if self._config.photo_texture_enabled else self._config.include_color)
-        return {"GAME_DESIGN": ready and self._config.include_color, "REALISTIC_PHOTO": photo,
+        return {"LEGACY": ready, "GAME_DESIGN": ready and self._config.include_color, "REALISTIC_PHOTO": photo,
                 "photoMaterial": ("hunyuan-paint-albedo-v1" if self._photo_texture else "unavailable") if self._config.photo_texture_enabled else "vertex-color-projection-v2",
                 "pbrReconstruction": False}
 

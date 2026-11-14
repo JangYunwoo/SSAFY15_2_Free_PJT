@@ -38,17 +38,23 @@ test('failures preserve original; account switch suppresses a late result',async
   assert.equal(await pending,false);assert.equal(session.selected(),null);assert.deepEqual(session.get().items,{});
 });
 
-test('rendered multiview confirmation requires user identity confirmation; original alone stays usable',async()=>{
+// @covers frontend/src/components/GameInputConfirm.jsx
+test('rendered multiview confirmation requires user identity confirmation; ready original alone stays usable',async()=>{
   const vite=await createServer({server:{middlewareMode:true},appType:'custom',logLevel:'silent'});
   try {
     const {default:Confirm}=await vite.ssrLoadModule('/src/components/GameInputConfirm.jsx');
     const ask={mode:'GAME_DESIGN',drawings:[{blob:new Blob(['one'])}],url:'/front'};
-    const props={ask,coins:100,cost:0,onConfirm:()=>{},onCancel:()=>{}};
+    const props={ask,generationAvailable:true,coins:100,cost:0,onConfirm:()=>{},onCancel:()=>{}};
     const single=renderToStaticMarkup(React.createElement(Confirm,props));
     assert.doesNotMatch(single,/class="btn green big" disabled/);
     const both=renderToStaticMarkup(React.createElement(Confirm,{...props,ask:{...ask,drawings:[...ask.drawings,...ask.drawings],sideUrl:'/side'}}));
     assert.match(both,/type="checkbox"/);
     assert.match(both,/class="btn green big" disabled/);
     assert.match(both,/src="\/front"/);assert.match(both,/src="\/side"/);
+    const offline=renderToStaticMarkup(React.createElement(Confirm,{...props,generationAvailable:false,onRefreshAvailability:()=>{}}));
+    assert.match(offline,/class="btn green big" disabled/);
+    assert.match(offline,/지금은 생성 요청을 보내지 않습니다/);
+    assert.match(offline,/생성 가능 상태 다시 확인/);
+    assert.match(offline,/src="\/front"/);
   } finally {await vite.close();}
 });

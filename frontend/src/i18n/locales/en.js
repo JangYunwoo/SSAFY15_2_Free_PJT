@@ -3383,6 +3383,7 @@ export default Object.freeze({
   vehicleSideImageRequired: 'Requires a side-view car drawing or photo',
   vehicleAiServerChecking: 'Checking the AI creation server…',
   vehicleAiServerOffline: '⚠️ AI creation is unavailable right now. You can still customize an existing car.',
+  vehicleAiPreparationOnly: 'You can prepare images and use available corrections. Creation opens once the server is ready.',
   vehicleNyangShort: 'You need {amount} more Nyang. You can prepare the drawing first.',
   vehicleCustomizeExisting: 'Customize an existing car',
   vehicleCustomizeExistingDescription: 'Change the color and decals on a car you own. No AI generation, so you can start immediately.',

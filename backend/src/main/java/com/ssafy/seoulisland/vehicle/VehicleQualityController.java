@@ -19,7 +19,7 @@ public class VehicleQualityController {
         if (!quality.allows(me.playerId())) return Map.of("enabled",false);
         return db.sql("""
             SELECT a.validation_status,a.validation_report_json::text AS report,j.generation_mode,
-                   vi.appearance_config_json::text AS appearance
+                   vi.appearance_config_json::text AS appearance,vi.appearance_revision,a.model_file_id
             FROM owned_assets oa JOIN generated_assets ga ON ga.owned_asset_id=oa.id
             JOIN generation_artifacts a ON a.id=ga.generation_artifact_id
             JOIN generation_jobs j ON j.id=ga.generation_job_id
@@ -30,7 +30,9 @@ public class VehicleQualityController {
                 GenerationMode mode;
                 try { mode=GenerationMode.valueOf(rs.getString("generation_mode")); } catch(RuntimeException ignored) { mode=null; }
                 return Map.<String,Object>of("enabled",true,"vehicleAssetId",id,"technicalStatus",rs.getString("validation_status"),
-                    "dimensions",quality.stored(rs.getString("report"),mode),"seat",quality.seat(rs.getString("appearance"),mode));
+                    "dimensions",quality.stored(rs.getString("report"),mode),"seat",quality.seat(rs.getString("appearance"),mode),
+                    "visual",quality.visual(rs.getString("appearance"),mode),
+                    "inspectionTarget",Map.of("source","ORIGINAL_GLB","modelFileId",rs.getObject("model_file_id",UUID.class),"appearanceRevision",rs.getLong("appearance_revision")));
             }).optional().orElseThrow(ApiV1Exception::notFound);
     }
 }

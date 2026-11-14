@@ -146,6 +146,8 @@ public class GenerationJob {
 
     @Column(name = "same_subject_confirmed")
     private Boolean sameSubjectConfirmed;
+    @Column(name="admission_protocol_version")
+    private Integer admissionProtocolVersion;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -469,6 +471,11 @@ public class GenerationJob {
     public Instant getFinishedAt() { return finishedAt; }
     public GenerationMode getGenerationMode() { return generationMode; }
     public Boolean getSameSubjectConfirmed() { return sameSubjectConfirmed; }
+    public Integer getAdmissionProtocolVersion() { return admissionProtocolVersion; }
+    public void admitToProtocol(int version) {
+        if(version!=3) throw new IllegalArgumentException("Unsupported admission protocol");
+        admissionProtocolVersion=version;
+    }
 
     public GenerationJob withSameSubjectConfirmation(Boolean value) {
         if (id != null) throw new IllegalStateException("이미 저장된 입력 확인은 바꿀 수 없습니다");

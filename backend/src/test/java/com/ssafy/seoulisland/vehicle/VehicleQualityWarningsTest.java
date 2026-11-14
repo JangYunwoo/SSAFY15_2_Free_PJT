@@ -19,6 +19,20 @@ class VehicleQualityWarningsTest {
             new GlbValidator.Measured(1,1,1,0,0,0.,w,h,l,0.,0.));
     }
     JsonNode node(Object o) { return json.valueToTree(o); }
+    @Test void archived_geometry_is_not_a_fresh_inspection_of_changed_visuals() {
+        for(var mode:List.of(GenerationMode.GAME_DESIGN,GenerationMode.REALISTIC_PHOTO)) {
+            assertThat(node(quality.visual(null,mode)).path("status").asText()).isEqualTo("NOT_APPLICABLE");
+            assertThat(node(quality.visual("{\"schemaVersion\":1,\"paint\":{\"primary\":null}}",mode)).path("status").asText()).isEqualTo("NOT_APPLICABLE");
+            var edited=node(quality.visual("{\"schemaVersion\":1,\"paint\":{\"primary\":\"#ff0000\"}}",mode));
+            assertThat(edited.path("status").asText()).isEqualTo("UNAVAILABLE");
+            assertThat(edited.path("codes").toString()).contains("VISUAL_EDITS_NOT_INSPECTED");
+            assertThat(edited.path("source").asText()).isEqualTo("SAVED_VISUAL");
+            assertThat(node(quality.visual("{\"schemaVersion\":1,\"paint\":{\"primary\":null},\"visual\":{\"schemaVersion\":1,\"wheelScale\":1.2,\"hiddenParts\":[]}}",mode)).path("codes").toString()).contains("VISUAL_EDITS_NOT_INSPECTED");
+            assertThat(node(quality.visual("{malformed",mode)).path("codes").toString()).contains("INVALID_EDIT_METADATA");
+        }
+        assertThat(node(quality.visual("{\"paint\":{\"primary\":\"#ff0000\"}}",GenerationMode.LEGACY)).path("status").asText()).isEqualTo("NOT_APPLICABLE");
+        assertThat(node(quality.visual(null,null)).path("status").asText()).isEqualTo("UNAVAILABLE");
+    }
     @Test void normalAndFreeShapesAreObservationsNotCarGates() {
         for(var mode:List.of(GenerationMode.GAME_DESIGN,GenerationMode.REALISTIC_PHOTO)) {
             for(double[] dims:List.of(new double[]{1.8,1.45,4.3},new double[]{2.5,2.8,6.5},new double[]{1,1.2,6},new double[]{2,2.8,2})) {
