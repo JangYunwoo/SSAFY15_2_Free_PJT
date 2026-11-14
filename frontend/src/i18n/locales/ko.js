@@ -3104,6 +3104,7 @@ export default Object.freeze({
   vehicleSideImageRequired: '옆에서 본 자동차 그림이나 사진이 필요해요',
   vehicleAiServerChecking: 'AI 제작 서버 상태를 확인하는 중…',
   vehicleAiServerOffline: '⚠️ 지금은 AI 제작 서버가 쉬고 있어요. 기존 자동차 꾸미기는 바로 할 수 있어요.',
+  vehicleAiPreparationOnly: '이미지 준비·가능한 보정만 할 수 있습니다. 생성 접수는 서버가 준비된 뒤 가능합니다.',
   vehicleNyangShort: '냥이 {amount} 모자라요. 그림은 먼저 준비할 수 있어요.',
   vehicleCustomizeExisting: '기존 자동차 꾸미기',
   vehicleCustomizeExistingDescription: '가진 차의 색과 스티커를 바꿔요. AI 생성이 필요 없어서 바로 시작해요.',
