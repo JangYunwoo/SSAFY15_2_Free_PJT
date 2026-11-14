@@ -64,6 +64,6 @@ export const repairVehicle = (vehicleAssetId, key = newKey()) =>
 // Manual seat editing never submits a generation job.
 export const seatEditorOptions = () => call('GET', '/me/vehicles/seat-editor');
 export const getVehicleSeat = id => call('GET', `/me/vehicles/${encodeURIComponent(id)}/seat`);
-export const saveVehicleSeat = (id, expectedRevision, seat) => call('PUT', `/me/vehicles/${encodeURIComponent(id)}/seat`, { expectedRevision, seat });
+export const saveVehicleSeat = (id, expectedRevision, seat, appearance) => call('PUT', `/me/vehicles/${encodeURIComponent(id)}/seat`, { expectedRevision, seat, ...(appearance?{appearance}:{}) });
 export const interpretVehicleSeat = (id, body) => call('POST', `/me/vehicles/${encodeURIComponent(id)}/seat/interpret`, body, undefined, 20000);
 export const getVehicleQuality = id => call('GET', `/me/vehicles/${encodeURIComponent(id)}/quality`);
