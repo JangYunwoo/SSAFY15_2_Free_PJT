@@ -20,22 +20,24 @@ test('world placement camera imports the map dimensions used on its first frame'
 
 test('distant home placement renders around the preview and returns to the player after leaving', () => {
   const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
-  const start = engine.indexOf('    const focus = homePlacing?.focus || player?.position;');
+  const start = engine.indexOf('    const focus = focusOverride || homePlacing?.focus || player?.position;');
   const source = engine.slice(start, engine.indexOf('    try { renderer.render(world.scene, camera); }', start));
   const player = { position: { x: 0, z: 0 } }, preview = { x: 300, z: 120 };
   const cull = [], centers = [];
   const context = {
-    homePlacing: { focus: preview }, player, horizonEnabled: true, horizonCandidates: [], WORLD_RENDER_DISTANCE: 80,
+    homePlacing: { focus: preview }, player, focusOverride: null, horizonEnabled: true, horizonCandidates: [], WORLD_RENDER_DISTANCE: 80,
     refreshHorizonCandidates: (focus) => cull.push(focus), revealBentMeshes: () => {},
     U: { uRenderCenter: { value: { set: (...xy) => centers.push(xy) } }, uRenderRadius: {} },
   };
   runInNewContext(`{ ${source} }`, context);
   context.homePlacing = null;
   runInNewContext(`{ ${source} }`, context);
-  assert.deepEqual(cull, [preview, player.position]);
-  assert.deepEqual(centers, [[300, 120], [0, 0]]);
+  context.focusOverride = { x: 185, z: 32 };
+  runInNewContext(`{ ${source} }`, context);
+  assert.deepEqual(cull, [preview, player.position, context.focusOverride]);
+  assert.deepEqual(centers, [[300, 120], [0, 0], [185, 32]]);
   assert.match(engine, /function refreshHorizonCandidates\(focus\)/);
-  assert.match(engine, /world\.followSun\([^\n]+homePlacing\?\.focus \|\| player\.position\)/);
+  assert.match(engine, /world\.followSun\([^\n]+homePlacing\?\.focus \|\| freeCam\?\.position \|\| player\.position\)/);
 });
 
 test('only cancelling placement reopens the previous property screen', () => {
@@ -63,7 +65,7 @@ test('home placement stays locked until the first island frame renders successfu
   const source = engine.slice(start, engine.indexOf('  // 🐞', start));
   const placement = { preparing: true }, calls = [];
   const context = {
-    homePlacing: placement, keys: new Set(['KeyW']), stick: {},
+    homePlacing: placement, freeCam: null, keys: new Set(['KeyW']), stick: {},
     renderIsland() { throw new Error('render failed'); },
     pushHomePlacing() { calls.push('ready'); },
   };

@@ -30,6 +30,12 @@ test('the Namsan tower night view draws the whole island while touring', () => {
   assert.equal(usesWorldHorizon('world', null, false), true);
 });
 
+test('filming performance comparison can toggle the 80-unit distance limit', () => {
+  assert.equal(usesWorldHorizon('world', null, false, true), true);
+  assert.equal(usesWorldHorizon('world', null, false, false), false);
+  assert.equal(usesWorldHorizon('interior', null, false, true), false);
+});
+
 test('landmark exemption keeps the shared source material clipped', () => {
   const shared = toonMat('#ffffff');
   const exempt = distanceCullExemptMaterial(shared);

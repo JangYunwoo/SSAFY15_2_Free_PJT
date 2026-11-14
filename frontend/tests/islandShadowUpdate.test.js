@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 // engine.js 는 브라우저 전용이라 코드로 확인
 test('이동 중 섬 그림자 갱신을 제한한다', () => {
   const src = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
-  const body = src.slice(src.indexOf('  function renderIsland() {'), src.indexOf('renderer.render(world.scene, camera);', src.indexOf('  function renderIsland() {')));
+  const body = src.slice(src.indexOf('  function renderIsland('), src.indexOf('renderer.render(world.scene, camera);', src.indexOf('  function renderIsland(')));
   assert.match(src, /const SHADOW_EVERY = 4;/);
   assert.doesNotMatch(body, /const moved = mode === 'world'/);
   assert.match(body, /needsUpdate = sk !== shadowKey \|\| train \|\| /);

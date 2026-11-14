@@ -11,7 +11,7 @@ export const CAR_GAP = 3.1; // 열차 칸 사이 (railway.js 와 같음)
 export const TRAM_RULES = Object.freeze({
   speed: 11 * WORLD_SCALE, // 달리는 속도 (칸/초)
   ramp: 1.5,               // 멈춰 있다가 다 빨라질 때까지 · 다 달리다 설 때까지 (초)
-  dwell: 6,                // 역에 서 있는 시간 (초) — 타고 내릴 사람이 있을 때만 섬
+  dwell: 6,                // 승객이 있는 역에 서 있는 시간 (초)
   minGap: 14,              // 앞 열차(맨 앞 칸끼리)와 이보다 가까우면 뒤 열차가 섬
   trains: 1,               // 한 대만 돌림 (여러 대면 배차 간격 · 겹쳐 보임이 애매했음)
 });
@@ -19,6 +19,10 @@ export const TRAM_RULES = Object.freeze({
 export function tramLine(map) {
   const T = map.transport, len = T.railSamples.length * TRAM_STEP;
   const wrap = (d) => Math.round((((d % len) + len) % len) * 100) / 100;
-  const stations = T.stationAnchors.map((a) => ({ id: a.id, d: wrap(a.sample * TRAM_STEP + CAR_GAP) })).sort((a, b) => a.d - b.d);
+  const stations = T.stationAnchors.map((a) => ({
+    id: a.id,
+    d: wrap(a.sample * TRAM_STEP + CAR_GAP),
+    ...(a.id === 'cityhall' ? { scheduledDwell: 10 } : {}), // 시청역은 승객이 없어도 10초 정차
+  })).sort((a, b) => a.d - b.d);
   return { len, ...TRAM_RULES, stations };
 }

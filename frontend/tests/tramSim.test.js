@@ -13,10 +13,23 @@ test('shared/tram-line.json = 지금 지도 · 규칙 (다르면 node scripts/ex
   assert.deepEqual(shared, JSON.parse(JSON.stringify(tramLine(new SeoulMap()))));
 });
 
-test('아무도 안 타면 어느 역에도 서지 않고 계속 돈다', () => {
+test('승객이 없어도 시청역에는 10초 정차하고 다른 역은 지나간다', () => {
   const sim = new TramSim(shared);
-  assert.deepEqual(stops(sim, 300), []);
-  assert.ok(sim.trains.every((t) => t.v === shared.speed));
+  const cityhall = shared.stations.find((station) => station.id === 'cityhall');
+  assert.equal(cityhall.scheduledDwell, 10);
+  for (let tick = 0; tick < 3000 && sim.trains[0].at !== 'cityhall'; tick++) sim.tick(DT);
+  const train = sim.trains[0];
+  assert.equal(train.at, 'cityhall');
+  assert.equal(train.d, cityhall.d);
+  assert.equal(train.v, 0);
+  for (let tick = 0; tick < 99; tick++) sim.tick(DT);
+  assert.equal(train.at, 'cityhall');
+  assert.equal(train.d, cityhall.d);
+  for (let tick = 0; tick < 3; tick++) sim.tick(DT);
+  assert.equal(train.at, null);
+  sim.tick(DT);
+  assert.ok(train.d > cityhall.d, '10초 정차 후 다시 출발한다');
+  assert.ok(stops(sim, 300).every((station) => station === 'cityhall'));
 });
 
 test('기다리는 역에 서서 태우고, 지나는 역은 그냥 지나, 목적지에 서서 내려 준다', () => {
@@ -30,14 +43,15 @@ test('기다리는 역에 서서 태우고, 지나는 역은 그냥 지나, 목�
   const board = ev.find((e) => e.type === 'board'), alight = ev.find((e) => e.type === 'alight');
   assert.ok(board && alight, '탔다가 내림');
   assert.equal(board.who, 'me'); assert.equal(alight.train, board.train, '탄 열차에서 내림');
-  assert.deepEqual(seen, ['cityhall', 'gangnam'], '신도림 · 사당은 안 섬');
+  assert.equal(seen[0], 'cityhall');
+  assert.deepEqual(seen.filter((station) => station !== 'cityhall'), ['gangnam'], '승객이 없는 역은 지나감');
 });
 
 test('기다리기를 그만두면 그 역에 서지 않음', () => {
   const sim = new TramSim(shared);
   sim.wait('me', 'sadang', 'jamsil');
   sim.cancel('me');
-  assert.deepEqual(stops(sim, 200), []);
+  assert.ok(stops(sim, 200).every((station) => station === 'cityhall'));
 });
 
 test('여럿이 아무 때나 타고 내려도 열차끼리 minGap 안으로 붙지 않고, 모두 목적지에 내린다', () => {

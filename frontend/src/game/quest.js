@@ -139,7 +139,7 @@ export class FruitQuest {
 
   // 매 프레임: 모으는 중일 때만 과일이 보임 · 다시 생길 시각이 되면 다시 보임
   update(dt, t) {
-    const symbol = this.owner && this.ready ? this.run?.status === 'READY_TO_CLAIM' ? '?' : !this.run ? '!' : null : null;
+    const symbol = this.owner && this.ready && this.run?.status === 'READY_TO_CLAIM' ? '?' : null;
     this.marker.update(symbol, this.giver.x, questMarkerHeight(this.giver, t), this.giver.z);
     const collecting = !!this.owner && !!this.run && COLLECTING.includes(this.run.status);
     for (const f of this.fruits) {
