@@ -165,7 +165,7 @@ final class BattleMatch {
         require(!practice,"연습 경기에서는 바꿀 수 없어요");
         require(phase.equals("waiting"),"대기실에서만 바꿀 수 있어요");
         require(Objects.equals(host,by),"방장만 바꿀 수 있어요");
-        require(count>=0&&count<=7,"AI는 0~7명까지 채울 수 있어요");
+        require(count>=0&&count<=7,"친구는 0~7명까지 초대할 수 있어요");
         List<UUID> out=new ArrayList<>();
         if(aiFill!=count){aiFill=count;rosterVersion++;}
         List<Fighter> seated=players.values().stream().filter(p->p.fill&&!p.left).toList();
@@ -188,11 +188,11 @@ final class BattleMatch {
         return n.matches("[가-힣A-Za-z0-9 ]{1,12}")&&!n.startsWith("[BOT]")?n:null;
     }
     synchronized void addPracticeBots(long now,String companion){
-        require(phase.equals("waiting")&&players.size()==1,"혼자 시작하는 연습방에서만 봇을 추가할 수 있어요");
+        require(phase.equals("waiting")&&players.size()==1,"혼자 시작하는 연습방에서만 친구를 초대할 수 있어요");
         practice=true;
         JsonNode empty=new tools.jackson.databind.json.JsonMapper().readTree("{}");
         String friend=companionName(companion);
-        for(int i=1;i<=7;i++){UUID botId=UUID.randomUUID();Fighter p=new Fighter(botId,i==1&&friend!=null?friend:"[BOT] 연습봇 "+i,empty,null,now);p.bot=true;players.put(botId,p);}
+        for(int i=1;i<=7;i++){UUID botId=UUID.randomUUID();Fighter p=new Fighter(botId,i==1&&friend!=null?friend:"친구 "+i,empty,null,now);p.bot=true;players.put(botId,p);}
         bots=new BattleBots(this);rosterVersion++;
     }
     synchronized void attach(UUID id,String socket,long now){

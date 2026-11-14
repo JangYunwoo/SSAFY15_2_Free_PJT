@@ -19,7 +19,7 @@ export function battleRoundPresentation(room,me){
  return {finished,canSpectate:!finished&&room.phase==='playing'&&!me.alive&&survivors>0,
   standing:me.alive?(survivors>1?'공동 1위':'1위'):me.placement+'위',
   outcome:me.alive?(survivors>1?'제한 시간 종료 · 공동 1위':'최후 생존 · 경기 종료'):'탈락 · '+me.placement+'위',
-  status:finished?(room.practice?'봇 연습 종료 · 대전 기록과 보상에 반영하지 않아요':room.resultSaved?'경기 기록 저장 완료':'경기 기록 저장 중…'):'남은 참가자를 관전할 수 있어요.'};
+  status:finished?(room.practice?'친구와 연습 종료 · 대전 기록과 보상에 반영하지 않아요':room.resultSaved?'경기 기록 저장 완료':'경기 기록 저장 중…'):'남은 참가자를 관전할 수 있어요.'};
 }
 export function resultLoadout(telemetry){return (telemetry?.loadout||[]).filter(g=>['pistol','rifle','shotgun'].includes(g.category)).slice(0,2);}
 export function nextBattleTip(t){if(t?.cause==='zone')return '다음 판에는 수축 전에 지도 원을 확인하고 가까운 엄폐물을 따라 이동해 보세요.';if(t?.drySeconds>10)return '다음 판에는 예비 탄약을 먼저 챙기고 두 번째 총도 확보해 보세요.';if(t?.shotsFired>5&&t?.shotsHit/t.shotsFired<.2)return '사격장에서 짧게 점사하며 조준점을 표적에 유지해 보세요.';return '이번 판과 다른 카테고리나 그림으로 다시 도전해 보세요.';}

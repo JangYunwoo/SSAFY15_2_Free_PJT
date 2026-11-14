@@ -30,14 +30,14 @@ test('blackjack interaction opens its own panel and cannot trigger slot tutorial
     'casino chip wagers and payouts do not alter the global bell balance');
 });
 
-test('blackjack offers solo AI and keeps the blue card room readable', () => {
+test('blackjack offers an immediate table with friends and keeps the blue card room readable', () => {
   const panel = readFileSync(new URL('../src/components/BlackjackPanel.jsx', import.meta.url), 'utf8');
   const style = readFileSync(new URL('../src/styles/blackjack.css', import.meta.url), 'utf8');
   const interior = readFileSync(new URL('../src/game/casinoInterior.js', import.meta.url), 'utf8');
   assert.match(panel, /t\('blackjackPlaySolo'\)/);
-  assert.equal(ko.blackjackPlaySolo, 'AI와 혼자 플레이');
+  assert.equal(ko.blackjackPlaySolo, '친구들과 바로 플레이');
   assert.match(panel, /blackjackApi\.create\('', null, true\)/);
-  assert.match(panel, /seat\.bot && <em>AI<\/em>/);
+  assert.doesNotMatch(panel, /seat\.bot && <em>AI<\/em>/);
   assert.match(style, /\.blackjack-panel \{ border-color: #79bddd; background:/);
   assert.match(style, /\.blackjack-seat \.blackjack-card b \{ color: inherit;/);
   assert.match(interior, /CASINO_BLACKJACK_MODEL = 'models\/crimson_blackjack_table\.glb'/);
@@ -45,7 +45,7 @@ test('blackjack offers solo AI and keeps the blue card room readable', () => {
 
 test('solo blackjack rejects a room returned by an older backend without two AI seats', () => {
   const staleRoom = { roomId: 'old', phase: 'START', members: [{ playerId: 'me' }] };
-  assert.throws(() => requireBlackjackSoloRoom(staleRoom), /백엔드 서버를 다시 실행/);
+  assert.throws(() => requireBlackjackSoloRoom(staleRoom), /친구가 함께할 방을 준비하지 못했어요/);
   const validRoom = { roomId: 'new', solo: true, members: [
     { playerId: 'me' }, { playerId: 'bot-2', bot: true }, { playerId: 'bot-3', bot: true },
   ] };

@@ -26,10 +26,10 @@ function practice(game,panel){
   const grid=el('div',null,'battle-practice-grid');
   const aim=activity('에임 테스트','표적 18개로 현재 감도와 이웃한 감도를 비교해요. 결과를 보고 직접 적용할 수 있어요.','aim');
   aim.append(launch(game,'에임 테스트 시작',()=>game.showAimCoachIntro(),'aim',true));
-  const bots=activity('BOT 연습 경기','나 1명 + 봇 7명 · 최대 8분 · 엄폐벽 키트로 시작','bot','battle-solo');bots.setAttribute('aria-label','혼자 한 판 테스트');
-  const difficultyLabel=el('label','봇 난이도'),difficulty=el('select');difficulty.setAttribute('aria-label','봇 난이도');difficulty.dataset.workshopFocus='difficulty';
+  const bots=activity('친구와 연습 경기','나 1명 + 친구 7명 · 최대 8분 · 엄폐벽 키트로 시작','bot','battle-solo');bots.setAttribute('aria-label','혼자 한 판 테스트');
+  const difficultyLabel=el('label','경기 난이도'),difficulty=el('select');difficulty.setAttribute('aria-label','경기 난이도');difficulty.dataset.workshopFocus='difficulty';
   for(const [id,value]of Object.entries(PLAYER_RULES.difficulty)){const option=el('option',value.name);option.value=id;difficulty.append(option);}difficulty.value=game.practiceDifficulty;
-  difficulty.onchange=()=>{game.practiceDifficulty=difficulty.value;try{localStorage.setItem('seoul-island-battle-difficulty-v1',difficulty.value);}catch{}};difficultyLabel.append(difficulty);bots.append(practiceMapPicker(game),difficultyLabel,launch(game,game.workshopLoading?'경기 준비 중…':'봇 7명과 한 판 시작',()=>game.enterQueue(true),'bots',true));
+  difficulty.onchange=()=>{game.practiceDifficulty=difficulty.value;try{localStorage.setItem('seoul-island-battle-difficulty-v1',difficulty.value);}catch{}};difficultyLabel.append(difficulty);bots.append(practiceMapPicker(game),difficultyLabel,launch(game,game.workshopLoading?'경기 준비 중…':'친구 7명과 한 판 시작',()=>game.enterQueue(true),'bots',true));
   grid.append(aim,bots);
   panel.append(el('p','자유 연습은 대전 기록과 보상에 반영되지 않아요.','battle-workbench-note battle-workbench-intro'),grid);
 }

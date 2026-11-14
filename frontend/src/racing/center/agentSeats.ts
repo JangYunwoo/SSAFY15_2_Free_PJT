@@ -15,7 +15,7 @@ export function withAgentDrivers<T extends { aiDrivers?: SeatDriver[] }>(people:
   for (let i = 0; i < n; i++) {
     const a = agents[i];
     const name = a ? safeName(a.name) : '';
-    aiDrivers.push(a && name ? { name, look: a.look ?? undefined } : (base[i] ?? { name: 'AI' }));
+    aiDrivers.push(a && name ? { name, look: a.look ?? undefined } : (base[i] ?? { name: '친구' }));
   }
   return { ...people, aiDrivers };
 }

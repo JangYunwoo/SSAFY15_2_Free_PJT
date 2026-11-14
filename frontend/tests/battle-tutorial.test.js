@@ -12,7 +12,7 @@ function begin(){const t=new BattleTutorialTraining({},{});t.observe({interactiv
 test('entry finds rooms without random queueing and keeps practice in navigation',()=>{
  const royale=readFileSync(new URL('../src/game/minigames/battleRoyale.js',import.meta.url),'utf8'),view=readFileSync(new URL('../src/game/minigames/battleMultiplayerView.js',import.meta.url),'utf8');
  assert.doesNotMatch(royale,/onQuickMatch:/);assert.match(view,/quickButton=button\(COPY.quick,\(\)=>this.openRoomBrowser\(\)\)/);
- assert.match(view,/label:'연습',callback:'onTraining'/);assert.doesNotMatch(view,/BOT 연습 경기|battle-multi-entry-aim|battle-multi-play-loop|battle-entry-secondary|함께 플레이할 경기장/);
+ assert.match(view,/label:'연습',callback:'onTraining'/);assert.doesNotMatch(view,/친구와 연습 경기|battle-multi-entry-aim|battle-multi-play-loop|battle-entry-secondary|함께 플레이할 경기장/);
 });
 
 test('nine steps complete only after actual movement, pickup, ADS hit, reload, swap, healing and circle check',()=>{

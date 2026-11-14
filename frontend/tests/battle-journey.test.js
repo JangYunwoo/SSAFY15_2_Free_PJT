@@ -14,7 +14,7 @@ const player={alive:true,x:0,z:0,weapon:{id:'p',category:'pistol',magazine:6},re
 test('elimination permits spectating only while the room is playing; natural end has no saving or spectator state for bots',()=>{
  const me={alive:false,placement:6},r={phase:'playing',practice:true,players:[me,{alive:true}]};
  assert.equal(battleRoundPresentation(r,me).canSpectate,true);const ended=battleRoundPresentation({...r,phase:'finished'},me);
- assert.equal(ended.canSpectate,false);assert.equal(ended.standing,'6위');assert.equal(ended.outcome,'탈락 · 6위');assert.match(ended.status,/봇 연습 종료/);assert.doesNotMatch(ended.status,/저장 중|관전/);
+ assert.equal(ended.canSpectate,false);assert.equal(ended.standing,'6위');assert.equal(ended.outcome,'탈락 · 6위');assert.match(ended.status,/친구와 연습 종료/);assert.doesNotMatch(ended.status,/저장 중|관전/);
 });
 test('victory and timeout ties retain their distinct final outcomes',()=>{
  const me={alive:true,placement:1},r={phase:'finished',practice:true,players:[me,{alive:false}]};
