@@ -67,8 +67,15 @@ export default function ChatBox({ engine }) {
   const lines = open ? chat : preview.lines;
 
   const send = async () => {
-    if (sending || !text.trim()) return;
+    if (sending && !agentConversation?.sessionId || !text.trim()) return;
     const submitted = text;
+    if(agentConversation?.sessionId){
+      const session=agentConversation.sessionId;setText('');
+      void engine.say(submitted).then(accepted=>{
+        if(accepted===false && ui.get().account?.id===accountId && ui.get().agentConversation?.sessionId===session)
+          setText(current=>current || submitted);
+      });return;
+    }
     setSending(true);
     try { if (await engine.say(submitted) !== false) {setText(current => current === submitted ? '' : current); if(!ui.get().agentConversation) engine.closeChat();} }
     finally {setSending(false);}
@@ -152,7 +159,7 @@ export default function ChatBox({ engine }) {
         <div className="chat-input pill">
           <input ref={inputRef} type="text" maxLength={agentConversation ? 300 : 80} placeholder={agentConversation ? t('chatFriendPlaceholder', { name: agentConversation.name }) : t('chatPlaceholder')} autoComplete="off" spellCheck={false}
             value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} onBlur={onBlur} />
-          <button type="button" className="chat-send-btn" aria-label={t('chatSend')} title={t('chatSend')} disabled={sending || !!agentConversation?.pending || !!agentConversation && !agentConversation.sessionId} onMouseDown={(e) => e.preventDefault()} onClick={send}>
+          <button type="button" className="chat-send-btn" aria-label={t('chatSend')} title={t('chatSend')} disabled={sending && !agentConversation?.sessionId || !!agentConversation && !agentConversation.sessionId} onMouseDown={(e) => e.preventDefault()} onClick={send}>
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10 L16 4 L12 17 L10 11 Z" /></svg>
           </button>
         </div>

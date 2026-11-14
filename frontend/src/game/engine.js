@@ -1334,6 +1334,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     });
   }
   const agentConversation = new AgentConversationClient({
+    notify: message => toast(message),
     call: (method, path, body, timeout) => call(method, path, body, undefined, timeout ?? 5000),
     emit: state => {
       const previous = ui.get().agentConversation;
@@ -6958,8 +6959,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     homeLayout: () => (interior?.kind === 'home' ? interior.layout.map((h) => ({ ...h })) : []),
     // 멀티플레이: 채팅 · 감정 표현
     openChat,
-    closeChat() { agentSelectionEpoch++; void agentConversation.close(); ui.set({ chatOpen: false }); canvas.focus({ preventScroll: true }); },
-    hideChat() { agentSelectionEpoch++; void agentConversation.close(); prefs.set(CHAT_HIDDEN, true); ui.set({ chatOpen: false, chatHidden: true }); canvas.focus({ preventScroll: true }); },
+    closeChat() { ui.set({ chatOpen: false }); canvas.focus({ preventScroll: true }); },
+    hideChat() { prefs.set(CHAT_HIDDEN, true); ui.set({ chatOpen: false, chatHidden: true }); canvas.focus({ preventScroll: true }); },
     async say(text) {
       try { return await agentConversation.say(text, value => net.say(value)); }
       catch(error) { toast(error.message); return false; }
@@ -6973,13 +6974,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       const session=agentConversation.state;
       if(!session?.sessionId)return;
       if(!net.online){agentConversation.invalidate('연결이 끊겼어요. 다시 연결한 뒤 상대를 선택해 주세요.');return;}
-      try {
-        const targets=await nearbyAgents();
-        if(agentConversation.state?.sessionId===session.sessionId && !targets.some(t=>t.playerId===session.playerId))agentConversation.invalidate('상대가 멀어졌거나 다른 공간으로 이동했어요.');
-        else if(agentConversation.state?.sessionId===session.sessionId){
-          await agentConversation.keepalive();
-        }
-      } catch(error) {if(agentConversation.state?.sessionId===session.sessionId)agentConversation.invalidate(error.message);}
+      await agentConversation.keepalive();
     },
     closeAgentConversation() { agentSelectionEpoch++; void agentConversation.close(); },
     emote(e) {
