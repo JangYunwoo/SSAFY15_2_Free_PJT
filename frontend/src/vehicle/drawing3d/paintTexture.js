@@ -145,6 +145,46 @@ function bleed(assign, w, h) {
   return out;
 }
 
+const FILL_RING = 0.03;   // 테두리 선 굵기로 보는 깊이 (텍스처 긴 변 대비, 최소 2칸)
+
+/**
+ * 좌우 대칭 몸용 칠 재료: 실루엣 밖 칸(mask 0)을 가장 가까운 "안쪽 칠" 영역으로 채운다 (안쪽 칸은 그대로)
+ *  대칭으로 넓어진 자리는 바탕이던 칸을 읽게 되는데, 그 칸이 테두리 선 색으로 번져 있으면 몸에 선 색이 묻는다
+ *  안쪽 칠 = 실루엣 가장자리에서 FILL_RING 칸 넘게 들어간 · 어둡지 않은 칸 (없으면 어둡지 않은 칸 → 실루엣 칸 모두)
+ *  같은 입력 = 같은 결과 · 두 번 해도 같다 (안쪽 칸만 씨앗이라)
+ */
+export function fillOutside(paint) {
+  const { width: w, height: h, labels, mask, regions } = paint, n = labels.length;
+  if (!mask) return paint;
+  const dark = regions.map((r) => { const [cr, cg, cb] = [1, 3, 5].map((i) => parseInt(r.color.slice(i, i + 2), 16)); return cr * 0.3 + cg * 0.59 + cb * 0.11 < 70; });
+  // 실루엣 가장자리에서 들어간 깊이 (4 이웃 걸음, 그림 밖 = 0)
+  const depth = new Int32Array(n).fill(-1), q = [];
+  for (let i = 0; i < n; i++) {
+    const x = i % w, y = (i / w) | 0;
+    if (!mask[i]) { depth[i] = 0; q.push(i); } else if (x === 0 || y === 0 || x === w - 1 || y === h - 1) { depth[i] = 1; q.push(i); }
+  }
+  const near = (p, x) => [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p >= w ? p - w : -1, p < n - w ? p + w : -1];
+  for (let k = 0; k < q.length; k++) {
+    const p = q[k];
+    for (const m of near(p, p % w)) if (m >= 0 && depth[m] < 0) { depth[m] = depth[p] + 1; q.push(m); }
+  }
+  const ring = Math.max(2, Math.round(Math.max(w, h) * FILL_RING));
+  const tries = [(i) => mask[i] && depth[i] > ring && !dark[labels[i]], (i) => mask[i] && !dark[labels[i]], (i) => mask[i]];
+  for (const seed of tries) {
+    const out = new Int16Array(n).fill(-1), queue = [];
+    for (let i = 0; i < n; i++) if (seed(i)) { out[i] = labels[i]; queue.push(i); }
+    if (!queue.length) continue;
+    for (let k = 0; k < queue.length; k++) {
+      const p = queue[k];
+      for (const m of near(p, p % w)) if (m >= 0 && out[m] < 0) { out[m] = out[p]; queue.push(m); }
+    }
+    const filled = Int16Array.from(labels);
+    for (let i = 0; i < n; i++) if (!mask[i]) filled[i] = out[i];
+    return { ...paint, labels: filled };
+  }
+  return paint;
+}
+
 /** RGBA → three 텍스처 (DataTexture: node 테스트에서도 만들어짐). 첫 줄 = 그림 위쪽 */
 export function makeTexture(px, w, h) {
   const tex = new THREE.DataTexture(px, w, h, THREE.RGBAFormat);

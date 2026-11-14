@@ -3126,7 +3126,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       try {
         const saved = await activeDrawnVehicle();
         if (saved && epoch === sessionVersion() && owner === (save.member && save.authenticated ? save.playerId : null) && !drawnRide) {
-          const { model, recovered } = await loadSavedModel(saved);
+          const { model, recovered } = await loadSavedModel(saved, { symmetric: true });
           if (epoch !== sessionVersion() || drawnRide) { disposeModel(model); }
           else {
             model.kept = true;

@@ -1241,7 +1241,7 @@ export class RacingCenter {
         const livery = liveryFromLook(v.look, regionAreas(v.mesh?.paint?.labels));
         const art = drawnArtFromSaved(v as Parameters<typeof drawnArtFromSaved>[0]);
         // 그린 차 모양 그대로 타기: 섬과 같은 3D 모델 (못 만들면 예전처럼 색 · 무늬만 클래스 틀에)
-        const model = await import('../../vehicle/drawing3d/savedModel.js').then((m) => m.loadSavedModel(v)).then((r) => r.model as DrawnModel).catch(() => null);
+        const model = await import('../../vehicle/drawing3d/savedModel.js').then((m) => m.loadSavedModel(v, { symmetric: true })).then((r) => r.model as DrawnModel).catch(() => null);
         if (this.closed) { if (model) void disposeDrawn(model); return; }
         this.dropDrawnModel();
         s.drawn = { id: v.id, name: v.name || '내 그림 차', livery: livery && art ? { ...livery, art } : livery, shape: shapeOfMesh(v.mesh), model };

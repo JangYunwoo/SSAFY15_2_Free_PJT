@@ -143,13 +143,14 @@ function checkPartsPaint(d, at, e) {
   else if (!Array.isArray(p.regions) || !p.regions.length || p.regions.length > MAX_REGIONS || !p.regions.every((r, i) => r.id === i && HEX.test(r.color) && HEX.test(r.soft))) e.push(`${at}paint.regions`);
 }
 
-/** 저장 문서 → model (메시 · 텍스처). 문서가 깨졌으면 throw */
-export function fromMeshDoc(d) {
+/** 저장 문서 → model (메시 · 텍스처). 문서가 깨졌으면 throw
+ *  symmetric: 앞모습 · 앞+옆 몸 좌우 대칭 (차고 차 · 탈것만 · 문서에 안 적음 → 예전 저장본도 열 때 대칭) */
+export function fromMeshDoc(d, { symmetric = false } = {}) {
   const errs = checkMeshDoc(d);
   if (errs.length) throw Object.assign(new Error('mesh-invalid'), { errors: errs });
   const paint = decodePaint(d.paint);
   const side = d.side ? { aspect: d.side.aspect, parts: d.side.parts, paint: decodePaint(d.side.paint) } : null;
-  return assemble({ side, parts: d.parts, aspect: d.aspect, paint, source: d.source === 'fallback' ? 'fallback' : 'silhouette', reason: d.reason ?? null, ...buildOptions(d) });
+  return assemble({ side, parts: d.parts, aspect: d.aspect, paint, source: d.source === 'fallback' ? 'fallback' : 'silhouette', reason: d.reason ?? null, ...buildOptions(d), symmetric });
 }
 
 /** 저장 문서 → 생성 옵션 (v1 = 옆모습 압출 그대로. 원본 그림으로 다시 만들 때는 생성기가 언제나 부풀림) */
@@ -163,16 +164,16 @@ function buildOptions(d) {
  * 저장된 탈것 → model. 실패 복구 사다리: 문서 → 원본 그림으로 다시 만들기 → 기본 3D 실루엣.
  * loadSource: () => Promise<ImageData 모양> (원본 그림 서명 URL 에서) · stock: 스티커 이미지. recovered 로 어떤 길을 탔는지 알림
  */
-export async function modelFromSaved(saved, { loadSource = null, loadSide = null, stock = undefined } = {}) {
+export async function modelFromSaved(saved, { loadSource = null, loadSide = null, stock = undefined, symmetric = false } = {}) {
   let model, recovered = null;
-  try { model = fromMeshDoc(saved.mesh); }
+  try { model = fromMeshDoc(saved.mesh, { symmetric }); }
   catch {
     recovered = 'regenerated';
     try {
       const image = loadSource ? await loadSource() : null;
       // 앞 + 옆이면 보관한 옆모습 원본도 (없거나 못 읽으면 앞모습 한 장으로)
       const sideImage = loadSide ? await loadSide().catch(() => null) : null;
-      model = image ? await generateVehicle(image, { ...buildOptions(saved.mesh), sideImage }) : null;
+      model = image ? await generateVehicle(image, { ...buildOptions(saved.mesh), sideImage, symmetric }) : null;
     } catch { model = null; }
     if (!model || model.cancelled) { model = fallbackModel('mesh-error'); recovered = 'fallback'; }
   }

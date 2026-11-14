@@ -39,18 +39,21 @@ export function twoViewSize(frontAspect, sideAspect) {
  * front/side: { parts, aspect } (parts 는 crop 0~1 · v 아래로, 옆 그림은 왼쪽 = 앞)
  */
 //  thickness(꾸미기 두께 배율): 몸 폭(앞 그림 가로, 폭 상한 안) · 단면 지수(두꺼울수록 꽉 찬 상자)
-export function twoViewGeometry(front, side, { puff = 'normal', thickness = 1 } = {}) {
+//  symmetric(차고 차 · 탈것): 앞 윤곽을 좌우 대칭으로 — 부호 거리를 crop 가로 가운데(x=0) 거울 값과 평균 (보트는 안 씀)
+export function twoViewGeometry(front, side, { puff = 'normal', thickness = 1, symmetric = false } = {}) {
   const base = twoViewSize(front.aspect, side.aspect);
   const W = Math.min(TWO_MAX.width, base.width * widthScale(thickness)), H = base.height, L = base.length;
   const c = Math.max(W, H, L) / GRID;
   const nx = Math.ceil(W / c) + 4, ny = Math.ceil(H / c) + 4, nz = Math.ceil(L / c) + 4;
-  const xs = Float32Array.from({ length: nx }, (_, i) => -W / 2 - 2 * c + i * c);
+  // 대칭이면 x=0 을 가운데로 둔 격자 (i ↔ nx−1−i 가 거울 짝)
+  const xs = Float32Array.from({ length: nx }, (_, i) => (symmetric ? (i - (nx - 1) / 2) * c : -W / 2 - 2 * c + i * c));
   const ys = Float32Array.from({ length: ny }, (_, j) => -2 * c + j * c);
   const zs = Float32Array.from({ length: nz }, (_, k) => -L / 2 - 2 * c + k * c);
   // 앞 그림은 (x, y) 평면, 옆 그림은 (z, y) 평면 — 옆 그림 왼쪽(u=0)이 앞(+z)
   const fPolys = front.parts.map(({ polygon }) => polygon.map(([u, v]) => [(u - 0.5) * W, (1 - v) * H]));
   const sPolys = side.parts.map(({ polygon }) => polygon.map(([u, v]) => [(0.5 - u) * L, (1 - v) * H]));
   const dF = signedDistance(fPolys, xs, ys), dS = signedDistance(sPolys, zs, ys);
+  if (symmetric) mirrorAverage(dF, nx, ny);
   // 줄(높이 j)마다 가장 먼 거리 — 그 줄의 둥근 단면 크기
   const rowF = new Float32Array(ny), rowS = new Float32Array(ny);
   for (let j = 0; j < ny; j++) {
@@ -128,6 +131,15 @@ export function twoViewGeometry(front, side, { puff = 'normal', thickness = 1 } 
   return { geometry, size: { width: W, height: H, length: L } };
 }
 
+/** 격자 (nx × ny, 줄 j 마다 i) 의 값을 좌우 거울 값과 평균 (제자리). 격자가 x=0 을 가운데로 둘 때 좌우 대칭 */
+export function mirrorAverage(d, nx, ny) {
+  for (let j = 0; j < ny; j++) for (let i = 0, k = nx - 1; i < k; i++, k--) {
+    const a = j * nx + i, b = j * nx + k, m = (d[a] + d[b]) / 2;
+    d[a] = m; d[b] = m;
+  }
+  return d;
+}
+
 // 이웃 평균으로 다듬기: λ 로 당기고 μ 로 되밀어 몸이 줄지 않게 (pos 를 제자리에서 고침)
 function taubin(pos, idx, rounds) {
   const n = pos.length / 3, nb = Array.from({ length: n }, () => new Set());
@@ -194,8 +206,8 @@ export function threeWayMat(map, sideMap, backMap) {
  * 두 장 몸 Mesh. front/side: { parts, aspect, paint } · texture = 앞 그림 텍스처(꾸미기가 다시 그림)
  * 반환 { mesh, back, sideTexture, backTexture, sideFront(앞 영역 번호로 바꾼 옆 칠 재료), size }
  */
-export function twoViewBody(front, side, texture, { puff = 'normal', thickness = 1 } = {}) {
-  const { geometry, size } = twoViewGeometry(front, side, { puff, thickness });
+export function twoViewBody(front, side, texture, { puff = 'normal', thickness = 1, symmetric = false } = {}) {
+  const { geometry, size } = twoViewGeometry(front, side, { puff, thickness, symmetric });
   const back = { ...front.paint, labels: backLabels(front.paint) };
   const sideFront = sideAsFront(side.paint, front.paint);
   const backTexture = makeTexture(new Uint8ClampedArray(front.paint.width * front.paint.height * 4), front.paint.width, front.paint.height);
