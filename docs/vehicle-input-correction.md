@@ -62,4 +62,6 @@ no paid jobs are abandoned.
 Disable by setting `VEHICLE_INPUT_CORRECTION_ENABLED=false` and standard restart.
 The additive tables can remain through application rollback; never edit an
 applied migration. Source/result uploads retain the existing file purge policy.
+The additive `vehicle_input_correction_query_indexes` migration indexes active
+deadlines and per-player admission history for the public rollout.
 No actual model initialization or inference was performed during implementation.
