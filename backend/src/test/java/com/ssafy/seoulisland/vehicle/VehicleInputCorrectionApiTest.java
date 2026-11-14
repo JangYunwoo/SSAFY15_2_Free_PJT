@@ -85,6 +85,9 @@ class VehicleInputCorrectionApiTest {
         var make=api.send("POST",ROOT,Map.of("fileId",source,"requestKey",UUID.randomUUID().toString()),player.session());
         String id=(String)make.body().get("jobId");
         assertThat(api.send("POST",ROOT,Map.of("fileId",source,"requestKey",UUID.randomUUID().toString()),player.session()).status()).isEqualTo(429);
+        db.update("UPDATE vehicle_input_corrections SET version='future-v9' WHERE id=?",UUID.fromString(id));
+        assertThat(claim(VehicleInputCorrection.VERSION).body()).doesNotContainKey("jobId");
+        db.update("UPDATE vehicle_input_corrections SET version=? WHERE id=?",VehicleInputCorrection.VERSION,UUID.fromString(id));
         var task=claim(VehicleInputCorrection.VERSION);
         assertThat(api.send("DELETE",ROOT+"/"+id,null,player.session()).status()).isEqualTo(200);
         assertThat(api.sendWithHeaders("POST","/api/internal/v1/vehicle-input/"+id+"/complete",Map.of("leaseToken",task.body().get("leaseToken"),"failed",true),WORKER).status()).isEqualTo(409);

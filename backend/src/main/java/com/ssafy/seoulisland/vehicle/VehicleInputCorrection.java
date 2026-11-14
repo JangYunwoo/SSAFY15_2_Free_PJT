@@ -80,8 +80,8 @@ public class VehicleInputCorrection {
                 .param(player).query(Boolean.class).single()) throw ApiV1Exception.of(ErrorCode.RATE_LIMITED);
         files.stripPhotoMetadata(player, source, 25L * 1024 * 1024);
         UUID id = UUID.randomUUID();
-        db.sql("INSERT INTO vehicle_input_corrections(id,player_id,source_file_id,status,request_key,deadline) VALUES(?,?,?,'QUEUED',?,now()+interval '180 seconds')")
-                .params(id, player, fileId, key).update();
+        db.sql("INSERT INTO vehicle_input_corrections(id,player_id,source_file_id,status,request_key,deadline,version) VALUES(?,?,?,'QUEUED',?,now()+interval '180 seconds',?)")
+                .params(id, player, fileId, key, VERSION).update();
         return get(player, id);
     }
 
@@ -115,8 +115,8 @@ public class VehicleInputCorrection {
         db.sql("INSERT INTO vehicle_input_workers(worker_id,version) VALUES(?,?) ON CONFLICT(worker_id) DO UPDATE SET version=excluded.version,seen_at=now()")
                 .params(worker, version).update();
         expire();
-        var row = db.sql("SELECT id,player_id,source_file_id FROM vehicle_input_corrections WHERE status='QUEUED' AND deadline > now() ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED")
-                .query().listOfRows().stream().findFirst();
+        var row = db.sql("SELECT id,player_id,source_file_id FROM vehicle_input_corrections WHERE status='QUEUED' AND version=? AND deadline > now() ORDER BY created_at LIMIT 1 FOR UPDATE SKIP LOCKED")
+                .param(VERSION).query().listOfRows().stream().findFirst();
         if (row.isEmpty()) return Map.of();
         UUID token = UUID.randomUUID(), id = (UUID) row.get().get("id");
         var source = files.requireCleanUpload((UUID) row.get().get("player_id"), (UUID) row.get().get("source_file_id"), false);

@@ -41,7 +41,9 @@ def canvas(image: Image.Image) -> Image.Image:
     result = Image.new("RGB", (768, 768), "white")
     result.paste(rgba, ((768 - rgba.width) // 2, (768 - rgba.height) // 2), rgba.getchannel("A"))
     rgb = np.asarray(result)
-    if np.count_nonzero(np.min(rgb, axis=2) < 240) < 100:
+    alpha = np.asarray(rgba.getchannel("A"))
+    painted = alpha > 127 if alpha.min() < 127 else np.min(rgb, axis=2) < 240
+    if np.count_nonzero(painted) < 100:
         raise ValueError("empty drawing")
     return result
 
@@ -82,7 +84,16 @@ class GameInputCorrector:
         source = canvas(image)
         seed = int.from_bytes(hashlib.sha256(source.tobytes()).digest()[:4], "big")
         gray = cv2.cvtColor(np.asarray(source), cv2.COLOR_RGB2GRAY)
-        edges = Image.fromarray(np.repeat(cv2.Canny(gray, 100, 200)[..., None], 3, axis=2))
+        edge_pixels = cv2.Canny(gray, 100, 200)
+        rgba = image.convert("RGBA")
+        if rgba.getchannel("A").getextrema()[0] < 127:
+            # White cut-out subjects disappear against the white conditioning
+            # canvas unless their supplied silhouette is included as an edge.
+            rgba.thumbnail((704, 704), Image.Resampling.LANCZOS)
+            mask = Image.new("L", (768, 768), 0)
+            mask.paste(rgba.getchannel("A"), ((768-rgba.width)//2, (768-rgba.height)//2))
+            edge_pixels = np.maximum(edge_pixels, cv2.Canny(np.asarray(mask), 100, 200))
+        edges = Image.fromarray(np.repeat(edge_pixels[..., None], 3, axis=2))
 
         def after_step(_pipeline, _step, _timestep, values):
             checkpoint()  # deadline/cancel/lease fencing at each diffusion step

@@ -44,6 +44,10 @@ class GameInputTest(unittest.TestCase):
         self.assertFalse(report['automotiveRatiosApplied'])
         self.assertEqual(report['semanticIdentity'],'NOT_VERIFIED')
         self.assertTrue(require_game_views({'FRONT':Image.new('RGB',(100,100),'blue')}).passed)
+        white = Image.new('RGBA',(200,200),(0,0,0,0))
+        ImageDraw.Draw(white).ellipse((30,30,170,170),fill='white')
+        self.assertTrue(require_game_views({'FRONT':white}).passed)
+        self.assertEqual(canvas(white).size,(768,768))
         with self.assertRaises(ViewMismatch):
             require_game_views({'FRONT':front,'RIGHT':Image.new('RGB',(100,100),'white')})
     def test_freeform_asymmetry_and_ratios_do_not_trigger_car_template_replacement(self):

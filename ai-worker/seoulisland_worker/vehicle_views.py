@@ -68,7 +68,10 @@ def require_game_views(views: dict[str, Any]) -> ViewReport:
         # Drawing canvases are white/transparent. A flat, fully coloured panel
         # can itself be a valid box-shaped subject; never subtract its border
         # colour as if it were a photographed car's background.
-        return np.count_nonzero((rgba[..., 3] > .5) & (rgba[..., :3].min(axis=2) < .94)) >= 16
+        mask = rgba[..., 3] > .5
+        if np.any(rgba[..., 3] < .5):
+            return np.count_nonzero(mask) >= 16  # white subjects in a cut-out are valid too
+        return np.count_nonzero(mask & (rgba[..., :3].min(axis=2) < .94)) >= 16
     if not views or not all(has_ink(image) for image in views.values()):
         raise ViewMismatch("각 입력에 탈것이 보이도록 그려 주세요.", ["EMPTY_VIEW"])
     return ViewReport(True, metrics={"policy": "freeform-input-v1",
