@@ -143,6 +143,47 @@ class DrawnVehicleRulesTest {
     }
 
     @Test
+    void 바퀴_맞춤_게이지는_부풀린_몸만_범위_안_세_값으로_받는다() {
+        ObjectNode m = meshV2("inflate");
+        ObjectNode fit = m.putObject("wheelFit");
+        fit.put("sink", 0.4); fit.put("track", 1.0); fit.put("base", 1.0);
+        assertThat(check(m).errors()).isEmpty();
+        fit.put("sink", 0); fit.put("track", 0.6); fit.put("base", 1.3);   // 끝값
+        assertThat(check(m).errors()).isEmpty();
+        for (String[] bad : new String[][] { {"sink", "1.01"}, {"sink", "-0.1"}, {"track", "0.59"}, {"track", "1.31"}, {"base", "0.5"}, {"base", "1.4"} }) {
+            ObjectNode b = meshV2("inflate");
+            ObjectNode f = b.putObject("wheelFit");
+            f.put("sink", 0.4); f.put("track", 1.0); f.put("base", 1.0);
+            f.put(bad[0], Double.parseDouble(bad[1]));
+            assertThat(check(b).errors()).as(bad[0] + "=" + bad[1]).contains("mesh.wheelFit");
+        }
+        ObjectNode missing = meshV2("inflate");
+        missing.putObject("wheelFit").put("sink", 0.4);
+        assertThat(check(missing).errors()).contains("mesh.wheelFit");
+        ObjectNode extra = meshV2("inflate");
+        ObjectNode ef = extra.putObject("wheelFit");
+        ef.put("sink", 0.4); ef.put("track", 1.0); ef.put("base", 1.0); ef.put("tilt", 1.0);
+        assertThat(check(extra).errors()).contains("mesh.wheelFit");
+        ObjectNode text = meshV2("inflate");
+        text.put("wheelFit", "auto");
+        assertThat(check(text).errors()).contains("mesh.wheelFit");
+        ObjectNode car = meshV2("chassis");
+        ObjectNode cf = car.putObject("wheelFit");
+        cf.put("sink", 0.4); cf.put("track", 1.0); cf.put("base", 1.0);
+        assertThat(check(car).errors()).contains("mesh.wheelFit");
+        ObjectNode v1 = mesh();
+        v1.putObject("wheelFit");
+        assertThat(check(v1).errors()).contains("mesh.unknown:wheelFit");
+        java.util.List<String> e = new java.util.ArrayList<>();
+        ObjectNode shape = JSON.createObjectNode();
+        ObjectNode sf = shape.putObject("wheelFit");
+        sf.put("sink", 0.7); sf.put("track", 0.8); sf.put("base", 1.2);
+        ObjectNode changed = DrawnVehicleRules.withShape(meshV2("inflate"), shape, e);
+        assertThat(e).isEmpty();
+        assertThat(changed.get("wheelFit").get("base").asDouble()).isEqualTo(1.2);
+    }
+
+    @Test
     void 고치기에서는_부풀린_몸의_두께와_바퀴만_바꾼다() {
         java.util.List<String> e = new java.util.ArrayList<>();
         ObjectNode shape = JSON.createObjectNode();
