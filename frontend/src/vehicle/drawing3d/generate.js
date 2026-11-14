@@ -116,10 +116,10 @@ function assembleTwoView({ parts, aspect, paint: drawn, source, reason, puff, si
   let body;
   try { body = twoViewBody({ parts, aspect, paint }, side, texture, { puff, thickness, symmetric }); }
   catch (e) { texture.dispose(); throw e; }
-  const { mesh, back, sideFront, sideTexture, backTexture, size } = body;
+  const { mesh, back, sideFront, sideTexture, backTexture, roofRows, roofTexture, size } = body;
   const model = {
-    version: INFLATE_VERSION, kind: 'inflate', view: 'both', puff, thickness, wheels, wheelFit, symmetric, source, reason, fallback: false, parts, aspect, paint, back, side, sideFront,
-    look, initialLook: look, texture, sideTexture, backTexture, mesh, size,
+    version: INFLATE_VERSION, kind: 'inflate', view: 'both', puff, thickness, wheels, wheelFit, symmetric, source, reason, fallback: false, parts, aspect, paint, back, side, sideFront, roofRows,
+    look, initialLook: look, texture, sideTexture, backTexture, roofTexture, mesh, size,
   };
   applyLook(model, look);
   return model;
@@ -212,6 +212,7 @@ export function disposeModel(model) {
   model?.texture?.dispose?.();
   model?.backTexture?.dispose?.();
   model?.sideTexture?.dispose?.();
+  model?.roofTexture?.dispose?.();
   // 자동차 차체: 지오메트리는 차체 캐시 · GLB 와 같이 쓰므로 놓지 않고 이 탈것 전용 칠 재질만
   if (model?.mats) Object.values(model.mats).forEach((m) => m?.dispose?.());
 }

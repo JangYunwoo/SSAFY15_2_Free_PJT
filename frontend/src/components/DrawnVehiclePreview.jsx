@@ -5,6 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { DEFAULT_LOOK } from '../game/car.js';
 import { templateWheels } from '../game/myVehicle.js';
 import { chassisFor, mountBody } from '../vehicle/drawing3d/chassis.js';
+import { twoViewRegionAt } from '../vehicle/drawing3d/twoView.js';
 import { renderOffWorld } from '../game/toon.js';
 import { useI18n } from '../i18n.js';
 
@@ -81,6 +82,14 @@ export default function DrawnVehiclePreview({ model, template = null, height = 3
       if (model.kind === 'chassis') {
         const tag = hit.object.userData.meshTag;
         if (tag === 'body' || tag === 'secondary') onPickRef.current({ side: 'slot', slot: tag });
+        return;
+      }
+      // 앞 + 옆 두 장 몸: 그 점에서 가장 무게가 큰 그림(앞 · 옆 · 지붕 · 뒷면)의 영역
+      if (model.kind === 'inflate' && model.view === 'both' && hit.face && hit.uv && hit.object.geometry === model.mesh.geometry) {
+        const P = hit.object.geometry.attributes.position, local = hit.object.worldToLocal(hit.point.clone());
+        const tri = new THREE.Triangle(...[hit.face.a, hit.face.b, hit.face.c].map((i) => new THREE.Vector3().fromBufferAttribute(P, i)));
+        const b = tri.getBarycoord(local, new THREE.Vector3());
+        onPickRef.current({ side: 'region', region: twoViewRegionAt(model, hit.face, hit.uv, b ? b.toArray() : undefined).region });
         return;
       }
       // 부풀린 몸(2판)의 1번 재질은 뒤 장(뒷면 색), 압출 몸통은 두께 면
