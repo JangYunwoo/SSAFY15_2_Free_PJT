@@ -245,7 +245,7 @@ class DrawnVehicleRulesTest {
         front.set("side", side);
         assertThat(check(front).errors()).contains("mesh.side");
     }
-    // 영역 n 개짜리 mesh (칸 n 개 · 영역마다 한 칸) 와 모든 영역 색을 바꾼 look
+    // 영역 n 개짜리 mesh (n × 2 칸 · 영역마다 두 칸) 와 모든 영역 색을 바꾼 look
     static ObjectNode meshWithRegions(int n) {
         ObjectNode m = mesh();
         ObjectNode paint = (ObjectNode) m.get("paint");
@@ -253,11 +253,11 @@ class DrawnVehicleRulesTest {
         for (int i = 0; i < n; i++) {
             ObjectNode r = regions.addObject();
             r.put("id", i); r.put("color", String.format("#%02x0000", i * 20)); r.put("soft", "#eeeeee");
-            labels.add(i); labels.add(1);
+            labels.add(i); labels.add(2);
         }
-        paint.put("width", n); paint.put("height", 1);
+        paint.put("width", n); paint.put("height", 2);
         paint.set("regions", regions); paint.set("labels", labels);
-        paint.set("mask", JSON.readTree("[0," + n + "]"));
+        paint.set("mask", JSON.readTree("[0," + (2 * n) + "]"));
         return m;
     }
 
