@@ -42,6 +42,7 @@ import { seaFishingDuty, seaFishingResidentCount, seaFishingResidentLogins } fro
 import { fishingMessage } from './skills/fishing.mjs';
 import { Rides, isWalkingObstacle } from './ride.mjs';
 import { ConversationInteractions } from './interaction.mjs';
+import { StairsRelayResident } from './stairs-relay.mjs';
 import { Questing } from './quest.mjs';
 import { Goals } from './goals.mjs';
 import { Showroom } from './showroom.mjs';
@@ -195,7 +196,7 @@ class Agent {
     // 쓰기 요청이 막힌 동안 · lease 가 만료된 동안은 새 상태 변경 행동을 고르지 않는다 (막힌 요청으로 바로 실패 → 다시 고르기 반복 방지)
     this.life = new Life({ wander: this.wander, card, log: (m) => log(this.who, m), api, farm: this.farm, minigame: this.minigame,
       tracker: this.tracker, locks: this.locks, available: () => this.online && !this.leaseLost && !this.routine.atHome()
-        && !this.riding && !this.interactions?.blockedInteraction && !this.gate.writeBlocked() && this.lease.usable() });
+        && !this.riding && !this.interactions?.blockedInteraction && !this.stairs?.blocked && !this.gate.writeBlocked() && this.lease.usable() });
     if (seaFishingResident) this.life.residentFishingWater = 'sea';
     this.life.allows = (activity) => this.budget.allows(activity);
     this.life.plans = this.plans;
@@ -211,6 +212,14 @@ class Agent {
       },
       log:m=>log(this.who,m)});
     this.life.interactions=this.interactions;
+    this.stairs=new StairsRelayResident({api:plainApi,fencingToken:()=>this.lease.fencingToken(),
+      active:()=>!this.stopped && this.online && this.onDuty!==false && !this.paused && !this.away && !this.riding && !this.leaseLost && this.lease.usable(),
+      socket:(room,fence,path)=>{
+        const endpoint=typeof path==='string' && /^\/ws\/[A-Za-z0-9_\-/]+$/.test(path) && !path.includes('//')?path:`/ws/stairs/${room}`;
+        return new WebSocket(`${this.base.replace(/^http/,'ws')}${endpoint}?fencingToken=${fence}`,islandSocketSettings().init(this.jar.header()));
+      },
+      log:m=>log(this.who,m)});
+    this.life.stairs=this.stairs;
     // 15단계: 사람 집단 패턴(보조 신호) · 내 차(산 차를 실제로 탄다)
     this.population = new Population({ api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m) });
     this.life.population = this.population;
@@ -594,6 +603,7 @@ class Agent {
         this.social.onMessage(m, { x: this.wander.x, z: this.wander.z });
         this.chat.onMessage(m);
         this.interactions.onMessage(m);
+        if(m.t==='agent-stairs-invite')void this.stairs.reconcile(this.life).catch(error=>log(this.who,`경기 초대 확인 실패: ${error.message}`));
         if(m.t==='agent-interaction')void this.syncPromises().catch(error=>log(this.who,`동행 요청 확인 실패: ${error.message}`));
         this.tram.onMessage(m);
         this.life.construction?.onMessage(m);
@@ -881,6 +891,7 @@ class Agent {
           await this.http('POST', '/api/v1/agent/heartbeat', body);
           await this.tracker.flush(); // 서버가 잠깐 죽었던 동안 쌓인 행동 기록을 같은 키로 다시
           await this.interactions.reconcile(this.life);
+          await this.stairs.reconcile(this.life);
           await this.events.flush();
           await this.memory.flush();
           await this.relations.flush();

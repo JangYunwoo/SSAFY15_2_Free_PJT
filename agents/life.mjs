@@ -334,7 +334,7 @@ export class Life {
     if (Array.isArray(saved.recent)) this.recent = saved.recent.filter((x) => typeof x === 'string').slice(-5);
     if (Number.isFinite(saved.sellAt) && saved.sellAt > 0) this.sellAt = saved.sellAt;
     this.loops.import(saved.blocked);
-    this.agenda.restore(Array.isArray(saved.agenda)?saved.agenda.filter(t=>t?.kind!=='interaction'):saved.agenda);
+    this.agenda.restore(Array.isArray(saved.agenda)?saved.agenda.filter(t=>t?.kind!=='interaction' && !t?.args?.stairsRoom):saved.agenda);
     this.interest.import(saved.interest);
     if (saved.lastDone && typeof saved.lastDone === 'object') this.lastDone = { ...saved.lastDone };
     this.casino?.import?.(saved.casino);
@@ -356,9 +356,18 @@ export class Life {
   }
   /** A conversation invitation queues one body task; a fresh server start ACK is still required. */
   forceInteraction(planId) {
+    if(this.stairs?.running || this.agenda.peek('minigame')?.args?.stairsRoom)return false;
     if(this.agenda.has('interaction') || this.task?.kind==='interaction' || this.task?.kind==='together' || ['waiting','riding'].includes(this.wander.tripPhase))return false;
     const queued=this.agenda.submit({kind:'interaction',priority:PRIORITY.EVENT,source:'together',args:{planId},key:`interaction:${planId}`,
       interruptible:true,maxAttempts:1,timeoutMs:15*60_000});
+    if(queued && !this.task && !this.wander.path)this.wander.rest=0;
+    return queued;
+  }
+
+  forceStairs(roomId) {
+    if(this.agenda.queue.some(t=>t.args?.stairsRoom))return false;
+    if(this.stairs?.blocked || this.stairs?.running || this.agenda.has('interaction') || this.task?.kind==='interaction' || this.task?.kind==='together' || this.task && !this.task.interruptible || this.wander.place!=='world' || ['waiting','riding'].includes(this.wander.tripPhase))return false;
+    const queued=this.agenda.submit({kind:'minigame',priority:PRIORITY.EVENT,source:'together',args:{stairsRoom:roomId},key:`stairs:${roomId}`,interruptible:false,maxAttempts:1,timeoutMs:6*60_000});
     if(queued && !this.task && !this.wander.path)this.wander.rest=0;
     return queued;
   }
@@ -514,7 +523,7 @@ export class Life {
       const run = () => this.tracked(activity, task.source ?? 'rule', () => Number.isFinite(trialDeadline) && this.now() >= trialDeadline
         ? { ok: false, failure: 'PROD_RUN_EXPIRED', summary: '활동 검증 허가 만료 — 실행하지 않음', count: 0 }
         : this.perform(task),
-        { decisionId: task.decisionId ?? null, recoveredFrom: task.recoveredFrom ?? null, correlationId: task.kind==='interaction'?task.args.planId:task.correlationId ?? null });
+        { decisionId: task.decisionId ?? null, recoveredFrom: task.recoveredFrom ?? null, correlationId: task.kind==='interaction'?task.args.planId:task.args?.stairsRoom ?? task.correlationId ?? null });
       // 승인된 AI 할 일 안의 요청은 지출 보류(core/wallet-guard.mjs)를 지나간다 (자기 지갑 잠금으로 AI 구매를 막지 않음)
       result = task.source === 'ai' ? await runAsAi({ decisionId: task.decisionId ?? null, task }, run) : await run();
     } finally {
@@ -528,7 +537,7 @@ export class Life {
     const succeeded = !(result?.ok === false || result?.failure);
     if (preempted) {
       this.log(`${task.kind}: 더 급한 일 때문에 잠깐 멈춤 (나중에 이어서)`);
-      const conversation=this.agenda.has('interaction');
+      const conversation=this.agenda.has('interaction') || !!this.agenda.peek('minigame')?.args?.stairsRoom;
       if (conversation || task.key || task.priority <= PRIORITY.GOAL || result.resume)
         this.agenda.requeue(conversation?{...task,priority:Math.min(task.priority,PRIORITY.PROMISE)}:task,result.resume ?? null);
     } else {
@@ -558,7 +567,7 @@ export class Life {
       case 'sell': return this.sell(task.args ?? {});
       case 'fishing': return this.goFish(task.args.resume);
       case 'farming': return this.goFarm();
-      case 'minigame': return this.goMinigame();
+      case 'minigame': return task.args?.stairsRoom ? this.stairs.perform(this,task.args.stairsRoom) : this.goMinigame();
       case 'construction': return this.construction ? this.goConstruction() : this.explore();
       case 'casino': return this.casino ? this.casino.session(this) : this.explore();
       case 'casino_fund': return this.casino ? this.goCasinoFund() : this.explore();

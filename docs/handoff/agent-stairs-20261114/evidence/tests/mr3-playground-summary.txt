@@ -1,0 +1,4 @@
+> Task :testClasses
+> Task :test
+BUILD SUCCESSFUL in 6m 50s
+5 actionable tasks: 2 executed, 3 up-to-date

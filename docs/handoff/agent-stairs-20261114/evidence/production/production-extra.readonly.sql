@@ -1,0 +1,5 @@
+BEGIN READ ONLY;
+SET LOCAL statement_timeout='5s';
+SELECT player_id,activity,status,failure_code,failure_class,evidence_level,started_at,finished_at FROM agent_action_runs WHERE player_id IN ('05335054-6ac0-4bea-8fe0-8c0b7ca38ab0','25964b26-6f15-4dcd-8a58-181791b5e00e','c5e4aaf7-c7c6-4a7a-95e3-65be9bd6add7') AND selected_at>='2026-11-13T19:30:11Z' AND selected_at<'2026-11-13T19:40:11Z' AND status<>'DONE' ORDER BY player_id,selected_at;
+WITH runs AS (SELECT * FROM agent_action_runs WHERE player_id IN ('05335054-6ac0-4bea-8fe0-8c0b7ca38ab0','25964b26-6f15-4dcd-8a58-181791b5e00e','c5e4aaf7-c7c6-4a7a-95e3-65be9bd6add7') AND started_at>='2026-11-13T19:30:11Z' AND started_at<'2026-11-13T19:40:11Z') SELECT a.player_id,count(*) AS overlapping_run_pairs FROM runs a JOIN runs b ON a.player_id=b.player_id AND a.id<b.id AND a.started_at<LEAST(COALESCE(b.finished_at,'2026-11-13T19:40:11Z'),'2026-11-13T19:40:11Z') AND b.started_at<LEAST(COALESCE(a.finished_at,'2026-11-13T19:40:11Z'),'2026-11-13T19:40:11Z') GROUP BY a.player_id;
+COMMIT;

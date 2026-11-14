@@ -513,8 +513,15 @@ app:
   #  enabled=false 면 모두 예전 화면 · API. true 여도 player-ids 에 든 플레이어만 (비우면 아무도 아님, 관리자 자동 허용 없음)
   #  롤백: VEHICLE_AI_V2_ENABLED=false + 재시작. 이미 만든 작업의 generation_mode 는 그대로 남는다
   vehicle-seat:
+    chat-enabled: ${VEHICLE_SEAT_CHAT_ENABLED:false}
+    chat-model: ${VEHICLE_SEAT_CHAT_MODEL:qwen3:8b}
+    chat-timeout-ms: ${VEHICLE_SEAT_CHAT_TIMEOUT_MS:12000}
     enabled: ${VEHICLE_SEAT_ENABLED:false}
     player-ids: ${VEHICLE_SEAT_PLAYER_IDS:}
+
+  vehicle-quality:
+    warnings-enabled: ${VEHICLE_QUALITY_WARNINGS_ENABLED:false}
+    player-ids: ${VEHICLE_QUALITY_PLAYER_IDS:}
 
   vehicle-ai-v2:
     enabled: ${VEHICLE_AI_V2_ENABLED:false}

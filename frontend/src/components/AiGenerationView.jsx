@@ -6,6 +6,7 @@ import { useI18n } from '../i18n.js';
 import { durationText, shownMessage } from './creatorText.js';
 import { AiModeBadge, AiPhotoTips } from './AiModePicker.jsx';
 import { isPhotoMode } from '../vehicle/generationModes.js';
+import { VehicleQualitySummary } from './VehicleQualityPanel.jsx';
 
 // ============================================================
 //  AI로 새 자동차 만들기 화면 (새 진입 화면이 켜졌을 때 · 차고 "그리기" 탭)
@@ -96,6 +97,7 @@ export function AiFailure({ job, note, notice, retryable, mode, onRedraw, onRetr
       {f.hint && <small>{f.hint}</small>}
       {f.refund && <small className={f.refund.done ? 'ai-refund done' : 'ai-refund'}>{f.refund.done ? '✓ ' : '⏳ '}{f.refund.text}</small>}
       {notice && <small>{notice}</small>}
+      {job?.artifact?.validationReport?.qualityWarnings && <VehicleQualitySummary report={job.artifact.validationReport.qualityWarnings} />}
       <div className="garage-actions">
         <button type="button" className={`btn${f.canRetry && retryable ? '' : ' green'}`} onClick={onRedraw}>{t('aiGenFix')}</button>
         {f.canRetry && retryable && <button type="button" className="btn green" onClick={onRetry}>{t('aiGenRetry')}</button>}
@@ -127,6 +129,7 @@ export function AiResult({ job, localOriginal, phase, note, onRemake, onSave, on
         </figure>
       </div>
       {r.templateNote && <p className="garage-note" role="status">ℹ️ {r.templateNote}</p>}
+      {job?.artifact?.validationReport?.qualityWarnings && <VehicleQualitySummary report={job.artifact.validationReport.qualityWarnings} />}
       {r.size && <p className="garage-size">{t('aiGenSize', { length: fmt(r.size.length), width: fmt(r.size.width), height: fmt(r.size.height) })}</p>}
       <WheelChoicePanel resolved={resolved} value={wheel} disabled={phase !== 'ready'} onChange={setWheel} />
       {note && <p className="garage-note" role="status">{note}</p>}

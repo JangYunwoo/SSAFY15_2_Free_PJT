@@ -1,0 +1,267 @@
+{
+  "codeCommit": "d7ae9bc448a1122548d8e5d9bd47d18a54ea1a82",
+  "baseDevelop": "3df47ec8f72b1476cbf58cd926b1042255024514",
+  "scope": "Delivery content only; not a functional verification",
+  "files": [
+    {
+      "path": "agents/core/stairs-layout.mjs",
+      "mode": "sha256-lf",
+      "sha256": "016398d1bce39784c49b10f58589745c071498723c4515176f5c5ea23c116b12"
+    },
+    {
+      "path": "agents/life.mjs",
+      "mode": "sha256-lf",
+      "sha256": "5a34bc99072e8ac7f64a1b6d8a04bc1d800bccaef27bbff61e3104ddedfbbbec"
+    },
+    {
+      "path": "agents/runner.mjs",
+      "mode": "sha256-lf",
+      "sha256": "865114034bc5d601763f2b1aa0040e6fb8a9c59728316e62d71bcc38a1cc3fb7"
+    },
+    {
+      "path": "agents/stairs-relay.mjs",
+      "mode": "sha256-lf",
+      "sha256": "a4a276d94158af9603105442b50d0289e5f8239c677093b2d310664739c4e8e6"
+    },
+    {
+      "path": "agents/test/life.test.mjs",
+      "mode": "sha256-lf",
+      "sha256": "079b2bb2ee333b9eece76b25bb16ff31ed32de8353bc3b53bca1a21501ad2ad9"
+    },
+    {
+      "path": "agents/test/rate-limit.test.mjs",
+      "mode": "sha256-lf",
+      "sha256": "88c1c397e84f3fc1356037419fdf17447cccc63fdb95862678f9493fb15a42c5"
+    },
+    {
+      "path": "agents/test/stairs-relay.test.mjs",
+      "mode": "sha256-lf",
+      "sha256": "26d0acd9f28daa1d089bdcf58ebf74a2c89274e208385995d504c8f174729049"
+    },
+    {
+      "path": "backend/src/main/java/com/ssafy/seoulisland/stairs/StairsAgentCohorts.java",
+      "mode": "sha256-lf",
+      "sha256": "8483c1132544c1530fe338c734e54058189645488c9eba28c0716a7e1bf8a04f"
+    },
+    {
+      "path": "backend/src/main/java/com/ssafy/seoulisland/stairs/StairsAgentController.java",
+      "mode": "sha256-lf",
+      "sha256": "d2255a157f9eab21023e0ce8eeb94986d602e6535770c2cd493cbdebc0521d0f"
+    },
+    {
+      "path": "backend/src/main/java/com/ssafy/seoulisland/stairs/StairsRelayController.java",
+      "mode": "sha256-lf",
+      "sha256": "012d2d5f6786bfbc88dfa707395c476f07839c2f91e7b2556ad71607167a4741"
+    },
+    {
+      "path": "backend/src/main/java/com/ssafy/seoulisland/stairs/StairsRelayMatch.java",
+      "mode": "sha256-lf",
+      "sha256": "8ea5cd6213c96c7b15d2f20967ad813617a3726b8d34c058e448a26173732648"
+    },
+    {
+      "path": "backend/src/main/java/com/ssafy/seoulisland/stairs/StairsRelayService.java",
+      "mode": "sha256-lf",
+      "sha256": "2e2e20f27445c0c54759d6677e24037d8140573348b1d0769e47e5ac6c145e28"
+    },
+    {
+      "path": "backend/src/test/java/com/ssafy/seoulisland/stairs/StairsAgentCohortsTest.java",
+      "mode": "sha256-lf",
+      "sha256": "45d827e0971da3703c14217cc750a08984b4fbcf5ffce05483b8ddae6f1c18ca"
+    },
+    {
+      "path": "backend/src/test/java/com/ssafy/seoulisland/stairs/StairsPlaygroundTest.java",
+      "mode": "sha256-lf",
+      "sha256": "e7befe9efad9bf5ad3c76e602d0905a52d50b3a7aac3c407c0750b0a739ecc7f"
+    },
+    {
+      "path": "backend/src/test/java/com/ssafy/seoulisland/stairs/StairsRelayMatchTest.java",
+      "mode": "sha256-lf",
+      "sha256": "61acc07018f059ff9cd0754ddec1477eabbe9c6aa87b69d73afd05778223753a"
+    },
+    {
+      "path": "docs/agents/stairs-cohort-contract.md",
+      "mode": "sha256-lf",
+      "sha256": "1c64f0b4fd818abac3e6d18b3d09add2caee21970943da1e9e53311e68e1407b"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/.gitattributes",
+      "mode": "sha256-lf",
+      "sha256": "a69b06ea54c7ea6ef4d6cafc7485dd902d6bced32b3058e334d0ce5bc5e9156e"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/evidence/production/observation-plan-original.md",
+      "mode": "sha256-lf",
+      "sha256": "ed1c4b0e83cf59a24c89ae0d50b0bf74589a80261e11d660c2905f6ff3825a5e"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/evidence/production/production-baseline.txt",
+      "mode": "sha256-lf",
+      "sha256": "f3aa22657694ba84c457879cddf95fe587d14006c9ed21d3079a0bfdc87b9615"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/evidence/production/production-extra.readonly.sql",
+      "mode": "sha256-lf",
+      "sha256": "bcbc25cf5aec0e8f47a467c2f731329f42f167384e02178180384a18b8af7221"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/evidence/production/production-extra.txt",
+      "mode": "sha256-lf",
+      "sha256": "ea793a5fd1f3617f506abc639c4b2eab21d13fbe36b4dc6d55c85430e53b64f7"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/evidence/production/production-observation-end.txt",
+      "mode": "sha256-lf",
+      "sha256": "66cfbe86e656e7cd1dbfd662bc2af0b66449a4af38b36cc903ace64409b4ef7f"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/evidence/production/production-observation-start.txt",
+      "mode": "sha256-lf",
+      "sha256": "1ef791006159a7ea3ce57f2b70451722c5fd3821dcc5b4e61e6b6ca5d901bf86"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/evidence/production/production-observe.readonly.sql",
+      "mode": "sha256-lf",
+      "sha256": "64d24c6ab54e4c7d69c6c1dd025ef6c39d8ff5a6f7abf6dc1a28cf82328ff1c7"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/evidence/production/production-property-classes.txt",
+      "mode": "sha256-lf",
+      "sha256": "00013b04cb174e5306aba329a723cd040973844e40938009641d0797b1cd4c00"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/evidence/production/production-source-hashes.txt",
+      "mode": "sha256-lf",
+      "sha256": "1767591bb3cfc92fdd213fdf1f5a107544134138e4e960e584a063da101a3a24"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/evidence/production/production-summary.md",
+      "mode": "sha256-lf",
+      "sha256": "702aad55ff5cbe2f0dcb3ccc63ec300e555594bcc01a9ea6dbddcfde9ab920f1"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/evidence/remote-state.json",
+      "mode": "sha256-lf",
+      "sha256": "eeaf2a8e5856e84d5a1d7b16099dc270a9e754e2960a54875b0a40627d5b95d3"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/evidence/stairs-initial/finished.json",
+      "mode": "sha256-lf",
+      "sha256": "a7f48a20f43cfe356e25b52cc7fba1b34315bd4e8e80950287a29991de04277d"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/evidence/stairs-initial/invitation.json",
+      "mode": "sha256-lf",
+      "sha256": "99dcc929606088cab92aa278a655377cf4e45e983627cf1ad0a4726314908832"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/evidence/stairs-initial/ledger.json",
+      "mode": "sha256-lf",
+      "sha256": "8a85dc4d5b966e613536501c9f983855af359d6ae1b04f502616b195c96c3dbe"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/evidence/stairs-initial/positions.json",
+      "mode": "sha256-lf",
+      "sha256": "35bc2e652703150d5ddce298e6d0dbf48cd70cd1d2a538d2ec693b042a0d7a25"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/evidence/stairs-initial/runner-events.jsonl",
+      "mode": "sha256-lf",
+      "sha256": "57bf5d6694f6e8ae98dd8a426615dbec4a07eea6b871e087df7a1cb853aaf7ec"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/evidence/stairs-initial/runs.json",
+      "mode": "sha256-lf",
+      "sha256": "c2c5fee9d788fd3005c5fce6e96fd24834dde29261d2490f92d42ba226ea3265"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/evidence/tests/mr2-api-summary.txt",
+      "mode": "sha256-lf",
+      "sha256": "de3fdf021eb87c6a51c79f8727c4399cf03e4c33ca8dc5d55c88bae306433465"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/evidence/tests/mr2-validation-notes.md",
+      "mode": "sha256-lf",
+      "sha256": "3f09b1cb76165dce9a0708867135d9923b6b1fd3dc47fd29a3113b579a80f2c6"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/evidence/tests/mr3-agents-summary.txt",
+      "mode": "sha256-lf",
+      "sha256": "9cd225d73a1e616d21281599823d598a93e06d1e365dd6f0a2260253245253d2"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/evidence/tests/mr3-backend-results.json",
+      "mode": "sha256-lf",
+      "sha256": "2229f9d89a464cf3728387f100f5e9ef65c6a0b3323c90883c6b875e40c85568"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/evidence/tests/mr3-backend-summary.txt",
+      "mode": "sha256-lf",
+      "sha256": "84eb82c9c12084779f6f80e30d72a12b00e074923c830e3c0eb90731c5645bba"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/evidence/tests/mr3-build-summary.txt",
+      "mode": "sha256-lf",
+      "sha256": "566ff7937b0534abedee4ddeda5a02eb7136b1047ba242a5314e6cf159ff688b"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/evidence/tests/mr3-frontend-summary.txt",
+      "mode": "sha256-lf",
+      "sha256": "2bc3415f9229c2a89be87467086a7d66abfcbc0a07c32ecbb84109be69286f13"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/evidence/tests/mr3-playground-summary.txt",
+      "mode": "sha256-lf",
+      "sha256": "699347d63476e8ec35f57f8968fb3c92e193980d81f7b3ba17d6e7bdc14d3e2b"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/HANDOFF.md",
+      "mode": "sha256-lf",
+      "sha256": "83f883a60ada5b4f69652e883bf888127cbe87882cfa10f9f511cc166280d5bb"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/presentation/candidates/dongle-seoul-presentation.html",
+      "mode": "sha256-raw",
+      "sha256": "519a17f4238d70b9364fe14eb30b6d78f2247ad6861dfb26ba6b9c6ff9ed1c15"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/presentation/candidates/동글서울_최종_스타일.html",
+      "mode": "sha256-raw",
+      "sha256": "c15b5687b1897aa8c0c1a08855b63f2513496809a15348a855dbf9a4aa8b661c"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/presentation/inventory.json",
+      "mode": "sha256-lf",
+      "sha256": "fe4e7014b2115796cea5b686780e901075b4f19aad029b6ff27084536fe36e03"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/tools/check-artifacts.py",
+      "mode": "sha256-lf",
+      "sha256": "cfc5cf547481b25269a92d1f9d3dec61f8fd0644aaf61946b46c7daae8d67418"
+    },
+    {
+      "path": "docs/handoff/agent-stairs-20261114/tools/stairs-protocol.mjs",
+      "mode": "sha256-lf",
+      "sha256": "5007802c1ede195d3a8717dec14cc2a4b4bed6591a4ca30a8929dcdbae9a5186"
+    },
+    {
+      "path": "frontend/src/game/minigames/stairsLayout.js",
+      "mode": "sha256-lf",
+      "sha256": "b3d2d03e6be083f69787bf4a1bc120a95be42e6dc56be48ea5fd160676131490"
+    },
+    {
+      "path": "frontend/src/game/minigames/stairsRelay.js",
+      "mode": "sha256-lf",
+      "sha256": "d68c091190caadf06573c0dc63f9c2a25daf7bc65ac3c5e746b86ec2de2ad383"
+    },
+    {
+      "path": "frontend/src/game/minigames/stairsRelayClient.js",
+      "mode": "sha256-lf",
+      "sha256": "f711b5324e4582004272a12f621a316f54ccb462ffa05bc9e576de2560a66221"
+    },
+    {
+      "path": "frontend/tests/stairsRelay.test.js",
+      "mode": "sha256-lf",
+      "sha256": "6cecc7c9c6c7e3c41fcb5f4f4fae07d5d3b883cf9385cd1b1bf434ab80bf7d52"
+    }
+  ]
+}

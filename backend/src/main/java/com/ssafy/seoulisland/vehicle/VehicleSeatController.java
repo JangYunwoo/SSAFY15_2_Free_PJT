@@ -14,11 +14,17 @@ public class VehicleSeatController {
     private final VehicleAppearanceService service;
     private final VehicleSeatAccess access;
     private final JdbcClient db;
+    private final VehicleSeatChat chat;
+    private final tools.jackson.databind.ObjectMapper json;
+    private final VehicleQualityWarnings quality;
 
-    public VehicleSeatController(VehicleAppearanceService service, VehicleSeatAccess access, JdbcClient db) {
+    public VehicleSeatController(VehicleAppearanceService service, VehicleSeatAccess access, JdbcClient db, VehicleSeatChat chat, tools.jackson.databind.ObjectMapper json, VehicleQualityWarnings quality) {
         this.service = service;
         this.access = access;
         this.db = db;
+        this.chat = chat;
+        this.json = json;
+        this.quality = quality;
     }
 
     @GetMapping("/seat-editor")
@@ -32,20 +38,30 @@ public class VehicleSeatController {
                 AND oa.asset_type = 'VEHICLE' AND ga.disabled_at IS NULL
                 AND gj.generation_mode IN ('GAME_DESIGN', 'REALISTIC_PHOTO')
                 """).param(me.playerId()).query(UUID.class).list() : java.util.List.of();
-        return Map.of("enabled", enabled, "assetIds", ids);
+        return Map.of("enabled", enabled, "chatEnabled", enabled && chat.enabled(), "assetIds", ids);
+    }
+
+    @PostMapping(value="/{id}/seat/interpret", consumes="application/json")
+    public Map<String,Object> interpret(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id, jakarta.servlet.http.HttpServletRequest request) throws java.io.IOException {
+        byte[] bytes = request.getInputStream().readNBytes(8193);
+        if (bytes.length > 8192) throw VehicleSeatCommand.invalid();
+        JsonNode body;
+        try { body=json.reader().with(tools.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readTree(bytes); }
+        catch(RuntimeException e) { throw VehicleSeatCommand.invalid(); }
+        return chat.interpret(me.playerId(), id, body);
     }
 
     @GetMapping("/{id}/seat")
     public Map<String, Object> read(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
         var state = service.readSeat(me.playerId(), id);
         return Map.of("vehicleAssetId", id, "appearanceRevision", state.appearanceRevision(),
-                "appearance", state.appearance().view());
+                "appearance", state.appearance().view(), "chatEnabled", chat.enabled(), "qualityEnabled", quality.allows(me.playerId()));
     }
 
     @PutMapping("/{id}/seat")
     public Map<String, Object> save(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id, @RequestBody JsonNode body) {
         var state = service.saveSeat(me.playerId(), id, body);
         return Map.of("vehicleAssetId", id, "appearanceRevision", state.appearanceRevision(),
-                "appearance", state.appearance().view());
+                "appearance", state.appearance().view(), "chatEnabled", chat.enabled(), "qualityEnabled", quality.allows(me.playerId()));
     }
 }

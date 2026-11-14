@@ -1,0 +1,9 @@
+BEGIN READ ONLY;
+SET LOCAL statement_timeout='5s';
+SELECT now() AS observed_at;
+SELECT player_id,activity,state,place,at FROM (SELECT DISTINCT ON (player_id) player_id,activity,state,place,at FROM agent_heartbeats WHERE player_id IN ('05335054-6ac0-4bea-8fe0-8c0b7ca38ab0','25964b26-6f15-4dcd-8a58-181791b5e00e','c5e4aaf7-c7c6-4a7a-95e3-65be9bd6add7') ORDER BY player_id,at DESC) h;
+SELECT player_id,kind,status,count(*) FROM agent_goals WHERE player_id IN ('05335054-6ac0-4bea-8fe0-8c0b7ca38ab0','25964b26-6f15-4dcd-8a58-181791b5e00e','c5e4aaf7-c7c6-4a7a-95e3-65be9bd6add7') GROUP BY player_id,kind,status ORDER BY player_id,kind,status;
+SELECT owner_player_id,asset_type,lifecycle_status,count(*) FROM owned_assets WHERE owner_player_id IN ('05335054-6ac0-4bea-8fe0-8c0b7ca38ab0','25964b26-6f15-4dcd-8a58-181791b5e00e','c5e4aaf7-c7c6-4a7a-95e3-65be9bd6add7') GROUP BY owner_player_id,asset_type,lifecycle_status ORDER BY owner_player_id,asset_type;
+SELECT player_id,activity,source,status,count(*) AS samples,round(avg(extract(epoch from(finished_at-started_at)))::numeric,2) AS mean_seconds,min(started_at),max(finished_at) FROM agent_action_runs WHERE player_id IN ('05335054-6ac0-4bea-8fe0-8c0b7ca38ab0','25964b26-6f15-4dcd-8a58-181791b5e00e','c5e4aaf7-c7c6-4a7a-95e3-65be9bd6add7') AND selected_at>='2026-11-13T19:30:11Z' AND selected_at<'2026-11-13T19:40:11Z' GROUP BY player_id,activity,source,status ORDER BY player_id,activity,status;
+SELECT player_id,decided_by,policy_source,reason_code,count(*),min(created_at),max(created_at) FROM agent_decisions WHERE player_id IN ('05335054-6ac0-4bea-8fe0-8c0b7ca38ab0','25964b26-6f15-4dcd-8a58-181791b5e00e','c5e4aaf7-c7c6-4a7a-95e3-65be9bd6add7') AND created_at>='2026-11-13T19:30:11Z' AND created_at<'2026-11-13T19:40:11Z' GROUP BY player_id,decided_by,policy_source,reason_code ORDER BY player_id,decided_by;
+COMMIT;
