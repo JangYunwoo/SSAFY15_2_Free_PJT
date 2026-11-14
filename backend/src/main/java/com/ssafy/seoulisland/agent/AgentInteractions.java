@@ -79,19 +79,20 @@ public class AgentInteractions {
         if(lease==null || !Boolean.TRUE.equals(lease.get("active")))throw problem(409,"RUNNER_UNAVAILABLE","지금은 함께 움직이기 어려워요.");
         return ((Number)lease.get("token")).longValue();
     }
-    private boolean available(UUID agent){
-        return accounts.isAgent(agent) && roster.dutyOf(agent).onDuty()
+    private boolean available(UUID agent){return available(agent,false);}
+    private boolean available(UUID agent,boolean conversation){
+        return accounts.isAgent(agent) && (conversation || roster.dutyOf(agent).onDuty())
                 && !db.sql("SELECT EXISTS(SELECT 1 FROM agent_runtime_controls WHERE player_id=? AND settings->>'enabled'='false')").param(agent).query(Boolean.class).single();
     }
     private String invalid(Row r,boolean starting){
-        if(!r.expires().isAfter(clock.instant()))return "EXPIRED";
+        if(!conversationMode(r) && !r.expires().isAfter(clock.instant()))return "EXPIRED";
         if(r.status().equals("ACTIVE") && r.meta().get("seenAt")!=null && Instant.parse(r.meta().get("seenAt").toString()).isBefore(clock.instant().minusSeconds(10)))return "NETWORK";
-        if(starting && Instant.parse(r.meta().get("admitUntil").toString()).isBefore(clock.instant()))return "REQUEST_EXPIRED";
+        if(starting && !conversationMode(r) && Instant.parse(r.meta().get("admitUntil").toString()).isBefore(clock.instant()))return "REQUEST_EXPIRED";
         if(conversationMode(r)){
             if(!conversations.getObject().pendingCurrent(r.user(),UUID.fromString(r.meta().get("sessionId").toString()),r.agent()))return "SESSION_CHANGED";
             if(Instant.parse(r.meta().get("conversationSeenAt").toString()).isBefore(clock.instant().minusSeconds(30)))return "NETWORK";
         }
-        if(!available(r.agent()))return "STOPPED";
+        if(!available(r.agent(),conversationMode(r)))return "STOPPED";
         long current;
         try{current=token(r.agent());}catch(ApiProblem absent){return "LEASE_CHANGED";}
         if(current!=((Number)r.meta().get("token")).longValue())return "LEASE_CHANGED";
@@ -103,7 +104,7 @@ public class AgentInteractions {
         if(!island.conversationAllowed(r.user()) || !island.conversationAllowed(r.agent()) || turns.relation(r.agent(),r.user(),false).tone().equals("none"))return "PERMISSION_CHANGED";
         // A pending invitation must be accepted before leaving the conversation. Never compare room/world coordinates.
         if(starting && homeMode(r) && (!user.get().place().equals("world") || !agent.get().place().equals("world")))return "SESSION_CHANGED";
-        if((starting || !homeMode(r)) && Math.hypot(user.get().x()-agent.get().x(),user.get().z()-agent.get().z())>(starting || conversationMode(r)?12:80))return "TOO_FAR";
+        if(!conversationMode(r) && (starting || !homeMode(r)) && Math.hypot(user.get().x()-agent.get().x(),user.get().z()-agent.get().z())>(starting?12:80))return "TOO_FAR";
         if(starting && !conversations.getObject().pendingCurrent(r.user(),UUID.fromString(r.meta().get("sessionId").toString()),r.agent()))return "SESSION_CHANGED";
         if(homeMode(r))return homes.invalid(r.user(),r.agent(),r.meta(),user.get(),agent.get(),clock.instant());
         if(AgentInteractionVehicles.ride(r.meta().get("mode").toString())){
@@ -171,7 +172,15 @@ public class AgentInteractions {
     }
     @Transactional
     public Map<String,Object> pause(UUID user,UUID agent,UUID session,ConversationResident u,ConversationResident a,Runnable authorize){
-        return proposeInternal(user,agent,session,session,u,a,null,null,null,true,authorize);
+        requireEnabled();agentLock(agent);authorize.run();
+        UUID existing=latest(user,agent,true);
+        if(existing!=null){
+            Row r=check(row(existing,true));
+            if(OPEN.contains(r.status()) || !Boolean.TRUE.equals(r.meta().get("stopped")))
+                return view(r,!turns.relation(agent,user,false).tone().equals("casual"));
+        }
+        // A new hold after an acknowledged action cancellation is not a replay of that action.
+        return proposeInternal(user,agent,session,UUID.randomUUID(),u,a,null,null,null,true,authorize);
     }
     @Transactional
     public void touchConversation(UUID user,UUID agent,UUID session,Runnable authorize){
@@ -183,7 +192,7 @@ public class AgentInteractions {
     }
     private Map<String,Object> proposeInternal(UUID user,UUID agent,UUID session,UUID request,ConversationResident u,ConversationResident a,Map<String,Object> destination,String vehicleRole,Map<String,Object> home,boolean conversation,Runnable authorize){
         requireEnabled();agentLock(agent);authorize.run();
-        if(accounts.isAgent(user) || !available(agent))throw problem(409,"RUNNER_UNAVAILABLE","지금은 함께 움직이기 어려워요.");
+        if(accounts.isAgent(user) || !available(agent,conversation))throw problem(409,"RUNNER_UNAVAILABLE","지금은 함께 움직이기 어려워요.");
         UUID correlation=UUID.nameUUIDFromBytes(("interaction:"+user+":"+session+":"+request).getBytes(StandardCharsets.UTF_8));
         UUID old=db.sql("SELECT id FROM agent_social_plans WHERE correlation_id=? AND creator_player_id=?").params(correlation,user).query(UUID.class).optional().orElse(null);
         if(old!=null)return view(check(row(old,true)),!turns.relation(agent,user,false).tone().equals("casual"));
@@ -197,10 +206,10 @@ public class AgentInteractions {
         boolean observed=db.sql("""
                 SELECT EXISTS(SELECT 1 FROM agent_heartbeats h JOIN agent_leases l ON l.player_id=h.player_id
                 WHERE h.player_id=? AND h.fencing_token=? AND h.fencing_token=l.token AND h.at>=l.acquired_at AND h.at>?
-                AND h.at<=now() AND h.state NOT IN ('away','offline') AND h.place='world'
+                AND h.at<=now() AND h.state<>'offline' AND (h.state<>'away' OR ?) AND h.place='world'
                 AND NOT EXISTS(SELECT 1 FROM agent_heartbeats n WHERE n.player_id=h.player_id AND (n.at,n.id)>(h.at,h.id)))
                 """)
-                .params(agent,fence,Timestamp.from(clock.instant().minus(AgentWorldSnapshot.OBSERVATION_TTL))).query(Boolean.class).single();
+                .params(agent,fence,Timestamp.from(clock.instant().minus(AgentWorldSnapshot.OBSERVATION_TTL)),conversation).query(Boolean.class).single();
         if(!observed || !u.place().equals("world") || !a.place().equals("world"))throw problem(409,"RUNNER_UNAVAILABLE","지금은 함께 움직이기 어려워요.");
         Map<String,Object> meta=new LinkedHashMap<>();
         meta.put("agentId",agent.toString());meta.put("sessionId",session.toString());meta.put("requestId",request.toString());
@@ -215,7 +224,9 @@ public class AgentInteractions {
         if(handoff!=null){
             String reason=invalid(handoff,handoff.status().equals("PROPOSED"));if(reason!=null)throw problem(409,"INTERACTION_CLOSED",reason);
             Map<String,Object> next=new LinkedHashMap<>(handoff.meta());next.putAll(meta);next.remove("conversationSeenAt");
-            Row transferred=new Row(handoff.id(),user,agent,handoff.status(),handoff.expires(),next);
+            Instant expires=clock.instant().plusSeconds(900);
+            db.sql("UPDATE agent_social_plans SET expires_at=? WHERE id=?").params(Timestamp.from(expires),handoff.id()).update();
+            Row transferred=new Row(handoff.id(),user,agent,handoff.status(),expires,next);
             save(transferred,handoff.status(),null,false);wake(agent,handoff.id());return view(row(handoff.id(),false),!turns.relation(agent,user,false).tone().equals("casual"));
         }
         UUID id=db.sql("INSERT INTO agent_social_plans(creator_player_id,activity,place,expires_at,correlation_id,interaction) VALUES (?,'interaction','world',?,?,CAST(? AS jsonb)) RETURNING id")
@@ -247,7 +258,7 @@ public class AgentInteractions {
     }
     @Transactional
     public Map<String,Object> current(UUID user,UUID agent){
-        agentLock(agent);UUID id=latest(user,agent,true);if(id==null)return null;
+        agentLock(agent);UUID id=latest(user,agent,true);if(id==null)id=latest(user,agent,false);if(id==null)return null;
         return view(check(row(id,true)),!turns.relation(agent,user,false).tone().equals("casual"));
     }
     @Transactional
