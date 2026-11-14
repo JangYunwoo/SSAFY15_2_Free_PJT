@@ -71,6 +71,38 @@ class VehicleAppearanceApiTest {
     @org.springframework.test.context.bean.override.mockito.MockitoBean
     com.ssafy.seoulisland.npc.NpcThinkBridge seatBrain;
 
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    com.ssafy.seoulisland.vehicle.VehicleQualityWarnings quality;
+
+    @Test void qualityReportSurvivesGenerationSaveReadAndFlagOffWithoutChangingSeatGate() {
+        for(String mode:List.of("GAME_DESIGN","REALISTIC_PHOTO")) {
+            Member m=member(); UUID player=UUID.fromString(m.id());
+            org.mockito.Mockito.doReturn(true).when(quality).allows(player);
+            String jobId=finishedJob(m,GlbFixtures.car(),mode);
+            String raw=jdbc.queryForObject("SELECT validation_report_json::text FROM generation_artifacts WHERE generation_job_id=?::uuid",String.class,jobId);
+            assertThat(mapper.readTree(raw).path("qualityWarnings").path("status").asText()).isEqualTo("OK");
+            Res detail=api().send("GET","/api/v1/generation-jobs/"+jobId,null,m.session());
+            assertThat(asMap(detail.child("artifact").get("validationReport"))).containsKey("qualityWarnings");
+            Res saved=api().sendWithHeaders("POST","/api/v1/generation-jobs/"+jobId+"/save",null,Map.of("Idempotency-Key",UUID.randomUUID().toString(),"Cookie",m.session()));
+            assertThat(saved.status()).isEqualTo(201); String asset=(String)saved.body().get("assetId");
+            String path="/api/v1/me/vehicles/"+asset+"/quality";
+            Res read=api().send("GET",path,null,m.session());
+            assertThat(read.status()).isEqualTo(200); assertThat(read.child("dimensions").get("status")).isEqualTo("OK");
+            assertThat(read.body().get("technicalStatus")).isEqualTo("PASSED");
+            assertThat(api().send("GET","/api/v1/me/vehicles/"+asset+"/seat",null,m.session()).status()).isEqualTo(403);
+            org.mockito.Mockito.when(seatAccess.allows(player)).thenReturn(true);
+            assertThat(putSeat(new Member(m.session(),m.id(),asset,m.loginId()),asset,0,Map.of("schemaVersion",1,"position",List.of(0,2,0),"yawDegrees",0,"avatarScale",1)).status()).isEqualTo(200);
+            assertThat(api().send("GET",path,null,m.session()).child("seat").get("status")).isEqualTo("WARNING");
+            Member other=member(); org.mockito.Mockito.doReturn(true).when(quality).allows(UUID.fromString(other.id()));
+            assertThat(api().send("GET",path,null,other.session()).status()).isEqualTo(404);
+            org.mockito.Mockito.doReturn(false).when(quality).allows(player);
+            assertThat(api().send("GET",path,null,m.session()).body().get("enabled")).isEqualTo(false);
+            Res hidden=api().send("GET","/api/v1/generation-jobs/"+jobId,null,m.session());
+            assertThat(asMap(hidden.child("artifact").get("validationReport"))).doesNotContainKey("qualityWarnings");
+            assertThat(jdbc.queryForObject("SELECT validation_status FROM generation_artifacts WHERE generation_job_id=?::uuid",String.class,jobId)).isEqualTo("PASSED");
+        }
+    }
+
     @Test void seatChatInterpretsOnlyAndRejectsOtherOwnersAndUnsupportedVehicles() {
         Member a=seatMember("GAME_DESIGN"), b=seatMember("REALISTIC_PHOTO");
         org.mockito.Mockito.when(seatBrain.seat(org.mockito.ArgumentMatchers.anyList(),org.mockito.ArgumentMatchers.anyMap(),org.mockito.ArgumentMatchers.any()))
@@ -514,6 +546,11 @@ class VehicleAppearanceApiTest {
 
     @SuppressWarnings("unchecked")
     private String finishedJob(Member buyer, byte[] glb) {
+        return finishedJob(buyer,glb,"LEGACY");
+    }
+
+    @SuppressWarnings("unchecked")
+    private String finishedJob(Member buyer, byte[] glb, String fixtureMode) {
         jdbc.update("""
                 UPDATE generation_jobs
                    SET status='CANCELLED', finished_at=COALESCE(finished_at, now()),
@@ -532,6 +569,9 @@ class VehicleAppearanceApiTest {
                 Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), buyer.session());
         assertThat(created.status()).as("작업 생성: %s", created.body()).isEqualTo(202);
         String jobId = (String) created.body().get("jobId");
+
+        // Isolated fixture: exercise both modes without a GPU or enabling generation admission.
+        if (!"LEGACY".equals(fixtureMode)) jdbc.update("UPDATE generation_jobs SET generation_mode=? WHERE id=?::uuid",fixtureMode,jobId);
 
         Res claimed = api().sendWithHeaders("POST", "/internal/v1/generation-jobs/claim", Map.of(), workerHeaders(null));
         Map<String, Object> model = (Map<String, Object>) claimed.child("upload").get("model");

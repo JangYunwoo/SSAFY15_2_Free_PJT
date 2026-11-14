@@ -3,6 +3,7 @@ import { getVehicleSeat, saveVehicleSeat, interpretVehicleSeat } from '../api/ve
 import { sessionVersion } from '../api/v1.js';
 import { createSeatSession, SEAT_LIMITS, SEAT_STEP } from '../game/seatEdit.js';
 import VehicleSeatPreview from './VehicleSeatPreview.jsx';
+import VehicleQualityPanel from './VehicleQualityPanel.jsx';
 import '../styles/vehicleSeat.css';
 
 export default function VehicleSeatEditor({ item, engine, onClose, onSaved }) {
@@ -74,5 +75,6 @@ function SeatControls({ item, loaded, epoch, engine, onClose, onSaved }) {
     </div>
     {(inputError || state.error) && <p role="alert">{inputError || state.error}</p>}
     {state.note && <p role="status">{state.note}</p>}
+    {loaded.qualityEnabled && <VehicleQualityPanel assetId={item.assetId} revision={state.revision} />}
   </section>;
 }
