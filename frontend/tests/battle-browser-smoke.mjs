@@ -73,11 +73,11 @@ try {
   assert.ok(checks.aimTargets > 0);
   await screenshot('training');
   await page.evaluate(() => battleFixture.select('workshop'));
-  await page.getByRole('button', { name: '봇 7명과 한 판 시작', exact:true }).click();
+  await page.getByRole('button', { name: '친구 7명과 한 판 시작', exact:true }).click();
   await page.waitForFunction(() => battleFixture.game.snapshot?.practice);
   checks.practiceBotCount=await page.evaluate(() => battleFixture.game.snapshot.players.filter(p=>p.bot).length);
   assert.equal(checks.practiceBotCount,7);
-  assert.match(await page.locator('.battle-top').innerText(),/BOT 연습.*생존/);
+  assert.match(await page.locator('.battle-top').innerText(),/연습.*생존/);
   assert.equal(await page.evaluate(() => battleFixture.game.me.weapon),null);
   await screenshot('bot-practice-fixture');
   await page.evaluate(() => {
@@ -85,9 +85,9 @@ try {
     for(let i=1;i<r.players.length;i++){r.players[i].alive=i===1;r.players[i].placement=i===1?1:8-i;}
     r.observer=r.players[1].id;battleFixture.game.receiveBattle(r);
   });
-  assert.match(await page.locator('[data-result-state]').innerText(),/봇 연습 종료/);
+  assert.match(await page.locator('[data-result-state]').innerText(),/친구와 연습 종료/);
   await screenshot('bot-result-fixture');
-  await page.getByRole('button',{name:'봇과 다시 한 판',exact:true}).click();
+  await page.getByRole('button',{name:'친구들과 다시 한 판',exact:true}).click();
   await page.waitForFunction(() => battleFixture.game.snapshot?.practice && battleFixture.game.snapshot.phase==='countdown');
   checks.practiceReplay=true;
   checks.pageErrors = errors;

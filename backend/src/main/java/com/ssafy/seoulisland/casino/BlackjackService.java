@@ -302,7 +302,7 @@ public class BlackjackService {
         UUID current = myRoom(me.playerId());
         if (current != null) return view(me.playerId(), room(current, false));
         if (drain != null) drain.refuseIfDraining();
-        String title = solo ? "AI와 혼자 하는 블랙잭" : name == null || name.isBlank() ? me.nickname() + "의 블랙잭" : name.strip();
+        String title = solo ? "친구들과 하는 블랙잭" : name == null || name.isBlank() ? me.nickname() + "의 블랙잭" : name.strip();
         if (title.isBlank() || title.codePointCount(0, title.length()) > 30)
             throw new ApiProblem(400, "BLACKJACK_INVALID_NAME", "방 이름은 1~30자로 입력해 주세요.");
         if (password != null && (password.length() < 4 || password.length() > 30))
@@ -409,7 +409,7 @@ public class BlackjackService {
         if (solo) {
             db.sql("""
                     INSERT INTO casino_blackjack_round_bots(round_id,seat_no,nickname,wager)
-                    VALUES (?,2,'AI 민트',100),(?,3,'AI 구름',100)
+                    VALUES (?,2,'민트',100),(?,3,'구름',100)
                     """).params(roundId, roundId).update();
         }
         db.sql("UPDATE casino_blackjack_rooms SET phase='BETTING',round_no=?,updated_at=now() WHERE id=?")

@@ -55,7 +55,7 @@ final class PokerTable {
         require(List.of(100,200,500,1000).contains(stack),"참가 금액은 100, 200, 500, 1000 중 선택해 주세요");
         this.name=name;this.random=random;this.solo=solo;this.rounds=rounds;this.stack=stack;lastActivity=now;
     }
-    void addBot(String name,long now){require(solo&&phase.equals("waiting")&&seats.size()<6,"AI를 추가할 수 없어요");Seat bot=new Seat(UUID.randomUUID(),name,chatSequence);bot.bot=true;bot.chips=stack;bot.confirmed=stack;seats.add(bot);touch(now);}
+    void addBot(String name,long now){require(solo&&phase.equals("waiting")&&seats.size()<6,"친구를 추가할 수 없어요");Seat bot=new Seat(UUID.randomUUID(),name,chatSequence);bot.bot=true;bot.chips=stack;bot.confirmed=stack;seats.add(bot);touch(now);}
     static void require(boolean value,String message){if(!value)throw new IllegalArgumentException(message);}
     void validateSettings(UUID who,String name,int rounds,int buyIn){
         member(who);require(who.equals(host),"방장만 방 설정을 변경할 수 있어요");

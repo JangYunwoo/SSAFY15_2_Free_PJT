@@ -27,7 +27,7 @@ class BattleCompanionBotTest {
         BattleMatch r = room("강도현");
         assertThat(r.players.values().stream().filter(p -> p.bot).count()).isEqualTo(7);
         assertThat(r.players.values().stream().filter(p -> p.bot && p.name.equals("강도현")).count()).isEqualTo(1);
-        assertThat(r.players.values().stream().filter(p -> p.bot && p.name.startsWith("[BOT] 연습봇")).count()).isEqualTo(6);
+        assertThat(r.players.values().stream().filter(p -> p.bot && p.name.startsWith("친구 ")).count()).isEqualTo(6);
         assertThat(r.practice).isTrue();
     }
 
@@ -36,7 +36,7 @@ class BattleCompanionBotTest {
     void ignoresOddNames() {
         for (String odd : new String[] { null, "", "<script>", "아주아주아주아주아주긴이름입니다", "[BOT] 연습봇 9" }) {
             BattleMatch r = room(odd);
-            assertThat(r.players.values().stream().filter(p -> p.bot && p.name.startsWith("[BOT] 연습봇")).count()).as(String.valueOf(odd)).isEqualTo(7);
+            assertThat(r.players.values().stream().filter(p -> p.bot && p.name.startsWith("친구 ")).count()).as(String.valueOf(odd)).isEqualTo(7);
         }
         assertThat(BattleMatch.companionName(" 하진욱 ")).isEqualTo("하진욱");
     }

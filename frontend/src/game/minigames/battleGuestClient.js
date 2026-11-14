@@ -1,5 +1,5 @@
 const STORAGE_KEY = 'seoul-island-battle-guest-art-v1';
-export const GUEST_NETWORK_MESSAGE = '게스트는 사격 연습을 이용할 수 있어요. 대전, BOT 경기와 경기 기록은 로그인해 주세요.';
+export const GUEST_NETWORK_MESSAGE = '게스트는 사격 연습을 이용할 수 있어요. 대전, 친구와 경기와 경기 기록은 로그인해 주세요.';
 
 export function createBattleGuestClient(storage) {
   const read = () => {

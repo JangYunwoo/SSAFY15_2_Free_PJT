@@ -226,8 +226,8 @@ export function runLobby(code: string | null, trackId?: string): Promise<LobbyRe
           });
           box.querySelector('[data-s="laps"]')!.append(custom);
           box.querySelector('[data-s="ai"]')!.append(
-            card('AI로 채우기', `빈 자리 ${Math.max(0, MAX_CARS - state.players.length)}대를 AI가 달림`, state.aiFill, () => room!.setSettings({ aiFill: true })),
-            card('사람끼리만', `${state.players.length}대만 출발`, !state.aiFill, () => room!.setSettings({ aiFill: false })),
+            card('친구 초대하기', `빈자리 ${Math.max(0, MAX_CARS - state.players.length)}곳에 친구들이 참가해요`, state.aiFill, () => room!.setSettings({ aiFill: true })),
+            card('직접 참가만', `${state.players.length}대만 출발`, !state.aiFill, () => room!.setSettings({ aiFill: false })),
           );
           box.querySelector('[data-s="control"]')!.append(
             ...CONTROL_MODES.map((m) => card(`${CONTROL_MODE_LABEL[m]}만`, CONTROL_SUB[m], m === state.control, () => room!.setSettings({ control: m }))),
@@ -254,7 +254,7 @@ export function runLobby(code: string | null, trackId?: string): Promise<LobbyRe
           const time = TIME_OPTIONS.find(([k]) => k === state.time)?.[1] ?? state.time;
           const track = FEATURED_TRACKS.find((t) => t.id === state.trackId)?.name ?? state.trackId;
           part('settings').innerHTML =
-            `<h2>레이스</h2><p class="lobby-status">서킷 ${track} · ${state.laps}랩 · ${state.aiFill ? 'AI로 빈자리 채움' : '사람끼리만'} · 조작: ${CONTROL_MODE_LABEL[state.control]}만</p>` +
+            `<h2>레이스</h2><p class="lobby-status">서킷 ${track} · ${state.laps}랩 · ${state.aiFill ? '친구 자동 초대' : '직접 참가만'} · 조작: ${CONTROL_MODE_LABEL[state.control]}만</p>` +
             `<p class="lobby-status">${weather} · ${time} · 출발 타이어 ${COMPOUND_NAMES[state.tyre]} · 방장이 출발을 누르면 시작합니다</p>`;
         }
         // Hands need a desktop webcam: phones in a hands-only room can't drive.

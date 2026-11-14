@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AgentConversationClient } from '../src/game/agentConversation.js';
+import { i18n } from '../src/i18n.js';
 
 const tick=()=>new Promise(r=>setImmediate(r));
 const deferred=()=>{let resolve,reject;const promise=new Promise((r,j)=>{resolve=r;reject=j;});return {promise,resolve,reject};};
@@ -10,6 +11,23 @@ function fixture() {
     emit:s=>states.push(s),id:()=>`request-${++seq}`,account:()=>owner});
   return {client,requests,states,owner:v=>{owner=v;}};
 }
+
+test('pending and failed conversation sessions use localized friend names; success keeps the actual name', async () => {
+  const previous = i18n.get();
+  try {
+    for (const [locale, label] of [['ko', '친구'], ['en', 'Friend']]) {
+      i18n.set(locale);
+      const f = fixture(), failed = f.client.open('friend');
+      assert.equal(f.client.state.name, label);
+      await tick(); f.requests[0].reject(new Error('offline')); await failed;
+      assert.equal(f.client.state.name, label);
+      assert.equal(f.client.state.error, 'offline');
+      const ready = f.client.open('friend');
+      await tick(); f.requests[1].resolve({ sessionId: 's', name: '다영' }); await ready;
+      assert.equal(f.client.state.name, '다영');
+    }
+  } finally { i18n.set(previous); }
+});
 
 test('interaction state waits for runner evidence; late active poll cannot undo acknowledged cancellation',async()=>{
   const f=fixture();f.client.update({sessionId:'s',playerId:'a',name:'A',lines:[],interaction:{id:'p',state:'PROPOSED',revision:0}});

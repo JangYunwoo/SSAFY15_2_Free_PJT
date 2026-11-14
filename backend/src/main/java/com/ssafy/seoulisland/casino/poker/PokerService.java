@@ -111,7 +111,7 @@ public class PokerService implements RoomDrain.Part {
         return create(me,name,solo,rounds,stack,"COIN");
     }
     public synchronized Object create(PlayerPrincipal me,String name,boolean solo,int rounds,int stack,String currency){
-        atCasino(me);PokerTable.require(!solo,"AI 모드는 종료됐어요. 친구들과 게임방을 만들어 주세요");if(membership.containsKey(me.playerId()))return me(me);
+        atCasino(me);PokerTable.require(!solo,"바로 시작 모드는 종료됐어요. 친구들과 게임방을 만들어 주세요");if(membership.containsKey(me.playerId()))return me(me);
         PokerTable.require(List.of("COIN","LOUNGE_CHIP").contains(currency),"재화를 선택해 주세요");
         refuseIfDraining();
         PokerTable.require(rooms.size()<40,"게임방이 많아요. 잠시 뒤 다시 시도해 주세요");
