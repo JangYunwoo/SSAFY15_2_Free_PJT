@@ -245,4 +245,39 @@ class DrawnVehicleRulesTest {
         front.set("side", side);
         assertThat(check(front).errors()).contains("mesh.side");
     }
+    // 영역 n 개짜리 mesh (칸 n 개 · 영역마다 한 칸) 와 모든 영역 색을 바꾼 look
+    static ObjectNode meshWithRegions(int n) {
+        ObjectNode m = mesh();
+        ObjectNode paint = (ObjectNode) m.get("paint");
+        ArrayNode regions = JSON.createArrayNode(), labels = JSON.createArrayNode();
+        for (int i = 0; i < n; i++) {
+            ObjectNode r = regions.addObject();
+            r.put("id", i); r.put("color", String.format("#%02x0000", i * 20)); r.put("soft", "#eeeeee");
+            labels.add(i); labels.add(1);
+        }
+        paint.put("width", n); paint.put("height", 1);
+        paint.set("regions", regions); paint.set("labels", labels);
+        paint.set("mask", JSON.readTree("[0," + n + "]"));
+        return m;
+    }
+
+    @Test
+    void 영역은_12개까지_받고_13개는_거절한다() {
+        assertThat(DrawnVehicleRules.MAX_REGIONS).isEqualTo(12);
+        var twelve = check(meshWithRegions(12));
+        assertThat(twelve.errors()).isEmpty();
+        assertThat(twelve.regionCount()).isEqualTo(12);
+        ObjectNode l = look();
+        ObjectNode colors = JSON.createObjectNode();
+        for (int i = 0; i < 12; i++) colors.put(String.valueOf(i), "#123456");
+        l.set("regions", colors);
+        ((ObjectNode) l.get("pattern")).put("region", 11);
+        assertThat(DrawnVehicleRules.checkLook(l, 12, JSON.writeValueAsString(l).length(), STOCK::contains)).isEmpty();
+        colors.put("12", "#123456");
+        assertThat(DrawnVehicleRules.checkLook(l, 12, 300, STOCK::contains)).contains("look.regions.12");
+
+        assertThat(check(meshWithRegions(13)).errors()).contains("mesh.paint.regions");
+        // 예전 6색 문서는 그대로 통과
+        assertThat(check(meshWithRegions(6)).errors()).isEmpty();
+    }
 }

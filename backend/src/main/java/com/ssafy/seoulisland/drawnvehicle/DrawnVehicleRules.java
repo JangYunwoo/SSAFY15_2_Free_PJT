@@ -36,7 +36,8 @@ public final class DrawnVehicleRules {
     public static final int MAX_PARTS = 4;
     public static final int MAX_POINTS = 240;
     public static final int MAX_TEXTURE_SIDE = 256;
-    public static final int MAX_REGIONS = 6;
+    /** 영역(모은 색) 수 한도. 6 → 12 (사진 색을 덜 뭉갠다 · 예전 6색 문서는 그대로 통과) · frontend paintTexture.js MAX_REGIONS 와 같은 값 */
+    public static final int MAX_REGIONS = 12;
     public static final int MAX_STICKERS = 12;
     /** 그린 탈것 저장 비용 (냥) — 저장할 때 한 번 · 지워도 돌려주지 않는다 */
     public static final long SAVE_COST = 200;
