@@ -65,7 +65,7 @@ export default function GarageVehicleList({ engine, cars, member, onCarsChanged,
     try {
       if (it.kind === 'drawn') {
         const saved = await getDrawnVehicle(it.id);
-        const { model, recovered } = await loadSavedModel(saved);
+        const { model, recovered } = await loadSavedModel(saved, { symmetric: true });
         if (recovered) setNote({ kind: 'warn', text: t(RECOVERED[recovered]) });
         engine?.rideDrawnVehicle?.(model, { modelCode: saved.model.modelCode, physics: saved.model.physics }, saved.id);
       } else {

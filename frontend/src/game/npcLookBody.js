@@ -20,7 +20,7 @@ export class NpcBodies {
   async acquire(key, vehicleId) {
     let e = this.cache.get(key);
     if (!e) {
-      e = { refs: 0, promise: Promise.resolve().then(() => this.load(vehicleId)).then((saved) => loadSavedModel(saved)).then((r) => r.model) };
+      e = { refs: 0, promise: Promise.resolve().then(() => this.load(vehicleId)).then((saved) => loadSavedModel(saved, { symmetric: true })).then((r) => r.model) };
       this.cache.set(key, e);
     }
     e.refs++;
