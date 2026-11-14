@@ -40,7 +40,9 @@ export function twoViewSize(frontAspect, sideAspect) {
  */
 //  thickness(꾸미기 두께 배율): 몸 폭(앞 그림 가로, 폭 상한 안) · 단면 지수(두꺼울수록 꽉 찬 상자)
 //  symmetric(차고 차 · 탈것): 앞 윤곽을 좌우 대칭으로 — 부호 거리를 crop 가로 가운데(x=0) 거울 값과 평균 (보트는 안 씀)
-export function twoViewGeometry(front, side, { puff = 'normal', thickness = 1, symmetric = false } = {}) {
+//  sideInset(차고 차 · 탈것 = symmetric 과 같이 켬): 옆 그림이 앞 · 뒤 끝 세로줄(테두리 · 굵은 색 띠)을 집지 않게
+//    옆 uv 를 그 줄의 실루엣 안쪽으로 당기고(sideInsetUv), 앞을 보는 면에서는 옆 무게를 0 으로 (앞 무게만큼 줄임)
+export function twoViewGeometry(front, side, { puff = 'normal', thickness = 1, symmetric = false, sideInset = symmetric } = {}) {
   const base = twoViewSize(front.aspect, side.aspect);
   const W = Math.min(TWO_MAX.width, base.width * widthScale(thickness)), H = base.height, L = base.length;
   const c = Math.max(W, H, L) / GRID;
@@ -117,11 +119,12 @@ export function twoViewGeometry(front, side, { puff = 'normal', thickness = 1, s
   geometry.computeBoundingBox();
   const count = pos.length / 3, P = geometry.attributes.position, N = geometry.attributes.normal;
   const uv = new Float32Array(count * 2), sideUv = new Float32Array(count * 2), fw = new Float32Array(count), sw = new Float32Array(count);
+  const inset = sideInset && side.paint?.mask ? sideInsetUv(side.paint) : null;
   for (let v = 0; v < count; v++) {
     const x = P.getX(v), y = P.getY(v), z = P.getZ(v);
     uv[v * 2] = x / W + 0.5; uv[v * 2 + 1] = 1 - y / H;
-    sideUv[v * 2] = 0.5 - z / L; sideUv[v * 2 + 1] = 1 - y / H;
-    const f = smooth(FACE[0], FACE[1], N.getZ(v)), s = smooth(FACE[0], FACE[1], Math.abs(N.getX(v))), t = f + s;
+    sideUv[v * 2] = inset ? inset(0.5 - z / L, 1 - y / H) : 0.5 - z / L; sideUv[v * 2 + 1] = 1 - y / H;
+    const f = smooth(FACE[0], FACE[1], N.getZ(v)), s = smooth(FACE[0], FACE[1], Math.abs(N.getX(v))) * (inset ? 1 - f : 1), t = f + s;
     fw[v] = t > 1 ? f / t : f; sw[v] = t > 1 ? s / t : s;
   }
   geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
@@ -129,6 +132,33 @@ export function twoViewGeometry(front, side, { puff = 'normal', thickness = 1, s
   geometry.setAttribute('aFrontW', new THREE.BufferAttribute(fw, 1));
   geometry.setAttribute('aSideW', new THREE.BufferAttribute(sw, 1));
   return { geometry, size: { width: W, height: H, length: L } };
+}
+
+const SIDE_INSET = 0.04;   // 옆 그림 끝에서 이만큼(그림 가로 대비, 최소 2칸) 안쪽부터 읽음 (테두리 굵기 BORDER_RING 과 같은 값)
+
+/**
+ * 옆 칠 재료 → (u, v) → 안쪽으로 당긴 u. 텍스처 줄(v)마다 실루엣 칸의 처음 · 끝에서 SIDE_INSET 만큼 들어간 범위로 자른다
+ *  (줄이 비었으면 가장 가까운 칸이 있는 줄, 줄이 그만큼 넓지 않으면 그 줄 가운데)
+ */
+export function sideInsetUv(paint) {
+  const { width: w, height: h, mask } = paint, lo = new Float32Array(h), hi = new Float32Array(h), has = new Uint8Array(h);
+  const m = Math.max(2, Math.round(w * SIDE_INSET));
+  for (let r = 0; r < h; r++) {
+    let a = -1, b = -1;
+    for (let x = 0; x < w; x++) if (mask[r * w + x]) { if (a < 0) a = x; b = x; }
+    if (a < 0) continue;
+    has[r] = 1;
+    const l = a + m, u = b - m;
+    if (l <= u) { lo[r] = (l + 0.5) / w; hi[r] = (u + 0.5) / w; } else { lo[r] = hi[r] = (a + b + 1) / 2 / w; }
+  }
+  // 빈 줄 = 가장 가까운 칸 있는 줄 (위 · 아래로 번짐)
+  const rows = [...has.keys()].filter((r) => has[r]);
+  if (!rows.length) return (u) => u;
+  for (let r = 0, k = 0; r < h; r++) {
+    while (k + 1 < rows.length && Math.abs(rows[k + 1] - r) <= Math.abs(rows[k] - r)) k++;
+    if (!has[r]) { lo[r] = lo[rows[k]]; hi[r] = hi[rows[k]]; }
+  }
+  return (u, v) => { const r = Math.min(h - 1, Math.max(0, Math.floor(v * h))); return Math.min(hi[r], Math.max(lo[r], u)); };
 }
 
 /** 격자 (nx × ny, 줄 j 마다 i) 의 값을 좌우 거울 값과 평균 (제자리). 격자가 x=0 을 가운데로 둘 때 좌우 대칭 */
