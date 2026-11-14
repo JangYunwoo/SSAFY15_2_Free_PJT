@@ -162,6 +162,34 @@ class AgentInteractionsApiTest {
         assertThat(report(a,id,"STOP",1).body()).containsEntry("stopped",true);
     }
 
+    @Test void calledResidentThatNeverStartsShowsNoticeThenExpiresWithRetryMessage(){
+        User u=create(false),a=create(true);ready(u,a);UUID id=pause(u,a);String s=session(u);
+        Instant initial=Instant.now();
+        interactions.clock(Clock.fixed(initial.plusSeconds(5),ZoneOffset.UTC));
+        assertThat(post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s)).status()).isEqualTo(200);
+        assertThat(get(u,"/api/v1/agent-conversations/interactions/"+id).body()).containsEntry("state","PROPOSED").doesNotContainKey("waiting");
+        interactions.clock(Clock.fixed(initial.plusSeconds(20),ZoneOffset.UTC));
+        assertThat(post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s)).status()).isEqualTo(200);
+        var waiting=get(u,"/api/v1/agent-conversations/interactions/"+id).body();
+        assertThat(waiting).containsEntry("state","PROPOSED").containsEntry("waiting",true);
+        assertThat(waiting.get("reply").toString()).contains("준비 중");
+        for(int seconds=40;seconds<=80;seconds+=20){
+            interactions.clock(Clock.fixed(initial.plusSeconds(seconds),ZoneOffset.UTC));
+            assertThat(post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s)).status()).isEqualTo(200);
+        }
+        interactions.clock(Clock.fixed(initial.plusSeconds(95),ZoneOffset.UTC));
+        var kept=post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s));
+        assertThat(kept.status()).isEqualTo(200);
+        assertThat(kept.body().get("pauseError").toString()).contains("다시 불러");
+        assertThat(get(u,"/api/v1/agent-conversations/interactions/"+id).body()).containsEntry("state","FAILED").containsEntry("reason","REQUEST_EXPIRED").containsEntry("stopped",true);
+        // The late runner can no longer start the expired call.
+        assertThat(report(a,id,"START",1).status()).isEqualTo(409);
+        // Calling again opens a fresh request.
+        interactions.clock(Clock.systemUTC());
+        post(u,"/api/v1/agent-conversations/close",Map.of("sessionId",s));
+        assertThat(pause(u,a)).isNotEqualTo(id);
+    }
+
     @Test void activeConversationCanTransferAfterAdmissionWindowWithKeepalives(){
         User u=create(false),a=create(true);ready(u,a);UUID id=pause(u,a);String s=session(u);report(a,id,"START",1);
         Instant start=Instant.now();
