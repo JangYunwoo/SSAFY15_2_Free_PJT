@@ -1138,7 +1138,16 @@ async function main() {
   };
   cards.slice(0, MAX_AGENTS).forEach((card, i) => startCard(card, i * 3000));
   if (cards.length > MAX_AGENTS) console.log(`AGENT_MAX ${MAX_AGENTS}: 나머지 ${cards.length - MAX_AGENTS}명은 다른 실행기에서`);
-  const quit = () => { for (const a of agents) a.stop(); setTimeout(() => process.exit(0), 500); };
+  // 끌 때: 새 행동을 더 고르지 않게 멈춘 뒤, 하던 행동을 서버에 취소로 닫고 (리스가 살아 있을 때, 최대 3초) 리스를 반납한다
+  let quitting = false;
+  const quit = async () => {
+    if (quitting) return;
+    quitting = true;
+    for (const a of agents) a.life?.stop();
+    await Promise.race([Promise.allSettled(agents.map((a) => a.tracker?.shutdown('RESTARTED'))), new Promise((r) => setTimeout(r, 3000))]);
+    for (const a of agents) a.stop();
+    setTimeout(() => process.exit(0), 500);
+  };
   process.on('SIGINT', quit); process.on('SIGTERM', quit);
   // 어느 에이전트의 놓친 Promise 실패도 실행기 전체를 끄지 않는다
   process.on('unhandledRejection', (reason) => log('실행기', `처리 안 된 실패: ${reason?.message ?? reason}`));
