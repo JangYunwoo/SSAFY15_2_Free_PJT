@@ -46,6 +46,8 @@ public class VehicleModelService {
     private final VehicleGradeLimits limits;
     private final CoinLedger ledger;
     private final VehicleWear wear;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.ssafy.seoulisland.agent.AgentAccounts agentAccounts;
 
     /** 차에 성능 모델(차종 · 등급)이 적용됨 — 커밋 뒤 섬이 다른 주민에게 차종 외형을 다시 알린다 */
     public record ModelApplied(UUID vehicleAssetId) {
@@ -147,6 +149,7 @@ public class VehicleModelService {
         v.put("stats", VehicleModelRules.stats(physics));
         v.put("appearance", m.appearance());
         v.put("starter", m.starter());
+        v.put("status", m.status());
         v.put("owned", owned);
         v.put("sortOrder", m.sortOrder());
         return v;
@@ -161,6 +164,9 @@ public class VehicleModelService {
         UUID player = db.sql("SELECT id FROM players WHERE account_id = ? FOR UPDATE").param(account).query(UUID.class).optional()
                 .orElseThrow(() -> new ApiProblem(401, "AUTH_REQUIRED", "플레이어를 찾을 수 없습니다."));
         return operations.execute(player, "VEHICLE_MODEL_PURCHASE", key, "vehicle-model:" + code, 201, operation -> {
+            if (agentAccounts != null && agentAccounts.isAgent(player)
+                    && !db.sql("SELECT EXISTS(SELECT 1 FROM player_driving_licenses WHERE player_id=?)").param(player).query(Boolean.class).single())
+                throw new ApiProblem(403, "LICENSE_REQUIRED", "운전면허를 먼저 취득해 주세요.");
             Model m = find(code).filter(x -> "ACTIVE".equals(x.status()))
                     .orElseThrow(() -> new ApiProblem(404, "VEHICLE_MODEL_NOT_FOUND", "살 수 있는 모델이 아니에요."));
             if (m.starter()) throw new ApiProblem(409, "VEHICLE_MODEL_STARTER", "기본 모델은 처음부터 가지고 있어요.");

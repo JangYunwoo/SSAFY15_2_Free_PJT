@@ -107,15 +107,14 @@ class EndToEndFlowTest {
         step(4, "finalize → CLEAN, 160x90 실측");
 
         // 5) 생성 작업
-        Res created = api().send("POST", "/api/v1/generation-jobs",
-                Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), session);
+        Res created = com.ssafy.seoulisland.support.GenerationFixtures.submit(api(), Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), session);
         assertThat(created.status()).isEqualTo(202);
         String jobId = (String) created.body().get("jobId");
         assertThat(count("SELECT count(*) FROM outbox_events WHERE aggregate_id=?::uuid", jobId)).isEqualTo(1);
         step(5, "생성 작업 접수 (202) + outbox 발행");
 
         // 6) worker claim
-        Res claimed = worker("POST", "/internal/v1/generation-jobs/claim", Map.of(), null);
+        Res claimed = worker("POST", "/internal/v1/generation-jobs/claim", com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(), null);
         assertThat(claimed.status()).isEqualTo(200);
         String lease = (String) claimed.body().get("leaseToken");
         assertThat(claimed.list("inputs")).hasSize(1);
@@ -220,7 +219,7 @@ class EndToEndFlowTest {
         drainQueue();
         String session = api().newSession();
         String jobId = queueJob(session);
-        worker("POST", "/internal/v1/generation-jobs/claim", Map.of(), null);
+        worker("POST", "/internal/v1/generation-jobs/claim", com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(), null);
 
         // worker 가 죽으면 heartbeat 가 끊기고 임대가 만료된다.
         jdbc.update("UPDATE generation_jobs SET lease_expires_at = now() - interval '1 minute'"
@@ -229,11 +228,11 @@ class EndToEndFlowTest {
 
         assertThat(statusOf(jobId)).isEqualTo("QUEUED");
         // 회수도 시스템 재시도라 retry-backoff 동안은 집히지 않는다 (V13). 기다리는 대신 시각을 당긴다.
-        assertThat(worker("POST", "/internal/v1/generation-jobs/claim", Map.of(), null).status())
+        assertThat(worker("POST", "/internal/v1/generation-jobs/claim", com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(), null).status())
                 .isEqualTo(204);
         jdbc.update("UPDATE generation_jobs SET next_attempt_at = now() - interval '1 second'"
                 + " WHERE id = ?::uuid", jobId);
-        Res reclaimed = worker("POST", "/internal/v1/generation-jobs/claim", Map.of(), null);
+        Res reclaimed = worker("POST", "/internal/v1/generation-jobs/claim", com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(), null);
         assertThat(reclaimed.body().get("jobId")).isEqualTo(jobId);
     }
 
@@ -243,7 +242,7 @@ class EndToEndFlowTest {
         drainQueue();
         String session = api().newSession();
         String jobId = queueJob(session);
-        String lease = (String) worker("POST", "/internal/v1/generation-jobs/claim", Map.of(), null)
+        String lease = (String) worker("POST", "/internal/v1/generation-jobs/claim", com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(), null)
                 .body().get("leaseToken");
 
         api().send("POST", "/api/v1/generation-jobs/" + jobId + "/cancel", null, session);
@@ -323,8 +322,7 @@ class EndToEndFlowTest {
         upload(presign.body(), photo);
         String fileId = (String) presign.body().get("fileId");
         api().send("POST", "/api/v1/uploads/" + fileId + "/finalize", null, session);
-        Res created = api().send("POST", "/api/v1/generation-jobs",
-                Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), session);
+        Res created = com.ssafy.seoulisland.support.GenerationFixtures.submit(api(), Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), session);
         return (String) created.body().get("jobId");
     }
 

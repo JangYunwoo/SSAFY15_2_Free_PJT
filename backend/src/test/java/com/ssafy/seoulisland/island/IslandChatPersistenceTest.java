@@ -72,7 +72,7 @@ class IslandChatPersistenceTest {
         island = createIsland(visits);
         islands.add(island);
         history = mock(IslandChatHistory.class);
-        when(history.latestPublic(30)).thenReturn(List.of());
+        when(history.latestPublic(100)).thenReturn(List.of());
         island.chatHistory(history);
     }
 
@@ -104,7 +104,7 @@ class IslandChatPersistenceTest {
         void move(String place) { home.receive(session, mapper.valueToTree(Map.of("t", "move", "pl", place, "x", 0, "z", 0))); }
     }
 
-    @Test void springWiresDurableStoreAndNewIslandHydratesLatestThirtyWithoutWelcomeQueries() throws Exception {
+    @Test void springWiresDurableStoreAndNewIslandHydratesLatestHundredWithoutWelcomeQueries() throws Exception {
         try (var context = new AnnotationConfigApplicationContext(ProductionWiring.class)) {
             Island wired = context.getBean(Island.class);
             wired.singleWriter(false);
@@ -113,7 +113,7 @@ class IslandChatPersistenceTest {
             author.say("영구 대화");
             await().atMost(Duration.ofSeconds(3)).untilAsserted(() -> assertThat(store.latestPublic(30)).hasSize(1));
             assertThat(store.latestPublic(30).getFirst().text()).isEqualTo("영구 대화");
-            for (int i = 0; i < 35; i++) {
+            for (int i = 0; i < 105; i++) {
                 store.append(new IslandChatHistory.Message(UUID.randomUUID(), author.me.playerId(), author.publicId,
                         "당시 이름", "world", "line" + i, Instant.now()));
                 store.append(new IslandChatHistory.Message(UUID.randomUUID(), author.me.playerId(), author.publicId,
@@ -126,8 +126,8 @@ class IslandChatPersistenceTest {
             Member late = new Member(restarted);
             List<String> texts = new ArrayList<>();
             late.of("welcome").getFirst().path("chat").forEach(node -> texts.add(node.path("text").asString()));
-            assertThat(texts).containsExactly(IntStream.range(5, 35).mapToObj(i -> "line" + i).toArray(String[]::new));
-            verify(restartedStore, times(1)).latestPublic(30);
+            assertThat(texts).containsExactly(IntStream.range(5, 105).mapToObj(i -> "line" + i).toArray(String[]::new));
+            verify(restartedStore, times(1)).latestPublic(100);
         }
     }
 
@@ -236,6 +236,33 @@ class IslandChatPersistenceTest {
         assertThat(draft.getValue().place()).isEqualTo("space:" + space);
     }
 
+    @Test void fishShowcaseInsideHomeReachesOnlyResidentsOfThatHome() throws Exception {
+        Member owner = new Member(island), guest = new Member(island), otherHome = new Member(island), outside = new Member(island);
+        UUID space = UUID.randomUUID(), elsewhere = UUID.randomUUID();
+        when(visits.present(any(), any())).thenReturn(true);
+        owner.move("space:" + space);
+        guest.move("space:" + space);
+        otherHome.move("space:" + elsewhere);
+        var fish = Map.<String, Object>of("speciesCode", "MINNOW", "name", "피라미", "lengthCm", 42);
+        await().atMost(Duration.ofSeconds(3)).untilAsserted(() -> {
+            try { island.showFish(owner.me.playerId(), fish); } catch (com.ssafy.seoulisland.mvp.ApiProblem busy) { /* 아직 집에 들어가는 중 · 1.5초 간격 */ }
+            assertThat(guest.of("fish-showcase")).isNotEmpty();
+        });
+        assertThat(guest.of("fish-showcase").getFirst().path("fish").path("lengthCm").asInt()).isEqualTo(42);
+        assertThat(owner.of("fish-showcase")).isEmpty();
+        assertThat(otherHome.of("fish-showcase")).as("다른 집 안 주민").isEmpty();
+        assertThat(outside.of("fish-showcase")).as("집 밖 섬 주민 (같은 x, z 라도)").isEmpty();
+    }
+
+    @Test void fishShowcaseInSoloHomeIsAllowedButSentToNobody() throws Exception {
+        Member owner = new Member(island), outside = new Member(island);
+        owner.move("shop:home");
+        await().atMost(Duration.ofSeconds(3)).untilAsserted(() ->
+                island.showFish(owner.me.playerId(), Map.of("speciesCode", "MINNOW", "name", "피라미", "lengthCm", 42)));
+        assertThat(outside.of("fish-showcase")).isEmpty();
+        assertThat(owner.of("fish-showcase")).isEmpty();
+    }
+
     @Test void deniedPrivateAuthorIsNotArchived() throws Exception {
         Member author = new Member(island);
         UUID space = UUID.randomUUID();
@@ -277,5 +304,29 @@ class IslandChatPersistenceTest {
         } finally { release.countDown(); }
         await().atMost(Duration.ofSeconds(30)).untilAsserted(() -> verify(history, times(101)).append(any()));
         assertThat(new Member(island).of("welcome").getFirst().path("chat").toString()).doesNotContain("거절 대화");
+    }
+    @Test void targetedConversationDoesNotReachRevokedSpaceGuest() throws Exception {
+        Member user=new Member(island),agent=new Member(island),revoked=new Member(island);
+        UUID space=UUID.randomUUID();
+        when(visits.present(any(),eq(space))).thenReturn(true);
+        for(Member m:List.of(user,agent,revoked))island.receive(m.session,mapper.valueToTree(Map.of("t","move","pl","space:"+space,"x",0,"z",0)));
+        when(visits.present(revoked.me.playerId(),space)).thenReturn(false);
+        var residents=island.conversationResidents();
+        var from=residents.stream().filter(r -> r.playerId().equals(user.me.playerId())).findFirst().orElseThrow();
+        var to=residents.stream().filter(r -> r.playerId().equals(agent.me.playerId())).findFirst().orElseThrow();
+        assertThat(island.conversationExchange(from,to,UUID.randomUUID(),"안녕","반가워요")).isTrue();
+        assertThat(user.of("agent-chat")).hasSize(2);assertThat(agent.of("agent-chat")).hasSize(2);assertThat(revoked.of("agent-chat")).isEmpty();
+    }
+    @Test void conversationMessageIdsAreNamespacedAcrossUsersAndReplySides() throws Exception {
+        Member one=new Member(island),two=new Member(island),agent=new Member(island);
+        var residents=island.conversationResidents();
+        var first=residents.stream().filter(r -> r.playerId().equals(one.me.playerId())).findFirst().orElseThrow();
+        var second=residents.stream().filter(r -> r.playerId().equals(two.me.playerId())).findFirst().orElseThrow();
+        var target=residents.stream().filter(r -> r.playerId().equals(agent.me.playerId())).findFirst().orElseThrow();
+        UUID sameRequest=UUID.randomUUID();
+        assertThat(island.conversationExchange(first,target,sameRequest,"hello","hi")).isTrue();
+        assertThat(island.conversationExchange(second,target,sameRequest,"hello","hi")).isTrue();
+        assertThat(island.conversationExchange(first,target,sameRequest,"a new session","hi again")).isTrue();
+        assertThat(agent.of("agent-chat").stream().map(m -> m.path("messageId").asString()).distinct()).hasSize(6);
     }
 }

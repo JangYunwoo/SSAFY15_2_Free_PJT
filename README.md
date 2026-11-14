@@ -8,6 +8,7 @@
 - **docs/mvp.md** — MVP 1~8 로드맵 · 전체 논리 ERD · API·보안·동시성 설계
 - **docs/MVP_STATUS.md** — 현재 MVP·알파·베타 완료율 · 검증 증거 · 남은 작업 1~12
 - **docs/mvp설계방법.md** — 새 컨텍스트에서도 이전 결정을 확인하고 같은 8단계로 MVP를 설계하는 인계 가이드
+- **[AI 주민 실행기](agents/README.md)** — 실행 · 운영 · 생활 활동과 [면허·차량·낚시 계약](docs/agents/driving-and-vehicles.md)
 - **[인프라 학습 안내](docs/infra/README.md)** — 현재 구조 이해부터 EC2, 테스트·운영 분리, 배포·복구, 향후 서버 분리까지 단계별 학습·설계
 - **[로컬 LLM NPC 아키텍처](docs/designs/local-llm-npc-architecture.md)** — NPC 역할, 로컬 GPU 실험, 일반 봇 부하 테스트와 서버 분리 기준
 - **[관리자 콘솔](docs/designs/admin-console.md)** — `/admin/` 유저 조회 · 벨 지급/회수 · 공지 · 점검 · 감사 로그 · **[GA4 통계](docs/analytics/GA4.md)**
@@ -156,7 +157,7 @@ docker compose ps       # postgres 가 (healthy) 면 준비 끝
 - **주민 만들기 (5단계, 주민은 사람만):** 이름 → 색(피부·머리) → 얼굴(눈·입·눈썹·볼·머리 모양) → 옷(윗옷·바지 색 · 밀짚모자) → 완성. 🎲 아무거나 버튼, 캐릭터 드래그로 돌려 보기, 색·얼굴 단계는 얼굴을 가까이. 같은 이름으로 다시 들어오면 그 주민으로 이어서 해요.
 - **멀티플레이 (모두 같은 섬 하나):**
   - 다른 주민이 머리 위 이름표와 함께 걸어 다니는 게 보여요 (수상택시를 타면 배째로). 미니맵에는 보라색 점.
-  - **Enter** 채팅 → 머리 위 말풍선 + 왼쪽 아래 채팅 줄. 나중에 들어온 사람도 최근 채팅 30개를 볼 수 있어요.
+  - **Enter** 채팅 → 머리 위 말풍선 + 왼쪽 아래 채팅 줄. 나중에 들어온 사람도 최근 채팅 100개를 볼 수 있어요.
   - 감정 표현 버튼 👋(손 흔들기) ❤️ 😆 ❗
   - 👥 주민 목록: 누가 어디 있는지 (📍 명소 · 🛍️ 가게 안 · 🎮 미니게임 중 · 🚃 열차 · 🚤 수상택시). 가게 안·미니게임·열차 안에 있는 주민은 섬에서는 안 보여요.
   - 섬 시계도 모두 같아요 (서버 시각 기준, 해 지는 때가 같음). 그래서 서버에 연결돼 있으면 택시·지하철을 타도 시간이 건너뛰지 않아요.
@@ -289,6 +290,8 @@ JSON 글자 메시지, `t`가 종류예요. 서버는 받은 위치를 모아 �
 브라우저는 끊기면 0.3초 뒤 한 번, 그다음 1·2·4…최대 15초 간격으로 다시 접속해요. 값은 `app.island.*` (`ISLAND_LEAVE_GRACE` · `ISLAND_AWAY_CLEANUP` · `ISLAND_PING_INTERVAL` · `ISLAND_TIMEOUT`), 공개 번호 서명 비밀은 `ISLAND_RESUME_SECRET` (blue/green 이 같은 값).
 
 ## 배포
+
+- 생성 차량 착석 편집 A의 지원 범위·저장 계약·본인 계정 플래그·사용자 검증: [착석 편집 A](docs/designs/vehicle-seat-editor-a.md)
 
 - 백엔드: `SPRING_PROFILES_ACTIVE=prod` + `DB_URL`·`DB_USERNAME`·`DB_PASSWORD`(PostgreSQL), `STORAGE_*`(Object Storage), `APP_CORS_ORIGINS`(프론트 주소 — WebSocket 접속과 쿠키도 이 주소만 허용), `ISLAND_MAX_PLAYERS`. AI Worker 를 붙이면 `WORKER_CREDENTIALS` 도 필요해요. 전체 목록은 위 [환경 변수](#환경-변수) 표 참고
 - 스키마는 배포할 때 Flyway 가 적용해요. 이미 적용된 마이그레이션 파일은 고치지 말고 새 파일을 추가하세요. 버전은 번호가 아니라 UTC 타임스탬프예요 — `./scripts/new-migration.sh <설명>` ([docs/db/README.md](docs/db/README.md#마이그레이션-버전-규칙))

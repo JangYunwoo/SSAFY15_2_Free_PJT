@@ -40,8 +40,6 @@ public class FishingMarketService {
     private final FishingZones zones;
     private final FishingPaceGuard pace;
     private final FishingLiveBite live;
-    private final FishingRodService rods;
-    private final FishingRodRestriction restriction;
     private final TransactionTemplate castTx;
     /** 물고기 도감 (없으면 건너뜀) */
     private FishCollectionService collection;
@@ -137,10 +135,8 @@ public class FishingMarketService {
 
     public FishingMarketService(JdbcClient db, BusinessOperations operations, Island island, DailyFishSaleCap saleCap,
             FishingFlags flags, FishingRuleStore rules, FishingZones zones, CoinLedger ledger, DailyActiveIncomeSoftCap softCap,
-            FishingPaceGuard pace, FishingLiveBite live, FishingRodService rods, FishingRodRestriction restriction, PlatformTransactionManager txManager) {
+            FishingPaceGuard pace, FishingLiveBite live, PlatformTransactionManager txManager) {
         this.castTx = new TransactionTemplate(txManager);
-        this.restriction = restriction;
-        this.rods = rods;
         this.pace = pace;
         this.live = live;
         this.ledger = ledger;
@@ -204,9 +200,6 @@ public class FishingMarketService {
     public BusinessOperations.Result cast(PlayerPrincipal me, String key, CastRequest request) {
         if (!island.atFishingWorld(me.accountId()))
             throw new ApiProblem(403, "FISH_NOT_OUTDOORS", "섬 야외에서 낚시해 주세요.");
-        var denial = restriction.attempt(me, key);
-        if (denial != null) throw denial.problem();
-        // 단속 기록 커밋 후 포획 트랜잭션을 연다. 요청마다 DB 연결 두 개를 동시에 잡지 않는다.
         return castTx.execute(status -> castInTransaction(me,key,request));
     }
 
@@ -214,7 +207,6 @@ public class FishingMarketService {
         if (flags.on(FishingFlags.FISHING_V2)) return castV2(me, key, request == null ? CastRequest.NONE : request);
         UUID player = lockPlayer(me);
         return operations.execute(player, "SEA_FISH_CAST", key, "cast:v1", 201, operation -> {
-            rods.requireUsable(player);
             boolean tooSoon = db.sql("SELECT EXISTS(SELECT 1 FROM sea_fish_catches WHERE player_id=? AND cast_at > now() - interval '3 seconds')")
                     .param(player).query(Boolean.class).single();
             if (tooSoon) throw new ApiProblem(429, "FISH_CAST_COOLDOWN", "낚싯대를 다시 던지기 전에 잠깐 기다려 주세요.");
@@ -242,14 +234,13 @@ public class FishingMarketService {
     }
 
     /**
-     * hook = 필드 낚시 "!" 연타 기록. 포획과 내구도 차감을 하나의 트랜잭션으로 확정한다.
+     * hook = 필드 낚시 "!" 연타 기록. 소유권과 중복 포획을 트랜잭션에서 검증한다.
      */
     @Transactional
     public BusinessOperations.Result claim(PlayerPrincipal me, UUID castId, String key, HookResult hook) {
         UUID player = lockPlayer(me);
         return operations.execute(player, "SEA_FISH_CLAIM", key, "claim:v1:" + castId, 201, operation -> {
-            rods.requireUsable(player);
-            // 연타 결과 · 입질 시각 · challenge 로 포획을 거절하지 않는다. 내구도와 소유권만 확인한다.
+            // 연타 결과 · 입질 시각 · challenge 로 포획을 거절하지 않는다. 소유권과 포획 상태만 확인한다.
             // 남는 검사: 내 던지기인지, 아직 끌어올리지 않았는지(CASTING → OWNED 한 번만 → 중복 지급 없음).
             UUID trip = db.sql("SELECT trip_id FROM sea_fish_catches WHERE id=? AND player_id=?").params(castId, player)
                     .query((rs, i) -> rs.getObject(1, UUID.class)).optional().orElse(null);
@@ -281,7 +272,6 @@ public class FishingMarketService {
             }
             afterCatch(player, castId, fish, out);
             catchCountGift(player, out);
-            out.put("rod", rods.caught(player));
             return out;
         });
     }
@@ -368,7 +358,11 @@ public class FishingMarketService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> showcase(PlayerPrincipal me, UUID id) {
-        Catch fish = owned(me.playerId(), id);
+        Catch fish = db.sql("""
+                SELECT %s FROM sea_fish_catches f JOIN fish_species s ON s.code=f.species_code
+                WHERE f.id=? AND f.player_id=? AND f.status IN ('OWNED','SOLD','AQUARIUM')
+                """.formatted(CATCH_COLUMNS)).params(id, me.playerId()).query(FishingMarketService::readCatch).optional()
+                .orElseThrow(() -> new ApiProblem(404, "FISH_NOT_OWNED", "직접 잡은 물고기 기록을 찾을 수 없어요."));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", fish.id()); out.put("speciesCode", fish.code()); out.put("name", fish.name());
         out.put("lengthCm", fish.lengthCm()); out.put("color", fish.color()); out.put("shape", fish.shape());
@@ -416,7 +410,6 @@ public class FishingMarketService {
         String fingerprint = "cast:v2:" + water + ":" + bait + ":" + spot.zone().code() + ":" + spot.access()
                 + (req.x() == null ? "" : ":" + Math.round(req.x()) + "," + Math.round(req.z()));
         return operations.execute(player, "SEA_FISH_CAST", key, fingerprint, 201, operation -> {
-            rods.requireUsable(player);
             boolean tooSoon = db.sql("SELECT EXISTS(SELECT 1 FROM sea_fish_catches WHERE player_id=? AND cast_at > now() - interval '3 seconds')")
                     .param(player).query(Boolean.class).single();
             if (tooSoon) throw new ApiProblem(429, "FISH_CAST_COOLDOWN", "낚싯대를 다시 던지기 전에 잠깐 기다려 주세요.");

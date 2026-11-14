@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { WalkGrid, Wanderer } from '../walk.mjs';
 import { Life } from '../life.mjs';
 import { StoryOrchestrator } from '../story-orchestrator.mjs';
+import { createLicenseTest, stepLicenseTest } from '../license/exam.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const grid = WalkGrid.load(join(ROOT, 'data', 'walkgrid.json'));
@@ -35,11 +36,12 @@ const FAR_CHECKPOINTS = [
 
 for (const cp of FAR_CHECKPOINTS) {
   test(`1108 회귀: 체크포인트 ${cp.code} 는 걷기 칸 밖이라 예전엔 판정 거리 밖에 섰다 → 마지막 몇 걸음을 곧장 가서 반경 안에 선다`, async () => {
-    const { life, wander } = world();
+    const { life, wander, poses } = world();
     const ok = await life.travelAndWait({ x: cp.x, z: cp.z }, `quest:${cp.code}`);
     assert.equal(ok, true);
     const d = Math.hypot(wander.x - cp.x, wander.z - cp.z);
     assert.ok(d <= cp.radius, `${cp.code} 반경 ${cp.radius}m 안 (${d.toFixed(1)}m)`);
+    for (const pose of poses) assert.ok(grid.clear(pose, pose, grid.approachBits), `${cp.code}: no water at ${pose.x},${pose.z}`);
   });
 }
 
@@ -48,29 +50,32 @@ test('1108: 걷기 칸에서 아주 먼 곳(24m 넘게)은 곧장 가지 않고 
   assert.equal(await life.walkAndWait({ x: 5000, z: 5000 }, 'nowhere'), false);
 });
 
-test('1108 회귀: 운전면허 — 마당 안을 실제로 달리고, 합격 신고 순간 서버가 볼 자리는 마당 안 · 운전 중 (예전엔 모서리에서 내려 not_driving)', async () => {
-  let atPass = null, poseAtPass = null;
-  const holder = {};
+test('license travels to the start, drives the actual course and finishes seated before cleanup', async () => {
+  const exam = createLicenseTest({ bay: 1, seed: 1 });
+  const holder = {}; let read = 0, previous = null, atPass = null;
   const api = async (method, path) => {
-    if (path === '/api/v1/me/main-story/license/test') return { ok: true, status: 200, json: { attemptId: 'a1' } };
-    if (path === '/api/v1/me/main-story/license') {
-      const w = holder.w;
-      atPass = { x: w.x, z: w.z, driving: w.driving };
-      poseAtPass = holder.poses[holder.poses.length - 1];
-      return { ok: true, status: 200, json: {} };
+    if (path.endsWith('/profile')) return { ok: true, json: { licensed: false } };
+    if (method === 'POST' && path === '/api/v1/agent/driving/tests') return { ok: true, json: {
+      attemptId: 'a1', exam: structuredClone(exam), profile: { steering: 1, braking: 1, parking: 1, reaction: 1, speedControl: 1 },
+    } };
+    if (path === '/api/v1/agent/driving/tests/a1' && method === 'GET') {
+      for (const pose of holder.poses.slice(read)) if (pose.car?.d) {
+        if (previous) stepLicenseTest(exam, { x: pose.x, z: pose.z, heading: pose.car.h, driving: true,
+          speed: Math.hypot(pose.x - previous.x, pose.z - previous.z) / .1 / .75 }, .1);
+        previous = pose;
+      }
+      read = holder.poses.length;
+      if (exam.status === 'passed') atPass = holder.poses.at(-1);
+      return { ok: true, json: { exam: structuredClone(exam), committed: exam.status !== 'running' } };
     }
-    return { ok: true, status: 200, json: {} };
+    return { ok: true, json: {} };
   };
-  const { life, wander, poses, clock } = world(api);
-  holder.w = wander; holder.poses = poses;
+  const { life, wander, poses, clock } = world(api); holder.poses = poses;
   const story = new StoryOrchestrator({ api, life, card: {}, now: clock.now, sleep: clock.sleep });
-  const r = await story.perform({ args: { objective: { act: 'ACT1', code: 'GET_DRIVING_LICENSE', title: '면허', kind: 'DRIVING_LICENSE' }, act: 'ACT1' } });
-  assert.equal(r.summary, '운전면허 합격', JSON.stringify(r));
-  assert.ok(atPass.x >= YARD.x0 && atPass.x <= YARD.x1 && atPass.z >= YARD.z0 && atPass.z <= YARD.z1, `마당 안 ${JSON.stringify(atPass)}`);
-  assert.equal(atPass.driving, true, '운전석');
-  assert.equal(poseAtPass?.car?.d, true, '섬에 보낸 마지막 자세가 운전 중 (서버 carDriving)');
-  const inYard = poses.filter((p) => p.car?.d && p.x >= YARD.x0 && p.x <= YARD.x1 && p.z >= YARD.z0 && p.z <= YARD.z1);
-  const span = Math.hypot(Math.max(...inYard.map((p) => p.x)) - Math.min(...inYard.map((p) => p.x)), Math.max(...inYard.map((p) => p.z)) - Math.min(...inYard.map((p) => p.z)));
-  assert.ok(span > 15, `마당 안을 실제로 달림 (${span.toFixed(1)}m)`);
-  assert.equal(wander.driving, false, '끝나면 내림');
+  const result = await story.license({}, () => {});
+  assert.equal(result.count, 1, JSON.stringify(result));
+  assert.equal(exam.mission, 6);
+  assert.equal(atPass.car.d, true);
+  assert.ok(poses.filter((p) => p.car?.d).length > 500);
+  assert.equal(wander.driving, false);
 });

@@ -162,6 +162,7 @@ public class AgentSocialPlans {
         String response = req == null ? null : req.response();
         if (!Set.of("ACCEPTED", "DECLINED", "LEFT").contains(response)) throw new ApiProblem(400, "INVALID_RESPONSE", "ACCEPTED · DECLINED · LEFT 중 하나입니다.");
         Map<String, Object> plan = plan(planId);
+        requireLegacyPlan(planId);
         String role = db.sql("SELECT role FROM agent_social_plan_members WHERE plan_id=? AND player_id=? FOR UPDATE").params(planId, me)
                 .query(String.class).optional().orElseThrow(() -> new ApiProblem(404, "NOT_FOUND", "초대받지 않은 약속입니다."));
         if (!OPEN.contains(plan.get("status"))) throw new ApiProblem(409, "PLAN_CLOSED", "이미 끝난 약속입니다.");
@@ -190,6 +191,7 @@ public class AgentSocialPlans {
         String to = req == null ? null : req.status();
         if (to == null || !STATUSES.contains(to)) throw new ApiProblem(400, "INVALID_STATUS", "모르는 상태입니다.");
         Map<String, Object> plan = plan(planId);
+        requireLegacyPlan(planId);
         boolean member = db.sql("SELECT EXISTS(SELECT 1 FROM agent_social_plan_members WHERE plan_id=? AND player_id=? AND response='ACCEPTED')")
                 .params(planId, me).query(Boolean.class).single();
         if (!member) throw new ApiProblem(403, "NOT_A_MEMBER", "이 약속에 참여하지 않았습니다.");
@@ -207,16 +209,20 @@ public class AgentSocialPlans {
     private void move(UUID planId, String to) {
         db.sql("UPDATE agent_social_plans SET status=?, updated_at=? WHERE id=?").params(to, Timestamp.from(clock.instant()), planId).update();
     }
+    private void requireLegacyPlan(UUID id){
+        if(db.sql("SELECT interaction IS NOT NULL FROM agent_social_plans WHERE id=?").param(id).query(Boolean.class).single())
+            throw new ApiProblem(409,"INTERACTION_PROTOCOL_REQUIRED","대화 행동은 현재 실행기 검증이 필요합니다.");
+    }
 
     /** 재시작 뒤 복원: 내가 참여한 열린 약속 (만료된 제안은 취소로 정리) */
     public Map<String, Object> mine(UUID me) {
         requireAgent(me);
         Timestamp now = Timestamp.from(clock.instant());
-        db.sql("UPDATE agent_social_plans SET status='CANCELLED', updated_at=? WHERE status IN ('PROPOSED','ACCEPTED','MEETING') AND expires_at < ?")
+        db.sql("UPDATE agent_social_plans SET status='CANCELLED', updated_at=? WHERE interaction IS NULL AND status IN ('PROPOSED','ACCEPTED','MEETING') AND expires_at < ?")
                 .params(now, now).update();
         List<UUID> ids = db.sql("""
                 SELECT p.id FROM agent_social_plans p JOIN agent_social_plan_members m ON m.plan_id=p.id
-                WHERE m.player_id=? AND p.status IN ('PROPOSED','ACCEPTED','MEETING','ACTIVE') ORDER BY p.created_at
+                WHERE m.player_id=? AND (p.status IN ('PROPOSED','ACCEPTED','MEETING','ACTIVE') OR (p.interaction->>'mode'='conversation' AND p.interaction->>'stopped'='false' AND p.status IN ('CANCELLED','FAILED'))) ORDER BY p.created_at
                 """).param(me).query(UUID.class).list();
         return Map.of("plans", ids.stream().map(this::view).toList());
     }
@@ -230,7 +236,7 @@ public class AgentSocialPlans {
     Map<String, Object> view(UUID planId) {
         Map<String, Object> out = db.sql("""
                 SELECT p.id, p.creator_player_id, p.activity, p.place, p.game, p.scheduled_at, p.status, p.expires_at, p.correlation_id, c.nickname,
-                       p.replan_count
+                       p.replan_count,p.interaction IS NOT NULL
                 FROM agent_social_plans p JOIN players c ON c.id=p.creator_player_id WHERE p.id=?
                 """).param(planId).query((rs, i) -> {
             Map<String, Object> m = new LinkedHashMap<>();
@@ -246,13 +252,14 @@ public class AgentSocialPlans {
             m.put("correlationId", rs.getObject(9, UUID.class));
             m.put("creatorName", rs.getString(10));
             m.put("replanCount", rs.getInt(11));
+            m.put("interaction",rs.getBoolean(12));
             return m;
         }).single();
         out.put("members", db.sql("""
-                SELECT p.nickname, m.role, m.response, m.arrived_at IS NOT NULL FROM agent_social_plan_members m JOIN players p ON p.id=m.player_id
+                SELECT p.nickname, m.role, m.response, m.arrived_at IS NOT NULL,p.id FROM agent_social_plan_members m JOIN players p ON p.id=m.player_id
                 WHERE m.plan_id=? ORDER BY m.role DESC, p.nickname
                 """).param(planId).query((rs, i) -> Map.<String, Object>of("nickname", rs.getString(1), "role", rs.getString(2), "response", rs.getString(3),
-                "arrived", rs.getBoolean(4))).list());
+                "arrived", rs.getBoolean(4),"playerId",rs.getObject(5,UUID.class))).list());
         return out;
     }
 

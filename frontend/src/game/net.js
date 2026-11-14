@@ -69,7 +69,7 @@ const SEND_EVERY = 100, KEEPALIVE = 2000;
 // 프레임 경계에 맞춰 보내므로 조금 일찍(1프레임 안)도 허용 → 60fps 에서 6프레임마다 = 평균 0.1초
 const SEND_SLACK = 8;
 // 열린 채팅창 기록: 서버 welcome 의 최근 공개 채팅(Island.CHAT_KEEP)과 같은 30줄. 31번째가 오면 가장 오래된 줄을 뺀다
-export const CHAT_KEEP = 30;
+export const CHAT_KEEP = 100;
 // 내 연결이 끊겼다는 알림 · 주민 목록 비우기는 이만큼 넘게 못 붙을 때만 (설계 A-4)
 const LOST_NOTICE_MS = 3000;
 // 탭이 이만큼 넘게 숨어 있어야 자리 비움(💤): 자동이동을 기다리며 잠깐 다른 창을 봐도 바로 졸지 않게
@@ -286,7 +286,7 @@ export class IslandNet {
       const requestId = randomId();
       const timer = setTimeout(() => this.finishAdminTeleport({ ok: false, reason: 'timeout' }), 7000);
       this.adminTeleportRequest = { requestId, resolve, timer };
-      this.send({ t: 'admin.teleport', requestId, x: spot.x, y: spot.y, z: spot.z });
+      this.send({ t: 'admin.teleport', requestId, x: spot.x, y: spot.y, z: spot.z, sea: !!spot.sea });
     });
   }
 
@@ -337,6 +337,7 @@ export class IslandNet {
         ui.set({ chat: this.chat });
         titlesChanged(); // 끊긴 동안 바뀐 칭호도 다시 받기 (재접속 · 배포 전환)
         this.status('online', { max: m.max });
+        if (this.activityState !== undefined) this.send({ t: 'status', s: this.activityState || '' });
         { // boot: 서버(섬 프로세스)마다 다른 번호 → 바뀌었으면 배포 · 재시작으로 새 서버에 붙은 것 (동승 중단 안내 문구, 14번 T3)
           const moved = !!(m.restarted || (this.boot && m.boot && m.boot !== this.boot));
           if (m.boot) this.boot = m.boot;
@@ -402,6 +403,7 @@ export class IslandNet {
       case 'dm': this.on.dm?.(m); break;         // 1:1 메시지 (나에게만)
       case 'mail': this.on.mail?.(m); break;     // 📱 메일 (나에게만)
       case 'ride': case 'ride.req': case 'ride.req.gone': case 'ride.denied': case 'ride.hold': case 'ride.car': case 'ride.own': this.on.ride?.(m); break; // 🚗 같이 타기 · 운전 바꾸기
+      case 'agent-chat':
       case 'chat': {
         if (this.hiddenFilmingResidents.has(m.id) || isFilmingHiddenResident(m.name, FILMING_ENABLED)) break;
         this.chat = mergeChat(this.chat, [this.chatLine(m, false)], CHAT_KEEP); // 같은 messageId 는 한 번만 · 서버 시각 순

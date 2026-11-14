@@ -53,10 +53,24 @@ public class AgentWorldSnapshot {
      * propertyId(필지 parcel UUID, 선택 · 5단계): 집 구매면 서버가 실제 매물(주거용 · 판매 중 · 소유자 · 지금 가격 · 잔액)을 다시 보고,
      * cost 가 지금 가격과 다르면 BLOCKED PRICE_CHANGED. 결제는 구매 API 가 다시 최종 검사한다.
      */
-    public record PrecheckRequest(String activity, Long ledgerVersion, Integer cost, String dedupeKey, Long fencingToken, String propertyId) {
+    /** fishIds: 운영 판매 단계에서 팔려는 물고기 (서버가 허용 범위 · 소유를 다시 본다) */
+    public record PrecheckRequest(String activity, Long ledgerVersion, Integer cost, String dedupeKey, Long fencingToken, String propertyId,
+            java.util.List<String> fishIds) {
         public PrecheckRequest(String activity, Long ledgerVersion, Integer cost, String dedupeKey, Long fencingToken) {
-            this(activity, ledgerVersion, cost, dedupeKey, fencingToken, null);
+            this(activity, ledgerVersion, cost, dedupeKey, fencingToken, null, null);
         }
+
+        public PrecheckRequest(String activity, Long ledgerVersion, Integer cost, String dedupeKey, Long fencingToken, String propertyId) {
+            this(activity, ledgerVersion, cost, dedupeKey, fencingToken, propertyId, null);
+        }
+    }
+
+    /** 운영 단계별 허가 (없거나 꺼져 있으면 precheck 는 예전 그대로) */
+    private AgentAiCitizenProdRun prodRun;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void prodRun(AgentAiCitizenProdRun prodRun) {
+        this.prodRun = prodRun;
     }
 
     // ---------- 스냅샷 ----------
@@ -290,6 +304,20 @@ public class AgentWorldSnapshot {
                 verdict = "BLOCKED";
                 code = blocked;
             }
+            // 운영 구매 단계: 승인 주택 · 최대 지출 (실행기가 보낸 cost 가 아니라 서버 가격으로)
+            String limit = property == null || prodRun == null ? null : prodRun.buyCheck(playerId, parcelId, ((Number) property.get("price")).longValue());
+            if (code == null && limit != null) {
+                verdict = "BLOCKED";
+                code = limit;
+            }
+        }
+        // 운영 판매 단계: 팔려는 물고기가 이번 낚시 허용 목록 안이고 지금도 가진 것인가 (전체 판매 · 다른 물고기 거절)
+        if (code == null && req.fishIds() != null) {
+            String fish = prodRun == null ? "PROD_RUN_NOT_SELL" : prodRun.sellCheck(playerId, req.fishIds());
+            if (fish != null) {
+                verdict = "BLOCKED";
+                code = fish;
+            }
         }
         if (code == null && req.cost() != null && req.cost() > coins) {
             verdict = "BLOCKED";
@@ -306,7 +334,10 @@ public class AgentWorldSnapshot {
         return out;
     }
 
-    /** 구매 precheck 용 매물 사실: 종류 · 판매 상태 · 지금 가격(base_price, 구매 API 가 결제하는 값) · 소유(MINE · OTHER · NONE) */
+    /**
+     * 구매 precheck 용 매물 사실: 종류 · 지금 가격(base_price, 구매 API 가 결제하는 값) · 소유(MINE · OTHER · NONE) ·
+     * status = 실제 상태(소유 반영, {@link AgentParcelStatus}) · saleStatus = 저장된 판매 상태 칸 그대로 (팔려도 AVAILABLE 로 남을 수 있음)
+     */
     private Map<String, Object> parcelFacts(UUID playerId, UUID parcelId) {
         Map<String, Object> m = db.sql("SELECT property_class, sale_status, base_price FROM property_parcels WHERE id=?").param(parcelId)
                 .query((rs, i) -> {
@@ -314,7 +345,7 @@ public class AgentWorldSnapshot {
                     r.put("propertyId", parcelId.toString());
                     r.put("propertyClass", rs.getString(1));
                     r.put("residential", java.util.Set.of("HOME", "APARTMENT", "OFFICETEL").contains(rs.getString(1)));
-                    r.put("status", rs.getString(2));
+                    r.put("saleStatus", rs.getString(2));
                     r.put("price", rs.getLong(3));
                     return r;
                 }).optional().orElse(null);
@@ -324,6 +355,7 @@ public class AgentWorldSnapshot {
                 WHERE pi.parcel_id=? AND pi.released_at IS NULL
                 """).param(parcelId).query(UUID.class).optional().orElse(null);
         m.put("owner", owner == null ? "NONE" : owner.equals(playerId) ? "MINE" : "OTHER");
+        m.put("status", AgentParcelStatus.of((String) m.get("saleStatus"), owner, playerId));
         // 6단계: 가격 버전 = 가격 이력(property_price_history, base_price 가 바뀌면 DB 트리거가 한 줄)의 마지막 id · 시각.
         // 원장 version 은 매물 가격을 담지 않으므로 집값 변경은 이것과 가격으로 본다
         db.sql("SELECT id, recorded_at FROM property_price_history WHERE parcel_id=? ORDER BY recorded_at DESC, id DESC LIMIT 1").param(parcelId)

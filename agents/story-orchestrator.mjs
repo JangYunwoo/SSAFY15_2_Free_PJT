@@ -11,14 +11,16 @@
 //  NPC 대화는 대화 → 행동 → 결과 보고를 한 묶음(correlationId)으로 남기고, LLM 추론 원문은 남기지 않는다.
 // ============================================================
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { runLicenseExam } from './license-run.mjs';
 import { failureCodeOf } from './telemetry.mjs';
 import { PRIORITY } from './scheduler.mjs';
+
+export const LICENSE_COURSE = JSON.parse(readFileSync(new URL('./data/license-course.json', import.meta.url), 'utf8')).points;
 
 export const STORY_CHECK_MS = 5 * 60_000;
 const STAGNANT_MS = 24 * 60 * 60_000;
 export const PASS_RETRY_MS = 6 * 60 * 60_000; // 막혀서 건너뛴 단계를 다시 해 볼 때까지
-const LICENSE_YARD = { x0: 27, x1: 55.5, z0: -129.5, z1: -89 };
-const LICENSE_DRIVE_MS = 25_000; // 서버: 시작 뒤 15초 ~ 10분 사이에 합격 신고
 
 /** 실패 원인 → 다시 할 때까지 기다릴 시간 (분). null 이면 바로 다른 준비 행동 */
 export const RETRY_MINUTES = Object.freeze({
@@ -53,6 +55,7 @@ export class StoryOrchestrator {
     this.failures = new Map();  // objective code → 연속 실패 수
     this.status = () => {};     // 머리 위 상태 (runner 가 섬에 { t:status } 로 보냄): 면허 연습 · 시험 · 불합격 · 재도전 · 합격
     this.licenseTries = 0;
+    this.licenseStatusVersion = 0;
     this.retryAt = new Map();   // objective code → 다시 할 시각
     this.lastEvidenceAt = now();
     this.completedSeen = 0;
@@ -264,46 +267,7 @@ export class StoryOrchestrator {
 
   /** 운전면허: 시험장 마당 안에서 연습차를 타고 시작 → 마당 안을 15초 넘게 달리고 → 합격 신고 */
   async license(objective, note) {
-    const yard = { x: (LICENSE_YARD.x0 + LICENSE_YARD.x1) / 2, z: (LICENSE_YARD.z0 + LICENSE_YARD.z1) / 2 };
-    if (!(await this.travel(yard, 'story:license'))) return { ok: false, failure: 'TRAVEL_FAILED', summary: '면허시험장 이동 실패' };
-    const w = this.life.wander;
-    w.driving = true; // 섬에 연습차 탐을 알린다 (runner 가 rental on 을 보냄)
-    let passed = false;
-    // 작업지시 4번: 면허 진행이 월드에서 보인다 — 처음은 연습(교육) → 시험, 떨어진 뒤 다시 오면 재도전
-    this.status(this.licenseTries > 0 ? 'license_retry' : 'license_training');
-    this.licenseTries++;
-    try {
-      await this.sleep(2500);
-      const start = await this.api('POST', '/api/v1/me/main-story/license/test').catch(() => null);
-      note('license.start', start?.ok ? 'ok' : 'failed');
-      if (!start?.ok || !start.json?.attemptId) return { ok: false, failure: storyFailure(start), summary: '면허 시험 시작 실패' };
-      this.status('license_testing');
-      const corners = [[LICENSE_YARD.x0 + 4, LICENSE_YARD.z0 + 4], [LICENSE_YARD.x1 - 4, LICENSE_YARD.z0 + 4], [LICENSE_YARD.x1 - 4, LICENSE_YARD.z1 - 4], [LICENSE_YARD.x0 + 4, LICENSE_YARD.z1 - 4]];
-      const until = this.now() + LICENSE_DRIVE_MS;
-      for (let i = 0; this.now() < until && i < 8; i++) {
-        const [x, z] = corners[i % corners.length];
-        // 마당 안은 걷기 지도 밖(막힌 것 없는 시험장) → 길 찾기 없이 곧장 몬다 (1108: 예전엔 모서리마다 길 없음)
-        await this.life.walkAndWait({ x, z }, `license:${i}`, { drive: true, straightMax: 60 });
-      }
-      while (this.now() < until) await this.sleep(1000);
-      // 모서리에 닿을 때 차를 세우며 내린다 → 서버 채점(직접 운전 중)에 걸린다 (1108 실측: not_driving 13번).
-      // 다시 운전석에 앉아 섬에 알린 뒤 신고
-      w.driving = true;
-      await this.sleep(1500);
-      for (let attempt = 0; attempt < 3; attempt++) {
-        const pass = await this.api('POST', '/api/v1/me/main-story/license', { attemptId: start.json.attemptId }).catch(() => null);
-        if (pass?.ok) { note('license.pass', 'ok'); passed = true; return { summary: '운전면허 합격', count: 1 }; }
-        if (pass?.json?.details?.retry === 'island_position') { await this.sleep(5000); continue; }
-        note('license.pass', 'failed', { detail: { status: pass?.status ?? null } });
-        return { ok: false, failure: 'GAME_FAILED', summary: `면허 시험 불합격 (${pass?.json?.message ?? pass?.status})` };
-      }
-      return { ok: false, failure: 'EVIDENCE_NOT_CREATED', summary: '면허 채점 대기' };
-    } finally {
-      w.driving = false;
-      // 합격은 잠깐 보여 주고 지움 · 떨어지면 다시 올 때까지 '불합격'
-      this.status(passed ? 'license_done' : 'license_failed');
-      if (passed) setTimeout(() => this.status(''), 60_000).unref?.();
-    }
+    return runLicenseExam(this, note);
   }
 
   /** 집 사기 · 대출 · 상환 · 꾸미기: 큰 결정 루프(goals.mjs)의 행동을 그대로 쓴다 (지갑 잠금 · 기록 포함) */

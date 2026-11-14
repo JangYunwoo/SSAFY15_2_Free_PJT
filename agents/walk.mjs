@@ -23,6 +23,8 @@ export const CAR_MIN_PATH = 35; // 산책 목적지가 이보다 멀면 (버릇�
 // 유저는 늘 Shift 로 달린다. 걷는 건 목적지 코앞뿐 · 차는 목적지 좀 전에 세우고 내려서 간다 (가게 · 좌판 안으로 차가 들어가지 않게)
 export const WALK_LAST_M = 3;
 export const PARK_BEFORE_M = 9;
+export const COURSE_SPEED = 3.5; // 면허 코스: 사람이 시험 볼 때처럼 천천히 (m/s)
+export const COURSE_STOP_S = 2.5; // 일시정지 · 신호에서 서 있는 시간
 export const STATION_REACH = 14; // 역 출구에서 걷기 칸까지 이 안이어야 그 역을 쓴다
 
 // 몸끼리 비켜 가기 (작업지시 1번 · 이동 관측 단계). 사람은 밀지 않고 에이전트만 양보한다.
@@ -57,6 +59,9 @@ export class WalkGrid {
   constructor(data) {
     this.nx = data.nx; this.nz = data.nz; this.hx = data.hx; this.hz = data.hz;
     this.bits = Buffer.from(data.bits, 'base64');
+    // Off-grid approaches may use dry ground, but never water or rail bridges.
+    // Old grids fail closed to the known walking cells until regenerated.
+    this.approachBits = data.approachBits ? Buffer.from(data.approachBits, 'base64') : this.bits;
     this.heights = data.heights || {};
     this.spots = data.spots || [];
     this.markets = data.markets || [];     // 장보기 (노량진 수산시장 문 앞)
@@ -76,6 +81,11 @@ export class WalkGrid {
   /** walkgrid.json 을 읽는다. 옆에 tramstops.json 이 있으면 지하철 역도, roadcells.json 이 있으면 차도 칸도 같이 */
   static load(file) {
     const data = JSON.parse(readFileSync(file, 'utf8'));
+    const approach = join(dirname(file), 'approachgrid.json');
+    if (existsSync(approach)) {
+      const a = JSON.parse(readFileSync(approach, 'utf8'));
+      if (a.nx === data.nx && a.nz === data.nz && a.hx === data.hx && a.hz === data.hz) data.approachBits = a.bits;
+    }
     const stops = join(dirname(file), 'tramstops.json');
     if (!data.stations && existsSync(stops)) data.stations = JSON.parse(readFileSync(stops, 'utf8')).stations;
     const roads = join(dirname(file), 'roadcells.json');
@@ -137,10 +147,13 @@ export class WalkGrid {
   }
 
   /** 두 점 사이 선분이 지나는 칸이 모두 걷기 칸인가 (칸 경계를 하나씩 따라감 — 모서리를 스치는 칸도 봄) */
-  clear(a, b) {
+  clear(a, b, bits = this.bits) {
     let tx = Math.floor(a.x + this.hx), tz = Math.floor(a.z + this.hz);
     const ex = Math.floor(b.x + this.hx), ez = Math.floor(b.z + this.hz);
-    const ok = (x, z) => x >= 0 && z >= 0 && x < this.nx && z < this.nz && this.okIndex(z * this.nx + x);
+    const ok = (x, z) => {
+      const i = z * this.nx + x;
+      return x >= 0 && z >= 0 && x < this.nx && z < this.nz && (bits[i >> 3] & (1 << (i & 7))) !== 0;
+    };
     if (!ok(tx, tz)) return false;
     const dx = b.x - a.x, dz = b.z - a.z;
     const sx = Math.sign(dx), sz = Math.sign(dz);
@@ -160,9 +173,10 @@ export class WalkGrid {
   }
 
   /** A* (8방향, 모서리 자르기 금지) → 칸 가운데 점들 · 못 가면 null */
-  route(from, to, maxNodes = 40000) {
+  route(from, to, maxNodes = 40000, bits = this.bits) {
+    const okIndex = i => i >= 0 && i < this.nx * this.nz && (bits[i >> 3] & (1 << (i & 7))) !== 0;
     const s = this.index(from.x, from.z), g = this.index(to.x, to.z);
-    if (!this.okIndex(s) || !this.okIndex(g)) return null;
+    if (!okIndex(s) || !okIndex(g)) return null;
     const nx = this.nx, gx = g % nx, gz = (g - gx) / nx;
     const h = (i) => { const dx = Math.abs((i % nx) - gx), dz = Math.abs(Math.floor(i / nx) - gz); return dx + dz + (SQRT2 - 2) * Math.min(dx, dz); };
     const cost = new Map([[s, 0]]), prev = new Map();
@@ -179,8 +193,8 @@ export class WalkGrid {
         const x = cx + dx, z = cz + dz;
         if (x < 0 || x >= nx || z < 0 || z >= this.nz) continue;
         const j = z * nx + x;
-        if (!this.okIndex(j)) continue;
-        if (dx && dz && (!this.okIndex(cz * nx + x) || !this.okIndex(z * nx + cx))) continue;
+        if (!okIndex(j)) continue;
+        if (dx && dz && (!okIndex(cz * nx + x) || !okIndex(z * nx + cx))) continue;
         const nc = cc + (dx && dz ? SQRT2 : 1);
         if (nc < (cost.get(j) ?? Infinity)) { cost.set(j, nc); prev.set(j, c); open.push(j, nc + h(j)); }
       }
@@ -189,16 +203,16 @@ export class WalkGrid {
     const cells = [];
     for (let c = g; c !== undefined; c = prev.get(c)) cells.push(c);
     cells.reverse();
-    return this.smooth([from, ...cells.slice(1, -1).map((i) => this.center(i)), to]);
+    return this.smooth([from, ...cells.slice(1, -1).map((i) => this.center(i)), to], bits);
   }
 
   /** 곧게 보이는 곳은 건너뛰어 꺾이는 점만 남김 (칸 계단 모양 지그재그를 없앰) */
-  smooth(points) {
+  smooth(points, bits = this.bits) {
     const out = [points[0]];
     let i = 0;
     while (i < points.length - 1) {
       let j = points.length - 1;
-      while (j > i + 1 && !this.clear(points[i], points[j])) j--;
+      while (j > i + 1 && !this.clear(points[i], points[j], bits)) j--;
       out.push(points[j]);
       i = j;
     }
@@ -250,6 +264,9 @@ export function walkHabits(card) {
   };
 }
 
+/** 이웃 목록 반경 (m): 겹쳐 서기 · 앞 막힘을 볼 사람 */
+const NEIGHBOUR_M = 6;
+
 /**
  * 사람처럼 돌아다니는 자세 계산기.
  * step(dt) → { x, y, z, yaw, a: 'walk' | 'idle' }
@@ -279,6 +296,7 @@ export class Wanderer {
     this.pendingWarp = null; // 순간이동 알림 (teleport 뒤 runner 가 { t:warp, why } 를 한 번 보냄)
     // 이동 관측: 어디로 · 무엇으로 가는지 · 막혔는지 (heartbeat 로 서버에 남음)
     this.bodies = () => [];  // 주변 사람 · 에이전트 [{x,z}] (runner 가 섬 소식으로 채움 · 나는 빠져 있음)
+    this.bodiesNear = null;  // (x, z, r) → bodies() 중 r 미터 안만 같은 순서로 (있으면 이웃 목록에 씀 · 0.2초마다 전원 목록을 만들지 않게)
     this.isIdle = () => true;  // 할 일 없이 쉬는 중인가 (life 가 정함) — 그때만 차도에서 인도로 비켜 선다
     this.carrier = () => null; // 지하철을 타고 있으면 열차 칸 자리 { x, z, h, yaw } (tram.mjs) — 그동안 내 자리는 열차를 따라간다
     this.trip = null;        // { why, x, z, startedAt } 지금 가는 곳
@@ -330,8 +348,8 @@ export class Wanderer {
     if (this.bodyCheckIn <= 0) {
       this.bodyCheckIn = BODY_CHECK_S;
       let list = [];
-      if (!this.indoors) { try { list = this.bodies() || []; } catch { list = []; } }
-      this.nearBodies = list.filter((b) => Number.isFinite(b?.x) && Number.isFinite(b?.z) && Math.hypot(b.x - this.x, b.z - this.z) < 6);
+      if (!this.indoors) { try { list = (this.bodiesNear ? this.bodiesNear(this.x, this.z, NEIGHBOUR_M) : this.bodies()) || []; } catch { list = []; } }
+      this.nearBodies = list.filter((b) => Number.isFinite(b?.x) && Number.isFinite(b?.z) && Math.hypot(b.x - this.x, b.z - this.z) < NEIGHBOUR_M);
       const seen = new Map();
       for (const b of this.nearBodies) {
         if (!b.name) continue;
@@ -387,13 +405,14 @@ export class Wanderer {
     this.lastStuck = { reason, at: Date.now(), dest: this.trip?.why ?? null };
     this.path = null; this.destination = null; this.running = false;
     if (this.driving) { this.driving = false; this.carOff = true; }
+    this.keepCar = false; this.courseStops = null;
     this.endTrip();
     this.rest = this.rand(2, 6);
   }
 
   /** 서 있는데 누가 겹쳐 서 있으면 한 걸음 비켜 선다 (걷기 칸 위로만). 비켜 섰으면 true */
   separate() {
-    if (this.indoors) return false;
+    if (this.indoors || this.driving) return false;
     const close = this.nearBodies.filter((b) => Math.hypot(b.x - this.x, b.z - this.z) < OVERLAP_M);
     if (!close.length) return false;
     let ax = 0, az = 0;
@@ -423,13 +442,14 @@ export class Wanderer {
   /** 목적지가 가까워지면: 차에서 내려 달리고, 코앞에서는 걷는다 */
   nearEndStep() {
     const left = this.length - this.walked;
+    if (this.keepCar) return; // 면허 코스: 끝까지 차를 탄 채
     if (this.driving && left <= PARK_BEFORE_M) { this.driving = false; this.running = true; this.speed = PLAYER_RUN_SPEED; this.carOff = true; }
     if (!this.driving && this.running && left <= WALK_LAST_M) { this.running = false; this.speed = PLAYER_WALK_SPEED; }
   }
 
   /** 걷기 지도 밖(농장섬 등)으로 옮겨 감: 자리를 그대로 쓰고, why 가 있으면 runner 가 순간이동을 알린다 */
   teleportRaw(x, z, why = null) {
-    this.x = x; this.z = z; this.path = null; this.destination = null; this.driving = false; this.endTrip();
+    this.x = x; this.z = z; this.path = null; this.destination = null; this.driving = false; this.keepCar = false; this.endTrip();
     if (why) this.pendingWarp = why;
     this.rest = Infinity; this.lookIn = this.rand(2, 6);
   }
@@ -437,7 +457,7 @@ export class Wanderer {
   /** 지하철로 옮겨 감: 그 자리에 바로 서고, runner 가 서버에 순간이동을 알린다 */
   teleport(target, why = 'subway') {
     const c = this.grid.nearest(target.x, target.z);
-    this.x = c.x; this.z = c.z; this.path = null; this.destination = null; this.driving = false; this.endTrip();
+    this.x = c.x; this.z = c.z; this.path = null; this.destination = null; this.driving = false; this.keepCar = false; this.endTrip();
     this.pendingWarp = why; this.rest = this.rand(2, 5); this.lookIn = this.rand(2, 6);
   }
 
@@ -452,7 +472,11 @@ export class Wanderer {
   walkTo(target, { why = 'goto', look = null, run = null, drive = null } = {}) {
     // 걷기 칸 밖(집 문 앞 잔디 등)에 서 있으면 가장 가까운 걷기 칸에서 출발한다 (첫 걸음은 그 칸으로 곧장)
     const from = this.grid.canWalk(this.x, this.z) ? { x: this.x, z: this.z } : this.grid.nearest(this.x, this.z, 6) ?? { x: this.x, z: this.z };
-    const path = this.grid.route(from, this.walkableTarget(target));
+    let path = this.grid.route(from, this.walkableTarget(target));
+    if (path && !this.grid.canWalk(this.x, this.z)) {
+      const approach = this.grid.route({ x: this.x, z: this.z }, from, 40000, this.grid.approachBits);
+      path = approach ? [...approach, ...path.slice(1)] : null;
+    }
     if (!path || path.length < 2) {
       if (path && path.length === 1) { this.arrived = why; return true; }
       this.lastStuck = { reason: 'no_path', at: Date.now(), dest: why }; // 길 없음: 관리자 '최근 실패'
@@ -481,17 +505,43 @@ export class Wanderer {
    */
   walkNear([x, z], maxDistance = 6, { why = 'near', drive = false } = {}) {
     if (this.indoors || !(Math.hypot(x - this.x, z - this.z) <= maxDistance)) return false;
-    return this.straightTo(x, z, why, { drive });
+    if (this.straightTo(x, z, why, { drive })) return true;
+    // An entrance can be close across a stream. Find a dry detour rather
+    // than crossing the water, or claiming arrival at the nearest road cell.
+    const path = this.grid.route({ x: this.x, z: this.z }, { x, z }, 40000, this.grid.approachBits);
+    if (!path || path.length < 2) return false;
+    this.beginTrip(why, { x, z });
+    this.path = path; this.i = 1; this.destination = why; this.lookAt = null;
+    this.hesitate = null; this.walked = 0; this.length = pathLength(path);
+    this.driving = !!drive; this.running = false; this.speed = drive ? CAR_SPEED : PLAYER_WALK_SPEED;
+    this.arrived = null; this.rest = Infinity;
+    return true;
   }
 
   /** drive: 차를 탄 채로 곧장 (면허시험장 마당 안). 아니면 걷는다 */
   straightTo(x, z, why, { drive = false } = {}) {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
+    if (!this.indoors && !this.grid.clear(this, { x, z }, this.grid.approachBits)) return false;
     if (Math.hypot(x - this.x, z - this.z) < 0.05) { this.arrived = why; return true; }
     this.beginTrip(why, { x, z });
     this.path = [{ x: this.x, z: this.z }, { x, z }]; this.i = 1; this.destination = why; this.lookAt = null;
     this.hesitate = null; this.walked = 0; this.length = pathLength(this.path);
     this.driving = !!drive; this.running = false; this.speed = drive ? CAR_SPEED : PLAYER_WALK_SPEED; // 가게 안 · 마지막 몇 걸음은 걷는다
+    this.arrived = null; this.rest = Infinity;
+    return true;
+  }
+
+  /**
+   * 면허 시험 코스 한 바퀴 (2026-11-13): 정해 준 점들을 차를 탄 채 차례로 (중간에 내리지 않음 · 길 찾기 없음 — 시험장 마당 안).
+   * stop 이 붙은 점(일시정지 · 신호)에서는 stopSecs 동안 차에 앉은 채로 선다. 끝나도 차에서 내리지 않는다 (합격 신고는 운전 중에).
+   */
+  driveCourse(points, why, { speed = COURSE_SPEED, stopSecs = COURSE_STOP_S } = {}) {
+    if (this.indoors || !Array.isArray(points) || points.length < 2) return false;
+    this.beginTrip(why, points.at(-1));
+    this.path = [{ x: this.x, z: this.z }, ...points.map((p) => ({ x: p.x, z: p.z }))]; this.i = 1; this.destination = why; this.lookAt = null;
+    this.courseStops = new Set(points.map((p, i) => (p.stop ? i + 1 : -1)).filter((i) => i > 0)); this.courseStopSecs = stopSecs;
+    this.hesitate = null; this.walked = 0; this.length = pathLength(this.path);
+    this.driving = true; this.keepCar = true; this.running = false; this.speed = speed;
     this.arrived = null; this.rest = Infinity;
     return true;
   }
@@ -545,10 +595,11 @@ export class Wanderer {
 
   step(dt) {
     this.clock += dt;
+    if (this.externalDrive) return this.externalDrive(dt);
     const car = this.carrier?.();
     if (car) { // 지하철 안: 열차 칸 가운데에 서서 같이 간다 (서버는 타는 동안 이동 판정을 하지 않음)
       this.x = car.x; this.z = car.z; this.yaw = car.yaw;
-      return { x: +car.x.toFixed(2), y: +(car.h + 0.3).toFixed(2), z: +car.z.toFixed(2), yaw: +car.yaw.toFixed(2), a: 'idle' };
+      return { x: +car.x.toFixed(2), y: +(car.h + 0.3).toFixed(2), z: +car.z.toFixed(2), yaw: +car.yaw.toFixed(2), a: 'idle', pl: 'train' };
     }
     const x0 = this.x, z0 = this.z;
     const drove = this.driving;
@@ -562,7 +613,7 @@ export class Wanderer {
     const pose = { x: +this.x.toFixed(2), y: this.indoors ? 0 : this.grid.heightAt(this.x, this.z), z: +this.z.toFixed(2), yaw: +this.yaw.toFixed(2), a };
     // 차를 타고 가는 동안: 브라우저처럼 move.car { x, z, h, d:true } (운전자는 차 자리에 앉음)
     if (drove && this.driving) pose.car = { x: pose.x, z: pose.z, h: pose.yaw, d: true };
-    else if (this.carOff) { pose.car = null; this.carOff = false; } // 내렸다: 서버가 car 칸이 있을 때만 갱신하므로 한 번 null 을 보낸다
+    else { pose.car = null; this.carOff = false; } // 이동 묶음에서 하차 틱이 합쳐져도 다음 자세로 하차를 복구한다.
     return pose;
   }
 
@@ -608,6 +659,9 @@ export class Wanderer {
       if (d > 1e-6) this.yaw = Math.atan2(dx, dz);
       if (d <= move) {
         this.x = t.x; this.z = t.z; move -= d; this.walked += d;
+        if (this.keepCar && this.courseStops?.has(this.i) && this.i + 1 < this.path.length) { // 일시정지 · 신호: 차에 앉은 채 잠깐 섬
+          this.courseStops.delete(this.i); this.i++; this.pausing = this.courseStopSecs; break;
+        }
         if (++this.i >= this.path.length) {
           this.arrived = this.destination;
           this.endTrip();
@@ -616,6 +670,7 @@ export class Wanderer {
             break;
           }
           this.path = null; this.destination = null; this.running = false;
+          if (this.keepCar) { this.keepCar = false; this.courseStops = null; this.rest = Infinity; break; } // 코스 끝: 차에 앉은 채 (합격 신고 뒤 내림)
           if (this.driving) { this.driving = false; this.carOff = true; }
           if (this.lookAt) {
             // 명소 앞: 건물 쪽을 보고 좀 오래 (구경 · 콘텐츠 앞에 선 유저처럼)

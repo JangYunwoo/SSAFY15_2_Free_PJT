@@ -1,5 +1,9 @@
 // AI 시민 6단계: 집값 변경 → 오래된 판단 무효 → 최신 상태로 재계획 (docs/agents/ai-citizen-home-price-replan.md)
 import { test } from 'node:test';
+import { beforeEach } from 'node:test';
+import { resetSharedPlanScheduler } from '../ai-citizen/plan-scheduler.mjs';
+// aiCitizenFor 는 실행기 공용 판단 차례를 쓴다 — 시험마다 새로 (같은 시민을 여러 번 만드는 시험이 최소 간격에 걸리지 않게)
+beforeEach(() => resetSharedPlanScheduler());
 import assert from 'node:assert/strict';
 import { mkdtempSync, existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

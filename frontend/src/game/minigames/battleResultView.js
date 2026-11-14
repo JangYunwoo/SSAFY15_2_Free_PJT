@@ -24,7 +24,7 @@ export function createBattleResultPanel(game){
   const room=game.snapshot,me=game.me,round=battleRoundPresentation(room,me),t=room.telemetry;
   const panel=node('section',null,'battle-ui battle-ui-panel panel battle-result battle-result-r3');panel.setAttribute('role','dialog');panel.setAttribute('aria-modal','true');panel.setAttribute('aria-label','경기 결과');
   const header=node('header',null,'battle-round-header'),copy=node('div'),heading=node('h2','경기 결과','battle-ui-title');heading.tabIndex=-1;
-  copy.append(node('span',room.practice?'동글스울 · BOT 연습 경기':'동글스울 · 함께 노는 경기장','battle-round-eyebrow battle-ui-note'),heading);
+  copy.append(node('span',room.practice?'동글스울 · 친구와 연습 경기':'동글스울 · 함께 노는 경기장','battle-round-eyebrow battle-ui-note'),heading);
   const status=node('p',null,'battle-round-status');status.dataset.resultState='';status.setAttribute('role','status');status.tabIndex=0;header.append(copy,status);panel.append(header);
   const body=node('div',null,'battle-round-content'),hero=node('div',null,'battle-result-hero'),gallery=node('section',null,'battle-result-gallery');gallery.setAttribute('aria-label','이번 판 내 총');
   const guns=resultLoadout(t);let selected=0;
@@ -56,7 +56,7 @@ export function createBattleResultPanel(game){
   }
   body.append(node('p',nextBattleTip(t),'battle-next-tip'));panel.append(body);
   const footer=node('footer',null,'battle-round-footer');
-  const replay=button(room.practice?'봇과 다시 한 판':room.lobbyMode==='custom'?'멀티플레이에서 다음 판':'바로 다음 판',()=>{game.localMenu=false;game.restart();},true);
+  const replay=button(room.practice?'친구들과 다시 한 판':room.lobbyMode==='custom'?'멀티플레이에서 다음 판':'바로 다음 판',()=>{game.localMenu=false;game.restart();},true);
   replay.prepend(battleUiIcon('retry'));if(round.canSpectate)footer.append(button('관전 계속',()=>{panel.remove();game.resultPanel=null;game.localMenu=false;document.getElementById('view')?.focus();},true));
   footer.append(replay,button('연습 선택으로',()=>game.openWorkshop()));panel.append(footer);updateBattleResultStatus(panel,room,me);
   panel.onkeydown=event=>{

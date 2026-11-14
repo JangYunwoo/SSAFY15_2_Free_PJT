@@ -27,3 +27,30 @@ export function createFishingSpaceInput({ context, press, release }) {
     reset() { owned = false; },
   };
 }
+
+
+/** 휴대폰 버튼에 포커스가 남아 있어도 낚시 방향 조작을 받되 글 입력은 보호한다. */
+export function createFishingTurnInput({ context, keys }) {
+  const held = new Set();
+  const release = code => { held.delete(code); keys.delete(code); };
+  return {
+    down(event) {
+      if (!['KeyA', 'KeyD'].includes(event.code)) return false;
+      const state = context();
+      if (!state.active || state.blocked || event.defaultPrevented || event.isComposing
+          || event.ctrlKey || event.altKey || event.metaKey || isTextEntry(event.target)) {
+        if (held.has(event.code)) release(event.code);
+        return false;
+      }
+      event.preventDefault(); event.stopImmediatePropagation();
+      held.add(event.code); keys.add(event.code);
+      return true;
+    },
+    up(event) {
+      if (!held.has(event.code)) return false;
+      release(event.code); event.preventDefault(); event.stopImmediatePropagation();
+      return true;
+    },
+    reset() { for (const code of held) keys.delete(code); held.clear(); },
+  };
+}

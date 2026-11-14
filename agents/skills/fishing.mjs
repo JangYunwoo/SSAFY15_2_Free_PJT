@@ -11,6 +11,12 @@ const AVG_PRICE = 80;
 
 const rand = (ctx, a, b) => a + (b - a) * ctx.rng();
 
+/** Same appearance-only wire contract as the player client; never send inventory/reward data. */
+export function fishingMessage(ctx) {
+  return { t: 'fishing', phase: ctx.phase,
+    ...(ctx.phase === 'caught' && ctx.catchLook ? { fish: ctx.catchLook } : {}) };
+}
+
 /** 서버가 예약해 준 자리 → 낚시 목표 (물 방향 · 물 종류는 가장 가까운 물가 자리에서) */
 export function fishTargetOf(fishSpots, r) {
   const base = [...(fishSpots ?? [])].sort((a, b) => Math.hypot(a.x - r.x, a.z - r.z) - Math.hypot(b.x - r.x, b.z - r.z))[0] ?? {};
@@ -47,6 +53,8 @@ export const fishingSkill = Object.freeze({
 
   /** 낚시터까지 간다 (spot 을 주면 이미 그 자리에 있는 것으로 보고 이동하지 않는다) */
   async start(ctx, { spot = null, castsLeft = null } = {}) {
+    ctx.catchLook = null;
+    const generation = ctx.fishingGeneration = (ctx.fishingGeneration ?? 0) + 1;
     let target = spot ?? await reserveFishing(ctx);
     if (!target) throw new SkillError('NOT_AVAILABLE', '낚시 자리 없음');
     if (!spot) {
@@ -62,64 +70,89 @@ export const fishingSkill = Object.freeze({
         if (!target || !(await ctx.travelAndWait(target, 'fishing'))) { ctx.state = 'free'; ctx.releaseSpot?.(); throw new SkillError('NOT_AVAILABLE', '빈 낚시 자리 없음'); }
       }
     }
-    ctx.state = 'fishing';
     const w = ctx.wander;
+    if (ctx.isPassenger?.() || w.carrier?.()) throw new SkillError('PRECONDITION_FAILED', '탑승 중에는 낚시할 수 없음');
+    if (Math.hypot(w.x - target.x, w.z - target.z) > 1.5) throw new SkillError('TRAVEL_FAILED', '낚시 자리에 도착하지 못함');
+    // spot 인자를 받는 재개 경로도 같은 하차 절차를 거친다.
+    w.driving = false; w.carOff = true; w.running = false;
+    w.path = null; w.destination = null; w.anim = null;
+    ctx.phase = 'off';
+    await ctx.syncPlace?.();
+    if (ctx.stopped || ctx.fishingGeneration !== generation || ctx.isPassenger?.() || w.driving || w.carrier?.()) throw new SkillError('PRECONDITION_FAILED', '낚시 준비가 중단됨');
+    ctx.state = 'fishing';
     w.yaw = Math.atan2(target.dx, target.dz); // 물 쪽을 봄
     w.anim = 'fish';
     ctx.phase = 'ready';
     ctx.shown?.('fish'); // 다른 화면에 낚시 자세 · 던지기 단계가 보인다
     await ctx.sleep(rand(ctx, 1500, 4000));
+    if (ctx.stopped || ctx.fishingGeneration !== generation || ctx.isPassenger?.() || w.driving || w.carrier?.()) throw new SkillError('PRECONDITION_FAILED', 'Fishing preparation cancelled');
     const casts = castsLeft > 0 ? castsLeft : ctx.randInt(...ctx.habits.castsPerSession); // 중단됐던 낚시는 남은 만큼만
-    return { spot: target, casts, k: 0, caught: 0, earned: 0, retries: 0 };
+    return { generation, spot: target, casts, k: 0, caught: 0, earned: 0, retries: 0 };
   },
 
   /** 한 번 던지고 거둔다 */
   async observe(ctx, run) {
     const w = ctx.wander, spot = run.spot;
+    const ensure = () => {
+      if (ctx.stopped || (run.generation != null && run.generation !== ctx.fishingGeneration) || w.driving || ctx.isPassenger?.() || w.carrier?.())
+        throw new SkillError('PRECONDITION_FAILED', '탑승 또는 취소로 낚시 중단');
+    };
+    const pause = async (ms) => { ensure(); await ctx.sleep(ms); ensure(); };
+    ensure();
+    ctx.catchLook = null;
     run.k++;
     const gap = ctx.lastCastAt + MIN_CAST_GAP_MS - ctx.now();
-    if (gap > 0) await ctx.sleep(gap);
-    ctx.phase = 'charge'; await ctx.sleep(rand(ctx, 700, 1600));
-    ctx.phase = 'fly'; await ctx.sleep(rand(ctx, 700, 1000));
+    if (gap > 0) await pause(gap);
+    ctx.phase = 'charge'; await pause(rand(ctx, 700, 1600));
+    ctx.phase = 'fly'; await pause(rand(ctx, 700, 1000));
     const d = rand(ctx, 7, 18); // 찌가 떨어진 자리 (브라우저: (2.2 + 힘 × 4) × 3)
     const bob = { x: +(w.x + spot.dx * d).toFixed(2), z: +(w.z + spot.dz * d).toFixed(2) };
     ctx.phase = 'wait';
     const castAt = ctx.now();
     ctx.lastCastAt = castAt;
     const c = await ctx.api('POST', '/api/v1/fishing/casts', { x: bob.x, z: bob.z, water: spot.water }, { idem: true });
+    ensure();
     if (!c?.ok) {
       ctx.log(`낚시: 던지기 실패 ${c?.status} ${c?.json?.code ?? ''}`);
       ctx.phase = 'ready';
       throw new SkillError(failureCodeOf(c), `던지기 실패 ${c?.status ?? 'network'}`, { retryAfterMs: retryAfterMsOf(c) ?? 3500 });
     }
     const biteAt = castAt + (Number(c.json?.biteInMs) || 5000);
-    await ctx.sleep(Math.max(0, biteAt - ctx.now()));
+    await pause(Math.max(0, biteAt - ctx.now()));
     if (ctx.rng() < ctx.habits.missChance) { // 입질 놓침 → 찌 거둬들이기
-      ctx.phase = 'bite'; await ctx.sleep(rand(ctx, 600, 1200));
-      ctx.phase = 'retrieve'; ctx.onEvent('missed'); await ctx.sleep(rand(ctx, 1200, 2000));
-      ctx.phase = 'ready'; await ctx.sleep(rand(ctx, 1500, 4000));
+      ctx.phase = 'bite'; await pause(rand(ctx, 600, 1200));
+      ctx.phase = 'retrieve'; ctx.onEvent('missed'); await pause(rand(ctx, 1200, 2000));
+      ctx.phase = 'ready'; await pause(rand(ctx, 1500, 4000));
       return;
     }
-    ctx.phase = 'bite'; await ctx.sleep(rand(ctx, 400, 900));
+    ctx.phase = 'bite'; await pause(rand(ctx, 400, 900));
     ctx.phase = 'reel';
-    await ctx.sleep(Math.max(0, biteAt + MIN_REEL_MS + rand(ctx, 400, 2500) - ctx.now()));
+    await pause(Math.max(0, biteAt + MIN_REEL_MS + rand(ctx, 400, 2500) - ctx.now()));
     ctx.phase = 'claim';
     const r = await ctx.api('POST', `/api/v1/fishing/casts/${c.json.castId}/claim`, undefined, { idem: true });
     if (r?.ok) {
       ctx.fish++; run.caught++; run.earned += Number(r.json?.salePrice) || 0;
+      ensure(); // 서버가 지급한 보상은 반영하되 취소된 낚시 자세는 되살리지 않는다.
       ctx.log(`낚시: ${r.json?.name ?? '물고기'} ${r.json?.lengthCm ?? '?'}cm (${r.json?.salePrice ?? '?'}냥짜리)`);
+      const { speciesCode, shape, color, grade, lengthCm } = r.json ?? {};
+      ctx.catchLook = { speciesCode, shape, color, grade, lengthCm };
       ctx.phase = 'caught'; ctx.onEvent('caught', { price: Number(r.json?.salePrice) || 0 });
-      await ctx.sleep(rand(ctx, 3000, 4500));
+      await pause(rand(ctx, 3000, 4500));
     } else {
+      ensure();
       ctx.log(`낚시: 끌어올리기 실패 ${r?.status} ${r?.json?.code ?? ''}`);
-      ctx.phase = 'retrieve'; await ctx.sleep(1500);
+      ctx.phase = 'retrieve'; await pause(1500);
     }
-    ctx.phase = 'ready'; await ctx.sleep(rand(ctx, 1500, 5000));
+    ctx.catchLook = null;
+    ctx.phase = 'ready'; await pause(rand(ctx, 1500, 5000));
   },
 
   isComplete(ctx, run) { return ctx.stopped || run.k >= run.casts; },
 
-  cancel(ctx) {
+  cancel(ctx, run) {
+    if (run?.generation != null && run.generation !== ctx.fishingGeneration) return;
+    ctx.fishingGeneration = (ctx.fishingGeneration ?? 0) + 1;
+    ctx.catchLook = null;
     ctx.phase = 'off';
     ctx.wander.anim = null;
     ctx.releaseSpot?.();

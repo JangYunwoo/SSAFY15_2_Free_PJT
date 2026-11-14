@@ -105,7 +105,8 @@ def measure(mesh: trimesh.Trimesh) -> tuple[float, float, float]:
 
 
 def normalize_vehicle(
-    mesh: trimesh.Trimesh, target_length_m: float, *, max_width_ratio: float | None = None
+    mesh: trimesh.Trimesh, target_length_m: float, *, max_width_ratio: float | None = None,
+    preserve_proportions: bool = False,
 ) -> tuple[trimesh.Trimesh, Dimensions]:
     """Return a copy of `mesh` in platform conventions, plus its measurements.
 
@@ -174,7 +175,7 @@ def normalize_vehicle(
     #     starter car's proportions. The mesh is already centred on X, so a
     #     scale about the origin keeps it centred; Y and Z are untouched.
     width = measure(working)[0]
-    if width < MIN_VEHICLE_WIDTH_M:
+    if width < MIN_VEHICLE_WIDTH_M and not preserve_proportions:
         target_width = min(DEFAULT_CAR_WIDTH_RATIO * target_length_m, MAX_VEHICLE_WIDTH_M)
         working.apply_transform(np.diag([target_width / width, 1.0, 1.0, 1.0]))
 

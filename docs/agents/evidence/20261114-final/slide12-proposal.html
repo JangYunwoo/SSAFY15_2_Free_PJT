@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>공통 AI 설명 교체안 · 사용자 화면 확인 전</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #171717; background: #f7f8fa; font-family: "Malgun Gothic", sans-serif; }
+    .slide { display: flex; min-height: 100vh; padding: 4vh 6vw; align-items: flex-start; text-align: left; }
+    .ai-agent-content { width: min(100%, 1280px); margin: auto; padding-bottom: 28px; }
+    .ai-agent-content > h1 { margin: 0; font-size: clamp(34px, 3.2vw, 54px); letter-spacing: -0.04em; word-break: keep-all; }
+    .ai-agent-lead { margin: 12px 0 25px; color: #526579; font-size: clamp(19px, 1.65vw, 28px); line-height: 1.5; }
+    .ai-agent-lead strong { color: #2574c4; }
+    .ai-agent-flow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; margin: 0 0 25px; padding: 0; list-style: none; }
+    .ai-agent-flow li { padding-top: 14px; border-top: 3px solid #2574c4; }
+    .ai-agent-flow b { display: block; margin-bottom: 7px; font-size: clamp(19px, 1.5vw, 25px); }
+    .ai-agent-flow span { display: block; color: #526579; font-size: clamp(16px, 1.15vw, 20px); line-height: 1.5; word-break: keep-all; }
+    .ai-agent-content > h2 { margin: 0 0 10px; font-size: clamp(22px, 1.6vw, 27px); }
+    .ai-agent-improvements { width: 100%; border-collapse: collapse; text-align: left; }
+    .ai-agent-improvements th, .ai-agent-improvements td { padding: 13px 8px; border-bottom: 1px solid #ccd2da; font-size: clamp(16px, 1.2vw, 20px); line-height: 1.5; word-break: keep-all; }
+    .ai-agent-improvements thead th { border-top: 2px solid #222; color: #526579; font-size: 17px; }
+    .ai-agent-improvements tbody th { width: 25%; }
+    .ai-agent-pending { margin: 16px 0 0; color: #526579; font-size: clamp(14px, 1vw, 17px); line-height: 1.5; }
+    .ai-agent-notes { margin-top: 18px; padding-top: 12px; border-top: 1px solid #ccd2da; }
+    .ai-agent-notes summary { color: #526579; cursor: pointer; font-size: 15px; }
+    .ai-agent-notes p { font-size: 18px; line-height: 1.65; }
+    .ai-agent-notes .ai-agent-evidence { color: #526579; font-size: 14px; }
+    @media (max-width: 700px) { .ai-agent-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  </style>
+</head>
+<body>
+  <section class="slide ai-agent-screen" aria-label="공통 AI 설계와 검증 근거">
+    <div class="ai-agent-content">
+      <h1>대화하고 함께 행동하는 AI 주민</h1>
+      <p class="ai-agent-lead"><strong>LLM은 의도·응답 선택</strong>, 실행기는 행동, 서버는 실제 결과 확인</p>
+      <ol class="ai-agent-flow" aria-label="공통 AI 동작 순서">
+        <li><b>1. 상황 읽기</b><span>현재 활동·상대 정보<br>관련 기억과 출처 조회</span></li>
+        <li><b>2. 대화 판단</b><span>규칙·LLM으로 의도 해석<br>허용된 응답 선택</span></li>
+        <li><b>3. 행동 실행</b><span>기존 실행기의 소유권 관리<br> 경로·이동·게임 규칙 적용</span></li>
+        <li><b>4. 결과 확인</b><span>실제 상태·원장 검증<br>정리 확인 후 종료·복귀</span></li>
+      </ol>
+      <h2>대화와 실제 행동을 연결한 방법</h2>
+      <table class="ai-agent-improvements" aria-label="문제와 적용한 개선 방법">
+        <thead><tr><th scope="col">해결하려는 문제</th><th scope="col">적용한 방법</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">대화와 기존 활동의 충돌</th><td>같은 실행기의 body 소유권, 안전한 중단·정리 후 복귀</td></tr>
+          <tr><th scope="row">말과 실제 행동의 불일치</th><td>수락·완료를 서버 상태에 연결, 기억·보유물의 출처 구분</td></tr>
+          <tr><th scope="row">잘못된 게임 참가</th><td>실제 AI UUID·실행기 토큰 확인, 초대 외 요청의 상태 변경 차단</td></tr>
+        </tbody>
+      </table>
+      <p class="ai-agent-pending"><strong>MR CI 통과</strong> · 실행기 860건 · 프런트 관련 검사 557건 · 백엔드 34건<br>구현·develop 병합 완료 · 실제 화면 플레이·전체 연속 시연은 사용자 확인 예정</p>
+      <details class="speaker-script ai-agent-notes">
+        <summary>발표 대본 · 측정 근거 · 검증 범위</summary>
+        <p><strong>시연 확인 후 공개 멘트:</strong> “지금 함께한 주민은 사실 AI였습니다. 저희는 같은 월드에서 유저와 대화하고 함께 행동하는 AI 주민을 설계했습니다.” 이 멘트는 실제 시연 확인 이후 사용합니다.</p>
+        <p><strong>동작 원리:</strong> “현재 활동과 상대에 대한 기억을 읽고, 규칙과 Qwen이 의도와 허용된 응답을 선택합니다. 이동이나 게임 입력은 기존 실행기가 처리합니다. 같은 몸을 두 작업이 동시에 움직이지 않도록 소유권을 관리하고, 서버가 실제 결과와 원장을 확인한 뒤 종료와 복귀를 처리합니다.”</p>
+        <p><strong>개선 방법:</strong> “일반 채팅에서 대화하고 진행 중 활동은 안전한 지점에서 중단하도록 연결했습니다. 게임에는 실제 AI 계정과 실행기 토큰을 확인한 뒤 참가시킵니다. 초대되지 않은 계정의 요청이 다른 모집방을 실패 처리하지 않도록 검증 순서도 고쳤습니다. 새 계단 초대는 별도 기본 OFF 플래그로 기존 동행 기능과 분리했습니다.”</p>
+        <p><strong>운영 관찰:</strong> 2026-11-14 09:04:25~09:14:25 KST 직전 10분의 회고 로그에서 세 주민 작업 51건 중 DONE 47·FAILED 3·CANCELLED 1. 결정 51건은 전부 규칙 기반입니다. 작업 종료를 게임 보상 성공률이나 Qwen 성과로 설명하지 않습니다. 신일·세연은 주택 보유, 진우는 FARM만 보유하므로 집 마련 완료 표본에서 구분합니다.</p>
+        <p><strong>격리 검사:</strong> 기존 집값·구매 API 12/12, 실행기 계획·가격·구매 로직 102/102 통과. 실제 Spring·Postgres의 API 계약 검사와 모의 API 로직 검사를 구분합니다. 실제 Qwen부터 구매까지의 같은 환경 연속 시연은 아닙니다. 사전 학습 모델을 활용한 프롬프트·기억 조회·실행 제어 개선이며 모델 추가 학습 성과를 주장하지 않습니다.</p>
+        <p class="ai-agent-evidence"><strong>근거:</strong> MR !2189 source 60760152df3e, CI 296720, develop 병합 3873760739a5. 세부 자료는 report.md와 evidence/에 있습니다. 운영 배포·ACTIVE 전환은 수행하지 않았습니다. Qwen 응답 성능·장기 안정성·최종 화면·체감 난이도는 이번 작업에서 미측정 또는 사용자 확인 대기입니다.</p>
+      </details>
+    </div>
+  </section>
+</body>
+</html>

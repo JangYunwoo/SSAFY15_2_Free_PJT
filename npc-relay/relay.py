@@ -71,7 +71,7 @@ GPU_BUSY_STALE = 60    # ai-worker 는 10초마다 갱신한다. 이보다 오�
 GPU_WAIT_SECONDS = 2
 KEYS = ("NPC_RELAY_SERVER", "WORKER_CREDENTIALS", "NPC_RELAY_OLLAMA", "NPC_RELAY_VOICE", "NPC_RELAY_TTS", "NPC_RELAY_CHAT_WORKERS",
         "NPC_RELAY_VOICE_WORKERS", "NPC_RELAY_EMBED_WORKERS", "NPC_RELAY_SLOTS", "NPC_RELAY_VOICE_SLOTS", "NPC_RELAY_BACKUP", "NPC_RELAY_BACKUP_DELAY_MS", "NPC_RELAY_NAME",
-        "NPC_RELAY_MODEL", "NPC_RELAY_LOCK_PORT", "NPC_RELAY_PLAN_ONLY", "NPC_RELAY_PLAN_WORKERS")
+        "NPC_RELAY_MODEL", "NPC_RELAY_LOCK_PORT", "NPC_RELAY_PLAN_ONLY", "NPC_RELAY_PLAN_WORKERS", "NPC_RELAY_SEAT_ONLY")
 
 
 def planner(job: dict) -> bool:
@@ -169,9 +169,16 @@ class Relay:
         self.voice_workers = max(0, int(env.get("NPC_RELAY_VOICE_WORKERS", "1")))
         self.embed_workers = max(0, int(env.get("NPC_RELAY_EMBED_WORKERS", "1")))
         # 판단 전용: plan 줄만 돈다 (대답 · 목소리 · 말 벡터 줄 0). 판단 전용이 아니면 plan 줄이 없다 → 두 일이 한 PC 에서 섞이지 않는다
+        self.seat_only = env.get("NPC_RELAY_SEAT_ONLY", "").strip().lower() in ("1", "true", "yes")
+        self.seat_workers = 1 if self.seat_only else 0
+        self.seat_model = env.get("NPC_RELAY_SEAT_MODEL", "qwen3:8b").strip()
+        if not re.fullmatch(r"[A-Za-z0-9._:/-]{1,100}", self.seat_model):
+            raise SystemExit("NPC_RELAY_SEAT_MODEL 이름이 올바르지 않습니다")
         self.plan_only = env.get("NPC_RELAY_PLAN_ONLY", "").strip().lower() in ("1", "true", "yes")
         self.plan_workers = max(1, int(env.get("NPC_RELAY_PLAN_WORKERS", "1"))) if self.plan_only else 0
-        if self.plan_only:
+        if self.seat_only:
+            self.plan_workers = 0
+        if self.plan_only or self.seat_only:
             self.chat_workers = self.voice_workers = self.embed_workers = 0
         backup = env.get("NPC_RELAY_BACKUP", "").strip().lower() in ("1", "true", "yes")
         self.min_age_ms = max(0, int(env.get("NPC_RELAY_BACKUP_DELAY_MS", "500"))) if backup else 0
@@ -201,7 +208,7 @@ class Relay:
     # ---------- 작업 ----------
     def pick_model(self, job: dict) -> str:
         """NPC_RELAY_MODEL 이 있고 서버가 보낸 모델 계열과 맞으면 그 판, 아니면 서버가 준 이름 (계열이 없는 예전 서버면 그대로 씀)"""
-        if planner(job) or job.get("kind") == "plan":  # AI 시민 Planner: 서버가 정한 모델(qwen3:8b) 그대로. NPC 대화 판(model_used · 관리자 표시)은 바꾸지 않는다
+        if planner(job) or job.get("kind") in ("plan", "seat"):  # AI 시민 Planner: 서버가 정한 모델(qwen3:8b) 그대로. NPC 대화 판(model_used · 관리자 표시)은 바꾸지 않는다
             return job["model"]
         family = str(job.get("modelFamily") or "").lower()
         override = self.model_override
@@ -218,7 +225,7 @@ class Relay:
                 "options": job["options"], "messages": job["messages"]}
         if job.get("format"):  # 형식을 강제하지 못하는 모델(Kanana)은 서버가 format 을 안 보낸다
             body["format"] = job["format"]
-        status, res = post(f"{self.ollama}/api/chat", body, {}, ANSWER_TIMEOUT)
+        status, res = post(f"{self.ollama}/api/chat", body, {}, 15 if job.get("kind") == "seat" else ANSWER_TIMEOUT)
         if status != 200 or not res or "message" not in res:
             raise RuntimeError(f"Ollama 응답 코드 {status}: {(res or {}).get('error', '')}")
         return {"content": res["message"]["content"]}
@@ -285,8 +292,8 @@ class Relay:
     def status(self) -> dict:
         s = dict(self.gpu_info())
         # 판단 전용 PC 는 NPC 대화 · 목소리 자리를 알리지 않는다 (서버도 plan 만 하는 PC 를 NPC 자리로 세지 않지만 한 번 더 막음)
-        s["slots"] = 0 if self.plan_only else self.slots
-        s["voiceSlots"] = 0 if self.plan_only else self.voice_slots
+        s["slots"] = 0 if self.plan_only or self.seat_only else self.slots
+        s["voiceSlots"] = 0 if self.plan_only or self.seat_only else self.voice_slots
         # 1분 넘게 일이 없었으면 예전 느린 값은 안 보낸다 (안 그러면 '느림'으로 새 대화를 못 받아서 영영 안 풀림)
         fresh = lambda k: k in self.took and time.time() - self.took_at.get(k, 0) < 60  # noqa: E731
         if fresh("chat"):
@@ -307,13 +314,62 @@ class Relay:
             self.took_at[kind] = time.time()
 
     # ---------- 할 수 있는 일 ----------
+    def seat_readiness(self, ready: bool) -> bool:
+        """Authenticated readiness only; never downloads or installs a model."""
+        try:
+            status, _ = post(f"{self.base}/seat-readiness", {
+                "protocolVersion": 1, "model": self.seat_model, "ready": ready,
+            }, self.headers, 5)
+            return status == 204
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+            return False
+
+    def seat_prepared(self) -> bool:
+        """Warm an installed model before accepting an interactive seat request.
+
+        Check /api/ps every claim, including after idle keep_alive expiry. A
+        failed warm-up never advertises ready, and does not change NPC lanes.
+        """
+        def present(info: dict | None) -> bool:
+            return isinstance(info, dict) and isinstance(info.get("models"), list) and any(
+                isinstance(m, dict) and (m.get("name") == self.seat_model or m.get("model") == self.seat_model)
+                for m in info["models"])
+        try:
+            if gpu_busy():
+                self.seat_readiness(False)
+                return False
+            if not present(get_json(f"{self.ollama}/api/ps")):
+                if not self.seat_readiness(False):
+                    return False
+                if not present(get_json(f"{self.ollama}/api/tags")):
+                    return False
+                if gpu_busy():
+                    return False
+                status, result = post(f"{self.ollama}/api/chat", {
+                    "model": self.seat_model, "messages": [], "stream": False,
+                    "think": False, "keep_alive": "5m",
+                }, {}, 30)
+                if status != 200 or not isinstance(result, dict) or result.get("error"):
+                    return False
+                if not present(get_json(f"{self.ollama}/api/ps")):
+                    return False
+            if gpu_busy():
+                self.seat_readiness(False)
+                return False
+            return self.seat_readiness(True)
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError, TypeError):
+            self.seat_readiness(False)
+            return False
+
     def kinds(self, lane: str) -> list[str]:
         """이 PC 가 지금 할 수 있는 작업 종류 (CHECK_SECONDS 동안 기억). 바뀌면 로그"""
+        if lane == "seat":
+            return ["seat"] if self.seat_prepared() else []
         with self.lock:
             checked = self.ready.get(lane)
             if checked and time.time() - checked[0] < CHECK_SECONDS:
                 return checked[1]
-            if lane in ("chat", "embed", "plan"):
+            if lane in ("chat", "embed", "plan", "seat"):
                 now = [lane] if get_json(f"{self.ollama}/api/tags") is not None else []
             else:
                 health = get_json(f"{self.voice}/health") or {}
@@ -331,15 +387,15 @@ class Relay:
 
     def yield_gpu(self, lane: str) -> bool:
         """대답 줄이고 3D 가 GPU 를 쓰는 중이면 True (바뀔 때 로그). 목소리는 CPU 라 계속 받는다"""
-        busy = lane in ("chat", "plan") and gpu_busy()
-        if lane in ("chat", "plan") and busy != self.yielding:
+        busy = lane in ("chat", "plan", "seat") and gpu_busy()
+        if lane in ("chat", "plan", "seat") and busy != self.yielding:
             self.yielding = busy
             log.info("3D 생성 중 → 대답은 다른 PC 에 맡김" if busy else "3D 생성 끝 → 대답 다시 받음")
         return busy
 
     # ---------- 줄 ----------
     def loop(self, lane: str, n: int) -> None:
-        handlers = {"chat": self.chat, "plan": self.chat, "embed": self.embed, "stt": self.stt, "tts": self.tts, "tts-omnivoice": self.tts}
+        handlers = {"chat": self.chat, "plan": self.chat, "seat": self.chat, "embed": self.embed, "stt": self.stt, "tts": self.tts, "tts-omnivoice": self.tts}
         tag = f"{lane}{n}"
         backoff = Backoff()
         while True:
@@ -353,6 +409,8 @@ class Relay:
                     time.sleep(GPU_WAIT_SECONDS)
                     continue
             if self.yield_gpu(lane):
+                if lane == "seat":
+                    self.seat_readiness(False)
                 time.sleep(GPU_WAIT_SECONDS)
                 continue
             try:
@@ -381,7 +439,7 @@ class Relay:
                 continue
             kind = job.get("kind", "chat")  # kind 가 없으면 예전 서버 (대화만)
             started = time.time()
-            if (kind in ("chat", "plan") and self.yield_gpu(lane)) or ((kind == "tts-omnivoice" or (kind == "tts" and self.tts_url != self.voice)) and gpu_busy()):
+            if (kind in ("chat", "plan", "seat") and self.yield_gpu(lane)) or ((kind == "tts-omnivoice" or (kind == "tts" and self.tts_url != self.voice)) and gpu_busy()):
                 # 기다리는 동안 3D 가 시작됐다 → 바로 돌려줘서 서버가 다른 PC 에 맡기게
                 try:
                     post(f"{self.base}/{job['jobId']}/fail", {"error": "GpuBusy"}, self.headers, 15)
@@ -395,6 +453,8 @@ class Relay:
                 self.record("plan" if planner(job) or kind == "plan" else kind, time.time() - started)
                 log.info("[%s] %s 보냄 (%.1fs)", tag, kind, time.time() - started)  # 대사 · 녹음 내용은 남기지 않음
             except Exception as e:  # noqa: BLE001 — 실패를 알려야 서버가 다른 PC 에 맡기거나 고정 대사 · 브라우저 목소리로 대신한다
+                if lane == "seat":
+                    self.seat_readiness(False)
                 log.warning("[%s] %s 실패: %s", tag, kind, e)
                 if "memory" in str(e).lower() or "cuda" in str(e).lower():
                     self.oom_at = time.time()  # GPU 메모리 부족 → 1분 동안 서버가 이 PC 에 새 대화를 안 준다
@@ -407,7 +467,7 @@ class Relay:
 
     def run(self) -> None:
         lanes = ([("chat", n) for n in range(self.chat_workers)] + [("voice", n) for n in range(self.voice_workers)]
-                 + [("embed", n) for n in range(self.embed_workers)] + [("plan", n) for n in range(self.plan_workers)])
+                 + [("embed", n) for n in range(self.embed_workers)] + [("plan", n) for n in range(self.plan_workers)] + [("seat", n) for n in range(self.seat_workers)])
         if not lanes:
             raise SystemExit("NPC_RELAY_CHAT_WORKERS · VOICE_WORKERS · EMBED_WORKERS 가 모두 0 이에요")
         for lane, n in lanes[1:]:

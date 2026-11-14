@@ -28,6 +28,21 @@ function connected(){
   return {net,sent};
 }
 
+test('water destination requires sailing clearance while walkable bridges remain land destinations',()=>{
+  assert.deepEqual(adminMapDestination({x:0,z:0},()=>false,()=>true),{x:0,z:0,snapped:false,sea:true});
+  assert.deepEqual(adminMapDestination({x:0,z:0},()=>true,()=>true),{x:0,z:0,snapped:false});
+  assert.equal(adminMapDestination({x:0,z:0},()=>false,()=>false),null);
+  assert.equal(adminMapDestination({x:1e6,z:0},()=>false,()=>true),null);
+});
+
+test('boat request is sent to the server and approval preserves the boat mode',async()=>{
+  const {net,sent}=connected();
+  const pending=net.adminTeleport({x:10,y:-.42,z:20,sea:true});
+  assert.equal(sent[0].sea,true);
+  net.receive({t:'admin.teleport',requestId:sent[0].requestId,ok:true,x:10,y:-.42,z:20,sea:true});
+  assert.equal((await pending).sea,true);
+});
+
 test('승인 전에는 예전 위치를 보내지 않고 일치하는 서버 응답만 처리하며 중복 요청을 막는다', async()=>{
   const {net,sent}=connected();
   const pending=net.adminTeleport({x:30,y:2,z:-20});

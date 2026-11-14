@@ -48,3 +48,11 @@ test('caught fish use the dex finish, remote catches can opt in, and aquarium/pi
     disposeCaughtFish(root);
   }
 });
+
+test('crustaceans and cephalopods receive the natural catch finish while lite aquarium models keep toon materials',()=>{
+ for(const shape of['shrimp','crab','squid','octopus'])for(const lite of[false,true]){
+  const fish=buildCaughtFish({shape,color:'#aa7755'},{lite});
+  assert.equal(fish.getObjectByName('body').material.isMeshStandardMaterial===true,!lite);
+  disposeCaughtFish(fish);
+ }
+});

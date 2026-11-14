@@ -22,6 +22,51 @@ import com.ssafy.seoulisland.npc.NpcLlm.NpcLlmException;
 /** relay 모드: 질문을 줄에 세우고 GPU PC 릴레이가 가져가 답한다. 릴레이가 없으면 기다리지 않는다 */
 class NpcRelayTest {
 
+    @Test void seat_readiness_expires_and_does_not_let_a_cold_relay_steal_work() throws Exception {
+        var now = new java.util.concurrent.atomic.AtomicReference<>(java.time.Instant.parse("2026-11-14T00:00:00Z"));
+        java.time.Clock clock = new java.time.Clock() {
+            public java.time.ZoneId getZone() { return java.time.ZoneOffset.UTC; }
+            public java.time.Clock withZone(java.time.ZoneId zone) { return this; }
+            public java.time.Instant instant() { return now.get(); }
+        };
+        NpcRelay r=new NpcRelay(new NpcProperties(true,null,null,Duration.ofSeconds(3),20,null,null,false),clock);
+        r.claim("ready-seat",List.of("seat"),Duration.ZERO,Duration.ZERO);
+        r.seatReadiness("ready-seat","qwen3:8b",true);
+        var response=async(()->r.seat(ASK,Map.of("model","qwen3:8b"),Duration.ofSeconds(2)));
+        assertThat(r.claim("cold-seat",List.of("seat"),Duration.ZERO,Duration.ofMillis(40))).isEmpty();
+        r.seatReadiness("cold-seat","other-model",true);
+        assertThat(r.claim("cold-seat",List.of("seat"),Duration.ZERO,Duration.ofMillis(40))).isEmpty();
+        var job=r.claim("ready-seat",List.of("seat"),Duration.ZERO,Duration.ofSeconds(1)).orElseThrow();
+        r.finish(job.id(),"{\"type\":\"undo\"}");
+        assertThat(response.get(1,TimeUnit.SECONDS)).isEqualTo("{\"type\":\"undo\"}");
+        now.set(now.get().plusSeconds(31));
+        // Polling alone must not renew model initialization readiness.
+        r.claim("ready-seat",List.of("seat"),Duration.ZERO,Duration.ZERO);
+        assertThat(r.seatReady("qwen3:8b")).isFalse();
+        r.seatReadiness("ready-seat","qwen3:8b",true);
+        assertThat(r.seatReady("qwen3:8b")).isTrue();
+        assertThatThrownBy(()->r.seatReadiness("bad/id","qwen3:8b",true)).isInstanceOf(com.ssafy.seoulisland.global.error.ApiV1Exception.class);
+    }
+
+    @Test void seatLaneIsSeparateFromNpcAndPlannerAndExpires() throws Exception {
+        NpcRelay r=relay(Duration.ofSeconds(1));
+        r.claim("seat-only",List.of("seat"),Duration.ZERO,Duration.ZERO);
+        assertThat(r.seatReady("qwen3:8b")).isFalse();
+        r.seatReadiness("seat-only","qwen3:8b",true);
+        assertThat(r.seatReady("qwen3:8b")).isTrue();
+        assertThat(r.seatReady("other")).isFalse();
+        assertThat(r.planReady()).isFalse(); assertThat(r.capacity()).isZero();
+        var result=async(()->r.seat(ASK,Map.of("model","qwen3:8b","options",Map.of()),Duration.ofSeconds(2)));
+        assertThat(r.claim("ordinary",List.of("chat","plan"),Duration.ZERO,Duration.ofMillis(30))).isEmpty();
+        var job=r.claim("seat-only",List.of("seat"),Duration.ZERO,Duration.ofSeconds(1)).orElseThrow();
+        assertThat(r.payload(job)).containsEntry("purpose","vehicle_seat_v1").containsEntry("kind","seat");
+        r.finish(job.id(),"{\"type\":\"undo\"}");
+        assertThat(result.get(1,TimeUnit.SECONDS)).isEqualTo("{\"type\":\"undo\"}");
+        r.seatReadiness("seat-only","qwen3:8b",false);
+        assertThat(r.seatReady("qwen3:8b")).isFalse();
+        assertThatThrownBy(()->r.seat(ASK,Map.of(),Duration.ofMillis(30))).isInstanceOf(NpcLlmException.class);
+    }
+
     /**
      * 기다리는 claim · complete 를 돌릴 전용 스레드. 공용 ForkJoin 풀은 코어가 적은 CI 에서 스레드가 하나뿐이라
      * 5초 기다리는 보조 PC claim 이 그 스레드를 잡으면 나머지가 못 돌아 보조 claim 이 빈손으로 끝났다 (backupWaitsForMain, CI 에서만 실패)

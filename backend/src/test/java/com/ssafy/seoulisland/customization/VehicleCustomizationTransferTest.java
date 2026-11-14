@@ -25,10 +25,10 @@ import com.ssafy.seoulisland.support.PostgresInitializer;
 import com.ssafy.seoulisland.support.S3MockInitializer;
 
 /**
- * 차량 거래 이전과 private 꾸미기 (docs/api/vehicle-customization-api.md §9).
+ * 차량 복제 판매와 private 꾸미기.
  *
- * <p>지금 거래소는 생성 GLB 차만 판다. 그래도 거래 트랜잭션은 차의 꾸미기를 정리해야 하므로, 판매 가능한 생성 차를
- * DB 로 절차형으로 표시해 "꾸밀 수 있는 차가 거래되는" 경우를 만든다. 그 밖의 흐름은 실제 API 다.
+ * <p>판매 가능한 생성 차를
+ * DB 로 절차형으로 표시해 "꾸밀 수 있는 차가 복제 판매되는" 경우를 만든다. 그 밖의 흐름은 실제 API 다.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
@@ -56,7 +56,7 @@ class VehicleCustomizationTransferTest {
     }
 
     @Test
-    @DisplayName("팔린 차의 판매자 preset·decal URL 은 구매자에게 보이지 않고, 구매자 기본 preset 이 장착되며 차·GLB 는 넘어간다")
+    @DisplayName("복제 차는 구매자 기본 preset·GLB 를 받고, 판매자 원본 preset·decal 은 유지되며 공유되지 않는다")
     void 판매자_꾸미기는_넘어가지_않는다() {
         Trader seller = trader(0);
         Trader buyer = trader(1000);
@@ -99,17 +99,22 @@ class VehicleCustomizationTransferTest {
                 key(), "\"1\"");
         assertThat(bought.status()).as(bought.body().toString()).isEqualTo(201);
 
-        // 차와 GLB 는 넘어갔다
+        // 구매자는 독립된 복제 차와 GLB 를 받고, 판매자 원본은 유지된다.
+        String purchased = (String) bought.body().get("vehicleAssetId");
+        assertThat(purchased).isNotNull().isNotEqualTo(asset);
+        assertThat(bought.body().get("sourceVehicleAssetId")).isEqualTo(asset);
         assertThat(jdbc.queryForObject("SELECT owner_player_id::text FROM owned_assets WHERE id = ?::uuid", String.class,
-                asset)).isEqualTo(buyer.player().id());
+                purchased)).isEqualTo(buyer.player().id());
+        assertThat(jdbc.queryForObject("SELECT owner_player_id::text FROM owned_assets WHERE id = ?::uuid", String.class,
+                asset)).isEqualTo(seller.player().id());
         String world = jdbc.queryForObject("SELECT id::text FROM worlds WHERE code='seoul-island'", String.class);
-        assertThat(api.send("PUT", "/api/v1/me/worlds/" + world + "/active-vehicle", Map.of("vehicleAssetId", asset),
+        assertThat(api.send("PUT", "/api/v1/me/worlds/" + world + "/active-vehicle", Map.of("vehicleAssetId", purchased),
                 buyer.player().session()).status()).isEqualTo(200);
         Res driving = fx().get(buyer.player(), "/api/v1/me/worlds/" + world + "/active-vehicle");
         assertThat(driving.body().get("glbUrl")).isNotNull();
 
         // 구매자: 자기 기본 preset 하나만, 판매자 것은 없음
-        Res list = fx().get(buyer.player(), "/api/v1/vehicles/" + asset + "/customizations");
+        Res list = fx().get(buyer.player(), "/api/v1/vehicles/" + purchased + "/customizations");
         assertThat(list.status()).isEqualTo(200);
         assertThat(list.list("items")).hasSize(1);
         @SuppressWarnings("unchecked")
@@ -118,30 +123,34 @@ class VehicleCustomizationTransferTest {
         assertThat(mine.get("active")).isEqualTo(true);
         assertThat((List<?>) mine.get("decalFiles")).isEmpty();
         assertThat(((Map<?, ?>) mine.get("data")).get("bodyColor")).isEqualTo("#FF8FA3");
+        // 목록을 처음 열 때 복제 차의 기본 preset 이 생성·장착된다.
+        driving = fx().get(buyer.player(), "/api/v1/me/worlds/" + world + "/active-vehicle");
         assertThat(driving.child("activeCustomization").get("customizationId")).isEqualTo(mine.get("customizationId"));
         String everything = list.body().toString() + driving.body();
         assertThat(everything).doesNotContain(derivative).doesNotContain(decalUrl.substring(0, decalUrl.indexOf('?')))
                 .doesNotContain("판매자 비밀");
         for (String id : sellerPresets) {
             assertThat(fx().get(buyer.player(), "/api/v1/customizations/" + id).status()).isEqualTo(404);
-            assertThat(fx().get(seller.player(), "/api/v1/customizations/" + id).status()).isEqualTo(404);
+            assertThat(fx().get(seller.player(), "/api/v1/customizations/" + id).status()).isEqualTo(200);
         }
         assertThat(jdbc.queryForObject("SELECT owner_player_id::text FROM vehicle_customizations WHERE vehicle_asset_id = ?::uuid",
-                String.class, asset)).isEqualTo(buyer.player().id());
+                String.class, purchased)).isEqualTo(buyer.player().id());
+        assertThat(jdbc.queryForList("SELECT id::text FROM vehicle_customizations WHERE vehicle_asset_id = ?::uuid",
+                String.class, asset)).containsExactlyInAnyOrderElementsOf(sellerPresets);
 
-        // 구매자는 판매자 derivative 를 참조할 수 없고, derivative 는 참조가 끊겨 보존 기간이 시작됐다
-        Map<String, Object> steal = data(asset);
+        // 구매자는 판매자 derivative 를 참조할 수 없고, 판매자가 쓰는 파일은 만료되지 않는다.
+        Map<String, Object> steal = data(purchased);
         @SuppressWarnings("unchecked")
         List<Object> stolen = (List<Object>) steal.get("decals");
         stolen.add(CustomizationFixtures.uploadDecal(derivative));
         Res theft = fx().call(buyer.player(), "POST", "/api/v1/customizations",
-                Map.of("vehicleAssetId", asset, "data", steal), key());
+                Map.of("vehicleAssetId", purchased, "data", steal), key());
         assertThat(theft.code()).isEqualTo("FILE_NOT_OWNED");
         assertThat(jdbc.queryForObject("SELECT expires_at IS NOT NULL FROM uploaded_files WHERE id = ?::uuid",
-                Boolean.class, derivative)).isTrue();
+                Boolean.class, derivative)).isFalse();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM uploaded_files WHERE purpose = 'CUSTOMIZATION_PREVIEW'"
                 + " AND uploader_player_id = ?::uuid AND expires_at IS NULL", Integer.class, seller.player().id()))
-                .as("판매자 cache 는 만료 대상").isZero();
+                .as("판매자 cache 는 원본에서 계속 사용한다").isPositive();
     }
 
     @Test
@@ -157,7 +166,11 @@ class VehicleCustomizationTransferTest {
         assertThat(bought.status()).isEqualTo(201);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM vehicle_customizations WHERE vehicle_asset_id = ?::uuid",
                 Integer.class, asset)).isZero();
-        assertThat(fx().get(buyer.player(), "/api/v1/vehicles/" + asset + "/customizations").code())
+        String purchased = (String) bought.body().get("vehicleAssetId");
+        assertThat(purchased).isNotNull().isNotEqualTo(asset);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM vehicle_customizations WHERE vehicle_asset_id = ?::uuid",
+                Integer.class, purchased)).isZero();
+        assertThat(fx().get(buyer.player(), "/api/v1/vehicles/" + purchased + "/customizations").code())
                 .isEqualTo("INCOMPATIBLE_TEMPLATE");
     }
 

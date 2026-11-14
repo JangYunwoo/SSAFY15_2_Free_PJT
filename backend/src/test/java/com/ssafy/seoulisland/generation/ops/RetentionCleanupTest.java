@@ -176,11 +176,10 @@ class RetentionCleanupTest {
     private String finishedJob(String session) {
         drainQueue();
         String fileId = uploadClean(session);
-        Res created = api().send("POST", "/api/v1/generation-jobs",
-                Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), session);
+        Res created = com.ssafy.seoulisland.support.GenerationFixtures.submit(api(), Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), session);
         String jobId = (String) created.body().get("jobId");
 
-        Res claimed = worker("POST", "/internal/v1/generation-jobs/claim", Map.of(), null);
+        Res claimed = worker("POST", "/internal/v1/generation-jobs/claim", com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(), null);
         Map<String, Object> model = (Map<String, Object>) claimed.child("upload").get("model");
         Map<String, Object> thumbnail = (Map<String, Object>) claimed.child("upload").get("thumbnail");
         byte[] glb = GlbFixtures.car();

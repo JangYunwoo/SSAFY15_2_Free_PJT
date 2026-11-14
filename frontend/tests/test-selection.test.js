@@ -79,10 +79,10 @@ test('build inputs (vite config, index.html) select the full requested suite', (
   assert.ok(relatedTests(['frontend/public/index.html'], 'core').length < testFiles('core').length);
 });
 
-test('a source file with no direct importer still selects the source-wide safety test', () => {
+test('a source file with no direct importer still selects source-wide safety tests', () => {
   const changed = ['frontend/src/unimportedSourceFixture.js'];
   const selected = relatedTests(changed, 'all');
-  assert.deepEqual(selected.map((path) => basename(path)), ['undeclaredNames.test.js']);
+  assert.deepEqual(selected.map((path) => basename(path)), ['fishingRodCare.test.js', 'undeclaredNames.test.js']);
   assert.equal(needsBuildOnly(changed, selected), false);
   assert.equal(needsBuildOnly(['docs/x.md'], []), false);
   assert.equal(needsBuildOnly(['frontend/src/game/collision.js'], relatedTests(['frontend/src/game/collision.js'], 'core')), false);
@@ -233,7 +233,7 @@ test('a new locale key selects catalog readers, not every module that translates
     if (/\b(?:LOCALES|auditCatalogs)\b/.test(readFileSync(test, 'utf8'))) assert.ok(selected.includes(test), basename(test));
   }
   assert.ok(!names(selected).includes('blackjack.test.js'));
-  const blackjack = relatedTests([path], 'all', withHead(path, (code) => code.replace(/(\bblackjackPlaySolo: ')/, '$1변경 ')));
+  const blackjack = relatedTests([path], 'all', withHead(path, (code) => code.replace(/(\bblackjackPlaySolo: ['"])/, '$1변경 ')));
   assert.ok(names(blackjack).includes('blackjack.test.js'));
 });
 

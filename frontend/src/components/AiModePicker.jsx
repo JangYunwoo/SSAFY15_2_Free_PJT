@@ -9,7 +9,7 @@ import { isV2Mode, MODE_TEXT } from '../vehicle/generationModes.js';
 // ============================================================
 
 /** 카드 두 장. 버튼이라 Tab · Enter · Space 로 고를 수 있다 */
-export function AiModePicker({ modes, onPick }) {
+export function AiModePicker({ modes, availability,onPick }) {
   const { t } = useI18n();
   return (
     <section className="ai-mode-pick" aria-labelledby="ai-mode-pick-title">
@@ -25,6 +25,7 @@ export function AiModePicker({ modes, onPick }) {
               <b>{t(text.title)} <span className="ai-mode-tag">{t('aiModeBetaTag')}</span></b>
               <span id={`ai-mode-${mode}-desc`}>{t(text.desc)}</span>
               <small id={`ai-mode-${mode}-beta`}>{t(text.beta)}</small>
+              {availability && availability[mode]!==true && <small>입력 준비 가능 · 생성 서버 준비 중</small>}
             </button>
           );
         })}

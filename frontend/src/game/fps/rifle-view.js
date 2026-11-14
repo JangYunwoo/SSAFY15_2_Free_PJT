@@ -41,26 +41,59 @@ export async function loadRifleAsset(id = 'rifle') {
   return loading.get(id);
 }
 
-export async function loadWeaponAssets(ids=WEAPON_IDS) {
+// lazy: weapon ids that may load later (first equip or preload) instead of up front.
+export async function loadWeaponAssets(ids=WEAPON_IDS, { lazy = null } = {}) {
   const assets = Object.fromEntries(await Promise.all(ids.map(async id => [id, await loadRifleAsset(id)])));
-  return createWeaponViews(assets);
+  return createWeaponViews(assets, lazy ? { load: loadRifleAsset, allowed: lazy } : {});
 }
 
-export function createWeaponViews(assets) {
+const LOAD_RETRY_MS = 5000;
+
+// Stand-in while a weapon model is still downloading: empty hands, same motion clock.
+function createPendingModel(motion) {
+  const root = new THREE.Group();
+  let ads = 0;
   return {
+    pending: true, root, flash: { visible: false },
+    setReducedMotion() {}, consume() {}, cancelPreparedAnimation() {},
+    handPose() { return null; }, emissionPose() { return null; },
+    update(snapshot, input = {}, dt = 0, active = true) { ads = motion.update({ player: snapshot.player, rifle: snapshot.rifle, input, active }, dt).ads; return ads; },
+    inspect() { return { pending: true, ads, root: root.position.toArray() }; },
+    reset() { ads = 0; },
+    dispose() { root.removeFromParent(); },
+  };
+}
+
+export function createWeaponViews(assets, { load = null, allowed = null } = {}) {
+  const requests = new Map(), views = new Set();
+  function request(id) {
+    if (!load || assets[id] || requests.has(id) || !getWeapon(id) || allowed && !allowed.includes(id)) return;
+    requests.set(id, Promise.resolve().then(() => load(id)).then(asset => {
+      assets[id] = asset; requests.delete(id);
+      // Same as eager loading: the local rig keeps a model of every loaded weapon.
+      for (const adopt of views) adopt(id);
+    }, () => { setTimeout(() => requests.delete(id), LOAD_RETRY_MS); }));
+  }
+  return {
+    preload(ids = []) { for (const id of ids) if (id) request(id); },
+    loaded(id) { return Boolean(assets[id]); },
     create(options = {}) {
       const root = new THREE.Group();
       const motion = createRifleMotion(options);
       let selected = 'rifle';
-      let displayedTransition = null;
+      let displayedTransition = null, released = false;
       const models = {};
       function equipModel(id) {
+        if(models[id]?.pending&&assets[id]){models[id].dispose();delete models[id];}
         if(!models[id]){
-          const model=assets[id].create({ ...options, motion, weaponId:id });
+          if(!assets[id])request(id);
+          const model=assets[id]?assets[id].create({ ...options, motion, weaponId:id }):createPendingModel(motion);
           model.root.visible=id===selected;root.add(model.root);models[id]=model;
         }
         return models[id];
       }
+      const adopt = id => { if (!released) equipModel(id); };
+      if (!options.loadoutOnly) views.add(adopt);
       for(const id of options.loadoutOnly?[selected]:Object.keys(assets))equipModel(id);
       return {
         root,
@@ -100,7 +133,7 @@ export function createWeaponViews(assets) {
         },
         inspect(camera) { return { ...models[selected].inspect(camera), weaponId: selected, models: WEAPON_IDS }; },
         reset() { displayedTransition=null; motion.reset(); for (const model of Object.values(models)) model.reset(); },
-        dispose() { displayedTransition=null; for (const model of Object.values(models)) model.dispose(); root.removeFromParent(); },
+        dispose() { released=true; views.delete(adopt); displayedTransition=null; for (const model of Object.values(models)) model.dispose(); root.removeFromParent(); },
       };
     },
   };

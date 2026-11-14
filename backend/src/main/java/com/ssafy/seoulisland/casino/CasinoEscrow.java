@@ -102,6 +102,7 @@ public class CasinoEscrow {
             db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(player).query(UUID.class).single();
             operations.execute(player, "POKER_BUYIN", table + ":" + session, key + ":" + chips, 200, op -> {
                 if (db.sql("SELECT 1 FROM casino_escrows WHERE idempotency_key=?").param(key).query(Integer.class).optional().isPresent()) return Map.of("key",key);
+                db.sql("INSERT INTO casino_lounge_wallets(player_id,balance,last_grant_date) VALUES(?,0,CURRENT_DATE) ON CONFLICT(player_id) DO NOTHING").param(player).update();
                 long after = changeLounge(player, -chips, op, "POKER_BUYIN");
                 db.sql("""
                     INSERT INTO casino_escrows(id,idempotency_key,game,table_id,player_id,session_id,instance,buy_in,buy_in_chips,confirmed_chips,currency)
@@ -125,7 +126,7 @@ public class CasinoEscrow {
     }
 
     public long loungeBalance(UUID player) {
-        return db.sql("SELECT balance FROM casino_lounge_wallets WHERE player_id=?").param(player).query(Long.class).single();
+        return db.sql("SELECT balance FROM casino_lounge_wallets WHERE player_id=?").param(player).query(Long.class).optional().orElse(0L);
     }
 
     public long coinBalance(UUID player) {
@@ -146,12 +147,17 @@ public class CasinoEscrow {
     }
 
     public void replacePokerCoinSet(Map<String,Integer> previous,List<Reservation> replacements) {
+        replacePokerSet(previous,replacements,"COIN");
+    }
+
+    public void replacePokerSet(Map<String,Integer> previous,List<Reservation> replacements,String currency) {
         tx.executeWithoutResult(status -> {
+            replacements.stream().map(Reservation::player).distinct().sorted().forEach(p -> db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(p).query(UUID.class).single());
             previous.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(row -> {
                 if (close(row.getKey(), "SETTLED", row.getValue()) == null) throw new IllegalStateException("포커 예치를 찾을 수 없어요");
             });
             replacements.stream().sorted(java.util.Comparator.comparing(Reservation::player))
-                .forEach(s -> openPokerCoin(s.table(), s.player(), s.session(), s.chips()));
+                .forEach(s -> { if ("LOUNGE_CHIP".equals(currency)) openLounge("poker",s.table(),s.player(),s.session(),s.chips()); else openPokerCoin(s.table(), s.player(), s.session(), s.chips()); });
         });
     }
 
@@ -196,7 +202,7 @@ public class CasinoEscrow {
 
     /** OPEN → SETTLED | REFUNDED 한 번만. 바뀌었으면 지급액, 이미 닫혔으면 null */
     private Long close(String key, String to, int chips) {
-        var kind = db.sql("SELECT currency,player_id,status FROM casino_escrows WHERE idempotency_key=?").param(key).query(new ColumnMapRowMapper()).optional();
+        var kind = db.sql("SELECT currency,player_id,status,game FROM casino_escrows WHERE idempotency_key=?").param(key).query(new ColumnMapRowMapper()).optional();
         if (kind.isPresent() && "LOUNGE_CHIP".equals(kind.get().get("currency"))) {
             if (!"OPEN".equals(kind.get().get("status"))) return null;
             UUID player = (UUID) kind.get().get("player_id");
@@ -211,7 +217,7 @@ public class CasinoEscrow {
                 if (row.isEmpty()) return Map.of("paid",0L);
                 UUID id = (UUID) row.get().get("id");
                 long gross = value(((Number)row.get().get("buy_in")).longValue(),((Number)row.get().get("buy_in_chips")).intValue(),chips);
-                long fee = CasinoDealerFee.amount(((Number)row.get().get("buy_in_chips")).longValue(),gross);
+                long fee = "marble".equals(kind.get().get("game")) ? 0 : CasinoDealerFee.amount(((Number)row.get().get("buy_in_chips")).longValue(),gross);
                 long payout = gross-fee;
                 db.sql("UPDATE casino_escrows SET payout=? WHERE id=?").params(payout,id).update();
                 if (gross > 0) changeLounge(player,gross,op,"POKER_SETTLEMENT");

@@ -1,7 +1,9 @@
+import { readSeat } from './seatEdit.js';
+import { editRole } from './visualModel.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DEFAULT_TEMPLATE, DEFAULT_LOOK, makeBody, makeWheel } from './car.js';
-import { soft, toonMat, solidObject } from './toon.js';
+import { soft, toonMat, solidObject, stylize } from './toon.js';
 import * as vehicleApi from '../api/vehicleApi.js';
 import { applyVehicleAppearance, disposeVehicleAppearance, instantiateVehicleModel, vehiclePaintKind, wheelsOf } from './vehicleAppearance.js';
 import { applyWheelChoice, releaseWheelChoice, wheelInfo } from './wheelChoice.js';
@@ -73,17 +75,36 @@ export function softenVertexColors(geometry) {
 // 섬 그림체로 바꾸기: GLB 기본 재질(MeshStandard)은 휘는 지평선 셰이더를 안 타서
 // 멀리 줌아웃하면 땅·바퀴는 내려가는데 차체만 떠 보인다. 금속 재질이면 빛 반대쪽이 새까맣게 나옴
 export function toonify(obj) {
+  const source = obj.userData?.seoulislandVehicle;
+  const nativePhoto = source?.contract === 'seoulisland-vehicle-v3' && source.generationMode === 'REALISTIC_PHOTO'
+    && ['hunyuan-paint-albedo-v1', 'vertex-color-projection-v2'].includes(source.materialMode);
   obj.traverse((o) => {
     if (!o.isMesh) return;
     o.castShadow = true; o.receiveShadow = false;
     // 생성 GLB 엔 법선이 없을 때가 있다. 로더는 그때 flatShading 으로 버티지만 toonMat 은 그걸 빼서
     // 법선 없이 빛 계산 → 차 전체가 새까맣게 나옴. 법선을 직접 만들어 줌
     if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+    if (nativePhoto) {
+      const preserve = (material) => {
+        if (material.userData.nativePhotoMaterial === true) return material;
+        const copy = stylize(material.clone());
+        // Keep PBR/UV/source linear colours and the world's horizon transform.
+        // Skip synthetic warm/day/dusk colour grading for photo assets.
+        copy.defines = { ...copy.defines, NO_GRADE: '' };
+        copy.userData.nativePhotoMaterial = true;
+        return copy;
+      };
+      o.material = Array.isArray(o.material) ? o.material.map(preserve) : preserve(o.material);
+      return;
+    }
     softenVertexColors(o.geometry);
-    const conv = (m) => toonMat({
+    const conv = (m) => { const result = toonMat({
       color: m.color ?? '#ffffff', map: m.map ?? null, vertexColors: !!o.geometry.attributes.color,
       transparent: m.transparent, opacity: m.opacity, side: THREE.DoubleSide,
     });
+      if (!editRole(m,'body')) return result;
+      const copy=result.clone(); copy.userData={...m.userData,seoulislandOwnedSourceMaterial:true}; return copy;
+    };
     o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
   });
   return obj;
@@ -207,6 +228,7 @@ export async function equipMyVehicle(car, { api = vehicleApi, load = loadGlb, pr
     releaseWheelChoice(car.body); // 이전 몸통의 기본 바퀴 · 잘라 낸 재질 복제
     disposeVehicleAppearance(car.body); // 이전 인스턴스가 가진 재질만 (캐시 원본 · 기본 차 재질은 그대로)
     car.setBody(body);
+    body.userData.driverSeat = readSeat(detail.appearance?.seat);
     // 바퀴 방식(4단계): GLB 바퀴 · 기본 바퀴로 바꿔 끼움 · 차체만이면 템플릿 바퀴 — 어느 쪽이든 한 벌만 (두 벌 · 없음 방지)
     const wheels = applyWheelChoice(body, wheelsOf(detail.appearance));
     showTemplateWheels(car.wheels, wheels.templateWheels);
@@ -219,7 +241,9 @@ export async function equipMyVehicle(car, { api = vehicleApi, load = loadGlb, pr
 }
 
 // 저장한 외형을 지금 타는 차에 바로 입힘 (GLB 를 다시 받지 않음). 칠할 수 없는 차면 false
-export function setMyVehicleAppearance(car, appearance) {
+export function setMyVehicleAppearance(car, appearance, { isBorrowed = false, isRental = false, isDrawn = false } = {}) {
+  if (isBorrowed || isRental || isDrawn) return false;
+  if (car?.body) car.body.userData.driverSeat = readSeat(appearance?.seat);
   // 바퀴 방식도 같이 (외형 저장에 바퀴 선택이 실림). 바퀴 계약이 있는 GLB 차만 — 절차형 차 · 예전 GLB 의 바퀴는 그대로
   if (car?.body && !wheelInfo(car.body).legacy) showTemplateWheels(car.wheels, applyWheelChoice(car.body, wheelsOf(appearance)).templateWheels);
   solidObject(car?.root);

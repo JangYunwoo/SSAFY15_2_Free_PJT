@@ -69,6 +69,9 @@ class AppRolesTest {
         assertThat(RoleRouteFilter.ownerOf("/api/v1/soccerx")).isEqualTo(AppRole.MAIN);
         assertThat(RoleRouteFilter.ownerOf("/api/v1/wallet")).isEqualTo(AppRole.MAIN);
         assertThat(RoleRouteFilter.ownerOf("/ws/island")).isEqualTo(AppRole.MAIN);
+        // 계단 이어달리기 방은 섬 서버(main) — nginx 의 기존 /api/ · /ws/ 그대로 (StairsRelayService)
+        assertThat(RoleRouteFilter.ownerOf("/api/v1/stairs/quick")).isEqualTo(AppRole.MAIN);
+        assertThat(RoleRouteFilter.ownerOf("/ws/blue/stairs/abc")).isEqualTo(AppRole.MAIN);
 
         // 노드마다 각자 처리
         assertThat(RoleRouteFilter.ownerOf("/api/internal/v1/drain")).isNull();

@@ -26,7 +26,7 @@
 | MEET_KIMSSAFY · OPEN_MAP | 화면 전용 | step_completions | 건너뜀 |
 | TOUR_GWANGHWAMUN · WALK_TO_HONGDAE · CLUE_JAMSIL | VISIT_PLACE | player_place_discoveries | 좌표까지 이동 → 발견 |
 | TALK_TO_LOCAL · RIDE_TO_BORI · CONSULT_REALTOR(몽실) | NPC_CHAT | npc_bonds.met_count | 위치 → mode → hold → 한 문장 |
-| GET_DRIVING_LICENSE | DRIVING_LICENSE | driving_license_tests PASSED | 시험장 마당 · 연습차 · 25초 주행 · 합격 신고 |
+| GET_DRIVING_LICENSE | DRIVING_LICENSE | driving_license_tests PASSED | 시험장 출발선 · 연습차 · 실제 코스 운전 · 서버 이동 관측 판정 ([면허·차량 계약](../agents/driving-and-vehicles.md)) |
 | TRY_DELIVERY · EARN_ACT1_INCOME | EARN_INCOME | coin_transactions (수입 2종) | 의뢰 · 미니게임 · 낚시/판매 |
 | TRY_MINIGAME · PLAY_HOMERUN_DERBY | MINIGAME | GAME_REWARD · minigame_runs | 미니게임 기술 (홈런 더비는 서버 좌표로) |
 | BUY_FIRST_HOME · REPAY_STORY_LOAN · DECORATE_FIRST_HOME | BUY_HOME · REPAY_LOAN · DECORATE_HOME | PROPERTY_BUY · LOAN_REPAY · 집 가구 | 큰 결정 루프 (계약금만 있으면 대출) |

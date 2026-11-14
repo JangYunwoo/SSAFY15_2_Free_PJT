@@ -108,6 +108,7 @@ export class Social {
     if (Number.isFinite(p.x)) o.x = p.x;
     if (Number.isFinite(p.z)) o.z = p.z;
     if (p.pl) o.pl = p.pl;
+    if (Object.hasOwn(p,'on')) o.on=p.on??null;
     this.others.set(p.id, o);
   }
 
@@ -143,7 +144,7 @@ export class Social {
               this.later(e, `${o.name} 이(가) 가까이 와서`, 600, 2500, 'spontaneous', o.name);
             }
           }
-        } else if (!close) this.near.delete(id);
+        } else if (!close && this.near.size) this.near.delete(id); // 비어 있으면 지울 것이 없다 (0.1초마다 주민 수만큼 도는 곳)
       }
     }
     if (this.queue.length && this.queue[0].at <= now && now - this.lastEmote >= MIN_GAP_MS && !away) {

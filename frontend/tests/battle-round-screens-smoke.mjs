@@ -100,8 +100,8 @@ try{
   await page.keyboard.press('Escape');await result.waitFor();check('Esc brings result back from spectating',true);
   await showResult({winner:true});check('sole survivor is shown as final winner',/최후 생존/.test(await result.innerText()));
   await showResult({winner:true,tie:true});check('time-limit survivors retain tied-first status',/공동 1위/.test(await result.innerText()));
-  await showResult({practice:true});check('bot practice explicitly excludes ranked record and rewards',/봇 연습 종료.*기록과 보상에 반영하지/s.test(await result.innerText()));
-  await page.evaluate(()=>battleFixture.game.tutorialProgress.save('skip'));await result.getByRole('button',{name:'봇과 다시 한 판',exact:true}).click();await page.waitForFunction(()=>battleFixture.game.snapshot?.phase==='countdown'&&battleFixture.game.snapshot.practice);check('bot replay launches the existing empty-hand match',await page.evaluate(()=>!battleFixture.game.me.weapon));
+  await showResult({practice:true});check('bot practice explicitly excludes ranked record and rewards',/친구와 연습 종료.*기록과 보상에 반영하지/s.test(await result.innerText()));
+  await page.evaluate(()=>battleFixture.game.tutorialProgress.save('skip'));await result.getByRole('button',{name:'친구들과 다시 한 판',exact:true}).click();await page.waitForFunction(()=>battleFixture.game.snapshot?.phase==='countdown'&&battleFixture.game.snapshot.practice);check('bot replay launches the existing empty-hand match',await page.evaluate(()=>!battleFixture.game.me.weapon));
   await showResult({custom:true});check('custom match retains lobby-based next-round action',await result.getByRole('button',{name:'멀티플레이에서 다음 판',exact:true}).isVisible());
   await showResult({noTelemetry:true});check('missing telemetry has no invented picture, category action or survival time',await result.locator('canvas').count()===0&&await result.getByRole('button',{name:'이 총 사격 연습',exact:true}).count()===0&&(await result.locator('.battle-round-stats').innerText()).includes('—'));
   await page.screenshot({path:resolve(output,'result-no-art.png')});

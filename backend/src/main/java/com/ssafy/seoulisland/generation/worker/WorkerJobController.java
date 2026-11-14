@@ -47,25 +47,43 @@ import jakarta.validation.Valid;
  * worker 가 살아서 요청을 보냈다는 사실은 남긴다. 기록은 작업 처리와 별개라 실패해도 응답에 영향이 없다.
  */
 @RestController
-@RequestMapping("/internal/v1/generation-jobs")
+// 운영 nginx 는 /api/** 만 백엔드로 넘기고 /api 를 떼지 않는다. worker 의 BACKEND_URL 이 .../api 면
+// /api/internal/v1/... 로 오므로 두 경로를 모두 받는다 (NpcRelayController 와 같음, 인증은 WorkerAuthFilter).
+@RequestMapping({"/internal/v1/generation-jobs", "/api/internal/v1/generation-jobs"})
 public class WorkerJobController {
 
     private static final Logger log = LoggerFactory.getLogger(WorkerJobController.class);
 
     private final WorkerJobService worker;
     private final WorkerPresence presence;
+    private final VehicleWorkerReadiness readiness;
+    private final tools.jackson.databind.ObjectMapper json;
 
-    public WorkerJobController(WorkerJobService worker, WorkerPresence presence) {
+    public WorkerJobController(WorkerJobService worker, WorkerPresence presence,VehicleWorkerReadiness readiness,tools.jackson.databind.ObjectMapper json) {
         this.worker = worker;
         this.presence = presence;
+        this.readiness=readiness;this.json=json;
+    }
+
+    private tools.jackson.databind.JsonNode body(jakarta.servlet.http.HttpServletRequest request) throws java.io.IOException {
+        byte[] bytes=request.getInputStream().readNBytes(2049);
+        if(bytes.length>2048) throw com.ssafy.seoulisland.global.error.ApiV1Exception.of(com.ssafy.seoulisland.global.error.ErrorCode.INVALID_REQUEST);
+        if(bytes.length==0) return null;
+        try { return json.reader().with(tools.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readTree(bytes); }
+        catch(RuntimeException e) { throw com.ssafy.seoulisland.global.error.ApiV1Exception.of(com.ssafy.seoulisland.global.error.ErrorCode.INVALID_REQUEST); }
+    }
+    @PostMapping("/readiness")
+    public ResponseEntity<Void> ready(@RequestAttribute(WorkerAuthFilter.WORKER_ID_ATTRIBUTE) String workerId,jakarta.servlet.http.HttpServletRequest request) throws java.io.IOException {
+        readiness.record(workerId,body(request));return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/claim")
     public ResponseEntity<ClaimResponse> claim(
-            @RequestAttribute(WorkerAuthFilter.WORKER_ID_ATTRIBUTE) String workerId) {
+            @RequestAttribute(WorkerAuthFilter.WORKER_ID_ATTRIBUTE) String workerId,jakarta.servlet.http.HttpServletRequest request) throws java.io.IOException {
+        var modes=readiness.record(workerId,body(request));
         Optional<ClaimResponse> claimed = Optional.empty();
         try {
-            claimed = worker.claim(workerId);
+            claimed = worker.claim(workerId,modes);
         } finally {
             UUID jobId = claimed.map(ClaimResponse::jobId).orElse(null);
             JobMdcInterceptor.putJobId(jobId);
@@ -82,8 +100,9 @@ public class WorkerJobController {
             @RequestHeader(WorkerAuthFilter.LEASE_TOKEN_HEADER) String leaseToken,
             @PathVariable UUID jobId,
             @Valid @RequestBody HeartbeatRequest request) {
-        return ResponseEntity.ok(report(workerId, Action.HEARTBEAT, jobId,
-                () -> worker.heartbeat(workerId, leaseToken, jobId, request)));
+        var response=report(workerId, Action.HEARTBEAT, jobId,()->worker.heartbeat(workerId, leaseToken, jobId, request));
+        readiness.active(workerId);
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/{jobId}/complete")

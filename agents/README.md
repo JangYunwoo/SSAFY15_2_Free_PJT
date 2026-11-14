@@ -2,7 +2,11 @@
 
 설계: [docs/designs/ai-agent-users.md](../docs/designs/ai-agent-users.md)
 
+공통 호출·집중 대화: [연결 설정·의도 계약·검증 범위](../docs/agents/common-conversation.md). 캐릭터 더블클릭/이름 호출로 여는 공개 대화다. 같은 공간에서는 거리와 관계없이 호출하며, 기존 실행기가 안전한 작업 경계에서 사용자에게 접근하고 끝인사까지 대기한다. 실외 동행·차량 동승·권한 있는 집 방문도 기본 OFF인 `app.agents.conversation.interactions-enabled`를 명시적으로 켜야 실행한다. 운영 활성화에는 `APP_AGENTS_CONVERSATION_INTERACTIONS_ENABLED=true`를 설정한다. 차량·집 정리를 확인하지 못하면 생활 복귀를 보류한다. 물고기 답변은 AI UUID의 현재 OWNED 원장을 쓰며 공동 게임·새 구매는 연결하지 않는다.
+
 화면 없는 브라우저다. `cards/` 의 카드(에이전트 설정표)마다 보통 유저처럼 로그인해서 섬에 들어간다.
+
+`config.json`의 `continuousActivityLogins`는 자동 자리 비움(💤)·개인 귀가를 생략할 로그인 ID 목록이다. 현재 운영 신일·세연·진우 계정만 지정하며, 이름이 같은 다른 시민에게는 적용하지 않는다. 개별 출근 고정과 함께 사용하며 Qwen/AI 모드와 무관하다. 관리자 수동 퇴근·중지, lease 인계, 서버 종료는 그대로 적용한다. 이미 자리 비움 중이면 다음 실행기 tick에서 해제한다. 설정 반영에는 정상 배포 또는 실행기 재시작이 필요하며, 이 설정만으로 서버의 교대 정책을 바꾸지는 않는다. 경로 이동·게임 매칭 등 정상적인 행동 대기는 유지한다.
 지금 하는 일 (끊기면 다시 붙는다):
 - **걷기** (`walk.mjs`): 유저처럼 늘 Shift 달리기로 명소 앞 · 물가 · 시장을 오간다 (코앞 3m 만 걷기). 가끔 자리 비움 💤
 - **농사** (`farm.mjs`): 잠원 선착장에서 수상택시로 농장섬에 가서 텃밭 분양(500냥) → 씨 심기 → 물 → 다 자라면 수확 → 농장 가게에 팔기. 작물은 모험심 · 지갑에 따라 상추 · 토마토 · 딸기. 농장 빌딩 안(`shop:farmtower:<층>`, 층 좌표)에 실제로 들어가 엘리베이터 · 흙길로 내 텃밭 칸 앞까지 가서 앉아 일한다 (같은 층 사람 화면에 보임). 층마다 수용 인원, 거두기는 칸마다 고정 Idempotency-Key, 이미 거둔 칸(409)은 넘어가고, 할 일이 없으면 잠깐 둘러보고 나온다. 다 자란 작물 · 농사 성향이면 더 자주 간다
@@ -10,12 +14,13 @@
 - **카지노 · 강원 낚시 순환** (`casino.mjs`): 잠원 선착장 → 수상택시 → 강원아일랜드 → 카지노 문까지 걸어 들어가 슬롯머신 앞(방 좌표)에서 칩 · 슬롯. 적극적(often) · GAMBLER 만 돈이 떨어지면 섬에 남아 판매 카트 앞 바닷가에서 낚시 → 카트에서 판매 → 복귀 목표(생활비 + 슬롯 2번 + 이동비)를 모으면 카지노로 돌아가 다시. 최소 생활 자금 · 일일 손실 한도 · 재방문 대기 · 순환 낚시 횟수는 `config.json` `casino`. 빈손 2번 · 횟수 한도면 포기하고 본섬으로, 상태는 체크포인트로 재시작 뒤 이어서
 - **내 집** (`home.mjs`): 집 목표가 있고 돈(1만 냥 + 생활비)이 모이면 지을 자리(`data/homespots.json`, 다시 굽기 `node agents/tools/bake-homespots.mjs`) 앞까지 걸어가서 배치형 단독주택을 사서 세운다 → 섬 지도에 "OO의 집" 으로 보인다. 그 뒤 가끔 내 집 문 앞까지 가서 들어가(`space:<id>`) 쉬고 가구를 사서 놓는다. 서버 원장(내 집 · 집 주인 이름)이 맞을 때만 들어가고, 산 뒤 못 세운 집 · 집 안에서 꺼진 기록은 재시작 뒤 원장을 읽어 이어서 처리한다
 - **미니게임** (`minigame.mjs`): 코인노래방 · 인형뽑기 · K-팝 포즈 · 무한의 계단 · 지휘자 · 로봇 공장 · 퍼레이드 · 자물쇠 중 가까운 곳에 가서 한 판. 점수는 서버 상한의 일부(성향 minigame)로 내고 냥은 서버가 정한다 (하루 한도에 걸리면 6시간 쉼)
-- **차 · 지하철** (`transport.mjs`): 멀면 면허 연습차(노란 경차)를 타고, 아주 멀고 역이 양쪽에 가까우면 2호선을 탄다 (역 자리 `data/tramstops.json`, 다시 굽기 `node agents/tools/bake-tramstops.mjs`)
+- **차 · 지하철** (`transport.mjs`): 면허와 소유 차량이 있으면 먼 길에 구매 차량을 타고, 역이 양쪽에 가까우면 2호선을 탄다. 노란 연습차는 면허시험에서만 탄다 (역 자리 `data/tramstops.json`, 다시 굽기 `node agents/tools/bake-tramstops.mjs`).
+- **면허·자동차 매장** (`license-run.mjs`, `showroom.mjs`): 캐릭터별 운전 능력으로 실제 코스를 응시하고 실패 후 성장·재응시한다. 합격 후 매장에 방문해 실제 차량을 구매·선택하며, 낚시 전에는 하차한다. 서버 판정·동시 관측·복구 규칙은 [면허·차량·낚시 문서](../docs/agents/driving-and-vehicles.md)를 따른다.
 - **친구**: 운영자(`config.json` operators)는 바로, 다른 사람은 성격만큼 뜸 들여 수락
 - **돈 벌기** (`life.mjs`): 한강 물가에서 낚시 → 모이면 노량진 수산시장에 들어가 팔기. 할 일과 이유를 로그에 남김
 - **감정표현 · 약속** (`social.mjs` · `plans.mjs` · `together.mjs`): 스스로 하는 표현은 45~75분에 한 번 의미 있는 일에만, 반응은 가까이서 본 것에만 (반응의 반응 없음 · 최근 5개 반복 금지 · 실패 뒤 춤 금지). 같이 놀기는 서버 약속으로 남긴다. 제안받은 에이전트가 각자 성격·상황·LLM으로 수락/거절하고, 말과 실제 상태를 같은 약속 id로 잇는다. 겹침 · 안 옴 · 이동 실패 뒤 사과와 1회 재계획을 처리하고, 낚시 자리는 서버에 예약해 겹쳐 서지 않는다 ([docs/designs/agent-social-plans.md](../docs/designs/agent-social-plans.md))
 - **정체성 · 언어** (`chat.mjs` `languageOf`): 카드의 언어권 · 쓸 수 있는 언어 · 한국어 수준으로 답할 언어를 서버가 고른다. 못 쓰는 언어는 기본 언어로 짧게 되묻고, 외국어권은 먼저 거는 말 · 모집도 자기 언어로 ([docs/designs/agent-identity.md](../docs/designs/agent-identity.md))
-- **대사 후보** (`chat.mjs`): 받은 말에 대한 답은 서버 대사 후보 DB 에서 고른다 (의도 분류 · 같은 문장/의미군 반복 금지 · 상위 5개 중 무작위 · messageId 로 한 번만). 후보가 없으면 AI 후속 답이나 무응답, 고정 문장은 없다 ([docs/designs/agent-utterances.md](../docs/designs/agent-utterances.md))
+- **기존 실행기 공개 채팅의 대사 후보** (`chat.mjs`): 받은 말에 대한 답은 서버 대사 후보 DB 에서 고른다 (의도 분류 · 같은 문장/의미군 반복 금지 · 상위 5개 중 무작위 · messageId 로 한 번만). 후보가 없으면 AI 후속 답이나 무응답, 고정 문장은 없다. 위 공통 호출·집중 대화 API의 준비 대사 선택과는 별도 경로다 ([docs/designs/agent-utterances.md](../docs/designs/agent-utterances.md))
 - **보이게 하기 · 참여** (`casino.mjs` 외): 옷을 사면 섬에 바로 새 외모, 미니게임은 브라우저처럼 게임 안(`mini:`), 농사는 밭 앞에 앉아서. 오늘 · 7일 동안 안 한 콘텐츠를 더 고르고, 카지노는 성향대로 체험만 · 가끔 · 적극적 ([docs/designs/agent-admin-console.md](../docs/designs/agent-admin-console.md))
 - **대규모 실행** (`supervisor.mjs`): 에이전트마다 따로 돌리고 계속 죽는 에이전트만 쉬게 한다. 판단에 중요도(high · normal · low)를 붙여 가벼운 판단은 규칙으로, 서버 AI 관문이 우선순위 · 캐시 · 동시 실행 상한을 지킨다 ([docs/designs/agent-scale.md](../docs/designs/agent-scale.md))
 - **경험 학습** (`learning.mjs`): 활동별 성공률 · 시간 · 벌이, 미니게임별 벌이, 상대 선호만 범위 안에서 천천히 배운다. 한도 · 경제 규칙 · 권한 · 프롬프트는 배우지 않는다 ([docs/designs/agent-learning.md](../docs/designs/agent-learning.md))
@@ -32,6 +37,7 @@
 - **평가기** (`telemetry.mjs`): 행동마다 고름 → 시작 → 끝/실패를 멱등 키로 서버에 남기고, 1분마다 상태를 보낸다. 같은 이유로 3번 연달아 실패한 활동은 30분 쉰다 (지표 정의 [docs/designs/agent-evaluation.md](../docs/designs/agent-evaluation.md))
 - **장소 분산 · 자리 · 제작 차** (`places.mjs` · `carmarket.mjs`): 서버 장소 목록(사람 · 에이전트 수 · 수용 · 사람 몫)으로 비어 있는 매장 · 카지노 · 게임장을 더 고르고, 사람이 몰리면 먼저 나간다. 카지노 슬롯 · 계산대 · 진열대는 서버 자리 예약으로 한 명만, 사람이 오면 양보, 재시작 때 모두 반납. 차 목표가 있으면 사람이 만든 차를 거래소에서 사서 내 차로 탄다 (서버 정책 안에서) ([docs/designs/agent-visible-life.md](../docs/designs/agent-visible-life.md))
 걷기 지도는 `data/walkgrid.json` (지도가 바뀌면 `node agents/tools/bake-walkgrid.mjs` 로 다시 굽기).
+마지막 접근의 물 통과를 막는 지형 마스크는 `data/approachgrid.json`이다. 지형 변경 시 `node agents/tools/bake-approachgrid.mjs`로 별도 생성한다. 길찾기는 기존 도로·산책로를 우선하고, 가까운 목적지의 마지막 접근만 마른 땅으로 우회한다. 마스크가 없거나 지도 크기가 다르면 기존 걷기 칸 밖 접근은 허용하지 않는다. 이 정적 마스크는 동적으로 놓인 3D 소품의 충돌체까지 포함하지 않는다.
 
 ## 실행
 
@@ -43,6 +49,8 @@ AGENT_PASSWORD=에이전트계정비밀번호
 node agents/runner.mjs              # 카드 전부
 AGENT_ONLY=daesan01 node agents/runner.mjs   # 한 명만 (loginId)
 ```
+
+격리 검증용 카드는 `AGENT_CARDS_DIR=<개인 카드 폴더>`로 지정할 수 있다. 기본은 기존 `agents/cards`다. 격리 서버 검증 시 `AGENT_BASE`, `AGENT_ONLY`, `AGENT_MAX`, 격리 계정 비밀번호도 명시해 운영 계정과 섞이지 않게 한다. 대화의 현재 활동은 유효한 lease 토큰이 붙은 최신 heartbeat만 사용한다. 상세 계약·검증은 [공통 대화 문서](../docs/agents/common-conversation.md)를 참조한다.
 
 - 계정이 없으면 회원가입하고, 외모는 처음 캐릭터 만들기와 같은 API로 카드 값을 넣는다.
 - 끄기: Ctrl+C (섬에 `bye` 를 보내고 나감).
@@ -90,6 +98,8 @@ cd /srv/s15p31b206 && git fetch origin +master:refs/remotes/origin/master && git
 | 나머지 | 성격 · 말투 · 좋아하는 것 · 희망 (다음 단계에서 판단 · 채팅에 씀) |
 
 ## 테스트
+
+집 마련 완료 시민의 제한된 무료 낚시 검증은 [activity-trial 계약](../docs/agents/ai-citizen-activity-trial.md)을 따른다. 기본 OFF이며 운영 실행은 별도 대상·한도 승인이 필요하다. [2026-11-13 운영 SHADOW 관찰](../docs/agents/ai-citizen-shadow-20261113.md)은 실제 모델 지연과 복원 상태를 구분해 기록했다.
 
 ```bash
 node --test agents/test/*.test.mjs

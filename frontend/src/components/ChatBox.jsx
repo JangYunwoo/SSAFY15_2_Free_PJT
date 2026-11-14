@@ -1,14 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import AgentConversation, { useAgentConversationLifecycle } from './AgentConversation.jsx';
 import { ui, useUi } from '../game/ui.js';
 import { nearBottom } from '../game/chatScroll.js';
+import { chatPreview } from '../game/chatPreview.js';
 import { EMOTE_LIST } from '../game/emotes.js';
 import { browserStorage, loadEmoteOrder, saveEmoteOrder, swapEmoteOrder } from '../game/emoteLayout.js';
 import { canReport, chatLineReport } from '../api/playerReportApi.js';
 import { openReport, reportHandlers } from '../game/reportTarget.js';
 import { useI18n } from '../i18n.js';
 
-const FADE_MS = 60000; // 닫힌 채팅: 최근 말을 1분 동안 보여 줌
-const SHOWN_LINES = 8; // 닫힌 채팅에 보이는 줄 수
 const QUICK_COUNT = EMOTE_LIST.filter((e) => e.main).length; // 기본 4칸. 배치 편집 후에도 첫 4개가 빠른 버튼
 const EMOTE_IDS = EMOTE_LIST.map((e) => e.id), EMOTE_BY_ID = new Map(EMOTE_LIST.map((e) => [e.id, e]));
 // 감정 표현 이름 (emotes.js 의 한국어 이름 → 고른 언어)
@@ -16,7 +16,9 @@ const emoteLabel = (t, { id, label }) => { const key = `chatEmote_${id}`; const 
 
 // 섬 채팅: Enter로 열고 보내기 · 최근 말은 잠깐 보였다가 사라짐 · 감정 표현 버튼
 export default function ChatBox({ engine }) {
+  useAgentConversationLifecycle(engine);
   const chat = useUi((s) => s.chat);
+  const agentConversation = useUi((s) => s.agentConversation);
   const { t } = useI18n();
   const open = useUi((s) => s.chatOpen);
   const hidden = useUi((s) => s.chatHidden);
@@ -26,21 +28,32 @@ export default function ChatBox({ engine }) {
   const accountId = useUi((s) => s.account?.id || null);
   const [text, setText] = useState('');
   const [more, setMore] = useState(false); // 감정 표현 더보기 펼침
+  const [sending, setSending] = useState(false);
   const [emoteOrder, setEmoteOrder] = useState(() => loadEmoteOrder(browserStorage(), accountId, EMOTE_IDS));
   const [arranging, setArranging] = useState(false), [pickedEmote, setPickedEmote] = useState(null);
   const [now, setNow] = useState(() => Date.now());
+  const preview = chatPreview(chat, Math.max(now, Date.now()));
   const inputRef = useRef(null), logRef = useRef(null), stick = useRef(true), emoteHold = useRef({ timer: null, suppressClick: false });
 
   useEffect(() => {
     if (!open) return;
+    const poker = ui.get().casino?.kind === 'poker';
     const timer = setTimeout(() => inputRef.current?.focus(), 0);
+    return () => {
+      clearTimeout(timer);
+      if (poker && ui.get().casino?.kind === 'poker') requestAnimationFrame(() => document.querySelector('#chatBox button')?.focus());
+    };
+  }, [open, agentConversation?.sessionId]);
+  useEffect(() => {
+    if (open || preview.nextAt == null) return;
+    const timer = setTimeout(() => setNow(Date.now()), Math.max(0, preview.nextAt - Date.now()));
     return () => clearTimeout(timer);
-  }, [open]);
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  }, [chat, open, now, preview.nextAt]);
   useEffect(() => {
     setEmoteOrder(loadEmoteOrder(browserStorage(), accountId, EMOTE_IDS));
     setArranging(false); setPickedEmote(null);
   }, [accountId]);
+  useEffect(() => { setText(''); }, [accountId, agentConversation?.playerId]);
   useEffect(() => () => clearTimeout(emoteHold.current.timer), []);
   // 열 때 · 닫힌 HUD 는 늘 최신(맨 아래). 열린 창에서는 아래 근처일 때만 새 말을 따라감 (위 기록 읽는 중이면 그대로)
   useLayoutEffect(() => { stick.current = true; }, [open]);
@@ -51,16 +64,29 @@ export default function ChatBox({ engine }) {
 
   if ((status !== 'online' || busy) && !open) return null;
   if (hidden) return <div id="chatBox" className="hidden"><button type="button" className="pill btn-pill" onClick={() => engine.openChat()}>{t('chatShow')} <small>Enter</small></button></div>;
-  const lines = open ? chat : chat.filter((c) => !c.old && now - c.got < FADE_MS).slice(-SHOWN_LINES);
+  const lines = open ? chat : preview.lines;
 
-  const send = () => { if (text.trim()) engine.say(text); setText(''); engine.closeChat(); };
+  const send = async () => {
+    if (sending && !agentConversation?.sessionId || !text.trim()) return;
+    const submitted = text;
+    if(agentConversation?.sessionId){
+      const session=agentConversation.sessionId;setText('');
+      void engine.say(submitted).then(accepted=>{
+        if(accepted===false && ui.get().account?.id===accountId && ui.get().agentConversation?.sessionId===session)
+          setText(current=>current || submitted);
+      });return;
+    }
+    setSending(true);
+    try { if (await engine.say(submitted) !== false) {setText(current => current === submitted ? '' : current); if(!ui.get().agentConversation) engine.closeChat();} }
+    finally {setSending(false);}
+  };
   // 빈 입력창에서 포커스가 나가면 닫는다. 채팅창 안 버튼(신고 · 보내기)으로 옮기거나 신고 창이 열릴 때는 그대로 둔다
   const onBlur = (e) => {
     if (text.trim() || e.currentTarget.closest('#chatBox')?.contains(e.relatedTarget) || ui.get().report) return;
     engine.closeChat();
   };
   const onKey = (e) => {
-    if (e.nativeEvent.isComposing) return; // 한글 입력 중 Enter는 글자 확정
+    if (e.nativeEvent.isComposing || e.keyCode === 229) { if (e.key === 'Enter') e.preventDefault(); return; } // 한글 입력 중 Enter는 글자 확정
     if (e.key === 'Enter') { e.preventDefault(); send(); }
     else if (e.key === 'Escape') { e.preventDefault(); setText(''); engine.closeChat(); }
   };
@@ -89,6 +115,12 @@ export default function ChatBox({ engine }) {
 
   return (
     <div id="chatBox" className={open ? 'open' : ''} onKeyDown={(e) => {
+      if (e.key === 'Tab' && ui.get().casino?.kind === 'poker') {
+        const chatControls = [...e.currentTarget.querySelectorAll('button:not(:disabled),input:not(:disabled),[tabindex="0"]')].filter(el => el.getClientRects().length);
+        const pokerControls = [...document.querySelectorAll('.poker-friends button:not(:disabled),.poker-friends input:not(:disabled),.poker-friends summary,.poker-friends [tabindex="0"]')].filter(el => el.getClientRects().length);
+        if (!e.shiftKey && document.activeElement === chatControls.at(-1) && pokerControls.length) { e.preventDefault(); pokerControls[0].focus(); }
+        else if (e.shiftKey && document.activeElement === chatControls[0] && pokerControls.length) { e.preventDefault(); pokerControls.at(-1).focus(); }
+      }
       if (!open) return;
       e.stopPropagation();
       if (e.key === 'Escape' && !e.defaultPrevented && !e.nativeEvent.isComposing) {
@@ -101,9 +133,10 @@ export default function ChatBox({ engine }) {
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5 L15 15 M15 5 L5 15" /></svg>
         </button>
       </div>}
+      {open && <AgentConversation engine={engine} />}
       {open && lines.length === 0 && <p className="chat-history-empty">{t('chatEmpty')}</p>}
       {lines.length > 0 && (
-        <ul className="chat-log" ref={logRef} aria-live="polite" aria-label={t('chatLogLabel')} tabIndex={open ? 0 : -1} onScroll={(e) => { if (open) stick.current = nearBottom(e.currentTarget); }}>
+        <ul className={`chat-log${!open && preview.fading ? ' chat-fading' : ''}`} ref={logRef} aria-live="polite" aria-label={t('chatLogLabel')} tabIndex={open ? 0 : -1} onScroll={(e) => { if (open) stick.current = nearBottom(e.currentTarget); }}>
           {lines.map((c) => {
             // 남의 줄: 오른쪽 클릭 · 길게 누르기 → 🚨 신고. 열린 창에서는 [신고] 버튼도 (닫힌 HUD 에는 없음)
             const pick = chatLineReport(c, { open, member });
@@ -124,9 +157,9 @@ export default function ChatBox({ engine }) {
       )}
       {open ? (
         <div className="chat-input pill">
-          <input ref={inputRef} type="text" maxLength={80} placeholder={t('chatPlaceholder')} autoComplete="off" spellCheck={false}
+          <input ref={inputRef} type="text" maxLength={agentConversation ? 300 : 80} placeholder={agentConversation ? t('chatFriendPlaceholder', { name: agentConversation.name }) : t('chatPlaceholder')} autoComplete="off" spellCheck={false}
             value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} onBlur={onBlur} />
-          <button type="button" className="chat-send-btn" aria-label={t('chatSend')} title={t('chatSend')} onMouseDown={(e) => e.preventDefault()} onClick={send}>
+          <button type="button" className="chat-send-btn" aria-label={t('chatSend')} title={t('chatSend')} disabled={sending && !agentConversation?.sessionId || !!agentConversation && !agentConversation.sessionId} onMouseDown={(e) => e.preventDefault()} onClick={send}>
             <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10 L16 4 L12 17 L10 11 Z" /></svg>
           </button>
         </div>

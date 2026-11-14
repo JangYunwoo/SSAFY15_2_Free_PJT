@@ -5,14 +5,10 @@ import { i18n } from '../i18n.js';
 export const claimKey = (castId) => `fish-claim:${castId}`;
 
 export const fishingApi = {
-  rod: () => call('GET', '/fishing/rod'),
-  rodAttempt: () => call('POST', '/fishing/rod/attempt', null, newKey()),
-  repairRod: () => call('POST', '/fishing/rod/repair'),
-  finishRodRepair: id => call('POST', `/fishing/rod/repair/${encodeURIComponent(id)}/finish`),
   cancelCast: id => call('POST', `/fishing/casts/${encodeURIComponent(id)}/cancel`),
   // spot = { x, z, water: 'sea' | 'han', bait } — 찌 위치 · 물 종류 힌트 (어종 · 등급 · 가격은 서버가 정함)
   cast: (spot = null) => call('POST', '/fishing/casts', spot, newKey()),
-  // hook = 필드 낚시 연타 기록 { presses, hookMs }. 포획 응답의 rod 에 최신 내구도가 담긴다.
+  // hook = 필드 낚시 연타 기록 { presses, hookMs }.
   // challenge = 던질 때 서버가 준 1회용 값 (그대로 돌려보냄). 속도 경고 · 강제 쉬어가기는 사용하지 않는다.
   claim: (castId, hook = null, challenge = null) => call('POST', `/fishing/casts/${encodeURIComponent(castId)}/claim`,
     challenge ? { ...(hook || {}), challenge } : hook, claimKey(castId)),

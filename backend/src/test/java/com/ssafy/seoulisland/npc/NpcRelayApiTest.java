@@ -69,6 +69,19 @@ class NpcRelayApiTest {
         assertThat(api.send("POST", "/api/internal/v1/npc-llm/claim", Map.of(), api.newSession()).status()).isEqualTo(401);
     }
 
+    @Test void seat_readiness_requires_worker_auth_closed_schema_and_relay_identity() throws Exception {
+        var ready=Map.of("protocolVersion",1,"model","qwen3:8b","ready",true);
+        assertThat(internal("/seat-readiness",ready,false).statusCode()).isEqualTo(401);
+        assertThat(internal("/seat-readiness",ready,true).statusCode()).isEqualTo(400); // missing relay ID
+        for(String raw:List.of(JSON.writeValueAsString(ready),"{\"protocolVersion\":1,\"model\":\"qwen3:8b\",\"ready\":\"true\"}",
+                "{\"protocolVersion\":1,\"model\":\"qwen3:8b\",\"ready\":true,\"extra\":1}","{\"padding\":\""+"x".repeat(1025)+"\"}")) {
+            var request=HttpRequest.newBuilder(URI.create("http://localhost:"+port+"/api/internal/v1/npc-llm/seat-readiness"))
+                .header("Content-Type","application/json").header("X-Worker-Id","test-worker").header("X-Worker-Secret","test-worker-secret")
+                .header("X-Relay-Id","readiness-fixture").POST(HttpRequest.BodyPublishers.ofString(raw)).build();
+            assertThat(http.send(request,HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(raw.equals(JSON.writeValueAsString(ready))?204:400);
+        }
+    }
+
     @Test
     @DisplayName("릴레이가 없으면 대화는 바로 503 (고정 대사), 릴레이가 붙으면 그 대답이 플레이어에게 간다")
     void relayRoundTrip() throws Exception {

@@ -39,6 +39,10 @@ final class BattleMatch {
         Map<String,Object> view(){return map("adminPlayerId",adminPlayerId,"reason",reason,"at",at,"phaseBefore",phaseBefore,"auditId",auditId);}
     }
     AdminEnd adminEnd;
+    /** FPS 경기 준비 중 사람 소켓이 끊겨도 이 시간 안에 다시 붙으면 경기 준비를 취소하지 않는다 (브라우저가 맵을 읽느라 몇 초 멈춰도 이어지게) */
+    static final long LOADING_RECONNECT_GRACE_MS=10_000;
+    /** 마지막으로 FPS 경기 준비가 대기실로 돌아간 이유 (로그용, 화면에는 보내지 않는다) */
+    String cancelReason;
     /** 방 하나의 tick 처리 시간 (BattleService.tickAt 이 잰다, 관리자 화면 A-1). 10초 창 최댓값 */
     long tickNanosLast,tickNanosMax,tickWindowStartedAt;
     void tickMeasured(long nanos,long now){
@@ -161,7 +165,7 @@ final class BattleMatch {
         require(!practice,"연습 경기에서는 바꿀 수 없어요");
         require(phase.equals("waiting"),"대기실에서만 바꿀 수 있어요");
         require(Objects.equals(host,by),"방장만 바꿀 수 있어요");
-        require(count>=0&&count<=7,"AI는 0~7명까지 채울 수 있어요");
+        require(count>=0&&count<=7,"친구는 0~7명까지 초대할 수 있어요");
         List<UUID> out=new ArrayList<>();
         if(aiFill!=count){aiFill=count;rosterVersion++;}
         List<Fighter> seated=players.values().stream().filter(p->p.fill&&!p.left).toList();
@@ -184,11 +188,11 @@ final class BattleMatch {
         return n.matches("[가-힣A-Za-z0-9 ]{1,12}")&&!n.startsWith("[BOT]")?n:null;
     }
     synchronized void addPracticeBots(long now,String companion){
-        require(phase.equals("waiting")&&players.size()==1,"혼자 시작하는 연습방에서만 봇을 추가할 수 있어요");
+        require(phase.equals("waiting")&&players.size()==1,"혼자 시작하는 연습방에서만 친구를 초대할 수 있어요");
         practice=true;
         JsonNode empty=new tools.jackson.databind.json.JsonMapper().readTree("{}");
         String friend=companionName(companion);
-        for(int i=1;i<=7;i++){UUID botId=UUID.randomUUID();Fighter p=new Fighter(botId,i==1&&friend!=null?friend:"[BOT] 연습봇 "+i,empty,null,now);p.bot=true;players.put(botId,p);}
+        for(int i=1;i<=7;i++){UUID botId=UUID.randomUUID();Fighter p=new Fighter(botId,i==1&&friend!=null?friend:"친구 "+i,empty,null,now);p.bot=true;players.put(botId,p);}
         bots=new BattleBots(this);rosterVersion++;
     }
     synchronized void attach(UUID id,String socket,long now){
@@ -196,7 +200,25 @@ final class BattleMatch {
         p.socket=socket;p.detachedAt=0;stop(p);p.processedSeq=p.lastSeq;if(manualStart&&phase.equals("waiting"))p.ready=false;rosterVersion++;
     }
     synchronized void detach(UUID id,String socket,long now){
-        Fighter p=players.get(id);if(p!=null&&Objects.equals(p.socket,socket)){p.socket=null;p.detachedAt=now;p.ready=false;stop(p);if(Objects.equals(host,id)&&(phase.equals("waiting")||phase.equals("countdown")))host=nextHost();rosterVersion++;}
+        Fighter p=players.get(id);if(p!=null&&Objects.equals(p.socket,socket)){
+            // FPS 경기 준비(로딩 · 카운트다운) 중에는 잠깐 끊겨도 준비 · 방장을 그대로 둔다 (LOADING_RECONNECT_GRACE_MS 안에 다시 붙으면 이어 감)
+            boolean keep=fpsStarting();
+            p.socket=null;p.detachedAt=now;if(!keep)p.ready=false;stop(p);
+            if(!keep&&Objects.equals(host,id)&&(phase.equals("waiting")||phase.equals("countdown")))host=nextHost();rosterVersion++;
+        }
+    }
+    /** FPS 경기 준비 중 (로딩 · 카운트다운) */
+    boolean fpsStarting(){return fps!=null&&(phase.equals("loading")||phase.equals("countdown"));}
+    /** 경기 준비를 취소할 이유 (없으면 null): 로딩 실패 · 로딩 기한 · 사람이 나감 · 사람 연결이 다시 붙기 유예보다 오래 끊김 */
+    String fpsCancelReason(long now){
+        if(fps.loadingFailed)return fps.failReason==null?"load-failed":fps.failReason;
+        if(now>=fps.loadingDeadline)return "loading-deadline";
+        for(Fighter p:players.values()){
+            if(p.bot)continue;
+            if(p.left)return "human-left:"+p.id;
+            if(!p.connected()&&now-p.detachedAt>=LOADING_RECONNECT_GRACE_MS)return "human-disconnected:"+p.id;
+        }
+        return null;
     }
     synchronized void leave(UUID id,long now){
         Fighter p=players.get(id);if(p==null||p.left)return;
@@ -376,8 +398,10 @@ final class BattleMatch {
     synchronized void tick(long now){
         if(fps!=null&&phase.equals("playing"))return;
         if(fps!=null&&(phase.equals("loading")||phase.equals("countdown"))){
-            if(fps.loadingFailed||now>=fps.loadingDeadline||players.values().stream().anyMatch(p->!p.bot&&(p.left||!p.connected()))){
-                phase="waiting";startsAt=0;players.values().removeIf(p->p.left);if(host==null||!players.containsKey(host))host=nextHost();
+            String reason=fpsCancelReason(now);
+            if(reason!=null){
+                cancelReason=reason;
+                phase="waiting";startsAt=0;players.values().removeIf(p->p.left);if(host==null||!players.containsKey(host)||!players.get(host).connected())host=nextHost();
                 for(Fighter p:players.values()){p.ready=p.agent;p.hp=100;p.alive=true;stop(p);}rosterVersion++;
             }
             return;

@@ -26,7 +26,7 @@ const EFFECTS = ['dive', 'giant', 'curse', 'spin', 'peck', 'tow'];
 export class DuckBoatMultiGame extends DuckBoatGame {
   static meta = {
     ...DuckBoatGame.meta, id: 'duckboatmulti', title: '오리배 레이스 · 같이 하기', duration: 0,
-    hint: 'Space · W · ↑ 연타 = 페달 · A/D · ←/→ = 방향 · F = 아이템 — 최대 6명, 빈자리는 봇이 달려요',
+    hint: 'Space · W · ↑ 연타 = 페달 · A/D · ←/→ = 방향 · F = 아이템 — 최대 6명, 빈자리는 친구가 달려요',
   };
 
   // 손(웹캠)도 혼자 하기와 같은 규칙: 첨벙 = 페달(tap), 두 손 위치 = 방향. 경기 중에 바꿔도 다시 시작하지 않음 (live)

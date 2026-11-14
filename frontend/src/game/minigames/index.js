@@ -21,6 +21,7 @@ import { KpopGame } from './kpop.js';
 import { FactoryGame } from './factory.js';
 import { GardenGame } from './garden.js';
 import { StairsGame } from './stairs.js';
+import { StairsRelayGame } from './stairsRelay.js';
 import { SurvivalGame } from './survival.js';
 import { SurvivalCoopGame } from './survivalCoop.js';
 import { BattleRoyaleGame } from './battleRoyale.js';
@@ -32,3 +33,4 @@ GAMES.survivalcoop = SurvivalCoopGame;
 GAMES.soccermulti = SoccerMultiplayerGame;
 GAMES.battleroyale = BattleRoyaleGame;
 GAMES.duckboatmulti = DuckBoatMultiGame;
+GAMES.stairsrelay = StairsRelayGame; // 63빌딩 계단 팀 이어달리기 (혼자 하기 설명 화면의 '팀 이어달리기' 버튼)

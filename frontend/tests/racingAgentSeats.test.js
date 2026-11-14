@@ -18,3 +18,7 @@ test('에이전트가 없으면 그대로 · 주민이 없어도 에이전트 �
   assert.equal(withAgentDrivers(npcs, null), npcs);
   assert.deepEqual(withAgentDrivers({}, [{ name: '솜이' }]).aiDrivers, [{ name: '솜이', look: undefined }]);
 });
+
+test('a missing participant name falls back to friend copy', () => {
+  assert.deepEqual(withAgentDrivers({}, [{ name: '' }]).aiDrivers, [{ name: '친구' }]);
+});

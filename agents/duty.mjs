@@ -21,16 +21,17 @@ export function dutyFrom(json) {
  * 섬에서 나갈 이유. null 이면 계속 있는다.
  * 'shift' = 교대 퇴근 · 모두 퇴근, 'home' = 개인 루틴(출퇴근 · 집에 가서 쉬기)
  */
-export function leaveReason({ duty = null, busy = false, walking = false, routine = null, now = Date.now() } = {}) {
+export function leaveReason({ duty = null, busy = false, walking = false, routine = null, continuous = false, now = Date.now() } = {}) {
   if (duty?.forced) return null; // 모두 출근: 어떤 자동 퇴장도 없음
   if (duty && duty.onDuty === false) return busy || walking ? null : 'shift'; // 하던 일 · 이동을 끝내고
+  if (continuous && duty?.onDuty === true) return null;
   if (routine?.shouldGoHome({ busy, walking }, now)) return 'home';
   return null;
 }
 
 /** 모두 출근이 켜지면 집에서 쉬던 중이어도 바로 섬으로 돌아온다. 돌려주는 값: 더 기다릴 ms */
-export function homeWaitMs(duty, routine, now = Date.now()) {
+export function homeWaitMs(duty, routine, now = Date.now(), continuous = false) {
   if (!routine?.atHome(now)) return 0;
-  if (duty?.forced) { routine.homeUntil = now; return 0; }
+  if (duty?.forced || (continuous && duty?.onDuty === true)) { routine.homeUntil = now; return 0; }
   return Math.max(0, routine.homeUntil - now);
 }

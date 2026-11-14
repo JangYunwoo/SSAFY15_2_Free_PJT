@@ -96,9 +96,12 @@ export class Agenda {
     return this.ready(now).some((t) => t.priority < current.priority);
   }
 
-  /** 중단된 일을 재개 지점과 함께 다시 줄 세운다 (시도 횟수는 그대로) */
-  requeue(task, resume = null) {
-    this.queue.push({ ...task, args: resume ? { ...task.args, resume } : task.args, seq: ++this.seq, notBefore: 0 });
+  /**
+   * 중단된 일을 재개 지점과 함께 다시 줄 세운다 (시도 횟수는 그대로).
+   * notBefore 를 주면 그때부터 (AI 실험 중 지갑 보류). 안 주면 예전처럼 바로 (기존 호출 동작 그대로)
+   */
+  requeue(task, resume = null, { notBefore = 0 } = {}) {
+    this.queue.push({ ...task, args: resume ? { ...task.args, resume } : task.args, seq: ++this.seq, notBefore });
   }
 
   /**

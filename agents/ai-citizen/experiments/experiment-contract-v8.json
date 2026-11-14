@@ -1,0 +1,88 @@
+{
+  "schema": "ai-citizen-experiment-contract-v8",
+  "experimentContractVersion": "experiment-contract-v8",
+  "basedOn": "experiment-contract-v7",
+  "basedOnPreserved": "v7 · v6 · v5 · v4 · v3 · v2 · v1 은 고치지 않는다",
+  "status": "THREE_CITIZENS_SHADOW_SINGLE_RUNNER",
+  "design": "docs/agents/ai-citizen-three-citizens-operations.md",
+  "versions": {
+    "modelVersion": "qwen3:8b",
+    "modelRuntimeVersion": "ollama-0.40.12",
+    "modelOptions": {
+      "format": "json-schema",
+      "think": false,
+      "temperature": 0,
+      "seed": 42,
+      "num_predict": 400
+    },
+    "promptVersion": "home-planner-prompt-v10",
+    "inputSchemaVersion": "home-planner-input-v6",
+    "outputSchemaVersion": "home-plan-v1",
+    "decisionRecordVersion": "ai-citizen-shadow-v1",
+    "experienceSchemaVersion": "agent-experience-v2",
+    "experienceRecordVersion": "ai-citizen-experience-v1",
+    "change": "프롬프트 v10: 경험이 있을 때 붙는 줄의 활동 이름 목록(fishing=낚시, sell=물고기 팔기, farming=농사, minigame=미니게임)을 빼고 \"arguments.activity 로 고른 활동 하나의 한국어 이름만 · 고르지 않은 활동 이름은 쓰지 않는다\" 로. 모델이 목록을 이유에 베껴 REASON_MISMATCH(세연 격리 3번). 경험이 없으면 v8 · v9 와 글자까지 같다. 검증기 · 입력 v6 · 출력 · 모델 옵션 그대로"
+  },
+  "experience": {
+    "windowHours": 24,
+    "maxItems": 5,
+    "maxChars": 900,
+    "server": {
+      "recent": 20,
+      "perActivityFailed": 3,
+      "perActivityDone": 2,
+      "perGoal": 5,
+      "scanCap": 2000,
+      "maxLimit": 60,
+      "maxActivities": 8
+    }
+  },
+  "threeCitizens": {
+    "runners": 1,
+    "planScheduler": {
+      "maxConcurrent": 1,
+      "maxWaitMs": 45000,
+      "minIntervalMs": 30000,
+      "perCitizenHourly": 60,
+      "totalHourly": 150
+    },
+    "mode": "SHADOW",
+    "activeExpansion": false
+  },
+  "productionStages": {
+    "citizen": "신일 (운영 UUID 05335054-6ac0-4bea-8fe0-8c0b7ca38ab0, 카드 agentddf5b910de62)",
+    "fishing": {
+      "plan": "one-action",
+      "maxSessions": 1,
+      "sessionLimitMinutes": 15
+    },
+    "sell": {
+      "plan": "prod-sell",
+      "maxSales": 1,
+      "scope": "앞선 낚시 실행 ID 의 낚시 행동 시간 안에 잡혀 지금도 가진 물고기 (서버가 정함)",
+      "api": "POST /api/v1/fishing/catches/{id}/sell (한 마리씩, 판단마다 고정 멱등 키)"
+    },
+    "buy": {
+      "plan": "prod-buy",
+      "maxPurchases": 1,
+      "maxAttempts": 2,
+      "requires": "사용자 명시 승인 · 승인 주택 · 최대 지출",
+      "defaultOff": true
+    },
+    "maxWindowMinutes": 30,
+    "maxObservationMinutes": 60,
+    "forbidden": [
+      "loan",
+      "construction",
+      "other_assets",
+      "sell_all",
+      "other_citizens"
+    ]
+  },
+  "allowlist": {
+    "default": "OFF",
+    "server": "app.agents.ai-citizen.prod-run.enabled · player-id · run-id · expires-at · stage (+ sell: after-run-id, buy: property-id · max-spend)",
+    "runner": "AI_CITIZEN_MODE=ACTIVE · AI_CITIZEN_ACTIVE_ENV=production-one-action · AI_CITIZEN_PROD_STAGE · AI_CITIZEN_MODEL_TRANSPORT=relay · AI_CITIZEN_PROD_RUN_ID · AI_CITIZEN_PROD_RUN_EXPIRES_AT"
+  },
+  "evaluation": "model-check.mjs 35회 + --plan one-action 36회 (경험 없음 = v9 와 같은 글) + experience-compare 54회 (경험 있음 — 바뀐 줄) + 세연 문제 상태 재현 (reason-capture.mjs, 세 시민 카드 × 3)"
+}

@@ -50,6 +50,7 @@ class VehicleCreationOptionsApiTest {
     void setUp() {
         api = new ApiClient(port);
         jdbc.update("DELETE FROM worker_heartbeats");
+        jdbc.update("DELETE FROM vehicle_worker_capabilities");
     }
 
     @Test
@@ -74,10 +75,13 @@ class VehicleCreationOptionsApiTest {
         presence.seen("creation-test-worker", WorkerPresence.Action.IDLE, null);
         String session = api.newSession();
 
+        assertThat(api.send("GET", "/api/v1/vehicle-creation/options", null, session).child("ai")).containsEntry("available", false);
+        com.ssafy.seoulisland.support.GenerationFixtures.ready(api);
+
         assertThat(api.send("GET", "/api/v1/vehicle-creation/options", null, session).child("ai"))
                 .containsEntry("available", true);
 
-        jdbc.update("UPDATE worker_heartbeats SET last_seen_at = now() - interval '10 minutes'");
+        jdbc.update("UPDATE vehicle_worker_capabilities SET last_seen_at = now() - interval '10 minutes'");
         assertThat(api.send("GET", "/api/v1/vehicle-creation/options", null, session).child("ai"))
                 .containsEntry("available", false);
     }

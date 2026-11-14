@@ -99,7 +99,7 @@ test('차만 막는 충돌체(계단 발치): 운전은 막고 걷기는 통과'
   assert.equal(clearOfColliders(cgrid, 0.5, 0.05, 0.3, false, false), true);
 });
 
-test('앞마당 보도블록: 주차장 앞 인도(코스 연석 바로 위까지) + 계단 · 오두막 문 앞 · 곧은 테두리 · 그 앞 빈 땅은 잔디 · 차로는 큰 도로까지', () => {
+test('앞마당 보도블록과 주차장 차로는 유지하고 외부 대각선 연결로는 제거', () => {
   const [walk, house] = FRONT_RECTS, k = FRONT_OVERRIDE.kind;
   assert.ok(walk.x0 < PARK.x0 && walk.z1 <= CROSS_TOP && walk.z1 > CROSS_TOP - 0.15, '코스 입구 도로 연석 바로 위에서 끝남 (겹치지도 · 띄우지도 않음)');
   assert.equal(house.x1, HOUSE.x1);
@@ -113,8 +113,8 @@ test('앞마당 보도블록: 주차장 앞 인도(코스 연석 바로 위까�
   assert.equal(k(HOUSE.x1 + 0.1, -116, 'plaza'), 'grass');
   assert.equal(k(58, house.z1 + 0.1, 'plaza'), 'grass');
   assert.equal(k(57, FRONT.z1 + 0.1, 'path'), 'path');
-  // 차로 끝(앞마당 남쪽 끝 아래)은 큰 도로 칸에 닿음
+  // 주차장 내부 차로는 유지하되 그 아래 대각선 외부 연결로는 잔디로 복원.
   assert.equal(k(54.2, PARK.apronZ - 0.05, 'grass'), 'plazaDark');
   const [tx, tz] = map.t(54.2, PARK.apronZ + 0.3);
-  assert.ok(map.tile[map.i(tx, tz)] === T.ROAD, '차로 끝 바로 아래가 차도');
+  assert.equal(map.tile[map.i(tx, tz)], T.GRASS, '삭제한 외부 연결로 자리는 잔디');
 });

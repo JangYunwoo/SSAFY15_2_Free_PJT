@@ -17,6 +17,8 @@ import { ALLOWED_ACTIONS, INCOME_ACTIVITIES, INPUT_SCHEMA, PLAN_SCHEMA, REASON_M
 import { DEFAULT_BASE, DEFAULT_MODEL, MAX_RETRIES, MODEL_TRANSPORTS, PROMPT_VERSION, askPlanner, plannerClient, relayPlannerClient } from './local-model.mjs';
 import { ModelLink, PROBE_MAX_MS, PROBE_MIN_MS } from './model-link.mjs';
 import { EXPERIENCE_PATH, experienceRecordOf, loadExperience } from './experience.mjs';
+/** 목표를 끝낸 시민은 이 간격보다 자주 다시 보지 않는다 (스냅샷 읽기 · 판단 차례 · 모델 호출 0) */
+export const GOAL_DONE_RECHECK_MS = 30 * 60_000;
 
 export const SHADOW_RECORD = 'ai-citizen-shadow-v1';
 export const MODES = Object.freeze(['OFF', 'SHADOW', 'ACTIVE']);
@@ -50,6 +52,8 @@ export const PROD_RUN_ID = /^[a-z0-9][a-z0-9-]{5,63}$/;
 export const PROD_RUN_MAX_WINDOW_MS = 30 * 60_000;
 /** 운영 1회 실행의 낚시 세션 시간 한도 (기존 낚시 30분보다 짧게) */
 export const PROD_RUN_SESSION_MS = 15 * 60_000;
+/** 운영 단계 (서버 app.agents.ai-citizen.prod-run.stage 와 같은 값) */
+export const PROD_STAGES = Object.freeze(['fishing', 'sell', 'buy']);
 
 /**
  * 운영 1회 ACTIVE 환경: AI_CITIZEN_PROD_RUN_ID(형식) · AI_CITIZEN_PROD_RUN_EXPIRES_AT(ISO, 지금부터 30분 안) 이 모두 맞아야 ok.
@@ -61,7 +65,16 @@ export function prodRunOf(env = {}, now = Date.now()) {
   if (!PROD_RUN_ID.test(id) || !Number.isFinite(expiresAt)) return { ok: false, code: 'PROD_RUN_MISCONFIGURED' };
   if (now >= expiresAt) return { ok: false, code: 'PROD_RUN_EXPIRED' };
   if (expiresAt - now > PROD_RUN_MAX_WINDOW_MS) return { ok: false, code: 'PROD_RUN_WINDOW_TOO_LONG' };
-  return { ok: true, code: 'ACTIVE_ENV_PROD_ONE_ACTION', prodRun: { id, expiresAt } };
+  // 단계 (docs/agents/ai-citizen-experience-home-production.md): fishing(기본) · sell · buy. 모르는 값은 설정 오류 (낚시로 바꾸지 않음)
+  const stage = String(env.AI_CITIZEN_PROD_STAGE ?? 'fishing').trim().toLowerCase() || 'fishing';
+  if (!PROD_STAGES.includes(stage)) return { ok: false, code: 'PROD_RUN_MISCONFIGURED' };
+  const purpose = String(env.AI_CITIZEN_PROD_PURPOSE ?? 'home').trim();
+  if (!['home', 'activity-trial'].includes(purpose) || (purpose === 'activity-trial' && stage !== 'fishing'))
+    return { ok: false, code: 'PROD_RUN_MISCONFIGURED' };
+  if (purpose === 'activity-trial' && expiresAt - now > 20 * 60_000)
+    return { ok: false, code: 'PROD_RUN_WINDOW_TOO_LONG' };
+  return { ok: true, code: 'ACTIVE_ENV_PROD_ONE_ACTION', prodRun: { id, expiresAt, stage,
+    ...(purpose === 'activity-trial' ? { purpose } : {}) } };
 }
 
 /**
@@ -78,8 +91,9 @@ export function resolveShadowMode({ requested, playerId = null, allowedPlayerId 
   // 운영 연결(relay)은 SHADOW 까지만 — 예외는 운영 1회 ACTIVE(production-one-action, 서버 prod-run 허가가 따로 필요) 하나
   if (want === 'ACTIVE' && transport === 'relay' && activeEnv?.code !== 'ACTIVE_ENV_PROD_ONE_ACTION') return { mode: 'OFF', code: 'ACTIVE_RELAY_FORBIDDEN' };
   if (want === 'ACTIVE' && !activeEnv?.ok) return { mode: 'OFF', code: activeEnv?.code ?? 'ACTIVE_NOT_ALLOWED' };
-  // 운영 연결(relay)은 기본 시민(AI_CITIZEN_PLAYER_ID) 한 명만. 추가 시민(AI_CITIZEN_CITIZENS)은 이번 연결 대상이 아니다
-  if (transport === 'relay') citizens = null;
+  // 운영 연결(relay): SHADOW 는 추가 시민(AI_CITIZEN_CITIZENS)도 대상 (세 시민 운영 준비 — 서버 relay.player-ids 가 따로 허락해야 실제로 열린다).
+  // ACTIVE 는 예전처럼 기본 시민 한 명만 (세연 · 진우에게 ACTIVE 권한을 자동으로 넓히지 않는다. 운영 1회 허가도 서버가 계정 하나로 본다)
+  if (transport === 'relay' && want === 'ACTIVE') citizens = null;
   // 허락한 계정: 기본 시민(AI_CITIZEN_PLAYER_ID) + 8단계 추가 시민(AI_CITIZEN_CITIZENS). UUID 가 아닌 값은 없는 것으로
   const allowed = allowedIdsOf({ allowedPlayerId, citizens });
   if (!allowed.length) return { mode: 'OFF', code: 'NO_TARGET_CITIZEN' };
@@ -147,7 +161,7 @@ export function shadowConfigOf(env = {}) {
 export function modelLinkOf(config, { api = null, client = null, log = () => {}, now = () => Date.now(), random = Math.random } = {}) {
   if (client instanceof ModelLink) return client;
   const raw = client ?? (config.transport === 'relay'
-    ? relayPlannerClient({ api, model: config.model })
+    ? relayPlannerClient({ api, model: config.model, promptVersion: config.promptVersion })
     : plannerClient({ base: config.base, model: config.model, timeoutMs: config.timeoutMs }));
   return new ModelLink({ client: raw, transport: config.transport ?? 'direct', deadlineMs: config.timeoutMs ?? SHADOW_TIMEOUT_MS,
     probeMinMs: config.probeMinMs ?? PROBE_MIN_MS, probeMaxMs: config.probeMaxMs ?? PROBE_MAX_MS, log, now, random });
@@ -243,7 +257,7 @@ export function shadowRecordOf({ input, rule, ruleTool, asked, correlationId, mo
   return {
     v: SHADOW_RECORD,
     correlationId,
-    goalKey: GOAL_KEY,
+    goalKey: input.goal?.purpose === 'ACTIVITY_TRIAL' ? input.goal.key : GOAL_KEY,
     worldStateVersion: input.worldStateVersion,
     ledgerVersion: input.ledgerVersion,
     shortfall: input.shortfall,
@@ -274,8 +288,8 @@ export function shadowRecordOf({ input, rule, ruleTool, asked, correlationId, mo
     candidates: ALLOWED_ACTIONS.map((action) => ({ action, allowed: input.availableActions.includes(action) })),
     excluded: excludedOf(input),
     model: clip(model, 80),
-    promptVersion: PROMPT_VERSION,
-    inputSchema: INPUT_SCHEMA,
+    promptVersion: input.promptVersion ?? PROMPT_VERSION,
+    inputSchema: input.schema ?? INPUT_SCHEMA,
     outputSchema: PLAN_SCHEMA,
     latencyMs: Math.max(0, Math.round(asked.latencyMs ?? 0)),
     fallback: { used: !valid, code: fallbackCode },
@@ -308,7 +322,7 @@ export function decideBodyOf(record, rule) {
     rulePick: ruleId,
     ruleWhy: clip(rule.why ?? '규칙', 120),
     reasonCode: record.rule.reasonCode,
-    goalKey: GOAL_KEY,
+    goalKey: record.goalKey ?? GOAL_KEY,
     worldStateVersion: record.worldStateVersion ?? undefined,
     importance: 'low',
     policy: 'rule',
@@ -339,7 +353,7 @@ export async function compareOnce({ input, rule, client, correlationId = randomU
  * (앞의 판단이 아직 돌면 이번 것은 건너뜀 — 줄이 쌓이지 않음). 강신일 계정이 아니면 첫 스냅샷에서 스스로 꺼진다.
  */
 export class ShadowObserver {
-  constructor({ api, card = {}, config, client = null, uuid = randomUUID, now = () => Date.now(), log = () => {}, places = [] }) {
+  constructor({ api, card = {}, config, client = null, uuid = randomUUID, now = () => Date.now(), log = () => {}, places = [], scheduler = null }) {
     this.api = readOnlyApi(api);
     this.card = card;
     this.config = config;
@@ -351,12 +365,18 @@ export class ShadowObserver {
     this.inflight = null;
     this.epoch = 0;                            // 모드 · 계정이 바뀌면 +1 → 그 전에 시작한 판단의 결과는 버린다
     this.lastCheck = null;                     // 직전 판단이 확인한 version (CHECK_WORLD_STATE 반복 방지)
-    this.stats = { observed: 0, recorded: 0, skipped: 0, failed: 0, linkSkipped: 0, staleDropped: 0, goalDone: 0 };
+    this.stats = { observed: 0, recorded: 0, skipped: 0, failed: 0, linkSkipped: 0, staleDropped: 0, goalDone: 0, slotSkipped: 0 };
+    this.scheduler = scheduler; // 세 시민 판단 차례 (plan-scheduler.mjs). 없으면 예전처럼 바로
+    this.goalDoneAt = null;     // 목표 완료를 본 시각 (그 뒤 GOAL_DONE_RECHECK_MS 동안 판단 안 함)
+    this.playerId = null;
   }
 
   get enabled() { return this.status.mode === 'SHADOW'; }
 
   newCorrelationId() { return this.uuid(); }
+
+  /** 판단 차례 · 예산의 시민 열쇠: 확인된 계정 UUID → 카드 로그인 id → 표시 이름 (기본 시민 UUID 로 묶지 않는다) */
+  citizenKey() { return this.playerId ?? this.card?.loginId ?? this.card?.nickname ?? 'citizen'; }
 
   /**
    * 로그인 응답의 계정 UUID 로 대상 여부를 미리 정한다 (3B 관찰: 다른 시민도 첫 스냅샷 한 번은 읽고서야 꺼졌다).
@@ -367,7 +387,7 @@ export class ShadowObserver {
     if (playerId == null || playerId === '') return this.enabled;
     this.status = resolveShadowMode({ ...this.config, playerId: String(playerId) });
     if (!this.enabled) { this.log(`Shadow 꺼짐: ${this.status.code}`); this.epoch++; this.link.cancel(); }
-    else this.config = citizenConfigOf(this.config, playerId);
+    else { this.config = citizenConfigOf(this.config, playerId); this.playerId = String(playerId).toLowerCase(); }
     return this.enabled;
   }
 
@@ -377,6 +397,7 @@ export class ShadowObserver {
    */
   observe(rule, { correlationId = this.newCorrelationId() } = {}) {
     if (!this.enabled || !rule?.pick) return rule;
+    if (this.goalDoneAt !== null && this.now() - this.goalDoneAt < GOAL_DONE_RECHECK_MS) return rule; // 목표 완료 시민: 읽기 · 호출 없음
     if (this.inflight) { this.stats.skipped++; return rule; }
     // 모델 연결이 끊겼고 복구 확인 때도 아니면: 읽기 · 모델 호출 없이 건너뜀 (규칙 행동은 그대로, 로그 없이 숫자만)
     if (!this.link.ready() && !this.link.probeDue()) { this.link.skip(); this.stats.linkSkipped++; return rule; }
@@ -391,17 +412,27 @@ export class ShadowObserver {
   async run(rule, correlationId) {
     // 판단 경계: 끊김이면 여기서만 복구 확인 (진행 중 행동은 규칙대로 계속 — 끊지 않는다)
     if (!this.link.ready() && !(await this.link.check())) { this.link.skip(); this.stats.linkSkipped++; return null; }
+    // 세 시민 판단 차례: 차례가 와야 스냅샷을 읽는다 (기다리는 동안의 낡은 상태로 판단하지 않음). 못 받으면 규칙 그대로
+    const slot = this.scheduler ? await this.scheduler.acquire(this.citizenKey()) : null;
+    if (slot && !slot.ok) { this.stats.slotSkipped++; this.lastSlotCode = slot.code; this.log(`Shadow: 판단 차례 없음 (${slot.code}) → 규칙 그대로`); return null; }
+    if (slot?.waitedMs > 0) this.log(`Shadow: 판단 차례 ${slot.waitedMs}ms 기다림 (다른 시민 판단 중)`);
+    try { return await this.runInSlot(rule, correlationId); } finally { slot?.release(); }
+  }
+
+  async runInSlot(rule, correlationId) {
     const epoch = this.epoch;
     // 복구 뒤에도 예전 입력 · 답을 쓰지 않는다: 매번 최신 스냅샷 · 매물로 새 입력을 만든다
     const snap = await this.api('GET', '/api/v1/agent/world-snapshot');
     if (!snap?.ok || snap.json?.schema !== 'world-state-v2') throw Object.assign(new Error('스냅샷 없음'), { code: 'SNAPSHOT_UNAVAILABLE' });
     this.status = resolveShadowMode({ ...this.config, playerId: snap.json.identity?.playerId ?? '' });
+    this.playerId = snap.json.identity?.playerId ? String(snap.json.identity.playerId).toLowerCase() : this.playerId;
     if (!this.enabled) { this.log(`Shadow 꺼짐: ${this.status.code}`); this.epoch++; return null; }
     this.config = citizenConfigOf(this.config, snap.json.identity?.playerId);
     // 목표(집 마련)가 이미 끝났으면 모델 · 경험 읽기를 하지 않는다 (불필요한 판단 없음). 서버 사는 집 수 기준. 처음 한 번만 로그
     const eco = snap.json.economy ?? {};
     if ((Number(eco.residentialHomes ?? eco.homes) || 0) > 0) {
       if (!this.stats.goalDone++) this.log('Shadow: 이미 집을 마련함 (목표 완료) → 모델 판단 없이 규칙 생활');
+      this.goalDoneAt = this.now();
       return null;
     }
     const props = await this.api('GET', '/api/v1/properties');
@@ -423,7 +454,7 @@ export class ShadowObserver {
     }
     // 끊긴 동안은 첫 실패 한 번만 기록 (이후 판단은 위에서 건너뜀). 연결 사실(상태 · 복구 뒤 첫 판단)을 기록에 붙인다
     record.link = this.link.takeRecord(record.ai.code);
-    record.experience = experienceRecordOf({ ...exp, downSince: record.link.resumed ? this.link.lastDownSince : null, downMs: record.link.resumed ? record.link.downMs : null, now: this.now() });
+    record.experience = experienceRecordOf({ ...exp, blocked: input.experienceBlocks, downSince: record.link.resumed ? this.link.lastDownSince : null, downMs: record.link.resumed ? record.link.downMs : null, now: this.now() });
     this.lastCheck ={ worldStateVersion: input.worldStateVersion, ledgerVersion: input.ledgerVersion };
     const res = await this.api('POST', '/api/v1/agent/decide', decideBodyOf(record, rule));
     if (res?.ok) this.stats.recorded++;

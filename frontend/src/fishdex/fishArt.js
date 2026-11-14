@@ -4,6 +4,7 @@
 //  React 없이 SVG 문자열을 만든다 (필드 낚시 HUD 는 DOM 문자열, 도감 · 가방은 같은 값을 React 로 그림).
 import { familyOf, fishFront, fishSilhouette } from './fishSilhouette.js';
 import { GRADE_COLOR, GRADE_LABEL, SIZE_LABEL } from './fishDexView.js';
+import { fishPhotoUrl } from './fishPhoto.js';
 
 export const FISH_VIEWS = [{ id: 'side', label: '옆모습' }, { id: 'front', label: '앞모습' }];
 
@@ -155,9 +156,12 @@ export function catchCardHtml(caught, total = 0) {
   const grade = gradeOf(caught);
   const size = SIZE_LABEL[caught.sizeClass] || '';
   const price = Number.isFinite(caught.salePrice) ? `${caught.salePrice.toLocaleString()}냥` : '';
+  const photo = fishPhotoUrl(caught.speciesCode ?? caught.code);
+  const fallback = fishSvg(caught, `catch-${total}`);
+  const picture = photo ? `<img data-catch-photo src="${esc(photo)}" alt="${esc(caught.name || '물고기')}" decoding="async"><span data-catch-fallback hidden>${fallback}</span>` : fallback;
   return `<div class="fish-catch-card${grade === 'S' || grade === 'S+' ? ' rare' : ''}">`
     + (grade ? `<span class="fish-catch-grade" style="background:${GRADE_COLOR[grade]}">${esc(grade)} · ${esc(GRADE_LABEL[grade])}</span>` : '')
-    + `<div class="fish-catch-pic">${fishSvg(caught, `catch-${total}`)}</div>`
+    + `<div class="fish-catch-pic">${picture}</div>`
     + `<strong>${esc(caught.name)}</strong>`
     + `<small>${esc(caught.lengthCm)}cm${size ? ` · ${esc(size)}` : ''}${price ? ` · ${esc(price)}` : ''}</small>`
     + (total > 0 ? `<em>이번 낚시 ${total + 1}마리째</em>` : '')

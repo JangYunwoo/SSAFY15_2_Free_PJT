@@ -13,6 +13,14 @@ class PokerServiceTest {
     final PokerService service=new PokerService(island);
     PlayerPrincipal player(){return new PlayerPrincipal(UUID.randomUUID(),UUID.randomUUID(),"주민");}
     PokerTable create(PlayerPrincipal p){when(island.atPokerCasino(p.accountId())).thenReturn(true);service.create(p,"친구 포커");return service.rooms.values().iterator().next();}
+    @Test void unsupportedCurrencyIsRejectedWithoutChangingRoom(){
+        var host=player();when(island.atPokerCasino(host.accountId())).thenReturn(true);
+        assertThatThrownBy(()->service.create(host,"방",false,3,200,"GEMS")).isInstanceOf(IllegalArgumentException.class);
+        assertThat(service.rooms).isEmpty();
+        var table=create(host);
+        assertThatThrownBy(()->service.settings(host,table.id,"방",3,200,"GEMS")).isInstanceOf(IllegalArgumentException.class);
+        assertThat(table.currency).isEqualTo("COIN");assertThat(table.nextSettings).isNull();
+    }
     @Test void onlyCasinoResidentsCanCreateOrJoinAndOnlyMembersCanRead(){
         var a=player();assertThatThrownBy(()->service.create(a,"방")).isInstanceOf(ApiProblem.class);
         var t=create(a);var b=player();assertThatThrownBy(()->service.join(b,t.id)).isInstanceOf(ApiProblem.class);
@@ -33,7 +41,7 @@ class PokerServiceTest {
     }
     @Test void retiredSoloModeCannotCreateARoomOrMembership(){
         var a=player();when(island.atPokerCasino(a.accountId())).thenReturn(true);
-        assertThatThrownBy(()->service.create(a,"",true)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("AI 모드는 종료");
+        assertThatThrownBy(()->service.create(a,"",true)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("바로 시작 모드는 종료");
         assertThat(service.rooms).isEmpty();assertThat(service.membership).isEmpty();
     }
     @Test void abandonedWaitingRoomIsClosed(){

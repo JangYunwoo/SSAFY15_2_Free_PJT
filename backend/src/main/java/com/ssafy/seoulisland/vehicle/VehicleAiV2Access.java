@@ -26,16 +26,18 @@ public class VehicleAiV2Access {
 
     private final boolean enabled;
     private final Set<UUID> allowed;
+    private final boolean publicEnabled;
 
     public VehicleAiV2Access(VehicleAiV2Properties properties) {
         this.enabled = properties.enabled();
         this.allowed = properties.allowedPlayerIds();
+        this.publicEnabled=properties.publicEnabled();
         // 누구인지는 남기지 않는다. 켜졌는데 아무도 없으면 운영자가 알 수 있게 수만 남긴다
         log.info("event=vehicle_ai_v2_config enabled={} allowedPlayers={}", enabled, allowed.size());
     }
 
-    /** 이 플레이어가 새 두 모드를 쓸 수 있는가. 꺼졌거나 목록이 비었으면 아무도 못 쓴다 */
+    /** Master switch plus explicit public access or exact UUID allowlist. */
     public boolean allows(UUID playerId) {
-        return enabled && playerId != null && allowed.contains(playerId);
+        return enabled && playerId != null && (publicEnabled || allowed.contains(playerId));
     }
 }

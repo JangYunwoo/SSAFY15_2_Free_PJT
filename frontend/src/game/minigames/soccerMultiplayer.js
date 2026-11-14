@@ -16,7 +16,7 @@ const node = (tag, text = '', className = '') => { const el = document.createEle
 const TEAM_KEY = { B: 'miniSoccerMultiTeamBlue', R: 'miniSoccerMultiTeamRed' }, ROLE_KEY = { fw: 'miniSoccerMultiRoleFw', df: 'miniSoccerMultiRoleDf', gk: 'miniSoccerMultiRoleGk' };
 const TEAM = (team) => i18n.t(TEAM_KEY[team]), ROLE = (role) => i18n.t(ROLE_KEY[role]);
 export class SoccerMultiplayerGame extends SoccerGame {
-  static meta = { ...SoccerGame.meta, id: 'soccermulti', title: '3:3 멀티 축구', duration: 0, hint: 'WASD 이동 · Shift 달리기 · Space 슛 · E 패스 · Q 태클 · 90초 · 빈자리는 AI' };
+  static meta = { ...SoccerGame.meta, id: 'soccermulti', title: '3:3 멀티 축구', duration: 0, hint: 'WASD 이동 · Shift 달리기 · Space 슛 · E 패스 · Q 태클 · 90초 · 빈자리는 친구' };
   build() { super.build(); this.remoteActors = new Map(); this.labels = node('div', '', 'soccer-player-labels'); this.chat = new SoccerChat(text => this.client?.chat(text), { label: i18n.t('miniSoccerChatLabel'), mode: (room, me) => soccerChatMode(room, me, this.status === 'online'), passKeyUp: true, onFocus: () => this.cancelInput(), onDone: () => document.getElementById('view')?.focus({ preventScroll: true }) }); this.chat.root.classList.add('soccer-chat'); }
   /** 채팅 입력 중이면 이동 · 슛 키를 경기에 보내지 않는다 */
   get typing() { return !!this.chat?.input && typeof document !== 'undefined' && document.activeElement === this.chat.input; }

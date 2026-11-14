@@ -428,7 +428,7 @@ test('실행기: 친구 신청은 한 번 확인에 한 명 · 429 는 다음 �
 });
 
 test('실행기: 쓰기가 막힌 동안 · lease 만료 뒤에는 새 행동을 고르지 않고, 장소 보고는 1분 보고로 합친다', () => {
-  assert.match(RUNNER, /available: \(\) => this\.online && !this\.leaseLost && !this\.routine\.atHome\(\)\s*&& !this\.gate\.writeBlocked\(\) && this\.lease\.usable\(\)/);
+  assert.match(RUNNER, /available: \(\) => this\.online && !this\.leaseLost && !this\.routine\.atHome\(\)\s*&& !this\.riding && !this\.interactions\?\.blockedInteraction && !this\.stairs\?\.blocked && !this\.gate\.writeBlocked\(\) && this\.lease\.usable\(\)/);
   const beat = RUNNER.slice(RUNNER.indexOf('  placeBeat() {'), RUNNER.indexOf('  vehicleUsed() {'));
   assert.match(beat, /if \(this\.gate\.writeBlocked\(\)\) \{ this\.httpStats\.coalesced/);
 });

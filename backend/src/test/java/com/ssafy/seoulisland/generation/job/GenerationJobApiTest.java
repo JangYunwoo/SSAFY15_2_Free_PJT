@@ -179,7 +179,7 @@ class GenerationJobApiTest {
         String session = api().newSession();
         String front = uploadClean(session, 70, 70);
 
-        Res created = api().send("POST", "/api/v1/generation-jobs", Map.of(
+        Res created = com.ssafy.seoulisland.support.GenerationFixtures.submit(api(), Map.of(
                 "vehicleTemplateCode", "seoul-car",
                 "inputs", List.of(input(front, "FRONT")),
                 // 아래는 서버가 정하는 값. 보내도 무시돼야 한다.
@@ -202,7 +202,7 @@ class GenerationJobApiTest {
         String session = api().newSession();
         String front = uploadClean(session, 50, 50);
 
-        Res created = api().send("POST", "/api/v1/generation-jobs", Map.of(
+        Res created = com.ssafy.seoulisland.support.GenerationFixtures.submit(api(), Map.of(
                 "vehicleTemplateCode", "없는-템플릿",
                 "inputs", List.of(input(front, "FRONT"))), session);
 
@@ -360,7 +360,7 @@ class GenerationJobApiTest {
     // --- 도우미 -------------------------------------------------------------
 
     private Res createJob(String session, List<Map<String, Object>> inputs) {
-        return api().send("POST", "/api/v1/generation-jobs", Map.of("inputs", inputs), session);
+        return com.ssafy.seoulisland.support.GenerationFixtures.submit(api(), Map.of("inputs", inputs), session);
     }
 
     private static Map<String, Object> input(String fileId, String viewRole) {

@@ -43,7 +43,7 @@ import { assistProfileFor, buildSetup, classCarIds, classCatalog, classOfTier, f
  * 차는 티어(실버 카트 · 골드 세단 · 플래티넘 스포츠카 · 다이아 F1)를 먼저 고르고 그 티어 차 중에서(2a). 맵은 몬차 · 랜덤 맵(시드) · 오늘의 서킷(3a), 서울 코스는 3b.
  * 차고(2b): 외형(기본 색 · 내가 그린 차의 색 · 무늬) + 스탯 200 분배(추천대로 · 직접 조정, 티어 × 차마다 저장 — 회원은 서버에도, 4a).
  * 기록(4a): 회원의 AI 레이스는 출발 티켓 → 결과(구간 시각 · 순위)를 서버에 낸다. 연습 · 풀 밖 랜덤 시드는 기록하지 않는다.
- * 랭크(4b): 랭크전은 내 랭크 티어 차로, 맵 · 3랩 · AI 7대는 서버가 정한다(티켓을 먼저 받고 그 맵을 불러옴). 순위 · RP 는 서버 응답으로 보여 준다.
+ * 랭크(4b): 랭크전은 내 랭크 티어 차로, 맵 · 3랩 · 친구 7명는 서버가 정한다(티켓을 먼저 받고 그 맵을 불러옴). 순위 · RP 는 서버 응답으로 보여 준다.
  * 랭킹 화면: 티어 RP 순위 · 맵 최고 랩 (전체 · 친구 · 나).
  * 멀티(5단계, 회원): 방 목록 · 방 만들기(랭크방 = 내 티어, 아케이드방 = 모든 티어 · 아이템 · AI 채우기) · 코드로 참가 → 대기실 →
  * 방장 출발 → 모두 불러오면 서버 시계로 초록불 → 결과는 서버 판정(순위 · RP).
@@ -147,7 +147,7 @@ type Scope = 'all' | 'friends' | 'me';
 type Screen = 'home' | 'mode' | 'class' | 'car' | 'design' | 'map' | 'settings' | 'loading' | 'race' | 'result' | 'garage' | 'ranking' | 'multi' | 'lobby' | 'rewards';
 
 /** 방 만들기 고른 것. */
-/** aiCount: 빈자리 AI 수 (-1 = 정원까지 다) */
+/** aiCount: 친구 자동 초대 수 (-1 = 정원까지 다) */
 interface RoomDraft { kind: 'RANKED' | 'ARCADE'; capacity: number; laps: number; aiFill: boolean; aiCount: number; map: 'server' | 'pick' }
 
 /** 차고에서 고른 그린 차: 색 · 무늬와 옆모습 수치 (추천 분배). */
@@ -610,9 +610,9 @@ export class RacingCenter {
         return this.homeBody();
       case 'mode':
         return `<div class="rc-modes">
-            ${card('mode:race', '🏁 기본 레이스', '클래스 · 차 · 맵을 골라 AI와 레이스 · 기록과 경험치', s.mode === 'race' ? 'selected' : '')}
+            ${card('mode:race', '🏁 기본 레이스', '클래스 · 차 · 맵을 골라 친구들과 레이스 · 기록과 경험치', s.mode === 'race' ? 'selected' : '')}
             ${card('mode:arcade', '🎮 아케이드', '모든 클래스 · 공격 아이템 · 수리 · 완주 경험치', s.mode === 'arcade' ? 'selected' : '')}
-          </div><p class="rc-note">완주하면 레이싱 경험치 (AI 순위 점수 · 아케이드 완주 3점, 혼자 하기는 하루 60점까지). 레벨이 오르면 더 빠른 클래스가 열려요.</p>${s.mode === 'arcade' ? '<p class="rc-note">코너를 빠져나온 직선에 아이템 상자 줄 (약 8초마다). E로 사용, 빈손일 때 Shift로 펑크 수리. 미사일 · 스파이크 · 박격포를 피하세요.</p>' : ''}${next(this.flow === 'unified' ? 'class' : 'car')}`;
+          </div><p class="rc-note">완주하면 레이싱 경험치 (순위 점수 · 아케이드 완주 3점, 혼자 하기는 하루 60점까지). 레벨이 오르면 더 빠른 클래스가 열려요.</p>${s.mode === 'arcade' ? '<p class="rc-note">코너를 빠져나온 직선에 아이템 상자 줄 (약 8초마다). E로 사용, 빈손일 때 Shift로 펑크 수리. 미사일 · 스파이크 · 박격포를 피하세요.</p>' : ''}${next(this.flow === 'unified' ? 'class' : 'car')}`;
       case 'class':
         return this.classBody();
       case 'design':
@@ -669,7 +669,7 @@ export class RacingCenter {
   private mapFocus(): string {
     const s = this.selection;
     const t = findTier(s.tier);
-    if (s.mode === 'ranked' && s.rankedMap !== 'pick') return `<aside class="rc-map-focus rc-map-plain" aria-live="polite"><div><small>${esc(t.name)} 랭크전</small><h2>🎲 서버가 고름</h2><p>실제 맵 · 시드 풀에서 · AI 7대</p></div></aside>`;
+    if (s.mode === 'ranked' && s.rankedMap !== 'pick') return `<aside class="rc-map-focus rc-map-plain" aria-live="polite"><div><small>${esc(t.name)} 랭크전</small><h2>🎲 서버가 고름</h2><p>실제 맵 · 시드 풀에서 · 친구 7명</p></div></aside>`;
     if (s.map !== 'track') {
       const [lo, hi] = TRACK_RULES[s.tier].km;
       return `<aside class="rc-map-focus rc-map-plain" aria-live="polite"><div><small>${s.map === 'random' ? `시드 ${s.seed}` : kstDate()}</small><h2>${s.map === 'random' ? '🎲 랜덤 맵' : '📅 오늘의 서킷'}</h2>
@@ -708,7 +708,7 @@ export class RacingCenter {
   private raceSettings(): string {
     const s = this.selection;
     return `${s.mode === 'race' || s.mode === 'arcade'
-            ? `<h2>상대 수</h2><div class="rc-chips">${AI_OPTIONS.filter((n) => n > 0).map((n) => chip(`ai:${n}`, `AI ${n}대`, n === s.ai)).join('')}</div>
+            ? `<h2>상대 수</h2><div class="rc-chips">${AI_OPTIONS.filter((n) => n > 0).map((n) => chip(`ai:${n}`, `친구 ${n}명`, n === s.ai)).join('')}</div>
                <h2>랩 수</h2><div class="rc-chips">${LAP_OPTIONS.map((n) => chip(`laps:${n}`, `${n}랩`, n === s.laps)).join('')}</div>`
             : ''}
           ${findTier(s.tier).assistOptional && s.mode !== 'ranked' ? `<h2>주행 보조 (기본 · 아케이드)</h2><div class="rc-chips">${DIAMOND_ASSISTS.map((a) => chip(`assist:${a.id}`, a.name, a.id === s.diamondAssist)).join('')}</div>` : ''}
@@ -828,7 +828,7 @@ export class RacingCenter {
     const maps = s.mode === 'ranked'
       ? `<h2>랩 수</h2><div class="rc-chips">${LAP_OPTIONS.map((n) => chip(`laps:${n}`, `${n}랩`, n === s.laps)).join('')}</div>
         <div class="rc-tabs">${chip('rmap:server', '🎲 서버가 고름', !pickRanked)}${chip(`rpick:${pickRanked ? s.trackId : offeredTracks(s.tier)[0].id}`, '🏝️ 코스 고르기', pickRanked)}</div>
-        ${pickRanked ? this.courseCards('rpick', true) : '<p class="rc-note">실제 맵 · 시드 풀에서 서버가 골라요 · AI 7대.</p>'}`
+        ${pickRanked ? this.courseCards('rpick', true) : '<p class="rc-note">실제 맵 · 시드 풀에서 서버가 골라요 · 친구 7명.</p>'}`
       : this.mapChoices();
     return `${this.raceSettings()}${maps}${this.mapFocus()}
       <button type="button" class="rc-start" data-act="start">출발 ▶ <small>Enter</small></button>`;
@@ -868,7 +868,7 @@ export class RacingCenter {
     const err = this.multi.error ? `<p class="rc-note rc-record">${esc(this.multi.error)}</p>` : '';
     const j = this.joining;
     if (j) {
-      return `${err}<div class="rc-grid">${card('', `${j.kind === 'RANKED' ? '🎖️' : '🤝'} ${esc(j.name)}`, `${mapName(j.tier as TierId, j.mapId)} · ${j.laps}랩 · ${j.capacity}명${j.aiFill ? ' · 빈자리 AI' : ''}`, 'selected')}</div>
+      return `${err}<div class="rc-grid">${card('', `${j.kind === 'RANKED' ? '🎖️' : '🤝'} ${esc(j.name)}`, `${mapName(j.tier as TierId, j.mapId)} · ${j.laps}랩 · ${j.capacity}명${j.aiFill ? ' · 친구 자동 초대' : ''}`, 'selected')}</div>
         <p class="rc-note">맵 · 랩은 방장이 정했어요. 차 · 디자인 · 스탯은 참가할 때 잠겨요.</p>
         <button type="button" class="rc-start" data-act="mjoin-go">참가 ▶ <small>Enter</small></button>`;
     }
@@ -879,9 +879,9 @@ export class RacingCenter {
           ${offeredTracks(s.tier).map((t) => trackCard(t, s.tier, d.map === 'pick' && s.map === 'track' && t.id === s.trackId)).join('')}
           ${ranked ? '' : card('map:daily', '📅 오늘의 서킷', `${kstDate()} · ${findTier(s.tier).name}`, d.map === 'pick' && s.map === 'daily' ? 'selected' : '')}</div>`;
     return `${err}${maps}
-      <h2>방 설정</h2><p class="rc-note">${ranked ? '🎖️ 랭크방 · 같은 클래스만 · AI 없음 · 사람 4명 이상 · 순위로 RP · 경험치' : '🎮 아케이드방 · 모든 클래스 · 아이템 · 경험치 · RP 없음'}</p>
+      <h2>방 설정</h2><p class="rc-note">${ranked ? '🎖️ 랭크방 · 같은 클래스만 · 자동 초대 없이 4명 이상 · 순위로 RP · 경험치' : '🎮 아케이드방 · 모든 클래스 · 아이템 · 경험치 · RP 없음'}</p>
       <div class="rc-chips">${CAPACITY_OPTIONS.filter((n) => !ranked || n >= 4).map((n) => chip(`mcap:${n}`, `${n}명`, n === d.capacity)).join('')}</div>
-      <div class="rc-chips">${LAP_OPTIONS.map((n) => chip(`mlaps:${n}`, `${n}랩`, n === d.laps)).join('')}${ranked ? '' : chip('mai', '🤖 빈자리 AI', d.aiFill)}</div>${ranked ? '' : this.aiCountChips()}
+      <div class="rc-chips">${LAP_OPTIONS.map((n) => chip(`mlaps:${n}`, `${n}랩`, n === d.laps)).join('')}${ranked ? '' : chip('mai', '친구 초대하기', d.aiFill)}</div>${ranked ? '' : this.aiCountChips()}
       <button type="button" class="rc-start" data-act="mcreate">방 만들기 ▶ <small>Enter</small></button>`;
   }
 
@@ -993,7 +993,7 @@ export class RacingCenter {
     if (!this.member()) return card('', '🎖️ 랭크전', '로그인하면 할 수 있어요 · 카트에서 시작해 F1 까지', 'rc-ranked disabled');
     const mine = this.profile?.tier;
     const ladder = TIERS.map((t) => `<i class="${t.id === mine ? 'on' : ''}">${t.name}</i>`).join('<b>›</b>');
-    const sub = mine ? `${findTier(mine).name} · AI 7대 · 3랩 · 맵은 서버가 · 순위로 RP` : '랭크 정보를 불러오는 중…';
+    const sub = mine ? `${findTier(mine).name} · 친구 7명 · 3랩 · 맵은 서버가 · 순위로 RP` : '랭크 정보를 불러오는 중…';
     return `<button type="button" class="rc-card rc-ranked ${!mine ? 'disabled' : s.mode === 'ranked' ? 'selected' : ''}" ${mine ? 'data-act="mode:ranked"' : 'disabled'}>
       <strong>🎖️ 랭크전</strong><span>${sub}</span><span class="rc-ladder">${ladder}</span></button>`;
   }
@@ -1609,7 +1609,7 @@ export class RacingCenter {
       ${c.rewards?.length ? `<p class="rc-note rc-record">🎁 승급 보상: ${c.rewards.map(esc).join(' · ')} — 보상함에서 확인</p>` : ''}
       ${xpLine(res.xp)}
       <ol class="rc-standings">${rows}</ol>
-      <p class="rc-note">순위는 서버 AI 기록과 내 완주 시간으로 정해요 (화면 속 AI 와 조금 다를 수 있어요).</p>
+      <p class="rc-note">순위는 참가자들의 경기 기록과 내 완주 시간으로 정해요.</p>
       <div class="rc-actions"><button type="button" class="rc-start" data-act="again">다음 랭크전</button><button type="button" class="rc-secondary" data-act="home">홈으로</button></div>`;
   }
 
@@ -1717,13 +1717,13 @@ export class RacingCenter {
     };
   }
 
-  /** 빈자리 AI 수 (빈자리 AI 를 켰을 때): 빈자리 전부 · 1 ~ 정원-1 대. 빈자리 AI = 쉬는 에이전트 (모자라면 이름만 있는 AI) */
+  /** 친구 자동 초대 수 (친구 자동 초대 를 켰을 때): 빈자리 전부 · 1 ~ 정원-1 대. 친구 자동 초대 = 쉬는 에이전트 (모자라면 이름만 있는 AI) */
   private aiCountChips(): string {
     const d = this.multi.draft;
     if (d.kind === 'RANKED' || !d.aiFill) return '';
     const counts = Array.from({ length: Math.max(0, d.capacity - 1) }, (_, i) => i + 1);
     const current = d.aiCount >= 0 ? Math.min(d.aiCount, d.capacity - 1) : -1;
-    return `<div class="rc-chips">${chip('maicount:-1', '빈자리 전부', current < 0)}${counts.map((n) => chip(`maicount:${n}`, `AI ${n}대`, n === current)).join('')}</div>`;
+    return `<div class="rc-chips">${chip('maicount:-1', '빈자리 전부', current < 0)}${counts.map((n) => chip(`maicount:${n}`, `친구 ${n}명`, n === current)).join('')}</div>`;
   }
 
   private createBody(): Record<string, unknown> {
@@ -1813,7 +1813,7 @@ export class RacingCenter {
     const rankTier = this.profile?.tier;
     const list = m.rooms === null ? '<p class="rc-loading">방 목록을 불러오는 중…</p>'
       : m.rooms.length ? `<div class="rc-grid">${m.rooms.map((r) => card(`mjoin:${r.id}`, `${r.kind === 'RANKED' ? '🎖️' : '🎮'} ${esc(r.name)}`,
-          `${mapName(r.tier as TierId, r.mapId)} · ${r.laps}랩 · ${r.players as unknown as number}/${r.capacity}명${r.aiFill ? ' · 빈자리 AI' : ''}`,
+          `${mapName(r.tier as TierId, r.mapId)} · ${r.laps}랩 · ${r.players as unknown as number}/${r.capacity}명${r.aiFill ? ' · 친구 자동 초대' : ''}`,
           r.kind === 'RANKED' && r.tier !== rankTier ? 'disabled' : '')).join('')}</div>`
       : '<p class="rc-note">이 티어에 열린 방이 없어요. 방을 만들어 보세요.</p>';
     const s = this.selection;
@@ -1822,7 +1822,7 @@ export class RacingCenter {
       return `${m.error ? `<p class="rc-note rc-record">${esc(m.error)}</p>` : ''}
         <h2>모드</h2><div class="rc-modes">
           ${card(rankTier ? 'mnew:RANKED' : '', '🎖️ 랭크 멀티', rankTier ? `${findTier(rankTier).name} · 사람 순위로 RP · 완주 경험치` : '랭크 정보를 불러오는 중…', rankTier ? '' : 'disabled')}
-          ${card('mnew:ARCADE', '🎮 아케이드 멀티', '모든 클래스 · 아이템 · 빈자리 AI · 완주 경험치')}
+          ${card('mnew:ARCADE', '🎮 아케이드 멀티', '모든 클래스 · 아이템 · 친구 자동 초대 · 완주 경험치')}
         </div>
         <h2>방 목록</h2><div class="rc-chips">${TIERS.map((t) => chip(`mtier:${t.id}`, `<i class="rc-swatch" style="background:${t.color}"></i>${t.name}`, t.id === m.tier)).join('')}<button type="button" class="rc-chip" data-act="mrefresh">↻ 새로 고침</button></div>
         ${list}
@@ -1837,7 +1837,7 @@ export class RacingCenter {
       <h2>방 만들기</h2><div class="rc-chips">${chip('mkind:RANKED', '🎖️ 랭크', ranked, '사람 순위로 RP · 경험치')}${chip('mkind:ARCADE', '🎮 아케이드', !ranked, '모든 클래스 · 아이템 · 경험치')}</div>
       <p class="rc-note">${ranked ? `랭크 멀티: ${rankTier ? findTier(rankTier).name : '내 티어'} · 맵은 서버가 · 사람 4명 이상` : `아케이드 멀티: ${findTier(m.tier).name} · 아이템 · 기록과 완주 경험치`}</p>
       <h2>정원</h2><div class="rc-chips">${CAPACITY_OPTIONS.filter((n) => !ranked || n >= 4).map((n) => chip(`mcap:${n}`, `${n}명`, n === d.capacity)).join('')}</div>
-      ${ranked ? '' : `<h2>랩 · 맵</h2><div class="rc-chips">${LAP_OPTIONS.map((n) => chip(`mlaps:${n}`, `${n}랩`, n === d.laps)).join('')}${chip('mai', '🤖 빈자리 AI', d.aiFill)}</div>${this.aiCountChips()}
+      ${ranked ? '' : `<h2>랩 · 맵</h2><div class="rc-chips">${LAP_OPTIONS.map((n) => chip(`mlaps:${n}`, `${n}랩`, n === d.laps)).join('')}${chip('mai', '친구 초대하기', d.aiFill)}</div>${this.aiCountChips()}
         <div class="rc-chips">${chip('mmap:server', '🎲 서버가 고름', d.map === 'server')}${chip('mmap:pick', pickNote, d.map === 'pick')}</div>`}
       <p class="rc-note">내 차: ${findTier(ranked ? rankTier ?? s.tier : m.tier).name} 차 · 대기실에서 모두 고를 수 있어요.</p>
       <button type="button" class="rc-start" data-act="mcreate">방 만들기 ▶</button>`;
@@ -1850,13 +1850,13 @@ export class RacingCenter {
     const host = r.host === r.me;
     const humans = r.players.filter((p) => !p.ai);
     const canStart = humans.length >= r.minPlayers && humans.every((p) => p.ready || p.id === r.host);
-    const rows = r.players.map((p) => `<li class="${p.id === r.me ? 'me' : ''}"><b>${p.slot + 1}</b> ${p.ai ? '🤖 ' : ''}${esc(p.nickname)}${p.id === r.host ? ' 👑' : ''}
-      <span>${p.carId ? esc(findCar(p.carId).spec.model) : '차 선택 중'} · ${p.ai ? 'AI' : p.id === r.host ? '방장' : p.ready ? '✅ 준비' : '대기'}${p.connected ? '' : ' · 연결 끊김'}</span></li>`).join('');
+    const rows = r.players.map((p) => `<li class="${p.id === r.me ? 'me' : ''}"><b>${p.slot + 1}</b> ${esc(p.nickname)}${p.id === r.host ? ' 👑' : ''}
+      <span>${p.carId ? esc(findCar(p.carId).spec.model) : '차 선택 중'} · ${p.ai ? '준비 완료' : p.id === r.host ? '방장' : p.ready ? '✅ 준비' : '대기'}${p.connected ? '' : ' · 연결 끊김'}</span></li>`).join('');
     const hint = humans.length < r.minPlayers ? `${r.minPlayers}명 이상 모여야 출발해요. 코드를 친구에게 알려 주세요.`
       : host ? (canStart ? '모두 준비됐어요.' : '모두 준비하면 출발할 수 있어요.') : '방장이 출발시키면 시작해요.';
     return `${this.multi.error ? `<p class="rc-note rc-record">${esc(this.multi.error)}</p>` : ''}
       <p class="rc-lead">${r.kind === 'RANKED' ? '🎖️ 랭크 멀티' : '🎮 아케이드 멀티'} · ${esc(r.name)}</p>
-      <div class="rc-rank"><strong>코드 <span class="rc-room-code">${esc(r.code)}</span></strong><button type="button" class="rc-chip rc-copy" data-act="lcopy">${this.copied && Date.now() - this.copied.at < 2500 ? (this.copied.ok ? '✅ 복사됨 — 친구에게 붙여 넣기' : '복사가 막혔어요 — 코드를 직접 알려 주세요') : '📋 코드 복사'}</button><span>${findTier(r.tier as TierId).name} · ${mapName(r.tier as TierId, r.mapId)} · ${r.laps}랩 · ${humans.length}/${r.capacity}명${r.aiFill ? ' · 빈자리 AI' : ''}</span></div>
+      <div class="rc-rank"><strong>코드 <span class="rc-room-code">${esc(r.code)}</span></strong><button type="button" class="rc-chip rc-copy" data-act="lcopy">${this.copied && Date.now() - this.copied.at < 2500 ? (this.copied.ok ? '✅ 복사됨 — 친구에게 붙여 넣기' : '복사가 막혔어요 — 코드를 직접 알려 주세요') : '📋 코드 복사'}</button><span>${findTier(r.tier as TierId).name} · ${mapName(r.tier as TierId, r.mapId)} · ${r.laps}랩 · ${humans.length}/${r.capacity}명${r.aiFill ? ' · 친구 자동 초대' : ''}</span></div>
       ${this.lobbyMapPreview(r.tier as TierId, r.mapId)}
       <ol class="rc-standings">${rows}</ol>
       <h2>내 차량 고르기</h2><div class="rc-chips">${tierCars(r.tier as TierId).map((c) => chip(`lcar:${c.id}`, esc(`${c.spec.brand} ${c.spec.model}`), c.id === me?.carId)).join('')}</div>

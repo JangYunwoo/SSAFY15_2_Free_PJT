@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { Merger } from '../src/game/city.js';
 import { b63Building, mokdongApts } from '../src/game/landmarkDetails.js';
+import { WORLD_CURVE } from '../src/game/toon.js';
 
 function build(builder,indexed){
   const M=new Merger({indexed}),labels=[];
@@ -24,6 +25,28 @@ function validate(g,budget){
   g.computeBoundingBox();assert(g.boundingBox.min.y>=-.01,'no submerged facade');
 }
 for(const indexed of [false,true]){
+  test(`63 Building wall never hides its windows under world curvature, indexed=${indexed}`,()=>{
+    const {geometry:source}=build(b63Building,indexed);
+    for(const [x,z] of [[0,25],[25,0]]){
+      const camera=new THREE.PerspectiveCamera(45,1,.1,200);
+      camera.position.set(x,22,z);camera.lookAt(0,0,0);camera.updateMatrixWorld();
+      const g=source.index?source.toNonIndexed():source.clone(),p=g.attributes.position,lit=g.attributes.lit;
+      const v=new THREE.Vector3();
+      for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(camera.matrixWorldInverse);v.y-=v.z*v.z*WORLD_CURVE;p.setXYZ(i,v.x,v.y,v.z);}
+      g.computeBoundingSphere();const mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial());mesh.updateMatrixWorld();
+      const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),normal=new THREE.Vector3(),center=new THREE.Vector3(),ray=new THREE.Raycaster();
+      let windows=0;
+      for(let i=0;i<p.count;i+=3){
+        if(!lit.getX(i))continue;
+        a.fromBufferAttribute(p,i);b.fromBufferAttribute(p,i+1);c.fromBufferAttribute(p,i+2);center.copy(a).add(b).add(c).divideScalar(3);
+        normal.crossVectors(b.clone().sub(a),c.clone().sub(a));if(normal.dot(center)>=0)continue;
+        ray.set(new THREE.Vector3(),center.clone().normalize());const hit=ray.intersectObject(mesh)[0];
+        assert(hit&&lit.getX(hit.face.a)>0,`window at ${x},${z} must not be hidden by the wall`);windows++;
+      }
+      assert(windows>300);g.dispose();mesh.material.dispose();
+    }
+    source.dispose();
+  });
   test(`63 Building narrows upward with intact night windows, indexed=${indexed}`,()=>{
     const {geometry:g,labels}=build(b63Building,indexed);validate(g,4500);assert.equal(labels.length,0);
     const p=g.attributes.position;

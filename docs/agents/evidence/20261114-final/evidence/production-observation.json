@@ -1,0 +1,300 @@
+{
+  "schema": "agent-presentation-observation-v1",
+  "sampling": "retrospective-selected-at-window",
+  "window": {
+    "from_at": "2026-11-14T00:04:25.58551+00:00",
+    "to_at": "2026-11-14T00:14:25.58551+00:00"
+  },
+  "targets": [
+    {
+      "id": "25964b26-6f15-4dcd-8a58-181791b5e00e",
+      "nickname": "세연",
+      "login_id": "agente30629857ada",
+      "enabled": true
+    },
+    {
+      "id": "05335054-6ac0-4bea-8fe0-8c0b7ca38ab0",
+      "nickname": "신일",
+      "login_id": "agentddf5b910de62",
+      "enabled": true
+    },
+    {
+      "id": "c5e4aaf7-c7c6-4a7a-95e3-65be9bd6add7",
+      "nickname": "진우",
+      "login_id": "agentfae1bb57315c",
+      "enabled": true
+    }
+  ],
+  "actions": [
+    {
+      "player_id": "05335054-6ac0-4bea-8fe0-8c0b7ca38ab0",
+      "activity": "battle",
+      "source": "rule",
+      "status": "FAILED",
+      "samples": 1,
+      "mean_done_seconds": null,
+      "first_started_at": "2026-11-14T00:12:57.532161+00:00",
+      "last_finished_at": "2026-11-14T00:13:10.757143+00:00"
+    },
+    {
+      "player_id": "05335054-6ac0-4bea-8fe0-8c0b7ca38ab0",
+      "activity": "explore",
+      "source": "rule",
+      "status": "DONE",
+      "samples": 17,
+      "mean_done_seconds": 16.9,
+      "first_started_at": "2026-11-14T00:05:19.141995+00:00",
+      "last_finished_at": "2026-11-14T00:14:20.149035+00:00"
+    },
+    {
+      "player_id": "05335054-6ac0-4bea-8fe0-8c0b7ca38ab0",
+      "activity": "home_buy",
+      "source": "rule",
+      "status": "FAILED",
+      "samples": 1,
+      "mean_done_seconds": null,
+      "first_started_at": "2026-11-14T00:14:03.49054+00:00",
+      "last_finished_at": "2026-11-14T00:14:03.514528+00:00"
+    },
+    {
+      "player_id": "25964b26-6f15-4dcd-8a58-181791b5e00e",
+      "activity": "explore",
+      "source": "rule",
+      "status": "CANCELLED",
+      "samples": 1,
+      "mean_done_seconds": null,
+      "first_started_at": "2026-11-14T00:09:32.555152+00:00",
+      "last_finished_at": "2026-11-14T00:09:47.235695+00:00"
+    },
+    {
+      "player_id": "25964b26-6f15-4dcd-8a58-181791b5e00e",
+      "activity": "explore",
+      "source": "rule",
+      "status": "DONE",
+      "samples": 12,
+      "mean_done_seconds": 21.42,
+      "first_started_at": "2026-11-14T00:04:49.680198+00:00",
+      "last_finished_at": "2026-11-14T00:14:01.457884+00:00"
+    },
+    {
+      "player_id": "25964b26-6f15-4dcd-8a58-181791b5e00e",
+      "activity": "story",
+      "source": "quest",
+      "status": "DONE",
+      "samples": 1,
+      "mean_done_seconds": 57.01,
+      "first_started_at": "2026-11-14T00:09:47.271043+00:00",
+      "last_finished_at": "2026-11-14T00:10:44.280005+00:00"
+    },
+    {
+      "player_id": "c5e4aaf7-c7c6-4a7a-95e3-65be9bd6add7",
+      "activity": "explore",
+      "source": "rule",
+      "status": "DONE",
+      "samples": 17,
+      "mean_done_seconds": 18.95,
+      "first_started_at": "2026-11-14T00:04:31.063653+00:00",
+      "last_finished_at": "2026-11-14T00:13:57.544668+00:00"
+    },
+    {
+      "player_id": "c5e4aaf7-c7c6-4a7a-95e3-65be9bd6add7",
+      "activity": "home_buy",
+      "source": "rule",
+      "status": "FAILED",
+      "samples": 1,
+      "mean_done_seconds": null,
+      "first_started_at": "2026-11-14T00:13:39.374319+00:00",
+      "last_finished_at": "2026-11-14T00:13:39.407435+00:00"
+    }
+  ],
+  "decisions": [
+    {
+      "player_id": "05335054-6ac0-4bea-8fe0-8c0b7ca38ab0",
+      "decided_by": "rule",
+      "policy_source": "rule",
+      "reason_code": "RULE_SELECTED",
+      "samples": 21
+    },
+    {
+      "player_id": "25964b26-6f15-4dcd-8a58-181791b5e00e",
+      "decided_by": "rule",
+      "policy_source": "rule",
+      "reason_code": "RULE_SELECTED",
+      "samples": 12
+    },
+    {
+      "player_id": "c5e4aaf7-c7c6-4a7a-95e3-65be9bd6add7",
+      "decided_by": "rule",
+      "policy_source": "rule",
+      "reason_code": "RULE_SELECTED",
+      "samples": 18
+    }
+  ],
+  "heartbeat": [
+    {
+      "player_id": "05335054-6ac0-4bea-8fe0-8c0b7ca38ab0",
+      "activity": "idle",
+      "state": "free",
+      "place": "world",
+      "at": "2026-11-14T00:14:20.183002+00:00"
+    },
+    {
+      "player_id": "25964b26-6f15-4dcd-8a58-181791b5e00e",
+      "activity": "idle",
+      "state": "free",
+      "place": "world",
+      "at": "2026-11-14T00:14:01.473868+00:00"
+    },
+    {
+      "player_id": "c5e4aaf7-c7c6-4a7a-95e3-65be9bd6add7",
+      "activity": "idle",
+      "state": "free",
+      "place": "world",
+      "at": "2026-11-14T00:14:25.381435+00:00"
+    }
+  ],
+  "ownedPropertyClasses": [
+    {
+      "player_id": "05335054-6ac0-4bea-8fe0-8c0b7ca38ab0",
+      "property_class": "FARM",
+      "samples": 1
+    },
+    {
+      "player_id": "05335054-6ac0-4bea-8fe0-8c0b7ca38ab0",
+      "property_class": "OFFICETEL",
+      "samples": 1
+    },
+    {
+      "player_id": "25964b26-6f15-4dcd-8a58-181791b5e00e",
+      "property_class": "FARM",
+      "samples": 1
+    },
+    {
+      "player_id": "25964b26-6f15-4dcd-8a58-181791b5e00e",
+      "property_class": "HOME",
+      "samples": 1
+    },
+    {
+      "player_id": "c5e4aaf7-c7c6-4a7a-95e3-65be9bd6add7",
+      "property_class": "FARM",
+      "samples": 1
+    }
+  ],
+  "goals": [
+    {
+      "player_id": "05335054-6ac0-4bea-8fe0-8c0b7ca38ab0",
+      "kind": "buy_home",
+      "status": "DONE",
+      "samples": 1
+    },
+    {
+      "player_id": "05335054-6ac0-4bea-8fe0-8c0b7ca38ab0",
+      "kind": "earn_today",
+      "status": "ABANDONED",
+      "samples": 1
+    },
+    {
+      "player_id": "05335054-6ac0-4bea-8fe0-8c0b7ca38ab0",
+      "kind": "earn_today",
+      "status": "DONE",
+      "samples": 1
+    },
+    {
+      "player_id": "05335054-6ac0-4bea-8fe0-8c0b7ca38ab0",
+      "kind": "own_home",
+      "status": "DONE",
+      "samples": 1
+    },
+    {
+      "player_id": "05335054-6ac0-4bea-8fe0-8c0b7ca38ab0",
+      "kind": "save_coins",
+      "status": "DONE",
+      "samples": 1
+    },
+    {
+      "player_id": "05335054-6ac0-4bea-8fe0-8c0b7ca38ab0",
+      "kind": "story_complete",
+      "status": "ACTIVE",
+      "samples": 1
+    },
+    {
+      "player_id": "05335054-6ac0-4bea-8fe0-8c0b7ca38ab0",
+      "kind": "story_progress",
+      "status": "ACTIVE",
+      "samples": 1
+    },
+    {
+      "player_id": "25964b26-6f15-4dcd-8a58-181791b5e00e",
+      "kind": "buy_home",
+      "status": "DONE",
+      "samples": 1
+    },
+    {
+      "player_id": "25964b26-6f15-4dcd-8a58-181791b5e00e",
+      "kind": "earn_today",
+      "status": "DONE",
+      "samples": 1
+    },
+    {
+      "player_id": "25964b26-6f15-4dcd-8a58-181791b5e00e",
+      "kind": "own_home",
+      "status": "DONE",
+      "samples": 1
+    },
+    {
+      "player_id": "25964b26-6f15-4dcd-8a58-181791b5e00e",
+      "kind": "save_coins",
+      "status": "DONE",
+      "samples": 1
+    },
+    {
+      "player_id": "25964b26-6f15-4dcd-8a58-181791b5e00e",
+      "kind": "story_complete",
+      "status": "ACTIVE",
+      "samples": 1
+    },
+    {
+      "player_id": "25964b26-6f15-4dcd-8a58-181791b5e00e",
+      "kind": "story_progress",
+      "status": "ACTIVE",
+      "samples": 1
+    },
+    {
+      "player_id": "c5e4aaf7-c7c6-4a7a-95e3-65be9bd6add7",
+      "kind": "buy_home",
+      "status": "ACTIVE",
+      "samples": 1
+    },
+    {
+      "player_id": "c5e4aaf7-c7c6-4a7a-95e3-65be9bd6add7",
+      "kind": "earn_today",
+      "status": "DONE",
+      "samples": 1
+    },
+    {
+      "player_id": "c5e4aaf7-c7c6-4a7a-95e3-65be9bd6add7",
+      "kind": "own_home",
+      "status": "ACTIVE",
+      "samples": 1
+    },
+    {
+      "player_id": "c5e4aaf7-c7c6-4a7a-95e3-65be9bd6add7",
+      "kind": "save_coins",
+      "status": "DONE",
+      "samples": 1
+    },
+    {
+      "player_id": "c5e4aaf7-c7c6-4a7a-95e3-65be9bd6add7",
+      "kind": "story_complete",
+      "status": "ACTIVE",
+      "samples": 1
+    },
+    {
+      "player_id": "c5e4aaf7-c7c6-4a7a-95e3-65be9bd6add7",
+      "kind": "story_progress",
+      "status": "ACTIVE",
+      "samples": 1
+    }
+  ],
+  "overlappingSelectedRuns": []
+}

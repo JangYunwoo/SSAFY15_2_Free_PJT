@@ -60,6 +60,26 @@ class IslandTramTest {
     }
 
     @Test
+    @DisplayName("involved: 기다리는 동안 · 타고 있는 동안만 참, 취소 · 내림 · 떠남이면 거짓")
+    void 기다리거나_탄_사람() {
+        Resident me = resident();
+        Resident other = resident();
+        assertThat(tram.involved(me)).isFalse();
+        waitAt(me, "cityhall", "gangnam");
+        assertThat(tram.involved(me)).isTrue();
+        assertThat(tram.involved(other)).isFalse();
+        tram.cancel(me);
+        assertThat(tram.involved(me)).isFalse();
+        waitAt(me, "cityhall", "gangnam");
+        run(600);
+        assertThat(types(me)).contains("tram.board", "tram.alight");
+        assertThat(tram.involved(me)).isFalse();
+        waitAt(other, "cityhall", "gangnam");
+        tram.gone(other);
+        assertThat(tram.involved(other)).isFalse();
+    }
+
+    @Test
     @DisplayName("shared/tram-line.json: 역 7곳")
     void 노선() {
         assertThat(line.stations()).extracting(IslandTram.Station::id).contains("hongdae").hasSize(7);
@@ -85,6 +105,44 @@ class IslandTramTest {
         int before = broadcasts;
         assertThat(run(300)).containsOnly("cityhall");
         assertThat(broadcasts - before).isBetween(1490, 1510);
+    }
+
+    @Test
+    void 탑승은_즉시_열차_장소로_알리고_이동_중_늦은_일반맵_자세를_보정한다() {
+        Resident r = resident();
+        waitAt(r, "cityhall", "gangnam");
+        assertThat(r.place).isEqualTo("world");
+        for (int i = 0; i < 3000 && !tram.riding(r); i++) tram.tick(DT);
+        assertThat(tram.riding(r)).isTrue();
+        assertThat(r.place).isEqualTo("train");
+        assertThat(r.dirty).isTrue();
+        r.place = "world"; r.dirty = false;
+        tram.tick(DT);
+        assertThat(r.place).isEqualTo("train");
+        assertThat(r.dirty).isTrue();
+        r.dirty = false;
+        tram.tick(DT);
+        assertThat(r.dirty).isFalse();
+        run(200);
+        assertThat(tram.riding(r)).isFalse();
+        // 하차 연출 동안은 train 유지, 클라이언트가 출구에 도착해 world를 보내면 더 이상 덮어쓰지 않음.
+        r.place = "world"; r.dirty = false;
+        tram.tick(DT);
+        assertThat(r.place).isEqualTo("world");
+        assertThat(r.dirty).isFalse();
+    }
+
+    @Test
+    void 재접속_탑승도_열차로_복구하고_잘못된_열차는_장소를_바꾸지_않는다() {
+        Resident valid = resident(), invalid = resident();
+        tram.ride(valid, mapper.valueToTree(Map.of("train", 0, "to", "gangnam")));
+        assertThat(valid.place).isEqualTo("train");
+        tram.ride(invalid, mapper.valueToTree(Map.of("train", -1, "to", "gangnam")));
+        assertThat(invalid.place).isEqualTo("world");
+        tram.gone(valid);
+        valid.place = "world";
+        tram.tick(DT);
+        assertThat(valid.place).isEqualTo("world");
     }
 
     @Test

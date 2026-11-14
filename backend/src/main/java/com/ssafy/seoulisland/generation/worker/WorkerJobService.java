@@ -88,6 +88,7 @@ public class WorkerJobService {
     private final GenerationProfiles profileLimits;
     private final GenerationProfileRepository profiles;
     private final ContentAssetService contentAssets;
+    private final com.ssafy.seoulisland.vehicle.VehicleQualityWarnings quality;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -98,7 +99,7 @@ public class WorkerJobService {
             WorkerProperties workerProperties, GenerationProperties generation, ObjectMapper json,
             ApplicationEventPublisher events, AnalyticsRecorder analytics, GenerationChargeService billing,
             GenerationProfiles profileLimits, GenerationProfileRepository profiles,
-            ContentAssetService contentAssets) {
+            ContentAssetService contentAssets, com.ssafy.seoulisland.vehicle.VehicleQualityWarnings quality) {
         this.jobs = jobs;
         this.jobInputs = jobInputs;
         this.artifacts = artifacts;
@@ -114,6 +115,7 @@ public class WorkerJobService {
         this.profileLimits = profileLimits;
         this.profiles = profiles;
         this.contentAssets = contentAssets;
+        this.quality = quality;
     }
 
     // --- claim -------------------------------------------------------------
@@ -126,7 +128,12 @@ public class WorkerJobService {
      */
     @Transactional
     public Optional<ClaimResponse> claim(String workerId) {
-        Optional<GenerationJob> picked = jobs.claimNextQueued(Instant.now());
+        return claim(workerId,List.of("LEGACY"));
+    }
+
+    @Transactional
+    public Optional<ClaimResponse> claim(String workerId,List<String> modes) {
+        Optional<GenerationJob> picked = jobs.claimNextQueuedForModes(Instant.now(),modes.isEmpty()?List.of("UNAVAILABLE"):modes);
         if (picked.isEmpty()) {
             return Optional.empty();
         }
@@ -394,8 +401,14 @@ public class WorkerJobService {
         body.put("failures", report.failures());
         // 서버가 파일에서 직접 잰 값. 나중에 "왜 통과/거부됐나"를 설명하는 근거가 된다.
         body.put("measured", report.measured());
+        if (job.getJobType()==com.ssafy.seoulisland.generation.JobType.IMAGE_TO_VEHICLE && quality.allows(job.getRequesterPlayer().getId())) {
+            Object warnings;
+            try { warnings = quality.forJob(job, report); }
+            catch (RuntimeException ignored) { warnings = com.ssafy.seoulisland.vehicle.VehicleQualityWarnings.unavailable(job.getGenerationMode()); }
+            if (warnings != null) body.put("qualityWarnings", warnings);
+        }
         // 서버가 파일에서 직접 확인한 외형 편집 능력. 저장할 때 vehicle_instances 로 그대로 옮긴다 (GLB 를 다시 열지 않음).
-        body.put("appearanceCapability", Map.of("schemaVersion", 1, "primaryPaint", report.primaryPaint()));
+        body.put("appearanceCapability", Map.of("schemaVersion", 1, "primaryPaint", report.primaryPaint(), "visual", report.visual()));
         body.put("reported", Map.of(
                 "polygonCount", request.polygonCount(),
                 "fileSizeBytes", request.fileSizeBytes(),
@@ -406,6 +419,8 @@ public class WorkerJobService {
         // 생성 모드는 서버가 작업에 못 박은 값이 정본이다 (worker 가 다른 값을 적어 보내도 덮어쓴다).
         Map<String, Object> lineage = new LinkedHashMap<>(request.metadata() == null ? Map.of() : request.metadata());
         lineage.put("generationMode", job.getGenerationMode().name());
+        lineage.remove("sameSubjectConfirmed");
+        if (job.getSameSubjectConfirmed() != null) lineage.put("sameSubjectConfirmed", job.getSameSubjectConfirmed());
         body.put("generationMode", job.getGenerationMode().name());
         body.put("generation", lineage);
         return json.writeValueAsString(body);

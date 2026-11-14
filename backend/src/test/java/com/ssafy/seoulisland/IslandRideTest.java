@@ -49,6 +49,8 @@ class IslandRideTest {
     @Autowired
     JsonMapper mapper;
 
+    @Autowired com.ssafy.seoulisland.island.Island island;
+
     @Autowired
     JdbcTemplate jdbc;
 
@@ -86,6 +88,11 @@ class IslandRideTest {
         JsonNode seen = awaitState(watcher, r.riderId, p -> p.path("x").asDouble() == 30);
         assertThat(seen.path("z").asDouble()).isEqualTo(31);
         assertThat(seen.path("on").stringValue()).isEqualTo(r.driverId);
+        var driver=java.util.UUID.fromString(r.driverMember.id());var rider=java.util.UUID.fromString(r.riderMember.id());
+        var transport=island.conversationVehicles(driver,rider);
+        assertThat(transport.get(rider).driver()).isEqualTo(driver);assertThat(transport.get(driver).riders()).containsExactly(rider);
+        assertThat(transport.get(driver).publicId()).isEqualTo(r.driverId);assertThat(transport.get(rider).x()).isEqualTo(30);
+        assertThat(island.conversationVehicles(java.util.UUID.randomUUID(),java.util.UUID.randomUUID())).isEmpty();
     }
 
     @Test

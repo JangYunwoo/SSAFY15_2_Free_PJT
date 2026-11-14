@@ -1,0 +1,22 @@
+2026-11-13T19:30:11Z
+ac14615027bbd3f05052aa8040d5535a69de0d37
+{"mode":"OFF","targets":null,"transport":null}
+BEGIN
+SET
+     login_id      |              player_id               | nickname | enabled 
+-------------------+--------------------------------------+----------+---------
+ agentddf5b910de62 | 05335054-6ac0-4bea-8fe0-8c0b7ca38ab0 | 신일     | t
+ agente30629857ada | 25964b26-6f15-4dcd-8a58-181791b5e00e | 세연     | t
+ agentfae1bb57315c | c5e4aaf7-c7c6-4a7a-95e3-65be9bd6add7 | 진우     | t
+(3 rows)
+
+       table_name       |                                                                                                                                                    columns                                                                                                                                                    
+------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ agent_action_runs      | id,player_id,action_key,activity,source,status,attempts,failure_code,dedupe_key,detail,coins,replays,selected_at,started_at,finished_at,updated_at,correlation_id,decision_id,world_state_version,failure_class,failure_version,recovery,server_proof,world_proof,evidence_level,recovered_from,fencing_token
+ agent_decisions        | id,player_id,candidates,picked,reason,evidence,decided_by,latency_ms,result,created_at,finished_at,world_state_version,goal_key,policy_source,reason_code,reason_summary,scored,constraints_checked,expected_cost,expected_duration_s,difficulty,action_key
+ agent_goals            | id,player_id,goal_key,parent_key,level,kind,title,params,done_when,abandon_when,priority,status,progress,failures,blocker,created_at,updated_at,finished_at
+ agent_heartbeats       | id,player_id,at,activity,state,place,x,z,progress,waiting,forced,belief_coins,actual_coins,belief_fish,actual_fish,travel_mode,travel_phase,dest_place,dest_x,dest_z,stuck_reason,stuck_seconds,fencing_token
+ agent_runtime_controls | player_id,forced_activity,stats,updated_at,consumed_at,settings
+(5 rows)
+
+COMMIT

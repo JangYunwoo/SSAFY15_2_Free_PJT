@@ -35,6 +35,7 @@ function Dock({ engine, pierId, pierName }) {
         <b>⚓ {pierName} 선착장</b>
         <button type="button" className="btn shop-x" onClick={() => engine.closeBoatDock()}>닫기</button>
       </div>
+      <p className="boat-dock-note">W/S·↑/↓ 가속·후진 · A/D·←/→ 조향 · Shift 가속 · Space 제동 (누르고 있으면 정지) · 선착장 앞에서 E 내리기</p>
       <div className="boat-dock-actions">
         {v.rideLabel && <button type="button" className="btn primary" disabled={busy} onClick={() => run(() => engine.boatDockRide(pierId))}>🚤 {v.rideLabel}</button>}
         {v.elsewhere && <p className="boat-dock-note">내 보트는 {v.elsewhere.name} 선착장에 있어요. 거기서 타거나 회수할 수 있어요.</p>}

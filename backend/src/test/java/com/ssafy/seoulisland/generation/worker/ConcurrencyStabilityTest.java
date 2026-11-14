@@ -82,7 +82,7 @@ class ConcurrencyStabilityTest {
         }
 
         List<String> claimed = race(() -> {
-            Res res = api.sendWithHeaders("POST", "/internal/v1/generation-jobs/claim", Map.of(), workerHeaders(null));
+            Res res = api.sendWithHeaders("POST", "/internal/v1/generation-jobs/claim", com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(), workerHeaders(null));
             return res.status() == 200 ? (String) res.body().get("jobId") : null;
         }, 12).stream().filter(java.util.Objects::nonNull).toList();
 
@@ -148,7 +148,7 @@ class ConcurrencyStabilityTest {
 
             List<Integer> results = race2(
                     () -> api.send("POST", "/api/v1/generation-jobs/" + jobId + "/cancel", null, owner.session()).status(),
-                    () -> api.sendWithHeaders("POST", "/internal/v1/generation-jobs/claim", Map.of(),
+                    () -> api.sendWithHeaders("POST", "/internal/v1/generation-jobs/claim", com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(),
                             workerHeaders(null)).status());
             int claimStatus = results.get(1);
 
@@ -176,7 +176,7 @@ class ConcurrencyStabilityTest {
         String fileId = uploadImage(player);
         Map<String, Object> body = Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT")));
 
-        List<Integer> statuses = race(() -> api.send("POST", "/api/v1/generation-jobs", body, player.session()).status(), 5);
+        List<Integer> statuses = race(() -> com.ssafy.seoulisland.support.GenerationFixtures.submit(api, body, player.session()).status(), 5);
 
         assertThat(statuses).filteredOn(s -> s == 202).hasSize(1);
         assertThat(statuses).filteredOn(s -> s != 202).allMatch(s -> s == 429);
@@ -198,7 +198,7 @@ class ConcurrencyStabilityTest {
     }
 
     private Res claim() {
-        Res res = api.sendWithHeaders("POST", "/internal/v1/generation-jobs/claim", Map.of(), workerHeaders(null));
+        Res res = api.sendWithHeaders("POST", "/internal/v1/generation-jobs/claim", com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(), workerHeaders(null));
         assertThat(res.status()).isEqualTo(200);
         return res;
     }
@@ -248,8 +248,7 @@ class ConcurrencyStabilityTest {
 
     private String queueJob(Player player) {
         String fileId = uploadImage(player);
-        Res created = api.send("POST", "/api/v1/generation-jobs",
-                Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), player.session());
+        Res created = com.ssafy.seoulisland.support.GenerationFixtures.submit(api, Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), player.session());
         if (created.status() != 202) {
             throw new IllegalStateException("작업 생성 실패: " + created.body());
         }

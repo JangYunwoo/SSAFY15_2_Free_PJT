@@ -60,6 +60,33 @@ class WorkerApiTest {
     @Autowired
     private GenerationJobRecovery recovery;
 
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    com.ssafy.seoulisland.vehicle.VehicleQualityWarnings quality;
+
+    @Test void warningOnlyAndOptionalCheckFailureNeverFailValidGeneration() {
+        for(boolean checkError:List.of(false,true)) {
+            drainQueue(); String jobId=queueJob();
+            java.util.UUID player=jdbc.queryForObject("SELECT requester_player_id FROM generation_jobs WHERE id=?::uuid",java.util.UUID.class,jobId);
+            org.mockito.Mockito.doReturn(true).when(quality).allows(player);
+            jdbc.update("UPDATE generation_jobs SET generation_mode='GAME_DESIGN' WHERE id=?::uuid",jobId);
+            if(checkError) org.mockito.Mockito.doThrow(new IllegalStateException("fixture checker error")).when(quality).forJob(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
+            Res claimed=claim(); byte[] glb=GlbFixtures.car(0,6.5,1.8,.6);
+            uploadModel(claimed,glb); uploadTicket(ticket(claimed,"thumbnail"),pngBytes());
+            Res done=complete(jobId,(String)claimed.body().get("leaseToken"),claimed,glb.length,1000,"1.80","0.60","6.50");
+            assertThat(done.status()).as("%s",done.body()).isEqualTo(200);
+            assertThat(done.body().get("status")).isEqualTo("SUCCEEDED"); assertThat(artifactStatusOf(jobId)).isEqualTo("PASSED");
+            String status=jdbc.queryForObject("SELECT validation_report_json->'qualityWarnings'->>'status' FROM generation_artifacts WHERE generation_job_id=?::uuid",String.class,jobId);
+            assertThat(status).isEqualTo(checkError?"UNAVAILABLE":"WARNING");
+        }
+        drainQueue(); String broken=queueJob();
+        java.util.UUID owner=jdbc.queryForObject("SELECT requester_player_id FROM generation_jobs WHERE id=?::uuid",java.util.UUID.class,broken);
+        org.mockito.Mockito.doReturn(true).when(quality).allows(owner);
+        Res claimed=claim(); byte[] junk="broken glb fixture".getBytes(StandardCharsets.UTF_8);
+        uploadModel(claimed,junk);uploadTicket(ticket(claimed,"thumbnail"),pngBytes());
+        Res blocked=complete(broken,(String)claimed.body().get("leaseToken"),claimed,junk.length,1000,"1.80","1.45","4.30");
+        assertThat(blocked.body().get("status")).isEqualTo("FAILED");assertThat(artifactStatusOf(broken)).isEqualTo("FAILED");
+    }
+
     private ApiClient api;
 
     private ApiClient api() {
@@ -74,7 +101,7 @@ class WorkerApiTest {
     @Test
     @DisplayName("worker 자격 없이는 내부 API 에 닿을 수 없다")
     void 자격_없으면_401() {
-        Res noHeaders = api().send("POST", "/internal/v1/generation-jobs/claim", Map.of(), null);
+        Res noHeaders = api().send("POST", "/internal/v1/generation-jobs/claim", com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(), null);
 
         assertThat(noHeaders.status()).isEqualTo(401);
         assertThat(noHeaders.code()).isEqualTo("AUTH_REQUIRED");
@@ -83,7 +110,7 @@ class WorkerApiTest {
     @Test
     @DisplayName("비밀값이 틀리면 거부한다")
     void 잘못된_비밀값은_401() {
-        Res wrong = worker("POST", "/internal/v1/generation-jobs/claim", Map.of(),
+        Res wrong = worker("POST", "/internal/v1/generation-jobs/claim", com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(),
                 WORKER_ID, "wrong-secret", null);
 
         assertThat(wrong.status()).isEqualTo(401);
@@ -94,7 +121,7 @@ class WorkerApiTest {
     void 사용자_세션은_401() {
         String session = api().newSession();
 
-        Res asUser = api().send("POST", "/internal/v1/generation-jobs/claim", Map.of(), session);
+        Res asUser = api().send("POST", "/internal/v1/generation-jobs/claim", com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(), session);
 
         assertThat(asUser.status()).isEqualTo(401);
     }
@@ -171,6 +198,71 @@ class WorkerApiTest {
             assertThat(wonTheJob).as("작업 하나는 한 worker 만 가져간다").isEqualTo(1);
             assertThat(sawEmptyQueue).isEqualTo(3);
         }
+    }
+
+    // --- /api/internal/v1 별칭 (운영 BACKEND_URL 이 .../api 일 때) ---------------
+
+    private static final String API_ALIAS = "/api/internal/v1/generation-jobs";
+
+    @Test
+    @DisplayName("/api 별칭도 worker 자격 없이는 401, 틀린 비밀값도 401, 사용자 세션도 401")
+    void api_별칭_인증() {
+        Res noHeaders = api().send("POST", API_ALIAS + "/claim", Map.of(), null);
+        assertThat(noHeaders.status()).isEqualTo(401);
+        assertThat(noHeaders.code()).isEqualTo("AUTH_REQUIRED");
+
+        assertThat(worker("POST", API_ALIAS + "/claim", Map.of(), WORKER_ID, "wrong-secret", null).status())
+                .isEqualTo(401);
+        assertThat(api().send("POST", API_ALIAS + "/claim", Map.of(), api().newSession()).status())
+                .isEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("/api 별칭: 빈 대기열은 404 가 아니라 204")
+    void api_별칭_빈_대기열_204() {
+        drainQueue();
+
+        Res claimed = worker("POST", API_ALIAS + "/claim", Map.of(), WORKER_ID, WORKER_SECRET, null);
+
+        assertThat(claimed.status()).isEqualTo(204);
+    }
+
+    @Test
+    @DisplayName("/api 별칭: 작업을 집고 heartbeat·fail 까지 하며 worker 생존 기록을 남긴다")
+    void api_별칭_claim_heartbeat_fail() {
+        drainQueue();
+        String jobId = queueJob();
+
+        Res claimed = worker("POST", API_ALIAS + "/claim", Map.of(), WORKER_ID, WORKER_SECRET, null);
+
+        assertThat(claimed.status()).isEqualTo(200);
+        assertThat(claimed.body().get("jobId")).isEqualTo(jobId);
+        String token = (String) claimed.body().get("leaseToken");
+        assertThat(token).isNotBlank();
+        assertThat(statusOf(jobId)).isEqualTo("PREPROCESSING");
+        Map<String, Object> presence = jdbc.queryForMap(
+                "SELECT last_action, current_job_id::text AS job FROM worker_heartbeats WHERE worker_id = ?", WORKER_ID);
+        assertThat(presence).containsEntry("last_action", "CLAIM").containsEntry("job", jobId);
+
+        Res beat = worker("POST", API_ALIAS + "/" + jobId + "/heartbeat",
+                Map.of("status", "GENERATING", "progressPercent", 30), WORKER_ID, WORKER_SECRET, token);
+        assertThat(beat.status()).isEqualTo(200);
+        assertThat(beat.body().get("status")).isEqualTo("GENERATING");
+
+        Res failed = worker("POST", API_ALIAS + "/" + jobId + "/fail",
+                Map.of("errorCode", "WORKER_INTERNAL", "errorMessage", "alias", "retryable", false),
+                WORKER_ID, WORKER_SECRET, token);
+        assertThat(failed.status()).isEqualTo(200);
+        assertThat(statusOf(jobId)).isEqualTo("FAILED");
+    }
+
+    @Test
+    @DisplayName("기존 /internal/v1 경로도 그대로 동작한다")
+    void 기존_내부_경로_유지() {
+        drainQueue();
+        assertThat(claim().status()).isEqualTo(204);
+        String jobId = queueJob();
+        assertThat(claim().body().get("jobId")).isEqualTo(jobId);
     }
 
     // --- heartbeat ---------------------------------------------------------
@@ -529,7 +621,7 @@ class WorkerApiTest {
     }
 
     private Res claim() {
-        return worker("POST", "/internal/v1/generation-jobs/claim", Map.of(),
+        return worker("POST", "/internal/v1/generation-jobs/claim", com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(),
                 WORKER_ID, WORKER_SECRET, null);
     }
 
@@ -623,8 +715,7 @@ class WorkerApiTest {
         String fileId = (String) presign.body().get("fileId");
         api().send("POST", "/api/v1/uploads/" + fileId + "/finalize", null, session);
 
-        Res created = api().send("POST", "/api/v1/generation-jobs",
-                Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), session);
+        Res created = com.ssafy.seoulisland.support.GenerationFixtures.submit(api(), Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), session);
         if (created.status() != 202) {
             throw new IllegalStateException("작업 생성 실패: " + created.body());
         }

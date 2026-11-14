@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BattleResident, stateOf } from '../battle.mjs';
+import { Agenda } from '../scheduler.mjs';
 
 function fakeLife() {
   const states = [];
@@ -95,4 +96,37 @@ test('상주 방이 다 찼으면(ARENA_FULL) 20분 쉬고 · 게임 성향이 �
   assert.equal(stateOf('waiting'), 'battle_waiting');
   assert.equal(stateOf('playing'), 'battle_playing');
   assert.equal(stateOf('finished'), 'battle_finished');
+});
+
+// ai-perf-20261112g: 상주 자리 정상 거절이 500 으로 오던 동안은 SERVER_ERROR → 일정이 다시 시도(백오프)하며 자리를 또 요청했다.
+// 서버가 409 ARENA_FULL 을 주면 다시 시도하지 않고 20분 쉰다 — 거절 뒤 요청이 몰리지 않는다.
+async function seatCallsOver(seatResponse, minutes) {
+  let t = 0, seats = 0;
+  const api = async (method, path) => { if (path.endsWith('/seat')) { seats++; return seatResponse; } return { ok: true, json: {} }; };
+  const r = new BattleResident({ card: { stats: { minigame: 60 } }, api, sleep: async () => {}, now: () => t });
+  const agenda = new Agenda({ now: () => t, retryBaseMs: 1000 });
+  const outcomes = [];
+  for (; t < minutes * 60_000; t += 1000) {
+    let task = agenda.take();
+    if (!task && r.candidate()) { agenda.submit({ kind: 'battle', maxAttempts: 3 }); task = agenda.take(); }
+    if (!task || task.kind !== 'battle') continue;
+    const res = await r.session(fakeLife().life);
+    outcomes.push([res.failure, agenda.complete(task, !!res.ok, res.failure)]);
+  }
+  return { seats, outcomes };
+}
+
+test('정상 거절(409 ARENA_FULL · 만석 · 교대 쉼)은 다시 시도하지 않고 20분 뒤에야 다시 요청한다', async () => {
+  for (const reason of ['ROOMS_FULL', 'RESTING']) {
+    const { seats, outcomes } = await seatCallsOver({ ok: false, status: 409, json: { code: 'ARENA_FULL', details: { reason } } }, 30);
+    assert.equal(seats, 2, `${reason}: 0분 · 20분 두 번만`);
+    assert.deepEqual(outcomes[0], ['NOT_AVAILABLE', 'gave_up']);
+  }
+});
+
+test('진짜 서버 오류(500)는 예전처럼 SERVER_ERROR 로 백오프 재시도한다 (실패 경로 그대로)', async () => {
+  const { seats, outcomes } = await seatCallsOver({ ok: false, status: 500, json: { code: 'INTERNAL_SERVER_ERROR' } }, 1);
+  assert.equal(outcomes[0][0], 'SERVER_ERROR');
+  assert.equal(outcomes[0][1], 'retry');
+  assert.ok(seats >= 2, '재시도로 자리를 다시 요청');
 });

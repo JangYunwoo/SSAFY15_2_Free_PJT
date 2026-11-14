@@ -269,6 +269,12 @@ export class WorldSeaFishing {
   showCard(caught) {
     if (!this.cardEl) return;
     this.cardEl.innerHTML = catchCardHtml(caught, this.caught) + `<p class="sea-fishing-card-hint">${CATCH_DISMISS_HINT}</p>`;
+    const photo = this.cardEl.querySelector?.('[data-catch-photo]');
+    photo?.addEventListener('error', () => {
+      photo.hidden = true;
+      const fallback = photo.nextElementSibling;
+      if (fallback) fallback.hidden = false;
+    }, { once: true });
     this.cardEl.hidden = false;
   }
   hideCard() { if (this.cardEl) this.cardEl.hidden = true; }
@@ -344,12 +350,10 @@ export class WorldSeaFishing {
     this.showMark(false);
     this.meter(null);
     this.message(READY_TEXT);
-    this.rodCare?.open();
   }
 
   stop() {
     this.cancelCast();
-    this.rodCare?.close();
     this.phase = 'off';
     this.castToken = (this.castToken || 0) + 1;
     this.pendingResult = null;
@@ -387,7 +391,6 @@ export class WorldSeaFishing {
     if (this.phase === 'caught' && this.showcase) { this.endShowcase(); return; }
     if (this.phase === 'caught') { this.dismiss(); return; }
     if (this.phase === 'ready') {
-      if (this.rodCare && !this.rodCare.canCast()) { void this.rodCare.attemptCast?.(); return; }
       this.phase = 'charge'; this.chargeT = 0; this.meter(0);
       this.hideCard();
       this.message('던질 힘을 모으는 중…');
@@ -544,7 +547,6 @@ export class WorldSeaFishing {
 
   update(dt, t) {
     if (!this.active) return;
-    this.rodCare?.update();
     const b = this.bobber;
     if (this.phase === 'charge') {
       this.chargeT += dt;

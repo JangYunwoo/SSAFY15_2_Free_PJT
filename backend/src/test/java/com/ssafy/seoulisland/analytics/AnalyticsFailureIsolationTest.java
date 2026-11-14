@@ -78,13 +78,12 @@ class AnalyticsFailureIsolationTest {
         String fileId = (String) presign.body().get("fileId");
         api.send("POST", "/api/v1/uploads/" + fileId + "/finalize", null, session);
 
-        Res created = api.send("POST", "/api/v1/generation-jobs",
-                Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), session);
+        Res created = com.ssafy.seoulisland.support.GenerationFixtures.submit(api, Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), session);
         assertThat(created.status()).isEqualTo(202);
         String jobId = (String) created.body().get("jobId");
 
         Map<String, String> worker = Map.of("X-Worker-Id", "test-worker", "X-Worker-Secret", "test-worker-secret");
-        Res claimed = api.sendWithHeaders("POST", "/internal/v1/generation-jobs/claim", Map.of(), worker);
+        Res claimed = api.sendWithHeaders("POST", "/internal/v1/generation-jobs/claim", com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(), worker);
         Map<String, Object> model = (Map<String, Object>) claimed.child("upload").get("model");
         byte[] glb = GlbFixtures.car();
         api.uploadTo((String) model.get("url"), (String) model.get("method"),

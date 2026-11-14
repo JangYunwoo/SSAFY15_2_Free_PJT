@@ -108,6 +108,9 @@ class Handler(BaseHTTPRequestHandler):
         with self.stub.lock:
             self.stub.calls.append(Call("POST", self.path, headers, body))
         path = self.path.split("?")[0]
+        if path == "/internal/v1/generation-jobs/readiness":
+            self._send(204)
+            return
         if path == "/internal/v1/generation-jobs/claim":
             self._send(204)
             return
@@ -425,11 +428,11 @@ class LoopIntegrationTests(AnalysisCase):
         config = self.config()
         self.assertTrue(config.photo_analysis_enabled)
         self.loop(config).run(max_polls=1)
-        self.assertEqual(self.stub.internal_paths(), ["/vehicle-image-jobs/claim", "/generation-jobs/claim"])
+        self.assertEqual(self.stub.internal_paths(), ["/generation-jobs/readiness","/generation-jobs/readiness","/vehicle-image-jobs/claim", "/generation-jobs/claim","/generation-jobs/readiness"])
 
     def test_disabled_analysis_leaves_generation_polling_unchanged(self):
         self.loop(self.config(photo_analysis_enabled=False)).run(max_polls=2)
-        self.assertEqual(self.stub.internal_paths(), ["/generation-jobs/claim"] * 2)
+        self.assertEqual(self.stub.internal_paths(), ["/generation-jobs/readiness","/generation-jobs/readiness"]+["/generation-jobs/claim"] * 2+["/generation-jobs/readiness"])
 
     def test_rejected_analysis_claim_falls_through_to_generation_and_logs_once(self):
         self.stub.analysis_claim_status = 404

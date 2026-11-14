@@ -45,7 +45,7 @@ import org.springframework.stereotype.Component;
  * 목소리는 브라우저 목소리로 대신한다. 줄과 작업은 서버 메모리에 있다 (백엔드 한 대 전제, 다시 켜면 비어 있음).
  */
 @Component
-@ConditionalOnProperty(name = "app.npc.mode", havingValue = "relay")
+@org.springframework.boot.autoconfigure.condition.ConditionalOnExpression("'${app.npc.mode:direct}' == 'relay' || ${app.agents.conversation.relay-enabled:false} || ${app.vehicle-seat.chat-enabled:false}")
 class NpcRelay implements NpcLlm {
 
     private static final Logger log = LoggerFactory.getLogger(NpcRelay.class);
@@ -133,6 +133,29 @@ class NpcRelay implements NpcLlm {
      * 종류마다 따로 센다 (예전엔 PC 마다 하나만 기억해서 마지막에 온 줄의 종류만 붙어 있는 것으로 보였다 → 목소리 503 이 가끔 남)
      */
     private final Map<String, Map<String, Instant>> relays = new ConcurrentHashMap<>();
+    private record SeatModel(String model, Instant at) {}
+    private final Map<String, SeatModel> seatModels = new ConcurrentHashMap<>();
+
+    synchronized void seatReadiness(String id, String model, boolean ready) {
+        if (id == null || !id.matches("[A-Za-z0-9._-]{1,80}") || model == null
+                || !model.matches("[A-Za-z0-9._:/-]{1,100}")) {
+            throw com.ssafy.seoulisland.global.error.ApiV1Exception.of(
+                    com.ssafy.seoulisland.global.error.ErrorCode.INVALID_REQUEST, "지원하는 seat relay 준비 정보가 아닙니다.");
+        }
+        seatModels.entrySet().removeIf(e -> !e.getValue().at().isAfter(clock.instant().minus(ONLINE)));
+        if (!ready) { seatModels.remove(id); return; }
+        if (seatModels.size() >= 64 && !seatModels.containsKey(id)) {
+            throw com.ssafy.seoulisland.global.error.ApiV1Exception.of(
+                    com.ssafy.seoulisland.global.error.ErrorCode.INVALID_REQUEST, "seat relay 준비 정보가 가득 찼습니다.");
+        }
+        seatModels.put(id, new SeatModel(model, clock.instant()));
+    }
+
+    private boolean seatModelReady(String id, String model) {
+        SeatModel state = seatModels.get(id);
+        return state != null && state.model().equals(model)
+                && state.at().isAfter(clock.instant().minus(ONLINE));
+    }
 
     @Autowired
     NpcRelay(NpcProperties props) {
@@ -293,12 +316,35 @@ class NpcRelay implements NpcLlm {
      */
     @Override
     public String plan(List<Message> messages, Map<String, Object> job, Duration timeout) {
-        if (!online(PLAN_KIND, null)) {
+        return planRequest(messages, job, timeout, PLAN_PURPOSE);
+    }
+
+    /** Same bounded plan transport; a separate audit purpose, never a Planner prompt. */
+    public String converse(List<Message> messages, Map<String, Object> job, Duration timeout) {
+        return planRequest(messages, job, timeout, "agent_conversation_v1");
+    }
+
+    public String seat(List<Message> messages, Map<String, Object> job, Duration timeout) {
+        return structuredRequest(messages, job, timeout, "vehicle_seat_v1", "seat");
+    }
+
+    public boolean seatReady(String model) {
+        Instant since = clock.instant().minus(ONLINE);
+        return relays.entrySet().stream().anyMatch(e -> seatModelReady(e.getKey(), model)
+                && e.getValue().getOrDefault("seat", Instant.EPOCH).isAfter(since));
+    }
+
+    private String planRequest(List<Message> messages, Map<String, Object> job, Duration timeout, String purpose) {
+        return structuredRequest(messages, job, timeout, purpose, PLAN_KIND);
+    }
+
+    private String structuredRequest(List<Message> messages, Map<String, Object> job, Duration timeout, String purpose, String kind) {
+        if ("seat".equals(kind) ? !seatReady(job == null ? null : (String) job.get("model")) : !online(kind, null)) {
             throw new NpcLlmException("판단 전용 릴레이 PC 가 연결돼 있지 않음 (plan)", null);
         }
         lock.lock();
         try {
-            if (pending.stream().filter(j -> PLAN_KIND.equals(j.kind())).count() >= PLAN_MAX) {
+            if (pending.stream().filter(j -> kind.equals(j.kind())).count() >= PLAN_MAX) {
                 throw new NpcLlmException("판단 줄이 꽉 참", null);
             }
         } finally {
@@ -307,8 +353,8 @@ class NpcRelay implements NpcLlm {
         Map<String, Object> body = new LinkedHashMap<>(job == null ? Map.of() : job);
         body.keySet().retainAll(PLAN_KEYS);
         body.put("messages", List.copyOf(messages));
-        body.put("purpose", PLAN_PURPOSE);
-        Object content = submit(PLAN_KIND, body, timeout).get("content");
+        body.put("purpose", purpose);
+        Object content = submit(kind, body, timeout).get("content");
         return content instanceof String s ? s : "";
     }
 
@@ -429,7 +475,8 @@ class NpcRelay implements NpcLlm {
                         it.remove();
                         continue;
                     }
-                    if (!can.contains(job.kind()) || job.failedBy().contains(id) || (job.low() && urgent)) {
+                    if (!can.contains(job.kind()) || job.failedBy().contains(id) || (job.low() && urgent)
+                            || ("seat".equals(job.kind()) && !seatModelReady(id, (String) job.body().get("model")))) {
                         continue;
                     }
                     Duration age = Duration.between(job.at(), now);

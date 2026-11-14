@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import io
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Callable, Protocol, runtime_checkable
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
     import numpy as np
@@ -66,6 +66,8 @@ class GenerationParams:
     guidance: float = 5.0
     include_color: bool = True
     max_faces: int = 40000
+    generation_mode: str = "LEGACY"
+    checkpoint: Callable[[], None] | None = field(default=None, repr=False, compare=False)
 
     @classmethod
     def from_config(cls, config: "WorkerConfig") -> "GenerationParams":
@@ -87,6 +89,8 @@ class GenerationParams:
             "numChunks": self.chunks,
             "guidanceScale": self.guidance,
             "maxFaces": self.max_faces,
+            **({"inputPolicy": "freeform-game-v1"} if self.generation_mode == "GAME_DESIGN" else {}),
+            **({"inputPolicy": "native-photo-v2"} if self.generation_mode == "REALISTIC_PHOTO" else {}),
         }
 
 

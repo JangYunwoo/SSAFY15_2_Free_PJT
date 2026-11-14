@@ -63,7 +63,7 @@ class ClaimParsingTests(unittest.TestCase):
     def test_every_mode_maps_to_the_shared_pipeline(self):
         # Contract for this stage: no mode has its own model yet.
         self.assertEqual(set(MODE_PIPELINE), set(GENERATION_MODES))
-        self.assertEqual(set(MODE_PIPELINE.values()), {"shared"})
+        self.assertEqual(MODE_PIPELINE, {"LEGACY":"shared", "GAME_DESIGN":"game-input-v1", "REALISTIC_PHOTO":"photo-input-v2"})
 
 
 class ModeLoopTests(LoopContractCase):
@@ -74,11 +74,11 @@ class ModeLoopTests(LoopContractCase):
             payload["generationMode"] = mode
         return payload
 
-    def test_modes_reach_metadata_with_one_provider_and_same_seed(self):
+    def test_modes_reach_metadata_with_one_provider_and_policy_specific_seed(self):
         modes = ["GAME_DESIGN", "REALISTIC_PHOTO", None, "GAME_DESIGN"]
         for index, mode in enumerate(modes):
             self.state.jobs.append(self.job_with(mode, index))
-        config = self.config()
+        config = self.config(include_color=True)
         provider = RecordingProvider(config)
         with self.assertLogs("seoulisland_worker", level="DEBUG") as captured:
             self.run_worker(provider=provider, max_jobs=len(modes), config=config)
@@ -89,13 +89,15 @@ class ModeLoopTests(LoopContractCase):
         metadata = [call.body["metadata"] for call in completes]
         self.assertEqual([m["generationMode"] for m in metadata],
                          ["GAME_DESIGN", "REALISTIC_PHOTO", "LEGACY", "GAME_DESIGN"])
-        self.assertEqual({m["modePipeline"] for m in metadata}, {"shared"})
-        # Same inputs + same settings = same build and seed, whatever the mode.
-        self.assertEqual(len({m["buildId"] for m in metadata}), 1, metadata)
-        self.assertEqual(len({str(m["seed"]) for m in metadata}), 1, metadata)
-        # One provider, identical calls for every mode.
+        self.assertEqual([m["modePipeline"] for m in metadata], ["game-input-v1", "photo-input-v2", "shared", "game-input-v1"])
+        # Repeated input/policy is deterministic. New free-form policy gets a
+        # distinct identity; photo now also has its own input/colour policy.
+        self.assertEqual(metadata[0]["buildId"], metadata[3]["buildId"])
+        self.assertEqual(metadata[0]["seed"], metadata[3]["seed"])
+        self.assertNotEqual(metadata[1]["buildId"], metadata[2]["buildId"])
+        self.assertNotEqual(metadata[0]["buildId"], metadata[2]["buildId"])
         self.assertEqual(len(provider.calls), len(modes))
-        self.assertEqual(len({repr(call) for call in provider.calls}), 1)
+        self.assertEqual([p.generation_mode for _, p in provider.calls], ["GAME_DESIGN", "REALISTIC_PHOTO", "LEGACY", "GAME_DESIGN"])
 
         lines = [record.getMessage() for record in captured.records]
         self.assertTrue(any("mode=GAME_DESIGN" in line for line in lines), lines)

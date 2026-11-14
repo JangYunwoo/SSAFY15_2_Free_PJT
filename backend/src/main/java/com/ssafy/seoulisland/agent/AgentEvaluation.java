@@ -75,7 +75,11 @@ public class AgentEvaluation {
 
     public record HeartbeatReport(String activity, String state, String place, Double x, Double z, Long progress,
             String waiting, Boolean forced, Long beliefCoins, Integer beliefFish,
-            String travelMode, String travelPhase, String destPlace, Double destX, Double destZ, String stuckReason, Integer stuckSeconds) {
+            String travelMode, String travelPhase, String destPlace, Double destX, Double destZ, String stuckReason, Integer stuckSeconds,Long fencingToken) {
+        public HeartbeatReport(String activity,String state,String place,Double x,Double z,Long progress,String waiting,Boolean forced,Long beliefCoins,Integer beliefFish,
+                String travelMode,String travelPhase,String destPlace,Double destX,Double destZ,String stuckReason,Integer stuckSeconds){
+            this(activity,state,place,x,z,progress,waiting,forced,beliefCoins,beliefFish,travelMode,travelPhase,destPlace,destX,destZ,stuckReason,stuckSeconds,null);
+        }
         // 옛 실행기는 이동 칸(travel* · dest* · stuck*)을 보내지 않는다 → 모두 null 로 받아 그대로 저장
     }
 
@@ -295,16 +299,26 @@ public class AgentEvaluation {
         Instant now = clock.instant();
         // 장소가 바뀐 보고(가게 · 카지노 · 미니게임 입장/퇴장)는 20초 안이어도 남긴다: 짧은 실내 체류가 표본에서 빠지면
         // 최신 위치가 늘 world 로만 보인다 (2026-11-07 운영 결함). 같은 장소 반복은 그대로 20초 간격.
-        Map<String, Object> last = db.sql("SELECT at, place, stuck_reason FROM agent_heartbeats WHERE player_id=? ORDER BY at DESC LIMIT 1").param(playerId)
+        if(req.fencingToken()!=null){
+            var lease=leases.view(playerId);
+            if(lease==null || !Boolean.TRUE.equals(lease.get("active")) || !java.util.Objects.equals(req.fencingToken(),lease.get("token")))
+                throw new ApiProblem(409,"STALE_LEASE","다른 실행기에 인계된 상태 보고입니다.");
+        }
+        Map<String, Object> last = db.sql("SELECT at, place, stuck_reason, activity, state, fencing_token FROM agent_heartbeats WHERE player_id=? ORDER BY at DESC,id DESC LIMIT 1").param(playerId)
                 .query((rs, i) -> {
                     Map<String, Object> m = new java.util.HashMap<>();
                     m.put("at", rs.getTimestamp(1));
                     m.put("place", rs.getString(2));
                     m.put("stuck", rs.getString(3));
+                    m.put("activity",rs.getString(4));
+                    m.put("state",rs.getString(5));
+                    m.put("token",rs.getObject(6,Long.class));
                     return m;
                 }).optional().orElse(null);
         if (last != null && last.get("at") instanceof Timestamp at && !placeChanged((String) last.get("place"), req.place())
                 && !stuckChanged((String) last.get("stuck"), req.stuckReason())
+                && java.util.Objects.equals(last.get("activity"),req.activity()) && java.util.Objects.equals(last.get("state"),req.state())
+                && java.util.Objects.equals(last.get("token"),req.fencingToken())
                 && Duration.between(at.toInstant(), now).compareTo(HEARTBEAT_MIN_GAP) < 0) {
             return Map.of("stored", false);
         }
@@ -314,15 +328,15 @@ public class AgentEvaluation {
         db.sql("""
                 INSERT INTO agent_heartbeats(player_id,at,activity,state,place,x,z,progress,waiting,forced,
                                              belief_coins,actual_coins,belief_fish,actual_fish,
-                                             travel_mode,travel_phase,dest_place,dest_x,dest_z,stuck_reason,stuck_seconds)
-                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                                             travel_mode,travel_phase,dest_place,dest_x,dest_z,stuck_reason,stuck_seconds,fencing_token)
+                VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                 """).params(playerId, Timestamp.from(now), req.activity(), req.state(), AgentMind.clip(req.place(), 80),
                 req.x() == null ? null : req.x().floatValue(), req.z() == null ? null : req.z().floatValue(),
                 req.progress() == null ? 0L : req.progress(), req.waiting(), Boolean.TRUE.equals(req.forced()),
                 req.beliefCoins(), coins, req.beliefFish(), fish,
                 req.travelMode(), req.travelPhase(), AgentMind.clip(req.destPlace(), 80),
                 req.destX() == null ? null : req.destX().floatValue(), req.destZ() == null ? null : req.destZ().floatValue(),
-                req.stuckReason(), req.stuckReason() == null || req.stuckSeconds() == null ? 0 : req.stuckSeconds()).update();
+                req.stuckReason(), req.stuckReason() == null || req.stuckSeconds() == null ? 0 : req.stuckSeconds(),req.fencingToken()).update();
         db.sql("DELETE FROM agent_heartbeats WHERE player_id=? AND at < ?")
                 .params(playerId, Timestamp.from(now.minus(HEARTBEAT_KEEP))).update();
         return Map.of("stored", true);

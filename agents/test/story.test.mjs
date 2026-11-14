@@ -5,6 +5,9 @@ import assert from 'node:assert/strict';
 import { Agenda, PRIORITY, ResourceLocks } from '../scheduler.mjs';
 import { PASS_RETRY_MS, RETRY_MINUTES, StoryOrchestrator, openingLine, storyFailure } from '../story-orchestrator.mjs';
 import { Goals } from '../goals.mjs';
+import { LICENSE_COURSE } from '../story-orchestrator.mjs';
+import { WalkGrid, Wanderer, COURSE_STOP_S } from '../walk.mjs';
+import { fileURLToPath } from 'node:url';
 
 function fakeLife() {
   let t = 1_000_000;
@@ -140,21 +143,19 @@ test('주민 부탁(가져다주기)에 물건이 없으면 MISSING_ITEM 으로 
   assert.equal(life.agenda.peek('farming')?.source, 'story');
 });
 
-test('운전면허: 시험장 마당에서 연습차로 시작 → 15초 넘게 달리고 → 합격 신고, 끝나면 차에서 내린다', async () => {
+test('license uses server-graded exam and cleans up the car only after a committed result', async () => {
   const { life, clock } = fakeLife();
   const s = server([
-    [at('POST', '/api/v1/me/main-story/license/test'), () => ({ ok: true, json: { attemptId: 'a-1' } })],
-    [at('POST', '/api/v1/me/main-story/license'), (body) => ({ ok: body.attemptId === 'a-1', json: {} })],
+    [at('GET', '/api/v1/agent/driving/profile'), () => ({ ok: true, json: { licensed: false, attempts: 0 } })],
+    [at('POST', '/api/v1/agent/driving/tests'), () => ({ ok: true, json: { attemptId: 'a-1', exam: { bay: 0, seed: 1, mission: 0, events: [] } } })],
+    [at('GET', '/api/v1/agent/driving/tests/a-1'), () => ({ ok: true, json: { committed: true, exam: { status: 'passed', score: 95 } } })],
   ]);
   const story = new StoryOrchestrator({ api: s.api, life, card: {}, ...clock });
-  const start = clock.now();
-  const r = await story.perform({ args: { objective: { act: 'ACT1', code: 'GET_DRIVING_LICENSE', title: '면허', kind: 'DRIVING_LICENSE' }, act: 'ACT1' } });
+  const r = await story.license({}, () => {});
   assert.equal(r.summary, '운전면허 합격');
-  assert.ok(life.driving.every(Boolean), '달리는 동안 연습차');
   assert.equal(life.wander.driving, false);
-  const passAt = s.calls.findIndex((c) => c.path === '/api/v1/me/main-story/license');
-  assert.ok(passAt > s.calls.findIndex((c) => c.path === '/api/v1/me/main-story/license/test'));
-  assert.ok(clock.now() - start >= 25_000);
+  assert.equal(life.wander.externalDrive, null);
+  assert.equal(s.calls.some((c) => c.path === '/api/v1/me/main-story/license'), false);
 });
 
 test('첫 집(대출 끼고): 꿈과 상관없이 계약금이 있으면 대출로 산다 · 돈이 없으면 돈 벌기를 준비 행동으로', async () => {
@@ -268,29 +269,46 @@ test('재시작 뒤: 서버 실행 상태가 없거나 형식이 틀려도 죽�
   }
 });
 
-test('운전면허 진행이 머리 위 상태로 보인다 (작업지시 4번): 첫 시도는 연습 → 시험 → 합격, 떨어진 뒤엔 재도전 → 불합격', async () => {
-  const { StoryOrchestrator } = await import('../story-orchestrator.mjs');
-  const make = (passOk) => {
-    const statuses = [];
-    const api = async (method, path) => {
-      if (path === '/api/v1/me/main-story/license/test') return { ok: true, json: { attemptId: 'a1' } };
-      if (path === '/api/v1/me/main-story/license') return passOk ? { ok: true, json: {} } : { ok: false, status: 409, json: { message: '너무 빨리 끝냄' } };
-      return { ok: true, json: {} };
-    };
-    let t = 0;
-    const wander = { driving: false };
-    const life = { wander, walkAndWait: async () => true, travelAndWait: async () => true };
-    const o = new StoryOrchestrator({ api, life, card: { nickname: '면허' }, now: () => t, sleep: async (ms) => { t += ms; } });
-    o.travel = async () => true;
-    o.status = (s) => statuses.push(s);
-    return { o, statuses };
-  };
-  const pass = make(true);
-  const r = await pass.o.license({}, () => {});
-  assert.equal(r.summary, '운전면허 합격');
-  assert.deepEqual(pass.statuses.slice(0, 3), ['license_training', 'license_testing', 'license_done']);
-  const fail = make(false);
-  await fail.o.license({}, () => {});
-  await fail.o.license({}, () => {});
-  assert.deepEqual(fail.statuses, ['license_training', 'license_testing', 'license_failed', 'license_retry', 'license_testing', 'license_failed']);
+test('license cooldown and existing licenses skip travel; failed attempts show failure', async () => {
+  for (const profile of [{ licensed: true }, { licensed: false, nextAttemptAt: new Date(2_000_000).toISOString() }]) {
+    const { life, clock } = fakeLife();
+    const o = new StoryOrchestrator({ api: async () => ({ ok: true, json: profile }), life, card: {}, ...clock });
+    assert.equal((await o.license({}, () => {})).skipped, true);
+    assert.deepEqual(life.travels, []);
+  }
+  const { life, clock } = fakeLife(); const statuses = [];
+  const api = async (method, path) => ({ ok: true, json: path.endsWith('/profile') ? { licensed: false, attempts: 2 }
+    : method === 'POST' ? { attemptId: 'a1', exam: { bay: 1, seed: 1, mission: 0, events: [] } }
+    : { committed: true, exam: { status: 'failed', score: 0, reason: 'parking_missed' } } });
+  const o = new StoryOrchestrator({ api, life, card: {}, ...clock });o.status = (s) => statuses.push(s);
+  assert.equal((await o.license({}, () => {})).failure, 'GAME_FAILED');
+  assert.deepEqual(statuses, ['license_retry', 'license_testing', 'license_failed']);
+});
+
+
+test('면허 코스 한 바퀴: 출발선 → 종료선까지 한 번도 차에서 내리지 않고, 일시정지 · 신호에서 차에 앉은 채 서고, 15초 넘게 달린다', () => {
+  const ROOT = fileURLToPath(new URL('..', import.meta.url));
+  const grid = WalkGrid.load(ROOT + 'data/walkgrid.json');
+  const w = new Wanderer(grid, { nickname: '면허', spot: { x: 41, z: -109 } }, { rng: () => 0.5 });
+  w.autopilot = false; w.x = 41.25; w.z = -109.25;
+  assert.ok(LICENSE_COURSE.length > 50 && LICENSE_COURSE.filter((p) => p.stop).length === 2, '일시정지 · 신호 두 곳');
+  assert.equal(w.driveCourse(LICENSE_COURSE, 'license:course'), true);
+  let secs = 0, carOff = 0, seat = 0, still = 0;
+  const visited = new Set();
+  for (; w.path && secs < 120; secs += 0.1) {
+    const x0 = w.x, z0 = w.z, pose = w.step(0.1);
+    if (!w.driving) carOff++;
+    if (pose.a === 'sit') seat++;
+    if (Math.hypot(w.x - x0, w.z - z0) < 1e-6) still += 0.1;
+    LICENSE_COURSE.forEach((p, i) => { if (Math.hypot(p.x - w.x, p.z - w.z) < 0.3) visited.add(i); });
+  }
+  assert.equal(w.arrived, 'license:course');
+  assert.equal(carOff, 0, '한 번도 내리지 않음');
+  assert.ok(w.driving, '끝나도 운전석 (합격 신고는 운전 중에)');
+  assert.ok(secs >= 15 && secs < 60, `한 바퀴 ${secs.toFixed(1)}초 (서버는 15초 넘게)`);
+  assert.ok(still >= 2 * COURSE_STOP_S - 0.2, `두 곳에서 섬 (${still.toFixed(1)}초)`);
+  assert.ok(seat / (secs * 10) > 0.95, '내내 차에 앉은 자세');
+  assert.ok(visited.size >= LICENSE_COURSE.length - 1, `코스 점을 차례로 지남 (${visited.size}/${LICENSE_COURSE.length})`);
+  const end = LICENSE_COURSE.at(-1);
+  assert.ok(Math.hypot(w.x - end.x, w.z - end.z) < 0.01, '종료선');
 });

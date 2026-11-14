@@ -48,10 +48,13 @@ public class GenerationJobController {
 
     private final GenerationJobService jobs;
     private final AnalyticsRecorder analytics;
+    private final tools.jackson.databind.ObjectMapper json;
+    private final jakarta.validation.Validator validator;
 
-    public GenerationJobController(GenerationJobService jobs, AnalyticsRecorder analytics) {
+    public GenerationJobController(GenerationJobService jobs, AnalyticsRecorder analytics,tools.jackson.databind.ObjectMapper json,jakarta.validation.Validator validator) {
         this.jobs = jobs;
         this.analytics = analytics;
+        this.json=json;this.validator=validator;
     }
 
     /**
@@ -62,7 +65,13 @@ public class GenerationJobController {
     public ResponseEntity<JobAcceptedResponse> create(
             @CurrentPlayer PlayerPrincipal me,
             @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
-            @Valid @RequestBody CreateJobRequest request) {
+            jakarta.servlet.http.HttpServletRequest raw) throws java.io.IOException {
+        byte[] bytes=raw.getInputStream().readNBytes(8193);
+        if(bytes.length>8192) throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST,"생성 요청이 너무 큽니다.");
+        CreateJobRequest request;
+        try { request=json.readerFor(CreateJobRequest.class).with(tools.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readValue(bytes); }
+        catch(RuntimeException e) { throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST); }
+        if(request==null || !validator.validate(request).isEmpty()) throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST);
         JobAcceptedResponse accepted;
         try {
             accepted = jobs.create(me.playerId(), request, normalizeKey(idempotencyKey));

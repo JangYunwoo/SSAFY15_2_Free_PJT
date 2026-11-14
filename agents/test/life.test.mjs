@@ -12,6 +12,35 @@ const grid = WalkGrid.load(join(ROOT, 'data', 'walkgrid.json'));
 const cards = loadCards(join(ROOT, 'cards'));
 const daesan = cards.find((c) => c.loginId === 'daesan01');
 
+test('stairs body task preserves interrupted work identity and resume data; stale room queues are not restored',async()=>{
+  const {life}=world(daesan);life.wander.place='world';life.stairs={blocked:false};
+  assert.equal(life.forceStairs('room-a'),true);assert.equal(life.forceStairs('room-b'),false);
+  const game=life.agenda.peek('minigame');assert.deepEqual(game.resources,['body']);assert.equal(game.interruptible,false);
+  assert.equal(life.forceInteraction('conversation'),false);
+  life.tracked=async(_activity,_source,run)=>run();
+  life.perform=async()=>({cancelled:'PREEMPTED',resume:{target:'old-target',actionKey:'same-game-key'}});
+  await life.execute({kind:'explore',priority:6,interruptible:true,key:'original-work',args:{},source:'rule'});
+  const resumed=life.agenda.peek('explore');assert.equal(resumed.key,'original-work');assert.equal(resumed.args.resume.actionKey,'same-game-key');
+  const saved=life.snapshot();const other=world(daesan).life;other.restore(saved);
+  assert.equal(other.agenda.queue.some(t=>t.args?.stairsRoom),false);
+});
+
+test('activity trial expires while queued: no game action; live task keeps absolute deadline', async () => {
+  for (const expiresAt of [99, 5100]) {
+    const { life } = world(daesan);
+    life.now = () => 100;
+    let performed = 0, settled = null;
+    life.perform = async () => { performed++; assert.equal(life.deadline, expiresAt); return { ok: true }; };
+    life.tracked = async (_activity, _source, run) => run();
+    life.shadow = { settle: async (_task, result) => { settled = result; return result; } };
+    await life.execute({ kind: 'fishing', source: 'ai', active: true, decisionId: 1, priority: 50,
+      args: { activityTrialExpiresAt: expiresAt }, timeoutMs: 900000 });
+    assert.equal(performed, expiresAt < 100 ? 0 : 1);
+    if (expiresAt < 100) assert.equal(settled.failure, 'PROD_RUN_EXPIRED');
+    assert.equal(life.task, null);
+  }
+});
+
 function seeded(seed) {
   let h = seed >>> 0 || 1;
   return () => { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h / 4294967296; };
@@ -90,7 +119,8 @@ test('낚시: 서버 규칙을 지키고(3초 간격 · 입질+3초), 유저처�
   assert.ok(life.fish === claims.length, '낚은 수 = 들고 있는 물고기');
   assert.ok([...casts, ...claims].every((c) => c.idem), 'Idempotency-Key');
   for (const p of ['ready', 'charge', 'fly', 'wait', 'bite', 'reel', 'claim', 'caught']) assert.ok(phases.includes(p), `단계 ${p}`);
-  assert.equal(anims[0], 'fish', '낚시 중 자세');
+  assert.equal(anims[0], null, '먼저 탑승 자세를 해제');
+  assert.equal(anims[1], 'fish', '하차 뒤 낚시 자세');
   assert.equal(wander.anim, null, '끝나면 자세를 정리한다 (기술 계약 cancel)');
   for (let i = 1; i < casts.length; i++) assert.ok(casts[i].t - casts[i - 1].t >= 3000, '던지기 3초 간격');
 });

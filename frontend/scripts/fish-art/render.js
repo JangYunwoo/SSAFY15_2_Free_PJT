@@ -58,7 +58,7 @@ window.renderFish = (species, view = 'side') => {
   fish.scale.setScalar(1);
   const sp = fish.getObjectByName('sparkle');
   if (sp) sp.removeFromParent();
-  if ((species.kind || 'FISH') === 'FISH') prepareFishArt(fish);
+  prepareFishArt(fish);
   const sc = scene();
   sc.add(fish);
   const box = new THREE.Box3().setFromObject(fish);
