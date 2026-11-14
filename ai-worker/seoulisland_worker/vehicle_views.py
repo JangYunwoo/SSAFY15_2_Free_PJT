@@ -58,6 +58,23 @@ class ViewReport:
         return {"passed": self.passed, "failures": list(self.failures), "version": VIEW_CHECK_VERSION, **self.metrics}
 
 
+def require_game_views(views: dict[str, Any]) -> ViewReport:
+    """Only check nonempty inputs. Car ratios/colour agreement cannot establish
+    that front/side drawings of a fish or robot describe the same subject.
+    Identity remains a user confirmation, never a measured classifier result.
+    """
+    def has_ink(image: Any) -> bool:
+        rgba = _rgba(image)
+        # Drawing canvases are white/transparent. A flat, fully coloured panel
+        # can itself be a valid box-shaped subject; never subtract its border
+        # colour as if it were a photographed car's background.
+        return np.count_nonzero((rgba[..., 3] > .5) & (rgba[..., :3].min(axis=2) < .94)) >= 16
+    if not views or not all(has_ink(image) for image in views.values()):
+        raise ViewMismatch("각 입력에 탈것이 보이도록 그려 주세요.", ["EMPTY_VIEW"])
+    return ViewReport(True, metrics={"policy": "freeform-input-v1",
+                                    "semanticIdentity": "NOT_VERIFIED", "automotiveRatiosApplied": False})
+
+
 def _rgba(image: Any) -> np.ndarray:
     array = np.asarray(image.convert("RGBA"), dtype=np.float32) / 255.0
     return array

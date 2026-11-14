@@ -6,6 +6,10 @@ import org.springframework.web.bind.annotation.*;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.generation.worker.WorkerAuthFilter;
+import com.ssafy.seoulisland.global.error.ApiV1Exception;
+import com.ssafy.seoulisland.global.error.ErrorCode;
+import jakarta.servlet.http.HttpServletRequest;
+import tools.jackson.databind.DeserializationFeature;
 
 @RestController
 class VehicleInputCorrectionController {
@@ -19,7 +23,8 @@ class VehicleInputCorrectionController {
     @GetMapping("/api/v1/vehicle-input/correction/options")
     Map<String,Object> options(@CurrentPlayer PlayerPrincipal me) { return service.options(me.playerId()); }
     @PostMapping("/api/v1/vehicle-input/corrections")
-    Map<String,Object> create(@CurrentPlayer PlayerPrincipal me, @RequestBody Create request) {
+    Map<String,Object> create(@CurrentPlayer PlayerPrincipal me, HttpServletRequest input) throws java.io.IOException {
+        var request = body(input, 1024, Create.class);
         return service.create(me.playerId(), request.fileId(), request.requestKey());
     }
     @GetMapping("/api/v1/vehicle-input/corrections/{id}")
@@ -27,15 +32,26 @@ class VehicleInputCorrectionController {
     @DeleteMapping("/api/v1/vehicle-input/corrections/{id}")
     void cancel(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) { service.cancel(me.playerId(), id); }
     @PostMapping({"/internal/v1/vehicle-input/claim", "/api/internal/v1/vehicle-input/claim"})
-    Map<String,Object> claim(@RequestAttribute(WorkerAuthFilter.WORKER_ID_ATTRIBUTE) String worker, @RequestBody Claim request) {
+    Map<String,Object> claim(@RequestAttribute(WorkerAuthFilter.WORKER_ID_ATTRIBUTE) String worker, HttpServletRequest input) throws java.io.IOException {
+        var request = body(input, 1024, Claim.class);
         return service.claim(worker, request.version());
     }
     @PostMapping({"/internal/v1/vehicle-input/{id}/complete", "/api/internal/v1/vehicle-input/{id}/complete"})
     void complete(@RequestAttribute(WorkerAuthFilter.WORKER_ID_ATTRIBUTE) String worker, @PathVariable UUID id,
             jakarta.servlet.http.HttpServletRequest input) throws java.io.IOException {
-        byte[] body = input.getInputStream().readNBytes(4_010_001);
-        if (body.length > 4_010_000) throw com.ssafy.seoulisland.global.error.ApiV1Exception.of(com.ssafy.seoulisland.global.error.ErrorCode.INVALID_REQUEST);
-        var request = json.readValue(body, Complete.class);
+        var request = body(input, 4_010_000, Complete.class);
+        if (request.leaseToken() == null) throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST);
         service.complete(worker, id, request.leaseToken(), request.png(), request.failed());
+    }
+
+    private <T> T body(HttpServletRequest input, int maxBytes, Class<T> type) throws java.io.IOException {
+        byte[] bytes = input.getInputStream().readNBytes(maxBytes + 1);
+        if (bytes.length > maxBytes) throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST);
+        try {
+            T value = json.readerFor(type).with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).readValue(bytes);
+            if (value == null) throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST);
+            return value;
+        } catch (RuntimeException error) { throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST); }
     }
 }

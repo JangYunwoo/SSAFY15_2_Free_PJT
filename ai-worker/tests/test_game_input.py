@@ -15,6 +15,7 @@ from seoulisland_worker.config import WorkerConfig
 from seoulisland_worker.loop import WorkerLoop
 from seoulisland_worker.normalize import normalize_vehicle
 from seoulisland_worker.providers import GeneratedMesh
+from seoulisland_worker.vehicle_views import require_game_views, ViewMismatch
 import trimesh
 
 
@@ -25,6 +26,26 @@ def drawing():
 
 
 class GameInputTest(unittest.TestCase):
+    def test_correction_queue_always_yields_a_generation_claim_opportunity(self):
+        backend = Mock(); backend.claim.return_value = None
+        loop = WorkerLoop(WorkerConfig(photo_analysis_enabled=False), provider=Mock(), backend=backend, sleep=lambda _:None)
+        loop._game_input = Mock()
+        loop._game_input.poll.return_value = True
+        self.assertEqual(loop.run(max_polls=2),1)
+        self.assertEqual(loop._game_input.poll.call_count,1)
+        self.assertEqual(backend.claim.call_count,1)
+    def test_freeform_multiview_has_no_car_ratio_or_colour_agreement_gate(self):
+        front = Image.new('RGBA', (200, 400), (0, 0, 0, 0))
+        side = Image.new('RGBA', (400, 200), (0, 0, 0, 0))
+        ImageDraw.Draw(front).rectangle((80, 10, 120, 390), fill='blue')
+        ImageDraw.Draw(side).rectangle((10, 80, 390, 120), fill='red')
+        report = require_game_views({'FRONT':front,'RIGHT':side}).as_metadata()
+        self.assertTrue(report['passed'])
+        self.assertFalse(report['automotiveRatiosApplied'])
+        self.assertEqual(report['semanticIdentity'],'NOT_VERIFIED')
+        self.assertTrue(require_game_views({'FRONT':Image.new('RGB',(100,100),'blue')}).passed)
+        with self.assertRaises(ViewMismatch):
+            require_game_views({'FRONT':front,'RIGHT':Image.new('RGB',(100,100),'white')})
     def test_freeform_asymmetry_and_ratios_do_not_trigger_car_template_replacement(self):
         loop = WorkerLoop(WorkerConfig(photo_analysis_enabled=False), provider=Mock(), backend=Mock())
         # Tall, broad, asymmetric fixture is allowed to remain a model. It must

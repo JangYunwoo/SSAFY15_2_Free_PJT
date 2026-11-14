@@ -80,7 +80,7 @@ from .vehicle_image.contract import load_contract
 from .vehicle_image.runner import AnalysisRunner
 from .vehicle_image.saliency import make_saliency
 from .vehicle_quality import evaluate
-from .vehicle_views import MAX_ASYMMETRY, VIEW_CHECK_VERSION, build_id, require_consistent, symmetry_error
+from .vehicle_views import MAX_ASYMMETRY, VIEW_CHECK_VERSION, build_id, require_consistent, require_game_views, symmetry_error
 from .vehicle_template import build_template_car
 from .wheel_mask import wheel_zone
 
@@ -245,6 +245,7 @@ class WorkerLoop:
         self._view_saliency: Any = None  # 앞 · 옆 판정용 분할기 (첫 두 장 작업에서 한 번 불러옴)
         self._view_saliency_loaded = False
         self._game_input = None
+        self._last_was_game_input = False
         if config.game_input_enabled:
             from .game_input_runner import GameInputRunner
             self._game_input = GameInputRunner(config)
@@ -300,9 +301,12 @@ class WorkerLoop:
             if max_polls is not None and polls >= max_polls:
                 break
             polls += 1
-            if self._game_input is not None:
+            prefer_generation = self._last_was_game_input
+            self._last_was_game_input = False
+            if self._game_input is not None and not prefer_generation:
                 try:
                     if self._game_input.poll():
+                        self._last_was_game_input = True
                         processed += 1
                         if max_jobs is not None and processed >= max_jobs:
                             break
@@ -310,7 +314,8 @@ class WorkerLoop:
                 except (BackendUnavailable, BackendRejected, LeaseLost):
                     # Independent feature: generation/analysis can keep polling.
                     LOGGER.warning("game input correction backend unavailable")
-            if self._analysis is not None:
+            # A sustained free-correction queue must not starve paid generation.
+            if self._analysis is not None and not prefer_generation:
                 analysis = self._poll_analysis()
                 if analysis == "ran":
                     backoff = self._config.poll_interval_seconds
@@ -432,7 +437,7 @@ class WorkerLoop:
 
         # 정면 + 옆면: 같은 차인지 · 잘리거나 가려지지 않았는지 먼저 본다 (아니면 INPUT_VIEW_MISMATCH, GPU 를 쓰지 않음)
         trace.enter("VIEW_CHECK")
-        view_report = require_consistent(views, self._saliency_for(views))
+        view_report = require_game_views(views) if mode == "GAME_DESIGN" else require_consistent(views, self._saliency_for(views))
         # 같은 입력 + 같은 설정 = 같은 제작 id · 같은 seed (다시 불러와도 같은 몸통).
         # 생성 모드는 넣지 않는다: 지금은 모든 모드가 같은 파이프라인이라 같은 입력이면 같은 몸통이어야 한다.
         params = dataclasses.replace(GenerationParams.from_config(self._config), generation_mode=mode)

@@ -23,6 +23,10 @@ uniform fitting to that envelope, without the legacy car width stretching,
 symmetry template replacement, small-component removal or inferred wheel-zone
 replacement. Its generation build ID records `freeform-game-v1`. LEGACY keeps
 the previous policy. Extremely thin/tall assets can still fail required bounds.
+Multiple GAME_DESIGN views check only for nonempty input, without passenger-car
+aspect/colour heuristics. The confirmation screen requires the user to confirm
+that the inputs depict one subject. Metadata explicitly records semantic
+identity as NOT_VERIFIED; no classifier accuracy is claimed.
 
 ## Dependencies and startup (not executed in this change)
 

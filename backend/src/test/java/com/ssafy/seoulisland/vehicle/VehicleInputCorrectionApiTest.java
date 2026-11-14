@@ -37,6 +37,13 @@ class VehicleInputCorrectionApiTest {
     ApiClient.Res claim(String version) {
         return api.sendWithHeaders("POST","/api/internal/v1/vehicle-input/claim",Map.of("version",version),WORKER);
     }
+    @Test void oversizedAndUnknownFieldsNeverCreateOrClaimWork() {
+        var player=fx.newPlayer();
+        assertThat(api.send("POST",ROOT,Map.of("fileId","x".repeat(2000),"requestKey",UUID.randomUUID()),player.session()).status()).isEqualTo(400);
+        assertThat(api.send("POST",ROOT,Map.of("fileId",UUID.randomUUID(),"requestKey",UUID.randomUUID(),"url","https://invalid.example"),player.session()).status()).isEqualTo(400);
+        assertThat(api.sendWithHeaders("POST","/api/internal/v1/vehicle-input/claim",Map.of("version",VehicleInputCorrection.VERSION,"model","unsupported"),WORKER).status()).isEqualTo(400);
+        assertThat(db.queryForObject("SELECT count(*) FROM vehicle_input_corrections",Long.class)).isZero();
+    }
     @Test void realUploadSelectionLineageOwnershipIdempotencyAndFencing() {
         var owner=fx.newPlayer(); var other=fx.newPlayer();
         String source=fx.upload(owner,CustomizationFixtures.png(768,768,false),"image/png");
