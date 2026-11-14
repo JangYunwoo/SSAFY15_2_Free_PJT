@@ -20,7 +20,7 @@ public class StairsRelayController {
     @PostMapping("/rooms") public Object create(@CurrentPlayer PlayerPrincipal p,@RequestBody Create b){return service.create(p,b.name(),b.size()==null?3:b.size(),b.look());}
     @PostMapping("/quick") public Object quick(@CurrentPlayer PlayerPrincipal p,@RequestBody Join b){return service.quick(p,b.look());}
     @PostMapping("/rooms/{id}/join") public Object join(@CurrentPlayer PlayerPrincipal p,@PathVariable UUID id,@RequestBody Join b){return service.join(p,id,b.team()==null?-1:b.team(),b.look());}
-    @PostMapping("/rooms/{id}/leave") public Object leave(@CurrentPlayer PlayerPrincipal p,@PathVariable UUID id){service.leave(p.playerId(),id);return Map.of("ok",true);}
+    @PostMapping("/rooms/{id}/leave") public Object leave(@CurrentPlayer PlayerPrincipal p,@PathVariable UUID id){service.userLeave(p.playerId(),id);return Map.of("ok",true);}
     @ExceptionHandler(IllegalArgumentException.class) public ResponseEntity<?> invalid(IllegalArgumentException e){return ResponseEntity.badRequest().body(Map.of("code","STAIRS_INVALID_REQUEST","message",e.getMessage()));}
     @ExceptionHandler(com.ssafy.seoulisland.mvp.ApiProblem.class) public ResponseEntity<?> problem(com.ssafy.seoulisland.mvp.ApiProblem e){return ResponseEntity.status(e.status()).body(Map.of("code",e.code(),"message",e.getMessage()));}
 }
