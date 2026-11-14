@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { loadGlb, fitBody, toonify, templateWheels, toTemplate } from '../game/myVehicle.js';
 import { applyWheelChoice } from '../game/wheelChoice.js';
 import { Avatar, defaultLook } from '../game/character.js';
-import { applySeat, readSeat, seatAnchor, seatFromPoint, registerSeatAvatar } from '../game/seatEdit.js';
+import { applySeat, readSeat, validateSeat, seatAnchor, seatFromPoint, seatBounds, registerSeatAvatar } from '../game/seatEdit.js';
 import { bodyTop, sizeOf, seatScale } from '../game/driverSeat.js';
 import { PERSON } from '../game/seoulMap.js';
 import { renderOffWorld } from '../game/toon.js';
@@ -50,7 +50,12 @@ export default function VehicleSeatPreview({ item, seat, look, pickMode, onPick,
       source = obj;
       body = instantiateVehicleModel(fitBody(toonify(obj))); root.add(body); applyVehicleAppearance(body, item.appearance);
       if (applyWheelChoice(body, item.appearance?.wheels ?? 'auto').templateWheels === 'template') root.add(templateWheels(template));
-      live.current.onReady?.();
+      const [x,y,z] = template.attachment.seat;
+      const bounds = seatBounds(body);
+      const autoScale = seatScale({ headTop: size.top, hip: size.hip, carTop: bodyTop(body), seatY: y, base: PERSON });
+      let automatic = null;
+      try { automatic = seatFromPoint(body, new THREE.Vector3(x,y,z), validateSeat({ schemaVersion: 1, position: [0,0,0], yawDegrees: 0, avatarScale: autoScale * size.top / (Math.max(bounds.size.x,bounds.size.y,bounds.size.z)*.5) })); } catch { /* Surface selection remains available if automatic pose is outside edit bounds. */ }
+      live.current.onReady?.(automatic);
     }).catch(() => { if (!disposed) setError('차체를 불러오지 못했습니다. 다시 조회하세요.'); });
     const pointerDown = e => { down = { x: e.clientX, y: e.clientY, id: e.pointerId }; };
     const pointerUp = e => {

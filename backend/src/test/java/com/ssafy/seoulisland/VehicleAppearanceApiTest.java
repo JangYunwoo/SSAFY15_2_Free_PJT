@@ -47,7 +47,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>차는 실제 생성 → worker 완료(서버 GLB 검사) → 저장 → 활성 차량 지정 경로로 만든다.
  * 도색 능력은 그 검사 결과에서만 생긴다 — 테스트도 DB 에 능력을 직접 넣지 않는다 (막는 쪽 테스트만 예외).
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "app.vehicle-seat.chat-enabled=true")
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = {PostgresInitializer.class, S3MockInitializer.class})
 class VehicleAppearanceApiTest {
@@ -67,6 +67,27 @@ class VehicleAppearanceApiTest {
 
     @org.springframework.test.context.bean.override.mockito.MockitoBean
     com.ssafy.seoulisland.vehicle.VehicleSeatAccess seatAccess;
+
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.ssafy.seoulisland.npc.NpcThinkBridge seatBrain;
+
+    @Test void seatChatInterpretsOnlyAndRejectsOtherOwnersAndUnsupportedVehicles() {
+        Member a=seatMember("GAME_DESIGN"), b=seatMember("REALISTIC_PHOTO");
+        org.mockito.Mockito.when(seatBrain.seat(org.mockito.ArgumentMatchers.anyList(),org.mockito.ArgumentMatchers.anyMap(),org.mockito.ArgumentMatchers.any()))
+            .thenReturn(new com.ssafy.seoulisland.npc.NpcThinkBridge.PlanReply("{\"type\":\"yaw\",\"value\":0,\"relative\":false}",null));
+        var body=new HashMap<String,Object>(); body.put("text","방향 0도");body.put("requestId","request_api_test");body.put("current",seat());body.put("selected",null);
+        String path="/api/v1/me/vehicles/"+a.assetId()+"/seat/interpret";
+        Res interpreted=api().send("POST",path,body,a.session());
+        assertThat(interpreted.status()).as("%s",interpreted.body()).isEqualTo(200);
+        Res read=api().send("GET","/api/v1/me/vehicles/"+a.assetId()+"/seat",null,a.session());
+        assertThat(((Number)read.body().get("appearanceRevision")).longValue()).isZero();
+        assertThat(api().send("POST",path,body,b.session()).status()).isEqualTo(404);
+        body.put("text","x".repeat(9000));
+        assertThat(api().send("POST",path,body,a.session()).status()).isEqualTo(400);
+        body.put("text","조금 높여줘");
+        jdbc.update("UPDATE generation_jobs SET generation_mode='LEGACY' WHERE id=(SELECT generation_job_id FROM generated_assets WHERE owned_asset_id=?::uuid)",a.assetId());
+        assertThat(api().send("POST",path,body,a.session()).status()).isEqualTo(400);
+    }
 
     private Map<String, Object> seat() {
         return Map.of("schemaVersion", 1, "position", List.of(0, 1.2, 0), "yawDegrees", 0, "avatarScale", .7);

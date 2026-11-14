@@ -22,6 +22,20 @@ import com.ssafy.seoulisland.npc.NpcLlm.NpcLlmException;
 /** relay 모드: 질문을 줄에 세우고 GPU PC 릴레이가 가져가 답한다. 릴레이가 없으면 기다리지 않는다 */
 class NpcRelayTest {
 
+    @Test void seatLaneIsSeparateFromNpcAndPlannerAndExpires() throws Exception {
+        NpcRelay r=relay(Duration.ofSeconds(1));
+        r.claim("seat-only",List.of("seat"),Duration.ZERO,Duration.ZERO);
+        assertThat(r.seatReady()).isTrue();
+        assertThat(r.planReady()).isFalse(); assertThat(r.capacity()).isZero();
+        var result=async(()->r.seat(ASK,Map.of("model","qwen3:8b","options",Map.of()),Duration.ofSeconds(2)));
+        assertThat(r.claim("ordinary",List.of("chat","plan"),Duration.ZERO,Duration.ofMillis(30))).isEmpty();
+        var job=r.claim("seat-only",List.of("seat"),Duration.ZERO,Duration.ofSeconds(1)).orElseThrow();
+        assertThat(r.payload(job)).containsEntry("purpose","vehicle_seat_v1").containsEntry("kind","seat");
+        r.finish(job.id(),"{\"type\":\"undo\"}");
+        assertThat(result.get(1,TimeUnit.SECONDS)).isEqualTo("{\"type\":\"undo\"}");
+        assertThatThrownBy(()->r.seat(ASK,Map.of(),Duration.ofMillis(30))).isInstanceOf(NpcLlmException.class);
+    }
+
     /**
      * 기다리는 claim · complete 를 돌릴 전용 스레드. 공용 ForkJoin 풀은 코어가 적은 CI 에서 스레드가 하나뿐이라
      * 5초 기다리는 보조 PC claim 이 그 스레드를 잡으면 나머지가 못 돌아 보조 claim 이 빈손으로 끝났다 (backupWaitsForMain, CI 에서만 실패)
