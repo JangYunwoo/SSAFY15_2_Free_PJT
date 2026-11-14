@@ -19,10 +19,10 @@ function lifecycle(state, owner = state.account?.id) {
   return {calls,timers,dispose,cleanups};
 }
 
-test('folding chat through another HUD flow closes conversation without cancelling physical action',()=>{
+test('folding chat keeps the conversation lease and physical action alive',()=>{
   const f=lifecycle({account:{id:'a'},chatOpen:false,agentConversation:{sessionId:'s',interaction:{id:'p',state:'ACTIVE'}}});
-  assert.deepEqual(f.calls,['close']);
-  for(const {callback} of f.timers)callback();assert.deepEqual(f.calls,['close','validate','poll']);
+  assert.deepEqual(f.calls,[]);
+  for(const {callback} of f.timers)callback();assert.deepEqual(f.calls,['validate','poll']);
   for(const cleanup of f.dispose)cleanup();assert.deepEqual(f.cleanups,[1,2]);
 });
 
@@ -37,5 +37,6 @@ test('account boundary still closes an open session while normal chat remains un
 test('ChatBox keeps lifecycle outside visibility branches and owns the only input',()=>{
   assert.ok(chat.indexOf('useAgentConversationLifecycle(engine);') < chat.indexOf('if (hidden)'));
   assert.doesNotMatch(component,/<input|<form|role="dialog"|AI와 대화/);
+  assert.doesNotMatch(component,/선택 해제|다시 확인|대화 정지 종료/);
   assert.match(chat,/\{open && <AgentConversation engine=\{engine\} \/>\}/);
 });

@@ -5,14 +5,31 @@ import { i18n } from '../src/i18n.js';
 
 const tick=()=>new Promise(r=>setImmediate(r));
 const deferred=()=>{let resolve,reject;const promise=new Promise((r,j)=>{resolve=r;reject=j;});return {promise,resolve,reject};};
+
+test('two consecutive messages are delivered in order with fresh conversation context',async()=>{
+  const f=fixture();f.client.update({sessionId:'s',playerId:'a',name:'A',lines:[]});
+  const first=f.client.send('내 이름은 다영이야'),second=f.client.send('내 이름 뭐야?');
+  assert.equal(f.requests.length,1);
+  f.requests[0].resolve({sessionId:'s',reply:'다영, 반가워!'});await first;await tick();
+  assert.equal(f.requests.length,2);assert.equal(f.requests[1].body.text,'내 이름 뭐야?');
+  f.requests[1].resolve({sessionId:'s',reply:'다영이지!'});await second;
+  assert.deepEqual(f.client.state.lines.map(l=>l.text),['내 이름은 다영이야','다영, 반가워!','내 이름 뭐야?','다영이지!']);
+});
+
+test('farewell releases selection and suppresses queued messages from the ended session',async()=>{
+  const f=fixture();f.client.update({sessionId:'s',playerId:'a',name:'A',lines:[]});
+  const first=f.client.send('잘 가'),second=f.client.send('늦은 말');
+  f.requests[0].resolve({sessionId:'s',reply:'또 보자!',ended:true});
+  assert.equal(await first,true);assert.equal(await second,false);assert.equal(f.client.state,null);assert.equal(f.requests.length,1);
+});
 function fixture() {
-  const requests=[],states=[];let owner='user-a',seq=0;
+  const requests=[],states=[],notifications=[];let owner='user-a',seq=0;
   const client=new AgentConversationClient({call:(method,path,body)=>{const d=deferred();requests.push({method,path,body,...d});if(path.endsWith('/close'))d.resolve({});return d.promise;},
-    emit:s=>states.push(s),id:()=>`request-${++seq}`,account:()=>owner});
-  return {client,requests,states,owner:v=>{owner=v;}};
+    emit:s=>states.push(s),notify:message=>notifications.push(message),id:()=>`request-${++seq}`,account:()=>owner});
+  return {client,requests,states,notifications,owner:v=>{owner=v;}};
 }
 
-test('pending and failed conversation sessions use localized friend names; success keeps the actual name', async () => {
+test('pending uses localized friend names; failed opening clears selection and notifies; success keeps the actual name', async () => {
   const previous = i18n.get();
   try {
     for (const [locale, label] of [['ko', '친구'], ['en', 'Friend']]) {
@@ -20,8 +37,8 @@ test('pending and failed conversation sessions use localized friend names; succe
       const f = fixture(), failed = f.client.open('friend');
       assert.equal(f.client.state.name, label);
       await tick(); f.requests[0].reject(new Error('offline')); await failed;
-      assert.equal(f.client.state.name, label);
-      assert.equal(f.client.state.error, 'offline');
+      assert.equal(f.client.state, null);
+      assert.deepEqual(f.notifications, ['offline']);
       const ready = f.client.open('friend');
       await tick(); f.requests[1].resolve({ sessionId: 's', name: '다영' }); await ready;
       assert.equal(f.client.state.name, '다영');
@@ -64,10 +81,10 @@ test('double activation keeps only the newest target and retires late sessions',
 });
 test('pending message sends once and late reply cannot appear after close',async()=>{
   const f=fixture(),o=f.client.open('a');await tick();f.requests[0].resolve({sessionId:'sa',name:'A'});await o;
-  const first=f.client.send('안녕');assert.equal(await f.client.send('안녕'),false);
+  const first=f.client.send('안녕'),queued=f.client.send('다음 말');
   assert.equal(f.requests.filter(r=>r.path.endsWith('/turn')).length,1);
   const closing=f.client.close();f.requests.at(-1).resolve({});await closing;
-  f.requests[1].resolve({sessionId:'sa',reply:'안녕'});assert.equal(await first,false);assert.equal(f.client.state,null);
+  f.requests[1].resolve({sessionId:'sa',reply:'안녕'});assert.equal(await first,false);assert.equal(await queued,false);assert.equal(f.client.state,null);
 });
 test('account boundary discards opening and model replies',async()=>{
   const f=fixture(),o=f.client.open('a');f.owner('user-b');await tick();f.requests[0].resolve({sessionId:'sa',name:'A'});await o;
@@ -98,7 +115,7 @@ test('addressed public input opens the resolved identity and unaddressed text re
 test('target session invalidation requires selecting again; no silent re-send',async()=>{
   const f=fixture(),o=f.client.open('a');await tick();f.requests[0].resolve({sessionId:'sa',name:'A'});await o;
   const sent=f.client.send('안녕');f.requests[1].reject(Object.assign(new Error('가까이 와 주세요.'),{code:'AGENT_NOT_NEAR'}));await sent;
-  assert.equal(f.client.state.sessionId,null);assert.equal(await f.client.send('다시'),false);
+  assert.equal(f.client.state,null);assert.equal(await f.client.send('다시'),false);
 });
 
 test('concurrent public inputs are visibly rejected rather than silently marked handled',async()=>{
@@ -122,7 +139,7 @@ test('loss of target invalidates pending reply and closes its server session',as
   const f=fixture(),o=f.client.open('a');await tick();f.requests[0].resolve({sessionId:'sa',playerId:'a',name:'A'});await o;
   const sending=f.client.send('hello');f.client.invalidate('상대가 멀어졌어요.');
   f.requests[1].resolve({sessionId:'sa',reply:'late'});assert.equal(await sending,false);
-  assert.equal(f.client.state.sessionId,null);assert.ok(f.client.state.error);await tick();
+  assert.equal(f.client.state,null);await tick();
   assert.ok(f.requests.some(r=>r.path.endsWith('/close')&&r.body.sessionId==='sa'));
 });
 
@@ -235,4 +252,45 @@ test('turn response cannot undo a newer poll revision',async()=>{
   f.client.update({...f.client.state,interaction:{id:'p',revision:4,state:'CLEANUP_REQUIRED'}});
   f.requests[0].resolve({sessionId:'s',reply:'hello',interaction:{id:'p',revision:2,state:'ACTIVE'}});await pending;
   assert.equal(f.client.state.interaction.revision,4);
+});
+
+
+test('failed selection releases input so ordinary chat and a fresh name call can recover',async()=>{
+  const f=fixture(),opening=f.client.open('busy');await tick();
+  f.requests[0].reject(Object.assign(new Error('already talking'),{code:'AGENT_BUSY'}));await opening;
+  assert.equal(f.client.state,null);
+  const publicLines=[],normal=f.client.say('hello',t=>publicLines.push(t));await tick();
+  f.requests.at(-1).resolve({handled:false});assert.equal(await normal,true);assert.deepEqual(publicLines,['hello']);
+  const named=f.client.say('A hello',t=>publicLines.push(t));await tick();
+  f.requests.at(-1).resolve({handled:true,sessionId:'fresh',name:'A'});await tick();
+  f.requests.at(-1).resolve({sessionId:'fresh',reply:'hi'});assert.equal(await named,true);
+});
+
+test('queue limit reports rejection without dispatching a fifth request',async()=>{
+  const f=fixture();f.client.update({sessionId:'s',name:'A',lines:[]});
+  const pending=Array.from({length:4},(_,i)=>f.client.send('message '+i));
+  assert.equal(await f.client.send('keep this draft'),false);assert.ok(f.client.state.error);
+  for(let i=0;i<4;i++){f.requests.at(-1).resolve({sessionId:'s',reply:'reply '+i});await pending[i];await tick();}
+  assert.equal(f.requests.filter(r=>r.path.endsWith('/turn')).length,4);
+});
+
+test('a new target sends immediately while the old model response is still pending',async()=>{
+  const f=fixture();f.client.update({sessionId:'old',name:'A',lines:[]});
+  const old=f.client.send('slow answer');
+  const opening=f.client.open('b');await tick();
+  f.requests.at(-1).resolve({sessionId:'new',name:'B'});await opening;
+  const next=f.client.send('hello B');assert.equal(f.requests.at(-1).body.sessionId,'new');
+  f.requests.at(-1).resolve({sessionId:'new',reply:'hello'});assert.equal(await next,true);
+  f.requests[0].resolve({sessionId:'old',reply:'late A'});assert.equal(await old,false);assert.equal(f.client.state.name,'B');
+});
+
+test('an old name-call model request cannot lock a later name lookup',async()=>{
+  const f=fixture(),old=f.client.address('A hello');await tick();
+  f.requests[0].resolve({handled:true,sessionId:'old',name:'A'});await tick();
+  const oldTurn=f.requests.at(-1);await f.client.close();
+  const next=f.client.address('B hello');await tick();
+  assert.ok(f.requests.at(-1).path.endsWith('/address'));
+  f.requests.at(-1).resolve({handled:true,sessionId:'new',name:'B'});await tick();
+  f.requests.at(-1).resolve({sessionId:'new',reply:'hello B'});assert.equal(await next,true);
+  oldTurn.resolve({sessionId:'old',reply:'late A'});await old;assert.equal(f.client.state.name,'B');
 });

@@ -355,11 +355,12 @@ export class Life {
       key: `place:${placeId}:${key ?? this.now()}` });
   }
   /** A conversation invitation queues one body task; a fresh server start ACK is still required. */
-  forceInteraction(planId) {
+  forceInteraction(planId,{conversation=false}={}) {
     if(this.stairs?.running || this.agenda.peek('minigame')?.args?.stairsRoom)return false;
-    if(this.agenda.has('interaction') || this.task?.kind==='interaction' || this.task?.kind==='together' || ['waiting','riding'].includes(this.wander.tripPhase))return false;
-    const queued=this.agenda.submit({kind:'interaction',priority:PRIORITY.EVENT,source:'together',args:{planId},key:`interaction:${planId}`,
-      interruptible:true,maxAttempts:1,timeoutMs:15*60_000});
+    if(this.agenda.has('interaction') || this.task?.kind==='interaction' || !conversation && (this.task?.kind==='together' || ['waiting','riding'].includes(this.wander.tripPhase)))return false;
+    const priority=conversation && this.task?.kind==='together'?(this.task.priority??PRIORITY.PROMISE):PRIORITY.EVENT;
+    const queued=this.agenda.submit({kind:'interaction',priority,source:'together',args:{planId},key:`interaction:${planId}`,
+      interruptible:false,maxAttempts:1,timeoutMs:Infinity});
     if(queued && !this.task && !this.wander.path)this.wander.rest=0;
     return queued;
   }

@@ -2,6 +2,8 @@ package com.ssafy.seoulisland.agent;
 
 import java.util.*;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import org.springframework.stereotype.Service;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import com.ssafy.seoulisland.island.Island;
@@ -15,6 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class AgentConversation {
     static final double RANGE = 12;
     static final long TTL = 10 * 60_000;
+    @org.springframework.beans.factory.annotation.Value("${app.agents.conversation.minimum-reply-ms:1200}") private long minimumReplyMs;
     private final Island island;
     private final AgentAccounts accounts;
     private final AgentChatTurns turns;
@@ -26,8 +29,7 @@ public class AgentConversation {
     private final AgentInteractions interactions;
     private final Map<UUID,Session> sessions = new LinkedHashMap<>();
     private final Map<UUID,Long> lastTurn = new HashMap<>();
-    private final Semaphore modelSlot = new Semaphore(1,true);
-    private volatile long modelBackoffUntil;
+    private final Semaphore modelSlot = new Semaphore(2,true);
     private static final org.slf4j.Logger log=org.slf4j.LoggerFactory.getLogger(AgentConversation.class);
     static final class Session {
         UUID id=UUID.randomUUID();
@@ -36,6 +38,7 @@ public class AgentConversation {
         long touched=System.currentTimeMillis();
         int variant;
         boolean busy;
+        final ReentrantLock turnLock=new ReentrantLock(true);
         boolean destinationQuestion,confirmFollow;
         boolean vehicleRoleQuestion;
         String vehicleRole;
@@ -64,7 +67,7 @@ public class AgentConversation {
     }
     private boolean near(ConversationResident u,ConversationResident a) {
         return !u.playerId().equals(a.playerId()) && u.place().equals(a.place()) && (u.place().equals("world") || u.place().startsWith("space:"))
-                && Math.hypot(u.x()-a.x(),u.z()-a.z())<=RANGE;
+                ;
     }
     private ConversationResident[] validate(UUID me,UUID target) {
         if (target==null || !accounts.isAgent(target)) throw fail(404,"AGENT_NOT_FOUND","대화할 AI를 찾지 못했어요.");
@@ -90,21 +93,43 @@ public class AgentConversation {
         long now=System.currentTimeMillis();sessions.entrySet().removeIf(e -> now-e.getValue().touched>TTL);
         lastTurn.entrySet().removeIf(e -> now-e.getValue()>TTL);
     }
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay=5000)
+    public void cleanupDisconnected(){
+        var live=island.conversationResidents();long now=System.currentTimeMillis();
+        Map<UUID,UUID> closed=new LinkedHashMap<>();
+        synchronized(this){sessions.entrySet().removeIf(e->{
+            Session s=e.getValue();
+            boolean connected=live.stream().anyMatch(r->r.playerId().equals(e.getKey()) && r.connection().equals(s.userConnection) && r.place().equals(s.place))
+                    && live.stream().anyMatch(r->r.playerId().equals(s.agent) && r.connection().equals(s.agentConnection) && r.place().equals(s.place));
+            if(now-s.touched>TTL || !connected && now-s.touched>30_000){closed.put(e.getKey(),s.id);return true;}return false;
+        });}
+        if(interactions.enabled())closed.forEach((user,session)->interactions.cancelPending(user,session));
+    }
     public Map<String,Object> open(UUID me,Open request) {
         if (request==null) throw fail(400,"INVALID_REQUEST","대상을 선택해 주세요.");
         var pair=validate(me,request.targetId());
         Session previous;Map<String,Object> result;
         synchronized(this) {
             expire();
+            boolean occupied=sessions.entrySet().stream().anyMatch(e -> !e.getKey().equals(me) && e.getValue().agent.equals(request.targetId())
+                    && pair[1].connection().equals(e.getValue().agentConnection)
+                    && island.conversationResidents().stream().anyMatch(r -> r.playerId().equals(e.getKey()) && r.connection().equals(e.getValue().userConnection)));
+            if(occupied)throw fail(409,"AGENT_BUSY","지금 다른 주민과 이야기 중이에요. 잠시 뒤 불러 주세요.");
+            Session existing=sessions.get(me);
+            if(existing!=null && existing.place.equals(pair[0].place()) && existing.agent.equals(request.targetId()) && existing.userConnection.equals(pair[0].connection()) && existing.agentConnection.equals(pair[1].connection())){
+                existing.touched=System.currentTimeMillis();
+                previous=null;result=Map.of("sessionId",existing.id,"playerId",existing.agent,"publicId",pair[1].publicId(),"name",pair[1].name(),"visibility","nearby-public");
+            }else{
             if (!sessions.containsKey(me) && sessions.size()>=1024) throw fail(429,"CHAT_BUSY","잠시 뒤 다시 말해 주세요.");
             Session s=new Session();s.agent=pair[1].playerId();s.userConnection=pair[0].connection();s.agentConnection=pair[1].connection();s.place=pair[0].place();previous=sessions.put(me,s);
             result=Map.of("sessionId",s.id,"playerId",s.agent,"publicId",pair[1].publicId(),"name",pair[1].name(),"visibility","nearby-public");
+            }
         }
         if(previous!=null && interactions.enabled())interactions.cancelPending(me,previous.id);
         if(interactions.enabled()){
             var active=interactions.current(me,request.targetId());
             result=new LinkedHashMap<>(result);
-            if(active!=null)result.put("interaction",active);
+            if(active!=null && !(Boolean.TRUE.equals(active.get("stopped")) && Set.of("CANCELLED","FAILED","DONE","DECLINED").contains(active.get("status"))))result.put("interaction",active);
             else {
                 UUID session=UUID.fromString(result.get("sessionId").toString());
                 try {result.put("interaction",interactions.pause(me,request.targetId(),session,pair[0],pair[1],()->{
@@ -141,11 +166,15 @@ public class AgentConversation {
         Session s; synchronized(this){s=sessions.get(me);}
         if(s==null || request==null || !s.id.equals(request.sessionId()))throw fail(409,"SESSION_EXPIRED","대화 상대를 다시 선택해 주세요.");
         current(me,s,validate(me,s.agent));
+        synchronized(this){s.touched=System.currentTimeMillis();}
         if(interactions.enabled())interactions.touchConversation(me,s.agent,s.id,()->current(me,s,validate(me,s.agent)));
         Map<String,Object> result=new LinkedHashMap<>();result.put("sessionId",s.id);
         if(interactions.enabled()){
             var action=interactions.current(me,s.agent);
-            if(action!=null)result.put("interaction",action);
+            if(action!=null && !(Boolean.TRUE.equals(action.get("stopped")) && Set.of("CANCELLED","DONE","DECLINED").contains(action.get("status")))){
+                result.put("interaction",action);
+                if("FAILED".equals(action.get("status")))result.put("pauseError","가까이 가는 중 문제가 생겼어요. 다시 부르면 한 번 더 시도할게요.");
+            }
             else try {
                 var pair=validate(me,s.agent);
                 result.put("interaction",interactions.pause(me,s.agent,s.id,pair[0],pair[1],()->current(me,s,validate(me,s.agent))));
@@ -164,6 +193,16 @@ public class AgentConversation {
         }
     }
     public Map<String,Object> turn(UUID me,Turn request) {
+        Session selected;
+        synchronized(this){selected=sessions.get(me);}
+        if(selected==null || request==null || !selected.id.equals(request.sessionId()))throw fail(409,"SESSION_EXPIRED","대화 상대를 다시 선택해 주세요.");
+        if(selected.turnLock.getQueueLength()>=4)throw fail(429,"CHAT_BUSY","보낸 말을 차례대로 확인하고 있어요.");
+        try {
+            if(!selected.turnLock.tryLock(70,TimeUnit.SECONDS))throw fail(503,"MODEL_BUSY","답변이 늦어지고 있어요. 잠시 뒤 다시 보내 주세요.");
+        } catch(InterruptedException interrupted){Thread.currentThread().interrupt();throw fail(503,"MODEL_BUSY","다시 말해 주세요.");}
+        try{return turnOrdered(me,request);}finally{selected.turnLock.unlock();}
+    }
+    private Map<String,Object> turnOrdered(UUID me,Turn request) {
         if(request==null || request.sessionId()==null || request.requestId()==null || request.text()==null || request.text().isBlank() || request.text().length()>300)
             throw fail(400,"INVALID_REQUEST","말은 1~300자로 입력해 주세요.");
         String text=Island.cleanConversationText(request.text());
@@ -180,8 +219,6 @@ public class AgentConversation {
                 return cached;
             }
             if(s.processed.contains(request.requestId()))throw fail(409,"REQUEST_EXPIRED","지난 요청은 다시 실행할 수 없어요. 새로 입력해 주세요.");
-            if(s.processed.size()>=512)throw fail(409,"SESSION_EXPIRED","대화 상대를 다시 선택해 주세요.");
-            if(s.busy || System.currentTimeMillis()-lastTurn.getOrDefault(me,0L)<700) throw fail(429,"CHAT_BUSY","답을 듣고 다시 말해 주세요.");
             s.busy=true;s.touched=System.currentTimeMillis();lastTurn.put(me,s.touched);
         }
         long started=System.currentTimeMillis();String by="prepared";
@@ -189,6 +226,8 @@ public class AgentConversation {
             var pair=validate(me,s.agent);current(me,s,pair);
             String body=text.replaceFirst("^\\s*@?"+java.util.regex.Pattern.quote(pair[1].name())+"(?:아|야|님)?(?=$|[\\s,!?~.:])","").strip();
             var meaning=AgentConversationIntent.of(body);boolean polite=!turns.relation(s.agent,me,false).tone().equals("casual");
+            boolean farewell=AgentConversationIntent.farewell(body,s.recent);
+            if(farewell)meaning=new AgentConversationIntent.Meaning("FAREWELL","none","none","UNDERSTOOD");
             boolean grounded=knowledge.supports(body);
             boolean commandsEnabled=interactions.enabled();
             boolean confirmFollow,destinationQuestion;
@@ -210,7 +249,8 @@ public class AgentConversation {
             Map<String,Object> interaction=null;
             String trust="none",source="prepared";
             String reply;
-            if(grounded || command)reply="";
+            if(farewell)reply=polite?"네, 다음에 또 이야기해요!":"응, 다음에 또 얘기하자!";
+            else if(grounded || command)reply="";
             else if(commandsEnabled && meaning.intent().equals("FOLLOW")){
                 synchronized(this){current(me,s,pair);s.confirmFollow=true;s.questionAt=System.currentTimeMillis();}
                 reply=polite?"같이 가자는 뜻인가요?":"같이 가자는 뜻이야?";
@@ -223,16 +263,21 @@ public class AgentConversation {
             }
             else if(body.isBlank() || !meaning.intent().equals("CHAT")) reply=AgentConversationIntent.prepared(meaning,polite,s.variant++);
             else {
-                if(System.currentTimeMillis()<modelBackoffUntil || !modelSlot.tryAcquire()) throw fail(503,"MODEL_BUSY","잠시 뒤 다시 얘기해 주세요.");
+                try{if(!modelSlot.tryAcquire(5,TimeUnit.SECONDS))throw fail(503,"MODEL_BUSY","답변이 밀리고 있어요. 잠시 뒤 다시 보내 주세요.");}
+                catch(InterruptedException interrupted){Thread.currentThread().interrupt();throw fail(503,"MODEL_BUSY","다시 말해 주세요.");}
                 AgentConversationModel.Answer answer;
-                try { answer=model.answer(body,persona(s.agent),List.copyOf(s.recent),polite); }
+                try {
+                    List<String> context=new ArrayList<>(s.recent);
+                    context.addAll(knowledge.context(s.agent,me,pair[1].place()));
+                    answer=model.answer(body,persona(s.agent),List.copyOf(context),polite);
+                }
                 finally { modelSlot.release(); }
-                if(answer.code()!=null) { modelBackoffUntil=System.currentTimeMillis()+5000;throw fail(503,answer.code(),"답이 늦어지고 있어요. 잠시 뒤 다시 말해 주세요."); }
+                if(answer.code()!=null)throw fail(503,answer.code(),"답이 늦어지고 있어요. 잠시 뒤 다시 말해 주세요.");
                 if(!List.of("CHAT","GREETING","CLARIFY").contains(answer.intent())) {
                     meaning=new AgentConversationIntent.Meaning(answer.intent(),"none","none","UNAVAILABLE");reply=AgentConversationIntent.prepared(meaning,polite,s.variant++);by="model-classified-prepared";
                 } else {
                     meaning=new AgentConversationIntent.Meaning(answer.intent(),"none","none",answer.intent().equals("CLARIFY")?"NEEDS_CONFIRMATION":"UNDERSTOOD");
-                    reply=answer.reply();by="model-selected-prepared";
+                    reply=answer.reply();by="model-generated";
                 }
                 if(reply==null || reply.isBlank()) throw fail(503,"INVALID_OUTPUT","잠시 뒤 다시 얘기해 주세요.");
                 if(commandsEnabled && meaning.intent().equals("FOLLOW")){
@@ -294,6 +339,9 @@ public class AgentConversation {
                 trust=answer.trust();source=answer.source();by="grounded-prepared";
                 pair=validate(me,s.agent);current(me,s,pair);
             }
+            long wait=minimumReplyMs-(System.currentTimeMillis()-started);
+            if(wait>0)try{Thread.sleep(wait);}catch(InterruptedException interrupted){Thread.currentThread().interrupt();throw fail(503,"MODEL_BUSY","다시 말해 주세요.");}
+            pair=validate(me,s.agent);current(me,s,pair);
             synchronized(this) {
                 current(me,s,pair);
                 if(grounded){
@@ -302,20 +350,26 @@ public class AgentConversation {
                     }
                 }
                 if(!island.conversationExchange(pair[0],pair[1],request.requestId(),text,reply))throw fail(409,"SESSION_EXPIRED","대화 상대를 다시 선택해 주세요.");
-                if(!grounded && !command){s.recent.add("상대: "+body);s.recent.add("나: "+reply);while(s.recent.size()>8)s.recent.removeFirst();}
+                s.recent.add("상대: "+body);s.recent.add("나: "+reply);while(s.recent.size()>20)s.recent.removeFirst();
                 Map<String,Object> result=new LinkedHashMap<>(Map.ofEntries(Map.entry("contract","agent-conversation-v1"),Map.entry("sessionId",s.id),Map.entry("requestId",request.requestId()),Map.entry("targetId",s.agent),Map.entry("text",text),Map.entry("reply",reply),Map.entry("intent",meaning.intent()),Map.entry("role",meaning.role()),Map.entry("activity",meaning.activity()),Map.entry("state",meaning.state()),Map.entry("by",by),Map.entry("trust",trust),Map.entry("source",source),Map.entry("latencyMs",System.currentTimeMillis()-started)));
                 if(interaction!=null)result.put("interaction",interaction);
+                if(farewell)result.put("ended",true);
                 s.processed.add(request.requestId());
                 // Grounded lookups must be read anew after correction/admin deletion, not replayed from a text cache.
                 if(!grounded && !command)s.replies.put(request.requestId(),result);
                 while(s.replies.size()>20)s.replies.remove(s.replies.keySet().iterator().next());
                 log.info("agent.conversation request={} target={} intent={} by={} ms={}",request.requestId(),s.agent,meaning.intent(),by,System.currentTimeMillis()-started);
+                if(farewell)sessions.remove(me);
                 return result;
             }
         } catch(ApiProblem problem) {
             log.info("agent.conversation request={} target={} result={} ms={}",request.requestId(),s.agent,problem.code(),System.currentTimeMillis()-started);
             throw problem;
-        } finally { synchronized(this){s.busy=false;} }
+        } finally {
+            boolean closed;
+            synchronized(this){s.busy=false;closed=sessions.get(me)!=s;}
+            if(closed && interactions.enabled())interactions.cancelPending(me,s.id);
+        }
     }
     private String persona(UUID id) {
         String raw=db.sql("SELECT c.card::text FROM agent_cards c JOIN auth_identities ai ON ai.provider='LOCAL' AND ai.provider_subject=c.login_id JOIN players p ON p.account_id=ai.account_id WHERE p.id=? AND c.enabled")
