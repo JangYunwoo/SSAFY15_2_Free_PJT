@@ -95,22 +95,60 @@ class AgentInteractionsApiTest {
         User u=create(false),v=create(false),a=create(true);ready(u,a);live.set(List.of(resident(u,0,0),resident(v,1,0),resident(a,2,0)));
         UUID id=pause(u,a);String old=session(u);report(a,id,"START",1);
         var other=post(v,"/api/v1/agent-conversations/session",Map.of("targetId",a.id()));
-        assertThat(other.status()).isEqualTo(200);assertThat(other.body()).containsKey("pauseError").doesNotContainKey("interaction");
+        assertThat(other.status()).isEqualTo(409);assertThat(other.body()).containsEntry("code","AGENT_BUSY");
         assertThat(post(v,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",old)).status()).isEqualTo(409);
-        post(v,"/api/v1/agent-conversations/close",Map.of("sessionId",other.body().get("sessionId")));
         assertThat(get(u,"/api/v1/agent-conversations/interactions/"+id).body()).containsEntry("state","ACTIVE");
         post(u,"/api/v1/agent-conversations/close",Map.of("sessionId",old));report(a,id,"STOP",1);
         UUID next=pause(u,a);report(a,next,"START",1);post(u,"/api/v1/agent-conversations/close",Map.of("sessionId",old));
         assertThat(get(u,"/api/v1/agent-conversations/interactions/"+next).body()).containsEntry("state","ACTIVE");
+    }
+    @Test void longConversationGetsFreshActionExpiryWhenTransferredToFollow(){
+        User u=create(false),a=create(true);ready(u,a);UUID id=pause(u,a);report(a,id,"START",1);
+        jdbc.update("UPDATE agent_social_plans SET expires_at=now()-interval '1 second' WHERE id=?",id);
+        var response=post(u,"/api/v1/agent-conversations/turn",Map.of("sessionId",session(u),"requestId",UUID.randomUUID(),"text","따라와"));
+        assertThat(response.status()).as(response.body().toString()).isEqualTo(200);
+        assertThat(response.child("interaction")).containsEntry("status","ACTIVE").containsEntry("mode","follow");
+        assertThat(get(u,"/api/v1/agent-conversations/interactions/"+id).body()).containsEntry("status","ACTIVE");
+    }
+    @Test void cancellingFollowReacquiresConversationHoldOnlyAfterStopAcknowledgement()throws Exception{
+        User u=create(false),a=create(true);ready(u,a);UUID id=pause(u,a);String s=session(u);report(a,id,"START",1);
+        assertThat(say(u,s,"따라와").status()).isEqualTo(200);
+        assertThat(say(u,s,"동행 취소").status()).isEqualTo(200);
+        var waiting=post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s));
+        assertThat(waiting.child("interaction")).containsEntry("id",id.toString()).containsEntry("stopped",false);
+        report(a,id,"STOP",1);
+        var renewed=post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s));
+        assertThat(renewed.child("interaction")).containsEntry("mode","conversation").containsEntry("status","PROPOSED");
+        assertThat(renewed.child("interaction").get("id")).isNotEqualTo(id.toString());
+        var repeated=post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s));
+        assertThat(repeated.child("interaction").get("id")).isEqualTo(renewed.child("interaction").get("id"));
+    }
+    @Test void failedApproachDoesNotRetryOnHeartbeatButExplicitRecallCanRetry(){
+        User u=create(false),a=create(true);ready(u,a);UUID id=pause(u,a);String s=session(u);report(a,id,"START",1);
+        assertThat(post(a,"/api/v1/agent/interactions/"+id,Map.of("fencingToken",1,"action","FAIL","reason","PATH_FAILED")).status()).isEqualTo(200);
+        report(a,id,"STOP",1);
+        for(int i=0;i<2;i++)assertThat(post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s)).child("interaction")).containsEntry("id",id.toString()).containsEntry("status","FAILED");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_social_plans WHERE creator_player_id=?",Integer.class,u.id())).isEqualTo(1);
+        var recalled=post(u,"/api/v1/agent-conversations/session",Map.of("targetId",a.id()));
+        assertThat(recalled.child("interaction")).containsEntry("status","PROPOSED");
+        assertThat(recalled.child("interaction").get("id")).isNotEqualTo(id.toString());
+    }
+    @Test void distantAwayResidentCanAcceptAConversationWithoutNearDistanceAdmission(){
+        User u=create(false),a=create(true);ready(u,a);
+        jdbc.update("UPDATE agent_heartbeats SET state='away' WHERE player_id=?",a.id());
+        live.set(List.of(resident(u,0,0),resident(a,300,0)));
+        UUID id=pause(u,a);assertThat(report(a,id,"START",1).status()).isEqualTo(200);
+        assertThat(get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1").body()).containsEntry("status","ACTIVE");
     }
     @Test void missingConversationKeepaliveExpiresWithControlledClockAndRequiresCleanup(){
         User u=create(false),a=create(true);ready(u,a);UUID id=pause(u,a);String s=session(u);
         Instant initial=Instant.now();interactions.clock(Clock.fixed(initial.plusSeconds(20),ZoneOffset.UTC));
         assertThat(post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s)).status()).isEqualTo(200);
         interactions.clock(Clock.fixed(initial.plusSeconds(46),ZoneOffset.UTC));
-        // Admission itself remains bounded to 45 seconds even while the user is connected.
-        assertThat(get(u,"/api/v1/agent-conversations/interactions/"+id).body()).containsEntry("state","FAILED").containsEntry("reason","REQUEST_EXPIRED");
-        assertThat(report(a,id,"START",1).status()).isEqualTo(409);
+        // A connected conversation can wait for a safe transaction boundary beyond 45 seconds.
+        assertThat(get(u,"/api/v1/agent-conversations/interactions/"+id).body()).containsEntry("state","PROPOSED");
+        assertThat(report(a,id,"START",1).status()).isEqualTo(200);
+        post(u,"/api/v1/agent-conversations/close",Map.of("sessionId",s));report(a,id,"STOP",1);
         interactions.clock(Clock.systemUTC());
         id=pause(u,a);s=session(u);report(a,id,"START",1);
         Instant now=Instant.now();
@@ -138,6 +176,7 @@ class AgentInteractionsApiTest {
     }
     @Test void reselectWaitsForOldStopThenCreatesNewSessionPause(){
         User u=create(false),a=create(true);ready(u,a);UUID old=pause(u,a);String previous=session(u);report(a,old,"START",1);
+        post(u,"/api/v1/agent-conversations/close",Map.of("sessionId",previous));
         String next=open(u,a);assertThat(next).isNotEqualTo(previous);
         assertThat(get(u,"/api/v1/agent-conversations/interactions/"+old).body()).containsEntry("state","CANCEL_REQUESTED");
         assertThat(post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",next)).child("interaction")).containsEntry("id",old.toString());
@@ -228,7 +267,7 @@ class AgentInteractionsApiTest {
         assertThat(get(a,"/api/v1/agent/interactions/"+newer+"?fencingToken=1").body()).containsEntry("state","PROPOSED");
     }
     @Test void staleSessionsReconnectAndTakeoverNeverStartAnOldTask()throws Exception{
-        User u=create(false),a=create(true);ready(u,a);UUID old=propose(u,a);open(u,a);
+        User u=create(false),a=create(true);ready(u,a);UUID old=propose(u,a);post(u,"/api/v1/agent-conversations/close",Map.of("sessionId",session(u)));open(u,a);
         assertThat(report(a,old,"START",1).status()).isEqualTo(409);
         UUID next=propose(u,a);
         var oldResident=resident(u,0,0);live.set(List.of(new Island.ConversationResident(u.id(),oldResident.publicId(),oldResident.name(),"world",0,0,"new-user-connection"),resident(a,2,0)));
@@ -397,14 +436,15 @@ class AgentInteractionsApiTest {
     @Test void racingUsersCannotOwnTheSameBodyOrCancelEachOthersInvitation()throws Exception{
         User u=create(false),v=create(false),a=create(true);ready(u,a);
         live.set(List.of(resident(u,0,0),resident(v,1,0),resident(a,2,0)));
-        String su=open(u,a),sv=open(v,a);var start=new CountDownLatch(1);var pool=Executors.newFixedThreadPool(2);
+        var start=new CountDownLatch(1);var pool=Executors.newFixedThreadPool(2);
         try{
-            var ru=pool.submit(()->{start.await();return say(u,su,"같이 ㄱ?");});
-            var rv=pool.submit(()->{start.await();return say(v,sv,"같이 ㄱ?");});start.countDown();
+            var ru=pool.submit(()->{start.await();return post(u,"/api/v1/agent-conversations/session",Map.of("targetId",a.id()));});
+            var rv=pool.submit(()->{start.await();return post(v,"/api/v1/agent-conversations/session",Map.of("targetId",a.id()));});start.countDown();
             var results=List.of(ru.get(15,TimeUnit.SECONDS),rv.get(15,TimeUnit.SECONDS));
-            assertThat(results.stream().filter(r->"PROPOSED".equals(r.body().get("state"))).count()).isEqualTo(1);
+            assertThat(results.stream().filter(r->r.status()==200).count()).isEqualTo(1);
+            assertThat(results.stream().filter(r->r.status()==409).count()).isEqualTo(1);
             assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_social_plans WHERE interaction->>'agentId'=? AND status='PROPOSED'",Integer.class,a.id().toString())).isEqualTo(1);
-            int winner="PROPOSED".equals(results.get(0).body().get("state"))?0:1;
+            int winner=results.getFirst().status()==200?0:1;
             UUID id=UUID.fromString(results.get(winner).child("interaction").get("id").toString());
             assertThat(post(winner==0?v:u,"/api/v1/agent-conversations/interactions/"+id+"/cancel",Map.of()).status()).isEqualTo(403);
             assertThat(get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1").body()).containsEntry("state","PROPOSED");

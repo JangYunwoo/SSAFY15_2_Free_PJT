@@ -70,7 +70,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     // 가게 안 장소 · 층이 있는 건물은 층까지 (shop:farmtower:3 · shop:residence:SONGPA-APT1-2) — 같은 문자열끼리만 서로 보임 (IslandAoi)
     private static final Pattern PLACE = Pattern.compile("^(world|boat|train|tour|shop:[a-z]{1,16}(:[A-Za-z0-9_-]{1,32})?|mini:[a-zA-Z0-9_-]{1,24})$");
     private static final int CHAT_MAX = 80;
-    private static final int CHAT_KEEP = 30;
+    private static final int CHAT_KEEP = 100;
     private static final String CHAT_SEND_FAILURE = "채팅을 보내지 못했어요. 잠시 뒤에 다시 보내 주세요.";
     private static final long CHAT_GAP_MS = 500;
     /** 도배 막기 (같은 말 반복 · 빠른 연속). 단위 테스트로 직접 만든 섬도 기본값을 쓴다 */
@@ -2915,8 +2915,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             var current=conversationResidents();
             var u=current.stream().filter(r -> r.playerId().equals(user.playerId()) && r.connection().equals(user.connection())).findFirst();
             var a=current.stream().filter(r -> r.playerId().equals(agent.playerId()) && r.connection().equals(agent.connection())).findFirst();
-            if(u.isEmpty() || a.isEmpty() || !user.place().equals(u.get().place()) || !user.place().equals(a.get().place())
-                    || Math.hypot(u.get().x()-a.get().x(),u.get().z()-a.get().z())>12) return false;
+            if(u.isEmpty() || a.isEmpty() || !user.place().equals(u.get().place()) || !user.place().equals(a.get().place())) return false;
             UUID exchangeId=UUID.randomUUID(); // A fresh session may legitimately reuse a caller request ID.
             for(int n=0;n<2;n++) {
                 var actor=n==0?u.get():a.get();String line=n==0?text:reply;
@@ -2924,7 +2923,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 var msg=Map.of("t","agent-chat","id",actor.publicId(),"name",actor.name(),"text",line,"messageId",id.toString(),"targetAgentId",agent.playerId().toString(),"at",System.currentTimeMillis());
                 var wire=new TextMessage(mapper.writeValueAsString(msg));
                 for(var viewer:residents.values())if(viewer.joined && !viewer.detached() && viewer.member!=null && actor.place().equals(viewer.place)
-                        && Math.hypot(viewer.x-actor.x(),viewer.z-actor.z())<=70
+                        && (viewer.member.playerId().equals(user.playerId()) || viewer.member.playerId().equals(agent.playerId())
+                            || Math.hypot(viewer.x-actor.x(),viewer.z-actor.z())<=70)
                         && viewers.stream().anyMatch(r -> r.playerId().equals(viewer.member.playerId()) && r.connection().equals(viewer.session.getId())))send(viewer,wire);
                 chatLog.record(new IslandChatLog.Line(actor.playerId(),actor.publicId(),actor.name(),actor.place(),line,System.currentTimeMillis()));
             }

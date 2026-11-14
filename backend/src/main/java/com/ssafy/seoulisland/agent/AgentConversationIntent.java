@@ -8,6 +8,12 @@ import java.util.regex.Pattern;
 public final class AgentConversationIntent {
     private AgentConversationIntent() {}
     public record Meaning(String intent, String role, String activity, String state) {}
+    static boolean farewell(String text,List<String> recent){
+        String t=text.strip().replaceAll("[.!?~]+$","").strip();
+        if(t.matches("(?:잘\\s*가(?:요)?|다음에\\s*(?:봐|보자|봐요)|나중에\\s*봐(?:요)?|이제\\s*가도\\s*돼(?:요)?|대화\\s*(?:끝|끝내자|종료)|그럼\\s*(?:잘\\s*가|안녕))"))return true;
+        if(!t.matches("그래[,，]?\\s*알았어"))return false;
+        return recent.size()>=2 && !recent.getLast().matches(".*[?？]$");
+    }
     static boolean explicitFollow(String text){
         return text.strip().replaceAll("[.!?~]+$","").matches("(?:나(?:를|랑)?\\s*)?(?:따라와(?:줘)?|같이\\s*(?:갈래|가자|ㄱ|가|가줄래)|너도\\s*올래)(?:요)?");
     }

@@ -79,7 +79,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
      * 수십 배라 일반 사용자는 닿지 않는다.
      */
     private static boolean isRead(HttpServletRequest request) {
-        return "GET".equalsIgnoreCase(request.getMethod()) || "HEAD".equalsIgnoreCase(request.getMethod());
+        return "GET".equalsIgnoreCase(request.getMethod()) || "HEAD".equalsIgnoreCase(request.getMethod())
+                // A conversation lease refresh is polling, not a new chat/game command.
+                || "POST".equalsIgnoreCase(request.getMethod()) && request.getRequestURI().equals("/api/v1/agent-conversations/keepalive");
     }
 
     @Override

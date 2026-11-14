@@ -72,7 +72,7 @@ class IslandChatPersistenceTest {
         island = createIsland(visits);
         islands.add(island);
         history = mock(IslandChatHistory.class);
-        when(history.latestPublic(30)).thenReturn(List.of());
+        when(history.latestPublic(100)).thenReturn(List.of());
         island.chatHistory(history);
     }
 
@@ -104,7 +104,7 @@ class IslandChatPersistenceTest {
         void move(String place) { home.receive(session, mapper.valueToTree(Map.of("t", "move", "pl", place, "x", 0, "z", 0))); }
     }
 
-    @Test void springWiresDurableStoreAndNewIslandHydratesLatestThirtyWithoutWelcomeQueries() throws Exception {
+    @Test void springWiresDurableStoreAndNewIslandHydratesLatestHundredWithoutWelcomeQueries() throws Exception {
         try (var context = new AnnotationConfigApplicationContext(ProductionWiring.class)) {
             Island wired = context.getBean(Island.class);
             wired.singleWriter(false);
@@ -113,7 +113,7 @@ class IslandChatPersistenceTest {
             author.say("영구 대화");
             await().atMost(Duration.ofSeconds(3)).untilAsserted(() -> assertThat(store.latestPublic(30)).hasSize(1));
             assertThat(store.latestPublic(30).getFirst().text()).isEqualTo("영구 대화");
-            for (int i = 0; i < 35; i++) {
+            for (int i = 0; i < 105; i++) {
                 store.append(new IslandChatHistory.Message(UUID.randomUUID(), author.me.playerId(), author.publicId,
                         "당시 이름", "world", "line" + i, Instant.now()));
                 store.append(new IslandChatHistory.Message(UUID.randomUUID(), author.me.playerId(), author.publicId,
@@ -126,8 +126,8 @@ class IslandChatPersistenceTest {
             Member late = new Member(restarted);
             List<String> texts = new ArrayList<>();
             late.of("welcome").getFirst().path("chat").forEach(node -> texts.add(node.path("text").asString()));
-            assertThat(texts).containsExactly(IntStream.range(5, 35).mapToObj(i -> "line" + i).toArray(String[]::new));
-            verify(restartedStore, times(1)).latestPublic(30);
+            assertThat(texts).containsExactly(IntStream.range(5, 105).mapToObj(i -> "line" + i).toArray(String[]::new));
+            verify(restartedStore, times(1)).latestPublic(100);
         }
     }
 
