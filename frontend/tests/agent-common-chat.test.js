@@ -40,3 +40,8 @@ test('ChatBox keeps lifecycle outside visibility branches and owns the only inpu
   assert.doesNotMatch(component,/선택 해제|다시 확인|대화 정지 종료/);
   assert.match(chat,/\{open && <AgentConversation engine=\{engine\} \/>\}/);
 });
+
+test('a called resident that has not started coming shows the server waiting notice',()=>{
+  // The server sets interaction.waiting after 15 seconds; the notice is its reply, hidden once a pause error explains the outcome.
+  assert.match(component,/conversation\.interaction\?\.waiting && !conversation\.pauseError && <p role="status">\{conversation\.interaction\.reply\}<\/p>/);
+});

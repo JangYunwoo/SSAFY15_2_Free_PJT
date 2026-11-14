@@ -28,6 +28,7 @@ export default function AgentConversation({ engine }) {
   return <div className="chat-agent-status">
     <div><b>{conversation.name}</b></div>
     {conversation.pauseError && <p role="status">정지하지 못했어요: {conversation.pauseError}</p>}
+    {conversation.interaction?.waiting && !conversation.pauseError && <p role="status">{conversation.interaction.reply}</p>}
     {conversation.pending && <p role="status">답을 기다리고 있어요…</p>}
     {conversation.interactionError && <p role="status">{conversation.interactionError}</p>}
     {conversation.error && <div role="alert">{conversation.error}</div>}

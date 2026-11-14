@@ -20,6 +20,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class AgentInteractions {
     static final Set<String> OPEN=Set.of("PROPOSED","ACCEPTED","MEETING","ACTIVE");
+    /** A called resident that has not started coming tells the user after this long, and gives up after CALL_WAIT_LIMIT. */
+    static final Duration CALL_WAIT_NOTICE=Duration.ofSeconds(15),CALL_WAIT_LIMIT=Duration.ofSeconds(90);
     static final Set<String> FAILURES=Set.of("REQUEST_EXPIRED","EXPIRED","DISCONNECTED","SPACE_CHANGED","PERMISSION_CHANGED",
             "LEASE_CHANGED","SESSION_CHANGED","BUSY","PATH_FAILED","TOO_FAR","PREEMPTED","NETWORK","INVALID_TARGET","STOPPED","VEHICLE_CHANGED","BOARDING_FAILED","ENTRY_FAILED","EXIT_FAILED","USER_LEFT");
     private final JdbcClient db;
@@ -45,6 +47,11 @@ public class AgentInteractions {
     Map<String,Object> homeDestination(Map<String,Object> home){return homes.destination(home);}
     private boolean homeMode(Row r){return "home".equals(r.meta().get("mode"));}
     private boolean conversationMode(Row r){return "conversation".equals(r.meta().get("mode"));}
+    private Instant proposedAt(Row r){
+        Object at=r.meta().get("proposedAt");
+        return at!=null?Instant.parse(at.toString()):Instant.parse(r.meta().get("admitUntil").toString()).minusSeconds(45);
+    }
+    private boolean callWaiting(Row r){return conversationMode(r) && r.status().equals("PROPOSED") && !proposedAt(r).plus(CALL_WAIT_NOTICE).isAfter(clock.instant());}
     private boolean cleanupMode(Row r){return conversationMode(r) || homeMode(r) || AgentInteractionVehicles.ride(r.meta().get("mode").toString());}
     private boolean stopped(Row r){if(conversationMode(r))return Boolean.TRUE.equals(r.meta().get("stopped"));return homeMode(r)?homes.stopped(r.agent(),r.meta()):!AgentInteractionVehicles.ride(r.meta().get("mode").toString()) || transport.stopped(r.user(),r.agent(),r.meta());}
     void clock(Clock value){clock=value;}
@@ -88,6 +95,8 @@ public class AgentInteractions {
         if(!conversationMode(r) && !r.expires().isAfter(clock.instant()))return "EXPIRED";
         if(r.status().equals("ACTIVE") && r.meta().get("seenAt")!=null && Instant.parse(r.meta().get("seenAt").toString()).isBefore(clock.instant().minusSeconds(10)))return "NETWORK";
         if(starting && !conversationMode(r) && Instant.parse(r.meta().get("admitUntil").toString()).isBefore(clock.instant()))return "REQUEST_EXPIRED";
+        // A conversation call may wait for a safe stopping point, but never leaves the user waiting silently forever.
+        if(starting && conversationMode(r) && proposedAt(r).plus(CALL_WAIT_LIMIT).isBefore(clock.instant()))return "REQUEST_EXPIRED";
         if(conversationMode(r)){
             if(!conversations.getObject().pendingCurrent(r.user(),UUID.fromString(r.meta().get("sessionId").toString()),r.agent()))return "SESSION_CHANGED";
             if(Instant.parse(r.meta().get("conversationSeenAt").toString()).isBefore(clock.instant().minusSeconds(30)))return "NETWORK";
@@ -214,7 +223,7 @@ public class AgentInteractions {
         Map<String,Object> meta=new LinkedHashMap<>();
         meta.put("agentId",agent.toString());meta.put("sessionId",session.toString());meta.put("requestId",request.toString());
         meta.put("userConnection",u.connection());meta.put("agentConnection",a.connection());meta.put("token",fence);
-        meta.put("mode",conversation?"conversation":destination==null?"follow":"destination");if(conversation)meta.put("conversationSeenAt",clock.instant().toString());meta.put("admitUntil",clock.instant().plusSeconds(45).toString());
+        meta.put("mode",conversation?"conversation":destination==null?"follow":"destination");if(conversation){meta.put("conversationSeenAt",clock.instant().toString());meta.put("proposedAt",clock.instant().toString());}meta.put("admitUntil",clock.instant().plusSeconds(45).toString());
         meta.put("destination",destination);meta.put("stopped",false);
         if(vehicleRole!=null)meta.putAll(transport.proposal(user,agent,vehicleRole));
         if(home!=null){
@@ -361,11 +370,14 @@ public class AgentInteractions {
             if(state.equals("ACTIVE"))reply="하던 일을 잠시 멈추고 이야기하고 있어요.";
             if(state.equals("CLEANUP_REQUIRED"))reply="대화 정지 정리를 확인하고 있어요.";
             if(state.equals("CANCELLED"))reply="대화를 마치고 원래 하던 일로 돌아갈게요.";
+            if(callWaiting(r))reply="준비 중이에요. 하던 일을 마치면 바로 갈게요.";
+            if(state.equals("FAILED") && "REQUEST_EXPIRED".equals(r.meta().get("reason")))reply="지금은 바로 갈 수 없어요. 잠시 뒤 다시 불러 주세요.";
         }
         if(!polite)reply=reply.replace("확인할게요","확인할게").replace("좋아요. 같이 가요","좋아. 같이 가자").replace("도착했어요","도착했어")
                 .replace("있어요","있어").replace("알겠어요","알겠어").replace("함께할게요","함께할게").replace("어려워요","어려워");
         if(!polite)reply=reply.replace("눌러 주세요","눌러 줘").replace("수락해 주세요","수락해 줘").replace("출발할게요","출발할게")
-                .replace("보낼게요","보낼게").replace("내렸어요","내렸어").replace("고마워요","고마워").replace("중이에요","중이야");
-        Map<String,Object> out=new LinkedHashMap<>();out.put("id",r.id());out.put("targetId",r.agent());out.put("state",state);out.put("status",r.status());out.put("reply",reply);out.put("reason",r.meta().get("reason"));out.put("revision",r.meta().getOrDefault("revision",0));out.put("mode",r.meta().get("mode"));out.put("stopped",Boolean.TRUE.equals(r.meta().get("stopped")));return out;
+                .replace("보낼게요","보낼게").replace("내렸어요","내렸어").replace("고마워요","고마워").replace("중이에요","중이야")
+                .replace("갈게요","갈게").replace("없어요","없어").replace("불러 주세요","불러 줘");
+        Map<String,Object> out=new LinkedHashMap<>();out.put("id",r.id());out.put("targetId",r.agent());out.put("state",state);out.put("status",r.status());out.put("reply",reply);out.put("reason",r.meta().get("reason"));out.put("revision",r.meta().getOrDefault("revision",0));out.put("mode",r.meta().get("mode"));out.put("stopped",Boolean.TRUE.equals(r.meta().get("stopped")));if(callWaiting(r))out.put("waiting",true);return out;
     }
 }
