@@ -39,6 +39,12 @@ public class AgentConversation {
     private final JsonMapper json;
     private final AgentConversationKnowledge knowledge;
     private final AgentInteractions interactions;
+    /** Residents invited to a stairs game (4-1): busy for others, and the owner's conversation survives the game. */
+    private AgentStairsHolds holds=new AgentStairsHolds();
+    @org.springframework.beans.factory.annotation.Autowired(required=false) void stairsHolds(AgentStairsHolds value){if(value!=null)holds=value;}
+    /** The user may stay in the 63-building game room this long, choosing residents, before the conversation ends as usual. */
+    static final long STAIRS_PICK_MS=3*60_000;
+    static final String STAIRS_PLACE="mini:stairsrelay";
     private final Map<UUID,Session> sessions = new LinkedHashMap<>();
     private final Map<UUID,Long> lastTurn = new HashMap<>();
     private final Semaphore modelSlot = new Semaphore(2,true);
@@ -75,6 +81,8 @@ public class AgentConversation {
         long apartSince;
         /** When the conversation came out of a visited home with the user (the resident's call may briefly be unavailable then). */
         long homeLeftAt;
+        /** When the user went into the 63-building game room (0 when not there): they may invite this resident from there. */
+        long stairsSince;
         /** The ride (car) plan whose end already started a quiet re-call. */
         Object rideEnded;
         List<String> recent=new ArrayList<>();
@@ -131,6 +139,7 @@ public class AgentConversation {
         Map<UUID,UUID> closed=new LinkedHashMap<>();
         synchronized(this){sessions.entrySet().removeIf(e->{
             Session s=e.getValue();
+            if(keptForStairs(e.getKey(),s,live,now))return false;
             boolean connected=live.stream().anyMatch(r->r.playerId().equals(e.getKey()) && r.connection().equals(s.userConnection) && r.place().equals(s.place))
                     && live.stream().anyMatch(r->r.playerId().equals(s.agent) && r.connection().equals(s.agentConnection) && r.place().equals(s.place));
             if(now-s.touched>TTL || !connected && now-s.touched>30_000){closed.put(e.getKey(),s.id);return true;}
@@ -142,6 +151,28 @@ public class AgentConversation {
             return false;
         });}
         if(interactions.enabled())closed.forEach((user,session)->interactions.cancelPending(user,session));
+    }
+    /**
+     * The 63-building game (4-1): while the user picks residents in the game room (up to STAIRS_PICK_MS) and while the
+     * invited partner is coming / playing / being called back, the conversation is not ended for being in different places.
+     * Leaving the tab (AWAY) still ends it.
+     */
+    boolean keptForStairs(UUID user,Session s,List<ConversationResident> live,long now){
+        var u=live.stream().filter(r->r.playerId().equals(user) && r.connection().equals(s.userConnection)).findFirst().orElse(null);
+        if(u==null)return false;
+        long away=island.awaySince(user);
+        if(away>0 && now-away>=SAFETY_AWAY_END_MS)return false;
+        if(holds.keeps(user,s.agent)){s.touched=now;s.activeAt=now;return true;}
+        if(!STAIRS_PLACE.equals(u.place())){s.stairsSince=0;return false;}
+        if(s.stairsSince==0)s.stairsSince=now;
+        return now-s.stairsSince<STAIRS_PICK_MS && live.stream().anyMatch(r->r.playerId().equals(s.agent) && r.connection().equals(s.agentConnection));
+    }
+    /** The resident this user is talking with (their open conversation), or null. */
+    public synchronized UUID partnerOf(UUID user){Session s=sessions.get(user);return s==null || System.currentTimeMillis()-s.touched>TTL?null:s.agent;}
+    /** Another user who is talking with this resident, or null. */
+    public synchronized UUID talkingWith(UUID agent,UUID except){
+        long now=System.currentTimeMillis();
+        return sessions.entrySet().stream().filter(e->!e.getKey().equals(except) && e.getValue().agent.equals(agent) && now-e.getValue().touched<=TTL).map(Map.Entry::getKey).findFirst().orElse(null);
     }
     /** Why a conversation without a goodbye should end now ("AWAY" / "IDLE"), or null. Moving counts as activity. */
     static String idleReason(Session s,ConversationResident user,long awaySince,long now){
@@ -158,6 +189,8 @@ public class AgentConversation {
     public Map<String,Object> open(UUID me,Open request) {
         if (request==null) throw fail(400,"INVALID_REQUEST","대상을 선택해 주세요.");
         var pair=validate(me,request.targetId());
+        UUID invitedBy=holds.holder(request.targetId());
+        if(invitedBy!=null && !invitedBy.equals(me))throw fail(409,"AGENT_BUSY","지금 63빌딩 경기에 가는 중이에요.");
         Session previous;Map<String,Object> result;
         synchronized(this) {
             expire();
@@ -216,6 +249,9 @@ public class AgentConversation {
     public Map<String,Object> keepalive(UUID me,Close request){
         Session s; synchronized(this){s=sessions.get(me);}
         if(s==null || request==null || !s.id.equals(request.sessionId()))throw fail(409,"SESSION_EXPIRED","대화 상대를 다시 선택해 주세요.");
+        // 63빌딩 경기 (4-1): the partner invited by this user is on its way / playing. The conversation waits quietly.
+        if(me.equals(holds.holder(s.agent))){synchronized(this){s.touched=System.currentTimeMillis();}return Map.of("sessionId",s.id);}
+        if(holds.rejoinDue(me,s.agent))return rejoinAfterStairs(me,s);
         var together=together(me,s);
         synchronized(this){s.touched=System.currentTimeMillis();}
         Map<String,Object> result=new LinkedHashMap<>();result.put("sessionId",s.id);
@@ -245,6 +281,28 @@ public class AgentConversation {
                 if(!leavingHome)result.put("pauseError",unavailable.getMessage());
             }
         }
+        return result;
+    }
+    /**
+     * After the 63-building game the resident that was talking with (following) this user is called back once:
+     * a new call even when the follow ended while the user was in the game room. Until both are back on the island
+     * (results screen, leaving the room) the conversation just waits.
+     */
+    private Map<String,Object> rejoinAfterStairs(UUID me,Session s){
+        Map<String,Object> result=new LinkedHashMap<>();result.put("sessionId",s.id);
+        ConversationResident[] pair;
+        try{pair=validate(me,s.agent);}catch(ApiProblem apart){synchronized(this){s.touched=System.currentTimeMillis();}return result;}
+        synchronized(this){
+            // The session was opened on the island; it continues there.
+            if(sessions.get(me)!=s)throw fail(409,"SESSION_EXPIRED","대화 상대를 다시 선택해 주세요.");
+            s.touched=System.currentTimeMillis();s.activeAt=s.touched;
+            if(!s.place.equals(pair[0].place()) || !s.userConnection.equals(pair[0].connection()) || !s.agentConnection.equals(pair[1].connection()))return result;
+        }
+        if(!interactions.enabled()){holds.rejoined(s.agent);return result;}
+        try{
+            var call=interactions.pause(me,s.agent,s.id,pair[0],pair[1],()->current(me,s,validate(me,s.agent)));
+            if(call!=null && AgentInteractions.OPEN.contains(String.valueOf(call.get("status")))){holds.rejoined(s.agent);result.put("interaction",call);}
+        }catch(ApiProblem notYet){/* still leaving the game room: the next keepalive calls again */}
         return result;
     }
     /** "차 타자" without saying who drives: while the user already drives their own car, the resident gets in it. */

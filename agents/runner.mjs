@@ -605,7 +605,11 @@ class Agent {
         this.social.onMessage(m, { x: this.wander.x, z: this.wander.z });
         this.chat.onMessage(m);
         this.interactions.onMessage(m);
-        if(m.t==='agent-stairs-invite')void this.stairs.reconcile(this.life).catch(error=>log(this.who,`경기 초대 확인 실패: ${error.message}`));
+        if(m.t==='agent-stairs-invite'){
+          // 63빌딩 경기 초대 (4-1): 자리 비움 중이어도 깨서 바로 확인 (하트비트 60초를 기다리지 않음)
+          if(this.away){this.away=false;this.nextAwayAt=Date.now()+5*MIN;ws.send(JSON.stringify({t:'away',on:false}));}
+          void this.stairs.reconcile(this.life).catch(error=>log(this.who,`경기 초대 확인 실패: ${error.message}`));
+        }
         if(m.t==='agent-interaction'){
           this.conversationCallUntil=Date.now()+10_000;
           if(this.away){this.away=false;this.nextAwayAt=Date.now()+5*MIN;ws.send(JSON.stringify({t:'away',on:false}));}

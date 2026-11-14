@@ -11,7 +11,8 @@ import { i18n } from '../../i18n.js';
 import '../../styles/stairsRelay.css';
 
 // ============================================================
-//  63빌딩 무한의 계단 · 팀 이어달리기 (2:2 · 3:3 · 빈자리는 봇) — 서버(StairsRelayMatch)가 정본
+//  63빌딩 무한의 계단 · 팀 이어달리기 (2:2 · 3:3 · 빈자리는 자동 주자) — 서버(StairsRelayMatch)가 정본
+//   2:2 방장은 같은 섬의 AI 주민 세 명을 불러 함께 달릴 수 있음 (4-1: 오는 중 · 도착 · 못 온 이유 · 다른 주민으로 바꾸기)
 //   대기실: 빠른 참가 · 2:2/3:3 방 만들기 · 방 목록에서 팀 골라 참가 · 팀 바꾸기 · 방장은 지금 출발
 //   경기: 두 팀이 같은 계단(서버 seed)을 나란히 오름 — 왼쪽 우리 팀 탑 · 오른쪽 상대 팀 탑 · 위에 63층 진행 막대
 //   3명이면 21층씩 (2명이면 32 · 31층) 바통 — 앞 구간 주자는 바통 칸에서 응원, 다음 주자는 자기 구간 첫 칸에서 기다림
@@ -29,7 +30,7 @@ const SNAP_MS = 700;          // 내 화면 층이 서버보다 이만큼 오래
 export class StairsRelayGame extends StairsGame {
   static meta = {
     id: 'stairsrelay', title: '63빌딩 계단 이어달리기', duration: 0, hearts: 0, fov: 44, sky: '#9fd8f5',
-    hint: 'Space = 오르기 · F = 방향 바꾸기 — 팀이 바통을 이어 63층까지! 빈자리는 친구가 달려요',
+    hint: 'Space = 오르기 · F = 방향 바꾸기 — 팀이 바통을 이어 63층까지! 빈자리는 자동 주자가 달려요',
   };
 
   build() {
@@ -73,7 +74,8 @@ export class StairsRelayGame extends StairsGame {
   paintLobby(force = false) {
     if (this.state !== 'lobby') return;
     const room = this.snapshot, wait = room?.fillIn == null ? null : Math.ceil(room.fillIn);
-    const signature = JSON.stringify([room?.id, room?.players, room?.host, wait, this.status, this.error, this.rooms]);
+    const cohort = room?.cohort && [room.cohort.ready, (room.cohort.seats ?? []).map((x) => [x.playerId, x.state, x.reason, x.note, Math.ceil(x.remaining ?? 0)])];
+    const signature = JSON.stringify([room?.id, room?.players, room?.host, wait, cohort, this.status, this.error, this.rooms]);
     if (!force && signature === this.signature) return; this.signature = signature;
     const t = i18n.t, panel = node('section', '', 'panel game-intro sr-lobby'); panel.setAttribute('aria-label', t('miniStairsRelayLobbyAria'));
     panel.append(node('h2', room?.name || t('miniTitle_stairsrelay')));
@@ -120,8 +122,8 @@ export class StairsRelayGame extends StairsGame {
       col.append(ol); cols.append(col);
     });
     panel.append(cols);
-    if (room.cohort) panel.append(node('p', room.cohort.ready ? t('miniStairsRelayFriendsReady') : t('miniStairsRelayFriendsWaiting'), 'sr-note'));
-    else if (room.host === room.you && room.size === 2 && room.players.filter(p=>!p.left).length === 1) this.paintResidents(panel, room);
+    if (room.cohort) this.paintCohort(panel, room);
+    else if (room.host === room.you && room.size === 2 && room.players.filter(p=>!p.left).length === 1) this.paintResidents(panel, room, 3);
     panel.append(node('p', wait != null ? t('miniStairsRelayStartIn', { seconds: wait }) : t('miniStairsRelayStartWhenOneMore'), 'sr-wait'));
     const row = node('div', '', 'btn-row');
     const swap = node('button', t('miniStairsRelaySwitchTeam'), 'btn'); swap.disabled = this.status !== 'online'; swap.onclick = () => { sfx.click(); this.client.switchTeam(); }; row.append(swap);
@@ -132,8 +134,24 @@ export class StairsRelayGame extends StairsGame {
     panel.append(node('p', this.status === 'online' ? t('miniStairsRelayLobbyNote') : t('miniStairsRelayConnectingServer'), 'sr-note'));
   }
 
-  paintResidents(panel, room) {
-    const refresh = node('button', i18n.t('miniStairsRelayInviteFriends'), 'btn');
+  // 부른 AI 주민: 오는 중(남은 시간 · 늦는 이유) · 도착 · 못 옴(이유). 못 온 자리는 다른 주민으로 바꿔 부름 (자동 주자로 채우지 않음)
+  paintCohort(panel, room) {
+    const t = i18n.t, c = room.cohort, seats = c.seats ?? [];
+    panel.append(node('p', c.ready ? t('miniStairsRelayResidentsReady') : t('miniStairsRelayResidentsWaiting', { minutes: Math.round((c.waitSeconds ?? 180) / 60) }), 'sr-note'));
+    const list = node('ul', '', 'sr-rooms sr-seats');
+    for (const seat of seats) {
+      const text = seat.state === 'FAILED' ? t('miniStairsRelayResidentFailed', { name: seat.name, reason: seat.reason || '' })
+        : seat.state === 'ARRIVED' ? t('miniStairsRelayResidentArrived', { name: seat.name })
+          : t('miniStairsRelayResidentComing', { name: seat.name, seconds: Math.ceil(seat.remaining ?? 0) }) + (seat.note ? ` (${seat.note})` : '');
+      list.append(node('li', text, seat.state === 'FAILED' ? 'sr-failed' : ''));
+    }
+    panel.append(list);
+    const open = seats.filter((x) => x.state !== 'FAILED').length;
+    if (room.host === room.you && room.phase === 'waiting' && open < 3) this.paintResidents(panel, room, 3 - open);
+  }
+  // 같은 섬의 AI 주민 (63빌딩에서 가까운 순): 바쁜 주민 · 조건이 안 맞는 주민은 이유와 함께 보이고 고를 수 없음
+  paintResidents(panel, room, need = 3) {
+    const t = i18n.t, refresh = node('button', t(need < 3 ? 'miniStairsRelayReplaceResidents' : 'miniStairsRelayInviteResidents'), 'btn');
     refresh.disabled = this.busy;
     refresh.onclick = () => this.enter(async () => {
       const epoch=this.epoch, id=room.id, residents=await this.client.residents();
@@ -142,15 +160,27 @@ export class StairsRelayGame extends StairsGame {
     });
     panel.append(refresh);
     if(this.residentRoom!==room.id || !this.residents)return;
-    panel.append(node('p', this.residents.length < 3 ? i18n.t('miniStairsRelayFriendsNeeded') : i18n.t('miniStairsRelayChooseFriends'), 'sr-note'));
-    const field=node('fieldset');field.append(node('legend',i18n.t('miniStairsRelayFriendSelection')));
+    const free=this.residents.filter((r)=>(r.state??'available')==='available');
+    panel.append(node('p', free.length < need ? t('miniStairsRelayResidentsNeeded') : t('miniStairsRelayChooseResidents', { count: need }), 'sr-note'));
+    const field=node('fieldset', '', 'sr-residents');field.append(node('legend',t('miniStairsRelayResidentSelection')));
     for(const resident of this.residents){
-      const label=node('label'), check=node('input');check.type='checkbox';check.checked=this.residentSelection.has(resident.playerId);
+      const state=resident.state??'available', label=node('label'), check=node('input');check.type='checkbox';
+      check.disabled=state!=='available';check.checked=!check.disabled && this.residentSelection.has(resident.playerId);
       check.onchange=()=>{if(check.checked)this.residentSelection.add(resident.playerId);else this.residentSelection.delete(resident.playerId);this.residentRequest=null;this.paintLobby(true);};
-      label.append(check,document.createTextNode(resident.name));field.append(label);
+      const parts=[resident.name];
+      if(Number.isFinite(resident.distance))parts.push(t('miniStairsRelayResidentDistance',{meters:resident.distance}));
+      if(resident.withMe)parts.push(t('miniStairsRelayResidentWithMe'));
+      if(state==='busy')parts.push(`${t('miniStairsRelayResidentBusy')}: ${resident.reason ?? ''}`);
+      else if(state!=='available' && resident.reason)parts.push(resident.reason);
+      label.append(check,document.createTextNode(parts.join(' · ')));field.append(label);
     }
-    const invite=node('button',i18n.t('miniStairsRelayInviteSelected'),'btn green');invite.disabled=this.busy || this.residentSelection.size!==3 || this.status!=='online';
-    invite.onclick=()=>this.enter(async()=>{this.residentRequest??=crypto.randomUUID();await this.client.inviteResidents([...this.residentSelection],this.residentRequest);});
+    const picked=[...this.residentSelection].filter((id)=>free.some((r)=>r.playerId===id));
+    const invite=node('button',t('miniStairsRelayInviteSelected',{count:need}),'btn green');invite.disabled=this.busy || picked.length!==need || this.status!=='online';
+    invite.onclick=()=>this.enter(async()=>{
+      this.residentRequest??=crypto.randomUUID();
+      await this.client.inviteResidents(picked,this.residentRequest);
+      if(this.residentRoom===room.id){this.residents=null;this.residentSelection=new Set();this.residentRequest=null;}
+    });
     field.append(invite);panel.append(field);
   }
 
