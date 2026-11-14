@@ -35,6 +35,8 @@ export const WALLET_PICKS = Object.freeze(['farming', 'shopping', 'car_shop', 'h
 /** AI 실험 중 지갑을 쓰는 규칙 할 일(대기열 포함)을 미루는 간격 · 최대 보류 시간 (넘으면 버림 — 풀린 뒤 계획이 최신 상태로 다시 정한다) */
 export const WALLET_HOLD_RETRY_MS = 60_000;
 export const WALLET_HOLD_MAX_MS = 30 * 60_000;
+/** 63빌딩 경기 초대 한 번의 몸 작업 한도: 오는 길(서버 초대 대기 3분) + 경기 · 정리 6분 */
+export const STAIRS_TASK_MS = 3 * 60_000 + 6 * 60_000;
 /** 지갑을 쓰는 할 일인가: 자원에 wallet 이 있거나 지갑 활동 */
 export const needsWallet = (task) => (task?.resources ?? []).includes('wallet') || WALLET_PICKS.includes(task?.kind);
 
@@ -124,7 +126,8 @@ export class Life {
   async loop() {
     while (!this.stopped) {
       // 불렸는데(대화 · 동행 요청이 줄에 있음) 쉬는 중이면 쉬기를 끝내고 바로 간다 (2026-11-14 진우 · 신일: 멈춘 산책이 남긴 끝없는 쉬기 때문에 몇 시간 안 옴)
-      if (this.wander.rest > 0 && !this.wander.path && this.available() && this.agenda.ready().some((t) => t.kind === 'interaction')) this.wander.rest = 0;
+      // 63빌딩 경기 초대(4-1)도 같은 규칙: 부르면 쉬기를 끝내고 바로 간다
+      if (this.wander.rest > 0 && !this.wander.path && this.available() && this.agenda.ready().some((t) => t.kind === 'interaction' || t.args?.stairsRoom)) this.wander.rest = 0;
       // 걷는 중이거나 아직 쉬는 중이면 기다림
       if (!this.available() || this.wander.path || this.wander.rest > 0) { this.noteCallBlocked(); await this.sleep(500); continue; }
       await this.farm?.refresh().catch(() => null); // 5분에 한 번 텃밭 · 지갑
@@ -389,12 +392,15 @@ export class Life {
     return ['waiting','riding'].includes(w.tripPhase) || (w.place??'world')!=='world' || !!this.stairs?.running;
   }
 
-  /** A call is queued and the current work can stop now: it yields at its next check (its resume point is kept). */
+  /**
+   * A call (or a 63-building game invitation, 4-1) is queued and the current work can stop now:
+   * it yields at its next check (its resume point is kept, and it continues after the call / game).
+   */
   calledAway() {
     const t=this.task;
-    if(!t || t.kind==='interaction' || this.hardToStop())return false;
+    if(!t || t.kind==='interaction' || t.args?.stairsRoom || this.hardToStop())return false;
     const now=this.now();
-    return this.agenda.queue.some((q)=>q.kind==='interaction' && q.args?.conversation && q.notBefore<=now);
+    return this.agenda.queue.some((q)=>(q.kind==='interaction' && q.args?.conversation || q.args?.stairsRoom) && q.notBefore<=now);
   }
 
   /** Movement checks: a more urgent task, or a call. */
@@ -413,12 +419,24 @@ export class Life {
     if(why!=='walking')this.log(`동행 요청 대기: ${why}`);
   }
 
-  forceStairs(roomId) {
-    if(this.agenda.queue.some(t=>t.args?.stairsRoom))return false;
-    if(this.stairs?.blocked || this.stairs?.running || this.agenda.has('interaction') || this.task?.kind==='interaction' || this.task?.kind==='together' || this.task && !this.task.interruptible || this.wander.place!=='world' || ['waiting','riding'].includes(this.wander.tripPhase))return false;
-    const queued=this.agenda.submit({kind:'minigame',priority:PRIORITY.EVENT,source:'together',args:{stairsRoom:roomId},key:`stairs:${roomId}`,interruptible:false,maxAttempts:1,timeoutMs:6*60_000});
-    if(queued && !this.task && !this.wander.path)this.wander.rest=0;
-    return queued;
+  /**
+   * 63빌딩 경기 초대 (4-1): 부르면 무조건 온다 (2묶음 호출과 같은 규칙). 동행 · 약속 · 끊기 어려운 일이어도 받고,
+   * 하던 일은 다음 확인 때 멈췄다가 경기 뒤 이어서 한다. 바로 못 끊는 순간(지하철 · 건물 안)만 끝나기를 기다린다.
+   * 나와의 동행은 서버가 먼저 끝낸다. 못 받는 이유는 stairsRefusal 에 남긴다 (실행기가 서버에 알림).
+   */
+  forceStairs(roomId,{point=null,expiresAt=null}={}) {
+    this.stairsRefusal=null;
+    const refuse=(why)=>{this.stairsRefusal=why;return false;};
+    if(this.task?.args?.stairsRoom===roomId || this.agenda.queue.some(t=>t.args?.stairsRoom===roomId))return refuse('already_queued');
+    if(this.stairs?.running)return refuse('OTHER_GAME');
+    if(this.stairs?.blocked)return refuse('CLEANUP');
+    // An older invitation that never started gives way to the new one.
+    for(const old of this.agenda.queue.filter(t=>t.args?.stairsRoom))this.agenda.queue.splice(this.agenda.queue.indexOf(old),1);
+    const queued=this.agenda.submit({kind:'minigame',priority:PRIORITY.EVENT,source:'together',args:{stairsRoom:roomId,point,expiresAt},
+      key:`stairs:${roomId}:${expiresAt??this.now()}`,interruptible:false,maxAttempts:1,timeoutMs:STAIRS_TASK_MS});
+    if(!queued)return refuse('duplicate_key');
+    if(!this.task && !this.wander.path)this.wander.rest=0;
+    return true;
   }
 
   /** 같이 놀기 약속. 바쁠 때나 이미 약속이 줄에 있으면 받지 않는다 */
@@ -619,7 +637,7 @@ export class Life {
       case 'sell': return this.sell(task.args ?? {});
       case 'fishing': return this.goFish(task.args.resume);
       case 'farming': return this.goFarm();
-      case 'minigame': return task.args?.stairsRoom ? this.stairs.perform(this,task.args.stairsRoom) : this.goMinigame();
+      case 'minigame': return task.args?.stairsRoom ? this.stairs.perform(this,task.args.stairsRoom,task.args) : this.goMinigame();
       case 'construction': return this.construction ? this.goConstruction() : this.explore();
       case 'casino': return this.casino ? this.casino.session(this) : this.explore();
       case 'casino_fund': return this.casino ? this.goCasinoFund() : this.explore();

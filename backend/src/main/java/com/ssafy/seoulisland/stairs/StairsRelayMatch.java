@@ -23,9 +23,42 @@ final class StairsRelayMatch {
     final int[] legEnds; // 구간 끝 층 (누적) · 3명: 21 · 42 · 63
     final Team[] teams={new Team(),new Team()};
     UUID host; String phase="waiting"; long fillAt,startsAt,endsAt,finishedAt,firstDoneAt,lastTick; int seed,humansAtStart,rosterVersion,eventId,winner=-1;
-    record Cohort(UUID owner,UUID request,Map<UUID,Long> agents,String ownerConnection,long deadline){}
-    Cohort cohort;String cohortFailure;
-    boolean cohortReady(){return cohort==null || active().size()==4 && active().stream().allMatch(p->p.socket!=null && !p.bot && (p.id.equals(cohort.owner()) || cohort.agents().containsKey(p.id)));}
+    /** 초대한 AI 주민이 경기방에 도착할 때까지 기다리는 시간 (4-1 사용자 결정: 3분). 못 오면 이유를 보이고 다른 주민을 고를 수 있다. */
+    static final long INVITE_WAIT_MS=180_000;
+    /** 초대한 AI 주민 한 자리: 오는 중(COMING) → 도착(방 안) / 못 옴(FAILED + 이유). withOwner: 초대한 사람과 대화(동행) 중이던 주민. */
+    static final class Seat {
+        final UUID agent; final String name; final long fence, deadline; final boolean withOwner;
+        String state="COMING", reason, note;
+        Seat(UUID agent,String name,long fence,long deadline,boolean withOwner){this.agent=agent;this.name=name;this.fence=fence;this.deadline=deadline;this.withOwner=withOwner;}
+        boolean failed(){return "FAILED".equals(state);}
+    }
+    /** 사람 한 명 + 초대한 AI 주민 세 명의 2:2 (봇으로 채우지 않음). 못 온 자리는 이유를 남기고 다른 주민으로 바꿀 수 있다. */
+    static final class Cohort {
+        final UUID owner; final String ownerConnection; UUID request; final Map<UUID,Seat> seats=new LinkedHashMap<>();
+        Cohort(UUID owner,UUID request,String ownerConnection){this.owner=owner;this.request=request;this.ownerConnection=ownerConnection;}
+        /** 테스트 · 옛 모양: 세 주민을 한 마감으로 */
+        Cohort(UUID owner,UUID request,Map<UUID,Long> agents,String ownerConnection,long deadline){
+            this(owner,request,ownerConnection);agents.forEach((id,fence)->seats.put(id,new Seat(id,id.toString(),fence,deadline,false)));
+        }
+        UUID owner(){return owner;} UUID request(){return request;} String ownerConnection(){return ownerConnection;}
+        /** 아직 유효한 (못 옴이 아닌) 자리의 주민 → 초대할 때의 접속 번호 */
+        Map<UUID,Long> agents(){Map<UUID,Long> out=new LinkedHashMap<>();seats.values().forEach(x->{if(!x.failed())out.put(x.agent,x.fence);});return out;}
+        Seat seat(UUID agent){return seats.get(agent);}
+        long deadline(UUID agent){Seat x=seats.get(agent);return x==null?0:x.deadline;}
+    }
+    Cohort cohort;String cohortFailure;long cohortTouched;
+    boolean arrived(UUID id){Player p=players.get(id);return p!=null&&!p.left;}
+    boolean cohortReady(){
+        if(cohort==null)return true;
+        var open=cohort.agents().keySet();
+        return cohortFailure==null && open.size()==3 && active().size()==4 && open.stream().allMatch(this::arrived)
+                && active().stream().allMatch(p->p.socket!=null && !p.bot && (p.id.equals(cohort.owner()) || open.contains(p.id)));
+    }
+    /** 한 주민이 못 옴: 이유를 남기고 (방은 그대로) 사람이 다른 주민을 고를 수 있게 */
+    synchronized void failSeat(UUID agent,String reason){
+        Seat x=cohort==null?null:cohort.seat(agent);if(x==null||x.failed()||!phase.equals("waiting"))return;
+        x.state="FAILED";x.reason=reason;rosterVersion++;eventId++;
+    }
     List<Map<String,Object>> results=List.of(); boolean settled; // settled: 보상을 한 번 줬는지 (StairsRelayResults)
 
     static final class Player {
@@ -78,8 +111,8 @@ final class StairsRelayMatch {
     synchronized void start(UUID id,long now){require(id.equals(host),"방장만 출발시킬 수 있어요");require(phase.equals("waiting"),"이미 출발한 판이에요");begin(now);}
     /** 출발: 팀마다 들어온 순서대로 1구간 · 2구간 · 3구간 (남는 구간은 봇) */
     void begin(long now){
-        require(cohort==null || cohortFailure==null && now<=cohort.deadline(),"친구 초대가 종료됐어요");
-        require(cohortReady(),"초대한 친구 세 명의 접속을 기다리고 있어요");
+        require(cohort==null || cohortFailure==null,"AI 주민 초대가 끝났어요");
+        require(cohortReady(),"초대한 AI 주민 세 명이 다 오면 출발해요");
         List<Player> list=active();if(list.isEmpty())return;
         for(int t=0;t<2;t++){List<Player> mates=new ArrayList<>(team(t));mates.sort(Comparator.comparingLong(p->p.joinedAt));for(int i=0;i<mates.size();i++)mates.get(i).leg=i;}
         humansAtStart=list.size();seed=random.nextInt(1_000_000);
@@ -92,7 +125,11 @@ final class StairsRelayMatch {
     synchronized void detach(UUID id,String socket,long now){Player p=players.get(id);if(p!=null&&Objects.equals(p.socket,socket)){p.socket=null;p.detachedAt=now;}}
     synchronized void leave(UUID id,long now){
         Player p=players.get(id);if(p==null||p.left)return;p.left=true;p.socket=null;if(p.leg>=0)p.bot=true;
-        if(cohort!=null && !phase.equals("finished"))cohortFailure="공동 경기 참가자가 나갔어요";
+        if(cohort!=null && !phase.equals("finished")){
+            if(id.equals(cohort.owner()))cohortFailure="초대한 사람이 나갔어요";
+            else if(cohort.seat(id)!=null && phase.equals("waiting"))failSeat(id,"경기방에서 나갔어요");
+            else if(cohort.seat(id)!=null && !cohort.seat(id).failed() || !phase.equals("waiting"))cohortFailure="공동 경기 참가자가 나갔어요";
+        }
         if(id.equals(host))host=active().stream().map(q->q.id).findFirst().orElse(null);
         roster(now);
         if(!phase.equals("waiting")&&!phase.equals("finished")&&players.values().stream().noneMatch(q->!q.left&&!q.bot))finish(now);
@@ -123,7 +160,11 @@ final class StairsRelayMatch {
     // ---------- 진행 ----------
     synchronized void tick(long now){
         if(phase.equals("waiting")){
-            if(cohort!=null && (cohortFailure!=null || now>cohort.deadline()))return;
+            if(cohort!=null){
+                if(cohortFailure!=null)return;
+                for(Seat x:cohort.seats.values())if(!x.failed() && !arrived(x.agent) && now>x.deadline)
+                    failSeat(x.agent,"3분 안에 도착하지 못했어요"+(x.note==null?"":" ("+x.note+")"));
+            }
             for(Player p:List.copyOf(players.values()))if(!p.left&&p.socket==null&&now-p.detachedAt>ROOM.path("waitingLeaveSeconds").asLong()*1000)leave(p.id,now);
             if(fillAt>0&&now>=fillAt&&cohortReady())begin(now);
             lastTick=now;return;
@@ -163,7 +204,14 @@ final class StairsRelayMatch {
     synchronized Map<String,Object> summary(){return Map.of("id",id,"name",name,"size",size,"capacity",capacity,"count",active().size(),"phase",phase,"teams",List.of(team(0).size(),team(1).size()));}
     synchronized Map<String,Object> view(UUID who,long now,boolean full){
         member(who);Map<String,Object> r=new LinkedHashMap<>(summary());
-        if(cohort!=null)r.put("cohort",Map.of("owner",cohort.owner(),"agents",cohort.agents().keySet(),"ready",cohortReady(),"requestId",cohort.request()));
+        if(cohort!=null){
+            Map<String,Object> c=new LinkedHashMap<>();c.put("owner",cohort.owner());c.put("agents",cohort.agents().keySet());c.put("ready",cohortReady());c.put("requestId",cohort.request());
+            c.put("waitSeconds",INVITE_WAIT_MS/1000);
+            c.put("seats",cohort.seats.values().stream().map(x->{Map<String,Object> row=new LinkedHashMap<>();row.put("playerId",x.agent);row.put("name",x.name);
+                row.put("state",x.failed()?"FAILED":arrived(x.agent)?"ARRIVED":"COMING");row.put("reason",x.reason);row.put("note",x.note);row.put("withOwner",x.withOwner);
+                row.put("remaining",x.failed()||arrived(x.agent)?0:Math.max(0,(x.deadline-now)/1000.0));return row;}).toList());
+            r.put("cohort",c);
+        }
         r.put("you",who);r.put("host",host);r.put("rosterVersion",rosterVersion);r.put("eventId",eventId);
         r.put("fillIn",phase.equals("waiting")&&fillAt>0?Math.max(0,(fillAt-now)/1000.0):null);
         r.put("countdown",phase.equals("countdown")?Math.max(0,(startsAt-now)/1000.0):0);

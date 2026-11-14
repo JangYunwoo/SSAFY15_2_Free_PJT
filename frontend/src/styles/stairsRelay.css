@@ -34,3 +34,9 @@
 .sr-name { position: absolute; transform: translate(-50%, -100%); padding: 2px 8px; border-radius: 999px; background: var(--team); color: #fff; font-size: 0.75em; font-weight: 800; white-space: nowrap; }
 .sr-name.me { box-shadow: 0 0 0 2px #ffe14f; }
 .sr-name.bot { opacity: 0.85; }
+/* AI 주민 부르기 (4-1): 오는 중 · 도착 · 못 옴, 고를 수 없는 주민은 흐리게 */
+.sr-seats li { justify-content: flex-start; }
+.sr-seats li.sr-failed { color: #d23a4a; }
+.sr-residents { display: grid; gap: 4px; text-align: left; max-height: 220px; overflow: auto; }
+.sr-residents label { display: flex; gap: 6px; align-items: center; }
+.sr-residents label:has(input:disabled) { opacity: 0.55; }

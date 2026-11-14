@@ -5,11 +5,20 @@ import java.util.*;
 import org.junit.jupiter.api.Test;
 
 class StairsRelayMatchTest {
-    @Test void expiredFullCohortCannotEscapeAdmissionDeadlineByAutoOrManualStart(){
-        var r=room(2);UUID owner=add(r,"owner",0),a=add(r,"a",1),b=add(r,"b",0),c=add(r,"c",1);
+    @Test void residentMissingAfterTheWaitFailsOnlyItsSeatAndTheRoomCannotStartWithoutIt(){
+        var r=room(2);UUID owner=add(r,"owner",0),a=add(r,"a",1),b=add(r,"b",0),c=UUID.randomUUID();
         r.cohort=new StairsRelayMatch.Cohort(owner,UUID.randomUUID(),Map.of(a,1L,b,1L,c,1L),"session",now+1000);
         r.fillAt=now+2000;r.tick(now+2001);assertThat(r.phase).isEqualTo("waiting");
+        assertThat(r.cohort.seat(c).failed()).isTrue();assertThat(r.cohort.seat(c).reason).contains("3분 안에");
+        assertThat(r.cohort.seat(a).failed()).as("already in the room: arrived in time").isFalse();
+        assertThat(r.cohortFailure).isNull();
         assertThatThrownBy(()->r.start(owner,now+2001)).isInstanceOf(IllegalArgumentException.class);
+    }
+    @Test void waitingResidentLeavingFreesItsSeatButOwnerLeavingClosesTheRoom(){
+        var r=room(2);UUID owner=add(r,"owner",0),a=add(r,"a",1);
+        r.cohort=new StairsRelayMatch.Cohort(owner,UUID.randomUUID(),Map.of(a,1L,UUID.randomUUID(),1L,UUID.randomUUID(),1L),"session",now+StairsRelayMatch.INVITE_WAIT_MS);
+        r.leave(a,now);assertThat(r.cohort.seat(a).failed()).isTrue();assertThat(r.cohort.seat(a).reason).isEqualTo("경기방에서 나갔어요");assertThat(r.cohortFailure).isNull();
+        r.leave(owner,now);assertThat(r.cohortFailure).isEqualTo("초대한 사람이 나갔어요");
     }
     @Test void cohortCannotStartWithMissingSocketsAndBotStepsAreNeverResidentInputs(){
         StairsRelayMatch r=room(2);UUID owner=add(r,"owner",0),a=add(r,"a",1),b=add(r,"b",0),c=add(r,"c",1);
