@@ -29,12 +29,15 @@ public final class DrawnVehicleRules {
     public static final Set<String> CHASSIS_CLASSES = Set.of("OPEN", "SPORTS");
     /** 부풀린 몸 두께 배율 (꾸미기 모양 탭 − / +). 없으면 1 */
     public static final double MIN_THICKNESS = 0.3, MAX_THICKNESS = 1.5;
+    /** 바퀴 맞춤 게이지 (꾸미기 모양 탭 · frontend vehicle/drawing3d/wheelFit.js). 없으면 자동 맞춤 기본값 */
+    public static final double MIN_WHEEL_SINK = 0, MAX_WHEEL_SINK = 1, MIN_WHEEL_SPREAD = 0.6, MAX_WHEEL_SPREAD = 1.3;
     public static final int MAX_MESH_BYTES = 256 * 1024;
     public static final int MAX_LOOK_BYTES = 16 * 1024;
     public static final int MAX_PARTS = 4;
     public static final int MAX_POINTS = 240;
     public static final int MAX_TEXTURE_SIDE = 256;
-    public static final int MAX_REGIONS = 6;
+    /** 영역(모은 색) 수 한도. 6 → 12 (사진 색을 덜 뭉갠다 · 예전 6색 문서는 그대로 통과) · frontend paintTexture.js MAX_REGIONS 와 같은 값 */
+    public static final int MAX_REGIONS = 12;
     public static final int MAX_STICKERS = 12;
     /** 그린 탈것 저장 비용 (냥) — 저장할 때 한 번 · 지워도 돌려주지 않는다 */
     public static final long SAVE_COST = 200;
@@ -43,7 +46,8 @@ public final class DrawnVehicleRules {
     private static final Pattern HEX = Pattern.compile("^#[0-9a-f]{6}$");
     private static final Pattern REASON = Pattern.compile("^[a-z-]{1,20}$");
     private static final Set<String> MESH_KEYS = Set.of("version", "aspect", "parts", "paint", "source", "reason");
-    private static final Set<String> MESH_KEYS_V2 = Set.of("version", "aspect", "parts", "paint", "source", "reason", "view", "kind", "puff", "chassisClass", "side", "thickness", "wheels", "noWheels");
+    private static final Set<String> MESH_KEYS_V2 = Set.of("version", "aspect", "parts", "paint", "source", "reason", "view", "kind", "puff", "chassisClass", "side", "thickness", "wheels", "noWheels", "wheelFit");
+    private static final Set<String> WHEEL_FIT_KEYS = Set.of("sink", "track", "base");
     private static final Set<String> SIDE_KEYS = Set.of("aspect", "parts", "paint");
     private static final Set<String> PAINT_KEYS = Set.of("width", "height", "regions", "edge", "labels", "mask");
     private static final Set<String> LOOK_KEYS = Set.of("version", "regions", "edge", "pattern", "stickers", "finish");
@@ -141,9 +145,25 @@ public final class DrawnVehicleRules {
         JsonNode bare = m.get("noWheels");
         boolean noBare = bare == null || bare.isNull();
         if (inflate ? !(noBare || bare.isBoolean()) : !noBare) e.add("mesh.noWheels");
+        // 바퀴 맞춤 게이지: 부풀린 몸만, 없으면 기본값. 있으면 세 칸 모두 범위 안 숫자
+        JsonNode fit = m.get("wheelFit");
+        boolean noFit = fit == null || fit.isNull();
+        if (inflate ? !(noFit || wheelFitOk(fit)) : !noFit) e.add("mesh.wheelFit");
     }
 
-    private static final Set<String> SHAPE_KEYS = Set.of("thickness", "wheels", "noWheels");
+    private static boolean wheelFitOk(JsonNode fit) {
+        if (!fit.isObject() || fit.size() != WHEEL_FIT_KEYS.size()) return false;
+        for (String k : WHEEL_FIT_KEYS) {
+            JsonNode v = fit.get(k);
+            if (v == null || !v.isNumber()) return false;
+            double d = v.asDouble();
+            boolean sink = k.equals("sink");
+            if (!(d >= (sink ? MIN_WHEEL_SINK : MIN_WHEEL_SPREAD) && d <= (sink ? MAX_WHEEL_SINK : MAX_WHEEL_SPREAD))) return false;
+        }
+        return true;
+    }
+
+    private static final Set<String> SHAPE_KEYS = Set.of("thickness", "wheels", "noWheels", "wheelFit");
 
     /**
      * 꾸미기 모양 탭(두께 · 바퀴)만 바꾼 mesh. 저장된 부풀린 몸(v2 inflate)에만 되고, 윤곽 · 칠 재료는 그대로.

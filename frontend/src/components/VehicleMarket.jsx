@@ -25,7 +25,7 @@ function DrawnListingPreview({ saved }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let alive = true, loaded;
-    loadSavedModel(saved).then(({ model }) => {
+    loadSavedModel(saved, { symmetric: true }).then(({ model }) => {
       if (alive) { loaded = model; setModel(model); }
       else disposeModel(model);
     }).catch(() => { if (alive) setFailed(true); });

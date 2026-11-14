@@ -10,6 +10,7 @@ import { THICKNESS, thicknessOf } from './thickness.js';
 import { CAR_BODIES } from './carBody.js';
 import { validateLook } from './look.js';
 import { MAX_REGIONS } from './paintTexture.js';
+import { isDefaultFit, wheelFitOf, wheelFitValid } from './wheelFit.js';
 
 export const MAX_PARTS = 4, MAX_POINTS = 240, MAX_SIDE = 256;
 const HEX = /^#[0-9a-f]{6}$/;
@@ -81,7 +82,12 @@ export function toMeshDoc(model) {
 
 /** 꾸미기 모양 탭 값 { thickness, wheels } — 저장된 탈것 고치기에 같이 보냄 (서버 DrawnVehicleRules.withShape) */
 // noWheels: 옆모습 몸의 바퀴 빼기 (옆모습은 원래 늘 바퀴가 있어서 따로 둔다 · 뺄 때만 적음, 1102)
-export const shapeOf = (model) => ({ thickness: thicknessOf(model.thickness), wheels: model.wheels === true, ...(model.view === 'side' && model.noWheels === true ? { noWheels: true } : {}) });
+// wheelFit: 바퀴 맞춤 게이지 { sink, track, base } — 기본값(자동 맞춤)이 아닐 때만 적는다
+export const shapeOf = (model) => ({
+  thickness: thicknessOf(model.thickness), wheels: model.wheels === true,
+  ...(model.view === 'side' && model.noWheels === true ? { noWheels: true } : {}),
+  ...(model.wheelFit && !isDefaultFit(model.wheelFit) ? { wheelFit: wheelFitOf(model.wheelFit) } : {}),
+});
 
 /** 저장 문서 검사 (서버와 같은 한도). 오류 목록 */
 export function checkMeshDoc(d) {
@@ -111,11 +117,13 @@ function checkShape(d, at) {
       if (d.thickness != null && !(typeof d.thickness === 'number' && d.thickness >= THICKNESS.min && d.thickness <= THICKNESS.max)) e.push('thickness');
       if (d.wheels != null && typeof d.wheels !== 'boolean') e.push('wheels');
       if (d.noWheels != null && typeof d.noWheels !== 'boolean') e.push('noWheels');
+      if (!wheelFitValid(d.wheelFit)) e.push('wheelFit');
     } else if (d.kind === 'chassis') {
       if (!CAR_BODIES.includes(d.chassisClass)) e.push('chassisClass');
       if (d.thickness != null) e.push('thickness');
       if (d.wheels != null) e.push('wheels');
       if (d.noWheels != null) e.push('noWheels');
+      if (d.wheelFit != null) e.push('wheelFit');
     }
     else e.push('kind');
   }
@@ -135,36 +143,37 @@ function checkPartsPaint(d, at, e) {
   else if (!Array.isArray(p.regions) || !p.regions.length || p.regions.length > MAX_REGIONS || !p.regions.every((r, i) => r.id === i && HEX.test(r.color) && HEX.test(r.soft))) e.push(`${at}paint.regions`);
 }
 
-/** 저장 문서 → model (메시 · 텍스처). 문서가 깨졌으면 throw */
-export function fromMeshDoc(d) {
+/** 저장 문서 → model (메시 · 텍스처). 문서가 깨졌으면 throw
+ *  symmetric: 앞모습 · 앞+옆 몸 좌우 대칭 (차고 차 · 탈것만 · 문서에 안 적음 → 예전 저장본도 열 때 대칭) */
+export function fromMeshDoc(d, { symmetric = false } = {}) {
   const errs = checkMeshDoc(d);
   if (errs.length) throw Object.assign(new Error('mesh-invalid'), { errors: errs });
   const paint = decodePaint(d.paint);
   const side = d.side ? { aspect: d.side.aspect, parts: d.side.parts, paint: decodePaint(d.side.paint) } : null;
-  return assemble({ side, parts: d.parts, aspect: d.aspect, paint, source: d.source === 'fallback' ? 'fallback' : 'silhouette', reason: d.reason ?? null, ...buildOptions(d) });
+  return assemble({ side, parts: d.parts, aspect: d.aspect, paint, source: d.source === 'fallback' ? 'fallback' : 'silhouette', reason: d.reason ?? null, ...buildOptions(d), symmetric });
 }
 
 /** 저장 문서 → 생성 옵션 (v1 = 옆모습 압출 그대로. 원본 그림으로 다시 만들 때는 생성기가 언제나 부풀림) */
 function buildOptions(d) {
   if (d?.version !== INFLATE_VERSION) return { kind: 'extrude', view: 'side' };
   return d.kind === 'chassis' ? { kind: 'chassis', category: 'car', view: d.view, chassisClass: d.chassisClass }
-    : { kind: 'inflate', view: d.view, puff: d.puff, thickness: thicknessOf(d.thickness), wheels: d.wheels === true, noWheels: d.noWheels === true };
+    : { kind: 'inflate', view: d.view, puff: d.puff, thickness: thicknessOf(d.thickness), wheels: d.wheels === true, noWheels: d.noWheels === true, wheelFit: d.wheelFit ?? null };
 }
 
 /**
  * 저장된 탈것 → model. 실패 복구 사다리: 문서 → 원본 그림으로 다시 만들기 → 기본 3D 실루엣.
  * loadSource: () => Promise<ImageData 모양> (원본 그림 서명 URL 에서) · stock: 스티커 이미지. recovered 로 어떤 길을 탔는지 알림
  */
-export async function modelFromSaved(saved, { loadSource = null, loadSide = null, stock = undefined } = {}) {
+export async function modelFromSaved(saved, { loadSource = null, loadSide = null, stock = undefined, symmetric = false } = {}) {
   let model, recovered = null;
-  try { model = fromMeshDoc(saved.mesh); }
+  try { model = fromMeshDoc(saved.mesh, { symmetric }); }
   catch {
     recovered = 'regenerated';
     try {
       const image = loadSource ? await loadSource() : null;
       // 앞 + 옆이면 보관한 옆모습 원본도 (없거나 못 읽으면 앞모습 한 장으로)
       const sideImage = loadSide ? await loadSide().catch(() => null) : null;
-      model = image ? await generateVehicle(image, { ...buildOptions(saved.mesh), sideImage }) : null;
+      model = image ? await generateVehicle(image, { ...buildOptions(saved.mesh), sideImage, symmetric }) : null;
     } catch { model = null; }
     if (!model || model.cancelled) { model = fallbackModel('mesh-error'); recovered = 'fallback'; }
   }

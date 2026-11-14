@@ -22,7 +22,7 @@ GPU·서버·벨 없이 몇백 ms 안에 결과가 나오고, AI 생성이 실�
 |---|---|
 | `imageInput.js` | 업로드 검사. 매직 바이트로 PNG·JPEG·WebP 만(확장자·MIME 불신, SVG·GIF 거절), 12MB · 1,600만 픽셀 · 최소 64px (서버 `app.upload` 정책과 같은 값). `createImageBitmap` 으로 디코드 |
 | `silhouette.js` | 배경 제거와 윤곽. 긴 변 192칸으로 줄임 → 가장자리 색(중앙값)과 비슷한 칸만 가장자리에서 flood fill = 배경 → 닫기(팽창·침식)로 끊긴 선 잇기 → 구멍 메우기 → 덩어리(최대 4개, 가장 큰 것의 6% 이상) → 모서리 따라가기 윤곽 → Chaikin + RDP (덩어리당 240점 이하) |
-| `paintTexture.js` | 게임 스타일. 몸통 색을 k-means 로 최대 6개 **영역**으로 모으고 각 색을 `soft()`(섬 파스텔)로. 텍스처는 원본에서 긴 변 최대 256px 로 다시 뽑고 배경 칸은 가까운 영역으로 번지게 채움 |
+| `paintTexture.js` | 게임 스타일. 몸통 색을 median cut + k-means 로 최대 12개 **영역**으로 모으고(가까운 색 · 1% 미만 · 선 가장자리 흐린 띠는 합침) 각 색을 `soft()`(섬 파스텔)로. 텍스처는 원본에서 긴 변 최대 256px 로 다시 뽑고 배경 칸은 가까운 영역으로 번지게 채움 |
 | `extrude.js` | `ExtrudeGeometry` + 둥근 모서리. 옆 두 면 = 그림 텍스처(반대쪽은 거울상), 두께 면 = 가장자리 영역 색 한 가지 |
 | `generate.js` | 단계 `check → background → silhouette → mesh → style` 진행 알림, **절대 throw 하지 않음** (실패 = 기본 3D 실루엣) |
 | `chassis.js` | 공통 섀시 인터페이스 `chassisFor(model, { physics })` → `Car.setTemplate`, `mountBody(model, tpl)` → `Car.setBody` |
@@ -224,7 +224,7 @@ CSS 는 `style.css` 의 `.drawn-*` (기존 `--chip`·`--green`·`--accent`·`--a
 | `drawn_vehicles` | 주인 · 이름(1~30자) · **원본 그림** `source_file_id`(uploaded_files, 탈것당 하나) · **생성 메시** `mesh_json` · **꾸미기** `look_json` · **성능** `model_code`(보유 모델만) · `revision` · `business_operation_id`(유일) · `deleted_at`(표시 삭제) |
 | `player_drawn_vehicle_selections` | 소환해 타는 그린 탈것(플레이어당 하나). 다음 입장 때 되살림 |
 
-- 생성 메시 문서(mesh v1, `vehicle/drawing3d/meshDoc.js`): 윤곽 다각형(덩어리 ≤4 · 점 ≤240 · 0~1) · 비율 · 영역 색(≤6) · 두께 영역 · 영역 번호 지도 RLE `[값, 개수, …]` · 몸통 마스크 RLE. 서버 한도 256KB, 실제 그림 수 KB.
+- 생성 메시 문서(mesh v1, `vehicle/drawing3d/meshDoc.js`): 윤곽 다각형(덩어리 ≤4 · 점 ≤240 · 0~1) · 비율 · 영역 색(≤12, 2026-11 전 저장본은 ≤6) · 두께 영역 · 영역 번호 지도 RLE `[값, 개수, …]` · 몸통 마스크 RLE. 서버 한도 256KB, 실제 그림 수 KB.
 - 원본 그림은 기존 업로드 파이프라인(presign → PUT → finalize: 매직 바이트 · 크기 · 해상도 서버 재검사, CLEAN 만)으로 올리고, 저장되면 `expires_at` 을 풀어 보관. 지우면 기한을 다시 걸어 기존 정리 작업(`RetentionCleanup`)이 지운다.
 
 ### 5.2 API (`drawnvehicle/*`, 모두 로그인 · 남의 것 404)

@@ -6,13 +6,14 @@
 //  - 결과는 꾸미기(영역 색)와 섀시(chassis.js)가 읽는 하나의 model 객체
 // ============================================================
 import { backgroundMask, downscale, extractSilhouette } from './silhouette.js';
-import { buildPaintSource, makeTexture, softRgb } from './paintTexture.js';
+import { buildPaintSource, fillOutside, makeTexture, softRgb } from './paintTexture.js';
 import { bodyMesh, FALLBACK_ASPECT, FALLBACK_PARTS } from './extrude.js';
 import { composeLook, defaultLook, edgeColor } from './look.js';
 import { applyFinish } from './finish.js';
 import { applyInflateLook, inflateBody } from './inflate.js';
 import { twoViewBody } from './twoView.js';
 import { thicknessOf } from './thickness.js';
+import { wheelFitOf } from './wheelFit.js';
 import { applyCarLook, buildCarBody, CAR_BODIES, carSlots } from './carBody.js';
 
 export const GENERATOR_VERSION = 1;
@@ -64,9 +65,11 @@ function fallbackPaint(color) {
 
 /** model 조립 (메시 + 텍스처). 겉모습은 look(꾸미기 문서) 하나로: 꾸미기는 applyLook 으로 텍스처·재질만 바꾼다
  *  kind 'inflate' = 부풀린 몸 (2판 · 앞모습은 받침 위), 'extrude' = 1판 압출 (저장된 v1 · 기본 3D 실루엣 폴백)
- *  부풀린 몸만: thickness = 두께 배율 (thickness.js) · wheels = 앞모습 · 앞+옆 몸 아래 바퀴 보이기 (없으면 숨김) */
-export function assemble({ parts, aspect, paint, source, reason = null, kind = 'extrude', view = 'side', puff = 'normal', chassisClass = 'OPEN', side = null, thickness = 1, wheels = false, noWheels = false }) {
-  const shape = { thickness: thicknessOf(thickness), wheels: wheels === true, noWheels: noWheels === true };
+ *  부풀린 몸만: thickness = 두께 배율 (thickness.js) · wheels = 앞모습 · 앞+옆 몸 아래 바퀴 보이기 (없으면 숨김)
+ *  · wheelFit = 바퀴 맞춤 게이지 { sink, track, base } (wheelFit.js · 없으면 자동 맞춤 기본값)
+ *  · symmetric = 앞모습 · 앞+옆 몸을 좌우 대칭으로 (차고의 차 · 탈것만 넘김, 보트는 안 넘김 · 옆모습 몸은 해당 없음) */
+export function assemble({ parts, aspect, paint, source, reason = null, kind = 'extrude', view = 'side', puff = 'normal', chassisClass = 'OPEN', side = null, thickness = 1, wheels = false, noWheels = false, wheelFit = null, symmetric = false }) {
+  const shape = { thickness: thicknessOf(thickness), wheels: wheels === true, noWheels: noWheels === true, wheelFit: wheelFitOf(wheelFit), symmetric: symmetric === true };
   if (kind === 'inflate' && view === 'both' && side) return assembleTwoView({ parts, aspect, paint, source, reason, puff, side, ...shape });
   if (kind === 'chassis') return assembleCar({ parts, aspect, paint, source, reason, view: view === 'front' ? 'front' : 'side', chassisClass });
   if (kind === 'inflate') return assembleInflate({ parts, aspect, paint, source, reason, view: view === 'front' ? 'front' : 'side', puff, ...shape });
@@ -83,11 +86,14 @@ export function assemble({ parts, aspect, paint, source, reason = null, kind = '
   return model;
 }
 
-function assembleInflate({ parts, aspect, paint, source, reason, view, puff, thickness, wheels, noWheels }) {
+function assembleInflate({ parts, aspect, paint: drawn, source, reason, view, puff, thickness, wheels, noWheels, wheelFit, symmetric: sym }) {
+  // 대칭 몸은 넓어진 자리가 실루엣 밖 칸을 읽으므로 그 칸을 안쪽 칠 색으로 (옆모습은 대칭 안 함)
+  const symmetric = sym && view === 'front';
+  const paint = symmetric ? fillOutside(drawn) : drawn;
   const look = defaultLook(paint);
   const texture = makeTexture(composeLook(paint, look), paint.width, paint.height);
   let body;
-  try { body = inflateBody(parts, aspect, paint, texture, { puff, view, thickness }); }
+  try { body = inflateBody(parts, aspect, paint, texture, { puff, view, thickness, symmetric }); }
   catch (e) { texture.dispose(); throw e; }
   const { mesh, backTexture, back, size } = body;
   if (![size.length, size.height, size.width].every((v) => Number.isFinite(v) && v > 0.05)) {
@@ -95,7 +101,7 @@ function assembleInflate({ parts, aspect, paint, source, reason, view, puff, thi
     throw new Error('mesh-invalid');
   }
   const model = {
-    version: INFLATE_VERSION, kind: 'inflate', view, puff, thickness, wheels, noWheels: view === 'side' && noWheels, source, reason, fallback: false, parts, aspect, paint, back,
+    version: INFLATE_VERSION, kind: 'inflate', view, puff, thickness, wheels, noWheels: view === 'side' && noWheels, wheelFit, symmetric, source, reason, fallback: false, parts, aspect, paint, back,
     look, initialLook: look, texture, backTexture, mesh, size,
   };
   applyLook(model, look);
@@ -103,16 +109,17 @@ function assembleInflate({ parts, aspect, paint, source, reason, view, puff, thi
 }
 
 // 앞 + 옆 두 장: side = { parts, aspect, paint } (옆 그림 실루엣 · 칠 재료)
-function assembleTwoView({ parts, aspect, paint, source, reason, puff, side, thickness, wheels }) {
+function assembleTwoView({ parts, aspect, paint: drawn, source, reason, puff, side, thickness, wheels, wheelFit, symmetric }) {
+  const paint = symmetric ? fillOutside(drawn) : drawn;
   const look = defaultLook(paint);
   const texture = makeTexture(composeLook(paint, look), paint.width, paint.height);
   let body;
-  try { body = twoViewBody({ parts, aspect, paint }, side, texture, { puff, thickness }); }
+  try { body = twoViewBody({ parts, aspect, paint }, side, texture, { puff, thickness, symmetric }); }
   catch (e) { texture.dispose(); throw e; }
-  const { mesh, back, sideFront, sideTexture, backTexture, size } = body;
+  const { mesh, back, sideFront, sideTexture, backTexture, roofRows, roofTexture, size } = body;
   const model = {
-    version: INFLATE_VERSION, kind: 'inflate', view: 'both', puff, thickness, wheels, source, reason, fallback: false, parts, aspect, paint, back, side, sideFront,
-    look, initialLook: look, texture, sideTexture, backTexture, mesh, size,
+    version: INFLATE_VERSION, kind: 'inflate', view: 'both', puff, thickness, wheels, wheelFit, symmetric, source, reason, fallback: false, parts, aspect, paint, back, side, sideFront, roofRows,
+    look, initialLook: look, texture, sideTexture, backTexture, roofTexture, mesh, size,
   };
   applyLook(model, look);
   return model;
@@ -155,7 +162,8 @@ export function fallbackModel(reason, color = DEFAULT_FALLBACK_COLOR) {
  * 그림(ImageData 모양) → model. 절대 throw 하지 않는다 (취소만 예외: signal.aborted → { cancelled:true })
  * onStep(stepId, index) 로 진행을 알린다
  */
-export async function generateVehicle(image, { onStep = () => {}, signal = null, view = 'side', puff = 'normal', category = 'character', chassisClass = 'OPEN', sideImage = null, thickness = 1, wheels = false } = {}) {
+// stripBorder: 바깥 테두리 선을 색에서 뺌 (paintTexture.stripOuterBorder) — 차고 차 · 탈것(symmetric 을 넘기는 곳)이 기본으로 켬, 보트는 둘 다 안 넘김
+export async function generateVehicle(image, { onStep = () => {}, signal = null, view = 'side', puff = 'normal', category = 'character', chassisClass = 'OPEN', sideImage = null, thickness = 1, wheels = false, wheelFit = null, symmetric = false, stripBorder = symmetric } = {}) {
   const car = category === 'car';
   const step = async (id) => {
     if (signal?.aborted) throw Object.assign(new Error('cancelled'), { cancelled: true });
@@ -179,18 +187,18 @@ export async function generateVehicle(image, { onStep = () => {}, signal = null,
     const [x0, y0, x1, y1] = sil.crop;
     const aspect = (x1 - x0) / (y1 - y0);
     await step('style');
-    const paint = buildPaintSource(sil, image);
+    const paint = buildPaintSource(sil, image, { stripBorder });
     // 새 그림은 앞 · 옆 모두 부풀린 몸 (2판). 윤곽을 못 찾은 폴백만 1판 기본 실루엣
     // 앞 + 옆: 옆 그림 실루엣도 뽑는다. 옆 그림이 비었거나 윤곽을 못 찾으면 앞모습 한 장으로 (안내)
     if (view === 'both' && !car) {
       const s2 = sideImage ? extractSilhouette(sideImage) : { ok: false };
       if (s2.ok) {
         const [a0, b0, a1, b1] = s2.crop;
-        return assemble({ parts: sil.parts, aspect, paint, source: 'silhouette', kind: 'inflate', view: 'both', puff, thickness, wheels, side: { parts: s2.parts, aspect: (a1 - a0) / (b1 - b0), paint: buildPaintSource(s2, sideImage) } });
+        return assemble({ parts: sil.parts, aspect, paint, source: 'silhouette', kind: 'inflate', view: 'both', puff, thickness, wheels, wheelFit, symmetric, side: { parts: s2.parts, aspect: (a1 - a0) / (b1 - b0), paint: buildPaintSource(s2, sideImage, { stripBorder }) } });
       }
-      return Object.assign(assemble({ parts: sil.parts, aspect, paint, source: 'silhouette', kind: 'inflate', view: 'front', puff, thickness, wheels }), { notice: SIDE_MISSING_TEXT });
+      return Object.assign(assemble({ parts: sil.parts, aspect, paint, source: 'silhouette', kind: 'inflate', view: 'front', puff, thickness, wheels, wheelFit, symmetric }), { notice: SIDE_MISSING_TEXT });
     }
-    return assemble({ parts: sil.parts, aspect, paint, source: 'silhouette', kind: car ? 'chassis' : 'inflate', view, puff, chassisClass, thickness, wheels });
+    return assemble({ parts: sil.parts, aspect, paint, source: 'silhouette', kind: car ? 'chassis' : 'inflate', view, puff, chassisClass, thickness, wheels, wheelFit, symmetric });
   } catch (e) {
     if (e?.cancelled) return { cancelled: true };
     return fallbackModel('mesh-error', color);
@@ -204,6 +212,7 @@ export function disposeModel(model) {
   model?.texture?.dispose?.();
   model?.backTexture?.dispose?.();
   model?.sideTexture?.dispose?.();
+  model?.roofTexture?.dispose?.();
   // 자동차 차체: 지오메트리는 차체 캐시 · GLB 와 같이 쓰므로 놓지 않고 이 탈것 전용 칠 재질만
   if (model?.mats) Object.values(model.mats).forEach((m) => m?.dispose?.());
 }

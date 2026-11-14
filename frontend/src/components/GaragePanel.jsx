@@ -366,7 +366,7 @@ export default function GaragePanel({ engine }) {
 
         {tab === 'draw' && drawn && (
           <div className="garage-body">
-            <DrawnVehicleBuild request={drawn} onBack={backFromDrawn} actions={(model) => (
+            <DrawnVehicleBuild request={drawn} symmetric onBack={backFromDrawn} actions={(model) => (
               <DrawnRideActions model={model} blob={drawn.blob} sideBlob={drawn.sideBlob} member={member} onCoins={(b) => engine?.coinsChanged?.(b)}
                 onRide={(perf, savedId) => { if (engine?.rideDrawnVehicle?.(model, perf, savedId)) setDrawn(null); }} />
             )} />

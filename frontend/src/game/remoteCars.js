@@ -76,7 +76,7 @@ export class ModelCache {
 const DRAWN_MAX = 16;
 export class DrawnCache {
   // load(id) → Promise<{ mesh, look }> · build(saved) → Promise<model> (테스트에서 바꿔 끼움)
-  constructor(load = sharedDrawnVehicle, build = async (saved) => (await loadSavedModel(saved)).model, dispose = disposeModel) {
+  constructor(load = sharedDrawnVehicle, build = async (saved) => (await loadSavedModel(saved, { symmetric: true })).model, dispose = disposeModel) {
     this.load = load; this.build = build; this.dispose = dispose; this.map = new Map();
   }
   acquire(id, revision) {
