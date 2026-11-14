@@ -1,32 +1,40 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { AgentConversationClient } from '../src/game/agentConversation.js';
+import { AgentConversationClient, MAX_AWAITING } from '../src/game/agentConversation.js';
 import { i18n } from '../src/i18n.js';
 
 const tick=()=>new Promise(r=>setImmediate(r));
 const deferred=()=>{let resolve,reject;const promise=new Promise((r,j)=>{resolve=r;reject=j;});return {promise,resolve,reject};};
 
-test('two consecutive messages are delivered in order with fresh conversation context',async()=>{
+test('consecutive messages are sent at once in order; replies join the transcript when broadcast',async()=>{
   const f=fixture();f.client.update({sessionId:'s',playerId:'a',name:'A',lines:[]});
   const first=f.client.send('내 이름은 다영이야'),second=f.client.send('내 이름 뭐야?');
-  assert.equal(f.requests.length,1);
-  f.requests[0].resolve({sessionId:'s',reply:'다영, 반가워!'});await first;await tick();
-  assert.equal(f.requests.length,2);assert.equal(f.requests[1].body.text,'내 이름 뭐야?');
-  f.requests[1].resolve({sessionId:'s',reply:'다영이지!'});await second;
-  assert.deepEqual(f.client.state.lines.map(l=>l.text),['내 이름은 다영이야','다영, 반가워!','내 이름 뭐야?','다영이지!']);
+  assert.deepEqual(f.requests.map(r=>r.body.text),['내 이름은 다영이야','내 이름 뭐야?'],'my second line does not wait for the first answer');
+  assert.deepEqual(f.client.state.awaiting,[f.requests[0].body.requestId,f.requests[1].body.requestId]);
+  f.requests[0].resolve({sessionId:'s',reply:'다영, 반가워!',replyDelayMs:6000});f.requests[1].resolve({sessionId:'s',reply:'다영이지!',replyDelayMs:7000});
+  assert.equal(await first,true);assert.equal(await second,true);
+  assert.equal(f.client.state.lines.length,2,'the HTTP reply is not shown before everyone sees it');
+  assert.equal(f.client.observe({replyTo:f.requests[0].body.requestId,text:'다영, 반가워!'}),true);
+  assert.equal(f.client.state.awaiting.length,1);
+  f.client.observe({replyTo:f.requests[1].body.requestId,text:'다영이지!'});
+  assert.deepEqual(f.client.state.lines.map(l=>l.text),['내 이름은 다영이야','내 이름 뭐야?','다영, 반가워!','다영이지!']);
+  assert.deepEqual(f.client.state.awaiting,[]);
+  assert.equal(f.client.observe({replyTo:'someone-else',text:'남의 답'}),false);
 });
 
-test('farewell releases selection and suppresses queued messages from the ended session',async()=>{
+test('farewell releases selection without a reply and suppresses late answers from the ended session',async()=>{
   const f=fixture();f.client.update({sessionId:'s',playerId:'a',name:'A',lines:[]});
   const first=f.client.send('잘 가'),second=f.client.send('늦은 말');
-  f.requests[0].resolve({sessionId:'s',reply:'또 보자!',ended:true});
-  assert.equal(await first,true);assert.equal(await second,false);assert.equal(f.client.state,null);assert.equal(f.requests.length,1);
+  f.requests[0].resolve({sessionId:'s',reply:'',ended:true});
+  assert.equal(await first,true);assert.equal(f.client.state,null);
+  f.requests[1].resolve({sessionId:'s',reply:'늦은 답'});assert.equal(await second,false);assert.equal(f.client.state,null);
+  assert.deepEqual(f.notices,[]);
 });
 function fixture() {
-  const requests=[],states=[],notifications=[];let owner='user-a',seq=0;
+  const requests=[],states=[],notifications=[],notices=[],timers=[];let owner='user-a',seq=0;
   const client=new AgentConversationClient({call:(method,path,body)=>{const d=deferred();requests.push({method,path,body,...d});if(path.endsWith('/close'))d.resolve({});return d.promise;},
-    emit:s=>states.push(s),notify:message=>notifications.push(message),id:()=>`request-${++seq}`,account:()=>owner});
-  return {client,requests,states,notifications,owner:v=>{owner=v;}};
+    emit:s=>states.push(s),notify:message=>notifications.push(message),notice:n=>notices.push(n),setTimer:(fn,ms)=>{timers.push({fn,ms});},id:()=>`request-${++seq}`,account:()=>owner});
+  return {client,requests,states,notifications,notices,timers,owner:v=>{owner=v;}};
 }
 
 test('pending uses localized friend names; failed opening clears selection and notifies; success keeps the actual name', async () => {
@@ -82,9 +90,10 @@ test('double activation keeps only the newest target and retires late sessions',
 test('pending message sends once and late reply cannot appear after close',async()=>{
   const f=fixture(),o=f.client.open('a');await tick();f.requests[0].resolve({sessionId:'sa',name:'A'});await o;
   const first=f.client.send('안녕'),queued=f.client.send('다음 말');
-  assert.equal(f.requests.filter(r=>r.path.endsWith('/turn')).length,1);
+  assert.equal(f.requests.filter(r=>r.path.endsWith('/turn')).length,2);
   const closing=f.client.close();f.requests.at(-1).resolve({});await closing;
-  f.requests[1].resolve({sessionId:'sa',reply:'안녕'});assert.equal(await first,false);assert.equal(await queued,false);assert.equal(f.client.state,null);
+  f.requests[1].resolve({sessionId:'sa',reply:'안녕'});f.requests[2].resolve({sessionId:'sa',reply:'다음'});
+  assert.equal(await first,false);assert.equal(await queued,false);assert.equal(f.client.state,null);
 });
 test('account boundary discards opening and model replies',async()=>{
   const f=fixture(),o=f.client.open('a');f.owner('user-b');await tick();f.requests[0].resolve({sessionId:'sa',name:'A'});await o;
@@ -94,6 +103,8 @@ test('failed model reports actual failure without fabricating an agent line',asy
   const f=fixture(),o=f.client.open('a');await tick();f.requests[0].resolve({sessionId:'sa',name:'A'});await o;
   const sent=f.client.send('어떻게 생각해?');f.requests[1].reject(new Error('잠시 뒤 다시 말해 주세요.'));assert.equal(await sent,false);
   assert.equal(f.client.state.lines.length,1);assert.equal(f.client.state.lines[0].mine,true);assert.ok(f.client.state.error);assert.equal(f.client.state.pending,false);
+  assert.deepEqual(f.client.state.awaiting,[],'no typing line after a failure');
+  assert.deepEqual(f.notices.map(n=>n.text),['잠시 뒤 다시 말해 주세요.']);assert.equal(f.notices[0].name,'A');
 });
 
 test('retry after transport failure reuses its request ID and a single user line',async()=>{
@@ -104,6 +115,7 @@ test('retry after transport failure reuses its request ID and a single user line
   assert.equal(f.requests[2].body.requestId,requestId);
   assert.equal(f.client.state.lines.length,1);
   f.requests[2].resolve({sessionId:'sa',reply:'cached reply'});await retry;
+  f.client.observe({replyTo:requestId,text:'cached reply'});
   assert.equal(f.client.state.lines.length,2);
   assert.equal(f.client.state.error,null);assert.equal(f.client.state.retryText,null);
 });
@@ -266,12 +278,38 @@ test('failed selection releases input so ordinary chat and a fresh name call can
   f.requests.at(-1).resolve({sessionId:'fresh',reply:'hi'});assert.equal(await named,true);
 });
 
-test('queue limit reports rejection without dispatching a fifth request',async()=>{
+test('waiting limit posts one private notice without dispatching another request',async()=>{
   const f=fixture();f.client.update({sessionId:'s',name:'A',lines:[]});
-  const pending=Array.from({length:4},(_,i)=>f.client.send('message '+i));
-  assert.equal(await f.client.send('keep this draft'),false);assert.ok(f.client.state.error);
-  for(let i=0;i<4;i++){f.requests.at(-1).resolve({sessionId:'s',reply:'reply '+i});await pending[i];await tick();}
-  assert.equal(f.requests.filter(r=>r.path.endsWith('/turn')).length,4);
+  const pending=Array.from({length:MAX_AWAITING},(_,i)=>f.client.send('message '+i));
+  assert.equal(await f.client.send('keep this draft'),false);assert.equal(await f.client.send('again'),false);
+  assert.equal(f.notices.length,1,'the same notice is not repeated');
+  for(let i=0;i<MAX_AWAITING;i++){f.requests[i].resolve({sessionId:'s',reply:'reply '+i});await pending[i];}
+  assert.equal(f.requests.filter(r=>r.path.endsWith('/turn')).length,MAX_AWAITING);
+  const next=f.client.send('fits again');assert.equal(f.requests.length,MAX_AWAITING+1);f.requests.at(-1).resolve({sessionId:'s'});assert.equal(await next,true);
+});
+
+test('notices are private, spoken as the agent and posted once per conversation',async()=>{
+  const f=fixture();f.client.update({sessionId:'s',playerId:'a',name:'신일',lines:[],interaction:{id:'p',state:'PROPOSED',revision:0}});
+  for(let i=0;i<2;i++){const k=f.client.keepalive();f.requests.at(-1).resolve({sessionId:'s',interaction:{id:'p',targetId:'a',state:'PROPOSED',revision:1,waiting:true,reply:'준비 중이에요. 하던 일을 마치면 바로 갈게요.'}});await k;}
+  const k=f.client.keepalive();f.requests.at(-1).resolve({sessionId:'s',interaction:{id:'p',targetId:'a',state:'FAILED',revision:2},pauseError:'지금은 바로 올 수 없대요. 잠시 뒤 다시 불러 주세요.'});await k;
+  const again=f.client.keepalive();f.requests.at(-1).resolve({sessionId:'s',interaction:{id:'p',targetId:'a',state:'FAILED',revision:2},pauseError:'지금은 바로 올 수 없대요. 잠시 뒤 다시 불러 주세요.'});await again;
+  assert.deepEqual(f.notices.map(n=>[n.name,n.text]),[['신일','준비 중이에요. 하던 일을 마치면 바로 갈게요.'],['신일','지금은 바로 올 수 없대요. 잠시 뒤 다시 불러 주세요.']]);
+  const failed=f.client.keepalive();f.requests.at(-1).reject(new Error('연결을 확인하고 있어요.'));await failed;
+  assert.equal(f.notices.at(-1).text,'연결을 확인하고 있어요.');
+  f.client.epoch++;f.client.update({sessionId:'t',playerId:'a',name:'신일',lines:[]});f.client.announce('연결을 확인하고 있어요.');
+  assert.equal(f.notices.length,4,'a new conversation may show the notice again');
+});
+
+test('typing ends when the reply is broadcast, on a duplicate send it stays, and a lost reply times out',async()=>{
+  const f=fixture();f.client.update({sessionId:'s',playerId:'a',name:'A',lines:[]});
+  const sent=f.client.send('안녕?');const id=f.requests[0].body.requestId;
+  assert.deepEqual(f.client.state.awaiting,[id]);
+  f.requests[0].resolve({sessionId:'s',reply:'반가워요',replyDelayMs:7000});await sent;
+  assert.deepEqual(f.client.state.awaiting,[id],'still typing until everyone sees the reply');
+  assert.equal(f.timers.at(-1).ms,22000);
+  f.timers.at(-1).fn();assert.deepEqual(f.client.state.awaiting,[]);
+  const retry=f.client.send('또?');f.requests[1].reject(Object.assign(new Error('앞서 보낸 말에 답하는 중이에요.'),{code:'REQUEST_PENDING'}));
+  assert.equal(await retry,true);assert.equal(f.client.state.awaiting.length,1);assert.equal(f.notices.length,0);
 });
 
 test('a new target sends immediately while the old model response is still pending',async()=>{

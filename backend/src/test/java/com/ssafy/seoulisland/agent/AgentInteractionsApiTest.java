@@ -17,7 +17,7 @@ import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.npc.NpcThinkBridge;
 import com.ssafy.seoulisland.support.*;
 
-@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={"app.agents.conversation.interactions-enabled=true"})
+@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={"app.agents.conversation.interactions-enabled=true","app.agents.conversation.reply-delay-min-ms=0","app.agents.conversation.reply-delay-max-ms=0"})
 @ActiveProfiles("test")
 @ContextConfiguration(initializers={PostgresInitializer.class,S3MockInitializer.class})
 class AgentInteractionsApiTest {
@@ -59,7 +59,7 @@ class AgentInteractionsApiTest {
         when(island.conversationResidents()).thenAnswer(x->live.get()==null?List.of():live.get());
         when(island.conversationVehicles(any(),any())).thenAnswer(x->vehicleLive.get());
         when(island.conversationVehicle(any())).thenAnswer(x->{UUID id=x.getArgument(0);return vehicleLive.get().get(id);});
-        when(island.conversationAllowed(any())).thenReturn(true);when(island.conversationExchange(any(),any(),any(),any(),any())).thenReturn(true);
+        when(island.conversationAllowed(any())).thenReturn(true);when(island.conversationSay(any(),any(),any(),anyBoolean(),any(),any())).thenReturn(true);
         when(roster.dutyOf(any())).thenReturn(new AgentRoster.Duty(true,null,"test"));
     }
     @AfterEach void retireFixtureCards(){
