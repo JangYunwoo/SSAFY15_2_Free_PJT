@@ -39,6 +39,7 @@ class AgentConversationApiTest {
         return Map.of("Cookie",user.cookie(),(String)c.body().get("headerName"),(String)c.body().get("token"));
     }
     Island.ConversationResident r(User user,double x) {return new Island.ConversationResident(user.id(),"m"+user.id(),"대화"+user.login().substring(2,6),"world",x,0,user.login());}
+    void postClose(User u,String session){api().sendWithHeaders("POST","/api/v1/agent-conversations/close",Map.of("sessionId",session),headers(u));}
     String open(User u,User a){return (String)api().sendWithHeaders("POST","/api/v1/agent-conversations/session",Map.of("targetId",a.id()),headers(u)).body().get("sessionId");}
     ApiClient.Res say(User u,String session,String text) throws Exception {
         Thread.sleep(710);
@@ -56,10 +57,10 @@ class AgentConversationApiTest {
         s=open(u,a);assertThat(say(u,s,"내 취향 기억해?").body().get("reply").toString()).contains("낚시");
         say(u,s,"아니 난 낚시 말고 축구가 좋아");
         assertThat(say(u,s,"내가 뭘 좋아해?").body().get("reply").toString()).contains("축구").doesNotContain("낚시");
-        assertThat(say(v,open(v,a),"내 취향 기억해?").body().get("reply").toString()).contains("없어");
+        postClose(u,s);assertThat(say(v,open(v,a),"내 취향 기억해?").body().get("reply").toString()).contains("없어");
         assertThat(say(u,open(u,b),"내 취향 기억해?").body().get("reply").toString()).contains("없어");
         memory.forgetCounterpart(a.id(),u.id());
-        assertThat(say(u,open(u,a),"내 취향 기억해?").body().get("reply").toString()).contains("없어");
+        postClose(v,open(v,a));assertThat(say(u,open(u,a),"내 취향 기억해?").body().get("reply").toString()).contains("없어");
         assertThat(say(u,open(u,a),"지금 뭐 해?").body().get("reply").toString()).contains("확인하기 어려워");
         verify(brain,never()).converse(anyList(),anyMap(),any());
     }
@@ -114,6 +115,6 @@ class AgentConversationApiTest {
         assertThat(client.sendWithHeaders("POST","/api/v1/agent-conversations/turn",turn,headers(other)).status()).isEqualTo(409);
         verify(island,times(1)).conversationExchange(any(),any(),any(),any(),any());verify(brain,never()).converse(anyList(),anyMap(),any());
         when(island.conversationResidents()).thenReturn(List.of(r(u,0),r(a,90)));
-        assertThat(client.sendWithHeaders("POST","/api/v1/agent-conversations/turn",turn,h).status()).isEqualTo(409);
+        assertThat(client.sendWithHeaders("POST","/api/v1/agent-conversations/turn",turn,h).status()).isEqualTo(200);
     }
 }

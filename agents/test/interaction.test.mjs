@@ -129,11 +129,11 @@ test('noninterruptible wallet work completes once before an invitation can own t
   assert.equal(paid,1);assert.equal(f.life.locks.held.size,0);assert.equal(f.life.agenda.has('interaction'),false);
 });
 
-test('conversation holds position then transfers the same body plan to follow without a second START',async()=>{
+test('conversation approaches then transfers the same body plan to follow without a second START',async()=>{
   const f=fixture({cancelAt:9});f.state.mode='conversation';const start={x:f.wander.x,z:f.wander.z};let reads=0;
   f.custom(async(method,path,body)=>{
     if(method==='GET' && f.state.status==='ACTIVE'){
-      if(++reads<=3){assert.equal(f.wander.x,start.x);assert.equal(f.wander.z,start.z);assert.equal(f.wander.path,null);}
+      if(++reads===3)assert.ok(Math.hypot(f.wander.x-start.x,f.wander.z-start.z)>0);
       if(reads===4)f.state.mode='follow';
     }
   });
@@ -151,4 +151,22 @@ test('lost STOP acknowledgment holds normal life until cleanup is confirmed',asy
   assert.equal(f.client.blockedInteraction,true);assert.equal(f.wander.rest,Infinity);assert.equal(f.life.state,'cleanup_required');
   failed=false;await f.client.reconcile(f.life);
   assert.equal(f.client.blockedInteraction,false);assert.equal(f.wander.rest,0);assert.equal(f.life.state,'free');
+});
+
+
+test('conversation queues behind committed wallet work without cancelling or paying twice',async()=>{
+  const f=fixture();f.state.mode='conversation';let paid=0;
+  f.life.farm={session:async()=>{paid++;assert.equal(await f.client.offer({id,interaction:true},f.life),true);return {ok:true,count:1,summary:'harvest'};}};
+  await f.life.execute({kind:'farming',args:{},priority:5,interruptible:false,resources:['body','wallet'],maxAttempts:1});
+  assert.equal(paid,1);assert.equal(f.life.agenda.has('interaction'),true);assert.equal(f.life.locks.held.size,0);
+  await f.life.execute(f.life.agenda.take());assert.equal(paid,1);assert.equal(f.wander.path,null);assert.equal(f.life.state,'free');
+});
+
+test('conversation waits for an existing together promise instead of cancelling and replaying it',async()=>{
+  const f=fixture();f.state.mode='conversation';
+  f.life.task={kind:'together',priority:PRIORITY.PROMISE,interruptible:true};
+  assert.equal(await f.client.offer({id,interaction:true},f.life),true);
+  assert.equal(f.life.shouldYield(),false);assert.equal(f.life.agenda.has('interaction'),true);
+  f.life.task=null;await f.life.execute(f.life.agenda.take());
+  assert.equal(f.state.status,'CANCELLED');assert.equal(f.life.state,'free');
 });

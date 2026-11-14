@@ -24,6 +24,8 @@ export class ConversationInteractions {
   async offer(plan,life) {
     if(!plan?.interaction || !UUID.test(plan.id??'') || !this.active())return false;
     if(life.task?.kind==='interaction' || life.agenda.has('interaction'))return false;
+    const state=await this.request(plan.id);
+    if(state?.status==='PROPOSED' && state.mode==='conversation')return life.forceInteraction(plan.id,{conversation:true});
     // Existing promises and a train wait/ride have no resumable handoff contract; honor them first.
     if(life.task?.kind==='together' || ['waiting','riding'].includes(life.wander.tripPhase) || life.task && !life.task.interruptible){await this.request(plan.id,'DECLINE','BUSY');return false;}
     return life.forceInteraction(plan.id);
@@ -226,9 +228,6 @@ export class ConversationInteractions {
         if(state.mode==='home'){this.homeMode=true;return await this.performHome(life,id,state,finish);}
         if(['ride_agent_driver','ride_user_driver'].includes(state.mode)){
           this.vehicleMode=state.mode;return await this.performVehicle(life,id,state,finish);
-        }
-        if(state.mode==='conversation'){
-          stopInteractionTravel(w);w.rest=Infinity;life.step?.();await life.sleep(500);continue;
         }
         if(state.status!=='ACTIVE' || !state.target || state.target.place!=='world' || w.place!=='world'){
           await finish('FAIL','SPACE_CHANGED');break;

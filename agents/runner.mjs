@@ -201,7 +201,7 @@ class Agent {
     this.life.allows = (activity) => this.budget.allows(activity);
     this.life.plans = this.plans;
     this.interactions=new ConversationInteractions({api:plainApi,fencingToken:()=>this.lease.fencingToken(),
-      active:()=>!this.stopped && this.online && this.onDuty!==false && !this.paused && !this.away && (!this.riding || !!this.interactions?.activePlan) && !this.leaseLost && this.lease.usable(),
+      active:()=>!this.stopped && this.online && !this.paused && (!this.riding || !!this.interactions?.activePlan) && !this.leaseLost && this.lease.usable(),
       send:message=>{if(this.ws?.readyState!==WebSocket.OPEN)return false;this.ws.send(JSON.stringify(message));return true;},
       prepareVehicle:state=>{
         const vehicle=state.vehicle;if(!vehicle?.vehicleId && !vehicle?.drawnId)return false;
@@ -530,12 +530,13 @@ class Agent {
         timer = setInterval(() => {
           if (ws.readyState !== WebSocket.OPEN) return;
           const now = Date.now();
-          if (this.retiring && !this.life.busy && !this.wander.path) {
+          const called=now<(this.conversationCallUntil??0) || this.life.agenda.has('interaction');
+          if (this.retiring && !this.life.busy && !called && !this.wander.path) {
             ws.send(JSON.stringify({ t: 'bye' })); ws.close(); return;
           }
           // 교대 퇴근 · 모두 퇴근: 하던 일(낚시 · 이동 …)을 끝내면 나간다. 모두 출근이면 어떤 자동 퇴장도 없다 (duty.mjs)
           const continuous = continuousActivityAllowed(this.continuousActivity, this.duty, this.paused);
-          const leave = leaveReason({ duty: this.duty, busy: this.life.busy, walking: !!this.wander.path, routine: this.routine, continuous, now });
+          const leave = leaveReason({ duty: this.duty, busy: this.life.busy || called, walking: !!this.wander.path, routine: this.routine, continuous, now });
           if (leave === 'shift') {
             ws.send(JSON.stringify({ t: 'bye' })); ws.close(); return;
           }
@@ -604,7 +605,11 @@ class Agent {
         this.chat.onMessage(m);
         this.interactions.onMessage(m);
         if(m.t==='agent-stairs-invite')void this.stairs.reconcile(this.life).catch(error=>log(this.who,`경기 초대 확인 실패: ${error.message}`));
-        if(m.t==='agent-interaction')void this.syncPromises().catch(error=>log(this.who,`동행 요청 확인 실패: ${error.message}`));
+        if(m.t==='agent-interaction'){
+          this.conversationCallUntil=Date.now()+10_000;
+          if(this.away){this.away=false;this.nextAwayAt=Date.now()+5*MIN;ws.send(JSON.stringify({t:'away',on:false}));}
+          void this.syncPromises().catch(error=>log(this.who,`동행 요청 확인 실패: ${error.message}`));
+        }
         this.tram.onMessage(m);
         this.life.construction?.onMessage(m);
         if (m.t === 'ride.req' && m.kind === 'ride') {
