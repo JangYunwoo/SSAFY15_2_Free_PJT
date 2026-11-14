@@ -128,7 +128,12 @@ public class WorkerJobService {
      */
     @Transactional
     public Optional<ClaimResponse> claim(String workerId) {
-        Optional<GenerationJob> picked = jobs.claimNextQueued(Instant.now());
+        return claim(workerId,List.of("LEGACY"));
+    }
+
+    @Transactional
+    public Optional<ClaimResponse> claim(String workerId,List<String> modes) {
+        Optional<GenerationJob> picked = jobs.claimNextQueuedForModes(Instant.now(),modes.isEmpty()?List.of("UNAVAILABLE"):modes);
         if (picked.isEmpty()) {
             return Optional.empty();
         }

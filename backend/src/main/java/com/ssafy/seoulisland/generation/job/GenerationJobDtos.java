@@ -42,7 +42,7 @@ public final class GenerationJobDtos {
 
             @NotEmpty(message = "이미지를 최소 1장 넣어 주세요.")
             @Size(max = 4, message = "이미지는 최대 4장까지 넣을 수 있습니다.")
-            List<@Valid JobInput> inputs,
+            List<@NotNull @Valid JobInput> inputs,
 
             @Size(max = 30, message = "mode 가 너무 깁니다.")
             String mode,

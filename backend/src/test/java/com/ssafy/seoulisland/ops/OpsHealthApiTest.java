@@ -384,8 +384,7 @@ class OpsHealthApiTest {
                 (Map<String, String>) presign.body().get("requiredHeaders"), png);
         String fileId = (String) presign.body().get("fileId");
         api().send("POST", "/api/v1/uploads/" + fileId + "/finalize", null, session);
-        Res created = api().send("POST", "/api/v1/generation-jobs",
-                Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), session);
+        Res created = com.ssafy.seoulisland.support.GenerationFixtures.submit(api(), Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), session);
         assertThat(created.status()).as("작업 접수 %s", created.body()).isEqualTo(202);
         return (String) created.body().get("jobId");
     }

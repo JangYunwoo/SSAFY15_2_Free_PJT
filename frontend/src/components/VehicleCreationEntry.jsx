@@ -32,6 +32,7 @@ export default function VehicleCreationEntry({ options, coins, vehicles, onPick 
             </span>
             {ai.state === 'loading' && <span className="vce-status">{t('vehicleAiServerChecking')}</span>}
             {ai.state === 'offline' && <span className="vce-status warn" role="status">{t('vehicleAiServerOffline')}</span>}
+            {ai.preparationOnly && <span className="vce-status">이미지 준비·가능한 보정만 할 수 있습니다. 생성 접수는 서버가 준비된 뒤 가능합니다.</span>}
             {ai.short && <span className="vce-status">{t('vehicleNyangShort', { amount: formatNumber(ai.cost - coins) })}</span>}
           </span>
         </button>

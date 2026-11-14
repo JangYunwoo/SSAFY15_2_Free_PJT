@@ -171,6 +171,9 @@ class Relay:
         # 판단 전용: plan 줄만 돈다 (대답 · 목소리 · 말 벡터 줄 0). 판단 전용이 아니면 plan 줄이 없다 → 두 일이 한 PC 에서 섞이지 않는다
         self.seat_only = env.get("NPC_RELAY_SEAT_ONLY", "").strip().lower() in ("1", "true", "yes")
         self.seat_workers = 1 if self.seat_only else 0
+        self.seat_model = env.get("NPC_RELAY_SEAT_MODEL", "qwen3:8b").strip()
+        if not re.fullmatch(r"[A-Za-z0-9._:/-]{1,100}", self.seat_model):
+            raise SystemExit("NPC_RELAY_SEAT_MODEL 이름이 올바르지 않습니다")
         self.plan_only = env.get("NPC_RELAY_PLAN_ONLY", "").strip().lower() in ("1", "true", "yes")
         self.plan_workers = max(1, int(env.get("NPC_RELAY_PLAN_WORKERS", "1"))) if self.plan_only else 0
         if self.seat_only:
@@ -311,8 +314,57 @@ class Relay:
             self.took_at[kind] = time.time()
 
     # ---------- 할 수 있는 일 ----------
+    def seat_readiness(self, ready: bool) -> bool:
+        """Authenticated readiness only; never downloads or installs a model."""
+        try:
+            status, _ = post(f"{self.base}/seat-readiness", {
+                "protocolVersion": 1, "model": self.seat_model, "ready": ready,
+            }, self.headers, 5)
+            return status == 204
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+            return False
+
+    def seat_prepared(self) -> bool:
+        """Warm an installed model before accepting an interactive seat request.
+
+        Check /api/ps every claim, including after idle keep_alive expiry. A
+        failed warm-up never advertises ready, and does not change NPC lanes.
+        """
+        def present(info: dict | None) -> bool:
+            return isinstance(info, dict) and isinstance(info.get("models"), list) and any(
+                isinstance(m, dict) and (m.get("name") == self.seat_model or m.get("model") == self.seat_model)
+                for m in info["models"])
+        try:
+            if gpu_busy():
+                self.seat_readiness(False)
+                return False
+            if not present(get_json(f"{self.ollama}/api/ps")):
+                if not self.seat_readiness(False):
+                    return False
+                if not present(get_json(f"{self.ollama}/api/tags")):
+                    return False
+                if gpu_busy():
+                    return False
+                status, result = post(f"{self.ollama}/api/chat", {
+                    "model": self.seat_model, "messages": [], "stream": False,
+                    "think": False, "keep_alive": "5m",
+                }, {}, 30)
+                if status != 200 or not isinstance(result, dict) or result.get("error"):
+                    return False
+                if not present(get_json(f"{self.ollama}/api/ps")):
+                    return False
+            if gpu_busy():
+                self.seat_readiness(False)
+                return False
+            return self.seat_readiness(True)
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError, TypeError):
+            self.seat_readiness(False)
+            return False
+
     def kinds(self, lane: str) -> list[str]:
         """이 PC 가 지금 할 수 있는 작업 종류 (CHECK_SECONDS 동안 기억). 바뀌면 로그"""
+        if lane == "seat":
+            return ["seat"] if self.seat_prepared() else []
         with self.lock:
             checked = self.ready.get(lane)
             if checked and time.time() - checked[0] < CHECK_SECONDS:
@@ -357,6 +409,8 @@ class Relay:
                     time.sleep(GPU_WAIT_SECONDS)
                     continue
             if self.yield_gpu(lane):
+                if lane == "seat":
+                    self.seat_readiness(False)
                 time.sleep(GPU_WAIT_SECONDS)
                 continue
             try:
@@ -399,6 +453,8 @@ class Relay:
                 self.record("plan" if planner(job) or kind == "plan" else kind, time.time() - started)
                 log.info("[%s] %s 보냄 (%.1fs)", tag, kind, time.time() - started)  # 대사 · 녹음 내용은 남기지 않음
             except Exception as e:  # noqa: BLE001 — 실패를 알려야 서버가 다른 PC 에 맡기거나 고정 대사 · 브라우저 목소리로 대신한다
+                if lane == "seat":
+                    self.seat_readiness(False)
                 log.warning("[%s] %s 실패: %s", tag, kind, e)
                 if "memory" in str(e).lower() or "cuda" in str(e).lower():
                     self.oom_at = time.time()  # GPU 메모리 부족 → 1분 동안 서버가 이 PC 에 새 대화를 안 준다

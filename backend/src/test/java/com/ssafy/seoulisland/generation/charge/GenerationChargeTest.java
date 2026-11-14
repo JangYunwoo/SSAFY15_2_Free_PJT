@@ -80,6 +80,73 @@ class GenerationChargeTest {
     @Autowired
     private GenerationJobRecovery recovery;
 
+    @Autowired
+    private com.ssafy.seoulisland.generation.worker.UnavailableGenerationRecovery unavailableRecovery;
+
+    @Test
+    void unavailable_worker_rejects_before_charging_or_queuing() {
+        Player me = newPlayer(1000);
+        String file = uploadClean(me);
+        jdbc.update("DELETE FROM vehicle_worker_capabilities");
+        var request = Map.of("inputs", List.of(Map.of("fileId",file,"viewRole","FRONT")));
+        Res denied = api().send("POST","/api/v1/generation-jobs",request,me.session());
+        assertThat(denied.status()).isEqualTo(503);
+        assertThat(denied.code()).isEqualTo("GENERATION_WORKER_UNAVAILABLE");
+        assertThat(balance(me)).isEqualTo(1000);
+        assertThat(ledger(me)).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM generation_jobs WHERE requester_player_id=?::uuid",Integer.class,me.id())).isZero();
+        com.ssafy.seoulisland.support.GenerationFixtures.ready(api());
+        jdbc.update("UPDATE vehicle_worker_capabilities SET last_seen_at=now()-interval '31 seconds'");
+        assertThat(api().send("POST","/api/v1/generation-jobs",request,me.session()).status()).isEqualTo(503);
+        assertThat(balance(me)).isEqualTo(1000);
+    }
+
+    @Test
+    void accepted_idempotent_request_replays_while_worker_is_offline() {
+        Player me=newPlayer(1000); String file=uploadClean(me), key="offline-replay-"+UUID.randomUUID();
+        Res first=create(me,file,key); assertThat(first.status()).isEqualTo(202);
+        jdbc.update("DELETE FROM vehicle_worker_capabilities");
+        Res replay=api().sendWithHeaders("POST","/api/v1/generation-jobs",
+            Map.of("inputs",List.of(Map.of("fileId",file,"viewRole","FRONT"))),Map.of("Cookie",me.session(),"Idempotency-Key",key));
+        assertThat(replay.status()).isEqualTo(202);
+        assertThat(replay.body().get("jobId")).isEqualTo(first.body().get("jobId"));
+        assertThat(balance(me)).isEqualTo(900);
+        assertThat(ledger(me)).containsExactly("VEHICLE_GENERATION:-100");
+    }
+
+    @Test
+    void disconnected_queued_admission_refunds_exactly_once_but_ready_or_legacy_is_preserved() {
+        Player me=newPlayer(1000);
+        String job=(String)create(me,uploadClean(me),"disconnect-"+UUID.randomUUID()).body().get("jobId");
+        jdbc.update("UPDATE generation_jobs SET created_at=now()-interval '11 minutes',heartbeat_at=NULL WHERE id=?::uuid",job);
+        assertThat(unavailableRecovery.recoverNow()).isZero(); // initialized worker still ready
+        jdbc.update("DELETE FROM vehicle_worker_capabilities");
+        jdbc.update("UPDATE generation_jobs SET admission_protocol_version=NULL WHERE id=?::uuid",job);
+        assertThat(unavailableRecovery.recoverNow()).isZero(); // old admissions keep their old policy
+        jdbc.update("UPDATE generation_jobs SET admission_protocol_version=3 WHERE id=?::uuid",job);
+        assertThat(unavailableRecovery.recoverNow()).isEqualTo(1);
+        assertThat(jobStatus(job)).isEqualTo("FAILED");
+        assertThat(chargeStatus(job)).isEqualTo("REFUNDED");
+        assertThat(balance(me)).isEqualTo(1000);
+        assertThat(unavailableRecovery.recoverNow()).isZero();
+        assertThat(balance(me)).isEqualTo(1000);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM generation_charges WHERE generation_job_id=?::uuid",Integer.class,job)).isEqualTo(1);
+    }
+
+    @Test
+    void unavailable_worker_retry_preserves_refunded_balance_and_attempt_state() {
+        Player me=newPlayer(1000);
+        String job=(String)create(me,uploadClean(me),"offline-retry-"+UUID.randomUUID()).body().get("jobId");
+        Claimed claimed=claim(job); assertThat(fail(claimed,false).status()).isEqualTo(200);
+        assertThat(balance(me)).isEqualTo(1000);
+        jdbc.update("DELETE FROM vehicle_worker_capabilities");
+        var before=jdbc.queryForMap("SELECT status,attempt_count FROM generation_jobs WHERE id=?::uuid",job);
+        Res retry=api().send("POST","/api/v1/generation-jobs/"+job+"/retry",null,me.session());
+        assertThat(retry.status()).isEqualTo(503);
+        assertThat(balance(me)).isEqualTo(1000);
+        assertThat(jdbc.queryForMap("SELECT status,attempt_count FROM generation_jobs WHERE id=?::uuid",job)).isEqualTo(before);
+    }
+
     private ApiClient api;
 
     private ApiClient api() {
@@ -145,7 +212,7 @@ class GenerationChargeTest {
         body.put("price", 1);
         body.put("chargedCoins", 1);
         body.put("coinBalance", 999999);
-        Res created = api().sendWithHeaders("POST", "/api/v1/generation-jobs", body,
+        Res created = com.ssafy.seoulisland.support.GenerationFixtures.submitHeaders(api(), body,
                 Map.of("Cookie", me.session(), "Idempotency-Key", "k-" + UUID.randomUUID()));
 
         assertThat(created.status()).isEqualTo(202);
@@ -174,8 +241,7 @@ class GenerationChargeTest {
     @DisplayName("유료 설정에서 Idempotency-Key 없이 보내면 거부한다")
     void 키_없음() {
         Player me = newPlayer(1000);
-        Res created = api().send("POST", "/api/v1/generation-jobs",
-                Map.of("inputs", List.of(Map.of("fileId", uploadClean(me), "viewRole", "FRONT"))), me.session());
+        Res created = com.ssafy.seoulisland.support.GenerationFixtures.submit(api(), Map.of("inputs", List.of(Map.of("fileId", uploadClean(me), "viewRole", "FRONT"))), me.session());
 
         assertThat(created.status()).isEqualTo(400);
         assertThat(created.code()).isEqualTo("INVALID_REQUEST");
@@ -528,14 +594,13 @@ class GenerationChargeTest {
     }
 
     private Res create(Player me, String fileId, String key) {
-        return api().sendWithHeaders("POST", "/api/v1/generation-jobs",
-                Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))),
+        return com.ssafy.seoulisland.support.GenerationFixtures.submitHeaders(api(), Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))),
                 Map.of("Cookie", me.session(), "Idempotency-Key", key));
     }
 
     @SuppressWarnings("unchecked")
     private Claimed claim(String expectedJobId) {
-        Res claimed = worker("POST", "/internal/v1/generation-jobs/claim", Map.of(), null);
+        Res claimed = worker("POST", "/internal/v1/generation-jobs/claim", com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(), null);
         assertThat(claimed.status()).isEqualTo(200);
         assertThat(claimed.body().get("jobId")).isEqualTo(expectedJobId);
         Map<String, Object> upload = claimed.child("upload");

@@ -54,6 +54,7 @@ from .backend import (
     BackendRejected,
     BackendUnavailable,
     ClaimedJob,
+    GENERATION_MODES,
     LeaseLost,
 )
 from .config import WorkerConfig, mask_secret
@@ -283,17 +284,28 @@ class WorkerLoop:
         `max_jobs`/`max_polls` exist so tests (and one-shot operational runs)
         can bound the loop without faking the production path.
         """
-        self._provider.load()
-        if self._game_input is not None:
-            self._game_input.load()
-        LOGGER.info(
-            "worker ready: id=%s provider=%s backend=%s secret=%s",
-            self._config.worker_id,
-            self._provider.name,
-            self._config.backend_url,
-            mask_secret(self._config.worker_secret),
-        )
+        # Withdraw stale readiness before loading. A failed initialization never
+        # advertises a new capability or starts claiming paid generation work.
+        payload = {"protocolVersion": 3, "workerVersion": "vehicle-worker-v3",
+                   "provider": self._provider.name, "readyModes": []}
+        self._backend.readiness(payload)
+        try:
+            self._provider.load()
+            capabilities = getattr(self._provider, "vehicle_capabilities", {})
+            payload = {**payload, "readyModes": [mode for mode in GENERATION_MODES if capabilities.get(mode) is True]}
+            self._backend.readiness(payload)
+            if self._game_input is not None:
+                self._game_input.load()
+            LOGGER.info("worker initialized: id=%s provider=%s protocol=3 readyModes=%s",
+                        self._config.worker_id, self._provider.name, payload["readyModes"])
+            return self._poll_ready(max_jobs=max_jobs, max_polls=max_polls)
+        finally:
+            try:
+                self._backend.readiness({**payload, "readyModes": []})
+            except (BackendUnavailable, BackendRejected):
+                LOGGER.warning("readiness withdrawal unavailable; server freshness deadline remains active")
 
+    def _poll_ready(self, *, max_jobs: int | None = None, max_polls: int | None = None) -> int:
         processed = 0
         polls = 0
         backoff = self._config.poll_interval_seconds

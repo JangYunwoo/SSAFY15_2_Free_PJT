@@ -135,7 +135,7 @@ class VehicleImageJobApiTest {
         assertThat(jdbc.queryForObject("SELECT job_type || '/' || profile_code || '/' || status FROM generation_jobs WHERE id = ?::uuid",
                 String.class, jobId)).isEqualTo("PHOTO_STYLE_ANALYSIS/PHOTO_STYLE_ANALYSIS/QUEUED");
         assertThat(count("SELECT count(*) FROM vehicle_image_jobs WHERE id = ?::uuid", jobId)).as("예전 표에는 안 씀").isZero();
-        Res gpuClaim = new ApiClient(port).sendWithHeaders("POST", "/internal/v1/generation-jobs/claim", Map.of(),
+        Res gpuClaim = new ApiClient(port).sendWithHeaders("POST", "/internal/v1/generation-jobs/claim", com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(),
                 CustomizationFixtures.workerHeaders(null));
         assertThat(gpuClaim.body() == null ? null : gpuClaim.body().get("jobId")).isNotEqualTo(jobId);
         assertThat(claimToken(jobId)).isNotBlank();

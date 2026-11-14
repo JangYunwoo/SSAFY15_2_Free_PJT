@@ -52,4 +52,17 @@ class VehicleSeatTest {
         assertThat(VehicleAppearance.read(json.writeValueAsString(written.view()), json)).isEqualTo(written);
         assertThat(VehicleAppearance.read(raw.replace("\"yawDegrees\":0", "\"yawDegrees\":999"), json).seat()).isNull();
     }
+
+    @Test void explicitPublicFlagsKeepAnonymousAndDisabledAccessClosed() {
+        UUID player=UUID.randomUUID();
+        var seat=new VehicleSeatAccess(true,"");
+        org.springframework.test.util.ReflectionTestUtils.setField(seat,"publicEnabled",true);
+        assertThat(seat.allows(player)).isTrue();assertThat(seat.allows(null)).isFalse();
+        var disabled=new VehicleSeatAccess(false,"");org.springframework.test.util.ReflectionTestUtils.setField(disabled,"publicEnabled",true);
+        assertThat(disabled.allows(player)).isFalse();
+        var generation=new VehicleAiV2Access(new VehicleAiV2Properties(true,List.of(),true));
+        assertThat(generation.allows(player)).isTrue();assertThat(generation.allows(null)).isFalse();
+        var warnings=new VehicleQualityWarnings(json,true,"");org.springframework.test.util.ReflectionTestUtils.setField(warnings,"publicEnabled",true);
+        assertThat(warnings.allows(player)).isTrue();assertThat(warnings.allows(null)).isFalse();
+    }
 }

@@ -70,8 +70,7 @@ class SecurityHardeningTest {
         String fileId = uploadClean(owner);
         String stranger = api().newSession();
 
-        Res created = api().send("POST", "/api/v1/generation-jobs",
-                Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), stranger);
+        Res created = com.ssafy.seoulisland.support.GenerationFixtures.submit(api(), Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), stranger);
 
         assertThat(created.status()).isEqualTo(404);
     }
@@ -108,9 +107,9 @@ class SecurityHardeningTest {
     @Test
     @DisplayName("worker 자격 없이는 내부 API 에 닿을 수 없다")
     void worker_인증_없으면_401() {
-        assertThat(api().sendWithHeaders("POST", "/internal/v1/generation-jobs/claim", Map.of(), Map.of())
+        assertThat(api().sendWithHeaders("POST", "/internal/v1/generation-jobs/claim", com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(), Map.of())
                 .status()).isEqualTo(401);
-        assertThat(api().sendWithHeaders("POST", "/internal/v1/generation-jobs/claim", Map.of(),
+        assertThat(api().sendWithHeaders("POST", "/internal/v1/generation-jobs/claim", com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(),
                 Map.of("X-Worker-Id", "test-worker", "X-Worker-Secret", "wrong-secret")).status())
                 .isEqualTo(401);
     }
@@ -120,7 +119,7 @@ class SecurityHardeningTest {
     void 사용자_세션은_내부API_차단() {
         String session = api().newSession();
 
-        Res claimed = api().sendWithHeaders("POST", "/internal/v1/generation-jobs/claim", Map.of(),
+        Res claimed = api().sendWithHeaders("POST", "/internal/v1/generation-jobs/claim", com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(),
                 Map.of("Cookie", session));
 
         assertThat(claimed.status()).isEqualTo(401);
@@ -131,7 +130,7 @@ class SecurityHardeningTest {
     void 오류_형식_통일() {
         Res unauthenticated = api().send("GET", "/api/v1/me/assets", null, null);
         Res notFound = api().send("GET", "/api/v1/generation-jobs/" + UUID.randomUUID(), null, api().newSession());
-        Res badRequest = api().send("POST", "/api/v1/generation-jobs", Map.of("inputs", List.of()), api().newSession());
+        Res badRequest = com.ssafy.seoulisland.support.GenerationFixtures.submit(api(), Map.of("inputs", List.of()), api().newSession());
 
         for (Res response : List.of(unauthenticated, notFound, badRequest)) {
             assertThat(response.body())
@@ -175,8 +174,7 @@ class SecurityHardeningTest {
 
     private String queueJob(String session) {
         String fileId = uploadClean(session);
-        Res created = api().send("POST", "/api/v1/generation-jobs",
-                Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), session);
+        Res created = com.ssafy.seoulisland.support.GenerationFixtures.submit(api(), Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), session);
         return (String) created.body().get("jobId");
     }
 

@@ -101,7 +101,7 @@ class WorkerApiTest {
     @Test
     @DisplayName("worker 자격 없이는 내부 API 에 닿을 수 없다")
     void 자격_없으면_401() {
-        Res noHeaders = api().send("POST", "/internal/v1/generation-jobs/claim", Map.of(), null);
+        Res noHeaders = api().send("POST", "/internal/v1/generation-jobs/claim", com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(), null);
 
         assertThat(noHeaders.status()).isEqualTo(401);
         assertThat(noHeaders.code()).isEqualTo("AUTH_REQUIRED");
@@ -110,7 +110,7 @@ class WorkerApiTest {
     @Test
     @DisplayName("비밀값이 틀리면 거부한다")
     void 잘못된_비밀값은_401() {
-        Res wrong = worker("POST", "/internal/v1/generation-jobs/claim", Map.of(),
+        Res wrong = worker("POST", "/internal/v1/generation-jobs/claim", com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(),
                 WORKER_ID, "wrong-secret", null);
 
         assertThat(wrong.status()).isEqualTo(401);
@@ -121,7 +121,7 @@ class WorkerApiTest {
     void 사용자_세션은_401() {
         String session = api().newSession();
 
-        Res asUser = api().send("POST", "/internal/v1/generation-jobs/claim", Map.of(), session);
+        Res asUser = api().send("POST", "/internal/v1/generation-jobs/claim", com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(), session);
 
         assertThat(asUser.status()).isEqualTo(401);
     }
@@ -621,7 +621,7 @@ class WorkerApiTest {
     }
 
     private Res claim() {
-        return worker("POST", "/internal/v1/generation-jobs/claim", Map.of(),
+        return worker("POST", "/internal/v1/generation-jobs/claim", com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(),
                 WORKER_ID, WORKER_SECRET, null);
     }
 
@@ -715,8 +715,7 @@ class WorkerApiTest {
         String fileId = (String) presign.body().get("fileId");
         api().send("POST", "/api/v1/uploads/" + fileId + "/finalize", null, session);
 
-        Res created = api().send("POST", "/api/v1/generation-jobs",
-                Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), session);
+        Res created = com.ssafy.seoulisland.support.GenerationFixtures.submit(api(), Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), session);
         if (created.status() != 202) {
             throw new IllegalStateException("작업 생성 실패: " + created.body());
         }

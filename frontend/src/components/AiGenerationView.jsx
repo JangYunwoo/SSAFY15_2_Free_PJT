@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import VehiclePreview from './VehiclePreview.jsx';
 import WheelChoicePanel from './WheelChoicePanel.jsx';
-import { AI_RULES, cancelView, failureView, progressNotes, progressView, refundRule, resultView } from '../vehicle/generationUx.js';
+import { AI_RULES, GAME_AI_RULES,cancelView, failureView, progressNotes, progressView, refundRule, resultView } from '../vehicle/generationUx.js';
 import { useI18n } from '../i18n.js';
 import { durationText, shownMessage } from './creatorText.js';
 import { AiModeBadge, AiPhotoTips } from './AiModePicker.jsx';
@@ -19,6 +19,7 @@ export function AiConfirm({ preview, sidePreview, cost, seconds, coins, busy, mo
   const { t, formatNumber } = useI18n();
   const short = cost > 0 && coins < cost;
   const photo = isPhotoMode(mode);
+  const rules = mode==='GAME_DESIGN' ? GAME_AI_RULES : AI_RULES;
   return (
     <div className="ai-confirm" role="group" aria-labelledby="ai-confirm-title">
       <h3 id="ai-confirm-title">{photo ? t('aiModePhotoConfirmTitle') : t('aiGenConfirmTitle')}</h3>
@@ -34,8 +35,8 @@ export function AiConfirm({ preview, sidePreview, cost, seconds, coins, busy, mo
           {photo ? <AiPhotoTips /> : <>
             <p className="garage-note">{t('aiGenFormats', { formats: AI_RULES.formats })}</p>
             <div className="ai-tips">
-              <div><b>{t('aiGenGoodTitle')}</b><ul>{AI_RULES.good.map((t) => <li key={t}>{t}</li>)}</ul></div>
-              <div><b>{t('aiGenAvoidTitle')}</b><ul>{AI_RULES.avoid.map((t) => <li key={t}>{t}</li>)}</ul></div>
+              <div><b>{t('aiGenGoodTitle')}</b><ul>{rules.good.map((text) => <li key={text}>{text}</li>)}</ul></div>
+              <div><b>{t('aiGenAvoidTitle')}</b><ul>{rules.avoid.map((text) => <li key={text}>{text}</li>)}</ul></div>
             </div>
           </>}
           {short && <p className="garage-note" role="alert">{t('aiGenShort', { amount: formatNumber(cost - coins) })}</p>}

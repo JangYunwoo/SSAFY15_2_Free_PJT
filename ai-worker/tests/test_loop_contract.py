@@ -145,6 +145,10 @@ class StubHandler(BaseHTTPRequestHandler):
         self.state.record(Call("POST", self.path, self._headers(), body))
         path = self.path.split("?")[0]
 
+        if path.endswith("/generation-jobs/readiness"):
+            self._send(204)
+            return
+
         if path.endswith("/generation-jobs/claim"):
             with self.state.lock:
                 job = self.state.jobs.pop(0) if self.state.jobs else None
@@ -318,9 +322,11 @@ class HappyPathTests(LoopContractCase):
     def test_call_sequence_is_claim_then_heartbeats_then_complete(self):
         internal = [call.path.split("/internal/v1")[1] for call in self.state.calls
                     if call.path.startswith("/internal/v1")]
-        self.assertTrue(internal[0].endswith("/claim"), internal)
-        self.assertTrue(internal[-1].endswith("/complete"), internal)
-        self.assertTrue(all("/heartbeat" in path for path in internal[1:-1]), internal)
+        self.assertEqual(internal[:2],["/generation-jobs/readiness"]*2)
+        self.assertTrue(internal[2].endswith("/claim"), internal)
+        self.assertTrue(internal[-2].endswith("/complete"), internal)
+        self.assertEqual(internal[-1],"/generation-jobs/readiness")
+        self.assertTrue(all("/heartbeat" in path for path in internal[3:-2]), internal)
         self.assertEqual(self.failures(), [])
 
     def test_every_stage_is_reported_with_non_decreasing_progress(self):
@@ -342,10 +348,12 @@ class HappyPathTests(LoopContractCase):
         for call in internal:
             self.assertEqual(call.headers.get("x-worker-id"), "worker-test")
             self.assertEqual(call.headers.get("x-worker-secret"), WORKER_SECRET)
-        claim = internal[0]
+        claim = internal[2]
         self.assertIsNone(claim.headers.get("x-lease-token"))
-        for call in internal[1:]:
-            self.assertEqual(call.headers.get("x-lease-token"), LEASE_TOKEN)
+        for call in internal:
+            if call.path.endswith('/readiness') or call.path.endswith('/claim'):
+                self.assertIsNone(call.headers.get("x-lease-token"))
+            else:self.assertEqual(call.headers.get("x-lease-token"), LEASE_TOKEN)
 
     def test_two_presigned_puts_with_the_required_headers(self):
         puts = self.puts()
@@ -409,7 +417,9 @@ class HappyPathTests(LoopContractCase):
 class IdleTests(LoopContractCase):
     def test_204_means_idle_and_nothing_else_is_called(self):
         self.run_worker(max_jobs=None, max_polls=3)
-        self.assertEqual(self.state.paths(), ["/internal/v1/generation-jobs/claim"] * 3)
+        ready="/internal/v1/generation-jobs/readiness"
+        self.assertEqual(self.state.paths(), [ready,ready]+["/internal/v1/generation-jobs/claim"] * 3+[ready])
+        self.assertEqual([call.body["readyModes"] for call in self.state.calls if call.path==ready],[[],[],[]]) # fake provider never advertises real model readiness
 
 
 class AbandonTests(LoopContractCase):

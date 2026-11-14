@@ -26,6 +26,8 @@ export function normalizeOptions(raw) {
       estimatedSeconds: Number.isFinite(secs) && secs > 0 ? secs : null,
       // AI 자동차 2단계 베타 (게임 디자인 · 실사). 구버전 응답이면 꺼짐
       v2: normalizeV2(ai.v2),
+      modeAvailability: Object.fromEntries(['LEGACY','GAME_DESIGN','REALISTIC_PHOTO'].map(mode=>[mode,ai.modeAvailability?.[mode]===true || (mode==='LEGACY' && !ai.modeAvailability && ai.available===true)])),
+      unavailableReason: typeof ai.unavailableReason==='string' ? ai.unavailableReason : '지원하는 생성 서버가 준비되지 않았습니다.',
     },
   };
 }
@@ -80,7 +82,8 @@ export function aiCard(opts, coins) {
   const { available, costCoins, estimatedSeconds } = opts.ai;
   return {
     state: available ? 'ready' : 'offline',
-    disabled: !available,
+    disabled: !available && !opts.ai.v2?.enabled,
+    preparationOnly: !available && opts.ai.v2?.enabled===true,
     cost: costCoins,
     time: formatDuration(estimatedSeconds),
     // 냥이 모자라도 들어가서 그림은 준비할 수 있다. 접수할 때 서버가 다시 막는다
