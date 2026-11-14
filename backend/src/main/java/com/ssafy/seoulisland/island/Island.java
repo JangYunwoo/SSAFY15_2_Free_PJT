@@ -1857,6 +1857,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         app.put("r", card.appearanceRevision());
         app.put("p", card.primary());
         if (card.seat() != null) app.put("s", card.seat());
+        if (card.visual() != null) app.put("e", card.visual());
         if (card.wheels() != null && !VehicleAppearance.WHEELS_AUTO.equals(card.wheels())) {
             app.put("w", card.wheels());
         }
@@ -1876,13 +1877,18 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
 
     public synchronized void appearanceChanged(UUID vehicleAssetId, long revision, String primary, String wheels,
             com.ssafy.seoulisland.vehicle.VehicleSeat.Config seat) {
+        appearanceChanged(vehicleAssetId,revision,primary,wheels,seat,null);
+    }
+
+    public synchronized void appearanceChanged(UUID vehicleAssetId,long revision,String primary,String wheels,
+            com.ssafy.seoulisland.vehicle.VehicleSeat.Config seat,com.ssafy.seoulisland.vehicle.VehicleVisual.Config visual) {
         for (Resident r : List.copyOf(residents.values())) {
             IslandVehicles.Card card = r.vehicle;
             if (!r.joined || card == null || !card.assetId().equals(vehicleAssetId)
                     || revision <= card.appearanceRevision()) {
                 continue;
             }
-            r.vehicle = card.withSeatAppearance(revision, primary, wheels, seat);
+            r.vehicle = card.withFullAppearance(revision, primary, wheels, seat, visual);
             Map<String, Object> msg = new LinkedHashMap<>();
             msg.put("t", "vehicle-appearance");
             msg.put("residentId", r.id);

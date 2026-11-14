@@ -403,7 +403,7 @@ public class WorkerJobService {
             if (warnings != null) body.put("qualityWarnings", warnings);
         }
         // 서버가 파일에서 직접 확인한 외형 편집 능력. 저장할 때 vehicle_instances 로 그대로 옮긴다 (GLB 를 다시 열지 않음).
-        body.put("appearanceCapability", Map.of("schemaVersion", 1, "primaryPaint", report.primaryPaint()));
+        body.put("appearanceCapability", Map.of("schemaVersion", 1, "primaryPaint", report.primaryPaint(), "visual", report.visual()));
         body.put("reported", Map.of(
                 "polygonCount", request.polygonCount(),
                 "fileSizeBytes", request.fileSizeBytes(),

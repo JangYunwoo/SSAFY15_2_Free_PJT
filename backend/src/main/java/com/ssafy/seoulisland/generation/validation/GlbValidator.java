@@ -52,7 +52,11 @@ public class GlbValidator {
      *                     저장할 때 {@code vehicle_instances.appearance_capability_json} 으로 옮겨진다.
      */
     public record Report(boolean passed, List<String> failures, List<String> checked,
-            Measured measured, String primaryPaint) {
+            Measured measured, String primaryPaint, com.ssafy.seoulisland.vehicle.VehicleVisual.Capability visual) {
+
+        public Report(boolean passed, List<String> failures, List<String> checked, Measured measured, String primaryPaint) {
+            this(passed,failures,checked,measured,primaryPaint,com.ssafy.seoulisland.vehicle.VehicleVisual.Capability.NONE);
+        }
 
         public Report(boolean passed, List<String> failures, List<String> checked, Measured measured) {
             this(passed, failures, checked, measured, PRIMARY_PAINT_UNSUPPORTED);
@@ -106,8 +110,14 @@ public class GlbValidator {
         checkTextures(document, limits, failures, checked);
         checkGeometry(measured, reported, limits, failures, checked);
         String primaryPaint = checkPaint(document, failures, checked);
-
-        return new Report(failures.isEmpty(), List.copyOf(failures), List.copyOf(checked), measured, primaryPaint);
+        checked.add("visualEditRoles");
+        var visual = com.ssafy.seoulisland.vehicle.VehicleVisual.Capability.NONE;
+        try {
+            visual = com.ssafy.seoulisland.vehicle.VehicleVisual.fromGlb(document.json());
+            if (PRIMARY_PAINT_UNSUPPORTED.equals(primaryPaint) && !visual.bodyMaterials().isEmpty())
+                primaryPaint = com.ssafy.seoulisland.vehicle.VehicleVisual.MATERIAL_ROLE;
+        } catch (RuntimeException e) { failures.add("명시된 외형 편집 metadata가 올바르지 않습니다."); }
+        return new Report(failures.isEmpty(), List.copyOf(failures), List.copyOf(checked), measured, primaryPaint, visual);
     }
 
     // --- 7. 차체 도색 마스크 ------------------------------------------------

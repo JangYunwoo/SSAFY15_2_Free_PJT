@@ -47,7 +47,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>차는 실제 생성 → worker 완료(서버 GLB 검사) → 저장 → 활성 차량 지정 경로로 만든다.
  * 도색 능력은 그 검사 결과에서만 생긴다 — 테스트도 DB 에 능력을 직접 넣지 않는다 (막는 쪽 테스트만 예외).
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "app.vehicle-seat.chat-enabled=true")
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {"app.vehicle-seat.chat-enabled=true","app.vehicle-seat.appearance-enabled=true"})
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = {PostgresInitializer.class, S3MockInitializer.class})
 class VehicleAppearanceApiTest {
@@ -73,6 +73,65 @@ class VehicleAppearanceApiTest {
 
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
     com.ssafy.seoulisland.vehicle.VehicleQualityWarnings quality;
+
+    @Autowired com.ssafy.seoulisland.vehicle.VehicleAppearanceService appearanceService;
+
+    private Member visualMember(String mode) throws Exception {
+        Member m=memberWithVehicle(java.nio.file.Files.readAllBytes(java.nio.file.Path.of("../frontend/tests/fixtures/vehicle-explicit-parts.glb")));
+        jdbc.update("UPDATE generation_jobs SET generation_mode=? WHERE id=(SELECT generation_job_id FROM generated_assets WHERE owned_asset_id=?::uuid)",mode,m.assetId());
+        org.mockito.Mockito.when(seatAccess.allows(UUID.fromString(m.id()))).thenReturn(true);
+        return m;
+    }
+    private Map<String,Object> visualAppearance() {
+        return Map.of("schemaVersion",1,"paint",Map.of("primary","#FF0000"),"seat",seat(),
+            "visual",Map.of("schemaVersion",1,"wheelScale",1.2,"hiddenParts",List.of("roof-antenna")));
+    }
+    private Res putFull(Member actor,String target,long revision,Map<String,Object> appearance) {
+        Map<String,Object> body=new HashMap<>();body.put("expectedRevision",revision);body.put("seat",appearance.get("seat"));body.put("appearance",appearance);
+        return api().send("PUT","/api/v1/me/vehicles/"+target+"/seat",body,actor.session());
+    }
+    @Test void explicitVisualGlbSaveReadReconnectOwnershipConflictAndLegacyClientPreservation() throws Exception {
+        for(String mode:List.of("GAME_DESIGN","REALISTIC_PHOTO")) {
+            Member a=visualMember(mode), b=member();
+            var before=api().send("GET","/api/v1/me/vehicles/"+a.assetId()+"/seat",null,a.session());
+            assertThat(before.body().get("appearanceEnabled")).isEqualTo(true);
+            assertThat(before.child("appearanceCapability").get("primaryPaint")).isEqualTo("material-role-v1");
+            assertThat(putFull(b,a.assetId(),0,visualAppearance()).status()).isEqualTo(404);
+            assertThat(revision(a.assetId())).isZero();
+            var saved=putFull(a,a.assetId(),0,visualAppearance());assertThat(saved.status()).as("%s",saved.body()).isEqualTo(200);
+            assertThat(saved.child("appearance").get("visual")).isEqualTo(visualAppearance().get("visual"));
+            assertThat(putFull(a,a.assetId(),0,visualAppearance()).code()).isEqualTo("APPEARANCE_REVISION_CONFLICT");
+            String again=login(a.loginId());
+            var read=api().send("GET","/api/v1/me/vehicles/"+a.assetId()+"/seat",null,again);
+            assertThat(read.child("appearance")).isEqualTo(saved.child("appearance"));
+            assertThat(putSeat(a,a.assetId(),1,null).child("appearance").get("visual")).isEqualTo(saved.child("appearance").get("visual"));
+            assertThat(put(a,a.assetId(),2,"#0000FF").child("appearance").get("visual")).isEqualTo(saved.child("appearance").get("visual"));
+        }
+    }
+    @Test void fullEditIsFreeStrictBoundedAndIndependentFlagKeepsSeatUsable() throws Exception {
+        Member a=visualMember("GAME_DESIGN");long coins=coins(a.id()), ledger=count("SELECT count(*) FROM coin_transactions WHERE player_id=?::uuid",a.id());
+        var bad=new HashMap<>(visualAppearance());bad.put("visual",Map.of("schemaVersion",1,"wheelScale",2,"hiddenParts",List.of()));
+        assertThat(putFull(a,a.assetId(),0,bad).status()).isEqualTo(400);
+        bad.put("visual",Map.of("schemaVersion",1,"wheelScale",1,"hiddenParts",List.of("invented-part")));
+        assertThat(putFull(a,a.assetId(),0,bad).code()).isEqualTo("APPEARANCE_NOT_SUPPORTED");
+        bad.put("unknown","x".repeat(9000));assertThat(putFull(a,a.assetId(),0,bad).status()).isEqualTo(400);
+        org.springframework.test.util.ReflectionTestUtils.setField(appearanceService,"appearanceEnabled",false);
+        try {
+            assertThat(putFull(a,a.assetId(),0,visualAppearance()).code()).isEqualTo("APPEARANCE_NOT_SUPPORTED");
+            assertThat(putSeat(a,a.assetId(),0,seat()).status()).isEqualTo(200);
+        } finally { org.springframework.test.util.ReflectionTestUtils.setField(appearanceService,"appearanceEnabled",true); }
+        assertThat(putFull(a,a.assetId(),1,visualAppearance()).status()).isEqualTo(200);
+        assertThat(coins(a.id())).isEqualTo(coins);assertThat(count("SELECT count(*) FROM coin_transactions WHERE player_id=?::uuid",a.id())).isEqualTo(ledger);
+    }
+    @Test void fullVisualEditsBroadcastAndLateJoinReplaysOnlyOwnedInstance() throws Exception {
+        Member a=visualMember("REALISTIC_PHOTO");Client driver=open(a.session());driver.send(hello(a.assetId()));String aid=driver.await("welcome").path("you").asText();
+        Client watcher=open(member().session());watcher.send(hello(null));watcher.await("welcome");
+        assertThat(putFull(a,a.assetId(),0,visualAppearance()).status()).isEqualTo(200);
+        var changed=watcher.await("vehicle-appearance");assertThat(changed.path("app").path("e").path("wheelScale").asDouble()).isEqualTo(1.2);
+        assertThat(changed.path("app").path("e").path("hiddenParts").path(0).asText()).isEqualTo("roof-antenna");
+        Client late=open(member().session());late.send(hello(null));
+        assertThat(find(late.await("welcome").path("players"),aid).path("v").path("app").path("e")).isEqualTo(changed.path("app").path("e"));
+    }
 
     @Test void qualityReportSurvivesGenerationSaveReadAndFlagOffWithoutChangingSeatGate() {
         for(String mode:List.of("GAME_DESIGN","REALISTIC_PHOTO")) {

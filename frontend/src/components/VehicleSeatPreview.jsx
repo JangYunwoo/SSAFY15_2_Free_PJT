@@ -9,11 +9,12 @@ import { bodyTop, sizeOf, seatScale } from '../game/driverSeat.js';
 import { PERSON } from '../game/seoulMap.js';
 import { renderOffWorld } from '../game/toon.js';
 import { releaseRenderer } from '../game/webglGuard.js';
-import { applyVehicleAppearance, instantiateVehicleModel, disposeVehicleAppearance } from '../game/vehicleAppearance.js';
+import { applyVehicleAppearance, instantiateVehicleModel, disposeVehicleAppearance,disposeVehicleSourceMaterials } from '../game/vehicleAppearance.js';
+import { surfaceVisible } from '../game/visualModel.js';
 
 export default function VehicleSeatPreview({ item, seat, look, pickMode, onPick, onReady }) {
-  const host = useRef(null), live = useRef({ seat, pickMode, onPick, onReady });
-  live.current = { seat, pickMode, onPick, onReady };
+  const host = useRef(null), live = useRef({ seat, pickMode, onPick, onReady,appearance:item.appearance });
+  live.current = { seat, pickMode, onPick, onReady,appearance:item.appearance };
   const [error, setError] = useState('');
   useEffect(() => {
     const element = host.current;
@@ -43,7 +44,7 @@ export default function VehicleSeatPreview({ item, seat, look, pickMode, onPick,
     const marker = new THREE.Mesh(new THREE.SphereGeometry(.055, 12, 8), new THREE.MeshBasicMaterial({ color: '#ff3575', depthTest: false }));
     marker.renderOrder = 100; marker.visible = false; root.add(marker);
     const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
-    let body, source, disposed = false, raf, down;
+    let body, source, disposed = false, raf, down,appliedAppearance;
     const template = toTemplate(item);
     loadGlb(item.glbUrl).then(obj => {
       if (disposed) { dispose(obj); return; }
@@ -63,7 +64,7 @@ export default function VehicleSeatPreview({ item, seat, look, pickMode, onPick,
       const rect = renderer.domElement.getBoundingClientRect();
       mouse.set((e.clientX - rect.left) / rect.width * 2 - 1, -(e.clientY - rect.top) / rect.height * 2 + 1);
       ray.setFromCamera(mouse, camera);
-      const hit = ray.intersectObject(body, true)[0];
+      const hit = ray.intersectObject(body, true).find(hit=>surfaceVisible(hit.object,body));
       if (hit) live.current.onPick(seatFromPoint(body, hit.point, live.current.seat));
       down = null;
     };
@@ -73,6 +74,7 @@ export default function VehicleSeatPreview({ item, seat, look, pickMode, onPick,
       if (disposed) return;
       controls.enableRotate = !live.current.pickMode; controls.enablePan = !live.current.pickMode; controls.update();
       if (body) {
+        if(appliedAppearance!==live.current.appearance) { applyVehicleAppearance(body,live.current.appearance); appliedAppearance=live.current.appearance; }
         avatar.seatPose(1, true); avatar.root.visible = true;
         const value = readSeat(live.current.seat);
         if (!applySeat(avatar, { body, root }, value, { hip: size.hip, height: size.top })) {
@@ -91,7 +93,10 @@ export default function VehicleSeatPreview({ item, seat, look, pickMode, onPick,
       // Avatar, toon materials and template wheels use global caches; never dispose them here.
       avatar.dispose();
       disposeVehicleAppearance(body);
-      if (source) { const geometries = new Set(); source.traverse(o => { if (o.geometry) geometries.add(o.geometry); }); geometries.forEach(g => g.dispose()); }
+      if (source) {
+        const geometries = new Set();source.traverse(o=>{if(o.geometry)geometries.add(o.geometry);});
+        geometries.forEach(g=>g.dispose());disposeVehicleSourceMaterials(source);
+      }
       marker.geometry.dispose(); marker.material.dispose();
       releaseRenderer(renderer);
     };

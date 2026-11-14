@@ -43,25 +43,33 @@ public class VehicleSeatController {
 
     @PostMapping(value="/{id}/seat/interpret", consumes="application/json")
     public Map<String,Object> interpret(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id, jakarta.servlet.http.HttpServletRequest request) throws java.io.IOException {
+        return chat.interpret(me.playerId(), id, readBody(request));
+    }
+
+    private JsonNode readBody(jakarta.servlet.http.HttpServletRequest request) throws java.io.IOException {
         byte[] bytes = request.getInputStream().readNBytes(8193);
         if (bytes.length > 8192) throw VehicleSeatCommand.invalid();
         JsonNode body;
         try { body=json.reader().with(tools.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readTree(bytes); }
         catch(RuntimeException e) { throw VehicleSeatCommand.invalid(); }
-        return chat.interpret(me.playerId(), id, body);
+        return body;
     }
 
     @GetMapping("/{id}/seat")
     public Map<String, Object> read(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
         var state = service.readSeat(me.playerId(), id);
+        return view(me.playerId(),id,state);
+    }
+
+    private Map<String,Object> view(UUID player,UUID id,VehicleAppearanceService.AppearanceState state) {
         return Map.of("vehicleAssetId", id, "appearanceRevision", state.appearanceRevision(),
-                "appearance", state.appearance().view(), "chatEnabled", chat.enabled(), "qualityEnabled", quality.allows(me.playerId()));
+                "appearance", state.appearance().view(), "chatEnabled", chat.enabled(), "qualityEnabled", quality.allows(player),
+                "appearanceEnabled",service.appearanceEnabled(),"appearanceCapability",service.editCapability(player,id).view());
     }
 
     @PutMapping("/{id}/seat")
-    public Map<String, Object> save(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id, @RequestBody JsonNode body) {
-        var state = service.saveSeat(me.playerId(), id, body);
-        return Map.of("vehicleAssetId", id, "appearanceRevision", state.appearanceRevision(),
-                "appearance", state.appearance().view(), "chatEnabled", chat.enabled(), "qualityEnabled", quality.allows(me.playerId()));
+    public Map<String, Object> save(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id, jakarta.servlet.http.HttpServletRequest request) throws java.io.IOException {
+        var state = service.saveSeat(me.playerId(), id, readBody(request));
+        return view(me.playerId(),id,state);
     }
 }

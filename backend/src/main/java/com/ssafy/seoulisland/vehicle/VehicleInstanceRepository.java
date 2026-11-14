@@ -38,7 +38,7 @@ public interface VehicleInstanceRepository extends JpaRepository<VehicleInstance
                AND oa.owner_player_id = :playerId
                AND oa.asset_type = 'VEHICLE'
                AND oa.lifecycle_status = 'ACTIVE'
-               AND (NOT :paints OR vi.appearance_capability_json ->> 'primaryPaint' = 'vertex-weight-v1')
+               AND (NOT :paints OR vi.appearance_capability_json ->> 'primaryPaint' IN ('vertex-weight-v1','material-role-v1'))
                AND vi.appearance_revision = :expectedRevision
             """, nativeQuery = true)
     int compareAndSetAppearance(@Param("assetId") UUID assetId, @Param("playerId") UUID playerId,

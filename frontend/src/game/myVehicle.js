@@ -1,4 +1,5 @@
 import { readSeat } from './seatEdit.js';
+import { editRole } from './visualModel.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DEFAULT_TEMPLATE, DEFAULT_LOOK, makeBody, makeWheel } from './car.js';
@@ -97,10 +98,13 @@ export function toonify(obj) {
       return;
     }
     softenVertexColors(o.geometry);
-    const conv = (m) => toonMat({
+    const conv = (m) => { const result = toonMat({
       color: m.color ?? '#ffffff', map: m.map ?? null, vertexColors: !!o.geometry.attributes.color,
       transparent: m.transparent, opacity: m.opacity, side: THREE.DoubleSide,
     });
+      if (!editRole(m,'body')) return result;
+      const copy=result.clone(); copy.userData={...m.userData,seoulislandOwnedSourceMaterial:true}; return copy;
+    };
     o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
   });
   return obj;
