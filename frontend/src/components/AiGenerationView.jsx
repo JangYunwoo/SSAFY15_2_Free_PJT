@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import VehiclePreview from './VehiclePreview.jsx';
 import WheelChoicePanel from './WheelChoicePanel.jsx';
-import { AI_RULES, cancelView, failureView, progressNotes, progressView, refundRule, resultView } from '../vehicle/generationUx.js';
+import { AI_RULES, GAME_AI_RULES,cancelView, failureView, progressNotes, progressView, refundRule, resultView } from '../vehicle/generationUx.js';
 import { useI18n } from '../i18n.js';
 import { durationText, shownMessage } from './creatorText.js';
 import { AiModeBadge, AiPhotoTips } from './AiModePicker.jsx';
@@ -15,10 +15,11 @@ import { VehicleQualitySummary } from './VehicleQualityPanel.jsx';
 // ============================================================
 
 /** 만들기 전 확인: 그림 · 비용 · 예상 시간 · 지원 형식 · 권장/피할 그림 · 환불 규칙. mode: 베타 만들기 방식 (없으면 예전 화면 그대로) */
-export function AiConfirm({ preview, sidePreview, cost, seconds, coins, busy, mode, onCancel, onConfirm }) {
+export function AiConfirm({ preview, sidePreview, cost, seconds, coins, busy, mode, onCancel, onConfirm, children, confirmDisabled = false }) {
   const { t, formatNumber } = useI18n();
   const short = cost > 0 && coins < cost;
   const photo = isPhotoMode(mode);
+  const rules = mode==='GAME_DESIGN' ? GAME_AI_RULES : AI_RULES;
   return (
     <div className="ai-confirm" role="group" aria-labelledby="ai-confirm-title">
       <h3 id="ai-confirm-title">{photo ? t('aiModePhotoConfirmTitle') : t('aiGenConfirmTitle')}</h3>
@@ -34,16 +35,17 @@ export function AiConfirm({ preview, sidePreview, cost, seconds, coins, busy, mo
           {photo ? <AiPhotoTips /> : <>
             <p className="garage-note">{t('aiGenFormats', { formats: AI_RULES.formats })}</p>
             <div className="ai-tips">
-              <div><b>{t('aiGenGoodTitle')}</b><ul>{AI_RULES.good.map((t) => <li key={t}>{t}</li>)}</ul></div>
-              <div><b>{t('aiGenAvoidTitle')}</b><ul>{AI_RULES.avoid.map((t) => <li key={t}>{t}</li>)}</ul></div>
+              <div><b>{t('aiGenGoodTitle')}</b><ul>{rules.good.map((text) => <li key={text}>{text}</li>)}</ul></div>
+              <div><b>{t('aiGenAvoidTitle')}</b><ul>{rules.avoid.map((text) => <li key={text}>{text}</li>)}</ul></div>
             </div>
           </>}
           {short && <p className="garage-note" role="alert">{t('aiGenShort', { amount: formatNumber(cost - coins) })}</p>}
         </div>
       </div>
+      {children}
       <div className="garage-actions">
         <button type="button" className="btn" onClick={onCancel}>{t('aiGenFix')}</button>
-        <button type="button" className="btn green big" disabled={busy || short || !preview} onClick={onConfirm}>
+        <button type="button" className="btn green big" disabled={busy || short || !preview || confirmDisabled} onClick={onConfirm}>
           {busy ? t('aiGenSending') : cost > 0 ? t('aiGenMakeCost', { amount: formatNumber(cost) }) : t('aiGenMake')}
         </button>
       </div>
@@ -129,6 +131,7 @@ export function AiResult({ job, localOriginal, phase, note, onRemake, onSave, on
         </figure>
       </div>
       {r.templateNote && <p className="garage-note" role="status">ℹ️ {r.templateNote}</p>}
+      {r.photoNote && <p className="garage-note" role="status">{r.photoNote}</p>}
       {job?.artifact?.validationReport?.qualityWarnings && <VehicleQualitySummary report={job.artifact.validationReport.qualityWarnings} />}
       {r.size && <p className="garage-size">{t('aiGenSize', { length: fmt(r.size.length), width: fmt(r.size.width), height: fmt(r.size.height) })}</p>}
       <WheelChoicePanel resolved={resolved} value={wheel} disabled={phase !== 'ready'} onChange={setWheel} />

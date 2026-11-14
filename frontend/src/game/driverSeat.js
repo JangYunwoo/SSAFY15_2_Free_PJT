@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { originalVisualTop } from './visualModel.js';
 
 // ============================================================
 //  차에 탄 캐릭터 크기 · 높이 (운전석 · 조수석에 앉아 얼굴이 보이게)
@@ -20,6 +21,8 @@ const hips = new WeakMap();
 /** 차 몸통 꼭대기: 차 root 바닥에서 위로 (월드 단위). 몸통마다 한 번만 잰다 */
 export function bodyTop(body) {
   if (!body) return 0;
+  const original=originalVisualTop(body);
+  if(Number.isFinite(original)) return original*(body.parent?.getWorldScale(new THREE.Vector3()).y ?? 1);
   if (!tops.has(body)) {
     const root = body.parent;
     root?.updateMatrixWorld(true);

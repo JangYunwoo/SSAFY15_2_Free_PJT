@@ -212,6 +212,7 @@ class BackendClient:
         self._config = config
         self._sleep = sleep
         self._lease_token: str | None = None
+        self._readiness: dict[str, Any] = {}
         self._open = opener or (
             lambda request, timeout: urllib.request.urlopen(request, timeout=timeout)
         )
@@ -306,7 +307,7 @@ class BackendClient:
     def claim(self) -> ClaimedJob | None:
         """Take the next queued job, or `None` when the queue is empty (204)."""
         self._lease_token = None
-        status, payload = self._post("/generation-jobs/claim", {}, with_lease=False)
+        status, payload = self._post("/generation-jobs/claim", self._readiness, with_lease=False)
         if status == 204 or not payload:
             return None
         job = ClaimedJob.from_json(payload)
@@ -322,6 +323,10 @@ class BackendClient:
             mask_secret(job.lease_token),
         )
         return job
+
+    def readiness(self, payload: dict[str, Any]) -> None:
+        self._readiness = dict(payload)
+        self._post("/generation-jobs/readiness", self._readiness, with_lease=False)
 
     def heartbeat(self, job_id: str, status: str, percent: int) -> dict[str, Any]:
         """Renew the lease and learn whether the user asked to cancel."""

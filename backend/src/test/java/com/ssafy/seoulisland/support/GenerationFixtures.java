@@ -32,6 +32,23 @@ public final class GenerationFixtures {
         this.jdbc = jdbc;
     }
 
+    /** Explicit initialized-worker fixture through the authenticated protocol.
+     * Never used by readiness/absence tests, which use plain ApiClient requests. */
+    public static Map<String,Object> workerReadyBody() {
+        return Map.of("protocolVersion",3,"workerVersion","fixture-protocol-v3","provider","hunyuan",
+            "readyModes",List.of("LEGACY","GAME_DESIGN","REALISTIC_PHOTO"));
+    }
+    public static void ready(ApiClient api) {
+        Res response=api.sendWithHeaders("POST","/internal/v1/generation-jobs/readiness",workerReadyBody(),workerHeaders(null));
+        if(response.status()!=204) throw new IllegalStateException("worker readiness fixture failed: "+response.status());
+    }
+    public static Res submit(ApiClient api,Object body,String session) {
+        ready(api);return api.send("POST","/api/v1/generation-jobs",body,session);
+    }
+    public static Res submitHeaders(ApiClient api,Object body,Map<String,String> headers) {
+        ready(api);return api.sendWithHeaders("POST","/api/v1/generation-jobs",body,headers);
+    }
+
     /** 업로드를 마치고 QUEUED 작업을 만든다. */
     @SuppressWarnings("unchecked")
     public String queueJob(String session) {
@@ -44,7 +61,7 @@ public final class GenerationFixtures {
         String fileId = (String) presign.body().get("fileId");
         api.send("POST", "/api/v1/uploads/" + fileId + "/finalize", null, session);
 
-        Res created = api.send("POST", "/api/v1/generation-jobs",
+        Res created = submit(api,
                 Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), session);
         if (created.status() != 202) {
             throw new IllegalStateException("작업 생성 실패: " + created.body());
@@ -58,7 +75,7 @@ public final class GenerationFixtures {
         drainQueue();
         String jobId = queueJob(session);
         Res claimed = api.sendWithHeaders("POST", "/internal/v1/generation-jobs/claim",
-                Map.of(), workerHeaders(null));
+                workerReadyBody(), workerHeaders(null));
         Map<String, Object> model = (Map<String, Object>) claimed.child("upload").get("model");
         Map<String, Object> thumbnail = (Map<String, Object>) claimed.child("upload").get("thumbnail");
 

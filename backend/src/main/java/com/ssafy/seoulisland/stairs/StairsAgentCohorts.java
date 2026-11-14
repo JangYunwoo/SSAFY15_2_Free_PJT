@@ -26,10 +26,10 @@ public class StairsAgentCohorts {
     public record Invite(UUID requestId,List<UUID> agents){}
     public record Join(Long fencingToken,JsonNode look){}
     private ApiProblem fail(String code,String message){return new ApiProblem(409,code,message);}
-    private void enabled(){if(!enabled || !cohortEnabled)throw fail("INTERACTION_UNAVAILABLE","지금은 AI 주민을 초대할 수 없어요.");}
+    private void enabled(){if(!enabled || !cohortEnabled)throw fail("INTERACTION_UNAVAILABLE","지금은 친구를 초대할 수 없어요.");}
     private long token(UUID agent){
         var lease=leases.view(agent);
-        if(!accounts.isAgent(agent) || lease==null || !Boolean.TRUE.equals(lease.get("active")) || !roster.dutyOf(agent).onDuty())throw fail("STALE_LEASE","현재 실행기를 확인하지 못했어요.");
+        if(!accounts.isAgent(agent) || lease==null || !Boolean.TRUE.equals(lease.get("active")) || !roster.dutyOf(agent).onDuty())throw fail("STALE_LEASE","친구의 접속 상태를 확인하지 못했어요.");
         return ((Number)lease.get("token")).longValue();
     }
     private Island.ConversationResident resident(UUID id){return island.conversationResidents().stream().filter(r->r.playerId().equals(id)).findFirst().orElseThrow(()->fail("NOT_ON_ISLAND","섬 연결을 확인해 주세요."));}
@@ -39,7 +39,7 @@ public class StairsAgentCohorts {
         if(turns.relation(agent.playerId(),user.playerId(),false).tone().equals("none"))throw fail("CHAT_NOT_ALLOWED","함께할 수 없는 주민이에요.");
         var point=entrance();double x=((Number)point.get("x")).doubleValue(),z=((Number)point.get("z")).doubleValue();
         if(!place(user.place()) || !"world".equals(agent.place()) || Math.hypot(user.x()-x,user.z()-z)>20 || Math.hypot(user.x()-agent.x(),user.z()-agent.z())>12)
-            throw fail("AGENT_NOT_NEAR","63빌딩 앞의 가까운 AI 주민을 선택해 주세요.");
+            throw fail("AGENT_NOT_NEAR","63빌딩 앞의 가까운 친구를 선택해 주세요.");
         if(!island.conversationAllowed(user.playerId()) || !island.conversationAllowed(agent.playerId()))throw fail("CHAT_NOT_ALLOWED","지금은 함께할 수 없어요.");
         boolean busy=db.sql("SELECT EXISTS(SELECT 1 FROM agent_social_plans WHERE interaction->>'agentId'=? AND (status IN ('PROPOSED','ACCEPTED','MEETING','ACTIVE') OR (status IN ('FAILED','CANCELLED') AND interaction->>'stopped'='false')))").param(agent.playerId().toString()).query(Boolean.class).single();
         if(busy)throw fail("INTERACTION_BUSY","먼저 진행 중인 동행과 정리를 마쳐 주세요.");
@@ -59,7 +59,7 @@ public class StairsAgentCohorts {
         return out.stream().sorted(Comparator.comparing(x->x.get("playerId").toString())).toList();
     }
     public synchronized Map<String,Object> invite(UUID user,UUID roomId,Invite request){
-        enabled();if(request==null || request.requestId()==null || request.agents()==null || request.agents().size()!=3 || new HashSet<>(request.agents()).size()!=3 || request.agents().stream().anyMatch(Objects::isNull) || request.agents().contains(user) || accounts.isAgent(user))throw fail("STAIRS_INVALID_REQUEST","서로 다른 AI 주민 세 명을 선택해 주세요.");
+        enabled();if(request==null || request.requestId()==null || request.agents()==null || request.agents().size()!=3 || new HashSet<>(request.agents()).size()!=3 || request.agents().stream().anyMatch(Objects::isNull) || request.agents().contains(user) || accounts.isAgent(user))throw fail("STAIRS_INVALID_REQUEST","서로 다른 친구 세 명을 선택해 주세요.");
         var r=owned(user,roomId);var u=resident(user);Map<UUID,Long> fences=new LinkedHashMap<>();
         synchronized(r){
             if(r.cohort!=null){
@@ -82,14 +82,14 @@ public class StairsAgentCohorts {
     }
     void requireFence(StairsRelayMatch room,UUID agent,String supplied){
         Long expected=room.cohort==null?null:room.cohort.agents().get(agent);
-        if(expected==null)throw fail("NOT_INVITED","초대된 AI 주민만 참가할 수 있어요.");
+        if(expected==null)throw fail("NOT_INVITED","초대된 친구만 참가할 수 있어요.");
         long current;
-        try{current=token(agent);}catch(ApiProblem stale){room.cohortFailure="AI 주민 실행기가 종료됐어요";throw stale;}
-        if(current!=expected){room.cohortFailure="AI 주민 실행기가 바뀌었어요";throw fail("STALE_LEASE","현재 실행기의 경기가 아니에요.");}
-        if(!Long.toString(current).equals(supplied))throw fail("STALE_LEASE","현재 실행기의 입력이 아니에요.");
+        try{current=token(agent);}catch(ApiProblem stale){room.cohortFailure="초대한 친구의 연결이 끊겼어요";throw stale;}
+        if(current!=expected){room.cohortFailure="초대한 친구의 접속 상태가 바뀌었어요";throw fail("STALE_LEASE","현재 접속의 경기가 아니에요.");}
+        if(!Long.toString(current).equals(supplied))throw fail("STALE_LEASE","현재 접속의 입력이 아니에요.");
     }
     public List<Map<String,Object>> invitations(UUID agent,long fence){
-        if(!enabled || !cohortEnabled)return List.of();if(token(agent)!=fence)throw fail("STALE_LEASE","현재 실행기를 확인해 주세요.");
+        if(!enabled || !cohortEnabled)return List.of();if(token(agent)!=fence)throw fail("STALE_LEASE","친구의 접속 상태를 확인해 주세요.");
         var out=new ArrayList<Map<String,Object>>();
         for(var r:service.rooms.values())synchronized(r){
             if(r.cohort==null || !r.cohort.agents().containsKey(agent) || !r.phase.equals("waiting"))continue;
@@ -111,12 +111,12 @@ public class StairsAgentCohorts {
         return service.joinInvited(me,roomId,request.look());
     }
     public Map<String,Object> state(UUID agent,long fence){
-        if(token(agent)!=fence)throw fail("STALE_LEASE","현재 실행기를 확인해 주세요.");
+        if(token(agent)!=fence)throw fail("STALE_LEASE","친구의 접속 상태를 확인해 주세요.");
         Map<String,Object> out=new LinkedHashMap<>();out.put("room",service.me(agent));
         out.put("place",island.conversationResidents().stream().filter(r->r.playerId().equals(agent)).map(Island.ConversationResident::place).findFirst().orElse("offline"));return out;
     }
     public void leave(UUID agent,UUID room,Long fence){
-        if(fence==null || token(agent)!=fence)throw fail("STALE_LEASE","현재 실행기의 종료 요청이 아니에요.");
+        if(fence==null || token(agent)!=fence)throw fail("STALE_LEASE","현재 접속의 종료 요청이 아니에요.");
         service.leave(agent,room);
     }
 }

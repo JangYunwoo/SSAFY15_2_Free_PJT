@@ -17,6 +17,10 @@ export const AI_RULES = {
   good: ['자동차 한 대만 크게', '옆에서 본 모습', '밝은 곳 · 단순한 배경'],
   avoid: ['자동차가 두 대 이상', '흐리거나 어두운 사진', '자동차가 작거나 일부가 가려진 사진'],
 };
+export const GAME_AI_RULES = {
+  good: ['탈것 하나의 핵심 윤곽과 특징을 크게', '주요 색과 선이 구분되는 단순한 배경', '고양이 버스·물고기·로봇 등 원하는 형태'],
+  avoid: ['서로 다른 탈것을 한 입력으로 혼합', '핵심 형태가 잘리거나 보이지 않는 입력'],
+};
 export const refundRule = (cost) => (cost > 0
   ? `만들기를 누르면 ${cost.toLocaleString()} 냥을 먼저 써요. 제작에 실패하거나 취소하면 모두 돌려드려요.`
   : '지금은 무료로 만들 수 있어요.');
@@ -60,6 +64,11 @@ const INPUT_TEXT = {
   INPUT_DRAWING_EMPTY: '그림에서 자동차를 찾지 못했어요. 흰 바탕에 자동차 옆모습을 크게 그려 주세요.',
   INPUT_RESOLUTION_TOO_SMALL: '그림이 너무 작아요. 더 크게 그리거나 큰 사진을 올려 주세요.',
   INPUT_VIEW_MISMATCH: '정면과 옆면이 같은 자동차 같지 않거나 잘렸어요. 같은 차의 정면 · 옆면 전체가 보이게 다시 올려 주세요.',
+  INPUT_BACKGROUND_REMOVAL_FAILED: '사진 배경을 분리하지 못했어요. 배경과 차량이 구분되는 사진을 사용해 주세요.',
+  INPUT_PHOTO_SUBJECT_TOO_SMALL: '차량이 충분히 보이지 않아요. 더 크고 선명한 사진을 사용해 주세요.',
+  INPUT_PHOTO_EDGE_CONTACT: '피사체가 테두리에 걸려 전체 모습을 확인하기 어려워요. 여백을 두고 촬영해 주세요.',
+  INPUT_PHOTO_COLOR_UNAVAILABLE: '사진 색을 적용할 표면을 확인하지 못했어요. 다른 사진을 사용해 주세요.',
+  INPUT_COLOR_PROFILE_INVALID: '사진 색상 프로필을 읽지 못했어요. sRGB 사진으로 다시 저장해 주세요.',
 };
 const INPUT_PREFIX = 'INPUT_';
 // 같은 그림으로 다시 해도 같은 결과라 다른 그림을 권하는 실패 (만든 모양이 규격에 안 맞음)
@@ -108,6 +117,12 @@ export function resultView(job) {
     original: job?.inputs?.find((i) => i.viewRole === 'FRONT')?.previewUrl ?? job?.inputs?.[0]?.previewUrl ?? null,
     template,
     templateNote: template ? '안정적인 기본 차체에 그림을 적용했어요.' : '',
+    photoNote: job?.mode !== 'REALISTIC_PHOTO' ? ''
+      : g.materialMode === 'hunyuan-paint-albedo-v1'
+        ? '색상 texture 합성 경로입니다. 금속성·거칠기와 보이지 않는 면의 정확한 복원은 보장하지 않습니다.'
+        : g.materialMode === 'vertex-color-projection-v2'
+          ? '사진 색 투영 경로입니다. 별도 texture 합성이나 원본 재질 복원은 사용하지 않았습니다.'
+          : '이 사진 결과에 적용된 색·texture 처리 경로는 확인되지 않았습니다.',
     size: job?.artifact ? { length: job.artifact.lengthM, width: job.artifact.widthM, height: job.artifact.heightM } : null,
   };
 }

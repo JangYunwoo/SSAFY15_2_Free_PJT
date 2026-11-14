@@ -50,6 +50,40 @@ class VehicleSeatChatTest {
         assertThatThrownBy(()->new VehicleSeatChat(seats,brain,json,false,"qwen3:8b",12000).interpret(player,asset,body("request_off"))).isInstanceOf(ApiV1Exception.class);
     }
 
+    tools.jackson.databind.JsonNode visualBody(String id) {
+        var value=(tools.jackson.databind.node.ObjectNode)body(id);
+        value.set("appearance",json.readTree("{\"schemaVersion\":1,\"paint\":{\"primary\":null},\"visual\":{\"schemaVersion\":1,\"wheelScale\":1.2,\"hiddenParts\":[]}}"));
+        return value;
+    }
+    void allowVisual() {
+        when(seats.appearanceEnabled()).thenReturn(true);
+        when(seats.editCapability(player,asset)).thenReturn(new VehicleAppearance.Capability(VehicleVisual.MATERIAL_ROLE,
+            new VehicleVisual.Capability(List.of("main-body"),List.of("front-wheel"),Map.of("roof-antenna","지붕 안테나"))));
+    }
+    @Test void visualCommandsUseServerCapabilitiesAndCurrentDraftWithoutSaving() {
+        allowVisual();
+        for(String output:List.of("{\"type\":\"bodyColor\",\"value\":\"#FF0000\"}","{\"type\":\"bodyColor\",\"value\":null}",
+                "{\"type\":\"wheelScale\",\"value\":0.05,\"relative\":true}","{\"type\":\"partVisibility\",\"part\":\"roof-antenna\",\"visible\":false}","{\"type\":\"visualReset\"}")) {
+            answer(output);assertThat(service.interpret(player,asset,visualBody("request_"+UUID.randomUUID())).get("status")).isEqualTo("ok");
+        }
+        verify(seats,never()).saveSeat(any(),any(),any());
+        var messages=org.mockito.ArgumentCaptor.forClass(List.class);verify(brain,atLeastOnce()).seat(messages.capture(),anyMap(),any());
+        assertThat(((String[])messages.getValue().get(1))[1]).contains("roof-antenna","1.2","capabilities");
+    }
+    @Test void unsupportedIdsUnfiniteValuesAndUnavailableVisualFlagNeverExecuteOrPersist() {
+        allowVisual();
+        for(String output:List.of("{\"type\":\"wheelScale\",\"value\":1,\"relative\":true}","{\"type\":\"wheelScale\",\"value\":1e999,\"relative\":false}",
+                "{\"type\":\"partVisibility\",\"part\":\"invented\",\"visible\":false}","{\"type\":\"bodyColor\",\"value\":\"red\"}","{\"type\":\"bodyColor\",\"value\":\"#FF0000\",\"vehicleId\":\"other\"}")) {
+            answer(output);assertThatThrownBy(()->service.interpret(player,asset,visualBody("request_"+UUID.randomUUID()))).isInstanceOf(ApiV1Exception.class);
+        }
+        answer("{\"type\":\"bodyColor\",\"value\":\"#FF0000\"}");
+        when(seats.editCapability(player,asset)).thenReturn(VehicleAppearance.Capability.UNSUPPORTED);
+        assertThatThrownBy(()->service.interpret(player,asset,visualBody("request_unsupported"))).isInstanceOf(ApiV1Exception.class);
+        when(seats.appearanceEnabled()).thenReturn(false);
+        assertThatThrownBy(()->service.interpret(player,asset,visualBody("request_disabled"))).isInstanceOf(ApiV1Exception.class);
+        verify(seats,never()).saveSeat(any(),any(),any());
+    }
+
     @Test void concurrentRequestsCannotStartSecondModelCall() throws Exception {
         var entered=new java.util.concurrent.CountDownLatch(1);
         var release=new java.util.concurrent.CountDownLatch(1);

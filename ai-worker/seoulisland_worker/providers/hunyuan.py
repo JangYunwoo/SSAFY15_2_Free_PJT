@@ -66,6 +66,8 @@ class HunyuanProvider:
         self._device = "unknown"
         self._remove_background: Any = None
         self._heading: Any = None
+        self._photo_inputs: dict[str, Any] = {}
+        self._photo_texture: Any = None
 
     # ------------------------------------------------------------------ boot
 
@@ -136,14 +138,31 @@ class HunyuanProvider:
         self._remove_background = lambda image: remove(
             image, session=session, bgcolor=[255, 255, 255, 0]
         )
-        LOGGER.info("pipeline ready on %s", self._device)
+        if self._config.photo_texture_enabled:
+            from ..photo_texture import PhotoTexture
+            texture = PhotoTexture(self._config.photo_texture_path, self._config.low_vram)
+            try:
+                texture.load()
+                self._photo_texture = texture
+            except Exception:
+                # Separate capability: GAME_DESIGN/LEGACY remain usable.
+                LOGGER.warning("photo texture unavailable: initialization failed")
+        LOGGER.info("shape pipeline ready on %s", self._device)
+
+    @property
+    def vehicle_capabilities(self) -> dict[str, Any]:
+        ready = self._pipeline is not None and self._remove_background is not None
+        photo = ready and (self._photo_texture is not None if self._config.photo_texture_enabled else self._config.include_color)
+        return {"LEGACY": ready, "GAME_DESIGN": ready and self._config.include_color, "REALISTIC_PHOTO": photo,
+                "photoMaterial": ("hunyuan-paint-albedo-v1" if self._photo_texture else "unavailable") if self._config.photo_texture_enabled else "vertex-color-projection-v2",
+                "pbrReconstruction": False}
 
     @property
     def device(self) -> str:
         return self._device
 
     @staticmethod
-    def _cleanup(mesh: Any, max_faces: int) -> tuple[Any, dict[str, Any]]:
+    def _cleanup(mesh: Any, max_faces: int, *, preserve_components: bool = False) -> tuple[Any, dict[str, Any]]:
         """Drop floaters (keeping wheels), then upstream's sliver removal and decimation.
 
         Upstream's `FloaterRemover` deletes every component under 0.5 % of the
@@ -154,7 +173,10 @@ class HunyuanProvider:
 
         from ..vehicle_quality import remove_floaters
 
-        mesh, info = remove_floaters(mesh)
+        if preserve_components:
+            info = {"cleanupPolicy": "preserve-free-form-components"}
+        else:
+            mesh, info = remove_floaters(mesh)
         mesh = DegenerateFaceRemover()(mesh)
         if len(mesh.faces) > max_faces:
             mesh = FaceReducer()(mesh, max_facenum=max_faces)
@@ -162,7 +184,7 @@ class HunyuanProvider:
 
     # ----------------------------------------------------------------- views
 
-    def decode_views(self, views: "dict[str, Image]") -> "dict[str, Image]":
+    def decode_views(self, views: "dict[str, Image]", *, generation_mode: str = "LEGACY") -> "dict[str, Image]":
         """Map backend roles onto Hunyuan's names and cut out opaque photos.
 
         An image that already carries an alpha cut-out is passed through; a
@@ -170,13 +192,22 @@ class HunyuanProvider:
         reference server does (`server.py:72-87`).
         """
         self._heading = None
+        self._photo_inputs = {}
         images: dict[str, Image] = {}
         for role, image in views.items():
             key = ROLE_TO_HUNYUAN.get(role.upper())
             if key is None:
                 continue
             rgba = image.convert("RGBA")
-            if rgba.getchannel("A").getextrema()[0] == 255:
+            if generation_mode == "REALISTIC_PHOTO":
+                from ..photo_input import cutout
+                def remove_photo_background(source):
+                    if self._remove_background is None:
+                        raise ProviderError("background model is not ready")
+                    return self._remove_background(source)
+                rgba, diagnostic = cutout(rgba, remove_photo_background)
+                self._photo_inputs[role] = diagnostic
+            elif rgba.getchannel("A").getextrema()[0] == 255:
                 if self._remove_background is None:
                     raise ProviderError("provider.load() has not run")
                 rgba = self._remove_background(rgba.convert("RGB"))
@@ -190,6 +221,8 @@ class HunyuanProvider:
             # car the backend rejects. As the side view it invents the width.
             # In that view image-left becomes the front (+Z), so a drawing
             # whose nose points right is mirrored first (see `heading`).
+            if generation_mode in ("GAME_DESIGN", "REALISTIC_PHOTO"):
+                return {"left": images["front"]}
             drawing, self._heading = orient_drawing(images["front"])
             return {"left": drawing}
         # Preserve the model's preferred ordering for reproducibility.
@@ -202,9 +235,12 @@ class HunyuanProvider:
     ) -> GeneratedMesh:
         if self._pipeline is None:
             raise ProviderError("provider.load() has not run")
+        if params.generation_mode == "REALISTIC_PHOTO" and self._config.photo_texture_enabled and self._photo_texture is None:
+            from ..photo_texture import PhotoTextureNotReady
+            raise PhotoTextureNotReady("photo texture model initialization did not succeed")
         import torch
 
-        images = self.decode_views(views)
+        images = self.decode_views(views, generation_mode=params.generation_mode)
         started = time.time()
         try:
             mesh = self._pipeline(
@@ -232,7 +268,8 @@ class HunyuanProvider:
         # because the colour array is indexed by the final vertex set.
         raw_faces = int(len(mesh.faces))
         started = time.time()
-        mesh, floaters = self._cleanup(mesh, int(params.max_faces))
+        mesh, floaters = self._cleanup(mesh, int(params.max_faces),
+                                       preserve_components=params.generation_mode in ("GAME_DESIGN", "REALISTIC_PHOTO"))
         reduce_seconds = time.time() - started
 
         # A lone garage drawing: turn the mesh so the drawing faces the "left"
@@ -259,17 +296,40 @@ class HunyuanProvider:
             **params.as_metadata(),
             **(self._heading.as_metadata() if self._heading is not None else {}),
             **frame,
+            **({"photoInputs": self._photo_inputs, "headingPolicy": "image-left-is-positive-z", "headingVerified": False}
+               if params.generation_mode == "REALISTIC_PHOTO" else {}),
         }
+
+        if params.generation_mode == "REALISTIC_PHOTO" and self._photo_texture is not None:
+            started = time.time()
+            try:
+                # Shape supports multiple calibrated roles. Paint 2.0 uses one
+                # reference here; do not claim calibrated multiview texturing.
+                mesh = self._photo_texture.paint(mesh, next(iter(images.values())), checkpoint=params.checkpoint or (lambda: None))
+            except torch.cuda.OutOfMemoryError as error:
+                torch.cuda.empty_cache()
+                raise CapacityError("photo texture GPU memory exhausted") from error
+            from ..photo_texture import VERSION as TEXTURE_VERSION
+            metadata.update(materialMode=TEXTURE_VERSION, colorMode="uv-albedo-texture",
+                            textureModel="tencent/Hunyuan3D-2", textureModelVersion="hunyuan3d-paint-v2-0-turbo",
+                            textureSeconds=round(time.time()-started,3), textureReference="first-input",
+                            pbrReconstruction=False, unseenSurfaces="model-estimated",
+                            faceCount=int(len(mesh.faces)), vertexCount=int(len(mesh.vertices)))
+            return GeneratedMesh(mesh=mesh, metadata=metadata, body_source="model")
 
         colors = None
         if params.include_color:
             from ..photo_colors import project_colors
 
             started = time.time()
-            projection, fill = self._projection_views(images)
+            projection, fill = (images, None) if params.generation_mode == "REALISTIC_PHOTO" else self._projection_views(images)
             try:
-                colors, info = project_colors(mesh, projection, fill=fill)
+                colors, info = project_colors(mesh, projection, fill=fill,
+                                            strict_mask=params.generation_mode == "REALISTIC_PHOTO")
             except ValueError as error:
+                if params.generation_mode == "REALISTIC_PHOTO":
+                    from ..photo_input import PhotoInputError
+                    raise PhotoInputError("INPUT_PHOTO_COLOR_UNAVAILABLE", "사진에서 색을 확인할 표면을 찾지 못했습니다. 다른 사진을 사용해 주세요.") from error
                 # No surface was observed in any photograph. The loop paints
                 # the drawing's main colour instead and records why, so the
                 # car is never silently grey.
@@ -282,6 +342,9 @@ class HunyuanProvider:
                 metadata["colorViews"] = info["views"]
                 metadata["colorFill"] = "main-color" if fill is not None else "nearest"
                 metadata["colorSeconds"] = round(time.time() - started, 3)
+                if params.generation_mode == "REALISTIC_PHOTO":
+                    metadata.update(materialMode="vertex-color-projection-v2", pbrReconstruction=False,
+                                    unseenSurfaces="nearest-observed-estimate", mirroredViewInvented=False)
         else:
             metadata["colorMode"] = "disabled"
 

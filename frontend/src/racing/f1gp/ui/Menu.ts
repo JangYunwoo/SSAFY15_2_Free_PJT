@@ -104,7 +104,7 @@ const DEMAND_OF_TAG: Record<string, string> = {
  * never a made-up "fit score".
  */
 function circuitFit(car: CarDefinition, track: TrackEntry | undefined): { tone: 'good' | 'bad' | 'even'; text: string } {
-  if (car.cls !== 'formula') return { tone: 'even', text: `연습용 차량 · ${car.spec.top} km/h 제한 · 상대 AI도 같은 차로 달립니다` };
+  if (car.cls !== 'formula') return { tone: 'even', text: `연습용 차량 · ${car.spec.top} km/h 제한 · 친구들도 같은 차로 달립니다` };
   const info = track && CIRCUIT_INFO[track.id];
   if (!track || !info) return { tone: 'even', text: '서킷을 고르면 이 차와 맞는 이유를 보여드립니다' };
   const demands = [...new Set(info.tags.map((t) => DEMAND_OF_TAG[t]).filter(Boolean))].slice(0, 3);
@@ -220,7 +220,7 @@ export function showMenu(cars: CarDefinition[], tracks: TrackEntry[], initial: M
               <div class="race-group"><h3>모드</h3><div class="chip-row" data-group="mode"></div></div>
               <div class="race-group" data-group="ai-wrap"><h3>참가 대수</h3><div class="chip-row" data-group="ai"></div></div>
               <div class="race-group"><h3>난이도</h3><div class="chip-row" data-group="difficulty"></div></div>
-              <div class="race-group"><h3>AI 실력</h3><div class="chip-row" data-group="ailevel"></div></div>
+              <div class="race-group"><h3>상대 실력</h3><div class="chip-row" data-group="ailevel"></div></div>
               <div class="race-group" data-group="laps-wrap"><h3>랩 수</h3><div class="chip-row" data-group="laps"></div>
                 <h3>예선</h3><div class="chip-row" data-group="quali"></div></div>
               <div class="race-group menu-pickers" data-group="weather"></div>
@@ -339,7 +339,7 @@ export function showMenu(cars: CarDefinition[], tracks: TrackEntry[], initial: M
         row.setAttribute('aria-label', '드라이버');
         pair.forEach((p, i) =>
           row.append(
-            chip(`#${p.number} ${p.ko}`, i === driver ? '내가 운전' : '팀메이트 (AI)', i === driver, () => {
+            chip(`#${p.number} ${p.ko}`, i === driver ? '내가 운전' : '팀메이트', i === driver, () => {
               driver = i;
               saveDriverIndex(i);
               render();
@@ -529,7 +529,7 @@ export function showMenu(cars: CarDefinition[], tracks: TrackEntry[], initial: M
       const seasonText = season === 'continue' && savedLive ? `시즌 R${savedLive.round + 1} ${tracks.find((x) => x.id === CALENDAR[savedLive.round])?.name ?? ''}` : season === 'new' ? `새 시즌 R1 ${tracks.find((x) => x.id === CALENDAR[0])?.name ?? ''}` : '';
       const carText = c ? (DRIVERS[c.id] ? `${c.spec.brand} · ${DRIVERS[c.id][driver].ko}` : c.spec.brand) : '차량 미선택';
       const raceText = ai === 0 ? '자유 주행' : `${ai + 1}대 · ${quali ? '예선 + ' : ''}${laps}랩`;
-      const parts = [carText, seasonText || t?.name || '서킷 미선택', `AI ${AI_LEVEL[readAiLevel(difficulty)].name}`, raceText, `${WEATHER_NAMES[w.weather] ?? w.weather} ${TIME_NAMES[w.time] ?? ''}`, COMPOUND_NAMES[readStartTyre()]];
+      const parts = [carText, seasonText || t?.name || '서킷 미선택', `상대 ${AI_LEVEL[readAiLevel(difficulty)].name}`, raceText, `${WEATHER_NAMES[w.weather] ?? w.weather} ${TIME_NAMES[w.time] ?? ''}`, COMPOUND_NAMES[readStartTyre()]];
       summary.replaceChildren(...parts.filter(Boolean).map((p, i) => el(i === 0 ? 'strong' : 'span', '', p)));
       summary.title = parts.filter(Boolean).join(' · ');
       if (c) summary.style.setProperty('--team', hex(c.spec.color));

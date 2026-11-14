@@ -1,6 +1,8 @@
 import { readSeat } from './seatEdit.js';
 import * as THREE from 'three';
 import { soft } from './toon.js';
+import { readVisual } from './visualEdit.js';
+import { editRole, registerVisualModel, applyVisualModel } from './visualModel.js';
 
 // ============================================================
 //  차 외형 레이어 (차체 단일 색상 MVP · docs/designs/vehicle-customization-mvp.md)
@@ -33,6 +35,8 @@ export function normalizeVehicleAppearance(raw) {
   if (raw?.schemaVersion !== SCHEMA_VERSION) return ORIGINAL;
   const paint = typeof primary === 'string' && HEX.test(primary) ? { primary: primary.toUpperCase() } : { primary: null };
   const seat = readSeat(raw.seat);
+  const visual = readVisual(raw.visual);
+  if (visual) return { schemaVersion:SCHEMA_VERSION, paint, ...(wheels?{wheels}:{}), ...(seat?{seat}:{}), visual };
   if (seat) return { schemaVersion: SCHEMA_VERSION, paint, ...(wheels ? { wheels } : {}), seat };
   if (!wheels && !paint.primary) return ORIGINAL;
   return wheels ? { schemaVersion: SCHEMA_VERSION, paint, wheels } : { schemaVersion: SCHEMA_VERSION, paint };
@@ -43,7 +47,7 @@ export const wheelsOf = (appearance) => wheelOf(appearance?.wheels) ?? 'auto';
 export function readAppView(app) {
   if (!app || app.v !== SCHEMA_VERSION || !Number.isInteger(app.r) || app.r < 0) return null;
   if (app.p !== null && (typeof app.p !== 'string' || !HEX.test(app.p))) return null;
-  return { revision: app.r, appearance: normalizeVehicleAppearance({ schemaVersion: SCHEMA_VERSION, paint: { primary: app.p }, wheels: app.w, seat: app.s }) };
+  return { revision: app.r, appearance: normalizeVehicleAppearance({ schemaVersion: SCHEMA_VERSION, paint: { primary: app.p }, wheels: app.w, seat: app.s, visual:app.e }) };
 }
 
 // ---------- 칠할 수 있는 모델인지 ----------
@@ -71,7 +75,7 @@ export function getVehiclePaintCapability(root) {
   root.traverse((o) => { if (o.isMesh) meshes.push(o); });
   if (meshes.some((m) => m.userData?.seoulislandPaintSlot === 'primary')) return 'uniform';
   const declared = declaredPaint(root);
-  if (!declared) return 'unsupported';
+  if (!declared) return meshes.some(mesh => (Array.isArray(mesh.material)?mesh.material:[mesh.material]).some(m => editRole(m,'body') && !m.transparent && !(m.transmission>0))) ? 'material-role-v1' : 'unsupported';
   if (declared.kind !== PAINT_KIND || declared.attribute !== PAINT_ATTRIBUTE) return 'unsupported';
   if (!meshes.length || !meshes.every((m) => validMask(m.geometry))) return 'unsupported';
   return PAINT_KIND;
@@ -117,13 +121,14 @@ export function instantiateVehicleModel(base) {
   if (kind !== 'unsupported') {
     root.traverse((o) => {
       if (!o.isMesh) return;
-      const mode = kind === 'uniform' ? (o.userData?.seoulislandPaintSlot === 'primary' ? 'uniform' : null) : 'vertex';
+      const mode = kind === 'uniform' ? (o.userData?.seoulislandPaintSlot === 'primary' ? 'uniform' : null) : kind === 'material-role-v1' ? 'material' : 'vertex';
       if (!mode) return;
-      const swap = (mat) => { const m = paintMaterial(mat, mode); owned.push(m); return m; };
+      const swap = (mat) => { if(mode==='material' && !editRole(mat,'body'))return mat; const m = paintMaterial(mat, mode); owned.push(m); return m; };
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
     });
   }
   instances.set(root, { kind, owned, appearance: ORIGINAL });
+  registerVisualModel(root);
   return root;
 }
 
@@ -135,10 +140,13 @@ export function vehiclePaintKind(root) {
 const _c = new THREE.Color();
 export function applyVehicleAppearance(root, appearance) {
   const state = instances.get(root);
-  if (!state || state.kind === 'unsupported') return false;
+  if (!state) return false;
   const next = normalizeVehicleAppearance(appearance);
+  const visualApplied = applyVisualModel(root,next.visual);
+  state.appearance = next;
+  if(state.kind === 'unsupported') return visualApplied;
   const primary = next.paint.primary;
-  if (primary) soft(primary, _c); // 섬 그림체: 그린 색과 같은 파스텔 보정
+  if (primary) { if(state.kind==='material-role-v1') _c.set(primary); else soft(primary, _c); }
   for (const m of state.owned) {
     const u = m.userData.seoulislandPaint;
     u.uSiPaintEnabled.value = primary ? 1 : 0;
@@ -161,4 +169,18 @@ export function disposeVehicleAppearance(root) {
   state.owned = [];
   state.kind = 'unsupported';
   return n;
+}
+
+/** Preview sources come from a fresh GLB load. Dispose only their owned materials, never global toon caches. */
+export function disposeVehicleSourceMaterials(root) {
+  const materials=new Set(), textures=new Set();
+  root?.traverse(node=>{
+    for(const material of (Array.isArray(node.material)?node.material:[node.material])) {
+      if(material?.userData.nativePhotoMaterial || material?.userData.seoulislandOwnedSourceMaterial) {
+        materials.add(material);for(const value of Object.values(material))if(value?.isTexture)textures.add(value);
+      }
+    }
+  });
+  materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());
+  return {materials:materials.size,textures:textures.size};
 }

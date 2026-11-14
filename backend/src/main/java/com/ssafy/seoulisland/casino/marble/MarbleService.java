@@ -28,7 +28,6 @@ import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import com.ssafy.seoulisland.ops.OffTickWriter;
-import com.ssafy.seoulisland.ops.TickSchedulers;
 
 /**
  * 동글마블 방 (메모리) — 홀덤({@code PokerService})과 같은 구조: 폴링 · 창 토큰 · 1초 tick · escrow 는 tick 밖에서 기록.
@@ -258,7 +257,7 @@ public class MarbleService implements RoomDrain.Part {
         sync(r);
     }
 
-    @Scheduled(fixedDelay = 1000, scheduler = TickSchedulers.GAME_TICKS)
+    @Scheduled(fixedDelay = 1000) // ledger (escrow · tx · db) 필드가 있어 game-tick 풀이 아닌 기본 풀 (GameTickDbFieldsTest)
     public synchronized void tick() {
         long now = System.currentTimeMillis();
         boolean draining = drain != null && drain.draining();

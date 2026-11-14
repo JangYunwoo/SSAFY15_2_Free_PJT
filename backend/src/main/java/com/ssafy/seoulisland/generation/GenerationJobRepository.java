@@ -99,6 +99,28 @@ public interface GenerationJobRepository extends JpaRepository<GenerationJob, UU
             """, nativeQuery = true)
     Optional<GenerationJob> claimNextQueued(@Param("now") Instant now);
 
+    @Query(value="""
+            SELECT * FROM generation_jobs WHERE status='QUEUED'
+            AND (next_attempt_at IS NULL OR next_attempt_at <= :now)
+            AND job_type <> 'PHOTO_STYLE_ANALYSIS'
+            AND (job_type <> 'IMAGE_TO_VEHICLE' OR generation_mode IN (:modes))
+            ORDER BY (job_type = 'IMAGE_TO_FISH'),created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED
+            """,nativeQuery=true)
+    Optional<GenerationJob> claimNextQueuedForModes(@Param("now") Instant now,@Param("modes") List<String> modes);
+
+    @Query(value="""
+            SELECT j.* FROM generation_jobs j WHERE j.status='QUEUED'
+              AND j.job_type='IMAGE_TO_VEHICLE' AND j.admission_protocol_version=:protocol
+              AND COALESCE(j.heartbeat_at,j.created_at)<:queuedBefore
+              AND (j.next_attempt_at IS NULL OR j.next_attempt_at<=:now)
+              AND NOT EXISTS(SELECT 1 FROM vehicle_worker_capabilities w
+                WHERE w.protocol_version=:protocol AND w.last_seen_at>:readyAfter
+                  AND w.ready_modes @> jsonb_build_array(j.generation_mode))
+            ORDER BY j.created_at,j.id LIMIT :batch FOR UPDATE OF j SKIP LOCKED
+            """,nativeQuery=true)
+    List<GenerationJob> lockUnavailableQueued(@Param("protocol")int protocol,@Param("queuedBefore")Instant before,
+        @Param("readyAfter")Instant readyAfter,@Param("now")Instant now,@Param("batch")int batch);
+
     /**
      * lease 만료 회수 스케줄러용. 만료된 실행 중 작업을 행 잠금으로 집고, 잠긴 행은 건너뛴다.
      *

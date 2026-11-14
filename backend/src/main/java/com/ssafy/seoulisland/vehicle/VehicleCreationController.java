@@ -12,8 +12,6 @@ import org.springframework.web.bind.annotation.RestController;
 import com.ssafy.seoulisland.config.GenerationProperties;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
-import com.ssafy.seoulisland.ops.WorkerPresence;
-import com.ssafy.seoulisland.ops.WorkerPresence.WorkerSeen;
 
 /**
  * 내 자동차 만들기 진입 화면이 처음에 묻는 값.
@@ -28,7 +26,7 @@ import com.ssafy.seoulisland.ops.WorkerPresence.WorkerSeen;
  * 화면 표시용일 뿐이고, 실제 허용은 생성 접수가 같은 {@link VehicleAiV2Access} 로 다시 확인한다.
  *
  * <p>읽기 전용이고 돈이 움직이지 않는다. 금액은 생성 접수와 같은 {@code app.generation.cost-coins} 에서 온다.
- * {@code ai.available} 은 최근에 활동한 worker 가 있는지(health {@code aiWorker} 와 같은 기준)만 본다.
+ * {@code ai.available} 은 이 사용자에게 허용된 모드를 초기화한 protocol-3 worker 의 준비 상태를 본다.
  * worker 이름 · 대기열 같은 운영 상세는 내보내지 않는다.
  */
 @RestController
@@ -37,24 +35,31 @@ public class VehicleCreationController {
 
     private final VehicleCreationProperties creation;
     private final GenerationProperties generation;
-    private final WorkerPresence presence;
     private final VehicleAiV2Access v2Access;
+    private final com.ssafy.seoulisland.generation.worker.VehicleWorkerReadiness readiness;
 
     public VehicleCreationController(VehicleCreationProperties creation, GenerationProperties generation,
-            WorkerPresence presence, VehicleAiV2Access v2Access) {
+            VehicleAiV2Access v2Access,com.ssafy.seoulisland.generation.worker.VehicleWorkerReadiness readiness) {
         this.creation = creation;
         this.generation = generation;
-        this.presence = presence;
         this.v2Access = v2Access;
+        this.readiness=readiness;
     }
 
     @GetMapping("/options")
     public ResponseEntity<Map<String, Object>> options(@CurrentPlayer PlayerPrincipal me) {
         Map<String, Object> ai = new LinkedHashMap<>();
-        ai.put("available", aiAvailable());
+        var v2=v2(me);
+        var ready=readiness.readyModes();
+        ai.put("available",ready.contains(com.ssafy.seoulisland.generation.GenerationMode.LEGACY)
+            || (Boolean.TRUE.equals(v2.get("enabled")) && VehicleAiV2Access.V2_MODES.stream().anyMatch(ready::contains)));
         ai.put("costCoins", generation.costCoins());
         ai.put("estimatedSeconds", creation.estimatedTime().toSeconds());
-        ai.put("v2", v2(me));
+        ai.put("v2", v2);
+        var available=new LinkedHashMap<String,Boolean>();
+        for(var mode:com.ssafy.seoulisland.generation.GenerationMode.values()) available.put(mode.name(),ready.contains(mode));
+        ai.put("modeAvailability",available);
+        ai.put("unavailableReason","지원하는 생성 서버가 준비되지 않았습니다. 생성 비용은 접수 가능한 경우에만 받습니다.");
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("flowEnabled", creation.flowEnabled());
         out.put("ai", ai);
@@ -75,12 +80,4 @@ public class VehicleCreationController {
         return v2;
     }
 
-    /** worker 기록을 못 읽으면 "쓸 수 없음"으로 본다. 꾸미기는 이 값과 무관하게 열린다. */
-    private boolean aiAvailable() {
-        try {
-            return presence.list().stream().anyMatch(WorkerSeen::alive);
-        } catch (RuntimeException e) {
-            return false;
-        }
-    }
 }

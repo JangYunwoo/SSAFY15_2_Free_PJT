@@ -22,7 +22,7 @@ public class BattleStore {
         public Row(UUID playerId,int placement,int kills,long damage,double survived,boolean left){this(playerId,placement,kills,damage,survived,left,true);}
         public Row(UUID playerId,int placement,int kills,long damage,double survived){this(playerId,placement,kills,damage,survived,false);}
     }
-    /** 봇 연습 경기의 사람 결과 (경험치 · 냥 없음, 스토리 판정용). participants = 봇 포함 */
+    /** 친구와 연습 경기의 사람 결과 (경험치 · 냥 없음, 스토리 판정용). participants = 봇 포함 */
     public record PracticeResult(UUID id,String difficulty,int participants,List<Row> rows,double elapsedSeconds) {
         public PracticeResult { rows=List.copyOf(rows); }
         public PracticeResult(UUID id,String difficulty,int participants,List<Row> rows){this(id,difficulty,participants,rows,0);}
@@ -38,14 +38,14 @@ public class BattleStore {
     }
     static Start startOf(BattleMatch match){
         synchronized(match){
-            BattleMatch.require(!match.practice,"봇 연습 경기는 대전 기록에 저장하지 않아요");
+            BattleMatch.require(!match.practice,"친구와 연습 경기는 대전 기록에 저장하지 않아요");
             int humans=0;for(BattleMatch.Fighter p:match.players.values())if(!p.bot)humans++;
             return new Start(match.id,BattleRules.DATA.path("version").asText(),match.gameMode,humans);
         }
     }
     static Result resultOf(BattleMatch match){
         synchronized(match){
-            BattleMatch.require(!match.practice,"봇 연습 경기는 대전 기록에 저장하지 않아요");
+            BattleMatch.require(!match.practice,"친구와 연습 경기는 대전 기록에 저장하지 않아요");
             List<Row> rows=new ArrayList<>(match.players.size());
             for(BattleMatch.Fighter p:match.players.values())rows.add(rowOf(p));
             return new Result(match.id,rows,match.elapsed,match.endReason);
@@ -53,7 +53,7 @@ public class BattleStore {
     }
     static PracticeResult practiceResultOf(BattleMatch match){
         synchronized(match){
-            BattleMatch.require(match.practice,"봇 연습 경기만 연습 기록으로 저장해요");
+            BattleMatch.require(match.practice,"친구와 연습 경기만 연습 기록으로 저장해요");
             List<Row> rows=new ArrayList<>();
             for(BattleMatch.Fighter p:match.players.values())if(!p.bot)rows.add(rowOf(p));
             return new PracticeResult(match.id,match.difficulty,match.players.size(),rows,match.elapsed);
@@ -167,7 +167,7 @@ public class BattleStore {
           .param("id",match.id()).param("v",BattleRules.DATA.path("version").asText()).param("run",runId).param("mode",gameMode).update();
         finishedSnapshot(match);
     }
-    /** 봇 연습 경기 결과: 사람 줄만, 같은 경기는 한 번만. 경험치 · 시즌 점수 · 냥은 없다 */
+    /** 친구와 연습 경기 결과: 사람 줄만, 같은 경기는 한 번만. 경험치 · 시즌 점수 · 냥은 없다 */
     @Transactional
     public void practiceFinished(PracticeResult match){
         for(Row p:match.rows())

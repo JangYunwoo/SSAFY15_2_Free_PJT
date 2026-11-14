@@ -33,9 +33,11 @@ export default function VehicleQualityPanel({ assetId, revision }) {
   if(!loaded.data.enabled) return null;
   const data=loaded.data;
   return <aside aria-label="자동 품질 검사 기록">
+    {data.inspectionTarget?.source==='ORIGINAL_GLB' && <p>차체 기술 검사와 형태 경고는 생성 당시 원본 파일 기준입니다. 현재 저장 외형: {data.inspectionTarget.appearanceRevision}판.</p>}
     <p>생성 당시 필수 기술 검사: {data.technicalStatus==='PASSED'?'통과':data.technicalStatus==='FAILED'?'차단':'확인 불가'}</p>
     <VehicleQualitySummary report={data.dimensions} />
     <VehicleQualitySummary report={data.seat} title="저장된 좌석 범위 경고" />
+    {data.visual && <VehicleQualitySummary report={data.visual} title="저장 외형 수정본 검사" />}
     <p>좌석 경고는 마지막 저장값 기준이며, 차체를 감싼 상자 범위와의 거리만 확인합니다. 실제 표면·내부 관통 검사가 아닙니다.</p>
   </aside>;
 }

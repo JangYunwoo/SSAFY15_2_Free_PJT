@@ -1,8 +1,9 @@
 import { readSeat } from './seatEdit.js';
+import { editRole } from './visualModel.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DEFAULT_TEMPLATE, DEFAULT_LOOK, makeBody, makeWheel } from './car.js';
-import { soft, toonMat, solidObject } from './toon.js';
+import { soft, toonMat, solidObject, stylize } from './toon.js';
 import * as vehicleApi from '../api/vehicleApi.js';
 import { applyVehicleAppearance, disposeVehicleAppearance, instantiateVehicleModel, vehiclePaintKind, wheelsOf } from './vehicleAppearance.js';
 import { applyWheelChoice, releaseWheelChoice, wheelInfo } from './wheelChoice.js';
@@ -74,17 +75,36 @@ export function softenVertexColors(geometry) {
 // 섬 그림체로 바꾸기: GLB 기본 재질(MeshStandard)은 휘는 지평선 셰이더를 안 타서
 // 멀리 줌아웃하면 땅·바퀴는 내려가는데 차체만 떠 보인다. 금속 재질이면 빛 반대쪽이 새까맣게 나옴
 export function toonify(obj) {
+  const source = obj.userData?.seoulislandVehicle;
+  const nativePhoto = source?.contract === 'seoulisland-vehicle-v3' && source.generationMode === 'REALISTIC_PHOTO'
+    && ['hunyuan-paint-albedo-v1', 'vertex-color-projection-v2'].includes(source.materialMode);
   obj.traverse((o) => {
     if (!o.isMesh) return;
     o.castShadow = true; o.receiveShadow = false;
     // 생성 GLB 엔 법선이 없을 때가 있다. 로더는 그때 flatShading 으로 버티지만 toonMat 은 그걸 빼서
     // 법선 없이 빛 계산 → 차 전체가 새까맣게 나옴. 법선을 직접 만들어 줌
     if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+    if (nativePhoto) {
+      const preserve = (material) => {
+        if (material.userData.nativePhotoMaterial === true) return material;
+        const copy = stylize(material.clone());
+        // Keep PBR/UV/source linear colours and the world's horizon transform.
+        // Skip synthetic warm/day/dusk colour grading for photo assets.
+        copy.defines = { ...copy.defines, NO_GRADE: '' };
+        copy.userData.nativePhotoMaterial = true;
+        return copy;
+      };
+      o.material = Array.isArray(o.material) ? o.material.map(preserve) : preserve(o.material);
+      return;
+    }
     softenVertexColors(o.geometry);
-    const conv = (m) => toonMat({
+    const conv = (m) => { const result = toonMat({
       color: m.color ?? '#ffffff', map: m.map ?? null, vertexColors: !!o.geometry.attributes.color,
       transparent: m.transparent, opacity: m.opacity, side: THREE.DoubleSide,
     });
+      if (!editRole(m,'body')) return result;
+      const copy=result.clone(); copy.userData={...m.userData,seoulislandOwnedSourceMaterial:true}; return copy;
+    };
     o.material = Array.isArray(o.material) ? o.material.map(conv) : conv(o.material);
   });
   return obj;

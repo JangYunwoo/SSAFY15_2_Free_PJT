@@ -32,6 +32,7 @@ export default function VehicleCreationEntry({ options, coins, vehicles, onPick 
             </span>
             {ai.state === 'loading' && <span className="vce-status">{t('vehicleAiServerChecking')}</span>}
             {ai.state === 'offline' && <span className="vce-status warn" role="status">{t('vehicleAiServerOffline')}</span>}
+            {ai.preparationOnly && <span className="vce-status">{t('vehicleAiPreparationOnly')}</span>}
             {ai.short && <span className="vce-status">{t('vehicleNyangShort', { amount: formatNumber(ai.cost - coins) })}</span>}
           </span>
         </button>

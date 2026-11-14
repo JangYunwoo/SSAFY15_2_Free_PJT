@@ -17,13 +17,14 @@ public class VehicleQualityWarnings {
     private final ObjectMapper json;
     private final boolean enabled;
     private final Set<String> players;
+    @Value("${app.vehicle-quality.public-enabled:false}") private boolean publicEnabled;
     public VehicleQualityWarnings(ObjectMapper json,
             @Value("${app.vehicle-quality.warnings-enabled:false}") boolean enabled,
             @Value("${app.vehicle-quality.player-ids:}") String players) {
         this.json=json; this.enabled=enabled;
         this.players=Arrays.stream((players==null?"":players).split(",")).map(String::trim).filter(s->!s.isBlank()).collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
-    public boolean allows(UUID player) { return enabled && player!=null && players.contains(player.toString()); }
+    public boolean allows(UUID player) { return enabled && player!=null && (publicEnabled || players.contains(player.toString())); }
 
     public Map<String,Object> forJob(GenerationJob job, GlbValidator.Report required) {
         if (!allows(job.getRequesterPlayer().getId()) || job.getJobType()!=JobType.IMAGE_TO_VEHICLE) return null;
@@ -74,6 +75,21 @@ public class VehicleQualityWarnings {
             out.put("checks",List.of("normalizedSeatBounds")); out.put("thresholds",Map.of("extraBodySpan",SEAT_MARGIN));
             return out;
         } catch(RuntimeException e) { return result("UNAVAILABLE",mode,"INVALID_SEAT_METADATA","SAVED_SEAT"); }
+    }
+
+    /** Archived mesh measurements are never a fresh inspection of edited visual settings. */
+    public Object visual(String appearance,GenerationMode mode) {
+        if(mode==GenerationMode.LEGACY) return result("NOT_APPLICABLE",mode,"LEGACY_POLICY","SAVED_VISUAL");
+        if(mode!=GenerationMode.GAME_DESIGN && mode!=GenerationMode.REALISTIC_PHOTO)
+            return result("UNAVAILABLE",mode,"UNKNOWN_MODE","SAVED_VISUAL");
+        try {
+            if(appearance==null || appearance.isBlank()) return result("NOT_APPLICABLE",mode,"ORIGINAL_VISUAL","SAVED_VISUAL");
+            if(appearance.length()>MAX_REPORT_CHARS) return result("UNAVAILABLE",mode,"INVALID_EDIT_METADATA","SAVED_VISUAL");
+            var value=VehicleAppearance.parseWrite(json.readTree(appearance),json);
+            return value.primary()!=null || value.visual()!=null || !VehicleAppearance.WHEELS_AUTO.equals(value.wheels())
+                ? result("UNAVAILABLE",mode,"VISUAL_EDITS_NOT_INSPECTED","SAVED_VISUAL")
+                : result("NOT_APPLICABLE",mode,"ORIGINAL_VISUAL","SAVED_VISUAL");
+        } catch(RuntimeException e) { return result("UNAVAILABLE",mode,"INVALID_EDIT_METADATA","SAVED_VISUAL"); }
     }
 
     /** New reports are archived; pre-feature reports may reuse archived server measurements explicitly. */

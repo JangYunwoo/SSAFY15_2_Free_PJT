@@ -1,3 +1,5 @@
+import { i18n } from '../i18n.js';
+
 /** Explicit target, request epoch and bounded transcript. No game actions are dispatched here. */
 export class AgentConversationClient {
   constructor({ call, emit, id, account = () => null, notify = () => {} }) {
@@ -25,7 +27,7 @@ export class AgentConversationClient {
   }
   async open(targetId) {
     const token = ++this.epoch, owner = this.account(), previous = this.state;
-    this.update({ pending: true, lines: [], name: 'AI 캐릭터' });
+    this.update({ pending: true, lines: [], name: i18n.t('chatFriendName') });
     return this.mutate(async () => { try {
       if (previous?.sessionId) await this.call('POST', '/agent-conversations/close', { sessionId: previous.sessionId }).catch(() => {});
       const s = await this.call('POST', '/agent-conversations/session', { targetId });

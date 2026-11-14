@@ -46,7 +46,7 @@ public final class VehicleAppearance {
     public static final int MAX_BYTES = 2048;
 
     private static final Pattern HEX = Pattern.compile("^#[0-9A-Fa-f]{6}$");
-    private static final Set<String> ROOT_KEYS = Set.of("schemaVersion", "paint", "wheels", "seat");
+    private static final Set<String> ROOT_KEYS = Set.of("schemaVersion", "paint", "wheels", "seat", "visual");
     /** 바퀴 방식: auto(자동 선택) · generated(생성된 바퀴 유지) · default(안정적인 기본 바퀴). 겉모습만 바꾼다 */
     public static final String WHEELS_AUTO = "auto";
     private static final Set<String> WHEELS = Set.of(WHEELS_AUTO, "generated", "default");
@@ -56,7 +56,9 @@ public final class VehicleAppearance {
     }
 
     /** 정규화된 외형. {@code primary} 가 null 이면 원본 색. {@code wheels} 는 바퀴 방식 (기본 auto) */
-    public record Appearance(String primary, String wheels, VehicleSeat.Config seat) {
+    public record Appearance(String primary, String wheels, VehicleSeat.Config seat, VehicleVisual.Config visual) {
+
+        public Appearance(String primary, String wheels, VehicleSeat.Config seat) { this(primary,wheels,seat,null); }
 
         public static final Appearance ORIGINAL = new Appearance(null);
 
@@ -84,23 +86,27 @@ public final class VehicleAppearance {
                 out.put("wheels", wheels);
             }
             if (seat != null) out.put("seat", seat);
+            if (visual != null) out.put("visual", visual);
             return out;
         }
     }
 
     /** 외형 편집 능력 */
-    public record Capability(String primaryPaint) {
+    public record Capability(String primaryPaint, VehicleVisual.Capability visual) {
+
+        public Capability(String primaryPaint) { this(primaryPaint,VehicleVisual.Capability.NONE); }
 
         public static final Capability UNSUPPORTED = new Capability(PRIMARY_PAINT_UNSUPPORTED);
 
         public boolean supportsPrimaryPaint() {
-            return PRIMARY_PAINT_VERTEX_WEIGHT.equals(primaryPaint);
+            return PRIMARY_PAINT_VERTEX_WEIGHT.equals(primaryPaint) || (VehicleVisual.MATERIAL_ROLE.equals(primaryPaint) && !visual.bodyMaterials().isEmpty());
         }
 
         public Map<String, Object> view() {
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("schemaVersion", SCHEMA_VERSION);
             out.put("primaryPaint", primaryPaint);
+            if (!VehicleVisual.Capability.NONE.equals(visual)) out.put("visual",visual);
             return out;
         }
     }
@@ -126,12 +132,12 @@ public final class VehicleAppearance {
             JsonNode wheels = root.path("wheels");
             String wheel = wheels.isString() ? wheels.stringValue() : WHEELS_AUTO; // 모르는 값은 auto (생성자가 거름)
             if (primary.isString() && HEX.matcher(primary.stringValue()).matches()) {
-                return new Appearance(primary.stringValue().toUpperCase(Locale.ROOT), wheel, VehicleSeat.read(root.path("seat")));
+                return new Appearance(primary.stringValue().toUpperCase(Locale.ROOT), wheel, VehicleSeat.read(root.path("seat")), VehicleVisual.read(root.path("visual")));
             }
             if (!primary.isMissingNode() && !primary.isNull()) {
                 log.warn("외형 JSON 의 paint.primary 가 올바르지 않아 원본 색으로 봅니다: {}", shorten(raw));
             }
-            return new Appearance(null, wheel, VehicleSeat.read(root.path("seat")));
+            return new Appearance(null, wheel, VehicleSeat.read(root.path("seat")), VehicleVisual.read(root.path("visual")));
         } catch (JacksonException e) {
             log.warn("외형 JSON 을 읽을 수 없어 원본 색으로 봅니다: {}", shorten(raw));
             return Appearance.ORIGINAL;
@@ -164,8 +170,7 @@ public final class VehicleAppearance {
             if (report == null || !report.path("passed").asBoolean(false)) {
                 return UNSUPPORTED_CAPABILITY_JSON;
             }
-            return capabilityOf(report.path("appearanceCapability")).supportsPrimaryPaint()
-                    ? SUPPORTED_CAPABILITY_JSON : UNSUPPORTED_CAPABILITY_JSON;
+            return json.writeValueAsString(capabilityOf(report.path("appearanceCapability")).view());
         } catch (JacksonException e) {
             return UNSUPPORTED_CAPABILITY_JSON;
         }
@@ -178,8 +183,10 @@ public final class VehicleAppearance {
         JsonNode version = root.path("schemaVersion");
         JsonNode paint = root.path("primaryPaint");
         if (version.isIntegralNumber() && version.asInt() == SCHEMA_VERSION
-                && paint.isString() && PRIMARY_PAINT_VERTEX_WEIGHT.equals(paint.stringValue())) {
-            return new Capability(PRIMARY_PAINT_VERTEX_WEIGHT);
+                && paint.isString() && Set.of(PRIMARY_PAINT_VERTEX_WEIGHT, PRIMARY_PAINT_UNSUPPORTED, VehicleVisual.MATERIAL_ROLE).contains(paint.stringValue())) {
+            var visual=VehicleVisual.readCapability(root.path("visual"));
+            if(VehicleVisual.MATERIAL_ROLE.equals(paint.stringValue()) && visual.bodyMaterials().isEmpty()) return Capability.UNSUPPORTED;
+            return new Capability(paint.stringValue(),visual);
         }
         return Capability.UNSUPPORTED;
     }
@@ -230,17 +237,18 @@ public final class VehicleAppearance {
             wheel = wheels.stringValue();
         }
         VehicleSeat.Config seat = appearance.has("seat") ? VehicleSeat.parse(appearance.get("seat")) : null;
+        VehicleVisual.Config visual = VehicleVisual.parse(appearance.get("visual"));
         JsonNode primary = paint.path("primary");
         if (primary.isMissingNode()) {
             throw invalid("appearance.paint.primary", "paint.primary 가 필요합니다 (원본 색은 null).");
         }
         if (primary.isNull()) {
-            return new Appearance(null, wheel, seat);
+            return new Appearance(null, wheel, seat, visual);
         }
         if (!primary.isString() || !HEX.matcher(primary.stringValue()).matches()) {
             throw invalid("appearance.paint.primary", "색은 #RRGGBB 형식이어야 합니다.");
         }
-        return new Appearance(primary.stringValue().toUpperCase(Locale.ROOT), wheel, seat);
+        return new Appearance(primary.stringValue().toUpperCase(Locale.ROOT), wheel, seat, visual);
     }
 
     private static ApiV1Exception invalid(String field, String message) {

@@ -21,7 +21,7 @@ export function createBattleTrainingSettings(game,{onChange=()=>{},storage}={}){
  const legend=document.createElement('legend');legend.textContent='사격 연습';
  const label=document.createElement('label');label.className='battle-setting-check';
  const input=document.createElement('input');input.type='checkbox';input.checked=battleTrainingInfiniteAmmo(training);input.setAttribute('aria-label','무한 예비 탄약');
- const help=document.createElement('p');help.id='battle-training-ammo-help-'+(++sectionSerial);help.className='battle-training-setting-help';help.textContent='탄창이 비면 장전해야 해요. 탄창 크기와 장전 시간은 그대로이며 봇 경기·대전에는 적용되지 않아요.';input.setAttribute('aria-describedby',help.id);
+ const help=document.createElement('p');help.id='battle-training-ammo-help-'+(++sectionSerial);help.className='battle-training-setting-help';help.textContent='탄창이 비면 장전해야 해요. 탄창 크기와 장전 시간은 그대로이며 연습 경기·대전에는 적용되지 않아요.';input.setAttribute('aria-describedby',help.id);
  const status=document.createElement('p');status.className='battle-training-setting-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
  input.onchange=()=>{
   if(game.training!==training||!setBattleTrainingInfiniteAmmo(training,input.checked)){input.checked=false;status.textContent='일반 사격 연습에서만 바꿀 수 있어요.';return;}

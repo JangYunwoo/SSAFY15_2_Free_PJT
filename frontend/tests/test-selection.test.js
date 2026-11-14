@@ -233,7 +233,7 @@ test('a new locale key selects catalog readers, not every module that translates
     if (/\b(?:LOCALES|auditCatalogs)\b/.test(readFileSync(test, 'utf8'))) assert.ok(selected.includes(test), basename(test));
   }
   assert.ok(!names(selected).includes('blackjack.test.js'));
-  const blackjack = relatedTests([path], 'all', withHead(path, (code) => code.replace(/(\bblackjackPlaySolo: ')/, '$1변경 ')));
+  const blackjack = relatedTests([path], 'all', withHead(path, (code) => code.replace(/(\bblackjackPlaySolo: ['"])/, '$1변경 ')));
   assert.ok(names(blackjack).includes('blackjack.test.js'));
 });
 

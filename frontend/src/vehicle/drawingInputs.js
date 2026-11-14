@@ -33,7 +33,7 @@ export async function submitVehicleDrawings(drawings, { upload, create, onStep, 
   const inputs = [];
   for (const drawing of drawings) {
     checkSession();
-    const file = await upload(drawing.blob, step => onStep?.(drawing, step));
+    const file = drawing.fileId ? { fileId: drawing.fileId } : await upload(drawing.blob, step => onStep?.(drawing, step));
     inputs.push({ fileId: file.fileId, viewRole: drawing.viewRole });
   }
   checkSession();

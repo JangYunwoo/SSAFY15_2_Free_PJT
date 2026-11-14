@@ -50,9 +50,9 @@ try{
       await click(`.gallery-toolbar [data-view=${view}]`);
       assert.deepEqual(await utilities(),baseline,`${view} utility buttons match Play at ${width}px`);
       if(view==='practice'){
-        assert.deepEqual(await evaluate(`[...document.querySelectorAll('.battle-practice-card h3')].map(e=>e.textContent)`),['에임 테스트','BOT 연습 경기']);
+        assert.deepEqual(await evaluate(`[...document.querySelectorAll('.battle-practice-card h3')].map(e=>e.textContent)`),['에임 테스트','친구와 연습 경기']);
         assert.equal(await evaluate(`document.querySelectorAll('.battle-workbench-more,[name=practiceWeapon]').length`),0);
-        assert.equal(await evaluate(`document.querySelector('[name=practiceMap]').closest('section').querySelector('h3').textContent`),'BOT 연습 경기');
+        assert.equal(await evaluate(`document.querySelector('[name=practiceMap]').closest('section').querySelector('h3').textContent`),'친구와 연습 경기');
         await click('[data-workshop-focus=aim]');assert.match(await evaluate(`document.querySelector('#last-action').textContent`),/showAimCoachIntro/);
         await screenshot(`practice-${width}`);
       }

@@ -173,7 +173,7 @@ class GenerationRecoveryDrillTest {
     // --- 도우미 -------------------------------------------------------------
 
     private Res claim() {
-        return api().sendWithHeaders("POST", "/internal/v1/generation-jobs/claim", Map.of(), headers(null));
+        return api().sendWithHeaders("POST", "/internal/v1/generation-jobs/claim", com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(), headers(null));
     }
 
     private Res heartbeat(String jobId, String token, String status) {
@@ -242,8 +242,7 @@ class GenerationRecoveryDrillTest {
     }
 
     private String queueVehicle(Who who) {
-        Res created = api().send("POST", "/api/v1/generation-jobs",
-                Map.of("inputs", List.of(Map.of("fileId", upload(who), "viewRole", "FRONT"))), who.cookie());
+        Res created = com.ssafy.seoulisland.support.GenerationFixtures.submit(api(), Map.of("inputs", List.of(Map.of("fileId", upload(who), "viewRole", "FRONT"))), who.cookie());
         assertThat(created.status()).as(String.valueOf(created.body())).isEqualTo(202);
         return (String) created.body().get("jobId");
     }

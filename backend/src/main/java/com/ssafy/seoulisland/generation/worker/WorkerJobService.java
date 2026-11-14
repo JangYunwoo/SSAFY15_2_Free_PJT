@@ -128,7 +128,12 @@ public class WorkerJobService {
      */
     @Transactional
     public Optional<ClaimResponse> claim(String workerId) {
-        Optional<GenerationJob> picked = jobs.claimNextQueued(Instant.now());
+        return claim(workerId,List.of("LEGACY"));
+    }
+
+    @Transactional
+    public Optional<ClaimResponse> claim(String workerId,List<String> modes) {
+        Optional<GenerationJob> picked = jobs.claimNextQueuedForModes(Instant.now(),modes.isEmpty()?List.of("UNAVAILABLE"):modes);
         if (picked.isEmpty()) {
             return Optional.empty();
         }
@@ -403,7 +408,7 @@ public class WorkerJobService {
             if (warnings != null) body.put("qualityWarnings", warnings);
         }
         // 서버가 파일에서 직접 확인한 외형 편집 능력. 저장할 때 vehicle_instances 로 그대로 옮긴다 (GLB 를 다시 열지 않음).
-        body.put("appearanceCapability", Map.of("schemaVersion", 1, "primaryPaint", report.primaryPaint()));
+        body.put("appearanceCapability", Map.of("schemaVersion", 1, "primaryPaint", report.primaryPaint(), "visual", report.visual()));
         body.put("reported", Map.of(
                 "polygonCount", request.polygonCount(),
                 "fileSizeBytes", request.fileSizeBytes(),
@@ -414,6 +419,8 @@ public class WorkerJobService {
         // 생성 모드는 서버가 작업에 못 박은 값이 정본이다 (worker 가 다른 값을 적어 보내도 덮어쓴다).
         Map<String, Object> lineage = new LinkedHashMap<>(request.metadata() == null ? Map.of() : request.metadata());
         lineage.put("generationMode", job.getGenerationMode().name());
+        lineage.remove("sameSubjectConfirmed");
+        if (job.getSameSubjectConfirmed() != null) lineage.put("sameSubjectConfirmed", job.getSameSubjectConfirmed());
         body.put("generationMode", job.getGenerationMode().name());
         body.put("generation", lineage);
         return json.writeValueAsString(body);

@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 public class VehicleSeatAccess {
     private final boolean enabled;
     private final Set<String> players;
+    @Value("${app.vehicle-seat.public-enabled:false}") private boolean publicEnabled;
 
     public VehicleSeatAccess(@Value("${app.vehicle-seat.enabled:false}") boolean enabled,
             @Value("${app.vehicle-seat.player-ids:}") String players) {
@@ -21,6 +22,6 @@ public class VehicleSeatAccess {
     }
 
     public boolean allows(UUID player) {
-        return enabled && player != null && players.contains(player.toString());
+        return enabled && player != null && (publicEnabled || players.contains(player.toString()));
     }
 }

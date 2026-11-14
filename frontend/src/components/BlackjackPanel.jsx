@@ -116,7 +116,7 @@ export default function BlackjackPanel({ engine, onBackToGames }) {
   if (loading && !room) return <><div id="casinoScrim" aria-hidden="true" /><div className="blackjack-loading casino-enamel-ui" role="status">{t('blackjackLoading')}</div></>;
   const visibleRooms = visibleRouletteRooms(rooms, search);
   return <><div id="casinoScrim" aria-hidden="true" /><section className="blackjack-panel casino-enamel-ui cardroom-panel" role="dialog" aria-modal="true" aria-label={t('blackjackTitle')} onKeyDown={(event) => { if (helpOpen && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeHelp(); } }}>
-    <header className="blackjack-header"><div><small>CRIMSON CASINO · CARD ROOM</small><h2>{t('blackjackTitle')} <span>{room?.solo ? 'SINGLE · AI' : 'SINGLE / 2–6 PLAYERS'}</span></h2></div>
+    <header className="blackjack-header"><div><small>CRIMSON CASINO · CARD ROOM</small><h2>{t('blackjackTitle')} <span>{room?.solo ? t('casinoFriendsMode') : 'SINGLE / 2–6 PLAYERS'}</span></h2></div>
       <div className="blackjack-header-actions"><CasinoExchangeButton engine={engine} /><button ref={helpButton} type="button" className="blackjack-help-toggle" aria-expanded={helpOpen} aria-controls="blackjackHelp" onClick={() => setHelpOpen((open) => !open)}>{t('casinoHelp')}</button>
         {onBackToGames && <button type="button" className="cardroom-back" disabled={busy} onClick={backToGames}>{t('casinoBackToGames')}</button>}<button type="button" className="blackjack-close" onClick={() => engine?.closeCasino()} aria-label={t('blackjackCloseAria')}>×</button></div></header>
     <p className="blackjack-note">{legacyRound ? t('blackjackLegacyNote') : t('blackjackChipNote')}</p>
@@ -174,7 +174,7 @@ export default function BlackjackPanel({ engine, onBackToGames }) {
             const isMe = seat.playerId === room.me;
             return <div data-ring-seat={index} style={{ '--x': x, '--y': y, '--chip-x': `${-x * 110}px`, '--chip-y': `${-y * 90}px` }}
               className={`cardroom-ring-seat${seat.playerId === room.turnPlayerId ? ' acting' : ''}${isMe ? ' is-me' : ''}${result ? ` result-${result.kind}` : ''}`} key={seat.playerId}>
-              <div className="cardroom-ring-label"><strong>{seat.nickname}{isMe ? t('casinoMeSuffix') : ''}</strong>{seat.host && <em>{t('casinoHost')}</em>}{seat.bot && <em>AI</em>}<b>{seat.total ?? '—'}</b></div>
+              <div className="cardroom-ring-label"><strong>{seat.nickname}{isMe ? t('casinoMeSuffix') : ''}</strong>{seat.host && <em>{t('casinoHost')}</em>}<b>{seat.total ?? '—'}</b></div>
               {seat.cardCount > 0 ? <CardroomHand className="cardroom-ring-hand" cards={seat.cards} count={seat.cardCount} roundId={roundId} label={isMe ? t('casinoMyCards') : t('casinoPlayerCards', { name: seat.nickname })} />
                 : <div className="cardroom-ring-empty"><small>{seat.playing ? t('blackjackWaitingCards') : t('blackjackJoinsNext')}</small></div>}
               <div className="blackjack-seat-result cardroom-ring-status">{result ? <strong className={result.kind}>{result.kind === 'won' ? '♛ ' : ''}{result.label}</strong>

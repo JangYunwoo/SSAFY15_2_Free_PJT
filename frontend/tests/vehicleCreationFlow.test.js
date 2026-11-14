@@ -64,7 +64,7 @@ test('reopening keeps the last value on screen while it refreshes (no flicker ba
 
 test('AI card shows server cost and time; offline disables only the AI card', () => {
   const ready = { status: 'ready', ...normalizeOptions(OPTS) };
-  assert.deepEqual(aiCard(ready, 500), { state: 'ready', disabled: false, cost: 100, time: '약 1분', short: false });
+  assert.deepEqual(aiCard(ready, 500), { state: 'ready', disabled: false, preparationOnly: false, cost: 100, time: '약 1분', short: false });
   assert.equal(aiCard(ready, 50).short, true, 'not enough bells is a note, not a block');
   assert.equal(aiCard(ready, 50).disabled, false);
 
@@ -85,9 +85,21 @@ test('customize card offers the free base car when the player has nothing custom
 
 test('normalizeOptions rejects bad numbers and the modes map to existing garage tabs', () => {
   const n = normalizeOptions({ flowEnabled: true, ai: { available: 1, costCoins: -5, estimatedSeconds: 'x' } });
-  assert.deepEqual(n.ai, { available: false, costCoins: null, estimatedSeconds: null, v2: { enabled: false, modes: [] } });
+  assert.deepEqual(n.ai, { available: false, costCoins: null, estimatedSeconds: null, v2: { enabled: false, modes: [] },
+    modeAvailability: {LEGACY:false,GAME_DESIGN:false,REALISTIC_PHOTO:false}, unavailableReason:'지원하는 생성 서버가 준비되지 않았습니다.' });
   assert.equal(formatDuration(45), '약 45초');
   assert.equal(formatDuration(150), '약 3분');
   assert.equal(formatDuration(null), null);
   assert.deepEqual(MODE_TAB, { [MODE.AI]: 'draw', [MODE.CUSTOMIZE]: 'custom' });
+});
+
+test('public V2 preparation is independent from initialized generation modes', () => {
+  const prep={status:'ready',...normalizeOptions({flowEnabled:true,ai:{available:false,v2:{enabled:true,modes:['GAME_DESIGN','REALISTIC_PHOTO']},modeAvailability:{GAME_DESIGN:false,REALISTIC_PHOTO:false,LEGACY:false}}})};
+  assert.equal(aiCard(prep,500).disabled,false);
+  assert.equal(aiCard(prep,500).preparationOnly,true);
+  assert.deepEqual(prep.ai.modeAvailability,{LEGACY:false,GAME_DESIGN:false,REALISTIC_PHOTO:false});
+  const partial=normalizeOptions({ai:{available:true,modeAvailability:{GAME_DESIGN:true,REALISTIC_PHOTO:false}}});
+  assert.deepEqual(partial.ai.modeAvailability,{LEGACY:false,GAME_DESIGN:true,REALISTIC_PHOTO:false});
+  const old=normalizeOptions({ai:{available:true}});
+  assert.deepEqual(old.ai.modeAvailability,{LEGACY:true,GAME_DESIGN:false,REALISTIC_PHOTO:false});
 });

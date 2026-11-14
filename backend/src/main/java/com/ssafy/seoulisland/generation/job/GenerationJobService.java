@@ -126,6 +126,7 @@ public class GenerationJobService {
     private final VehicleGradeLimits gradeLimits;
     private final VehicleAiV2Access v2Access;
     private final com.ssafy.seoulisland.vehicle.VehicleQualityWarnings quality;
+    private final com.ssafy.seoulisland.generation.worker.VehicleWorkerReadiness readiness;
     /** 운영 기능 스위치. 없으면(직접 만든 테스트) 늘 켜짐 */
     private FeatureSwitches switches;
 
@@ -143,7 +144,9 @@ public class GenerationJobService {
             AnalyticsRecorder analytics,
             GenerationChargeService billing, GenerationChargeRepository charges,
             BusinessOperationRepository operations, VehicleGradeLimits gradeLimits,
-            VehicleAiV2Access v2Access, com.ssafy.seoulisland.vehicle.VehicleQualityWarnings quality) {
+            VehicleAiV2Access v2Access, com.ssafy.seoulisland.vehicle.VehicleQualityWarnings quality,
+            com.ssafy.seoulisland.generation.worker.VehicleWorkerReadiness readiness) {
+        this.readiness=readiness;
         this.gradeLimits = gradeLimits;
         this.v2Access = v2Access;
         this.quality = quality;
@@ -184,6 +187,7 @@ public class GenerationJobService {
         validateViewSet(inputs);
         // 모드는 코인 · 잠금보다 먼저 본다: 모르는 값은 400, 베타 대상이 아닌데 V2 모드면 403 (화면에서 숨긴 것과 별개로 서버가 막는다)
         GenerationMode mode = resolveMode(playerId, request.mode());
+        Boolean confirmedSubject = request.subjectConfirmation();
         if (generation.paid() && idempotencyKey == null) {
             throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST,
                     "코인이 드는 요청이라 Idempotency-Key 헤더가 필요합니다.");
@@ -203,7 +207,13 @@ public class GenerationJobService {
             switches.require(FeatureSwitch.GENERATION_SUBMIT);
         }
         List<UploadedFile> sources = loadOwnedCleanFiles(playerId, inputs);
+        // New multiview V2 requests require an explicit user declaration. This
+        // is after idempotent replay so old successful requests remain replayable.
+        if (mode != GenerationMode.LEGACY && inputs.size() > 1 && !Boolean.TRUE.equals(confirmedSubject)) {
+            throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "두 입력이 같은 탈것의 다른 모습인지 확인해 주세요. 자동으로 같은 대상을 판별하지 않습니다.");
+        }
 
+        readiness.require(mode);
         enforceActiveJobLimit(playerId);
         enforceDailyLimit(playerId);
         billing.requireAffordable(requester);
@@ -222,7 +232,9 @@ public class GenerationJobService {
                 : startOperation(requester, idempotencyKey, requestHash);
 
         GenerationJob job = new GenerationJob(requester, MVP3_JOB_TYPE, template, style,
-                generation.modelName(), generation.modelVersion(), operation).withGenerationMode(mode);
+                generation.modelName(), generation.modelVersion(), operation).withGenerationMode(mode)
+                .withSameSubjectConfirmation(confirmedSubject);
+        job.admitToProtocol(com.ssafy.seoulisland.generation.worker.VehicleWorkerReadiness.PROTOCOL);
         saveJob(job);
         Optional<GenerationCharge> charge = billing.hold(requester, job, operation);
 
@@ -312,7 +324,7 @@ public class GenerationJobService {
                 artifacts.findWithFilesByJobId(jobId).map(this::toArtifactView).orElse(null),
                 charges.findFirstByGenerationJobIdOrderByChargeSeqDesc(jobId)
                         .map(GenerationJobService::toChargeView).orElse(null),
-                job.getGenerationMode());
+                job.getGenerationMode(), job.getSameSubjectConfirmed());
     }
 
     private static ChargeView toChargeView(GenerationCharge charge) {
@@ -422,6 +434,8 @@ public class GenerationJobService {
                     "userRetryCount", job.getUserRetryCount(),
                     "maxUserRetries", generation.maxUserRetries());
         }
+        if(switches!=null) switches.require(FeatureSwitch.GENERATION_SUBMIT);
+        readiness.require(job.getGenerationMode());
         enforceActiveJobLimit(playerId);
         GamePlayer wallet = players.findByIdForUpdate(playerId).orElseThrow(ApiV1Exception::notFound);
         billing.requireAffordable(wallet);
@@ -429,6 +443,7 @@ public class GenerationJobService {
         enforceQueueCapacity();
 
         job.requeueForUserRetry(Instant.now());
+        job.admitToProtocol(com.ssafy.seoulisland.generation.worker.VehicleWorkerReadiness.PROTOCOL);
         flushJob();
         Optional<GenerationCharge> charge = billing.hold(wallet, job, null);
         publishQueued(job);
@@ -678,7 +693,8 @@ public class GenerationJobService {
                 .map(input -> input.viewRole().name() + ":" + input.fileId())
                 .collect(Collectors.joining(","));
         String base = "template=" + template + ";inputs=" + inputs;
-        return mode == GenerationMode.LEGACY ? base : base + ";mode=" + mode.name();
+        String canonical = mode == GenerationMode.LEGACY ? base : base + ";mode=" + mode.name();
+        return request.subjectConfirmation() == null ? canonical : canonical + ";sameSubject=" + request.subjectConfirmation();
     }
 
     private static String hash(String value) {

@@ -18,7 +18,8 @@ import ShowroomTutorial from './ShowroomTutorial.jsx';
 import { markTutorialSeen, shouldShowTutorial } from '../vehicle/showroomTutorial.js';
 import { createCreationOptions, flowOn } from '../vehicle/creationFlow.js';
 import { gaEvent } from '../lib/ga.js';
-import { AiConfirm, AiFailure, AiProgress, AiResult } from './AiGenerationView.jsx';
+import { AiFailure, AiProgress, AiResult } from './AiGenerationView.jsx';
+import GameInputConfirm from './GameInputConfirm.jsx';
 import { AiModeBar, AiModePicker, AiPhotoSlot, AiPhotoTips } from './AiModePicker.jsx';
 import { currentMode, isPhotoMode, isV2Mode, requestMode, v2On } from '../vehicle/generationModes.js';
 import { singleFlight } from '../vehicle/singleFlight.js';
@@ -208,7 +209,7 @@ export default function GaragePanel({ engine }) {
 
   const reset = () => { setHint(''); setShowJob(false); garageJob.dismiss(); };
   const choose = (t) => setTab(t);
-  const aiOff = flow && opts.status === 'ready' && !opts.ai.available;
+  const aiOff = flow && opts.status === 'ready' && !opts.ai.available && !v2;
 
   async function make(anyway = false) {
     if (!supportsAiDrawing(view)) { setHint(t('garageAiViewRequired')); return; }
@@ -226,7 +227,7 @@ export default function GaragePanel({ engine }) {
     await submitAi(drawings);
   }
   // mode: 베타 만들기 방식. 베타 화면이 아니면 undefined -> 요청에 넣지 않는다 (서버 LEGACY)
-  const submitAi = submitOnce(async (drawings, mode) => {
+  const submitAi = submitOnce(async (drawings, mode, sameSubjectConfirmed) => {
     if (garageJob.get().phase !== 'idle') { setShowJob(true); return; } // 이미 보낸 작업이 있음 → 그 작업 화면을 보여 줌
     const account = accountKey(ui.get()), epoch = sessionVersion();
     setShowJob(true); // 만들기를 누른 뒤에만 5단계 진행 화면
@@ -236,24 +237,24 @@ export default function GaragePanel({ engine }) {
       lastAiSideSource = drawings[1]?.blob ?? null;
       lastAiView = drawings.length === 2 ? 'both' : 'side';
       const created = await submitVehicleDrawings(drawings, {
-        upload: uploadImage, create: (inputs) => createJob(inputs, undefined, mode),
+        upload: uploadImage, create: (inputs) => createJob(inputs, undefined, mode, sameSubjectConfirmed),
         isCurrent: () => accountKey(ui.get()) === account && sessionVersion() === epoch,
         onStep: (drawing, step) => garageJob.uploadNote(g, `${drawings.length > 1 ? viewLabel(drawing.slot) + ' · ' : ''}${t(STEP_KEYS[step] || 'garageUploading')}`),
       });
       engine?.coinsChanged?.(created?.coinBalance); // 접수 때 빠진 냥을 바로 보여 줌
       garageJob.start(g, created);
     } catch (e) {
-      garageJob.fail(g, e?.code === 'INSUFFICIENT_COIN' ? t('garageInsufficientCoin') : t('garageGenericError'));
+      garageJob.fail(g, e?.code === 'INSUFFICIENT_COIN' ? t('garageInsufficientCoin') : e?.code==='GENERATION_WORKER_UNAVAILABLE' ? e.message : t('garageGenericError'));
     }
   });
-  function confirmAi() {
-    const ask = aiAsk;
+  function confirmAi(selectedDrawings, sameSubjectConfirmed) {
+    const ask = aiAsk && { ...aiAsk, drawings: Array.isArray(selectedDrawings) ? selectedDrawings : aiAsk.drawings };
     if (!ask) return;
     if (lastAiUrl) URL.revokeObjectURL(lastAiUrl);
     // 확인창의 URL은 effect가 회수한다. 결과 비교용은 수명을 따로 둔다.
     lastAiUrl = URL.createObjectURL(ask.drawings[0].blob);
     setAiAsk(null);
-    submitAi(ask.drawings, ask.mode);
+    submitAi(ask.drawings, ask.mode, sameSubjectConfirmed);
   }
   // 만들기 방식 고르기 · 바꾸기 (베타). 실제 자동차는 사진 한 장(옆) 또는 앞+옆만 — 앞모습 한 장은 AI 로 못 만든다
   function pickMode(m) {
@@ -379,7 +380,7 @@ export default function GaragePanel({ engine }) {
             {!jobOn && (
               <div className="garage-draw-head">
             {jobBanner}
-            {picking && <AiModePicker modes={opts.ai.v2.modes} onPick={pickMode} />}
+            {picking && <AiModePicker modes={opts.ai.v2.modes} availability={opts.ai.modeAvailability} onPick={pickMode} />}
             {v2 && aiMode && !aiAsk && <AiModeBar mode={aiMode} onChange={changeMode} />}
             {!aiAsk && !picking && !photo && coach && (
               <div className="garage-coach" role="note" aria-label={t('garageDrawGuide')}>
@@ -390,8 +391,10 @@ export default function GaragePanel({ engine }) {
               </div>
             )}
             {!jobOn && aiAsk && (
-              <AiConfirm preview={aiAsk.url} sidePreview={aiAsk.sideUrl} cost={opts.ai?.costCoins ?? 0} seconds={opts.ai?.estimatedSeconds} coins={coins}
-                mode={aiAsk.mode} onCancel={cancelAsk} onConfirm={confirmAi} />
+              <GameInputConfirm ask={aiAsk} cost={opts.ai?.costCoins ?? 0} seconds={opts.ai?.estimatedSeconds} coins={coins}
+                generationAvailable={opts.ai?.modeAvailability?.[aiAsk.mode ?? 'LEGACY']===true} unavailableReason={opts.ai?.unavailableReason}
+                onRefreshAvailability={()=>creationOptions.refresh(accountKey(ui.get()))}
+                onCancel={cancelAsk} onConfirm={confirmAi} />
             )}
             {!jobOn && (
               <div className={`garage-draw-boards${cells.length > 1 ? ' two' : ''}${aiAsk || picking ? ' hidden' : ''}`}><div className="garage-draw-cells">

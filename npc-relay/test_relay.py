@@ -31,7 +31,8 @@ class ReconnectTest(unittest.TestCase):
         r = make(NPC_RELAY_SEAT_ONLY="true", NPC_RELAY_PLAN_ONLY="true", NPC_RELAY_MODEL="other")
         self.assertEqual((r.chat_workers, r.voice_workers, r.embed_workers, r.plan_workers, r.seat_workers), (0,0,0,0,1))
         self.assertEqual(r.pick_model({"kind":"seat","model":"qwen3:8b"}), "qwen3:8b")
-        with patch.object(relay, "get_json", return_value={"models": []}):
+        with patch.object(relay, "get_json", return_value={"models": [{"name":"qwen3:8b"}]}), \
+                patch.object(relay, "post", return_value=(204,None)):
             self.assertEqual(r.kinds("seat"), ["seat"])
         with patch.object(relay, "post", return_value=(200,{"message":{"content":"{}"}})) as post:
             self.assertEqual(r.chat({"kind":"seat","model":"qwen3:8b","options":{},"messages":[]}), {"content":"{}"})

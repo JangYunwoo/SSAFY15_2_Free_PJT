@@ -42,14 +42,28 @@ public final class GenerationJobDtos {
 
             @NotEmpty(message = "이미지를 최소 1장 넣어 주세요.")
             @Size(max = 4, message = "이미지는 최대 4장까지 넣을 수 있습니다.")
-            List<@Valid JobInput> inputs,
+            List<@NotNull @Valid JobInput> inputs,
 
             @Size(max = 30, message = "mode 가 너무 깁니다.")
-            String mode) {
+            String mode,
+            tools.jackson.databind.JsonNode sameSubjectConfirmed) {
+
+        public Boolean subjectConfirmation() {
+            if (sameSubjectConfirmed == null || sameSubjectConfirmed.isNull()) return null;
+            if (!sameSubjectConfirmed.isBoolean()) {
+                throw com.ssafy.seoulisland.global.error.ApiV1Exception.of(
+                        com.ssafy.seoulisland.global.error.ErrorCode.INVALID_REQUEST, "sameSubjectConfirmed 는 boolean 이어야 합니다.");
+            }
+            return sameSubjectConfirmed.booleanValue();
+        }
+
+        public CreateJobRequest(String vehicleTemplateCode, List<JobInput> inputs, String mode) {
+            this(vehicleTemplateCode, inputs, mode, null);
+        }
 
         /** mode 를 보내지 않는 기존 요청 (LEGACY) */
         public CreateJobRequest(String vehicleTemplateCode, List<JobInput> inputs) {
-            this(vehicleTemplateCode, inputs, null);
+            this(vehicleTemplateCode, inputs, null, null);
         }
     }
 
@@ -103,7 +117,8 @@ public final class GenerationJobDtos {
             Instant finishedAt,
             ArtifactView artifact,
             ChargeView charge,
-            GenerationMode mode) {
+            GenerationMode mode,
+            Boolean sameSubjectConfirmed) {
     }
 
     /**

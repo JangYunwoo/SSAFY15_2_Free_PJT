@@ -41,7 +41,7 @@ class PokerServiceTest {
     }
     @Test void retiredSoloModeCannotCreateARoomOrMembership(){
         var a=player();when(island.atPokerCasino(a.accountId())).thenReturn(true);
-        assertThatThrownBy(()->service.create(a,"",true)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("AI 모드는 종료");
+        assertThatThrownBy(()->service.create(a,"",true)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("바로 시작 모드는 종료");
         assertThat(service.rooms).isEmpty();assertThat(service.membership).isEmpty();
     }
     @Test void abandonedWaitingRoomIsClosed(){

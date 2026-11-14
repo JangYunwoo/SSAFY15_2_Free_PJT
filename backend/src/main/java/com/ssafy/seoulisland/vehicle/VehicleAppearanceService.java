@@ -34,7 +34,8 @@ public class VehicleAppearanceService {
     }
 
     /** 저장이 커밋된 뒤 섬(WebSocket)에 알릴 일 */
-    public record AppearanceChanged(UUID vehicleAssetId, long appearanceRevision, String primary, String wheels, VehicleSeat.Config seat) {
+    public record AppearanceChanged(UUID vehicleAssetId, long appearanceRevision, String primary, String wheels, VehicleSeat.Config seat, VehicleVisual.Config visual) {
+        public AppearanceChanged(UUID id, long revision, String primary, String wheels, VehicleSeat.Config seat) { this(id,revision,primary,wheels,seat,null); }
         public AppearanceChanged(UUID id, long revision, String primary, String wheels) { this(id, revision, primary, wheels, null); }
     }
 
@@ -44,6 +45,10 @@ public class VehicleAppearanceService {
     private final ObjectMapper json;
     private final VehicleSeatAccess seatAccess;
     private final com.ssafy.seoulisland.generation.GeneratedAssetRepository generatedAssets;
+    @org.springframework.beans.factory.annotation.Value("${app.vehicle-seat.appearance-enabled:${VEHICLE_APPEARANCE_CHAT_ENABLED:false}}")
+    private boolean appearanceEnabled;
+
+    public boolean appearanceEnabled() { return appearanceEnabled; }
 
     public VehicleAppearanceService(OwnedAssetRepository ownedAssets, VehicleInstanceRepository vehicleInstances,
             ApplicationEventPublisher events, ObjectMapper json, VehicleSeatAccess seatAccess,
@@ -69,7 +74,9 @@ public class VehicleAppearanceService {
         if (body.path("appearance").has("seat") && !java.util.Objects.equals(appearance.seat(), current.seat())) {
             throw ApiV1Exception.of(ErrorCode.INVALID_APPEARANCE);
         }
-        appearance = new Appearance(appearance.primary(), appearance.wheels(), current.seat());
+        if (body.path("appearance").has("visual") && !java.util.Objects.equals(appearance.visual(),current.visual()))
+            throw ApiV1Exception.of(ErrorCode.INVALID_APPEARANCE);
+        appearance = new Appearance(appearance.primary(), appearance.wheels(), current.seat(),current.visual());
         return persist(playerId, vehicleAssetId, expectedRevision, appearance, instance, paints);
     }
 
@@ -83,13 +90,30 @@ public class VehicleAppearanceService {
     @Transactional
     public AppearanceState saveSeat(UUID playerId, UUID vehicleAssetId, JsonNode body) {
         VehicleInstance instance = requireSeatEditable(playerId, vehicleAssetId);
-        if (body == null || !body.isObject() || body.size() != 2 || !body.has("seat") || !body.has("expectedRevision")) {
+        if (body == null || !body.isObject() || !body.has("seat") || !body.has("expectedRevision")
+            || (body.size()!=2 && !(body.size()==3 && body.has("appearance")))) {
             throw ApiV1Exception.of(ErrorCode.INVALID_APPEARANCE);
         }
         long revision = expectedRevision(body);
         VehicleSeat.Config seat = VehicleSeat.parse(body.get("seat"));
         Appearance current = VehicleAppearance.read(instance.getAppearanceConfigJson(), json);
-        return persist(playerId, vehicleAssetId, revision, new Appearance(current.primary(), current.wheels(), seat), instance, false);
+        Appearance next = new Appearance(current.primary(), current.wheels(), seat,current.visual());
+        if(body.has("appearance")) {
+            next=VehicleAppearance.parseWrite(body.get("appearance"),json);
+            if(!java.util.Objects.equals(next.seat(),seat) || !java.util.Objects.equals(next.wheels(),current.wheels()))
+                throw ApiV1Exception.of(ErrorCode.INVALID_APPEARANCE);
+            boolean changesVisual=!java.util.Objects.equals(next.primary(),current.primary()) || !java.util.Objects.equals(next.visual(),current.visual());
+            if(changesVisual && !appearanceEnabled) throw VehicleVisual.unsupported("외형 편집이 비활성화되어 있습니다. 착석은 계속 편집할 수 있습니다.");
+            var capability=VehicleAppearance.readCapability(instance.getAppearanceCapabilityJson(),json);
+            if(!java.util.Objects.equals(next.primary(),current.primary()) && next.primary()!=null && !capability.supportsPrimaryPaint()) throw VehicleVisual.unsupported("차체 재질을 창문과 구분할 수 없어 색을 바꾸지 않았습니다.");
+            VehicleVisual.requireSupported(next.visual(),capability.visual());
+        }
+        return persist(playerId, vehicleAssetId, revision, next, instance, next.primary()!=null && !java.util.Objects.equals(next.primary(),current.primary()));
+    }
+
+    @Transactional(readOnly=true)
+    public Capability editCapability(UUID playerId,UUID id) {
+        return VehicleAppearance.readCapability(requireSeatEditable(playerId,id).getAppearanceCapabilityJson(),json);
     }
 
     private VehicleInstance requireSeatEditable(UUID playerId, UUID id) {
@@ -113,7 +137,7 @@ public class VehicleAppearanceService {
             throw conflict(requireEditable(playerId, vehicleAssetId, paints));
         }
         long revision = expectedRevision + 1;
-        events.publishEvent(new AppearanceChanged(vehicleAssetId, revision, appearance.primary(), appearance.wheels(), appearance.seat()));
+        events.publishEvent(new AppearanceChanged(vehicleAssetId, revision, appearance.primary(), appearance.wheels(), appearance.seat(),appearance.visual()));
         return new AppearanceState(vehicleAssetId, revision, appearance);
     }
 
@@ -129,6 +153,8 @@ public class VehicleAppearanceService {
                     "vehicleAssetId", vehicleAssetId, "lifecycleStatus", asset.getLifecycleStatus().name());
         }
         Capability capability = VehicleAppearance.readCapability(instance.getAppearanceCapabilityJson(), json);
+        if(paints && VehicleVisual.MATERIAL_ROLE.equals(capability.primaryPaint()) && !appearanceEnabled)
+            throw VehicleVisual.unsupported("외형 편집이 비활성화되어 있습니다.");
         if (paints && !capability.supportsPrimaryPaint()) {
             throw ApiV1Exception.detailed(ErrorCode.APPEARANCE_NOT_SUPPORTED, null,
                     "vehicleAssetId", vehicleAssetId, "appearanceCapability", capability.view());

@@ -5,6 +5,9 @@ const CODES = Object.freeze({
   AUTOMATIC_SEAT: '기존 자동 착석을 사용하므로 수동 좌석 범위 경고는 적용하지 않습니다.',
   LEGACY_POLICY: 'LEGACY 차량에는 새 형태 경고를 적용하지 않습니다.',
   REQUIRED_VALIDATION_FAILED: '기존 필수 기술 검사가 실패해 새 경고 검사는 수행하지 않았습니다.',
+  VISUAL_EDITS_NOT_INSPECTED: '수정된 색·바퀴 크기·부품 표시를 새로 측정한 결과가 없습니다. 생성 당시 원본 검사를 수정본의 검사로 보지 않습니다.',
+  ORIGINAL_VISUAL: '원본 외형입니다. 차체 기술 검사와 형태 경고는 생성 당시 원본 파일 기준입니다.',
+  INVALID_EDIT_METADATA: '저장된 외형 검사 대상을 확인하지 못했습니다. 정상 검사 통과로 처리하지 않습니다.',
 });
 export function qualityView(report) {
   const unavailable=()=>({ status:'UNAVAILABLE',label:'확인 불가',messages:['호환되는 검사 기록이 없습니다.'],mode:'모드 확인 불가',version:'기록 없음' });

@@ -14,12 +14,25 @@ public final class VehicleSeatCommand {
         Set<String> fields = switch (type) {
             case "move" -> Set.of("type", "axis", "value");
             case "yaw", "scale" -> Set.of("type", "value", "relative");
+            case "wheelScale" -> Set.of("type", "value", "relative");
+            case "bodyColor" -> Set.of("type", "value");
+            case "partVisibility" -> Set.of("type", "part", "visible");
             case "position" -> Set.of("type", "value");
-            case "select", "reset", "undo", "redo", "clarify" -> Set.of("type");
+            case "select", "reset", "visualReset", "undo", "redo", "clarify" -> Set.of("type");
             default -> throw invalid();
         };
         if (n.size() != fields.size() || n.properties().stream().anyMatch(e -> !fields.contains(e.getKey()))) throw invalid();
         switch (type) {
+            case "bodyColor" -> {
+                if(!n.path("value").isNull() && (!n.path("value").isString() || !n.path("value").asText().matches("#[0-9A-Fa-f]{6}"))) throw invalid();
+            }
+            case "wheelScale" -> {
+                if(!n.path("relative").isBoolean()) throw invalid();
+                number(n.path("value"),n.path("relative").asBoolean()? -1:.5,n.path("relative").asBoolean()?1:1.5);
+            }
+            case "partVisibility" -> {
+                if(!n.path("part").isString() || !n.path("part").asText().matches("[a-z][a-z0-9_-]{0,39}") || !n.path("visible").isBoolean()) throw invalid();
+            }
             case "move" -> {
                 if (!Set.of("x", "y", "z").contains(n.path("axis").asText())) throw invalid();
                 number(n.path("value"), -4, 4);

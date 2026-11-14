@@ -24,6 +24,10 @@ test('actual summary renders known observations and never raw model/metadata HTM
     assert.match(bad,/확인 불가/);
     const archive=renderToStaticMarkup(React.createElement(VehicleQualitySummary,{report:{...base,source:'ARCHIVED_SERVER_MEASUREMENTS'}}));
     assert.match(archive,/파일을 새로 검사한 결과는 아닙니다/);
+    const edited=renderToStaticMarkup(React.createElement(VehicleQualitySummary,{title:'저장 외형 수정본 검사',report:{...base,source:'SAVED_VISUAL',status:'UNAVAILABLE',codes:['VISUAL_EDITS_NOT_INSPECTED']}}));
+    assert.match(edited,/저장 외형 수정본 검사: 확인 불가/);
+    assert.match(edited,/외형/);
+    assert.doesNotMatch(edited,/측정 항목의 경고 없음|수정본 검사: 통과/);
     const {AiFailure}=await vite.ssrLoadModule('/src/components/AiGenerationView.jsx');
     const failure=renderToStaticMarkup(React.createElement(AiFailure,{job:{status:'FAILED',mode:'GAME_DESIGN',errorCode:'GLB_VALIDATION_FAILED',artifact:{validationReport:{qualityWarnings:{...base,status:'NOT_RUN',codes:['REQUIRED_VALIDATION_FAILED']}}}}}));
     assert.match(failure,/미실행/);

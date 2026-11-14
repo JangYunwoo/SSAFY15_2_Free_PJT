@@ -140,8 +140,7 @@ class AnalyticsApiTest {
         String passedJob = finishedJob(player, true);
         Res notReady = save(player, rejectedJob, UUID.randomUUID().toString());
         assertThat(notReady.status()).as("검사에 떨어진 결과는 저장할 수 없다").isEqualTo(422);
-        Res badViews = api().send("POST", "/api/v1/generation-jobs",
-                Map.of("inputs", List.of(Map.of("fileId", upload(player), "viewRole", "BACK"))), player.session());
+        Res badViews = com.ssafy.seoulisland.support.GenerationFixtures.submit(api(), Map.of("inputs", List.of(Map.of("fileId", upload(player), "viewRole", "BACK"))), player.session());
         assertThat(badViews.status()).isEqualTo(400);
 
         List<Map<String, Object>> rejected = events(rejectedJob);
@@ -405,7 +404,7 @@ class AnalyticsApiTest {
         drainQueue();
         String jobId = queueJob(player);
         Res claimed = api().sendWithHeaders("POST", "/internal/v1/generation-jobs/claim",
-                Map.of(), workerHeaders(null));
+                com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(), workerHeaders(null));
         Map<String, Object> model = (Map<String, Object>) claimed.child("upload").get("model");
         Map<String, Object> thumbnail = (Map<String, Object>) claimed.child("upload").get("thumbnail");
 
@@ -438,8 +437,7 @@ class AnalyticsApiTest {
     }
 
     private String queueJob(Player player) {
-        Res created = api().send("POST", "/api/v1/generation-jobs",
-                Map.of("inputs", List.of(Map.of("fileId", upload(player), "viewRole", "FRONT"))), player.session());
+        Res created = com.ssafy.seoulisland.support.GenerationFixtures.submit(api(), Map.of("inputs", List.of(Map.of("fileId", upload(player), "viewRole", "FRONT"))), player.session());
         if (created.status() != 202) {
             throw new IllegalStateException("작업 생성 실패: " + created.body());
         }

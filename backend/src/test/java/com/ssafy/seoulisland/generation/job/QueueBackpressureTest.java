@@ -83,7 +83,7 @@ class QueueBackpressureTest {
         assertThat(rawCreate(session, fileId).statusCode()).isEqualTo(503);
 
         // worker 가 하나를 가져가 대기열이 1 로 줄었다
-        Res claimed = api.sendWithHeaders("POST", "/internal/v1/generation-jobs/claim", Map.of(),
+        Res claimed = api.sendWithHeaders("POST", "/internal/v1/generation-jobs/claim", com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(),
                 Map.of("X-Worker-Id", "test-worker", "X-Worker-Secret", "test-worker-secret"));
         assertThat(claimed.status()).isEqualTo(200);
 
@@ -94,8 +94,7 @@ class QueueBackpressureTest {
 
     private Res create(String session) {
         String fileId = uploadImage(session);
-        return api.send("POST", "/api/v1/generation-jobs",
-                Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), session);
+        return com.ssafy.seoulisland.support.GenerationFixtures.submit(api, Map.of("inputs", List.of(Map.of("fileId", fileId, "viewRole", "FRONT"))), session);
     }
 
     private HttpResponse<String> rawCreate(String session, String fileId) throws Exception {
