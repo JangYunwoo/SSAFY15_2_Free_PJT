@@ -68,6 +68,8 @@ public class AgentConversationKnowledge {
         return new Query("write","preference",value+(disliked?" (좋아하지 않음)":""));
     }
     boolean supports(String text){return parse(text)!=null;}
+    /** The name the user told this resident, or null; callers fall back to the game nickname. */
+    String rememberedName(UUID agent,UUID user){return memory.profileValue(agent,user,"name");}
     boolean mutates(String text){var q=parse(text);return q!=null && Set.of("write","forget","deny").contains(q.operation());}
     Answer answer(UUID agent,UUID user,UUID event,String text,boolean polite,String persona,int variant,String place){
         return answer(agent,user,event,text,polite,persona,variant,place,()->{});

@@ -16,7 +16,7 @@ import com.ssafy.seoulisland.npc.NpcThinkBridge;
 import com.ssafy.seoulisland.support.*;
 
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties={"app.agents.conversation.relay-enabled=true","app.npc.mode=direct"})
+        properties={"app.agents.conversation.relay-enabled=true","app.npc.mode=direct","app.agents.conversation.reply-delay-min-ms=0","app.agents.conversation.reply-delay-max-ms=0"})
 @ActiveProfiles("test")
 @ContextConfiguration(initializers={PostgresInitializer.class,S3MockInitializer.class})
 class AgentConversationApiTest {
@@ -49,7 +49,7 @@ class AgentConversationApiTest {
     @Test void groundedMemorySurvivesSessionsCorrectsAndDeletesWithoutCrossAccountRecall() throws Exception {
         User u=create(false),v=create(false),a=create(true),b=create(true);
         when(island.conversationResidents()).thenReturn(List.of(r(u,0),r(v,1),r(a,2),r(b,3)));
-        when(island.conversationAllowed(any())).thenReturn(true);when(island.conversationExchange(any(),any(),any(),any(),any())).thenReturn(true);
+        when(island.conversationAllowed(any())).thenReturn(true);when(island.conversationSay(any(),any(),any(),anyBoolean(),any(),any())).thenReturn(true);
         String s=open(u,a);
         assertThat(say(u,s,"나는 낚시가 좋아").body()).containsEntry("trust","claim").containsEntry("by","grounded-prepared");
         assertThat(memory.profileValue(a.id(),u.id(),"preference")).isEqualTo("낚시");
@@ -67,7 +67,7 @@ class AgentConversationApiTest {
     @Test void activityChangesFreshnessLeaseAndRoomAreCheckedAtAnswerTime() throws Exception {
         User u=create(false),a=create(true);
         when(island.conversationResidents()).thenReturn(List.of(r(u,0),r(a,2)));
-        when(island.conversationAllowed(any())).thenReturn(true);when(island.conversationExchange(any(),any(),any(),any(),any())).thenReturn(true);
+        when(island.conversationAllowed(any())).thenReturn(true);when(island.conversationSay(any(),any(),any(),anyBoolean(),any(),any())).thenReturn(true);
         jdbc.update("INSERT INTO agent_leases(player_id,holder,token,acquired_at,renewed_at,expires_at) VALUES (?,'test',1,now()-interval '5 minutes',now(),now()+interval '5 minutes')",a.id());
         jdbc.update("INSERT INTO agent_heartbeats(player_id,activity,state,place,fencing_token) VALUES (?,'fishing','fishing','world',1)",a.id());
         String s=open(u,a);assertThat(say(u,s,"지금 뭐 해?").body().get("reply").toString()).contains("낚시");
@@ -87,11 +87,12 @@ class AgentConversationApiTest {
     @Test void publicationFailureCannotReplayAnOldClaimAfterDeletion() throws Exception {
         User u=create(false),a=create(true);
         when(island.conversationResidents()).thenReturn(List.of(r(u,0),r(a,2)));
-        when(island.conversationAllowed(any())).thenReturn(true);when(island.conversationExchange(any(),any(),any(),any(),any())).thenReturn(false);
+        when(island.conversationAllowed(any())).thenReturn(true);when(island.conversationSay(any(),any(),any(),anyBoolean(),any(),any())).thenReturn(false);
         String s=open(u,a);var original=Map.of("sessionId",s,"requestId",UUID.randomUUID(),"text","내 이름은 다영이야");
         var first=api().sendWithHeaders("POST","/api/v1/agent-conversations/turn",original,headers(u));
-        assertThat(first.status()).isEqualTo(409);assertThat(memory.profileValue(a.id(),u.id(),"name")).isEqualTo("다영");
-        when(island.conversationExchange(any(),any(),any(),any(),any())).thenReturn(true);
+        // The user's line could not be published, so nothing was executed and the request cannot be replayed later.
+        assertThat(first.status()).isEqualTo(409);assertThat(memory.profileValue(a.id(),u.id(),"name")).isNull();
+        when(island.conversationSay(any(),any(),any(),anyBoolean(),any(),any())).thenReturn(true);
         say(u,s,"내 기억 지워줘");
         assertThat(memory.profileValue(a.id(),u.id(),"name")).isNull();
         assertThat(api().sendWithHeaders("POST","/api/v1/agent-conversations/turn",original,headers(u)).body()).containsEntry("code","REQUEST_EXPIRED");
@@ -101,7 +102,7 @@ class AgentConversationApiTest {
         User u=create(false),a=create(true),other=create(false);
         when(island.conversationResidents()).thenReturn(List.of(r(u,0),r(a,2),r(other,1)));
         when(island.conversationAllowed(any())).thenReturn(true);
-        when(island.conversationExchange(any(),any(),any(),any(),any())).thenReturn(true);
+        when(island.conversationSay(any(),any(),any(),anyBoolean(),any(),any())).thenReturn(true);
         var client=api();var h=headers(u);
         assertThat(client.send("GET","/api/v1/agent-conversations/nearby",null,null).status()).isIn(401,403);
         assertThat(client.send("GET","/api/v1/agent-conversations/nearby",null,u.cookie()).list("items")).hasSize(1);
@@ -113,7 +114,7 @@ class AgentConversationApiTest {
         assertThat(result.status()).isEqualTo(200);assertThat(result.body()).containsEntry("intent","FOLLOW").containsEntry("state","UNAVAILABLE");
         assertThat(client.sendWithHeaders("POST","/api/v1/agent-conversations/turn",turn,h).body()).isEqualTo(result.body());
         assertThat(client.sendWithHeaders("POST","/api/v1/agent-conversations/turn",turn,headers(other)).status()).isEqualTo(409);
-        verify(island,times(1)).conversationExchange(any(),any(),any(),any(),any());verify(brain,never()).converse(anyList(),anyMap(),any());
+        verify(island,times(2)).conversationSay(any(),any(),any(),anyBoolean(),any(),any());verify(brain,never()).converse(anyList(),anyMap(),any());
         when(island.conversationResidents()).thenReturn(List.of(r(u,0),r(a,90)));
         assertThat(client.sendWithHeaders("POST","/api/v1/agent-conversations/turn",turn,h).status()).isEqualTo(200);
     }

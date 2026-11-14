@@ -22,7 +22,7 @@ Esc·닫기·채팅 숨김은 대화를 종료하지 않는다. 명확한 끝인
 
 `session` 입력은 `targetId`(플레이어 UUID), `turn`은 `sessionId`, `requestId`(UUID), `text`(1~300자)다. `agent-conversation-v1` 결과는 대상·의도·역할·활동·상태·처리 방식·지연을 포함한다. 클라이언트는 API URL, 이동 좌표, 실행 도구를 선택하지 않는다.
 
-일반 대화 의도: CHAT, GREETING, FOLLOW, ACTIVITY, VEHICLE, DESTINATION, CANCEL, CLARIFY, UNSUPPORTED. 근거 기반 응답 의도는 MEMORY_WRITE, MEMORY_READ, MEMORY_FORGET, MEMORY_CORRECT, MEMORY_REJECTED, CURRENT_ACTIVITY, FISH_INVENTORY다. 명확한 끝인사는 FAREWELL과 `ended:true`를 반환하고 대화를 종료한다. `알았어`만으로는 종료하지 않으며 `그래 알았어`도 직전 질문에 답하는 문맥이면 종료하지 않는다. 집 방문은 DESTINATION과 home 모드로 처리한다. 이름 호출은 별도 `/address` 계약이다. 명시적 표현·부정·취소·차량 탑승 역할을 규칙으로 먼저 판정한다. 여러 이름이나 동명이인은 임의로 고르지 않는다. 간접 언급은 호출하지 않는다.
+일반 대화 의도: CHAT, GREETING, FOLLOW, ACTIVITY, VEHICLE, DESTINATION, CANCEL, CLARIFY, UNSUPPORTED. 근거 기반 응답 의도는 MEMORY_WRITE, MEMORY_READ, MEMORY_FORGET, MEMORY_CORRECT, MEMORY_REJECTED, CURRENT_ACTIVITY, FISH_INVENTORY다. 명확한 끝인사(잘 가·가라·빠이·바이·ㅂㅂ·ㅂㅇ·bye·잘 있어·이제 가 봐 등)는 사용자 말만 공개하고 AI 답 없이 FAREWELL과 `ended:true`를 반환해 대화를 종료한다. `같이 가`·`가자`는 끝인사가 아니다. 이름 질문은 모델을 부르지 않는다: `이름 뭐야?`·`너 이름 뭐야?`는 AI 자기 이름(SELF_NAME), `내 이름 뭐야?`와 그 직후(60초) `아니 너 말고`는 사용자 이름(USER_NAME, 기억한 이름이 없으면 게임 닉네임)이다. 다른 사람 이름이 붙은 질문은 일반 대화다. `알았어`만으로는 종료하지 않으며 `그래 알았어`도 직전 질문에 답하는 문맥이면 종료하지 않는다. 집 방문은 DESTINATION과 home 모드로 처리한다. 이름 호출은 별도 `/address` 계약이다. 명시적 표현·부정·취소·차량 탑승 역할을 규칙으로 먼저 판정한다. 여러 이름이나 동명이인은 임의로 고르지 않는다. 간접 언급은 호출하지 않는다.
 
 기본 대화 상태는 UNDERSTOOD, NEEDS_CONFIRMATION, UNAVAILABLE다. 7~9단계를 켠 경우 동행·차량·집 방문은 서버의 PROPOSED 제안이 되며, 실제 실행기 검증 뒤 ACTIVE로 수락한다. `interaction` 상태로 DONE·DECLINED·FAILED와 취소 대기 CANCEL_REQUESTED·정지 확인 뒤 CANCELLED를 구분한다. 차량·집 실패 후 정리가 확인되지 않으면 CLEANUP_REQUIRED이며 완료·생활 복귀로 표시하지 않는다. 진행 중 동행이 없으면 NONE이다. 기능이 꺼졌거나 물리 취소 표현이 아닌 경우 기존 취소 대사는 제안/대화 종료만 뜻한다. 실제 탑승·입장·중단·도착은 실행기·서버 결과 없이 표시하지 않는다.
 
@@ -30,22 +30,23 @@ Esc·닫기·채팅 숨김은 대화를 종료하지 않는다. 명확한 끝인
 
 - `prepared`: 규칙 판정 뒤 관계의 존댓말/반말 정책에 맞는 준비 대사를 순환 선택한다.
 - `model-classified-prepared`: Qwen이 복잡한 요청의 의도를 분류하고 서버가 실행 불가 대사를 선택한다.
-- `model-generated`: Qwen이 성격·말투, 최근 대화 20개 메시지, 해당 사용자와 AI 사이의 프로필 기억 및 관측된 활동을 참고해 한두 문장(최대 120자)을 생성한다. 모델 문장으로 실제 행동을 실행하지 않는다.
+- `model-generated`: Qwen이 성격·말투, 최근 대화 20개 메시지, 해당 사용자와 AI 사이의 프로필 기억 및 관측된 활동을 참고해 한두 문장(최대 120자)을 생성한다. 모델 문장으로 실제 행동을 실행하지 않는다. 밥·날씨·기분 같은 기록 없는 일상 질문은 그럴듯하게 지어내도 되지만, 코인·집·차·물고기·친구·위치 질문은 규칙에서 UNSUPPORTED로 먼저 막고 모델 답의 개수·금액(예: `5마리`)도 거부한다. `왜?`류 짧은 되물음에는 직전 AI 문장을 `meaning`으로 붙인다. 관계의 반말/존댓말이 섞이거나 한자·한영 붙은 단어가 나오면 한 번 다시 생성하고, 그래도 안 되면 INVALID_OUTPUT이다.
+- `name-prepared`: 이름 질문. `source`는 `agent_profile`·`player_profile`·`user_statement`다.
 - `grounded-prepared`: 모델을 부르지 않고 인증된 본인의 프로필 주장 또는 검증된 실행기 관측을 준비 대사로 답한다. `trust/source`는 각각 `claim/user_statement`, `observation/runner_heartbeat`로 구분하며, 정보 없음·정책 거부는 `trust:none`이다.
 - 9단계의 물고기 조회도 `grounded-prepared`이며 `trust:observation`, `source:inventory_ledger`다. 프로필 주장이나 모델 선택을 보유 원장으로 취급하지 않는다.
 - `interaction-prepared`: 동행 제안·취소 결과를 서버 상태에서 고른다. `source:server_interaction`이며, 실제 interaction 결과가 있을 때 `trust:observation`, 장소 확인 질문만 필요하면 `trust:none`이다. 모델이 만든 수락·완료 문장을 쓰지 않는다.
 
 일반 대화의 자유 문장은 JSON intent/reply 계약과 길이·행동 주장 검사를 거쳐 사용한다. 행동 수락·완료와 기억·보유 정보는 계속 서버 원장 기반이다.
 
-경로: 브라우저 → 인증된 대화 API → AgentConversationModel → NpcThinkBridge.converse → 기존 NpcRelay의 plan 작업 → 판단 전용 데스크탑 worker → 로컬 qwen3:8b. purpose는 `agent_conversation_v1`이다. 집 마련 프롬프트를 쓰지 않는다. `think:false`, temperature 0.35, num_predict 192이며 seed는 고정하지 않는다.
+경로: 브라우저 → 인증된 대화 API → AgentConversationModel → NpcThinkBridge.converse → 기존 NpcRelay의 plan 작업 → 판단 전용 데스크탑 worker → 로컬 qwen3:8b. purpose는 `agent_conversation_v1`이다. 집 마련 프롬프트를 쓰지 않는다. `think:false`, temperature 0.7, num_predict 192이며 seed는 고정하지 않는다.
 
 일반 NPC가 direct인 서버에서도 대화 relay를 별도로 만들려면 `app.agents.conversation.relay-enabled=true`를 지정한다. 기본 false이며 운영에서는 `APP_AGENTS_CONVERSATION_RELAY_ENABLED=true`로 설정한다. 일반 NPC의 기존 모드는 유지한다. 기존 plan-only relay를 사용한다. Ollama 외부 공개, 새 Gateway·큐·실행기, RunPod는 필요 없다.
 
-대화 모델 동시 진입 2, 슬롯 대기 최대 5초, 세션별 요청 대기 최대 4개·잠금 대기 70초, 실제 모델 제한 45초, 프론트 turn 제한 75초다. 빠른 응답의 최소 표시 간격은 기본 1,200ms이며 app.agents.conversation.minimum-reply-ms로 조절한다. 전역 모델 오류 backoff와 700ms 발화 제한은 제거했다. 세션 keepalive는 조회 예산으로 집계해 쓰기 예산을 소모하지 않는다. 기존 plan 전송 큐와 GPU 자원은 공유한다.
+사용자 말은 요청이 도착하는 즉시 공개(`agent-chat`)한다. AI 답은 그 시점부터 5~10초 사이 무작위 시각에 공개하며, 답 생성이 더 늦으면 생성 즉시 공개한다(`app.agents.conversation.reply-delay-min-ms`/`reply-delay-max-ms`, 기본 5000/10000). 답 공개는 예약 스레드가 하므로 인위적 대기 동안 요청 스레드나 잠금을 붙잡지 않는다. 연속 발화는 세션별 순서 체인(실제 처리 스레드 8개)에서 차례로 처리하고, 답은 앞 답보다 400ms 이상 뒤에 공개해 순서를 지킨다(그래서 빠르게 여러 번 보내면 뒤 답은 10초를 조금 넘을 수 있다). 세션당 답을 기다리는 말은 최대 6개이며 넘으면 CHAT_BUSY다. 처리 중인 같은 requestId는 REQUEST_PENDING, 재시도는 사용자 말을 다시 공개하지 않는다. 대기 중 상대 변경·끝인사·만료가 생기면 늦은 답은 버린다. 답 메시지의 `replyTo`(requestId)로 보낸 사람 화면의 "입력 중…" 줄을 모두가 답을 보는 순간 지운다. 대화 모델 동시 진입 2, 슬롯 대기 최대 5초, 실제 모델 제한 45초, 서버 turn 대기 75초, 프론트 turn 제한 80초다. 전역 모델 오류 backoff와 700ms 발화 제한은 제거했다. 세션 keepalive는 조회 예산으로 집계해 쓰기 예산을 소모하지 않는다. 기존 plan 전송 큐와 GPU 자원은 공유한다.
 
 ## 분리·실패 처리
 
-사용자별 서버 세션 하나, 최대 1,024개, 10분 만료, 최근 20개 메시지, 중복 결과 20건을 메모리에만 둔다. 닉네임 대신 UUID와 양쪽 접속 ID 및 공간을 묶는다. 세션 전환·재접속 뒤 늦은 대화 응답은 발행하지 않는다. 클라이언트도 계정/요청 epoch로 이전 결과를 버린다. 창을 바꾸는 서버 요청은 순서대로 처리한다. 이미 ACTIVE인 동행은 창 닫기와 별개이며 아래 7단계 종료 정책을 따른다.
+사용자별 서버 세션 하나, 최대 1,024개, 10분 만료, 최근 20개 메시지, 중복 결과 20건을 메모리에만 둔다. 닉네임 대신 UUID와 양쪽 접속 ID 및 공간을 묶는다. 세션 전환·재접속 뒤 늦은 대화 응답은 발행하지 않는다. 클라이언트도 계정/요청 epoch로 이전 결과를 버린다. 창을 바꾸는 서버 요청은 순서대로 처리한다. 채팅창 위 상태 상자는 없다. 대화 상대는 입력창 `○○에게 할 말`로만 보이고, 준비 중·다시 불러 달라·오류 안내는 AI 이름으로 내 채팅 기록에만 한 줄 올린다(공개 채팅·말풍선 없음, 같은 대화에서 같은 안내는 한 번). 이미 ACTIVE인 동행은 창 닫기와 별개이며 아래 7단계 종료 정책을 따른다.
 
 서버의 공개 메시지 ID는 서버가 만든 교환 UUID·발화자 UUID·요청 ID·발화 방향으로 분리한다. 같은 요청 ID를 다른 사용자나 새로운 대화 세션이 재사용해도 공개 HUD의 메시지가 충돌하지 않는다. 같은 세션/요청 ID에 다른 문장은 거부한다. 처리 ID는 활성 세션 동안 유지해 오래된 요청의 재실행을 막으며, 대화 횟수만으로 세션을 끊지 않는다. 끝인사·연결 유실 정리 시 해당 세션의 ID 기록도 해제한다. 일반 응답 중복 결과는 20건 보존한다. 기억·활동 답변과 동행 명령은 캐시하지 않고 처리 ID로 재실행을 막는다. 실패한 기억 변경·동행 명령도 이전 요청을 다시 실행할 수 없으며 새 입력이 필요하다.
 

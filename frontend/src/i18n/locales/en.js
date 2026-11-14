@@ -4554,5 +4554,6 @@ export default Object.freeze({
   chatFriendPlaceholder: "Message to {name}",
   vehicleSeatEdit: "Edit seating",
   chatFriendName: "Friend",
+  chatTyping: "Typing…",
   casinoFriendsMode: "WITH FRIENDS",
 });

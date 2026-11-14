@@ -518,6 +518,22 @@ export class Wanderer {
     return true;
   }
 
+  /**
+   * 정해 준 점들을 차례로 걷는다 (함께 걷기: 유저가 지나간 자리를 그대로 밟음). 지금 자리에서 출발하므로 뒤돌아 가는 첫 걸음이 없다.
+   * 섬 위면 각 구간이 마른 땅(approachBits)으로 이어져야 한다. 못 걸으면 false (지금 가던 길은 그대로)
+   */
+  walkPath(points, why, { run = false } = {}) {
+    const path = [{ x: this.x, z: this.z }, ...points.filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.z)).map((p) => ({ x: p.x, z: p.z }))];
+    if (path.length < 2) return false;
+    if (!this.indoors && path.some((p, k) => k > 0 && !this.grid.clear(path[k - 1], p, this.grid.approachBits))) return false;
+    this.beginTrip(why, path.at(-1));
+    this.path = path; this.i = 1; this.destination = why; this.lookAt = null;
+    this.hesitate = null; this.walked = 0; this.length = pathLength(path);
+    this.driving = false; this.running = !!run && !this.indoors; this.speed = this.running ? PLAYER_RUN_SPEED : PLAYER_WALK_SPEED;
+    this.arrived = null; this.rest = Infinity;
+    return true;
+  }
+
   /** drive: 차를 탄 채로 곧장 (면허시험장 마당 안). 아니면 걷는다 */
   straightTo(x, z, why, { drive = false } = {}) {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return false;

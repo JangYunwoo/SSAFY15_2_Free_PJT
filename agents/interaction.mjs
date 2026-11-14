@@ -1,7 +1,54 @@
 // Conversation admission uses existing social plans. All movement runs inside Life.execute's body lock.
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const OPEN=new Set(['PROPOSED','ACCEPTED','MEETING','ACTIVE']);
-const FOLLOW_DISTANCE=4; // Keep conversational distance without forcing the exact occupied/off-grid human point.
+/** Companion stands this far from the user: beside or behind them, never on the same spot (1~2 cells). */
+export const FOLLOW_GAP=1.6;
+/** Closer than this is overlapping the user: step aside. */
+export const FOLLOW_STOP_MIN=1;
+/** Within FOLLOW_STOP_MIN..FOLLOW_STOP_MAX the companion just stands and faces the user. */
+export const FOLLOW_STOP_MAX=2.4;
+const TRAIL_STEP=0.75,TRAIL_MAX=80,TRAIL_JOIN=4;
+/** After the user walks out of a home, the companion waits this long at the door for the conversation to call it again. */
+export const HOME_REJOIN_WAIT_MS=10_000;
+const AROUND=[0,Math.PI/2,-Math.PI/2,Math.PI/4,-Math.PI/4,3*Math.PI/4,-3*Math.PI/4,Math.PI];
+
+/**
+ * Where the companion stands: `gap` from the user on the side it comes from (behind a walking user).
+ * `fits` rejects a spot (wall, water, outside the room); the side then turns until one fits.
+ */
+export function standPoint(from,user,gap=FOLLOW_GAP,fits=()=>true){
+  let dx=from.x-user.x,dz=from.z-user.z,d=Math.hypot(dx,dz);
+  if(d<1e-3){dx=0;dz=1;d=1;}
+  dx/=d;dz/=d;let first=null;
+  for(const turn of AROUND){
+    const c=Math.cos(turn),s=Math.sin(turn),p={x:user.x+(dx*c-dz*s)*gap,z:user.z+(dx*s+dz*c)*gap};
+    first??=p;if(fits(p))return p;
+  }
+  return first;
+}
+
+/** The user's own footsteps. The companion walks them (not a road route of its own) and drops any old path the moment the user turns. */
+export class FollowTrail {
+  constructor(){this.points=[];}
+  push(p){
+    if(!Number.isFinite(p?.x) || !Number.isFinite(p?.z))return;
+    const last=this.points.at(-1);
+    if(!last || Math.hypot(p.x-last.x,p.z-last.z)>=TRAIL_STEP){this.points.push({x:p.x,z:p.z});if(this.points.length>TRAIL_MAX)this.points.shift();}
+  }
+  clear(){this.points=[];}
+  /**
+   * Trail points still ahead of the companion, ending `gap` behind the user. null when the companion is not on the trail.
+   * It joins the newest footstep it can reach (`reach`, within TRAIL_JOIN): when the user turns back past it,
+   * that is the way back, never the rest of the old way out.
+   */
+  route(self,user,gap=FOLLOW_GAP,fits,reach=()=>true){
+    let k=-1;
+    for(let i=this.points.length-1;i>=0;i--){const p=this.points[i];if(Math.hypot(p.x-self.x,p.z-self.z)<TRAIL_JOIN && reach(p)){k=i;break;}}
+    if(k<0)return null;
+    const ahead=this.points.slice(k+1).filter(p=>Math.hypot(p.x-user.x,p.z-user.z)>gap);
+    return [...ahead,standPoint(ahead.at(-1)??self,user,gap,fits)];
+  }
+}
 
 export function stopInteractionTravel(w) {
   w.path=null;w.destination=null;w.arrived=null;w.running=false;w.rest=0;
@@ -21,20 +68,42 @@ export class ConversationInteractions {
     const r=await Promise.race([operation,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),this.timeoutMs);})]).finally(()=>clearTimeout(timer));
     return r?.ok?r.json:null;
   }
+  /** Every ignored or refused call leaves its reason in the log (once per plan and reason). */
+  skip(plan,why){
+    const key=`${plan?.id}:${why}`;
+    if(this.skipped===key)return false;
+    this.skipped=key;this.log(`동행 요청 ${plan?.id??'?'} 보류: ${why}`);return false;
+  }
   async offer(plan,life) {
-    if(!plan?.interaction || !UUID.test(plan.id??'') || !this.active())return false;
-    if(life.task?.kind==='interaction' || life.agenda.has('interaction'))return false;
+    if(!plan?.interaction || !UUID.test(plan.id??''))return false;
+    if(!this.active())return this.skip(plan,'runner_inactive');
+    if(life.task?.kind==='interaction' && life.task.args?.planId===plan.id || life.agenda.peek('interaction')?.args?.planId===plan.id)return false;
     const state=await this.request(plan.id);
-    if(state?.status==='PROPOSED' && state.mode==='conversation')return life.forceInteraction(plan.id,{conversation:true});
+    if(!state)return this.skip(plan,'state_unreadable');
+    if(state.status!=='PROPOSED')return false;
+    // A call (and "같이 가자" after it) comes now: the body drops what it is doing except a moment that cannot be cut.
+    if(['conversation','follow'].includes(state.mode)){
+      if(life.task?.kind==='interaction'){this.deferred=plan;return this.skip(plan,'after_current_interaction');}
+      const queued=life.forceInteraction(plan.id,{conversation:true});
+      if(!queued)return this.skip(plan,life.interactionRefusal??'not_queued');
+      if(life.hardToStop?.())this.log(`동행 요청 ${plan.id}: 지금은 바로 못 끊는 중 (${life.wander.tripPhase??life.wander.place}) — 끝나는 대로 감`);
+      return true;
+    }
+    if(life.task?.kind==='interaction' || life.agenda.has('interaction'))return this.skip(plan,'interaction_busy');
     // Existing promises and a train wait/ride have no resumable handoff contract; honor them first.
-    if(life.task?.kind==='together' || ['waiting','riding'].includes(life.wander.tripPhase) || life.task && !life.task.interruptible){await this.request(plan.id,'DECLINE','BUSY');return false;}
-    return life.forceInteraction(plan.id);
+    if(life.task?.kind==='together' || ['waiting','riding'].includes(life.wander.tripPhase) || life.task && !life.task.interruptible){this.skip(plan,'declined_busy');await this.request(plan.id,'DECLINE','BUSY');return false;}
+    return life.forceInteraction(plan.id) || this.skip(plan,life.interactionRefusal??'not_queued');
   }
   async answerRide(message){
     if(!this.activePlan || this.vehicleMode!=='ride_agent_driver')return null;
     const current=await this.request(this.activePlan);
     return this.active() && current?.status==='ACTIVE' && current.mode==='ride_agent_driver'
       && current.target?.publicId===message.from && current.vehicle?.driving===true && !current.vehicle.seated;
+  }
+  /** Life calls this once the body is free again: a call that arrived while the previous one was finishing (switching residents) is taken at once. */
+  async afterInteraction(life){
+    const next=this.deferred;this.deferred=null;
+    if(next)await this.offer(next,life).catch(()=>false);
   }
   onMessage(message){if(message.t==='ride.denied' && this.vehicleMode==='ride_user_driver')this.rideError='BOARDING_FAILED';}
   async stopVehicle(life,id,mode){
@@ -97,11 +166,15 @@ export class ConversationInteractions {
     if(!UUID.test(h?.spaceId??'') || ![h.x,h.z,h.halfX,h.halfZ].every(Number.isFinite)){
       await finish('FAIL','INVALID_TARGET');return {ok:false,failure:'INVALID_TARGET',count:0};
     }
-    let entered=false,last={x:w.x,z:w.z},progressAt=life.now();
+    let entered=false,last={x:w.x,z:w.z},progressAt=life.now(),aim=null;
     while(this.active() && !life.shouldYield()){
       const state=await this.request(id);
       if(!state){await finish('FAIL','NETWORK');break;}
-      if(state.status!=='ACTIVE')return {ok:state.status==='CANCELLED',failure:state.status==='CANCELLED'?null:state.reason??'STOPPED',count:0,summary:'집 방문 종료',interactionId:id};
+      if(state.status!=='ACTIVE'){
+        // The user walked out of the home: the conversation goes on, so the companion comes out and waits at the door to follow again.
+        this.rejoin=state.reason==='USER_LEFT' && entered;
+        return {ok:state.status==='CANCELLED',failure:state.status==='CANCELLED'?null:state.reason??'STOPPED',count:0,summary:'집 방문 종료',interactionId:id};
+      }
       life.step?.();const inside=state.homeState;
       if(!inside){await finish('FAIL','ENTRY_FAILED');break;}
       if(!entered && inside.agentRegistered){
@@ -109,9 +182,14 @@ export class ConversationInteractions {
       }
       if(entered){
         if(inside.inside && state.target?.place===place){
-          const target=state.target,x=Math.max(-h.halfX+.8,Math.min(h.halfX-.8,target.x)),z=Math.max(-h.halfZ+.8,Math.min(h.halfZ-.8,target.z));
-          if(Math.hypot(w.x-x,w.z-z)>1.3){if(!w.path)w.walkInside([x,z]);}
-          else{w.path=null;w.destination=null;w.rest=Infinity;}
+          // Same rule as outside: 1~2 cells beside/behind the user, never on their spot; a new user position replaces the old path.
+          const user=state.target,room=p=>Math.abs(p.x)<=h.halfX-.8 && Math.abs(p.z)<=h.halfZ-.8;
+          const distance=Math.hypot(w.x-user.x,w.z-user.z);
+          if(distance>=FOLLOW_STOP_MIN && distance<=FOLLOW_STOP_MAX){stopInteractionTravel(w);w.rest=Infinity;w.yaw=Math.atan2(user.x-w.x,user.z-w.z);aim=null;}
+          else{
+            const raw=standPoint(w,user,FOLLOW_GAP,room),spot={x:Math.max(-h.halfX+.8,Math.min(h.halfX-.8,raw.x)),z:Math.max(-h.halfZ+.8,Math.min(h.halfZ-.8,raw.z))};
+            if(!w.path || !aim || Math.hypot(aim.x-spot.x,aim.z-spot.z)>.5){w.walkInside([spot.x,spot.z]);aim=spot;}
+          }
         }
       }else{
         const distance=Math.hypot(w.x-h.x,w.z-h.z);
@@ -200,6 +278,50 @@ export class ConversationInteractions {
     const ended=await finish('FAIL',this.active()?'PREEMPTED':'STOPPED');
     return {ok:false,failure:ended?.reason??'STOPPED',count:0,summary:'차량 동행 중단',interactionId:id};
   }
+  /**
+   * One check of following on the island: stand 1~2 cells beside/behind a still user, walk the user's own trail when they move.
+   * A new user position replaces the old path at once (no walking an old route to its end, no turning back to it).
+   * Returns 'stand' | 'walking' (keep the current path) | 'routed' (a new path) | 'failed'.
+   */
+  followStep(w,user,trail,routedFor,id){
+    trail.push(user);
+    const distance=Math.hypot(w.x-user.x,w.z-user.z),why=`interaction:${id}`;
+    const fits=p=>w.grid.clear(p,p,w.grid.approachBits);
+    if(distance>=FOLLOW_STOP_MIN && distance<=FOLLOW_STOP_MAX){
+      stopInteractionTravel(w);w.rest=Infinity;w.yaw=Math.atan2(user.x-w.x,user.z-w.z);return 'stand';
+    }
+    // Near: any step of the user re-routes. Far (crossing the island): a real road route, refreshed per 1.5 m.
+    const changed=!routedFor || Math.hypot(routedFor.x-user.x,routedFor.z-user.z)>(distance>12?1.5:0.5);
+    if(!changed && w.path)return 'walking';
+    if(distance<FOLLOW_STOP_MIN){
+      // On top of the user (they walked into the companion): one step aside, never sharing the spot.
+      const spot=standPoint(w,user,FOLLOW_GAP,fits);
+      if(w.walkPath([spot],why))return 'routed';
+      stopInteractionTravel(w);w.rest=Infinity;return 'stand';
+    }
+    const run=distance>4,route=trail.route(w,user,FOLLOW_GAP,fits,p=>w.grid.clear(w,p,w.grid.approachBits));
+    if(route && w.walkPath(route,why,{run}))return 'routed';
+    const spot=standPoint(w,user,FOLLOW_GAP,fits);
+    if(distance<=8 && w.walkPath([spot],why,{run}))return 'routed';
+    // Far away (the first approach across the island): a real route to the spot beside the user.
+    const roadReached=!changed && w.arrived===why;
+    const routed=roadReached?false:w.walkTo(spot,{why,drive:false,run:true});
+    if(roadReached || !routed || (!w.path || w.length<=0.05)){
+      if(!w.walkNear([spot.x,spot.z],24,{why,drive:false}) && !w.walkNear([user.x,user.z],24,{why,drive:false}))return 'failed';
+    }
+    return 'routed';
+  }
+  /**
+   * Out of the home with the user, the companion stands at the door until the still-open conversation calls it again
+   * (that call is deferred and taken right after this task), instead of walking back to its old work in between.
+   * Bounded: without a call it returns to its work after HOME_REJOIN_WAIT_MS.
+   */
+  async awaitRecall(life){
+    const w=life.wander,until=life.now()+HOME_REJOIN_WAIT_MS;
+    w.rest=Infinity;
+    while(!this.deferred && this.active() && life.now()<until){life.step?.();await life.sleep(250);}
+    w.rest=0;
+  }
   async perform(life,id) {
     const w=life.wander;
     let outcome=null;
@@ -221,6 +343,7 @@ export class ConversationInteractions {
         this.vehicleMode=first.mode;return await this.performVehicle(life,id,first,finish);
       }
       let last={x:w.x,z:w.z},progressAt=life.now(),lastTarget=null;
+      const trail=new FollowTrail();
       while(this.active() && !life.shouldYield()) {
         const state=await this.request(id);
         if(!state){await finish('FAIL','NETWORK');break;}
@@ -241,23 +364,30 @@ export class ConversationInteractions {
           const userNear=Math.hypot(state.target.x-target.x,state.target.z-target.z)<=radius;
           const selfNear=state.self && Math.hypot(state.self.x-target.x,state.self.z-target.z)<=radius;
           if(userNear && selfNear){stopInteractionTravel(w);if(await finish('DONE'))break;}
-        } else if(distance<=FOLLOW_DISTANCE) {
-          stopInteractionTravel(w);w.rest=Infinity;lastTarget=null;progressAt=life.now();
-        }
-        if(distance>(state.mode==='destination'?(Number(target.radius)||3):FOLLOW_DISTANCE)) {
-          const moved=Math.hypot(w.x-last.x,w.z-last.z)>0.5;
-          if(moved){last={x:w.x,z:w.z};progressAt=life.now();}
-          if(life.now()-progressAt>15_000){await finish('FAIL','PATH_FAILED');break;}
-          const changed=!lastTarget || Math.hypot(lastTarget.x-target.x,lastTarget.z-target.z)>1.5;
-          if(changed || !w.path){
-            const why=`interaction:${id}`;
-            const roadReached=!changed && w.arrived===why;
-            const routed=roadReached?false:w.walkTo(target,{why,drive:false,run:true});
-            // A snapped road target may yield two identical points. Finish on the existing dry-ground approach route.
-            if(roadReached || !routed || ((!w.path || w.length<=0.05) && distance>FOLLOW_DISTANCE)){
-              if(!w.walkNear([target.x,target.z],24,{why,drive:false})){await finish('FAIL','PATH_FAILED');break;}
+          if(distance>radius) {
+            const moved=Math.hypot(w.x-last.x,w.z-last.z)>0.5;
+            if(moved){last={x:w.x,z:w.z};progressAt=life.now();}
+            if(life.now()-progressAt>15_000){await finish('FAIL','PATH_FAILED');break;}
+            const changed=!lastTarget || Math.hypot(lastTarget.x-target.x,lastTarget.z-target.z)>1.5;
+            if(changed || !w.path){
+              const why=`interaction:${id}`;
+              const roadReached=!changed && w.arrived===why;
+              const routed=roadReached?false:w.walkTo(target,{why,drive:false,run:true});
+              // A snapped road target may yield two identical points. Finish on the existing dry-ground approach route.
+              if(roadReached || !routed || ((!w.path || w.length<=0.05) && distance>radius)){
+                if(!w.walkNear([target.x,target.z],24,{why,drive:false})){await finish('FAIL','PATH_FAILED');break;}
+              }
+              lastTarget={x:target.x,z:target.z};
             }
-            lastTarget={x:target.x,z:target.z};
+          }
+        } else {
+          const step=this.followStep(w,target,trail,lastTarget,id);
+          if(step==='stand'){lastTarget=null;progressAt=life.now();last={x:w.x,z:w.z};}
+          else{
+            if(Math.hypot(w.x-last.x,w.z-last.z)>0.5){last={x:w.x,z:w.z};progressAt=life.now();}
+            if(life.now()-progressAt>15_000){await finish('FAIL','PATH_FAILED');break;}
+            if(step==='failed'){await finish('FAIL','PATH_FAILED');break;}
+            if(step==='routed')lastTarget={x:target.x,z:target.z};
           }
         }
         await life.sleep(750);
@@ -273,7 +403,9 @@ export class ConversationInteractions {
       const ack=clean?await this.request(id,'STOP'):null;
       if(clean && ack?.stopped){w.rest=0;life.state='free';}
       else{this.cleanupId=id;this.cleanupMode=this.homeMode?'home':this.vehicleMode??'conversation';this.blockedInteraction=true;w.rest=Infinity;life.state='cleanup_required';}
-      this.activePlan=null;this.vehicleMode=null;this.homeMode=false;
+      const rejoin=this.rejoin && clean && ack?.stopped;
+      this.activePlan=null;this.vehicleMode=null;this.homeMode=false;this.rejoin=false;
+      if(rejoin)await this.awaitRecall(life);
     }
   }
 }

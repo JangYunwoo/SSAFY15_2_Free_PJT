@@ -21,16 +21,5 @@ export function useAgentConversationLifecycle(engine) {
   }, [conversation?.interaction?.id, engine]);
 }
 
-// ChatBox owns the sole input and public message log.
-export default function AgentConversation({ engine }) {
-  const conversation = useUi(s => s.agentConversation);
-  if (!conversation) return null;
-  return <div className="chat-agent-status">
-    <div><b>{conversation.name}</b></div>
-    {conversation.pauseError && <p role="status">정지하지 못했어요: {conversation.pauseError}</p>}
-    {conversation.interaction?.waiting && !conversation.pauseError && <p role="status">{conversation.interaction.reply}</p>}
-    {conversation.pending && <p role="status">답을 기다리고 있어요…</p>}
-    {conversation.interactionError && <p role="status">{conversation.interactionError}</p>}
-    {conversation.error && <div role="alert">{conversation.error}</div>}
-  </div>;
-}
+// The status box above the chat is gone: notices go into the chat log (agentConversation.js announce),
+// and the input placeholder "○○에게 할 말" alone shows who you are talking to.

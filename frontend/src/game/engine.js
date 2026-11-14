@@ -800,6 +800,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       vehicleAppearance: (m) => others.appearance(m),
       denied: () => { sharedVehicle = null; }, // 서버가 내 차로 인정하지 않음 → 다른 주민에겐 기본 차로 보임
       chat: (id, text) => { others.chat(id, text); if (id !== net.me) sfx.talk(); },
+      agentChat: (m) => agentConversation.observe(m),
       emote: (id, e) => others.emote(id, e),
       fishShowcase: message => others.fishShowcase(message),
       fishBite: message => seaFishing.liveSignal(message), // 실시간 입질 (가짜 · 진짜) — 내 찌에만 옴
@@ -1335,6 +1336,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   }
   const agentConversation = new AgentConversationClient({
     notify: message => toast(message),
+    notice: ({ name, text }) => net.localChat({ name, text }),
     call: (method, path, body, timeout) => call(method, path, body, undefined, timeout ?? 5000),
     emit: state => {
       const previous = ui.get().agentConversation;
@@ -1343,11 +1345,13 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     },
     id: randomId, account: () => ui.get().account?.id ?? ui.get().player?.id,
   });
-  async function openAgentConversation(targetId) {
+  async function openAgentConversation(targetId, name = null) {
     if (!['world','interior'].includes(mode) || !net.online) return;
     keys.clear(); stick = null; stopFollow();
     if (seaFishing.active) seaFishing.cancelInput();
-    await agentConversation.open(targetId);
+    // Every double-click opens the chat with "○○에게 할 말", even after the chat was closed with X.
+    openChat();
+    await agentConversation.open(targetId, name);
   }
   const nearbyAgents = async () => (await call('GET','/agent-conversations/nearby')).items;
   let followClickTimer, agentSelectionEpoch = 0;
@@ -1368,7 +1372,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
         }
       }
       const targetId=pickNearest(points,e.clientX,e.clientY);
-      if(targetId) await openAgentConversation(targetId);
+      if(targetId) await openAgentConversation(targetId, candidates.find(c=>c.playerId===targetId)?.name ?? null);
     } catch(error) { toast(error.message); }
   }
   canvas.addEventListener('dblclick',agentAtPointer);

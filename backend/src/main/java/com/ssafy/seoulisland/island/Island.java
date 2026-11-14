@@ -2895,6 +2895,13 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 .map(r -> new ConversationResident(r.member.playerId(),r.id,r.name,r.place,r.x,r.z,r.session.getId())).toList();
     }
 
+    /** When this player went away (tab hidden, 💤), or 0 when present. Conversation safety net only. */
+    public synchronized long awaySince(UUID player) {
+        for (Resident r : residents.values())
+            if (r.joined && !r.detached() && r.member != null && player.equals(r.member.playerId())) return r.away ? Math.max(1, r.awaySince) : 0;
+        return 0;
+    }
+
     public synchronized boolean conversationAllowed(UUID player) {
         return residents.values().stream().anyMatch(r -> r.joined && !r.detached() && r.member != null
                 && player.equals(r.member.playerId()) && chatRefusal(r) == null);
@@ -2909,6 +2916,18 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
 
     /** Validate both current connections and publish the exchange under one island lock. */
     public boolean conversationExchange(ConversationResident user,ConversationResident agent,UUID requestId,String text,String reply) {
+        return conversationPublish(user,agent,requestId,new String[]{text,reply},null);
+    }
+
+    /**
+     * One public line of a targeted conversation: the user's words (agentSpeaks=false) or the agent's reply.
+     * The reply carries replyTo so the sender's client can clear its typing indicator at the moment everyone sees it.
+     */
+    public boolean conversationSay(ConversationResident user,ConversationResident agent,UUID requestId,boolean agentSpeaks,String line,UUID replyTo) {
+        return conversationPublish(user,agent,requestId,agentSpeaks?new String[]{null,line}:new String[]{line,null},replyTo);
+    }
+
+    private boolean conversationPublish(ConversationResident user,ConversationResident agent,UUID requestId,String[] lines,UUID replyTo) {
         var viewers=conversationResidents().stream().filter(r -> user.place().equals(r.place()))
                 .filter(r -> !user.place().startsWith("space:") || propertyVisits.present(r.playerId(),UUID.fromString(user.place().substring(6)))).toList();
         synchronized(this) {
@@ -2918,9 +2937,11 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
             if(u.isEmpty() || a.isEmpty() || !user.place().equals(u.get().place()) || !user.place().equals(a.get().place())) return false;
             UUID exchangeId=UUID.randomUUID(); // A fresh session may legitimately reuse a caller request ID.
             for(int n=0;n<2;n++) {
-                var actor=n==0?u.get():a.get();String line=n==0?text:reply;
+                String line=lines[n];if(line==null)continue;
+                var actor=n==0?u.get():a.get();
                 UUID id=UUID.nameUUIDFromBytes((exchangeId+":"+user.playerId()+":"+requestId+":"+n).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                var msg=Map.of("t","agent-chat","id",actor.publicId(),"name",actor.name(),"text",line,"messageId",id.toString(),"targetAgentId",agent.playerId().toString(),"at",System.currentTimeMillis());
+                Map<String,Object> msg=new LinkedHashMap<>(Map.of("t","agent-chat","id",actor.publicId(),"name",actor.name(),"text",line,"messageId",id.toString(),"targetAgentId",agent.playerId().toString(),"at",System.currentTimeMillis()));
+                if(n==1 && replyTo!=null)msg.put("replyTo",replyTo.toString());
                 var wire=new TextMessage(mapper.writeValueAsString(msg));
                 for(var viewer:residents.values())if(viewer.joined && !viewer.detached() && viewer.member!=null && actor.place().equals(viewer.place)
                         && (viewer.member.playerId().equals(user.playerId()) || viewer.member.playerId().equals(agent.playerId())

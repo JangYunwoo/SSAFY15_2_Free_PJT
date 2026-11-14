@@ -5,7 +5,7 @@ import { runInNewContext } from 'node:vm';
 
 const component = readFileSync(new URL('../src/components/AgentConversation.jsx', import.meta.url), 'utf8');
 const chat = readFileSync(new URL('../src/components/ChatBox.jsx', import.meta.url), 'utf8');
-const hook = component.slice(component.indexOf('export function useAgentConversationLifecycle'), component.indexOf('// ChatBox owns'))
+const hook = component.slice(component.indexOf('export function useAgentConversationLifecycle'), component.indexOf('// The status box above the chat is gone'))
   .replace('export function', 'function');
 
 function lifecycle(state, owner = state.account?.id) {
@@ -38,10 +38,21 @@ test('ChatBox keeps lifecycle outside visibility branches and owns the only inpu
   assert.ok(chat.indexOf('useAgentConversationLifecycle(engine);') < chat.indexOf('if (hidden)'));
   assert.doesNotMatch(component,/<input|<form|role="dialog"|AI와 대화/);
   assert.doesNotMatch(component,/선택 해제|다시 확인|대화 정지 종료/);
-  assert.match(chat,/\{open && <AgentConversation engine=\{engine\} \/>\}/);
 });
 
-test('a called resident that has not started coming shows the server waiting notice',()=>{
-  // The server sets interaction.waiting after 15 seconds; the notice is its reply, hidden once a pause error explains the outcome.
-  assert.match(component,/conversation\.interaction\?\.waiting && !conversation\.pauseError && <p role="status">\{conversation\.interaction\.reply\}<\/p>/);
+test('no status box above the chat: the placeholder names the partner and typing is a chat line',()=>{
+  assert.doesNotMatch(chat,/<AgentConversation\b/);
+  assert.doesNotMatch(component,/export default|chat-agent-status|role="status"|role="alert"/);
+  assert.match(chat,/t\('chatFriendPlaceholder', \{ name: agentConversation\.name \}\)/);
+  assert.match(chat,/\{typing && <li key="agent-typing" className="chat-typing"[^>]*><span className="chat-say"><b>\{agentConversation\.name\}<\/b>\{t\('chatTyping'\)\}<\/span><\/li>\}/);
+  assert.match(chat,/const typing = !!agentConversation\?\.sessionId && \(agentConversation\.awaiting\?\.length \?\? 0\) > 0;/);
+});
+
+test('every double-click on a resident opens the chat, even after it was closed with X',()=>{
+  const engine=readFileSync(new URL('../src/game/engine.js',import.meta.url),'utf8');
+  const fn=engine.slice(engine.indexOf('async function openAgentConversation'),engine.indexOf('const nearbyAgents'));
+  assert.match(fn,/openChat\(\);\s*\n\s*await agentConversation\.open\(targetId, name\)/);
+  assert.match(engine,/openAgentConversation\(targetId, candidates\.find\(c=>c\.playerId===targetId\)\?\.name \?\? null\)/);
+  // X only folds the window: it never closes the conversation, so the resident keeps following.
+  assert.match(engine,/closeChat\(\) \{ ui\.set\(\{ chatOpen: false \}\); canvas\.focus\(\{ preventScroll: true \}\); \}/);
 });

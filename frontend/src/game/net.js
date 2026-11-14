@@ -387,6 +387,7 @@ export class IslandNet {
         this.chat = mergeChat(this.chat, [this.chatLine(m, false)], CHAT_KEEP); // 같은 messageId 는 한 번만 · 서버 시각 순
         ui.set({ chat: this.chat });
         this.on.chat?.(m.id, m.text);
+        if (m.t === 'agent-chat') this.on.agentChat?.(m); // AI 답이 모두에게 보이는 그 순간 내 "입력 중…" 도 끝남
         break;
       }
       case 'bye':
@@ -425,6 +426,13 @@ export class IslandNet {
     this.clkSendT = []; clearTimeout(this.clkWaitT); this.clkWaitT = 0;
   }
 
+  /** 나에게만 보이는 줄 (AI 대화 안내). 서버로 보내지 않고 말풍선도 띄우지 않는다 */
+  localChat({ name, text }) {
+    const at = Date.now();
+    this.localSeq = (this.localSeq ?? 0) + 1;
+    this.chat = mergeChat(this.chat, [{ key: `local:${at}:${this.localSeq}`, id: 'notice:agent', name, text, at, got: at, mine: false, old: false, local: true }], CHAT_KEEP);
+    ui.set({ chat: this.chat });
+  }
   chatLine(c, old) { return { key: chatKey(c), messageId: c.messageId, id: c.id, name: c.name, text: c.text, at: c.at, got: Date.now(), mine: c.id === this.me, old }; }
 
   say(text) { const t = text.trim(); if (t) this.send({ t: 'chat', text: t.slice(0, 80) }); }
