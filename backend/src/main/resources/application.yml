@@ -519,6 +519,10 @@ app:
     enabled: ${VEHICLE_SEAT_ENABLED:false}
     player-ids: ${VEHICLE_SEAT_PLAYER_IDS:}
 
+  vehicle-quality:
+    warnings-enabled: ${VEHICLE_QUALITY_WARNINGS_ENABLED:false}
+    player-ids: ${VEHICLE_QUALITY_PLAYER_IDS:}
+
   vehicle-ai-v2:
     enabled: ${VEHICLE_AI_V2_ENABLED:false}
     # 쉼표로 나눈 플레이어 UUID

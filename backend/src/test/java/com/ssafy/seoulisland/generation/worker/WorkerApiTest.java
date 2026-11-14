@@ -60,6 +60,33 @@ class WorkerApiTest {
     @Autowired
     private GenerationJobRecovery recovery;
 
+    @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
+    com.ssafy.seoulisland.vehicle.VehicleQualityWarnings quality;
+
+    @Test void warningOnlyAndOptionalCheckFailureNeverFailValidGeneration() {
+        for(boolean checkError:List.of(false,true)) {
+            drainQueue(); String jobId=queueJob();
+            java.util.UUID player=jdbc.queryForObject("SELECT requester_player_id FROM generation_jobs WHERE id=?::uuid",java.util.UUID.class,jobId);
+            org.mockito.Mockito.doReturn(true).when(quality).allows(player);
+            jdbc.update("UPDATE generation_jobs SET generation_mode='GAME_DESIGN' WHERE id=?::uuid",jobId);
+            if(checkError) org.mockito.Mockito.doThrow(new IllegalStateException("fixture checker error")).when(quality).forJob(org.mockito.ArgumentMatchers.any(),org.mockito.ArgumentMatchers.any());
+            Res claimed=claim(); byte[] glb=GlbFixtures.car(0,6.5,1.8,.6);
+            uploadModel(claimed,glb); uploadTicket(ticket(claimed,"thumbnail"),pngBytes());
+            Res done=complete(jobId,(String)claimed.body().get("leaseToken"),claimed,glb.length,1000,"1.80","0.60","6.50");
+            assertThat(done.status()).as("%s",done.body()).isEqualTo(200);
+            assertThat(done.body().get("status")).isEqualTo("SUCCEEDED"); assertThat(artifactStatusOf(jobId)).isEqualTo("PASSED");
+            String status=jdbc.queryForObject("SELECT validation_report_json->'qualityWarnings'->>'status' FROM generation_artifacts WHERE generation_job_id=?::uuid",String.class,jobId);
+            assertThat(status).isEqualTo(checkError?"UNAVAILABLE":"WARNING");
+        }
+        drainQueue(); String broken=queueJob();
+        java.util.UUID owner=jdbc.queryForObject("SELECT requester_player_id FROM generation_jobs WHERE id=?::uuid",java.util.UUID.class,broken);
+        org.mockito.Mockito.doReturn(true).when(quality).allows(owner);
+        Res claimed=claim(); byte[] junk="broken glb fixture".getBytes(StandardCharsets.UTF_8);
+        uploadModel(claimed,junk);uploadTicket(ticket(claimed,"thumbnail"),pngBytes());
+        Res blocked=complete(broken,(String)claimed.body().get("leaseToken"),claimed,junk.length,1000,"1.80","1.45","4.30");
+        assertThat(blocked.body().get("status")).isEqualTo("FAILED");assertThat(artifactStatusOf(broken)).isEqualTo("FAILED");
+    }
+
     private ApiClient api;
 
     private ApiClient api() {

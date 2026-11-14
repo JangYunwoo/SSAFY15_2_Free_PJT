@@ -125,6 +125,7 @@ public class GenerationJobService {
     private final BusinessOperationRepository operations;
     private final VehicleGradeLimits gradeLimits;
     private final VehicleAiV2Access v2Access;
+    private final com.ssafy.seoulisland.vehicle.VehicleQualityWarnings quality;
     /** 운영 기능 스위치. 없으면(직접 만든 테스트) 늘 켜짐 */
     private FeatureSwitches switches;
 
@@ -142,9 +143,10 @@ public class GenerationJobService {
             AnalyticsRecorder analytics,
             GenerationChargeService billing, GenerationChargeRepository charges,
             BusinessOperationRepository operations, VehicleGradeLimits gradeLimits,
-            VehicleAiV2Access v2Access) {
+            VehicleAiV2Access v2Access, com.ssafy.seoulisland.vehicle.VehicleQualityWarnings quality) {
         this.gradeLimits = gradeLimits;
         this.v2Access = v2Access;
+        this.quality = quality;
         this.jobs = jobs;
         this.jobInputs = jobInputs;
         this.files = files;
@@ -347,7 +349,9 @@ public class GenerationJobService {
                 artifact.getWidthM(),
                 artifact.getHeightM(),
                 artifact.getLengthM(),
-                readTree(artifact.getValidationReportJson()),
+                artifact.getGenerationJob().getJobType()==MVP3_JOB_TYPE
+                    ? quality.forViewer(artifact.getValidationReportJson(), artifact.getGenerationJob().getRequesterPlayer().getId(), artifact.getGenerationJob().getGenerationMode())
+                    : readTree(artifact.getValidationReportJson()),
                 modelUrl,
                 thumbnailUrl,
                 previewExpiresAt,

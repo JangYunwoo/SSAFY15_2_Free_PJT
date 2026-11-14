@@ -16,13 +16,15 @@ public class VehicleSeatController {
     private final JdbcClient db;
     private final VehicleSeatChat chat;
     private final tools.jackson.databind.ObjectMapper json;
+    private final VehicleQualityWarnings quality;
 
-    public VehicleSeatController(VehicleAppearanceService service, VehicleSeatAccess access, JdbcClient db, VehicleSeatChat chat, tools.jackson.databind.ObjectMapper json) {
+    public VehicleSeatController(VehicleAppearanceService service, VehicleSeatAccess access, JdbcClient db, VehicleSeatChat chat, tools.jackson.databind.ObjectMapper json, VehicleQualityWarnings quality) {
         this.service = service;
         this.access = access;
         this.db = db;
         this.chat = chat;
         this.json = json;
+        this.quality = quality;
     }
 
     @GetMapping("/seat-editor")
@@ -53,13 +55,13 @@ public class VehicleSeatController {
     public Map<String, Object> read(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
         var state = service.readSeat(me.playerId(), id);
         return Map.of("vehicleAssetId", id, "appearanceRevision", state.appearanceRevision(),
-                "appearance", state.appearance().view(), "chatEnabled", chat.enabled());
+                "appearance", state.appearance().view(), "chatEnabled", chat.enabled(), "qualityEnabled", quality.allows(me.playerId()));
     }
 
     @PutMapping("/{id}/seat")
     public Map<String, Object> save(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id, @RequestBody JsonNode body) {
         var state = service.saveSeat(me.playerId(), id, body);
         return Map.of("vehicleAssetId", id, "appearanceRevision", state.appearanceRevision(),
-                "appearance", state.appearance().view(), "chatEnabled", chat.enabled());
+                "appearance", state.appearance().view(), "chatEnabled", chat.enabled(), "qualityEnabled", quality.allows(me.playerId()));
     }
 }
