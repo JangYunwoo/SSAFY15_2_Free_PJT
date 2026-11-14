@@ -123,8 +123,10 @@ export class Life {
 
   async loop() {
     while (!this.stopped) {
+      // 불렸는데(대화 · 동행 요청이 줄에 있음) 쉬는 중이면 쉬기를 끝내고 바로 간다 (2026-11-14 진우 · 신일: 멈춘 산책이 남긴 끝없는 쉬기 때문에 몇 시간 안 옴)
+      if (this.wander.rest > 0 && !this.wander.path && this.available() && this.agenda.ready().some((t) => t.kind === 'interaction')) this.wander.rest = 0;
       // 걷는 중이거나 아직 쉬는 중이면 기다림
-      if (!this.available() || this.wander.path || this.wander.rest > 0) { await this.sleep(500); continue; }
+      if (!this.available() || this.wander.path || this.wander.rest > 0) { this.noteCallBlocked(); await this.sleep(500); continue; }
       await this.farm?.refresh().catch(() => null); // 5분에 한 번 텃밭 · 지갑
       await this.shopping?.refresh().catch(() => null); // 10분에 한 번 가게 상품 · 집 가구
       await this.home?.refresh().catch(() => null);     // 10분에 한 번 내 집 · 섬 위 집 목록
@@ -354,15 +356,61 @@ export class Life {
     return this.agenda.submit({ kind: 'place', priority: PRIORITY.EVENT, args: { placeId }, source: 'admin',
       key: `place:${placeId}:${key ?? this.now()}` });
   }
-  /** A conversation invitation queues one body task; a fresh server start ACK is still required. */
+  /**
+   * A conversation invitation queues one body task; a fresh server start ACK is still required.
+   * conversation (a call / follow): comes now. The current work stops at its next check unless the moment truly
+   * cannot be cut (hardToStop), and resumes after the goodbye. Other modes still wait for promises and trains.
+   * Why a call was not queued is kept in interactionRefusal (logged by the caller).
+   */
   forceInteraction(planId,{conversation=false}={}) {
-    if(this.stairs?.running || this.agenda.peek('minigame')?.args?.stairsRoom)return false;
-    if(this.agenda.has('interaction') || this.task?.kind==='interaction' || !conversation && (this.task?.kind==='together' || ['waiting','riding'].includes(this.wander.tripPhase)))return false;
-    const priority=conversation && this.task?.kind==='together'?(this.task.priority??PRIORITY.PROMISE):PRIORITY.EVENT;
-    const queued=this.agenda.submit({kind:'interaction',priority,source:'together',args:{planId},key:`interaction:${planId}`,
+    this.interactionRefusal=null;
+    const refuse=(why)=>{this.interactionRefusal=why;return false;};
+    if(!conversation && (this.stairs?.running || this.agenda.peek('minigame')?.args?.stairsRoom))return refuse('stairs');
+    if(this.task?.kind==='interaction')return refuse(this.task.args?.planId===planId?'already_running':'other_running');
+    const queued=this.agenda.peek('interaction');
+    if(queued && queued.args?.planId===planId)return refuse('already_queued');
+    if(queued){
+      // A newer call replaces one that never started (the user switched or called again); the server already closed the old plan.
+      if(!conversation)return refuse('other_queued');
+      this.agenda.queue.splice(this.agenda.queue.indexOf(queued),1);
+      this.log(`동행 요청 교체: ${queued.args?.planId} → ${planId}`);
+    }
+    if(!conversation && (this.task?.kind==='together' || ['waiting','riding'].includes(this.wander.tripPhase)))return refuse('busy');
+    const ok=this.agenda.submit({kind:'interaction',priority:PRIORITY.EVENT,source:'together',args:{planId,conversation},key:`interaction:${planId}`,
       interruptible:false,maxAttempts:1,timeoutMs:Infinity});
-    if(queued && !this.task && !this.wander.path)this.wander.rest=0;
-    return queued;
+    if(!ok)return refuse('duplicate_key');
+    if(!this.task && !this.wander.path)this.wander.rest=0;
+    return true;
+  }
+
+  /** Moments that cannot be cut for a call: on the subway, inside a building or home, in a stairs game. The call waits for them only. */
+  hardToStop() {
+    const w=this.wander;
+    return ['waiting','riding'].includes(w.tripPhase) || (w.place??'world')!=='world' || !!this.stairs?.running;
+  }
+
+  /** A call is queued and the current work can stop now: it yields at its next check (its resume point is kept). */
+  calledAway() {
+    const t=this.task;
+    if(!t || t.kind==='interaction' || this.hardToStop())return false;
+    const now=this.now();
+    return this.agenda.queue.some((q)=>q.kind==='interaction' && q.args?.conversation && q.notBefore<=now);
+  }
+
+  /** Movement checks: a more urgent task, or a call. */
+  preemptNow() {
+    return !!(this.task?.interruptible && this.agenda.shouldPreempt(this.task)) || this.calledAway();
+  }
+
+  /** A queued call that the body loop cannot start yet leaves a reason in the log (once per reason). */
+  noteCallBlocked() {
+    const call=this.agenda.peek('interaction');
+    if(!call){this.callBlockedNote=null;return;}
+    const why=!this.available()?'unavailable':this.wander.path?'walking':`resting(${this.wander.rest})`;
+    const key=`${call.args?.planId}:${why}`;
+    if(this.callBlockedNote===key)return;
+    this.callBlockedNote=key;
+    if(why!=='walking')this.log(`동행 요청 대기: ${why}`);
   }
 
   forceStairs(roomId) {
@@ -399,7 +447,7 @@ export class Life {
   shouldYield() {
     if (this.stopped) return true;
     if (this.now() >= this.deadline) return true;
-    return !!this.task && this.agenda.shouldPreempt(this.task);
+    return !!this.task && (this.agenda.shouldPreempt(this.task) || this.calledAway());
   }
 
   /** 행동 하나를 평가기에 남기며 끝까지 한다 (telemetry.mjs). 결과 { ok?, failure?, coins, summary } */
@@ -532,10 +580,13 @@ export class Life {
       this.deadline = Infinity;
       this.locks.releaseAll(owner);
     }
+    if (task.kind === 'interaction') await this.interactions?.afterInteraction?.(this);
     const preempted = task.kind!=='interaction' && !!result?.cancelled && !this.stopped;
     // ACTIVE: 새 스냅샷으로 전후를 비교해 판단 결과 글을 만들고 실행 권한을 끈다 (실패해도 결과는 그대로)
     if (task.active && !preempted && this.shadow?.settle) result = await this.shadow.settle(task, result).catch(() => result);
     const succeeded = !(result?.ok === false || result?.failure);
+    // 멈춘 일(걷기 도중 walkTo 가 rest=Infinity 로 둔 채 path 만 지움)이 끝없는 쉬기를 남기면 생활 루프가 영영 멈춘다
+    if (this.state === 'free' && !this.wander.path && this.wander.rest === Infinity) this.wander.rest = preempted ? 0 : this.rand(3, 8);
     if (preempted) {
       this.log(`${task.kind}: 더 급한 일 때문에 잠깐 멈춤 (나중에 이어서)`);
       const conversation=this.agenda.has('interaction') || !!this.agenda.peek('minigame')?.args?.stairsRoom;
@@ -804,7 +855,7 @@ export class Life {
   async gridWalkAndWait(why) {
     const deadline = Math.min(this.now() + 30 * 60_000, this.deadline);
     while (!this.stopped && this.wander.arrived !== why && this.now() < deadline) {
-      if(this.task?.interruptible && this.agenda.shouldPreempt(this.task)){
+      if(this.preemptNow()){
         this.task.travelPreempted=true;this.wander.path=null;this.wander.destination=null;this.wander.endTrip?.();return false;
       }
       await this.sleep(300);
@@ -819,7 +870,7 @@ export class Life {
     const w = this.wander;
     const yielded=()=>{
       if(this.task?.travelPreempted)return true;
-      if(this.task?.interruptible && this.agenda.shouldPreempt(this.task)){
+      if(this.preemptNow()){
         this.task.travelPreempted=true;w.path=null;w.destination=null;w.endTrip?.();return true;
       }
       return false;

@@ -47,3 +47,12 @@ test('no status box above the chat: the placeholder names the partner and typing
   assert.match(chat,/\{typing && <li key="agent-typing" className="chat-typing"[^>]*><span className="chat-say"><b>\{agentConversation\.name\}<\/b>\{t\('chatTyping'\)\}<\/span><\/li>\}/);
   assert.match(chat,/const typing = !!agentConversation\?\.sessionId && \(agentConversation\.awaiting\?\.length \?\? 0\) > 0;/);
 });
+
+test('every double-click on a resident opens the chat, even after it was closed with X',()=>{
+  const engine=readFileSync(new URL('../src/game/engine.js',import.meta.url),'utf8');
+  const fn=engine.slice(engine.indexOf('async function openAgentConversation'),engine.indexOf('const nearbyAgents'));
+  assert.match(fn,/openChat\(\);\s*\n\s*await agentConversation\.open\(targetId, name\)/);
+  assert.match(engine,/openAgentConversation\(targetId, candidates\.find\(c=>c\.playerId===targetId\)\?\.name \?\? null\)/);
+  // X only folds the window: it never closes the conversation, so the resident keeps following.
+  assert.match(engine,/closeChat\(\) \{ ui\.set\(\{ chatOpen: false \}\); canvas\.focus\(\{ preventScroll: true \}\); \}/);
+});

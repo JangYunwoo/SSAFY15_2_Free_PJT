@@ -1345,11 +1345,13 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     },
     id: randomId, account: () => ui.get().account?.id ?? ui.get().player?.id,
   });
-  async function openAgentConversation(targetId) {
+  async function openAgentConversation(targetId, name = null) {
     if (!['world','interior'].includes(mode) || !net.online) return;
     keys.clear(); stick = null; stopFollow();
     if (seaFishing.active) seaFishing.cancelInput();
-    await agentConversation.open(targetId);
+    // Every double-click opens the chat with "○○에게 할 말", even after the chat was closed with X.
+    openChat();
+    await agentConversation.open(targetId, name);
   }
   const nearbyAgents = async () => (await call('GET','/agent-conversations/nearby')).items;
   let followClickTimer, agentSelectionEpoch = 0;
@@ -1370,7 +1372,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
         }
       }
       const targetId=pickNearest(points,e.clientX,e.clientY);
-      if(targetId) await openAgentConversation(targetId);
+      if(targetId) await openAgentConversation(targetId, candidates.find(c=>c.playerId===targetId)?.name ?? null);
     } catch(error) { toast(error.message); }
   }
   canvas.addEventListener('dblclick',agentAtPointer);

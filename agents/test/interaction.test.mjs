@@ -31,21 +31,22 @@ function fixture({cancelAt=7,timeoutMs=2500}={}) {
   const sleep=async ms=>{for(let left=ms;left>0;left-=100){const dt=Math.min(left,100);now+=dt;wander.step(dt/1000);}await Promise.resolve();};
   const tracker=new ActionTracker({api,now:()=>now,fencingToken:()=>1});
   const life=new Life({wander,card,api,tracker,now:()=>now,sleep,rng:()=>0.5,log:m=>logs.push(m)});
-  const client=new ConversationInteractions({api,fencingToken:()=>1,active:()=>active,timeoutMs});life.interactions=client;
+  const client=new ConversationInteractions({api,fencingToken:()=>1,active:()=>active,timeoutMs,log:m=>logs.push(m)});life.interactions=client;
   return {life,wander,client,calls,state,logs,active:v=>active=v,custom:f=>custom=f};
 }
 test('movement cleanup retains coordinates and releases driving/path state',()=>{
   let ended=0;const w={x:9,z:11,path:[1],destination:'x',driving:true,keepCar:true,endTrip:()=>ended++};
   stopInteractionTravel(w);assert.equal(w.x,9);assert.equal(w.z,11);assert.equal(w.path,null);assert.equal(w.driving,false);assert.equal(w.carOff,true);assert.equal(ended,1);
 });
-test('invitation queues once; a noninterruptible transaction is declined, paused body never queues',async()=>{
+test('invitation queues once; a noninterruptible transaction declines a trip, paused body never queues',async()=>{
   const f=fixture();assert.equal(await f.client.offer({id,interaction:true},f.life),true);
   assert.equal(await f.client.offer({id,interaction:true},f.life),false);assert.equal(f.life.agenda.size,1);
-  const busy=fixture();busy.life.task={kind:'sell',interruptible:false};assert.equal(await busy.client.offer({id,interaction:true},busy.life),false);
+  const busy=fixture();busy.state.mode='destination';busy.life.task={kind:'sell',interruptible:false};assert.equal(await busy.client.offer({id,interaction:true},busy.life),false);
   assert.equal(busy.calls.at(-1).body.action,'DECLINE');assert.equal(busy.life.agenda.size,0);
   const paused=fixture();paused.active(false);assert.equal(await paused.client.offer({id,interaction:true},paused.life),false);assert.equal(paused.calls.length,0);
+  assert.ok(paused.logs.some(x=>x.includes('보류: runner_inactive')),'an ignored call leaves its reason');
   for(const kind of ['promise','waiting','riding']){
-    const committed=fixture();committed.life.task={kind:kind==='promise'?'together':'story',interruptible:true};
+    const committed=fixture();committed.state.mode='destination';committed.life.task={kind:kind==='promise'?'together':'story',interruptible:true};
     if(kind!=='promise')committed.wander.tripPhase=kind;
     assert.equal(await committed.client.offer({id,interaction:true},committed.life),false);assert.equal(committed.state.status,'DECLINED');assert.equal(committed.life.agenda.size,0);
   }
@@ -122,8 +123,8 @@ test('a preempted station walk cannot continue the final subway leg',async()=>{
   f.life.tram={track:true,go:async()=>assert.fail('preempted task must not board')};
   assert.equal(await f.life.travelAndWait(to.exit,'original'),false);assert.equal(phase,'to_station');assert.equal(legs,1);assert.equal(f.wander.tripPhase,null);
 });
-test('noninterruptible wallet work completes once before an invitation can own the body',async()=>{
-  const f=fixture();let paid=0;
+test('noninterruptible wallet work completes once before a trip invitation can own the body',async()=>{
+  const f=fixture();f.state.mode='destination';let paid=0;
   f.life.farm={session:async()=>{paid++;assert.equal(await f.client.offer({id,interaction:true},f.life),false);return {ok:true,count:1,summary:'harvest'};}};
   await f.life.execute({kind:'farming',args:{},priority:5,interruptible:false,resources:['body','wallet'],maxAttempts:1});
   assert.equal(paid,1);assert.equal(f.life.locks.held.size,0);assert.equal(f.life.agenda.has('interaction'),false);
@@ -162,11 +163,56 @@ test('conversation queues behind committed wallet work without cancelling or pay
   await f.life.execute(f.life.agenda.take());assert.equal(paid,1);assert.equal(f.wander.path,null);assert.equal(f.life.state,'free');
 });
 
-test('conversation waits for an existing together promise instead of cancelling and replaying it',async()=>{
+test('a call pauses an existing together promise; the promise is queued again and resumed after the conversation',async()=>{
   const f=fixture();f.state.mode='conversation';
   f.life.task={kind:'together',priority:PRIORITY.PROMISE,interruptible:true};
   assert.equal(await f.client.offer({id,interaction:true},f.life),true);
-  assert.equal(f.life.shouldYield(),false);assert.equal(f.life.agenda.has('interaction'),true);
+  assert.equal(f.life.shouldYield(),true,'the call is more urgent than the promise');
   f.life.task=null;await f.life.execute(f.life.agenda.take());
   assert.equal(f.state.status,'CANCELLED');assert.equal(f.life.state,'free');
+});
+test('a call stops work that is not normally interruptible and resumes it after the goodbye; truly uncuttable moments wait',async()=>{
+  for(const mode of ['conversation','follow']){
+    const f=fixture();f.state.mode=mode;
+    f.life.task={kind:'sell',priority:PRIORITY.DAILY,interruptible:false};
+    assert.equal(f.life.shouldYield(),false);
+    assert.equal(await f.client.offer({id,interaction:true},f.life),true,mode);
+    assert.equal(f.life.shouldYield(),true,`${mode}: sell stops at its next check`);assert.equal(f.life.preemptNow(),true);
+    for(const [field,value] of [['tripPhase','riding'],['tripPhase','waiting'],['place','shop:boutique'],['place','space:00000000-0000-4000-8000-000000000001']]){
+      const before=f.wander[field];f.wander[field]=value;
+      assert.equal(f.life.shouldYield(),false,`${field}=${value} is waited out`);assert.equal(f.life.hardToStop(),true);
+      f.wander[field]=before;
+    }
+    f.life.stairs={running:true};assert.equal(f.life.shouldYield(),false,'a stairs game in play is finished first');f.life.stairs=null;
+    assert.equal(f.life.shouldYield(),true,'comes as soon as the moment ends');
+    f.life.task=null;
+  }
+});
+test('a walk stopped by a call never leaves an endless rest (2026-11-14 진우/신일 froze for hours)',async()=>{
+  const f=fixture({cancelAt:2}),spot=grid.spots.find(s=>Math.hypot(s.x-f.wander.x,s.z-f.wander.z)>20);
+  f.state.mode='conversation';
+  // A resumed explore walks with walkTo (rest=Infinity until arrival); the call arrives mid-walk.
+  const explore={kind:'explore',priority:PRIORITY.FREE,interruptible:true,args:{resume:{target:{x:spot.x,z:spot.z},why:spot.id}},resources:['body'],maxAttempts:1};
+  let offered=false;const realSleep=f.life.sleep;
+  f.life.sleep=async ms=>{if(!offered && f.wander.path){offered=true;assert.equal(await f.client.offer({id,interaction:true},f.life),true);}return realSleep(ms);};
+  await f.life.execute(explore);f.life.sleep=realSleep;
+  assert.equal(offered,true);assert.equal(f.wander.path,null);
+  assert.notEqual(f.wander.rest,Infinity,'the body loop must be able to take the call');
+  assert.equal(f.life.agenda.peek('interaction')?.args?.planId,id);
+  const resumed=f.life.agenda.queue.find(t=>t.kind==='explore');assert.ok(resumed?.args?.resume,'the stopped walk keeps its resume point');
+  // Even an endless rest left by older code is skipped once a call is waiting.
+  f.wander.rest=Infinity;let took=0;f.life.available=()=>true;
+  f.life.next=async()=>{took++;f.life.stopped=true;};await f.life.loop();assert.equal(took,1);
+});
+test('a newer call replaces one that never started, and a call during another conversation is taken right after it',async()=>{
+  const older='00000000-0000-4000-8000-000000000011',newer='00000000-0000-4000-8000-000000000012';
+  const f=fixture();f.state.mode='conversation';
+  assert.equal(f.life.forceInteraction(older,{conversation:true}),true);
+  assert.equal(f.life.forceInteraction(newer,{conversation:true}),true);
+  assert.deepEqual(f.life.agenda.queue.filter(t=>t.kind==='interaction').map(t=>t.args.planId),[newer]);
+  assert.equal(f.life.forceInteraction(older),false,'a trip does not replace a call');assert.equal(f.life.interactionRefusal,'other_queued');
+  const g=fixture();g.state.mode='conversation';g.life.task={kind:'interaction',args:{planId:older}};
+  assert.equal(await g.client.offer({id:newer,interaction:true},g.life),false);assert.equal(g.life.agenda.has('interaction'),false);
+  g.life.task=null;await g.client.afterInteraction(g.life);
+  assert.equal(g.life.agenda.peek('interaction')?.args?.planId,newer);
 });

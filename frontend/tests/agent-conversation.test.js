@@ -332,3 +332,26 @@ test('an old name-call model request cannot lock a later name lookup',async()=>{
   f.requests.at(-1).resolve({sessionId:'new',reply:'hello B'});assert.equal(await next,true);
   oldTurn.resolve({sessionId:'old',reply:'late A'});await old;assert.equal(f.client.state.name,'B');
 });
+
+test('double-clicking the same resident keeps its conversation; another resident switches with its name shown at once',async()=>{
+  const f=fixture(),first=f.client.open('a','세연');
+  assert.equal(f.client.state.name,'세연','the input says "세연에게 할 말" while opening');
+  await tick();f.requests[0].resolve({sessionId:'sa',playerId:'a',name:'세연'});await first;
+  const before=f.requests.length;await f.client.open('a','세연');
+  assert.equal(f.requests.length,before,'no new session and no close for the same resident');
+  assert.equal(f.client.state.sessionId,'sa');assert.ok(f.states.length>=3,'the chat is shown again');
+  const second=f.client.open('b','신일');assert.equal(f.client.state.name,'신일');
+  await tick();await tick();
+  assert.ok(f.requests.some(r=>r.path.endsWith('/close')&&r.body.sessionId==='sa'),'the previous resident is released');
+  f.requests.at(-1).resolve({sessionId:'sb',playerId:'b',name:'신일'});await second;
+  assert.equal(f.client.state.sessionId,'sb');
+});
+
+test('a resident already talking with someone else says so in the chat',async()=>{
+  const f=fixture(),opening=f.client.open('a','세연');
+  await tick();const busy=Object.assign(new Error('지금 다른 사람이랑 얘기 중이에요.'),{code:'AGENT_BUSY'});f.requests[0].reject(busy);await opening;
+  assert.equal(f.client.state,null);
+  assert.deepEqual(f.notices.map(n=>[n.name,n.text]),[['세연','지금 다른 사람이랑 얘기 중이에요.']]);
+  const other=fixture(),failed=other.client.open('a','세연');await tick();other.requests[0].reject(new Error('offline'));await failed;
+  assert.deepEqual(other.notices,[],'other failures stay a toast only');
+});

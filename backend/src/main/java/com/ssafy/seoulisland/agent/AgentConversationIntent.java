@@ -17,7 +17,7 @@ public final class AgentConversationIntent {
             + "|수고(?:했어|하세요|해)(?:요)?|대화\\s*(?:끝|끝내자|종료)|여기까지\\s*얘기하자)");
     static boolean farewell(String text,List<String> recent){
         String t=text.strip().toLowerCase(Locale.ROOT).replaceAll("[\\s.!?~ㅎㅋ^♡♥]+$","").strip();
-        if(FAREWELL.matcher(t).matches() || t.matches("그럼[,，]?\\s*안녕"))return true;
+        if(FAREWELL.matcher(t).matches() || t.matches("그럼[,，]?\\s*안녕") || endFollow(t))return true;
         if(!t.matches("그래[,，]?\\s*알았어"))return false;
         return recent.size()>=2 && !recent.getLast().matches(".*[?？]$");
     }
@@ -46,8 +46,19 @@ public final class AgentConversationIntent {
         if(remembered)return polite?name+(b?"이라고":"라고")+" 알려 주셨잖아요.":name+(b?"이라고":"라고")+" 했잖아!";
         return polite?name+" 님이잖아요.":"너 "+name+(b?"이잖아!":"잖아!");
     }
+    /** "Come with me" in its everyday forms. Reports of someone else's words ("가자고 했어") are not requests. */
     static boolean explicitFollow(String text){
-        return text.strip().replaceAll("[.!?~]+$","").matches("(?:나(?:를|랑)?\\s*)?(?:따라와(?:줘)?|같이\\s*(?:갈래|가자|ㄱ|가|가줄래)|너도\\s*올래)(?:요)?");
+        return text.strip().replaceAll("[.!?~ㅎㅋ]+$","").strip().matches("(?:우리\\s*)?(?:나(?:를|랑|하고)?\\s*)?(?:따라\\s*와(?:\\s*(?:줘|봐|라))?|같이\\s*(?:갈래|가자|ㄱ+|가|가줄래|가요|걷자)|함께\\s*가자|가자|ㄱㄱ+|너도\\s*올래)(?:요)?");
+    }
+    /** Calling the resident over ("이리 와", "일로 와봐", "빨리 와") means: come here, then keep following me. A bare "와" (wow) is not a call. */
+    static boolean call(String text){
+        String t=text.strip().replaceAll("[.!?~ㅎㅋ]+$","").strip();
+        return t.matches("(?:(?:어디야|야)[,，]?\\s*)?(?:이리|일로|글로|여기로?|이쪽으로?|빨리|얼른|어서|나한테|내\\s*쪽으로|좀)\\s*(?:와|오세요|와\\s*(?:봐|줘|줄래|라|볼래))(?:요)?|와\\s*봐(?:요)?|어디야[,，]?\\s*와(?:요)?");
+    }
+    /** Ending the walk together is a goodbye: the session ends and the resident leaves without an answer. */
+    static boolean endFollow(String text){
+        String t=text.strip().replaceAll("[.!?~ㅎㅋ]+$","").strip();
+        return t.matches("(?:아니[,，]?\\s*)?(?:이제\\s*)?(?:헤어지자|그만\\s*따라\\s*와(?:라)?|그만\\s*따라오라고|따라오지\\s*마(?:라)?|따라오지\\s*말라고|따라오지\\s*말고\\s*가|같이\\s*가지\\s*말자|동행\\s*(?:취소|그만|끝)(?:해|하자|할게)?|이제\\s*가\\s*봐|그만\\s*가\\s*봐|혼자\\s*갈게|각자\\s*가자)(?:요)?");
     }
     static boolean physicalCancel(String text){
         return text.strip().replaceAll("[.!?~]+$","").matches("(?:아니[,，]?\\s*)?(?:따라오지\\s*마|가지\\s*마|같이\\s*가지\\s*말자|(?:동행|동승|운전)(?:은|을)?\\s*(?:취소|그만(?:하자)?|끝내자)|차에서\\s*내리자|내려\\s*줘|그만(?:하자)?|됐어|취소(?:해(?:줘)?)?|헤어지자|나중에\\s*봐|여기까지\\s*(?:하자|같이(?:가자)?))");
