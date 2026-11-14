@@ -31,6 +31,7 @@ class VehicleQualityWarningsTest {
             assertThat(node(quality.visual("{malformed",mode)).path("codes").toString()).contains("INVALID_EDIT_METADATA");
         }
         assertThat(node(quality.visual("{\"paint\":{\"primary\":\"#ff0000\"}}",GenerationMode.LEGACY)).path("status").asText()).isEqualTo("NOT_APPLICABLE");
+        assertThat(node(quality.visual(null,null)).path("status").asText()).isEqualTo("UNAVAILABLE");
     }
     @Test void normalAndFreeShapesAreObservationsNotCarGates() {
         for(var mode:List.of(GenerationMode.GAME_DESIGN,GenerationMode.REALISTIC_PHOTO)) {

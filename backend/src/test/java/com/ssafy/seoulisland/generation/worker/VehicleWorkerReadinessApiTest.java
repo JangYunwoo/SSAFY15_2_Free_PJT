@@ -38,7 +38,7 @@ class VehicleWorkerReadinessApiTest {
         for(int x=0;x<64;x++)for(int y=0;y<64;y++)image.setRGB(x,y,(x*11011+y*1009)&0xFFFFFF);
         var output=new ByteArrayOutputStream();ImageIO.write(image,"png",output);byte[] bytes=output.toByteArray();
         var signed=api.send("POST","/api/v1/uploads/presign",Map.of("mimeType","image/png","sizeBytes",bytes.length,"checksum",ApiClient.sha256(bytes)),session);
-        assertThat(signed.status()).isEqualTo(200);
+        assertThat(signed.status()).isEqualTo(201);
         api.uploadTo((String)signed.body().get("uploadUrl"),(String)signed.body().get("method"),(Map<String,String>)signed.body().get("requiredHeaders"),bytes);
         String file=(String)signed.body().get("fileId");
         assertThat(api.send("POST","/api/v1/uploads/"+file+"/finalize",null,session).status()).isEqualTo(200);return file;

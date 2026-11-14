@@ -52,7 +52,7 @@ import com.ssafy.seoulisland.support.S3MockInitializer;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = {PostgresInitializer.class, S3MockInitializer.class})
-@TestPropertySource(properties = "app.generation.cost-coins=100")
+@TestPropertySource(properties = {"app.generation.cost-coins=100", "app.generation.recovery-interval-ms=3600000"})
 class GenerationChargeTest {
 
     private static final long PRICE = 100;
@@ -89,7 +89,8 @@ class GenerationChargeTest {
         String file = uploadClean(me);
         jdbc.update("DELETE FROM vehicle_worker_capabilities");
         var request = Map.of("inputs", List.of(Map.of("fileId",file,"viewRole","FRONT")));
-        Res denied = api().send("POST","/api/v1/generation-jobs",request,me.session());
+        var headers=Map.of("Cookie",me.session(),"Idempotency-Key","offline-admission-"+UUID.randomUUID());
+        Res denied = api().sendWithHeaders("POST","/api/v1/generation-jobs",request,headers);
         assertThat(denied.status()).isEqualTo(503);
         assertThat(denied.code()).isEqualTo("GENERATION_WORKER_UNAVAILABLE");
         assertThat(balance(me)).isEqualTo(1000);
@@ -97,7 +98,7 @@ class GenerationChargeTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM generation_jobs WHERE requester_player_id=?::uuid",Integer.class,me.id())).isZero();
         com.ssafy.seoulisland.support.GenerationFixtures.ready(api());
         jdbc.update("UPDATE vehicle_worker_capabilities SET last_seen_at=now()-interval '31 seconds'");
-        assertThat(api().send("POST","/api/v1/generation-jobs",request,me.session()).status()).isEqualTo(503);
+        assertThat(api().sendWithHeaders("POST","/api/v1/generation-jobs",request,headers).status()).isEqualTo(503);
         assertThat(balance(me)).isEqualTo(1000);
     }
 
@@ -145,6 +146,25 @@ class GenerationChargeTest {
         assertThat(retry.status()).isEqualTo(503);
         assertThat(balance(me)).isEqualTo(1000);
         assertThat(jdbc.queryForMap("SELECT status,attempt_count FROM generation_jobs WHERE id=?::uuid",job)).isEqualTo(before);
+    }
+
+    @Test
+    void concurrent_unavailable_recovery_refunds_only_one_time() throws Exception {
+        Player me=newPlayer(1000);
+        String job=(String)create(me,uploadClean(me),"concurrent-disconnect-"+UUID.randomUUID()).body().get("jobId");
+        jdbc.update("UPDATE generation_jobs SET created_at=now()-interval '11 minutes',heartbeat_at=NULL WHERE id=?::uuid",job);
+        jdbc.update("DELETE FROM vehicle_worker_capabilities");
+        var start=new CountDownLatch(1);
+        ExecutorService pool=Executors.newFixedThreadPool(2);
+        try {
+            Callable<Integer> action=()->{start.await();return unavailableRecovery.recoverNow();};
+            var first=pool.submit(action);var second=pool.submit(action);start.countDown();
+            assertThat(first.get(30,java.util.concurrent.TimeUnit.SECONDS)+second.get(30,java.util.concurrent.TimeUnit.SECONDS)).isEqualTo(1);
+        } finally { pool.shutdownNow(); }
+        assertThat(jobStatus(job)).isEqualTo("FAILED");
+        assertThat(chargeStatus(job)).isEqualTo("REFUNDED");
+        assertThat(balance(me)).isEqualTo(1000);
+        assertThat(ledger(me)).hasSize(2); // one debit and one refund, no duplicate settlement
     }
 
     private ApiClient api;

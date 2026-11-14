@@ -80,6 +80,8 @@ public class VehicleQualityWarnings {
     /** Archived mesh measurements are never a fresh inspection of edited visual settings. */
     public Object visual(String appearance,GenerationMode mode) {
         if(mode==GenerationMode.LEGACY) return result("NOT_APPLICABLE",mode,"LEGACY_POLICY","SAVED_VISUAL");
+        if(mode!=GenerationMode.GAME_DESIGN && mode!=GenerationMode.REALISTIC_PHOTO)
+            return result("UNAVAILABLE",mode,"UNKNOWN_MODE","SAVED_VISUAL");
         try {
             if(appearance==null || appearance.isBlank()) return result("NOT_APPLICABLE",mode,"ORIGINAL_VISUAL","SAVED_VISUAL");
             if(appearance.length()>MAX_REPORT_CHARS) return result("UNAVAILABLE",mode,"INVALID_EDIT_METADATA","SAVED_VISUAL");
