@@ -16,7 +16,7 @@ import com.ssafy.seoulisland.island.Island;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Owned disposable initial state only. Real runner, room, socket, scoring and reward services. */
-@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.DEFINED_PORT,properties={"server.port=18145","app.agents.conversation.interactions-enabled=true","app.worker.autostart=false","app.npc.relay-autostart=false"})
+@SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.DEFINED_PORT,properties={"server.port=18145","app.agents.conversation.interactions-enabled=true","app.agents.stairs-cohort-enabled=true","app.worker.autostart=false","app.npc.relay-autostart=false"})
 @ActiveProfiles({"test","local"})
 @ContextConfiguration(initializers={PostgresInitializer.class,S3MockInitializer.class})
 @EnabledIfEnvironmentVariable(named="STAIRS_PLAYGROUND",matches="1")

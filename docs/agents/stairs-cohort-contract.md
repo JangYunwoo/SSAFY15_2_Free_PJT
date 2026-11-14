@@ -4,7 +4,7 @@
 
 ## 입장과 소유권
 
-- 기존 `app.agents.conversation.interactions-enabled`가 켜진 격리 환경에서 검증한다. 기본값 false와 운영 설정은 변경하지 않는다.
+- `app.agents.conversation.interactions-enabled=true`와 별도 `app.agents.stairs-cohort-enabled=true`가 모두 켜진 격리 환경에서 검증한다. 새 계단 초대 플래그의 기본값은 false다. 기존 대화/동행 플래그만 켜져 있어도 새 계단 초대·참가는 거부하며 실행기 초대 목록은 비어 있다. 기존 일반 경기는 유지한다. 운영 설정은 변경하지 않는다.
 - 사용자는 서버 b63 중심에서 20m 이내, 주민은 사용자에서 12m 이내의 world 연결이어야 한다. 기존 차단 관계·채팅 허용·출근·실행기 lease·진행 중 상호작용/미정리 잠금을 검사한다.
 - 기존 RoomHub 방에 사용자·요청 UUID·AI UUID 세 개·각 fencing token·사용자 연결 세대·45초 모집 만료를 보관한다. 같은 요청과 같은 대상은 멱등 처리하며, 다른 방의 중복 모집/참가는 거부한다.
 - 실제 네 소켓이 모두 붙기 전에는 수동/자동 출발을 막는다. 빈자리 봇을 모집 성공으로 대체하지 않는다. 일반 빠른 참가는 모집 방을 건너뛴다.

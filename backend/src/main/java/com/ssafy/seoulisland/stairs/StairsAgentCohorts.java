@@ -19,13 +19,14 @@ import tools.jackson.databind.JsonNode;
 public class StairsAgentCohorts {
     final StairsRelayService service;final AgentAccounts accounts;final AgentLeases leases;final AgentRoster roster;final Island island;final JdbcClient db;final AgentChatTurns turns;
     @Value("${app.agents.conversation.interactions-enabled:false}") boolean enabled;
+    @Value("${app.agents.stairs-cohort-enabled:false}") boolean cohortEnabled;
     public StairsAgentCohorts(StairsRelayService service,AgentAccounts accounts,AgentLeases leases,AgentRoster roster,Island island,JdbcClient db,AgentChatTurns turns){
         this.service=service;this.accounts=accounts;this.leases=leases;this.roster=roster;this.island=island;this.db=db;this.turns=turns;
     }
     public record Invite(UUID requestId,List<UUID> agents){}
     public record Join(Long fencingToken,JsonNode look){}
     private ApiProblem fail(String code,String message){return new ApiProblem(409,code,message);}
-    private void enabled(){if(!enabled)throw fail("INTERACTION_UNAVAILABLE","지금은 AI 주민을 초대할 수 없어요.");}
+    private void enabled(){if(!enabled || !cohortEnabled)throw fail("INTERACTION_UNAVAILABLE","지금은 AI 주민을 초대할 수 없어요.");}
     private long token(UUID agent){
         var lease=leases.view(agent);
         if(!accounts.isAgent(agent) || lease==null || !Boolean.TRUE.equals(lease.get("active")) || !roster.dutyOf(agent).onDuty())throw fail("STALE_LEASE","현재 실행기를 확인하지 못했어요.");
@@ -80,13 +81,15 @@ public class StairsAgentCohorts {
         synchronized(r){return r.view(user,System.currentTimeMillis(),true);}
     }
     void requireFence(StairsRelayMatch room,UUID agent,String supplied){
-        Long expected=room.cohort==null?null:room.cohort.agents().get(agent);long current;
+        Long expected=room.cohort==null?null:room.cohort.agents().get(agent);
+        if(expected==null)throw fail("NOT_INVITED","초대된 AI 주민만 참가할 수 있어요.");
+        long current;
         try{current=token(agent);}catch(ApiProblem stale){room.cohortFailure="AI 주민 실행기가 종료됐어요";throw stale;}
-        if(expected==null || current!=expected){room.cohortFailure="AI 주민 실행기가 바뀌었어요";throw fail("STALE_LEASE","현재 실행기의 경기가 아니에요.");}
+        if(current!=expected){room.cohortFailure="AI 주민 실행기가 바뀌었어요";throw fail("STALE_LEASE","현재 실행기의 경기가 아니에요.");}
         if(!Long.toString(current).equals(supplied))throw fail("STALE_LEASE","현재 실행기의 입력이 아니에요.");
     }
     public List<Map<String,Object>> invitations(UUID agent,long fence){
-        if(!enabled)return List.of();if(token(agent)!=fence)throw fail("STALE_LEASE","현재 실행기를 확인해 주세요.");
+        if(!enabled || !cohortEnabled)return List.of();if(token(agent)!=fence)throw fail("STALE_LEASE","현재 실행기를 확인해 주세요.");
         var out=new ArrayList<Map<String,Object>>();
         for(var r:service.rooms.values())synchronized(r){
             if(r.cohort==null || !r.cohort.agents().containsKey(agent) || !r.phase.equals("waiting"))continue;

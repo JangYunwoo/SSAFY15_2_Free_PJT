@@ -28,6 +28,7 @@ class StairsAgentCohortsTest {
     PlayerPrincipal principal(UUID id){return new PlayerPrincipal(UUID.randomUUID(),id,"resident");}
     @BeforeEach @SuppressWarnings({"unchecked","rawtypes"}) void setup(){
         cohorts.enabled=true;
+        cohorts.cohortEnabled=true;
         when(db.sql(startsWith("SELECT center_x")).query(any(RowMapper.class)).single()).thenReturn(Map.of("x",0d,"z",0d));
         when(db.sql(startsWith("SELECT EXISTS")).param(anyString()).query(Boolean.class).single()).thenReturn(false);
         when(island.conversationAllowed(any())).thenReturn(true);
@@ -45,6 +46,22 @@ class StairsAgentCohortsTest {
         service.room(room).attach(user,"human-socket",System.currentTimeMillis());
     }
     StairsAgentCohorts.Invite invite(){return new StairsAgentCohorts.Invite(UUID.randomUUID(),agents);}
+    @Test void separateFlagBlocksNewInvitationsEvenWhenConversationInteractionsAreEnabled(){
+        cohorts.cohortEnabled=false;
+        assertThatThrownBy(()->cohorts.eligible(user,room)).hasMessageContaining("초대할 수 없어요");
+        assertThatThrownBy(()->cohorts.invite(user,room,invite())).hasMessageContaining("초대할 수 없어요");
+        assertThatThrownBy(()->cohorts.join(principal(agents.getFirst()),room,new StairsAgentCohorts.Join(1L,null))).hasMessageContaining("초대할 수 없어요");
+        assertThat(cohorts.invitations(agents.getFirst(),1)).isEmpty();
+        assertThat(service.room(room).cohort).isNull();
+        assertThat(service.me(user)).isNotNull();
+        verify(island,never()).sendToPlayer(any(),any());
+    }
+    @Test void commonInteractionGateStillAppliesWhenCohortFlagIsEnabled(){
+        cohorts.enabled=false;
+        assertThatThrownBy(()->cohorts.invite(user,room,invite())).hasMessageContaining("초대할 수 없어요");
+        assertThat(cohorts.invitations(agents.getFirst(),1)).isEmpty();
+        assertThat(service.room(room).cohort).isNull();
+    }
     @Test void invitationIsIdempotentAndReservesThreeAuthenticatedAccounts(){
         var request=invite();cohorts.invite(user,room,request);cohorts.invite(user,room,request);
         assertThat(service.room(room).cohort.agents()).containsOnlyKeys(agents);
@@ -71,6 +88,19 @@ class StairsAgentCohortsTest {
         assertThatThrownBy(()->service.userLeave(id,room)).isInstanceOf(RuntimeException.class);assertThat(r.cohortFailure).isNull();
         when(leases.view(id)).thenReturn(Map.of("active",true,"token",2L));
         assertThatThrownBy(()->cohorts.requireFence(r,id,"2")).isInstanceOf(RuntimeException.class);assertThat(r.cohortFailure).isNotNull();
+    }
+    @Test void uninvitedJoinCannotInvalidateSomeoneElsesCohort(){
+        cohorts.invite(user,room,invite());var r=service.room(room);
+        assertThatThrownBy(()->cohorts.join(principal(user),room,new StairsAgentCohorts.Join(1L,null))).hasMessageContaining("초대된 AI");
+        UUID outsider=UUID.randomUUID();
+        when(accounts.isAgent(outsider)).thenReturn(true);
+        when(leases.view(outsider)).thenReturn(Map.of("active",true,"token",1L));
+        when(roster.dutyOf(outsider)).thenReturn(new AgentRoster.Duty(true,null,"test"));
+        assertThatThrownBy(()->cohorts.join(principal(outsider),room,new StairsAgentCohorts.Join(1L,null))).hasMessageContaining("초대된 AI");
+        assertThat(r.cohortFailure).isNull();
+        verify(leases,never()).view(outsider);
+        for(UUID id:agents){cohorts.join(principal(id),room,new StairsAgentCohorts.Join(1L,null));r.attach(id,id.toString(),System.currentTimeMillis());}
+        assertThat(r.cohortReady()).isTrue();
     }
     @Test void expiredInvitationAndSecondRoomAndBlockedRelationAreRejected(){
         when(turns.relation(eq(agents.getFirst()),eq(user),anyBoolean())).thenReturn(new AgentChatTurns.Relation("blocked","none"));
