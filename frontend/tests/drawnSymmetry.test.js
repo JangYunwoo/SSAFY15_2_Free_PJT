@@ -78,7 +78,8 @@ test('symmetric: same drawing, same mesh', async () => {
 });
 
 test('symmetric texture: cells outside the outline take the inner paint, never the outline or background colour', async () => {
-  const off = await front(), on = await front(true);
+  // 테두리 빼기(stripBorder, 차고 기본)를 끄고 바깥 칸 채우기만 본다 — 테두리 빼기는 drawnOuterBorder.test.js
+  const off = await front(), on = await generateVehicle(lopsided(), { view: 'front', symmetric: true, stripBorder: false });
   const { paint } = on, red = paint.regions.findIndex((r) => r.color.startsWith('#e') || parseInt(r.color.slice(1, 3), 16) > 180);
   const dark = paint.regions.findIndex((r) => parseInt(r.color.slice(1, 3), 16) < 90);
   assert.ok(red >= 0 && dark >= 0, 'red body and black outline regions');

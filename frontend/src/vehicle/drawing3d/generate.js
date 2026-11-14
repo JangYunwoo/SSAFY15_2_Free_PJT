@@ -162,7 +162,8 @@ export function fallbackModel(reason, color = DEFAULT_FALLBACK_COLOR) {
  * 그림(ImageData 모양) → model. 절대 throw 하지 않는다 (취소만 예외: signal.aborted → { cancelled:true })
  * onStep(stepId, index) 로 진행을 알린다
  */
-export async function generateVehicle(image, { onStep = () => {}, signal = null, view = 'side', puff = 'normal', category = 'character', chassisClass = 'OPEN', sideImage = null, thickness = 1, wheels = false, wheelFit = null, symmetric = false } = {}) {
+// stripBorder: 바깥 테두리 선을 색에서 뺌 (paintTexture.stripOuterBorder) — 차고 차 · 탈것(symmetric 을 넘기는 곳)이 기본으로 켬, 보트는 둘 다 안 넘김
+export async function generateVehicle(image, { onStep = () => {}, signal = null, view = 'side', puff = 'normal', category = 'character', chassisClass = 'OPEN', sideImage = null, thickness = 1, wheels = false, wheelFit = null, symmetric = false, stripBorder = symmetric } = {}) {
   const car = category === 'car';
   const step = async (id) => {
     if (signal?.aborted) throw Object.assign(new Error('cancelled'), { cancelled: true });
@@ -186,14 +187,14 @@ export async function generateVehicle(image, { onStep = () => {}, signal = null,
     const [x0, y0, x1, y1] = sil.crop;
     const aspect = (x1 - x0) / (y1 - y0);
     await step('style');
-    const paint = buildPaintSource(sil, image);
+    const paint = buildPaintSource(sil, image, { stripBorder });
     // 새 그림은 앞 · 옆 모두 부풀린 몸 (2판). 윤곽을 못 찾은 폴백만 1판 기본 실루엣
     // 앞 + 옆: 옆 그림 실루엣도 뽑는다. 옆 그림이 비었거나 윤곽을 못 찾으면 앞모습 한 장으로 (안내)
     if (view === 'both' && !car) {
       const s2 = sideImage ? extractSilhouette(sideImage) : { ok: false };
       if (s2.ok) {
         const [a0, b0, a1, b1] = s2.crop;
-        return assemble({ parts: sil.parts, aspect, paint, source: 'silhouette', kind: 'inflate', view: 'both', puff, thickness, wheels, wheelFit, symmetric, side: { parts: s2.parts, aspect: (a1 - a0) / (b1 - b0), paint: buildPaintSource(s2, sideImage) } });
+        return assemble({ parts: sil.parts, aspect, paint, source: 'silhouette', kind: 'inflate', view: 'both', puff, thickness, wheels, wheelFit, symmetric, side: { parts: s2.parts, aspect: (a1 - a0) / (b1 - b0), paint: buildPaintSource(s2, sideImage, { stripBorder }) } });
       }
       return Object.assign(assemble({ parts: sil.parts, aspect, paint, source: 'silhouette', kind: 'inflate', view: 'front', puff, thickness, wheels, wheelFit, symmetric }), { notice: SIDE_MISSING_TEXT });
     }
