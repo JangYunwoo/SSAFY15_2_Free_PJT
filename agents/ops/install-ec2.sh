@@ -58,6 +58,8 @@ else
 fi
 
 echo "== 3/3 실행기 켜기 =="
+# 먼저 SIGTERM 으로 끈다: 실행기가 하던 행동을 서버에 취소로 닫을 시간 (rm -f 만 하면 바로 죽어 STARTED 기록이 남는다)
+sudo docker stop -t 15 "$NAME" >/dev/null 2>&1 || true
 sudo docker rm -f "$NAME" >/dev/null 2>&1 || true
 sudo docker run -d --name "$NAME" --restart unless-stopped \
   --cpus "$CPUS" --cpu-shares "$CPU_SHARES" \
