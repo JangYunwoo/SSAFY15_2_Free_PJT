@@ -98,7 +98,8 @@ export function seatCommandValue(command, current, selected) {
   if (['reset','undo','redo','clarify'].includes(command.type)) return null;
   if (command.type === 'select') {
     if (!selected) throw new Error('먼저 차체 표면을 선택하세요.');
-    return validateSeat(selected);
+    const point = validateSeat(selected);
+    return validateSeat({ ...(current ? validateSeat(current) : point), position: point.position });
   }
   if (!current) throw new Error('먼저 차체 표면을 선택하세요.');
   const next = validateSeat(current), n = command.value;

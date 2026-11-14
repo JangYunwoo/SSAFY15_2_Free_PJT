@@ -12,6 +12,7 @@ test('closed commands, zero, relative direction, model units and limits', () => 
   assert.equal(seatCommandValue({type:'scale',value:-.05,relative:true},seat).avatarScale,.95);
   assert.deepEqual(seatCommandValue({type:'position',value:[0,0,0]},seat).position,[0,0,0]);
   assert.deepEqual(seatCommandValue({type:'select'},seat,seat),seat);
+  assert.deepEqual(seatCommandValue({type:'select'},{...seat,yawDegrees:90,avatarScale:.5},{...seat,position:[.2,1,.1]}), {...seat,position:[.2,1,.1],yawDegrees:90,avatarScale:.5});
   for (const c of [{type:'paint'}, {...move,vehicleId:'other'}, {...move,value:NaN}, {...move,value:Infinity}, {...move,axis:'q'}, {...move,value:4.1}, {type:'yaw',value:0}, {type:'yaw',value:0,relative:'true'}, {type:'scale',value:0,relative:false}]) assert.throws(()=>seatCommandValue(c,seat));
   assert.throws(()=>seatCommandValue(move,null));
   assert.throws(()=>seatCommandValue({type:'select'},seat));
