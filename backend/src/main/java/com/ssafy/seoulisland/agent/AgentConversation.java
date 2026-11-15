@@ -39,6 +39,12 @@ public class AgentConversation {
     private final JsonMapper json;
     private final AgentConversationKnowledge knowledge;
     private final AgentInteractions interactions;
+    /** Residents invited to a stairs game (4-1): busy for others, and the owner's conversation survives the game. */
+    private AgentStairsHolds holds=new AgentStairsHolds();
+    @org.springframework.beans.factory.annotation.Autowired(required=false) void stairsHolds(AgentStairsHolds value){if(value!=null)holds=value;}
+    /** The user may stay in the 63-building game room this long, choosing residents, before the conversation ends as usual. */
+    static final long STAIRS_PICK_MS=3*60_000;
+    static final String STAIRS_PLACE="mini:stairsrelay";
     private final Map<UUID,Session> sessions = new LinkedHashMap<>();
     private final Map<UUID,Long> lastTurn = new HashMap<>();
     private final Semaphore modelSlot = new Semaphore(2,true);
@@ -75,6 +81,10 @@ public class AgentConversation {
         long apartSince;
         /** When the conversation came out of a visited home with the user (the resident's call may briefly be unavailable then). */
         long homeLeftAt;
+        /** When the user went into the 63-building game room (0 when not there): they may invite this resident from there. */
+        long stairsSince;
+        /** The ride (car) plan whose end already started a quiet re-call. */
+        Object rideEnded;
         List<String> recent=new ArrayList<>();
         LinkedHashMap<UUID,Map<String,Object>> replies=new LinkedHashMap<>();
         Set<UUID> processed=new HashSet<>();
@@ -129,6 +139,7 @@ public class AgentConversation {
         Map<UUID,UUID> closed=new LinkedHashMap<>();
         synchronized(this){sessions.entrySet().removeIf(e->{
             Session s=e.getValue();
+            if(keptForStairs(e.getKey(),s,live,now))return false;
             boolean connected=live.stream().anyMatch(r->r.playerId().equals(e.getKey()) && r.connection().equals(s.userConnection) && r.place().equals(s.place))
                     && live.stream().anyMatch(r->r.playerId().equals(s.agent) && r.connection().equals(s.agentConnection) && r.place().equals(s.place));
             if(now-s.touched>TTL || !connected && now-s.touched>30_000){closed.put(e.getKey(),s.id);return true;}
@@ -140,6 +151,28 @@ public class AgentConversation {
             return false;
         });}
         if(interactions.enabled())closed.forEach((user,session)->interactions.cancelPending(user,session));
+    }
+    /**
+     * The 63-building game (4-1): while the user picks residents in the game room (up to STAIRS_PICK_MS) and while the
+     * invited partner is coming / playing / being called back, the conversation is not ended for being in different places.
+     * Leaving the tab (AWAY) still ends it.
+     */
+    boolean keptForStairs(UUID user,Session s,List<ConversationResident> live,long now){
+        var u=live.stream().filter(r->r.playerId().equals(user) && r.connection().equals(s.userConnection)).findFirst().orElse(null);
+        if(u==null)return false;
+        long away=island.awaySince(user);
+        if(away>0 && now-away>=SAFETY_AWAY_END_MS)return false;
+        if(holds.keeps(user,s.agent)){s.touched=now;s.activeAt=now;return true;}
+        if(!STAIRS_PLACE.equals(u.place())){s.stairsSince=0;return false;}
+        if(s.stairsSince==0)s.stairsSince=now;
+        return now-s.stairsSince<STAIRS_PICK_MS && live.stream().anyMatch(r->r.playerId().equals(s.agent) && r.connection().equals(s.agentConnection));
+    }
+    /** The resident this user is talking with (their open conversation), or null. */
+    public synchronized UUID partnerOf(UUID user){Session s=sessions.get(user);return s==null || System.currentTimeMillis()-s.touched>TTL?null:s.agent;}
+    /** Another user who is talking with this resident, or null. */
+    public synchronized UUID talkingWith(UUID agent,UUID except){
+        long now=System.currentTimeMillis();
+        return sessions.entrySet().stream().filter(e->!e.getKey().equals(except) && e.getValue().agent.equals(agent) && now-e.getValue().touched<=TTL).map(Map.Entry::getKey).findFirst().orElse(null);
     }
     /** Why a conversation without a goodbye should end now ("AWAY" / "IDLE"), or null. Moving counts as activity. */
     static String idleReason(Session s,ConversationResident user,long awaySince,long now){
@@ -156,6 +189,8 @@ public class AgentConversation {
     public Map<String,Object> open(UUID me,Open request) {
         if (request==null) throw fail(400,"INVALID_REQUEST","대상을 선택해 주세요.");
         var pair=validate(me,request.targetId());
+        UUID invitedBy=holds.holder(request.targetId());
+        if(invitedBy!=null && !invitedBy.equals(me))throw fail(409,"AGENT_BUSY","지금 63빌딩 경기에 가는 중이에요.");
         Session previous;Map<String,Object> result;
         synchronized(this) {
             expire();
@@ -214,6 +249,9 @@ public class AgentConversation {
     public Map<String,Object> keepalive(UUID me,Close request){
         Session s; synchronized(this){s=sessions.get(me);}
         if(s==null || request==null || !s.id.equals(request.sessionId()))throw fail(409,"SESSION_EXPIRED","대화 상대를 다시 선택해 주세요.");
+        // 63빌딩 경기 (4-1): the partner invited by this user is on its way / playing. The conversation waits quietly.
+        if(me.equals(holds.holder(s.agent))){synchronized(this){s.touched=System.currentTimeMillis();}return Map.of("sessionId",s.id);}
+        if(holds.rejoinDue(me,s.agent))return rejoinAfterStairs(me,s);
         var together=together(me,s);
         synchronized(this){s.touched=System.currentTimeMillis();}
         Map<String,Object> result=new LinkedHashMap<>();result.put("sessionId",s.id);
@@ -231,6 +269,10 @@ public class AgentConversation {
                         ?"지금은 바로 올 수 없대요. 잠시 뒤 다시 불러 주세요.":"가까이 가는 중 문제가 생겼어요. 다시 부르면 한 번 더 시도할게요.");
             }
             else try {
+                // A ride just ended (got out of the car): the resident follows again; its call may briefly be unavailable while it alights.
+                if(action!=null && AgentInteractionVehicles.ride(String.valueOf(action.get("mode"))))synchronized(this){
+                    if(!Objects.equals(s.rideEnded,action.get("id"))){s.rideEnded=action.get("id");s.homeLeftAt=System.currentTimeMillis();}
+                }
                 var pair=validate(me,s.agent);
                 result.put("interaction",interactions.pause(me,s.agent,s.id,pair[0],pair[1],()->current(me,s,validate(me,s.agent))));
             } catch(ApiProblem unavailable){
@@ -240,6 +282,34 @@ public class AgentConversation {
             }
         }
         return result;
+    }
+    /**
+     * After the 63-building game the resident that was talking with (following) this user is called back once:
+     * a new call even when the follow ended while the user was in the game room. Until both are back on the island
+     * (results screen, leaving the room) the conversation just waits.
+     */
+    private Map<String,Object> rejoinAfterStairs(UUID me,Session s){
+        Map<String,Object> result=new LinkedHashMap<>();result.put("sessionId",s.id);
+        ConversationResident[] pair;
+        try{pair=validate(me,s.agent);}catch(ApiProblem apart){synchronized(this){s.touched=System.currentTimeMillis();}return result;}
+        synchronized(this){
+            // The session was opened on the island; it continues there.
+            if(sessions.get(me)!=s)throw fail(409,"SESSION_EXPIRED","대화 상대를 다시 선택해 주세요.");
+            s.touched=System.currentTimeMillis();s.activeAt=s.touched;
+            if(!s.place.equals(pair[0].place()) || !s.userConnection.equals(pair[0].connection()) || !s.agentConnection.equals(pair[1].connection()))return result;
+        }
+        if(!interactions.enabled()){holds.rejoined(s.agent);return result;}
+        try{
+            var call=interactions.pause(me,s.agent,s.id,pair[0],pair[1],()->current(me,s,validate(me,s.agent)));
+            if(call!=null && AgentInteractions.OPEN.contains(String.valueOf(call.get("status")))){holds.rejoined(s.agent);result.put("interaction",call);}
+        }catch(ApiProblem notYet){/* still leaving the game room: the next keepalive calls again */}
+        return result;
+    }
+    /** "차 타자" without saying who drives: while the user already drives their own car, the resident gets in it. */
+    String rideRole(UUID me,String role){
+        if(!"unspecified".equals(role))return role;
+        var mine=island.conversationVehicle(me);
+        return mine!=null && mine.on() && mine.driving() && mine.driver()==null && me.equals(mine.owner())?"agent_passenger":role;
     }
     /** A home visit may leave the user and the resident in different places this long (one walks in or out first). */
     static final long HOME_TRANSIT_MS=60_000;
@@ -380,6 +450,7 @@ public class AgentConversation {
             String answeredRole=commandsEnabled && vehicleRoleQuestion?AgentConversationIntent.vehicleRoleAnswer(body):null;
             boolean vehicleFollowup=commandsEnabled && pendingVehicleRole!=null && !grounded && Set.of("CHAT","DESTINATION").contains(meaning.intent());
             if(answeredRole!=null || vehicleFollowup)meaning=new AgentConversationIntent.Meaning("VEHICLE",answeredRole!=null?answeredRole:pendingVehicleRole,"ride","REQUESTED");
+            if(commandsEnabled && meaning.intent().equals("VEHICLE"))meaning=new AgentConversationIntent.Meaning("VEHICLE",rideRole(me,meaning.role()),"ride",meaning.state());
             // "같이 가자" / "따라와" / "이리 와" and any other follow wording are done at once, never asked back.
             boolean call=AgentConversationIntent.call(body);
             boolean followRequest=commandsEnabled && nameAsk==null && !Set.of("DESTINATION","VEHICLE").contains(meaning.intent())
@@ -422,6 +493,10 @@ public class AgentConversation {
                 if(commandsEnabled && "FOLLOW".equals(answer.intent())) {
                     // The model heard "come with me": do it, never "같이 가자는 뜻인가요?".
                     meaning=new AgentConversationIntent.Meaning("FOLLOW","companion","follow","REQUESTED");command=true;reply="";by="model-classified-follow";
+                } else if(commandsEnabled && "VEHICLE".equals(answer.intent())) {
+                    // The model heard a ride ("내 차 타고 가자 ㅋㅋ"): the real ride steps follow, never "지금은 함께 움직이기 어려워요".
+                    String role=AgentConversationIntent.vehicleRole(body);
+                    meaning=new AgentConversationIntent.Meaning("VEHICLE",rideRole(me,role==null?"unspecified":role),"ride","REQUESTED");command=true;reply="";by="model-classified-vehicle";
                 } else if(!List.of("CHAT","GREETING","CLARIFY").contains(answer.intent())) {
                     meaning=new AgentConversationIntent.Meaning(answer.intent(),"none","none","UNAVAILABLE");reply=AgentConversationIntent.prepared(meaning,polite,s.variant++);by="model-classified-prepared";
                 } else {
@@ -434,15 +509,22 @@ public class AgentConversation {
             pair=validate(me,s.agent);current(me,s,pair);
             if(command){
                 synchronized(this){current(me,s,pair);s.processed.add(request.requestId());s.confirmFollow=false;}
-                var active=meaning.intent().equals("CANCEL") || meaning.intent().equals("FOLLOW")?interactions.current(me,s.agent):null;
+                var active=Set.of("CANCEL","FOLLOW","DESTINATION").contains(meaning.intent())?interactions.current(me,s.agent):null;
                 boolean open=active!=null && AgentInteractions.OPEN.contains(String.valueOf(active.get("status")));
+                String activeMode=open?String.valueOf(active.get("mode")):"";
+                boolean homeAsked=meaning.intent().equals("DESTINATION") && (AgentInteractionHomes.request(body) || homeQuestion);
                 if(meaning.intent().equals("CANCEL")){
                     // "그만" / "됐어" stop a trip or ride, not the call itself: the call ends only with a goodbye.
                     if(open && !"conversation".equals(active.get("mode")))interaction=interactions.cancel(me,s.agent,()->current(me,s,validate(me,s.agent)));
                     else reply=AgentConversationIntent.prepared(meaning,polite,s.variant++);
                 }
-                else if(meaning.intent().equals("FOLLOW") && open && "follow".equals(active.get("mode")))
+                else if(meaning.intent().equals("FOLLOW") && open && "follow".equals(activeMode))
                     reply=polite?"네, 같이 가요.":"응, 같이 가자.";
+                // "빨리 와" / "우리 집 가자" again while already going home together: never "이미 하는 일이 있어요".
+                else if((meaning.intent().equals("FOLLOW") || homeAsked) && open && "home".equals(activeMode))
+                    reply=polite?"네, 가고 있어요.":"응, 가고 있어.";
+                else if(meaning.intent().equals("FOLLOW") && open && AgentInteractionVehicles.ride(activeMode))
+                    reply=polite?"네, 같이 있어요.":"응, 같이 있어.";
                 else if(meaning.intent().equals("VEHICLE")){
                     String role=meaning.role(),location=AgentConversationIntent.vehicleDestination(body);
                     boolean home="user_passenger".equals(role) && (AgentInteractionHomes.phrase(location) || homeQuestion);
@@ -456,7 +538,14 @@ public class AgentConversation {
                         reply=house==null?(polite?"어디로 갈까요?":"어디로 갈까?"):house.reply();
                         synchronized(this){current(me,s,pair);if(house==null || house.state().equals("NEEDS_CONFIRMATION")){s.vehicleRole=role;s.homeQuestion=house!=null;s.homeOwner=house==null?null:house.owner();s.questionAt=System.currentTimeMillis();}}
                         meaning=new AgentConversationIntent.Meaning("CLARIFY",role,"ride",house==null?"NEEDS_CONFIRMATION":house.state());
-                    }else interaction=interactions.proposeVehicle(me,s.agent,s.id,request.requestId(),pair[0],pair[1],destination,role,()->current(me,s,validate(me,s.agent)));
+                    }else try{
+                        interaction=interactions.proposeVehicle(me,s.agent,s.id,request.requestId(),pair[0],pair[1],destination,role,()->current(me,s,validate(me,s.agent)));
+                    }catch(ApiProblem missing){
+                        // No car, no license, no seat: say why in a short line instead of failing the turn.
+                        if(!AgentInteractionVehicles.reasonCode(missing.code()))throw missing;
+                        reply=AgentInteractionVehicles.reason(missing.code(),"user_passenger".equals(role),polite);
+                        meaning=new AgentConversationIntent.Meaning("VEHICLE",role,"ride","UNAVAILABLE");
+                    }
                 }
                 else{
                     boolean home=AgentInteractionHomes.request(body) || homeQuestion && meaning.intent().equals("DESTINATION");

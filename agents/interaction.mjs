@@ -50,6 +50,16 @@ export class FollowTrail {
   }
 }
 
+/** A home visit starts by coming to the user: within this distance (m) the resident walks to the home with them. */
+export const HOME_JOIN_NEAR=6;
+/** Has the resident reached the user (or is the user already in / on the way into the home)? Then it heads for the door. */
+export function homeJoined(self,user,homeState,door){
+  if(homeState?.userInside || !user || user.place!=='world' || !Number.isFinite(user.x) || !Number.isFinite(user.z))return true;
+  // The user already waits at the door: walking to the door is walking to them.
+  if(door && Math.hypot(user.x-door.x,user.z-door.z)<=HOME_JOIN_NEAR*2)return true;
+  return Math.hypot(self.x-user.x,self.z-user.z)<=HOME_JOIN_NEAR;
+}
+
 export function stopInteractionTravel(w) {
   w.path=null;w.destination=null;w.arrived=null;w.running=false;w.rest=0;
   if(w.driving){w.driving=false;w.carOff=true;}
@@ -166,7 +176,8 @@ export class ConversationInteractions {
     if(!UUID.test(h?.spaceId??'') || ![h.x,h.z,h.halfX,h.halfZ].every(Number.isFinite)){
       await finish('FAIL','INVALID_TARGET');return {ok:false,failure:'INVALID_TARGET',count:0};
     }
-    let entered=false,last={x:w.x,z:w.z},progressAt=life.now(),aim=null;
+    let entered=false,joined=false,last={x:w.x,z:w.z},progressAt=life.now(),aim=null,routedFor=null;
+    const trail=new FollowTrail();
     while(this.active() && !life.shouldYield()){
       const state=await this.request(id);
       if(!state){await finish('FAIL','NETWORK');break;}
@@ -191,7 +202,18 @@ export class ConversationInteractions {
             if(!w.path || !aim || Math.hypot(aim.x-spot.x,aim.z-spot.z)>.5){w.walkInside([spot.x,spot.z]);aim=spot;}
           }
         }
+      }else if(!joined && !(joined=homeJoined(w,state.target,inside,h))){
+        // Far away when asked: first walk to the user (their footsteps, like following), then go to the home together.
+        const step=this.followStep(w,state.target,trail,routedFor,id);
+        if(step==='stand'){routedFor=null;progressAt=life.now();last={x:w.x,z:w.z};}
+        else{
+          if(Math.hypot(w.x-last.x,w.z-last.z)>.5){last={x:w.x,z:w.z};progressAt=life.now();}
+          // No way to the user (or stuck): go to the door instead; the visit itself never fails for this.
+          if(step==='failed' || life.now()-progressAt>20_000){joined=true;progressAt=life.now();stopInteractionTravel(w);}
+          else if(step==='routed')routedFor={x:state.target.x,z:state.target.z};
+        }
       }else{
+        if(routedFor){stopInteractionTravel(w);routedFor=null;}
         const distance=Math.hypot(w.x-h.x,w.z-h.z);
         if(distance<=1.5){
           stopInteractionTravel(w);w.rest=Infinity;progressAt=life.now();
@@ -255,14 +277,19 @@ export class ConversationInteractions {
           stopInteractionTravel(w);w.rest=Infinity;
           if(Number.isFinite(state.self?.x) && Number.isFinite(state.self?.z)){w.x=state.self.x;w.z=state.self.z;}
         }
-        if(boarded && !v.agentSeated){const done=await finish('DONE');return {ok:done?.status==='DONE',count:0,summary:'동승 후 하차',interactionId:id};}
+        if(boarded && !v.agentSeated){
+          const done=await finish('DONE');
+          // Out of the user's car: the conversation goes on, so the resident waits beside the car to follow again.
+          this.rejoin=done?.status==='DONE';
+          return {ok:done?.status==='DONE',count:0,summary:'동승 후 하차',interactionId:id};
+        }
       }else if(boarded){
         const target=state.destination,radius=Math.max(.5,(Number(target?.radius)||3)-2.5); // Leave room for the normal passenger exit spot.
         if(!Number.isFinite(target?.x) || !Number.isFinite(target?.z)){await finish('FAIL','INVALID_TARGET');break;}
         const selfNear=state.self && Math.hypot(state.self.x-target.x,state.self.z-target.z)<=radius;
         const userNear=state.target && Math.hypot(state.target.x-target.x,state.target.z-target.z)<=radius;
         if(selfNear && userNear && !parking){stopInteractionTravel(w);w.rest=Infinity;parking=true;}
-        if(parking){if(!v.seated && !v.driving){const done=await finish('DONE');return {ok:done?.status==='DONE',count:0,summary:'차량 목적지 도착·하차',interactionId:id};}}
+        if(parking){if(!v.seated && !v.driving){const done=await finish('DONE');this.rejoin=done?.status==='DONE';return {ok:done?.status==='DONE',count:0,summary:'차량 목적지 도착·하차',interactionId:id};}}
         else if(!v.seated){await finish('FAIL','STOPPED');break;}
         else{
           if(Math.hypot(w.x-last.x,w.z-last.z)>.5){last={x:w.x,z:w.z};progressAt=life.now();}

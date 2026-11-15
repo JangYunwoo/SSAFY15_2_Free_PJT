@@ -58,9 +58,10 @@ public class AgentChatTurns {
     private final JdbcClient db;
     private final AgentAccounts accounts;
     private final Limits limits;
+    private final AgentAcquaintance acquaintance;
     private Clock clock = Clock.systemUTC();
 
-    public AgentChatTurns(JdbcClient db, AgentAccounts accounts,
+    public AgentChatTurns(JdbcClient db, AgentAccounts accounts, AgentAcquaintance acquaintance,
             @Value("${app.agents.chat.opener-minutes:60}") long openerMinutes,
             @Value("${app.agents.chat.opener-per-person-hours:6}") long openerPerPersonHours,
             @Value("${app.agents.chat.caller-cooldown-seconds:30}") long callerCooldownSeconds,
@@ -69,6 +70,7 @@ public class AgentChatTurns {
             @Value("${app.agents.chat.dedupe-hours:2}") long dedupeHours) {
         this.db = db;
         this.accounts = accounts;
+        this.acquaintance = acquaintance;
         this.limits = new Limits(Duration.ofMinutes(openerMinutes), Duration.ofHours(openerPerPersonHours), Duration.ofSeconds(callerCooldownSeconds),
                 Duration.ofSeconds(globalWindowSeconds), globalMax, Duration.ofHours(dedupeHours));
     }
@@ -81,17 +83,15 @@ public class AgentChatTurns {
         return limits;
     }
 
-    /** 친구 원장 · 대화 상태 · 신고로 관계와 말투를 정한다. counterpart 가 없으면(모르는 이름) 낯선 사람 */
+    /** 친구 원장(AI끼리는 아는 사이) · 대화 상태 · 신고로 관계와 말투를 정한다. counterpart 가 없으면(모르는 이름) 낯선 사람 */
     public Relation relation(UUID agentId, UUID counterpart, boolean theyUseCasual) {
         if (counterpart == null) return new Relation("stranger", "polite");
         boolean reported = db.sql("""
                 SELECT EXISTS(SELECT 1 FROM player_reports WHERE reporter_player_id=? AND target_player_id=? AND created_at > ?)
                 """).params(counterpart, agentId, Timestamp.from(clock.instant().minus(Duration.ofDays(30)))).query(Boolean.class).single();
         if (reported) return new Relation("blocked", "none");
-        boolean friend = db.sql("""
-                SELECT EXISTS(SELECT 1 FROM friendships WHERE status='ACCEPTED' AND ((requester_id=? AND addressee_id=?) OR (requester_id=? AND addressee_id=?)))
-                """).params(agentId, counterpart, counterpart, agentId).query(Boolean.class).single();
-        if (friend) return new Relation("friend", "casual");
+        // 사람이면 친구 목록, AI끼리면 같이 논 기록("아는 사이")이 반말 사이
+        if (acquaintance.close(agentId, counterpart, clock.instant())) return new Relation("friend", "casual");
         long turns = db.sql("SELECT COALESCE(max(turn_count),0) FROM agent_conversation_state WHERE agent_player_id=? AND counterpart_player_id=?")
                 .params(agentId, counterpart).query(Long.class).single();
         if (turns >= 3) return new Relation("acquaintance", theyUseCasual ? "casual" : "polite"); // 반말로 이어 온 사이면 반말 가능

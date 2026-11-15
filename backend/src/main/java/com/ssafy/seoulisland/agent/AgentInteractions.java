@@ -117,7 +117,8 @@ public class AgentInteractions {
         if(!island.conversationAllowed(r.user()) || !island.conversationAllowed(r.agent()) || turns.relation(r.agent(),r.user(),false).tone().equals("none"))return "PERMISSION_CHANGED";
         // A pending invitation must be accepted before leaving the conversation. Never compare room/world coordinates.
         if(starting && homeMode(r) && (!user.get().place().equals("world") || !agent.get().place().equals("world")))return "SESSION_CHANGED";
-        if(!conversationMode(r) && !followMode(r) && (starting || !homeMode(r)) && Math.hypot(user.get().x()-agent.get().x(),user.get().z()-agent.get().z())>(starting?12:80))return "TOO_FAR";
+        // A home visit (like following) has no distance limit: a resident far away first walks to the user, then to the home together.
+        if(!conversationMode(r) && !followMode(r) && !homeMode(r) && Math.hypot(user.get().x()-agent.get().x(),user.get().z()-agent.get().z())>(starting?12:80))return "TOO_FAR";
         if(starting && !conversations.getObject().pendingCurrent(r.user(),UUID.fromString(r.meta().get("sessionId").toString()),r.agent()))return "SESSION_CHANGED";
         if(homeMode(r))return homes.invalid(r.user(),r.agent(),r.meta(),user.get(),agent.get(),clock.instant());
         if(AgentInteractionVehicles.ride(r.meta().get("mode").toString())){
@@ -219,8 +220,11 @@ public class AgentInteractions {
                 .param(agent.toString()).query(UUID.class).list();
         Row handoff=null;
         for(UUID id:open){Row existing=check(row(id,true));
-            // The call (or "같이 가자" after it) hands its plan over to the next thing done together, e.g. "우리 집 가자".
-            if(!conversation && (conversationMode(existing) || followMode(existing) && home!=null) && OPEN.contains(existing.status()) && existing.user().equals(user) && session.toString().equals(existing.meta().get("sessionId"))){handoff=existing;continue;}
+            boolean mine=OPEN.contains(existing.status()) && existing.user().equals(user) && session.toString().equals(existing.meta().get("sessionId"));
+            // The same request again ("우리 집 가자" twice, "내 차 타" twice) is not refused: the resident says it is already on it.
+            if(!conversation && mine && same(existing,home,vehicleRole))return repeated(existing,!turns.relation(agent,user,false).tone().equals("casual"));
+            // The call (or "같이 가자" after it) hands its plan over to the next thing done together, e.g. "우리 집 가자" or "내 차 타".
+            if(!conversation && mine && (conversationMode(existing) || followMode(existing) && (home!=null || vehicleRole!=null))){handoff=existing;continue;}
             if(OPEN.contains(existing.status()) || !Boolean.TRUE.equals(existing.meta().get("stopped")))throw problem(409,"INTERACTION_BUSY","이미 함께하는 일이 있어요. 먼저 그 일을 마쳐요.");}
         long fence=token(agent);
         boolean observed=db.sql("""
@@ -253,6 +257,17 @@ public class AgentInteractions {
                 .params(user,Timestamp.from(clock.instant().plusSeconds(900)),correlation,json.writeValueAsString(meta)).query(UUID.class).single();
         db.sql("INSERT INTO agent_social_plan_members(plan_id,player_id,role,response) VALUES (?,?,'host','ACCEPTED'),(?,?,'guest','PENDING')").params(id,user,id,agent).update();
         wake(agent,id);return view(row(id,false),!turns.relation(agent,user,false).tone().equals("casual"));
+    }
+    /** The open plan already does what was asked again: the same home, or a ride with the same driver. */
+    private boolean same(Row existing,Map<String,Object> home,String vehicleRole){
+        if(home!=null)return homeMode(existing) && Objects.equals(AgentInteractionHomes.home(existing.meta()).get("propertyId"),home.get("propertyId"));
+        if(vehicleRole!=null)return Objects.equals(existing.meta().get("mode"),"user_passenger".equals(vehicleRole)?"ride_agent_driver":"ride_user_driver");
+        return false;
+    }
+    private Map<String,Object> repeated(Row existing,boolean polite){
+        Map<String,Object> out=new LinkedHashMap<>(view(existing,polite));
+        if(homeMode(existing) && !"INSIDE".equals(existing.meta().get("homePhase")))out.put("reply",polite?"네, 가고 있어요.":"응, 가고 있어.");
+        out.put("repeated",true);return out;
     }
     /**
      * Places a conversation may move between: the world and every home visited together in it.

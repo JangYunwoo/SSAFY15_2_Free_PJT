@@ -369,6 +369,28 @@ class AgentConversationTest {
         verify(interactions).cancelPending(u,s);
         assertThat(open(v,a)).as("another user can call the resident again").isNotNull();
     }
+    /** 4-2 (item 7): the 10-minute idle end runs through the scheduler; the 2-second keepalive alone does not keep it, a sentence does. */
+    @SuppressWarnings("unchecked")
+    @Test void cleanupEndsTenMinutesWithoutWordsOrStepsAndKeepaliveAloneDoesNotCountButASentenceDoes(){
+        var interactions=enabledInteractions();UUID s=open(u,a);var keep=new AgentConversation.Close(s);
+        var live=(Map<UUID,AgentConversation.Session>)org.springframework.test.util.ReflectionTestUtils.getField(service,"sessions");
+        var session=live.get(u);
+        service.cleanupDisconnected();
+        session.activeAt=System.currentTimeMillis()-AgentConversation.SAFETY_IDLE_END_MS+60_000;
+        service.turn(u,new AgentConversation.Turn(s,UUID.randomUUID(),"안녕"));
+        assertThat(System.currentTimeMillis()-session.activeAt).as("a sentence restarts the 10 minutes").isLessThan(30_000);
+        session.activeAt=System.currentTimeMillis()-AgentConversation.SAFETY_IDLE_END_MS+5_000;
+        service.keepalive(u,keep);
+        service.cleanupDisconnected();
+        verify(interactions,never()).cancelPending(any(),any());
+        session.activeAt=System.currentTimeMillis()-AgentConversation.SAFETY_IDLE_END_MS-1;
+        service.keepalive(u,keep);
+        assertThat(System.currentTimeMillis()-session.activeAt).as("keepalive is not talking or walking").isGreaterThanOrEqualTo(AgentConversation.SAFETY_IDLE_END_MS);
+        service.cleanupDisconnected();
+        verify(interactions).cancelPending(u,s);
+        assertThatThrownBy(()->service.keepalive(u,keep)).hasMessageContaining("다시 선택");
+        assertThat(open(v,a)).as("another user can call the resident again").isNotNull();
+    }
     @Test void aHomeVisitedTogetherCarriesTheConversationInAndOutThenCallsTheResidentAgain(){
         var interactions=enabledInteractions();UUID s=open(u,a),space=UUID.randomUUID();String room="space:"+space;
         when(visits.present(any(),eq(space))).thenReturn(true);
@@ -405,5 +427,124 @@ class AgentConversationTest {
         assertThatThrownBy(()->service.turn(u,new AgentConversation.Turn(s,UUID.randomUUID(),"안녕"))).hasMessageContaining("가까운 같은 공간");
         present.set(List.of(resident(u,"다영",room,0,"u1"),resident(a,"신일",room,2,"a1")));
         assertThatThrownBy(()->service.keepalive(u,new AgentConversation.Close(s))).hasMessageContaining("다시 선택");
+    }
+    Island.ConversationVehicle myCar(boolean driving){return new Island.ConversationVehicle(u,"m"+u,"u1","world",0,0,0,UUID.randomUUID(),null,false,driving,driving,null,u,List.of());}
+    Map<String,Object> rideProposal(){return Map.of("id",UUID.randomUUID(),"reply","차에 타기 요청을 보낼게요. 수락해 주세요.","state","PROPOSED","status","PROPOSED","mode","ride_user_driver");}
+    @Test void myCarWordsInEverydayFormsStartTheRealRide() throws Exception {
+        for(String line:List.of("내 차 타","내 차에 타","내 차 타고 가자","차 타자 ㅋㅋ")){
+            var interactions=enabledInteractions();UUID s=open(u,a);
+            when(island.conversationVehicle(u)).thenReturn(myCar(true));
+            when(interactions.proposeVehicle(any(),any(),any(),any(),any(),any(),any(),any(),any())).thenReturn(rideProposal());
+            var result=service.turn(u,new AgentConversation.Turn(s,UUID.randomUUID(),line));
+            assertThat(result).as(line).containsEntry("intent","VEHICLE").containsEntry("role","agent_passenger");
+            assertThat(result.get("reply").toString()).as(line).doesNotContain("어려워").doesNotContain("친구");
+            verify(interactions).proposeVehicle(eq(u),eq(a),eq(s),any(),any(),any(),isNull(),eq("agent_passenger"),any());
+            verify(model,never()).answer(anyString(),anyString(),anyList(),anyBoolean());
+            service.close(u,new AgentConversation.Close(s));
+        }
+    }
+    @Test void aRideWithoutSayingWhoDrivesIsAskedBackWhenIAmNotInMyCar() throws Exception {
+        var interactions=enabledInteractions();UUID s=open(u,a);
+        when(island.conversationVehicle(u)).thenReturn(myCar(false));
+        var asked=service.turn(u,new AgentConversation.Turn(s,UUID.randomUUID(),"차 타자 ㅋㅋ"));
+        assertThat(asked).containsEntry("state","NEEDS_CONFIRMATION");assertThat(asked.get("reply").toString()).contains("누가 운전");
+        verify(interactions,never()).proposeVehicle(any(),any(),any(),any(),any(),any(),any(),any(),any());
+    }
+    @Test void modelHeardARideAndTheRealRideStepsFollowNotAPreparedRefusal() throws Exception {
+        var interactions=enabledInteractions();UUID s=open(u,a);
+        when(island.conversationVehicle(u)).thenReturn(myCar(true));
+        when(interactions.proposeVehicle(any(),any(),any(),any(),any(),any(),any(),any(),any())).thenReturn(rideProposal());
+        when(model.answer(anyString(),anyString(),anyList(),anyBoolean())).thenReturn(new AgentConversationModel.Answer("지금은 함께 움직이기 어려워요.","VEHICLE",null));
+        var heard=service.turn(u,new AgentConversation.Turn(s,UUID.randomUUID(),"오늘 내 붕붕이로 한 바퀴 어때"));
+        assertThat(heard).containsEntry("intent","VEHICLE").containsEntry("role","agent_passenger").containsEntry("by","interaction-prepared");
+        assertThat(heard.get("reply").toString()).doesNotContain("어려워");
+        verify(interactions).proposeVehicle(eq(u),eq(a),eq(s),any(),any(),any(),isNull(),eq("agent_passenger"),any());
+    }
+    @Test void missingCarLicenseOrSeatIsSaidBrieflyInsteadOfFailing() throws Exception {
+        Map<String,String> lines=Map.of("VEHICLE_NONE","차가 아직 없네요.","VEHICLE_NO_LICENSE","면허가 있어야 운전할 수 있어요.","VEHICLE_FULL","자리가 꽉 찼어요.","VEHICLE_NOT_READY","먼저 차에 타서");
+        for(var e:lines.entrySet()){
+            var interactions=enabledInteractions();UUID s=open(u,a);
+            when(interactions.proposeVehicle(any(),any(),any(),any(),any(),any(),any(),any(),any())).thenThrow(new com.ssafy.seoulisland.mvp.ApiProblem(409,e.getKey(),"x"));
+            var said=service.turn(u,new AgentConversation.Turn(s,UUID.randomUUID(),"내 차 타"));
+            assertThat(said).as(e.getKey()).containsEntry("intent","VEHICLE").containsEntry("state","UNAVAILABLE");
+            assertThat(said.get("reply").toString()).as(e.getKey()).contains(e.getValue()).doesNotContain("친구");
+            service.close(u,new AgentConversation.Close(s));
+        }
+        var interactions=enabledInteractions();UUID s=open(u,a);
+        when(interactions.proposeVehicle(any(),any(),any(),any(),any(),any(),any(),any(),any())).thenThrow(new com.ssafy.seoulisland.mvp.ApiProblem(409,"INTERACTION_BUSY","이미 함께하는 일이 있어요."));
+        assertThatThrownBy(()->service.turn(u,new AgentConversation.Turn(s,UUID.randomUUID(),"내 차 타"))).hasMessageContaining("이미 함께하는 일");
+    }
+    @Test void askingAgainWhileGoingHomeTogetherGetsAShortYesNotARefusal() throws Exception {
+        var interactions=enabledInteractions();UUID s=open(u,a);
+        when(interactions.current(u,a)).thenReturn(Map.of("status","ACTIVE","mode","home"));
+        for(String line:List.of("우리 집 가자","빨리 와","집에 가자 ㅋㅋ")){
+            Thread.sleep(710);
+            var again=service.turn(u,new AgentConversation.Turn(s,UUID.randomUUID(),line));
+            assertThat(again.get("reply")).as(line).isEqualTo("네, 가고 있어요.");
+        }
+        verify(interactions,never()).proposeHome(any(),any(),any(),any(),any(),any(),any(),any());
+        verify(interactions,never()).propose(any(),any(),any(),any(),any(),any(),any(),any());
+    }
+    @Test void outOfTheCarTheConversationCallsTheResidentAgainQuietly(){
+        var interactions=enabledInteractions();UUID s=open(u,a);var keep=new AgentConversation.Close(s);
+        when(interactions.current(u,a)).thenReturn(Map.of("id",UUID.randomUUID(),"status","DONE","mode","ride_user_driver","stopped",true));
+        when(interactions.pause(any(),any(),any(),any(),any(),any())).thenThrow(new com.ssafy.seoulisland.mvp.ApiProblem(409,"RUNNER_UNAVAILABLE","지금은 함께 움직이기 어려워요."))
+                .thenReturn(Map.of("id",UUID.randomUUID(),"status","PROPOSED","mode","conversation"));
+        assertThat(service.keepalive(u,keep)).as("still getting out of the car: retried quietly").doesNotContainKey("pauseError");
+        assertThat(service.keepalive(u,keep).get("interaction").toString()).contains("mode=conversation","status=PROPOSED");
+    }
+    // ---------- 63빌딩 경기에 AI 주민 부르기 (4-1) ----------
+    AgentStairsHolds stairsHolds(){var h=new AgentStairsHolds();service.stairsHolds(h);return h;}
+    @Test void residentInvitedToTheStairsGameIsBusyForOthersAndMyConversationWaitsThenCallsItBack(){
+        var interactions=enabledInteractions();var holds=stairsHolds();UUID s=open(u,a);var keep=new AgentConversation.Close(s);
+        holds.hold(a,u,UUID.randomUUID(),true);
+        assertThatThrownBy(()->open(v,a)).as("first caller keeps the resident (bundle 2)").hasMessageContaining("63빌딩 경기에 가는 중");
+        // In the game room the conversation waits quietly and is not ended for being in another place.
+        present.set(List.of(resident(u,"다영","mini:stairsrelay",0,"u1"),resident(a,"신일","mini:stairsrelay",2,"a1")));
+        assertThat(service.keepalive(u,keep)).containsOnlyKeys("sessionId");
+        service.cleanupDisconnected();
+        verify(interactions,never()).cancelPending(any(),any());
+        // After the game: back on the island the resident that was following me is called back, even though the follow had failed.
+        holds.release(a);
+        when(interactions.current(u,a)).thenReturn(Map.of("status","FAILED","mode","conversation","stopped",true,"reason","SPACE_CHANGED"));
+        assertThat(service.keepalive(u,keep)).as("still on the results screen").containsOnlyKeys("sessionId");
+        present.set(List.of(resident(u,"다영","world",0,"u1"),resident(a,"신일","world",2,"a1")));
+        when(interactions.pause(any(),any(),any(),any(),any(),any())).thenThrow(new com.ssafy.seoulisland.mvp.ApiProblem(409,"RUNNER_UNAVAILABLE","지금은 함께 움직이기 어려워요."))
+                .thenReturn(Map.of("id",UUID.randomUUID(),"status","PROPOSED","mode","conversation"));
+        assertThat(service.keepalive(u,keep)).as("still leaving the game room: retried quietly").doesNotContainKeys("pauseError","interaction");
+        assertThat(service.keepalive(u,keep).get("interaction").toString()).contains("mode=conversation","status=PROPOSED");
+        assertThat(holds.rejoinDue(u,a)).isFalse();
+        assertThat(holds.holder(a)).isNull();
+    }
+    @Test void residentInvitedOnlyByTheButtonIsNotCalledToFollowAfterTheGame(){
+        var interactions=enabledInteractions();var holds=stairsHolds();UUID s=open(u,a);
+        holds.hold(b,u,UUID.randomUUID(),false);
+        assertThat(holds.keeps(u,b)).isTrue();
+        holds.release(b);
+        assertThat(holds.holder(b)).isNull();
+        assertThat(holds.rejoinDue(u,b)).isFalse();
+        assertThat(holds.keeps(u,b)).isFalse();
+        when(interactions.current(u,a)).thenReturn(Map.of("id",UUID.randomUUID(),"status","ACTIVE","mode","conversation","stopped",false));
+        service.keepalive(u,new AgentConversation.Close(s));
+        verify(interactions,never()).pause(any(),eq(b),any(),any(),any(),any());
+    }
+    @Test void inTheGameRoomTheConversationWaitsThreeMinutesForAnInvitationThenEndsAsBefore(){
+        var s=new AgentConversation.Session();s.agent=a;s.userConnection="u1";s.agentConnection="a1";s.place="world";
+        var live=List.of(resident(u,"다영","mini:stairsrelay",0,"u1"),resident(a,"신일","world",2,"a1"));
+        long t=1_000_000;
+        assertThat(service.keptForStairs(u,s,live,t)).isTrue();
+        assertThat(service.keptForStairs(u,s,live,t+AgentConversation.STAIRS_PICK_MS-1)).isTrue();
+        assertThat(service.keptForStairs(u,s,live,t+AgentConversation.STAIRS_PICK_MS)).isFalse();
+        var other=new AgentConversation.Session();other.agent=a;other.userConnection="u1";other.agentConnection="a1";other.place="world";
+        assertThat(service.keptForStairs(u,other,List.of(resident(u,"다영","mini:duckboat",0,"u1"),resident(a,"신일","world",2,"a1")),t)).as("another game ends it as before").isFalse();
+        when(island.awaySince(u)).thenReturn(t-AgentConversation.SAFETY_AWAY_END_MS);
+        assertThat(service.keptForStairs(u,other,live,t)).as("away (tab hidden) still ends it").isFalse();
+    }
+    @Test void partnerAndOtherTalkersAreKnownForTheGameInvitation(){
+        open(u,a);
+        assertThat(service.partnerOf(u)).isEqualTo(a);
+        assertThat(service.partnerOf(v)).isNull();
+        assertThat(service.talkingWith(a,u)).isNull();
+        assertThat(service.talkingWith(a,v)).isEqualTo(u);
     }
 }

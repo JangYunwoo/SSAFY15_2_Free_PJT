@@ -26,6 +26,9 @@ class AgentInteractionsApiTest {
     @Autowired AgentInteractions interactions;
     @Autowired AgentInteractionHomes homes;
     @Autowired AgentConversationKnowledge knowledge;
+    @Autowired AgentChatTurns chatTurns;
+    @Autowired AgentSociety society;
+    @Autowired AgentAcquaintance acquaintance;
     @MockitoBean Island island;
     @MockitoBean AgentRoster roster;
     @MockitoBean NpcThinkBridge brain;
@@ -259,7 +262,6 @@ class AgentInteractionsApiTest {
         jdbc.update("INSERT INTO player_driving_licenses(player_id) VALUES (?)",owner.id());
         assertThat(api().send("PUT","/api/v1/me/drawn-vehicles/"+id+"/active",null,owner.cookie()).status()).isEqualTo(200);return id;
     }
-    void friends(User u,User a){jdbc.update("INSERT INTO friendships(requester_id,addressee_id,status,accepted_at) VALUES (?,?,'ACCEPTED',now())",u.id(),a.id());}
     Island.ConversationVehicle vehicle(User who,UUID car,boolean driving,UUID driver,List<UUID> riders){
         var r=live.get().stream().filter(x->x.playerId().equals(who.id())).findFirst().orElseThrow();
         return new Island.ConversationVehicle(who.id(),r.publicId(),r.connection(),r.place(),r.x(),r.z(),0,null,car,false,driving,driving,driver,who.id(),riders);
@@ -269,8 +271,12 @@ class AgentInteractionsApiTest {
         String s=open(u,a);
         assertThat(say(u,s,"같이 타자").body()).containsEntry("state","NEEDS_CONFIRMATION");
         assertThat(say(u,s,"네가 운전해").body().get("reply").toString()).contains("어디");
-        assertThat(say(u,s,"경복궁").body()).containsEntry("code","FRIEND_REQUIRED");friends(u,a);
-        var proposal=say(u,s,"경복궁까지 태워 줄래?");assertThat(proposal.status()).as(proposal.body().toString()).isEqualTo(200);assertThat(proposal.body()).containsEntry("role","user_passenger");
+        // No friendship needed: the answer to "어디로 갈까?" starts the ride at once.
+        var proposal=say(u,s,"경복궁");assertThat(proposal.status()).as(proposal.body().toString()).isEqualTo(200);assertThat(proposal.body()).containsEntry("role","user_passenger");
+        assertThat(proposal.body().toString()).doesNotContain("친구");
+        // The same request again is not refused.
+        var again=say(u,s,"경복궁까지 태워 줄래?");assertThat(again.status()).as(again.body().toString()).isEqualTo(200);
+        assertThat(again.child("interaction")).containsEntry("id",proposal.child("interaction").get("id"));
         UUID id=UUID.fromString(proposal.child("interaction").get("id").toString());assertThat(proposal.child("interaction")).containsEntry("mode","ride_agent_driver");
         report(a,id,"START",1);assertThat(report(a,id,"DONE",1).body()).containsEntry("code","NOT_ARRIVED");
         live.set(List.of(resident(u,1,-23),resident(a,1,-23)));
@@ -283,7 +289,7 @@ class AgentInteractionsApiTest {
         assertThat(get(u,"/api/v1/agent-conversations/interactions/"+id).body().get("reply").toString()).contains("도착");
     }
     @Test void passengerCannotAcknowledgeCleanupWhileStillSeatedAndCannotStartASecondRide()throws Exception{
-        User u=create(false),a=create(true);ready(u,a);friends(u,a);UUID car=car(u);
+        User u=create(false),a=create(true);ready(u,a);UUID car=car(u);
         vehicleLive.set(Map.of(u.id(),vehicle(u,car,true,null,List.of()),a.id(),vehicle(a,null,false,null,List.of())));
         var proposal=say(u,open(u,a),"내 차 타");UUID id=UUID.fromString(proposal.child("interaction").get("id").toString());
         assertThat(proposal.child("interaction")).containsEntry("mode","ride_user_driver");report(a,id,"START",1);
@@ -296,8 +302,8 @@ class AgentInteractionsApiTest {
         vehicleLive.set(Map.of(u.id(),vehicle(u,car,true,null,List.of()),a.id(),vehicle(a,null,false,null,List.of())));
         assertThat(report(a,id,"STOP",1).body()).containsEntry("state","CANCELLED");
     }
-    @Test void ownershipAndFriendRevocationFailWithoutAFalseVehicleCompletion()throws Exception{
-        User u=create(false),a=create(true);ready(u,a);friends(u,a);UUID car=car(a);
+    @Test void ownershipChangeAndAReportFailWithoutAFalseVehicleCompletion()throws Exception{
+        User u=create(false),a=create(true);ready(u,a);UUID car=car(a);
         vehicleLive.set(Map.of(u.id(),vehicle(u,null,false,null,List.of()),a.id(),vehicle(a,car,false,null,List.of())));
         var proposal=say(u,open(u,a),"경복궁으로 태워줘");UUID id=UUID.fromString(proposal.child("interaction").get("id").toString());report(a,id,"START",1);
         jdbc.update("UPDATE drawn_vehicles SET deleted_at=now() WHERE id=?",car);
@@ -305,10 +311,100 @@ class AgentInteractionsApiTest {
         assertThat(failed.body()).containsEntry("status","FAILED").containsEntry("reason","VEHICLE_CHANGED");assertThat(report(a,id,"DONE",1).status()).isEqualTo(409);
         report(a,id,"STOP",1);jdbc.update("UPDATE drawn_vehicles SET deleted_at=NULL WHERE id=?",car);
         var next=say(u,open(u,a),"경복궁으로 태워줘");UUID nextId=UUID.fromString(next.child("interaction").get("id").toString());
-        jdbc.update("DELETE FROM friendships WHERE requester_id=? AND addressee_id=?",u.id(),a.id());
+        // Friendship is not a ride condition; a report (block) still is.
+        jdbc.update("INSERT INTO player_reports(reporter_player_id,target_player_id,type) VALUES (?,?,'ABUSE')",u.id(),a.id());
         assertThat(get(a,"/api/v1/agent/interactions/"+nextId+"?fencingToken=1").body()).containsEntry("reason","PERMISSION_CHANGED");
     }
     @AfterEach void restore(){interactions.clock(Clock.systemUTC());}
+    String nickname(User x){return jdbc.queryForObject("SELECT nickname FROM players WHERE id=?",String.class,x.id());}
+    @Test void notAFriendTheResidentGetsInMyCarFromFollowingAndFollowsAgainAfterGettingOut()throws Exception{
+        User u=create(false),a=create(true);ready(u,a);UUID car=car(u);
+        vehicleLive.set(Map.of(u.id(),vehicle(u,car,true,null,List.of()),a.id(),vehicle(a,null,false,null,List.of())));
+        UUID id=pause(u,a);String s=session(u);report(a,id,"START",1);
+        assertThat(say(u,s,"같이 가자").child("interaction")).containsEntry("id",id.toString()).containsEntry("mode","follow");
+        // "내 차에 타 ㅋㅋ" while following takes over the same plan; no friendship, no "이미 함께하는 일이 있어요".
+        var ride=say(u,s,"내 차에 타 ㅋㅋ");assertThat(ride.status()).as(ride.body().toString()).isEqualTo(200);
+        assertThat(ride.body()).containsEntry("intent","VEHICLE").containsEntry("role","agent_passenger");
+        assertThat(ride.child("interaction")).containsEntry("id",id.toString()).containsEntry("mode","ride_user_driver");
+        assertThat(ride.body().toString()).doesNotContain("친구");
+        assertThat(say(u,s,"내 차 타").child("interaction")).as("asked again: not refused").containsEntry("id",id.toString());
+        vehicleLive.set(Map.of(u.id(),vehicle(u,car,true,null,List.of(a.id())),a.id(),vehicle(a,null,false,u.id(),List.of())));
+        assertThat(get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1").child("vehicle")).containsEntry("seated",true);
+        vehicleLive.set(Map.of(u.id(),vehicle(u,car,true,null,List.of()),a.id(),vehicle(a,null,false,null,List.of())));
+        assertThat(report(a,id,"DONE",1).body()).containsEntry("status","DONE");
+        assertThat(report(a,id,"STOP",1).body()).containsEntry("stopped",true);
+        assertThat(post(a,"/api/v1/agent/heartbeat",Map.of("activity","explore","state","free","place","world","fencingToken",1)).status()).isEqualTo(200);
+        // Out of the car the same conversation calls the resident again, so it follows the user.
+        var keep=post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s));assertThat(keep.status()).as(keep.body().toString()).isEqualTo(200);
+        assertThat(keep.body()).doesNotContainKey("pauseError");
+        assertThat(keep.child("interaction")).containsEntry("mode","conversation").containsEntry("state","PROPOSED");
+        assertThat(keep.child("interaction").get("id")).isNotEqualTo(id.toString());
+    }
+    @Test void missingLicenseCarOrSeatIsToldAsAShortReason()throws Exception{
+        User u=create(false),a=create(true),v=create(false);ready(u,a);String s=open(u,a);
+        vehicleLive.set(Map.of(u.id(),vehicle(u,null,false,null,List.of()),a.id(),vehicle(a,null,false,null,List.of())));
+        var noLicense=say(u,s,"내 차 타");assertThat(noLicense.status()).as(noLicense.body().toString()).isEqualTo(200);
+        assertThat(noLicense.body()).containsEntry("intent","VEHICLE").containsEntry("state","UNAVAILABLE");
+        assertThat(noLicense.body().get("reply").toString()).contains("면허가 있어야");
+        UUID car=car(u);
+        assertThat(say(u,s,"내 차 타").body().get("reply").toString()).as("has a car, not in it yet").contains("먼저 차에 타");
+        vehicleLive.set(Map.of(u.id(),vehicle(u,car,true,null,List.of(v.id())),a.id(),vehicle(a,null,false,null,List.of())));
+        assertThat(say(u,s,"내 차 타").body().get("reply").toString()).as("drawn car has one seat").contains("자리가 꽉 찼");
+        User w=create(false),b=create(true);ready(w,b);jdbc.update("INSERT INTO player_driving_licenses(player_id) VALUES (?)",w.id());
+        vehicleLive.set(Map.of(w.id(),vehicle(w,null,false,null,List.of()),b.id(),vehicle(b,null,false,null,List.of())));
+        var noCar=say(w,open(w,b),"내 차 타");assertThat(noCar.body().get("reply").toString()).contains("차가 아직 없네");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_social_plans WHERE creator_player_id IN (?,?) AND interaction->>'mode' LIKE 'ride_%'",Integer.class,u.id(),w.id())).isZero();
+    }
+    @Test void farAwayResidentIsNotRefusedForHomeAndRepeatedRequestsGetAShortYes()throws Exception{
+        User u=create(false),a=create(true);ready(u,a);Home h=home(u,"먼 집",true);
+        live.set(List.of(resident(u,124.5,119.7),resident(a,424.5,119.7)));
+        String s=open(u,a);
+        var visit=say(u,s,"우리 집 가자");assertThat(visit.status()).as(visit.body().toString()).isEqualTo(200);
+        UUID id=UUID.fromString(visit.child("interaction").get("id").toString());
+        assertThat(visit.child("interaction")).containsEntry("mode","home").containsEntry("state","PROPOSED");
+        assertThat(report(a,id,"START",1).body()).as("300 m away: no TOO_FAR").containsEntry("state","ACTIVE");
+        live.set(List.of(resident(u,124.5,119.7),resident(a,324.5,119.7)));
+        assertThat(get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1").body()).containsEntry("status","ACTIVE");
+        for(String again:List.of("우리 집 가자","빨리 와","우리 집으로 가자 ㅋㅋ")){
+            var r=say(u,s,again);assertThat(r.status()).as(again+r.body()).isEqualTo(200);
+            assertThat(r.body().get("reply")).as(again).isEqualTo("네, 가고 있어요.");
+        }
+        assertThat(get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1").body()).containsEntry("status","ACTIVE").containsEntry("mode","home");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_social_plans WHERE creator_player_id=?",Integer.class,u.id())).isEqualTo(1);
+        assertThat(h.space()).isNotNull();
+    }
+    @Test void residentsNeverBefriendEachOtherButAPersonsRequestIsAccepted(){
+        User a=create(true),b=create(true),u=create(false);
+        var ai=post(a,"/api/v1/me/friends/requests",Map.of("nickname",nickname(b)));
+        assertThat(ai.status()).isEqualTo(422);assertThat(ai.body()).containsEntry("code","AGENT_PAIR");
+        // An old AI-to-AI request left in the table cannot be accepted any more.
+        jdbc.update("INSERT INTO friendships(requester_id,addressee_id) VALUES (?,?)",b.id(),a.id());
+        assertThat(post(a,"/api/v1/me/friends/"+b.id()+"/accept",Map.of()).body()).containsEntry("code","AGENT_PAIR");
+        assertThat(jdbc.queryForObject("SELECT status FROM friendships WHERE requester_id=? AND addressee_id=?",String.class,b.id(),a.id())).isEqualTo("PENDING");
+        var human=post(u,"/api/v1/me/friends/requests",Map.of("nickname",nickname(a)));
+        assertThat(human.status()).as(human.body().toString()).isBetween(200,201);assertThat(human.body()).containsEntry("status","PENDING");
+        var accepted=post(a,"/api/v1/me/friends/"+u.id()+"/accept",Map.of());
+        assertThat(accepted.status()).as(accepted.body().toString()).isEqualTo(200);assertThat(accepted.body()).containsEntry("status","ACCEPTED");
+        var back=post(a,"/api/v1/me/friends/requests",Map.of("nickname",nickname(create(false))));
+        assertThat(back.status()).as("an AI may still ask a person").isBetween(200,201);
+    }
+    @Test void residentsWhoPlayedTogetherKeepTheirCloseToneWithoutTheFriendList(){
+        User a=create(true),b=create(true),c=create(true),u=create(false);
+        // Old AI-to-AI friendship rows (to be deleted) no longer count.
+        jdbc.update("INSERT INTO friendships(requester_id,addressee_id,status,accepted_at) VALUES (?,?,'ACCEPTED',now())",a.id(),c.id());
+        assertThat(chatTurns.relation(a.id(),c.id(),false).relation()).isEqualTo("stranger");
+        assertThat(chatTurns.relation(a.id(),b.id(),false).relation()).isEqualTo("stranger");
+        jdbc.update("INSERT INTO agent_interactions(agent_id,other_id,kind) VALUES (?,?,'together')",a.id(),b.id());
+        assertThat(chatTurns.relation(b.id(),a.id(),false)).isEqualTo(new AgentChatTurns.Relation("friend","casual"));
+        assertThat(chatTurns.relation(a.id(),b.id(),false).tone()).isEqualTo("casual");
+        @SuppressWarnings("unchecked") var rows=(List<Map<String,Object>>)society.relations(a.id()).get("relations");
+        assertThat(rows).anySatisfy(r->{assertThat(r).containsEntry("nickname",nickname(b));assertThat((List<Object>)r.get("kinds")).contains((Object)"friend");});
+        // A person's friendship is unchanged.
+        jdbc.update("INSERT INTO friendships(requester_id,addressee_id,status,accepted_at) VALUES (?,?,'ACCEPTED',now())",u.id(),a.id());
+        assertThat(chatTurns.relation(a.id(),u.id(),false).relation()).isEqualTo("friend");
+        @SuppressWarnings("unchecked") var circle=acquaintance.circle(a.id(),Instant.now(),20);
+        assertThat(circle).containsEntry("count",2L);assertThat((List<Object>)circle.get("names")).containsExactlyInAnyOrder((Object)nickname(u),nickname(b));
+    }
     @Test void admissionIsNotAcceptanceAndRunnerNeedsExactIdentityLeaseAndProtocol()throws Exception{
         User u=create(false),a=create(true),other=create(true),v=create(false);ready(u,a);UUID id=propose(u,a);
         assertThat(get(u,"/api/v1/agent-conversations/interactions/"+id).body()).containsEntry("state","PROPOSED");
@@ -525,7 +621,7 @@ class AgentInteractionsApiTest {
         assertThat(homes.invalid(u.id(),a.id(),meta,other,walking,now)).isEqualTo("SPACE_CHANGED");
     }
     @Test void aiDrivingResolvesMyHomeThroughCurrentOwnershipAndRechecksItDuringTheRide()throws Exception{
-        User u=create(false),a=create(true),v=create(false);ready(u,a);Home h=home(u,"차량 목적지 집",true);friends(u,a);UUID c=car(a);
+        User u=create(false),a=create(true),v=create(false);ready(u,a);Home h=home(u,"차량 목적지 집",true);UUID c=car(a);
         vehicleLive.set(Map.of(u.id(),vehicle(u,null,false,null,List.of()),a.id(),vehicle(a,c,false,null,List.of())));
         String session=open(u,a);assertThat(say(u,session,"나 좀 태워줘").body()).containsEntry("state","NEEDS_CONFIRMATION");
         var p=say(u,session,"내 집");assertThat(p.status()).as(p.body().toString()).isEqualTo(200);UUID id=UUID.fromString(p.child("interaction").get("id").toString());

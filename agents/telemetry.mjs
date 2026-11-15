@@ -99,6 +99,14 @@ export class ActionTracker {
     if (!key || !activity) return;
     this.push({ key, activity: safeActivity(activity), source: safeSource(source), attempts: 1, status: 'RUNNING' }, 'CANCELLED', { failureCode: reason });
   }
+  /**
+   * 실행기가 꺼질 때 (배포 · 재시작): 하던 행동을 RESTARTED 취소로 닫고 바로 보낸다.
+   * 체크포인트는 2번째 하트비트마다라 그 뒤에 시작한 행동은 재시작 복원(abandon)으로도 못 닫아 STARTED/RUNNING 으로 영원히 남았다.
+   */
+  shutdown(reason = 'RESTARTED') {
+    if (this.current) this.cancel(this.current, reason);
+    return this.flush();
+  }
   progress(action) { this.progressCount++; if (action.status !== 'RUNNING') this.move(action, 'RUNNING'); }
   retry(action) { action.attempts = Math.min(100, action.attempts + 1); this.progressCount++; }
   /** serverProof: 콘텐츠 서버가 돌려준 결과(주문 · 판 · 보상 id), worldProof: 실행기가 본 월드 결과(도착 · 손에 든 물고기 · 화면). 둘 다 있어야 확인된 성공 */

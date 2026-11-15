@@ -32,4 +32,27 @@ class AgentInteractionIntentTest {
         for(String t:List.of("태워줄래?","태워 줄래?","경복궁까지 태워줄래?","경복궁으로 나 좀 태워줘"))assertThat(AgentConversationIntent.of(t).role()).as(t).isEqualTo("user_passenger");
         for(String t:List.of("태워줄게","태워 줄게","내 차 타"))assertThat(AgentConversationIntent.of(t).role()).as(t).isEqualTo("agent_passenger");
     }
+    @Test void myCarWordsInEverydayFormsMeanTheResidentGetsInMyCar(){
+        for(String t:List.of("내 차 타","내 차에 타","내 차 타고 가자","내 차에 타 ㅋㅋ","내 차 타!!","얼른 내 차 타","우리 차에 같이 타자","내 차 탈래?","태워 줄게","내가 태워줄게"))
+            assertThat(AgentConversationIntent.vehicleRole(t)).as(t).isEqualTo("agent_passenger");
+        for(String t:List.of("차 타자 ㅋㅋ","같이 타자","차 타고 가자","드라이브 가자"))assertThat(AgentConversationIntent.vehicleRole(t)).as(t).isEqualTo("unspecified");
+        for(String t:List.of("나 좀 태워줘","네 차 타도 돼?","경복궁으로 태워 줄래?","너 차 태워줘"))assertThat(AgentConversationIntent.vehicleRole(t)).as(t).isEqualTo("user_passenger");
+        for(String t:List.of("내 차 타지 마","그가 내 차 타라고 했어","어제 내 차 탔어","태워 줘서 고마워","언니 차 예쁘다","기차 타고 왔어","차 있어?","내 차 멋있지"))
+            assertThat(AgentConversationIntent.vehicleRole(t)).as(t).isNull();
+        for(String t:List.of("내 차에 타","차 타자 ㅋㅋ","내 차 타고 가자"))assertThat(AgentConversationIntent.of(t).intent()).as(t).isEqualTo("VEHICLE");
+    }
+    @Test void homeWordsWithLaughsAndSmallVariationsAreHomeRequests(){
+        for(String t:List.of("우리 집 가자","우리 집으로 가자!","우리 집 가자 ㅋㅋ","우리 집으로 같이 가자","같이 우리 집 가자","집에 가자","우리집 ㄱㄱ","내 집 갈래?"))
+            assertThat(AgentInteractionHomes.request(t)).as(t).isTrue();
+        for(String t:List.of("우리 집 어디야?","집 좋다","우리 집 가자고 했잖아","집에 가고 싶다"))assertThat(AgentInteractionHomes.request(t)).as(t).isFalse();
+    }
+    @Test void rideReasonsAreShortAndNeverMentionFriends(){
+        for(String code:List.of("VEHICLE_NO_LICENSE","VEHICLE_NONE","VEHICLE_NOT_READY","VEHICLE_FULL","VEHICLE_UNAVAILABLE"))for(boolean ai:List.of(true,false))for(boolean polite:List.of(true,false)){
+            String line=AgentInteractionVehicles.reason(code,ai,polite);
+            assertThat(line).as(code).isNotBlank().doesNotContain("친구");assertThat(line.length()).as(code).isLessThan(40);
+        }
+        assertThat(AgentInteractionVehicles.reason("VEHICLE_NONE",false,false)).isEqualTo("차가 아직 없네.");
+        assertThat(AgentInteractionVehicles.reason("VEHICLE_NO_LICENSE",false,false)).isEqualTo("면허가 있어야 운전할 수 있어.");
+        assertThat(AgentInteractionVehicles.reason("VEHICLE_FULL",false,false)).isEqualTo("자리가 꽉 찼어.");
+    }
 }

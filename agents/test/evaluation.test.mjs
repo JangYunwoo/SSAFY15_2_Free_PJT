@@ -298,3 +298,24 @@ test('1108 회귀: 필수 활동(source required)도 서버가 받는 출처로 
   assert.equal(server.rows.get(a.key).source, 'plan', '필수 활동 = 서버 계획(plan)');
   assert.equal(server.rows.get(b.key).source, 'rule', '모르는 출처는 rule');
 });
+
+test('4-2 회귀: 실행기를 끌 때 하던 행동을 RESTARTED 취소로 닫는다 — 배포마다 STARTED/RUNNING 기록이 영원히 남던 문제', async () => {
+  const server = fakeServer();
+  const t = new ActionTracker({ api: server.api, uuid });
+  const done = t.begin('fishing');
+  t.start(done);
+  t.done(done);
+  const running = t.begin('explore');
+  t.start(running);
+  t.progress(running);
+  const sent = await t.shutdown();
+  assert.equal(sent, true, '보낼 줄이 다 비었다');
+  assert.equal(server.rows.get(running.key).status, 'CANCELLED');
+  assert.equal(server.sent.at(-1).failureCode, 'RESTARTED');
+  assert.equal(server.rows.get(done.key).status, 'DONE', '이미 끝난 행동은 그대로');
+  assert.equal(t.current, null);
+  // 두 번 꺼도 같은 행동을 다시 보내지 않는다
+  const count = server.sent.length;
+  await t.shutdown();
+  assert.equal(server.sent.length, count);
+});

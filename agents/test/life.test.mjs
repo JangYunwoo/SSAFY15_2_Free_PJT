@@ -14,7 +14,9 @@ const daesan = cards.find((c) => c.loginId === 'daesan01');
 
 test('stairs body task preserves interrupted work identity and resume data; stale room queues are not restored',async()=>{
   const {life}=world(daesan);life.wander.place='world';life.stairs={blocked:false};
-  assert.equal(life.forceStairs('room-a'),true);assert.equal(life.forceStairs('room-b'),false);
+  assert.equal(life.forceStairs('room-a'),true);assert.equal(life.forceStairs('room-a'),false);assert.equal(life.stairsRefusal,'already_queued');
+  // A newer invitation replaces one that never started (the server holds a resident for one room only).
+  assert.equal(life.forceStairs('room-b'),true);assert.deepEqual(life.agenda.queue.filter(t=>t.args?.stairsRoom).map(t=>t.args.stairsRoom),['room-b']);
   const game=life.agenda.peek('minigame');assert.deepEqual(game.resources,['body']);assert.equal(game.interruptible,false);
   assert.equal(life.forceInteraction('conversation'),false);
   life.tracked=async(_activity,_source,run)=>run();
@@ -23,6 +25,30 @@ test('stairs body task preserves interrupted work identity and resume data; stal
   const resumed=life.agenda.peek('explore');assert.equal(resumed.key,'original-work');assert.equal(resumed.args.resume.actionKey,'same-game-key');
   const saved=life.snapshot();const other=world(daesan).life;other.restore(saved);
   assert.equal(other.agenda.queue.some(t=>t.args?.stairsRoom),false);
+});
+
+test('4-1: invited residents come even while following, keeping a promise or in a non-interruptible task; only subway / indoors wait',()=>{
+  for(const busy of [
+    l=>{l.task={kind:'interaction',args:{planId:'p'},interruptible:false};},
+    l=>{l.task={kind:'together',args:{},interruptible:false};},
+    l=>{l.task={kind:'story',args:{},interruptible:false};},
+    l=>{l.agenda.submit({kind:'interaction',priority:0,args:{planId:'q',conversation:true},key:'interaction:q',interruptible:false});},
+  ]){
+    const {life}=world(daesan);life.wander.place='world';life.stairs={blocked:false};busy(life);
+    assert.equal(life.forceStairs('room',{point:{x:1,z:2},expiresAt:180_000}),true);
+    const queued=life.agenda.queue.find(t=>t.args?.stairsRoom==='room');assert.deepEqual(queued.args.point,{x:1,z:2});assert.equal(queued.args.expiresAt,180_000);
+  }
+  const {life}=world(daesan);life.stairs={blocked:false};life.task={kind:'together',args:{},interruptible:false};
+  life.forceStairs('room');
+  assert.equal(life.calledAway(),true,'a promise or any work yields to the game invitation at its next check');
+  life.wander.tripPhase='riding';assert.equal(life.calledAway(),false,'on the subway it waits for the ride to end');
+  life.wander.tripPhase=null;life.wander.place='shop:cafe';assert.equal(life.calledAway(),false,'indoors it waits to come out');
+  life.wander.place='world';life.task={kind:'minigame',args:{stairsRoom:'room'},interruptible:false};
+  assert.equal(life.calledAway(),false,'the game task itself never yields to its own invitation');
+  const other=world(daesan).life;other.stairs={running:true};
+  assert.equal(other.forceStairs('room'),false);assert.equal(other.stairsRefusal,'OTHER_GAME');
+  const cleanup=world(daesan).life;cleanup.stairs={blocked:true};
+  assert.equal(cleanup.forceStairs('room'),false);assert.equal(cleanup.stairsRefusal,'CLEANUP');
 });
 
 test('activity trial expires while queued: no game action; live task keeps absolute deadline', async () => {

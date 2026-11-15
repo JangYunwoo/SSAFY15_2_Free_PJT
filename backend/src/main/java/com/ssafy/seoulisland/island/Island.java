@@ -3084,9 +3084,21 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         return out;
     }
 
-    /** 친구가 끊김 (커밋 뒤): 둘이 같이 타고 있으면 내림 */
-    public synchronized void friendRemoved(UUID a, UUID b) {
-        rides.friendRemoved(a, b);
+    /** 친구가 끊김 (커밋 뒤): 둘이 같이 타고 있으면 내림. 친구가 아니어도 같이 탈 수 있는 사이(AI 와 대화로 정한 동승 · 아는 AI끼리)면 그대로 */
+    public void friendRemoved(UUID a, UUID b) {
+        friendCheck.forget(a, b);
+        boolean still;
+        try {
+            still = friendCheck.ridesWithoutFriendship(a, b);
+        } catch (RuntimeException e) {
+            still = false;
+        }
+        if (still) {
+            return;
+        }
+        synchronized (this) {
+            rides.friendRemoved(a, b);
+        }
     }
 
     /** 지금 섬에 들어와 있는 로그인 회원 (players.id) — 폰 친구 목록의 접속 표시 */

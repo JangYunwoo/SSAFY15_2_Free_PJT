@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RideAlong, deniedText, dropSpot, friendCarNear, passengerSeat, rideCamYaw, seatOf } from '../src/game/rideAlong.js';
+import { RideAlong, conversationRideIds, deniedText, dropSpot, friendCarNear, passengerSeat, rideCamYaw, seatOf } from '../src/game/rideAlong.js';
 import { CAR_SCALE } from '../src/game/car.js';
 import { pushPose } from '../src/game/remoteMotion.js';
 import { ui } from '../src/game/ui.js';
@@ -377,4 +377,15 @@ test('다른 동승자: 운전대가 바뀌어도 같은 좌석으로 그대로 
   assert.equal(ride.receive({ t: 'ride', driver: 'o', riders: [], seats: {}, owner: 'o' }, 'g', names), null);
   assert.equal(ride.driver, 'f');
   assert.equal(ride.seat, 2);
+});
+
+test('친구가 아니어도 대화 중인 AI 주민이 나를 태우러 온 차(ride_agent_driver 진행 중)에는 타기 프롬프트', () => {
+  const me = { x: 0, z: 0 };
+  const ai = driving('ai-1', '세연', 2, 0);
+  assert.equal(friendCarNear([ai], me, new Set()), null, '친구 아니고 동행도 없으면 프롬프트 없음');
+  const talking = { publicId: 'ai-1', interaction: { mode: 'ride_agent_driver', state: 'ACTIVE' } };
+  assert.equal(friendCarNear([ai], me, new Set(), conversationRideIds(talking))?.id, 'ai-1');
+  assert.equal(conversationRideIds({ ...talking, interaction: { mode: 'follow', state: 'ACTIVE' } }), null, '따라오기 중에는 아님');
+  assert.equal(conversationRideIds({ ...talking, interaction: { mode: 'ride_agent_driver', state: 'DONE' } }), null, '끝난 동승은 아님');
+  assert.equal(friendCarNear([driving('other', '남', 1, 0)], me, new Set(), conversationRideIds(talking)), null, '다른 사람 차는 그대로 친구만');
 });
