@@ -296,6 +296,12 @@ export class Life {
         state: { fish: this.fish, sellAt: this.sellAt, mustSell: true }, persona: this.persona(), importance: 'low' }).catch(() => null); // 기록만, AI 안 부름
       return { pick: 'sell', decisionId: r?.ok ? r.json?.id : null, why, by: 'rule' }; // 관리자 화면에 남기되 선택은 규칙
     }
+    // 면허 · 돈이 있는데 내 차가 없으면 계획을 기다리지 않고 자동차 매장부터 (2026-11-16: 에이전트가 차를 사서 타고 다니게)
+    // 매장 차가 다 팔렸거나 돈이 모자라면 후보가 없어 그대로 걸어 다닌다 (showroom.mjs candidate)
+    if (candidates.some((c) => c.id === 'car_shop')) {
+      this.remember('car_shop');
+      return { pick: 'car_shop', decisionId: null, why: '면허와 돈이 있고 내 차가 없어 매장부터', by: 'rule' };
+    }
     if (this.residentFishingWater && candidates.some((c) => c.id === 'fishing')) {
       this.remember('fishing');
       return { pick: 'fishing', decisionId: null, why: `${this.residentFishingWater === 'sea' ? '바다' : '한강'} 상주 낚시 인원`, by: 'rule' };

@@ -56,3 +56,19 @@ test('daily spending and big-purchase limits are refreshed before payment', asyn
     assert.deepEqual(f.bought, []);
   }
 });
+test('다른 에이전트가 먼저 산 차면 돈을 쓰지 않고 바로 다른 차를 다시 고른다', async () => {
+  let t = 1000; const calls = [];
+  const api = async (method, path) => {
+    calls.push({ method, path });
+    if (path.endsWith('/profile')) return { ok: true, json: { licensed: true } };
+    if (path === '/api/v1/agent/showroom') return { ok: true, json: { coinBalance: 10000, models: [{ modelCode: 'kr-kei-ttokttok', name: '똑똑이 경차', price: 4800 }] } };
+    return { ok: false, json: { code: 'SHOWROOM_TAKEN' } };
+  };
+  const s = new Showroom({ api, card: { loginId: 'a', nickname: 'A' }, now: () => t });
+  await s.refresh();
+  const r = await s.session({ wander: {}, travelAndWait: async () => true });
+  assert.equal(r.skipped, true);
+  assert.equal(s.choice, null);
+  t += 1; await s.refresh();
+  assert.equal(calls.filter((c) => c.path === '/api/v1/agent/showroom').length, 2, '1분을 기다리지 않고 목록을 다시 본다');
+});
