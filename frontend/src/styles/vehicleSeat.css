@@ -9,3 +9,6 @@
 .seat-field input[type=range] { min-height: 36px; width: 100%; }
 .seat-editor p { overflow-wrap: anywhere; }
 @media (max-width: 600px) { .seat-preview { height: 280px; } .seat-fields { grid-template-columns: 1fr; } }
+/* 부위별 색 (1116 미리 만든 차) */
+.part-paint .vc-row { flex-wrap: wrap; }
+.part-swatch { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border: 1px solid currentColor; border-radius: 3px; vertical-align: -1px; }

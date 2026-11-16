@@ -284,6 +284,57 @@ public class WorkerJobService {
         return new CompleteResponse(job.getId(), job.getStatus(), artifact.getValidationStatus(), report.failures());
     }
 
+    /**
+     * 서버가 직접 만든 결과로 작업을 끝낸다 (1116 그림 모드 미리 만든 차 — GPU worker 없음).
+     *
+     * <p>worker 결과와 같은 길을 탄다: 결과 파일 행 → 저장소 쓰기 → 같은 GLB 검사 → artifact · 작업 종료 → 정산 · 알림.
+     * 호출하는 쪽이 작업 행을 잠근 채로 부른다. {@code capability} 가 있으면 검사 보고서의 외형 능력을 그것으로 쓴다
+     * (부위 이름은 서버가 가진 파일이라 믿을 수 있다).
+     */
+    @Transactional
+    public void completeOnServer(GenerationJob job, String workerId, byte[] glb, byte[] thumbnailPng,
+            GlbValidator.Reported reported, Map<String, Object> capability, Map<String, Object> metadata) {
+        Instant now = Instant.now();
+        Instant expiresAt = now.plus(generation.retention());
+        UploadedFile model = files.save(new UploadedFile(job.getRequesterPlayer(), FilePurpose.GENERATION_RESULT,
+                storage.resultKey(job.getId(), UUID.randomUUID(), "glb"), expiresAt));
+        storage.write(model.getStorageKey(), glb, MODEL_CONTENT_TYPE);
+        UploadedFile thumbnail = thumbnailPng == null ? null
+                : files.save(new UploadedFile(job.getRequesterPlayer(), FilePurpose.THUMBNAIL,
+                        storage.thumbnailKey(job.getId(), UUID.randomUUID(), "png"), expiresAt));
+        if (thumbnail != null) storage.write(thumbnail.getStorageKey(), thumbnailPng, THUMBNAIL_CONTENT_TYPE);
+        GlbValidator.Report report = validator.validate(glb, reported, profileLimits.limitConfigFor(job));
+        markResultFiles(model, thumbnail, glb, now);
+        GenerationArtifact artifact = artifacts.findByGenerationJobId(job.getId())
+                .map(existing -> {
+                    existing.replaceResult(model, thumbnail, expiresAt);
+                    return existing;
+                })
+                .orElseGet(() -> artifacts.save(new GenerationArtifact(job, model, thumbnail, expiresAt)));
+        CompleteRequest request = new CompleteRequest(model.getId(), thumbnail == null ? null : thumbnail.getId(),
+                reported.polygonCount(), reported.fileSizeBytes(), reported.widthM(), reported.heightM(), reported.lengthM(),
+                metadata);
+        artifact.markValidated(report.passed() ? ValidationStatus.PASSED : ValidationStatus.FAILED,
+                reportJson(report, request, job, capability),
+                reported.polygonCount(), (long) glb.length, reported.widthM(), reported.heightM(), reported.lengthM());
+        if (report.passed()) {
+            job.succeed(now);
+        } else {
+            job.fail("GLB_VALIDATION_FAILED", String.join(" / ", report.failures()), now);
+        }
+        billing.settle(job);
+        publishFinished(job, workerId, report.passed() ? null : "GLB_VALIDATION_FAILED", now);
+    }
+
+    /** 서버가 맡은 작업을 사용자 취소대로 끝낸다 (worker 가 없으니 서버가 취소 보고를 대신한다) */
+    @Transactional
+    public void cancelOnServer(GenerationJob job, String workerId) {
+        Instant now = Instant.now();
+        job.cancel(now);
+        billing.settle(job);
+        publishFinished(job, workerId, FailureCodes.CANCELLED, now);
+    }
+
     // --- fail --------------------------------------------------------------
 
     /**
@@ -395,6 +446,10 @@ public class WorkerJobService {
     }
 
     private String reportJson(GlbValidator.Report report, CompleteRequest request, GenerationJob job) {
+        return reportJson(report, request, job, null);
+    }
+
+    private String reportJson(GlbValidator.Report report, CompleteRequest request, GenerationJob job, Map<String, Object> capability) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("passed", report.passed());
         body.put("checked", report.checked());
@@ -408,7 +463,8 @@ public class WorkerJobService {
             if (warnings != null) body.put("qualityWarnings", warnings);
         }
         // 서버가 파일에서 직접 확인한 외형 편집 능력. 저장할 때 vehicle_instances 로 그대로 옮긴다 (GLB 를 다시 열지 않음).
-        body.put("appearanceCapability", Map.of("schemaVersion", 1, "primaryPaint", report.primaryPaint(), "visual", report.visual()));
+        body.put("appearanceCapability", capability != null ? capability
+                : Map.of("schemaVersion", 1, "primaryPaint", report.primaryPaint(), "visual", report.visual()));
         body.put("reported", Map.of(
                 "polygonCount", request.polygonCount(),
                 "fileSizeBytes", request.fileSizeBytes(),

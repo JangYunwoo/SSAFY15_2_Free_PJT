@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { randomId } from '../lib/secureCrypto.js';
-import { readVisual, VISUAL_TYPES, visualCommandValue } from './visualEdit.js';
+import { readParts, readVisual, VISUAL_TYPES, visualCommandValue } from './visualEdit.js';
 
 // v1: x/width, (y-bottom)/height, z/length after fitBody. +X driver's left, +Y up, +Z front.
 export const SEAT_LIMITS = Object.freeze({ position: [[-2, 2], [-1, 3], [-2, 2]], yawDegrees: [-180, 180], avatarScale: [0.1, 2] });
@@ -124,11 +124,12 @@ export function createSeatSession({ assetId, revision, seat, appearance, editCap
   let active = true, flight = false;
   let wheels = appearance?.wheels;
   const primaryOf = a => /^#[0-9a-f]{6}$/i.test(a?.paint?.primary ?? '') ? a.paint.primary.toUpperCase() : null;
-  let state = { assetId, revision, baseline: readSeat(seat), draft: readSeat(seat), primaryBaseline:primaryOf(appearance),primaryDraft:primaryOf(appearance),visualBaseline:readVisual(appearance?.visual),visualDraft:readVisual(appearance?.visual), selected: null, past: [], future: [], saving: false, conflict: false, error: '', note: '' };
-  const snapshot = () => ({draft:state.draft,primaryDraft:state.primaryDraft,visualDraft:state.visualDraft});
-  const draftAppearance = () => ({schemaVersion:1,paint:{primary:state.primaryDraft}, ...(wheels?{wheels}:{}), ...(state.draft?{seat:state.draft}:{}), ...(state.visualDraft?{visual:state.visualDraft}:{})});
+  const partsOf = a => readParts(a?.paint?.parts);
+  let state = { assetId, revision, baseline: readSeat(seat), draft: readSeat(seat), primaryBaseline:primaryOf(appearance),primaryDraft:primaryOf(appearance),visualBaseline:readVisual(appearance?.visual),visualDraft:readVisual(appearance?.visual), partsBaseline:partsOf(appearance), partsDraft:partsOf(appearance), selected: null, past: [], future: [], saving: false, conflict: false, error: '', note: '' };
+  const snapshot = () => ({draft:state.draft,primaryDraft:state.primaryDraft,visualDraft:state.visualDraft,partsDraft:state.partsDraft});
+  const draftAppearance = () => ({schemaVersion:1,paint:{primary:state.primaryDraft, ...(state.partsDraft?{parts:state.partsDraft}:{})}, ...(wheels?{wheels}:{}), ...(state.draft?{seat:state.draft}:{}), ...(state.visualDraft?{visual:state.visualDraft}:{})});
   const emit = (patch) => {
-    const edits = ['draft','baseline','saving','revision','selected','primaryDraft','visualDraft'].some(k => Object.hasOwn(patch,k));
+    const edits = ['draft','baseline','saving','revision','selected','primaryDraft','visualDraft','partsDraft'].some(k => Object.hasOwn(patch,k));
     state = { ...state, ...(edits ? { chatNote: '' } : {}), ...patch }; listeners.forEach(fn => fn());
   };
   const current = () => active && isCurrent();
@@ -139,7 +140,7 @@ export function createSeatSession({ assetId, revision, seat, appearance, editCap
   const api = {
     get: () => state,
     appearance: draftAppearance,
-    dirty: () => !same(state.draft,state.baseline) || state.primaryDraft!==state.primaryBaseline || !same(state.visualDraft,state.visualBaseline),
+    dirty: () => !same(state.draft,state.baseline) || state.primaryDraft!==state.primaryBaseline || !same(state.visualDraft,state.visualBaseline) || !same(state.partsDraft,state.partsBaseline),
     activate() { active = true; },
     subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn); },
     change,
@@ -155,9 +156,9 @@ export function createSeatSession({ assetId, revision, seat, appearance, editCap
       if (VISUAL_TYPES.includes(command?.type)) {
         if (!current() || state.saving) return;
         if (!editCapability) throw new Error('외형 편집이 비활성화되어 있습니다.');
-        const next=visualCommandValue(command,state.primaryDraft,state.visualDraft,editCapability);
-        if (next.primary===state.primaryDraft && same(next.visual,state.visualDraft)) return;
-        emit({primaryDraft:next.primary,visualDraft:next.visual,past:[...state.past,snapshot()].slice(-100),future:[],error:'',note:''});
+        const next=visualCommandValue(command,state.primaryDraft,state.visualDraft,editCapability,state.partsDraft);
+        if (next.primary===state.primaryDraft && same(next.visual,state.visualDraft) && same(next.parts,state.partsDraft)) return;
+        emit({primaryDraft:next.primary,visualDraft:next.visual,partsDraft:next.parts,past:[...state.past,snapshot()].slice(-100),future:[],error:'',note:''});
         return;
       }
       const next = seatCommandValue(command, state.draft ?? automatic, selected);
@@ -188,9 +189,9 @@ export function createSeatSession({ assetId, revision, seat, appearance, editCap
     reset: () => change(null),
     undo() { if (!current() || state.saving || !state.past.length) return; emit({ ...state.past.at(-1), past: state.past.slice(0, -1), future: [snapshot(), ...state.future], note: '' }); },
     redo() { if (!current() || state.saving || !state.future.length) return; emit({ ...state.future[0], past: [...state.past, snapshot()], future: state.future.slice(1), note: '' }); },
-    cancel() { if (!current() || state.saving) return; emit({ draft: state.baseline, primaryDraft:state.primaryBaseline, visualDraft:state.visualBaseline, past: [], future: [], error: '', note: '' }); },
+    cancel() { if (!current() || state.saving) return; emit({ draft: state.baseline, primaryDraft:state.primaryBaseline, visualDraft:state.visualBaseline, partsDraft:state.partsBaseline, past: [], future: [], error: '', note: '' }); },
     // Requery adopts only the server baseline. The user's conflicting draft remains visible.
-    rebase(result) { if (!current() || state.saving || result.vehicleAssetId !== assetId || !Number.isSafeInteger(result.appearanceRevision) || result.appearanceRevision < state.revision) return; wheels=result.appearance?.wheels; emit({ revision: result.appearanceRevision, baseline: readSeat(result.appearance?.seat),primaryBaseline:primaryOf(result.appearance),visualBaseline:readVisual(result.appearance?.visual), past: [], future: [], conflict: false, error: '', note: '최신 저장 상태를 확인했습니다. 초안을 검토하고 다시 저장하세요.' }); },
+    rebase(result) { if (!current() || state.saving || result.vehicleAssetId !== assetId || !Number.isSafeInteger(result.appearanceRevision) || result.appearanceRevision < state.revision) return; wheels=result.appearance?.wheels; emit({ revision: result.appearanceRevision, baseline: readSeat(result.appearance?.seat),primaryBaseline:primaryOf(result.appearance),visualBaseline:readVisual(result.appearance?.visual),partsBaseline:partsOf(result.appearance), past: [], future: [], conflict: false, error: '', note: '최신 저장 상태를 확인했습니다. 초안을 검토하고 다시 저장하세요.' }); },
     dispose() { active = false; listeners.clear(); },
     async save() {
       if (!current() || state.saving || state.conflict || !api.dirty()) return null;
@@ -201,8 +202,8 @@ export function createSeatSession({ assetId, revision, seat, appearance, editCap
         const result = await saveRequest(assetId, state.revision, draft, ...(editCapability?[sentAppearance]:[]));
         if (!current()) return null;
         if (result.vehicleAssetId !== assetId || result.appearanceRevision !== state.revision + 1 || !same(readSeat(result.appearance?.seat), draft)) throw new Error('저장 응답을 확인하지 못했습니다. 다시 조회하세요.');
-        if(editCapability && (primaryOf(result.appearance)!==state.primaryDraft || !same(readVisual(result.appearance?.visual),state.visualDraft))) throw new Error('외형 저장 응답을 확인하지 못했습니다. 초안을 유지합니다.');
-        emit({ baseline: draft, draft, primaryBaseline:state.primaryDraft,visualBaseline:state.visualDraft, revision: result.appearanceRevision, past: [], future: [], saving: false, note: '저장했습니다.' });
+        if(editCapability && (primaryOf(result.appearance)!==state.primaryDraft || !same(readVisual(result.appearance?.visual),state.visualDraft) || !same(partsOf(result.appearance),state.partsDraft))) throw new Error('외형 저장 응답을 확인하지 못했습니다. 초안을 유지합니다.');
+        emit({ baseline: draft, draft, primaryBaseline:state.primaryDraft,visualBaseline:state.visualDraft,partsBaseline:state.partsDraft, revision: result.appearanceRevision, past: [], future: [], saving: false, note: '저장했습니다.' });
         return result;
       } catch (error) {
         if (current()) emit({ saving: false, conflict: error?.code === 'APPEARANCE_REVISION_CONFLICT', error: error?.code === 'APPEARANCE_REVISION_CONFLICT' ? '다른 창에서 먼저 저장했습니다. 최신 상태를 다시 조회하세요. 초안은 유지됩니다.' : (error.message || '저장하지 못했습니다.') });

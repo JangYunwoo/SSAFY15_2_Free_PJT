@@ -2,6 +2,7 @@ package com.ssafy.seoulisland.vehicle;
 
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -43,6 +44,13 @@ public final class VehicleAppearance {
      * 저장하지 않는 파생 능력이다: 저장된 능력이 unsupported 인 AI v2 차에 결과 화면 편집 플래그가 켜져 있을 때만 준다.
      */
     public static final String PRIMARY_PAINT_VERTEX_TINT = "vertex-tint-v1";
+    /**
+     * 그림 모드 미리 만든 차 (1116): 재질 이름이 곧 부위. body 는 paint.primary, 나머지 부위는 paint.parts 로 칠한다.
+     * 능력에 칠할 수 있는 부위 목록(slots)이 함께 저장된다.
+     */
+    public static final String PRIMARY_PAINT_MATERIAL_SLOT = "material-slot-v1";
+    /** paint.parts 에 쓸 수 있는 부위 (body 는 primary) */
+    public static final List<String> PART_SLOTS = List.of("secondary", "trim", "light-head", "light-tail");
     public static final String UNSUPPORTED_CAPABILITY_JSON =
             "{\"schemaVersion\":1,\"primaryPaint\":\"unsupported\"}";
     public static final String SUPPORTED_CAPABILITY_JSON =
@@ -55,13 +63,18 @@ public final class VehicleAppearance {
     /** 바퀴 방식: auto(자동 선택) · generated(생성된 바퀴 유지) · default(안정적인 기본 바퀴). 겉모습만 바꾼다 */
     public static final String WHEELS_AUTO = "auto";
     private static final Set<String> WHEELS = Set.of(WHEELS_AUTO, "generated", "default");
-    private static final Set<String> PAINT_KEYS = Set.of("primary");
+    private static final Set<String> PAINT_KEYS = Set.of("primary", "parts");
 
     private VehicleAppearance() {
     }
 
     /** 정규화된 외형. {@code primary} 가 null 이면 원본 색. {@code wheels} 는 바퀴 방식 (기본 auto) */
-    public record Appearance(String primary, String wheels, VehicleSeat.Config seat, VehicleVisual.Config visual) {
+    public record Appearance(String primary, String wheels, VehicleSeat.Config seat, VehicleVisual.Config visual,
+            Map<String, String> parts) {
+
+        public Appearance(String primary, String wheels, VehicleSeat.Config seat, VehicleVisual.Config visual) {
+            this(primary, wheels, seat, visual, Map.of());
+        }
 
         public Appearance(String primary, String wheels, VehicleSeat.Config seat) { this(primary,wheels,seat,null); }
 
@@ -69,6 +82,7 @@ public final class VehicleAppearance {
 
         public Appearance {
             wheels = wheels == null || !WHEELS.contains(wheels) ? WHEELS_AUTO : wheels;
+            parts = orderedParts(parts);
         }
 
         public Appearance(String primary, String wheels) {
@@ -83,6 +97,7 @@ public final class VehicleAppearance {
         public Map<String, Object> view() {
             Map<String, Object> paint = new LinkedHashMap<>();
             paint.put("primary", primary);
+            if (!parts.isEmpty()) paint.put("parts", parts);
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("schemaVersion", SCHEMA_VERSION);
             out.put("paint", paint);
@@ -97,14 +112,28 @@ public final class VehicleAppearance {
     }
 
     /** 외형 편집 능력 */
-    public record Capability(String primaryPaint, VehicleVisual.Capability visual) {
+    public record Capability(String primaryPaint, VehicleVisual.Capability visual, List<String> slots) {
+
+        public Capability(String primaryPaint, VehicleVisual.Capability visual) { this(primaryPaint, visual, List.of()); }
 
         public Capability(String primaryPaint) { this(primaryPaint,VehicleVisual.Capability.NONE); }
+
+        public Capability {
+            visual = visual == null ? VehicleVisual.Capability.NONE : visual;
+            slots = slots == null ? List.of() : List.copyOf(slots);
+        }
+
+        /** 부위별로 칠할 수 있는 차인지 (미리 만든 차) */
+        public boolean slotPaint() { return PRIMARY_PAINT_MATERIAL_SLOT.equals(primaryPaint); }
+
+        /** 이 부위들을 칠할 수 있는지 */
+        public boolean supportsParts(java.util.Collection<String> keys) { return keys.isEmpty() || (slotPaint() && slots.containsAll(keys)); }
 
         public static final Capability UNSUPPORTED = new Capability(PRIMARY_PAINT_UNSUPPORTED);
 
         public boolean supportsPrimaryPaint() {
             return PRIMARY_PAINT_VERTEX_WEIGHT.equals(primaryPaint) || PRIMARY_PAINT_VERTEX_TINT.equals(primaryPaint)
+                    || (slotPaint() && slots.contains("body"))
                     || (VehicleVisual.MATERIAL_ROLE.equals(primaryPaint) && !visual.bodyMaterials().isEmpty());
         }
 
@@ -120,6 +149,7 @@ public final class VehicleAppearance {
             out.put("schemaVersion", SCHEMA_VERSION);
             out.put("primaryPaint", primaryPaint);
             if (!VehicleVisual.Capability.NONE.equals(visual)) out.put("visual",visual);
+            if (!slots.isEmpty()) out.put("slots", slots);
             return out;
         }
     }
@@ -144,13 +174,14 @@ public final class VehicleAppearance {
             }
             JsonNode wheels = root.path("wheels");
             String wheel = wheels.isString() ? wheels.stringValue() : WHEELS_AUTO; // 모르는 값은 auto (생성자가 거름)
+            Map<String, String> parts = readParts(root.path("paint").path("parts"));
             if (primary.isString() && HEX.matcher(primary.stringValue()).matches()) {
-                return new Appearance(primary.stringValue().toUpperCase(Locale.ROOT), wheel, VehicleSeat.read(root.path("seat")), VehicleVisual.read(root.path("visual")));
+                return new Appearance(primary.stringValue().toUpperCase(Locale.ROOT), wheel, VehicleSeat.read(root.path("seat")), VehicleVisual.read(root.path("visual")), parts);
             }
             if (!primary.isMissingNode() && !primary.isNull()) {
                 log.warn("외형 JSON 의 paint.primary 가 올바르지 않아 원본 색으로 봅니다: {}", shorten(raw));
             }
-            return new Appearance(null, wheel, VehicleSeat.read(root.path("seat")), VehicleVisual.read(root.path("visual")));
+            return new Appearance(null, wheel, VehicleSeat.read(root.path("seat")), VehicleVisual.read(root.path("visual")), parts);
         } catch (JacksonException e) {
             log.warn("외형 JSON 을 읽을 수 없어 원본 색으로 봅니다: {}", shorten(raw));
             return Appearance.ORIGINAL;
@@ -196,8 +227,16 @@ public final class VehicleAppearance {
         JsonNode version = root.path("schemaVersion");
         JsonNode paint = root.path("primaryPaint");
         if (version.isIntegralNumber() && version.asInt() == SCHEMA_VERSION
-                && paint.isString() && Set.of(PRIMARY_PAINT_VERTEX_WEIGHT, PRIMARY_PAINT_UNSUPPORTED, VehicleVisual.MATERIAL_ROLE).contains(paint.stringValue())) {
+                && paint.isString() && Set.of(PRIMARY_PAINT_VERTEX_WEIGHT, PRIMARY_PAINT_UNSUPPORTED, VehicleVisual.MATERIAL_ROLE, PRIMARY_PAINT_MATERIAL_SLOT).contains(paint.stringValue())) {
             var visual=VehicleVisual.readCapability(root.path("visual"));
+            if (PRIMARY_PAINT_MATERIAL_SLOT.equals(paint.stringValue())) {
+                List<String> slots = new java.util.ArrayList<>();
+                for (JsonNode slot : root.path("slots")) {
+                    if (slot.isString() && ("body".equals(slot.stringValue()) || PART_SLOTS.contains(slot.stringValue()))
+                            && !slots.contains(slot.stringValue())) slots.add(slot.stringValue());
+                }
+                return slots.contains("body") ? new Capability(paint.stringValue(), visual, slots) : Capability.UNSUPPORTED;
+            }
             if(VehicleVisual.MATERIAL_ROLE.equals(paint.stringValue()) && visual.bodyMaterials().isEmpty()) return Capability.UNSUPPORTED;
             return new Capability(paint.stringValue(),visual);
         }
@@ -251,17 +290,55 @@ public final class VehicleAppearance {
         }
         VehicleSeat.Config seat = appearance.has("seat") ? VehicleSeat.parse(appearance.get("seat")) : null;
         VehicleVisual.Config visual = VehicleVisual.parse(appearance.get("visual"));
+        Map<String, String> parts = parseParts(paint.get("parts"));
         JsonNode primary = paint.path("primary");
         if (primary.isMissingNode()) {
             throw invalid("appearance.paint.primary", "paint.primary 가 필요합니다 (원본 색은 null).");
         }
         if (primary.isNull()) {
-            return new Appearance(null, wheel, seat, visual);
+            return new Appearance(null, wheel, seat, visual, parts);
         }
         if (!primary.isString() || !HEX.matcher(primary.stringValue()).matches()) {
             throw invalid("appearance.paint.primary", "색은 #RRGGBB 형식이어야 합니다.");
         }
-        return new Appearance(primary.stringValue().toUpperCase(Locale.ROOT), wheel, seat, visual);
+        return new Appearance(primary.stringValue().toUpperCase(Locale.ROOT), wheel, seat, visual, parts);
+    }
+
+    /** paint.parts: { 부위: "#RRGGBB" | null } — 모르는 부위 · 잘못된 색은 거절. null 은 원본 색이라 남기지 않는다 */
+    private static Map<String, String> parseParts(JsonNode parts) {
+        if (parts == null || parts.isNull()) return Map.of();
+        if (!parts.isObject()) throw invalid("appearance.paint.parts", "parts 는 객체여야 합니다.");
+        Map<String, String> out = new LinkedHashMap<>();
+        for (Map.Entry<String, JsonNode> entry : parts.properties()) {
+            String field = "appearance.paint.parts." + entry.getKey();
+            if (!PART_SLOTS.contains(entry.getKey())) throw invalid(field, "알 수 없는 부위입니다.");
+            JsonNode color = entry.getValue();
+            if (color.isNull()) continue;
+            if (!color.isString() || !HEX.matcher(color.stringValue()).matches()) throw invalid(field, "색은 #RRGGBB 형식이어야 합니다.");
+            out.put(entry.getKey(), color.stringValue().toUpperCase(Locale.ROOT));
+        }
+        return out;
+    }
+
+    /** 저장된 parts 를 관대하게 읽는다: 아는 부위 · 올바른 색만 */
+    private static Map<String, String> readParts(JsonNode parts) {
+        if (parts == null || !parts.isObject()) return Map.of();
+        Map<String, String> out = new LinkedHashMap<>();
+        for (Map.Entry<String, JsonNode> entry : parts.properties()) {
+            JsonNode color = entry.getValue();
+            if (PART_SLOTS.contains(entry.getKey()) && color.isString() && HEX.matcher(color.stringValue()).matches()) {
+                out.put(entry.getKey(), color.stringValue().toUpperCase(Locale.ROOT));
+            }
+        }
+        return out;
+    }
+
+    /** 부위 순서를 고정한다 (같은 색이면 같은 JSON · equals) */
+    private static Map<String, String> orderedParts(Map<String, String> parts) {
+        if (parts == null || parts.isEmpty()) return Map.of();
+        Map<String, String> out = new LinkedHashMap<>();
+        for (String slot : PART_SLOTS) if (parts.get(slot) != null) out.put(slot, parts.get(slot));
+        return java.util.Collections.unmodifiableMap(out);
     }
 
     private static ApiV1Exception invalid(String field, String message) {

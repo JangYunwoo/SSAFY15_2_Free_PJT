@@ -130,6 +130,18 @@ public class GenerationJobService {
     /** 운영 기능 스위치. 없으면(직접 만든 테스트) 늘 켜짐 */
     private FeatureSwitches switches;
 
+    /** 그림 모드 미리 만든 차 (1116). 없으면(테스트 조립) 예전처럼 worker */
+    private com.ssafy.seoulisland.generation.worker.VehiclePresetGeneration presets;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void presets(com.ssafy.seoulisland.generation.worker.VehiclePresetGeneration presets) {
+        this.presets = presets;
+    }
+
+    private boolean serverMade(GenerationMode mode) {
+        return presets != null && presets.applies(mode);
+    }
+
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void switches(FeatureSwitches switches) {
         this.switches = switches;
@@ -213,7 +225,8 @@ public class GenerationJobService {
             throw ApiV1Exception.of(ErrorCode.INVALID_REQUEST, "두 입력이 같은 탈것의 다른 모습인지 확인해 주세요. 자동으로 같은 대상을 판별하지 않습니다.");
         }
 
-        readiness.require(mode);
+        // 미리 만든 차는 GPU worker 가 필요 없다
+        if (!serverMade(mode)) readiness.require(mode);
         enforceActiveJobLimit(playerId);
         enforceDailyLimit(playerId);
         billing.requireAffordable(requester);
@@ -242,7 +255,8 @@ public class GenerationJobService {
         for (JobInput input : inputs) {
             jobInputs.save(new GenerationJobInput(job, byId.get(input.fileId()), input.viewRole()));
         }
-        publishQueued(job);
+        if (serverMade(mode)) presets.start(job); // 서버가 맡음: 대기열 알림 없음 (worker 가 집지 않는다)
+        else publishQueued(job);
 
         JobAcceptedResponse response = accepted(job, charge, requester);
         if (operation != null) {
@@ -435,7 +449,7 @@ public class GenerationJobService {
                     "maxUserRetries", generation.maxUserRetries());
         }
         if(switches!=null) switches.require(FeatureSwitch.GENERATION_SUBMIT);
-        readiness.require(job.getGenerationMode());
+        if (!serverMade(job.getGenerationMode())) readiness.require(job.getGenerationMode());
         enforceActiveJobLimit(playerId);
         GamePlayer wallet = players.findByIdForUpdate(playerId).orElseThrow(ApiV1Exception::notFound);
         billing.requireAffordable(wallet);
@@ -446,7 +460,8 @@ public class GenerationJobService {
         job.admitToProtocol(com.ssafy.seoulisland.generation.worker.VehicleWorkerReadiness.PROTOCOL);
         flushJob();
         Optional<GenerationCharge> charge = billing.hold(wallet, job, null);
-        publishQueued(job);
+        if (serverMade(job.getGenerationMode())) presets.start(job);
+        else publishQueued(job);
         return accepted(job, charge, wallet);
     }
 

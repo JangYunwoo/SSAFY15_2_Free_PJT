@@ -46,11 +46,20 @@ public class VehicleCreationController {
         this.readiness=readiness;
     }
 
+    /** 그림 모드 미리 만든 차 (1116): 서버가 만드니 GPU worker 없이도 그 모드는 준비됨 */
+    private com.ssafy.seoulisland.generation.worker.VehiclePresetGeneration presets;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void presets(com.ssafy.seoulisland.generation.worker.VehiclePresetGeneration presets) { this.presets = presets; }
+
     @GetMapping("/options")
     public ResponseEntity<Map<String, Object>> options(@CurrentPlayer PlayerPrincipal me) {
         Map<String, Object> ai = new LinkedHashMap<>();
         var v2=v2(me);
-        var ready=readiness.readyModes();
+        var ready=new java.util.HashSet<>(readiness.readyModes());
+        var serverMade=new java.util.ArrayList<String>();
+        for(var mode:com.ssafy.seoulisland.generation.GenerationMode.values())
+            if(presets!=null && presets.applies(mode)) { ready.add(mode); serverMade.add(mode.name()); }
         ai.put("available",ready.contains(com.ssafy.seoulisland.generation.GenerationMode.LEGACY)
             || (Boolean.TRUE.equals(v2.get("enabled")) && VehicleAiV2Access.V2_MODES.stream().anyMatch(ready::contains)));
         ai.put("costCoins", generation.costCoins());
@@ -59,6 +68,7 @@ public class VehicleCreationController {
         var available=new LinkedHashMap<String,Boolean>();
         for(var mode:com.ssafy.seoulisland.generation.GenerationMode.values()) available.put(mode.name(),ready.contains(mode));
         ai.put("modeAvailability",available);
+        ai.put("presetModes",serverMade);
         ai.put("unavailableReason","지원하는 생성 서버가 준비되지 않았습니다. 생성 비용은 접수 가능한 경우에만 받습니다.");
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("flowEnabled", creation.flowEnabled());

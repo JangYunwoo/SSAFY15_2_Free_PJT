@@ -50,7 +50,7 @@ public class VehicleSeatController {
     public Map<String,Object> draftEditor(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID jobId) {
         var capability = drafts.capability(me.playerId(), jobId);
         return Map.of("jobId", jobId, "chatEnabled", chat.enabled(), "appearanceEnabled", service.appearanceEnabled(),
-                "appearanceCapability", capability.view());
+                "appearanceCapability", capability.view(), "partsEnabled", service.presetEnabled());
     }
 
     /** 저장 전 생성 결과의 착석 · 외형 채팅 해석. 내 작업 · 성공 · AI v2 · 검사 통과만. 아무것도 저장하지 않는다 */
@@ -82,7 +82,8 @@ public class VehicleSeatController {
     private Map<String,Object> view(UUID player,UUID id,VehicleAppearanceService.AppearanceState state) {
         return Map.of("vehicleAssetId", id, "appearanceRevision", state.appearanceRevision(),
                 "appearance", state.appearance().view(), "chatEnabled", chat.enabled(), "qualityEnabled", quality.allows(player),
-                "appearanceEnabled",service.appearanceEnabled(),"appearanceCapability",service.editCapability(player,id).view());
+                "appearanceEnabled",service.appearanceEnabled(),"appearanceCapability",service.editCapability(player,id).view(),
+                "partsEnabled",service.presetEnabled());
     }
 
     @PutMapping("/{id}/seat")

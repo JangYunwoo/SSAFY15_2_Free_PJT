@@ -34,7 +34,9 @@ public class VehicleAppearanceService {
     }
 
     /** 저장이 커밋된 뒤 섬(WebSocket)에 알릴 일 */
-    public record AppearanceChanged(UUID vehicleAssetId, long appearanceRevision, String primary, String wheels, VehicleSeat.Config seat, VehicleVisual.Config visual) {
+    public record AppearanceChanged(UUID vehicleAssetId, long appearanceRevision, String primary, String wheels, VehicleSeat.Config seat, VehicleVisual.Config visual,
+            java.util.Map<String, String> parts) {
+        public AppearanceChanged(UUID id, long revision, String primary, String wheels, VehicleSeat.Config seat, VehicleVisual.Config visual) { this(id,revision,primary,wheels,seat,visual,java.util.Map.of()); }
         public AppearanceChanged(UUID id, long revision, String primary, String wheels, VehicleSeat.Config seat) { this(id,revision,primary,wheels,seat,null); }
         public AppearanceChanged(UUID id, long revision, String primary, String wheels) { this(id, revision, primary, wheels, null); }
     }
@@ -51,7 +53,12 @@ public class VehicleAppearanceService {
     @org.springframework.beans.factory.annotation.Value("${app.vehicle-seat.result-edit-enabled:true}")
     private boolean resultEditEnabled;
 
+    /** 그림 모드 미리 만든 차 + 부위별 색 (1116). 끄면 새 부위 색 변경만 막고 저장된 색은 그대로 보인다 */
+    @org.springframework.beans.factory.annotation.Value("${app.vehicle-preset.enabled:true}")
+    private boolean presetEnabled;
+
     public boolean appearanceEnabled() { return appearanceEnabled; }
+    public boolean presetEnabled() { return presetEnabled; }
     public boolean resultEditEnabled() { return resultEditEnabled; }
 
     public VehicleAppearanceService(OwnedAssetRepository ownedAssets, VehicleInstanceRepository vehicleInstances,
@@ -71,8 +78,10 @@ public class VehicleAppearanceService {
         Appearance appearance = VehicleAppearance.parseWrite(body == null ? null : body.get("appearance"), json);
 
         // 칠하기는 검증된 마스크가 있는 차만. 바퀴 방식만 바꾸는 저장(색 null)은 칠할 수 없는 차도 된다 (AI 차체가 그런 차)
-        boolean paints = appearance.primary() != null;
+        boolean paints = appearance.primary() != null || !appearance.parts().isEmpty();
         VehicleInstance instance = requireEditable(playerId, vehicleAssetId, paints);
+        requireParts(appearance, VehicleAppearance.read(instance.getAppearanceConfigJson(), json),
+                VehicleAppearance.readCapability(instance.getAppearanceCapabilityJson(), json));
         // Legacy paint/wheel clients must preserve the seat; only /seat may change it.
         Appearance current = VehicleAppearance.read(instance.getAppearanceConfigJson(), json);
         if (body.path("appearance").has("seat") && !java.util.Objects.equals(appearance.seat(), current.seat())) {
@@ -80,7 +89,7 @@ public class VehicleAppearanceService {
         }
         if (body.path("appearance").has("visual") && !java.util.Objects.equals(appearance.visual(),current.visual()))
             throw ApiV1Exception.of(ErrorCode.INVALID_APPEARANCE);
-        appearance = new Appearance(appearance.primary(), appearance.wheels(), current.seat(),current.visual());
+        appearance = new Appearance(appearance.primary(), appearance.wheels(), current.seat(),current.visual(), appearance.parts());
         return persist(playerId, vehicleAssetId, expectedRevision, appearance, instance, paints);
     }
 
@@ -101,19 +110,22 @@ public class VehicleAppearanceService {
         long revision = expectedRevision(body);
         VehicleSeat.Config seat = VehicleSeat.parse(body.get("seat"));
         Appearance current = VehicleAppearance.read(instance.getAppearanceConfigJson(), json);
-        Appearance next = new Appearance(current.primary(), current.wheels(), seat,current.visual());
+        Appearance next = new Appearance(current.primary(), current.wheels(), seat,current.visual(), current.parts());
         if(body.has("appearance")) {
             next=VehicleAppearance.parseWrite(body.get("appearance"),json);
             if(!java.util.Objects.equals(next.seat(),seat) || !java.util.Objects.equals(next.wheels(),current.wheels()))
                 throw ApiV1Exception.of(ErrorCode.INVALID_APPEARANCE);
-            boolean changesVisual=!java.util.Objects.equals(next.primary(),current.primary()) || !java.util.Objects.equals(next.visual(),current.visual());
+            boolean changesVisual=!java.util.Objects.equals(next.primary(),current.primary()) || !java.util.Objects.equals(next.visual(),current.visual())
+                    || !next.parts().equals(current.parts());
             if(changesVisual && !appearanceEnabled) throw VehicleVisual.unsupported("외형 편집이 비활성화되어 있습니다. 착석은 계속 편집할 수 있습니다.");
             var capability=effectiveCapability(instance);
             if(!java.util.Objects.equals(next.primary(),current.primary()) && next.primary()!=null && !capability.supportsPrimaryPaint()) throw VehicleVisual.unsupported("차체 재질을 창문과 구분할 수 없어 색을 바꾸지 않았습니다.");
             VehicleVisual.requireSupported(next.visual(),capability.visual());
+            requireParts(next, current, capability);
             // 전체 물들이기는 저장된 능력(unsupported)과 다른 파생 능력이라 SQL 의 능력 조건 대신 위에서 확인했다.
             // 소유 · 상태 · 리비전은 그대로 같은 UPDATE 문이 확인한다.
-            boolean paints=next.primary()!=null && !java.util.Objects.equals(next.primary(),current.primary());
+            boolean paints=(next.primary()!=null && !java.util.Objects.equals(next.primary(),current.primary()))
+                    || !next.parts().equals(current.parts());
             return persist(playerId, vehicleAssetId, revision, next, instance, paints && !capability.tint());
         }
         return persist(playerId, vehicleAssetId, revision, next, instance, false);
@@ -158,7 +170,7 @@ public class VehicleAppearanceService {
             throw conflict(requireEditable(playerId, vehicleAssetId, paints));
         }
         long revision = expectedRevision + 1;
-        events.publishEvent(new AppearanceChanged(vehicleAssetId, revision, appearance.primary(), appearance.wheels(), appearance.seat(),appearance.visual()));
+        events.publishEvent(new AppearanceChanged(vehicleAssetId, revision, appearance.primary(), appearance.wheels(), appearance.seat(),appearance.visual(), appearance.parts()));
         return new AppearanceState(vehicleAssetId, revision, appearance);
     }
 
@@ -181,6 +193,14 @@ public class VehicleAppearanceService {
                     "vehicleAssetId", vehicleAssetId, "appearanceCapability", capability.view());
         }
         return instance;
+    }
+
+    /** 부위 색을 바꾸면: 플래그가 켜져 있고, 그 부위를 칠할 수 있는 차(미리 만든 차)여야 한다. 그대로 두는 것은 늘 된다 */
+    private void requireParts(Appearance next, Appearance current, Capability capability) {
+        if (next.parts().equals(current.parts())) return;
+        if (!presetEnabled) throw VehicleVisual.unsupported("부위별 색 바꾸기가 꺼져 있습니다. 저장된 색은 그대로 보입니다.");
+        if (!capability.supportsParts(next.parts().keySet()))
+            throw VehicleVisual.unsupported("이 차는 부위별로 색을 바꿀 수 없습니다.");
     }
 
     private ApiV1Exception conflict(VehicleInstance current) {

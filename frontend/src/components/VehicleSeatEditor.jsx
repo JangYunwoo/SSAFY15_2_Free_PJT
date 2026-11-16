@@ -4,7 +4,8 @@ import { sessionVersion } from '../api/v1.js';
 import { createSeatSession, SEAT_LIMITS, SEAT_STEP } from '../game/seatEdit.js';
 import VehicleSeatPreview from './VehicleSeatPreview.jsx';
 import VehicleQualityPanel from './VehicleQualityPanel.jsx';
-import { BODY_PAINT_KINDS } from '../game/vehicleAppearance.js';
+import { BODY_PAINT_KINDS, SLOT_KIND } from '../game/vehicleAppearance.js';
+import { PAINT_SLOT_LABELS } from '../game/visualEdit.js';
 import '../styles/vehicleSeat.css';
 
 export default function VehicleSeatEditor({ item, engine, onClose, onSaved }) {
@@ -26,6 +27,8 @@ function SeatControls({ item, loaded, epoch, engine, onClose, onSaved }) {
   const state = useSyncExternalStore(session.subscribe, session.get);
   const [pickMode, setPickMode] = useState(false), [ready, setReady] = useState(false), [inputError, setInputError] = useState('');
   const [automatic, setAutomatic] = useState(null), [text, setText] = useState('');
+  const [partMode, setPartMode] = useState(false), [part, setPart] = useState('body');
+  const slotCar = loaded.appearanceEnabled && loaded.partsEnabled && loaded.appearanceCapability?.primaryPaint === SLOT_KIND;
   const dirty = session.dirty();
   const value = state.draft;
   const locked = state.saving || !ready;
@@ -43,13 +46,16 @@ function SeatControls({ item, loaded, epoch, engine, onClose, onSaved }) {
   };
   return <section className="seat-editor" aria-label="착석 위치 편집" onKeyDown={e => e.stopPropagation()} onKeyUp={e => e.stopPropagation()}>
     <h3>착석 위치·방향·캐릭터 크기{loaded.appearanceEnabled?' · 기본 외형':''}</h3>
-    <VehicleSeatPreview item={{ ...item, appearance: session.appearance() }} seat={value} look={engine?.seatPreviewLook} pickMode={pickMode && !locked} onPick={next => { try { session.select(next); setInputError(''); } catch (e) { setInputError(e.message); } }} onReady={seat => { setAutomatic(seat); setReady(true); }} />
-    <div className="vc-row"><button className="btn" aria-pressed={!pickMode} onClick={() => setPickMode(false)}>카메라 회전</button><button className="btn" aria-pressed={pickMode} disabled={locked} onClick={() => setPickMode(true)}>차체 표면 선택</button></div>
+    <VehicleSeatPreview item={{ ...item, appearance: session.appearance() }} seat={value} look={engine?.seatPreviewLook} pickMode={pickMode && !locked} onPick={next => { try { session.select(next); setInputError(''); } catch (e) { setInputError(e.message); } }} onReady={seat => { setAutomatic(seat); setReady(true); }}
+      partPick={slotCar && partMode && !locked} onPickPart={setPart} />
+    <div className="vc-row"><button className="btn" aria-pressed={!pickMode && !partMode} onClick={() => { setPickMode(false); setPartMode(false); }}>카메라 회전</button><button className="btn" aria-pressed={pickMode} disabled={locked} onClick={() => { setPickMode(true); setPartMode(false); }}>차체 표면 선택</button>
+      {slotCar && <button className="btn" aria-pressed={partMode} disabled={locked} onClick={() => { setPartMode(true); setPickMode(false); }}>부위 색칠</button>}</div>
     <p>{pickMode ? '차체를 눌러 엉덩이 기준점을 선택하세요. 확대·축소는 가능합니다.' : '드래그로 회전하고 확대·축소하세요. 표면 선택 모드에서 착석점을 찍을 수 있습니다.'}</p>
     <p role="status">{value ? `선택점: ${value.position.map(x => x.toFixed(3)).join(', ')} / ${value.yawDegrees}° / 크기 ${value.avatarScale}배` : '기존 자동 착석 사용 — 표면을 선택하면 수동 조절을 시작합니다.'} · {dirty ? '저장 전 변경 있음' : '저장된 상태'}</p>
     <p>위치는 차체 폭·높이·길이의 배수입니다. 운전자가 앞(+Z)을 볼 때 +X 왼쪽 · +Y 위 · −X 오른쪽입니다. 실제 cm가 아닙니다. 크기 1배는 서 있는 캐릭터 키가 차체 최대 치수의 절반인 기준입니다.</p>
     <SeatFields value={value} locked={locked} modify={modify} />
-    {loaded.appearanceEnabled && <AppearanceControls state={state} capability={loaded.appearanceCapability} locked={locked} command={c=>{try{session.command(c);setInputError('');}catch(e){setInputError(e.message);}}} />}
+    {loaded.appearanceEnabled && <AppearanceControls state={state} capability={loaded.appearanceCapability} locked={locked} command={c=>{try{session.command(c);setInputError('');}catch(e){setInputError(e.message);}}}
+      partsEnabled={loaded.partsEnabled} part={part} onPart={setPart} />}
     {loaded.chatEnabled && <form onSubmit={e => { e.preventDefault(); session.chat(text, interpretVehicleSeat, automatic).catch(e => setInputError(e.message)); }}>
       <label>{loaded.appearanceEnabled?'채팅으로 착석·지원 외형 수정':'채팅으로 착석 수정'} <input aria-label="착석 수정 명령" maxLength={400} value={text} onChange={e => setText(e.target.value)} placeholder="조금 높여줘 / 오른쪽으로 30도" disabled={locked} /></label>
       <button className="btn" disabled={locked || state.chatPending || !text.trim()}>{state.chatPending ? '해석 중…' : '미리보기 적용'}</button>
@@ -86,13 +92,15 @@ export function SeatFields({ value, locked, modify }) {
   </div>;
 }
 
-export function AppearanceControls({state,capability,locked,command}) {
-  const body=BODY_PAINT_KINDS.includes(capability?.primaryPaint), visual=capability?.visual;
+export function AppearanceControls({state,capability,locked,command,partsEnabled=false,part='body',onPart}) {
+  const slotCar=capability?.primaryPaint===SLOT_KIND;
+  const body=BODY_PAINT_KINDS.includes(capability?.primaryPaint) && !slotCar, visual=capability?.visual;
   const wheels=!!visual?.wheelNodes?.length, parts=Object.entries(visual?.parts ?? {});
   const scale=state.visualDraft?.wheelScale ?? 1;
   return <section aria-label="식별 가능한 기본 외형">
     <h4>이 차량에서 지원하는 외형</h4>
     <p>차체 색: {body?'지원':'구분되는 차체 재질 없음'} · 바퀴 크기: {wheels?'지원':'분리된 바퀴 mesh 없음'} · 기존 부품: {parts.length?`${parts.length}개`:'식별 정보 없음'}</p>
+    {slotCar && <PartPaintControls state={state} slots={capability.slots ?? []} enabled={partsEnabled} locked={locked} part={part} onPart={onPart} command={command} />}
     {body && <label>차체 색 <input type="color" aria-label="차체 색" value={state.primaryDraft ?? '#FFFFFF'} disabled={locked} onChange={e=>command({type:'bodyColor',value:e.target.value})} /><button type="button" className="btn" disabled={locked || !state.primaryDraft} onClick={()=>command({type:'bodyColor',value:null})}>원본 색</button></label>}
     {wheels && <label>바퀴 시각 크기 ({scale}배)
       <div className="vc-row"><button type="button" className="btn" disabled={locked || scale<=.5} onClick={()=>command({type:'wheelScale',value:-.05,relative:true})}>−</button>
@@ -101,7 +109,24 @@ export function AppearanceControls({state,capability,locked,command}) {
       <input type="range" aria-label="바퀴 크기 슬라이더" min="0.5" max="1.5" step="0.05" value={scale} disabled={locked} onChange={e=>command({type:'wheelScale',value:Number(e.target.value),relative:false})} />
     </label>}
     {parts.map(([id,label])=><label key={id}><input type="checkbox" disabled={locked} checked={!state.visualDraft?.hiddenParts.includes(id)} onChange={e=>command({type:'partVisibility',part:id,visible:e.target.checked})} />{label} 표시</label>)}
-    <button type="button" className="btn" disabled={locked || (!state.primaryDraft && !state.visualDraft)} onClick={()=>command({type:'visualReset'})}>외형 기본값 복원</button>
+    <button type="button" className="btn" disabled={locked || (!state.primaryDraft && !state.visualDraft && !state.partsDraft)} onClick={()=>command({type:'visualReset'})}>외형 기본값 복원</button>
     <p>공유 원본 GLB·충돌체·속도는 바꾸지 않습니다. 착석과 외형은 함께 실행 취소하고 명시적으로 저장할 수 있습니다.</p>
+  </section>;
+}
+
+/** 부위별 색 (1116 미리 만든 차): 부위를 고르고(차를 누르거나 단추) 그 부위 색만 바꾼다. 꺼져 있으면 저장된 색만 보인다 */
+export function PartPaintControls({ state, slots, enabled, locked, part, onPart, command }) {
+  const colorOf = slot => (slot === 'body' ? state.primaryDraft : state.partsDraft?.[slot]) ?? null;
+  const current = slots.includes(part) ? part : slots[0];
+  if (!enabled) return <p>부위별 색 바꾸기가 꺼져 있어요. 저장된 색은 그대로 보여요.</p>;
+  return <section className="part-paint" aria-label="부위별 색">
+    <p>부위 색칠 모드에서 차를 누르거나 아래에서 부위를 고른 뒤 색을 바꾸세요.</p>
+    <div className="vc-row" role="group" aria-label="칠할 부위">
+      {slots.map(slot => <button key={slot} type="button" className="btn" aria-pressed={slot === current} disabled={locked} onClick={() => onPart?.(slot)}>
+        <span aria-hidden="true" className="part-swatch" style={{ background: colorOf(slot) ?? 'transparent' }} />{PAINT_SLOT_LABELS[slot] ?? slot}</button>)}
+    </div>
+    {current && <label>{PAINT_SLOT_LABELS[current] ?? current} 색 <input type="color" aria-label={`${PAINT_SLOT_LABELS[current] ?? current} 색`} value={colorOf(current) ?? '#FFFFFF'} disabled={locked}
+      onChange={e => command({ type: 'partColor', part: current, value: e.target.value })} />
+      <button type="button" className="btn" disabled={locked || !colorOf(current)} onClick={() => command({ type: 'partColor', part: current, value: null })}>원래 색</button></label>}
   </section>;
 }

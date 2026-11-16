@@ -74,6 +74,7 @@ export function softenVertexColors(geometry) {
 
 // 섬 그림체로 바꾸기: GLB 기본 재질(MeshStandard)은 휘는 지평선 셰이더를 안 타서
 // 멀리 줌아웃하면 땅·바퀴는 내려가는데 차체만 떠 보인다. 금속 재질이면 빛 반대쪽이 새까맣게 나옴
+const PRESET_SLOTS = ['body', 'secondary', 'trim', 'light-head', 'light-tail'];
 export function toonify(obj) {
   const source = obj.userData?.seoulislandVehicle;
   const nativePhoto = source?.contract === 'seoulisland-vehicle-v3' && source.generationMode === 'REALISTIC_PHOTO'
@@ -102,6 +103,10 @@ export function toonify(obj) {
       color: m.color ?? '#ffffff', map: m.map ?? null, vertexColors: !!o.geometry.attributes.color,
       transparent: m.transparent, opacity: m.opacity, side: THREE.DoubleSide,
     });
+      // 미리 만든 차 (1116): 재질 이름이 곧 부위 → 툰 재질에 부위 이름을 남겨 부위별로 칠한다
+      if (source?.body === 'preset' && PRESET_SLOTS.includes(m.name)) {
+        const copy = result.clone(); copy.userData = { ...m.userData, seoulislandSlot: m.name, seoulislandOwnedSourceMaterial: true }; return copy;
+      }
       if (!editRole(m,'body')) return result;
       const copy=result.clone(); copy.userData={...m.userData,seoulislandOwnedSourceMaterial:true}; return copy;
     };

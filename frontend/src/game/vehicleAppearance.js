@@ -1,7 +1,7 @@
 import { readSeat } from './seatEdit.js';
 import * as THREE from 'three';
 import { soft } from './toon.js';
-import { readVisual } from './visualEdit.js';
+import { readVisual, readParts, SLOT_KIND, PART_SLOTS } from './visualEdit.js';
 import { editRole, registerVisualModel, applyVisualModel } from './visualModel.js';
 
 // ============================================================
@@ -22,7 +22,8 @@ export const PAINT_KIND = 'vertex-weight-v1';
 export const PAINT_ATTRIBUTE = '_SI_PAINT_0';
 // AI 생성 몸통(정점 색만, 칠할 자리 마스크 없음) 전체를 고른 색으로 물들임 (1116 기능 2). 밝고 어두운 무늬는 남긴다
 export const TINT_KIND = 'vertex-tint-v1';
-export const BODY_PAINT_KINDS = Object.freeze(['vertex-weight-v1', 'material-role-v1', TINT_KIND]);
+export const BODY_PAINT_KINDS = Object.freeze(['vertex-weight-v1', 'material-role-v1', TINT_KIND, SLOT_KIND]);
+export { SLOT_KIND };
 const GEOMETRY_ATTRIBUTE = '_si_paint_0'; // GLTFLoader 는 모르는 속성 이름을 소문자로 바꿔 둠
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 
@@ -36,12 +37,13 @@ const wheelOf = (w) => (WHEEL_CHOICES.includes(w) && w !== 'auto' ? w : null);
 export function normalizeVehicleAppearance(raw) {
   const primary = raw?.paint?.primary, wheels = wheelOf(raw?.wheels);
   if (raw?.schemaVersion !== SCHEMA_VERSION) return ORIGINAL;
-  const paint = typeof primary === 'string' && HEX.test(primary) ? { primary: primary.toUpperCase() } : { primary: null };
+  const parts = readParts(raw?.paint?.parts);
+  const paint = { primary: typeof primary === 'string' && HEX.test(primary) ? primary.toUpperCase() : null, ...(parts ? { parts } : {}) };
   const seat = readSeat(raw.seat);
   const visual = readVisual(raw.visual);
   if (visual) return { schemaVersion:SCHEMA_VERSION, paint, ...(wheels?{wheels}:{}), ...(seat?{seat}:{}), visual };
   if (seat) return { schemaVersion: SCHEMA_VERSION, paint, ...(wheels ? { wheels } : {}), seat };
-  if (!wheels && !paint.primary) return ORIGINAL;
+  if (!wheels && !paint.primary && !parts) return ORIGINAL;
   return wheels ? { schemaVersion: SCHEMA_VERSION, paint, wheels } : { schemaVersion: SCHEMA_VERSION, paint };
 }
 export const wheelsOf = (appearance) => wheelOf(appearance?.wheels) ?? 'auto';
@@ -50,7 +52,7 @@ export const wheelsOf = (appearance) => wheelOf(appearance?.wheels) ?? 'auto';
 export function readAppView(app) {
   if (!app || app.v !== SCHEMA_VERSION || !Number.isInteger(app.r) || app.r < 0) return null;
   if (app.p !== null && (typeof app.p !== 'string' || !HEX.test(app.p))) return null;
-  return { revision: app.r, appearance: normalizeVehicleAppearance({ schemaVersion: SCHEMA_VERSION, paint: { primary: app.p }, wheels: app.w, seat: app.s, visual:app.e }) };
+  return { revision: app.r, appearance: normalizeVehicleAppearance({ schemaVersion: SCHEMA_VERSION, paint: { primary: app.p, ...(app.c ? { parts: app.c } : {}) }, wheels: app.w, seat: app.s, visual:app.e }) };
 }
 
 // ---------- 칠할 수 있는 모델인지 ----------
@@ -86,6 +88,8 @@ export function getVehiclePaintCapability(root) {
   const meshes = [];
   root.traverse((o) => { if (o.isMesh) meshes.push(o); });
   if (meshes.some((m) => m.userData?.seoulislandPaintSlot === 'primary')) return 'uniform';
+  // 미리 만든 차 (1116): toonify 가 재질에 부위 이름을 남김 → 부위마다 따로 칠함
+  if (meshes.some((m) => (Array.isArray(m.material) ? m.material : [m.material]).some((x) => x?.userData?.seoulislandSlot === 'body'))) return SLOT_KIND;
   const declared = declaredPaint(root);
   if (!declared) {
     if (meshes.some(mesh => (Array.isArray(mesh.material)?mesh.material:[mesh.material]).some(m => editRole(m,'body') && !m.transparent && !(m.transmission>0)))) return 'material-role-v1';
@@ -138,15 +142,29 @@ export function instantiateVehicleModel(base) {
   if (kind !== 'unsupported') {
     root.traverse((o) => {
       if (!o.isMesh) return;
-      const mode = kind === 'uniform' ? (o.userData?.seoulislandPaintSlot === 'primary' ? 'uniform' : null) : kind === 'material-role-v1' ? 'material' : kind === TINT_KIND ? 'tint' : 'vertex';
+      const mode = kind === 'uniform' ? (o.userData?.seoulislandPaintSlot === 'primary' ? 'uniform' : null) : kind === 'material-role-v1' || kind === SLOT_KIND ? 'material' : kind === TINT_KIND ? 'tint' : 'vertex';
       if (!mode) return;
-      const swap = (mat) => { if(mode==='material' && !editRole(mat,'body'))return mat; const m = paintMaterial(mat, mode); owned.push(m); return m; };
+      const swap = (mat) => {
+        if (kind === SLOT_KIND) {
+          const slot = mat?.userData?.seoulislandSlot;
+          if (slot !== 'body' && !PART_SLOTS.includes(slot)) return mat;
+          const m = paintMaterial(mat, mode); m.userData.seoulislandSlot = slot; owned.push(m); return m;
+        }
+        if(mode==='material' && !editRole(mat,'body'))return mat; const m = paintMaterial(mat, mode); owned.push(m); return m; };
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);
     });
   }
   instances.set(root, { kind, owned, appearance: ORIGINAL });
   registerVisualModel(root);
   return root;
+}
+
+/** 클릭한 메시 · 재질의 부위 (미리 만든 차). 칠할 수 없는 곳이면 null */
+export function paintSlotOf(object, materialIndex = null) {
+  const mats = Array.isArray(object?.material) ? object.material : [object?.material];
+  const mat = materialIndex != null && Array.isArray(object?.material) ? object.material[materialIndex] : mats[0];
+  const slot = mat?.userData?.seoulislandSlot;
+  return slot === 'body' || PART_SLOTS.includes(slot) ? slot : null;
 }
 
 export function vehiclePaintKind(root) {
@@ -163,6 +181,15 @@ export function applyVehicleAppearance(root, appearance) {
   state.appearance = next;
   if(state.kind === 'unsupported') return visualApplied;
   const primary = next.paint.primary;
+  if (state.kind === SLOT_KIND) { // 부위마다: body = primary, 나머지 = parts (없으면 원래 색)
+    for (const m of state.owned) {
+      const slot = m.userData.seoulislandSlot, color = slot === 'body' ? primary : next.paint.parts?.[slot] ?? null;
+      const u = m.userData.seoulislandPaint;
+      u.uSiPaintEnabled.value = color ? 1 : 0;
+      if (color) u.uSiPrimary.value.set(color);
+    }
+    return true;
+  }
   if (primary) { if(state.kind==='material-role-v1') _c.set(primary); else soft(primary, _c); }
   for (const m of state.owned) {
     const u = m.userData.seoulislandPaint;

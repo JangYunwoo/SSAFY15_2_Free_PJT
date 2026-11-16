@@ -56,7 +56,14 @@ public class IslandVehicles {
      * @param wheels     바퀴 방식 auto · generated · default (겉모습만)
      */
     public record Card(UUID assetId, String glbKey, Map<String, Object> template,
-            long appearanceRevision, String primary, String wheels, Map<String, Artifact> artifacts, com.ssafy.seoulisland.vehicle.VehicleSeat.Config seat, com.ssafy.seoulisland.vehicle.VehicleVisual.Config visual) {
+            long appearanceRevision, String primary, String wheels, Map<String, Artifact> artifacts, com.ssafy.seoulisland.vehicle.VehicleSeat.Config seat, com.ssafy.seoulisland.vehicle.VehicleVisual.Config visual,
+            Map<String, String> parts) {
+        public Card {
+            parts = parts == null ? Map.of() : parts;
+        }
+        public Card(UUID assetId,String glbKey,Map<String,Object> template,long revision,String primary,String wheels,Map<String,Artifact> artifacts,com.ssafy.seoulisland.vehicle.VehicleSeat.Config seat,com.ssafy.seoulisland.vehicle.VehicleVisual.Config visual) {
+            this(assetId,glbKey,template,revision,primary,wheels,artifacts,seat,visual,Map.of());
+        }
         public Card(UUID assetId,String glbKey,Map<String,Object> template,long revision,String primary,String wheels,Map<String,Artifact> artifacts,com.ssafy.seoulisland.vehicle.VehicleSeat.Config seat) {
             this(assetId,glbKey,template,revision,primary,wheels,artifacts,seat,null);
         }
@@ -70,7 +77,11 @@ public class IslandVehicles {
             return withFullAppearance(revision,primary,wheels,seat,visual);
         }
         Card withFullAppearance(long revision,String primary,String wheels,com.ssafy.seoulisland.vehicle.VehicleSeat.Config seat,com.ssafy.seoulisland.vehicle.VehicleVisual.Config visual) {
-            return new Card(assetId,glbKey,template,revision,primary,wheels,artifacts,seat,visual);
+            return withFullAppearance(revision,primary,wheels,seat,visual,parts);
+        }
+        /** 부위 색까지 (1116 미리 만든 차) */
+        Card withFullAppearance(long revision,String primary,String wheels,com.ssafy.seoulisland.vehicle.VehicleSeat.Config seat,com.ssafy.seoulisland.vehicle.VehicleVisual.Config visual,Map<String,String> parts) {
+            return new Card(assetId,glbKey,template,revision,primary,wheels,artifacts,seat,visual,parts);
         }
 
         Card withAppearance(long revision, String primary, String wheels) {
@@ -148,7 +159,7 @@ public class IslandVehicles {
             }
         }
         return new Card(asset.getId(), verifiedModelKey(asset), template,
-                instance == null ? 0 : instance.getAppearanceRevision(), appearance.primary(), appearance.wheels(), artifacts, appearance.seat(),appearance.visual());
+                instance == null ? 0 : instance.getAppearanceRevision(), appearance.primary(), appearance.wheels(), artifacts, appearance.seat(),appearance.visual(), appearance.parts());
     }
 
     /**

@@ -9,12 +9,13 @@ import { bodyTop, sizeOf, seatScale } from '../game/driverSeat.js';
 import { PERSON } from '../game/seoulMap.js';
 import { renderOffWorld } from '../game/toon.js';
 import { releaseRenderer } from '../game/webglGuard.js';
-import { applyVehicleAppearance, instantiateVehicleModel, disposeVehicleAppearance,disposeVehicleSourceMaterials } from '../game/vehicleAppearance.js';
+import { applyVehicleAppearance, instantiateVehicleModel, disposeVehicleAppearance,disposeVehicleSourceMaterials, paintSlotOf } from '../game/vehicleAppearance.js';
 import { surfaceVisible } from '../game/visualModel.js';
 
-export default function VehicleSeatPreview({ item, seat, look, pickMode, onPick, onReady }) {
-  const host = useRef(null), live = useRef({ seat, pickMode, onPick, onReady,appearance:item.appearance });
-  live.current = { seat, pickMode, onPick, onReady,appearance:item.appearance };
+// partPick: 부위 색칠 모드 (1116 미리 만든 차) — 차를 누르면 onPickPart(부위). 돌리기는 그대로 된다 (짧게 누르기만 고름)
+export default function VehicleSeatPreview({ item, seat, look, pickMode, onPick, onReady, partPick = false, onPickPart }) {
+  const host = useRef(null), live = useRef({ seat, pickMode, onPick, onReady,appearance:item.appearance, partPick, onPickPart });
+  live.current = { seat, pickMode, onPick, onReady,appearance:item.appearance, partPick, onPickPart };
   const [error, setError] = useState('');
   useEffect(() => {
     const element = host.current;
@@ -60,12 +61,15 @@ export default function VehicleSeatPreview({ item, seat, look, pickMode, onPick,
     }).catch(() => { if (!disposed) setError('차체를 불러오지 못했습니다. 다시 조회하세요.'); });
     const pointerDown = e => { down = { x: e.clientX, y: e.clientY, id: e.pointerId }; };
     const pointerUp = e => {
-      if (!down || down.id !== e.pointerId || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || !live.current.pickMode || !body) return;
+      if (!down || down.id !== e.pointerId || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || !body) return;
+      const partPick = live.current.partPick && !live.current.pickMode;
+      if (!live.current.pickMode && !partPick) return;
       const rect = renderer.domElement.getBoundingClientRect();
       mouse.set((e.clientX - rect.left) / rect.width * 2 - 1, -(e.clientY - rect.top) / rect.height * 2 + 1);
       ray.setFromCamera(mouse, camera);
       const hit = ray.intersectObject(body, true).find(hit=>surfaceVisible(hit.object,body));
-      if (hit) live.current.onPick(seatFromPoint(body, hit.point, live.current.seat));
+      if (hit && partPick) { const slot = paintSlotOf(hit.object, hit.face?.materialIndex); if (slot) live.current.onPickPart?.(slot); }
+      else if (hit) live.current.onPick(seatFromPoint(body, hit.point, live.current.seat));
       down = null;
     };
     renderer.domElement.addEventListener('pointerdown', pointerDown);

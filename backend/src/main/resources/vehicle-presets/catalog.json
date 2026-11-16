@@ -1,0 +1,136 @@
+{
+ "schemaVersion": 1,
+ "presets": [
+  {
+   "id": "01_bubble_pink",
+   "glb": "01_bubble_pink.glb",
+   "thumbnail": "01_bubble_pink.png",
+   "fileSizeBytes": 409712,
+   "paintSlots": [
+    "body",
+    "secondary",
+    "trim",
+    "light-head"
+   ],
+   "polygonCount": 15104,
+   "widthM": 1.419,
+   "heightM": 1.3,
+   "lengthM": 2.38
+  },
+  {
+   "id": "02_honeybee_van",
+   "glb": "02_honeybee_van.glb",
+   "thumbnail": "02_honeybee_van.png",
+   "fileSizeBytes": 412084,
+   "paintSlots": [
+    "body",
+    "secondary",
+    "trim",
+    "light-head",
+    "light-tail"
+   ],
+   "polygonCount": 15104,
+   "widthM": 1.42,
+   "heightM": 1.3,
+   "lengthM": 2.504
+  },
+  {
+   "id": "03_mint_beetle",
+   "glb": "03_mint_beetle.glb",
+   "thumbnail": "03_mint_beetle.png",
+   "fileSizeBytes": 410368,
+   "paintSlots": [
+    "body",
+    "secondary",
+    "trim",
+    "light-head",
+    "light-tail"
+   ],
+   "polygonCount": 15104,
+   "widthM": 1.415,
+   "heightM": 1.265,
+   "lengthM": 2.62
+  },
+  {
+   "id": "04_blueberry_truck",
+   "glb": "04_blueberry_truck.glb",
+   "thumbnail": "04_blueberry_truck.png",
+   "fileSizeBytes": 407300,
+   "paintSlots": [
+    "body",
+    "secondary",
+    "trim",
+    "light-head",
+    "light-tail"
+   ],
+   "polygonCount": 15104,
+   "widthM": 1.42,
+   "heightM": 1.25,
+   "lengthM": 2.62
+  },
+  {
+   "id": "05_compact_sedan_silver",
+   "glb": "05_compact_sedan_silver.glb",
+   "thumbnail": "05_compact_sedan_silver.png",
+   "fileSizeBytes": 401692,
+   "paintSlots": [
+    "body",
+    "trim",
+    "light-head",
+    "light-tail"
+   ],
+   "polygonCount": 15104,
+   "widthM": 1.5,
+   "heightM": 1.001,
+   "lengthM": 2.62
+  },
+  {
+   "id": "06_fastback_sedan_graphite",
+   "glb": "06_fastback_sedan_graphite.glb",
+   "thumbnail": "06_fastback_sedan_graphite.png",
+   "fileSizeBytes": 401836,
+   "paintSlots": [
+    "body",
+    "trim",
+    "light-head",
+    "light-tail"
+   ],
+   "polygonCount": 15104,
+   "widthM": 1.5,
+   "heightM": 0.988,
+   "lengthM": 2.62
+  },
+  {
+   "id": "07_luxury_long_black",
+   "glb": "07_luxury_long_black.glb",
+   "thumbnail": "07_luxury_long_black.png",
+   "fileSizeBytes": 401384,
+   "paintSlots": [
+    "body",
+    "trim",
+    "light-head",
+    "light-tail"
+   ],
+   "polygonCount": 15104,
+   "widthM": 1.5,
+   "heightM": 0.97,
+   "lengthM": 2.62
+  },
+  {
+   "id": "08_flagship_navy",
+   "glb": "08_flagship_navy.glb",
+   "thumbnail": "08_flagship_navy.png",
+   "fileSizeBytes": 401768,
+   "paintSlots": [
+    "body",
+    "trim",
+    "light-head",
+    "light-tail"
+   ],
+   "polygonCount": 15104,
+   "widthM": 1.5,
+   "heightM": 0.993,
+   "lengthM": 2.62
+  }
+ ]
+}

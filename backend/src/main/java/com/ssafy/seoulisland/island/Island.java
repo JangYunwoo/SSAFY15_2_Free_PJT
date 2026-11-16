@@ -1858,6 +1858,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         app.put("p", card.primary());
         if (card.seat() != null) app.put("s", card.seat());
         if (card.visual() != null) app.put("e", card.visual());
+        if (!card.parts().isEmpty()) app.put("c", card.parts());
         if (card.wheels() != null && !VehicleAppearance.WHEELS_AUTO.equals(card.wheels())) {
             app.put("w", card.wheels());
         }
@@ -1880,15 +1881,22 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         appearanceChanged(vehicleAssetId,revision,primary,wheels,seat,null);
     }
 
-    public synchronized void appearanceChanged(UUID vehicleAssetId,long revision,String primary,String wheels,
+    public void appearanceChanged(UUID vehicleAssetId,long revision,String primary,String wheels,
             com.ssafy.seoulisland.vehicle.VehicleSeat.Config seat,com.ssafy.seoulisland.vehicle.VehicleVisual.Config visual) {
+        appearanceChanged(vehicleAssetId,revision,primary,wheels,seat,visual,Map.of());
+    }
+
+    /** 부위 색(c)까지 함께 보낸다 (1116 미리 만든 차) */
+    public synchronized void appearanceChanged(UUID vehicleAssetId,long revision,String primary,String wheels,
+            com.ssafy.seoulisland.vehicle.VehicleSeat.Config seat,com.ssafy.seoulisland.vehicle.VehicleVisual.Config visual,
+            Map<String,String> parts) {
         for (Resident r : List.copyOf(residents.values())) {
             IslandVehicles.Card card = r.vehicle;
             if (!r.joined || card == null || !card.assetId().equals(vehicleAssetId)
                     || revision <= card.appearanceRevision()) {
                 continue;
             }
-            r.vehicle = card.withFullAppearance(revision, primary, wheels, seat, visual);
+            r.vehicle = card.withFullAppearance(revision, primary, wheels, seat, visual, parts);
             Map<String, Object> msg = new LinkedHashMap<>();
             msg.put("t", "vehicle-appearance");
             msg.put("residentId", r.id);

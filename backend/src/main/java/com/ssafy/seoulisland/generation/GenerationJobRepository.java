@@ -108,6 +108,15 @@ public interface GenerationJobRepository extends JpaRepository<GenerationJob, UU
             """,nativeQuery=true)
     Optional<GenerationJob> claimNextQueuedForModes(@Param("now") Instant now,@Param("modes") List<String> modes);
 
+    /** 서버가 맡은 작업(1116 그림 모드 미리 만든 차) 중 기다린 시간이 지난 것 (하나씩 잠그고 다시 확인한다) */
+    @Query(value="""
+            SELECT j.id FROM generation_jobs j WHERE j.leased_by=:worker
+              AND j.status IN ('PREPROCESSING','GENERATING','STYLING','OPTIMIZING','VALIDATING')
+              AND j.started_at<=:dueBefore
+            ORDER BY j.started_at,j.id LIMIT :batch
+            """,nativeQuery=true)
+    List<UUID> findServerJobsDue(@Param("worker") String worker,@Param("dueBefore") Instant dueBefore,@Param("batch") int batch);
+
     @Query(value="""
             SELECT j.* FROM generation_jobs j WHERE j.status='QUEUED'
               AND j.job_type='IMAGE_TO_VEHICLE' AND j.admission_protocol_version=:protocol

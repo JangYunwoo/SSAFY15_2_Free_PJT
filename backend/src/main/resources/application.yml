@@ -515,6 +515,12 @@ app:
   vehicle-input:
     correction-enabled: ${VEHICLE_INPUT_CORRECTION_ENABLED:false}
 
+  # 그림 모드(GAME_DESIGN) 미리 만든 차 + 부위별 색 (1116). 켜면 AI 없이 delay-ms 뒤 미리 넣은 차 중 하나.
+  # 끄면 예전처럼 GPU worker 가 만들고, 새 부위 색 변경만 막는다 (저장된 색은 그대로 보임)
+  vehicle-preset:
+    enabled: ${VEHICLE_PRESET_ENABLED:true}
+    delay-ms: ${VEHICLE_PRESET_DELAY_MS:5000}
+
   vehicle-seat:
     public-enabled: ${VEHICLE_SEAT_PUBLIC_ENABLED:false}
     appearance-enabled: ${VEHICLE_APPEARANCE_CHAT_ENABLED:false}

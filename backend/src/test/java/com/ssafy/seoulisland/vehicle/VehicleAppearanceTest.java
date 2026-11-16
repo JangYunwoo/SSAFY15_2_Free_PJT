@@ -32,6 +32,42 @@ class VehicleAppearanceTest {
     }
 
     @Test
+    @DisplayName("부위별 색 (1116): 아는 부위 · 올바른 색만 쓰고, 순서 고정 · 대문자로 저장, 읽을 때는 관대")
+    void partColours() {
+        var parsed = write("""
+                {"schemaVersion":1,"paint":{"primary":null,"parts":{"trim":"#00ff00","secondary":"#123abc","light-tail":null}}}""");
+        assertThat(parsed.parts()).containsExactly(java.util.Map.entry("secondary", "#123ABC"), java.util.Map.entry("trim", "#00FF00"));
+        assertThat(json.writeValueAsString(parsed.view())).isEqualTo(
+                "{\"schemaVersion\":1,\"paint\":{\"primary\":null,\"parts\":{\"secondary\":\"#123ABC\",\"trim\":\"#00FF00\"}}}");
+        rejected("{\"schemaVersion\":1,\"paint\":{\"primary\":null,\"parts\":{\"glass\":\"#000000\"}}}", ErrorCode.INVALID_APPEARANCE, "appearance.paint.parts.glass");
+        rejected("{\"schemaVersion\":1,\"paint\":{\"primary\":null,\"parts\":{\"trim\":\"red\"}}}", ErrorCode.INVALID_APPEARANCE, "appearance.paint.parts.trim");
+        rejected("{\"schemaVersion\":1,\"paint\":{\"primary\":null,\"parts\":[\"trim\"]}}", ErrorCode.INVALID_APPEARANCE, "appearance.paint.parts");
+        var read = VehicleAppearance.read("{\"schemaVersion\":1,\"paint\":{\"primary\":\"#ff0000\",\"parts\":{\"trim\":\"#00ff00\",\"glass\":\"#000000\",\"secondary\":3}}}", json);
+        assertThat(read.primary()).isEqualTo("#FF0000");
+        assertThat(read.parts()).isEqualTo(java.util.Map.of("trim", "#00FF00"));
+        assertThat(new Appearance("#FF0000").parts()).isEmpty();
+        assertThat(write("{\"schemaVersion\":1,\"paint\":{\"primary\":null}}").view())
+                .as("부위 색이 없으면 예전 모양 그대로").isEqualTo(new Appearance(null).view());
+    }
+
+    @Test
+    @DisplayName("material-slot-v1 능력: 저장된 부위 목록만, body 가 없으면 unsupported, 부위 지원 여부")
+    void slotCapability() {
+        var cap = VehicleAppearance.readCapability(
+                "{\"schemaVersion\":1,\"primaryPaint\":\"material-slot-v1\",\"slots\":[\"body\",\"trim\",\"glass\",\"trim\"]}", json);
+        assertThat(cap.slotPaint()).isTrue();
+        assertThat(cap.slots()).containsExactly("body", "trim");
+        assertThat(cap.supportsPrimaryPaint()).isTrue();
+        assertThat(cap.supportsParts(java.util.List.of("trim"))).isTrue();
+        assertThat(cap.supportsParts(java.util.List.of("secondary"))).isFalse();
+        assertThat(cap.withTint()).isSameAs(cap);
+        assertThat(VehicleAppearance.readCapability("{\"schemaVersion\":1,\"primaryPaint\":\"material-slot-v1\",\"slots\":[\"trim\"]}", json).primaryPaint())
+                .isEqualTo(VehicleAppearance.PRIMARY_PAINT_UNSUPPORTED);
+        assertThat(VehicleAppearance.Capability.UNSUPPORTED.supportsParts(java.util.List.of("trim"))).isFalse();
+        assertThat(VehicleAppearance.Capability.UNSUPPORTED.supportsParts(java.util.List.of())).isTrue();
+    }
+
+    @Test
     @DisplayName("전체 물들이기는 칠할 자리를 모르는 몸통에만 주는 파생 능력이고, 저장 값으로는 읽지 않는다")
     void wholeTintIsDerivedOnlyForUnsupported() {
         var unsupported = VehicleAppearance.Capability.UNSUPPORTED;
