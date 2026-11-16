@@ -42,6 +42,7 @@ import { AgentConversationClient } from './agentConversation.js';
 import { CompanionDemo, loadDemoFeatures } from './companionDemo.js';
 import { CompanionGames } from './companionGames.js';
 import { companionCard, CompanionFigure } from './companionGameView.js';
+import { CompanionBoat } from './companionBoat.js';
 import { createNpcSayQueue, npcReadMs } from './npcSayQueue.js';
 import { randomId } from '../lib/secureCrypto.js';
 import { focusGame, isTextEntry, leaveDialogOnMove, reclaimHudInput } from './inputFocus.js';
@@ -1350,6 +1351,31 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     look: companionLook,
   });
   companion.onDisable(() => companionGames.stop(false));
+  // 시연 3단계: 내 화면에서만 동행 주민 몸을 숨김 (연출이 같은 주민을 따로 그리는 동안)
+  function hideCompanion(c, on) {
+    if (c?.kind === 'agent') others.hideLocally(c.publicId, on);
+    else if (c?.kind === 'npc') { const n = llmNpcs.get(c.code)?.npc; if (n) n.demoHidden = on; }
+  }
+  // 시연 3단계: 수상택시 · 내 보트를 타면 동행 주민이 다른 배로 뒤따라옴 (companionBoat.js). 배 낚시면 그 배에서 같이 낚시. 내리면 정리
+  let companionBoatSim = null;
+  function companionAfloat(dt, t, b) {
+    const c = companion.current(), sim = companionBoatSim;
+    if (sim && (!b || !c || c.version !== sim.version)) {
+      sim.boat.dispose(); hideCompanion(sim.who, false); companionBoatSim = null;
+      if (companion.same(sim.version)) { companion.activity('walk', 'world'); toast(`${sim.who.name} 님도 배에서 내려 다시 따라와요`); }
+    }
+    if (!b || !c) return;
+    if (!companionBoatSim) {
+      const boat = new CompanionBoat({ scene: world.scene, makeBoat: makeTaxiBoat, makeAvatar: () => new Avatar(companionLook(c), { height: 1.7 }),
+        nav: (x, z) => world.boatNav(x, z), scale: ACTOR });
+      if (!boat.boat) return;
+      companionBoatSim = { boat, who: c, version: c.version };
+      hideCompanion(c, true); companion.activity('boat', 'world');
+      toast(`${c.name} 님은 다른 배를 타고 따라와요`);
+    }
+    companionBoatSim.boat.update(dt, t, { x: b.x, z: b.z, heading: b.heading, speed: b.speed }, seaFishing.active);
+  }
+  companion.onDisable(() => companionAfloat(0, 0, null));
   const companionActivity = () => mode === 'racing' ? 'racing' : mode === 'constructionTeam' ? 'coopbuild' : String(mode).startsWith('construction') ? 'construction' : ui.get().casino ? 'casino' : null;
   const demoTimers = [
     setInterval(() => void refreshDemoFeatures(), 60000),
@@ -3753,12 +3779,14 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     const mv = _mv.set(0, 0, 0);
     const access = movementAccess();
     let autoStep = false;
+    if (!taxi.riding && companionBoatSim) companionAfloat(dt, t, null);
     if (taxi.riding) {
       const still = dialog || ui.get().tutorialDialogOpen || seaFishing.active; // 배낚시 중에는 배를 조종하지 않음 (A/D 는 낚싯대 방향)
       if (boatGuide?.automatic && (stick || (!still && keys.has('Space')))) boatAutoManual();
       if (boatGuide?.automatic) { if (still) { taxi.goal = null; boatPilot.reset(); } else boatAutoSteer(dt); }
       if (still) taxi.goal = null;
       const b = taxi.update(dt, t, still ? new Set() : stickKeys(keys, stick));
+      companionAfloat(dt, t, b);
       cam.yaw = vehicleCamYaw(cam.yaw, b.heading, b.speed, dt, drag.on);
       yaw = b.heading;
       if (seaFishing.active) {

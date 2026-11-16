@@ -5,7 +5,7 @@ import {WalkGrid,Wanderer} from '../walk.mjs';
 import {Life} from '../life.mjs';
 import {ActionTracker} from '../telemetry.mjs';
 import {PRIORITY} from '../scheduler.mjs';
-import {ConversationInteractions,stopInteractionTravel,REJOIN_FAR} from '../interaction.mjs';
+import {ConversationInteractions,stopInteractionTravel,REJOIN_FAR,fishingCycle,FISH_CYCLE} from '../interaction.mjs';
 const grid=WalkGrid.load(fileURLToPath(new URL('../data/walkgrid.json',import.meta.url)));
 const id='00000000-0000-4000-8000-000000000007';
 function fixture({cancelAt=7,timeoutMs=2500}={}) {
@@ -274,4 +274,13 @@ test('without the apart mark a caller in another place still ends the follow (SP
   f.custom((method)=>{if(method==='GET' && f.state.status==='ACTIVE')f.state.target={...f.state.target,place:'mini:fruit'};return undefined;});
   f.life.forceInteraction(id);await f.life.execute(f.life.agenda.take());
   assert.equal(f.calls.find(c=>c.body?.action==='FAIL')?.body.reason,'SPACE_CHANGED');
+});
+test('demo fishing beside the user: cast, wait, bite, reel, land and retrieve in a loop on one rod',()=>{
+  const owner={},seen=[];
+  for(let t=0;t<60_000;t+=100){const p=fishingCycle(owner,t,()=>0.5);if(seen.at(-1)!==p)seen.push(p);}
+  const names=FISH_CYCLE.map(([n])=>n);
+  for(const n of names)assert.ok(seen.includes(n),`shows ${n}: ${seen}`);
+  assert.deepEqual(seen.slice(0,names.length),names,'in order');
+  assert.ok(seen.filter(p=>p==='charge').length>=3,'casts again and again');
+  const other={};assert.equal(fishingCycle(other,0),'charge');assert.equal(fishingCycle(other,1300),'fly','one cycle state per companion, no second rod');
 });
