@@ -4,7 +4,6 @@
   "walkSpeed": 6,
   "travelWalkSpeed": 4.2,
   "sprintMultiplier": 1.6,
-  "adminSprintMultiplier": 4,
   "qaFastMultiplier": 8,
   "qaFastPlayerIds": ["a4285f9c-3af8-442d-9f83-5231513232e5"],
   "carTurboMultiplier": 2.5,
