@@ -66,6 +66,23 @@ export function homeJoined(self,user,homeState,door){
   return Math.hypot(self.x-user.x,self.z-user.z)<=HOME_JOIN_NEAR;
 }
 
+/**
+ * 같이 낚시 한 바퀴 (시연): 단계 이름은 브라우저 낚시와 같다 (remoteFishingMotion.js 가 그대로 그림).
+ * 기다리는 시간만 매번 조금씩 다르다. 상태는 owner.fishCycle 하나 → 다시 불러도 낚싯대가 둘이 되지 않는다.
+ */
+export const FISH_CYCLE=[['charge',1200],['fly',600],['wait',null],['bite',900],['reel',2400],['claim',1400],['retrieve',450]];
+export function fishingCycle(owner,now,rng=Math.random){
+  let c=owner.fishCycle;
+  if(!c){c=owner.fishCycle={i:0,at:now,wait:7000+rng()*7000};}
+  for(let guard=0;guard<FISH_CYCLE.length;guard++){
+    const [,ms]=FISH_CYCLE[c.i],len=ms??c.wait;
+    if(now-c.at<len)break;
+    c.at+=len;c.i=(c.i+1)%FISH_CYCLE.length;
+    if(c.i===0)c.wait=7000+rng()*7000;
+  }
+  return FISH_CYCLE[c.i][0];
+}
+
 export function stopInteractionTravel(w) {
   w.path=null;w.destination=null;w.arrived=null;w.running=false;w.rest=0;
   if(w.driving){w.driving=false;w.carOff=true;}
@@ -81,13 +98,15 @@ export class ConversationInteractions {
   fishBeside(life,w,on,trail){
     if(on){
       if(!this.fishing){
-        this.fishing=true;life.phase='wait';
+        this.fishing=true;this.fishCycle=null;
         const p=trail?.points??[],a=p.at(-2),b=p.at(-1);
         this.fishYaw=a && b && Math.hypot(b.x-a.x,b.z-a.z)>1e-3?Math.atan2(b.x-a.x,b.z-a.z):w.yaw;
       }
+      // 시연: 던지기 → 기다리기 → 입질 → 감기 → 낚아 올림 → 거두기를 되풀이 (보여 주기만, 잡은 물고기 · 보상 · 기록 없음)
+      life.phase=fishingCycle(this,life.now(),life.rng??Math.random);
       if(Number.isFinite(this.fishYaw))w.yaw=this.fishYaw;
       w.rest=Infinity;
-    }else if(this.fishing){this.fishing=false;life.phase='off';}
+    }else if(this.fishing){this.fishing=false;this.fishCycle=null;life.phase='off';}
   }
   /** One bounded rejoin beside the user (see REJOIN_*). false when the budget is used up. */
   rejoinBeside(life,w,user,why){

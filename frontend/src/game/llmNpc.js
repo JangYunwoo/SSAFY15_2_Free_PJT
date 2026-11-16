@@ -153,7 +153,7 @@ class WalkingNpc extends Villager {
     const w = this.walker;
     w.update(dt);
     this.x = w.x; this.z = w.z;
-    this.av.root.visible = !w.riding; // 차에 같이 타고 있으면 안 보임
+    this.av.root.visible = !w.riding && !this.demoHidden; // 차에 같이 타고 있으면 안 보임 · demoHidden: 시연 연출(배 · 차)이 대신 그리는 동안
     if (this.it) this.it.hidden = w.riding || this.atPost();
     // 정해 둔 자리(무대 위)에 있으면 그 높이, 떠나면(같이 가자 등) 땅 높이
     const onStand = this.standY !== null && Math.hypot(w.x - this.home.x, w.z - this.home.z) < 0.6;

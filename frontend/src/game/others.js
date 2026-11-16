@@ -352,7 +352,7 @@ export class Others {
       }
       const distance = me ? Math.hypot(root.position.x - me.x, root.position.z - me.z) : Infinity;
       const far = distance > HIDE_FAR;
-      root.visible = show && onIsland && !!s && !far && !r.far; // r.far: roster 가 멀다고 함 (위치 갱신이 끊긴 사람)
+      root.visible = show && onIsland && !!s && !far && !r.far && !this.localHidden?.has(r.id); // r.far: roster 가 멀다고 함 (위치 갱신이 끊긴 사람) · localHidden: 내 화면 시연 연출이 대신 그리는 주민
       const lod = remoteCrowdLod(room ? REMOTE_LOD.NEAR : remoteLodAt(distance, fps), crowdPlan?.get(r.id)?.detailed);
       const animationInterval = remoteAnimationInterval(lod);
       const animateNow = root.visible && (stateChanged || !animationInterval || !r.lodAnimateAt || now >= r.lodAnimateAt);
@@ -499,6 +499,12 @@ export class Others {
     return best;
   }
 
+  // 시연 (companionBoat 등): 내 화면에서만 이 주민 몸을 숨김 — 연출이 같은 주민을 따로 그리는 동안 둘로 보이지 않게
+  hideLocally(id, on) {
+    if (!id) return;
+    this.localHidden ??= new Set();
+    if (on) this.localHidden.add(id); else this.localHidden.delete(id);
+  }
   boatFor(r, on, b) {
     if (on && !r.boat) { r.boat = makeTaxiBoat(); this.world.scene.add(r.boat); }
     if (!r.boat) return;
