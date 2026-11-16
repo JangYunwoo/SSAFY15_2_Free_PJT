@@ -7,6 +7,11 @@ const TYPING_GRACE_MS = 15000;
 const SESSION_LOST = ['SESSION_EXPIRED','AGENT_NOT_NEAR','NOT_ON_ISLAND','AGENT_NOT_FOUND','CHAT_NOT_ALLOWED','SPACE_NOT_ALLOWED'];
 /** Failures said in the resident's own voice (it is on its way). Every other failure is technical: developer log only, never a chat line. */
 const IN_CHARACTER = ['AGENT_MOVING','AGENT_HANDOFF'];
+const escapeName = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export function isAgentAddress(text, names = []) {
+  return /^\s*@?[가-힣]{2,5}(?:아|야|님|씨)(?=$|[\s,，!?？~.:])/u.test(text)
+    || names.some(name => new RegExp(`^\\s*@?${escapeName(name)}(?:아|야|님|씨)?(?=$|[\\s,，!?？~.:])`, 'u').test(text));
+}
 /** Developer diagnostics for a failure the chat does not show (the real cause stays visible in the console). */
 export function diagnose(where, e) { console.warn(`AI 대화 ${where} 실패`, e?.code || e?.status || '', e?.message || e); }
 
@@ -49,9 +54,9 @@ export class AgentConversationClient {
     const next = (this.mutations ?? Promise.resolve()).catch(() => {}).then(fn);
     this.mutations = next.catch(() => {}); return next;
   }
-  async close() {
+  async close(release = false) {
     const s = this.state; this.epoch++; this.update(null);
-    if (s?.sessionId) await this.mutate(() => this.call('POST', '/agent-conversations/close', { sessionId: s.sessionId }).catch(() => {}));
+    if (s?.sessionId) await this.mutate(() => this.call('POST', '/agent-conversations/close', { sessionId: s.sessionId, ...(release?{release:true}:{}) }).catch(() => {}));
   }
   /**
    * Double-click: talk to this resident. The same resident again keeps the conversation (and its follow) as it is;
@@ -78,6 +83,7 @@ export class AgentConversationClient {
     } });
   }
   async address(text) {
+    this.lastAddressFailure=null;
     const token = this.epoch, owner = this.account();
     if(this.addressing?.epoch===token && this.addressing.owner===owner)throw new Error('앞선 말을 확인하고 있어요. 잠시 뒤 보내 주세요.');
     const lookup={epoch:token,owner};this.addressing=lookup;
@@ -85,12 +91,14 @@ export class AgentConversationClient {
       const r = await this.mutate(() => this.call('POST', '/agent-conversations/address', { text }));
       if (!r.handled) return false;
       if (token !== this.epoch || owner !== this.account()) {
-        await this.mutate(() => this.call('POST', '/agent-conversations/close', { sessionId: r.sessionId }).catch(() => {})); return true;
+        if(r.sessionId)await this.mutate(() => this.call('POST', '/agent-conversations/close', { sessionId: r.sessionId }).catch(() => {})); return true;
       }
-      this.epoch++; this.update({ ...r, lines: [], awaiting: [], pending: false }); this.announceStatus(); await this.send(text); return true;
+      if(r.ended){this.epoch++;this.update(null);return true;}
+      if(this.state?.sessionId!==r.sessionId){this.epoch++;this.update({ ...r, lines: [], awaiting: [], pending: false });this.announceStatus();}
+      await this.send(text,true); return true;
     } catch(e) {
       // A failed optional lookup must not take down the healthy public-chat WebSocket.
-      if(owner===this.account() && token===this.epoch && (e.status===0 || e.status===404 || e.status>=500)) return false;
+      if(owner===this.account() && token===this.epoch && (e.status===0 || e.status===404 || e.status>=500)){this.lastAddressFailure={error:e,token};return false;}
       throw e;
     } finally { if(this.addressing===lookup)this.addressing=null; }
   }
@@ -103,7 +111,15 @@ export class AgentConversationClient {
     publicSay(text); return true;
   }
   /** Each message is sent at once (the server publishes my words immediately and answers in order). */
-  async send(raw) {
+  async send(raw, addressed = false) {
+    // A new vocative is resolved before the selected partner receives the words.
+    if(!addressed && this.state?.sessionId && isAgentAddress(raw,this.state.addressNames)){
+      const token=this.epoch;
+      try{
+        if(await this.address(raw))return true;
+        if(this.lastAddressFailure?.token===token){diagnose('호명',this.lastAddressFailure.error);if(token===this.epoch)await this.close(true);return false;}
+      }catch(e){diagnose('호명',e);if(token===this.epoch)await this.close(true);return false;}
+    }
     const token=this.epoch;
     if(this.flight?.epoch!==token)this.flight={epoch:token,count:0};
     const flight=this.flight;
@@ -127,9 +143,9 @@ export class AgentConversationClient {
       if(this.failedTurn?.requestId===requestId)this.failedTurn=null;
       if(r.ended){this.epoch++;this.update(null);return true;}
       const current=this.state;
-      this.update({ ...current, interaction:this.mergeInteraction(r.interaction,s.interaction), error:null, retryText:null });
+      this.update({ ...current, awaiting:r.silent?this.awaitingWithout(requestId,current):current.awaiting, interaction:this.mergeInteraction(r.interaction,s.interaction), error:null, retryText:null });
       // The reply itself arrives by broadcast (observe); this only guarantees the typing line cannot hang forever.
-      this.setTimer(() => this.clearAwaiting(requestId, token), Math.max(0, Number(r.replyDelayMs ?? 10000)) + TYPING_GRACE_MS)?.unref?.();
+      if(!r.silent)this.setTimer(() => this.clearAwaiting(requestId, token), Math.max(0, Number(r.replyDelayMs ?? 10000)) + TYPING_GRACE_MS)?.unref?.();
       return true;
     } catch (e) {
       if(e.code==='REQUEST_EXPIRED' && token===this.epoch && owner===this.account())this.failedTurn=null;

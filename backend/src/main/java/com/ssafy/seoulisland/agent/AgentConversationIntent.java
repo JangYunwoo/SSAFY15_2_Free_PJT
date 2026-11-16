@@ -22,7 +22,7 @@ public final class AgentConversationIntent {
         return recent.size()>=2 && !recent.getLast().matches(".*[?？]$");
     }
     static String withoutVocative(String text,String name){
-        return text.replaceFirst("^\\s*@?"+Pattern.quote(name)+"(?:아|야|님)?(?=$|[\\s,!?~.:])","").replaceFirst("^[\\s,，]+","").strip();
+        return AgentNames.strip(text,name);
     }
     /** "SELF" asks the resident's own name; "USER" asks the speaker's name. Other people's names stay ordinary talk. */
     static String nameQuestion(String text,boolean afterSelfName){
@@ -129,13 +129,11 @@ public final class AgentConversationIntent {
 
     /** Only a leading vocative counts; references such as 'X가 말했다' do not call X. */
     public static boolean addressed(String text, String name) {
-        if (name == null || name.isBlank()) return false;
-        return Pattern.compile("^\\s*@?" + Pattern.quote(name) + "(?:아|야|님)?(?=$|[\\s,!?~.:])").matcher(text).find();
+        return AgentNames.addressed(text,name);
     }
 
     public static boolean mentions(String text, String name) {
-        return Pattern.compile("(?<![\\p{L}\\p{N}])@?" + Pattern.quote(name)
-                + "(?:아|야|님)?(?=$|[\\s,!?~.:])").matcher(text).find();
+        return AgentNames.mentions(text,name);
     }
 
     /** "낚시하자" / "게임 같이 하자" accepted: the resident comes along (and joins in where the user plays). */
