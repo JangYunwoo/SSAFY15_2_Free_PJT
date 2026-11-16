@@ -16,7 +16,8 @@ public final class AgentNames {
     }
     private static Pattern pattern(String name,boolean leading) {
         String choices=String.join("|",aliases(name).stream().map(Pattern::quote).toList());
-        return Pattern.compile((leading?"^\\s*":"(?<![\\p{L}\\p{N}])")+"@?(?:"+choices+")(?:아|야|님|씨)?(?=$|[\\s,，!?？~.:])");
+        // "야 나현 뭐해?" / "저기 나현아": a leading 야 · 저기 · 어이 (followed by a space) still calls the name.
+        return Pattern.compile((leading?"^\\s*(?:(?:야|저기|어이)[\\s,，]+)?":"(?<![\\p{L}\\p{N}])")+"@?(?:"+choices+")(?:아|야|님|씨)?(?=$|[\\s,，!?？~.:])");
     }
     public static boolean addressed(String text,String name){return !aliases(name).isEmpty() && pattern(name,true).matcher(text).find();}
     public static boolean mentions(String text,String name){return !aliases(name).isEmpty() && pattern(name,false).matcher(text).find();}
