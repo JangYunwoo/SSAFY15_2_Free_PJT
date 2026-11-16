@@ -76,7 +76,8 @@ test('거래소 (작업지시 4번): 티어는 매물에 있는 것만 · 성능
   const css = readFileSync(new URL('../src/styles/style.css', import.meta.url), 'utf8');
   assert.match(shop, /EXCHANGE_TABS = \[\['models', 'shopTabModels'\], \['market', 'shopTabMarket'\], \['mine', 'shopTabMySales'\]\]/);
   assert.match(shop, /tab === 'models' \? <VehicleModelShop/);
-  assert.match(css, /#shopPanel\.shop-exchange \{ position: fixed; inset: 12px;/);
+  // 기본 #shopPanel 의 translateY(-50%) 가 남으면 전체 화면 패널이 위로 절반 밀려 위가 잘린다
+  assert.match(css, /#shopPanel\.shop-exchange \{ position: fixed; inset: 12px; transform: none;/);
 });
 
 test('copy sale copy explains original retention and hides purchase actions after buying', () => {
