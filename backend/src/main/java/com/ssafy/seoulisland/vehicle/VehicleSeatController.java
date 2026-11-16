@@ -17,8 +17,10 @@ public class VehicleSeatController {
     private final VehicleSeatChat chat;
     private final tools.jackson.databind.ObjectMapper json;
     private final VehicleQualityWarnings quality;
+    private final VehicleResultDraft drafts;
 
-    public VehicleSeatController(VehicleAppearanceService service, VehicleSeatAccess access, JdbcClient db, VehicleSeatChat chat, tools.jackson.databind.ObjectMapper json, VehicleQualityWarnings quality) {
+    public VehicleSeatController(VehicleAppearanceService service, VehicleSeatAccess access, JdbcClient db, VehicleSeatChat chat, tools.jackson.databind.ObjectMapper json, VehicleQualityWarnings quality, VehicleResultDraft drafts) {
+        this.drafts = drafts;
         this.service = service;
         this.access = access;
         this.db = db;
@@ -38,7 +40,23 @@ public class VehicleSeatController {
                 AND oa.asset_type = 'VEHICLE' AND ga.disabled_at IS NULL
                 AND gj.generation_mode IN ('GAME_DESIGN', 'REALISTIC_PHOTO')
                 """).param(me.playerId()).query(UUID.class).list() : java.util.List.of();
-        return Map.of("enabled", enabled, "chatEnabled", enabled && chat.enabled(), "assetIds", ids);
+        // resultEditEnabled: 생성 결과 화면에서 저장 전 편집 (1116 기능 2). 꺼지면 예전 결과 화면
+        return Map.of("enabled", enabled, "chatEnabled", enabled && chat.enabled(), "assetIds", ids,
+                "resultEditEnabled", enabled && service.resultEditEnabled(), "appearanceEnabled", enabled && service.appearanceEnabled());
+    }
+
+    /** 저장 전 생성 결과를 결과 화면에서 편집할 수 있는지와 편집 능력. 대상이 아니면 403/404/400 → 예전 결과 화면 */
+    @GetMapping("/drafts/{jobId}/seat-editor")
+    public Map<String,Object> draftEditor(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID jobId) {
+        var capability = drafts.capability(me.playerId(), jobId);
+        return Map.of("jobId", jobId, "chatEnabled", chat.enabled(), "appearanceEnabled", service.appearanceEnabled(),
+                "appearanceCapability", capability.view());
+    }
+
+    /** 저장 전 생성 결과의 착석 · 외형 채팅 해석. 내 작업 · 성공 · AI v2 · 검사 통과만. 아무것도 저장하지 않는다 */
+    @PostMapping(value="/drafts/{jobId}/seat/interpret", consumes="application/json")
+    public Map<String,Object> interpretDraft(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID jobId, jakarta.servlet.http.HttpServletRequest request) throws java.io.IOException {
+        return chat.interpretDraft(me.playerId(), jobId, readBody(request), drafts);
     }
 
     @PostMapping(value="/{id}/seat/interpret", consumes="application/json")

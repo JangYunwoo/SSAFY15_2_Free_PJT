@@ -38,6 +38,11 @@ public final class VehicleAppearance {
     public static final int SCHEMA_VERSION = 1;
     public static final String PRIMARY_PAINT_VERTEX_WEIGHT = "vertex-weight-v1";
     public static final String PRIMARY_PAINT_UNSUPPORTED = "unsupported";
+    /**
+     * AI 생성 몸통(정점 색만 있고 칠할 자리 마스크가 없는 GLB) 전체를 고른 색으로 물들인다 (1116 기능 2).
+     * 저장하지 않는 파생 능력이다: 저장된 능력이 unsupported 인 AI v2 차에 결과 화면 편집 플래그가 켜져 있을 때만 준다.
+     */
+    public static final String PRIMARY_PAINT_VERTEX_TINT = "vertex-tint-v1";
     public static final String UNSUPPORTED_CAPABILITY_JSON =
             "{\"schemaVersion\":1,\"primaryPaint\":\"unsupported\"}";
     public static final String SUPPORTED_CAPABILITY_JSON =
@@ -99,8 +104,16 @@ public final class VehicleAppearance {
         public static final Capability UNSUPPORTED = new Capability(PRIMARY_PAINT_UNSUPPORTED);
 
         public boolean supportsPrimaryPaint() {
-            return PRIMARY_PAINT_VERTEX_WEIGHT.equals(primaryPaint) || (VehicleVisual.MATERIAL_ROLE.equals(primaryPaint) && !visual.bodyMaterials().isEmpty());
+            return PRIMARY_PAINT_VERTEX_WEIGHT.equals(primaryPaint) || PRIMARY_PAINT_VERTEX_TINT.equals(primaryPaint)
+                    || (VehicleVisual.MATERIAL_ROLE.equals(primaryPaint) && !visual.bodyMaterials().isEmpty());
         }
+
+        /** 칠할 자리를 모르는 AI 몸통이면 전체 물들이기로. 이미 칠할 수 있는 차는 그대로 */
+        public Capability withTint() {
+            return PRIMARY_PAINT_UNSUPPORTED.equals(primaryPaint) ? new Capability(PRIMARY_PAINT_VERTEX_TINT, visual) : this;
+        }
+
+        public boolean tint() { return PRIMARY_PAINT_VERTEX_TINT.equals(primaryPaint); }
 
         public Map<String, Object> view() {
             Map<String, Object> out = new LinkedHashMap<>();

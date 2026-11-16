@@ -47,8 +47,12 @@ public class VehicleAppearanceService {
     private final com.ssafy.seoulisland.generation.GeneratedAssetRepository generatedAssets;
     @org.springframework.beans.factory.annotation.Value("${app.vehicle-seat.appearance-enabled:${VEHICLE_APPEARANCE_CHAT_ENABLED:false}}")
     private boolean appearanceEnabled;
+    /** 생성 결과 화면에서 저장 전 편집 + AI 몸통 전체 색 (1116 기능 2). 끄면 결과 화면 편집 · 새 전체 색 변경만 막고 저장된 외형은 그대로 */
+    @org.springframework.beans.factory.annotation.Value("${app.vehicle-seat.result-edit-enabled:true}")
+    private boolean resultEditEnabled;
 
     public boolean appearanceEnabled() { return appearanceEnabled; }
+    public boolean resultEditEnabled() { return resultEditEnabled; }
 
     public VehicleAppearanceService(OwnedAssetRepository ownedAssets, VehicleInstanceRepository vehicleInstances,
             ApplicationEventPublisher events, ObjectMapper json, VehicleSeatAccess seatAccess,
@@ -104,16 +108,33 @@ public class VehicleAppearanceService {
                 throw ApiV1Exception.of(ErrorCode.INVALID_APPEARANCE);
             boolean changesVisual=!java.util.Objects.equals(next.primary(),current.primary()) || !java.util.Objects.equals(next.visual(),current.visual());
             if(changesVisual && !appearanceEnabled) throw VehicleVisual.unsupported("외형 편집이 비활성화되어 있습니다. 착석은 계속 편집할 수 있습니다.");
-            var capability=VehicleAppearance.readCapability(instance.getAppearanceCapabilityJson(),json);
+            var capability=effectiveCapability(instance);
             if(!java.util.Objects.equals(next.primary(),current.primary()) && next.primary()!=null && !capability.supportsPrimaryPaint()) throw VehicleVisual.unsupported("차체 재질을 창문과 구분할 수 없어 색을 바꾸지 않았습니다.");
             VehicleVisual.requireSupported(next.visual(),capability.visual());
+            // 전체 물들이기는 저장된 능력(unsupported)과 다른 파생 능력이라 SQL 의 능력 조건 대신 위에서 확인했다.
+            // 소유 · 상태 · 리비전은 그대로 같은 UPDATE 문이 확인한다.
+            boolean paints=next.primary()!=null && !java.util.Objects.equals(next.primary(),current.primary());
+            return persist(playerId, vehicleAssetId, revision, next, instance, paints && !capability.tint());
         }
-        return persist(playerId, vehicleAssetId, revision, next, instance, next.primary()!=null && !java.util.Objects.equals(next.primary(),current.primary()));
+        return persist(playerId, vehicleAssetId, revision, next, instance, false);
     }
 
     @Transactional(readOnly=true)
     public Capability editCapability(UUID playerId,UUID id) {
-        return VehicleAppearance.readCapability(requireSeatEditable(playerId,id).getAppearanceCapabilityJson(),json);
+        return effectiveCapability(requireSeatEditable(playerId,id));
+    }
+
+    /** 저장된 능력 + (결과 화면 편집이 켜져 있으면) 칠할 자리를 모르는 AI 몸통의 전체 물들이기. requireSeatEditable 을 지난 차만 */
+    private Capability effectiveCapability(VehicleInstance instance) {
+        Capability stored = VehicleAppearance.readCapability(instance.getAppearanceCapabilityJson(), json);
+        return resultEditEnabled ? stored.withTint() : stored;
+    }
+
+    /** 저장 전 생성 결과의 편집 능력 (결과 화면 채팅용). 검사 보고서의 능력 + 전체 물들이기 */
+    public Capability draftCapability(String validationReportJson) {
+        Capability stored = VehicleAppearance.readCapability(
+                VehicleAppearance.capabilityJsonFromValidationReport(validationReportJson, json), json);
+        return resultEditEnabled ? stored.withTint() : stored;
     }
 
     private VehicleInstance requireSeatEditable(UUID playerId, UUID id) {

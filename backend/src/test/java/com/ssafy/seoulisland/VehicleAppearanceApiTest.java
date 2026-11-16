@@ -193,6 +193,80 @@ class VehicleAppearanceApiTest {
         assertThat(api().send("POST",path,body,a.session()).status()).isEqualTo(400);
     }
 
+    // ---- 1116 기능 2: 생성 결과 화면 편집 (전체 색 · 저장 전 채팅) ----
+    private Member aiBodyMember(String mode) {
+        Member member = memberWithVehicle(GlbFixtures.car()); // 칠할 자리 마스크가 없는 AI 몸통 (능력 unsupported)
+        jdbc.update("UPDATE generation_jobs SET generation_mode=? WHERE id=(SELECT generation_job_id FROM generated_assets WHERE owned_asset_id=?::uuid)", mode, member.assetId());
+        org.mockito.Mockito.when(seatAccess.allows(UUID.fromString(member.id()))).thenReturn(true);
+        return member;
+    }
+    private Map<String,Object> tinted(String color) {
+        Map<String,Object> paint=new HashMap<>(); paint.put("primary",color);
+        return Map.of("schemaVersion",1,"paint",paint,"seat",seat());
+    }
+
+    @Test void aiBodyWholeTintFollowsResultEditFlagAndKeepsSavedPaint() {
+        Member a=aiBodyMember("GAME_DESIGN"), other=aiBodyMember("GAME_DESIGN");
+        Res options=api().send("GET","/api/v1/me/vehicles/seat-editor",null,a.session());
+        assertThat(options.body()).containsEntry("resultEditEnabled",true).containsEntry("appearanceEnabled",true);
+        Res read=api().send("GET","/api/v1/me/vehicles/"+a.assetId()+"/seat",null,a.session());
+        assertThat(asMap(read.body().get("appearanceCapability"))).containsEntry("primaryPaint","vertex-tint-v1");
+        assertThat(putFull(other,a.assetId(),0,tinted("#FFD400")).status()).as("남의 차").isEqualTo(404);
+        Res saved=putFull(a,a.assetId(),0,tinted("#FFD400"));
+        assertThat(saved.status()).as("%s",saved.body()).isEqualTo(200);
+        assertThat(primary(saved.child("appearance"))).isEqualTo("#FFD400");
+        assertThat(jdbc.queryForObject("SELECT appearance_capability_json->>'primaryPaint' FROM vehicle_instances WHERE owned_asset_id=?::uuid",String.class,a.assetId()))
+            .as("파생 능력은 저장하지 않는다").isEqualTo("unsupported");
+        org.springframework.test.util.ReflectionTestUtils.setField(appearanceService,"resultEditEnabled",false);
+        try {
+            assertThat(api().send("GET","/api/v1/me/vehicles/seat-editor",null,a.session()).body()).containsEntry("resultEditEnabled",false);
+            Res off=api().send("GET","/api/v1/me/vehicles/"+a.assetId()+"/seat",null,a.session());
+            assertThat(asMap(off.body().get("appearanceCapability"))).containsEntry("primaryPaint","unsupported");
+            assertThat(primary(asMap(off.body().get("appearance")))).as("저장된 외형은 그대로").isEqualTo("#FFD400");
+            assertThat(putFull(a,a.assetId(),1,tinted("#00FF00")).code()).as("새 색 변경은 막힘").isEqualTo("APPEARANCE_NOT_SUPPORTED");
+            Res seatOnly=putSeat(a,a.assetId(),1,seat());
+            assertThat(seatOnly.status()).as("착석 편집은 유지: %s",seatOnly.body()).isEqualTo(200);
+            assertThat(primary(seatOnly.child("appearance"))).isEqualTo("#FFD400");
+        } finally { org.springframework.test.util.ReflectionTestUtils.setField(appearanceService,"resultEditEnabled",true); }
+        Member painted=seatMember("GAME_DESIGN");
+        assertThat(asMap(api().send("GET","/api/v1/me/vehicles/"+painted.assetId()+"/seat",null,painted.session()).body().get("appearanceCapability")))
+            .as("마스크가 있는 차는 그대로").containsEntry("primaryPaint","vertex-weight-v1");
+    }
+
+    @Test void draftInterpretChecksJobOwnerStatusModeAndFlag() {
+        Member a=member(), b=member();
+        org.mockito.Mockito.when(seatAccess.allows(UUID.fromString(a.id()))).thenReturn(true);
+        org.mockito.Mockito.when(seatAccess.allows(UUID.fromString(b.id()))).thenReturn(true);
+        String job=finishedJob(a,GlbFixtures.car(),"GAME_DESIGN");
+        org.mockito.Mockito.when(seatBrain.seat(org.mockito.ArgumentMatchers.anyList(),org.mockito.ArgumentMatchers.anyMap(),org.mockito.ArgumentMatchers.any()))
+            .thenReturn(new com.ssafy.seoulisland.npc.NpcThinkBridge.PlanReply("{\"type\":\"bodyColor\",\"value\":\"#FFFF00\"}",null));
+        Map<String,Object> paint=new HashMap<>(); paint.put("primary",null);
+        var body=new HashMap<String,Object>(); body.put("text","노란색으로 해줘");body.put("requestId","draft_api_test_1");body.put("current",null);body.put("selected",null);
+        body.put("appearance",Map.of("schemaVersion",1,"paint",paint));
+        String path="/api/v1/me/vehicles/drafts/"+job+"/seat/interpret";
+        Res editor=api().send("GET","/api/v1/me/vehicles/drafts/"+job+"/seat-editor",null,a.session());
+        assertThat(editor.status()).as("%s",editor.body()).isEqualTo(200);
+        assertThat(editor.body()).containsEntry("chatEnabled",true).containsEntry("appearanceEnabled",true);
+        assertThat(asMap(editor.body().get("appearanceCapability"))).containsEntry("primaryPaint","vertex-tint-v1");
+        assertThat(api().send("GET","/api/v1/me/vehicles/drafts/"+job+"/seat-editor",null,b.session()).status()).as("남의 작업").isEqualTo(404);
+        Res ok=api().send("POST",path,body,a.session());
+        assertThat(ok.status()).as("%s",ok.body()).isEqualTo(200);
+        assertThat(ok.body()).containsEntry("status","ok").containsEntry("vehicleAssetId",job);
+        assertThat(asMap(ok.body().get("command"))).containsEntry("type","bodyColor").containsEntry("value","#FFFF00");
+        assertThat(count("SELECT count(*) FROM generated_assets WHERE generation_job_id=?::uuid",job)).as("저장하지 않는다").isZero();
+        body.put("requestId","draft_api_test_2");
+        assertThat(api().send("POST",path,body,b.session()).status()).as("남의 작업").isEqualTo(404);
+        assertThat(api().send("POST","/api/v1/me/vehicles/drafts/"+UUID.randomUUID()+"/seat/interpret",body,a.session()).status()).isEqualTo(404);
+        org.mockito.Mockito.when(seatAccess.allows(UUID.fromString(a.id()))).thenReturn(false);
+        assertThat(api().send("POST",path,body,a.session()).status()).as("착석 편집 대상 아님").isEqualTo(403);
+        org.mockito.Mockito.when(seatAccess.allows(UUID.fromString(a.id()))).thenReturn(true);
+        org.springframework.test.util.ReflectionTestUtils.setField(appearanceService,"resultEditEnabled",false);
+        try { assertThat(api().send("POST",path,body,a.session()).status()).as("플래그 꺼짐").isEqualTo(403); }
+        finally { org.springframework.test.util.ReflectionTestUtils.setField(appearanceService,"resultEditEnabled",true); }
+        jdbc.update("UPDATE generation_jobs SET generation_mode='LEGACY' WHERE id=?::uuid",job);
+        assertThat(api().send("POST",path,body,a.session()).code()).as("예전 모드").isEqualTo("INVALID_APPEARANCE");
+    }
+
     private Map<String, Object> seat() {
         return Map.of("schemaVersion", 1, "position", List.of(0, 1.2, 0), "yawDegrees", 0, "avatarScale", .7);
     }

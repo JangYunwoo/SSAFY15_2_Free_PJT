@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import VehiclePreview from './VehiclePreview.jsx';
 import WheelChoicePanel from './WheelChoicePanel.jsx';
 import { AI_RULES, GAME_AI_RULES,cancelView, failureView, progressNotes, progressView, refundRule, resultView } from '../vehicle/generationUx.js';
@@ -7,6 +7,8 @@ import { durationText, shownMessage } from './creatorText.js';
 import { AiModeBadge, AiPhotoTips } from './AiModePicker.jsx';
 import { isPhotoMode } from '../vehicle/generationModes.js';
 import { VehicleQualitySummary } from './VehicleQualityPanel.jsx';
+import ResultEditPanel from './ResultEditPanel.jsx';
+import { createDraftSession, resultEdits } from '../game/resultEdit.js';
 
 // ============================================================
 //  AI로 새 자동차 만들기 화면 (새 진입 화면이 켜졌을 때 · 차고 "그리기" 탭)
@@ -110,12 +112,20 @@ export function AiFailure({ job, note, notice, retryable, mode, onRedraw, onRetr
   );
 }
 
-/** 다 만듦: 원본과 결과 · 3D 방향 · 바퀴 고르기 · 저장 / 다시 만들기 / 꾸미기로. onSave(바퀴 방식) */
-export function AiResult({ job, localOriginal, phase, note, onRemake, onSave, onCustomize }) {
+/**
+ * 다 만듦: 원본과 결과 · 3D 방향 · 바퀴 고르기 · 저장 / 다시 만들기 / 꾸미기로. onSave(바퀴 방식, 편집 | null)
+ * edit = { draft, look } 이면 저장 전 편집 패널 (1116 기능 2, 서버가 편집 대상이라고 한 작업만). 없으면 예전 결과 화면
+ */
+export function AiResult({ job, localOriginal, phase, note, onRemake, onSave, onCustomize, edit }) {
   const { t } = useI18n();
   const r = resultView(job), original = r.original ?? localOriginal;
   const [wheel, setWheel] = useState('auto');
   const [resolved, setResolved] = useState(null); // 이 모델에서 고를 수 있는 바퀴 방식 · 자동 선택 이유 (미리보기가 알려 줌)
+  const [editing, setEditing] = useState(false);
+  const session = useMemo(() => (edit?.draft && job?.jobId ? createDraftSession(job.jobId, edit.draft) : null), [edit?.draft, job?.jobId]);
+  useEffect(() => () => session?.dispose(), [session]);
+  const edits = () => (session ? resultEdits(session, !!edit.draft.appearanceEnabled) : null);
+  const remake = () => { if (edits() && !window.confirm(t('aiGenRemakeConfirm'))) return; onRemake(); };
   const fmt = (v) => (v == null ? '?' : Number(v).toFixed(2));
   return (
     <div className="ai-result">
@@ -126,7 +136,7 @@ export function AiResult({ job, localOriginal, phase, note, onRemake, onSave, on
           <figcaption>{t('aiGenOriginal')}</figcaption>
         </figure>
         <figure>
-          {job?.artifact?.previewUrl && <VehiclePreview url={job.artifact.previewUrl} height={260} views wheels={wheel} onWheels={setResolved} />}
+          {job?.artifact?.previewUrl && !editing && <VehiclePreview url={job.artifact.previewUrl} height={260} views wheels={wheel} onWheels={setResolved} />}
           <figcaption>{t('aiGenMadeCar')}</figcaption>
         </figure>
       </div>
@@ -135,10 +145,12 @@ export function AiResult({ job, localOriginal, phase, note, onRemake, onSave, on
       {job?.artifact?.validationReport?.qualityWarnings && <VehicleQualitySummary report={job.artifact.validationReport.qualityWarnings} />}
       {r.size && <p className="garage-size">{t('aiGenSize', { length: fmt(r.size.length), width: fmt(r.size.width), height: fmt(r.size.height) })}</p>}
       <WheelChoicePanel resolved={resolved} value={wheel} disabled={phase !== 'ready'} onChange={setWheel} />
+      {session && phase !== 'saved' && <button type="button" className="btn" aria-expanded={editing} onClick={() => setEditing(v => !v)}>{editing ? t('aiGenEditClose') : t('aiGenEditOpen')}</button>}
+      {session && phase !== 'saved' && editing && <ResultEditPanel job={job} draft={edit.draft} session={session} wheels={wheel} look={edit.look} disabled={phase !== 'ready'} />}
       {note && <p className="garage-note" role="status">{note}</p>}
       <div className="garage-actions">
-        {phase !== 'saved' && <button type="button" className="btn" disabled={phase === 'saving'} onClick={onRemake}>{t('aiGenRemake')}</button>}
-        {phase !== 'saved' && <button type="button" className="btn green big" disabled={phase === 'saving'} onClick={() => onSave(wheel)}>{phase === 'saving' ? t('aiGenSaving') : onCustomize ? t('aiGenSaveCustomize') : t('aiGenSaveMine')}</button>}
+        {phase !== 'saved' && <button type="button" className="btn" disabled={phase === 'saving'} onClick={remake}>{t('aiGenRemake')}</button>}
+        {phase !== 'saved' && <button type="button" className="btn green big" disabled={phase === 'saving'} onClick={() => onSave(wheel, edits())}>{phase === 'saving' ? t('aiGenSaving') : onCustomize ? t('aiGenSaveCustomize') : t('aiGenSaveMine')}</button>}
         {phase === 'saved' && <button type="button" className="btn green big" onClick={onRemake}>{t('aiGenOneMore')}</button>}
         {onCustomize && <button type="button" className="btn" onClick={onCustomize}>{t('aiGenToCustomize')}</button>}
       </div>

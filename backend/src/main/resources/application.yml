@@ -518,6 +518,8 @@ app:
   vehicle-seat:
     public-enabled: ${VEHICLE_SEAT_PUBLIC_ENABLED:false}
     appearance-enabled: ${VEHICLE_APPEARANCE_CHAT_ENABLED:false}
+    # 생성 결과 화면에서 저장 전 편집 + AI 몸통 전체 색 (1116 기능 2). 끄면 예전 결과 화면 · 저장된 외형은 그대로
+    result-edit-enabled: ${VEHICLE_RESULT_EDIT_ENABLED:true}
     chat-enabled: ${VEHICLE_SEAT_CHAT_ENABLED:false}
     chat-model: ${VEHICLE_SEAT_CHAT_MODEL:qwen3:8b}
     chat-timeout-ms: ${VEHICLE_SEAT_CHAT_TIMEOUT_MS:12000}

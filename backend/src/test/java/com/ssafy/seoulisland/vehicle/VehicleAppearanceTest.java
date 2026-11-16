@@ -32,6 +32,21 @@ class VehicleAppearanceTest {
     }
 
     @Test
+    @DisplayName("전체 물들이기는 칠할 자리를 모르는 몸통에만 주는 파생 능력이고, 저장 값으로는 읽지 않는다")
+    void wholeTintIsDerivedOnlyForUnsupported() {
+        var unsupported = VehicleAppearance.Capability.UNSUPPORTED;
+        assertThat(unsupported.supportsPrimaryPaint()).isFalse();
+        assertThat(unsupported.withTint().primaryPaint()).isEqualTo(VehicleAppearance.PRIMARY_PAINT_VERTEX_TINT);
+        assertThat(unsupported.withTint().supportsPrimaryPaint()).isTrue();
+        assertThat(unsupported.withTint().tint()).isTrue();
+        var weights = new VehicleAppearance.Capability(VehicleAppearance.PRIMARY_PAINT_VERTEX_WEIGHT);
+        assertThat(weights.withTint()).isSameAs(weights);
+        assertThat(weights.tint()).isFalse();
+        assertThat(VehicleAppearance.readCapability("{\"schemaVersion\":1,\"primaryPaint\":\"vertex-tint-v1\"}", JsonMapper.builder().build()).primaryPaint())
+                .as("저장된 값으로 들어오면 fail closed").isEqualTo(VehicleAppearance.PRIMARY_PAINT_UNSUPPORTED);
+    }
+
+    @Test
     @DisplayName("색은 대문자로 정규화하고 null 은 원본 색(초기화)이다")
     void 정규화와_초기화() {
         assertThat(write("{\"schemaVersion\":1,\"paint\":{\"primary\":\"#5aa9e6\"}}").primary()).isEqualTo("#5AA9E6");

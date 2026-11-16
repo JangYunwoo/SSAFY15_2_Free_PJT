@@ -20,6 +20,9 @@ import { editRole, registerVisualModel, applyVisualModel } from './visualModel.j
 export const SCHEMA_VERSION = 1;
 export const PAINT_KIND = 'vertex-weight-v1';
 export const PAINT_ATTRIBUTE = '_SI_PAINT_0';
+// AI 생성 몸통(정점 색만, 칠할 자리 마스크 없음) 전체를 고른 색으로 물들임 (1116 기능 2). 밝고 어두운 무늬는 남긴다
+export const TINT_KIND = 'vertex-tint-v1';
+export const BODY_PAINT_KINDS = Object.freeze(['vertex-weight-v1', 'material-role-v1', TINT_KIND]);
 const GEOMETRY_ATTRIBUTE = '_si_paint_0'; // GLTFLoader 는 모르는 속성 이름을 소문자로 바꿔 둠
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 
@@ -57,6 +60,14 @@ function declaredPaint(root) {
   return declared;
 }
 
+// worker 가 장면 extras 에 남기는 몸통 출처: body 'model' = AI 생성 몸통, 또는 AI v2 생성 모드 (template 차는 마스크가 있음)
+const AI_MODES = ['GAME_DESIGN', 'REALISTIC_PHOTO'];
+function aiModelBody(root) {
+  let found = false;
+  root?.traverse?.((o) => { const v = o.userData?.seoulislandVehicle; if (!found && v && v.body !== 'template' && (v.body === 'model' || AI_MODES.includes(v.generationMode))) found = true; });
+  return found;
+}
+
 function validMask(geometry) {
   const mask = geometry?.attributes?.[GEOMETRY_ATTRIBUTE], position = geometry?.attributes?.position;
   if (!mask || !position || mask.itemSize !== 1 || mask.count !== position.count) return false;
@@ -67,7 +78,8 @@ function validMask(geometry) {
   return true;
 }
 
-// 'uniform'(기본 차 표시 메시) · 'vertex-weight-v1'(검증된 GLB 마스크) · 'unsupported'
+// 'uniform'(기본 차 표시 메시) · 'vertex-weight-v1'(검증된 GLB 마스크) · 'material-role-v1'
+// · 'vertex-tint-v1'(마스크 없는 AI 몸통 전체) · 'unsupported'
 // 마스크가 하나라도 깨졌으면 전부 unsupported: 일부만 칠하지 않음
 export function getVehiclePaintCapability(root) {
   if (!root?.isObject3D) return 'unsupported';
@@ -75,7 +87,10 @@ export function getVehiclePaintCapability(root) {
   root.traverse((o) => { if (o.isMesh) meshes.push(o); });
   if (meshes.some((m) => m.userData?.seoulislandPaintSlot === 'primary')) return 'uniform';
   const declared = declaredPaint(root);
-  if (!declared) return meshes.some(mesh => (Array.isArray(mesh.material)?mesh.material:[mesh.material]).some(m => editRole(m,'body') && !m.transparent && !(m.transmission>0))) ? 'material-role-v1' : 'unsupported';
+  if (!declared) {
+    if (meshes.some(mesh => (Array.isArray(mesh.material)?mesh.material:[mesh.material]).some(m => editRole(m,'body') && !m.transparent && !(m.transmission>0)))) return 'material-role-v1';
+    return meshes.length && aiModelBody(root) ? TINT_KIND : 'unsupported';
+  }
   if (declared.kind !== PAINT_KIND || declared.attribute !== PAINT_ATTRIBUTE) return 'unsupported';
   if (!meshes.length || !meshes.every((m) => validMask(m.geometry))) return 'unsupported';
   return PAINT_KIND;
@@ -90,6 +105,8 @@ function paintMaterial(base, mode) {
     prior.call(m, sh, renderer);
     Object.assign(sh.uniforms, uniforms);
     const weight = mode === 'vertex' ? 'vSiPaint' : '1.0';
+    // tint: 원본 밝기(선형 → 감마)에 비례해 고른 색을 입힘 → 창문 · 선 · 그림자 무늬가 남는다
+    const target = mode === 'tint' ? 'uSiPrimary * clamp(pow(max(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0), 0.4545) * 1.6, 0.12, 1.25)' : 'uSiPrimary';
     if (mode === 'vertex') {
       sh.vertexShader = sh.vertexShader
         .replace('#include <common>', `#include <common>\nattribute float ${GEOMETRY_ATTRIBUTE};\nvarying float vSiPaint;`)
@@ -99,10 +116,10 @@ function paintMaterial(base, mode) {
       .replace('#include <common>', `#include <common>\nuniform vec3 uSiPrimary;\nuniform float uSiPaintEnabled;${mode === 'vertex' ? '\nvarying float vSiPaint;' : ''}`)
       // 원본 색(재질 색 x COLOR_0)이 정해진 직후, 빛 계산 전에 섞음 → 툰 명암은 고른 색 위에 그대로
       .replace('#include <color_fragment>', `#include <color_fragment>
-        diffuseColor.rgb = mix(diffuseColor.rgb, uSiPrimary, clamp(${weight}, 0.0, 1.0) * uSiPaintEnabled);`);
+        diffuseColor.rgb = mix(diffuseColor.rgb, ${target}, clamp(${weight}, 0.0, 1.0) * uSiPaintEnabled);`);
   };
   // 프로그램 캐시 열쇠는 차마다가 아니라 칠하는 방식마다 하나 (색은 uniform 이라 다시 컴파일 안 함)
-  const key = `${priorKey}|paint-${mode === 'vertex' ? 'vertex-v1' : 'uniform'}`;
+  const key = `${priorKey}|paint-${mode === 'vertex' ? 'vertex-v1' : mode === 'tint' ? 'tint-v1' : 'uniform'}`;
   m.customProgramCacheKey = () => key;
   m.userData = { seoulislandOwnedMaterial: true, seoulislandPaint: uniforms };
   return m;
@@ -121,7 +138,7 @@ export function instantiateVehicleModel(base) {
   if (kind !== 'unsupported') {
     root.traverse((o) => {
       if (!o.isMesh) return;
-      const mode = kind === 'uniform' ? (o.userData?.seoulislandPaintSlot === 'primary' ? 'uniform' : null) : kind === 'material-role-v1' ? 'material' : 'vertex';
+      const mode = kind === 'uniform' ? (o.userData?.seoulislandPaintSlot === 'primary' ? 'uniform' : null) : kind === 'material-role-v1' ? 'material' : kind === TINT_KIND ? 'tint' : 'vertex';
       if (!mode) return;
       const swap = (mat) => { if(mode==='material' && !editRole(mat,'body'))return mat; const m = paintMaterial(mat, mode); owned.push(m); return m; };
       o.material = Array.isArray(o.material) ? o.material.map(swap) : swap(o.material);

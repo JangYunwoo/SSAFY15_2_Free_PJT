@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { deleteDrawnVehicle, getDrawnVehicle, listDrawnVehicles, SAVE_ERROR } from '../api/drawnVehicleApi.js';
 import { deleteVehicle, seatEditorOptions } from '../api/vehicleApi.js';
 import { sessionVersion } from '../api/v1.js';
 import { useUi } from '../game/ui.js';
 import VehicleSeatEditor from './VehicleSeatEditor.jsx';
+import { pendingEdits } from '../game/resultEdit.js';
+import { resultSave } from '../vehicle/resultSave.js';
 import { loadSavedModel } from '../vehicle/drawing3d/savedModel.js';
 import { GRADES } from '../game/vehicleModels.js';
 import { countByGrade, filterByGrade, garageItems, gradeSummary, tierSpeed, toggleGradeFilter } from '../vehicle/ownership.js';
@@ -115,6 +117,7 @@ export default function GarageVehicleList({ engine, cars, member, onCarsChanged,
       )}
       {member && <RepairShop nameOf={(id) => market.carName(id) || t('vehicleMyCar')} onRepaired={() => engine?.refreshMyCar?.()} />}
       {note && <p className={`vc-notice ${note.kind}`} role="status">{note.text}</p>}
+      {member && <PendingEdits engine={engine} onSaved={onCarsChanged} nameOf={(id) => market.carName(id) || t('vehicleMyCar')} />}
       {seatItem && <VehicleSeatEditor key={`${account}:${seatItem.assetId}`} item={seatItem} engine={engine} onClose={() => setSeatItem(null)} onSaved={onCarsChanged} />}
       {!items && <p className="garage-note">{t('vehicleLoading')}</p>}
       {items?.length === 0 && (
@@ -155,4 +158,28 @@ export default function GarageVehicleList({ engine, cars, member, onCarsChanged,
       </div>
     </section>
   );
+}
+
+/** 결과 화면에서 고친 편집 중 저장하지 못한 것 (1116 기능 2): 차는 이미 저장됨 → 편집만 다시 저장 · 버리기 */
+function PendingEdits({ engine, onSaved, nameOf }) {
+  const { t } = useI18n();
+  useSyncExternalStore(pendingEdits.subscribe, pendingEdits.version);
+  const [busy, setBusy] = useState(null), [done, setDone] = useState('');
+  const items = pendingEdits.all();
+  if (!items.length) return done ? <p className="vc-notice ok" role="status">{done}</p> : null;
+  const retry = async (assetId) => {
+    setBusy(assetId); setDone('');
+    try {
+      const result = await resultSave.retryEdits(assetId);
+      if (result) { engine?.myCarAppearanceSaved?.(assetId, result.appearance); setDone(t('garageEditRetried')); onSaved?.(); }
+    } catch { /* 실패 이유는 pendingEdits 에 남아 아래에 보인다 */ } finally { setBusy(null); }
+  };
+  return <div className="vc-notice warn" role="status" aria-label={t('garageEditRetryTitle')}>
+    <b>{t('garageEditRetryTitle')}</b>
+    {items.map(({ assetId, error }) => <div key={assetId} className="vc-row">
+      <span>{nameOf(assetId)}{error ? ` — ${error}` : ''}</span>
+      <button type="button" className="btn green" disabled={busy === assetId} onClick={() => retry(assetId)}>{busy === assetId ? t('garageEditRetrying') : t('garageEditRetry')}</button>
+      <button type="button" className="btn" disabled={busy === assetId} onClick={() => pendingEdits.remove(assetId)}>{t('garageEditDiscard')}</button>
+    </div>)}
+  </div>;
 }

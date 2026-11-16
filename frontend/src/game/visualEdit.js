@@ -17,7 +17,7 @@ export function visualCommandValue(command, primary, visual, capability) {
   const cap = capability?.visual ?? {}, next = { ...(readVisual(visual) ?? visualDefaults()) };
   let color = primary;
   if (command.type === 'bodyColor') {
-    if (!['vertex-weight-v1','material-role-v1'].includes(capability?.primaryPaint)) throw new Error('창문과 구분되는 차체 재질을 식별할 수 없습니다.');
+    if (!['vertex-weight-v1','material-role-v1','vertex-tint-v1'].includes(capability?.primaryPaint)) throw new Error('창문과 구분되는 차체 재질을 식별할 수 없습니다.');
     if (command.value !== null && (typeof command.value !== 'string' || !HEX.test(command.value))) throw new Error('색은 #RRGGBB 형식이어야 합니다.');
     color = command.value?.toUpperCase() ?? null;
   } else if (command.type === 'wheelScale') {

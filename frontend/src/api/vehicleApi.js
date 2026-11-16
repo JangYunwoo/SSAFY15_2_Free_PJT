@@ -66,4 +66,7 @@ export const seatEditorOptions = () => call('GET', '/me/vehicles/seat-editor');
 export const getVehicleSeat = id => call('GET', `/me/vehicles/${encodeURIComponent(id)}/seat`);
 export const saveVehicleSeat = (id, expectedRevision, seat, appearance) => call('PUT', `/me/vehicles/${encodeURIComponent(id)}/seat`, { expectedRevision, seat, ...(appearance?{appearance}:{}) });
 export const interpretVehicleSeat = (id, body) => call('POST', `/me/vehicles/${encodeURIComponent(id)}/seat/interpret`, body, undefined, 20000);
+// 저장 전 생성 결과(작업) 편집 (1116 기능 2): 편집 가능 여부 · 능력, 채팅 해석. 아무것도 저장하지 않는다
+export const draftSeatEditor = jobId => call('GET', `/me/vehicles/drafts/${encodeURIComponent(jobId)}/seat-editor`);
+export const interpretDraftSeat = (jobId, body) => call('POST', `/me/vehicles/drafts/${encodeURIComponent(jobId)}/seat/interpret`, body, undefined, 20000);
 export const getVehicleQuality = id => call('GET', `/me/vehicles/${encodeURIComponent(id)}/quality`);

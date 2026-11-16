@@ -12,7 +12,9 @@ import { cancelJob, createJob, getJob, recoverJob, retryJob, saveJob, uploadImag
 import { sessionVersion } from '../api/v1.js';
 import { npcOnboarding } from '../game/npcOnboarding.js';
 import { createGarageJob } from '../game/garageJob.js';
-import { myVehicles, saveAppearance, vehicleCreationOptions } from '../api/vehicleApi.js';
+import { draftSeatEditor, myVehicles, seatEditorOptions, vehicleCreationOptions } from '../api/vehicleApi.js';
+import { pendingEdits, resultEditCandidate } from '../game/resultEdit.js';
+import { resultSave } from '../vehicle/resultSave.js';
 import { firstGarageTab, garageTabs } from '../vehicle/ownership.js';
 import ShowroomTutorial from './ShowroomTutorial.jsx';
 import { markTutorialSeen, shouldShowTutorial } from '../vehicle/showroomTutorial.js';
@@ -55,6 +57,9 @@ ui.subscribe(() => {
   garageJob.setAccount(account);
   if (account !== modeAccount) { modeAccount = account; lastAiMode = null; }
 });
+// 저장하지 못한 결과 편집(1116 기능 2)도 다른 계정에 남기지 않는다
+let editAccount = accountKey(ui.get());
+ui.subscribe(() => { const account = accountKey(ui.get()); if (account !== editAccount) { editAccount = account; pendingEdits.clear(); } });
 // 진입 화면 설정(새 화면 켜짐 · AI 비용 · 쓸 수 있는지). 창을 열 때마다 다시 묻고, 그동안은 지난 값을 보여 준다
 const creationOptions = createCreationOptions(vehicleCreationOptions);
 // 처음 그리기 탭을 열 때 한 번만 보여 주는 짧은 안내 (이 브라우저에 기록)
@@ -153,6 +158,27 @@ export default function GaragePanel({ engine }) {
     const t = setTimeout(() => garageJob.refreshPreview(), ms);
     return () => clearTimeout(t);
   }, [open, phase, previewExpiresAt]);
+
+  // 저장 전 편집 (1116 기능 2): 플래그 · 착석 편집 대상 · AI v2 결과일 때 서버에 이 작업을 편집해도 되는지 묻는다.
+  // 하나라도 아니면(꺼짐 · 403/404/400 · 오류) 예전 결과 화면
+  const [draftEdit, setDraftEdit] = useState(null);
+  const keeping = useRef(false); // 저장 단추 중복 클릭 막기 (훅은 아래 if (!open) return 보다 위)
+  const readyJobId = phase === 'ready' && job?.artifact?.previewUrl ? job.jobId : null;
+  useEffect(() => {
+    if (!open || !readyJobId) return undefined;
+    let live = true;
+    (async () => {
+      try {
+        const options = await seatEditorOptions();
+        if (!live || !resultEditCandidate(options, job)) return;
+        const draft = await draftSeatEditor(readyJobId);
+        if (live && draft?.jobId === readyJobId) setDraftEdit({ jobId: readyJobId, draft });
+      } catch { /* 편집 없이 예전 결과 화면 */ }
+    })();
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, readyJobId]);
+  const resultEdit = draftEdit && draftEdit.jobId === job?.jobId ? { draft: draftEdit.draft, look: engine?.seatPreviewLook } : null;
 
   // 작업이 끝나 비워지면(다시 그리기 · 저장 뒤 한 대 더) 다음 작업 전까지 그림판으로
   useEffect(() => { if (phase === 'idle') setShowJob(false); }, [phase]);
@@ -304,17 +330,19 @@ export default function GaragePanel({ engine }) {
   const backFromDrawn = () => { if (drawn?.reason === 'ai-failed') reset(); setDrawn(null); };
 
   // wheels: 새 화면 결과에서 고른 바퀴 방식 (auto 면 따로 저장하지 않음 · 섬 · 다른 주민 · 레이스가 같은 바퀴)
-  async function keep(wheels = 'auto') {
+  // edits: 결과 화면에서 고친 착석 · 외형 (없으면 null). 차 저장 → 바퀴 → 편집 순서. 편집만 실패하면 차는 저장된 채 안내
+  async function keep(wheels = 'auto', edits = null) {
     const jobId = job?.jobId;
-    if (!jobId) return;
+    if (!jobId || keeping.current) return;
+    keeping.current = true;
     setHint('');
     garageJob.markSaving();
     try {
-      const saved = await saveJob(jobId);
-      if (typeof wheels === 'string' && wheels !== 'auto') { // 예전 화면은 onClick 이벤트가 들어오므로 문자열만
-        try { await saveAppearance(saved.assetId, 0, { schemaVersion: 1, paint: { primary: null }, wheels }); }
-        catch { setHint(t('garageWheelSaveFailed')); }
-      }
+      // 예전 화면은 onClick 이벤트가 들어오므로 바퀴는 문자열만
+      const result = await resultSave.save(jobId, { wheels: typeof wheels === 'string' ? wheels : 'auto', edits });
+      const saved = result.saved;
+      if (result.wheelFailed) setHint(t('garageWheelSaveFailed'));
+      if (result.edits === 'failed') setHint(t('garageEditSaveFailed'));
       garageJob.markSaved(saved.chargedCoins > 0 ? t('garageSavedPaid', { cost: formatNumber(saved.chargedCoins) }) : t('garageSavedFree'));
       engine?.coinsChanged?.(saved.coinBalance);
       void npcOnboarding.refresh();
@@ -323,7 +351,7 @@ export default function GaragePanel({ engine }) {
       setTab('mine');
     } catch (e) {
       garageJob.saveFailed(e?.code === 'INSUFFICIENT_COIN' ? t('garageInsufficientCoin') : t('garageSaveFailed'));
-    }
+    } finally { keeping.current = false; }
   }
 
   const artifact = job?.artifact;
@@ -472,7 +500,7 @@ export default function GaragePanel({ engine }) {
                 onDrawn={drawnFromAi && (() => { reset(); drawnFromAi(); })} />
             )}
             {jobOn && flow && (phase === 'ready' || phase === 'saving' || phase === 'saved') && artifact?.previewUrl && (
-              <AiResult job={job} localOriginal={lastAiUrl} phase={phase} note={note} onRemake={reset} onSave={keep} />
+              <AiResult job={job} localOriginal={lastAiUrl} phase={phase} note={note} onRemake={reset} onSave={keep} edit={resultEdit} />
             )}
 
             {jobOn && !flow && (phase === 'uploading' || phase === 'working') && (

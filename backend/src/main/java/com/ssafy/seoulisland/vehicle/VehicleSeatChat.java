@@ -35,6 +35,20 @@ public class VehicleSeatChat {
     public Map<String,Object> interpret(UUID player, UUID asset, JsonNode body) {
         if (!enabled) throw ApiV1Exception.of(ErrorCode.NOT_OWNER);
         seats.readSeat(player, asset); // A's ownership, lifecycle, mode and account gate, including duplicate requests.
+        return interpret(player, asset, body, () -> seats.editCapability(player, asset));
+    }
+
+    /**
+     * 저장 전 생성 결과(작업)의 채팅 해석 (1116 기능 2). 게이트는 {@link VehicleResultDraft} 가 하고,
+     * 응답의 vehicleAssetId 자리에는 작업 id 를 돌려준다 (해석 대상 id). 같은 회원 한도 · 재전송 캐시를 같이 쓴다.
+     */
+    public Map<String,Object> interpretDraft(UUID player, UUID job, JsonNode body, VehicleResultDraft drafts) {
+        if (!enabled) throw ApiV1Exception.of(ErrorCode.NOT_OWNER);
+        var capability = drafts.capability(player, job);
+        return interpret(player, job, body, () -> capability);
+    }
+
+    private Map<String,Object> interpret(UUID player, UUID asset, JsonNode body, java.util.function.Supplier<VehicleAppearance.Capability> editCapability) {
         boolean extended=body!=null && body.has("appearance");
         if (body == null || !body.isObject() || body.size()!=(extended?5:4) || !body.has("current") || !body.has("selected")
                 || !body.path("text").isString() || !body.path("requestId").isString()) throw VehicleSeatCommand.invalid();
@@ -45,7 +59,7 @@ public class VehicleSeatChat {
         VehicleAppearance.Appearance draft=null;
         if(extended) {
             if(!seats.appearanceEnabled()) throw VehicleVisual.unsupported("외형 채팅이 비활성화되어 있습니다.");
-            capability=seats.editCapability(player,asset);
+            capability=editCapability.get();
             draft=VehicleAppearance.parseWrite(body.get("appearance"),json);
             VehicleVisual.requireSupported(draft.visual(),capability.visual());
         }
