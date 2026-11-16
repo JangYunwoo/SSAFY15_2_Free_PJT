@@ -17,12 +17,16 @@ export class AgentConversationClient {
     Object.assign(this, { call, emit, id, account, notify, notice, setTimer }); this.epoch = 0; this.state = null; this.announced = new Set();
   }
   update(value) { this.state = value; this.emit(value); }
-  /** A private line in my chat log, spoken as the agent. The same notice is never posted twice in one conversation. */
-  announce(text) {
+  /**
+   * A private line in my chat log, spoken as the agent. A status notice (polling, keepalive) is never posted twice in one
+   * conversation; the answer to something I just did (again: a failed message or cancel) is posted every time, or a repeat
+   * of the same failure would look like no answer at all.
+   */
+  announce(text, { again = false } = {}) {
     const s=this.state;
     if(!text || !s?.sessionId)return;
     const key=`${s.sessionId}\n${text}`;
-    if(this.announced.has(key))return;
+    if(this.announced.has(key) && !again)return;
     this.announced.add(key);this.notice({ name: s.name, text, playerId: s.playerId, sessionId: s.sessionId });
   }
   announceStatus(s=this.state) {
@@ -87,6 +91,9 @@ export class AgentConversationClient {
     } catch(e) {
       // A failed optional lookup must not take down the healthy public-chat WebSocket.
       if(owner===this.account() && token===this.epoch && (e.status===0 || e.status===404 || e.status>=500)) return false;
+      // Calling a busy resident by name: it says so in the chat in its own name, as a double-click does (the toast stays too).
+      if(owner===this.account() && token===this.epoch && e.code==='AGENT_BUSY')
+        this.notice({ name: e.details?.name || i18n.t('agentChatFallbackName'), text: e.message, playerId: e.details?.playerId ?? null, sessionId: null });
       throw e;
     } finally { if(this.addressing===lookup)this.addressing=null; }
   }
@@ -134,7 +141,7 @@ export class AgentConversationClient {
       if (e.code==='REQUEST_PENDING') return true; // the same words are already being answered
       const current=this.state;
       this.update({ ...current, awaiting:this.awaitingWithout(requestId,current), error: e.message, retryText: e.code==='REQUEST_EXPIRED'?null:text });
-      this.announce(e.message);
+      this.announce(e.message,{again:true});
       return false;
     }
   }
@@ -187,7 +194,7 @@ export class AgentConversationClient {
       const result=await this.call('POST',`/agent-conversations/interactions/${id}/cancel`,{});
       if(token===this.epoch && owner===this.account() && this.state?.interaction?.id===id && result.targetId===s.playerId && Number(result.revision??0)>=Number(this.state.interaction.revision??0))
         this.update({...this.state,interaction:result,interactionError:null});
-    } catch(e){if(token===this.epoch && owner===this.account() && this.state?.interaction?.id===id){this.update({...this.state,interactionError:e.message});this.announce(e.message);}}
+    } catch(e){if(token===this.epoch && owner===this.account() && this.state?.interaction?.id===id){this.update({...this.state,interactionError:e.message});this.announce(e.message,{again:true});}}
     finally{if(this.cancellingInteraction===id)this.cancellingInteraction=null;}
   }
 }

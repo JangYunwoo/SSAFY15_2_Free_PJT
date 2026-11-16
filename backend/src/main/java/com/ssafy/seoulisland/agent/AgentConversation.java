@@ -98,6 +98,12 @@ public class AgentConversation {
     public record Turn(UUID sessionId, UUID requestId, String text) {}
     public record Close(UUID sessionId) {}
     private ApiProblem fail(int status,String code,String message) { return new ApiProblem(status,code,message); }
+    /** The busy resident's id and name travel with the error, so a name call can say it in the chat in that resident's voice. */
+    private ApiProblem busy(ConversationResident agent,String message) {
+        Map<String,Object> details=new LinkedHashMap<>();details.put("playerId",agent.playerId().toString());
+        if(agent.name()!=null)details.put("name",agent.name());
+        return new ApiProblem(409,"AGENT_BUSY",message,details);
+    }
     private List<ConversationResident> agents(List<ConversationResident> all) {
         Set<UUID> ids=accounts.agentIdsAmong(all.stream().map(ConversationResident::playerId).toList());
         return all.stream().filter(r -> ids.contains(r.playerId())).toList();
@@ -190,14 +196,14 @@ public class AgentConversation {
         if (request==null) throw fail(400,"INVALID_REQUEST","대상을 선택해 주세요.");
         var pair=validate(me,request.targetId());
         UUID invitedBy=holds.holder(request.targetId());
-        if(invitedBy!=null && !invitedBy.equals(me))throw fail(409,"AGENT_BUSY","지금 63빌딩 경기에 가는 중이에요.");
+        if(invitedBy!=null && !invitedBy.equals(me))throw busy(pair[1],"지금 63빌딩 경기에 가는 중이에요.");
         Session previous;Map<String,Object> result;
         synchronized(this) {
             expire();
             boolean occupied=sessions.entrySet().stream().anyMatch(e -> !e.getKey().equals(me) && e.getValue().agent.equals(request.targetId())
                     && pair[1].connection().equals(e.getValue().agentConnection)
                     && island.conversationResidents().stream().anyMatch(r -> r.playerId().equals(e.getKey()) && r.connection().equals(e.getValue().userConnection)));
-            if(occupied)throw fail(409,"AGENT_BUSY","지금 다른 사람이랑 얘기 중이에요.");
+            if(occupied)throw busy(pair[1],"지금 다른 사람이랑 얘기 중이에요.");
             Session existing=sessions.get(me);
             if(existing!=null && existing.place.equals(pair[0].place()) && existing.agent.equals(request.targetId()) && existing.userConnection.equals(pair[0].connection()) && existing.agentConnection.equals(pair[1].connection())){
                 existing.touched=System.currentTimeMillis();
