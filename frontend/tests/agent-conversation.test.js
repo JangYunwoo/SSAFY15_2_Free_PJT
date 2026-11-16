@@ -6,6 +6,41 @@ import { i18n } from '../src/i18n.js';
 const tick=()=>new Promise(r=>setImmediate(r));
 const deferred=()=>{let resolve,reject;const promise=new Promise((r,j)=>{resolve=r;reject=j;});return {promise,resolve,reject};};
 
+test('calling another given name routes before sending to the current partner and drops late replies',async()=>{
+  const f=fixture();f.client.update({sessionId:'old',playerId:'a',name:'신예지',lines:[],awaiting:['old-request']});
+  const pending=f.client.send('은혜야');await tick();
+  assert.equal(f.requests[0].path,'/agent-conversations/address');
+  f.requests[0].resolve({handled:true,sessionId:'new',playerId:'b',name:'김은혜'});await tick();
+  assert.equal(f.requests[1].body.sessionId,'new');assert.equal(f.requests[1].body.text,'은혜야');
+  assert.equal(f.client.observe({replyTo:'old-request',text:'네, 저도 그렇게 생각해요.'}),false);
+  f.requests[1].resolve({sessionId:'new',reply:'네!'});assert.equal(await pending,true);assert.equal(f.client.state.name,'김은혜');
+});
+test('an absent vocative clears the selected partner without sending that partner a turn',async()=>{
+  const f=fixture();f.client.update({sessionId:'old',playerId:'a',name:'신예지',lines:[]});
+  const pending=f.client.send('은혜야');await tick();f.requests[0].resolve({handled:true,ended:true});
+  assert.equal(await pending,true);assert.equal(f.client.state,null);assert.equal(f.requests.length,1);assert.deepEqual(f.notices,[]);
+});
+test('a bare known given name followed by a question also routes to that identity',async()=>{
+  const f=fixture();f.client.update({sessionId:'old',playerId:'a',name:'신예지',addressNames:['신예지','예지','김은혜','은혜'],lines:[]});
+  const pending=f.client.send('은혜 밥먹었어?');await tick();assert.equal(f.requests[0].path,'/agent-conversations/address');
+  f.requests[0].resolve({handled:true,sessionId:'new',playerId:'b',name:'김은혜'});await tick();
+  f.requests[1].resolve({sessionId:'new',reply:'먹었어요!'});assert.equal(await pending,true);assert.equal(f.client.state.playerId,'b');
+});
+test('silent answers immediately clear awaiting state and schedule no fake response',async()=>{
+  const f=fixture();f.client.update({sessionId:'s',playerId:'a',name:'신예지',lines:[]});
+  const pending=f.client.send('모르는 긴 문장입니다');f.requests[0].resolve({sessionId:'s',reply:'',silent:true});
+  assert.equal(await pending,true);assert.deepEqual(f.client.state.awaiting,[]);assert.equal(f.client.state.lines.length,1);assert.deepEqual(f.timers,[]);assert.deepEqual(f.notices,[]);
+});
+test('failed name resolution never sends the new name to the old partner and requests follow release',async()=>{
+  for(const status of [0,404,503,403]){
+    const f=fixture();f.client.update({sessionId:'old',playerId:'a',name:'신예지',lines:[]});
+    const pending=f.client.send('은혜야 밥먹었어?');await tick();
+    f.requests[0].reject(Object.assign(new Error('lookup failed'),{status}));assert.equal(await pending,false);
+    assert.equal(f.client.state,null);assert.ok(!f.requests.some(r=>r.path.endsWith('/turn')));
+    assert.equal(f.requests.at(-1).path,'/agent-conversations/close');assert.equal(f.requests.at(-1).body.release,true);assert.deepEqual(f.notices,[]);
+  }
+});
+
 test('consecutive messages are sent at once in order; replies join the transcript when broadcast',async()=>{
   const f=fixture();f.client.update({sessionId:'s',playerId:'a',name:'A',lines:[]});
   const first=f.client.send('내 이름은 다영이야'),second=f.client.send('내 이름 뭐야?');

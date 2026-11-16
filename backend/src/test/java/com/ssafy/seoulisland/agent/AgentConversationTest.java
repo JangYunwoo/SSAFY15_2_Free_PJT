@@ -14,6 +14,45 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import tools.jackson.databind.json.JsonMapper;
 
 class AgentConversationTest {
+    @Test void presentationDialogueAnswersMealAndUnknownWordsNeverReachTheModel(){
+        service.demoDialogue(new AgentDemoDialogue(true));UUID session=open(u,a);
+        var meal=service.turn(u,new AgentConversation.Turn(session,UUID.randomUUID(),"밥먹었어?"));
+        assertThat(meal).containsEntry("by","demo-template").containsEntry("intent","MEAL");
+        assertThat(meal.get("reply").toString()).doesNotContain("같이 가요","무슨 얘기");
+        var unknown=service.turn(u,new AgentConversation.Turn(session,UUID.randomUUID(),"양자역학 설명해 줘"));
+        assertThat(unknown).containsEntry("silent",true).containsEntry("reply","");
+        verifyNoInteractions(model);verify(island,times(1)).conversationSay(any(),any(),any(),eq(true),any(),any());
+    }
+    @Test void givenNameSwitchesTheSelectedAgentAndAnAbsentNameReleasesTheEarlierFollow(){
+        var interactions=enabledInteractions();service.demoDialogue(new AgentDemoDialogue(true));
+        present.set(List.of(resident(u,"다영","world",0,"u1"),resident(a,"신예지","world",2,"a1"),resident(b,"김은혜","world",3,"b1")));
+        assertThat(service.address(u,new AgentConversation.Address("예지야"))).containsEntry("playerId",a);
+        assertThat(service.address(u,new AgentConversation.Address("은혜야"))).containsEntry("playerId",b);
+        assertThat(service.partnerOf(u)).isEqualTo(b);verify(interactions).cancelOthers(u,b);
+        assertThat(service.address(u,new AgentConversation.Address("민수야"))).containsEntry("handled",true).containsEntry("ended",true);
+        assertThat(service.partnerOf(u)).isNull();verify(interactions).cancelOpen(u,b);
+        verify(island,never()).conversationSay(any(),any(),any(),eq(true),any(),any());
+    }
+    @Test void presentationOpenStartsFollowWithoutASecondConfirmation(){
+        var interactions=enabledInteractions();service.demoDialogue(new AgentDemoDialogue(true));open(u,a);
+        verify(interactions).propose(eq(u),eq(a),any(),any(),any(),any(),isNull(),any());
+        verify(interactions,never()).pause(any(),any(),any(),any(),any(),any());
+    }
+    @Test void anUntargetedRecruitmentSelectsOnlyOneResidentAndStartsTheirConversation(){
+        service.demoDialogue(new AgentDemoDialogue(true));
+        assertThat(service.address(u,new AgentConversation.Address("카지노 할 사람!"))).containsEntry("handled",true).containsEntry("playerId",a);
+        assertThat(service.partnerOf(u)).isEqualTo(a);
+        assertThat(service.address(v,new AgentConversation.Address("낚시할 사람!"))).containsEntry("handled",true).containsEntry("playerId",b);
+    }
+    @Test void presentationNegationAndReportedInvitationsNeverExecuteACompanionAction(){
+        var interactions=enabledInteractions();service.demoDialogue(new AgentDemoDialogue(true));UUID session=open(u,a);clearInvocations(interactions);
+        for(String text:List.of("같이 낚시하자고 했어","같이 낚시 안 할래","같이 게임하지 마","같이 가자고 했어")){
+            assertThat(service.turn(u,new AgentConversation.Turn(session,UUID.randomUUID(),text))).as(text).containsEntry("silent",true).containsEntry("reply","");
+        }
+        verify(interactions,never()).propose(any(),any(),any(),any(),any(),any(),any(),any());
+        verify(interactions,never()).proposeVehicle(any(),any(),any(),any(),any(),any(),any(),anyString(),any());
+        verifyNoInteractions(model);
+    }
     final UUID u=UUID.randomUUID(),v=UUID.randomUUID(),a=UUID.randomUUID(),b=UUID.randomUUID();
     final Island island=mock(Island.class);
     final AgentAccounts accounts=mock(AgentAccounts.class);
