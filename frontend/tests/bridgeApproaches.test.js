@@ -5,7 +5,7 @@ import { bridgeConnections, bridgeTapers, roundBridgeJunctions, BRIDGE_APPROACH_
 import BASELINE from './fixtures/bridge-approach-baseline.json' with {type:'json'};
 import { smoothRoads, trimTEnds, bakeRoads } from '../src/game/roadNetwork.js';
 import { SeoulMap, LANDMARKS, NX, NZ, HX, HZ } from '../src/game/seoulMap.js';
-import { groundMasks, visibleTerrain } from '../src/game/terrainSurface.js';
+import { groundMasks, surfacePassable, visibleTerrain } from '../src/game/terrainSurface.js';
 import { roadBridges } from '../src/game/roadBridges.js';
 import { footBridges } from '../src/game/footBridges.js';
 import R from '../src/data/roads.json' with {type:'json'};
@@ -53,6 +53,14 @@ test('every stream bridge and pedestrian bridge still reaches walkable banks',()
   assert.equal(small.length,15);assert.equal(foot.length,6); // 송파 하천 보행교 추가. 아래에서 여섯 다리의 양 끝 연결을 모두 검사한다.
   for(const b of small)for(const i of b.deck){const p=b.pts[i];assert(visibleTerrain(map,land,stream,p.x,p.z)||map.roadClass[map.i(...map.t(p.x,p.z))]);}
   for(const b of foot)for(const [x,z,s]of[[b.ax,b.az,-1],[b.bx,b.bz,1]])assert([.25,.5,.75,1,1.5].some(d=>visibleTerrain(map,land,stream,x+b.ux*s*d,z+b.uz*s*d)),'footbridge bank connection');
+});
+test('63빌딩 앞 작은 다리의 보이는 곡선 상판은 이동 판정도 따른다',()=>{
+  const map=new SeoulMap(),{land,stream}=groundMasks(map),bridges=roadBridges(map,smoothRoads(R.roads),land,stream);
+  // 올림픽대로가 63빌딩 앞 지천을 넘는 구간. 기존 타일 판정만 쓰면 상판 안쪽에서도 막혔다.
+  const point={x:-28.24905939156238,z:78.9956559307779};
+  assert(bridges.deckAt(point.x,point.z),'test point stays on the rendered bridge deck');
+  assert(!surfacePassable(map,land,stream,point.x,point.z,.3,true),'tile-only surface keeps the regression visible');
+  assert(surfacePassable(map,land,stream,point.x,point.z,.3,true,[],bridges.deckAt),'rendered road bridge deck is passable');
 });
 test('new curved shoulders do not intrude into landmark or shop lots',()=>{
   for(const t of bridgeTapers(trimTEnds(smoothRoads(R.roads))).filter(t=>t.halfWidths))for(let i=1;i<t.curve.length;i++){
