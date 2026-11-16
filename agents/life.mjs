@@ -927,7 +927,7 @@ export class Life {
         return await this.walkAndWait(target, why, { ...opts, drive: false });
       } finally { w.tripPhase = null; }
     }
-    if (plan.mode === 'car') this.log(`연습차 타고 → ${why}`);
+    if (plan.mode === 'car') this.log(`${w.ownCar?.() ? '내 차' : '연습차'} 타고 → ${why}`);
     return this.walkAndWait(target, why, { ...opts, drive: plan.mode === 'car' });
   }
 
