@@ -40,6 +40,8 @@ import { FP_CURVE, FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstP
 import { ui, toast, mailPopup, questCompleted } from './ui.js';
 import { AgentConversationClient } from './agentConversation.js';
 import { CompanionDemo, loadDemoFeatures } from './companionDemo.js';
+import { CompanionGames } from './companionGames.js';
+import { companionCard, CompanionFigure } from './companionGameView.js';
 import { createNpcSayQueue, npcReadMs } from './npcSayQueue.js';
 import { randomId } from '../lib/secureCrypto.js';
 import { focusGame, isTextEntry, leaveDialogOnMove, reclaimHudInput } from './inputFocus.js';
@@ -1340,8 +1342,24 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const companion = new CompanionDemo();
   const refreshDemoFeatures = () => loadDemoFeatures(call).then(f => companion.setEnabled(f.companion));
   void refreshDemoFeatures();
+  // 시연 2단계: 게임에 같이 들어와 한 판 (가상 참가자 · 장면 안 주민 모습 · 결과 한 줄)
+  const companionLook = (c) => c?.look || (c?.kind === 'agent' ? others.list.get(c.publicId)?.look : llmNpcs.get(c?.code)?.npc?.av?.look) || null;
+  const companionGames = new CompanionGames({
+    companion, card: companionCard(), toast: (text) => toast(text),
+    figure: (m, look) => (m?.meta?.id === 'battleroyale' ? null : new CompanionFigure(m, look)), // 배틀은 첫 봇이 그 주민 (기존 같이 배틀)
+    look: companionLook,
+  });
+  companion.onDisable(() => companionGames.stop(false));
+  const companionActivity = () => mode === 'racing' ? 'racing' : mode === 'constructionTeam' ? 'coopbuild' : String(mode).startsWith('construction') ? 'construction' : ui.get().casino ? 'casino' : null;
   const demoTimers = [
     setInterval(() => void refreshDemoFeatures(), 60000),
+    // 레이싱 센터 · 건설 · 카지노: 장면을 엔진이 그리지 않으므로 1초마다 카드만 진행 (들어가고 나오는 것도 여기서 봄)
+    setInterval(() => {
+      const kind = companion.enabled ? companionActivity() : null, active = companionGames.active;
+      if (kind && (!active || active.id !== kind)) companionGames.enterOther(kind);
+      else if (!kind && active && !active.mini) companionGames.stop();
+      else if (kind) companionGames.tick(1, 0, 'play');
+    }, 1000),
     // 게임 · 건설 화면에서는 채팅(대화 확인)이 접혀 있다 → 그동안도 대화 · 동행이 살아 있다고 알린다 (나오면 같은 주민이 따라옴)
     setInterval(() => { if (companion.enabled && agentConversation.state?.sessionId && !['world','interior'].includes(mode) && net.online) void agentConversation.keepalive(); }, 2000),
   ];
@@ -1601,7 +1619,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       player.visible = true;
       if (prev === 'title' || prev === 'make') preloadIsland(); // 늦게 붙은 GLB 를 들어가는 어두운 화면 동안 미리 올림
     }
-    if (m === 'mini') { ui.set({ mini: { title: '', hint: '', hearts: 0, maxHearts: 0, timer: 100, score: 0, combo: '', showTimer: false } }); mini.setPlayer(S.look); mini.start(); }
+    if (m === 'mini') { ui.set({ mini: { title: '', hint: '', hearts: 0, maxHearts: 0, timer: 100, score: 0, combo: '', showTimer: false } }); mini.setPlayer(S.look); mini.start(); companionGames.enterMini(mini); }
+    if (prev === 'mini' && m !== 'mini') companionGames.stop();
     if (m !== 'mini') { const o = document.getElementById('miniOverlay'); if (o) o.innerHTML = ''; }
     if (prev === 'mini' && m !== 'mini') mini?.leave?.();
     syncBgm();
@@ -3282,6 +3301,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     const ranking = settlement || r.taste ? null : await save.ranking(id);
     setTimeout(() => {
       if (owner !== save.owner || mode !== 'mini') return;
+      rows = companionGames.resultRows(id, score, rows); // 같이 한 주민 결과 한 줄 (보상 · 기록과 별개)
       ui.set({ result: { id, title, rows, score, coins, best: r.best, isBest: r.isBest && score > 0, myRank: r.myRank ?? ranking?.me?.rank ?? null, ranking: ranking?.list ?? null, online: !!ranking, settlement, taste: !!r.taste, tasteMessage: null } });
       if (coins > 0) sfx.coin();
     }, 700);
@@ -4343,9 +4363,18 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
           : '엘리베이터로 내 텃밭 층에 가서 다 자란 작물을 수확하세요' };
   };
   function enterMinigame(it) {
-    if (it.game === 'battleroyale') { openBattlePage(); return; }
+    if (it.game === 'battleroyale') { if (!battleWithCompanion()) openBattlePage(); return; }
     miniEntry = it; mini = getGame(it.game);
     transition(() => setMode('mini'));
+  }
+  // 시연: 동행 주민이 있으면 배틀은 섬 안 연습 경기로 (첫 봇 = 그 주민 · 이름 그대로, 기존 "주민과 같이 배틀" 경로). 끝나면 섬으로 돌아와 같은 주민이 따라옴
+  function battleWithCompanion() {
+    const c = companion.current();
+    if (!c || mode !== 'world') return false;
+    miniEntry = { ret: [player.position.x, player.position.z], game: 'battleroyale', companion: { name: c.name, onEvent: () => Promise.resolve(null) } };
+    mini = getGame('battleroyale');
+    transition(() => setMode('mini'));
+    return true;
   }
   // 길 안내 종류 → 목적지 (지금 자리 기준 · 바로 알 수 있는 것만). 편지 [길 안내] 단추가 쓴다
   function mainStoryJobTarget(kind) {
@@ -5310,6 +5339,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       else renderer.render(interior.scene, interior.camera);
     } else if (mode === 'mini') {
       mini.update(dt, t, keys);
+      companionGames.tick(dt, t, mini.state);
       tickClock(dt);
       dayNight.applyMini(mini, gameMinutes / 60);
       renderMinigameScene(renderer,mini);
@@ -6185,7 +6215,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (car.driving || taxi.riding || trainRide || tour) { toast('탑승을 마친 다음 시작해 주세요'); return; }
       closeDialog(); stopNavigation(); keys.clear(); coop.release();
       ui.set({ bag: null, questLog: null, garage: null, phone: null, photo: null });
-      openBattlePage();
+      if (!battleWithCompanion()) openBattlePage();
     },
     // 📱 폰: app = null(홈 화면) | 'car' | 'settings' | 'friends' | 'mail' — 다른 창을 여는 앱은 폰을 닫고 그 창을 엶
     openPhone(app = null, extra = {}) {

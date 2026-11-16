@@ -80,8 +80,25 @@ public class AgentGameSkill {
         return p;
     }
 
+    /** 시연(R04): 모든 에이전트 같은 중간 실력. 쌓인 실력 기록은 지우지 않고 쓰지만 않는다 (끄면 다시 각자 실력) */
+    static final double DEMO_MEDIUM_LEVEL = 0.5;
+    private com.ssafy.seoulisland.demo.CompanionDemo demo = com.ssafy.seoulisland.demo.CompanionDemo.of(false);
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void demo(com.ssafy.seoulisland.demo.CompanionDemo value) {
+        if (value != null) {
+            demo = value;
+        }
+    }
+
     /** FPS 워커에 넘길 이 에이전트의 배틀 능력 + 표시용 구간 · 레벨 */
     public Map<String, Object> battleProfile(UUID player) {
+        if (demo.enabled()) {
+            Map<String, Object> p = battleParams(DEMO_MEDIUM_LEVEL);
+            p.put("tier", "intermediate");
+            p.put("level", DEMO_MEDIUM_LEVEL);
+            return p;
+        }
         Skill s = skill(player, "battle");
         Map<String, Object> p = battleParams(s.level());
         p.put("tier", s.tier());
