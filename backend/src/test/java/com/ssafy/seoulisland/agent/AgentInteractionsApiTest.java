@@ -102,6 +102,8 @@ class AgentInteractionsApiTest {
         var other=post(v,"/api/v1/agent-conversations/session",Map.of("targetId",a.id()));
         assertThat(other.status()).isEqualTo(409);assertThat(other.body()).containsEntry("code","AGENT_BUSY");
         assertThat(other.body().get("message").toString()).contains("다른 사람이랑 얘기 중");
+        // A name call has no name of its own to say this with: the busy resident's id and name come with the error.
+        assertThat((Map<String,Object>)other.body().get("details")).containsEntry("playerId",a.id().toString()).containsEntry("name",resident(a,2,0).name());
         assertThat(post(v,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",old)).status()).isEqualTo(409);
         assertThat(get(u,"/api/v1/agent-conversations/interactions/"+id).body()).containsEntry("state","ACTIVE");
         post(u,"/api/v1/agent-conversations/close",Map.of("sessionId",old));report(a,id,"STOP",1);

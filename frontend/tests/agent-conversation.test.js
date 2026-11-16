@@ -355,3 +355,29 @@ test('a resident already talking with someone else says so in the chat',async()=
   const other=fixture(),failed=other.client.open('a','세연');await tick();other.requests[0].reject(new Error('offline'));await failed;
   assert.deepEqual(other.notices,[],'other failures stay a toast only');
 });
+
+test('calling a busy resident by name says so in the chat in its own name, and the typed words are not sent anywhere',async()=>{
+  const f=fixture(),publicLines=[],called=f.client.say('세연아 안녕',t=>publicLines.push(t));await tick();
+  f.requests[0].reject(Object.assign(new Error('지금 다른 사람이랑 얘기 중이에요.'),{status:409,code:'AGENT_BUSY',details:{playerId:'b',name:'세연'}}));
+  await assert.rejects(called,/다른 사람이랑 얘기 중/,'the caller still shows its toast and keeps the draft');
+  assert.deepEqual(f.notices.map(n=>[n.name,n.text,n.playerId]),[['세연','지금 다른 사람이랑 얘기 중이에요.','b']]);
+  assert.deepEqual(publicLines,[]);assert.equal(f.client.state,null);
+  assert.equal(f.requests.filter(r=>r.path.endsWith('/turn')).length,0);
+  const unnamed=f.client.say('세연아 안녕',()=>{});await tick();
+  f.requests.at(-1).reject(Object.assign(new Error('지금 63빌딩 경기에 가는 중이에요.'),{status:409,code:'AGENT_BUSY'}));
+  await assert.rejects(unnamed);assert.equal(f.notices.at(-1).name,i18n.t('agentChatFallbackName'));
+  const denied=f.client.say('세연아 안녕',()=>{});await tick();
+  f.requests.at(-1).reject(Object.assign(new Error('대화할 AI 한 명을 선택해 주세요.'),{status:409,code:'AMBIGUOUS_AGENT'}));
+  await assert.rejects(denied);assert.equal(f.notices.length,2,'other refusals stay a toast only');
+});
+
+test('the same failure for my messages is posted every time, while a repeated status notice is posted once',async()=>{
+  const f=fixture(),o=f.client.open('a','신일');await tick();f.requests[0].resolve({sessionId:'s',playerId:'a',name:'신일'});await o;
+  for(const text of ['안녕','안녕?']){
+    const sent=f.client.send(text);f.requests.at(-1).reject(Object.assign(new Error('지금은 대답할 수 없어요.'),{code:'RELAY_OFFLINE'}));assert.equal(await sent,false);
+  }
+  const retry=f.client.send(f.client.state.retryText);f.requests.at(-1).reject(Object.assign(new Error('지금은 대답할 수 없어요.'),{code:'RELAY_OFFLINE'}));await retry;
+  assert.deepEqual(f.notices.map(n=>n.text),Array(3).fill('지금은 대답할 수 없어요.'));
+  for(let i=0;i<2;i++){const k=f.client.keepalive();f.requests.at(-1).reject(new Error('연결을 확인하고 있어요.'));await k;}
+  assert.equal(f.notices.filter(n=>n.text==='연결을 확인하고 있어요.').length,1);
+});
