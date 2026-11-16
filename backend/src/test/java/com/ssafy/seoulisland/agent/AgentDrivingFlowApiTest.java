@@ -71,7 +71,7 @@ class AgentDrivingFlowApiTest {
     @Test void showroomRequiresLicenseAndLocationAndCreatesOneSelectedCar(){
         var a=actor();db.update("UPDATE players SET coin_balance=1000000 WHERE id=?",a.player);
         var me=new PlayerPrincipal(a.account,a.player,"test");
-        String code=db.queryForObject("SELECT model_code FROM vehicle_models WHERE starter=FALSE AND status='ACTIVE' AND model_code<>'racing-f1' ORDER BY sort_order LIMIT 1",String.class);
+        String code=freeModel();
         positions.put(a.player,57.5775,-87.8);
         org.assertj.core.api.Assertions.assertThatThrownBy(()->showroom.buy(me,code,"no-license")).hasMessageContaining("면허");
         db.update("INSERT INTO player_driving_licenses(player_id) VALUES (?)",a.player);
@@ -88,6 +88,27 @@ class AgentDrivingFlowApiTest {
         db.update("UPDATE owned_assets SET lifecycle_status='BURNED' WHERE id=(SELECT vehicle_asset_id FROM agent_showroom_purchases WHERE player_id=? AND model_code=?)",a.player,code);
         @SuppressWarnings("unchecked") var offers=(List<Map<String,Object>>)showroom.offers(me).get("models");
         assertThat(offers).noneMatch(m->code.equals(m.get("modelCode")));
+    }
+    /** 아직 아무도 안 산 매장 차 (차 한 종류는 에이전트 한 명만 — 다른 테스트가 산 차를 피한다) */
+    private String freeModel(){
+        return db.queryForObject("SELECT model_code FROM vehicle_models WHERE starter=FALSE AND status='ACTIVE' AND model_code<>'racing-f1' AND model_code NOT IN (SELECT model_code FROM player_vehicle_models) ORDER BY sort_order LIMIT 1",String.class);
+    }
+    @Test void oneShowroomCarBelongsToOneAgent(){
+        var a=actor();var b=actor();
+        for(var x:List.of(a,b)){db.update("UPDATE players SET coin_balance=1000000 WHERE id=?",x.player);db.update("INSERT INTO player_driving_licenses(player_id) VALUES (?)",x.player);positions.put(x.player,57.5775,-87.8);}
+        var meA=new PlayerPrincipal(a.account,a.player,"test");var meB=new PlayerPrincipal(b.account,b.player,"test");
+        String code=freeModel();
+        @SuppressWarnings("unchecked") var before=(List<Map<String,Object>>)showroom.offers(meB).get("models");
+        assertThat(before).anyMatch(m->code.equals(m.get("modelCode")));
+        showroom.buy(meA,code,"exclusive-a");
+        // 다른 에이전트 목록에서 빠지고, 직접 사려 해도 막힌다 (돈은 그대로)
+        @SuppressWarnings("unchecked") var after=(List<Map<String,Object>>)showroom.offers(meB).get("models");
+        assertThat(after).noneMatch(m->code.equals(m.get("modelCode"))).isNotEmpty();
+        long coins=db.queryForObject("SELECT coin_balance FROM players WHERE id=?",Long.class,b.player);
+        org.assertj.core.api.Assertions.assertThatThrownBy(()->showroom.buy(meB,code,"exclusive-b")).hasMessageContaining("다른 주민");
+        assertThat(db.queryForObject("SELECT coin_balance FROM players WHERE id=?",Long.class,b.player)).isEqualTo(coins);
+        // 산 사람은 같은 차를 다시 받아도 된다 (재시도 · 이미 산 차)
+        assertThat(showroom.buy(meA,code,"exclusive-a").status()).isIn(200,201);
     }
     @Test void failedExamTrainsTheMissedSkillOnceAndPersistsRetryDelay(){
         var a=actor();positions.put(a.player,47.5,-98.1);
