@@ -285,6 +285,7 @@ class Agent {
       record: (type, payload, participants) => this.events.emit(type, { payload, participants, place: this.wander?.place ?? null }),
       send: (msg) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)); } });
     this.chat = new Chat({ card, agentNames, dialogues, plans: this.plans, api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m),
+      demoMode: dialogues?.templateMode ?? false,
       limits: config.chat ?? {},
       // 관리자 설명 화면에는 원문 대신 침묵한 이유만 (LLM_UNAVAILABLE · TAKEN · BLOCKED …)
       report: (reason) => this.events.emit('chat.silent', { payload: { reason: String(reason).slice(0, 40) }, place: this.wander?.place ?? null }),
@@ -297,8 +298,13 @@ class Agent {
     dialogues?.register(this.who, {
       card,
       api: (method, path, body) => this.http(method, path, body),
-      available: () => this.online && !this.away && !this.life.busy && this.ws?.readyState === WebSocket.OPEN
-        && this.chat.onlyAgentsAround(),
+      available: () => this.online && !this.stopped && !this.away && !this.paused && !this.leaseLost && this.lease.usable()
+        && Date.now()>=(this.conversationCallUntil??0) && !this.interactions?.activePlan && !this.interactions?.blockedInteraction
+        && this.ws?.readyState === WebSocket.OPEN && (dialogues?.templateMode
+          ? this.wander.place==='world' && [...(this.social?.others?.values()??[])].some(p=>p.pl==='world' && !this.agentNames.has(p.name) && Math.hypot(p.x-this.wander.x,p.z-this.wander.z)<=60)
+          : !this.life.busy && this.chat.onlyAgentsAround()),
+      position: () => ({x:this.wander.x,z:this.wander.z,place:this.wander.place}),
+      activity: () => this.tracker?.current?.activity ?? null,
       send: (text) => {
         if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'chat', text }));
         this.chat.sentToday++;
@@ -1107,7 +1113,7 @@ async function main() {
   console.log(islandSocketSettings().notice);
   const grid = WalkGrid.load(join(HERE, 'data', 'walkgrid.json'));
   const news = new NewsBoard();
-  const dialogues = new Dialogues({ log: (message) => log('대화', message), news });
+  const dialogues = new Dialogues({ log: (message) => log('대화', message), news, templateMode: process.env.APP_AGENTS_DEMO_DIALOGUE_ENABLED!=='false' });
   const meetups = new Meetups({ log: (message) => log('같이놀기', message), clubs: clubsOf(cards) });
   const rides = new Rides({ log: (message) => log('동승', message) });
   const agents = [];
