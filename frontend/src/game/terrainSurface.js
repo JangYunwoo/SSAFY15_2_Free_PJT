@@ -157,10 +157,13 @@ export function walkableSurface(map, land, stream, x, z) {
 // 걷기·운전 땅 판정 (World.passable 이 충돌체 검사 앞에 그대로 씀 · 테스트도 같은 규칙)
 //  vehicle 이면 강변도로(자동차 전용)도 지나감. World 는 섬을 다 지은 뒤 사람도 vehicle 로 넘겨 강변도로를 걷게 함
 //  (false 는 섬을 짓는 동안 예전 배치를 지키는 용도). walkRects 는 부두처럼 물 위에 깐 판 (inside 가 있으면 상자 안에서도 그 모양 안만 · 세빛섬)
-export function surfacePassable(map, land, stream, x, z, rad, vehicle, walkRects = []) {
+export function surfacePassable(map, land, stream, x, z, rad, vehicle, walkRects = [], roadBridgeDeckAt = null) {
   if (walkRects.some((w) => x > w.x0 && x < w.x1 && z > w.z0 && z < w.z1 && (!w.inside || w.inside(x, z)))) return true;
   if (!vehicle && map.carOnly(x, z)) return false;
-  if (!walkableSurface(map, land, stream, x, z)) return false;
+  // 차도용 작은 다리는 곡선 상판으로 그리지만 지도 타일은 물로 남는다.
+  // 그린 상판 범위와 같은 판정을 써야 63빌딩 앞 다리 가장자리에 투명 벽이 생기지 않는다.
+  const onRoadBridgeDeck = (px, pz) => !!roadBridgeDeckAt?.(px, pz);
+  if (!onRoadBridgeDeck(x, z) && !walkableSurface(map, land, stream, x, z)) return false;
   const [tx, tz] = map.t(x, z);
   for (const [dx, dz] of [[rad, 0], [-rad, 0], [0, rad], [0, -rad]]) {
     const sx = x + dx, sz = z + dz;
@@ -168,7 +171,8 @@ export function surfacePassable(map, land, stream, x, z, rad, vehicle, walkRects
     if (!vehicle && map.carOnly(sx, sz)) return false;
     // The center is on visible ground; don't let coastline blur reject its
     // radius sample while that sample is still inside the same terrain tile.
-    if (!walkableSurface(map, land, stream, sx, sz)
+    if (!onRoadBridgeDeck(sx, sz)
+      && !walkableSurface(map, land, stream, sx, sz)
       && !smallBridgeDeck(map, sx, sz)
       && (stx !== tx || stz !== tz)) return false;
   }
