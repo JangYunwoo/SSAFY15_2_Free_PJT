@@ -44,7 +44,8 @@ import { CompanionGames } from './companionGames.js';
 import { companionCard, CompanionFigure } from './companionGameView.js';
 import { CompanionBoat } from './companionBoat.js';
 import { CreatedCarPicker } from './createdCars.js';
-import { ModelCache as CreatedCarModels, usableModel } from './remoteCars.js';
+import { CompanionCar } from './companionCar.js';
+import { ModelCache as CreatedCarModels, usableModel, RemoteCar } from './remoteCars.js';
 import { createNpcSayQueue, npcReadMs } from './npcSayQueue.js';
 import { randomId } from '../lib/secureCrypto.js';
 import { focusGame, isTextEntry, leaveDialogOnMove, reclaimHudInput } from './inputFocus.js';
@@ -935,7 +936,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     net.send({ t: 'rider.visibility', hidden });
   });
   if (world.railway) { world.railway.send = (m) => net.send(m); world.railway.online = () => net.online; } // 트램은 서버가 움직임 (못 붙었으면 이 화면 혼자)
-  const ride = new RideAlong({ net }); // 🚗 친구 차 같이 타기 (동승)
+  // 🚗 친구 차 같이 타기 (동승). 시연: "같이 타자" 라고 한 동행 AI 주민이 타러 오면 묻지 않고 태움
+  const ride = new RideAlong({ net, autoAccept: (m) => companionRiding() && m.from === companion.current()?.publicId });
   function rideHint() { return ride.riding || ride.hasRiders || undefined; }
   let rideCar = null; // 동승 중 마지막으로 본 친구 차 자리 { x, z, h } (내릴 자리 계산)
   // got: rideAlong.receive · restore · tick 의 결과. m: 받은 메시지 (ride.car 의 자리 · 카드)
@@ -1423,6 +1425,36 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     } catch (e) { console.warn('제작 차 고르기 실패', e?.code || e); } finally { carPicking = false; }
   }
   companion.onDisable(() => { for (const id of agentCars.keys()) others.useCreatedCar(id, null); agentCars.clear(); });
+  // 시연 5단계: 동행 AI 주민이 "같이 타자" 로 내 차에 타는 중인가 (기존 동승 계획이 열려 있거나 이미 내 차에 앉음)
+  function companionRiding() {
+    const c = companion.current(), it = agentConversation.state?.interaction;
+    if (c?.kind !== 'agent') return false;
+    if (others.list.get(c.publicId)?.on === net.me) return true;
+    return !!it && it.targetId === c.id && String(it.mode).startsWith('ride_') && ['PROPOSED', 'ACCEPTED', 'MEETING', 'ACTIVE', 'CANCEL_REQUESTED', 'CLEANUP_REQUIRED'].includes(it.state);
+  }
+  // 시연 5단계: "같이 타자" 없이 운전하면 동행 주민이 자기 제작 차로 뒤따라옴 (companionCar.js). 내리면 정리 → 다시 걸어서 따라옴
+  let companionCarSim = null;
+  function companionDrive(dt, t, me) {
+    const c = companion.current(), sim = companionCarSim;
+    const want = !!(me && c?.car && !companionRiding());
+    if (sim && (!want || c.version !== sim.version)) {
+      sim.car.dispose(); hideCompanion(sim.who, false); companionCarSim = null;
+      if (companion.same(sim.version) && !companionRiding()) { companion.activity('walk', 'world'); toast(`${sim.who.name} 님도 차에서 내려 다시 따라와요`); }
+    }
+    if (!want) { if (me && c && !c.car) void companionCar(); return; }
+    if (!companionCarSim) {
+      const sim2 = new CompanionCar({ car: c.car, makeCar: () => new RemoteCar(world.scene, createdCarModels),
+        makeAvatar: () => new Avatar(companionLook(c), { height: 1.7 }),
+        groundY: (x, z) => (world.levelY ? world.levelY(x, z, player.position.y) : world.groundY(x, z)) });
+      if (!sim2.ok) return;
+      companionCarSim = { car: sim2, who: c, version: c.version };
+      hideCompanion(c, true); companion.activity('car', 'world');
+      toast(`${c.name} 님이 ${c.car.name ? `'${c.car.name}'` : '만든 차'}${c.car.creator ? `(${c.car.creator} 님 작품)` : ''}를 타고 따라와요`);
+    }
+    companionCarSim.car.update(dt, t, me);
+    if (companionCarSim.car.avatar) companionCarSim.car.avatar.root.scale.setScalar(ACTOR);
+  }
+  companion.onDisable(() => companionDrive(0, 0, null));
   const companionActivity = () => mode === 'racing' ? 'racing' : mode === 'constructionTeam' ? 'coopbuild' : String(mode).startsWith('construction') ? 'construction' : ui.get().casino ? 'casino' : null;
   const demoTimers = [
     setInterval(() => void refreshDemoFeatures(), 60000),
@@ -3828,6 +3860,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     const access = movementAccess();
     let autoStep = false;
     if (!taxi.riding && companionBoatSim) companionAfloat(dt, t, null);
+    if (!car.driving && companionCarSim) companionDrive(dt, t, null);
     if (taxi.riding) {
       const still = dialog || ui.get().tutorialDialogOpen || seaFishing.active; // 배낚시 중에는 배를 조종하지 않음 (A/D 는 낚싯대 방향)
       if (boatGuide?.automatic && (stick || (!still && keys.has('Space')))) boatAutoManual();
@@ -3863,6 +3896,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       const fly = carNav.current?.automatic && carNav.current.straight && access.automatic; // F1 자동 운전: 일직선 · 모든 오브젝트 무시 (car.flyTo)
       const drive = !fly && carNav.current?.automatic && access.automatic ? autoDriveKeys(dt) : null; // 차 자동 이동: 키만 대신 누름 (성능 · 충돌은 손 운전과 같음)
       const c = fly ? car.flyTo(dt, t, carNav.current.place) : car.update(dt, t, drive ?? (busy ? new Set() : stickKeys(keys, stick)), { spaceBrake: licenseRun.active() });
+      companionDrive(dt, t, { x: car.pos.x, z: car.pos.z, h: car.heading, speed: car.v });
       if (c.done) { const name = carNav.current.place.name; stopNavigation(); sfx.gold(); toast(`${name}에 도착했어요!`); }
       yaw = c.heading;
       player.visible = riderShown(); // 1인칭으로 걷다 탔으면 다시 보이게 · 사람 숨기기면 차만 (riderVisibility.js)

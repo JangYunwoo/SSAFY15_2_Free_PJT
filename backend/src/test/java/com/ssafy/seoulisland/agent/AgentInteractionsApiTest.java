@@ -336,6 +336,46 @@ class AgentInteractionsApiTest {
         assertThat(report(a,id,"STOP",1).body()).containsEntry("status","DONE").containsEntry("reason",null);
         assertThat(get(u,"/api/v1/agent-conversations/interactions/"+id).body().get("reply").toString()).contains("도착");
     }
+    @Test void demoLetsRideSaidWhileWalkingBoardsTheUsersCarOnceTheyDriveAndNegationDoesNotRide()throws Exception{
+        interactions.demo(com.ssafy.seoulisland.demo.CompanionDemo.of(true));
+        try{
+            User u=create(false),a=create(true);ready(u,a);UUID car=car(u);
+            vehicleLive.set(Map.of(u.id(),vehicle(u,car,false,null,List.of()),a.id(),vehicle(a,null,false,null,List.of())));
+            String s=open(u,a);
+            var later=say(u,s,"같이 타자");
+            assertThat(later.status()).as(later.body().toString()).isEqualTo(200);
+            assertThat(later.body()).containsEntry("state","PENDING").containsEntry("role","agent_passenger").doesNotContainKey("interaction");
+            assertThat(later.body().get("reply").toString()).doesNotContain("누가 운전");
+            // still walking: nothing yet
+            assertThat(post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s)).child("interaction")).doesNotContainEntry("mode","ride_user_driver");
+            // the user starts driving their own car → the resident is sent to board it (the existing ride plan)
+            vehicleLive.set(Map.of(u.id(),vehicle(u,car,true,null,List.of()),a.id(),vehicle(a,null,false,null,List.of())));
+            var boarding=post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s));
+            assertThat(boarding.status()).as(boarding.body().toString()).isEqualTo(200);
+            assertThat(boarding.child("interaction")).containsEntry("mode","ride_user_driver");
+            // used once: a later drive does not board again by itself
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_social_plans WHERE creator_player_id=? AND interaction->>'mode'='ride_user_driver'",Integer.class,u.id())).isEqualTo(1);
+
+            User w=create(false),b=create(true);ready(w,b);UUID wcar=car(w);
+            vehicleLive.set(Map.of(w.id(),vehicle(w,wcar,false,null,List.of()),b.id(),vehicle(b,null,false,null,List.of())));
+            String ws=open(w,b);
+            say(w,ws,"같이 타자");
+            assertThat(say(w,ws,"아니 같이 타지 마").body()).containsEntry("intent","CANCEL");
+            vehicleLive.set(Map.of(w.id(),vehicle(w,wcar,true,null,List.of()),b.id(),vehicle(b,null,false,null,List.of())));
+            post(w,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",ws));
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_social_plans WHERE creator_player_id=? AND interaction->>'mode' LIKE 'ride_%'",Integer.class,w.id())).as("\"타지 마\" cancels the pending ride").isZero();
+        }finally{interactions.demo(com.ssafy.seoulisland.demo.CompanionDemo.of(false));}
+    }
+    @Test void demoRideWhileAlreadyDrivingBoardsAtOnce()throws Exception{
+        interactions.demo(com.ssafy.seoulisland.demo.CompanionDemo.of(true));
+        try{
+            User u=create(false),a=create(true);ready(u,a);UUID car=car(u);
+            vehicleLive.set(Map.of(u.id(),vehicle(u,car,true,null,List.of()),a.id(),vehicle(a,null,false,null,List.of())));
+            var ride=say(u,open(u,a),"차에 타");
+            assertThat(ride.status()).as(ride.body().toString()).isEqualTo(200);
+            assertThat(ride.child("interaction")).containsEntry("mode","ride_user_driver");
+        }finally{interactions.demo(com.ssafy.seoulisland.demo.CompanionDemo.of(false));}
+    }
     @Test void passengerCannotAcknowledgeCleanupWhileStillSeatedAndCannotStartASecondRide()throws Exception{
         User u=create(false),a=create(true);ready(u,a);UUID car=car(u);
         vehicleLive.set(Map.of(u.id(),vehicle(u,car,true,null,List.of()),a.id(),vehicle(a,null,false,null,List.of())));
