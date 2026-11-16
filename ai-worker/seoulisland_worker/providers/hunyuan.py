@@ -68,6 +68,7 @@ class HunyuanProvider:
         self._heading: Any = None
         self._photo_inputs: dict[str, Any] = {}
         self._photo_texture: Any = None
+        self._mirrored: list[str] = []
 
     # ------------------------------------------------------------------ boot
 
@@ -193,6 +194,7 @@ class HunyuanProvider:
         """
         self._heading = None
         self._photo_inputs = {}
+        self._mirrored = []
         images: dict[str, Image] = {}
         for role, image in views.items():
             key = ROLE_TO_HUNYUAN.get(role.upper())
@@ -225,6 +227,12 @@ class HunyuanProvider:
                 return {"left": images["front"]}
             drawing, self._heading = orient_drawing(images["front"])
             return {"left": drawing}
+        # FRONT + one side: the other side is the given side mirrored (a player's
+        # own second side or BACK photo always wins). Both the shape model and
+        # the colour projection see it, so the far side is neither a black hole
+        # nor a smear of the front design (1116 기능 4).
+        from ..side_mirror import complete_sides
+        images, self._mirrored = complete_sides(images)
         # Preserve the model's preferred ordering for reproducibility.
         return {key: images[key] for key in VIEW_KEYS if key in images}
 
@@ -287,6 +295,7 @@ class HunyuanProvider:
             "device": self._device,
             "lowVram": self._config.low_vram,
             "views": list(images),
+            **({"mirroredViews": list(self._mirrored)} if self._mirrored else {}),
             "vertexCount": int(len(mesh.vertices)),
             "faceCount": int(len(mesh.faces)),
             "shapeSeconds": round(shape_seconds, 3),
@@ -320,12 +329,14 @@ class HunyuanProvider:
         colors = None
         if params.include_color:
             from ..photo_colors import project_colors
+            from ..side_mirror import back_from_sides
 
             started = time.time()
             projection, fill = (images, None) if params.generation_mode == "REALISTIC_PHOTO" else self._projection_views(images)
             try:
                 colors, info = project_colors(mesh, projection, fill=fill,
-                                            strict_mask=params.generation_mode == "REALISTIC_PHOTO")
+                                            strict_mask=params.generation_mode == "REALISTIC_PHOTO",
+                                            back_from_sides=back_from_sides(projection))
             except ValueError as error:
                 if params.generation_mode == "REALISTIC_PHOTO":
                     from ..photo_input import PhotoInputError
@@ -342,9 +353,12 @@ class HunyuanProvider:
                 metadata["colorViews"] = info["views"]
                 metadata["colorFill"] = "main-color" if fill is not None else "nearest"
                 metadata["colorSeconds"] = round(time.time() - started, 3)
+                if "backFill" in info:
+                    metadata["colorBackFill"] = info["backFill"]
+                    metadata["colorBackFilledShare"] = info["backFilledShare"]
                 if params.generation_mode == "REALISTIC_PHOTO":
                     metadata.update(materialMode="vertex-color-projection-v2", pbrReconstruction=False,
-                                    unseenSurfaces="nearest-observed-estimate", mirroredViewInvented=False)
+                                    unseenSurfaces="nearest-observed-estimate", mirroredViewInvented=bool(self._mirrored))
         else:
             metadata["colorMode"] = "disabled"
 

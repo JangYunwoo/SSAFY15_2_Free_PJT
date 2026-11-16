@@ -1,0 +1,11 @@
+{
+  "comment": "1116 기능 4: 고양이 얼굴(앞) + 버스(왼쪽 옆). 같은 입력·seed·설정으로 수정 전/후 코드를 각각 --source 로 돌린다. 입력은 scripts/probe_inputs.py 로 만든다.",
+  "cases": [
+    {"name": "cat-bus-game", "mode": "GAME_DESIGN", "seed": 1234, "steps": 5, "octree": 256,
+     "views": {"FRONT": "inputs/cat_front.png", "LEFT": "inputs/bus_left.png"}},
+    {"name": "cat-bus-legacy", "mode": "LEGACY", "seed": 1234, "steps": 5, "octree": 256,
+     "views": {"FRONT": "inputs/cat_front.png", "LEFT": "inputs/bus_left.png"}},
+    {"name": "cat-bus-photo", "mode": "REALISTIC_PHOTO", "seed": 1234, "steps": 5, "octree": 256,
+     "views": {"FRONT": "inputs/cat_front.png", "LEFT": "inputs/bus_left.png"}}
+  ]
+}

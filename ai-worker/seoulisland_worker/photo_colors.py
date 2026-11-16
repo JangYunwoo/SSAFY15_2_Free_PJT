@@ -67,13 +67,22 @@ def srgb_to_linear(colors):
     return np.where(colors <= 0.04045, colors / 12.92, ((colors + 0.055) / 1.055) ** 2.4)
 
 
-def project_colors(mesh, images, fill=None, *, strict_mask=False):
+#: Rear band (share of the body length from the back) whose side colours continue across the rear.
+REAR_BAND = 0.15
+
+
+def project_colors(mesh, images, fill=None, *, strict_mask=False, back_from_sides=False):
     """Per-vertex linear colour from role-named images.
 
     Unobserved vertices take `fill` (a linear RGB triple) when given — the
     drawing's main colour, so a roof or bonnet no camera saw is painted the
     body colour instead of whichever colour happened to be nearest — and
     otherwise inherit the nearest observed colour, as the reference does.
+
+    `back_from_sides` (no BACK view): unobserved rear vertices — facing back,
+    or in the last `REAR_BAND` of the length — take the colour of the nearest
+    vertex a *side* view saw in that rear band, so the sides' rear edge
+    continues across the back instead of the front design spreading there.
     """
     vertices = np.asarray(mesh.vertices)
     normals = np.asarray(mesh.vertex_normals)
@@ -81,6 +90,7 @@ def project_colors(mesh, images, fill=None, *, strict_mask=False):
     total = np.zeros(len(vertices))
     size = 512
     used_views = []
+    side_seen = np.zeros(len(vertices), dtype=bool)
     for name, image in images.items():
         if name not in BASES:
             continue
@@ -129,17 +139,33 @@ def project_colors(mesh, images, fill=None, *, strict_mask=False):
         accumulated += srgb_to_linear(color) * weight[:, None]
         total += weight
         used_views.append(name)
+        if name in ("left", "right"):
+            side_seen |= weight > 0
     observed = total > 0
     if not np.any(observed):
         raise ValueError("사진에서 색을 옮길 표면을 찾지 못했습니다. 물체가 잘 보이는 정면 사진을 넣어주세요.")
     colors = accumulated / np.maximum(total[:, None], 1e-20)
-    if not np.all(observed):
+    info = {"coverage": float(observed.mean()), "views": used_views}
+    painted = observed.copy()
+    if back_from_sides and side_seen.any() and not np.all(observed):
+        z = vertices[:, 2]
+        rear_limit = z.min() + REAR_BAND * max(float(np.ptp(z)), 1e-9)
+        rear = ~observed & ((normals[:, 2] < -0.15) | (z <= rear_limit))
+        band = side_seen & (z <= rear_limit)
+        source = band if band.any() else side_seen
+        if rear.any():
+            _, nearest = cKDTree(vertices[source]).query(vertices[rear])
+            colors[rear] = colors[source][nearest]
+            painted |= rear
+        info["backFill"] = "side-rear-edge"
+        info["backFilledShare"] = round(float(rear.mean()), 4)
+    if not np.all(painted):
         if fill is not None:
-            colors[~observed] = np.asarray(fill, dtype=np.float64)
+            colors[~painted] = np.asarray(fill, dtype=np.float64)
         else:
-            _, nearest = cKDTree(vertices[observed]).query(vertices[~observed])
-            colors[~observed] = colors[observed][nearest]
-    return colors.astype(np.float32), {"coverage": float(observed.mean()), "views": used_views}
+            _, nearest = cKDTree(vertices[observed]).query(vertices[~painted])
+            colors[~painted] = colors[observed][nearest]
+    return colors.astype(np.float32), info
 
 
 def export_color_glb(mesh, linear_colors, extras=None, paint_weights=None, wheel_mask=None):
