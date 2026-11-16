@@ -45,6 +45,7 @@ import { companionCard, CompanionFigure } from './companionGameView.js';
 import { CompanionBoat } from './companionBoat.js';
 import { CreatedCarPicker } from './createdCars.js';
 import { CompanionCar } from './companionCar.js';
+import { CompanionShopVisit } from './companionShop.js';
 import { ModelCache as CreatedCarModels, usableModel, RemoteCar } from './remoteCars.js';
 import { createNpcSayQueue, npcReadMs } from './npcSayQueue.js';
 import { randomId } from '../lib/secureCrypto.js';
@@ -1455,10 +1456,52 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (companionCarSim.car.avatar) companionCarSim.car.avatar.root.scale.setScalar(ACTOR);
   }
   companion.onDisable(() => companionDrive(0, 0, null));
+  // 시연 6단계: 옷가게(성수 옷가게)에 같이 들어가 둘러보고 옷 한 벌을 사서 입음 (companionShop.js, 가상 구매 · 내 냥 그대로)
+  let companionShopVisit = null;
+  function companionShopTick(dt, t) {
+    const c = companion.current(), v = companionShopVisit;
+    const inShop = mode === 'interior' && interior && shopDoor?.shop === 'boutique';
+    if (v && (!inShop || !c || c.version !== v.version || interior !== v.room)) {
+      v.visit.dispose(); companionShopVisit = null;
+      // 산 옷은 이 동행 동안 유지 (늦게 끝난 방문이 다른 동행에 붙지 않게 version 확인)
+      if (v.visit.result && companion.same(v.version)) companion.patch({ look: v.visit.result.look }, v.version);
+      if (companion.same(v.version)) { companion.activity('walk', 'world'); toast(`${v.who.name} 님이 같이 나와서 다시 따라와요`); }
+    }
+    if (!inShop || !c) return;
+    if (!companionShopVisit) {
+      const room = interior;
+      companionShopVisit = { room, who: c, version: c.version, visit: new CompanionShopVisit({
+        room: { scene: room.scene, player: room.player, halfX: room.halfX, halfZ: room.halfZ, ox: room.ox },
+        name: c.name, look: companionLook(c) || defaultLook(), makeAvatar: (l) => new Avatar(l, { height: 1.7 }), say: (text) => toast(text) }) };
+      companion.activity('shop', 'interior');
+    }
+    const visit = companionShopVisit.visit;
+    if (visit.avatar) visit.avatar.root.visible = !interior.fitting; // 피팅룸 탈의실에서는 숨김 (다른 주민처럼)
+    visit.update(dt, t);
+  }
+  companion.onDisable(() => { companionShopVisit?.visit.dispose(); companionShopVisit = null; });
+  // 산 옷: 섬에서도 그 옷으로 (내 화면). 서버가 다른 모습을 보내면 다음 확인 때 다시 입힘. 동행이 끝나면 원래 모습으로
+  let lookOverride = null;
+  function companionLookTick() {
+    const c = companion.current();
+    const want = c?.kind === 'agent' && c.look ? { id: c.publicId, look: c.look } : null;
+    if (lookOverride && (!want || want.id !== lookOverride.id)) {
+      const r = others.list.get(lookOverride.id);
+      if (r && r.look === lookOverride.look && lookOverride.before) others.look(lookOverride.id, lookOverride.before);
+      lookOverride = null;
+    }
+    if (!want) return;
+    const r = others.list.get(want.id);
+    if (!r || r.look === want.look) return;
+    lookOverride = { id: want.id, look: want.look, before: lookOverride?.before ?? r.look };
+    try { others.look(want.id, want.look); } catch (e) { console.warn('산 옷을 입히지 못했어요', e); }
+  }
+  companion.onDisable(() => companionLookTick());
   const companionActivity = () => mode === 'racing' ? 'racing' : mode === 'constructionTeam' ? 'coopbuild' : String(mode).startsWith('construction') ? 'construction' : ui.get().casino ? 'casino' : null;
   const demoTimers = [
     setInterval(() => void refreshDemoFeatures(), 60000),
     setInterval(() => void createdCarsForAgents(), 10000),
+    setInterval(() => companionLookTick(), 1000),
     // 레이싱 센터 · 건설 · 카지노: 장면을 엔진이 그리지 않으므로 1초마다 카드만 진행 (들어가고 나오는 것도 여기서 봄)
     setInterval(() => {
       const kind = companion.enabled ? companionActivity() : null, active = companionGames.active;
@@ -5444,6 +5487,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
         others.update(dt,t,interior.camera,{seatHAt:(x,z)=>nearestSeatH(x,z),show:!interior.fitting,me:{x:p.x,y:p.y,z:p.z,place:room,status:activityStatus},meVisible:interior.player.visible&&!interior.fpSeen,room,scene:interior.scene,fps}); // 피팅룸 탈의실이면 다른 주민 · 이름표 · 말풍선 숨김
         if (housing.active) pollHome();
       }
+      companionShopTick(dt, t);
       if (tryRoom) { tryRoom.update(dt, t, keys); renderer.render(tryRoom.room.scene, tryRoom.room.camera); } // 가구점 놓아 보기: 가게 대신 내 집
       else if (decorRoom) { decorRoom.update(dt); renderer.render(decorRoom.room.scene, decorRoom.room.camera); } // 홈데코 내 방 미리보기
       else renderer.render(interior.scene, interior.camera);
