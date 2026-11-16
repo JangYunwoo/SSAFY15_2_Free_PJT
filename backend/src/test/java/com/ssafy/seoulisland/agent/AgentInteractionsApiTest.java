@@ -19,6 +19,8 @@ import com.ssafy.seoulisland.support.*;
 
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={"app.agents.conversation.interactions-enabled=true","app.agents.conversation.reply-delay-min-ms=0","app.agents.conversation.reply-delay-max-ms=0"})
 @ActiveProfiles("test")
+// 시연 템플릿 대화(AgentDemoDialogue, 기본 켜짐)는 대화를 열자마자 follow 로 바꾼다 — 이 테스트는 기본 동작(conversation)을 검증한다
+@org.springframework.test.context.TestPropertySource(properties="app.agents.demo-dialogue.enabled=false")
 @ContextConfiguration(initializers={PostgresInitializer.class,S3MockInitializer.class})
 class AgentInteractionsApiTest {
     @Value("${local.server.port}") int port;
@@ -99,6 +101,13 @@ class AgentInteractionsApiTest {
         report(a,id,"START",1);
         live.set(List.of(at(u,"mini:fruit"),resident(a,2,0)));
         assertThat(get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1").body()).containsEntry("status","FAILED").containsEntry("reason","SPACE_CHANGED");
+    }
+    @Test void keepaliveAndCloseWithOnlyTheSessionIdAreAccepted(){
+        // 화면은 {sessionId} 만 보낸다 (release 는 선택). 없는 칸 때문에 400 이 되면 대화 · 동행 확인이 모두 끊긴다
+        User u=create(false),a=create(true);ready(u,a);pause(u,a);String s=session(u);
+        var kept=post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s));
+        assertThat(kept.status()).as(kept.body().toString()).isEqualTo(200);
+        assertThat(post(u,"/api/v1/agent-conversations/close",Map.of("sessionId",s)).status()).isEqualTo(200);
     }
     @Test void conversationCloseWaitsForActualStopAndDoesNotClaimEarlyResume(){
         User u=create(false),a=create(true);ready(u,a);UUID id=pause(u,a);String s=session(u);

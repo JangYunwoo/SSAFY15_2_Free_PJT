@@ -110,7 +110,8 @@ public class AgentConversation {
     public record Open(UUID targetId) {}
     public record Address(String text) {}
     public record Turn(UUID sessionId, UUID requestId, String text) {}
-    public record Close(UUID sessionId,boolean release) {public Close(UUID sessionId){this(sessionId,false);}}
+    /** release 는 선택 칸: 화면의 keepalive · 예전 close 는 {sessionId} 만 보낸다 (없으면 false). primitive 면 없는 칸이 400 이 됨 */
+    public record Close(UUID sessionId,Boolean release) {public Close(UUID sessionId){this(sessionId,false);} public boolean released(){return Boolean.TRUE.equals(release);}}
     private ApiProblem fail(int status,String code,String message) { return new ApiProblem(status,code,message); }
     private List<ConversationResident> agents(List<ConversationResident> all) {
         Set<UUID> ids=accounts.agentIdsAmong(all.stream().map(ConversationResident::playerId).toList());
@@ -298,7 +299,7 @@ public class AgentConversation {
         }
         if(removed!=null && interactions.enabled()){
             interactions.cancelPending(me,removed);
-            if(request.release())interactions.cancelOpen(me,agent);
+            if(request.released())interactions.cancelOpen(me,agent);
         }
     }
     public Map<String,Object> keepalive(UUID me,Close request){
