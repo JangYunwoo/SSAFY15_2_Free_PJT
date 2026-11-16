@@ -505,6 +505,21 @@ export class Others {
     this.localHidden ??= new Set();
     if (on) this.localHidden.add(id); else this.localHidden.delete(id);
   }
+  // 시연 4단계: 이 주민(AI 주민)이 기본 차로 다니면 내 화면에서만 사람들이 만든 차(createdCars.js)로 그림.
+  //  서버가 진짜 차 카드를 보내면 그 차가 이김 (render 가 key 를 바꿈). car=null 이면 원래 차로 되돌림
+  usesDefaultCar(id) { const c = this.list.get(id)?.car; return !!c && c.key === 'default' && !c.drawn && !c.rental; }
+  useCreatedCar(id, car) {
+    const c = this.list.get(id)?.car;
+    if (!c) return false;
+    if (!car) { if (String(c.key).startsWith('demo:')) { c.key = null; c.render(c.lastV); } return true; }
+    if (c.key === `demo:${car.listingId}`) return true;
+    try {
+      if (car.drawn) c.useDrawn(car.model); else c.useModel(car.model, `listing:${car.listingId}`);
+      c.key = `demo:${car.listingId}`;
+      return true;
+    } catch (e) { console.warn('제작 차를 입히지 못했어요', e); c.key = null; c.render(c.lastV); return false; }
+  }
+  createdCarIds() { return [...this.list.values()].map((r) => r.car?.key).filter((k) => String(k).startsWith('demo:')).map((k) => k.slice(5)); }
   boatFor(r, on, b) {
     if (on && !r.boat) { r.boat = makeTaxiBoat(); this.world.scene.add(r.boat); }
     if (!r.boat) return;

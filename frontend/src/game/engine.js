@@ -43,6 +43,8 @@ import { CompanionDemo, loadDemoFeatures } from './companionDemo.js';
 import { CompanionGames } from './companionGames.js';
 import { companionCard, CompanionFigure } from './companionGameView.js';
 import { CompanionBoat } from './companionBoat.js';
+import { CreatedCarPicker } from './createdCars.js';
+import { ModelCache as CreatedCarModels, usableModel } from './remoteCars.js';
 import { createNpcSayQueue, npcReadMs } from './npcSayQueue.js';
 import { randomId } from '../lib/secureCrypto.js';
 import { focusGame, isTextEntry, leaveDialogOnMove, reclaimHudInput } from './inputFocus.js';
@@ -1376,9 +1378,55 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     companionBoatSim.boat.update(dt, t, { x: b.x, z: b.z, heading: b.heading, speed: b.speed }, seaFishing.active);
   }
   companion.onDisable(() => companionAfloat(0, 0, null));
+  // 시연 4단계: 주민이 탈 차 = 거래소에 공개된 사람들이 만든 차 중 무작위 (createdCars.js). 주민마다 한 번 골라 계속 씀
+  const createdCarModels = new CreatedCarModels();
+  const createdCars = new CreatedCarPicker({
+    list: () => call('GET', '/market/vehicle-listings?size=60').then((r) => r?.items ?? []),
+    detail: (id) => call('GET', `/market/vehicle-listings/${encodeURIComponent(id)}`),
+    build: async (d) => d.drawnPreview ? (await loadSavedModel(d.drawnPreview, { symmetric: true })).model
+      : d.previewUrl ? createdCarModels.get(`listing:${d.id}`, d.previewUrl) : null,
+    valid: (m) => usableModel(m),
+  });
+  const agentCars = new Map(); // AI 주민 publicId → 고른 차 (null = 후보 없음)
+  let carPicking = false;
+  async function createdCarFor(key) {
+    if (agentCars.has(key)) return agentCars.get(key);
+    const busy = new Set([...agentCars.values()].filter(Boolean).map((c) => c.listingId));
+    const car = await createdCars.pick(busy);
+    agentCars.set(key, car);
+    return car;
+  }
+  // 지금 동행 주민의 차: 미리 골라 둠 (운전을 시작하면 바로 그 차로 따라옴). 동행이 바뀌면 새 주민 차
+  async function companionCar() {
+    const c = companion.current();
+    if (!c || c.car || carPicking) return c?.car ?? null;
+    carPicking = true;
+    try {
+      const car = await createdCarFor(c.kind === 'agent' ? c.publicId : c.id);
+      if (car) companion.patch({ car }, c.version); // 늦게 왔으면(다른 동행) 붙이지 않음
+      return car;
+    } finally { carPicking = false; }
+  }
+  companion.subscribe((c) => { if (c && !c.car) void companionCar(); });
+  // 섬의 AI 주민들: 기본 차로 다니면 내 화면에서 사람들이 만든 차로 (10초마다 한 번, 한 번에 둘까지 새로 고름)
+  async function createdCarsForAgents() {
+    if (!companion.enabled || mode !== 'world' || !net.online || !save.member || carPicking) return;
+    carPicking = true;
+    try {
+      let fresh = 0;
+      for (const a of await nearbyAgents()) {
+        if (!others.list.has(a.publicId) || !others.usesDefaultCar(a.publicId)) continue;
+        if (!agentCars.has(a.publicId) && fresh++ >= 2) continue;
+        const car = await createdCarFor(a.publicId);
+        if (car && companion.enabled) others.useCreatedCar(a.publicId, car);
+      }
+    } catch (e) { console.warn('제작 차 고르기 실패', e?.code || e); } finally { carPicking = false; }
+  }
+  companion.onDisable(() => { for (const id of agentCars.keys()) others.useCreatedCar(id, null); agentCars.clear(); });
   const companionActivity = () => mode === 'racing' ? 'racing' : mode === 'constructionTeam' ? 'coopbuild' : String(mode).startsWith('construction') ? 'construction' : ui.get().casino ? 'casino' : null;
   const demoTimers = [
     setInterval(() => void refreshDemoFeatures(), 60000),
+    setInterval(() => void createdCarsForAgents(), 10000),
     // 레이싱 센터 · 건설 · 카지노: 장면을 엔진이 그리지 않으므로 1초마다 카드만 진행 (들어가고 나오는 것도 여기서 봄)
     setInterval(() => {
       const kind = companion.enabled ? companionActivity() : null, active = companionGames.active;
@@ -7054,6 +7102,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     refreshAgentInteraction: () => agentConversation.refreshInteraction(),
     /** 발표 시연: 지금 같이 다니는 주민 (스위치가 꺼져 있거나 동행이 없으면 null) · 구독 */
     companion: () => companion.current(),
+    /** 시연 전 확인: 지금 쓸 수 있는 제작 차 후보 수 */
+    createdCarCandidates: () => createdCars.count(),
     companionDemo: companion,
     cancelAgentInteraction: () => agentConversation.cancelInteraction(),
     async validateAgentConversation() {
