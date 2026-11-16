@@ -36,3 +36,30 @@
 | 끝나는 경우 | 끝인사("잘 가" · "그만 따라와"), 지도 주민 [그래, 가 봐], 다른 주민으로 바꿈, 새 호출자, 실제 접속 끊김, 탭 숨김 30분 |
 | 가상 상태 정리 | 서버: 기존 취소 경로(끝인사 · 끊김). 화면: 스위치가 꺼지면 `companion.setEnabled(false)` |
 | 롤백 | 스위치 끄기 → 이 MR revert |
+
+### 2. 게임 같이 하기 · 중간 실력 · 이름 연결 (R03 · R04 · R05 · R12)
+
+| 항목 | 내용 |
+| --- | --- |
+| 브랜치 | `hotfix/agent-demo-games` |
+| 선행 기능 | 1단계 (공통 동행 상태) |
+| 방식 | 실제 네트워크 참가 대신 **내 화면 가상 참가자** (`companionPlay.js` · `companionGames.js` · `companionGameView.js`). 실제 참가가 불안정한 게임을 매번 시험하지 않도록 모든 섬 미니게임은 처음부터 이 경로 |
+| 이름 연결 | `engine.companion()` → `CompanionGames.start` 에서 그 순간 동행 이름 · 버전을 받음. 입장 카드 · 진행 카드 · 결과 화면 줄 · 나올 때 알림이 같은 이름. 동행이 바뀌면(버전) 하던 판 연출을 바로 치움 |
+| 중간 실력 | `MEDIUM` 하나를 모든 주민 · 게임에 씀: 점수 = 서버 `GameCatalog` 점수 상한의 38~58%, 득점 간격 0.9~2.4초, 실수 14%. 순위 = 전체의 35~65%. 결과는 판 시작 때 정함 → 유저가 잘하면 이기고 못하면 짐. `seeded(seed)` 로 재현. 배틀 봇: 같이 하는 주민이 있으면 연습 난이도 `normal`, 시연 중 모든 에이전트 배틀 능력 = 레벨 0.5 (`AgentGameSkill`, 기록은 그대로) |
+| 데이터 | 결과 화면 `rows` 에 한 줄만 덧붙임. 유저 점수 · 냥 · 랭킹 제출(`save.submit`)은 그대로. 카지노는 "가상 칩" 표기만 |
+| 복귀 | 미니게임에서 나오면(`setMode` mini → 다른 모드) 연출 정리 · "○○ 님이 다시 따라와요" · 실제 주민은 1단계대로 섬에서 기다리다 다시 따라옴 |
+
+게임별 기록 (자동 테스트: `frontend/tests/companionPlay.test.js` 가 등록부 `minigames/index.js` 를 읽어 27개 모두 지원하는지 확인. 실제 화면 검증: 아래 모두 **미검증** — 배포 뒤 확인)
+
+| 게임 ID | 실제 입장 경로 | 봇 재사용 | 시뮬레이션 | 결과 단위 |
+| --- | --- | --- | --- | --- |
+| fruit · fish · chicken · bug · locks · catchball · feed · karaoke · guide · parade · flight · fashion · claw · homerun · conductor · kpop · factory · garden · stairs | 섬 입구 → `enterMinigame` → `setMode('mini')` | 없음 | 장면 안 주민 모습(유저 옆) + 진행 카드 + 결과 줄 | 점수 (서버 상한 기준 중간) |
+| soccer | 같음 | 없음 (팀 봇 이름은 그대로) | 같음 | 점수 |
+| duckboat | 같음 | 없음 | 같음 | 점수 |
+| soccermulti · duckboatmulti · survival · survivalcoop · stairsrelay | 각 대기실 → `setMode('mini')` | 없음 (다른 실제 유저 자리 · 이름 안 바꿈) | 카드 + 결과 줄 | 골 · 순위 · 웨이브 · 층 |
+| battleroyale | 동행이 있으면 섬 안 연습 경기 (`battleWithCompanion`, 기존 "주민과 같이 배틀") · 없으면 예전 전용 페이지 | **있음**: 첫 봇 이름 = 동행 이름, 난이도 normal | 카드 + 결과 줄 (장면 모습은 봇이 대신) | 순위 |
+| racing (카트 · 투어링 · GT3 · F1) | `enterRacing` → mode `racing` | 없음 | 카드(랩 진행) + 나올 때 결과 알림 | 순위 · 1위와 시간 차 |
+| construction · coopbuild | mode `construction*` | 없음 | 카드 + 나올 때 결과 | 옮긴 부품 수 |
+| casino | 카지노 패널(`ui.casino`) | 없음 | 카드 + 나올 때 결과 | 가상 칩 (실제 냥 아님) |
+
+남은 제한: 미니게임 장면 안 주민 모습은 유저 몸 옆에 서서 따라다니는 그림이라 게임 물체와 겹쳐 보일 수 있음. 다른 사람 화면에는 가상 참가자가 보이지 않음 (내 화면 연출).

@@ -338,7 +338,7 @@ export class BattleRoyaleGame extends SurvivalGame {
       await previous?.leave().catch(() => {}); if (epoch !== this.epoch) return;
       const current = await this.client.mine(); if (epoch !== this.epoch) return;
       if (current && current.phase !== 'finished' && !!current.practice === practice && (!practice || current.combatEngine==='fps'&&current.mapId===(this.fpsMap||'garden'))) this.client.connect(current);
-      else if(practice) await this.client.practice({look:this.ctx.save.look,difficulty:this.practiceDifficulty,...(this.companion?{companion:this.companion.name}:{}),...battleFpsOptions(this.fpsMap||'garden')});
+      else if(practice) await this.client.practice({look:this.ctx.save.look,difficulty:this.companion?'normal':this.practiceDifficulty,...(this.companion?{companion:this.companion.name}:{}),...battleFpsOptions(this.fpsMap||'garden')});
       else await this.client.create({ look: this.ctx.save.look,...battleFpsOptions(this.fpsMap||'garden') });
     } catch (e) { if (epoch === this.epoch) { this.error = e.message; this.paintLobby(true); } }
     finally { if (epoch === this.epoch) this.busy = false; }
