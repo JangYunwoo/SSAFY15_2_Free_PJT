@@ -39,6 +39,7 @@ import { shownOnlyWhenBent, worldBoundingSphere } from './bentCulling.js';
 import { FP_CURVE, FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
 import { ui, toast, mailPopup, questCompleted } from './ui.js';
 import { AgentConversationClient } from './agentConversation.js';
+import { CompanionDemo, loadDemoFeatures } from './companionDemo.js';
 import { createNpcSayQueue, npcReadMs } from './npcSayQueue.js';
 import { randomId } from '../lib/secureCrypto.js';
 import { focusGame, isTextEntry, leaveDialogOnMove, reclaimHudInput } from './inputFocus.js';
@@ -822,13 +823,13 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
         if (m.pose) { if (!npcDriving.has(m.code)) w.remotePose(m.pose); return; }
         // 동행 세션 끝 (10-4 · S6 모두에게): 서버가 준 마지막 자리 · 시각에서 계획표 자리로 따라잡기 + button.leave 한마디 (owner 가 [그래, 가 봐] 를 눌렀으면 대화창으로 이미 봄)
         if (m.companion === 'end') {
-          npcDriving.delete(m.code); npcPoseSent.delete(m.code);
+          npcDriving.delete(m.code); npcPoseSent.delete(m.code); companion.fromNpc(m.code, null, false);
           const ago = Number.isFinite(m.at) ? (serverNow() - m.at) / 1000 : 0;
           if (w.end(m.seq, { x: m.x, z: m.z, ago }) && m.say && m.from !== net.me) others.npcSay(m.code, m.say, () => ({ x: n.npc.x, y: 0, z: n.npc.z }));
           return;
         }
         if (m.companion === 'start') {
-          if (m.from === net.me) { npcDriving.add(m.code); n.npc.command(m); } // 내가 owner → 내 화면이 몬다
+          if (m.from === net.me) { npcDriving.add(m.code); n.npc.command(m); if (m.act === 'follow') companion.fromNpc(m.code, npcShown(m.code, n.def.name), true); } // 내가 owner → 내 화면이 몬다
           else w.startRemote();
         } else if (m.act) n.npc.command(m);
         // 대화 멈춤 (5-5): 누가 말을 걸면 모든 화면에서 멈춤 (hold = 끝 시각 서버 ms, 0 이면 풀림 → 계획표 자리로 따라잡기). 같이 다니는 화면은 무시
@@ -1335,6 +1336,15 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (requestMarkAgain) { requestMarkAgain = false; refreshRequestMarks(true); }
     });
   }
+  // 발표 시연 (companionDemo.js): 지금 같이 다니는 주민 한 명. 서버 스위치가 꺼져 있으면 아무 연출도 하지 않는다.
+  const companion = new CompanionDemo();
+  const refreshDemoFeatures = () => loadDemoFeatures(call).then(f => companion.setEnabled(f.companion));
+  void refreshDemoFeatures();
+  const demoTimers = [
+    setInterval(() => void refreshDemoFeatures(), 60000),
+    // 게임 · 건설 화면에서는 채팅(대화 확인)이 접혀 있다 → 그동안도 대화 · 동행이 살아 있다고 알린다 (나오면 같은 주민이 따라옴)
+    setInterval(() => { if (companion.enabled && agentConversation.state?.sessionId && !['world','interior'].includes(mode) && net.online) void agentConversation.keepalive(); }, 2000),
+  ];
   const agentConversation = new AgentConversationClient({
     notify: message => toast(message),
     notice: ({ name, text }) => net.localChat({ name, text }),
@@ -1342,6 +1352,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     emit: state => {
       const previous = ui.get().agentConversation;
       ui.set({ agentConversation: state });
+      companion.fromAgentConversation(state);
       if (state && !previous) openChat();
     },
     id: randomId, account: () => ui.get().account?.id ?? ui.get().player?.id,
@@ -6983,6 +6994,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     openAgentConversation,
     sendAgentConversation: text => agentConversation.send(text),
     refreshAgentInteraction: () => agentConversation.refreshInteraction(),
+    /** 발표 시연: 지금 같이 다니는 주민 (스위치가 꺼져 있거나 동행이 없으면 null) · 구독 */
+    companion: () => companion.current(),
+    companionDemo: companion,
     cancelAgentInteraction: () => agentConversation.cancelInteraction(),
     async validateAgentConversation() {
       const session=agentConversation.state;
@@ -7032,6 +7046,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       removeEventListener('wheel', onWheel); removeEventListener('pointermove', onPointerMoveWin); removeEventListener('pointerup', onPointerUpWin);
       removeEventListener('resize', resize);
       clearTimeout(followClickTimer); canvas.removeEventListener('dblclick',agentAtPointer); void agentConversation.close();
+      for (const t of demoTimers) clearInterval(t); companion.setEnabled(false);
       canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp);
       offCasinoPointer(); cancelCanvasDrag();
       canvas.removeEventListener('pointercancel', onUp); canvas.removeEventListener('lostpointercapture', cancelCanvasDrag); canvas.removeEventListener('contextmenu', onCtx);

@@ -40,13 +40,17 @@ public class AgentInteractions {
     private final AgentInteractionHomes homes;
     @Value("${app.agents.conversation.interactions-enabled:false}") private boolean enabled;
     private Clock clock=Clock.systemUTC();
+    /** 발표 시연: 동행 기능을 켜고, 게임 · 가게 · 집에 먼저 들어간 사용자를 주민이 섬에서 기다린다 (실패로 끝내지 않음). */
+    private com.ssafy.seoulisland.demo.CompanionDemo demo=com.ssafy.seoulisland.demo.CompanionDemo.of(false);
+    @org.springframework.beans.factory.annotation.Autowired(required=false) void demo(com.ssafy.seoulisland.demo.CompanionDemo value){if(value!=null)demo=value;}
     public AgentInteractions(JdbcClient db,Island island,AgentAccounts accounts,AgentLeases leases,AgentRoster roster,
             AgentChatTurns turns,ObjectProvider<AgentConversation> conversations,JsonMapper json,AgentInteractionVehicles transport,AgentInteractionHomes homes){
         this.db=db;this.island=island;this.accounts=accounts;this.leases=leases;this.roster=roster;this.turns=turns;this.conversations=conversations;this.json=json;
         this.transport=transport;
         this.homes=homes;
     }
-    boolean enabled(){return enabled;}
+    boolean enabled(){return enabled || demo.enabled();}
+    boolean demo(){return demo.enabled();}
     AgentInteractionHomes.Resolution resolveHome(UUID user,UUID agent,String text,UUID owner){return homes.resolve(user,agent,text,owner);}
     Map<String,Object> homeDestination(Map<String,Object> home){return homes.destination(home);}
     private boolean homeMode(Row r){return "home".equals(r.meta().get("mode"));}
@@ -64,7 +68,7 @@ public class AgentInteractions {
     public record Report(Long fencingToken,String action,String reason) {}
     record Row(UUID id,UUID user,UUID agent,String status,Instant expires,Map<String,Object> meta) {}
     private ApiProblem problem(int status,String code,String message){return new ApiProblem(status,code,message);}
-    private void requireEnabled(){if(!enabled)throw problem(409,"INTERACTION_UNAVAILABLE","지금은 함께 움직이기 어려워요.");}
+    private void requireEnabled(){if(!enabled())throw problem(409,"INTERACTION_UNAVAILABLE","지금은 함께 움직이기 어려워요.");}
     private void agentLock(UUID agent){db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(agent).query(UUID.class).single();}
     @SuppressWarnings("unchecked")
     private Row row(UUID id,boolean lock){
@@ -115,7 +119,7 @@ public class AgentInteractions {
         var user=live.stream().filter(x->x.playerId().equals(r.user()) && x.connection().equals(r.meta().get("userConnection"))).findFirst();
         var agent=live.stream().filter(x->x.playerId().equals(r.agent()) && x.connection().equals(r.meta().get("agentConnection"))).findFirst();
         if(user.isEmpty() || agent.isEmpty())return "DISCONNECTED";
-        if(!homeMode(r) && (!"world".equals(user.get().place()) || !user.get().place().equals(agent.get().place())))return "SPACE_CHANGED";
+        if(!homeMode(r) && !apart(r,user.get(),agent.get()) && (!"world".equals(user.get().place()) || !user.get().place().equals(agent.get().place())))return "SPACE_CHANGED";
         if(!island.conversationAllowed(r.user()) || !island.conversationAllowed(r.agent()) || turns.relation(r.agent(),r.user(),false).tone().equals("none"))return "PERMISSION_CHANGED";
         // A pending invitation must be accepted before leaving the conversation. Never compare room/world coordinates.
         if(starting && homeMode(r) && (!user.get().place().equals("world") || !agent.get().place().equals("world")))return "SESSION_CHANGED";
@@ -132,6 +136,13 @@ public class AgentInteractions {
             }
         }
         return null;
+    }
+    /**
+     * 시연: 부른 사람이 게임 · 가게 · 집 · 실내로 먼저 들어가도 대화 · 동행은 끝나지 않는다. 주민은 섬에서 기다렸다가 나오면 다시 따라간다.
+     * (주민 화면 연출은 사용자 화면이 맡는다 — 게임 속 가상 참가자, 가게 안 분신)
+     */
+    boolean apart(Row r,ConversationResident user,ConversationResident agent){
+        return demo.enabled() && (conversationMode(r) || followMode(r)) && "world".equals(agent.place()) && !"world".equals(user.place());
     }
     private Row check(Row r){
         if(Set.of("CANCELLED","FAILED").contains(r.status()) && cleanupMode(r)
@@ -347,6 +358,10 @@ public class AgentInteractions {
             UUID userId=r.user();var user=island.conversationResidents().stream().filter(x->x.playerId().equals(userId)).findFirst().orElseThrow();
             // fishing: the user is fishing right now, so a companion standing beside them fishes too (it never gets a catch or reward)
             out.put("target",Map.of("playerId",r.user(),"publicId",user.publicId(),"x",user.x(),"z",user.z(),"place",user.place(),"fishing",island.fishing(userId)));
+            // 시연: 사용자가 게임 · 가게 · 집 안에 있는 동안 주민은 섬 그 자리에서 기다린다 (실패 · 재호출 없이)
+            UUID waiting=r.agent();Row plan=r;
+            island.conversationResidents().stream().filter(x->x.playerId().equals(waiting)).findFirst()
+                    .ifPresent(a->{if(apart(plan,user,a))out.put("apart",true);});
             UUID agentId=r.agent();island.conversationResidents().stream().filter(x->x.playerId().equals(agentId)).findFirst()
                     .ifPresent(a->out.put("self",Map.of("x",a.x(),"z",a.z(),"place",a.place())));
         }
