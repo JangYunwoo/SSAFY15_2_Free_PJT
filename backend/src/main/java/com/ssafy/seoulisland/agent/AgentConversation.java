@@ -99,6 +99,8 @@ public class AgentConversation {
         long stairsSince;
         /** The ride (car) plan whose end already started a quiet re-call. */
         Object rideEnded;
+        /** 시연: "같이 타자" 를 걷는 중에 들음 → 이때부터 RIDE_WANT_MS 안에 유저가 자기 차를 몰면 그 차에 탐 (한 번만). 0 = 없음 */
+        long rideWanted;
         List<String> recent=new ArrayList<>();
         LinkedHashMap<UUID,Map<String,Object>> replies=new LinkedHashMap<>();
         Set<UUID> processed=new HashSet<>();
@@ -319,6 +321,7 @@ public class AgentConversation {
             return result;
         }
         if(interactions.enabled())interactions.touchConversation(me,s.agent,s.id,()->current(me,s,validate(me,s.agent)));
+        if(interactions.demo())rideWhenDriving(me,s,together);
         if(interactions.enabled()){
             var action=interactions.current(me,s.agent);
             // A call that ran out (path, space change, slow start) is simply made again: the resident keeps coming back
@@ -385,9 +388,35 @@ public class AgentConversation {
     }
     /** "차 타자" without saying who drives: while the user already drives their own car, the resident gets in it. */
     String rideRole(UUID me,String role){
+        boolean driving=drivingOwnCar(me);
+        // 시연: "같이 타자" · "내 차 타" · "차에 타" = 주민이 내 차에 탐. 아직 차를 안 몰면 다음 운전까지 기다렸다가 탐 (RIDE_LATER)
+        if(interactions.demo() && Set.of("unspecified","agent_passenger").contains(role))return driving?"agent_passenger":RIDE_LATER;
         if(!"unspecified".equals(role))return role;
+        return driving?"agent_passenger":role;
+    }
+    private boolean drivingOwnCar(UUID me){
         var mine=island.conversationVehicle(me);
-        return mine!=null && mine.on() && mine.driving() && mine.driver()==null && me.equals(mine.owner())?"agent_passenger":role;
+        return mine!=null && mine.on() && mine.driving() && mine.driver()==null && me.equals(mine.owner());
+    }
+    /** 시연: 동승 요청을 다음 운전까지 기억하는 시간 · 그 표시 */
+    static final long RIDE_WANT_MS=180_000;
+    static final String RIDE_LATER="agent_passenger_later";
+    /**
+     * 시연: 걷는 중에 들은 "같이 타자" — 유저가 RIDE_WANT_MS 안에 자기 차를 몰기 시작하면 그 차에 타러 간다 (한 번만 쓰고 지움).
+     * 이미 차 동행이 열려 있으면 지우기만 한다. 차 · 면허 · 자리 문제면 지우고 다시 시도하지 않는다.
+     */
+    void rideWhenDriving(UUID me,Session s,ConversationResident[] pair){
+        long wanted;synchronized(this){wanted=s.rideWanted;}
+        if(wanted==0)return;
+        if(System.currentTimeMillis()-wanted>RIDE_WANT_MS){synchronized(this){s.rideWanted=0;}return;}
+        if(!drivingOwnCar(me))return;
+        synchronized(this){if(s.rideWanted!=wanted)return;s.rideWanted=0;}
+        var action=interactions.current(me,s.agent);
+        if(action!=null && AgentInteractions.OPEN.contains(String.valueOf(action.get("status"))) && AgentInteractionVehicles.ride(String.valueOf(action.get("mode"))))return;
+        try{
+            interactions.proposeVehicle(me,s.agent,s.id,UUID.randomUUID(),pair[0],pair[1],null,"agent_passenger",()->current(me,s,validate(me,s.agent)));
+            log.info("agent.conversation session={} target={} demo ride: boarding the user's car",s.id,s.agent);
+        }catch(ApiProblem notNow){log.info("agent.conversation session={} target={} demo ride skipped={}",s.id,s.agent,notNow.code());}
     }
     /** A home visit may leave the user and the resident in different places this long (one walks in or out first). */
     static final long HOME_TRANSIT_MS=60_000;
@@ -535,6 +564,8 @@ public class AgentConversation {
             if(demo() && demoCategory.equals("UNKNOWN") && (meaning.intent().equals("ACTIVITY") || body.matches(".*(?:하자고|가자고|할래라고|하자는|하자던).*")))
                 meaning=new AgentConversationIntent.Meaning("CHAT","none","none","UNDERSTOOD");
             if(demo() && Set.of("INVITE","RECRUIT").contains(demoCategory))meaning=new AgentConversationIntent.Meaning("ACTIVITY","companion",body.contains("낚시")?"fishing":"game","REQUESTED");
+            // "같이 타지 마" · "그만" 같은 말은 기다리던 동승 요청을 지운다 (반대로 처리하지 않음)
+            if("CANCEL".equals(meaning.intent()))synchronized(this){s.rideWanted=0;}
             String nameAsk;
             synchronized(this){nameAsk=AgentConversationIntent.nameQuestion(body,System.currentTimeMillis()-s.selfNameAt<SELF_NAME_FOLLOWUP_MS);}
             boolean grounded=nameAsk==null && knowledge.supports(body) && !(demo() && demoCategory.equals("DOING"));
@@ -653,7 +684,12 @@ public class AgentConversation {
                     boolean home="user_passenger".equals(role) && (AgentInteractionHomes.phrase(location) || homeQuestion);
                     var house=home?interactions.resolveHome(me,s.agent,location,homeOwner):null;
                     var destination="user_passenger".equals(role)?(house==null?interactions.destination(location):house.home()==null?null:interactions.homeDestination(house.home())):null;
-                    if(!Set.of("user_passenger","agent_passenger").contains(role)){
+                    if(RIDE_LATER.equals(role)){
+                        // 시연: 아직 걷는 중 → 다음에 내 차를 몰면 탄다 (keepalive 의 rideWhenDriving)
+                        synchronized(this){current(me,s,pair);s.rideWanted=System.currentTimeMillis();}
+                        reply=polite?"좋아요. 차에 타서 기다려 주시면 같이 탈게요.":"좋아. 차에 타면 같이 탈게.";
+                        meaning=new AgentConversationIntent.Meaning("VEHICLE","agent_passenger","ride","PENDING");
+                    }else if(!Set.of("user_passenger","agent_passenger").contains(role)){
                         reply=polite?"누가 운전할까요?":"누가 운전할까?";
                         synchronized(this){current(me,s,pair);s.vehicleRoleQuestion=true;s.questionAt=System.currentTimeMillis();}
                         meaning=new AgentConversationIntent.Meaning("CLARIFY","none","ride","NEEDS_CONFIRMATION");
