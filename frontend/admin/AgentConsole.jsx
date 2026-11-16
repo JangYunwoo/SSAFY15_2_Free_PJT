@@ -545,7 +545,9 @@ function OpsMenu({ row, raw, onChanged, setError }) {
   );
 }
 
-export const LOCALE_LABEL = { 'ko-KR': '한국어권', 'en-US': '영어권', 'ja-JP': '일본어권', 'zh-CN': '중국어권' };
+export const LOCALE_LABEL = { 'ko-KR': '한국어', 'en-US': '영어', 'ja-JP': '일본어', 'zh-CN': '중국어' };
+/** 미리보기 이름 옆 국기 (public/flags) */
+export const LOCALE_FLAG = { 'ko-KR': '/flags/kr.svg', 'en-US': '/flags/us.svg', 'ja-JP': '/flags/jp.svg', 'zh-CN': '/flags/cn.svg' };
 export const KOREAN_LEVEL_LABEL = { none: '한국어 못 함', basic: '한국어 초급', conversational: '한국어 대화 가능', fluent: '한국어 유창' };
 
 const BLANK = { nickname: '', gender: 'm', look: { skin: '#f6cba6', hair: '#3b2416', shirt: '#7bc8f6', pants: '#4a6fa5' }, firstGoal: '', summary: '', speech: '',
@@ -647,7 +649,7 @@ export function CreateAgent({ onCreated, setError, intent = null, onIntentUsed }
             <div className="ac-grid">
               <label className="span2">이름 (1~8글자)<input aria-label="새 에이전트 닉네임" value={card.nickname} maxLength={8} placeholder="닉네임" onChange={(e) => set({ nickname: e.target.value })} /></label>
               <label>성별<select aria-label="성별" value={card.gender} onChange={(e) => set({ gender: e.target.value })}><option value="m">남자</option><option value="f">여자</option></select></label>
-              <label>지역<select aria-label="언어권" value={card.locale || 'ko-KR'} onChange={(e) => { const l = e.target.value; const p = l.slice(0, 2); set({ locale: l, primaryLanguage: p, chatLanguages: p === 'ko' ? ['ko'] : [p], koreanLevel: p === 'ko' ? 'fluent' : 'none', nicknameStyle: undefined, timezone: undefined }); }}>
+              <label>지역<select aria-label="언어" value={card.locale || 'ko-KR'} onChange={(e) => { const l = e.target.value; const p = l.slice(0, 2); set({ locale: l, primaryLanguage: p, chatLanguages: p === 'ko' ? ['ko'] : [p], koreanLevel: p === 'ko' ? 'fluent' : 'none', nicknameStyle: undefined, timezone: undefined }); }}>
                 {Object.entries(LOCALE_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
               {card.locale && card.locale !== 'ko-KR' && <label>한국어<select aria-label="한국어 수준" value={card.koreanLevel || 'none'} onChange={(e) => { const v = e.target.value; const p = card.primaryLanguage || card.locale.slice(0, 2); set({ koreanLevel: v, chatLanguages: v === 'none' ? [p] : [p, 'ko'] }); }}>
                 {Object.entries(KOREAN_LEVEL_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>}
@@ -718,8 +720,8 @@ export function CreateAgent({ onCreated, setError, intent = null, onIntentUsed }
         <aside className="ac-preview" aria-label="미리보기">
           <div className="card ac-profile">
             <span className="avatar xl" aria-hidden="true" style={{ background: card.look.shirt, color: '#171719' }}>{(card.nickname.trim() || '?').slice(0, 1)}</span>
-            <b className="ac-name">{card.nickname.trim() || '이름 없음'}</b>
-            <span className="muted">{[PERSONALITY_TYPES.find((p) => p.code === card.personalityType)?.label, LOCALE_LABEL[card.locale || 'ko-KR'], SPEECH_TYPES.find((p) => p.code === card.speechType)?.label].filter(Boolean).join(' · ') || '성격 · 말투를 골라 주세요'}</span>
+            <b className="ac-name"><img className="ac-flag" src={LOCALE_FLAG[card.locale || 'ko-KR'] || LOCALE_FLAG['ko-KR']} alt={LOCALE_LABEL[card.locale || 'ko-KR'] || ''} />{card.nickname.trim() || '이름 없음'}</b>
+            <span className="muted">{[PERSONALITY_TYPES.find((p) => p.code === card.personalityType)?.label, SPEECH_TYPES.find((p) => p.code === card.speechType)?.label].filter(Boolean).join(' · ') || '성격 · 말투를 골라 주세요'}</span>
             {card.likes.length > 0 && <div className="ac-tags">{card.likes.slice(0, 5).map((id) => <span key={id} className="chip">#{CONTENT_LABEL[id] || id}</span>)}</div>}
             <div className="ac-predict">
               <small><b>하루를 이렇게 보낼 거예요</b></small>
