@@ -42,7 +42,7 @@ export function normalizeSpec(spec = {}) {
   return {
     key: spec.key ?? 'car', L, W, r, c, wb, wo, nose, cowl, deck, tail, hood, trunk, roof, aRun, cRun,
     noseRake: clamp(spec.noseRake ?? 0.08, 0, 0.45), tailRake: clamp(spec.tailRake ?? 0.06, 0, 0.45),
-    hoodCurve: clamp(spec.hoodCurve ?? 0.5, 0, 1), round: clamp(spec.round ?? 0.05, 0.015, 0.14),
+    hoodCurve: clamp(spec.hoodCurve ?? 0.5, 0, 1), round: clamp(spec.round ?? 0.05, 0.015, Math.min(0.14, (c - 0.015) / 0.8)), // 둥글림이 바닥 밑으로 내려가지 않게
     cab: clamp(spec.cab ?? 0.86, 0.6, 0.97), pillars: clamp(spec.pillars ?? 1, 0, 2),
     grille: clamp(spec.grille ?? 1, 0, 3), lights: LIGHTS.includes(spec.lights) ? spec.lights : 'square',
     extras: (spec.extras ?? []).filter((e) => EXTRAS.includes(e)),

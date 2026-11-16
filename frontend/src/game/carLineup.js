@@ -9,9 +9,12 @@
 //  - 서버 행은 마이그레이션(V…__car_lineup_*.sql)이 넣는다. 둘이 맞는지 tests/carLineup.test.js 가 본다
 // ============================================================
 
+import { MORE_LINEUP } from './carLineupMore.js';
+
 export const CAR_CATEGORIES = Object.freeze(['korean', 'foreign', 'game']);
 
-export const CAR_LINEUP = Object.freeze([
+// 손으로 만든 첫 10대 (나머지는 carLineupMore.js · scripts/gen-car-lineup.mjs 가 만든다)
+export const HAND_LINEUP = Object.freeze([
   // ---- 국산 느낌 ----
   { key: 'kr-kei-ttokttok', name: '똑똑이 경차', category: 'korean', bodyClass: 'KEI', grade: 'PREMIUM',
     spec: { L: 2.24, W: 1.46, r: 0.23, c: 0.14, wb: 1.5, nose: 0.5, cowl: 0.66, deck: 0.7, tail: 0.66, hood: 0.36, trunk: 0.08,
@@ -59,5 +62,6 @@ export const CAR_LINEUP = Object.freeze([
       grille: 0, lights: 'round', extras: ['twoTone', 'beacon'] } },
 ]);
 
+export const CAR_LINEUP = Object.freeze([...HAND_LINEUP, ...MORE_LINEUP]);
 export const LINEUP_BY_KEY = Object.freeze(Object.fromEntries(CAR_LINEUP.map((c) => [c.key, c])));
 export const lineupCar = (key) => (key && LINEUP_BY_KEY[key]) || null;

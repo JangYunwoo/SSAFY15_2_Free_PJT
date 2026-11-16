@@ -108,6 +108,9 @@
 .vc-stock-item:disabled { opacity: .5; cursor: not-allowed; }
 
 /* 🏁 성능 상점 (스펙 §5.3) — .vc-* 위에 카드 · 등급 배지 · 능력치 막대만 */
+.vm-cats { flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.vm-cats small { opacity: 0.7; }
+.vm-more { display: block; margin: 10px auto 0; }
 .vm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
 .vm-card { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--r-md); background: var(--chip); border: 2.5px solid transparent; }
 .vm-card.using { border-color: var(--green); }
