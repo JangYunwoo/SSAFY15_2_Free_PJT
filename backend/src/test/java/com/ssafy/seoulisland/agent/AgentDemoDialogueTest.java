@@ -66,4 +66,26 @@ class AgentDemoDialogueTest {
         assertThat(AgentNames.otherCall("은혜야","신예지")).isTrue();
         assertThat(AgentNames.otherCall("진짜야?","신예지")).isFalse();
     }
+    @Test void everydayWordsShapedLikeVocativesDoNotEndTheCurrentConversation(){
+        for(String text:List.of("괜찮아?","있잖아","있잖아 오늘 비 와","좋잖아","최고야!","대박이야","선생님 밥 먹었어요?","아저씨","오늘날씨 어때?"))
+            assertThat(AgentNames.otherCall(text,"신예지")).as(text).isFalse();
+        for(String text:List.of("은혜야","은혜야 이리 와","민수야!","지훈아","하늘님","수진씨"))
+            assertThat(AgentNames.otherCall(text,"신예지")).as(text).isTrue();
+    }
+    @Test void nonFoodPreferencesAndCookingQuestionsStaySilent(){
+        for(String text:List.of("무슨 게임 좋아해?","어떤 차 좋아해?","무슨 노래 좋아해요?","밥은 어떻게 만들어?","밥은 전자레인지에 돌려?")){
+            assertThat(AgentDemoDialogue.category(text)).as(text).isEqualTo("UNKNOWN");
+            assertThat(dialogue.reply(agent,text,null,1000).text()).as(text).isEmpty();
+        }
+        for(String text:List.of("뭐 좋아해?","어떤 맛 좋아해?","뭐 먹는 거 좋아해?"))assertThat(AgentDemoDialogue.category(text)).as(text).isEqualTo("PREFERENCE");
+        for(String text:List.of("밥은?","밥은 먹었어?","밥은 드셨어요?"))assertThat(AgentDemoDialogue.category(text)).as(text).isEqualTo("MEAL");
+    }
+    @Test void feelingsAboutALostGameAreSympathyButBareRefusalsStaySilent(){
+        for(String text:List.of("게임 못해서 속상해","오늘 게임 못해서 기분 안 좋아","낚시 하기 싫어 피곤해")){
+            assertThat(AgentDemoDialogue.category(text)).as(text).isEqualTo("EMOTION");
+            assertThat(dialogue.reply(agent,text,null,1000).text()).as(text).isNotBlank().doesNotContain("축하");
+        }
+        assertThat(AgentDemoDialogue.category("낚시 안 할래")).isEqualTo("UNKNOWN");
+        assertThat(AgentDemoDialogue.category("게임 하기 싫어")).isEqualTo("UNKNOWN");
+    }
 }

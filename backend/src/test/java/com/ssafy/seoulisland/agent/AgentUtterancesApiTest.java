@@ -30,7 +30,7 @@ import com.ssafy.seoulisland.support.S3MockInitializer;
 
 /** 상황별 대화 후보 DB와 반복 방지 (로드맵 13단계) */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "app.agents.login-ids=agenttesta,agenttestb")
+        properties = {"app.agents.login-ids=agenttesta,agenttestb","app.agents.demo-dialogue.enabled=false"})
 @ActiveProfiles("test")
 @ContextConfiguration(initializers = {PostgresInitializer.class, S3MockInitializer.class})
 class AgentUtterancesApiTest {

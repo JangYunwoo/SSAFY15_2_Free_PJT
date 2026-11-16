@@ -35,8 +35,9 @@ async function legacyScript(first, second) {
 
 export class Dialogues {
   constructor({ rng = Math.random, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), now = () => Date.now(), log = () => {}, news = null,
-    retryMs = NO_PAIR_RETRY_MS } = {}) {
-    Object.assign(this, { rng, sleep, now, log, news, retryMs });
+    retryMs = NO_PAIR_RETRY_MS, templateMode = false } = {}) {
+    Object.assign(this, { rng, sleep, now, log, news, retryMs, templateMode });
+    this.rotation = 0;
     this.members = new Map();
     this.active = false;
     this.epoch = 0;
@@ -47,14 +48,16 @@ export class Dialogues {
     this.nextAt = now() + this.interval();
   }
 
-  interval() { return (12 + this.rng() * 18) * 60_000; }
+  interval() { return this.templateMode ? 35_000 + this.rng() * 40_000 : (12 + this.rng() * 18) * 60_000; }
 
   register(name, member) {
     this.members.set(name, member);
     this.retryAt = 0; // 새로 등록된 시민(교대 재등록 포함)은 다음 tick 에 바로 본다. 재접속은 available 만 바뀌므로 재검사 간격 뒤에 반영된다
   }
 
-  interrupt() {
+  interrupt(messageId = null) {
+    if(this.templateMode && messageId && this.lastHumanMessage===messageId)return;
+    this.lastHumanMessage=messageId;
     if (this.active) this.log('사람이 끼어들어 에이전트 대본 중단');
     this.epoch++;
     this.active = false;
@@ -68,6 +71,7 @@ export class Dialogues {
    * first: 첫 번째 가능한 시민 (없으면 null)
    */
   readyFor(name) {
+    if(this.templateMode)return this.templateReadyFor(name);
     let ready = null;
     for (const key of this.members.keys()) { // entries() 는 사람마다 [이름, 멤버] 배열을 새로 만든다
       const member = this.members.get(key);
@@ -77,6 +81,20 @@ export class Dialogues {
       else ready = [[key, member]];
     }
     return { first: ready ? name : null, ready: ready && ready.length >= 2 ? ready : null };
+  }
+
+  templateReadyFor(name) {
+    const members=[...this.members].filter(([,m])=>m.available());
+    for(let n=0;n<members.length;n++){
+      const at=(this.rotation+n)%members.length,first=members[at],a=first[1].position?.();
+      if(!a || !Number.isFinite(a.x) || !Number.isFinite(a.z))continue;
+      const near=members.filter(([key,m])=>{
+        const b=m.position?.();return key!==first[0] && b && Number.isFinite(b.x) && Number.isFinite(b.z)
+          && a.place===b.place && Math.hypot(a.x-b.x,a.z-b.z)<=18;
+      });
+      if(near.length)return {first:first[0],ready:first[0]===name?[first,...near]:null};
+    }
+    return {first:members[0]?.[0]??null,ready:null};
   }
 
   async tick(name) {
@@ -98,11 +116,20 @@ export class Dialogues {
     this.active = true;
     const epoch = ++this.epoch;
     try {
-      if (first.claimOpener && !(await first.claimOpener())) return false; // 60분 1회 · 섬 전체 예산 (서버)
       const correlationId = randomUUID();
-      const script = first.compose && second.compose
-        ? await independentScript(firstName, first, secondName, second, correlationId)
-        : await legacyScript(first, second);
+      let script;
+      if(this.templateMode){
+        const response=await first.api('POST','/api/v1/agent/dialogue/demo-script',{partner:secondName,activity:second.activity?.()??null}).catch(()=>null);
+        if(!response?.ok)return false;
+        if(response.json?.enabled===false)this.templateMode=false;
+        else script=Array.isArray(response.json?.script)?response.json.script:null;
+      }
+      if(!this.templateMode){
+        if(first.claimOpener && !(await first.claimOpener()))return false;
+        script=first.compose && second.compose
+          ? await independentScript(firstName, first, secondName, second, correlationId)
+          : await legacyScript(first, second);
+      }
       if (!script || script.length !== 3) return false;
       for (const line of script) {
         if (epoch !== this.epoch || !this.active) return false;
@@ -110,7 +137,8 @@ export class Dialogues {
         if (epoch !== this.epoch || !this.active) return false;
         const member = line.who === 'partner' ? second : first;
         const text = String(line.text || '').trim().slice(0, 60);
-        if (!text || !member.available()) return false;
+        if (!text || !member.available() || this.templateMode && (!first.available() || !second.available())) return false;
+        if(this.templateMode){const a=first.position?.(),b=second.position?.();if(!a || !b || a.place!==b.place || Math.hypot(a.x-b.x,a.z-b.z)>18)return false;}
         member.send(text);
         member.remember(text);
       }
@@ -118,7 +146,7 @@ export class Dialogues {
       // 8단계: 양쪽이 같은 대화를 기억하고 (관계: 대화), 소식이 있으면 하나 전한다 (본인 일 = 상대가 한 말, 들은 일 = 소문)
       first.afterTalk?.(secondName, script);
       second.afterTalk?.(firstName, script);
-      const news = this.news?.share(firstName, secondName);
+      const news = this.templateMode?null:this.news?.share(firstName, secondName);
       if (news && epoch === this.epoch && this.active && first.available()) {
         await this.sleep(MIN_GAP_MS + this.rng() * (MAX_GAP_MS - MIN_GAP_MS));
         first.send(news.line);
@@ -128,6 +156,7 @@ export class Dialogues {
       return true;
     } finally {
       if (epoch === this.epoch) {
+        if(this.templateMode)this.rotation++;
         this.active = false;
         this.nextAt = this.now() + this.interval();
       }

@@ -25,6 +25,17 @@ public final class AgentNames {
     public static boolean otherCall(String text,String current){
         if(addressed(text,current))return false;
         if(text.strip().matches("(?:진짜야|정말이야|아니야|뭐야|누구야|이거야|그거야|저거야|거짓말이야|무슨말이야|무슨소리야|좋은거야|그런거야|장난이야)[.!?？~\\s]*"))return false;
-        return text.strip().matches("@?[가-힣]{2,5}(?:아|야|님|씨)(?:[\\s,，!?？~.:].*|$)");
+        var m=VOCATIVE.matcher(text.strip());
+        if(!m.matches())return false;
+        String stem=m.group(1),suffix=m.group(2),word=stem+suffix;
+        // Everyday words with the same shape: "괜찮아", "있잖아", "최고야", "선생님", "오늘날씨".
+        if(suffix.equals("아") && PREDICATE_END.indexOf(stem.charAt(stem.length()-1))>=0)return false;
+        if(suffix.equals("야") && stem.endsWith("이") && hasFinal(stem.charAt(stem.length()-2)))return false;
+        return !COMMON.contains(stem) && !COMMON.contains(word) && !word.matches(".*(?:날씨|솜씨|글씨|말씨|아저씨|아가씨)");
     }
+    private static final Pattern VOCATIVE=Pattern.compile("@?([가-힣]{2,5})(아|야|님|씨)(?:[\\s,，!?？~.:].*|$)",Pattern.DOTALL);
+    private static final String PREDICATE_END="잖찮않많좋같맞싫낫봤했았었겠싶있없갔왔됐줬났랐렀볐썼켰졌웠꼈녔짧넓높깊얇굵작";
+    private static final Set<String> COMMON=Set.of("최고","다행","처음","오랜만","혼자","내일","오늘","지금","여기","거기","저기","어디","언제","나중","친구","바보","대박","진심","농담","비밀","사실","걱정","문제",
+            "선생님","사장님","형님","누님","손님","고객님","회장님","부장님","팀장님","기사님","할머님","아버님","어머님","교수님","주인님","선배님","여러분");
+    private static boolean hasFinal(char c){return c>='가' && c<='힣' && (c-'가')%28!=0;}
 }
