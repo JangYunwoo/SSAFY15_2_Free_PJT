@@ -69,8 +69,11 @@ export default function ChatBox({ engine }) {
   const lines = open ? chat : preview.lines;
 
   const send = async () => {
-    if (sending && !agentConversation?.sessionId || !text.trim()) return;
-    const submitted = text;
+    const submitted = text.trim();
+    // 빈 칸에서 Enter는 말 전송이 아니라 채팅 닫기다. 기존 입력 흐름과 같게
+    // 게임 캔버스에 포커스를 돌려 즉시 이동할 수 있게 한다.
+    if (!submitted) { engine.closeChat(); return; }
+    if (sending && !agentConversation?.sessionId) return;
     if(agentConversation?.sessionId){
       const session=agentConversation.sessionId;setText('');
       void engine.say(submitted).then(accepted=>{
