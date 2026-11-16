@@ -422,6 +422,12 @@ export class ConversationInteractions {
         if(['ride_agent_driver','ride_user_driver'].includes(state.mode)){
           this.vehicleMode=state.mode;return await this.performVehicle(life,id,state,finish);
         }
+        // 시연: 부른 사람이 게임 · 가게 · 집 안에 있는 동안 섬 그 자리에서 기다린다. 나오면 그대로 다시 따라간다 (멀면 제한된 재합류).
+        if(state.status==='ACTIVE' && state.apart===true && w.place==='world'){
+          stopInteractionTravel(w);this.fishBeside(life,w,false);w.rest=Infinity;life.step?.();
+          trail.clear();lastTarget=null;progressAt=life.now();last={x:w.x,z:w.z};
+          await life.sleep(750);continue;
+        }
         if(state.status!=='ACTIVE' || !state.target || state.target.place!=='world' || w.place!=='world'){
           await finish('FAIL','SPACE_CHANGED');break;
         }

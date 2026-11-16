@@ -253,3 +253,25 @@ test('when the user fishes, the companion beside them fishes too and puts the ro
   assert.equal(phases.at(-1),'off','rod put away after the user stopped');
   assert.equal(f.life.phase,'off');
 });
+test('demo: while the caller is inside a game the companion waits on the island instead of failing, then follows again',async()=>{
+  const f=fixture({cancelAt:14});let reads=0;
+  f.custom((method,path,body)=>{
+    if(method!=='GET' || f.state.status!=='ACTIVE')return undefined;
+    reads++;
+    // reads 1..6: the caller is in a minigame (place mini:fruit) and the server marks the plan apart
+    if(reads<=6){f.state.apart=true;f.state.target={...f.state.target,place:'mini:fruit'};}
+    else{delete f.state.apart;f.state.target={...f.state.target,place:'world'};}
+    return undefined;
+  });
+  const start={x:f.wander.x,z:f.wander.z};
+  f.life.forceInteraction(id);await f.life.execute(f.life.agenda.take());
+  assert.equal(f.calls.filter(c=>c.body?.action==='FAIL').length,0,'waiting apart never fails the follow');
+  assert.ok(reads>6,'it kept reading the plan while apart');
+  assert.ok(Math.hypot(f.wander.x-start.x,f.wander.z-start.z)>1,'it follows again once the caller is back');
+});
+test('without the apart mark a caller in another place still ends the follow (SPACE_CHANGED)',async()=>{
+  const f=fixture();
+  f.custom((method)=>{if(method==='GET' && f.state.status==='ACTIVE')f.state.target={...f.state.target,place:'mini:fruit'};return undefined;});
+  f.life.forceInteraction(id);await f.life.execute(f.life.agenda.take());
+  assert.equal(f.calls.find(c=>c.body?.action==='FAIL')?.body.reason,'SPACE_CHANGED');
+});

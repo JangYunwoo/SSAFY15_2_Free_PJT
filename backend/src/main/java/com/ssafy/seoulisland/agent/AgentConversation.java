@@ -278,6 +278,8 @@ public class AgentConversation {
         Map<String,Object> result=new LinkedHashMap<>();result.put("sessionId",s.id);
         if(together==null){
             // One of them already went into (or out of) the home: the conversation waits for the other a moment.
+            // 시연: 사용자가 게임 · 가게 안에 있는 동안에도 기다리는 동행이 살아 있다고 알린다 (나오면 그대로 다시 따라감).
+            if(interactions.demo())interactions.touchConversation(me,s.agent,s.id,()->{synchronized(this){if(sessions.get(me)!=s)throw fail(409,"SESSION_EXPIRED","대화 상대를 다시 선택해 주세요.");}});
             if(interactions.enabled()){var action=interactions.current(me,s.agent);if(action!=null)result.put("interaction",action);}
             return result;
         }

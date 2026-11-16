@@ -76,6 +76,30 @@ class AgentInteractionsApiTest {
         return UUID.fromString(opened.child("interaction").get("id").toString());
     }
     String session(User u){return jdbc.queryForObject("SELECT interaction->>'sessionId' FROM agent_social_plans WHERE creator_player_id=? ORDER BY created_at DESC LIMIT 1",String.class,u.id());}
+    Island.ConversationResident at(User u,String place){return new Island.ConversationResident(u.id(),"m"+u.id(),"동행"+u.login().substring(2,6),place,0,0,u.login());}
+    @Test void demoCallerInsideAGameKeepsTheFollowWaitingAndTheRunnerSeesApart(){
+        interactions.demo(com.ssafy.seoulisland.demo.CompanionDemo.of(true));
+        try{
+            User u=create(false),a=create(true);ready(u,a);UUID id=pause(u,a);String s=session(u);
+            report(a,id,"START",1);
+            live.set(List.of(at(u,"mini:fruit"),resident(a,2,0)));
+            var view=get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1");
+            assertThat(view.status()).as(view.body().toString()).isEqualTo(200);
+            assertThat(view.body()).containsEntry("status","ACTIVE").containsEntry("apart",true);
+            assertThat(post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s)).status()).isEqualTo(200);
+            assertThat(get(u,"/api/v1/agent-conversations/interactions/"+id).body()).containsEntry("status","ACTIVE");
+            // back on the island: the same plan goes on (no new call), the apart mark is gone
+            live.set(List.of(resident(u,0,0),resident(a,2,0)));
+            var back=get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1");
+            assertThat(back.body()).containsEntry("status","ACTIVE").doesNotContainKey("apart");
+        }finally{interactions.demo(com.ssafy.seoulisland.demo.CompanionDemo.of(false));}
+    }
+    @Test void withoutTheDemoACallerInsideAGameStillEndsTheFollow(){
+        User u=create(false),a=create(true);ready(u,a);UUID id=pause(u,a);
+        report(a,id,"START",1);
+        live.set(List.of(at(u,"mini:fruit"),resident(a,2,0)));
+        assertThat(get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1").body()).containsEntry("status","FAILED").containsEntry("reason","SPACE_CHANGED");
+    }
     @Test void conversationCloseWaitsForActualStopAndDoesNotClaimEarlyResume(){
         User u=create(false),a=create(true);ready(u,a);UUID id=pause(u,a);String s=session(u);
         assertThat(report(a,id,"START",1).body()).containsEntry("state","ACTIVE").containsEntry("stopped",false);

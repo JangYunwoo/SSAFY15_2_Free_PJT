@@ -357,6 +357,46 @@ class NpcChatServiceTest {
     }
 
     @Test
+    @DisplayName("시연: 대화창을 열면 [따라와] 없이 동행이 열리고 시간으로 끝나지 않는다 · 끄면 예전처럼 멈추기만 한다")
+    void demoTalkingStartsAFollowThatDoesNotTimeOut() {
+        FakeMemory memory = new FakeMemory();
+        FakeStage stage = new FakeStage();
+        NpcChatService s = service(new FakeLlm(m -> "{}"), true, 20, stage, memory);
+        s.demo(com.ssafy.seoulisland.demo.CompanionDemo.of(true));
+        NpcChatService.HoldReply opened = s.hold(ME, "rangi");
+        assertThat(opened.held()).as("멈추지 않고 따라옴").isFalse();
+        assertThat(stage.announced.getLast()).containsEntry("companion", "start").containsEntry("act", "follow")
+                .containsEntry("follow", "r-" + ME.playerId().toString().substring(0, 4));
+        int before = stage.announced.size();
+        s.hold(ME, "rangi");
+        assertThat(stage.announced).as("같은 대화창을 다시 열어도 동행이 두 번 생기지 않음").hasSize(before);
+        // 70초가 지나도 (예전 따라오기 시간) 같이 다니는 중 → 다른 곳 고르기는 refuse.together
+        memory.now = memory.now.plus(NpcChatService.FOLLOW_FOR).plusSeconds(600);
+        assertThat(s.companionOf("rangi", ME.playerId())).isNotNull();
+        // [그래, 가 봐] 로만 끝남
+        assertThat(s.act(ME, "rangi", press("go_back", null)).ok()).isTrue();
+        assertThat(s.companionOf("rangi", ME.playerId())).isNull();
+
+        FakeStage off = new FakeStage();
+        NpcChatService plain = service(new FakeLlm(m -> "{}"), true, 20, off, new FakeMemory());
+        plain.hold(ME, "rangi");
+        assertThat(off.announced).allSatisfy(m -> assertThat(m).doesNotContainKey("companion"));
+        assertThat(plain.companionOf("rangi", ME.playerId())).isNull();
+    }
+
+    @Test
+    @DisplayName("시연: 다른 사람과 섬을 걷는 중인 주민은 대화창을 열어도 빼앗아 오지 않는다")
+    void demoFollowDoesNotTakeAnotherOwnersCompanion() {
+        FakeStage stage = new FakeStage();
+        NpcChatService s = service(new FakeLlm(m -> "{}"), true, 20, stage, new FakeMemory());
+        s.demo(com.ssafy.seoulisland.demo.CompanionDemo.of(true));
+        PlayerPrincipal other = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "주민둘");
+        s.hold(other, "rangi");
+        s.hold(ME, "rangi");
+        assertThat(s.companionOf("rangi", ME.playerId())).isNull();
+    }
+
+    @Test
     @DisplayName("버튼 사전조건: 지도에 없는 곳 · 섬에 없는 사람의 차 · 자는 칸(섬 시계, 서버 계산) · 물가 · 봇 없는 놀이 · 안 하는 놀이는 주민다운 말로 거절 · 모르는 행동은 400")
     void buttonPreconditions() {
         FakeStage stage = new FakeStage();
