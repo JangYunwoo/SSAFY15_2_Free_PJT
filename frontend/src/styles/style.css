@@ -2980,7 +2980,7 @@ dialog.quest-abandon-dialog { color: var(--fg); border: 2px solid var(--chip); p
 .account-withdrawal label { display: grid; gap: 6px; font-size: 13px; }
 .account-withdrawal button { color: #8d3434; }
 /* 자동차 거래소 전체 화면 (작업지시 4번): 작은 패널 대신 화면 가득 · 휴대폰도 가득 · 카드 여러 열 */
-#shopPanel.shop-exchange { position: fixed; inset: 12px; width: auto; max-width: none; height: auto; max-height: none; display: flex; flex-direction: column; overflow: hidden; z-index: 60; }
+#shopPanel.shop-exchange { position: fixed; inset: 12px; transform: none; width: auto; max-width: none; height: auto; max-height: none; display: flex; flex-direction: column; overflow: hidden; z-index: 60; }
 #shopPanel.shop-exchange .shop-exchange-body { flex: 1; min-height: 0; overflow: auto; }
 #shopPanel.shop-exchange .market-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
 #shopPanel.shop-exchange .market-tiers { margin: 4px 0 8px; }
