@@ -27,7 +27,7 @@ export function clearOfColliders(cgrid, x, z, rad = 0.3, withDecor = false, vehi
 
 // w: { map, landField, streamField, walkRects, cgrid, placing }
 export function passableAt(w, x, z, rad, vehicle) {
-  return surfacePassable(w.map, w.landField, w.streamField, x, z, rad, vehicle || !w.placing, w.walkRects)
+  return surfacePassable(w.map, w.landField, w.streamField, x, z, rad, vehicle || !w.placing, w.walkRects, w.roadBridges?.deckAt)
     && clearOfColliders(w.cgrid, x, z, rad, !!w.placing, vehicle);
 }
 
