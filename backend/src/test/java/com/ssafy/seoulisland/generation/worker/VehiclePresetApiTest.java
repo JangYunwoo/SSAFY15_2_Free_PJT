@@ -79,14 +79,18 @@ class VehiclePresetApiTest {
         Map<String, String> worker = Map.of("X-Worker-Id", "test-worker", "X-Worker-Secret", "test-worker-secret");
         Res claim = api.sendWithHeaders("POST", "/internal/v1/generation-jobs/claim",
                 com.ssafy.seoulisland.support.GenerationFixtures.workerReadyBody(), worker);
-        assertThat(claim.status()).isEqualTo(204);
+        // (같은 DB 를 쓰는 다른 테스트의 대기 작업은 집을 수 있다 — 이 작업만 그대로인지 본다)
+        assertThat(claim.status()).isIn(200, 204);
+        if (claim.status() == 200) assertThat(claim.body().get("jobId")).isNotEqualTo(jobId);
+        assertThat(jdbc.queryForObject("SELECT leased_by FROM generation_jobs WHERE id=?::uuid", String.class, jobId))
+                .isEqualTo(VehiclePresetGeneration.WORKER_ID);
 
         assertThat(presets.completeDue()).isEqualTo(1);
         Map<String, Object> job = api.send("GET", "/api/v1/generation-jobs/" + jobId, null, session).body();
         assertThat(job.get("status")).isEqualTo("SUCCEEDED");
         String report = jdbc.queryForObject("SELECT validation_report_json::text FROM generation_artifacts WHERE generation_job_id=?::uuid",
                 String.class, jobId);
-        assertThat(report).contains("\"primaryPaint\":\"material-slot-v1\"").contains("\"passed\":true").contains("\"provider\":\"preset\"");
+        assertThat(report.replace(" ", "")).contains("\"primaryPaint\":\"material-slot-v1\"").contains("\"passed\":true").contains("\"provider\":\"preset\"");
         String preset = jdbc.queryForObject("SELECT validation_report_json->'generation'->>'preset' FROM generation_artifacts WHERE generation_job_id=?::uuid",
                 String.class, jobId);
 
