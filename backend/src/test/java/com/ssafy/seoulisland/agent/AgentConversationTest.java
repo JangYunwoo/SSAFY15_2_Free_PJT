@@ -56,7 +56,7 @@ class AgentConversationTest {
         var interactions=enabledInteractions();UUID s=open(u,a);
         UUID taken=open(v,a);
         verify(interactions).cancelPending(u,s);verify(interactions).cancelOpen(u,a);
-        verify(interactions,never()).cancelOpen(eq(v),any());
+        verify(interactions,never()).cancelOpen(eq(v),any());verify(interactions).cancelOthers(v,a);
         assertThat(taken).isNotNull();
         // the new caller's call waits quietly while the earlier plan is still stopping (no "busy" notice)
         when(interactions.current(v,a)).thenReturn(null);

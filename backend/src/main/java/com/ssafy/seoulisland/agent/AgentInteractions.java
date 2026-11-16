@@ -230,9 +230,9 @@ public class AgentInteractions {
             boolean ours=existing.user().equals(user) && session.toString().equals(existing.meta().get("sessionId"));
             if(!ours){
                 // Another user's (or an older conversation's) plan: the latest caller takes the resident over.
-                // That plan is cancelled here; until its body has stopped (left a car / a home) the new call waits quietly.
-                if(OPEN.contains(existing.status())){save(existing,"CANCELLED","PREEMPTED",existing.status().equals("PROPOSED"));wake(agent,existing.id());}
-                if(OPEN.contains(existing.status()) && existing.status().equals("PROPOSED"))continue;
+                // A call that never started is simply replaced. A running plan was already cancelled by the takeover
+                // (AgentConversation.open, its own transaction); until its body has stopped (left a car / a home) the new call waits quietly.
+                if(existing.status().equals("PROPOSED")){save(existing,"CANCELLED","PREEMPTED",true);wake(agent,existing.id());continue;}
                 throw problem(409,HANDOFF,"잠깐만요, 금방 갈게요.");
             }
             if(OPEN.contains(existing.status()) || !Boolean.TRUE.equals(existing.meta().get("stopped")))throw problem(409,"INTERACTION_BUSY","이미 함께하는 일이 있어요. 먼저 그 일을 마쳐요.");}
@@ -295,6 +295,13 @@ public class AgentInteractions {
         var ids=db.sql("SELECT id FROM agent_social_plans WHERE creator_player_id=? AND interaction->>'sessionId'=? AND (status='PROPOSED' OR (status='ACTIVE' AND interaction->>'mode' IN ('conversation','follow'))) ORDER BY interaction->>'agentId'")
                 .params(user,session.toString()).query(UUID.class).list();
         for(UUID id:ids){Row r=locked(id);if(r.status().equals("PROPOSED") || r.status().equals("ACTIVE") && (conversationMode(r) || followMode(r))){save(r,"CANCELLED","SESSION_CHANGED",r.status().equals("PROPOSED"));wake(r.agent(),id);}}
+    }
+    /** The latest caller takes the resident: every open plan another user has with it is cancelled (each body cleans up as usual). */
+    @Transactional
+    public void cancelOthers(UUID user,UUID agent){
+        var ids=db.sql("SELECT id FROM agent_social_plans WHERE creator_player_id<>? AND interaction->>'agentId'=? AND status IN ('PROPOSED','ACCEPTED','MEETING','ACTIVE')")
+                .params(user,agent.toString()).query(UUID.class).list();
+        for(UUID id:ids){Row r=locked(id);if(OPEN.contains(r.status()) && !r.user().equals(user)){save(r,"CANCELLED","PREEMPTED",r.status().equals("PROPOSED"));wake(r.agent(),id);}}
     }
     /** A goodbye ends everything this user is doing with this resident (call, follow, trip, ride, visit); each body cleans up as usual. */
     @Transactional

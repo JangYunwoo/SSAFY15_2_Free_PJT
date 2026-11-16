@@ -226,8 +226,11 @@ public class AgentConversation {
             }
         }
         handedOff.remove(me);
-        if(interactions.enabled())takenOver.forEach((other,session)->{interactions.cancelPending(other,session);interactions.cancelOpen(other,request.targetId());});
-        if(previous!=null && interactions.enabled())interactions.cancelPending(me,previous.id);
+        if(interactions.enabled()){
+            takenOver.forEach((other,session)->{interactions.cancelPending(other,session);interactions.cancelOpen(other,request.targetId());});
+            interactions.cancelOthers(me,request.targetId());
+        }
+        if(previous!=null && interactions.enabled()){interactions.cancelPending(me,previous.id);if(previous.agent.equals(request.targetId()))interactions.cancelOpen(me,previous.agent);}
         if(interactions.enabled()){
             var active=interactions.current(me,request.targetId());
             result=new LinkedHashMap<>(result);
