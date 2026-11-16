@@ -63,6 +63,7 @@ test('가까우면 걷고, 멀면 차, 아주 멀고 역이 양쪽에 가까우�
   assert.equal(planTrip(stations, { x: 0, z: 0 }, { x: 10, z: 0 }, { rng: always }).mode, 'walk');
   assert.equal(planTrip(stations, { x: 0, z: 0 }, { x: CAR_MIN + 5, z: 0 }, { rng: always }).mode, 'car');
   assert.equal(planTrip(stations, { x: 0, z: 0 }, { x: CAR_MIN + 5, z: 0 }, { rng: never }).mode, 'walk', '버릇상 안 탈 수도');
+  assert.equal(planTrip(stations, { x: 5, z: 5 }, { x: 195, z: 5 }, { rng: always, ownCar: true }).mode, 'car', '내 차가 있으면 지하철보다 내 차');
   const sub = planTrip(stations, { x: 5, z: 5 }, { x: 195, z: 5 }, { rng: always });
   assert.equal(sub.mode, 'subway');
   assert.equal(sub.from.id, 'a'); assert.equal(sub.to.id, 'b');
@@ -155,4 +156,17 @@ test('지하철 열차가 안 오면 역 사이 순간이동 대신 걸어간다
   assert.deepEqual(teleports, [], '순간이동 없음');
   assert.equal(walked.at(-1), 'far-goal', '목적지까지 걸어감');
   assert.equal(events.find((e) => e.type === 'subway')?.mode, 'walk');
+});
+
+// ---------- 2026-11-16: 차 있는 에이전트는 차를 많이 탄다 · 못 산 에이전트는 걷는다 ----------
+test('내 차가 있으면 조금만 멀어도 거의 늘 차, 없으면 걷기', () => {
+  const half = () => 0.5;
+  assert.equal(planTrip(stations, { x: 0, z: 0 }, { x: 22, z: 0 }, { rng: half, habits: { carChance: 0.35 }, canDrive: true, ownCar: true }).mode, 'car');
+  assert.equal(planTrip(stations, { x: 0, z: 0 }, { x: 22, z: 0 }, { rng: half, habits: { carChance: 0.35 }, canDrive: false }).mode, 'walk');
+  const w = new Wanderer(grid, cards[0], { rng: () => 0.5 });
+  w.habits = { ...w.habits, carChance: 0.35 };
+  w.length = 22; w.canDrive = () => true; w.ownCar = () => true; w.chooseVehicle(null);
+  assert.equal(w.driving, true, '내 차가 있으면 탄다');
+  w.canDrive = () => false; w.ownCar = () => false; w.chooseVehicle(null);
+  assert.equal(w.driving, false, '못 샀으면 걷는다');
 });

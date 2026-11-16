@@ -32,6 +32,8 @@ export class Showroom {
       return { skipped: true, summary: '차량 구매 예산이 회복되면 다시 방문해요' };
     const key = createHash('sha256').update(`showroom:${this.card.loginId}:${choice.modelCode}`).digest('hex').slice(0, 32);
     const r = await this.api('POST', `/api/v1/agent/showroom/${encodeURIComponent(choice.modelCode)}/purchase`, undefined, { idem: true, key }).catch(() => null);
+    // 다른 에이전트가 먼저 산 차 (차 한 종류는 한 명만): 바로 다른 차를 다시 고른다
+    if (r?.json?.code === 'SHOWROOM_TAKEN') { this.choice = null; this.checked = -Infinity; this.next = this.now(); return { skipped: true, summary: `${choice.name ?? choice.modelCode} 는 다른 주민이 먼저 샀어요` }; }
     if (!r?.ok || !r.json?.active || !r.json.vehicleAssetId) return { ok: false, failure: r?.json?.code ?? 'NETWORK', summary: '자동차 구매·선택 확인 실패' };
     const current = await this.api('GET', '/api/v1/agent/lifestyle').catch(() => null);
     if (!current?.ok || current.json?.activeVehicleId !== r.json.vehicleAssetId || current.json?.activeDrawnVehicleId)

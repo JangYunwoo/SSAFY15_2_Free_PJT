@@ -24,11 +24,9 @@ public class AgentShowroom {
         var catalog=new LinkedHashMap<String,Object>(models.catalog(me.accountId()));
         Set<String> unavailable=new HashSet<>(db.sql("SELECT s.model_code FROM agent_showroom_purchases s JOIN owned_assets a ON a.id=s.vehicle_asset_id WHERE s.player_id=? AND (a.owner_player_id<>? OR a.lifecycle_status<>'ACTIVE')").params(me.playerId(),me.playerId()).query(String.class).list());
         @SuppressWarnings("unchecked") var entries=(List<Map<String,Object>>)catalog.get("models");
-        // 같은 차로 몰리지 않게: 차종마다 그 차를 산 에이전트 수 (agentOwners) — 러너가 적게 팔린 차부터 고른다
-        Map<String,Long> owners=new HashMap<>();
-        db.sql("SELECT model_code, count(DISTINCT player_id) FROM agent_showroom_purchases GROUP BY model_code").query((rs,i)->owners.put(rs.getString(1),rs.getLong(2))).list();
-        catalog.put("models",entries.stream().filter(m->"ACTIVE".equals(m.get("status"))&&!Boolean.TRUE.equals(m.get("starter"))&&!VehicleModelService.REWARD_F1.equals(m.get("modelCode"))&&!unavailable.contains(m.get("modelCode")))
-                .map(m->{var x=new LinkedHashMap<String,Object>(m);x.put("agentOwners",owners.getOrDefault(String.valueOf(m.get("modelCode")),0L));return (Map<String,Object>)x;}).toList());
+        // 차 한 종류는 에이전트 한 명만 (2026-11-16): 다른 에이전트가 이미 산 차는 목록에서 뺀다. 남은 차가 없으면 걸어 다닌다
+        Set<String> taken=new HashSet<>(takenByOtherAgents(me.playerId()));
+        catalog.put("models",entries.stream().filter(m->"ACTIVE".equals(m.get("status"))&&!Boolean.TRUE.equals(m.get("starter"))&&!VehicleModelService.REWARD_F1.equals(m.get("modelCode"))&&!unavailable.contains(m.get("modelCode"))&&!taken.contains(m.get("modelCode"))).toList());
         return catalog;
     }
     @Transactional
@@ -43,6 +41,9 @@ public class AgentShowroom {
             UUID existing=db.sql("SELECT p.vehicle_asset_id FROM agent_showroom_purchases p JOIN owned_assets a ON a.id=p.vehicle_asset_id WHERE p.player_id=? AND p.model_code=? AND a.owner_player_id=? AND a.lifecycle_status='ACTIVE'").params(player,code,player).query(UUID.class).optional().orElse(null);
             UUID asset=existing;
             if(asset==null){
+                // 같은 차를 두 에이전트가 동시에 사지 못하게 차 코드마다 잠근 뒤 다시 본다
+                db.sql("SELECT pg_advisory_xact_lock(hashtextextended(?,0))").param("agent-showroom:"+code).query((rs,i)->1).list();
+                if(takenByOtherAgents(player).contains(code))throw new ApiProblem(409,"SHOWROOM_TAKEN","다른 주민이 이미 산 차예요.");
                 if(db.sql("SELECT EXISTS(SELECT 1 FROM agent_showroom_purchases WHERE player_id=? AND model_code=?)").params(player,code).query(Boolean.class).single())throw new ApiProblem(409,"SHOWROOM_ALREADY_PURCHASED","이미 구매한 차종이에요.");
                 var full=limits.check(player,model.gradeCode(),null,null);if(full!=null)throw new ApiProblem(409,"VEHICLE_GRADE_LIMIT",full.message(),full.details());
                 com.ssafy.seoulisland.loan.LoanPurchaseGuard.requireRepaid(db,player);
@@ -65,5 +66,16 @@ public class AgentShowroom {
         db.sql("DELETE FROM player_drawn_vehicle_selections WHERE player_id=?").param(player).update();
         events.publishEvent(new com.ssafy.seoulisland.drawnvehicle.DrawnVehicleService.SelectionChanged(player));
         return result;
+    }
+
+    /** 다른 에이전트(켜진 카드)가 이미 가진 차 코드 — 매장 차는 에이전트 한 명만 산다 */
+    private List<String> takenByOtherAgents(UUID me){
+        return db.sql("""
+                SELECT DISTINCT pvm.model_code FROM player_vehicle_models pvm
+                JOIN players p ON p.id=pvm.player_id
+                JOIN auth_identities ai ON ai.account_id=p.account_id AND ai.provider='LOCAL'
+                JOIN agent_cards c ON c.login_id=ai.provider_subject AND c.enabled
+                WHERE pvm.player_id<>?
+                """).param(me).query(String.class).list();
     }
 }

@@ -893,7 +893,7 @@ export class Life {
       }
       return false;
     };
-    const plan = planTrip(this.grid.stations, w, target, { rng: this.rng, habits: w.habits, canDrive: w.canDrive?.() !== false });
+    const plan = planTrip(this.grid.stations, w, target, { rng: this.rng, habits: w.habits, canDrive: w.canDrive?.() !== false, ownCar: !!w.ownCar?.() });
     if (plan.mode === 'subway') {
       // 이동 관측: 역까지 → 타고 감 → 마지막 걸음 (heartbeat travelPhase 로 관리자에게 보임)
       try {
