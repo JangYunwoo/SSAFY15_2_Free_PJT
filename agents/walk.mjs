@@ -44,6 +44,8 @@ export const STILL_S = 1; // 이만큼 제자리면 '멈춘 몸'
 export const TARGET_SNAP_M = 24;
 // 그래도 목적지가 남아 있으면(퀘스트 체크포인트 반경 3~4m · 면허시험장 마당) 이 안이면 마지막을 곧장 간다 (사람도 그 자리까지 걸어감)
 export const FINAL_APPROACH_M = 24;
+// walkTo offGrid: 걷기 칸에서 먼 목적지는 이 안에서 가장 가까운 걷기 칸까지 길로 간다 (없으면 섬 전체에서)
+const OFF_GRID_END_R = 64;
 export const ARRIVE_M = 1;
 export const SIDESTEP_M = 1.4;
 export const OVERLAP_M = 0.5;
@@ -468,11 +470,22 @@ export class Wanderer {
     return c && Math.hypot(c.x - target.x, c.z - target.z) <= TARGET_SNAP_M ? c : target;
   }
 
-  /** 정해 준 곳으로 걷기 (유저가 지도에서 찍은 것처럼). 길이 없으면 false */
-  walkTo(target, { why = 'goto', look = null, run = null, drive = null } = {}) {
+  /**
+   * 정해 준 곳으로 걷기 (유저가 지도에서 찍은 것처럼). 길이 없으면 false.
+   * offGrid: 목적지가 걷기 칸에서 TARGET_SNAP_M 보다 멀어도(공원 잔디 한가운데 · 광장 분수대 앞) 가장 가까운 걷기 칸까지 길로 가고
+   * 남은 길은 마른 땅(approachBits)으로 걷는다. 사람이 실제로 서 있는 자리처럼 걸어서 닿는 곳에만 쓴다.
+   */
+  walkTo(target, { why = 'goto', look = null, run = null, drive = null, offGrid = false } = {}) {
     // 걷기 칸 밖(집 문 앞 잔디 등)에 서 있으면 가장 가까운 걷기 칸에서 출발한다 (첫 걸음은 그 칸으로 곧장)
     const from = this.grid.canWalk(this.x, this.z) ? { x: this.x, z: this.z } : this.grid.nearest(this.x, this.z, 6) ?? { x: this.x, z: this.z };
-    let path = this.grid.route(from, this.walkableTarget(target));
+    const snapped = this.walkableTarget(target);
+    let path = this.grid.route(from, snapped);
+    if (!path && offGrid && snapped === target && Number.isFinite(target?.x) && Number.isFinite(target?.z)) {
+      const end = this.grid.nearest(target.x, target.z, OFF_GRID_END_R);
+      const road = end && this.grid.route(from, end);
+      const tail = road && this.grid.route(end, { x: target.x, z: target.z }, 40000, this.grid.approachBits);
+      if (road && tail) path = [...road, ...tail.slice(1)];
+    }
     if (path && !this.grid.canWalk(this.x, this.z)) {
       const approach = this.grid.route({ x: this.x, z: this.z }, from, 40000, this.grid.approachBits);
       path = approach ? [...approach, ...path.slice(1)] : null;
