@@ -54,12 +54,12 @@ class VehicleModelApiTest {
     }
 
     @Test
-    @DisplayName("손님은 기본 카트(무료 · 보유) + 슈퍼카 + 매장 라인업 10대를 본다. physics · 능력치는 서버 계산, 은퇴 모델은 안 보임")
+    @DisplayName("손님은 기본 카트(무료 · 보유) + 슈퍼카 + 매장 라인업 200대를 본다. physics · 능력치는 서버 계산, 은퇴 모델은 안 보임")
     void 손님_목록() {
         fx();
         Res res = api.send("GET", "/api/v1/vehicle-models", null, null);
         assertThat(res.status()).isEqualTo(200);
-        assertThat(res.list("models")).hasSize(12);
+        assertThat(res.list("models")).hasSize(202);
         assertThat(((Map<?, ?>) model(res, "super-italia").get("appearance")).get("realModel")).isEqualTo("italia");
         // 매장 라인업: 모델 코드 = 프런트 모양 열쇠(realModel) · 모두 고급 4800냥 (첫 차 값은 그대로)
         Map<String, Object> pickup = model(res, "us-pickup-ranch");
