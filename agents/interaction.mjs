@@ -11,6 +11,12 @@ const TRAIL_STEP=0.75,TRAIL_MAX=80,TRAIL_JOIN=4;
 /** After the user walks out of a home, the companion waits this long at the door for the conversation to call it again. */
 export const HOME_REJOIN_WAIT_MS=10_000;
 const AROUND=[0,Math.PI/2,-Math.PI/2,Math.PI/4,-Math.PI/4,3*Math.PI/4,-3*Math.PI/4,Math.PI];
+/**
+ * Bounded rejoin (live demo): a companion whose way is blocked, that is stuck, or that is extremely far away
+ * (the user took a taxi / a water taxi to the farm island) reappears beside the user with a normal { t:warp, why:'rejoin' }.
+ * Walking stays the default; at most REJOIN_MAX rejoins per REJOIN_WINDOW_MS, REJOIN_GAP_MS apart.
+ */
+export const REJOIN_FAR=120,REJOIN_GAP_MS=8_000,REJOIN_MAX=4,REJOIN_WINDOW_MS=120_000,REJOIN_STUCK_MS=12_000;
 
 /**
  * Where the companion stands: `gap` from the user on the side it comes from (behind a walking user).
@@ -67,7 +73,35 @@ export function stopInteractionTravel(w) {
 }
 
 export class ConversationInteractions {
-  constructor({api,fencingToken,active=()=>true,send=()=>false,prepareVehicle=()=>false,log=()=>{},timeoutMs=2500}) {Object.assign(this,{api,fencingToken,active,send,prepareVehicle,log,timeoutMs});}
+  constructor({api,fencingToken,active=()=>true,send=()=>false,prepareVehicle=()=>false,log=()=>{},timeoutMs=2500}) {Object.assign(this,{api,fencingToken,active,send,prepareVehicle,log,timeoutMs});this.rejoins=[];}
+  /**
+   * The user is fishing and the companion stands beside them: it fishes too (the normal fishing pose broadcast,
+   * no catch and no reward), facing the way the user last walked (toward the water). Otherwise its rod is put away.
+   */
+  fishBeside(life,w,on,trail){
+    if(on){
+      if(!this.fishing){
+        this.fishing=true;life.phase='wait';
+        const p=trail?.points??[],a=p.at(-2),b=p.at(-1);
+        this.fishYaw=a && b && Math.hypot(b.x-a.x,b.z-a.z)>1e-3?Math.atan2(b.x-a.x,b.z-a.z):w.yaw;
+      }
+      if(Number.isFinite(this.fishYaw))w.yaw=this.fishYaw;
+      w.rest=Infinity;
+    }else if(this.fishing){this.fishing=false;life.phase='off';}
+  }
+  /** One bounded rejoin beside the user (see REJOIN_*). false when the budget is used up. */
+  rejoinBeside(life,w,user,why){
+    const now=life.now();
+    this.rejoins=this.rejoins.filter(t=>now-t<REJOIN_WINDOW_MS);
+    if(!Number.isFinite(user?.x) || !Number.isFinite(user?.z) || this.rejoins.length>=REJOIN_MAX || now-(this.rejoins.at(-1)??-Infinity)<REJOIN_GAP_MS)return false;
+    const onGrid=p=>w.grid.canWalk(p.x,p.z);
+    const spot=standPoint(w,user,FOLLOW_GAP,onGrid);
+    stopInteractionTravel(w);
+    if(onGrid(spot))w.teleport(spot,'rejoin');else w.teleportRaw(spot.x,spot.z,'rejoin');
+    w.rest=Infinity;w.yaw=Math.atan2(user.x-w.x,user.z-w.z);
+    this.rejoins.push(now);this.log(`동행 재합류 (${why}): 부른 사람 곁으로`);
+    return true;
+  }
   async request(id,action=null,reason=null) {
     const fence=this.fencingToken();
     if(!UUID.test(id??'') || !Number.isSafeInteger(fence) || fence<=0)return null;
@@ -99,7 +133,9 @@ export class ConversationInteractions {
       if(life.hardToStop?.())this.log(`동행 요청 ${plan.id}: 지금은 바로 못 끊는 중 (${life.wander.tripPhase??life.wander.place}) — 끝나는 대로 감`);
       return true;
     }
-    if(life.task?.kind==='interaction' || life.agenda.has('interaction'))return this.skip(plan,'interaction_busy');
+    // A plan handed over from the running one (follow → home / ride) is taken right after it, like a call.
+    if(life.task?.kind==='interaction'){this.deferred=plan;return this.skip(plan,'after_current_interaction');}
+    if(life.agenda.has('interaction'))return this.skip(plan,'interaction_busy');
     // Existing promises and a train wait/ride have no resumable handoff contract; honor them first.
     if(life.task?.kind==='together' || ['waiting','riding'].includes(life.wander.tripPhase) || life.task && !life.task.interruptible){this.skip(plan,'declined_busy');await this.request(plan.id,'DECLINE','BUSY');return false;}
     return life.forceInteraction(plan.id) || this.skip(plan,life.interactionRefusal??'not_queued');
@@ -317,6 +353,13 @@ export class ConversationInteractions {
     if(distance>=FOLLOW_STOP_MIN && distance<=FOLLOW_STOP_MAX){
       stopInteractionTravel(w);w.rest=Infinity;w.yaw=Math.atan2(user.x-w.x,user.z-w.z);return 'stand';
     }
+    // Both beyond the walk map (farm island and other off-grid ground): straight steps beside the user, no road routing.
+    if(!w.grid.canWalk(user.x,user.z) && !w.grid.canWalk(w.x,w.z) && distance<=40){
+      const spot=standPoint(w,user,FOLLOW_GAP);
+      const changed=!routedFor || Math.hypot(routedFor.x-user.x,routedFor.z-user.z)>0.5;
+      if(!changed && w.path)return 'walking';
+      return w.straightOffGrid?.(spot.x,spot.z,why,{run:distance>4})?'routed':'failed';
+    }
     // Near: any step of the user re-routes. Far (crossing the island): a real road route, refreshed per 1.5 m.
     const changed=!routedFor || Math.hypot(routedFor.x-user.x,routedFor.z-user.z)>(distance>12?1.5:0.5);
     if(!changed && w.path)return 'walking';
@@ -408,13 +451,22 @@ export class ConversationInteractions {
             }
           }
         } else {
-          const step=this.followStep(w,target,trail,lastTarget,id);
+          // Extremely far (taxi, water taxi): rejoin at once instead of a walk across the whole island.
+          const rejoined=distance>REJOIN_FAR && this.rejoinBeside(life,w,target,'far');
+          if(rejoined)trail.clear();
+          const step=rejoined?'stand':this.followStep(w,target,trail,lastTarget,id);
+          this.fishBeside(life,w,step==='stand' && target.fishing===true,trail);
           if(step==='stand'){lastTarget=null;progressAt=life.now();last={x:w.x,z:w.z};}
           else{
             if(Math.hypot(w.x-last.x,w.z-last.z)>0.5){last={x:w.x,z:w.z};progressAt=life.now();}
-            if(life.now()-progressAt>15_000){await finish('FAIL','PATH_FAILED');break;}
-            if(step==='failed'){await finish('FAIL','PATH_FAILED');break;}
-            if(step==='routed')lastTarget={x:target.x,z:target.z};
+            const stuck=life.now()-progressAt>REJOIN_STUCK_MS;
+            if(step==='failed' || stuck){
+              // No way (water, walls) or stuck: a bounded rejoin beside the user; only when that budget is used up does the follow fail.
+              if(this.rejoinBeside(life,w,target,step==='failed'?'path':'stuck')){lastTarget=null;trail.clear();progressAt=life.now();last={x:w.x,z:w.z};}
+              else if(distance<=8){stopInteractionTravel(w);w.rest=Infinity;progressAt=life.now();}
+              else if(life.now()-progressAt>15_000 || step==='failed'){await finish('FAIL','PATH_FAILED');break;}
+            }
+            else if(step==='routed')lastTarget={x:target.x,z:target.z};
           }
         }
         await life.sleep(750);
@@ -424,6 +476,7 @@ export class ConversationInteractions {
         ? {ok:true,count:0,summary:'동행 종료',interactionId:id}
         : {ok:false,failure:outcome?.reason??'STOPPED',count:0,summary:'동행 중단',interactionId:id};
     } finally {
+      this.fishBeside(life,w,false);
       stopInteractionTravel(w);
       const clean=this.homeMode?await this.stopHome(life,id):!this.vehicleMode || await this.stopVehicle(life,id,this.vehicleMode);
       // Stop acknowledgement follows actual movement cleanup, never just a chat cancellation.

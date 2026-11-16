@@ -22,14 +22,22 @@ public class AgentConversation {
     static final int MAX_PENDING_TURNS=6;
     static final long ORDER_GAP_MS=400, TURN_WAIT_SECONDS=75, SELF_NAME_FOLLOWUP_MS=60_000;
     /**
-     * Safety net for a user who leaves without a goodbye, so a called resident is not held forever.
-     * The conversation (and the follow) ends after the user has been away (tab hidden, 💤) this long ...
+     * Safety net for a user who leaves the tab without a goodbye, so a called resident is not held forever.
+     * Standing still or not talking never ends a conversation (live demo: the resident stays until the goodbye,
+     * a newer caller or a real disconnect). Only a tab hidden (💤 AWAY) this long ends it.
      */
-    static final long SAFETY_AWAY_END_MS=5*60_000;
-    /** ... or has neither spoken to the resident nor moved for this long. */
-    static final long SAFETY_IDLE_END_MS=10*60_000;
+    static final long SAFETY_AWAY_END_MS=30*60_000;
     /** Movement smaller than this (metres) is not activity. */
     static final double SAFETY_MOVE_M=0.5;
+    /**
+     * Upper bound for producing one reply once its turn starts (model slot wait + model attempts). Past it the resident
+     * answers with a short natural line instead of an error, so the next message in the queue goes on.
+     */
+    static final long TURN_BUDGET_MS=25_000, MODEL_SLOT_WAIT_MS=5_000;
+    /** Residents always speak politely to users, whatever the relationship (live demo requirement). */
+    static final boolean POLITE=true;
+    /** A user whose resident was taken over by a newer caller → that resident's name (their screen is told once). */
+    private final Map<UUID,String> handedOff=new ConcurrentHashMap<>();
     private final Island island;
     private final AgentAccounts accounts;
     private final AgentChatTurns turns;
@@ -77,6 +85,8 @@ public class AgentConversation {
         boolean homeQuestion;
         UUID homeOwner;
         long questionAt;
+        /** Last automatic re-call after a failed call or follow (RECALL_GAP_MS apart). */
+        long recallAt;
         /** Home visit: when the user and the resident stopped being in one place (one already inside / outside), 0 when together. */
         long apartSince;
         /** When the conversation came out of a visited home with the user (the resident's call may briefly be unavailable then). */
@@ -140,8 +150,9 @@ public class AgentConversation {
         synchronized(this){sessions.entrySet().removeIf(e->{
             Session s=e.getValue();
             if(keptForStairs(e.getKey(),s,live,now))return false;
-            boolean connected=live.stream().anyMatch(r->r.playerId().equals(e.getKey()) && r.connection().equals(s.userConnection) && r.place().equals(s.place))
-                    && live.stream().anyMatch(r->r.playerId().equals(s.agent) && r.connection().equals(s.agentConnection) && r.place().equals(s.place));
+            // Both still connected is enough: walking into a home, a shop or a game room is not leaving the resident.
+            boolean connected=live.stream().anyMatch(r->r.playerId().equals(e.getKey()) && r.connection().equals(s.userConnection))
+                    && live.stream().anyMatch(r->r.playerId().equals(s.agent) && r.connection().equals(s.agentConnection));
             if(now-s.touched>TTL || !connected && now-s.touched>30_000){closed.put(e.getKey(),s.id);return true;}
             String idle=idleReason(s,live.stream().filter(r->r.playerId().equals(e.getKey())).findFirst().orElse(null),island.awaySince(e.getKey()),now);
             if(idle!=null){
@@ -183,21 +194,26 @@ public class AgentConversation {
             if(moved)s.activeAt=Math.max(s.activeAt,now);
         }
         if(awaySince>0 && now-awaySince>=SAFETY_AWAY_END_MS)return "AWAY";
-        if(now-s.activeAt>=SAFETY_IDLE_END_MS)return "IDLE";
         return null;
     }
     public Map<String,Object> open(UUID me,Open request) {
         if (request==null) throw fail(400,"INVALID_REQUEST","대상을 선택해 주세요.");
         var pair=validate(me,request.targetId());
         UUID invitedBy=holds.holder(request.targetId());
+        // Only a 63-building game already under way keeps the resident (it is inside that game room with its inviter).
         if(invitedBy!=null && !invitedBy.equals(me))throw fail(409,"AGENT_BUSY","지금 63빌딩 경기에 가는 중이에요.");
         Session previous;Map<String,Object> result;
+        Map<UUID,UUID> takenOver=new LinkedHashMap<>();
         synchronized(this) {
             expire();
-            boolean occupied=sessions.entrySet().stream().anyMatch(e -> !e.getKey().equals(me) && e.getValue().agent.equals(request.targetId())
-                    && pair[1].connection().equals(e.getValue().agentConnection)
-                    && island.conversationResidents().stream().anyMatch(r -> r.playerId().equals(e.getKey()) && r.connection().equals(e.getValue().userConnection)));
-            if(occupied)throw fail(409,"AGENT_BUSY","지금 다른 사람이랑 얘기 중이에요.");
+            // The latest caller wins: whoever was talking with (or walking with) this resident hands it over.
+            var it=sessions.entrySet().iterator();
+            while(it.hasNext()){
+                var e=it.next();
+                if(e.getKey().equals(me) || !e.getValue().agent.equals(request.targetId()))continue;
+                takenOver.put(e.getKey(),e.getValue().id);handedOff.put(e.getKey(),pair[1].name());it.remove();
+                log.info("agent.conversation session={} target={} handed over {}→{} (latest caller)",e.getValue().id,request.targetId(),e.getKey(),me);
+            }
             Session existing=sessions.get(me);
             if(existing!=null && existing.place.equals(pair[0].place()) && existing.agent.equals(request.targetId()) && existing.userConnection.equals(pair[0].connection()) && existing.agentConnection.equals(pair[1].connection())){
                 existing.touched=System.currentTimeMillis();
@@ -209,7 +225,12 @@ public class AgentConversation {
             result=Map.of("sessionId",s.id,"playerId",s.agent,"publicId",pair[1].publicId(),"name",pair[1].name(),"visibility","nearby-public");
             }
         }
-        if(previous!=null && interactions.enabled())interactions.cancelPending(me,previous.id);
+        handedOff.remove(me);
+        if(interactions.enabled()){
+            takenOver.forEach((other,session)->{interactions.cancelPending(other,session);interactions.cancelOpen(other,request.targetId());});
+            interactions.cancelOthers(me,request.targetId());
+        }
+        if(previous!=null && interactions.enabled()){interactions.cancelPending(me,previous.id);if(previous.agent.equals(request.targetId()))interactions.cancelOpen(me,previous.agent);}
         if(interactions.enabled()){
             var active=interactions.current(me,request.targetId());
             result=new LinkedHashMap<>(result);
@@ -221,7 +242,7 @@ public class AgentConversation {
                     if(current==null || !current.id.equals(session))throw fail(409,"SESSION_EXPIRED","대화 상대를 다시 선택해 주세요.");
                     current(me,current,validate(me,current.agent));
                 }));}
-                catch(ApiProblem unavailable){result.put("pauseError",unavailable.getMessage());}
+                catch(ApiProblem unavailable){if(!AgentInteractions.HANDOFF.equals(unavailable.code()))result.put("pauseError",unavailable.getMessage());}
             }
         }
         return result;
@@ -248,7 +269,7 @@ public class AgentConversation {
     }
     public Map<String,Object> keepalive(UUID me,Close request){
         Session s; synchronized(this){s=sessions.get(me);}
-        if(s==null || request==null || !s.id.equals(request.sessionId()))throw fail(409,"SESSION_EXPIRED","대화 상대를 다시 선택해 주세요.");
+        if(s==null || request==null || !s.id.equals(request.sessionId()))throw expired(me);
         // 63빌딩 경기 (4-1): the partner invited by this user is on its way / playing. The conversation waits quietly.
         if(me.equals(holds.holder(s.agent))){synchronized(this){s.touched=System.currentTimeMillis();}return Map.of("sessionId",s.id);}
         if(holds.rejoinDue(me,s.agent))return rejoinAfterStairs(me,s);
@@ -263,10 +284,13 @@ public class AgentConversation {
         if(interactions.enabled())interactions.touchConversation(me,s.agent,s.id,()->current(me,s,validate(me,s.agent)));
         if(interactions.enabled()){
             var action=interactions.current(me,s.agent);
-            if(action!=null && !(Boolean.TRUE.equals(action.get("stopped")) && Set.of("CANCELLED","DONE","DECLINED").contains(action.get("status")))){
+            // A call that ran out (path, space change, slow start) is simply made again: the resident keeps coming back
+            // to this user until the goodbye. While the previous plan is still stopping, it waits without a notice.
+            if(action!=null && !recallable(action)){
                 result.put("interaction",action);
-                if("FAILED".equals(action.get("status")))result.put("pauseError","REQUEST_EXPIRED".equals(action.get("reason"))
-                        ?"지금은 바로 올 수 없대요. 잠시 뒤 다시 불러 주세요.":"가까이 가는 중 문제가 생겼어요. 다시 부르면 한 번 더 시도할게요.");
+            }
+            else if(action!=null && "FAILED".equals(action.get("status")) && !recallDue(s)){
+                result.put("interaction",action);
             }
             else try {
                 // A ride just ended (got out of the car): the resident follows again; its call may briefly be unavailable while it alights.
@@ -278,10 +302,27 @@ public class AgentConversation {
             } catch(ApiProblem unavailable){
                 // Right after walking out of a home the resident is still leaving it: call again on the next keepalive without a notice.
                 boolean leavingHome;synchronized(this){leavingHome=s.homeLeftAt>0 && System.currentTimeMillis()-s.homeLeftAt<HOME_REJOIN_QUIET_MS;}
-                if(!leavingHome)result.put("pauseError",unavailable.getMessage());
+                if(!leavingHome && !AgentInteractions.HANDOFF.equals(unavailable.code()))result.put("pauseError",unavailable.getMessage());
             }
         }
         return result;
+    }
+    /** Ended for good (stopped): call again. FAILED/CANCELLED but still stopping, or still open: keep showing it. */
+    static boolean recallable(Map<String,Object> action){
+        return Boolean.TRUE.equals(action.get("stopped")) && Set.of("CANCELLED","DONE","DECLINED","FAILED").contains(action.get("status"));
+    }
+    /** Automatic re-calls after a failure are spaced out (never a tight loop). */
+    static final long RECALL_GAP_MS=4_000;
+    private synchronized boolean recallDue(Session s){
+        long now=System.currentTimeMillis();
+        if(now-s.recallAt<RECALL_GAP_MS)return false;
+        s.recallAt=now;return true;
+    }
+    /** SESSION_EXPIRED, telling a user whose resident went to a newer caller what happened (once). */
+    private ApiProblem expired(UUID me){
+        String name=handedOff.remove(me);
+        return name==null?fail(409,"SESSION_EXPIRED","대화 상대를 다시 선택해 주세요.")
+                :fail(409,"SESSION_EXPIRED",name+" 님은 다른 분이 불러서 그쪽으로 갔어요.");
     }
     /**
      * After the 63-building game the resident that was talking with (following) this user is called back once:
@@ -324,8 +365,11 @@ public class AgentConversation {
         ConversationResident[] pair;
         try{pair=validate(me,s.agent);}
         catch(ApiProblem apart){
-            if(!"AGENT_NOT_NEAR".equals(apart.code()) || !inTransit(me,s))throw apart;
-            return null;
+            if(!"AGENT_NOT_NEAR".equals(apart.code()))throw apart;
+            // Into a home, a shop, a game room or across the water first: the conversation (and the call) waits for
+            // the two to meet again instead of ending. Only a real disconnect or a goodbye ends it.
+            if(inTransit(me,s) || bothConnected(me,s))return null;
+            throw apart;
         }
         String place;synchronized(this){place=s.place;}
         if(!place.equals(pair[0].place()) && interactions.enabled()){
@@ -341,6 +385,11 @@ public class AgentConversation {
         current(me,s,pair);
         synchronized(this){s.apartSince=0;}
         return pair;
+    }
+    private boolean bothConnected(UUID me,Session s){
+        var live=island.conversationResidents();
+        return live.stream().anyMatch(r->r.playerId().equals(me) && r.connection().equals(s.userConnection))
+                && live.stream().anyMatch(r->r.playerId().equals(s.agent) && r.connection().equals(s.agentConnection));
     }
     private boolean inTransit(UUID me,Session s){
         if(!interactions.enabled())return false;
@@ -370,12 +419,12 @@ public class AgentConversation {
     public Map<String,Object> turn(UUID me,Turn request) {
         Session s;
         synchronized(this){s=sessions.get(me);}
-        if(s==null || request==null || !s.id.equals(request.sessionId()))throw fail(409,"SESSION_EXPIRED","대화 상대를 다시 선택해 주세요.");
+        if(s==null || request==null || !s.id.equals(request.sessionId()))throw expired(me);
         if(request.requestId()==null || request.text()==null || request.text().isBlank() || request.text().length()>300)
             throw fail(400,"INVALID_REQUEST","말은 1~300자로 입력해 주세요.");
         String text=Island.cleanConversationText(request.text());
         var pair=together(me,s);
-        if(pair==null)throw fail(409,"AGENT_MOVING","같이 이동하는 중이에요. 잠깐 뒤에 말해 주세요.");
+        if(pair==null)throw fail(409,"AGENT_MOVING","금방 갈게요. 만나면 이어서 얘기해요.");
         String body=AgentConversationIntent.withoutVocative(text,pair[1].name());
         UUID requestId=request.requestId();
         CompletableFuture<Map<String,Object>> work;
@@ -425,15 +474,26 @@ public class AgentConversation {
             if(failed.getCause() instanceof RuntimeException runtime)throw runtime;
             throw fail(503,"MODEL_BUSY","다시 말해 주세요.");
         }
-        catch(TimeoutException late){throw fail(503,"MODEL_BUSY","답변이 늦어지고 있어요. 잠시 뒤 다시 보내 주세요.");}
-        catch(InterruptedException interrupted){Thread.currentThread().interrupt();throw fail(503,"MODEL_BUSY","다시 말해 주세요.");}
+        catch(TimeoutException late){
+            // Still queued behind earlier words: it keeps its place and the reply arrives by broadcast. Never "다시 보내 주세요".
+            log.info("agent.conversation request={} target={} still queued after {}s",requestId,s.agent,TURN_WAIT_SECONDS);
+            return accepted(s,requestId,text);
+        }
+        catch(InterruptedException interrupted){Thread.currentThread().interrupt();return accepted(s,requestId,text);}
+    }
+    /** The words were heard and wait their turn; the answer comes by broadcast like every other reply. */
+    private Map<String,Object> accepted(Session s,UUID requestId,String text){
+        Map<String,Object> out=new LinkedHashMap<>();
+        out.put("contract","agent-conversation-v1");out.put("sessionId",s.id);out.put("requestId",requestId);out.put("targetId",s.agent);
+        out.put("text",text);out.put("reply","");out.put("intent","CHAT");out.put("state","QUEUED");out.put("by","queued");out.put("queued",true);
+        out.put("replyDelayMs",TURN_BUDGET_MS*MAX_PENDING_TURNS);return out;
     }
     private Map<String,Object> turnOrdered(UUID me,Turn request,String text,Session s,long spokenAt) {
         long started=System.currentTimeMillis();String by="prepared";
         try {
             var pair=validate(me,s.agent);current(me,s,pair);
             String body=AgentConversationIntent.withoutVocative(text,pair[1].name());
-            var meaning=AgentConversationIntent.of(body);boolean polite=!turns.relation(s.agent,me,false).tone().equals("casual");
+            var meaning=AgentConversationIntent.of(body);boolean polite=POLITE;
             String nameAsk;
             synchronized(this){nameAsk=AgentConversationIntent.nameQuestion(body,System.currentTimeMillis()-s.selfNameAt<SELF_NAME_FOLLOWUP_MS);}
             boolean grounded=nameAsk==null && knowledge.supports(body);
@@ -453,8 +513,10 @@ public class AgentConversation {
             if(commandsEnabled && meaning.intent().equals("VEHICLE"))meaning=new AgentConversationIntent.Meaning("VEHICLE",rideRole(me,meaning.role()),"ride",meaning.state());
             // "같이 가자" / "따라와" / "이리 와" and any other follow wording are done at once, never asked back.
             boolean call=AgentConversationIntent.call(body);
+            // "낚시하자" / "게임 같이 하자": the resident comes along and keeps following (it joins the activity where the user does it).
+            String together=meaning.intent().equals("ACTIVITY")?meaning.activity():null;
             boolean followRequest=commandsEnabled && nameAsk==null && !Set.of("DESTINATION","VEHICLE").contains(meaning.intent())
-                    && (call || !grounded && (meaning.intent().equals("FOLLOW") || AgentConversationIntent.explicitFollow(body)));
+                    && (call || !grounded && (meaning.intent().equals("FOLLOW") || together!=null || AgentConversationIntent.explicitFollow(body)));
             if(followRequest){meaning=new AgentConversationIntent.Meaning("FOLLOW","companion","follow","REQUESTED");grounded=false;}
             boolean command=nameAsk==null && commandsEnabled && (meaning.intent().equals("DESTINATION")
                     || meaning.intent().equals("FOLLOW") && (confirmed || followRequest)
@@ -480,17 +542,26 @@ public class AgentConversation {
             }
             else if(body.isBlank() || !meaning.intent().equals("CHAT")) reply=AgentConversationIntent.prepared(meaning,polite,s.variant++);
             else {
-                try{if(!modelSlot.tryAcquire(5,TimeUnit.SECONDS))throw fail(503,"MODEL_BUSY","답변이 밀리고 있어요. 잠시 뒤 다시 보내 주세요.");}
-                catch(InterruptedException interrupted){Thread.currentThread().interrupt();throw fail(503,"MODEL_BUSY","다시 말해 주세요.");}
-                AgentConversationModel.Answer answer;
-                try {
+                AgentConversationModel.Answer answer=null;String failure="MODEL_BUSY";
+                boolean slot=false;
+                try{slot=modelSlot.tryAcquire(MODEL_SLOT_WAIT_MS,TimeUnit.MILLISECONDS);}
+                catch(InterruptedException interrupted){Thread.currentThread().interrupt();}
+                if(slot)try {
                     List<String> context=new ArrayList<>(s.recent);
                     context.addAll(knowledge.context(s.agent,me,pair[1].place()));
                     answer=model.answer(body,persona(s.agent),List.copyOf(context),polite);
+                    if(answer!=null && answer.code()!=null)failure=answer.code();
                 }
+                catch(ApiProblem problem){throw problem;}
+                catch(RuntimeException broken){failure="MODEL_ERROR";log.warn("agent.conversation request={} target={} model failed",request.requestId(),s.agent,broken);}
                 finally { modelSlot.release(); }
-                if(answer.code()!=null)throw fail(503,answer.code(),"답이 늦어지고 있어요. 잠시 뒤 다시 말해 주세요.");
-                if(commandsEnabled && "FOLLOW".equals(answer.intent())) {
+                if(answer==null || answer.code()!=null || !List.of("FOLLOW","VEHICLE").contains(answer.intent()) && (answer.reply()==null || answer.reply().isBlank())){
+                    // Model busy, slow, offline or unusable: a short natural line keeps the conversation going (and is remembered as said).
+                    log.info("agent.conversation request={} target={} model={} reply=fallback",request.requestId(),s.agent,failure);
+                    reply=AgentConversationIntent.fallback(body,s.recent,s.variant++);
+                    meaning=new AgentConversationIntent.Meaning("CHAT","none","none","UNDERSTOOD");by="fallback";
+                }
+                else if(commandsEnabled && List.of("FOLLOW","ACTIVITY").contains(answer.intent())) {
                     // The model heard "come with me": do it, never "같이 가자는 뜻인가요?".
                     meaning=new AgentConversationIntent.Meaning("FOLLOW","companion","follow","REQUESTED");command=true;reply="";by="model-classified-follow";
                 } else if(commandsEnabled && "VEHICLE".equals(answer.intent())) {
@@ -503,7 +574,7 @@ public class AgentConversation {
                     meaning=new AgentConversationIntent.Meaning(answer.intent(),"none","none",answer.intent().equals("CLARIFY")?"NEEDS_CONFIRMATION":"UNDERSTOOD");
                     reply=answer.reply();by="model-generated";
                 }
-                if(!command && (reply==null || reply.isBlank())) throw fail(503,"INVALID_OUTPUT","잠시 뒤 다시 얘기해 주세요.");
+                if(!command && (reply==null || reply.isBlank())){reply=AgentConversationIntent.fallback(body,s.recent,s.variant++);by="fallback";}
             }
             reply=Island.cleanConversationText(reply);
             pair=validate(me,s.agent);current(me,s,pair);
@@ -518,6 +589,8 @@ public class AgentConversation {
                     if(open && !"conversation".equals(active.get("mode")))interaction=interactions.cancel(me,s.agent,()->current(me,s,validate(me,s.agent)));
                     else reply=AgentConversationIntent.prepared(meaning,polite,s.variant++);
                 }
+                else if(meaning.intent().equals("FOLLOW") && open && "follow".equals(activeMode) && together!=null)
+                    reply=AgentConversationIntent.together(together);
                 else if(meaning.intent().equals("FOLLOW") && open && "follow".equals(activeMode))
                     reply=polite?"네, 같이 가요.":"응, 같이 가자.";
                 // "빨리 와" / "우리 집 가자" again while already going home together: never "이미 하는 일이 있어요".
@@ -567,7 +640,9 @@ public class AgentConversation {
                     }
                     }
                 }
-                if(interaction!=null){reply=interaction.get("reply").toString();meaning=new AgentConversationIntent.Meaning(meaning.intent(),meaning.intent().equals("VEHICLE")?meaning.role():"companion",meaning.intent().equals("VEHICLE")?"ride":"follow",interaction.get("state").toString());}
+                // "낚시하자" accepted as a follow: say yes to the activity itself, not only "지금 갈게요".
+                boolean activityYes=interaction!=null && together!=null && meaning.intent().equals("FOLLOW") && AgentInteractions.OPEN.contains(String.valueOf(interaction.get("status")));
+                if(interaction!=null){reply=activityYes?AgentConversationIntent.together(together):interaction.get("reply").toString();meaning=new AgentConversationIntent.Meaning(meaning.intent(),meaning.intent().equals("VEHICLE")?meaning.role():"companion",meaning.intent().equals("VEHICLE")?"ride":"follow",interaction.get("state").toString());}
                 by="interaction-prepared";source="server_interaction";trust=interaction==null?"none":"observation";
                 pair=validate(me,s.agent);current(me,s,pair);
             }

@@ -152,6 +152,15 @@ class IslandInterestTest {
     }
 
     @Test
+    @DisplayName("AI 동행용 낚시 중 판단: 꺼짐이 아닌 단계가 6초 안에 왔을 때만 낚시 중")
+    void fishingNowForCompanions() {
+        assertThat(Island.fishingNow("wait", 1_000, 1_000 + Island.FISHING_FRESH_MS)).isTrue();
+        assertThat(Island.fishingNow("wait", 1_000, 1_000 + Island.FISHING_FRESH_MS + 1)).as("stale phase = stopped").isFalse();
+        assertThat(Island.fishingNow("off", 1_000, 1_000)).isFalse();
+        assertThat(Island.fishingNow(null, 1_000, 1_000)).isFalse();
+    }
+
+    @Test
     @DisplayName("바다 낚시 단계는 다른 주민에게만 전달하고 잘못된 단계나 실내 신호는 무시한다")
     void fishingPhases() throws Exception {
         Guest angler = new Guest(0, 0);
