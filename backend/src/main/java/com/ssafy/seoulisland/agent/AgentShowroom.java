@@ -24,7 +24,11 @@ public class AgentShowroom {
         var catalog=new LinkedHashMap<String,Object>(models.catalog(me.accountId()));
         Set<String> unavailable=new HashSet<>(db.sql("SELECT s.model_code FROM agent_showroom_purchases s JOIN owned_assets a ON a.id=s.vehicle_asset_id WHERE s.player_id=? AND (a.owner_player_id<>? OR a.lifecycle_status<>'ACTIVE')").params(me.playerId(),me.playerId()).query(String.class).list());
         @SuppressWarnings("unchecked") var entries=(List<Map<String,Object>>)catalog.get("models");
-        catalog.put("models",entries.stream().filter(m->"ACTIVE".equals(m.get("status"))&&!Boolean.TRUE.equals(m.get("starter"))&&!VehicleModelService.REWARD_F1.equals(m.get("modelCode"))&&!unavailable.contains(m.get("modelCode"))).toList());
+        // 같은 차로 몰리지 않게: 차종마다 그 차를 산 에이전트 수 (agentOwners) — 러너가 적게 팔린 차부터 고른다
+        Map<String,Long> owners=new HashMap<>();
+        db.sql("SELECT model_code, count(DISTINCT player_id) FROM agent_showroom_purchases GROUP BY model_code").query((rs,i)->owners.put(rs.getString(1),rs.getLong(2))).list();
+        catalog.put("models",entries.stream().filter(m->"ACTIVE".equals(m.get("status"))&&!Boolean.TRUE.equals(m.get("starter"))&&!VehicleModelService.REWARD_F1.equals(m.get("modelCode"))&&!unavailable.contains(m.get("modelCode")))
+                .map(m->{var x=new LinkedHashMap<String,Object>(m);x.put("agentOwners",owners.getOrDefault(String.valueOf(m.get("modelCode")),0L));return (Map<String,Object>)x;}).toList());
         return catalog;
     }
     @Transactional

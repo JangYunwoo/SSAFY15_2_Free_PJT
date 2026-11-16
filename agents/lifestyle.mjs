@@ -91,7 +91,9 @@ export function chooseCar({ models = [], card = {}, coin = 0, dailyIncome = 0 })
   const notOwned = all.filter((x) => !x.owned);
   if (!notOwned.length) return null;
   const goalBand = band(all, CAR_BAND[final]);
-  const target = [...goalBand].filter((x) => !x.owned).sort((a, b) => taste(card.nickname, a.modelCode) - taste(card.nickname, b.modelCode))[0];
+  // 같은 차로 몰리지 않게: 다른 에이전트가 적게 산 차(agentOwners · 매장 목록에만 있음) 먼저, 같으면 취향
+  const spread = (a, b) => (Number(a.agentOwners) || 0) - (Number(b.agentOwners) || 0) || taste(card.nickname, a.modelCode) - taste(card.nickname, b.modelCode);
+  const target = [...goalBand].filter((x) => !x.owned).sort(spread)[0];
   const ownsGoalTier = all.some((x) => x.owned && goalBand.includes(x));
   if (ownsGoalTier) return null; // 목표 등급 차가 있으면 더 사지 않는다
   if (target && Number(target.price) <= coin * 0.7) return { car: target, stage: 'final', reason: `${final} 목표 차를 살 돈이 모임` };
@@ -100,7 +102,7 @@ export function chooseCar({ models = [], card = {}, coin = 0, dailyIncome = 0 })
   if (!ownsAny && (prof.carGoal.intermediate || days > INTERMEDIATE_IF_DAYS)) {
     const cap = Math.min(coin * 0.7, target ? Number(target.price) * 0.4 : coin * 0.7);
     const mid = notOwned.filter((x) => Number(x.price) <= cap && !goalBand.includes(x))
-      .sort((a, b) => taste(card.nickname, a.modelCode) - taste(card.nickname, b.modelCode))[0];
+      .sort(spread)[0];
     if (mid) return { car: mid, stage: 'intermediate', reason: `최종 목표까지 ${Number.isFinite(days) ? Math.ceil(days) : '오래'}일 — 중간 차 먼저` };
   }
   return null;
