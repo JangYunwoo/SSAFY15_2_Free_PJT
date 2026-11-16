@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { buildCarShape } from './carShapes.js';
+import { CAR_LINEUP, lineupCar } from './carLineup.js';
 
 // ============================================================
 //  실제 차 모델 차체 (상점 슈퍼카 하나 · 출처 public/models/vehicles/CREDITS.md)
@@ -17,6 +19,10 @@ export const REAL_CAR_MODELS = {
   // 레이싱 리그 다이아 승급 보상 F1 (서버 racing-f1 · 상점에 없음). 레이싱 F1 GLB 를 섬 차 크기로 (build-real-car f1)
   f1: { file: 'models/vehicles/f1.glb', bodyClass: 'SPORTS' },
 };
+// 매장 라인업 차(carLineup.js): GLB 없이 모양 값으로 그 자리에서 만든다 (처음 쓸 때 한 번 · 받을 파일 없음)
+export const LINEUP_MODELS = Object.freeze(Object.fromEntries(CAR_LINEUP.map((c) => [c.key, { bodyClass: c.bodyClass }])));
+// 옆면 꾸미기 영역 · 판정을 만드는 모든 실제 차 모델 (GLB + 라인업)
+export const ALL_REAL_MODELS = Object.freeze({ ...REAL_CAR_MODELS, ...LINEUP_MODELS });
 // F1 은 꾸미기 색과 상관없이 언제나 흰 · 검 · 빨 (차체 빨강 · 보조색 흰색 · 트림 검정 · 차고 · 섬 · 다른 주민 화면 모두)
 export const F1_LIVERY = Object.freeze({ body: '#d8141c', secondary: '#ffffff', trim: '#111111' });
 export const F1_RED = F1_LIVERY.body;
@@ -44,6 +50,17 @@ const SLOTS = {
 
 const ready = new Map(); // realModel → { parts: [{ slot, geometry }], chassis }
 let preload = null;
+
+// 받아 둔 모델 · 없으면 라인업 차를 지금 만든다 (모르는 열쇠는 null)
+function have(key) {
+  if (!key) return null;
+  let model = ready.get(key);
+  if (!model) {
+    const car = lineupCar(key);
+    if (car) { model = buildCarShape({ key, ...car.spec }); ready.set(key, model); }
+  }
+  return model ?? null;
+}
 
 // GLB 장면 → 차체 조각 목록 · 차종 치수. 모르는 메시가 있거나 치수가 없으면 이 모델은 쓰지 않음
 export function readRealCar(scene) {
@@ -82,13 +99,13 @@ export function preloadRealCars({ timeoutMs = 4000, load } = {}) {
 }
 
 // 이 차에 쓸 실제 차 모델: 성능 모델이 정한 것이 받아져 있으면 그것, 아니면 차종 기본, 그것도 없으면 null
-const pick = (bodyClass, realModel) => (realModel && ready.get(realModel)) || ready.get(CLASS_DEFAULT[bodyClass]) || null;
+const pick = (bodyClass, realModel) => have(realModel) || ready.get(CLASS_DEFAULT[bodyClass]) || null;
 
 /** 받아 둔 모델 열쇠인지 (서버가 모르는 열쇠를 보내도 차종 기본으로) */
-export const realModelKey = (bodyClass, realModel) => (realModel && ready.has(realModel) ? realModel : ready.has(CLASS_DEFAULT[bodyClass]) ? CLASS_DEFAULT[bodyClass] : null);
+export const realModelKey = (bodyClass, realModel) => (have(realModel) ? realModel : ready.has(CLASS_DEFAULT[bodyClass]) ? CLASS_DEFAULT[bodyClass] : null);
 
 /** 받아 둔 모델 한 대 { parts: [{ slot, geometry }], chassis } · 없으면 null (옆면 꾸미기 영역을 이 차체에서 뽑음) */
-export const realCarModel = (key) => (key && ready.get(key)) || null;
+export const realCarModel = (key) => have(key);
 
 /** 이 차의 실제 차 치수 { look, wheelRadius, wheelX, wheelZ } · 없으면 null */
 export const realChassis = (bodyClass, realModel = null) => pick(bodyClass, realModel)?.chassis ?? null;

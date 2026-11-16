@@ -8,7 +8,7 @@
 import { forward } from './decalTransform.js';
 import { boxSideRegions, chassisSideRegions, classifyPoint } from './chassisSides.js';
 import { stockById } from './customization.js';
-import { REAL_CAR_MODELS } from '../game/realCars.js';
+import { ALL_REAL_MODELS } from '../game/realCars.js';
 
 export const FIT_SAMPLES = 16;
 export const MIN_VISIBLE = 0.5;
@@ -73,7 +73,7 @@ export function chassisFitCases() {
  * expect 열쇠 = 모델 열쇠 · 서버 ChassisFit · worker 가 chassis-sides.v2.json models 영역으로 같은 답을 내야 한다
  */
 export function chassisFitCasesV2() {
-  const expect = Object.fromEntries(Object.entries(REAL_CAR_MODELS).map(([key, { bodyClass }]) => [key, chassisSideRegions(bodyClass, key)]));
+  const expect = Object.fromEntries(Object.entries(ALL_REAL_MODELS).map(([key, { bodyClass }]) => [key, chassisSideRegions(bodyClass, key)]));
   return { kind: 'ChassisFitCases', version: 2, description: '프런트 decalFit 결과 · 실제 차 모델별 (node frontend/scripts/build-chassis-sides.mjs). 백엔드 ChassisFit · worker 가 같은 답을 내야 한다', cases: fitCases(expect) };
 }
 

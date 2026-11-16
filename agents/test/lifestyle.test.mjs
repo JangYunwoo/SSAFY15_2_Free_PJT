@@ -66,3 +66,13 @@ test('큰 구매 쿨다운 · 가구 취향 순서 · 활동별 코디 · 옛 �
   assert.equal(profileOf({ wish: '슈퍼카' }).carGoal.final, 'super');
   assert.ok(taste('a', 'x') !== taste('b', 'x'));
 });
+
+test('매장 라인업: 같은 값 차가 많으면 다른 에이전트가 적게 산 차부터 고른다', () => {
+  const lineup = ['kr-kei-ttokttok', 'kr-sedan-hangang', 'jp-box-sakura', 'gm-jelly-bubble', 'us-pickup-ranch', 'de-sedan-autobahn']
+    .map((modelCode, i) => ({ modelCode, price: 4800, starter: false, owned: false, agentOwners: i === 0 ? 0 : 5 }));
+  const card = (nickname) => ({ nickname, profile: { carGoal: { final: 'practical' } } });
+  for (const n of ['a', 'b', 'c', 'd']) assert.equal(chooseCar({ models: lineup, card: card(n), coin: 1e6 }).car.modelCode, 'kr-kei-ttokttok');
+  const even = lineup.map((m) => ({ ...m, agentOwners: 1 }));
+  const picks = new Set(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((n) => chooseCar({ models: even, card: card(n), coin: 1e6 }).car.modelCode));
+  assert.ok(picks.size >= 2, '고르게 팔렸으면 취향대로 갈린다');
+});
