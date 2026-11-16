@@ -335,12 +335,12 @@ function HomeCarPanel({ data }) {
   );
 }
 
-/** 정체성 분포 (15단계): 언어권 · 닉네임 유형 · 접속 시간대 · 한국어 수준 */
+/** 정체성 분포 (15단계): 언어 · 닉네임 유형 · 접속 시간대 · 한국어 수준 */
 function IdentityMix({ data }) {
   return (
     <div className="card">
       <h4>정체성 분포</h4>
-      <p>언어권: {mix(data.locales, LOCALE_LABEL)}</p>
+      <p>언어: {mix(data.locales, LOCALE_LABEL)}</p>
       <p>닉네임 유형: {mix(data.nicknameStyles, STYLE_NAME)}</p>
       <p>접속 시간대: {mix(data.timezones)} · 한국어 수준: {mix(data.koreanLevels, KOREAN_LEVEL_LABEL)}</p>
     </div>

@@ -594,7 +594,8 @@ label.inline { flex-direction: row; align-items: center; }
 .ac-preview { flex: 1 1 300px; max-width: 380px; min-width: 0; position: sticky; top: 12px; }
 .ac-profile { align-items: center; text-align: center; gap: 12px; padding: 22px; box-shadow: 0 2px 8px rgba(23, 23, 23, .08); border-radius: 18px; }
 .avatar.xl { width: 72px; height: 72px; font-size: 28px; }
-.ac-name { font-size: 20px; }
+.ac-name { font-size: 20px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; }
+.ac-flag { flex-shrink: 0; width: 28px; height: auto; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 3px; box-shadow: 0 0 0 1px var(--line-strong); }
 .ac-tags { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 .ac-predict { align-self: stretch; display: flex; flex-direction: column; gap: 6px; text-align: left; }
 .ac-bar { display: grid; grid-template-columns: 64px minmax(0, 1fr) 40px; gap: 8px; align-items: center; font-size: 13px; }
