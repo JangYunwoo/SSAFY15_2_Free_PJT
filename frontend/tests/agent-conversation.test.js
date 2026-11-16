@@ -99,12 +99,23 @@ test('account boundary discards opening and model replies',async()=>{
   const f=fixture(),o=f.client.open('a');f.owner('user-b');await tick();f.requests[0].resolve({sessionId:'sa',name:'A'});await o;
   assert.notEqual(f.client.state?.sessionId,'sa');
 });
-test('failed model reports actual failure without fabricating an agent line',async()=>{
+test('a technical failure is logged for developers, never posted as a "다시 말해 주세요" chat line, and the next message still goes',async()=>{
   const f=fixture(),o=f.client.open('a');await tick();f.requests[0].resolve({sessionId:'sa',name:'A'});await o;
-  const sent=f.client.send('어떻게 생각해?');f.requests[1].reject(new Error('잠시 뒤 다시 말해 주세요.'));assert.equal(await sent,false);
-  assert.equal(f.client.state.lines.length,1);assert.equal(f.client.state.lines[0].mine,true);assert.ok(f.client.state.error);assert.equal(f.client.state.pending,false);
-  assert.deepEqual(f.client.state.awaiting,[],'no typing line after a failure');
-  assert.deepEqual(f.notices.map(n=>n.text),['잠시 뒤 다시 말해 주세요.']);assert.equal(f.notices[0].name,'A');
+  const warned=[],warn=console.warn;console.warn=(...a)=>warned.push(a.join(' '));
+  try{
+    const sent=f.client.send('어떻게 생각해?');f.requests[1].reject(Object.assign(new Error('잠시 뒤 다시 말해 주세요.'),{code:'MODEL_BUSY'}));assert.equal(await sent,false);
+    assert.equal(f.client.state.lines.length,1);assert.equal(f.client.state.lines[0].mine,true);assert.ok(f.client.state.error);assert.equal(f.client.state.pending,false);
+    assert.deepEqual(f.client.state.awaiting,[],'nothing left waiting after a failure');
+    assert.deepEqual(f.notices,[],'no retry request in the chat');
+    assert.ok(warned.some(w=>w.includes('MODEL_BUSY')),'the real cause stays in the developer console');
+    const next=f.client.send('그럼 이건?');assert.equal(f.requests.at(-1).body.text,'그럼 이건?');
+    f.requests.at(-1).resolve({sessionId:'sa',reply:'',replyDelayMs:5000});assert.equal(await next,true);
+  }finally{console.warn=warn;}
+});
+test('"on my way" failures are said in the resident\'s voice',async()=>{
+  const f=fixture(),o=f.client.open('a');await tick();f.requests[0].resolve({sessionId:'sa',name:'A'});await o;
+  const sent=f.client.send('안녕');f.requests[1].reject(Object.assign(new Error('금방 갈게요. 만나면 이어서 얘기해요.'),{code:'AGENT_MOVING'}));assert.equal(await sent,false);
+  assert.deepEqual(f.notices.map(n=>[n.name,n.text]),[['A','금방 갈게요. 만나면 이어서 얘기해요.']]);
 });
 
 test('retry after transport failure reuses its request ID and a single user line',async()=>{
@@ -294,10 +305,12 @@ test('notices are private, spoken as the agent and posted once per conversation'
   const k=f.client.keepalive();f.requests.at(-1).resolve({sessionId:'s',interaction:{id:'p',targetId:'a',state:'FAILED',revision:2},pauseError:'지금은 바로 올 수 없대요. 잠시 뒤 다시 불러 주세요.'});await k;
   const again=f.client.keepalive();f.requests.at(-1).resolve({sessionId:'s',interaction:{id:'p',targetId:'a',state:'FAILED',revision:2},pauseError:'지금은 바로 올 수 없대요. 잠시 뒤 다시 불러 주세요.'});await again;
   assert.deepEqual(f.notices.map(n=>[n.name,n.text]),[['신일','준비 중이에요. 하던 일을 마치면 바로 갈게요.'],['신일','지금은 바로 올 수 없대요. 잠시 뒤 다시 불러 주세요.']]);
-  const failed=f.client.keepalive();f.requests.at(-1).reject(new Error('연결을 확인하고 있어요.'));await failed;
-  assert.equal(f.notices.at(-1).text,'연결을 확인하고 있어요.');
-  f.client.epoch++;f.client.update({sessionId:'t',playerId:'a',name:'신일',lines:[]});f.client.announce('연결을 확인하고 있어요.');
-  assert.equal(f.notices.length,4,'a new conversation may show the notice again');
+  const warn=console.warn;console.warn=()=>{};
+  try{const failed=f.client.keepalive();f.requests.at(-1).reject(new Error('연결을 확인하고 있어요.'));await failed;}finally{console.warn=warn;}
+  assert.equal(f.notices.length,2,'a failed connection check is a developer log, not a chat line');
+  f.client.announce('지금은 바로 올 수 없대요. 잠시 뒤 다시 불러 주세요.');assert.equal(f.notices.length,2,'once per conversation');
+  f.client.epoch++;f.client.update({sessionId:'t',playerId:'a',name:'신일',lines:[]});f.client.announce('지금은 바로 올 수 없대요. 잠시 뒤 다시 불러 주세요.');
+  assert.equal(f.notices.length,3,'a new conversation may show the notice again');
 });
 
 test('typing ends when the reply is broadcast, on a duplicate send it stays, and a lost reply times out',async()=>{

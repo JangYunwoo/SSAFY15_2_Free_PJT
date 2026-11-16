@@ -834,7 +834,7 @@ export default Object.freeze({
   dialogChooseAbove: 'Choose one of the buttons above (Esc to close)',
   dialogListening: 'Listening… Press 🎤 again when you are done',
   dialogThinking: '{name} is thinking…',
-  dialogSpeakPlaceholder: 'Talk to {name} (Enter to send · Esc to close)',
+  dialogSpeakPlaceholder: 'Message to {name}',
   dialogMicSend: 'Press to send when you are done',
   dialogMicStart: 'Talk by voice',
   dialogMicEnd: 'Finish speaking',

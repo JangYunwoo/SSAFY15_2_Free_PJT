@@ -39,6 +39,7 @@ import { shownOnlyWhenBent, worldBoundingSphere } from './bentCulling.js';
 import { FP_CURVE, FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
 import { ui, toast, mailPopup, questCompleted } from './ui.js';
 import { AgentConversationClient } from './agentConversation.js';
+import { createNpcSayQueue, npcReadMs } from './npcSayQueue.js';
 import { randomId } from '../lib/secureCrypto.js';
 import { focusGame, isTextEntry, leaveDialogOnMove, reclaimHudInput } from './inputFocus.js';
 import { openAuthShortcut } from './authShortcut.js';
@@ -2069,6 +2070,19 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
         if (def.voice) speakNearbyNpc(def, text);
       }, 1500);
     }, 500);
+  }
+  // 대화창 하나(d)에 쌓인 다음 말들 — 다른 주민 창으로 바뀌면 그 창의 줄은 버려짐 (늦은 대답이 새 창을 덮지 않게)
+  const npcSayQueue = createNpcSayQueue();
+  async function npcSayOne(d, words) {
+    d.buttons = null; d.expand = null; d.accept = false;
+    d.thinking = true; d.heard = words; d.lines = ['…']; d.i = 0; d.shown = 1;
+    d.revealTo = undefined; d.rate = undefined; d.quiet = false; npcSpeaker.stop(); pushDialog();
+    const r = await d.talk.say(words, islandClock());
+    if (r?.request) { toast(r.request); d.talk.stale = true; } // 다른 주민의 부탁(말 전하기)을 함 (11단계)
+    if (dialog !== d) { npcSayQueue.drop(d); return; }
+    showNpcReply(d, r);
+    const next = npcSayQueue.next(d);
+    if (next) { d.sayPending = true; setTimeout(() => { d.sayPending = false; if (dialog === d) void npcSayOne(d, next); else npcSayQueue.drop(d); }, npcReadMs(r?.speech)); }
   }
   function showNpcReply(d, r) {
     d.thinking = false;
@@ -5766,16 +5780,12 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     interact, choose, closeDialog,
     // LLM NPC 에게 말하기: 대답이 올 때까지 "…" → 대답을 한 글자씩 (목소리가 켜져 있으면 목소리에 맞춰) · 이름표 옆에 감정
     //  말로는 주민이 움직이지 않음 (D5): 대답의 제안 버튼(같이 가기 · 따라와 …)을 눌러야 움직임
+    //  대답을 기다리는 동안 더 보낸 말은 버리지 않고 차례로 (npcSayQueue): 앞 대답을 읽을 틈을 두고 다음 말을 보낸다
     async npcSay(text) {
-      const d = dialog;
-      if (!d?.talk || d.thinking || !text.trim()) return;
-      d.buttons = null; d.expand = null; d.accept = false;
-      d.thinking = true; d.heard = text.trim(); d.lines = ['…']; d.i = 0; d.shown = 1;
-      d.revealTo = undefined; d.rate = undefined; d.quiet = false; npcSpeaker.stop(); pushDialog();
-      const r = await d.talk.say(text, islandClock());
-      if (r?.request) { toast(r.request); d.talk.stale = true; } // 다른 주민의 부탁(말 전하기)을 함 (11단계)
-      if (dialog !== d) return;
-      showNpcReply(d, r);
+      const d = dialog, words = text.trim();
+      if (!d?.talk || !words) return;
+      if (npcSayQueue.waiting(d)) { npcSayQueue.push(d, words); return; }
+      await npcSayOne(d, words);
     },
     // [🚩 신고] (설계 14-2 11단계): 지금 보이는 주민 대답을 운영팀에 알림 (대사 · 모드 · 노트 id)
     async npcReport() {

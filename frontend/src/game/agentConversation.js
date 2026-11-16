@@ -5,6 +5,10 @@ export const MAX_AWAITING = 6;
 /** If a reply never arrives (agent left, server restart), the typing line clears this long after it was due. */
 const TYPING_GRACE_MS = 15000;
 const SESSION_LOST = ['SESSION_EXPIRED','AGENT_NOT_NEAR','NOT_ON_ISLAND','AGENT_NOT_FOUND','CHAT_NOT_ALLOWED','SPACE_NOT_ALLOWED'];
+/** Failures said in the resident's own voice (it is on its way). Every other failure is technical: developer log only, never a chat line. */
+const IN_CHARACTER = ['AGENT_MOVING','AGENT_HANDOFF'];
+/** Developer diagnostics for a failure the chat does not show (the real cause stays visible in the console). */
+export function diagnose(where, e) { console.warn(`AI 대화 ${where} 실패`, e?.code || e?.status || '', e?.message || e); }
 
 /**
  * Explicit target, request epoch and bounded transcript. No game actions are dispatched here.
@@ -134,7 +138,7 @@ export class AgentConversationClient {
       if (e.code==='REQUEST_PENDING') return true; // the same words are already being answered
       const current=this.state;
       this.update({ ...current, awaiting:this.awaitingWithout(requestId,current), error: e.message, retryText: e.code==='REQUEST_EXPIRED'?null:text });
-      this.announce(e.message);
+      if(IN_CHARACTER.includes(e.code))this.announce(e.message);else diagnose('말', e);
       return false;
     }
   }
@@ -163,7 +167,7 @@ export class AgentConversationClient {
     } catch(e) {
       if(token===this.epoch && owner===this.account() && this.state?.sessionId===s.sessionId){
         if(['SESSION_EXPIRED','NOT_ON_ISLAND','AGENT_NOT_FOUND','CHAT_NOT_ALLOWED','SPACE_NOT_ALLOWED','AUTH_REQUIRED'].includes(e.code))this.invalidate(e.message);
-        else {this.update({...this.state,error:e.message});this.announce(e.message);}
+        else {this.update({...this.state,error:e.message});diagnose('연결 확인', e);}
       }
     } finally {if(this.keepingAlive===s.sessionId)this.keepingAlive=null;}
   }
@@ -176,7 +180,7 @@ export class AgentConversationClient {
       if(token===this.epoch && owner===this.account() && this.state?.interaction?.id===id && result.targetId===s.playerId && Number(result.revision??0)>=Number(this.state.interaction.revision??0)){
         this.update({...this.state,interaction:result,interactionError:null});this.announceStatus();
       }
-    } catch(e){if(token===this.epoch && owner===this.account() && this.state?.interaction?.id===id){this.update({...this.state,interactionError:e.message});this.announce(e.message);}}
+    } catch(e){if(token===this.epoch && owner===this.account() && this.state?.interaction?.id===id){this.update({...this.state,interactionError:e.message});diagnose('동행 확인', e);}}
     finally{if(this.pollingInteraction===id)this.pollingInteraction=null;}
   }
   async cancelInteraction() {

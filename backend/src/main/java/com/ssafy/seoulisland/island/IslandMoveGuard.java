@@ -48,7 +48,7 @@ final class IslandMoveGuard {
     static final String SEQ = "seq";
 
     /** 클라이언트가 알리는 정상 순간이동 */
-    static final Set<String> WARPS = Set.of("taxi", "subway", "respawn", "interior");
+    static final Set<String> WARPS = Set.of("taxi", "subway", "respawn", "interior", "rejoin"); // rejoin: AI 동행이 길이 막혀 부른 사람 곁으로 (제한된 복구)
 
     /** 판정할 자세: 주민 자리 + 차 (운전 중이면 driving) */
     record Pose(double x, double z, boolean carOn, boolean driving, double carX, double carZ) {

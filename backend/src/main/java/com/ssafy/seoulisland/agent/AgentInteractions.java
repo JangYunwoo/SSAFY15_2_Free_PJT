@@ -20,6 +20,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class AgentInteractions {
     static final Set<String> OPEN=Set.of("PROPOSED","ACCEPTED","MEETING","ACTIVE");
+    /** A newer caller's call waits (quietly) for the previous companion plan of this resident to finish stopping. */
+    static final String HANDOFF="AGENT_HANDOFF";
     /** A called resident that has not started coming tells the user after this long, and gives up after CALL_WAIT_LIMIT. */
     static final Duration CALL_WAIT_NOTICE=Duration.ofSeconds(15),CALL_WAIT_LIMIT=Duration.ofSeconds(90);
     /** A follow of a live conversation gets a fresh 15-minute expiry whenever less than this remains. */
@@ -191,7 +193,7 @@ public class AgentInteractions {
         if(existing!=null){
             Row r=check(row(existing,true));
             if(OPEN.contains(r.status()) || !Boolean.TRUE.equals(r.meta().get("stopped")))
-                return view(r,!turns.relation(agent,user,false).tone().equals("casual"));
+                return view(r,AgentConversation.POLITE);
         }
         // A new hold after an acknowledged action cancellation is not a replay of that action.
         return proposeInternal(user,agent,session,UUID.randomUUID(),u,a,null,null,null,true,authorize);
@@ -215,16 +217,24 @@ public class AgentInteractions {
         if(accounts.isAgent(user) || !available(agent,conversation || called))throw problem(409,"RUNNER_UNAVAILABLE","지금은 함께 움직이기 어려워요.");
         UUID correlation=UUID.nameUUIDFromBytes(("interaction:"+user+":"+session+":"+request).getBytes(StandardCharsets.UTF_8));
         UUID old=db.sql("SELECT id FROM agent_social_plans WHERE correlation_id=? AND creator_player_id=?").params(correlation,user).query(UUID.class).optional().orElse(null);
-        if(old!=null)return view(check(row(old,true)),!turns.relation(agent,user,false).tone().equals("casual"));
+        if(old!=null)return view(check(row(old,true)),AgentConversation.POLITE);
         List<UUID> open=db.sql("SELECT id FROM agent_social_plans WHERE interaction->>'agentId'=? AND (status IN ('PROPOSED','ACCEPTED','MEETING','ACTIVE') OR (status IN ('CANCELLED','FAILED') AND (interaction->>'mode' LIKE 'ride_%' OR interaction->>'mode' IN ('home','conversation')) AND interaction->>'stopped'='false'))")
                 .param(agent.toString()).query(UUID.class).list();
         Row handoff=null;
         for(UUID id:open){Row existing=check(row(id,true));
             boolean mine=OPEN.contains(existing.status()) && existing.user().equals(user) && session.toString().equals(existing.meta().get("sessionId"));
             // The same request again ("우리 집 가자" twice, "내 차 타" twice) is not refused: the resident says it is already on it.
-            if(!conversation && mine && same(existing,home,vehicleRole))return repeated(existing,!turns.relation(agent,user,false).tone().equals("casual"));
+            if(!conversation && mine && same(existing,home,vehicleRole))return repeated(existing,AgentConversation.POLITE);
             // The call (or "같이 가자" after it) hands its plan over to the next thing done together, e.g. "우리 집 가자" or "내 차 타".
             if(!conversation && mine && (conversationMode(existing) || followMode(existing) && (home!=null || vehicleRole!=null))){handoff=existing;continue;}
+            boolean ours=existing.user().equals(user) && session.toString().equals(existing.meta().get("sessionId"));
+            if(!ours){
+                // Another user's (or an older conversation's) plan: the latest caller takes the resident over.
+                // That plan is cancelled here; until its body has stopped (left a car / a home) the new call waits quietly.
+                if(OPEN.contains(existing.status())){save(existing,"CANCELLED","PREEMPTED",existing.status().equals("PROPOSED"));wake(agent,existing.id());}
+                if(OPEN.contains(existing.status()) && existing.status().equals("PROPOSED"))continue;
+                throw problem(409,HANDOFF,"잠깐만요, 금방 갈게요.");
+            }
             if(OPEN.contains(existing.status()) || !Boolean.TRUE.equals(existing.meta().get("stopped")))throw problem(409,"INTERACTION_BUSY","이미 함께하는 일이 있어요. 먼저 그 일을 마쳐요.");}
         long fence=token(agent);
         boolean observed=db.sql("""
@@ -251,12 +261,12 @@ public class AgentInteractions {
             Instant expires=clock.instant().plusSeconds(900);
             db.sql("UPDATE agent_social_plans SET expires_at=? WHERE id=?").params(Timestamp.from(expires),handoff.id()).update();
             Row transferred=new Row(handoff.id(),user,agent,handoff.status(),expires,next);
-            save(transferred,handoff.status(),null,false);wake(agent,handoff.id());return view(row(handoff.id(),false),!turns.relation(agent,user,false).tone().equals("casual"));
+            save(transferred,handoff.status(),null,false);wake(agent,handoff.id());return view(row(handoff.id(),false),AgentConversation.POLITE);
         }
         UUID id=db.sql("INSERT INTO agent_social_plans(creator_player_id,activity,place,expires_at,correlation_id,interaction) VALUES (?,'interaction','world',?,?,CAST(? AS jsonb)) RETURNING id")
                 .params(user,Timestamp.from(clock.instant().plusSeconds(900)),correlation,json.writeValueAsString(meta)).query(UUID.class).single();
         db.sql("INSERT INTO agent_social_plan_members(plan_id,player_id,role,response) VALUES (?,?,'host','ACCEPTED'),(?,?,'guest','PENDING')").params(id,user,id,agent).update();
-        wake(agent,id);return view(row(id,false),!turns.relation(agent,user,false).tone().equals("casual"));
+        wake(agent,id);return view(row(id,false),AgentConversation.POLITE);
     }
     /** The open plan already does what was asked again: the same home, or a ride with the same driver. */
     private boolean same(Row existing,Map<String,Object> home,String vehicleRole){
@@ -297,22 +307,22 @@ public class AgentInteractions {
     public Map<String,Object> cancel(UUID user,UUID agent,Runnable authorize){
         requireEnabled();agentLock(agent);authorize.run();UUID id=latest(user,agent,true);
         if(id==null)return Map.of("state","NONE","reply","진행 중인 동행은 없어요.");
-        Row r=row(id,true);save(r,"CANCELLED","STOPPED",r.status().equals("PROPOSED"));wake(agent,id);return view(row(id,false),!turns.relation(agent,user,false).tone().equals("casual"));
+        Row r=row(id,true);save(r,"CANCELLED","STOPPED",r.status().equals("PROPOSED"));wake(agent,id);return view(row(id,false),AgentConversation.POLITE);
     }
     @Transactional
     public Map<String,Object> cancelOwned(UUID user,UUID id){
         requireEnabled();Row r=locked(id);if(!r.user().equals(user))throw problem(403,"NOT_A_MEMBER","내 동행만 취소할 수 있어요.");
         if(OPEN.contains(r.status())){save(r,"CANCELLED","STOPPED",r.status().equals("PROPOSED"));wake(r.agent(),id);}
-        return view(row(id,false),!turns.relation(r.agent(),user,false).tone().equals("casual"));
+        return view(row(id,false),AgentConversation.POLITE);
     }
     @Transactional
     public Map<String,Object> status(UUID user,UUID id){
-        Row r=locked(id);if(!r.user().equals(user))throw problem(403,"NOT_A_MEMBER","내 동행만 확인할 수 있어요.");return view(check(r),!turns.relation(r.agent(),user,false).tone().equals("casual"));
+        Row r=locked(id);if(!r.user().equals(user))throw problem(403,"NOT_A_MEMBER","내 동행만 확인할 수 있어요.");return view(check(r),AgentConversation.POLITE);
     }
     @Transactional
     public Map<String,Object> current(UUID user,UUID agent){
         agentLock(agent);UUID id=latest(user,agent,true);if(id==null)id=latest(user,agent,false);if(id==null)return null;
-        return view(check(row(id,true)),!turns.relation(agent,user,false).tone().equals("casual"));
+        return view(check(row(id,true)),AgentConversation.POLITE);
     }
     @Transactional
     public Map<String,Object> runner(UUID agent,UUID id,long fence){
@@ -328,7 +338,8 @@ public class AgentInteractions {
                 .ifPresent(a->out.put("self",Map.of("x",a.x(),"z",a.z(),"place",a.place())));
         if(OPEN.contains(r.status())){
             UUID userId=r.user();var user=island.conversationResidents().stream().filter(x->x.playerId().equals(userId)).findFirst().orElseThrow();
-            out.put("target",Map.of("playerId",r.user(),"publicId",user.publicId(),"x",user.x(),"z",user.z(),"place",user.place()));
+            // fishing: the user is fishing right now, so a companion standing beside them fishes too (it never gets a catch or reward)
+            out.put("target",Map.of("playerId",r.user(),"publicId",user.publicId(),"x",user.x(),"z",user.z(),"place",user.place(),"fishing",island.fishing(userId)));
             UUID agentId=r.agent();island.conversationResidents().stream().filter(x->x.playerId().equals(agentId)).findFirst()
                     .ifPresent(a->out.put("self",Map.of("x",a.x(),"z",a.z(),"place",a.place())));
         }

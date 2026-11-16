@@ -534,6 +534,20 @@ export class Wanderer {
     return true;
   }
 
+  /**
+   * 걷기 지도 밖 땅(농장섬 등)에서 동행이 부른 사람 곁으로 곧장 몇 걸음. 둘 다 지도 밖일 때만 (interaction.followStep).
+   */
+  straightOffGrid(x, z, why, { run = false } = {}) {
+    if (!Number.isFinite(x) || !Number.isFinite(z) || this.indoors || this.grid.canWalk(this.x, this.z)) return false;
+    if (Math.hypot(x - this.x, z - this.z) < 0.05) { this.arrived = why; return true; }
+    this.beginTrip(why, { x, z });
+    this.path = [{ x: this.x, z: this.z }, { x, z }]; this.i = 1; this.destination = why; this.lookAt = null;
+    this.hesitate = null; this.walked = 0; this.length = pathLength(this.path);
+    this.driving = false; this.running = !!run; this.speed = run ? PLAYER_RUN_SPEED : PLAYER_WALK_SPEED;
+    this.arrived = null; this.rest = Infinity;
+    return true;
+  }
+
   /** drive: 차를 탄 채로 곧장 (면허시험장 마당 안). 아니면 걷는다 */
   straightTo(x, z, why, { drive = false } = {}) {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
