@@ -77,6 +77,12 @@ class AgentInteractionsApiTest {
         assertThat(opened.child("interaction")).containsEntry("mode","conversation").containsEntry("state","PROPOSED");
         return UUID.fromString(opened.child("interaction").get("id").toString());
     }
+    /** 대화 열기 (시연 대사 모드면 바로 따라가기, 아니면 대화 멈춤으로 시작). */
+    UUID call(User u,User a){
+        var opened=post(u,"/api/v1/agent-conversations/session",Map.of("targetId",a.id()));
+        assertThat(opened.status()).as(opened.body().toString()).isEqualTo(200);
+        return UUID.fromString(opened.child("interaction").get("id").toString());
+    }
     String session(User u){return jdbc.queryForObject("SELECT interaction->>'sessionId' FROM agent_social_plans WHERE creator_player_id=? ORDER BY created_at DESC LIMIT 1",String.class,u.id());}
     Island.ConversationResident at(User u,String place){return new Island.ConversationResident(u.id(),"m"+u.id(),"동행"+u.login().substring(2,6),place,0,0,u.login());}
     @Test void demoCallerInsideAGameKeepsTheFollowWaitingAndTheRunnerSeesApart(){
@@ -647,6 +653,32 @@ class AgentInteractionsApiTest {
         // Outside again the same conversation calls the resident once more, so it follows the user (not the door).
         assertThat(keepalive.child("interaction")).containsEntry("mode","conversation").containsEntry("state","PROPOSED");
         assertThat(keepalive.child("interaction").get("id")).isNotEqualTo(id.toString());
+    }
+    @Test void demoFollowerWalksIntoAFriendsHomeTheUserEnteredFirst()throws Exception{
+        User u=create(false),a=create(true),friend=create(false);ready(u,a);Home h=home(friend,"주현 집",true);position(u,a,"world","world",124.5,119.7);
+        UUID id=call(u,a);String s=session(u);report(a,id,"START",1);
+        assertThat(say(u,s,"같이 가자").child("interaction")).containsEntry("id",id.toString()).containsEntry("mode","follow");
+        interactions.demo(com.ssafy.seoulisland.demo.CompanionDemo.of(true));
+        try{
+            // 사용자가 친구 집에 먼저 들어감: 따라오던 주민이 같은 계획 그대로 그 집 방문으로 이어 간다 (주인이 누구든).
+            userEnters(u,h);position(u,a,"space:"+h.space(),"world",124.5,119.7);
+            var keepalive=post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s));assertThat(keepalive.status()).as(keepalive.body().toString()).isEqualTo(200);
+            var visit=get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1");
+            assertThat(visit.body()).as(visit.body().toString()).containsEntry("status","ACTIVE").containsEntry("mode","home");
+            assertThat(visit.child("home")).containsEntry("spaceId",h.space().toString()).containsEntry("ownerId",friend.id().toString());
+            assertThat(post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s)).status()).isEqualTo(200);
+            assertThat(report(a,id,"ENTER_HOME",1).status()).isEqualTo(200);position(u,a,"space:"+h.space(),"space:"+h.space(),0,0);
+            assertThat(get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1").child("homeState")).containsEntry("inside",true);
+            assertThat(post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s)).status()).isEqualTo(200);
+            assertThat(say(u,s,"안녕").status()).isEqualTo(200);
+        }finally{interactions.demo(com.ssafy.seoulisland.demo.CompanionDemo.of(false));}
+    }
+    @Test void withoutTheDemoAFriendsHomeIsNotJoined()throws Exception{
+        User u=create(false),a=create(true),friend=create(false);ready(u,a);Home h=home(friend,"친구 집",true);position(u,a,"world","world",124.5,119.7);
+        UUID id=call(u,a);String s=session(u);report(a,id,"START",1);say(u,s,"같이 가자");
+        userEnters(u,h);position(u,a,"space:"+h.space(),"world",124.5,119.7);
+        post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s));
+        assertThat(interactions.sharedPlaces(u.id(),a.id(),UUID.fromString(s))).doesNotContain("space:"+h.space());
     }
     @Test void anotherPlaceWithoutAVisitTogetherKeepsTheConversationWaiting()throws Exception{
         User u=create(false),a=create(true);ready(u,a);Home h=home(u,"혼자 집",true);position(u,a,"world","world",124.5,119.7);

@@ -122,7 +122,7 @@ public class AgentInteractions {
         if(!homeMode(r) && !apart(r,user.get(),agent.get()) && (!"world".equals(user.get().place()) || !user.get().place().equals(agent.get().place())))return "SPACE_CHANGED";
         if(!island.conversationAllowed(r.user()) || !island.conversationAllowed(r.agent()) || turns.relation(r.agent(),r.user(),false).tone().equals("none"))return "PERMISSION_CHANGED";
         // A pending invitation must be accepted before leaving the conversation. Never compare room/world coordinates.
-        if(starting && homeMode(r) && (!user.get().place().equals("world") || !agent.get().place().equals("world")))return "SESSION_CHANGED";
+        if(starting && homeMode(r) && !joinInside(r.meta()) && (!user.get().place().equals("world") || !agent.get().place().equals("world")))return "SESSION_CHANGED";
         // A home visit (like following) has no distance limit: a resident far away first walks to the user, then to the home together.
         if(!conversationMode(r) && !followMode(r) && !homeMode(r) && Math.hypot(user.get().x()-agent.get().x(),user.get().z()-agent.get().z())>(starting?12:80))return "TOO_FAR";
         if(starting && !conversations.getObject().pendingCurrent(r.user(),UUID.fromString(r.meta().get("sessionId").toString()),r.agent()))return "SESSION_CHANGED";
@@ -220,10 +220,35 @@ public class AgentInteractions {
         if(followMode(r) && OPEN.contains(r.status()) && session.toString().equals(r.meta().get("sessionId")) && r.expires().isBefore(clock.instant().plus(FOLLOW_RENEW_BELOW)))
             db.sql("UPDATE agent_social_plans SET expires_at=? WHERE id=?").params(Timestamp.from(clock.instant().plusSeconds(900)),r.id()).update();
     }
+    /** 시연: 사용자가 먼저 들어가 있는 (누구의 집이든) 그 집으로 동행 주민이 따라 들어가는 집 방문. */
+    private static boolean joinInside(Map<String,Object> meta){
+        return meta.get("home") instanceof Map<?,?> h && Boolean.TRUE.equals(h.get("joinInside"));
+    }
+    /**
+     * 시연: 따라오던 주민을 두고 사용자가 먼저 집(친구 집 포함)에 들어가면, 그 집 방문으로 이어서 문 앞까지 와서 따라 들어온다.
+     * 이미 집 방문 · 차 타기 중이거나 집이 아닌 곳(가게 · 게임방)이면 아무것도 하지 않는다 (null).
+     */
+    @Transactional
+    public Map<String,Object> joinHomeInside(UUID user,UUID agent,UUID session,ConversationResident u,ConversationResident a,Runnable authorize){
+        if(!enabled() || !demo.enabled() || !u.place().startsWith("space:") || !"world".equals(a.place()))return null;
+        UUID space;try{space=UUID.fromString(u.place().substring(6));}catch(IllegalArgumentException notSpace){return null;}
+        agentLock(agent);
+        UUID id=latest(user,agent,true);
+        if(id!=null){
+            Row r=check(row(id,true));
+            if(OPEN.contains(r.status()) && !followMode(r) && !conversationMode(r))return null;
+            if(!OPEN.contains(r.status()) && !Boolean.TRUE.equals(r.meta().get("stopped")))return null;
+        }
+        var home=homes.bySpace(user,agent,space);if(home==null)return null;
+        Map<String,Object> join=new LinkedHashMap<>(home);join.put("joinInside",true);
+        UUID request=UUID.nameUUIDFromBytes(("join-home:"+session+":"+space+":"+id).getBytes(StandardCharsets.UTF_8));
+        return proposeInternal(user,agent,session,request,u,a,homes.destination(join),null,join,false,authorize);
+    }
     private Map<String,Object> proposeInternal(UUID user,UUID agent,UUID session,UUID request,ConversationResident u,ConversationResident a,Map<String,Object> destination,String vehicleRole,Map<String,Object> home,boolean conversation,Runnable authorize){
         requireEnabled();agentLock(agent);authorize.run();
+        boolean inside=home!=null && demo.enabled() && Boolean.TRUE.equals(home.get("joinInside")) && u.place().equals("space:"+home.get("spaceId"));
         // A resident this user already called stays with them through a shift change; the roster applies after the goodbye.
-        boolean called=!conversation && db.sql("SELECT EXISTS(SELECT 1 FROM agent_social_plans WHERE creator_player_id=? AND interaction->>'agentId'=? AND interaction->>'sessionId'=? AND interaction->>'mode' IN ('conversation','follow') AND status IN ('PROPOSED','ACCEPTED','MEETING','ACTIVE'))")
+        boolean called=!conversation && inside || !conversation && db.sql("SELECT EXISTS(SELECT 1 FROM agent_social_plans WHERE creator_player_id=? AND interaction->>'agentId'=? AND interaction->>'sessionId'=? AND interaction->>'mode' IN ('conversation','follow') AND status IN ('PROPOSED','ACCEPTED','MEETING','ACTIVE'))")
                 .params(user,agent.toString(),session.toString()).query(Boolean.class).single();
         if(accounts.isAgent(user) || !available(agent,conversation || called))throw problem(409,"RUNNER_UNAVAILABLE","지금은 함께 움직이기 어려워요.");
         UUID correlation=UUID.nameUUIDFromBytes(("interaction:"+user+":"+session+":"+request).getBytes(StandardCharsets.UTF_8));
@@ -255,7 +280,7 @@ public class AgentInteractions {
                 AND NOT EXISTS(SELECT 1 FROM agent_heartbeats n WHERE n.player_id=h.player_id AND (n.at,n.id)>(h.at,h.id)))
                 """)
                 .params(agent,fence,Timestamp.from(clock.instant().minus(AgentWorldSnapshot.OBSERVATION_TTL)),conversation).query(Boolean.class).single();
-        if(!observed || !u.place().equals("world") || !a.place().equals("world"))throw problem(409,"RUNNER_UNAVAILABLE","지금은 함께 움직이기 어려워요.");
+        if(!observed || !u.place().equals("world") && !inside || !a.place().equals("world"))throw problem(409,"RUNNER_UNAVAILABLE","지금은 함께 움직이기 어려워요.");
         Map<String,Object> meta=new LinkedHashMap<>();
         meta.put("agentId",agent.toString());meta.put("sessionId",session.toString());meta.put("requestId",request.toString());
         meta.put("userConnection",u.connection());meta.put("agentConnection",a.connection());meta.put("token",fence);
