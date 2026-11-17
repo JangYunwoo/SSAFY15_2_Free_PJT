@@ -2,6 +2,10 @@
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const OPEN=new Set(['PROPOSED','ACCEPTED','MEETING','ACTIVE']);
 /** Companion stands this far from the user: beside or behind them, never on the same spot (1~2 cells). */
+/** 동행 중인 주민을 다시 더블클릭 → 그 자리에 멈춰 서는 시간(초). life.mjs 는 rest>0 동안 다음 일을 시작하지 않는다. */
+export const RELEASED_HOLD_S=300;
+export const releasedHold=outcome=>outcome?.status==='CANCELLED' && outcome?.reason==='RELEASED'?RELEASED_HOLD_S:0;
+
 export const FOLLOW_GAP=1.6;
 /** Closer than this is overlapping the user: step aside. */
 export const FOLLOW_STOP_MIN=1;
@@ -513,7 +517,8 @@ export class ConversationInteractions {
       const clean=this.homeMode?await this.stopHome(life,id):!this.vehicleMode || await this.stopVehicle(life,id,this.vehicleMode);
       // Stop acknowledgement follows actual movement cleanup, never just a chat cancellation.
       const ack=clean?await this.request(id,'STOP'):null;
-      if(clean && ack?.stopped){w.rest=0;life.state='free';}
+      // 시연: 동행 중에 다시 더블클릭(RELEASED)이면 하던 일로 돌아가지 않고 그 자리에 잠깐 멈춰 선다 (다음 대화가 오면 바로 풀림).
+      if(clean && ack?.stopped){w.rest=releasedHold(outcome);life.state='free';}
       else{this.cleanupId=id;this.cleanupMode=this.homeMode?'home':this.vehicleMode??'conversation';this.blockedInteraction=true;w.rest=Infinity;life.state='cleanup_required';}
       const rejoin=this.rejoin && clean && ack?.stopped;
       this.activePlan=null;this.vehicleMode=null;this.homeMode=false;this.rejoin=false;

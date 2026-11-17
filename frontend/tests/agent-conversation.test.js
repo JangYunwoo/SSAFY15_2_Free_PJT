@@ -381,16 +381,23 @@ test('an old name-call model request cannot lock a later name lookup',async()=>{
   oldTurn.resolve({sessionId:'old',reply:'late A'});await old;assert.equal(f.client.state.name,'B');
 });
 
-test('double-clicking the same resident keeps its conversation; another resident switches with its name shown at once',async()=>{
+test('double-clicking the companion again ends it and it stops in place; another resident switches with its name shown at once',async()=>{
   const f=fixture(),first=f.client.open('a','세연');
   assert.equal(f.client.state.name,'세연','the input says "세연에게 할 말" while opening');
   await tick();f.requests[0].resolve({sessionId:'sa',playerId:'a',name:'세연'});await first;
-  const before=f.requests.length;await f.client.open('a','세연');
-  assert.equal(f.requests.length,before,'no new session and no close for the same resident');
-  assert.equal(f.client.state.sessionId,'sa');assert.ok(f.states.length>=3,'the chat is shown again');
+  const before=f.requests.length;const dismissed=f.client.open('a','세연');
+  assert.equal(f.client.state,null,'the conversation ends at once');
+  await tick();
+  const close=f.requests.slice(before).find(r=>r.path.endsWith('/close'));
+  assert.deepEqual(close?.body,{sessionId:'sa',release:true,stay:true},'released and told to stay where it stands');
+  close.resolve({});await dismissed;
+  assert.ok(!f.requests.slice(before).some(r=>r.path.endsWith('/session')),'no new session for the same resident');
+  const third=f.client.open('a','세연');await tick();
+  assert.ok(f.requests.at(-1).path.endsWith('/session'),'a third double-click calls it again');
+  f.requests.at(-1).resolve({sessionId:'sa2',playerId:'a',name:'세연'});await third;
   const second=f.client.open('b','신일');assert.equal(f.client.state.name,'신일');
   await tick();await tick();
-  assert.ok(f.requests.some(r=>r.path.endsWith('/close')&&r.body.sessionId==='sa'),'the previous resident is released');
+  assert.ok(f.requests.some(r=>r.path.endsWith('/close')&&r.body.sessionId==='sa2'),'the previous resident is released');
   f.requests.at(-1).resolve({sessionId:'sb',playerId:'b',name:'신일'});await second;
   assert.equal(f.client.state.sessionId,'sb');
 });

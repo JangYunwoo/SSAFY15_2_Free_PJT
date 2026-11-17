@@ -193,10 +193,24 @@ class RacingLeagueApiTest {
     }
 
     /** 차 잠금: 레벨 1 은 카트만 → 경험치로 레벨이 오르면 골드 · 랭크로 오른 티어 · F1 성능 모델(운영자 · 보상)은 레벨과 상관없이. */
+    @Autowired RacingXpService xpService;
+
     @Test
     void classesUnlockByRacingLevel() throws Exception {
         Who w = join();
         db.sql("DELETE FROM racing_xp WHERE player_id=?").param(w.id()).update();
+        // 시연(app.racing.demo-unlock, 기본 켬)에는 레벨 1 도 모든 클래스(F1 포함)가 열린다
+        assertThat(send("GET", "/api/v1/racing/profile", null, w, null).body().path("xp").path("unlocked").size()).isEqualTo(4);
+        assertThat(send("POST", "/api/v1/racing/races/start", ticket(UUID.randomUUID(), "diamond", RacingLeagueData.realMapIds("diamond").get(0), 3), w, null).status()).isEqualTo(200);
+        xpService.setDemoUnlock(false);
+        try {
+            levelLocks(w);
+        } finally {
+            xpService.setDemoUnlock(true);
+        }
+    }
+
+    private void levelLocks(Who w) throws Exception {
         Res locked = send("POST", "/api/v1/racing/races/start", ticket(UUID.randomUUID(), "gold", "seoul-namsan", 3), w, null);
         assertThat(locked.status()).isEqualTo(403);
         assertThat(locked.body().path("code").asString()).isEqualTo("RACING_VEHICLE_LOCKED");

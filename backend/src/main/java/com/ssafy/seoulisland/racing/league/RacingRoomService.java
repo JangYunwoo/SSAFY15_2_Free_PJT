@@ -10,6 +10,9 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,7 +34,9 @@ import com.ssafy.seoulisland.game.room.RoomGame;
 import com.ssafy.seoulisland.game.room.RoomHub;
 import com.ssafy.seoulisland.game.room.RoomRuntime;
 import com.ssafy.seoulisland.game.room.RoomSocketHandler;
+import com.ssafy.seoulisland.agent.AgentConversation;
 import com.ssafy.seoulisland.agent.AgentInteractions;
+import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.identity.PlayerDisconnector;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
 import com.ssafy.seoulisland.racing.league.RacingLeagueData.Ref;
@@ -166,7 +171,10 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         String kind = body == null ? null : String.valueOf(body.get("kind"));
         if (!"RANKED".equals(kind) && !"ARCADE".equals(kind)) throw RacingLeagueException.invalid(List.of(new FieldError("kind", "RANKED 또는 ARCADE 입니다.")));
         boolean ranked = "RANKED".equals(kind);
-        String tier = ranked ? rank.view(me.playerId()).tier() : String.valueOf(body.get("tier"));
+        // 랭크방 = 내 랭크 티어. 시연(app.racing.demo-unlock)에는 방장이 고른 클래스로도 연다 (그 클래스가 아닌 사람은 RP 그대로)
+        Object wantedTier = body.get("tier");
+        String tier = ranked && !(rank.demoUnlock() && wantedTier instanceof String t && RacingLeagueData.tier(t) != null)
+                ? rank.view(me.playerId()).tier() : String.valueOf(wantedTier);
         if (RacingLeagueData.tier(tier) == null) throw RacingLeagueException.invalid(List.of(new FieldError("tier", "없는 티어입니다.")));
         int capacity = body.get("capacity") instanceof Number n ? n.intValue() : ranked ? RacingRoomMatch.MAX_CAPACITY : 4;
         int min = ranked ? RacingRoomMatch.MIN_RANKED : 2;
@@ -221,7 +229,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         hub.requireOpen();
         requireFree(me.playerId());
         RacingRoomMatch r = room(id);
-        if (r.ranked() && !r.tier.equals(rank.view(me.playerId()).tier()))
+        if (r.ranked() && !rank.demoUnlock() && !r.tier.equals(rank.view(me.playerId()).tier()))
             throw RacingLeagueException.room("랭크방은 같은 티어(" + r.tier + ")만 들어갈 수 있어요.");
         Car car = car(r.tier, body);
         if (!r.ranked() && league != null) league.requireUnlocked(me.playerId(), r.tier);
@@ -241,6 +249,89 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         RacingRoomMatch r = rooms.values().stream().filter(x -> x.code.equals(c) && !"finished".equals(x.phase)).findFirst()
                 .orElseThrow(RacingLeagueException::roomNotFound);
         return join(me, r.id, body);
+    }
+
+    // --- 대기실 AI 주민 부르기 (63빌딩 "AI 주민 고르기"와 같은 화면) ----------------
+
+    private RacingRoomMatch hosted(UUID me, UUID id) {
+        RacingRoomMatch r = room(id);
+        synchronized (r) {
+            if (!me.equals(r.host) || !id.equals(membership.get(me))) throw RacingLeagueException.room("내가 만든 대기실에서 불러 주세요.");
+            if (!"waiting".equals(r.phase)) throw RacingLeagueException.room("출발 전 대기실에서만 부를 수 있어요.");
+        }
+        return r;
+    }
+
+    private int freeSeats(RacingRoomMatch r) {
+        synchronized (r) { return r.capacity - r.racers().size() - r.invited.size(); }
+    }
+
+    /** AI 주민 후보: 나와 가까운 순 (섬에 없으면 뒤로). available / busy / invited 와 이유. */
+    public List<Map<String, Object>> agents(UUID me, UUID id) {
+        RacingRoomMatch r = hosted(me, id);
+        if (agentDrivers == null) return List.of();
+        Set<UUID> elsewhere = new HashSet<>();
+        for (RacingRoomMatch other : rooms.values()) if (other != r) synchronized (other) {
+            if (!"finished".equals(other.phase)) other.agentPool.forEach(a -> elsewhere.add(a.id()));
+        }
+        Set<UUID> invited;
+        synchronized (r) { invited = Set.copyOf(r.invited); }
+        Map<UUID, Island.ConversationResident> here = new HashMap<>();
+        if (island != null) for (Island.ConversationResident c : island.conversationResidents()) here.put(c.playerId(), c);
+        Island.ConversationResident host = here.get(me);
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (RacingAgentDrivers.Roster a : agentDrivers.roster(me)) {
+            Island.ConversationResident at = here.get(a.id());
+            Double distance = host == null || at == null ? null : (double) Math.round(Math.hypot(at.x() - host.x(), at.z() - host.z()));
+            String state = "available", reason = null;
+            if (invited.contains(a.id())) { state = "invited"; reason = "이미 부른 주민이에요"; }
+            else if (elsewhere.contains(a.id()) || a.busy()) { state = "busy"; reason = "다른 경기에 가는 중이에요"; }
+            else if (conversation != null && conversation.talkingWith(a.id(), me) != null) { state = "busy"; reason = "다른 사람과 이야기하는 중이에요"; }
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("playerId", a.id()); row.put("name", a.name()); row.put("distance", distance);
+            row.put("state", state); row.put("reason", reason);
+            row.put("withMe", conversation != null && a.id().equals(conversation.partnerOf(me)));
+            out.add(row);
+        }
+        out.sort(Comparator.comparing((Map<String, Object> m) -> m.get("distance") == null ? Double.MAX_VALUE : (Double) m.get("distance"))
+                .thenComparing(m -> String.valueOf(m.get("name"))));
+        return out;
+    }
+
+    /** 방장이 고른 AI 주민을 빈자리에 앉힌다 (랭크방 포함 · 출발 인원에 셈). body: { agents: [playerId…] } */
+    public synchronized Map<String, Object> inviteAgents(UUID me, UUID id, Map<String, Object> body) {
+        RacingRoomMatch r = hosted(me, id);
+        if (agentDrivers == null) throw RacingLeagueException.room("지금은 AI 주민을 부를 수 없어요.");
+        List<UUID> wanted = new ArrayList<>();
+        if (body != null && body.get("agents") instanceof List<?> list)
+            for (Object o : list) { try { UUID u = UUID.fromString(String.valueOf(o)); if (!wanted.contains(u)) wanted.add(u); } catch (IllegalArgumentException ignored) { /* 잘못된 id 는 뺌 */ } }
+        if (wanted.isEmpty()) throw RacingLeagueException.room("부를 AI 주민을 골라 주세요.");
+        if (wanted.size() > freeSeats(r)) throw RacingLeagueException.room("빈자리가 " + freeSeats(r) + "개예요.");
+        Map<UUID, Map<String, Object>> rows = new HashMap<>();
+        for (Map<String, Object> row : agents(me, id)) rows.put((UUID) row.get("playerId"), row);
+        List<RacingAgentDrivers.AgentDriver> held = new ArrayList<>();
+        Duration ttl = Duration.ofMillis(RacingRoomMatch.WAIT_MS).plus(AGENT_RACE_HOLD);
+        for (UUID agent : wanted) {
+            Map<String, Object> row = rows.get(agent);
+            if (row == null) throw RacingLeagueException.room("AI 주민을 찾지 못했어요.");
+            if (!"available".equals(row.get("state"))) throw RacingLeagueException.room(row.get("name") + ": " + row.get("reason"));
+            RacingAgentDrivers.AgentDriver d = agentDrivers.assignChosen(me, agent, String.valueOf(row.get("name")), ttl);
+            if (d == null) {
+                agentDrivers.release(held.stream().map(RacingAgentDrivers.AgentDriver::id).toList(), Duration.ZERO);
+                throw RacingLeagueException.room(row.get("name") + ": 다른 경기에 가는 중이에요");
+            }
+            held.add(d);
+        }
+        long now = System.currentTimeMillis();
+        synchronized (r) {
+            for (RacingAgentDrivers.AgentDriver d : held) {
+                r.agentPool.removeIf(a -> a.id().equals(d.id()));
+                r.agentPool.add(r.invited.size(), d);
+                r.invited.add(d.id());
+            }
+            r.rosterVersion++;
+            return hub.addressed(r.id, r.view(me, now));
+        }
     }
 
     private void requireFree(UUID player) {
@@ -473,13 +564,21 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
     }
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void interactions(AgentInteractions interactions) { this.interactions = interactions; }
+    /** 대기실 AI 주민 부르기: 거리(섬 위치) · 다른 사람과 대화 중인지 (한 프로세스 APP_ROLES=all 기준, 없으면 거리 없이) */
+    private Island island;
+    private AgentConversation conversation;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void island(Island island) { this.island = island; }
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void conversation(AgentConversation conversation) { this.conversation = conversation; }
 
     private Map<String, Object> record(RacingRoomMatch r, RacingRoomMatch.Racer p, int place, int field, Map<String, Object> result) {
         RankChange change = null;
         RacingXpService.XpChange gained = xp == null ? null : xp.award(p.id, place, p.finished, raceId(r.id, p.id), p.finished ? p.finishTime : null);
         if (r.ranked()) {
             Profile before = rank.lock(p.id);
-            change = rank.record(p.id, RacingRank.apply(before, place, field));
+            // 시연: 내 랭크 티어가 아닌 클래스 방은 순위만 남기고 RP 는 그대로 (혼자 랭크전 applyRanked 와 같음)
+            if (before.tier().equals(r.tier)) change = rank.record(p.id, RacingRank.apply(before, place, field));
         }
         List<Double> laps = lapTimes(r, p);
         Double best = !p.finished || laps.isEmpty() ? null : laps.stream().min(Double::compare).orElse(null);

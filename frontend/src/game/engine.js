@@ -569,7 +569,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   // 🎬 신규 가입자 첫 튜토리얼 (firstTutorial.js): { dir, phase: 'cutscene'|'talk', step, replay, back, confirm, it, clock } · 지도 별 강조 시각
   let firstTut = null, mapStarPulse = 0;
   let nearest = null, stepT = 0, hint = true, nearKind = null;
-  let follow = null, followBoatMesh = null; // 따라가기 (adminFollow.js · followAtPointer) · 누구나 · 건물 · 남의 집까지
+  let follow = null, followBoatMesh = null; // 따라가기 (adminFollow.js) · 건물 · 남의 집까지 (주민을 눌러 시작하는 입력은 없앰)
   let stick = null; // 모바일 조이스틱 { x: 오른쪽, y: 앞 } (길이 0~1) · 손을 떼면 null
   let casinoSlot = null, casinoSlotOwner = null, casinoSlotSound = null;
   function closeSlotSession() {
@@ -1527,14 +1527,16 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (!['world','interior'].includes(mode) || !net.online) return;
     keys.clear(); stick = null; stopFollow();
     if (seaFishing.active) seaFishing.cancelInput();
+    // 시연: 같이 다니는 주민을 다시 더블클릭 → 동행을 끝내고 주민은 그 자리에 멈춤 (채팅은 열지 않음)
+    const talking = agentConversation.state;
+    if (talking?.sessionId && !talking.pending && talking.playerId === targetId) { await agentConversation.dismiss(); return; }
     // Every double-click opens the chat with "○○에게 할 말", even after the chat was closed with X.
     openChat();
     await agentConversation.open(targetId, name);
   }
   const nearbyAgents = async () => (await call('GET','/agent-conversations/nearby')).items;
-  let followClickTimer, agentSelectionEpoch = 0;
+  let agentSelectionEpoch = 0;
   async function agentAtPointer(e) {
-    clearTimeout(followClickTimer);
     if (e.button !== 0 || !['world','interior'].includes(mode) || ui.get().dialog || ui.get().shop || ui.get().casino) return;
     const selectionEpoch = ++agentSelectionEpoch;
     try {
@@ -3707,12 +3709,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     // 멈췄다 뗐으면(마지막으로 움직인 지 0.1초 넘게) 그 자리에서 멈춤 · 휙 밀고 뗐으면 조금 더 돌다 멈춤
     if (wasSpin) { interior?.releaseMirror(performance.now() - drag.mt > 100); return; }
     if (mode === 'world' && e.type === 'pointerup' && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6 && performance.now() - drag.t < 500) {
+      // 다른 주민을 눌러 따라가기는 없앴다 (시연: 더블클릭은 AI 주민 동행만)
       if (dialog) interact();
-      else if (!taxi.riding) {
-        clearTimeout(followClickTimer);
-        const {clientX,clientY}=e;
-        followClickTimer=setTimeout(()=>{if(!ui.get().agentConversation && !keys.size)followAtPointer(clientX,clientY);},300);
-      }
     }
   };
   const onCtx = (e) => e.preventDefault();
@@ -3724,30 +3722,10 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   canvas.addEventListener('contextmenu', onCtx);
 
   // ---------- 따라가기 (adminFollow.js) ----------
-  //  follow: { id, name, boat, walk, hopping, hopUntil, walkingInside } · 섬에서 다른 주민 클릭 → 그 사람 뒤를 따라감 (누구나 · 알림 없음)
+  //  follow: { id, name, boat, walk, hopping, hopUntil, walkingInside } · 다른 주민 뒤를 따라감
+  //  주민을 눌러 따라가기 시작하는 입력은 없앴다 (시연: 더블클릭은 AI 주민 동행만). 따라가기 진행 · 멈춤 처리는 그대로 둔다.
   //  걸을 때는 길로 (벽 · 물 안 지남) · 그 사람이 건물 · 남의 집에 들어가면 따라 들어가고 나오면 따라 나옴
   //  WASD · Esc · 그 사람이 섬을 떠나거나 미니게임 · 혼자 쓰는 방으로 가면 멈춤
-  function followAtPointer(cx, cy) {
-    if (!canFollow(ui.get().account?.role) || mode !== 'world' || homePlacing || tour || cab || subway) return;
-    if (car.driving || ride.riding || taxi.riding || trainRide || seaFishing.active || seated) return;
-    const rc = canvas.getBoundingClientRect();
-    camera.updateMatrixWorld();
-    const points = [];
-    for (const r of others.list.values()) {
-      if (!r.av.root.visible) continue;
-      for (const h of [0.5, 1.2, 2.0]) { // 발 · 몸 · 머리 어디를 눌러도
-        const q = screenOf(r.av.root.position, h * PERSON, camera, U.uCurve.value, rc.width, rc.height);
-        if (q) points.push({ id: r.id, sx: q.sx + rc.left, sy: q.sy + rc.top });
-      }
-    }
-    const id = pickNearest(points, cx, cy);
-    if (!id) return;
-    if (follow?.id === id) { stopFollow('따라가기를 멈췄어요'); return; }
-    const r = others.list.get(id);
-    follow = { id, name: r.member || r.name, boat: false, walk: {} };
-    sfx.click();
-    toast(`👣 ${follow.name}님을 따라가요 (움직이거나 Esc 로 멈춤)`);
-  }
   function stopFollow(msg) {
     if (!follow) return;
     follow = null;
@@ -7240,7 +7218,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       removeEventListener('keydown', fishingSpaceInput.down, true); removeEventListener('keyup', fishingSpaceInput.up, true); removeEventListener('blur', fishingSpaceInput.reset);
       removeEventListener('wheel', onWheel); removeEventListener('pointermove', onPointerMoveWin); removeEventListener('pointerup', onPointerUpWin);
       removeEventListener('resize', resize);
-      clearTimeout(followClickTimer); canvas.removeEventListener('dblclick',agentAtPointer); void agentConversation.close();
+      canvas.removeEventListener('dblclick',agentAtPointer); void agentConversation.close();
       for (const t of demoTimers) clearInterval(t); companion.setEnabled(false);
       canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp);
       offCasinoPointer(); cancelCanvasDrag();

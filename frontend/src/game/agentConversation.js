@@ -54,17 +54,24 @@ export class AgentConversationClient {
     const next = (this.mutations ?? Promise.resolve()).catch(() => {}).then(fn);
     this.mutations = next.catch(() => {}); return next;
   }
-  async close(release = false) {
+  async close(release = false, stay = false) {
     const s = this.state; this.epoch++; this.update(null);
-    if (s?.sessionId) await this.mutate(() => this.call('POST', '/agent-conversations/close', { sessionId: s.sessionId, ...(release?{release:true}:{}) }).catch(() => {}));
+    if (s?.sessionId) await this.mutate(() => this.call('POST', '/agent-conversations/close', { sessionId: s.sessionId, ...(release?{release:true}:{}), ...(release&&stay?{stay:true}:{}) }).catch(() => {}));
+  }
+  /** 시연: 같이 다니는 주민을 다시 더블클릭 → 동행을 끝내고 주민은 그 자리에 멈춰 선다. */
+  async dismiss() {
+    const s = this.state;
+    if (!s?.sessionId) return;
+    this.notify(i18n.t('agentCompanionStopped', { name: s.name }));
+    await this.close(true, true);
   }
   /**
-   * Double-click: talk to this resident. The same resident again keeps the conversation (and its follow) as it is;
-   * another resident switches the partner (the old one goes back to its work and its late replies are dropped).
+   * Double-click: talk to this resident (it starts coming along). The same resident again ends the companion and it
+   * stops where it stands (dismiss); another resident switches the partner (the old one goes back to its work and its late replies are dropped).
    */
   async open(targetId, name = null) {
     const current = this.state;
-    if (current?.sessionId && !current.pending && current.playerId === targetId) { this.update({ ...current }); return; }
+    if (current?.sessionId && !current.pending && current.playerId === targetId) return this.dismiss();
     const token = ++this.epoch, owner = this.account(), previous = this.state;
     this.update({ pending: true, lines: [], awaiting: [], name: name || i18n.t('agentChatFallbackName') });
     return this.mutate(async () => { try {

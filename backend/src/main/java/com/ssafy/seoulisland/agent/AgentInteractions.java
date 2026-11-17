@@ -26,8 +26,10 @@ public class AgentInteractions {
     static final Duration CALL_WAIT_NOTICE=Duration.ofSeconds(15),CALL_WAIT_LIMIT=Duration.ofSeconds(90);
     /** A follow of a live conversation gets a fresh 15-minute expiry whenever less than this remains. */
     static final Duration FOLLOW_RENEW_BELOW=Duration.ofMinutes(10);
+    /** 시연: 동행 중인 주민을 다시 더블클릭 → 동행을 끝내고 주민은 그 자리에 잠깐 멈춰 선다 (실행기 interaction.mjs). */
+    public static final String RELEASED="RELEASED";
     static final Set<String> FAILURES=Set.of("REQUEST_EXPIRED","EXPIRED","DISCONNECTED","SPACE_CHANGED","PERMISSION_CHANGED",
-            "LEASE_CHANGED","SESSION_CHANGED","BUSY","PATH_FAILED","TOO_FAR","PREEMPTED","NETWORK","INVALID_TARGET","STOPPED","VEHICLE_CHANGED","BOARDING_FAILED","ENTRY_FAILED","EXIT_FAILED","USER_LEFT");
+            "LEASE_CHANGED","SESSION_CHANGED","BUSY","PATH_FAILED","TOO_FAR","PREEMPTED","NETWORK","INVALID_TARGET","STOPPED","VEHICLE_CHANGED","BOARDING_FAILED","ENTRY_FAILED","EXIT_FAILED","USER_LEFT","RELEASED");
     private final JdbcClient db;
     private final Island island;
     private final AgentAccounts accounts;
@@ -343,10 +345,12 @@ public class AgentInteractions {
     }
     /** A goodbye ends everything this user is doing with this resident (call, follow, trip, ride, visit); each body cleans up as usual. */
     @Transactional
-    public void cancelOpen(UUID user,UUID agent){
+    public void cancelOpen(UUID user,UUID agent){cancelOpen(user,agent,"STOPPED");}
+    @Transactional
+    public void cancelOpen(UUID user,UUID agent,String reason){
         var ids=db.sql("SELECT id FROM agent_social_plans WHERE creator_player_id=? AND interaction->>'agentId'=? AND status IN ('PROPOSED','ACCEPTED','MEETING','ACTIVE')")
                 .params(user,agent.toString()).query(UUID.class).list();
-        for(UUID id:ids){Row r=locked(id);if(OPEN.contains(r.status())){save(r,"CANCELLED","STOPPED",r.status().equals("PROPOSED"));wake(r.agent(),id);}}
+        for(UUID id:ids){Row r=locked(id);if(OPEN.contains(r.status())){save(r,"CANCELLED",reason,r.status().equals("PROPOSED"));wake(r.agent(),id);}}
     }
     @Transactional
     public Map<String,Object> cancel(UUID user,UUID agent,Runnable authorize){
