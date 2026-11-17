@@ -30,6 +30,7 @@ final class SoccerMatch {
     }
     static final class Actor {
         final String id,team,role; double x,z,vx,vz,yaw,cd,tackleCD,tackleT,tx,tz,think; Player human;
+        UUID companionId; String companionName;
         Actor(String team,String role){this.team=team;this.role=role;id=team+"-"+role;}
     }
     SoccerMatch(String name,int capacity,long now,Random random){this.name=name;this.capacity=capacity;created=lastTick=now;this.random=random;for(String team:List.of("B","R"))for(String role:ROLES)actors.add(new Actor(team,role));kickoff("B",now);}
@@ -44,6 +45,11 @@ final class SoccerMatch {
     void assign(Player p,String team){
         Actor free=actors.stream().filter(a->a.team.equals(team)&&(a.human==null||a.human.left)).findFirst().orElseThrow(()->new IllegalArgumentException("한 팀에는 최대 3명까지 참가할 수 있어요"));
         for(Actor a:actors)if(a.human==p)a.human=null;free.human=p;p.team=team;p.slot=free.id;
+    }
+    /** A following resident is an AI-controlled teammate, so it never blocks room readiness or a human slot. */
+    void companion(UUID id,String name){
+        Actor slot=actors.stream().filter(a->a.human==null).findFirst().orElse(null);
+        if(slot!=null){slot.companionId=id;slot.companionName=name;}
     }
     synchronized void team(UUID id,String team){Player p=member(id);require(phase.equals("waiting"),"경기 중에는 팀을 바꿀 수 없어요");require(Set.of("B","R").contains(team),"팀을 확인해 주세요");if(p.team.equals(team))return;assign(p,team);roster();}
     synchronized void ready(UUID id,boolean ready){require(phase.equals("waiting"),"이미 시작한 경기예요");Player p=member(id);require(p.socket!=null,"서버 연결 후 준비해 주세요");p.ready=ready;}
@@ -153,6 +159,6 @@ final class SoccerMatch {
         member(who);Map<String,Object> r=new LinkedHashMap<>(summary());r.put("you",who);r.put("host",host);r.put("rosterVersion",rosterVersion);r.put("countdown",Math.max(0,(startsAt-now)/1000.0));r.put("remaining",phase.equals("waiting")?RULES.path("duration").asDouble():Math.max(0,(endsAt-Math.max(startsAt,now))/1000.0));r.put("blue",blue);r.put("red",red);r.put("goalTeam",goalTeam);r.put("eventId",eventId);
         r.put("ball",Map.of("x",bx,"z",bz,"height",by,"vx",bvx,"vz",bvz,"owner",owner==null?"":owner.id));
         r.put("players",players.values().stream().filter(p->!p.left).map(p->{Map<String,Object> row=new LinkedHashMap<>();row.put("id",p.id);row.put("name",p.name);row.put("team",p.team);row.put("slot",p.slot);row.put("ready",p.ready);row.put("connected",p.socket!=null);row.put("goals",p.goals);row.put("tackles",p.tackles);if(full)row.put("look",p.look);return row;}).toList());
-        r.put("actors",actors.stream().map(a->Map.of("id",a.id,"team",a.team,"role",a.role,"x",a.x,"z",a.z,"yaw",a.yaw,"speed",Math.hypot(a.vx,a.vz),"tackling",a.tackleT>0,"tackleCooldown",a.tackleCD)).toList());return r;
+        r.put("actors",actors.stream().map(a->{Map<String,Object> row=new LinkedHashMap<>();row.put("id",a.id);row.put("team",a.team);row.put("role",a.role);row.put("x",a.x);row.put("z",a.z);row.put("yaw",a.yaw);row.put("speed",Math.hypot(a.vx,a.vz));row.put("tackling",a.tackleT>0);row.put("tackleCooldown",a.tackleCD);if(a.companionId!=null){row.put("companionId",a.companionId);row.put("companionName",a.companionName);}return row;}).toList());return r;
     }
 }

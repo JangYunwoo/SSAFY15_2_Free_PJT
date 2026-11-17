@@ -91,6 +91,24 @@ public class RacingAgentDrivers {
         return out;
     }
 
+    /** Put the player's current companion in the room first when it is free, then use ordinary idle drivers. */
+    public List<AgentDriver> assignPreferred(UUID holder, UUID preferred, int count, Duration ttl) {
+        int n = Math.max(0, Math.min(count, MAX_COUNT));
+        if (n == 0) return List.of();
+        Instant now = Instant.now();
+        List<AgentDriver> out = new ArrayList<>();
+        if (preferred != null && !preferred.equals(holder) && agents.isAgent(preferred) && lease(preferred, holder, now, ttl)) {
+            String name = agents.players().stream().filter(p -> preferred.equals(p.get("playerId"))).map(p -> String.valueOf(p.get("nickname"))).findFirst().orElse("동행 에이전트");
+            out.add(new AgentDriver(preferred, name, lookOf(preferred)));
+        }
+        if (out.size() < n) for (Map.Entry<UUID, String> a : idle(now, n * 2 + 4)) {
+            if (out.size() >= n) break;
+            if (a.getKey().equals(holder) || a.getKey().equals(preferred) || !lease(a.getKey(), holder, now, ttl)) continue;
+            out.add(new AgentDriver(a.getKey(), a.getValue(), lookOf(a.getKey())));
+        }
+        return out;
+    }
+
     /** 이미 판에 넣은 에이전트 다시 보여 주기 (같은 판 재요청): 이름 · 생김새 */
     public AgentDriver driver(UUID id, String name) {
         return new AgentDriver(id, name, lookOf(id));
