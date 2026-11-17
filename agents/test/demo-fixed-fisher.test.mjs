@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { fixedFishSpotFor, DEMO_FIXED_FISHERS } from '../demo-fixed-fisher.mjs';
 import { releasedHold, RELEASED_HOLD_S, COMPANION_WAIT_S } from '../interaction.mjs';
 import { fishingSkill } from '../skills/fishing.mjs';
-import { WalkGrid } from '../walk.mjs';
+import { WalkGrid, Wanderer } from '../walk.mjs';
 
 const grid = WalkGrid.load(fileURLToPath(new URL('../data/walkgrid.json', import.meta.url)));
 
@@ -93,4 +93,19 @@ test('나현은 63빌딩 이어달리기에서 2배 빠르게 오른다', async 
   const normal = new StairsInput({ now: () => 0 }), fast = new StairsInput({ now: () => 0, speed: 2 });
   assert.equal(normal.next, STAIRS_INPUT.minReactionMs);
   assert.equal(fast.next, STAIRS_INPUT.minReactionMs / 2);
+});
+
+test('겹쳐도 됨(avoidBodies=false): 서 있는 주민은 비켜 서지 않고, 걷는 주민은 앞사람에 막히지 않는다', () => {
+  const w = new Wanderer(grid, { spot: { x: -15.5, z: 88.5 } });
+  w.avoidBodies = false;
+  const here = { x: w.x, z: w.z };
+  w.bodies = () => [{ x: w.x + 0.1, z: w.z, name: '사람' }]; w.bodyCheckIn = 0; w.neighbours?.(1);
+  assert.equal(w.separate(), false);
+  assert.deepEqual({ x: w.x, z: w.z }, here);
+  w.path = [{ x: w.x, z: w.z }, { x: w.x + 5, z: w.z }]; w.i = 1;
+  w.bodies = () => [{ x: w.x + 0.5, z: w.z, name: '사람' }]; w.bodyCheckIn = 0;
+  assert.equal(w.blockStep(0.1), false);
+  assert.equal(w.yielding, false);
+  w.avoidBodies = true; w.bodyCheckIn = 0;
+  assert.equal(w.blockStep(0.1), true, '켜면 예전처럼 막힘');
 });

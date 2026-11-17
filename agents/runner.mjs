@@ -243,6 +243,8 @@ class Agent {
       }
       return out;
     };
+    // 시연: 주민끼리 · 사람과 겹쳐 서도 된다 (비켜 서기 · 길 양보로 자리를 뜨거나 멈칫하지 않게). 끄려면 AGENT_AVOID_BODIES=true
+    this.wander.avoidBodies = process.env.AGENT_AVOID_BODIES === 'true';
     this.wander.canDrive = () => this.hasOwnCar(); // 산 차가 있을 때만 스스로 차를 탄다 (없으면 연습차 대신 걷기 · 지하철) // 몸끼리 비켜 가기 · 겹쳐 서지 않기 (walk.mjs blockStep · separate)
     // 지하철 진짜로 타기 (tram.mjs): 서버 열차에 tram.wait → tram.board → (열차 칸 자리로 같이 감) → tram.alight
     this.tram = new TramRider({ send: (m) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); } });

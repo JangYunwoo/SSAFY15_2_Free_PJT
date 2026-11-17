@@ -296,6 +296,7 @@ export class Wanderer {
     this.pendingWarp = null; // 순간이동 알림 (teleport 뒤 runner 가 { t:warp, why } 를 한 번 보냄)
     // 이동 관측: 어디로 · 무엇으로 가는지 · 막혔는지 (heartbeat 로 서버에 남음)
     this.bodies = () => [];  // 주변 사람 · 에이전트 [{x,z}] (runner 가 섬 소식으로 채움 · 나는 빠져 있음)
+    this.avoidBodies = true; // false 면 몸끼리 비켜 가기 · 겹쳐 서지 않기를 하지 않는다 (시연: runner 가 끔 — 주민끼리 · 사람과 겹쳐도 됨)
     this.bodiesNear = null;  // (x, z, r) → bodies() 중 r 미터 안만 같은 순서로 (있으면 이웃 목록에 씀 · 0.2초마다 전원 목록을 만들지 않게)
     this.isIdle = () => true;  // 할 일 없이 쉬는 중인가 (life 가 정함) — 그때만 차도에서 인도로 비켜 선다
     this.carrier = () => null; // 지하철을 타고 있으면 열차 칸 자리 { x, z, h, yaw } (tram.mjs) — 그동안 내 자리는 열차를 따라간다
@@ -412,7 +413,7 @@ export class Wanderer {
 
   /** 서 있는데 누가 겹쳐 서 있으면 한 걸음 비켜 선다 (걷기 칸 위로만). 비켜 섰으면 true */
   separate() {
-    if (this.indoors || this.driving) return false;
+    if (!this.avoidBodies || this.indoors || this.driving) return false;
     const close = this.nearBodies.filter((b) => Math.hypot(b.x - this.x, b.z - this.z) < OVERLAP_M);
     if (!close.length) return false;
     let ax = 0, az = 0;
@@ -728,6 +729,7 @@ Wanderer.prototype.blockStep = function blockStep(dt) {
   this.yielding = false;
   if (!this.path || this.indoors) return false;
   this.neighbours(dt);
+  if (!this.avoidBodies) { this.blockedFor = 0; return false; } // 겹쳐도 됨: 앞에 누가 있어도 그대로 지나간다
   const t = this.path[this.i];
   const dx = t.x - this.x, dz = t.z - this.z, d = Math.hypot(dx, dz);
   if (d < 1e-6) return false;
