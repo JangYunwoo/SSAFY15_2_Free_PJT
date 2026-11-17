@@ -533,6 +533,23 @@ class AgentConversationTest {
             service.close(u,new AgentConversation.Close(s));
         }
     }
+    @Test void demoCompanionGetsIntoMyCarThreeSecondsAfterIStartDrivingOncePerDrive() throws Exception {
+        var interactions=enabledInteractions();when(interactions.demo()).thenReturn(true);UUID s=open(u,a);
+        when(interactions.proposeVehicle(any(),any(),any(),any(),any(),any(),any(),any(),any())).thenReturn(rideProposal());
+        when(island.conversationVehicle(u)).thenReturn(myCar(true));
+        service.keepalive(u,new AgentConversation.Close(s));
+        verify(interactions,never()).proposeVehicle(any(),any(),any(),any(),any(),any(),any(),any(),any());
+        Thread.sleep(AgentConversation.AUTO_RIDE_AFTER_MS+200);
+        service.keepalive(u,new AgentConversation.Close(s));service.keepalive(u,new AgentConversation.Close(s));
+        verify(interactions,times(1)).proposeVehicle(eq(u),eq(a),eq(s),any(),any(),any(),isNull(),eq("agent_passenger"),any());
+        // 내리고 다시 몰면 다시 3초 뒤
+        when(island.conversationVehicle(u)).thenReturn(myCar(false));service.keepalive(u,new AgentConversation.Close(s));
+        when(island.conversationVehicle(u)).thenReturn(myCar(true));service.keepalive(u,new AgentConversation.Close(s));
+        verify(interactions,times(1)).proposeVehicle(any(),any(),any(),any(),any(),any(),any(),any(),any());
+        Thread.sleep(AgentConversation.AUTO_RIDE_AFTER_MS+200);
+        service.keepalive(u,new AgentConversation.Close(s));
+        verify(interactions,times(2)).proposeVehicle(any(),any(),any(),any(),any(),any(),any(),any(),any());
+    }
     @Test void aRideWithoutSayingWhoDrivesIsAskedBackWhenIAmNotInMyCar() throws Exception {
         var interactions=enabledInteractions();UUID s=open(u,a);
         when(island.conversationVehicle(u)).thenReturn(myCar(false));

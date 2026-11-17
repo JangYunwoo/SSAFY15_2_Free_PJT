@@ -33,3 +33,9 @@ test('stopping and reversing toward it: it waits / backs off instead of overlapp
   assert.ok(Math.hypot(user.x - me.x, user.z - me.z) > CAR_FOLLOW_GAP * 0.4, 'no overlap');
   assert.ok(r.maxJump < 2.5, `smooth: ${r.maxJump}`);
 });
+
+test('AI 동행 주민은 따로 제작 차를 타고 따라오지 않는다 (내 차에 3초 뒤 탐 · 서버)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  assert.match(engine, /const want = !!\(me && c\?\.car && c\.kind !== 'agent' && !companionRiding\(\)\);/);
+});

@@ -1433,15 +1433,16 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     return !!it && it.targetId === c.id && String(it.mode).startsWith('ride_') && ['PROPOSED', 'ACCEPTED', 'MEETING', 'ACTIVE', 'CANCEL_REQUESTED', 'CLEANUP_REQUIRED'].includes(it.state);
   }
   // 시연 5단계: "같이 타자" 없이 운전하면 동행 주민이 자기 제작 차로 뒤따라옴 (companionCar.js). 내리면 정리 → 다시 걸어서 따라옴
+  //  AI 주민은 따로 차를 타지 않는다: 내가 운전을 시작하고 3초 뒤 서버가 내 차에 태운다 (AgentConversation.autoRideWhenDriving, 안 보이게 앉음)
   let companionCarSim = null;
   function companionDrive(dt, t, me) {
     const c = companion.current(), sim = companionCarSim;
-    const want = !!(me && c?.car && !companionRiding());
+    const want = !!(me && c?.car && c.kind !== 'agent' && !companionRiding());
     if (sim && (!want || c.version !== sim.version)) {
       sim.car.dispose(); hideCompanion(sim.who, false); companionCarSim = null;
       if (companion.same(sim.version) && !companionRiding()) { companion.activity('walk', 'world'); toast(`${sim.who.name} 님도 차에서 내려 다시 따라와요`); }
     }
-    if (!want) { if (me && c && !c.car) void companionCar(); return; }
+    if (!want) { if (me && c && c.kind !== 'agent' && !c.car) void companionCar(); return; }
     if (!companionCarSim) {
       const sim2 = new CompanionCar({ car: c.car, makeCar: () => new RemoteCar(world.scene, createdCarModels),
         makeAvatar: () => new Avatar(companionLook(c), { height: 1.7 }),
