@@ -150,8 +150,6 @@ test('racing / construction / casino: a card while inside and a result line when
   assert.ok(f.toasts.some(t => t.includes('랑이 님이 다시 따라와요')));
 });
 
-test('63빌딩 동행은 뒤를 따라붙지 않고 별도 계단 주자로 그린다', () => {
-  assert.match(STAIRS, /followingCompanion/);
-  assert.match(STAIRS, /companionFloor/);
-  assert.match(STAIRS, /updateCompanion/);
+test('63빌딩 혼자 하기에는 동행 주민을 그리지 않는다 (내 캐릭터만)', () => {
+  assert.doesNotMatch(STAIRS, /followingCompanion|companionAvatar|updateCompanion/);
 });

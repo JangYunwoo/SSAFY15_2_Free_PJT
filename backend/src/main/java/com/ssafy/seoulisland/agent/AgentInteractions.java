@@ -28,8 +28,10 @@ public class AgentInteractions {
     static final Duration FOLLOW_RENEW_BELOW=Duration.ofMinutes(10);
     /** 시연: 동행 중인 주민을 다시 더블클릭 → 동행을 끝내고 주민은 그 자리에 잠깐 멈춰 선다 (실행기 interaction.mjs). */
     public static final String RELEASED="RELEASED";
+    /** 시연: 사용자가 끝인사로 동행을 끝냄 (실행기는 고정 낚시 주민을 바로 낚시 자리로 돌려보낸다. 그 밖의 끊김은 다시 부를 때까지 기다림) */
+    public static final String FAREWELL="FAREWELL";
     static final Set<String> FAILURES=Set.of("REQUEST_EXPIRED","EXPIRED","DISCONNECTED","SPACE_CHANGED","PERMISSION_CHANGED",
-            "LEASE_CHANGED","SESSION_CHANGED","BUSY","PATH_FAILED","TOO_FAR","PREEMPTED","NETWORK","INVALID_TARGET","STOPPED","VEHICLE_CHANGED","BOARDING_FAILED","ENTRY_FAILED","EXIT_FAILED","USER_LEFT","RELEASED");
+            "LEASE_CHANGED","SESSION_CHANGED","BUSY","PATH_FAILED","TOO_FAR","PREEMPTED","NETWORK","INVALID_TARGET","STOPPED","VEHICLE_CHANGED","BOARDING_FAILED","ENTRY_FAILED","EXIT_FAILED","USER_LEFT","RELEASED",FAREWELL);
     private final JdbcClient db;
     private final Island island;
     private final AgentAccounts accounts;

@@ -222,6 +222,8 @@ class Agent {
         const endpoint=typeof path==='string' && /^\/ws\/[A-Za-z0-9_\-/]+$/.test(path) && !path.includes('//')?path:`/ws/stairs/${room}`;
         return new WebSocket(`${this.base.replace(/^http/,'ws')}${endpoint}?fencingToken=${fence}`,islandSocketSettings().init(this.jar.header()));
       },
+      // 시연: 고정 낚시 주민(나현)은 63빌딩 이어달리기에서 2배 빠르게 오른다
+      speed:this.fixedFishSpot?2:1,
       log:m=>log(this.who,m)});
     this.life.stairs=this.stairs;
     // 15단계: 사람 집단 패턴(보조 신호) · 내 차(산 차를 실제로 탄다)
