@@ -41,11 +41,12 @@ test('client talks to /stairs and only sends step · start · team', () => {
   assert.deepEqual(sent, [{ t: 'step', seq: 1 }, { t: 'step', seq: 2 }, { t: 'start' }, { t: 'team' }]);
 });
 
-test('2대2 자동 초대는 동행 AI를 방장과 같은 편 순서로 넣는다', () => {
+test('2대2 자동 초대는 동행 주민을 우선 같은 편으로 넣고, 부족한 자리는 자동 주자가 맡는다', () => {
   const residents = [{ playerId: 'near' }, { playerId: 'companion' }, { playerId: 'far' }];
   assert.deepEqual(companionRelayInviteOrder(residents, 'companion'), ['near', 'companion', 'far']);
   assert.equal(companionRelayInviteOrder(residents, 'missing'), null);
-  assert.equal(companionRelayInviteOrder([{ playerId: 'companion' }, { playerId: 'near' }], 'companion'), null);
+  assert.deepEqual(companionRelayInviteOrder([{ playerId: 'companion' }, { playerId: 'near' }], 'companion'), ['companion']);
+  assert.deepEqual(companionRelayInviteOrder([{ playerId: 'companion' }], 'companion'), ['companion']);
 });
 
 test('resident invitation uses one request identity and ignores late room/account changes', async () => {
