@@ -58,11 +58,9 @@ export class AgentConversationClient {
     const s = this.state; this.epoch++; this.update(null);
     if (s?.sessionId) await this.mutate(() => this.call('POST', '/agent-conversations/close', { sessionId: s.sessionId, ...(release?{release:true}:{}), ...(release&&stay?{stay:true}:{}) }).catch(() => {}));
   }
-  /** 시연: 같이 다니는 주민을 다시 더블클릭 → 동행을 끝내고 주민은 그 자리에 멈춰 선다. */
+  /** 시연: 같이 다니는 주민을 다시 더블클릭 → 동행을 끝내고 주민은 그 자리에 멈춰 선다. 화면에는 아무 알림도 띄우지 않는다. */
   async dismiss() {
-    const s = this.state;
-    if (!s?.sessionId) return;
-    this.notify(i18n.t('agentCompanionStopped', { name: s.name }));
+    if (!this.state?.sessionId) return;
     await this.close(true, true);
   }
   /**

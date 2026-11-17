@@ -387,6 +387,7 @@ test('double-clicking the companion again ends it and it stops in place; another
   await tick();f.requests[0].resolve({sessionId:'sa',playerId:'a',name:'세연'});await first;
   const before=f.requests.length;const dismissed=f.client.open('a','세연');
   assert.equal(f.client.state,null,'the conversation ends at once');
+  assert.deepEqual(f.notifications,[],'no toast when the companion stops');
   await tick();
   const close=f.requests.slice(before).find(r=>r.path.endsWith('/close'));
   assert.deepEqual(close?.body,{sessionId:'sa',release:true,stay:true},'released and told to stay where it stands');

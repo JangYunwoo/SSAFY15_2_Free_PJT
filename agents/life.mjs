@@ -529,12 +529,14 @@ export class Life {
    */
   fixedFisherTask(task) {
     if (task && (task.kind === 'interaction' || task.args?.stairsRoom)) return task;
-    if (task) this.log(`고정 낚시 주민: '${task.kind}' 할 일은 건너뜀`);
+    if (task && task.kind !== 'fishing') this.log(`고정 낚시 주민: '${task.kind}' 할 일은 건너뜀`);
+    // 동행이 끝나고 그 자리에 멈춰 섰던 시간(RELEASED_HOLD_S)이 지나면 여기로 온다 → 원래 낚시 자리로 돌아가 다시 낚시
     const w = this.wander, spot = this.fixedFishSpot;
     if (w.place === 'world' && Math.hypot(w.x - spot.x, w.z - spot.z) > FIXED_FISHER_SNAP_M) {
       w.teleport(spot, 'demo-fixed-fisher');
-      this.log(`고정 낚시 주민: 낚시 자리(${spot.x}, ${spot.z})로 옮겨 섬`);
+      this.log(`고정 낚시 주민: 낚시 자리(${spot.x}, ${spot.z})로 돌아가 섬`);
     }
+    if (task?.kind === 'fishing') return task; // 끊겼던 낚시는 그 자리에서 이어서
     return { kind: 'fishing', correlationId: null, priority: PRIORITY.DAILY, args: {}, key: null, source: 'rule', attempts: 0, maxAttempts: 1,
       why: '시연 고정 낚시 주민', interruptible: true, resources: ['body'], timeoutMs: TIMEOUT_MS.fishing ?? 30 * 60_000, decisionId: null, active: false };
   }
