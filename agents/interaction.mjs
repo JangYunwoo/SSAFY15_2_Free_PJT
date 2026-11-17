@@ -4,7 +4,16 @@ const OPEN=new Set(['PROPOSED','ACCEPTED','MEETING','ACTIVE']);
 /** Companion stands this far from the user: beside or behind them, never on the same spot (1~2 cells). */
 /** 동행 중인 주민을 다시 더블클릭 → 그 자리에 멈춰 서는 시간(초). life.mjs 는 rest>0 동안 다음 일을 시작하지 않는다. */
 export const RELEASED_HOLD_S=300;
-export const releasedHold=outcome=>outcome?.status==='CANCELLED' && outcome?.reason==='RELEASED'?RELEASED_HOLD_S:0;
+/**
+ * 시연 고정 낚시 주민(나현): 사용자가 미니게임 · 63빌딩 · 가게에 들어가며 동행 계획이 끊겨도(끝인사 FAREWELL · 더블클릭 RELEASED 가 아님)
+ * 낚시 자리로 돌아가지 않고 그 자리에서 이만큼(초) 기다린다. 사용자가 나오면 대화가 다시 불러(keepalive) 그대로 따라간다.
+ */
+export const COMPANION_WAIT_S=600;
+export const releasedHold=(outcome,fixedFisher=false)=>{
+  if(outcome?.status==='CANCELLED' && outcome?.reason==='RELEASED')return RELEASED_HOLD_S;
+  if(fixedFisher && outcome?.reason!=='FAREWELL')return COMPANION_WAIT_S;
+  return 0;
+};
 
 export const FOLLOW_GAP=1.6;
 /** Closer than this is overlapping the user: step aside. */
@@ -518,7 +527,7 @@ export class ConversationInteractions {
       // Stop acknowledgement follows actual movement cleanup, never just a chat cancellation.
       const ack=clean?await this.request(id,'STOP'):null;
       // 시연: 동행 중에 다시 더블클릭(RELEASED)이면 하던 일로 돌아가지 않고 그 자리에 잠깐 멈춰 선다 (다음 대화가 오면 바로 풀림).
-      if(clean && ack?.stopped){w.rest=releasedHold(outcome);life.state='free';}
+      if(clean && ack?.stopped){w.rest=releasedHold(outcome,!!life.fixedFishSpot);life.state='free';}
       else{this.cleanupId=id;this.cleanupMode=this.homeMode?'home':this.vehicleMode??'conversation';this.blockedInteraction=true;w.rest=Infinity;life.state='cleanup_required';}
       const rejoin=this.rejoin && clean && ack?.stopped;
       this.activePlan=null;this.vehicleMode=null;this.homeMode=false;this.rejoin=false;

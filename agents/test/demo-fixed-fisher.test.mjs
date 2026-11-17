@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { fixedFishSpotFor, DEMO_FIXED_FISHERS } from '../demo-fixed-fisher.mjs';
-import { releasedHold, RELEASED_HOLD_S } from '../interaction.mjs';
+import { releasedHold, RELEASED_HOLD_S, COMPANION_WAIT_S } from '../interaction.mjs';
 import { fishingSkill } from '../skills/fishing.mjs';
 import { WalkGrid } from '../walk.mjs';
 
@@ -67,4 +67,30 @@ test('동행이 끝나고 멈춰 선 시간이 지나면 원래 낚시 자리로
   assert.equal(Life.prototype.fixedFisherTask.call(me, paused), paused, '끊긴 낚시를 그대로');
   assert.deepEqual(warps, ['demo-fixed-fisher']);
   assert.deepEqual({ x: me.wander.x, z: me.wander.z }, { x: -15.5, z: 88.5 });
+});
+
+test('고정 낚시 주민: 끝인사 · 더블클릭이 아닌 끊김(미니게임 · 63빌딩 · 공간 바뀜)이면 낚시 자리로 가지 않고 다시 부를 때까지 기다린다', () => {
+  assert.equal(releasedHold({ status: 'FAILED', reason: 'SPACE_CHANGED' }, true), COMPANION_WAIT_S);
+  assert.equal(releasedHold({ status: 'CANCELLED', reason: 'SESSION_CHANGED' }, true), COMPANION_WAIT_S);
+  assert.equal(releasedHold(undefined, true), COMPANION_WAIT_S, '실행기 쪽에서 끊은 경우');
+  assert.equal(releasedHold({ status: 'CANCELLED', reason: 'FAREWELL' }, true), 0, '끝인사면 바로 낚시로');
+  assert.equal(releasedHold({ status: 'CANCELLED', reason: 'RELEASED' }, true), RELEASED_HOLD_S);
+  assert.equal(releasedHold({ status: 'FAILED', reason: 'SPACE_CHANGED' }), 0, '다른 주민은 예전처럼');
+});
+
+test('고정 낚시 주민: 63빌딩 이어달리기를 마치면 다시 부를 때까지 그 자리에서 기다린다', async () => {
+  const { Life } = await import('../life.mjs');
+  const me = { fixedFishSpot: { ...DEMO_FIXED_FISHERS.나현 }, wander: { rest: 0 }, stairs: { perform: async () => ({ ok: true }) } };
+  assert.deepEqual(await Life.prototype.stairsGame.call(me, { args: { stairsRoom: 'r' } }), { ok: true });
+  assert.equal(me.wander.rest, COMPANION_WAIT_S);
+  const other = { fixedFishSpot: null, wander: { rest: 0 }, stairs: me.stairs };
+  await Life.prototype.stairsGame.call(other, { args: { stairsRoom: 'r' } });
+  assert.equal(other.wander.rest, 0);
+});
+
+test('나현은 63빌딩 이어달리기에서 2배 빠르게 오른다', async () => {
+  const { StairsInput, STAIRS_INPUT } = await import('../core/stairs-layout.mjs');
+  const normal = new StairsInput({ now: () => 0 }), fast = new StairsInput({ now: () => 0, speed: 2 });
+  assert.equal(normal.next, STAIRS_INPUT.minReactionMs);
+  assert.equal(fast.next, STAIRS_INPUT.minReactionMs / 2);
 });

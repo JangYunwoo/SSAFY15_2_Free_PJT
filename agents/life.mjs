@@ -23,6 +23,7 @@ import { runSkill } from './skills/skill.mjs';
 import { fishingSkill } from './skills/fishing.mjs';
 import { questSkill } from './skills/quest.mjs';
 import { Agenda, PRIORITY, ResourceLocks, TIMEOUT_MS } from './scheduler.mjs';
+import { COMPANION_WAIT_S } from './interaction.mjs';
 import { Interest } from './interest.mjs';
 import { profileMultiplier } from './population.mjs';
 import { goalTypeMultiplier } from './planner.mjs';
@@ -660,7 +661,7 @@ export class Life {
       case 'sell': return this.sell(task.args ?? {});
       case 'fishing': return this.goFish(task.args.resume);
       case 'farming': return this.goFarm();
-      case 'minigame': return task.args?.stairsRoom ? this.stairs.perform(this,task.args.stairsRoom,task.args) : this.goMinigame();
+      case 'minigame': return task.args?.stairsRoom ? this.stairsGame(task) : this.goMinigame();
       case 'construction': return this.construction ? this.goConstruction() : this.explore();
       case 'casino': return this.casino ? this.casino.session(this) : this.explore();
       case 'casino_fund': return this.casino ? this.goCasinoFund() : this.explore();
@@ -672,6 +673,13 @@ export class Life {
       case 'battle': return this.battle ? this.battle.session(this) : this.explore();
       default: return this.explore();
     }
+  }
+
+  /** 63빌딩 이어달리기 한 판. 시연 고정 낚시 주민은 끝난 뒤 낚시 자리로 가지 않고 그 자리에서 다시 불러 주기를 기다린다 (동행이 이어지게) */
+  async stairsGame(task) {
+    const result = await this.stairs.perform(this, task.args.stairsRoom, task.args);
+    if (this.fixedFishSpot) this.wander.rest = COMPANION_WAIT_S;
+    return result;
   }
 
   /** 멈춤 풀기: 하던 자세 · 길을 버리고 가장 가까운 명소로 간다. 실패면 오류로 남긴다 (휴식으로 위장하지 않음) */

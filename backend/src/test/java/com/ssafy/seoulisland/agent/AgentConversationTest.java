@@ -121,6 +121,19 @@ class AgentConversationTest {
         Thread.sleep(AgentConversation.FISH_SHOW_REPLY_DELAY_MS+500);
         verify(island,never()).conversationSay(any(),any(),any(),eq(true),eq("오 ㅋㅋ 귀엽다"),any());
     }
+    @Test void demoFarewellAndDoubleClickStopLeaveDistinctReasonsBeforeTheSessionCancel(){
+        var interactions=enabledInteractions();when(interactions.demo()).thenReturn(true);service.demoDialogue(new AgentDemoDialogue(true));
+        UUID s=open(u,a);
+        assertThat(service.turn(u,new AgentConversation.Turn(s,UUID.randomUUID(),"잘 가"))).containsEntry("ended",true);
+        var order=inOrder(interactions);
+        order.verify(interactions).cancelOpen(u,a,AgentInteractions.FAREWELL);
+        order.verify(interactions).cancelPending(eq(u),eq(s));
+        UUID again=open(u,a);clearInvocations(interactions);
+        service.close(u,new AgentConversation.Close(again,true,true));
+        order=inOrder(interactions);
+        order.verify(interactions).cancelOpen(u,a,AgentInteractions.RELEASED);
+        order.verify(interactions).cancelPending(eq(u),eq(again));
+    }
     @Test void farewellEndsOnlyExplicitClosingAndReleasesTheResident(){
         UUID s=open(u,a);
         assertThat(service.turn(u,new AgentConversation.Turn(s,UUID.randomUUID(),"안녕"))).doesNotContainKey("ended");

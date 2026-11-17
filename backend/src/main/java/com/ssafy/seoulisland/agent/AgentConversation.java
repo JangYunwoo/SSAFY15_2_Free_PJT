@@ -571,7 +571,8 @@ public class AgentConversation {
         }
         if(work==null) {
             // Goodbye (or "그만 따라와"): the call, the follow and anything else with this resident end; it returns to its own work.
-            if(interactions.enabled()){interactions.cancelPending(me,s.id);interactions.cancelOpen(me,s.agent);}
+            // 시연: 끝인사 이유(FAREWELL)를 먼저 남긴다 (cancelPending 의 SESSION_CHANGED 와 구별해 실행기가 바로 하던 일로 돌아가게)
+            if(interactions.enabled()){if(interactions.demo())interactions.cancelOpen(me,s.agent,AgentInteractions.FAREWELL);interactions.cancelPending(me,s.id);interactions.cancelOpen(me,s.agent);}
             Map<String,Object> ended=new LinkedHashMap<>(Map.of("contract","agent-conversation-v1","sessionId",s.id,"requestId",requestId,"targetId",s.agent,
                     "text",text,"reply","","intent","FAREWELL","state","UNDERSTOOD","by","farewell"));
             ended.put("ended",true);return ended;
