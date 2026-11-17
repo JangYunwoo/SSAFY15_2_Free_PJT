@@ -2,6 +2,8 @@ export default Object.freeze({
   activityPlaying: 'Playing {game}',
   activityFishing: 'Fishing',
   activityCasino: 'Playing casino games',
+  miniStairsRelayCompanionCalling: 'Calling your companion and other AI residents to the match…',
+  miniStairsRelayCompanionUnavailable: 'Your companion cannot join this match. Please choose other AI residents.',
   activityLicenseTest: 'Taking a driving test',
   activityLicensePractice: 'Driving practice',
   activityLicenseRetry: 'Driving test retry',

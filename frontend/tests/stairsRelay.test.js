@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { stairLayout, TOP, SX, SY } from '../src/game/minigames/stairsLayout.js';
-import { StairsRelayClient, stairsSocketUrl } from '../src/game/minigames/stairsRelayClient.js';
+import { StairsRelayClient, stairsSocketUrl, companionRelayInviteOrder } from '../src/game/minigames/stairsRelayClient.js';
 import { rng } from '../src/game/textures.js';
 import RULES from '../../shared/stairs-relay.json' with { type: 'json' };
 import ko from '../src/i18n/locales/ko.js';
@@ -39,6 +39,13 @@ test('client talks to /stairs and only sends step · start · team', () => {
   assert.equal(stairsSocketUrl('room-1', {}, { protocol: 'https:', host: 'example.com' }), 'wss://example.com/ws/stairs/room-1');
   client.step(); client.step(); client.start(); client.switchTeam();
   assert.deepEqual(sent, [{ t: 'step', seq: 1 }, { t: 'step', seq: 2 }, { t: 'start' }, { t: 'team' }]);
+});
+
+test('2대2 자동 초대는 동행 AI를 방장과 같은 편 순서로 넣는다', () => {
+  const residents = [{ playerId: 'near' }, { playerId: 'companion' }, { playerId: 'far' }];
+  assert.deepEqual(companionRelayInviteOrder(residents, 'companion'), ['near', 'companion', 'far']);
+  assert.equal(companionRelayInviteOrder(residents, 'missing'), null);
+  assert.equal(companionRelayInviteOrder([{ playerId: 'companion' }, { playerId: 'near' }], 'companion'), null);
 });
 
 test('resident invitation uses one request identity and ignores late room/account changes', async () => {
