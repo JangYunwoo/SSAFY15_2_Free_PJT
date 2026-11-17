@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 
 // The live registry (index.js), read as text: a new minigame without a companion play fails here.
 const REGISTRY = readFileSync(new URL('../src/game/minigames/index.js', import.meta.url), 'utf8');
+const STAIRS = readFileSync(new URL('../src/game/minigames/stairs.js', import.meta.url), 'utf8');
 const GAME_IDS = [...new Set([
   ...[...REGISTRY.match(/export const GAMES = \{([^}]*)\}/)[1].matchAll(/(\w+):\s*\w+/g)].map(m => m[1]),
   ...[...REGISTRY.matchAll(/GAMES\.(\w+)\s*=/g)].map(m => m[1]),
@@ -147,4 +148,10 @@ test('racing / construction / casino: a card while inside and a result line when
   f.games.stop();
   assert.ok(f.toasts.some(t => t.startsWith('🤝 랑이: ') && t.includes('위')));
   assert.ok(f.toasts.some(t => t.includes('랑이 님이 다시 따라와요')));
+});
+
+test('63빌딩 동행은 뒤를 따라붙지 않고 별도 계단 주자로 그린다', () => {
+  assert.match(STAIRS, /followingCompanion/);
+  assert.match(STAIRS, /companionFloor/);
+  assert.match(STAIRS, /updateCompanion/);
 });

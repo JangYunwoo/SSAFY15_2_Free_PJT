@@ -3,6 +3,7 @@ import { box } from '../world.js';
 import { canvasTexture, rng } from '../textures.js';
 import { sfx } from '../sfx.js';
 import { MiniGame } from './base.js';
+import { Avatar } from '../character.js';
 import { i18n } from '../../i18n.js';
 import { stairLayout, buildStairMeshes, TOP, SY } from './stairsLayout.js';
 
@@ -68,7 +69,45 @@ export class StairsGame extends MiniGame {
     this.camera.position.set(0, 2, 8);
   }
 
-  onAvatar() { this.player.position.set(0, 0, 0); this.player.scale.setScalar(ME); }
+  onAvatar() {
+    this.player.position.set(0, 0, 0); this.player.scale.setScalar(ME);
+    this.resetCompanion();
+  }
+
+  // 동행 주민은 내 뒤를 따라붙지 않고, 같은 계단의 바깥쪽 레인에서 자기 속도로 오른다.
+  // 그래서 플레이 중 시야를 가리지 않으면서도 63빌딩에 같이 들어온 것이 보인다.
+  resetCompanion() {
+    const c = this.ctx?.followingCompanion?.();
+    if (!c) {
+      this.companionAvatar?.dispose();
+      this.companionAvatar?.root.removeFromParent();
+      this.companionAvatar = null; this.companionId = null;
+      return;
+    }
+    if (!this.companionAvatar || this.companionId !== c.id) {
+      this.companionAvatar?.dispose();
+      this.companionAvatar?.root.removeFromParent();
+      this.companionAvatar = new Avatar(c.look || this.ctx?.save?.look, { height: 1.6 });
+      if (this.companionAvatar.handProp) this.companionAvatar.handProp.visible = false;
+      this.scene.add(this.companionAvatar.root);
+      this.companionId = c.id;
+    }
+    this.companionFloor = 0;
+    this.companionAvatar.root.position.set(0, 0, 0.46);
+    this.companionAvatar.root.scale.setScalar(ME);
+  }
+
+  updateCompanion(dt, t) {
+    if (!this.companionAvatar || !this.stairs) return;
+    const goal = Math.min(TOP, Math.floor(this.elapsed * 0.78));
+    const before = this.companionFloor;
+    this.companionFloor = Math.min(goal, this.companionFloor + 1);
+    const st = this.stairs[this.companionFloor] || this.stairs[0];
+    const root = this.companionAvatar.root;
+    root.position.lerp(new THREE.Vector3(st.x, st.y, 0.46), 1 - Math.exp(-dt * 9));
+    root.rotation.y = st.dir >= 0 ? Math.PI / 2 : -Math.PI / 2;
+    this.companionAvatar.animate(dt, t, { moving: this.companionFloor !== before, run: true, armsUp: this.cleared && this.state === 'done' });
+  }
 
   // 설명 화면: 혼자 하기 옆에 '팀 이어달리기' — 누르면 engine 이 계단 이어달리기(stairsRelay.js)로 바꿔 줌
   showIntro() {
@@ -191,6 +230,7 @@ export class StairsGame extends MiniGame {
     const done = this.state === 'done';
     this.player.rotation.y = this.facing > 0 ? Math.PI / 2 : -Math.PI / 2;
     this.avatar.animate(dt, t, { armsUp: done && this.cleared, wave: done && !this.cleared });
+    this.updateCompanion(dt, t);
     if (this.hop) this.endHop();
     if (this.camPos) this.view(dt, t);
   }
@@ -222,7 +262,15 @@ export class StairsGame extends MiniGame {
     else this.player.rotation.z = 0;
     this.player.rotation.y = this.facing > 0 ? Math.PI / 2 : -Math.PI / 2;
     this.avatar.animate(dt, t, { moving: !!this.hop, run: true });
+    this.updateCompanion(dt, t);
     this.view(dt, t);
+  }
+
+  leave() {
+    super.leave();
+    this.companionAvatar?.dispose();
+    this.companionAvatar?.root.removeFromParent();
+    this.companionAvatar = null; this.companionId = null;
   }
 
   resultTitle() { return this.cleared ? i18n.t('miniStairsTopReached') : i18n.t('miniStairsResultStopped', { floor: this.idx }); }
