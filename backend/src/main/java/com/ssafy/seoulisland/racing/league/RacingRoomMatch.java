@@ -43,6 +43,8 @@ final class RacingRoomMatch {
     final int aiCount;
     /** 빈자리에 앉을 에이전트 (방을 만들 때 서버가 묶어 둠, 모자라면 이름만 있는 AI) */
     final List<RacingAgentDrivers.AgentDriver> agentPool = new ArrayList<>();
+    /** The one resident currently following the host. It is shown in the waiting room before the grid is built. */
+    UUID companionId;
     final long created;
     final Map<UUID, Racer> players = new LinkedHashMap<>();
     final List<Racer> ai = new ArrayList<>();
@@ -362,7 +364,8 @@ final class RacingRoomMatch {
     synchronized Map<String, Object> summary() {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", id); m.put("code", code); m.put("name", name); m.put("kind", kind); m.put("tier", tier); m.put("mapId", mapId);
-        m.put("laps", laps); m.put("players", racers().size()); m.put("capacity", capacity); m.put("aiFill", aiFill); m.put("aiCount", aiCount); m.put("phase", phase);
+        boolean waiting="waiting".equals(phase);boolean companion=waiting&&agentPool.stream().anyMatch(a->a.id().equals(companionId));
+        m.put("laps", laps); m.put("players", racers().size()+(companion?1:0)); m.put("capacity", capacity); m.put("aiFill", aiFill); m.put("aiCount", aiCount); m.put("phase", phase);
         return m;
     }
 
@@ -383,6 +386,7 @@ final class RacingRoomMatch {
         out.put("serverTime", now); out.put("startAt", startAt);
         out.put("minPlayers", ranked() ? MIN_RANKED : aiFill ? 1 : 2);
         out.put("players", ps);
+        if ("waiting".equals(phase)) out.put("companions",agentPool.stream().filter(a->a.id().equals(companionId)).map(a->Map.of("id",a.id(),"nickname",a.name())).toList());
         if (settled) out.put("results", List.copyOf(results.values()));
         return out;
     }

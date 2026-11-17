@@ -40,7 +40,7 @@ export class SoccerMultiplayerGame extends SoccerGame {
   async roomAction(work) { if (this.busy) return;const epoch = this.epoch;this.busy = true;this.error = '';this.paintLobby();try { await work(); } catch (e) { if (epoch === this.epoch) this.error = e.message; } finally { if (epoch === this.epoch) { this.busy = false;if (this.state === 'lobby') this.paintLobby(); } } }
   paintLobby() {
     if (this.state !== 'lobby') return;
-    const room = this.snapshot, signature = JSON.stringify([room?.id, room?.players, room?.host, this.status, this.busy, this.error, this.items]);if (signature === this.signature) return;this.signature = signature;
+    const room = this.snapshot, signature = JSON.stringify([room?.id, room?.players, room?.companions, room?.host, this.status, this.busy, this.error, this.items]);if (signature === this.signature) return;this.signature = signature;
     const panel = node('section', '', 'panel game-intro soccer-lobby');panel.setAttribute('aria-label', i18n.t('miniSoccerMultiLobbyAria'));panel.dataset.room = String(!!room);panel.append(node('h2', room?.name || i18n.t('miniSoccerMultiDefaultRoom')), node('p', i18n.t('miniSoccerMultiIntro1')), node('p', i18n.t('miniSoccerMultiIntro2')));
     if (room) {
       const me = room.players.find(p => p.id === room.you), teams = node('div', '', 'soccer-lobby-teams');
@@ -49,11 +49,11 @@ export class SoccerMultiplayerGame extends SoccerGame {
       summary.append(node('strong', i18n.t('miniSoccerMultiReadySummary', { ready: readiness.ready, total: readiness.total })), node('span', readiness.hint)); panel.append(summary);
       for (const team of ['B', 'R']) {
         const col = node('div', '', `soccer-team ${team}`);col.append(node('h3', `${TEAM(team)} ${team === 'B' ? '→' : '←'}`));
-        const members = room.players.filter(p => p.team === team);
+        const members = [...room.players, ...(room.companions || [])].filter(p => p.team === team);
         for (const p of members) {
           const state = soccerPlayerReadiness(p), row = node('div', '', 'soccer-player-card'), info = node('div');
           row.dataset.ready = state.state;
-          info.append(node('strong', (p.id === room.host ? '♛ ' : '') + p.name + (p.id === room.you ? i18n.t('miniSoccerMultiMe') : '')), node('small', ROLE(p.slot.split('-')[1])));
+          info.append(node('strong', (p.id === room.host ? '♛ ' : '') + p.name + (p.id === room.you ? i18n.t('miniSoccerMultiMe') : '')));if (!p.companion) info.append(node('small', ROLE(p.slot.split('-')[1])));
           row.append(info, node('span', [state.icon, state.label].filter(Boolean).join(' '), 'soccer-ready-badge')); col.append(row);
         }
         for (let i = members.length; i < 3; i++) col.append(node('p', i18n.t('miniSoccerMultiAiSlot'), 'soccer-ai-slot'));
