@@ -66,6 +66,8 @@ public class AgentInteractions {
     private boolean stopped(Row r){if(conversationMode(r))return Boolean.TRUE.equals(r.meta().get("stopped"));return homeMode(r)?homes.stopped(r.agent(),r.meta()):!AgentInteractionVehicles.ride(r.meta().get("mode").toString()) || transport.stopped(r.user(),r.agent(),r.meta());}
     void clock(Clock value){clock=value;}
     public record Report(Long fencingToken,String action,String reason) {}
+    /** A resident currently walking with this player. Only ACTIVE follow plans may borrow the companion. */
+    public record FollowingAgent(UUID id,String name) {}
     record Row(UUID id,UUID user,UUID agent,String status,Instant expires,Map<String,Object> meta) {}
     private ApiProblem problem(int status,String code,String message){return new ApiProblem(status,code,message);}
     private void requireEnabled(){if(!enabled())throw problem(409,"INTERACTION_UNAVAILABLE","지금은 함께 움직이기 어려워요.");}
@@ -367,6 +369,33 @@ public class AgentInteractions {
         agentLock(agent);UUID id=latest(user,agent,true);if(id==null)id=latest(user,agent,false);if(id==null)return null;
         return view(check(row(id,true)),AgentConversation.POLITE);
     }
+    /** The companion identity always comes from the active follow plan, never from a client parameter. */
+    @Transactional
+    public FollowingAgent following(UUID user){
+        return db.sql("""
+                SELECT p.id,p.nickname FROM agent_social_plans plan
+                JOIN players p ON p.id=(plan.interaction->>'agentId')::uuid
+                WHERE plan.creator_player_id=? AND plan.status='ACTIVE' AND plan.interaction->>'mode'='follow'
+                ORDER BY plan.updated_at DESC,plan.id DESC LIMIT 1
+                """).param(user).query((rs,i)->new FollowingAgent(rs.getObject(1,UUID.class),rs.getString(2))).optional().orElse(null);
+    }
+    @Transactional
+    public boolean followFishing(UUID user,String phase){
+        FollowingAgent companion=following(user);
+        if(companion==null)return false;
+        UUID id=db.sql("""
+                SELECT id FROM agent_social_plans WHERE creator_player_id=? AND status='ACTIVE'
+                  AND interaction->>'agentId'=? AND interaction->>'mode'='follow'
+                ORDER BY updated_at DESC,id DESC LIMIT 1 FOR UPDATE
+                """).params(user,companion.id()).query(UUID.class).optional().orElse(null);
+        if(id==null)return false;
+        Row r=row(id,true);Set<String> phases=Set.of("ready","charge","fly","wait","bite","reel","claim","retrieve","caught");
+        if(phases.contains(phase))r.meta().put("followAction",Map.of("kind","fishing","phase",phase,"until",clock.instant().plusSeconds(5).toString()));
+        else r.meta().remove("followAction");
+        db.sql("UPDATE agent_social_plans SET interaction=CAST(? AS jsonb),updated_at=? WHERE id=?")
+                .params(json.writeValueAsString(r.meta()),Timestamp.from(clock.instant()),r.id()).update();
+        wake(r.agent(),r.id());return phases.contains(phase);
+    }
     @Transactional
     public Map<String,Object> runner(UUID agent,UUID id,long fence){
         requireEnabled();Row r=locked(id);requireRunner(r,agent,fence);r=check(r);
@@ -374,6 +403,8 @@ public class AgentInteractions {
             r.meta().put("seenAt",clock.instant().toString());save(r,r.status(),null,false);
         }
         Map<String,Object> out=new LinkedHashMap<>(view(r,false));out.put("mode",r.meta().get("mode"));out.put("destination",r.meta().get("destination"));
+        Object action=r.meta().get("followAction");
+        if(action instanceof Map<?,?> map && "fishing".equals(map.get("kind"))){try{if(Instant.parse(String.valueOf(map.get("until"))).isAfter(clock.instant()))out.put("followAction",action);}catch(RuntimeException ignored){}}
         out.put("expiresAt",r.expires());
         if(AgentInteractionVehicles.ride(r.meta().get("mode").toString()))out.put("vehicle",transport.state(r.user(),r.agent(),r.meta()));
         if(homeMode(r)){out.put("home",r.meta().get("home"));out.put("homeState",homes.state(r.user(),r.agent(),r.meta()));out.put("returnPosition",r.meta().get("homeReturn"));}

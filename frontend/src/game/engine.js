@@ -5504,6 +5504,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (fishingPhase !== sentFishingPhase || (fishingPhase !== 'off' && fishNow - sentFishingAt >= 2000)) {
       const caughtLook = fishingPhase === 'caught' ? seaFishing.heldFishLook() : null; // 낚아 든 물고기: 다른 화면에도 줄 끝에 매달려 보임
       net.send(caughtLook ? { t: 'fishing', phase: fishingPhase, fish: caughtLook } : { t: 'fishing', phase: fishingPhase });
+      // Active follow companions mirror the current fishing pose. The server ignores this unless a real follow plan exists.
+      if (save.member) void fishingApi.followAction(fishingPhase).catch(() => {});
       sentFishingPhase = fishingPhase;
       sentFishingAt = fishNow;
     }
