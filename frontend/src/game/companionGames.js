@@ -22,7 +22,6 @@ export class CompanionGames {
     const make = () => new CompanionPlay({ game: id, name: c.name, duration: mini?.duration || OTHER_SEC[id] || 0, rng: seeded(this.seed()) });
     this.session = { id, version: c.version, name: c.name, make, play: make(), figure: mini ? this.figure(mini, this.look(c)) : null, mini };
     this.companion.activity('game', mini ? `mini:${id}` : id);
-    this.card.show({ title: `🤝 ${c.name} 님도 같이 들어왔어요`, line: '시작하면 같이 해요 · 중간 실력' });
     return this.session;
   }
   /** 섬 미니게임에 들어옴 (setMode('mini') 뒤) */
