@@ -153,3 +153,10 @@ test('racing / construction / casino: a card while inside and a result line when
 test('63빌딩 혼자 하기에는 동행 주민을 그리지 않는다 (내 캐릭터만)', () => {
   assert.doesNotMatch(STAIRS, /followingCompanion|companionAvatar|updateCompanion/);
 });
+
+test('63빌딩 이어달리기 동행 자동 초대는 엔진이 넘기는 지금 동행을 쓴다 (혼자 하기 장면에는 그리지 않음)', () => {
+  const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
+  const relay = readFileSync(new URL('../src/game/minigames/stairsRelay.js', import.meta.url), 'utf8');
+  assert.match(engine, /followingCompanion: \(\) => \{ const c = companion\.current\(\);/);
+  assert.match(relay, /this\.ctx\?\.followingCompanion\?\.\(\)/);
+});
