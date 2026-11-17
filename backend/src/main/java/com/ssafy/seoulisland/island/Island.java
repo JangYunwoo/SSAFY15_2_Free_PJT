@@ -2352,8 +2352,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     private Map<String,Object> authoritativeLook(Resident resident,JsonNode claimed) {
         if(resident.member!=null && customizations!=null) {
             try {
-                Object value=customizations.viewForPlayer(resident.member.playerId()).get("look");
-                if(value instanceof JsonNode node) return guestLook(node);
+                JsonNode node=customizations.islandLook(resident.member.playerId());
+                if(node!=null) return guestLook(node);
             } catch(RuntimeException error) {
                 log.warn("member look reload failed for {}",resident.member.playerId(),error);
             }
