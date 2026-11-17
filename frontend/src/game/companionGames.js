@@ -36,7 +36,9 @@ export class CompanionGames {
     if (['choose', 'lobby', 'countdown'].includes(state) && s.play.done) s.play = s.make(); // 다시 하기 → 새 판 (결과도 새로)
     if (state === 'play') {
       for (const e of s.play.step(dt)) if (e.type === 'mistake') this.card.flash(`${s.name}: 앗, 실수!`);
-      this.card.show({ title: `🤝 ${s.name} · 같이 하는 중`, line: s.play.progressText() });
+      // 게임 화면을 가리지 않도록 동행의 진행 카드는 표시하지 않는다.
+      // 동행 결과는 종료 화면에서 resultRows()로만 보여 준다.
+      this.card.hide();
     } else if (state === 'done') {
       this.card.show({ title: `🤝 ${s.name} · 끝!`, line: s.play.final().text });
     }
