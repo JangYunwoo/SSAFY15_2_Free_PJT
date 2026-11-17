@@ -58,6 +58,9 @@ export function lifeHabits(card) {
 /** 활동 id → 장소 목록의 콘텐츠 활동 이름 (AgentPlaces.REGISTRY activities) */
 const CONTENT_ACTIVITY = { minigame: 'minigame', casino: 'casino', farming: 'farming' };
 
+/** 시연 고정 낚시 주민이 자리에서 이만큼(m) 넘게 떨어져 있으면 걸어가지 않고 그 자리로 옮겨 선다 */
+export const FIXED_FISHER_SNAP_M = 3;
+
 export class Life {
   constructor({ wander, card, api, log = () => {}, rng = Math.random, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), available = () => true, farm = null, minigame = null, tracker = null, loops = null, locks = null }) {
     Object.assign(this, { wander, card, api, log, rng, sleep, now, available, farm, minigame, tracker });
@@ -520,12 +523,29 @@ export class Life {
   /** 실내에 들어간 직후: 섬 서버에 지금 장소를 바로 보내고 받아들일 시간을 준다 (카지노 · 가게 API 는 서버 장소로 판정) */
   async syncPlace() { await this.onPlaceSync?.(); }
 
+  /**
+   * 시연 고정 낚시 주민(나현): 동행(interaction) · 63빌딩 초대만 그대로 하고, 다른 할 일(스토리 · 산책 · 같이 놀기 등)은 버리고
+   * 늘 정해진 자리에서 낚시한다. 자리에서 멀리 있으면(재시작 · 동행이 끝난 뒤) 걸어가지 않고 그 자리로 옮겨 선다.
+   */
+  fixedFisherTask(task) {
+    if (task && (task.kind === 'interaction' || task.args?.stairsRoom)) return task;
+    if (task) this.log(`고정 낚시 주민: '${task.kind}' 할 일은 건너뜀`);
+    const w = this.wander, spot = this.fixedFishSpot;
+    if (w.place === 'world' && Math.hypot(w.x - spot.x, w.z - spot.z) > FIXED_FISHER_SNAP_M) {
+      w.teleport(spot, 'demo-fixed-fisher');
+      this.log(`고정 낚시 주민: 낚시 자리(${spot.x}, ${spot.z})로 옮겨 섬`);
+    }
+    return { kind: 'fishing', correlationId: null, priority: PRIORITY.DAILY, args: {}, key: null, source: 'rule', attempts: 0, maxAttempts: 1,
+      why: '시연 고정 낚시 주민', interruptible: true, resources: ['body'], timeoutMs: TIMEOUT_MS.fishing ?? 30 * 60_000, decisionId: null, active: false };
+  }
+
   /** 진행 한 걸음 (하트비트 진행 카운터 · 멈춤 감지) */
   step() { if (this.action) this.tracker?.progress(this.action); }
 
   /** 다음 할 일 하나를 고르고 끝까지 한다: 줄에 급한 일이 있으면 그것, 없으면 계획 · 규칙 선택 */
   async next() {
     let task = this.agenda.take();
+    if (this.fixedFishSpot) task = this.fixedFisherTask(task);
     if (!task) {
       let choice = await this.choose();
       // AI 시민 3단계 Shadow Mode (ai-citizen/shadow.mjs): 관찰자는 규칙 선택을 그대로 돌려주고 AI 추천은 기록만 한다.

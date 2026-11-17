@@ -38,3 +38,22 @@ test('동행 중 다시 더블클릭(RELEASED)만 그 자리에 멈춰 선다', 
   assert.equal(releasedHold({ status: 'FAILED', reason: 'RELEASED' }), 0);
   assert.equal(releasedHold(null), 0);
 });
+
+test('고정 낚시 주민은 동행 · 63빌딩 초대만 하고 다른 할 일은 버린 채 그 자리 낚시만 한다', async () => {
+  const { Life, FIXED_FISHER_SNAP_M } = await import('../life.mjs');
+  const logs = [], warps = [];
+  const fake = (x, z) => ({ fixedFishSpot: { ...DEMO_FIXED_FISHERS.나현 }, log: (m) => logs.push(m),
+    wander: { place: 'world', x, z, teleport(t, why) { warps.push(why); this.x = t.x; this.z = t.z; } } });
+  const call = { kind: 'interaction', args: { planId: 'p' } }, stairs = { kind: 'minigame', args: { stairsRoom: 'r' } };
+  const near = fake(-15.5, 88.5);
+  assert.equal(Life.prototype.fixedFisherTask.call(near, call), call);
+  assert.equal(Life.prototype.fixedFisherTask.call(near, stairs), stairs);
+  assert.equal(Life.prototype.fixedFisherTask.call(near, { kind: 'story_obj', args: {} }).kind, 'fishing');
+  assert.equal(Life.prototype.fixedFisherTask.call(near, null).kind, 'fishing');
+  assert.deepEqual(warps, [], '자리 근처면 옮기지 않음');
+  const far = fake(30, -40);
+  assert.equal(Life.prototype.fixedFisherTask.call(far, { kind: 'explore', args: {} }).kind, 'fishing');
+  assert.deepEqual(warps, ['demo-fixed-fisher']);
+  assert.ok(Math.hypot(far.wander.x + 15.5, far.wander.z - 88.5) <= FIXED_FISHER_SNAP_M);
+  assert.ok(logs.some((m) => m.includes("'explore' 할 일은 건너뜀")));
+});
