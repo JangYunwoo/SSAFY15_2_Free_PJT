@@ -2,6 +2,8 @@ export default Object.freeze({
   activityPlaying: '{game} 중',
   activityFishing: '낚시',
   activityCasino: '카지노 게임 중',
+  miniStairsRelayCompanionCalling: '동행 주민과 다른 주민을 경기방으로 부르는 중이에요…',
+  miniStairsRelayCompanionUnavailable: '동행 주민을 경기방에 부를 수 없어요. 다른 주민을 직접 골라 주세요.',
   activityLicenseTest: '운전 면허 시험 보는 중',
   activityLicensePractice: '운전면허 연습',
   activityLicenseRetry: '운전면허 재도전',
