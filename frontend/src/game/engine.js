@@ -42,6 +42,7 @@ import { AgentConversationClient } from './agentConversation.js';
 import { CompanionDemo, loadDemoFeatures } from './companionDemo.js';
 import { CompanionGames } from './companionGames.js';
 import { companionCard } from './companionGameView.js';
+import { companionGameReturnSpot } from './companionGameReturn.js';
 import { CompanionBoat } from './companionBoat.js';
 import { CreatedCarPicker } from './createdCars.js';
 import { CompanionCar } from './companionCar.js';
@@ -548,7 +549,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const getGame = (id) => {
     const key = id === 'survival' && save.member && save.authenticated ? 'survival-verified' : id;
     const Game = key === 'survival-verified' ? SurvivalSoloGame : GAMES[id];
-    if (!games[key]) { games[key] = new Game({ onEnd: showResult, onFloat: floatText, onStart: (gameId, inputMode) => save.startGame(gameId, inputMode), ctx: { save: S, persist: () => save.persist(), companion: () => miniEntry?.companion || null, world, renderer, returnToWorld: quitMini, soccerMultiplayer: () => api.openSoccerMultiplayer(), duckboatMultiplayer: () => api.openDuckboatMultiplayer(), stairsRelay: () => api.openStairsRelay(), survivalMultiplayer: () => api.openSurvivalCoop() } }); games[key].resize(innerWidth / innerHeight); }
+    if (!games[key]) { games[key] = new Game({ onEnd: showResult, onFloat: floatText, onStart: (gameId, inputMode) => save.startGame(gameId, inputMode), ctx: { save: S, persist: () => save.persist(), companion: () => miniEntry?.companion || null, followingCompanion: () => { const c = companion.current(); return c ? { ...c, look: companionLook(c) } : null; }, world, renderer, returnToWorld: quitMini, soccerMultiplayer: () => api.openSoccerMultiplayer(), duckboatMultiplayer: () => api.openDuckboatMultiplayer(), stairsRelay: () => api.openStairsRelay(), survivalMultiplayer: () => api.openSurvivalCoop() } }); games[key].resize(innerWidth / innerHeight); }
     return games[key];
   };
   const openBattlePage = () => enterDedicatedBattle({
@@ -1815,6 +1816,14 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     transition(() => {
       const r = miniEntry?.ret || [world.spawn.x, world.spawn.z];
       player.position.set(r[0], world.groundY(r[0], r[1]), r[1]);
+      const active = companion.current();
+      const code = miniEntry?.companionNpc || (active?.kind === 'npc' ? active.code : null);
+      const npc = code ? llmNpcs.get(code)?.npc : null;
+      const spot = npc && companionGameReturnSpot(player.position, guideSnap);
+      if (spot && npc.walker.summon(net.me, spot, { snap: guideSnap })) {
+        npcDriving.add(code);
+        companion.fromNpc(code, npcShown(code, llmNpcs.get(code)?.def?.name), true);
+      }
       net.warp('interior'); // 정상 순간이동 → 서버 이동 판정이 한 번 재지 않음 (14번 T4)
       setMode('world'); snapCamera();
     });
@@ -2221,7 +2230,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
         quitWhenBack(play);
         return;
       }
-      enterRacing({ game: 'racing', ret: [player.position.x, player.position.z] }, { name: npcShown(def.code, def.name), color: def.tag, onEvent });
+      enterRacing({ game: 'racing', ret: [player.position.x, player.position.z], companionNpc: def.code }, { name: npcShown(def.code, def.name), color: def.tag, onEvent });
     }, PLAY_ENTER_MS);
   }
   // 같이 배틀하다 결승 전에 섬으로 돌아오면 그만둠으로 알림 (세션을 닫음, 친밀도 · 오늘 한 일 없음)

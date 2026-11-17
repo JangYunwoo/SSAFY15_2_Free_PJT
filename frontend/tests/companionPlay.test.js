@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 
 // The live registry (index.js), read as text: a new minigame without a companion play fails here.
 const REGISTRY = readFileSync(new URL('../src/game/minigames/index.js', import.meta.url), 'utf8');
+const STAIRS = readFileSync(new URL('../src/game/minigames/stairs.js', import.meta.url), 'utf8');
 const GAME_IDS = [...new Set([
   ...[...REGISTRY.match(/export const GAMES = \{([^}]*)\}/)[1].matchAll(/(\w+):\s*\w+/g)].map(m => m[1]),
   ...[...REGISTRY.matchAll(/GAMES\.(\w+)\s*=/g)].map(m => m[1]),
@@ -86,14 +87,14 @@ function fixture() {
 }
 const mini = (id, duration = 60) => ({ meta: { id }, duration });
 
-test('entering a game with a companion: same name on entry, during play and in the result; user reward rows untouched', () => {
+test('entering a game with a companion: play does not show a progress card; user reward rows untouched', () => {
   const f = fixture();
   f.companion.fromAgentConversation({ sessionId: 's', playerId: 'a1', name: '몽실' });
   const s = f.games.enterMini(mini('fruit'));
   assert.equal(s.name, '몽실'); assert.equal(f.companion.current().activity, 'game'); assert.equal(f.companion.current().space, 'mini:fruit');
   assert.deepEqual(f.shown, [], 'entering silently avoids a duplicate companion notice');
   for (let i = 0; i < 300; i++) f.games.tick(0.2, i * 0.2, 'play');
-  assert.match(f.shown.at(-1).title, /몽실 · 같이 하는 중/);
+  assert.equal(f.shown.at(-1), 'hidden', '게임 진행 중 동행 카드는 화면을 가리지 않는다');
   const rows = [['잡은 과일', '3개']];
   const out = f.games.resultRows('fruit', 500, rows);
   assert.equal(out.length, 2); assert.deepEqual(rows, [['잡은 과일', '3개']], 'the original rows are not mutated');
@@ -147,4 +148,10 @@ test('racing / construction / casino: a card while inside and a result line when
   f.games.stop();
   assert.ok(f.toasts.some(t => t.startsWith('🤝 랑이: ') && t.includes('위')));
   assert.ok(f.toasts.some(t => t.includes('랑이 님이 다시 따라와요')));
+});
+
+test('63빌딩 동행은 뒤를 따라붙지 않고 별도 계단 주자로 그린다', () => {
+  assert.match(STAIRS, /followingCompanion/);
+  assert.match(STAIRS, /companionFloor/);
+  assert.match(STAIRS, /updateCompanion/);
 });
