@@ -1,5 +1,5 @@
 // 발표 시연 2단계: 게임에 들어가면 지금 동행 주민도 같이 들어와 한 판 같이 하고, 나오면 다시 따라온다.
-//  - 미니게임(27종): 장면 안 주민 모습 + 카드(진행) + 결과 화면 한 줄 (companionPlay.js 가상 참가자)
+//  - 미니게임(27종): 카드(진행) + 결과 화면 한 줄 (companionPlay.js 가상 참가자)
 //  - 레이싱 센터 · 서울아레나 건설 · 카지노: 카드(진행) + 나올 때 결과 한 줄
 //  - 배틀로얄: 엔진이 기존 "주민과 같이 배틀" 연습 경기(첫 봇 = 그 주민)로 연다 (engine.js, 봇 재사용)
 // 동행이 바뀌거나 끝나면(version) 하던 연출은 바로 치운다 — 늦게 끝난 판 결과가 다음 동행에 붙지 않는다.
@@ -9,8 +9,8 @@ import { CompanionPlay, supports, seeded } from './companionPlay.js';
 const OTHER_SEC = { racing: 150, construction: 240, coopbuild: 240, casino: 120 };
 
 export class CompanionGames {
-  constructor({ companion, card, figure = () => null, look = () => null, seed = () => Date.now(), toast = () => {} }) {
-    Object.assign(this, { companion, card, figure, look, seed, toast });
+  constructor({ companion, card, seed = () => Date.now(), toast = () => {} }) {
+    Object.assign(this, { companion, card, seed, toast });
     this.session = null;
   }
   /** 지금 판의 동행 연출 (없으면 null) */
@@ -20,7 +20,7 @@ export class CompanionGames {
     const c = this.companion.current();
     if (!c || !supports(id)) return null;
     const make = () => new CompanionPlay({ game: id, name: c.name, duration: mini?.duration || OTHER_SEC[id] || 0, rng: seeded(this.seed()) });
-    this.session = { id, version: c.version, name: c.name, make, play: make(), figure: mini ? this.figure(mini, this.look(c)) : null, mini };
+    this.session = { id, version: c.version, name: c.name, make, play: make(), mini };
     this.companion.activity('game', mini ? `mini:${id}` : id);
     return this.session;
   }
@@ -40,7 +40,6 @@ export class CompanionGames {
     } else if (state === 'done') {
       this.card.show({ title: `🤝 ${s.name} · 끝!`, line: s.play.final().text });
     }
-    s.figure?.update(dt, t, state === 'done');
   }
   /** 결과 화면 줄에 동행 주민 결과 한 줄 (유저 점수 · 보상 · 랭킹은 그대로) */
   resultRows(id, score, rows = []) {
@@ -53,7 +52,6 @@ export class CompanionGames {
     const s = this.session;
     if (!s) return null;
     this.session = null;
-    s.figure?.dispose?.();
     this.card.hide();
     if (back && this.companion.same(s.version)) {
       const mini = !!s.mini, f = s.play.final();

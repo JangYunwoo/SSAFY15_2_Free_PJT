@@ -41,7 +41,7 @@ import { ui, toast, mailPopup, questCompleted } from './ui.js';
 import { AgentConversationClient } from './agentConversation.js';
 import { CompanionDemo, loadDemoFeatures } from './companionDemo.js';
 import { CompanionGames } from './companionGames.js';
-import { companionCard, CompanionFigure } from './companionGameView.js';
+import { companionCard } from './companionGameView.js';
 import { CompanionBoat } from './companionBoat.js';
 import { CreatedCarPicker } from './createdCars.js';
 import { CompanionCar } from './companionCar.js';
@@ -1352,8 +1352,6 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const companionLook = (c) => c?.look || (c?.kind === 'agent' ? others.list.get(c.publicId)?.look : llmNpcs.get(c?.code)?.npc?.av?.look) || null;
   const companionGames = new CompanionGames({
     companion, card: companionCard(), toast: (text) => toast(text),
-    figure: (m, look) => (m?.meta?.id === 'battleroyale' ? null : new CompanionFigure(m, look)), // 배틀은 첫 봇이 그 주민 (기존 같이 배틀)
-    look: companionLook,
   });
   companion.onDisable(() => companionGames.stop(false));
   // 시연 3단계: 내 화면에서만 동행 주민 몸을 숨김 (연출이 같은 주민을 따로 그리는 동안)

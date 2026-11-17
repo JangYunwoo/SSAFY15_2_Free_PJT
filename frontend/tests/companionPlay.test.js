@@ -79,11 +79,10 @@ test('special activities produce a readable result in their own units', () => {
 
 function fixture() {
   const companion = new CompanionDemo(); companion.setEnabled(true);
-  const shown = [], toasts = [], figures = [];
+  const shown = [], toasts = [];
   const card = { show: v => shown.push(v), flash: () => {}, hide: () => shown.push('hidden') };
-  const figure = () => { const f = { updates: 0, disposed: 0, update() { this.updates++; }, dispose() { this.disposed++; } }; figures.push(f); return f; };
-  const games = new CompanionGames({ companion, card, figure, seed: () => 9, toast: t => toasts.push(t) });
-  return { companion, games, shown, toasts, figures };
+  const games = new CompanionGames({ companion, card, seed: () => 9, toast: t => toasts.push(t) });
+  return { companion, games, shown, toasts };
 }
 const mini = (id, duration = 60) => ({ meta: { id }, duration });
 
@@ -103,7 +102,7 @@ test('entering a game with a companion: same name on entry, during play and in t
   f.games.stop();
   assert.equal(f.companion.current().activity, 'walk');
   assert.ok(f.toasts.some(t => t.includes('몽실 님이 다시 따라와요')));
-  assert.equal(f.figures[0].disposed, 1);
+  assert.equal(f.games.active, null);
 });
 
 test('no companion, an unknown game or the switch off: nothing is added', () => {
@@ -127,7 +126,7 @@ test('switching companion A → B: the running game drops A, the next game uses 
   assert.equal(f.games.active.name, '하늘');
 });
 
-test('retry starts a new round; repeated enter/leave never stacks figures or sessions', () => {
+test('retry starts a new round; repeated enter/leave does not create a following figure or stack sessions', () => {
   const f = fixture();
   f.companion.fromAgentConversation({ sessionId: 's', playerId: 'a1', name: '몽실' });
   f.games.enterMini(mini('fruit'));
@@ -136,7 +135,6 @@ test('retry starts a new round; repeated enter/leave never stacks figures or ses
   f.games.tick(0.1, 0, 'countdown');
   assert.notEqual(f.games.active.play, first);
   for (let i = 0; i < 5; i++) { f.games.enterMini(mini('fruit')); f.games.stop(); }
-  assert.equal(f.figures.filter(x => x.disposed === 0).length, 0, 'every figure was disposed');
   assert.equal(f.games.active, null);
 });
 
