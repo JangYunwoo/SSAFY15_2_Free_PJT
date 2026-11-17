@@ -72,13 +72,38 @@ public class CustomizationService {
             "revision",db.sql("SELECT revision FROM player_customization WHERE player_id=?").param(p).query(Long.class).single(),
             "coins",db.sql("SELECT coin_balance FROM players WHERE id=?").param(p).query(Long.class).single());
     }
+    /**
+     * 시연: 왼쪽 닉네임 주민은 남에게 오른쪽 닉네임 유저와 똑같은 생김새로 보인다 (섬 · 레이싱 · 배틀 · 친구 목록).
+     * 데이터는 바꾸지 않고 보여 줄 때만 바꾼다. 오른쪽 유저가 없거나 캐릭터를 안 만들었으면 원래 생김새.
+     */
+    static final Map<String,String> DEMO_LOOK_FROM=Map.of("나현","뿌꾸");
+    /** 이 플레이어의 생김새를 가져올 플레이어 (시연 대상이 아니면 자기 자신) */
+    UUID lookSource(UUID playerId) {
+        String nickname=db.sql("SELECT nickname FROM players WHERE id=?").param(playerId).query(String.class).optional().orElse(null);
+        String from=nickname==null?null:DEMO_LOOK_FROM.get(nickname);
+        if(from==null) return playerId;
+        return db.sql("SELECT id FROM players WHERE nickname=?").param(from).query(UUID.class).optional().orElse(playerId);
+    }
     /** 남에게 보여 줄 생김새 (폰 친구 목록 프로필) · 아직 캐릭터를 안 만들었으면 null · 읽기만 함 (줄을 만들지 않음) */
     @Transactional(readOnly=true)
     public JsonNode lookOf(UUID playerId) {
+        UUID source=lookSource(playerId);
+        if(!source.equals(playerId)) { JsonNode borrowed=ownLookOf(source); if(borrowed!=null) return borrowed; }
+        return ownLookOf(playerId);
+    }
+    private JsonNode ownLookOf(UUID playerId) {
         String base=db.sql("SELECT base_look::text FROM player_customization WHERE player_id=?").param(playerId).query(String.class).optional().orElse(null);
         if(base==null) return null;
         var baseLook=json.readTree(base);
         return baseLook.isEmpty() ? null : look(baseLook,column(playerId,"equipped"),playerId);
+    }
+    /** 섬에서 이 회원이 보일 생김새 (자기 줄은 만들어 둠). 시연 대상이면 빌려 온 생김새 */
+    @Transactional
+    public JsonNode islandLook(UUID playerId) {
+        Object own=viewForPlayer(playerId).get("look");
+        UUID source=lookSource(playerId);
+        if(!source.equals(playerId)) { JsonNode borrowed=ownLookOf(source); if(borrowed!=null) return borrowed; }
+        return own instanceof JsonNode node ? node : null;
     }
     /** 기본 생김새 + 입은 아이템 + 거래소 작품 → 실제로 보이는 생김새 */
     private JsonNode look(JsonNode base,JsonNode equipped,UUID p) {
