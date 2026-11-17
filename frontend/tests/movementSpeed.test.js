@@ -5,7 +5,6 @@ import * as THREE from 'three';
 import { Car } from '../src/game/car.js';
 import { ACTOR, EX, T } from '../src/game/seoulMap.js';
 import {
-  ADMIN_SPRINT_MULTIPLIER,
   QA_FAST_MOVEMENT_MULTIPLIER,
   QA_FAST_MOVEMENT_PLAYER_IDS,
   SPRINT_MULTIPLIER,
@@ -18,7 +17,6 @@ import {
   WALK_SPEED,
   TRAVEL_WALK_SPEED,
   SPEEDOMETER_KMH_PER_UNIT,
-  adminSprint,
   automaticWalkSpeed,
   carSpeedLimit,
   isShiftHeld,
@@ -47,16 +45,13 @@ function makeCar() {
   return car;
 }
 
-test('either Shift sprints for residents and guests while admins retain their boost', () => {
-  assert.equal(ADMIN_SPRINT_MULTIPLIER, 4);
+test('either Shift gives every role the same running speed', () => {
   assert.equal(walkSpeed(new Set()), WALK_SPEED);
   assert.equal(walkSpeed(new Set(['ShiftLeft'])), WALK_SPEED * SPRINT_MULTIPLIER);
   assert.equal(walkSpeed(new Set(['ShiftRight']), 'USER'), WALK_SPEED * SPRINT_MULTIPLIER);
   assert.equal(walkSpeed(new Set(['ShiftLeft', 'ShiftRight']), 'USER'), WALK_SPEED * SPRINT_MULTIPLIER);
-  assert.equal(walkSpeed(new Set(['ShiftLeft']), 'ADMIN'), WALK_SPEED * ADMIN_SPRINT_MULTIPLIER);
-  assert.equal(walkSpeed(new Set(['ShiftRight']), 'ADMIN'), WALK_SPEED * ADMIN_SPRINT_MULTIPLIER);
-  assert.equal(adminSprint(new Set(['ShiftLeft']), 'ADMIN'), true);
-  assert.equal(adminSprint(new Set(['ShiftLeft']), 'USER'), false);
+  assert.equal(walkSpeed(new Set(['ShiftLeft']), 'ADMIN'), WALK_SPEED * SPRINT_MULTIPLIER);
+  assert.equal(walkSpeed(new Set(['ShiftRight']), 'ADMIN'), WALK_SPEED * SPRINT_MULTIPLIER);
   assert.equal(isShiftHeld(new Set(['KeyW'])), false);
   assert.equal(walkSpeed(new Set(['KeyW']), 'ADMIN'), WALK_SPEED);
   assert.equal(walkSpeed(new Set(['KeyW']), 'USER'), WALK_SPEED);
