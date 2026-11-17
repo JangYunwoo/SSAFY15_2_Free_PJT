@@ -128,6 +128,15 @@ interface RaceResponse {
 }
 interface SeriesView { kind: 'promotion' | 'relegation'; games: number; wins: number; need: number; total: number; topRank: number }
 interface RankChange { tierBefore: TierId; rpBefore: number; tier: TierId; rp: number; delta: number; event?: string; series?: SeriesView; rewards?: string[] }
+/** 대기실 화면에 보이는 것만 (사람 · 준비 · 차 · 연결 · 부른 주민 · 맵 · 방장 · 단계). 위치 · 시계처럼 대기실에 안 보이는 값은 뺀다 */
+export function lobbySignature(r: { phase: string; host: string | null; mapId: string; laps: number; capacity: number;
+  players: { id: string | null; nickname: string; ready: boolean; carId: string | null; connected: boolean; left: boolean; ai: boolean }[];
+  invited?: { id: string; nickname: string }[]; companions?: { id: string; nickname: string }[] }): string {
+  return JSON.stringify([r.phase, r.host, r.mapId, r.laps, r.capacity,
+    r.players.map((p) => [p.id, p.nickname, p.ready, p.carId, p.connected, p.left, p.ai]),
+    (r.invited ?? []).map((p) => p.id), (r.companions ?? []).map((p) => p.id)]);
+}
+
 /** 대기실에서 부를 수 있는 AI 주민 (backend RacingRoomService.agents). */
 interface LobbyAgent { playerId: string; name: string; distance: number | null; state: 'available' | 'busy' | 'invited' | 'unavailable'; reason: string | null; withMe: boolean }
 interface ProfileView { season: number; tier: TierId; rp: number; rpMax: number; series?: SeriesView; peakTier: TierId; rankedGames: number; rank?: number; seasonEndsAt?: string; demoUnlock?: boolean; xp?: XpView }
@@ -241,6 +250,8 @@ export class RacingCenter {
     { tier: 'silver', rooms: null, error: '', draft: { kind: 'ARCADE', capacity: 4, laps: 3, aiFill: true, aiCount: -1, map: 'server' } };
   /** 지금 방 연결. */
   private room: RoomClient | null = null;
+  /** 대기실을 마지막으로 그린 내용 (AI 주민 목록을 여는 동안 같은 내용이면 다시 그리지 않음) */
+  private lobbySign = '';
   /** 대기실 AI 주민 부르기 (방장) */
   private lobbyAgents: { open: boolean; items: LobbyAgent[] | null; picked: Set<string>; busy: boolean } = { open: false, items: null, picked: new Set(), busy: false };
   /** 이번 판이 멀티 판인지 (불러오기를 시작한 방). */
@@ -478,6 +489,8 @@ export class RacingCenter {
     const previousScrollTop = previousScreen === screen
       ? this.view.querySelector<HTMLElement>('.rc-body')?.scrollTop ?? 0
       : 0;
+    // 대기실 AI 주민 목록(.rc-residents)은 자기 스크롤이 있다: 다시 그려도 보던 자리 그대로
+    const previousListTop = previousScreen === screen ? this.view.querySelector<HTMLElement>('.rc-residents')?.scrollTop ?? 0 : 0;
     this.screen = screen;
     this.root.dataset.screen = screen;
     this.root.dataset.class = this.selection.tier; // 섬 → F1 분위기 (center.css data-class)
@@ -501,7 +514,11 @@ export class RacingCenter {
       ${steps ? this.pickedLine(screen) : ''}
       <div class="rc-body">${this.body(screen)}</div>
     </div>`;
-    if (previousScreen === screen) this.view.querySelector<HTMLElement>('.rc-body')!.scrollTop = previousScrollTop;
+    if (previousScreen === screen) {
+      this.view.querySelector<HTMLElement>('.rc-body')!.scrollTop = previousScrollTop;
+      const list = this.view.querySelector<HTMLElement>('.rc-residents');
+      if (list) list.scrollTop = previousListTop;
+    }
     // 입장 영상 켜고 끄기: 센터 어디서나 오른쪽 위 (끄는 곳은 이 센터 안뿐 — 섬에서는 늘 재생)
     const video = trailerEnabled();
     this.view.insertAdjacentHTML('beforeend', `<button type="button" class="rc-video-toggle${video ? ' on' : ''}" data-act="videoToggle" aria-pressed="${video}" title="레이싱 센터에 들어올 때 나오는 약 3초 영상">🎬 입장 영상 <b>${video ? '켜짐' : '꺼짐'}</b></button>`);
@@ -1795,6 +1812,12 @@ export class RacingCenter {
       const note = unlockNotice((r.results.find((x) => x.key === r.me) as { xp?: XpChange | null } | undefined)?.xp?.unlocked);
       if (note) this.notify(note);
     }
+    if (this.screen === 'lobby' && this.lobbyAgents.open) {
+      // AI 주민 고르기 목록을 보는 동안에는 대기실에 보이는 것이 바뀔 때만 다시 그린다 (목록 스크롤 · 체크가 튀지 않게)
+      const sign = lobbySignature(r);
+      if (sign === this.lobbySign) return;
+      this.lobbySign = sign;
+    }
     if (this.screen === 'lobby' || (this.screen === 'result' && this.netRace)) this.show(this.screen);
   }
 
@@ -1900,6 +1923,7 @@ export class RacingCenter {
     const id = this.room?.room.id;
     if (!id) return;
     this.lobbyAgents = { open: true, items: null, picked: new Set(), busy: false };
+    this.lobbySign = this.room ? lobbySignature(this.room.room) : '';
     this.show('lobby');
     try {
       const res = (await racingRoomApi.agents(id)) as { items: LobbyAgent[] };
