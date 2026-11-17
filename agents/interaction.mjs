@@ -451,6 +451,13 @@ export class ConversationInteractions {
           await finish('FAIL','SPACE_CHANGED');break;
         }
         life.step?.();
+        // A player can borrow only the resident already following them. This is pose-only: it never creates a second catch or reward.
+        const shared=state.mode==='follow'&&state.followAction?.kind==='fishing'?state.followAction:null;
+        if(shared){
+          stopInteractionTravel(w);w.rest=Infinity;w.anim='fish';life.phase=shared.phase||'wait';
+          await life.sleep(500);continue;
+        }
+        if(w.anim==='fish'){w.anim=null;life.phase='off';}
         const target=state.mode==='destination'?state.destination:state.target;
         if(!Number.isFinite(target?.x) || !Number.isFinite(target?.z)){await finish('FAIL','INVALID_TARGET');break;}
         const distance=Math.hypot(w.x-target.x,w.z-target.z);
