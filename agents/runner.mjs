@@ -152,7 +152,7 @@ class Agent {
     this.ws = null; this.stopped = false; this.retiring = false;
     // 시연: 고정 낚시 주민(나현)은 그 자리에서 나타나 집에 가지 않고 그 자리에서만 낚시한다 (demo-fixed-fisher.mjs)
     this.fixedFishSpot = fixedFishSpotFor(card);
-    if (this.fixedFishSpot) card.spot = { x: this.fixedFishSpot.x, z: this.fixedFishSpot.z };
+    if (this.fixedFishSpot) { card.spot = { x: this.fixedFishSpot.x, z: this.fixedFishSpot.z }; log(card.nickname, `시연 고정 낚시 주민으로 배치 (${card.spot.x}, ${card.spot.z})`); }
     this.wander = new Wanderer(grid, card);
     this.routine = new Routine({ minuteMs: MIN, commute: card.commute ? { minute: card.commute.minute, backMinutes: card.commute.backMinutes ?? 1 } : null, profile: card.profile ?? null });
     this.seaFishingResident = seaFishingResident;
@@ -336,7 +336,8 @@ class Agent {
     this.promiseMember = {
       card,
       plans: this.plans,
-      available: () => this.online && !this.away && !this.life.busy && this.wander.place === 'world'
+      // 시연 고정 낚시 주민은 다른 주민의 같이 놀기 약속을 받지 않는다 (자리를 뜨지 않게)
+      available: () => !this.fixedFishSpot && this.online && !this.away && !this.life.busy && this.wander.place === 'world'
         && this.ws?.readyState === WebSocket.OPEN,
       randomSpot: () => grid.spots[Math.floor(Math.random() * grid.spots.length)]?.id,
       say: (text) => {
@@ -632,7 +633,7 @@ class Agent {
           void this.interactions.answerRide(m).then(answer=>{
             const legacy=answer===null && this.agentNames.has(m.name);
             if((answer!==null || legacy) && this.ws===ws && ws.readyState===WebSocket.OPEN && this.lease.usable())
-              ws.send(JSON.stringify({t:'ride.answer',req:m.req,ok:answer===true || legacy && !this.life.busy && !this.wander.driving && !this.riding}));
+              ws.send(JSON.stringify({t:'ride.answer',req:m.req,ok:answer===true || legacy && !this.fixedFishSpot && !this.life.busy && !this.wander.driving && !this.riding}));
           }).catch(error=>log(this.who,`동승 요청 확인 실패: ${error.message}`));
         } else if (m.t === 'ride') {
           const me = this.chat.me;
