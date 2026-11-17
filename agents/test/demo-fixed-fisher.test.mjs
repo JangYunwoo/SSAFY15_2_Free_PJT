@@ -57,3 +57,14 @@ test('고정 낚시 주민은 동행 · 63빌딩 초대만 하고 다른 할 일
   assert.ok(Math.hypot(far.wander.x + 15.5, far.wander.z - 88.5) <= FIXED_FISHER_SNAP_M);
   assert.ok(logs.some((m) => m.includes("'explore' 할 일은 건너뜀")));
 });
+
+test('동행이 끝나고 멈춰 선 시간이 지나면 원래 낚시 자리로 돌아가 끊긴 낚시를 이어 한다', async () => {
+  const { Life } = await import('../life.mjs');
+  const warps = [];
+  const me = { fixedFishSpot: { ...DEMO_FIXED_FISHERS.나현 }, log() {},
+    wander: { place: 'world', x: -60, z: 20, teleport(t, why) { warps.push(why); this.x = t.x; this.z = t.z; } } };
+  const paused = { kind: 'fishing', args: { resume: { castsLeft: 3 } } };
+  assert.equal(Life.prototype.fixedFisherTask.call(me, paused), paused, '끊긴 낚시를 그대로');
+  assert.deepEqual(warps, ['demo-fixed-fisher']);
+  assert.deepEqual({ x: me.wander.x, z: me.wander.z }, { x: -15.5, z: 88.5 });
+});
