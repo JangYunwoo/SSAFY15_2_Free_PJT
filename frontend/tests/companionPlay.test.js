@@ -92,7 +92,7 @@ test('entering a game with a companion: same name on entry, during play and in t
   f.companion.fromAgentConversation({ sessionId: 's', playerId: 'a1', name: '몽실' });
   const s = f.games.enterMini(mini('fruit'));
   assert.equal(s.name, '몽실'); assert.equal(f.companion.current().activity, 'game'); assert.equal(f.companion.current().space, 'mini:fruit');
-  assert.match(f.shown.at(-1).title, /몽실/);
+  assert.deepEqual(f.shown, [], 'entering silently avoids a duplicate companion notice');
   for (let i = 0; i < 300; i++) f.games.tick(0.2, i * 0.2, 'play');
   assert.match(f.shown.at(-1).title, /몽실 · 같이 하는 중/);
   const rows = [['잡은 과일', '3개']];
