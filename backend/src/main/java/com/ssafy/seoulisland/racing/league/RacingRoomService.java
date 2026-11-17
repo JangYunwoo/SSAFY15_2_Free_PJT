@@ -196,6 +196,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         if (aiCount < -1 || aiCount > capacity - 1)
             throw RacingLeagueException.invalid(List.of(new FieldError("aiCount", "0~" + (capacity - 1) + " 대입니다.")));
         RacingRoomMatch r = new RacingRoomMatch(newCode(), title, kind, tier, mapId, ref, laps, capacity, aiFill, aiCount, now);
+        r.companionId=companion==null?null:companion.id();
         // 빈자리에 앉을 에이전트를 방이 열려 있는 동안 묶어 둔다 (출발은 소켓에서라 DB 를 안 부르게 미리)
         if (aiFill && agentDrivers != null)
             r.agentPool.addAll(agentDrivers.assignPreferred(me.playerId(), companion==null?null:companion.id(), Math.max(companion==null?0:1, aiCount < 0 ? capacity - 1 : aiCount),

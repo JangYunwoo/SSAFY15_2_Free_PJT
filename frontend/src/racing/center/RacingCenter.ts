@@ -1850,8 +1850,8 @@ export class RacingCenter {
     const host = r.host === r.me;
     const humans = r.players.filter((p) => !p.ai);
     const canStart = humans.length >= r.minPlayers && humans.every((p) => p.ready || p.id === r.host);
-    const rows = r.players.map((p) => `<li class="${p.id === r.me ? 'me' : ''}"><b>${p.slot + 1}</b> ${esc(p.nickname)}${p.id === r.host ? ' 👑' : ''}
-      <span>${p.carId ? esc(findCar(p.carId).spec.model) : '차 선택 중'} · ${p.ai ? '준비 완료' : p.id === r.host ? '방장' : p.ready ? '✅ 준비' : '대기'}${p.connected ? '' : ' · 연결 끊김'}</span></li>`).join('');
+    const rows = [...r.players.map((p) => `<li class="${p.id === r.me ? 'me' : ''}"><b>${p.slot + 1}</b> ${esc(p.nickname)}${p.id === r.host ? ' 👑' : ''}
+      <span>${p.carId ? esc(findCar(p.carId).spec.model) : '차 선택 중'} · ${p.ai ? '준비 완료' : p.id === r.host ? '방장' : p.ready ? '✅ 준비' : '대기'}${p.connected ? '' : ' · 연결 끊김'}</span></li>`), ...(r.companions ?? []).map((p) => `<li><b>·</b> ${esc(p.nickname)}<span>준비 완료</span></li>`)].join('');
     const hint = humans.length < r.minPlayers ? `${r.minPlayers}명 이상 모여야 출발해요. 코드를 친구에게 알려 주세요.`
       : host ? (canStart ? '모두 준비됐어요.' : '모두 준비하면 출발할 수 있어요.') : '방장이 출발시키면 시작해요.';
     return `${this.multi.error ? `<p class="rc-note rc-record">${esc(this.multi.error)}</p>` : ''}
