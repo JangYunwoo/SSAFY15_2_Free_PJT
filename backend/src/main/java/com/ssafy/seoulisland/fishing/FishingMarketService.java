@@ -133,6 +133,10 @@ public class FishingMarketService {
         return new long[] { paid, balance };
     }
 
+    private org.springframework.context.ApplicationEventPublisher events;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void events(org.springframework.context.ApplicationEventPublisher value) { events = value; }
+
     public FishingMarketService(JdbcClient db, BusinessOperations operations, Island island, DailyFishSaleCap saleCap,
             FishingFlags flags, FishingRuleStore rules, FishingZones zones, CoinLedger ledger, DailyActiveIncomeSoftCap softCap,
             FishingPaceGuard pace, FishingLiveBite live, PlatformTransactionManager txManager) {
@@ -368,6 +372,7 @@ public class FishingMarketService {
         out.put("lengthCm", fish.lengthCm()); out.put("color", fish.color()); out.put("shape", fish.shape());
         if (fish.grade() != null) out.put("grade", fish.grade());
         island.showFish(me.playerId(), out);
+        if (events != null) events.publishEvent(new FishShown(me.playerId()));
         return out;
     }
 

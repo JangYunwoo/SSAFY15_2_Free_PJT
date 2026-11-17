@@ -113,7 +113,13 @@ public class AgentConversation {
     public record Address(String text) {}
     public record Turn(UUID sessionId, UUID requestId, String text) {}
     /** release 는 선택 칸: 화면의 keepalive · 예전 close 는 {sessionId} 만 보낸다 (없으면 false). primitive 면 없는 칸이 400 이 됨 */
-    public record Close(UUID sessionId,Boolean release) {public Close(UUID sessionId){this(sessionId,false);} public boolean released(){return Boolean.TRUE.equals(release);}}
+    /** release: 동행 · 계획도 끝냄. stay(시연): 주민이 하던 일로 돌아가지 않고 그 자리에 멈춰 선다. */
+    public record Close(UUID sessionId,Boolean release,Boolean stay) {
+        public Close(UUID sessionId){this(sessionId,false,false);}
+        public Close(UUID sessionId,Boolean release){this(sessionId,release,false);}
+        public boolean released(){return Boolean.TRUE.equals(release);}
+        public boolean stays(){return released() && Boolean.TRUE.equals(stay);}
+    }
     private ApiProblem fail(int status,String code,String message) { return new ApiProblem(status,code,message); }
     private List<ConversationResident> agents(List<ConversationResident> all) {
         Set<UUID> ids=accounts.agentIdsAmong(all.stream().map(ConversationResident::playerId).toList());
@@ -293,6 +299,23 @@ public class AgentConversation {
         if (called.size()!=1 || !recruited && mentioned!=1) throw fail(409,"AMBIGUOUS_AGENT","대화할 AI 한 명을 선택해 주세요.");
         Map<String,Object> result=new LinkedHashMap<>(open(me,new Open(called.getFirst().playerId())));result.put("handled",true);return result;
     }
+    /** 시연: 내가 물고기를 자랑하면 지금 같이 다니는 AI 주민이 잠깐 뒤 한마디 한다. */
+    static final String FISH_SHOW_REPLY="오 ㅋㅋ 귀엽다";
+    static final long FISH_SHOW_REPLY_DELAY_MS=1200;
+    @org.springframework.context.event.EventListener
+    public void onFishShown(com.ssafy.seoulisland.fishing.FishShown event){reactToFishShow(event.playerId());}
+    void reactToFishShow(UUID me){
+        if(!demo())return;
+        Session s;synchronized(this){s=sessions.get(me);}
+        if(s==null)return;
+        replyClock.schedule(()->turnWorkers.execute(()->{
+            try{
+                synchronized(this){if(sessions.get(me)!=s)return;}
+                var pair=together(me,s);
+                if(pair!=null)island.conversationSay(pair[0],pair[1],UUID.randomUUID(),true,FISH_SHOW_REPLY,null);
+            }catch(RuntimeException apart){log.debug("agent.conversation fish-show reply skipped user={} reason={}",me,apart.getMessage());}
+        }),FISH_SHOW_REPLY_DELAY_MS,TimeUnit.MILLISECONDS);
+    }
     public void close(UUID me,Close request) {
         UUID removed=null,agent=null;
         synchronized(this){
@@ -300,6 +323,8 @@ public class AgentConversation {
             if(s!=null && request!=null && s.id.equals(request.sessionId())){sessions.remove(me);removed=s.id;agent=s.agent;}
         }
         if(removed!=null && interactions.enabled()){
+            // 시연 "그 자리에 멈춤": 멈춤 이유(RELEASED)를 먼저 남긴다 (cancelPending 의 SESSION_CHANGED 가 먼저 닫지 않게)
+            if(request.stays() && interactions.demo())interactions.cancelOpen(me,agent,AgentInteractions.RELEASED);
             interactions.cancelPending(me,removed);
             if(request.released())interactions.cancelOpen(me,agent);
         }

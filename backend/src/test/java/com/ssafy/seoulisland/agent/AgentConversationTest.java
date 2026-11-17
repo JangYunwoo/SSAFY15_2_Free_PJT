@@ -110,6 +110,17 @@ class AgentConversationTest {
         assertThatThrownBy(()->service.turn(u,new AgentConversation.Turn(s,first,"안녕"))).hasMessageContaining("지난 요청");
         verify(island,times(1028)).conversationSay(any(),any(),any(),anyBoolean(),any(),any());
     }
+    @Test void theCompanionSaysCuteWhenItsUserShowsAFish(){
+        service.demoDialogue(new AgentDemoDialogue(true));open(u,a);
+        service.reactToFishShow(u);
+        verify(island,timeout(3000)).conversationSay(any(),argThat(r->r.playerId().equals(a)),any(),eq(true),eq("오 ㅋㅋ 귀엽다"),isNull());
+    }
+    @Test void aFishShowWithoutCompanionOrDemoSaysNothing() throws Exception {
+        service.reactToFishShow(u); // no conversation
+        open(v,a);service.reactToFishShow(v); // demo off
+        Thread.sleep(AgentConversation.FISH_SHOW_REPLY_DELAY_MS+500);
+        verify(island,never()).conversationSay(any(),any(),any(),eq(true),eq("오 ㅋㅋ 귀엽다"),any());
+    }
     @Test void farewellEndsOnlyExplicitClosingAndReleasesTheResident(){
         UUID s=open(u,a);
         assertThat(service.turn(u,new AgentConversation.Turn(s,UUID.randomUUID(),"안녕"))).doesNotContainKey("ended");

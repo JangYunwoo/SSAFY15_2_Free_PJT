@@ -4561,6 +4561,7 @@ export default Object.freeze({
   chatFriendPlaceholder: "Message to {name}",
   vehicleSeatEdit: "Edit seating",
   agentChatFallbackName: "Resident",
+  agentCompanionStopped: "{name} stopped right there",
   chatTyping: "Typing…",
   casinoFriendsMode: "WITH FRIENDS",
 });

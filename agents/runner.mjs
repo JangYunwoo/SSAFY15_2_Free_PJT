@@ -39,6 +39,7 @@ import { Meetups, acceptChance } from './together.mjs';
 import { SocialPlans } from './plans.mjs';
 import { Population } from './population.mjs';
 import { seaFishingDuty, seaFishingResidentCount, seaFishingResidentLogins } from './sea-fishing-residents.mjs';
+import { fixedFishSpotFor } from './demo-fixed-fisher.mjs';
 import { fishingMessage } from './skills/fishing.mjs';
 import { Rides, isWalkingObstacle } from './ride.mjs';
 import { ConversationInteractions } from './interaction.mjs';
@@ -149,10 +150,13 @@ class Agent {
     this.send = createHttp({ base, gate: this.gate, stats: this.httpStats, timeoutMs: HTTP_TIMEOUT_MS,
       cookie: () => this.jar.header(), takeCookies: (res) => this.jar.take(res), csrf: () => this.csrf });
     this.ws = null; this.stopped = false; this.retiring = false;
+    // 시연: 고정 낚시 주민(나현)은 그 자리에서 나타나 집에 가지 않고 그 자리에서만 낚시한다 (demo-fixed-fisher.mjs)
+    this.fixedFishSpot = fixedFishSpotFor(card);
+    if (this.fixedFishSpot) card.spot = { x: this.fixedFishSpot.x, z: this.fixedFishSpot.z };
     this.wander = new Wanderer(grid, card);
     this.routine = new Routine({ minuteMs: MIN, commute: card.commute ? { minute: card.commute.minute, backMinutes: card.commute.backMinutes ?? 1 } : null, profile: card.profile ?? null });
     this.seaFishingResident = seaFishingResident;
-    if (seaFishingResident) this.routine.never = true;
+    if (seaFishingResident || this.fixedFishSpot) this.routine.never = true;
     this.online = false;
     this.habits = idleHabits(card);
     this.away = false; this.awayUntil = 0;
@@ -197,6 +201,7 @@ class Agent {
       tracker: this.tracker, locks: this.locks, available: () => this.online && !this.leaseLost && !this.routine.atHome()
         && !this.riding && !this.interactions?.blockedInteraction && !this.stairs?.blocked && !this.gate.writeBlocked() && this.lease.usable() });
     if (seaFishingResident) this.life.residentFishingWater = 'sea';
+    if (this.fixedFishSpot) { this.life.residentFishingWater = this.fixedFishSpot.water; this.life.fixedFishSpot = this.fixedFishSpot; }
     this.life.allows = (activity) => this.budget.allows(activity);
     this.life.plans = this.plans;
     this.interactions=new ConversationInteractions({api:plainApi,fencingToken:()=>this.lease.fencingToken(),
@@ -782,7 +787,7 @@ class Agent {
     const duty = r?.ok ? dutyFrom(r.json) : null;
     if (!duty) return false;
     const wasForced = !!this.duty?.forced;
-    this.duty = seaFishingDuty(duty, this.seaFishingResident);
+    this.duty = seaFishingDuty(duty, this.seaFishingResident || !!this.fixedFishSpot);
     if (wasForced !== this.duty.forced) {
       log(this.who, this.duty.forced ? '계속 섬에 있음' : `상주 해제 (${this.duty.mode ?? 'auto'})`);
       if (!this.duty.forced) this.routine.nextHomeAt = Date.now() + this.routine.minutes(45, 120);
@@ -1108,7 +1113,7 @@ async function main() {
   const allCards = loadCards(process.env.AGENT_CARDS_DIR || join(HERE, 'cards'));
   const cards = allCards.filter((c) => !only.length || only.includes(c.loginId));
   const residentCount = seaFishingResidentCount(config, process.env.AGENT_SEA_FISHING_RESIDENTS);
-  const seaFishingResidents = seaFishingResidentLogins(cards, residentCount);
+  const seaFishingResidents = seaFishingResidentLogins(cards.filter((c) => !fixedFishSpotFor(c)), residentCount);
   console.log(`에이전트 ${cards.length}명 → ${base}`);
   console.log(islandSocketSettings().notice);
   const grid = WalkGrid.load(join(HERE, 'data', 'walkgrid.json'));

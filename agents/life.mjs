@@ -81,6 +81,7 @@ export class Life {
     this.forcedNext = null;
     this.startJitterMs = 20_000; // 관리자 일괄 지시를 받은 에이전트들이 0~20초 사이에 따로 출발
     this.residentFishingWater = null; // 지정된 물 종류에서 실제 낚시·판매를 반복하는 상주 인원
+    this.fixedFishSpot = null; // 시연: 이 자리에서만 낚시 (demo-fixed-fisher.mjs, 서버 자리 예약 안 함)
     this.shadow = null;    // AI 시민 Shadow 관찰자 (ai-citizen/shadow.mjs). 없으면 기존 동작 그대로
     // 스케줄러 (4단계): 관리자 지시 · 약속 · 퀘스트 · 멈춤 풀기를 우선순위 줄로 받는다
     this.agenda = new Agenda({ now, log });

@@ -48,6 +48,8 @@ export interface RoomView {
   players: RoomPlayer[];
   /** The host's active follow companion, visible in the lobby before the race grid is generated. */
   companions?: RoomCompanion[];
+  /** 방장이 대기실에서 부른 AI 주민 (출발 인원에 셈, 출발하면 먼저 앉음). */
+  invited?: RoomCompanion[];
   capacity: number;
   aiFill: boolean;
   phase: 'waiting' | 'loading' | 'countdown' | 'racing' | 'finished';

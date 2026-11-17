@@ -30,6 +30,7 @@ export function fishTargetOf(fishSpots, r) {
 
 /** 자리 예약 (서버가 안 되면 예전처럼 가까운 물가 중 하나). 모두 차면 NOT_AVAILABLE → 스케줄러가 다른 일로 */
 async function reserveFishing(ctx, exclude = []) {
+  if (ctx.fixedFishSpot) return { ...ctx.fixedFishSpot }; // 시연 고정 낚시 주민: 늘 같은 자리 (예약 없음)
   if (!ctx.reserveSpot) return ctx.pickFishSpot();
   const r = await ctx.reserveSpot('fishing', { exclude });
   if (r?.reserved) return fishTargetOf(ctx.grid?.fishSpots ?? ctx.wander?.grid?.fishSpots, r);

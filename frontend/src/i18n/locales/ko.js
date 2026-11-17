@@ -4282,6 +4282,7 @@ export default Object.freeze({
   chatFriendPlaceholder: "{name}에게 할 말",
   vehicleSeatEdit: "착석 편집",
   agentChatFallbackName: "주민",
+  agentCompanionStopped: "{name} 님이 그 자리에 멈췄어요",
   chatTyping: "입력 중…",
   casinoFriendsMode: "친구와 플레이",
 });
