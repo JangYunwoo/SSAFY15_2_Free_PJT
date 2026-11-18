@@ -1903,6 +1903,9 @@ export class RacingCenter {
         tier,
         stats: (me.stats as Stats | null) ?? null,
         livery: (me.livery as Livery | null | undefined) ?? (me.carKey === carKeyOf(s.drawn) ? this.activeLivery() : null),
+        // 서버가 확정한 내 차와 선택 모델이 같을 때만 몸통 적용 (기본 차 · 다른 선택에는 섞이지 않게).
+        drawnBody: drawnBodyOf(me.carKey === carKeyOf(s.drawn) ? s.drawn?.model ?? null : null, await mountBodyFn()),
+        driverLook: this.opts.look?.(),
         items: r.kind === 'ARCADE',
         laps: r.laps,
         grid,

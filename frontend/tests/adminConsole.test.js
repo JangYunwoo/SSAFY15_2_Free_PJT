@@ -322,7 +322,7 @@ test('에이전트 운영 화면: 현황 · 목록(서버 페이지) · 상세 4
   assert.doesNotMatch(src, /command\('complete'/, '스토리를 완료시키는 버튼은 없다');
   assert.match(src, /\/admin\/agents\/evaluation\/snapshots/);
   assert.ok(src.includes('/admin/agents/social-metrics'), '14단계 사회 지표');
-  for (const word of ['정체성 분포', '언어권', '닉네임 유형', '접속 시간대', '한국어 수준']) assert.match(src, new RegExp(word));
+  for (const word of ['정체성 분포', '언어:', '닉네임 유형', '접속 시간대', '한국어 수준']) assert.match(src, new RegExp(word));
   for (const word of ['사람 집단 패턴과 비교', '7일 콘텐츠 다양성', '실제 유저', '집 · 차 목표', '예상 달성', '패턴 다시 만들기']) assert.match(src, new RegExp(word));
   for (const path of ['/admin/agents/population', '/admin/agents/home-car', '/admin/agents/population/refresh']) assert.ok(src.includes(path), path);
   for (const word of ['사회 행동', '안 옴', '반응률', '연쇄', '목적 없는 멈춤', '자리 사용']) assert.match(src, new RegExp(word));
