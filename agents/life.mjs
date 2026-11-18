@@ -23,7 +23,6 @@ import { runSkill } from './skills/skill.mjs';
 import { fishingSkill } from './skills/fishing.mjs';
 import { questSkill } from './skills/quest.mjs';
 import { Agenda, PRIORITY, ResourceLocks, TIMEOUT_MS } from './scheduler.mjs';
-import { COMPANION_WAIT_S } from './interaction.mjs';
 import { Interest } from './interest.mjs';
 import { profileMultiplier } from './population.mjs';
 import { goalTypeMultiplier } from './planner.mjs';
@@ -59,9 +58,6 @@ export function lifeHabits(card) {
 /** 활동 id → 장소 목록의 콘텐츠 활동 이름 (AgentPlaces.REGISTRY activities) */
 const CONTENT_ACTIVITY = { minigame: 'minigame', casino: 'casino', farming: 'farming' };
 
-/** 시연 고정 낚시 주민이 자리에서 이만큼(m) 넘게 떨어져 있으면 걸어가지 않고 그 자리로 옮겨 선다 */
-export const FIXED_FISHER_SNAP_M = 3;
-
 export class Life {
   constructor({ wander, card, api, log = () => {}, rng = Math.random, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => Date.now(), available = () => true, farm = null, minigame = null, tracker = null, loops = null, locks = null }) {
     Object.assign(this, { wander, card, api, log, rng, sleep, now, available, farm, minigame, tracker });
@@ -85,7 +81,6 @@ export class Life {
     this.forcedNext = null;
     this.startJitterMs = 20_000; // 관리자 일괄 지시를 받은 에이전트들이 0~20초 사이에 따로 출발
     this.residentFishingWater = null; // 지정된 물 종류에서 실제 낚시·판매를 반복하는 상주 인원
-    this.fixedFishSpot = null; // 시연: 이 자리에서만 낚시 (demo-fixed-fisher.mjs, 서버 자리 예약 안 함)
     this.shadow = null;    // AI 시민 Shadow 관찰자 (ai-citizen/shadow.mjs). 없으면 기존 동작 그대로
     // 스케줄러 (4단계): 관리자 지시 · 약속 · 퀘스트 · 멈춤 풀기를 우선순위 줄로 받는다
     this.agenda = new Agenda({ now, log });
@@ -524,31 +519,12 @@ export class Life {
   /** 실내에 들어간 직후: 섬 서버에 지금 장소를 바로 보내고 받아들일 시간을 준다 (카지노 · 가게 API 는 서버 장소로 판정) */
   async syncPlace() { await this.onPlaceSync?.(); }
 
-  /**
-   * 시연 고정 낚시 주민(나현): 동행(interaction) · 63빌딩 초대만 그대로 하고, 다른 할 일(스토리 · 산책 · 같이 놀기 등)은 버리고
-   * 늘 정해진 자리에서 낚시한다. 자리에서 멀리 있으면(재시작 · 동행이 끝난 뒤) 걸어가지 않고 그 자리로 옮겨 선다.
-   */
-  fixedFisherTask(task) {
-    if (task && (task.kind === 'interaction' || task.args?.stairsRoom)) return task;
-    if (task && task.kind !== 'fishing') this.log(`고정 낚시 주민: '${task.kind}' 할 일은 건너뜀`);
-    // 동행이 끝나고 그 자리에 멈춰 섰던 시간(RELEASED_HOLD_S)이 지나면 여기로 온다 → 원래 낚시 자리로 돌아가 다시 낚시
-    const w = this.wander, spot = this.fixedFishSpot;
-    if (w.place === 'world' && Math.hypot(w.x - spot.x, w.z - spot.z) > FIXED_FISHER_SNAP_M) {
-      w.teleport(spot, 'demo-fixed-fisher');
-      this.log(`고정 낚시 주민: 낚시 자리(${spot.x}, ${spot.z})로 돌아가 섬`);
-    }
-    if (task?.kind === 'fishing') return task; // 끊겼던 낚시는 그 자리에서 이어서
-    return { kind: 'fishing', correlationId: null, priority: PRIORITY.DAILY, args: {}, key: null, source: 'rule', attempts: 0, maxAttempts: 1,
-      why: '시연 고정 낚시 주민', interruptible: true, resources: ['body'], timeoutMs: TIMEOUT_MS.fishing ?? 30 * 60_000, decisionId: null, active: false };
-  }
-
   /** 진행 한 걸음 (하트비트 진행 카운터 · 멈춤 감지) */
   step() { if (this.action) this.tracker?.progress(this.action); }
 
   /** 다음 할 일 하나를 고르고 끝까지 한다: 줄에 급한 일이 있으면 그것, 없으면 계획 · 규칙 선택 */
   async next() {
     let task = this.agenda.take();
-    if (this.fixedFishSpot) task = this.fixedFisherTask(task);
     if (!task) {
       let choice = await this.choose();
       // AI 시민 3단계 Shadow Mode (ai-citizen/shadow.mjs): 관찰자는 규칙 선택을 그대로 돌려주고 AI 추천은 기록만 한다.
@@ -661,7 +637,7 @@ export class Life {
       case 'sell': return this.sell(task.args ?? {});
       case 'fishing': return this.goFish(task.args.resume);
       case 'farming': return this.goFarm();
-      case 'minigame': return task.args?.stairsRoom ? this.stairsGame(task) : this.goMinigame();
+      case 'minigame': return task.args?.stairsRoom ? this.stairs.perform(this,task.args.stairsRoom,task.args) : this.goMinigame();
       case 'construction': return this.construction ? this.goConstruction() : this.explore();
       case 'casino': return this.casino ? this.casino.session(this) : this.explore();
       case 'casino_fund': return this.casino ? this.goCasinoFund() : this.explore();
@@ -673,13 +649,6 @@ export class Life {
       case 'battle': return this.battle ? this.battle.session(this) : this.explore();
       default: return this.explore();
     }
-  }
-
-  /** 63빌딩 이어달리기 한 판. 시연 고정 낚시 주민은 끝난 뒤 낚시 자리로 가지 않고 그 자리에서 다시 불러 주기를 기다린다 (동행이 이어지게) */
-  async stairsGame(task) {
-    const result = await this.stairs.perform(this, task.args.stairsRoom, task.args);
-    if (this.fixedFishSpot) this.wander.rest = COMPANION_WAIT_S;
-    return result;
   }
 
   /** 멈춤 풀기: 하던 자세 · 길을 버리고 가장 가까운 명소로 간다. 실패면 오류로 남긴다 (휴식으로 위장하지 않음) */

@@ -22,7 +22,7 @@ public final class AgentConversationIntent {
         return recent.size()>=2 && !recent.getLast().matches(".*[?？]$");
     }
     static String withoutVocative(String text,String name){
-        return AgentNames.strip(text,name);
+        return text.replaceFirst("^\\s*@?"+Pattern.quote(name)+"(?:아|야|님)?(?=$|[\\s,!?~.:])","").replaceFirst("^[\\s,，]+","").strip();
     }
     /** "SELF" asks the resident's own name; "USER" asks the speaker's name. Other people's names stay ordinary talk. */
     static String nameQuestion(String text,boolean afterSelfName){
@@ -129,45 +129,13 @@ public final class AgentConversationIntent {
 
     /** Only a leading vocative counts; references such as 'X가 말했다' do not call X. */
     public static boolean addressed(String text, String name) {
-        return AgentNames.addressed(text,name);
+        if (name == null || name.isBlank()) return false;
+        return Pattern.compile("^\\s*@?" + Pattern.quote(name) + "(?:아|야|님)?(?=$|[\\s,!?~.:])").matcher(text).find();
     }
 
     public static boolean mentions(String text, String name) {
-        return AgentNames.mentions(text,name);
-    }
-
-    /** "낚시하자" / "게임 같이 하자" accepted: the resident comes along (and joins in where the user plays). */
-    static String together(String activity){
-        return switch(activity==null?"":activity){
-            case "fishing"->"좋아요. 같이 낚시하러 가요!";
-            case "game"->"좋아요. 같이 가서 해요!";
-            default->"좋아요. 같이 가요!";
-        };
-    }
-    private static final Pattern FOOD=Pattern.compile(".*(?:먹었|먹을|먹어|밥|점심|저녁|아침|간식|배고|배불|메뉴|맛있).*");
-    private static final Pattern WEATHER=Pattern.compile(".*(?:날씨|비\\s*(?:와|온|오)|눈\\s*(?:와|온|오)|더워|더운|추워|추운|덥|춥|맑|바람|햇볕|하늘).*");
-    private static final Pattern WHY=Pattern.compile("(?:왜|왜요|어째서|어째서요|진짜|진짜요|정말|정말요|그래서|그래서요|그럼|그건|그건요|어디로|어디서|뭐랑|누구랑|언제)[\\s?？!~.ㅎㅋ]*");
-    private static final Pattern GREET=Pattern.compile(".*(?:안녕|반가워|반갑|하이|hello|hi\\b).*");
-    /**
-     * A short polite reply when the model cannot answer in time (busy, offline, unusable output).
-     * It never claims a game action or a recorded fact; follow-ups ("왜?") lean on the resident's own last line.
-     */
-    static String fallback(String body,List<String> recent,int variant){
-        String t=body==null?"":body.strip().toLowerCase(Locale.ROOT);
-        String mine=null;
-        for(int i=recent.size()-1;i>=0;i--)if(recent.get(i).startsWith("나: ")){mine=recent.get(i).substring(3);break;}
-        List<String> lines;
-        if(WHY.matcher(t).matches() && mine!=null){
-            if(FOOD.matcher(mine).matches())lines=List.of("배가 많이 고팠거든요. 그래서 든든한 걸 골랐어요.","요즘 그게 제일 당기더라고요.");
-            else if(WEATHER.matcher(mine).matches())lines=List.of("바람이 선선해서 그렇게 느껴졌어요.","햇볕이 따뜻해서 기분이 좋아졌거든요.");
-            else lines=List.of("딱히 큰 이유는 없어요. 그냥 마음이 그렇게 가더라고요.","그때 기분이 그랬어요. 지금 생각해도 좋았어요.");
-        }
-        else if(FOOD.matcher(t).matches())lines=List.of("아까 김밥 한 줄 먹었어요. 생각보다 든든하더라고요.","점심에 칼국수 먹었어요. 국물이 시원했어요.","붕어빵 하나 사 먹었어요. 따끈해서 좋았어요.");
-        else if(WEATHER.matcher(t).matches())lines=List.of("오늘은 바람이 선선해서 걷기 좋네요.","햇볕이 따뜻해서 산책하기 딱 좋은 날이에요.");
-        else if(GREET.matcher(t).matches())lines=List.of("안녕하세요! 만나서 반가워요.","반가워요. 오늘도 좋은 하루예요.");
-        else if(t.matches(".*[?？]$"))lines=List.of("음, 저도 천천히 생각해 볼게요. 어떻게 생각하세요?","글쎄요, 저도 그게 궁금했어요.","좋은 질문이에요. 저는 아직 잘 모르겠어요.");
-        else lines=List.of("그렇군요. 얘기 들으니까 재밌어요.","아, 그랬군요. 좀 더 얘기해 주세요.","네, 저도 그렇게 생각해요.");
-        return lines.get(Math.floorMod(variant,lines.size()));
+        return Pattern.compile("(?<![\\p{L}\\p{N}])@?" + Pattern.quote(name)
+                + "(?:아|야|님)?(?=$|[\\s,!?~.:])").matcher(text).find();
     }
 
     public static String prepared(Meaning m, boolean polite, int variant) {

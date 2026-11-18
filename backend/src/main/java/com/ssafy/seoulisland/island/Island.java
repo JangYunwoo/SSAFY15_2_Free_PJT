@@ -2245,7 +2245,6 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         if (!"world".equals(r.place)) return;
         String phase = text(m, "phase");
         if (!Set.of("off", "ready", "charge", "fly", "wait", "bite", "reel", "claim", "retrieve", "caught").contains(phase)) return;
-        r.fishingPhase = phase; r.fishingAt = moveClock.millis();
         Map<String, Object> msg = new LinkedHashMap<>();
         msg.put("t", "fishing");
         msg.put("id", r.id);
@@ -2352,8 +2351,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     private Map<String,Object> authoritativeLook(Resident resident,JsonNode claimed) {
         if(resident.member!=null && customizations!=null) {
             try {
-                JsonNode node=customizations.islandLook(resident.member.playerId());
-                if(node!=null) return guestLook(node);
+                Object value=customizations.viewForPlayer(resident.member.playerId()).get("look");
+                if(value instanceof JsonNode node) return guestLook(node);
             } catch(RuntimeException error) {
                 log.warn("member look reload failed for {}",resident.member.playerId(),error);
             }
@@ -2894,20 +2893,6 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     public synchronized List<ConversationResident> conversationResidents() {
         return residents.values().stream().filter(r -> r.joined && r.member != null && !r.detached())
                 .map(r -> new ConversationResident(r.member.playerId(),r.id,r.name,r.place,r.x,r.z,r.session.getId())).toList();
-    }
-
-    /** Fishing keeps re-announcing its phase every 2 s; a phase older than this is treated as stopped. */
-    static final long FISHING_FRESH_MS = 6_000;
-    /** Is this player fishing right now (a fresh, non-"off" phase)? An AI companion beside them then fishes too. */
-    public synchronized boolean fishing(UUID player) {
-        long now = moveClock.millis();
-        for (Resident r : residents.values())
-            if (r.joined && !r.detached() && r.member != null && player.equals(r.member.playerId()))
-                return fishingNow(r.fishingPhase, r.fishingAt, now);
-        return false;
-    }
-    static boolean fishingNow(String phase, long at, long now) {
-        return phase != null && !"off".equals(phase) && now - at <= FISHING_FRESH_MS;
     }
 
     /** When this player went away (tab hidden, 💤), or 0 when present. Conversation safety net only. */

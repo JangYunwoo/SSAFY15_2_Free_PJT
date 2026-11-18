@@ -106,9 +106,8 @@ export function seatOf(m, id) {
 }
 
 export class RideAlong {
-  // autoAccept(m): true 면 묻지 않고 태움 (시연: "같이 타자" 라고 한 동행 주민이 내 차에 타러 옴)
-  constructor({ net, autoAccept = null }) {
-    this.net = net; this.autoAccept = autoAccept;
+  constructor({ net }) {
+    this.net = net;
     this.friends = new Set();
     this.driving = false;
     this.clear();
@@ -299,8 +298,7 @@ export class RideAlong {
         else if (!this.hold && was) toast(`${this.driverName}님이 다시 연결됐어요`);
       }
     } else if (m.t === 'ride.req') {
-      if (this.driving && !this.lent && m.kind !== 'swap' && this.autoAccept?.(m)) { this.net.send({ t: 'ride.answer', req: m.req, ok: true }); toast(`${m.name || nameOf(m.from)}님이 내 차에 타요`); }
-      else if (this.driving && !this.lent) this.req = { req: m.req, kind: m.kind === 'swap' ? 'swap' : 'ride', from: m.from, name: m.name || nameOf(m.from), ttl: m.ttl, until: performance.now() + (m.ttl || 15) * 1000 };
+      if (this.driving && !this.lent) this.req = { req: m.req, kind: m.kind === 'swap' ? 'swap' : 'ride', from: m.from, name: m.name || nameOf(m.from), ttl: m.ttl, until: performance.now() + (m.ttl || 15) * 1000 };
       else this.net.send({ t: 'ride.answer', req: m.req, ok: false });
     } else if (m.t === 'ride.req.gone') {
       if (this.req?.req === m.req) this.req = null;

@@ -5,7 +5,7 @@ import {WalkGrid,Wanderer} from '../walk.mjs';
 import {Life} from '../life.mjs';
 import {ActionTracker} from '../telemetry.mjs';
 import {PRIORITY} from '../scheduler.mjs';
-import {ConversationInteractions,stopInteractionTravel,REJOIN_FAR,fishingCycle,FISH_CYCLE} from '../interaction.mjs';
+import {ConversationInteractions,stopInteractionTravel} from '../interaction.mjs';
 const grid=WalkGrid.load(fileURLToPath(new URL('../data/walkgrid.json',import.meta.url)));
 const id='00000000-0000-4000-8000-000000000007';
 function fixture({cancelAt=7,timeoutMs=2500}={}) {
@@ -73,14 +73,9 @@ test('failed admission and a hanging network never leave a moving body',async()=
     assert.equal(f.wander.path,null);assert.equal(f.life.locks.held.size,0);assert.equal(f.wander.x,start.x);assert.equal(f.wander.z,start.z);
   }
 });
-test('unreachable route rejoins beside the user once (bounded), then fails only when the rejoin budget is used up',async()=>{
+test('unreachable route fails without teleport or repeated adoption of an active task',async()=>{
   const f=fixture();f.wander.walkTo=()=>false;f.wander.walkNear=()=>false;
-  f.life.forceInteraction(id);await f.life.execute(f.life.agenda.take());
-  assert.equal(f.state.status,'CANCELLED','the follow goes on until the user ends it');assert.equal(f.client.rejoins.length,1);
-  assert.ok(f.logs.some(x=>x.includes('동행 재합류 (path)')));
-  assert.ok(Math.hypot(f.wander.x-f.state.target.x,f.wander.z-f.state.target.z)<=2.5,'standing beside the user');
-  const spent=fixture();spent.wander.walkTo=()=>false;spent.wander.walkNear=()=>false;spent.client.rejoins=[0,0,0,0];
-  spent.life.forceInteraction(id);await spent.life.execute(spent.life.agenda.take());assert.equal(spent.state.reason,'PATH_FAILED');assert.equal(spent.wander.pendingWarp??null,null);
+  f.life.forceInteraction(id);await f.life.execute(f.life.agenda.take());assert.equal(f.state.reason,'PATH_FAILED');
   const stale=fixture();stale.state.status='ACTIVE';stale.life.forceInteraction(id);await stale.life.execute(stale.life.agenda.take());
   assert.equal(stale.calls.some(c=>c.body?.action==='START'),false);assert.equal(stale.wander.path,null);
 });
@@ -220,67 +215,4 @@ test('a newer call replaces one that never started, and a call during another co
   assert.equal(await g.client.offer({id:newer,interaction:true},g.life),false);assert.equal(g.life.agenda.has('interaction'),false);
   g.life.task=null;await g.client.afterInteraction(g.life);
   assert.equal(g.life.agenda.peek('interaction')?.args?.planId,newer);
-});
-
-test('a user extremely far away (taxi / water taxi) is rejoined at once with a rejoin warp, not a walk across the island',async()=>{
-  const f=fixture();const far=grid.spots.find(p=>Math.hypot(p.x-f.wander.x,p.z-f.wander.z)>REJOIN_FAR+20);assert.ok(far,'a far spot on the map');
-  f.state.target={x:far.x,z:far.z,place:'world'};let warp=null;
-  const teleport=f.wander.teleport.bind(f.wander);f.wander.teleport=(p,why)=>{warp=why;teleport(p,why);};
-  f.life.forceInteraction(id);await f.life.execute(f.life.agenda.take());
-  assert.equal(warp??f.wander.pendingWarp,'rejoin');assert.ok(f.logs.some(x=>x.includes('동행 재합류 (far)')),f.logs.join(' / '));assert.ok(Math.hypot(f.wander.x-far.x,f.wander.z-far.z)<=2.5);assert.equal(f.state.status,'CANCELLED');
-});
-test('a rejoin is spaced out and capped per window',()=>{
-  const f=fixture();let now=0;const life={now:()=>now};const user={x:f.wander.x+30,z:f.wander.z};
-  assert.equal(f.client.rejoinBeside(life,f.wander,user,'path'),true);
-  assert.equal(f.client.rejoinBeside(life,f.wander,user,'path'),false,'too soon');
-  for(let i=0;i<3;i++){now+=8_000;assert.equal(f.client.rejoinBeside(life,f.wander,user,'path'),true);}
-  now+=8_000;assert.equal(f.client.rejoinBeside(life,f.wander,user,'path'),false,'budget used up');
-  now+=120_000;assert.equal(f.client.rejoinBeside(life,f.wander,user,'path'),true,'a new window');
-});
-test('on the farm island (beyond the walk map) the companion walks straight beside the user instead of failing',async()=>{
-  const f=fixture({cancelAt:12});f.wander.x=263;f.wander.z=50;f.state.target={x:255,z:50,place:'world'};
-  assert.equal(grid.canWalk(255,50),false,'the farm island is off the walk map');
-  f.life.forceInteraction(id);await f.life.execute(f.life.agenda.take());
-  assert.equal(f.state.status,'CANCELLED');assert.notEqual(f.state.reason,'PATH_FAILED');assert.equal(f.client.rejoins.length,0,'walked, no rejoin');
-  assert.ok(Math.hypot(f.wander.x-255,f.wander.z-50)<=2.5,`beside the user: ${f.wander.x},${f.wander.z}`);
-});
-test('when the user fishes, the companion beside them fishes too and puts the rod away when the user stops or moves',async()=>{
-  const f=fixture({cancelAt:9});f.state.target={x:f.wander.x+1.8,z:f.wander.z,place:'world',fishing:true};
-  const phases=[];let reads=0;
-  f.custom(async(method)=>{if(method==='GET' && f.state.status==='ACTIVE'){reads++;phases.push(f.life.phase);if(reads===5)f.state.target={...f.state.target,fishing:false};}});
-  f.life.forceInteraction(id);await f.life.execute(f.life.agenda.take());
-  assert.ok(phases.includes('wait'),`fished beside the user: ${phases}`);
-  assert.equal(phases.at(-1),'off','rod put away after the user stopped');
-  assert.equal(f.life.phase,'off');
-});
-test('demo: while the caller is inside a game the companion waits on the island instead of failing, then follows again',async()=>{
-  const f=fixture({cancelAt:14});let reads=0;
-  f.custom((method,path,body)=>{
-    if(method!=='GET' || f.state.status!=='ACTIVE')return undefined;
-    reads++;
-    // reads 1..6: the caller is in a minigame (place mini:fruit) and the server marks the plan apart
-    if(reads<=6){f.state.apart=true;f.state.target={...f.state.target,place:'mini:fruit'};}
-    else{delete f.state.apart;f.state.target={...f.state.target,place:'world'};}
-    return undefined;
-  });
-  const start={x:f.wander.x,z:f.wander.z};
-  f.life.forceInteraction(id);await f.life.execute(f.life.agenda.take());
-  assert.equal(f.calls.filter(c=>c.body?.action==='FAIL').length,0,'waiting apart never fails the follow');
-  assert.ok(reads>6,'it kept reading the plan while apart');
-  assert.ok(Math.hypot(f.wander.x-start.x,f.wander.z-start.z)>1,'it follows again once the caller is back');
-});
-test('without the apart mark a caller in another place still ends the follow (SPACE_CHANGED)',async()=>{
-  const f=fixture();
-  f.custom((method)=>{if(method==='GET' && f.state.status==='ACTIVE')f.state.target={...f.state.target,place:'mini:fruit'};return undefined;});
-  f.life.forceInteraction(id);await f.life.execute(f.life.agenda.take());
-  assert.equal(f.calls.find(c=>c.body?.action==='FAIL')?.body.reason,'SPACE_CHANGED');
-});
-test('demo fishing beside the user: cast, wait, bite, reel, land and retrieve in a loop on one rod',()=>{
-  const owner={},seen=[];
-  for(let t=0;t<60_000;t+=100){const p=fishingCycle(owner,t,()=>0.5);if(seen.at(-1)!==p)seen.push(p);}
-  const names=FISH_CYCLE.map(([n])=>n);
-  for(const n of names)assert.ok(seen.includes(n),`shows ${n}: ${seen}`);
-  assert.deepEqual(seen.slice(0,names.length),names,'in order');
-  assert.ok(seen.filter(p=>p==='charge').length>=3,'casts again and again');
-  const other={};assert.equal(fishingCycle(other,0),'charge');assert.equal(fishingCycle(other,1300),'fly','one cycle state per companion, no second rod');
 });

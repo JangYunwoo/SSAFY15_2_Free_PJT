@@ -122,7 +122,6 @@ function engineStep(b, { yaw = 0, keys = [], stick = null, dialog = null, tutori
     boatAutoManual: () => { context.boatGuide.automatic = false; onManual(); },
     boatAutoSteer: (dt) => { b.sailTo(0, 30); onAuto(dt); },
     boatPilot: { reset: onReset },
-    companionAfloat: () => {}, // 시연 동행 배 연출 (companionBoat.js) — 조종과 무관
   };
   runInNewContext(`let yaw; ${boatBranch}`, context);
   return context.cam.yaw;

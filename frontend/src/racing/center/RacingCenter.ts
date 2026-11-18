@@ -128,17 +128,6 @@ interface RaceResponse {
 }
 interface SeriesView { kind: 'promotion' | 'relegation'; games: number; wins: number; need: number; total: number; topRank: number }
 interface RankChange { tierBefore: TierId; rpBefore: number; tier: TierId; rp: number; delta: number; event?: string; series?: SeriesView; rewards?: string[] }
-/** 대기실 화면에 보이는 것만 (사람 · 준비 · 차 · 연결 · 부른 주민 · 맵 · 방장 · 단계). 위치 · 시계처럼 대기실에 안 보이는 값은 뺀다 */
-export function lobbySignature(r: { phase: string; host: string | null; mapId: string; laps: number; capacity: number;
-  players: { id: string | null; nickname: string; ready: boolean; carId: string | null; connected: boolean; left: boolean; ai: boolean }[];
-  invited?: { id: string; nickname: string }[]; companions?: { id: string; nickname: string }[] }): string {
-  return JSON.stringify([r.phase, r.host, r.mapId, r.laps, r.capacity,
-    r.players.map((p) => [p.id, p.nickname, p.ready, p.carId, p.connected, p.left, p.ai]),
-    (r.invited ?? []).map((p) => p.id), (r.companions ?? []).map((p) => p.id)]);
-}
-
-/** 대기실에서 부를 수 있는 AI 주민 (backend RacingRoomService.agents). */
-interface LobbyAgent { playerId: string; name: string; distance: number | null; state: 'available' | 'busy' | 'invited' | 'unavailable'; reason: string | null; withMe: boolean }
 interface ProfileView { season: number; tier: TierId; rp: number; rpMax: number; series?: SeriesView; peakTier: TierId; rankedGames: number; rank?: number; seasonEndsAt?: string; demoUnlock?: boolean; xp?: XpView }
 /**
  * 레이싱 경험치 (서버 RacingXpService): 랭크전 · AI 레이스 = 순위 점수 (1위 10점 · 한 순위마다 1점씩), 순위 없는 혼자 완주(AI 0 · 아케이드) = 3점,
@@ -250,10 +239,6 @@ export class RacingCenter {
     { tier: 'silver', rooms: null, error: '', draft: { kind: 'ARCADE', capacity: 4, laps: 3, aiFill: true, aiCount: -1, map: 'server' } };
   /** 지금 방 연결. */
   private room: RoomClient | null = null;
-  /** 대기실을 마지막으로 그린 내용 (AI 주민 목록을 여는 동안 같은 내용이면 다시 그리지 않음) */
-  private lobbySign = '';
-  /** 대기실 AI 주민 부르기 (방장) */
-  private lobbyAgents: { open: boolean; items: LobbyAgent[] | null; picked: Set<string>; busy: boolean } = { open: false, items: null, picked: new Set(), busy: false };
   /** 이번 판이 멀티 판인지 (불러오기를 시작한 방). */
   private netRace = false;
   /** RP 가 바뀐 랭크방 (홈 RP 를 한 번 새로). */
@@ -489,8 +474,6 @@ export class RacingCenter {
     const previousScrollTop = previousScreen === screen
       ? this.view.querySelector<HTMLElement>('.rc-body')?.scrollTop ?? 0
       : 0;
-    // 대기실 AI 주민 목록(.rc-residents)은 자기 스크롤이 있다: 다시 그려도 보던 자리 그대로
-    const previousListTop = previousScreen === screen ? this.view.querySelector<HTMLElement>('.rc-residents')?.scrollTop ?? 0 : 0;
     this.screen = screen;
     this.root.dataset.screen = screen;
     this.root.dataset.class = this.selection.tier; // 섬 → F1 분위기 (center.css data-class)
@@ -514,11 +497,7 @@ export class RacingCenter {
       ${steps ? this.pickedLine(screen) : ''}
       <div class="rc-body">${this.body(screen)}</div>
     </div>`;
-    if (previousScreen === screen) {
-      this.view.querySelector<HTMLElement>('.rc-body')!.scrollTop = previousScrollTop;
-      const list = this.view.querySelector<HTMLElement>('.rc-residents');
-      if (list) list.scrollTop = previousListTop;
-    }
+    if (previousScreen === screen) this.view.querySelector<HTMLElement>('.rc-body')!.scrollTop = previousScrollTop;
     // 입장 영상 켜고 끄기: 센터 어디서나 오른쪽 위 (끄는 곳은 이 센터 안뿐 — 섬에서는 늘 재생)
     const video = trailerEnabled();
     this.view.insertAdjacentHTML('beforeend', `<button type="button" class="rc-video-toggle${video ? ' on' : ''}" data-act="videoToggle" aria-pressed="${video}" title="레이싱 센터에 들어올 때 나오는 약 3초 영상">🎬 입장 영상 <b>${video ? '켜짐' : '꺼짐'}</b></button>`);
@@ -744,8 +723,7 @@ export class RacingCenter {
   private classChoices(): TierId[] {
     const s = this.selection;
     if (this.joining) return [this.joining.tier as TierId];
-    // 시연(demoUnlock): 랭크방도 모든 클래스 (내 클래스가 아닌 방은 RP 그대로)
-    if (this.playType === 'multiplayer') return this.multi.draft.kind === 'RANKED' && !this.profile?.demoUnlock ? [this.profile?.tier ?? s.tier] : TIERS.map((t) => t.id);
+    if (this.playType === 'multiplayer') return this.multi.draft.kind === 'RANKED' ? [this.profile?.tier ?? s.tier] : TIERS.map((t) => t.id);
     if (s.mode === 'ranked' && !this.profile?.demoUnlock) return [this.profile?.tier ?? s.tier];
     return TIERS.map((t) => t.id);
   }
@@ -1116,11 +1094,7 @@ export class RacingCenter {
     else if (act === 'lcar') { s.carId = value; this.room?.setCar(this.carBody((this.room?.room.tier ?? s.tier) as TierId)); this.show('lobby'); }
     else if (act === 'lready') this.room?.ready(!this.myRoomPlayer()?.ready);
     else if (act === 'lstart') this.room?.start();
-    else if (act === 'lleave') { this.lobbyAgents = { open: false, items: null, picked: new Set(), busy: false }; void this.leaveRoom(); }
-    else if (act === 'lagents') void this.loadLobbyAgents();
-    else if (act === 'lagents-close') { this.lobbyAgents = { open: false, items: null, picked: new Set(), busy: false }; this.show('lobby'); }
-    else if (act === 'lagents-go') void this.inviteLobbyAgents();
-    else if (act === 'lagent') { const p = this.lobbyAgents.picked; if (p.has(value)) p.delete(value); else p.add(value); this.show('lobby'); }
+    else if (act === 'lleave') void this.leaveRoom();
     else if (act === 'rtier') { this.ranking.tier = value as TierId; this.ranking.mapId = ''; void this.loadRanking(); }
     else if (act === 'rscope') { this.ranking.scope = value as Scope; void this.loadRanking(); }
     else if (act === 'rmap') { this.ranking.mapId = value; void this.loadRanking(); }
@@ -1756,7 +1730,7 @@ export class RacingCenter {
     const d = this.multi.draft;
     const ranked = d.kind === 'RANKED';
     // 공통 흐름: 클래스 화면에서 고른 클래스 (랭크방은 classChoices 가 내 랭크 티어로 잠금)
-    const tier = ranked && !this.profile?.demoUnlock ? this.profile?.tier ?? this.selection.tier : this.flow === 'unified' || ranked ? this.selection.tier : this.multi.tier;
+    const tier = ranked ? this.profile?.tier ?? this.selection.tier : this.flow === 'unified' ? this.selection.tier : this.multi.tier;
     const s = this.selection;
     const mapId = d.map === 'pick' && s.tier === tier ? (s.map === 'daily' && !ranked ? dailyTrackId(tier) : s.map === 'track' && offeredTracks(tier).some((t) => t.id === s.trackId) ? s.trackId : undefined) : undefined; // 혼자 전용 맵(casual)은 방에 못 씀
     const aiCount = !ranked && d.aiFill && d.aiCount >= 0 ? Math.min(d.aiCount, d.capacity - 1) : undefined;
@@ -1812,12 +1786,6 @@ export class RacingCenter {
       const note = unlockNotice((r.results.find((x) => x.key === r.me) as { xp?: XpChange | null } | undefined)?.xp?.unlocked);
       if (note) this.notify(note);
     }
-    if (this.screen === 'lobby' && this.lobbyAgents.open) {
-      // AI 주민 고르기 목록을 보는 동안에는 대기실에 보이는 것이 바뀔 때만 다시 그린다 (목록 스크롤 · 체크가 튀지 않게)
-      const sign = lobbySignature(r);
-      if (sign === this.lobbySign) return;
-      this.lobbySign = sign;
-    }
     if (this.screen === 'lobby' || (this.screen === 'result' && this.netRace)) this.show(this.screen);
   }
 
@@ -1846,7 +1814,7 @@ export class RacingCenter {
     const list = m.rooms === null ? '<p class="rc-loading">방 목록을 불러오는 중…</p>'
       : m.rooms.length ? `<div class="rc-grid">${m.rooms.map((r) => card(`mjoin:${r.id}`, `${r.kind === 'RANKED' ? '🎖️' : '🎮'} ${esc(r.name)}`,
           `${mapName(r.tier as TierId, r.mapId)} · ${r.laps}랩 · ${r.players as unknown as number}/${r.capacity}명${r.aiFill ? ' · 친구 자동 초대' : ''}`,
-          r.kind === 'RANKED' && r.tier !== rankTier && !this.profile?.demoUnlock ? 'disabled' : '')).join('')}</div>`
+          r.kind === 'RANKED' && r.tier !== rankTier ? 'disabled' : '')).join('')}</div>`
       : '<p class="rc-note">이 티어에 열린 방이 없어요. 방을 만들어 보세요.</p>';
     const s = this.selection;
     if (this.flow === 'unified') {
@@ -1881,21 +1849,16 @@ export class RacingCenter {
     const me = this.myRoomPlayer();
     const host = r.host === r.me;
     const humans = r.players.filter((p) => !p.ai);
-    const invited = r.invited ?? [];
-    const seated = humans.length + invited.length;
-    const canStart = seated >= r.minPlayers && humans.every((p) => p.ready || p.id === r.host);
-    const rows = [...r.players.map((p) => `<li class="${p.id === r.me ? 'me' : ''}"><b>${p.slot + 1}</b> ${esc(p.nickname)}${p.id === r.host ? ' 👑' : ''}
-      <span>${p.carId ? esc(findCar(p.carId).spec.model) : '차 선택 중'} · ${p.ai ? '준비 완료' : p.id === r.host ? '방장' : p.ready ? '✅ 준비' : '대기'}${p.connected ? '' : ' · 연결 끊김'}</span></li>`),
-      ...invited.map((p, i) => `<li><b>${humans.length + i + 1}</b> ${esc(p.nickname)}<span>✅ 준비</span></li>`),
-      ...(r.companions ?? []).map((p) => `<li><b>·</b> ${esc(p.nickname)}<span>준비 완료</span></li>`)].join('');
-    const hint = seated < r.minPlayers ? `${r.minPlayers}명 이상 모여야 출발해요. 코드를 친구에게 알려 주세요.`
+    const canStart = humans.length >= r.minPlayers && humans.every((p) => p.ready || p.id === r.host);
+    const rows = r.players.map((p) => `<li class="${p.id === r.me ? 'me' : ''}"><b>${p.slot + 1}</b> ${esc(p.nickname)}${p.id === r.host ? ' 👑' : ''}
+      <span>${p.carId ? esc(findCar(p.carId).spec.model) : '차 선택 중'} · ${p.ai ? '준비 완료' : p.id === r.host ? '방장' : p.ready ? '✅ 준비' : '대기'}${p.connected ? '' : ' · 연결 끊김'}</span></li>`).join('');
+    const hint = humans.length < r.minPlayers ? `${r.minPlayers}명 이상 모여야 출발해요. 코드를 친구에게 알려 주세요.`
       : host ? (canStart ? '모두 준비됐어요.' : '모두 준비하면 출발할 수 있어요.') : '방장이 출발시키면 시작해요.';
     return `${this.multi.error ? `<p class="rc-note rc-record">${esc(this.multi.error)}</p>` : ''}
       <p class="rc-lead">${r.kind === 'RANKED' ? '🎖️ 랭크 멀티' : '🎮 아케이드 멀티'} · ${esc(r.name)}</p>
-      <div class="rc-rank"><strong>코드 <span class="rc-room-code">${esc(r.code)}</span></strong><button type="button" class="rc-chip rc-copy" data-act="lcopy">${this.copied && Date.now() - this.copied.at < 2500 ? (this.copied.ok ? '✅ 복사됨 — 친구에게 붙여 넣기' : '복사가 막혔어요 — 코드를 직접 알려 주세요') : '📋 코드 복사'}</button><span>${findTier(r.tier as TierId).name} · ${mapName(r.tier as TierId, r.mapId)} · ${r.laps}랩 · ${seated}/${r.capacity}명${r.aiFill ? ' · 친구 자동 초대' : ''}</span></div>
+      <div class="rc-rank"><strong>코드 <span class="rc-room-code">${esc(r.code)}</span></strong><button type="button" class="rc-chip rc-copy" data-act="lcopy">${this.copied && Date.now() - this.copied.at < 2500 ? (this.copied.ok ? '✅ 복사됨 — 친구에게 붙여 넣기' : '복사가 막혔어요 — 코드를 직접 알려 주세요') : '📋 코드 복사'}</button><span>${findTier(r.tier as TierId).name} · ${mapName(r.tier as TierId, r.mapId)} · ${r.laps}랩 · ${humans.length}/${r.capacity}명${r.aiFill ? ' · 친구 자동 초대' : ''}</span></div>
       ${this.lobbyMapPreview(r.tier as TierId, r.mapId)}
       <ol class="rc-standings">${rows}</ol>
-      ${host && r.phase === 'waiting' && seated < r.capacity ? this.lobbyResidents(r.capacity - seated) : ''}
       <h2>내 차량 고르기</h2><div class="rc-chips">${tierCars(r.tier as TierId).map((c) => chip(`lcar:${c.id}`, esc(`${c.spec.brand} ${c.spec.model}`), c.id === me?.carId)).join('')}</div>
       <p class="rc-note">모두 대기실에서 차를 고른 뒤 준비해요. 차량을 바꾸면 준비가 풀려요.</p>
       ${host && r.phase === 'waiting' ? `<h2>맵 바꾸기 (방장)</h2><div class="rc-chips">${offeredTracks(r.tier as TierId).map((t) => chip(`lmap:${t.id}`, esc(t.name), t.id === r.mapId)).join('')}</div>
@@ -1903,45 +1866,6 @@ export class RacingCenter {
       <p class="rc-note">${hint}</p>
       <div class="rc-actions">${host ? `<button type="button" class="rc-start" data-act="lstart"${canStart ? '' : ' disabled'}>출발 ▶</button>` : `<button type="button" class="rc-start" data-act="lready">${me?.ready ? '준비 취소' : '준비'}</button>`}
       <button type="button" class="rc-secondary" data-act="lleave">나가기</button></div>`;
-  }
-
-  /** 대기실 AI 주민 부르기 (방장, 63빌딩 "AI 주민 고르기"와 같은 모양): 가까운 순 · 바쁜 주민은 이유와 함께 못 고름. */
-  private lobbyResidents(free: number): string {
-    const a = this.lobbyAgents;
-    if (!a.open) return `<div class="rc-chips"><button type="button" class="rc-chip" data-act="lagents">AI 주민 부르기</button></div>`;
-    const list = a.items === null ? '<p class="rc-loading">주민을 찾는 중…</p>' : a.items.length ? a.items.map((c) => {
-      const off = c.state !== 'available';
-      const label = [esc(c.name), c.distance == null ? '' : `${c.distance}m`, c.withMe ? '나와 대화 중' : '', off && c.reason ? `바쁨: ${esc(c.reason)}` : ''].filter(Boolean).join(' · ');
-      return `<label class="rc-resident${off ? ' off' : ''}"><input type="checkbox" data-act="lagent:${esc(c.playerId)}"${a.picked.has(c.playerId) ? ' checked' : ''}${off ? ' disabled' : ''}> ${label}</label>`;
-    }).join('') : '<p class="rc-note">부를 수 있는 AI 주민이 없어요.</p>';
-    return `<fieldset class="rc-residents"><legend>AI 주민 고르기</legend>${list}</fieldset>
-      <p class="rc-note">함께 달릴 AI 주민을 골라 주세요. 빈자리 ${free}개 · 가까운 순이에요.</p>
-      <div class="rc-chips"><button type="button" class="rc-chip" data-act="lagents-go"${a.picked.size && a.picked.size <= free && !a.busy ? '' : ' disabled'}>부르기 (${a.picked.size}명)</button><button type="button" class="rc-chip" data-act="lagents-close">닫기</button></div>`;
-  }
-
-  private async loadLobbyAgents(): Promise<void> {
-    const id = this.room?.room.id;
-    if (!id) return;
-    this.lobbyAgents = { open: true, items: null, picked: new Set(), busy: false };
-    this.lobbySign = this.room ? lobbySignature(this.room.room) : '';
-    this.show('lobby');
-    try {
-      const res = (await racingRoomApi.agents(id)) as { items: LobbyAgent[] };
-      if (this.room?.room.id === id && this.lobbyAgents.open) this.lobbyAgents.items = res.items;
-    } catch (e) { this.multi.error = (e as Error).message; this.lobbyAgents.items = []; }
-    this.show('lobby');
-  }
-
-  private async inviteLobbyAgents(): Promise<void> {
-    const id = this.room?.room.id, a = this.lobbyAgents;
-    if (!id || !a.picked.size || a.busy) return;
-    a.busy = true;
-    try {
-      await racingRoomApi.inviteAgents(id, [...a.picked]);
-      this.multi.error = '';
-      this.lobbyAgents = { open: false, items: null, picked: new Set(), busy: false };
-    } catch (e) { this.multi.error = (e as Error).message; a.busy = false; }
-    this.show('lobby');
   }
 
   /** 방장이 출발 → 서버 loading: 맵 · 차를 불러오고 loaded, 초록불은 서버 시계 (NetRace). */

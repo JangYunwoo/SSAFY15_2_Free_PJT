@@ -2,19 +2,6 @@
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const OPEN=new Set(['PROPOSED','ACCEPTED','MEETING','ACTIVE']);
 /** Companion stands this far from the user: beside or behind them, never on the same spot (1~2 cells). */
-/** 동행 중인 주민을 다시 더블클릭 → 그 자리에 멈춰 서는 시간(초). life.mjs 는 rest>0 동안 다음 일을 시작하지 않는다. */
-export const RELEASED_HOLD_S=300;
-/**
- * 시연 고정 낚시 주민(나현): 사용자가 미니게임 · 63빌딩 · 가게에 들어가며 동행 계획이 끊겨도(끝인사 FAREWELL · 더블클릭 RELEASED 가 아님)
- * 낚시 자리로 돌아가지 않고 그 자리에서 이만큼(초) 기다린다. 사용자가 나오면 대화가 다시 불러(keepalive) 그대로 따라간다.
- */
-export const COMPANION_WAIT_S=600;
-export const releasedHold=(outcome,fixedFisher=false)=>{
-  if(outcome?.status==='CANCELLED' && outcome?.reason==='RELEASED')return RELEASED_HOLD_S;
-  if(fixedFisher && outcome?.reason!=='FAREWELL')return COMPANION_WAIT_S;
-  return 0;
-};
-
 export const FOLLOW_GAP=1.6;
 /** Closer than this is overlapping the user: step aside. */
 export const FOLLOW_STOP_MIN=1;
@@ -24,12 +11,6 @@ const TRAIL_STEP=0.75,TRAIL_MAX=80,TRAIL_JOIN=4;
 /** After the user walks out of a home, the companion waits this long at the door for the conversation to call it again. */
 export const HOME_REJOIN_WAIT_MS=10_000;
 const AROUND=[0,Math.PI/2,-Math.PI/2,Math.PI/4,-Math.PI/4,3*Math.PI/4,-3*Math.PI/4,Math.PI];
-/**
- * Bounded rejoin (live demo): a companion whose way is blocked, that is stuck, or that is extremely far away
- * (the user took a taxi / a water taxi to the farm island) reappears beside the user with a normal { t:warp, why:'rejoin' }.
- * Walking stays the default; at most REJOIN_MAX rejoins per REJOIN_WINDOW_MS, REJOIN_GAP_MS apart.
- */
-export const REJOIN_FAR=120,REJOIN_GAP_MS=8_000,REJOIN_MAX=4,REJOIN_WINDOW_MS=120_000,REJOIN_STUCK_MS=12_000;
 
 /**
  * Where the companion stands: `gap` from the user on the side it comes from (behind a walking user).
@@ -79,23 +60,6 @@ export function homeJoined(self,user,homeState,door){
   return Math.hypot(self.x-user.x,self.z-user.z)<=HOME_JOIN_NEAR;
 }
 
-/**
- * 같이 낚시 한 바퀴 (시연): 단계 이름은 브라우저 낚시와 같다 (remoteFishingMotion.js 가 그대로 그림).
- * 기다리는 시간만 매번 조금씩 다르다. 상태는 owner.fishCycle 하나 → 다시 불러도 낚싯대가 둘이 되지 않는다.
- */
-export const FISH_CYCLE=[['charge',1200],['fly',600],['wait',null],['bite',900],['reel',2400],['claim',1400],['retrieve',450]];
-export function fishingCycle(owner,now,rng=Math.random){
-  let c=owner.fishCycle;
-  if(!c){c=owner.fishCycle={i:0,at:now,wait:7000+rng()*7000};}
-  for(let guard=0;guard<FISH_CYCLE.length;guard++){
-    const [,ms]=FISH_CYCLE[c.i],len=ms??c.wait;
-    if(now-c.at<len)break;
-    c.at+=len;c.i=(c.i+1)%FISH_CYCLE.length;
-    if(c.i===0)c.wait=7000+rng()*7000;
-  }
-  return FISH_CYCLE[c.i][0];
-}
-
 export function stopInteractionTravel(w) {
   w.path=null;w.destination=null;w.arrived=null;w.running=false;w.rest=0;
   if(w.driving){w.driving=false;w.carOff=true;}
@@ -103,37 +67,7 @@ export function stopInteractionTravel(w) {
 }
 
 export class ConversationInteractions {
-  constructor({api,fencingToken,active=()=>true,send=()=>false,prepareVehicle=()=>false,log=()=>{},timeoutMs=2500}) {Object.assign(this,{api,fencingToken,active,send,prepareVehicle,log,timeoutMs});this.rejoins=[];}
-  /**
-   * The user is fishing and the companion stands beside them: it fishes too (the normal fishing pose broadcast,
-   * no catch and no reward), facing the way the user last walked (toward the water). Otherwise its rod is put away.
-   */
-  fishBeside(life,w,on,trail){
-    if(on){
-      if(!this.fishing){
-        this.fishing=true;this.fishCycle=null;
-        const p=trail?.points??[],a=p.at(-2),b=p.at(-1);
-        this.fishYaw=a && b && Math.hypot(b.x-a.x,b.z-a.z)>1e-3?Math.atan2(b.x-a.x,b.z-a.z):w.yaw;
-      }
-      // 시연: 던지기 → 기다리기 → 입질 → 감기 → 낚아 올림 → 거두기를 되풀이 (보여 주기만, 잡은 물고기 · 보상 · 기록 없음)
-      life.phase=fishingCycle(this,life.now(),life.rng??Math.random);
-      if(Number.isFinite(this.fishYaw))w.yaw=this.fishYaw;
-      w.rest=Infinity;
-    }else if(this.fishing){this.fishing=false;this.fishCycle=null;life.phase='off';}
-  }
-  /** One bounded rejoin beside the user (see REJOIN_*). false when the budget is used up. */
-  rejoinBeside(life,w,user,why){
-    const now=life.now();
-    this.rejoins=this.rejoins.filter(t=>now-t<REJOIN_WINDOW_MS);
-    if(!Number.isFinite(user?.x) || !Number.isFinite(user?.z) || this.rejoins.length>=REJOIN_MAX || now-(this.rejoins.at(-1)??-Infinity)<REJOIN_GAP_MS)return false;
-    const onGrid=p=>w.grid.canWalk(p.x,p.z);
-    const spot=standPoint(w,user,FOLLOW_GAP,onGrid);
-    stopInteractionTravel(w);
-    if(onGrid(spot))w.teleport(spot,'rejoin');else w.teleportRaw(spot.x,spot.z,'rejoin');
-    w.rest=Infinity;w.yaw=Math.atan2(user.x-w.x,user.z-w.z);
-    this.rejoins.push(now);this.log(`동행 재합류 (${why}): 부른 사람 곁으로`);
-    return true;
-  }
+  constructor({api,fencingToken,active=()=>true,send=()=>false,prepareVehicle=()=>false,log=()=>{},timeoutMs=2500}) {Object.assign(this,{api,fencingToken,active,send,prepareVehicle,log,timeoutMs});}
   async request(id,action=null,reason=null) {
     const fence=this.fencingToken();
     if(!UUID.test(id??'') || !Number.isSafeInteger(fence) || fence<=0)return null;
@@ -165,9 +99,7 @@ export class ConversationInteractions {
       if(life.hardToStop?.())this.log(`동행 요청 ${plan.id}: 지금은 바로 못 끊는 중 (${life.wander.tripPhase??life.wander.place}) — 끝나는 대로 감`);
       return true;
     }
-    // A plan handed over from the running one (follow → home / ride) is taken right after it, like a call.
-    if(life.task?.kind==='interaction'){this.deferred=plan;return this.skip(plan,'after_current_interaction');}
-    if(life.agenda.has('interaction'))return this.skip(plan,'interaction_busy');
+    if(life.task?.kind==='interaction' || life.agenda.has('interaction'))return this.skip(plan,'interaction_busy');
     // Existing promises and a train wait/ride have no resumable handoff contract; honor them first.
     if(life.task?.kind==='together' || ['waiting','riding'].includes(life.wander.tripPhase) || life.task && !life.task.interruptible){this.skip(plan,'declined_busy');await this.request(plan.id,'DECLINE','BUSY');return false;}
     return life.forceInteraction(plan.id) || this.skip(plan,life.interactionRefusal??'not_queued');
@@ -385,13 +317,6 @@ export class ConversationInteractions {
     if(distance>=FOLLOW_STOP_MIN && distance<=FOLLOW_STOP_MAX){
       stopInteractionTravel(w);w.rest=Infinity;w.yaw=Math.atan2(user.x-w.x,user.z-w.z);return 'stand';
     }
-    // Both beyond the walk map (farm island and other off-grid ground): straight steps beside the user, no road routing.
-    if(!w.grid.canWalk(user.x,user.z) && !w.grid.canWalk(w.x,w.z) && distance<=40){
-      const spot=standPoint(w,user,FOLLOW_GAP);
-      const changed=!routedFor || Math.hypot(routedFor.x-user.x,routedFor.z-user.z)>0.5;
-      if(!changed && w.path)return 'walking';
-      return w.straightOffGrid?.(spot.x,spot.z,why,{run:distance>4})?'routed':'failed';
-    }
     // Near: any step of the user re-routes. Far (crossing the island): a real road route, refreshed per 1.5 m.
     const changed=!routedFor || Math.hypot(routedFor.x-user.x,routedFor.z-user.z)>(distance>12?1.5:0.5);
     if(!changed && w.path)return 'walking';
@@ -454,23 +379,10 @@ export class ConversationInteractions {
         if(['ride_agent_driver','ride_user_driver'].includes(state.mode)){
           this.vehicleMode=state.mode;return await this.performVehicle(life,id,state,finish);
         }
-        // 시연: 부른 사람이 게임 · 가게 · 집 안에 있는 동안 섬 그 자리에서 기다린다. 나오면 그대로 다시 따라간다 (멀면 제한된 재합류).
-        if(state.status==='ACTIVE' && state.apart===true && w.place==='world'){
-          stopInteractionTravel(w);this.fishBeside(life,w,false);w.rest=Infinity;life.step?.();
-          trail.clear();lastTarget=null;progressAt=life.now();last={x:w.x,z:w.z};
-          await life.sleep(750);continue;
-        }
         if(state.status!=='ACTIVE' || !state.target || state.target.place!=='world' || w.place!=='world'){
           await finish('FAIL','SPACE_CHANGED');break;
         }
         life.step?.();
-        // A player can borrow only the resident already following them. This is pose-only: it never creates a second catch or reward.
-        const shared=state.mode==='follow'&&state.followAction?.kind==='fishing'?state.followAction:null;
-        if(shared){
-          stopInteractionTravel(w);w.rest=Infinity;w.anim='fish';life.phase=shared.phase||'wait';
-          await life.sleep(500);continue;
-        }
-        if(w.anim==='fish'){w.anim=null;life.phase='off';}
         const target=state.mode==='destination'?state.destination:state.target;
         if(!Number.isFinite(target?.x) || !Number.isFinite(target?.z)){await finish('FAIL','INVALID_TARGET');break;}
         const distance=Math.hypot(w.x-target.x,w.z-target.z);
@@ -496,22 +408,13 @@ export class ConversationInteractions {
             }
           }
         } else {
-          // Extremely far (taxi, water taxi): rejoin at once instead of a walk across the whole island.
-          const rejoined=distance>REJOIN_FAR && this.rejoinBeside(life,w,target,'far');
-          if(rejoined)trail.clear();
-          const step=rejoined?'stand':this.followStep(w,target,trail,lastTarget,id);
-          this.fishBeside(life,w,step==='stand' && target.fishing===true,trail);
+          const step=this.followStep(w,target,trail,lastTarget,id);
           if(step==='stand'){lastTarget=null;progressAt=life.now();last={x:w.x,z:w.z};}
           else{
             if(Math.hypot(w.x-last.x,w.z-last.z)>0.5){last={x:w.x,z:w.z};progressAt=life.now();}
-            const stuck=life.now()-progressAt>REJOIN_STUCK_MS;
-            if(step==='failed' || stuck){
-              // No way (water, walls) or stuck: a bounded rejoin beside the user; only when that budget is used up does the follow fail.
-              if(this.rejoinBeside(life,w,target,step==='failed'?'path':'stuck')){lastTarget=null;trail.clear();progressAt=life.now();last={x:w.x,z:w.z};}
-              else if(distance<=8){stopInteractionTravel(w);w.rest=Infinity;progressAt=life.now();}
-              else if(life.now()-progressAt>15_000 || step==='failed'){await finish('FAIL','PATH_FAILED');break;}
-            }
-            else if(step==='routed')lastTarget={x:target.x,z:target.z};
+            if(life.now()-progressAt>15_000){await finish('FAIL','PATH_FAILED');break;}
+            if(step==='failed'){await finish('FAIL','PATH_FAILED');break;}
+            if(step==='routed')lastTarget={x:target.x,z:target.z};
           }
         }
         await life.sleep(750);
@@ -521,13 +424,11 @@ export class ConversationInteractions {
         ? {ok:true,count:0,summary:'동행 종료',interactionId:id}
         : {ok:false,failure:outcome?.reason??'STOPPED',count:0,summary:'동행 중단',interactionId:id};
     } finally {
-      this.fishBeside(life,w,false);
       stopInteractionTravel(w);
       const clean=this.homeMode?await this.stopHome(life,id):!this.vehicleMode || await this.stopVehicle(life,id,this.vehicleMode);
       // Stop acknowledgement follows actual movement cleanup, never just a chat cancellation.
       const ack=clean?await this.request(id,'STOP'):null;
-      // 시연: 동행 중에 다시 더블클릭(RELEASED)이면 하던 일로 돌아가지 않고 그 자리에 잠깐 멈춰 선다 (다음 대화가 오면 바로 풀림).
-      if(clean && ack?.stopped){w.rest=releasedHold(outcome,!!life.fixedFishSpot);life.state='free';}
+      if(clean && ack?.stopped){w.rest=0;life.state='free';}
       else{this.cleanupId=id;this.cleanupMode=this.homeMode?'home':this.vehicleMode??'conversation';this.blockedInteraction=true;w.rest=Infinity;life.state='cleanup_required';}
       const rejoin=this.rejoin && clean && ack?.stopped;
       this.activePlan=null;this.vehicleMode=null;this.homeMode=false;this.rejoin=false;

@@ -22,8 +22,7 @@ export function stairLayout(rand, { limit = 5, top = 63 } = {}) {
 
 export const STAIRS_INPUT = Object.freeze({ minReactionMs: 300, maxReactionMs: 650, maxPerSecond: 4, slipChance: .06, slipMs: 500, acknowledgementMs: 1000, retries: 3 });
 export class StairsInput {
-  /** speed: 오르는 속도 배수 (시연 고정 낚시 주민 나현 = 2). 반응 시간을 나누고 초당 상한을 곱한다 (서버 상한 maxStepsPerSecond 12 안). */
-  constructor({ now = Date.now, random = Math.random, speed = 1 } = {}) { Object.assign(this, { now, random }); this.speed = speed > 0 ? speed : 1; this.seq = 0; this.next = now() + STAIRS_INPUT.minReactionMs / this.speed; this.lastFloor = null; }
+  constructor({ now = Date.now, random = Math.random } = {}) { Object.assign(this, { now, random }); this.seq = 0; this.next = now() + STAIRS_INPUT.minReactionMs; this.lastFloor = null; }
   observe(room) {
     const me = room?.players?.find(p => p.id === room.you), race = room?.race?.[me?.team];
     if (!me || !race || room.phase !== 'playing' || me.bot || me.left || !me.connected || race.done || race.leg !== me.leg || race.baton > 0 || !Number.isInteger(room.seed)) return null;
@@ -38,10 +37,10 @@ export class StairsInput {
     if (this.seed !== room.seed) { this.seed = room.seed; this.layout = stairLayout(stairsRandom(room.seed), { limit: 3 }); this.facing = this.layout[race.floor + 1]?.dir; }
     const direction = this.layout[race.floor + 1]?.dir;
     if (!direction) return null;
-    const delay = Math.max(1000 / (STAIRS_INPUT.maxPerSecond * this.speed), (STAIRS_INPUT.minReactionMs + this.random() * (STAIRS_INPUT.maxReactionMs - STAIRS_INPUT.minReactionMs)) / this.speed);
+    const delay = Math.max(1000 / STAIRS_INPUT.maxPerSecond, STAIRS_INPUT.minReactionMs + this.random() * (STAIRS_INPUT.maxReactionMs - STAIRS_INPUT.minReactionMs));
     this.next = this.now() + delay;
     if (this.facing !== direction) { this.facing = direction; return null; }
-    if (this.random() < STAIRS_INPUT.slipChance) { this.next += STAIRS_INPUT.slipMs / this.speed; return null; }
+    if (this.random() < STAIRS_INPUT.slipChance) { this.next += STAIRS_INPUT.slipMs; return null; }
     this.lastFloor = race.floor;
     this.retries=0;this.retryAt=this.now()+STAIRS_INPUT.acknowledgementMs;
     return { t: 'step', seq: ++this.seq };

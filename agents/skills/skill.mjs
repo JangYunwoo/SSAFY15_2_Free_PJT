@@ -83,8 +83,6 @@ export async function runSkill(skill, ctx, opts = {}) {
         await skill.observe(ctx, run);
         onProgress();
       } catch (error) {
-        // 기술이 스스로 멈춘 중단(부름 등)은 실패가 아니라 끼어든 일에 자리를 내준 것 (위 stopped 와 같은 결과)
-        if (error?.code === 'PREEMPTED') return { ...(await skill.result(ctx, run)), cancelled: 'PREEMPTED', attempts };
         const plan = await askRecover(skill, error, ctx, run);
         if (!plan.retry || attempts >= maxAttempts) {
           const partial = await skill.result(ctx, run);

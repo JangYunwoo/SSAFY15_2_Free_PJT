@@ -7,11 +7,6 @@ import org.junit.jupiter.api.Test;
 class SoccerMatchTest {
     long now=1000;
     SoccerMatch match(int n){SoccerMatch r=new SoccerMatch("테스트 축구",6,now,new Random(42));for(int i=0;i<n;i++){UUID id=UUID.randomUUID();r.join(id,"주민"+i,null,now);r.attach(id,"socket"+i,now);}return r;}
-    @Test void followingAgentJoinsWithoutUsingHumanSlot(){
-        SoccerMatch r=match(1);UUID companion=UUID.randomUUID();r.companion(companion,"동행 주민");
-        assertThat(r.players).hasSize(1);assertThat(r.companions).hasSize(1);assertThat(r.actors).anySatisfy(a->{assertThat(a.companionId).isEqualTo(companion);assertThat(a.companionName).isEqualTo("동행 주민");assertThat(a.human).isNull();});
-        r.ready(r.host,true);r.start(r.host,now);assertThat(r.phase).isEqualTo("countdown");
-    }
     void start(SoccerMatch r){for(var p:r.players.values())r.ready(p.id,true);r.start(r.host,now);now=r.startsAt;r.tick(now);}
     SoccerMatch.Actor actor(SoccerMatch r,UUID player){return r.actors.stream().filter(a->a.human!=null&&a.human.id.equals(player)).findFirst().orElseThrow();}
     void clearField(SoccerMatch r){int i=0;for(var a:r.actors){a.x=-8+(i++*3);a.z=6;a.vx=a.vz=0;a.cd=10;}r.owner=null;r.bx=r.bz=r.by=r.bvx=r.bvz=r.bvy=0;}

@@ -64,17 +64,6 @@ public class RacingRoomController {
         return service.join(me, id, body);
     }
 
-    /** 대기실 AI 주민 부르기 (방장): 후보 목록 · 고른 주민 앉히기 */
-    @GetMapping("/{id}/agents")
-    Object agents(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
-        return Map.of("items", service.agents(me.playerId(), id));
-    }
-
-    @PostMapping("/{id}/agents")
-    Object inviteAgents(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id, @RequestBody(required = false) Map<String, Object> body) {
-        return service.inviteAgents(me.playerId(), id, body);
-    }
-
     @PostMapping("/{id}/leave")
     Object leave(@CurrentPlayer PlayerPrincipal me, @PathVariable UUID id) {
         service.leave(me.playerId(), id);

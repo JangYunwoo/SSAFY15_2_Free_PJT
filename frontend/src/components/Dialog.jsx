@@ -105,12 +105,11 @@ function TalkInput({ engine, dialog }) {
   const { t } = useI18n();
   const [text, setText] = useState('');
   const inputRef = useRef(null);
-  useEffect(() => { inputRef.current?.focus(); }, []);
+  useEffect(() => { if (!dialog.thinking) inputRef.current?.focus(); }, [dialog.thinking]);
 
   // 주민 제안 고르기 두 버튼이 떠 있으면 입력칸은 흐리게 · 읽기 전용 (Esc 는 그대로 닫기) — 버튼으로 고르고 대화를 맺게 (1025 #8)
   const offer = !!dialog.offer;
-  // 대답을 기다리는 중에도 보낼 수 있음: 엔진이 차례로 처리 (npcSayQueue)
-  const send = () => { if (!text.trim() || offer) return; engine.npcSay(text); setText(''); };
+  const send = () => { if (!text.trim() || dialog.thinking || offer) return; engine.npcSay(text); setText(''); };
   const onKey = (e) => {
     if (e.nativeEvent.isComposing) return; // 한글 입력 중 Enter는 글자 확정
     if (e.key === 'Enter') { e.preventDefault(); send(); }
@@ -125,8 +124,8 @@ function TalkInput({ engine, dialog }) {
         {dialog.report && <button type="button" className="link-btn npc-report" title={t('dialogReportTitle')} onMouseDown={(e) => e.preventDefault()} onClick={() => engine.npcReport()}>{t('dialogReport')}</button>}
       </p>
       <div className={`chat-input pill${offer ? ' offer-dim' : ''}`} aria-disabled={offer || undefined}>
-        <input ref={inputRef} type="text" maxLength={80} autoComplete="off" spellCheck={false} disabled={dialog.listening} readOnly={offer}
-          placeholder={t(offer ? 'dialogChooseAbove' : dialog.listening ? 'dialogListening' : 'dialogSpeakPlaceholder', { name: dialog.name.replace(/\s+\p{Extended_Pictographic}.*$/u, '') })}
+        <input ref={inputRef} type="text" maxLength={80} autoComplete="off" spellCheck={false} disabled={dialog.thinking || dialog.listening} readOnly={offer}
+          placeholder={t(offer ? 'dialogChooseAbove' : dialog.listening ? 'dialogListening' : dialog.thinking ? 'dialogThinking' : 'dialogSpeakPlaceholder', { name: dialog.name })}
           value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} />
         {dialog.mic && (
           <button type="button" className={`talk-icon${dialog.listening ? ' on' : ''}`} disabled={dialog.thinking || offer} title={t(dialog.listening ? 'dialogMicSend' : 'dialogMicStart')}
@@ -134,7 +133,7 @@ function TalkInput({ engine, dialog }) {
         )}
         <button type="button" className="talk-icon" title={t(dialog.voice ? 'dialogVoiceOff' : 'dialogVoiceOn')} aria-label={t(dialog.voice ? 'dialogVoiceOff' : 'dialogVoiceOn')}
           onMouseDown={(e) => e.preventDefault()} onClick={() => engine.npcVoiceToggle()}>{dialog.voice ? '🔊' : '🔇'}</button>
-        <button type="button" className="btn green" disabled={dialog.listening || offer} onMouseDown={(e) => e.preventDefault()} onClick={send}>{t('dialogSpeak')}</button>
+        <button type="button" className="btn green" disabled={dialog.thinking || dialog.listening || offer} onMouseDown={(e) => e.preventDefault()} onClick={send}>{t('dialogSpeak')}</button>
       </div>
     </div>
   );

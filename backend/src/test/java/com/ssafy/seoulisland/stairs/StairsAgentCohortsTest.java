@@ -129,12 +129,13 @@ class StairsAgentCohortsTest {
         assertThat(r.view(user,System.currentTimeMillis(),true).get("cohort").toString()).contains("ARRIVED").doesNotContain("COMING");
         verify(island,times(3)).sendToPlayer(any(),eq(Map.of("t","agent-stairs-invite","roomId",room.toString())));
     }
-    @Test void invitationIsIdempotentAndOneFollowingResidentCanStartWithBotLegs(){
+    @Test void invitationIsIdempotentAndOnlyThreeRealResidentsCanStartNoBotFill(){
         var request=invite();cohorts.invite(user,room,request);cohorts.invite(user,room,request);
         var r=service.room(room);
         assertThat(r.cohort.agents()).containsOnlyKeys(agents);
         for(UUID id:agents.subList(0,2))arrive(id);
         assertThat(r.cohortReady()).isFalse();
+        assertThatThrownBy(()->r.start(user,System.currentTimeMillis())).as("no bot fills the third seat").isInstanceOf(IllegalArgumentException.class);
         cohorts.join(principal(agents.get(2)),room,new StairsAgentCohorts.Join(1L,null));
         assertThat(r.cohortReady()).as("HTTP join alone is not socket evidence").isFalse();
         r.attach(agents.get(2),"s",System.currentTimeMillis());
@@ -143,19 +144,7 @@ class StairsAgentCohortsTest {
         assertThat(r.players.values().stream().filter(p->p.leg>=0 && p.agent && !p.bot)).hasSize(3);
         verify(island,times(3)).sendToPlayer(any(),any());
     }
-    @Test void oneFollowingResidentStartsOnTheOwnersTeamAndLeavesOtherLegsToBots(){
-        UUID partner=agents.getFirst();
-        when(conversation.partnerOf(user)).thenReturn(partner);
-        cohorts.invite(user,room,invite(partner));
-        arrive(partner);
-        var r=service.room(room);
-        assertThat(r.cohortReady()).isTrue();
-        assertThat(r.players.get(partner).team).isEqualTo(r.players.get(user).team);
-        r.start(user,System.currentTimeMillis());
-        assertThat(r.phase).isEqualTo("countdown");
-        assertThat(r.active()).hasSize(2);
-    }
-    @Test void residentNotArrivedInThreeMinutesShowsWhyAndTheReadyResidentsStartWithBotLegs(){
+    @Test void residentNotArrivedInThreeMinutesShowsWhyAndTheSeatCanBeGivenToAnother(){
         cohorts.invite(user,room,invite());var r=service.room(room);
         for(UUID id:agents.subList(0,2))arrive(id);
         long late=System.currentTimeMillis()+StairsRelayMatch.INVITE_WAIT_MS+1;
@@ -163,10 +152,15 @@ class StairsAgentCohortsTest {
         r.tick(late);
         assertThat(r.cohort.seat(agents.get(2)).failed()).isTrue();
         assertThat(r.cohort.seat(agents.get(2)).reason).isEqualTo("3분 안에 도착하지 못했어요 (지하철을 타고 있어요)");
-        assertThat(r.phase).isEqualTo("countdown");assertThat(r.cohortFailure).isNull();
+        assertThat(r.phase).isEqualTo("waiting");assertThat(r.cohortFailure).isNull();
         assertThat(cohorts.invitations(agents.get(2),1)).isEmpty();
         assertThatThrownBy(()->cohorts.join(principal(agents.get(2)),room,new StairsAgentCohorts.Join(1L,null))).isInstanceOf(RuntimeException.class);
         cohorts.settle();assertThat(cohorts.holds.holder(agents.get(2))).isNull();
+        assertThatThrownBy(()->cohorts.invite(user,room,invite(far,agents.get(0)))).hasMessageContaining("이미 부른");
+        assertThatThrownBy(()->cohorts.invite(user,room,invite(far,agents.get(2)))).isInstanceOf(RuntimeException.class);
+        cohorts.invite(user,room,invite(far));
+        assertThat(r.cohort.agents()).containsOnlyKeys(agents.get(0),agents.get(1),far);
+        arrive(far);assertThat(r.cohortReady()).isTrue();
     }
     @Test void runnerThatCannotComeReportsTheReasonForThatSeatOnly(){
         cohorts.invite(user,room,invite());var r=service.room(room);
@@ -178,9 +172,10 @@ class StairsAgentCohortsTest {
     }
     @Test void rejectsDuplicatesNormalPlayersAndOrdinaryJoinBypass(){
         assertThatThrownBy(()->cohorts.invite(user,room,new StairsAgentCohorts.Invite(UUID.randomUUID(),List.of(agents.getFirst(),agents.getFirst(),agents.getLast())))).hasMessageContaining("서로 다른");
+        assertThatThrownBy(()->cohorts.invite(user,room,invite(agents.getFirst(),agents.getLast()))).hasMessageContaining("세 명");
         when(accounts.isAgent(agents.getFirst())).thenReturn(false);
-        assertThatThrownBy(()->cohorts.invite(user,room,invite(agents.getFirst()))).hasMessage("AI 주민의 접속 상태를 확인하지 못했어요.");
-        when(accounts.isAgent(agents.getFirst())).thenReturn(true);cohorts.invite(user,room,invite(agents.getFirst()));
+        assertThatThrownBy(()->cohorts.invite(user,room,invite())).hasMessage("AI 주민의 접속 상태를 확인하지 못했어요.");
+        when(accounts.isAgent(agents.getFirst())).thenReturn(true);cohorts.invite(user,room,invite());
         assertThatThrownBy(()->service.join(principal(agents.getFirst()),room,-1,null)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(()->cohorts.join(principal(UUID.randomUUID()),room,new StairsAgentCohorts.Join(1L,null))).isInstanceOf(RuntimeException.class);
     }

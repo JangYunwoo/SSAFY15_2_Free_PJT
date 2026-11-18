@@ -142,6 +142,6 @@ test('engine: 배를 따라가면 내 장소가 boat 이고 앉은 동작으로 
   const src = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
   assert.match(src, /taxi\.riding \|\| follow\?\.boat\) return 'boat'/);
   assert.match(src, /ride\.riding \|\| follow\?\.boat \? 'sit'/);
-  // 시연: 다른 주민을 눌러 따라가기 시작하는 입력은 없앴다 (더블클릭은 AI 주민 동행만)
-  assert.doesNotMatch(src, /followAtPointer|followClickTimer/);
+  assert.match(src, /else if \(!taxi\.riding\) \{\s*clearTimeout\(followClickTimer\)/);
+  assert.match(src, /setTimeout\(\(\)=>\{if\(!ui\.get\(\)\.agentConversation && !keys\.size\)followAtPointer\(clientX,clientY\);\},300\)/);
 });
