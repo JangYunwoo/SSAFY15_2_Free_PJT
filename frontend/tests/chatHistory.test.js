@@ -82,6 +82,12 @@ test('ChatBox: 숨기면 메시지 대신 다시 켜기 버튼만 표시한다',
   assert.equal(ko.chatShow, '채팅 켜기');
 });
 
+test('ChatBox: 빈 입력칸에서 Enter를 누르면 전송 대신 채팅을 닫는다', () => {
+  assert.match(chatBox, /const submitted = text\.trim\(\);/);
+  assert.match(chatBox, /if \(!submitted\) \{ engine\.closeChat\(\); return; \}/);
+  assert.match(chatBox, /if \(e\.key === 'Enter'\) \{ e\.preventDefault\(\); send\(\); \}/);
+});
+
 test('섬 채팅 기록 CSS 와 폰 채팅 CSS 가 서로 덮어쓰지 않는다', () => {
   assert.doesNotMatch(css, /^\.chat-log\s*\{/m, '맨 .chat-log 규칙 없음');
   assert.match(css, /#chatBox \.chat-log \{[^}]*max-height: 50vh;[^}]*overflow-y: auto;/);

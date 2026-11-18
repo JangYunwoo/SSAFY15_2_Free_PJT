@@ -5,6 +5,7 @@
 //  - physics[f] = round(base[f] × (1 + tuning[f]/100), 3). speed 는 maxSpeed·boostSpeed 함께
 // ============================================================
 import { DEFAULT_TEMPLATE } from './car.js';
+import { CAR_LINEUP } from './carLineup.js';
 
 export const STARTER = 'open-common';
 
@@ -74,13 +75,18 @@ export function fallbackModels() {
   return out;
 }
 
-// 상점에서 파는 차 = 기본 카트(starter) + 슈퍼카 하나 (서버 V20261023055153). 서버가 없을 때 상점 폴백
+// 상점에서 파는 차 = 기본 카트(starter) + 슈퍼카 + 매장 라인업 (서버 V20261023055153 · V20261116122754). 서버가 없을 때 상점 폴백
 export const SUPERCAR = 'super-italia';
 export function shopFallbackModels() {
   const all = fallbackModels(), kart = all.find((m) => m.starter), premium = all.find((m) => m.modelCode === 'sports-premium');
   return [
     { ...kart, name: '기본 카트' },
     { ...premium, modelCode: SUPERCAR, name: '이탈리아 V8', appearance: { ...premium.appearance, realModel: 'italia' }, sortOrder: 30 },
+    // 매장 라인업 (서버 V20261116122754 · 같은 차종 고급 모델 성능)
+    ...CAR_LINEUP.map((c, i) => {
+      const base = all.find((m) => m.modelCode === `${c.bodyClass.toLowerCase()}-premium`) ?? premium;
+      return { ...base, modelCode: c.key, name: c.name, appearance: { ...base.appearance, realModel: c.key, category: c.category }, sortOrder: 100 + i };
+    }),
   ];
 }
 

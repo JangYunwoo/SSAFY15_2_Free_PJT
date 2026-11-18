@@ -20,6 +20,9 @@ export const PLAYER_RUN_SPEED = PLAYER_WALK_SPEED * 1.6;
 // 연습차: 차 물리 기본 최고속 11 × carStride 0.75 = 월드 8.25 m/s (shared/island-movement.json · frontend car.js)
 export const CAR_SPEED = 8.25;
 export const CAR_MIN_PATH = 35; // 산책 목적지가 이보다 멀면 (버릇에 따라) 차를 탄다
+// 내 차가 있는 에이전트는 차를 많이 탄다 (2026-11-16): 조금만 멀어도 거의 늘 내 차로
+export const OWNER_CAR_MIN_PATH = 18;
+export const OWNER_CAR_CHANCE = 0.95;
 // 유저는 늘 Shift 로 달린다. 걷는 건 목적지 코앞뿐 · 차는 목적지 좀 전에 세우고 내려서 간다 (가게 · 좌판 안으로 차가 들어가지 않게)
 export const WALK_LAST_M = 3;
 export const PARK_BEFORE_M = 9;
@@ -44,6 +47,8 @@ export const STILL_S = 1; // 이만큼 제자리면 '멈춘 몸'
 export const TARGET_SNAP_M = 24;
 // 그래도 목적지가 남아 있으면(퀘스트 체크포인트 반경 3~4m · 면허시험장 마당) 이 안이면 마지막을 곧장 간다 (사람도 그 자리까지 걸어감)
 export const FINAL_APPROACH_M = 24;
+// walkTo offGrid: 걷기 칸에서 먼 목적지는 이 안에서 가장 가까운 걷기 칸까지 길로 간다 (없으면 섬 전체에서)
+const OFF_GRID_END_R = 64;
 export const ARRIVE_M = 1;
 export const SIDESTEP_M = 1.4;
 export const OVERLAP_M = 0.5;
@@ -278,6 +283,7 @@ export class Wanderer {
     this.habits = walkHabits(card);
     // 2026-11-12: 산 차(거래소 · 섬 차)가 있을 때만 스스로 차를 탄다. 없으면 걷거나 지하철 (runner 가 hasOwnCar 로 바꿔 끼움)
     this.canDrive = () => true;
+    this.ownCar = () => false; // 내 차가 있으면 차를 많이 탄다 (runner 가 hasOwnCar 로 바꿔 끼움 · 2026-11-16)
     const home = grid.nearest(card.spot.x, card.spot.z);
     this.home = home;
     this.x = home.x; this.z = home.z;
@@ -434,7 +440,11 @@ export class Wanderer {
   /** 걷기 · 차 중 고르기 (길이 · 버릇). drive: true 면 꼭 차, false 면 꼭 걷기 */
   chooseVehicle(drive, run = null) {
     // drive:true (운전면허 시험처럼 꼭 차가 필요한 일)는 그대로. 버릇으로 고르는 차는 산 차가 있을 때만
-    this.driving = drive === true || (drive == null && this.length >= CAR_MIN_PATH && this.canDrive() && this.rng() < this.habits.carChance);
+    // 차가 없으면(못 샀으면) 걷는다. 내 차가 있으면 조금만 멀어도 거의 늘 차 (2026-11-16)
+    const own = this.ownCar() && this.canDrive();
+    this.driving = drive === true || (drive == null && this.canDrive() && (own
+      ? this.length >= OWNER_CAR_MIN_PATH && this.rng() < Math.max(this.habits.carChance, OWNER_CAR_CHANCE)
+      : this.length >= CAR_MIN_PATH && this.rng() < this.habits.carChance));
     this.running = !this.driving && run !== false; // 유저처럼 늘 달린다 (run:false 는 시험용)
     this.speed = this.driving ? CAR_SPEED : this.running ? PLAYER_RUN_SPEED : PLAYER_WALK_SPEED;
   }
@@ -468,11 +478,22 @@ export class Wanderer {
     return c && Math.hypot(c.x - target.x, c.z - target.z) <= TARGET_SNAP_M ? c : target;
   }
 
-  /** 정해 준 곳으로 걷기 (유저가 지도에서 찍은 것처럼). 길이 없으면 false */
-  walkTo(target, { why = 'goto', look = null, run = null, drive = null } = {}) {
+  /**
+   * 정해 준 곳으로 걷기 (유저가 지도에서 찍은 것처럼). 길이 없으면 false.
+   * offGrid: 목적지가 걷기 칸에서 TARGET_SNAP_M 보다 멀어도(공원 잔디 한가운데 · 광장 분수대 앞) 가장 가까운 걷기 칸까지 길로 가고
+   * 남은 길은 마른 땅(approachBits)으로 걷는다. 사람이 실제로 서 있는 자리처럼 걸어서 닿는 곳에만 쓴다.
+   */
+  walkTo(target, { why = 'goto', look = null, run = null, drive = null, offGrid = false } = {}) {
     // 걷기 칸 밖(집 문 앞 잔디 등)에 서 있으면 가장 가까운 걷기 칸에서 출발한다 (첫 걸음은 그 칸으로 곧장)
     const from = this.grid.canWalk(this.x, this.z) ? { x: this.x, z: this.z } : this.grid.nearest(this.x, this.z, 6) ?? { x: this.x, z: this.z };
-    let path = this.grid.route(from, this.walkableTarget(target));
+    const snapped = this.walkableTarget(target);
+    let path = this.grid.route(from, snapped);
+    if (!path && offGrid && snapped === target && Number.isFinite(target?.x) && Number.isFinite(target?.z)) {
+      const end = this.grid.nearest(target.x, target.z, OFF_GRID_END_R);
+      const road = end && this.grid.route(from, end);
+      const tail = road && this.grid.route(end, { x: target.x, z: target.z }, 40000, this.grid.approachBits);
+      if (road && tail) path = [...road, ...tail.slice(1)];
+    }
     if (path && !this.grid.canWalk(this.x, this.z)) {
       const approach = this.grid.route({ x: this.x, z: this.z }, from, 40000, this.grid.approachBits);
       path = approach ? [...approach, ...path.slice(1)] : null;

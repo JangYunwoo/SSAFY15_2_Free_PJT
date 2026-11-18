@@ -263,7 +263,7 @@ export class ConversationInteractions {
           if(distance>4.5){
             if(!approach || !w.path){
               const why=`interaction-board:${id}`,roadReached=w.arrived===why;
-              if(roadReached || !w.walkTo(target,{why,drive:false,run:true}) || w.length<=.05){
+              if(roadReached || !w.walkTo(target,{why,drive:false,run:true,offGrid:true}) || w.length<=.05){
                 if(!w.walkNear([target.x,target.z],24,{why,drive:false})){await finish('FAIL','PATH_FAILED');break;}
               }
               approach={x:target.x,z:target.z};
@@ -331,8 +331,9 @@ export class ConversationInteractions {
     const spot=standPoint(w,user,FOLLOW_GAP,fits);
     if(distance<=8 && w.walkPath([spot],why,{run}))return 'routed';
     // Far away (the first approach across the island): a real route to the spot beside the user.
-    const roadReached=!changed && w.arrived===why;
-    const routed=roadReached?false:w.walkTo(spot,{why,drive:false,run:true});
+    // The user may stand far from any walking cell (park lawn, plaza fountain): road to the nearest cell, then dry ground.
+    const roadReached=!changed && w.arrived===why,far={why,drive:false,run:true,offGrid:true};
+    const routed=roadReached?false:w.walkTo(spot,far) || w.walkTo(user,far);
     if(roadReached || !routed || (!w.path || w.length<=0.05)){
       if(!w.walkNear([spot.x,spot.z],24,{why,drive:false}) && !w.walkNear([user.x,user.z],24,{why,drive:false}))return 'failed';
     }
@@ -399,7 +400,7 @@ export class ConversationInteractions {
             if(changed || !w.path){
               const why=`interaction:${id}`;
               const roadReached=!changed && w.arrived===why;
-              const routed=roadReached?false:w.walkTo(target,{why,drive:false,run:true});
+              const routed=roadReached?false:w.walkTo(target,{why,drive:false,run:true,offGrid:true});
               // A snapped road target may yield two identical points. Finish on the existing dry-ground approach route.
               if(roadReached || !routed || ((!w.path || w.length<=0.05) && distance>radius)){
                 if(!w.walkNear([target.x,target.z],24,{why,drive:false})){await finish('FAIL','PATH_FAILED');break;}

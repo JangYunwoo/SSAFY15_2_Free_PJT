@@ -18,6 +18,13 @@ const barWidth = (v) => `${Math.max(4, Math.min(100, ((v - BAR_MIN) / (BAR_MAX -
 const sign = (d) => (d > 0 ? `+${d}` : d < 0 ? `−${-d}` : '±0');
 
 const realOf = (m) => m?.appearance?.realModel ?? null;
+// 매장 라인업이 많으면(200대+) 갈래 단추와 '더 보기'로 나눠 보여 준다
+const PAGE = 24;
+const CATS = ['all', 'korean', 'foreign', 'game', 'mine'];
+// 갈래: 라인업 차는 appearance.category · 슈퍼카처럼 갈래 없는 차는 외제차 · 기본 카트는 전체 · 내 차에만
+const catOf = (m) => m.appearance?.category ?? (m.starter ? null : 'foreign');
+const inCat = (c, m) => c === 'all' || (c === 'mine' ? !!m.owned : catOf(m) === c);
+const CAT_KEY = { all: 'shopModelCatAll', korean: 'shopModelCatKorean', foreign: 'shopModelCatForeign', game: 'shopModelCatGame', mine: 'shopModelCatMine' };
 // 능력치 · 거절 사유 · 모델 이름 (STAT_LABEL · PURCHASE_ERROR 는 한국어 표 — 고른 언어로)
 const STAT_KEY = { speed: 'shopModelStatSpeed', accel: 'shopModelStatAccel', brake: 'shopModelStatBrake', steer: 'shopModelStatSteer', offroad: 'shopModelStatOffroad', durability: 'shopModelStatDurability' };
 const statLabel = (k) => (STAT_KEY[k] ? i18n.t(STAT_KEY[k]) : STAT_LABEL[k]);
@@ -34,6 +41,8 @@ export default function VehicleModelShop({ engine, coins }) {
   const [note, setNote] = useState(null);       // { kind: 'success'|'error'|'warn', text }
   const [current, setCurrent] = useState(() => engine?.currentModelCode?.() ?? STARTER);
   const keys = useRef(new Map());               // 모델 코드 → 아직 결과를 모르는 구매 키 (재시도 때 같은 키)
+  const [cat, setCat] = useState('all');        // 매장 라인업 갈래: all · korean · foreign · game · mine(가진 차)
+  const [limit, setLimit] = useState(PAGE);     // 한 번에 보여 줄 카드 수 (차가 200대가 넘어서)
 
   const load = useCallback(async () => {
     try {
@@ -85,8 +94,10 @@ export default function VehicleModelShop({ engine, coins }) {
     } finally { setBusy(null); }
   }
 
-  const shown = [...models].sort((a, b) => a.sortOrder - b.sortOrder);
+  const sorted = [...models].sort((a, b) => a.sortOrder - b.sortOrder);
+  const filtered = sorted.filter((m) => inCat(cat, m)), shown = filtered.slice(0, limit);
   const peeked = shown.find((m) => m.modelCode === peek) ?? shown[0];
+  const pickCat = (c) => { setCat(c); setLimit(PAGE); setPeek(null); };
 
   return (
     <div className="vc vm-shop">
@@ -108,6 +119,12 @@ export default function VehicleModelShop({ engine, coins }) {
 
       <p className="vc-cap">{t('shopModelCap')}</p>
       {peeked && <ChassisPreview bodyClass={peeked.bodyClass} grade={peeked.grade.code} realModel={realOf(peeked)} />}
+
+      {sorted.length > PAGE && (
+        <div className="vc-row vm-cats" role="tablist">
+          {CATS.map((c) => <button key={c} type="button" role="tab" aria-selected={cat === c} className={`btn${cat === c ? ' green' : ''}`} onClick={() => pickCat(c)}>{t(CAT_KEY[c])} <small>{sorted.filter((m) => inCat(c, m)).length}</small></button>)}
+        </div>
+      )}
 
       <div className="vm-grid">
         {shown.map((m) => {
@@ -145,6 +162,7 @@ export default function VehicleModelShop({ engine, coins }) {
           );
         })}
       </div>
+      {filtered.length > shown.length && <button type="button" className="btn vm-more" onClick={() => setLimit((n) => n + PAGE)}>{t('shopModelMore', { count: filtered.length - shown.length })}</button>}
     </div>
   );
 }

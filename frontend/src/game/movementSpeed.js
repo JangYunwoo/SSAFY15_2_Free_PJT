@@ -6,7 +6,6 @@ import MOVE from '../../../shared/island-movement.json' with { type: 'json' };
 export const TRAVEL_WALK_SPEED = MOVE.travelWalkSpeed * WORLD_SCALE; // 택시 요금·NPC의 기존 이동 기준
 export const WALK_SPEED = MOVE.walkSpeed * WORLD_SCALE;
 export const TRAVEL_SCALE = WORLD_SCALE; // 차 물리값(서버 템플릿)은 그대로 두고 움직일 때만 곱함
-export const ADMIN_SPRINT_MULTIPLIER = MOVE.adminSprintMultiplier;
 export const SPRINT_MULTIPLIER = MOVE.sprintMultiplier;
 export const QA_FAST_MOVEMENT_MULTIPLIER = MOVE.qaFastMultiplier;
 export const QA_FAST_MOVEMENT_PLAYER_IDS = new Set(MOVE.qaFastPlayerIds);
@@ -24,10 +23,6 @@ export function isShiftHeld(keys) {
   return keys.has('ShiftLeft') || keys.has('ShiftRight');
 }
 
-export function adminSprint(keys, role) {
-  return role === 'ADMIN' && isShiftHeld(keys);
-}
-
 export function qaFastMovement(playerId) {
   return QA_FAST_MOVEMENT_PLAYER_IDS.has(playerId);
 }
@@ -36,14 +31,13 @@ export function automaticWalkSpeed(playerId) {
   return WALK_SPEED * (qaFastMovement(playerId) ? QA_FAST_MOVEMENT_MULTIPLIER : 1);
 }
 
-export function walkSpeed(keys, role, playerId) {
+// role 인자는 기존 호출 호환용이다. 이제 역할에 따른 이동 속도 차이는 없다.
+export function walkSpeed(keys, _role, playerId) {
   return WALK_SPEED * (qaFastMovement(playerId) && isShiftHeld(keys)
     ? QA_FAST_MOVEMENT_MULTIPLIER
-    : adminSprint(keys, role)
-      ? ADMIN_SPRINT_MULTIPLIER
-      : isShiftHeld(keys)
-        ? SPRINT_MULTIPLIER
-        : 1);
+    : isShiftHeld(keys)
+      ? SPRINT_MULTIPLIER
+      : 1);
 }
 
 // 노면 배율: 차도 1 · 광장 physics.plaza(없으면 1) · 비포장 physics.offroad. surface 가 없으면 예전 road 불리언으로 판정

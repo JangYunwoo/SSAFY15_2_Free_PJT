@@ -54,13 +54,18 @@ class VehicleModelApiTest {
     }
 
     @Test
-    @DisplayName("손님은 두 대만 본다: 기본 카트(무료 · 보유) + 슈퍼카(등급 값). physics · 능력치는 서버 계산, 은퇴 모델은 안 보임")
+    @DisplayName("손님은 기본 카트(무료 · 보유) + 슈퍼카 + 매장 라인업 200대를 본다. physics · 능력치는 서버 계산, 은퇴 모델은 안 보임")
     void 손님_목록() {
         fx();
         Res res = api.send("GET", "/api/v1/vehicle-models", null, null);
         assertThat(res.status()).isEqualTo(200);
-        assertThat(res.list("models")).hasSize(2);
+        assertThat(res.list("models")).hasSize(202);
         assertThat(((Map<?, ?>) model(res, "super-italia").get("appearance")).get("realModel")).isEqualTo("italia");
+        // 매장 라인업: 모델 코드 = 프런트 모양 열쇠(realModel) · 모두 고급 4800냥 (첫 차 값은 그대로)
+        Map<String, Object> pickup = model(res, "us-pickup-ranch");
+        assertThat(((Map<?, ?>) pickup.get("appearance")).get("realModel")).isEqualTo("us-pickup-ranch");
+        assertThat(((Map<?, ?>) pickup.get("appearance")).get("category")).isEqualTo("foreign");
+        assertThat(pickup.get("price")).isEqualTo(4800);
         assertThat(res.body().get("member")).isEqualTo(false);
         assertThat(res.body().get("dailyRoutineCoins")).isEqualTo(640);
         assertThat(count("SELECT count(*) FROM vehicle_models WHERE status IN ('ACTIVE', 'HIDDEN') AND grade_code = 'RARE'"))

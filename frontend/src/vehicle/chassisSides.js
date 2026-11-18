@@ -13,7 +13,7 @@
 // ============================================================
 import { MANIFEST } from './customization.js';
 import { CHASSIS, CHASSIS_PARTS, CHASSIS_CLASSES } from '../game/vehicleChassis.js';
-import { CLASS_DEFAULT, REAL_CAR_MODELS, realCarModel, realModelKey } from '../game/realCars.js';
+import { ALL_REAL_MODELS, CLASS_DEFAULT, realCarModel, realModelKey } from '../game/realCars.js';
 import { sha256Hex } from './png.js';
 
 const W = MANIFEST.logicalSize.width, H = MANIFEST.logicalSize.height;
@@ -281,7 +281,7 @@ export async function chassisSidesDocument() {
  */
 export async function chassisSidesDocumentV2() {
   const v1 = await chassisSidesDocument(), models = {};
-  for (const [key, { bodyClass }] of Object.entries(REAL_CAR_MODELS)) {
+  for (const [key, { bodyClass }] of Object.entries(ALL_REAL_MODELS)) {
     if (!realCarModel(key)) throw new Error(`${key} 모델을 먼저 받아 두세요 (registerRealCar)`);
     const regions = modelSideRegions(key);
     models[key] = { bodyClass, templateCode: modelTemplateCode(bodyClass, key), regions, rawRgbaSha256: await maskHashes(rasterizeRegions(regions)) };

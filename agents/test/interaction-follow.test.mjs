@@ -2,7 +2,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
-import {WalkGrid,Wanderer} from '../walk.mjs';
+import {WalkGrid,Wanderer,TARGET_SNAP_M} from '../walk.mjs';
 import {Life} from '../life.mjs';
 import {ConversationInteractions,FollowTrail,standPoint,FOLLOW_GAP,FOLLOW_STOP_MIN,FOLLOW_STOP_MAX,HOME_REJOIN_WAIT_MS} from '../interaction.mjs';
 const grid=WalkGrid.load(fileURLToPath(new URL('../data/walkgrid.json',import.meta.url)));
@@ -116,6 +116,54 @@ test('outside: a user who walks onto the standing companion gets room (one step 
   await f.run();
   const end=f.samples.filter(s=>s.t>6500);
   for(const s of end)assert.ok(s.d>=FOLLOW_STOP_MIN-.05,`stepped aside (${s.d.toFixed(2)} m)`);
+});
+
+// ---- 운영 2026-11-16: 공원 잔디 · 광장 분수대 앞(걷기 칸에서 24m 넘게 떨어진 마른 땅)에서 부르면 0초 만에 PATH_FAILED
+const cellAt=i=>({x:(i%grid.nx)-grid.hx+.5,z:Math.floor(i/grid.nx)-grid.hz+.5});
+const dry=i=>(grid.approachBits[i>>3]&(1<<(i&7)))!==0;
+/** A dry-ground point (not a walking cell) farther than TARGET_SNAP_M from every walking cell, reachable on dry ground from the nearest one. */
+function farLawn(){
+  for(let i=0;i<grid.nx*grid.nz;i+=7){
+    if(grid.okIndex(i) || !dry(i))continue;
+    const p=cellAt(i),n=grid.nearest(p.x,p.z,64);
+    if(Math.hypot(n.x-p.x,n.z-p.z)<TARGET_SNAP_M+6)continue;
+    if(grid.route(n,p,40000,grid.approachBits))return p;
+  }
+  throw new Error('no far lawn');
+}
+/** Water (neither walking nor dry ground) farther than TARGET_SNAP_M from every walking cell. */
+function farWater(){
+  for(let i=0;i<grid.nx*grid.nz;i+=7){
+    if(grid.okIndex(i) || dry(i))continue;
+    const p=cellAt(i),n=grid.nearest(p.x,p.z,64);
+    if(Math.hypot(n.x-p.x,n.z-p.z)>=TARGET_SNAP_M+6)return p;
+  }
+  throw new Error('no far water');
+}
+/** A walking cell 60~200 m from p with a road route to the walking cell nearest p (the resident's usual place). */
+function farStart(p){
+  const n=grid.nearest(p.x,p.z,64);
+  for(const i of grid.cellList){const s=cellAt(i),d=Math.hypot(s.x-p.x,s.z-p.z);if(d>=60 && d<=200 && grid.route(s,n))return s;}
+  throw new Error('no far start');
+}
+
+test('walkTo offGrid reaches a lawn far from every walking cell: road to the nearest cell, then dry ground (water still fails)',()=>{
+  const lawn=farLawn(),w=new Wanderer(grid,card,{rng:()=>.5}),start=farStart(lawn);w.x=start.x;w.z=start.z;
+  assert.equal(w.walkTo(lawn,{why:'lawn',drive:false}),false,'a plain walk has no route there (the old failure)');
+  assert.equal(w.walkTo(lawn,{why:'lawn',drive:false,offGrid:true}),true);
+  const end=w.path.at(-1);assert.ok(Math.hypot(end.x-lawn.x,end.z-lawn.z)<.01,'ends on the lawn itself');
+  for(let k=1;k<w.path.length;k++)assert.ok(grid.clear(w.path[k-1],w.path[k],grid.approachBits),'never crosses water');
+  const water=farWater(),v=new Wanderer(grid,card,{rng:()=>.5});v.x=start.x;v.z=start.z;
+  assert.equal(v.walkTo(water,{why:'water',drive:false,offGrid:true}),false,'water is never a destination');
+  assert.equal(v.path,null);
+});
+
+test('a call from a lawn far from every walking cell brings the resident across the island to 1~2 cells away (no PATH_FAILED)',async()=>{
+  const lawn=farLawn(),f=walkTogether(farStart(lawn),()=>lawn,{until:150_000});
+  await f.run();
+  assert.equal(f.state.status,'CANCELLED',`ended ${f.state.status} ${f.state.reason??''}`);
+  const end=f.samples.at(-1);
+  assert.ok(end.d>=FOLLOW_STOP_MIN-.05 && end.d<=FOLLOW_STOP_MAX+.3,`stands beside the user (${end.d.toFixed(2)} m)`);
 });
 
 // ---- 15 · 16: home
