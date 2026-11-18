@@ -21,9 +21,7 @@ test('battle entry saves the island position before navigating to the isolated p
 
 test('normal island battle entry uses the isolated page while companion play stays inline', () => {
   const engine = source('../src/game/engine.js');
-  // 동행 주민이 없으면 예전처럼 전용 페이지 · 시연 동행이 있으면 섬 안 같이 배틀 (battleWithCompanion 이 false 면 전용 페이지)
-  assert.match(engine, /if \(it\.game === 'battleroyale'\) \{ if \(!battleWithCompanion\(\)\) openBattlePage\(\); return; \}/);
-  assert.match(engine, /function battleWithCompanion\(\) \{\s*const c = companion\.current\(\);\s*if \(!c \|\| mode !== 'world'\) return false;/);
+  assert.match(engine, /if \(it\.game === 'battleroyale'\) \{ openBattlePage\(\); return; \}/);
   assert.match(engine, /if \(game === 'battle'\)[\s\S]*?mini = getGame\('battleroyale'\)/);
 });
 

@@ -8,7 +8,7 @@ export function soccerPlayerReadiness(player) {
 }
 
 export function soccerReadiness(room) {
-  const players = [...(room.players || []), ...(room.companions || [])];
+  const players = room.players || [];
   const ready = players.filter(p => p.connected && p.ready).length;
   const canStart = players.length >= 2 && ready === players.length;
   return { ready, total: players.length, canStart,

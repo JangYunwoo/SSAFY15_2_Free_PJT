@@ -19,7 +19,4 @@ export const racingRoomApi = {
   join: (id, car) => call('POST', `/racing/rooms/${encodeURIComponent(id)}/join`, car, null, 8000),
   joinByCode: (code, car) => call('POST', '/racing/rooms/join', { ...car, code }, null, 8000),
   leave: (id) => call('POST', `/racing/rooms/${encodeURIComponent(id)}/leave`, null, null, 8000),
-  // 대기실 AI 주민 부르기 (방장): 후보 { items: [{ playerId, name, distance, state, reason, withMe }] } · 고른 주민 앉히기 → 방 보기
-  agents: (id) => call('GET', `/racing/rooms/${encodeURIComponent(id)}/agents`, null, null, 8000),
-  inviteAgents: (id, agents) => call('POST', `/racing/rooms/${encodeURIComponent(id)}/agents`, { agents }, null, 8000),
 };

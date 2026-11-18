@@ -219,20 +219,6 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
     static final Duration PLAY_GAP = Duration.ofSeconds(4);
     /** 동행이 이어진다고 보는 시간 (npcWalker.js: 걷기 · 머묾 최대 3분 + 돌아오기 · 차 5분 · 따라가기 60초) */
     static final Duration WALK_FOR = Duration.ofMinutes(5), FOLLOW_FOR = Duration.ofSeconds(70);
-    /** 발표 시연: 말을 건 주민은 끝인사([그래, 가 봐]) · 섬을 떠남 전까지 따라온다 — 시간으로는 사실상 끝나지 않음 */
-    static final Duration DEMO_FOLLOW_FOR = Duration.ofHours(12);
-    private com.ssafy.seoulisland.demo.CompanionDemo demo = com.ssafy.seoulisland.demo.CompanionDemo.of(false);
-
-    @Autowired(required = false)
-    void demo(com.ssafy.seoulisland.demo.CompanionDemo value) {
-        if (value != null) {
-            demo = value;
-        }
-    }
-
-    Duration followFor() {
-        return demo.enabled() ? DEMO_FOLLOW_FOR : FOLLOW_FOR;
-    }
     /** 같이 걷던 일행으로 보는 거리 (세션을 열 때 owner 옆 이 안에 있던 회원, npcWalker STAY_NEAR 와 같음) */
     static final double PARTY_RADIUS = 6;
     /** 세션이 끝난 까닭 (설계 10-4): back [그래, 가 봐] · timeout 행동 시간이 다 됨 · left owner 가 섬을 나감 */
@@ -1582,9 +1568,6 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
 
     private HoldReply hold(PlayerPrincipal me, String npcCode, NpcState.Snapshot st) {
         Instant now = clock.instant();
-        if (demo.enabled() && demoFollow(me.playerId(), npcCode, now)) {
-            return new HoldReply(false, 0); // 시연: 말을 걸면 바로 따라오기 시작 (멈추지 않음)
-        }
         if (companions.walking(npcCode, now) != null || companions.joined(npcCode, me.playerId(), now) != null) {
             return new HoldReply(false, 0); // 같이 다니는 중인 주민은 누가 말을 걸어도 멈추지 않는다 (5-5 · S6: 모든 화면에서 owner 와 같이 걷는 중)
         }
@@ -1593,40 +1576,6 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             announceHold(me, npcCode, r.until(), st);
         }
         return new HoldReply(r.held(), r.until() == null ? 0 : r.until().toEpochMilli());
-    }
-
-    /**
-     * 시연: 대화창을 열면 따로 [따라와] 를 누르지 않아도 동행을 연다 (친밀도 · 기분 · 잠 · 확률로 거절하지 않음).
-     * 이미 나와 같이 다니면 그대로 · 다른 사람과 섬을 걷는 중이면 열지 않음 (그 사람 동행을 빼앗지 않는다).
-     * 알림은 [따라와] 버튼과 같은 companionMsg 라 화면 쪽은 바뀌는 것이 없다. true = 나와 같이 다니는 중.
-     */
-    boolean demoFollow(UUID player, String npcCode, Instant now) {
-        if (companions.joined(npcCode, player, now) != null) {
-            return true;
-        }
-        String resident = stage.residentIdOf(player);
-        if (resident == null || companions.walking(npcCode, now) != null || companions.count(npcCode, now) >= NpcCompanions.CAP) {
-            return false;
-        }
-        long n = seq.incrementAndGet();
-        NpcCompanions.Session opened = companions.open(npcCode, player, Set.of(), NpcAction.FOLLOW, "", now, now.plus(DEMO_FOLLOW_FOR),
-                resident, resident, n);
-        if (opened == null) {
-            return false;
-        }
-        NpcHolds.Result released = holds.release(npcCode, player, now);
-        if (released.changed()) {
-            Map<String, Object> msg = new LinkedHashMap<>();
-            msg.put("t", "npc");
-            msg.put("code", npcCode);
-            msg.put("hold", released.until() == null ? 0 : released.until().toEpochMilli());
-            msg.put("by", resident);
-            stage.announce(msg);
-        }
-        together(player, npcCode);
-        stage.announce(companionMsg(opened, false));
-        scene.record(npcCode, NpcAction.FOLLOW.walk, "", now, player);
-        return true;
     }
 
     /** 계획표를 줄 수 있는 날짜 폭 (오늘 ± 이만큼) */
@@ -1850,8 +1799,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
         NpcPeople.Refuse refused = null;
         if (action.together) {
             java.util.Optional<NpcPeople.Refuse> rule;
-            boolean demoFollow = demo.enabled() && action == NpcAction.FOLLOW;
-            if (capacity(npcCode) <= 0 && !demoFollow) {
+            if (capacity(npcCode) <= 0) {
                 refuse = "refuse.resting";
             } else if (action == NpcAction.PLAY ? !NpcIntent.GAMES.containsKey(game)
                     : action != NpcAction.FOLLOW && !NpcPersonas.PLACES.containsKey(place)) {
@@ -1861,7 +1809,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             } else if (companions.count(npcCode, now) >= NpcCompanions.CAP
                     || (action != NpcAction.PLAY && companions.walking(npcCode, now) != null)) {
                 refuse = "refuse.busy"; // 동시 동행 상한 (설계 10-4) · 섬을 걷는 동행은 한 사람만 (S6: 모두가 같은 주민을 봄)
-            } else if (!demoFollow && (rule = state.refuse(st, me.playerId(), action, action == NpcAction.PLAY ? game : place,
+            } else if ((rule = state.refuse(st, me.playerId(), action, action == NpcAction.PLAY ? game : place,
                     firstTogether(me.playerId(), npcCode) || streak(me.playerId(), npcCode, now))).isPresent()) {
                 // 첫 같이 하기 · 확률 거절 두 번 뒤엔 확률 거절을 건너뜀 (잠 · 물가 같은 사실 조건은 그대로, 설계 14-2 9단계)
                 refused = rule.get();
@@ -1895,7 +1843,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             String from = followId != null ? followId : stage.residentIdOf(me.playerId());
             Set<UUID> party = play ? Set.of() : stage.companionsOf(me.playerId(), PARTY_RADIUS);
             opened = companions.open(npcCode, me.playerId(), party, action, play ? game : place, now,
-                    now.plus(play ? PLAY_FOR : action == NpcAction.FOLLOW ? followFor() : WALK_FOR), from, followId, n);
+                    now.plus(play ? PLAY_FOR : action == NpcAction.FOLLOW ? FOLLOW_FOR : WALK_FOR), from, followId, n);
             if (opened == null) {
                 refuse = "refuse.busy"; // 동시에 눌러 상한이 막 참
             }
@@ -2395,7 +2343,7 @@ public class NpcChatService implements com.ssafy.seoulisland.island.IslandListen
             long n = seq.incrementAndGet();
             String follow = p.action() == NpcAction.FOLLOW ? resident : null;
             NpcCompanions.Session opened = companions.open(p.npc(), p.player(), Set.of(), p.action(), p.place(), now,
-                    now.plus(p.action() == NpcAction.FOLLOW ? followFor() : WALK_FOR), resident, follow, n);
+                    now.plus(p.action() == NpcAction.FOLLOW ? FOLLOW_FOR : WALK_FOR), resident, follow, n);
             if (opened == null) {
                 continue; // 동시 동행 상한 → 기다림
             }

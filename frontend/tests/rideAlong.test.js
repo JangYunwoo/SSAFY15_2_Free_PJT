@@ -389,22 +389,3 @@ test('친구가 아니어도 대화 중인 AI 주민이 나를 태우러 온 차
   assert.equal(conversationRideIds({ ...talking, interaction: { mode: 'ride_agent_driver', state: 'DONE' } }), null, '끝난 동승은 아님');
   assert.equal(friendCarNear([driving('other', '남', 1, 0)], me, new Set(), conversationRideIds(talking)), null, '다른 사람 차는 그대로 친구만');
 });
-
-test('시연: "같이 타자" 라고 한 동행 주민의 요청은 묻지 않고 태움 · 다른 사람 · 운전 바꾸기 요청은 예전처럼 카드', () => {
-  const sent = [];
-  let companionAsked = true;
-  const ride = new RideAlong({ net: { send: (m) => sent.push(m) }, autoAccept: (m) => companionAsked && m.from === 'agent1' });
-  const nameOf = (id) => ({ agent1: '몽실', r1: '영희' }[id]);
-  ride.setDriving(true);
-  ride.receive({ t: 'ride.req', req: 'q1', from: 'agent1', name: '몽실', ttl: 15 }, 'me', nameOf);
-  assert.deepEqual(sent.at(-1), { t: 'ride.answer', req: 'q1', ok: true });
-  assert.equal(ride.req, null, 'no card for an auto-accepted request');
-  ride.receive({ t: 'ride.req', req: 'q2', from: 'r1', name: '영희', ttl: 15 }, 'me', nameOf);
-  assert.equal(ride.req?.req, 'q2', "someone else's request is still asked");
-  ride.req = null;
-  ride.receive({ t: 'ride.req', req: 'q3', from: 'agent1', name: '몽실', ttl: 15, kind: 'swap' }, 'me', nameOf);
-  assert.equal(ride.req?.kind, 'swap', 'a swap request is never auto-accepted');
-  ride.req = null; companionAsked = false;
-  ride.receive({ t: 'ride.req', req: 'q4', from: 'agent1', name: '몽실', ttl: 15 }, 'me', nameOf);
-  assert.equal(ride.req?.req, 'q4', 'without the ride request it is asked as before');
-});

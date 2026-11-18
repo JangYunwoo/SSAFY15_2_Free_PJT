@@ -18,8 +18,6 @@ import com.ssafy.seoulisland.support.*;
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties={"app.agents.conversation.relay-enabled=true","app.npc.mode=direct","app.agents.conversation.reply-delay-min-ms=0","app.agents.conversation.reply-delay-max-ms=0"})
 @ActiveProfiles("test")
-// Existing memory/relay contract also remains supported when presentation dialogue is switched off.
-@org.springframework.test.context.TestPropertySource(properties="app.agents.demo-dialogue.enabled=false")
 @ContextConfiguration(initializers={PostgresInitializer.class,S3MockInitializer.class})
 class AgentConversationApiTest {
     @Value("${local.server.port}") int port;

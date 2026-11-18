@@ -19,18 +19,6 @@ class AgentGameSkillTest {
     }
 
     @Test
-    @DisplayName("시연: 모든 에이전트가 같은 중간 실력 (DB 실력 기록을 읽지도 지우지도 않음) · 끄면 각자 실력")
-    void 시연중간실력() {
-        org.springframework.jdbc.core.simple.JdbcClient db = org.mockito.Mockito.mock(org.springframework.jdbc.core.simple.JdbcClient.class);
-        AgentGameSkill skills = new AgentGameSkill(db, tools.jackson.databind.json.JsonMapper.builder().build());
-        skills.demo(com.ssafy.seoulisland.demo.CompanionDemo.of(true));
-        Map<String, Object> a = skills.battleProfile(UUID.randomUUID()), b = skills.battleProfile(UUID.randomUUID());
-        assertThat(a).isEqualTo(b).containsEntry("tier", "intermediate").containsEntry("level", 0.5);
-        assertThat(a).containsAllEntriesOf(AgentGameSkill.battleParams(0.5));
-        org.mockito.Mockito.verifyNoInteractions(db);
-    }
-
-    @Test
     @DisplayName("구간은 id 로 고정 · 초급 40% · 중급 40% · 고급 20% 쯤 섞인다")
     void 구간() {
         Map<String, Integer> count = new HashMap<>();

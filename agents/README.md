@@ -2,8 +2,6 @@
 
 설계: [docs/designs/ai-agent-users.md](../docs/designs/ai-agent-users.md)
 
-발표용 준비 대화: [9개 질문 분류·이름 호출·친구 대화·빈도·설정·롤백](../docs/agents/template-dialogue-demo.md).
-
 공통 호출·집중 대화: [연결 설정·의도 계약·검증 범위](../docs/agents/common-conversation.md). 캐릭터 더블클릭/이름 호출로 여는 공개 대화다. 같은 공간에서는 거리와 관계없이 호출하며, 기존 실행기가 안전한 작업 경계에서 사용자에게 접근하고 끝인사까지 대기한다. 실외 동행·차량 동승·권한 있는 집 방문도 기본 OFF인 `app.agents.conversation.interactions-enabled`를 명시적으로 켜야 실행한다. 운영 활성화에는 `APP_AGENTS_CONVERSATION_INTERACTIONS_ENABLED=true`를 설정한다. 차량·집 정리를 확인하지 못하면 생활 복귀를 보류한다. 물고기 답변은 AI UUID의 현재 OWNED 원장을 쓰며 공동 게임·새 구매는 연결하지 않는다.
 
 화면 없는 브라우저다. `cards/` 의 카드(에이전트 설정표)마다 보통 유저처럼 로그인해서 섬에 들어간다.

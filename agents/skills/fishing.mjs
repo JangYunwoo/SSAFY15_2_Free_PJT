@@ -12,9 +12,6 @@ const AVG_PRICE = 80;
 const rand = (ctx, a, b) => a + (b - a) * ctx.rng();
 
 /** Same appearance-only wire contract as the player client; never send inventory/reward data. */
-/** 낚시 기다림 중 부름 확인 간격 (ms) */
-export const CALL_CHECK_MS = 250;
-
 export function fishingMessage(ctx) {
   return { t: 'fishing', phase: ctx.phase,
     ...(ctx.phase === 'caught' && ctx.catchLook ? { fish: ctx.catchLook } : {}) };
@@ -33,7 +30,6 @@ export function fishTargetOf(fishSpots, r) {
 
 /** 자리 예약 (서버가 안 되면 예전처럼 가까운 물가 중 하나). 모두 차면 NOT_AVAILABLE → 스케줄러가 다른 일로 */
 async function reserveFishing(ctx, exclude = []) {
-  if (ctx.fixedFishSpot) return { ...ctx.fixedFishSpot }; // 시연 고정 낚시 주민: 늘 같은 자리 (예약 없음)
   if (!ctx.reserveSpot) return ctx.pickFishSpot();
   const r = await ctx.reserveSpot('fishing', { exclude });
   if (r?.reserved) return fishTargetOf(ctx.grid?.fishSpots ?? ctx.wander?.grid?.fishSpots, r);
@@ -100,14 +96,8 @@ export const fishingSkill = Object.freeze({
     const ensure = () => {
       if (ctx.stopped || (run.generation != null && run.generation !== ctx.fishingGeneration) || w.driving || ctx.isPassenger?.() || w.carrier?.())
         throw new SkillError('PRECONDITION_FAILED', '탑승 또는 취소로 낚시 중단');
-      // 누가 불렀으면(대화 · 동행 · 63빌딩 초대) 던지기 도중이라도 바로 낚시를 거두고 간다 (입질 · 끌어올리기를 기다리지 않음)
-      if (ctx.calledAway?.()) throw new SkillError('PREEMPTED', '부름을 받아 낚시 중단');
     };
-    // 기다리는 동안에도 부름을 0.25초마다 확인한다 (입질까지 최대 10초를 다 기다리지 않게)
-    const pause = async (ms) => {
-      ensure();
-      for (let left = ms; left > 0; left -= CALL_CHECK_MS) { await ctx.sleep(Math.min(CALL_CHECK_MS, left)); ensure(); }
-    };
+    const pause = async (ms) => { ensure(); await ctx.sleep(ms); ensure(); };
     ensure();
     ctx.catchLook = null;
     run.k++;

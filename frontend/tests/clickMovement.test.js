@@ -24,31 +24,44 @@ test('이동 원은 언덕 높이와 휘어진 지면 셰이더를 따르고 배
   }finally{marker.geometry.dispose();marker.material.dispose();}
 });
 
-test('world taps cannot steer a boat or start following a resident, while dialogue still works', () => {
+test('world taps cannot steer a boat, while dialogue and on-foot resident selection still work', () => {
   const source = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
   const start = source.indexOf('  const onUp = (e) =>');
-  const calls = [], timers = new Map();
+  const calls = [], follows = [], timers = new Map();
   const context = {
-    mode: 'world', drag: { on: true, sx: 5, sy: 6, t: 0 }, dialog: null, keys: new Set(),
+    mode: 'world', drag: { on: true, sx: 5, sy: 6, t: 0 }, dialog: null,
+    followClickTimer: null, keys: new Set(),
     setTimeout: fn => { timers.set(1, fn); return 1; }, clearTimeout: id => timers.delete(id),
     taxi: { riding: false }, seaFishing: { active: false }, performance: { now: () => 20 },
     ui: { get: () => ({}) }, firstTutorialBlocksPointer: () => false, cancelCanvasDrag() {},
     sailToPointer: (x, y) => calls.push([x, y]), interact: () => calls.push('dialog'),
+    followAtPointer: (x, y) => follows.push([x, y]), // 관리자 따라가기: 걷지 않고 누른 주민만 고름 (adminFollow.js)
   };
   const onUp = runInNewContext(source.slice(start, source.indexOf('  const onCtx', start)) + '\nonUp;', context);
   const click = { type: 'pointerup', clientX: 5, clientY: 6 };
   onUp(click);
   assert.deepEqual(calls, []);
-  assert.equal(timers.size, 0); // 시연: 주민을 눌러도 따라가기를 시작하지 않는다 (더블클릭은 AI 주민 동행만)
+  assert.deepEqual(follows, []); // A single click waits for a possible double click.
+  timers.get(1)(); timers.clear();
+  assert.deepEqual(follows, [[5, 6]]);
+  onUp(click);
+  context.clearTimeout(context.followClickTimer); // dblclick cancels the single-click follow.
+  assert.equal(timers.size, 0);
+  onUp(click);
+  context.ui.get = () => ({ agentConversation: {} });
+  timers.get(1)(); timers.clear();
+  assert.deepEqual(follows, [[5, 6]]); // Opening the conversation never starts following.
+  context.ui.get = () => ({});
   context.taxi.riding = true;
   onUp({ ...click, clientX: 25 });
+  assert.deepEqual(calls, []);
   for (const pointerType of ['mouse', 'touch', 'pen']) onUp({ ...click, pointerType });
   assert.deepEqual(calls, []);
-  assert.equal(timers.size, 0);
+  assert.deepEqual(follows, [[5, 6]]);
   context.dialog = {};
   onUp(click);
   assert.deepEqual(calls, ['dialog']);
-  assert.doesNotMatch(source, /followAtPointer|followClickTimer/);
+  assert.deepEqual(follows, [[5, 6]]);
   assert.doesNotMatch(source, /sailToPointer|createClickMovementMarker|placeClickMovementMarker/);
   assert.doesNotMatch(source, /물 위 (?:클릭|탭) 자동 운항/);
   assert.match(source, /W\/S 가속·브레이크\/후진/);

@@ -43,14 +43,6 @@ public class RacingXpService {
         this.db = db;
     }
 
-    /** 시연 (app.racing.demo-unlock): 레벨 · 랭크와 상관없이 모든 클래스(F1 포함)를 탈 수 있다. */
-    private boolean demoUnlock;
-
-    @org.springframework.beans.factory.annotation.Value("${app.racing.demo-unlock:false}")
-    void setDemoUnlock(boolean on) {
-        this.demoUnlock = on;
-    }
-
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     void gameXpService(GameXpService gameXp) {
         this.gameXp = gameXp;
@@ -185,7 +177,6 @@ public class RacingXpService {
     }
 
     private List<String> unlockedTiers(UUID playerId, int xp) {
-        if (demoUnlock) return List.copyOf(RacingLeagueData.TIERS);
         String peak = db.sql("SELECT peak_tier FROM racing_profiles WHERE player_id=?").param(playerId).query(String.class).optional().orElse("silver");
         // F1 을 받은 적 있음: 보상함 차 보상(승급 · 운영자 admin:f1) · 섬 차고 F1 차량 · 운영자 성능 모델 지급(operator-vehicle:racing-f1)
         String f1 = VehicleModelService.REWARD_F1;

@@ -13,7 +13,7 @@ export function slowReason(life) {
 
 /** A real room socket runs only inside Life's existing body task. No coordinate or score writes. */
 export class StairsRelayResident {
-  constructor({ api, fencingToken, active, socket, log = () => {}, speed = 1 }) { Object.assign(this, { api, fencingToken, active, socket, log, speed }); this.blocked = true; this.initialized = false; }
+  constructor({ api, fencingToken, active, socket, log = () => {} }) { Object.assign(this, { api, fencingToken, active, socket, log }); this.blocked = true; this.initialized = false; }
   async request(method, path, body) {
     try { return await this.api(method, path, body); } catch { return null; }
   }
@@ -88,7 +88,7 @@ export class StairsRelayResident {
   async perform(life, id, invitation = {}) {
     if (!UUID.test(id ?? '') || !this.active()) return { ok: false, failure: 'STALE_LEASE', count: 0 };
     this.running = true; this.blocked = true;
-    const fence = this.fencingToken(), input = new StairsInput({ now: life.now, speed: this.speed });
+    const fence = this.fencingToken(), input = new StairsInput({ now: life.now });
     let ws, socketPath, snapshot, wireError, lastState = life.now(), reconnectAt = 0, result = { ok: false, failure: 'NETWORK', count: 0 };
     const connect = () => {
       const current = this.socket(id, fence, socketPath); ws = current;

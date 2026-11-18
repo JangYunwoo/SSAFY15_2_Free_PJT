@@ -40,7 +40,7 @@ export class SoccerMultiplayerGame extends SoccerGame {
   async roomAction(work) { if (this.busy) return;const epoch = this.epoch;this.busy = true;this.error = '';this.paintLobby();try { await work(); } catch (e) { if (epoch === this.epoch) this.error = e.message; } finally { if (epoch === this.epoch) { this.busy = false;if (this.state === 'lobby') this.paintLobby(); } } }
   paintLobby() {
     if (this.state !== 'lobby') return;
-    const room = this.snapshot, signature = JSON.stringify([room?.id, room?.players, room?.companions, room?.host, this.status, this.busy, this.error, this.items]);if (signature === this.signature) return;this.signature = signature;
+    const room = this.snapshot, signature = JSON.stringify([room?.id, room?.players, room?.host, this.status, this.busy, this.error, this.items]);if (signature === this.signature) return;this.signature = signature;
     const panel = node('section', '', 'panel game-intro soccer-lobby');panel.setAttribute('aria-label', i18n.t('miniSoccerMultiLobbyAria'));panel.dataset.room = String(!!room);panel.append(node('h2', room?.name || i18n.t('miniSoccerMultiDefaultRoom')), node('p', i18n.t('miniSoccerMultiIntro1')), node('p', i18n.t('miniSoccerMultiIntro2')));
     if (room) {
       const me = room.players.find(p => p.id === room.you), teams = node('div', '', 'soccer-lobby-teams');
@@ -49,11 +49,11 @@ export class SoccerMultiplayerGame extends SoccerGame {
       summary.append(node('strong', i18n.t('miniSoccerMultiReadySummary', { ready: readiness.ready, total: readiness.total })), node('span', readiness.hint)); panel.append(summary);
       for (const team of ['B', 'R']) {
         const col = node('div', '', `soccer-team ${team}`);col.append(node('h3', `${TEAM(team)} ${team === 'B' ? '→' : '←'}`));
-        const members = [...room.players, ...(room.companions || [])].filter(p => p.team === team);
+        const members = room.players.filter(p => p.team === team);
         for (const p of members) {
           const state = soccerPlayerReadiness(p), row = node('div', '', 'soccer-player-card'), info = node('div');
           row.dataset.ready = state.state;
-          info.append(node('strong', (p.id === room.host ? '♛ ' : '') + p.name + (p.id === room.you ? i18n.t('miniSoccerMultiMe') : '')));if (!p.companion) info.append(node('small', ROLE(p.slot.split('-')[1])));
+          info.append(node('strong', (p.id === room.host ? '♛ ' : '') + p.name + (p.id === room.you ? i18n.t('miniSoccerMultiMe') : '')), node('small', ROLE(p.slot.split('-')[1])));
           row.append(info, node('span', [state.icon, state.label].filter(Boolean).join(' '), 'soccer-ready-badge')); col.append(row);
         }
         for (let i = members.length; i < 3; i++) col.append(node('p', i18n.t('miniSoccerMultiAiSlot'), 'soccer-ai-slot'));
@@ -104,10 +104,10 @@ export class SoccerMultiplayerGame extends SoccerGame {
     this.inputState = this.state === 'play' && this.status === 'online' && !this.typing ? { x: Number(keys.has('KeyD') || keys.has('ArrowRight')) - Number(keys.has('KeyA') || keys.has('ArrowLeft')), z: Number(keys.has('KeyS') || keys.has('ArrowDown')) - Number(keys.has('KeyW') || keys.has('ArrowUp')), sprint: keys.has('ShiftLeft') || keys.has('ShiftRight') } : { x: 0, z: 0, sprint: false };
     this.inputAt = (this.inputAt || 0) + dt;if (this.inputAt >= .05 && this.status === 'online' && this.state === 'play') { this.client.input(this.inputState);this.inputAt = 0; }
     for (const actor of room.actors) {
-      const human = room.players.find(p => p.slot === actor.id), key = JSON.stringify([human?.id, human?.look, actor.companionId, actor.team, actor.role]);let item = this.remoteActors.get(actor.id);
+      const human = room.players.find(p => p.slot === actor.id), key = JSON.stringify([human?.id, human?.look, actor.team, actor.role]);let item = this.remoteActors.get(actor.id);
       if (!item || item.key !== key) { if (item) this.disposeRemote(item);const look = validLook(human?.look) ? human.look : npcLook();const av = new Avatar({ ...look, top: 'tee', bottom: 'pants', print: null, pants: '#f4f4f4', shirt: actor.role === 'gk' ? actor.team === 'B' ? '#3fbf6a' : '#f2c428' : actor.team === 'B' ? '#3f7fe0' : '#e04a3a' }, { height: 1.5 });const label = node('span', '', `soccer-name ${actor.team}`);this.labels.append(label);this.scene.add(av.root);av.root.position.set(actor.x, 0, actor.z);item = { key, av, label };this.remoteActors.set(actor.id, item); }
       item.av.root.position.lerp(new THREE.Vector3(actor.x, 0, actor.z), 1 - Math.exp(-dt * 22));item.av.animate(dt, t, { moving: actor.speed > .4, run: actor.speed > 4.8, yaw: actor.yaw, armsUp: !!room.goalTeam && room.goalTeam === actor.team });
-      const at = item.av.root.position.clone().add(new THREE.Vector3(0, 2.1, 0)).project(this.camera);item.label.style.left = `${(at.x * .5 + .5) * 100}%`;item.label.style.top = `${(-at.y * .5 + .5) * 100}%`;item.label.textContent = human ? `${human.name}${human.id === room.you ? i18n.t('miniSoccerMultiMe') : ''}${human.connected ? '' : i18n.t('miniSoccerMultiAiReplaced')}` : actor.companionName || i18n.t('miniSoccerMultiAiLabel', { role: ROLE(actor.role) });
+      const at = item.av.root.position.clone().add(new THREE.Vector3(0, 2.1, 0)).project(this.camera);item.label.style.left = `${(at.x * .5 + .5) * 100}%`;item.label.style.top = `${(-at.y * .5 + .5) * 100}%`;item.label.textContent = human ? `${human.name}${human.id === room.you ? i18n.t('miniSoccerMultiMe') : ''}${human.connected ? '' : i18n.t('miniSoccerMultiAiReplaced')}` : i18n.t('miniSoccerMultiAiLabel', { role: ROLE(actor.role) });
       if (actor.id === this.mine?.slot) { this.player.position.copy(item.av.root.position);this.player.rotation.y = actor.yaw;this.syncIndicators();this.ring.material.color.set(actor.tackling ? '#62e8ff' : '#ffd23f'); }
     }
     this.ball.position.lerp(new THREE.Vector3(room.ball.x, BALL_RADIUS + room.ball.height, room.ball.z), 1 - Math.exp(-dt * 30));this.ballMesh.rotation.z -= room.ball.vx * dt * 3;this.ballMesh.rotation.x += room.ball.vz * dt * 3;

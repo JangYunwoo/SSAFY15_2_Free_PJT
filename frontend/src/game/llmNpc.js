@@ -70,10 +70,6 @@ export const NPC_GAMES = [{ id: 'catchball', name: '야구' }, { id: 'kart', nam
 // 대답과 함께 이름표 옆에 보여 줄 감정
 export const EMOTION_ICON = { happy: '😆', surprised: '😲', scared: '😨', angry: '😤', sad: '😢', neutral: '' };
 const HISTORY = 6; // 서버에 같이 보내는 최근 대화 줄 수 (서버도 6줄까지만 씀)
-const SAY_WAIT_MS = 10_000;
-// 서버 대답을 못 받았을 때의 짧은 대답: 재전송 요구 · 바쁨 · 기술 오류를 말하지 않는 존댓말 맞장구 (기록에도 남아 다음 말이 이어받음)
-export const NPC_FALLBACK = ['그렇군요. 얘기 들으니까 재밌어요.', '아, 그랬군요. 좀 더 얘기해 주세요.', '네, 저도 그렇게 생각해요.'];
-export const npcFallback = (n) => NPC_FALLBACK[Math.abs(n) % NPC_FALLBACK.length];
 
 // 하루 생활 걷기 빠르기 (npcLife 경로 위 시간 비례 · 따라잡기 기준) — 모든 화면이 같은 값
 export const NPC_WALK_SPEED = WALK_SPEED * ACTOR * 0.9;
@@ -153,7 +149,7 @@ class WalkingNpc extends Villager {
     const w = this.walker;
     w.update(dt);
     this.x = w.x; this.z = w.z;
-    this.av.root.visible = !w.riding && !this.demoHidden; // 차에 같이 타고 있으면 안 보임 · demoHidden: 시연 연출(배 · 차)이 대신 그리는 동안
+    this.av.root.visible = !w.riding; // 차에 같이 타고 있으면 안 보임
     if (this.it) this.it.hidden = w.riding || this.atPost();
     // 정해 둔 자리(무대 위)에 있으면 그 높이, 떠나면(같이 가자 등) 땅 높이
     const onStand = this.standY !== null && Math.hypot(w.x - this.home.x, w.z - this.home.z) < 0.6;
@@ -261,10 +257,7 @@ export class NpcTalk {
   // clock: 섬 시계 "HH:mm"
   async say(text, clock) {
     const message = text.trim().slice(0, 80);
-    if (!message) return null;
-    // 버튼 행동이 끝나기를 잠깐 기다렸다가 보냄 (말을 버리지 않음 · 최대 SAY_WAIT_MS)
-    for (const until = Date.now() + SAY_WAIT_MS; this.busy && Date.now() < until;) await new Promise((r) => setTimeout(r, 100));
-    if (this.busy) return { speech: npcFallback(this.miss++), emotion: 'neutral' };
+    if (!message || this.busy) return null;
     if (!this.member()) return { speech: this.def.guest, emotion: 'sad' };
     this.busy = true;
     try {
@@ -278,13 +271,13 @@ export class NpcTalk {
       if (r.bond) this.onBond?.(this.def.code, r.bond);
       return r;
     } catch (e) {
-      // 어떤 실패든 대화는 이어진다: 바쁨 · 줄 · 쉬는 중 · "다시 말해 주세요" 를 말하지 않고 짧은 존댓말 맞장구로 대답 (원인은 개발자 콘솔에)
-      console.warn('NPC 대화 실패', e?.code || e);
-      this.track(e?.code === 'RATE_LIMITED' ? 'limited' : 'fallback');
-      const speech = npcFallback(this.miss++);
-      this.history.push({ who: 'player', text: message }, { who: 'npc', text: speech });
-      this.history = this.history.slice(-HISTORY);
-      return { speech, emotion: 'neutral' };
+      if (e?.code === 'RATE_LIMITED') { this.track('limited'); return { speech: this.def.busy, emotion: 'sad' }; }
+      // (예전 서버) 자리가 꽉 참 → 줄 순서 · GPU 가 버거워 쉼 → 대화를 맺음. 지금 서버는 둘 다 쉬는 모드로 대답한다
+      if (e?.code === 'NPC_BUSY') { this.track('busy'); return { speech: this.def.queue(e.details?.position ?? 1), emotion: 'neutral' }; }
+      if (e?.code === 'NPC_RESTING') { this.track('resting', 'bye'); return { speech: this.def.resting, emotion: 'neutral', end: true }; }
+      if (e?.code !== 'NPC_UNAVAILABLE' && e?.code !== 'NPC_DISABLED') console.warn('NPC 대화 실패', e?.code || e);
+      this.track('fallback');
+      return { speech: this.def.fallback[this.miss++ % this.def.fallback.length], emotion: 'neutral' };
     } finally {
       this.busy = false;
     }

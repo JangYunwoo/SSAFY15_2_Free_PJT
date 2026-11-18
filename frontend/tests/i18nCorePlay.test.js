@@ -49,7 +49,7 @@ test('NPC dialog shell renders English accessibility and conversation controls',
       const engine = { interact() {}, pickChoice() {}, choose() {}, npcSay() {}, closeDialog() {} };
       const html = renderToStaticMarkup(React.createElement(dialogModule.default, { engine, dialog }));
       assert.doesNotMatch(html, /[가-힣]/);
-      assert.match(html, /Message to Kim SSAFY/);
+      assert.match(html, /Talk to Kim SSAFY/);
       assert.match(html, /Report/);
       assert.match(html, /Turn voice off/);
       assert.match(html, /Chat — have a longer conversation/);

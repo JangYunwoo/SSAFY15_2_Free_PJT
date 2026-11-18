@@ -49,27 +49,6 @@ class CustomizationPostgresTest {
         JsonNode buy(String id,String key,int expected) throws Exception { return call("POST","/me/customization/purchases",key,Map.of("itemId",id,"count",1),expected); }
         JsonNode equip(String slot,String item,int expected) throws Exception { return call("PUT","/me/customization/equipment",UUID.randomUUID().toString(),Map.of("slot",slot,"itemId",item),expected); }
     }
-    @Autowired com.ssafy.seoulisland.mvp.CustomizationService looks;
-    /** 시연: '나현' 은 남에게 '뿌꾸' 와 같은 생김새로 보인다 (나현의 저장 데이터는 그대로) */
-    @Test void demo_nahyun_shows_ppukku_look_without_changing_her_own() throws Exception {
-        Browser nahyun=new Browser(), ppukku=new Browser();
-        nahyun.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","f","skin","#ffdcbf","hair","#111111"),200);
-        ppukku.call("PUT","/me/customization/profile",null,Map.of("type","cat","gender","m"),200);
-        db.sql("UPDATE players SET nickname='나현' WHERE id=?").param(nahyun.player).update();
-        db.sql("UPDATE players SET nickname='뿌꾸' WHERE id=?").param(ppukku.player).update();
-        try {
-            JsonNode ppukkuLook=looks.lookOf(ppukku.player);
-            assertThat(looks.lookOf(nahyun.player)).isEqualTo(ppukkuLook);
-            assertThat(looks.islandLook(nahyun.player)).isEqualTo(ppukkuLook);
-            assertThat(nahyun.state().path("look").path("type").asText()).as("나현 자신의 옷장 데이터는 그대로").isEqualTo("human");
-            // 뿌꾸가 없으면 원래 생김새
-            db.sql("UPDATE players SET nickname=? WHERE id=?").params(ppukku.login.substring(0,8),ppukku.player).update();
-            assertThat(looks.lookOf(nahyun.player).path("type").asText()).isEqualTo("human");
-        } finally {
-            db.sql("UPDATE players SET nickname=? WHERE id=?").params(nahyun.login.substring(0,8),nahyun.player).update();
-            db.sql("UPDATE players SET nickname=? WHERE id=?").params(ppukku.login.substring(0,8),ppukku.player).update();
-        }
-    }
     @Test void wardrobe_changes_base_look_for_free_and_saves_and_wears_outfits() throws Exception {
         Browser human=new Browser(), cat=new Browser();
         human.call("PUT","/me/customization/profile",null,Map.of("type","human","gender","f","skin","#ffdcbf"),200);
