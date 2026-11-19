@@ -4,6 +4,7 @@
 # 7일 지난 날짜 폴더는 지운다. 매일 00:10(KST) seoulisland-logs-archive.timer 가 어제 것을 받는다.
 # 결과: /var/log/seoulisland/backend/<날짜>/seoulisland-backend-<색>.txt
 #   한 줄 = <시각> <호스트> <컨테이너 이름>/<릴리스 TAG>/<컨테이너 ID>[pid]: <로그 한 줄(JSON)>
+#   Docker 가 16KB 넘는 줄을 조각으로 나눠 남긴 것도 다시 한 줄로 붙여 쓴다
 # adm 그룹(ubuntu 포함)이 읽을 수 있다 → scp 로 바로 받는다. 자세한 내용: docs/ops/backend-logs.md
 set -euo pipefail
 
@@ -17,6 +18,31 @@ DAY="${1:-$(date -d yesterday +%F)}"
 [[ "$DAY" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] && date -d "$DAY" >/dev/null 2>&1 || { echo "날짜는 YYYY-MM-DD: $DAY" >&2; exit 2; }
 NEXT="$(date -d "$DAY + 1 day" +%F)"
 
+# journalctl -o json → 위 형식 한 줄씩 (short-iso-precise 와 같은 모양, 시각은 KST).
+# Docker 는 16KB 넘는 줄(긴 스택)을 조각(CONTAINER_PARTIAL_*)으로 나눠 남긴다 → PARTIAL_ID 별로 이어 붙여 한 줄로 (시각은 첫 조각).
+# 마지막 조각이 오지 않은 것(자정에 걸침 · 컨테이너가 죽음)은 끝에서 모은 데까지 내보낸다
+read -r -d '' TO_LINES <<'JQ' || true
+def text: if type == "string" then . elif type == "array" then implode else "" end;
+def ts: (._SOURCE_REALTIME_TIMESTAMP // .__REALTIME_TIMESTAMP | tonumber) as $us
+  | ((($us / 1000000 | floor) + 32400) | strftime("%Y-%m-%dT%H:%M:%S"))
+    + "." + (("00000" + ($us % 1000000 | tostring)) | .[-6:]) + "+09:00";
+foreach ((inputs | fromjson? | select(type == "object")), {__end: true}) as $e
+  ({parts: {}, first: {}, out: []};
+   ($e.CONTAINER_PARTIAL_ID // "") as $pid
+   | if $e.__end then
+       .parts as $p | .out = [.first | to_entries[] | .value + {MESSAGE: $p[.key]}]
+     elif $e.CONTAINER_PARTIAL_MESSAGE == "true" then
+       .parts[$pid] += ($e.MESSAGE | text) | .first[$pid] //= $e | .out = []
+     elif $pid != "" then
+       .out = [(.first[$pid] // $e) + {MESSAGE: ((.parts[$pid] // "") + ($e.MESSAGE | text))}]
+       | del(.parts[$pid], .first[$pid])
+     else
+       .out = [$e]
+     end;
+   .out[])
+| "\(ts) \(._HOSTNAME // "-") \(.SYSLOG_IDENTIFIER // "-")[\(._PID // "?")]: \(.MESSAGE | text)"
+JQ
+
 umask 027
 OUT="$ROOT/$DAY"
 install -d -m 750 -g "$READ_GROUP" "$ROOT" "$OUT"
@@ -24,9 +50,9 @@ trap 'rm -f "$OUT"/.*.txt.tmp' EXIT   # 쓰다 실패하면 반쯤 쓴 파일은
 for color in blue green; do
   name="seoulisland-backend-$color"
   tmp="$OUT/.$name.txt.tmp"
-  # --all: 한글 등 UTF-8 본문을 [blob data] 로 줄이지 않게
-  "$JOURNALCTL" --no-pager --quiet --all --output=short-iso-precise \
-    --since "$DAY 00:00:00" --until "$NEXT 00:00:00" "CONTAINER_NAME=$name" > "$tmp"
+  # --all: 없으면 -o json 이 4KB 넘는 본문(스택)을 null 로 뺀다
+  "$JOURNALCTL" --no-pager --quiet --all --output=json \
+    --since "$DAY 00:00:00" --until "$NEXT 00:00:00" "CONTAINER_NAME=$name" | jq -nrR "$TO_LINES" > "$tmp"
   chgrp "$READ_GROUP" "$tmp"
   chmod 640 "$tmp"
   mv -f "$tmp" "$OUT/$name.txt"
