@@ -1318,6 +1318,8 @@ export default Object.freeze({
   phoneBubbleSize_normal: '보통',
   phoneBubbleSize_large: '크게',
   phoneBubbleSize_xlarge: '아주 크게',
+  phoneChatFontSize: '채팅 글씨 크기',
+  phoneChatFontSizeHint: '채팅창 글씨 크기',
   phoneNoFirstPerson: '1인칭 막기',
   phoneNoFirstPersonHint: '켜면 F · 👁️ · 휠로도 1인칭이 안 돼요',
   fpBlockedToast: '1인칭 막기가 켜져 있어요 · 폰 설정에서 끌 수 있어요',

@@ -1597,6 +1597,8 @@ export default Object.freeze({
   phoneBubbleSize_normal: 'Normal',
   phoneBubbleSize_large: 'Large',
   phoneBubbleSize_xlarge: 'Extra large',
+  phoneChatFontSize: 'Chat text size',
+  phoneChatFontSizeHint: 'Text size in the chat window',
   phoneNoFirstPerson: 'Block first-person view',
   phoneNoFirstPersonHint: 'When on, F, 👁️ and the mouse wheel stay in third person',
   fpBlockedToast: 'First-person view is blocked · turn it off in phone settings',

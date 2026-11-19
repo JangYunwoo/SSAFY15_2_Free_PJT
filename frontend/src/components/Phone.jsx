@@ -3,6 +3,7 @@ import { useUi, toast } from '../game/ui.js';
 import { prefs } from '../game/prefs.js';
 import { riderShown, toggleRider } from '../game/riderVisibility.js';
 import { BUBBLE_SIZES, bubbleSize, setBubbleSize } from '../game/bubbleSize.js';
+import { CHAT_FONT_SIZES, chatFontSize, setChatFontSize } from '../game/chatFontSize.js';
 import { fpBlocked, toggleFpBlock } from '../game/fpBlock.js';
 import { OSM_ATTRIBUTION, OSM_LICENSE, OSM_COPYRIGHT_URL, ROAD_EXTRACT_DATE } from '../data/mapAttribution.js';
 import { sfx, SOUND_OFF } from '../game/sfx.js';
@@ -360,6 +361,7 @@ function SettingsApp({ engine }) {
   useUi((s) => s.riderShown); // 차에 탄 사람 보이기 스위치
   const rider = riderShown();
   const [bubble, setBubble] = useState(bubbleSize);
+  const [chatFont, setChatFont] = useState(chatFontSize);
   useUi((s) => s.fpBlocked); // 1인칭 막기 스위치
   const noFp = fpBlocked();
   const toggleSound = () => {
@@ -395,6 +397,14 @@ function SettingsApp({ engine }) {
         <div className="phone-choice">
           {BUBBLE_SIZES.map(({ id }) => (
             <button key={id} type="button" aria-pressed={bubble === id} onClick={() => { setBubble(setBubbleSize(id)); sfx.click(); }}>{t(`phoneBubbleSize_${id}`)}</button>
+          ))}
+        </div>
+      </div>
+      <div className="phone-row phone-volume" role="group" aria-label={t('phoneChatFontSize')}>
+        <span aria-hidden="true">🔠</span><b>{t('phoneChatFontSize')}</b><small>{t('phoneChatFontSizeHint')}</small>
+        <div className="phone-choice">
+          {CHAT_FONT_SIZES.map(({ id }) => (
+            <button key={id} type="button" aria-pressed={chatFont === id} onClick={() => { setChatFont(setChatFontSize(id)); sfx.click(); }}>{t(`phoneBubbleSize_${id}`)}</button>
           ))}
         </div>
       </div>
