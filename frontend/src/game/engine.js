@@ -164,6 +164,7 @@ import { SwimChanger, POOL_AREA_R, AUTO_SWIM_TOAST, RESTORED_TOAST } from './swi
 import { prefs } from './prefs.js';
 import { riderShown } from './riderVisibility.js';
 import { fpBlocked } from './fpBlock.js';
+import { startKeepAlive } from './sessionKeepAlive.js';
 import { marketApi, MarketSession } from '../api/marketApi.js';
 import { activeVehicle, chooseVehicle, findWorld } from '../api/vehicleApi.js';
 import { canCallCar, NO_CAR_MESSAGE } from '../vehicle/ownership.js';
@@ -931,6 +932,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       duplicate: () => expireSession('duplicate'),
     },
   });
+  // 로그인한 채 오래 켜 둬도 풀리지 않게 (게임 화면에 있는 동안 · 로그인 만료 안내 중엔 쉼)
+  const stopKeepAlive = startKeepAlive({ active: () => save.member && save.authenticated && mode !== 'title' && !ui.get().authExpired, ping: () => authApi.keepAlive() });
   let lastRiderHidden = !riderShown();
   const offRiderVisibility = prefs.subscribe(() => {
     const hidden = !riderShown();
@@ -7250,7 +7253,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       stopNavigation(); cancelMapPick(); mmTap.cancel();
       cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', onHiddenSteps); stopHiddenSteps();
-      offFpBlock(); offRiderVisibility(); net.close(); others.clear(); placeLabels.dispose(); offReviewed();
+      offFpBlock(); stopKeepAlive(); offRiderVisibility(); net.close(); others.clear(); placeLabels.dispose(); offReviewed();
       removeEventListener('keydown', onKeyDown); removeEventListener('keydown', onDozeKey); removeEventListener('keyup', onKeyUp); removeEventListener('blur', onBlur); removeEventListener('focus', onFocus);
       fishingSpaceInput.reset(); fishingDirectionInput.reset(); fishingPointerInput.reset();
       removeEventListener('pointerup', fishingPointerInput.up, true); removeEventListener('pointercancel', fishingPointerInput.cancel, true); removeEventListener('blur', fishingPointerInput.cancel);
