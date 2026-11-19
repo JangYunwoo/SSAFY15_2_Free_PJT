@@ -56,7 +56,12 @@ public class StairsRelayService implements RoomSocketHandler.Endpoint {
         UUID current=membership.get(me.playerId());if(id.equals(current)){Map<String,Object> old=me(me.playerId());if(old!=null)return old;}
         hub.requireOpen();StairsRelayMatch.require(me(me.playerId())==null,"참여 중인 방에서 먼저 나와 주세요");StairsRelayMatch r=room(id);long now=System.currentTimeMillis();synchronized(r){
         StairsRelayMatch.require(r.cohort==null || r.cohort.owner().equals(me.playerId()) || invited && r.cohort.agents().containsKey(me.playerId()),"초대한 AI 주민만 참가할 수 있어요");
-        r.join(me.playerId(),me.nickname(),cleanLook(look),team,now);if(invited)r.players.get(me.playerId()).agent=true;
+        int assigned=team;
+        if(invited && r.cohort!=null){
+            var seat=r.cohort.seat(me.playerId());
+            if(seat!=null && seat.withOwner)assigned=r.member(r.cohort.owner()).team;
+        }
+        r.join(me.playerId(),me.nickname(),cleanLook(look),assigned,now);if(invited)r.players.get(me.playerId()).agent=true;
         }hub.joined(me.playerId(),id);return hub.addressed(r.id,r.view(me.playerId(),now,true));
     }
     /** 빠른 참가: 자리가 남은 대기 방 중 사람이 가장 많은 곳 (같으면 3:3) → 없으면 새 3:3 방. 이미 방에 있으면 그 방. */

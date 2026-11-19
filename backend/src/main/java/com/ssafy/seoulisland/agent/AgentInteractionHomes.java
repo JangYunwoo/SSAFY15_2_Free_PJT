@@ -79,6 +79,19 @@ public class AgentInteractionHomes {
         Map<String,Object> h=new LinkedHashMap<>();h.put("propertyId",c.property().toString());h.put("spaceId",c.space().toString());h.put("ownerId",c.owner().toString());
         h.put("name",c.name());h.put("parcelCode",c.parcel());h.put("x",x);h.put("z",z);h.put("yaw",yaw);h.put("halfX",room.halfX());h.put("halfZ",room.halfZ());h.put("placementRevision",c.revision());if(building!=null)h.put("building",building);return h;
     }
+    /** 시연: 사용자가 지금 들어가 있는 집 (주인이 누구든). 집이 아니거나 둘 중 하나가 들어갈 수 없으면 null. */
+    Map<String,Object> bySpace(UUID user,UUID agent,UUID space){
+        var found=db.sql("""
+            SELECT oa.id,si.id,oa.owner_player_id,pp.name,pp.parcel_code,hp.x,hp.z,hp.rot,COALESCE(si.home_level,1),COALESCE(hp.revision,0)
+            FROM owned_assets oa JOIN property_instances pi ON pi.owned_asset_id=oa.id AND pi.released_at IS NULL
+            JOIN property_parcels pp ON pp.id=pi.parcel_id AND pp.development_stage='BUILT'
+            JOIN space_instances si ON si.property_asset_id=oa.id LEFT JOIN home_placements hp ON hp.property_asset_id=oa.id
+            WHERE si.id=? AND oa.lifecycle_status='ACTIVE' AND pp.property_class IN ('HOME','APARTMENT','OFFICETEL')
+            """).param(space).query((rs,i)->new Candidate(rs.getObject(1,UUID.class),rs.getObject(2,UUID.class),rs.getObject(3,UUID.class),rs.getString(4),rs.getString(5),
+                rs.getObject(6,Double.class),rs.getObject(7,Double.class),rs.getObject(8,Integer.class),rs.getInt(9),rs.getLong(10))).optional().orElse(null);
+        if(found==null || !visits.allowed(user,space) || !visits.allowed(agent,space))return null;
+        return located(found);
+    }
     Map<String,Object> destination(Map<String,Object> h){return Map.of("code","home:"+h.get("propertyId"),"name",h.get("name"),"x",h.get("x"),"z",h.get("z"),"radius",10,"home",h);}
     boolean valid(UUID user,UUID agent,Map<String,Object> h){
         UUID space=UUID.fromString(h.get("spaceId").toString());

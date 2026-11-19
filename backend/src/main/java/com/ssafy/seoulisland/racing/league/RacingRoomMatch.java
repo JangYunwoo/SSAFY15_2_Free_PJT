@@ -3,6 +3,7 @@ package com.ssafy.seoulisland.racing.league;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -43,6 +44,10 @@ final class RacingRoomMatch {
     final int aiCount;
     /** 빈자리에 앉을 에이전트 (방을 만들 때 서버가 묶어 둠, 모자라면 이름만 있는 AI) */
     final List<RacingAgentDrivers.AgentDriver> agentPool = new ArrayList<>();
+    /** The one resident currently following the host. It is shown in the waiting room before the grid is built. */
+    UUID companionId;
+    /** 방장이 대기실에서 골라 부른 AI 주민 (agentPool 앞쪽에도 있음). 어느 방이든 출발 때 먼저 앉고, 출발 인원에 센다. */
+    final LinkedHashSet<UUID> invited = new LinkedHashSet<>();
     final long created;
     final Map<UUID, Racer> players = new LinkedHashMap<>();
     final List<Racer> ai = new ArrayList<>();
@@ -184,17 +189,26 @@ final class RacingRoomMatch {
         require("waiting".equals(phase), "이미 시작했어요");
         require(id.equals(host), "방장만 출발시킬 수 있어요");
         List<Racer> rs = racers();
-        require(rs.size() >= (ranked() ? MIN_RANKED : aiFill ? 1 : 2), ranked() ? "랭크방은 " + MIN_RANKED + "명 이상 모여야 출발해요" : "2명 이상 모여야 출발해요");
+        require(rs.size() + invited.size() >= (ranked() ? MIN_RANKED : aiFill ? 1 : 2), ranked() ? "랭크방은 " + MIN_RANKED + "명 이상 모여야 출발해요" : "2명 이상 모여야 출발해요");
         require(rs.stream().allMatch(r -> r.ready || r.id.equals(host)), "모두 준비해야 출발해요");
         int slot = 0;
         for (Racer r : rs) r.slot = slot++;
         for (Racer r : players.values()) if (r.left) r.slot = -1;
+        // 방장이 부른 AI 주민이 먼저 앉는다 (랭크방 포함)
+        for (RacingAgentDrivers.AgentDriver agent : agentPool) {
+            if (!invited.contains(agent.id()) || slot >= capacity) continue;
+            Racer bot = new Racer(agent.id(), agent.name(), null, "default", null, true, speedCap(tier, null), now);
+            bot.slot = slot++;
+            bot.loaded = true;
+            ai.add(bot);
+        }
         int last = aiCount < 0 ? capacity : Math.min(capacity, slot + aiCount);
+        List<RacingAgentDrivers.AgentDriver> rest = agentPool.stream().filter(a -> !invited.contains(a.id())).toList();
         int seat = 0;
         if (!ranked() && aiFill)
             while (slot < last) {
                 // 빈자리 = 에이전트 (이름 · 기록 · 경험치), 모자라면 이름만 있는 AI
-                RacingAgentDrivers.AgentDriver agent = seat < agentPool.size() ? agentPool.get(seat++) : null;
+                RacingAgentDrivers.AgentDriver agent = seat < rest.size() ? rest.get(seat++) : null;
                 Racer bot = new Racer(agent == null ? null : agent.id(), agent == null ? RacingRank.NAMES.get(slot % RacingRank.NAMES.size()) : agent.name(),
                         null, "default", null, true, speedCap(tier, null), now);
                 bot.slot = slot++;
@@ -369,7 +383,8 @@ final class RacingRoomMatch {
     synchronized Map<String, Object> summary() {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", id); m.put("code", code); m.put("name", name); m.put("kind", kind); m.put("tier", tier); m.put("mapId", mapId);
-        m.put("laps", laps); m.put("players", racers().size()); m.put("capacity", capacity); m.put("aiFill", aiFill); m.put("aiCount", aiCount); m.put("phase", phase);
+        boolean waiting="waiting".equals(phase);boolean companion=waiting&&!invited.contains(companionId)&&agentPool.stream().anyMatch(a->a.id().equals(companionId));
+        m.put("laps", laps); m.put("players", racers().size()+(companion?1:0)+(waiting?invited.size():0)); m.put("capacity", capacity); m.put("aiFill", aiFill); m.put("aiCount", aiCount); m.put("phase", phase);
         return m;
     }
 
@@ -390,6 +405,10 @@ final class RacingRoomMatch {
         out.put("serverTime", now); out.put("startAt", startAt);
         out.put("minPlayers", ranked() ? MIN_RANKED : aiFill ? 1 : 2);
         out.put("players", ps);
+        if ("waiting".equals(phase)) {
+            out.put("companions",agentPool.stream().filter(a->a.id().equals(companionId) && !invited.contains(a.id())).map(a->Map.of("id",a.id(),"nickname",a.name())).toList());
+            out.put("invited",agentPool.stream().filter(a->invited.contains(a.id())).map(a->Map.of("id",a.id(),"nickname",a.name())).toList());
+        }
         if (settled) out.put("results", List.copyOf(results.values()));
         return out;
     }

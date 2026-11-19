@@ -5,6 +5,7 @@ import { i18n } from '../i18n.js';
 export const claimKey = (castId) => `fish-claim:${castId}`;
 
 export const fishingApi = {
+  followAction: phase => call('POST', '/agent-conversations/follow-action/fishing', { phase }),
   cancelCast: id => call('POST', `/fishing/casts/${encodeURIComponent(id)}/cancel`),
   // spot = { x, z, water: 'sea' | 'han', bait } — 찌 위치 · 물 종류 힌트 (어종 · 등급 · 가격은 서버가 정함)
   cast: (spot = null) => call('POST', '/fishing/casts', spot, newKey()),

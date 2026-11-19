@@ -29,6 +29,10 @@ spring:
         await-termination-period: 0s  # 1s 여도 테스트 끝 종료에서 스케줄러마다 1초씩 (CI 34초)
 
 app:
+  # 시연 스위치는 테스트마다 직접 켠다 (기본 동작 테스트가 그대로 돌게)
+  demo:
+    companion:
+      enabled: false
   # 1등부자 칭호 스케줄러가 테스트 중에 칭호 주인을 바꾸지 않게 (테스트는 refresh() 를 직접 부른다)
   richest-title:
     initial-delay-ms: 3600000

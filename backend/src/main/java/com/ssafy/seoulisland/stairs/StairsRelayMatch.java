@@ -32,7 +32,7 @@ final class StairsRelayMatch {
         Seat(UUID agent,String name,long fence,long deadline,boolean withOwner){this.agent=agent;this.name=name;this.fence=fence;this.deadline=deadline;this.withOwner=withOwner;}
         boolean failed(){return "FAILED".equals(state);}
     }
-    /** 사람 한 명 + 초대한 AI 주민 세 명의 2:2 (봇으로 채우지 않음). 못 온 자리는 이유를 남기고 다른 주민으로 바꿀 수 있다. */
+    /** 사람 한 명 + 동행 주민 한 명 이상인 2:2. 빈 구간은 기본 자동 주자가 맡고, 못 온 자리는 다른 주민으로 바꿀 수 있다. */
     static final class Cohort {
         final UUID owner; final String ownerConnection; UUID request; final Map<UUID,Seat> seats=new LinkedHashMap<>();
         Cohort(UUID owner,UUID request,String ownerConnection){this.owner=owner;this.request=request;this.ownerConnection=ownerConnection;}
@@ -51,7 +51,7 @@ final class StairsRelayMatch {
     boolean cohortReady(){
         if(cohort==null)return true;
         var open=cohort.agents().keySet();
-        return cohortFailure==null && open.size()==3 && active().size()==4 && open.stream().allMatch(this::arrived)
+        return cohortFailure==null && !open.isEmpty() && open.stream().allMatch(this::arrived)
                 && active().stream().allMatch(p->p.socket!=null && !p.bot && (p.id.equals(cohort.owner()) || open.contains(p.id)));
     }
     /** 한 주민이 못 옴: 이유를 남기고 (방은 그대로) 사람이 다른 주민을 고를 수 있게 */
@@ -119,7 +119,7 @@ final class StairsRelayMatch {
     /** 출발: 팀마다 들어온 순서대로 1구간 · 2구간 · 3구간 (남는 구간은 봇) */
     void begin(long now){
         require(cohort==null || cohortFailure==null,"AI 주민 초대가 끝났어요");
-        require(cohortReady(),"초대한 AI 주민 세 명이 다 오면 출발해요");
+        require(cohortReady(),"초대한 주민이 도착하면 출발해요");
         List<Player> list=active();if(list.isEmpty())return;
         for(int t=0;t<2;t++){List<Player> mates=new ArrayList<>(team(t));mates.sort(Comparator.comparingLong(p->p.joinedAt));for(int i=0;i<mates.size();i++)mates.get(i).leg=i;}
         humansAtStart=list.size();seed=random.nextInt(1_000_000);

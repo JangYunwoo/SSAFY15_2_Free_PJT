@@ -34,6 +34,7 @@ export interface RoomResult {
   rankChange?: { tierBefore: string; rpBefore: number; tier: string; rp: number; delta: number; event?: string } | null;
   xp?: { points: number; xpBefore: number; xp: number; levelBefore: number; level: number; nextLevelAt: number } | null;
 }
+export interface RoomCompanion { id: string; nickname: string; }
 export interface RoomView {
   id: string;
   /** 소켓 경로 (S8: 인스턴스 색이 박힘, 예 /ws/blue/racing/{id}). 없으면 /ws/racing/{id} */
@@ -45,6 +46,10 @@ export interface RoomView {
   mapId: string;
   laps: number;
   players: RoomPlayer[];
+  /** The host's active follow companion, visible in the lobby before the race grid is generated. */
+  companions?: RoomCompanion[];
+  /** 방장이 대기실에서 부른 AI 주민 (출발 인원에 셈, 출발하면 먼저 앉음). */
+  invited?: RoomCompanion[];
   capacity: number;
   aiFill: boolean;
   phase: 'waiting' | 'loading' | 'countdown' | 'racing' | 'finished';
