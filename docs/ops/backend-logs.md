@@ -12,7 +12,7 @@
 | 로그 이름표 | `<컨테이너 이름>/<릴리스 TAG>/<컨테이너 ID 12자>` 예: `seoulisland-backend-green/20261119-130508-a8a453a05/3f2a9c1d0b7e` |
 | 자격 증명 | 없음. AWS 계정 · 키가 필요 없다 |
 | 설정 위치 | `/usr/local/bin/seoulisland-activate.sh` 의 새 색 `docker run` 다음 줄 (견본 `deploy/activate-drain.sh.sample`) |
-| 에러 알림 | ERROR 로그 → Mattermost 채널 (`seoulisland-error-alert.service`, 1분 묶음 · 같은 에러 10분에 한 번). 아래 "에러 알림" |
+| 에러 알림 · 파일 | ERROR 로그 → Mattermost 채널 (1분 묶음 · 같은 에러 10분에 한 번) + `errors/<YYYY_MMDD_HHMM>_errorlog.txt` (AI 분석용, 7일). 아래 "에러 알림" |
 | 설치 | `sudo bash deploy/roles/ec2/install-backend-logs.sh` (여러 번 돌려도 같다) |
 
 AWS CloudWatch 로 보내는 방법(`awslogs` 드라이버)은 EC2 에 IAM Role 을 붙일 AWS 계정 권한이 있어야 한다.
@@ -102,7 +102,7 @@ txt 만 끄려면 `sudo systemctl disable --now seoulisland-logs-archive.timer`.
 | 무엇을 | 어제 00:00~24:00 (KST) 의 `CONTAINER_NAME=seoulisland-backend-<색>` 로그, 시각순 |
 | 한 줄 | `<시각> <호스트> <컨테이너 이름>/<릴리스 TAG>/<컨테이너 ID>[pid]: <로그 한 줄(JSON)>` |
 | 권한 | `root:adm`, 폴더 750 · 파일 640 (로그는 가려져 있지만 사용자 활동이 담겨 있다) |
-| 지우기 | 오늘 기준 7일 전보다 이른 `YYYY-MM-DD` 폴더만. 그 밖의 파일 · 폴더는 건드리지 않는다 |
+| 지우기 | 오늘 기준 7일 전보다 이른 `YYYY-MM-DD` 폴더와 `errors/YYYY_MMDD_HHMM_errorlog.txt` 만. 그 밖의 파일 · 폴더는 건드리지 않는다 |
 | 바꿀 수 있는 값 | 환경 변수 `LOG_KEEP_DAYS`(기본 7) · `LOG_ARCHIVE_DIR` · `LOG_READ_GROUP`(기본 adm) |
 
 - 오늘 로그는 내일 00:10 에 파일이 된다. 지금 것은 `journalctl` 로 보거나 `sudo seoulisland-logs-archive.sh <오늘 날짜>` (그 시각까지만 담긴다. 다음 날 하루치로 덮어씀).
@@ -120,10 +120,42 @@ txt 만 끄려면 `sudo systemctl disable --now seoulisland-logs-archive.timer`.
 |---|---|
 | 묶음 | 첫 에러부터 1분(`ALERT_WINDOW_SEC`) 동안 난 에러를 한 메시지로 |
 | 반복 억제 | 같은 에러(색 + 로거 + 예외 종류)는 10분(`ALERT_REPEAT_SEC`)에 한 번만 자세히. 그 사이엔 다음 알림에 건수만 |
-| 메시지 | 건수 · 색 · 시각(KST) · 에러 종류별 로거 · 예외 · 메시지 · 스택 앞 12줄 (종류 최대 5개, `ALERT_MAX_ITEMS`) + 확인 명령 |
-| 실행 | 임시 사용자(`DynamicUser`) + `systemd-journal` 그룹. 0번 코어는 쓰지 않는다 |
-| 웹훅 URL | `/etc/seoulisland/alert.env` 의 `MATTERMOST_WEBHOOK_URL` (root 만 읽음). **저장소 · 문서 · 채팅에 붙여 넣지 않는다** |
-| 못 하는 것 | 이 서비스가 꺼져 있던 동안 난 에러는 알리지 않는다 (로그는 journald 에 그대로 있다) |
+| 메시지 | 건수 · 색 · 시각(KST) · 에러 종류별 로거 · 예외 · 메시지 · 스택 앞 12줄 (종류 최대 5개, `ALERT_MAX_ITEMS`) + 에러 파일 경로 + 확인 명령 |
+| 에러 파일 | 묶음마다 `/var/log/seoulisland/backend/errors/<YYYY_MMDD_HHMM>_errorlog.txt` (예: `2026_1119_1308_errorlog.txt`, 묶음 시작 시각 KST). 아래 "에러 파일" |
+| 실행 | root 로 journal 을 읽되 디스크는 `errors/` 폴더에만 쓴다 (`ProtectSystem=strict` · `ReadWritePaths`). 0번 코어는 쓰지 않는다 |
+| 웹훅 URL | `/etc/seoulisland/alert.env` 의 `MATTERMOST_WEBHOOK_URL` (root 만 읽음). **저장소 · 문서 · 채팅에 붙여 넣지 않는다**. 없으면 에러 파일만 남긴다 |
+| 못 하는 것 | 이 서비스가 꺼져 있던 동안 난 에러는 알리지 않고 파일도 안 남긴다 (로그는 journald 에 그대로 있다) |
+
+### 에러 파일 (AI 분석용)
+
+에러가 난 1분 묶음마다 txt 파일이 하나 생긴다. Mattermost 로 안 보낸 반복 에러도 파일에는 모두 적는다.
+
+```
+/var/log/seoulisland/backend/errors/2026_1119_1308_errorlog.txt
+```
+
+| 들어 있는 것 | 설명 |
+|---|---|
+| 머리말 | 기간(KST) · 에러 건수 · 종류 수 · 서버(색) · 앞뒤 로그를 보는 `journalctl` 명령 |
+| 요약 | 건수 · 서버 · 위치(로거) · 예외, 많은 순 |
+| 에러마다 | 시각 · 서버 · 릴리스 TAG · 위치 · 예외 · 메시지 · 원인 · **전체 스택** (한 파일에 최대 300건, `ALERT_FILE_MAX`) |
+
+- 같은 분에 묶음이 또 생기면 같은 파일 뒤에 이어 쓴다.
+- `root:adm` 640 → ubuntu 가 sudo 없이 읽고 `scp` 로 받는다. 7일 지난 파일은 매일 00:10 `seoulisland-logs-archive` 가 지운다.
+- AI 에게 넘길 때: 파일을 그대로 주고 "Spring Boot 게임 서버 에러 로그다. 원인과 고칠 곳을 찾아 달라" 고 묻는다.
+  사용자 ID · 닉네임 같은 활동 기록이 있을 수 있으니 팀이 허용한 AI 도구에만 넣는다.
+- 앞뒤 맥락(정보 · 경고 로그)이 필요하면 파일 머리말의 `journalctl` 명령을 그대로 실행한다.
+
+```bash
+ls -lt /var/log/seoulisland/backend/errors/ | head        # 최근 에러 파일
+less /var/log/seoulisland/backend/errors/2026_1119_1308_errorlog.txt
+```
+
+내 PC 로 (PowerShell):
+
+```powershell
+scp -i K15B206T.pem ubuntu@k15b206.p.ssafy.io:/var/log/seoulisland/backend/errors/2026_1119_1308_errorlog.txt .
+```
 
 ### 웹훅 만들기 (한 번)
 

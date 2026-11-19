@@ -42,3 +42,13 @@ for dir in "$ROOT"/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]; do
     echo "지움: $dir"
   fi
 done
+# 에러 파일(errors/YYYY_MMDD_HHMM_errorlog.txt, seoulisland-error-alert 가 씀)도 같은 기준으로
+CUTOFF_ERR="${CUTOFF//-/}"   # YYYYMMDD
+for f in "$ROOT"/errors/[0-9][0-9][0-9][0-9]_[0-9][0-9][0-9][0-9]_[0-9][0-9][0-9][0-9]_errorlog.txt; do
+  [ -f "$f" ] || continue
+  name="${f##*/}"
+  if [[ "${name:0:4}${name:5:4}" < "$CUTOFF_ERR" ]]; then
+    rm -f -- "$f"
+    echo "지움: $f"
+  fi
+done

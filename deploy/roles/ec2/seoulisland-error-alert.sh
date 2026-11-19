@@ -4,6 +4,8 @@
 #   - 1분(ALERT_WINDOW_SEC) 동안 난 에러를 한 메시지로 묶는다
 #   - 같은 에러(색 + 로거 + 예외 종류)는 10분(ALERT_REPEAT_SEC)에 한 번만 자세히 알린다. 그 사이엔 건수만 센다
 #   - 웹훅 URL 은 /etc/seoulisland/alert.env 의 MATTERMOST_WEBHOOK_URL (root 만 읽음, 저장소에 넣지 않는다)
+#   - 묶음마다 에러 전체(스택 포함)를 /var/log/seoulisland/backend/errors/<YYYY_MMDD_HHMM>_errorlog.txt 로 남긴다
+#     (AI 에게 그대로 넘겨 분석하는 용도. 7일 지난 파일은 seoulisland-logs-archive.sh 가 지운다). 웹훅 URL 이 없어도 남긴다
 # 이 서비스가 멈춰 있던 동안의 에러는 알리지 않는다 (로그는 journald 에 그대로 있다).
 set -uo pipefail
 
@@ -14,10 +16,13 @@ MAX_ITEMS="${ALERT_MAX_ITEMS:-5}"
 CONTAINERS="${ALERT_CONTAINERS:-seoulisland-backend-blue seoulisland-backend-green}"
 JOURNALCTL="${JOURNALCTL:-journalctl}"
 SEND="${ALERT_SEND_CMD:-}"   # 시험용: 지정하면 웹훅 대신 이 명령의 stdin 으로 JSON 을 넘긴다
+ERROR_DIR="${ALERT_ERROR_DIR:-/var/log/seoulisland/backend/errors}"
+READ_GROUP="${LOG_READ_GROUP:-adm}"
+FILE_MAX="${ALERT_FILE_MAX:-300}"   # 한 파일에 자세히 적는 에러 수 (넘으면 요약에 건수만)
+umask 027
 
 if [ -z "$URL" ] && [ -z "$SEND" ]; then
-  echo "MATTERMOST_WEBHOOK_URL 없음 (/etc/seoulisland/alert.env). 넣은 뒤: sudo systemctl restart seoulisland-error-alert" >&2
-  exec sleep infinity
+  echo "MATTERMOST_WEBHOOK_URL 없음 (/etc/seoulisland/alert.env) — 에러 파일만 남긴다. 넣은 뒤: sudo systemctl restart seoulisland-error-alert" >&2
 fi
 
 matches=()
@@ -48,11 +53,49 @@ batch=""
 batch_start=0
 
 kst() { TZ=KST-9 date -d "@$1" +%H:%M:%S; }
+kst_full() { TZ=KST-9 date -d "@$1" '+%Y-%m-%d %H:%M:%S'; }
+
+# 묶음 전체를 사람 · AI 가 읽는 txt 로. $1 = 시작 epoch, $2 = 끝 epoch. 쓴 파일 경로를 출력
+write_errorlog() {
+  local f
+  f="$ERROR_DIR/$(TZ=KST-9 date -d "@$1" +%Y_%m%d_%H%M)_errorlog.txt"
+  mkdir -p "$ERROR_DIR" 2>/dev/null
+  if printf '%s' "$batch" | jq -rs --arg from "$(kst_full "$1")" --arg to "$(kst_full "$2")" \
+      --arg since "$(kst_full $(( $1 - 60 )))" --arg until "$(kst_full $(( $2 + 60 )))" --argjson max "$FILE_MAX" '
+    def t: . + 32400 | strftime("%H:%M:%S");
+    length as $total
+    | (group_by([.color, .logger, .type]) | map({n: length, color: .[0].color, logger: .[0].logger, type: .[0].type}) | sort_by(-.n)) as $g
+    | ([.[].color] | unique) as $colors
+    | "# 동글스울 백엔드 에러 로그\n"
+      + "# 기간: \($from) ~ \($to) KST · 에러 \($total)건 · 종류 \($g | length)가지 · 서버: \($colors | join(", "))\n"
+      + "# 앞뒤 로그(정보 · 경고 포함) 보기: journalctl --since \"\($since)\" --until \"\($until)\" "
+      + ($colors | map("CONTAINER_NAME=seoulisland-backend-\(.)") | join(" ")) + "\n"
+      + "\n## 요약 (건수 · 서버 · 위치 · 예외)\n"
+      + ($g | map("  \(.n)건  \(.color)  \(.logger)  \(.type)") | join("\n")) + "\n"
+      + (.[0:$max] | to_entries | map(
+          "\n## 에러 \(.key + 1)/\($total)  \(.value.ts | t) KST · \(.value.color) · 릴리스 \(.value.tag)\n"
+          + "위치: \(.value.logger)\n"
+          + (if .value.type != "-" then "예외: \(.value.type)\n" else "" end)
+          + "메시지: \(.value.msg)\n"
+          + (if .value.err != "" then "원인: \(.value.err)\n" else "" end)
+          + (if .value.stack != "" then "스택:\n\(.value.stack)\n" else "" end)
+        ) | join(""))
+      + (if $total > $max then "\n… 에러 \($total - $max)건은 위 요약에 건수만 (자세히는 앞뒤 로그 보기 명령)\n" else "" end)
+    ' >> "$f"; then
+    chgrp "$READ_GROUP" "$f" 2>/dev/null
+    chmod 640 "$f" 2>/dev/null
+    printf '%s' "$f"
+  else
+    echo "에러 파일 쓰기 실패: $f" >&2
+  fi
+}
 
 flush() {
   [ -n "$batch" ] || return 0
-  local now groups text keys key
+  local now groups text keys key errfile
   now=$(date +%s)
+  errfile=$(write_errorlog "$batch_start" "$now")
+  if [ -z "$URL" ] && [ -z "$SEND" ]; then batch=""; batch_start=0; return 0; fi
   # 같은 에러끼리 묶기: [{key, color, tag, logger, type, count, first, sample}]
   groups=$(printf '%s' "$batch" | jq -sc '
     group_by([.color, .logger, .type])
@@ -70,7 +113,7 @@ flush() {
   if [ "${#fresh[@]}" -gt 0 ]; then
     text=$(printf '%s' "$groups" | jq -r \
       --argjson fresh "$(printf '%s\n' "${fresh[@]}" | jq -R . | jq -sc .)" \
-      --arg from "$(kst "$batch_start")" --arg to "$(kst "$now")" --argjson max "$MAX_ITEMS" '
+      --arg from "$(kst "$batch_start")" --arg to "$(kst "$now")" --argjson max "$MAX_ITEMS" --arg file "$errfile" '
       def cut(n): if length > n then .[0:n] + " …" else . end;
       def stack: split("\n") | map(select(length > 0)) | .[0:12] | join("\n");
       (map(select(.key as $k | $fresh | index($k)))) as $new
@@ -87,7 +130,8 @@ flush() {
           ) | join("\n"))
         + (if ($new | length) > $max then "\n\n… 다른 에러 \(($new | length) - $max)종 더" else "" end)
         + (if ($old | length) > 0 then "\n\n(10분 안에 이미 알린 에러 \($old | length)종 \($old | map(.count) | add)건은 건수만)" else "" end)
-        + "\n\n보기: `sudo journalctl --since \"\($from)\" CONTAINER_NAME=seoulisland-backend-<색> | grep ERROR`"
+        + (if $file != "" then "\n\n전체 내용(스택 포함, AI 분석용): `\($file)`" else "" end)
+        + "\n보기: `journalctl --since \"\($from)\" CONTAINER_NAME=seoulisland-backend-<색> | grep ERROR`"
       | cut(12000)')
     local payload
     payload=$(jq -nc --arg text "$text" '{text: $text}')

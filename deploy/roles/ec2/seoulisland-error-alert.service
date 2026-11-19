@@ -1,21 +1,22 @@
-# /etc/systemd/system/seoulisland-error-alert.service — 백엔드 ERROR 로그를 Mattermost 로 알린다.
+# /etc/systemd/system/seoulisland-error-alert.service — 백엔드 ERROR 로그를 Mattermost 로 알리고 errorlog.txt 로 남긴다.
 # 설치: deploy/roles/ec2/install-backend-logs.sh · 설명: docs/ops/backend-logs.md "에러 알림 (Mattermost)"
 # 웹훅 URL: /etc/seoulisland/alert.env 에 MATTERMOST_WEBHOOK_URL=... (root 만 읽음, 저장소에 넣지 않는다)
 [Unit]
-Description=Seoulisland backend ERROR logs -> Mattermost
+Description=Seoulisland backend ERROR logs -> Mattermost + errorlog files
 Wants=network-online.target
 After=network-online.target systemd-journald.service
 
 [Service]
 EnvironmentFile=-/etc/seoulisland/alert.env
+# 에러 파일 폴더: root:adm 750 (ubuntu 가 sudo 없이 읽음). + = 아래 제한 없이 실행
+ExecStartPre=+/usr/bin/install -d -m 750 -g adm /var/log/seoulisland/backend/errors
 ExecStart=/usr/local/bin/seoulisland-error-alert.sh
 Restart=always
 RestartSec=10
-# root 대신 임시 사용자로, journal 읽기 권한만
-DynamicUser=yes
-SupplementaryGroups=systemd-journal
+# root 로 journal 을 읽되, 디스크는 에러 파일 폴더에만 쓸 수 있게
 NoNewPrivileges=yes
 ProtectSystem=strict
+ReadWritePaths=/var/log/seoulisland/backend/errors
 ProtectHome=yes
 PrivateTmp=yes
 # 0번 코어는 서비스 몫, 낮은 우선순위
