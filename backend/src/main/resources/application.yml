@@ -118,6 +118,8 @@ app:
     companion:
       enabled: ${DEMO_COMPANION_ENABLED:true}
   agents:
+    # AI 주민 동시 출근 절대 상한 (2026-11-19): 교대 자동 · 모두 출근 · 고정 · 개별 출근 어느 모드여도 이 수를 넘지 않는다
+    online-cap: ${AGENT_ONLINE_CAP:50}
     racing:
       # 레이싱 "AI로 채우기" 에이전트: 한 판 뒤 쉬는 시간 (다른 에이전트가 돌아가며 나감)
       race-cooldown: ${AGENTS_RACING_RACE_COOLDOWN:PT2M}

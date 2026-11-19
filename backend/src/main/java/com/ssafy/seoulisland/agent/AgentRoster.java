@@ -177,7 +177,7 @@ public class AgentRoster {
         List<Member> all = members();
         Member me = all.stream().filter(m -> m.playerId().equals(playerId)).findFirst().orElse(null);
         Instant now = clock.instant();
-        Duty duty = me == null ? new Duty(false, null, "카드 꺼짐", s.mode(), false) : decide(me, all, effective(s, humanOnline()), now);
+        Duty duty = me == null ? new Duty(false, null, "카드 꺼짐", s.mode(), false) : decide(me, all, effective(s, humanOnline()), now, onlineCap);
         Ack ack = db.sql("SELECT version,on_duty,seen_at FROM agent_duty_acks WHERE player_id=?").param(playerId)
                 .query((rs, i) -> new Ack(rs.getLong(1), rs.getBoolean(2), rs.getTimestamp(3).toInstant())).list()
                 .stream().findFirst().orElse(null);
@@ -304,8 +304,9 @@ public class AgentRoster {
         Settings effective = effective(settings(), humanOnline());
         List<Member> all = members();
         Instant now = clock.instant();
+        java.util.Set<UUID> allowed = allowedOnDuty(all, effective, now, onlineCap);
         List<String> selected = new ArrayList<>(all.stream()
-                .filter(m -> decide(m, all, effective, now).onDuty())
+                .filter(m -> decide(m, all, effective, now, allowed).onDuty())
                 .map(Member::loginId).filter(Objects::nonNull).toList());
         // 새 카드 한 명은 현재 교대 앞에 두어 실행기가 꽉 찼 때도 가입 자리를 보장한다.
         List<String> pending = db.sql("""
@@ -328,7 +329,7 @@ public class AgentRoster {
         Member me = all.stream().filter(m -> m.playerId().equals(playerId)).findFirst().orElse(null);
         Instant now = clock.instant();
         if (me == null) return new Duty(true, null, "카드 없음 (교대 밖)", s.mode(), false);
-        return decide(me, all, effective(s, humanOnline()), now);
+        return decide(me, all, effective(s, humanOnline()), now, onlineCap);
     }
 
     /** 한 번 계산한 현재 출근 상태. 관리자 목록과 출근자 화면이 닉네임이 아니라 ID로 정확히 연결한다. */
@@ -338,7 +339,8 @@ public class AgentRoster {
         Settings effective = effective(s, humanOnline());
         Instant now = clock.instant();
         Map<UUID, Duty> out = new LinkedHashMap<>();
-        for (Member member : all) out.put(member.playerId(), decide(member, all, effective, now));
+        java.util.Set<UUID> allowed = allowedOnDuty(all, effective, now, onlineCap);
+        for (Member member : all) out.put(member.playerId(), decide(member, all, effective, now, allowed));
         return out;
     }
 
@@ -355,7 +357,69 @@ public class AgentRoster {
         return Math.max(0, players.size() - accounts.agentIdsAmong(players).size());
     }
 
+    /**
+     * 동시 출근 절대 상한 (2026-11-19): 모드(교대 자동 · 모두 출근 · 고정 · 개별 출근)와 상관없이 섬의 AI 주민은 이 수를 넘지 않는다.
+     * 넘치는 주민은 "접속 상한" 퇴근 (하던 행동은 끝내고 나감). 개별 출근 → 나머지는 교대 순번 순으로 자리를 받는다.
+     */
+    static final int ONLINE_CAP = 50;
+    /** 운영 값: AGENT_ONLINE_CAP (기본 50). 관리자 화면에서는 바꿀 수 없다. */
+    @org.springframework.beans.factory.annotation.Value("${app.agents.online-cap:50}") int onlineCap = ONLINE_CAP;
+
     static Duty decide(Member me, List<Member> all, Settings s, Instant now) {
+        return decide(me, all, s, now, ONLINE_CAP);
+    }
+
+    static Duty decide(Member me, List<Member> all, Settings s, Instant now, int cap) {
+        // me 가 명단의 같은 ID 와 다르게 들어오면(테스트 · 방금 바뀐 개별 출근) 그 값으로 바꿔 끼워 상한을 계산한다
+        List<Member> view = all.contains(me) ? all : all.stream().map(m -> m.playerId().equals(me.playerId()) ? me : m).toList();
+        if (!view.contains(me)) { view = new ArrayList<>(view); view.add(me); }
+        return decide(me, view, s, now, allowedOnDuty(view, s, now, cap));
+    }
+
+    static Duty decide(Member me, List<Member> all, Settings s, Instant now, java.util.Set<UUID> allowed) {
+        Duty mine = decideUncapped(me, all, s, now, null);
+        if (!mine.onDuty() || allowed.contains(me.playerId())) return mine;
+        return new Duty(false, mine.until(), "접속 상한", mine.mode(), false);
+    }
+
+    /** 상한 안에 드는 출근자: 관리자 개별 출근이 먼저, 그다음 교대 순번 (작을수록 먼저) · 같으면 ID 순. 한 번에 O(n log n). */
+    static java.util.Set<UUID> allowedOnDuty(List<Member> all, Settings s, Instant now) {
+        return allowedOnDuty(all, s, now, ONLINE_CAP);
+    }
+
+    static java.util.Set<UUID> allowedOnDuty(List<Member> all, Settings s, Instant now, int cap) {
+        long shiftSec = Math.max(1, s.shiftHours()) * 3600L;
+        int hour = now.atZone(KST).getHour();
+        java.util.Set<UUID> auto = "auto".equals(s.mode()) ? autoSelected(all, s, now) : java.util.Set.of();
+        record Ranked(UUID id, double rank) {}
+        List<Ranked> on = new ArrayList<>();
+        for (Member m : all) {
+            Duty d = decideUncapped(m, all, s, now, auto);
+            if (d.onDuty()) on.add(new Ranked(m.playerId(), "individual".equals(d.mode()) ? -1 : rotationScore(m, hour, now, shiftSec)));
+        }
+        if (on.size() <= cap) { java.util.Set<UUID> out = new java.util.HashSet<>(); for (Ranked r : on) out.add(r.id()); return out; }
+        on.sort(java.util.Comparator.comparingDouble(Ranked::rank).thenComparing(Ranked::id));
+        java.util.Set<UUID> out = new java.util.HashSet<>();
+        for (int i = 0; i < Math.max(0, cap); i++) out.add(on.get(i).id());
+        return out;
+    }
+
+    /** 교대 자동에서 이번 시간 출근 대상 (점수는 한 사람당 한 번만 계산) */
+    static java.util.Set<UUID> autoSelected(List<Member> all, Settings s, Instant now) {
+        long shiftSec = s.shiftHours() * 3600L;
+        int hour = now.atZone(KST).getHour();
+        List<Member> enabled = all.stream().filter(Member::enabled).toList();
+        int target = Math.min(s.targetOnline(), enabled.size());
+        if (target <= 0) return java.util.Set.of();
+        Map<UUID, Double> score = new java.util.HashMap<>();
+        for (Member m : enabled) score.put(m.playerId(), rotationScore(m, hour, now, shiftSec));
+        java.util.Set<UUID> out = new java.util.HashSet<>();
+        enabled.stream().sorted(java.util.Comparator.comparingDouble(m -> score.get(m.playerId())))
+                .limit(target).forEach(m -> out.add(m.playerId()));
+        return out;
+    }
+
+    static Duty decideUncapped(Member me, List<Member> all, Settings s, Instant now, java.util.Set<UUID> autoSelected) {
         long shiftSec = s.shiftHours() * 3600L;
         long offset = Math.floorMod(hash(me.playerId().toString()), shiftSec);
         long slot = Math.floorDiv(now.getEpochSecond() + offset, shiftSec);
@@ -373,13 +437,9 @@ public class AgentRoster {
             // 고정 출근이면 forced: 개인 귀가 · 쉬러 나가기 없이 퇴근 시각까지 섬에 있는다
             return on ? new Duty(true, next, "관리자 고정 출근", "fixed", true) : new Duty(false, next, "관리자 고정 퇴근", "fixed", false);
         }
-        int hour = now.atZone(KST).getHour();
-        List<Member> enabled = all.stream().filter(Member::enabled).toList();
-        int target = Math.min(s.targetOnline(), enabled.size());
-        if (target <= 0) return new Duty(false, until, "출근할 사람 없음");
-        boolean selected = enabled.stream()
-                .sorted((a, b) -> Double.compare(rotationScore(a, hour, now, shiftSec), rotationScore(b, hour, now, shiftSec)))
-                .limit(target).anyMatch(m -> m.playerId().equals(me.playerId()));
+        java.util.Set<UUID> selectedIds = autoSelected != null ? autoSelected : autoSelected(all, s, now);
+        if (selectedIds.isEmpty()) return new Duty(false, until, "출근할 사람 없음");
+        boolean selected = selectedIds.contains(me.playerId());
         return new Duty(selected, until, selected ? "교대 출근" : "교대 쉼");
     }
 
@@ -462,7 +522,8 @@ public class AgentRoster {
         Instant now = clock.instant();
         List<String> onDuty = new ArrayList<>();
         List<UUID> onDutyIds = new ArrayList<>();
-        for (Member m : all) if (decide(m, all, effective, now).onDuty()) {
+        java.util.Set<UUID> allowed = allowedOnDuty(all, effective, now, onlineCap);
+        for (Member m : all) if (decide(m, all, effective, now, allowed).onDuty()) {
             onDuty.add(m.nickname());
             onDutyIds.add(m.playerId());
         }
@@ -473,6 +534,7 @@ public class AgentRoster {
         out.put("effectiveAgentTarget", effective.targetOnline());
         out.put("populationTarget", db.sql("SELECT population_target FROM agent_workforce WHERE id=1").query(Integer.class).optional().orElse(0));
         out.put("populationMax", POPULATION_MAX);
+        out.put("onlineCap", onlineCap);
         out.put("shiftHours", s.shiftHours());
         out.put("agents", all.size());
         out.put("enabledAgents", all.stream().filter(Member::enabled).count());

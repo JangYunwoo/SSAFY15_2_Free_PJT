@@ -211,4 +211,34 @@ class AgentRosterTest {
         assertThat(selected).hasSize(4);
         assertThat(selected).isNotEqualTo(all.subList(0, 4).stream().map(Member::loginId).toList());
     }
+
+    static List<Member> many(int n) {
+        List<Member> out = new ArrayList<>();
+        for (int i = 0; i < n; i++) out.add(new Member(UUID.nameUUIDFromBytes(("cap" + i).getBytes()), "상한" + i, null, true));
+        return out;
+    }
+
+    @Test
+    @DisplayName("동시 출근 절대 상한 50명: 모두 출근 · 고정 출근 · 교대 목표 500 이어도 50명을 넘지 않는다")
+    void 출근_상한_50명() {
+        List<Member> all = many(120);
+        Instant kst10 = Instant.parse("2026-11-07T01:00:00Z");
+        for (Settings s : List.of(new Settings("all_in", 0, 3), new Settings("auto", 500, 3), new Settings("fixed", 0, 3, 540, 1320, 1))) {
+            long on = all.stream().filter(m -> AgentRoster.decide(m, all, s, kst10).onDuty()).count();
+            assertThat(on).as(s.mode()).isEqualTo(AgentRoster.ONLINE_CAP);
+            assertThat(all.stream().filter(m -> !AgentRoster.decide(m, all, s, kst10).onDuty()).map(m -> AgentRoster.decide(m, all, s, kst10).reason()))
+                    .as(s.mode()).allMatch(r -> r.equals("접속 상한"));
+        }
+    }
+
+    @Test
+    @DisplayName("상한 안 순서: 관리자 개별 출근이 먼저 자리를 받는다")
+    void 개별_출근이_먼저() {
+        List<Member> all = new ArrayList<>(many(80));
+        Member pinned = new Member(UUID.nameUUIDFromBytes("pinned".getBytes()), "고정", null, true, true);
+        all.add(pinned);
+        Instant t = Instant.parse("2026-11-07T01:00:00Z");
+        assertThat(AgentRoster.decide(pinned, all, new Settings("all_in", 0, 3), t).onDuty()).isTrue();
+        assertThat(all.stream().filter(m -> AgentRoster.decide(m, all, new Settings("all_in", 0, 3), t).onDuty()).count()).isEqualTo(50);
+    }
 }
