@@ -163,6 +163,7 @@ import { CUSTOM_ITEMS, wearingSwim } from '../data/customization.js';
 import { SwimChanger, POOL_AREA_R, AUTO_SWIM_TOAST, RESTORED_TOAST } from './swimChange.js';
 import { prefs } from './prefs.js';
 import { riderShown } from './riderVisibility.js';
+import { fpBlocked } from './fpBlock.js';
 import { marketApi, MarketSession } from '../api/marketApi.js';
 import { activeVehicle, chooseVehicle, findWorld } from '../api/vehicleApi.js';
 import { canCallCar, NO_CAR_MESSAGE } from '../vehicle/ownership.js';
@@ -2077,7 +2078,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (seaFishing.showcase) return; // 획득 장면 중에는 휠로 카메라를 바꿀 수 없다.
       if (homePlacing?.preparing) return;
       const on = fpOn(); // 탈것에선 1인칭을 켜 둔 채라도 휠은 3인칭 확대·축소
-      const v = wheelView({ fp: on, dist: cam.dist, push: cam.push }, e.deltaY, { min: 7 * PERSON, max: 28, step: 0.01 * PERSON });
+      const v = wheelView({ fp: on, dist: cam.dist, push: cam.push }, e.deltaY, { min: 7 * PERSON, max: 28, step: 0.01 * PERSON, noFp: fpBlocked() });
       cam.dist = v.dist; cam.push = v.push;
       if (v.fp !== on) setFirstPerson(v.fp);
     }
@@ -3574,11 +3575,13 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (mode === 'world' && !tour) U.uCurve.value = WORLD_CURVE * (1 - (1 - FP_CURVE) * cam.fpT);
   }
   function setFirstPerson(on) {
+    on = on && !fpBlocked(); // 1인칭 막기 (휠 · F · 버튼 · 낚시 끝나고 되돌리기 모두 여기를 지남)
     cam.fp = on; cam.push = 0;
     if (on) { cam.look = FP_LOOK.start; cam.dist = 7 * PERSON; }
     ui.set({ firstPerson: on });
   }
   function toggleFirstPerson() {
+    if (fpBlocked() && (mode === 'world' || (mode === 'interior' && interior?.view))) { toast(i18n.t('fpBlockedToast')); return; }
     if (mode === 'interior' && interior?.view) {
       interior.view.setFirstPerson(!interior.view.fp); ui.set({ firstPerson: interior.view.fp, roomView: { overview: false }, marketCamera: interior.marketMode?.() ?? null });
       toast(interior.view.fp ? (coarsePointer() ? '1인칭 시점 · 👁️ 버튼으로 돌아가요' : '1인칭 시점 · F 나 휠로 돌아가요') : '3인칭 시점');
@@ -3589,6 +3592,12 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     setFirstPerson(!cam.fp);
     toast(cam.fp ? '1인칭 시점 · F 나 휠로 돌아가요' : '3인칭 시점');
   }
+  // 1인칭 막기를 켜면 (폰 설정 · 로그인으로 불러온 설정) 보고 있던 1인칭을 바로 3인칭으로
+  const offFpBlock = prefs.subscribe(() => {
+    if (!fpBlocked()) return;
+    if (cam.fp) setFirstPerson(false);
+    if (interior?.view?.fp) { interior.view.setFirstPerson(false); if (mode === 'interior') ui.set({ firstPerson: false }); }
+  });
   // 건물 안 시점 조작 안내: PC 에서 처음 들어갈 때 한 번만, 들어왔다는 안내(0.4초 뒤 · 2.6초)가 끝난 다음에
   //  휴대폰은 조이스틱 위 👁️ · 🏠 버튼이 보여서 따로 안내하지 않음
   let viewTipShown = false;
@@ -7241,7 +7250,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       stopNavigation(); cancelMapPick(); mmTap.cancel();
       cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', onHiddenSteps); stopHiddenSteps();
-      offRiderVisibility(); net.close(); others.clear(); placeLabels.dispose(); offReviewed();
+      offFpBlock(); offRiderVisibility(); net.close(); others.clear(); placeLabels.dispose(); offReviewed();
       removeEventListener('keydown', onKeyDown); removeEventListener('keydown', onDozeKey); removeEventListener('keyup', onKeyUp); removeEventListener('blur', onBlur); removeEventListener('focus', onFocus);
       fishingSpaceInput.reset(); fishingDirectionInput.reset(); fishingPointerInput.reset();
       removeEventListener('pointerup', fishingPointerInput.up, true); removeEventListener('pointercancel', fishingPointerInput.cancel, true); removeEventListener('blur', fishingPointerInput.cancel);
