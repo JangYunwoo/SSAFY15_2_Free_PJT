@@ -776,13 +776,14 @@ class AgentInteractionsApiTest {
     }
 
     // 더블클릭 동행 (2026-11-19 핫픽스): 모든 유저 · 아무 주민 · 말 없이 따라옴 · 인사 · 주민 1명당 유저 1명 · 동시 상한
-    @Test void anyUserDoubleClickStartsAQuietFollowWithAGreeting(){
+    @Test void anyUserDoubleClickStartsASilentFollow(){
         User u=create(false),a=create(true);ready(u,a);
         var r=post(u,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",a.id()));
         assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
         assertThat(r.body()).containsEntry("silent",true).containsEntry("quiet",true).containsEntry("playerId",a.id().toString());
         assertThat(r.body().get("interaction")).isNotNull();
-        verify(island,atLeastOnce()).conversationSay(any(),argThat(x->x!=null && x.playerId().equals(a.id())),any(),eq(true),argThat(AgentConversation.FOLLOW_GREETINGS::contains),isNull());
+        // 2026-11-19: 인사 없이 말없이 온다
+        verify(island,never()).conversationSay(any(),argThat(x->x!=null && x.playerId().equals(a.id())),any(),eq(true),any(),any());
         // 이름 부르기는 아무 일도 없다 (섬 채팅으로 그냥 나감)
         var called=post(u,"/api/v1/agent-conversations/address",Map.of("text","동행"+a.login().substring(2,6)+"아 안녕"));
         assertThat(called.status()).isEqualTo(200);assertThat(called.body()).containsEntry("handled",false);
@@ -816,5 +817,33 @@ class AgentInteractionsApiTest {
             var r=post(u,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",a.id()));
             assertThat(r.status()).isEqualTo(403);assertThat(r.body().toString()).contains("SCRIPTED_COMPANION_FORBIDDEN");
         }finally{conversations.followEnabled=before;}
+    }
+
+    // 나현(고정 낚시 주민)은 다시 더블클릭으로 동행을 끝내면 끝인사(FAREWELL) → 실행기가 바로 낚시 자리로. 다른 주민은 그 자리에 멈춤(RELEASED)
+    @Test void dismissingNahyunSendsHerBackToFishingWhileOthersStay(){
+        User u=create(false),a=create(true),n=create(true);
+        live.set(List.of(resident(u,0,0),resident(a,2,0),resident(n,3,0)));
+        for(User agent:List.of(a,n)){
+            assertThat(post(agent,"/api/v1/agent/lease",Map.of("holder","interaction-test","ttlSeconds",600)).status()).isEqualTo(200);
+            assertThat(post(agent,"/api/v1/agent/heartbeat",Map.of("activity","explore","state","free","place","world","fencingToken",1)).status()).isEqualTo(200);
+        }
+        String nahyun=ScriptedCompanionPolicy.NAHYUN_LOGIN_ID;
+        jdbc.update("UPDATE agent_cards SET enabled=false,login_id=login_id||'-old'||floor(random()*1e9)::text WHERE login_id=?",nahyun);
+        jdbc.update("UPDATE agent_cards SET login_id=? WHERE login_id=?",nahyun,n.login());
+        jdbc.update("UPDATE auth_identities SET provider_subject=? WHERE provider='LOCAL' AND provider_subject=?",nahyun,n.login());
+        try{
+            assertThat(reasonAfterDismiss(u,a)).isEqualTo("RELEASED");
+            assertThat(reasonAfterDismiss(u,n)).isEqualTo("FAREWELL");
+        }finally{
+            jdbc.update("UPDATE auth_identities SET provider_subject=? WHERE provider='LOCAL' AND provider_subject=?",n.login(),nahyun);
+            jdbc.update("UPDATE agent_cards SET login_id=? WHERE login_id=?",n.login(),nahyun);
+        }
+    }
+    String reasonAfterDismiss(User u,User agent){
+        var r=post(u,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",agent.id()));
+        assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
+        String id=r.child("interaction").get("id").toString(),session=r.body().get("sessionId").toString();
+        assertThat(post(u,"/api/v1/agent-conversations/close",Map.of("sessionId",session,"release",true,"stay",true)).status()).isBetween(200,299);
+        return String.valueOf(get(agent,"/api/v1/agent/interactions/"+id+"?fencingToken=1").body().get("reason"));
     }
 }
