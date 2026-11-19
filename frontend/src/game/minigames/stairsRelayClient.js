@@ -6,6 +6,20 @@ import { roomSocketUrl } from '../../net/RoomSocket.js';
 export function stairsSocketUrl(room, env = import.meta.env, loc = location) {
   return roomSocketUrl('stairs', room, env, loc);
 }
+
+// 2:2 방장은 팀 0의 첫 주자다. 동행 주민 한 명만 초대해도 같은 편으로 배정되고,
+// 비어 있는 구간은 게임의 기본 자동 주자가 맡는다. 다른 주민도 준비돼 있으면
+// [다른 주민, 동행 주민, 다른 주민] 순서로 모두 함께 들어온다.
+export function companionRelayInviteOrder(residents, companionId) {
+  const available = (residents || []).filter((resident) => (resident.state ?? 'available') === 'available');
+  const companion = available.find((resident) => String(resident.playerId) === String(companionId));
+  if (!companion) return null;
+  const others = available.filter((resident) => resident !== companion);
+  return others.length >= 2
+    ? [others[0].playerId, companion.playerId, others[1].playerId]
+    : [companion.playerId];
+}
+
 export class StairsRelayClient extends SurvivalClient {
   constructor(options) { super({ ...options, basePath: '/stairs', url: options.url || stairsSocketUrl }); this.stepSeq = 0; }
   // 빠른 참가: 기다리는 방에 들어가고, 없으면 새 3:3 방 (이미 방에 있으면 그 방)

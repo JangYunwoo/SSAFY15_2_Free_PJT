@@ -91,6 +91,54 @@ public class RacingAgentDrivers {
         return out;
     }
 
+    /** Put the player's current companion in the room first when it is free, then use ordinary idle drivers. */
+    public List<AgentDriver> assignPreferred(UUID holder, UUID preferred, int count, Duration ttl) {
+        int n = Math.max(0, Math.min(count, MAX_COUNT));
+        if (n == 0) return List.of();
+        Instant now = Instant.now();
+        List<AgentDriver> out = new ArrayList<>();
+        if (preferred != null && !preferred.equals(holder) && agents.isAgent(preferred) && lease(preferred, holder, now, ttl)) {
+            String name = agents.players().stream().filter(p -> preferred.equals(p.get("playerId"))).map(p -> String.valueOf(p.get("nickname"))).findFirst().orElse("동행 에이전트");
+            out.add(new AgentDriver(preferred, name, lookOf(preferred)));
+        }
+        if (out.size() < n) for (Map.Entry<UUID, String> a : idle(now, n * 2 + 4)) {
+            if (out.size() >= n) break;
+            if (a.getKey().equals(holder) || a.getKey().equals(preferred) || !lease(a.getKey(), holder, now, ttl)) continue;
+            out.add(new AgentDriver(a.getKey(), a.getValue(), lookOf(a.getKey())));
+        }
+        return out;
+    }
+
+    /** 레이싱 대기실 "AI 주민 부르기" 후보: 이름이 있는 에이전트 전부 → 이름 (다른 판에 묶였거나 쉬는 중이면 busy). */
+    public record Roster(UUID id, String name, boolean busy) {
+    }
+
+    public List<Roster> roster(UUID holder) {
+        Instant now = Instant.now();
+        Set<UUID> busy = new LinkedHashSet<>(db.sql("""
+                SELECT player_id FROM racing_agent_turns
+                WHERE (holder_id IS DISTINCT FROM :holder AND leased_until IS NOT NULL AND leased_until > :now) OR (cooldown_until IS NOT NULL AND cooldown_until > :now)
+                """).param("holder", holder).param("now", at(now)).query(UUID.class).list());
+        List<Roster> out = new ArrayList<>();
+        for (Map<String, Object> p : agents.players())
+            if (p.get("nickname") instanceof String s && !s.isBlank() && p.get("playerId") instanceof UUID id)
+                out.add(new Roster(id, s, busy.contains(id)));
+        return out;
+    }
+
+    /** 방장이 고른 에이전트를 ttl 동안 holder 에게 묶는다 (이미 이 holder 에게 묶여 있어도 됨). 못 묶으면 null. */
+    public AgentDriver assignChosen(UUID holder, UUID agent, String name, Duration ttl) {
+        if (agent == null || agent.equals(holder) || !agents.isAgent(agent)) return null;
+        Instant now = Instant.now();
+        boolean held = db.sql("""
+                INSERT INTO racing_agent_turns(player_id, holder_id, leased_until, updated_at) VALUES (:id, :holder, :until, now())
+                ON CONFLICT (player_id) DO UPDATE SET holder_id=EXCLUDED.holder_id, leased_until=EXCLUDED.leased_until, updated_at=now()
+                WHERE (racing_agent_turns.leased_until IS NULL OR racing_agent_turns.leased_until <= :now OR racing_agent_turns.holder_id = :holder)
+                  AND (racing_agent_turns.cooldown_until IS NULL OR racing_agent_turns.cooldown_until <= :now)
+                """).param("id", agent).param("holder", holder).param("until", at(now.plus(ttl))).param("now", at(now)).update() == 1;
+        return held ? new AgentDriver(agent, name, lookOf(agent)) : null;
+    }
+
     /** 이미 판에 넣은 에이전트 다시 보여 주기 (같은 판 재요청): 이름 · 생김새 */
     public AgentDriver driver(UUID id, String name) {
         return new AgentDriver(id, name, lookOf(id));

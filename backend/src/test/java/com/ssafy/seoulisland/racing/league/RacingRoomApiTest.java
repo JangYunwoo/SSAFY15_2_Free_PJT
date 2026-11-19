@@ -111,6 +111,25 @@ class RacingRoomApiTest {
         return out;
     }
 
+    @Autowired RacingRankService rankService;
+
+    /** 시연(demo-unlock, 기본 켬): 랭크방도 방장이 고른 클래스(F1 포함)로 열고, 다른 랭크 티어 사람도 들어온다. */
+    @Test
+    void demoRankedRoomOpensAnyClassForEveryone() throws Exception {
+        Who host = join(), gold = join();
+        setProfile(host, "silver", 500);
+        setProfile(gold, "gold", 300);
+        Res created = send("POST", "/api/v1/racing/rooms", Map.of("kind", "RANKED", "tier", "diamond", "capacity", 4,
+                "carId", "f1-ferrari", "carKey", "default", "stats", BALANCED), host);
+        assertThat(created.status()).as(created.body().toString()).isEqualTo(200);
+        assertThat(created.body().path("tier").asString()).isEqualTo("diamond");
+        UUID roomId = UUID.fromString(created.body().path("id").asString());
+        Res joined = send("POST", "/api/v1/racing/rooms/" + roomId + "/join", car("f1-ferrari"), gold);
+        assertThat(joined.status()).as(joined.body().toString()).isEqualTo(200);
+        assertThat(send("POST", "/api/v1/racing/rooms/" + roomId + "/leave", null, gold).status()).isEqualTo(200);
+        assertThat(send("POST", "/api/v1/racing/rooms/" + roomId + "/leave", null, host).status()).isEqualTo(200);
+    }
+
     @Test
     void rankedRoomTierLockFinishAndRpOnce() throws Exception {
         List<Who> ws = new ArrayList<>();
@@ -134,9 +153,15 @@ class RacingRoomApiTest {
                 "assistProfile", "F1_RAW"), ws.get(1)).status()).isEqualTo(400);
         assertThat(send("POST", "/api/v1/racing/rooms/join", Map.of("code", code, "carId", "kart-red", "carKey", "default",
                 "stats", Map.of("topSpeed", 60, "acceleration", 60, "cornering", 40, "braking", 40, "control", 40)), ws.get(1)).status()).isEqualTo(400);
-        Res wrongTier = send("POST", "/api/v1/racing/rooms/" + roomId + "/join", car("kart-red"), gold);
-        assertThat(wrongTier.status()).isEqualTo(409);
-        assertThat(wrongTier.body().path("code").asString()).isEqualTo("RACING_ROOM_CONFLICT");
+        // 정식 시즌(demo-unlock 끔): 다른 티어 사람은 랭크방에 못 들어옴
+        rankService.setDemoUnlock(false);
+        try {
+            Res wrongTier = send("POST", "/api/v1/racing/rooms/" + roomId + "/join", car("kart-red"), gold);
+            assertThat(wrongTier.status()).isEqualTo(409);
+            assertThat(wrongTier.body().path("code").asString()).isEqualTo("RACING_ROOM_CONFLICT");
+        } finally {
+            rankService.setDemoUnlock(true);
+        }
         assertThat(send("POST", "/api/v1/racing/rooms/join", Map.of("code", "ZZZZZZ", "carId", "kart-red", "carKey", "default", "stats", BALANCED), ws.get(1)).status()).isEqualTo(404);
 
         for (int i = 1; i < 4; i++) {
