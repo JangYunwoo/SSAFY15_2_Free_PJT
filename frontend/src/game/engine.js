@@ -3233,6 +3233,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     canvas.focus({ preventScroll: true }); sfx.open();
     if (myVehicleAssetId) trackDriveStarted(myVehicleAssetId);
     tutorial.near('car');
+    // 차량 승하차 단위 테스트는 대화 모듈을 만들지 않으므로, 실제 섬 엔진에서만 동행 탑승을 연결한다.
     if(typeof agentConversation !== 'undefined') bringScriptedCompanionIntoCar();
     toast('W 가속 · S 브레이크 · A/D 핸들 · Shift 부스터 · V / E 내리기');
     // 걷기 안내 중에 차에 타면 같은 목적지로 차 길을 다시 찾는다 (1101 #14)
