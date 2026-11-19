@@ -1,0 +1,11 @@
+# /etc/systemd/system/seoulisland-logs-archive.timer — 매일 00:10 (한국 시간)
+[Unit]
+Description=Daily seoulisland backend log archive
+
+[Timer]
+OnCalendar=*-*-* 00:10:00 Asia/Seoul
+# 그 시각에 EC2 가 꺼져 있었으면 켜진 뒤 바로 한 번
+Persistent=true
+
+[Install]
+WantedBy=timers.target
