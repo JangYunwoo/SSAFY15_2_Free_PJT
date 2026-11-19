@@ -34,18 +34,13 @@ OLD_PORT=$(port_of "$OLD"); NEW_PORT=$(port_of "$NEW")
 echo "활성화: $OLD($OLD_PORT) → $NEW($NEW_PORT), 이미지 $TAG"
 
 # 1. 새 색 기동 — ★ APP_INSTANCE_COLOR 를 색마다. 나머지 옵션은 운영 스크립트 값 그대로
-#    ★ 로그는 CloudWatch Logs(/seoulisland/backend)로. 컨테이너를 지워도 남는다. 자격 증명은 EC2 IAM Role 만 쓴다.
-#      스트림 = <컨테이너 이름>/<릴리스 TAG>/<컨테이너 ID 12자> → 색 · 릴리스 · 컨테이너마다 따로 (blue · green 이 같이 떠도 안 섞임)
-#      non-blocking: CloudWatch 가 막혀도 앱 stdout 이 멈추지 않는다 (버퍼 25m 가 차면 그 사이 로그만 버림)
-#      docker logs 는 Docker 20.10+ dual logging 으로 그대로 된다. 자세한 내용: docs/ops/cloudwatch-logs.md
+#    ★ 로그는 EC2 호스트 journald 로 (Docker journald 드라이버). 컨테이너를 지워도 남는다. AWS 계정 · 키 불필요.
+#      tag = <컨테이너 이름>/<릴리스 TAG>/<컨테이너 ID 12자> → journald 의 SYSLOG_IDENTIFIER. 색은 CONTAINER_NAME 으로도 거른다
+#      non-blocking: journald 가 밀려도 앱 stdout 이 멈추지 않는다. docker logs 도 그대로 된다. 자세한 내용: docs/ops/backend-logs.md
+#      운영 스크립트에는 deploy/roles/ec2/install-backend-logs.sh 가 이 한 줄을 넣는다
 docker rm -f "seoulisland-backend-$NEW" >/dev/null 2>&1 || true
 docker run -d --name "seoulisland-backend-$NEW" \
-  --log-driver awslogs \
-  --log-opt awslogs-region=ap-northeast-2 \
-  --log-opt awslogs-group=/seoulisland/backend \
-  --log-opt awslogs-create-group=true \
-  --log-opt tag="{{.Name}}/$TAG/{{.ID}}" \
-  --log-opt mode=non-blocking --log-opt max-buffer-size=25m \
+  --log-driver journald --log-opt tag="{{.Name}}/$TAG/{{.ID}}" --log-opt mode=non-blocking --log-opt max-buffer-size=25m \
   --env-file /etc/seoulisland/backend.env \
   -e APP_INSTANCE_COLOR="$NEW" \
   -e SERVER_PORT=8080 \

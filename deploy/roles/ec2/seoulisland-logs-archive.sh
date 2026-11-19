@@ -1,35 +1,34 @@
 #!/usr/bin/env bash
 # 사용법: sudo seoulisland-logs-archive.sh [YYYY-MM-DD]   (기본: 어제, 한국 시간)
-# CloudWatch /seoulisland/backend 에서 그날 main blue/green 로그를 받아 EC2 디스크에 txt 로 쓰고,
+# EC2 journald 에 쌓인 main blue/green 로그(Docker journald 드라이버)에서 그날 것을 txt 로 쓰고,
 # 7일 지난 날짜 폴더는 지운다. 매일 00:10(KST) seoulisland-logs-archive.timer 가 어제 것을 받는다.
-# 결과: /var/log/seoulisland/backend/<날짜>/seoulisland-backend-<색>.txt (한 줄 = 로그 스트림 \t 로그)
-# 자격 증명은 EC2 IAM Role (logs:FilterLogEvents). 자세한 내용: docs/ops/cloudwatch-logs.md
+# 결과: /var/log/seoulisland/backend/<날짜>/seoulisland-backend-<색>.txt
+#   한 줄 = <시각> <호스트> <컨테이너 이름>/<릴리스 TAG>/<컨테이너 ID>[pid]: <로그 한 줄(JSON)>
+# adm 그룹(ubuntu 포함)이 읽을 수 있다 → scp 로 바로 받는다. 자세한 내용: docs/ops/backend-logs.md
 set -euo pipefail
 
-REGION="${LOG_REGION:-ap-northeast-2}"
-GROUP="${LOG_GROUP:-/seoulisland/backend}"
 ROOT="${LOG_ARCHIVE_DIR:-/var/log/seoulisland/backend}"
 KEEP_DAYS="${LOG_KEEP_DAYS:-7}"
-AWS="${AWS_CLI:-aws}"
-export TZ=KST-9 AWS_PAGER="" LC_ALL=C   # KST-9 = UTC+9 (POSIX 형식이라 tzdata 없이도 된다)
+READ_GROUP="${LOG_READ_GROUP:-adm}"
+JOURNALCTL="${JOURNALCTL:-journalctl}"
+export TZ=KST-9 LC_ALL=C.UTF-8   # KST-9 = UTC+9 (POSIX 형식이라 tzdata 없이도 된다)
 
 DAY="${1:-$(date -d yesterday +%F)}"
 [[ "$DAY" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] && date -d "$DAY" >/dev/null 2>&1 || { echo "날짜는 YYYY-MM-DD: $DAY" >&2; exit 2; }
-START=$(( $(date -d "$DAY" +%s) * 1000 ))
-END=$(( $(date -d "$DAY + 1 day" +%s) * 1000 - 1 ))   # filter-log-events 의 end-time 은 그 시각을 포함한다
+NEXT="$(date -d "$DAY + 1 day" +%F)"
 
 umask 027
 OUT="$ROOT/$DAY"
-mkdir -p "$OUT"
-trap 'rm -f "$OUT"/.*.txt.tmp' EXIT   # 받다 실패하면 반쯤 쓴 파일은 지우고, 전에 받은 txt 는 그대로 둔다
+install -d -m 750 -g "$READ_GROUP" "$ROOT" "$OUT"
+trap 'rm -f "$OUT"/.*.txt.tmp' EXIT   # 쓰다 실패하면 반쯤 쓴 파일은 지우고, 전에 쓴 txt 는 그대로 둔다
 for color in blue green; do
   name="seoulisland-backend-$color"
   tmp="$OUT/.$name.txt.tmp"
-  # 여러 컨테이너(스트림)의 로그가 섞여 오므로 시각순으로 정렬한 뒤 시각(ms) 열은 뺀다. 로그 본문에 시각이 있다.
-  "$AWS" logs filter-log-events --region "$REGION" --log-group-name "$GROUP" \
-    --log-stream-name-prefix "$name/" --start-time "$START" --end-time "$END" \
-    --query 'events[].[timestamp,logStreamName,message]' --output text \
-    | sort -s -n -k1,1 | cut -f2- > "$tmp"
+  # --all: 한글 등 UTF-8 본문을 [blob data] 로 줄이지 않게
+  "$JOURNALCTL" --no-pager --quiet --all --output=short-iso-precise \
+    --since "$DAY 00:00:00" --until "$NEXT 00:00:00" "CONTAINER_NAME=$name" > "$tmp"
+  chgrp "$READ_GROUP" "$tmp"
+  chmod 640 "$tmp"
   mv -f "$tmp" "$OUT/$name.txt"
   echo "$OUT/$name.txt: $(wc -l < "$OUT/$name.txt")줄"
 done
