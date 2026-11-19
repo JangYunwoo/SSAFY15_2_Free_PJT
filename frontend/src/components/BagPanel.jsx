@@ -110,10 +110,12 @@ export function FishItems({ fish, t, language = 'ko', onShow, showing }) {
   if (fish.state === 'idle' || fish.state === 'loading') return <p className="bag-empty">{t('bagFishLoading')}</p>;
   if (fish.state === 'error') return <p role="alert" className="bag-empty">{why(fish.error, t)}</p>;
   if (!fish.list.length) return <p className="bag-empty">{t('bagFishEmpty')}</p>;
-  return <ul className="bag-items fish-bag-items">{sortFishInventory(fish.list).map((item) => <li key={item.id}>
+  // 줄 어디를 눌러도 자랑 (HUD 🐟 물고기 자랑하기 단추로 바로 열림)
+  return <ul className={`bag-items fish-bag-items${onShow ? ' fish-bag-pickable' : ''}`}>{sortFishInventory(fish.list).map((item) => <li key={item.id}
+    onClick={onShow && !showing ? () => onShow(item) : undefined}>
     <FishBagPic item={item} />
     <b>{item.grade && <i className="fish-bag-grade" style={{ background: GRADE_COLOR[item.grade] }}>{item.grade}</i>}{localizeItemName(item.name, item.speciesCode || item.code, language)}</b><em>{t('bagFishValue', { length: item.lengthCm, price: item.salePrice.toLocaleString() })}</em>
-    {onShow && <button type="button" className="chip fish-showcase-button" disabled={!!showing} onClick={() => onShow(item)}>{t(showing === item.id ? 'bagShowing' : 'bagShowOff')}</button>}
+    {onShow && <button type="button" className="chip fish-showcase-button" disabled={!!showing} onClick={(e) => { e.stopPropagation(); onShow(item); }}>{t(showing === item.id ? 'bagShowing' : 'bagShowOff')}</button>}
   </li>)}</ul>;
 }
 

@@ -776,7 +776,7 @@ export default Object.freeze({
   hudAutoDrive: '자동 운전 · ', hudAutoSail: '⛴ 자동 운항 · ', hudAutoMove: '자동 이동 · ', hudBoatGuide: '⛴ 뱃길 안내 · ', hudRouteGuide: '길 안내 · ', hudPierArrived: '선착장 앞이에요 · E로 내려요',
   hudBoatDistance: '남은 거리 {distance}m · 배로 약 {seconds}초 · {control}', hudTakeControl: '운전 키를 누르면 직접 운전 · Esc로 정지', hudSteerArrow: '화살표 쪽으로 운전하세요',
   hudTravelTime: '{mode} 약 {seconds}초 · {control}', hudByCar: '차로', hudOnFoot: '걸어서', hudStopMovement: '이동 키 또는 Esc로 정지', hudFollowArrows: '바닥의 반짝이는 화살표를 따라 가세요',
-  hudStopAutoMove: '자동 이동 정지', hudEndGuide: '안내 종료', hudBugReportTitle: '현재 화면과 오류 정보를 함께 보내요', hudBugReport: '🐞 버그 신고',
+  hudStopAutoMove: '자동 이동 정지', hudEndGuide: '안내 종료', hudBugReportTitle: '현재 화면과 오류 정보를 함께 보내요', hudBugReport: '🐞 버그 신고', hudFishBragTitle: '가방 속 물고기를 골라 주변에 자랑해요', hudFishBrag: '🐟 물고기 자랑하기',
   hudTimePlace: '시간과 현재 위치', hudIndoors: '실내', hudStatusAria: '재화와 주민', hudOpenWallet: '냥 내역 보기',
   hudOfflineMemberTitle: '다시 로그인하면 회원 기록을 불러와요. 회원 재화를 로컬에 지급하지 않아요.', hudOfflineGuestTitle: '손님 체험은 이 브라우저에 저장돼요.', hudGuestPlay: '손님 체험',
   hudMenu: '메뉴', hudIslandMenu: '섬 메뉴', hudOpenInventory: '인벤토리 열기 (I)', hudInventory: '🎒 인벤토리', hudAuth: '🔑 로그인·회원가입', hudReplayTutorial: '🎬 튜토리얼 다시 보기',

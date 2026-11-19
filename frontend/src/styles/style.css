@@ -1015,6 +1015,8 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .fish-market-notice { margin: 0; color: #245f58; font-weight: var(--weight); }
 .fish-market-limit { margin: 0; color: #6b5a2e; font-size: 13px; }
 .fish-bag-items em { white-space: nowrap; }
+.fish-bag-pickable li { cursor: pointer; }
+.fish-bag-pickable li:hover { background: #FFF4D6; }
 /* 🏛️ 서울시청 민원실: 지원금 슬롯 (CityHallDesk) */
 .cityhall-desk { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .cityhall-desk-total { margin: 0; padding: 10px 12px; border-radius: 12px; background: #ece9fb; color: #3c3878; }
