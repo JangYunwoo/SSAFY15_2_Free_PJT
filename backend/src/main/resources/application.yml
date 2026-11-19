@@ -118,6 +118,12 @@ app:
     companion:
       enabled: ${DEMO_COMPANION_ENABLED:true}
   agents:
+    follow:
+      # 더블클릭 동행 (2026-11-19): 모든 유저가 아무 AI 주민이나 더블클릭하면 말 없이 따라옴 (대답 · LLM 없음).
+      # 끄면(AGENT_FOLLOW_ENABLED=false) 예전처럼 시연 계정만 나현과 동행하고, 나머지는 AI 대화로 돌아간다.
+      enabled: ${AGENT_FOLLOW_ENABLED:true}
+      # 섬 전체 동시 동행 수 상한 (넘으면 "지금은 주민들이 바빠요")
+      max-active: ${AGENT_FOLLOW_MAX_ACTIVE:50}
     racing:
       # 레이싱 "AI로 채우기" 에이전트: 한 판 뒤 쉬는 시간 (다른 에이전트가 돌아가며 나감)
       race-cooldown: ${AGENTS_RACING_RACE_COOLDOWN:PT2M}

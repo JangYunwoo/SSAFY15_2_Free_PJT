@@ -62,6 +62,15 @@ public class AgentConversation {
     /** Residents invited to a stairs game (4-1): busy for others, and the owner's conversation survives the game. */
     private AgentStairsHolds holds=new AgentStairsHolds();
     @org.springframework.beans.factory.annotation.Autowired(required=false) void stairsHolds(AgentStairsHolds value){if(value!=null)holds=value;}
+    /**
+     * 더블클릭 동행 (2026-11-19 핫픽스): 모든 유저가 아무 AI 주민이나 더블클릭하면 말 없이 따라온다 (대답 · LLM 없음).
+     * 끄면(AGENT_FOLLOW_ENABLED=false) 예전처럼 시연 계정만 나현과 동행하고, 나머지는 AI 대화로 돌아간다.
+     * 주민 1명은 유저 1명만 따라가고, 섬 전체 동행 수는 followMaxActive 를 넘지 않는다.
+     */
+    @org.springframework.beans.factory.annotation.Value("${app.agents.follow.enabled:true}") boolean followEnabled=true;
+    @org.springframework.beans.factory.annotation.Value("${app.agents.follow.max-active:50}") int followMaxActive=50;
+    public boolean followEnabled(){return followEnabled;}
+    static final List<String> FOLLOW_GREETINGS=List.of("안녕하세요! 같이 갈게요.","반가워요! 어디 가세요? 따라갈게요.","좋아요, 함께 다녀요!");
     /** The user may stay in the 63-building game room this long, choosing residents, before the conversation ends as usual. */
     static final long STAIRS_PICK_MS=3*60_000;
     static final String STAIRS_PLACE="mini:stairsrelay";
@@ -117,6 +126,8 @@ public class AgentConversation {
         LinkedHashMap<UUID,Map<String,Object>> replies=new LinkedHashMap<>();
         Set<UUID> processed=new HashSet<>();
         boolean scripted;
+        /** 더블클릭 동행: 대답하지 않고 따라오기만 (시연 나현 대본 동행은 false) */
+        boolean quiet;
     }
     public AgentConversation(Island island, AgentAccounts accounts, AgentChatTurns turns, PropertyVisits visits,
             AgentConversationModel model, JdbcClient db, JsonMapper json, AgentConversationKnowledge knowledge,AgentInteractions interactions) {
@@ -291,19 +302,33 @@ public class AgentConversation {
      * 일반 대화 세션과 같은 수명·권한·연결 검사를 쓰되, 채팅·LLM 추론은 만들지 않는다.
      */
     public Map<String,Object> startScriptedFollow(UUID me) {
+        return startScriptedFollow(me,null,true);
+    }
+    /**
+     * 더블클릭 동행. presenter(시연 계정)는 대상이 없으면 나현이고, 나현과는 대화 대본(고정 대사)도 그대로 쓴다.
+     * 그 밖에는 followEnabled 일 때만, 고른 주민이 말 없이 따라온다 (quiet: 채팅은 섬 전체 채팅으로).
+     */
+    public Map<String,Object> startScriptedFollow(UUID me,UUID requested,boolean presenter) {
+        if(!presenter && !followEnabled) throw fail(409,"FOLLOW_DISABLED","지금은 주민과 함께 다닐 수 없어요.");
+        if(!presenter && requested==null) throw fail(400,"INVALID_REQUEST","같이 다닐 주민을 골라 주세요.");
         if(!interactions.enabled()) throw fail(409,"INTERACTION_UNAVAILABLE","지금은 함께 움직이기 어려워요.");
-        UUID target=db.sql("""
-                SELECT p.id FROM players p
-                  JOIN auth_identities ai ON ai.account_id=p.account_id AND ai.provider='LOCAL'
-                  JOIN agent_cards c ON c.login_id=ai.provider_subject AND c.enabled
-                 WHERE c.login_id=?
-                """).param(ScriptedCompanionPolicy.NAHYUN_LOGIN_ID).query(UUID.class).optional()
-                .orElseThrow(()->fail(404,"AGENT_NOT_FOUND","나현을 찾지 못했어요."));
+        UUID target=requested!=null?requested:scriptedCompanion();
+        boolean quiet=!presenter || !Objects.equals(target,scriptedCompanionOrNull());
         ConversationResident[] pair=validate(me,target);
+        UUID invitedBy=holds.holder(target);
+        if(invitedBy!=null && !invitedBy.equals(me))throw busy(pair[1],"지금 63빌딩 경기에 가는 중이에요.");
         Session previous;
         Session current;
         synchronized(this) {
             expire();
+            if(quiet){
+                // 주민 1명은 유저 1명만 따라간다 (먼저 부른 사람이 임자) · 섬 전체 동행 수 상한
+                boolean taken=sessions.entrySet().stream().anyMatch(e->!e.getKey().equals(me) && e.getValue().agent.equals(target));
+                if(taken)throw fail(409,"AGENT_TAKEN",pair[1].name()+" 님은 지금 다른 친구와 다니고 있어요.");
+                Session mine=sessions.get(me);
+                long following=sessions.values().stream().filter(x->x.quiet && x!=mine).count();
+                if(following>=followMaxActive)throw fail(429,"FOLLOW_BUSY","지금은 주민들이 바빠요. 잠시 뒤 다시 불러 주세요.");
+            }
             Session existing=sessions.get(me);
             if(existing!=null && existing.agent.equals(target)) {
                 current(me,existing,pair);
@@ -317,6 +342,7 @@ public class AgentConversation {
                 previous=sessions.put(me,current);
             }
             current.scripted=true;
+            current.quiet=quiet;
         }
         if(previous!=null) interactions.cancelPending(me,previous.id);
         UUID session=current.id;
@@ -332,8 +358,17 @@ public class AgentConversation {
         Map<String,Object> result=new LinkedHashMap<>();
         result.put("sessionId",session); result.put("playerId",target); result.put("publicId",pair[1].publicId());
         result.put("name",pair[1].name()); result.put("visibility","nearby-public"); result.put("silent",true);
+        result.put("quiet",quiet);
         result.put("interaction",interaction);
+        // 인사하며 다가온다 (고정 문구 · LLM 없음). 말풍선이 안 떠도 동행은 그대로.
+        if(quiet && previous==null){
+            try{island.conversationSay(pair[0],pair[1],UUID.randomUUID(),true,FOLLOW_GREETINGS.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(FOLLOW_GREETINGS.size())),null);}
+            catch(RuntimeException skipped){log.debug("agent.follow greeting skipped user={} target={}",me,target);}
+        }
         return result;
+    }
+    private UUID scriptedCompanionOrNull(){
+        try{return scriptedCompanion();}catch(ApiProblem none){return null;}
     }
     private UUID scriptedCompanion() {
         return db.sql("""
@@ -346,11 +381,13 @@ public class AgentConversation {
     }
     private record ScriptedSession(Session session,ConversationResident[] pair) {}
     private ScriptedSession scriptedSession(UUID me) {
-        UUID target=scriptedCompanion();
+        UUID target;
+        synchronized(this){Session s=sessions.get(me);target=s!=null && s.scripted?s.agent:null;}
+        if(target==null) throw fail(409,"SESSION_EXPIRED","주민을 먼저 더블클릭해 동행을 시작해 주세요.");
         ConversationResident[] pair=validate(me,target);
         synchronized(this) {
             Session session=sessions.get(me);
-            if(session==null || !session.agent.equals(target)) throw fail(409,"SESSION_EXPIRED","나현을 먼저 더블클릭해 동행을 시작해 주세요.");
+            if(session==null || !session.agent.equals(target)) throw fail(409,"SESSION_EXPIRED","주민을 먼저 더블클릭해 동행을 시작해 주세요.");
             current(me,session,pair);
             return new ScriptedSession(session,pair);
         }
@@ -451,14 +488,14 @@ public class AgentConversation {
         }),FISH_SHOW_REPLY_DELAY_MS,TimeUnit.MILLISECONDS);
     }
     public void close(UUID me,Close request) {
-        UUID removed=null,agent=null;
+        UUID removed=null,agent=null;boolean quiet=false;
         synchronized(this){
             Session s=sessions.get(me);
-            if(s!=null && request!=null && s.id.equals(request.sessionId())){sessions.remove(me);removed=s.id;agent=s.agent;}
+            if(s!=null && request!=null && s.id.equals(request.sessionId())){sessions.remove(me);removed=s.id;agent=s.agent;quiet=s.quiet;}
         }
         if(removed!=null && interactions.enabled()){
             // 시연 "그 자리에 멈춤": 멈춤 이유(RELEASED)를 먼저 남긴다 (cancelPending 의 SESSION_CHANGED 가 먼저 닫지 않게)
-            if(request.stays() && interactions.demo())interactions.cancelOpen(me,agent,AgentInteractions.RELEASED);
+            if(request.stays() && (interactions.demo() || quiet))interactions.cancelOpen(me,agent,AgentInteractions.RELEASED);
             interactions.cancelPending(me,removed);
             if(request.released())interactions.cancelOpen(me,agent);
         }
@@ -475,14 +512,14 @@ public class AgentConversation {
         if(together==null){
             // One of them already went into (or out of) the home: the conversation waits for the other a moment.
             // 시연: 사용자가 게임 · 가게 안에 있는 동안에도 기다리는 동행이 살아 있다고 알린다 (나오면 그대로 다시 따라감).
-            if(interactions.demo())interactions.touchConversation(me,s.agent,s.id,()->{synchronized(this){if(sessions.get(me)!=s)throw fail(409,"SESSION_EXPIRED","대화 상대를 다시 선택해 주세요.");}});
+            if(interactions.demo() || s.quiet)interactions.touchConversation(me,s.agent,s.id,()->{synchronized(this){if(sessions.get(me)!=s)throw fail(409,"SESSION_EXPIRED","대화 상대를 다시 선택해 주세요.");}});
             // 시연: 사용자가 먼저 집(친구 집 포함)에 들어갔으면 따라오던 주민도 그 집으로 따라 들어온다.
-            if(interactions.demo())joinHome(me,s);
+            if(interactions.demo() || s.quiet)joinHome(me,s);
             if(interactions.enabled()){var action=interactions.current(me,s.agent);if(action!=null)result.put("interaction",action);}
             return result;
         }
         if(interactions.enabled())interactions.touchConversation(me,s.agent,s.id,()->current(me,s,validate(me,s.agent)));
-        if(interactions.demo())rideWhenDriving(me,s,together);
+        if(interactions.demo() || s.quiet)rideWhenDriving(me,s,together);
         if(interactions.enabled()){
             var action=interactions.current(me,s.agent);
             // A call that ran out (path, space change, slow start) is simply made again: the resident keeps coming back

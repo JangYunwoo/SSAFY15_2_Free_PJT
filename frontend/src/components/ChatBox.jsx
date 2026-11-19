@@ -18,7 +18,8 @@ const emoteLabel = (t, { id, label }) => { const key = `chatEmote_${id}`; const 
 export default function ChatBox({ engine }) {
   useAgentConversationLifecycle(engine);
   const chat = useUi((s) => s.chat);
-  const agentConversation = useUi((s) => s.agentConversation);
+  // 더블클릭 동행(quiet)은 대화가 아니다: 입력창은 "섬 주민 모두에게 말하기" 그대로, 말은 섬 채팅으로
+  const agentConversation = useUi((s) => (s.agentConversation?.quiet ? null : s.agentConversation));
   // AI 와 대화 중: 누구와 말하는지는 입력창 "○○에게 할 말"로만. 답을 기다리는 표시("입력 중…")는 띄우지 않는다 (상태는 agentConversation.awaiting 에 그대로)
   const { t } = useI18n();
   const open = useUi((s) => s.chatOpen);
@@ -81,7 +82,7 @@ export default function ChatBox({ engine }) {
       });return;
     }
     setSending(true);
-    try { if (await engine.say(submitted) !== false) {setText(current => current === submitted ? '' : current); if(!ui.get().agentConversation) engine.closeChat();} }
+    try { if (await engine.say(submitted) !== false) {setText(current => current === submitted ? '' : current); if(!ui.get().agentConversation || ui.get().agentConversation.quiet) engine.closeChat();} }
     finally {setSending(false);}
   };
   // 빈 입력창에서 포커스가 나가면 닫는다. 채팅창 안 버튼(신고 · 보내기)으로 옮기거나 신고 창이 열릴 때는 그대로 둔다
