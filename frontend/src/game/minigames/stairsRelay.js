@@ -104,10 +104,11 @@ export class StairsRelayGame extends StairsGame {
     if (this.rooms == null) list.append(node('li', t('miniStairsRelayLoading'), 'sr-empty'));
     else if (!this.rooms.length) list.append(node('li', t('miniStairsRelayNoRooms'), 'sr-empty'));
     for (const r of this.rooms || []) {
-      const li = node('li'); li.append(node('span', `${r.name} · ${r.size}:${r.size} · ${r.count}/${r.capacity}`));
+      const filled=r.reserved ?? r.count;
+      const li = node('li'); li.append(node('span', `${r.name} · ${r.size}:${r.size} · ${filled}/${r.capacity}`));
       [0, 1].forEach((team) => {
         const b = node('button', t('miniStairsRelayJoinTeam', { team: t(team ? 'miniStairsRelayTeamB' : 'miniStairsRelayTeamA'), count: r.teams?.[team] ?? 0, size: r.size }), 'btn');
-        b.disabled = (r.teams?.[team] ?? 0) >= r.size; b.onclick = () => this.enter((p) => c.join(r.id, { ...p, team })); li.append(b);
+        b.disabled = filled >= r.capacity || (r.teams?.[team] ?? 0) >= r.size; b.onclick = () => this.enter((p) => c.join(r.id, { ...p, team })); li.append(b);
       });
       list.append(li);
     }
@@ -133,7 +134,7 @@ export class StairsRelayGame extends StairsGame {
     const autoInviting = this.autoInviteCompanion(room);
     if (room.cohort) this.paintCohort(panel, room);
     else if (autoInviting) panel.append(node('p', t('miniStairsRelayCompanionCalling'), 'sr-note'));
-    else if (room.host === room.you && room.size === 2 && room.players.filter(p=>!p.left).length === 1) this.paintResidents(panel, room, 3);
+    else if (room.host === room.you && room.size === 2 && this.residentSlots(room) > 0) this.paintResidents(panel, room, this.residentSlots(room));
     const row = node('div', '', 'btn-row');
     const swap = node('button', t('miniStairsRelaySwitchTeam'), 'btn'); swap.disabled = this.status !== 'online'; swap.onclick = () => { sfx.click(); this.client.switchTeam(); }; row.append(swap);
     if (room.host === room.you) { const go = node('button', t('miniStairsRelayStartNow'), 'btn green'); go.disabled = this.status !== 'online' || Boolean(room.cohort && !room.cohort.ready); go.onclick = () => { sfx.click(); this.client.start(); }; row.append(go); }
@@ -172,6 +173,13 @@ export class StairsRelayGame extends StairsGame {
   }
 
   // 부른 AI 주민: 오는 중(남은 시간 · 늦는 이유) · 도착 · 못 옴(이유). 못 온 자리는 다른 주민으로 바꿔 부름 (자동 주자로 채우지 않음)
+  residentSlots(room) {
+    const players=room.players.filter((player)=>!player.left);
+    const seats=room.cohort?.seats?.filter((seat)=>seat.state!=='FAILED') ?? [];
+    const joined=new Set(players.map((player)=>player.id));
+    const reserved=players.length+seats.filter((seat)=>!joined.has(seat.playerId)).length;
+    return Math.max(0,Math.min(3-seats.length,room.size*2-reserved));
+  }
   paintCohort(panel, room) {
     const t = i18n.t, c = room.cohort, seats = c.seats ?? [];
     panel.append(node('p', c.ready ? t('miniStairsRelayResidentsReady') : t('miniStairsRelayResidentsWaiting', { minutes: Math.round((c.waitSeconds ?? 180) / 60) }), 'sr-note'));
@@ -183,8 +191,8 @@ export class StairsRelayGame extends StairsGame {
       list.append(node('li', text, seat.state === 'FAILED' ? 'sr-failed' : ''));
     }
     panel.append(list);
-    const open = seats.filter((x) => x.state !== 'FAILED').length;
-    if (room.host === room.you && room.phase === 'waiting' && open < 3) this.paintResidents(panel, room, 3 - open);
+    const need=this.residentSlots(room);
+    if (room.host === room.you && room.phase === 'waiting' && need > 0) this.paintResidents(panel, room, need);
   }
   // 같은 섬의 AI 주민 (63빌딩에서 가까운 순): 바쁜 주민 · 조건이 안 맞는 주민은 이유와 함께 보이고 고를 수 없음
   paintResidents(panel, room, need = 3) {

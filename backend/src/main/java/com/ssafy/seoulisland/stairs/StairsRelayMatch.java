@@ -48,11 +48,12 @@ final class StairsRelayMatch {
     }
     Cohort cohort;String cohortFailure;long cohortTouched;
     boolean arrived(UUID id){Player p=players.get(id);return p!=null&&!p.left;}
+    int reservedSlots(){return active().size()+(cohort==null?0:(int)cohort.agents().keySet().stream().filter(id->!arrived(id)).count());}
     boolean cohortReady(){
         if(cohort==null)return true;
         var open=cohort.agents().keySet();
         return cohortFailure==null && !open.isEmpty() && open.stream().allMatch(this::arrived)
-                && active().stream().allMatch(p->p.socket!=null && !p.bot && (p.id.equals(cohort.owner()) || open.contains(p.id)));
+                && active().stream().allMatch(p->p.socket!=null && !p.bot && (!p.agent || open.contains(p.id)));
     }
     /** 한 주민이 못 옴: 이유를 남기고 (방은 그대로) 사람이 다른 주민을 고를 수 있게 */
     synchronized void failSeat(UUID agent,String reason){
@@ -202,7 +203,7 @@ final class StairsRelayMatch {
     }
 
     // ---------- 화면에 내려 줄 것 ----------
-    synchronized Map<String,Object> summary(){return Map.of("id",id,"name",name,"size",size,"capacity",capacity,"count",active().size(),"phase",phase,"teams",List.of(team(0).size(),team(1).size()));}
+    synchronized Map<String,Object> summary(){return Map.of("id",id,"name",name,"size",size,"capacity",capacity,"count",active().size(),"reserved",reservedSlots(),"phase",phase,"teams",List.of(team(0).size(),team(1).size()));}
     synchronized Map<String,Object> view(UUID who,long now,boolean full){
         member(who);Map<String,Object> r=new LinkedHashMap<>(summary());
         if(cohort!=null){

@@ -114,7 +114,9 @@ class StairsRelayMatchTest {
     }
     @Test void scriptedCompanionIsShownAndUsesTheAutomaticRunner(){
         StairsRelayMatch r=room(2);UUID host=add(r,"발표자",0),nahyun=UUID.randomUUID();
+        long rosterVersion=r.rosterVersion;
         r.joinScriptedAgent(nahyun,"나현",now);
+        assertThat(r.rosterVersion).isEqualTo(rosterVersion+1);
         assertThat(r.players.get(nahyun).bot).isTrue();assertThat(r.players.get(nahyun).agent).isTrue();
         assertThat(r.view(host,now,true).toString()).contains("나현");
         toPlaying(r);run(r,Map.of(host,150L),now+3_000);
