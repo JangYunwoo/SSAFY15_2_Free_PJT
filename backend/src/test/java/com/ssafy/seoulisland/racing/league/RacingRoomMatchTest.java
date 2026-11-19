@@ -24,6 +24,18 @@ class RacingRoomMatchTest {
         return new RacingRoomMatch("ABCDEF", "테스트", kind, "silver", MAP, ref, laps, capacity, aiFill, 0);
     }
 
+    @Test
+    void scriptedCompanionAppearsAsReadyAutomaticDriver() {
+        RacingRoomMatch m=room("ARCADE",4,false,1);UUID host=UUID.randomUUID(), nahyun=UUID.randomUUID();
+        m.join(host,"발표자","kart-red","default",BALANCED,0);
+        m.joinScriptedAgent(nahyun,"나현",0);
+        assertThat(m.players.get(nahyun).bot).isTrue();
+        assertThat(m.players.get(nahyun).ready).isTrue();
+        assertThat(m.view(host,0).get("players").toString()).contains("나현");
+        m.start(host,0);
+        assertThat(m.grid()).extracting(x->x.nickname).contains("나현");
+    }
+
     @org.junit.jupiter.api.Test
     void hostChangesMapOnlyWhileWaitingAndOthersMustReady() {
         RacingRoomMatch m = room("FRIENDLY", 4, false, 3);

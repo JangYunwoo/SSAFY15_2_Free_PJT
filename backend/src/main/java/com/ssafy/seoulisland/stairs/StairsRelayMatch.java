@@ -90,6 +90,13 @@ final class StairsRelayMatch {
         require(phase.equals("waiting"),"이미 출발한 판에는 참가할 수 없어요");require(active().size()<capacity,"방이 가득 찼어요");
         players.put(id,new Player(id,name,look,pickTeam(team),now));if(host==null)host=id;roster(now);
     }
+    /** A scripted companion is visible in the lobby but uses the same server bot pacing as an empty seat. */
+    synchronized void joinScriptedAgent(UUID id,String name,long now){
+        if(players.containsKey(id) && !players.get(id).left)return;
+        require(phase.equals("waiting"),"이미 출발한 방이에요");require(active().size()<capacity,"방이 가득 찼어요");
+        Player p=new Player(id,name,null,pickTeam(-1),now);p.bot=true;p.agent=true;p.socket="scripted";
+        players.put(id,p);roster(now);
+    }
     int pickTeam(int want){
         int a=team(0).size(),b=team(1).size();
         if(want==0&&a<size)return 0;

@@ -233,6 +233,19 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         return hub.addressed(r.id, r.view(me.playerId(), now));
     }
 
+    /** Presentation-only named AI seat. It is never added to room membership and cannot receive human rewards. */
+    public synchronized Map<String,Object> joinScriptedCompanion(UUID owner,UUID agent,String name){
+        UUID roomId=membership.get(owner);if(roomId==null)throw RacingLeagueException.room("레이싱 대기실에 먼저 들어가 주세요.");
+        RacingRoomMatch r=room(roomId);long now=System.currentTimeMillis();
+        synchronized(r){
+            if(r.ranked())throw RacingLeagueException.room("나현은 아케이드 방에서만 함께 달릴 수 있어요.");
+            RacingRoomMatch.require("waiting".equals(r.phase),"출발 전 대기실에서만 나현을 부를 수 있어요");
+            if(membership.containsKey(agent) && !roomId.equals(membership.get(agent)))throw RacingLeagueException.room("나현은 다른 레이싱 방에 있어요.");
+            r.joinScriptedAgent(agent,name,now);
+        }
+        return hub.addressed(r.id,r.view(owner,now));
+    }
+
     public Map<String, Object> joinByCode(PlayerPrincipal me, String code, Map<String, Object> body) {
         String c = code == null ? "" : code.strip().toUpperCase();
         RacingRoomMatch r = rooms.values().stream().filter(x -> x.code.equals(c) && !"finished".equals(x.phase)).findFirst()
@@ -382,7 +395,7 @@ public class RacingRoomService implements PlayerDisconnector, RoomSocketHandler.
         synchronized (r) {
             if (r.settled) return;
             r.settled = true;
-            people = r.players.values().stream().filter(p -> p.slot >= 0).toList();
+            people = r.players.values().stream().filter(p -> p.slot >= 0 && !p.bot).toList();
             agents = r.ai.stream().filter(b -> b.id != null).toList();
             field = r.grid().size();
         }

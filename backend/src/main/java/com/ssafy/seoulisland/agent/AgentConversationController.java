@@ -28,6 +28,14 @@ public class AgentConversationController {
         if(!ScriptedCompanionPolicy.isPresenter(me.nickname())) throw new com.ssafy.seoulisland.mvp.ApiProblem(403,"SCRIPTED_COMPANION_FORBIDDEN","이 동행은 시연 계정에서만 시작할 수 있어요.");
         return conversations.startScriptedHome(me.playerId(),request==null?null:request.spaceId());
     }
+    @PostMapping("/scripted-stairs") public Map<String,Object> scriptedStairs(@CurrentPlayer PlayerPrincipal me){
+        if(!ScriptedCompanionPolicy.isPresenter(me.nickname())) throw new com.ssafy.seoulisland.mvp.ApiProblem(403,"SCRIPTED_COMPANION_FORBIDDEN","이 동행은 시연 계정에서만 시작할 수 있어요.");
+        return conversations.startScriptedStairs(me.playerId());
+    }
+    @PostMapping("/scripted-race") public Map<String,Object> scriptedRace(@CurrentPlayer PlayerPrincipal me){
+        if(!ScriptedCompanionPolicy.isPresenter(me.nickname())) throw new com.ssafy.seoulisland.mvp.ApiProblem(403,"SCRIPTED_COMPANION_FORBIDDEN","이 동행은 시연 계정에서만 시작할 수 있어요.");
+        return conversations.startScriptedRace(me.playerId());
+    }
     @PostMapping("/address") public Map<String,Object> address(@CurrentPlayer PlayerPrincipal me,@RequestBody AgentConversation.Address r){return conversations.address(me.playerId(),r);}
     @PostMapping("/turn") public Map<String,Object> turn(@CurrentPlayer PlayerPrincipal me,@RequestBody AgentConversation.Turn r){return conversations.turn(me.playerId(),r);}
     @PostMapping("/keepalive") public Map<String,Object> keepalive(@CurrentPlayer PlayerPrincipal me,@RequestBody AgentConversation.Close r){return conversations.keepalive(me.playerId(),r);}

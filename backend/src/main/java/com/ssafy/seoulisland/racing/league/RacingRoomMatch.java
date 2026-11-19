@@ -116,6 +116,13 @@ final class RacingRoomMatch {
         rosterVersion++;
         return r;
     }
+    /** A presentation companion takes one visible AI seat and is driven by the host's normal AI simulation. */
+    synchronized Racer joinScriptedAgent(UUID id,String nickname,long now){
+        Racer existing=players.get(id);if(existing!=null && !existing.left)return existing;
+        require("waiting".equals(phase),"이미 출발한 방이에요");require(racers().size()<capacity,"방이 가득 찼어요");
+        Racer r=new Racer(id,nickname,null,"default",null,true,speedCap(tier,null),now);r.slot=racers().size();r.ready=true;r.socket="scripted";
+        players.put(id,r);rosterVersion++;return r;
+    }
 
     /** 사람 참가자 (나간 사람 제외). */
     List<Racer> racers() { return players.values().stream().filter(p -> !p.left).toList(); }

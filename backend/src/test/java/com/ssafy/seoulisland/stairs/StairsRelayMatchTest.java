@@ -102,4 +102,12 @@ class StairsRelayMatchTest {
         StairsRelayMatch r=room(3);UUID a=add(r,"가",0);var lobby=r.view(a,now,true);assertThat(lobby.get("seed")).isNull();
         toPlaying(r);var v=r.view(a,now,false);assertThat(v.get("seed")).isNotNull();assertThat((List<?>)v.get("race")).hasSize(2);assertThat(v.get("legs")).isEqualTo(List.of(21,42,63));
     }
+    @Test void scriptedCompanionIsShownAndUsesTheAutomaticRunner(){
+        StairsRelayMatch r=room(2);UUID host=add(r,"발표자",0),nahyun=UUID.randomUUID();
+        r.joinScriptedAgent(nahyun,"나현",now);
+        assertThat(r.players.get(nahyun).bot).isTrue();assertThat(r.players.get(nahyun).agent).isTrue();
+        assertThat(r.view(host,now,true).toString()).contains("나현");
+        toPlaying(r);run(r,Map.of(host,150L),now+3_000);
+        assertThat(r.teams[r.players.get(nahyun).team].floor).isPositive();
+    }
 }

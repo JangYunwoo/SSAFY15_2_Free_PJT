@@ -68,6 +68,18 @@ public class StairsRelayService implements RoomSocketHandler.Endpoint {
         return create(me,null,3,look);
     }
     public synchronized void leave(UUID player,UUID id){hub.leave(player,id,"계단 이어달리기 방에서 나갔어요");}
+    /** Presentation-only: the companion is a named automatic runner, never a new logged-in player. */
+    public synchronized Map<String,Object> joinScriptedCompanion(UUID owner,UUID agent,String name){
+        UUID roomId=membership.get(owner);if(roomId==null)throw new ApiProblem(409,"STAIRS_INVALID_REQUEST","63빌딩 대기실에 먼저 들어가 주세요.");
+        StairsRelayMatch r=room(roomId);long now=System.currentTimeMillis();
+        synchronized(r){
+            StairsRelayMatch.require(r.phase.equals("waiting"),"출발 전 대기실에서만 나현을 부를 수 있어요");
+            StairsRelayMatch.require(r.cohort==null,"AI 주민 초대 중인 방에는 나현을 따로 부를 수 없어요");
+            if(membership.containsKey(agent) && !roomId.equals(membership.get(agent)))throw new ApiProblem(409,"AGENT_BUSY","나현은 다른 경기방에 있어요.");
+            r.joinScriptedAgent(agent,name,now);
+        }
+        return hub.addressed(r.id,r.view(owner,now,true));
+    }
     public synchronized void userLeave(UUID player,UUID id){
         var r=rooms.get(id);
         if(r!=null)synchronized(r){

@@ -87,6 +87,8 @@ export interface RacingCenterOptions {
   look?: () => unknown;
   /** 내 섬 닉네임 (순위표 · 결과에 'YOU' 대신). 없으면 '나'. */
   nickname?: () => string | null | undefined;
+  /** 시연 동행을 아케이드 멀티 대기실에 자동 주자로 한 번 넣는다. */
+  scriptedRace?: () => Promise<unknown> | null;
 }
 
 /**
@@ -1761,6 +1763,8 @@ export class RacingCenter {
       this.multi.error = message;
       if (this.screen === 'lobby') this.show('lobby');
     };
+    // 대기실 참가 뒤에만 호출한다. 일반 NPC 동행이나 로그인하지 않은 사용자는 아무 일도 일어나지 않는다.
+    await this.opts.scriptedRace?.().catch(() => null);
     this.show('lobby');
   }
 
@@ -1849,14 +1853,16 @@ export class RacingCenter {
     const me = this.myRoomPlayer();
     const host = r.host === r.me;
     const humans = r.players.filter((p) => !p.ai);
-    const canStart = humans.length >= r.minPlayers && humans.every((p) => p.ready || p.id === r.host);
+    // 시연 동행은 서버 자동 주자(ai)이지만 대기실 한 자리와 출발 조건에는 포함된다.
+    const active = r.players.filter((p) => !p.left);
+    const canStart = active.length >= r.minPlayers && humans.every((p) => p.ready || p.id === r.host);
     const rows = r.players.map((p) => `<li class="${p.id === r.me ? 'me' : ''}"><b>${p.slot + 1}</b> ${esc(p.nickname)}${p.id === r.host ? ' 👑' : ''}
       <span>${p.carId ? esc(findCar(p.carId).spec.model) : '차 선택 중'} · ${p.ai ? '준비 완료' : p.id === r.host ? '방장' : p.ready ? '✅ 준비' : '대기'}${p.connected ? '' : ' · 연결 끊김'}</span></li>`).join('');
-    const hint = humans.length < r.minPlayers ? `${r.minPlayers}명 이상 모여야 출발해요. 코드를 친구에게 알려 주세요.`
+    const hint = active.length < r.minPlayers ? `${r.minPlayers}명 이상 모여야 출발해요. 코드를 친구에게 알려 주세요.`
       : host ? (canStart ? '모두 준비됐어요.' : '모두 준비하면 출발할 수 있어요.') : '방장이 출발시키면 시작해요.';
     return `${this.multi.error ? `<p class="rc-note rc-record">${esc(this.multi.error)}</p>` : ''}
       <p class="rc-lead">${r.kind === 'RANKED' ? '🎖️ 랭크 멀티' : '🎮 아케이드 멀티'} · ${esc(r.name)}</p>
-      <div class="rc-rank"><strong>코드 <span class="rc-room-code">${esc(r.code)}</span></strong><button type="button" class="rc-chip rc-copy" data-act="lcopy">${this.copied && Date.now() - this.copied.at < 2500 ? (this.copied.ok ? '✅ 복사됨 — 친구에게 붙여 넣기' : '복사가 막혔어요 — 코드를 직접 알려 주세요') : '📋 코드 복사'}</button><span>${findTier(r.tier as TierId).name} · ${mapName(r.tier as TierId, r.mapId)} · ${r.laps}랩 · ${humans.length}/${r.capacity}명${r.aiFill ? ' · 친구 자동 초대' : ''}</span></div>
+      <div class="rc-rank"><strong>코드 <span class="rc-room-code">${esc(r.code)}</span></strong><button type="button" class="rc-chip rc-copy" data-act="lcopy">${this.copied && Date.now() - this.copied.at < 2500 ? (this.copied.ok ? '✅ 복사됨 — 친구에게 붙여 넣기' : '복사가 막혔어요 — 코드를 직접 알려 주세요') : '📋 코드 복사'}</button><span>${findTier(r.tier as TierId).name} · ${mapName(r.tier as TierId, r.mapId)} · ${r.laps}랩 · ${active.length}/${r.capacity}명${r.aiFill ? ' · 친구 자동 초대' : ''}</span></div>
       ${this.lobbyMapPreview(r.tier as TierId, r.mapId)}
       <ol class="rc-standings">${rows}</ol>
       <h2>내 차량 고르기</h2><div class="rc-chips">${tierCars(r.tier as TierId).map((c) => chip(`lcar:${c.id}`, esc(`${c.spec.brand} ${c.spec.model}`), c.id === me?.carId)).join('')}</div>

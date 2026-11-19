@@ -75,3 +75,15 @@ test('silent scripted companion upgrades to the car and home protocols without o
   assert.match(client,/scripted-ride/);
   assert.match(client,/scripted-home/);
 });
+
+test('silent scripted companion can join the 63-building and arcade racing rooms',()=>{
+  const engine=readFileSync(new URL('../src/game/engine.js',import.meta.url),'utf8');
+  const client=readFileSync(new URL('../src/game/agentConversation.js',import.meta.url),'utf8');
+  const stairs=readFileSync(new URL('../src/game/minigames/stairsRelay.js',import.meta.url),'utf8');
+  const racing=readFileSync(new URL('../src/racing/center/RacingCenter.ts',import.meta.url),'utf8');
+  assert.match(engine,/scriptedStairs: \(\) => agentConversation\?\.startScriptedStairs\(\)/);
+  assert.match(engine,/scriptedRace: \(\) => agentConversation\?\.startScriptedRace\(\)/);
+  assert.match(client,/scripted-stairs/);assert.match(client,/scripted-race/);
+  assert.match(stairs,/ctx\.scriptedStairs\?\.\(\)\.catch/);
+  assert.match(racing,/opts\.scriptedRace\?\.\(\)\.catch/);
+});
