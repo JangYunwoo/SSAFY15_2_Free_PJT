@@ -153,4 +153,17 @@ class IslandOutboxTest {
         waitFor(() -> f.closed.get() != null);
         assertThat(f.texts()).containsExactly("bye");
     }
+
+    @Test
+    @DisplayName("종료 중 실행기가 이미 닫혔어도 closeNow 는 예외 없이 그 자리에서 소켓을 닫는다 (배포 전환)")
+    void 종료_중_닫기() throws Exception {
+        Fake f = new Fake(null);
+        IslandOutbox out = new IslandOutbox(f.session, sender, RealtimeMeters.Channel.NOOP);
+        sender.shutdownNow();
+
+        out.closeNow(CloseStatus.SESSION_NOT_RELIABLE);
+
+        assertThat(f.closed.get()).isEqualTo(CloseStatus.SESSION_NOT_RELIABLE);
+        assertThat(out.open()).isFalse();
+    }
 }

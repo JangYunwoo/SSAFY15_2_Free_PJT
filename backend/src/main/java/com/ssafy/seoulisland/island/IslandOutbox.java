@@ -3,6 +3,7 @@ package com.ssafy.seoulisland.island;
 import java.nio.ByteBuffer;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -121,7 +122,11 @@ final class IslandOutbox {
         schedule();
     }
 
-    /** 줄을 버리고 바로 닫는다. 보내기 작업이 소켓에 막혀 있을 수 있으므로 닫기도 실행기에서 (부른 쪽은 기다리지 않음) */
+    /**
+     * 줄을 버리고 바로 닫는다. 보내기 작업이 소켓에 막혀 있을 수 있으므로 닫기도 실행기에서 (부른 쪽은 기다리지 않음).
+     * 종료 중이라 실행기가 이미 닫혔으면 (배포 전환: {@code Island.stopSender} 뒤 Tomcat 이 남은 소켓을 끊으며
+     * disconnect → 여기) 부른 스레드에서 바로 닫는다 — 예외를 던지면 소켓 처리기가 ERROR 로 남긴다.
+     */
     void closeNow(CloseStatus status) {
         if (dead) {
             return;
@@ -130,7 +135,11 @@ final class IslandOutbox {
         events.clear();
         state.set(null);
         rideCar.set(null);
-        sender.execute(() -> closeQuietly(status));
+        try {
+            sender.execute(() -> closeQuietly(status));
+        } catch (RejectedExecutionException e) {
+            closeQuietly(status);
+        }
     }
 
     int queued() {
