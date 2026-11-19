@@ -1360,6 +1360,12 @@ button.lotto-ball:hover { opacity: 0.85; }
 .chat-input { pointer-events: auto; padding: 5px 5px 5px 16px; gap: 6px; }
 .chat-input input { flex: 1; min-width: 0; border: none; background: transparent; font-size: 16px; outline: none; padding: 6px 0; }
 .chat-input .btn { padding: 7px 14px; font-size: 14px; }
+/* 💬 폰 설정 "채팅 글씨 크기" (game/chatFontSize.js) · 글씨가 커지면 창도 넓어지되 화면 폭은 넘지 않음 (모바일 폭은 아래 760px 규칙이 정함) */
+#chatBox { --cs: var(--chat-font-scale, 1); width: min(calc(380px * var(--cs)), calc(100vw - 40px)); }
+#chatBox .chat-log li { font-size: calc(15px * var(--cs)); }
+#chatBox .chat-history-empty { font-size: calc(14px * var(--cs)); }
+#chatBox .chat-report { font-size: calc(12px * var(--cs)); }
+#chatBox .chat-input input { font-size: calc(16px * var(--cs)); }
 .chat-bar { display: flex; gap: 6px; flex-wrap: wrap; }
 .chat-bar .btn-pill { pointer-events: auto; }
 .chat-bar .emote { padding: 6px 10px; font-size: 17px; }
