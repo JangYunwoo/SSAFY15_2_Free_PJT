@@ -72,9 +72,9 @@ class AgentConversationDemoInterviewTest {
         verifyNoInteractions(model);
     }
     @Test void switchedOffOrUnconfiguredOrAnotherSpeakerOrAnotherResidentKeepsTheOldConversation() {
-        for (var setup : List.<Runnable>of(() -> service.interview(new Interview(false, op.toString())), () -> service.interview(new Interview(true, "")))) {
+        for (var setup : List.<Runnable>of(() -> service.interview(new Interview(false, op.toString())), () -> service.interview(new Interview(false, "")), () -> service.interview(new Interview(true, "not-a-uuid")))) {
             setup.run();UUID s = open(op, nahyun);
-            assertThat(say(op, s, "이름이 뭐예요?").get("by")).as("시연 모드 꺼짐 / 오퍼레이터 미설정").isNotEqualTo("demo-interview");
+            assertThat(say(op, s, "이름이 뭐예요?").get("by")).as("시연 모드 꺼짐 / 잘못된 오퍼레이터 ID").isNotEqualTo("demo-interview");
             service.close(op, new AgentConversation.Close(s));
         }
         service.interview(interview);
@@ -274,5 +274,15 @@ class AgentConversationDemoInterviewTest {
         service.reactToFishShow(op, UUID.randomUUID());
         Thread.sleep(AgentConversation.FISH_SHOW_REPLY_DELAY_MS + 800);
         verify(island, never()).conversationSay(any(), any(), any(), eq(true), any(), any());
+    }
+    @Test void withNoOperatorConfiguredAnyoneCanInterviewNahyunButHerOwnBragDoesNothing() throws Exception {
+        service.interview(interview = new Interview(true, ""));
+        UUID s = open(human, nahyun);
+        assertThat(say(human, s, "이름이 뭐예요?")).containsEntry("reply", "나현입니다!");
+        assertThat(service.address(op, new AgentConversation.Address("여러분 어제 뭐 먹었어요?"))).containsEntry("playerId", nahyun);
+        interview.fish = new LinkedHashMap<>(Map.of("id", UUID.randomUUID(), "name", "붕어"));
+        service.reactToFishShow(nahyun, UUID.randomUUID());
+        Thread.sleep(AgentConversation.FISH_SHOW_REPLY_DELAY_MS + 500);
+        verify(island, never()).showFish(any(), any());
     }
 }

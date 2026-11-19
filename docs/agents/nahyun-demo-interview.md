@@ -19,8 +19,8 @@
 
 | 변수 | 값 | 설명 |
 | --- | --- | --- |
-| `AGENT_DEMO_INTERVIEW_ENABLED` | `true` | 시연 인터뷰 스위치. 기본 `false` (꺼져 있으면 예전 대화 그대로) |
-| `AGENT_DEMO_OPERATOR_PLAYER_ID` | 오퍼레이터 계정의 **플레이어 UUID** | 비어 있거나 UUID 가 아니면 아무에게도 적용하지 않음. 닉네임으로는 정하지 않는다 |
+| `AGENT_DEMO_INTERVIEW_ENABLED` | (안 넣어도 됨) | 시연 인터뷰 스위치. 기본 `true`. `false` 면 예전 대화 그대로 |
+| `AGENT_DEMO_OPERATOR_PLAYER_ID` | (선택) 오퍼레이터 계정의 **플레이어 UUID** | 비워 두면 **누구나**(나현 자신 제외) 진행자. 넣으면 그 사람만. UUID 가 아니면 아무에게도 적용하지 않음 |
 | `AGENT_DEMO_NAHYUN_LOGIN_ID` | (선택) 나현 에이전트 카드의 로그인 ID | 비우면 기존 시연 동행 계정(`ScriptedCompanionPolicy.NAHYUN_LOGIN_ID`). 카드가 꺼져 있거나 못 찾으면 적용하지 않음 |
 
 - 그대로 켜 둘 기존 스위치: `DEMO_COMPANION_ENABLED=true`(기본, 동행 · 자동 동승), 나현 실행기 접속.

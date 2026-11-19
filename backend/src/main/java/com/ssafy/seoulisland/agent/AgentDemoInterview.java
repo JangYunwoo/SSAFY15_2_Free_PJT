@@ -158,6 +158,8 @@ public class AgentDemoInterview {
     // ── 설정 · 식별 ───────────────────────────────────────
     private final boolean enabled;
     private final UUID operator;
+    /** 오퍼레이터 ID 를 비워 두면 누구나 (나현 자신 제외) 진행자가 된다. 값이 있는데 UUID 가 아니면 아무도 아님. */
+    private final boolean anyone;
     private final String agentLogin;
     private final JdbcClient db;
     private final Island island;
@@ -171,12 +173,13 @@ public class AgentDemoInterview {
     private java.util.function.LongSupplier clock = System::currentTimeMillis;
 
     public AgentDemoInterview(
-            @Value("${app.agents.demo-interview.enabled:false}") boolean enabled,
+            @Value("${app.agents.demo-interview.enabled:true}") boolean enabled,
             @Value("${app.agents.demo-interview.operator-player-id:}") String operator,
             @Value("${app.agents.demo-interview.agent-login-id:}") String agentLogin,
             JdbcClient db, Island island) {
         this.enabled = enabled;
         this.operator = parseId(operator);
+        this.anyone = operator == null || operator.isBlank();
         this.agentLogin = agentLogin == null || agentLogin.isBlank() ? ScriptedCompanionPolicy.NAHYUN_LOGIN_ID : agentLogin.strip();
         this.db = db;
         this.island = island;
@@ -187,9 +190,14 @@ public class AgentDemoInterview {
     }
     void clock(java.util.function.LongSupplier value) { clock = value; }
 
-    /** 켜져 있고 오퍼레이터 ID 가 설정돼 있을 때만 true. */
-    public boolean active() { return enabled && operator != null; }
-    public boolean operator(UUID player) { return active() && operator.equals(player); }
+    /** 켜져 있으면 true. */
+    public boolean active() { return enabled; }
+    /** 오퍼레이터 ID 가 설정돼 있으면 그 사람만, 비어 있으면 누구나 (나현 자신 제외). */
+    public boolean operator(UUID player) {
+        if (!active() || player == null) return false;
+        if (!anyone) return player.equals(operator);
+        return !player.equals(agent());
+    }
     /** 나현 (에이전트 로그인 ID → 플레이어). 꺼져 있거나 못 찾으면 null — 아무에게도 적용하지 않는다. */
     public UUID agent() {
         if (!active()) return null;

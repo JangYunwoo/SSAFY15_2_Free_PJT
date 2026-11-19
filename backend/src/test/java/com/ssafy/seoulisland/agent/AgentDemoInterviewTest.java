@@ -131,13 +131,17 @@ class AgentDemoInterviewTest {
         when(db.sql(anyString()).param(any()).query(UUID.class).optional()).thenReturn(Optional.ofNullable(agentFound));
         return new AgentDemoInterview(enabled, operatorId, "", db, mock(Island.class));
     }
-    @Test void appliesOnlyToTheConfiguredOperatorAndTheConfiguredAgent() {
+    @Test void appliesToTheConfiguredOperatorOrAnyoneWhenUnsetAndOnlyTheConfiguredAgent() {
         var on = service(true, operator.toString(), nahyun);
         assertThat(on.applies(operator, nahyun)).isTrue();
         assertThat(on.applies(other, nahyun)).as("다른 발화자").isFalse();
         assertThat(on.applies(operator, other)).as("다른 주민 (이름이 나현이어도)").isFalse();
         assertThat(service(false, operator.toString(), nahyun).applies(operator, nahyun)).as("스위치 꺼짐").isFalse();
-        assertThat(service(true, "", nahyun).applies(operator, nahyun)).as("오퍼레이터 미설정").isFalse();
+        var anyone = service(true, "", nahyun);
+        assertThat(anyone.applies(operator, nahyun)).as("오퍼레이터 미설정 = 누구나").isTrue();
+        assertThat(anyone.applies(other, nahyun)).as("오퍼레이터 미설정 = 누구나").isTrue();
+        assertThat(anyone.operator(nahyun)).as("나현 자신은 진행자가 아님").isFalse();
+        assertThat(service(false, "", nahyun).applies(operator, nahyun)).as("스위치 꺼짐").isFalse();
         assertThat(service(true, "not-a-uuid", nahyun).applies(operator, nahyun)).as("잘못된 오퍼레이터 ID").isFalse();
         assertThat(service(true, operator.toString(), null).applies(operator, nahyun)).as("나현 계정을 못 찾음").isFalse();
     }
