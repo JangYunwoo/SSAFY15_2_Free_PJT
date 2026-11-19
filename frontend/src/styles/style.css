@@ -678,6 +678,9 @@ button, input, textarea, select { font-family: inherit; color: inherit; } /* 입
 .beta-feedback-button { pointer-events: auto; position: fixed; right: 14px; top: 48%; z-index: 45; border: 2px solid #754f3c; border-radius: 999px; padding: 10px 13px; background: #fff4dc; color: #4d3328; font: 700 14px Jua, "Gothic A1", 'Gowun Dodum', sans-serif; box-shadow: 0 4px 14px #25313b44; cursor: pointer; }
 .beta-feedback-button:hover { transform: translateY(-1px); background: #fff; }
 @media (max-width: 760px) { .beta-feedback-button { right: 8px; top: auto; bottom: 126px; padding: 9px; font-size: 12px; } }
+/* 🐟 물고기 자랑하기: 글자 없이 동그란 물고기 단추 (이름은 aria-label · title) */
+.beta-feedback-button.fish-brag-button { width: 48px; height: 48px; padding: 0; display: grid; place-items: center; font-size: 24px; line-height: 1; }
+@media (max-width: 760px) { .beta-feedback-button.fish-brag-button { width: 42px; height: 42px; padding: 0; font-size: 21px; } }
 .tutorial-card.howto { width: fit-content; max-width: min(340px, calc(var(--hud-width, 100vw) - 40px)); box-sizing: border-box; } /* 문구 길이만큼만 */
 .tutorial-card.howto h2 { font-size: 17px; line-height: 1.35; color: #241b12; } /* 제목은 퀘스트 카드 제목(.main-story-objective strong)처럼 */
 .tutorial-card.howto ul { margin: 0 0 10px; padding-left: 20px; font-size: 14px; line-height: 1.5; color: #6e5337; font-weight: 400; word-break: keep-all; } /* 본문은 퀘스트 카드(.main-story-objective p)처럼 연한 갈색 · 얇게 · 제목만 굵게 */
@@ -1362,12 +1365,6 @@ button.lotto-ball:hover { opacity: 0.85; }
 .chat-input { pointer-events: auto; padding: 5px 5px 5px 16px; gap: 6px; }
 .chat-input input { flex: 1; min-width: 0; border: none; background: transparent; font-size: 16px; outline: none; padding: 6px 0; }
 .chat-input .btn { padding: 7px 14px; font-size: 14px; }
-/* 💬 폰 설정 "채팅 글씨 크기" (game/chatFontSize.js) · 글씨가 커지면 창도 넓어지되 화면 폭은 넘지 않음 (모바일 폭은 아래 760px 규칙이 정함) */
-#chatBox { --cs: var(--chat-font-scale, 1); width: min(calc(380px * var(--cs)), calc(100vw - 40px)); }
-#chatBox .chat-log li { font-size: calc(15px * var(--cs)); }
-#chatBox .chat-history-empty { font-size: calc(14px * var(--cs)); }
-#chatBox .chat-report { font-size: calc(12px * var(--cs)); }
-#chatBox .chat-input input { font-size: calc(16px * var(--cs)); }
 .chat-bar { display: flex; gap: 6px; flex-wrap: wrap; }
 .chat-bar .btn-pill { pointer-events: auto; }
 .chat-bar .emote { padding: 6px 10px; font-size: 17px; }
@@ -2038,7 +2035,7 @@ body.dusk .phone-screen { color: #3A3150; }
 .phone-volume output { font-size: 13px; color: var(--sub); }
 .phone-volume input { grid-column: 2 / -1; width: 100%; accent-color: var(--green); }
 .phone-volume input:disabled { opacity: .5; }
-.phone-choice { grid-column: 2 / -1; display: flex; gap: 6px; margin-top: 6px; }
+.phone-choice { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .phone-choice button { flex: 1; border: 2px solid transparent; border-radius: 12px; background: #f3eee2; padding: 6px 4px; font: inherit; font-size: 13px; cursor: pointer; }
 .phone-choice button[aria-pressed="true"] { border-color: var(--green); background: #e6f6dc; font-weight: var(--weight); }
 .phone-choice button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }

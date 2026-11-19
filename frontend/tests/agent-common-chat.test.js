@@ -100,5 +100,5 @@ test('quiet follow: the resident never answers, chat stays public and the placeh
 
 test('quiet follow: double-clicking the same resident again lets it stop where it stands',()=>{
   const engine=readFileSync(new URL('../src/game/engine.js',import.meta.url),'utf8');
-  assert.match(engine,/if\(current\.quiet\) await agentConversation\.dismiss\(\); else await agentConversation\.close\(\);/);
+  assert.match(engine,/await agentConversation\.dismiss\(\);\s*toast\(current\.name==='나현' \? `\$\{companionName\(current\.name\)\}이 낚시하러 돌아가요\.`/);
 });

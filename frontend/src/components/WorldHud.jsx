@@ -185,7 +185,7 @@ export default function WorldHud({ engine, mapRef, canvasRef, visible, inside })
   const casino = useUi((s) => s.casino);
   // 🐟 물고기 자랑하기: 버그 신고 단추 자리 (버그 신고는 폰 → 피드백 화면에만). 누르면 가방 물고기 칸이 바로 열리고, 물고기를 누르면 자랑
   const bugButton = <button type="button" className="beta-feedback-button fish-brag-button" onClick={() => engine?.openBag('fish')}
-    title={t('hudFishBragTitle')}>{t('hudFishBrag')}</button>;
+    title={t('hudFishBragTitle')} aria-label={t('hudFishBrag')}><span aria-hidden="true">🐟</span></button>;
   // ❗ 편지 단추는 버그 신고 단추 바로 아래를 따라감 (검토 줄이 있으면 둘 다 지도 열 안 · 없으면 둘 다 오른쪽 가운데 고정)
   const questBang = !mapBig && !firstTutorial && !casino && <QuestBang engine={engine} />;
   // 📅 14일 출석 달력 단추: ❗ 바로 아래 (같은 때만 보임)

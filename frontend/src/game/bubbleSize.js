@@ -1,5 +1,5 @@
 // ============================================================
-//  💬 머리 위 말풍선 크기 (폰 설정): 보통 · 크게 · 아주 크게
+//  💬 머리 위 말풍선 크기 (폰 설정): 보통 · 크게 · 아주 크게 · 더 크게 · 최대
 //  값은 prefs(BUBBLE_SIZE) → 회원은 서버 프로필 settings 에 같이 저장. 기본은 보통
 //  화면에는 CSS 변수 --bubble-scale 로 (style.css .nbubble)
 // ============================================================
@@ -10,6 +10,8 @@ export const BUBBLE_SIZES = [
   { id: 'normal', scale: 1 },
   { id: 'large', scale: 1.3 },
   { id: 'xlarge', scale: 1.6 },
+  { id: 'xxlarge', scale: 2 },
+  { id: 'max', scale: 2.5 },
 ];
 
 const find = (id) => BUBBLE_SIZES.find((s) => s.id === id);

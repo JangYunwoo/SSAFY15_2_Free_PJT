@@ -70,7 +70,6 @@ public class AgentConversation {
     @org.springframework.beans.factory.annotation.Value("${app.agents.follow.enabled:true}") boolean followEnabled=true;
     @org.springframework.beans.factory.annotation.Value("${app.agents.follow.max-active:50}") int followMaxActive=50;
     public boolean followEnabled(){return followEnabled;}
-    static final List<String> FOLLOW_GREETINGS=List.of("안녕하세요! 같이 갈게요.","반가워요! 어디 가세요? 따라갈게요.","좋아요, 함께 다녀요!");
     /** The user may stay in the 63-building game room this long, choosing residents, before the conversation ends as usual. */
     static final long STAIRS_PICK_MS=3*60_000;
     static final String STAIRS_PLACE="mini:stairsrelay";
@@ -360,11 +359,7 @@ public class AgentConversation {
         result.put("name",pair[1].name()); result.put("visibility","nearby-public"); result.put("silent",true);
         result.put("quiet",quiet);
         result.put("interaction",interaction);
-        // 인사하며 다가온다 (고정 문구 · LLM 없음). 말풍선이 안 떠도 동행은 그대로.
-        if(quiet && previous==null){
-            try{island.conversationSay(pair[0],pair[1],UUID.randomUUID(),true,FOLLOW_GREETINGS.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(FOLLOW_GREETINGS.size())),null);}
-            catch(RuntimeException skipped){log.debug("agent.follow greeting skipped user={} target={}",me,target);}
-        }
+        // 2026-11-19: 인사 없이 말없이 다가온다
         return result;
     }
     private UUID scriptedCompanionOrNull(){
@@ -494,8 +489,10 @@ public class AgentConversation {
             if(s!=null && request!=null && s.id.equals(request.sessionId())){sessions.remove(me);removed=s.id;agent=s.agent;quiet=s.quiet;}
         }
         if(removed!=null && interactions.enabled()){
+            // 나현(고정 낚시 주민)은 동행을 끝내면 바로 원래 낚시 자리로 (끝인사와 같은 FAREWELL → 실행기 releasedHold 0)
+            if((request.stays() || request.released()) && agent.equals(scriptedCompanionOrNull()))interactions.cancelOpen(me,agent,AgentInteractions.FAREWELL);
             // 시연 "그 자리에 멈춤": 멈춤 이유(RELEASED)를 먼저 남긴다 (cancelPending 의 SESSION_CHANGED 가 먼저 닫지 않게)
-            if(request.stays() && (interactions.demo() || quiet))interactions.cancelOpen(me,agent,AgentInteractions.RELEASED);
+            else if(request.stays() && (interactions.demo() || quiet))interactions.cancelOpen(me,agent,AgentInteractions.RELEASED);
             interactions.cancelPending(me,removed);
             if(request.released())interactions.cancelOpen(me,agent);
         }
