@@ -88,6 +88,15 @@ export class AgentConversationClient {
     this.update({...result,lines:[],awaiting:[],pending:false,silent:true});
     return result;
   }
+  async scriptedAction(path, body = {}) {
+    const state=this.state;
+    if(!state?.silent)return null;
+    const result=await this.mutate(()=>this.call('POST',path,body));
+    if(this.state?.sessionId===result?.sessionId)this.update({...this.state,interaction:result.interaction});
+    return result;
+  }
+  startScriptedRide() { return this.scriptedAction('/agent-conversations/scripted-ride'); }
+  startScriptedHome(spaceId) { return this.scriptedAction('/agent-conversations/scripted-home',{spaceId}); }
   async address(text) {
     const token = this.epoch, owner = this.account();
     if(this.addressing?.epoch===token && this.addressing.owner===owner)throw new Error('앞선 말을 확인하고 있어요. 잠시 뒤 보내 주세요.');

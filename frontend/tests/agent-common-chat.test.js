@@ -66,3 +66,12 @@ test('Nahyun starts the silent scripted follow for the presenter instead of open
   assert.match(client,/POST','\/agent-conversations\/scripted-follow'/);
   assert.match(client,/silent:true/);
 });
+
+test('silent scripted companion upgrades to the car and home protocols without opening chat',()=>{
+  const engine=readFileSync(new URL('../src/game/engine.js',import.meta.url),'utf8');
+  const client=readFileSync(new URL('../src/game/agentConversation.js',import.meta.url),'utf8');
+  assert.match(engine,/bringScriptedCompanionIntoCar\(\);/);
+  assert.match(engine,/startScriptedHome\(spaceId\)\.catch/);
+  assert.match(client,/scripted-ride/);
+  assert.match(client,/scripted-home/);
+});

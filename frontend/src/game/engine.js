@@ -1366,6 +1366,13 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     await agentConversation.startScriptedFollow();
     toast('나현이 함께 갈게요.');
   }
+  function bringScriptedCompanionIntoCar() {
+    if(!agentConversation.state?.silent) return;
+    // Island transport state reaches the server on the next socket pose; wait one short turn before validating its seat.
+    setTimeout(()=>void agentConversation.startScriptedRide().then(result=>{
+      if(result) toast('나현이 차에 타고 있어요.');
+    }).catch(()=>{}),350);
+  }
   const nearbyAgents = async () => (await call('GET','/agent-conversations/nearby')).items;
   let followClickTimer, agentSelectionEpoch = 0;
   async function agentAtPointer(e) {
@@ -2326,6 +2333,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   // 회원 집 들어가기: 지금 섬 위치를 돌아올 자리로 서버에 남기고 서버 배치로 방을 꾸밈
   async function enterHome(spaceId, exitLabel = null) { // exitLabel: 주거 세대면 "n층 복도로 나가기"
     if (!save.member || !save.authenticated) return false;
+    // Begin before the door transition so the runner can reach the same trusted entrance and join inside.
+    if(agentConversation.state?.silent) await agentConversation.startScriptedHome(spaceId).catch(()=>{});
     const p = player.position, [bx, bz] = [p.x, p.z], by = yaw || 0;
     let r;
     try { r = await housing.enter(spaceId, { x: +bx.toFixed(2), z: +bz.toFixed(2), ry: +by.toFixed(2) }); }
@@ -3021,6 +3030,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     canvas.focus({ preventScroll: true }); sfx.open();
     if (myVehicleAssetId) trackDriveStarted(myVehicleAssetId);
     tutorial.near('car');
+    bringScriptedCompanionIntoCar();
     toast('W 가속 · S 브레이크 · A/D 핸들 · Shift 부스터 · V / E 내리기');
     // 걷기 안내 중에 차에 타면 같은 목적지로 차 길을 다시 찾는다 (1101 #14)
     const walking = walkGuide.current?.place;

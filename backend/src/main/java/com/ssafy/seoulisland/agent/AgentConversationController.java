@@ -2,6 +2,7 @@ package com.ssafy.seoulisland.agent;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.web.bind.annotation.*;
 import com.ssafy.seoulisland.identity.auth.CurrentPlayer;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
@@ -17,6 +18,15 @@ public class AgentConversationController {
     @PostMapping("/scripted-follow") public Map<String,Object> scriptedFollow(@CurrentPlayer PlayerPrincipal me){
         if(!ScriptedCompanionPolicy.isPresenter(me.nickname())) throw new com.ssafy.seoulisland.mvp.ApiProblem(403,"SCRIPTED_COMPANION_FORBIDDEN","이 동행은 시연 계정에서만 시작할 수 있어요.");
         return conversations.startScriptedFollow(me.playerId());
+    }
+    @PostMapping("/scripted-ride") public Map<String,Object> scriptedRide(@CurrentPlayer PlayerPrincipal me){
+        if(!ScriptedCompanionPolicy.isPresenter(me.nickname())) throw new com.ssafy.seoulisland.mvp.ApiProblem(403,"SCRIPTED_COMPANION_FORBIDDEN","이 동행은 시연 계정에서만 시작할 수 있어요.");
+        return conversations.startScriptedRide(me.playerId());
+    }
+    public record ScriptedHome(UUID spaceId) {}
+    @PostMapping("/scripted-home") public Map<String,Object> scriptedHome(@CurrentPlayer PlayerPrincipal me,@RequestBody ScriptedHome request){
+        if(!ScriptedCompanionPolicy.isPresenter(me.nickname())) throw new com.ssafy.seoulisland.mvp.ApiProblem(403,"SCRIPTED_COMPANION_FORBIDDEN","이 동행은 시연 계정에서만 시작할 수 있어요.");
+        return conversations.startScriptedHome(me.playerId(),request==null?null:request.spaceId());
     }
     @PostMapping("/address") public Map<String,Object> address(@CurrentPlayer PlayerPrincipal me,@RequestBody AgentConversation.Address r){return conversations.address(me.playerId(),r);}
     @PostMapping("/turn") public Map<String,Object> turn(@CurrentPlayer PlayerPrincipal me,@RequestBody AgentConversation.Turn r){return conversations.turn(me.playerId(),r);}

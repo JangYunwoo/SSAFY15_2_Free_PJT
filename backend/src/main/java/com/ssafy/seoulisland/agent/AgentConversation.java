@@ -280,6 +280,48 @@ public class AgentConversation {
         result.put("interaction",interaction);
         return result;
     }
+    private UUID scriptedCompanion() {
+        return db.sql("""
+                SELECT p.id FROM players p
+                  JOIN auth_identities ai ON ai.account_id=p.account_id AND ai.provider='LOCAL'
+                  JOIN agent_cards c ON c.login_id=ai.provider_subject AND c.enabled
+                 WHERE c.login_id=?
+                """).param(ScriptedCompanionPolicy.NAHYUN_LOGIN_ID).query(UUID.class).optional()
+                .orElseThrow(()->fail(404,"AGENT_NOT_FOUND","나현을 찾지 못했어요."));
+    }
+    private record ScriptedSession(Session session,ConversationResident[] pair) {}
+    private ScriptedSession scriptedSession(UUID me) {
+        UUID target=scriptedCompanion();
+        ConversationResident[] pair=validate(me,target);
+        synchronized(this) {
+            Session session=sessions.get(me);
+            if(session==null || !session.agent.equals(target)) throw fail(409,"SESSION_EXPIRED","나현을 먼저 더블클릭해 동행을 시작해 주세요.");
+            current(me,session,pair);
+            return new ScriptedSession(session,pair);
+        }
+    }
+    private Runnable scriptedAuthorization(UUID me,UUID session,UUID target) {
+        return ()->{ synchronized(this) {
+            Session live=sessions.get(me);
+            if(live==null || !live.id.equals(session) || !live.agent.equals(target)) throw fail(409,"SESSION_EXPIRED","동행을 다시 시작해 주세요.");
+            current(me,live,validate(me,target));
+        }};
+    }
+    /** The presenter is already driving. Switch the silent follow into the existing passenger protocol. */
+    public Map<String,Object> startScriptedRide(UUID me) {
+        if(!interactions.enabled()) throw fail(409,"INTERACTION_UNAVAILABLE","지금은 함께 움직이기 어려워요.");
+        ScriptedSession scripted=scriptedSession(me); UUID session=scripted.session().id,agent=scripted.session().agent;
+        Map<String,Object> interaction=interactions.proposeVehicle(me,agent,session,UUID.randomUUID(),scripted.pair()[0],scripted.pair()[1],null,"agent_passenger",scriptedAuthorization(me,session,agent));
+        return Map.of("sessionId",session,"interaction",interaction,"silent",true);
+    }
+    /** Start the trusted home-entry flow before the presenter crosses the house door. */
+    public Map<String,Object> startScriptedHome(UUID me,UUID space) {
+        if(!interactions.enabled()) throw fail(409,"INTERACTION_UNAVAILABLE","지금은 함께 움직이기 어려워요.");
+        ScriptedSession scripted=scriptedSession(me); UUID session=scripted.session().id,agent=scripted.session().agent;
+        Map<String,Object> home=interactions.resolveHomeSpace(me,agent,space);
+        Map<String,Object> interaction=interactions.proposeHome(me,agent,session,UUID.randomUUID(),scripted.pair()[0],scripted.pair()[1],home,scriptedAuthorization(me,session,agent));
+        return Map.of("sessionId",session,"interaction",interaction,"silent",true);
+    }
     public Map<String,Object> address(UUID me,Address request) {
         if (request==null || request.text()==null || request.text().length()>300) throw fail(400,"INVALID_REQUEST","말은 300자 이내로 입력해 주세요.");
         String text=request.text().strip();
