@@ -20,12 +20,18 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class AgentInteractions {
     static final Set<String> OPEN=Set.of("PROPOSED","ACCEPTED","MEETING","ACTIVE");
+    /** A newer caller's call waits (quietly) for the previous companion plan of this resident to finish stopping. */
+    static final String HANDOFF="AGENT_HANDOFF";
     /** A called resident that has not started coming tells the user after this long, and gives up after CALL_WAIT_LIMIT. */
     static final Duration CALL_WAIT_NOTICE=Duration.ofSeconds(15),CALL_WAIT_LIMIT=Duration.ofSeconds(90);
     /** A follow of a live conversation gets a fresh 15-minute expiry whenever less than this remains. */
     static final Duration FOLLOW_RENEW_BELOW=Duration.ofMinutes(10);
+    /** 시연: 동행 중인 주민을 다시 더블클릭 → 동행을 끝내고 주민은 그 자리에 잠깐 멈춰 선다 (실행기 interaction.mjs). */
+    public static final String RELEASED="RELEASED";
+    /** 시연: 사용자가 끝인사로 동행을 끝냄 (실행기는 고정 낚시 주민을 바로 낚시 자리로 돌려보낸다. 그 밖의 끊김은 다시 부를 때까지 기다림) */
+    public static final String FAREWELL="FAREWELL";
     static final Set<String> FAILURES=Set.of("REQUEST_EXPIRED","EXPIRED","DISCONNECTED","SPACE_CHANGED","PERMISSION_CHANGED",
-            "LEASE_CHANGED","SESSION_CHANGED","BUSY","PATH_FAILED","TOO_FAR","PREEMPTED","NETWORK","INVALID_TARGET","STOPPED","VEHICLE_CHANGED","BOARDING_FAILED","ENTRY_FAILED","EXIT_FAILED","USER_LEFT");
+            "LEASE_CHANGED","SESSION_CHANGED","BUSY","PATH_FAILED","TOO_FAR","PREEMPTED","NETWORK","INVALID_TARGET","STOPPED","VEHICLE_CHANGED","BOARDING_FAILED","ENTRY_FAILED","EXIT_FAILED","USER_LEFT","RELEASED",FAREWELL);
     private final JdbcClient db;
     private final Island island;
     private final AgentAccounts accounts;
@@ -38,13 +44,17 @@ public class AgentInteractions {
     private final AgentInteractionHomes homes;
     @Value("${app.agents.conversation.interactions-enabled:false}") private boolean enabled;
     private Clock clock=Clock.systemUTC();
+    /** 발표 시연: 동행 기능을 켜고, 게임 · 가게 · 집에 먼저 들어간 사용자를 주민이 섬에서 기다린다 (실패로 끝내지 않음). */
+    private com.ssafy.seoulisland.demo.CompanionDemo demo=com.ssafy.seoulisland.demo.CompanionDemo.of(false);
+    @org.springframework.beans.factory.annotation.Autowired(required=false) void demo(com.ssafy.seoulisland.demo.CompanionDemo value){if(value!=null)demo=value;}
     public AgentInteractions(JdbcClient db,Island island,AgentAccounts accounts,AgentLeases leases,AgentRoster roster,
             AgentChatTurns turns,ObjectProvider<AgentConversation> conversations,JsonMapper json,AgentInteractionVehicles transport,AgentInteractionHomes homes){
         this.db=db;this.island=island;this.accounts=accounts;this.leases=leases;this.roster=roster;this.turns=turns;this.conversations=conversations;this.json=json;
         this.transport=transport;
         this.homes=homes;
     }
-    boolean enabled(){return enabled;}
+    boolean enabled(){return enabled || demo.enabled();}
+    boolean demo(){return demo.enabled();}
     AgentInteractionHomes.Resolution resolveHome(UUID user,UUID agent,String text,UUID owner){return homes.resolve(user,agent,text,owner);}
     Map<String,Object> homeDestination(Map<String,Object> home){return homes.destination(home);}
     private boolean homeMode(Row r){return "home".equals(r.meta().get("mode"));}
@@ -60,9 +70,11 @@ public class AgentInteractions {
     private boolean stopped(Row r){if(conversationMode(r))return Boolean.TRUE.equals(r.meta().get("stopped"));return homeMode(r)?homes.stopped(r.agent(),r.meta()):!AgentInteractionVehicles.ride(r.meta().get("mode").toString()) || transport.stopped(r.user(),r.agent(),r.meta());}
     void clock(Clock value){clock=value;}
     public record Report(Long fencingToken,String action,String reason) {}
+    /** A resident currently walking with this player. Only ACTIVE follow plans may borrow the companion. */
+    public record FollowingAgent(UUID id,String name) {}
     record Row(UUID id,UUID user,UUID agent,String status,Instant expires,Map<String,Object> meta) {}
     private ApiProblem problem(int status,String code,String message){return new ApiProblem(status,code,message);}
-    private void requireEnabled(){if(!enabled)throw problem(409,"INTERACTION_UNAVAILABLE","지금은 함께 움직이기 어려워요.");}
+    private void requireEnabled(){if(!enabled())throw problem(409,"INTERACTION_UNAVAILABLE","지금은 함께 움직이기 어려워요.");}
     private void agentLock(UUID agent){db.sql("SELECT id FROM players WHERE id=? FOR UPDATE").param(agent).query(UUID.class).single();}
     @SuppressWarnings("unchecked")
     private Row row(UUID id,boolean lock){
@@ -113,10 +125,10 @@ public class AgentInteractions {
         var user=live.stream().filter(x->x.playerId().equals(r.user()) && x.connection().equals(r.meta().get("userConnection"))).findFirst();
         var agent=live.stream().filter(x->x.playerId().equals(r.agent()) && x.connection().equals(r.meta().get("agentConnection"))).findFirst();
         if(user.isEmpty() || agent.isEmpty())return "DISCONNECTED";
-        if(!homeMode(r) && (!"world".equals(user.get().place()) || !user.get().place().equals(agent.get().place())))return "SPACE_CHANGED";
+        if(!homeMode(r) && !apart(r,user.get(),agent.get()) && (!"world".equals(user.get().place()) || !user.get().place().equals(agent.get().place())))return "SPACE_CHANGED";
         if(!island.conversationAllowed(r.user()) || !island.conversationAllowed(r.agent()) || turns.relation(r.agent(),r.user(),false).tone().equals("none"))return "PERMISSION_CHANGED";
         // A pending invitation must be accepted before leaving the conversation. Never compare room/world coordinates.
-        if(starting && homeMode(r) && (!user.get().place().equals("world") || !agent.get().place().equals("world")))return "SESSION_CHANGED";
+        if(starting && homeMode(r) && !joinInside(r.meta()) && (!user.get().place().equals("world") || !agent.get().place().equals("world")))return "SESSION_CHANGED";
         // A home visit (like following) has no distance limit: a resident far away first walks to the user, then to the home together.
         if(!conversationMode(r) && !followMode(r) && !homeMode(r) && Math.hypot(user.get().x()-agent.get().x(),user.get().z()-agent.get().z())>(starting?12:80))return "TOO_FAR";
         if(starting && !conversations.getObject().pendingCurrent(r.user(),UUID.fromString(r.meta().get("sessionId").toString()),r.agent()))return "SESSION_CHANGED";
@@ -130,6 +142,13 @@ public class AgentInteractions {
             }
         }
         return null;
+    }
+    /**
+     * 시연: 부른 사람이 게임 · 가게 · 집 · 실내로 먼저 들어가도 대화 · 동행은 끝나지 않는다. 주민은 섬에서 기다렸다가 나오면 다시 따라간다.
+     * (주민 화면 연출은 사용자 화면이 맡는다 — 게임 속 가상 참가자, 가게 안 분신)
+     */
+    boolean apart(Row r,ConversationResident user,ConversationResident agent){
+        return demo.enabled() && (conversationMode(r) || followMode(r)) && "world".equals(agent.place()) && !"world".equals(user.place());
     }
     private Row check(Row r){
         if(Set.of("CANCELLED","FAILED").contains(r.status()) && cleanupMode(r)
@@ -191,7 +210,7 @@ public class AgentInteractions {
         if(existing!=null){
             Row r=check(row(existing,true));
             if(OPEN.contains(r.status()) || !Boolean.TRUE.equals(r.meta().get("stopped")))
-                return view(r,!turns.relation(agent,user,false).tone().equals("casual"));
+                return view(r,AgentConversation.POLITE);
         }
         // A new hold after an acknowledged action cancellation is not a replay of that action.
         return proposeInternal(user,agent,session,UUID.randomUUID(),u,a,null,null,null,true,authorize);
@@ -207,24 +226,57 @@ public class AgentInteractions {
         if(followMode(r) && OPEN.contains(r.status()) && session.toString().equals(r.meta().get("sessionId")) && r.expires().isBefore(clock.instant().plus(FOLLOW_RENEW_BELOW)))
             db.sql("UPDATE agent_social_plans SET expires_at=? WHERE id=?").params(Timestamp.from(clock.instant().plusSeconds(900)),r.id()).update();
     }
+    /** 시연: 사용자가 먼저 들어가 있는 (누구의 집이든) 그 집으로 동행 주민이 따라 들어가는 집 방문. */
+    private static boolean joinInside(Map<String,Object> meta){
+        return meta.get("home") instanceof Map<?,?> h && Boolean.TRUE.equals(h.get("joinInside"));
+    }
+    /**
+     * 시연: 따라오던 주민을 두고 사용자가 먼저 집(친구 집 포함)에 들어가면, 그 집 방문으로 이어서 문 앞까지 와서 따라 들어온다.
+     * 이미 집 방문 · 차 타기 중이거나 집이 아닌 곳(가게 · 게임방)이면 아무것도 하지 않는다 (null).
+     */
+    @Transactional
+    public Map<String,Object> joinHomeInside(UUID user,UUID agent,UUID session,ConversationResident u,ConversationResident a,Runnable authorize){
+        if(!enabled() || !demo.enabled() || !u.place().startsWith("space:") || !"world".equals(a.place()))return null;
+        UUID space;try{space=UUID.fromString(u.place().substring(6));}catch(IllegalArgumentException notSpace){return null;}
+        agentLock(agent);
+        UUID id=latest(user,agent,true);
+        if(id!=null){
+            Row r=check(row(id,true));
+            if(OPEN.contains(r.status()) && !followMode(r) && !conversationMode(r))return null;
+            if(!OPEN.contains(r.status()) && !Boolean.TRUE.equals(r.meta().get("stopped")))return null;
+        }
+        var home=homes.bySpace(user,agent,space);if(home==null)return null;
+        Map<String,Object> join=new LinkedHashMap<>(home);join.put("joinInside",true);
+        UUID request=UUID.nameUUIDFromBytes(("join-home:"+session+":"+space+":"+id).getBytes(StandardCharsets.UTF_8));
+        return proposeInternal(user,agent,session,request,u,a,homes.destination(join),null,join,false,authorize);
+    }
     private Map<String,Object> proposeInternal(UUID user,UUID agent,UUID session,UUID request,ConversationResident u,ConversationResident a,Map<String,Object> destination,String vehicleRole,Map<String,Object> home,boolean conversation,Runnable authorize){
         requireEnabled();agentLock(agent);authorize.run();
+        boolean inside=home!=null && demo.enabled() && Boolean.TRUE.equals(home.get("joinInside")) && u.place().equals("space:"+home.get("spaceId"));
         // A resident this user already called stays with them through a shift change; the roster applies after the goodbye.
-        boolean called=!conversation && db.sql("SELECT EXISTS(SELECT 1 FROM agent_social_plans WHERE creator_player_id=? AND interaction->>'agentId'=? AND interaction->>'sessionId'=? AND interaction->>'mode' IN ('conversation','follow') AND status IN ('PROPOSED','ACCEPTED','MEETING','ACTIVE'))")
+        boolean called=!conversation && inside || !conversation && db.sql("SELECT EXISTS(SELECT 1 FROM agent_social_plans WHERE creator_player_id=? AND interaction->>'agentId'=? AND interaction->>'sessionId'=? AND interaction->>'mode' IN ('conversation','follow') AND status IN ('PROPOSED','ACCEPTED','MEETING','ACTIVE'))")
                 .params(user,agent.toString(),session.toString()).query(Boolean.class).single();
         if(accounts.isAgent(user) || !available(agent,conversation || called))throw problem(409,"RUNNER_UNAVAILABLE","지금은 함께 움직이기 어려워요.");
         UUID correlation=UUID.nameUUIDFromBytes(("interaction:"+user+":"+session+":"+request).getBytes(StandardCharsets.UTF_8));
         UUID old=db.sql("SELECT id FROM agent_social_plans WHERE correlation_id=? AND creator_player_id=?").params(correlation,user).query(UUID.class).optional().orElse(null);
-        if(old!=null)return view(check(row(old,true)),!turns.relation(agent,user,false).tone().equals("casual"));
+        if(old!=null)return view(check(row(old,true)),AgentConversation.POLITE);
         List<UUID> open=db.sql("SELECT id FROM agent_social_plans WHERE interaction->>'agentId'=? AND (status IN ('PROPOSED','ACCEPTED','MEETING','ACTIVE') OR (status IN ('CANCELLED','FAILED') AND (interaction->>'mode' LIKE 'ride_%' OR interaction->>'mode' IN ('home','conversation')) AND interaction->>'stopped'='false'))")
                 .param(agent.toString()).query(UUID.class).list();
         Row handoff=null;
         for(UUID id:open){Row existing=check(row(id,true));
             boolean mine=OPEN.contains(existing.status()) && existing.user().equals(user) && session.toString().equals(existing.meta().get("sessionId"));
             // The same request again ("우리 집 가자" twice, "내 차 타" twice) is not refused: the resident says it is already on it.
-            if(!conversation && mine && same(existing,home,vehicleRole))return repeated(existing,!turns.relation(agent,user,false).tone().equals("casual"));
+            if(!conversation && mine && same(existing,home,vehicleRole))return repeated(existing,AgentConversation.POLITE);
             // The call (or "같이 가자" after it) hands its plan over to the next thing done together, e.g. "우리 집 가자" or "내 차 타".
             if(!conversation && mine && (conversationMode(existing) || followMode(existing) && (home!=null || vehicleRole!=null))){handoff=existing;continue;}
+            boolean ours=existing.user().equals(user) && session.toString().equals(existing.meta().get("sessionId"));
+            if(!ours){
+                // Another user's (or an older conversation's) plan: the latest caller takes the resident over.
+                // A call that never started is simply replaced. A running plan was already cancelled by the takeover
+                // (AgentConversation.open, its own transaction); until its body has stopped (left a car / a home) the new call waits quietly.
+                if(existing.status().equals("PROPOSED")){save(existing,"CANCELLED","PREEMPTED",true);wake(agent,existing.id());continue;}
+                throw problem(409,HANDOFF,"잠깐만요, 금방 갈게요.");
+            }
             if(OPEN.contains(existing.status()) || !Boolean.TRUE.equals(existing.meta().get("stopped")))throw problem(409,"INTERACTION_BUSY","이미 함께하는 일이 있어요. 먼저 그 일을 마쳐요.");}
         long fence=token(agent);
         boolean observed=db.sql("""
@@ -234,7 +286,7 @@ public class AgentInteractions {
                 AND NOT EXISTS(SELECT 1 FROM agent_heartbeats n WHERE n.player_id=h.player_id AND (n.at,n.id)>(h.at,h.id)))
                 """)
                 .params(agent,fence,Timestamp.from(clock.instant().minus(AgentWorldSnapshot.OBSERVATION_TTL)),conversation).query(Boolean.class).single();
-        if(!observed || !u.place().equals("world") || !a.place().equals("world"))throw problem(409,"RUNNER_UNAVAILABLE","지금은 함께 움직이기 어려워요.");
+        if(!observed || !u.place().equals("world") && !inside || !a.place().equals("world"))throw problem(409,"RUNNER_UNAVAILABLE","지금은 함께 움직이기 어려워요.");
         Map<String,Object> meta=new LinkedHashMap<>();
         meta.put("agentId",agent.toString());meta.put("sessionId",session.toString());meta.put("requestId",request.toString());
         meta.put("userConnection",u.connection());meta.put("agentConnection",a.connection());meta.put("token",fence);
@@ -251,12 +303,12 @@ public class AgentInteractions {
             Instant expires=clock.instant().plusSeconds(900);
             db.sql("UPDATE agent_social_plans SET expires_at=? WHERE id=?").params(Timestamp.from(expires),handoff.id()).update();
             Row transferred=new Row(handoff.id(),user,agent,handoff.status(),expires,next);
-            save(transferred,handoff.status(),null,false);wake(agent,handoff.id());return view(row(handoff.id(),false),!turns.relation(agent,user,false).tone().equals("casual"));
+            save(transferred,handoff.status(),null,false);wake(agent,handoff.id());return view(row(handoff.id(),false),AgentConversation.POLITE);
         }
         UUID id=db.sql("INSERT INTO agent_social_plans(creator_player_id,activity,place,expires_at,correlation_id,interaction) VALUES (?,'interaction','world',?,?,CAST(? AS jsonb)) RETURNING id")
                 .params(user,Timestamp.from(clock.instant().plusSeconds(900)),correlation,json.writeValueAsString(meta)).query(UUID.class).single();
         db.sql("INSERT INTO agent_social_plan_members(plan_id,player_id,role,response) VALUES (?,?,'host','ACCEPTED'),(?,?,'guest','PENDING')").params(id,user,id,agent).update();
-        wake(agent,id);return view(row(id,false),!turns.relation(agent,user,false).tone().equals("casual"));
+        wake(agent,id);return view(row(id,false),AgentConversation.POLITE);
     }
     /** The open plan already does what was asked again: the same home, or a ride with the same driver. */
     private boolean same(Row existing,Map<String,Object> home,String vehicleRole){
@@ -286,33 +338,69 @@ public class AgentInteractions {
                 .params(user,session.toString()).query(UUID.class).list();
         for(UUID id:ids){Row r=locked(id);if(r.status().equals("PROPOSED") || r.status().equals("ACTIVE") && (conversationMode(r) || followMode(r))){save(r,"CANCELLED","SESSION_CHANGED",r.status().equals("PROPOSED"));wake(r.agent(),id);}}
     }
+    /** The latest caller takes the resident: every open plan another user has with it is cancelled (each body cleans up as usual). */
+    @Transactional
+    public void cancelOthers(UUID user,UUID agent){
+        var ids=db.sql("SELECT id FROM agent_social_plans WHERE creator_player_id<>? AND interaction->>'agentId'=? AND status IN ('PROPOSED','ACCEPTED','MEETING','ACTIVE')")
+                .params(user,agent.toString()).query(UUID.class).list();
+        for(UUID id:ids){Row r=locked(id);if(OPEN.contains(r.status()) && !r.user().equals(user)){save(r,"CANCELLED","PREEMPTED",r.status().equals("PROPOSED"));wake(r.agent(),id);}}
+    }
     /** A goodbye ends everything this user is doing with this resident (call, follow, trip, ride, visit); each body cleans up as usual. */
     @Transactional
-    public void cancelOpen(UUID user,UUID agent){
+    public void cancelOpen(UUID user,UUID agent){cancelOpen(user,agent,"STOPPED");}
+    @Transactional
+    public void cancelOpen(UUID user,UUID agent,String reason){
         var ids=db.sql("SELECT id FROM agent_social_plans WHERE creator_player_id=? AND interaction->>'agentId'=? AND status IN ('PROPOSED','ACCEPTED','MEETING','ACTIVE')")
                 .params(user,agent.toString()).query(UUID.class).list();
-        for(UUID id:ids){Row r=locked(id);if(OPEN.contains(r.status())){save(r,"CANCELLED","STOPPED",r.status().equals("PROPOSED"));wake(r.agent(),id);}}
+        for(UUID id:ids){Row r=locked(id);if(OPEN.contains(r.status())){save(r,"CANCELLED",reason,r.status().equals("PROPOSED"));wake(r.agent(),id);}}
     }
     @Transactional
     public Map<String,Object> cancel(UUID user,UUID agent,Runnable authorize){
         requireEnabled();agentLock(agent);authorize.run();UUID id=latest(user,agent,true);
         if(id==null)return Map.of("state","NONE","reply","진행 중인 동행은 없어요.");
-        Row r=row(id,true);save(r,"CANCELLED","STOPPED",r.status().equals("PROPOSED"));wake(agent,id);return view(row(id,false),!turns.relation(agent,user,false).tone().equals("casual"));
+        Row r=row(id,true);save(r,"CANCELLED","STOPPED",r.status().equals("PROPOSED"));wake(agent,id);return view(row(id,false),AgentConversation.POLITE);
     }
     @Transactional
     public Map<String,Object> cancelOwned(UUID user,UUID id){
         requireEnabled();Row r=locked(id);if(!r.user().equals(user))throw problem(403,"NOT_A_MEMBER","내 동행만 취소할 수 있어요.");
         if(OPEN.contains(r.status())){save(r,"CANCELLED","STOPPED",r.status().equals("PROPOSED"));wake(r.agent(),id);}
-        return view(row(id,false),!turns.relation(r.agent(),user,false).tone().equals("casual"));
+        return view(row(id,false),AgentConversation.POLITE);
     }
     @Transactional
     public Map<String,Object> status(UUID user,UUID id){
-        Row r=locked(id);if(!r.user().equals(user))throw problem(403,"NOT_A_MEMBER","내 동행만 확인할 수 있어요.");return view(check(r),!turns.relation(r.agent(),user,false).tone().equals("casual"));
+        Row r=locked(id);if(!r.user().equals(user))throw problem(403,"NOT_A_MEMBER","내 동행만 확인할 수 있어요.");return view(check(r),AgentConversation.POLITE);
     }
     @Transactional
     public Map<String,Object> current(UUID user,UUID agent){
         agentLock(agent);UUID id=latest(user,agent,true);if(id==null)id=latest(user,agent,false);if(id==null)return null;
-        return view(check(row(id,true)),!turns.relation(agent,user,false).tone().equals("casual"));
+        return view(check(row(id,true)),AgentConversation.POLITE);
+    }
+    /** The companion identity always comes from the active follow plan, never from a client parameter. */
+    @Transactional
+    public FollowingAgent following(UUID user){
+        return db.sql("""
+                SELECT p.id,p.nickname FROM agent_social_plans plan
+                JOIN players p ON p.id=(plan.interaction->>'agentId')::uuid
+                WHERE plan.creator_player_id=? AND plan.status='ACTIVE' AND plan.interaction->>'mode'='follow'
+                ORDER BY plan.updated_at DESC,plan.id DESC LIMIT 1
+                """).param(user).query((rs,i)->new FollowingAgent(rs.getObject(1,UUID.class),rs.getString(2))).optional().orElse(null);
+    }
+    @Transactional
+    public boolean followFishing(UUID user,String phase){
+        FollowingAgent companion=following(user);
+        if(companion==null)return false;
+        UUID id=db.sql("""
+                SELECT id FROM agent_social_plans WHERE creator_player_id=? AND status='ACTIVE'
+                  AND interaction->>'agentId'=? AND interaction->>'mode'='follow'
+                ORDER BY updated_at DESC,id DESC LIMIT 1 FOR UPDATE
+                """).params(user,companion.id()).query(UUID.class).optional().orElse(null);
+        if(id==null)return false;
+        Row r=row(id,true);Set<String> phases=Set.of("ready","charge","fly","wait","bite","reel","claim","retrieve","caught");
+        if(phases.contains(phase))r.meta().put("followAction",Map.of("kind","fishing","phase",phase,"until",clock.instant().plusSeconds(5).toString()));
+        else r.meta().remove("followAction");
+        db.sql("UPDATE agent_social_plans SET interaction=CAST(? AS jsonb),updated_at=? WHERE id=?")
+                .params(json.writeValueAsString(r.meta()),Timestamp.from(clock.instant()),r.id()).update();
+        wake(r.agent(),r.id());return phases.contains(phase);
     }
     @Transactional
     public Map<String,Object> runner(UUID agent,UUID id,long fence){
@@ -321,6 +409,8 @@ public class AgentInteractions {
             r.meta().put("seenAt",clock.instant().toString());save(r,r.status(),null,false);
         }
         Map<String,Object> out=new LinkedHashMap<>(view(r,false));out.put("mode",r.meta().get("mode"));out.put("destination",r.meta().get("destination"));
+        Object action=r.meta().get("followAction");
+        if(action instanceof Map<?,?> map && "fishing".equals(map.get("kind"))){try{if(Instant.parse(String.valueOf(map.get("until"))).isAfter(clock.instant()))out.put("followAction",action);}catch(RuntimeException ignored){}}
         out.put("expiresAt",r.expires());
         if(AgentInteractionVehicles.ride(r.meta().get("mode").toString()))out.put("vehicle",transport.state(r.user(),r.agent(),r.meta()));
         if(homeMode(r)){out.put("home",r.meta().get("home"));out.put("homeState",homes.state(r.user(),r.agent(),r.meta()));out.put("returnPosition",r.meta().get("homeReturn"));}
@@ -328,7 +418,12 @@ public class AgentInteractions {
                 .ifPresent(a->out.put("self",Map.of("x",a.x(),"z",a.z(),"place",a.place())));
         if(OPEN.contains(r.status())){
             UUID userId=r.user();var user=island.conversationResidents().stream().filter(x->x.playerId().equals(userId)).findFirst().orElseThrow();
-            out.put("target",Map.of("playerId",r.user(),"publicId",user.publicId(),"x",user.x(),"z",user.z(),"place",user.place()));
+            // fishing: the user is fishing right now, so a companion standing beside them fishes too (it never gets a catch or reward)
+            out.put("target",Map.of("playerId",r.user(),"publicId",user.publicId(),"x",user.x(),"z",user.z(),"place",user.place(),"fishing",island.fishing(userId)));
+            // 시연: 사용자가 게임 · 가게 · 집 안에 있는 동안 주민은 섬 그 자리에서 기다린다 (실패 · 재호출 없이)
+            UUID waiting=r.agent();Row plan=r;
+            island.conversationResidents().stream().filter(x->x.playerId().equals(waiting)).findFirst()
+                    .ifPresent(a->{if(apart(plan,user,a))out.put("apart",true);});
             UUID agentId=r.agent();island.conversationResidents().stream().filter(x->x.playerId().equals(agentId)).findFirst()
                     .ifPresent(a->out.put("self",Map.of("x",a.x(),"z",a.z(),"place",a.place())));
         }

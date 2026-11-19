@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { StairsGame } from './stairs.js';
-import { StairsRelayClient } from './stairsRelayClient.js';
+import { StairsRelayClient, companionRelayInviteOrder } from './stairsRelayClient.js';
 import { stairLayout, buildStairMeshes, TOP } from './stairsLayout.js';
 import { Avatar, validLook } from '../character.js';
 import { npcSkin, HAIRS, TONES } from './npc.js';
@@ -47,7 +47,7 @@ export class StairsRelayGame extends StairsGame {
   async openLobby() {
     const epoch = this.epoch = (this.epoch || 0) + 1;
     this.busy=false;
-    this.state = 'lobby'; this.snapshot = null; this.error = ''; this.status = 'off'; this.signature = ''; this.raceSeed = null; this.rooms = null;
+    this.state = 'lobby'; this.snapshot = null; this.error = ''; this.status = 'off'; this.signature = ''; this.raceSeed = null; this.rooms = null; this.autoInvite = null;
     this.clearRace(); countdown(null);
     this.setupHud(); miniHud({ title: i18n.t('miniTitle_stairsrelay'), showTimer: false, maxHearts: 0, score: 0, combo: '', hint: i18n.t('miniHint_stairsrelay') });
     if (this.client) { await this.client.leave().catch(() => {}); if (epoch !== this.epoch) return; }
@@ -122,7 +122,9 @@ export class StairsRelayGame extends StairsGame {
       col.append(ol); cols.append(col);
     });
     panel.append(cols);
+    const autoInviting = this.autoInviteCompanion(room);
     if (room.cohort) this.paintCohort(panel, room);
+    else if (autoInviting) panel.append(node('p', t('miniStairsRelayCompanionCalling'), 'sr-note'));
     else if (room.host === room.you && room.size === 2 && room.players.filter(p=>!p.left).length === 1) this.paintResidents(panel, room, 3);
     panel.append(node('p', wait != null ? t('miniStairsRelayStartIn', { seconds: wait }) : t('miniStairsRelayStartWhenOneMore'), 'sr-wait'));
     const row = node('div', '', 'btn-row');
@@ -132,6 +134,34 @@ export class StairsRelayGame extends StairsGame {
     panel.append(row);
     if (room.players.filter((p) => !p.left).length < 2) panel.append(node('p', t('miniStairsRelayPracticeNote'), 'sr-note'));
     panel.append(node('p', this.status === 'online' ? t('miniStairsRelayLobbyNote') : t('miniStairsRelayConnectingServer'), 'sr-note'));
+  }
+
+  // 동행 중인 실제 AI 주민은 2:2 방을 만들면 자동으로 같은 편에 초대한다.
+  // 일반 지도 NPC는 서버 경기 참가 계정이 아니므로 기존 선택 화면을 그대로 보여 준다.
+  autoInviteCompanion(room) {
+    const companion = this.ctx?.followingCompanion?.();
+    const alone = room.host === room.you && room.size === 2 && room.players.filter((player) => !player.left).length === 1;
+    if (!alone || room.cohort || companion?.kind !== 'agent' || !companion.publicId) return false;
+    if (this.autoInvite?.roomId === room.id) return this.autoInvite.pending;
+    const attempt = { roomId: room.id, pending: true };
+    this.autoInvite = attempt;
+    void (async () => {
+      try {
+        const residents = await this.client.residents();
+        if (this.autoInvite !== attempt || this.snapshot?.id !== room.id) return;
+        const agents = companionRelayInviteOrder(residents, companion.publicId);
+        if (!agents) throw Error(i18n.t('miniStairsRelayCompanionUnavailable'));
+        await this.client.inviteResidents(agents, crypto.randomUUID());
+      } catch (error) {
+        if (this.autoInvite !== attempt) return;
+        this.autoInvite = null;
+        this.error = error?.message || i18n.t('miniStairsRelayCompanionUnavailable');
+        this.paintLobby(true);
+      } finally {
+        if (this.autoInvite === attempt) attempt.pending = false;
+      }
+    })();
+    return true;
   }
 
   // 부른 AI 주민: 오는 중(남은 시간 · 늦는 이유) · 도착 · 못 옴(이유). 못 온 자리는 다른 주민으로 바꿔 부름 (자동 주자로 채우지 않음)

@@ -358,7 +358,7 @@ export class Others {
       }
       const distance = me ? Math.hypot(root.position.x - me.x, root.position.z - me.z) : Infinity;
       const far = distance > HIDE_FAR;
-      root.visible = show && onIsland && !!s && !far && !r.far; // r.far: roster 가 멀다고 함 (위치 갱신이 끊긴 사람)
+      root.visible = show && onIsland && !!s && !far && !r.far && !this.localHidden?.has(r.id); // r.far: roster 가 멀다고 함 (위치 갱신이 끊긴 사람) · localHidden: 내 화면 시연 연출이 대신 그리는 주민
       const lod = remoteCrowdLod(room ? REMOTE_LOD.NEAR : remoteLodAt(distance, fps), crowdPlan?.get(r.id)?.detailed);
       const animationInterval = remoteAnimationInterval(lod);
       const animateNow = root.visible && (stateChanged || !animationInterval || !r.lodAnimateAt || now >= r.lodAnimateAt);
@@ -505,6 +505,27 @@ export class Others {
     return best;
   }
 
+  // 시연 (companionBoat 등): 내 화면에서만 이 주민 몸을 숨김 — 연출이 같은 주민을 따로 그리는 동안 둘로 보이지 않게
+  hideLocally(id, on) {
+    if (!id) return;
+    this.localHidden ??= new Set();
+    if (on) this.localHidden.add(id); else this.localHidden.delete(id);
+  }
+  // 시연 4단계: 이 주민(AI 주민)이 기본 차로 다니면 내 화면에서만 사람들이 만든 차(createdCars.js)로 그림.
+  //  서버가 진짜 차 카드를 보내면 그 차가 이김 (render 가 key 를 바꿈). car=null 이면 원래 차로 되돌림
+  usesDefaultCar(id) { const c = this.list.get(id)?.car; return !!c && c.key === 'default' && !c.drawn && !c.rental; }
+  useCreatedCar(id, car) {
+    const c = this.list.get(id)?.car;
+    if (!c) return false;
+    if (!car) { if (String(c.key).startsWith('demo:')) { c.key = null; c.render(c.lastV); } return true; }
+    if (c.key === `demo:${car.listingId}`) return true;
+    try {
+      if (car.drawn) c.useDrawn(car.model); else c.useModel(car.model, `listing:${car.listingId}`);
+      c.key = `demo:${car.listingId}`;
+      return true;
+    } catch (e) { console.warn('제작 차를 입히지 못했어요', e); c.key = null; c.render(c.lastV); return false; }
+  }
+  createdCarIds() { return [...this.list.values()].map((r) => r.car?.key).filter((k) => String(k).startsWith('demo:')).map((k) => k.slice(5)); }
   boatFor(r, on, b) {
     if (on && !r.boat) { r.boat = makeTaxiBoat(); this.world.scene.add(r.boat); }
     if (!r.boat) return;

@@ -104,6 +104,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/vehicle-models").permitAll()
                         // 점검 · 공지 배너 (로그인 화면에서도 보여야 함)
                         .requestMatchers(HttpMethod.GET, "/api/v1/status").permitAll()
+                        // 발표 시연 스위치 (CompanionDemo): 로그인 전 첫 화면도 읽는다 (true/false 하나뿐)
+                        .requestMatchers(HttpMethod.GET, "/api/v1/demo/features").permitAll()
                         // 게임 공지 기록 (로또 추첨 · 상점 새 물건): 손님도 폰에서 본다 (읽기 전용)
                         .requestMatchers(HttpMethod.GET, "/api/v1/notices").permitAll()
                         // 관리자 GitLab 로그인 (로그인 전에 부름)
