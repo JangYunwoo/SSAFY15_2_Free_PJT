@@ -166,6 +166,40 @@ class StairsAgentCohortsTest {
         assertThat(r.phase).isEqualTo("countdown");
         assertThat(r.active()).hasSize(3);
     }
+    @Test void humanGuestCanJoinBeforeOrAfterAnAiInvitationWithinTheFourSeats(){
+        var r=service.room(room);UUID guest=UUID.randomUUID();
+        service.join(principal(guest),room,1,null);r.attach(guest,"guest-socket",System.currentTimeMillis());
+        cohorts.invite(user,room,invite(agents.get(0),agents.get(1)));
+        assertThat(r.reservedSlots()).isEqualTo(4);
+        assertThat(r.summary()).containsEntry("count",2).containsEntry("reserved",4);
+        assertThatThrownBy(()->cohorts.invite(user,room,invite(agents.get(2)))).hasMessage("남은 자리만큼 AI 주민을 불러 주세요.");
+        for(UUID id:agents.subList(0,2))arrive(id);
+        assertThat(r.cohortReady()).isTrue();
+        r.start(user,System.currentTimeMillis());
+        assertThat(r.active()).hasSize(4);
+    }
+    @Test void humanGuestCanJoinAfterAiInvitationButCannotTakeAReservedSeat(){
+        cohorts.invite(user,room,invite(agents.get(0)));var r=service.room(room);
+        UUID guest=UUID.randomUUID(),lastGuest=UUID.randomUUID();
+        service.join(principal(guest),room,1,null);r.attach(guest,"guest-socket",System.currentTimeMillis());
+        service.join(principal(lastGuest),room,1,null);r.attach(lastGuest,"last-guest-socket",System.currentTimeMillis());
+        assertThat(r.reservedSlots()).isEqualTo(4);
+        assertThatThrownBy(()->service.join(principal(UUID.randomUUID()),room,1,null)).hasMessage("방이 가득 찼어요");
+        arrive(agents.get(0));
+        assertThat(r.cohortReady()).isTrue();
+        r.start(user,System.currentTimeMillis());
+        assertThat(r.active()).hasSize(4);
+    }
+    @Test void quickJoinUsesOnlyUnreservedSeatsInAnAiInvitationRoom(){
+        cohorts.invite(user,room,invite(agents.get(0)));
+        UUID guest=UUID.randomUUID();
+        service.quick(principal(guest),null);
+        assertThat(service.membership.get(guest)).isEqualTo(room);
+        cohorts.invite(user,room,invite(agents.get(1)));
+        UUID next=UUID.randomUUID();
+        service.quick(principal(next),null);
+        assertThat(service.membership.get(next)).isNotEqualTo(room);
+    }
     @Test void residentNotArrivedInThreeMinutesShowsWhyAndTheReadyResidentsStartWithBotLegs(){
         cohorts.invite(user,room,invite());var r=service.room(room);
         for(UUID id:agents.subList(0,2))arrive(id);

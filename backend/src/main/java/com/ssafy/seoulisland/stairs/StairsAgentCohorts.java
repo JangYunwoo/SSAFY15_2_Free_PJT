@@ -122,10 +122,10 @@ public class StairsAgentCohorts {
         synchronized(r){
             if(r.cohort!=null && r.cohort.request().equals(request.requestId()) && r.cohort.seats.keySet().containsAll(request.agents()))return r.view(user,System.currentTimeMillis(),true);
             if(!r.phase.equals("waiting") || r.size!=2 || r.member(user).socket==null)throw fail("STAIRS_INVALID_REQUEST","연결된 2:2 대기실에서 불러 주세요.");
-            if(r.cohort==null && r.active().size()!=1)throw fail("STAIRS_INVALID_REQUEST","나만 있는 2:2 대기실에서 불러 주세요.");
             int open=r.cohort==null?0:r.cohort.agents().size();
             if(r.cohort!=null && request.agents().stream().anyMatch(r.cohort.agents()::containsKey))throw fail("STAIRS_INVALID_REQUEST","이미 부른 주민이에요.");
             if(open+request.agents().size()>3)throw fail("STAIRS_INVALID_REQUEST","AI 주민은 최대 세 명까지 부를 수 있어요.");
+            if(r.reservedSlots()+request.agents().size()>r.capacity)throw fail("STAIRS_INVALID_REQUEST","남은 자리만큼 AI 주민을 불러 주세요.");
         }
         var point=entrance();double ex=((Number)point.get("x")).doubleValue(),ez=((Number)point.get("z")).doubleValue();
         UUID partner=conversation==null?null:conversation.partnerOf(user);
@@ -138,7 +138,7 @@ public class StairsAgentCohorts {
         }
         long now=System.currentTimeMillis();
         synchronized(r){
-            if(!r.phase.equals("waiting") || r.cohortFailure!=null || r.cohort!=null && r.cohort.agents().size()+fences.size()>3)throw fail("STAIRS_BUSY","대기실이 바뀌었어요. 다시 확인해 주세요.");
+            if(!r.phase.equals("waiting") || r.cohortFailure!=null || r.cohort!=null && r.cohort.agents().size()+fences.size()>3 || r.reservedSlots()+fences.size()>r.capacity)throw fail("STAIRS_BUSY","대기실이 바뀌었어요. 다시 확인해 주세요.");
             if(r.cohort==null)r.cohort=new StairsRelayMatch.Cohort(user,request.requestId(),u.connection());
             r.cohort.request=request.requestId();
             // A replaced seat's resident leaves the list; the new one takes its place.

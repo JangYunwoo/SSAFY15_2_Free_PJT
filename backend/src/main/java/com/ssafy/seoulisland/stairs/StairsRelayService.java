@@ -55,7 +55,9 @@ public class StairsRelayService implements RoomSocketHandler.Endpoint {
     private Map<String,Object> joinInternal(PlayerPrincipal me,UUID id,int team,JsonNode look,boolean invited){
         UUID current=membership.get(me.playerId());if(id.equals(current)){Map<String,Object> old=me(me.playerId());if(old!=null)return old;}
         hub.requireOpen();StairsRelayMatch.require(me(me.playerId())==null,"참여 중인 방에서 먼저 나와 주세요");StairsRelayMatch r=room(id);long now=System.currentTimeMillis();synchronized(r){
-        StairsRelayMatch.require(r.cohort==null || r.cohort.owner().equals(me.playerId()) || invited && r.cohort.agents().containsKey(me.playerId()),"초대한 AI 주민만 참가할 수 있어요");
+        StairsRelayMatch.require(!invited || r.cohort!=null && r.cohort.agents().containsKey(me.playerId()),"초대한 AI 주민만 참가할 수 있어요");
+        StairsRelayMatch.require(invited || r.cohort==null || !r.cohort.agents().containsKey(me.playerId()),"초대한 AI 주민만 참가할 수 있어요");
+        StairsRelayMatch.require(invited || r.reservedSlots()<r.capacity,"방이 가득 찼어요");
         int assigned=team;
         if(invited && r.cohort!=null){
             var seat=r.cohort.seat(me.playerId());
@@ -67,7 +69,7 @@ public class StairsRelayService implements RoomSocketHandler.Endpoint {
     /** 빠른 참가: 자리가 남은 대기 방 중 사람이 가장 많은 곳 (같으면 3:3) → 없으면 새 3:3 방. 이미 방에 있으면 그 방. */
     public synchronized Map<String,Object> quick(PlayerPrincipal me,JsonNode look){
         Map<String,Object> existing=me(me.playerId());if(existing!=null)return existing;
-        Optional<StairsRelayMatch> open=rooms.values().stream().filter(r->{synchronized(r){return r.cohort==null&&r.phase.equals("waiting")&&r.host!=null&&r.active().size()<r.capacity;}})
+        Optional<StairsRelayMatch> open=rooms.values().stream().filter(r->{synchronized(r){return r.phase.equals("waiting")&&r.host!=null&&r.reservedSlots()<r.capacity;}})
             .max(Comparator.<StairsRelayMatch>comparingInt(r->r.active().size()).thenComparingInt(r->r.size));
         if(open.isPresent()){try{return join(me,open.get().id,-1,look);}catch(IllegalArgumentException full){/* 방금 찼으면 새 방 */}}
         return create(me,null,3,look);
