@@ -1,4 +1,5 @@
 {
+  "continuousActivityAll": true,
   "continuousActivityLogins": ["agentddf5b910de62", "agente30629857ada", "agentfae1bb57315c"],
   "casino": { "minLivingCoins": 1500, "dailyLossLimit": 6000, "revisitMinutes": 30, "fundTrips": 3, "travelCost": 0, "resumeSessions": 2 },
   "seaFishing": { "residents": 3 },

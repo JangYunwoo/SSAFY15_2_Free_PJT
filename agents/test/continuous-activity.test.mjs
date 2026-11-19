@@ -9,13 +9,20 @@ const config = JSON.parse(readFileSync(new URL('../config.json', import.meta.url
 const on = { onDuty: true, forced: false };
 const off = { onDuty: false, forced: false };
 
-test('only the three registered login IDs remain active, independently of name or Qwen', () => {
-  assert.equal(config.continuousActivityLogins.length, 3);
-  for (const loginId of config.continuousActivityLogins) {
-    assert.equal(continuousActivityFor({ loginId, nickname: 'renamed' }, config), true);
+test('every resident is continuous now (2026-11-19: agents never rest)', () => {
+  assert.equal(config.continuousActivityAll, true);
+  assert.equal(continuousActivityFor({ loginId: 'other', nickname: '연우' }, config), true);
+  assert.equal(continuousActivityFor({}, config), true);
+});
+
+test('with the all switch off, only the registered login IDs remain active, independently of name or Qwen', () => {
+  const listed = { ...config, continuousActivityAll: false };
+  assert.equal(listed.continuousActivityLogins.length, 3);
+  for (const loginId of listed.continuousActivityLogins) {
+    assert.equal(continuousActivityFor({ loginId, nickname: 'renamed' }, listed), true);
   }
-  assert.equal(continuousActivityFor({ loginId: 'other', nickname: '신일' }, config), false);
-  assert.equal(continuousActivityFor({}, config), false);
+  assert.equal(continuousActivityFor({ loginId: 'other', nickname: '신일' }, listed), false);
+  assert.equal(continuousActivityFor({}, listed), false);
   assert.equal(continuousActivityFor({ loginId: 'other' }), false);
 });
 

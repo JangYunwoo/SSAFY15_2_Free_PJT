@@ -134,6 +134,8 @@ app:
         initial-delay-ms: 180000
         size: ${AGENTS_RACING_VIRTUAL_SIZE:6}
         cooldown: ${AGENTS_RACING_VIRTUAL_COOLDOWN:PT30M}
+    # AI 주민 동시 출근 절대 상한 (2026-11-19): 교대 자동 · 모두 출근 · 고정 · 개별 출근 어느 모드여도 이 수를 넘지 않는다
+    online-cap: ${AGENT_ONLINE_CAP:50}
   richest-title:
     # "동글서울 1등부자" 자동 칭호: 실제 유저 보유 냥 1등을 다시 계산하는 주기 (RichestTitleService). 서버 뜬 뒤 1분에 처음 계산
     interval-ms: ${RICHEST_TITLE_INTERVAL_MS:3600000}
