@@ -372,7 +372,7 @@ public class FishingMarketService {
         out.put("lengthCm", fish.lengthCm()); out.put("color", fish.color()); out.put("shape", fish.shape());
         if (fish.grade() != null) out.put("grade", fish.grade());
         island.showFish(me.playerId(), out);
-        if (events != null) events.publishEvent(new FishShown(me.playerId()));
+        if (events != null) events.publishEvent(new FishShown(me.playerId(), fish.id()));
         return out;
     }
 

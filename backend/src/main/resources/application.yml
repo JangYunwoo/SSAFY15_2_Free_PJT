@@ -124,6 +124,13 @@ app:
       enabled: ${AGENT_FOLLOW_ENABLED:true}
       # 섬 전체 동시 동행 수 상한 (넘으면 "지금은 주민들이 바빠요")
       max-active: ${AGENT_FOLLOW_MAX_ACTIVE:50}
+    # 발표 시연 "나현 인터뷰" (AgentDemoInterview, docs/agents/nahyun-demo-interview.md): 오퍼레이터 → 나현 질문에 확정 대사 · 행동.
+    # 기본 켜짐. 오퍼레이터 플레이어 ID 를 비워 두면 누구나 나현에게 물어볼 수 있다 (설정하면 그 사람만).
+    demo-interview:
+      enabled: ${AGENT_DEMO_INTERVIEW_ENABLED:true}
+      operator-player-id: ${AGENT_DEMO_OPERATOR_PLAYER_ID:}
+      # 비우면 기존 시연 동행 계정(ScriptedCompanionPolicy.NAHYUN_LOGIN_ID)
+      agent-login-id: ${AGENT_DEMO_NAHYUN_LOGIN_ID:}
     racing:
       # 레이싱 "AI로 채우기" 에이전트: 한 판 뒤 쉬는 시간 (다른 에이전트가 돌아가며 나감)
       race-cooldown: ${AGENTS_RACING_RACE_COOLDOWN:PT2M}

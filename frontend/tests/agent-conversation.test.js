@@ -433,3 +433,26 @@ test('quiet follow: chat goes to the public island chat and never to the residen
   const said=[];assert.equal(await f.client.say('연우야 안녕',text=>said.push(text)),true);
   assert.deepEqual(said,['연우야 안녕']);assert.equal(f.requests.length,0);
 });
+test('demo interview: the ride wish notice is shown once from the keepalive that carries it, never otherwise',async()=>{
+  const f=fixture();f.client.update({sessionId:'s',playerId:'a',name:'나현',lines:[]});
+  const k=f.client.keepalive();f.requests[0].resolve({sessionId:'s',notice:'나현이 함께 타고 싶어 해요!'});await k;
+  assert.deepEqual(f.notifications,['나현이 함께 타고 싶어 해요!']);
+  const again=f.client.keepalive();f.requests[1].resolve({sessionId:'s'});await again;
+  assert.deepEqual(f.notifications,['나현이 함께 타고 싶어 해요!'],'no notice field → no toast');
+  assert.deepEqual(f.notices,[],'a toast on my screen only, not a chat line');
+});
+test('demo interview: calling another participant keeps the partner and never sends the words to them as a turn',async()=>{
+  const f=fixture();f.client.update({sessionId:'s',playerId:'a',name:'나현',lines:[]});
+  const pending=f.client.send('주현아 이름이 뭐야?');await tick();
+  assert.equal(f.requests[0].path,'/agent-conversations/address');
+  f.requests[0].resolve({handled:true,spoken:true,sessionId:'s'});
+  assert.equal(await pending,true);assert.equal(f.client.state.sessionId,'s');assert.equal(f.client.state.playerId,'a');
+  assert.ok(!f.requests.some(r=>r.path.endsWith('/turn')));assert.ok(!f.requests.some(r=>r.path.endsWith('/close')));
+});
+test('demo interview: when the server could not show that aside it goes to the public chat instead',async()=>{
+  const f=fixture();f.client.update({sessionId:'s',playerId:'a',name:'나현',lines:[]});
+  const said=[];const pending=f.client.say('주현아 이름이 뭐야?',text=>said.push(text));await tick();
+  f.requests[0].resolve({handled:true,publicSay:true,sessionId:'s'});
+  assert.equal(await pending,true);assert.deepEqual(said,['주현아 이름이 뭐야?']);
+  assert.ok(!f.requests.some(r=>r.path.endsWith('/turn')));assert.equal(f.client.state.sessionId,'s');
+});

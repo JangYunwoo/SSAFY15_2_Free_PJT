@@ -2233,14 +2233,33 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
 
     /** 감정 표현: { t:emote, e: EMOTES 중 하나, cause?: spontaneous|activity|reaction } — cause 를 함께 알려 반응의 반응(연쇄)을 막는다 */
     private void emote(Resident r, JsonNode m) {
+        emit(r, text(m, "e"), text(m, "cause"));
+    }
+
+    /** 감정표현 버튼과 같은 검사 · 같은 방송 (모르는 id · 너무 잦은 표현은 버림). 실제로 보냈으면 true */
+    private boolean emit(Resident r, String e, String cause) {
         long now = System.currentTimeMillis();
-        String e = text(m, "e");
-        if (!EMOTES.contains(e) || now - r.lastEmote < EMOTE_GAP_MS) {
-            return;
+        if (e == null || !EMOTES.contains(e) || now - r.lastEmote < EMOTE_GAP_MS) {
+            return false;
         }
         r.lastEmote = now;
-        String cause = text(m, "cause");
         broadcast(Map.of("t", "emote", "id", r.id, "e", e, "cause", cause != null && EMOTE_CAUSES.contains(cause) ? cause : "spontaneous"), null);
+        return true;
+    }
+
+    public static boolean isEmote(String e) {
+        return e != null && EMOTES.contains(e);
+    }
+
+    /**
+     * 서버가 확인한 AI 주민의 감정표현 (시연: 오퍼레이터가 "감정 표현해 주세요" 하면 나현이 버튼을 누른 것과 같은 표현).
+     * 섬에 접속해 있지 않거나 방금 표현했으면 false (한 것처럼 꾸미지 않는다). cause=reaction: 다른 주민의 연쇄 반응을 막는다.
+     */
+    public synchronized boolean agentEmote(UUID playerId, String e) {
+        for (Resident r : residents.values()) {
+            if (r.joined && !r.detached() && r.member != null && playerId.equals(r.member.playerId())) return emit(r, e, "reaction");
+        }
+        return false;
     }
 
     /** 바다 낚시 단계 변화: 자세(move)의 fish 상태와 함께 다른 화면의 던지기·릴 모션을 맞춘다. */
