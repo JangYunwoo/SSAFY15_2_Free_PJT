@@ -28,12 +28,24 @@ fi
 matches=()
 for c in $CONTAINERS; do matches+=("CONTAINER_NAME=$c"); done
 
-# journald 한 항목(JSON) → 에러면 한 줄 요약 JSON, 아니면 아무것도 안 냄
+# journald 항목(JSON 한 줄씩) → 에러면 한 줄 요약 JSON, 아니면 아무것도 안 냄
 # 앱 로그는 한 줄 JSON(ECS). JSON 이 아닌 줄(JVM 이 stderr 에 직접 쓴 OOM 등)도 예외 · 치명 낱말이 있으면 에러로 본다
+# Docker 는 16KB 넘는 줄(긴 스택)을 조각으로 나눠 남긴다: CONTAINER_PARTIAL_MESSAGE=true 조각들 + 같은 PARTIAL_ID 의 마지막 조각.
+# 조각을 모아 하나로 붙인 뒤 판단한다 (못 붙이면 JSON 이 깨져 에러가 통째로 빠진다). 끝나지 않은 조각은 200개 넘게 쌓이면 버린다
 read -r -d '' TO_EVENT <<'JQ'
-fromjson? | select(type == "object")
+foreach (inputs | fromjson? | select(type == "object") | select(.MESSAGE | type == "string")) as $e
+  ({parts: {}, out: null};
+   ($e.CONTAINER_PARTIAL_ID // "") as $pid
+   | if $e.CONTAINER_PARTIAL_MESSAGE == "true" then
+       (if (.parts | length) > 200 then .parts = {} else . end)
+       | .parts[$pid] += $e.MESSAGE | .out = null
+     elif $pid != "" then
+       .out = ($e + {MESSAGE: ((.parts[$pid] // "") + $e.MESSAGE)}) | del(.parts[$pid])
+     else
+       .out = $e
+     end;
+   .out // empty)
 | . as $e
-| select(.MESSAGE | type == "string")
 | (.MESSAGE | fromjson? // null) as $j
 | if ($j | type) == "object" then
     select(($j.log.level? // "") == "ERROR")
@@ -164,5 +176,6 @@ while true; do
     echo "journalctl 이 끝났다 — 다시 시작" >&2
     exit 1
   fi
-# jq -R + fromjson?: 깨진 줄 하나 때문에 감시 전체가 멈추지 않게 줄마다 따로 읽는다
-done < <("$JOURNALCTL" -f -n 0 -o json --no-pager "${matches[@]}" | jq -cR --unbuffered "$TO_EVENT")
+# jq -nR + inputs | fromjson?: 깨진 줄 하나 때문에 감시 전체가 멈추지 않게 줄마다 따로 읽는다
+# --all: 없으면 -o json 이 4KB 넘는 MESSAGE(스택 붙은 에러 대부분)를 null 로 바꿔 알림에서 빠진다
+done < <("$JOURNALCTL" -f -n 0 -o json --all --no-pager "${matches[@]}" | jq -ncR --unbuffered "$TO_EVENT")
