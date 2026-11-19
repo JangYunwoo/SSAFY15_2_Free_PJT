@@ -39,6 +39,7 @@ import { Meetups, acceptChance } from './together.mjs';
 import { SocialPlans } from './plans.mjs';
 import { Population } from './population.mjs';
 import { seaFishingDuty, seaFishingResidentCount, seaFishingResidentLogins } from './sea-fishing-residents.mjs';
+import { fixedFishSpotFor } from './demo-fixed-fisher.mjs';
 import { fishingMessage } from './skills/fishing.mjs';
 import { Rides, isWalkingObstacle } from './ride.mjs';
 import { ConversationInteractions } from './interaction.mjs';
@@ -149,10 +150,13 @@ class Agent {
     this.send = createHttp({ base, gate: this.gate, stats: this.httpStats, timeoutMs: HTTP_TIMEOUT_MS,
       cookie: () => this.jar.header(), takeCookies: (res) => this.jar.take(res), csrf: () => this.csrf });
     this.ws = null; this.stopped = false; this.retiring = false;
+    // 시연: 고정 낚시 주민(나현)은 그 자리에서 나타나 집에 가지 않고 그 자리에서만 낚시한다 (demo-fixed-fisher.mjs)
+    this.fixedFishSpot = fixedFishSpotFor(card);
+    if (this.fixedFishSpot) { card.spot = { x: this.fixedFishSpot.x, z: this.fixedFishSpot.z }; log(card.nickname, `시연 고정 낚시 주민으로 배치 (${card.spot.x}, ${card.spot.z})`); }
     this.wander = new Wanderer(grid, card);
     this.routine = new Routine({ minuteMs: MIN, commute: card.commute ? { minute: card.commute.minute, backMinutes: card.commute.backMinutes ?? 1 } : null, profile: card.profile ?? null });
     this.seaFishingResident = seaFishingResident;
-    if (seaFishingResident) this.routine.never = true;
+    if (seaFishingResident || this.fixedFishSpot) this.routine.never = true;
     this.online = false;
     this.habits = idleHabits(card);
     this.away = false; this.awayUntil = 0;
@@ -197,6 +201,7 @@ class Agent {
       tracker: this.tracker, locks: this.locks, available: () => this.online && !this.leaseLost && !this.routine.atHome()
         && !this.riding && !this.interactions?.blockedInteraction && !this.stairs?.blocked && !this.gate.writeBlocked() && this.lease.usable() });
     if (seaFishingResident) this.life.residentFishingWater = 'sea';
+    if (this.fixedFishSpot) { this.life.residentFishingWater = this.fixedFishSpot.water; this.life.fixedFishSpot = this.fixedFishSpot; }
     this.life.allows = (activity) => this.budget.allows(activity);
     this.life.plans = this.plans;
     this.interactions=new ConversationInteractions({api:plainApi,fencingToken:()=>this.lease.fencingToken(),
@@ -217,6 +222,8 @@ class Agent {
         const endpoint=typeof path==='string' && /^\/ws\/[A-Za-z0-9_\-/]+$/.test(path) && !path.includes('//')?path:`/ws/stairs/${room}`;
         return new WebSocket(`${this.base.replace(/^http/,'ws')}${endpoint}?fencingToken=${fence}`,islandSocketSettings().init(this.jar.header()));
       },
+      // 시연: 고정 낚시 주민(나현)은 63빌딩 이어달리기에서 2배 빠르게 오른다
+      speed:this.fixedFishSpot?2:1,
       log:m=>log(this.who,m)});
     this.life.stairs=this.stairs;
     // 15단계: 사람 집단 패턴(보조 신호) · 내 차(산 차를 실제로 탄다)
@@ -237,6 +244,8 @@ class Agent {
       return out;
     };
     this.wander.ownCar = () => this.hasOwnCar(); // 내 차가 있으면 거의 늘 차 (2026-11-16)
+    // 시연: 주민끼리 · 사람과 겹쳐 서도 된다 (비켜 서기 · 길 양보로 자리를 뜨거나 멈칫하지 않게). 끄려면 AGENT_AVOID_BODIES=true
+    this.wander.avoidBodies = process.env.AGENT_AVOID_BODIES === 'true';
     this.wander.canDrive = () => this.hasOwnCar(); // 산 차가 있을 때만 스스로 차를 탄다 (없으면 연습차 대신 걷기 · 지하철) // 몸끼리 비켜 가기 · 겹쳐 서지 않기 (walk.mjs blockStep · separate)
     // 지하철 진짜로 타기 (tram.mjs): 서버 열차에 tram.wait → tram.board → (열차 칸 자리로 같이 감) → tram.alight
     this.tram = new TramRider({ send: (m) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m)); } });
@@ -286,6 +295,7 @@ class Agent {
       record: (type, payload, participants) => this.events.emit(type, { payload, participants, place: this.wander?.place ?? null }),
       send: (msg) => { if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg)); } });
     this.chat = new Chat({ card, agentNames, dialogues, plans: this.plans, api: (method, path, body) => this.http(method, path, body), log: (m) => log(this.who, m),
+      demoMode: dialogues?.templateMode ?? false,
       limits: config.chat ?? {},
       // 관리자 설명 화면에는 원문 대신 침묵한 이유만 (LLM_UNAVAILABLE · TAKEN · BLOCKED …)
       report: (reason) => this.events.emit('chat.silent', { payload: { reason: String(reason).slice(0, 40) }, place: this.wander?.place ?? null }),
@@ -298,8 +308,13 @@ class Agent {
     dialogues?.register(this.who, {
       card,
       api: (method, path, body) => this.http(method, path, body),
-      available: () => this.online && !this.away && !this.life.busy && this.ws?.readyState === WebSocket.OPEN
-        && this.chat.onlyAgentsAround(),
+      available: () => this.online && !this.stopped && !this.away && !this.paused && !this.leaseLost && this.lease.usable()
+        && Date.now()>=(this.conversationCallUntil??0) && !this.interactions?.activePlan && !this.interactions?.blockedInteraction
+        && this.ws?.readyState === WebSocket.OPEN && (dialogues?.templateMode
+          ? this.wander.place==='world' && [...(this.social?.others?.values()??[])].some(p=>p.pl==='world' && !this.agentNames.has(p.name) && Math.hypot(p.x-this.wander.x,p.z-this.wander.z)<=60)
+          : !this.life.busy && this.chat.onlyAgentsAround()),
+      position: () => ({x:this.wander.x,z:this.wander.z,place:this.wander.place}),
+      activity: () => this.tracker?.current?.activity ?? null,
       send: (text) => {
         if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ t: 'chat', text }));
         this.chat.sentToday++;
@@ -326,7 +341,8 @@ class Agent {
     this.promiseMember = {
       card,
       plans: this.plans,
-      available: () => this.online && !this.away && !this.life.busy && this.wander.place === 'world'
+      // 시연 고정 낚시 주민은 다른 주민의 같이 놀기 약속을 받지 않는다 (자리를 뜨지 않게)
+      available: () => !this.fixedFishSpot && this.online && !this.away && !this.life.busy && this.wander.place === 'world'
         && this.ws?.readyState === WebSocket.OPEN,
       randomSpot: () => grid.spots[Math.floor(Math.random() * grid.spots.length)]?.id,
       say: (text) => {
@@ -622,7 +638,7 @@ class Agent {
           void this.interactions.answerRide(m).then(answer=>{
             const legacy=answer===null && this.agentNames.has(m.name);
             if((answer!==null || legacy) && this.ws===ws && ws.readyState===WebSocket.OPEN && this.lease.usable())
-              ws.send(JSON.stringify({t:'ride.answer',req:m.req,ok:answer===true || legacy && !this.life.busy && !this.wander.driving && !this.riding}));
+              ws.send(JSON.stringify({t:'ride.answer',req:m.req,ok:answer===true || legacy && !this.fixedFishSpot && !this.life.busy && !this.wander.driving && !this.riding}));
           }).catch(error=>log(this.who,`동승 요청 확인 실패: ${error.message}`));
         } else if (m.t === 'ride') {
           const me = this.chat.me;
@@ -777,7 +793,7 @@ class Agent {
     const duty = r?.ok ? dutyFrom(r.json) : null;
     if (!duty) return false;
     const wasForced = !!this.duty?.forced;
-    this.duty = seaFishingDuty(duty, this.seaFishingResident);
+    this.duty = seaFishingDuty(duty, this.seaFishingResident || !!this.fixedFishSpot);
     if (wasForced !== this.duty.forced) {
       log(this.who, this.duty.forced ? '계속 섬에 있음' : `상주 해제 (${this.duty.mode ?? 'auto'})`);
       if (!this.duty.forced) this.routine.nextHomeAt = Date.now() + this.routine.minutes(45, 120);
@@ -1103,12 +1119,12 @@ async function main() {
   const allCards = loadCards(process.env.AGENT_CARDS_DIR || join(HERE, 'cards'));
   const cards = allCards.filter((c) => !only.length || only.includes(c.loginId));
   const residentCount = seaFishingResidentCount(config, process.env.AGENT_SEA_FISHING_RESIDENTS);
-  const seaFishingResidents = seaFishingResidentLogins(cards, residentCount);
+  const seaFishingResidents = seaFishingResidentLogins(cards.filter((c) => !fixedFishSpotFor(c)), residentCount);
   console.log(`에이전트 ${cards.length}명 → ${base}`);
   console.log(islandSocketSettings().notice);
   const grid = WalkGrid.load(join(HERE, 'data', 'walkgrid.json'));
   const news = new NewsBoard();
-  const dialogues = new Dialogues({ log: (message) => log('대화', message), news });
+  const dialogues = new Dialogues({ log: (message) => log('대화', message), news, templateMode: process.env.APP_AGENTS_DEMO_DIALOGUE_ENABLED!=='false' });
   const meetups = new Meetups({ log: (message) => log('같이놀기', message), clubs: clubsOf(cards) });
   const rides = new Rides({ log: (message) => log('동승', message) });
   const agents = [];

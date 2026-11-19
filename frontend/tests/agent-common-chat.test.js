@@ -40,12 +40,13 @@ test('ChatBox keeps lifecycle outside visibility branches and owns the only inpu
   assert.doesNotMatch(component,/선택 해제|다시 확인|대화 정지 종료/);
 });
 
-test('no status box above the chat: the placeholder names the partner and typing is a chat line',()=>{
+test('no status box above the chat: the placeholder names the partner and no "typing" line is shown while a reply is pending',()=>{
   assert.doesNotMatch(chat,/<AgentConversation\b/);
   assert.doesNotMatch(component,/export default|chat-agent-status|role="status"|role="alert"/);
   assert.match(chat,/t\('chatFriendPlaceholder', \{ name: agentConversation\.name \}\)/);
-  assert.match(chat,/\{typing && <li key="agent-typing" className="chat-typing"[^>]*><span className="chat-say"><b>\{agentConversation\.name\}<\/b>\{t\('chatTyping'\)\}<\/span><\/li>\}/);
-  assert.match(chat,/const typing = !!agentConversation\?\.sessionId && \(agentConversation\.awaiting\?\.length \?\? 0\) > 0;/);
+  assert.doesNotMatch(chat,/chatTyping|chat-typing|agent-typing/);
+  const ko=readFileSync(new URL('../src/i18n/locales/ko.js',import.meta.url),'utf8');
+  assert.match(ko,/chatFriendPlaceholder: "\{name\}에게 할 말"/);
 });
 
 test('every double-click on a resident opens the chat, even after it was closed with X',()=>{

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "note": "발표 시연 대본. 이름이 같은 AI 주민이 아래 말을 들으면 정해진 답만 하고 정해진 행동을 한다. 위에서부터 먼저 맞는 줄 하나만 쓴다. match 는 띄어쓰기·문장부호를 뺀 말에 들어 있으면 맞는다. action: none(말만) · follow(따라와서 같이 하기, activity=fishing|game) · ride(내 차에 태우기) · farewell(인사하고 헤어지기)",
+  "agents": {
+    "나현": [
+      { "id": "ride", "match": ["차타고", "차타자", "내차타", "차타고가자"], "reply": "ㅇㅋ 가자", "action": "ride" },
+      { "id": "stairs", "match": ["63빌딩"], "reply": "ㄱㄱ하자", "action": "follow", "activity": "game" },
+      { "id": "brag", "match": ["물고기자랑", "자랑할게", "자랑해도"], "reply": "오 ㅋㅋ 기엽드", "action": "none" },
+      { "id": "bye", "match": ["잘가", "다들잘가", "빠이", "ㅂㅂ", "ㅃㅇ"], "reply": "그래 잘가 ㅃㅇㅃㅇ", "action": "farewell" },
+      { "id": "join", "match": ["같이하자", "같이해", "같이낚시", "나도할래", "같이할래"], "reply": "ㅇㅇ", "action": "follow", "activity": "fishing" },
+      { "id": "doing", "match": ["뭐해", "뭐하고있어", "뭐하는중", "모해", "뭐함"], "reply": "나 낚시 중", "action": "none" }
+    ]
+  }
+}

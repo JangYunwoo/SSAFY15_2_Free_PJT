@@ -112,6 +112,11 @@ management:
           DEGRADED: 200
 
 app:
+  # 발표 시연: 말 건 주민이 끝인사까지 따라오며 게임 · 낚시 · 배 · 차 · 옷가게를 함께함 (CompanionDemo, GET /api/v1/demo/features).
+  # 끄면 예전 동작 (DEMO_COMPANION_ENABLED=false). 롤백 절차: docs/agents/companion-demo.md
+  demo:
+    companion:
+      enabled: ${DEMO_COMPANION_ENABLED:true}
   agents:
     racing:
       # 레이싱 "AI로 채우기" 에이전트: 한 판 뒤 쉬는 시간 (다른 에이전트가 돌아가며 나감)
