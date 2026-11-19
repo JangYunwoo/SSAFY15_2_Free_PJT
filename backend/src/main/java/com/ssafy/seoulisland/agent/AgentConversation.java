@@ -2,6 +2,7 @@ package com.ssafy.seoulisland.agent;
 
 import java.util.*;
 import java.util.concurrent.*;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import com.ssafy.seoulisland.island.Island;
@@ -50,10 +51,10 @@ public class AgentConversation {
     private final AgentConversationKnowledge knowledge;
     private final AgentInteractions interactions;
     /** 시연용 나현은 실제 게임방 안에서는 서버 자동 주자로 참가한다. */
-    private StairsRelayService stairs;
-    private RacingRoomService racingRooms;
-    @org.springframework.beans.factory.annotation.Autowired(required=false) void stairs(StairsRelayService value){stairs=value;}
-    @org.springframework.beans.factory.annotation.Autowired(required=false) void racingRooms(RacingRoomService value){racingRooms=value;}
+    private ObjectProvider<StairsRelayService> stairs;
+    private ObjectProvider<RacingRoomService> racingRooms;
+    @org.springframework.beans.factory.annotation.Autowired(required=false) void stairs(ObjectProvider<StairsRelayService> value){stairs=value;}
+    @org.springframework.beans.factory.annotation.Autowired(required=false) void racingRooms(ObjectProvider<RacingRoomService> value){racingRooms=value;}
     private AgentDemoDialogue demoDialogue;
     @org.springframework.beans.factory.annotation.Autowired(required=false)
     void demoDialogue(AgentDemoDialogue value){demoDialogue=value;}
@@ -376,13 +377,15 @@ public class AgentConversation {
     }
     /** Put only the presentation companion into the present 63-building room as a server-controlled runner. */
     public Map<String,Object> startScriptedStairs(UUID me){
-        if(stairs==null)throw fail(409,"INTERACTION_UNAVAILABLE","지금은 63빌딩 방에 함께 들어가기 어려워요.");
-        return stairs.joinScriptedCompanion(me,scriptedAgentInSession(me),"나현");
+        StairsRelayService service=stairs==null?null:stairs.getIfAvailable();
+        if(service==null)throw fail(409,"INTERACTION_UNAVAILABLE","지금은 63빌딩 방에 함께 들어가기 어려워요.");
+        return service.joinScriptedCompanion(me,scriptedAgentInSession(me),"나현");
     }
     /** Put only the presentation companion into the present arcade racing room as a server-controlled driver. */
     public Map<String,Object> startScriptedRace(UUID me){
-        if(racingRooms==null)throw fail(409,"INTERACTION_UNAVAILABLE","지금은 레이싱 방에 함께 들어가기 어려워요.");
-        return racingRooms.joinScriptedCompanion(me,scriptedAgentInSession(me),"나현");
+        RacingRoomService service=racingRooms==null?null:racingRooms.getIfAvailable();
+        if(service==null)throw fail(409,"INTERACTION_UNAVAILABLE","지금은 레이싱 방에 함께 들어가기 어려워요.");
+        return service.joinScriptedCompanion(me,scriptedAgentInSession(me),"나현");
     }
     /** The presenter is already driving. Switch the silent follow into the existing passenger protocol. */
     public Map<String,Object> startScriptedRide(UUID me) {
