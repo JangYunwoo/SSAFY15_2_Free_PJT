@@ -51,51 +51,33 @@ class NpcRefusalsTest {
     }
 
     @Test
-    @DisplayName("끝 기준: 잠 칸에 대화창을 열면 같이 하기 버튼이 회색(soon) + 풀리는 섬 시각 · 이유 한 줄 — 누르기 전에 보임")
-    void sleepingButtonsShowWhen() {
+    @DisplayName("2026-11-19 주민은 자지 않는다: 새벽에 대화창을 열어도 같이 하기 버튼이 열려 있다 (잠 칸 회색 없음)")
+    void nightButtonsOpen() {
         FakeMemory memory = new FakeMemory();
-        memory.now = island(2 * 60); // 김싸피 잠 칸 (0~5시)
+        memory.now = island(2 * 60); // 예전 김싸피 잠 칸 (0~5시)
         NpcChatService s = service(seated(3, 3), true, 1000, new FakeStage(), memory);
 
         Map<String, Object> status = s.status(ME, "rangi");
         assertThat(status.get("mode")).isEqualTo(NpcChatService.TALK);
         assertThat(buttons(status)).containsOnlyKeys("go_walk", "go_ride", "follow", "play");
-        for (ButtonState b : buttons(status).values()) {
-            assertThat(b.state()).isEqualTo(NpcChatService.SOON);
-            assertThat(b.until()).isEqualTo(island(5 * 60).toEpochMilli());
-            assertThat(b.clock()).isEqualTo("05:00");
-            assertThat(b.when()).isEqualTo("아침 5시");
-            assertThat(b.doing()).isEqualTo("sleep");
-            assertThat(b.note()).isEqualTo("refuse.sleepy");
-            assertThat(b.speech()).contains("아침 다섯 시").doesNotContain("{");
-        }
-        // 실제 남은 시간: 섬 3시간 = 실제 126초
-        assertThat(Duration.between(memory.now, island(5 * 60)).toSeconds()).isEqualTo(126);
-
-        memory.now = island(19 * 60); // 저녁 불빛 칸: 사실 거절 없음 (확률은 미리 안 보임)
-        assertThat(buttons(s.status(ME, "rangi")).values()).extracting(ButtonState::state).containsOnly(NpcChatService.OK);
+        assertThat(buttons(status).values()).extracting(ButtonState::state).containsOnly(NpcChatService.OK);
+        assertThat(buttons(status).values()).extracting(ButtonState::doing).doesNotContain("sleep");
     }
 
     @Test
-    @DisplayName("16명 모두: 잠 칸이면 soon · 풀리는 시각은 잠 칸이 끝나는 때 · 이유 한 줄에 그 섬 시각")
-    void everyoneSleeps() {
+    @DisplayName("2026-11-19 주민은 자지 않는다: 모두 시간표에 잠 칸이 없고 자는 중 거절도 없다 (밤에도 철이 말고는 따라와 버튼이 열림)")
+    void nobodySleeps() {
         for (String code : NpcNotes.NPCS) {
-            NpcPeople.Slot sleep = NpcPeople.of(code).day().stream().filter(x -> "sleep".equals(x.doing())).findFirst().orElseThrow();
-            FakeMemory memory = new FakeMemory();
-            memory.now = island(sleep.fromMinute() + 30);
-            NpcChatService s = service(seated(3, 3), true, 1000, new FakeStage(), memory);
-            // 자정을 넘는 잠 칸 (고판석 21:00~02:00 · 한새봄 22:00~03:00) 은 다음 날 그 시각에 일어난다
-            Instant wake = island(sleep.toMinute() + (sleep.toMinute() <= sleep.fromMinute() ? 24 * 60 : 0));
-            ButtonState follow = buttons(s.status(ME, code)).get("follow");
-            assertThat(follow.state()).as(code).isEqualTo(NpcChatService.SOON);
-            // 철이는 일어나도 일하는 날 · 쉬는 날 시간 밖이라 버튼은 쉬는 날 오후 2시부터
-            assertThat(follow.clock()).as(code).isEqualTo("factory".equals(code) ? "14:00" : sleep.to());
-            assertThat(follow.speech()).as(code + " 이유 한 줄은 일어나는 시각").contains(NpcState.words(wake));
-
-            NpcChatService.ActReply r = s.act(ME, code, press("follow", null));
-            assertThat(r.ok()).as(code).isFalse();
-            assertThat(r.until()).as(code + " 거절에도 일어나는 시각").isEqualTo(wake.toEpochMilli());
-            assertThat(r.speech()).as(code + " {until} 변형").contains(NpcState.words(wake));
+            assertThat(NpcPeople.of(code).day()).as(code).extracting(NpcPeople.Slot::doing).doesNotContain("sleep");
+            assertThat(NpcPeople.of(code).refuse()).as(code).extracting(NpcPeople.Refuse::note).doesNotContain("refuse.sleepy");
+            for (int minute : new int[] { 30, 2 * 60 + 30, 4 * 60 + 30, 23 * 60 + 30 }) {
+                FakeMemory memory = new FakeMemory();
+                memory.now = island(minute);
+                NpcChatService s = service(seated(3, 3), true, 1000, new FakeStage(), memory);
+                ButtonState follow = buttons(s.status(ME, code)).get("follow");
+                assertThat(follow.note()).as(code + " " + minute).isNotEqualTo("refuse.sleepy");
+                assertThat(follow.doing()).as(code + " " + minute).isNotEqualTo("sleep");
+            }
         }
     }
 
@@ -118,57 +100,71 @@ class NpcRefusalsTest {
     @Test
     @DisplayName("끝 기준: [약속 잡기] → 그 시각에 주민이 먼저 말 걸고 같이 감 (섬 모두에게 · from = owner · 친밀도 +2) · 지나면 사라짐")
     void promiseIsKept() {
+        // 잠 칸이 없어져서(2026-11-19) 시간 때문에 안 되는 버튼의 예: 철이 쉬는 날 오전 → 오후 2시부터 같이 감
         FakeMemory memory = new FakeMemory();
-        memory.now = island(2 * 60);
+        memory.now = factoryDayOff(10 * 60);
         FakeStage stage = new FakeStage();
         NpcChatService s = service(seated(3, 3), true, 1000, stage, memory);
+        ButtonState soon = buttons(s.status(ME, "factory")).get("go_walk");
+        assertThat(soon.state()).isEqualTo(NpcChatService.SOON);
+        Instant at = Instant.ofEpochMilli(soon.until());
+        assertThat(at).isEqualTo(factoryDayOff(14 * 60));
 
-        NpcChatService.PromiseReply p = s.promise(ME, "rangi", new NpcChatService.PromiseRequest("go_walk", "gyeongbok"));
-        assertThat(p.at()).isEqualTo(island(5 * 60).toEpochMilli());
-        assertThat(p.when()).isEqualTo("아침 5시");
-        assertThat(p.speech()).contains("아침 다섯 시").contains(NpcPersonas.PLACES.get("gyeongbok")).doesNotContain("{");
-        assertThat(s.status(ME, "rangi").get("promise")).isNotNull();
+        NpcChatService.PromiseReply p = s.promise(ME, "factory", new NpcChatService.PromiseRequest("go_walk", "gyeongbok"));
+        assertThat(p.at()).isEqualTo(at.toEpochMilli());
+        assertThat(p.when()).isEqualTo(soon.when());
+        assertThat(p.speech()).contains(NpcState.words(at)).contains(NpcPersonas.PLACES.get("gyeongbok")).doesNotContain("{");
+        assertThat(s.status(ME, "factory").get("promise")).isNotNull();
 
-        memory.now = island(4 * 60 + 50);
+        memory.now = at.minusSeconds(10);
         s.promiseTick();
         assertThat(stage.announced).as("아직 시각 전").isEmpty();
 
-        memory.now = island(5 * 60);
+        memory.now = at;
         s.promiseTick();
         assertThat(stage.told).as("한 사람에게만 보내지 않음 (S6)").isEmpty();
         Map<String, Object> msg = stage.announced.getFirst();
         assertThat(msg).containsEntry("from", "r-" + ME.playerId().toString().substring(0, 4)).containsEntry("promise", true).containsEntry("companion", "start").containsEntry("join", true)
                 .containsEntry("act", "go_to").containsEntry("place", "gyeongbok");
-        assertThat(lines("rangi", "button.promise").stream().map(t -> t.replace("{place}", NpcPersonas.PLACES.get("gyeongbok"))))
+        assertThat(lines("factory", "button.promise").stream().map(t -> t.replace("{place}", NpcPersonas.PLACES.get("gyeongbok"))))
                 .contains((String) msg.get("say"));
-        assertThat(s.companionOf("rangi", ME.playerId())).isNotNull();
-        assertThat(s.bonds().load(ME.playerId(), "rangi").score()).as("약속 지킴 +2").isEqualTo(2);
-        assertThat(s.promiseOf("rangi", ME.playerId())).isNull();
+        assertThat(s.companionOf("factory", ME.playerId())).isNotNull();
+        assertThat(s.bonds().load(ME.playerId(), "factory").score()).as("약속 지킴 +2").isEqualTo(2);
+        assertThat(s.promiseOf("factory", ME.playerId())).isNull();
         s.promiseTick();
         assertThat(stage.announced).as("한 번만").hasSize(1);
 
-        // 지금 바로 되는 버튼엔 약속이 필요 없음
-        memory.now = island(19 * 60);
-        PlayerPrincipal other = someone("저녁손님");
+        // 지금 바로 되는 버튼엔 약속이 필요 없음 (새벽에도 김싸피는 같이 감)
+        memory.now = island(2 * 60);
+        PlayerPrincipal other = someone("새벽손님");
         assertThatThrownBy(() -> s.promise(other, "rangi", new NpcChatService.PromiseRequest("go_walk", "gyeongbok")))
                 .isInstanceOfSatisfying(ApiProblem.class, e -> assertThat(e.code()).isEqualTo("NPC_NO_PROMISE"));
+    }
+
+    /** 철이(factory) 쉬는 날의 섬 시각 */
+    static Instant factoryDayOff(int minute) {
+        long day = NpcState.day(island(0));
+        while (!NpcState.dayOff(day)) {
+            day++;
+        }
+        return NpcState.at(day, minute);
     }
 
     @Test
     @DisplayName("약속 시각에 섬에 없으면 기다렸다가 실제 10분 지나면 사라짐 (말 걸지 않음)")
     void promiseExpires() {
         FakeMemory memory = new FakeMemory();
-        memory.now = island(2 * 60);
+        memory.now = factoryDayOff(10 * 60);
         FakeStage stage = new FakeStage();
         NpcChatService s = service(seated(3, 3), true, 1000, stage, memory);
-        s.promise(ME, "mongsil", new NpcChatService.PromiseRequest("go_walk", "gyeongbok"));
+        s.promise(ME, "factory", new NpcChatService.PromiseRequest("go_walk", "gyeongbok"));
         stage.online = false;
-        memory.now = island(5 * 60).plusSeconds(30);
+        memory.now = factoryDayOff(14 * 60).plusSeconds(30);
         s.promiseTick();
-        assertThat(s.promiseOf("mongsil", ME.playerId())).as("기다리는 중").isNotNull();
-        memory.now = island(5 * 60).plus(NpcPromises.KEEP);
+        assertThat(s.promiseOf("factory", ME.playerId())).as("기다리는 중").isNotNull();
+        memory.now = factoryDayOff(14 * 60).plus(NpcPromises.KEEP);
         s.promiseTick();
-        assertThat(s.promiseOf("mongsil", ME.playerId())).isNull();
+        assertThat(s.promiseOf("factory", ME.playerId())).isNull();
         stage.online = true;
         s.promiseTick();
         assertThat(stage.told).isEmpty();
@@ -199,10 +195,10 @@ class NpcRefusalsTest {
         System.out.printf("첫 따라와: 새 계정 60/60 수락 · 같이 해 본 계정 거절 %d/60%n", vetRefused);
         assertThat(vetRefused).as("같이 해 본 사람은 확률 거절이 남음").isPositive();
 
-        memory.now = island(2 * 60); // 잠 같은 사실 조건은 첫 같이 하기도 그대로
-        NpcChatService.ActReply night = s.act(someone("밤손님"), "rangi", press("follow", null));
-        assertThat(night.ok()).isFalse();
-        assertThat(lines("rangi", "refuse.sleepy").stream().map(t -> t.replace("{until}", "아침 다섯 시"))).contains(night.speech());
+        memory.now = factoryDayOff(10 * 60); // 사실 조건(철이 쉬는 날 시간 밖)은 첫 같이 하기도 그대로
+        NpcChatService.ActReply early = s.act(someone("아침손님"), "factory", press("follow", null));
+        assertThat(early.ok()).isFalse();
+        assertThat(early.until()).as("풀리는 시각 = 쉬는 날 오후 2시").isEqualTo(factoryDayOff(14 * 60).toEpochMilli());
     }
 
     @Test

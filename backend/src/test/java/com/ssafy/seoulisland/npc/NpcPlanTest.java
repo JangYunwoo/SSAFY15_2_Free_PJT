@@ -131,7 +131,7 @@ class NpcPlanTest {
     @DisplayName("끝 기준: 섬 하루 동안 김싸피가 순찰 → 일 → 불빛 → 잠 · '지금 하는 일'을 계획표에서 읽음 (태그 · 상황 줄)")
     void rangiDay() {
         List<String> doing = NpcPlan.of("rangi", DAY).stream().map(NpcPlan.Entry::doing).distinct().toList();
-        assertThat(doing).containsExactly("sleep", "patrol", "work", "watch_lights");
+        assertThat(doing).containsExactly("watch_lights", "patrol", "work"); // 2026-11-19: 밤에는 자지 않고 불빛 구경을 이어 감
         NpcState state = new NpcState(new NpcStateTest.TestClock(NpcState.at(DAY, 12 * 60)));
         NpcState.Snapshot st = state.now("rangi");
         NpcPlan.Entry e = NpcPlan.at("rangi", DAY, 12 * 60);
@@ -190,7 +190,7 @@ class NpcPlanTest {
         NpcChatService s = NpcChatServiceTest.service(stage, clock);
         NpcChatService.HoldReply r = s.hold(NpcChatServiceTest.ME, "rangi");
         assertThat(r.held()).isTrue();
-        assertThat(stage.holds).singleElement().satisfies(m -> assertThat(m).containsEntry("code", "rangi").containsEntry("wake", true)
+        assertThat(stage.holds).singleElement().satisfies(m -> assertThat(m).containsEntry("code", "rangi").containsEntry("wake", false)
                 .containsEntry("hold", r.until()));
         assertThat(s.plan(null)).extracting("holds").isEqualTo(Map.of("rangi", r.until()));
         s.leave(NpcChatServiceTest.ME, "rangi");
@@ -228,29 +228,29 @@ class NpcPlanTest {
         assertThat(NpcNotes.NPCS).contains("rangi", "mongsil", "guide", "karaoke", "claw", "fashion", "fish", "bug", "stairs", "flight", "conductor",
                 "factory", "kpop", "kart", "feed", "catchball");
         Map<String, List<String>> doing = Map.ofEntries(
-                Map.entry("guide", List.of("sleep", "rest", "walk", "work", "walk")),
-                Map.entry("karaoke", List.of("work", "rest", "sleep", "rest", "walk", "work")),
-                Map.entry("claw", List.of("rest", "sleep", "rest", "walk", "work")),
-                Map.entry("fashion", List.of("rest", "sleep", "walk", "work", "walk", "rest")),
+                Map.entry("guide", List.of("walk", "rest", "walk", "work", "walk")),
+                Map.entry("karaoke", List.of("work", "rest", "walk", "work")),
+                Map.entry("claw", List.of("rest", "walk", "work")),
+                Map.entry("fashion", List.of("rest", "walk", "work", "walk", "rest")),
                 // 8b
-                Map.entry("fish", List.of("sleep", "work", "rest", "work", "rest")),
-                Map.entry("bug", List.of("sleep", "rest", "work", "rest", "work", "walk", "rest")),
-                Map.entry("stairs", List.of("sleep", "walk", "work", "walk", "rest")),
-                Map.entry("flight", List.of("rest", "sleep", "work", "rest")),
-                Map.entry("conductor", List.of("rest", "sleep", "walk", "rest", "work", "rest")),
+                Map.entry("fish", List.of("rest", "work", "rest", "work", "rest")),
+                Map.entry("bug", List.of("rest", "work", "rest", "work", "walk", "rest")),
+                Map.entry("stairs", List.of("rest", "walk", "work", "walk", "rest")),
+                Map.entry("flight", List.of("rest", "work", "rest")),
+                Map.entry("conductor", List.of("rest", "walk", "rest", "work", "rest")),
                 // 8c
-                Map.entry("factory", List.of("sleep", "rest", "work", "rest", "work", "rest")),
-                Map.entry("kpop", List.of("rest", "sleep", "rest", "work", "rest", "work", "walk", "rest")),
-                Map.entry("kart", List.of("rest", "sleep", "rest", "work", "rest", "work", "walk", "rest")),
-                Map.entry("feed", List.of("sleep", "rest", "work", "rest")),
-                Map.entry("catchball", List.of("rest", "sleep", "walk", "rest", "work", "rest")),
+                Map.entry("factory", List.of("rest", "work", "rest", "work", "rest")),
+                Map.entry("kpop", List.of("rest", "work", "rest", "work", "walk", "rest")),
+                Map.entry("kart", List.of("rest", "work", "rest", "work", "walk", "rest")),
+                Map.entry("feed", List.of("rest", "work", "rest")),
+                Map.entry("catchball", List.of("rest", "walk", "rest", "work", "rest")),
                 // 4번 작업 3단계 6인방: 서현 낮잠 · 밤 클럽 / 유진 궁 아침 산책 · 문화재 일 / 도현 가게 · 밤 골목 / 우주 온실 · 한강 / 서아 9-6 · 퇴근 / 진욱 새벽 운동 · 개발 · 헬스
-                Map.entry("seohyun", List.of("rest", "walk", "sleep", "rest", "work", "walk", "rest")),
-                Map.entry("yujin", List.of("sleep", "rest", "walk", "work", "rest", "work", "walk", "rest")),
-                Map.entry("dohyun", List.of("walk", "sleep", "rest", "work", "walk")),
-                Map.entry("woojoo", List.of("rest", "sleep", "rest", "work", "walk", "rest")),
-                Map.entry("seoa", List.of("rest", "sleep", "rest", "work", "rest", "work", "rest")),
-                Map.entry("jinuk", List.of("sleep", "walk", "rest", "work", "rest", "work", "walk", "rest")));
+                Map.entry("seohyun", List.of("rest", "walk", "rest", "work", "walk", "rest")),
+                Map.entry("yujin", List.of("rest", "walk", "work", "rest", "work", "walk", "rest")),
+                Map.entry("dohyun", List.of("walk", "rest", "work", "walk")),
+                Map.entry("woojoo", List.of("rest", "work", "walk", "rest")),
+                Map.entry("seoa", List.of("rest", "work", "rest", "work", "rest")),
+                Map.entry("jinuk", List.of("rest", "walk", "rest", "work", "rest", "work", "walk", "rest")));
         doing.forEach((code, expected) -> {
             NpcPlanTest.clear();
             List<NpcPlan.Entry> a = NpcPlan.of(code, DAY);

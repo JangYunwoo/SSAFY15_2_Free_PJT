@@ -405,10 +405,10 @@ class NpcChatServiceTest {
         NpcChatService.ActReply nowhere = s.act(ME, "rangi", press("go_walk", "busan"));
         assertThat(nowhere.ok()).isFalse();
         assertThat(nowhere.speech()).isIn(lines("rangi", "refuse.nowhere"));
-        memory.now = island(2 * 60 + 30); // 섬 새벽 2시 반: 김싸피는 담장 밑에서 자는 칸 (브라우저가 보낸 "12:00" 은 믿지 않음)
+        memory.now = island(2 * 60 + 30); // 섬 새벽 2시 반: 2026-11-19 부터 주민은 자지 않는다 → 밤에도 같이 감
         NpcChatService.ActReply night = s.act(ME, "rangi", new NpcChatService.ActRequest("go_walk", "namsan", null, "12:00"));
-        assertThat(night.ok()).isFalse();
-        assertThat(night.speech()).isIn(lines("rangi", "refuse.sleepy").stream().map(t -> t.replace("{until}", "아침 다섯 시")).toList()); // 9단계: 풀리는 시각 변형
+        assertThat(night.ok()).as(night.speech()).isTrue();
+        assertThat(lines("rangi", "refuse.sleepy")).doesNotContain(night.speech());
         memory.now = island(19 * 60);
         NpcChatService.ActReply water = s.act(ME, "rangi", new NpcChatService.ActRequest("play", null, "fish", "12:00"));
         assertThat(water.speech()).contains("물");
@@ -706,10 +706,10 @@ class NpcChatServiceTest {
         s.chat(ME, "rangi", say("너 몇 살이야?")); // 시간 · 오늘 · 주변을 묻지 않으면 있는 곳 · 하는 일만 (상관없는 말에 "지금은 낮인데"를 끼워 넣지 않게)
         assertThat(llm.calls.getLast().getLast().content()).startsWith("(지금 세상: 너는 지금 청계광장 앞에 있음)").doesNotContain("7시", "섬에 주민");
 
-        memory.now = memory.now.plus(Duration.ofMinutes(5)); // 실제 5분 = 섬 7시간 남짓 → 새벽 2시, 자는 칸
+        memory.now = memory.now.plus(Duration.ofMinutes(5)); // 실제 5분 = 섬 7시간 남짓 → 새벽 2시 (2026-11-19: 자지 않고 저녁 활동을 이어 감)
         s.chat(ME, "rangi", say("안녕"));
-        assertThat(llm.calls.getLast().getLast().content()).contains("깊은 밤 2시 무렵", "너는 지금 경복궁 담장 밑에서 자는 중",
-                "조금 전 누군가와 청계광장에 다녀왔음");
+        assertThat(llm.calls.getLast().getLast().content()).contains("깊은 밤 2시 무렵", "불빛 구경하는 중",
+                "조금 전 누군가와 청계광장에 다녀왔음").doesNotContain("자는 중");
     }
 
     @Test

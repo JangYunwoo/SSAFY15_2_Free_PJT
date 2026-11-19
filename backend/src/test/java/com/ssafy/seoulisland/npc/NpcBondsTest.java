@@ -179,10 +179,8 @@ class NpcBondsTest {
                 close = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "단짝");
         befriend(s, friend.playerId(), "rangi", 60);
         befriend(s, close.playerId(), "rangi", 120);
-        NpcChatService.ActReply sleepy = s.act(friend, "rangi", press("go_walk", "gyeongbok"));
-        assertThat(sleepy.ok()).isFalse();
-        assertThat(lines("rangi", "refuse.sleepy").stream().map(t -> t.replace("{until}", "아침 다섯 시"))).contains(sleepy.speech());
-        assertThat(s.act(close, "rangi", press("go_walk", "gyeongbok")).ok()).as("단짝이면 밤에도").isTrue();
+        // 2026-11-19: 주민은 자지 않는다 — 밤에도 친구 · 단짝 모두 같이 간다
+        assertThat(s.act(friend, "rangi", press("go_walk", "gyeongbok")).ok()).as("친구도 밤에").isTrue();
     }
 
     @Test
