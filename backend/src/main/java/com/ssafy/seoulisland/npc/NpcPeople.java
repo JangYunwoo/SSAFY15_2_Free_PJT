@@ -236,6 +236,7 @@ final class NpcPeople {
                 try (InputStream in = f.getInputStream()) {
                     Map<String, Object> raw = JSON.readValue(in, new TypeReference<Map<String, Object>>() { });
                     raw.remove("_about");
+                    stayAwake(raw);
                     Person p = JSON.convertValue(raw, Person.class);
                     if (!code.equals(p.code())) {
                         throw new IllegalStateException("파일 이름과 code 가 다름: " + f.getFilename() + " ≠ " + p.code());
@@ -252,6 +253,34 @@ final class NpcPeople {
             throw new IllegalStateException("주민 데이터가 없음: npc/people/*.json");
         }
         return out;
+    }
+
+    /**
+     * 주민은 잠자지 않는다 (2026-11-19 핫픽스): 시간표의 "sleep" 칸은 바로 앞 칸(보통 저녁 활동)을 그대로 이어 가고,
+     * 자는 중이라 거절하던 규칙(if.doing = sleep 만)은 뺀다. 칸 이름 · 시각은 그대로라 다른 일정과 맞물림은 바뀌지 않는다.
+     */
+    @SuppressWarnings("unchecked")
+    static void stayAwake(Map<String, Object> raw) {
+        if (raw.get("day") instanceof List<?> day && !day.isEmpty()) {
+            List<Object> slots = new java.util.ArrayList<>(day);
+            for (int i = 0; i < slots.size(); i++) {
+                if (!(slots.get(i) instanceof Map<?, ?> slot) || !"sleep".equals(slot.get("doing"))) continue;
+                Map<String, Object> awake = null;
+                for (int back = 1; back < slots.size() && awake == null; back++) {
+                    if (slots.get(Math.floorMod(i - back, slots.size())) instanceof Map<?, ?> prev && !"sleep".equals(prev.get("doing")))
+                        awake = (Map<String, Object>) prev;
+                }
+                if (awake == null) continue;
+                Map<String, Object> copy = new LinkedHashMap<>((Map<String, Object>) slot);
+                for (String key : List.of("doing", "mood", "about", "pick")) if (awake.containsKey(key)) copy.put(key, awake.get(key));
+                slots.set(i, copy);
+            }
+            raw.put("day", slots);
+        }
+        if (raw.get("refuse") instanceof List<?> refuse) {
+            raw.put("refuse", refuse.stream().filter(r -> !(r instanceof Map<?, ?> rule && rule.get("if") instanceof Map<?, ?> cond
+                    && cond.get("doing") instanceof List<?> doing && !doing.isEmpty() && doing.stream().allMatch("sleep"::equals))).toList());
+        }
     }
 
     private static Map<String, Object> readWorld() {
