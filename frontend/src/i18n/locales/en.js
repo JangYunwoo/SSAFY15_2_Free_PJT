@@ -879,6 +879,8 @@ export default Object.freeze({
   hudEndGuide: 'End guide',
   hudBugReportTitle: 'Send the current screen and error details',
   hudBugReport: '🐞 Report bug',
+  hudFishBragTitle: 'Pick a fish from your bag and show it off',
+  hudFishBrag: '🐟 Show off fish',
   hudTimePlace: 'Time and current location',
   hudIndoors: 'Indoors',
   hudStatusAria: 'Currency and resident status',
