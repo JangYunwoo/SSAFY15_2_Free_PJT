@@ -1520,7 +1520,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       const previous = ui.get().agentConversation;
       ui.set({ agentConversation: state });
       companion.fromAgentConversation(state);
-      if (state && !previous) openChat();
+      // 시연용 고정 동행은 AI 대화창을 열지 않는다. 일반 에이전트 대화는 기존처럼 바로 연다.
+      if (state && !previous && !state.silent) openChat();
     },
     id: randomId, account: () => ui.get().account?.id ?? ui.get().player?.id,
   });
@@ -1534,6 +1535,25 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     // Every double-click opens the chat with "○○에게 할 말", even after the chat was closed with X.
     openChat();
     await agentConversation.open(targetId, name);
+  }
+  async function startScriptedFollow(targetId) {
+    const current=agentConversation.state;
+    if(current?.silent && current.playerId===targetId) {
+      await agentConversation.close();
+      toast('나현과 동행을 마쳤어요.');
+      return;
+    }
+    keys.clear(); stick=null; stopFollow();
+    if(seaFishing.active) seaFishing.cancelInput();
+    await agentConversation.startScriptedFollow();
+    toast('나현이 함께 갈게요.');
+  }
+  function bringScriptedCompanionIntoCar() {
+    if(!agentConversation.state?.silent) return;
+    // Island transport state reaches the server on the next socket pose; wait one short turn before validating its seat.
+    setTimeout(()=>void agentConversation.startScriptedRide().then(result=>{
+      if(result) toast('나현이 차에 타고 있어요.');
+    }).catch(()=>{}),350);
   }
   const nearbyAgents = async () => (await call('GET','/agent-conversations/nearby')).items;
   let agentSelectionEpoch = 0;
@@ -1553,7 +1573,14 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
         }
       }
       const targetId=pickNearest(points,e.clientX,e.clientY);
-      if(targetId) await openAgentConversation(targetId, candidates.find(c=>c.playerId===targetId)?.name ?? null);
+      if(targetId) {
+        const target=candidates.find(c=>c.playerId===targetId);
+        // 나현은 발표자 계정에서만 대화 대신 고정 시나리오 동행을 시작한다. 권한 밖 사용자는 기존 대화로 자연스럽게 돌아간다.
+        if(target?.name==='나현') {
+          try { await startScriptedFollow(targetId); }
+          catch(error) { if(error?.code==='SCRIPTED_COMPANION_FORBIDDEN') await openAgentConversation(targetId,target.name); else throw error; }
+        } else await openAgentConversation(targetId,target?.name ?? null);
+      }
     } catch(error) { toast(error.message); }
   }
   canvas.addEventListener('dblclick',agentAtPointer);
@@ -2509,6 +2536,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   // 회원 집 들어가기: 지금 섬 위치를 돌아올 자리로 서버에 남기고 서버 배치로 방을 꾸밈
   async function enterHome(spaceId, exitLabel = null) { // exitLabel: 주거 세대면 "n층 복도로 나가기"
     if (!save.member || !save.authenticated) return false;
+    // Begin before the door transition so the runner can reach the same trusted entrance and join inside.
+    if(agentConversation.state?.silent) await agentConversation.startScriptedHome(spaceId).catch(()=>{});
     const p = player.position, [bx, bz] = [p.x, p.z], by = yaw || 0;
     let r;
     try { r = await housing.enter(spaceId, { x: +bx.toFixed(2), z: +bz.toFixed(2), ry: +by.toFixed(2) }); }
@@ -3204,6 +3233,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     canvas.focus({ preventScroll: true }); sfx.open();
     if (myVehicleAssetId) trackDriveStarted(myVehicleAssetId);
     tutorial.near('car');
+    // 차량 승하차 단위 테스트는 대화 모듈을 만들지 않으므로, 실제 섬 엔진에서만 동행 탑승을 연결한다.
+    if(typeof agentConversation !== 'undefined') bringScriptedCompanionIntoCar();
     toast('W 가속 · S 브레이크 · A/D 핸들 · Shift 부스터 · V / E 내리기');
     // 걷기 안내 중에 차에 타면 같은 목적지로 차 길을 다시 찾는다 (1101 #14)
     const walking = walkGuide.current?.place;

@@ -56,6 +56,7 @@ public class AgentInteractions {
     boolean enabled(){return enabled || demo.enabled();}
     boolean demo(){return demo.enabled();}
     AgentInteractionHomes.Resolution resolveHome(UUID user,UUID agent,String text,UUID owner){return homes.resolve(user,agent,text,owner);}
+    Map<String,Object> resolveHomeSpace(UUID user,UUID agent,UUID space){return homes.resolveSpace(user,agent,space);}
     Map<String,Object> homeDestination(Map<String,Object> home){return homes.destination(home);}
     private boolean homeMode(Row r){return "home".equals(r.meta().get("mode"));}
     private boolean conversationMode(Row r){return "conversation".equals(r.meta().get("mode"));}
