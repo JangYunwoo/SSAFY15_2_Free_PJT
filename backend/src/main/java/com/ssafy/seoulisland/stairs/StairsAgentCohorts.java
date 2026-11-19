@@ -139,7 +139,7 @@ public class StairsAgentCohorts {
         long now=System.currentTimeMillis();
         synchronized(r){
             if(!r.phase.equals("waiting") || r.cohortFailure!=null || r.cohort!=null && r.cohort.agents().size()+fences.size()>3)throw fail("STAIRS_BUSY","대기실이 바뀌었어요. 다시 확인해 주세요.");
-            if(r.cohort==null){r.cohort=new StairsRelayMatch.Cohort(user,request.requestId(),u.connection());r.fillAt=0;}
+            if(r.cohort==null)r.cohort=new StairsRelayMatch.Cohort(user,request.requestId(),u.connection());
             r.cohort.request=request.requestId();
             // A replaced seat's resident leaves the list; the new one takes its place.
             r.cohort.seats.values().removeIf(StairsRelayMatch.Seat::failed);
