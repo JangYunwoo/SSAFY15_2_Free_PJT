@@ -35,8 +35,8 @@ test('1인칭 막기: 휠을 끝까지 당겨 계속 굴려도 가장 가까운 
 
 test('1인칭 막기: 엔진 · 건물 안 카메라가 모든 1인칭 진입에서 막기를 본다', () => {
   const engine = readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
-  assert.match(engine, /function setFirstPerson\(on\) \{\n\s+on = on && !fpBlocked\(\);/);
-  assert.match(engine, /function toggleFirstPerson\(\) \{\n\s+if \(fpBlocked\(\)/);
+  assert.match(engine, /function setFirstPerson\(on\) \{\r?\n\s+on = on && !fpBlocked\(\);/);
+  assert.match(engine, /function toggleFirstPerson\(\) \{\r?\n\s+if \(fpBlocked\(\)/);
   assert.match(engine, /step: 0\.01 \* PERSON, noFp: fpBlocked\(\) \}/);
   const room = readFileSync(new URL('../src/game/interiorCamera.js', import.meta.url), 'utf8');
   assert.match(room, /fp = fp && !fpBlocked\(\);/);
