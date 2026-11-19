@@ -2,11 +2,14 @@ package com.ssafy.seoulisland.agent;
 
 import java.util.*;
 import java.util.concurrent.*;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import com.ssafy.seoulisland.island.Island;
 import com.ssafy.seoulisland.island.Island.ConversationResident;
 import com.ssafy.seoulisland.mvp.ApiProblem;
+import com.ssafy.seoulisland.stairs.StairsRelayService;
+import com.ssafy.seoulisland.racing.league.RacingRoomService;
 import com.ssafy.seoulisland.property.PropertyVisits;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -47,6 +50,11 @@ public class AgentConversation {
     private final JsonMapper json;
     private final AgentConversationKnowledge knowledge;
     private final AgentInteractions interactions;
+    /** 시연용 나현은 실제 게임방 안에서는 서버 자동 주자로 참가한다. */
+    private ObjectProvider<StairsRelayService> stairs;
+    private ObjectProvider<RacingRoomService> racingRooms;
+    @org.springframework.beans.factory.annotation.Autowired(required=false) void stairs(ObjectProvider<StairsRelayService> value){stairs=value;}
+    @org.springframework.beans.factory.annotation.Autowired(required=false) void racingRooms(ObjectProvider<RacingRoomService> value){racingRooms=value;}
     private AgentDemoDialogue demoDialogue;
     @org.springframework.beans.factory.annotation.Autowired(required=false)
     void demoDialogue(AgentDemoDialogue value){demoDialogue=value;}
@@ -108,6 +116,7 @@ public class AgentConversation {
         List<String> recent=new ArrayList<>();
         LinkedHashMap<UUID,Map<String,Object>> replies=new LinkedHashMap<>();
         Set<UUID> processed=new HashSet<>();
+        boolean scripted;
     }
     public AgentConversation(Island island, AgentAccounts accounts, AgentChatTurns turns, PropertyVisits visits,
             AgentConversationModel model, JdbcClient db, JsonMapper json, AgentConversationKnowledge knowledge,AgentInteractions interactions) {
@@ -307,6 +316,7 @@ public class AgentConversation {
                 current.lastX=pair[0].x(); current.lastZ=pair[0].z(); current.lastPlace=pair[0].place();
                 previous=sessions.put(me,current);
             }
+            current.scripted=true;
         }
         if(previous!=null) interactions.cancelPending(me,previous.id);
         UUID session=current.id;
@@ -351,6 +361,31 @@ public class AgentConversation {
             if(live==null || !live.id.equals(session) || !live.agent.equals(target)) throw fail(409,"SESSION_EXPIRED","동행을 다시 시작해 주세요.");
             current(me,live,validate(me,target));
         }};
+    }
+    /**
+     * The silent companion may cross into a game even though the player is no longer in the same island place.
+     * It deliberately does not re-run {@link #validate}: the normal conversation cleanup owns the session lifetime.
+     */
+    private UUID scriptedAgentInSession(UUID me){
+        synchronized(this){
+            Session session=sessions.get(me);long now=System.currentTimeMillis();
+            if(session==null || !session.scripted || !session.agent.equals(scriptedCompanion()) || now-session.touched>TTL)
+                throw fail(409,"SESSION_EXPIRED","나현을 먼저 더블클릭해 동행을 시작해 주세요.");
+            session.touched=now;session.activeAt=now;
+            return session.agent;
+        }
+    }
+    /** Put only the presentation companion into the present 63-building room as a server-controlled runner. */
+    public Map<String,Object> startScriptedStairs(UUID me){
+        StairsRelayService service=stairs==null?null:stairs.getIfAvailable();
+        if(service==null)throw fail(409,"INTERACTION_UNAVAILABLE","지금은 63빌딩 방에 함께 들어가기 어려워요.");
+        return service.joinScriptedCompanion(me,scriptedAgentInSession(me),"나현");
+    }
+    /** Put only the presentation companion into the present arcade racing room as a server-controlled driver. */
+    public Map<String,Object> startScriptedRace(UUID me){
+        RacingRoomService service=racingRooms==null?null:racingRooms.getIfAvailable();
+        if(service==null)throw fail(409,"INTERACTION_UNAVAILABLE","지금은 레이싱 방에 함께 들어가기 어려워요.");
+        return service.joinScriptedCompanion(me,scriptedAgentInSession(me),"나현");
     }
     /** The presenter is already driving. Switch the silent follow into the existing passenger protocol. */
     public Map<String,Object> startScriptedRide(UUID me) {

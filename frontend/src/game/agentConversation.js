@@ -111,6 +111,8 @@ export class AgentConversationClient {
   }
   startScriptedRide() { return this.scriptedAction('/agent-conversations/scripted-ride'); }
   startScriptedHome(spaceId) { return this.scriptedAction('/agent-conversations/scripted-home',{spaceId}); }
+  startScriptedStairs() { return this.scriptedAction('/agent-conversations/scripted-stairs'); }
+  startScriptedRace() { return this.scriptedAction('/agent-conversations/scripted-race'); }
   async address(text) {
     this.lastAddressFailure=null;
     const token = this.epoch, owner = this.account();

@@ -67,7 +67,15 @@ export class StairsRelayGame extends StairsGame {
   async enter(action) {
     if (this.busy) return; this.busy = true; this.error = ''; sfx.click();
     const epoch=this.epoch;
-    try { await action({ look: this.ctx.save.look }); } catch (e) { if(epoch===this.epoch)this.error=e.message; } finally { if(epoch===this.epoch){this.busy=false;this.paintLobby(true);} }
+    try {
+      await action({ look: this.ctx.save.look });
+      // 시연 동행은 같은 방의 자동 주자로만 한 번 합류한다. 실패해도 일반 방 입장은 유지한다.
+      const room=this.client?.room;
+      if(room?.id && this.scriptedRoom!==room.id) {
+        this.scriptedRoom=room.id;
+        await this.ctx.scriptedStairs?.().catch(()=>null);
+      }
+    } catch (e) { if(epoch===this.epoch)this.error=e.message; } finally { if(epoch===this.epoch){this.busy=false;this.paintLobby(true);} }
   }
 
   // ---------- 대기실 ----------

@@ -87,6 +87,8 @@ export interface RacingCenterOptions {
   look?: () => unknown;
   /** 내 섬 닉네임 (순위표 · 결과에 'YOU' 대신). 없으면 '나'. */
   nickname?: () => string | null | undefined;
+  /** 시연 동행을 아케이드 멀티 대기실에 자동 주자로 한 번 넣는다. */
+  scriptedRace?: () => Promise<unknown> | null;
 }
 
 /**
@@ -1787,6 +1789,8 @@ export class RacingCenter {
       this.multi.error = message;
       if (this.screen === 'lobby') this.show('lobby');
     };
+    // 대기실 참가 뒤에만 호출한다. 일반 NPC 동행이나 로그인하지 않은 사용자는 아무 일도 일어나지 않는다.
+    await this.opts.scriptedRace?.().catch(() => null);
     this.show('lobby');
   }
 
@@ -1882,7 +1886,9 @@ export class RacingCenter {
     const host = r.host === r.me;
     const humans = r.players.filter((p) => !p.ai);
     const invited = r.invited ?? [];
-    const seated = humans.length + invited.length;
+    // 시연 동행은 서버 자동 주자(ai)이지만 대기실 한 자리와 출발 조건에는 포함된다.
+    const active = r.players.filter((p) => !p.left);
+    const seated = active.length + invited.length;
     const canStart = seated >= r.minPlayers && humans.every((p) => p.ready || p.id === r.host);
     const rows = [...r.players.map((p) => `<li class="${p.id === r.me ? 'me' : ''}"><b>${p.slot + 1}</b> ${esc(p.nickname)}${p.id === r.host ? ' 👑' : ''}
       <span>${p.carId ? esc(findCar(p.carId).spec.model) : '차 선택 중'} · ${p.ai ? '준비 완료' : p.id === r.host ? '방장' : p.ready ? '✅ 준비' : '대기'}${p.connected ? '' : ' · 연결 끊김'}</span></li>`),
