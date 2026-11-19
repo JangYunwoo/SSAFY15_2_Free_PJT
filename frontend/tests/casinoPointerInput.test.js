@@ -14,7 +14,8 @@ function casinoPointerHarness(firstTut = null, decorRoom = null) {
     releasePointerCapture(id){captured.delete(id);listeners.get('lostpointercapture')?.({pointerId:id});},
     addEventListener:(name,callback)=>listeners.set(name,callback)};
   const deltas=[],makeView={dragging:false},interior={view:{drag:(...delta)=>deltas.push(delta)}};
-  const {drag,cancelCanvasDrag}=new Function('ui','canvas','mode','seaFishing','mini','makeView','interior','mirrorView','hideHint','firstTut','tryRoom','decorRoom',`${pointerSource};return {drag,cancelCanvasDrag};`)(ui,canvas,'interior',{},null,makeView,interior,()=>null,()=>{},firstTut,null,decorRoom);
+  const pointerLook = { locked: false, release() {} };
+  const {drag,cancelCanvasDrag}=new Function('ui','canvas','mode','seaFishing','mini','makeView','interior','mirrorView','hideHint','firstTut','tryRoom','decorRoom','pointerLook','freeCam','rotateFreeCamera','pointerLookAllowed','stopFreeCamera',`${pointerSource};return {drag,cancelCanvasDrag};`)(ui,canvas,'interior',{},null,makeView,interior,()=>null,()=>{},firstTut,null,decorRoom,pointerLook,null,()=>{},()=>true,()=>{});
   const emit=(name,patch={})=>listeners.get(name)?.({pointerId:7,button:0,clientX:120,clientY:90,type:name,...patch});
   return {drag,classes,captured,deltas,makeView,emit,cancelCanvasDrag,openCasino(){state.casino={kind:'lounge'};subscribers.forEach(callback=>callback());}};
 }

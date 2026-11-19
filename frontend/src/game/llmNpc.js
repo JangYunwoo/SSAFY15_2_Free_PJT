@@ -176,9 +176,10 @@ export function startSpot(world, def) {
 
 // 시작 지점(world.spawn) 둘레에 세우고 말 걸기 자리를 만듦 → Map(code → { def, npc, it }). whereIs(섬 주민 id) → 그 주민 자리 (따라가기)
 // life(code) → 하루 계획표 자리 (npcLife.js NpcLife.pose) — 계획표를 받기 전 · 못 받으면 제자리
-export function buildLlmNpcs(world, { whereIs = () => null, life = null } = {}) {
+export function buildLlmNpcs(world, { whereIs = () => null, life = null, skipCodes = null } = {}) {
   const out = new Map();
   for (const def of LLM_NPCS) {
+    if (skipCodes?.has(def.code)) continue;
     const { x, z } = startSpot(world, def);
     const face = Math.atan2(world.spawn.x - x, world.spawn.z - z);
     const npc = new WalkingNpc(world, def, x, z, face, { whereIs, life });

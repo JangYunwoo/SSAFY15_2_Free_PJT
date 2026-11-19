@@ -13,7 +13,7 @@ function fixture(route){
  const actions=[],keys=new Set(['KeyW']);
  const mini={meta:{id:'battleroyale'},firstPerson:true,localMenu:false,state:'play',
   keyDown:code=>actions.push(code),handleEscape:()=>true,pauseFirstPerson(){this.localMenu=true;actions.push('pause');}};
- const context={mode:'mini',mini,keys,ui:{get:()=>({})},MOVE_KEYS:[],navigation:null,hideHint(){},handleBattleKeyDown:route};
+ const context={mode:'mini',mini,keys,freeCam:null,ui:{get:()=>({})},MOVE_KEYS:[],navigation:null,hideHint(){},handleBattleKeyDown:route};
  vm.createContext(context);const down=vm.runInContext(handler+';onKeyDown;',context);
  const event=(code,patch={})=>({code,repeat:false,target:{tagName:'CANVAS',closest:()=>null},preventDefault(){this.defaultPrevented=true;},...patch});
  return {down,keys,actions,mini,event};

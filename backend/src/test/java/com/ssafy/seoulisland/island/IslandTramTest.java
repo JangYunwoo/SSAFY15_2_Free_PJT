@@ -66,11 +66,25 @@ class IslandTramTest {
     }
 
     @Test
-    @DisplayName("아무도 안 타면 어느 역에도 서지 않고 계속 돌며, 0.2초마다 모두에게 자리를 보냄")
-    void 빈_열차는_안_섬() {
-        assertThat(run(300)).isEmpty();
-        assertThat(tram.trains).allMatch(t -> t.v == line.speed());
-        assertThat(broadcasts).isBetween(1490, 1510);
+    @DisplayName("승객이 없어도 시청역에는 10초 정차하고 다른 역은 지나감")
+    void 빈_열차는_시청역에_섬() {
+        IslandTram.Station cityhall = line.stations().stream().filter(s -> s.id().equals("cityhall")).findFirst().orElseThrow();
+        assertThat(cityhall.scheduledDwell()).isEqualTo(10);
+        IslandTram.Train train = tram.trains.get(0);
+        for (int tick = 0; tick < 3000 && !"cityhall".equals(train.at); tick++) tram.tick(DT);
+        assertThat(train.at).isEqualTo("cityhall");
+        assertThat(train.d).isEqualTo(cityhall.d());
+        assertThat(train.v).isZero();
+        for (int tick = 0; tick < 99; tick++) tram.tick(DT);
+        assertThat(train.at).isEqualTo("cityhall");
+        assertThat(train.d).isEqualTo(cityhall.d());
+        for (int tick = 0; tick < 3; tick++) tram.tick(DT);
+        assertThat(train.at).isNull();
+        tram.tick(DT);
+        assertThat(train.d).isGreaterThan(cityhall.d());
+        int before = broadcasts;
+        assertThat(run(300)).containsOnly("cityhall");
+        assertThat(broadcasts - before).isBetween(1490, 1510);
     }
 
     @Test
@@ -78,7 +92,9 @@ class IslandTramTest {
     void 타고_내림() {
         Resident me = resident();
         waitAt(me, "cityhall", "gangnam");
-        assertThat(run(200)).containsExactly("cityhall", "gangnam");
+        List<String> stopped = run(200);
+        assertThat(stopped.get(0)).isEqualTo("cityhall");
+        assertThat(stopped.stream().filter(station -> !station.equals("cityhall"))).containsExactly("gangnam");
         assertThat(types(me)).containsExactly("tram.board", "tram.alight");
     }
 
@@ -92,7 +108,7 @@ class IslandTramTest {
         tram.gone(b);
         waitAt(c, "nowhere", "cityhall");
         waitAt(c, "cityhall", "cityhall");
-        assertThat(run(200)).isEmpty();
+        assertThat(run(200)).containsOnly("cityhall");
     }
 
     @Test

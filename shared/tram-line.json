@@ -12,7 +12,8 @@
     },
     {
       "id": "cityhall",
-      "d": 185.6
+      "d": 185.6,
+      "scheduledDwell": 10
     },
     {
       "id": "hongdae",

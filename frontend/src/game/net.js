@@ -36,6 +36,8 @@ import { randomId } from '../lib/secureCrypto.js';
 import { ClockSync, CLOCK_SAMPLES, CLOCK_GAP_MS, CLOCK_EVERY_MS } from './clockSync.js';
 import { RideLagStat, STAT_EVERY_MS } from './rideLagStat.js';
 import { PROTO_V2, PROTO_V3, PROTO_V4, KIND_RIDE_CAR, StateTable, decodeRideCar, encodeMove, nextSeq, wrapTs } from './netWire.js';
+import { FILMING_ENABLED } from './filmingEnabled.js';
+import { isFilmingHiddenResident } from './filmingHiddenResident.js';
 
 // 바이너리 v2 를 청할지: 빌드 플래그 VITE_ISLAND_PROTO=1 이면 끔 · 이 브라우저에서만 끄기 localStorage seoulisland.proto=1
 function wantV2() {
@@ -88,6 +90,7 @@ export class IslandNet {
     this.clkT = 0; this.clkWaitT = 0; this.clkSendT = [];
     this.rideLag = new RideLagStat(); this.statT = 0; this.handoff = false; // 동승 화면 지연 보고 · 넘겨 보내짐 표시 (14번 T8)
     this.chat = [];
+    this.hiddenFilmingResidents = new Set();
     this.wasIn = false;   // 이 탭에서 섬에 한 번 들어왔음 → 다시 붙을 때 resume
     this.hidden = false;  // 탭이 뒤에 있음
     this.away = false; this.awayT = 0; // 서버에 자리 비움을 알림 (숨은 지 AWAY_AFTER_MS 뒤)
@@ -316,6 +319,9 @@ export class IslandNet {
   receive(m) {
     switch (m.t) {
       case 'welcome':
+        this.hiddenFilmingResidents = new Set((m.players || [])
+          .filter((player) => isFilmingHiddenResident(player.name, FILMING_ENABLED))
+          .map((player) => player.id));
         this.me = m.you; this.retry = 0; this.kicked = false; this.wasIn = true; this.handoff = false; this.rideLag.clear();
         clearTimeout(this.lostT); this.lostT = 0;
         keepResumeToken(m.rt);
@@ -325,19 +331,27 @@ export class IslandNet {
         this.v4 = m.v === PROTO_V4; this.sentPl = null;
         this.table.reset();
         for (const p of m.players || []) this.table.learn(p);
-        this.chat = mergeChat([], (m.chat || []).map((c) => this.chatLine(c, true)), CHAT_KEEP); // 서버 기록으로 바꿈 (중복 · 순서 정리)
+        this.chat = mergeChat([], (m.chat || [])
+          .filter((line) => !this.hiddenFilmingResidents.has(line.id) && !isFilmingHiddenResident(line.name, FILMING_ENABLED))
+          .map((c) => this.chatLine(c, true)), CHAT_KEEP); // 서버 기록으로 바꿈 (중복 · 순서 정리)
         ui.set({ chat: this.chat });
         titlesChanged(); // 끊긴 동안 바뀐 칭호도 다시 받기 (재접속 · 배포 전환)
         this.status('online', { max: m.max });
         { // boot: 서버(섬 프로세스)마다 다른 번호 → 바뀌었으면 배포 · 재시작으로 새 서버에 붙은 것 (동승 중단 안내 문구, 14번 T3)
           const moved = !!(m.restarted || (this.boot && m.boot && m.boot !== this.boot));
           if (m.boot) this.boot = m.boot;
-          this.on.welcome?.(m, moved);
+          this.on.welcome?.({ ...m, players: (m.players || []).filter((player) => !this.hiddenFilmingResidents.has(player.id)) }, moved);
         }
         gaEvent('game_start', {}, 'game_start'); // 이 탭에서 섬에 처음 들어왔을 때 한 번
         break;
-      case 'join': this.table.learn(m.p); this.on.join?.(m.p, !!m.q); break;   // q: 배포 전환 뒤 다시 붙음 → 알림 없이
-      case 'leave': this.table.forget(m.id); this.on.leave?.(m.id, !!m.q); break; // q: 자리 비움 정리 → 알림 없이
+      case 'join':
+        this.table.learn(m.p);
+        if (isFilmingHiddenResident(m.p.name, FILMING_ENABLED)) { this.hiddenFilmingResidents.add(m.p.id); break; }
+        this.on.join?.(m.p, !!m.q); break;   // q: 배포 전환 뒤 다시 붙음 → 알림 없이
+      case 'leave':
+        this.table.forget(m.id);
+        if (this.hiddenFilmingResidents.delete(m.id)) break;
+        this.on.leave?.(m.id, !!m.q); break; // q: 자리 비움 정리 → 알림 없이
       case 'pl': this.table.places(m.ps); break;         // v2: 장소 · 동승 바뀜 (같은 tick 의 바이너리 state 보다 먼저 옴)
       case 'away': this.on.away?.(m.id, !!m.on); break;  // 💤 자리 비움
       case 'rider.visibility': this.on.riderVisibility?.(m.id, !!m.hidden); break;
@@ -356,6 +370,13 @@ export class IslandNet {
       case 'look': this.on.look?.(m.id, m.look); break;
       case 'name': { // 닉네임 변경 (서버가 커밋 뒤 알림 · 본인 포함): 이름표와 이미 받은 채팅 줄 이름도 바로 바꿈
         if (typeof m.name !== 'string' || !m.name) break;
+        if (isFilmingHiddenResident(m.name, FILMING_ENABLED)) {
+          this.hiddenFilmingResidents.add(m.id);
+          this.chat = this.chat.filter((line) => line.id !== m.id);
+          ui.set({ chat: this.chat });
+          this.on.leave?.(m.id, true);
+          break;
+        }
         this.chat = this.chat.map((c) => (c.id === m.id ? { ...c, name: m.name } : c));
         ui.set({ chat: this.chat });
         this.on.name?.(m.id, m.name, m.m ?? null);
@@ -382,6 +403,7 @@ export class IslandNet {
       case 'mail': this.on.mail?.(m); break;     // 📱 메일 (나에게만)
       case 'ride': case 'ride.req': case 'ride.req.gone': case 'ride.denied': case 'ride.hold': case 'ride.car': case 'ride.own': this.on.ride?.(m); break; // 🚗 같이 타기 · 운전 바꾸기
       case 'chat': {
+        if (this.hiddenFilmingResidents.has(m.id) || isFilmingHiddenResident(m.name, FILMING_ENABLED)) break;
         this.chat = mergeChat(this.chat, [this.chatLine(m, false)], CHAT_KEEP); // 같은 messageId 는 한 번만 · 서버 시각 순
         ui.set({ chat: this.chat });
         this.on.chat?.(m.id, m.text);

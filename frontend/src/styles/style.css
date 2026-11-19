@@ -371,16 +371,27 @@ html, body, button, input, textarea, select { word-break: keep-all; overflow-wra
 #toast, .ft-caption span, #dialogText, .tutorial-card h2, .tutorial-card p, .tutorial-card li { text-wrap: balance; }
 button, input, textarea, select { font-family: inherit; color: inherit; } /* 입력칸도 게임 글꼴 (textarea · select 는 브라우저 기본이 monospace · 시스템 글꼴) */
 #view { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: grab; outline: none; }
-body.film-ui-hidden #root > :not(#view) { display: none !important; }
+body.film-ui-hidden #root > :not(#view):not(.filming-recording-status):not(.performance-panel) { display: none !important; }
+.filming-recording-status { position: fixed; top: 16px; right: 16px; z-index: 80; padding: 8px 13px; border-radius: 10px; color: #fff; background: #261b22d9; font-size: 15px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.filming-recording-dot { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 50%; background: #f43f5e; box-shadow: 0 0 7px #f43f5e; }
 .filming-panel { position: fixed; left: 16px; bottom: 16px; z-index: 45; width: min(380px, calc(100vw - 32px)); padding: 14px; border: 2px solid #ebcf91; border-radius: 16px; color: #fff4d8; background: rgba(29, 32, 44, .92); box-shadow: 0 8px 28px #0008; }
 .filming-panel strong { display: block; margin-bottom: 9px; font-size: 17px; }
-.filming-savepoints, .filming-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.filming-panel-shortcut { display: block; margin-bottom: 9px; color: #d8cdb4; font-size: 13px; }
+.performance-metrics { display: grid; gap: 7px; margin: 0 0 12px; font-variant-numeric: tabular-nums; }
+.performance-metrics div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 5px 2px; border-bottom: 1px solid #ffffff26; }
+.performance-metrics dt { color: #d8cdb4; font-size: 13px; }
+.performance-metrics dd { margin: 0; font-size: 19px; font-weight: 700; }
+.filming-savepoints { display: flex; flex-wrap: wrap; gap: 6px; }
 .filming-panel button { min-height: 34px; padding: 5px 10px; border: 1px solid #c5b68e; border-radius: 8px; background: #3b4150; color: inherit; cursor: pointer; }
 .filming-panel button.selected { background: #82664c; border-color: #ffe3a1; }
-.filming-key { display: inline-flex; align-items: center; min-height: 34px; padding: 5px 10px; border: 1px solid #c5b68e; border-radius: 8px; background: #3b4150; }
 .filming-panel button:disabled { opacity: .55; cursor: default; }
-.filming-actions { margin-top: 9px; }
-.filming-panel small { display: block; margin-top: 7px; color: #d8cdb4; }
+.filming-actions { display: grid; gap: 4px; margin-top: 9px; color: #d8cdb4; font-size: 13px; }
+.filming-camera-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.filming-camera-speed { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.filming-camera-speed input { box-sizing: border-box; width: 60px; padding: 3px 5px; border: 1px solid #c5b68e; border-radius: 6px; color: #fff4d8; background: #3b4150; font-size: 13px; text-align: right; }
+.filming-settings { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.filming-time-setting { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.filming-time-setting input { box-sizing: border-box; width: 112px; min-height: 34px; padding: 4px 6px; border: 1px solid #c5b68e; border-radius: 6px; color: #fff4d8; background: #3b4150; font-size: 13px; color-scheme: dark; }
 #view.grabbing { cursor: grabbing; }
 #fade { position: fixed; inset: 0; background: var(--bg); opacity: 0; pointer-events: none; transition: opacity .35s ease; z-index: 50; }
 #fade.on { opacity: 1; pointer-events: all; }

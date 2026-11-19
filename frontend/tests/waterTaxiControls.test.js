@@ -116,7 +116,7 @@ function engineStep(b, { yaw = 0, keys = [], stick = null, dialog = null, tutori
   const context = {
     taxi: b, cam: { yaw }, dt: 1 / 60, t: 0, keys: new Set(keys), stick, dialog,
     ui: { get: () => ({ tutorialDialogOpen: tutorial }) }, seaFishing: { active: fishing },
-    drag: { on: dragging }, player: { position: new THREE.Vector3(), visible: false },
+    drag: { on: dragging }, pointerLook: { locked: false }, player: { position: new THREE.Vector3(), visible: false },
     stickKeys, vehicleCamYaw, boatFishingDeck,
     boatGuide: automatic ? { automatic: true } : null,
     boatAutoManual: () => { context.boatGuide.automatic = false; onManual(); },

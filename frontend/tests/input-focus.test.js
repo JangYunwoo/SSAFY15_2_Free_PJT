@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { focusGame, isTextEntry, leaveDialogOnMove, reclaimHudInput, closeHudMenu } from '../src/game/inputFocus.js';
 import { navigationControls, stopAutoOnEscape } from '../src/game/navigationControls.js';
+import { isFreeCameraLookKey, isFreeCameraMoveKey } from '../src/game/freeCamera.js';
+import { filmingCommand } from '../src/game/filmingControls.js';
 
 const source = fs.readFileSync(new URL('../src/game/engine.js', import.meta.url), 'utf8');
 const keyboard = source.slice(source.indexOf('  function onKeyDown(e) {'), source.indexOf('  const onKeyUp ='));
@@ -17,10 +19,15 @@ function fixture(mode = 'world') {
   const summary = target('SUMMARY'), button = target('BUTTON'), prompt = target('BUTTON', 'prompt');
   prompt.closest = (selector) => selector === '#hud' ? {} : null;
   const context = { mode, ui: { get: () => state, set: (patch) => Object.assign(state, patch) }, canvas, keys, dialog: null,
+    freeCam: null, isFreeCameraLookKey, isFreeCameraMoveKey, FILMING_ENABLED: true, filming: null, filmingUiHidden: false, filmingCommand,
+    startFreeCamera() { context.freeCam = { keys: new Set() }; actions.push('freeCameraOn'); },
+    stopFreeCamera() { context.freeCam = null; actions.push('freeCameraOff'); },
+    toggleFilmingPanel() { state.filmingPanel = state.filmingPanel === 'performance' ? 'filming' : 'performance'; actions.push(state.filmingPanel); },
     focusGame, isTextEntry, leaveDialogOnMove, reclaimHudInput, navigationControls, stopAutoOnEscape, worldFocused: true,
     movementAccess: () => navigationControls(state, { dialog: context.dialog }),
     MOVE_KEYS: ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'],
     PTT_KEY: 'KeyB', NOTEBOOK_KEY: 'KeyJ', voice: { active: false, setPushToTalk() {} },
+    pointerLook: { locked: false, toggle() { actions.push('mouseLook'); } },
     tour: null, firstTut: null, cab: null, subway: null, trainRide: null, navigation: null, boatGuide: null, goal: null, homePlacing: null, follow: null, seaFishing: { active: false },
     interior: {}, ride: { req: null, riding: false }, car: { driving: false }, taxi: { riding: false }, seated: false,
     hideHint() {}, jump: () => actions.push('jump'), interact: () => actions.push('interact'),
@@ -34,6 +41,90 @@ function fixture(mode = 'world') {
   const event = (code, node = doc.activeElement || canvas, rest = {}) => ({ code, repeat: false, target: node, preventDefault() { this.defaultPrevented = true; }, ...rest });
   return { state, actions, keys, doc, canvas, menu, summary, button, prompt, context, down, event };
 }
+
+test('L toggles mouse look during play, but not while typing or holding the key', () => {
+  const h = fixture();
+  const first = h.event('KeyL'); h.down(first);
+  assert.equal(first.defaultPrevented, true);
+  assert.deepEqual(h.actions, ['mouseLook']);
+  h.down(h.event('KeyL', h.canvas, { repeat: true }));
+  h.down(h.event('KeyL', { tagName: 'INPUT' }));
+  assert.deepEqual(h.actions, ['mouseLook']);
+  h.context.mode = 'title'; h.down(h.event('KeyL'));
+  assert.deepEqual(h.actions, ['mouseLook']);
+});
+
+test('F7 toggles free camera; its movement keys do not move or jump the avatar', () => {
+  const h = fixture();
+  h.down(h.event('F7'));
+  assert.deepEqual(h.actions, ['freeCameraOn']);
+  for (const code of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft']) h.down(h.event(code));
+  assert.equal(h.keys.size, 0);
+  assert.deepEqual([...h.context.freeCam.keys], ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft']);
+  assert.deepEqual(h.actions, ['freeCameraOn']);
+  h.down(h.event('F7'));
+  assert.equal(h.context.freeCam, null);
+  assert.deepEqual(h.actions, ['freeCameraOn', 'freeCameraOff']);
+});
+
+test('F2 switches filming and performance panels once per key press without stopping the camera', () => {
+  const h = fixture();
+  h.down(h.event('F7'));
+  const first = h.event('F2'); h.down(first);
+  assert.equal(first.defaultPrevented, true);
+  assert.equal(h.state.filmingPanel, 'performance');
+  h.down(h.event('F2', h.canvas, { repeat: true }));
+  assert.equal(h.state.filmingPanel, 'performance');
+  assert.notEqual(h.context.freeCam, null);
+  h.down(h.event('F2'));
+  assert.equal(h.state.filmingPanel, 'filming');
+  assert.deepEqual(h.actions, ['freeCameraOn', 'performance', 'filming']);
+});
+
+test('F7 camera stays active after focus loss and UI updates, but ends when the session expires', () => {
+  const state = {};
+  const actions = [];
+  let notify;
+  const context = {
+    mode: 'world', freeCam: { keys: new Set() }, drag: { on: false, pointerId: null },
+    ui: { get: () => state, subscribe: (callback) => { notify = callback; return () => {}; } },
+    pointerLookAllowed: () => false,
+    pointerLook: { locked: false, release: () => actions.push('releasePointer') },
+    cancelCanvasDrag: () => actions.push('cancelDrag'),
+    stopFreeCamera() { context.freeCam = null; actions.push('stopCamera'); },
+  };
+  vm.createContext(context);
+  const subscription = source.slice(source.indexOf('  const offCasinoPointer = ui.subscribe('), source.indexOf('  const firstTutorialBlocksPointer ='));
+  vm.runInContext(subscription, context);
+
+  notify(); // Browser blur makes pointerLookAllowed false during a normal UI refresh.
+  state.phone = {};
+  notify(); // Opening a temporary overlay must not discard camera position.
+  assert.notEqual(context.freeCam, null);
+  assert.deepEqual(actions, []);
+
+  state.authExpired = true;
+  notify();
+  assert.equal(context.freeCam, null);
+  assert.deepEqual(actions, ['stopCamera']);
+});
+
+test('free camera does not start in an interior or while typing', () => {
+  const interior = fixture('interior'); interior.down(interior.event('F7'));
+  assert.deepEqual(interior.actions, []);
+  const typing = fixture(); typing.down(typing.event('F7', { tagName: 'INPUT' }));
+  assert.deepEqual(typing.actions, []);
+});
+
+test('arrow keys control only the free camera look while it is active', () => {
+  const h = fixture(); h.down(h.event('F7'));
+  for (const code of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) {
+    const event = h.event(code); h.down(event);
+    assert.equal(event.defaultPrevented, true);
+    assert.equal(h.context.freeCam.keys.has(code), true);
+    assert.equal(h.keys.has(code), false);
+  }
+});
 
 test('actual engine hands movement from an open or closed HUD menu to the world in one press', () => {
   for (const mode of ['world', 'interior']) for (const open of [false, true]) {

@@ -15,7 +15,7 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * <p>규칙은 화면 {@code tramSim.js} 와 같다 (서버에 못 붙은 화면은 그 파일로 혼자 돌림). 노선 값은 {@code shared/tram-line.json}.
  * <ul>
- *   <li>열차는 노선 방향으로 늘 돈다. 역에는 탈 사람(그 역에서 기다림)이나 내릴 사람(이 열차를 타고 그 역이 목적지)이 있을 때만 선다</li>
+ *   <li>열차는 노선 방향으로 늘 돈다. 시청역에는 항상 10초 서고 다른 역에는 승객이 있을 때만 선다</li>
  *   <li>서기로 하는 건 제때 설 수 있을 때만 (이미 제동 거리 안이면 지나감 → 다음 열차)</li>
  *   <li>앞 열차와 minGap 안으로는 붙지 않는다</li>
  * </ul>
@@ -37,7 +37,7 @@ final class IslandTram {
         void broadcast(Map<String, Object> msg);
     }
 
-    record Station(String id, double d) {}
+    record Station(String id, double d, double scheduledDwell) {}
 
     record Line(double len, double speed, double ramp, double dwell, double minGap, int trains, List<Station> stations) {
         static Line load(JsonMapper mapper) {
@@ -45,7 +45,7 @@ final class IslandTram {
                 JsonNode n = mapper.readTree(in);
                 List<Station> st = new ArrayList<>();
                 for (JsonNode s : n.path("stations")) {
-                    st.add(new Station(s.path("id").asString(), s.path("d").asDouble()));
+                    st.add(new Station(s.path("id").asString(), s.path("d").asDouble(), s.path("scheduledDwell").asDouble(0)));
                 }
                 return new Line(n.path("len").asDouble(), n.path("speed").asDouble(), n.path("ramp").asDouble(), n.path("dwell").asDouble(),
                         n.path("minGap").asDouble(), n.path("trains").asInt(), List.copyOf(st));
@@ -199,7 +199,7 @@ final class IslandTram {
             x += line.len();
         }
         double brake = t.v * t.v / (2 * accel);
-        if (!demand(k, s.id())) {
+        if (s.scheduledDwell() <= 0 && !demand(k, s.id())) {
             t.stopFor = null;
         } else if (s.id().equals(t.stopFor) || x >= brake - 0.05) {
             t.stopFor = s.id();
@@ -219,7 +219,7 @@ final class IslandTram {
             t.d = s.d();
             t.v = 0;
             t.stopFor = null;
-            t.dwell = line.dwell();
+            t.dwell = s.scheduledDwell() > 0 ? s.scheduledDwell() : line.dwell();
             t.at = s.id();
             for (Iterator<Map.Entry<Resident, Ride>> it = riders.entrySet().iterator(); it.hasNext();) {
                 Map.Entry<Resident, Ride> e = it.next();

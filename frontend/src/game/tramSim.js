@@ -1,6 +1,6 @@
 // ============================================================
 //  2호선 트램 움직임 (서버 IslandTram 과 같은 규칙 · 서버에 못 붙었을 때 이 화면 혼자 씀)
-//  - 열차는 노선 방향으로 늘 돈다. 역에는 "탈 사람(그 역에서 기다림)"이나 "내릴 사람(이 열차를 타고 그 역이 목적지)"이 있을 때만 섬
+//  - 열차는 노선 방향으로 늘 돈다. 시청역에는 항상 10초 서고, 다른 역에는 승객이 있을 때만 섬
 //  - 서기로 하는 건 제때 설 수 있을 때만 (이미 제동 거리 안이면 그냥 지나감 → 다음 열차)
 //  - 앞 열차와 minGap 안으로는 붙지 않음 (역에 선 열차 뒤에서 기다림)
 //  - 사건: board { who, train } (기다리던 사람이 탐) · alight { who, train } (목적지에 섬)
@@ -58,7 +58,7 @@ export class TramSim {
         return;
       }
       const [s, x] = this.ahead(t.d), brake = (t.v * t.v) / (2 * this.accel);
-      if (!this.demand(k, s.id)) t.stopFor = null;
+      if (!s.scheduledDwell && !this.demand(k, s.id)) t.stopFor = null;
       else if (t.stopFor === s.id || x >= brake - 0.05) t.stopFor = s.id;
       const gap = this.gapAhead(k) - L.minGap;
       const target = Math.min(t.stopFor ? x : Infinity, Math.max(0, gap));
@@ -67,7 +67,7 @@ export class TramSim {
       t.v = Math.min(L.speed, Math.max(0, t.v + a * dt));
       let step = t.v * dt;
       if (t.stopFor && (step >= x - 0.02 || (t.v < 0.05 && x < 0.5))) { // 역에 닿음
-        t.d = s.d; t.v = 0; t.stopFor = null; t.dwell = L.dwell; t.at = s.id;
+        t.d = s.d; t.v = 0; t.stopFor = null; t.dwell = s.scheduledDwell || L.dwell; t.at = s.id;
         for (const [who, r] of this.riders) if (r.train === k && r.to === s.id) { this.riders.delete(who); events.push({ type: 'alight', who, train: k }); }
         this.boardAt(k, t, events);
         return;

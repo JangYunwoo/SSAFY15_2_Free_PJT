@@ -15,6 +15,7 @@ test('창밖을 본 다음 휴대폰을 올리고 역에 도착하면 끝난다'
   assert.equal(filmPose(12).phone, 1);
   assert.equal(filmPose(15).station, 0);
   assert.equal(filmPose(22).speed, 0);
+  assert.equal(filmPose(FILM_DURATION - 0.1).done, false);
   assert.equal(filmPose(FILM_DURATION).done, true);
   assert.equal(filmPose(-2).time, 0);
 });
