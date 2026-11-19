@@ -8,16 +8,12 @@ export function stairsSocketUrl(room, env = import.meta.env, loc = location) {
 }
 
 // 2:2 방장은 팀 0의 첫 주자다. 동행 주민 한 명만 초대해도 같은 편으로 배정되고,
-// 비어 있는 구간은 게임의 기본 자동 주자가 맡는다. 다른 주민도 준비돼 있으면
-// [다른 주민, 동행 주민, 다른 주민] 순서로 모두 함께 들어온다.
+// 비어 있는 구간은 게임의 기본 자동 주자가 맡는다. 나머지 AI 주민은 방장이 직접 고른다.
 export function companionRelayInviteOrder(residents, companionId) {
   const available = (residents || []).filter((resident) => (resident.state ?? 'available') === 'available');
   const companion = available.find((resident) => String(resident.playerId) === String(companionId));
   if (!companion) return null;
-  const others = available.filter((resident) => resident !== companion);
-  return others.length >= 2
-    ? [others[0].playerId, companion.playerId, others[1].playerId]
-    : [companion.playerId];
+  return [companion.playerId];
 }
 
 export class StairsRelayClient extends SurvivalClient {

@@ -8,11 +8,21 @@ class StairsRelayMatchTest {
     @Test void residentMissingAfterTheWaitFailsOnlyItsSeatAndTheRemainingResidentsCanStartWithBotLegs(){
         var r=room(2);UUID owner=add(r,"owner",0),a=add(r,"a",1),b=add(r,"b",0),c=UUID.randomUUID();
         r.cohort=new StairsRelayMatch.Cohort(owner,UUID.randomUUID(),Map.of(a,1L,b,1L,c,1L),"session",now+1000);
-        r.fillAt=now+2000;r.tick(now+2001);assertThat(r.phase).isEqualTo("countdown");
+        r.tick(now+2001);assertThat(r.phase).isEqualTo("waiting");
         assertThat(r.cohort.seat(c).failed()).isTrue();assertThat(r.cohort.seat(c).reason).contains("3분 안에");
         assertThat(r.cohort.seat(a).failed()).as("already in the room: arrived in time").isFalse();
         assertThat(r.cohortFailure).isNull();
-        assertThat(r.phase).isEqualTo("countdown");
+        r.start(owner,now+2001);assertThat(r.phase).isEqualTo("countdown");
+    }
+    @Test void joiningNeverStartsTheRoomAndOnlyTheHostCanStart(){
+        var r=room(2);UUID owner=add(r,"방장",0),guest=add(r,"손님",1);
+        r.tick(now+60_000);assertThat(r.phase).isEqualTo("waiting");
+        assertThat(r.view(owner,now,true)).doesNotContainKey("fillIn");
+        assertThatThrownBy(()->r.start(guest,now)).hasMessage("방장만 출발시킬 수 있어요");
+        add(r,"셋째",0);add(r,"넷째",1);
+        r.tick(now+60_000);assertThat(r.phase).isEqualTo("waiting");
+        r.start(owner,now);assertThat(r.phase).isEqualTo("countdown");
+        r.tick(r.startsAt);assertThat(r.phase).isEqualTo("playing");
     }
     @Test void waitingResidentLeavingFreesItsSeatButOwnerLeavingClosesTheRoom(){
         var r=room(2);UUID owner=add(r,"owner",0),a=add(r,"a",1);

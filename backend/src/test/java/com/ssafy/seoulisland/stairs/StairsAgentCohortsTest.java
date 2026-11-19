@@ -155,6 +155,17 @@ class StairsAgentCohortsTest {
         assertThat(r.phase).isEqualTo("countdown");
         assertThat(r.active()).hasSize(2);
     }
+    @Test void twoResidentsCanJoinAndWaitForTheHostsStart(){
+        cohorts.invite(user,room,invite(agents.get(0),agents.get(1)));
+        arrive(agents.get(0));arrive(agents.get(1));
+        var r=service.room(room);
+        r.tick(System.currentTimeMillis()+60_000);
+        assertThat(r.phase).isEqualTo("waiting");
+        assertThat(r.cohortReady()).isTrue();
+        r.start(user,System.currentTimeMillis());
+        assertThat(r.phase).isEqualTo("countdown");
+        assertThat(r.active()).hasSize(3);
+    }
     @Test void residentNotArrivedInThreeMinutesShowsWhyAndTheReadyResidentsStartWithBotLegs(){
         cohorts.invite(user,room,invite());var r=service.room(room);
         for(UUID id:agents.subList(0,2))arrive(id);
@@ -163,7 +174,8 @@ class StairsAgentCohortsTest {
         r.tick(late);
         assertThat(r.cohort.seat(agents.get(2)).failed()).isTrue();
         assertThat(r.cohort.seat(agents.get(2)).reason).isEqualTo("3분 안에 도착하지 못했어요 (지하철을 타고 있어요)");
-        assertThat(r.phase).isEqualTo("countdown");assertThat(r.cohortFailure).isNull();
+        assertThat(r.phase).isEqualTo("waiting");assertThat(r.cohortFailure).isNull();
+        r.start(user,late);assertThat(r.phase).isEqualTo("countdown");
         assertThat(cohorts.invitations(agents.get(2),1)).isEmpty();
         assertThatThrownBy(()->cohorts.join(principal(agents.get(2)),room,new StairsAgentCohorts.Join(1L,null))).isInstanceOf(RuntimeException.class);
         cohorts.settle();assertThat(cohorts.holds.holder(agents.get(2))).isNull();

@@ -22,7 +22,7 @@ final class StairsRelayMatch {
     final Map<UUID,Player> players=new LinkedHashMap<>();
     final int[] legEnds; // 구간 끝 층 (누적) · 3명: 21 · 42 · 63
     final Team[] teams={new Team(),new Team()};
-    UUID host; String phase="waiting"; long fillAt,startsAt,endsAt,finishedAt,firstDoneAt,lastTick; int seed,humansAtStart,rosterVersion,eventId,winner=-1;
+    UUID host; String phase="waiting"; long startsAt,endsAt,finishedAt,firstDoneAt,lastTick; int seed,humansAtStart,rosterVersion,eventId,winner=-1;
     /** 초대한 AI 주민이 경기방에 도착할 때까지 기다리는 시간 (4-1 사용자 결정: 3분). 못 오면 이유를 보이고 다른 주민을 고를 수 있다. */
     static final long INVITE_WAIT_MS=180_000;
     /** 초대한 AI 주민 한 자리: 오는 중(COMING) → 도착(방 안) / 못 옴(FAILED + 이유). withOwner: 초대한 사람과 대화(동행) 중이던 주민. */
@@ -88,7 +88,7 @@ final class StairsRelayMatch {
     /** team: 0 · 1 고르기 (자리가 없으면 다른 팀) · -1 이면 사람이 적은 팀 */
     synchronized void join(UUID id,String name,JsonNode look,int team,long now){
         require(phase.equals("waiting"),"이미 출발한 판에는 참가할 수 없어요");require(active().size()<capacity,"방이 가득 찼어요");
-        players.put(id,new Player(id,name,look,pickTeam(team),now));if(host==null)host=id;roster(now);
+        players.put(id,new Player(id,name,look,pickTeam(team),now));if(host==null)host=id;roster();
     }
     int pickTeam(int want){
         int a=team(0).size(),b=team(1).size();
@@ -99,15 +99,10 @@ final class StairsRelayMatch {
     /** 대기실에서 다른 팀으로 (자리가 있을 때만) */
     synchronized void switchTeam(UUID id,long now){
         Player p=member(id);require(phase.equals("waiting"),"출발한 뒤에는 팀을 바꿀 수 없어요");
-        int other=1-p.team;require(team(other).size()<size,"그 팀은 자리가 없어요");p.team=other;roster(now);
+        int other=1-p.team;require(team(other).size()<size,"그 팀은 자리가 없어요");p.team=other;roster();
     }
-    /** 사람 수가 바뀔 때: 2명이 되면 타이머 시작 · 다 차면 곧 출발 · 1명 이하면 멈춤 (오리배와 같음) */
-    void roster(long now){
-        rosterVersion++;if(!phase.equals("waiting"))return;int n=active().size();
-        if(n<2){fillAt=0;return;}
-        if(fillAt==0)fillAt=now+ROOM.path("fillSeconds").asLong()*1000;
-        if(n>=capacity)fillAt=Math.min(fillAt,now+ROOM.path("fullSeconds").asLong()*1000);
-    }
+    /** 참가자가 늘거나 줄어도 방장이 출발을 누를 때까지 대기한다. */
+    void roster(){rosterVersion++;}
     synchronized void start(UUID id,long now){require(id.equals(host),"방장만 출발시킬 수 있어요");require(phase.equals("waiting"),"이미 출발한 판이에요");begin(now);}
     /** 출발: 팀마다 들어온 순서대로 1구간 · 2구간 · 3구간 (남는 구간은 봇) */
     void begin(long now){
@@ -116,7 +111,7 @@ final class StairsRelayMatch {
         List<Player> list=active();if(list.isEmpty())return;
         for(int t=0;t<2;t++){List<Player> mates=new ArrayList<>(team(t));mates.sort(Comparator.comparingLong(p->p.joinedAt));for(int i=0;i<mates.size();i++)mates.get(i).leg=i;}
         humansAtStart=list.size();seed=random.nextInt(1_000_000);
-        phase="countdown";fillAt=0;startsAt=now+RULES.path("countdown").asLong()*1000;endsAt=startsAt+RULES.path("duration").asLong()*1000;lastTick=startsAt;eventId++;
+        phase="countdown";startsAt=now+RULES.path("countdown").asLong()*1000;endsAt=startsAt+RULES.path("duration").asLong()*1000;lastTick=startsAt;eventId++;
         for(Team tm:teams){tm.nextBotAt=startsAt+botDelay();}
     }
 
@@ -131,7 +126,7 @@ final class StairsRelayMatch {
             else if(cohort.seat(id)!=null && !cohort.seat(id).failed() || !phase.equals("waiting"))cohortFailure="공동 경기 참가자가 나갔어요";
         }
         if(id.equals(host))host=active().stream().map(q->q.id).findFirst().orElse(null);
-        roster(now);
+        roster();
         if(!phase.equals("waiting")&&!phase.equals("finished")&&players.values().stream().noneMatch(q->!q.left&&!q.bot))finish(now);
     }
 
@@ -166,7 +161,6 @@ final class StairsRelayMatch {
                     failSeat(x.agent,"3분 안에 도착하지 못했어요"+(x.note==null?"":" ("+x.note+")"));
             }
             for(Player p:List.copyOf(players.values()))if(!p.left&&p.socket==null&&now-p.detachedAt>ROOM.path("waitingLeaveSeconds").asLong()*1000)leave(p.id,now);
-            if(fillAt>0&&now>=fillAt&&cohortReady())begin(now);
             lastTick=now;return;
         }
         if(phase.equals("finished"))return;
@@ -213,7 +207,6 @@ final class StairsRelayMatch {
             r.put("cohort",c);
         }
         r.put("you",who);r.put("host",host);r.put("rosterVersion",rosterVersion);r.put("eventId",eventId);
-        r.put("fillIn",phase.equals("waiting")&&fillAt>0?Math.max(0,(fillAt-now)/1000.0):null);
         r.put("countdown",phase.equals("countdown")?Math.max(0,(startsAt-now)/1000.0):0);
         r.put("remaining",phase.equals("waiting")?RULES.path("duration").asDouble():Math.max(0,(endsAt-Math.max(startsAt,now))/1000.0));
         r.put("elapsed",phase.equals("playing")||phase.equals("finished")?Math.max(0,((phase.equals("finished")?finishedAt:now)-startsAt)/1000.0):0);

@@ -73,13 +73,13 @@ export class StairsRelayGame extends StairsGame {
   // ---------- 대기실 ----------
   paintLobby(force = false) {
     if (this.state !== 'lobby') return;
-    const room = this.snapshot, wait = room?.fillIn == null ? null : Math.ceil(room.fillIn);
+    const room = this.snapshot;
     const cohort = room?.cohort && [room.cohort.ready, (room.cohort.seats ?? []).map((x) => [x.playerId, x.state, x.reason, x.note, Math.ceil(x.remaining ?? 0)])];
-    const signature = JSON.stringify([room?.id, room?.players, room?.host, wait, cohort, this.status, this.error, this.rooms]);
+    const signature = JSON.stringify([room?.id, room?.players, room?.host, cohort, this.status, this.error, this.rooms]);
     if (!force && signature === this.signature) return; this.signature = signature;
     const t = i18n.t, panel = node('section', '', 'panel game-intro sr-lobby'); panel.setAttribute('aria-label', t('miniStairsRelayLobbyAria'));
     panel.append(node('h2', room?.name || t('miniTitle_stairsrelay')));
-    if (!room) this.paintMenu(panel); else this.paintRoom(panel, room, wait);
+    if (!room) this.paintMenu(panel); else this.paintRoom(panel, room);
     if (this.error) { const e = node('p', this.error, 'sr-error'); e.setAttribute('role', 'alert'); panel.append(e); }
     document.getElementById('miniOverlay').replaceChildren(panel);
   }
@@ -107,7 +107,7 @@ export class StairsRelayGame extends StairsGame {
     const again = node('button', t('miniStairsRelayRefresh'), 'btn'); again.onclick = () => void this.openLobby(); panel.append(again);
   }
   // 방 안: 팀마다 구간 자리 (빈 자리 = 봇) · 팀 바꾸기 · 방장은 지금 출발
-  paintRoom(panel, room, wait) {
+  paintRoom(panel, room) {
     const t = i18n.t, me = room.players.find((p) => p.id === room.you), legs = room.size === 2 ? [32, 31] : [21, 21, 21];
     const cols = node('div', '', 'sr-teams');
     [0, 1].forEach((team) => {
@@ -126,10 +126,9 @@ export class StairsRelayGame extends StairsGame {
     if (room.cohort) this.paintCohort(panel, room);
     else if (autoInviting) panel.append(node('p', t('miniStairsRelayCompanionCalling'), 'sr-note'));
     else if (room.host === room.you && room.size === 2 && room.players.filter(p=>!p.left).length === 1) this.paintResidents(panel, room, 3);
-    panel.append(node('p', wait != null ? t('miniStairsRelayStartIn', { seconds: wait }) : t('miniStairsRelayStartWhenOneMore'), 'sr-wait'));
     const row = node('div', '', 'btn-row');
     const swap = node('button', t('miniStairsRelaySwitchTeam'), 'btn'); swap.disabled = this.status !== 'online'; swap.onclick = () => { sfx.click(); this.client.switchTeam(); }; row.append(swap);
-    if (room.host === room.you) { const go = node('button', t('miniStairsRelayStartNow'), 'btn green'); go.disabled = this.status !== 'online' || room.cohort && !room.cohort.ready; go.onclick = () => { sfx.click(); this.client.start(); }; row.append(go); }
+    if (room.host === room.you) { const go = node('button', t('miniStairsRelayStartNow'), 'btn green'); go.disabled = this.status !== 'online' || Boolean(room.cohort && !room.cohort.ready); go.onclick = () => { sfx.click(); this.client.start(); }; row.append(go); }
     const leave = node('button', t('miniStairsRelayLeaveRoom'), 'btn'); leave.onclick = () => void this.openLobby(); row.append(leave);
     panel.append(row);
     if (room.players.filter((p) => !p.left).length < 2) panel.append(node('p', t('miniStairsRelayPracticeNote'), 'sr-note'));
@@ -181,7 +180,9 @@ export class StairsRelayGame extends StairsGame {
   }
   // 같은 섬의 AI 주민 (63빌딩에서 가까운 순): 바쁜 주민 · 조건이 안 맞는 주민은 이유와 함께 보이고 고를 수 없음
   paintResidents(panel, room, need = 3) {
-    const t = i18n.t, refresh = node('button', t(need < 3 ? 'miniStairsRelayReplaceResidents' : 'miniStairsRelayInviteResidents'), 'btn');
+    const t = i18n.t, hasFailed = room.cohort?.seats?.some((seat) => seat.state === 'FAILED');
+    const label = hasFailed ? 'miniStairsRelayReplaceResidents' : room.cohort ? 'miniStairsRelayAddResidents' : 'miniStairsRelayInviteResidents';
+    const refresh = node('button', t(label), 'btn');
     refresh.disabled = this.busy;
     refresh.onclick = () => this.enter(async () => {
       const epoch=this.epoch, id=room.id, residents=await this.client.residents();
@@ -191,11 +192,13 @@ export class StairsRelayGame extends StairsGame {
     panel.append(refresh);
     if(this.residentRoom!==room.id || !this.residents)return;
     const free=this.residents.filter((r)=>(r.state??'available')==='available');
-    panel.append(node('p', free.length < need ? t('miniStairsRelayResidentsNeeded') : t('miniStairsRelayChooseResidents', { count: need }), 'sr-note'));
+    panel.append(node('p', free.length === 0 ? t('miniStairsRelayResidentsNeeded') : t('miniStairsRelayChooseResidents', { count: need }), 'sr-note'));
     const field=node('fieldset', '', 'sr-residents');field.append(node('legend',t('miniStairsRelayResidentSelection')));
+    const picked=[...this.residentSelection].filter((id)=>free.some((r)=>r.playerId===id));
     for(const resident of this.residents){
       const state=resident.state??'available', label=node('label'), check=node('input');check.type='checkbox';
-      check.disabled=state!=='available';check.checked=!check.disabled && this.residentSelection.has(resident.playerId);
+      check.checked=state==='available' && this.residentSelection.has(resident.playerId);
+      check.disabled=state!=='available' || !check.checked && picked.length>=need;
       check.onchange=()=>{if(check.checked)this.residentSelection.add(resident.playerId);else this.residentSelection.delete(resident.playerId);this.residentRequest=null;this.paintLobby(true);};
       const parts=[resident.name];
       if(Number.isFinite(resident.distance))parts.push(t('miniStairsRelayResidentDistance',{meters:resident.distance}));
@@ -204,8 +207,7 @@ export class StairsRelayGame extends StairsGame {
       else if(state!=='available' && resident.reason)parts.push(resident.reason);
       label.append(check,document.createTextNode(parts.join(' · ')));field.append(label);
     }
-    const picked=[...this.residentSelection].filter((id)=>free.some((r)=>r.playerId===id));
-    const invite=node('button',t('miniStairsRelayInviteSelected',{count:need}),'btn green');invite.disabled=this.busy || picked.length!==need || this.status!=='online';
+    const invite=node('button',t('miniStairsRelayInviteSelected',{count:picked.length}),'btn green');invite.disabled=this.busy || picked.length===0 || picked.length>need || picked.length!==this.residentSelection.size || this.status!=='online';
     invite.onclick=()=>this.enter(async()=>{
       this.residentRequest??=crypto.randomUUID();
       await this.client.inviteResidents(picked,this.residentRequest);

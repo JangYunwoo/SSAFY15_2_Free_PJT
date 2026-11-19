@@ -8,7 +8,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const technicalLabel = /\b(?:AI|BOT|bots?|agents?)\b|(?<!로)봇|에이전트/i;
 
 /** 63빌딩 2:2 에 AI 주민 부르기 (4-1): 사용자 결정으로 이 문구만 "AI 주민"이라고 부른다 (친구 목록과 헷갈리지 않게). */
-const residentInvite = /^miniStairsRelay(?:InviteResidents|ReplaceResidents|Residents|ChooseResidents|ResidentSelection|InviteSelected)/;
+const residentInvite = /^miniStairsRelay(?:InviteResidents|AddResidents|ReplaceResidents|Residents|ChooseResidents|ResidentSelection|InviteSelected)/;
 const friendWord = /친구|friend/i;
 
 test('participant copy hides implementation names in both game languages', () => {
@@ -62,6 +62,10 @@ test('relay invitation renders residents for empty, selected, busy, waiting, fai
     assert.equal(panel.find(el => el.tag === 'button').text, catalog.miniStairsRelayInviteResidents);
     assert.doesNotMatch(panel.textContent, friendWord);
     const t = translator(catalog);
+    room.players.push({ id: 'guest', name: '손님', team: 1, connected: true });
+    panel = node('section'); view.paintRoom(panel, room);
+    assert.equal(panel.find(el => el.tag === 'button' && el.text === catalog.miniStairsRelayStartNow).disabled, false);
+    room.players.pop();
 
     view.residents = []; panel = node('section'); view.paintResidents(panel, room);
     assert.ok(panel.textContent.includes(catalog.miniStairsRelayResidentsNeeded));
@@ -76,12 +80,24 @@ test('relay invitation renders residents for empty, selected, busy, waiting, fai
     assert.ok(panel.textContent.includes(`${catalog.miniStairsRelayResidentBusy}: 다른 사람과 이야기하는 중이에요`), 'busy residents are shown with the reason');
     assert.ok(panel.find(el => el.tag === 'input' && el.disabled === true), 'a busy resident cannot be chosen');
     assert.equal(panel.find(el => el.className === 'btn green').disabled, false);
+    for (const ids of [['a'], ['a', 'b']]) {
+      view.residentSelection = new Set(ids); panel = node('section'); view.paintResidents(panel, room);
+      assert.equal(panel.find(el => el.className === 'btn green' && el.text === t('miniStairsRelayInviteSelected', { count: ids.length })).disabled, false);
+    }
     view.residentSelection = new Set(['a', 'b', 'd']); panel = node('section'); view.paintResidents(panel, room);
     assert.equal(panel.find(el => el.className === 'btn green').disabled, true, 'a busy pick does not count');
     view.residentSelection = new Set(['a', 'b', 'c']);
     view.status = 'off'; panel = node('section'); view.paintResidents(panel, room);
     assert.equal(panel.find(el => el.className === 'btn green').disabled, true);
     view.status = 'online';
+
+    view.residentSelection = new Set();
+    room.cohort = { ready: true, seats: [{ playerId: 'a', name: '세연', state: 'ARRIVED' }] };
+    room.phase = 'waiting'; panel = node('section'); view.paintRoom(panel, room);
+    assert.ok(panel.find(el => el.tag === 'button' && el.text === catalog.miniStairsRelayAddResidents));
+    view.residents = [{ playerId: 'b', name: '진우', state: 'available' }];
+    view.residentSelection = new Set(['b']); panel = node('section'); view.paintRoom(panel, room);
+    assert.equal(panel.find(el => el.className === 'btn green' && el.text === t('miniStairsRelayInviteSelected', { count: 1 })).disabled, false);
 
     for (const ready of [false, true]) {
       room.cohort = { ready, waitSeconds: 180, seats: [

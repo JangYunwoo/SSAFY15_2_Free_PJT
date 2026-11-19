@@ -43,7 +43,7 @@ test('client talks to /stairs and only sends step · start · team', () => {
 
 test('2대2 자동 초대는 동행 주민을 우선 같은 편으로 넣고, 부족한 자리는 자동 주자가 맡는다', () => {
   const residents = [{ playerId: 'near' }, { playerId: 'companion' }, { playerId: 'far' }];
-  assert.deepEqual(companionRelayInviteOrder(residents, 'companion'), ['near', 'companion', 'far']);
+  assert.deepEqual(companionRelayInviteOrder(residents, 'companion'), ['companion']);
   assert.equal(companionRelayInviteOrder(residents, 'missing'), null);
   assert.deepEqual(companionRelayInviteOrder([{ playerId: 'companion' }, { playerId: 'near' }], 'companion'), ['companion']);
   assert.deepEqual(companionRelayInviteOrder([{ playerId: 'companion' }], 'companion'), ['companion']);
