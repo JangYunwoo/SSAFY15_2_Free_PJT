@@ -95,7 +95,7 @@ final class StairsRelayMatch {
         if(players.containsKey(id) && !players.get(id).left)return;
         require(phase.equals("waiting"),"이미 출발한 방이에요");require(active().size()<capacity,"방이 가득 찼어요");
         Player p=new Player(id,name,null,pickTeam(-1),now);p.bot=true;p.agent=true;p.socket="scripted";
-        players.put(id,p);roster(now);
+        players.put(id,p);roster();
     }
     int pickTeam(int want){
         int a=team(0).size(),b=team(1).size();
