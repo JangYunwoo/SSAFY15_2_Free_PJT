@@ -95,9 +95,9 @@ export class AgentConversationClient {
    * 시연용 고정 동행은 말풍선과 대화 모델을 열지 않는다. 서버가 발표자·나현 계정을
    * 다시 확인하고, 성공한 경우에만 기존 동행 상태를 그대로 보관한다.
    */
-  async startScriptedFollow() {
+  async startScriptedFollow(targetId=null) {
     const token=++this.epoch,owner=this.account();
-    const result=await this.mutate(()=>this.call('POST','/agent-conversations/scripted-follow',{}));
+    const result=await this.mutate(()=>this.call('POST','/agent-conversations/scripted-follow',targetId?{targetId}:{}));
     if(token!==this.epoch || owner!==this.account()) return null;
     this.update({...result,lines:[],awaiting:[],pending:false,silent:true});
     return result;
@@ -138,6 +138,8 @@ export class AgentConversationClient {
   }
   // Once a target is selected, failures never fall through to public WebSocket chat.
   async say(text, publicSay) {
+    // 더블클릭 동행(quiet): 주민은 대답하지 않는다. 말은 그냥 섬 전체 채팅으로.
+    if (this.state?.quiet) { publicSay(text); return true; }
     if (this.state) return this.send(text);
     const token = this.epoch, owner = this.account();
     if (await this.address(text)) return true;

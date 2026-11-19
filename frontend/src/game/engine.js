@@ -1540,23 +1540,26 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     openChat();
     await agentConversation.open(targetId, name);
   }
-  async function startScriptedFollow(targetId) {
+  // 더블클릭 동행: 아무 주민이나 말 없이 따라온다. 같은 주민을 다시 더블클릭하면 그 자리에 멈추고 원래 하던 일로 돌아간다.
+  const companionName = (name) => `${name || '주민'} 님`;
+  async function startScriptedFollow(targetId, name = null) {
     const current=agentConversation.state;
     if(current?.silent && current.playerId===targetId) {
-      await agentConversation.close();
-      toast('나현과 동행을 마쳤어요.');
+      if(current.quiet) await agentConversation.dismiss(); else await agentConversation.close();
+      toast(`${companionName(current.name)}과 동행을 마쳤어요.`);
       return;
     }
     keys.clear(); stick=null; stopFollow();
     if(seaFishing.active) seaFishing.cancelInput();
-    await agentConversation.startScriptedFollow();
-    toast('나현이 함께 갈게요.');
+    const started=await agentConversation.startScriptedFollow(targetId);
+    if(started) toast(`${companionName(started.name || name)}이 함께 갈게요.`);
   }
   function bringScriptedCompanionIntoCar() {
     if(!agentConversation.state?.silent) return;
+    const name=agentConversation.state.name;
     // Island transport state reaches the server on the next socket pose; wait one short turn before validating its seat.
     setTimeout(()=>void agentConversation.startScriptedRide().then(result=>{
-      if(result) toast('나현이 차에 타고 있어요.');
+      if(result) toast(`${companionName(name)}이 차에 타고 있어요.`);
     }).catch(()=>{}),350);
   }
   const nearbyAgents = async () => (await call('GET','/agent-conversations/nearby')).items;
@@ -1579,11 +1582,12 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       const targetId=pickNearest(points,e.clientX,e.clientY);
       if(targetId) {
         const target=candidates.find(c=>c.playerId===targetId);
-        // 나현은 발표자 계정에서만 대화 대신 고정 시나리오 동행을 시작한다. 권한 밖 사용자는 기존 대화로 자연스럽게 돌아간다.
-        if(target?.name==='나현') {
-          try { await startScriptedFollow(targetId); }
-          catch(error) { if(error?.code==='SCRIPTED_COMPANION_FORBIDDEN') await openAgentConversation(targetId,target.name); else throw error; }
-        } else await openAgentConversation(targetId,target?.name ?? null);
+        // 더블클릭 = 말 없는 동행 (모든 유저 · 모든 주민). 서버에서 동행이 꺼져 있으면 예전 AI 대화로 돌아간다.
+        try { await startScriptedFollow(targetId,target?.name ?? null); }
+        catch(error) {
+          if(['SCRIPTED_COMPANION_FORBIDDEN','FOLLOW_DISABLED'].includes(error?.code)) await openAgentConversation(targetId,target?.name ?? null);
+          else throw error;
+        }
       }
     } catch(error) { toast(error.message); }
   }

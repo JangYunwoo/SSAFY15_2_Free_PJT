@@ -53,16 +53,18 @@ test('every double-click on a resident opens the chat, even after it was closed 
   const engine=readFileSync(new URL('../src/game/engine.js',import.meta.url),'utf8');
   const fn=engine.slice(engine.indexOf('async function openAgentConversation'),engine.indexOf('const nearbyAgents'));
   assert.match(fn,/openChat\(\);\s*\n\s*await agentConversation\.open\(targetId, name\)/);
-  assert.match(engine,/if\(target\?\.name==='나현'\)/);
-  assert.match(engine,/await openAgentConversation\(targetId,target\?\.name \?\? null\)/);
+  // 더블클릭은 이제 말 없는 동행이 먼저. 서버에서 동행이 꺼져 있으면(FOLLOW_DISABLED · 권한 없음) 예전 AI 대화로.
+  assert.match(engine,/await startScriptedFollow\(targetId,target\?\.name \?\? null\)/);
+  assert.match(engine,/\['SCRIPTED_COMPANION_FORBIDDEN','FOLLOW_DISABLED'\]\.includes\(error\?\.code\)\) await openAgentConversation\(targetId,target\?\.name \?\? null\)/);
   // X only folds the window: it never closes the conversation, so the resident keeps following.
   assert.match(engine,/closeChat\(\) \{ ui\.set\(\{ chatOpen: false \}\); canvas\.focus\(\{ preventScroll: true \}\); \}/);
 });
 
-test('Nahyun starts the silent scripted follow for the presenter instead of opening AI chat',()=>{
+test('double-click starts the silent follow with the clicked resident instead of opening AI chat',()=>{
   const engine=readFileSync(new URL('../src/game/engine.js',import.meta.url),'utf8');
   const client=readFileSync(new URL('../src/game/agentConversation.js',import.meta.url),'utf8');
-  assert.match(engine,/await agentConversation\.startScriptedFollow\(\)/);
+  assert.match(engine,/await agentConversation\.startScriptedFollow\(targetId\)/);
+  assert.match(client,/targetId\?\{targetId\}:\{\}/);
   assert.match(engine,/!state\.silent\) openChat\(\)/);
   assert.match(client,/POST','\/agent-conversations\/scripted-follow'/);
   assert.match(client,/silent:true/);
@@ -87,4 +89,16 @@ test('silent scripted companion can join the 63-building and arcade racing rooms
   assert.match(client,/scripted-stairs/);assert.match(client,/scripted-race/);
   assert.match(stairs,/ctx\.scriptedStairs\?\.\(\)\.catch/);
   assert.match(racing,/opts\.scriptedRace\?\.\(\)\.catch/);
+});
+
+test('quiet follow: the resident never answers, chat stays public and the placeholder is the island one',async()=>{
+  const client=readFileSync(new URL('../src/game/agentConversation.js',import.meta.url),'utf8');
+  const chat=readFileSync(new URL('../src/components/ChatBox.jsx',import.meta.url),'utf8');
+  assert.match(client,/if \(this\.state\?\.quiet\) \{ publicSay\(text\); return true; \}/);
+  assert.match(chat,/s\.agentConversation\?\.quiet \? null : s\.agentConversation/);
+});
+
+test('quiet follow: double-clicking the same resident again lets it stop where it stands',()=>{
+  const engine=readFileSync(new URL('../src/game/engine.js',import.meta.url),'utf8');
+  assert.match(engine,/if\(current\.quiet\) await agentConversation\.dismiss\(\); else await agentConversation\.close\(\);/);
 });

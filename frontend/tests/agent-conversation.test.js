@@ -427,3 +427,9 @@ test('calling a busy resident by name says so in the chat in its own name, and t
   await assert.rejects(denied);assert.equal(f.notices.length,2,'other refusals stay a toast only');
 });
 
+
+test('quiet follow: chat goes to the public island chat and never to the resident',async()=>{
+  const f=fixture();f.client.update({sessionId:'s',playerId:'a',name:'연우',silent:true,quiet:true,lines:[]});
+  const said=[];assert.equal(await f.client.say('연우야 안녕',text=>said.push(text)),true);
+  assert.deepEqual(said,['연우야 안녕']);assert.equal(f.requests.length,0);
+});

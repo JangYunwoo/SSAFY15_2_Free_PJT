@@ -31,6 +31,7 @@ class AgentInteractionsApiTest {
     @Autowired AgentChatTurns chatTurns;
     @Autowired AgentSociety society;
     @Autowired AgentAcquaintance acquaintance;
+    @Autowired AgentConversation conversations;
     @MockitoBean Island island;
     @MockitoBean AgentRoster roster;
     @MockitoBean NpcThinkBridge brain;
@@ -772,5 +773,48 @@ class AgentInteractionsApiTest {
             assertThat(post(owner==0?v:u,"/api/v1/agent-conversations/interactions/"+id+"/cancel",Map.of()).status()).isEqualTo(403);
             assertThat(get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1").body()).containsEntry("state","PROPOSED");
         }finally{pool.shutdownNow();}
+    }
+
+    // 더블클릭 동행 (2026-11-19 핫픽스): 모든 유저 · 아무 주민 · 말 없이 따라옴 · 인사 · 주민 1명당 유저 1명 · 동시 상한
+    @Test void anyUserDoubleClickStartsAQuietFollowWithAGreeting(){
+        User u=create(false),a=create(true);ready(u,a);
+        var r=post(u,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",a.id()));
+        assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
+        assertThat(r.body()).containsEntry("silent",true).containsEntry("quiet",true).containsEntry("playerId",a.id().toString());
+        assertThat(r.body().get("interaction")).isNotNull();
+        verify(island,atLeastOnce()).conversationSay(any(),argThat(x->x!=null && x.playerId().equals(a.id())),any(),eq(true),argThat(AgentConversation.FOLLOW_GREETINGS::contains),isNull());
+        // 이름 부르기는 아무 일도 없다 (섬 채팅으로 그냥 나감)
+        var called=post(u,"/api/v1/agent-conversations/address",Map.of("text","동행"+a.login().substring(2,6)+"아 안녕"));
+        assertThat(called.status()).isEqualTo(200);assertThat(called.body()).containsEntry("handled",false);
+        // 같은 동행에서 차 · 집 요청도 시연 계정이 아니어도 된다 (권한 거절 403 이 아님)
+        assertThat(post(u,"/api/v1/agent-conversations/scripted-ride",Map.of()).status()).isNotEqualTo(403);
+    }
+    @Test void aFollowedResidentIsNotTakenByAnotherUserAndTheIslandCapHolds(){
+        User u=create(false),v=create(false),a=create(true),b=create(true);
+        live.set(List.of(resident(u,0,0),resident(v,1,0),resident(a,2,0),resident(b,3,0)));
+        for(User agent:List.of(a,b)){
+            assertThat(post(agent,"/api/v1/agent/lease",Map.of("holder","interaction-test","ttlSeconds",600)).status()).isEqualTo(200);
+            assertThat(post(agent,"/api/v1/agent/heartbeat",Map.of("activity","explore","state","free","place","world","fencingToken",1)).status()).isEqualTo(200);
+        }
+        assertThat(post(u,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",a.id())).status()).isEqualTo(200);
+        var taken=post(v,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",a.id()));
+        assertThat(taken.status()).isEqualTo(409);assertThat(taken.body().toString()).contains("AGENT_TAKEN");
+        int before=conversations.followMaxActive;
+        try{
+            conversations.followMaxActive=1;
+            var full=post(v,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",b.id()));
+            assertThat(full.status()).isEqualTo(429);assertThat(full.body().toString()).contains("FOLLOW_BUSY");
+            // 이미 동행 중인 유저가 다른 주민으로 바꾸는 건 상한에 걸리지 않는다
+            assertThat(post(u,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",b.id())).status()).isEqualTo(200);
+        }finally{conversations.followMaxActive=before;}
+    }
+    @Test void turningTheFollowSwitchOffRestoresThePresenterOnlyRule(){
+        User u=create(false),a=create(true);ready(u,a);
+        boolean before=conversations.followEnabled;
+        try{
+            conversations.followEnabled=false;
+            var r=post(u,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",a.id()));
+            assertThat(r.status()).isEqualTo(403);assertThat(r.body().toString()).contains("SCRIPTED_COMPANION_FORBIDDEN");
+        }finally{conversations.followEnabled=before;}
     }
 }
