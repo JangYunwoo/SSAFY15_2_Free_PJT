@@ -3,7 +3,8 @@
 # main blue/green 로그를 EC2 journald 에 남기고(컨테이너를 지워도 유지), 매일 txt 로 7일 보관하도록 설치한다.
 #   1. journald 설정 → /etc/systemd/journald.conf.d/seoulisland.conf
 #   2. seoulisland-logs-archive.sh + systemd 타이머 (매일 00:10 KST)
-#   3. /usr/local/bin/seoulisland-activate.sh 의 새 색 docker run 에 journald 로깅 한 줄 (원본은 .bak-<시각>)
+#   3. 에러 알림 seoulisland-error-alert (ERROR 로그 → Mattermost, 웹훅 URL 은 /etc/seoulisland/alert.env 에 손으로)
+#   4. /usr/local/bin/seoulisland-activate.sh 의 새 색 docker run 에 journald 로깅 한 줄 (원본은 .bak-<시각>)
 # 이미 떠 있는 컨테이너는 그대로다. 다음 배포나 seoulisland-activate.sh "$(cat /srv/releases/CURRENT)" 부터 적용된다.
 # 설명: docs/ops/backend-logs.md
 set -euo pipefail
@@ -16,17 +17,27 @@ SYSTEMCTL="${SYSTEMCTL:-systemctl}"
 export LOG_LINE='  --log-driver journald --log-opt tag="{{.Name}}/$TAG/{{.ID}}" --log-opt mode=non-blocking --log-opt max-buffer-size=25m \'
 export RUN_LINE='^docker run -d --name "\$NEW_NAME"'
 
-echo "== 1/3 journald 설정"
+echo "== 1/4 journald 설정"
 install -D -m 644 "$SRC/seoulisland-journald.conf" "$ETC/systemd/journald.conf.d/seoulisland.conf"
 "$SYSTEMCTL" restart systemd-journald
 
-echo "== 2/3 매일 txt (seoulisland-logs-archive)"
+echo "== 2/4 매일 txt (seoulisland-logs-archive)"
 install -m 755 "$SRC/seoulisland-logs-archive.sh" "$BIN/seoulisland-logs-archive.sh"
 install -m 644 "$SRC/seoulisland-logs-archive.service" "$SRC/seoulisland-logs-archive.timer" "$ETC/systemd/system/"
 "$SYSTEMCTL" daemon-reload
 "$SYSTEMCTL" enable --now seoulisland-logs-archive.timer
 
-echo "== 3/3 활성화 스크립트 ($ACTIVATE)"
+echo "== 3/4 에러 알림 (seoulisland-error-alert → Mattermost)"
+command -v jq >/dev/null && command -v curl >/dev/null || { echo "jq · curl 이 필요하다: sudo apt-get install -y jq curl" >&2; exit 1; }
+install -m 755 "$SRC/seoulisland-error-alert.sh" "$BIN/seoulisland-error-alert.sh"
+install -m 644 "$SRC/seoulisland-error-alert.service" "$ETC/systemd/system/"
+install -d -m 700 "$ETC/seoulisland"
+"$SYSTEMCTL" daemon-reload
+"$SYSTEMCTL" enable seoulisland-error-alert.service
+"$SYSTEMCTL" restart seoulisland-error-alert.service   # 스크립트 · URL 이 바뀌었으면 다시 읽게
+[ -f "$ETC/seoulisland/alert.env" ] || echo "※ 웹훅 URL 이 없어 알림은 아직 안 간다. docs/ops/backend-logs.md \"에러 알림\" 대로 $ETC/seoulisland/alert.env 를 만든다"
+
+echo "== 4/4 활성화 스크립트 ($ACTIVATE)"
 if grep -q -- '--log-driver journald' "$ACTIVATE"; then
   echo "이미 적용됨"
 else

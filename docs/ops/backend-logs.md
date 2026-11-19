@@ -12,6 +12,7 @@
 | 로그 이름표 | `<컨테이너 이름>/<릴리스 TAG>/<컨테이너 ID 12자>` 예: `seoulisland-backend-green/20261119-130508-a8a453a05/3f2a9c1d0b7e` |
 | 자격 증명 | 없음. AWS 계정 · 키가 필요 없다 |
 | 설정 위치 | `/usr/local/bin/seoulisland-activate.sh` 의 새 색 `docker run` 다음 줄 (견본 `deploy/activate-drain.sh.sample`) |
+| 에러 알림 | ERROR 로그 → Mattermost 채널 (`seoulisland-error-alert.service`, 1분 묶음 · 같은 에러 10분에 한 번). 아래 "에러 알림" |
 | 설치 | `sudo bash deploy/roles/ec2/install-backend-logs.sh` (여러 번 돌려도 같다) |
 
 AWS CloudWatch 로 보내는 방법(`awslogs` 드라이버)은 EC2 에 IAM Role 을 붙일 AWS 계정 권한이 있어야 한다.
@@ -66,7 +67,9 @@ sudo bash deploy/roles/ec2/install-backend-logs.sh
    디스크 보관 · 7일 · 최대 20G · 속도 제한 완화(컨테이너 로그는 모두 `docker.service` 한 묶음으로 세므로 기본 30초 10000줄은 모자랄 수 있다).
    **이 EC2 의 시스템 로그 전체가 7일 보관이 된다** (sshd · sudo 기록 포함).
 2. `seoulisland-logs-archive.sh` → `/usr/local/bin/`, `.service` · `.timer` → `/etc/systemd/system/`, 타이머 켜기.
-3. `/usr/local/bin/seoulisland-activate.sh` 의 `docker run -d --name "$NEW_NAME"` 바로 다음에 한 줄을 넣는다.
+3. 에러 알림: `seoulisland-error-alert.sh` → `/usr/local/bin/`, `.service` → `/etc/systemd/system/`, 켜고 다시 시작.
+   웹훅 URL 파일(`/etc/seoulisland/alert.env`)은 만들지 않는다 — 아래 "에러 알림" 대로 손으로.
+4. `/usr/local/bin/seoulisland-activate.sh` 의 `docker run -d --name "$NEW_NAME"` 바로 다음에 한 줄을 넣는다.
    원본은 `seoulisland-activate.sh.bak-<시각>` 로 남기고, 새 파일로 바꿔 끼운다(돌고 있는 배포는 옛 파일을 끝까지 읽음).
    그 줄을 하나로 찾지 못하면 아무것도 바꾸지 않고 멈춘다 → 손으로 넣는다:
 
@@ -106,6 +109,54 @@ txt 만 끄려면 `sudo systemctl disable --now seoulisland-logs-archive.timer`.
 - 빠진 날 다시 받기 (journald 에 남아 있는 7일 안): `sudo seoulisland-logs-archive.sh 2026-11-18`
 - 실패하면 반쯤 쓴 파일은 지우고 전에 쓴 txt 는 그대로 둔다. 원인: `sudo journalctl -u seoulisland-logs-archive`
 - 다음 실행 시각: `systemctl list-timers seoulisland-logs-archive.timer` · 디스크: `sudo du -sh /var/log/seoulisland/backend /var/log/journal`
+
+## 에러 알림 (Mattermost)
+
+`seoulisland-error-alert.service` 가 늘 켜져 있으면서 blue · green 로그를 `journalctl -f` 로 따라 읽고,
+`log.level` 이 `ERROR` 인 줄(과 JSON 이 아닌 `OutOfMemoryError` · `Exception in thread` 같은 JVM 출력)을 Mattermost 채널로 보낸다.
+백엔드 코드 · 배포와 따로 돌아서, 이 서비스가 멈춰도 게임 서버에는 영향이 없다.
+
+| 항목 | 값 |
+|---|---|
+| 묶음 | 첫 에러부터 1분(`ALERT_WINDOW_SEC`) 동안 난 에러를 한 메시지로 |
+| 반복 억제 | 같은 에러(색 + 로거 + 예외 종류)는 10분(`ALERT_REPEAT_SEC`)에 한 번만 자세히. 그 사이엔 다음 알림에 건수만 |
+| 메시지 | 건수 · 색 · 시각(KST) · 에러 종류별 로거 · 예외 · 메시지 · 스택 앞 12줄 (종류 최대 5개, `ALERT_MAX_ITEMS`) + 확인 명령 |
+| 실행 | 임시 사용자(`DynamicUser`) + `systemd-journal` 그룹. 0번 코어는 쓰지 않는다 |
+| 웹훅 URL | `/etc/seoulisland/alert.env` 의 `MATTERMOST_WEBHOOK_URL` (root 만 읽음). **저장소 · 문서 · 채팅에 붙여 넣지 않는다** |
+| 못 하는 것 | 이 서비스가 꺼져 있던 동안 난 에러는 알리지 않는다 (로그는 journald 에 그대로 있다) |
+
+### 웹훅 만들기 (한 번)
+
+1. Mattermost 에서 알림 받을 채널을 정한다.
+2. 왼쪽 위 메뉴 → **통합(Integrations)** → **Incoming Webhooks** → **Add Incoming Webhook** → 채널 고르고 저장 → URL 복사.
+   메뉴가 없으면 그 팀에서 웹훅이 꺼져 있다 — 팀 관리자에게 켜 달라고 한다.
+3. EC2 에 저장하고 서비스를 다시 시작한다:
+
+   ```bash
+   sudo install -d -m 700 /etc/seoulisland
+   sudo sh -c 'umask 077; echo "MATTERMOST_WEBHOOK_URL=https://<웹훅 URL>" > /etc/seoulisland/alert.env'
+   sudo systemctl restart seoulisland-error-alert
+   ```
+
+4. 시험 알림: 에러 한 줄을 찍는 일회용 컨테이너로 확인한다 (이름이 감시 대상이 아니므로 잠깐 대상에 넣어 돌린다):
+
+   ```bash
+   sudo systemctl stop seoulisland-error-alert
+   sudo bash -c 'set -a; . /etc/seoulisland/alert.env; ALERT_CONTAINERS=seoulisland-alerttest ALERT_WINDOW_SEC=3 timeout 15 /usr/local/bin/seoulisland-error-alert.sh' &
+   sleep 3; sudo docker run --rm --name seoulisland-alerttest --log-driver journald eclipse-temurin:21-jre-jammy \
+     echo '{"log":{"level":"ERROR","logger":"alert.test"},"message":"Mattermost 알림 시험"}'
+   wait; sudo systemctl start seoulisland-error-alert
+   ```
+
+### 확인 · 끄기
+
+| 목적 | 명령 |
+|---|---|
+| 상태 · 최근 기록 | `systemctl status seoulisland-error-alert` · `sudo journalctl -u seoulisland-error-alert -n 20` |
+| 보내기 실패 | 위 기록에 `Mattermost 알림 보내기 실패` (URL · 네트워크 확인) |
+| 묶음 · 반복 시간 바꾸기 | `/etc/seoulisland/alert.env` 에 `ALERT_WINDOW_SEC=120` · `ALERT_REPEAT_SEC=1800` 를 더하고 다시 시작 |
+| 잠깐 끄기 · 다시 켜기 | `sudo systemctl stop seoulisland-error-alert` · `sudo systemctl start seoulisland-error-alert` |
+| 아예 끄기 | `sudo systemctl disable --now seoulisland-error-alert` |
 
 ## CloudWatch 로 바꾸려면 (AWS 계정 권한이 생기면)
 
