@@ -88,7 +88,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     /** 소켓이 끊겨도 이만큼은 자리에 남긴다. 그 안에 다시 붙으면 같은 번호 · 알림 없음 */
     private long graceMs = 20_000;
     /** 탭을 숨긴 채(자리 비움) 이만큼 지나면 조용히 정리 */
-    private long awayCleanupMs = 10 * 60_000;
+    private long awayCleanupMs = 0; // 0 = 자리 비움이어도 내보내지 않음 (섬이 꽉 차면 그때 가장 오래 비운 주민부터)
     /** 이 프로세스(섬)만의 무작위 번호 → welcome.boot. 화면이 다시 붙었을 때 서버가 바뀌었는지 안다 (14번 T3: 동승 중단 안내 문구) */
     private final String boot = Long.toString(java.util.concurrent.ThreadLocalRandom.current().nextLong() & Long.MAX_VALUE, 36);
 
@@ -396,7 +396,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     /** 접속 안정 값 (S1). 비밀이 비어 있으면 이 프로세스만의 무작위 값 — 배포 전환 뒤엔 회원 번호가 바뀐다 (경고) */
     @Autowired
     void timing(@Value("${app.island.timeout:45s}") Duration timeout, @Value("${app.island.ping-interval:15s}") Duration ping,
-            @Value("${app.island.leave-grace:20s}") Duration grace, @Value("${app.island.away-cleanup:10m}") Duration awayCleanup,
+            @Value("${app.island.leave-grace:20s}") Duration grace, @Value("${app.island.away-cleanup:0s}") Duration awayCleanup,
             @Value("${app.island.resume-secret:}") String secret) {
         this.timeoutMs = timeout.toMillis();
         this.pingMs = ping.toMillis();
@@ -849,6 +849,9 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         if (r.member == null && (id == null || same != null)) {
             id = ids.newGuest(); // 표가 없음 · 만료 · 복제한 탭이 같은 표를 들고 옴 → 새 손님 번호
             same = null;
+        }
+        if (joinedCount() >= maxPlayers) {
+            evictLongestAway(same); // 꽉 찼으면 자리 비움 중인 주민부터 내보내 자리를 만든다
         }
         if (joinedCount() >= maxPlayers) {
             kick(r, "full", "동글서울이 꽉 찼어요 (최대 " + maxPlayers + "명). 잠시 후 다시 들어와 주세요");
@@ -2245,6 +2248,7 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
         if (!"world".equals(r.place)) return;
         String phase = text(m, "phase");
         if (!Set.of("off", "ready", "charge", "fly", "wait", "bite", "reel", "claim", "retrieve", "caught").contains(phase)) return;
+        r.fishingPhase = phase; r.fishingAt = moveClock.millis();
         Map<String, Object> msg = new LinkedHashMap<>();
         msg.put("t", "fishing");
         msg.put("id", r.id);
@@ -2351,8 +2355,8 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     private Map<String,Object> authoritativeLook(Resident resident,JsonNode claimed) {
         if(resident.member!=null && customizations!=null) {
             try {
-                Object value=customizations.viewForPlayer(resident.member.playerId()).get("look");
-                if(value instanceof JsonNode node) return guestLook(node);
+                JsonNode node=customizations.islandLook(resident.member.playerId());
+                if(node!=null) return guestLook(node);
             } catch(RuntimeException error) {
                 log.warn("member look reload failed for {}",resident.member.playerId(),error);
             }
@@ -2758,17 +2762,35 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
                 }
                 continue;
             }
-            if (r.joined && r.away && now - r.awaySince > awayCleanupMs) {
-                r.endReason = "TIMEOUT";
-                net.serverClosed("away");
-                send(r, Map.of("t", "bye", "reason", "away", "message", "자리를 오래 비워서 섬에서 잠깐 나왔어요"));
-                leave(r, true, new CloseStatus(4000, "away"));
+            if (awayCleanupMs > 0 && r.joined && r.away && now - r.awaySince > awayCleanupMs) {
+                sendAway(r);
                 continue;
             }
             if (now - r.lastPing >= pingMs) {
                 r.lastPing = now;
                 r.outbox.ping();
             }
+        }
+    }
+
+    /** 자리 비움 정리: 조용히 내보냄 (화면은 탭이 다시 보일 때 다시 붙는다 · net.js sleeping) */
+    private void sendAway(Resident r) {
+        r.endReason = "TIMEOUT";
+        net.serverClosed("away");
+        send(r, Map.of("t", "bye", "reason", "away", "message", "자리를 오래 비워서 섬에서 잠깐 나왔어요"));
+        leave(r, true, new CloseStatus(4000, "away"));
+    }
+
+    /** 섬이 꽉 찼을 때: 자리 비움(💤) 중인 주민 가운데 가장 오래 비운 한 명을 내보낸다. keep = 들어오는 사람의 다른 창 (따로 처리) */
+    private void evictLongestAway(Resident keep) {
+        Resident oldest = null;
+        for (Resident o : residents.values()) {
+            if (o != keep && o.joined && o.away && !o.detached() && (oldest == null || o.awaySince < oldest.awaySince)) {
+                oldest = o;
+            }
+        }
+        if (oldest != null) {
+            sendAway(oldest);
         }
     }
 
@@ -2893,6 +2915,20 @@ public class Island implements IslandPositions, com.ssafy.seoulisland.identity.P
     public synchronized List<ConversationResident> conversationResidents() {
         return residents.values().stream().filter(r -> r.joined && r.member != null && !r.detached())
                 .map(r -> new ConversationResident(r.member.playerId(),r.id,r.name,r.place,r.x,r.z,r.session.getId())).toList();
+    }
+
+    /** Fishing keeps re-announcing its phase every 2 s; a phase older than this is treated as stopped. */
+    static final long FISHING_FRESH_MS = 6_000;
+    /** Is this player fishing right now (a fresh, non-"off" phase)? An AI companion beside them then fishes too. */
+    public synchronized boolean fishing(UUID player) {
+        long now = moveClock.millis();
+        for (Resident r : residents.values())
+            if (r.joined && !r.detached() && r.member != null && player.equals(r.member.playerId()))
+                return fishingNow(r.fishingPhase, r.fishingAt, now);
+        return false;
+    }
+    static boolean fishingNow(String phase, long at, long now) {
+        return phase != null && !"off".equals(phase) && now - at <= FISHING_FRESH_MS;
     }
 
     /** When this player went away (tab hidden, 💤), or 0 when present. Conversation safety net only. */

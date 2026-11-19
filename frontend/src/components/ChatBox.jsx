@@ -18,9 +18,9 @@ const emoteLabel = (t, { id, label }) => { const key = `chatEmote_${id}`; const 
 export default function ChatBox({ engine }) {
   useAgentConversationLifecycle(engine);
   const chat = useUi((s) => s.chat);
-  const agentConversation = useUi((s) => s.agentConversation);
-  // AI 와 대화 중: 누구와 말하는지는 입력창 "○○에게 할 말"로만, 답을 기다리는 동안은 채팅 줄 끝에 "입력 중…"
-  const typing = !!agentConversation?.sessionId && (agentConversation.awaiting?.length ?? 0) > 0;
+  // 더블클릭 동행(quiet)은 대화가 아니다: 입력창은 "섬 주민 모두에게 말하기" 그대로, 말은 섬 채팅으로
+  const agentConversation = useUi((s) => (s.agentConversation?.quiet ? null : s.agentConversation));
+  // AI 와 대화 중: 누구와 말하는지는 입력창 "○○에게 할 말"로만. 답을 기다리는 표시("입력 중…")는 띄우지 않는다 (상태는 agentConversation.awaiting 에 그대로)
   const { t } = useI18n();
   const open = useUi((s) => s.chatOpen);
   const hidden = useUi((s) => s.chatHidden);
@@ -62,7 +62,7 @@ export default function ChatBox({ engine }) {
   useLayoutEffect(() => {
     const el = logRef.current;
     if (el && (stick.current || !open)) el.scrollTop = el.scrollHeight;
-  }, [chat, open, typing]);
+  }, [chat, open]);
 
   if ((status !== 'online' || busy) && !open) return null;
   if (hidden) return <div id="chatBox" className="hidden"><button type="button" className="pill btn-pill" onClick={() => engine.openChat()}>{t('chatShow')} <small>Enter</small></button></div>;
@@ -82,7 +82,7 @@ export default function ChatBox({ engine }) {
       });return;
     }
     setSending(true);
-    try { if (await engine.say(submitted) !== false) {setText(current => current === submitted ? '' : current); if(!ui.get().agentConversation) engine.closeChat();} }
+    try { if (await engine.say(submitted) !== false) {setText(current => current === submitted ? '' : current); if(!ui.get().agentConversation || ui.get().agentConversation.quiet) engine.closeChat();} }
     finally {setSending(false);}
   };
   // 빈 입력창에서 포커스가 나가면 닫는다. 채팅창 안 버튼(신고 · 보내기)으로 옮기거나 신고 창이 열릴 때는 그대로 둔다
@@ -138,8 +138,8 @@ export default function ChatBox({ engine }) {
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5 L15 15 M15 5 L5 15" /></svg>
         </button>
       </div>}
-      {open && lines.length === 0 && !typing && <p className="chat-history-empty">{t('chatEmpty')}</p>}
-      {(lines.length > 0 || typing) && (
+      {open && lines.length === 0 && <p className="chat-history-empty">{t('chatEmpty')}</p>}
+      {lines.length > 0 && (
         <ul className={`chat-log${!open && preview.fading ? ' chat-fading' : ''}`} ref={logRef} aria-live="polite" aria-label={t('chatLogLabel')} tabIndex={open ? 0 : -1} onScroll={(e) => { if (open) stick.current = nearBottom(e.currentTarget); }}>
           {lines.map((c) => {
             // 남의 줄: 오른쪽 클릭 · 길게 누르기 → 🚨 신고. 열린 창에서는 [신고] 버튼도 (닫힌 HUD 에는 없음)
@@ -157,7 +157,6 @@ export default function ChatBox({ engine }) {
               </li>
             );
           })}
-          {typing && <li key="agent-typing" className="chat-typing" aria-live="polite"><span className="chat-say"><b>{agentConversation.name}</b>{t('chatTyping')}</span></li>}
         </ul>
       )}
       {open ? (

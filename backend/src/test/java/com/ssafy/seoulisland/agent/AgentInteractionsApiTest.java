@@ -19,6 +19,8 @@ import com.ssafy.seoulisland.support.*;
 
 @SpringBootTest(webEnvironment=SpringBootTest.WebEnvironment.RANDOM_PORT,properties={"app.agents.conversation.interactions-enabled=true","app.agents.conversation.reply-delay-min-ms=0","app.agents.conversation.reply-delay-max-ms=0"})
 @ActiveProfiles("test")
+// 시연 템플릿 대화(AgentDemoDialogue, 기본 켜짐)는 대화를 열자마자 follow 로 바꾼다 — 이 테스트는 기본 동작(conversation)을 검증한다
+@org.springframework.test.context.TestPropertySource(properties="app.agents.demo-dialogue.enabled=false")
 @ContextConfiguration(initializers={PostgresInitializer.class,S3MockInitializer.class})
 class AgentInteractionsApiTest {
     @Value("${local.server.port}") int port;
@@ -29,6 +31,7 @@ class AgentInteractionsApiTest {
     @Autowired AgentChatTurns chatTurns;
     @Autowired AgentSociety society;
     @Autowired AgentAcquaintance acquaintance;
+    @Autowired AgentConversation conversations;
     @MockitoBean Island island;
     @MockitoBean AgentRoster roster;
     @MockitoBean NpcThinkBridge brain;
@@ -75,7 +78,44 @@ class AgentInteractionsApiTest {
         assertThat(opened.child("interaction")).containsEntry("mode","conversation").containsEntry("state","PROPOSED");
         return UUID.fromString(opened.child("interaction").get("id").toString());
     }
+    /** 대화 열기 (시연 대사 모드면 바로 따라가기, 아니면 대화 멈춤으로 시작). */
+    UUID call(User u,User a){
+        var opened=post(u,"/api/v1/agent-conversations/session",Map.of("targetId",a.id()));
+        assertThat(opened.status()).as(opened.body().toString()).isEqualTo(200);
+        return UUID.fromString(opened.child("interaction").get("id").toString());
+    }
     String session(User u){return jdbc.queryForObject("SELECT interaction->>'sessionId' FROM agent_social_plans WHERE creator_player_id=? ORDER BY created_at DESC LIMIT 1",String.class,u.id());}
+    Island.ConversationResident at(User u,String place){return new Island.ConversationResident(u.id(),"m"+u.id(),"동행"+u.login().substring(2,6),place,0,0,u.login());}
+    @Test void demoCallerInsideAGameKeepsTheFollowWaitingAndTheRunnerSeesApart(){
+        interactions.demo(com.ssafy.seoulisland.demo.CompanionDemo.of(true));
+        try{
+            User u=create(false),a=create(true);ready(u,a);UUID id=pause(u,a);String s=session(u);
+            report(a,id,"START",1);
+            live.set(List.of(at(u,"mini:fruit"),resident(a,2,0)));
+            var view=get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1");
+            assertThat(view.status()).as(view.body().toString()).isEqualTo(200);
+            assertThat(view.body()).containsEntry("status","ACTIVE").containsEntry("apart",true);
+            assertThat(post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s)).status()).isEqualTo(200);
+            assertThat(get(u,"/api/v1/agent-conversations/interactions/"+id).body()).containsEntry("status","ACTIVE");
+            // back on the island: the same plan goes on (no new call), the apart mark is gone
+            live.set(List.of(resident(u,0,0),resident(a,2,0)));
+            var back=get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1");
+            assertThat(back.body()).containsEntry("status","ACTIVE").doesNotContainKey("apart");
+        }finally{interactions.demo(com.ssafy.seoulisland.demo.CompanionDemo.of(false));}
+    }
+    @Test void withoutTheDemoACallerInsideAGameStillEndsTheFollow(){
+        User u=create(false),a=create(true);ready(u,a);UUID id=pause(u,a);
+        report(a,id,"START",1);
+        live.set(List.of(at(u,"mini:fruit"),resident(a,2,0)));
+        assertThat(get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1").body()).containsEntry("status","FAILED").containsEntry("reason","SPACE_CHANGED");
+    }
+    @Test void keepaliveAndCloseWithOnlyTheSessionIdAreAccepted(){
+        // 화면은 {sessionId} 만 보낸다 (release 는 선택). 없는 칸 때문에 400 이 되면 대화 · 동행 확인이 모두 끊긴다
+        User u=create(false),a=create(true);ready(u,a);pause(u,a);String s=session(u);
+        var kept=post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s));
+        assertThat(kept.status()).as(kept.body().toString()).isEqualTo(200);
+        assertThat(post(u,"/api/v1/agent-conversations/close",Map.of("sessionId",s)).status()).isEqualTo(200);
+    }
     @Test void conversationCloseWaitsForActualStopAndDoesNotClaimEarlyResume(){
         User u=create(false),a=create(true);ready(u,a);UUID id=pause(u,a);String s=session(u);
         assertThat(report(a,id,"START",1).body()).containsEntry("state","ACTIVE").containsEntry("stopped",false);
@@ -96,19 +136,27 @@ class AgentInteractionsApiTest {
         assertThat(report(a,id,"STOP",1).body()).containsEntry("state","CANCELLED").containsEntry("stopped",true);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_social_plans WHERE creator_player_id=?",Integer.class,u.id())).isEqualTo(1);
     }
-    @Test void anotherUserCannotTakePauseOrRefreshItAndOldCloseCannotStopNewSession(){
+    @Test void theLatestCallerTakesTheResidentOverAndTheEarlierCallersLateCloseCannotStopIt(){
         User u=create(false),v=create(false),a=create(true);ready(u,a);live.set(List.of(resident(u,0,0),resident(v,1,0),resident(a,2,0)));
         UUID id=pause(u,a);String old=session(u);report(a,id,"START",1);
         var other=post(v,"/api/v1/agent-conversations/session",Map.of("targetId",a.id()));
-        assertThat(other.status()).isEqualTo(409);assertThat(other.body()).containsEntry("code","AGENT_BUSY");
-        assertThat(other.body().get("message").toString()).contains("다른 사람이랑 얘기 중");
-        // A name call has no name of its own to say this with: the busy resident's id and name come with the error.
-        assertThat((Map<String,Object>)other.body().get("details")).containsEntry("playerId",a.id().toString()).containsEntry("name",resident(a,2,0).name());
-        assertThat(post(v,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",old)).status()).isEqualTo(409);
-        assertThat(get(u,"/api/v1/agent-conversations/interactions/"+id).body()).containsEntry("state","ACTIVE");
-        post(u,"/api/v1/agent-conversations/close",Map.of("sessionId",old));report(a,id,"STOP",1);
-        UUID next=pause(u,a);report(a,next,"START",1);post(u,"/api/v1/agent-conversations/close",Map.of("sessionId",old));
-        assertThat(get(u,"/api/v1/agent-conversations/interactions/"+next).body()).containsEntry("state","ACTIVE");
+        assertThat(other.status()).as(other.body().toString()).isEqualTo(200);assertThat(other.body()).doesNotContainKey("pauseError");
+        String taken=other.body().get("sessionId").toString();
+        // the earlier caller's plan is cancelled and its screen is told why (once)
+        assertThat(get(u,"/api/v1/agent-conversations/interactions/"+id).body()).containsEntry("state","CANCEL_REQUESTED");
+        var told=post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",old));
+        assertThat(told.status()).isEqualTo(409);assertThat(told.body().get("message").toString()).contains("다른 분이 불러서");
+        // the old body stops, then the new caller's call is made (quietly while it was still stopping)
+        assertThat(report(a,id,"STOP",1).body()).containsEntry("stopped",true);
+        var call=post(v,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",taken));
+        assertThat(call.status()).isEqualTo(200);assertThat(call.body()).doesNotContainKey("pauseError");
+        UUID next=UUID.fromString(call.child("interaction").get("id").toString());
+        assertThat(call.child("interaction")).containsEntry("mode","conversation").containsEntry("status","PROPOSED");
+        report(a,next,"START",1);
+        // late events from the earlier caller cannot undo the new owner
+        post(u,"/api/v1/agent-conversations/close",Map.of("sessionId",old));
+        assertThat(post(u,"/api/v1/agent-conversations/interactions/"+next+"/cancel",Map.of()).status()).isEqualTo(403);
+        assertThat(get(v,"/api/v1/agent-conversations/interactions/"+next).body()).containsEntry("state","ACTIVE");
     }
     @Test void longConversationGetsFreshActionExpiryWhenTransferredToFollow(){
         User u=create(false),a=create(true);ready(u,a);UUID id=pause(u,a);report(a,id,"START",1);
@@ -164,15 +212,17 @@ class AgentInteractionsApiTest {
         assertThat(jdbc.queryForObject("SELECT expires_at>now()+interval '10 minutes' FROM agent_social_plans WHERE id=?",Boolean.class,id)).isTrue();
         assertThat(get(u,"/api/v1/agent-conversations/interactions/"+id).body()).containsEntry("state","ACTIVE");
     }
-    @Test void failedApproachDoesNotRetryOnHeartbeatButExplicitRecallCanRetry(){
+    @Test void failedApproachIsCalledAgainQuietlyOnTheNextKeepalive(){
         User u=create(false),a=create(true);ready(u,a);UUID id=pause(u,a);String s=session(u);report(a,id,"START",1);
         assertThat(post(a,"/api/v1/agent/interactions/"+id,Map.of("fencingToken",1,"action","FAIL","reason","PATH_FAILED")).status()).isEqualTo(200);
         report(a,id,"STOP",1);
-        for(int i=0;i<2;i++)assertThat(post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s)).child("interaction")).containsEntry("id",id.toString()).containsEntry("status","FAILED");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_social_plans WHERE creator_player_id=?",Integer.class,u.id())).isEqualTo(1);
-        var recalled=post(u,"/api/v1/agent-conversations/session",Map.of("targetId",a.id()));
-        assertThat(recalled.child("interaction")).containsEntry("status","PROPOSED");
-        assertThat(recalled.child("interaction").get("id")).isNotEqualTo(id.toString());
+        var again=post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s));
+        assertThat(again.body()).doesNotContainKey("pauseError");
+        assertThat(again.child("interaction")).containsEntry("status","PROPOSED").containsEntry("mode","conversation");
+        assertThat(again.child("interaction").get("id")).isNotEqualTo(id.toString());
+        // spaced out: the next keepalive keeps that one call
+        assertThat(post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s)).child("interaction")).containsEntry("id",again.child("interaction").get("id"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_social_plans WHERE creator_player_id=?",Integer.class,u.id())).isEqualTo(2);
     }
     @Test void distantAwayResidentCanAcceptAConversationWithoutNearDistanceAdmission(){
         User u=create(false),a=create(true);ready(u,a);
@@ -221,8 +271,11 @@ class AgentInteractionsApiTest {
         interactions.clock(Clock.fixed(initial.plusSeconds(95),ZoneOffset.UTC));
         var kept=post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s));
         assertThat(kept.status()).isEqualTo(200);
-        assertThat(kept.body().get("pauseError").toString()).contains("다시 불러");
         assertThat(get(u,"/api/v1/agent-conversations/interactions/"+id).body()).containsEntry("state","FAILED").containsEntry("reason","REQUEST_EXPIRED").containsEntry("stopped",true);
+        // no "다시 불러 주세요": the server calls again by itself
+        var recalled=post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s));
+        assertThat(recalled.body()).doesNotContainKey("pauseError");
+        assertThat(recalled.child("interaction")).containsEntry("status","PROPOSED");assertThat(recalled.child("interaction").get("id")).isNotEqualTo(id.toString());
         // The late runner can no longer start the expired call.
         assertThat(report(a,id,"START",1).status()).isEqualTo(409);
         // Calling again opens a fresh request.
@@ -289,6 +342,46 @@ class AgentInteractionsApiTest {
         assertThat(report(a,id,"DONE",1).body()).containsEntry("status","DONE");
         assertThat(report(a,id,"STOP",1).body()).containsEntry("status","DONE").containsEntry("reason",null);
         assertThat(get(u,"/api/v1/agent-conversations/interactions/"+id).body().get("reply").toString()).contains("도착");
+    }
+    @Test void demoLetsRideSaidWhileWalkingBoardsTheUsersCarOnceTheyDriveAndNegationDoesNotRide()throws Exception{
+        interactions.demo(com.ssafy.seoulisland.demo.CompanionDemo.of(true));
+        try{
+            User u=create(false),a=create(true);ready(u,a);UUID car=car(u);
+            vehicleLive.set(Map.of(u.id(),vehicle(u,car,false,null,List.of()),a.id(),vehicle(a,null,false,null,List.of())));
+            String s=open(u,a);
+            var later=say(u,s,"같이 타자");
+            assertThat(later.status()).as(later.body().toString()).isEqualTo(200);
+            assertThat(later.body()).containsEntry("state","PENDING").containsEntry("role","agent_passenger").doesNotContainKey("interaction");
+            assertThat(later.body().get("reply").toString()).doesNotContain("누가 운전");
+            // still walking: nothing yet
+            assertThat(post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s)).child("interaction")).doesNotContainEntry("mode","ride_user_driver");
+            // the user starts driving their own car → the resident is sent to board it (the existing ride plan)
+            vehicleLive.set(Map.of(u.id(),vehicle(u,car,true,null,List.of()),a.id(),vehicle(a,null,false,null,List.of())));
+            var boarding=post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s));
+            assertThat(boarding.status()).as(boarding.body().toString()).isEqualTo(200);
+            assertThat(boarding.child("interaction")).containsEntry("mode","ride_user_driver");
+            // used once: a later drive does not board again by itself
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_social_plans WHERE creator_player_id=? AND interaction->>'mode'='ride_user_driver'",Integer.class,u.id())).isEqualTo(1);
+
+            User w=create(false),b=create(true);ready(w,b);UUID wcar=car(w);
+            vehicleLive.set(Map.of(w.id(),vehicle(w,wcar,false,null,List.of()),b.id(),vehicle(b,null,false,null,List.of())));
+            String ws=open(w,b);
+            say(w,ws,"같이 타자");
+            assertThat(say(w,ws,"아니 같이 타지 마").body()).containsEntry("intent","CANCEL");
+            vehicleLive.set(Map.of(w.id(),vehicle(w,wcar,true,null,List.of()),b.id(),vehicle(b,null,false,null,List.of())));
+            post(w,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",ws));
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_social_plans WHERE creator_player_id=? AND interaction->>'mode' LIKE 'ride_%'",Integer.class,w.id())).as("\"타지 마\" cancels the pending ride").isZero();
+        }finally{interactions.demo(com.ssafy.seoulisland.demo.CompanionDemo.of(false));}
+    }
+    @Test void demoRideWhileAlreadyDrivingBoardsAtOnce()throws Exception{
+        interactions.demo(com.ssafy.seoulisland.demo.CompanionDemo.of(true));
+        try{
+            User u=create(false),a=create(true);ready(u,a);UUID car=car(u);
+            vehicleLive.set(Map.of(u.id(),vehicle(u,car,true,null,List.of()),a.id(),vehicle(a,null,false,null,List.of())));
+            var ride=say(u,open(u,a),"차에 타");
+            assertThat(ride.status()).as(ride.body().toString()).isEqualTo(200);
+            assertThat(ride.child("interaction")).containsEntry("mode","ride_user_driver");
+        }finally{interactions.demo(com.ssafy.seoulisland.demo.CompanionDemo.of(false));}
     }
     @Test void passengerCannotAcknowledgeCleanupWhileStillSeatedAndCannotStartASecondRide()throws Exception{
         User u=create(false),a=create(true);ready(u,a);UUID car=car(u);
@@ -562,12 +655,40 @@ class AgentInteractionsApiTest {
         assertThat(keepalive.child("interaction")).containsEntry("mode","conversation").containsEntry("state","PROPOSED");
         assertThat(keepalive.child("interaction").get("id")).isNotEqualTo(id.toString());
     }
-    @Test void anotherPlaceWithoutAVisitTogetherStillEndsTheConversation()throws Exception{
+    @Test void demoFollowerWalksIntoAFriendsHomeTheUserEnteredFirst()throws Exception{
+        User u=create(false),a=create(true),friend=create(false);ready(u,a);Home h=home(friend,"주현 집",true);position(u,a,"world","world",124.5,119.7);
+        UUID id=call(u,a);String s=session(u);report(a,id,"START",1);
+        assertThat(say(u,s,"같이 가자").child("interaction")).containsEntry("id",id.toString()).containsEntry("mode","follow");
+        interactions.demo(com.ssafy.seoulisland.demo.CompanionDemo.of(true));
+        try{
+            // 사용자가 친구 집에 먼저 들어감: 따라오던 주민이 같은 계획 그대로 그 집 방문으로 이어 간다 (주인이 누구든).
+            userEnters(u,h);position(u,a,"space:"+h.space(),"world",124.5,119.7);
+            var keepalive=post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s));assertThat(keepalive.status()).as(keepalive.body().toString()).isEqualTo(200);
+            var visit=get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1");
+            assertThat(visit.body()).as(visit.body().toString()).containsEntry("status","ACTIVE").containsEntry("mode","home");
+            assertThat(visit.child("home")).containsEntry("spaceId",h.space().toString()).containsEntry("ownerId",friend.id().toString());
+            assertThat(post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s)).status()).isEqualTo(200);
+            assertThat(report(a,id,"ENTER_HOME",1).status()).isEqualTo(200);position(u,a,"space:"+h.space(),"space:"+h.space(),0,0);
+            assertThat(get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1").child("homeState")).containsEntry("inside",true);
+            assertThat(post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s)).status()).isEqualTo(200);
+            assertThat(say(u,s,"안녕").status()).isEqualTo(200);
+        }finally{interactions.demo(com.ssafy.seoulisland.demo.CompanionDemo.of(false));}
+    }
+    @Test void withoutTheDemoAFriendsHomeIsNotJoined()throws Exception{
+        User u=create(false),a=create(true),friend=create(false);ready(u,a);Home h=home(friend,"친구 집",true);position(u,a,"world","world",124.5,119.7);
+        UUID id=call(u,a);String s=session(u);report(a,id,"START",1);say(u,s,"같이 가자");
+        userEnters(u,h);position(u,a,"space:"+h.space(),"world",124.5,119.7);
+        post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s));
+        assertThat(interactions.sharedPlaces(u.id(),a.id(),UUID.fromString(s))).doesNotContain("space:"+h.space());
+    }
+    @Test void anotherPlaceWithoutAVisitTogetherKeepsTheConversationWaiting()throws Exception{
         User u=create(false),a=create(true);ready(u,a);Home h=home(u,"혼자 집",true);position(u,a,"world","world",124.5,119.7);
         pause(u,a);String s=session(u);
         assertThat(interactions.sharedPlaces(u.id(),a.id(),UUID.fromString(s))).isEmpty();
         userEnters(u,h);position(u,a,"space:"+h.space(),"world",124.5,119.7);
-        assertThat(post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s)).body()).containsEntry("code","AGENT_NOT_NEAR");
+        var kept=post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",s));
+        assertThat(kept.status()).as(kept.body().toString()).isEqualTo(200);
+        assertThat(kept.body()).containsEntry("sessionId",s).doesNotContainKey("pauseError");
     }
     @Test void revokedHomePermissionAndUserExitDoNotLeaveAnUncancelableVisit()throws Exception{
         User u=create(false),a=create(true);ready(u,a);Home h=home(u,"권한 집",true);position(u,a,"world","world",124.5,119.7);
@@ -633,7 +754,7 @@ class AgentInteractionsApiTest {
         assertThat(get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1").body()).containsEntry("reason","PERMISSION_CHANGED");
     }
 
-    @Test void racingUsersCannotOwnTheSameBodyOrCancelEachOthersInvitation()throws Exception{
+    @Test void racingCallersEndWithOneOwnerAndAtMostOneOpenCall()throws Exception{
         User u=create(false),v=create(false),a=create(true);ready(u,a);
         live.set(List.of(resident(u,0,0),resident(v,1,0),resident(a,2,0)));
         var start=new CountDownLatch(1);var pool=Executors.newFixedThreadPool(2);
@@ -641,13 +762,88 @@ class AgentInteractionsApiTest {
             var ru=pool.submit(()->{start.await();return post(u,"/api/v1/agent-conversations/session",Map.of("targetId",a.id()));});
             var rv=pool.submit(()->{start.await();return post(v,"/api/v1/agent-conversations/session",Map.of("targetId",a.id()));});start.countDown();
             var results=List.of(ru.get(15,TimeUnit.SECONDS),rv.get(15,TimeUnit.SECONDS));
-            assertThat(results.stream().filter(r->r.status()==200).count()).isEqualTo(1);
-            assertThat(results.stream().filter(r->r.status()==409).count()).isEqualTo(1);
-            assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_social_plans WHERE interaction->>'agentId'=? AND status='PROPOSED'",Integer.class,a.id().toString())).isEqualTo(1);
-            int winner=results.getFirst().status()==200?0:1;
-            UUID id=UUID.fromString(results.get(winner).child("interaction").get("id").toString());
-            assertThat(post(winner==0?v:u,"/api/v1/agent-conversations/interactions/"+id+"/cancel",Map.of()).status()).isEqualTo(403);
+            assertThat(results).allMatch(r->r.status()==200);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM agent_social_plans WHERE interaction->>'agentId'=? AND status IN ('PROPOSED','ACCEPTED','MEETING','ACTIVE')",Integer.class,a.id().toString())).isLessThanOrEqualTo(1);
+            // the server decided one owner: its keepalive works, the other is told the resident went to another caller
+            var ku=post(u,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",results.get(0).body().get("sessionId")));
+            var kv=post(v,"/api/v1/agent-conversations/keepalive",Map.of("sessionId",results.get(1).body().get("sessionId")));
+            assertThat(List.of(ku.status(),kv.status())).containsExactlyInAnyOrder(200,409);
+            int owner=ku.status()==200?0:1;var kept=owner==0?ku:kv;
+            UUID id=UUID.fromString(kept.child("interaction").get("id").toString());
+            assertThat(post(owner==0?v:u,"/api/v1/agent-conversations/interactions/"+id+"/cancel",Map.of()).status()).isEqualTo(403);
             assertThat(get(a,"/api/v1/agent/interactions/"+id+"?fencingToken=1").body()).containsEntry("state","PROPOSED");
         }finally{pool.shutdownNow();}
+    }
+
+    // 더블클릭 동행 (2026-11-19 핫픽스): 모든 유저 · 아무 주민 · 말 없이 따라옴 · 인사 · 주민 1명당 유저 1명 · 동시 상한
+    @Test void anyUserDoubleClickStartsASilentFollow(){
+        User u=create(false),a=create(true);ready(u,a);
+        var r=post(u,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",a.id()));
+        assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
+        assertThat(r.body()).containsEntry("silent",true).containsEntry("quiet",true).containsEntry("playerId",a.id().toString());
+        assertThat(r.body().get("interaction")).isNotNull();
+        // 2026-11-19: 인사 없이 말없이 온다
+        verify(island,never()).conversationSay(any(),argThat(x->x!=null && x.playerId().equals(a.id())),any(),eq(true),any(),any());
+        // 이름 부르기는 아무 일도 없다 (섬 채팅으로 그냥 나감)
+        var called=post(u,"/api/v1/agent-conversations/address",Map.of("text","동행"+a.login().substring(2,6)+"아 안녕"));
+        assertThat(called.status()).isEqualTo(200);assertThat(called.body()).containsEntry("handled",false);
+        // 같은 동행에서 차 · 집 요청도 시연 계정이 아니어도 된다 (권한 거절 403 이 아님)
+        assertThat(post(u,"/api/v1/agent-conversations/scripted-ride",Map.of()).status()).isNotEqualTo(403);
+    }
+    @Test void aFollowedResidentIsNotTakenByAnotherUserAndTheIslandCapHolds(){
+        User u=create(false),v=create(false),a=create(true),b=create(true);
+        live.set(List.of(resident(u,0,0),resident(v,1,0),resident(a,2,0),resident(b,3,0)));
+        for(User agent:List.of(a,b)){
+            assertThat(post(agent,"/api/v1/agent/lease",Map.of("holder","interaction-test","ttlSeconds",600)).status()).isEqualTo(200);
+            assertThat(post(agent,"/api/v1/agent/heartbeat",Map.of("activity","explore","state","free","place","world","fencingToken",1)).status()).isEqualTo(200);
+        }
+        assertThat(post(u,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",a.id())).status()).isEqualTo(200);
+        var taken=post(v,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",a.id()));
+        assertThat(taken.status()).isEqualTo(409);assertThat(taken.body().toString()).contains("AGENT_TAKEN");
+        int before=conversations.followMaxActive;
+        try{
+            conversations.followMaxActive=1;
+            var full=post(v,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",b.id()));
+            assertThat(full.status()).isEqualTo(429);assertThat(full.body().toString()).contains("FOLLOW_BUSY");
+            // 이미 동행 중인 유저가 다른 주민으로 바꾸는 건 상한에 걸리지 않는다
+            assertThat(post(u,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",b.id())).status()).isEqualTo(200);
+        }finally{conversations.followMaxActive=before;}
+    }
+    @Test void turningTheFollowSwitchOffRestoresThePresenterOnlyRule(){
+        User u=create(false),a=create(true);ready(u,a);
+        boolean before=conversations.followEnabled;
+        try{
+            conversations.followEnabled=false;
+            var r=post(u,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",a.id()));
+            assertThat(r.status()).isEqualTo(403);assertThat(r.body().toString()).contains("SCRIPTED_COMPANION_FORBIDDEN");
+        }finally{conversations.followEnabled=before;}
+    }
+
+    // 나현(고정 낚시 주민)은 다시 더블클릭으로 동행을 끝내면 끝인사(FAREWELL) → 실행기가 바로 낚시 자리로. 다른 주민은 그 자리에 멈춤(RELEASED)
+    @Test void dismissingNahyunSendsHerBackToFishingWhileOthersStay(){
+        User u=create(false),a=create(true),n=create(true);
+        live.set(List.of(resident(u,0,0),resident(a,2,0),resident(n,3,0)));
+        for(User agent:List.of(a,n)){
+            assertThat(post(agent,"/api/v1/agent/lease",Map.of("holder","interaction-test","ttlSeconds",600)).status()).isEqualTo(200);
+            assertThat(post(agent,"/api/v1/agent/heartbeat",Map.of("activity","explore","state","free","place","world","fencingToken",1)).status()).isEqualTo(200);
+        }
+        String nahyun=ScriptedCompanionPolicy.NAHYUN_LOGIN_ID;
+        jdbc.update("UPDATE agent_cards SET enabled=false,login_id=login_id||'-old'||floor(random()*1e9)::text WHERE login_id=?",nahyun);
+        jdbc.update("UPDATE agent_cards SET login_id=? WHERE login_id=?",nahyun,n.login());
+        jdbc.update("UPDATE auth_identities SET provider_subject=? WHERE provider='LOCAL' AND provider_subject=?",nahyun,n.login());
+        try{
+            assertThat(reasonAfterDismiss(u,a)).isEqualTo("RELEASED");
+            assertThat(reasonAfterDismiss(u,n)).isEqualTo("FAREWELL");
+        }finally{
+            jdbc.update("UPDATE auth_identities SET provider_subject=? WHERE provider='LOCAL' AND provider_subject=?",n.login(),nahyun);
+            jdbc.update("UPDATE agent_cards SET login_id=? WHERE login_id=?",n.login(),nahyun);
+        }
+    }
+    String reasonAfterDismiss(User u,User agent){
+        var r=post(u,"/api/v1/agent-conversations/scripted-follow",Map.of("targetId",agent.id()));
+        assertThat(r.status()).as(r.body().toString()).isEqualTo(200);
+        String id=r.child("interaction").get("id").toString(),session=r.body().get("sessionId").toString();
+        assertThat(post(u,"/api/v1/agent-conversations/close",Map.of("sessionId",session,"release",true,"stay",true)).status()).isBetween(200,299);
+        return String.valueOf(get(agent,"/api/v1/agent/interactions/"+id+"?fencingToken=1").body().get("reason"));
     }
 }

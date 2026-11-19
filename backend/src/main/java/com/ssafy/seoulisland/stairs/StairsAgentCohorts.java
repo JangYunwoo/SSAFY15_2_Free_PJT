@@ -112,7 +112,8 @@ public class StairsAgentCohorts {
                 .sorted(Comparator.comparingDouble(Candidate::distance).thenComparing(c->c.playerId().toString())).map(Candidate::view).toList();
     }
     /**
-     * Invite residents for the free seats (three at first; later only the seats whose resident could not come).
+     * Invite one to three residents. A companion alone is enough for the owner to play together;
+     * the relay's normal bot runners take any remaining legs.
      * Each one stops what it is doing and walks to the 63 building within StairsRelayMatch.INVITE_WAIT_MS.
      */
     public synchronized Map<String,Object> invite(UUID user,UUID roomId,Invite request){
@@ -121,10 +122,10 @@ public class StairsAgentCohorts {
         synchronized(r){
             if(r.cohort!=null && r.cohort.request().equals(request.requestId()) && r.cohort.seats.keySet().containsAll(request.agents()))return r.view(user,System.currentTimeMillis(),true);
             if(!r.phase.equals("waiting") || r.size!=2 || r.member(user).socket==null)throw fail("STAIRS_INVALID_REQUEST","연결된 2:2 대기실에서 불러 주세요.");
-            if(r.cohort==null && r.active().size()!=1)throw fail("STAIRS_INVALID_REQUEST","나만 있는 2:2 대기실에서 불러 주세요.");
             int open=r.cohort==null?0:r.cohort.agents().size();
             if(r.cohort!=null && request.agents().stream().anyMatch(r.cohort.agents()::containsKey))throw fail("STAIRS_INVALID_REQUEST","이미 부른 주민이에요.");
-            if(open+request.agents().size()!=3)throw fail("STAIRS_INVALID_REQUEST",open==0?"AI 주민 세 명을 골라 주세요.":"빈자리 "+(3-open)+"개만큼 AI 주민을 골라 주세요.");
+            if(open+request.agents().size()>3)throw fail("STAIRS_INVALID_REQUEST","AI 주민은 최대 세 명까지 부를 수 있어요.");
+            if(r.reservedSlots()+request.agents().size()>r.capacity)throw fail("STAIRS_INVALID_REQUEST","남은 자리만큼 AI 주민을 불러 주세요.");
         }
         var point=entrance();double ex=((Number)point.get("x")).doubleValue(),ez=((Number)point.get("z")).doubleValue();
         UUID partner=conversation==null?null:conversation.partnerOf(user);
@@ -137,8 +138,8 @@ public class StairsAgentCohorts {
         }
         long now=System.currentTimeMillis();
         synchronized(r){
-            if(!r.phase.equals("waiting") || r.cohortFailure!=null || r.cohort!=null && r.cohort.agents().size()+fences.size()!=3)throw fail("STAIRS_BUSY","대기실이 바뀌었어요. 다시 확인해 주세요.");
-            if(r.cohort==null){r.cohort=new StairsRelayMatch.Cohort(user,request.requestId(),u.connection());r.fillAt=0;}
+            if(!r.phase.equals("waiting") || r.cohortFailure!=null || r.cohort!=null && r.cohort.agents().size()+fences.size()>3 || r.reservedSlots()+fences.size()>r.capacity)throw fail("STAIRS_BUSY","대기실이 바뀌었어요. 다시 확인해 주세요.");
+            if(r.cohort==null)r.cohort=new StairsRelayMatch.Cohort(user,request.requestId(),u.connection());
             r.cohort.request=request.requestId();
             // A replaced seat's resident leaves the list; the new one takes its place.
             r.cohort.seats.values().removeIf(StairsRelayMatch.Seat::failed);

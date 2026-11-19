@@ -11,6 +11,7 @@ import com.ssafy.seoulisland.game.room.RoomHub;
 import com.ssafy.seoulisland.game.room.RoomRuntime;
 import com.ssafy.seoulisland.game.room.RoomSocketHandler;
 import com.ssafy.seoulisland.identity.auth.PlayerPrincipal;
+import com.ssafy.seoulisland.agent.AgentInteractions;
 import com.ssafy.seoulisland.island.ChatSpamGuard;
 import com.ssafy.seoulisland.mvp.ApiProblem;
 import tools.jackson.databind.JsonNode;
@@ -28,7 +29,9 @@ public class SoccerService implements com.ssafy.seoulisland.identity.PlayerDisco
     final Map<String,RoomHub.Conn<SoccerMatch>> connections;
     /** 경기 결과 · 공통 경험치 (없으면 건너뜀) */
     private SoccerResults results;
+    private AgentInteractions interactions;
     @org.springframework.beans.factory.annotation.Autowired(required=false) void soccerResults(SoccerResults results){this.results=results;}
+    @org.springframework.beans.factory.annotation.Autowired(required=false) void interactions(AgentInteractions interactions){this.interactions=interactions;}
     /** 방 채팅 거르기 · 기록 (스프링 없이 만든 테스트는 금칙어만 가림) */
     private RoomChatModeration chatModeration=new RoomChatModeration();
     @org.springframework.beans.factory.annotation.Autowired(required=false) void chatModeration(RoomChatModeration moderation){this.chatModeration=moderation;}
@@ -46,7 +49,9 @@ public class SoccerService implements com.ssafy.seoulisland.identity.PlayerDisco
         hub.requireSlot(()->new ApiProblem(503,"SOCCER_BUSY","축구 게임방이 많아요. 잠시 뒤 다시 시도해 주세요"));
         int n=capacity==null?6:capacity;SoccerMatch.require(n>=2&&n<=6,"축구는 2~6명이 참가할 수 있어요");
         String title=name==null||name.isBlank()?me.nickname()+"의 축구":name.strip();SoccerMatch.require(title.length()<=30,"방 이름은 30자까지 가능해요");
-        long now=System.currentTimeMillis();SoccerMatch r=new SoccerMatch(title,n,now,new Random());r.join(me.playerId(),me.nickname(),cleanLook(look),now);hub.opened(r,me.playerId());return hub.addressed(r.id,r.view(me.playerId(),now,true));
+        long now=System.currentTimeMillis();SoccerMatch r=new SoccerMatch(title,n,now,new Random());r.join(me.playerId(),me.nickname(),cleanLook(look),now);
+        AgentInteractions.FollowingAgent companion=interactions==null?null:interactions.following(me.playerId());if(companion!=null)r.companion(companion.id(),companion.name());
+        hub.opened(r,me.playerId());return hub.addressed(r.id,r.view(me.playerId(),now,true));
     }
     public synchronized Map<String,Object> join(PlayerPrincipal me,UUID id,JsonNode look){
         UUID current=membership.get(me.playerId());if(id.equals(current)){Map<String,Object> old=me(me.playerId());if(old!=null)return old;}

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useUi, toast } from '../game/ui.js';
 import { prefs } from '../game/prefs.js';
 import { riderShown, toggleRider } from '../game/riderVisibility.js';
+import { BUBBLE_SIZES, bubbleSize, setBubbleSize } from '../game/bubbleSize.js';
+import { fpBlocked, toggleFpBlock } from '../game/fpBlock.js';
 import { OSM_ATTRIBUTION, OSM_LICENSE, OSM_COPYRIGHT_URL, ROAD_EXTRACT_DATE } from '../data/mapAttribution.js';
 import { sfx, SOUND_OFF } from '../game/sfx.js';
 import { FriendsApp } from './PhoneSocial.jsx';
@@ -357,6 +359,9 @@ function SettingsApp({ engine }) {
   const music = useUi((s) => s.music);
   useUi((s) => s.riderShown); // 차에 탄 사람 보이기 스위치
   const rider = riderShown();
+  const [bubble, setBubble] = useState(bubbleSize);
+  useUi((s) => s.fpBlocked); // 1인칭 막기 스위치
+  const noFp = fpBlocked();
   const toggleSound = () => {
     const off = !soundOff;
     prefs.set(SOUND_OFF, off || undefined);
@@ -376,12 +381,23 @@ function SettingsApp({ engine }) {
         <input type="range" min="0" max="100" step="5" value={Math.round(music.volume * 100)} disabled={!music.on}
           aria-label={t('phoneMusicVolume')} onChange={(e) => engine.setMusicVolume(e.currentTarget.valueAsNumber / 100)} />
       </label>
-      <button type="button" className="phone-row" role="switch" aria-checked={!!firstPerson} onClick={() => engine.toggleFirstPerson()}>
-        <span>👁️</span><b>{t('phoneFirstPerson')}</b><em className={`phone-switch${firstPerson ? ' on' : ''}`} aria-hidden="true"><i /></em><small>{t('phoneFirstPersonHint')}</small>
+      <button type="button" className="phone-row" role="switch" aria-checked={!!firstPerson && !noFp} disabled={noFp} onClick={() => engine.toggleFirstPerson()}>
+        <span>👁️</span><b>{t('phoneFirstPerson')}</b><em className={`phone-switch${firstPerson && !noFp ? ' on' : ''}`} aria-hidden="true"><i /></em><small>{t('phoneFirstPersonHint')}</small>
+      </button>
+      <button type="button" className="phone-row" role="switch" aria-checked={noFp} onClick={() => { toggleFpBlock(); sfx.click(); }}>
+        <span>🚫</span><b>{t('phoneNoFirstPerson')}</b><em className={`phone-switch${noFp ? ' on' : ''}`} aria-hidden="true"><i /></em><small>{t('phoneNoFirstPersonHint')}</small>
       </button>
       <button type="button" className="phone-row" role="switch" aria-checked={rider} onClick={toggleRider}>
         <span>{rider ? '🙂' : '🙈'}</span><b>{t('phoneShowRider')}</b><em className={`phone-switch${rider ? ' on' : ''}`} aria-hidden="true"><i /></em><small>{t('phoneShowRiderHint')}</small>
       </button>
+      <div className="phone-row phone-volume" role="group" aria-label={t('phoneBubbleSize')}>
+        <span aria-hidden="true">💬</span><b>{t('phoneBubbleSize')}</b><small>{t('phoneBubbleSizeHint')}</small>
+        <div className="phone-choice">
+          {BUBBLE_SIZES.map(({ id }) => (
+            <button key={id} type="button" aria-pressed={bubble === id} onClick={() => { setBubble(setBubbleSize(id)); sfx.click(); }}>{t(`phoneBubbleSize_${id}`)}</button>
+          ))}
+        </div>
+      </div>
       <button type="button" className="phone-row" onClick={() => engine.resetView()}>
         <span>🎥</span><b>{t('phoneResetView')}</b><small>R</small>
       </button>

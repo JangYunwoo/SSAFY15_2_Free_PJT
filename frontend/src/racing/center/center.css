@@ -466,3 +466,8 @@
   animation: rc-toast-in 0.25s ease-out;
 }
 @keyframes rc-toast-in { from { opacity: 0; transform: translate(-50%, -8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+/* 대기실 AI 주민 부르기 (63빌딩 "AI 주민 고르기"와 같은 목록) */
+.racing-center .rc-residents { max-height: 220px; overflow-y: auto; margin: 8px 0 4px; padding: 6px 10px; border: 1.5px solid var(--rc-line); border-radius: 12px; background: var(--rc-card); }
+.racing-center .rc-residents legend { padding: 0 6px; font-weight: 700; }
+.racing-center .rc-resident { display: flex; align-items: center; gap: 8px; padding: 5px 2px; cursor: pointer; }
+.racing-center .rc-resident.off { opacity: .55; cursor: default; }

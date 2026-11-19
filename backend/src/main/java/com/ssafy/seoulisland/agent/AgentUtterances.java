@@ -63,6 +63,9 @@ public class AgentUtterances {
     private final JsonMapper json;
     private Clock clock = Clock.systemUTC();
     private final AgentAcquaintance acquaintance;
+    private AgentDemoDialogue demoDialogue;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    void demoDialogue(AgentDemoDialogue dialogue){demoDialogue=dialogue;}
 
     public AgentUtterances(JdbcClient db, AgentAccounts accounts, NpcThinkBridge brain, AgentAiGate gate, JsonMapper json, AgentAcquaintance acquaintance) {
         this.acquaintance = acquaintance;
@@ -212,6 +215,12 @@ public class AgentUtterances {
         requireAgent(agentId);
         if (req == null || req.text() == null || req.text().isBlank() || req.text().length() > 300)
             throw new ApiProblem(400, "INVALID_MESSAGE", "받은 말은 1~300자입니다.");
+        if(demoDialogue!=null && demoDialogue.enabled()){
+            String name=db.sql("SELECT nickname FROM players WHERE id=?").param(agentId).query(String.class).optional().orElse("");
+            var prepared=demoDialogue.reply(agentId,AgentNames.strip(req.text(),name),req.activity(),clock.millis());
+            Map<String,Object> result=new LinkedHashMap<>();result.put("intent",prepared.category());result.put("reply",prepared.text().isBlank()?null:prepared.text());
+            result.put("needsAi",false);result.put("by","demo-template");result.put("memory",Map.of());return result;
+        }
         boolean dry = Boolean.TRUE.equals(req.dryRun());
         String messageId = req.messageId() == null ? null : AgentMind.clip(req.messageId(), 80);
         if (!dry && messageId != null) {
@@ -315,6 +324,7 @@ public class AgentUtterances {
     @Transactional
     public Map<String, Object> smallTalk(UUID agentId, SmallTalkRequest req) {
         requireAgent(agentId);
+        if(demoDialogue!=null && demoDialogue.enabled())return Map.of("text",demoDialogue.opener(agentId,(int)(req!=null && req.seed()!=null?req.seed():clock.millis())),"by","demo-template");
         Instant now = clock.instant();
         String style = req != null && req.speechStyle() != null && STYLES.contains(req.speechStyle()) ? req.speechStyle() : "casual";
         String primary = req == null || req.primaryLanguage() == null ? "ko" : req.primaryLanguage();

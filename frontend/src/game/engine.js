@@ -39,6 +39,16 @@ import { shownOnlyWhenBent, worldBoundingSphere } from './bentCulling.js';
 import { FP_CURVE, FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
 import { ui, toast, mailPopup, questCompleted } from './ui.js';
 import { AgentConversationClient } from './agentConversation.js';
+import { CompanionDemo, loadDemoFeatures } from './companionDemo.js';
+import { CompanionGames } from './companionGames.js';
+import { companionCard } from './companionGameView.js';
+import { companionGameReturnSpot } from './companionGameReturn.js';
+import { CompanionBoat } from './companionBoat.js';
+import { CreatedCarPicker } from './createdCars.js';
+import { CompanionCar } from './companionCar.js';
+import { CompanionShopVisit } from './companionShop.js';
+import { ModelCache as CreatedCarModels, usableModel, RemoteCar } from './remoteCars.js';
+import { createNpcSayQueue, npcReadMs } from './npcSayQueue.js';
 import { randomId } from '../lib/secureCrypto.js';
 import { focusGame, isTextEntry, leaveDialogOnMove, reclaimHudInput } from './inputFocus.js';
 import { openAuthShortcut } from './authShortcut.js';
@@ -153,6 +163,8 @@ import { CUSTOM_ITEMS, wearingSwim } from '../data/customization.js';
 import { SwimChanger, POOL_AREA_R, AUTO_SWIM_TOAST, RESTORED_TOAST } from './swimChange.js';
 import { prefs } from './prefs.js';
 import { riderShown } from './riderVisibility.js';
+import { fpBlocked } from './fpBlock.js';
+import { startKeepAlive } from './sessionKeepAlive.js';
 import { marketApi, MarketSession } from '../api/marketApi.js';
 import { activeVehicle, chooseVehicle, findWorld } from '../api/vehicleApi.js';
 import { canCallCar, NO_CAR_MESSAGE } from '../vehicle/ownership.js';
@@ -539,7 +551,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   const getGame = (id) => {
     const key = id === 'survival' && save.member && save.authenticated ? 'survival-verified' : id;
     const Game = key === 'survival-verified' ? SurvivalSoloGame : GAMES[id];
-    if (!games[key]) { games[key] = new Game({ onEnd: showResult, onFloat: floatText, onStart: (gameId, inputMode) => save.startGame(gameId, inputMode), ctx: { save: S, persist: () => save.persist(), companion: () => miniEntry?.companion || null, world, renderer, returnToWorld: quitMini, soccerMultiplayer: () => api.openSoccerMultiplayer(), duckboatMultiplayer: () => api.openDuckboatMultiplayer(), stairsRelay: () => api.openStairsRelay(), survivalMultiplayer: () => api.openSurvivalCoop() } }); games[key].resize(innerWidth / innerHeight); }
+    if (!games[key]) { games[key] = new Game({ onEnd: showResult, onFloat: floatText, onStart: (gameId, inputMode) => save.startGame(gameId, inputMode), ctx: { save: S, persist: () => save.persist(), companion: () => miniEntry?.companion || null, followingCompanion: () => { const c = companion.current(); return c ? { ...c, look: companionLook(c) } : null; }, scriptedStairs: () => agentConversation?.startScriptedStairs(), world, renderer, returnToWorld: quitMini, soccerMultiplayer: () => api.openSoccerMultiplayer(), duckboatMultiplayer: () => api.openDuckboatMultiplayer(), stairsRelay: () => api.openStairsRelay(), survivalMultiplayer: () => api.openSurvivalCoop() } }); games[key].resize(innerWidth / innerHeight); }
     return games[key];
   };
   const openBattlePage = () => enterDedicatedBattle({
@@ -559,7 +571,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   // 🎬 신규 가입자 첫 튜토리얼 (firstTutorial.js): { dir, phase: 'cutscene'|'talk', step, replay, back, confirm, it, clock } · 지도 별 강조 시각
   let firstTut = null, mapStarPulse = 0;
   let nearest = null, stepT = 0, hint = true, nearKind = null;
-  let follow = null, followBoatMesh = null; // 따라가기 (adminFollow.js · followAtPointer) · 누구나 · 건물 · 남의 집까지
+  let follow = null, followBoatMesh = null; // 따라가기 (adminFollow.js) · 건물 · 남의 집까지 (주민을 눌러 시작하는 입력은 없앰)
   let stick = null; // 모바일 조이스틱 { x: 오른쪽, y: 앞 } (길이 0~1) · 손을 떼면 null
   let casinoSlot = null, casinoSlotOwner = null, casinoSlotSound = null;
   function closeSlotSession() {
@@ -821,13 +833,13 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
         if (m.pose) { if (!npcDriving.has(m.code)) w.remotePose(m.pose); return; }
         // 동행 세션 끝 (10-4 · S6 모두에게): 서버가 준 마지막 자리 · 시각에서 계획표 자리로 따라잡기 + button.leave 한마디 (owner 가 [그래, 가 봐] 를 눌렀으면 대화창으로 이미 봄)
         if (m.companion === 'end') {
-          npcDriving.delete(m.code); npcPoseSent.delete(m.code);
+          npcDriving.delete(m.code); npcPoseSent.delete(m.code); companion.fromNpc(m.code, null, false);
           const ago = Number.isFinite(m.at) ? (serverNow() - m.at) / 1000 : 0;
           if (w.end(m.seq, { x: m.x, z: m.z, ago }) && m.say && m.from !== net.me) others.npcSay(m.code, m.say, () => ({ x: n.npc.x, y: 0, z: n.npc.z }));
           return;
         }
         if (m.companion === 'start') {
-          if (m.from === net.me) { npcDriving.add(m.code); n.npc.command(m); } // 내가 owner → 내 화면이 몬다
+          if (m.from === net.me) { npcDriving.add(m.code); n.npc.command(m); if (m.act === 'follow') companion.fromNpc(m.code, npcShown(m.code, n.def.name), true); } // 내가 owner → 내 화면이 몬다
           else w.startRemote();
         } else if (m.act) n.npc.command(m);
         // 대화 멈춤 (5-5): 누가 말을 걸면 모든 화면에서 멈춤 (hold = 끝 시각 서버 ms, 0 이면 풀림 → 계획표 자리로 따라잡기). 같이 다니는 화면은 무시
@@ -920,6 +932,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       duplicate: () => expireSession('duplicate'),
     },
   });
+  // 로그인한 채 오래 켜 둬도 풀리지 않게 (게임 화면에 있는 동안 · 로그인 만료 안내 중엔 쉼)
+  const stopKeepAlive = startKeepAlive({ active: () => save.member && save.authenticated && mode !== 'title' && !ui.get().authExpired, ping: () => authApi.keepAlive() });
   let lastRiderHidden = !riderShown();
   const offRiderVisibility = prefs.subscribe(() => {
     const hidden = !riderShown();
@@ -928,7 +942,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     net.send({ t: 'rider.visibility', hidden });
   });
   if (world.railway) { world.railway.send = (m) => net.send(m); world.railway.online = () => net.online; } // 트램은 서버가 움직임 (못 붙었으면 이 화면 혼자)
-  const ride = new RideAlong({ net }); // 🚗 친구 차 같이 타기 (동승)
+  // 🚗 친구 차 같이 타기 (동승). 시연: "같이 타자" 라고 한 동행 AI 주민이 타러 오면 묻지 않고 태움
+  const ride = new RideAlong({ net, autoAccept: (m) => companionRiding() && m.from === companion.current()?.publicId });
   function rideHint() { return ride.riding || ride.hasRiders || undefined; }
   let rideCar = null; // 동승 중 마지막으로 본 친구 차 자리 { x, z, h } (내릴 자리 계산)
   // got: rideAlong.receive · restore · tick 의 결과. m: 받은 메시지 (ride.car 의 자리 · 카드)
@@ -1334,6 +1349,173 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (requestMarkAgain) { requestMarkAgain = false; refreshRequestMarks(true); }
     });
   }
+  // 발표 시연 (companionDemo.js): 지금 같이 다니는 주민 한 명. 서버 스위치가 꺼져 있으면 아무 연출도 하지 않는다.
+  const companion = new CompanionDemo();
+  const refreshDemoFeatures = () => loadDemoFeatures(call).then(f => companion.setEnabled(f.companion));
+  void refreshDemoFeatures();
+  // 시연 2단계: 게임에 같이 들어와 한 판 (가상 참가자 · 장면 안 주민 모습 · 결과 한 줄)
+  const companionLook = (c) => c?.look || (c?.kind === 'agent' ? others.list.get(c.publicId)?.look : llmNpcs.get(c?.code)?.npc?.av?.look) || null;
+  const companionGames = new CompanionGames({
+    companion, card: companionCard(), toast: (text) => toast(text),
+  });
+  companion.onDisable(() => companionGames.stop(false));
+  // 시연 3단계: 내 화면에서만 동행 주민 몸을 숨김 (연출이 같은 주민을 따로 그리는 동안)
+  function hideCompanion(c, on) {
+    if (c?.kind === 'agent') others.hideLocally(c.publicId, on);
+    else if (c?.kind === 'npc') { const n = llmNpcs.get(c.code)?.npc; if (n) n.demoHidden = on; }
+  }
+  // 시연 3단계: 수상택시 · 내 보트를 타면 동행 주민이 다른 배로 뒤따라옴 (companionBoat.js). 배 낚시면 그 배에서 같이 낚시. 내리면 정리
+  let companionBoatSim = null;
+  function companionAfloat(dt, t, b) {
+    const c = companion.current(), sim = companionBoatSim;
+    if (sim && (!b || !c || c.version !== sim.version)) {
+      sim.boat.dispose(); hideCompanion(sim.who, false); companionBoatSim = null;
+      if (companion.same(sim.version)) { companion.activity('walk', 'world'); toast(`${sim.who.name} 님도 배에서 내려 다시 따라와요`); }
+    }
+    if (!b || !c) return;
+    if (!companionBoatSim) {
+      const boat = new CompanionBoat({ scene: world.scene, makeBoat: makeTaxiBoat, makeAvatar: () => new Avatar(companionLook(c), { height: 1.7 }),
+        nav: (x, z) => world.boatNav(x, z), scale: ACTOR });
+      if (!boat.boat) return;
+      companionBoatSim = { boat, who: c, version: c.version };
+      hideCompanion(c, true); companion.activity('boat', 'world');
+      toast(`${c.name} 님은 다른 배를 타고 따라와요`);
+    }
+    companionBoatSim.boat.update(dt, t, { x: b.x, z: b.z, heading: b.heading, speed: b.speed }, seaFishing.active);
+  }
+  companion.onDisable(() => companionAfloat(0, 0, null));
+  // 시연 4단계: 주민이 탈 차 = 거래소에 공개된 사람들이 만든 차 중 무작위 (createdCars.js). 주민마다 한 번 골라 계속 씀
+  const createdCarModels = new CreatedCarModels();
+  const createdCars = new CreatedCarPicker({
+    list: () => call('GET', '/market/vehicle-listings?size=60').then((r) => r?.items ?? []),
+    detail: (id) => call('GET', `/market/vehicle-listings/${encodeURIComponent(id)}`),
+    build: async (d) => d.drawnPreview ? (await loadSavedModel(d.drawnPreview, { symmetric: true })).model
+      : d.previewUrl ? createdCarModels.get(`listing:${d.id}`, d.previewUrl) : null,
+    valid: (m) => usableModel(m),
+  });
+  const agentCars = new Map(); // AI 주민 publicId → 고른 차 (null = 후보 없음)
+  let carPicking = false;
+  async function createdCarFor(key) {
+    if (agentCars.has(key)) return agentCars.get(key);
+    const busy = new Set([...agentCars.values()].filter(Boolean).map((c) => c.listingId));
+    const car = await createdCars.pick(busy);
+    agentCars.set(key, car);
+    return car;
+  }
+  // 지금 동행 주민의 차: 미리 골라 둠 (운전을 시작하면 바로 그 차로 따라옴). 동행이 바뀌면 새 주민 차
+  async function companionCar() {
+    const c = companion.current();
+    if (!c || c.car || carPicking) return c?.car ?? null;
+    carPicking = true;
+    try {
+      const car = await createdCarFor(c.kind === 'agent' ? c.publicId : c.id);
+      if (car) companion.patch({ car }, c.version); // 늦게 왔으면(다른 동행) 붙이지 않음
+      return car;
+    } finally { carPicking = false; }
+  }
+  companion.subscribe((c) => { if (c && !c.car) void companionCar(); });
+  // 섬의 AI 주민들: 기본 차로 다니면 내 화면에서 사람들이 만든 차로 (10초마다 한 번, 한 번에 둘까지 새로 고름)
+  async function createdCarsForAgents() {
+    if (!companion.enabled || mode !== 'world' || !net.online || !save.member || carPicking) return;
+    carPicking = true;
+    try {
+      let fresh = 0;
+      for (const a of await nearbyAgents()) {
+        if (!others.list.has(a.publicId) || !others.usesDefaultCar(a.publicId)) continue;
+        if (!agentCars.has(a.publicId) && fresh++ >= 2) continue;
+        const car = await createdCarFor(a.publicId);
+        if (car && companion.enabled) others.useCreatedCar(a.publicId, car);
+      }
+    } catch (e) { console.warn('제작 차 고르기 실패', e?.code || e); } finally { carPicking = false; }
+  }
+  companion.onDisable(() => { for (const id of agentCars.keys()) others.useCreatedCar(id, null); agentCars.clear(); });
+  // 시연 5단계: 동행 AI 주민이 "같이 타자" 로 내 차에 타는 중인가 (기존 동승 계획이 열려 있거나 이미 내 차에 앉음)
+  function companionRiding() {
+    const c = companion.current(), it = agentConversation.state?.interaction;
+    if (c?.kind !== 'agent') return false;
+    if (others.list.get(c.publicId)?.on === net.me) return true;
+    return !!it && it.targetId === c.id && String(it.mode).startsWith('ride_') && ['PROPOSED', 'ACCEPTED', 'MEETING', 'ACTIVE', 'CANCEL_REQUESTED', 'CLEANUP_REQUIRED'].includes(it.state);
+  }
+  // 시연 5단계: "같이 타자" 없이 운전하면 동행 주민이 자기 제작 차로 뒤따라옴 (companionCar.js). 내리면 정리 → 다시 걸어서 따라옴
+  //  AI 주민은 따로 차를 타지 않는다: 내가 운전을 시작하고 3초 뒤 서버가 내 차에 태운다 (AgentConversation.autoRideWhenDriving, 안 보이게 앉음)
+  let companionCarSim = null;
+  function companionDrive(dt, t, me) {
+    const c = companion.current(), sim = companionCarSim;
+    const want = !!(me && c?.car && c.kind !== 'agent' && !companionRiding());
+    if (sim && (!want || c.version !== sim.version)) {
+      sim.car.dispose(); hideCompanion(sim.who, false); companionCarSim = null;
+      if (companion.same(sim.version) && !companionRiding()) { companion.activity('walk', 'world'); toast(`${sim.who.name} 님도 차에서 내려 다시 따라와요`); }
+    }
+    if (!want) { if (me && c && c.kind !== 'agent' && !c.car) void companionCar(); return; }
+    if (!companionCarSim) {
+      const sim2 = new CompanionCar({ car: c.car, makeCar: () => new RemoteCar(world.scene, createdCarModels),
+        makeAvatar: () => new Avatar(companionLook(c), { height: 1.7 }),
+        groundY: (x, z) => (world.levelY ? world.levelY(x, z, player.position.y) : world.groundY(x, z)) });
+      if (!sim2.ok) return;
+      companionCarSim = { car: sim2, who: c, version: c.version };
+      hideCompanion(c, true); companion.activity('car', 'world');
+      toast(`${c.name} 님이 ${c.car.name ? `'${c.car.name}'` : '만든 차'}${c.car.creator ? `(${c.car.creator} 님 작품)` : ''}를 타고 따라와요`);
+    }
+    companionCarSim.car.update(dt, t, me);
+    if (companionCarSim.car.avatar) companionCarSim.car.avatar.root.scale.setScalar(ACTOR);
+  }
+  companion.onDisable(() => companionDrive(0, 0, null));
+  // 시연 6단계: 옷가게(성수 옷가게)에 같이 들어가 둘러보고 옷 한 벌을 사서 입음 (companionShop.js, 가상 구매 · 내 냥 그대로)
+  let companionShopVisit = null;
+  function companionShopTick(dt, t) {
+    const c = companion.current(), v = companionShopVisit;
+    const inShop = mode === 'interior' && interior && shopDoor?.shop === 'boutique';
+    if (v && (!inShop || !c || c.version !== v.version || interior !== v.room)) {
+      v.visit.dispose(); companionShopVisit = null;
+      // 산 옷은 이 동행 동안 유지 (늦게 끝난 방문이 다른 동행에 붙지 않게 version 확인)
+      if (v.visit.result && companion.same(v.version)) companion.patch({ look: v.visit.result.look }, v.version);
+      if (companion.same(v.version)) { companion.activity('walk', 'world'); toast(`${v.who.name} 님이 같이 나와서 다시 따라와요`); }
+    }
+    if (!inShop || !c) return;
+    if (!companionShopVisit) {
+      const room = interior;
+      companionShopVisit = { room, who: c, version: c.version, visit: new CompanionShopVisit({
+        room: { scene: room.scene, player: room.player, halfX: room.halfX, halfZ: room.halfZ, ox: room.ox },
+        name: c.name, look: companionLook(c) || defaultLook(), makeAvatar: (l) => new Avatar(l, { height: 1.7 }), say: (text) => toast(text) }) };
+      companion.activity('shop', 'interior');
+    }
+    const visit = companionShopVisit.visit;
+    if (visit.avatar) visit.avatar.root.visible = !interior.fitting; // 피팅룸 탈의실에서는 숨김 (다른 주민처럼)
+    visit.update(dt, t);
+  }
+  companion.onDisable(() => { companionShopVisit?.visit.dispose(); companionShopVisit = null; });
+  // 산 옷: 섬에서도 그 옷으로 (내 화면). 서버가 다른 모습을 보내면 다음 확인 때 다시 입힘. 동행이 끝나면 원래 모습으로
+  let lookOverride = null;
+  function companionLookTick() {
+    const c = companion.current();
+    const want = c?.kind === 'agent' && c.look ? { id: c.publicId, look: c.look } : null;
+    if (lookOverride && (!want || want.id !== lookOverride.id)) {
+      const r = others.list.get(lookOverride.id);
+      if (r && r.look === lookOverride.look && lookOverride.before) others.look(lookOverride.id, lookOverride.before);
+      lookOverride = null;
+    }
+    if (!want) return;
+    const r = others.list.get(want.id);
+    if (!r || r.look === want.look) return;
+    lookOverride = { id: want.id, look: want.look, before: lookOverride?.before ?? r.look };
+    try { others.look(want.id, want.look); } catch (e) { console.warn('산 옷을 입히지 못했어요', e); }
+  }
+  companion.onDisable(() => companionLookTick());
+  const companionActivity = () => mode === 'racing' ? 'racing' : mode === 'constructionTeam' ? 'coopbuild' : String(mode).startsWith('construction') ? 'construction' : ui.get().casino ? 'casino' : null;
+  const demoTimers = [
+    setInterval(() => void refreshDemoFeatures(), 60000),
+    setInterval(() => void createdCarsForAgents(), 10000),
+    setInterval(() => companionLookTick(), 1000),
+    // 레이싱 센터 · 건설 · 카지노: 장면을 엔진이 그리지 않으므로 1초마다 카드만 진행 (들어가고 나오는 것도 여기서 봄)
+    setInterval(() => {
+      const kind = companion.enabled ? companionActivity() : null, active = companionGames.active;
+      if (kind && (!active || active.id !== kind)) companionGames.enterOther(kind);
+      else if (!kind && active && !active.mini) companionGames.stop();
+      else if (kind) companionGames.tick(1, 0, 'play');
+    }, 1000),
+    // 게임 · 건설 화면에서는 채팅(대화 확인)이 접혀 있다 → 그동안도 대화 · 동행이 살아 있다고 알린다 (나오면 같은 주민이 따라옴)
+    setInterval(() => { if (companion.enabled && agentConversation.state?.sessionId && !['world','interior'].includes(mode) && net.online) void agentConversation.keepalive(); }, 2000),
+  ];
   const agentConversation = new AgentConversationClient({
     notify: message => toast(message),
     notice: ({ name, text }) => net.localChat({ name, text }),
@@ -1341,7 +1523,9 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     emit: state => {
       const previous = ui.get().agentConversation;
       ui.set({ agentConversation: state });
-      if (state && !previous) openChat();
+      companion.fromAgentConversation(state);
+      // 시연용 고정 동행은 AI 대화창을 열지 않는다. 일반 에이전트 대화는 기존처럼 바로 연다.
+      if (state && !previous && !state.silent) openChat();
     },
     id: randomId, account: () => ui.get().account?.id ?? ui.get().player?.id,
   });
@@ -1349,14 +1533,39 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (!['world','interior'].includes(mode) || !net.online) return;
     keys.clear(); stick = null; stopFollow();
     if (seaFishing.active) seaFishing.cancelInput();
+    // 시연: 같이 다니는 주민을 다시 더블클릭 → 동행을 끝내고 주민은 그 자리에 멈춤 (채팅은 열지 않음)
+    const talking = agentConversation.state;
+    if (talking?.sessionId && !talking.pending && talking.playerId === targetId) { await agentConversation.dismiss(); return; }
     // Every double-click opens the chat with "○○에게 할 말", even after the chat was closed with X.
     openChat();
     await agentConversation.open(targetId, name);
   }
+  // 더블클릭 동행: 아무 주민이나 말 없이 따라온다. 같은 주민을 다시 더블클릭하면 그 자리에 멈추고 원래 하던 일로 돌아간다.
+  const companionName = (name) => `${name || '주민'} 님`;
+  async function startScriptedFollow(targetId, name = null) {
+    const current=agentConversation.state;
+    if(current?.silent && current.playerId===targetId) {
+      // 다시 더블클릭: 동행 끝. 나현(고정 낚시 주민)은 서버가 끝인사로 처리해 바로 원래 낚시 자리로, 다른 주민은 그 자리에 멈춤
+      await agentConversation.dismiss();
+      toast(current.name==='나현' ? `${companionName(current.name)}이 낚시하러 돌아가요.` : `${companionName(current.name)}과 동행을 마쳤어요.`);
+      return;
+    }
+    keys.clear(); stick=null; stopFollow();
+    if(seaFishing.active) seaFishing.cancelInput();
+    const started=await agentConversation.startScriptedFollow(targetId);
+    if(started) toast(`${companionName(started.name || name)}이 함께 갈게요.`);
+  }
+  function bringScriptedCompanionIntoCar() {
+    if(!agentConversation.state?.silent) return;
+    const name=agentConversation.state.name;
+    // Island transport state reaches the server on the next socket pose; wait one short turn before validating its seat.
+    setTimeout(()=>void agentConversation.startScriptedRide().then(result=>{
+      if(result) toast(`${companionName(name)}이 차에 타고 있어요.`);
+    }).catch(()=>{}),350);
+  }
   const nearbyAgents = async () => (await call('GET','/agent-conversations/nearby')).items;
-  let followClickTimer, agentSelectionEpoch = 0;
+  let agentSelectionEpoch = 0;
   async function agentAtPointer(e) {
-    clearTimeout(followClickTimer);
     if (e.button !== 0 || !['world','interior'].includes(mode) || ui.get().dialog || ui.get().shop || ui.get().casino) return;
     const selectionEpoch = ++agentSelectionEpoch;
     try {
@@ -1372,7 +1581,15 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
         }
       }
       const targetId=pickNearest(points,e.clientX,e.clientY);
-      if(targetId) await openAgentConversation(targetId, candidates.find(c=>c.playerId===targetId)?.name ?? null);
+      if(targetId) {
+        const target=candidates.find(c=>c.playerId===targetId);
+        // 더블클릭 = 말 없는 동행 (모든 유저 · 모든 주민). 서버에서 동행이 꺼져 있으면 예전 AI 대화로 돌아간다.
+        try { await startScriptedFollow(targetId,target?.name ?? null); }
+        catch(error) {
+          if(['SCRIPTED_COMPANION_FORBIDDEN','FOLLOW_DISABLED'].includes(error?.code)) await openAgentConversation(targetId,target?.name ?? null);
+          else throw error;
+        }
+      }
     } catch(error) { toast(error.message); }
   }
   canvas.addEventListener('dblclick',agentAtPointer);
@@ -1589,7 +1806,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       player.visible = true;
       if (prev === 'title' || prev === 'make') preloadIsland(); // 늦게 붙은 GLB 를 들어가는 어두운 화면 동안 미리 올림
     }
-    if (m === 'mini') { ui.set({ mini: { title: '', hint: '', hearts: 0, maxHearts: 0, timer: 100, score: 0, combo: '', showTimer: false } }); mini.setPlayer(S.look); mini.start(); }
+    if (m === 'mini') { ui.set({ mini: { title: '', hint: '', hearts: 0, maxHearts: 0, timer: 100, score: 0, combo: '', showTimer: false } }); mini.setPlayer(S.look); mini.start(); companionGames.enterMini(mini); }
+    if (prev === 'mini' && m !== 'mini') companionGames.stop();
     if (m !== 'mini') { const o = document.getElementById('miniOverlay'); if (o) o.innerHTML = ''; }
     if (prev === 'mini' && m !== 'mini') mini?.leave?.();
     syncBgm();
@@ -1613,7 +1831,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
         canvas.style.visibility = 'hidden'; // 섬 캔버스는 그리지 않음 (frame 이 racing 모드는 건너뜀)
         const open = () => {
           if (racing !== true) return; // 트레일러 동안 로그아웃 · 타이틀 등으로 닫힘
-          racing = openRacingCenter(document.body, { member: () => save.member && save.authenticated, look: () => S.look, nickname: () => S.name, companion, onExit: () => { racing = null; canvas.style.visibility = ''; backToIsland(); } });
+          racing = openRacingCenter(document.body, { member: () => save.member && save.authenticated, look: () => S.look, nickname: () => S.name, companion, scriptedRace: () => agentConversation?.startScriptedRace(), onExit: () => { racing = null; canvas.style.visibility = ''; backToIsland(); } });
         };
         // 들어갈 때마다 우리 섬 F1 레이서 트레일러 약 3초 (#13, 레이스 설정 '입장 영상' 으로 끔 · 건너뛰기 가능) → 끝나면 센터
         let trailer = null;
@@ -1637,6 +1855,14 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     transition(() => {
       const r = miniEntry?.ret || [world.spawn.x, world.spawn.z];
       player.position.set(r[0], world.groundY(r[0], r[1]), r[1]);
+      const active = companion.current();
+      const code = miniEntry?.companionNpc || (active?.kind === 'npc' ? active.code : null);
+      const npc = code ? llmNpcs.get(code)?.npc : null;
+      const spot = npc && companionGameReturnSpot(player.position, guideSnap);
+      if (spot && npc.walker.summon(net.me, spot, { snap: guideSnap })) {
+        npcDriving.add(code);
+        companion.fromNpc(code, npcShown(code, llmNpcs.get(code)?.def?.name), true);
+      }
       net.warp('interior'); // 정상 순간이동 → 서버 이동 판정이 한 번 재지 않음 (14번 T4)
       setMode('world'); snapCamera();
     });
@@ -1860,7 +2086,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (seaFishing.showcase) return; // 획득 장면 중에는 휠로 카메라를 바꿀 수 없다.
       if (homePlacing?.preparing) return;
       const on = fpOn(); // 탈것에선 1인칭을 켜 둔 채라도 휠은 3인칭 확대·축소
-      const v = wheelView({ fp: on, dist: cam.dist, push: cam.push }, e.deltaY, { min: 7 * PERSON, max: 28, step: 0.01 * PERSON });
+      const v = wheelView({ fp: on, dist: cam.dist, push: cam.push }, e.deltaY, { min: 7 * PERSON, max: 28, step: 0.01 * PERSON, noFp: fpBlocked() });
       cam.dist = v.dist; cam.push = v.push;
       if (v.fp !== on) setFirstPerson(v.fp);
     }
@@ -2043,7 +2269,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
         quitWhenBack(play);
         return;
       }
-      enterRacing({ game: 'racing', ret: [player.position.x, player.position.z] }, { name: npcShown(def.code, def.name), color: def.tag, onEvent });
+      enterRacing({ game: 'racing', ret: [player.position.x, player.position.z], companionNpc: def.code }, { name: npcShown(def.code, def.name), color: def.tag, onEvent });
     }, PLAY_ENTER_MS);
   }
   // 같이 배틀하다 결승 전에 섬으로 돌아오면 그만둠으로 알림 (세션을 닫음, 친밀도 · 오늘 한 일 없음)
@@ -2069,6 +2295,19 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
         if (def.voice) speakNearbyNpc(def, text);
       }, 1500);
     }, 500);
+  }
+  // 대화창 하나(d)에 쌓인 다음 말들 — 다른 주민 창으로 바뀌면 그 창의 줄은 버려짐 (늦은 대답이 새 창을 덮지 않게)
+  const npcSayQueue = createNpcSayQueue();
+  async function npcSayOne(d, words) {
+    d.buttons = null; d.expand = null; d.accept = false;
+    d.thinking = true; d.heard = words; d.lines = ['…']; d.i = 0; d.shown = 1;
+    d.revealTo = undefined; d.rate = undefined; d.quiet = false; npcSpeaker.stop(); pushDialog();
+    const r = await d.talk.say(words, islandClock());
+    if (r?.request) { toast(r.request); d.talk.stale = true; } // 다른 주민의 부탁(말 전하기)을 함 (11단계)
+    if (dialog !== d) { npcSayQueue.drop(d); return; }
+    showNpcReply(d, r);
+    const next = npcSayQueue.next(d);
+    if (next) { d.sayPending = true; setTimeout(() => { d.sayPending = false; if (dialog === d) void npcSayOne(d, next); else npcSayQueue.drop(d); }, npcReadMs(r?.speech)); }
   }
   function showNpcReply(d, r) {
     d.thinking = false;
@@ -2306,6 +2545,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   // 회원 집 들어가기: 지금 섬 위치를 돌아올 자리로 서버에 남기고 서버 배치로 방을 꾸밈
   async function enterHome(spaceId, exitLabel = null) { // exitLabel: 주거 세대면 "n층 복도로 나가기"
     if (!save.member || !save.authenticated) return false;
+    // Begin before the door transition so the runner can reach the same trusted entrance and join inside.
+    if(agentConversation.state?.silent) await agentConversation.startScriptedHome(spaceId).catch(()=>{});
     const p = player.position, [bx, bz] = [p.x, p.z], by = yaw || 0;
     let r;
     try { r = await housing.enter(spaceId, { x: +bx.toFixed(2), z: +bz.toFixed(2), ry: +by.toFixed(2) }); }
@@ -3001,6 +3242,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     canvas.focus({ preventScroll: true }); sfx.open();
     if (myVehicleAssetId) trackDriveStarted(myVehicleAssetId);
     tutorial.near('car');
+    // 차량 승하차 단위 테스트는 대화 모듈을 만들지 않으므로, 실제 섬 엔진에서만 동행 탑승을 연결한다.
+    if(typeof agentConversation !== 'undefined') bringScriptedCompanionIntoCar();
     toast('W 가속 · S 브레이크 · A/D 핸들 · Shift 부스터 · V / E 내리기');
     // 걷기 안내 중에 차에 타면 같은 목적지로 차 길을 다시 찾는다 (1101 #14)
     const walking = walkGuide.current?.place;
@@ -3257,6 +3500,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     const ranking = settlement || r.taste ? null : await save.ranking(id);
     setTimeout(() => {
       if (owner !== save.owner || mode !== 'mini') return;
+      rows = companionGames.resultRows(id, score, rows); // 같이 한 주민 결과 한 줄 (보상 · 기록과 별개)
       ui.set({ result: { id, title, rows, score, coins, best: r.best, isBest: r.isBest && score > 0, myRank: r.myRank ?? ranking?.me?.rank ?? null, ranking: ranking?.list ?? null, online: !!ranking, settlement, taste: !!r.taste, tasteMessage: null } });
       if (coins > 0) sfx.coin();
     }, 700);
@@ -3339,11 +3583,13 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (mode === 'world' && !tour) U.uCurve.value = WORLD_CURVE * (1 - (1 - FP_CURVE) * cam.fpT);
   }
   function setFirstPerson(on) {
+    on = on && !fpBlocked(); // 1인칭 막기 (휠 · F · 버튼 · 낚시 끝나고 되돌리기 모두 여기를 지남)
     cam.fp = on; cam.push = 0;
     if (on) { cam.look = FP_LOOK.start; cam.dist = 7 * PERSON; }
     ui.set({ firstPerson: on });
   }
   function toggleFirstPerson() {
+    if (fpBlocked() && (mode === 'world' || (mode === 'interior' && interior?.view))) { toast(i18n.t('fpBlockedToast')); return; }
     if (mode === 'interior' && interior?.view) {
       interior.view.setFirstPerson(!interior.view.fp); ui.set({ firstPerson: interior.view.fp, roomView: { overview: false }, marketCamera: interior.marketMode?.() ?? null });
       toast(interior.view.fp ? (coarsePointer() ? '1인칭 시점 · 👁️ 버튼으로 돌아가요' : '1인칭 시점 · F 나 휠로 돌아가요') : '3인칭 시점');
@@ -3354,6 +3600,12 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     setFirstPerson(!cam.fp);
     toast(cam.fp ? '1인칭 시점 · F 나 휠로 돌아가요' : '3인칭 시점');
   }
+  // 1인칭 막기를 켜면 (폰 설정 · 로그인으로 불러온 설정) 보고 있던 1인칭을 바로 3인칭으로
+  const offFpBlock = prefs.subscribe(() => {
+    if (!fpBlocked()) return;
+    if (cam.fp) setFirstPerson(false);
+    if (interior?.view?.fp) { interior.view.setFirstPerson(false); if (mode === 'interior') ui.set({ firstPerson: false }); }
+  });
   // 건물 안 시점 조작 안내: PC 에서 처음 들어갈 때 한 번만, 들어왔다는 안내(0.4초 뒤 · 2.6초)가 끝난 다음에
   //  휴대폰은 조이스틱 위 👁️ · 🏠 버튼이 보여서 따로 안내하지 않음
   let viewTipShown = false;
@@ -3506,12 +3758,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     // 멈췄다 뗐으면(마지막으로 움직인 지 0.1초 넘게) 그 자리에서 멈춤 · 휙 밀고 뗐으면 조금 더 돌다 멈춤
     if (wasSpin) { interior?.releaseMirror(performance.now() - drag.mt > 100); return; }
     if (mode === 'world' && e.type === 'pointerup' && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6 && performance.now() - drag.t < 500) {
+      // 다른 주민을 눌러 따라가기는 없앴다 (시연: 더블클릭은 AI 주민 동행만)
       if (dialog) interact();
-      else if (!taxi.riding) {
-        clearTimeout(followClickTimer);
-        const {clientX,clientY}=e;
-        followClickTimer=setTimeout(()=>{if(!ui.get().agentConversation && !keys.size)followAtPointer(clientX,clientY);},300);
-      }
     }
   };
   const onCtx = (e) => e.preventDefault();
@@ -3523,30 +3771,10 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
   canvas.addEventListener('contextmenu', onCtx);
 
   // ---------- 따라가기 (adminFollow.js) ----------
-  //  follow: { id, name, boat, walk, hopping, hopUntil, walkingInside } · 섬에서 다른 주민 클릭 → 그 사람 뒤를 따라감 (누구나 · 알림 없음)
+  //  follow: { id, name, boat, walk, hopping, hopUntil, walkingInside } · 다른 주민 뒤를 따라감
+  //  주민을 눌러 따라가기 시작하는 입력은 없앴다 (시연: 더블클릭은 AI 주민 동행만). 따라가기 진행 · 멈춤 처리는 그대로 둔다.
   //  걸을 때는 길로 (벽 · 물 안 지남) · 그 사람이 건물 · 남의 집에 들어가면 따라 들어가고 나오면 따라 나옴
   //  WASD · Esc · 그 사람이 섬을 떠나거나 미니게임 · 혼자 쓰는 방으로 가면 멈춤
-  function followAtPointer(cx, cy) {
-    if (!canFollow(ui.get().account?.role) || mode !== 'world' || homePlacing || tour || cab || subway) return;
-    if (car.driving || ride.riding || taxi.riding || trainRide || seaFishing.active || seated) return;
-    const rc = canvas.getBoundingClientRect();
-    camera.updateMatrixWorld();
-    const points = [];
-    for (const r of others.list.values()) {
-      if (!r.av.root.visible) continue;
-      for (const h of [0.5, 1.2, 2.0]) { // 발 · 몸 · 머리 어디를 눌러도
-        const q = screenOf(r.av.root.position, h * PERSON, camera, U.uCurve.value, rc.width, rc.height);
-        if (q) points.push({ id: r.id, sx: q.sx + rc.left, sy: q.sy + rc.top });
-      }
-    }
-    const id = pickNearest(points, cx, cy);
-    if (!id) return;
-    if (follow?.id === id) { stopFollow('따라가기를 멈췄어요'); return; }
-    const r = others.list.get(id);
-    follow = { id, name: r.member || r.name, boat: false, walk: {} };
-    sfx.click();
-    toast(`👣 ${follow.name}님을 따라가요 (움직이거나 Esc 로 멈춤)`);
-  }
   function stopFollow(msg) {
     if (!follow) return;
     follow = null;
@@ -3708,12 +3936,15 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     const mv = _mv.set(0, 0, 0);
     const access = movementAccess();
     let autoStep = false;
+    if (!taxi.riding && companionBoatSim) companionAfloat(dt, t, null);
+    if (!car.driving && companionCarSim) companionDrive(dt, t, null);
     if (taxi.riding) {
       const still = dialog || ui.get().tutorialDialogOpen || seaFishing.active; // 배낚시 중에는 배를 조종하지 않음 (A/D 는 낚싯대 방향)
       if (boatGuide?.automatic && (stick || (!still && keys.has('Space')))) boatAutoManual();
       if (boatGuide?.automatic) { if (still) { taxi.goal = null; boatPilot.reset(); } else boatAutoSteer(dt); }
       if (still) taxi.goal = null;
       const b = taxi.update(dt, t, still ? new Set() : stickKeys(keys, stick));
+      companionAfloat(dt, t, b);
       cam.yaw = vehicleCamYaw(cam.yaw, b.heading, b.speed, dt, drag.on);
       yaw = b.heading;
       if (seaFishing.active) {
@@ -3742,6 +3973,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       const fly = carNav.current?.automatic && carNav.current.straight && access.automatic; // F1 자동 운전: 일직선 · 모든 오브젝트 무시 (car.flyTo)
       const drive = !fly && carNav.current?.automatic && access.automatic ? autoDriveKeys(dt) : null; // 차 자동 이동: 키만 대신 누름 (성능 · 충돌은 손 운전과 같음)
       const c = fly ? car.flyTo(dt, t, carNav.current.place) : car.update(dt, t, drive ?? (busy ? new Set() : stickKeys(keys, stick)), { spaceBrake: licenseRun.active() });
+      companionDrive(dt, t, { x: car.pos.x, z: car.pos.z, h: car.heading, speed: car.v });
       if (c.done) { const name = carNav.current.place.name; stopNavigation(); sfx.gold(); toast(`${name}에 도착했어요!`); }
       yaw = c.heading;
       player.visible = riderShown(); // 1인칭으로 걷다 탔으면 다시 보이게 · 사람 숨기기면 차만 (riderVisibility.js)
@@ -4318,9 +4550,18 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
           : '엘리베이터로 내 텃밭 층에 가서 다 자란 작물을 수확하세요' };
   };
   function enterMinigame(it) {
-    if (it.game === 'battleroyale') { openBattlePage(); return; }
+    if (it.game === 'battleroyale') { if (!battleWithCompanion()) openBattlePage(); return; }
     miniEntry = it; mini = getGame(it.game);
     transition(() => setMode('mini'));
+  }
+  // 시연: 동행 주민이 있으면 배틀은 섬 안 연습 경기로 (첫 봇 = 그 주민 · 이름 그대로, 기존 "주민과 같이 배틀" 경로). 끝나면 섬으로 돌아와 같은 주민이 따라옴
+  function battleWithCompanion() {
+    const c = companion.current();
+    if (!c || mode !== 'world') return false;
+    miniEntry = { ret: [player.position.x, player.position.z], game: 'battleroyale', companion: { name: c.name, onEvent: () => Promise.resolve(null) } };
+    mini = getGame('battleroyale');
+    transition(() => setMode('mini'));
+    return true;
   }
   // 길 안내 종류 → 목적지 (지금 자리 기준 · 바로 알 수 있는 것만). 편지 [길 안내] 단추가 쓴다
   function mainStoryJobTarget(kind) {
@@ -5280,11 +5521,13 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
         others.update(dt,t,interior.camera,{seatHAt:(x,z)=>nearestSeatH(x,z),show:!interior.fitting,me:{x:p.x,y:p.y,z:p.z,place:room,status:activityStatus},meVisible:interior.player.visible&&!interior.fpSeen,room,scene:interior.scene,fps}); // 피팅룸 탈의실이면 다른 주민 · 이름표 · 말풍선 숨김
         if (housing.active) pollHome();
       }
+      companionShopTick(dt, t);
       if (tryRoom) { tryRoom.update(dt, t, keys); renderer.render(tryRoom.room.scene, tryRoom.room.camera); } // 가구점 놓아 보기: 가게 대신 내 집
       else if (decorRoom) { decorRoom.update(dt); renderer.render(decorRoom.room.scene, decorRoom.room.camera); } // 홈데코 내 방 미리보기
       else renderer.render(interior.scene, interior.camera);
     } else if (mode === 'mini') {
       mini.update(dt, t, keys);
+      companionGames.tick(dt, t, mini.state);
       tickClock(dt);
       dayNight.applyMini(mini, gameMinutes / 60);
       renderMinigameScene(renderer,mini);
@@ -5295,6 +5538,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     if (fishingPhase !== sentFishingPhase || (fishingPhase !== 'off' && fishNow - sentFishingAt >= 2000)) {
       const caughtLook = fishingPhase === 'caught' ? seaFishing.heldFishLook() : null; // 낚아 든 물고기: 다른 화면에도 줄 끝에 매달려 보임
       net.send(caughtLook ? { t: 'fishing', phase: fishingPhase, fish: caughtLook } : { t: 'fishing', phase: fishingPhase });
+      // Active follow companions mirror the current fishing pose. The server ignores this unless a real follow plan exists.
+      if (save.member) void fishingApi.followAction(fishingPhase).catch(() => {});
       sentFishingPhase = fishingPhase;
       sentFishingAt = fishNow;
     }
@@ -5766,16 +6011,12 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     interact, choose, closeDialog,
     // LLM NPC 에게 말하기: 대답이 올 때까지 "…" → 대답을 한 글자씩 (목소리가 켜져 있으면 목소리에 맞춰) · 이름표 옆에 감정
     //  말로는 주민이 움직이지 않음 (D5): 대답의 제안 버튼(같이 가기 · 따라와 …)을 눌러야 움직임
+    //  대답을 기다리는 동안 더 보낸 말은 버리지 않고 차례로 (npcSayQueue): 앞 대답을 읽을 틈을 두고 다음 말을 보낸다
     async npcSay(text) {
-      const d = dialog;
-      if (!d?.talk || d.thinking || !text.trim()) return;
-      d.buttons = null; d.expand = null; d.accept = false;
-      d.thinking = true; d.heard = text.trim(); d.lines = ['…']; d.i = 0; d.shown = 1;
-      d.revealTo = undefined; d.rate = undefined; d.quiet = false; npcSpeaker.stop(); pushDialog();
-      const r = await d.talk.say(text, islandClock());
-      if (r?.request) { toast(r.request); d.talk.stale = true; } // 다른 주민의 부탁(말 전하기)을 함 (11단계)
-      if (dialog !== d) return;
-      showNpcReply(d, r);
+      const d = dialog, words = text.trim();
+      if (!d?.talk || !words) return;
+      if (npcSayQueue.waiting(d)) { npcSayQueue.push(d, words); return; }
+      await npcSayOne(d, words);
     },
     // [🚩 신고] (설계 14-2 11단계): 지금 보이는 주민 대답을 운영팀에 알림 (대사 · 모드 · 노트 id)
     async npcReport() {
@@ -6164,7 +6405,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       if (car.driving || taxi.riding || trainRide || tour) { toast('탑승을 마친 다음 시작해 주세요'); return; }
       closeDialog(); stopNavigation(); keys.clear(); coop.release();
       ui.set({ bag: null, questLog: null, garage: null, phone: null, photo: null });
-      openBattlePage();
+      if (!battleWithCompanion()) openBattlePage();
     },
     // 📱 폰: app = null(홈 화면) | 'car' | 'settings' | 'friends' | 'mail' — 다른 창을 여는 앱은 폰을 닫고 그 창을 엶
     openPhone(app = null, extra = {}) {
@@ -6973,6 +7214,11 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
     openAgentConversation,
     sendAgentConversation: text => agentConversation.send(text),
     refreshAgentInteraction: () => agentConversation.refreshInteraction(),
+    /** 발표 시연: 지금 같이 다니는 주민 (스위치가 꺼져 있거나 동행이 없으면 null) · 구독 */
+    companion: () => companion.current(),
+    /** 시연 전 확인: 지금 쓸 수 있는 제작 차 후보 수 */
+    createdCarCandidates: () => createdCars.count(),
+    companionDemo: companion,
     cancelAgentInteraction: () => agentConversation.cancelInteraction(),
     async validateAgentConversation() {
       const session=agentConversation.state;
@@ -7012,7 +7258,7 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       stopNavigation(); cancelMapPick(); mmTap.cancel();
       cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', onHiddenSteps); stopHiddenSteps();
-      offRiderVisibility(); net.close(); others.clear(); placeLabels.dispose(); offReviewed();
+      offFpBlock(); stopKeepAlive(); offRiderVisibility(); net.close(); others.clear(); placeLabels.dispose(); offReviewed();
       removeEventListener('keydown', onKeyDown); removeEventListener('keydown', onDozeKey); removeEventListener('keyup', onKeyUp); removeEventListener('blur', onBlur); removeEventListener('focus', onFocus);
       fishingSpaceInput.reset(); fishingDirectionInput.reset(); fishingPointerInput.reset();
       removeEventListener('pointerup', fishingPointerInput.up, true); removeEventListener('pointercancel', fishingPointerInput.cancel, true); removeEventListener('blur', fishingPointerInput.cancel);
@@ -7021,7 +7267,8 @@ async function bootEngine({ canvas, minimap: mm, floaters, tags }, boot) {
       removeEventListener('keydown', fishingSpaceInput.down, true); removeEventListener('keyup', fishingSpaceInput.up, true); removeEventListener('blur', fishingSpaceInput.reset);
       removeEventListener('wheel', onWheel); removeEventListener('pointermove', onPointerMoveWin); removeEventListener('pointerup', onPointerUpWin);
       removeEventListener('resize', resize);
-      clearTimeout(followClickTimer); canvas.removeEventListener('dblclick',agentAtPointer); void agentConversation.close();
+      canvas.removeEventListener('dblclick',agentAtPointer); void agentConversation.close();
+      for (const t of demoTimers) clearInterval(t); companion.setEnabled(false);
       canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove); canvas.removeEventListener('pointerup', onUp);
       offCasinoPointer(); cancelCanvasDrag();
       canvas.removeEventListener('pointercancel', onUp); canvas.removeEventListener('lostpointercapture', cancelCanvasDrag); canvas.removeEventListener('contextmenu', onCtx);

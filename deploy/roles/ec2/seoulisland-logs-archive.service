@@ -1,0 +1,12 @@
+# /etc/systemd/system/seoulisland-logs-archive.service — 어제 백엔드 로그를 txt 로 쓰고 7일 지난 것은 지운다.
+# 설치: deploy/roles/ec2/install-backend-logs.sh · 설명: docs/ops/backend-logs.md
+[Unit]
+Description=Seoulisland backend logs: journald -> daily txt (keep 7 days)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/seoulisland-logs-archive.sh
+# 0번 코어는 서비스 몫 (빌드와 같은 규칙), 낮은 우선순위
+CPUAffinity=1-3
+Nice=10
+IOSchedulingClass=idle

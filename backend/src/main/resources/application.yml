@@ -112,7 +112,18 @@ management:
           DEGRADED: 200
 
 app:
+  # 발표 시연: 말 건 주민이 끝인사까지 따라오며 게임 · 낚시 · 배 · 차 · 옷가게를 함께함 (CompanionDemo, GET /api/v1/demo/features).
+  # 끄면 예전 동작 (DEMO_COMPANION_ENABLED=false). 롤백 절차: docs/agents/companion-demo.md
+  demo:
+    companion:
+      enabled: ${DEMO_COMPANION_ENABLED:true}
   agents:
+    follow:
+      # 더블클릭 동행 (2026-11-19): 모든 유저가 아무 AI 주민이나 더블클릭하면 말 없이 따라옴 (대답 · LLM 없음).
+      # 끄면(AGENT_FOLLOW_ENABLED=false) 예전처럼 시연 계정만 나현과 동행하고, 나머지는 AI 대화로 돌아간다.
+      enabled: ${AGENT_FOLLOW_ENABLED:true}
+      # 섬 전체 동시 동행 수 상한 (넘으면 "지금은 주민들이 바빠요")
+      max-active: ${AGENT_FOLLOW_MAX_ACTIVE:50}
     racing:
       # 레이싱 "AI로 채우기" 에이전트: 한 판 뒤 쉬는 시간 (다른 에이전트가 돌아가며 나감)
       race-cooldown: ${AGENTS_RACING_RACE_COOLDOWN:PT2M}
@@ -123,6 +134,8 @@ app:
         initial-delay-ms: 180000
         size: ${AGENTS_RACING_VIRTUAL_SIZE:6}
         cooldown: ${AGENTS_RACING_VIRTUAL_COOLDOWN:PT30M}
+    # AI 주민 동시 출근 절대 상한 (2026-11-19): 교대 자동 · 모두 출근 · 고정 · 개별 출근 어느 모드여도 이 수를 넘지 않는다
+    online-cap: ${AGENT_ONLINE_CAP:50}
   richest-title:
     # "동글서울 1등부자" 자동 칭호: 실제 유저 보유 냥 1등을 다시 계산하는 주기 (RichestTitleService). 서버 뜬 뒤 1분에 처음 계산
     interval-ms: ${RICHEST_TITLE_INTERVAL_MS:3600000}
@@ -233,8 +246,9 @@ app:
     # 접속 안정 (서버 다듬기 S1, docs/designs/server-scale-and-admin.md A장)
     # 소켓이 끊겨도 이만큼은 자리에 남긴다. 그 안에 다시 붙으면 같은 번호 · 입장/퇴장 알림 없음
     leave-grace: ${ISLAND_LEAVE_GRACE:20s}
-    # 탭을 숨긴 채(자리 비움 💤) 이만큼 지나면 조용히 정리
-    away-cleanup: ${ISLAND_AWAY_CLEANUP:10m}
+    # 탭을 숨긴 채(자리 비움 💤) 이만큼 지나면 조용히 정리. 0s = 내보내지 않음 (오래 켜 둬도 섬에 남음)
+    # 섬이 꽉 차면(max-players) 새로 들어오는 사람을 위해 가장 오래 비운 주민부터 내보낸다
+    away-cleanup: ${ISLAND_AWAY_CLEANUP:0s}
     # 서버 WS ping 간격 · 메시지도 pong 도 없으면 소켓을 닫는 시간 (닫아도 위 유예 뒤에 퇴장)
     ping-interval: ${ISLAND_PING_INTERVAL:15s}
     timeout: ${ISLAND_TIMEOUT:45s}

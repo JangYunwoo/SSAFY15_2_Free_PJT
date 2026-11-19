@@ -98,7 +98,8 @@ class NpcStateTest {
                 .containsEntry("mood", "calm").containsEntry("bond", "new");
         assertThat(new NpcState(at("rangi", 12, 0)).now("rangi").tags()).containsEntry("doing", "work").containsEntry("time", "noon");
         assertThat(new NpcState(at("rangi", 19, 0)).now("rangi").tags()).containsEntry("doing", "watch_lights").containsEntry("time", "evening");
-        assertThat(new NpcState(at("rangi", 2, 0)).now("rangi").tags()).containsEntry("doing", "sleep").containsEntry("time", "night");
+        // 2026-11-19: 주민은 자지 않는다 — 밤 칸은 저녁 활동(불빛 구경)을 이어 간다
+        assertThat(new NpcState(at("rangi", 2, 0)).now("rangi").tags()).containsEntry("doing", "watch_lights").containsEntry("time", "night");
         assertThat(new NpcState(at("rangi", 23, 30)).now("rangi").tags()).containsEntry("energy", "tired");
         assertThat(NpcState.energy(NpcPeople.of("rangi"), 9)).isCloseTo(0.9, within(1e-9));
         assertThat(NpcState.energy(NpcPeople.of("rangi"), 23)).isCloseTo(0.25, within(1e-9)); // 22시 0.3 → 0시 0.2 사이
@@ -184,7 +185,7 @@ class NpcStateTest {
             }
             System.out.printf("%s 뭐 해? 아침 %s / 낮 %s / 밤 %s / 기분 나쁨 %s%n", code, morning, noon, night, down);
         }
-        assertThat(whatDoing("rangi", new NpcState(at("rangi", 2, 0)))).allMatch(t -> t.contains("자고 있었어"));
+        assertThat(whatDoing("rangi", new NpcState(at("rangi", 2, 0)))).noneMatch(t -> t.contains("자고 있었어"));
     }
 
     @Test
@@ -340,8 +341,7 @@ class NpcStateTest {
     void refuseRules() {
         UUID me = UUID.randomUUID();
         NpcState night = new NpcState(at("rangi", 2, 0));
-        assertThat(night.refuse(night.now("rangi"), me, NpcAction.GO_WALK, "gyeongbok")).get().extracting(NpcPeople.Refuse::note)
-                .isEqualTo("refuse.sleepy");
+        assertThat(night.refuse(night.now("rangi"), me, NpcAction.GO_WALK, "gyeongbok")).as("자는 칸 거절은 없어짐").isEmpty();
         NpcState evening = new NpcState(at("rangi", 19, 0));
         assertThat(evening.refuse(evening.now("rangi"), me, NpcAction.GO_WALK, "namsan")).isEmpty();
         assertThat(evening.refuse(evening.now("rangi"), me, NpcAction.PLAY, "fish")).get().extracting(NpcPeople.Refuse::note)
@@ -386,7 +386,7 @@ class NpcStateTest {
         assertThat(refuseAt("factory", off, 15, NpcAction.GO_RIDE, "gyeongbok")).isEmpty();
         assertThat(refuseAt("factory", off, 10, NpcAction.GO_WALK, "namsan")).contains("refuse.dayoff_hours");
         assertThat(refuseAt("factory", off, 19, NpcAction.GO_WALK, "namsan")).contains("refuse.dayoff_hours");
-        assertThat(refuseAt("factory", off, 3, NpcAction.GO_WALK, "namsan")).contains("refuse.sleepy");
+        assertThat(refuseAt("factory", off, 3, NpcAction.GO_WALK, "namsan")).isNotEqualTo(java.util.Optional.of("refuse.sleepy"));
         // 다른 주민은 dayoff 를 안 씀 → 날짜와 상관없음
         assertThat(NpcPeople.eval("1 - dayoff", NpcState.vars(NpcPeople.of("factory"), null))).isEqualTo(1.0);
     }

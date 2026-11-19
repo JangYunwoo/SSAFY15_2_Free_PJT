@@ -5,6 +5,15 @@ export const MAX_AWAITING = 6;
 /** If a reply never arrives (agent left, server restart), the typing line clears this long after it was due. */
 const TYPING_GRACE_MS = 15000;
 const SESSION_LOST = ['SESSION_EXPIRED','AGENT_NOT_NEAR','NOT_ON_ISLAND','AGENT_NOT_FOUND','CHAT_NOT_ALLOWED','SPACE_NOT_ALLOWED'];
+/** Failures said in the resident's own voice (it is on its way). Every other failure is technical: developer log only, never a chat line. */
+const IN_CHARACTER = ['AGENT_MOVING','AGENT_HANDOFF'];
+const escapeName = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export function isAgentAddress(text, names = []) {
+  return /^\s*@?[가-힣]{2,5}(?:아|야|님|씨)(?=$|[\s,，!?？~.:])/u.test(text)
+    || names.some(name => new RegExp(`^\\s*@?${escapeName(name)}(?:아|야|님|씨)?(?=$|[\\s,，!?？~.:])`, 'u').test(text));
+}
+/** Developer diagnostics for a failure the chat does not show (the real cause stays visible in the console). */
+export function diagnose(where, e) { console.warn(`AI 대화 ${where} 실패`, e?.code || e?.status || '', e?.message || e); }
 
 /**
  * Explicit target, request epoch and bounded transcript. No game actions are dispatched here.
@@ -49,17 +58,22 @@ export class AgentConversationClient {
     const next = (this.mutations ?? Promise.resolve()).catch(() => {}).then(fn);
     this.mutations = next.catch(() => {}); return next;
   }
-  async close() {
+  async close(release = false, stay = false) {
     const s = this.state; this.epoch++; this.update(null);
-    if (s?.sessionId) await this.mutate(() => this.call('POST', '/agent-conversations/close', { sessionId: s.sessionId }).catch(() => {}));
+    if (s?.sessionId) await this.mutate(() => this.call('POST', '/agent-conversations/close', { sessionId: s.sessionId, ...(release?{release:true}:{}), ...(release&&stay?{stay:true}:{}) }).catch(() => {}));
+  }
+  /** 시연: 같이 다니는 주민을 다시 더블클릭 → 동행을 끝내고 주민은 그 자리에 멈춰 선다. 화면에는 아무 알림도 띄우지 않는다. */
+  async dismiss() {
+    if (!this.state?.sessionId) return;
+    await this.close(true, true);
   }
   /**
-   * Double-click: talk to this resident. The same resident again keeps the conversation (and its follow) as it is;
-   * another resident switches the partner (the old one goes back to its work and its late replies are dropped).
+   * Double-click: talk to this resident (it starts coming along). The same resident again ends the companion and it
+   * stops where it stands (dismiss); another resident switches the partner (the old one goes back to its work and its late replies are dropped).
    */
   async open(targetId, name = null) {
     const current = this.state;
-    if (current?.sessionId && !current.pending && current.playerId === targetId) { this.update({ ...current }); return; }
+    if (current?.sessionId && !current.pending && current.playerId === targetId) return this.dismiss();
     const token = ++this.epoch, owner = this.account(), previous = this.state;
     this.update({ pending: true, lines: [], awaiting: [], name: name || i18n.t('agentChatFallbackName') });
     return this.mutate(async () => { try {
@@ -77,7 +91,30 @@ export class AgentConversationClient {
       }
     } });
   }
+  /**
+   * 시연용 고정 동행은 말풍선과 대화 모델을 열지 않는다. 서버가 발표자·나현 계정을
+   * 다시 확인하고, 성공한 경우에만 기존 동행 상태를 그대로 보관한다.
+   */
+  async startScriptedFollow(targetId=null) {
+    const token=++this.epoch,owner=this.account();
+    const result=await this.mutate(()=>this.call('POST','/agent-conversations/scripted-follow',targetId?{targetId}:{}));
+    if(token!==this.epoch || owner!==this.account()) return null;
+    this.update({...result,lines:[],awaiting:[],pending:false,silent:true});
+    return result;
+  }
+  async scriptedAction(path, body = {}) {
+    const state=this.state;
+    if(!state?.silent)return null;
+    const result=await this.mutate(()=>this.call('POST',path,body));
+    if(this.state?.sessionId===result?.sessionId)this.update({...this.state,interaction:result.interaction});
+    return result;
+  }
+  startScriptedRide() { return this.scriptedAction('/agent-conversations/scripted-ride'); }
+  startScriptedHome(spaceId) { return this.scriptedAction('/agent-conversations/scripted-home',{spaceId}); }
+  startScriptedStairs() { return this.scriptedAction('/agent-conversations/scripted-stairs'); }
+  startScriptedRace() { return this.scriptedAction('/agent-conversations/scripted-race'); }
   async address(text) {
+    this.lastAddressFailure=null;
     const token = this.epoch, owner = this.account();
     if(this.addressing?.epoch===token && this.addressing.owner===owner)throw new Error('앞선 말을 확인하고 있어요. 잠시 뒤 보내 주세요.');
     const lookup={epoch:token,owner};this.addressing=lookup;
@@ -85,12 +122,14 @@ export class AgentConversationClient {
       const r = await this.mutate(() => this.call('POST', '/agent-conversations/address', { text }));
       if (!r.handled) return false;
       if (token !== this.epoch || owner !== this.account()) {
-        await this.mutate(() => this.call('POST', '/agent-conversations/close', { sessionId: r.sessionId }).catch(() => {})); return true;
+        if(r.sessionId)await this.mutate(() => this.call('POST', '/agent-conversations/close', { sessionId: r.sessionId }).catch(() => {})); return true;
       }
-      this.epoch++; this.update({ ...r, lines: [], awaiting: [], pending: false }); this.announceStatus(); await this.send(text); return true;
+      if(r.ended){this.epoch++;this.update(null);return true;}
+      if(this.state?.sessionId!==r.sessionId){this.epoch++;this.update({ ...r, lines: [], awaiting: [], pending: false });this.announceStatus();}
+      await this.send(text,true); return true;
     } catch(e) {
       // A failed optional lookup must not take down the healthy public-chat WebSocket.
-      if(owner===this.account() && token===this.epoch && (e.status===0 || e.status===404 || e.status>=500)) return false;
+      if(owner===this.account() && token===this.epoch && (e.status===0 || e.status===404 || e.status>=500)){this.lastAddressFailure={error:e,token};return false;}
       // Calling a busy resident by name: it says so in the chat in its own name, as a double-click does (the toast stays too).
       if(owner===this.account() && token===this.epoch && e.code==='AGENT_BUSY')
         this.notice({ name: e.details?.name || i18n.t('agentChatFallbackName'), text: e.message, playerId: e.details?.playerId ?? null, sessionId: null });
@@ -99,6 +138,8 @@ export class AgentConversationClient {
   }
   // Once a target is selected, failures never fall through to public WebSocket chat.
   async say(text, publicSay) {
+    // 더블클릭 동행(quiet): 주민은 대답하지 않는다. 말은 그냥 섬 전체 채팅으로.
+    if (this.state?.quiet) { publicSay(text); return true; }
     if (this.state) return this.send(text);
     const token = this.epoch, owner = this.account();
     if (await this.address(text)) return true;
@@ -106,7 +147,15 @@ export class AgentConversationClient {
     publicSay(text); return true;
   }
   /** Each message is sent at once (the server publishes my words immediately and answers in order). */
-  async send(raw) {
+  async send(raw, addressed = false) {
+    // A new vocative is resolved before the selected partner receives the words.
+    if(!addressed && this.state?.sessionId && isAgentAddress(raw,this.state.addressNames)){
+      const token=this.epoch;
+      try{
+        if(await this.address(raw))return true;
+        if(this.lastAddressFailure?.token===token){diagnose('호명',this.lastAddressFailure.error);if(token===this.epoch)await this.close(true);return false;}
+      }catch(e){diagnose('호명',e);if(token===this.epoch)await this.close(true);return false;}
+    }
     const token=this.epoch;
     if(this.flight?.epoch!==token)this.flight={epoch:token,count:0};
     const flight=this.flight;
@@ -130,9 +179,9 @@ export class AgentConversationClient {
       if(this.failedTurn?.requestId===requestId)this.failedTurn=null;
       if(r.ended){this.epoch++;this.update(null);return true;}
       const current=this.state;
-      this.update({ ...current, interaction:this.mergeInteraction(r.interaction,s.interaction), error:null, retryText:null });
+      this.update({ ...current, awaiting:r.silent?this.awaitingWithout(requestId,current):current.awaiting, interaction:this.mergeInteraction(r.interaction,s.interaction), error:null, retryText:null });
       // The reply itself arrives by broadcast (observe); this only guarantees the typing line cannot hang forever.
-      this.setTimer(() => this.clearAwaiting(requestId, token), Math.max(0, Number(r.replyDelayMs ?? 10000)) + TYPING_GRACE_MS)?.unref?.();
+      if(!r.silent)this.setTimer(() => this.clearAwaiting(requestId, token), Math.max(0, Number(r.replyDelayMs ?? 10000)) + TYPING_GRACE_MS)?.unref?.();
       return true;
     } catch (e) {
       if(e.code==='REQUEST_EXPIRED' && token===this.epoch && owner===this.account())this.failedTurn=null;
@@ -141,7 +190,7 @@ export class AgentConversationClient {
       if (e.code==='REQUEST_PENDING') return true; // the same words are already being answered
       const current=this.state;
       this.update({ ...current, awaiting:this.awaitingWithout(requestId,current), error: e.message, retryText: e.code==='REQUEST_EXPIRED'?null:text });
-      this.announce(e.message,{again:true});
+      if(IN_CHARACTER.includes(e.code))this.announce(e.message);else diagnose('말', e);
       return false;
     }
   }
@@ -170,7 +219,7 @@ export class AgentConversationClient {
     } catch(e) {
       if(token===this.epoch && owner===this.account() && this.state?.sessionId===s.sessionId){
         if(['SESSION_EXPIRED','NOT_ON_ISLAND','AGENT_NOT_FOUND','CHAT_NOT_ALLOWED','SPACE_NOT_ALLOWED','AUTH_REQUIRED'].includes(e.code))this.invalidate(e.message);
-        else {this.update({...this.state,error:e.message});this.announce(e.message);}
+        else {this.update({...this.state,error:e.message});diagnose('연결 확인', e);}
       }
     } finally {if(this.keepingAlive===s.sessionId)this.keepingAlive=null;}
   }
@@ -183,7 +232,7 @@ export class AgentConversationClient {
       if(token===this.epoch && owner===this.account() && this.state?.interaction?.id===id && result.targetId===s.playerId && Number(result.revision??0)>=Number(this.state.interaction.revision??0)){
         this.update({...this.state,interaction:result,interactionError:null});this.announceStatus();
       }
-    } catch(e){if(token===this.epoch && owner===this.account() && this.state?.interaction?.id===id){this.update({...this.state,interactionError:e.message});this.announce(e.message);}}
+    } catch(e){if(token===this.epoch && owner===this.account() && this.state?.interaction?.id===id){this.update({...this.state,interactionError:e.message});diagnose('동행 확인', e);}}
     finally{if(this.pollingInteraction===id)this.pollingInteraction=null;}
   }
   async cancelInteraction() {

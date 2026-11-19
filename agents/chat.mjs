@@ -58,8 +58,8 @@ export function directedAt(text, nickname, { lastReplyAt = 0, now = Date.now(), 
 
 export class Chat {
   constructor({ card, api, send, agentNames = [], dialogues = null, rng = Math.random, now = () => Date.now(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
-    log = () => {}, context = null, limits = {}, report = () => {}, plans = null, onSpeechAct = () => {} }) {
-    Object.assign(this, { card, api, send, dialogues, rng, now, sleep, log, context, report, plans, onSpeechAct });
+    log = () => {}, context = null, limits = {}, report = () => {}, plans = null, onSpeechAct = () => {}, demoMode = false }) {
+    Object.assign(this, { card, api, send, dialogues, rng, now, sleep, log, context, report, plans, onSpeechAct, demoMode });
     this.limits = { ...CHAT_LIMITS, ...limits };
     this.agentNames = new Set(agentNames);
     this.people = new Map();
@@ -83,6 +83,10 @@ export class Chat {
   }
 
   onMessage(m) {
+    if(m.t==='agent-chat'){
+      if(!m.replyTo)this.dialogues?.interrupt(m.messageId??`${m.id}:${m.text}`);
+      return;
+    }
     if (m.t === 'welcome') {
       this.me = m.you;
       this.people.clear();
@@ -94,7 +98,7 @@ export class Chat {
       if (speaker) this.rememberConversation(speaker, `상대: ${String(m.text || '').slice(0, 100)}`);
       if (speaker) this.onHeard?.(speaker, String(m.text || ''));
       const isAgent = this.agentNames.has(speaker);
-      if (!isAgent) this.dialogues?.interrupt();
+      if (!isAgent) this.dialogues?.interrupt(m.messageId??`${m.id}:${m.text}`);
       if (!isAgent) this.maybeReply(m); // 에이전트끼리 말은 대본(dialogues)으로만 — 여럿이 몰려 답하지 않게
     }
   }
@@ -142,6 +146,11 @@ export class Chat {
 
   /** LLM 한 줄. 서버가 관계 · 말투 · 안전 · 중복을 검사하고, 못 쓰면 이유만 준다 */
   async generate(body) {
+    if(this.demoMode && this.dialogues?.templateMode!==false){
+      if(body.opener)return null; // The shared peer coordinator is the only spontaneous speaker.
+      const picked=await this.select(String(body.message??''),body.speaker??null,null,body.speakerId??null);
+      return typeof picked?.reply==='string' && picked.reply.trim()?picked.reply.trim():this.silent('NO_TEMPLATE');
+    }
     const r = await this.api('POST', '/api/v1/agent/chat-reply', {
       recentReplies: this.recentReplies,
       persona: { summary: this.card.summary, speech: this.card.speech, risk: this.card.risk, saving: this.card.saving, likes: this.card.likes, wish: this.card.wish },
@@ -252,6 +261,7 @@ export class Chat {
     const now = this.now();
     if (now - this.dayStarted >= DAY_MS) { this.dayStarted = now; this.sentToday = 0; }
     if (!away && place === 'world') this.dialogues?.tick(this.card.nickname).catch((error) => this.log(`AI 대화 오류: ${error.message}`));
+    if(this.demoMode && this.dialogues?.templateMode!==false)return;
     if (away || place !== 'world' || this.sending || this.sentToday >= this.limits.maxPerDay || now < this.nextAt) return;
     this.sending = true;
     this.say().finally(() => {

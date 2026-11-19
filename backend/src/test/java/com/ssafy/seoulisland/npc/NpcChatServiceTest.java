@@ -357,6 +357,46 @@ class NpcChatServiceTest {
     }
 
     @Test
+    @DisplayName("시연: 대화창을 열면 [따라와] 없이 동행이 열리고 시간으로 끝나지 않는다 · 끄면 예전처럼 멈추기만 한다")
+    void demoTalkingStartsAFollowThatDoesNotTimeOut() {
+        FakeMemory memory = new FakeMemory();
+        FakeStage stage = new FakeStage();
+        NpcChatService s = service(new FakeLlm(m -> "{}"), true, 20, stage, memory);
+        s.demo(com.ssafy.seoulisland.demo.CompanionDemo.of(true));
+        NpcChatService.HoldReply opened = s.hold(ME, "rangi");
+        assertThat(opened.held()).as("멈추지 않고 따라옴").isFalse();
+        assertThat(stage.announced.getLast()).containsEntry("companion", "start").containsEntry("act", "follow")
+                .containsEntry("follow", "r-" + ME.playerId().toString().substring(0, 4));
+        int before = stage.announced.size();
+        s.hold(ME, "rangi");
+        assertThat(stage.announced).as("같은 대화창을 다시 열어도 동행이 두 번 생기지 않음").hasSize(before);
+        // 70초가 지나도 (예전 따라오기 시간) 같이 다니는 중 → 다른 곳 고르기는 refuse.together
+        memory.now = memory.now.plus(NpcChatService.FOLLOW_FOR).plusSeconds(600);
+        assertThat(s.companionOf("rangi", ME.playerId())).isNotNull();
+        // [그래, 가 봐] 로만 끝남
+        assertThat(s.act(ME, "rangi", press("go_back", null)).ok()).isTrue();
+        assertThat(s.companionOf("rangi", ME.playerId())).isNull();
+
+        FakeStage off = new FakeStage();
+        NpcChatService plain = service(new FakeLlm(m -> "{}"), true, 20, off, new FakeMemory());
+        plain.hold(ME, "rangi");
+        assertThat(off.announced).allSatisfy(m -> assertThat(m).doesNotContainKey("companion"));
+        assertThat(plain.companionOf("rangi", ME.playerId())).isNull();
+    }
+
+    @Test
+    @DisplayName("시연: 다른 사람과 섬을 걷는 중인 주민은 대화창을 열어도 빼앗아 오지 않는다")
+    void demoFollowDoesNotTakeAnotherOwnersCompanion() {
+        FakeStage stage = new FakeStage();
+        NpcChatService s = service(new FakeLlm(m -> "{}"), true, 20, stage, new FakeMemory());
+        s.demo(com.ssafy.seoulisland.demo.CompanionDemo.of(true));
+        PlayerPrincipal other = new PlayerPrincipal(UUID.randomUUID(), UUID.randomUUID(), "주민둘");
+        s.hold(other, "rangi");
+        s.hold(ME, "rangi");
+        assertThat(s.companionOf("rangi", ME.playerId())).isNull();
+    }
+
+    @Test
     @DisplayName("버튼 사전조건: 지도에 없는 곳 · 섬에 없는 사람의 차 · 자는 칸(섬 시계, 서버 계산) · 물가 · 봇 없는 놀이 · 안 하는 놀이는 주민다운 말로 거절 · 모르는 행동은 400")
     void buttonPreconditions() {
         FakeStage stage = new FakeStage();
@@ -365,10 +405,10 @@ class NpcChatServiceTest {
         NpcChatService.ActReply nowhere = s.act(ME, "rangi", press("go_walk", "busan"));
         assertThat(nowhere.ok()).isFalse();
         assertThat(nowhere.speech()).isIn(lines("rangi", "refuse.nowhere"));
-        memory.now = island(2 * 60 + 30); // 섬 새벽 2시 반: 김싸피는 담장 밑에서 자는 칸 (브라우저가 보낸 "12:00" 은 믿지 않음)
+        memory.now = island(2 * 60 + 30); // 섬 새벽 2시 반: 2026-11-19 부터 주민은 자지 않는다 → 밤에도 같이 감
         NpcChatService.ActReply night = s.act(ME, "rangi", new NpcChatService.ActRequest("go_walk", "namsan", null, "12:00"));
-        assertThat(night.ok()).isFalse();
-        assertThat(night.speech()).isIn(lines("rangi", "refuse.sleepy").stream().map(t -> t.replace("{until}", "아침 다섯 시")).toList()); // 9단계: 풀리는 시각 변형
+        assertThat(night.ok()).as(night.speech()).isTrue();
+        assertThat(lines("rangi", "refuse.sleepy")).doesNotContain(night.speech());
         memory.now = island(19 * 60);
         NpcChatService.ActReply water = s.act(ME, "rangi", new NpcChatService.ActRequest("play", null, "fish", "12:00"));
         assertThat(water.speech()).contains("물");
@@ -666,10 +706,10 @@ class NpcChatServiceTest {
         s.chat(ME, "rangi", say("너 몇 살이야?")); // 시간 · 오늘 · 주변을 묻지 않으면 있는 곳 · 하는 일만 (상관없는 말에 "지금은 낮인데"를 끼워 넣지 않게)
         assertThat(llm.calls.getLast().getLast().content()).startsWith("(지금 세상: 너는 지금 청계광장 앞에 있음)").doesNotContain("7시", "섬에 주민");
 
-        memory.now = memory.now.plus(Duration.ofMinutes(5)); // 실제 5분 = 섬 7시간 남짓 → 새벽 2시, 자는 칸
+        memory.now = memory.now.plus(Duration.ofMinutes(5)); // 실제 5분 = 섬 7시간 남짓 → 새벽 2시 (2026-11-19: 자지 않고 저녁 활동을 이어 감)
         s.chat(ME, "rangi", say("안녕"));
-        assertThat(llm.calls.getLast().getLast().content()).contains("깊은 밤 2시 무렵", "너는 지금 경복궁 담장 밑에서 자는 중",
-                "조금 전 누군가와 청계광장에 다녀왔음");
+        assertThat(llm.calls.getLast().getLast().content()).contains("깊은 밤 2시 무렵", "불빛 구경하는 중",
+                "조금 전 누군가와 청계광장에 다녀왔음").doesNotContain("자는 중");
     }
 
     @Test

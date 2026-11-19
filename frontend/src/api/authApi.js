@@ -23,6 +23,8 @@ export const authApi = {
   },
   // GET /api/v1/me → 지금 로그인한 사용자와 플레이어 (로그인 안 했으면 401)
   me: () => call('GET', '/me'),
+  // POST /api/v1/auth/keepalive → 204 · 오래 켜 둔 화면의 로그인 세션 · 쿠키 시간을 다시 늘림 (game/sessionKeepAlive.js)
+  keepAlive: () => call('POST', '/auth/keepalive'),
   // GET /api/v1/auth/session → 로그인 상태 확인 (미로그인도 200)
   session: (expected = false) => call('GET', `/auth/session${expected ? '?expected=true' : ''}`),
   // OAuth 설정 전 배포에서는 기존 로컬 로그인 화면을 안전한 대체 경로로 쓴다.

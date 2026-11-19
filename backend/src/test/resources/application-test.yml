@@ -29,11 +29,17 @@ spring:
         await-termination-period: 0s  # 1s 여도 테스트 끝 종료에서 스케줄러마다 1초씩 (CI 34초)
 
 app:
+  # 시연 스위치는 테스트마다 직접 켠다 (기본 동작 테스트가 그대로 돌게)
+  demo:
+    companion:
+      enabled: false
   # 1등부자 칭호 스케줄러가 테스트 중에 칭호 주인을 바꾸지 않게 (테스트는 refresh() 를 직접 부른다)
   richest-title:
     initial-delay-ms: 3600000
   # 에이전트 수 자동 채우기(10분마다 카드 생성)는 다른 테스트의 에이전트 수를 바꾸므로 끈다. 채우기는 API 로 직접 시험한다
   agents:
+    # 공유 테스트 DB 에는 다른 테스트가 만든 주민 카드가 많이 남는다 → API 테스트는 상한을 넉넉히. 50명 상한은 AgentRosterTest 가 검증
+    online-cap: 100000
     auto-population:
       enabled: false
     # 에이전트끼리 가상 경주도 다른 테스트의 에이전트 차례를 바꾸므로 끈다 (runOnce 를 직접 시험)

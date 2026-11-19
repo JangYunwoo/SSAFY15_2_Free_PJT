@@ -5,14 +5,24 @@ import java.util.*;
 import org.junit.jupiter.api.Test;
 
 class StairsRelayMatchTest {
-    @Test void residentMissingAfterTheWaitFailsOnlyItsSeatAndTheRoomCannotStartWithoutIt(){
+    @Test void residentMissingAfterTheWaitFailsOnlyItsSeatAndTheRemainingResidentsCanStartWithBotLegs(){
         var r=room(2);UUID owner=add(r,"owner",0),a=add(r,"a",1),b=add(r,"b",0),c=UUID.randomUUID();
         r.cohort=new StairsRelayMatch.Cohort(owner,UUID.randomUUID(),Map.of(a,1L,b,1L,c,1L),"session",now+1000);
-        r.fillAt=now+2000;r.tick(now+2001);assertThat(r.phase).isEqualTo("waiting");
+        r.tick(now+2001);assertThat(r.phase).isEqualTo("waiting");
         assertThat(r.cohort.seat(c).failed()).isTrue();assertThat(r.cohort.seat(c).reason).contains("3분 안에");
         assertThat(r.cohort.seat(a).failed()).as("already in the room: arrived in time").isFalse();
         assertThat(r.cohortFailure).isNull();
-        assertThatThrownBy(()->r.start(owner,now+2001)).isInstanceOf(IllegalArgumentException.class);
+        r.start(owner,now+2001);assertThat(r.phase).isEqualTo("countdown");
+    }
+    @Test void joiningNeverStartsTheRoomAndOnlyTheHostCanStart(){
+        var r=room(2);UUID owner=add(r,"방장",0),guest=add(r,"손님",1);
+        r.tick(now+60_000);assertThat(r.phase).isEqualTo("waiting");
+        assertThat(r.view(owner,now,true)).doesNotContainKey("fillIn");
+        assertThatThrownBy(()->r.start(guest,now)).hasMessage("방장만 출발시킬 수 있어요");
+        add(r,"셋째",0);add(r,"넷째",1);
+        r.tick(now+60_000);assertThat(r.phase).isEqualTo("waiting");
+        r.start(owner,now);assertThat(r.phase).isEqualTo("countdown");
+        r.tick(r.startsAt);assertThat(r.phase).isEqualTo("playing");
     }
     @Test void waitingResidentLeavingFreesItsSeatButOwnerLeavingClosesTheRoom(){
         var r=room(2);UUID owner=add(r,"owner",0),a=add(r,"a",1);
@@ -101,5 +111,15 @@ class StairsRelayMatchTest {
     @Test void viewShowsRaceForEveryone(){
         StairsRelayMatch r=room(3);UUID a=add(r,"가",0);var lobby=r.view(a,now,true);assertThat(lobby.get("seed")).isNull();
         toPlaying(r);var v=r.view(a,now,false);assertThat(v.get("seed")).isNotNull();assertThat((List<?>)v.get("race")).hasSize(2);assertThat(v.get("legs")).isEqualTo(List.of(21,42,63));
+    }
+    @Test void scriptedCompanionIsShownAndUsesTheAutomaticRunner(){
+        StairsRelayMatch r=room(2);UUID host=add(r,"발표자",0),nahyun=UUID.randomUUID();
+        long rosterVersion=r.rosterVersion;
+        r.joinScriptedAgent(nahyun,"나현",now);
+        assertThat(r.rosterVersion).isEqualTo(rosterVersion+1);
+        assertThat(r.players.get(nahyun).bot).isTrue();assertThat(r.players.get(nahyun).agent).isTrue();
+        assertThat(r.view(host,now,true).toString()).contains("나현");
+        toPlaying(r);run(r,Map.of(host,150L),now+3_000);
+        assertThat(r.teams[r.players.get(nahyun).team].floor).isPositive();
     }
 }
