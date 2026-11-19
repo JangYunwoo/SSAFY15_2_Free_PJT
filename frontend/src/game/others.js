@@ -46,8 +46,11 @@ import { BETTING_STATIONS } from './casinoRouletteInstallation.js';
 import { SEEN_ON_ISLAND } from './islandPresence.js';
 import { EMOTES, emoteBubbleIsEmoji, emoteSecs, emoteNow } from './emotes.js';
 import { REMOTE_LOD, remoteAnimationInterval, remoteCrowdLod, remoteCrowdPlan, remoteLodAt, remoteTransformInterval } from './remoteLod.js';
+import { NameTagOcclusion, nameTagOcclusionEnabled } from './nameTagOcclusion.js';
 
 const NAME_FAR = 42, BUBBLE_FAR = 70, HIDE_FAR = 130;
+const OCCLUDE_EVERY = 120, OCCLUDED_OPACITY = '0.2'; // 이름표 가림 검사 간격(ms) · 건물 · 나무 뒤 이름표 진하기 (nameTagOcclusion.js)
+const camPos = new THREE.Vector3();
 const BUBBLE_SECS = 6, NPC_BUBBLE_SECS = 8; // 감정 표현 말풍선 시간은 emotes.js secs
 export { EMOTES } from './emotes.js'; // 감정 표현 목록 (ChatBox 버튼 · 서버 Island.EMOTES 와 같은 id)
 const BENCH_SEAT_R = 0.3; // 받은 자리(0.02칸 단위)에서 이만큼 안의 벤치 자리에 앉은 것으로 봄
@@ -84,6 +87,7 @@ export class Others {
     const r = { id: p.id, name: p.name, member: p.m || null, vk: p.vk || null, look: p.look, buf: [], anim: 'idle', place: 'world', emote: null, boat: null, away: !!p.aw, riderHidden: !!p.rh };
     r.av = this.makeAvatar(p.look);
     r.tag = this.makeTag(p.name);
+    r.tag.occlude = true; // 건물 · 나무 뒤면 이름표를 흐리게 (내 이름표는 안 함)
     if (r.member) { // 🚨 회원의 말풍선: 오른쪽 클릭 · 길게 누르기 → 신고
       r.tag.el.classList.add('reportable');
       bindReport(r.tag.bubble, () => (r.tag.bubble.textContent ? { id: r.id, name: r.name } : null));
@@ -247,7 +251,7 @@ export class Others {
   }
   npcTag(code, pos) {
     let n = this.npcTags.get(code);
-    if (!n) { n = { tag: this.makeTag('', true), pos }; this.npcTags.set(code, n); }
+    if (!n) { n = { tag: this.makeTag('', true), pos }; n.tag.occlude = true; this.npcTags.set(code, n); }
     n.pos = pos;
     return n;
   }
@@ -280,6 +284,8 @@ export class Others {
     const now = performance.now();
     this.layer?.classList.toggle('hidden', !show);
     camera.updateMatrixWorld();
+    this.occlusionOn ??= nameTagOcclusionEnabled(); // 끄기: localStorage nameTagOcclusion=0 (새로 고침 뒤)
+    if (this.world?.cgrid && this.occlusionOn) { this.occlusion ||= new NameTagOcclusion(this.world); this.occlusion.frame(now); } else this.occlusion = null;
     const riders = this.riderNames; // 운전자 id → 동승자 이름들
     riders.clear();
     for (const r of this.list.values()) if (r.on) riders.set(r.on, riders.has(r.on) ? `${riders.get(r.on)}, ${r.name}` : r.name);
@@ -614,6 +620,16 @@ export class Others {
     const showName = visible && tag.label.isConnected && d < NAME_FAR;
     const showBubble = visible && talking && d < BUBBLE_FAR;
     if (!showName && !showBubble) { tag.el.style.display = 'none'; return; }
+    // 건물 · 나무 뒤면 이름표만 흐리게 (말풍선은 그대로) — 섬에서만 · 주민마다 OCCLUDE_EVERY 마다 한 번 검사
+    if (showName && tag.occlude && !inside && this.occlusion) {
+      if (!(now < tag.occAt)) {
+        camPos.setFromMatrixPosition(camera.matrixWorld);
+        tag.occluded = this.occlusion.occluded(camPos, pos.x, pos.y + height, pos.z, now);
+        tag.occAt = now + OCCLUDE_EVERY * (0.75 + Math.random() * 0.5); // 주민마다 검사 때를 흩어 한 프레임에 몰리지 않게
+      }
+    } else tag.occluded = false;
+    const dim = tag.occluded ? OCCLUDED_OPACITY : '';
+    if (tag.label.style.opacity !== dim) tag.label.style.opacity = dim;
     // 휘는 지평선 셰이더와 같은 계산 (toon.js: mvPosition.y -= z² · uCurve)
     v3.set(pos.x, pos.y + height, pos.z).applyMatrix4(camera.matrixWorldInverse);
     if (v3.z > -0.5) { tag.el.style.display = 'none'; return; }
