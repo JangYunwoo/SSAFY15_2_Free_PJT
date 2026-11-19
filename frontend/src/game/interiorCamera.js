@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { FOLLOW, roomLimits, followPose, startYaw, dragOrbit, cutWalls } from './followCamera.js';
 import { FP_LOOK, fpEye, fpBodyYaw, fpLook, wheelView } from './firstPerson.js';
 import { U } from './toon.js';
+import { fpBlocked } from './fpBlock.js';
 
 const _eye = new THREE.Vector3(), _box = new THREE.Box3();
 const WALL_FADE = 0.18; // 잘라 낸 벽의 불투명도
@@ -42,6 +43,7 @@ export class InteriorView {
 
   // 들어갈 때 한 번: 캐릭터 뒤에서 시작 (생성 자리마다 보는 쪽이 달라서 room.yaw 기준)
   start({ fp = false } = {}) {
+    fp = fp && !fpBlocked(); // 1인칭 막기면 3인칭으로 들어감
     const p = this.room.player.position;
     Object.assign(this, { yaw: startYaw(this.room.yaw), pitch: FOLLOW.pitch, dist: this.limits.startDist, fp, look: FP_LOOK.start, fpT: fp ? 1 : 0, push: 0, overview: false, started: true });
     this.target.set(p.x, p.y + FOLLOW.lift, p.z);
@@ -57,7 +59,7 @@ export class InteriorView {
   wheel(deltaY) {
     if (this.overview) return false; // 전체 보기는 고정 시점
     const { minDist: min, maxDist: max } = this.limits;
-    const v = wheelView({ fp: this.fp, dist: this.dist, push: this.push }, deltaY, { min, max, step: FOLLOW.wheelStep });
+    const v = wheelView({ fp: this.fp, dist: this.dist, push: this.push }, deltaY, { min, max, step: FOLLOW.wheelStep, noFp: fpBlocked() });
     const changed = v.fp !== this.fp;
     this.dist = v.dist; this.push = v.push;
     if (changed) this.setFirstPerson(v.fp, false);
@@ -66,6 +68,7 @@ export class InteriorView {
 
   // restore: F 로 끄면 1인칭 들어가기 전 거리로 (휠로 밀어 나오면 가장 가까이에서 시작 — 월드와 같음)
   setFirstPerson(on, restore = true) {
+    if (on && fpBlocked()) on = false; // 1인칭 막기
     if (on && !this.fp) this.distBeforeFp = this.dist;
     this.fp = on; this.push = 0; this.overview = false;
     if (on) { this.look = FP_LOOK.start; this.dist = this.limits.minDist; }
