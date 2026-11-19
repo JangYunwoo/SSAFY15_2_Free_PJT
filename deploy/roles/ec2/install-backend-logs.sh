@@ -32,6 +32,7 @@ command -v jq >/dev/null && command -v curl >/dev/null || { echo "jq · curl 이
 install -m 755 "$SRC/seoulisland-error-alert.sh" "$BIN/seoulisland-error-alert.sh"
 install -m 644 "$SRC/seoulisland-error-alert.service" "$ETC/systemd/system/"
 install -d -m 700 "$ETC/seoulisland"
+install -d -m 750 -g adm "${LOG_ROOT:-/var/log/seoulisland/backend}/errors"   # 에러 파일 폴더 (서비스는 이 폴더에만 쓴다)
 "$SYSTEMCTL" daemon-reload
 "$SYSTEMCTL" enable seoulisland-error-alert.service
 "$SYSTEMCTL" restart seoulisland-error-alert.service   # 스크립트 · URL 이 바뀌었으면 다시 읽게

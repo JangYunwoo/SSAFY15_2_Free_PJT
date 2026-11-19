@@ -8,15 +8,14 @@ After=network-online.target systemd-journald.service
 
 [Service]
 EnvironmentFile=-/etc/seoulisland/alert.env
-# 에러 파일 폴더: root:adm 750 (ubuntu 가 sudo 없이 읽음). + = 아래 제한 없이 실행
-ExecStartPre=+/usr/bin/install -d -m 750 -g adm /var/log/seoulisland/backend/errors
 ExecStart=/usr/local/bin/seoulisland-error-alert.sh
 Restart=always
 RestartSec=10
-# root 로 journal 을 읽되, 디스크는 에러 파일 폴더에만 쓸 수 있게
+# root 로 journal 을 읽되, 디스크는 에러 파일 폴더에만 쓸 수 있게. 폴더(root:adm 750)는 install-backend-logs.sh 가 만든다
+# 앞의 - : 폴더가 없어도 서비스는 뜬다 (그때는 Mattermost 알림만, 파일은 "쓰기 실패" 로 기록)
 NoNewPrivileges=yes
 ProtectSystem=strict
-ReadWritePaths=/var/log/seoulisland/backend/errors
+ReadWritePaths=-/var/log/seoulisland/backend/errors
 ProtectHome=yes
 PrivateTmp=yes
 # 0번 코어는 서비스 몫, 낮은 우선순위
