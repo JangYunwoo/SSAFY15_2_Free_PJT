@@ -46,7 +46,8 @@ public class AgentConversationController {
     }
     /** 이름 부르기: 더블클릭 동행이 켜져 있으면 아무 일도 없다 (섬 채팅으로 그냥 나감). 시연 계정은 예전 그대로. */
     @PostMapping("/address") public Map<String,Object> address(@CurrentPlayer PlayerPrincipal me,@RequestBody AgentConversation.Address r){
-        if(conversations.followEnabled() && !ScriptedCompanionPolicy.isPresenter(me.nickname()))return Map.of("handled",false);
+        // 시연 인터뷰 오퍼레이터는 닉네임이 아니라 설정된 플레이어 ID 로 확인한다 (AgentDemoInterview)
+        if(conversations.followEnabled() && !ScriptedCompanionPolicy.isPresenter(me.nickname()) && !conversations.interviewOperator(me.playerId()))return Map.of("handled",false);
         return conversations.address(me.playerId(),r);
     }
     @PostMapping("/turn") public Map<String,Object> turn(@CurrentPlayer PlayerPrincipal me,@RequestBody AgentConversation.Turn r){return conversations.turn(me.playerId(),r);}

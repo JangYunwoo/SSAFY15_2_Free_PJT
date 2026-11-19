@@ -59,6 +59,13 @@ public class AgentConversation {
     @org.springframework.beans.factory.annotation.Autowired(required=false)
     void demoDialogue(AgentDemoDialogue value){demoDialogue=value;}
     private boolean demo(){return demoDialogue!=null && demoDialogue.enabled();}
+    /** 시연 인터뷰: 설정된 오퍼레이터 → 나현 대화에만 확정 대사 · 행동 (AgentDemoInterview, 기본 꺼짐). */
+    private AgentDemoInterview interview;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    void interview(AgentDemoInterview value){interview=value;}
+    boolean interviewApplies(UUID user,UUID agent){return interview!=null && interview.applies(user,agent);}
+    /** 서버가 확인한 오퍼레이터인가 (닉네임이 아니라 설정된 플레이어 ID). */
+    public boolean interviewOperator(UUID user){return interview!=null && interview.operator(user);}
     /** Residents invited to a stairs game (4-1): busy for others, and the owner's conversation survives the game. */
     private AgentStairsHolds holds=new AgentStairsHolds();
     @org.springframework.beans.factory.annotation.Autowired(required=false) void stairsHolds(AgentStairsHolds value){if(value!=null)holds=value;}
@@ -128,6 +135,10 @@ public class AgentConversation {
         boolean scripted;
         /** 더블클릭 동행: 대답하지 않고 따라오기만 (시연 나현 대본 동행은 false) */
         boolean quiet;
+        /** 시연 인터뷰: 출발 요청 전이라 주민을 부르지(따라오게 하지) 않고 말로만 답한다 */
+        boolean holdOff;
+        /** 시연 인터뷰: 이번 운전에서 동승 요청을 시작했다 → 다음 keepalive 가 오퍼레이터 화면에 한 번 알린다 */
+        boolean rideNotice;
     }
     public AgentConversation(Island island, AgentAccounts accounts, AgentChatTurns turns, PropertyVisits visits,
             AgentConversationModel model, JdbcClient db, JsonMapper json, AgentConversationKnowledge knowledge,AgentInteractions interactions) {
@@ -273,10 +284,17 @@ public class AgentConversation {
             interactions.cancelOthers(me,request.targetId());
         }
         if(previous!=null && interactions.enabled()){interactions.cancelPending(me,previous.id);if(previous.agent.equals(request.targetId()))interactions.cancelOpen(me,previous.agent);}
+        // 시연 인터뷰: 오퍼레이터가 나현에게 말을 걸어도 출발 요청 전에는 부르지 않는다 (나현은 하던 자리에서 말로만 답함)
+        boolean hold=interviewApplies(me,request.targetId());
+        boolean demoCall=demo() && !hold;
         if(interactions.enabled()){
             var active=interactions.current(me,request.targetId());
             result=new LinkedHashMap<>(result);
-            if(active!=null && (!demo() || !active.isEmpty()) && !(demo() && "conversation".equals(active.get("mode"))) && !(Boolean.TRUE.equals(active.get("stopped")) && Set.of("CANCELLED","FAILED","DONE","DECLINED").contains(active.get("status"))))result.put("interaction",active);
+            if(active!=null && (!demoCall || !active.isEmpty()) && !(demoCall && "conversation".equals(active.get("mode"))) && !(Boolean.TRUE.equals(active.get("stopped")) && Set.of("CANCELLED","FAILED","DONE","DECLINED").contains(active.get("status"))))result.put("interaction",active);
+            else if(hold){
+                UUID session=UUID.fromString(result.get("sessionId").toString());
+                synchronized(this){Session current=sessions.get(me);if(current!=null && current.id.equals(session))current.holdOff=true;}
+            }
             else {
                 UUID session=UUID.fromString(result.get("sessionId").toString());
                 try {
@@ -447,6 +465,15 @@ public class AgentConversation {
                 .filter(a -> !u.place().startsWith("space:") || (visits.present(me,UUID.fromString(u.place().substring(6))) && visits.present(a.playerId(),UUID.fromString(u.place().substring(6))))).toList();
         var called=candidates.stream().filter(a -> AgentConversationIntent.addressed(text,a.name())).toList();
         boolean recruited=false;
+        // 시연 인터뷰: 오퍼레이터가 전체(또는 나현)에게 한 정해진 질문 → 같은 곳에 있는 나현이 답한다. 다른 사람을 부른 말은 아님.
+        if(called.isEmpty() && interviewOperator(me) && !AgentNames.otherCall(text,"")){
+            UUID nahyun=interview.agent();
+            var target=candidates.stream().filter(a->a.playerId().equals(nahyun)).findFirst();
+            if(target.isPresent()){
+                var parsed=AgentDemoInterview.parse(text,target.get().name());
+                if(parsed.recognized() && (!parsed.has(AgentDemoInterview.Intent.DEPART) || interview.choseFishing(nahyun))){called=List.of(target.get());recruited=true;}
+            }
+        }
         if(called.isEmpty() && demo() && !AgentNames.otherCall(text,"") && Set.of("INVITE","RECRUIT").contains(AgentDemoDialogue.category(text))){
             var invited=candidates.stream().filter(a->talkingWith(a.playerId(),me)==null)
                     .min(Comparator.comparingDouble(a->Math.hypot(a.x()-u.x(),a.z()-u.z())));
@@ -454,6 +481,13 @@ public class AgentConversation {
         }
         if (called.isEmpty()) {
             Session old;synchronized(this){old=sessions.get(me);}
+            // 시연 인터뷰: 나현과 이야기하던 오퍼레이터가 다른 참가자를 부름 → 그 말만 보이고 나현과의 대화 · 동행은 그대로 (나현은 답하지 않음)
+            String partnerName=old==null?"":all.stream().filter(a->a.playerId().equals(old.agent)).map(ConversationResident::name).findFirst().orElse("");
+            if(old!=null && interviewApplies(me,old.agent) && (AgentNames.otherCall(text,partnerName) || AgentDemoInterview.addressesSomeoneElse(text,partnerName))){
+                var oldAgent=all.stream().filter(a->a.playerId().equals(old.agent)).findFirst().orElse(null);
+                boolean spoken=oldAgent!=null && island.conversationSay(u,oldAgent,UUID.randomUUID(),false,text,null);
+                return spoken?Map.of("handled",true,"spoken",true,"sessionId",old.id):Map.of("handled",true,"publicSay",true,"sessionId",old.id);
+            }
             if(old!=null && demo()){
                 String oldName=all.stream().filter(a->a.playerId().equals(old.agent)).map(ConversationResident::name).findFirst().orElse("");
                 if(AgentNames.otherCall(text,oldName) || agents(all).stream().anyMatch(a->AgentNames.addressed(text,a.name()) && !a.playerId().equals(old.agent))){
@@ -474,8 +508,10 @@ public class AgentConversation {
     static final String FISH_SHOW_REPLY="오 ㅋㅋ 귀엽다";
     static final long FISH_SHOW_REPLY_DELAY_MS=1200;
     @org.springframework.context.event.EventListener
-    public void onFishShown(com.ssafy.seoulisland.fishing.FishShown event){reactToFishShow(event.playerId());}
-    void reactToFishShow(UUID me){
+    public void onFishShown(com.ssafy.seoulisland.fishing.FishShown event){reactToFishShow(event.playerId(),event.fishId());}
+    void reactToFishShow(UUID me){reactToFishShow(me,null);}
+    void reactToFishShow(UUID me,UUID fish){
+        if(interviewOperator(me)){interviewBrag(me,fish);return;}
         if(!demo())return;
         Session s;synchronized(this){s=sessions.get(me);}
         if(s==null)return;
@@ -487,6 +523,27 @@ public class AgentConversation {
             }catch(RuntimeException apart){log.debug("agent.conversation fish-show reply skipped user={} reason={}",me,apart.getMessage());}
         }),FISH_SHOW_REPLY_DELAY_MS,TimeUnit.MILLISECONDS);
     }
+    /**
+     * 시연 인터뷰: 오퍼레이터의 물고기 자랑 한 번에 나현도 한 번, 자기가 실제로 잡아 가진 물고기를 기존 자랑 표시로 보여 주며 말한다.
+     * 가진 물고기가 없으면 대체 대사만. 같은 자랑의 재전달은 한 번으로 친다. 나현의 자랑은 FishShown 을 내지 않으므로 되돌아오지 않는다.
+     */
+    void interviewBrag(UUID me,UUID fish){
+        UUID agent=interview.agent();
+        if(agent==null || agent.equals(me) || !interview.firstBrag(me,fish))return;
+        replyClock.schedule(()->turnWorkers.execute(()->{
+            try{
+                var live=island.conversationResidents();
+                var u=live.stream().filter(r->r.playerId().equals(me)).findFirst().orElse(null);
+                var a=live.stream().filter(r->r.playerId().equals(agent)).findFirst().orElse(null);
+                if(u==null || a==null || !u.place().equals(a.place()) || Math.hypot(u.x()-a.x(),u.z()-a.z())>FISH_SHOW_RANGE){log.info("agent.conversation demo brag skipped user={} (nahyun not beside)",me);return;}
+                String line=interview.brag(agent);
+                if(line==null){log.info("agent.conversation demo brag skipped user={} (show refused)",me);return;}
+                island.conversationSay(u,a,UUID.randomUUID(),true,line,null);
+            }catch(RuntimeException apart){log.debug("agent.conversation demo brag skipped user={} reason={}",me,apart.getMessage());}
+        }),FISH_SHOW_REPLY_DELAY_MS,TimeUnit.MILLISECONDS);
+    }
+    /** 물고기 자랑이 보이는 거리 (Island.showFish 와 같음) */
+    static final double FISH_SHOW_RANGE=70;
     public void close(UUID me,Close request) {
         UUID removed=null,agent=null;boolean quiet=false;
         synchronized(this){
@@ -519,7 +576,14 @@ public class AgentConversation {
             return result;
         }
         if(interactions.enabled())interactions.touchConversation(me,s.agent,s.id,()->current(me,s,validate(me,s.agent)));
+        boolean holdOff;synchronized(this){holdOff=s.holdOff;}
+        if(holdOff){
+            // 시연 인터뷰: 출발 요청 전 — 부르지도, 차에 태우지도 않는다
+            if(interactions.enabled()){var action=interactions.current(me,s.agent);if(action!=null)result.put("interaction",action);}
+            return result;
+        }
         if(interactions.demo() || s.quiet)rideWhenDriving(me,s,together);
+        synchronized(this){if(s.rideNotice){s.rideNotice=false;result.put("notice",AgentDemoInterview.RIDE_NOTICE);}}
         if(interactions.enabled()){
             var action=interactions.current(me,s.agent);
             // A call that ran out (path, space change, slow start) is simply made again: the resident keeps coming back
@@ -624,6 +688,7 @@ public class AgentConversation {
         if(action!=null && AgentInteractions.OPEN.contains(String.valueOf(action.get("status"))) && AgentInteractionVehicles.ride(String.valueOf(action.get("mode"))))return;
         try{
             interactions.proposeVehicle(me,s.agent,s.id,UUID.randomUUID(),pair[0],pair[1],null,"agent_passenger",()->current(me,s,validate(me,s.agent)));
+            if(interviewApplies(me,s.agent))synchronized(this){s.rideNotice=true;}
             log.info("agent.conversation session={} target={} demo ride: boarding the user's car",s.id,s.agent);
         }catch(ApiProblem notNow){log.info("agent.conversation session={} target={} demo ride skipped={}",s.id,s.agent,notNow.code());}
     }
@@ -647,6 +712,8 @@ public class AgentConversation {
         if(action!=null && AgentInteractions.OPEN.contains(String.valueOf(action.get("status"))) && AgentInteractionVehicles.ride(String.valueOf(action.get("mode"))))return true;
         try{
             interactions.proposeVehicle(me,s.agent,s.id,UUID.randomUUID(),pair[0],pair[1],null,"agent_passenger",()->current(me,s,validate(me,s.agent)));
+            // 시연 인터뷰: 동승 요청을 시작했을 때만 (실패하면 알리지 않음 · 탑승 완료 알림이 아님)
+            if(interviewApplies(me,s.agent))synchronized(this){s.rideNotice=true;}
             log.info("agent.conversation session={} target={} demo auto ride: boarding the user's car after {}ms",s.id,s.agent,now-s.drivingSince);
         }catch(ApiProblem notNow){log.info("agent.conversation session={} target={} demo auto ride skipped={}",s.id,s.agent,notNow.code());}
         return true;
@@ -756,6 +823,8 @@ public class AgentConversation {
                 // 시연 대본의 작별 줄만은 대본 답을 한 번 말하고 헤어진다.
                 if(scriptedFarewell)island.conversationSay(pair[0],pair[1],requestId,true,Island.cleanConversationText(scriptedBye.reply()),requestId);
                 s.processed.add(requestId);sessions.remove(me);
+                // 시연 인터뷰 초기화: 끝인사로 헤어지면 낚시 선택을 지운다
+                if(interviewApplies(me,s.agent))interview.reset(s.agent);
                 log.info("agent.conversation request={} target={} intent=FAREWELL ended",requestId,s.agent);
                 work=null;
             } else {
@@ -802,47 +871,67 @@ public class AgentConversation {
             if(demo() && demoCategory.equals("UNKNOWN") && (meaning.intent().equals("ACTIVITY") || body.matches(".*(?:하자고|가자고|할래라고|하자는|하자던).*")))
                 meaning=new AgentConversationIntent.Meaning("CHAT","none","none","UNDERSTOOD");
             if(demo() && Set.of("INVITE","RECRUIT").contains(demoCategory))meaning=new AgentConversationIntent.Meaning("ACTIVITY","companion",body.contains("낚시")?"fishing":"game","REQUESTED");
+            // 시연 인터뷰 (오퍼레이터 → 나현만): 정해진 질문은 LLM · 대본 없이 확정 대사와 실제 행동으로. 다른 사람을 부른 말은 아님.
+            boolean interviewTarget=interviewApplies(me,s.agent);
+            // 오퍼레이터가 나현과 이야기하던 중 다른 참가자를 지목한 말 ("주현님은 뭐 하고 싶으세요?"): 나현은 끼어들지 않는다
+            boolean interviewAside=interviewTarget && (AgentNames.otherCall(body,pair[1].name()) || AgentDemoInterview.addressesSomeoneElse(body,pair[1].name()));
+            var interviewed=interviewTarget && !interviewAside?AgentDemoInterview.parse(body,pair[1].name()):AgentDemoInterview.Parsed.NONE;
+            // 출발 요청 → 실제 따라가기 ("전 낚시할래요!" 뒤면 낚시하러 함께 가는 것으로 답한다)
+            boolean interviewDepart=interviewed.has(AgentDemoInterview.Intent.DEPART);
+            boolean interviewLine=interviewed.recognized() && !interviewDepart || interviewAside;
+            if(interviewDepart)meaning=new AgentConversationIntent.Meaning("ACTIVITY","companion",interview.choseFishing(s.agent)?"fishing":"follow","REQUESTED");
+            else if(interviewLine)meaning=new AgentConversationIntent.Meaning("CHAT","none","none","UNDERSTOOD");
+            boolean interviewing=interviewDepart || interviewLine;
             // "같이 타지 마" · "그만" 같은 말은 기다리던 동승 요청을 지운다 (반대로 처리하지 않음)
             if("CANCEL".equals(meaning.intent()))synchronized(this){s.rideWanted=0;s.rideRefused=true;}
             // 시연 대본: 대본이 있는 주민(예: 나현)은 정해진 말에 정해진 행동 · 답만 한다.
-            var scripted=demo()?AgentDemoScript.match(pair[1].name(),body):null;
+            var scripted=demo() && !interviewing?AgentDemoScript.match(pair[1].name(),body):null;
             if(scripted!=null)meaning=switch(scripted.action()){
                 case "follow"->new AgentConversationIntent.Meaning("ACTIVITY","companion",scripted.activity(),"REQUESTED");
                 case "ride"->new AgentConversationIntent.Meaning("VEHICLE","agent_passenger","ride","REQUESTED");
                 default->new AgentConversationIntent.Meaning("CHAT","none","none","UNDERSTOOD");
             };
             String nameAsk;
-            synchronized(this){nameAsk=scripted!=null?null:AgentConversationIntent.nameQuestion(body,System.currentTimeMillis()-s.selfNameAt<SELF_NAME_FOLLOWUP_MS);}
-            boolean grounded=scripted==null && nameAsk==null && knowledge.supports(body) && !(demo() && demoCategory.equals("DOING"));
+            synchronized(this){nameAsk=scripted!=null || interviewing?null:AgentConversationIntent.nameQuestion(body,System.currentTimeMillis()-s.selfNameAt<SELF_NAME_FOLLOWUP_MS);}
+            boolean grounded=scripted==null && !interviewing && nameAsk==null && knowledge.supports(body) && !(demo() && demoCategory.equals("DOING"));
             boolean commandsEnabled=interactions.enabled();
             boolean confirmFollow,destinationQuestion;
             boolean vehicleRoleQuestion,homeQuestion;String pendingVehicleRole;UUID homeOwner;
             synchronized(this){current(me,s,pair);boolean fresh=System.currentTimeMillis()-s.questionAt<30_000;confirmFollow=fresh && s.confirmFollow;destinationQuestion=fresh && s.destinationQuestion;vehicleRoleQuestion=fresh && s.vehicleRoleQuestion;pendingVehicleRole=fresh?s.vehicleRole:null;homeQuestion=fresh && s.homeQuestion;homeOwner=fresh?s.homeOwner:null;s.confirmFollow=false;s.destinationQuestion=false;s.vehicleRoleQuestion=false;s.vehicleRole=null;s.homeQuestion=false;s.homeOwner=null;}
             boolean confirmed=scripted==null && commandsEnabled && confirmFollow && body.matches("(?:응|그래|좋아|맞아|네|예)[.!?~]*");
             // A new unambiguous server-known destination replaces a pending house clarification.
-            if(scripted==null && commandsEnabled && homeQuestion && interactions.destination(AgentConversationIntent.vehicleDestination(body))!=null){homeQuestion=false;homeOwner=null;destinationQuestion=true;}
+            if(scripted==null && !interviewing && commandsEnabled && homeQuestion && interactions.destination(AgentConversationIntent.vehicleDestination(body))!=null){homeQuestion=false;homeOwner=null;destinationQuestion=true;}
             if(confirmed)meaning=new AgentConversationIntent.Meaning("FOLLOW","companion","follow","REQUESTED");
-            if(scripted==null && commandsEnabled && destinationQuestion && !grounded && meaning.intent().equals("CHAT"))meaning=new AgentConversationIntent.Meaning("DESTINATION","companion","travel","NEEDS_CONFIRMATION");
-            if(scripted==null && commandsEnabled && !grounded && (AgentInteractionHomes.request(body) || homeQuestion && Set.of("CHAT","DESTINATION").contains(meaning.intent())))meaning=new AgentConversationIntent.Meaning("DESTINATION","companion","home","REQUESTED");
-            String answeredRole=scripted==null && commandsEnabled && vehicleRoleQuestion?AgentConversationIntent.vehicleRoleAnswer(body):null;
-            boolean vehicleFollowup=scripted==null && commandsEnabled && pendingVehicleRole!=null && !grounded && Set.of("CHAT","DESTINATION").contains(meaning.intent());
+            if(scripted==null && !interviewing && commandsEnabled && destinationQuestion && !grounded && meaning.intent().equals("CHAT"))meaning=new AgentConversationIntent.Meaning("DESTINATION","companion","travel","NEEDS_CONFIRMATION");
+            if(scripted==null && !interviewing && commandsEnabled && !grounded && (AgentInteractionHomes.request(body) || homeQuestion && Set.of("CHAT","DESTINATION").contains(meaning.intent())))meaning=new AgentConversationIntent.Meaning("DESTINATION","companion","home","REQUESTED");
+            String answeredRole=scripted==null && !interviewing && commandsEnabled && vehicleRoleQuestion?AgentConversationIntent.vehicleRoleAnswer(body):null;
+            boolean vehicleFollowup=scripted==null && !interviewing && commandsEnabled && pendingVehicleRole!=null && !grounded && Set.of("CHAT","DESTINATION").contains(meaning.intent());
             if(answeredRole!=null || vehicleFollowup)meaning=new AgentConversationIntent.Meaning("VEHICLE",answeredRole!=null?answeredRole:pendingVehicleRole,"ride","REQUESTED");
             if(commandsEnabled && meaning.intent().equals("VEHICLE"))meaning=new AgentConversationIntent.Meaning("VEHICLE",rideRole(me,meaning.role()),"ride",meaning.state());
             // "같이 가자" / "따라와" / "이리 와" and any other follow wording are done at once, never asked back.
-            boolean call=scripted==null && (AgentConversationIntent.call(body) || demo() && body.isBlank());
+            boolean call=scripted==null && !interviewLine && (AgentConversationIntent.call(body) || demo() && body.isBlank());
             // "낚시하자" / "게임 같이 하자": the resident comes along and keeps following (it joins the activity where the user does it).
             String together=meaning.intent().equals("ACTIVITY")?meaning.activity():null;
-            boolean followRequest=commandsEnabled && nameAsk==null && !Set.of("DESTINATION","VEHICLE").contains(meaning.intent())
+            boolean followRequest=commandsEnabled && !interviewLine && nameAsk==null && !Set.of("DESTINATION","VEHICLE").contains(meaning.intent())
                     && (call || !grounded && ((!demo() && meaning.intent().equals("FOLLOW")) || together!=null || scripted==null && AgentConversationIntent.explicitFollow(body)));
             if(followRequest){meaning=new AgentConversationIntent.Meaning("FOLLOW","companion","follow","REQUESTED");grounded=false;}
-            boolean command=nameAsk==null && commandsEnabled && (meaning.intent().equals("DESTINATION")
+            boolean command=nameAsk==null && !interviewLine && commandsEnabled && (meaning.intent().equals("DESTINATION")
                     || meaning.intent().equals("FOLLOW") && (confirmed || followRequest)
                     || meaning.intent().equals("VEHICLE") && (answeredRole!=null || vehicleFollowup || scripted!=null || AgentConversationIntent.explicitVehicle(body))
                     || scripted==null && meaning.intent().equals("CANCEL") && AgentConversationIntent.physicalCancel(body));
             Map<String,Object> interaction=null;
             String trust="none",source="prepared";
             String reply;
-            if(nameAsk!=null){
+            Boolean emoted=null;
+            if(interviewLine){
+                // 확정 대사 (LLM 으로 다듬지 않음) + 감정표현은 버튼과 같은 실제 표현 · 낚시 선택은 시연 상태로만 남김
+                reply=interviewed.reply();
+                if(interviewed.emote()!=null)emoted=island.agentEmote(s.agent,interviewed.emote());
+                if(interviewed.has(AgentDemoInterview.Intent.ACTIVITY))interview.chooseFishing(s.agent);
+                meaning=new AgentConversationIntent.Meaning(interviewAside?"DEMO_ASIDE":"DEMO_INTERVIEW","none","none","UNDERSTOOD");
+                by=interviewAside?"demo-interview-aside":"demo-interview";source="demo_script";trust="simulation";
+            }
+            else if(nameAsk!=null){
                 boolean self=nameAsk.equals("SELF");
                 String remembered=self?null:knowledge.rememberedName(s.agent,me);
                 reply=self?AgentConversationIntent.selfName(pair[1].name(),polite)
@@ -911,6 +1000,11 @@ public class AgentConversation {
             pair=validate(me,s.agent);current(me,s,pair);
             if(command){
                 synchronized(this){current(me,s,pair);s.processed.add(request.requestId());s.confirmFollow=false;}
+                // 시연 인터뷰 출발: 아직 부르지 않은 나현을 먼저 부르고(대화 계획) 아래 따라가기 요청이 그 계획을 이어받는다.
+                boolean held=false;
+                if(interviewDepart)synchronized(this){held=s.holdOff;s.holdOff=false;}
+                if(held)try{interactions.pause(me,s.agent,s.id,pair[0],pair[1],()->current(me,s,validate(me,s.agent)));}
+                catch(ApiProblem notYet){synchronized(this){s.holdOff=true;}throw notYet;}
                 var active=Set.of("CANCEL","FOLLOW","DESTINATION").contains(meaning.intent())?interactions.current(me,s.agent):null;
                 boolean open=active!=null && AgentInteractions.OPEN.contains(String.valueOf(active.get("status")));
                 String activeMode=open?String.valueOf(active.get("mode")):"";
@@ -980,7 +1074,7 @@ public class AgentConversation {
                 boolean activityYes=interaction!=null && together!=null && meaning.intent().equals("FOLLOW") && AgentInteractions.OPEN.contains(String.valueOf(interaction.get("status")));
                 if(interaction!=null){reply=activityYes?AgentConversationIntent.together(together):interaction.get("reply").toString();meaning=new AgentConversationIntent.Meaning(meaning.intent(),meaning.intent().equals("VEHICLE")?meaning.role():"companion",meaning.intent().equals("VEHICLE")?"ride":"follow",interaction.get("state").toString());}
                 by="interaction-prepared";source="server_interaction";trust=interaction==null?"none":"observation";
-                if(demo() && together!=null && !reply.isBlank())reply=demoDialogue.reply(s.agent,body,null,System.currentTimeMillis()).text();
+                if(demo() && !interviewDepart && together!=null && !reply.isBlank())reply=demoDialogue.reply(s.agent,body,null,System.currentTimeMillis()).text();
                 // 시연 대본: 실제 행동을 시작했으면(또는 이미 하는 중이면) 대본 답. 차가 없는 등 못 하는 이유는 그대로 말한다.
                 if(scripted!=null && !"UNAVAILABLE".equals(meaning.state()) && !"CLARIFY".equals(meaning.intent())){reply=scripted.reply();by="demo-script";source="demo_script";trust="simulation";}
                 pair=validate(me,s.agent);current(me,s,pair);
@@ -1014,6 +1108,8 @@ public class AgentConversation {
                 Map<String,Object> result=new LinkedHashMap<>(Map.ofEntries(Map.entry("contract","agent-conversation-v1"),Map.entry("sessionId",s.id),Map.entry("requestId",request.requestId()),Map.entry("targetId",s.agent),Map.entry("text",text),Map.entry("reply",reply),Map.entry("intent",meaning.intent()),Map.entry("role",meaning.role()),Map.entry("activity",meaning.activity()),Map.entry("state",meaning.state()),Map.entry("by",by),Map.entry("trust",trust),Map.entry("source",source),Map.entry("latencyMs",System.currentTimeMillis()-started),Map.entry("replyAt",replyAt),Map.entry("replyDelayMs",Math.max(0,replyAt-spokenAt))));
                 if(interaction!=null)result.put("interaction",interaction);
                 if(reply.isBlank())result.put("silent",true);
+                if(interviewing)result.put("demoIntents",interviewed.intents().stream().map(Enum::name).toList());
+                if(emoted!=null){result.put("emote",interviewed.emote());result.put("emoted",emoted);}
                 s.processed.add(request.requestId());
                 // Grounded lookups must be read anew after correction/admin deletion, not replayed from a text cache.
                 if(!grounded && !command)s.replies.put(request.requestId(),result);

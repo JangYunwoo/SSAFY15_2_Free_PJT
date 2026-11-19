@@ -121,6 +121,9 @@ export class AgentConversationClient {
     try {
       const r = await this.mutate(() => this.call('POST', '/agent-conversations/address', { text }));
       if (!r.handled) return false;
+      // 시연 인터뷰: 나현과 이야기하다 다른 참가자를 부른 말 — 그 말만 보이고(서버가 이미 보냄) 나현과의 대화는 그대로
+      if (r.spoken) return true;
+      if (r.publicSay) { this.publicSay?.(text); return true; }
       if (token !== this.epoch || owner !== this.account()) {
         if(r.sessionId)await this.mutate(() => this.call('POST', '/agent-conversations/close', { sessionId: r.sessionId }).catch(() => {})); return true;
       }
@@ -138,6 +141,7 @@ export class AgentConversationClient {
   }
   // Once a target is selected, failures never fall through to public WebSocket chat.
   async say(text, publicSay) {
+    this.publicSay = publicSay;
     // 더블클릭 동행(quiet): 주민은 대답하지 않는다. 말은 그냥 섬 전체 채팅으로.
     if (this.state?.quiet) { publicSay(text); return true; }
     if (this.state) return this.send(text);
@@ -216,6 +220,8 @@ export class AgentConversationClient {
       const next=result.interaction;
       const interaction=next?.targetId===s.playerId?this.mergeInteraction(next,s.interaction):this.state.interaction;
       this.update({...this.state,interaction,pauseError:result.pauseError??null});this.announceStatus();
+      // 시연 인터뷰: "나현이 함께 타고 싶어 해요!" — 서버가 탑승 전환 한 번에 한 번만 보낸다 (이 화면에만)
+      if(result.notice)this.notify(result.notice);
     } catch(e) {
       if(token===this.epoch && owner===this.account() && this.state?.sessionId===s.sessionId){
         if(['SESSION_EXPIRED','NOT_ON_ISLAND','AGENT_NOT_FOUND','CHAT_NOT_ALLOWED','SPACE_NOT_ALLOWED','AUTH_REQUIRED'].includes(e.code))this.invalidate(e.message);
